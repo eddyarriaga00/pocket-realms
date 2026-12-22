@@ -1380,12 +1380,12 @@ export async function forestSet(terrain,city=false,glowTex,frost={value:0},patch
           pool.material.color.setHex(white?0xc9eaff:0xffad52);
           if(white)glass.emissive.setHex(0xdaf6ff);
           else glass.emissive.copy(ember);
-          if(white)glass.color.setHex(0xe0f5ff);
           const kid=f.child&&!f.child.done,lit=kid?!!f.child.lit:f.step>0; /* in the childhood the lamp is dark until the child lights it */
-          if(white)glass.color.setHex(0xe0f5ff);
+          if(white&&lit)glass.color.setHex(0x7895aa);
           else if(lit)glass.color.copy(amber);
           else glass.color.setHex(0x254656);
-          glass.emissiveIntensity=!kid&&f.step===1&&f.line!=null?.44:lit?1.6:0;
+          // The pane also receives the point light and additive flame.
+          glass.emissiveIntensity=!lit ? 0 : !kid&&f.step===1&&f.line!=null ? .44 : white ? .52 : .85;
         }
       };
       // Two little brass suns mark the child's reply in Ash on the sill.

@@ -37,11 +37,32 @@ export function createGuidance(scene, glowTex, gy, TS, liveUpload) {
   const beam = new T.Mesh(new T.CylinderGeometry(.2,.34,18,16,1,true).translate(0,9,0),beamMat);
   const core = new T.Mesh(new T.CylinderGeometry(.05,.08,18,8,1,true).translate(0,9,0),
     new T.MeshBasicMaterial({...column, color:0xffffff}));
-  const ringM = new T.Mesh(new T.RingGeometry(.45,.6,40).rotateX(-Math.PI/2),
+  const ringM = new T.Mesh(new T.RingGeometry(.53,.57,40).rotateX(-Math.PI/2),
     new T.MeshBasicMaterial({...light, color:0x9ff7ea}));
-  const pool = new T.Mesh(new T.PlaneGeometry(1.6,1.6).rotateX(-Math.PI/2),
+  const pool = new T.Mesh(new T.PlaneGeometry(1.6,1.6,8,8).rotateX(-Math.PI/2),
     new T.MeshBasicMaterial({...light, color:0x9ff7ea, map:glowTex}));
-  ringM.position.y = pool.position.y = .06;
+  // Sample the same surface as the player. Keep both footprints fixed so
+  // the breathing animation never pushes an edge back into a slope.
+  let ground;
+  function fitMarker(x, z, terrain) {
+    if (ground === terrain && beacon.position.x === x && beacon.position.z === z) return;
+    ground = terrain;
+    const base = gy(x*TS, z*TS);
+    beacon.position.set(x, base, z);
+    for (const mesh of [ringM, pool]) {
+      const pos = mesh.geometry.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const height = gy((x + pos.getX(i))*TS, (z + pos.getZ(i))*TS);
+        pos.setY(i, height - base + (mesh === pool ? .042 : .05));
+      }
+      pos.needsUpdate = true;
+      mesh.geometry.computeBoundingSphere();
+    }
+  }
+  pool.name = 'Waypoint wash';
+  ringM.name = 'Waypoint edge';
+  pool.renderOrder = 1;
+  ringM.renderOrder = 2;
   beacon.add(beam,core,ringM,pool);
   beacon.visible = false;
   beacon.renderOrder = 3;
@@ -150,10 +171,11 @@ export function createGuidance(scene, glowTex, gy, TS, liveUpload) {
     strip.material.color.set(tint);
     if (distance > 2) {
       beacon.visible = true;
-      beacon.position.set(mark.x,gy(mark.x*TS,mark.y*TS),mark.y);
-      const pulse = (t*.7)%1;
-      ringM.scale.setScalar(.6+pulse*1.6);
-      ringM.material.opacity = .9*(1-pulse);
+      fitMarker(mark.x, mark.y, terrain);
+      const pulse = .5 + .5*Math.sin(t*3);
+      pool.material.color.set(mark.quest ? 0xffb68a : 0x66d9ce);
+      pool.material.opacity = (story ? .13 : .23) + pulse*.06;
+      ringM.material.opacity = (story ? .35 : .55) + pulse*.18;
       beamMat.opacity = .55+Math.sin(t*3)*.12;
       beam.rotation.y = t*.4;
     }

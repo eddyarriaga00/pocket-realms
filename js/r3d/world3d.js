@@ -5004,6 +5004,12 @@ export async function createR3D(G) {
         const along=(dx*rayX+dz*rayZ)/rayLen2;
         const radius=obj.userData.width;
         obj.visible=!(along>-.1 && along<1 && (dx-along*rayX)**2+(dz-along*rayZ)**2<radius*radius);
+        // A high camera can see over the spring arch. A top-down
+        // intersection alone used to hide the basin and expose the marker.
+        if(!obj.visible && obj.userData.ripple){
+          const sightY=camera.position.y+(py-camera.position.y)*along;
+          if(sightY>obj.position.y+1.56)obj.visible=true;
+        }
         if(obj.userData.wayside){
           if(inspect==='lamp'||inspect==='coat'||inspect==='rolls'||inspect==='repair'||frameChild?.flint)obj.visible=true; /* the lamp never fades out of its own scene */
           else if(chapter.step===2&&chapter.household?.escape&&
@@ -5012,7 +5018,7 @@ export async function createR3D(G) {
         if(obj.userData.dial)obj.userData.dial(cl.t);
         if(obj.userData.story)obj.userData.story(chapter,t,G.gentle);
         if(obj.userData.animateWork)obj.userData.animateWork(dt,G.gentle);
-        if(obj.visible&&obj.userData.firelight){
+        if(obj.userData.firelight){
           const warmth=G.gentle?1:1+.033*Math.sin(t*3.2);
           lightAt(obj.position.x,obj.position.y+2.23,obj.position.z+2.92,'#ffc178',warmth*(woodland?7.3:2.4+nightK*4.1),5.8);
         }
@@ -5041,9 +5047,10 @@ export async function createR3D(G) {
           obj.userData.pool.material.opacity=winter?.index>=10?.23:.16;
           const kf=G.P.stats.lostForest,lit=kf.child&&!kf.child.done?!!kf.child.lit:kf.step>0;
           const {flame,pool}=obj.userData;
-          if(lit&&obj.visible)lightAt(obj.position.x,obj.position.y+2.08,obj.position.z,chapter.seen?.farewell==='wick'?'#d5e6ff':'#ffbd79',2.6+nightK*1.9,5.65);
+          if(lit)lightAt(obj.position.x,obj.position.y+2.08,obj.position.z,chapter.seen?.farewell==='wick'?'#d5e6ff':'#ffbd79',2.6+nightK*1.9,5.65);
           flame.visible=pool.visible=lit;
-          flame.material.opacity=inspect==='lamp'?.14:G.gentle?.43:.43+.035*Math.sin(t*4.3);
+          const glow=chapter.seen?.farewell==='wick' ? .21 : .32;
+          flame.material.opacity=inspect==='lamp' ? .12 : glow+(G.gentle ? 0 : .018*Math.sin(t*4.3));
         }
       }
     }

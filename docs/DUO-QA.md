@@ -82,3 +82,7 @@ Free roam starts in spring. Each season lasts seven game days, with a new day co
 Story walks remember their own time. Check the rescue rain, winter tracks, spring thaw and College vigil separately from the free-roam calendar. On a phone, compare heavy precipitation with lighter effects in portrait and landscape and check that the journal times fit.
 
 Run `node tools/calendar.mjs` and `node tools/atlas-weather.mjs`. With the local game served, use `node tools/ride.cjs --calendar` to test settings and a saved story walk across a reload.
+
+## Night at the spring
+
+[WebKit reference, 435 × 640](qa/cottage-spring.jpg) · Run `SHOTS=1 node tools/cottage-light.cjs` with the local server on port 8175. The fixture uses the white wick in “A place to stand” and a high camera looking over the spring toward the cottage. Check that the stone arch, spout and water stay visible, the quest glow does not cut through the slope, and the lantern frame remains distinct. On device, orbit behind the lamp and cottage to check that the yard stays lit when the camera hides their models.

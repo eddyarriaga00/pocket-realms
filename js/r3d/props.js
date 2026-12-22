@@ -729,7 +729,7 @@ export function horse(pal = {}) {
   /* A working road horse of the 1800s, not a toy: long narrow head, small dark eyes under a hard brow, ears that turn back,
      a ragged mane, jointed legs that fold at the knee and hock, and Japanese tack (lacquered saddle with tall arches,
      slipper stirrups, red cords round the quarters). Dark bay with black points and one white sock. */
-  const k = kit(), d = k.c(pal.coat || '#3b2417'), l = k.c(pal.belly || '#47301f'), dk = k.c(pal.dark || '#120c0a'), sock = k.c(pal.sock || '#cfc6b8'),
+  const k = kit(), d = k.c(pal.coat || '#603d2b'), l = k.c(pal.belly || '#795338'), dk = k.c(pal.dark || '#241917'), sock = k.c(pal.sock || '#cfc6b8'),
     lac = k.c(pal.saddle || '#17110f'), red = k.c(pal.cord || '#7d1f22'), cl = k.c(pal.cloth || '#1d2236'), rope = k.c(pal.rope || '#9a8a74'), eyeM = k.c('#050404'), spine = new T.Group();
   /* body: deep chest forward and low, croup high behind, withers above the shoulder */
   spine.add(ink(scl(sph(0.5, d, 0, 1.62, -0.02), 0.86, 0.9, 1.95)), scl(sph(0.42, l, 0, 1.42, 0.02), 0.8, 0.62, 1.55),
