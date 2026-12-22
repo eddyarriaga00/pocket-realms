@@ -220,7 +220,15 @@ export function houseHint(L){
   if(h.supper&&!h.mem.spoon)return [L.name,'Speak to Lily by the supper table. She’s counting spoons.'];
   if(h.alarm&&!task)return ['Under the cottage','Speak to Elias before the boards give way.'];
   if(h.supper&&h.mem.spoon===3&&!task)return [L.name,'Talk to Amelia, or share supper at the table.'];
+  if(L.chapter==='keeperHome'&&!task&&h.people.length&&h.people.every(a=>h.mem.talked?.[cottageTalk(h,a.name)]))
+    return [L.name,'Leave by the south mat when you’re ready.'];
   return [L.name,task?.[4]||(h.people.length?'Walk up to someone to talk. Leave at the south mat.':'Walk up to furnishings. Leave at the south mat.')];
+}
+// A new story phase can give the same person a new conversation.
+function cottageTalk(h,name){
+  if(h.recovery)return 'tea:'+name+':'+(name==='Daniel'&&h.mem.tea===3?'after':'before');
+  if(h.alarm)return 'cellar:'+name;
+  return 'supper:'+name+(name==='Elias'&&h.mem.goodBowl?':bowl':'');
 }
 export function houseActions(L,x,z,act){
   const out=[],job=request(L),h=L.house;
@@ -247,7 +255,7 @@ export function houseActions(L,x,z,act){
   for(const a of L.house.people){
     const distance=Math.hypot(x-a.x,z-a.z);
     if(distance>=1.85||a.goAt!=null)continue;
-    if(h.recovery&&h.rested&&a.name==='Daniel'&&h.mem.tea===3&&a.lines)
+    if(h.recovery&&h.rested&&a.name==='Daniel'&&h.mem.tea===3&&(a.lines||h.mem.talked?.['tea:Daniel:after']))
       out.push({k:'Stay',sub:'Third day',story:8});
     if(h.alarm&&h.mem.thread===2)out.push({k:'Bind',sub:'Elias',job:'thread'});
     if(h.alarm&&h.mem.thread===3){
@@ -255,6 +263,7 @@ export function houseActions(L,x,z,act){
       if(h.choosing)return [{k:'Keep lit',sub:'The lamp',job:'light'},{k:'Thank him',sub:'For home',job:'home'}];
       out.push({k:'Answer',sub:'Elias',job:'answer'});
     }
+    if(L.chapter==='keeperHome'&&h.mem.talked?.[cottageTalk(h,a.name)])continue;
     out.push({k:'Talk',sub:a.name,resident:a.name,distance});
   }
   return out.sort((a,b)=>(a.distance||0)-(b.distance||0));
@@ -346,6 +355,7 @@ export function interact(L,f,action){
     return;
   }
   const name=action.resident,a=h.people.find(p=>p.name===name);
+  if(L.chapter==='keeperHome')(m.talked||={})[cottageTalk(h,name)]=true;
   const again=a.lines++%2,atHome=L.chapter==='washHome';
   if(h.college){h.focus=a;line(name,hallHint(h.college)[1]);return}
   if(h.family&&name!=='Elias'){
