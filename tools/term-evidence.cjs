@@ -55,6 +55,12 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
      await btn.first().tap();
      await p.waitForSelector('#talk.open',{state:'detached',timeout:5000});
      if(i===5)assert.equal(await p.evaluate(()=>__game.P.stats.lostForest.seen.postReply),width===320?'answer':'silence');
+     if(!i&&process.argv.includes('--reload')){
+       await p.reload();
+       await p.tap('#start.ready #tapGo');
+       await p.waitForSelector('body.playing');
+       await p.evaluate(()=>{__r3.render=()=>{}});
+     }
      if(!i)assert.deepEqual((await p.evaluate(()=>termTest.read())).slice(0,2),[entry,true]);
      console.log(entry,i+1,'passed');
    }

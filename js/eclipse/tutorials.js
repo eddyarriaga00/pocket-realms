@@ -115,20 +115,64 @@ export function tutorial(id,f,entry,accept){
     }));
   }else if(id==='s2'){
     title.textContent='Bram · A bent nail';
-    let angle=-60;
-    function redraw(){
-      draw(`<circle cx="170" cy="105" r="83" fill="#201d28" stroke="url(#brass)" stroke-width="7"/>
-        <circle cx="170" cy="105" r="74" stroke="#b79d78" stroke-width="6" stroke-dasharray="1 5" fill="none"/>
-        <path d="M170 28V182M93 105H247" stroke="#d6ad75" stroke-dasharray="4 5"/>
-        <path d="M113 56H165V153H144L132 138H113Z" fill="url(#brass)" stroke="#ffdc92" stroke-width="3"/>
-        <path transform="rotate(${angle} 170 105)" d="M227 56H175V153H196L208 138H227Z" fill="#694849" stroke="#ffdc92" stroke-width="3"/>
-        <circle cx="170" cy="105" r="10" fill="#170f18" stroke="#ffc369"/>`);
+    let angle=-60,drag=null;
+    const fracture='M170 44L165 66L177 78L166 97L174 114L164 138L170 166';
+    const lamp=f.entry==='lamp';
+    const emblem=lamp?'M-21-9L0-25L21-9ZM-15-8V18H15V-8M0-9V18M-21 22H21':
+      'M-24-9L0-24L24-9ZM-17-8V10M17-8V10M-22 10H22V22H-22ZM0-8V4';
+    draw(`<circle cx="170" cy="105" r="94" fill="#14131e" stroke="url(#brass)" stroke-width="6"/>
+      <circle cx="170" cy="105" r="86" fill="none" stroke="#b79d78" stroke-width="7" stroke-dasharray="1 6"/>
+      <path d="M170 14V196M79 105H261" stroke="#d6ad75" stroke-dasharray="4 5"/>
+      <g transform="translate(170 105)">
+        ${Array.from({length:12},(_,i)=>`<path transform="rotate(${i*30})" d="M-3-82L0-73L3-82" fill="#dda663"/>`).join('')}
+      </g>
+      <path d="${fracture}Q231 140 231 73L216 54L170 44" fill="#39323b" stroke="#f6cd96" stroke-dasharray="3 3"/>
+      ${[-1,1].map(side=>`<g class="${side===1?'loose':'print'}">
+        <path d="${fracture}Q${170+side*61} 140 ${170+side*61} 73L${170+side*46} 54Z"
+          fill="${side===1?'url(#brass)':'#483740'}" stroke="#ffdc92" stroke-width="2"/>
+        <g transform="translate(170 105) scale(${side} 1)" fill="none" stroke="${side===1?'#542c22':'#dfb678'}" stroke-width="2">
+          <path d="M12-48L42-41L52-29Q52 24 11 43M12-40L38-34L45-24Q43 17 14 32"/>
+          <path d="M16-30L33-22L17-10L32 0L14 16"/>
+          <circle cx="35" cy="-13" r="3"/>
+        </g></g>`).join('')}
+      <circle cx="170" cy="105" r="7" fill="#170f18" stroke="#ffc369"/>
+      <g class="brand" transform="translate(170 105)" visibility="hidden">
+        <circle r="34" fill="#230f1a" stroke="#fa8241" stroke-width="2"/>
+        <path d="${emblem}" stroke="#ffcc82" stroke-width="3" fill="none"/>
+        <path class="returning" pathLength="1" d="M16 19Q36 22 39 41T72 62L108 79" stroke="#190d18" stroke-width="5" fill="none"/>
+      </g>`);
+    function turn(value){
+      const next=Math.max(-90,Math.min(90,Math.round(value/30)*30));
+      if(next!==angle)sound('brassTurn');
+      angle=next;
+      art.querySelector('.loose').setAttribute('transform',`rotate(${angle} 170 105)`);
     }
-    art.onclick=e=>press(point(e).x<170?0:2);
-    redraw();say.textContent='Bram sets your pin beside a charcoal impression. Turn the loose half until the cut edges meet along the upright line.';
-    button('Left',()=>{angle=Math.max(-90,angle-30);redraw()});
-    button('Fit',()=>angle?miss(angle<0?'Turn right. There’s light between the edges.':'Turn left. The edges overlap.'):done('The halves fit. Bram takes his hand away. “That black mark on your half. It’s fresh. Who’s been holding it in the fire?”','Pocket the pin'));
-    button('Right',()=>{angle=Math.min(90,angle+30);redraw()});
+    turn(angle);
+    art.onpointerdown=e=>{
+      if(!e.isPrimary)return;
+      art.setPointerCapture(e.pointerId);
+      drag={x:point(e).x,angle};
+    };
+    art.onpointermove=e=>{
+      if(!drag||!art.hasPointerCapture(e.pointerId))return;
+      const dx=point(e).x-drag.x;
+      if(Math.abs(dx)>8)drag.moved=true;
+      if(drag.moved)turn(drag.angle+dx);
+    };
+    art.onpointerup=e=>{
+      if(drag&&e.isPrimary&&!drag.moved)turn(angle+(drag.x<170?-30:30));
+      drag=null;
+    };
+    art.onpointercancel=()=>{drag=null};
+    say.textContent='Slide across the dial to turn the pin. Match the broken edge to Bram’s charcoal print, then tap Fit.';
+    button('Left',()=>turn(angle-30));
+    button('Fit',()=>{
+      if(angle)return miss(angle<0?'Turn right. There’s light between the edges.':'Turn left. The edges overlap.');
+      art.onpointerup=art.onpointercancel=null;
+      art.querySelector('.brand').removeAttribute('visibility');
+      done((lamp?'The cottage lamp':'The well')+' burns into the brass. Bram pulls back. “That’s the drawing you left with Ilsa. How did it get here first?”','Pocket the pin');
+    });
+    button('Right',()=>turn(angle+30));
   }else if(id==='s3'){
     title.textContent='Pell · The reverse';
     let x=65;

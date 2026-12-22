@@ -12,7 +12,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
     document.querySelector('#start').style.display='none';
     document.body.classList.add('r3d','scene');
     const {tutorial}=await import('./js/eclipse/tutorials.js');
-    window.begin=(id,archive,dispatch="sound")=>tutorial(id,{child:{said:{door:innerWidth===435?'still':'river'}},signature:innerWidth===435?'name':'moon',seen:{dispatch,archive}},'lamp',()=>window.count++);
+    window.begin=(id,archive,dispatch="sound")=>tutorial(id,{entry:innerWidth===435?'lamp':'well',child:{said:{door:innerWidth===435?'still':'river'}},signature:innerWidth===435?'name':'moon',seen:{dispatch,archive}},'lamp',()=>window.count++);
     window.count=0;
   });
   let count=0;
@@ -37,6 +37,20 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
       await btn.first().tap();
       assert.equal(await p.evaluate(()=>window.count),++count);
     }
+    await p.evaluate(()=>begin('s2'));
+    const dial=p.locator('.evidence svg');
+    const box=await dial.evaluate(el=>{
+      const m=el.getScreenCTM();
+      return [m.e+140*m.a,m.f+105*m.d,60*m.a];
+    });
+    await p.mouse.move(box[0],box[1]);await p.mouse.down();
+    await p.mouse.move(box[0]+box[2],box[1],{steps:6});await p.mouse.up();
+    assert.equal(await dial.locator('.loose').getAttribute('transform'),'rotate(0 170 105)');
+    await p.getByRole('button',{name:'Fit',exact:true}).tap();
+    assert.match(await p.locator('#forestScene p').innerText(),width===435?/cottage lamp/:/well/);
+    if(width===435)await p.screenshot({path:'/tmp/pin-fit.png'});
+    await p.locator('#forestScene footer button').first().tap();
+    assert.equal(await p.evaluate(()=>window.count),++count);
     for(const archive of ['cuff','paper']){
       const left=width===435||width===594;
       await p.evaluate(([a,l])=>begin('s1',a,l?'sound':'line'),[archive,left]);
