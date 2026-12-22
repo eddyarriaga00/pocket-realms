@@ -6244,6 +6244,7 @@ function updateCritters(dt) {
 }
 
 function draw() {
+  if(paused && document.getElementById("archiveRun"))return;
   const tr = trauma * trauma * 6;
   const sx = tr ? rand(-tr, tr) + kick.x : kick.x, sy = tr ? rand(-tr, tr) + kick.y : kick.y;
   const ox = Math.round(cam.x - VW / 2 + sx), oy = Math.round(cam.y - VH / 2 + sy); viewO.x = ox; viewO.y = oy;

@@ -28,7 +28,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
       time=Math.max(time,performance.now());
       for(let i=0;i<seconds*10&&frame;i++){time+=100;frame(time)}
     };
-    window.begin=()=>archive({hall:{oath:'people'}},{sound:()=>{},finish:choice=>window.result=choice});
+    window.cues=[];window.begin=()=>archive({hall:{oath:'people'}},{sound:name=>cues.push(name),finish:choice=>window.result=choice});
   });
   for(const [width,height] of [[435,640],[320,568],[594,368],[951,585]]){
     await p.setViewportSize({width,height});
@@ -50,7 +50,13 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
     await click('Slower');
     for(let i=0;i<8;i++){
       const cue=await p.locator('#archiveRun strong').innerText();
-      await click(cue==='Hold your breath'?'Silence':cue.split(' ')[0]);
+      const side=cue==='Left lantern'?0:cue==='Right lantern'?1:2;
+      assert.equal(await p.evaluate(()=>cues.filter(n=>['archiveLeft','archiveRight','hunterInhale'].includes(n)).at(-1)),['archiveLeft','archiveRight','hunterInhale'][side]);
+      if(width===435){
+        await p.mouse.move(180,160);await p.mouse.down();
+        await p.mouse.move([120,240,180][side],side===2?220:160);await p.mouse.up();
+        assert.equal(await p.locator('footer button[aria-pressed=true]').innerText(),['Left','Right','Silence'][side]);
+      }else await click(cue==='Hold your breath'?'Silence':cue.split(' ')[0]);
       await step(cue==='Hold your breath'?5.5:4.9);
     }
     await click('Drop the rubbing');await click('Find Sen');

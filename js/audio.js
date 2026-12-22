@@ -76,7 +76,24 @@ const vary = (v, p = 0.08) => v * (1 + (Math.random() - 0.5) * 2 * p);
 
 // a soft bell: a sine with two quiet overtones and a longer tail, for anything that should sound kind rather than sharp
 const bell = (f, at = 0, vol = 0.07, dur = 0.32) => { tone({ type: 'sine', f, dur, vol, at }); tone({ type: 'sine', f: f * 2.01, dur: dur * 0.6, vol: vol * 0.3, at }); tone({ type: 'triangle', f: f * 3, dur: dur * 0.3, vol: vol * 0.12, at }); };
+// One low chime on the left, two high on the right. Preserve the
+// rhythm and pitch cues when the device downmixes to mono.
+function archiveChime(right){
+  const bus=ctx.createStereoPanner?.();
+  if(bus){bus.pan.value=right ? .72 : -.72;bus.connect(sfxBus)}
+  const f=right?523.25:293.66;
+  for(const at of right?[0,.19]:[0]){
+    tone({type:'sine',f,f2:f*.99,vol:.115,dur:.61,at,bus});
+    tone({type:'triangle',f:f*2.01,vol:.034,dur:.24,at,bus});
+  }
+}
 const SFX = {
+  archiveLeft:()=>archiveChime(false),
+  archiveRight:()=>archiveChime(true),
+  archiveStep:()=>{
+    noise({f:420,f2:125,dur:.16,vol:.082});
+    tone({type:'sine',f:92,f2:43,dur:.14,vol:.085});
+  },
   strawHit:()=>{
     // Short fibres tearing, then the resonance of the timber under the wrap.
     noise({at:.082,f:3700,f2:770,dur:.112,vol:.067});

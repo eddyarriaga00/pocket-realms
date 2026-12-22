@@ -987,3 +987,4 @@ body.eclipseCut canvas{filter:grayscale(1) contrast(1.75) brightness(1.12)}
  #archiveRun p{margin:3px 0 6px}
  #archiveRun header{width:min(80%,520px);top:3px}
 }
+#archiveRun[open]{touch-action:none}

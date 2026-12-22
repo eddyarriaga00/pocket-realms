@@ -17,7 +17,8 @@ export function archiveRun(f,slow=false){
       if(run.time<run.duration())return;
       const correct=run.choice===route[run.index];
       run.time=0;run.choice=-1;
-      if(!correct&&!--run.gap){run.phase='caught';return false}
+      if(!correct)run.gap--;
+      if(!run.gap){run.phase='caught';return false}
       if(++run.index===route.length)run.phase='seal';
       return correct;
     }
@@ -52,7 +53,7 @@ export function archive(f,{sound,calm,finish}){
   d.innerHTML='<canvas aria-hidden="true"></canvas><header></header><section><strong></strong><p aria-live="polite"></p><footer></footer></section>';
   const el=q=>d.querySelector(q),canvas=el('canvas'),ctx=canvas.getContext('2d',{alpha:false});
   const foot=el('footer'),title=el('strong'),text=el('p'),head=el('header');
-  let raf=0,last=0,beat=0,clock=0,impact=0;
+  let raf=0,last=0,beat=0,clock=0,impact=0,swipe=null;
   function size(){
     const k=Math.min(1.5,devicePixelRatio,950/Math.max(d.clientWidth,d.clientHeight));
     canvas.width=Math.round(d.clientWidth*k);canvas.height=Math.round(d.clientHeight*k);
@@ -120,10 +121,33 @@ export function archive(f,{sound,calm,finish}){
         ctx.restore();
       }
       path('#100c17',-18,-77,17,-77,42,-30,31,4,51,86,14,62,0,88,-42,66,-29,6,-40,-34);
+      // Torn binding strips and the brass keys of the missing readers.
+      for(let i=-2;i<=2;i++){
+        const x=i*11,tail=x+Math.sin(i+clock*3)*(calm?0:5);
+        path(i%2?'#26192b':'#1c1322',x-6,6,x+5,5,tail+4,61,tail-5,80+i*5);
+      }
       path('#301826',-38,-38,8,3,31,-47,0,18);
+      for(const side of [-1,1]){
+        ctx.save();ctx.scale(side,1);
+        for(let i=0;i<4;i++)path('#483342',7,-20+i*6,35,-36+i*7,24,-24+i*7);
+        for(let i=0;i<3;i++){
+          const x=12+i*5,dy=4+i*5;
+          rect(x,dy,1,16,'#aa7853');rect(x,dy+12,4,2,'#916343');
+          ctx.strokeStyle='#b4885c';ctx.lineWidth=1.3;ctx.beginPath();ctx.arc(x,dy,2.5,0,Math.PI*2);ctx.stroke();
+        }
+        ctx.restore();
+      }
       ctx.rotate(-.22+sway*.055);
+      for(let i=-3;i<=3;i++){
+        const x=i*6;
+        path('#1a111c',x-6,-81,x-3,-99,x+3,-105-Math.abs(i)*4,x+6,-85);
+      }
       path('#cbbba5',-19,-86,-6,-96,15,-92,20,-77,10,-50,1,-43,-13,-57);
       path('#786866',2,-94,15,-92,20,-77,10,-50,1,-43,6,-67);
+      path('#473038',-6,-95,-3,-82,-7,-79,-4,-71,-10,-79,-5,-83);
+      path('#442232',13,-85,7,-68,9,-56,5,-68);
+      path('#130d18',-17,-83,-2,-78,-6,-69,-14,-70);
+      path('#130d18',3,-78,17,-82,13,-70,7,-69);
       for(const x of [-10,9]){
         glow(x,-75,14,'#fa4237aa');
         rect(x-5,-77,10,6,'#150f17');rect(x-1,-76,2,3,'#ffb078');
@@ -151,11 +175,18 @@ export function archive(f,{sound,calm,finish}){
   function cue(){
     const target=run.getTarget();
     title.textContent=['Left lantern','Right lantern','Hold your breath'][target];
-    text.textContent=target===2?'Both lights went out. Sen’s voice is behind you. Stay silent.':
-      'Run to the lit side. Keep your choice until the gold line runs out.';
+    const trace=f.hall.register==='child'?'A child knocks twice from inside a book.':'The empty guard post casts a shadow across the aisle.';
+    text.textContent=target===2
+      ? (run.index===5?'Your own voice whispers, “I can see you.” Stay silent.':'“Come back.” Sen’s voice is behind you. Stay silent.')
+      : run.index===0?'Choose the lit side before the gold line runs out.'
+      : run.index===4?'Halfway. A brass gate slams behind you.'
+      : run.index===7?'The iron door is open. One last turn.'
+      : run.gap===1?'Its keys scrape your collar. One step left.'
+      : run.index===6?'The keys at its waist all have your name on them.'
+      : run.index===3?'Your shadow reaches the next shelf before you do.':trace;
     head.firstChild.textContent='ARCHIVE  ·  '+(run.index+1)+' / 8  ·  '+run.gap+' steps clear';
     [...foot.children].forEach(b=>b.removeAttribute('aria-pressed'));
-    sound(target===2?'hunterInhale':'cord');
+    sound(['archiveLeft','archiveRight','hunterInhale'][target]);
   }
   function start(){
     run.phase='run';last=0;foot.replaceChildren();
@@ -165,16 +196,19 @@ export function archive(f,{sound,calm,finish}){
   }
   function freeze(){
     if(run.phase!=='run')return;
-    run.phase='pause';cancelAnimationFrame(raf);head.textContent='AETHERIS';
+    swipe=null;run.phase='pause';cancelAnimationFrame(raf);head.textContent='AETHERIS';
     title.textContent='Paused';text.textContent='Your place is held.';foot.replaceChildren();
     button('Resume',()=>{run.time=0;run.choice=-1;start()});
   }
   function loop(now){
+    // Cap the canvas at 60 Hz even on ProMotion displays.
+    if(last && now-last<15){raf=requestAnimationFrame(loop);return}
     const dt=last?Math.min(.1,(now-last)/1000):0;last=now;
     clock+=dt;beat-=dt;impact=Math.max(0,impact-dt);
-    if(beat<=0){beat=.28+run.gap*.065;sound(run.choice===2?'heart':'rustle')}
+    if(beat<=0){beat=.28+run.gap*.065;sound(run.choice===2?'heart':'archiveStep')}
     const ok=run.tick(dt);
-    if(ok===false){impact=calm?0:.35;sound('hunterInhale')}
+    if(ok!==undefined)swipe=null;
+    if(ok===false){impact=calm?0:.35;sound(run.phase==='caught'?'hunterInhale':'heart')}
     draw();
     if(run.phase==='run'){
       if(ok!==undefined)cue();
@@ -205,6 +239,19 @@ export function archive(f,{sound,calm,finish}){
   }
   function hidden(){if(document.hidden)freeze()}
   document.addEventListener('visibilitychange',hidden);window.addEventListener('blur',freeze);window.addEventListener('resize',size);
+  d.onpointerdown=e=>{
+    if(run.phase!=='run'||!e.isPrimary||e.target.closest('button'))return;
+    d.setPointerCapture(e.pointerId);
+    swipe={x:e.clientX,y:e.clientY,id:e.pointerId};
+  };
+  d.onpointercancel=()=>{swipe=null};
+  d.onpointerup=e=>{
+    if(swipe?.id!==e.pointerId)return;
+    const dx=e.clientX-swipe.x,dy=e.clientY-swipe.y;
+    swipe=null;
+    if(Math.abs(dx)>Math.abs(dy)&&Math.abs(dx)>24)pick(dx>0?1:0);
+    else if(dy>24)pick(2);
+  };
   d.oncancel=e=>{e.preventDefault();freeze()};
   d.onkeydown=e=>{
     e.stopPropagation();
@@ -213,7 +260,7 @@ export function archive(f,{sound,calm,finish}){
   };
   head.textContent='CHAPTER 3  ·  BELOW AETHERIS';
   title.textContent='The eighth shelf';
-  text.textContent='Your key opens a stair under the arch. In the brass you see a face following you. Choose the lit side each pass. When both lamps die, tap Silence.';
+  text.textContent='In the key’s reflection a face follows you. Tap or swipe left for one low chime, right for two high ones. Lights out? Swipe down or tap Silence.';
   button('Run',start);button('Slower',()=>{run.slow=true;start()});
   document.body.append(d);d.showModal();size();sound('hunterInhale');
 }
