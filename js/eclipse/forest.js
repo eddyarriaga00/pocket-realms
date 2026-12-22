@@ -1,3 +1,5 @@
+import {deerPath,rockHit,crag} from './ridge.js';
+import {inStream} from './ford.js';
 import {actions,fieldwork} from './fieldwork.js';
 import {onRoad} from './hunt.js';
 import {muster,brassSun} from './practicals.js';
@@ -10,7 +12,7 @@ import {aftershock,decisionHint} from './cellar.js';
 import {practiceCut} from './precision.js';
 import { lampLines } from './prologue.js';
 import {heroIcon,ages} from './growth.js';
-import {childGoal} from './childhood.js';
+import {childGoal,CHILD,MARE,KUMO_RAIL} from './childhood.js';
 import {passage,awakening,schoolMark,sealReady} from './passage.js';
 import {stations,available,winterGoal} from './winter.js';
 // The clearing is part of the seeded Floor 1 terrain. Coordinates are in tiles.
@@ -28,22 +30,90 @@ export const borough=[
   ['font',414,205.5,1,1],
   ['post',419,196.5,.52,.52]
 ];
-// Seeded scenery is still part of the free-roam save. Skip it in both
-// the interaction query and the nature renderer while inside this street.
+// Shared footprints for the seasonal schoolyard and the exam road.
+export const schoolBench={x:417.65,z:195.65,w:.805,d:.325};
+export const onBenchDuty=f=>!!(f?.seasons&&inWard(f)&&!f.away&&!lastSupper(f));
+export const lastSupper=f=>!!(f?.publicExam&&inWard(f)&&f.step===20&&f.interlude&&f.seen?.award&&!f.seen.lastMeal);
+export const gatePiers=[412.9,420.1];
 export function wardClutter(o){
-  return o.x>=409*16 && o.x<=424*16 && o.y>=187*16 && (o.y<=211*16||o.y<=217*16&&Math.abs(o.x/16-416.5)<2.1) &&
-    (o.type==='rock'||o.type==='tree'||o.type==='bush');
+  if(o.type!=='rock'&&o.type!=='tree'&&o.type!=='bush')return false;
+  const x=o.x/16,z=o.y/16;
+  return x>=409&&x<=424&&z>=187&&
+    (z<=212.8||z<=217&&Math.abs(x-416.5)<(o.type==='tree'?3:2.1));
+}
+
+export function trailX(z){
+  return 440.54+.19*Math.sin((z-202)*.81)+.094*Math.cos(z*1.55);
+}
+
+// Sample the very same curves for the dirt, stepping stones and vegetation.
+export function approach(x,z,t){
+  const join=Math.min(218.65,z+1.13),road=trailX(join)+Math.sign(x-440.5)*.47;
+  const turn=Math.max(0,(t-.68)/.32);
+  return [road+(x-road)*t,join+(z+1.15-join)*Math.sin(t*1.77)+.094*Math.sin(t*6.2+z)-.605*turn*turn];
+}
+const branches=Object.values(stations).map(([x,z])=>
+  Array.from({length:13},(_,j)=>approach(x,z,j/12)));
+export function workLane(x,z,r){
+  for(const path of branches){
+    if(Math.abs(z-path[6][1])>1.4+r)continue;
+    for(const [u,v] of path)if((x-u)**2+(z-v)**2<r*r)return true;
+  }
+  return false;
+}
+export function keepOpen(x,z,town,r=.19){
+  if(town)return z>187&&z<217&&x>408&&x<425&&
+    (z<212.6&&x>410&&x<423||Math.abs(x-416.5)<1.7+r);
+  if(x>=435&&x<=446&&z>197&&z<221){
+    if(z>201&&Math.abs(x-trailX(z))<.82+r||forestHit(x,z,r)||workLane(x,z,.29+r))return true;
+    if(Math.abs(x-444.7)<.89+r&&Math.abs(z-205.1)<1.08+r)return true;
+  }
+  if(x>443&&x<474&&z>199&&z<220){
+    if(Math.abs(z-deerPath(x))<.53+r||rockHit(x,z,r))return true;
+    if(Math.abs(x-crag.x)<.86+r&&z>=crag.z&&z<deerPath(x))return true;
+    if((x-472.2)**2+(z-217.2)**2<(1.22+r)**2)return true;
+  }
+  return false;
+}
+// Index interaction sites once rather than scanning the whole story for
+// every tree. Leave sight lines around small props and the rescue cast.
+const sites=new Map();
+function reserve([x,z]){
+  for(let i=Math.floor(x-1.7);i<=x+1.7;i++)for(let j=Math.floor(z-1.7);j<=z+1.7;j++){
+    const key=i+j*512;
+    if(!sites.has(key))sites.set(key,[]);
+    sites.get(key).push([x,z]);
+  }
+}
+reserve(MARE);
+reserve(KUMO_RAIL);
+for(const beat of CHILD){
+  if(beat.to)reserve(beat.to);
+  for(const pt of beat.pts||[])reserve(pt);
+  for(const pt of beat.look||[])reserve(pt);
+  for(const [,x,z] of beat.cast||[])reserve([x,z]);
+}
+export function nearSite(x,z,r){
+  const points=sites.get(Math.floor(x)+512*Math.floor(z));
+  if(points)for(const [u,v] of points)if((x-u)**2+(z-v)**2<r*r)return true;
+  return false;
+}
+export function forestQuery(i0,i1,j0,j1){
+  return i1>=426&&i0<=474&&j1>=195&&j0<=298;
 }
 // Seeded orchard trees sometimes grow directly through the split larch
 // and other workstations. Only clear their footprint in this chapter.
 export const inClearing=f=>f?.campaign&&!f.done&&!f.away&&!inWard(f);
-const DEER=[[444.7,205.1],[451.6,208.6],[461.6,210.2],[472.2,217.2]];
 export function clearingClutter(o){
+  if(o.type!=='tree'&&o.type!=='rock'&&o.type!=='bush')return false;
+  const x=o.x/16,z=o.y/16;
+  if(!forestQuery(x,x,z,z))return false;
+  if(nearSite(x,z,o.type==='tree'?1.65:.8))return true;
   /* the old logging road through the south forest */
   if(o.x>436*16&&o.x<449*16&&onRoad(o.x/16,o.y/16,o.type==='tree'?1.9:1.15))return true;
   /* the lens needs room where the cedar lies and where the road ends */
   if(o.type==='tree'&&(Math.hypot(o.x/16-440.9,o.y/16-236)<5||Math.abs(o.x/16-441.8)<5&&Math.abs(o.y/16-244.8)<1.8))return true;
-  if(o.type!=='tree'&&o.type!=='rock'&&o.type!=='bush')return false;
+  if(z>=221&&z<=227&&inStream(x,z,true))return true;
   // Exclude seeded berry bushes from both the deck and the exposed
   // channel after the bridge falls. Share this with interaction queries.
   if(Math.abs(o.x-440.5*16)<1.85*16&&Math.abs(o.y-224*16)<3.1*16)return true;
@@ -51,19 +121,19 @@ export function clearingClutter(o){
   if(o.type==='tree'&&Math.hypot(o.x/16-437.5,o.y/16-258.5)<6.5)return true;
   /* Kasumi's rail east of the cottage: a paddock of grass, no trunks between the mare and the lens */
   if(o.type==='tree'&&Math.hypot(o.x/16-444.7,o.y/16-205.1)<4.2)return true;
-  /* the deer path Kasumi takes east to the sea: a ride-wide lane through the pines, with no trunk in the middle of it */
-  if(o.x>444*16&&o.x<473*16&&o.y>203*16&&o.y<219*16){const px=o.x/16,py=o.y/16;
-    for(let i=0;i+1<DEER.length;i++){const [ax,ay]=DEER[i],[bx,by]=DEER[i+1],dx=bx-ax,dy=by-ay,t=Math.max(0,Math.min(1,((px-ax)*dx+(py-ay)*dy)/(dx*dx+dy*dy)));
-      if(Math.hypot(px-ax-dx*t,py-ay-dy*t)<(o.type==='tree'?1.7:.9))return true}}
-  if(o.x<436*16||o.x>445*16||o.y<198*16||o.y>220*16)return false;
-  return forestHit(o.x/16,o.y/16,o.type==='tree'?.48:.22);
+  // Allow for branches hanging into the camera on the climb.
+  if(o.type==='tree'&&Math.abs(x-crag.x)<3.5&&z>201&&z<212)return true;
+  return keepOpen(x,z,false,o.type==='tree'?1.19:.38);
 }
 // Keep the handcart on the west verge, clear of both exam routes.
 export const lastCart={x:413.74,z:201.15,w:.76,d:1.58};
+export const underCart=(x,z,r)=>Math.abs(x-lastCart.x)<lastCart.w+r&&Math.abs(z-lastCart.z)<lastCart.d+r;
 export const onPractical=f=>f?.edition===1&&f.step===19&&inWard(f)&&!f.away;
 export function forestHit(x,y,r,city=false,chapter){
-  if(city&&onPractical(chapter)&&Math.abs(x-lastCart.x)<lastCart.w+r&&
-     Math.abs(y-lastCart.z)<lastCart.d+r)return true;
+  if(city&&(!chapter||inWard(chapter)&&!chapter.away)&&Math.abs(y-211)<1.56+r&&gatePiers.some(u=>Math.abs(x-u)<1.56+r))return true;
+  if(city&&onBenchDuty(chapter)&&Math.abs(x-schoolBench.x)<schoolBench.w+r&&
+    Math.abs(y-schoolBench.z)<schoolBench.d+r)return true;
+  if(city&&onPractical(chapter)&&underCart(x,y,r))return true;
   for(const [name,u,v,w,h] of city?borough:landmarks){
     if(Math.abs(x-(name==='oath'?u+2.75:u))<w+r && Math.abs(y-v)<h+r)return true; /* the sword stone stands beside the road, east of the banner posts; the road between the posts is clear */
     if(name==='oath'&&Math.abs(Math.abs(x-u)-1.3)<.07+r&&Math.abs(y-v)<.07+r)return true;

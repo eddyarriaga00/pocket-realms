@@ -1,3 +1,4 @@
+import {schoolBench} from '../eclipse/forest.js';
 import * as T from 'three';
 
 // Built once per settlement. Canvas, posts, bedding and lashings share one draw.
@@ -95,7 +96,8 @@ export function makeBench(ground,stage){
   }
   if(stage===2)parts.push([0,.865,0,.45,.018,.62,0xe3b075,0]);
   const mesh=woodwork(parts);
-  mesh.position.set(417.65,ground(417.65*16,195.65*16),195.65);
+  const {x,z}=schoolBench;
+  mesh.position.set(x,ground(x*16,z*16)+.038,z);
   return mesh;
 }
 
@@ -105,7 +107,7 @@ export function makePineRoad(ground){
   const parts=[];
   for(const side of [-1,1]){
     for(let i=0;i<5;i++){
-      const x=416.5+side*(2.7+(i%2)*.7),z=211.5+i*1.65;
+      const x=416.5+side*(2.7+(i%2)*.7),z=213.65+i*1.53;
       const y=ground(x*16,z*16),h=3.8+.48*((i+side+2)%3);
       parts.push([x,y+h*.42,z,.24,h*.84,.24,0x543528,.04*side]);
       for(let j=0;j<4;j++){
@@ -117,7 +119,7 @@ export function makePineRoad(ground){
   // A small trail breaks away from the wheel ruts toward the fallen pine.
   for(let i=0;i<23;i++){
     const x=416.48+.64*(i/22)**3+(i%2 ? .085 : -.085),z=209.1+i*.234;
-    const h=ground(x*16,z*16);
+    const h=ground(x*16,z*16)+(z<212.2?.038:0);
     parts.push([x,h+.024,z,.086,.012,.119,0x513931,0],
       [x,h+.024,z-.092,.068,.012,.04,0x513931,0]);
   }
@@ -151,7 +153,7 @@ export function makeSupper(ground){
   }
   const table=woodwork(parts);
   table.add(woodwork(bowls,new T.CylinderGeometry(.5,.29,1,12)));
-  table.position.set(415.55,ground(415.55*16,196.5*16),196.5);
+  table.position.set(415.55,ground(415.55*16,196.5*16)+.038,196.5);
   return table;
 }
 

@@ -5,7 +5,7 @@ import {swatch,finishSurface,landmarkSurfaces} from './masonry.js';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {stations} from '../eclipse/winter.js';
-import {landmarks,borough} from '../eclipse/forest.js';
+import {landmarks,borough,trailX,approach,workLane,forestHit,underCart} from '../eclipse/forest.js';
 
 // Share the small Blender kit between the two districts. The original box
 // profile stays usable if this extra file is unavailable on an offline visit.
@@ -65,9 +65,6 @@ export function dressFirs(valley,frost,patchTrees){
 
 // Sample the worn surface, ignoring loose chips. Smooth transitions
 // prevent a camera bob at every joint. This never changes fall physics.
-function trailX(z){
-  return 440.54+.19*Math.sin((z-202)*.81)+.094*Math.cos(z*1.55);
-}
 function soleHeight(x,z){
   const side=Math.abs(x-trailX(z));
   if(side>1.18||z<201.68||z>219.15)return 0;
@@ -171,7 +168,7 @@ function paving(terrain,city,kit,frost){
   const geo=kit?.[name]||new T.BoxGeometry(1,.155,1).translate(0,-.0775,0);
   const tiles=new T.InstancedMesh(geo,new T.MeshStandardMaterial({
     roughness:city ? .78:.96,vertexColors:!!kit,map:swatch(city?'flags':'lichen')
-  }),columns*rows+(city?0:Object.keys(stations).length*3));
+  }),columns*rows+(city?40:Object.keys(stations).length*3));
   if(!city){
     snowcap(tiles.material,frost,.87);
     tiles.material.roughness=.66;weatherStone(tiles.material);
@@ -191,6 +188,7 @@ function paving(terrain,city,kit,frost){
     const chip=new T.Object3D(),tint=new T.Color();
     let count=0;
     function rock(x,z,w,h,d,yaw,color){
+      if(forestHit(x,z,.15)||workLane(x,z,.44))return;
       chip.position.set(x,terrain(x*16,z*16)+.013,z);
       chip.rotation.set(.06*Math.cos(z*2),yaw,.09*Math.sin(z*5),'ZXY');
       chip.scale.set(w,h,d);
@@ -247,6 +245,16 @@ function paving(terrain,city,kit,frost){
       stars.setMatrixAt(Math.floor(j/5),stone.matrix);
     }
   }
+  if(city){
+    // Continue the school paving through the arch, then let the footprints lead onto dirt.
+    // Leave both pillars and the last cart outside the walking surface.
+    let n=columns*rows;
+    for(let j=0;j<8;j++)for(let i=-2;i<=2;i++){
+      const z=192.6+(rows+j)*.51,x=416.5+i*.68;
+      set(n++,x,z,.657,.49,0,Math.abs(i)===2?0x687486:palette[(j+i+4)%4],.84+.08*Math.cos(j*3+i));
+    }
+    tiles.count=n;
+  }
   if(!city){
     let n=0;
     for(const [dx,z,w,d,a] of [[-.43,202,.75,.41,.16],[.37,202.08,.71,.53,-.14],
@@ -271,8 +279,7 @@ function paving(terrain,city,kit,frost){
     for(const [sx,sz] of Object.values(stations)){
       const side=Math.sign(sx-440.5);
       for(let j=0;j<3;j++){
-        const x=440.5+side*(1.23+j*.42+.115*Math.cos(sz*7+j*3));
-        const z=sz+1.13+.093*Math.sin(j*1.8+sz)-Math.max(0,sz-217.6)*(.57-.21*j);
+        const [x,z]=approach(sx,sz,.31+j*.19);
         const worn=.5+.5*Math.sin(sz*3+j*1.7);
         set(n++,x,z,.26+.19*worn,.49-.16*worn,side*(j-1)*.54+sz,0xb3a387,.82+j*.08);
       }
@@ -284,17 +291,20 @@ function paving(terrain,city,kit,frost){
       side:T.DoubleSide,vertexColors:true
     }),city?24:48);
     blooms.name='Bellstars';blooms.receiveShadow=true;
+    let flowers=0;
     for(let i=0;i<blooms.count;i++){
       const cluster=Math.floor(i/3),offset=i%3-1;
       const side=cluster%2?1:-1;
       const x=(city?416.5:440.5)+side*((city?2.61:1.25)+.115*Math.sin(i*3.71));
       const z=(city?193.6:202.84)+cluster*(city?1.83:1.02)+offset*.18;
+      if(forestHit(x,z,.18,city)||(city?underCart(x,z,.23):workLane(x,z,.46)))continue;
       stone.position.set(x,terrain(x*16,z*16),z);
       stone.rotation.set(0,i*2.4,0);
       stone.scale.setScalar(1.18+.33*Math.cos(i*4.6));
-      stone.updateMatrix();blooms.setMatrixAt(i,stone.matrix);
-      blooms.setColorAt(i,color.set(city?0xffd688:i%3?0xffb7cf:0xfff6ff));
+      stone.updateMatrix();blooms.setMatrixAt(flowers,stone.matrix);
+      blooms.setColorAt(flowers++,color.set(city?0xffd688:i%3?0xffb7cf:0xfff6ff));
     }
+    blooms.count=flowers;
     group.add(blooms);
   }
   return group;
@@ -363,6 +373,17 @@ function understory(border,cottage,terrain,frost,path,glowTex){
     };
     const stamp=new T.Object3D(),tint=new T.Color();
     function batch(name,plants,parent=border){
+      if(parent===border){
+        // Shift the verge around the five work paths instead of placing
+        // roots, branches and ferns across their mouths.
+        plants=plants.flatMap(([x,z,s,a])=>{
+          const r=Math.min(.36,.22*s);
+          for(const dz of [0,-.44,.44,-.86,.86]){
+            if(!workLane(x,z+dz,.29+r)&&!forestHit(x,z+dz,r))return [[x,z+dz,s,a]];
+          }
+          return [];
+        });
+      }
       const geometry=kit.getObjectByName(T.PropertyBinding.sanitizeNodeName(name))?.geometry;
       if(!geometry)return;
       if(!geometry.attributes.bend){
@@ -439,11 +460,9 @@ function workPaths(bed,terrain){
   const col=new T.Color();
   for(const [x,z] of Object.values(stations)){
     const start=positions.length/3,side=Math.sign(x-440.5);
-    const join=Math.min(218.65,z+1.13),road=trailX(join)+side*.47;
     for(let j=0;j<=12;j++){
       const t=j/12,turn=Math.max(0,(t-.68)/.32);
-      const u=road+(x-road)*t;
-      const v=join+(z+1.15-join)*Math.sin(t*1.77)+.094*Math.sin(t*6.2+z)-.605*turn*turn;
+      const [u,v]=approach(x,z,t);
       for(let i=0;i<7;i++){
         const across=(i-3)/3,edge=Math.abs(across);
         const px=u+side*turn*across*.42;

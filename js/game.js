@@ -20,7 +20,7 @@ import {openIntro} from './eclipse/intro.js';
 import {cricketCall,cricketGreeting,lastEvening,KUMO_RAIL,followRide,underBridgeCover,chaseMarker,childGoal,homecoming,hunterPace,echoSeconds,CHILD,CHILD_BOUNDS,SCALE as CHILD_SCALE,GAMES as CHILD_GAMES,MARE} from './eclipse/childhood.js';
 /* chapter boundaries by name, so a new beat never shifts them */
 const CH2_AT=CHILD.findIndex(b=>b.kind==='card'&&b.n===2),CH3_AT=CHILD.findIndex(b=>b.kind==='card'&&b.n===3),GRAVES_AT=CHILD.findIndex(b=>b.graves);
-import {trail,firstNight,forestScene,forestHit,wardClutter,clearingClutter,inClearing,objective,practice,inWard,chapterHours} from './eclipse/forest.js';
+import {trail,firstNight,forestScene,forestHit,forestQuery,wardClutter,clearingClutter,inClearing,objective,practice,inWard,chapterHours} from './eclipse/forest.js';
 import { drawInterior } from './indoor-map.js';
 import { storage } from './containers.js';
 import { fieldKit, recoveryCount } from './field-kit.js';
@@ -499,7 +499,7 @@ const bots = BOTS.map(([name, look], i) => {
 function nearObjects(x, y, rad, fn) {
   const i0 = Math.max(0, Math.floor((x - rad) / T)), i1 = Math.min(N - 1, Math.floor((x + rad) / T));
   const j0 = Math.max(0, Math.floor((y - rad) / T)), j1 = Math.min(N - 1, Math.floor((y + rad) / T));
-  const clearing=FLOOR===1&&i1>=436&&i0<=445&&j1>=198&&j0<=220&&inClearing(P.stats.lostForest);
+  const clearing=FLOOR===1&&forestQuery(i0,i1,j0,j1)&&inClearing(P.stats.lostForest);
   const ward=FLOOR===1&&i1>=409&&i0<=424&&inWard(P.stats.lostForest);
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) for (const o of world.grid[j * N + i]) {
     if(!(ward&&wardClutter(o))&&!(clearing&&clearingClutter(o)))fn(o);

@@ -1,6 +1,7 @@
 import {ford,bend} from '../eclipse/ford.js';
 import {projectSurface,swatch} from './masonry.js';
-import {lastCart} from '../eclipse/forest.js';
+import {deerPath} from '../eclipse/ridge.js';
+import {lastCart,gatePiers} from '../eclipse/forest.js';
 import * as T from 'three';
 
 // The perimeter lies beyond the playable ward. Build each side as a single
@@ -78,7 +79,9 @@ export function district(terrain,city){
     for(const side of [-1,1]){
       for(let j=0;j<6;j++){
         if((side<0&&j===2)||(side>0&&j===4))continue;
-        const x=416.5+side*(6.4+rand()*.54),z=188.4+j*4.1;
+        // Recess the shop behind the west-road shelter, keeping its awning off the canvas.
+        const recess=side<0&&j===3?2.25:0;
+        const x=416.5+side*(6.4+rand()*.54+recess),z=188.4+j*4.1;
         const y=ground(x,z),h=4.3+rand()*3.7,front=x-side*1.81;
         block(x,y-2,z,3.6,h+2,3.96,j%2?0xb3967e:0xc8b69b);
         block(x,y-1.4,z,3.73,2.6,4,0x615867);
@@ -124,7 +127,7 @@ export function district(terrain,city){
     facade('Aetheris bell towers','north');
     // An open gate frames the southern road and the exam cart.
     const y=ground(416.5,211);
-    for(const x of [412.9,420.1]){
+    for(const x of gatePiers){
       block(x,y-2,211,3,8,3,0x847a81);
       block(x,y+6,211,3.52,3.13,3.52,0x423c5d,.26,.26);
       block(x,y+2.3,209.45,1.16,2.72,.09,0x9e3540);
@@ -338,7 +341,15 @@ export function district(terrain,city){
     }
     for(const side of [-1,1]){
       for(let i=0;i<38;i++){
-        const x=440.5+side*(11.8+rand()*4.5),z=189+i+rand();
+        let x=440.5+side*(11.8+rand()*4.5);
+        let z=189+i+rand();
+        // The perimeter firs are baked into a mesh, independent of the
+        // seeded trees. Leave room for both horses and the camera.
+        if(side>0&&x>454.6&&z>202&&z<214)x-=2.1;
+        if(side>0&&Math.abs(z-deerPath(x))<2.65){
+          z=deerPath(x)+(z<deerPath(x)?-1:1)*(2.7+.4*(i%3));
+        }
+        if(Math.abs(z-ford.z)<2.6)z+=z<ford.z?-2.65:2.65;
         spruce(x,ground(x,z),z,3.6+rand()*7.8);
       }
       batch(side<0?'Western firs':'Eastern firs');

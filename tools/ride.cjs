@@ -155,6 +155,14 @@ const assert = require('node:assert/strict');
           cliff(){
             testRide.start();testRide.stop();
             P.riding=false;P.mount=null;
+            // Query the same small area used by walking and interaction, not
+            // a large search box which also intersects the cottage.
+            for(const o of world.objects){
+              if(o.gone||!o.solid||!clearingClutter(o))continue;
+              let found=false;
+              nearObjects(o.x,o.y,30,q=>{if(q===o)found=true});
+              if(found)throw Error('Hidden obstacle '+o.type+' '+o.x+','+o.y);
+            }
             forestPlace(458*T,207.4*T);
             if(!nearRock()||blocked(P.x,P.y,4))throw Error('Approach '+JSON.stringify([useAction().k,childRideOk(),blocked(P.x,P.y,4),P.stats.lostForest.line]));
             use();

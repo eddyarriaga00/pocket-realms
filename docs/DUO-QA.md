@@ -60,3 +60,17 @@ node tools/term-evidence.cjs http://127.0.0.1:8175 --reload --archive
 The first two runs reload after the escape decision and follow Sen’s report. The last run starts at Ilsa, tries the forgery, binds the authentic account and reloads before Bram. It pairs the cuff with the lamp and the paper with the well. Omit --archive for legacy reports. The harness moves between stations and advances assignment objectives directly.
 
 On hardware, play through without skipping travel. Check safe areas after rotating, listen for one low and two high chimes, background the app mid-chase and verify that Resume restores a full cue. Check frame pacing during the lunge and when returning to the city.
+
+### Chapters 1–3 placement
+
+Run a local server on port 8175 from the repository root, then run the following checks with Playwright browsers installed.
+
+```sh
+node tools/chapter-placement.mjs
+node tools/ride.cjs --cliff
+node tools/practical.cjs http://127.0.0.1:8175
+```
+
+The placement check searches the chapter footprints for reachable doors and interaction points, then samples NPC routes against furniture. The browser runs check the live collision query, the climb and return, the seasonal bench, the exam cart and both reverse views of the south gate. Set SHOTS=1 for the cliff screenshots. The route search uses authored geometry and does not simulate every encounter or camera angle.
+
+On device, walk from the loom across to the spring. Follow the deer path to Gull Rock, then turn the camera toward the sea. In the ward, walk around the school bench and follow the footprints beyond the arch. Check that neither the pillars nor the trees obscure the traveler.
