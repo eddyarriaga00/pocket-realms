@@ -8496,6 +8496,18 @@ function childEnter(resuming = false){
   { const was=CH.el, near=was&&b.elias&&!b.at&&CH.elAge===b.age&&Math.hypot(was.x-b.elias[0],was.y-b.elias[1])<14;
     CH.el=b.elias?(near?was:{x:b.elias[0],y:b.elias[1]}):null;CH.elVia=near?{x:b.elias[0],y:b.elias[1]}:null;CH.elAge=b.age;CH.elV=near?CH.elV||0:0;
     CH.elTo=b.eliasTo?{x:b.eliasTo[0],y:b.eliasTo[1]}:null; CH.sat=0; CH.elSit=0; CH.wait=0; CH.barkT=6; if(CH.dark){CH.dark=0;lanternDark(0)} if(P.sit&&P.sit.step)P.sit=null; }
+  // Supper exits facing down the road. Stage the return under its existing fade.
+  CH.stepView=false;
+  if(b.game==='map'){
+    CH.el={x:b.sit[0]+.8,y:b.sit[1]};
+    CH.elVia=CH.elTo=null;CH.elSit=1;
+    if(!resuming || Math.hypot(P.x/T-b.to[0],P.y/T-b.to[1])<b.r){
+      if(!resuming)forestPlace((b.sit[0]-.28)*T,(b.sit[1]+1.55)*T);
+      CH.stepView=true;
+      CH.stepStart=performance.now();
+      if(r3?.cam)Object.assign(r3.cam,{yaw:-.12,yawTo:null,spin:0,pY:0,pP:0});
+    }
+  }
   CH.rideTrail=[];
   if(b.ride){
     CH.elVia=null;
@@ -9267,6 +9279,11 @@ const G3 = {
     if(!childActive()||!CH.live)return null;
     const b=childBeat();if(!b)return null;
     if(b.kind==='card')return {id:'card'+b.n,yaw:0,orbit:.2,dist:7.4,pitch:.5,y:1.3};
+    if(b.game==='map'&&CH.stepView&&!CH.game){
+      if(P.moving||r3?.cam?.manualAt>CH.stepStart)CH.stepView=false;
+      else return {id:'cottageArrival',at:{x:b.sit[0]+.35,y:b.sit[1]+.56},
+        yaw:-.12,dist:3.65,pitch:.14,y:1.26,snap:1,gnd:1,low:1};
+    }
     if(CH.game&&P.sit&&CH.elSit){const mx=(P.sit.x/T+CH.el.x)/2,my=P.sit.y/T,g=globalThis.__sc||[]; /* the two of them on the step, held in the upper half above the board */
       return {id:'stepTalk',at:{x:mx+(g[4]??0),y:my+(g[5]??0)},yaw:g[0]??.6,dist:g[1]??2.1,pitch:g[2]??.12,y:g[3]??.25,low:1}}
     if(CH.in&&document.getElementById('childGame')){const v=CH.game==='tea'&&ROOM.view();if(v)return {id:'teaPour',at:{x:v.x+4.15,y:v.y+5.02},yaw:.62,dist:1.7,pitch:.5,y:1.85,snap:1}; /* the pour is played on the bench itself: close on the two cups */const cs=cineShot('tea');if(cs)return {id:'teaIn',at:cs.at,yaw:cs.yaw,dist:cs.dist,pitch:cs.pitch,y:cs.y,low:1,snap:1}} /* the bench and the two of them, held in the upper half above the cups */
@@ -9303,7 +9320,7 @@ const G3 = {
   get hunt(){return started?HUNT.view():null},
   /* the storm of the first night, from the cedars to the cottage door */
   get storm(){const f=P.stats.lostForest;return !!(started&&f?.dawn?.road&&f.step<2&&!f.done&&onForestPath())},
-  get child(){if(!started||!childActive())return null;const b=childBeat()||{};const c0=P.stats.lostForest.child,mp=(b.mare||c0.horse)&&!P.riding&&!b.asElias&&!CH.in?(c0.mareAt||MARE):null;return {mare:mp?{x:mp[0],y:mp[1]}:null,kumo:b.ride?CH.el:!b.asElias&&!CH.in&&(b.mare||c0.horse)?{x:KUMO_RAIL[0],y:KUMO_RAIL[1]}:null,eliasMounted:!!b.ride,elias:CH.el,eliasSit:!!CH.elSit,asElias:!!b.asElias,kin:P.look.avatar,noBaby:!!b.noBaby&&!(b.cast&&CH.given===P.stats.lostForest.child.beat),tea:CH.in&&CH.game==='tea'?globalThis.__tea||{i:0,lv:[0,0],held:false}:null,dawn:!!b.graves,murk:!!b.asElias&&!b.graves,cast:CH.par?CH.par.filter(q=>!q.gone).map(q=>q.baby&&CH.given===P.stats.lostForest.child.beat?{...q,baby:0}:q):null,atStones:b.graves&&CH.atStones,shoreListen:CH.shoreListen,graves:b.graves?(P.stats.lostForest.child.i||0):P.stats.lostForest.child.beat>GRAVES_AT?3:0,scale:b.asElias?1.04:(CHILD_SCALE[b.age]||1),lantern:!!b.lantern&&!CH.in,indoors:!!CH.in,notches:b.asElias?0:P.stats.lostForest.child.beat<2?6:P.stats.lostForest.child.beat===2?(P.stats.lostForest.child.cut7?7:6):Math.min(12,b.age||7),flint:CH.flint?{ph:CH.flint.ph,t:CH.flint.t,hits:CH.flint.hits,n:CH.flint.n,st:CH.flint.st,ok:CH.flint.ok}:null,mark:CH.mark?{ph:CH.mark.ph,t:CH.mark.t,k:CH.mark.k,held:CH.mark.held}:null,jar:b.bugs?{n:CH.catch?CH.catch.keep:Math.min(1,P.stats.lostForest.child.i||0),rel:!!CH.catch?.rel,dur:CH.catch?.dur||0,bug:CH.catch?[CH.catch.x,CH.catch.y]:c0.i>=b.pts.length?null:(g=>g&&[g.x,g.y])(childGoalPx()),t:CH.catch?CH.catch.t:-1,listen:CH.listen||0,sing:CH.bugT||0,alert:CH.alert||0}:b.mid==='mark'&&!CH.mark&&!c0.cut7?carriedJar:null}},
+  get child(){if(!started||!childActive())return null;const b=childBeat()||{};const c0=P.stats.lostForest.child,mp=(b.mare||c0.horse)&&!P.riding&&!b.asElias&&!CH.in?(c0.mareAt||MARE):null;return {mare:mp?{x:mp[0],y:mp[1]}:null,kumo:b.ride?CH.el:!b.asElias&&!CH.in&&(b.mare||c0.horse)?{x:KUMO_RAIL[0],y:KUMO_RAIL[1]}:null,eliasMounted:!!b.ride,elias:CH.el,eliasSit:!!CH.elSit,flourBoard:b.game==='map',asElias:!!b.asElias,kin:P.look.avatar,noBaby:!!b.noBaby&&!(b.cast&&CH.given===P.stats.lostForest.child.beat),tea:CH.in&&CH.game==='tea'?globalThis.__tea||{i:0,lv:[0,0],held:false}:null,dawn:!!b.graves,murk:!!b.asElias&&!b.graves,cast:CH.par?CH.par.filter(q=>!q.gone).map(q=>q.baby&&CH.given===P.stats.lostForest.child.beat?{...q,baby:0}:q):null,atStones:b.graves&&CH.atStones,shoreListen:CH.shoreListen,graves:b.graves?(P.stats.lostForest.child.i||0):P.stats.lostForest.child.beat>GRAVES_AT?3:0,scale:b.asElias?1.04:(CHILD_SCALE[b.age]||1),lantern:!!b.lantern&&!CH.in,indoors:!!CH.in,notches:b.asElias?0:P.stats.lostForest.child.beat<2?6:P.stats.lostForest.child.beat===2?(P.stats.lostForest.child.cut7?7:6):Math.min(12,b.age||7),flint:CH.flint?{ph:CH.flint.ph,t:CH.flint.t,hits:CH.flint.hits,n:CH.flint.n,st:CH.flint.st,ok:CH.flint.ok}:null,mark:CH.mark?{ph:CH.mark.ph,t:CH.mark.t,k:CH.mark.k,held:CH.mark.held}:null,jar:b.bugs?{n:CH.catch?CH.catch.keep:Math.min(1,P.stats.lostForest.child.i||0),rel:!!CH.catch?.rel,dur:CH.catch?.dur||0,bug:CH.catch?[CH.catch.x,CH.catch.y]:c0.i>=b.pts.length?null:(g=>g&&[g.x,g.y])(childGoalPx()),t:CH.catch?CH.catch.t:-1,listen:CH.listen||0,sing:CH.bugT||0,alert:CH.alert||0}:b.mid==='mark'&&!CH.mark&&!c0.cut7?carriedJar:null}},
   terrainProgress(value){BOOT.stage=value},
   get eclipseTerrain(){return !had||!!P.stats.lostForest?.campaign},
   storageLoot,

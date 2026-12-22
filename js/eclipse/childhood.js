@@ -116,7 +116,7 @@ export const CHILD=[
     choices:[['tin','“What’s in the tin?”'],['mother','“You said my mother saw the lamp.”']],key:'tin',
     reply:{tin:['bell','Elias','“A bell. Yours. It came tied to your blanket, and it is the only thing in this house that frightens me.” He sets down his chopsticks. “Bring the flour board out to the step. I will show you why we keep the lamp.”'],
       mother:['boots','Elias','“I did say that.” He turns his cup a quarter turn, then back. “I have been deciding for seven years how to say the rest. Come out to the step. I need the night air for it.”']}},
-  {cue:'wars',kind:'game',game:'map',age:7,hour:.69,elias:[439.7,203.4],to:DOOR,r:2.4,sit:STEP,verb:'Sit down',title:'The map on the step',hint:'Elias sits down on the cottage step and dusts a board with rice flour. Sit down beside him.'},
+  {cue:'wars',kind:'game',game:'map',age:7,hour:.69,elias:[439.7,203.4],to:DOOR,r:2.4,sit:STEP,verb:'Sit down',title:'The map on the step',hint:'Sit beside Elias on the cottage step. He’s brought the flour board.'},
   {cue:'forest',kind:'card',n:2,title:'The night you arrived',sub:'Elias’s story · Seven years earlier',age:7,hour:.93,asElias:1,at:EDGE},
   /* The crossing, played. Elias walks out to the edge of the wood and the two of them are waiting without a light. */
   {cue:'forest',kind:'walk',age:7,hour:.93,asElias:1,noBaby:1,at:[446.5,285.6],to:[447.9,292.1],r:1.6,verb:'Take him',snd:'rustle',title:'Elias: the crossing',hint:'Seven years earlier. You walk in Elias’s boots. Two people are waiting where the forest ends, and one of them is carrying you.',

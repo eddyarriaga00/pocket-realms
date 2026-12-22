@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 (async () => {
   const browser = await chromium.launch({executablePath:process.env.CHROMIUM,args:['--enable-unsafe-swiftshader']});
   try {
-    const page = await browser.newPage({viewport:{width:382,height:580},isMobile:true,hasTouch:true,serviceWorkers:'block'});
+    const page = await browser.newPage({viewport:process.argv.includes('--evening')?{width:435,height:640}:{width:382,height:580},isMobile:true,hasTouch:true,serviceWorkers:'block'});
     page.setDefaultTimeout(90000);
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
@@ -18,7 +18,9 @@ const assert = require('node:assert/strict');
             c.beat=CHILD.findIndex(b=>b.game==='map');
             c.said={tin:'tin'};
             childEnter();
-            forestPlace(...childBeat().to.map(v=>v*T));
+            if(!childReady()||!CH.elSit||!CH.stepView)throw Error('Cottage arrival');
+          },
+          sitDown(){
             childUse();
           },
           firstLight() {
@@ -172,7 +174,7 @@ const assert = require('node:assert/strict');
     await page.waitForSelector('#chronicle');
     await page.keyboard.press('b');
     assert.equal(await page.locator('#bag.open').count(), 0);
-    if(process.argv.includes('--escape')||process.argv.includes('--hard-chase'))await page.evaluate(()=>{window.shot=__r3.render;__r3.render=()=>{}});
+    if(process.argv.includes('--evening')||process.argv.includes('--escape')||process.argv.includes('--hard-chase'))await page.evaluate(()=>{window.shot=__r3.render;__r3.render=()=>{}});
     await page.tap('.ch-skip');
     await page.waitForSelector('#chronicle',{state:'detached'});
     if(process.argv.includes('--hard-chase')){
@@ -209,7 +211,14 @@ const assert = require('node:assert/strict');
       return;
     }
     if(process.argv.includes('--evening')){
-      await page.evaluate(()=>testRide.evening());
+      await page.waitForSelector('body.meadowHunt');
+      await page.evaluate(()=>{testRide.evening();window.shot()});
+      if(process.env.SHOTS){
+        await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+        await page.evaluate(()=>{for(let i=0;i<4;i++)window.shot()});
+        await page.screenshot({path:'/tmp/arrival.png'});
+      }
+      await page.evaluate(()=>testRide.sitDown());
       await page.waitForSelector('.fm');
       await page.evaluate(()=>{
         const svg=document.querySelector('.fm');
@@ -221,11 +230,13 @@ const assert = require('node:assert/strict');
           const t=p.matrixTransform(svg.getScreenCTM());
           svg.dispatchEvent(new PointerEvent(x===36?'pointerdown':'pointermove',{clientX:t.x,clientY:t.y,pointerId:1}));
         }
-        for(const b of ['mine','home','mine'])svg.querySelector('[data-b='+b+']').dispatchEvent(new MouseEvent('click'));
-        for(let i=0;i<5;i++)document.querySelector('.cg-foot button').click();
+        for(const b of ['mine','home'])svg.querySelector('[data-b='+b+']').dispatchEvent(new MouseEvent('click'));
+        document.querySelector('.cg-foot button').click();
+        svg.querySelector('[data-b=mine]').dispatchEvent(new MouseEvent('click'));
+        for(let i=0;i<8;i++)document.querySelector('.cg-foot button').click();
       });
       await page.waitForSelector('#forestScene');
-      if(process.env.SHOTS)await page.screenshot({path:'/tmp/evening.jpg'});
+      if(process.env.SHOTS){await page.evaluate(()=>window.shot());await page.screenshot({path:'/tmp/evening.jpg'})}
       await page.evaluate(()=>{
         for(let i=0;i<5;i++)document.querySelector('#forestScene footer button').click();
       });

@@ -37,7 +37,7 @@ import { reach, fist, plant } from './pose.js';
 import { loadCharacters, makeCharacter, nonPlayerLook, weaponModel, animate, swing, punch, flinch, GRAD, patchAnime, patchValleyTrees, patchFade, CAMFADE, CAMFADE_B, CAMHERO, TREE_FOCUS, HAIR_T } from './character.js';
 import { clone as skClone2 } from 'three/addons/utils/SkeletonUtils.js';
 import './horrors.js';
-import { LEAF, birchGeo, willowGeo, fernGeo, reedGeo, shroomGeo, NATURE, pineGeo, oakGeo, charredGeo, stumpGeo, rockGeo, bushGeo, tuftGeo, flowerGeo, buildStruct, bake, CREATURE, FAUNA, stag, horse, hollow, h2, gm, rnd, carMods, GLOW_MATS, tm } from './props.js';
+import { box as stepPlank, cyl as flour, LEAF, birchGeo, willowGeo, fernGeo, reedGeo, shroomGeo, NATURE, pineGeo, oakGeo, charredGeo, stumpGeo, rockGeo, bushGeo, tuftGeo, flowerGeo, buildStruct, bake, CREATURE, FAUNA, stag, horse, hollow, h2, gm, rnd, carMods, GLOW_MATS, tm } from './props.js';
 import { createPost } from './post.js';
 import { buildKonbini, buildAtm } from './konbini3d.js';
 import { buildStation, buildTrain, nameTex, paintBoard } from './subway3d.js';
@@ -2954,6 +2954,28 @@ export async function createR3D(G) {
       wreck.position.set(cx,base,cz);wreck.rotation.set(.12,.55,-.22);scene.add(wreck)}
     wreck.visible=true;
   }
+  let lessonStep;
+  function stepTick(active){
+    if(active&&!lessonStep){
+      lessonStep=new T.Group();
+      lessonStep.name='Cottage lesson step';
+      lessonStep.add(
+        stepPlank(2.56,.29,.68,'#61351f',0,.13,-.18),
+        stepPlank(2.64,.06,.76,'#b57443',0,.30,-.18),
+        stepPlank(2.62,.04,.04,'#452319',0,.24,.16),
+        stepPlank(.56,.045,.37,'#663716',-.91,.355,-.12),
+        stepPlank(.53,.025,.34,'#c58b53',-.91,.39,-.12)
+      );
+      const dust=flour(.135,.155,.014,'#f8e6bf',-.91,.41,-.12,18);
+      dust.scale.x=1.5;
+      lessonStep.add(dust);
+      scene.add(lessonStep);
+    }
+    if(lessonStep){
+      lessonStep.visible=!!active;
+      if(active)lessonStep.position.set(440.55,gy(440.55*TS,203.42*TS),203.42);
+    }
+  }
   let keeperZ=202.2,walkingChapter,lampHand,longRoad=null;
   function chapterCast(P,dt,t){
     lampHand=null;
@@ -2964,6 +2986,7 @@ export async function createR3D(G) {
       if(waiting||mare)mareTick(waiting,dt,t);
     }
     if(!frameChild)gravesTick(G.P.stats.lostForest?.campaign&&G.P.stats.lostForest.child?.done?3:0);
+    stepTick(FL===1&&!G.indoor&&frameChild?.eliasSit&&frameChild.flourBoard);
     wreckTick(FL===1&&!!G.P.stats.lostForest?.campaign);
     yardTick(FL===1&&!!G.P.stats.lostForest?.campaign&&!G.indoor);
     const f=P.stats.lostForest;
