@@ -1,0 +1,49 @@
+import assert from 'node:assert/strict';
+import {checkpoint, encodeFloor, decodeFloor, restoreProgress} from '../js/checkpoint.js';
+import {restoredClock, advanceStoryClock} from '../js/eclipse/calendar.js';
+import {initParty} from '../js/party.js';
+
+const json = value => JSON.parse(JSON.stringify(value));
+const data = {
+  fires: [[1,2,0],[3,4,100]],
+  walls: [[5,6,'plot',{g:.42}],[7,8,'sign',{s:'Elias'}],[9,10,'chest',{berry:2}],[11,12,'wall']],
+  bed: [13,14], grave: [15,16,{ore:8}]
+};
+const {fires,walls,bed,grave} = decodeFloor(json(data));
+assert.deepEqual(encodeFloor(fires,[...walls,{gone:true}],bed,grave),data);
+assert.equal(decodeFloor({walls:[null,[],...data.walls],fires:true}).walls.length,4);
+const p = {inv:{},x:2,y:3,food:90,warm:100,look:{avatar:4},stats:{stags:1,tides:1,mirrors:2},
+  floors:{2:data},pk:{rock:true,sx:4,sy:5}};
+const clock = restoredClock({day:22,t:0});
+assert.equal(clock.night,true);
+assert.equal(clock.t,0);
+assert.equal(restoredClock({day:0,t:null}).t,.06);
+const make = rooms => json(checkpoint(p,clock,1,data,rooms));
+const s = make([]);
+assert.deepEqual([s.x,s.y],[4,5]);
+assert.deepEqual(s.floors,{1:data,2:data});
+assert.deepEqual(restoreProgress(s,1,p).cleared,{2:true,3:true,4:true});
+assert.equal(restoreProgress(s,1,p).hp,100);
+assert.equal(restoreProgress({food:0},1,p).food,0);
+const interior = make([{inside:false},{inside:true,out:{x:6,y:7}}]);
+assert.deepEqual([interior.x,interior.y],[6,7]);
+const f = {step:18};
+advanceStoryClock(clock,f,null,.9,.25);
+assert.equal(f.sky.days,1);
+assert.equal(clock.day,22);
+const saved = json(f);
+advanceStoryClock(clock,saved,null,.9,0);
+assert.ok(Math.abs(clock.t-.15)<1e-9);
+advanceStoryClock(clock,{step:2,edition:1,dawn:true},null,.04,.25);
+assert.equal(clock.t,.69);
+assert.equal(clock.sceneWeather,'Rain');
+const party = initParty({P:p,blocked:()=> 'story',toast(){},sfx(){}});
+const before = [...party.list()];
+const click = (key,value) => party.appClick({target:{closest:q=>q==='[data-'+key+']'?{dataset:{[key]:value}}:null}});
+click('hsel',5);
+assert.doesNotMatch(party.view(), /data-hslot|data-hplay/);
+click('hslot',1);
+click('hplay');
+assert.deepEqual(party.list(),before);
+assert.equal(p.look.avatar,4);
+console.log('Checkpoint round trip, damaged rows, story clock and protagonist lock passed');

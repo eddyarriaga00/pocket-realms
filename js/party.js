@@ -141,12 +141,13 @@ export function initParty(api) {
   function click(e) { const b = e.target.closest('[data-hero]'); if (!b) return false; swap(+b.dataset.hero); return true; }
 
   // the Heroes app on the phone: every hero as a tall card on their element's colour; tap one for the detail page,
-  // where you can put them in a party slot or play as them straight away
+  // keep talents and biographies available even when the story locks the roster.
   let sel = 0, missing = false; const full = {};
   function fullShot(id) { if (!full[id]) { try { const c = api.full && api.full(id); if (c) full[id] = c.toDataURL('image/png'); } catch (e) { /* not loaded yet */ } } if (!full[id]) missing = true; return full[id] || ''; }
   function view() {
     missing = false; const L = list();
     if (sel && HEROES[sel]) { const h = HEROES[sel], c = EL_COL[h.el], [bn, bd] = BURST_INFO[h.el], at = L.indexOf(sel), on = sel === cur(), src = fullShot(sel);
+      const lock = blocked();
       return `<div class="heroes hd" style="--c:${c}"><button class="hback" data-hback>‹ All heroes</button>
         <div class="hpic">${src ? `<img src="${src}" alt="">` : '<span class="hload"></span>'}<i class="hsig">${sigil(h.el)}</i></div>
         <div class="hname"><small>${EL_NAME[h.el].toUpperCase()} · ${h.role}</small><b>${h.name}</b></div>
@@ -154,8 +155,9 @@ export function initParty(api) {
         ${talView(sel, h)}
         ${frView(sel, h)}
         <div class="hrow"><i class="ps">P</i><div><b>Passive · ${PASSIVE[h.el].split(':')[0]}</b><p>${PASSIVE[h.el].split(': ')[1].replace(/^./, m => m.toUpperCase())}.</p></div></div>
+        ${lock ? `<div class="hrow"><div><b>${on ? 'Playing now' : 'Story character'}</b><p>${lock}</p></div></div>` : `
         <div class="hslots"><span>Party slot</span>${[0, 1, 2, 3].map(i => `<button data-hslot="${i}" class="${at === i ? 'on' : ''}">${i + 1}</button>`).join('')}</div>
-        <button class="hplay" data-hplay ${on ? 'disabled' : ''}>${on ? 'Playing now' : 'Play as ' + h.name}</button></div>`; }
+        <button class="hplay" data-hplay ${on ? 'disabled' : ''}>${on ? 'Playing now' : 'Play as ' + h.name}</button>`}</div>`; }
     const rz = reso(), rs = rz ? `<div class="hreso" style="--c:${RESO[rz][2]}"><i>\u2726</i><div><b>${RESO[rz][0]}</b><small>${RESO[rz][1]}</small></div></div>` : `<div class="hreso off"><i>\u2726</i><div><b>No resonance</b><small>Two Pyro heroes, or four different elements, give the party a bonus</small></div></div>`;
     return `<div class="heroes"><div class="hhead"><b>Roster · ${Object.keys(HEROES).length}</b><span>Numbers mark your party of four</span></div>${rs}<div class="hgrid">` +
       Object.entries(HEROES).map(([id, h]) => { id = +id; const c = EL_COL[h.el], at = L.indexOf(id), src = fullShot(id);
@@ -183,9 +185,15 @@ export function initParty(api) {
     const t = e.target; let b;
     if ((b = t.closest('[data-hsel]'))) { sel = +b.dataset.hsel; sfx('ui'); return 'render'; }
     if (t.closest('[data-hback]')) { sel = 0; sfx('ui'); return 'render'; }
-    if ((b = t.closest('[data-hslot]'))) { return 'render'; setSlot(+b.dataset.hslot, sel); if (!list().includes(cur())) { P.look = { ...P.look, avatar: list()[0] }; onSwap(list()[0]); } sfx('ui'); return 'render'; }
+    if ((b = t.closest('[data-hslot]'))) {
+      const why = blocked();
+      if (why) { toast(why); sfx('deny'); return 'render'; }
+      setSlot(+b.dataset.hslot, sel);
+      sfx('ui');
+      return 'render';
+    }
     if ((b = t.closest('[data-tal]'))) { const why = talUp(sel, b.dataset.tal); if (why) { toast(why); sfx('deny'); } else { sfx('level'); toast(`${HEROES[sel].name} · ${TAL_INFO[b.dataset.tal][0]} Lv ${tal(sel)[b.dataset.tal]}`); api.save && api.save(); } return 'render'; }
-    if (t.closest('[data-hplay]')) { if (!list().includes(sel)) setSlot(list().indexOf(cur()), sel); swap(sel); return 'render'; }
+    if (t.closest('[data-hplay]')) { swap(sel); return 'render'; }
     return null;
   }
   return { reso, resoAtk, resoDef, RESO, bond, flv, tal, talK, talCap, list, swap, cycle, setSlot, el, hud, click, view, appClick, open: () => { sel = 0; }, get missing() { return missing; }, HEROES, EL_COL, EL_NAME, get cd() { return cd; } };

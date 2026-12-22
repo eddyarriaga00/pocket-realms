@@ -85,7 +85,7 @@ const L = {
     ['counter', 5.4, 2.6, 4.6, 0.8, { col: '#2a3f6e', act: { k: 'Front desk', sub: 'Bounties', do: 'legacy:Police' } }],
     ['board', 2.6, 0.12, 3.4, 0.2, { wall: 1, wanted: 1, act: { k: 'Wanted', sub: 'Bounty board', do: 'legacy:Police' } }],
     ['cell', 11.9, 2.3, 3.6, 4.2, { act: { k: 'Holding cell', sub: 'Empty, for now', do: 'line:The cell is empty. The bench inside looks very uncomfortable.' } }],
-    ['desk', 3.0, 6.2, 1.8, 0.8, { pc: 1, act: { k: 'Computer', sub: 'Case files', do: 'line:CASE FILE: Aozora Mart robberies. Suspect: unknown. (For now.)' } }], ['desk', 6.4, 6.2, 1.8, 0.8, { pc: 1,  pc: 1 }],
+    ['desk', 3.0, 6.2, 1.8, 0.8, { pc: 1, act: { k: 'Computer', sub: 'Case files', do: 'line:CASE FILE: Aozora Mart robberies. Suspect: unknown. (For now.)' } }], ['desk', 6.4, 6.2, 1.8, 0.8, { pc: 1 }],
     ['chair', 3.0, 7.0, 0.6, 0.6, {}], ['chair', 6.4, 7.0, 0.6, 0.6, {}], ['shelf', 13.5, 7.6, 0.7, 3, { fill: 'files' }], ['plant', 0.6, 9.2, 0.6, 0.6, {}], ['logo', 7.6, 0.12, 2.6, 0.2, { wall: 1, text: 'POLICE' }],
     ['tv', 8.8, 0.12, 1.4, 0.2, { wall: 1, show: 'cctv' }], ['poster', 0.12, 4.0, 0.2, 0.6, { side: 'w', wall: 1, kind: 'wanted' }], ['poster', 0.12, 4.9, 0.2, 0.6, { side: 'w', wall: 1, kind: 'wanted' }], ['cables', 4.7, 6.7, 0, 0, { walk: 1, to: [3.6, 6.3], more: [[5.9, 6.3]] }]],
     people: [['Sgt. Mori', 5.4, 1.8, 0, { hair: 'ink', style: 'spiky' }, { shirt: '#2a3f6e', coat: '#2a3f6e', cap: '#1c2440', trim: '#e8eef8' }, ['Bounties are on the board. Bring them in, get paid.']],

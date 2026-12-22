@@ -1,3 +1,5 @@
+import { bindHold } from './hold-input.js';
+import { checkpoint, encodeFloor, decodeFloor, restoreProgress } from './checkpoint.js';
 import {hillPace,crag,climbStep,onApron,rockHit} from './eclipse/ridge.js';
 import {stepMaw} from './maw.js';
 import {inStream} from './eclipse/ford.js';
@@ -33,7 +35,7 @@ import {cityWatch} from './watch.js';
 import {dashboard} from './dashboard.js';
 import {initRelay} from './relay.js';
 import { drawBlocks, Footprints, fitPath, drawWard, directions, streetLabels } from './atlas.js';
-import {civilTime,seasonOf,storySeason,storyTime,solarTime,dark,sunrise,sunset} from './eclipse/calendar.js';
+import {restoredClock,civilTime,seasonOf,advanceStoryClock,solarTime,dark,sunrise,sunset} from './eclipse/calendar.js';
 import { currentFront, frontAt, forecastHTML } from './forecast.js';
 import { initEcho, drawThoughts, echoReply } from './echo.js';
 import { travelMode, directMode, routeTolerance, etaSeconds, driveInput, advanceRoute, nextTurn } from './navigation.js';
@@ -156,7 +158,6 @@ const ICO = {
   relic: '<path d="M12 2.5 19 7v10l-7 4.5L5 17V7z"/><path d="M12 2.5V12m0 0 7-5m-7 5-7-5m7 5v9.5"/>',
   wish: '<path d="M14.5 3l1.5 3.3 3.6.4-2.7 2.4.8 3.5-3.2-1.8-3.2 1.8.8-3.5-2.7-2.4 3.6-.4z"/><path d="M3 21l6.5-6.5M7 21l3-3M3 17l3-3"/>',
   leaf: '<path d="M12 21v-8M12 13c0-4.5 3-8 8.5-8 0 5.5-3.5 8.5-8.5 8M12 15c0-3.5-2.5-6-7.5-6 0 4.5 3 6.5 7.5 6"/>', star: '<path d="M12 3.5l2.6 5.6 6 .7-4.5 4.1 1.2 6-5.3-3-5.3 3 1.2-6L3.4 9.8l6-.7z"/>',
-  car: '<path d="M4.5 16.5V12l2-5.5h11l2 5.5v4.5zM3 12h18M7 16.5v2.5M17 16.5v2.5M7.5 13.5h.01M16.5 13.5h.01"/>',
   car: '<path d="M3 15.5V12l2.4-4.5h9.2L18.5 11l2.5 1.2v3.3"/><path d="M3 15.5h18M6.5 11.2h11.5"/><circle cx="7" cy="16.4" r="1.9"/><circle cx="17" cy="16.4" r="1.9"/>',
   cart: '<path d="M3 4h2.5l2 11h10l2-8H7"/><circle cx="9.5" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/>', glider: '<path d="M3 11c3-6 15-6 18 0-3-1.5-5-1.5-6 0-1.5-1.5-4.5-1.5-6 0-1-1.5-3-1.5-6 0Z"/><path d="M9 11l3 8 3-8"/>', sword: '<path d="M20 4l-9 9M20 4h-4.5M20 4v4.5M11 13l-3 3M6.5 14.5l3 3M5 19l2.5-2.5"/>', find: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
   ride: '<path d="M4 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0M14 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0M7 17l4-7h5l1 7M11 10 9 6H6"/>', help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/>',
@@ -793,6 +794,10 @@ function setStance(s = '') { if (s && stanceBlocked()) s = '';
   document.body.classList.toggle('crouched', !!s); }
 let stanceHold = 0, stanceLong = false;
 function stanceDown() { clearTimeout(stanceHold); stanceLong = false; stanceHold = setTimeout(() => { stanceLong = true; setStance(P.stance === 'crawl' ? 'crouch' : 'crawl'); buzz(10); }, 420); }
+function cancelStance() {
+  clearTimeout(stanceHold);
+  stanceHold = 0;
+}
 function stanceUp() { clearTimeout(stanceHold); stanceHold = 0; if (!stanceLong) setStance(P.stance ? '' : 'crouch'); stanceLong = true; }
 function setSprint(on = !sprintLock) { sprintLock = on; sprintIdle = 0; $('#bSprint').classList.toggle('on', on); $('#bSprint').setAttribute('aria-pressed', on); }
 // jump: a hop on the spot, or forward along the stick; it lands only on clear ground and clears low things like rocks and fences
@@ -901,15 +906,53 @@ $('#bAtk').insertAdjacentHTML('beforeend', svgI('plus', 'b')); $('#bPhone .pic')
 tap('#bTonic', () => quaff()); tap('#bBoard', () => SKATE.toggle()); tap('#bAtk', () => attack()); tap('#bDash', () => dash()); tap('#bStorm', () => storm()); tap('#bUse', () => use());
 let useMoreT = 0, useMoreK = '', useMoreL = [];
 $('#useMore').addEventListener('pointerdown', e => { const b = e.target.closest('[data-um]'); if (!b) return; e.preventDefault(); e.stopPropagation(); const m = useMoreL[+b.dataset.um]; if (m) { use(m); useMoreT = 0; } });
-tap('#bRide', () => ride()); { const b = $('#bSeal'); let tm = 0, long = false; b.addEventListener('pointerdown', e => { e.preventDefault(); long = false; tm = setTimeout(() => { long = true; sealNext(); buzz(14); }, 330); }); b.addEventListener('pointerup', () => { clearTimeout(tm); if (!long) castSeal(); }); b.addEventListener('pointercancel', () => clearTimeout(tm)); b.addEventListener('contextmenu', e => e.preventDefault()); } tap('#bBeast', () => openBestiary()); tap('#bMed', () => meditate()); tap('#bJump', () => jump()); { const b = $('#bCrouch'); if (b) { b.innerHTML = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="14.5" cy="5" r="2"/><path d="M13 8.5 8.5 12l3 2.5-1 5.5"/><path d="M8.5 12 6 16.5h4.5"/><path d="M13 8.5l3.5 3.5H20"/></svg><small>Crouch</small>';
-  b.addEventListener('pointerdown', e => { e.preventDefault(); stanceDown(); }); b.addEventListener('pointerup', () => { if (stanceHold) stanceUp(); }); b.addEventListener('pointercancel', () => { clearTimeout(stanceHold); stanceHold = 0; }); b.addEventListener('contextmenu', e => e.preventDefault()); } } tap('#bSprint', () => { setSprint(); sfx('ui'); }); tap('#bEat', () => eatBest());
+const heldControls = [];
+function holdButton(element, handlers) {
+  heldControls.push(bindHold(element, handlers));
+  element.addEventListener('contextmenu', event => event.preventDefault());
+}
+tap('#bRide', () => ride());
+{
+  let timer;
+  holdButton($('#bSeal'), {
+    start(event) {
+      event.preventDefault();
+      timer = setTimeout(() => { timer = null; sealNext(); buzz(14); }, 330);
+    },
+    finish() {
+      clearTimeout(timer);
+      if (timer !== null) castSeal();
+    },
+    cancel() { clearTimeout(timer); }
+  });
+}
+tap('#bBeast', () => openBestiary()); tap('#bMed', () => meditate()); tap('#bJump', () => jump()); { const b = $('#bCrouch'); if (b) { b.innerHTML = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="14.5" cy="5" r="2"/><path d="M13 8.5 8.5 12l3 2.5-1 5.5"/><path d="M8.5 12 6 16.5h4.5"/><path d="M13 8.5l3.5 3.5H20"/></svg><small>Crouch</small>';
+  holdButton(b, {
+    start(event) { event.preventDefault(); stanceDown(); },
+    finish() { if (stanceHold) stanceUp(); },
+    cancel: cancelStance
+  });
+} }
+tap('#bSprint', () => { setSprint(); sfx('ui'); }); tap('#bEat', () => eatBest());
 tap('#bA1', () => useArt(P.slots[0])); tap('#bA2', () => useArt(P.slots[1])); tap('#bA3', () => useArt(P.slots[2]));
 $('#bagClose').addEventListener('click', () => { sfx('ui'); toggleBag(false); backToPhone(); });
 $('#bag').addEventListener('click', e => { if (e.target === $('#bag')) toggleBag(false); });
 $('#mini').addEventListener('click', e => { if (SIGHT.swallow) { SIGHT.swallow = false; e.stopImmediatePropagation(); return; } toggleMap(); });
 // press and hold the minimap for Elemental Sight (V on a keyboard); a plain tap still opens the map
-{ const m = $('#mini'); let tm = 0; m.addEventListener('pointerdown', () => { clearTimeout(tm); tm = setTimeout(() => { SIGHT.held = true; SIGHT.swallow = true; buzz(12); }, 260); });
-  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) m.addEventListener(ev, () => { clearTimeout(tm); SIGHT.held = false; }); m.addEventListener('contextmenu', e => e.preventDefault()); } $('#mapClose').addEventListener('click', () => { toggleMap(false); backToPhone(); });
+{
+  let timer;
+  function endSight() { clearTimeout(timer); SIGHT.held = false; }
+  holdButton($('#mini'), {
+    leave: true,
+    start() {
+      SIGHT.swallow = false;
+      timer = setTimeout(() => { SIGHT.held = SIGHT.swallow = true; buzz(12); }, 260);
+    },
+    finish: endSight,
+    cancel() { endSight(); SIGHT.swallow = false; }
+  });
+}
+$('#mapClose').addEventListener('click', () => { toggleMap(false); backToPhone(); });
 $('#map').addEventListener('click', e => { if (e.target === $('#map')) toggleMap(false); });
 // tap the sword for one swing, hold it to keep swinging; a tap mid-swing is buffered and lands as soon as the swing allows
 let holdAtk = false, mouseAtk = false;
@@ -1509,7 +1552,7 @@ function openBestiary() {
 function meditate() {
   if (!tires() || P.dead || G3.indoor || P.riding) return;
   if (enemies.some(e => !e.dead && e.kind !== 'hare' && dist(e, P) < 14 * T)) { toast('Not while something is near'); sfx('deny'); return; }
-  storyFade('You sit until the light has changed', () => { clock.t = (clock.t + 0.25) % 1; if (clock.t < 0.25) clock.day++; P.hp = P.maxHp; P.fp = 100; P.stam = 100; P.oil = null; save(); });
+  storyFade('You sit until the light has changed', () => { passHours(6); P.hp = P.maxHp; P.fp = 100; P.stam = 100; P.oil = null; save(); });
 }
 function castCharm() {
   const W = WEP.charm; if (P.atkCd > 0 || P.dead) return;
@@ -1874,7 +1917,8 @@ function shieldHit(e, n, a, o) {
     callout = { text: 'SHIELD BROKEN', col, life: 1, max: 1 }; sfx('shatter'); shake(0.3, a, 2); stop(0.1); P.stats.shields = (P.stats.shields || 0) + 1; P.charge = Math.min(100, P.charge + 12); }
 }
 function damage(e, n, a, o = {}) {
-  if(e.hunter)return;
+  // Hits queued in the same frame must not refill rally or chain on a corpse.
+  if (e.dead || e.hunter) return;
   if (P.oil && !o.dot) n = Math.round(n * oilK(e));
   if(e.forestShade&&awakening(P.stats.lostForest))return;
   if (e.spire && o.el && o.el === SPIRE.ley()) n = Math.round(n * 1.5); // the Spire's ley line
@@ -2576,7 +2620,7 @@ function enterFloor(f) {
   enemies = []; orbs = []; teles = []; waves = []; flames = []; decals = []; critters = []; parts = []; shards = []; rings = []; ribbons = []; bolts = []; slashes = []; texts = [];
   if (boss) { boss = null; $('#bossbar').classList.remove('on'); document.body.classList.remove('boss'); }
   clock.front = null; clock.snow=false; clock.mist=0; clock.intensity = 0; clock.hollowAt = 0; clock.blizzard = false; clock.rain = false; clock.storm = false; clock.fog = false; raid = null; revive = null;
-  const g = world.objects.find(o => o.type === 'gate'); P.x = g.x; P.y = g.y + 16; P.face = 'down'; P.angle = Math.PI / 2; P.target = null; P.trail = [];
+  const g = world.objects.find(o => o.type === 'gate') || world.spawn; P.x = g.x; P.y = g.y + 16; P.face = 'down'; P.angle = Math.PI / 2; P.target = null; P.trail = [];
   bots.forEach((b, i) => { const a = i / bots.length * Math.PI * 2; b.x = world.spawn.x + Math.cos(a) * 60; b.y = world.spawn.y + 14 + Math.sin(a) * 40; b.home = { x: b.x, y: b.y }; b.tx = b.x; b.ty = b.y; b.trail = []; b.fx = undefined; });
   cam.x = P.x; cam.y = P.y; qtCache = null; spawnT = 2;
   music(clock.night ? 'night' : 'day'); save(); checkQuest(); checkFeats(); renderInv();
@@ -5927,23 +5971,14 @@ function updateFront(dt) {
   clock.mist=(clock.mist||0)+((clock.fog?1:0)-(clock.mist||0))*k;
   clock.wind = (clock.wind || 0) + (f.wind - (clock.wind || 0)) * k;
 }
+function passHours(hours) {
+  updateClock(hours * dayLength() / 24);
+}
 function updateClock(dt) {
   if(onForestPath()){
     const f=P.stats.lostForest;
-    f.beforeHour??=clock.t;
-    const escaping=f.edition===1&&f.step===2&&!f.seen?.farewell;
-    const beat=childActive()?childBeat():null;
-    const rain=f.dawn&&f.step<=2;
-    const start=beat?.hour??((escaping||(rain&&f.step<2)) ? .69 : chapterHours[f.step]??.5);
-    const season=clock.season=storySeason(f,beat);
-    const sky=storyTime(f,beat,start,dt/dayLength(),season,!!STUDIO);
-    clock.t=STUDIO?(STUDIO.hour??.5):sky.t;
-    clock.weatherDay=clock.day+sky.days+f.step;
-    clock.sceneWeather=beat?.asElias?(beat.graves?'Rain':'Mist'):rain?'Rain':
-      season==='Winter'&&(beat||f.step===16||f.step===5||f.step===14)?'Snow':
-      beat||f.step<=4?'Clear':'Walk';
-    clock.lightSeason=beat||f.step<=4||STUDIO?'Scene':season;
-    clock.night=dark(clock.t,clock.lightSeason);
+    const beat = childActive() ? childBeat() : null;
+    advanceStoryClock(clock, f, beat, chapterHours[f.step], dt / dayLength(), STUDIO);
     updateFront(dt);updateScore();
     return;
   }
@@ -6698,8 +6733,22 @@ function resetPedals() {
 }
 
 { const zl = () => { if (r3 && r3.zoomLevel) $('#zoomLv s').style.height = (100 - r3.zoomLevel() * 100).toFixed(0) + '%'; }; // zoom: + brings the camera in, − pulls it out; pinch and the mouse wheel still work
-  const zb = (id, f) => { let rep = 0; const go = () => { if (r3 && r3.zoomBy) { r3.zoomBy(f); zl(); } }, stop = () => clearInterval(rep);
-    $(id).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); unlock(); go(); clearInterval(rep); rep = setInterval(go, 140); sfx('ui'); }); for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $(id).addEventListener(ev, stop); };
+  const zb = (id, factor) => {
+    let repeat;
+    const go = () => { if (r3?.zoomBy) { r3.zoomBy(factor); zl(); } };
+    holdButton($(id), {
+      leave: true,
+      start(event) {
+        event.preventDefault();
+        event.stopPropagation();
+        unlock();
+        go();
+        repeat = setInterval(go, 140);
+        sfx('ui');
+      },
+      cancel() { clearInterval(repeat); }
+    });
+  };
   zb('#bZoomIn', 0.85); zb('#bZoomOut', 1 / 0.85); setTimeout(zl, 1500); }
 let qBriefKey = '', qBriefAt = 0;
 let hudFp = -1, hudSt = -1;
@@ -7363,7 +7412,7 @@ const HOME = initHome({ P, T, sfx, toast, float, save, banner, cut: cutPlay, hou
 LIFE = initLife({ P, sfx, toast, float, burst, save, DISHES, renderInv, chairs: () => HOME.chair(), shower: () => HOME.showerAt(),
   onOpen: () => { closePhone(); closeTalk(); HOME.close(); EATS.close(); KON.close(); }, onCooked: (id, q) => { if (q === 2) FEED.event('cook', id); SK.gain('cook', 12 + q * 10); }, skillsHTML: () => (SK ? SK.html() : '') + (BOND ? BOND.html() : ''), cookLvl: () => SK ? SK.lvl('cook') : 0 });
 BOND = initBonds({ P, sfx, toast, float, save, gainXP, skill: (k, n) => SK.gain(k, n), lvl: () => SK.lvl('charm'), mood: () => LIFE.mood(), life: () => LIFE, day: () => clock.day,
-  food: use => { const k = EAT_ORDER.find(k => P.inv[k] > 0); if (k && use) { P.inv[k]--; renderInv(); } return !!k; }, passHour: () => { clock.t = Math.min(0.995, clock.t + 1 / 24); },
+  food: use => { const k = EAT_ORDER.find(k => P.inv[k] > 0); if (k && use) { P.inv[k]--; renderInv(); } return !!k; }, passHour: () => { passHours(1); },
   onOpen: () => { closeTalk(); closePhone(); }, onLevel: (n, lv) => FEED.event && FEED.event('bond', n.name + '|' + lv), onNum: n => TX && TX.first(n) });
 TX = initTexts({ chatter: () => SET.chatter, P, T, sfx, toast, save, gainXP, day: () => clock.day, hour: () => ((clock.t + 0.25) % 1) * 24, abs: () => (clock.day + clock.t) * 24, floor: () => FLOOR,
   busy: () => paused || !started || document.body.classList.contains('cut'), places: () => gpsPlaces(), npcs: () => npcs, skill: (k, n) => SK.gain(k, n), life: () => LIFE,
@@ -7391,7 +7440,7 @@ CV = initConvo({ P, T, sfx, toast, float, save, gainXP, bond: BOND, lvl: () => S
   portrait: (cv, c) => face(cv, c.kind === 'npc' ? (c.who.look || {}) : c.w.look, c.kind === 'npc' ? { bust: 1, extra: npcX(c.who) } : { bust: 1 }),
   onOpen: () => { closeTalk(); closePhone(); if (BOND) BOND.close(); },
   ammo: () => { const o = WS().own.find(k => WEP[k] && WEP[k].box); if (o) { WS().res[o] = (WS().res[o] || 0) + WEP[o].box[0] * 2; toast(`🎯 Kaji hands you two boxes of ${WEP[o].name} rounds.`, 3000); } else { P.inv.coin = (P.inv.coin || 0) + 60; renderInv(); toast('🎯 "No gun? Then put this toward one." Kaji gives you $60.', 3000); } sfx('chest'); },
-  hang: who => { LIFE.fun(25); LIFE.nrg(-8); clock.t = Math.min(0.995, clock.t + 1 / 24); gainXP(15); SK.gain('charm', 8); toast(`☕ An hour over coffee with ${who.name}. Fun +25.`, 2600); },
+  hang: who => { LIFE.fun(25); LIFE.nrg(-8); passHours(1); gainXP(15); SK.gain('charm', 8); toast(`☕ An hour over coffee with ${who.name}. Fun +25.`, 2600); },
   busyFight: () => BRAWL.gang, fight: c => { const w = c.w; if (!w) return; const ok = BRAWL.pick(w.x * T, w.z * T, c.who.name, w.look, c.who.ak === 'punk'); if (ok) { w.hide = 1; w.talk = 0; setTimeout(() => { w.hide = 0; }, 120000); } } });
 document.body.insertAdjacentHTML('beforeend', '<div id="styleBox" aria-hidden="true"><b></b><small>HITS</small><i></i></div><div id="skateBox" aria-hidden="true"><b></b><small></small><i></i></div>');
 CUTS = initCuts({ settings: SET, P, $, sfx, babble: v => babble(v, 1), heroName: () => (PARTY.HEROES[P.look.avatar] || { name: 'You' }).name,
@@ -8139,7 +8188,7 @@ function mapCard(pin) {
     const secs = etaSeconds(mobility(),len);
     const eta = secs < 60 ? secs + ' sec' : Math.ceil(secs/60) + ' min';
     el.innerHTML = `<div class="mci">${esc(m.label || 'Marker')}<small>${mapMetres(len)} m · ${MAP.route ? mobility() + ' ~' + eta : 'Straight line only'}</small></div><button class="mcb ghost" data-unmark>Remove</button>`; el.hidden = false; return; }
-  el.innerHTML = `<div class="mci hint">Tap the map to place a marker<small>Pink · your trail　 Gold · quest　 Mint line · GPS　 Green border · safe</small></div>`; el.hidden = false;
+  el.innerHTML = `<div class="mci hint">Tap the map to place a marker<small>Pink · your trail  Gold · quest  Mint line · GPS  Green border · safe</small></div>`; el.hidden = false;
 }
 { const c = $('#bigmap'), tc = (e) => { const r = c.getBoundingClientRect(), V = MAP.view; return [V.x + (e.clientX - r.left - r.width / 2) / V.z, V.y + (e.clientY - r.top - r.height / 2) / V.z]; };
   const zoomAt = (cx, cy, f) => { const r = c.getBoundingClientRect(), V = MAP.view, [z0, z1] = mapZoomLimits(c), nz = clamp(V.z * f, z0, z1), ax = cx - r.left - r.width / 2, ay = cy - r.top - r.height / 2; V.x += ax / V.z - ax / nz; V.y += ay / V.z - ay / nz; V.z = nz; mapAt = 0; };
@@ -8216,16 +8265,24 @@ $('#who').addEventListener('click', () => { // open the nearest player; tap agai
 });
 
 /* ---------- save ---------- */
-function floorData() { // what you built on the floor you're on
-  return { fires: fires.filter(f => !f.gone).map(f => [Math.round(f.x), Math.round(f.y), Math.round(f.fuel)]), walls: walls.filter(w => !w.gone).map(w => w.inv && Object.values(w.inv).some(v => v > 0) ? [w.x, w.y, w.piece, w.inv] : w.piece === 'plot' ? [w.x, w.y, 'plot', { g: +(w.g || 0).toFixed(2) }] : w.piece === 'sign' && w.text ? [w.x, w.y, 'sign', { s: w.text }] : [w.x, w.y, w.piece || 'wall']),
-    bed: bed && !bed.gone ? [bed.x, bed.y] : null, grave: grave ? [grave.x, grave.y, grave.items] : null };
+function floorData() {
+  return encodeFloor(fires, walls, bed, grave);
 }
-function restoreFloor(d) {
-  roomsDirty = true; fires.length = 0; walls.length = 0; bed = null; grave = null; if (!d) return;
-  for (const [x, y, fuel] of d.fires || []) { const f = { x, y, type: 'fire', r: 5, solid: true, fuel: fuel ?? 100 }; fires.push(f); world.add(f); }
-  for (const [x, y, piece, inv] of d.walls || []) { const w = mkPiece(x, y, piece || 'wall'); if (inv) { if (piece === 'plot') w.g = inv.g; else if (piece === 'sign') w.text = String(inv.s || '').slice(0, 28); else w.inv = inv; } }
-  if (d.bed) { bed = { x: d.bed[0], y: d.bed[1], type: 'bed', r: 0, solid: false }; world.add(bed); }
-  if (d.grave) { grave = { x: d.grave[0], y: d.grave[1], items: d.grave[2], type: 'grave', r: 0, solid: false }; world.add(grave); }
+function restoreFloor(data) {
+  const restored = decodeFloor(data);
+  roomsDirty = true;
+  fires.length = walls.length = 0;
+  for (const fire of restored.fires) {
+    fires.push(fire);
+    world.add(fire);
+  }
+  for (const { x, y, piece, ...props } of restored.walls) {
+    Object.assign(mkPiece(x, y, piece), props);
+  }
+  bed = restored.bed;
+  grave = restored.grave;
+  if (bed) world.add(bed);
+  if (grave) world.add(grave);
 }
 let saveWarning = false;
 function save(forceMirror = false) {
@@ -8245,9 +8302,8 @@ function save(forceMirror = false) {
       const other=recordedSave(JSON.parse(localStorage.getItem(SAVE_KEY)||'null'));
       if(other?.memorial||(other&&other.stats?.lostForest?.runId!==f.runId))return;
     }
-    localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 3, wv: 3, name: P.name, scarf: P.scarf, look: P.look, x: KON.inside ? KON.out.x : SUB.inside ? SUB.out.x : HOME.inside ? HOME.out.x : ROOM.inside ? ROOM.out.x : P.pk?.rock ? P.pk.sx : P.x, y: KON.inside ? KON.out.y : SUB.inside ? SUB.out.y : HOME.inside ? HOME.out.y : ROOM.inside ? ROOM.out.y : P.pk?.rock ? P.pk.sy : P.y, hp: P.hp, maxHp: P.maxHp, food: P.food, warm: P.warm,
-      inv: P.inv, blade: P.blade, cloak: P.cloak, pick: P.pick, plate: P.plate, bossKills: P.bossKills, lvl: P.lvl, xp: P.xp, quest: P.quest, feats: P.feats, stats: P.stats,
-      slots: P.slots, floor: FLOOR, maxFloor: P.maxFloor, cleared: P.cleared, t: clock.t, day: clock.day, floors: { ...P.floors, [FLOOR]: floorData() } }));
+    const snapshot = checkpoint(P, clock, FLOOR, floorData(), [KON, SUB, HOME, ROOM]);
+    localStorage.setItem(SAVE_KEY, JSON.stringify(snapshot));
     localStorage.removeItem('pocketrealms.gone.' + SAVE_KEY);
     VAULT.mirror(SAVE_KEY, document.hidden || forceMirror === true);
     markSession(true);
@@ -8270,23 +8326,22 @@ function load() {
     let s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
     const v1 = !s && SLOT === 1 && !localStorage.getItem('pocketrealms.gone.' + SAVE_KEY) && JSON.parse(localStorage.getItem('pocketrealms.save.v1') || 'null');
     if (v1) s = { ...v1, inv: { ...v1.inv }, fires: (v1.fires || []).map(([x, y]) => [x, y, 100]), quest: 0, blade: Math.min(v1.blade || 1, 2) };
-    if (!s) { if (FLOOR > 1) { P.maxFloor = FLOOR; P.cleared[1] = true; if (FLOOR > 2) P.cleared[2] = true; if (FLOOR > 3) P.cleared[3] = true; if (FLOOR > 4) P.cleared[4] = true; const g = world.objects.find(o => o.type === 'gate'); P.x = g.x; P.y = g.y + 16; } return false; }
-    Object.assign(P, { name: s.name, scarf: s.scarf || P.scarf, look: s.look || { ...P.look, scarf: s.scarf || P.look.scarf }, x: s.x, y: s.y, maxHp: s.maxHp || 100, food: s.food, warm: s.warm, inv: { ...s.inv },
+    if (!s) { if (FLOOR > 1) { P.maxFloor = FLOOR; P.cleared[1] = true; if (FLOOR > 2) P.cleared[2] = true; if (FLOOR > 3) P.cleared[3] = true; if (FLOOR > 4) P.cleared[4] = true; const g = world.objects.find(o => o.type === 'gate') || world.spawn; P.x = g.x; P.y = g.y + 16; } return false; }
+    Object.assign(P, { name: s.name, scarf: s.scarf || P.scarf, look: s.look || { ...P.look, scarf: s.scarf || P.look.scarf },
+      ...restoreProgress(s, FLOOR, P), inv: { ...s.inv },
       blade: s.blade || 1, cloak: !!s.cloak, pick: !!s.pick, plate: !!s.plate, bossKills: s.bossKills || 0, lvl: s.lvl || 1, xp: s.xp || 0, quest: s.quest || 0, feats: s.feats || {},
-      slots: Array.isArray(s.slots) && s.slots.length === 3 ? s.slots : P.slots, maxFloor: Math.max(s.maxFloor || 1, FLOOR), cleared: s.cleared || {} });
-    if (P.bossKills > 0) P.cleared[1] = true;
-    if (FLOOR > 1) P.cleared[1] = true; if (FLOOR > 2 || P.stats.stags > 0) P.cleared[2] = true; if (FLOOR > 3 || P.stats.tides > 0) P.cleared[3] = true; if (FLOOR > 4 || P.stats.mirrors > 0) P.cleared[4] = true;
-    P.hp = Math.max(30, Math.min(P.maxHp, s.hp)); Object.assign(P.stats, s.stats || {}); P.stats.got = { ...(s.stats && s.stats.got) };
+      slots: Array.isArray(s.slots) && s.slots.length === 3 ? s.slots : P.slots });
+    Object.assign(P.stats, s.stats || {}); P.stats.got = { ...s.stats?.got };
     if (!s.stats?.coastAtlas && P.stats.disc) {
       for (const list of Object.values(P.stats.disc)) if (Array.isArray(list))
         for (let i=0;i<list.length;i++) list[i]=Math.floor(list[i]/11)*16+list[i]%11;
     }
     P.stats.coastAtlas = true;
-    clock.t = s.t; clock.day = s.day; clock.lightSeason=clock.season=seasonOf(clock.day);clock.night=dark(clock.t,clock.season);
+    Object.assign(clock, restoredClock(s));
     P.floors = s.floors || { 1: { fires: s.fires, walls: s.walls, bed: s.bed, grave: s.grave } };
     if (s.wv !== 3) { P.floors = {}; P.x = world.spawn.x; P.y = world.spawn.y + 48; if (P.stats.disc) P.stats.disc = {}; } // the island was redrawn round the city (v0.33): old camps and positions no longer fit, so start on the plaza with everything you carry
     restoreFloor(P.floors[FLOOR]);
-    if ((s.floor || 1) !== FLOOR || blocked(P.x, P.y, 4)) { const g = world.objects.find(o => o.type === 'gate'); P.x = g.x; P.y = g.y + 16; }
+    if ((s.floor || 1) !== FLOOR || blocked(P.x, P.y, 4)) { const g = world.objects.find(o => o.type === 'gate') || world.spawn; P.x = g.x; P.y = g.y + 16; }
     return true;
   } catch (e) { console.warn('save could not load', e); return false; }
 }
@@ -9553,6 +9608,9 @@ let last = performance.now(), acc = 0;
 let qualityDirty = false, coveredSince = 0, storyWarmAt = 0;
 let lost = false, failures = 0, miniAt = 0, mapAt = 0;
 function releaseControls() {
+  for (const stop of heldControls) stop();
+  cancelStance();
+  SIGHT.swallow = false;
   for (const key of Object.keys(keys)) delete keys[key];
   resetPedals();
   triggerGas = triggerBrake = 0;
@@ -9740,4 +9798,4 @@ function clearSites() { if (sitesFor === world) return; sitesFor = world; if (FL
   });
   world.sitesCleared = n; }
 clearSites();
-window.__game = { greatSpawn, get hunt(){return HUNT}, get room(){return ROOM}, blk:(x,y)=>blocked(x*T,y*T,6), tile:(x,y)=>world.tileAt(x*T,y*T), recentre:()=>camRecentre(), set studio(v){STUDIO=v;const h=v?.hero;if(h){const a=Math.atan2(h.to[1]-h.y,h.to[0]-h.x);Object.assign(P,{x:h.x*T,y:h.y*T,vx:0,vy:0,angle:a,face:faceAngle(a)});if(h.age)P.stats.lostForest.age=h.age;if(h.age<12){WS().cur='fist';P.wep='fist'}if(h.step!=null)P.stats.lostForest.step=h.step;delete P.stats.lostForest.line}}, get studio(){return STUDIO}, RELAY, chat, showForest, systemWindow, blocked: (x, y, r) => blocked(x, y, r), childDbg: () => childActive() ? { jt: CH.catch ? CH.catch.t : -1, i: P.stats.lostForest.child.i || 0, beat: P.stats.lostForest.child.beat, kind: childBeat()?.kind, goal: childGoalPx(), ready: childReady(), el: CH.el, hunter: CH.hunter && { x: CH.hunter.x, y: CH.hunter.y, hv: CH.hv, psp: CH.psp, cry: CH.cry, decoy: !!CH.decoy, mv: P.moving } } : null, get CV() { return CV; }, get WORK() { return WORK; }, get RACE() { return RACE; }, get EMPIRE() { return EMPIRE; }, get STYLE() { return STYLE; }, get HOOPS() { return HOOPS; }, get MONO() { return MONO; }, get GUIDE() { return GUIDE; }, get WRECK() { return WRECK; }, get FEST() { return LANF; }, get RAMP() { return RMPG; }, get WHEEL() { return WHEEL; }, get GOLF() { return GOLF; }, get BALLOON() { return BALLOON; }, get STARS() { return STARS; }, get skyD() { return skyD; }, get BRAWL() { return BRAWL; }, get MONEY() { return MONEY; }, damage, phone: v => { openPhone(); phoneView(v); }, nearWalker, GLD, get SHOP() { return SHOP; }, enterCar: c => enterCar(c), drivePad, get HP() { return HP; }, get SHIFT() { return SHIFT; }, get TX() { return TX; }, get BOND() { return BOND; }, get SKATE() { return SKATE; }, get CUTS() { return CUTS; }, get SK() { return SK; }, RESCUE, ROOM, HOME, get LIFE() { return LIFE; }, get BRAWL() { return BRAWL; }, SUB, FEED, CAB, BUS, MONEY, KON, STK, METRO, gateAt, inCityPx, EATS, BEAT, SPIRE, TAGS, STREET, beatClock, hurt, WB, enemies: () => enemies, PUZ, CHESTS_PUZ: () => CHESTS.puzzles(), burstSlow: k => { burstSpeed = k; }, G3, RELIC, HEIST, WANTED, WP, warpTo, WISH, STUNT, CHESTS, TTR, blocked, solidTile, carHurt, TUNE, lendCar, garageGo, roadSpot, get fireEvt() { return fireEvt; }, startFire: () => { fireT = 0; }, envHit, SHARDS, get strikes() { return strikes; }, giveShield, get ice() { return ice; }, radioNow, nextStation, PARTY, RACE, ELEM, damage, useArt, SOC, WORK, FAUNA, CIVIC, WANTED, PK, jump, gpsPlaces, riftQueue, giveWep, equip, WS, shoot, get tracers() { return tracers; }, get arrows() { return arrows; }, get stuck() { return stuck; }, get casting() { return P.castT > 0; }, get tells() { return tells; }, get spikes() { return spikes; }, get bow() { return wepId() === 'bow' && (P.bowT > 0 || P.aimT > 0) ? { draw: P.bowT > 0 ? Math.min(1, P.bowT / (WEP.bow.draw + 0.5)) * 0.55 + (P.bowT > WEP.bow.draw ? Math.min(0.45, (P.bowT - WEP.bow.draw) * 0.7) : 0) : 0 } : null; }, spawnAt: (k, dx, dy) => { const e = mkEnemy(k, P.x + dx, P.y + dy, true); e.fromBoss = true; enemies.push(e); return e.hp; }, get cineS() { return cine && { q: cine.q.id, st: cine.st }; }, get paused() { return paused; }, talkQ: () => talkNpc && [talkNpc.id, npcState(talkNpc), (npcQuest(talkNpc) || {}).id], get rift() { return rift; }, get enemiesL() { return enemies; }, map: { view: MAP.view, mark: (x, y) => { setMark(x == null ? null : { x, y }); mapRoute(1); }, get route() { return MAP.route; }, base: () => mapBase(), pins: () => mapPins() }, openJournal, closeJournal, jlog, get buildWhy() { return buildWhy; }, questTarget, openTalk, openJobs, bounty, startRun, get run() { return run; }, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor || KON.inside || SUB.inside || HOME.inside || ROOM.inside; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
+window.__game = { greatSpawn, get hunt(){return HUNT}, get room(){return ROOM}, blk:(x,y)=>blocked(x*T,y*T,6), tile:(x,y)=>world.tileAt(x*T,y*T), recentre:()=>camRecentre(), set studio(v){STUDIO=v;const h=v?.hero;if(h){const a=Math.atan2(h.to[1]-h.y,h.to[0]-h.x);Object.assign(P,{x:h.x*T,y:h.y*T,vx:0,vy:0,angle:a,face:faceAngle(a)});if(h.age)P.stats.lostForest.age=h.age;if(h.age<12){WS().cur='fist';P.wep='fist'}if(h.step!=null)P.stats.lostForest.step=h.step;delete P.stats.lostForest.line}}, get studio(){return STUDIO}, RELAY, chat, showForest, systemWindow, childDbg: () => childActive() ? { jt: CH.catch ? CH.catch.t : -1, i: P.stats.lostForest.child.i || 0, beat: P.stats.lostForest.child.beat, kind: childBeat()?.kind, goal: childGoalPx(), ready: childReady(), el: CH.el, hunter: CH.hunter && { x: CH.hunter.x, y: CH.hunter.y, hv: CH.hv, psp: CH.psp, cry: CH.cry, decoy: !!CH.decoy, mv: P.moving } } : null, get CV() { return CV; }, get EMPIRE() { return EMPIRE; }, get STYLE() { return STYLE; }, get HOOPS() { return HOOPS; }, get MONO() { return MONO; }, get GUIDE() { return GUIDE; }, get WRECK() { return WRECK; }, get FEST() { return LANF; }, get RAMP() { return RMPG; }, get WHEEL() { return WHEEL; }, get GOLF() { return GOLF; }, get BALLOON() { return BALLOON; }, get STARS() { return STARS; }, get skyD() { return skyD; }, phone: v => { openPhone(); phoneView(v); }, nearWalker, GLD, get SHOP() { return SHOP; }, enterCar: c => enterCar(c), drivePad, get HP() { return HP; }, get SHIFT() { return SHIFT; }, get TX() { return TX; }, get BOND() { return BOND; }, get SKATE() { return SKATE; }, get CUTS() { return CUTS; }, get SK() { return SK; }, RESCUE, ROOM, HOME, get LIFE() { return LIFE; }, get BRAWL() { return BRAWL; }, SUB, FEED, CAB, BUS, MONEY, KON, STK, METRO, gateAt, inCityPx, EATS, BEAT, SPIRE, TAGS, STREET, beatClock, hurt, WB, PUZ, CHESTS_PUZ: () => CHESTS.puzzles(), burstSlow: k => { burstSpeed = k; }, G3, RELIC, HEIST, WP, warpTo, WISH, STUNT, CHESTS, TTR, blocked, solidTile, carHurt, TUNE, lendCar, garageGo, roadSpot, get fireEvt() { return fireEvt; }, startFire: () => { fireT = 0; }, envHit, SHARDS, get strikes() { return strikes; }, giveShield, get ice() { return ice; }, radioNow, nextStation, PARTY, RACE, ELEM, damage, SOC, WORK, FAUNA, CIVIC, WANTED, PK, jump, gpsPlaces, riftQueue, giveWep, equip, WS, shoot, get tracers() { return tracers; }, get arrows() { return arrows; }, get stuck() { return stuck; }, get casting() { return P.castT > 0; }, get tells() { return tells; }, get spikes() { return spikes; }, get bow() { return wepId() === 'bow' && (P.bowT > 0 || P.aimT > 0) ? { draw: P.bowT > 0 ? Math.min(1, P.bowT / (WEP.bow.draw + 0.5)) * 0.55 + (P.bowT > WEP.bow.draw ? Math.min(0.45, (P.bowT - WEP.bow.draw) * 0.7) : 0) : 0 } : null; }, spawnAt: (k, dx, dy) => { const e = mkEnemy(k, P.x + dx, P.y + dy, true); e.fromBoss = true; enemies.push(e); return e.hp; }, get cineS() { return cine && { q: cine.q.id, st: cine.st }; }, get paused() { return paused; }, talkQ: () => talkNpc && [talkNpc.id, npcState(talkNpc), (npcQuest(talkNpc) || {}).id], get rift() { return rift; }, get enemiesL() { return enemies; }, map: { view: MAP.view, mark: (x, y) => { setMark(x == null ? null : { x, y }); mapRoute(1); }, get route() { return MAP.route; }, base: () => mapBase(), pins: () => mapPins() }, openJournal, closeJournal, jlog, get buildWhy() { return buildWhy; }, questTarget, openTalk, openJobs, bounty, startRun, get run() { return run; }, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor || KON.inside || SUB.inside || HOME.inside || ROOM.inside; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };

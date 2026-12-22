@@ -1,0 +1,18 @@
+// Explicit list excludes asset builders and script generators. Run from repo root.
+import {spawnSync} from 'node:child_process';
+const suites = [
+  'hold-input','checkpoint','calendar','atlas-weather','cellar','chapter-placement','childhood',
+  'coast','college','door-clearance','exam','first-night','footprints','frame-budget',
+  'map-index','maw','monorail','navigation-social','parkour','pounces','resource-timers',
+  'ridge','seasons','settlement','settlements','skate-physics','visits','world-startup','years'
+];
+const failed = [];
+for (const name of suites) {
+  const result = spawnSync(process.execPath, ['tools/' + name + '.mjs'], {stdio:'inherit'});
+  if (result.status !== 0) failed.push(name);
+}
+console.log(suites.length - failed.length + '/' + suites.length + ' suites passed');
+if (failed.length) {
+  console.error('Failed', failed);
+  process.exitCode = 1;
+}

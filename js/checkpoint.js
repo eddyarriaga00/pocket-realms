@@ -1,0 +1,73 @@
+// Version 3 uses world coordinates. A room or cliff is temporary, so save
+// the entrance or last safe footing, keeping x and y from the same source.
+export function checkpoint(player, clock, floor, data, interiors) {
+  const p = player;
+  const room = interiors.find(area => area.inside);
+  const point = room ? room.out : p.pk?.rock ? { x: p.pk.sx, y: p.pk.sy } : p;
+  return {
+    v: 3, wv: 3, name: p.name, scarf: p.scarf, look: p.look,
+    x: point.x, y: point.y, hp: p.hp, maxHp: p.maxHp, food: p.food, warm: p.warm,
+    inv: p.inv, blade: p.blade, cloak: p.cloak, pick: p.pick, plate: p.plate,
+    bossKills: p.bossKills, lvl: p.lvl, xp: p.xp, quest: p.quest, feats: p.feats,
+    stats: p.stats, slots: p.slots, floor, maxFloor: p.maxFloor, cleared: p.cleared,
+    t: clock.t, day: clock.day, floors: { ...p.floors, [floor]: data }
+  };
+}
+
+function encodePiece(w) {
+  const entry = [w.x, w.y, w.piece || 'wall'];
+  if (w.piece === 'plot') entry.push({ g: +(w.g || 0).toFixed(2) });
+  else if (w.piece === 'sign' && w.text) entry.push({ s: w.text });
+  else if (w.inv && Object.values(w.inv).some(v => v > 0)) entry.push(w.inv);
+  return entry;
+}
+
+export function encodeFloor(fires, walls, bed, grave) {
+  return {
+    fires: fires.filter(f => !f.gone).map(f => [f.x, f.y, f.fuel].map(Math.round)),
+    walls: walls.filter(w => !w.gone).map(encodePiece),
+    bed: bed && !bed.gone ? [bed.x, bed.y] : null,
+    grave: grave ? [grave.x, grave.y, grave.items] : null
+  };
+}
+
+const located = row => Array.isArray(row) && Number.isFinite(row[0]) && Number.isFinite(row[1]);
+const rows = list => Array.isArray(list) ? list.filter(located) : [];
+
+// Recover usable builds even when an older save has an incomplete row.
+export function decodeFloor(data) {
+  return {
+    fires: rows(data?.fires).map(([x, y, fuel]) => ({
+      x, y, type: 'fire', r: 5, solid: true, fuel: Number.isFinite(fuel) ? fuel : 100
+    })),
+    walls: rows(data?.walls).map(([x, y, piece, extra]) => {
+      const w = { x, y, piece: typeof piece === 'string' && piece || 'wall' };
+      if (piece === 'plot') w.g = Number.isFinite(extra?.g) ? extra.g : 0;
+      else if (piece === 'sign') w.text = String(extra?.s || '').slice(0, 28);
+      else if (extra && typeof extra === 'object') w.inv = extra;
+      return w;
+    }),
+    bed: located(data?.bed) ? { x: data.bed[0], y: data.bed[1], type: 'bed', r: 0, solid: false } : null,
+    grave: located(data?.grave) ? {
+      x: data.grave[0], y: data.grave[1], items: data.grave[2] || {}, type: 'grave', r: 0, solid: false
+    } : null
+  };
+}
+
+export function restoreProgress(s, floor, defaults) {
+  const cleared = { ...s.cleared };
+  const kills = [s.bossKills, s.stats?.stags, s.stats?.tides, s.stats?.mirrors];
+  kills.forEach((count, i) => {
+    if (floor > i + 1 || count > 0) cleared[i + 1] = true;
+  });
+  const maxHp = Number.isFinite(s.maxHp) && s.maxHp > 0 ? s.maxHp : 100;
+  const meter = (value, fallback) => Number.isFinite(value) ? value : fallback;
+  const validPosition = Number.isFinite(s.x) && Number.isFinite(s.y);
+  return {
+    cleared, maxHp,
+    hp: Math.min(maxHp, Math.max(30, meter(s.hp, maxHp))),
+    food: meter(s.food, defaults.food), warm: meter(s.warm, defaults.warm),
+    x: validPosition ? s.x : defaults.x, y: validPosition ? s.y : defaults.y,
+    maxFloor: Math.max(meter(s.maxFloor, 1), floor)
+  };
+}

@@ -12,6 +12,23 @@ const assert = require('node:assert/strict');
       const response = await route.fetch();
       await route.fulfill({response,body:await response.text() + `
         window.testRide = {
+          combat() {
+            const wolf = mkEnemy('wolf',P.x+30,P.y);
+            wolf.state = 'crouch';
+            damage(wolf,1,0,{noEl:true});
+            if (wolf.state !== 'recover') throw Error('Lunge was not interrupted');
+            const shade = mkEnemy('shade',P.x+40,P.y);
+            shade.hunter = true;
+            damage(shade,100,0);
+            if (shade.hp !== shade.max) throw Error('Hunter took damage');
+            const kills = P.stats.kills;
+            damage(wolf,100,0,{noEl:true});
+            if (!wolf.dead || P.stats.kills !== kills+1) throw Error('Wolf defeat');
+            P.rally = 5;
+            const before = [wolf.hp,chain.n,P.stats.kills,P.hp,P.rally];
+            damage(wolf,10,0,{noEl:true});
+            return [before,[wolf.hp,chain.n,P.stats.kills,P.hp,P.rally]];
+          },
           evening(lesson="map"){
             chapterCardEnd();
             const c=P.stats.lostForest.child;
@@ -343,6 +360,13 @@ const assert = require('node:assert/strict');
       assert.equal(await page.evaluate(()=>__game.P.stats.lostForest.child.said.evening),'hand');
       assert.deepEqual(errors,[]);
       console.log('Flour board to Chapter Two passed');
+      return;
+    }
+    if(process.argv.includes('--combat')){
+      const [before,after] = await page.evaluate(()=>testRide.combat());
+      assert.deepEqual(after,before);
+      assert.deepEqual(errors,[]);
+      console.log('Wolf interrupt, Hunter immunity and duplicate hit passed');
       return;
     }
     if(process.argv.includes('--banks')){

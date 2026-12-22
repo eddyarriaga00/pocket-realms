@@ -57,3 +57,33 @@ export function civilTime(t){
   const minutes=Math.floor(((t+.25)%1)*1440+1e-8)%1440;
   return String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0');
 }
+
+// Older checkpoints can omit either field. Start at the normal morning
+// hour in that case, preserving midnight and the 06:00 rollover exactly.
+export function restoredClock(save) {
+  const day = Number.isSafeInteger(save.day) && save.day > 0 ? save.day : 1;
+  const t = Number.isFinite(save.t) && save.t >= 0 && save.t < 1 ? save.t : .06;
+  const season = seasonOf(day);
+  return { day, t, season, lightSeason: season, night: dark(t, season) };
+}
+
+// Natural ticks and time skips must write to the same saved story clock.
+// Update in place to avoid allocating a new clock on each simulation step.
+export function advanceStoryClock(clock, f, beat, hour, delta, studio) {
+  f.beforeHour ??= clock.t;
+  const escaping = f.edition === 1 && f.step === 2 && !f.seen?.farewell;
+  const rain = f.dawn && f.step <= 2;
+  const start = beat?.hour ?? ((escaping || (rain && f.step < 2)) ? .69 : hour ?? .5);
+  const season = storySeason(f, beat);
+  const sky = storyTime(f, beat, start, delta, season, !!studio);
+  clock.season = season;
+  clock.t = studio ? (studio.hour ?? .5) : sky.t;
+  clock.weatherDay = clock.day + sky.days + f.step;
+  if (beat?.asElias) clock.sceneWeather = beat.graves ? 'Rain' : 'Mist';
+  else if (rain) clock.sceneWeather = 'Rain';
+  else if (season === 'Winter' && (beat || f.step === 16 || f.step === 5 || f.step === 14))
+    clock.sceneWeather = 'Snow';
+  else clock.sceneWeather = beat || f.step <= 4 ? 'Clear' : 'Walk';
+  clock.lightSeason = beat || f.step <= 4 || studio ? 'Scene' : season;
+  clock.night = dark(clock.t, clock.lightSeason);
+}

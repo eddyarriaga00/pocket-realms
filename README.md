@@ -8,10 +8,9 @@ place at Aetheris, then step into an open city. Nothing is for sale.**
 **▶ Play:** https://eddyarriaga00.github.io/pocket-realms/play.html
 **Front page:** https://eddyarriaga00.github.io/pocket-realms/
 
-> **Now: v2.38 · Eclipse.** Every new character begins with **Eclipse**, a playable 3D opening that follows one child
-> from twelve to eighteen: the cottage and Elias, the oath sword, three winters, the Arlen family, and the scholarship
-> exam at the college gates. After admission the city opens, with travel, building, the phone and its apps, vehicles,
-> jobs and the wider questline. Other players are simulated for now.
+> **Eclipse** follows one child from age seven in the Lost Forest through the breach at twelve,
+> the Arlen household and the entrance exam at eighteen. The College continues with an investigation
+> at Aetheris. Other players are simulated for now.
 
 A Pocket game, alongside [PocketSurvival](https://github.com/eddyarriaga00/pocket-survival),
 [PocketSoccer](https://github.com/eddyarriaga00/pocket-soccer) and [PocketFall](https://github.com/eddyarriaga00/pocketfall).
@@ -80,3 +79,10 @@ Recorded sounds in `sounds/` are CC0, trimmed and converted to mono MP3: [RPG So
 Surface textures in `textures/` are repainted greyscale detail maps made from CC0 [Poly Haven](https://polyhaven.com) textures: clay plaster, brown planks 05, castle wall slates, roof tiles, cliff side and bark brown 02. The leaf atlas is drawn in code (`js/r3d/surf.js`).
 
 Trees, bushes, rocks, ferns, flowers and mushrooms (`models/nature.glb`), the town's house pieces (`models/village.glb`) and its stalls, barrels, crates and anvil (`models/townprops.glb`) are from [Quaternius](https://quaternius.com)' CC0 Stylized Nature, Medieval Village and Fantasy Props MegaKits. They are rescaled, simplified, recoloured and packed for phones by `tools/build_nature.mjs`, `tools/build_village.mjs` and `tools/build_props.mjs`; `js/r3d/kit.js` and `js/r3d/village.js` place them. Packed with [meshoptimizer](https://github.com/zeux/meshoptimizer) (MIT), whose decoder is in `js/vendor/addons/libs/`.
+
+
+## Regression checks
+
+Run `node tools/regression.mjs` from the repository root with Node 24. It runs each suite in a fresh process and reports all failures. It skips art and story generators.
+
+For browser checks, serve this directory on port 8175 and install Playwright. Run `node tools/ride.cjs --chapters` for bridge and chase recovery, `--combat` for hit resolution, `--cliff` for ascent and descent, and `--calendar` for settings and reload. Set `CHROMIUM` to the Chromium executable or use `WEBKIT=1` for Playwright WebKit. Use a physical phone to check frame pacing and interrupted gestures.
