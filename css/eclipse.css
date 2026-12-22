@@ -886,3 +886,23 @@ body.eclipseCut canvas{filter:grayscale(1) contrast(1.75) brightness(1.12)}
 #lostAtNight h2 {font:normal clamp(32px,6vh,48px) Cinzel,serif;color:#ef9090;margin:.28em 0}
 #lostAtNight p:last-of-type {font-size:16px;color:#c6b9bf}
 #lostAtNight button {border:1px solid #b39073;background:#2b2025;color:inherit;min-height:48px;padding:10px 20px;border-radius:12px;font:inherit}
+.fm .valley{opacity:1}.fm .fm-river{pointer-events:none}
+#childGame.armBook .cg-card{box-sizing:border-box;max-height:calc(100dvh - var(--st,0px) - var(--sb,0px) - 26px);overflow:auto;grid-template-columns:minmax(0,1fr)}
+.armBook .cg-stage{min-width:0}
+.armBook .cg-stage svg{max-height:39dvh;touch-action:manipulation}
+.armBook .cg-foot{grid-auto-flow:column;grid-auto-columns:1fr}
+.armBook .cg-foot button{text-align:center;min-height:44px;padding:9px 3px}
+.armBook .cg-foot button:disabled{background:#305849;color:#fff}
+.an .spots{cursor:pointer}
+.an .marked circle:last-child{stroke:#256355;stroke-dasharray:none;fill:#24795940}
+.an :is(.cut,.pad,.splint,.wrap,.bones){display:none}
+.an[data-page="0"] .bones,.an[data-page="1"] .cut,.an[data-page="1"].resolved .pad,
+.an[data-page="2"] :is(.splint,.wrap),.an[data-page="0"].resolved .splint{display:inline}
+.an[data-page="2"]:not(.resolved) .limb{fill:#d2c9b9}
+.an.resolved .tie{transform:translate(6px,-34px) rotate(-22deg);transform-origin:200px 105px}
+@media(orientation:landscape) and (max-height:500px){
+  #childGame.armBook .cg-card{width:min(850px,100%);grid-template-columns:46% minmax(0,1fr);grid-template-rows:auto 1fr auto;align-items:center;padding:9px;gap:7px}
+  .armBook .cg-stage{grid-row:1/4;grid-column:1}
+  .armBook .cg-stage svg{max-height:68dvh}
+  .armBook .cg-say{font-size:16px;line-height:1.24}
+}

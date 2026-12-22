@@ -317,6 +317,45 @@ export function lastEvening(child) {
   };
 }
 
+// Flour pressed into ridges with the edge of a spoon. Keep the river corridor clear.
+function flourRelief(){
+  const grove=(x,y,count)=>Array.from({length:count},(_,i)=>
+    '<use href="#cedar" transform="translate('+(x+(i%4)*8+Math.sin(i)*3)+' '+(y+Math.floor(i/4)*8+3*Math.cos(i*4))+') scale('+(.7+.26*Math.sin(i*7))+')"/>').join('');
+  return `<g pointer-events="none">
+    <defs>
+      <linearGradient id="washi" x2=".3" y2="1">
+        <stop stop-color="#fff4d9"/><stop offset="1" stop-color="#d6bc91"/>
+      </linearGradient>
+      <g id="cedar" stroke="#344a40" stroke-width=".85" stroke-linejoin="round">
+        <path d="M0 0v-9M0-16l-4 8 2-1-4 6 6-1 5 1-4-6 2 1Z" fill="#617761"/>
+        <path d="M0-15v10l-4 1 3-4-2 1Z" fill="#a7ad78" stroke="none"/>
+      </g>
+      <g id="ridge" stroke="#7d6247" stroke-width="1" stroke-linejoin="round">
+        <path d="M-27 0L-13-14-9-15 0-31 8-19 12-16 24 0" fill="#bda37d"/>
+        <path d="M-26 0L-13-14-9-15 0-31-3-13-9-5-7-11Z" fill="#f8e9c6" stroke="none"/>
+        <path d="M-9-16L0-31 9-18 3-20 1-16-3-20Z" fill="#fff9eb" stroke="none"/>
+        <path d="M3-14l6 9M6-14l7 10M11-12l6 9M-12-10l-6 7" fill="none" stroke-width=".7"/>
+      </g>
+      <clipPath id="basin"><path d="M21 105Q38 38 119 28Q179 11 239 53Q289 93 263 141Q240 194 146 199Q31 188 21 105Z"/></clipPath>
+    </defs>
+    <g clip-path="url(#basin)">
+      <rect width="300" height="210" fill="url(#washi)"/>
+      <g stroke="#976e46" fill="none" opacity=".35" stroke-width=".6">
+        ${Array.from({length:8},(_,i)=>'<path transform="translate(0 '+i*4+')" d="M0 79Q43 42 69 88T111 140Q154 137 180 172T222 199 M73 13Q87 66 123 64T191 87Q238 123 284 69"/>').join('')}
+      </g>
+      <use href="#ridge" x="75" y="60"/><use href="#ridge" x="103" y="54"/>
+      <use href="#ridge" x="165" y="53"/><use href="#ridge" x="191" y="61"/>
+      ${grove(42,103,12)}${grove(89,153,9)}${grove(152,94,8)}${grove(240,116,6)}
+      <path d="M102 199Q122 162 158 177Q194 198 221 158T275 117V210H109Z" fill="#7fa6a6"/>
+      <path d="M125 185q14-10 33 0m-23 5q12-6 27 1m59-17q12-19 33-28" fill="none" stroke="#f9ead0"/>
+    </g>
+    <g fill="#58391f" text-anchor="middle" paint-order="stroke" stroke="#f6e5c4" stroke-width="3" font-family="Georgia,serif" font-size="11" font-style="italic">
+      <text x="139" y="74">Silver mine</text><text x="216" y="97">Home</text>
+    </g>
+    <text x="149" y="158" text-anchor="middle" fill="#765133" paint-order="stroke" stroke="#edd7ac" stroke-width="3" font-family="Georgia" font-size="9" letter-spacing="1.5">AOZORA</text>
+  </g>`;
+}
+
 function map(api,done){
   const s=sheet('The cottage step','Elias');
   let step='river',firstBridge;
@@ -341,30 +380,33 @@ function map(api,done){
     '<rect width="300" height="220" fill="url(#fmWood)"/>'+grain+'<rect x="1.5" y="1.5" width="297" height="217" fill="none" stroke="#150e09" stroke-width="3"/>'+
     '<ellipse cx="153" cy="116" rx="134" ry="94" fill="#000" opacity=".28" filter="url(#fmSoft)"/><ellipse cx="150" cy="112" rx="130" ry="90" fill="#ece5da" filter="url(#fmRag)"/><ellipse cx="140" cy="100" rx="96" ry="60" fill="#f6f1e8" opacity=".55" filter="url(#fmRag)"/>'+speck+
     '<g fill="none" stroke="#8f8474" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" opacity=".8"><path d="M18 40l9-15 8 12 7-11 8 13"/><path d="M236 196q6-5 12 0t12 0 12 0"/><path d="M246 205q6-5 12 0t12 0"/></g>'+
-    '<path class="fm-guide" d="'+D+'" fill="none" stroke="#b9ad9c" stroke-width="3" stroke-dasharray="3 7"/>'+
+    flourRelief()+
+    '<path class="fm-guide" d="'+D+'" fill="none" stroke="#885029" stroke-width="2.6" stroke-dasharray="3 7"/>'+
     '<path class="fm-river" d="'+D+'" fill="none" stroke="#b3a898" stroke-width="15" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/>'+
     '<path class="fm-river" d="'+D+'" fill="none" stroke="#3a2a1e" stroke-width="9" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/>'+
     '<path class="fm-river" d="'+D+'" fill="none" stroke="#5f86a8" stroke-width="5.5" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/>'+
     '<g class="fm-b" data-b="mine" transform="translate(92 92) rotate(-58)">'+match+'</g>'+
     '<g class="fm-b" data-b="home" transform="translate(206 152) rotate(-50)">'+match+'</g>'+
-    '<text x="52" y="128" class="fm-t" data-t="mine">the mine</text><text x="197" y="106" class="fm-t" data-t="home">home</text></svg>';
+    '</svg>';
   const board=s.stage.querySelector('svg');
   board.insertAdjacentHTML('beforeend',`
     <g pointer-events="none">
       <g class="valley" stroke="#624631" stroke-width="1.5" stroke-linejoin="round">
-        <path d="M99 80Q125 54 142 53M220 135L235 114M181 180Q145 172 115 116" stroke-dasharray="2 3" fill="none"/>
+        <path d="M99 80L112 58H132M220 135L229 104M181 180L167 164" stroke-dasharray="2 3" fill="none"/>
         <path d="M112 59l18-27 11 14 9-11 17 24Z" fill="#918576"/>
         <path d="M123 43l7-11 8 10-7-2-3 5Z" fill="#fff6da" stroke="none"/>
+        <path d="M142 46l8-11 7 10-6-2-3 4Z" fill="#fff6da" stroke="none"/>
         <path d="M130 59v-6a7 7 0 0 1 14 0v6Z" fill="#38292a"/>
-        <path d="M209 84v-14h22v14Z" fill="#c29761"/>
-        <path d="M202 71l17-13 19 13Z" fill="#783f34"/>
+        <path d="M207 84v-14h25v14Z" fill="#c29761"/>
+        <path d="M199 71q8-2 15-13h10q5 10 15 13l-6 2h-28Z" fill="#783f34"/>
         <path d="M215 84v-9h6v9" fill="#35242b"/>
-        <path d="M187 82l8-20 8 20ZM235 86l6-16 7 16Z" fill="#546353"/>
+        <path d="M203 85h32M210 73v11m18-11v11M208 67h22M214 62h10" fill="none" stroke-width="1"/>
+        <use href="#cedar" x="194" y="84"/><use href="#cedar" x="242" y="86"/>
         <g class="window">
           <circle cx="218" cy="78" r="20" fill="#ffbd49" opacity=".35" stroke="none"/>
           <path d="M215 84v-9h6v9" fill="#ffef95"/>
         </g>
-        <path class="rift" d="M137 55l-4 9 9 4-8 9 12 12" fill="none" stroke="#67213a" stroke-width="3"/>
+        <path class="rift" d="M137 55l-12 6-8 -3-12 14" fill="none" stroke="#67213a" stroke-width="3"/>
       </g>
       <g class="boat" transform="translate(251 171)">
         <path d="M-14 -5h28L7 3H-8Z" fill="#935433" stroke="#3c2420"/>
@@ -417,6 +459,12 @@ function map(api,done){
     finger.setAttribute('cx',trail[progress].x);
     finger.setAttribute('cy',trail[progress].y);
     if(progress===100)lay();
+    else if(progress>=55&&!svg.classList.contains('downstream')){
+      svg.classList.add('downstream');
+      api.sfx('brook');
+      s.say('“There. See the bend? That’s where I could first see our roof from the road.” Follow the water to the sea.');
+      assist.textContent='Finish together';
+    }
   }
   svg.addEventListener('pointerdown',e=>{
     if(step!=='river'||down!==null)return;
@@ -426,8 +474,8 @@ function map(api,done){
   const lift=e=>{if(e.pointerId===down)down=null};
   for(const event of ['pointerup','pointercancel','lostpointercapture'])svg.addEventListener(event,lift);
   if(api.memory)s.say('Rain on the step. For a moment you’re seven again, the flour board across your knees. “Start with the river,” Elias says. Trace the bead down to the sea.','The cottage step');
-  else s.say('Elias sets the flour board across your knees. “Your mother always started with the water.” Trace the gold bead from the mountains to the sea.','On the step');
-  s.btn('Draw with Elias',()=>{
+  else s.say('“Your mother drew this river in flour. I’d spoil it with my sleeve and she’d make me start again.” Trace the gold bead down to the sea.','On the step');
+  const assist=s.btn('Draw with Elias',()=>{
     for(const r of river)r.style.strokeDashoffset=0;
     lay();
   });
@@ -501,17 +549,97 @@ function map(api,done){
     turn('The upper match curls black. You draw a boat where the river meets the sea. “They could still take the ferry. We saw it today.” Tap the boat.','Follow the ferry',ferry);
   });
 }
-// Three questions on a drawn forearm. Tap the place.
+// Each plate changes under the player's hand. The text controls mirror the drawing.
 function anatomy(api,done){
-  const s=sheet('Anatomy · The broken arm','Elias');let q=0;
-  const Q=[['A hunter fell and broke his forearm, here. Where do the ends of the splint sit?',[['Past the elbow and past the wrist',1],['Either side of the break',0],['Only at the wrist',0]],'The joint above and the joint below. Hold both still or the bone keeps moving.'],
-    ['A deep cut below the elbow. Where do you press?',[['High on the shoulder',0],['On the wound itself',1],['On the hand',0]],'On the wound, hard, and do not peek. The body does the rest.'],
-    ['You have bound it. The fingers are cold and pale. What now?',[['Bind it tighter',0],['Wait until morning',0],['Loosen the binding',1]],'Loosen first. Explain afterwards. Cold fingers mean the blood is cut off.']];
-  s.stage.innerHTML='<svg class="an" viewBox="0 0 300 150"><rect width="300" height="150" rx="10" fill="#efe6d4"/><g fill="none" stroke="#5b4030" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 58C60 44 96 50 126 60 170 52 214 62 246 66 262 58 286 62 290 76 286 92 262 96 246 90 214 98 170 104 126 96 96 108 60 108 14 100"/><path d="M126 60q10 18 0 36M246 66q6 12 0 24" opacity=".5"/><path d="M262 66l18-10M266 74l22-2M264 84l20 6" /><path class="an-break" d="M178 62l6 14-8 10 6 14" stroke="#b0413a" stroke-width="3"/></g><text x="20" y="28" font-size="13" fill="#5b4030" font-family="Georgia,serif">Forearm, left · plate IV</text></svg><div class="cg-pips"><u></u><u></u><u></u></div>';
+  const s=sheet('Anatomy · The broken arm','Elias');
+  s.d.classList.add('armBook');
+  s.d.querySelector('.cg-say').setAttribute('aria-live','polite');
+  s.stage.innerHTML=`<svg class="an" viewBox="0 0 340 196" role="group" aria-label="Elias’s illustrated practice arm">
+    <defs>
+      <linearGradient id="paper" x2=".25" y2="1"><stop stop-color="#fff3d4"/><stop offset="1" stop-color="#d6bc8e"/></linearGradient>
+      <linearGradient id="skin" x2="0" y2="1"><stop stop-color="#efc9a0"/><stop offset=".53" stop-color="#dca575"/><stop offset="1" stop-color="#ad704e"/></linearGradient>
+      <pattern id="hatch" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M0 4L4 0" stroke="#694632" stroke-width=".7"/></pattern>
+      <pattern id="weave" width="10" height="9" patternUnits="userSpaceOnUse"><path d="M0 9L5 0 10 9ZM5 0V6L0 9M5 6L10 9" stroke="#bcad85" fill="none" stroke-width=".55"/></pattern>
+    </defs>
+    <rect width="340" height="196" fill="url(#paper)"/>
+    <path d="M8 37H332M8 161H332" stroke="#886547" stroke-width=".7"/>
+    <g fill="#633f27" font-family="Georgia,serif">
+      <text x="16" y="25" font-size="15" font-style="italic" class="caption"/>
+      <text x="322" y="24" text-anchor="end" font-size="10" letter-spacing="1.4">ELIAS · IV</text>
+      <text class="note" x="170" y="182" font-size="12" text-anchor="middle"/>
+    </g>
+    <g stroke="#65422f" stroke-width="1.4" stroke-linejoin="round">
+      <path class="limb" fill="url(#skin)" d="M0 64Q40 56 82 72C112 60 158 73 180 78L224 84Q244 81 256 69L269 55Q276 51 278 57Q279 63 269 76L294 74L315 75Q322 79 316 83L290 86L325 88Q332 92 325 96L289 97L319 101Q326 106 319 109L286 107L306 114Q312 120 305 122L278 117Q253 119 227 112C174 117 126 132 84 123Q68 131 0 129Z"/>
+      <path d="M0 112Q58 122 81 116Q120 124 165 115L225 108Q253 114 273 112L305 121L280 117Q256 120 227 112C174 117 126 132 84 123Q68 131 0 129Z" fill="url(#hatch)" stroke="none" opacity=".7"/>
+      <path d="M71 77Q84 93 74 110M80 75Q92 91 84 99M96 80Q132 74 188 89M107 110Q149 116 210 105M223 86Q230 92 224 108M230 87Q235 94 231 106M268 76Q246 81 245 101M255 91L272 109M282 82L280 99M302 89v5M300 102v4M301 76v5" fill="none" stroke="#985c3b" stroke-width=".9"/>
+      <path d="M0 51L48 63Q36 94 43 140L0 147" fill="#294747"/>
+      <path d="M0 51L48 63Q36 94 43 140L0 147" fill="url(#weave)"/>
+      <path d="M43 60Q30 94 37 141L50 138Q43 97 55 64Z" fill="#ba854b"/>
+      <g class="bones" fill="#fff1cc" stroke="#866343">
+        <path d="M50 90L70 89Q84 79 89 92L87 103Q80 113 70 101L50 102Z"/>
+        <path d="M92 85Q99 78 106 86L152 89L156 94L151 98L106 94Q94 99 92 85ZM158 89L208 91Q225 83 222 98L161 98L165 94Z"/>
+        <path d="M91 101Q98 95 105 102L208 101Q225 98 220 109L109 110Q96 117 91 101Z"/>
+        <path d="M151 79L161 90 155 96 163 102" fill="none" stroke="#a32f29" stroke-width="3"/>
+      </g>
+      <g class="cut"><path d="M122 88Q132 91 143 105Q126 99 122 88" fill="#9e3031" stroke="#882828"/></g>
+      <g class="pad" fill="#fff4db"><path d="M108 81L146 74 156 113 117 119Z"/><path d="M114 86L141 81 149 108 122 113Z" stroke-dasharray="2 2"/></g>
+      <g class="splint"><rect x="53" y="123" width="201" height="11" rx="4" fill="#b88246"/><path d="M60 128H220M157 131H249" stroke="#87542f"/></g>
+      <g class="wrap" fill="#f9ebc8">
+        ${[98,192].map(x=>`<g transform="translate(${x} 0)"><path d="M0 69Q10 68 25 72L21 135H-2Z"/><path d="M0 75L24 86M0 88L23 99M0 101L22 112M0 114L21 125" fill="none" stroke="#b7946c"/></g>`).join('')}
+        <path class="tie" d="M200 103Q175 75 184 100L199 108Q226 116 223 97Z"/>
+      </g>
+    </g>
+    <g class="spots"/>
+  </svg><div class="cg-pips"><u></u><u></u><u></u></div>`;
+  const svg=s.stage.querySelector('svg'),spots=svg.querySelector('.spots');
   const pips=s.stage.querySelectorAll('u');
-  (function ask(){s.clear();s.say(Q[q][0]);for(const [label,ok] of Q[q][1])s.btn(label,()=>{
-    if(!ok){api.sfx('deny');s.say('Think about what the blood needs. '+Q[q][0]);return}
-    pips[q].className='on';api.sfx('quest');s.clear();s.say(Q[q][2]);s.btn(q===2?'Close the book':'Next',()=>{if(++q===3){s.close();done()}else ask()})})})();
+  const lessons=[
+    ['I   ·   The fall','Mark both joints','“He fell on the deer path. If his wrist turns, the break moves. Show me both joints we need to keep still.”',
+      [['Elbow',82],['Break',156],['Wrist',226]], [0,2],
+      '“Find the hinges on either side of it.”',
+      '“Elbow and wrist. Good.” Elias lays the splint across both marks in your book.'],
+    ['II   ·   Clean linen','Place the folded cloth','Elias turns the page. “A different hunter. A shallow cut this time. Where would you press the clean linen?”',
+      [['Elbow',82],['Cut',133],['Wrist',226]], [1],
+      '“Look for the red line just below the elbow. Put the linen there.”',
+      '“Right on the cut. Hold steady.” He waits with you until the linen stays dry.'],
+    ['III   ·   The knot','Find the tight binding','Back at the splint, the fingers have gone pale. “You tied the last knot yourself. What do you loosen?”',
+      [['Splint',72,129],['Knot',202],['Fingers',286]], [1],
+      '“Leave the splint in place. Find the bow on the binding nearest the wrist.”',
+      'The knot gives. Colour returns to the fingertips. “I once tied one too tight,” Elias says. “Your mother made me show her my hands after every knot.”']
+  ];
+  function open(q){
+    const [title,note,line,choices,required,hint,reply]=lessons[q];
+    svg.dataset.page=q;
+    svg.classList.remove('resolved');
+    svg.querySelector('.caption').textContent=title;
+    svg.querySelector('.note').textContent=note;
+    s.clear();s.say(line);
+    const found=new Set();
+    spots.replaceChildren();
+    choices.forEach(([label,x,y=97],i)=>{
+      const target=document.createElementNS(svg.namespaceURI,'g');
+      target.innerHTML=`<circle cx="${x}" cy="${y}" r="22" fill="transparent"/><circle cx="${x}" cy="${y}" r="18" stroke="#963e2b" fill="#fff2af22" stroke-width="1.8" stroke-dasharray="4 3"/>`;
+      spots.append(target);
+      const button=s.btn(label,choose);
+      target.addEventListener('click',choose);
+      function choose(){
+        if(found.has(i))return;
+        if(!required.includes(i)){api.sfx('deny');s.say(hint);return}
+        found.add(i);button.disabled=true;target.classList.add('marked');
+        if(found.size<required.length){
+          api.sfx('ui');s.say(i===0?'“The elbow, yes. Now follow the bones down towards the hand.”':'“Good. Which joint bends up by his sleeve?”');
+          return;
+        }
+        api.sfx('quest');pips[q].className='on';svg.classList.add('resolved');
+        spots.replaceChildren();s.clear();s.say(reply);
+        svg.querySelector('.note').textContent=['Both joints supported','Linen in place','Colour returns'][q];
+        s.btn(['Turn the page','Check the splint','Close the book'][q],()=>{
+          if(q<2)open(q+1);else{s.close();done()}
+        });
+      }
+    });
+  }
+  open(0);
 }
 // Stop the sliding knot on each span mark. Three knots.
 function measure(api,done){
