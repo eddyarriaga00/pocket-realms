@@ -4523,7 +4523,7 @@ export async function createR3D(G) {
     const bc = !show && G.burstCine; if (bc) { const u = bc.u, e = u * u * (3 - 2 * u), hx = P.x / TS, hz = P.y / TS, hy = gy(P.x, P.y), fx = Math.cos(P.angle), fz = Math.sin(P.angle), d = 2.2 - e * 0.75, sd = 1.0 - e * 1.7;
       camera.position.set(hx + fx * d - fz * sd, hy + 0.5 + e * 0.3, hz + fz * d + fx * sd); bcLook.set(hx, hy + 0.72 - e * 0.05, hz); look = bcLook; }
     // a cutscene: the director names the shot. Story talks cut between angles, a new one for each page
-    let cu = !show && G.cut; if (!cu && !show && G.cine && cineK > 0.8 && G.cinePage !== -1) { const pg = G.cinePage | 0, n = G.cine; if (pg !== pageK) { pageK = pg; pageT = 0; } pageT += dt;
+    let cu = !show && G.cut; if (!cu && !show && G.cine && (G.registerScene || cineK > 0.8) && G.cinePage !== -1) { const pg = G.cinePage | 0, n = G.cine; if (pg !== pageK) { pageK = pg; pageT = 0; } pageT += dt;
       const k = G.measureScene ? 0 : G.registerScene ? pg % 2 : pg % 3, sd = (pg % 2 ? 1 : -1) * (Math.sin(cineYaw - Math.atan2(n.x - P.x, n.y - P.y)) > 0 ? 1 : -1);
       cu = { id: 'pg' + pg, cam: k === 1 ? 'close' : 'med', side: sd, u: Math.min(1, pageT / 7), A: k === 2 ? { x: n.x, y: n.y, h: 1 } : { x: P.x, y: P.y, h: 1 }, B: k === 2 ? { x: P.x, y: P.y, h: 1 } : { x: n.x, y: n.y, h: 1 } }; }
     else if (!G.cine) pageK = -1;
@@ -4533,6 +4533,11 @@ export async function createR3D(G) {
       const yaw=Math.atan2(camera.position.x-look.x,camera.position.z-look.z);
       look.x+=Math.cos(yaw)*.135;
       look.z-=Math.sin(yaw)*.135;
+    }
+    // Ease in on the witness after the first page, then hold the frame.
+    if(cu && G.registerScene && !G.measureScene && pageK>0){
+      const t=Math.min(1,pageT/4);
+      camera.position.lerp(look,.055*t*t*(3-2*t));
     }
     // Allow room for the extra row of shop controls on short portrait screens.
     if(cu && G.registerScene && camera.aspect<1 && innerHeight<730){
@@ -4703,6 +4708,10 @@ export async function createR3D(G) {
     if(frost.value){
       cTop.lerp(colOf(day?'#7196c6':'#192745'),frost.value*.7);
       cHor.lerp(colOf(day?'#e4eef8':'#6b80aa'),frost.value*.79);
+    }
+    if(daylight<1&&!crossingNight&&!G.storm&&!frameChild){
+      cTop.lerp(colOf('#07091b'),.34*(1-daylight));
+      cHor.lerp(colOf('#443556'),.24*(1-daylight));
     }
     if(crossingNight){
       cTop.set(0x0a1027);cHor.set(0x3c496a);
@@ -4896,14 +4905,14 @@ export async function createR3D(G) {
       register.position.y=Math.min(a.position.y,b.position.y);
       // Outdoor lights are rebuilt every frame. Reuse their slots for a
       // warm key and cool window fill without compiling a new light count.
-      hemi.color.set(0xfff3ea);hemi.groundColor.set(0xa29abb);
-      hemi.intensity=1.48;sun.intensity=.44;
+      hemi.color.set(0xbfc9e5);hemi.groundColor.set(0x766888);
+      hemi.intensity=1.08;sun.intensity=.32;
       for(const lamp of lamps)lamp.intensity=0;
       const key=lamps[0],rim=lamps[1];
       key.position.copy(camera.position);key.position.y+=1.3;
-      key.color.set(0xffd8a6);key.intensity=2.35;key.distance=6;
+      key.color.set(0xffcd98);key.intensity=2.75;key.distance=6;
       rim.position.copy(b.position);rim.position.y+=1.9;rim.position.x-=1.6;
-      rim.color.set(0x7bbfff);rim.intensity=2;rim.distance=5;
+      rim.color.set(0x85aaff);rim.intensity=2.55;rim.distance=5;
       if(G.measureScene&&!measure)measure=mountMeasure(register);
       measure?.(G.measureScene,b.position,camera.position,G.gentle?1:dt,P.stats.lostForest?.signature,P.name);
       register.visible=true;

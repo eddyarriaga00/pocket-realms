@@ -1,0 +1,41 @@
+const {chromium}=require('playwright'),assert=require('node:assert/strict');
+(async()=>{
+ const b=await chromium.launch({executablePath:process.env.CHROMIUM});
+ try{
+  const p=await b.newPage({isMobile:true,hasTouch:true});
+  p.setDefaultTimeout(5000);
+  await p.route('https://**',r=>r.abort());
+  await p.route('**/js/launch.js',r=>r.fulfill({contentType:'text/javascript',body:'export const choice=new Promise(()=>{});'}));
+  await p.goto('http://127.0.0.1:8175/play.html');
+  await p.evaluate(async()=>{
+    document.querySelector('#boot').style.display='none';
+    document.querySelector('#start').style.display='none';
+    document.body.classList.add('r3d','scene');
+    const {tutorial}=await import('./js/eclipse/tutorials.js');
+    window.begin=id=>tutorial(id,{seen:{dispatch:'sound'}},'lamp',()=>window.count++);
+    window.count=0;
+  });
+  let count=0;
+  for(const [width,height] of [[320,568],[435,640],[594,368],[951,585]]){
+    await p.setViewportSize({width,height});
+    for(const [id,seq] of Object.entries({s1:[1,0,2,1],s2:[1,2,2,1],s3:[1,2,2,2,2,2,1],s4:[2,1,0,2]})){
+      await p.evaluate(id=>begin(id),id);
+      const btn=p.locator('#forestScene footer button');
+      const fits=async()=>assert.ok(await p.locator('#forestScene').evaluate(d=>d.scrollHeight<=d.clientHeight+2&&d.scrollWidth<=d.clientWidth+2),width+id);
+      if(width===435)await p.screenshot({path:'/tmp/'+id+'-t.png'});
+      await fits();
+      if(width===435){
+        const r=await p.locator('.evidence svg').boundingBox();
+        const taps={s1:[[83,101],[257,101],[170,101]],s2:[[230,110],[230,110]],s3:[[230,100]],s4:[[170,77],[129,119],[211,119]]};
+        for(const [x,y] of taps[id])await p.touchscreen.tap(r.x+x*r.width/340,r.y+y*r.height/210);
+        if(id==='s2'||id==='s3')await btn.nth(1).tap();
+      }else for(const k of seq)await btn.nth(k).tap();
+      await fits();
+      assert.equal(await btn.count(),1);
+      await btn.first().tap();
+      assert.equal(await p.evaluate(()=>window.count),++count);
+    }
+    console.log(width,'passed');
+  }
+ }finally{await b.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

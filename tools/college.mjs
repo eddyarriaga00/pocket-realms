@@ -60,3 +60,8 @@ for(const [watch,word] of [['lamp','lamp'],['rope','rope']]){
   assert.ok(hallScene({},'starHall:shelf',{watch}).lines[1][2].includes(word));
 }
 assert.match(dialText({pins:2,dial:2}),/line up/);
+for(const [promiseHome,detail] of [['letters',/market day/],['visits',/first snow/]]){
+  const lesson=termChapters({seen:{promiseHome}}).s7;
+  assert.match(lesson.beat,detail);
+  assert.match(lesson.sys,detail);
+}

@@ -70,7 +70,7 @@ export function createPost(R, lean) {
         vec3 cg = clamp(c, 0.0, 1.0); c += (cg * cg * (3.0 - 2.0 * cg) - cg) * 0.55 * grim;
         c = mix(c, c * vec3(0.8, 0.92, 0.98), grim * (1.0 - smoothstep(0.0, 0.5, gl2))); }
       { vec3 cs = clamp(c, 0.0, 1.0); c += (cs * cs * (3.0 - 2.0 * cs) - cs) * 0.16 * step(0.0, 1.0 - l); } // the curve on clamped values: a bright blue channel over 1.5 must not fold negative (that turned blue glows lime)                                // a gentle S-curve below white
-      c *= mix(vec3(0.96, 0.98, 1.06), vec3(1.04, 1.01, 0.96), smoothstep(0.1, 0.8, l));             // cool shadows, warm lights
+      c *= mix(vec3(0.87, 0.91, 1.03), vec3(1.06, 1.01, 0.93), smoothstep(0.1, 0.8, l));             // cool shadows, warm lights
       if (pd > 0.0) { vec2 dq = vUv - 0.5; float ed = smoothstep(0.08, 0.45, dot(dq, dq) * 2.0), gl = dot(c, vec3(0.2126, 0.7152, 0.0722)); // perfect dodge: a cold grey world, violet at the edges
         c = mix(c, vec3(gl) * vec3(0.78, 0.94, 1.1), pd * 0.72) * (1.0 - pd * 0.12); c = mix(c, c * vec3(0.75, 0.6, 1.25) + vec3(0.05, 0.02, 0.09), pd * ed); }
       c = shoulder(max(c, 0.0)); vec2 q = vUv - 0.5; c *= 1.0 - (vig + 0.26 * grim) * smoothstep(0.2, 0.95, dot(q, q) * 2.0);

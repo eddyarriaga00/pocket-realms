@@ -17,6 +17,9 @@ export function termChapters(f){
       ? (f.seen?.escort?'My neighbour’s little one came home with every stitch intact. Asked me if wood can talk.':f.seen?.straggler?'You stopped to tie a sandal with an examiner counting the seconds. That child is my neighbour.':'You kept the gate open for the last light. My neighbour and his little boy came through together.')
       : 'You left the road open until the last cart was safe. Elias would have waited too.';
   const reply=lamp?'Two little tugs. Safe.':well?'The boy made it home.':'Leave the way open.';
+  const home=f.seen?.promiseHome==='letters'
+    ? ' On market day I wrote to Daniel, “I made a friend.”'
+    : f.seen?.promiseHome==='visits'?' I folded the rubbing into my coat to show Daniel at first snow.':'';
   const named=f.signature==='name', sign=named?'my name':'a crescent';
   const witness=named?'Bram read me your name this morning. By lunch, two letters had gone missing.':
     f.signature==='moon'?'Bram brought me a rubbing of your crescent. Look. A second crescent has appeared beside it.':'Bram says you broke the twentieth mark.';
@@ -25,7 +28,7 @@ export function termChapters(f){
       title:'A Name in the Register',
       offer:f.seen?.dispatch?
         (f.seen.dispatch==='sound'?'Two knocks below the school? I heard them under this counter.':'Your shadow crossed the square a minute before you did.')+
-        ' I’m Ilsa. Let’s see if the ink reacts to your magic. Unlock your field book and take three slime readings outside the gate. First, where did you learn to keep someone safe?':
+        ' I’m Ilsa. Sen says the ink moved when you touched it. Take three slime readings outside the gate. If it moves again, come straight back. First, unlock your book. Where did you learn to keep someone safe?':
         (f.dawn?.lessons?.seal
         ? (f.dawn.lessons.seal===1?'A clean fold. The porter owes me a bowl of noodles.':'You stopped when you felt the brass. The last student cut the key in half.')
         : f.rescue==='bridge'?'Elena’s fever root saw us through the winter. The masons still owe us a bridge.':'Elena tells me you saved the crossing. She still walks it every week.')+
@@ -37,7 +40,7 @@ export function termChapters(f){
     },
     s2:{
       title:'A Nail by the Door',
-      offer:'Let me see that pin. I hammered both of those out of one bent nail. '+proof+' First rule of fieldwork. Make a place you can find again in the dark. Lay out a bed and light a fire.',
+      offer:'Your pin and Elias’s. I hammered both out of one bent nail. '+proof+' Last winter a student followed his own light into the woods. We found his bed still warm. Before you go out again, lay down a bed and light a fire. Now, try matching your pin to this print.',
       wait:'Craft a campfire and a bedroll. Set both down from your backpack here on the first floor.',
       done:'Elias used to hang a schoolbag on that nail. One morning he asked me to cut it in two. Said he needed a clasp for a coat small enough to fit a child. Ask Pell to turn your page over.',
       sys:'There is writing on the other side.',
@@ -45,7 +48,7 @@ export function termChapters(f){
     },
     s3:{
       title:'The Back of the Page',
-      offer:'Hold your field book up to the window. See those dents behind your account of '+record+'? Someone wrote on this sheet before it was bound. Bring four measures of slime gel. I can lift the impression.',
+      offer:'Hold your field book up to the window. See those dents behind your account of '+record+'? Someone wrote on this sheet before it was bound. Four measures of slime gel will lift the impression. First we need to find the hand.',
       wait:'Four portions of slime gel. Keep the book shut until I mix the ink.',
       done:'There. Read it before the ink dries. “'+reply+'” I didn’t put that violet line there. It’s moving. Nettle saw the same hand under a wax seal.',
       sys:reply,
@@ -53,7 +56,7 @@ export function termChapters(f){
     },
     s4:{
       title:'A Note in Wax',
-      offer:'See the three berries on my comb? I press them into the wax on every box I send out. This morning one came back with violet writing inside the seal. Pell calls it a hand. I call it the Margin. Open a hidden cache on this floor and bring me the wax.',
+      offer:'See the three berries on my comb? I press them into the wax on every box I send out. This morning one came back with violet writing inside the seal. Pell calls it a hand. I call it the Margin. I need cold wax from a hidden cache on this floor. Here, try my stamp before you go.',
       wait:'Look for a hidden cache on the first floor. If you already opened one, show me the wax.',
       done:'Hold it over the stove. There, under the third berry. A folded page. “When the bell rings, count the voices.” Ilsa keeps a list of the people who went to that shrine. Ask her how many came back.',
       sys:'First leaf recovered. Listen between the notes.',
@@ -80,8 +83,8 @@ export function termChapters(f){
       offer:witness+' When Corin disappeared, his sister forgot his face. I could still tell her which foot he led with. We used to spar. Take a partner out and win a friendly duel. Afterwards, ask what they saw.',
       wait:'Form a party and win a duel in Social. Either order is fine. I’ll keep the rubbing by the stove.',
       done:'Your partner says you shift your weight just before you turn. I’ve seen that turn. Elias wore a hollow in the kitchen floor teaching it to Corin. Here, take the rubbing. Every line is back.',
-      sys:'Witness present. Both records retained.',
-      beat:'My sparring partner remembered a detail of my stance. When I came home, the rubbing was whole again.'
+      sys:'Witness present. Both records retained.'+home,
+      beat:'My sparring partner remembered a detail of my stance. When I came home, the rubbing was whole again.'+home
     }
   };
 }
