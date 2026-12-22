@@ -130,6 +130,10 @@ export function archive(f,{sound,calm,finish,checkpoint=()=>{}}){
   const el=q=>d.querySelector(q),canvas=el('canvas'),ctx=canvas.getContext('2d',{alpha:false});
   const foot=el('footer'),title=el('strong'),text=el('p'),head=el('header');
   let capture=0,raf=0,last=0,beat=0,clock=0,impact=0,swipe=null;
+  let lesson=0;
+  const listening=()=>run.phase==='run'||run.phase==='practice';
+  const signal=()=>run.phase==='practice'?lesson:run.getTarget();
+  const chimes=['archiveLeft','archiveRight','hunterInhale'];
   function size(){
     const k=Math.min(1.5,devicePixelRatio,950/Math.max(d.clientWidth,d.clientHeight));
     canvas.width=Math.round(d.clientWidth*k);canvas.height=Math.round(d.clientHeight*k);
@@ -173,7 +177,7 @@ export function archive(f,{sound,calm,finish,checkpoint=()=>{}}){
         rect(123*z,-165*z,14*z,284*z,'#24151c');
         rect(124*z,-164*z,2*z,280*z,'#88513d');
         path('#3e2423',124*z,-161*z,124*z,-96*z,70*z,-161*z);
-        const lit=run.phase!=='run'||run.getTarget()===(side<0?0:1);
+        const lit=!listening()||signal()===(side<0?0:1);
         if(i%2===1){
           glow(110*z,-45*z,80*z,lit?'#ff9036ad':'#49386988');
           rect(103*z,-60*z,14*z,26*z,lit?'#ffcc79':'#524561');
@@ -193,7 +197,7 @@ export function archive(f,{sound,calm,finish,checkpoint=()=>{}}){
       const close=run.phase==='caught';
       const rush=Math.min(1,capture/.24);
       const ink=Math.max(0,(capture-.24)/.66);
-      const k=close?1.35+2.65*rush*rush:run.phase==='intro'?.43:(1.65-run.gap*.36)+progress*.11;
+      const k=close?1.35+2.65*rush*rush:(run.phase==='intro'||run.phase==='practice')?.43:(1.65-run.gap*.36)+progress*.11;
       ctx.save();ctx.scale(k,k);ctx.translate(0,close?64*rush:0);
       const sway=calm||close?0:Math.sin(clock*6);
       ctx.translate(sway*4,Math.abs(sway)*4);
@@ -258,6 +262,19 @@ export function archive(f,{sound,calm,finish,checkpoint=()=>{}}){
       ctx.restore();
     }
     ctx.restore();
+    if(listening()&&signal()===2){
+      // Breath clouds the key's reflection until the player falls silent.
+      const breath=run.choice===2?0:calm?.65:.58+.25*Math.sin(clock*4);
+      rect(0,0,w,h,'rgba(3,4,14,.44)');
+      if(breath){
+        ctx.save();
+        ctx.globalAlpha=breath;
+        for(const side of [-1,1]){
+          glow(w/2+side*w*.39,h*.44,w*.41,'#b4d4ebcc');
+        }
+        ctx.restore();
+      }
+    }
     const shade=ctx.createLinearGradient(0,0,0,h);
     shade.addColorStop(0,'#04040cf5');shade.addColorStop(.25,'#10092033');shade.addColorStop(.52,'#04040b11');shade.addColorStop(.79,'#060610fa');
     rect(0,0,w,h,shade);
@@ -267,7 +284,45 @@ export function archive(f,{sound,calm,finish,checkpoint=()=>{}}){
   function button(label,fn){
     const b=document.createElement('button');b.textContent=label;b.onclick=fn;foot.append(b);return b;
   }
+  function controls(){
+    foot.replaceChildren();
+    ['Left','Right','Silence'].forEach((label,i)=>button(label,()=>pick(i)));
+  }
+  function ready(){
+    run.phase='intro';swipe=null;
+    head.textContent='CHAPTER 3  ·  BELOW AETHERIS';
+    foot.replaceChildren();
+    button('Run',start);
+    button('Slower',()=>{run.slow=true;start()});
+    button('Practice',()=>{lesson=0;controls();practice()});
+    draw();
+  }
+  function practice(missed=false){
+    run.phase='practice';
+    swipe=null;
+    head.textContent='SEN’S KEY  ·  '+(lesson+1)+' / 3';
+    const leave=document.createElement('button');
+    leave.textContent='Back';
+    leave.onclick=intro;head.append(leave);
+    title.textContent=['One low chime','Two high chimes','Both lamps die'][lesson];
+    const instructions=['Tap Left or swipe left.','Tap Right or swipe right.','Tap Silence or swipe down.'];
+    const lines=['Sen taps the key against the rail. “Watch the left lamp.”','“Now the other side.” A second key answers from below.','“If you hear me down there, don’t answer.”'];
+    text.textContent=(missed?'“Listen again.”':lines[lesson])+' '+instructions[lesson];
+    draw();sound(chimes[lesson]);
+  }
+  function intro(){
+    title.textContent='The eighth shelf';
+    text.textContent='In the key’s reflection a face follows you. Tap or swipe left for one low chime, right for two high ones. Lights out? Swipe down or tap Silence.';
+    ready();
+  }
   function pick(i){
+    if(run.phase==='practice'){
+      if(i!==lesson){practice(true);return}
+      if(++lesson<3){practice();return}
+      title.textContent='A fourth sound';
+      text.textContent='Sen closes your fingers over the key. From the dark below, your own voice asks for another turn.';
+      ready();sound('archiveStep');return;
+    }
     if(run.phase!=='run')return;
     run.choice=i;
     [...foot.children].forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
@@ -287,13 +342,13 @@ export function archive(f,{sound,calm,finish,checkpoint=()=>{}}){
       : run.index===3?'Your shadow reaches the next shelf before you do.':trace;
     head.firstChild.textContent='ARCHIVE  ·  '+(run.index+1)+' / 8  ·  '+run.gap+' steps clear';
     [...foot.children].forEach(b=>b.removeAttribute('aria-pressed'));
-    sound(['archiveLeft','archiveRight','hunterInhale'][target]);
+    sound(chimes[target]);
   }
   function start(){
     cancelAnimationFrame(raf);
     capture=impact=beat=0;
-    run.phase='run';last=0;foot.replaceChildren();
-    head.textContent=' ';button('Left',()=>pick(0));button('Right',()=>pick(1));button('Silence',()=>pick(2));
+    run.phase='run';last=0;controls();
+    head.textContent=' ';
     const pause=document.createElement('button');pause.textContent='Pause';pause.onclick=freeze;head.append(pause);
     cue();loop(performance.now());
   }
@@ -383,7 +438,7 @@ export function archive(f,{sound,calm,finish,checkpoint=()=>{}}){
   function hidden(){if(document.hidden)freeze()}
   document.addEventListener('visibilitychange',hidden);window.addEventListener('blur',freeze);window.addEventListener('resize',size);
   d.onpointerdown=e=>{
-    if(run.phase!=='run'||!e.isPrimary||e.target.closest('button'))return;
+    if(!listening()||!e.isPrimary||e.target.closest('button'))return;
     d.setPointerCapture(e.pointerId);
     swipe={x:e.clientX,y:e.clientY,id:e.pointerId};
   };
@@ -395,22 +450,20 @@ export function archive(f,{sound,calm,finish,checkpoint=()=>{}}){
     if(Math.abs(dx)>Math.abs(dy)&&Math.abs(dx)>24)pick(dx>0?1:0);
     else if(dy>24)pick(2);
   };
-  d.oncancel=e=>{e.preventDefault();freeze()};
+  d.oncancel=e=>{e.preventDefault();if(run.phase==='practice')intro();else freeze()};
   d.onkeydown=e=>{
     e.stopPropagation();
     const i=['ArrowLeft','ArrowRight',' '].indexOf(e.key);
-    if(i>=0&&run.phase==='run'){e.preventDefault();pick(i)}
+    if(i>=0&&listening()&&!e.repeat){e.preventDefault();pick(i)}
   };
-  head.textContent='CHAPTER 3  ·  BELOW AETHERIS';
-  title.textContent='The eighth shelf';
-  text.textContent='In the key’s reflection a face follows you. Tap or swipe left for one low chime, right for two high ones. Lights out? Swipe down or tap Silence.';
-  button('Run',start);button('Slower',()=>{run.slow=true;start()});
+  document.body.append(d);d.showModal();size();
+  if(!midway&&!atGate)intro();
   if(midway){
     title.textContent='The fourth shelf';
     text.textContent='The gate has held. Beyond it, four lanterns remain. The keys start rattling again.';
-    foot.firstChild.textContent='Resume';
+    head.textContent='CHAPTER 3  ·  BELOW AETHERIS';
+    button('Resume',start);button('Slower',()=>{run.slow=true;start()});
   }
-  document.body.append(d);d.showModal();size();
   if(escaped)seal(escaped);
   else if(atGate)gate();
   else sound('hunterInhale');
