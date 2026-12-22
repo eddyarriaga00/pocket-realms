@@ -1,3 +1,4 @@
+import {letters} from './evenings.js';
 // Keep the campaign cursor stable for saves made before the public exam.
 const stop=(id,x,z,verb,title,hint,lines,choices,action)=>({
   id,x:x*16,y:z*16,verb,title,hint,lines,choices,action
@@ -83,12 +84,27 @@ export function examStop(f){
     if(needsReview(f)&&!m.review)return review;
     if(!m.award)return {...result,lines:[['letter','Examiner Sen',
       'School '+schoolGrade(f)+'/100. Entrance '+f.score+'/100. '+(m.review==='pairs'?'“One to help. One to call back. We’ll use your proposal.”':m.review==='names'?'“Your roll call would have caught the missing name. Well defended.”':m.revise?'“You corrected your count in front of everyone. That matters.”':'“Two on the wall. Three on the road. Everyone accounted for.”')],result.lines[1]]};
-    if(!m.lastMeal)return meal;
-    if(!m.walk)return walk;
+    if(!m.lastMeal){
+      const visits=f.dawn.visits||{};
+      const lines=meal.lines.slice();
+      lines.splice(2,0,
+        ['tea','Elena',visits.broth?'“You did take the pot off the heat?” She tastes it. “Good. I’ve written down how you do it.”':'Elena puts the last dumpling in your bowl. “You can give it back when you come home.”'],
+        ['measure','Daniel',visits.mend?'“I packed the whetstone. I expect it back worn smooth.”':'He checks the buckle on your satchel a third time. This time you let him.'],
+        ['siblings','Leo',visits.watch?'“West, middle, east.” His fingers drum on the table. “I can keep watch till you get back.”':'“Leave your boots here. People who leave boots have to come back.”']);
+      return {...meal,lines};
+    }
+    if(!m.walk){
+      const lines=walk.lines.slice();
+      if(f.dawn.visits?.class)lines[0]=['desk','Amelia','She slides her ruler into your bag. “For the rematch. You still owe me a question.”'];
+      lines.splice(1,0,['letter','Examiner Sen',needsReview(f)?
+        'Inside your field book Sen has marked a page for corrections. “Keep the first answer too. I want my students to see how you found the mistake.”':
+        'Sen has tucked a blank lesson sheet inside the cover. “Would you show next year’s candidates how you made your count?”']);
+      return {...walk,lines};
+    }
   }
 }
 
-export const schoolGrade=f=>f.seen?.homework==='six'?98:99;
+export const schoolGrade=f=>(f.seen?.homework==='six'?98:99)+(f.dawn?.visits?.class?.errors===0?1:0);
 export const needsReview=f=>schoolGrade(f)+f.score<197;
 export function entranceGrade(f){
   const m=f.seen;
@@ -106,6 +122,7 @@ export function examLine(f){
     ['binding','The last thread','Two lanterns clear the line. You cut the loose end. The ward draws tight behind the cart. The child holds up an intact sleeve.'],
     ['exam','Examiner Sen',f.dawn.lessons?.snag===1?'“One cut. You checked the sleeve before you looked at me.” Sen folds the marks away. “Come back at dawn.”':'“You stopped when the sleeve moved. I saw that.” Sen folds the marks away. “Come back at dawn.”']
   ][f.line];
+  if(f.step===21&&f.line===0&&f.dawn?.visits?.tea)return ['letter','Lily’s note',letters[f.dawn.visits.tea.choice]+' '+(m.lastMeal==='draw'?'Six bowls on the back.':'Six names on the back.')];
   if(f.step===21)return [
     ['letter','At the gate',m.lastMeal==='draw'?'Six little bowls on the back of the letter. The ink has bled through onto the seal.':'Six signatures on the back of the letter. You can still smell the gravy.'],
     ['siblings','Daniel',m.promiseHome==='letters'?'“Market day. Even if all you write is that the food’s bad.”':'“First snow. I’ll keep the road clear from our end.”'],

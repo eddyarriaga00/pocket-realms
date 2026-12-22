@@ -41,11 +41,15 @@ export function populate(L,f){
   h.supper=L.chapter==='washHome'&&f.step===9;
   if(L.chapter==='washHome'){
     if(!duty)add('Elena');
+    h.visits=f.dawn?.visits;
     h.ill=!!(f.seasons&&f.step===16&&!f.seen.vigil);
     add('Daniel');
+    // The mended axe frees Daniel to work at the stove between tool checks.
+    if(f.dawn?.visits?.mend&&!h.ill)h.people.at(-1).route=[...routes.Daniel,[6.61,2.21,3.14,5,'stir']];
     add('Lily',h.ill?'bedside':'Lily');
     add('Leo',h.ill?'sick':'Leo');
     add('Amelia');
+    if(f.dawn?.visits?.class)h.people.at(-1).route=[...routes.Amelia,[10.82,6.54,0,6,'write']];
   }
   if(L.chapter==='herbHall'&&duty)add('Elena','ward');
 }
@@ -153,6 +157,8 @@ export function tickHouse(L,dt,x,z){
     const i=h.exchange||0,a=h.people[i%h.people.length];
     const lines=h.ill&&a.name==='Lily'?['I changed the cloth. Is that cooler?','Try another sip. Just a little.']:
       h.ill&&a.name==='Leo'?['Could you shut the curtains?','What time is it?']:
+      h.visits?.watch&&a.name==='Lily'?['How many bells tonight, Leo?','You can leave your boots by the door. I’ll take first watch.']:
+      h.visits?.broth&&a.name==='Elena'?['Leave two stems for seed, please.','I can smell the broth from the stairs.']:
       h.family&&a.name!=='Elias'?[familyLines[a.name],familyLines[a.name]]:L.chapter==='washHome'||a.name==='Elias'?chatter[a.name]:
       L.chapter==='herbHall'?['Two knots for the red bottles.','Another clean sheet, please.']:
       a.name==='Daniel'?['North window shuts properly now.']:['I put the kettle on.'];
@@ -160,7 +166,7 @@ export function tickHouse(L,dt,x,z){
       say(h,a,lines[Math.floor(i/h.people.length)%lines.length],4);
       h.exchange=i+1;
       if(a.name==='Lily'){
-        h.reply={person:h.people.find(p=>p.name==='Leo'),text:h.ill?'Will you stay a bit?':chatter.Leo[Math.floor(i/h.people.length)%2]};
+        h.reply={person:h.people.find(p=>p.name==='Leo'),text:h.ill?'Will you stay a bit?':h.visits?.watch?['Five. I rang the last one myself.','Wake me when it’s my turn. Promise?'][Math.floor(i/h.people.length)%2]:chatter.Leo[Math.floor(i/h.people.length)%2]};
         h.next=h.until+.45;h.exchange++;
       }
     }
@@ -407,6 +413,13 @@ export function interact(L,f,action){
     if(f.family==='time')text='That drawer sticks. Lift it a little if you ever want the paper. Now, will you taste this for salt?';
     if(f.family==='accept')text='Daniel tried to copy the thumbprints into my recipe book. Mine came out looking like a potato.';
     if(f.family==='elias')text='I put the names inside your collar, in the order you asked. Green thread for Elias.';
+  }
+  if(atHome&&again&&f.dawn?.visits&&!request(L)){
+    const v=f.dawn.visits;
+    if(name==='Leo'&&v.watch)text='I could hear the bells in my sleep. Then I heard you counting. That helped.';
+    if(name==='Daniel'&&v.mend)text='I checked the axe after a week. Still tight. You can borrow it any time.';
+    if(name==='Lily'&&v.tin)text='I put the tea tin by the stove. Sometimes I warm an extra cup for him too.';
+    if(name==='Amelia'&&v.class)text=v.class.errors?'One more round before supper?':'Three right. Just wait till I get to set the questions.';
   }
   if(atHome&&f.seasons&&f.step===16){
     if(name==='Leo')text=f.seen.vigil?'It was a perfectly good crust. I was saving it for you.':'Can you tell Lily I’m sorry I woke her again?';

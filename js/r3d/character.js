@@ -774,7 +774,7 @@ export function makeCharacter(look = {}, poseOnly = false, lazyActions = false) 
   const order=!look.modern && TPL.knight?.[look.avatar];
   const knight=order?.stories?.[look.relation]?.() || (age===12&&order?.apprentice||order);
   const geo = knight ? (look.sword===false?(knight.empty||knight.sheathed):knight.geometry) : geoFor(want), lo = !knight && lazyActions && MS.supported ? geoLo(want) : null;
-  mesh.geometry = geo; mesh.material = knight ? knightMaterial(knight,youth,look.avatar,look.relation) : bodyMaterial(look); mesh.castShadow = true; mesh.frustumCulled = false;
+  mesh.geometry = geo; mesh.material = knight ? knightMaterial(knight,youth,look.avatar,look.relation,look.stitch,look.wool) : bodyMaterial(look); mesh.castShadow = true; mesh.frustumCulled = false;
   const ink = knight ? null : new T.SkinnedMesh(geo, characterInk(look.avatar));
   if(ink){ink.bind(mesh.skeleton, mesh.bindMatrix); ink.frustumCulled = false; mesh.parent.add(ink);}
   // Even with frustum culling off, Three sorts a SkinnedMesh by its own

@@ -19,8 +19,16 @@ export function chapterShot(f, image, title, index, x, z, cast) {
     return frame(416.94,214.67,index?-.84:-.34,index?2.8:4.1,.37,.89);
   if(f.publicExam&&f.step===20&&f.interlude&&z<194&&f.seen.promiseHome&&!f.seen.award)
     return frame(416.26,193.1,.08,4.15,.24,1.06);
-  if(f.publicExam&&f.step===20&&f.seen.award&&!f.seen.lastMeal)
-    return frame(415.52,196.5,.32,5.35,.64,.92);
+  if(f.publicExam&&f.step===20&&f.seen.award&&!f.seen.lastMeal){
+    // Keep the same side of the table in every shot. The first and last
+    // lines hold all six places, with a gentle push toward each speaker.
+    const guest=cast?.find(([actor])=>actor.name===title);
+    const weight=guest && index ? .48 : 0;
+    const shot=frame(415.52+(guest?guest[1]-415.52:0)*weight,
+      196.5+(guest?guest[2]-196.5:0)*weight,.32,weight?3.9:5.35,weight ? .49 : .64,weight?1.05:.92);
+    shot.speaker=title;
+    return shot;
+  }
   if(f.hall&&f.interlude){
     if(!f.seen.soundPost)return frame(418.08,196.74,-.85,3.85,.58,.75);
     if(!f.seen.wellTest)return frame(415,205.28,1.02,4.12,.7,.84);

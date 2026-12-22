@@ -198,7 +198,7 @@ const household={
   Lily:['#386253','#4e3023','#cca265','#affddd','#fbd8be','#554320'],
   Sen:['#20283c','#d6ccc5','#c8a56f','#9ccfff','#e6c4ab','#564d47']
 };
-export function knightMaterial({map,faces,tailoring,childhood},youth,id,role){
+export function knightMaterial({map,faces,tailoring,childhood},youth,id,role,stitch,wool){
   const material=new T.MeshPhongMaterial({map,side:T.DoubleSide,shininess:38,specular:0x373338});
   // Seconds, running blend, eyelid closure and jaw opening.
   const motion=new T.Vector4();
@@ -217,6 +217,12 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role){
     shader.uniforms.earlyWeight={value:childhood?youth*youth*(3-2*youth):0};
     shader.uniforms.tailoring={value:tailoring};
     for(const [name,value] of Object.entries({cloth,hair,trim,gem,skin,iris}))shader.uniforms[name]={value};
+    // Each hero owns these colours. Never dye the shared palette or a relative.
+    if(stitch&&!role){
+      const thread=new T.Color(stitch==='blue'?0x74bce0:0x91be8f);
+      shader.uniforms.trim.value=thread.lerp(trim,.18+.35*(1-youth));
+      if(wool)shader.uniforms.cloth.value=cloth.clone().lerp(new T.Color(0x54778a),.58);
+    }
     shader.uniforms.motion={value:motion};
     shader.uniforms.gaze={value:gaze};
     shader.uniforms.strideAngle=stride;

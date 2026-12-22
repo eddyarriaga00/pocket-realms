@@ -1,3 +1,4 @@
+import {nearbyVisits,visitNotes,visit} from './eclipse/evenings.js';
 import {hallScene} from './eclipse/first-class.js';
 import {entranceGrade} from './eclipse/exam.js';
 import {settle} from './eclipse/settlement.js';
@@ -2578,10 +2579,16 @@ function flourMemoryAvailable(door){
   const f=P.stats.lostForest;
   return door?.chapterRoom==='keeperHome'&&f.dawn&&f.step===1&&!f.dawn.firstBridge&&!f.household?.response;
 }
+function visitAction(){
+  if(!inForestChapter()||G3.indoor||P.riding||P.dead||P.car)return;
+  const list=nearbyVisits(P.stats.lostForest,P.x/T,P.y/T);
+  if(list.length)return {k:'Visit',sub:list[0].site,visits:list};
+}
 function useMore(first) {
+  if(first.visits)return [];
   if(ROOM.chapter)return ROOM.household().filter(a=>useKey(a)!==useKey(first)).slice(0,2);
   if(first.listenBug)return [];
-  if(first.chapterRoom)return flourMemoryAvailable(first)?[{k:'Flour map',sub:'Remember',flourMemory:true}]:[];
+  if(first.chapterRoom)return flourMemoryAvailable(first)?[{k:'Flour map',sub:'Remember',flourMemory:true}]:[visitAction()].filter(Boolean);
   if(first.forest||first.winter){
     const extra=first.winter?winterActions().slice(1):[];
     if(first.forest&&first.k==='Rest'&&winterAvailable(P.stats.lostForest)&&P.stats.lostForest.winter?.index!==10)
@@ -2590,6 +2597,8 @@ function useMore(first) {
       extra.push({k:'Supper',sub:'With Elias',supper:true});
     const door=nearbyChapterDoor();
     if(door)extra.push(door);
+    const optional=visitAction();
+    if(optional&&extra.length<2)extra.push(optional);
     return extra;
   }
   if((first.relay || first.skiff) && P.car)return [{k:'Exit',skiff:first.skiff}]; if (USE_SOLO.has(first.k) || KON.inside || SUB.inside) return [];
@@ -2690,6 +2699,8 @@ function useAction() {
   if(onForestPath()&&!G3.indoor){
     const door=nearbyChapterDoor();
     if(useOk(door))return door;
+    const optional=visitAction();
+    if(useOk(optional))return optional;
     if(nearWaymark()&&!P.stats.lostForest.seen.waymark){
       const tag={k:'Study',sub:'Brass star',waymark:true};
       if(useOk(tag))return tag;
@@ -2810,6 +2821,15 @@ function openKeeper(id,inPerson=false){
 function use(a0) {
   if (P.dead) return;
   const a = a0 && a0.k ? a0 : useAction();
+  if(a.visits){
+    const current=visitAction();
+    if(!current||current.sub!==a.sub||paused||document.getElementById('betweenBells'))return;
+    releaseControls();keeperOpen=true;paused=true;
+    visit(P.stats.lostForest,current.visits,sfx,()=>{
+      keeperOpen=false;releaseControls();resetTiming();paused=overlayOpen();save(true);renderUsePrompt();
+    });
+    return;
+  }
   if(ROOM.chapter&&a.story){
     const f=P.stats.lostForest;
     if(a.story!==f.step||!ROOM.household().some(b=>b.story===a.story)||passage(f))return;
@@ -6726,6 +6746,7 @@ const chapterIcons={
   'Sit down':'seat','Stand straight':'postMark',Measure:'spool',Inside:'door',Winter:'book',Stand:'seat'
 };
 function useLabel(a) {
+  if(a.visits)return [a.k,a.sub,'book'];
   if(a.listenBug)return ['Listen','Cricket','bell'];
   if(a.flourMemory)return ['Flour map','Remember','book'];
   if(a.supper)return ['Supper','With Elias','stew'];
@@ -8202,7 +8223,7 @@ function forestJournal(){
   const mode=f.mode==='hardcore'?' · Hardcore':'';
   const power=f.awakened?'<p>Eclipse · Level '+P.lvl+' · +'+Math.floor(P.lvl/3)+' blade damage · No level cap</p>':'';
   return '<article class="jnow"><small>Eclipse · '+ageLabel(f)+mode+'</small><h3>'+(f.hall?'The College of Magic':inWard(f)?'The Arlen Years':'The Lost Forest')+'<br><em>'+current.title+'</em></h3><p class="jq">'+current.hint+'</p>'+(childActive()?'':'<p>'+direction+'</p>')+'</article>'+
-    power+memories(f)+roomNotes(f)+winterNotes(f)+keeperNotes(f)+(f.rescue?'<p class="jentry">'+(f.rescue==='bridge'?'The clinic has its medicine. The bridge is gone.':'The crossing stands. The Arlens lost their harvest.')+'</p>':'')+past;
+    visitNotes(f)+power+memories(f)+roomNotes(f)+winterNotes(f)+keeperNotes(f)+(f.rescue?'<p class="jentry">'+(f.rescue==='bridge'?'The clinic has its medicine. The bridge is gone.':'The crossing stands. The Arlens lost their harvest.')+'</p>':'')+past;
 }
 let wardNotice=0;
 function chapterShelter(){

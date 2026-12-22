@@ -3082,6 +3082,11 @@ export async function createR3D(G) {
   }
   function people(dt, t) {
     const P = G.P, pl = frameChild?.asElias ? elias.look : look3(P.look, { age:G.openingStage?.age??heroAge(P.stats.lostForest), arms: (frameChild && !frameChild.asElias) || G.studio?.hero?.age < 12 ? 0 : 1, cape: schoolWinter(P.stats.lostForest) ? '#54778a' : P.cloak ? (COAT_COLS[P.look.coat] || COAT_COLS.night)[1] : null, blade: ['#c9d2de', '#dfe9f5', '#bfe2ff', '#ffe08a', '#d9b6ff'][Math.min(4, P.blade | 0)] });
+    const family=P.stats.lostForest;
+    if(family?.seen?.cuffs&&!family.done&&!family.away&&family.step<=21){
+      pl.stitch=family.seen.cuffs;
+      pl.wool=schoolWinter(family);
+    }
     chapterCast(P,dt,t);
     /* Elias's memory of the night the child arrived: the baby rides inside his coat, swaddled, with the brass bell tied on. */
     babyOn(chars.get(P), !!frameChild?.asElias && !frameChild.noBaby);
@@ -4308,7 +4313,7 @@ export async function createR3D(G) {
     // keeps its snow. Leaving the chapter clears it in the very same frame.
     const winter=clearing.visible&&chapter?.campaign&&!chapter.away&&!chapter.done&&
       chapter.age===12&&chapter.step===5&&chapter.cuts>=3;
-    const depth=borough.visible && schoolWinter(chapter) ? .68 : winter ? Math.min(1,.34+.085*(chapter.winter?.index||0)):0;
+    const depth=borough.visible && schoolWinter(chapter) ? .68 : borough.visible&&chapter?.seasons&&chapter.step===17&&!chapter.away&&!chapter.done ? .12 : winter ? Math.min(1,.34+.085*(chapter.winter?.index||0)):0;
     frost.value=depth?frost.value+(depth-frost.value)*Math.min(1,dt*3):0;
     // keep the frame rate: drop the render resolution a step when frames run long, and bring it back when there is room
     // Bound each sample so a single loading hitch cannot force a quality change.
@@ -4630,6 +4635,16 @@ export async function createR3D(G) {
     }
     if(G.storm){ /* a moon behind cloud: enough to read a shape by, no colour left in the grass */
       hemi.color.set(0x7d8cb4);hemi.groundColor.set(0x3b3650);hemi.intensity=1.02;sun.color.set(0xaebfe6);sun.intensity=.62;
+    }
+    if(borough.visible&&chapter?.seasons&&!chapter.away&&!chapter.done&&day&&!G.storm){
+      // Reuse the existing sky and sun. No extra lights or particle passes.
+      if(chapter.step===15){
+        cHor.lerp(colOf('#ffbf84'),.38);
+        sun.color.lerp(colOf('#ffb06a'),.33);
+      }else if(chapter.step===17){
+        cTop.lerp(colOf('#77bde6'),.32);
+        cHor.lerp(colOf('#ffead0'),.4);
+      }
     }
     if(frost.value){
       cTop.lerp(colOf(day?'#7196c6':'#192745'),frost.value*.7);

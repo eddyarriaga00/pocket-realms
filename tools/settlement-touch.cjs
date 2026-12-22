@@ -106,7 +106,7 @@ const assert=require('node:assert/strict');
     const review=process.argv.includes('--review');
     await p.evaluate(()=>Object.assign(__game.P.stats.lostForest,{
       step:17,age:18,seasons:true,family:'time',awakened:true,
-      seen:{fee:true,place:true,homework:'seven',safeRoad:true,shelter:'raise'},defeated:true
+      seen:{cuffs:'blue',fee:true,place:true,homework:'seven',safeRoad:true,shelter:'raise'},defeated:true
     }));
     const play=async(x,z,label,pages,last=0)=>{
       await spot(x,z);await tap(label);
@@ -142,8 +142,8 @@ const assert=require('node:assert/strict');
     await play(415.4,205.5,'Promise',2);
     if(review)await play(418.2,196.5,'Defend',1,1);
     await play(416.5,193,'Read',2);
-    await play(414.5,196.5,'Share',3,1);
-    await play(416.6,199.7,'Pack',2);
+    await play(414.5,196.5,'Share',6,1);
+    await play(416.6,199.7,'Pack',3);
     const f=await p.evaluate(()=>__game.P.stats.lostForest);
     assert.deepEqual([f.score,f.seen.lastMeal,f.seen.walk,f.seen.escort],[review?97:99,'draw',true,true]);
     await play(416.5,193,'Enter',4);
@@ -155,7 +155,7 @@ const assert=require('node:assert/strict');
   if(process.argv.includes('--seasons')){
     await p.evaluate(()=>Object.assign(__game.P.stats.lostForest,{
       step:14,age:15,seasons:true,family:'time',cuts:0,awakened:true,
-      seen:{place:true,safeRoad:true,shelter:'raise'},defeated:true
+      seen:{cuffs:'green',place:true,safeRoad:true,shelter:'raise'},defeated:true
     }));
     const at={post:[418.2,196.5],home:[414.5,196.5],well:[415,205.5],lane:[416.6,199.7],clinic:[418.5,202.5]};
     const play=async(where,label,pages,last=0)=>{
