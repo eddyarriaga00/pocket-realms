@@ -45,7 +45,10 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
     await step(6);
     await fits();
     if(width===435)await p.screenshot({path:'/tmp/archive-run.png'});
-    await step(4);
+    await step(4.6);
+    await fits();
+    assert.match(await p.locator('#archiveRun p').innerText(),/Two high chimes/);
+    assert.ok(await p.evaluate(()=>cues.includes('archiveCatch')));
     if(width===435)await p.screenshot({path:'/tmp/archive-caught.png'});
     await click('Slower');
     for(let i=0;i<8;i++){
@@ -75,6 +78,14 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
     assert.equal(await p.evaluate(()=>window.result),'cuff');
     await p.evaluate(()=>begin({stage:'shelf',slow:true}));
     await click('Resume');
+    if(width===435){
+      const hits=()=>p.evaluate(()=>cues.filter(c=>c==='archiveCatch').length);
+      const before=await hits();
+      await step(16);
+      assert.equal(await hits(),before);
+      assert.match(await p.locator('#archiveRun p').innerText(),/shelf four/);
+      await click('Retry');
+    }
     assert.match(await p.locator('#archiveRun header').innerText(),/5 \/ 8/);
     for(let i=4;i<8;i++){
       const cue=await p.locator('#archiveRun strong').innerText();

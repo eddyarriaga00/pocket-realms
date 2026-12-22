@@ -90,6 +90,13 @@ function archiveChime(right){
 const SFX = {
   archiveLeft:()=>archiveChime(false),
   archiveRight:()=>archiveChime(true),
+  archiveCatch:()=>{
+    // Key teeth scrape the lock, followed by a detuned metal ring.
+    noise({f:580,f2:2900,dur:.19,vol:.065});
+    tone({at:.17,type:'sine',f:145,f2:36,dur:.42,vol:.13});
+    bell(932,.18,.048,.64);
+    bell(943,.19,.035,.56);
+  },
   archiveStep:()=>{
     noise({f:420,f2:125,dur:.16,vol:.082});
     tone({type:'sine',f:92,f2:43,dur:.14,vol:.085});

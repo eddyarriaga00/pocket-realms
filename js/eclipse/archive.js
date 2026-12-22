@@ -129,7 +129,7 @@ export function archive(f,{sound,calm,finish,checkpoint=()=>{}}){
   d.innerHTML='<canvas aria-hidden="true"></canvas><header></header><section><strong></strong><p aria-live="polite"></p><footer></footer></section>';
   const el=q=>d.querySelector(q),canvas=el('canvas'),ctx=canvas.getContext('2d',{alpha:false});
   const foot=el('footer'),title=el('strong'),text=el('p'),head=el('header');
-  let raf=0,last=0,beat=0,clock=0,impact=0,swipe=null;
+  let capture=0,raf=0,last=0,beat=0,clock=0,impact=0,swipe=null;
   function size(){
     const k=Math.min(1.5,devicePixelRatio,950/Math.max(d.clientWidth,d.clientHeight));
     canvas.width=Math.round(d.clientWidth*k);canvas.height=Math.round(d.clientHeight*k);
@@ -191,9 +191,11 @@ export function archive(f,{sound,calm,finish,checkpoint=()=>{}}){
     // The copied keeper has a blank porcelain face and ink-stained fingers.
     if(run.phase!=='won'){
       const close=run.phase==='caught';
-      const k=close?3.1:run.phase==='intro'?.43:(1.65-run.gap*.36)+progress*.11;
-      ctx.save();ctx.scale(k,k);ctx.translate(0,close?61:0);
-      const sway=calm?0:Math.sin(clock*6);
+      const rush=Math.min(1,capture/.24);
+      const ink=Math.max(0,(capture-.24)/.66);
+      const k=close?1.35+2.65*rush*rush:run.phase==='intro'?.43:(1.65-run.gap*.36)+progress*.11;
+      ctx.save();ctx.scale(k,k);ctx.translate(0,close?64*rush:0);
+      const sway=calm||close?0:Math.sin(clock*6);
       ctx.translate(sway*4,Math.abs(sway)*4);
       for(const side of [-1,1]){
         ctx.save();ctx.scale(side,1);
@@ -220,7 +222,7 @@ export function archive(f,{sound,calm,finish,checkpoint=()=>{}}){
         }
         ctx.restore();
       }
-      ctx.rotate(-.22+sway*.055);
+      ctx.rotate(-.22+sway*.055+(close?.32*rush:0));
       for(let i=-3;i<=3;i++){
         const x=i*6;
         path('#1a111c',x-6,-81,x-3,-99,x+3,-105-Math.abs(i)*4,x+6,-85);
@@ -235,7 +237,23 @@ export function archive(f,{sound,calm,finish,checkpoint=()=>{}}){
         glow(x,-75,14,'#fa4237aa');
         rect(x-5,-77,10,6,'#150f17');rect(x-1,-76,2,3,'#ffb078');
       }
-      path('#24101c',-10,-66,10,-66,2,-47,-5,-55);
+      // The seam opens into a second row of ink-stained teeth.
+      if(close){
+        for(const side of [-1,1]){
+          ctx.save();ctx.scale(side,1);
+          for(let i=0;i<4;i++){
+            const x=6+i*2;
+            path('#140d18',x,-74,x+2,-74,x+1,-74+ink*(19+i%3*7));
+          }
+          path('#856d62',6,-67,14,-63,7,-44+ink*13,2,-42+ink*13);
+          ctx.restore();
+        }
+      }
+      path('#110b15',-10,-66,10,-66,6,-52+ink*13,0,-46+ink*13,-6,-52+ink*13);
+      if(close)for(let i=-2;i<=2;i++){
+        const x=i*2.4,b=-48+ink*13-Math.abs(i)*2;
+        path('#b98e72',x-1,b,x,b-4-i%2,x+1,b);
+      }
       for(let i=0;i<5;i++)rect(-8+i*3,-66,1.5,3+i%2*3,'#ebceaa');
       ctx.restore();
     }
@@ -272,6 +290,8 @@ export function archive(f,{sound,calm,finish,checkpoint=()=>{}}){
     sound(['archiveLeft','archiveRight','hunterInhale'][target]);
   }
   function start(){
+    cancelAnimationFrame(raf);
+    capture=impact=beat=0;
     run.phase='run';last=0;foot.replaceChildren();
     head.textContent=' ';button('Left',()=>pick(0));button('Right',()=>pick(1));button('Silence',()=>pick(2));
     const pause=document.createElement('button');pause.textContent='Pause';pause.onclick=freeze;head.append(pause);
@@ -296,6 +316,24 @@ export function archive(f,{sound,calm,finish,checkpoint=()=>{}}){
       if(run.phase==='seal')checkpoint({stage:'gate'});
     }
     if(ok===false){impact=calm?0:.35;sound(run.phase==='caught'?'hunterInhale':'heart')}
+    if(run.phase==='caught'){
+      capture=calm?.9:0;
+      impact=0;
+      if(!calm){
+        const seize=t=>{
+          if(run.phase!=='caught')return;
+          if(t-last>=32){
+            const before=capture;
+            capture=Math.min(.9,capture+(t-last)/1000);
+            last=t;
+            if(before<.24&&capture>=.24)sound('archiveCatch');
+            draw();
+          }
+          if(capture<.9)raf=requestAnimationFrame(seize);
+        };
+        raf=requestAnimationFrame(seize);
+      }
+    }
     draw();
     if(run.phase==='run'){
       if(ok!==undefined)cue();
@@ -304,7 +342,8 @@ export function archive(f,{sound,calm,finish,checkpoint=()=>{}}){
     foot.replaceChildren();head.textContent='THE LOWER ARCHIVE';
     if(run.phase==='caught'){
       title.textContent='Your name goes quiet';
-      text.textContent='Sen finds your key still turning in the lock. Retry from '+(run.index>=4?'the fourth shelf.':'the entrance.');
+      const hint=['One low chime means left.','Two high chimes mean right.','When the lamps die, tap Silence.'][run.getTarget()];
+      text.textContent='Sen finds your key still turning. '+hint+' Retry from '+(run.index>=4?'shelf four.':'the entrance.');
       button('Retry',()=>{run.restart();start()});
       button('Slower',()=>{run.slow=true;run.restart();start()});
     }else{
