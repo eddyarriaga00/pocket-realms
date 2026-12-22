@@ -1,3 +1,4 @@
+import {boar,revenant} from './predators.js';
 import {maw} from './maw.js';
 // PocketRealms 3D: everything that is not a person. Trees, rocks, buildings and creatures are built in code from
 // simple shapes, painted per vertex and shaded in flat toon bands so they sit with the anime characters.
@@ -599,15 +600,8 @@ export const CREATURE = {
     const root = grp(spine, ...legs);
     return { root, mats: k.mats, tick(e, dt, t, sp) { const ph = t * (4 + sp * 2.2), a = Math.min(0.8, sp * 0.22), cr = e.state === 'crouch' ? 1 : 0; legs.forEach((g, i) => { g.rotation.x = Math.sin(ph + (i === 0 || i === 3 ? 0 : Math.PI)) * a - cr * (i < 2 ? -0.7 : 0.5); }); spine.position.y = -cr * 0.2 + Math.abs(Math.sin(ph)) * a * 0.06; spine.rotation.x = cr * 0.15; head.rotation.x = cr * 0.3 + Math.sin(t * 2) * 0.04; tail.rotation.x = Math.sin(t * 3) * 0.15 - cr * 0.4; tail.rotation.y = Math.sin(t * 5) * 0.2; } };
   },
-  boar(tint = '#4a3c3c') {
-    const k = kit(), d = k.c(tint), dk = k.c('#2a2024'), iv = k.c('#f2ecdc'), spine = new T.Group();
-    spine.add(ink(scl(sph(0.42, d, 0, 0.66, 0), 0.95, 0.95, 1.45)), ink(scl(sph(0.3, d, 0, 0.6, 0.6), 1, 1, 1.1)), ink(scl(cyl(0.13, 0.15, 0.2, k.c('#7a5450'), 0, 0.52, 0.93, 8), 1, 1, 1).rotateX(1.5708), true), eye(-0.17, 0.72, 0.78, 0.04, '#ffd23a'), eye(0.17, 0.72, 0.78, 0.04, '#ffd23a'));
-    for (const s of [-1, 1]) { spine.add(rot(ink(cone(0.04, 0.22, iv, s * 0.17, 0.52, 0.88, 5), true), 0.7, 0, s * -0.5)); spine.add(rot(cone(0.09, 0.18, dk, s * 0.2, 0.9, 0.5, 4), -0.2, 0, s * -0.4)); }
-    const mane = grp(); for (let i = 0; i < 6; i++) mane.add(rot(cone(0.07, 0.3 - i * 0.02, gm(i % 2 ? '#ff6a2b' : '#ffb347'), 0, 1.08 - i * 0.02, 0.45 - i * 0.2, 4), -0.4)); spine.add(mane);
-    const legs = [leg(dk, 0.42, 0.085, -0.22, 0.42, 0.42), leg(dk, 0.42, 0.085, 0.22, 0.42, 0.42), leg(dk, 0.42, 0.085, -0.22, 0.42, -0.4), leg(dk, 0.42, 0.085, 0.22, 0.42, -0.4)];
-    const root = grp(spine, ...legs);
-    return { root, mats: k.mats, tick(e, dt, t, sp) { const ch = e.state === 'charge', ph = t * (ch ? 18 : 5 + sp * 2), a = ch ? 0.8 : Math.min(0.7, sp * 0.25); legs.forEach((g, i) => { g.rotation.x = Math.sin(ph + (i === 0 || i === 3 ? 0 : Math.PI)) * a; }); spine.position.x = e.state === 'scrape' ? Math.sin(t * 30) * 0.03 : 0; spine.rotation.x = e.state === 'scrape' ? 0.12 : e.state === 'daze' ? Math.sin(t * 6) * 0.08 : 0; mane.children.forEach((c, i) => { c.scale.y = 1 + Math.sin(t * 9 + i) * 0.25; }); } };
-  },
+  boar,
+  revenant,
   shade(tint = '#4f88bd') {
     const k = kit(), o = { transparent: true, opacity: 0.86, side: T.DoubleSide }, cl = k.c(tint, o), dk = k.c('#1f3a5a', o);
     const cloak = ink(mesh(geo('shade', () => { const g = new T.LatheGeometry([[0.02, 1.95], [0.2, 1.9], [0.3, 1.7], [0.3, 1.45], [0.24, 1.3], [0.36, 1.1], [0.42, 0.7], [0.5, 0.3], [0.56, 0.05]].map(([x, y]) => new T.Vector2(x, y)), 14), p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) < 0.1) p.setY(i, 0.05 + ((i % 15) % 2) * 0.22); g.computeVertexNormals(); return g; }), cl), true);

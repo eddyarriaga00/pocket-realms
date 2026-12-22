@@ -5716,6 +5716,7 @@ function updateEnemies(dt) {
         const nx = e.x + (Math.cos(a) * want * 32 - Math.sin(a) * wob * 22) * dt, ny = e.y + (Math.sin(a) * want * 32 + Math.cos(a) * wob * 22) * dt;
         if (walkable(nx, ny) && !wallAt(nx, ny)) { e.x = nx; e.y = ny; }
         e.face = Math.cos(a) > 0 ? 1 : -1; e.sh -= dt;
+        e.castAngle=a;
         if (e.state === 'tell') {
           if (e.sh <= 0) {
             e.state = 'stalk'; e.sh = rand(2.2, 3.4); const fa = Math.atan2(tgt.y - 12 - (e.y - e.h - 5), tgt.x - e.x);

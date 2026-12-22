@@ -3520,10 +3520,15 @@ export async function createR3D(G) {
       }`
   });
   const shields = [], shGeo = new T.IcosahedronGeometry(1, 2), EL_SH = { pyro: '#ff6a2b', hydro: '#4fb4ff', electro: '#b57aff', cryo: '#9fefff' }; let shN = 0;
+  const sigilScreen=new T.Vector3();
   function elMark(e, s, lift) {
     const el = G.auraOf && G.auraOf(e), x = e.x / TS, z = e.y / TS, y = gy(e.x, e.y) + (lift || 0);
     if (el) { let m = sigils[sigN]; if (!m) { m = new T.Sprite(new T.SpriteMaterial({ transparent: true, depthWrite: false, depthTest: false, fog: false })); m.renderOrder = 5; scene.add(m); sigils.push(m); } sigN++;
-      if (m.material.map !== sigil(el)) { m.material.map = sigil(el); m.material.needsUpdate = true; } m.visible = true; m.position.set(x, y + s * 1.15 + 0.55, z); m.scale.setScalar(0.42); }
+      if (m.material.map !== sigil(el)) { m.material.map = sigil(el); m.material.needsUpdate = true; } m.position.set(x, y + s * 1.15 + 0.55, z);
+      m.scale.setScalar(.42);
+      // Keep the small-screen quest and map band clear of floating aura icons.
+      m.visible=camera.aspect>=1 || sigilScreen.copy(m.position).project(camera).y<.53;
+    }
     const sh = G.shieldOf && G.shieldOf(e); if (sh) { let m = shields[shN]; if (!m) { m = new T.Mesh(shGeo, new T.MeshStandardMaterial({ color: '#ffffff', emissive: '#ffffff', emissiveIntensity: 0.4, transparent: true, opacity: 0.32, roughness: 0.1, metalness: 0.2, depthWrite: false, side: T.DoubleSide })); m.renderOrder = 3; scene.add(m); shields.push(m); }
       shN++; const c = EL_SH[sh.el]; m.material.color.set(c); m.material.emissive.set(c); m.material.opacity = 0.2 + sh.k * 0.18 + sh.f * 0.8; m.material.emissiveIntensity = 0.35 + sh.f * 2; m.visible = true;
       const r = s * (0.95 + Math.sin(e.t * 3) * 0.03); m.position.set(x, y + s * 0.5, z); m.scale.setScalar(r); m.rotation.y = e.t * 0.6; }
@@ -3553,9 +3558,10 @@ export async function createR3D(G) {
         for(const material of previous.cr.mats)material.dispose();
         beasts.delete(e);
       }
-      const mk=detailed||(e.hunter&&CREATURE.hunter)||CREATURE[e.kind]||CREATURE.slime;
+      const mk=detailed||(e.hunter&&CREATURE.hunter)||(e.kind==='ember'?CREATURE.revenant:CREATURE[e.kind])||CREATURE.slime;
       const scale=(CS[e.kind]||1)*(e.rare?1.4:1)*(v&&v.s||1);
-      const aim=e.kind==='slime'&&e.heading!=null?Math.PI/2-e.heading:
+      const aim=e.kind==='ember'&&e.state==='tell'&&e.castAngle!=null?Math.PI/2-e.castAngle:
+        e.kind==='slime'&&e.heading!=null?Math.PI/2-e.heading:
         e.hunter&&e.seize?Math.atan2(G.P.x-e.x,G.P.y-e.y):
         e.kind==='wolf'&&e.state==='crouch'?Math.atan2(e.lx-e.x,e.ly-e.y):
         e.kind==='boar'&&e.state==='scrape'?Math.PI/2-e.la:
@@ -3569,7 +3575,7 @@ export async function createR3D(G) {
         contactMatrix.setPosition(pos.x,gy(e.x,e.y)+.028,pos.z);
         contacts.setMatrixAt(contacts.count++,contactMatrix);
       }
-      if(!e.hunter&&!(e.fade<.5)&&Math.hypot(e.x-G.P.x,e.y-G.P.y)<24*TS)elMark(e,scale,0);
+      if(!e.hunter&&!(e.fade<.5)&&Math.hypot(e.x-G.P.x,e.y-G.P.y)<24*TS)elMark(e,scale,e.kind==='ember'&&actor?scale*(actor.cr.root.position.y-.5):0);
     }
     if(contacts.count)contacts.instanceMatrix.needsUpdate=true;
     { let n = 0; for (const e of G.enemies) { if (e.dead || e.kind !== 'drone' || e.state !== 'tell' || e.ax === undefined) continue; let m = sights[n]; if (!m) { m = new T.Mesh(sightGeo, new T.MeshBasicMaterial({ color: '#ff2f55', transparent: true, opacity: 0.7, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false })); scene.add(m); sights.push(m); } n++;
@@ -4928,7 +4934,11 @@ export async function createR3D(G) {
     // Keep the current sign sweep and TV image when motion is reduced.
     if (!G.gentle) CTIME.value += weatherDt;
     tickGlow(nightK, t);
-    for (const [e, c] of beasts) if (c.outer.visible && c.cr.glow && e.kind) lightAt(c.outer.position.x, c.outer.position.y + 1, c.outer.position.z, '#ff7828', 4, 6);
+    for(const [e,c] of beasts)if(c.outer.visible&&c.cr.glow&&e.kind){
+      const p=c.outer.position;
+      const heat=e.kind==='ember'&&e.state==='tell'&&!G.gentle?clamp(1-e.sh/.5):0;
+      lightAt(p.x,p.y+c.cr.root.position.y+ (e.kind==='ember'?0:1),p.z,'#ff7828',4+heat*4,6);
+    }
     if (G.stars && G.cops && G.cops.length) { let n = null, nd = 1e9; for (const c of G.cops) { const d = Math.hypot(c.x - G.P.x, c.y - G.P.y); if (d < nd) { nd = d; n = c; } } if (n && nd < 30 * TS) lightAt(n.x / TS, gy(n.x, n.y) + 2.2, n.y / TS, G.gentle ? '#7799ff' : Math.floor(t * 6) % 2 ? '#ff2a48' : '#2a6bff', 4 + nightK * 4, 9); }
     if (G.pet && (G.pet.kind === 'wisp' || G.pet.kind === 'whelp')) lightAt(G.pet.x / TS, gy(G.pet.x, G.pet.y) + 1, G.pet.y / TS, '#ff9646', 5 + nightK * 3, 11);
     if(woodland&&chapter.step===0){
