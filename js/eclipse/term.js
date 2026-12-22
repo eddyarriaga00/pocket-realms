@@ -11,6 +11,8 @@ export const termCast = new Map([
 export function termChapters(f){
   const lamp=f.entry==='lamp',well=f.entry==='well';
   const evidence=f.seen?.archive==='cuff'?'Your cuff came through the return slot before you did. It was still warm. ':f.seen?.archive==='paper'?'I’ve had two copies of this report. The first one was signed in my own hand. ':'';
+  const warning=f.seen?.archive==='paper'?'Sen sent word about the upside-down sun. Never sign a page like that. ':
+    f.seen?.archive==='cuff'?'Sen sent me the black thread. It left a line of ink on my scissors. ':'';
   const record=lamp?'the forest lamp':well?'the ward well':'your entrance exam';
   const proof=lamp
     ? (f.seen?.farewell==='wick'?'You put your measuring thread in the wick. The fibres left a double twist in the wax.':'The thread at your wrist has two knots. I taught Elias the second one.')
@@ -49,7 +51,7 @@ export function termChapters(f){
     },
     s3:{
       title:'The Back of the Page',
-      offer:'Hold your field book up to the window. See those dents behind your account of '+record+'? Someone wrote on this sheet before it was bound. Four measures of slime gel will lift the impression. First we need to find the hand.',
+      offer:warning+'Hold your field book up to the window. See those dents behind your account of '+record+'? Someone wrote on this sheet before it was bound. Four measures of slime gel will lift the impression. First we need to find the hand.',
       wait:'Four portions of slime gel. Keep the book shut until I mix the ink.',
       done:'There. Read it before the ink dries. “'+reply+'” I didn’t put that violet line there. It’s moving. Nettle saw the same hand under a wax seal.',
       sys:reply,

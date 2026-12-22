@@ -4,7 +4,7 @@ export const actions = {
   bolt:'Catch the bolt',cairn:'Set the stones',
   watch:'Find the knocks', snag:'Steady the branch', escort:'Answer the child',
   notes:'Compare the sketches', soundPost:'Sound the post', wellTest:'Work the winch',
-  echo:'Trace the line'
+  dispatch:'Examine the evidence',echo:'Trace the line'
 };
 const sound=id=>globalThis.__lessonSound?.(id);
 const wheel=(x,y,r)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="#efcb80" stroke-width="2"/>`;
@@ -212,6 +212,69 @@ export function fieldwork(dialog,part,button,finish){
     tell('Two places in the wet earth. Set the stones down in pairs so neither of them lies alone.');
     panel.onclick=e=>place(point(e).x<170?0:1);
     button('Left bank',()=>place(0));button('Right bank',()=>place(1));
+  }else if(id==='dispatch'){
+    const desk=`<rect width="340" height="210" fill="url(#bark)"/>
+      <rect width="340" height="210" fill="#130f21" opacity=".66"/>
+      <circle cx="170" cy="100" r="204" fill="url(#ember)" opacity=".32"/>
+      <rect x="6" y="6" width="328" height="198" rx="6" fill="none" stroke="#bd9364"/>`;
+    if(part.evidence==='cuff'){
+      const edge='M170 36l-6 16 9 18-8 19 14 19-15 16 6 14-8 16 8 22';
+      paint(desk+`<defs><pattern id="silk" width="7" height="7" patternUnits="userSpaceOnUse">
+        <rect width="7" height="7" fill="#581e35"/><path d="M0 0L7 7M0 7L7 0" stroke="#a7635b" opacity=".33"/></pattern></defs>
+        <path d="${edge}H27V36Z" fill="url(#silk)" stroke="#d4a779"/>
+        <path d="M43 44V168M53 44V168" stroke="#c39661" stroke-width="3"/>
+        <g class="patch"><path d="${edge}H306V36Z" fill="url(#silk)" stroke="#d4a779"/>
+        <path d="M283 44V168M293 44V168" stroke="#c39661" stroke-width="3"/></g>
+        <g class="leftThread"/>`);
+      const patch=panel.querySelector('.patch');
+      for(const [y,end] of [[61,169],[103,175],[137,169]]){
+        for(const side of [-1,1]){
+          const x=end+side*50;
+          const group=side<0?panel.querySelector('.leftThread'):patch;
+          group.insertAdjacentHTML('beforeend',`<path d="M${x} ${y}h${-side*50}" stroke="#ffdc8a" stroke-width="4" stroke-dasharray="9 4"/><circle cx="${end}" cy="${y}" r="3" fill="#ffe8b1"/>`);
+        }
+      }
+      let offset=40;
+      const shift=v=>{
+        offset=Math.max(-40,Math.min(40,v));
+        patch.setAttribute('transform','translate(0 '+offset+')');
+      };
+      shift(offset);
+      let anchor;
+      panel.onpointerdown=e=>{anchor=point(e).y-offset;panel.setPointerCapture(e.pointerId)};
+      panel.onpointermove=e=>{if(panel.hasPointerCapture(e.pointerId))shift(point(e).y-anchor)};
+      tell('Slide the loose cuff up or down. Join all three gold threads along the tear.');
+      button('Up',()=>shift(offset-10));
+      button('Pin',()=>{
+        if(Math.abs(offset)>5)return miss(offset>0?'The loose ends hang too low. Lift the cuff.':'Too high. Lower the cuff a little.');
+        shift(0);
+        patch.insertAdjacentHTML('beforeend','<path class="returning" pathLength="1" d="M112 120Q181 97 223 123T287 128" fill="none" stroke="#150d21" stroke-width="5"/>');
+        complete('The three threads meet. A fourth stitches itself through both pieces. Sen cuts it before it reaches your skin.','Pull away');
+      });
+      button('Down',()=>shift(offset+10));
+    }else{
+      const fake=part.register==='child'?0:2;
+      let lamp=1;
+      function illuminate(i){
+        lamp=i;
+        paint(desk+[0,1,2].map(j=>`<g transform="translate(${21+103*j} 28)">
+          <rect width="91" height="151" rx="2" fill="${i===j?'#ffdfa1':'#91745e'}" stroke="#40242b" stroke-width="3"/>
+          ${[17,23,111,118,125,132].map(y=>`<path d="M11 ${y}h69" stroke="#623431" stroke-dasharray="21 4 11 3"/>`).join('')}
+          <g transform="translate(45 67) rotate(${fake===j?180:0})" opacity="${i===j?1:.055}">
+            <circle r="27" fill="none" stroke="#804024" stroke-width="2"/>
+            <path d="M-28 8H28M-13 5A13 13 0 0 1 13 5ZM0-12V-22M-12-8L-17-14M12-8L17-14M-17 14H17M-10 19H10" fill="#b65028" stroke="#90321f" stroke-width="3"/>
+          </g></g>`).join(''));
+      }
+      illuminate(lamp);
+      panel.onclick=e=>illuminate(Math.max(0,Math.min(2,Math.floor(point(e).x/113.34))));
+      tell('Move the light between the sheets. Aetheris prints a rising sun above water. Lift the sheet where the sun is underneath.');
+      button('Left',()=>illuminate((lamp+2)%3));
+      button('Lift',()=>{
+        if(lamp!==fake)return miss('The sun sits above the waves. This page came from the College.');
+        complete('The ink runs up your finger. On the back, in your handwriting, “Sen went down the stairs. I came back.”','Show Sen');
+      });
+      button('Right',()=>illuminate((lamp+1)%3));
+    }
   }else if(id==='echo'){
     const points=[[54,166],[128,108],[213,130],[281,42]];
     paint(`<rect width="340" height="210" fill="#373442"/>

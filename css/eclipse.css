@@ -962,7 +962,7 @@ body.eclipseCut canvas{filter:grayscale(1) contrast(1.75) brightness(1.12)}
 @media(prefers-reduced-motion:no-preference){
   .evidence .vigilGlow{animation:vigilLight 1.65s ease-in-out infinite alternate}
   .evidence g:nth-child(even) .vigilGlow{animation-delay:-.8s}
-  .evidence .returning{stroke-dasharray:1;animation:reachAcross 1.2s ease-out}
+  .evidence .returning,.fieldwork .returning{stroke-dasharray:1;animation:reachAcross 1.2s ease-out}
   .evidence .inkReturn{animation:inkReturns .9s ease-out}
   .evidence.revealed .rings{animation-iteration-count:1}
   @keyframes vigilLight{from{opacity:.12}to{opacity:.31}}

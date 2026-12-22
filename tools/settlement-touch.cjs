@@ -103,9 +103,15 @@ const assert=require('node:assert/strict');
       const cue=await p.locator('#archiveRun strong').innerText();
       await p.locator('#archiveRun footer button').nth(cue==='Left lantern'?0:cue==='Right lantern'?1:2).tap();
     }
-    await p.getByRole('button',{name:'Cut the cuff'}).tap({timeout:12000});
+    const paper=process.argv.includes('--paper');
+    await p.getByRole('button',{name:paper?'Drop the rubbing':'Cut the cuff'}).tap({timeout:12000});
     await p.getByRole('button',{name:'Find Sen'}).tap();
-    assert.equal(await p.evaluate(()=>__game.P.stats.lostForest.seen.archive),'cuff');
+    assert.equal(await p.evaluate(()=>__game.P.stats.lostForest.seen.archive),paper?'paper':'cuff');
+    await next();
+    if(paper)await next(2);
+    else for(let i=0;i<4;i++)await next();
+    await next(1);await next();
+    await shot('sen');
     await next();await next();
     const f=await p.evaluate(()=>__game.P.stats.lostForest);
     assert.deepEqual([f.hall.pins,f.hall.oath,f.seen.dispatch,f.college,f.done],[3,'glass','sound',true,true]);

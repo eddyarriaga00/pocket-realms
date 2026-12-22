@@ -477,7 +477,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
         state.dawn&&state.age===12&&state.step===8?'Guide Daniel':
         state.dawn&&state.age===12&&state.step===9?'Enter the settlement':
         state.dawn&&state.step===21?'Open the letter':state.dawn&&state.step===15?'Practice with Amelia':action;
-      if(state.line===0&&Object.hasOwn(actions,part.id)){
+      if(state.line===0&&Object.hasOwn(actions,part.id)&&(part.id!=='dispatch'||part.evidence)){
         button(actions[part.id],()=>fieldwork(d,part,button,advance));
       }else button(state.line===part.lines.length-1?prompt:part.id==='waymark'?'Turn it over':closeup?'Take the bell':'Continue',advance);
     }

@@ -21,6 +21,11 @@ const assert=require('node:assert/strict');
         const seen={cart:'wait',watch:tool,snag:true,soundPost:true,wellTest:'shade'};
         delete seen[id];
         const hall={oath:'glass',register:'guard'};
+        if(id==='dispatch'){
+          seen.echo=true;
+          seen.archive=tool==='cuff'?'cuff':'paper';
+          if(tool==='paperLeft')hall.register='child';
+        }
         const scene=['bolt','cairn'].includes(id)?{
           id,lines:[['home',id==='bolt'?'The second bolt':'First light','First page'],['graves','First light','Second page']],action:'Continue',
           choices:id==='bolt'?[['river','Ring'],['still','Hold']]:null
@@ -43,10 +48,25 @@ const assert=require('node:assert/strict');
         });
         assert.ok(fits,name+width);
       };
-      for(const id of ['bolt','cairn','watch','rope','lamp','escort','notes','soundPost','wellTest','echo']){
+      for(const id of ['cuff','paperLeft','paperRight','bolt','cairn','watch','rope','lamp','escort','notes','soundPost','wellTest','echo']){
         const snag=id==='rope'||id==='lamp';
-        await p.evaluate(([id,tool])=>play(id,tool),[snag?'snag':id,id]);
+        const dispatch=id==='cuff'||id.startsWith('paper');
+        await p.evaluate(([id,tool])=>play(id,tool),[dispatch?'dispatch':snag?'snag':id,id]);
         await tap(0);await shot(id);
+        if(dispatch){
+          await tap(1);
+          if(width===435){
+            const r=await p.locator('.instrument svg').boundingBox();
+            if(id==='cuff'){
+              await p.mouse.move(r.x+r.width*.72,r.y+r.height*.6);
+              await p.mouse.down();
+              await p.mouse.move(r.x+r.width*.72,r.y+r.height*(.6-40/210),{steps:5});
+              await p.mouse.up();
+            }else await p.touchscreen.tap(r.x+r.width*(id==='paperLeft' ? .2 : .8),r.y+r.height*.5);
+          }else if(id==='cuff')await tap(0,0,0,0);
+          else await tap(id==='paperLeft'?0:2);
+          await tap(1);
+        }
         if(id==='bolt')await tap(0,0,0,0,0);
         if(id==='cairn')await tap(0,0,1);
         if(id==='watch')await tap(0,1);
@@ -63,13 +83,14 @@ const assert=require('node:assert/strict');
         if(id==='echo')await tap(0,0,0,0);
         await shot(id+'Done');
         await tap(0,0);
+        if(dispatch)await tap(1);
         if(snag){
           await p.locator('#precisionCut input').fill('61');
           await p.tap('#precisionCut button');await p.tap('#precisionCut button');
         }
         assert.equal(await p.locator('#forestScene').count(),0,id);
       }
-      console.log(width,'bolt, cairns, rescue, notes, post, well and chalk passed');
+      console.log(width,'evidence, bolt, cairns, rescue, notes, post, well and chalk passed');
     }
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

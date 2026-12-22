@@ -65,3 +65,26 @@ for(const [promiseHome,detail] of [['letters',/market day/],['visits',/first sno
   assert.match(lesson.beat,detail);
   assert.match(lesson.sys,detail);
 }
+
+const {chapterShot}=await import('../js/eclipse/director.js');
+for(const archive of ['cuff','paper']){
+  for(const register of ['child','guard']){
+    const f={campaign:true,edition:1,publicExam:true,interlude:true,step:21,age:18,
+      hall:{oath:'glass',register},seen:{soundPost:true,wellTest:'slack',echo:true,archive}};
+    const report=passage(f);
+    assert.equal(report.evidence,archive);
+    assert.equal(report.register,register);
+    assert.equal(report.lines.length,3);
+    for(let line=0;line<3;line++){
+      const restored=clone({...f,line});
+      assert.deepEqual(passage(restored),report);
+      const [,title]=report.lines[line];
+      const shot=chapterShot(restored,report.lines[line][0],title,line,416.5,193,[[{name:'Sen'},415.65,193]]);
+      if(line===1){
+        assert.equal(shot.speaker,'Sen');
+        assert.equal(shot.at.x,415.65);
+      }
+    }
+  }
+}
+console.log('Both archive reports, saved pages and witness framing passed');

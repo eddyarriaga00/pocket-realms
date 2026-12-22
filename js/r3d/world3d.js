@@ -2823,11 +2823,12 @@ export async function createR3D(G) {
     promise:[[daniel,415.9,205.65]],
     meal:[[daniel,414.6,195.58],[elena,414.6,197.42],[lily,416.46,197.35],[leo,416.46,196.5],[amelia,416.46,195.65]]
   };
+  const archiveWitness=[[sen,415.65,193]];
   const sisterWalk=[amelia],escortWalk=[traveler];
   function sceneCast(f){
     if(f.step===9&&f.seen?.safeRoad&&!f.seen.shelter)return builders;
     const visit=sceneVisit(f);
-    if(f.hall)return f.seen.echo?examCast.arch:visits[19];
+    if(f.hall)return f.seen.echo?archiveWitness:visits[19];
 
     if(visit===13&&f.seen?.safeRoad&&!f.seen.place)return householdYears[f.age-12];
     if(f.publicExam||f.seasons&&f.step===18){
