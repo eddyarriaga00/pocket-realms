@@ -1762,3 +1762,6 @@ body.driving #bCrouch{visibility:hidden}
 #bRide{align-content:center;gap:0}#bRide .ic{width:20px;height:20px}#bRide small{font-size:8px;line-height:1;letter-spacing:.04em;margin-top:1px}
 body.r3d #btns #bRide{display:none}
 body.r3d.canRide #btns #bRide{display:grid;place-items:center}
+
+/* Keep the climber and both hands visible on compact screens. */
+body.gullRock #btns > button:not(#bUse){display:none!important}

@@ -26,3 +26,23 @@ export function hillPace(ground,x,z,dx,dz,mounted){
   const grade=ground(x+dx*k,z+dz*k)-ground(x-dx*k,z-dz*k);
   return 1-(mounted?.21:.29)*smooth((grade-.065)/.48)-.09*smooth((-grade-.27)/.42);
 }
+
+// Gull Rock. The chalk seam and the player's grip follow the same fault.
+export const crag={x:458,z:206,height:6.4};
+export const seam=u=>.57*Math.sin(u*6.283185)*Math.sin(u*Math.PI);
+export function rockHit(x,z,r){
+  return Math.abs(x-crag.x)<2.55+r&&z<crag.z+.09+r&&z>crag.z-3.6-r;
+}
+export function onApron(x,z){
+  return Math.abs(x-crag.x)<1.65&&z>=crag.z&&z<crag.z+2.4;
+}
+export function climbStep(k,input,dt){
+  const speed=Math.abs(input)<.16?0:Math.sign(input)*Math.min(1,Math.abs(input));
+  k.u=Math.max(0,Math.min(1,k.u+speed*dt/(speed>0?5.2:4.2)));
+  const pull=smooth((k.u-.86)/.14);
+  k.x=crag.x+seam(k.u);
+  k.z=crag.z+.43-1.31*pull;
+  k.h=crag.height*Math.min(1,k.u/.93)+.17*Math.sin(pull*Math.PI);
+  k.top=k.u===1;
+  return !k.u&&speed<0;
+}

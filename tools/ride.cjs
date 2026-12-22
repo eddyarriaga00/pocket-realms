@@ -1,7 +1,7 @@
-const { chromium } = require('playwright');
+const { chromium, webkit } = require('playwright');
 const assert = require('node:assert/strict');
 (async () => {
-  const browser = await chromium.launch({executablePath:process.env.CHROMIUM,args:['--enable-unsafe-swiftshader']});
+  const browser = process.env.WEBKIT ? await webkit.launch() : await chromium.launch({executablePath:process.env.CHROMIUM,args:['--enable-unsafe-swiftshader']});
   try {
     const page = await browser.newPage({viewport:process.argv.includes('--evening')?{width:435,height:640}:{width:382,height:580},isMobile:true,hasTouch:true,serviceWorkers:'block'});
     page.setDefaultTimeout(90000);
@@ -152,6 +152,39 @@ const assert = require('node:assert/strict');
           resumed(){
             return [CH.cpI,P.x/T,P.y/T,P.stats.lostForest.child.heardStream];
           },
+          cliff(){
+            testRide.start();testRide.stop();
+            P.riding=false;P.mount=null;
+            forestPlace(458*T,207.4*T);
+            if(!nearRock()||blocked(P.x,P.y,4))throw Error('Approach '+JSON.stringify([useAction().k,childRideOk(),blocked(P.x,P.y,4),P.stats.lostForest.line]));
+            use();
+            for(let i=0;i<130;i++)update(1/60);
+            use();
+            const u=P.pk.u;
+            rockTick(.2);
+            if(u!==P.pk.u||!u)throw Error('Cannot hang');
+            save();
+            const saved=JSON.parse(localStorage.getItem(SAVE_KEY));
+            if(saved.x!==P.pk.sx||saved.y!==P.pk.sy)throw Error('Unsafe cliff save');
+            renderUsePrompt();shot();
+          },
+          summit(){
+            use();
+            for(let i=0;i<220;i++)update(1/60);
+            if(!P.pk.top||useAction().k!=='Descend')throw Error('No summit');
+            P.pk.view=1;
+            renderUsePrompt();shot();
+          },
+          back(){
+            use();
+            for(let i=0;i<300&&P.pk;i++)update(1/60);
+            if(P.pk||P.x!==458*T||P.y!==207.4*T)throw Error('Descent');
+            const f=P.stats.lostForest;
+            f.child.done=true;f.age=12;f.step=4;f.seen={safeRoad:true,farewell:'wick'};
+            forestPlace(439.8*T,214.85*T);
+            Object.assign(__r3.cam,{yaw:0,pitch:.52,yawTo:null,pitchTo:null,manualAt:performance.now()});
+            renderUsePrompt();shot();
+          },
           start() {
             chapterCardEnd();
             const c = P.stats.lostForest.child;
@@ -183,7 +216,7 @@ const assert = require('node:assert/strict');
     await page.waitForSelector('#chronicle',{timeout:180000});
     await page.keyboard.press('b');
     assert.equal(await page.locator('#bag.open').count(), 0);
-    if(process.argv.includes('--shore')||process.argv.includes('--evening')||process.argv.includes('--escape')||process.argv.includes('--hard-chase'))await page.evaluate(()=>{window.shot=__r3.render;__r3.render=()=>{}});
+    if(process.argv.includes('--cliff')||process.argv.includes('--shore')||process.argv.includes('--evening')||process.argv.includes('--escape')||process.argv.includes('--hard-chase'))await page.evaluate(()=>{window.shot=__r3.render;__r3.render=()=>{}});
     await page.tap('.ch-skip');
     await page.waitForSelector('#chronicle',{state:'detached'});
     if(process.argv.includes('--hard-chase')){
@@ -271,6 +304,17 @@ const assert = require('node:assert/strict');
       console.log(result);
       assert.ok(result.bank<223&&result.bridge>=227&&result.broken<223);
       assert.ok(result.recovered&&!result.mount&&result.stops.every(Boolean)&&result.dry&&result.coast<480);
+      assert.deepEqual(errors,[]);
+      return;
+    }
+    if(process.argv.includes('--cliff')){
+      await page.setViewportSize({width:435,height:640});
+      for(const phase of ['cliff','summit','back']){
+        await page.evaluate(key=>testRide[key](),phase);
+        await page.evaluate(()=>{shot();shot()});
+        if(process.env.SHOTS)await page.screenshot({path:'/tmp/gull-'+phase+'.jpg'});
+        console.log(phase);
+      }
       assert.deepEqual(errors,[]);
       return;
     }

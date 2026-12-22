@@ -1,4 +1,5 @@
-import {headland,deerPath} from '../eclipse/ridge.js';
+import {gullRock} from './gull-rock.js';
+import {headland,deerPath,crag} from '../eclipse/ridge.js';
 import {roadside as buildRoadside} from './roadside.js';
 import {FrameBudget,worldRatio} from './frame-budget.js';
 import {needsReview} from '../eclipse/exam.js';
@@ -162,6 +163,7 @@ export async function createR3D(G) {
     return stage;
   }
   const api = { suspendEffects, chronicle }, farMat = new T.MeshBasicMaterial({ vertexColors: true, fog: false });
+  let lookout=null;
   let farMesh = null; // the distant low-detail land; hidden inside a home, shop or room, whose pocket of the map it would otherwise cover
   let terrain = null, chunks = null, water = null, waterU = null, tileCol = null;
   const land = new T.Group(); scene.add(land);
@@ -209,6 +211,7 @@ export async function createR3D(G) {
       water.material.dispose();
       water = waterU = null;
     }
+    if(lookout){lookout.geometry.dispose();lookout.material.dispose();lookout=null}
     if (farMesh) for (const m of farMesh.children) m.geometry.dispose();
     if (terrain) {
       for (const m of terrain.children) m.geometry.dispose();
@@ -423,15 +426,18 @@ export async function createR3D(G) {
       const ridged = (x, y) => { let a = 0, f = 1, w = 0.55; for (let o = 0; o < 5; o++) { const n = 1 - Math.abs(vn(x * f, y * f) * 2 - 1); a += n * n * w; f *= 2.1; w *= 0.5; } return a; };
       for (let k = 0; k < 13; k++) { const an = k / 13 * 6.283 + r() * 0.3, d = 165 + r() * 80, R = 42 + r() * 34, Hm = 40 + r() * 57, G = 34, sx = r() * 50, sz = r() * 50, rotA = r() * 6.28, ca = Math.cos(rotA), sa = Math.sin(rotA);
         const cx = N / 2 + Math.cos(an) * d, cz = N / 2 + Math.sin(an) * d, hs = new Float32Array((G + 1) * (G + 1));
-        for (let j = 0; j <= G; j++) for (let i = 0; i <= G; i++) { const u = i / G * 2 - 1, v = j / G * 2 - 1, rr = Math.hypot(u, v * 1.25), fall = Math.max(0, 1 - rr); hs[j * (G + 1) + i] = fall > 0 ? Hm * Math.pow(fall, 1.15) * (0.35 + 0.75 * ridged(u * 2.4 + sx, v * 2.4 + sz)) - 4 : -6; }
+        for (let j = 0; j <= G; j++) for (let i = 0; i <= G; i++) { const u = i / G * 2 - 1, v = j / G * 2 - 1, rr = Math.hypot(u, v * 1.25);
+          // A fractured saddle beside the main summit, with valleys between spurs.
+          const spur=Math.hypot((u-.31)*1.22,(v+.09*Math.sin(u*12+sx))*1.88);
+          const fall=Math.max(0,1-rr,.78-spur); hs[j * (G + 1) + i] = fall > 0 ? Hm * Math.pow(fall, 1.15) * (0.44 + 0.71 * ridged(u * 2.4 + sx, v * 2.4 + sz)) - 4 : -6; }
         const pos = [], col = [], idx = [], H = (i, j) => hs[Math.min(G, Math.max(0, j)) * (G + 1) + Math.min(G, Math.max(0, i))], cell = R * 2 / G;
         for (let j = 0; j <= G; j++) for (let i = 0; i <= G; i++) { const u = (i / G * 2 - 1) * R, v = (j / G * 2 - 1) * R, h = H(i, j); pos.push(cx + u * ca - v * sa, h, cz + u * sa + v * ca);
           const nx = (H(i - 1, j) - H(i + 1, j)) / (2 * cell), nz = (H(i, j - 1) - H(i, j + 1)) / (2 * cell), nl = Math.hypot(nx, 1, nz), wx = (nx * ca - nz * sa) / nl, wy = 1 / nl, wz = (nx * sa + nz * ca) / nl;
-          const lit = Math.max(0, wx * sun.x + wy * sun.y + wz * sun.z), band = .09+.91*sm(lit,.12,.82), t = Math.max(0, h) / Hm, snowLine = 0.5 + (vn(i * 0.3 + sx, j * 0.3) - 0.5) * 0.3;
+          const lit = Math.max(0, wx * sun.x + wy * sun.y + wz * sun.z), band = .09+.91*sm(lit,.12,.82), t = Math.max(0, h) / Hm, snowLine = 0.42 + (vn(i * 0.3 + sx, j * 0.3) - 0.5) * 0.26;
           cA.copy(shC).lerp(litC, band * 0.85 + lit * 0.15);
           if (t < 0.32 && FL !== 4) cA.lerp(cB.copy(grC).lerp(litC, band * 0.4), (0.32 - t) / 0.32 * 0.8);
           if (SNOWY || FL === 3 || Hm > 70) {
-            const snow=sm(t,snowLine-.065,snowLine+.055)*sm(wy,.4,.77);
+            const snow=sm(t,snowLine-.065,snowLine+.055)*sm(wy,.26,.68);
             cA.lerp(cB.copy(snS).lerp(snC,band),snow);
           }
           cA.lerp(haze, Math.min(1, Math.pow(1 - Math.min(1, t * 1.6), 2) * 0.75 + 0.18)); col.push(cA.r, cA.g, cA.b); }
@@ -472,6 +478,10 @@ export async function createR3D(G) {
     }
     yield .8;
     lights.rebuild(world.coast,hRaw,world.sites);
+    if(coastalRise){
+      lookout=gullRock(gy(crag.x*TS,(crag.z+.43)*TS));
+      land.add(lookout);
+    }
     chunks = new Chunks(N, H, n1); terrain = chunks.terrain(tg, tmat, N, n1); land.add(terrain); // the ground in 16 x 16 squares, so only the ones in view are drawn
     if (cityG) { cityG.material.map.dispose(); cityG.material.dispose(); cityG = null; } if (CY) { cityG = cityGround(CY); land.add(cityG); }
     land.userData.asphalt = countryRoads(); if (land.userData.asphalt) land.add(land.userData.asphalt);
@@ -2719,6 +2729,7 @@ export async function createR3D(G) {
     let gazeAt=st.look||null;
     if(!gazeAt&&!hero&&c.sp<.35&&!st.still&&!st.chore&&!st.down&&!G.cut&&!G.cine&&G.P&&!G.P.dead&&!G.P.car){const hx=G.P.x/TS,hz=G.P.y/TS,away=Math.hypot(hx-x/TS,hz-y/TS);if(away>.5&&away<4.2)gazeAt=lookPoint.set(hx,gy(G.P.x,G.P.y)+1.5*PS+(G.P.jz||0)*PS,hz)}
     /* a landed blow holds every pose for the same beat the fight itself pauses */
+    if(hero&&e.pk?.rock)c.ch.airClock=e.pk.u*14*Math.PI/3.4-dt;
     animate(c.ch, G.hitStop > 0 ? dt * .12 : dt, { look:gazeAt, back:c.back, twist:c.twist, aerial:st.aerial, stance:st.stance, swim:!!st.swim, down:st.down?c.fall:0, keepsake:hero&&e.stats.lostForest?.seen?.farewell==='wrist', chore:st.crawl?null:st.chore||(st.rainshade?rainPose:null), /* on hands and knees the hands are on the ground, not on the jar */ seated:st.seated, splint:st.splint, skating:st.skating, gentle:G.gentle, listening:st.listening, air:st.air, dash:st.dash, grip:st.grip, jumpPhase:st.jumpPhase, speed: st.jog ? st.jog : st.still ? 0 : c.sp / PS * 0.8 / Math.max(.6, height), crouch: st.crouch, crawl: st.crawl, pick: st.pick, pickAt: st.pickAt, talk: st.talk, dance: st.dance, cast: st.cast, aim: c.ch.aimNow, recoil: c.ch.recoil });
     /* Footing. On a slope each foot finds its own ground: the hips settle to the lower foot and the knee of the
        higher one bends, so nobody floats over a dip or sinks a boot into a bank. Near people only. */
@@ -3258,7 +3269,7 @@ export async function createR3D(G) {
     if(api._jar?.userData.lb){ for(const [b,q0] of api._jar.userData.lb) b.quaternion.copy(q0); api._jar.userData.lb=null; } /* take last frame's lean off the spine before the clip is laid over it */
     const me = person(P, pl, heroX+Math.sin(helm)*seat, heroY+Math.cos(helm)*seat, Mo&&mu<.95?rideYaw-Math.PI/2*Math.min(1,Math.max(0,(.92-mu)/.24)):vault?Math.PI:G.started ? (facing && !P.car ? Math.atan2(facing.x - F.x, facing.y - F.y) : rideBoard ? Math.PI + .72 - rideBoard.head + (rideBoard.trick && rideBoard.trick.k === 'spin' ? rideBoard.trick.u * Math.PI * 3 : 0) : Math.PI / 2 - P.angle) : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, {
       look:frameChild?.jar?.t>=0?(frameChild.jar.t>2.7&&frameChild.jar.t<(frameChild.jar.dur||9)-.5&&api._jar?heroLook.set(P.x/TS+(api._jar.position.x-P.x/TS)*5,api._jar.position.y+.05,P.y/TS+(api._jar.position.z-P.y/TS)*5):null):facing&&!P.car&&!G.cine?heroLook.set(facing.x/TS,gy(facing.x,facing.y)+1.5*PS,facing.y/TS):!P.car&&!P.moving&&!G.cine&&!G.cut?passerby(F.x/TS,F.y/TS):null,
-      aerial:P.dead?null:over12>.12?'climb':Mo&&mu>.14&&mu<=.72?'mount':(P.riding&&mu>.72)||(P.pk&&P.pk.mode==='fly'&&!P.pk.heli&&!P.pk.plane)?'ride':P.pk?({glide:'hang',zip:'hang',plunge:'dive',climb:'climb'})[P.pk.mode]||null:null,
+      aerial:P.dead?null:over12>.12?'climb':Mo&&mu>.14&&mu<=.72?'mount':(P.riding&&mu>.72)||(P.pk&&P.pk.mode==='fly'&&!P.pk.heli&&!P.pk.plane)?'ride':P.pk?.rock&&P.pk.top?null:P.pk?({glide:'hang',zip:'hang',plunge:'dive',climb:'climb'})[P.pk.mode]||null:null,
       listening:listening||!!speaker, skating:rideBoard, rainshade:equipped.umbrella, dash:P.dashT>0&&!P.car&&!P.riding&&!rideBoard, grip:!!(P.car&&(P.car.bike||P.car.cart||P.car.boat&&!P.car.skiff)), seated:cartOn||!!P.sit,
       chore:frameChild?.asElias&&!frameChild.noBaby?{work:'cradle',beat:t}:frameChild?.jar?{work:'jar',beat:t}:firstToll?tollPose:practice?{work:'pullLine',beat:practice.pullAt==null?-1:practice.time-practice.pullAt}:carryPeel?{work:'carryPeel',beat:t}:null,
       air: !!vault || P.jT>0 && !P.dead && !P.car && !P.riding && !P.pk && !rideBoard && !G.onBus,
@@ -4762,6 +4773,19 @@ export async function createR3D(G) {
         look=talkAim.set(x,y+(reading ? 2.06 : 2.035)-drop,z+(reading ? .45 : .34));
       }
     }
+    if(P.pk?.rock){
+      const k=P.pk;
+      k.view=(k.view||0)+((k.top?1:0)-(k.view||0))*(1-Math.exp(-dt*3));
+      const v=k.view,a=.25-1.88*v;
+      const distance=(camera.aspect<1?5.5:4.35)+v;
+      camera.position.set(px+distance*Math.sin(a),k.base+k.h+1.18+v*.95,pz+distance*Math.cos(a));
+      look=talkAim.set(px,k.base+k.h+.78,pz);
+    }
+    if(lookout){
+      const behind=(camera.position.z-crag.z)*(pz-crag.z)<0;
+      lookout.visible=!!P.stats.lostForest?.campaign&&!ind&&
+        (P.pk?.rock||!behind||Math.abs(camera.position.x-crag.x)>3.4||Math.abs(px-crag.x)>4);
+    }
     camera.lookAt(look); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
     if(heroFill&&crossingNight){
       heroFill.position.set(px-.85,py+1.35,pz+.95);
@@ -4813,6 +4837,14 @@ export async function createR3D(G) {
       cTop.lerp(colOf('#101941'), dusk*.83);
       cHor.lerp(colOf('#4b447a'), dusk*.79);
     }
+    // Low sun on the ridges, cooler open sky in the shadows.
+    if(FL===1&&!ind&&!G.storm&&!crossingNight&&!G.boss){
+      const gold=1-Math.abs(2*daylight-1);
+      sun.color.lerp(colOf('#ffbc7c'),.18*daylight+.35*gold);
+      hemi.color.lerp(colOf('#bad6ff'),.15);
+      hemi.groundColor.lerp(colOf('#987060'),.14);
+      sun.intensity*=1.09;
+    }
     if(woodland&&!crossingNight){
       // Dusk at the snare, moonrise at the bell, first light on the run back.
       const dawn=chapter.step===2,blue=chapter.step===1;
@@ -4820,9 +4852,9 @@ export async function createR3D(G) {
       cHor.set(dawn?0xffb296:blue?0x9478bc:0xff9288);
       hemi.color.set(dawn?0xc9d8ff:blue?0x90bafa:0x9ec3fa);
       hemi.groundColor.set(dawn?0xa27782:blue?0x6b568f:0x866287);
-      hemi.intensity=blue?1.65:1.83;
+      hemi.intensity=blue?1.75:1.94;
       sun.color.set(dawn?0xffdeb1:blue?0xb9dfff:0xffc999);
-      sun.intensity=(blue?1.45:1.87)*(1-.45*(cl.intensity||0));
+      sun.intensity=(blue?1.65:2.29)*(1-.45*(cl.intensity||0));
     }
     if(G.storm){ /* a moon behind cloud: enough to read a shape by, no colour left in the grass */
       hemi.color.set(0x7d8cb4);hemi.groundColor.set(0x3b3650);hemi.intensity=1.02;sun.color.set(0xaebfe6);sun.intensity=.62;
@@ -4940,7 +4972,7 @@ export async function createR3D(G) {
         if(obj.userData.animateWork)obj.userData.animateWork(dt,G.gentle);
         if(obj.visible&&obj.userData.firelight){
           const warmth=G.gentle?1:1+.033*Math.sin(t*3.2);
-          lightAt(obj.position.x,obj.position.y+2.23,obj.position.z+2.92,'#ffc178',warmth*(woodland?6.6:.65+nightK*3.4),5.8);
+          lightAt(obj.position.x,obj.position.y+2.23,obj.position.z+2.92,'#ffc178',warmth*(woodland?7.3:2.4+nightK*4.1),5.8);
         }
         if(obj.userData.blade){
           obj.userData.blade.visible=chapter.step<3;
@@ -4964,12 +4996,12 @@ export async function createR3D(G) {
           if(inspect==='lamp'&&chapter.step===1&&chapter.line===2)lightAt(camera.position.x,camera.position.y+.22,camera.position.z,0xffc78b,1.5,3);
           const winter=G.P.stats.lostForest.winter;
           obj.userData.suns.visible=winter?.index>=6;
-          obj.userData.pool.scale.setScalar(winter?.index>=10?4.5:3);
+          obj.userData.pool.material.opacity=winter?.index>=10?.23:.16;
           const kf=G.P.stats.lostForest,lit=kf.child&&!kf.child.done?!!kf.child.lit:kf.step>0;
           const {flame,pool}=obj.userData;
-          if(lit&&obj.visible)lightAt(obj.position.x,obj.position.y+2.08,obj.position.z,chapter.seen?.farewell==='wick'?'#e0f5ff':'#ffb663',.35+nightK*2.4,4.4);
+          if(lit&&obj.visible)lightAt(obj.position.x,obj.position.y+2.08,obj.position.z,chapter.seen?.farewell==='wick'?'#d5e6ff':'#ffbd79',2.6+nightK*1.9,5.65);
           flame.visible=pool.visible=lit;
-          flame.material.opacity=inspect==='lamp'?.19:G.gentle?.8:.82+.07*Math.sin(t*4.3);
+          flame.material.opacity=inspect==='lamp'?.14:G.gentle?.43:.43+.035*Math.sin(t*4.3);
         }
       }
     }

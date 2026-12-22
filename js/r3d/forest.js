@@ -1384,11 +1384,16 @@ export async function forestSet(terrain,city=false,glowTex,frost={value:0},patch
       suns.add(crest,small);scene.add(suns);scene.userData.suns=suns;
       const flame=new T.Sprite(new T.SpriteMaterial({map:glowTex,color:0xffa33e,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));
       flame.position.y=2.18;
-      flame.scale.setScalar(1.9);
+      flame.scale.setScalar(1.38);
       scene.userData.flame=flame;
       scene.add(flame);
-      const pool=new T.Mesh(new T.PlaneGeometry(3,3),new T.MeshBasicMaterial({map:glowTex,color:0xffad52,opacity:.52,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));
-      pool.rotation.x=-Math.PI/2;pool.position.y=.105;
+      const pool=new T.Mesh(new T.PlaneGeometry(6,6,24,24),new T.MeshBasicMaterial({map:glowTex,color:0xffad52,opacity:.52,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));
+      // Fit the halo once to the same ground that supports the lamp.
+      const bed=pool.geometry.rotateX(-Math.PI/2).attributes.position;
+      for(let i=0;i<bed.count;i++){
+        const gx=x+bed.getX(i),gz=z+bed.getZ(i);
+        bed.setY(i,terrain(gx*16,gz*16)-scene.position.y+.047);
+      }
       scene.userData.pool=pool;
       scene.add(pool);
     }

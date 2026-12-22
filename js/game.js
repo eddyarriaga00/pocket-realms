@@ -1,4 +1,4 @@
-import {hillPace} from './eclipse/ridge.js';
+import {hillPace,crag,climbStep,onApron,rockHit} from './eclipse/ridge.js';
 import {stepMaw} from './maw.js';
 import {inStream} from './eclipse/ford.js';
 import {nearbyVisits,visitNotes,visit} from './eclipse/evenings.js';
@@ -522,6 +522,7 @@ let pMove = false; function bodyAt(x, y, r) {
 }
 let siteHit, siteWorld;
 function blocked(x, y, r, hop) {
+  if(FLOOR===1&&P.stats?.lostForest?.campaign&&rockHit(x/T,y/T,r/T))return true;
   if(FLOOR===1&&P.stats?.lostForest?.campaign&&!P.stats.lostForest.done&&P.stats.lostForest.step<9&&
      P.stats.lostForest.step!==3&&P.stats.lostForest.step!==7&&
      Math.abs(x-keepers.iven.x*T)<r+5&&Math.abs(y-keepers.iven.z*T)<r+5)return true;
@@ -795,6 +796,7 @@ function stanceUp() { clearTimeout(stanceHold); stanceHold = 0; if (!stanceLong)
 function setSprint(on = !sprintLock) { sprintLock = on; sprintIdle = 0; $('#bSprint').classList.toggle('on', on); $('#bSprint').setAttribute('aria-pressed', on); }
 // jump: a hop on the spot, or forward along the stick; it lands only on clear ground and clears low things like rocks and fences
 function jump() {
+  if(P.pk?.rock||nearRock()){use({rock:true,k:"Climb"});return}
   if (P.car || (BUS.riding || CAB.riding || MONO.riding || WHEEL.riding || BALLOON.riding)) return;
   if (SKATE.on) { SKATE.ollie(); return; } // on the board: an ollie
   if (P.pk) { if (P.pk.mode === 'roof' || P.pk.mode === 'zip') PK.launch(true); else if (P.pk.mode === 'fly') PK.flap(); return; } // off the roof with a leap: the glider opens; on the dragon, a wingbeat
@@ -2601,6 +2603,7 @@ function visitAction(){
   if(list.length)return {k:'Visit',sub:list[0].site,visits:list};
 }
 function useMore(first) {
+  if(first.rock)return [];
   if(first.visits)return [];
   if(ROOM.chapter)return ROOM.household().filter(a=>useKey(a)!==useKey(first)).slice(0,2);
   if(first.listenBug)return [];
@@ -2694,7 +2697,38 @@ function nearLarch(){
   const [x,z]=forestStations.resin;
   return Math.hypot(P.x/T-x,P.y/T-z)<1.78;
 }
+function nearRock(){
+  const f=P.stats.lostForest;
+  return FLOOR===1&&f?.campaign&&onApron(P.x/T,P.y/T)&&r3?.gy&&!G3.indoor&&
+    !P.dead&&!P.car&&!P.mount&&!P.pk&&!P.swim&&!P.jT&&!(P.dashT>0)&&!P.art&&!P.sit&&
+    !traveling&&!boss&&!HUNT.busy()&&f.line==null&&
+    (!inForestChapter()||childRideOk()||(!childActive()&&f.step===1&&!f.winter?.active));
+}
+function rockTick(dt){
+  const k=P.pk;
+  const stick=-(input.y+readKeys()[1]);
+  if(Math.abs(stick)>.16)k.auto=0;
+  const prev=k.u,exit=climbStep(k,k.auto||stick,dt);
+  // Cross the last step from the actual approach, including on the way down.
+  const a=Math.min(1,k.u/.085),grip=a*a*(3-2*a);
+  P.x=k.sx+(k.x*T-k.sx)*grip;
+  P.y=k.sy+(k.z*T-k.sy)*grip;
+  P.angle=k.top ? .18 : -Math.PI/2;P.face=faceAngle(P.angle);
+  P.vx=P.vy=0;P.moving=false;
+  k.alt=k.h+grip*(k.base-r3.gy(P.x,P.y));
+  if(Math.floor(prev*14)!==Math.floor(k.u*14))sfx('step');
+  if(k.top&&prev<1){
+    k.auto=0;
+    toast('Gull Rock · The ferry road ends below you.',2500);
+  }
+  if(exit){
+    P.pk=null;P.x=k.sx;P.y=k.sy;
+    camRecentre();
+  }
+}
 function useAction() {
+  if(P.pk?.rock)return {k:P.pk.top?'Descend':P.pk.auto?'Hold':'Climb',rock:true,sub:'Gull Rock'};
+  if(!useSkip&&nearRock())return {k:P.riding?'Dismount':'Climb',rock:true,sub:'Gull Rock'};
   if(ROOM.chapter){
     const nearby=ROOM.household();
     const urgent=nearby.find(a=>a.job==='respond'||a.job==='hold');
@@ -2837,6 +2871,19 @@ function openKeeper(id,inPerson=false){
 function use(a0) {
   if (P.dead) return;
   const a = a0 && a0.k ? a0 : useAction();
+  if(a.rock){
+    if(P.pk?.rock){
+      const k=P.pk;
+      k.auto=k.top?-1:k.auto?0:1;
+    }else if(nearRock()){
+      if(P.riding){ride(false);return}
+      P.stance=null;
+      P.pk={rock:true,mode:'climb',u:0,auto:1,sx:P.x,sy:P.y,alt:0,base:r3.gy(crag.x*T,(crag.z+.43)*T)};
+      rockTick(0);
+      toast('Stick up or down to climb · Release to hang',2600);
+    }
+    return;
+  }
   if(a.visits){
     const current=visitAction();
     if(!current||current.sub!==a.sub||paused||document.getElementById('betweenBells'))return;
@@ -3594,6 +3641,7 @@ function stable() { const m = (P.stats.mounts ||= []); if (P.stats.lostForest?.c
 /* after Elias's lesson the boy may call Kasumi on the roads of the childhood, but never as Elias, in a run, at a grave, indoors or inside a page */
 function childRideOk() { const c = P.stats.lostForest?.child, b = childBeat(); return !!(c?.horse && b && !b.asElias && !b.hunter && !b.graves && (b.kind === 'walk' || b.kind === 'seq') && !b.bugs && !CH.in && !CH.game && !CH.mark && !CH.flint && !document.getElementById('forestScene') && !document.getElementById('childGame')); }
 function ride(on = !P.riding) {
+  if(P.pk?.rock)return;
   const m = stable(); if (!(m.includes('elk') || m.includes('horse'))) return;
   if (on && (G3.indoor || P.swim || P.car || (childActive() && !childRideOk()) || P.stats.lostForest?.line != null)) { sfx('deny'); return; }
   if (on && (boss || trial || duel || P.dead) && !onHorse()) { toast('Not now. The elk will not go near a fight.'); sfx('deny'); return; }
@@ -5916,6 +5964,7 @@ function updateScore(){
 /* ---------- update (fixed step) ---------- */
 function update(dt) {
   time += dt;
+  if(P.pk?.rock&&(P.dead||traveling||FLOOR!==1))P.pk=null;
   if(ROOM.escaping){
     const h=ROOM.view().L.house;
     if(h.climb){
@@ -5936,7 +5985,8 @@ function update(dt) {
   for (const k in P.cd) P.cd[k] = Math.max(0, P.cd[k] - dt);
   if (P.dead) P.art = null;
   // buffered presses (sword, dash, a second art) keep counting down through an art, so a tap near its end is not lost
-  if (!P.dead && P.art) { updateArt(dt); P.iT -= dt; P.hurtFlash -= dt; P.comboT = 0; P.buf -= dt; P.dashBuf -= dt; P.artBufT -= dt; P.sprintK = 0; updateSurvival(dt); }
+  if(P.pk?.rock){rockTick(dt);P.iT-=dt;updateSurvival(dt)}
+  else if (!P.dead && P.art) { updateArt(dt); P.iT -= dt; P.hurtFlash -= dt; P.comboT = 0; P.buf -= dt; P.dashBuf -= dt; P.artBufT -= dt; P.sprintK = 0; updateSurvival(dt); }
   else if (!P.dead && P.car) { drive(dt); P.iT -= dt; P.hurtFlash -= dt; updateSurvival(dt); }
   else if (!P.dead) {
     if (P.artBufT > 0) { P.artBufT = 0; useArt(P.artBuf); }
@@ -5960,7 +6010,7 @@ function update(dt) {
     }
     let sp = 64 * (P.riding ? (onHorse() ? 1.0 + .9 * (P.gallopK || 0) : 1.65) : 1) * (1 + (bonus('speed') + RELIC.spd()) / 100) * (perk('run') ? 1.06 : 1) * (P.stats.lostForest?.keepsake === 'thread' ? 1.06 : 1) * (road ? 1.2 : 1) * (P.atkT > 0 ? 0.45 : 1) * (clock.blizzard && !nearFire(P.x, P.y) ? 0.9 : 1) * (1 + 0.1 * P.sprintK);
     sp *= HUNT.pace();
-    if(r3?.gy&&mag>.02&&!P.car&&!P.jT&&!P.swim&&!P.pk&&!P.dashT&&!G3.indoor&&
+    if(r3?.gy&&mag>.02&&!P.car&&!P.jT&&!P.swim&&!P.pk&&!(P.dashT>0)&&!G3.indoor&&
        (!inForestChapter()||childRideOk())){
       sp*=hillPace(r3.gy,P.x,P.y,ix,iy,!!P.riding);
     }
@@ -6686,6 +6736,7 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
   g.querySelector('b').textContent = exit ? (ROOM.escaping?'Sill':'Exit') : m < 1000 ? m + ' m' : (m / 1000).toFixed(1) + ' km'; g.querySelector('i').style.transform = `rotate(${rel.toFixed(3)}rad)`;
 }
 function renderUsePrompt(){
+  document.body.classList.toggle('gullRock',!!P.pk?.rock);
   // the use button is contextual: it names (and pictures) what is in reach, lights up for anything but eating, and hides when there is nothing to do
   // (eating has its own quick slot, so the action button only shows when there is something in reach: an icon, a verb and what it acts on)
   { const a = useAction(); curUse = a; const idle = a.k === 'Eat', L = useLabel(a), key = a.k + '|' + L.join('|'); if (key !== lastUse) { useMoreT=0; const b = $('#bUse'), was = !b.classList.contains('idle'); lastUse = key;
@@ -6798,6 +6849,7 @@ const chapterIcons={
   'Sit down':'seat','Stand straight':'postMark',Measure:'spool',Inside:'door',Winter:'book',Stand:'seat'
 };
 function useLabel(a) {
+  if(a.rock)return [a.k,a.sub,'jump'];
   if(a.forest&&a.k==='Throw voice')return [a.k,CH.rung>=2?'Short echo':'Lure away','bell'];
   if(a.forest&&a.k==='Hush')return ['Hush','Hold still','hush'];
   if(a.visits)return [a.k,a.sub,'book'];
@@ -8166,7 +8218,7 @@ function save(forceMirror = false) {
       const other=recordedSave(JSON.parse(localStorage.getItem(SAVE_KEY)||'null'));
       if(other?.memorial||(other&&other.stats?.lostForest?.runId!==f.runId))return;
     }
-    localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 3, wv: 3, name: P.name, scarf: P.scarf, look: P.look, x: KON.inside ? KON.out.x : SUB.inside ? SUB.out.x : HOME.inside ? HOME.out.x : ROOM.inside ? ROOM.out.x : P.x, y: KON.inside ? KON.out.y : SUB.inside ? SUB.out.y : HOME.inside ? HOME.out.y : ROOM.inside ? ROOM.out.y : P.y, hp: P.hp, maxHp: P.maxHp, food: P.food, warm: P.warm,
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 3, wv: 3, name: P.name, scarf: P.scarf, look: P.look, x: KON.inside ? KON.out.x : SUB.inside ? SUB.out.x : HOME.inside ? HOME.out.x : ROOM.inside ? ROOM.out.x : P.pk?.rock ? P.pk.sx : P.x, y: KON.inside ? KON.out.y : SUB.inside ? SUB.out.y : HOME.inside ? HOME.out.y : ROOM.inside ? ROOM.out.y : P.pk?.rock ? P.pk.sy : P.y, hp: P.hp, maxHp: P.maxHp, food: P.food, warm: P.warm,
       inv: P.inv, blade: P.blade, cloak: P.cloak, pick: P.pick, plate: P.plate, bossKills: P.bossKills, lvl: P.lvl, xp: P.xp, quest: P.quest, feats: P.feats, stats: P.stats,
       slots: P.slots, floor: FLOOR, maxFloor: P.maxFloor, cleared: P.cleared, t: clock.t, day: clock.day, floors: { ...P.floors, [FLOOR]: floorData() } }));
     localStorage.removeItem('pocketrealms.gone.' + SAVE_KEY);
