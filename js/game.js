@@ -8506,6 +8506,7 @@ function childEnter(resuming = false){
     document.body.classList.add('chapcard');CH.carded=false; /* childTick shows the card and ends it after 4.6 s of play, so loading never eats it */
   }else if(b.kind==='scene')childScene(homecoming(b,c),null,childNext,b.age);
   else if(b.hunter){
+    import("./r3d/horrors.js").then(m=>m.prepareHunter()).catch(()=>{});
     {const L=[...(b.cps||[b.at]),b.to];for(let k=0;k<L.length-1;k++){const [ax,ay]=L[k],[bx,by]=L[k+1],n=Math.ceil(Math.hypot(bx-ax,by-ay));for(let q=0;q<=n;q++){const x=ax+(bx-ax)*q/n,y=ay+(by-ay)*q/n;nearObjects(x*T,y*T,2*T,o=>{if(o.type==='rock'&&!o.gone&&Math.hypot(o.x/T-x,o.y/T-y)<1.7){o.gone=true;o.solid=false}})}}} /* no stone to trip on in the dark along the straight line home */
     if(marker)CH.par=null;
     CH.grace=marker?2.3:2.75;CH.cry=0;CH.hush=0;CH.cryT=marker?5:7;

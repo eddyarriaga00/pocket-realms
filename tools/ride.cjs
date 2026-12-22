@@ -59,7 +59,7 @@ const assert = require('node:assert/strict');
             for(let i=0;i<1200&&!P.dead;i++)childTick(.02);
             return [P.dead,f.memorial?.cause,JSON.parse(localStorage.getItem(SAVE_KEY))?.memorial?.cause];
           },
-          escape(){
+          async escape(){
             chapterCardEnd();
             const c=P.stats.lostForest.child;
             c.beat=CHILD.findIndex(b=>b.hunter);
@@ -81,6 +81,8 @@ const assert = require('node:assert/strict');
             window.shot();
             const rig=__r3.beasts.get(CH.hunter);
             if(!rig?.outer.visible)throw Error('Missing Hunter model');
+            await (await import("./r3d/horrors.js")).prepareHunter();
+            if(!rig.outer.getObjectByName("Mask")||!rig.outer.getObjectByName("Lower"))throw Error("Missing Blender Hunter");
             if(rig.cr.mats.some(m=>!m.userData.keepOpaque||m.__cf))throw Error('Hunter marked for camera fade');
             for(let i=0;i<25;i++)rig.cr.tick(CH.hunter,1/60,i/60,0);
             window.shot();
@@ -183,7 +185,8 @@ const assert = require('node:assert/strict');
     }
     if(process.argv.includes('--escape')){
       await page.waitForSelector('body.meadowHunt');
-      const lights=await page.evaluate(()=>{
+      const lights=await page.evaluate(async()=>{
+        await (await import("./js/r3d/horrors.js")).prepareHunter();
         return testRide.escape();
       });
       console.log(lights);

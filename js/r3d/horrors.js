@@ -26,6 +26,21 @@ const pool = r => { const o = new T.Mesh(new T.CircleGeometry(r, 20), new T.Mesh
 /* The Hunter of the night you arrived. It follows a sound, not a sight, so it has no eyes: a stag's skull on a neck too
    long, a chest that stands open round a cold light, and arms that reach the ground. When it hears something its head
    turns over on its side like an owl's. Close to, the jaw comes unhinged and the hands come up. */
+let maskAsset;
+export function prepareHunter(){
+  if(!maskAsset){
+    maskAsset=import('three/addons/loaders/GLTFLoader.js')
+      .then(({GLTFLoader})=>new GLTFLoader().loadAsync(new URL('../../models/hunter/listener.glb',import.meta.url).href))
+      .then(asset=>asset.scene)
+      .catch(error=>{
+        maskAsset=null;
+        console.warn('Keeping procedural Hunter',error);
+        return null;
+      });
+  }
+  return maskAsset;
+}
+
 function hunter() {
   const k = kit(), cloth = k.c('#0c0b11', { side: T.DoubleSide }), rag = k.c('#17151d', { side: T.DoubleSide }), bone = k.c('#c9c0ae', { roughness: 0.7 }), boneD = k.c('#7d7566'), cold = k.glow('#bfe4ff', 1.8), bell = k.c('#3f4640', { roughness: 0.5, metalness: 0.4 });
   const robe = mesh(lathe([[0.02, 3.0], [0.2, 2.98], [0.36, 2.8], [0.33, 2.5], [0.2, 2.2], [0.24, 1.9], [0.3, 1.3], [0.42, 0.7], [0.66, 0.1]], 12, 0.2), cloth);
@@ -124,6 +139,27 @@ function hunter() {
   root.name='The Hunter';
   // The Hunter fills the lens during the catch. Keep its silhouette intact.
   for(const material of k.mats)material.userData.keepOpaque=true;
+  // Keep the original rig playable during loading and offline.
+  prepareHunter().then(model=>{
+    if(!model)return;
+    const materials={Mask:bone,Void:VOID,Soot:VOID,Horn:boneD,Mane:cloth,
+      Shroud:rag,Jaw:boneD,Gullet:VOID,Lower:ivory,Fangs:ivory};
+    const pieces=Object.keys(materials).map(name=>model.getObjectByName(name));
+    if(pieces.some(part=>!part?.geometry))return;
+    head.clear();
+    jaw.clear();
+    head.add(jaw);
+    bells.length=0;
+    for(const part of pieces){
+      const name=part.name;
+      const piece=mesh(part.geometry,materials[name]);
+      piece.name=name;
+      piece.castShadow=true;
+      const parent=name==='Shroud'?body:['Jaw','Lower','Gullet'].includes(name)?jaw:head;
+      parent.add(piece);
+    }
+    head.name='The Listener';
+  });
   let reach=0;
   return { root, mats: k.mats, tick(e, dt, t, sp, options={}) {
     const go = Math.min(1, sp * 0.4), q = Math.min(1, dt * 6); near += ((e.near || 0) - near) * q; lis += ((e.listen ? 1 : 0) - lis) * Math.min(1, dt * 9);
