@@ -274,6 +274,29 @@ const assert = require('node:assert/strict');
       assert.deepEqual(errors,[]);
       return;
     }
+    if(process.argv.includes('--ridge')){
+      await page.evaluate(()=>{testRide.start();testRide.stop()});
+      const samples=await page.evaluate(()=>Array.from({length:30},(_,i)=>{
+        const x=444+i,z=207+(x-444)*.19;
+        return [x,...__heightAt(x,z).slice(0,1).map(v=>+v.toFixed(2))];
+      }));
+      assert.ok(samples[15][1]>samples[0][1]+2.5);
+      assert.ok(samples[15][1]>samples[29][1]+3.5);
+      await page.setViewportSize({width:844,height:390});
+      await page.evaluate(()=>{
+        testRide.stop();
+        Object.assign(__r3.cam,{yaw:-1.67,yawTo:null,pitch:.1,pitchTo:null,manualAt:performance.now(),follow:0});
+      });
+      await page.waitForTimeout(3200);
+      console.log(await page.evaluate(()=>{
+        const {camera,scene,cam}=__r3,res={pitch:cam.pitch,dir:camera.getWorldDirection(camera.position.clone()).toArray()};
+        scene.traverse(o=>{if(o.userData.far)res.ranges=[o.visible,o.children.filter(m=>m.visible).length,o.parent.visible]});
+        return res;
+      }));
+      await page.screenshot({path:'/tmp/ridge-'+(process.env.RUN||'new')+'.jpg'});
+      assert.deepEqual(errors,[]);
+      return;
+    }
     if(process.argv.includes('--shore')){
       const buttons=page.locator('#forestScene footer button');
       await page.evaluate(()=>{

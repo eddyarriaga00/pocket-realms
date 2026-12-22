@@ -1,3 +1,4 @@
+import {deerPath} from '../eclipse/ridge.js';
 import {palmWorld} from './grip.js';
 import {district} from './district.js';
 import {swatch,finishSurface,landmarkSurfaces} from './masonry.js';
@@ -457,6 +458,27 @@ function workPaths(bed,terrain){
         const a=start+j*7+i;
         if(side>0)indices.push(a,a+1,a+7,a+1,a+8,a+7);
         else indices.push(a,a+7,a+1,a+1,a+7,a+8);
+      }
+    }
+  }
+  // Pack the bridleway into the existing soil draw. A sunken centre seam
+  // leaves two worn strips, with the margins tucked into the grass.
+  const base=positions.length/3;
+  for(let j=0;j<=112;j++){
+    const x=444+j*.25;
+    const middle=deerPath(x)+.13*Math.sin(j*.22);
+    for(let i=0;i<9;i++){
+      const u=(i-4)*.25,edge=Math.abs(u);
+      const z=middle+u*(.85+.11*Math.sin(j*.36)+.045*Math.cos(j*2.3+i));
+      const height=.039-.12*edge**6-.075*Math.max(0,1-Math.min(j,112-j)/4);
+      positions.push(x,terrain(x*16,z*16)+height,z);
+      uv.push(x*.54,z*.54);
+      col.setHex(edge>.74?0x6c693b:edge<.2?0x80613d:0xad7951)
+        .multiplyScalar(.87+.12*Math.sin(j*4.73+i*17));
+      colors.push(col.r,col.g,col.b);
+      if(i&&j){
+        const a=base+j*9+i;
+        indices.push(a-10,a-9,a,a-10,a,a-1);
       }
     }
   }

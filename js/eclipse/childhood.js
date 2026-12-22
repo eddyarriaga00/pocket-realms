@@ -86,12 +86,12 @@ export const CHILD=[
     },
     legs:[
       ['Walk east to the first bend. Ease the stick forward.', 'Gently. Feel her ears turn when you breathe? She’s listening.'],
-      ['Follow the deer path east through the pines.', 'Sit tall. Look between her ears, all the way to the gap in the trees.'],
+      ['Climb east along the deer path to the ridge.', 'Lean a little forward on the climb. Let her pick her footing.'],
       ['Turn southeast to the water. Rein in by the wreck.', 'Hear that? The sea. She smelled it long before we did.'],
       ['Ride west to the rail. Hold sprint to gallop.', 'Which way is home? Look at her ears. She can hear the gate knocking in the wind.']
     ],
     pts:[[451.6,208.6,'Good. Now feel her walk roll under you, left, right. Breathe with it. That is all riding is.'],
-      [461.6,210.2,'The pines thin out from here. Past them, nothing grows taller than you, and the wind comes straight off the water.'],
+      [461.6,210.2,'There. The wind changes at the crest. Sit back a little now. Let her take the descent slowly.'],
       [472.2,217.2,'The ferry lies just offshore.'],
       [444.0,205.6,'Let her stop on her own. Pull, and she will only argue with you.']],
     lines:[['mare','Elias','Kumo comes up beside Kasumi. Elias leans down from the gray’s saddle. “Down you get. Now try this.” He shows you the whistle, two fingers, until you can do it. Kasumi lifts her head every time, even the bad ones.'],

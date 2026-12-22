@@ -1,3 +1,4 @@
+import {headland,deerPath} from '../eclipse/ridge.js';
 import {roadside as buildRoadside} from './roadside.js';
 import {FrameBudget,worldRatio} from './frame-budget.js';
 import {needsReview} from '../eclipse/exam.js';
@@ -267,10 +268,11 @@ export async function createR3D(G) {
         if (reg.length > 110) for (let y = y0 - 1; y <= cy; y++) { const x = Math.round(cx + Math.sin(y * 0.5 + ri) * 1.6); for (let a = -1; a <= 1; a++) mark(x + a, y); }
         for (let b = -2; b <= 2; b++) for (let a = -3; a <= 3; a++) if (a * a / 9 + b * b / 4 <= 1.1) mark(cx + a, cy + b); } }
     const peak = k => { const x = k % N, y = (k / N) | 0, d = dSt[k], n = vn(x * 0.21 + 3, y * 0.21), n2 = vn(x * 0.07 + 9, y * 0.07 + 4); return 0.9 + (2.6 + n2 * 3.2) * (1 - Math.exp(-d * 1.2)) + Math.min(d, 9) * 0.22 + n * 0.9; };
+    const coastalRise=FL===1&&G.eclipseTerrain;
     const elev = (i, j) => { const t = tl(i, j); if (t <= WATER) return BASE_H[t]; const k = j * N + i, inl = sm(dSh[k], 1, 8);
       const hill = inl === 0 ? 0 : (sm(vn(i * 0.035 + 11, j * 0.035 + 5), 0.3, 0.85) * 2.4 + vn(i * 0.09, j * 0.09) * 0.7) * inl, high = sm(dHi[k], 0, 7) * 2.6 + (dHi[k] > 0 ? 0.3 : 0);
       const shoulder = t >= GRASS ? sm(5 - dTo[k], 0, 5) * 0.9 * inl : 0; // the land climbs towards every crag
-      return (t === SHORE ? 0.05 : 0.22) + hill + high + shoulder + (t !== STONE ? 0 : cave[k] ? 0.25 : peak(k)); };
+      return (t === SHORE ? 0.05 : 0.22) + hill + high + shoulder + (coastalRise&&i>445&&i<472?headland(i+.5,j+.5)*inl:0) + (t !== STONE ? 0 : cave[k] ? 0.25 : peak(k)); };
     const CY = liveCity(), flats = [CY ? [CY.si + 0.5, CY.sj + 0.5, CY.EXT + 3.5, CY.EXT + 11, 1] : [world.spawn.x / TS, world.spawn.y / TS, world.town ? 17 : 5, world.town ? 24 : 10, 0]]; if (world.trial) flats.push([world.trial.x / TS, world.trial.y / TS, 5, 9, 0]); for (const h of (world.town && world.town.hamlets) || []) flats.push([h.i + 0.5, h.j + 0.5, 15.5, 25, 0]); // each outlying town stands on its own level ground // the city is built on one flat square
     for (const q of world.sites) flats.push([q.x/TS,q.y/TS+2,4.8,7,1]);
     for (const q of world.coast) flats.push([q.i+.5,q.j+.5,7,11,1]);
@@ -328,7 +330,7 @@ export async function createR3D(G) {
             }
           }
         }
-        const top=a+Math.max(0,at), q=j*n1+i, snow=snowWeight(i,j,a);
+        const top=a+Math.max(0,at), q=j*n1+i, snow=coastalRise&&i>445&&i<=472&&j>=189&&j<=222?snowWeight(i,j,a-headland(i,j)):snowWeight(i,j,a);
         cT.copy(c).lerp(snowC,top===a?snow:snowWeight(i,j,top)); colT[q * 3] = cT.r; colT[q * 3 + 1] = cT.g; colT[q * 3 + 2] = cT.b;
         if (at > 0.3) c.lerp(rockD, 0.7); else c.lerp(snowC, snow); aW[q * 4] = wR; aW[q * 4 + 1] = wS; aW[q * 4 + 2] = wP; aW[q * 4 + 3] = Math.max(wN, snow);
         const jit = 0.94 + h2(i * 1.7, j * 2.3) * 0.12; H[q] = a; Ht[q] = top; pos[q * 3] = i; pos[q * 3 + 1] = a; pos[q * 3 + 2] = j; col[q * 3] = c.r * jit; col[q * 3 + 1] = c.g * jit; col[q * 3 + 2] = c.b * jit;
@@ -419,19 +421,46 @@ export async function createR3D(G) {
       // painted mountains: each massif a ridged heightfield with the light baked in: sunny and shadowed faces, a snow line
       // broken by the ridges, green lower slopes and haze settling round the foot
       const ridged = (x, y) => { let a = 0, f = 1, w = 0.55; for (let o = 0; o < 5; o++) { const n = 1 - Math.abs(vn(x * f, y * f) * 2 - 1); a += n * n * w; f *= 2.1; w *= 0.5; } return a; };
-      for (let k = 0; k < 13; k++) { const an = k / 13 * 6.283 + r() * 0.3, d = 165 + r() * 80, R = 42 + r() * 34, Hm = 34 + r() * 50, G = 34, sx = r() * 50, sz = r() * 50, rotA = r() * 6.28, ca = Math.cos(rotA), sa = Math.sin(rotA);
+      for (let k = 0; k < 13; k++) { const an = k / 13 * 6.283 + r() * 0.3, d = 165 + r() * 80, R = 42 + r() * 34, Hm = 40 + r() * 57, G = 34, sx = r() * 50, sz = r() * 50, rotA = r() * 6.28, ca = Math.cos(rotA), sa = Math.sin(rotA);
         const cx = N / 2 + Math.cos(an) * d, cz = N / 2 + Math.sin(an) * d, hs = new Float32Array((G + 1) * (G + 1));
         for (let j = 0; j <= G; j++) for (let i = 0; i <= G; i++) { const u = i / G * 2 - 1, v = j / G * 2 - 1, rr = Math.hypot(u, v * 1.25), fall = Math.max(0, 1 - rr); hs[j * (G + 1) + i] = fall > 0 ? Hm * Math.pow(fall, 1.15) * (0.35 + 0.75 * ridged(u * 2.4 + sx, v * 2.4 + sz)) - 4 : -6; }
         const pos = [], col = [], idx = [], H = (i, j) => hs[Math.min(G, Math.max(0, j)) * (G + 1) + Math.min(G, Math.max(0, i))], cell = R * 2 / G;
         for (let j = 0; j <= G; j++) for (let i = 0; i <= G; i++) { const u = (i / G * 2 - 1) * R, v = (j / G * 2 - 1) * R, h = H(i, j); pos.push(cx + u * ca - v * sa, h, cz + u * sa + v * ca);
           const nx = (H(i - 1, j) - H(i + 1, j)) / (2 * cell), nz = (H(i, j - 1) - H(i, j + 1)) / (2 * cell), nl = Math.hypot(nx, 1, nz), wx = (nx * ca - nz * sa) / nl, wy = 1 / nl, wz = (nx * sa + nz * ca) / nl;
-          const lit = Math.max(0, wx * sun.x + wy * sun.y + wz * sun.z), band = lit > 0.55 ? 1 : lit > 0.3 ? 0.6 : 0.15, t = Math.max(0, h) / Hm, snowLine = 0.5 + (vn(i * 0.3 + sx, j * 0.3) - 0.5) * 0.3;
+          const lit = Math.max(0, wx * sun.x + wy * sun.y + wz * sun.z), band = .09+.91*sm(lit,.12,.82), t = Math.max(0, h) / Hm, snowLine = 0.5 + (vn(i * 0.3 + sx, j * 0.3) - 0.5) * 0.3;
           cA.copy(shC).lerp(litC, band * 0.85 + lit * 0.15);
           if (t < 0.32 && FL !== 4) cA.lerp(cB.copy(grC).lerp(litC, band * 0.4), (0.32 - t) / 0.32 * 0.8);
-          if (t > snowLine && wy > 0.42 && (SNOWY || FL === 3 || Hm > 70)) cA.copy(snS).lerp(snC, band);
+          if (SNOWY || FL === 3 || Hm > 70) {
+            const snow=sm(t,snowLine-.065,snowLine+.055)*sm(wy,.4,.77);
+            cA.lerp(cB.copy(snS).lerp(snC,band),snow);
+          }
           cA.lerp(haze, Math.min(1, Math.pow(1 - Math.min(1, t * 1.6), 2) * 0.75 + 0.18)); col.push(cA.r, cA.g, cA.b); }
         for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) { const a0 = j * (G + 1) + i, b0 = a0 + 1, c0 = a0 + G + 1, d0 = c0 + 1; if (hs[a0] < -5 && hs[b0] < -5 && hs[c0] < -5 && hs[d0] < -5) continue; idx.push(a0, c0, b0, b0, c0, d0); }
         const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setIndex(idx); parts.push(g); }
+      // Two folded silhouettes beyond the peaks. The lower rows meet in mist.
+      const ridgePos=[],ridgeCol=[],ridgeIdx=[];
+      for(let layer=0;layer<2;layer++){
+        const radius=layer?315:391,base=ridgePos.length/3;
+        for(let j=0;j<=288;j++){
+          const a=j*Math.PI/144,x=Math.cos(a),z=Math.sin(a);
+          const height=(layer?19:39)+vn(22+x*7,36+z*7+layer*9)*31+ridged(x*4+7,z*4+layer)*15;
+          for(let row=0;row<3;row++){
+            const h=row===0?-7:row===1?height*.48:height;
+            ridgePos.push(N/2+x*radius,h,N/2+z*radius);
+            cA.copy(shC).lerp(haze,(layer?.26:.49)+[.4,.18,0][row]+.07*x);
+            ridgeCol.push(cA.r,cA.g,cA.b);
+            if(j&&row){
+              const b=base+3*j+row;
+              ridgeIdx.push(b-4,b-1,b,b-4,b,b-3);
+            }
+          }
+        }
+      }
+      const ranges=new T.BufferGeometry();
+      ranges.setAttribute('position',new T.Float32BufferAttribute(ridgePos,3));
+      ranges.setAttribute('color',new T.Float32BufferAttribute(ridgeCol,3));
+      ranges.setIndex(ridgeIdx);
+      parts.push(ranges);
       // Keep the original indices and cull each mountain independently.
       farMesh = new T.Group();
       for (const part of parts) {
@@ -2308,6 +2337,7 @@ export async function createR3D(G) {
       } else showPlants(A.s, A.n);
     }
   }
+  const SILVER=new T.Color(0xffe4a1);
   const YEL = new T.Color(0.72, 1, 0.42), lastGrass = new T.Vector3(1e9, 0, 0), FLOWER = ['#ffffff', '#ba65ff', '#ff3989', '#63eaff', '#ffb51b'];
   const grassRadius = 18, grassStep = 2.2;
   function fillGrass() {
@@ -2335,6 +2365,7 @@ export async function createR3D(G) {
           if ((b === 4 || b === 9 || b === 5) && hq > 0.8 && nf < 500) putD(ferns, nf++, 0.4 + hq * 0.3); else if (b === 7 && hq > 0.35 && nr < 500) putD(reeds, nr++, 0.6 + hq * 0.4); else if (blooms && t === GRASS && hq > 0.5 && hq < 0.53 && nb < 260) putD(blooms, nb++, 0.5 + hq * 0.5); else if (blooms2 && t === GRASS && hq > 0.6 && hq < 0.62 && nb2 < 200) putD(blooms2, nb2++, 0.45 + hq * 0.4); else if (plants && t === FOREST && hq > 0.3 && hq < 0.37 && np < 200) putD(plants, np++, 0.6 + hq * 0.6); else if (clover && t === GRASS && hq > 0.7 && hq < 0.725 && nc < 300) putD(clover, nc++, 0.6 + hq * 0.5); else if ((b === 5 || b === 4) && hq < 0.12 && ns < 260) putD(shrooms, ns++, 0.45 + hq * 1.6); } }
       // Keep flower-bearing tufts and the first half of each patch at full
       // range. Shorten the rest gradually before skipping their terrain work.
+      const ridge=forestRoad&&!townRoad&&i>=445&&i<=471&&j>=198&&j<=221;
       const meadow=forestRoad&&!townRoad&&j>=237&&j<=261&&i>=423&&i<=452;
       const patch=meadow?Math.sin(i*.53+j*.27)*.045:0;
       for (let k = 0; k < dens; k++) {
@@ -2344,9 +2375,16 @@ export async function createR3D(G) {
         if(fade<=0||n>=GRASSN)continue;
         if(cart&&onRoad(x,z,.98+.22*h2(i*2.7+k,j*5.1)))continue;
         if(forestRoad&&!townRoad&&z>201.8&&z<219.3&&Math.abs(x-440.57)<1.04)continue;
+        const offset=ridge?Math.abs(z-deerPath(x)):99;
+        if(offset<.61+.14*h2(x,z))continue;
+        const field=offset<6?clamp((offset-.6)*1.5)*clamp((6-offset)*.45)*clamp((x-447)/7)*clamp((472-x)/5):0;
         const hs = h2(x * 9.1, z * 5.7), y = hRaw(x, z); if (y < 0.02) continue;
-        D.position.set(x, y - 0.02, z); D.rotation.set(0, hs * 6.283, 0); D.scale.setScalar((0.3 + hs * 0.3) * fade * (t === SNOW ? 0.6 : 1)); D.updateMatrix(); grass.setMatrixAt(n, D.matrix);
-        CC.copy(gc).multiplyScalar(0.98 + hs * 0.16); if (t !== SNOW) CC.lerp(YEL, 0.055 + hs * 0.1 + patch); grass.setColorAt(n++, CC);
+        D.position.set(x, y - 0.02, z); D.rotation.set(0, hs * 6.283*(1-field*.92), 0);
+        D.scale.setScalar((0.3 + hs * 0.3) * fade * (t === SNOW ? 0.6 : 1));
+        D.scale.y*=1+field*1.2;
+        D.updateMatrix(); grass.setMatrixAt(n, D.matrix);
+        CC.copy(gc).multiplyScalar(0.98 + hs * 0.16); if (t !== SNOW) CC.lerp(YEL, 0.055 + hs * 0.1 + patch); if(field)CC.lerp(SILVER,field*(.48+hs*.43));
+        grass.setColorAt(n++, CC);
         if (FL !== 2 && fn < 1400 && (b === 3 ? k < 3 && h2(i * 1.9 + k, j * 4.3) > 0.3 : b === 6 ? k === 0 && h2(i * 1.9, j * 4.3) > 0.55 : k === 0 && t === GRASS && h2(i * 1.9, j * 4.3) > 0.8)) { D.scale.setScalar((b === 3 ? 0.8 : 0.55) * (1 + hs * 0.6) * fade); D.position.x += 0.2; D.updateMatrix(); flowers.setMatrixAt(fn, D.matrix); flowers.setColorAt(fn++, CC.set(b === 6 ? (hs > 0.5 ? '#ff9ac8' : '#ffd0e4') : FLOWER[(hs * 97 | 0) % 5])); }
       }
     }
@@ -2707,6 +2745,18 @@ export async function createR3D(G) {
     return c;
   }
 
+  // Grade the shoulders and hindquarters separately. Keep the saddle on
+  // the rider's vertical axis instead of rotating the horse about the dirt.
+  function horseGrade(h,x,z,yaw,dt){
+    const dx=Math.sin(yaw)*.4,dz=Math.cos(yaw)*.4;
+    const rise=gy((x+dx)*TS,(z+dz)*TS)-gy((x-dx)*TS,(z-dz)*TS);
+    const slope=clamp(rise/.8,-.34,.34);
+    h.grade=(h.grade||0)+(slope-(h.grade||0))*(1-Math.exp(-dt*12));
+    const lean=Math.atan(h.grade)*.62;
+    h.spine.rotation.x-=lean;
+    h.spine.position.z=2.08*Math.sin(lean);
+    for(const leg of h.legs)leg.position.y=1.36+leg.position.z*h.grade;
+  }
   const mountPal = { coat: '#dfe8f2', belly: '#ffffff', dark: '#8a96b0', antler: '#bfe2ff' }; let mount = null, rideYaw = 0;
   let grap = null; const _gv = new T.Vector3();
   // the gliders: six sails built from flat shapes, made the first time each one opens and kept for next time
@@ -2915,6 +2965,7 @@ export async function createR3D(G) {
     kumo.root.position.set(x,gy(x*TS,y*TS),y);
     kumo.root.rotation.y=kumo.yaw;
     kumo.tick(null,dt,t,kumo.speed,{low:c.eliasMounted?0:.45+.25*Math.sin(t*.6)});
+    horseGrade(kumo,x,y,kumo.yaw,dt);
   }
   let mare=null,mareHead=0;
   function mareTick(m,dt,t){
@@ -3432,7 +3483,10 @@ export async function createR3D(G) {
       if (glider) { glider.visible = !!gl; if (gl) { glider.position.set(F.x / TS, me.ch.root.position.y + 1.9 * PS, F.y / TS); glider.rotation.set(0, me.yaw, Math.sin(t * 2) * 0.05); glider.scale.setScalar(PS * 1.2); if (glider.userData.tick) glider.userData.tick(t); } } }
     if (me.ch.muzzle) { const m = me.ch.muzzle, on = P.shotT > 0 && !P.car; m.visible = on; if (on) { m.rotation.y = Math.random() * 3; m.scale.setScalar(0.7 + Math.random() * 0.6 + (wep === 'shotgun' ? 0.5 : 0)); } }
     if (P.riding) { const kind = (P.stats.mounts || []).includes('horse') ? 'horse' : 'elk'; if (mount && mount.kind !== kind) { scene.remove(mount.root); mount = null; } if (!mount) { mount = kind === 'horse' ? horse() : stag(mountPal); mount.kind = kind; mount.root.scale.setScalar(kind === 'horse' ? 0.52 : 0.66); scene.add(mount.root); } mount.root.visible = true; const hx = P.x / TS, hz = P.y / TS, mv = mount.lx == null || dt <= 0 ? 0 : Math.min(20, Math.hypot(hx - mount.lx, hz - mount.lz) / dt); mount.lx = hx; mount.lz = hz; mount.v = (mount.v || 0) + (mv - (mount.v || 0)) * Math.min(1, dt * 6);
-      if (!Mo) rideYaw = me.yaw; mount.root.position.set(hx, gy(P.x, P.y), hz); mount.root.rotation.y = rideYaw; if (mount.kind === 'horse') mount.tick(P, dt, t, mount.v, { alert: Mo ? 1 : 0, listen: frameChild?.shoreListen }); else mount.tick(P, dt, t, me.sp); } else if (mount) mount.root.visible = false;
+      if (!Mo) rideYaw = me.yaw; mount.root.position.set(hx, gy(P.x, P.y), hz); mount.root.rotation.y = rideYaw; if (mount.kind === 'horse') {
+        mount.tick(P, dt, t, mount.v, { alert: Mo ? 1 : 0, listen: frameChild?.shoreListen });
+        horseGrade(mount,hx,hz,rideYaw,dt);
+      } else mount.tick(P, dt, t, me.sp); } else if (mount) mount.root.visible = false;
     // in the city the other players dress for the street
     for (const b of G.bots) { const c = person(b, residentLook(b,false), b.x, b.y, null, dt, { idleYaw: Math.PI / 2 - (DIRS[b.face] ?? Math.PI / 2), hide: b.iT > 0.4 && Math.floor(t * 14) % 2 }); if (!c) continue; if (b.atkT > c.atk + 0.05) swing(c.ch, 0.3); c.atk = b.atkT || 0; }
     for (const n of G.npcs) { const near = Math.hypot(n.x - P.x, n.y - P.y) < 80; person(n, residentLook(n,true), n.x, n.y, null, dt, { idleYaw: near ? Math.atan2(P.x - n.x, P.y - n.y) : (h2(n.x, n.y) - 0.5) * 1.2, talk: G.talkNpc === n || !!n.cutTalk, dance: !!n.party, snap: 5 }); }
@@ -4487,6 +4541,13 @@ export async function createR3D(G) {
     if (first || Math.hypot(px - tgt.x, pzT - tgt.z) > 12) { tgt.set(px, py, pzT); first = false; } else { const k = Math.min(1, dt * 12); tgt.x += (px - tgt.x) * k; tgt.z += (pzT - tgt.z) * k; tgt.y += (py - tgt.y) * Math.min(1, dt * 6); }
     const ind = G.indoor, show = !G.started, sh = G.shake(); let dist = (ind ? (G.sub ? clamp(cam.dist * 1.2, 8, 15) : G.room ? clamp(cam.dist * 1.7, 11, 21) : clamp(cam.dist * 0.8, 4, G.kon || G.home ? 11 : 8)) : cam.dist) * PS * (P.car ? (P.car.bike ? 1.12 : P.car.boat ? 1.3 : 1.45) + Math.min(0.35, Math.abs(P.car.v) / 900) : P.pk && P.pk.mode === 'fly' ? 2.1 : P.pk && P.pk.mode === 'glide' ? 1.3 : G.onBus ? 2.0 : 1), pitch = ind ? Math.max(cam.pitch, G.kon || G.home ? 0.82 : G.room ? 0.74 : G.sub ? 0.74 : 0.95) : P.pk && P.pk.mode === 'fly' ? Math.min(cam.pitch, 0.42) : cam.pitch, yaw = cam.yaw;
     if (frameChild && !frameChild.asElias && !ind && !show) dist *= 0.8; /* a seven-year-old is small: bring the lens in so he fills the same share of the frame */
+    // Let the horizon open up over the saddle without taking over the stick.
+    if(FL===1&&frameChild?.eliasMounted&&P.riding&&!ind&&!show&&px>450&&px<469 && !cam.drag && !cam.pinch && !G.gentle && G.autoCam()){
+      const d=Math.abs(pz-deerPath(px));
+      const weight=clamp((6-d)/4)*clamp((px-450)/8)*clamp((469-px)/7)
+        *clamp((performance.now()-cam.manualAt-2500)/1200);
+      pitch+=(Math.min(pitch,.165)-pitch)*weight;
+    }
     if (!show && !ind && P.pk?.mode==='roof') pitch=Math.max(pitch,.25);
     if (G.room && !show) { const w = Math.atan2(Math.sin(cam.yaw), Math.cos(cam.yaw)), c = clamp(w, -0.6, 0.6); if (c !== w) cam.yaw += (c - w) * Math.min(1, dt * 5); yaw = cam.yaw; } // in a building, look in through the open front wall
     /* the cottage: a nearer, lower lens than other rooms. It drifts round to look into the room from the side
