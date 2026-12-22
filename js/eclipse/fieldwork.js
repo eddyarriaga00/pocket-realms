@@ -1,6 +1,7 @@
 // Hands-on inserts between two live camera shots. No clock, no additional
 // campaign cursor. Reopening an unfinished page restores its first shot.
 export const actions = {
+  bolt:'Catch the bolt',cairn:'Set the stones',
   watch:'Find the knocks', snag:'Steady the branch', escort:'Answer the child',
   notes:'Compare the sketches', soundPost:'Sound the post', wellTest:'Work the winch',
   echo:'Trace the line'
@@ -160,6 +161,57 @@ export function fieldwork(dialog,part,button,finish){
       button('Under the pail',()=>miss('It stopped with the bucket. Watch the other side of the water.'));
       button('Across the sun',()=>complete('The second shadow slides over the sun. You put both hands on the handle. It keeps moving.','Test the reflection'));
     });
+  }else if(id==='bolt'){
+    paint(`<rect width="340" height="210" fill="url(#bark)"/>
+      <path d="M40 0V210M95 0V210M245 0V210M300 0V210" stroke="#3a1c18" stroke-width="4"/>
+      <path d="M157 0V210" stroke="#140f16" stroke-width="12"/>
+      <path d="M157 0V210" stroke="#ffbf78" stroke-width="2"/>
+      <path d="M15 26H325M15 182H325" stroke="#341913" stroke-width="24"/>
+      <rect x="43" y="79" width="59" height="52" rx="5" fill="#221925" stroke="#946945"/>
+      <g class="bar" transform="translate(169 0)"><rect x="0" y="90" width="154" height="30" rx="4" fill="#453541" stroke="#c0905d" stroke-width="3"/>
+      <path d="M10 96H148" stroke="#edbc85" stroke-width="2"/><circle cx="116" cy="105" r="11" fill="#e0a255"/></g>
+      <path d="M182 135V75H211V135Z" fill="#251d28" stroke="#ac8055" stroke-width="4"/>
+      <circle cx="79" cy="105" r="15" fill="none" stroke="#f8d28b" stroke-dasharray="4 3"/>`);
+    let x=169,returned=false;
+    function slide(v){
+      x=Math.max(64,Math.min(169,v));
+      panel.querySelector('.bar').setAttribute('transform','translate('+x+' 0)');
+      if(x>86)return;
+      sound('latch');
+      if(!returned){
+        returned=true;slide(141);
+        tell('The iron jumps back under your palm. A nail scratches the other side. Push it home again.');
+      }else complete('You hold the iron down. The scratching stops. Someone draws breath at the height of the keyhole.','Listen');
+    }
+    tell('Draw the bolt left into the brass ring. Keep the baby tucked beneath your coat.');
+    const pull=e=>{
+      const wasReturned=returned;
+      slide(point(e).x-116);
+      if(!wasReturned&&returned)panel.releasePointerCapture(e.pointerId);
+    };
+    panel.onpointerdown=e=>{panel.setPointerCapture(e.pointerId);pull(e)};
+    panel.onpointermove=e=>{if(panel.hasPointerCapture(e.pointerId))pull(e)};
+    button('Slide left',()=>slide(x-40));
+  }else if(id==='cairn'){
+    paint(`<rect width="340" height="210" fill="#363341"/>
+      <path d="M0 72L72 16 153 62 243 8 340 53V210H0Z" fill="#50515b"/>
+      <path d="M0 90Q137 57 340 96V210H0Z" fill="#292e30"/>
+      <path d="M0 180Q167 139 340 182V210H0Z" fill="#586470"/>
+      ${[94,246].map(x=>`<ellipse cx="${x}" cy="122" rx="49" ry="35" fill="#211d20" stroke="#debc83" stroke-dasharray="4 5"/>
+        <g class="stones" visibility="hidden"><path d="M${x-39} 135l14-26 38-8 28 23-7 13Z" fill="#787884"/>
+        <path d="M${x-25} 107l8-21 25-5 15 22Z" fill="#aba7a4"/></g>`).join('')}
+      <path d="M19 174Q98 154 186 177T325 166" stroke="#a75b50" stroke-width="8" fill="none"/>`);
+    const stones=panel.querySelectorAll('.stones');
+    const place=i=>{
+      if(stones[i].getAttribute('visibility')==='visible')return miss('The other place is still bare.');
+      stones[i].setAttribute('visibility','visible');sound('rustle');
+      if([...stones].every(s=>s.getAttribute('visibility')==='visible'))
+        complete('He knots a strip of scarf around the last stone. The rain darkens it to the colour of a plum.','Say their names');
+      else tell('He turns the next stone until its flat side faces up. One more, beside the first.');
+    };
+    tell('Two places in the wet earth. Set the stones down in pairs so neither of them lies alone.');
+    panel.onclick=e=>place(point(e).x<170?0:1);
+    button('Left bank',()=>place(0));button('Right bank',()=>place(1));
   }else if(id==='echo'){
     const points=[[54,166],[128,108],[213,130],[281,42]];
     paint(`<rect width="340" height="210" fill="#373442"/>

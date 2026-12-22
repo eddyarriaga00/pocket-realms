@@ -38,7 +38,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    await p.evaluate(()=>{window.shot=__r3.render;__r3.render=()=>{}});
    await p.tap('.ch-skip');await p.waitForSelector('#chronicle',{state:'detached'});
    await p.evaluate(()=>{termTest.arrive();termTest.visit('ilsa')});
-   for(const [i,seq] of [[0,width===320?[0,2,1]:[2,0,1]],[1,[2,2,1]],[2,[2,2,2,2,2,1]],[3,[1,0,2]],[4,[0,1]],[5,[0,0,0,0,0,0,1]],[6,[0,width===320?0:1]]]){
+   for(const [i,seq] of [[0,width===320?[0,2,1]:[2,0,1]],[1,[2,2,1]],[2,[2,2,2,2,2,1]],[3,[1,0,2]],[4,[0,1]],[5,[0,0,0,0,0,0,1,width===320?0:1]],[6,[0,width===320?0:1]]]){
      if(i)await p.evaluate(i=>{termTest.next('s'+i);termTest.visit(['ilsa','bram','pell','nettle','ilsa','bram','nettle'][i])},i);
      await p.tap('#cineSkip',{timeout:30000});
      if(!i){
@@ -54,6 +54,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
      assert.equal(await btn.count(),1);
      await btn.first().tap();
      await p.waitForSelector('#talk.open',{state:'detached',timeout:5000});
+     if(i===5)assert.equal(await p.evaluate(()=>__game.P.stats.lostForest.seen.postReply),width===320?'answer':'silence');
      if(!i)assert.deepEqual((await p.evaluate(()=>termTest.read())).slice(0,2),[entry,true]);
      console.log(entry,i+1,'passed');
    }

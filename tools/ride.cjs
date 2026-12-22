@@ -22,6 +22,15 @@ const assert = require('node:assert/strict');
           },
           sitDown(){
             childUse();
+            const before=[P.x,P.y];
+            move(P,0,-12);
+            if(P.x!==before[0]||P.y!==before[1])throw Error('Moved through step');
+            window.shot();
+            const plank=__r3.scene.getObjectByName('Cottage lesson step');
+            const ch=__r3.chars.get(P).ch,hip=ch.bones['DEF-thighL'];
+            hip.updateWorldMatrix(true,false);
+            const seat=hip.matrixWorld.elements[13]-plank.position.y-.33;
+            if(!plank.visible||seat<.035||seat>.13)throw Error('Seat clearance '+seat);
           },
           firstLight() {
             const c=P.stats.lostForest.child;
@@ -171,10 +180,10 @@ const assert = require('node:assert/strict');
       await page.tap('#difficulty');
     }
     await page.tap('#enter');
-    await page.waitForSelector('#chronicle');
+    await page.waitForSelector('#chronicle',{timeout:180000});
     await page.keyboard.press('b');
     assert.equal(await page.locator('#bag.open').count(), 0);
-    if(process.argv.includes('--evening')||process.argv.includes('--escape')||process.argv.includes('--hard-chase'))await page.evaluate(()=>{window.shot=__r3.render;__r3.render=()=>{}});
+    if(process.argv.includes('--shore')||process.argv.includes('--evening')||process.argv.includes('--escape')||process.argv.includes('--hard-chase'))await page.evaluate(()=>{window.shot=__r3.render;__r3.render=()=>{}});
     await page.tap('.ch-skip');
     await page.waitForSelector('#chronicle',{state:'detached'});
     if(process.argv.includes('--hard-chase')){
@@ -201,6 +210,7 @@ const assert = require('node:assert/strict');
       await page.evaluate(()=>testRide.doorstep());
       const next=page.locator('#forestScene footer button');
       await next.first().tap();
+      for(let j=0;j<6;j++)await next.first().tap();
       await next.nth(1).tap();
       await next.first().tap();
       await next.first().tap();
@@ -277,7 +287,16 @@ const assert = require('node:assert/strict');
       assert.deepEqual(await page.evaluate(()=>testRide.shoreState()),[3,'ears',false]);
       await page.evaluate(()=>testRide.firstLight());
       for(let i=0;i<3;i++){
+        if(i<2)assert.ok(await page.evaluate(i=>{
+          window.shot();
+          return __r3.scene.getObjectByName(i?'Digging stone':'East road scarf')?.visible;
+        },i));
         await page.evaluate(()=>testRide.stop());
+        if(i===2){
+          await buttons.first().tap();
+          await buttons.nth(1).tap();
+          await buttons.first().tap();
+        }
         if(i===2 && process.env.SHOTS)await page.screenshot({path:'/tmp/duo-stones.jpg'});
         await buttons.first().evaluate(b=>b.click());
       }

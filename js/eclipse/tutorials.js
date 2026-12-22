@@ -31,12 +31,12 @@ export function tutorial(id,f,entry,accept){
     return new DOMPoint(e.clientX,e.clientY).matrixTransform(art.firstChild.getScreenCTM().inverse());
   }
   function press(i){foot.children[i]?.click()}
-  function done(text,label){
+  function done(text,label,response){
     art.onclick=art.onpointerdown=art.onpointermove=null;
     art.classList.add('revealed');
     sound('answerCord');say.textContent=text;
     foot.replaceChildren();
-    button(label,()=>{close();accept()});
+    button(label,()=>{close();accept(response)});
     foot.firstChild.focus({preventScroll:true});
   }
   function miss(text){sound('deny');say.textContent=text}
@@ -143,7 +143,22 @@ export function tutorial(id,f,entry,accept){
       if(Math.abs(y-56)>6)return miss(y>56?'A dull thud. Higher.':'Bare wood. Bring it down.');
       slide(56);
       art.querySelector('svg').insertAdjacentHTML('beforeend','<g stroke="#f5d096" fill="none" stroke-width="2"><circle class="rings" cx="170" cy="56" r="24"/><circle class="rings late" cx="170" cy="56" r="38"/></g>');
-      done('Two knocks. You feel the second one through the rule. Bram pulls it away. “He used to do that with his ring.”','Find a blade');
+      art.onpointerdown=art.onpointermove=null;
+      sound('answerCord');
+      const door=f.child?.said?.door;
+      say.textContent=door==='river'?'The knocks turn into bells, each farther away. You remember Elias telling you how he sent the sound downriver.':
+        door==='still'?'From the wood, in your own voice, “Open up.” Elias heard his own voice through the cottage door that night.':
+        'Two knocks. You feel the second through the rule. Bram whispers, “That was Corin’s signal.”';
+      foot.replaceChildren();
+      button('Knock back',()=>{
+        sound('cord');
+        draw(plate+'<path d="M64 84H146M64 104H146M201 84H282M201 104H282" stroke="#671834" stroke-width="6"/>');
+        done('Two cuts open on your page. Two more appear on Bram’s. He shuts both books. “Now it knows there are two of us.”','Find a blade','answer');
+      });
+      button('Muffle the wood',()=>{
+        draw(plate+'<path d="M97 141V69L130 98V141M209 141V69L242 98V141" stroke="#481939" stroke-width="4" fill="none"/>');
+        done('You wrap the post in your coat. The knocking moves to the cupboard. Bram locks the cupboard. “Get that blade before you come back.”','Leave the forge','silence');
+      });
     });
     button('Lower',()=>slide(y+15));
   }else if(id==='s7'){
@@ -151,7 +166,9 @@ export function tutorial(id,f,entry,accept){
     const name=f.signature==='name';
     const mark=name?'<path d="M117 120Q147 43 146 102L185 74L179 113L227 89" fill="none" stroke="#52273a" stroke-width="6"/>':'<path d="M187 48A50 50 0 1 0 205 137Q127 119 187 48" fill="#452237"/>';
     draw(plate+mark);
-    say.textContent='“Look once. Then I’ll turn the page.” Nettle puts Bram’s rubbing under the lamp.';
+    say.textContent=f.seen?.postReply==='answer'?'Four cuts in the paper. “Bram told me what you answered. Look once, before it changes.”':
+      f.seen?.postReply==='silence'?'Nettle locks the cupboard. “Bram warned me. Look at the mark while we can still see it.”':
+      '“Look once. Then I’ll turn the page.” Nettle puts Bram’s rubbing under the lamp.';
     button('Turn the page',()=>{
       sound('page');draw(plate);foot.replaceChildren();
       say.textContent='“Tell me what you asked him to carve. Don’t look down.”';

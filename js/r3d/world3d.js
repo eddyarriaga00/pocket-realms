@@ -145,7 +145,7 @@ export async function createR3D(G) {
   const cloudCol = new T.Color(), cloudShade = new T.Color();
 
   /* ---------- the land ---------- */
-  const STEP_SIT = -.3, CHILD_STEP_SIT = -.055; /* hips down onto a low step */
+  const STEP_SIT = -.3;
   const liveCity = () => { const c = world && world.town && world.town.city; return c && !c.gone ? c : null; }; /* the city is gone from the story; nothing is drawn for it */
   let world = null, FL = 1, pal = NATURE[1], Ht = null, cave = null, caveLid = null, lidTop = null, lidUnder = null, caveK = 0, H = null;
   const BMUL = { 3: new T.Color(1.04, 1.1, 0.9), 5: new T.Color(1.34, 0.98, 0.6), 6: new T.Color(1.14, 0.98, 1.1), 7: new T.Color(0.72, 0.84, 0.64), 11: new T.Color(1.36, 1.18, 0.68) }; let bcol = null, stones = null, stoneC = null, ferns = null, reeds = null, shrooms = null;
@@ -2577,14 +2577,30 @@ export async function createR3D(G) {
         if(b)b.visible=carry; } }
   /* Two cairns by the east road. They are dug and stacked at first light in chapter 2 and stand there for the rest of the story. */
   let graveRig=null;
-  function gravesTick(n){
-    if(!n){if(graveRig)graveRig.visible=false;return}
+  function gravesTick(n,searching=false){
+    if(!n&&!searching){if(graveRig)graveRig.visible=false;return}
     if(!graveRig){graveRig=new T.Group();const earth=new T.MeshLambertMaterial({color:'#4b3b2d'}),stone=new T.MeshLambertMaterial({color:'#7d7f86'}),stone2=new T.MeshLambertMaterial({color:'#5f6168'});
       graveRig.userData.m=[];graveRig.userData.c=[];
       for(const k of [0,1]){const gx=450.35+k*.62,gz=293.35+k*.2,m=new T.Mesh(new T.SphereGeometry(.2,12,8),earth);m.scale.set(1,.3,2);m.rotation.y=.35;m.position.set(gx,gy(gx*TS,gz*TS)+.02,gz);m.receiveShadow=true;graveRig.add(m);graveRig.userData.m.push(m);
         const c=new T.Group();[[0,.07,0,.15],[.13,.06,.05,.12],[-.12,.06,-.04,.12],[.02,.19,.02,.12],[-.05,.3,0,.095],[.03,.39,.01,.07]].forEach(([x,y,z,r],i)=>{const st=new T.Mesh(new T.DodecahedronGeometry(r,0),i%2?stone:stone2);st.position.set(x,y,z);st.rotation.set(i*.7,i*1.3,i*.4);st.scale.y=.72;st.castShadow=true;c.add(st)});
         c.scale.setScalar(.6);c.position.set(gx-.02,gy(gx*TS,gz*TS)+.02,gz-.5);graveRig.add(c);graveRig.userData.c.push(c)}
+      const scarf=new T.Group(),flat=new T.Mesh(new T.DodecahedronGeometry(.24,0),stone);
+      scarf.name='East road scarf';flat.name='Digging stone';
+      scarf.position.set(448.9,gy(448.9*TS,295.3*TS),295.3);
+      const thorn=stepPlank(.065,.78,.06,'#4b3023',0,.36,0);
+      thorn.rotation.z=-.24;
+      const fork=stepPlank(.44,.045,.04,'#53332b',.14,.58,0);
+      fork.rotation.z=.35;
+      const cloth=stepPlank(.18,.47,.036,'#ad3741',.22,.4,.045);
+      cloth.rotation.z=.12;
+      scarf.add(thorn,fork,cloth,stepPlank(.18,.045,.04,'#ffbb76',.244,.23,.047));
+      flat.position.set(450.2,gy(450.2*TS,292.6*TS)+.065,292.6);
+      flat.scale.set(1.2,.35,.84);
+      graveRig.add(scarf,flat);
+      Object.assign(graveRig.userData,{scarf,flat});
       scene.add(graveRig)}
+    graveRig.userData.scarf.visible=searching&&n<2;
+    graveRig.userData.flat.visible=searching&&n===1;
     graveRig.visible=true;for(const m of graveRig.userData.m)m.visible=n>=2;for(const c of graveRig.userData.c)c.visible=n>=3;
   }
   function person(e, look, x, y, yaw, dt, st = {}) {
@@ -2666,6 +2682,13 @@ export async function createR3D(G) {
           for(const s of 'LR'){ const up=F[s]-lo; if(up>.004){ _fp[s].y+=lo+up; plant(c.ch,s,_fp[s],1,_fk); } }
         }
       } }
+    // Anchor both skeletons to the plank, independent of age and terrain.
+    if(st.seated && lessonStep?.visible && (hero || e===elias)){
+      const hip=c.ch.bones['DEF-thighL'];
+      hip.updateWorldMatrix(true,false);
+      const top=lessonStep.position.y+.33;
+      r.position.y+=top+.15*r.scale.y-hip.matrixWorld.elements[13];
+    }
     return c;
   }
 
@@ -3034,7 +3057,7 @@ export async function createR3D(G) {
         }else person(elias,elias.look,x,y,c.eliasSit?0:null,dt,{idleYaw:Math.atan2(P.x-x,P.y-y),snap:6,height:elias.height,seated:!!c.eliasSit,still:!!c.eliasSit,alt:c.eliasSit?STEP_SIT:0,always:true,house:!!c.indoors,chore:c.lantern&&!c.eliasSit?{work:'lantern',beat:t}:null});}
       if(c.cast&&!G.indoor)for(const a of c.cast){const A=kin(a.who,c.kin||1),x=a.x*TS,y=a.y*TS;
         person(A,A.look,x,y,null,dt,{always:true,idleYaw:Math.atan2(P.x-x,P.y-y),snap:5,height:A.height,chore:a.baby?{work:'cradle',beat:t}:null});babyOn(chars.get(A),!!a.baby);}
-      gravesTick(c.graves||0);
+      gravesTick(c.graves||0,c.searching);
       markTick(c);
       mareTick(c.mare,dt,t);
       return;
@@ -3173,7 +3196,7 @@ export async function createR3D(G) {
       chore:frameChild?.asElias&&!frameChild.noBaby?{work:'cradle',beat:t}:frameChild?.jar?{work:'jar',beat:t}:firstToll?tollPose:practice?{work:'pullLine',beat:practice.pullAt==null?-1:practice.time-practice.pullAt}:carryPeel?{work:'carryPeel',beat:t}:null,
       air: !!vault || P.jT>0 && !P.dead && !P.car && !P.riding && !P.pk && !rideBoard && !G.onBus,
       jumpPhase: vault?.08+.59*vault:P.jT>0 && P.jD>0 ? clamp(1-P.jT/P.jD) : 0,
-      cast: !!G.casting && !P.riding, down: P.dead, lift: P.riding ? mLift : cartOn ? .86 : bikeOn ? (drv && drv.bikeY || 0.3) : P.sit ? 0 : (P.jz || 0) + over12 + (rideBoard ? .128+.075*rideBoard.manual : 0), crouch: frameChild?.atStones || (!!Mo&&mu<=.14) || (frameChild?.jar?.t > .1 && frameChild.jar.t < 2.02) || bikeOn && !cartOn || !!(rideBoard && rideBoard.air) || !!(P.workout && P.workout.down) || P.stance === 'crouch', crawl: P.stance === 'crawl', pick: P.pickAt && !P.dead ? Math.min(1, (performance.now() - P.pickAt) / 800) : 0, pickAt: P.pickAt ? pickPt.set(P.pickX / TS, 0, P.pickY / TS) : null, jog: P.workout && P.workout.k === 'run' ? 1.5 + (P.workout.pace || 0) * 3.5 : 0, roll: bikeOn && drv ? drv.roll||0 : rideBoard ? -.24*rideBoard.manual : 0, pitch: vault ? -.33*Math.sin(vault*Math.PI) : bikeOn ? (cartOn ? 0 : 0.18) : rideBoard ? bank*.55 + rideBoard.settle*.08 : 0, alt: vault ? .83*over+.19*Math.sin(vault*Math.PI) : P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.5 : 1.36) * PS : cartOn ? -.246 : P.sit ? (P.sit.step ? (frameChild?.eliasSit && frameChild.scale===.8 ? CHILD_STEP_SIT : STEP_SIT) : -.2) : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: !!P.sit || !!P.car || !!G.onBus || P.riding || P.dead || !!rideBoard || !!(P.pk && P.pk.mode === 'fly'), snap: bikeOn ? 40 : rideBoard ? (rideBoard.trick && rideBoard.trick.k === 'spin' ? 1000 : 10) : 16, hide: (!!G.inspect && !firstToll) || !!G.watchman || blink || (!!P.car && !bikeOn) || !!G.onBus, dance: G.photoPose === 'dance' || !!G.dancing, talk: G.photoPose === 'talk' || !!P.cutTalk, cast: !!G.burstCine || G.photoPose === 'cast' || !!(P.pk && P.pk.mode === 'zip') });
+      cast: !!G.casting && !P.riding, down: P.dead, lift: P.riding ? mLift : cartOn ? .86 : bikeOn ? (drv && drv.bikeY || 0.3) : P.sit ? 0 : (P.jz || 0) + over12 + (rideBoard ? .128+.075*rideBoard.manual : 0), crouch: frameChild?.atStones || (!!Mo&&mu<=.14) || (frameChild?.jar?.t > .1 && frameChild.jar.t < 2.02) || bikeOn && !cartOn || !!(rideBoard && rideBoard.air) || !!(P.workout && P.workout.down) || P.stance === 'crouch', crawl: P.stance === 'crawl', pick: P.pickAt && !P.dead ? Math.min(1, (performance.now() - P.pickAt) / 800) : 0, pickAt: P.pickAt ? pickPt.set(P.pickX / TS, 0, P.pickY / TS) : null, jog: P.workout && P.workout.k === 'run' ? 1.5 + (P.workout.pace || 0) * 3.5 : 0, roll: bikeOn && drv ? drv.roll||0 : rideBoard ? -.24*rideBoard.manual : 0, pitch: vault ? -.33*Math.sin(vault*Math.PI) : bikeOn ? (cartOn ? 0 : 0.18) : rideBoard ? bank*.55 + rideBoard.settle*.08 : 0, alt: vault ? .83*over+.19*Math.sin(vault*Math.PI) : P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.5 : 1.36) * PS : cartOn ? -.246 : P.sit ? (P.sit.step ? (frameChild?.stepLesson ? 0 : STEP_SIT) : -.2) : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: !!P.sit || !!P.car || !!G.onBus || P.riding || P.dead || !!rideBoard || !!(P.pk && P.pk.mode === 'fly'), snap: bikeOn ? 40 : rideBoard ? (rideBoard.trick && rideBoard.trick.k === 'spin' ? 1000 : 10) : 16, hide: (!!G.inspect && !firstToll) || !!G.watchman || blink || (!!P.car && !bikeOn) || !!G.onBus, dance: G.photoPose === 'dance' || !!G.dancing, talk: G.photoPose === 'talk' || !!P.cutTalk, cast: !!G.burstCine || G.photoPose === 'cast' || !!(P.pk && P.pk.mode === 'zip') });
     if (me && !P.mount) rideYaw = me.yaw; /* she always arrives facing the way he faces */
     // On the bike and the jet ski both hands go to the bar ends, wherever the steering and the lean have put them.
     if(me&&bikeOn&&drv&&drv.m.userData.bar&&!P.car.skiff){

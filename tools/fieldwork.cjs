@@ -21,10 +21,13 @@ const assert=require('node:assert/strict');
         const seen={cart:'wait',watch:tool,snag:true,soundPost:true,wellTest:'shade'};
         delete seen[id];
         const hall={oath:'glass',register:'guard'};
-        const scene=id==='notes'?hallScene(hall,'starHall:study'):
+        const scene=['bolt','cairn'].includes(id)?{
+          id,lines:[['home',id==='bolt'?'The second bolt':'First light','First page'],['graves','First light','Second page']],action:'Continue',
+          choices:id==='bolt'?[['river','Ring'],['still','Hold']]:null
+        }:id==='notes'?hallScene(hall,'starHall:study'):
           ['watch','snag','escort'].includes(id)?examStop({step:19,publicExam:true,seen}):fieldStop({step:21,hall,seen});
         if(scene.id!==id)throw Error(scene.id+' expected '+id);
-        forestScene({line:0,step:-1,hall,age:18,dawn:{}},()=>{},()=>{},scene);
+        forestScene({line:0,step:-1,hall,age:18,when:['bolt','cairn'].includes(id)?'Seven years earlier':undefined,dawn:{}},()=>{},()=>{},scene);
       };
     });
     const tap=async(...seq)=>{for(const i of seq)await p.locator('#forestScene footer button').nth(i).tap()};
@@ -40,10 +43,12 @@ const assert=require('node:assert/strict');
         });
         assert.ok(fits,name+width);
       };
-      for(const id of ['watch','rope','lamp','escort','notes','soundPost','wellTest','echo']){
+      for(const id of ['bolt','cairn','watch','rope','lamp','escort','notes','soundPost','wellTest','echo']){
         const snag=id==='rope'||id==='lamp';
         await p.evaluate(([id,tool])=>play(id,tool),[snag?'snag':id,id]);
         await tap(0);await shot(id);
+        if(id==='bolt')await tap(0,0,0,0,0);
+        if(id==='cairn')await tap(0,0,1);
         if(id==='watch')await tap(0,1);
         if(id==='rope')await tap(1,2,2,2,2,2,1);
         if(id==='lamp'){
@@ -64,7 +69,7 @@ const assert=require('node:assert/strict');
         }
         assert.equal(await p.locator('#forestScene').count(),0,id);
       }
-      console.log(width,'rescue, notes, post, well and chalk passed');
+      console.log(width,'bolt, cairns, rescue, notes, post, well and chalk passed');
     }
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
