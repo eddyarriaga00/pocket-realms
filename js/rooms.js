@@ -209,13 +209,22 @@ export function initRooms(api) {
   }
   function leave() { if (!inside) return; close(); dancing = false; inside = false; P.x = out.x; P.y = out.y; P.angle = Math.PI / 2; P.face = 'down'; P.swim = false; sfx('door'); recentre && recentre(); save(); }
   const rectD = (lx, ly, [x0, y0, x1, y1]) => Math.hypot(Math.max(x0 - lx, 0, lx - x1), Math.max(y0 - ly, 0, ly - y1));
-  function action() {
+  // Story errands still need the nearest fixture after its inspection is complete.
+  function nearbyFixture() {
     if (!inside) return null; const [lx, ly] = Lc(P.x, P.y);
     if(cur.house?.escape||cur.house?.choosing)return null;
     if (ly > RH - 1.1 && Math.abs(lx - RDOOR) < 1.2) return { k: 'Leave', sub: cur.chapter?'Outside':'Back to the street', room: 1 };
     let best = null, bd = 0.9; for (const p of cur.pieces) { if (!p[5].act) continue; const r = rectOf(p), d = rectD(lx, ly, p[5].wall ? [r[0], 0, r[2], 0.9] : r); if (d < bd) { bd = d; best = p[5].act; } }
     if (best) return { k: best.k, sub: best.sub, act: best };
     return null;
+  }
+  function action() {
+    const choice = nearbyFixture();
+    if (cur?.chapter !== 'keeperHome' || !choice?.act) return choice;
+    const f = P.stats.lostForest, act = choice.act;
+    if (act.find && f.roomNotes?.[act.find]) return null;
+    if (act.do === 'sit' && f.cottageRest?.[act.k]) return null;
+    return choice;
   }
   function use(a) {
     if (!inside || !a) return false; if (a.k === 'Leave' && a.room) { leave(); return true; } const act = a.act; if (!act) return false; const d = act.do, st = R();
@@ -224,7 +233,14 @@ export function initRooms(api) {
     if (d.startsWith('menu:')) { openMenu(d.slice(5)); return true; }
     if (d === 'guild') { guild(b); return true; }
     if (d === 'rank') { toast(rankLine(), 3000); sfx('ui'); return true; }
-    if (d === 'sit') { P.hp = Math.min(P.maxHp, P.hp + Math.round(P.maxHp * 0.12)); P.warm = Math.min(100, (P.warm || 0) + 20); sfx('rest'); float(P.x, P.y - 26, '♨ a breather · +12% HP', '#8fd3ff'); return true; }
+    if (d === 'sit') {
+      if (cur.chapter === 'keeperHome') {
+        if (action()?.act !== act) return false;
+        (P.stats.lostForest.cottageRest ||= {})[act.k] = true;
+      }
+      P.hp = Math.min(P.maxHp, P.hp + Math.round(P.maxHp * 0.12)); P.warm = Math.min(100, (P.warm || 0) + 20);
+      if (cur.chapter === 'keeperHome') save(true);
+      sfx('rest'); float(P.x, P.y - 26, '♨ a breather · +12% HP', '#8fd3ff'); return true; }
     if (d === 'read') { if (st.read === day()) { toast(`📖 "${TIPS[(Math.random() * TIPS.length) | 0]}"`, 3000); sfx('page'); return true; } st.read = day(); gainXP(15 + P.lvl * 2); skill && skill('mind', 18); toast(`📚 You lose an hour in the stacks. +${15 + P.lvl * 2} XP. "${TIPS[(Math.random() * TIPS.length) | 0]}"`, 3600); sfx('page'); save(); return true; }
     if (d === 'bed') { if (P.hp >= P.maxHp) { toast('Dr. Kuro: "You are fine. Go home."'); sfx('deny'); return true; } if ((P.inv.coin || 0) < 20) { toast('Full treatment is $20.'); sfx('deny'); return true; } P.inv.coin -= 20; P.hp = P.maxHp; P.warm = 100; sfx('rest'); float(P.x, P.y - 26, '✚ Fully treated', '#ff9ab8'); save(); return true; }
     if (d === 'wardrobe') { wardrobe(); return true; }
@@ -274,7 +290,7 @@ export function initRooms(api) {
   const st0 = () => R(); function view() { return inside ? { x: OX / T, y: OY / T, key, L: cur, say, dancing, title: b?.type==="relay" ? b.name.toUpperCase() : b && b.town && TOWN_SHOP[key] ? nameOf(b, key).toUpperCase() : '' } : null; }
   function household(){
     if(!inside||!cur.house)return [];
-    const primary=action();
+    const primary=nearbyFixture();
     if(primary?.room&&cur.house.family&&cur.house.alarm&&!cur.house.mem.thread&&!cur.house.mem.response)
       return houseActions(cur,...Lc(P.x,P.y));
     return primary?.room?[]:houseActions(cur,...Lc(P.x,P.y),primary?.act);
