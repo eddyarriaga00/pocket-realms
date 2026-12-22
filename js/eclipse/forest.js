@@ -540,7 +540,7 @@ export function firstNight(f,room){
     else instructions='Stand beside Elias at the split in the rug. Choose '+(!h.thread?'Talk.':h.thread===2?'Bind.':h.response&&!h.held?'Hold.':'Answer.');
   }
   if(!inside&&f.step===1&&m.measure&&h.thread)instructions='Go back through the cottage door to finish helping Elias.';
-  const tasks=rows.map(([text,done])=>'<li '+(done?'class="done"':'aria-current="step"')+'><span aria-hidden="true">'+(done?'✓':'◇')+'</span><div>'+text+
+  const tasks=rows.filter(([,done])=>!inside||!done).map(([text,done])=>'<li '+(done?'class="done"':'aria-current="step"')+'><span aria-hidden="true">'+(done?'✓':'◇')+'</span><div>'+text+
     (!done?'<small>'+instructions+'</small>':'')+'</div></li>').join('');
   const early=!cleared&&(m.snare||(f.dawn&&lit));
   const visit=!inside&&early&&!f.supperWalk&&(!h.practiced||!h.goodBowl)?
@@ -549,6 +549,6 @@ export function firstNight(f,room){
     'Ask Elias what’s cooking.','Find the orange peel beside his bottles.','Season the stew at the table.','Go to the table and give Elias the good bowl.'
   ][Math.min(3,Math.max(0,h.peel|0))]+'</p>':'';
   const lesson=inside&&!m.measure&&f.step<2&&!h.practiced?
-    '<p class="jentry">Optional · Read the field notes at the desk. Practice the signal at the window to the right of the fire.</p>':'';
+    '<p class="jentry">Optional · '+(f.roomNotes?.['keeperHome:study']?'':'Read the field notes at the desk. ')+'Practice the signal at the window to the right of the fire.</p>':'';
   return '<article class="jentry"><h3>Before daybreak</h3><ol class="nightRoute">'+tasks+'</ol></article>'+visit+supper+lesson;
 }
