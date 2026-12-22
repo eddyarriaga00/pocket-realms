@@ -1,3 +1,4 @@
+import {solarTime} from '../eclipse/calendar.js';
 import {gullRock} from './gull-rock.js';
 import {headland,deerPath,crag} from '../eclipse/ridge.js';
 import {roadside as buildRoadside} from './roadside.js';
@@ -551,12 +552,23 @@ export async function createR3D(G) {
     for(const set of [stones,ferns,reeds,shrooms,blooms,blooms2,plants,clover])release(set);
     stones=ferns=reeds=shrooms=blooms=blooms2=plants=clover=null;
   }
+  // Use the existing per-instance tint for both levels of detail.
+  const canopy=[new T.Color(),new T.Color(),new T.Color()];
+  const foliage={
+    Spring:['#f68baa','#ec88bc','#ffd2ea'],
+    Summer:['#498039','#66a54e','#a4cd63'],
+    Autumn:['#ab3121','#df6621','#ffc34f'],
+    Winter:['#584955','#887884','#ab9ea6']
+  };
+  let leafSeason;
   function makeNature() {
     kitIn = KIT.ready;
     const K = KIT.ready, LM = FL === 2 ? pal.oak : null, SN = new T.Color(pal.snow);
     // leaves are white; each kind is tinted from the floor's palette, one tree a shade lighter than the next
     const tint = (leaf, o = {}) => { const L = leaf.map(c => new T.Color(c)), B = new T.Color(o.bark || '#ffffff'), F = new T.Color(o.flower || '#ffffff'), Rk = new T.Color(o.rock || '#ffffff');
-      return (role, hs) => role === 'cherry' ? TC.copy(L[1]).lerp(L[2], .38 + hs*.62)
+      return (role, hs) => role === 'cherry' ? (FL===1&&leafSeason
+        ? TC.copy(canopy[0]).lerp(canopy[1],hs).lerp(canopy[2],hs*hs)
+        : TC.copy(L[1]).lerp(L[2], .38 + hs*.62))
         : role === 'leafN' || role === 'leafT' || role === 'leafP' ? (TC.copy(L[0]).lerp(L[1], 0.55 + hs * 0.45).lerp(L[2], hs * 0.18), o.snow ? TC.lerp(SN, 0.22 + hs * 0.18) : TC)
         : role === 'flowers' ? F : role === 'rocks' ? TC.copy(Rk).multiplyScalar(0.9 + hs * 0.2) : B; };
     const kitNat = (key, name, cap, tree, tint, options = {}) => {
@@ -3805,9 +3817,9 @@ export async function createR3D(G) {
     streetWind.y += (-Math.cos(angle)*speed - streetWind.y)*blend;
   }
   function rainTick(dt, t, put) {
-    const on = !frost.value && !G.indoor && FL !== 2; rainK += ((on ? (G.clock.intensity ?? (G.clock.rain ? 0.75 : 0)) : 0) - rainK) * Math.min(1, dt * 1.2);
+    const on = !G.indoor && FL !== 2; rainK += ((on ? (G.clock.intensity ?? (G.clock.rain ? 0.75 : 0)) : 0) - rainK) * Math.min(1, dt * 1.2);
     rainL.visible = !G.indoor && rainK > 0.02; splM.count = 0; if (!rainL.visible) return;
-    const fdx = tgt.x - camera.position.x, fdz = tgt.z - camera.position.z, fl = Math.hypot(fdx, fdz) || 1, cx = tgt.x + fdx / fl * 2.5, cz = tgt.z + fdz / fl * 2.5, top = Math.max(tgt.y, camera.position.y) + 2.5, live = Math.round(RN * Math.min(1, rainK + 0.1));
+    const fdx = tgt.x - camera.position.x, fdz = tgt.z - camera.position.z, fl = Math.hypot(fdx, fdz) || 1, cx = tgt.x + fdx / fl * 2.5, cz = tgt.z + fdz / fl * 2.5, top = Math.max(tgt.y, camera.position.y) + 2.5, live = Math.round(RN * (G.lightWeather ? .42 : 1) * Math.min(1, rainK + 0.1));
     const gust = 1 + .25 * Math.sin(t * 1.7);
     const wx2 = streetWind.x * gust, wz2 = streetWind.y * gust, len = .33 + .43*rainK, sp = 14 + 10*rainK;
     const nl = Math.hypot(wx2, wz2, sp), lx = wx2 / nl * len, ly = sp / nl * len, lz = wz2 / nl * len;
@@ -3831,7 +3843,9 @@ export async function createR3D(G) {
   // Petals belong to the street, independent of the moving camera and
   // the snow/ember pool. Recycle only at the edge of the local field.
   const petals = wx.slice(0,110).map(w => ({...w}));
-  const petalColors = ['#ff9cc8','#ff7eb6','#ffd6e8'].map(colOf);
+  const leafColors=['#d15c22','#ffac36','#a73b1c'].map(colOf);
+  const summerColors=['#91b963','#d1d579','#acdc8a'].map(colOf);
+  const blossomColors = ['#ff9cc8','#ff7eb6','#ffd6e8'].map(colOf);
   const wrapPetal = (value, focus) => value - 20*Math.floor((value-focus+10)/20);
   let blossomTime=0;
   function effects(dt, t, nightK) {
@@ -3847,17 +3861,18 @@ export async function createR3D(G) {
     for (const c of G.critters) { if (c.kind === 'fly') { if (nightK > 0.3) put(c.x / TS, gy(c.x, c.y) + 0.5 + c.h * 0.06, c.y / TS, colOf('#9ffff0'), 0.05 + c.glow * 0.08); } else if (c.kind === 'bfly') put(c.x / TS, gy(c.x, c.y) + 0.7 + Math.sin(t * 9 + c.t) * 0.15, c.y / TS, colOf(c.col), 0.1); else if (c.kind === 'bird') put(c.x / TS, gy(c.x, c.y) + 7 + c.h * 0.05, c.y / TS, colOf('#2a3148'), 0.22); }
     for (const s of G.impacts) put(s.x / TS, gy(s.x, s.y + 8) + 0.9, (s.y + 8) / TS, colOf('#ffffff'), (s.big ? 0.5 : 0.3) * (1.2 - s.life / s.max));
     // weather round the camera: snow on the frostfields and in a blizzard, rain, embers over Ashgrove
-    rainTick(dt, t, put); const cl = G.clock, tile = world.tileAt(P.x, P.y), mode = G.indoor ? '' : frost.value ? 'snow' : cl.blizzard ? 'bliz' : cl.rain ? '' : FL === 2 ? 'ember' : (FL === 1 && tile === SNOW) || (G.FEST && cityK < 0.3) ? 'snow' : ''; // the city's blossom outlasts the festival snow
+    rainTick(dt, t, put); const cl = G.clock, tile = world.tileAt(P.x, P.y), mode = G.indoor ? '' : cl.blizzard ? 'bliz' : cl.snow ? 'snow' : cl.rain ? '' : FL === 2 ? 'ember' : (FL === 1 && tile === SNOW) ? 'snow' : '';
     // Follow the rendered shower as it builds and clears, so a change of
     // forecast doesn't switch every petal on or off in the same frame.
     // Fade before the city boundary so the whole swarm never pops out
     // together when a car crosses into the countryside.
-    // A village cherry can shed alongside Frostfest flakes, but not in a
-    // blizzard or on the frozen highlands. Keep the same city particle budget.
-    const grove=!frost.value && cherryEnd>0 && cityK<=.3 && tile!==SNOW && !cl.blizzard;
+    // Cherry trees share the street particle budget across seasons.
+    const petalColors=cl.season==='Autumn'?leafColors:cl.season==='Summer'?summerColors:blossomColors;
+    const leafCount=G.lightWeather||G.gentle?36:cl.season==='Summer'?54:110;
+    const grove=frost.value<.08 && cherryEnd>0 && cityK<=.3 && tile!==SNOW && !cl.blizzard;
     const fringe = clamp((grove ? .3-cityK : cityK-.3) * 5);
-    pU.petalOpacity.value = fringe * fringe * (3 - 2 * fringe) * (1 - clamp(rainK / .36));
-    if (mode) { const cnt = frost.value ? Math.round((G.gentle?50:165)*frost.value) : mode === 'bliz' ? 320 : mode === 'rain' ? (cl.storm ? 320 : 300) : mode === 'ember' ? 70 : 140, c = colOf(mode === 'rain' ? '#bcd8f0' : mode === 'ember' ? '#ff9a4a' : '#ffffff');
+    pU.petalOpacity.value = (cl.season==='Winter'?0:1)*fringe * fringe * (3 - 2 * fringe) * (1 - clamp(rainK / .36));
+    if (mode) { const cnt=Math.round((G.lightWeather||G.gentle ? .38 : 1)*(mode==='bliz'?320:mode==='ember'?70:140)), c = colOf(mode === 'rain' ? '#bcd8f0' : mode === 'ember' ? '#ff9a4a' : '#ffffff');
       for (let i = 0; i < cnt; i++) { const w = wx[i]; w.y += (frost.value && G.gentle ? -.45 : mode === 'ember' ? 0.9 : mode === 'rain' ? -15 : mode === 'bliz' ? -3.5 : -1.3) * dt; w.x += (mode === 'bliz' ? -9 : Math.sin(t + w.p) * 0.4) * dt; if (w.y < 0) w.y += 14; if (w.y > 14) w.y -= 14; if (w.x < -17) w.x += 34;
         put(tgt.x + w.x, tgt.y - 2 + w.y, tgt.z + w.z, c, mode === 'rain' ? 0.045 : 0.07); } }
     if ((!mode || grove) && FL === 1 && pU.petalOpacity.value > 0 && !G.indoor) { // sakura petals drifting through the streets, tumbling as they fall
@@ -3875,7 +3890,7 @@ export async function createR3D(G) {
         }
         // Take one petal from every tree before the next pass. Dense
         // groves share the budget even when facing the last grid row.
-        let left=G.gentle?42:110;
+        let left=leafCount;
         for(let j=0;j<(G.gentle?3:8) && left>0;j++){
           for(let i=0;i<cherryEnd && left>0;i+=cherryStride){
             const fade=cherrySources[i+5];
@@ -3893,7 +3908,7 @@ export async function createR3D(G) {
             put(px,y,pz,petalColors[j%3],-scale*(.15+.06*Math.abs(Math.sin(swing))),swing*(j%2?1:-1));
           }
         }
-      }else for (let i=0;i<(G.gentle?42:110);i++) {
+      }else for (let i=0;i<leafCount;i++) {
         const w=petals[i], phase=b*(.85+.12*(i%6))+w.p;
         w.y-=(.42+.045*(i%7)-.24*gust*Math.sin(phase))*step;
         w.x+=(dx+.4*Math.sin(phase))*step;
@@ -4499,11 +4514,22 @@ export async function createR3D(G) {
     if (pendingSize) { pendingSize = false; resize(); }
     const now = performance.now(), raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now; frame++; infoLast = { calls: Math.round(infoLast.calls * 0.9 + R.info.render.calls * 0.1), triangles: Math.round(infoLast.triangles * 0.9 + R.info.render.triangles * 0.1) }; R.info.reset();
     // The third practice cut opens the optional winter. A paused errand
-    // keeps its snow. Leaving the chapter clears it in the very same frame.
+    // keeps its snow. Ground cover thaws separately from falling flakes.
     const winter=clearing.visible&&chapter?.campaign&&!chapter.away&&!chapter.done&&
       chapter.age===12&&chapter.step===5&&chapter.cuts>=3;
-    const depth=borough.visible && schoolWinter(chapter) ? .68 : borough.visible&&chapter?.seasons&&chapter.step===17&&!chapter.away&&!chapter.done ? .12 : winter ? Math.min(1,.34+.085*(chapter.winter?.index||0)):0;
-    frost.value=depth?frost.value+(depth-frost.value)*Math.min(1,dt*3):0;
+    const scriptedFrost=borough.visible && schoolWinter(chapter) ? .68 : borough.visible&&chapter?.seasons&&chapter.step===17&&!chapter.away&&!chapter.done ? .12 : winter ? Math.min(1,.34+.085*(chapter.winter?.index||0)):0;
+    const season=G.clock.season;
+    const depth=scriptedFrost||(FL===1&&season==='Winter'?(G.clock.blizzard?.83:G.clock.snow?.57:.26):0);
+    frost.value+=(depth-frost.value)*Math.min(1,dt*(depth?1.8:.72));
+    if(!depth&&frost.value<.001)frost.value=0;
+    // Tint existing foliage gradually, including after a load or a time skip.
+    const palette=foliage[season];
+    if(palette){
+      for(let i=0;i<3;i++)canopy[i].lerp(colOf(palette[i]),leafSeason?Math.min(1,dt*1.45):1);
+      leafSeason=season;
+    }
+    const tint=FL!==1?0xffffff:season==='Autumn'?0xffb46c:season==='Summer'?0xd5ffa5:0xffffff;
+    grassMat.color.lerp(colOf(tint),Math.min(1,dt*1.6));
     // keep the frame rate: drop the render resolution a step when frames run long, and bring it back when there is room
     // Bound each sample so a single loading hitch cannot force a quality change.
     const cr = !!(G.started && (G.cut || G.cine));
@@ -4809,11 +4835,12 @@ export async function createR3D(G) {
     NIGHT.value = nightK;
     // One shadow light serves both celestial bodies. Hide the disk while
     // the light crosses the sky, blending its colour and bounce in linear space.
-    const horizon = Math.min(cl.t - .04, .64 - cl.t), day = horizon > 0;
+    const solar=solarTime(cl.t,cl.lightSeason);
+    const horizon = Math.min(solar - .04, .64 - solar), day = horizon > 0;
     const daylight = T.MathUtils.smoothstep(horizon, -.014, .014);
     const disk = T.MathUtils.smoothstep(Math.abs(horizon), .014, .024);
     if (daylight > 0) {
-      const phase = Math.PI * clamp((cl.t - .04) / .6);
+      const phase = Math.PI * clamp((solar - .04) / .6);
       sunDir.set(Math.cos(phase)*.85, .3 + Math.sin(phase)*.85, .5).normalize();
       if (daylight < 1) sunDir.lerp(moonDir, 1-daylight).normalize();
     } else sunDir.copy(moonDir);
@@ -4872,6 +4899,13 @@ export async function createR3D(G) {
         cHor.lerp(colOf('#ffead0'),.4);
       }
     }
+    if(FL===1&&!crossingNight&&!G.storm&&!ind&&daylight>0){
+      const strength=daylight*(1-(cl.intensity||0));
+      if(season==='Autumn'){
+        sun.color.lerp(colOf('#ffa75f'),.32*strength);
+        cHor.lerp(colOf('#ffbf83'),.26*strength);
+      }else if(season==='Summer')cTop.lerp(colOf('#398ac9'),.26*strength);
+    }
     if(frost.value){
       cTop.lerp(colOf(day?'#7196c6':'#192745'),frost.value*.7);
       cHor.lerp(colOf(day?'#e4eef8':'#6b80aa'),frost.value*.79);
@@ -4892,6 +4926,11 @@ export async function createR3D(G) {
       scene.fog.color.set(chapter.step===2?0xbb91b5:chapter.step===1?0x655d9c:0x936d9d);
       scene.fog.near=6.2;
       scene.fog.far=44;
+    }
+    if(cl.mist&&!ind&&!cl.blizzard){
+      scene.fog.color.lerp(colOf(day?'#c2cfda':'#515475'),.46*cl.mist);
+      scene.fog.near*=1-.8*cl.mist;
+      scene.fog.far+=(Math.min(36,scene.fog.far)-scene.fog.far)*cl.mist;
     }
     if(frameChild&&frameChild.murk||G.storm){scene.fog.color.set(0x14152a);scene.fog.near=3.5;scene.fog.far=30;}
     if(frameChild&&frameChild.dawn){scene.fog.color.set(0x9a9ea8);scene.fog.near=2.5;scene.fog.far=25;}

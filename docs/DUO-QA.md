@@ -74,3 +74,11 @@ node tools/practical.cjs http://127.0.0.1:8175
 The placement check searches the chapter footprints for reachable doors and interaction points, then samples NPC routes against furniture. The browser runs check the live collision query, the climb and return, the seasonal bench, the exam cart and both reverse views of the south gate. Set SHOTS=1 for the cliff screenshots. The route search uses authored geometry and does not simulate every encounter or camera angle.
 
 On device, walk from the loom across to the spring. Follow the deer path to Gull Rock, then turn the camera toward the sea. In the ward, walk around the school bench and follow the footprints beyond the arch. Check that neither the pillars nor the trees obscure the traveler.
+
+## Calendar and weather checks
+
+Free roam starts in spring. Each season lasts seven game days, with a new day counted at 06:00. Winter sun rises later and sets earlier. Check the journal against the sky, especially when sleeping through a change of season. Longer days doubles a full cycle from six to twelve minutes. Lighter weather effects reduces particles while keeping gameplay effects.
+
+Story walks remember their own time. Check the rescue rain, winter tracks, spring thaw and College vigil separately from the free-roam calendar. On a phone, compare heavy precipitation with lighter effects in portrait and landscape and check that the journal times fit.
+
+Run `node tools/calendar.mjs` and `node tools/atlas-weather.mjs`. With the local game served, use `node tools/ride.cjs --calendar` to test settings and a saved story walk across a reload.

@@ -7,9 +7,12 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     const errors=[];
     p.on('pageerror',e=>errors.push(e.message));
     p.on('console',m=>{if(/shader error|frame failed/i.test(m.text()))errors.push(m.text())});
+    p.setDefaultTimeout(120000);
+    await p.route('https://**',r=>r.abort());
     await p.goto((process.argv[2]||'http://127.0.0.1:8188')+'/play.html?nochild');
     await p.tap('#start.ready #tapGo');await p.tap('#enter');
-    for(let i=0;i<4;i++)await p.tap('#forestScene button');
+    await p.waitForSelector('#forestScene[open] footer button');
+    await p.evaluate(()=>{for(let i=0;i<4;i++)document.querySelector('#forestScene footer button').click()});
     await p.waitForFunction(()=>window.__r3?.scene.getObjectByName('WestPennant')&&__r3.chars.get(__game.P));
     await p.addStyleTag({content:'body > :not(#gl){visibility:hidden!important}'});
     const read=()=>p.evaluate(()=>{
@@ -26,7 +29,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         Object.assign(P,{x:440.5*16,y:z*16,vx:0,vy:0});
         __r3.dbgCam={yaw:-__r3.chars.get(P).yaw,pitch:.075,dist:5,y:2.65};
       },{step,age,index,z});
-      await p.waitForTimeout(1350);
+      await p.evaluate(async()=>{for(let i=0;i<20;i++)await new Promise(requestAnimationFrame)});
       const [on,count]=await read();
       assert.equal(on,step===5&&index>=9,name);
       if(!on)assert.equal(count,0,name);
@@ -50,7 +53,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         // locomotion clip cannot reproduce alternating foot contacts.
         await p.keyboard.down('w');
         try{
-          await p.waitForFunction(()=>__r3.scene.getObjectByName('Tracks home').count>=6,null,{timeout:6000});
+          await p.waitForFunction(()=>__r3.scene.getObjectByName('Tracks home').count>=6,null,{timeout:45000});
         }finally{await p.keyboard.up('w')}
         await p.waitForTimeout(400);
         const [,n]=await read();

@@ -1,0 +1,59 @@
+// A civil day starts at 06:00 in Pocket Realms. Only the sky runs on solar
+// time. Clocks, shop schedules and the College tower keep civil time.
+export const seasons=['Spring','Summer','Autumn','Winter'];
+export const seasonOf=day=>seasons[Math.floor((day-1)/7)%4];
+const light={
+  Spring:[.025,.57],Summer:[.008,.64],Autumn:[.045,.535],Winter:[.075,.46],
+  Scene:[.04,.64]
+};
+export const sunrise=season=>(light[season]||light.Scene)[0];
+export const sunset=season=>(light[season]||light.Scene)[1];
+export const dark=(t,season)=>t<sunrise(season)||t>=sunset(season);
+export function solarTime(t,season){
+  const [rise,set]=light[season]||light.Scene;
+  if(t<rise)return t*.04/rise;
+  if(t<set)return .04+.6*(t-rise)/(set-rise);
+  return .64+.36*(t-set)/(1-set);
+}
+
+export function storySeason(f,beat){
+  if(beat){
+    if(beat.asElias)return 'Autumn';
+    return ({7:'Spring',8:'Winter',9:'Spring',10:'Summer',11:'Autumn'})[beat.age]||'Spring';
+  }
+  if(f.step===5&&f.cuts>=3)return 'Winter';
+  if(f.step<6)return 'Autumn';
+  if(f.step<10)return 'Spring';
+  if(f.step===13&&f.dawn&&f.seen?.safeRoad&&!f.seen.handle)return 'Winter';
+  if(f.step===14)return f.seen?.thaw?'Spring':f.seen?.brace?'Winter':'Summer';
+  if(f.step===15)return f.cuts>=2?'Autumn':'Spring';
+  if(f.step===16)return 'Winter';
+  return f.step===13?'Summer':'Spring';
+}
+
+// Keep the rescue, breach, fever vigil, exam and directed shots on cue.
+// Free walks use a local calendar so time here never spawns a free-roam raid.
+const walks=new Set([5,9,10,11,12,13,14,15,17,18,21]);
+export function storyTime(f,beat,start,delta,season,locked){
+  const key=beat?'child'+f.child.beat:f.step;
+  let sky=f.sky;
+  if(!sky||sky.key!==key||sky.season!==season||!Number.isFinite(sky.t)||sky.t<0||sky.t>=1||!Number.isSafeInteger(sky.days)||sky.days<0){
+    sky=f.sky={key,season,t:start,days:0};
+  }
+  const walk=!beat&&walks.has(f.step)&&!f.away;
+  if(!locked&&f.line==null&&!f.interlude){
+    if(walk){
+      sky.t+=delta;
+      if(sky.t>=1){sky.days+=Math.floor(sky.t);sky.t%=1}
+    }else if(beat&&!beat.asElias&&['walk','seq'].includes(beat.kind)){
+      // A late ride must still arrive before the lamp is lit.
+      sky.t=Math.min(start+(beat.age===7 ? .009 : .045),sky.t+delta*.12);
+    }
+  }
+  return sky;
+}
+
+export function civilTime(t){
+  const minutes=Math.floor(((t+.25)%1)*1440+1e-8)%1440;
+  return String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0');
+}

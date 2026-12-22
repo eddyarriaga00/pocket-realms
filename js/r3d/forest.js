@@ -119,7 +119,7 @@ function bootprints(terrain,frost){
   mesh.userData.tracks=(P,f,ch)=>{
     const x=P.x/16,z=P.y/16;
     const trail=f.edition===1&&f.seen?.snare==='track'&&(f.step===0||f.step===1&&!f.seen.measure);
-    mesh.visible=trail||frost.value>.46;
+    mesh.visible=trail||(f.step===5&&frost.value>.46);
     mesh.material.color.setHex(trail?0x241935:0x334364);
     const paired=mesh.visible&&f.winter?.index===10;
     const rig=paired&&ch?.bones['DEF-footL'];

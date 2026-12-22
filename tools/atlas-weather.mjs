@@ -13,7 +13,7 @@ for (let floor=1;floor<=5;floor++) for(let day=1;day<=30;day++) for(let slot=0;s
   if (f.kind==='Thunderstorm') assert.equal(floor,1);
   kinds.add(f.kind);
 }
-assert.equal(kinds.size,7);
+assert.equal(kinds.size,8);
 const track=new Footprints();
 for(let i=0;i<300;i++)track.record(1,i*2,5);
 assert.equal(track.points.length,180);
@@ -28,4 +28,4 @@ for(const [w,h] of [[390,844],[844,390],[320,568]]){
     assert.ok(Math.abs(y-v.y)*v.z<h/2);
   }
 }
-console.log('750 forecast windows, all seven conditions, trail limits, warp resets and route bounds passed.');
+console.log('750 forecast windows, all eight conditions, trail limits, warp resets and route bounds passed.');

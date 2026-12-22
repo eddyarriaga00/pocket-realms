@@ -33,7 +33,8 @@ import {cityWatch} from './watch.js';
 import {dashboard} from './dashboard.js';
 import {initRelay} from './relay.js';
 import { drawBlocks, Footprints, fitPath, drawWard, directions, streetLabels } from './atlas.js';
-import { front, frontAt, forecastHTML } from './forecast.js';
+import {civilTime,seasonOf,storySeason,storyTime,solarTime,dark,sunrise,sunset} from './eclipse/calendar.js';
+import { currentFront, frontAt, forecastHTML } from './forecast.js';
 import { initEcho, drawThoughts, echoReply } from './echo.js';
 import { travelMode, directMode, routeTolerance, etaSeconds, driveInput, advanceRoute, nextTurn } from './navigation.js';
 /* PocketRealms v0.4 "Ashgrove": Floor 1, Frostmere, and Floor 2, Ashgrove, joined by the Ascent Gate.
@@ -384,7 +385,7 @@ const SHARD_COLS = { oni: ['#b3362e', '#5a1512', '#e8dcc8', '#2a1a1a'], glassbac
 const QS = new URLSearchParams(location.search);
 
 /* ---------- state ---------- */
-const DAY = 360; // seconds per full day
+const dayLength=()=>SET.longDays?720:360; // seconds per full day
 const P = {
   x: world.spawn.x, y: world.spawn.y + 22, face: 'down', angle: Math.PI / 2, walk: 0, moving: false,
   hp: 100, maxHp: 100, food: 90, warm: 100, charge: 0, atkT: 0, atkCd: 0, buf: 0, combo: 0, comboT: 0, dashT: 0, dashCd: 0, dashA: 0, dashBuf: 0, artBuf: null, artBufT: 0, sprintK: 0, vx: 0, vy: 0, lungeT: 0, lvx: 0, lvy: 0,
@@ -1452,7 +1453,7 @@ function siteTick(dt) {
 function duskTick(dt) {
   if (!started || paused || !onForestPath() || G3.indoor || FLOOR !== 1) return;
   siteTick(dt);
-  const h = clock.t, k = h > 0.56 ? Math.min(1, (h - 0.56) / 0.08) : h < 0.22 ? 1 : 0; if (!k || clock.rain) return;
+  const h = solarTime(clock.t,clock.lightSeason), k = h > 0.56 ? Math.min(1, (h - 0.56) / 0.08) : h < 0.22 ? 1 : 0; if (!k || clock.rain || clock.snow || clock.blizzard) return;
   duskT -= dt; if (duskT <= 0) { duskT = (0.16 + Math.random() * 0.75) / (0.35 + k * 0.65); sfx('cricketFar'); }
   if (h > 0.7 || h < 0.2) { owlT -= dt; if (owlT <= 0) { owlT = 26 + Math.random() * 40; sfx('owl'); } }
 }
@@ -2410,11 +2411,13 @@ function updateSurvival(dt) {
   if ((indoorT -= dt) <= 0) { indoorT = 0.4; const was = indoor; indoor = checkIndoor(); if (indoor && !was) { float(P.x, P.y - 34, 'Home', '#ffd9a0', true); sfx('ui'); P.stats.homes = (P.stats.homes || 0) + 1; } }
   const tile = world.tileAt(P.x, P.y), cold = tile === SNOW && FLOOR === 1, fire = nearFire(P.x, P.y);
   const trait=P.stats.fieldNotes?.trait;
-  P.food = Math.max(0, P.food - dt * (trait==='light' ? .18 : .24));
+  const exposure=360/dayLength();
+  P.food = Math.max(0, P.food - dt * exposure * (trait==='light' ? .18 : .24));
   let dw;
   if (fire) dw = 7;
   else if (clock.night) dw = FLOOR === 2 ? -0.45 : (cold ? -1.5 : -0.85) * (clock.blizzard ? 1.5 : 1);
   else dw = cold ? -0.6 : 1.4;
+  if(dw<0)dw*=exposure;
   if (dw < 0 && trait==='hardy') dw *= .75;
   if (dw < 0 && P.cloak) dw *= 0.5;
   if (dw < 0 && clock.rain && !indoor) dw *= KON.own().umbrella ? 0.7 : 1.15; // rain soaks you through, unless you have an umbrella
@@ -2572,7 +2575,7 @@ function enterFloor(f) {
   remains.length=0; pickupFX.length=0;
   enemies = []; orbs = []; teles = []; waves = []; flames = []; decals = []; critters = []; parts = []; shards = []; rings = []; ribbons = []; bolts = []; slashes = []; texts = [];
   if (boss) { boss = null; $('#bossbar').classList.remove('on'); document.body.classList.remove('boss'); }
-  clock.front = null; clock.intensity = 0; clock.hollowAt = 0; clock.blizzard = false; clock.rain = false; clock.storm = false; clock.fog = false; raid = null; revive = null;
+  clock.front = null; clock.snow=false; clock.mist=0; clock.intensity = 0; clock.hollowAt = 0; clock.blizzard = false; clock.rain = false; clock.storm = false; clock.fog = false; raid = null; revive = null;
   const g = world.objects.find(o => o.type === 'gate'); P.x = g.x; P.y = g.y + 16; P.face = 'down'; P.angle = Math.PI / 2; P.target = null; P.trail = [];
   bots.forEach((b, i) => { const a = i / bots.length * Math.PI * 2; b.x = world.spawn.x + Math.cos(a) * 60; b.y = world.spawn.y + 14 + Math.sin(a) * 40; b.home = { x: b.x, y: b.y }; b.tx = b.x; b.ty = b.y; b.trail = []; b.fx = undefined; });
   cam.x = P.x; cam.y = P.y; qtCache = null; spawnT = 2;
@@ -3109,7 +3112,8 @@ function use(a0) {
     if (enemies.some(e => dist(e, P) < 110)) { toast('Not safe to sleep: foes are close.'); sfx('deny'); return; }
     if (sleeping) return; sleeping = true; $('#sleepfx').classList.add('on'); sfx('ui'); // the screen goes dark, then it is morning
     setTimeout(() => { sleeping = false; $('#sleepfx').classList.remove('on'); if (P.dead || boss) return;
-      enemies = []; if (clock.t > 0.5) updateClock((1 - clock.t) * DAY + 0.001); clock.t = 0.025; clock.night = false;
+      enemies = []; if(clock.t>=sunrise(clock.lightSeason))updateClock((1-clock.t)*dayLength()+.001);
+      clock.t=sunrise(seasonOf(clock.day))+.01; clock.night=false;updateClock(0);
       P.hp = P.maxHp; P.warm = 100; P.rested = 150; LIFE.slept(); const cosy = Math.min(6, new Set(walls.filter(w => !w.gone && DECOR.has(w.piece) && Math.hypot(w.x - a.hb.x, w.y - a.hb.y) < 90).map(w => w.piece)).size); // each different decoration near the bed makes the rest go further
       P.stats.restXP = 60 + P.lvl * 20 + cosy * 20; sfx('quest'); music('day'); banner('DAY ' + clock.day, 'GOOD MORNING', cosy ? `Fully healed · well rested · cosy home ×${cosy}: more bonus XP` : 'Fully healed · well rested: +50% XP for a while', 'level', 2600); save(); }, 900);
     return;
@@ -5487,6 +5491,9 @@ const MENU = {
       <div class="sec">Sound</div>${tg('sound', !isMuted(), 'Sound', 'Everything on or off')}${sl('sfx', 'Effects', 'Hits, steps, spells')}${sl('music', 'Music', 'Background score')}
       ${tg('storyScore',SET.storyScore,'Eclipse orchestra','Follow the story with strings, harp, flute and horn')}
       ${ch('soundtrack','Other music','Plays outside scored scenes',[[1,'Coastline'],[0,'Classic']])}
+      <div class="sec">Time and weather</div>
+      ${tg('longDays',SET.longDays,'Longer days','Twelve minutes per day instead of six. Key story scenes keep their light.')}
+      ${tg('lightWeather',SET.lightWeather,'Lighter weather effects','Fewer raindrops, snowflakes and leaves. Also enabled by Battery saver or Reduce motion.')}
       <div class="sec">Display</div>${tg('saver', !!SET.saver, 'Battery saver', 'Limit play to 30 FPS and reduce shadows and effects')}${tg('shake', SET.shake, 'Screen shake', 'Turn down if it makes you dizzy')}${tg('jpop', SET.jpop !== false, 'Story messages pop up', 'Messages open by themselves when a new chapter begins')}${tg('calm', SET.calm, 'Gentle flashes', 'Softer white and red screen flashes')}
       ${r3 ? ch('view', 'View distance', 'How far out trees, grass and folk are drawn. Nearer runs faster on older phones', [[32, 'Near'], [46, 'Normal'], [64, 'Far']]) : ''}
       <div class="setting"><div><b>Interface size</b><small>Scales the HUD and the buttons</small></div><div class="titles" style="margin:0">${[85, 100, 115, 130].map(v => `<button class="chip ${(SET.ui || 100) === v ? 'on' : ''}" data-ui="${v}">${v}%</button>`).join('')}</div></div>
@@ -5898,19 +5905,17 @@ function updateBots(dt) {
 let duskWarned = false;
 function updateFront(dt) {
   const prev = clock.front, slot = frontAt(clock.t);
-  const story = P.stats.lostForest;
-  const crossing=!!(childActive()&&childBeat()?.asElias&&!childBeat().graves);
-  const forestRain = !!(story?.dawn && story.step <= 2 && onForestPath());
-  if (!prev || prev.day !== clock.day || prev.floor !== FLOOR || prev.slot !== slot || !!prev.forestRain !== forestRain || !!prev.crossing !== crossing) {
-    const next = clock.front = front(clock.day, FLOOR, slot);
-    if (forestRain) Object.assign(next, { forestRain, kind: 'Rain', rain: .76, wind: 2.3 });
-    if(crossing)Object.assign(next,{crossing,kind:'Mist',rain:0,wind:.55});
+  const season=clock.season||seasonOf(clock.day);
+  const scene=clock.sceneWeather, day=clock.weatherDay||clock.day;
+  if(!prev||prev.day!==day||prev.floor!==FLOOR||prev.slot!==slot||prev.season!==season||prev.scene!==scene){
+    const next=clock.front=currentFront(day,FLOOR,slot,season,scene);
+    clock.snow=next.kind==='Snow';
     clock.fog = next.kind === 'Mist';
     clock.rain = next.rain > 0;
     clock.storm = next.kind === 'Thunderstorm';
     clock.blizzard = next.kind === 'Blizzard';
-    if (!forestRain && !prev?.forestRain && prev && prev.floor === FLOOR && prev.kind !== next.kind) {
-      const line = ({Mist:'Mist settles in. Creatures notice you later.', Thunderstorm:'Thunderstorm approaching. Watch for purple rings outside the ward.',
+    if (!scene && !prev?.scene && prev && prev.floor === FLOOR && prev.kind !== next.kind) {
+      const line = ({Snow:'Snow is falling.',Mist:'Mist settles in. Creatures notice you later.', Thunderstorm:'Thunderstorm approaching. Watch for purple rings outside the ward.',
         Rain:'Steady rain. Crops grow faster and fish bite sooner.', Showers:'Showers rolling in. Good time to fish.',
         Clear:'The sky clears.', Breezy:'A fresh breeze picks up.', Blizzard:'Blizzard rolling in. Find warmth.'})[next.kind];
       if(!childActive())chat('', line, 'sys');
@@ -5919,6 +5924,7 @@ function updateFront(dt) {
   }
   const f = clock.front, k = Math.min(1, dt * .65);
   clock.intensity = (clock.intensity || 0) + (f.rain - (clock.intensity || 0)) * k;
+  clock.mist=(clock.mist||0)+((clock.fog?1:0)-(clock.mist||0))*k;
   clock.wind = (clock.wind || 0) + (f.wind - (clock.wind || 0)) * k;
 }
 function updateClock(dt) {
@@ -5926,23 +5932,36 @@ function updateClock(dt) {
     const f=P.stats.lostForest;
     f.beforeHour??=clock.t;
     const escaping=f.edition===1&&f.step===2&&!f.seen?.farewell;
-    clock.t=STUDIO ? STUDIO.hour??.5 : childActive() ? (childBeat()?.hour??.5) : escaping || (f.dawn && f.step < 2) ? .69 : chapterHours[f.step];
-    clock.night=clock.t>.64||clock.t<.02;
+    const beat=childActive()?childBeat():null;
+    const rain=f.dawn&&f.step<=2;
+    const start=beat?.hour??((escaping||(rain&&f.step<2)) ? .69 : chapterHours[f.step]??.5);
+    const season=clock.season=storySeason(f,beat);
+    const sky=storyTime(f,beat,start,dt/dayLength(),season,!!STUDIO);
+    clock.t=STUDIO?(STUDIO.hour??.5):sky.t;
+    clock.weatherDay=clock.day+sky.days+f.step;
+    clock.sceneWeather=beat?.asElias?(beat.graves?'Rain':'Mist'):rain?'Rain':
+      season==='Winter'&&(beat||f.step===16||f.step===5||f.step===14)?'Snow':
+      beat||f.step<=4?'Clear':'Walk';
+    clock.lightSeason=beat||f.step<=4||STUDIO?'Scene':season;
+    clock.night=dark(clock.t,clock.lightSeason);
     updateFront(dt);updateScore();
     return;
   }
-  clock.t += dt / DAY;
+  clock.sceneWeather=null;
+  clock.weatherDay=0;
+  clock.t += dt / dayLength();
   if (clock.t >= 1) {
     clock.t -= 1; clock.day++; duskWarned = false; clock.raidRoll = false; if (clock.hollowAt && !boss) { clock.hollowAt = 0; if(markOf()?.bell)setMark(null); chat('', 'The Hollow sank back at dawn.', 'sys'); }
     if (!P.dead) { P.stats.nights++; localEvent('nights'); gainXP(20); checkQuest(); checkFeats(); }
-    toast(`Dawn. Day ${clock.day}.`); chat('', `Day ${clock.day} begins.`, 'sys');
+    toast(`${seasonOf(clock.day)} · Day ${clock.day}`); chat('', `Day ${clock.day} begins.`, 'sys');
   }
+  clock.lightSeason=clock.season=seasonOf(clock.day);
   if (!clock.raidRoll && clock.t > 0.36) { clock.raidRoll = true; if ((() => { const q = storyNow(); return q && (q.id === 's9' || q.raid) && nq().on[q.id]; })() ? true : clock.day >= 2 && Math.random() < 0.4) startRaid(); }
-  if (!duskWarned && clock.t > 0.56) {
+  if (!duskWarned && clock.t > sunset(clock.season)-.08 && clock.t < sunset(clock.season)) {
     duskWarned = true; sfx('slamWarn');
     toast(clock.day % 3 === 0 ? 'Dusk. Something huge stirs in the north tonight...' : 'Dusk is coming. Feed your fire.', 3000);
   }
-  const night = clock.t > 0.64 || clock.t < 0.02;
+  const night=dark(clock.t,clock.season);
   if (night && !clock.night) {
     chat('', 'Night falls.', 'sys'); setTimeout(() => botSay(pick(bots), pick(FLOOR === 2 ? LINES.dusk2 : LINES.dusk)), 1500);
     if (clock.day % 3 === 0 && !boss) clock.hollowAt = time + 45;
@@ -6266,13 +6285,13 @@ function checkRegion(dt) {
 }
 
 /* ---------- morning fog: soft banks that drift across the floor from dawn until mid-morning, thinner right around you ---------- */
-function fogK() { if (!clock.fog) return 0; const t = clock.t; return clamp(t / 0.03, 0, 1) * clamp((1/6 - t) / 0.04, 0, 1); }
+function fogK() { return clock.mist||0; }
 
 /* ---------- light, shadow, water, life ---------- */
 const AMB = [[0, [50, 62, 128]], [0.025, [92, 86, 150]], [0.06, [255, 176, 160]], [0.11, [255, 236, 220]], [0.18, [255, 255, 255]],
   [0.44, [255, 255, 255]], [0.52, [255, 234, 194]], [0.58, [255, 184, 126]], [0.625, [210, 120, 122]], [0.66, [96, 82, 150]], [0.69, [50, 62, 128]], [1, [50, 62, 128]]];
 function ambient() {
-  const t = clock.t; let k = 1; while (k < AMB.length - 1 && AMB[k][0] < t) k++;
+  const t=solarTime(clock.t,clock.lightSeason); let k = 1; while (k < AMB.length - 1 && AMB[k][0] < t) k++;
   const [t0, a] = AMB[k - 1], [t1, b] = AMB[k], u = clamp((t - t0) / (t1 - t0 || 1), 0, 1);
   let c = a.map((v, i) => v + (b[i] - v) * u);
   if (clock.intensity > .001) { const clear = c; const g = (c[0] + c[1] + c[2]) / 3; c = [c[0] * 0.55 + g * 0.36, c[1] * 0.55 + g * 0.4, c[2] * 0.55 + g * 0.46]; if (clock.storm) c = [c[0] * 0.72, c[1] * 0.72, c[2] * 0.8]; c = clear.map((v,i)=>v+(c[i]-v)*clock.intensity); }
@@ -6464,9 +6483,9 @@ function meetButton(id) {
 }
 const J_PAGES = {
   story() {
-    if(onForestPath())return forestJournal();
+    if(onForestPath())return weatherNote()+forestJournal();
     const now = storyNow(), done = STORY.filter(q => nq().done[q.id]);
-    let h = '';
+    let h = weatherNote();
     if (now) { const g = giverOf(now), on = nq().on[now.id], p = on ? nqProg(now) : 0, ok = on && p >= now.n;
       h += `<article class="jnow ${jNew === now.id ? 'fresh' : ''}"><small>${P.stats.lostForest?.college&&now.ch<=7?'Aetheris · First term':ACT_NAMES[Math.ceil(now.ch / 10)]}</small><h3>${assignmentLabel(now)}<br><em>${now.title}</em></h3>
         ${on ? `<p class="jq">“${jesc(now.offer)}”</p><p class="jby">— ${g.name}</p><div class="jtask ${ok ? 'ok' : ''}"><i>${ok ? '✓' : '○'}</i><div><b>${ok ? 'Return to ' + g.name : requestHint(now)}</b><div class="jbar"><u style="width:${pct(p, now.n)}"></u></div></div><em>${p}/${now.n}</em></div><button class="jbtn" data-jtrack="${now.id}">${P.stats.trackedQuest === now.id ? '➤ Arrow is following this' : '➤ Follow with the arrow'}</button>`
@@ -6489,12 +6508,13 @@ const J_PAGES = {
   tasks() {
     if(onForestPath()){
       const f=P.stats.lostForest;
+      const skyLabel=weatherNote();
       if(childActive()){ /* the childhood chapters list their own steps, not the errands of the year you turn twelve */
         const n=f.child.beat,cb=CHILD[n]||{},lo=n<CH2_AT?0:n<CH3_AT?CH2_AT:CH3_AT,done=CHILD.slice(lo,n).filter(x=>x.title&&x.kind!=='card');
         const li=(t,d,h)=>'<li '+(d?'class="done"':'aria-current="step"')+'><span aria-hidden="true">'+(d?'✓':'◇')+'</span><div>'+t+(h?'<small>'+h+'</small>':'')+'</div></li>';
-        return '<article class="jentry"><h3>'+(n<CH2_AT?'Why we leave a light':n<CH3_AT?'The night you arrived':'The house on stilts')+'</h3><ol class="nightRoute">'+done.map(x=>li(x.title,1)).join('')+(cb.title&&cb.kind!=='card'?li(cb.title,0,childGoal(f)?.hint||''):'')+'</ol>'+(f.child.intro?'<button class="jbtn small" data-chronicle>Read the chronicle again</button>':'')+'</article>';
+        return skyLabel+'<article class="jentry"><h3>'+(n<CH2_AT?'Why we leave a light':n<CH3_AT?'The night you arrived':'The house on stilts')+'</h3><ol class="nightRoute">'+done.map(x=>li(x.title,1)).join('')+(cb.title&&cb.kind!=='card'?li(cb.title,0,childGoal(f)?.hint||''):'')+'</ol>'+(f.child.intro?'<button class="jbtn small" data-chronicle>Read the chronicle again</button>':'')+'</article>';
       }
-      return f.edition===1&&f.step<=2?firstNight(f,ROOM.chapter)+keeperNotes(f):forestJournal();
+      return skyLabel+(f.edition===1&&f.step<=2?firstNight(f,ROOM.chapter)+keeperNotes(f):forestJournal());
     }
     const row = (ic, title, sub, p, n, extra = '', cls = '') => `<div class="jtask ${p >= n ? 'ok' : ''} ${cls}"><i>${p >= n ? '✓' : ic}</i><div><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}${n > 1 || p >= n ? `<div class="jbar"><u style="width:${pct(p, n)}"></u></div>` : ''}</div><em>${n > 1 ? p + '/' + n : ''}</em>${extra}</div>`;
     const tr = id => `<button class="jpin ${P.stats.trackedQuest === id ? 'on' : ''}" data-jtrack="${id}" aria-label="Follow with the arrow">➤</button>`;
@@ -6814,9 +6834,9 @@ function hud(dt) {
     const home=ROOM.chapter==='keeperHome'||ROOM.chapter==='washHome'?ROOM.view():null;
     const fire=home?1/(1+.085*((P.x/T-home.x-7)**2+(P.y/T-home.y-.89)**2)):0;
     const inside = indoor||home ? 0.12 : 1; ambience(Math.min(1, wet / 9 + (clock.intensity || 0) * .48) * inside, (FLOOR === 2 ? 0.25 : 0.24 + (clock.wind || 1)*.14 + (clock.blizzard ? 0.55 : 0) + (clock.night ? 0.1 : 0)) * inside,fire); }
-  const hrs = Math.floor(((clock.t + 0.25) % 1) * 24), toNight = (0.64 - clock.t) * DAY;
+  const remaining=sunset(clock.lightSeason)-clock.t, toNight=remaining*dayLength();
   const zone = warded() && !RMPG.on ? '<strong style="color:#6bffca">◆ SAFE</strong>' : 'F' + FLOOR;
-  $('#clock').innerHTML = onForestPath()?(childActive()&&childBeat()?.asElias?'':(inWard(P.stats.lostForest)?'Aozora':'Lost Forest')+' · ')+(childActive()?(childBeat()?.asElias?'Seven years earlier':'Age '+(childBeat()?.age||7)):'Age '+P.stats.lostForest.age):clock.t > 0.5 && clock.t < 0.64 ? `<b class="warn">☾ Night in ${Math.ceil(toNight)}s</b><span>${zone}</span>` : `<b>${gameTime()}</b><span>${clock.night ? '☾' : '☀'} Day ${clock.day}</span><span>${zone}</span>`;
+  $('#clock').innerHTML = onForestPath()?(childActive()&&childBeat()?.asElias?'':(inWard(P.stats.lostForest)?'Aozora':'Lost Forest')+' · ')+(childActive()?(childBeat()?.asElias?'Seven years earlier':'Age '+(childBeat()?.age||7)):'Age '+P.stats.lostForest.age):remaining>0&&remaining<.14 ? `<b class="warn">☾ Night in ${Math.ceil(toNight)}s</b><span>${zone}</span>` : `<b>${gameTime()}</b><span>${clock.night ? '☾' : '☀'} Day ${clock.day}</span><span>${zone}</span>`;
   $('#lvl').textContent = P.lvl; $('#pname').textContent = P.name || 'You'; $('#pcash').textContent = cash(P.inv.coin || 0);
   { const pm = (name, who, col, hp, star) => `<div class="pm ${star ? 'in' : ''}" data-who="${who}" style="--c:${col}"><b>${star ? '★ ' : ''}${name}</b><div><i style="width:${(hp * 100).toFixed(0)}%;background:${hp > 0.5 ? '#5fe0c8' : hp > 0.25 ? '#8fd3ff' : '#ff6a8a'}"></i></div></div>`;
     const rows = [...[...peerParty].map(id => net.peers.get(id)).filter(Boolean).map(p => pm(p.name || 'Wanderer', p.id, '#3ddc84', p.maxHp ? p.hp / p.maxHp : 1, true)),
@@ -6864,7 +6884,14 @@ function useLabel(a) {
   }
   if(a.forest&&a.k==='Rest')return ['Rest','Age 15 · Eclipse','moon'];
   const l = ((a.act || a.room || a.tc || a.rescue) && ROOM_LABEL[a.k]) || USE_LABEL[a.k] || [a.k, '', 'hand']; if (a.sub) return [l[0], a.sub, l[2]]; if (a.k === 'Pet') return [l[0], a.an.name, l[2]]; if (a.k === 'Drive') return [l[0], CAR_NAME[a.cr.model] || 'Car', l[2]]; if (a.k === 'Exit') return [P.car.bike || P.car.boat ? 'Get off' : l[0], CAR_NAME[P.car.model] || 'Car', l[2]]; return a.k === 'Talk' && a.np ? [l[0], a.np.name, l[2]] : a.k === 'Rest' ? [l[0], `Hotel · ${cash(4 + FLOOR * 2)}`, l[2]] : l; }
-function gameTime() { const h = ((clock.t + 0.25) % 1) * 24; return String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.floor((h % 1) * 60)).padStart(2, '0'); }
+function gameTime(){return civilTime(clock.t)}
+function weatherNote(){
+  const light=clock.lightSeason;
+  const date=onForestPath()?'':' · Day '+((clock.day-1)%7+1)+' of 7';
+  return '<article class="jentry"><h3>'+(clock.season||seasonOf(clock.day))+date+' · '+gameTime()+
+    ' · '+(clock.front?.kind||'Clear')+'</h3><p>Sunrise '+civilTime(sunrise(light))+
+    ' · Sunset '+civilTime(sunset(light))+'</p></article>';
+}
 
 /* ---------- the social layer (js/social.js): friends, messages, crews, mail ---------- */
 const SOC = initSocial({ P, $, esc: t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), sfx, toast, chat, give, banner, save, cash, phoneBadge: (k, on) => phoneBadge(k, on),
@@ -7545,8 +7572,8 @@ function phoneBadge(k, on) { // a dot on an app (and on the phone button) when s
 function renderPhone() {
   if (!$('#phone')) return; const t = gameTime();
   if (!clock.front) updateFront(0); $('#phClock').textContent = t;
-  const w = clock.blizzard ? ['❄', 'Blizzard'] : clock.storm && clock.rain ? ['⚡', 'Thunderstorm'] : clock.rain ? ['☂', clock.front?.kind || 'Rain'] : clock.fog ? ['≋', 'Fog'] : clock.front?.kind === 'Breezy' ? ['↝','Breezy'] : clock.night ? ['☾', 'Clear night'] : ['☀', 'Sunny'];
-  $('#phWid').innerHTML = `<b class="wt">${t}</b><span class="wd">Day ${clock.day} · ${esc(FLOORS[FLOOR].name)}</span>${forecastHTML(clock.day,FLOOR,clock.t)}<div class="wr"><span>${w[0]} ${w[1]}</span><span>${cash(P.inv.coin || 0)}${MONEY.bank ? ` · 🏦 ${cash(MONEY.bank)}` : ''}</span><span>Lv ${P.lvl}</span><button class="lobbyJump" data-go="${DASH.auto()?'ride':'lobby'}">${DASH.auto()?'Controls':'Public Chat'} ›</button></div>${(() => { const q = QUESTS[P.quest], tx = q ? String(q.text).replace(/<[^>]*>/g, '') : 'Free roam'; return `<button type="button" class="wq" data-go="quest"><small>${q ? 'Now' : 'Quests'}</small><b>${tx}</b><i>›</i></button>`; })()}`;
+  const w = clock.blizzard ? ['❄', 'Blizzard'] : clock.snow ? ['❄','Snow'] : clock.storm && clock.rain ? ['⚡', 'Thunderstorm'] : clock.rain ? ['☂', clock.front?.kind || 'Rain'] : clock.fog ? ['≋', 'Fog'] : clock.front?.kind === 'Breezy' ? ['↝','Breezy'] : clock.night ? ['☾', 'Clear night'] : ['☀', 'Sunny'];
+  $('#phWid').innerHTML = `<b class="wt">${t}</b><span class="wd">${clock.season||seasonOf(clock.day)} · Day ${clock.day} · ${esc(FLOORS[FLOOR].name)}</span>${forecastHTML(clock.day,FLOOR,clock.t,clock.front)}<div class="wr"><span>${w[0]} ${w[1]}</span><span>${cash(P.inv.coin || 0)}${MONEY.bank ? ` · 🏦 ${cash(MONEY.bank)}` : ''}</span><span>Lv ${P.lvl}</span><button class="lobbyJump" data-go="${DASH.auto()?'ride':'lobby'}">${DASH.auto()?'Controls':'Public Chat'} ›</button></div>${(() => { const q = QUESTS[P.quest], tx = q ? String(q.text).replace(/<[^>]*>/g, '') : 'Free roam'; return `<button type="button" class="wq" data-go="quest"><small>${q ? 'Now' : 'Quests'}</small><b>${tx}</b><i>›</i></button>`; })()}`;
   const hp = clamp(P.hp / P.maxHp, 0, 1); $('#phone .bat u').style.width = (hp * 100).toFixed(0) + '%'; $('#phone .bat').classList.toggle('low', hp < 0.25);
   const snd = $('#phone [data-app="snd"]'); snd.querySelector('i').innerHTML = svgI(isMuted() ? 'mute' : 'snd') + '<em class="badge"></em>'; snd.querySelector('span').textContent = isMuted() ? 'Muted' : 'Sound'; snd.setAttribute('aria-pressed', !isMuted());
   $('#phone [data-app="build"]').classList.toggle('on', buildOn);
@@ -8028,7 +8055,7 @@ function toggleMap(open) {
       sfx('ui');return;
     }
     MAP.pins=null; MAP.vis=null;
-    $('#mapFloor').textContent = mobility() + ' · F' + FLOOR + ' · DAY ' + clock.day + ' · ' + (clock.front?.kind || 'Clear');
+    $('#mapFloor').textContent = mobility() + ' · F' + FLOOR + ' · '+clock.season+' · DAY ' + clock.day + ' · ' + (clock.front?.kind || 'Clear');
     $('#mapName').textContent = FLOORS[FLOOR].name;
     MAP.view.x = P.x / T; MAP.view.y = P.y / T; MAP.view.z = 7;
     if (MAP.cat==='coast') {
@@ -8255,7 +8282,7 @@ function load() {
         for (let i=0;i<list.length;i++) list[i]=Math.floor(list[i]/11)*16+list[i]%11;
     }
     P.stats.coastAtlas = true;
-    clock.t = s.t; clock.day = s.day;
+    clock.t = s.t; clock.day = s.day; clock.lightSeason=clock.season=seasonOf(clock.day);clock.night=dark(clock.t,clock.season);
     P.floors = s.floors || { 1: { fires: s.fires, walls: s.walls, bed: s.bed, grave: s.grave } };
     if (s.wv !== 3) { P.floors = {}; P.x = world.spawn.x; P.y = world.spawn.y + 48; if (P.stats.disc) P.stats.disc = {}; } // the island was redrawn round the city (v0.33): old camps and positions no longer fit, so start on the plaza with everything you carry
     restoreFloor(P.floors[FLOOR]);
@@ -9183,7 +9210,7 @@ function showForest(){
       if(f.campaign){
         f.college=true;
         if(f.beforeHour!=null){
-          clock.t=f.beforeHour;clock.night=clock.t>.64||clock.t<.02;
+          clock.t=f.beforeHour;clock.night=dark(clock.t,seasonOf(clock.day));
           delete f.beforeHour;
         }
         jlog('Aetheris · Full scholarship. Entrance exam '+f.score+'/100. Amelia gets the whole desk back.');
@@ -9448,7 +9475,7 @@ const G3 = {
   get streetPaused(){return paused || traveling || !started || P.dead;},
   get footBeat(){return WATCH.officers;},
   get trafficStop(){return !!WATCH.stop;},
-  get gentle(){return SET.calm || SET.reduceMotion;}, get hitStop(){return hitStop;},
+  get lightWeather(){return SET.lightWeather||SET.saver||SET.reduceMotion;}, get gentle(){return SET.calm || SET.reduceMotion;}, get hitStop(){return hitStop;},
   get quillFlight(){return quillFlight?.floor===FLOOR&&time-quillFlight.at<.85?quillFlight:null;},
   streetHorn:model=>sfx(model==='taxi'?'honk1':'honk0'),
   interrupted, redLight, route: () => (MAP.guide ? { mark: MAP.guide, pts: MAP.route } : null), P, bots, fires, walls, clock, input, net, KIND, ambient, gateOpen, cacheOpen, FEST, shake: () => shakeNow, padLook: () => padLook, moveRaw: () => { const [kx, ky] = readKeys(); return [input.x + kx, input.y + ky]; },

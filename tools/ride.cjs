@@ -152,6 +152,38 @@ const assert = require('node:assert/strict');
           resumed(){
             return [CH.cpI,P.x/T,P.y/T,P.stats.lostForest.child.heardStream];
           },
+          calendar(){
+            chapterCardEnd();
+            const f=P.stats.lostForest;
+            f.child.done=true;
+            Object.assign(f,{step:14,seasons:true,seen:{},line:null,age:15});
+            updateClock(0);
+            const hour=clock.t;
+            updateClock(60);
+            if(dayLength()!==720||!G3.lightWeather||Math.abs(clock.t-hour-1/12)>1e-6)throw Error('Long day');
+            const local=clock.t;
+            save();
+            f.sky=JSON.parse(localStorage.getItem(SAVE_KEY)).stats.lostForest.sky;
+            updateClock(0);
+            if(clock.t!==local||clock.season!=='Summer')throw Error('Time restore');
+            f.seen.brace=true;updateClock(1);
+            if(!clock.snow||clock.rain||clock.season!=='Winter')throw Error('Winter lesson');
+            f.step=19;updateClock(1);
+            const exam=clock.t;
+            updateClock(150);
+            if(clock.t!==exam)throw Error('Exam');
+            f.step=21;updateClock(0);updateClock(240);
+            if(!clock.night)throw Error('College night');
+            f.done=true;
+            clock.t=.999;clock.day=21;updateClock(1);
+            if(clock.day!==22||clock.season!=='Winter'||clock.front.scene)throw Error('Free winter dawn');
+            f.done=false;clock.day=1;f.step=14;f.seen={};updateClock(60);
+            forestPlace(416.5*T,198*T);save();
+            return [clock.season,clock.t,clock.front.kind];
+          },
+          sky(){
+            return [clock.season,clock.t,clock.front?.kind,dayLength(),G3.lightWeather];
+          },
           cliff(){
             testRide.start();testRide.stop();
             P.riding=false;P.mount=null;
@@ -215,6 +247,12 @@ const assert = require('node:assert/strict');
         };`});
     });
     await page.goto('http://127.0.0.1:8175/play.html');
+    if(process.argv.includes('--calendar')){
+      await page.waitForSelector('#start.ready');
+      await page.evaluate(()=>document.querySelector('[data-options=access]').click());
+      for(const key of ['longDays','lightWeather'])await page.locator('#options input[name='+key+']').check();
+      await page.evaluate(()=>document.querySelector('#options').close());
+    }
     await page.tap('#start.ready #tapGo');
     if(process.argv.includes('--hard-chase')){
       page.once('dialog',d=>d.accept());
@@ -312,6 +350,18 @@ const assert = require('node:assert/strict');
       console.log(result);
       assert.ok(result.bank<223&&result.bridge>=227&&result.broken<223);
       assert.ok(result.recovered&&!result.mount&&result.stops.every(Boolean)&&result.dry&&result.coast<480);
+      assert.deepEqual(errors,[]);
+      return;
+    }
+    if(process.argv.includes('--calendar')){
+      const before=await page.evaluate(()=>testRide.calendar());
+      await page.reload();
+      await page.tap('#start.ready #tapGo');
+      await page.waitForFunction(()=>window.testRide&&testRide.sky()[0]==='Summer');
+      const after=await page.evaluate(()=>testRide.sky());
+      assert.ok(Math.abs(before[1]-after[1])<.02);
+      assert.deepEqual(after.slice(2),[before[2],720,true]);
+      console.log('Settings, seasons, story clock and reload',before,after);
       assert.deepEqual(errors,[]);
       return;
     }

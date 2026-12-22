@@ -7,6 +7,10 @@ const fields = [
     ['longMessages','Extra reading time','Keep notifications, chat and objective hints visible twice as long.'],
     ['quietHUD','Hide floating chat','Keep messages in chat history without showing them over the world.']
   ]],
+  ['Time and weather', [
+    ['longDays','Longer days','A full day takes twelve minutes instead of six. Story scenes keep their intended light.'],
+    ['lightWeather','Lighter weather effects','Show fewer raindrops, flakes and drifting leaves. Weather still affects play.']
+  ]],
   ['Motion and light', [
     ['reduceMotion','Reduce motion','Skip dives and cinematic camera moves, stop shake and limit menu motion.'],
     ['calm','Gentle flashes','Soften damage, lightning and burst effects.'],
