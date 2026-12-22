@@ -81,6 +81,7 @@ const assert = require('node:assert/strict');
             window.shot();
             const rig=__r3.beasts.get(CH.hunter);
             if(!rig?.outer.visible)throw Error('Missing Hunter model');
+            if(rig.cr.mats.some(m=>!m.userData.keepOpaque||m.__cf))throw Error('Hunter marked for camera fade');
             for(let i=0;i<25;i++)rig.cr.tick(CH.hunter,1/60,i/60,0);
             window.shot();
             for(let i=0;i<100&&!paused;i++)childTick(.02);

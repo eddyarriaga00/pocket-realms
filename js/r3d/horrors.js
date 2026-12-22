@@ -122,6 +122,8 @@ function hunter() {
     const sl = grp(strip(0.3, 1.0, rag)); sl.position.set(0, -0.1, -0.03); const a = grp(sph(0.07, boneD, 0, 0, 0, 6, 5), cyl(0.04, 0.03, 1.08, bone, 0, -0.54, 0, 5), sl, fore); a.position.set(s * 0.4, 2.76, 0.04); a.userData = { fore, hand, fingers, s, sl }; arms.push(a); }
   const dark = pool(2.3), body = grp(robe, chest, mantle, hem, neck, ...arms), root = grp(dark, body); let tilt = 0, near = 0, lis = 0;
   root.name='The Hunter';
+  // The Hunter fills the lens during the catch. Keep its silhouette intact.
+  for(const material of k.mats)material.userData.keepOpaque=true;
   let reach=0;
   return { root, mats: k.mats, tick(e, dt, t, sp, options={}) {
     const go = Math.min(1, sp * 0.4), q = Math.min(1, dt * 6); near += ((e.near || 0) - near) * q; lis += ((e.listen ? 1 : 0) - lis) * Math.min(1, dt * 9);
