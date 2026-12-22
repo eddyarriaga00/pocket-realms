@@ -42,7 +42,7 @@ function hunter() {
     for(let i=0;i<23;i++){
       const a=(i/22-.5)*Math.PI, x=.139*Math.sin(a),z=.115+.297*Math.cos(a);
       const y=lower ? .036 : -.097;
-      const fang=(lower?1:-1)*(.064+.052*Math.abs(Math.sin(i*1.9))+(i===5||i===17 ? .085 : 0));
+      const fang=(lower?1:-1)*(.074+.079*Math.abs(Math.sin(i*1.9))+(i===5||i===17 ? .085 : 0));
       for(let j=0;j<5;j++){
         const ring=k=>[x+.019*Math.cos(k*1.257),y,z+.021*Math.sin(k*1.257)];
         vertices.push(...ring(j),...ring(j+1),x*.76,y+fang,z-.024);
@@ -57,20 +57,63 @@ function hunter() {
     m.userData.ember=1;
     m.emissive.set(m===bone?'#222435':'#373745');
   }
-  const cran=grp(scl(sph(.22,bone,0,.035,0,12,9),1,1.03,1.12),
-    scl(sph(.19,bone,0,-.007,.23,10,7),.92,.62,1.24),
-    scl(sph(.15,VOID,0,-.089,.21,9,6),1,.46,1.39),teeth(false));
-  for(const side of [-1,1]){
-    cran.add(rot(scl(sph(.116,VOID,side*.134,.062,.147,8,6),.81,1.16,.87),0,0,-side*.28),
-      rot(scl(sph(.047,VOID,side*.043,-.013,.442,6,5),.59,1.16,.54),0,0,side*.34),
-      rot(cyl(.015,.039,.31,boneD,side*.164,-.028,.174,5),1.38,side*.24));
+  // Cross sections from the back of the skull to the divided nasal opening.
+  const plates=[], locks=[];
+  const quad=(out,a,b,c,d)=>out.push(...a,...b,...c,...a,...c,...d);
+  let last;
+  for(const [z,w,top,base] of [
+    [-.21,.04,.11,.02],[-.09,.206,.255,-.09],[.095,.215,.236,-.12],
+    [.21,.115,.152,-.113],[.31,.107,.081,-.095],[.419,.082,.027,-.106],
+  ]){
+    const ring=Array.from({length:12},(_,i)=>{
+      const a=i*Math.PI/6;
+      return [w*Math.cos(a),(top+base+(top-base)*Math.sin(a))/2,z];
+    });
+    if(last)for(let i=0;i<12;i++)quad(plates,last[i],last[(i+1)%12],ring[(i+1)%12],ring[i]);
+    last=ring;
   }
-  const jaw=grp(scl(sph(.14,boneD,0,0,.19,10,6),1.05,.36,1.66),teeth(true));
+  const cran=grp(teeth(false),scl(sph(.09,VOID,0,-.044,.397,8,6),1,.79,.26));
+  for(const s of [-1,1]){
+    cran.add(rot(scl(sph(.11,VOID,s*.132,.055,.147,9,6),.91,.87,.86),0,0,s*.4));
+    // Swept brows, hooked cheekbones and a second crown of broken tines.
+    function spur(a,b,r){
+      const start=new T.Vector3(s*a[0],a[1],a[2]);
+      const axis=new T.Vector3(s*b[0],b[1],b[2]).sub(start);
+      const u=new T.Vector3(0,0,1).cross(axis).normalize().multiplyScalar(r);
+      const v=axis.clone().cross(u).normalize().multiplyScalar(r);
+      const point=i=>start.clone().addScaledVector(u,Math.cos(i*Math.PI/3))
+        .addScaledVector(v,Math.sin(i*Math.PI/3)).toArray();
+      for(let i=0;i<6;i++)plates.push(...point(i),...point(i+1),s*b[0],b[1],b[2]);
+    }
+    spur([.05,.11,.207],[.282,.224,.101],.052);
+    spur([.085,-.064,.259],[.26,.015,.11],.045);
+    spur([.18,-.021,.16],[.236,-.23,.194],.035);
+    spur([.16,.143,-.016],[.49,.45,-.28],.068);
+    spur([.32,.29,-.147],[.39,.62,-.18],.036);
+    spur([.32,.29,-.147],[.62,.34,-.12],.028);
+    spur([.013,-.091,.42],[0,.051,.433],.013);
+    // Torn veil hangs from each temple in a single double-sided mesh.
+    for(let j=0;j<23;j++){
+      const x=s*(.16+.051*Math.sin(j*17)), z=.128-j*.013;
+      const y=-.33-.58*(.5+.5*Math.sin(j*3.7));
+      quad(locks,[x,.14,z],[x+s*.048,-.09,z+.035],
+        [x+s*(.09+.08*Math.cos(j)),y,z-.14],[x,-.23,z]);
+    }
+  }
+  function facets(vertices,material){
+    const g=new T.BufferGeometry();
+    g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+    g.computeVertexNormals();
+    return mesh(g,material);
+  }
+  bone.side=T.DoubleSide;
+  cran.add(facets(plates,bone),facets(locks,cloth));
+  const jaw=grp(scl(sph(.136,VOID,0,.029,.19,10,6),1,.25,1.62),scl(sph(.14,boneD,0,0,.19,10,6),1.05,.36,1.66),teeth(true));
   jaw.position.set(0,-.165,.015);
   const throat=scl(sph(.139,VOID,0,-.18,.074,8,6),1,1.4,.62);
   /* antlers: one whole, one snapped short. Bells with no tongues hang from the tines on threads */
-  const bells = []; const antler = (s, whole) => { const a = grp(cyl(0.022, 0.045, whole ? 1.05 : 0.42, bone, 0, whole ? 0.52 : 0.21, 0, 5)); const tines = whole ? [[0.3, 0.46, 1], [0.58, 0.44, -0.9], [0.82, 0.36, 0.75], [1.0, 0.24, -0.5]] : [[0.25, 0.3, 0.9]];
-    for (const [y, l2, r2] of tines) { a.add(rot(cyl(0.01, 0.026, l2, bone, Math.sin(r2) * l2 * 0.45 * s, y + Math.cos(r2) * l2 * 0.45, 0.02, 4), 0.2, 0, -r2 * s)); if (whole || y < 0.3) { const b = grp(cyl(0.003, 0.003, 0.26, VOID, 0, -0.13, 0, 3), scl(sph(0.035, bell, 0, -0.28, 0, 6, 5), 1, 1.2, 1)); b.position.set(Math.sin(r2) * l2 * 0.85 * s, y + Math.cos(r2) * l2 * 0.85, 0.02); b.userData.ph = y * 9; a.add(b); bells.push(b); } }
+  const bells = []; const antler = (s, whole) => { const a = grp(cyl(0.003, 0.045, whole ? 1.05 : 0.42, bone, 0, whole ? 0.52 : 0.21, 0, 5)); const tines = whole ? [[0.3, 0.46, 1], [0.58, 0.44, -0.9], [0.82, 0.36, 0.75], [1.0, 0.24, -0.5]] : [[0.25, 0.3, 0.9]];
+    for (const [y, l2, r2] of tines) { a.add(rot(cyl(0.001, 0.026, l2, bone, Math.sin(r2) * l2 * 0.45 * s, y + Math.cos(r2) * l2 * 0.45, 0.02, 4), 0.2, 0, -r2 * s)); if (whole || y < 0.3) { const b = grp(cyl(0.003, 0.003, 0.26, VOID, 0, -0.13, 0, 3), scl(sph(0.035, bell, 0, -0.28, 0, 6, 5), 1, 1.2, 1)); b.position.set(Math.sin(r2) * l2 * 0.85 * s, y + Math.cos(r2) * l2 * 0.85, 0.02); b.userData.ph = y * 9; a.add(b); bells.push(b); } }
     a.position.set(s * 0.09, 0.13, -0.05); a.rotation.z = s * -0.55; a.rotation.x = -0.15; return a; };
   const head = grp(cran, jaw, throat, antler(1, true), antler(-1, false)); head.position.set(0, 0.36, 0.1);head.scale.setScalar(1.34);head.name="Listening skull";
   const neck = grp(); for (let i = 0; i < 4; i++) neck.add(sph(0.05 - i * 0.004, boneD, 0, 0.05 + i * 0.085, i * 0.022, 6, 5)); neck.add(head); neck.position.set(0, 2.95, 0.06);
