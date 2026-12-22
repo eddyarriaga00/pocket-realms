@@ -1,4 +1,4 @@
-const {chromium}=require('playwright'),assert=require('node:assert/strict');
+const browserType=require('playwright')[process.env.WEBKIT?'webkit':'chromium'],assert=require('node:assert/strict');
 (async()=>{
  const {archiveRun}=await import('../js/eclipse/archive.js');
  for(const oath of ['people','glass']){
@@ -11,7 +11,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    assert.equal(r.phase,'seal');
    assert.ok(archiveRun(f,true).duration()>r.duration());
  }
- const b=await chromium.launch({executablePath:process.env.CHROMIUM});
+ const b=await browserType.launch(process.env.WEBKIT?{}:{executablePath:process.env.CHROMIUM});
  try{
   const p=await b.newPage({isMobile:true,hasTouch:true,serviceWorkers:'block'});
   p.setDefaultTimeout(6000);

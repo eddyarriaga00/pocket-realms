@@ -34,3 +34,29 @@ Run `node tools/childhood.mjs` for story branches and speed checks. Run `CHROMIU
 ## Last evening
 
 Run `CHROMIUM=/usr/bin/chromium node tools/ride.cjs --evening` for the seated map, hand choice and transition to the second chapter. This uses scripted pointer events on the board. The separate `tools/duo-scenes.cjs` test traces the river and taps both bridges with browser input, including a wrong guess and recovery, in both short phone orientations. Use `node tools/childhood.mjs` to check both supper questions and each response at the cottage.
+
+## Aetheris and the lower archive
+
+Serve the repo root on port 8175. Run each isolated touch suite on Chromium and WebKit with Playwright installed. Set CHROMIUM to a local executable if needed.
+
+```sh
+node tools/college.mjs
+for suite in archive tutorials fieldwork; do
+  node "tools/$suite.cjs" || exit 1
+  WEBKIT=1 node "tools/$suite.cjs" || exit 1
+done
+```
+
+These checks cover 320×568, 435×640, 594×368 and 951×585 CSS pixels. The archive test advances a controlled clock and records sound cue names. It checks capture, retry, practice, pause, the fourth shelf and the iron door. The fieldwork and tutorial suites use isolated scenes.
+
+For Chromium integration checks, run each command separately.
+
+```sh
+node tools/settlement-touch.cjs --college --reload-archive
+node tools/settlement-touch.cjs --college --paper --reload-archive
+node tools/term-evidence.cjs http://127.0.0.1:8175 --reload --archive
+```
+
+The first two runs reload after the escape decision and follow Sen’s report. The last run starts at Ilsa, tries the forgery, binds the authentic account and reloads before Bram. It pairs the cuff with the lamp and the paper with the well. Omit --archive for legacy reports. The harness moves between stations and advances assignment objectives directly.
+
+On hardware, play through without skipping travel. Check safe areas after rotating, listen for one low and two high chimes, background the app mid-chase and verify that Resume restores a full cue. Check frame pacing during the lunge and when returning to the city.

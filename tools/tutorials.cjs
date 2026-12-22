@@ -1,6 +1,6 @@
-const {chromium}=require('playwright'),assert=require('node:assert/strict');
+const browserType=require('playwright')[process.env.WEBKIT?'webkit':'chromium'],assert=require('node:assert/strict');
 (async()=>{
- const b=await chromium.launch({executablePath:process.env.CHROMIUM});
+ const b=await browserType.launch(process.env.WEBKIT?{}:{executablePath:process.env.CHROMIUM});
  try{
   const p=await b.newPage({isMobile:true,hasTouch:true});
   p.setDefaultTimeout(5000);
