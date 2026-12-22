@@ -46,6 +46,50 @@ export function tutorial(id,f,entry,accept){
   if(id==='s1'){
     title.textContent='Ilsa · The counter';
     const knocks=f.seen.dispatch==='sound';
+    function bindReport(){
+      const paper=f.seen.archive==='paper';
+      const falsePage=knocks?0:1;
+      title.textContent='Ilsa · Two accounts';
+      foot.replaceChildren();
+      sound('rustle');
+      function paint(sealed=false){
+        const leaves=[0,1].map(i=>{
+          const copy=i===falsePage;
+          const mark=paper?`<g transform="rotate(${copy?180:0})">
+            <circle r="32" fill="#e8ad60" stroke="#703129" stroke-width="2"/>
+            <circle r="28" fill="none" stroke="#854528" stroke-dasharray="2 3"/>
+            <path d="M-14 3a14 14 0 0 1 28 0Z M0-14v-10M-13-10l-6-6M13-10l6-6M-22 7H22M-17 13H17M-10 19H10" fill="#a53525" stroke="#8a3020" stroke-width="3"/></g>`:
+            `<path d="M-43-33H44L39-19L44-5L40 12L44 31H-43Z" fill="#59192d" stroke="#381521"/>
+            <path d="M-39-32V30M-34-32V30" stroke="#f4b35d" stroke-width="2"/>
+            <path d="M-26-18H38M-26-4H38M-26 19H38" stroke="#ffce73" stroke-width="3" stroke-dasharray="7 3"/>
+            ${copy?'<path d="M-32 8Q-6-1 15 9T51 4" fill="none" stroke="#0e0918" stroke-width="5"/>':''}`;
+          return `<g transform="translate(${i?235:105} 101)">
+            <rect x="-55" y="-61" width="110" height="130" fill="none" stroke="#854328"/>
+            <path d="M-49-52H49M-49-44H32M-49 43H46M-49 51H24" stroke="#622f22" stroke-width="2" stroke-dasharray="14 3 6 3"/>
+            ${mark}</g>`;
+        }).join('');
+        const x=falsePage?235:105;
+        draw(plate+leaves+(sealed?`<g transform="translate(${x} 101)">
+          <path d="M-53-58H54V67H-53Z" fill="#190e1d" opacity=".85"/>
+          <path class="returning" pathLength="1" d="M-41 12Q-8-3 30 16L7-2Q-20-36-12-10T42 21L-36 25" fill="none" stroke="#ffad88" stroke-width="3"/>
+          </g>`:''));
+      }
+      paint();
+      say.textContent=paper?'“I never signed either.” Bind the true page. Look for the sun rising above water.':'“It’s sewn itself in again.” Bind the clean sample. Avoid the fourth, black thread.';
+      function bind(i){
+        if(i===falsePage){
+          sound('hunterInhale');
+          say.textContent=paper?'Your signature appears under the drowned sun. “Hands off. Try the other page.”':'The black thread loops around your thumb. Ilsa cuts it. “Try the other side.”';
+          return;
+        }
+        paint(true);
+        const memory=entry==='lamp'?'You draw the cottage lamp.':'You draw the well.';
+        done(memory+(knocks?' Two knocks. On the discarded page, a hand signs your name.':'Your shadow leans over the other page and signs for you.'),'Take the book');
+      }
+      art.onclick=e=>bind(point(e).x<170?0:1);
+      button('Bind left',()=>bind(0));
+      button('Bind right',()=>bind(1));
+    }
     const pattern=knocks?[0,2,1]:[2,0,1];
     let n=0;
     function redraw(){
@@ -66,6 +110,7 @@ export function tutorial(id,f,entry,accept){
     labels.forEach((label,i)=>button(label,()=>{
       if(pattern[n]!==i)return miss('The teeth catch. Find lock '+(n+1)+'.');
       n++;sound('cord');redraw();
+      if(n===3&&['paper','cuff'].includes(f.seen.archive))return bindReport();
       if(n===3)done(entry==='lamp'?'You draw the cottage lamp. A wet line creeps out beneath it, all the way across the fold.':'You draw the well. The ink runs uphill, back towards the school.','Take the book');
     }));
   }else if(id==='s2'){

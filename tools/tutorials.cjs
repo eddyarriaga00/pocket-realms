@@ -12,7 +12,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
     document.querySelector('#start').style.display='none';
     document.body.classList.add('r3d','scene');
     const {tutorial}=await import('./js/eclipse/tutorials.js');
-    window.begin=id=>tutorial(id,{child:{said:{door:innerWidth===435?'still':'river'}},signature:innerWidth===435?'name':'moon',seen:{dispatch:'sound'}},'lamp',()=>window.count++);
+    window.begin=(id,archive,dispatch="sound")=>tutorial(id,{child:{said:{door:innerWidth===435?'still':'river'}},signature:innerWidth===435?'name':'moon',seen:{dispatch,archive}},'lamp',()=>window.count++);
     window.count=0;
   });
   let count=0;
@@ -34,6 +34,25 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
       if(id==='s6')await btn.nth(width===435?0:1).tap();
       await fits();
       assert.equal(await btn.count(),1);
+      await btn.first().tap();
+      assert.equal(await p.evaluate(()=>window.count),++count);
+    }
+    for(const archive of ['cuff','paper']){
+      const left=width===435||width===594;
+      await p.evaluate(([a,l])=>begin('s1',a,l?'sound':'line'),[archive,left]);
+      const btn=p.locator('#forestScene footer button');
+      const fits=async()=>assert.ok(await p.locator('#forestScene').evaluate(d=>d.scrollHeight<=d.clientHeight+2&&d.scrollWidth<=d.clientWidth+2));
+      for(const i of left?[0,2,1]:[2,0,1])await btn.nth(i).tap();
+      await fits();
+      if(width===435)await p.screenshot({path:'/tmp/bind-'+archive+'.png'});
+      await btn.nth(left?0:1).tap();
+      await fits();
+      assert.equal(await btn.count(),2);
+      assert.equal(await p.evaluate(()=>window.count),count);
+      const r=await p.locator('#forestScene svg').boundingBox();
+      await p.touchscreen.tap(r.x+r.width*(left?.7:.3),r.y+r.height*.5);
+      await fits();
+      assert.equal(await btn.first().innerText().then(t=>t.toLowerCase()),'take the book');
       await btn.first().tap();
       assert.equal(await p.evaluate(()=>window.count),++count);
     }
