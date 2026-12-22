@@ -129,6 +129,7 @@ export function memories(f){
     f.entry==='lamp'&&'My first field entry is about the lamp Elias left by the road.',
     f.entry==='well'&&'My first field entry is about the light I hung at the ward well.',
     f.hall?.aligned&&'The bearings were east, west, south. A white thread pointed to the well.',
+    m.archive&&(m.archive==='cuff'?'I cut my sleeve to escape the lower archive. Something inside kept calling in my voice.':'I dropped the rubbing. A wet copy appeared in Sen’s register.'),
     m.dispatch&&(m.dispatch==='sound'?'I reported two knocks beneath the school.':'I reported a shadow without a body.'),
     f.college&&'Aetheris paid my tuition, lodging and books. The school sent me to Ilsa.'
   ].filter(Boolean);

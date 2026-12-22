@@ -10,6 +10,7 @@ export const termCast = new Map([
 // rewards. Save the first account and the signature on Corin’s post.
 export function termChapters(f){
   const lamp=f.entry==='lamp',well=f.entry==='well';
+  const evidence=f.seen?.archive==='cuff'?'Your cuff came through the return slot before you did. It was still warm. ':f.seen?.archive==='paper'?'I’ve had two copies of this report. The first one was signed in my own hand. ':'';
   const record=lamp?'the forest lamp':well?'the ward well':'your entrance exam';
   const proof=lamp
     ? (f.seen?.farewell==='wick'?'You put your measuring thread in the wick. The fibres left a double twist in the wax.':'The thread at your wrist has two knots. I taught Elias the second one.')
@@ -27,7 +28,7 @@ export function termChapters(f){
     s1:{
       title:'A Name in the Register',
       offer:f.seen?.dispatch?
-        (f.seen.dispatch==='sound'?'Two knocks below the school? I heard them under this counter.':'Your shadow crossed the square a minute before you did.')+
+        evidence+(f.seen.dispatch==='sound'?'Two knocks below the school? I heard them under this counter.':'Your shadow crossed the square a minute before you did.')+
         ' I’m Ilsa. Sen says the ink moved when you touched it. Take three slime readings outside the gate. If it moves again, come straight back. First, unlock your book. Where did you learn to keep someone safe?':
         (f.dawn?.lessons?.seal
         ? (f.dawn.lessons.seal===1?'A clean fold. The porter owes me a bowl of noodles.':'You stopped when you felt the brass. The last student cut the key in half.')

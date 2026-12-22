@@ -96,7 +96,17 @@ const assert=require('node:assert/strict');
     },null,{timeout:15000});
     await shot('well');await next();await next();await next(1);await next();await next(1);
     await spot(416.6,199.7);await tap('Mark');await shot('echo');await next();for(let i=0;i<6;i++)await next();
-    await spot(416.5,193);await tap('Report');await next();await next();
+    await spot(416.5,193);await tap('Report');
+    await p.tap('#archiveRun footer button:first-child');
+    for(let i=1;i<=8;i++){
+      await p.waitForFunction(i=>document.querySelector('#archiveRun header')?.textContent.includes(i+' / 8'),i,{timeout:12000});
+      const cue=await p.locator('#archiveRun strong').innerText();
+      await p.locator('#archiveRun footer button').nth(cue==='Left lantern'?0:cue==='Right lantern'?1:2).tap();
+    }
+    await p.getByRole('button',{name:'Cut the cuff'}).tap({timeout:12000});
+    await p.getByRole('button',{name:'Find Sen'}).tap();
+    assert.equal(await p.evaluate(()=>__game.P.stats.lostForest.seen.archive),'cuff');
+    await next();await next();
     const f=await p.evaluate(()=>__game.P.stats.lostForest);
     assert.deepEqual([f.hall.pins,f.hall.oath,f.seen.dispatch,f.college,f.done],[3,'glass','sound',true,true]);
     assert.deepEqual(errors,[]);

@@ -4,6 +4,7 @@ import {hallScene} from './eclipse/first-class.js';
 import {entranceGrade} from './eclipse/exam.js';
 import {settle} from './eclipse/settlement.js';
 import {chapterDoor,findScene,roomNotes} from './eclipse/interiors.js';
+import {archive} from './eclipse/archive.js';
 import {tutorial} from './eclipse/tutorials.js';
 import {termChapters,termCast} from './eclipse/term.js';
 import {forestBounds,wardBounds,storyMini,openSurvey} from './eclipse/atlas.js';
@@ -9038,6 +9039,13 @@ function showForest(){
   releaseControls();paused=true;
   save();
   const stop=f.interlude&&passage(f);
+  if(stop?.id==='dispatch'&&!f.seen.archive&&!f.line){
+    archive(f,{sound:sfx,calm:SET.calm||SET.reduceMotion,finish:choice=>{
+      f.seen.archive=choice;
+      resetTiming();releaseControls();showForest();
+    }});
+    return;
+  }
   if(stop?.id==='winterChoice'&&!f.keepsake){
     forestAsk(KEEPSAKE,r=>{f.keepsake=r||'bell';save();toast(KEEPSAKE_NOTE[f.keepsake],3600);showForest()});return;
   }

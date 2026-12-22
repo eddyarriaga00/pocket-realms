@@ -37,6 +37,7 @@ export function chapterShot(f, image, title, index, x, z, cast) {
     if(!f.seen.soundPost)return frame(418.08,196.74,-.85,3.85,.58,.75);
     if(!f.seen.wellTest)return index?frame(415,205.32,.83,3.22,1.04,.78):frame(415,205.28,1.02,4.12,.7,.84);
     if(!f.seen.echo)return index?frame(416.5,199.9,.16,3.1,1.27,.24):frame(416.5,199.9,.25,4,.97,.45);
+    if(f.seen.archive&&!index)return frame(416.5,193.36,-.48,2.95,.46,.89);
     return frame(416.3,193.1,.08,4.15,.24,1.06);
   }
   const speaking = title.includes('Examiner Sen') ? 'Sen' : title.split(' ')[0];

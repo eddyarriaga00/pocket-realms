@@ -969,3 +969,21 @@ body.eclipseCut canvas{filter:grayscale(1) contrast(1.75) brightness(1.12)}
   @keyframes reachAcross{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
   @keyframes inkReturns{from{opacity:0}to{opacity:1}}
 }
+
+#archiveRun[open]{position:fixed;inset:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;border:0;padding:0;background:#070812;color:#faebd3;font:17px/1.28 Georgia,serif;overflow:auto}
+#archiveRun canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#archiveRun header,#archiveRun section{position:absolute;left:50%;transform:translateX(-50%);width:min(89%,520px)}
+#archiveRun header{top:max(8px,env(safe-area-inset-top));display:flex;align-items:center;justify-content:space-between;letter-spacing:.08em;font-size:12px;min-height:40px}
+#archiveRun section{bottom:max(16px,env(safe-area-inset-bottom));text-align:center;text-shadow:0 2px 4px black}
+#archiveRun strong{font-size:24px;color:#ffcf90}
+#archiveRun p{margin:8px 0 16px;min-height:2.6em}
+#archiveRun footer{display:flex;gap:6px}
+#archiveRun button{flex:1;min-height:48px;background:#111221ed;border:1px solid #967854;color:inherit;font:inherit;padding:5px;border-radius:6px;touch-action:manipulation}
+#archiveRun header button{flex:none;min-height:40px;padding:6px 11px}
+#archiveRun button[aria-pressed=true]{background:#ffdc98;color:#1b1120}
+@media(max-height:480px){
+ #archiveRun section{font-size:15px;width:min(82%,520px);bottom:8px}
+ #archiveRun strong{font-size:19px}
+ #archiveRun p{margin:3px 0 6px}
+ #archiveRun header{width:min(80%,520px);top:3px}
+}

@@ -1,0 +1,62 @@
+const {chromium}=require('playwright'),assert=require('node:assert/strict');
+(async()=>{
+ const {archiveRun}=await import('../js/eclipse/archive.js');
+ for(const oath of ['people','glass']){
+   const f={hall:{oath}},r=archiveRun(f);
+   r.phase='run';
+   for(let i=0;i<4;i++){r.choice=r.getTarget();assert.ok(r.tick(r.duration()))}
+   for(let i=0;i<3;i++)assert.equal(r.tick(r.duration()),false);
+   assert.equal(r.phase,'caught');r.restart();assert.equal(r.index,4);
+   while(r.phase==='run'){r.choice=r.getTarget();r.tick(r.duration())}
+   assert.equal(r.phase,'seal');
+   assert.ok(archiveRun(f,true).duration()>r.duration());
+ }
+ const b=await chromium.launch({executablePath:process.env.CHROMIUM});
+ try{
+  const p=await b.newPage({isMobile:true,hasTouch:true,serviceWorkers:'block'});
+  p.setDefaultTimeout(6000);
+  const errors=[];p.on('pageerror',e=>errors.push(e.message));
+  await p.route('https://**',r=>r.abort());
+  await p.route('**/js/launch.js',r=>r.fulfill({contentType:'text/javascript',body:'export const choice=new Promise(()=>{});'}));
+  await p.goto('http://127.0.0.1:8175/play.html');
+  await p.evaluate(async()=>{
+    const {archive}=await import('./js/eclipse/archive.js');
+    let time=0,frame;
+    window.requestAnimationFrame=cb=>{frame=cb;return 1};
+    window.cancelAnimationFrame=()=>frame=null;
+    window.advance=seconds=>{
+      time=Math.max(time,performance.now());
+      for(let i=0;i<seconds*10&&frame;i++){time+=100;frame(time)}
+    };
+    window.begin=()=>archive({hall:{oath:'people'}},{sound:()=>{},finish:choice=>window.result=choice});
+  });
+  for(const [width,height] of [[435,640],[320,568],[594,368],[951,585]]){
+    await p.setViewportSize({width,height});
+    await p.evaluate(()=>begin());
+    const click=async name=>p.locator('#archiveRun').getByRole('button',{name,exact:true}).tap();
+    const step=async seconds=>p.evaluate(s=>advance(s),seconds);
+    const fits=async()=>assert.ok(await p.locator('#archiveRun').evaluate(d=>{
+      const r=q=>d.querySelector(q).getBoundingClientRect();
+      return r('section').top>=r('header').bottom&&r('footer').bottom<=innerHeight&&d.scrollWidth<=d.clientWidth;
+    }));
+    await fits();await click('Run');
+    await p.evaluate(()=>window.dispatchEvent(new Event('blur')));
+    await click('Resume');
+    await step(6);
+    await fits();
+    if(width===435)await p.screenshot({path:'/tmp/archive-run.png'});
+    await step(4);
+    if(width===435)await p.screenshot({path:'/tmp/archive-caught.png'});
+    await click('Slower');
+    for(let i=0;i<8;i++){
+      const cue=await p.locator('#archiveRun strong').innerText();
+      await click(cue==='Hold your breath'?'Silence':cue.split(' ')[0]);
+      await step(cue==='Hold your breath'?5.5:4.9);
+    }
+    await click('Drop the rubbing');await click('Find Sen');
+    assert.equal(await p.evaluate(()=>window.result),'paper');
+    console.log(width,'caught, paused, retried and escaped');
+  }
+  assert.deepEqual(errors,[]);
+ }finally{await b.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});
