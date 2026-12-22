@@ -48,7 +48,43 @@ const assert = require('node:assert/strict');
       const f=await page.evaluate(()=>__game.P.stats.lostForest);
       assert.ok(f.child.done&&f.dawn.intro&&f.dawn.firstBridge==='mine'&&f.line==null);
     }
-    for (const [verb, count] of [['Look', 2], ['Pull free', 1], ['Light', 3]]) {
+    // The long road: each piece of evidence, the climb, the attack (missed once
+    // on purpose), the run and the banners. Then the lamp, on foot.
+    const longRoad = async () => {
+      const until = async (label, fn, arg, ms = 30000) => {
+        const limit = Date.now() + ms;
+        while (!await page.evaluate(fn, arg)) {
+          assert.ok(Date.now() < limit, 'Timed out: ' + label + ' ' + await page.evaluate(() => JSON.stringify([__game.P.x/16, __game.P.y/16, __game.P.stats.lostForest.seen, __game.hunt.state.ph, __game.paused, document.querySelector('#bUse').className, document.querySelector('#bUse').textContent])));
+          await page.waitForTimeout(60);
+        }
+      };
+      for (const [id, x, y] of [['lantern',442.6,276.4],['berries',442.4,266.2],['tags',441.2,255.4],['trunk',441.6,246.4]]) {
+        await page.evaluate(([x, y]) => { __game.P.x = x*16; __game.P.y = y*16; }, [x, y]);
+        await until(id + ' prompt', () => !document.querySelector('#bUse').classList.contains('idle'));
+        await page.keyboard.press('e');
+        await until(id, i => __game.P.stats.lostForest.seen[i] === true, id);
+      }
+      await until('climb', () => !__game.hunt.climbing());
+      const landed = await page.evaluate(() => [__game.P.x/16, __game.P.y/16]);
+      assert.ok(Math.abs(landed[0]-441.6) < .6 && landed[1] < 244.4, 'Landed off the road: ' + landed);
+      await page.evaluate(() => {
+        window.__misses = 1; __game.P.y = 237*16;
+        window.__answer = setInterval(() => {
+          const h = __game.hunt.state, cue = document.querySelector('#huntCue');
+          if (!cue || h.answered) return;
+          const k = +cue.style.getPropertyValue('--k') || 0;
+          if (__misses ? k > .3 && k < .5 : k > .75) { if (__misses) __misses = 0; __game.hunt.press(cue.dataset.kind); }
+        }, 8);
+      });
+      await until('first cut', () => __game.P.stats.lostForest.seen.reach);
+      assert.ok(await page.evaluate(() => __misses === 0 && __game.P.hp > 0 && !__game.P.dead), 'A miss must hurt, never kill');
+      await page.evaluate(() => { clearInterval(__answer); __game.P.y = 216*16; __game.P.x = 440.5*16; });
+      await until('banners', () => __game.P.stats.lostForest.seen.banners);
+      assert.equal(await page.locator('#bRide:visible').count(), 0, 'No horse before the settlement');
+      console.log('Long road passed');
+    };
+    for (const [verb, count] of [['Look', 2], ['Light', 3]]) {
+      if (verb === 'Light') await longRoad();
       console.log(verb, await page.evaluate(() => [__game.P.y/16, document.querySelector('#bUse').textContent]));
       if (verb !== 'Look') {
         await page.evaluate(() => { __r3.cam.yaw = 0; });

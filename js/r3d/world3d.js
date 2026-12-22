@@ -4,6 +4,8 @@ import {needsReview} from '../eclipse/exam.js';
 import {schoolWinter} from '../eclipse/seasons.js';
 import {makeShelter,makeBucket,makeBench,makePineRoad,makeSupper,makeEchoTrail} from './shelter.js';
 import {waitingMare} from '../eclipse/settlement.js';
+import {makeLongRoad} from './long-road.js';
+import {onRoad} from '../eclipse/hunt.js';
 import {chapterShot,sceneVisit} from '../eclipse/director.js';
 import {rainshade,holdShade} from './raincraft.js';
 import {paving,bunting,tintPosts} from './causeway.js';
@@ -2314,6 +2316,8 @@ export async function createR3D(G) {
     const RG = grassRadius, tiles = world.tiles, bio = world.biome; let n = 0, fn = 0, nf = 0, nr = 0, ns = 0, ps = 0, nb = 0, nb2 = 0, np = 0, nc = 0; const WHITE = CC2.set(1, 1, 1);
     for (let j = Math.max(1, (pcz - RG) | 0); j <= Math.min(N - 2, (pcz + RG) | 0); j++) for (let i = Math.max(1, (pcx - RG) | 0); i <= Math.min(N - 2, (pcx + RG) | 0); i++) {
       if (chunks && !chunks.flag(i, j)) continue; const t = tiles[j * N + i];
+      const cart=forestRoad?.dawn?.road&&onRoad(i+.5,j+.5,2.1); /* the old logging road is mud; the verge grows right up to it */
+      if(cart&&onRoad(i+.5,j+.5,1.1))continue;
       if(forestRoad && (townRoad?i>=411&&i<=421&&j>=189&&j<211:i>=439&&i<=441&&j>=202&&j<220))continue;
       // The scenic ford continues beyond the story boundary. Keep meadow
       // plants on its banks instead of growing through the bridge planks.
@@ -2327,7 +2331,7 @@ export async function createR3D(G) {
       const b = bio ? bio[j * N + i] : 0, dens = b === 11 ? 4 : t === GRASS ? (lean ? 8 : 12) : t === FOREST ? (lean ? 4 : 6) : 1, gc = bcol(j * N + i, t);
       { // undergrowth by biome
         const hq = h2(i * 7.3, j * 3.1), x = i + 0.5 + (h2(i, j * 9) - 0.5) * 0.6, z = j + 0.5 + (h2(i * 9, j) - 0.5) * 0.6, d = Math.hypot(x - pcx, z - pcz), fade = clamp((RG - d) / 4), y = hRaw(x, z);
-        if (fade > 0 && y > 0.02 && FL !== 2 && !(forestRoad&&!townRoad&&z>201.8&&z<219.3&&Math.abs(x-440.57)<1.17)) { const putD = (m, k, sc) => { D.position.set(x, y - 0.02, z); D.rotation.set(0, hq * 6.283, 0); D.scale.setScalar(sc * fade); D.updateMatrix(); m.setMatrixAt(k, D.matrix); m.setColorAt(k, WHITE); };
+        if (fade > 0 && y > 0.02 && FL !== 2 && !(forestRoad?.dawn?.road && Math.hypot(x-441,z-236)<6) && !(forestRoad&&!townRoad&&z>201.8&&z<219.3&&Math.abs(x-440.57)<1.17)) { const putD = (m, k, sc) => { D.position.set(x, y - 0.02, z); D.rotation.set(0, hq * 6.283, 0); D.scale.setScalar(sc * fade); D.updateMatrix(); m.setMatrixAt(k, D.matrix); m.setColorAt(k, WHITE); };
           if ((b === 4 || b === 9 || b === 5) && hq > 0.8 && nf < 500) putD(ferns, nf++, 0.4 + hq * 0.3); else if (b === 7 && hq > 0.35 && nr < 500) putD(reeds, nr++, 0.6 + hq * 0.4); else if (blooms && t === GRASS && hq > 0.5 && hq < 0.53 && nb < 260) putD(blooms, nb++, 0.5 + hq * 0.5); else if (blooms2 && t === GRASS && hq > 0.6 && hq < 0.62 && nb2 < 200) putD(blooms2, nb2++, 0.45 + hq * 0.4); else if (plants && t === FOREST && hq > 0.3 && hq < 0.37 && np < 200) putD(plants, np++, 0.6 + hq * 0.6); else if (clover && t === GRASS && hq > 0.7 && hq < 0.725 && nc < 300) putD(clover, nc++, 0.6 + hq * 0.5); else if ((b === 5 || b === 4) && hq < 0.12 && ns < 260) putD(shrooms, ns++, 0.45 + hq * 1.6); } }
       // Keep flower-bearing tufts and the first half of each patch at full
       // range. Shorten the rest gradually before skipping their terrain work.
@@ -2338,6 +2342,7 @@ export async function createR3D(G) {
         const range=mobileSurface&&k>=3&&k>=dens*.5 ? 13+(k%3) : RG;
         const fade=clamp((range-d)/4);
         if(fade<=0||n>=GRASSN)continue;
+        if(cart&&onRoad(x,z,.98+.22*h2(i*2.7+k,j*5.1)))continue;
         if(forestRoad&&!townRoad&&z>201.8&&z<219.3&&Math.abs(x-440.57)<1.04)continue;
         const hs = h2(x * 9.1, z * 5.7), y = hRaw(x, z); if (y < 0.02) continue;
         D.position.set(x, y - 0.02, z); D.rotation.set(0, hs * 6.283, 0); D.scale.setScalar((0.3 + hs * 0.3) * fade * (t === SNOW ? 0.6 : 1)); D.updateMatrix(); grass.setMatrixAt(n, D.matrix);
@@ -2949,7 +2954,7 @@ export async function createR3D(G) {
       wreck.position.set(cx,base,cz);wreck.rotation.set(.12,.55,-.22);scene.add(wreck)}
     wreck.visible=true;
   }
-  let keeperZ=202.2,walkingChapter,lampHand;
+  let keeperZ=202.2,walkingChapter,lampHand,longRoad=null;
   function chapterCast(P,dt,t){
     lampHand=null;
     if(!frameChild&&markRig)markTick(null);
@@ -2962,6 +2967,9 @@ export async function createR3D(G) {
     wreckTick(FL===1&&!!G.P.stats.lostForest?.campaign);
     yardTick(FL===1&&!!G.P.stats.lostForest?.campaign&&!G.indoor);
     const f=P.stats.lostForest;
+    { const on=FL===1&&!!f?.dawn?.road&&!G.indoor&&P.y>225*TS;
+      if(on&&!longRoad){longRoad=makeLongRoad((x,z)=>gy(x*TS,z*TS));scene.add(longRoad.root)}
+      if(longRoad){longRoad.root.visible=on;if(on)longRoad.tick(G.hunt||f,t,G.gentle?.3:1)} }
     if(!f?.campaign||f.done||FL!==1)return;
     if(G.studio){ /* staged stills: every actor is placed by name */
       const who={elias,elena,daniel,amelia,leo,lily,sen,driver,traveler};
@@ -3100,7 +3108,7 @@ export async function createR3D(G) {
     const sideX=Mo?Math.cos(rideYaw)*.62*TS*sideK:0, sideY=Mo?-Math.sin(rideYaw)*.62*TS*sideK:0;
     const heroX=(vault?F.x+((room.x+10)*TS-F.x)*over:F.x)+sideX;
     const heroY=(vault?F.y+((room.y+.38)*TS-F.y)*over:F.y)+sideY;
-    const cl01=x=>Math.max(0,Math.min(1,x)), mUp=cl01((mu-.22)/.6), mLift=P.riding?.82*mUp*mUp*(3-2*mUp)+(Mo?.26*Math.sin(Math.PI*cl01((mu-.12)/.72)):0)+(mu>.95&&mount?mount.spine.position.y*.52:0):0;
+    const cl01=x=>Math.max(0,Math.min(1,x)), mUp=cl01((mu-.22)/.6), mLift=P.riding?.82*mUp*mUp*(3-2*mUp)+(Mo?.26*Math.sin(Math.PI*cl01((mu-.12)/.72)):0)+(mu>.95&&mount?mount.spine.position.y*.52:0):0, over12=G.hunt?.lift||0;
     const equipped=G.gear||{};
     const opening=P.stats.lostForest;
     const atBell=opening?.step===1&&opening.line!=null&&!opening.interlude;
@@ -3110,12 +3118,12 @@ export async function createR3D(G) {
     if(api._jar?.userData.lb){ for(const [b,q0] of api._jar.userData.lb) b.quaternion.copy(q0); api._jar.userData.lb=null; } /* take last frame's lean off the spine before the clip is laid over it */
     const me = person(P, pl, heroX+Math.sin(helm)*seat, heroY+Math.cos(helm)*seat, Mo&&mu<.95?rideYaw-Math.PI/2*Math.min(1,Math.max(0,(.92-mu)/.24)):vault?Math.PI:G.started ? (facing && !P.car ? Math.atan2(facing.x - F.x, facing.y - F.y) : rideBoard ? Math.PI + .72 - rideBoard.head + (rideBoard.trick && rideBoard.trick.k === 'spin' ? rideBoard.trick.u * Math.PI * 3 : 0) : Math.PI / 2 - P.angle) : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, {
       look:frameChild?.jar?.t>=0?(frameChild.jar.t>2.7&&frameChild.jar.t<(frameChild.jar.dur||9)-.5&&api._jar?heroLook.set(P.x/TS+(api._jar.position.x-P.x/TS)*5,api._jar.position.y+.05,P.y/TS+(api._jar.position.z-P.y/TS)*5):null):facing&&!P.car&&!G.cine?heroLook.set(facing.x/TS,gy(facing.x,facing.y)+1.5*PS,facing.y/TS):!P.car&&!P.moving&&!G.cine&&!G.cut?passerby(F.x/TS,F.y/TS):null,
-      aerial:P.dead?null:Mo&&mu>.14&&mu<=.72?'mount':(P.riding&&mu>.72)||(P.pk&&P.pk.mode==='fly'&&!P.pk.heli&&!P.pk.plane)?'ride':P.pk?({glide:'hang',zip:'hang',plunge:'dive',climb:'climb'})[P.pk.mode]||null:null,
+      aerial:P.dead?null:over12>.12?'climb':Mo&&mu>.14&&mu<=.72?'mount':(P.riding&&mu>.72)||(P.pk&&P.pk.mode==='fly'&&!P.pk.heli&&!P.pk.plane)?'ride':P.pk?({glide:'hang',zip:'hang',plunge:'dive',climb:'climb'})[P.pk.mode]||null:null,
       listening:listening||!!speaker, skating:rideBoard, rainshade:equipped.umbrella, dash:P.dashT>0&&!P.car&&!P.riding&&!rideBoard, grip:!!(P.car&&(P.car.bike||P.car.cart||P.car.boat&&!P.car.skiff)), seated:cartOn||!!P.sit,
       chore:frameChild?.asElias&&!frameChild.noBaby?{work:'cradle',beat:t}:frameChild?.jar?{work:'jar',beat:t}:firstToll?tollPose:practice?{work:'pullLine',beat:practice.pullAt==null?-1:practice.time-practice.pullAt}:carryPeel?{work:'carryPeel',beat:t}:null,
       air: !!vault || P.jT>0 && !P.dead && !P.car && !P.riding && !P.pk && !rideBoard && !G.onBus,
       jumpPhase: vault?.08+.59*vault:P.jT>0 && P.jD>0 ? clamp(1-P.jT/P.jD) : 0,
-      cast: !!G.casting && !P.riding, down: P.dead, lift: P.riding ? mLift : cartOn ? .86 : bikeOn ? (drv && drv.bikeY || 0.3) : P.sit ? 0 : (P.jz || 0) + (rideBoard ? .128+.075*rideBoard.manual : 0), crouch: frameChild?.atStones || (!!Mo&&mu<=.14) || (frameChild?.jar?.t > .1 && frameChild.jar.t < 2.02) || bikeOn && !cartOn || !!(rideBoard && rideBoard.air) || !!(P.workout && P.workout.down) || P.stance === 'crouch', crawl: P.stance === 'crawl', pick: P.pickAt && !P.dead ? Math.min(1, (performance.now() - P.pickAt) / 800) : 0, pickAt: P.pickAt ? pickPt.set(P.pickX / TS, 0, P.pickY / TS) : null, jog: P.workout && P.workout.k === 'run' ? 1.5 + (P.workout.pace || 0) * 3.5 : 0, roll: bikeOn && drv ? drv.roll||0 : rideBoard ? -.24*rideBoard.manual : 0, pitch: vault ? -.33*Math.sin(vault*Math.PI) : bikeOn ? (cartOn ? 0 : 0.18) : rideBoard ? bank*.55 + rideBoard.settle*.08 : 0, alt: vault ? .83*over+.19*Math.sin(vault*Math.PI) : P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.5 : 1.36) * PS : cartOn ? -.246 : P.sit ? (P.sit.step ? (frameChild?.eliasSit && frameChild.scale===.8 ? CHILD_STEP_SIT : STEP_SIT) : -.2) : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: !!P.sit || !!P.car || !!G.onBus || P.riding || P.dead || !!rideBoard || !!(P.pk && P.pk.mode === 'fly'), snap: bikeOn ? 40 : rideBoard ? (rideBoard.trick && rideBoard.trick.k === 'spin' ? 1000 : 10) : 16, hide: (!!G.inspect && !firstToll) || !!G.watchman || blink || (!!P.car && !bikeOn) || !!G.onBus, dance: G.photoPose === 'dance' || !!G.dancing, talk: G.photoPose === 'talk' || !!P.cutTalk, cast: !!G.burstCine || G.photoPose === 'cast' || !!(P.pk && P.pk.mode === 'zip') });
+      cast: !!G.casting && !P.riding, down: P.dead, lift: P.riding ? mLift : cartOn ? .86 : bikeOn ? (drv && drv.bikeY || 0.3) : P.sit ? 0 : (P.jz || 0) + over12 + (rideBoard ? .128+.075*rideBoard.manual : 0), crouch: frameChild?.atStones || (!!Mo&&mu<=.14) || (frameChild?.jar?.t > .1 && frameChild.jar.t < 2.02) || bikeOn && !cartOn || !!(rideBoard && rideBoard.air) || !!(P.workout && P.workout.down) || P.stance === 'crouch', crawl: P.stance === 'crawl', pick: P.pickAt && !P.dead ? Math.min(1, (performance.now() - P.pickAt) / 800) : 0, pickAt: P.pickAt ? pickPt.set(P.pickX / TS, 0, P.pickY / TS) : null, jog: P.workout && P.workout.k === 'run' ? 1.5 + (P.workout.pace || 0) * 3.5 : 0, roll: bikeOn && drv ? drv.roll||0 : rideBoard ? -.24*rideBoard.manual : 0, pitch: vault ? -.33*Math.sin(vault*Math.PI) : bikeOn ? (cartOn ? 0 : 0.18) : rideBoard ? bank*.55 + rideBoard.settle*.08 : 0, alt: vault ? .83*over+.19*Math.sin(vault*Math.PI) : P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.5 : 1.36) * PS : cartOn ? -.246 : P.sit ? (P.sit.step ? (frameChild?.eliasSit && frameChild.scale===.8 ? CHILD_STEP_SIT : STEP_SIT) : -.2) : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: !!P.sit || !!P.car || !!G.onBus || P.riding || P.dead || !!rideBoard || !!(P.pk && P.pk.mode === 'fly'), snap: bikeOn ? 40 : rideBoard ? (rideBoard.trick && rideBoard.trick.k === 'spin' ? 1000 : 10) : 16, hide: (!!G.inspect && !firstToll) || !!G.watchman || blink || (!!P.car && !bikeOn) || !!G.onBus, dance: G.photoPose === 'dance' || !!G.dancing, talk: G.photoPose === 'talk' || !!P.cutTalk, cast: !!G.burstCine || G.photoPose === 'cast' || !!(P.pk && P.pk.mode === 'zip') });
     if (me && !P.mount) rideYaw = me.yaw; /* she always arrives facing the way he faces */
     // On the bike and the jet ski both hands go to the bar ends, wherever the steering and the lean have put them.
     if(me&&bikeOn&&drv&&drv.m.userData.bar&&!P.car.skiff){
@@ -3459,7 +3467,7 @@ export async function createR3D(G) {
       const scale=(CS[e.kind]||1)*(e.rare?1.4:1)*(v&&v.s||1);
       const aim=bound&&(e.sw>0||e.sd>0)?Math.PI/2-e.sa:undefined;
       beast(e,()=>mk(v?v.c:tint[e.kind]),e.x,e.y,dt,t,{scale:e.hunter?0.84:scale,fade:e.fade,yaw:e.great&&e.state!=='idle'?Math.PI/2-e.la:aim,lift:e.great?(e.air||0)*1.7:0});
-      if(!(e.fade<.5)&&Math.hypot(e.x-G.P.x,e.y-G.P.y)<24*TS)elMark(e,scale,0);
+      if(!e.hunter&&!(e.fade<.5)&&Math.hypot(e.x-G.P.x,e.y-G.P.y)<24*TS)elMark(e,scale,0);
     }
     { let n = 0; for (const e of G.enemies) { if (e.dead || e.kind !== 'drone' || e.state !== 'tell' || e.ax === undefined) continue; let m = sights[n]; if (!m) { m = new T.Mesh(sightGeo, new T.MeshBasicMaterial({ color: '#ff2f55', transparent: true, opacity: 0.7, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false })); scene.add(m); sights.push(m); } n++;
         const sx = e.x / TS, sz = e.y / TS, sy = gy(e.x, e.y) + (1 + e.h * 0.064) * 0.95 - 0.02, tx = e.ax / TS, tz = e.ay / TS, ty = gy(e.ax, e.ay) + 0.7; _hv.set(tx - sx, ty - sy, tz - sz); const L = _hv.length(); _hv.normalize();
@@ -4620,11 +4628,14 @@ export async function createR3D(G) {
       sun.color.set(dawn?0xffdeb1:blue?0xb9dfff:0xffc999);
       sun.intensity=(blue?1.45:1.87)*(1-.45*(cl.intensity||0));
     }
+    if(G.storm){ /* a moon behind cloud: enough to read a shape by, no colour left in the grass */
+      hemi.color.set(0x7d8cb4);hemi.groundColor.set(0x3b3650);hemi.intensity=1.02;sun.color.set(0xaebfe6);sun.intensity=.62;
+    }
     if(frost.value){
       cTop.lerp(colOf(day?'#7196c6':'#192745'),frost.value*.7);
       cHor.lerp(colOf(day?'#e4eef8':'#6b80aa'),frost.value*.79);
     }
-    if(frameChild&&frameChild.murk){cTop.lerp(colOf('#05060d'),.86);cHor.lerp(colOf('#191a31'),.84);} /* the night of the crossing: no afterglow on any horizon */
+    if(frameChild&&frameChild.murk||G.storm){cTop.lerp(colOf('#05060d'),.86);cHor.lerp(colOf('#191a31'),.84);} /* the night of the crossing: no afterglow on any horizon */
     if(frameChild&&frameChild.dawn){cTop.lerp(colOf('#59606e'),.85);cHor.lerp(colOf('#a3a7b0'),.88);} /* the morning after: a low grey sky with no colour in it */
     skyU.uTop.value.copy(cTop); skyU.uHor.value.copy(cHor); skyU.uSunDir.value.copy(sunDir); skyU.uSun.value.set(day ? '#fff4d0' : '#cfe0ff');
     scene.fog.color.copy(cHor); scene.fog.near = cl.blizzard ? 5 : FL === 3 ? 18 : 30-21*frost.value; scene.fog.far = cl.blizzard ? 26 : FL === 3 ? 54 : 80;
@@ -4633,7 +4644,7 @@ export async function createR3D(G) {
       scene.fog.near=6.2;
       scene.fog.far=44;
     }
-    if(frameChild&&frameChild.murk){scene.fog.color.set(0x14152a);scene.fog.near=3.5;scene.fog.far=30;}
+    if(frameChild&&frameChild.murk||G.storm){scene.fog.color.set(0x14152a);scene.fog.near=3.5;scene.fog.far=30;}
     if(frameChild&&frameChild.dawn){scene.fog.color.set(0x9a9ea8);scene.fog.near=2.5;scene.fog.far=25;}
     { const VR = viewD(); scene.fog.far = Math.min(scene.fog.far, VR * 1.75); scene.fog.near = Math.min(scene.fog.near, scene.fog.far * 0.4); } // a nearer view distance brings the mist in to hide the edge
     sky.position.copy(camera.position); cloudCol.copy(cA).lerp(colOf('#ffffff'), 0.25).multiplyScalar(FL === 2 ? 0.55 : 1 - nk * 0.5);

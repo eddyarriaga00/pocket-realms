@@ -16,7 +16,7 @@ The preview covers the Chronicle, waking beneath the cedars, the first instincti
 
 ## Before switching the default
 
-- Replace the scripted attack with a physical reach, timed cut and escape. Add pursuit evidence, rain, gathering and traversal to the longer trail.
+- Done in 3.7.0 for new age-twelve saves (`dawn.road`): the long road in `js/eclipse/hunt.js` and `js/r3d/long-road.js`. Pursuit evidence, rain, gathering, the fallen cedar, a physical reach, a timed cut and the escape to the lamp. Older saves keep the short trail.
 - Finish physical staging for the reaching limb and Elias’s final moments. The cut uses an interactive close-up. Check grips and crowding on hardware.
 - Check the new household scenes in continuous play. Keep Elias in memories and letters after his death.
 - Verify save recovery at each transition, then run the mobile and performance checks in the bible.

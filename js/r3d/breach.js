@@ -65,8 +65,8 @@ export function breach(scene,ground){
   const ash=new T.InstancedMesh(shard,new T.MeshBasicMaterial({color:0x1a1021}),46);
   const mote=new T.Object3D();
   ash.frustumCulled=false;crack.add(ash);
-  const beacon=mesh(shard,0xffd181);
-  const loop=mesh(new T.TorusGeometry(.24,.014,5,32),0xfbbb72);
+  const beacon=mesh(shard,0xff6ad5);
+  const loop=mesh(new T.TorusGeometry(.24,.014,5,32),0xff8fe0);
   const counter=mesh(new T.TorusGeometry(.32,.012,5,48),0xfff5dc);
   counter.scale.y=1.35;
   const black=mesh(new T.CircleGeometry(.31,40),0x0a0814);
@@ -224,7 +224,7 @@ export function breach(scene,ground){
     rime.visible=trap.visible||(f.step===0&&f.seen?.snare==='track');
     seam.visible=rime.visible;
     if(seam.visible)seam.material.opacity=.76+.16*Math.sin(2.2*t);
-    beacon.visible=loop.visible=!!s&&!inspect;
+    beacon.visible=loop.visible=!!s&&!inspect&&!s.auto&&!G.hunt?.held&&f.line==null;
     if(s&&!inspect){
       const y=ground(s.x,s.y);
       beacon.position.set(s.x/16,y+.6+.05*Math.sin(t*3),s.y/16);

@@ -1,3 +1,4 @@
+import {onRoad} from './hunt.js';
 import {hallHint,dialText,turn} from './first-class.js';
 import {examLine} from './exam.js';
 import {seasonLine} from './seasons.js';
@@ -36,6 +37,10 @@ export function wardClutter(o){
 export const inClearing=f=>f?.campaign&&!f.done&&!f.away&&!inWard(f);
 const DEER=[[444.7,205.1],[451.6,208.6],[461.6,210.2],[472.2,217.2]];
 export function clearingClutter(o){
+  /* the old logging road through the south forest */
+  if(o.x>436*16&&o.x<449*16&&onRoad(o.x/16,o.y/16,o.type==='tree'?1.9:1.15))return true;
+  /* the lens needs room where the cedar lies and where the road ends */
+  if(o.type==='tree'&&(Math.hypot(o.x/16-440.9,o.y/16-236)<5||Math.abs(o.x/16-441.8)<5&&Math.abs(o.y/16-244.8)<1.8))return true;
   if(o.type!=='tree'&&o.type!=='rock'&&o.type!=='bush')return false;
   // Exclude seeded berry bushes from both the deck and the exposed
   // channel after the bridge falls. Share this with interaction queries.
@@ -475,11 +480,16 @@ export function firstNight(f,room){
   const inside=room==='keeperHome';
   const cleared=f.step>1||m.measure;
   const lit=f.step>0;
-  if(f.dawn){
+  if(f.dawn?.road){
+    add('Look at what you’re holding',m.waking);
+    if(m.waking)add('Follow the old road north',m.tags);
+    if(m.tags)add('Climb the fallen cedar',m.trunk);
+    if(m.trunk)add('Reach the red banners',m.banners);
+  }else if(f.dawn){
     add('Inspect the wooden fish',m.waking);
     if(m.waking)add('Escape the roots',m.reach);
   }else add('Free the hare from the copper loop',m.snare||lit);
-  if(m.snare||lit||(f.dawn&&m.reach))add('Light the lamp by the birches',lit);
+  if(m.snare||lit||(f.dawn&&(f.dawn.road?m.banners:m.reach)))add('Light the lamp by the birches',lit);
   if(!cleared&&f.supperWalk==='going')add('Walk home with Elias',false);
   else if(lit)add('Find the twelfth mark on the red post',cleared);
   if(cleared)add('Reach the cottage',f.step>1||inside||h.thread);

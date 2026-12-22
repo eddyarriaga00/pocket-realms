@@ -5,6 +5,7 @@ import {chapterDoor,findScene,roomNotes} from './eclipse/interiors.js';
 import {termChapters,termCast} from './eclipse/term.js';
 import {forestBounds,wardBounds,storyMini,openSurvey} from './eclipse/atlas.js';
 import {remember,tombstone,recordedSave} from './eclipse/memorial.js';
+import {createHunt,cedarHit,mareEarned,ROAD} from './eclipse/hunt.js';
 import {passage,awakening,memories,sealReady,SNARE} from './eclipse/passage.js';
 import {heroAge,heroIcon,ageLabel} from './eclipse/growth.js';
 import {stations as forestStations,available as winterAvailable,winterGoal,winterNotes,advanceWinter} from './eclipse/winter.js';
@@ -518,6 +519,7 @@ function blocked(x, y, r, hop) {
   if(FLOOR===1&&P.stats?.lostForest?.campaign&&!P.stats.lostForest.done&&P.stats.lostForest.step<9&&
      P.stats.lostForest.step!==3&&P.stats.lostForest.step!==7&&
      Math.abs(x-keepers.iven.x*T)<r+5&&Math.abs(y-keepers.iven.z*T)<r+5)return true;
+  if(FLOOR===1&&!HUNT.climbing()&&cedarHit(P.stats?.lostForest,x/T,y/T,r/T))return true;
   if(FLOOR===1 && P.stats?.lostForest && Math.abs(x-429*T)<22*T && forestHit(x/T,y/T,r/T,inWard(P.stats.lostForest),P.stats.lostForest))return true;
   if (KON.inside) { const kb = KON.blocked(x, y, r); if (kb !== null) return kb; }
   if (SUB.inside) { const sb = SUB.blocked(x, y, r); if (sb !== null) return sb; } // down in the subway station
@@ -1343,6 +1345,7 @@ function greatAI(e, dt, tgt, td) {
   sfx(mv === 'charge' || mv === 'leap' ? 'howl' : 'swing');
 }
 function greatTick(dt) {
+  if (beforeSword()) return; /* the great ones keep their distance until there is a blade to meet them with */
   if (tells.length) { for (const t of tells) t.t += dt; tells = tells.filter(t => t.t < t.max && !t.by.dead && !(t.by.stag > 0)); }
   if (spikes.length) { for (const s of spikes) { s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt; if (s.life > 0 && Math.hypot(P.x - s.x, P.y - 8 - s.y) < 8 && !P.dead) { hurt(s.dmg, s.x, s.y); s.life = 0; } else if (s.life > 0 && blocked(s.x, s.y + 8, 1)) { burst(s.x, s.y, '#8ff6ff', 6, 50, 0.3); s.life = 0; } } spikes = spikes.filter(s => s.life > 0); }
   if ((greatT -= dt) > 0) return; greatT = 1.5;
@@ -1422,6 +1425,7 @@ function siteBanner(title, sub, cls) {
 function siteTick(dt) {
   siteT -= dt; if (siteT > 0) return; siteT = 0.5;
   const f = P.stats.lostForest; if (!f || f.line != null || overlayOpen() || document.getElementById('chapCard') || document.getElementById('forestScene') || document.getElementById('childGame') || document.getElementById('siteBanner') || document.querySelector('#subs .line')) return;
+  if (G3.storm) return; /* nobody reads a signpost while they are being followed */
   const b = childActive() ? childBeat() : null; if (b && (b.asElias || b.kind === 'card' || b.hunter)) return;
   const seen = f.sites ??= {};
   for (let i = 0; i < SITES.length; i++) { const S = SITES[i]; if (seen[i] || Math.hypot(P.x / T - S[1], P.y / T - S[2]) > S[3]) continue; seen[i] = 1; siteBanner(S[0], S[4]); sfx('bell'); break; }
@@ -1589,6 +1593,7 @@ function hotbar(force = false) {
 }
 function attack() {
   if (P.dead) return;
+  if (HUNT.press('cut')) return;
   if (SKATE.on) SKATE.toggle(false); // step off the board to fight
   if (kitPlan) { confirmKit(); return; }
   if (buildOn) { paint(true); return; }
@@ -1951,6 +1956,7 @@ function hurt(n, fx, fy, cause = 'Combat') {
   if (P.hp <= 0) die(cause);
 }
 function dash() {
+  if (HUNT.press('roll')) return;
   if (SKATE.on) { SKATE.trick(); return; } // on the board, in the air: a flip trick
   if (P.car || (BUS.riding || CAB.riding || MONO.riding || WHEEL.riding || BALLOON.riding)) return;
   if (P.pk) { if (P.pk.mode === 'glide' || P.pk.mode === 'fly') { P.pk.v = 1.7; sfx('dash'); } return; } // a burst of speed in the air
@@ -2396,7 +2402,9 @@ function updateSurvival(dt) {
   if (dw < 0 && P.rested) dw *= 0.6;
   if (dw < 0) dw *= 1 - bonus('warm') / 100;
   if (dw < 0 && PARTY.el() === 'pyro') dw *= 0.35; // Hearth
-  P.warm = clamp(P.warm + dw * dt, 0, 100);
+  if (G3.storm) dw *= .35; /* cold is the story of this night, not the cause of death */
+  P.warm = clamp(P.warm + dw * dt, G3.storm ? 9 : 0, 100);
+  if (G3.storm) P.food = Math.max(6, P.food);
   // Rested: 8 s by a fire
   if (fire && !fire.shrine && !fire.vent) { P.restT += dt; if (P.restT > 8 && P.rested < 140) { if (!P.rested) { toast('Rested: you heal faster and the cold bites less.'); sfx('quest'); } P.rested = 150; P.restT = 0; } }
   else P.restT = 0;
@@ -2915,6 +2923,7 @@ function use(a0) {
     if(forestActionReady()){
       if(childActive()){childUse();return}
       const f=P.stats.lostForest;
+      if(f.dawn?.road&&f.step===0&&HUNT.use(passage(f)))return;
       if(f.step===2&&f.household?.escape==='outside'&&passage(f)?.id==='farewell'){
         if(!f.household.tug){
           f.household.tug=true;sfx('cord');
@@ -3545,7 +3554,7 @@ function drawElk(c, x, y, dir, t, moving) { // side view, feet at (x, y)
 function skyDragon() { if (PK.flying) { PK.fly(false); return; } if (boss || trial || duel || raid || P.dead) { toast('Not now. The dragon will not land near a fight.'); sfx('deny'); return; } P.riding = false; if (PK.fly(true)) { P.stats.flights = (P.stats.flights || 0) + 1; float(P.x, P.y - 40, 'Up!', '#bffff0'); } }
 /* The story is set on the old roads of Japan: once the childhood is over, a horse answers your whistle. */
 const onHorse = () => (P.stats.mounts || []).includes('horse');
-function stable() { const m = (P.stats.mounts ||= []); if (P.stats.lostForest?.campaign && (!childActive() || P.stats.lostForest.child?.horse) && !m.includes('horse')) m.push('horse'); return m; }
+function stable() { const m = (P.stats.mounts ||= []); if (P.stats.lostForest?.campaign && mareEarned(P.stats.lostForest) && (!childActive() || P.stats.lostForest.child?.horse) && !m.includes('horse')) m.push('horse'); return m; }
 /* after Elias's lesson the boy may call Kasumi on the roads of the childhood, but never as Elias, in a run, at a grave, indoors or inside a page */
 function childRideOk() { const c = P.stats.lostForest?.child, b = childBeat(); return !!(c?.horse && b && !b.asElias && !b.hunter && !b.graves && (b.kind === 'walk' || b.kind === 'seq') && !b.bugs && !CH.in && !CH.game && !CH.mark && !CH.flint && !document.getElementById('forestScene') && !document.getElementById('childGame')); }
 function ride(on = !P.riding) {
@@ -3790,7 +3799,7 @@ function preparePet(kind) {
   if (!pet || pet.kind !== kind) pet = { kind, x: P.x - 10, y: P.y + 4, face: 1, t: 0, dig: rand(40, 80), moving: false };
   pet.tint = petColors[P.stats.petColors?.[kind]] || '';
 }
-function petTick(dt) { keepsakeTick(dt); childTick(dt);
+function petTick(dt) { keepsakeTick(dt); childTick(dt); HUNT.tick(dt);
   const kind = P.stats.pet; if (!kind || P.dead) { pet = null; return; }
   preparePet(kind);
   pet.joy = Math.max(0,(pet.joy || 0)-dt);
@@ -5871,14 +5880,14 @@ function update(dt) {
   else if (!P.dead) {
     if (P.artBufT > 0) { P.artBufT = 0; useArt(P.artBuf); }
     mountTick(dt);
-    let [ix, iy] = CH.catch || CH.mark || CH.flint || CH.glance > 0 || CH.caught > 0 || P.mount ? [0, 0] : moveIn(); /* the catch and the seventh mark are cutscenes: the stick does not turn or move him */ if (CH.catch || CH.mark || CH.flint) { P.dashT = 0; P.sprintK = 0; P.buf = 0; P.dashBuf = 0; } const mag = Math.hypot(ix, iy);
+    let [ix, iy] = CH.catch || CH.mark || CH.flint || CH.glance > 0 || CH.caught > 0 || P.mount || HUNT.busy() ? [0, 0] : moveIn(); /* the catch and the seventh mark are cutscenes: the stick does not turn or move him */ if (CH.catch || CH.mark || CH.flint) { P.dashT = 0; P.sprintK = 0; P.buf = 0; P.dashBuf = 0; } const mag = Math.hypot(ix, iy);
     if (mag > 1) { ix /= mag; iy /= mag; }
     const grief = childActive() && !!childBeat()?.graves; if (grief) { ix *= .62; iy *= .62; P.dashT = 0; P.dashBuf = 0; } /* nobody runs to a burial */
     P.moving = mag > 0.02 || P.dashT > 0; // the stick is already dead-zoned and curved, so any input at all is a step
     if (mag > 0.02 && P.atkT <= 0) { P.angle = Math.atan2(iy, ix); P.face = faceAngle(P.angle); }
     const road = walls.some(w => w.piece === 'path' && !w.gone && Math.abs(w.x - P.x) < 8 && Math.abs(w.y - 4 - P.y) < 8); // paths are quick to walk
     // sprint (full tilt, or Shift / B held): a tenth faster, only out of a fight and never mid-swing or in the saddle
-    const fight = !!boss || enemies.some(e => !e.dead && e.kind !== 'hare' && Math.abs(e.x - P.x) < 90 && Math.abs(e.y - P.y) < 90);
+    const fight = !!boss || enemies.some(e => !e.dead && e.kind !== 'hare' && e !== HUNT.state.h && Math.abs(e.x - P.x) < 90 && Math.abs(e.y - P.y) < 90);
     if (P.stance && (stanceBlocked() || P.dashT > 0 || (P.jz || 0) > 0 || P.atkT > 0 || P.castT > 0)) setStance(''); /* a jump, roll, blow or mount stands him up */
     const run = !grief && !P.riding && !buildOn && P.atkT <= 0 && !fight && !P.stance && sprintWant(dt, Math.min(1, mag)) && !(tires() && (P.stam ?? 100) <= 0);
     if (run && tires()) { P.stam = Math.max(0, (P.stam ?? 100) - dt * 5); P.stamRest = 0.4; }
@@ -5889,6 +5898,7 @@ function update(dt) {
       P.gallopK = clamp((P.gallopK || 0) + (gal ? dt : -dt * 2.4), 0, 1);
     }
     let sp = 64 * (P.riding ? (onHorse() ? 1.0 + .9 * (P.gallopK || 0) : 1.65) : 1) * (1 + (bonus('speed') + RELIC.spd()) / 100) * (perk('run') ? 1.06 : 1) * (P.stats.lostForest?.keepsake === 'thread' ? 1.06 : 1) * (road ? 1.2 : 1) * (P.atkT > 0 ? 0.45 : 1) * (clock.blizzard && !nearFire(P.x, P.y) ? 0.9 : 1) * (1 + 0.1 * P.sprintK);
+    sp *= HUNT.pace();
     if (P.stance) sp *= P.stance === 'crawl' ? 0.07 : 0.13; /* a crouch-walk about a walk's pace, a crawl a slow creep (Crouch_Fwd_Loop and crawlPose keep the feet and hands planted at these) */
     if (P.dashT > 0) { sp = 205; ix = Math.cos(P.dashA); iy = Math.sin(P.dashA); P.dashT -= dt; if (Math.random() < 0.7) parts.push({ x: P.x, y: P.y, vx: 0, vy: 0, life: 0.2, max: 0.2, col: 'ghost', grav: 0, face: P.face }); }
     else if (mag <= 0.02) { ix = iy = 0; }
@@ -7313,7 +7323,7 @@ function gpsPlaces() {
 let gpsT = 0, gpsKey = '';
 let boardMode='', lineKey='', lineTime=-1, rideShown=null;
 function skateHud(){
-  { const can = started && FLOOR === 1 && !G3.indoor && (!childActive() || childRideOk()) && stable().length > 0 && !P.car; if (can !== rideShown) { rideShown = can; document.body.classList.toggle('canRide', can); } $('#bRide').classList.toggle('on', !!P.riding); }
+  { const can = started && FLOOR === 1 && !G3.indoor && (!childActive() || childRideOk()) && mareEarned(P.stats.lostForest) && stable().length > 0 && !P.car; if (can !== rideShown) { rideShown = can; document.body.classList.toggle('canRide', can); } $('#bRide').classList.toggle('on', !!P.riding); }
   const mode=!SKATE.on?'walk':P.jT>0?'flip':'manual';
   if(mode==='walk' && boardMode==='walk')return;
   const box=$('#skateBox');
@@ -7767,7 +7777,7 @@ function mapRoute(dt) {
   }
   if (!G3.indoor && !P.dead && !P.pk && !traveling) historyTrail.record(FLOOR,P.x/T,P.y/T);
   const manual = inForestChapter()?null:markOf();
-  const q = SET.guidance && !G3.indoor && !manual && !P.dead && !RACE.on && qtCache;
+  const q = SET.guidance && !G3.storm && !G3.indoor && !manual && !P.dead && !RACE.on && qtCache;
   const m = manual || (q && !q.dead && !q.down && !q.gone && Number.isFinite(q.x + q.y)
     ? { x:q.x/T, y:q.y/T, quest:true } : null);
   MAP.guide = m;
@@ -8488,7 +8498,8 @@ function childFinish(){
   // The Chronicle and flour map have already played on the cottage route.
   f.child.done=true;
   f.age=12;
-  f.dawn={intro:1,firstBridge:f.child.said?.firstBridge};
+  f.dawn={intro:1,road:1,firstBridge:f.child.said?.firstBridge};
+  P.food=34;P.warm=46;
   delete f.line;
   const waking=passage(f);
   forestPlace(waking.x,waking.y);
@@ -8941,12 +8952,27 @@ function showForest(){
     releaseControls();paused=overlayOpen();resetTiming();renderQuest();useMoreT=0;renderUsePrompt();save(true);
   }
 }
+/* The long way home: the age-twelve opening on foot. See eclipse/hunt.js. */
+const HUNT=createHunt({P,T,sfx,shake,buzz,
+  makeHunter(x,y){const e=mkEnemy('shade',x,y,true);e.hunter=true;e.stun=1;enemies.push(e);return e},
+  removeEnemy(e){enemies=enemies.filter(o=>o!==e)},
+  release:releaseControls,dread:dreadSet,gentle:()=>!!(SET.calm||SET.reduceMotion),
+  say:(who,text)=>chat(who,text,'sys'),tip:text=>toast(text,2600),save:()=>save(true),place:(x,y)=>forestPlace(x*T,y*T),
+  refresh(){qtCache=forestGoal();qtT=0;useMoreT=0;renderUsePrompt();renderQuest()},
+  camera(){camRecentre()},lie:on=>setStance(on?'crawl':''),pick(){P.pickAt=performance.now()},
+  farStep(v){sfx('step');rings.push({x:HUNT.state.h?.x??P.x,y:HUNT.state.h?.y??P.y,life:.5,max:.5,r:9,col:'#8fb0d0'})},
+  roll(x,y){const side=(P.x-x>=0?1:-1);P.dashA=side>0?.35:Math.PI-.35;P.dashT=.2;P.rollT=.34;P.dashCd=.5;releaseControls();sfx('dash');buzz(14);burst(P.x,P.y,'#a9b6c8',10,60,.4,0)},
+  cut(){slashes.push({eclipse:true,x:P.x,y:P.y-14,a:-Math.PI/2,life:.5,max:.5,by:P,fin:true});P.atkT=.26;P.combo=2;flash=.55;shake(.6);hitStop=Math.max(hitStop,.16);slow=Math.max(slow,.35);sfx('artRelease');sfx('shatter');buzz(60);
+    burst(P.x,P.y-26,'#ffffff',22,150,.6,60);burst(P.x,P.y-26,'#0a0a10',22,130,.8,60)},
+  hit(){flash=.3;shake(.55);sfx('hurt');buzz(70)}
+});
 function forestActionReady(){
   if(childActive())return childReady();
   if(!inForestChapter()||P.dead||P.car||P.riding||traveling||G3.indoor||P.pk||P.jz>0||run)return false;
   const f=P.stats.lostForest;
   if(f.line!=null||f.step===3||f.step===7||sealReady(f)||practice(f)||winterGoal(f))return false;
   const stop=passage(f);
+  if(stop?.auto||HUNT.busy())return false;
   if(stop)return dist(P,stop)<1.52*T;
   if(f.hall)return false;
   if(f.dawn&&f.step===1)return false; // The window escape requires the indoor ward.
@@ -8988,11 +9014,12 @@ function beginJourney() {
     if(!had){
       P.stats.lostForest={campaign:true,edition:1,mode:journey.mode||"standard",step:0,age:12,line:0,home:{x:P.x,y:P.y}};
       if(journey.opening==='canon'||(!journey.opening&&QS.has('canon'))){
-        P.stats.lostForest.dawn={};
+        P.stats.lostForest.dawn={road:1};
+        P.food=34;P.warm=46; /* a night and a day of running */
         delete P.stats.lostForest.line;
       }else if(!QS.has('nochild'))P.stats.lostForest.child={beat:0}; /* tools skip the childhood chapters */
       if(journey.mode==='hardcore')P.stats.lostForest.runId=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
-      forestPlace(openingStage.x*T,openingStage.z*T);
+      forestPlace(...(P.stats.lostForest.dawn?ROAD.wake.map(v=>v*T):[openingStage.x*T,openingStage.z*T]));
     }
     if(onForestPath()){
       document.body.classList.add('forestPath');
@@ -9102,6 +9129,7 @@ const G3 = {
         return {id:'cine-'+shot,at:cs.at,seek:!!cs.key,gnd:!!cs.key,yaw:cs.yaw+(cs.orbit??.01)*elapsed,dist:cs.dist-(cs.push||.03)*elapsed,pitch:cs.pitch,y:cs.y,low:1,snap:CH.in||cs.snap?1:0}}
       else cineKey=''}
     if(sysCamT>performance.now())return {id:'sys',yaw:0,orbit:.45,dist:2.7,pitch:.08,y:1.1};
+    {const shot=HUNT.cam();if(shot)return shot}
     if(!childActive()||!CH.live)return null;
     const b=childBeat();if(!b)return null;
     if(b.kind==='card')return {id:'card'+b.n,yaw:0,orbit:.2,dist:7.4,pitch:.5,y:1.3};
@@ -9138,6 +9166,9 @@ const G3 = {
     if(b.kind==='walk'||b.kind==='game')return {id:'walk',dist:3.9,pitch:.2,y:.85,k:.6};
     return null;
   },
+  get hunt(){return started?HUNT.view():null},
+  /* the storm of the first night, from the cedars to the cottage door */
+  get storm(){const f=P.stats.lostForest;return !!(started&&f?.dawn?.road&&f.step<2&&!f.done&&onForestPath())},
   get child(){if(!started||!childActive())return null;const b=childBeat()||{};const c0=P.stats.lostForest.child,mp=(b.mare||c0.horse)&&!P.riding&&!b.asElias&&!CH.in?(c0.mareAt||MARE):null;return {mare:mp?{x:mp[0],y:mp[1]}:null,kumo:b.ride?CH.el:!b.asElias&&!CH.in&&(b.mare||c0.horse)?{x:KUMO_RAIL[0],y:KUMO_RAIL[1]}:null,eliasMounted:!!b.ride,elias:CH.el,eliasSit:!!CH.elSit,asElias:!!b.asElias,kin:P.look.avatar,noBaby:!!b.noBaby&&!(b.cast&&CH.given===P.stats.lostForest.child.beat),tea:CH.in&&CH.game==='tea'?globalThis.__tea||{i:0,lv:[0,0],held:false}:null,dawn:!!b.graves,murk:!!b.asElias&&!b.graves,cast:CH.par?CH.par.filter(q=>!q.gone).map(q=>q.baby&&CH.given===P.stats.lostForest.child.beat?{...q,baby:0}:q):null,atStones:b.graves&&CH.atStones,shoreListen:CH.shoreListen,graves:b.graves?(P.stats.lostForest.child.i||0):P.stats.lostForest.child.beat>GRAVES_AT?3:0,scale:b.asElias?1.04:(CHILD_SCALE[b.age]||1),lantern:!!b.lantern&&!CH.in,indoors:!!CH.in,notches:b.asElias?0:P.stats.lostForest.child.beat<2?6:P.stats.lostForest.child.beat===2?(P.stats.lostForest.child.cut7?7:6):Math.min(12,b.age||7),flint:CH.flint?{ph:CH.flint.ph,t:CH.flint.t,hits:CH.flint.hits,n:CH.flint.n,st:CH.flint.st,ok:CH.flint.ok}:null,mark:CH.mark?{ph:CH.mark.ph,t:CH.mark.t,k:CH.mark.k,held:CH.mark.held}:null,jar:b.bugs?{n:CH.catch?CH.catch.keep:Math.min(1,P.stats.lostForest.child.i||0),rel:!!CH.catch?.rel,dur:CH.catch?.dur||0,bug:CH.catch?[CH.catch.x,CH.catch.y]:c0.i>=b.pts.length?null:(g=>g&&[g.x,g.y])(childGoalPx()),t:CH.catch?CH.catch.t:-1,listen:CH.listen||0,sing:CH.bugT||0,alert:CH.alert||0}:b.mid==='mark'&&!CH.mark&&!c0.cut7?carriedJar:null}},
   terrainProgress(value){BOOT.stage=value},
   get eclipseTerrain(){return !had||!!P.stats.lostForest?.campaign},
@@ -9412,4 +9443,4 @@ function clearSites() { if (sitesFor === world) return; sitesFor = world; if (FL
   });
   world.sitesCleared = n; }
 clearSites();
-window.__game = { greatSpawn, get room(){return ROOM}, blk:(x,y)=>blocked(x*T,y*T,6), tile:(x,y)=>world.tileAt(x*T,y*T), recentre:()=>camRecentre(), set studio(v){STUDIO=v;const h=v?.hero;if(h){const a=Math.atan2(h.to[1]-h.y,h.to[0]-h.x);Object.assign(P,{x:h.x*T,y:h.y*T,vx:0,vy:0,angle:a,face:faceAngle(a)});if(h.age)P.stats.lostForest.age=h.age;if(h.age<12){WS().cur='fist';P.wep='fist'}if(h.step!=null)P.stats.lostForest.step=h.step;delete P.stats.lostForest.line}}, get studio(){return STUDIO}, RELAY, chat, showForest, systemWindow, blocked: (x, y, r) => blocked(x, y, r), childDbg: () => childActive() ? { jt: CH.catch ? CH.catch.t : -1, i: P.stats.lostForest.child.i || 0, beat: P.stats.lostForest.child.beat, kind: childBeat()?.kind, goal: childGoalPx(), ready: childReady(), el: CH.el, hunter: CH.hunter && { x: CH.hunter.x, y: CH.hunter.y, hv: CH.hv, psp: CH.psp, cry: CH.cry, decoy: !!CH.decoy, mv: P.moving } } : null, get CV() { return CV; }, get WORK() { return WORK; }, get RACE() { return RACE; }, get EMPIRE() { return EMPIRE; }, get STYLE() { return STYLE; }, get HOOPS() { return HOOPS; }, get MONO() { return MONO; }, get GUIDE() { return GUIDE; }, get WRECK() { return WRECK; }, get FEST() { return LANF; }, get RAMP() { return RMPG; }, get WHEEL() { return WHEEL; }, get GOLF() { return GOLF; }, get BALLOON() { return BALLOON; }, get STARS() { return STARS; }, get skyD() { return skyD; }, get BRAWL() { return BRAWL; }, get MONEY() { return MONEY; }, damage, phone: v => { openPhone(); phoneView(v); }, nearWalker, GLD, get SHOP() { return SHOP; }, enterCar: c => enterCar(c), drivePad, get HP() { return HP; }, get SHIFT() { return SHIFT; }, get TX() { return TX; }, get BOND() { return BOND; }, get SKATE() { return SKATE; }, get CUTS() { return CUTS; }, get SK() { return SK; }, RESCUE, ROOM, HOME, get LIFE() { return LIFE; }, get BRAWL() { return BRAWL; }, SUB, FEED, CAB, BUS, MONEY, KON, STK, METRO, gateAt, inCityPx, EATS, BEAT, SPIRE, TAGS, STREET, beatClock, hurt, WB, enemies: () => enemies, PUZ, CHESTS_PUZ: () => CHESTS.puzzles(), burstSlow: k => { burstSpeed = k; }, G3, RELIC, HEIST, WANTED, WP, warpTo, WISH, STUNT, CHESTS, TTR, blocked, solidTile, carHurt, TUNE, lendCar, garageGo, roadSpot, get fireEvt() { return fireEvt; }, startFire: () => { fireT = 0; }, envHit, SHARDS, get strikes() { return strikes; }, giveShield, get ice() { return ice; }, radioNow, nextStation, PARTY, RACE, ELEM, damage, useArt, SOC, WORK, FAUNA, CIVIC, WANTED, PK, jump, gpsPlaces, riftQueue, giveWep, equip, WS, shoot, get tracers() { return tracers; }, get arrows() { return arrows; }, get stuck() { return stuck; }, get casting() { return P.castT > 0; }, get tells() { return tells; }, get spikes() { return spikes; }, get bow() { return wepId() === 'bow' && (P.bowT > 0 || P.aimT > 0) ? { draw: P.bowT > 0 ? Math.min(1, P.bowT / (WEP.bow.draw + 0.5)) * 0.55 + (P.bowT > WEP.bow.draw ? Math.min(0.45, (P.bowT - WEP.bow.draw) * 0.7) : 0) : 0 } : null; }, spawnAt: (k, dx, dy) => { const e = mkEnemy(k, P.x + dx, P.y + dy, true); e.fromBoss = true; enemies.push(e); return e.hp; }, get cineS() { return cine && { q: cine.q.id, st: cine.st }; }, get paused() { return paused; }, talkQ: () => talkNpc && [talkNpc.id, npcState(talkNpc), (npcQuest(talkNpc) || {}).id], get rift() { return rift; }, get enemiesL() { return enemies; }, map: { view: MAP.view, mark: (x, y) => { setMark(x == null ? null : { x, y }); mapRoute(1); }, get route() { return MAP.route; }, base: () => mapBase(), pins: () => mapPins() }, openJournal, closeJournal, jlog, get buildWhy() { return buildWhy; }, questTarget, openTalk, openJobs, bounty, startRun, get run() { return run; }, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor || KON.inside || SUB.inside || HOME.inside || ROOM.inside; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
+window.__game = { greatSpawn, get hunt(){return HUNT}, get room(){return ROOM}, blk:(x,y)=>blocked(x*T,y*T,6), tile:(x,y)=>world.tileAt(x*T,y*T), recentre:()=>camRecentre(), set studio(v){STUDIO=v;const h=v?.hero;if(h){const a=Math.atan2(h.to[1]-h.y,h.to[0]-h.x);Object.assign(P,{x:h.x*T,y:h.y*T,vx:0,vy:0,angle:a,face:faceAngle(a)});if(h.age)P.stats.lostForest.age=h.age;if(h.age<12){WS().cur='fist';P.wep='fist'}if(h.step!=null)P.stats.lostForest.step=h.step;delete P.stats.lostForest.line}}, get studio(){return STUDIO}, RELAY, chat, showForest, systemWindow, blocked: (x, y, r) => blocked(x, y, r), childDbg: () => childActive() ? { jt: CH.catch ? CH.catch.t : -1, i: P.stats.lostForest.child.i || 0, beat: P.stats.lostForest.child.beat, kind: childBeat()?.kind, goal: childGoalPx(), ready: childReady(), el: CH.el, hunter: CH.hunter && { x: CH.hunter.x, y: CH.hunter.y, hv: CH.hv, psp: CH.psp, cry: CH.cry, decoy: !!CH.decoy, mv: P.moving } } : null, get CV() { return CV; }, get WORK() { return WORK; }, get RACE() { return RACE; }, get EMPIRE() { return EMPIRE; }, get STYLE() { return STYLE; }, get HOOPS() { return HOOPS; }, get MONO() { return MONO; }, get GUIDE() { return GUIDE; }, get WRECK() { return WRECK; }, get FEST() { return LANF; }, get RAMP() { return RMPG; }, get WHEEL() { return WHEEL; }, get GOLF() { return GOLF; }, get BALLOON() { return BALLOON; }, get STARS() { return STARS; }, get skyD() { return skyD; }, get BRAWL() { return BRAWL; }, get MONEY() { return MONEY; }, damage, phone: v => { openPhone(); phoneView(v); }, nearWalker, GLD, get SHOP() { return SHOP; }, enterCar: c => enterCar(c), drivePad, get HP() { return HP; }, get SHIFT() { return SHIFT; }, get TX() { return TX; }, get BOND() { return BOND; }, get SKATE() { return SKATE; }, get CUTS() { return CUTS; }, get SK() { return SK; }, RESCUE, ROOM, HOME, get LIFE() { return LIFE; }, get BRAWL() { return BRAWL; }, SUB, FEED, CAB, BUS, MONEY, KON, STK, METRO, gateAt, inCityPx, EATS, BEAT, SPIRE, TAGS, STREET, beatClock, hurt, WB, enemies: () => enemies, PUZ, CHESTS_PUZ: () => CHESTS.puzzles(), burstSlow: k => { burstSpeed = k; }, G3, RELIC, HEIST, WANTED, WP, warpTo, WISH, STUNT, CHESTS, TTR, blocked, solidTile, carHurt, TUNE, lendCar, garageGo, roadSpot, get fireEvt() { return fireEvt; }, startFire: () => { fireT = 0; }, envHit, SHARDS, get strikes() { return strikes; }, giveShield, get ice() { return ice; }, radioNow, nextStation, PARTY, RACE, ELEM, damage, useArt, SOC, WORK, FAUNA, CIVIC, WANTED, PK, jump, gpsPlaces, riftQueue, giveWep, equip, WS, shoot, get tracers() { return tracers; }, get arrows() { return arrows; }, get stuck() { return stuck; }, get casting() { return P.castT > 0; }, get tells() { return tells; }, get spikes() { return spikes; }, get bow() { return wepId() === 'bow' && (P.bowT > 0 || P.aimT > 0) ? { draw: P.bowT > 0 ? Math.min(1, P.bowT / (WEP.bow.draw + 0.5)) * 0.55 + (P.bowT > WEP.bow.draw ? Math.min(0.45, (P.bowT - WEP.bow.draw) * 0.7) : 0) : 0 } : null; }, spawnAt: (k, dx, dy) => { const e = mkEnemy(k, P.x + dx, P.y + dy, true); e.fromBoss = true; enemies.push(e); return e.hp; }, get cineS() { return cine && { q: cine.q.id, st: cine.st }; }, get paused() { return paused; }, talkQ: () => talkNpc && [talkNpc.id, npcState(talkNpc), (npcQuest(talkNpc) || {}).id], get rift() { return rift; }, get enemiesL() { return enemies; }, map: { view: MAP.view, mark: (x, y) => { setMark(x == null ? null : { x, y }); mapRoute(1); }, get route() { return MAP.route; }, base: () => mapBase(), pins: () => mapPins() }, openJournal, closeJournal, jlog, get buildWhy() { return buildWhy; }, questTarget, openTalk, openJobs, bounty, startRun, get run() { return run; }, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor || KON.inside || SUB.inside || HOME.inside || ROOM.inside; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };

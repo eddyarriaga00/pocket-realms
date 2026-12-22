@@ -1,0 +1,305 @@
+// The long way home: the age-twelve opening, played. The child wakes deep in
+// the south forest and walks the old logging road to the lamp while something
+// walks behind. It moves only while they move. Coordinates are in tiles.
+// Saves keep f.dawn.road (this route was opted into on creation) and the
+// ordinary f.seen flags. Everything else here belongs to the running page.
+export const ROAD={wake:[444.6,284.4],lantern:[442.6,275.4],berries:[442.4,265.2],tags:[441.2,254.4],
+  trunk:[441.6,245.9],reach:[440.9,237.4],again:[440.8,232.6],banners:[440.5,216.3],line:218.6};
+/* The old logging road, south to north. Trees are kept off it. */
+export const PATH=[[444.9,286.4],ROAD.wake,ROAD.lantern,[441.6,270.4],ROAD.berries,[442,260],ROAD.tags,[441.6,250],ROAD.trunk,[441.4,241.5],ROAD.reach,ROAD.again,[440.5,227.6]];
+export const onRoad=(x,y,w)=>{
+  if(y<227||y>288)return false;
+  for(let i=0;i+1<PATH.length;i++){const [ax,ay]=PATH[i],[bx,by]=PATH[i+1],dx=bx-ax,dy=by-ay,k=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy)));
+    if(Math.hypot(x-ax-dx*k,y-ay-dy*k)<w)return true}
+  return false;
+};
+
+const at=(stop,k,id,verb,title,hint,lines,action,choices)=>stop(id,ROAD[k][0],ROAD[k][1],verb,title,hint,lines,action,choices);
+export function longRoad(stop){
+  return [
+    {...at(stop,'wake','waking','Look','Under the cedars','Look at what you’re holding.',[
+      ['bank','Under the cedars','Rain runs down your sleeve. Your knee has bled through the cloth. You ran until your legs stopped, and you must have slept where you fell.'],
+      ['knot','A little wooden fish','Your fingers have gone white around a carved fish. One fin is chipped. You know exactly where the chip is, even in the dark. Whose is it?']
+    ],'Get up')},
+    {...at(stop,'lantern','lantern','Look','Find the old road','North, uphill, out of the trees. There is something pale by the road.'),quick:1},
+    {...at(stop,'berries','berries','Pick','Something to eat','You have not eaten since yesterday. Look for red berries beside the road.'),quick:1},
+    {...at(stop,'tags','tags','Listen','The prayer cord','Paper is moving in the rain ahead. Follow the road north to it.'),quick:1},
+    {...at(stop,'trunk','trunk','Climb','A fallen cedar','A cedar has come down across the road. Climb over it.'),quick:1},
+    {...at(stop,'reach','reach','Wait','The footsteps have stopped','Keep to the road. The bridge is ahead, and then the red banners.'),quick:1,auto:1},
+    {...at(stop,'banners','banners','Run','Run for the red banners','Do not stop. Hold sprint. Over the bridge, up to the two red banners.'),quick:1,auto:1}
+  ];
+}
+export const huntStop=(f,list)=>list.find(s=>!f.seen?.[s.id])||null;
+/* True from the moment they wake until the lamp is lit. */
+export const onLongRoad=f=>!!(f?.dawn?.road&&f.step===0&&!f.done&&!f.away);
+/* Kasumi belongs to the settlement. Nobody rides her out of a nightmare. */
+export const mareEarned=f=>!f?.dawn||f.step>5||!!(f.seen?.mareWater||f.seen?.mareCare);
+
+/* How far behind it walks, and how it closes in as the road goes by. */
+export const gapFor=seen=>seen?.tags?6.6:seen?.berries?8.2:seen?.lantern?10.5:13;
+/* It hears feet. Running opens the distance a little; stopping hands it over. */
+export function chasePace(gap,speed,misses=0){
+  const ease=Math.min(.9,misses*.3);
+  const want=speed<.6?4.6:speed*.93+(gap-4.4)*.55;
+  return Math.max(2.3,Math.min(7.4,want))-ease;
+}
+/* The ring closes on 1. A press counts inside the window; each miss widens it. */
+export function judge(k,misses=0,gentle=false){
+  const open=Math.max(.3,.66-misses*.1-(gentle?.16:0));
+  return k<open?'early':k<=1.02?'good':'late';
+}
+
+const LINES={
+  lantern:[['','A travelling lantern, trodden flat. The glass is still warm.'],
+    ['','Beside it, two sets of prints. The small ones are yours. The others have no heel.']],
+  berries:[['','Sour enough to close one eye. You eat every one of them.'],['','You stop chewing. Behind you, one more footstep. Then nothing.']],
+  tags:[['','Old prayer slips on a cord. Someone has mended the knots, and not long ago.'],
+    ['','A bell, a long way north. You know that bell. Home is under it.']],
+  trunk:[['','Your knee opens again on the bark. You do not make a sound.']],
+};
+
+export function createHunt(g){
+  const {P,T}=g,S={ph:'',t:0,miss:0,still:0,echo:0,h:null,arm:null,spd:0,lx:0,ly:0,glance:0,seenIt:false,lock:null,beat:0};
+  const f=()=>P.stats.lostForest,seen=()=>(f().seen??={});
+  let ui=null,queue=[];
+  const say=(list,gap=2.6)=>list.forEach(([who,text],i)=>queue.push({at:S.clock+i*gap+.15,who,text}));
+  S.clock=0;
+  function drop(){if(S.h)g.removeEnemy(S.h);S.h=null}
+  function spawn(x,y){
+    drop();const h=g.makeHunter(x*T,y*T);h.fade=0;S.h=h;return h;
+  }
+  function lock(){S.lock=[P.x,P.y];g.release()}
+  function prompt(kind){
+    hide();
+    ui=document.createElement('button');ui.id='huntCue';ui.type='button';ui.dataset.kind=kind;
+    ui.innerHTML='<i></i><b>'+(kind==='roll'?'Roll':'Cut')+'</b>';
+    ui.setAttribute('aria-label',kind==='roll'?'Roll when the ring closes':'Cut when the ring closes');
+    const go=e=>{e.preventDefault();e.stopPropagation();press(kind)};
+    ui.addEventListener('pointerdown',go);
+    document.body.append(ui);
+  }
+  function hide(){ui?.remove();ui=null}
+  function phase(ph){S.ph=ph;S.t=0;document.body.classList.toggle('huntCine',['rise','roll','cut','sever','glance','down'].includes(ph))}
+  function reset(){
+    hide();drop();g.dread(null);S.arm=null;S.lock=null;queue=[];S.ph='';S.miss=0;S.glance=0;
+    document.body.classList.remove('huntCine','huntRoad','eclipseCut');S.on=false;
+  }
+  const windup=()=>(S.ph==='roll'?1.5:1.35)*(g.gentle()?1.7:1)*(1+.12*S.miss);
+
+  function press(kind){
+    if(!onLongRoad(f())||S.ph!=='roll'&&S.ph!=='cut')return false;
+    /* Either button counts as an answer, but only the one asked for works. */
+    if(S.answered)return true;
+    const k=S.t/windup(),r=kind===S.ph?judge(k,S.miss,g.gentle()):'early';
+    if(r!=='good'){
+      if(k<.22)return true; /* a stray tap from the walk is not a mistake */
+      S.answered='miss';ui?.classList.add('bad');g.sfx('deny');return true;
+    }
+    S.answered='good';ui?.classList.add('good');
+    if(S.ph==='roll'){
+      S.lock=null;g.roll(S.h.x,S.h.y);
+      S.rolled=.75;hide();
+    }else sever();
+    return true;
+  }
+  function sever(){
+    hide();phase('sever');S.miss=0;
+    if(S.arm){S.arm.cut=.001;S.arm.k=1}
+    document.body.classList.add('eclipseCut');
+    g.cut();
+    say([['','You did not swing anything. The dark did.']],0);
+  }
+  function hurt(text){
+    hide();S.miss++;S.arm=null;
+    P.hp=Math.max(P.maxHp*.25,P.hp-P.maxHp*.12);
+    g.hit();phase('down');queue=[];
+    say([['',text]],0);
+  }
+  function rise(){
+    phase('rise');S.miss=0;
+    /* wherever they left the road, it happens on the road */
+    P.x=Math.max(439.4*T,Math.min(442.4*T,P.x));lock();
+    /* it is already in front of them */
+    const h=S.h||spawn(P.x/T,P.y/T-4.4);
+    h.x=P.x;h.y=P.y-4.4*T;h.near=0;h.listen=1;h.fade=0;
+    P.angle=-Math.PI/2;P.face='up';
+    queue=[];say([['','It is not behind you any more.']],0);
+    g.sfx('rustle');
+  }
+  function startRun(){
+    phase('run');S.lock=null;S.arm=null;document.body.classList.remove('eclipseCut');
+    seen().reach=true;g.save();g.refresh();
+    const h=S.h||spawn(P.x/T,P.y/T+6);
+    h.x=P.x;h.y=P.y+5.6*T;h.fade=0;h.near=0;h.listen=0;S.grace=1.5;S.lx=P.x;S.ly=P.y;S.spd=4;
+    g.camera(-Math.PI/2);
+    queue=[];say([['','It is behind you again. Run.']],0);
+    g.tip('Hold sprint');
+  }
+
+  function use(stop){
+    if(!stop?.quick||stop.auto)return false;
+    const id=stop.id;
+    if(id==='berries'){g.pick();P.food=Math.min(100,(P.food||0)+34);P.hp=Math.min(P.maxHp,P.hp+P.maxHp*.15)}
+    if(id==='lantern'){g.pick();g.sfx('crockery')}
+    if(id==='tags'){g.sfx('bellFar');setTimeout(()=>g.sfx('bellFar'),2300)}
+    if(id==='trunk'){S.climb={t:0,x:P.x,y:P.y,to:ROAD.trunk[1]-2.5};g.release();g.sfx('rustle')}
+    seen()[id]=true;queue=[];say(LINES[id]);
+    if(id==='berries')S.glanceAt=S.clock+4.4;
+    if(id!=='trunk')g.sfx('ui');
+    g.save();g.refresh();
+    return true;
+  }
+
+  function stalk(dt,moving){
+    const s=seen(),gap=gapFor(s);
+    if(!s.waking)return;
+    if(!S.h){const h=spawn(P.x/T-.4,Math.min(309,P.y/T+gap+3));h.listen=0}
+    const h=S.h,dx=P.x-h.x,dy=P.y-h.y,d=Math.hypot(dx,dy)||1,far=d/T;
+    const gone=s.trunk; /* past the fallen cedar the footsteps stop, and that is worse */
+    h.fade+=((gone||far<gap-2.6?0:.96)-h.fade)*Math.min(1,dt*(gone?1.4:1.1));
+    if(gone&&h.fade<.05){drop();return}
+    h.stun=1;h.hp=h.maxHp;h.near=0;h.listen=moving?0:1;
+    /* it never gets there first: walk at it and it is simply further back in the rain */
+    if(far<gap-2.6&&h.fade<.12){h.x=P.x+(Math.random()-.5)*3*T;h.y=Math.min(309*T,P.y+(gap+1.5)*T)}
+    if(moving&&far>gap){const sp=Math.min(d,Math.max(2,S.spd*1.04)*T*dt*(far>gap+3?1.8:1));h.x+=dx/d*sp;h.y+=dy/d*sp}
+    h.face=Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up');
+    if(moving){S.still=0;S.echo=1}
+    else if(S.echo&&(S.still+=dt)>.42){
+      g.farStep(1-Math.min(.75,far/18));if(S.echo++>=(s.tags?2:1))S.echo=0;S.still=.02;
+    }
+    g.dread(Math.max(0,.34-far*.025));
+  }
+
+  function run(dt){
+    const h=S.h;if(!h){startRun();return}
+    h.stun=1;h.hp=h.maxHp;h.fade=Math.min(1,h.fade+dt*1.4);
+    if(S.grace>0){S.grace-=dt;h.near=.5;return}
+    const dx=P.x-h.x,dy=P.y-h.y,d=Math.hypot(dx,dy)||1,gap=d/T;
+    const v=chasePace(gap,S.spd,S.runMiss||0),step=Math.min(d,v*T*dt);
+    h.x+=dx/d*step;h.y+=dy/d*step;h.near=Math.max(0,Math.min(1,1-(gap-1.4)/3));
+    h.face=Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up');
+    g.dread(Math.max(.25,1-gap/8));
+    if((S.beat-=dt)<=0){S.beat=Math.max(.34,gap*.12);g.sfx('heart');if(gap<3)g.buzz(12)}
+    if(!S.bridge&&P.y<226*T){S.bridge=1;g.sfx('bell');say([['','The bell. Closer now. Somebody is ringing it by hand.']],0)}
+    if(gap<1.2){
+      S.runMiss=(S.runMiss||0)+1;P.hp=Math.max(P.maxHp*.25,P.hp-P.maxHp*.1);g.hit();
+      g.place(...ROAD.again);h.x=P.x;h.y=P.y+6.4*T;S.grace=1.6;S.bridge=0;S.lx=P.x;S.ly=P.y;S.spd=4;
+      queue=[];say([['','Get up. Get up. Run.']],0);return;
+    }
+    if(P.y<ROAD.banners[1]*T+8){
+      seen().banners=true;phase('watch');h.near=0;h.x=Math.max(438.8*T,Math.min(442.2*T,h.x));h.y=Math.max(h.y,ROAD.line*T);
+      g.dread(null);g.sfx('rustle');S.runMiss=0;
+      queue=[];say([['','It stops at the red banners, as if there were a wall there.'],['','It does not leave. It stands in the rain and waits for you to come back out.']],3.2);
+      g.save();g.refresh();
+    }
+  }
+
+  function tick(dt){
+    const F=f();
+    if(!onLongRoad(F)){if(S.on)reset();return}
+    if(!S.on){
+      S.on=true;document.body.classList.add('huntRoad');S.lx=P.x;S.ly=P.y;
+      const s=seen();if(!s.waking){S.lying=1;g.lie(true)}
+      else if(s.banners){const h=spawn(440.4,ROAD.line+.3);h.fade=1;phase('watch')}
+      else if(s.reach){g.place(...ROAD.again);phase('')}
+    }
+    S.clock+=dt;S.t+=dt;
+    while(queue.length&&queue[0].at<=S.clock){const q=queue.shift();g.say(q.who,q.text)}
+    const inst=Math.min(9,Math.hypot(P.x-S.lx,P.y-S.ly)/Math.max(dt,1e-3)/T);S.lx=P.x;S.ly=P.y;
+    S.spd+=(inst-S.spd)*Math.min(1,dt*5);
+    if(S.rolled>0)S.rolled-=dt;
+    if(S.lock){P.x=S.lock[0];P.y=S.lock[1];P.vx=P.vy=0;P.moving=false}
+    const s=seen();
+    if(S.lying&&s.waking){S.lying=0;g.lie(false)}
+    if(s.waking&&!S.ph&&!S.climb){
+      /* whatever they walk past, they walk past: the road never sends them back */
+      const order=['lantern','berries','tags'];
+      for(let i=0;i<3;i++){const id=order[i],next=i<2?ROAD[order[i+1]][1]+3:ROAD.trunk[1]+2.4;
+        if(!s[id]&&P.y<next*T){s[id]='passed';g.refresh()}}
+      if(!s.trunk&&P.y<(ROAD.trunk[1]-.35)*T){
+        if(P.y<(ROAD.trunk[1]-2)*T){s.trunk='passed';g.refresh()}}
+    }
+    if(S.climb){
+      const c=S.climb;c.t+=dt;const u=Math.min(1,c.t/1.25),e=u*u*(3-2*u);
+      S.lock=null;P.x=c.x+(ROAD.trunk[0]*T-c.x)*e;P.y=c.y+(c.to*T-c.y)*e;P.vx=P.vy=0;P.angle=-Math.PI/2;P.face='up';P.moving=false;
+      S.lift=Math.sin(Math.PI*u)*.62;S.vault=u;
+      if(u>=1){S.climb=null;S.lift=0;S.vault=0;g.sfx('step');g.shake(.1)}
+      return;
+    }
+    if(S.ph==='glance'){
+      if(S.t>2.1){phase('');S.lock=null;g.camera(-Math.PI/2)}
+      else if(S.h){S.h.fade=1;S.h.stun=1;S.h.listen=1}
+      return;
+    }
+    if(!S.ph&&S.glanceAt&&S.clock>S.glanceAt&&S.h&&!P.moving||!S.ph&&S.glanceAt&&S.clock>S.glanceAt+2.5&&S.h){
+      S.glanceAt=0;const h=S.h;h.x=P.x+.5*T;h.y=P.y+6.6*T;h.fade=1;phase('glance');lock();g.sfx('rustle');g.sfx('heart');
+      queue=[];say([['','Do not run. It has not decided yet.']],0);return;
+    }
+    if(!S.ph){
+      if(s.reach&&!s.banners){startRun();return}
+      if(s.trunk&&!s.reach&&P.y<ROAD.reach[1]*T){rise();return}
+      if(!s.banners)stalk(dt,inst>.35);
+      return;
+    }
+    const h=S.h;if(h){h.stun=1;h.hp=h.maxHp}
+    if(S.ph==='rise'){
+      h.fade=Math.min(1,S.t/1.1);h.near=Math.max(0,(S.t-1.2)*1.2);g.dread(Math.min(.8,S.t*.4));
+      if(S.t>2.1){phase('roll');S.answered='';prompt('roll');g.sfx('roar')}
+    }else if(S.ph==='roll'){
+      const w=windup(),k=S.t/w;ui?.style.setProperty('--k',Math.min(1,k));
+      h.near=Math.min(1,.35+k);h.listen=0;
+      if(S.answered==='good'){
+        const u=Math.min(1,(.75-S.rolled)/.4);S.arm={from:[h.x/T,h.y/T],to:S.reachAt||[P.x/T,P.y/T],k:u};
+        if(S.rolled<=0){S.arm=null;phase('cut');S.answered='';lock();h.x=P.x;h.y=P.y-3.7*T;P.angle=-Math.PI/2;prompt('cut');g.sfx('roar');
+          queue=[];say([['','Your heel is against a root. There is nowhere left to go.']],0)}
+      }else{
+        S.reachAt=[P.x/T,P.y/T];
+        if(k>1.02||S.answered==='miss'&&k>.9)hurt('Its hand goes over you like a gate. Roll when the ring closes.');
+      }
+    }else if(S.ph==='cut'){
+      const w=windup(),k=S.t/w;ui?.style.setProperty('--k',Math.min(1,k));
+      h.near=1;S.arm={from:[h.x/T,h.y/T],to:[P.x/T,P.y/T],k:Math.min(1,.12+k*.88)};g.dread(1);
+      if(k>1.02||S.answered==='miss'&&k>.9)hurt('It has your ankle. The white joint. Cut there.');
+    }else if(S.ph==='down'){
+      h.near=.4;
+      if(S.t>1.25){
+        phase(S.rolledOnce?'cut':'roll');S.answered='';h.x=P.x;h.y=P.y-(S.rolledOnce?3.7:4.4)*T;prompt(S.ph);g.sfx('roar');
+      }
+    }else if(S.ph==='sever'){
+      if(S.arm)S.arm.cut=S.t;
+      h.near=Math.max(0,1-S.t);h.listen=S.t>.5?1:0;h.y-=Math.max(0,1.2-S.t)*1.6*T*dt;h.fade=Math.max(0,1-Math.max(0,S.t-1.5));
+      if(S.t>.5)document.body.classList.remove('eclipseCut');
+      if(S.t>.9&&!S.cry){S.cry=1;g.sfx('roar');g.shake(.4)}
+      if(S.t>2.9){S.cry=0;startRun()}
+    }else if(S.ph==='run')run(dt);
+    else if(S.ph==='watch'){
+      h.near=0;h.listen=1;h.face='up';h.y+=(ROAD.line*T-h.y)*Math.min(1,dt*2);
+    }
+    if(S.ph==='cut')S.rolledOnce=1;
+    if(S.ph==='run')S.rolledOnce=0;
+  }
+
+  function cam(){
+    if(!S.on)return null;
+    const h=S.h,px=P.x/T,py=P.y/T;
+    if(S.climb)return {id:'climb',at:{x:px,y:py},yaw:.95,dist:4.1,pitch:.16,y:.9,low:1};
+    if(!seen().waking&&!document.getElementById('forestScene'))return {id:'wake',at:{x:px,y:py},yaw:.5,orbit:.03,dist:3.1,pitch:.3,y:.35,low:1};
+    if(!h)return null;
+    if(S.ph==='glance')return {id:'huntGlance',at:{x:(px*.55+h.x/T*.45),y:(py*.55+h.y/T*.45)},yaw:Math.PI+.28,dist:5.2,pitch:.06,y:1.4,low:1};
+    if(S.ph==='rise')return {id:'huntRise',at:{x:h.x/T,y:h.y/T+1.4},yaw:.34,dist:5.4-Math.min(1,S.t*.5),pitch:-.03,y:1.7,low:1,gnd:1};
+    if(S.ph==='roll'||S.ph==='down')return {id:'huntRoll',at:{x:px+.1,y:py-1.3},yaw:.3,dist:5.4,pitch:.1,y:1.05,low:1};
+    if(S.ph==='cut')return {id:'huntCut',at:{x:px+.15,y:py-.75},yaw:.5,dist:4.6,pitch:.1,y:.75,low:1};
+    if(S.ph==='sever')return {id:'huntSever',at:{x:px-.1,y:py-.8},yaw:-.45-S.t*.06,dist:5.2+S.t*.2,pitch:.1,y:.95,low:1};
+    if(S.ph==='run')return {id:'huntRun',dist:3.6,pitch:.2,y:1.05,k:.8};
+    return null;
+  }
+  return {tick,use,press,cam,reset,state:S,
+    busy:()=>!!(S.on&&(S.climb||S.ph&&S.ph!=='run'&&S.ph!=='watch')),
+    climbing:()=>!!S.climb,
+    /* the knee: they limp until there is something to run from */
+    pace:()=>S.on&&!S.ph?.7:1,
+    view(){const F=f();return onLongRoad(F)?{held:!!(S.ph&&S.ph!=='watch'),seen:F.seen||{},arm:S.arm,lift:S.lift||0,vault:S.vault||0,ph:S.ph}:null}};
+}
+
+/* The fallen cedar is solid for good. The gap past its crown is not. */
+export const cedarHit=(f,x,y,r)=>!!f?.dawn?.road&&Math.abs(y-ROAD.trunk[1]+1.15)<.46+r&&Math.abs(x-ROAD.trunk[0]-.4)<4.3+r;
