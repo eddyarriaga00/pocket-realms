@@ -36,30 +36,72 @@ function hunter() {
   const glowS = halo('#9fd0ff', 0.7); glowS.position.set(0, 2.46, 0.34); chest.add(glowS);
   const mantle = grp(); for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2 + 0.35, s = strip(0.34, 0.75 + (i % 3) * 0.22, rag); const g = grp(s); g.position.set(Math.sin(a) * 0.3, 2.84, Math.cos(a) * 0.24); g.rotation.set(0.28, a, 0); g.userData.ph = i * 1.7; mantle.add(g); }
   const hem = grp(); for (let i = 0; i < 11; i++) { const a = i / 11 * Math.PI * 2, s = strip(0.3, 0.9 + (i % 4) * 0.2, i % 2 ? rag : cloth); const g = grp(s); g.position.set(Math.sin(a) * 0.36, 1.25, Math.cos(a) * 0.36); g.rotation.set(0.22, a, 0); g.userData.ph = i * 2.3; hem.add(g); }
-  /* the skull: long in the nose, sockets at the sides with nothing in them */
-  const cran = grp(scl(sph(0.17, bone, 0, 0, 0, 10, 8), 0.82, 0.9, 1.15), rot(cyl(0.045, 0.1, 0.46, bone, 0, -0.05, 0.3, 7), Math.PI / 2 + 0.12), sph(0.035, VOID, 0, -0.07, 0.53, 6, 5));
-  for (const s of [-1, 1]) { cran.add(sph(0.062, VOID, s * 0.115, 0.01, 0.09, 7, 6), rot(cyl(0.012, 0.02, 0.2, boneD, s * 0.09, -0.02, 0.26, 4), Math.PI / 2 + 0.1, 0, 0)); for (let i = 0; i < 4; i++) cran.add(rot(cone(0.012, 0.05, bone, s * 0.035, -0.115, 0.3 + i * 0.05, 4), Math.PI, 0, 0)); }
-  const jaw = grp(rot(cyl(0.03, 0.07, 0.42, bone, 0, 0, 0.2, 6), Math.PI / 2)); for (const s of [-1, 1]) for (let i = 0; i < 4; i++) jaw.add(cone(0.011, 0.045, bone, s * 0.03, 0.045, 0.2 + i * 0.05, 4)); jaw.position.set(0, -0.13, 0.04);
+  // Build both rows of splintered teeth in one buffer per moving jaw.
+  function teeth(lower){
+    const vertices=[];
+    for(let i=0;i<23;i++){
+      const a=(i/22-.5)*Math.PI, x=.139*Math.sin(a),z=.115+.297*Math.cos(a);
+      const y=lower ? .036 : -.097;
+      const fang=(lower?1:-1)*(.064+.052*Math.abs(Math.sin(i*1.9))+(i===5||i===17 ? .085 : 0));
+      for(let j=0;j<5;j++){
+        const ring=k=>[x+.019*Math.cos(k*1.257),y,z+.021*Math.sin(k*1.257)];
+        vertices.push(...ring(j),...ring(j+1),x*.76,y+fang,z-.024);
+      }
+    }
+    const g=new T.BufferGeometry();
+    g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));g.computeVertexNormals();
+    return mesh(g,ivory);
+  }
+  const ivory=k.c('#e6d8b7',{side:T.DoubleSide});
+  for(const m of [bone,ivory]){
+    m.userData.ember=1;
+    m.emissive.set(m===bone?'#222435':'#373745');
+  }
+  const cran=grp(scl(sph(.22,bone,0,.035,0,12,9),1,1.03,1.12),
+    scl(sph(.19,bone,0,-.007,.23,10,7),.92,.62,1.24),
+    scl(sph(.15,VOID,0,-.089,.21,9,6),1,.46,1.39),teeth(false));
+  for(const side of [-1,1]){
+    cran.add(rot(scl(sph(.116,VOID,side*.134,.062,.147,8,6),.81,1.16,.87),0,0,-side*.28),
+      rot(scl(sph(.047,VOID,side*.043,-.013,.442,6,5),.59,1.16,.54),0,0,side*.34),
+      rot(cyl(.015,.039,.31,boneD,side*.164,-.028,.174,5),1.38,side*.24));
+  }
+  const jaw=grp(scl(sph(.14,boneD,0,0,.19,10,6),1.05,.36,1.66),teeth(true));
+  jaw.position.set(0,-.165,.015);
+  const throat=scl(sph(.139,VOID,0,-.18,.074,8,6),1,1.4,.62);
   /* antlers: one whole, one snapped short. Bells with no tongues hang from the tines on threads */
   const bells = []; const antler = (s, whole) => { const a = grp(cyl(0.022, 0.045, whole ? 1.05 : 0.42, bone, 0, whole ? 0.52 : 0.21, 0, 5)); const tines = whole ? [[0.3, 0.46, 1], [0.58, 0.44, -0.9], [0.82, 0.36, 0.75], [1.0, 0.24, -0.5]] : [[0.25, 0.3, 0.9]];
     for (const [y, l2, r2] of tines) { a.add(rot(cyl(0.01, 0.026, l2, bone, Math.sin(r2) * l2 * 0.45 * s, y + Math.cos(r2) * l2 * 0.45, 0.02, 4), 0.2, 0, -r2 * s)); if (whole || y < 0.3) { const b = grp(cyl(0.003, 0.003, 0.26, VOID, 0, -0.13, 0, 3), scl(sph(0.035, bell, 0, -0.28, 0, 6, 5), 1, 1.2, 1)); b.position.set(Math.sin(r2) * l2 * 0.85 * s, y + Math.cos(r2) * l2 * 0.85, 0.02); b.userData.ph = y * 9; a.add(b); bells.push(b); } }
     a.position.set(s * 0.09, 0.13, -0.05); a.rotation.z = s * -0.55; a.rotation.x = -0.15; return a; };
-  const head = grp(cran, jaw, antler(1, true), antler(-1, false)); head.position.set(0, 0.36, 0.1);
+  const head = grp(cran, jaw, throat, antler(1, true), antler(-1, false)); head.position.set(0, 0.36, 0.1);head.scale.setScalar(1.34);head.name="Listening skull";
   const neck = grp(); for (let i = 0; i < 4; i++) neck.add(sph(0.05 - i * 0.004, boneD, 0, 0.05 + i * 0.085, i * 0.022, 6, 5)); neck.add(head); neck.position.set(0, 2.95, 0.06);
   const arms = []; for (const s of [-1, 1]) { const hand = grp(sph(0.06, boneD, 0, 0, 0, 6, 5)); const fingers = []; for (let i = 0; i < 4; i++) { const f = grp(cyl(0.012, 0.02, 0.3, bone, 0, -0.15, 0, 4), rot(cone(0.014, 0.26, bone, 0, -0.42, 0.03, 4), Math.PI - 0.25, 0, 0)); f.position.set((i - 1.5) * 0.04, -0.03, 0); f.rotation.z = (i - 1.5) * 0.14; hand.add(f); fingers.push(f); }
     hand.position.y = -1.08; const fore = grp(cyl(0.028, 0.02, 1.08, bone, 0, -0.54, 0, 5), cyl(0.02, 0.014, 1.0, boneD, 0.03, -0.54, 0, 4), hand); fore.position.y = -1.08;
     const sl = grp(strip(0.3, 1.0, rag)); sl.position.set(0, -0.1, -0.03); const a = grp(sph(0.07, boneD, 0, 0, 0, 6, 5), cyl(0.04, 0.03, 1.08, bone, 0, -0.54, 0, 5), sl, fore); a.position.set(s * 0.4, 2.76, 0.04); a.userData = { fore, hand, fingers, s, sl }; arms.push(a); }
   const dark = pool(2.3), body = grp(robe, chest, mantle, hem, neck, ...arms), root = grp(dark, body); let tilt = 0, near = 0, lis = 0;
-  return { root, mats: k.mats, tick(e, dt, t, sp) {
+  root.name='The Hunter';
+  let reach=0;
+  return { root, mats: k.mats, tick(e, dt, t, sp, options={}) {
     const go = Math.min(1, sp * 0.4), q = Math.min(1, dt * 6); near += ((e.near || 0) - near) * q; lis += ((e.listen ? 1 : 0) - lis) * Math.min(1, dt * 9);
-    const lurch = Math.max(0, Math.sin(t * 2.3)) * go; body.position.y = 0.05 + Math.sin(t * 1.3) * 0.05 - lurch * 0.06; body.rotation.x = 0.1 + go * 0.14 + near * 0.16 + lurch * 0.07; body.rotation.z = Math.sin(t * 1.15) * 0.05 * (0.3 + go);
-    const twitch = Math.sin(t * 6.1) > 0.992 ? 0.6 : 0; tilt += ((lis > 0.5 ? 1.25 : Math.sin(t * 0.47) * 0.16 + twitch) - tilt) * Math.min(1, dt * (lis > 0.5 ? 16 : 5));
-    head.rotation.z = tilt; head.rotation.y = Math.sin(t * 0.8) * 0.22 * (1 - lis) + lis * 0.55; neck.rotation.x = 0.32 - near * 0.5 + lis * 0.1; jaw.rotation.x = 0.06 + near * 0.95 + lis * 0.25 + Math.abs(Math.sin(t * 11)) * 0.06 * near;
+    const lurch = Math.max(0, Math.sin(t * 2.3)) * go; body.position.y = 0.05 + Math.sin(t * 1.3) * 0.05 - lurch * 0.06; body.rotation.z = Math.sin(t * 1.15) * 0.05 * (0.3 + go);
+    const calm=options.gentle, attack=e.seize||0;
+    const snap=calm?0:Math.max(0,Math.sin(t*2.15))**32;
+    reach+=((attack||near*.62)-reach)*(1-Math.exp(-dt*12));
+    // It turns an empty socket toward sound, then unfolds its neck to bite.
+    const listen=lis*(1-attack);
+    tilt+=((listen*1.28+.12*Math.sin(t*.82)+snap*.47-attack*.26)-tilt)*(1-Math.exp(-dt*(calm?4:14)));
+    head.rotation.z=tilt;head.rotation.y=listen*.69+Math.sin(t*.83)*.14*(1-attack);
+    neck.rotation.x=.21+reach*.84;
+    neck.scale.y=1+reach*.93;
+    head.rotation.x=.12-neck.rotation.x*.8;
+    jaw.rotation.x=.13+reach*1.12+listen*.36+.11*Math.abs(Math.sin(t*9))*near;
+    throat.scale.y=1.23+jaw.rotation.x*.58;
+    body.position.z=attack*.38;
+    body.rotation.x=.045+go*.09+near*.09+attack*.09;
     for (const a of arms) { const u = a.userData, i = u.s > 0 ? 0 : 2.2; a.rotation.x = -0.14 - go * 0.3 - near * 1.2 + Math.sin(t * 1.5 + i) * 0.14; a.rotation.z = u.s * (0.1 + near * 0.28 + Math.sin(t * 1.1 + i) * 0.05); u.fore.rotation.x = -0.12 - near * 0.55 - Math.max(0, Math.sin(t * 1.5 + i + 1)) * 0.1; u.hand.rotation.x = -near * 0.5;
       u.fingers.forEach((f, j) => { f.rotation.x = Math.sin(t * 3.2 + j * 1.4 + i) * 0.12 - near * 0.3; f.rotation.z = (j - 1.5) * (0.14 + near * 0.16); }); u.sl.rotation.x = 0.1 + Math.sin(t * 1.4 + i) * 0.12 + go * 0.35; }
     for (const g of mantle.children) g.rotation.x = 0.28 + Math.sin(t * 1.3 + g.userData.ph) * 0.09 + go * 0.2; for (const g of hem.children) g.rotation.x = 0.22 + Math.sin(t * 1.1 + g.userData.ph) * 0.12 + go * 0.25;
     for (const b of bells) { b.rotation.z = Math.sin(t * 2.4 + b.userData.ph) * (0.12 + go * 0.3); b.rotation.x = Math.cos(t * 2 + b.userData.ph) * 0.1; }
-    const p = 0.5 + 0.5 * Math.sin(t * (2.2 + near * 5)); cold.emissiveIntensity = 1.2 + p * 0.8 + lis * 1.4 + near * 1.2; glowS.material.opacity = 0.1 + p * 0.06 + lis * 0.14 + near * 0.1; glowS.scale.setScalar(0.5 * (1 + lis * 0.4 + near * 0.3 + p * 0.1));
+    const p = 0.5 + 0.5 * Math.sin(t * (2.2 + near * 5)); cold.emissiveIntensity = (.86 + p * .34 + lis * .8) * (1-.76*reach); glowS.material.opacity = 0.1 + p * 0.06 + lis * 0.14 + near * 0.1; glowS.scale.setScalar(0.5 * (1 + lis * 0.4 + near * 0.3 + p * 0.1));
     dark.material.opacity = 0.5 + near * 0.3; dark.scale.setScalar(1 + near * 0.35 + Math.sin(t * 0.9) * 0.05); } };
 }
 

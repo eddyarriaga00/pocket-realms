@@ -8509,7 +8509,7 @@ function childEnter(resuming = false){
     {const L=[...(b.cps||[b.at]),b.to];for(let k=0;k<L.length-1;k++){const [ax,ay]=L[k],[bx,by]=L[k+1],n=Math.ceil(Math.hypot(bx-ax,by-ay));for(let q=0;q<=n;q++){const x=ax+(bx-ax)*q/n,y=ay+(by-ay)*q/n;nearObjects(x*T,y*T,2*T,o=>{if(o.type==='rock'&&!o.gone&&Math.hypot(o.x/T-x,o.y/T-y)<1.7){o.gone=true;o.solid=false}})}}} /* no stone to trip on in the dark along the straight line home */
     if(marker)CH.par=null;
     CH.grace=marker?2.3:2.75;CH.cry=0;CH.hush=0;CH.cryT=marker?5:7;
-    CH.warned=false;CH.fbT=1.5;CH.lastSound=null;CH.closeCall=false;CH.hushN=0;CH.seenIt=0;CH.glance=0;CH.caught=0;CH.cpI=marker;CH.hbT=0;CH.psp=4;CH.lx=null;const e=mkEnemy('shade',start[0]*T,(start[1]+9)*T,true);e.hunter=true;e.gname='The Hunter';e.fade=1;e.stun=5;enemies.push(e);CH.hunter=e;
+    CH.replyT=0;CH.strideT=.25;CH.didBite=false;CH.warned=false;CH.fbT=1.5;CH.lastSound=null;CH.closeCall=false;CH.hushN=0;CH.seenIt=0;CH.glance=0;CH.caught=0;CH.cpI=marker;CH.hbT=0;CH.psp=4;CH.lx=null;const e=mkEnemy('shade',start[0]*T,(start[1]+9)*T,true);e.hunter=true;e.gname='The Hunter';e.fade=1;e.stun=5;enemies.push(e);CH.hunter=e;
     if(marker)chat('Elias',marker===1?'(low) Back at the meadow. North, little one.':'(low) The mile stone is ahead. Listen for the water.');
     else {chat('Your father','(running east, shouting) HERE! This way, you blind thing! HERE!');setTimeout(()=>{if(CH.hunter===e&&!CH.caught&&!paused&&CH.cpI===0)chat('','It hunts by ear. Slow down before it reaches you. It remembers where you stopped.','sys')},4200);}
   }else if(b.drill)chat('Elias','Go.');
@@ -8883,15 +8883,18 @@ function childTick(dt){
     if(dread>.12&&(CH.hbT-=dt)<=0){CH.hbT=1.15-dread*.7;sfx('heart');if(dread>.55)buzz(dread>.8?22:10)}
     {const cut=CH.glance>0||CH.caught>0;if(cut!==!!CH.cutOn){CH.cutOn=cut;document.body.classList.toggle('catching',cut)}} /* a look back and the catch play between bars, with the controls away */
     if(CH.caught>0){
-      h.near=1;h.listen=0;P.vx=P.vy=0;P.moving=false;
+      h.near=1;h.listen=0;
+      h.seize=.01+.99*clamp((1.04-CH.caught)/.38,0,1);
+      if(!CH.didBite&&CH.caught<.9){CH.didBite=true;sfx('hunterBite')}
+      P.vx=P.vy=0;P.moving=false;
       if((CH.caught-=dt*(globalThis.__cutK??1))<=0)lostAtNight();
       return;
     }
-    if(CH.glance>0){P.vx=P.vy=0;P.moving=false;if((CH.glance-=dt*(globalThis.__cutK??1))<=0)CH.glanceH=0;return} /* a look over the shoulder: nothing moves while he looks */
+    if(CH.glance>0){h.listen=CH.glanceH||CH.glance>1?1:0;P.vx=P.vy=0;P.moving=false;if((CH.glance-=dt*(globalThis.__cutK??1))<=0)CH.glanceH=0;return} /* a look over the shoulder: nothing moves while he looks */
     if(CH.grace>0){CH.grace-=dt;h.listen=1;return} /* a breath before it comes */
     /* the baby wakes now and then, and the bell on his blanket rings with him until Elias stands still and hushes him */
     if(CH.hush>0){CH.hush-=dt;P.x=CH.hx;P.y=CH.hy;P.vx=P.vy=0;P.moving=false;
-      if(CH.hush<=0){CH.cry=0;CH.cryT=9+Math.random()*4;CH.warned=false;chat('Elias',HUSH_LINES[CH.hushN++%HUSH_LINES.length]);renderUsePrompt()}}
+      if(CH.hush<=0){CH.replyT=2.3;CH.cry=0;CH.cryT=9+Math.random()*4;CH.warned=false;chat('Elias',HUSH_LINES[CH.hushN++%HUSH_LINES.length]);renderUsePrompt()}}
     else if(CH.cry){CH.bellT-=dt;if(CH.bellT<=0){CH.bellT=.85;sfx('bell');rings.push({x:P.x,y:P.y,life:.6,max:.6,r:11,col:'#e8f6ff'})}}
     else if((CH.cryT-=dt)<=0){
       CH.cry=1;CH.cryLag=1.65;CH.bellT=1.65;sfx('blanketStir');
@@ -8912,6 +8915,13 @@ function childTick(dt){
       if(!crying)chat('Elias','(low) Let the water cover our steps. Softly now.');
     }
     CH.byWater=cover;
+    if(CH.replyT>0){
+      CH.replyT=Math.max(0,CH.replyT-dt);
+      if(!CH.replyT&&!CH.cry&&hd<15*T){
+        sfx('hunterReply');
+        chat('','The cry comes again. Behind you. The baby is asleep.','sys');
+      }
+    }
     let hv=hunterPace(nz,CH.psp,hd/T,CH.decoy,crying,CH.cryLag,cover);
     // Chase the last loud footfall, never track a silent change of direction.
     const loud=nz>.5||(crying&&CH.cryLag<=0);
@@ -8928,10 +8938,14 @@ function childTick(dt){
     h.listen=CH.decoy||hv===0?1:0;
     if(!CH.soft&&!crying&&!CH.decoy&&nz>.05&&nz<=.5&&hd<9*T){CH.soft=1;chat('Elias','(low) Softly. Softly, and it loses the thread.')}
     CH.hv=hv;const to=CH.decoy||trail||P,dx=to.x-h.x,dy=to.y-h.y,d=Math.hypot(dx,dy)||1,sp=hv*T*dt;
+    if(hv>0&&d>4&&hd<10*T&&(CH.strideT-=dt)<=0){
+      CH.strideT=clamp(2.2/hv,.36,1.5);
+      sfx('hunterStride');
+    }
     if(d>4){h.x+=dx/d*Math.min(d,sp);h.y+=dy/d*Math.min(d,sp);h.face=faceAngle(Math.atan2(dy,dx))}
-    if(!CH.seenIt&&!CH.cry&&!CH.decoy&&hd<6.5*T&&hd>2.6*T){CH.seenIt=1;CH.glance=1.7;CH.glanceH=0;sfx('rustle');chat('Elias','(low) Do not look at it. It has no eyes to look back with.')}
+    if(!CH.seenIt&&!CH.cry&&!CH.decoy&&hd<6.5*T&&hd>2.6*T){CH.seenIt=1;CH.glance=2;CH.glanceH=0;sfx('hunterInhale');chat('Elias','(low) Do not look at it. It has no eyes to look back with.')}
     if(dist(h,P)<1.25*T){
-      CH.caught=1.45;CH.glance=0;CH.decoy=null;sfx('hunterInhale');buzz(60);releaseControls();return;
+      h.seize=.01;CH.caught=1.45;CH.glance=0;CH.decoy=null;sfx('hunterInhale');buzz(60);releaseControls();return;
     }
     // Keep the furthest crossing even if Elias doubles back to throw the bell.
     const next=b.cps[CH.cpI+1];
@@ -9260,9 +9274,9 @@ const G3 = {
       return {id:'two',at:{x:(hx+ex)/2,y:(hy+ey)/2},yaw:Math.atan2(px,pz),dist:Math.hypot(ex-hx,ey-hy)*.9+3.9,pitch:.16,y:-.75};
     }
     if(b.hunter&&CH.hunter&&(CH.glance>0||CH.caught>0)){const h=CH.hunter,ya=Math.atan2(P.x-h.x,P.y-h.y);
-      if(CH.caught>0)return {id:'caught',at:{x:h.x/T,y:h.y/T},yaw:ya+.3,dist:4.4,pitch:-.16,y:3,low:1,seek:1,gnd:1}; /* over him and up at it, from whichever side is clear */
+      if(CH.caught>0)return {id:'caught',at:{x:h.x/T,y:h.y/T},yaw:ya+.035,dist:SET.calm||SET.reduceMotion?4.5:4.8-1.25*h.seize,pitch:-.06,y:4.45,snap:1,low:1,seek:1,gnd:1}; /* over him and up at it, from whichever side is clear */
       if(CH.glanceH)return {id:'glanceH',at:{x:h.x/T,y:h.y/T},yaw:ya+.3,dist:4.3,pitch:-.08,y:3,low:1,gnd:1} /* it stands close to three times his height: frame it from its own feet, not his */;
-      return {id:'glance',at:{x:(P.x*.6+h.x*.4)/T,y:(P.y*.6+h.y*.4)/T},yaw:ya+.32,dist:4.6,pitch:.05,y:1.6,low:1}}
+      return {id:'glance',at:{x:h.x/T,y:h.y/T},yaw:ya+.42,dist:4.8,pitch:-.15,y:3.6,snap:1,low:1,gnd:1}}
     if(b.hunter)return CH.decoy?{id:'wide',dist:5.6,pitch:.36,y:1.2,k:.8}:{id:'chase',dist:3,pitch:.12,y:1.25,k:.8};
     if(b.drill)return {id:'drill',dist:2.9,pitch:.12,y:.85,k:.8};
     if(CH.flint){const m=CH.flint,fx=m.fx,fy=m.fy,sx=m.sx,sy=m.sy,sh=(f,p)=>Math.atan2(fx*f+sx*p,fy*f+sy*p),hx=m.hx,hy=m.hy;

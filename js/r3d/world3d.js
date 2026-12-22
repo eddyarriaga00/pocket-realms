@@ -3401,6 +3401,7 @@ export async function createR3D(G) {
     c.seen=c.lastInView=frame;
     const dx = x - c.px, dy = y - c.py, v = Math.hypot(dx, dy) / TS / Math.max(dt, 0.001); c.px = x; c.py = y; c.sp += (Math.min(v, 12) - c.sp) * Math.min(1, dt * 10);
     const P = G.P, want = o.yaw !== undefined ? o.yaw : v > 0.5 ? Math.atan2(dx, dy) : Math.hypot(P.x - x, P.y - y) < 160 ? Math.atan2(P.x - x, P.y - y) : c.yaw; c.yaw = lerpAng(c.yaw, want, Math.min(1, dt * 8));
+    if(e.hunter&&e.seize)c.yaw=want;
     const r = c.outer, s = o.scale || 1; r.position.set(x / TS, gy(x, y) + (o.lift || 0), y / TS); r.rotation.y = c.yaw; r.scale.setScalar(s);
     if (e === G.pet) {
       if (c.tint !== e.tint) {
@@ -3470,8 +3471,9 @@ export async function createR3D(G) {
       }
       const mk=detailed||(e.hunter&&CREATURE.hunter)||CREATURE[e.kind]||CREATURE.slime;
       const scale=(CS[e.kind]||1)*(e.rare?1.4:1)*(v&&v.s||1);
-      const aim=bound&&(e.sw>0||e.sd>0)?Math.PI/2-e.sa:undefined;
-      beast(e,()=>mk(v?v.c:tint[e.kind]),e.x,e.y,dt,t,{scale:e.hunter?0.84:scale,fade:e.fade,yaw:e.great&&e.state!=='idle'?Math.PI/2-e.la:aim,lift:e.great?(e.air||0)*1.7:0});
+      const aim=e.hunter&&e.seize?Math.atan2(G.P.x-e.x,G.P.y-e.y):
+        bound&&(e.sw>0||e.sd>0)?Math.PI/2-e.sa:undefined;
+      beast(e,()=>mk(v?v.c:tint[e.kind]),e.x,e.y,dt,t,{gentle:G.gentle,scale:e.hunter ? .94 : scale,fade:e.fade,yaw:e.great&&e.state!=='idle'?Math.PI/2-e.la:aim,lift:e.great?(e.air||0)*1.7:0});
       if(!e.hunter&&!(e.fade<.5)&&Math.hypot(e.x-G.P.x,e.y-G.P.y)<24*TS)elMark(e,scale,0);
     }
     { let n = 0; for (const e of G.enemies) { if (e.dead || e.kind !== 'drone' || e.state !== 'tell' || e.ax === undefined) continue; let m = sights[n]; if (!m) { m = new T.Mesh(sightGeo, new T.MeshBasicMaterial({ color: '#ff2f55', transparent: true, opacity: 0.7, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false })); scene.add(m); sights.push(m); } n++;

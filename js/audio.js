@@ -250,6 +250,24 @@ const SFX = {
     tone({type:'sine',f:480,f2:625,dur:.28,vol:.05,a:.09});
     tone({type:'sine',f:605,f2:395,dur:.48,vol:.04,a:.14,at:.28});
   },
+  hunterReply: () => {
+    // The baby's rising two notes, returned an octave low and falling apart.
+    for(const detune of [0,7]){
+      tone({type:'triangle',f:240+detune,f2:312-detune,dur:.37,vol:.041,a:.12});
+      tone({type:'triangle',f:302-detune,f2:92+detune,dur:1.36,vol:.061,a:.16,at:.29});
+    }
+    noise({f:2300,f2:430,q:1.5,dur:1.14,vol:.083,a:.25,at:.48});
+  },
+  hunterStride: () => {
+    noise({f:630,f2:112,q:.8,a:.014,dur:.28,vol:.11});
+    noise({f:2060,f2:640,q:1.8,a:.08,dur:.46,vol:.042,at:.13});
+    tone({type:'sine',f:146,f2:48,dur:.36,vol:.12,a:.019});
+  },
+  hunterBite: () => {
+    for(const at of [0,.061,.17])noise({f:1870,f2:420,q:1.3,a:.004,dur:.15,vol:.085,at});
+    tone({type:'triangle',f:178,f2:43,dur:1.06,vol:.14,a:.06});
+    noise({f:340,f2:1510,q:1.7,a:.28,dur:.83,vol:.11});
+  },
   hunterInhale: () => {
     noise({f:180,f2:1170,q:1.2,a:.54,dur:.95,vol:.12});
     tone({type:'triangle',f:113,f2:48,dur:1.36,vol:.085,a:.42});
