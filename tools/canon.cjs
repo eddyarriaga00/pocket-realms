@@ -17,7 +17,19 @@ const assert = require('node:assert/strict');
       if (/Game frame failed/.test(m.text())) { errors.push(m.text()); console.error(m.text()); }
     });
     await page.route('https://**', r => r.abort());
-    await page.goto((process.argv[2] || 'http://127.0.0.1:8175') + (process.env.PICK ? '/play.html' : '/play.html?canon'));
+    const cottage=!!process.env.COTTAGE;
+    if(cottage)await page.route('**/js/game.js*',async route=>{
+      const response=await route.fetch();
+      await route.fulfill({response,body:await response.text()+`
+        window.lastWinter=()=>{
+          chapterCardEnd();
+          const c=P.stats.lostForest.child;
+          c.beat=CHILD.length-1;
+          c.said={firstBridge:'mine'};
+          childEnter();
+        };`});
+    });
+    await page.goto((process.argv[2] || 'http://127.0.0.1:8175') + (process.env.PICK || cottage ? '/play.html' : '/play.html?canon'));
     await page.tap('#start.ready #tapGo');
     if(process.env.PICK){
       assert.equal(await page.inputValue('#storyStart'),'child');
@@ -29,6 +41,13 @@ const assert = require('node:assert/strict');
     if (process.env.LOGIC_ONLY) await page.evaluate(() => { __r3.render = () => {}; });
     await page.tap('#chronicle.in .ch-skip');
     await page.waitForSelector('#chronicle', {state:'detached'});
+    if(cottage){
+      await page.waitForSelector('body.meadowHunt');
+      await page.evaluate(()=>lastWinter());
+      await page.locator('#forestScene[open] button').first().tap();
+      const f=await page.evaluate(()=>__game.P.stats.lostForest);
+      assert.ok(f.child.done&&f.dawn.intro&&f.dawn.firstBridge==='mine'&&f.line==null);
+    }
     for (const [verb, count] of [['Look', 2], ['Pull free', 1], ['Light', 3]]) {
       console.log(verb, await page.evaluate(() => [__game.P.y/16, document.querySelector('#bUse').textContent]));
       if (verb !== 'Look') {
@@ -66,7 +85,7 @@ const assert = require('node:assert/strict');
       await page.waitForFunction(()=>window.__game?.P?.stats?.lostForest?.dawn?.intro && document.querySelector('#bUse')?.textContent);
       const restored=await page.evaluate(()=>__game.P.stats.lostForest);
       assert.equal(restored.step,1);
-      assert.ok(restored.seen.reach&&restored.seen.waking&&!restored.child);
+      assert.ok(restored.seen.reach&&restored.seen.waking&&!!restored.child===cottage);
       assert.equal(await page.locator('#chronicle').count(),0);
       console.log('Restored age twelve on the unflagged URL');
     }

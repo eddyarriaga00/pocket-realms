@@ -147,7 +147,7 @@ export const CHILD=[
       ['bell','Elias','“If it ever rings, take the north window and run to the birches. Do not come back for me. Show me. I will count to six.”']]},
   {cue:'breach',kind:'run',drill:6,age:11,hour:.6,at:DOOR,elias:[439.7,203.4],to:LAMP,r:1.7,title:'Run to the birches',hint:'Run south to the lamp before Elias reaches six.'},
   {cue:'hearth',kind:'scene',age:11,hour:.62,elias:[439.7,203.4],lines:[
-    ['measure','Eleven winters','Hunting, mending, sums, the old wars. Eleven marks on the red post. For years the bell above the door stays silent.']]}
+    ['measure','Eleven winters','Hunting, mending, sums, the old wars. Eleven marks on the red post. Halfway through supper, you catch yourself counting under your breath. Across the table, Elias mouths “six.”']]}
 ];
 // Resolve the supper choice on the same step seven years after the flight.
 // Older saves without a choice keep the original ending.

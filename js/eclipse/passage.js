@@ -65,7 +65,16 @@ const signal={...stops[2],x:440.4*16};
 const rainPost={...stops[1],lines:stops[1].lines.slice(3),morning:true};
 export function passage(f){
   if(f?.edition!==1||f.done||f.away||(f.line!=null&&!f.interlude))return null;
-  if(f.dawn&&f.step===0)return rainStops.find(s=>!f.seen?.[s.id])||null;
+  if(f.dawn&&f.step===0){
+    const stop=rainStops.find(s=>!f.seen?.[s.id]);
+    if(stop?.id==='waking'&&f.child?.done){
+      return {...stop,lines:[
+        ['bank','Under the cedars','Five. Six. You’re still counting, the way Elias taught you. You’ve been running since dusk. Rain stings your split knee. Beyond the birches, the lamp is dark.'],
+        stop.lines[1]
+      ]};
+    }
+    return stop||null;
+  }
   if(f.dawn&&f.step===1&&!f.seen?.measure)return rainPost;
   if(f.hall)return fieldStop(f)||null;
   if(f.publicExam&&(f.step===18||f.step===20||f.step===19&&f.seen.cart))return examStop(f)||null;

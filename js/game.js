@@ -8485,10 +8485,17 @@ function childNext(){
 }
 function childFinish(){
   const f=P.stats.lostForest;dropHunter();CH.el=null;CH.live=false;document.body.classList.remove('quietHud','griefDawn');
-  f.child.done=true;f.age=12;f.line=0;
-  forestPlace(openingAt[0]*T,openingAt[1]*T);
-  banner('FIVE YEARS LATER','AGE TWELVE','The Lost Forest of Magic','level',3000);
-  showForest();
+  // The Chronicle and flour map have already played on the cottage route.
+  f.child.done=true;
+  f.age=12;
+  f.dawn={intro:1,firstBridge:f.child.said?.firstBridge};
+  delete f.line;
+  const waking=passage(f);
+  forestPlace(waking.x,waking.y);
+  releaseControls();paused=overlayOpen();resetTiming();
+  qtCache=forestGoal();qtT=0;
+  updateScore();renderQuest();renderUsePrompt();save(true);
+  banner('ONE YEAR LATER','AGE TWELVE','The Lost Forest of Magic','level',3000);
 }
 const openingAt=[SNARE[0]+.2,SNARE[1]+2.4];
 function childGoalPx(){const f=P.stats.lostForest,b=childBeat();if(!b)return null;const p=b.kind==='seq'?(f.child.o||b.pts[Math.min(f.child.i||0,b.pts.length-1)]):b.to||b.at;return p&&{x:p[0]*T,y:p[1]*T,r:(b.r||1.7)*T}}

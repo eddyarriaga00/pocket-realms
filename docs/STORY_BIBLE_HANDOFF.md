@@ -26,9 +26,15 @@ The protagonist’s magic is called **Eclipse**. It appears as sharply defined b
 
 ## Canon opening
 
+### Childhood — The cottage, ages seven to eleven
+
+The default story begins at seven. The cricket jar, the seventh notch, Kasumi, the ride to the sea and the flour map belong to the same childhood. On the cottage step, Elias tells the child how they came to live together. The player then learns to track a hare at eight, study a broken arm at nine and measure the meadow at ten. At eleven, Elias teaches the child to reach the birches before he counts to six.
+
+One year later the child wakes in the rain, still counting. Carry the player's first bridge from the flour map forward to the burned ferry. The age-twelve start remains available for players who want to begin with the storm.
+
 ### Prologue — The Lost Forest, age twelve
 
-The game begins in darkness with distant bells, rain moving through branches, and a child’s breathing. A restrained slideshow introduces the old wars, the collapse of the border wards, the first recorded Eclipse scars, and the forest’s reputation as a place where lost things return changed. The images should be dark, painterly, and focused on silhouettes, ruined shrines, old banners, and distant magic. Avoid exposition dumps. Each slide should establish one fact and leave a question.
+The direct age-twelve start begins in darkness with distant bells, rain moving through branches, and a child’s breathing. A restrained slideshow introduces the old wars, the collapse of the border wards, the first recorded Eclipse scars, and the forest’s reputation as a place where lost things return changed. The images should be dark, painterly, and focused on silhouettes, ruined shrines, old banners, and distant magic. Avoid exposition dumps. Each slide should establish one fact and leave a question.
 
 The player wakes in the Lost Forest after a night of pursuit. They are cold, hungry, injured, and carrying a small keepsake with no clear explanation. A monster attacks. During the first near-death awakening, the protagonist instinctively cuts through the attack with Eclipse and escapes. The power is frightening and imperfect. The player learns movement, camera control, stamina, basic attack timing, gathering, climbing over natural obstacles, and safe interaction with objects.
 
