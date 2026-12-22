@@ -2861,7 +2861,7 @@ function use(a0) {
     if(keeperOpen||!ROOM.chapter||ROOM.action()?.act!==a.act)return;
     const f=P.stats.lostForest;
     releaseControls();keeperOpen=true;paused=true;sfx('page');
-    const lesson=ROOM.chapter==='starHall'&&f.hall&&hallScene(f.hall,a.act.find);
+    const lesson=ROOM.chapter==='starHall'&&f.hall&&hallScene(f.hall,a.act.find,f.seen);
     const reading=lesson||findScene(a.act,f);
     if(!lesson&&f.dawn&&r3){
       const room=ROOM.view();

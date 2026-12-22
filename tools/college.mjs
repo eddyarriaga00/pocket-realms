@@ -55,3 +55,8 @@ const hall=chapterLayout('starHall',old);
 populate(hall,old);
 assert.equal(hall.house.people.length,0);
 console.log('College choices, saved dials, field report, legacy hall and first-term marks passed');
+
+for(const [watch,word] of [['lamp','lamp'],['rope','rope']]){
+  assert.ok(hallScene({},'starHall:shelf',{watch}).lines[1][2].includes(word));
+}
+assert.match(dialText({pins:2,dial:2}),/line up/);

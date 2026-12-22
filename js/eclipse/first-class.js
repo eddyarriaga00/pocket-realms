@@ -1,9 +1,10 @@
 // The hall shares the campaign save. Local room positions never leave ROOM.
 const bearings=['north','east','south','west'];
 const rings=['Copper','Silver','Gold'];
-const target=[1,3,2];
+export const target=[1,3,2];
 export function dialText(h){
   const i=h.pins||0;
+  if(i<3&&h.dial===target[i])return rings[i]+' ring · '+bearings[h.dial]+'. The holes line up. Lock the pin.';
   return i===3?'The three rings hold. A white thread runs from the brass sun to the well.':
     rings[i]+' ring · Facing '+bearings[h.dial||0]+'. '+(h.miss?'The pin slipped. ':'')+
     'Set it to '+bearings[target[i]]+'. Then lock the pin.';
@@ -27,11 +28,14 @@ export function hallHint(h){
   return ['A field test','Leave by the south mat. Take a reading at the school post east of the washhouse.'];
 }
 
-export function hallScene(h,key){
+export function hallScene(h,key,seen={}){
   const scene=(id,lines,choices,action)=>({id,lines,choices,action,indoor:true});
   if(key==='starHall:shelf'&&!h.register)return scene('register',[
     ['study','Chapter 3 · First roll','A hundred names in fresh ink. Your own is squeezed in at the foot of the page. A brass key fits the narrow slot beside it.'],
-    ['study','Examiner Sen','“You can call me Sen now. Your first paper is about the south road. Where does your account begin?”']
+    ['study','Examiner Sen',seen.watch==='lamp'?
+      '“The child carried your lamp through the gate. My report just says ‘rescued’. Where would you begin?”':
+      seen.watch==='rope'?'“I wrote ‘rescued’. The driver wrote ‘held the rope’. Yours is the third account. Where does it begin?”':
+      '“You can call me Sen now. Your first paper is about the south road. Where does your account begin?”']
   ],[['child','With the child’s voice'],['guard','With the empty guard post']]);
   if(key==='starHall:study'&&h.register&&!h.notes)return scene('notes',[
     ['model','A second account',h.register==='child'?'You write down the two knocks. The student beside you has drawn the same rhythm in the margin, three minutes earlier.':'You mark the empty post. A student slides her map over yours. She saw its shadow move while the post was still empty.'],

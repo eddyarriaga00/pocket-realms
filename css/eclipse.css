@@ -909,3 +909,34 @@ body.eclipseCut canvas{filter:grayscale(1) contrast(1.75) brightness(1.12)}
 .spanLesson .cg-stage svg.cord{touch-action:none;cursor:grab}
 .spanLesson .cord:active{cursor:grabbing}
 .cord .peg:not(.active) .goal,.cord .peg:not(.tied) .tiedCord{display:none}
+
+/* The wardens' table and the brass sun keep the live scene behind the work. */
+#forestScene.cine.practical[open]{
+  display:grid!important;grid-template-columns:minmax(0,1fr)!important;
+  grid-template-rows:1fr auto auto!important;align-items:center;justify-items:center;
+  padding:calc(var(--st,0px) + 12vh + 25px) 4vw calc(var(--sb,0px) + 3vh)!important;
+  overflow:auto;box-sizing:border-box;background:linear-gradient(#070c1680,#090912dc);
+}
+#forestScene.practical .instrument{position:relative;z-index:3;width:min(100%,420px,63dvh);line-height:0}
+.instrument>svg{display:block;width:100%}
+#forestScene.practical .instrument button{
+  position:absolute;transform:translate(-50%,-50%);padding:0;min-width:0;
+  height:44px;width:44px;display:grid;place-items:center;touch-action:manipulation;
+  box-shadow:none;
+}
+#forestScene.practical .warden{top:35%;color:#723e37;background:none;border:0}
+#forestScene.practical .warden svg{width:38px;height:38px}
+#forestScene.practical .warden[aria-pressed=true]{top:var(--road-y);color:#295254}
+#forestScene.practical .bearing{background:#182535;border:1px solid #caad74;border-radius:50%;font:20px Georgia;color:#ffecc3}
+#forestScene.practical .bearing[aria-pressed=true]{background:#ffd786;color:#392210}
+#forestScene.cine.practical article{padding:10px 4px!important;background:none;animation:none}
+#forestScene.cine.practical p{font-size:clamp(16px,4.6vw,20px)!important;line-height:1.25!important}
+#forestScene.cine.practical footer{width:min(100%,440px);padding:0!important;flex-direction:row;gap:6px;background:none}
+#forestScene.cine.practical footer button{text-align:center!important;justify-content:center;min-width:0;min-height:44px;flex:1;padding:6px 2px!important;letter-spacing:.02em!important;font-size:15px!important}
+@media(orientation:landscape) and (max-height:540px){
+  #forestScene.cine.practical[open]{grid-template-columns:48% 50%!important;grid-template-rows:1fr auto!important;column-gap:2%}
+  #forestScene.practical .instrument{grid-row:1/3;width:min(100%,90dvh)}
+}
+@media(prefers-reduced-motion:no-preference){
+  #forestScene.practical .warden{transition:top .18s ease-out}
+}

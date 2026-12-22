@@ -1,5 +1,6 @@
 import {onRoad} from './hunt.js';
-import {hallHint,dialText,turn} from './first-class.js';
+import {muster,brassSun} from './practicals.js';
+import {hallHint,dialText,turn,target} from './first-class.js';
 import {examLine} from './exam.js';
 import {seasonLine} from './seasons.js';
 import {familyLine,replies} from './years.js';
@@ -419,14 +420,32 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
       (state.promise==='light'?'“I know you will,” he says. ':'“You already have,” he says. ')+line:line;
     if(part.id==='aligned'&&state.hall)el('p').textContent=dialText(state.hall);
     el('footer').replaceChildren();
-    if(part.id==='aligned'&&state.hall&&state.hall.pins!==3){
-      const adjust=delta=>{
-        turn(state.hall,delta);
-        save();
-        globalThis.__lessonSound?.(state.hall.miss?'deny':'bell');
-        draw();
-      };
-      button('Left',()=>adjust(-1));button('Lock',()=>adjust(0));button('Right',()=>adjust(1));
+    let panel;
+    if(part.id==='board'||(part.id==='aligned'&&state.hall)){
+      d.classList.add('practical');
+      panel=el('.instrument');
+      if(!panel){
+        panel=document.createElement('div');
+        panel.className='instrument';
+        el('article').before(panel);
+      }
+    }
+    if(part.id==='board'){
+      muster(panel,el('p'),button,value=>{state.result=value;advance()});
+    }else if(part.id==='aligned'&&state.hall){
+      if(state.hall.pins===3){
+        brassSun(panel,state.hall,target);
+        button(part.action,advance);
+      }else{
+        const adjust=delta=>{
+          turn(state.hall,delta);
+          save();
+          globalThis.__lessonSound?.(state.hall.miss?'deny':'bell');
+          draw();
+        };
+        brassSun(panel,state.hall,target,adjust);
+        button('Left',()=>adjust(-1));button('Lock',()=>adjust(0));button('Right',()=>adjust(1));
+      }
     }else if(part.choices&&state.line===part.lines.length-1){
       for(const [value,label] of part.choices)button(label,()=>{state.result=value;advance()});
     }else if(state.step===1&&state.line===0&&state.campaign){
@@ -464,7 +483,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
     if(!controls.hidden)controls.textContent='Drag on the left to walk, on the right to look.';
     d.classList.toggle('choice',el('footer').childElementCount>1);
     d.scrollTop=0;
-    el('button').focus({preventScroll:true});
+    el('footer button').focus({preventScroll:true});
   }
   d.addEventListener('click',e=>{if(d.classList.contains('cine')&&!d.classList.contains('choice')&&!e.target.closest('button'))el('footer button')?.click()}); /* tap anywhere to go on */
   d.oncancel=e=>e.preventDefault();
