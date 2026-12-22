@@ -27,6 +27,30 @@ const assert = require('node:assert/strict');
             P.riding=false;
             childEnter();
           },
+          banks(){
+            const f=P.stats.lostForest;
+            const rideAcross=x=>{
+              forestPlace(x*T,221*T);
+              move(P,0,7*T);
+              return P.y/T;
+            };
+            const bank=rideAcross(444.5), bridge=rideAcross(440.5);
+            f.rescue='bridge';
+            const broken=rideAcross(440.5);
+            delete f.rescue;
+            forestPlace(445*T,224*T);
+            keepToForest();
+            const recovered=horseGround(P.x/T,P.y/T);
+            P.riding=false;
+            forestPlace(445*T,224*T);
+            ride(true);
+            const mount=P.riding;
+            P.riding=true;
+            const stops=childBeat().pts.map(([x,z])=>horseGround(x,z));
+            forestPlace(472.2*T,217.2*T);
+            move(P,8*T,0);
+            return {bank,bridge,broken,recovered,mount,stops,coast:P.x/T,dry:horseGround(P.x/T,P.y/T)};
+          },
           shoreState(){
             const c=P.stats.lostForest.child;
             return [c.i,c.said?.shore,!!CH.shoreListen];
@@ -113,6 +137,14 @@ const assert = require('node:assert/strict');
       assert.equal(await page.evaluate(()=>__game.P.stats.lostForest.child.said.evening),'hand');
       assert.deepEqual(errors,[]);
       console.log('Flour board to Chapter Two passed');
+      return;
+    }
+    if(process.argv.includes('--banks')){
+      const result=await page.evaluate(()=>{testRide.start();return testRide.banks()});
+      console.log(result);
+      assert.ok(result.bank<223&&result.bridge>=227&&result.broken<223);
+      assert.ok(result.recovered&&!result.mount&&result.stops.every(Boolean)&&result.dry&&result.coast<480);
+      assert.deepEqual(errors,[]);
       return;
     }
     if(process.argv.includes('--shore')){

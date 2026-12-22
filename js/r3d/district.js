@@ -1,3 +1,4 @@
+import {ford,bend} from '../eclipse/ford.js';
 import {projectSurface,swatch} from './masonry.js';
 import {lastCart} from '../eclipse/forest.js';
 import * as T from 'three';
@@ -238,13 +239,13 @@ export function district(terrain,city){
     batch('Road signals',light).userData.signal=true;
   }else{
     // Water and the old crossing continue the south road beyond the seal.
-    const x=440.5,y=ground(x,227.6),z=224; /* sampled off the deck: on it, the ground the feet stand on is the planks */
-    for(let j=-14;j<14;j++){
-      const wave=Math.sin(j*.46)*.55;
-      const next=Math.sin((j+1)*.46)*.55;
+    const x=ford.x,y=ground(x,227.6),z=ford.z; /* sampled off the deck: on it, the ground the feet stand on is the planks */
+    for(let j=-ford.span;j<ford.span;j++){
+      const wave=bend(j);
+      const next=bend(j+1);
       // Continuous shallows on both banks. Keep the old random sequence
       // so the fir silhouettes stay in place across saved playthroughs.
-      const banks=[-1.9,-1.53,-1.16,.94,1.61,2.1];
+      const banks=ford.banks;
       const water=[0x4f9990,0x337e80,0x205e70,0x286d78,0x49908a];
       for(let i=0;i<water.length;i++){
         const l=z+banks[i],r=z+banks[i+1];

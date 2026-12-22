@@ -8,12 +8,15 @@ export const CHILD_BOUNDS=[428,132,481,312];
 export const MARE=[444.7,205.1]; /* the hitching rail east of the cottage, where Kasumi grazes */
 // Kumo follows Kasumi's track with room to pass on the return trip.
 export const KUMO_RAIL = [445.6, 206.8];
-export function followRide(elias, trail, x, y, dt) {
+export function followRide(elias, trail, x, y, dt, dry) {
+  const oldX=elias.x,oldY=elias.y;
   const last=trail.at(-1);
   if(!last || Math.hypot(x-last.x,y-last.y)>.25)trail.push({x,y});
   while(trail.length>6)trail.shift();
   const aim=trail[0];
-  const dx=aim.x-elias.x, dy=aim.y+1.35-elias.y;
+  // On a narrow bank, follow the actual hoofprints instead of walking beside them.
+  const offset=!dry||dry(aim.x,aim.y+1.35)?1.35:0;
+  const dx=aim.x-elias.x, dy=aim.y+offset-elias.y;
   const gap=Math.hypot(dx,dy);
   const step=Math.min(gap, dt*Math.min(10, gap*5));
   if(gap>.06){
@@ -25,6 +28,11 @@ export function followRide(elias, trail, x, y, dt) {
   if(separation<1.18){
     elias.x=x+1.18*sx/(separation||1);
     elias.y=y+1.18*(separation?sy/separation:1);
+  }
+  if(dry&&!dry(elias.x,elias.y)){
+    if(dry(elias.x,oldY))elias.y=oldY;
+    else if(dry(oldX,elias.y))elias.x=oldX;
+    else {elias.x=oldX;elias.y=oldY}
   }
 }
 export const BRIDGE=[441.3,219.2];

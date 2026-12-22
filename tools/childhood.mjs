@@ -143,3 +143,23 @@ assert.match(moved.hint,/jumped/);
 assert.equal(cricketGreeting({}),null);
 for(const cricket of ['Pip','Thimble'])assert.ok(cricketGreeting({said:{cricket}})[2].includes(cricket));
 console.log('Meadow directions, moved targets and both cricket names passed.');
+
+import {inStream} from '../js/eclipse/ford.js';
+const dry=(x,z)=>![[0,0],[0,.33],[0,-.33],[.33,0],[-.33,0]].some(([a,b])=>inStream(x+a,z+b,false));
+for(const fps of [20,30,60,120]){
+  for(const [from,to] of [[221,229],[227,220]]){
+    const elias={x:445,y:from+.4},trail=[];
+    let x=445,z=from;
+    for(const [u,v] of [[440.5,from],[440.5,to],[446,to]]){
+      const a=x,b=z,n=Math.ceil(Math.hypot(u-a,v-b)*fps/6);
+      for(let i=1;i<=n+fps;i++){
+        x=a+(u-a)*Math.min(i/n,1);
+        z=b+(v-b)*Math.min(i/n,1);
+        followRide(elias,trail,x,z,1/fps,dry);
+        assert.ok(dry(elias.x,elias.y),'Kumo entered the river');
+      }
+    }
+    assert.ok(Math.hypot(elias.x-x,elias.y-z)<3,'Kumo stuck at the bridge');
+  }
+}
+console.log('Kumo crossed on the deck in both directions at 20–120 fps.');

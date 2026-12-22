@@ -1,3 +1,4 @@
+import {inStream} from './eclipse/ford.js';
 import {nearbyVisits,visitNotes,visit} from './eclipse/evenings.js';
 import {hallScene} from './eclipse/first-class.js';
 import {entranceGrade} from './eclipse/exam.js';
@@ -554,10 +555,20 @@ function move(e, dx, dy, r = 4) {
   }
   return moveStep(e,dx,dy,r);
 }
+// Test the hoof spread as well as the centre. Keep ordinary walking and swimming independent.
+function hoofDry(x,z){
+  const f=P.stats.lostForest;
+  if(FLOOR===1&&f?.campaign&&!f.done&&!f.away&&inStream(x,z,f.rescue==='bridge'))return false;
+  return !wetAt(x*T,z*T);
+}
+function horseGround(x,z){
+  return hoofDry(x,z)&&hoofDry(x-.33,z)&&hoofDry(x+.33,z)&&hoofDry(x,z-.33)&&hoofDry(x,z+.33);
+}
 function moveStep(e,dx,dy,r) {
+  const mounted=e===P&&P.riding;
   let moved = false;
-  if (!blocked(e.x + dx, e.y, r)) { e.x += dx; moved = true; }
-  if (!blocked(e.x, e.y + dy, r)) { e.y += dy; moved = true; }
+  if ((!mounted||horseGround((e.x+dx)/T,e.y/T))&&!blocked(e.x + dx, e.y, r)) { e.x += dx; moved = true; }
+  if ((!mounted||horseGround(e.x/T,(e.y+dy)/T))&&!blocked(e.x, e.y + dy, r)) { e.y += dy; moved = true; }
   return moved;
 }
 // if you are ever inside something solid (an old save under a new building, a wall built on your feet), step out to the nearest clear ground
@@ -3582,11 +3593,12 @@ function ride(on = !P.riding) {
   if (on && (G3.indoor || P.swim || P.car || (childActive() && !childRideOk()) || P.stats.lostForest?.line != null)) { sfx('deny'); return; }
   if (on && (boss || trial || duel || P.dead) && !onHorse()) { toast('Not now. The elk will not go near a fight.'); sfx('deny'); return; }
   if (P.mount) return; /* already swinging up or down */
+  if(on&&!horseGround(P.x/T,P.y/T)){toast('Find dry ground before mounting.');sfx('deny');return}
   if (on && onHorse()) sfx('howl');
   if (!on) { if (P.riding && onHorse()) { P.mount = { t: 0, d: 0.85, up: 0, a: P.angle }; sfx('rustle'); return; } P.riding = false; sfx('ui'); return; }
   if (onHorse()) { /* she comes up on your right; you stand at her near side, crouch, spring and swing a leg over */
     const a = P.angle + Math.PI / 2, nx = P.x + Math.cos(a) * 0.62 * T, ny = P.y + Math.sin(a) * 0.62 * T;
-    if (!blocked(nx, ny, 6)) { P.x = nx; P.y = ny; }
+    if (horseGround(nx/T,ny/T)&&!blocked(nx, ny, 6)) { P.x = nx; P.y = ny; }
     if (childActive()) delete P.stats.lostForest.child.mareAt;
     if (P.stats.lostForest?.dawn) delete P.stats.lostForest.dawn.mareAt;
     P.mount = { t: 0, d: 0.95, up: 1, a: P.angle };
@@ -8237,6 +8249,16 @@ function keepToForest(){
   const gateOpen=city&&f.publicExam&&f.step===19&&f.seen.cart&&!f.seen.escort;
   const y=clamp(P.y,t*T,(city&&!gateOpen?208:b)*T);
   const x=gateOpen&&y>209*T?clamp(P.x,415.45*T,417.55*T):clamp(P.x,l*T,r*T);
+  // Recover old saves and scripted relocations without stranding a rider in the river.
+  if(P.riding&&!city&&!horseGround(x/T,y/T)){
+    for(let radius=.25;radius<=5;radius+=.25)for(let k=0;k<16;k++){
+      const a=k*Math.PI/8,u=x/T+radius*Math.sin(a),v=y/T+radius*Math.cos(a);
+      if(u>=l&&u<=r&&v>=t&&v<=b&&horseGround(u,v)&&!blocked(u*T,v*T,4)){
+        forestPlace(u*T,v*T);return;
+      }
+    }
+    forestPlace(MARE[0]*T,MARE[1]*T);return;
+  }
   if(P.x===x&&P.y===y)return;
   let nx=x,ny=y;
   if(blocked(nx,ny,4)){ /* step back in toward home rather than whisking him off to the door */
@@ -8473,7 +8495,7 @@ function childEnter(resuming = false){
   CH.rideTrail=[];
   if(b.ride){
     CH.elVia=null;
-    CH.el=resumeRide?{x:P.x/T,y:P.y/T+1.35}:{x:KUMO_RAIL[0],y:KUMO_RAIL[1]};
+    CH.el=resumeRide?{x:P.x/T,y:P.y/T+(horseGround(P.x/T,P.y/T+1.35)?1.35:0)}:{x:KUMO_RAIL[0],y:KUMO_RAIL[1]};
   }
   paused=false;resetTiming();save();
   if(b.kind==='card'){
@@ -8788,7 +8810,7 @@ function childTick(dt){
   }else if(CH.dark){CH.dark=0;lanternDark(0)}
   /* Elias walks to a mark, or keeps a pace behind the child */
   if(CH.el && b.ride){
-    followRide(CH.el,CH.rideTrail,P.x/T,P.y/T,dt);
+    followRide(CH.el,CH.rideTrail,P.x/T,P.y/T,dt,horseGround);
   }else if(CH.el){
     const to=CH.elVia||(b.follow?{x:P.x/T-1.3,y:P.y/T-.9}:CH.elTo);
     if(to){const dx=to.x-CH.el.x,dy=to.y-CH.el.y,d=Math.hypot(dx,dy),stop=CH.elVia?.25:b.follow?.9:.08;
