@@ -122,7 +122,7 @@ export function memories(f){
     m.homework&&'Six spans. Seven posts. Count both ends.',
     m.shift&&'Amelia worked the night shift with me.',
     m.fee&&'My exam money fits in my boot.',
-    m.escort&&'We brought the child through the south arch. The sleeve was whole.',
+    m.escort&&'The child came through the south arch. “I only tapped once each time. Something kept knocking back.”',
     m.promiseHome&&(m.promiseHome==='letters'?'I owe Daniel a letter every market day.':'I promised Daniel I’d come home with the first snow.'),
     m.award&&('First overall. Entrance exam '+f.score+'/100. Books included.'),
     !f.publicExam&&(m.straggler||m.cart==='wait')&&'We left a light for the last child.',

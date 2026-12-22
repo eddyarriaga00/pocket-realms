@@ -14,7 +14,7 @@ export function termChapters(f){
   const proof=lamp
     ? (f.seen?.farewell==='wick'?'You put your measuring thread in the wick. The fibres left a double twist in the wax.':'The thread at your wrist has two knots. I taught Elias the second one.')
     : well
-      ? (f.seen?.straggler?'You stopped to tie a sandal with an examiner counting the seconds. That child is my neighbour.':'You kept the gate open for the last light. My neighbour and his little boy came through together.')
+      ? (f.seen?.escort?'My neighbour’s little one came home with every stitch intact. Asked me if wood can talk.':f.seen?.straggler?'You stopped to tie a sandal with an examiner counting the seconds. That child is my neighbour.':'You kept the gate open for the last light. My neighbour and his little boy came through together.')
       : 'You left the road open until the last cart was safe. Elias would have waited too.';
   const reply=lamp?'Two little tugs. Safe.':well?'The boy made it home.':'Leave the way open.';
   const named=f.signature==='name', sign=named?'my name':'a crescent';
@@ -25,7 +25,7 @@ export function termChapters(f){
       title:'A Name in the Register',
       offer:f.seen?.dispatch?
         (f.seen.dispatch==='sound'?'Two knocks below the school? I heard them under this counter.':'Your shadow crossed the square a minute before you did.')+
-        ' I’m Ilsa. Open your field book with the key. Take three readings from slimes outside the gate. First, where did you learn to keep someone safe?':
+        ' I’m Ilsa. Let’s see if the ink reacts to your magic. Unlock your field book and take three slime readings outside the gate. First, where did you learn to keep someone safe?':
         (f.dawn?.lessons?.seal
         ? (f.dawn.lessons.seal===1?'A clean fold. The porter owes me a bowl of noodles.':'You stopped when you felt the brass. The last student cut the key in half.')
         : f.rescue==='bridge'?'Elena’s fever root saw us through the winter. The masons still owe us a bridge.':'Elena tells me you saved the crossing. She still walks it every week.')+

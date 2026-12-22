@@ -31,22 +31,22 @@ export function hallHint(h){
 export function hallScene(h,key,seen={}){
   const scene=(id,lines,choices,action)=>({id,lines,choices,action,indoor:true});
   if(key==='starHall:shelf'&&!h.register)return scene('register',[
-    ['study','Chapter 3 · First roll','A hundred names in fresh ink. Your own is squeezed in at the foot of the page. A brass key fits the narrow slot beside it.'],
+    ['study','Chapter 3 · First roll','You slide the key into the slot beside your name. A drawer clicks open. Inside is a sketch of the south gate, dated the night of your exam.'],
     ['study','Examiner Sen',seen.watch==='lamp'?
       '“The child carried your lamp through the gate. My report just says ‘rescued’. Where would you begin?”':
       seen.watch==='rope'?'“I wrote ‘rescued’. The driver wrote ‘held the rope’. Yours is the third account. Where does it begin?”':
       '“You can call me Sen now. Your first paper is about the south road. Where does your account begin?”']
   ],[['child','With the child’s voice'],['guard','With the empty guard post']]);
   if(key==='starHall:study'&&h.register&&!h.notes)return scene('notes',[
-    ['model','A second account',h.register==='child'?'You write down the two knocks. The student beside you has drawn the same rhythm in the margin, three minutes earlier.':'You mark the empty post. A student slides her map over yours. She saw its shadow move while the post was still empty.'],
-    ['desk','The margin','“Watch the tips.” Three bearings in different inks. Copper east, silver west, gold south. Beneath them the paper is scorched.']
+    ['model','A second account',h.register==='child'?'“I drew that.” The student beside you taps two dots on the sketch. “I heard both knocks three minutes before you got there.”':'“I drew that.” The student beside you points to the empty post. “I watched its shadow walk all the way to the well.”'],
+    ['desk','The margin','“Copper east, silver west, gold south.” She nods at the brass sun. “I tried it alone yesterday. That’s how I burnt the paper.”']
   ],null,'Copy the bearings');
   if(key==='starHall:orrery'&&h.notes&&!h.aligned)return scene('aligned',[
     ['exam','The brass sun',dialText(h)]
   ],null,'Record the reading');
   if(key==='starHall:altar'&&h.aligned&&!h.oath)return scene('oath',[
     ['crossing','The first oath','“A keeper counts the last traveller twice. Once at the crossing and once at home.” There are two empty sockets beneath the words.'],
-    ['study','Examiner Sen','“Your instrument says someone is still outside. You brought that child home yourself. Which do you trust?”']
+    ['study','Examiner Sen','“The sun still counts one traveller outside.” Sen hands back your key. “We’ll start at the practice post. What will you check first?”']
   ],[['people','Count everyone again'],['glass','Test the instrument']]);
 }
 
@@ -55,10 +55,10 @@ const field=(id,x,z,verb,title,hint,lines,choices,action)=>({
 });
 export function fieldStop(f){
   if(f.step!==21||!f.hall?.oath)return;
-  const h=f.hall,m=f.seen;
+  const h=f.hall,m=f.seen||{};
   if(!m.soundPost)return field('soundPost',418.2,196.5,'Sound','The silent post',
     'Tap Sound at the red practice post. Listen for a second note.',[
-      ['binding','A familiar groove','Your brass key fits the groove in the practice post. Sen steps back. “Just once. Then take your hand away.”'],
+      ['binding','A familiar groove','Amelia’s blue knot is still there. You fit the key into the groove below it. Sen steps back. “Once. Then take your hand away.”'],
       ['model','Your field book',h.oath==='people'?'You count six people in the lane. Seven shadows reach the wall. The extra one points south.':'You cover the glass with your sleeve. The needle still turns. The pull comes from the well.']
     ],null,'Follow the echo');
   if(!m.wellTest)return field('wellTest',415.4,205.5,'Compare','The seventh shadow',
@@ -74,6 +74,6 @@ export function fieldStop(f){
   return field('dispatch',416.5,193,'Report','Your first field report',
     'Meet Sen at the college arch. Choose what to send to Ilsa.',[
       ['letter','Examiner Sen',h.register==='child'?'“You took the child’s word for it.” Sen lays your rubbing beside the first account. “Two knocks. Now we have them in your hand, too.”':'Sen folds your rubbing along the line of the empty post. “Look where the shadow ends.” The two marks meet under the school.'],
-      ['letter','Examiner Sen','“Ilsa keeps the city register. Take her the key. We have room for one line on the outside of the packet.”']
+      ['letter','Examiner Sen','“Ilsa keeps the city register. She can check the names against ours.” Sen wraps the key in your rubbing. “What should she look for?”']
     ],[['sound','Two knocks beneath the school'],['line','A shadow without a body']]);
 }

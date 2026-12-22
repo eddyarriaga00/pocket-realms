@@ -18,7 +18,7 @@ const assert = require('node:assert/strict');
       document.querySelector('#boot').style.display='none';
       document.querySelector('#start').style.display='none';
       window.startLesson = step => {
-        const f = window.story = {dawn:{},edition:1,step,line:step===21?3:1,age:step===21?18:step===15?16:12};
+        const f = window.story = {publicExam:step===21 && innerWidth!==594,seen:{},dawn:{},edition:1,step,line:step===21?3:1,age:step===21?18:step===15?16:12};
         if(step===-2){f.line=0;f.response='search';f.signalled=true}
         if (step===21 && sceneVisit(f)!==20) throw Error('Missing family at gate');
         window.__chapterShot = (image,title,index) => chapterShot(f,image,title,index,416,193);
@@ -51,6 +51,8 @@ const assert = require('node:assert/strict');
         assert.ok(await panel.evaluate(d=>d.classList.contains('clean')));
         assert.ok(await panel.evaluate(d=>d.scrollHeight<=d.clientHeight+2 && d.scrollWidth<=d.clientWidth+2 &&
           d.querySelector('button').getBoundingClientRect().height>=44),name+' overflow '+width);
+        if(step===21)assert.match(await panel.innerText(),width===594?/Ilsa/:/north register/);
+        if(step===-4)assert.match(await panel.innerText(),/yellow stitch/);
         if (process.env.SHOTS && width===382) await p.screenshot({path:'/tmp/'+name+'.png'});
         await button.tap();
         if(step===-2){

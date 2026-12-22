@@ -15,7 +15,7 @@ const revise=stop('revise',418.2,196.5,'Recount','The empty road',
 const watch=stop('watch',416.5,208.6,'Listen','Beyond the south gate',
   'Follow the road south past the well. Listen beneath the red banners.',[
     ['lantern','The gate bell','The driver gives the answering ring. Farther off, two knocks on hollow wood. A long pause. Two more.'],
-    ['river','You','Someone is answering from the pines. The examiner closes her watch. “The test stops here.”']
+    ['river','You','Sen snaps her watch shut. “Exam over. I’ll hold the gate. Take what you need from the cart.”']
   ],[['rope','Take the driver’s rope'],['lamp','Carry the signal lamp']]);
 const snag=stop('snag',416.5,214.4,'Free','A sleeve in the thorns',
   'Go straight south through the arch into the pines. Find the child by the fallen limb.',[
@@ -27,11 +27,13 @@ const returnTrip=stop('escort',416.5,208.6,'Count','Two sets of tracks',
     ['boots','At the arch','The child stops just short of the arch. “What if he closes it before I get there?”'],
     ['lantern','The driver','“You did.” He holds the light low. Together you count the feet coming through the arch.']
   ],null,'Bring the cart in');
-const debate=stop('debate',414.5,196.5,'Talk','What leaving costs',
+const debate=watch=>stop('debate',414.5,196.5,'Talk','What leaving costs',
   'Meet Daniel and Elena by the washhouse. The examiner has asked you to return at dawn.',[
-    ['table','Daniel','“She stopped the clock and you went into the trees anyway. What happens when a professor asks you to do that every day?”'],
-    ['table','Elena','“What happens if we keep them here with a blade we can’t teach them to use?”'],
-    ['table','Daniel','“I heard that bench split from the other end of the yard. I still hear it.”']
+    ['table','Daniel',watch==='lamp'
+      ? 'Daniel is cleaning pine sap off your lamp. “I could see that light from here. Then it went down and I couldn’t see you.”'
+      : 'Daniel works a knot out of the wet rope. “The driver told me how close you got to that branch. I wish he hadn’t.”'],
+    ['table','Elena','“Daniel, you were ready to go after them yourself.” Elena takes his hands. “Who here can teach them to use that blade safely?”'],
+    ['table','Daniel','“I still hear that bench splitting. If you go to Aetheris, who’s going to stop you when you’ve had enough?”']
   ],[['limits','I’ll ask for a spotter.'],['stay','What if I stay?'],['fear','I was scared too.']]);
 const answer=stop('promiseHome',415.4,205.5,'Promise','Down by the well',
   'Follow Daniel south to the well. Decide how you’ll stay in touch.',[
@@ -39,24 +41,24 @@ const answer=stop('promiseHome',415.4,205.5,'Promise','Down by the well',
     ['river','You','There’s a new groove in the bucket handle. Daniel runs his finger along it. “How will we know you’re all right?”']
   ],[['letters','Write every market day'],['visits','Come home at first snow']]);
 const review=stop('review',418.2,196.5,'Defend','One more question',
-  'Meet Sen at the post. Explain why you kept the ward open.',[
+  'At dawn, meet Sen at the post. Explain why you kept the ward open.',[
     ['exam','Examiner Sen','“You could have closed the ward sooner. What would you ask the next watch to do when the bell sounds?”']
   ],[['pairs','Send a pair to check the road'],['names','Check names against the roster']]);
 const result=stop('award',416.5,193,'Read','The public register',
-  'Go north to Sen at the college arch. Read your results together.',[
+  'Meet Sen at the north arch for the morning results.',[
     ['letter','Examiner Sen','The register opens.'],
     ['letter','The scholarship','“First overall. Tuition, lodging and books.” Sen leaves the letter in your hands. “Take it home. They’ve been waiting since dawn.”']
   ],null,'Take the letter home');
 const meal=stop('lastMeal',414.5,196.5,'Share','One last supper',
   'Return to the washhouse. Bring the letter to all six places.',[
-    ['table','Lily','“Read past the bit about books.” You start again. Lily turns the letter over. Five names in five different hands.'],
+    ['table','Lily','By supper Lily can recite the whole letter. “You missed the best bit.” She turns it over. Five names in five different hands.'],
     ['table','Leo','“I left room for yours.” There’s a spot of gravy exactly where you’re meant to sign.'],
     ['table','You','The dishes can wait a minute. You take the pen.']
   ],[['name','Add your name to theirs'],['draw','Draw the six bowls']]);
 const walk=stop('walk',416.6,199.7,'Pack','Half a desk',
   'Meet Amelia in the lane with your satchel. Walk north together.',[
-    ['desk','Amelia','“I got the whole desk back.” She slides her ruler into your bag. “It’s too big.”'],
-    ['boots','The north road','You start up the road. For the first time in six years you don’t turn at the practice post. Amelia keeps pace beside you.']
+    ['desk','Amelia','The next morning Amelia meets you in the lane. “I got the whole desk back.” She slides her ruler into your bag. “It’s too big.”'],
+    ['boots','The north road','At the practice post you turn out of habit. Amelia catches your elbow. “Straight on today.” She walks you as far as the arch.']
   ],null,'Walk to the gate');
 
 export function examStop(f){
@@ -75,7 +77,7 @@ export function examStop(f){
       m.watch==='lamp'?'“Here, let me.” He reaches for the lamp. The child shakes their head and holds it high until the last cart wheel clears the line.':'He hauls in the rope. The missing lamp swings from the knot at its end. “There it is.” You count everyone through.']]};
   }
   if(f.step===20){
-    if(!m.debate)return debate;
+    if(!m.debate)return debate(m.watch);
     if(!m.promiseHome)return {...answer,lines:[['river','Daniel',{
       limits:'“A spotter saved my hand once. Make them stand close enough to stop you.”',
       stay:'“You could stay. We’d find you work. But I want you to see that library before you decide.”',
@@ -95,7 +97,7 @@ export function examStop(f){
     }
     if(!m.walk){
       const lines=walk.lines.slice();
-      if(f.dawn.visits?.class)lines[0]=['desk','Amelia','She slides her ruler into your bag. “For the rematch. You still owe me a question.”'];
+      if(f.dawn.visits?.class)lines[0]=['desk','Amelia','The next morning Amelia slips her ruler into your bag. “For the rematch. You still owe me a question.”'];
       lines.splice(1,0,['letter','Examiner Sen',needsReview(f)?
         'Inside your field book Sen has marked a page for corrections. “Keep the first answer too. I want my students to see how you found the mistake.”':
         'Sen has tucked a blank lesson sheet inside the cover. “Would you show next year’s candidates how you made your count?”']);
@@ -119,7 +121,7 @@ export function examLine(f){
   const m=f.seen;
   if(f.step===18&&f.line===3)return ['model','Examiner Sen','“Take the counters to the lane. Assign the wall guard in front of the families. Then light the well for the last cart.”'];
   if(f.step===20)return [
-    ['binding','The last thread','Two lanterns clear the line. You cut the loose end. The ward draws tight behind the cart. The child holds up an intact sleeve.'],
+    ['binding','The last thread','Two lanterns clear the line. You cut the loose end. The ward draws tight behind the cart. The child holds up a sleeve. “I only tapped once each time. Something kept knocking back.”'],
     ['exam','Examiner Sen',f.dawn.lessons?.snag===1?'“One cut. You checked the sleeve before you looked at me.” Sen folds the marks away. “Come back at dawn.”':'“You stopped when the sleeve moved. I saw that.” Sen folds the marks away. “Come back at dawn.”']
   ][f.line];
   if(f.step===21&&f.line===0&&f.dawn?.visits?.tea)return ['letter','Lily’s note',letters[f.dawn.visits.tea.choice]+' '+(m.lastMeal==='draw'?'Six bowls on the back.':'Six names on the back.')];

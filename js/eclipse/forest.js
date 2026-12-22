@@ -264,7 +264,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
     practiceCut(d, lesson, tries => {
       (state.dawn.lessons ??= {})[lesson] = tries;
       nextPage();
-    }, globalThis.__lessonSound);
+    }, globalThis.__lessonSound, state.publicExam);
   }
   function nextPage(){
     if(++state.line<part.lines.length){save();draw();return;}

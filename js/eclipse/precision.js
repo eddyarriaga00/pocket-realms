@@ -34,7 +34,7 @@ const lessons = {
     hint:'Cut the thorn at the gold mark. Stop before the blue cloth.',
     shallow:'A strand of bark holds. Go a little farther.',
     deep:'The guard catches the edge. Wait for the sleeve to fall back.',
-    clean:'The branch lifts free. Every blue stitch is still in place.',
+    clean:'The branch lifts free. Every yellow stitch is still in place.',
     object:'<path fill="#417eae" stroke="#b0deee" stroke-width="3" d="M146 19L199 34L176 161L143 147Z"/><path stroke="#f7c477" stroke-width="3" stroke-dasharray="4 4" d="M153 25L151 145"/><path fill="#754332" stroke="#d09760" stroke-width="3" d="M9 65L77 80L57 39L96 78L135 81V99L84 105L51 141L60 102L8 95Z"/><path class="release" fill="#9c6138" d="M134 80L146 66L144 103L134 99Z"/>'
   },
   seal: {
@@ -46,7 +46,7 @@ const lessons = {
   }
 };
 
-export function practiceCut(host, id, done, sound = () => {}) {
+export function practiceCut(host, id, done, sound = () => {}, firstClass = false) {
   const l = lessons[id];
   const panel = document.createElement('dialog');
   panel.id = 'precisionCut';
@@ -118,7 +118,9 @@ export function practiceCut(host, id, done, sound = () => {}) {
     complete = true;
     range.disabled = true;
     panel.classList.add('clean');
-    status.textContent = l.clean;
+    status.textContent = id==='seal' && firstClass
+      ? 'In Sen’s hand, “Bring the key to the north register. I found another account of the rescue.”'
+      : l.clean;
     button.textContent = 'Continue';
   };
   panel.showModal();

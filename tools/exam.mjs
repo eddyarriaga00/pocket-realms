@@ -43,6 +43,8 @@ for(const choice of [0,1])for(const answer of ['count','inside','roster'])for(co
   f.score=entranceGrade(f);
   grades.add(f.score);
   f.step=20;
+  assert.match(examLine({...f,line:0})[2],/knocking back/);
+  assert.ok(passage(f).lines[0][2].includes(f.seen.watch));
   play('debate',debate);play('promiseHome');
   if(needsReview(f))play('review');
   play('award');play('lastMeal');play('walk');

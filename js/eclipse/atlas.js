@@ -1,6 +1,7 @@
 // A north-up survey of the playable wards. Distances are in world tiles.
 // The illustrated layer is shared by the journal-sized chart and the HUD.
 import {landmarks,borough,inWard,objective,lastCart,onPractical} from './forest.js';
+import {fieldStop,hallHint} from './first-class.js';
 import {keepers,visitor} from './keepers.js';
 
 export const forestBounds=[430,195,451,222], wardBounds=[413,192.5,420,215];
@@ -30,7 +31,13 @@ function note(id,f){
  if(id==='oath'&&f.rescue)return ['Red banners',f.rescue==='bridge'?
    'The middle of the bridge is gone. Daniel keeps looking back to make sure nobody tried to follow.' :
    'The bridge still stands. The water took the fever root before Elena could reach it.'];
- if(id==='college'&&f.hall)return ['Aetheris',f.hall.oath?'Bring the field report to Sen outside the arch.':'Choose Inside at the arch. The register is on the north wall.'];
+ if(id==='college'&&f.hall){
+   if(f.seen?.dispatch||f.done)return ['Aetheris','Sen sent your first field report to Ilsa at the city register.'];
+   const task=fieldStop(f);
+   return ['Aetheris',task?.hint||hallHint(f.hall)[1]];
+ }
+ if(id==='college'&&f.seen?.award&&!f.seen.lastMeal)return ['Aetheris','Take the scholarship letter home to the washhouse. Lily wants to read it.'];
+ if(id==='college'&&f.seen?.lastMeal&&!f.seen.walk)return ['Aetheris','Meet Amelia in the lane before you take the letter to the arch.'];
  if(id==='college'&&f.seen?.award)return ['Aetheris','Your scholarship covers tuition, lodging and books. Bring the letter to the porter.'];
  if(id==='font'&&f.seen?.escort)return ['Ward well','Two lights made it back through the arch.'];
  if(id==='arlen'&&f.seen?.fee)return ['Washhouse','Daniel stitched a pocket under the tongue of your left boot. Your exam coins fit where a stone used to catch.'];
