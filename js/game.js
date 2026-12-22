@@ -523,7 +523,7 @@ function blocked(x, y, r, hop) {
   if(FLOOR===1&&P.stats?.lostForest?.campaign&&!P.stats.lostForest.done&&P.stats.lostForest.step<9&&
      P.stats.lostForest.step!==3&&P.stats.lostForest.step!==7&&
      Math.abs(x-keepers.iven.x*T)<r+5&&Math.abs(y-keepers.iven.z*T)<r+5)return true;
-  if(FLOOR===1&&!HUNT.climbing()&&cedarHit(P.stats?.lostForest,x/T,y/T,r/T))return true;
+  if(FLOOR===1&&!HUNT?.climbing()&&cedarHit(P.stats?.lostForest,x/T,y/T,r/T))return true;
   if(FLOOR===1 && P.stats?.lostForest && Math.abs(x-429*T)<22*T && forestHit(x/T,y/T,r/T,inWard(P.stats.lostForest),P.stats.lostForest))return true;
   if (KON.inside) { const kb = KON.blocked(x, y, r); if (kb !== null) return kb; }
   if (SUB.inside) { const sb = SUB.blocked(x, y, r); if (sb !== null) return sb; } // down in the subway station
@@ -8197,6 +8197,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) save(
 /* ---------- start: character creator and the dive ---------- */
 // Let the renderer prepare the first playable view without moving the player
 // or committing a draft before the game records the original return point.
+let HUNT; // Initial spawn collision checks run before the chase controller exists.
 const had = load();
 const openingStage=!had ? {x:440.5,z:214.5,yaw:0,age:12} :
   inForestChapter()&&onForestPath() ? {x:P.x/T,z:P.y/T,yaw:0} : null;
@@ -9041,10 +9042,14 @@ function showForest(){
   save();
   const stop=f.interlude&&passage(f);
   if(stop?.id==='dispatch'&&!f.seen.archive&&!f.line){
-    archive(f,{sound:sfx,calm:SET.calm||SET.reduceMotion,finish:choice=>{
-      f.seen.archive=choice;
-      resetTiming();releaseControls();showForest();
-    }});
+    archive(f,{sound:sfx,calm:SET.calm||SET.reduceMotion,
+      checkpoint:state=>{f.archiveCheckpoint=state;save(true)},
+      finish:choice=>{
+        delete f.archiveCheckpoint;
+        f.seen.archive=choice;
+        resetTiming();releaseControls();showForest();
+      }
+    });
     return;
   }
   if(stop?.id==='winterChoice'&&!f.keepsake){
@@ -9134,7 +9139,7 @@ function showForest(){
   }
 }
 /* The long way home: the age-twelve opening on foot. See eclipse/hunt.js. */
-const HUNT=createHunt({P,T,sfx,shake,buzz,
+HUNT=createHunt({P,T,sfx,shake,buzz,
   makeHunter(x,y){const e=mkEnemy('shade',x,y,true);e.hunter=true;e.stun=1;enemies.push(e);return e},
   removeEnemy(e){enemies=enemies.filter(o=>o!==e)},
   release:releaseControls,dread:dreadSet,gentle:()=>!!(SET.calm||SET.reduceMotion),

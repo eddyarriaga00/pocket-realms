@@ -105,7 +105,15 @@ const assert=require('node:assert/strict');
     }
     const paper=process.argv.includes('--paper');
     await p.getByRole('button',{name:paper?'Drop the rubbing':'Cut the cuff'}).tap({timeout:12000});
+    if(process.argv.includes('--reload-archive')){
+      await p.reload();
+      await p.tap('#start.ready #tapGo');
+      await p.waitForSelector('#archiveRun[open]');
+      await p.evaluate(()=>{window.renderShot=__r3.render;__r3.render=()=>{}});
+      assert.equal(await p.locator('#archiveRun strong').innerText(),'On the steps');
+    }
     await p.getByRole('button',{name:'Find Sen'}).tap();
+    assert.equal(await p.evaluate(()=>__game.P.stats.lostForest.archiveCheckpoint),undefined);
     assert.equal(await p.evaluate(()=>__game.P.stats.lostForest.seen.archive),paper?'paper':'cuff');
     await next();
     if(paper)await next(2);

@@ -28,7 +28,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
       time=Math.max(time,performance.now());
       for(let i=0;i<seconds*10&&frame;i++){time+=100;frame(time)}
     };
-    window.cues=[];window.begin=()=>archive({hall:{oath:'people'}},{sound:name=>cues.push(name),finish:choice=>window.result=choice});
+    window.cues=[];window.begin=archiveCheckpoint=>archive({archiveCheckpoint,hall:{oath:'people'}},{calm:!!archiveCheckpoint,checkpoint:c=>window.saved=c,sound:name=>cues.push(name),finish:choice=>window.result=choice});
   });
   for(const [width,height] of [[435,640],[320,568],[594,368],[951,585]]){
     await p.setViewportSize({width,height});
@@ -49,6 +49,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
     if(width===435)await p.screenshot({path:'/tmp/archive-caught.png'});
     await click('Slower');
     for(let i=0;i<8;i++){
+      if(i===4)assert.deepEqual(await p.evaluate(()=>window.saved),{stage:'shelf',slow:true});
       const cue=await p.locator('#archiveRun strong').innerText();
       const side=cue==='Left lantern'?0:cue==='Right lantern'?1:2;
       assert.equal(await p.evaluate(()=>cues.filter(n=>['archiveLeft','archiveRight','hunterInhale'].includes(n)).at(-1)),['archiveLeft','archiveRight','hunterInhale'][side]);
@@ -57,6 +58,27 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
         await p.mouse.move([120,240,180][side],side===2?220:160);await p.mouse.up();
         assert.equal(await p.locator('footer button[aria-pressed=true]').innerText(),['Left','Right','Silence'][side]);
       }else await click(cue==='Hold your breath'?'Silence':cue.split(' ')[0]);
+      await step(cue==='Hold your breath'?5.5:4.9);
+    }
+    await fits();
+    assert.deepEqual(await p.evaluate(()=>window.saved),{stage:'gate'});
+    if(width===435)await p.screenshot({path:'/tmp/archive-door.png'});
+    await click('Drop the rubbing');
+    const committed=await p.evaluate(()=>window.saved);
+    assert.deepEqual(committed,{stage:'gate',choice:'paper'});
+    await click('Find Sen');
+    await p.evaluate(c=>begin(c),committed);
+    assert.equal(await p.locator('#archiveRun strong').innerText(),'On the steps');
+    await click('Find Sen');
+    await p.evaluate(()=>begin({stage:'gate'}));
+    await click('Cut the cuff');await click('Find Sen');
+    assert.equal(await p.evaluate(()=>window.result),'cuff');
+    await p.evaluate(()=>begin({stage:'shelf',slow:true}));
+    await click('Resume');
+    assert.match(await p.locator('#archiveRun header').innerText(),/5 \/ 8/);
+    for(let i=4;i<8;i++){
+      const cue=await p.locator('#archiveRun strong').innerText();
+      await click(cue==='Hold your breath'?'Silence':cue.split(' ')[0]);
       await step(cue==='Hold your breath'?5.5:4.9);
     }
     await click('Drop the rubbing');await click('Find Sen');

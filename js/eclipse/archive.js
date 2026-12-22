@@ -46,8 +46,84 @@ function scenery(){
   return tile;
 }
 
-export function archive(f,{sound,calm,finish}){
+// Same canvas and light palette as the corridor. The hand is drawn in
+// door-local coordinates, with independently curling fingertip segments.
+function ironDoor(c,w,h,s,t,choice){
+  c.save();
+  c.translate(w/2,h*.37);c.scale(s,s);
+  const bar=(x,y,width,height,color)=>{c.fillStyle=color;c.fillRect(x,y,width,height)};
+  const disk=(x,y,r,color)=>{
+    c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fillStyle=color;c.fill();
+  };
+  const light=c.createRadialGradient(0,-20,2,0,0,220);
+  light.addColorStop(0,'#ffe7a2');light.addColorStop(.47,'#a44728');light.addColorStop(1,'#170e1e');
+  bar(-250,-240,500,500,light);
+  const gap=choice?2:24+Math.sin(t*2)*2;
+  for(const sign of [-1,1]){
+    c.save();c.scale(sign,1);
+    for(let i=0;i<7;i++){
+      const x=gap+i*67;
+      bar(x,-250,67,540,i%2?'#281e2b':'#30232d');
+      bar(x,-250,2,540,'#100e19');
+      for(let k=0;k<9;k++)bar(x+5+k*7,-243+33*k,1,75+(i+k)*7,'#66453855');
+    }
+    bar(gap,-250,6,520,'#916040');
+    for(const y of [-126,79]){
+      bar(gap,y,480,32,'#10101c');bar(gap,y,480,3,'#87624d');
+      for(let i=0;i<9;i++){
+        disk(gap+17+i*48,y+15,6,'#735444');
+        disk(gap+16+i*48,y+13,3,'#b18753');
+      }
+    }
+    c.restore();
+  }
+  if(!choice){
+    const reach=Math.sin(t*2.3);
+    c.translate(0,reach*5);
+    bar(-21,-127,42,108,'#130f1d');
+    bar(-24,-94,48,57,'#77293e');
+    for(const y of [-53,-45])bar(-24,y,48,3,'#d39b52');
+    c.save();c.rotate(-.13);
+    c.fillStyle='#bea98e';c.beginPath();c.ellipse(2,-12,26,36,0,0,Math.PI*2);c.fill();
+    for(let i=0;i<5;i++){
+      c.save();c.translate(i*11-20,i===0?-13:6);
+      c.rotate([1.12,.38,.12,-.18,-.46][i]);
+      for(let j=0;j<3;j++){
+        const len=[13,21,25,22,17][i]-j*3;
+        c.rotate(.17*Math.sin(t*2+i+j*.7));
+        bar(-5,0,10,len+1,'#cbb397');
+        bar(2,2,3,len-2,'#937965');
+        disk(0,len,5,'#a88975');
+        c.translate(0,len);
+      }
+      c.beginPath();c.moveTo(-5,-2);c.lineTo(1,15);c.lineTo(4,-4);c.fillStyle='#291926';c.fill();
+      c.restore();
+    }
+    c.restore();
+  }else{
+    bar(-112,-29,224,37,'#120f1c');bar(-105,-24,210,5,'#9e7850');
+    for(const x of [-80,60])bar(x,-40,22,60,'#54404a');
+    disk(0,-9,16,'#ac7e4e');disk(0,-9,10,'#3f3036');
+    if(choice==='cuff'){
+      bar(-9,23,20,49,'#922e43');
+      for(let i=0;i<5;i++)bar(i*4-9,72,2,6+i*2,'#d2a466');
+    }else{
+      c.strokeStyle='#150e1a';c.lineWidth=4;c.beginPath();
+      c.moveTo(0,30);c.bezierCurveTo(50,57,-51,56,0,102);c.stroke();
+      disk(0,108,5,'#190e1c');
+    }
+  }
+  c.restore();
+}
+
+export function archive(f,{sound,calm,finish,checkpoint=()=>{}}){
+  const saved=f.archiveCheckpoint;
+  const atGate=saved?.stage==='gate';
+  const midway=saved?.stage==='shelf';
+  let escaped=atGate&&['paper','cuff'].includes(saved.choice)?saved.choice:null;
   const run=archiveRun(f,calm),tile=scenery();
+  if(midway)run.index=4;
+  if(midway&&saved.slow===true)run.slow=true;
   const d=document.createElement('dialog');
   d.id='archiveRun';d.setAttribute('aria-label','The archive below Aetheris');
   d.innerHTML='<canvas aria-hidden="true"></canvas><header></header><section><strong></strong><p aria-live="polite"></p><footer></footer></section>';
@@ -65,6 +141,13 @@ export function archive(f,{sound,calm,finish}){
     const pan=calm?0:run.choice===0?23:run.choice===1?-23:0;
     const y=h*.39;
     ctx.fillStyle='#080913';ctx.fillRect(0,0,w,h);
+    if(run.phase==='seal'||run.phase==='won'){
+      ironDoor(ctx,w,h,s,clock,escaped);
+      const shade=ctx.createLinearGradient(0,h*.49,0,h*.77);
+      shade.addColorStop(0,'#06061000');shade.addColorStop(1,'#060610');
+      ctx.fillStyle=shade;ctx.fillRect(0,h*.49,w,h*.51);
+      return;
+    }
     ctx.save();ctx.translate(w/2+s*pan,y);ctx.scale(s,s);
     const rect=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h)};
     function path(color,...pts){
@@ -207,7 +290,11 @@ export function archive(f,{sound,calm,finish}){
     clock+=dt;beat-=dt;impact=Math.max(0,impact-dt);
     if(beat<=0){beat=.28+run.gap*.065;sound(run.choice===2?'heart':'archiveStep')}
     const ok=run.tick(dt);
-    if(ok!==undefined)swipe=null;
+    if(ok!==undefined){
+      swipe=null;
+      if(run.index===4&&run.phase==='run')checkpoint({stage:'shelf',slow:run.slow});
+      if(run.phase==='seal')checkpoint({stage:'gate'});
+    }
     if(ok===false){impact=calm?0:.35;sound(run.phase==='caught'?'hunterInhale':'heart')}
     draw();
     if(run.phase==='run'){
@@ -221,13 +308,30 @@ export function archive(f,{sound,calm,finish}){
       button('Retry',()=>{run.restart();start()});
       button('Slower',()=>{run.slow=true;run.restart();start()});
     }else{
-      title.textContent='The iron door';
-      text.textContent='A hand slips through the gap. It wears your sleeve. What do you leave behind?';
-      button('Cut the cuff',()=>seal('cuff'));
-      button('Drop the rubbing',()=>seal('paper'));
+      gate();
+    }
+  }
+  function gate(){
+    run.phase='seal';draw();head.textContent='THE LOWER ARCHIVE';foot.replaceChildren();
+    sound('latch');
+    title.textContent='The iron door';
+    text.textContent='A hand slips through the gap. It wears your sleeve. What do you leave behind?';
+    button('Cut the cuff',()=>seal('cuff'));
+    button('Drop the rubbing',()=>seal('paper'));
+    if(!calm){
+      last=performance.now();
+      const reach=now=>{
+        if(now-last>=33){clock+=Math.min(.06,(now-last)/1000);last=now;draw()}
+        raf=requestAnimationFrame(reach);
+      };
+      raf=requestAnimationFrame(reach);
     }
   }
   function seal(choice){
+    cancelAnimationFrame(raf);
+    if(!escaped)checkpoint({stage:'gate',choice});
+    escaped=choice;
+    head.textContent='THE LOWER ARCHIVE';
     run.phase='won';sound(choice==='paper'?'rustle':'dash');draw();
     title.textContent='On the steps';
     text.textContent=choice==='paper'?'The fingers close on the paper. In the silence you hear the slow scratch of a pen.':'The sleeve tears. Behind the door, someone in your voice asks Sen to let them out.';
@@ -262,5 +366,13 @@ export function archive(f,{sound,calm,finish}){
   title.textContent='The eighth shelf';
   text.textContent='In the key’s reflection a face follows you. Tap or swipe left for one low chime, right for two high ones. Lights out? Swipe down or tap Silence.';
   button('Run',start);button('Slower',()=>{run.slow=true;start()});
-  document.body.append(d);d.showModal();size();sound('hunterInhale');
+  if(midway){
+    title.textContent='The fourth shelf';
+    text.textContent='The gate has held. Beyond it, four lanterns remain. The keys start rattling again.';
+    foot.firstChild.textContent='Resume';
+  }
+  document.body.append(d);d.showModal();size();
+  if(escaped)seal(escaped);
+  else if(atGate)gate();
+  else sound('hunterInhale');
 }
