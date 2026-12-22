@@ -1,0 +1,1 @@
+The isolated model in maw.png uses tools/maw.cjs. The two mobile captures show the live game renderer with a staged enemy held in its attack pose beside the player for inspection. This encounter does not spawn during the opening story.
