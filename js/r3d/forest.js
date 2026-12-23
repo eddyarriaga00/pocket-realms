@@ -423,6 +423,12 @@ function understory(border,cottage,terrain,frost,path,glowTex){
       if(s>.92)roots.push([440.55+dx*1.14,z+.22,s,dx>0?.77:3.91]);
       stars.push([440.55+dx*.91,z-.35,.64+.17*s,a*3]);
     }
+    // Sheltered pockets beside the meadow trail: mature fronds in the shade,
+    // with smaller crowns and starflowers toward the open grass.
+    for(const [x,z,angle] of [[434,240,.6],[443,244,2.3],[435,251,4.1],[443,253,1.2]]){
+      ferns.push([x,z,1.12,angle],[x+.43,z+.31,.67,angle+2]);
+      stars.push([x-.48,z+.37,.63,angle+1],[x-.82,z+.28,.49,angle+3]);
+    }
     handLamp(path,kit,terrain,glowTex);
     const sedges=[],spurs=[];
     for(const [side,z,s,a] of [[-1,203.72,.96,.24],[1,205.2,.93,-.38],[-1,207.32,1.13,-.24],
@@ -1541,12 +1547,13 @@ function lanternBank(ground){
         triangle(base,ridge,edge,sign<0?0x246452:0x469561);
         triangle(edge,ridge,tip,sign<0?0x62a451:0xa9d568);
       }
-      const k=.59+j*.066,r=.061-j*.004;
-      const bloom=at(k,r*c,r*s),lip=at(k-.09,r*c*1.74,r*s*1.74);
+      // Flowers open at the base first; the tip still carries closed buds.
+      const bud=j>=5,k=.59+j*.066,r=(.061-j*.004)*(bud?.55:1);
+      const bloom=at(k,r*c,r*s),lip=at(k-(bud?.035:.09),r*c*(bud?1:1.74),r*s*(bud?1:1.74));
       for(const sign of [-1,1]){
         const edge=at(k-.068,r*(1.4*c+.62*s*sign),r*(1.4*s-.62*c*sign));
         triangle(at(k+.035),bloom,edge,i%3?0x9471e6:0xf67384);
-        triangle(bloom,edge,lip,i%3?0xe1beff:0xffe2ab);
+        triangle(bloom,edge,lip,bud?0x889c76:i%3?0xe1beff:0xffe2ab);
       }
     }
   }

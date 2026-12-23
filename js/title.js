@@ -61,6 +61,7 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
     opening.setAttribute('aria-label','Starting chapter');
     opening.add(new Option('Age 7 · Cottage','child'));
     opening.add(new Option('Age 12 · Storm','canon'));
+    opening.add(new Option('Free roam · Aozora','roam'));
     $('#heroAge').after(opening);
     const starts=new Map();
     opening.onchange=()=>starts.set(slot,opening.value);

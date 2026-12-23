@@ -230,7 +230,7 @@ try { if (navigator.storage && navigator.storage.persist) navigator.storage.pers
 let FLOOR = (() => {
   try {
     const s=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');
-    if(!s || (s.stats?.lostForest?.campaign&&!s.stats.lostForest.done))return 1;
+    if(!s || (s.stats?.lostForest?.campaign&&!s.stats.lostForest.done&&!s.stats.lostForest.away))return 1;
     const q=+new URLSearchParams(location.search).get('floor');
     return FLOORS[q]?q:FLOORS[s.floor]?s.floor:1;
   }catch{return 1;}
@@ -535,7 +535,7 @@ let siteHit, siteWorld;
 function blocked(x, y, r, hop) {
   if(FLOOR===1&&inClearing(P.stats?.lostForest)&&outlandHit(x/T,y/T,r/T))return true;
   if(FLOOR===1&&P.stats?.lostForest?.campaign&&rockHit(x/T,y/T,r/T))return true;
-  if(FLOOR===1&&P.stats?.lostForest?.campaign&&!P.stats.lostForest.done&&P.stats.lostForest.step<9&&
+  if(FLOOR===1&&P.stats?.lostForest?.campaign&&!P.stats.lostForest.done&&!P.stats.lostForest.away&&P.stats.lostForest.step<9&&
      P.stats.lostForest.step!==3&&P.stats.lostForest.step!==7&&
      Math.abs(x-keepers.iven.x*T)<r+5&&Math.abs(y-keepers.iven.z*T)<r+5)return true;
   if(FLOOR===1&&!HUNT?.climbing()&&cedarHit(P.stats?.lostForest,x/T,y/T,r/T))return true;
@@ -1329,7 +1329,7 @@ const WEP_SVG = {
 const wepSvg = k => k === 'blade' ? svgI('atk') : `<svg class="ic w ${k}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${WEP_SVG[k]}</svg>`;
 const WEP_ORDER = ['fist', 'blade', 'twin', 'bow', 'charm', 'luna', 'nova', 'bat', 'pistol', 'smg', 'shotgun', 'rifle'];
 /* what a road keeper's ward would carry: in the story the bat and the firearms stay out of the hands and off the bar */
-const OF_THE_AGE = ['fist', 'blade', 'twin', 'bow', 'charm', 'luna', 'nova'], fitsStory = id => !(P.stats.lostForest?.campaign && !P.stats.lostForest.done) || OF_THE_AGE.includes(id);
+const OF_THE_AGE = ['fist', 'blade', 'twin', 'bow', 'charm', 'luna', 'nova'], fitsStory = id => !onForestPath() || OF_THE_AGE.includes(id);
 const WS = () => { const s = (P.stats.wep ||= { cur: 'blade', own: ['fist', 'blade'], mag: {}, res: {} }); s.mag ||= {}; s.res ||= {}; if (P.stats.lostForest?.campaign && !(s.own.includes('bow') && s.own.includes('twin') && s.own.includes('charm'))) { for (const k of ['bow', 'twin', 'charm']) if (!s.own.includes(k)) s.own.push(k); s.own.sort((a, b) => WEP_ORDER.indexOf(a) - WEP_ORDER.indexOf(b)); } if (!fitsStory(s.cur)) s.cur = 'fist'; if (!WEP[s.cur] || !s.own.includes(s.cur)) s.cur = 'fist'; return s; };
 const wepId = () => WS().cur, curW = () => WEP[wepId()];
 const wepName = id => {
@@ -6629,7 +6629,7 @@ function meetButton(id) {
 }
 const J_PAGES = {
   story() {
-    if(onForestPath())return weatherNote()+forestJournal();
+    if(onForestPath())return weatherNote()+forestJournal()+'<button class="jbtn" data-forest>Free roam · Save my place</button><p>Explore Aozora, take jobs and earn levels. Resume this chapter from the journal.</p>';
     const now = storyNow(), done = STORY.filter(q => nq().done[q.id]);
     let h = weatherNote();
     if (now) { const g = giverOf(now), on = nq().on[now.id], p = on ? nqProg(now) : 0, ok = on && p >= now.n;
@@ -6750,7 +6750,9 @@ $('#journal').addEventListener('click', e => { const t = e.target;
     return;
   }
   if(t.closest('[data-forest]')){
-    if(onForestPath())return;
+    if(onForestPath()&&(CH.hunter||CH.catch||CH.fade||birchSignal||P.stats.lostForest.line!=null||P.stats.lostForest.step===3)){
+      toast('Finish this scene before leaving the story.');return;
+    }
     if(FLOOR!==1||P.dead||boss||raid||trial||duel||P.car||P.riding||P.pk||P.jz>0||G3.indoor||WANTED.stars||WORK.status()||run||traveling||P.board||RACE.on||P.swim||P.stats.lostForest?.college){
       toast('Finish your activity and stand outdoors on Floor 1 first.');return;
     }
@@ -6769,9 +6771,19 @@ $('#journal').addEventListener('click', e => { const t = e.target;
     }
     if(f.away){
       f.home={x:P.x,y:P.y};f.away=false;
-      forestPlace(440.5*T,214.5*T);
+      const at=f.storyPlace||{x:440.5*T,y:214.5*T};
+      forestPlace(at.x,at.y);
+      if(f.campaign){
+        document.body.classList.add('forestPath');
+        document.body.classList.toggle('beforeSword',beforeSword());
+        if(beforeSword())equip('fist',true);
+        if(childActive())childResume();
+        else if(f.line!=null)showForest();
+      }
     }else{
-      f.away=true;
+      f.storyPlace={x:P.x,y:P.y};f.away=true;
+      CH.live=false;dropHunter();lanternDark(0);setStance('');
+      document.body.classList.remove('forestPath','beforeSword','quietHud','meadowHunt','griefDawn');
       enemies=enemies.filter(e=>!e.forestShade);
       const dest=blocked(f.home.x,f.home.y,4)?world.spawn:f.home;
       forestPlace(dest.x,dest.y);
@@ -8540,7 +8552,7 @@ function dive(done, mid) { // the dive: light streams past, then a white-out (mi
 }
 // Eclipse runs on the same floor, physics, combat loop and slot as the rest of the campaign.
 function onForestPath(){
-  return P.stats.lostForest?.campaign && !P.stats.lostForest.done;
+  return P.stats.lostForest?.campaign && !P.stats.lostForest.done && !P.stats.lostForest.away;
 }
 function forestJournal(){
   const f=P.stats.lostForest;
@@ -8743,7 +8755,7 @@ const LANTERN_FAR=['Shibu. Back to the path.','That is too far from the lantern.
 const LANTERN_AHEAD=['Not ahead of the lantern. You cannot see what I can.','Slow down. The dark is not going anywhere.','Walk with me, not in front of me.'];
 function lanternDark(k){let e=document.getElementById('ecDark');if(!e){if(!k)return;e=document.createElement('div');e.id='ecDark';const h=document.getElementById('hud');h.parentNode.insertBefore(e,h)}e.style.opacity=(k*.9).toFixed(2)}
 const CH={live:false,el:null,elTo:null,hunter:null,decoy:null,cd:0,t:0,rung:0,count:0};
-const childActive=()=>{const f=P.stats.lostForest;return !!(f?.campaign&&f.child&&!f.child.done&&!f.done)};
+const childActive=()=>{const f=P.stats.lostForest;return !!(f?.campaign&&!f.away&&f.child&&!f.child.done&&!f.done)};
 const childBeat=()=>CHILD[P.stats.lostForest?.child?.beat];
 function childResume(){if(CH.live)return;CH.live=true;childEnter(true)}
 function dreadSet(k){const on=k!=null;document.body.classList.toggle('hunted',on);if(on){const v=Math.round(k*20)/20;if(v!==CH.dreadV){CH.dreadV=v;document.documentElement.style.setProperty('--dread',v)}}else CH.dreadV=-1}
@@ -9608,7 +9620,8 @@ function beginJourney() {
         delete P.stats.lostForest.line;
       }else if(!QS.has('nochild'))P.stats.lostForest.child={beat:0}; /* tools skip the childhood chapters */
       if(journey.mode==='hardcore')P.stats.lostForest.runId=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
-      forestPlace(...(P.stats.lostForest.dawn?ROAD.wake.map(v=>v*T):[openingStage.x*T,openingStage.z*T]));
+      if(journey.opening==='roam')P.stats.lostForest.away=true;
+      else forestPlace(...(P.stats.lostForest.dawn?ROAD.wake.map(v=>v*T):[openingStage.x*T,openingStage.z*T]));
     }
     if(onForestPath()){
       document.body.classList.add('forestPath');
@@ -9635,7 +9648,7 @@ function beginJourney() {
       else {qtCache=forestGoal();qtT=0;renderQuest();}
       return;
     }
-    const first=FLOOR===1 && !nq().done.s1 && !nq().on.s1 && !!ilsa;
+    const first=!P.stats.lostForest?.away && FLOOR===1 && !nq().done.s1 && !nq().on.s1 && !!ilsa;
     const opening=first && !QS.has('nodive') && !QS.has('boss') &&
       P.stats.opening?.done===false;
     if(opening)P.stats.opening ||= {page:0,done:false};
