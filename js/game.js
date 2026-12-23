@@ -2808,6 +2808,10 @@ function rockTick(dt){
 function useAction() {
   if(P.pk?.rock)return {k:P.pk.top?'Descend':P.pk.auto?'Hold':'Climb',rock:true,sub:'Gull Rock'};
   if(!useSkip&&nearRock())return {k:P.riding?'Dismount':'Climb',rock:true,sub:'Gull Rock'};
+  if(ROOM.chapter==='keeperHome'&&CH.in&&childBeat()?.drill){
+    const house=ROOM.view().L.house;
+    return house.climb?{k:'Wait'}:{k:house.escape==='open'?'Climb out':'Lift latch',practiceWindow:true,sub:'North window'};
+  }
   if(ROOM.chapter){
     const nearby=ROOM.household();
     const urgent=nearby.find(a=>a.job==='respond'||a.job==='hold');
@@ -2950,6 +2954,13 @@ function openKeeper(id,inPerson=false){
 function use(a0) {
   if (P.dead) return;
   const a = a0 && a0.k ? a0 : useAction();
+  if(a.practiceWindow){
+    if(!CH.in||!childBeat()?.drill||ROOM.chapter!=='keeperHome')return;
+    const house=ROOM.view().L.house;
+    if(house.escape==='open'){house.climb=G3.gentle?1:.001;releaseControls()}
+    else{house.escape='open';sfx('latch');chat('Elias','There. Shoulder first. I’ll count when your boots touch the ground.')}
+    renderUsePrompt();return;
+  }
   if(a.rock){
     if(P.pk?.rock){
       const k=P.pk;
@@ -6077,8 +6088,13 @@ function update(dt) {
     if(h.climb){
       // Visual vault only. Never feed the height to fall damage or save
       // the temporary indoor coordinates as the outdoor return point.
-      h.climb+=dt/.82;
+      h.climb+=dt/1.42;
+      if(!CH.in&&h.climb>.68&&!h.lastCount){h.lastCount=true;chat('Elias','Six.')}
       if(h.climb>=1){
+        if(CH.in&&childBeat()?.drill){
+          childIndoors(false);forestPlace(440.5*T,202.1*T);CH.count=0;CH.t=0;
+          chat('Elias','Go.');releaseControls();renderUsePrompt();return;
+        }
         const f=P.stats.lostForest;
         ROOM.leave();f.step=2;f.household.escape='outside';
         releaseControls();forestPlace(440.5*T,202.1*T);
@@ -6830,7 +6846,7 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
   h += on.slice(0, q ? 2 : 3).map((x, i) => { const p = nqProg(x); return `<div class="nq ${p >= x.n ? 'ok' : ''}"><span>${p >= x.n ? '✓' : x.ch ? '★' : '◆'} ${x.title}</span><em>${p >= x.n ? 'return' : p + '/' + x.n}</em>${!h && !i ? gps : ''}</div>`; }).join('');
   if(P.stats.arriving){
     if(nq().on.s1||nq().done.s1)delete P.stats.arriving;
-    else if(FLOOR===1&&!run)h='<div class="obj"><b>Meet Ilsa at the register</b>'+gps+'</div><small>Speak to her to begin your life in Aozora.</small>';
+    else if(FLOOR===1&&!run)h='<div class="obj"><b>Meet Ilsa at the register</b>'+gps+'</div><small>Find Ilsa at the register. Ask about the missing student before your first lecture.</small>';
   }
   if(inForestChapter()&&!run){
     const qf=grave&&markOf()?.field==='grave'?{title:'Recover materials',hint:'Walk over your marker to collect your bag.'}:objective(P.stats.lostForest);
@@ -6953,7 +6969,7 @@ function hud(dt) {
     const inside = indoor||home ? 0.12 : 1; ambience(Math.min(1, wet / 9 + (clock.intensity || 0) * .48) * inside, (FLOOR === 2 ? 0.25 : 0.24 + (clock.wind || 1)*.14 + (clock.blizzard ? 0.55 : 0) + (clock.night ? 0.1 : 0)) * inside,fire); }
   const remaining=sunset(clock.lightSeason)-clock.t, toNight=remaining*dayLength();
   const zone = warded() && !RMPG.on ? '<strong style="color:#6bffca">◆ SAFE</strong>' : 'F' + FLOOR;
-  $('#clock').innerHTML = onForestPath()?(childActive()&&childBeat()?.asElias?'':(inWard(P.stats.lostForest)?'Aozora':'Lost Forest')+' · ')+(childActive()?(childBeat()?.asElias?'Seven years earlier':'Age '+(childBeat()?.age||7)):'Age '+P.stats.lostForest.age):remaining>0&&remaining<.14 ? `<b class="warn">☾ Night in ${Math.ceil(toNight)}s</b><span>${zone}</span>` : `<b>${gameTime()}</b><span>${clock.night ? '☾' : '☀'} Day ${clock.day}</span><span>${zone}</span>`;
+  $('#clock').innerHTML = onForestPath()?(childActive()&&childBeat()?.asElias?'':(inWard(P.stats.lostForest)?'Aozora':'Lost Forest')+' · ')+(childActive()?(childBeat()?.asElias?'Elias · Seven years earlier'+(childBeat().chapterDay?' · Day '+childBeat().chapterDay:''):'Age '+(childBeat()?.age||7)):'Age '+P.stats.lostForest.age):remaining>0&&remaining<.14 ? `<b class="warn">☾ Night in ${Math.ceil(toNight)}s</b><span>${zone}</span>` : `<b>${gameTime()}</b><span>${clock.night ? '☾' : '☀'} Day ${clock.day}</span><span>${zone}</span>`;
   $('#lvl').textContent = P.lvl; $('#pname').textContent = P.name || 'You'; $('#pcash').textContent = cash(P.inv.coin || 0);
   { const pm = (name, who, col, hp, star) => `<div class="pm ${star ? 'in' : ''}" data-who="${who}" style="--c:${col}"><b>${star ? '★ ' : ''}${name}</b><div><i style="width:${(hp * 100).toFixed(0)}%;background:${hp > 0.5 ? '#5fe0c8' : hp > 0.25 ? '#8fd3ff' : '#ff6a8a'}"></i></div></div>`;
     const rows = [...[...peerParty].map(id => net.peers.get(id)).filter(Boolean).map(p => pm(p.name || 'Wanderer', p.id, '#3ddc84', p.maxHp ? p.hp / p.maxHp : 1, true)),
@@ -8852,7 +8868,11 @@ function childEnter(resuming = false){
     if(b.repel)chat('Elias',marker?'The bridge. I know where to stand.':b.call);
     else if(marker)chat('Elias',marker===1?'(low) Back at the meadow. North, little one.':'(low) The mile stone is ahead. Listen for the water.');
     else {chat('Your father','(running east, shouting) HERE! This way, you blind thing! HERE!');setTimeout(()=>{if(CH.hunter===e&&!CH.caught&&!paused&&CH.cpI===0)chat('','It hunts by ear. Slow down before it reaches you. It remembers where you stopped.','sys')},4200);}
-  }else if(b.drill)chat('Elias','Go.');
+  }else if(b.drill){
+    CH.in=true;childIndoors(true);
+    const room=ROOM.view();
+    if(room){P.x=(room.x+10)*T;P.y=(room.y+1.22)*T;CH.el={x:room.x+8.1,y:room.y+3.1};chat('Elias','Feel under the sill. Lift the latch.')}
+  }
   if(b.watcher){ /* something comes to the banners to look at the new light. It does nothing. That is the point. */
     const e=mkEnemy('shade',b.watcher[0]*T,b.watcher[1]*T,true);e.hunter=true;e.gname='';e.fade=1;e.stun=5;enemies.push(e);CH.watch=e;CH.watchT=0;
   }
@@ -8933,7 +8953,11 @@ function childUse(){
     renderUsePrompt();return;
   }
   if(b.hunter){ /* throw the bell's voice into the trees, away from the road and behind the hunter */
-    const h=CH.hunter,side=(CH.rung++%2?1:-1),ax=clamp(P.x/T+side*(5.5+Math.random()*2),CHILD_BOUNDS[0]+1,CHILD_BOUNDS[2]-1),ay=clamp((h?h.y/T:P.y/T)+3+Math.random()*2,CHILD_BOUNDS[1]+1,CHILD_BOUNDS[3]-1);
+    const h=CH.hunter;
+    CH.rung++;
+    const side=b.repel===2?(Math.cos(P.angle)>=0?1:-1):(CH.rung%2?-1:1);
+    const ax=clamp(P.x/T+side*(5.5+Math.random()*2),CHILD_BOUNDS[0]+1,CHILD_BOUNDS[2]-1);
+    const ay=clamp((h?h.y/T:P.y/T)+3+Math.random()*2,CHILD_BOUNDS[1]+1,CHILD_BOUNDS[3]-1);
     CH.lastSound=null;CH.decoy={x:ax*T,y:ay*T,t:echoSeconds(CH.rung)};
     if(h&&!b.noBaby){h.echoYaw=Math.atan2(ax*T-h.x,ay*T-h.y);CH.listenHold=f.mode==='hardcore'?0:.55;h.listen=1}
     CH.cd=7.5;sfx('bell');if(h&&CH.rung<=2&&dist(h,P)<16*T){CH.glance=1.25;CH.glanceH=1;h.listen=1}
@@ -9461,7 +9485,7 @@ function showForest(){
           clock.t=f.beforeHour;clock.night=dark(clock.t,seasonOf(clock.day));
           delete f.beforeHour;
         }
-        jlog('Aetheris · Full scholarship. Entrance exam '+f.score+'/100. Amelia gets the whole desk back.');
+        jlog('Aetheris · Full scholarship. Entrance exam '+f.score+'/100. Amelia left my half of the desk clear. First morning: find Ilsa at the register.');
       }
       f.done=true;
       document.body.classList.remove('forestPath');
@@ -9696,6 +9720,15 @@ const G3 = {
     if(globalThis.__camOverride)return globalThis.__camOverride; /* test hook: a fixed shot for screenshots */
     if(STUDIO)return STUDIO.cam||null;
     const page=document.getElementById('forestScene');
+    if(ROOM.chapter==='keeperHome'){
+      const room=ROOM.view(), climb=room.L.house?.climb;
+      if(climb&&!this.gentle){
+        const outside=climb>.66;
+        return {id:outside?'sill-reverse':'sill-shoulder',
+          at:{x:room.x+10,y:room.y+(outside?.7:.38)},yaw:outside?Math.PI:.49,
+          dist:outside?2.65:2.4,pitch:.04,y:1.45,snap:true};
+      }
+    }
     if(page?.roomShot&&ROOM.chapter)return page.roomShot;
     const hallView=page?.dataset.hall;
     if(hallView&&ROOM.chapter==='starHall'){

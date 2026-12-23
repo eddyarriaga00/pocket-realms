@@ -149,7 +149,7 @@ export const CHILD=[
       [...BRIDGE,'The plank gives a single knock. From the dry meadow below come three more. They are getting closer.']]},
   {cue:'breach',kind:'run',hunter:1,repel:2,chapterDay:3,age:7,asElias:1,noBaby:1,hour:.74,at:[440.8,241],cap:'Third night · Below the bridge',
     cps:[[440.8,241],BRIDGE],to:POST,r:1.8,verb:'Throw voice',title:'The third night · Hold the crossing',
-    hint:'Lead it past the bridge. Break its first reach with the striker. It will answer once more before the red post.',
+    hint:'Lead it past the bridge. Face either bank and throw your voice to draw it off the path. Strike both reaches before the red post.',
     call:'Three knocks below the bridge. This time it answers before I strike.',markers:['The lower trail','The bridge']},
   {cue:'hearth',kind:'walk',chapterDay:4,age:7,asElias:1,noBaby:1,hour:.25,at:POST,cap:'Fourth morning · First light',to:DOOR,r:1.6,
     verb:'Open the latch',title:'The fourth morning · One real voice',hint:'Walk back from the post. Listen at the cottage door.',

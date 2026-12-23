@@ -159,7 +159,7 @@ export function objective(f){
     return {...stop,hint:'Touch the red post to continue, or choose Supper beside it to go home with Elias first.'};
   }
   if(stop)return stop;
-  if(f.hall&&!f.done)return {...gate,title:'Chapter 3 · The brass sun',hint:'Choose Inside at the north doors to enter Aetheris. '+hallHint(f.hall)[1]};
+  if(f.hall&&!f.done)return {...gate,title:'Aetheris · The brass sun',hint:'Choose Inside at the north doors to enter Aetheris. '+hallHint(f.hall)[1]};
   if(f.publicExam&&f.step===20)return {...trail[20],hint:'Walk north with Amelia. Show the porter your letter at the arch.'};
   if(f.seasons&&f.step===15&&f.seen.marks)return {...trail[15],hint:'Meet Lily at the washhouse for your results and the first snow.'};
   if(f.step===13&&f.seen?.place)return {...trail[13],verb:'Talk',hint:'Go to the washhouse door. Tell Elena how you feel about joining the family.'};
@@ -262,7 +262,7 @@ export const trail=[
   {...clinic,verb:'Help',title:'Earn the examination fee',hint:'Take a winter shift at the infirmary before you turn eighteen.',action:'Take the winter shift · Age 17',lines:[
     ['desk','A year of shared evenings','You work mornings downstairs. At night Amelia quizzes you on the road wars. The loser folds the sheets.'],
     ['letter','First in the district','Mathematics 100. History 98. Practical wards 99. “You lost two marks arguing with a dead general,” Amelia says. “Worth it.”'],
-    ['tuition','Aetheris College of Magic','The college invites you to sit its scholarship exam next spring. There is one place with tuition, lodging and books paid in full.']
+    ['tuition','Aetheris College of Magic','An enclosure lists the archive holdings. Your finger stops at “Crossing register, original copy.” Elias never knew who wrote the last entry. At Aetheris you could ask to see it. The invitation is for next spring. There is one place with tuition, lodging and books paid in full.']
   ]},
   {...gate,verb:'Exam',title:'Sit the scholarship exam',hint:'Follow the street north to the twin spires of Aetheris.',action:'Go to Aetheris · Age 18',lines:[
     ['kitchen','The night shift','You change dressings, carry water and scrub the stone floor. Elena ties your last wages into a handkerchief.'],
@@ -326,13 +326,15 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
     b.textContent=label;b.onclick=fn;el('footer').append(b);
   }
   function advance(){
-    const lesson = state.response && part.id==='farewell' && state.line===0 ? 'limb' :
+    const lesson = part.id==='wardLab' && state.line===0 ? 'wardStrand' :
+      state.response && part.id==='farewell' && state.line===0 ? 'limb' :
       state.dawn && state.line === part.lines.length - 1 &&
       (part.id === 'snag' ? 'snag' : part.id === 'shaving' ? 'shaving' : part.id === 'pear' ? 'pear' : state.step === 15 ? 'knot' : state.step === 21 ? 'seal' : null);
     if (!lesson) return nextPage();
     if (d.querySelector('#precisionCut')) return;
     practiceCut(d, lesson, tries => {
-      (state.dawn.lessons ??= {})[lesson] = tries;
+      const record = lesson === 'wardStrand' ? state.hall : state.dawn;
+      (record.lessons ??= {})[lesson] = tries;
       nextPage();
     }, globalThis.__lessonSound, state.publicExam);
   }

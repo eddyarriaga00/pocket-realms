@@ -6,7 +6,7 @@ export const wings={
     intro:'My family mends nets. I got a place here on the strength of a knot. Will you take the other end?',
     offer:'Hold the cord for Hana',reply:'Here. Feel that tug? Both my hands are on the table.',
     solo:'Let her show you',other:'She winds the cord round a nail. The loose end winds itself around another.',
-    lesson:'Sen leaves us a broken ward every morning. Turn the copper elbows until the light runs all the way across.',
+    lesson:'Sen leaves us a broken ward every morning. Turn the copper elbows until the light runs all the way across. Then cut the copper loop loose. I’ll hold the thread.',
     end:'The copper warms under your fingers. On the far side of the wall a nail scrapes slowly out of the plaster.',
     after:'I took the cord down for supper. Listen. Something’s still pulling on the nails.'
   },
@@ -23,7 +23,7 @@ export const wings={
   nightRoom:{
     name:'Dormitory',student:'Yui',desk:'supper',course:'Night watch',wall:'#342f45',
     gate:[4.54,9.57,1.46,.45],back:[4.54,8.8],
-    intro:'We take turns staying up. Last week someone called roll under the floor. One of the first years answered in his sleep.',
+    intro:'The bed by the shelf is yours. Leave your register slip under the cup so you remember it in the morning. We take turns staying up. Last week someone called roll under the floor. One of the first years answered in his sleep.',
     offer:'Take the first watch',reply:'Yui hands you a cup. The tea is stone cold. “Wake me if you hear my name.”',
     solo:'Sit up together',other:'You split the last rice cake. For a while the loudest sound in the room is the two of you chewing.',
     lesson:'We practise the night signal on these cups. Repeat the four notes in order. The last knock comes from under the boards. Leave it unanswered.',

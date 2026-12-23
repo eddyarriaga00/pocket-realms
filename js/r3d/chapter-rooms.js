@@ -217,6 +217,7 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
     for(const s of [-1,1])box(1+i*2+s*.47,3.21,.11,.105,1.66,.14,oak,s*.65);
   }
   for(let i=0;i<=7;i++){
+    if(cottage&&i===5)continue;
     box(i*2,1.3,.09,.145,2.6,.19,oak);
     box(i*2,2.32,.136,.22,.21,.21,honey);
   }
@@ -226,15 +227,17 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
   }
   for(const side of [-1,1]){
     const x=7+side*3;
-    box(x,1.55,.16,1.79,1.72,.1,edge);
-    for(let j=-1;j<=1;j++){
-      for(let k=0;k<3;k++)glow(x+j*.46,1.075+k*.47,.224,.411,.417,.036,
-        cottage||school||clinic?[0xa2dfed,0x7ec7eb,0x638ac5][k]:[0xffca75,0xffad58,0xff8544][k]);
+    if(!cottage||side<0){
+      box(x,1.55,.16,1.79,1.72,.1,edge);
+      for(let j=-1;j<=1;j++){
+        for(let k=0;k<3;k++)glow(x+j*.46,1.075+k*.47,.224,.411,.417,.036,
+          cottage||school||clinic?[0xa2dfed,0x7ec7eb,0x638ac5][k]:[0xffca75,0xffad58,0xff8544][k]);
+      }
     }
     for(const a of [-1,1]){
       box(x+a*.803,1.54,.31,.22,1.51,.18,accent);
       box(x+a*.803,1.27,.32,.25,.078,.19,brass);
-      box(x,1.54,.28,.056,1.03,.063,brass,a*.775);
+      if(!cottage||side<0)box(x,1.54,.28,.056,1.03,.063,brass,a*.775);
     }
     box(x,.776,.31,1.9,.12,.47,honey);
     for(let j=1;j<=4;j++)box(7+side*6.88,1.28,j*2,.23,2.56,.17,oak);
@@ -739,9 +742,20 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
       }
     };
   }
-  if(L.chapter==='keeperHome'&&!L.alone){
+  if(cottage){
+    // Stage the birch yard behind the opening in the same room-local batches.
+    box(10,-.15,-3.6,11,.22,7,0x343d30);
+    box(10,2.75,-7.1,13,6,.15,0x56647b);
+    box(10,.01,-3.4,1.1,.12,6,0x625340);
+    for(const [x,z,h] of [[8.7,-1.5,3],[11.2,-2.5,3.8],[8,-4,4],[11.8,-5,4.4],[9.3,-6,3.7]]){
+      rod(x,h/2,z,.12,h,0xb9b6a6);
+      for(let j=1;j<5;j++)box(x+.055,h*j/5,z+.1,.115,.045,.045,0x514b47);
+      box(x+.36,h*.72,z,.09,.95,.09,0x82796e,-.64);
+    }
+    box(10.4,.63,-4,.08,1.26,.08,oak);
+    glow(10.4,1.31,-4,.19,.26,.19,0xffbf64);
     escapeWindow(g,canvasTex);
-    g.userData.crack=floorBreach(g,canvasTex);
+    if(!L.alone)g.userData.crack=floorBreach(g,canvasTex);
   }
   const grain=canvasTex(128,128,(c,w,h)=>{
     c.fillStyle='#fffaf3';c.fillRect(0,0,w,h);
@@ -1025,14 +1039,13 @@ function escapeWindow(g,canvasTex){
     }
     c.fillStyle='#ffd679';c.fillRect(122,185,5,10);
   });
-  // Distant firs behind the fixed panes, with a clear sightline to the
-  // opening sash when the alarm sounds. Both windows share one texture.
+  // The west window has fixed panes. The east sash looks into the modeled yard.
   const glass=new T.MeshBasicMaterial({map:outside,transparent:true,opacity:.72});
-  const panes=new T.InstancedMesh(new T.PlaneGeometry(.411,.417),glass,18);
+  const panes=new T.InstancedMesh(new T.PlaneGeometry(.411,.417),glass,9);
   const matrix=new T.Matrix4();
   let index=0;
-  for(const x of [4,10])for(let j=-1;j<=1;j++)for(let k=0;k<3;k++){
-    matrix.makeTranslation(x+j*.46,1.075+k*.47,.245);
+  for(let j=-1;j<=1;j++)for(let k=0;k<3;k++){
+    matrix.makeTranslation(4+j*.46,1.075+k*.47,.245);
     panes.setMatrixAt(index++,matrix);
   }
   // Sample continuous scenery across the leading rather than repeating
@@ -1046,10 +1059,8 @@ function escapeWindow(g,canvasTex){
     `);
   };
   g.add(panes);
-  const view=new T.Mesh(new T.PlaneGeometry(1.49,1.47),new T.MeshBasicMaterial({map:outside}));
-  view.position.set(10,1.56,.354);view.name='Birches';g.add(view);
   const pane=new T.Mesh(new T.BoxGeometry(1.46,1.46,.045),
-    new T.MeshBasicMaterial({color:0x85aed2,transparent:true,opacity:.69}));
+    new T.MeshBasicMaterial({color:0x85aed2,transparent:true,opacity:.24}));
   pane.geometry.translate(.73,0,0);pane.position.set(9.27,1.56,.38);g.add(pane);
   const bars=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial({color:0x583427}),6);
   const o=new T.Object3D();
@@ -1068,7 +1079,7 @@ function escapeWindow(g,canvasTex){
     if(h)g.userData.omenTick?.(h.time,gentle);
     if(h?.alarm&&!ward)ward=keeperWard(g,canvasTex);
     ward?.(h,hero,keeper,right,gentle);
-    pane.visible=view.visible=!!(h?.alarm||h?.drill);
+    pane.visible=true;
     const target=h?.escape==='open'?-1.37:0;
     pane.rotation.y+=(target-pane.rotation.y)*(gentle?1:1-Math.exp(-7*dt));
     latch.rotation.z=pane.rotation.y;

@@ -3420,7 +3420,7 @@ export async function createR3D(G) {
     const Mo=P.mount, mk=Mo?Math.min(1,Mo.t/Mo.d):1, mu=Mo?(Mo.up?mk:1-mk):(P.riding?1:0), sideK=Mo?1-(mu*mu*(3-2*mu)):0;
     const sideX=Mo?Math.cos(rideYaw)*.62*TS*sideK:0, sideY=Mo?-Math.sin(rideYaw)*.62*TS*sideK:0;
     const heroX=(vault?F.x+((room.x+10)*TS-F.x)*over:F.x)+sideX;
-    const heroY=(vault?F.y+((room.y+.38)*TS-F.y)*over:F.y)+sideY;
+    const heroY=(vault?F.y+((room.y-.72)*TS-F.y)*over:F.y)+sideY;
     const cl01=x=>Math.max(0,Math.min(1,x)), mUp=cl01((mu-.22)/.6), mLift=P.riding?.82*mUp*mUp*(3-2*mUp)+(Mo?.26*Math.sin(Math.PI*cl01((mu-.12)/.72)):0)+(mu>.95&&mount?mount.spine.position.y*.52:0):0, over12=G.hunt?.lift||0;
     const equipped=G.gear||{};
     const opening=P.stats.lostForest;

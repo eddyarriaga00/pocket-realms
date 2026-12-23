@@ -47,6 +47,7 @@ const stops={
   ],'Carry the kettle'),
   17:stop('fee',414.5,196.5,'Collect','Collect the exam fee','Go home for your wages and say goodbye to Daniel.',[
     ['boots','A birthday present','Daniel has resoled your boots. Under the left tongue, where a stone used to catch, he has stitched a little pocket for your examination coins.'],
+    ['desk','Amelia','She has moved her bridge drawings onto her own half of the desk. Yours is bare except for a sharpened pencil. “In case you come home with a question.”'],
     ['ticket','Daniel','“You earned every one. Even so, count them before you go. Last night Leo paid the baker with a button.”']
   ],'Take the coins'),
   19:stop('cart',416.6,199.7,'Check','Check the last cart','Meet the driver halfway up the street before sealing the ward.',[

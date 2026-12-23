@@ -84,7 +84,13 @@ const assert=require('node:assert/strict');
     if(process.env.SHOTS)await p.screenshot({path:'/tmp/'+key+'.jpg'});
     for(const i of steps)await next(i);
     assert.equal(await p.locator('#forestScene .solved').count(),1);
-    await next();await next();
+    await next();
+    if(key==='wardLab'){
+      await p.locator('#precisionCut input').fill('63');
+      await p.tap('#precisionCut button');
+      await p.tap('#precisionCut button');
+    }
+    await next();
     const h=await p.evaluate(()=>__game.P.stats.lostForest.hall);
     assert.equal(h['meet_'+key],'help');assert.equal(h[key],true);
     await local(7,9.28);await tap('Leave');

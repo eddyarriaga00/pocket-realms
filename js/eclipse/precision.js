@@ -37,6 +37,14 @@ const lessons = {
     clean:'The branch lifts free. Every yellow stitch is still in place.',
     object:'<path fill="#417eae" stroke="#b0deee" stroke-width="3" d="M146 19L199 34L176 161L143 147Z"/><path stroke="#f7c477" stroke-width="3" stroke-dasharray="4 4" d="M153 25L151 145"/><path fill="#754332" stroke="#d09760" stroke-width="3" d="M9 65L77 80L57 39L96 78L135 81V99L84 105L51 141L60 102L8 95Z"/><path class="release" fill="#9c6138" d="M134 80L146 66L144 103L134 99Z"/>'
   },
+  wardStrand: {
+    name:'Ward laboratory',title:'Free the copper loop',target:63,tolerance:3,
+    hint:'Cut the copper loop at its join. Leave the lit ward thread intact.',
+    shallow:'The loop still grips the nail. Reach a little farther.',
+    deep:'The ward thread dims. Draw back until it lights again.',
+    clean:'The copper falls free. The thread stays lit between your hands.',
+    object:'<path stroke="#a6d8fc" stroke-width="5" fill="none" d="M155 20Q133 82 155 160"/><path class="release" stroke="#ce9067" stroke-width="8" fill="none" d="M141 91C120 139 48 124 55 77C61 42 128 52 141 91Z"/><circle cx="141" cy="91" r="4" fill="#ffe8b6"/>'
+  },
   seal: {
     name: 'Aetheris · The gate', title: 'The brass key', target: 48, tolerance: 3,
     hint: 'Release the paper seal. Stop before the teeth of the key.',
