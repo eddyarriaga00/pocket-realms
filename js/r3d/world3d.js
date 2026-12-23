@@ -1,3 +1,4 @@
+import {trailLife,patrol} from '../eclipse/trail-life.js';
 import {streamOutlands} from './outlands.js';
 import {outposts,outlandClutter} from '../eclipse/outlands.js';
 import {fieldLeg} from '../eclipse/first-class.js';
@@ -2904,6 +2905,40 @@ export async function createR3D(G) {
   /* the hero's parents: the father has the hero's own face, grown; the mother is someone else, so the child reads as theirs */
   const kinCache={};function kin(who,av){const k=who+av;return kinCache[k]||(kinCache[k]=who==='mother'?{name:'Mother',height:.97,look:look3({avatar:av===5?3:5},{sword:false,age:18,relation:'Mother',cape:'#3a2630'})}:{name:'Father',height:1.04,look:look3({avatar:av||1},{age:18,cape:'#27303a'})})}
   const driver=relation('Waggoner',6,.98),traveler=relation('Traveler',3,.72,12);
+  const trailAnimals={
+    deer:()=>stag({coat:'#78573b',belly:'#bd9c74',antler:'#b8a584'}),
+    dog:()=>FAUNA.dog('#876443','#c5ae85'),
+    cat:()=>FAUNA.cat('#57504b','#aa9a82','#99935d'),
+    pigeon:()=>FAUNA.pigeon('#95897b')
+  };
+  const passers=trailLife.map((route,i)=>({
+    route,pose:{},time:i*2.9,
+    actor:route[1]==='person'?relation(route[0],route[8]):{name:route[0],seed:i}
+  }));
+  function trailTraffic(P,dt,t){
+    if(!G.started||FL!==1||!P.stats.lostForest?.campaign||G.indoor||G.studio||
+       G.cut||G.cine||G.hunt?.held||P.dead||frameChild?.asElias)return;
+    const px=P.x/TS,pz=P.y/TS;
+    for(const entry of passers){
+      const {route,actor,pose}=entry;
+      if(Math.abs(px-route[2])>24||Math.abs(pz-route[3])>26)continue;
+      patrol(route,entry.time,pose);
+      const near=Math.hypot(px-pose.x,pz-pose.z)<2;
+      const human=route[1]==='person';
+      entry.time+=dt*(near&&human?0:1);
+      const yaw=near&&human?Math.atan2(px-pose.x,pz-pose.z):pose.yaw;
+      if(human){
+        person(actor,actor.look,pose.x*TS,pose.z*TS,yaw,dt,{height:actor.height,listening:near});
+      }else{
+        actor.sit=pose.resting;
+        actor.wag=near;
+        beast(actor,trailAnimals[route[1]],pose.x*TS,pose.z*TS,dt,t,{
+          yaw,scale:route[1]==='deer'?.74:route[1]==='dog'?.58:.45,
+          low:pose.resting&&!near?1:0,cull:18
+        });
+      }
+    }
+  }
   const visits={
     1:[[elias,439.8,202.2]],2:[[elias,439.8,202.2]],
     7:[[elena,438.2,245.7],[daniel,437.7,245.3]],
@@ -3300,6 +3335,7 @@ export async function createR3D(G) {
       pl.stitch=family.seen.cuffs;
       pl.wool=schoolWinter(family);
     }
+    trailTraffic(P,dt,t);
     chapterCast(P,dt,t);
     /* Elias's memory of the night the child arrived: the baby rides inside his coat, swaddled, with the brass bell tied on. */
     babyOn(chars.get(P), !!frameChild?.asElias && !frameChild.noBaby);
