@@ -2969,7 +2969,7 @@ function use(a0) {
     document.body.classList.add('forestPath');
     document.body.classList.toggle('beforeSword',beforeSword());
     if(beforeSword())equip('fist',true);
-    if(childActive())childResume();
+    if(childActive())childResume(true);
     else if(f.line!=null)showForest();
     delete f.storyPlace;
     qtCache=forestGoal();renderQuest();renderUsePrompt();save(true);return;
@@ -8822,7 +8822,7 @@ function lanternDark(k){let e=document.getElementById('ecDark');if(!e){if(!k)ret
 const CH={live:false,el:null,elTo:null,hunter:null,decoy:null,cd:0,t:0,rung:0,count:0};
 const childActive=()=>{const f=P.stats.lostForest;return !!(f?.campaign&&!f.away&&f.child&&!f.child.done&&!f.done)};
 const childBeat=()=>CHILD[P.stats.lostForest?.child?.beat];
-function childResume(){if(CH.live)return;CH.live=true;childEnter(true)}
+function childResume(atLandmark=false){if(CH.live)return;CH.live=true;childEnter(true,atLandmark)}
 function dreadSet(k){const on=k!=null;document.body.classList.toggle('hunted',on);if(on){const v=Math.round(k*20)/20;if(v!==CH.dreadV){CH.dreadV=v;document.documentElement.style.setProperty('--dread',v)}}else CH.dreadV=-1}
 function dropHunter(){dreadSet(null);if(CH.cutOn){CH.cutOn=false;document.body.classList.remove('catching')}CH.glance=0;CH.caught=0;if(CH.hunter){enemies=enemies.filter(e=>e!==CH.hunter);CH.hunter=null}if(CH.watch){enemies=enemies.filter(e=>e!==CH.watch);CH.watch=null}CH.decoy=null}
 /* Where the camera stands for a story page, by the page's picture. Only places that exist in the world near the hero. */
@@ -8895,7 +8895,7 @@ function nameCricket(c){
       (c.said??={}).cricket=name;sfx('cricket');childNext();
     },7);
 }
-function childEnter(resuming = false){
+function childEnter(resuming = false, atLandmark = false){
   const f=P.stats.lostForest,c=f.child;
   if(!c.v){if(c.beat>=5)c.beat++;c.v=2} /* chapter 1 gained a beat in 2.48 */
   if(c.v<3){if(c.beat>=1)c.beat++;c.v=3} /* and the crickets in 2.65 */
@@ -8939,7 +8939,7 @@ function childEnter(resuming = false){
   CH.listen=0;CH.notes=0;CH.hush=0;
   CH.t=0;CH.cd=0;CH.rung=0;CH.count=0;CH.sayI=0;CH.leg=null;CH.soft=0;CH.fled=b.bugs&&resumeSteps?c.jumps||0:0;CH.alert=0;CH.look=null;CH.bugT=0;dropHunter();
   const start = b.hunter ? b.cps[marker] : b.at;
-  if(start && !(resumeSteps && c.i>0))forestPlace(start[0]*T,start[1]*T);
+  if(start && !(atLandmark && !b.hunter) && !(resumeSteps && c.i>0))forestPlace(start[0]*T,start[1]*T);
   CH.par=(b.cast||b.leave)?(b.cast||b.leave).map(([who,x,y,baby])=>({who,x,y,baby:!!baby,go:b.leave?1:0,x0:x})):null;
   /* Elias is never put down in a new spot while you watch: if he is already near, he walks to where this beat needs him */
   { const was=CH.el, near=was&&b.elias&&!b.at&&CH.elAge===b.age&&Math.hypot(was.x-b.elias[0],was.y-b.elias[1])<14;
