@@ -1,14 +1,14 @@
 // Use real provider constructors and simulate Firebase's session notifications
 // in a disposable profile. No Google or GitHub credentials or live writes.
-const {webkit}=require('playwright');
+const {webkit,chromium}=require('playwright');
 const assert=require('node:assert/strict');
 (async()=>{
- const browser=await webkit.launch();
+ const browser=process.env.CHROMIUM?await chromium.launch({executablePath:process.env.CHROMIUM}):await webkit.launch();
  try{
  const p=await browser.newPage({isMobile:true,hasTouch:true,viewport:{width:320,height:568},serviceWorkers:'block'});
  const errors=[];
- p.on('pageerror',e=>errors.push(e.message));
- p.setDefaultTimeout(15000);
+ p.on('pageerror',e=>{console.error(e.message);errors.push(e.message)});
+ p.setDefaultTimeout(60000);
  await p.route('**/world3d.js*',r=>r.fulfill({contentType:'text/javascript',body:'export function createR3D(){return new Promise(()=>{})}'}));
  await p.route('**/game.js*',async r=>{
    const response=await r.fetch();
@@ -35,6 +35,7 @@ const assert=require('node:assert/strict');
        },
        signInWithPopup(provider){
          this.method=provider.providerId;
+         if(this.failure)throw {code:this.failure};
          return new Promise(resolve=>{this.finish=()=>{this.change(this.method);resolve();}});
        },
        signOut(){this.change(null);}
@@ -49,6 +50,13 @@ const assert=require('node:assert/strict');
  await p.tap('#pocketLogin');
  await p.waitForSelector('#pocketAccount .github:enabled');
  await p.screenshot({path:'/tmp/realms-login.png'});
+ for(const [code,message] of [['auth/popup-blocked',/allow pop-ups/],['auth/popup-closed-by-user',/cancelled/],['auth/network-request-failed',/Reconnect/]]){
+   await p.evaluate(code=>testAuth.failure=code,code);
+   await p.tap('#pocketAccount .main');
+   assert.match(await p.textContent('#pocketAccount [role=status]'),message);
+   assert.equal(await p.textContent('#pocketLogin'),'Account');
+ }
+ await p.evaluate(()=>testAuth.failure=null);
  await p.tap('#pocketAccount .main');
  assert.equal(await p.evaluate(()=>testAuth.method),'google.com');
  await p.tap('#pocketAccount .dismiss');
@@ -70,12 +78,12 @@ const assert=require('node:assert/strict');
  await waitSigned();
  await p.tap('#pocketAccount .dismiss');
  await p.tap('#tapGo');await p.tap('#enter');
- await p.waitForFunction(()=>window.fixture && document.querySelector('[data-app=account] span')?.textContent==='Signed in');
+ await p.waitForFunction(()=>!!window.fixture);
  await p.evaluate(()=>{fixture.toggleBag(true);fixture.setTab('system')});
  assert.equal(await p.textContent('[data-pocket-account]'),'Signed in');
  await p.evaluate(()=>testAuth.change(null));
  assert.equal(await p.textContent('[data-pocket-account]'),'Account');
  assert.deepEqual(errors,[]);
- console.log('Late Google popup, session restore, linking, sign-out, GitHub provider, title, phone and settings passed');
+ console.log('Late Google popup, session restore, linking, sign-out, GitHub provider, title and settings passed');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

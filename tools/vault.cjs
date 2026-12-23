@@ -36,6 +36,34 @@ const assert = require('node:assert/strict');
       return keys.map(key => [localStorage.getItem(key),snapshots[key] ?? null]);
     },keys);
     assert.deepEqual(recovered,[[save,save],[save,save],[null,null]]);
+    const newer=save.replace('Keeper','Walker');
+    const test=await page.evaluate(async({keys,newer})=>{
+      const {createVault}=await import('/js/vault.js');
+      const vault=createVault(),key=keys[0];
+      await vault.all();
+      localStorage.setItem(key,newer);vault.mirror(key,true);
+      const snapshots=await vault.all();
+      localStorage.setItem(key,'{"v":3}');
+      vault.mirror(key,true);
+      const guarded=await vault.all();
+      return [snapshots[key+'.previous'],guarded[key]];
+    },{keys,newer});
+    assert.deepEqual(test,[save,newer]);
+    await page.reload();await page.waitForSelector('#start.ready');
+    assert.equal(await page.evaluate(key=>localStorage.getItem(key),keys[0]),newer);
+    await page.click('#bSaves');
+    await page.locator('#saves summary').last().click();
+    page.once('dialog',d=>d.accept());
+    await page.getByRole('button',{name:'Recover previous save'}).click();
+    await page.waitForFunction(key=>JSON.parse(localStorage.getItem(key)).name==='Keeper',keys[0]);
+    const gone=await page.evaluate(async key=>{
+      const {createVault}=await import('/js/vault.js');
+      const vault=createVault();
+      await vault.all();vault.forget(key);
+      const slots=await vault.all();
+      return !slots[key]&&!slots[key+'.previous'];
+    },keys[0]);
+    assert.ok(gone);
     console.log('IndexedDB recovery, independent slots and deletion markers passed');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

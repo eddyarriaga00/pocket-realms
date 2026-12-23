@@ -76,7 +76,9 @@ let ready;
 function connect() {
   return ready ||= libs('fb').then(async () => {
     const fb = window.firebase;
-    const app = fb.apps.length ? fb.app() : fb.initializeApp(FIREBASE);
+    const app = fb.apps.find(a=>a.name==='[DEFAULT]') || fb.initializeApp(FIREBASE);
+    if(app.options.projectId!==FIREBASE.projectId || app.options.authDomain!==FIREBASE.authDomain ||
+       app.options.databaseURL!==FIREBASE.databaseURL)throw Error('Pocket project mismatch');
     if (location.origin === 'https://eddyarriaga00.github.io') {
         await Promise.race([
           import('./attest.js').then(m => m.attest(app)).catch(() => console.warn('App Check module unavailable')),
@@ -96,6 +98,11 @@ function connect() {
 
 function errorText(e) {
   return ({
+    'auth/user-disabled':'This account is disabled. Contact Pocket support or continue as a guest.',
+    'auth/user-token-expired':'Your session expired. Sign in again.',
+    'auth/invalid-user-token':'Your session expired. Sign in again.',
+    'auth/invalid-credential':'Google or GitHub could not verify the login. Reopen Account and try again.',
+    'auth/timeout':'Sign-in timed out. Check your connection and try again.',
     'auth/popup-blocked':'Open the game directly in Safari or Chrome and allow pop-ups for sign-in.',
     'auth/web-storage-unsupported':'Sign-in needs browser storage. Open the game in a regular browser tab with cookies enabled.',
     'auth/network-request-failed':'Sign-in lost connection. Reconnect and tap again.',
@@ -109,7 +116,7 @@ function errorText(e) {
     'auth/provider-already-linked':'Already linked. Reopen Account to refresh.',
     'auth/requires-recent-login':'Sign out and sign back in before linking another login.',
     'auth/too-many-requests':'Too many attempts. Try again later.'
-  })[e.code] || 'Can’t connect. Check your connection and try again.';
+  })[e?.code] || 'Can’t connect. Check your connection and try again.';
 }
 function read(key, fallback) {
   try { return JSON.parse(localStorage.getItem('pocketrealms.'+key)) ?? fallback; } catch { return fallback; }
@@ -132,7 +139,7 @@ export function refreshAccountLabels(){
   }
 }
 function sessionChanged(user){
-  signedIn=!!user && !user.isAnonymous;
+  signedIn=!!user?.uid && !user.isAnonymous;
   write('sessionUsed',true);
   refreshAccountLabels();
 }
@@ -193,7 +200,7 @@ export async function openAccount(){
     const show=user=>{
       if(!active())return;
       ++attempt;clearTimeout(timer);busy(false);
-      const signed=!!user && !user.isAnonymous;
+      const signed=!!user?.uid && !user.isAnonymous;
       const ids=new Set(user?.providerData?.map(p=>p.providerId));
       const methods=[ids.has('google.com')?'Google':'',ids.has('github.com')?'GitHub':''].filter(Boolean);
       status.textContent=signed?'Signed in · '+(user.displayName || user.email || 'Pocket player')+
@@ -205,7 +212,12 @@ export async function openAccount(){
       github.textContent=signed?'Link GitHub':'Continue with GitHub';
       logout.textContent='Sign out of Pocket Games';
       const run=async method=>{
-        if(!active() || user!==auth.currentUser)return show(auth.currentUser);
+        if(!active())return;
+        if(user!==auth.currentUser)return show(auth.currentUser);
+        if(method&&navigator.onLine===false){
+          status.textContent='You’re offline. Reconnect to sign in. Local play is still available.';
+          return;
+        }
         const id=++attempt;
         busy(true);
         status.textContent=method?'Finish in the '+method+' window, then return here.':'Signing out…';
@@ -223,8 +235,10 @@ export async function openAccount(){
             if(method==='Google')provider.setCustomParameters({prompt:'select_account'});
             // Stay on the initiating tap for Safari. Never merge two UIDs
             // based on an email address, or expose a provider token to chat.
-            if(signed)await user.linkWithPopup(provider);
-            else await auth.signInWithPopup(provider);
+            const result=signed?await user.linkWithPopup(provider):await auth.signInWithPopup(provider);
+            if(!active()||id!==attempt)return;
+            if(result?.user&&result.user.uid!==auth.currentUser?.uid)return show(auth.currentUser);
+            if(!auth.currentUser||auth.currentUser.isAnonymous)throw {code:'auth/invalid-credential'};
           }
           // Linking may leave the UID unchanged, so refresh the provider list
           // even when Firebase does not fire another auth state event.
@@ -242,7 +256,15 @@ export async function openAccount(){
       github.onclick=()=>run('GitHub');
       logout.onclick=()=>run(null);
     };
-    off=auth.onAuthStateChanged(show);
+    off=auth.onAuthStateChanged(show,error=>{
+      if(!active())return;
+      ++attempt;clearTimeout(timer);
+      status.textContent=errorText(error);
+      github.hidden=logout.hidden=true;
+      google.hidden=google.disabled=false;
+      google.textContent='Retry';
+      google.onclick=openAccount;
+    });
   }catch(e){
     if(!active())return;
     status.textContent=errorText(e);
@@ -286,6 +308,7 @@ export function openLobby(host) {
         try {
           const user = auth.currentUser || (await auth.signInAnonymously()).user;
           if (closed) return;
+          if(!user?.uid||user.uid!==auth.currentUser?.uid)throw Error('Session changed');
           off();
           disconnect = room(root,auth,user.uid);
         } catch(e) { status.textContent = errorText(e); join.disabled = false; }
@@ -377,7 +400,7 @@ function room(root, auth, uid) {
         mute.onclick = () => { muted.set(m.uid,author); write(muteKey,[...muted]); draw(); tell('Muted. Tap your nickname to undo.'); };
         report.textContent = 'Report';
         report.onclick = async () => {
-          if (!online || !confirm('Send this message to the Pocket moderation team for review?')) return;
+          if (stopped || auth.currentUser?.uid!==uid || !online || !confirm('Send this message to the Pocket moderation team for review?')) return;
           report.disabled = true;
           try {
             await db.ref('reports').push({by:uid,uid:m.uid,msg:m.key,text:m.text,at});
@@ -403,7 +426,7 @@ function room(root, auth, uid) {
     e.preventDefault();
     const text = plain(line.value,TEXT_MAX);
     if (!name) return profile(true);
-    if (!text || send.disabled || auth.currentUser?.uid !== uid) return;
+    if (stopped || !text || send.disabled || auth.currentUser?.uid !== uid) return;
     if (blocked(text)) return tell('Remove links or offensive language first.');
     if (Date.now()-lastPost < EVERY) return tell('Give it a moment between messages.');
     busy = true; lastPost = Date.now(); update(); tell('Sending…');

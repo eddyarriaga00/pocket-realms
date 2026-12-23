@@ -77,3 +77,28 @@ rescue.end();
 assert.equal(pin.label,'My next stop');
 assert.equal(rescue.on,false);
 console.log('Rescue proximity, duplicate actions and replacement waypoint passed');
+
+const {slotWriter,protectedSlot,parseSlot}=await import('../js/save-guard.js');
+const snapshot={v:3,wv:3,inv:{wood:2},x:120,y:200,stats:{lostForest:{campaign:true,step:6}}};
+const ok=JSON.stringify(snapshot);
+let value=ok,full=false;
+const storage={getItem:()=>value,setItem:(key,s)=>{if(full)throw Error('Quota');value=s}};
+const writer=slotWriter(storage,'slot',ok);
+for(const invalid of [{x:NaN},{x:-5},{inv:[]},{stats:{lostForest:{campaign:true,step:99}}},{stats:{time:Infinity}}]){
+  assert.throws(()=>writer({...snapshot,...invalid}));
+  assert.equal(value,ok);
+}
+full=true;
+assert.throws(()=>writer({...snapshot,x:130}),/Quota/);
+assert.equal(value,ok);
+full=false;
+writer({...snapshot,x:130});
+assert.equal(JSON.parse(value).x,130);
+value=null;
+assert.throws(()=>writer(snapshot),/another tab/);
+assert.equal(value,null);
+assert.ok(protectedSlot('{"v":4}'));
+assert.equal(recovery('{"v":3,"x":null}',ok),'restore');
+assert.throws(()=>parseSlot('{"stats":{"__proto__":{}}}'));
+assert.throws(()=>parseSlot('{"name":"\\u003cscript>"}',true));
+console.log('Invalid frames, storage quota, stale tabs, backup imports and future slots passed');

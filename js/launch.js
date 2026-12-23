@@ -26,7 +26,13 @@ const VAULT = createVault();
       }
       const primary = localStorage.getItem(k);
       const action = recovery(primary, backups[k], k === rollKey);
-      if (action === 'restore') localStorage.setItem(k, backups[k]);
+      const replacement = action==='restore'?backups[k]:
+        k!==rollKey&&recovery(primary,backups[k+'.previous'])==='restore'?backups[k+'.previous']:null;
+      if(replacement){
+        localStorage.setItem(k,replacement);
+        VAULT.restored??=new Set();
+        VAULT.restored.add(k);
+      }
       if (action === 'mirror' && k === slotKey(initialSlot)) VAULT.mirror(k, true);
     } catch {}
   }

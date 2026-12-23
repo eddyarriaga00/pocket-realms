@@ -1,3 +1,4 @@
+import {slotWriter,protectedSlot} from './save-guard.js';
 import {frontier,outposts,outlandHit,outlandClutter} from './eclipse/outlands.js';
 import {groundPace,stanceGain,horseGait} from './locomotion.js';
 import {movingShot,springShot,railShot} from './eclipse/director.js';
@@ -8363,16 +8364,17 @@ function restoreFloor(data) {
   if (bed) world.add(bed);
   if (grave) world.add(grave);
 }
-let saveWarning = false;
+let saveWarning = false,writeSlot,saveSuspended=false,failures=0;
 function save(forceMirror = false) {
   if (!started) return;
+  if(saveSuspended||failures>0){saveWarning=true;return}
   // Use elapsed time even when a slow device drops simulation steps.
   saveT = performance.now() + 5000;
   try {
     const f=P.stats.lostForest;
     if(f?.mode==='hardcore'){
       if(f.memorial){
-        localStorage.setItem(SAVE_KEY,JSON.stringify(tombstone(f.memorial)));
+        writeSlot(tombstone(f.memorial));
         VAULT.mirror(SAVE_KEY,true);
         remember(f.memorial,VAULT);
         markSession(false);saveWarning=false;return;
@@ -8382,7 +8384,7 @@ function save(forceMirror = false) {
       if(other?.memorial||(other&&other.stats?.lostForest?.runId!==f.runId))return;
     }
     const snapshot = checkpoint(P, clock, FLOOR, floorData(), [KON, SUB, HOME, ROOM]);
-    localStorage.setItem(SAVE_KEY, JSON.stringify(snapshot));
+    writeSlot(snapshot);
     localStorage.removeItem('pocketrealms.gone.' + SAVE_KEY);
     VAULT.mirror(SAVE_KEY, document.hidden || forceMirror === true);
     markSession(true);
@@ -8402,7 +8404,10 @@ function save(forceMirror = false) {
 }
 function load() {
   try {
-    let s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+    const raw=localStorage.getItem(SAVE_KEY);
+    if(protectedSlot(raw))throw Error('Unreadable save');
+    writeSlot=slotWriter(localStorage,SAVE_KEY,raw);
+    let s = JSON.parse(raw || 'null');
     const v1 = !s && SLOT === 1 && !localStorage.getItem('pocketrealms.gone.' + SAVE_KEY) && JSON.parse(localStorage.getItem('pocketrealms.save.v1') || 'null');
     if (v1) s = { ...v1, inv: { ...v1.inv }, fires: (v1.fires || []).map(([x, y]) => [x, y, 100]), quest: 0, blade: Math.min(v1.blade || 1, 2) };
     if (!s) { if (FLOOR > 1) { P.maxFloor = FLOOR; P.cleared[1] = true; if (FLOOR > 2) P.cleared[2] = true; if (FLOOR > 3) P.cleared[3] = true; if (FLOOR > 4) P.cleared[4] = true; const g = world.objects.find(o => o.type === 'gate') || world.spawn; P.x = g.x; P.y = g.y + 16; } return false; }
@@ -8422,7 +8427,9 @@ function load() {
     restoreFloor(P.floors[FLOOR]);
     if ((s.floor || 1) !== FLOOR || blocked(P.x, P.y, 4)) { const g = world.objects.find(o => o.type === 'gate') || world.spawn; P.x = g.x; P.y = g.y + 16; }
     return true;
-  } catch (e) { console.warn('save could not load', e); return false; }
+  } catch (e) { saveSuspended=saveWarning=true;
+    console.warn('Save could not load',e);
+    return false; }
 }
 addEventListener('pagehide', () => save(true));
 document.addEventListener('freeze', () => save(true));
@@ -9807,7 +9814,7 @@ const simulation = fixedSteps(step => {
 });
 let last = performance.now();
 let qualityDirty = false, coveredSince = 0, storyWarmAt = 0;
-let lost = false, failures = 0, miniAt = 0, mapAt = 0;
+let lost = false, miniAt = 0, mapAt = 0;
 function releaseControls() {
   for (const stop of heldControls) stop();
   cancelStance();
@@ -9840,20 +9847,30 @@ recovery.hidden = true;
 recovery.innerHTML = '<span role="status"></span><button type="button">Reload game</button>';
 recovery.lastChild.onclick = () => location.reload();
 document.body.append(recovery);
+function suspendSaves(message){
+  saveSuspended=saveWarning=true;
+  recovery.firstChild.textContent=message;
+  recovery.hidden=false;
+}
+if(saveSuspended)suspendSaves('Could not read your save. Saving is paused to protect your progress.');
+window.addEventListener('storage',event=>{
+  if(event.storageArea===localStorage&&(event.key===SAVE_KEY||event.key===null))
+    suspendSaves('This slot changed in another tab. Reload before continuing.');
+});
 document.addEventListener('webglcontextlost', e => {
   if (e.target.id !== 'gl') return;
   e.preventDefault();
   lost = true;
   releaseControls();
   save(true);
-  recovery.firstChild.textContent = 'Restoring graphics…';
+  if(!saveSuspended)recovery.firstChild.textContent = 'Restoring graphics…';
   recovery.hidden = false;
 }, true);
 document.addEventListener('webglcontextrestored', e => {
   if (e.target.id !== 'gl') return;
   lost = false;
   qualityDirty = true;
-  recovery.hidden = true;
+  if(!saveSuspended)recovery.hidden=true;
   resetTiming();
 }, true);
 window.render_game_to_text = () => JSON.stringify({ started, paused, lost, failures, restarts, floor: FLOOR,
@@ -9875,8 +9892,7 @@ function loop(now) {
     console.error('Game frame failed', error);
     resetTiming();
     if (++failures >= 3) {
-      recovery.firstChild.textContent = 'Game interrupted. Reload to return to your last save.';
-      recovery.hidden = false;
+      suspendSaves('Game interrupted. Reload to return to your last save.');
     }
   }
 }

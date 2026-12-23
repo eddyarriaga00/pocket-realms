@@ -1,3 +1,4 @@
+import {parseSlot,usable,protectedSlot} from './save-guard.js';
 // Throttle each key independently. A pagehide flush must begin its write
 // synchronously when the IndexedDB connection is already open.
 export function mirrors(write, read, now = Date.now) {
@@ -45,22 +46,37 @@ export function createVault() {
     }
     return opening;
   }
-  function change(operation) {
+  function change(operation, deferred=false) {
     function apply(database) {
       const tx = database.transaction('saves', 'readwrite');
       operation(tx.objectStore('saves'));
-      tx.commit?.();
+      if(!deferred)tx.commit?.();
     }
     if (connection) apply(connection);
     else db().then(apply).catch(() => {});
   }
   const {mirror, cancel} = mirrors(
-    (key, value) => change(store => store.put(value, key)),
+    (key, value) => {
+      const slot=key.startsWith('pocketrealms.save.');
+      if(slot&&protectedSlot(value))return;
+      change(store=>{
+        if(!slot){store.put(value,key);return}
+        // Rotate and commit together. Never retain a previous life after death.
+        const old=store.get(key);
+        old.onsuccess=()=>{
+          const prior=old.result;
+          if(parseSlot(value).memorial)store.delete(key+'.previous');
+          else if(prior&&prior!==value&&!protectedSlot(prior)&&!parseSlot(prior).memorial)
+            store.put(prior,key+'.previous');
+          store.put(value,key);
+        };
+      },true);
+    },
     key => localStorage.getItem(key)
   );
   function del(key) {
     cancel(key);
-    try { change(store => store.delete(key)); } catch { /* deletion marker remains */ }
+    try { change(store => {store.delete(key);store.delete(key+'.previous')}); } catch { /* deletion marker remains */ }
   }
   function forget(key) {
     try { localStorage.setItem('pocketrealms.gone.' + key, '1'); } catch {}
@@ -89,16 +105,14 @@ export function recovery(primary, backup, memorials = false) {
   if (primary === backup) return;
   function valid(value) {
     if (memorials) return Array.isArray(value) && value.every(r => r?.id && r.name);
-    if (value?.memorial) return !!(value.memorial.id && value.memorial.name);
-    return value?.inv && typeof value.inv === 'object' && !Array.isArray(value.inv)
-      && Number.isFinite(value.x) && Number.isFinite(value.y);
+    return usable(value);
   }
   if (primary) {
     try {
-      const value = JSON.parse(primary);
+      const value = parseSlot(primary);
       if (!memorials && value?.v === 3 && valid(value)) return 'mirror';
-      if (value != null) return;
+      if (value != null && (memorials || value.v!==3 || value.memorial)) return;
     } catch { /* interrupted JSON write */ }
   }
-  try { if (backup && valid(JSON.parse(backup))) return 'restore'; } catch {}
+  try { if (backup && valid(parseSlot(backup))) return 'restore'; } catch {}
 }
