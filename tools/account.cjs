@@ -47,6 +47,7 @@ const assert=require('node:assert/strict');
  });
  await p.goto('http://127.0.0.1:8175/play.html?nodive&account=1');
  await p.waitForSelector('#pocketAccount .main:enabled');
+ assert.equal(await p.locator('.travelerProfile').isVisible(),false);
  assert.ok(!p.url().includes('account='));
  await p.evaluate(()=>{
    const original=Storage.prototype.setItem;
@@ -90,6 +91,14 @@ const assert=require('node:assert/strict');
  await p.reload();await p.waitForSelector('#start.ready');
  await waitSigned();
  await p.tap('#pocketLogin');
+ for(const [width,height] of [[669,951],[320,568]]){
+   await p.setViewportSize({width,height});
+   assert.ok(await p.locator('.travelerProfile').evaluate(form=>{
+     const portrait=form.elements.portrait.getBoundingClientRect();
+     const save=form.querySelector('button').getBoundingClientRect();
+     return portrait.width>=150 && save.top>=portrait.bottom && form.scrollWidth<=form.clientWidth+1;
+   }));
+ }
  await p.fill('.travelerProfile input','Ash');
  await p.selectOption('.travelerProfile select','4');
  await p.tap('.travelerProfile button');
@@ -102,6 +111,7 @@ const assert=require('node:assert/strict');
  await p.screenshot({path:'/tmp/realms-linked.png'});
  await p.tap('#pocketAccount .logout');
  await p.waitForSelector('#pocketAccount .main:enabled');
+ assert.equal(await p.locator('.travelerProfile').isVisible(),false);
  assert.equal(await p.textContent('#pocketLogin'),'Account');
  await p.tap('#pocketAccount .github');
  assert.equal(await p.evaluate(()=>testAuth.method),'github.com');

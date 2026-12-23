@@ -28,7 +28,7 @@
 #phApp:has(.joined) {display:flex;flex-direction:column}
 #phBody:has(.joined) {flex:1;min-height:0;display:flex}
 #phone .joined {flex:1;display:flex;min-width:0;flex-direction:column;gap:6px}
-.pocket .roomBar,.pocket form {display:flex;align-items:center;gap:6px}
+.pocket .roomBar,#phone .pocket form {display:flex;align-items:center;gap:6px}
 .pocket .roomBar small {letter-spacing:0}
 #phone .pocket .edit {margin-left:auto;max-width:48%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #phone .pocket label {font:inherit;color:inherit}
@@ -94,7 +94,8 @@ body.contrast :is(#pocketAccount,.pocket.lobby,.pocket details) {background:#020
 #pocketAccount .googleIdentity {margin:12px auto;text-align:center}
 #pocketAccount .googleIdentity[hidden] {display:none}
 #options input:checked {background:#e5b5cb}
-#pocketAccount .travelerProfile:not([hidden]) {display:grid;gap:12px;padding:12px 0 18px;border-top:var(--edge)}
+#pocketAccount [hidden] {display:none!important}
+#pocketAccount .travelerProfile:not([hidden]) {display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:12px 0 18px;border-top:var(--edge)}
 #pocketAccount .profileHeading {display:flex;align-items:center;gap:12px}
 #pocketAccount .profileHeading img {object-fit:cover;border:var(--edge)}
 #pocketAccount .travelerProfile label {display:grid;gap:4px;flex:1;min-width:0;color:#e3c6b4}
