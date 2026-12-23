@@ -8777,6 +8777,7 @@ function childEnter(resuming = false){
   if(c.v<3){if(c.beat>=1)c.beat++;c.v=3} /* and the crickets in 2.65 */
   if(c.v<4){if(c.beat>=11)c.beat++;c.v=4} /* chapter 2 gained the burial at first light in 2.90 */
   if(c.v<5){if(c.beat>=3){c.beat+=2;c.horse=1}c.v=5} /* and Kasumi, the mare, in 3.5: a save already past her has met her */
+  if((c.v||0)<6){const inserted=GRAVES_AT+1,ending=CHILD.findIndex(b=>b.returnHome&&b.age===7&&b.cue==='ashes');if(c.beat>=inserted)c.beat+=ending-inserted;c.v=6}
   const b=CHILD[c.beat];
   if(b){c.ageNow=b.age||7;c.el=b.asElias?1:0}
   document.body.classList.toggle('quietHud',!!b&&c.beat<CH3_AT);document.body.classList.toggle('griefDawn',!!b?.graves); /* a child catching crickets and a man carrying a baby have no health to watch: chapters one and two keep the corner clear */
@@ -8803,7 +8804,7 @@ function childEnter(resuming = false){
   else if(P.riding&&!childRideOk())P.riding=false;
   delete f.line; /* an open page number blocks movement; the childhood has no page open between scenes */
   document.body.classList.toggle('meadowHunt',!!b.bugs);
-  const resumeSteps = resuming === true && (b.bugs || b.graves || b.homeTrail) && Number.isInteger(c.i);
+  const resumeSteps = resuming === true && (b.bugs || b.graves || b.homeTrail || b.chapterDay&&b.pts) && Number.isInteger(c.i);
   if (resumeSteps && b.bugs && c.i === b.pts.length) { nameCricket(c); return }
   if (resumeSteps) c.i = clamp(c.i,0,b.pts.length-1);
   else if (!resumeRide) c.i = 0;
@@ -8847,7 +8848,9 @@ function childEnter(resuming = false){
     if(marker)CH.par=null;
     CH.grace=marker?2.3:2.75;CH.cry=0;CH.hush=0;CH.cryT=marker?5:7;
     CH.replyT=0;CH.strideT=.25;CH.didBite=false;CH.warned=false;CH.fbT=1.5;CH.lastSound=null;CH.closeCall=false;CH.hushN=0;CH.seenIt=0;CH.glance=0;CH.caught=0;CH.cpI=marker;CH.hbT=0;CH.psp=4;CH.lx=null;const e=mkEnemy('shade',start[0]*T,(start[1]+9)*T,true);e.hunter=true;e.gname='The Hunter';e.fade=1;e.stun=5;enemies.push(e);CH.hunter=e;
-    if(marker)chat('Elias',marker===1?'(low) Back at the meadow. North, little one.':'(low) The mile stone is ahead. Listen for the water.');
+    CH.wind=0;CH.counterRest=0;CH.counters=0;CH.gateWarned=false;
+    if(b.repel)chat('Elias',marker?'The bridge. I know where to stand.':b.call);
+    else if(marker)chat('Elias',marker===1?'(low) Back at the meadow. North, little one.':'(low) The mile stone is ahead. Listen for the water.');
     else {chat('Your father','(running east, shouting) HERE! This way, you blind thing! HERE!');setTimeout(()=>{if(CH.hunter===e&&!CH.caught&&!paused&&CH.cpI===0)chat('','It hunts by ear. Slow down before it reaches you. It remembers where you stopped.','sys')},4200);}
   }else if(b.drill)chat('Elias','Go.');
   if(b.watcher){ /* something comes to the banners to look at the new light. It does nothing. That is the point. */
@@ -8897,12 +8900,13 @@ const openingAt=[SNARE[0]+.2,SNARE[1]+2.4];
 function childGoalPx(){const f=P.stats.lostForest,b=childBeat();if(!b)return null;const p=b.kind==='seq'?(f.child.o||b.pts[Math.min(f.child.i||0,b.pts.length-1)]):b.to||b.at;return p&&{x:p[0]*T,y:p[1]*T,r:(b.r||1.7)*T}}
 function childReady(){
   const b=childBeat();if(!b||paused||document.getElementById('forestScene')||document.getElementById('childGame'))return false;
+  if(b.repel&&CH.wind>0)return true;
   if(b.hunter)return !CH.caught&&!(CH.glance>0)&&(CH.cry?!(CH.hush>0):CH.cd<=0);
   if(b.kind==='card'||b.kind==='scene'||b.drill)return false;
   if(b.ride&&(!P.riding||P.mount))return false;
   const g=childGoalPx();if(g&&dist(P,g)<g.r){CH.atGoal=1;return true}CH.atGoal=0;return CH.look!=null;
 }
-const childVerb=()=>{const b=childBeat();return b?.hunter&&CH.cry?'Hush':CH.look!=null&&!CH.atGoal?(b.look?.[CH.look]?.[5]==='listen'?'Listen':'Look'):b?.kind==='seq'&&b.pts[P.stats.lostForest.child.i||0]?.[3]||b?.verb||'Look'};
+const childVerb=()=>{const b=childBeat();return b?.repel&&CH.wind>0?'Strike echo':b?.hunter&&CH.cry?'Hush':CH.look!=null&&!CH.atGoal?(b.look?.[CH.look]?.[5]==='listen'?'Listen':'Look'):b?.kind==='seq'&&b.pts[P.stats.lostForest.child.i||0]?.[3]||b?.verb||'Look'};
 function eveningScene(c){
   const scene=lastEvening(c);
   childScene(scene.lines,scene.choices,answer=>{
@@ -8915,6 +8919,11 @@ function eveningScene(c){
 function childUse(){
   const f=P.stats.lostForest,c=f.child,b=childBeat();if(!b)return;
   if(b.hunter&&!childReady())return;
+  if(b.repel&&CH.wind>0&&CH.hunter){
+    CH.wind=0;CH.counterRest=3;CH.counters++;CH.decoy=null;CH.lastSound=null;
+    CH.hunter.y+=2.2*T;CH.grace=1;CH.hunter.seize=0;CH.glance=.7;CH.glanceH=1;
+    sfx('bellFar');buzz(16);chat('Elias',CH.counters<b.repel?'One hand opens. The other is still listening.':'Its hand opens. Now, through the gap.');renderUsePrompt();return;
+  }
   if(b.hunter&&CH.cry){ /* one arm is full: stop, and quiet him before the bell brings it */
     if(CH.hush>0)return;CH.hush=1.5;CH.hx=P.x;CH.hy=P.y;releaseControls();sfx('rustle');renderUsePrompt();return;
   }
@@ -9099,13 +9108,14 @@ function lostAtNight(){
   const reason=CH.cry?'The bell on the blanket gave you away. Hush him at the first whimper.':
     CH.rung>1?'It learned the sound of your decoy. Crouch while it turns away.':
     'It followed the last footfall. Throw the bell’s voice before it gets close.';
-  const marker=['The handover','The meadow','The mile stone'][CH.cpI];
+  const marker=(childBeat()?.markers||['The handover','The meadow','The mile stone'])[CH.cpI];
   dropHunter();
   releaseControls();
-  if(f.mode==='hardcore'){die('The Hunter · carrying the child');return}
+  const cause=childBeat()?.repel?'The Hunter · the echo on the road':'The Hunter · carrying the child';
+  if(f.mode==='hardcore'){die(cause);return}
   // Elias is the playable character in this memory. Keep the child's health and inventory.
   P.stats.deaths=(P.stats.deaths||0)+1;
-  P.stats.lastDeath='The Hunter · carrying the child';
+  P.stats.lastDeath=cause;
   c.chaseDeaths=(c.chaseDeaths||0)+1;
   keeperOpen=true;paused=true;
   save(true);
@@ -9114,6 +9124,7 @@ function lostAtNight(){
   d.setAttribute('aria-labelledby','nightDeath');
   d.innerHTML='<section><small>THE LOST FOREST</small><h2 id="nightDeath">Elias died</h2><p>The bell rings once inside his coat. From the dark, his own voice answers.</p><p></p><button></button></section>';
   d.querySelector('p:last-of-type').textContent=reason;
+  if(childBeat()?.repel)d.querySelector('p').textContent='The brass striker falls from his hand. The road goes quiet.';
   const retry=d.querySelector('button');
   retry.textContent='Retry · '+marker;
   d.oncancel=e=>e.preventDefault();
@@ -9239,15 +9250,26 @@ function childTick(dt){
       return;
     }
     if(CH.glance>0){h.listen=CH.glanceH||CH.glance>1?1:0;P.vx=P.vy=0;P.moving=false;if((CH.glance-=dt*(globalThis.__cutK??1))<=0)CH.glanceH=0;return} /* a look over the shoulder: nothing moves while he looks */
+    if(b.repel){
+      CH.counterRest=Math.max(0,CH.counterRest-dt);
+      if(CH.wind>0){
+        CH.wind=Math.max(0,CH.wind-dt);h.listen=0;h.seize=.3;
+        if(!CH.wind){h.seize=0;CH.counterRest=2;renderUsePrompt()}
+        return;
+      }
+      if(!CH.counterRest&&!CH.grace&&hd<3.4*T){
+        CH.wind=1.25;sfx('hunterInhale');chat('','Its hand opens. Strike the echo!','sys');renderUsePrompt();return;
+      }
+    }
     if(CH.grace>0){CH.grace-=dt;h.listen=1;return} /* a breath before it comes */
     /* the baby wakes now and then, and the bell on his blanket rings with him until Elias stands still and hushes him */
     if(CH.hush>0){CH.hush-=dt;P.x=CH.hx;P.y=CH.hy;P.vx=P.vy=0;P.moving=false;
       if(CH.hush<=0){CH.replyT=2.3;CH.cry=0;CH.cryT=9+Math.random()*4;CH.warned=false;chat('Elias',HUSH_LINES[CH.hushN++%HUSH_LINES.length]);renderUsePrompt()}}
     else if(CH.cry){CH.bellT-=dt;if(CH.bellT<=0){CH.bellT=.85;sfx('bell');rings.push({x:P.x,y:P.y,life:.6,max:.6,r:11,col:'#e8f6ff'})}}
-    else if((CH.cryT-=dt)<=0){
+    else if(!b.noBaby&&(CH.cryT-=dt)<=0){
       CH.cry=1;CH.cryLag=1.65;CH.bellT=1.65;sfx('blanketStir');
       chat('','His breath catches. Hush him now.','sys');renderUsePrompt();
-    }else if(!CH.warned&&CH.cryT<2){
+    }else if(!b.noBaby&&!CH.warned&&CH.cryT<2){
       CH.warned=true;sfx('blanketStir');chat('Elias','(whispering) Easy. Stay asleep.','sys');
     }
     if(CH.decoy&&(CH.decoy.t-=dt)<=0)CH.decoy=null;
@@ -9300,7 +9322,7 @@ function childTick(dt){
     if(next && P.y<=next[1]*T+8){
       P.stats.lostForest.child.chase=++CH.cpI;
       save();
-      if(CH.cpI===1){
+      if(b.repel){sfx('brook');chat('Elias','The bridge. The water will cover my steps.')}else if(CH.cpI===1){
         sfx('bellFar');
         chat('','Far behind you, to the east, the shouting stops. Elias does not slow down.','sys');
       }else {
@@ -9309,7 +9331,11 @@ function childTick(dt){
       }
     }
 
-    const g=childGoalPx();if(dist(P,g)<g.r)lastKnock(P.stats.lostForest.child)
+    const g=childGoalPx();if(dist(P,g)<g.r){
+      if(!b.repel)lastKnock(P.stats.lostForest.child);
+      else if(CH.counters>=b.repel){sfx('bellFar');dropHunter();childNext()}
+      else if(!CH.wind&&!CH.counterRest){CH.lastSound={x:P.x,y:P.y,t:1};CH.decoy=null;if(!CH.gateWarned){CH.gateWarned=true;chat('Elias','One last sound to draw it in. Then strike.')}}
+    }
     return;
   }
   if(b.drill){

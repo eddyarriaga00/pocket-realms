@@ -88,8 +88,8 @@ export function advanceStoryClock(clock, f, beat, hour, delta, studio) {
   const sky = storyTime(f, beat, start, delta, season, !!studio);
   clock.season = season;
   clock.t = studio ? (studio.hour ?? .5) : sky.t;
-  clock.weatherDay = clock.day + sky.days + f.step;
-  if (beat?.asElias) clock.sceneWeather = beat.graves ? 'Rain' : 'Mist';
+  clock.weatherDay = clock.day + sky.days + f.step + ((beat?.chapterDay||1)-1);
+  if (beat?.asElias) clock.sceneWeather = beat.graves || beat.repel ? 'Rain' : beat.chapterDay===4 ? 'Clear' : 'Mist';
   else if (rain) clock.sceneWeather = 'Rain';
   else if (season === 'Winter' && (beat || f.step === 16 || f.step === 5 || f.step === 14))
     clock.sceneWeather = 'Snow';
