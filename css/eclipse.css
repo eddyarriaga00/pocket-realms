@@ -988,3 +988,13 @@ body.eclipseCut canvas{filter:grayscale(1) contrast(1.75) brightness(1.12)}
  #archiveRun header{width:min(80%,520px);top:3px}
 }
 #archiveRun[open]{touch-action:none}
+
+/* Leave the upper frame clear for optional in-person conversations. */
+body:has(:is(#betweenBells,#keeperBook[data-visitor])[open]) :is(#hud,#ui){visibility:hidden}
+#betweenBells[open],#keeperBook[data-visitor="quill"] {
+  position:fixed;inset:auto 0 max(8px,var(--sb,0px));margin:auto;
+  max-height:60dvh;padding:12px;overscroll-behavior:contain;
+}
+#betweenBells::backdrop,#keeperBook[data-visitor="quill"]::backdrop {
+  background:linear-gradient(transparent 28%,#080913ba);
+}

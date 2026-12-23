@@ -92,3 +92,7 @@ Run `node tools/calendar.mjs` and `node tools/atlas-weather.mjs`. With the local
 Keep the opening prologue illustrated. Every subsequent story page, including single lines, long narration, choices and object inspections, must play in the live world with a moving camera. Prefer shots of the action and reactions. Keep motion bounded while the reader waits and respect Reduced Motion. Leave diagrams available as reference material. Check that the renderer continues drawing under the subtitles even when gameplay is paused.
 
 Run `node tools/director.mjs` for camera coverage and `node tools/live-scene.cjs http://127.0.0.1:8175` against a local server with Playwright WebKit. The latter checks the spring insert, the cut to Kasumi and camera movement late in the reply at 435 × 640.
+
+Optional in-person visits also need a live frame. Check the Between Bells menu, task and reply, plus Quill at the post. Journal-only reviews may suspend the renderer. Keep playable diagrams and controls visible. Time camera moves in elapsed seconds so slower frames do not stretch a shot (see [Three.js MathUtils.damp](https://threejs.org/docs/pages/MathUtils.html#damp)).
+
+With the local server running, use `node tools/live-visits.cjs` to compare actual camera positions during the tea recipe, its reply and the night post. Use `node tools/visits-layout.cjs` for touch sizes and overlap in both orientations.

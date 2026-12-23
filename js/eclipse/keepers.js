@@ -50,7 +50,11 @@ export function meetKeeper(id,f,save,sound,finish,inPerson=false){
   d.id='keeperBook';d.setAttribute('aria-labelledby','keeperTitle');
   d.innerHTML='<header><small>'+who.subtitle+'</small><button aria-label="Close">×</button></header><h2 id="keeperTitle">'+who.title+'</h2><p class="voice"></p><section></section><p role="status"></p><footer></footer>';
   const board=d.querySelector('section'),bar=d.querySelector('footer'),status=d.querySelector('[role=status]');
-  const say=line=>d.querySelector('.voice').textContent=who.name+'  ·  '+line;
+  if(inPerson)d.dataset.visitor=id;
+  const say=line=>{
+    d.pageStart=performance.now();
+    d.querySelector('.voice').textContent=who.name+'  ·  '+line;
+  };
   function button(parent,label,act){
     const b=document.createElement('button');b.textContent=label;b.onclick=act;parent.append(b);return b;
   }
@@ -128,6 +132,7 @@ export function meetKeeper(id,f,save,sound,finish,inPerson=false){
   if(knight&&inPerson){
     d.dataset.watch='talk';
     const toggle=button(d.querySelector('header'),'View knight',()=>{
+      d.pageStart=performance.now();
       const full=d.dataset.watch==='talk';
       d.dataset.watch=full?'full':'talk';
       toggle.textContent=full?'Back to oath':'View knight';

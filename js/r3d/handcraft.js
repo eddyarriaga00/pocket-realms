@@ -156,3 +156,26 @@ export function stableYard(ground){
   yard.position.set(x,y,z);
   return yard;
 }
+
+// The false bottom has been lifted. A curled recipe peeks out of the lacquer.
+export function recipeTin(){
+  const {turn,place,finish}=workshop();
+  turn(0,0,0,[[0,0],[.101,0],[.105,.012],[.105,.138],[.099,.138],[.097,.066],[0,.066]],0x153d3c,28);
+  for(const y of [.009,.022,.121,.136])
+    turn(0,y,0,[[.106,0],[.106,.004],[.098,.004]],0xc78943,28);
+  place(new T.CylinderGeometry(.035,.035,.006,24).rotateX(Math.PI/2),0xb06a31,0,.071,.105);
+  for(let i=0;i<6;i++){
+    const a=i*Math.PI/3;
+    place(new T.SphereGeometry(.009,7,5),0xffdc91,.017*Math.sin(a),.071+.017*Math.cos(a),.11);
+  }
+  for(let i=0;i<10;i++){
+    const a=i*.14;
+    const y=.086+.143*Math.sin(a),z=.078-.143*(1-Math.cos(a));
+    place(new T.BoxGeometry(.095,.022,.002).rotateX(-a),0xffe2a7,0,y,z);
+    if(i>2)place(new T.BoxGeometry(i%3===0 ? .043 : .072,.003,.001).rotateX(-a),
+      0x56342a,-.005,y+.002*Math.sin(a),z+.002*Math.cos(a));
+  }
+  const tin=finish('Elias’s recipe');
+  tin.castShadow=false;
+  return tin;
+}

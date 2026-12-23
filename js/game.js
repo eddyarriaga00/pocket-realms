@@ -820,7 +820,7 @@ function eatBest() { if (P.dead || P.art) return; if (LIFE.eatBento() || KON.eat
 // curve as a controller, and its base follows a thumb that runs past 1.3x the radius. At rest a faint ring shows where it lives.
 const pad = $('#pad'), knob = $('#knob'), stick = { id: null, ox: 0, oy: 0, tilt: 0 }; let R = 50, padKey = '', paintId = null, bTap = null; const taps = new Map();
 const touchUI = matchMedia('(pointer: coarse)').matches;
-let keeperOpen=false,lastWatch=false;
+let keeperOpen=false;
 const overlayOpen = () => keeperOpen || !!document.getElementById('ecPause') || P.stats.lostForest?.line!=null || CUTS?.id==='opening' || $('#bag').classList.contains('open') || $('#map').classList.contains('open') || $('#journal').classList.contains('open') || $('#phone').classList.contains('open') || !!document.querySelector('#findBox[open], #eats.open, #metro.open, #metroRide.on, #kon.open, #atm.open, #subSheet.open, #homeSheet.open, #roomSheet.open, #gymSheet.open, #bondSheet.open, #cvSheet.open, #shiftSheet.open');
 // Reserve only the lower movement corner. The renderer shares this boundary.
 const moveSide = (x,y) => y >= innerHeight*.46 && (SET.lefty ? x > innerWidth*.5 : x < innerWidth*.5);
@@ -9445,6 +9445,11 @@ const shakeNow = [0, 0];
 let redT = -Infinity; function redLight(cop,x,y) { const now = performance.now(); if (now - redT < 4000) return; redT = now; P.stats.reds = (P.stats.reds || 0) + 1;
   if (WATCH.red(cop,x,y)) { FEED.event('red'); } else if (!cop) float(P.x, P.y - 30, 'Red light!', '#ff5a7a'); }
 const G3 = {
+  get visitPanel(){
+    if(!keeperOpen)return null;
+    const book=document.getElementById('keeperBook');
+    return book?.dataset.visitor ? book : document.getElementById('betweenBells');
+  },
   get watchman(){
     return keeperOpen && r3?.scene.userData.watchReady && document.getElementById('keeperBook')?.dataset.watch;
   },
@@ -9463,6 +9468,17 @@ const G3 = {
   /* the director: a framing for the current story moment, blended in by the renderer */
   get studio(){return STUDIO},
   get storyCam(){
+    const visit=this.visitPanel;
+    if(visit&&!this.watchman&&!STUDIO&&!globalThis.__camOverride){
+      const station=visit.station||keepers[visit.dataset.visitor];
+      const {x,z,id}=station;
+      const side=id==='tin'||id==='broth'||id==='tea' ? -1 : 1;
+      const reply=visit.reply;
+      const shot={action:id==='tin'&&!reply?'recipe':null,id:'cine-visit-'+(id||visit.dataset.visitor)+'-'+reply,
+        at:{x:reply?P.x/T:x,y:reply?P.y/T:z},gnd:true,snap:true,
+        yaw:side*(reply?-.66:.38),dist:reply?3.1:4.5,pitch:reply ? .19 : .38,y:visit.dataset.visitor==='quill' ? -.22 : .36};
+      return movingShot(shot,(performance.now()-visit.pageStart)/1000,this.gentle);
+    }
     const sc=this.directedView;
     const page=document.getElementById('forestScene');
     if(!sc||!page?.dataset.shot||STUDIO||globalThis.__camOverride)return sc;
@@ -9750,11 +9766,8 @@ function runFrame(now) {
     storyWarmAt=storyWarmAt?Infinity:now+600;
   }else storyWarmAt=0;
   const atlas = $('#map').classList.contains('open');
-  // The oath leaves the world visible. Render a new composition only
-  // when the player changes view, then sleep as for the other menus.
-  const watch=G3.watchman;
-  if(lastWatch!==watch){lastWatch=watch;qualityDirty=true}
-  const covered = !document.body.classList.contains('cineLive') && (keeperOpen || atlas || $('#journal').classList.contains('open') || phoneOpen() || $('#bag').classList.contains('open'));
+  // In-person visits keep rendering while simulation and quest timers pause.
+  const covered = !document.body.classList.contains('cineLive') && ((keeperOpen && !G3.visitPanel) || atlas || $('#journal').classList.contains('open') || phoneOpen() || $('#bag').classList.contains('open'));
   if (qualityDirty || !started || !paused || !covered) {
     coveredSince = 0;
     draw();

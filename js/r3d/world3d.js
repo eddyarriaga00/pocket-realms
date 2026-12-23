@@ -1,4 +1,4 @@
-import {stableYard,makeBucket,springPail} from './handcraft.js';
+import {stableYard,makeBucket,springPail,recipeTin} from './handcraft.js';
 import {solarTime} from '../eclipse/calendar.js';
 import {gullRock} from './gull-rock.js';
 import {headland,deerPath,crag} from '../eclipse/ridge.js';
@@ -2994,8 +2994,27 @@ export async function createR3D(G) {
     kumo.tick(null,dt,t,kumo.speed,{low:c.eliasMounted?0:.45+.25*Math.sin(t*.6)});
     horseGrade(kumo,x,y,kumo.yaw,dt);
   }
-  let mare=null,mareHead=0,rinsePail;
+  let mare=null,mareHead=0,rinsePail,tin;
   function springAction(shot){
+    const recipe=shot?.action==='recipe';
+    if(recipe&&!tin){
+      tin=recipeTin();
+      // The camera obstruction pass must never dissolve a held story prop.
+      tin.material.userData.keepOpaque=true;
+      scene.add(tin);
+    }
+    if(tin)tin.visible=recipe;
+    if(recipe){
+      // Held insert follows the lens. Keep it above the touch targets.
+      const t=G.gentle?4:(performance.now()-G.visitPanel.pageStart)/1000;
+      const h=Math.tan(camera.fov*Math.PI/360);
+      const lift=G.gentle?1:1-Math.exp(-t*3);
+      tin.position.set(0,h*(.24+.22*lift),-1).applyMatrix4(camera.matrixWorld);
+      tin.scale.setScalar(h*1.24);
+      tin.quaternion.copy(camera.quaternion);
+      tin.rotateX(.34);
+      tin.rotateY(.45*(1-lift)+.1*Math.sin(t*.72));
+    }
     const wash=shot?.action==='wash';
     if(wash&&!rinsePail){
       rinsePail=springPail();
@@ -4766,9 +4785,12 @@ export async function createR3D(G) {
     if(G.watchman){
       const {x,z}=roadside.iven,y=gy(x*TS,z*TS);
       const full=G.watchman==='full';
-      const depth=full?4.57:3.36;
+      const age=G.gentle?0:(performance.now()-G.visitPanel.pageStart)/1000;
+      const ease=1-Math.exp(-age/3);
+      const arc=(full ? -.21 : .135)*(ease+.42*Math.sin(age*.48));
+      const depth=(full?4.57:3.36)+.25*(1-ease)+.044*Math.sin(age*.67);
       camera.zoom=2.31*Math.min(1,camera.aspect/.43);camera.updateProjectionMatrix();
-      camera.position.set(x,y+(full?.57:.98),z+depth);
+      camera.position.set(x+Math.sin(arc)*depth,y+(full ? .57 : .98),z+Math.cos(arc)*depth);
       look=talkAim.set(x-(full?.034:0),y+(full?.87:.891),z);
     }
     if(inspect){

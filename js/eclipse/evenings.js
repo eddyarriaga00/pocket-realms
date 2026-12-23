@@ -84,7 +84,11 @@ export function visit(f,list,sound,exit){
   const leave=()=>{panel.close();panel.remove();exit()};
   panel.oncancel=e=>{e.preventDefault();leave()};
   panel.onkeydown=e=>e.stopPropagation();
-  function page(who,title,text){
+  let station=list[0];
+  function page(who,title,text,reply=false){
+    panel.station=station;
+    panel.reply=reply;
+    panel.pageStart=performance.now();
     panel.querySelector('figure')?.remove();
     el('small').textContent=who;
     el('h2').textContent=title;
@@ -126,12 +130,13 @@ export function visit(f,list,sound,exit){
     button('Leave',leave,'footer');
   }
   function play(v,pickingErrors){
+    station=v;
     const {id,person,title}=v;
     if(id==='broth'&&pickingErrors===undefined)return gather(v);
     let errors=pickingErrors||0,n=0;
     const finish=(text,choice)=>{
       recordVisit(f,id,{errors,choice});
-      sound('bell');page(person,title,text);
+      sound('bell');page(person,title,text,true);
       button('Back to the road',leave);
       if(id!=='tea')button('Practice again',()=>play(v),'footer');
     };
