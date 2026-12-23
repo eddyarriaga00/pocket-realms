@@ -3852,7 +3852,7 @@ export async function createR3D(G) {
   function pool(mk) { const items = []; let n = 0; return { begin() { n = 0; }, get() { let o = items[n]; if (!o) { o = mk(); items.push(o); fx.add(o); } o.visible = true; n++; return o; }, end() { for (let i = n; i < items.length; i++) items[i].visible = false; } }; }
   const bm = (color, add) => new T.MeshBasicMaterial({ color, transparent: true, depthWrite: false, side: T.DoubleSide, blending: add ? T.AdditiveBlending : T.NormalBlending, fog: !add });
   const flatG = g => { g.rotateX(-Math.PI / 2); return g; };
-  let camLift = 0;
+  let camLift = 0, followHeight = 0;
   const G_RING = flatG(new T.RingGeometry(0.93, 1, 48)), G_DISC = flatG(new T.CircleGeometry(1, 40)), G_PLANE = flatG(new T.PlaneGeometry(1, 1)), G_ARC = flatG(new T.RingGeometry(0.75, 1.55, 20, 1, -1.05, 2.1)), G_ARC2 = flatG(new T.RingGeometry(1.2, 1.5, 20, 1, -0.9, 1.8)), G_BAND = flatG(new T.RingGeometry(0.8, 1, 40));
   const pTele = pool(() => { const g = new T.Group(), a = new T.Mesh(G_RING, bm('#7be08f')), b = new T.Mesh(G_DISC, bm('#7be08f')); g.add(a, b); g.userData = { a, b }; return g; });
   const pLane = pool(() => new T.Mesh(G_PLANE, bm('#ff8a3a')));
@@ -4741,7 +4741,16 @@ export async function createR3D(G) {
     /* indoors the camera aims a little into the room when you stand near the open front, so the screen shows the room and not the dark outside it */
     const interior=G.started&&G.room;
     const pzT=interior?pz-clamp(pz-(interior.y+(interior.L.chapter?6.38:7)),0,interior.L.chapter?2.82:1)*(interior.L.chapter==='keeperHome'?.4:1):pz;
-    if (first || Math.hypot(px - tgt.x, pzT - tgt.z) > 12) { tgt.set(px, py, pzT); first = false; } else { const k = Math.min(1, dt * 12); tgt.x += (px - tgt.x) * k; tgt.z += (pzT - tgt.z) * k; tgt.y += (py - tgt.y) * Math.min(1, dt * 6); }
+    // Story framing adjusts tgt later in the frame. Keep that offset out of
+    // the terrain follower or uneven frame times make a stationary lens bob.
+    if (first || Math.hypot(px - tgt.x, pzT - tgt.z) > 12) {
+      tgt.set(px, py, pzT);followHeight=py;first=false;
+    } else {
+      const k=Math.min(1,dt*12);
+      tgt.x+=(px-tgt.x)*k;tgt.z+=(pzT-tgt.z)*k;
+      followHeight+=(py-followHeight)*(-Math.expm1(-6*dt));
+      tgt.y=followHeight;
+    }
     const ind = G.indoor, show = !G.started, sh = G.shake(); let dist = (ind ? (G.sub ? clamp(cam.dist * 1.2, 8, 15) : G.room ? clamp(cam.dist * 1.7, 11, 21) : clamp(cam.dist * 0.8, 4, G.kon || G.home ? 11 : 8)) : cam.dist) * PS * (P.car ? (P.car.bike ? 1.12 : P.car.boat ? 1.3 : 1.45) + Math.min(0.35, Math.abs(P.car.v) / 900) : P.pk && P.pk.mode === 'fly' ? 2.1 : P.pk && P.pk.mode === 'glide' ? 1.3 : G.onBus ? 2.0 : 1), pitch = ind ? Math.max(cam.pitch, G.kon || G.home ? 0.82 : G.room ? 0.74 : G.sub ? 0.74 : 0.95) : P.pk && P.pk.mode === 'fly' ? Math.min(cam.pitch, 0.42) : cam.pitch, yaw = cam.yaw;
     if (frameChild && !frameChild.asElias && !ind && !show) dist *= 0.8; /* a seven-year-old is small: bring the lens in so he fills the same share of the frame */
     // Let the horizon open up over the saddle without taking over the stick.
