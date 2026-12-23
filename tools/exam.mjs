@@ -1,3 +1,4 @@
+import {hallScene} from '../js/eclipse/first-class.js';
 import assert from 'node:assert/strict';
 import {passage,sealReady,memories} from '../js/eclipse/passage.js';
 import {entranceGrade,examLine,needsReview} from '../js/eclipse/exam.js';
@@ -54,3 +55,11 @@ for(const choice of [0,1])for(const answer of ['count','inside','roster'])for(co
 }
 assert.deepEqual([...grades].sort((a,b)=>a-b),[96,97,98,99,100]);
 console.log('18 public exam routes, escort gating, saved responses, reviews and old carts passed');
+
+for(const lastMeal of ['name','draw']){
+  const seen={lastMeal};
+  const gate=examLine({step:21,publicExam:true,seen,line:0});
+  const register=hallScene({},'starHall:shelf',seen);
+  assert.match(gate[2],lastMeal==='draw'?/bowls/:/signatures/);
+  assert.match(register.lines[0][2],lastMeal==='draw'?/bowls/:/other five/);
+}

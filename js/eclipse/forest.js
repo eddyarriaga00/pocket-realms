@@ -458,6 +458,10 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
     const birthday=state.step===14&&!state.seasons&&state.line===2?16:state.step===16&&state.line>=1?17:state.step===17&&state.line===1?18:null;
     let when='Age '+(birthday||state.age||12);
     if(state.when)when=state.when;
+    if(part.id==='award')when='Next morning · Aetheris';
+    if(part.id==='lastMeal')when='That evening · Home';
+    if(part.id==='walk')when='Departure · Morning';
+    if(state.publicExam&&state.step===21&&state.line===3)when='Chapter 3 · Aetheris';
     if(part.id==='measure')when=['Twelve years ago','Twelve years ago','Age 7 · A memory','Age 12 · Morning','Age 12 · Morning','Age 12 · Dusk'][state.line];
     if(part.morning)when=state.line===2?'Age 12 · Night':'Age 12 · Morning';
     if(state.step===0)when=['Before your birth','The night you were born','Age 7 · A memory','Age 12 · Dusk'][state.line];
@@ -548,7 +552,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
         state.dawn&&state.age===12&&state.step===5?'Go to the post':
         state.dawn&&state.age===12&&state.step===8?'Guide Daniel':
         state.dawn&&state.age===12&&state.step===9?'Enter the settlement':
-        state.dawn&&state.step===21?'Open the letter':state.dawn&&state.step===15?'Practice with Amelia':action;
+        state.dawn&&state.step===21?(state.publicExam?'Release the key':'Open the letter'):state.dawn&&state.step===15?'Practice with Amelia':action;
       if(state.line===0&&Object.hasOwn(actions,part.id)&&(part.id!=='dispatch'||part.evidence)){
         button(actions[part.id],()=>fieldwork(d,part,button,advance));
       }else button(state.line===part.lines.length-1?prompt:part.id==='waymark'?'Turn it over':closeup?'Take the bell':'Continue',advance);

@@ -33,6 +33,19 @@ export function chapterShot(f, image, title, index, x, z, cast) {
     shot.speaker=title;
     return shot;
   }
+  if(f.publicExam&&f.step===20&&f.interlude&&f.seen.lastMeal&&!f.seen.walk){
+    const shot=frame((x+416)/2,(z+199)/2,.78-index*.22,3.5-index*.22,.26,1);
+    shot.speaker='Amelia';
+    return shot;
+  }
+  if(f.publicExam&&f.step===21&&!f.hall&&!f.interlude){
+    // Stay on the south side of the arch for the goodbye, then look up
+    // the aisle with the player as the porter calls their name.
+    if(index===0)return frame(416.52,193.22,.12,4.9,.3,1);
+    if(index===1)return {...frame(417.33,193.24,-.19,3.95,.24,1.07),speaker:'Daniel'};
+    if(index===2)return frame(x,z,2.45,2.45,.1,1.22);
+    return frame(416.5,192.62,.06,4.8,.18,1.6);
+  }
   if(f.hall&&f.interlude){
     if(!f.seen.soundPost)return frame(418.08,196.74,-.85,3.85,.58,.75);
     if(!f.seen.wellTest)return index?frame(415,205.32,.83,3.22,1.04,.78):frame(415,205.28,1.02,4.12,.7,.84);

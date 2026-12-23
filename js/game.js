@@ -9312,8 +9312,13 @@ function showForest(){
     if(f.step===17)f.age=18;
     if(f.step===21&&f.publicExam&&!f.hall){
       f.hall={};
-      qtCache=forestGoal();qtT=0;
       sfx('bell');
+      // The player already chose Enter at the arch. Keep the normal
+      // exterior return point and leave older off-site saves where they are.
+      if(!G3.indoor&&inForestChapter()&&dist(P,trail[20])<2.15*T){
+        ROOM.enter({kind:'starHall',o:{type:'chapter',door:{x:P.x,y:P.y}}});
+      }
+      qtCache=forestGoal();qtT=0;
     }else if(f.step===(f.campaign?21:5)){
       if(f.campaign){
         f.college=true;
@@ -9526,7 +9531,9 @@ const G3 = {
     const seconds=sc.elapsed??(performance.now()-page.pageStart)/1000;
     const shot=movingShot(sc,seconds,SET.calm||SET.reduceMotion,ROOM.inside);
     const part=page.scenePart,index=page.pageIndex;
-    const performanceId=sc.id==='inspect-starHall:shelf'?'book':
+    const f=P.stats.lostForest;
+    const atGate=f?.publicExam&&f.step===21&&!f.hall&&!f.interlude&&f.line===0;
+    const performanceId=atGate?'goodbye':sc.id==='inspect-starHall:shelf'?'book':
       sc.id==='clue-washHome:wash'?'laundry':sc.id==='clue-herbHall:brew'?'intake':
       part==='lastMeal'?'letter':part==='promiseHome'?'rim':
       part==='wellTest'?'well':part==='dispatch'&&index===1?'watch':null;

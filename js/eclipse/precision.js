@@ -121,7 +121,7 @@ export function practiceCut(host, id, done, sound = () => {}, firstClass = false
     status.textContent = id==='seal' && firstClass
       ? 'In Sen’s hand, “Bring the key to the north register. I found another account of the rescue.”'
       : l.clean;
-    button.textContent = 'Continue';
+    button.textContent = id==='seal'&&firstClass?'Step inside':'Continue';
   };
   panel.showModal();
   range.focus();

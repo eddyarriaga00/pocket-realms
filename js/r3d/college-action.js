@@ -28,9 +28,9 @@ function paper(ctx,w,h){
   ctx.strokeStyle='#ae7c42';ctx.lineWidth=4;ctx.strokeRect(16,16,w-32,h-32);
   ctx.fillStyle='#43261d';ctx.textAlign='center';
 }
-function supperNote(root){
+function supperNote(root,choice,hero){
   const note=new T.Group();root.add(note);
-  note.name='Family letter';
+  note.name=choice?'Letter at the gate':'Family letter';
   print(note,.3,.37,0,0,.002,(c,w,h)=>{
     paper(c,w,h);c.font='bold 46px Georgia';c.fillText('AETHERIS',256,105);
     for(let i=0;i<6;i++)c.fillRect(65,160+i*39,i===5?205:370,5);
@@ -44,7 +44,20 @@ function supperNote(root){
       c.font=['bold 68px serif','italic 76px Georgia','70px cursive','bold 58px sans-serif','italic bold 68px serif'][i];
       c.fillStyle=['#482519','#593933','#682746','#212835','#263945'][i];c.fillText(name,0,0);c.restore();
     });
-    c.fillRect(105,566,302,3);
+    if(choice==='draw'){
+      for(let i=0;i<6;i++){
+        c.save();c.translate(80+i*70,554+5*Math.sin(i));c.rotate(.1*Math.cos(i));
+        c.strokeStyle='#3b4863';c.lineWidth=4;
+        c.beginPath();c.ellipse(0,0,25,6,0,0,2*pi);c.stroke();
+        c.beginPath();c.moveTo(-25,0);c.quadraticCurveTo(0,49,25,0);c.stroke();
+        c.fillRect(-9,23,18,4);c.restore();
+      }
+    }else{
+      if(choice){
+        c.font='italic 61px Georgia';c.fillStyle='#303d5a';c.fillText(hero||'You',256,569,386);
+      }
+      c.fillRect(105,choice?583:566,302,3);
+    }
   }).rotation.y=pi;
   return note;
 }
@@ -137,7 +150,7 @@ function rigWell(root,repair){
 export function collegeActions(scene){
   const root=new T.Group();scene.add(root);
   const target=new T.Vector3(),pole=new T.Vector3();
-  let note,ledger,clock,well;
+  let note,ledger,clock,well,goodbye;
   const slips={};
   function grip(ch,side,point,w=1){
     if(!ch)return;
@@ -150,6 +163,16 @@ export function collegeActions(scene){
     for(const obj of root.children)obj.visible=false;
     const t=calm?4:sc.elapsed;
     switch(sc.performance){
+      case 'goodbye':{
+        goodbye??=supperNote(root,player.stats.lostForest.seen.lastMeal||'name',player.name);
+        const h=Math.tan(camera.fov*pi/360),rise=smooth(t,0,1.2);
+        goodbye.visible=true;
+        goodbye.position.set(-.06*(1-rise),h*(.38-.38*(1-rise)),-1).applyMatrix4(camera.matrixWorld);
+        goodbye.quaternion.copy(camera.quaternion);
+        goodbye.rotateY(pi);goodbye.rotateX(.1+.53*(1-rise));goodbye.rotateZ(.04+.18*(1-rise));
+        goodbye.scale.setScalar(h*Math.min(2.45,camera.aspect*4.4));
+        break;
+      }
       case 'letter':{
         note??=supperNote(root);note.visible=true;
         const flip=sc.page?1:smooth(t,.5,2.15);

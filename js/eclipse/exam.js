@@ -57,8 +57,8 @@ const meal=stop('lastMeal',414.5,196.5,'Share','One last supper',
   ],[['name','Add your name to theirs'],['draw','Draw the six bowls']]);
 const walk=stop('walk',416.6,199.7,'Pack','Half a desk',
   'Meet Amelia in the lane with your satchel. Walk north together.',[
-    ['desk','Amelia','The next morning Amelia meets you in the lane. “I got the whole desk back.” She slides her ruler into your bag. “It’s too big.”'],
-    ['boots','The north road','At the practice post you turn out of habit. Amelia catches your elbow. “Straight on today.” She walks you as far as the arch.']
+    ['desk','Amelia','“I got the whole desk back.” Amelia waits for you to laugh. “I tried it this morning. It’s too big.”'],
+    ['boots','Amelia','“I’ll walk with you. When we get to the post, keep going straight. If you turn for home, I will too.”']
   ],null,'Walk to the gate');
 
 export function examStop(f){
@@ -98,7 +98,7 @@ export function examStop(f){
     if(!m.walk){
       const lines=walk.lines.slice();
       if(f.dawn.visits?.class)lines[0]=['desk','Amelia','The next morning Amelia slips her ruler into your bag. “For the rematch. You still owe me a question.”'];
-      lines.splice(1,0,['letter','Examiner Sen',needsReview(f)?
+      lines.splice(1,0,['letter','A note from Sen',needsReview(f)?
         'Inside your field book Sen has marked a page for corrections. “Keep the first answer too. I want my students to see how you found the mistake.”':
         'Sen has tucked a blank lesson sheet inside the cover. “Would you show next year’s candidates how you made your count?”']);
       return {...walk,lines};
@@ -127,7 +127,8 @@ export function examLine(f){
   if(f.step===21&&f.line===0&&f.dawn?.visits?.tea)return ['letter','Lily’s note',letters[f.dawn.visits.tea.choice]+' '+(m.lastMeal==='draw'?'Six bowls on the back.':'Six names on the back.')];
   if(f.step===21)return [
     ['letter','At the gate',m.lastMeal==='draw'?'Six little bowls on the back of the letter. The ink has bled through onto the seal.':'Six signatures on the back of the letter. You can still smell the gravy.'],
-    ['siblings','Daniel',m.promiseHome==='letters'?'“Market day. Even if all you write is that the food’s bad.”':'“First snow. I’ll keep the road clear from our end.”'],
-    ['door','You',m.farewell==='wrist'?'Two tugs on the thread. “I made it, Elias.”':'You touch the worn edge of the letter. “I made it, Elias.”']
+    ['siblings','Daniel',m.promiseHome==='letters'?'“Market day,” Daniel says. “Even if all you write is that the food’s bad.” Amelia leans in. “Especially then.”':'“First snow,” Daniel says. “I’ll clear the road from our end.” Amelia nudges him. “We will.”'],
+    ['door','You',m.farewell==='wrist'?'Two tugs on the thread. “I made it, Elias.”':'You remember the light Elias left in the window. “I made it, Elias.”'],
+    ['academy','At the threshold','The porter reads your name. A key lies under a strip of paper. “Sen says you can cut a thread without touching the sleeve. Let’s see you do it with brass.”']
   ][f.line];
 }

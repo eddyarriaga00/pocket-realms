@@ -35,7 +35,17 @@ export function storySeason(f,beat){
 // Free walks use a local calendar so time here never spawns a free-roam raid.
 const walks=new Set([5,9,10,11,12,13,14,15,17,18,21]);
 export function storyTime(f,beat,start,delta,season,locked){
-  const key=beat?'child'+f.child.beat:f.step;
+  let key=beat?'child'+f.child.beat:f.step;
+  // The results, supper and departure share one quest step, but span
+  // two mornings. Seed the clock once per beat, including on resume.
+  if(!beat&&f.publicExam){
+    const m=f.seen;
+    if(f.step===20&&m?.promiseHome){
+      if(m.lastMeal){key='departure';start=.075}
+      else if(m.award){key='supper';start=.535}
+      else{key='results';start=.047}
+    }else if(f.step===21)start=.09;
+  }
   let sky=f.sky;
   if(!sky||sky.key!==key||sky.season!==season||!Number.isFinite(sky.t)||sky.t<0||sky.t>=1||!Number.isSafeInteger(sky.days)||sky.days<0){
     sky=f.sky={key,season,t:start,days:0};

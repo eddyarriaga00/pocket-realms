@@ -95,11 +95,20 @@ const assert=require('node:assert/strict');
     await spot(416.5,193);await tap('Enter');
     await p.evaluate(()=>window.renderShot());
     await p.waitForSelector('#forestScene footer button');
+    if(process.env.SHOTS){
+      await p.evaluate(()=>{
+        document.getElementById('forestScene').pageStart=performance.now()-2200;
+        window.renderShot();
+      });
+      await p.screenshot({path:'/tmp/college-goodbye.jpg'});
+    }
     for(let i=0;i<4;i++)await next();
     await p.locator('#precisionCut input').fill('48',{timeout:30000});
-    await p.tap('#precisionCut button');await p.tap('#precisionCut button');
+    await p.tap('#precisionCut button');
+    assert.equal(await p.locator('#precisionCut button').innerText().then(text=>text.toLowerCase()),'step inside');
+    await p.tap('#precisionCut button');
     await wait(700);
-    await tap('Inside');
+    assert.equal(await p.evaluate(()=>__game.room.chapter),'starHall');
     async function plan(expected){
       await p.evaluate(()=>document.getElementById('mini').click());
       const map=p.locator('#survey');
@@ -110,7 +119,9 @@ const assert=require('node:assert/strict');
       await map.getByRole('button',{name:'Resume'}).tap();
     }
     await plan(/ROLL/i);
-    await local(2.4,2.24);await tap('Read');await next();await next(1);
+    await local(2.4,2.24);await tap('Read');
+    assert.match(await p.locator('#forestScene article p').innerText(),/six little bowls/i);
+    await next();await next(1);
     await local(2.4,2.24);await tap('Read');await shot('shelf');
     assert.ok(await p.evaluate(()=>document.querySelector('#forestScene.live')?.roomShot));
     await next();

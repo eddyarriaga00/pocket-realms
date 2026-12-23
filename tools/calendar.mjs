@@ -59,3 +59,18 @@ console.log('56 days of forecasts, solar boundaries, childhood cues, term transi
 assert.equal(civilTime(0),'06:00');
 assert.equal(civilTime(.75),'00:00');
 assert.equal(civilTime(1),'06:00');
+
+const departure={step:20,publicExam:true,seen:{}};
+const at=(delta=0)=>storyTime(departure,null,.41,delta,'Spring').t;
+assert.equal(at(),.41);
+departure.seen.promiseHome='visits';
+assert.equal(at(),.047);
+departure.seen.award=true;
+assert.equal(at(),.535);
+departure.seen.lastMeal='draw';
+assert.equal(at(),.075);
+departure.step=21;
+assert.equal(at(),.09);
+at(.016);
+departure.sky=JSON.parse(JSON.stringify(departure.sky));
+assert.equal(at(),.09+.016);

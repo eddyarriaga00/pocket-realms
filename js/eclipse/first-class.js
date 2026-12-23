@@ -31,7 +31,10 @@ export function hallHint(h){
 export function hallScene(h,key,seen={}){
   const scene=(id,lines,choices,action)=>({id,lines,choices,action,indoor:true});
   if(key==='starHall:shelf'&&!h.register)return scene('register',[
-    ['study','Chapter 3 · First roll','You slide the key into the slot beside your name. A drawer clicks open. Inside is a sketch of the south gate, dated the night of your exam.'],
+    ['study','Chapter 3 · First roll',seen.lastMeal==='draw'?
+      'Six little bowls show through the paper as you set your letter down. The brass key fits beside your name. Inside the drawer is a sketch of the south gate on exam night.':
+      seen.lastMeal==='name'?'Your name looks strange here without the other five. You turn the key beside it. In the drawer is a sketch of the south gate on exam night.':
+      'You slide the key into the slot beside your name. A drawer clicks open. Inside is a sketch of the south gate, dated the night of your exam.'],
     ['study','Examiner Sen',seen.watch==='lamp'?
       '“The child carried your lamp through the gate. My report just says ‘rescued’. Where would you begin?”':
       seen.watch==='rope'?'“I wrote ‘rescued’. The driver wrote ‘held the rope’. Yours is the third account. Where does it begin?”':
