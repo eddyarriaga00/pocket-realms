@@ -96,3 +96,9 @@ Run `node tools/director.mjs` for camera coverage and `node tools/live-scene.cjs
 Optional in-person visits also need a live frame. Check the Between Bells menu, task and reply, plus Quill at the post. Journal-only reviews may suspend the renderer. Keep playable diagrams and controls visible. Time camera moves in elapsed seconds so slower frames do not stretch a shot (see [Three.js MathUtils.damp](https://threejs.org/docs/pages/MathUtils.html#damp)).
 
 With the local server running, use `node tools/live-visits.cjs` to compare actual camera positions during the tea recipe, its reply and the night post. Use `node tools/visits-layout.cjs` for touch sizes and overlap in both orientations.
+
+### Physical action in story scenes
+
+For each line, check the verbs against the rendered performance. Stage the actor, prop contact and the other character’s reaction. Moving the camera alone cannot convey an action. Leave simulation coordinates and quest state unchanged. Check the moment of contact, a later pose and early advancement. Keep the opening prologue intact.
+
+Run `node tools/rail-scene.cjs` against the same local server to check the first meeting, drink, burr removal and return from the ferry in WebKit. Inspect the hand at both ends of the stroke, the salt falling, and the mare reaching into the pail. Reduced Motion holds a readable pose and skips the automatic cut to the ears.

@@ -1,5 +1,5 @@
 import {groundPace,stanceGain,horseGait} from './locomotion.js';
-import {movingShot,springShot} from './eclipse/director.js';
+import {movingShot,springShot,railShot} from './eclipse/director.js';
 import {waitingMare} from './eclipse/settlement.js';
 import {fixedSteps, arriveAtGate} from './simulation.js';
 import { bindHold } from './hold-input.js';
@@ -8905,7 +8905,7 @@ function childUse(){
   if(b.snd)sfx(b.snd);
   if(CH.par&&CH.par[0]){const q=CH.par[0];P.angle=Math.atan2(q.y*T-P.y,q.x*T-P.x);P.face=faceAngle(P.angle);P.moving=false}
   const fin=b.inside?()=>{if(!CH.in){childNext();return}paused=true;storyFade('',()=>{childIndoors(false);paused=overlayOpen();resetTiming();childNext()})}:childNext; /* supper over: back out to the step */
-  const tell=()=>childScene(b.lines,b.choices,r=>{if(b.key&&r)(c.said??={})[b.key]=r;if(b.reply&&r)childScene([b.reply[r]],null,fin,b.age);else fin()},b.age);
+  const tell=()=>childScene(b.lines,b.choices,r=>{if(b.key&&r)(c.said??={})[b.key]=r;if(b.reply&&r)childScene([b.reply[r]],null,fin,b.age);else fin()},b.age,b.key==='mare'?'firstMare':'child');
   if(b.lines&&b.mid&&CHILD_GAMES[b.mid]){ /* a page, then something for the hands, then the rest */
     P.x=b.to[0]*T;P.y=b.to[1]*T;P.angle=Math.PI*.75;P.face=faceAngle(P.angle);P.moving=false;
     const hands=()=>{releaseControls();if(b.mid==='mark'&&markStart(tell))return;paused=true;CH.game=b.inside?b.mid:null;CHILD_GAMES[b.mid]({sfx},()=>{CH.game=null;paused=overlayOpen();resetTiming();releaseControls();tell()})};
@@ -9534,6 +9534,13 @@ const G3 = {
     if(k){
       if(k==='handover'&&childActive())CH.given=P.stats.lostForest.child.beat;
       let cs=page.storyShot;
+      if(page.scenePart==='firstMare'&&page.pageIndex<2){
+        cs=railShot(page.scenePart,page.pageIndex,(performance.now()-page.pageStart)/1000,{x:MARE[0],y:MARE[1]});
+      }
+      if(page.scenePart==='railHome'||page.scenePart==='mareCare'){
+        const at=waitingMare(P.stats.lostForest);
+        if(at)cs=railShot(page.scenePart,page.pageIndex,(performance.now()-page.pageStart)/1000,at,this.gentle);
+      }
       const mare=page.scenePart==='mareWater'&&waitingMare(P.stats.lostForest);
       if(mare){
         cs=springShot(page.pageIndex,(performance.now()-page.pageStart)/1000,mare,SET.calm||SET.reduceMotion);

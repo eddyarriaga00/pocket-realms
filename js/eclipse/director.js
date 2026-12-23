@@ -106,3 +106,21 @@ export function springShot(index,seconds,mare,still){
     dist:cut?4.4:3.35,yaw:cut?-.69:.6,pitch:cut?.24:.15,y:.78,
     snap:true,action:cut?'knock':'listen',elapsed:cut?seconds-3.2:seconds};
 }
+
+// Forward offset, yaw, distance, pitch and target height at the rail.
+const railFrames={
+  graze:[.64,-1.14,2.92,.14,.95],
+  offer:[.93,-.63,1.95,.18,.64],
+  drink:[.58,-1.18,2.58,.24,.74],
+  burr:[.12,-.85,1.98,.14,.97],
+  listen:[.75,-.73,2.45,.12,1.23],
+  brush:[.72,-.89,2.12,.14,.97]
+};
+export function railShot(part,index,seconds,mare,still=false){
+  const action=part==='firstMare' ? (index===0?'graze':'offer') :
+    part==='railHome' ? 'brush' : (index===0?'drink':'burr');
+  const key=action==='burr'&&!still&&seconds>2.55?'listen':action;
+  const [offset,yaw,dist,pitch,y]=railFrames[key];
+  return {action,key,elapsed:seconds,snap:true,rail:true,
+    at:{x:mare.x-.16,y:mare.y+offset},yaw,dist,pitch,y};
+}

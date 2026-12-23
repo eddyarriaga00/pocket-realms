@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {trail} from '../js/eclipse/forest.js';
-import {chapterShot,movingShot,springShot} from '../js/eclipse/director.js';
+import {chapterShot,movingShot,springShot,railShot} from '../js/eclipse/director.js';
 
 let pages=0;
 trail.forEach((part,step)=>{
@@ -27,3 +27,13 @@ assert.equal(springShot(0,4,mare,false).action,'knock');
 assert.equal(springShot(0,4,mare,true).action,'wash');
 assert.equal(springShot(1,0,mare,false).action,'listen');
 console.log(pages,'trail pages and spring cuts passed');
+for(const [part,actions] of [['firstMare',['graze','offer']],['mareCare',['drink','burr']],['railHome',['brush']]]){
+  actions.forEach((action,index)=>{
+    const shot=railShot(part,index,2,mare);
+    assert.equal(shot.action,action);
+    assert.ok(Number.isFinite(shot.at.x+shot.at.y+shot.yaw+shot.pitch+shot.dist));
+    assert.equal(movingShot(shot,12).action,action);
+  });
+}
+assert.equal(railShot('mareCare',1,4,mare).key,'listen');
+assert.equal(railShot('mareCare',1,4,mare,true).key,'burr');

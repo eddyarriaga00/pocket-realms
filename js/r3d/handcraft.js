@@ -179,3 +179,15 @@ export function recipeTin(){
   tin.castShadow=false;
   return tin;
 }
+
+export function stableBrush(){
+  const {place,rod,finish}=workshop();
+  place(new T.BoxGeometry(.022,.074,.142),0xa5552a,0,0,0);
+  for(let i=-3;i<=3;i++){
+    place(new T.BoxGeometry(.039,.069,.018),i%2?0xc49352:0xe8c588,.027,0,i*.019);
+  }
+  rod([-.01,0,-.05],[-.045,0,-.03],.011,0x533020);
+  rod([-.045,0,-.03],[-.045,0,.03],.011,0x533020);
+  rod([-.045,0,.03],[-.01,0,.05],.011,0x533020);
+  return finish('Grooming brush');
+}

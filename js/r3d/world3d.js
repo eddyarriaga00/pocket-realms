@@ -1,3 +1,4 @@
+import {railAction} from './rail-action.js';
 import {stableYard,makeBucket,springPail,recipeTin} from './handcraft.js';
 import {solarTime} from '../eclipse/calendar.js';
 import {gullRock} from './gull-rock.js';
@@ -2994,7 +2995,7 @@ export async function createR3D(G) {
     kumo.tick(null,dt,t,kumo.speed,{low:c.eliasMounted?0:.45+.25*Math.sin(t*.6)});
     horseGrade(kumo,x,y,kumo.yaw,dt);
   }
-  let mare=null,mareHead=0,rinsePail,tin;
+  let railPerformance, mare=null,mareHead=0,rinsePail,tin;
   function springAction(shot){
     const recipe=shot?.action==='recipe';
     if(recipe&&!tin){
@@ -3038,7 +3039,7 @@ export async function createR3D(G) {
   }
   function mareTick(m,dt,t){
     if(!m||G.indoor||G.P.riding){if(mare)mare.root.visible=false;return}
-    if(!mare){mare=horse();mare.root.scale.setScalar(.52);scene.add(mare.root);mare.yaw=Math.atan2(G.P.x/TS-m.x,G.P.y/TS-m.y)}
+    if(!mare){mare=horse();mare.head.name="Kasumi muzzle";mare.root.scale.setScalar(.52);scene.add(mare.root);mare.yaw=Math.atan2(G.P.x/TS-m.x,G.P.y/TS-m.y)}
     const x=m.x,z=m.y,d=Math.hypot(G.P.x/TS-x,G.P.y/TS-z),want=d<4?Math.atan2(G.P.x/TS-x,G.P.y/TS-z)+.9:mare.yaw;
     mare.yaw+=Math.atan2(Math.sin(want-mare.yaw),Math.cos(want-mare.yaw))*Math.min(1,dt*.8);
     mareHead+=((d<3.5?0:.55+.45*Math.sin(t*.35))-mareHead)*Math.min(1,dt*2);
@@ -5127,7 +5128,10 @@ export async function createR3D(G) {
       tickWalkers(dt); tickTraffic(dt);
     } else sigPrev=null;
     tickSignals(cityTime);
-    people(dt, t); springAction(storyCamera); groundPeople(woodland); creatures(dt, t);
+    people(dt, t); springAction(storyCamera);
+    if(!railPerformance&&storyCamera?.rail)railPerformance=railAction(scene);
+    railPerformance?.(storyCamera,mare,chars.get(P)?.ch,G.gentle);
+    groundPeople(woodland); creatures(dt, t);
     // Keep the current sign sweep and TV image when motion is reduced.
     if (!G.gentle) CTIME.value += weatherDt;
     tickGlow(nightK, t);

@@ -776,7 +776,7 @@ export function horse(pal = {}) {
   legJ(-0.22, 0.62, 1), legJ(0.22, 0.62, 1), legJ(-0.21, -0.66, 0, 1), legJ(0.21, -0.66, 0);
   const root = grp(spine, ...legs);
   let ph = 0, gait = 0, earT = 0, earSide = 0, attention = 0;
-  return { root, mats: k.mats, spine, neck, head, legs, tail, tick(e, dt, t, sp, o = {}) {
+  return { root, mats: k.mats, spine, neck, head, ears, legs, tail, tick(e, dt, t, sp, o = {}) {
     /* sp is ground speed in tiles a second. Gaits: walk (four beats), trot (diagonal pairs), gallop (hind pair, fore pair,
        a moment of suspension). The phase runs on, so changing gait never jumps a leg. */
     const v = Math.max(0, sp || 0), want = horseGait(v);
