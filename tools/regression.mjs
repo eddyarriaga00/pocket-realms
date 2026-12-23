@@ -3,7 +3,7 @@ import {spawnSync} from 'node:child_process';
 const suites = [
   'runtime','hold-input','checkpoint','calendar','atlas-weather','cellar','chapter-placement','childhood',
   'coast','college','director','door-clearance','exam','first-night','footprints','frame-budget',
-  'map-index','maw','monorail','navigation-social','parkour','pounces','resource-timers',
+  'map-index','outland-routes','maw','monorail','navigation-social','parkour','pounces','resource-timers',
   'ridge','seasons','settlement','settlements','skate-physics','visits','world-startup','years'
 ];
 const failed = [];

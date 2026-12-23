@@ -1,3 +1,4 @@
+import {frontier,outposts,outlandHit,outlandClutter} from './eclipse/outlands.js';
 import {groundPace,stanceGain,horseGait} from './locomotion.js';
 import {movingShot,springShot,railShot} from './eclipse/director.js';
 import {waitingMare} from './eclipse/settlement.js';
@@ -507,10 +508,11 @@ const bots = BOTS.map(([name, look], i) => {
 function nearObjects(x, y, rad, fn) {
   const i0 = Math.max(0, Math.floor((x - rad) / T)), i1 = Math.min(N - 1, Math.floor((x + rad) / T));
   const j0 = Math.max(0, Math.floor((y - rad) / T)), j1 = Math.min(N - 1, Math.floor((y + rad) / T));
+  const wild=FLOOR===1&&i1>=370&&inClearing(P.stats.lostForest);
   const clearing=FLOOR===1&&forestQuery(i0,i1,j0,j1)&&inClearing(P.stats.lostForest);
   const ward=FLOOR===1&&i1>=409&&i0<=424&&inWard(P.stats.lostForest);
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) for (const o of world.grid[j * N + i]) {
-    if(!(ward&&wardClutter(o))&&!(clearing&&clearingClutter(o)))fn(o);
+    if(!(wild&&outlandClutter(o))&&!(ward&&wardClutter(o))&&!(clearing&&clearingClutter(o)))fn(o);
   }
 }
 let swimPass = false; const SWIM_FLOORS = new Set([1, 3]); // the hero (and only the hero) may swim on these floors
@@ -530,6 +532,7 @@ let pMove = false; function bodyAt(x, y, r) {
 }
 let siteHit, siteWorld;
 function blocked(x, y, r, hop) {
+  if(FLOOR===1&&inClearing(P.stats?.lostForest)&&outlandHit(x/T,y/T,r/T))return true;
   if(FLOOR===1&&P.stats?.lostForest?.campaign&&rockHit(x/T,y/T,r/T))return true;
   if(FLOOR===1&&P.stats?.lostForest?.campaign&&!P.stats.lostForest.done&&P.stats.lostForest.step<9&&
      P.stats.lostForest.step!==3&&P.stats.lostForest.step!==7&&
@@ -8101,7 +8104,7 @@ function playerMark(x, X, Y, k) { // you: the camera's view as a soft cone, an a
 /* the minimap: the painted map around you, north up, with your route and the nearest marks */
 function drawMini() {
   const D = Math.min(2, devicePixelRatio || 1), W = Math.round((miniWidth || mini.clientWidth) * D) || 172; if (mini.width !== W) { mini.width = mini.height = W; }
-  if(!ROOM.inside&&onForestPath()&&inForestChapter()&&onStorySheet())return storyMini(mx,W,P,forestGoal(),playerMark);
+  if(!ROOM.inside&&onForestPath()&&inForestChapter()&&onStorySheet())return storyMini(mx,W,P,forestGoal(),playerMark,inClearing(P.stats.lostForest)&&outlandPin);
   if(ROOM.inside || HOME.inside){
     const view=ROOM.inside?ROOM.view():HOME.view();
     drawInterior(mx,W,P,T,view,HOME.inside,storageLoot,playerMark);
@@ -8135,6 +8138,11 @@ function drawMini() {
   ).sort((a,b) => b[4]-a[4]), took = [];
   for (const p of pins) { let [X, Y] = toC(p[1], p[2]); const dx = X - W / 2, dy = Y - W / 2, dd = Math.hypot(dx, dy), R = W / 2 - 9 * D; const edge = dd > R; if (edge) { if (p[4] < 3) continue; X = W / 2 + dx / dd * R; Y = W / 2 + dy / dd * R; }
     const s = Math.round((p[4] >= 3 ? 17 : 13) * D); if (p[0] !== 'mark' && took.some(q => Math.hypot(q[0] - X, q[1] - Y) < 10 * D)) continue; took.push([X, Y]); const im = mapIcon(p[0], s, p[5] || '#fff'); x.globalAlpha = edge ? 0.85 : 1; x.drawImage(im, X - s / 2, Y - s / 2); }
+  if(outlandPin&&FLOOR===1&&inClearing(P.stats.lostForest)){
+    const dx=outlandPin.x-cx,dy=outlandPin.z-cy,k=W/Math.max(40,Math.hypot(dx,dy)*2.45);
+    x.globalAlpha=1;x.beginPath();x.arc(W/2+dx*k,W/2+dy*k,4*D,0,7);
+    x.fillStyle='#79fff6';x.fill();x.strokeStyle='#101521';x.stroke();
+  }
   x.globalAlpha = 1; playerMark(x, W / 2, W / 2, D * 0.8);
   x.restore(); x.lineWidth = 1.5 * D; x.strokeStyle = 'rgba(255,255,255,.22)'; x.beginPath(); x.arc(W / 2, W / 2, W / 2 - D, 0, 7); x.stroke(); // the ring and the north tick are drawn in CSS round the canvas
 }
@@ -8166,6 +8174,12 @@ function toggleMap(open) {
     if(survey&&!onStorySheet()){openRegion($('#survey'));sfx('ui');return}
     if(survey){
       openSurvey($('#survey'),P,forestGoal(),blocked,()=>{toggleMap(false);backToPhone()},()=>openJournal('story'));
+      if(inClearing(P.stats.lostForest)){
+        const region=document.createElement('button');
+        region.textContent='Region';
+        region.onclick=()=>openRegion($('#survey'));
+        $('#survey footer button').after(region);
+      }
       sfx('ui');return;
     }
     MAP.pins=null; MAP.vis=null;
@@ -8486,7 +8500,7 @@ function chapterShelter(){
 function keepToForest(){
   // Constrain the player after movement so dash, vault and knockback respect the same ward.
   const city=inWard(P.stats.lostForest);
-  const [l,t,r,b]=city?wardBounds:CHILD_BOUNDS; /* the whole eastern forest, shore to shore, is open at every age */
+  const [l,t,r,b]=city?wardBounds:CH.hunter?CHILD_BOUNDS:frontier;
   const f=P.stats.lostForest;
   const gateOpen=city&&f.publicExam&&f.step===19&&f.seen.cart&&!f.seen.escort;
   const y=clamp(P.y,t*T,(city&&!gateOpen?208:b)*T);
@@ -8543,26 +8557,72 @@ function onStorySheet(){const [l,t,r,b]=inWard(P.stats.lostForest)?wardBounds:fo
 /* tools/studio.cjs stages stills for the story cards: {hour, cam, cast:[[name,x,y,opts]]}. Never set in play. */
 let STUDIO=null;
 /* The region chart: the whole eastern forest from the painted world map, with the places the story has named. */
-const REGION=[346,127,152,190], REGION_SITES=[['Cottage',440.5,202],['Red banners',440.5,216.5],['Logging road',440.5,238],['South meadow',437,250],['Forest edge',445,296],['Eastern shore',470.5,209.5],['Arlen ward',416.5,200],['Aetheris College',416.5,188],['North woods',452,150],['Crane Orchard',430,167],['Amber Narrows',403,264],['Wayfarers’ road',386,225]];
+const REGION=[282,96,216,270], REGION_SITES=[
+  ['Cottage',440.5,202],['Banners',440.5,216.5],['Logging road',440.5,238],
+  ['Meadow',437,250],['Forest edge',445,296],['Shore',470.5,209.5],
+  ['Arlen ward',416.5,200],['Aetheris',416.5,188],['Amber Narrows',403,264],
+  ['North woods',452,150],['Crane Orchard',430,167],['Wayfarers’ road',386,225]
+];
+let outlandPin=null;
 function openRegion(root){
   const [x0,y0,w,h]=REGION,g=forestGoal(),k=720/w;
   root.innerHTML='<header><div><small>REGION CHART</small><h2>The Eastern Forest</h2></div><button type="button" aria-label="Close map">✕</button></header><div class="surveyField"><canvas width="720" height="900" aria-label="North is up. The dotted line marks how far the forest lets you walk."></canvas><b aria-hidden="true">N<br>↑</b></div><aside><span>● You</span><span>◆ Goal</span><span>┄ Forest</span></aside><section><small></small><h3></h3><p></p></section><footer><button type="button">Close</button></footer>';
   const c=root.querySelector('canvas').getContext('2d'),base=mapBase(x0+w/2,y0+h/2,w/2+2,h/2+2),s=base.width/N;
   const X=x=>(x-x0)*k,Y=y=>(y-y0)*k;
   c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';c.drawImage(base,x0*s,y0*s,w*s,h*s,0,0,720,900);
-  c.fillStyle='#0a1424a8';c.beginPath();c.rect(0,0,720,900);const [l,t,r,b]=CHILD_BOUNDS;c.rect(X(l),Y(t),X(r)-X(l),Y(b)-Y(t));c.fill('evenodd');
+  c.fillStyle='#0a1424a8';c.beginPath();c.rect(0,0,720,900);const [l,t,r,b]=frontier;c.rect(X(l),Y(t),X(r)-X(l),Y(b)-Y(t));c.fill('evenodd');
   c.setLineDash([8,8]);c.strokeStyle='#8de7e4';c.lineWidth=2.5;c.strokeRect(X(l),Y(t),X(r)-X(l),Y(b)-Y(t));c.setLineDash([]);
-  c.font='600 21px Georgia,serif';c.textAlign='center';c.lineJoin='round';
+  c.font='600 18px Georgia,serif';c.textAlign='center';c.lineJoin='round';
+  const canvas=root.querySelector('canvas');
+  const select=site=>{
+    outlandPin=outlandPin===site?null:site;
+    root.querySelector('section small').textContent=(site.ruin?'RUINS':'VILLAGE')+' · '+mapMetres(Math.hypot(P.x/T-site.x,P.y/T-site.z))+' m';
+    root.querySelector('h3').textContent=site.name+(outlandPin?' · Pinned':' · Unpinned');
+    root.querySelector('p').textContent=site.detail;
+    directory();
+  };
+  canvas.onclick=e=>{
+    const rect=canvas.getBoundingClientRect();
+    const x=(e.clientX-rect.left)*720/rect.width,y=(e.clientY-rect.top)*900/rect.height;
+    const hit=x<238?outposts[Math.floor((y-74)/130)]:outposts.find(s=>Math.hypot(X(s.x)-x,Y(s.z)-y)<39);
+    if(hit)select(hit);
+  };
+  function directory(){
+    c.save();
+    c.fillStyle='#101523';c.fillRect(0,0,238,900);
+    c.fillStyle='#f4d4b0';c.font='600 23px Georgia';c.fillText('DISTANT ROADS',119,49);
+    outposts.forEach((site,i)=>{
+      const y=74+i*130,tint=site.ruin?'#ffb79a':'#8af3de';
+      c.fillStyle=outlandPin===site?'#39475a':'#1d2536';c.fillRect(8,y,222,119);
+      c.fillStyle=tint;c.font='600 21px Georgia';
+      c.fillText((i+1)+' · '+(site.ruin?'RUINS':'VILLAGE'),119,y+29);
+      c.fillStyle='#fff6e7';c.font='600 28px Georgia';
+      c.fillText(site.name,119,y+65,208);
+      c.font='22px Georgia';
+      c.fillText((outlandPin===site?'Pinned · ':'')+mapMetres(Math.hypot(P.x/T-site.x,P.y/T-site.z))+' m',119,y+99);
+    });
+    c.restore();
+  }
+  directory();
+  for(const [i,site] of outposts.entries()){
+    const x=X(site.x),y=Y(site.z);
+    c.fillStyle=site.ruin?'#ffb79a':'#8af3de';c.strokeStyle='#101521';c.lineWidth=4;
+    c.beginPath();c.arc(x,y,16,0,Math.PI*2);c.fill();c.stroke();
+    c.fillStyle='#101521';c.font='bold 24px Georgia';c.fillText(i+1,x,y+8);
+  }
+  c.font='600 19px Georgia';
   for(const [name,x,y] of REGION_SITES){
     c.fillStyle='#fbd8ee';c.strokeStyle='#0b1622';c.lineWidth=2;c.beginPath();c.arc(X(x),Y(y),6,0,7);c.fill();c.stroke();
-    c.lineWidth=5;c.strokeText(name,X(x),Y(y)-13);c.fillText(name,X(x),Y(y)-13);
+    const labelY=Y(y)-(name==='Wayfarers’ road'?27:15);
+    const labelX=X(x)+(name==='Arlen ward'?-18:name==='Cottage'?15:0);
+    c.lineWidth=5;c.strokeText(name,labelX,labelY);c.fillText(name,labelX,labelY);
   }
   if(g){const u=clamp(X(g.x/T),16,704),v=clamp(Y(g.y/T),16,884);c.fillStyle='#ff6ad5';c.strokeStyle='#fff';c.lineWidth=3;c.beginPath();c.moveTo(u,v-15);c.lineTo(u+12,v);c.lineTo(u,v+15);c.lineTo(u-12,v);c.closePath();c.fill();c.stroke()}
   playerMark(c,clamp(X(P.x/T),14,706),clamp(Y(P.y/T),14,886),2.2);
   const o=objective(P.stats.lostForest)||{};
   root.querySelector('section small').textContent=g?mapMetres(dist(P,g)/T)+' m to the goal':'No goal set';
   root.querySelector('h3').textContent=o.title||'The Eastern Forest';
-  root.querySelector('p').textContent=o.hint||'The forest runs from the north woods to the southern edge, and east to the sea. Arlen lies a day’s walk west.';
+  root.querySelector('p').textContent='Tap a name or number to pin it on your compass. Tap again to clear.';
   const shut=()=>{toggleMap(false);backToPhone()};
   root.querySelector('header button').onclick=shut;root.querySelector('footer button').onclick=shut;
 }

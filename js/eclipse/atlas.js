@@ -161,7 +161,7 @@ function trace(c,s,f,dx=0,dy=0){
  for(const [x,z] of fieldPaths[leg])dots(c,s.X(x),s.Y(z),3,'#fff1bf');
  c.restore();
 }
-export function storyMini(c,w,p,target,mark){
+export function storyMini(c,w,p,target,mark,travel){
  const f=p.stats.lostForest,s=survey(inWard(f),f.rescue==='bridge',onPractical(f)),chosen=active(f);
  const x=s.X(p.x/16),y=s.Y(p.y/16),k=w/260;
  c.save();c.clearRect(0,0,w,w);c.beginPath();c.arc(w/2,w/2,w/2,0,7);c.clip();
@@ -173,6 +173,7 @@ export function storyMini(c,w,p,target,mark){
    dots(c,dx/q,dy/q,16,color);
  }
  if(target)beacon(target.x/16,target.y/16,'#ff6ad5');
+ if(travel)beacon(travel.x,travel.z,'#79fff6');
  if(chosen)beacon(chosen.x,chosen.z,'#79fff6');
  mark(c,0,0,2.35);c.restore();
 }

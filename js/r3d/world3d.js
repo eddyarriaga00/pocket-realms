@@ -1,3 +1,5 @@
+import {streamOutlands} from './outlands.js';
+import {outposts,outlandClutter} from '../eclipse/outlands.js';
 import {fieldLeg} from '../eclipse/first-class.js';
 import {collegeActions} from './college-action.js';
 import {railAction} from './rail-action.js';
@@ -293,6 +295,7 @@ export async function createR3D(G) {
     // Keep the old town grade outside the chapter. Across the ward the
     // hall, clinic, well and cobbles must meet the same ground plane.
     if(FL===1 && G.eclipseTerrain){
+      for(const site of outposts)flats.push([site.x,site.z,site.ruin?3:9,site.ruin?5:11,1]);
       flats.push([416.5,199,11.5,15,1],[440.5,224,3.8,7,1]);
     }
     // Preserve the order of overlapping plateaus. Most rows meet only one or two.
@@ -2343,7 +2346,7 @@ export async function createR3D(G) {
       if (chunks && !chunks.flag(i,j)) { i += CH - 1 - i % CH; continue; }
       const cell = world.grid[j * N + i]; if (!cell.length || (i - pcx) ** 2 + (j - pcz) ** 2 > FAR * FAR) continue; // only squares the camera can see
       for (const o of cell) {
-        if (o.gone||(wardStreet&&wardClutter(o))||(forestRoad&&clearingClutter(o))) continue; let key, tree = false, s = 1;
+        if (o.gone||(wardStreet&&wardClutter(o))||(forestRoad&&(clearingClutter(o)||outlandClutter(o)))) continue; let key, tree = false, s = 1;
         if (o.type === 'tree') { if (o.down) key = 'stump'; else { tree = true; key = o.charred ? 'charred' : o.kind === 'willow' ? 'willow' : o.kind === 'maple' || o.kind === 'blossom' || o.kind === 'birch' ? o.kind + (o.v % 2) : o.oak ? 'oak' + (o.v % 2) : (o.snowy ? 'pineS' : 'pine') + (o.v % 2);
           /* one pine in twelve stands dead: bare trunks thicken a forest without closing its roof */
           if (FL === 1 && !o.oak && !o.kind && !o.charred && !o.snowy && (h2(o.y + 31, o.x + 7) < .085)) key = 'charred'; } }
@@ -4445,6 +4448,7 @@ export async function createR3D(G) {
   }
   // G.child builds a snapshot including the jar, goal and cast. Share it
   // between the camera, light and actor passes for this frame.
+  const drawOutlands=streamOutlands(scene,(x,z)=>gy(x*TS,z*TS));
   let frameChild=null;
   function render() {
     if(compiling){
@@ -5095,6 +5099,7 @@ export async function createR3D(G) {
     const speaker = !show && G.cine;
     const clearLens = G.started && !speaker && !cu && !G.indoor;
     const lensX = camera.position.x, lensZ = camera.position.z;
+    drawOutlands(FL===1&&!G.indoor&&inClearing(chapter),P.x/TS,P.y/TS,camera.position);
     const rayX = P.x / TS - lensX, rayZ = P.y / TS - lensZ;
     const rayLen2 = rayX * rayX + rayZ * rayZ || 1;
     if(keepersDraw)keepersDraw(G,dt);
