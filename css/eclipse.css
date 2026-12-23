@@ -1081,3 +1081,15 @@ body.eclipseRoam #clock{background:transparent;color:var(--bone);font:500 12px v
 .bookRecipe .pix{width:30px;height:30px}
 .bookMethod{padding:10px;border:1px solid #76634e;border-top:0}
 .bookMethod p{margin:3px 0 8px}.bookMats,.bookActions{margin-top:10px}
+
+/* Duo can retain the folded viewport height after opening. Let the fixed
+   menus follow the window and continue their gradient colour under iOS. */
+body.r3d #start.on:is([data-page=creator], [data-page=saves]) {
+  inset: 0;
+  height: auto;
+  height: 100dvh;
+}
+html:has(#start.on:is([data-page=creator], [data-page=saves])),
+body:has(#start.on:is([data-page=creator], [data-page=saves])) {
+  background-color: #08070c;
+}
