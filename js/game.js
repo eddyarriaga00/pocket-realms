@@ -6516,12 +6516,12 @@ function draw() {
   const ua = useAction();
   if (ua.k === 'Ring') { const [x, y] = toS(ua.bell.x, ua.bell.y, 26); label(x, y, 'Ring the bell (Use)', '#7be08f', 10); }
   for (const t of texts) { const [x, y] = toS(t.x, t.y + 14, 14); ux.globalAlpha = Math.min(1, t.life * 2); label(x, y, t.text, t.col, (t.big ? (t.text[0] === 'C' ? 17 : 14) : 11) * (1 + t.pop * 3)); ux.globalAlpha = 1; }
-  // quest marker: a bobbing arrow over the target, or an arrow at the screen edge pointing to it
+  // Draw the overlay only for destinations explicitly pinned on the map.
   // Indoor scenes are stored offshore. Never pick a nearest world
   // target from there. Refresh it at the actual door before routing.
   if (!ROOM.inside && !HOME.inside && (qtT -= 1 / 60) <= 0) { qtT = 0.5; qtCache = questTarget(); }
-  const pin = inForestChapter()?null:markOf(), qt = pin ? { x:pin.x*T, y:pin.y*T } : SET.guidance && !RACE.on && qtCache;
-  const arrowColor = pin ? '#52ffea' : '#ff6ad5';
+  const pin = inForestChapter()?null:markOf(), qt = pin && { x:pin.x*T, y:pin.y*T };
+  const arrowColor = '#52ffea';
   if (qt && started && !G3.inspect && !G3.indoor && !P.dead && !(qt.down || qt.gone || qt.dead)) {
     const [x, y, depth] = toS(qt.x, qt.y, qt.type === 'tree' ? 32 : qt.type === 'bell' ? 30 : 16);
     const W = ui.width, H = ui.height, m = 44 * DPR;
