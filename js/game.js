@@ -729,8 +729,8 @@ addEventListener('keydown', e => {
   if (e.code === 'Escape') { const jo = $('#journal').classList.contains('open'); closeJournal(); if (jo) backToPhone(); toggleBag(false); toggleMap(false); closeSocial(); closeTalk(); closeJobs(); }
   if (e.code === 'Enter' && started && !onForestPath()) { openChat(); e.preventDefault(); }
   if (e.code === 'KeyH') quaff();
-  if (e.code === 'KeyG' && started) { const o = WS().own; equip(o[(o.indexOf(wepId()) + 1) % o.length], true); sfx('ui'); }
-  if (e.code === 'KeyZ' && started) equip('fist', true);
+  if (e.code === 'KeyG' && started && !sceneHandsBusy()) { const o = WS().own; equip(o[(o.indexOf(wepId()) + 1) % o.length], true); sfx('ui'); }
+  if (e.code === 'KeyZ' && started && !sceneHandsBusy()) equip('fist', true);
   if ((e.code === 'ControlLeft' || e.code === 'ControlRight') && started && !paused) stanceDown();
   if (e.code === 'KeyY' && started) reload();
   if (e.code === 'KeyV' && started) SIGHT.held = true;
@@ -891,7 +891,7 @@ addEventListener('touchend', endTouch,{passive:false}); addEventListener('touchc
 const tap = (id, fn) => { const b = $(id), up = () => b.classList.remove('down'); b.addEventListener('touchstart', e => { e.preventDefault(); unlock(); b.classList.add('down'); fn(); }, { passive: false }); b.addEventListener('touchend', up); b.addEventListener('touchcancel', up); b.addEventListener('mousedown', e => { e.preventDefault(); unlock(); fn(); }); };
 for (const [id, ic] of [['#bAtk', 'atk'], ['#bDash', 'dash'], ['#bJump', 'jump'], ['#bSprint', 'sprint'], ['#bStorm', 'burst']]) $(id).insertAdjacentHTML('beforeend', svgI(ic, ic === 'atk' ? 'a' : ''));
 $('#bAtk').insertAdjacentHTML('beforeend', svgI('plus', 'b')); $('#bPhone .pic').innerHTML = svgI('pause'); $('#bBeast').innerHTML = svgI('book'); $('#bMed').innerHTML = svgI('moon'); $('#phShot').innerHTML = '<i></i>';
-{ const hb = $('#hbW'), pick = e => { const w = e.target.closest('[data-wep]'); if (!w) return; e.preventDefault(); e.stopPropagation(); unlock(); if (w.classList.contains('cur') && WEP[w.dataset.wep].gun && P.reloadT <= 0 && e.type !== 'click' && (performance.now() - (w._t || 0)) < 300) { reload(); return; } w._t = performance.now(); equip(w.dataset.wep); };
+{ const hb = $('#hbW'), pick = e => { const w = e.target.closest('[data-wep]'); if (!w) return; e.preventDefault(); e.stopPropagation(); if(sceneHandsBusy())return; unlock(); if (w.classList.contains('cur') && WEP[w.dataset.wep].gun && P.reloadT <= 0 && e.type !== 'click' && (performance.now() - (w._t || 0)) < 300) { reload(); return; } w._t = performance.now(); equip(w.dataset.wep); };
   let swipe;
   hb.addEventListener('touchstart',e=>{
     if(hb.scrollWidth<=hb.clientWidth){pick(e);return;}
@@ -1327,6 +1327,12 @@ const wepName = id => {
 };
 function beforeSword(){
   return onForestPath() && P.stats.lostForest.step<3;
+}
+// Leave WS().cur intact across chained scenes, saves and skipped pages.
+function sceneHandsBusy(){
+  return !!(talkNpc || cine || CUTS?.on || BOND?.focus || CV?.isOpen() || keeperOpen ||
+    document.getElementById('forestScene')?.open || document.getElementById('archiveRun')?.open ||
+    document.getElementById('childGame'));
 }
 function equip(id, quiet = false) {
   if(id!=='fist'&&id!=='bow'&&beforeSword())return;
@@ -9491,6 +9497,7 @@ const G3 = {
   get openingStage(){return started ? null : openingStage},
   /* the director: a framing for the current story moment, blended in by the renderer */
   get studio(){return STUDIO},
+  get sceneHandsBusy(){return started && sceneHandsBusy()},
   get storyCam(){
     const visit=this.visitPanel;
     if(visit&&!this.watchman&&!STUDIO&&!globalThis.__camOverride){

@@ -2748,6 +2748,8 @@ export async function createR3D(G) {
     if(!gazeAt&&!hero&&c.sp<.35&&!st.still&&!st.chore&&!st.down&&!G.cut&&!G.cine&&G.P&&!G.P.dead&&!G.P.car){const hx=G.P.x/TS,hz=G.P.y/TS,away=Math.hypot(hx-x/TS,hz-y/TS);if(away>.5&&away<4.2)gazeAt=lookPoint.set(hx,gy(G.P.x,G.P.y)+1.5*PS+(G.P.jz||0)*PS,hz)}
     /* a landed blow holds every pose for the same beat the fight itself pauses */
     if(hero&&e.pk?.rock)c.ch.airClock=e.pk.u*14*Math.PI/3.4-dt;
+    // Pose the hands with the current weapon even on the first frame of a cut.
+    if(st.weapon)c.ch.setWep?.(st.weapon,st.weaponStep);
     animate(c.ch, G.hitStop > 0 ? dt * .12 : dt, { look:gazeAt, back:c.back, twist:c.twist, aerial:st.aerial, stance:st.stance, swim:!!st.swim, down:st.down?c.fall:0, keepsake:hero&&e.stats.lostForest?.seen?.farewell==='wrist', chore:st.crawl?null:st.chore||(st.rainshade?rainPose:null), /* on hands and knees the hands are on the ground, not on the jar */ seated:st.seated, splint:st.splint, skating:st.skating, gentle:G.gentle, listening:st.listening, air:st.air, dash:st.dash, grip:st.grip, jumpPhase:st.jumpPhase, speed: st.jog ? st.jog : st.still ? 0 : c.sp / PS * 0.8 / Math.max(.6, height), crouch: st.crouch, crawl: st.crawl, pick: st.pick, pickAt: st.pickAt, talk: st.talk, dance: st.dance, cast: st.cast, aim: c.ch.aimNow, recoil: c.ch.recoil });
     /* Footing. On a slope each foot finds its own ground: the hips settle to the lower foot and the knee of the
        higher one bends, so nobody floats over a dip or sinks a boot into a bank. Near people only. */
@@ -3313,6 +3315,11 @@ export async function createR3D(G) {
     const equipped=G.gear||{};
     const opening=P.stats.lostForest;
     const atBell=opening?.step===1&&opening.line!=null&&!opening.interlude;
+    const busy=G.sceneHandsBusy;
+    const wep=busy?'fist':P.wep||'blade';
+    const gun={pistol:1,smg:2,shotgun:2,rifle:2}[wep]||0;
+    const stow=P.workout||rideBoard||G.swim||P.dead||(P.car&&!gun)||(P.pk&&P.pk.mode!=='roof')||
+      (P.riding&&!(P.stats.mounts||[]).includes('horse'))||P.sit||G.fishing;
     const firstToll=atBell&&opening.line===2;
     /* the helm sits back on the seat, not on the bow */
     const cartOn=!!(P.car&&P.car.cart&&drv), seat=bikeOn&&drv&&(P.car.boat||cartOn)?(drv.m.userData.seat||0)*TS:0, helm=seat?drv.m.rotation.y:0;
@@ -3320,6 +3327,7 @@ export async function createR3D(G) {
     const me = person(P, pl, heroX+Math.sin(helm)*seat, heroY+Math.cos(helm)*seat, Mo&&mu<.95?rideYaw-Math.PI/2*Math.min(1,Math.max(0,(.92-mu)/.24)):vault?Math.PI:G.started ? (facing && !P.car ? Math.atan2(facing.x - F.x, facing.y - F.y) : rideBoard ? Math.PI + .72 - rideBoard.head + (rideBoard.trick && rideBoard.trick.k === 'spin' ? rideBoard.trick.u * Math.PI * 3 : 0) : Math.PI / 2 - P.angle) : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, {
       look:frameChild?.jar?.t>=0?(frameChild.jar.t>2.7&&frameChild.jar.t<(frameChild.jar.dur||9)-.5&&api._jar?heroLook.set(P.x/TS+(api._jar.position.x-P.x/TS)*5,api._jar.position.y+.05,P.y/TS+(api._jar.position.z-P.y/TS)*5):null):facing&&!P.car&&!G.cine?heroLook.set(facing.x/TS,gy(facing.x,facing.y)+1.5*PS,facing.y/TS):!P.car&&!P.moving&&!G.cine&&!G.cut?passerby(F.x/TS,F.y/TS):null,
       aerial:P.dead?null:over12>.12?'climb':Mo&&mu>.14&&mu<=.72?'mount':(P.riding&&mu>.72)||(P.pk&&P.pk.mode==='fly'&&!P.pk.heli&&!P.pk.plane)?'ride':P.pk?.rock&&P.pk.top?null:P.pk?({glide:'hang',zip:'hang',plunge:'dive',climb:'climb'})[P.pk.mode]||null:null,
+      weapon:stow?'fist':wep,weaponStep:atBell?0:opening?.step,
       listening:listening||!!speaker, skating:rideBoard, rainshade:equipped.umbrella, dash:P.dashT>0&&!P.car&&!P.riding&&!rideBoard, grip:!!(P.car&&(P.car.bike||P.car.cart||P.car.boat&&!P.car.skiff)), seated:cartOn||!!P.sit,
       chore:frameChild?.asElias&&!frameChild.noBaby?{work:'cradle',beat:t}:frameChild?.jar?{work:'jar',beat:t}:firstToll?tollPose:practice?{work:'pullLine',beat:practice.pullAt==null?-1:practice.time-practice.pullAt}:carryPeel?{work:'carryPeel',beat:t}:null,
       air: !!vault || P.jT>0 && !P.dead && !P.car && !P.riding && !P.pk && !rideBoard && !G.onBus,
@@ -3511,8 +3519,7 @@ export async function createR3D(G) {
       const tip=barEnd.copy(grip).addScaledVector(cast,.62).add(barPole.set(0,.62+lift*2,0));
       (tackle??=makeTackle(scene)).draw(tip.x,tip.y,tip.z,f.x/TS,WL+.075,f.y/TS,f,grip);
     } else tackle?.hide();
-    const wep = P.wep || 'blade', gun = { pistol: 1, smg: 2, shotgun: 2, rifle: 2 }[wep] || 0; if (me.ch.setWep) me.ch.setWep(P.workout || rideBoard || G.swim || P.dead || (P.car && !gun) || (P.pk && P.pk.mode !== 'roof') || (P.riding && !(P.stats.mounts || []).includes('horse')) || P.sit || G.fishing ? 'fist' : wep, atBell?0:opening?.step);
-    if (P.atkT > me.atk + 0.05) { if (wep === 'fist') punch(me.ch, P.combo | 0); else swing(me.ch, wep === 'bat' ? 0.36 : 0.3, P.combo % 2 ? 1 : -1, P.combo | 0); } me.atk = P.atkT;
+    if (!busy && P.atkT > me.atk + 0.05) { if (wep === 'fist') punch(me.ch, P.combo | 0); else swing(me.ch, wep === 'bat' ? 0.36 : 0.3, P.combo % 2 ? 1 : -1, P.combo | 0); } me.atk = P.atkT;
     if (P.hurtFlash > (me.hurt || 0) + 0.05 && !P.dead) flinch(me.ch); me.hurt = P.hurtFlash;
     { const wk = P.workout; if (wk && wk.k === 'bag' && wk.hit !== me.bagHit) { me.bagHit = wk.hit; punch(me.ch, wk.hit | 0); } else if (!wk) me.bagHit = 0; } // the heavy bag: a jab on every hit
     me.ch.aimNow = gun && P.aimT > 0 && !P.car ? gun : 0; me.ch.recoil = P.shotT > 0;
