@@ -23,6 +23,7 @@ const assert=require('node:assert/strict');
        change(id){
          this.currentUser=id?{
            displayName:'Test <player>',uid:'test',providerData:[{providerId:id}],
+           async updateProfile(changes){Object.assign(this,changes)},
            linkWithPopup(provider){this.providerData.push({providerId:provider.providerId});}
          }:null;
          if(id)sessionStorage.setItem('testUser',id);
@@ -89,6 +90,12 @@ const assert=require('node:assert/strict');
  await p.reload();await p.waitForSelector('#start.ready');
  await waitSigned();
  await p.tap('#pocketLogin');
+ await p.fill('.travelerProfile input','Ash');
+ await p.selectOption('.travelerProfile select','4');
+ await p.tap('.travelerProfile button');
+ await p.waitForFunction(()=>document.querySelector('.travelerProfile output').textContent==='Profile saved.');
+ assert.match(await p.textContent('#pocketAccount [role=status]'),/Ash/);
+ assert.match(await p.evaluate(()=>testAuth.currentUser.photoURL),/age-18-5-face.webp$/);
  await p.tap('#pocketAccount .github');
  await p.waitForFunction(()=>document.querySelector('#pocketAccount [role=status]').textContent.includes('Google + GitHub'));
  assert.equal(await p.locator('#pocketAccount player').count(),0);

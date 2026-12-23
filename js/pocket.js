@@ -178,10 +178,24 @@ account.innerHTML=`
   <button class="dismiss" aria-label="Close account" autofocus>×</button>
   <small>✦ &nbsp; POCKET REALMS</small><h2 id="pocketHeading">Your account</h2>
   <div role="status" aria-live="polite"></div>
+  <form class="travelerProfile" hidden>
+    <div class="profileHeading"><img width="54" height="64" alt=""><label>Traveler name<input name="traveler" maxlength="24" required autocomplete="off"></label></div>
+    <label>Portrait<select name="portrait"></select></label>
+    <button type="submit">Save profile</button><output aria-live="polite"></output>
+  </form>
   <div class="googleIdentity" hidden></div><div class="providers"><button class="main"></button><button class="github"></button><button class="logout"></button></div>
-  <p>Sign in to Pocket Realms with Google or GitHub. Your characters and saves stay on this device.</p>
-  <p>Public Chat shows your chosen nickname. Your email stays private.</p>`;
+  <p>Your profile follows your account. Characters and saves stay on this device.</p>
+  <p>Public Chat uses a separate nickname.</p>`;
 document.body.append(account);
+const profile=account.querySelector('.travelerProfile');
+const portraitChoice=profile.elements.portrait;
+const portraitNames=['Rowan','Ember','Frost','Storm','Thorn','Dusk'];
+const portraitUrl=i=>new URL('../icons/eclipse/age-18-'+(i+1)+'-face.webp',import.meta.url).href;
+portraitNames.forEach((name,i)=>portraitChoice.add(new Option(name,String(i))));
+function previewPortrait(){
+  profile.querySelector('img').src=portraitUrl(Number(portraitChoice.value));
+}
+portraitChoice.onchange=previewPortrait;
 account.querySelector('.dismiss').onclick=()=>account.close();
 for(const type of ['keydown','keyup'])window.addEventListener(type,e=>{
   if(account.open)e.stopImmediatePropagation();
@@ -202,7 +216,7 @@ const appleTouch=/iPhone|iPad|iPod/.test(navigator.userAgent)||
   (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const help=document.createElement('details');
 help.className='loginHelp';
-help.innerHTML='<summary>Sign-in stuck or missing initial state?</summary>'+
+help.innerHTML='<summary>Sign-in help</summary>'+
   '<p>Close the failed window. Copy the game link, paste it into a regular Safari or Chrome tab, then start sign-in there. Stay in that browser until the game confirms sign-in.</p>'+
   '<button type="button">Copy game link</button><input hidden readonly aria-label="Game link">'+
   '<p>Keep this game installed. Saves stay in the original browser or app. Do not clear website data.</p>';
@@ -235,6 +249,8 @@ let accountVisit=0, stopVisit;
 export async function openAccount(){
   if(!account.open)account.showModal();
   stopVisit?.();
+  profile.hidden=true;
+  profile.onsubmit=null;
   const visit=++accountVisit;
   const active=()=>account.open && visit===accountVisit;
   const status=account.querySelector('[role=status]');
@@ -266,11 +282,37 @@ export async function openAccount(){
       const methods=[ids.has('google.com')?'Google':'',ids.has('github.com')?'GitHub':''].filter(Boolean);
       status.textContent=signed?'Signed in · '+(user.displayName || user.email || 'Pocket player')+
         (methods.length?' · '+methods.join(' + '):''):'Playing as a guest';
+      profile.hidden=!signed;
+      if(signed){
+        profile.elements.traveler.value=user.displayName||'';
+        portraitChoice.value=String(Math.max(0,portraitNames.findIndex((_,i)=>portraitUrl(i)===user.photoURL)));
+        previewPortrait();
+        const feedback=profile.querySelector('output'),save=profile.querySelector('button');
+        feedback.textContent='';
+        save.disabled=false;
+        profile.onsubmit=async event=>{
+          event.preventDefault();
+          if(!active()||auth.currentUser!==user||save.disabled)return;
+          const name=plain(profile.elements.traveler.value,24);
+          if(!name){feedback.textContent='Enter a traveler name.';return}
+          save.disabled=true;
+          try{
+            await user.updateProfile({displayName:name,photoURL:portraitUrl(Number(portraitChoice.value))});
+            if(active()&&auth.currentUser===user){
+              show(user);
+              feedback.textContent='Profile saved.';
+            }
+          }catch(error){
+            if(active()&&auth.currentUser===user)feedback.textContent=errorText(error);
+          }finally{if(active()&&auth.currentUser===user)save.disabled=false}
+        };
+      }
       help.hidden=signed&&ids.has('google.com')&&ids.has('github.com');
       help.open=false;
       const generation=++identityGeneration;
       identityButton.hidden=true;
       identityButton.replaceChildren();
+      help.querySelector('[data-alternate]')?.remove();
       google.hidden=signed && ids.has('google.com');
       github.hidden=signed && ids.has('github.com');
       logout.hidden=!signed;
@@ -347,7 +389,13 @@ export async function openAccount(){
           });
           identityButton.hidden=false;
           identity.renderButton(identityButton,{theme:'filled_black',size:'large',text:'continue_with',width:Math.min(320,identityButton.clientWidth)});
-          google.textContent='Use alternate Google sign-in';
+          google.hidden=true;
+          const alternate=document.createElement('button');
+          alternate.type='button';
+          alternate.textContent='Use alternate Google sign-in';
+          alternate.onclick=()=>run('Google');
+          help.append(alternate);
+          alternate.dataset.alternate='';
         }).catch(()=>{}); // The Firebase provider button remains available.
       }
       google.onclick=()=>run('Google');

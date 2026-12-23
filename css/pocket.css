@@ -94,3 +94,9 @@ body.contrast :is(#pocketAccount,.pocket.lobby,.pocket details) {background:#020
 #pocketAccount .googleIdentity {margin:12px auto;text-align:center}
 #pocketAccount .googleIdentity[hidden] {display:none}
 #options input:checked {background:#e5b5cb}
+#pocketAccount .travelerProfile:not([hidden]) {display:grid;gap:12px;padding:12px 0 18px;border-top:var(--edge)}
+#pocketAccount .profileHeading {display:flex;align-items:center;gap:12px}
+#pocketAccount .profileHeading img {object-fit:cover;border:var(--edge)}
+#pocketAccount .travelerProfile label {display:grid;gap:4px;flex:1;min-width:0;color:#e3c6b4}
+#pocketAccount .travelerProfile :is(select,input) {width:100%;box-sizing:border-box;min-height:44px;background:#18161a;border:var(--edge);color:#f4ebe0;padding:6px 10px;font:16px Georgia,serif;user-select:text}
+#pocketAccount .travelerProfile output:empty {display:none}
