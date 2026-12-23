@@ -1033,3 +1033,17 @@ body:has(#start.eclipse.on[data-page=landing]) { background-color: #080f15; }
 @media (min-width:600px) and (min-height:540px) and (pointer:coarse) {
   #start.eclipse.on[data-page=landing] #landing > header { zoom: 1; }
 }
+
+/* The unfolded portrait menu stays on one page, including the account row. */
+@media (pointer: coarse) and (orientation: portrait) and (min-width: 580px) and (min-height: 800px) {
+  #start.eclipse.on[data-page=landing]:not(.gated) #landing {
+    overflow: clip;
+    overscroll-behavior: none;
+    touch-action: manipulation;
+    padding-top: max(12px, env(safe-area-inset-top));
+    padding-bottom: max(12px, env(safe-area-inset-bottom), 6dvh);
+  }
+  #start.eclipse.on[data-page=landing]:not(.gated) #landing .vista { min-height: 0; }
+  #start.eclipse.on[data-page=landing]:not(.gated) #landing header { margin-top: 2dvh; }
+  #start.eclipse.on[data-page=landing]:not(.gated) #landing footer { zoom: 1.09; }
+}
