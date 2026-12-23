@@ -670,23 +670,27 @@ const input = { x: 0, y: 0 }, keys = {};
 const BINDS = [['up', 'Move up', 'KeyW'], ['down', 'Move down', 'KeyS'], ['left', 'Move left', 'KeyA'], ['right', 'Move right', 'KeyD'], ['attack', 'Attack', 'Space'], ['dash', 'Dash', 'ShiftLeft'],
   ['use', 'Action / talk', 'KeyE'], ['storm', 'Burst', 'KeyQ'], ['jump', 'Jump', 'KeyX'], ['tonic', 'Red tonic', 'KeyH'], ['ride', 'Ride', 'KeyR'], ['menu', 'Backpack', 'KeyB'], ['map', 'Map', 'KeyM'], ['phone', 'Phone', 'KeyP'], ['recentre', 'Camera behind', 'KeyV']];
 let bindWait = null;
-const keyName = c => c.replace(/^Key|^Digit/, '').replace('ShiftLeft', 'Shift').replace('ShiftRight', 'R-Shift').replace('Arrow', '↑ ').replace('Space', 'Space');
+const arrowNames = {ArrowUp:'↑', ArrowDown:'↓', ArrowLeft:'←', ArrowRight:'→'};
+const keyName = c => arrowNames[c] || c.replace(/^Key|^Digit/, '').replace('ShiftLeft', 'Shift').replace('ShiftRight', 'R-Shift').replace('Space', 'Space');
 function bindMap() { const m = {}; for (const [k, , d] of BINDS) { const c = (SET.binds || {})[k]; if (c && c !== d) m[c] = d; } return m; }
+function editingControl(target) {
+  return target?.isContentEditable || !!target?.closest?.('input, textarea, select');
+}
 for (const type of ['keydown', 'keyup']) addEventListener(type, e => {
-  if (chronicleActive || !e.isTrusted || (e.target && e.target.tagName === 'INPUT')) return;
+  if (chronicleActive || !e.isTrusted || editingControl(e.target)) return;
   if (bindWait && type === 'keydown') { e.preventDefault(); e.stopImmediatePropagation(); if (e.code !== 'Escape') { (SET.binds ||= {})[bindWait] = e.code; saveSet(); sfx('quest'); } bindWait = null; renderBag(); return; }
   const to = bindMap()[e.code]; if (!to) return;
   e.preventDefault(); e.stopImmediatePropagation(); dispatchEvent(new KeyboardEvent(type, { code: to, repeat: e.repeat }));
 }, true);
 addEventListener('keydown', e => {
   if (chronicleActive || keeperOpen || document.getElementById('findBox')?.open || P.stats.lostForest?.line!=null) return;
-  if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+  if (editingControl(e.target)) return;
   keys[e.code] = true; unlock();
   if (phView === 'beat' && phoneOpen() && BEAT.key(e)) { e.preventDefault(); return; }
   if (!started || P.dead) return;
   if (document.getElementById('ecPause')) { if (e.code === 'Escape' || e.code === 'KeyP') { closePause(); e.preventDefault(); } return; }
   if (photoOn) { if (e.code === 'Escape' || e.code === 'KeyP') photoMode(false); return; }
-  if (phoneOpen()) { if (e.code === 'Escape' || e.code === 'KeyP' || e.code === 'Tab') { closePhone(); e.preventDefault(); } else if (e.code === 'KeyM') phoneLaunch('map'); else if (e.code === 'KeyB') phoneLaunch('bag'); return; }
+  if (phoneOpen()) { if (e.code === 'Escape' && phView) { if (!e.repeat) phoneStepBack(); e.preventDefault(); } else if (e.code === 'Escape' || e.code === 'KeyP' || e.code === 'Tab') { closePhone(); e.preventDefault(); } else if (e.code === 'KeyM') phoneLaunch('map'); else if (e.code === 'KeyB') phoneLaunch('bag'); return; }
   if ($('#bag').classList.contains('open')) { // menu keys: tabs with arrows / Q E / 1-6, close with Esc, B or Tab
     const i = TABS.indexOf(menuTab);
     if (e.code === 'ArrowRight' || e.code === 'KeyE') setTab(TABS[(i + 1) % TABS.length]);
@@ -6746,7 +6750,7 @@ $('#journal').addEventListener('click', e => { const t = e.target;
   if (t.closest('[data-jadd]')) { const v = $('#jLine').value.trim(); if (v) { jlog(v, 'me'); phoneBadge('msg', false); sfx('page'); renderJournal(); save(); } return; }
 });
 $('#journal').addEventListener('input', e => { const t = e.target; if (t.id === 'jNotes') P.stats.notes = t.value; else if (t.dataset.jn) { (P.stats.jn ||= {})[t.dataset.jn] = t.value; if (!t.value) delete P.stats.jn[t.dataset.jn]; } });
-$('#journal').addEventListener('keydown', e => { if (e.code === 'Enter' && e.target.id === 'jLine') $('#journal [data-jadd]').click(); if (e.code === 'Escape') closeJournal(); e.stopPropagation(); });
+$('#journal').addEventListener('keydown', e => { if (e.code === 'Enter' && e.target.id === 'jLine') $('#journal [data-jadd]').click(); if (e.code === 'Escape') { closeJournal(); backToPhone(); } e.stopPropagation(); });
 $('#quest').addEventListener('click', () => openJournal(onForestPath()?'story':'tasks'));
 const focusButton=$('#bFocus');
 function focusHud(active){
@@ -7687,7 +7691,7 @@ function renderPhone() {
   if (!$('#phone')) return; const t = gameTime();
   if (!clock.front) updateFront(0); $('#phClock').textContent = t;
   const w = clock.blizzard ? ['❄', 'Blizzard'] : clock.snow ? ['❄','Snow'] : clock.storm && clock.rain ? ['⚡', 'Thunderstorm'] : clock.rain ? ['☂', clock.front?.kind || 'Rain'] : clock.fog ? ['≋', 'Fog'] : clock.front?.kind === 'Breezy' ? ['↝','Breezy'] : clock.night ? ['☾', 'Clear night'] : ['☀', 'Sunny'];
-  $('#phWid').innerHTML = `<b class="wt">${t}</b><span class="wd">${clock.season||seasonOf(clock.day)} · Day ${clock.day} · ${esc(FLOORS[FLOOR].name)}</span>${forecastHTML(clock.day,FLOOR,clock.t,clock.front)}<div class="wr"><span>${w[0]} ${w[1]}</span><span>${cash(P.inv.coin || 0)}${MONEY.bank ? ` · 🏦 ${cash(MONEY.bank)}` : ''}</span><span>Lv ${P.lvl}</span><button class="lobbyJump" data-go="${DASH.auto()?'ride':'lobby'}">${DASH.auto()?'Controls':'Public Chat'} ›</button></div>${(() => { const q = QUESTS[P.quest], tx = q ? String(q.text).replace(/<[^>]*>/g, '') : 'Free roam'; return `<button type="button" class="wq" data-go="quest"><small>${q ? 'Now' : 'Quests'}</small><b>${tx}</b><i>›</i></button>`; })()}`;
+  $('#phWid').innerHTML = `<b class="wt">${t}</b><span class="wd">${clock.season||seasonOf(clock.day)} · Day ${clock.day} · ${esc(FLOORS[FLOOR].name)}</span>${forecastHTML(clock.day,FLOOR,clock.t,clock.front)}<div class="wr"><span>${w[0]} ${w[1]}</span><span>${cash(P.inv.coin || 0)}${MONEY.bank ? ` · 🏦 ${cash(MONEY.bank)}` : ''}</span><span>Lv ${P.lvl}</span><button class="lobbyJump" data-go="${DASH.auto()?'ride':'lobby'}">${DASH.auto()?'Controls':'Public Chat'} ›</button></div><button type="button" class="wq" data-go="quest"><small>Current objective</small><b>${esc(currentObjectiveTitle())}</b><i>›</i></button>`;
   const hp = clamp(P.hp / P.maxHp, 0, 1); $('#phone .bat u').style.width = (hp * 100).toFixed(0) + '%'; $('#phone .bat').classList.toggle('low', hp < 0.25);
   const snd = $('#phone [data-app="snd"]'); snd.querySelector('i').innerHTML = svgI(isMuted() ? 'mute' : 'snd') + '<em class="badge"></em>'; snd.querySelector('span').textContent = isMuted() ? 'Muted' : 'Sound'; snd.setAttribute('aria-pressed', !isMuted());
   $('#phone [data-app="build"]').classList.toggle('on', buildOn);
@@ -7698,6 +7702,9 @@ function renderPhone() {
     const chip = (k, cls, extra = '') => `<button type="button" class="pchip ${cls}" data-go="${k}"><i style="--g:linear-gradient(150deg,${APPS[k][2]})">${svgI(APPS[k][1])}</i><span>${APPS[k][0]}${extra}</span></button>`, rec = phRecent().filter(k => !need.includes(k));
     const h = (need.length ? `<div class="prow"><small>For you</small>${need.slice(0, 4).map(k => chip(k, 'new', k === 'craft' && nc ? ` · ${nc}` : '')).join('')}</div>` : '') + (rec.length ? `<div class="prow"><small>Recent</small>${rec.map(k => chip(k, '')).join('')}</div>` : '');
     const el = $('#phNow'); if (el && el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; } }
+}
+function currentObjectiveTitle(){
+  return $('#quest').querySelector('.obj > b, .nq > span')?.textContent.trim() || 'Free roam';
 }
 let menuCheckpointAt = -Infinity;
 function pauseForMenu() {
@@ -7730,13 +7737,14 @@ function closePause() { const d = document.getElementById('ecPause'); if (!d) re
 function openPause() {
   if (document.getElementById('ecPause')) { closePause(); return; }
   if (overlayOpen()) return;
-  pauseForMenu(); const q = $('#quest'), t = q.querySelector('b')?.textContent || '', h = q.querySelector('small')?.textContent || '';
+  pauseForMenu(); const q = $('#quest'), t = currentObjectiveTitle(), h = q.querySelector('small')?.textContent || '';
   const d = document.createElement('div'); d.id = 'ecPause'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', 'Paused');
   const rows = [['resume', 'Resume'], ['journal', 'Journal'], ['map', 'Map'], ['pack', 'Pack'], cottageRevisit() ? ['home', 'The cottage'] : null, tires() ? ['beast', 'Bestiary'] : null, tires() ? ['med', 'Meditate'] : null, ['self', 'Character'], ['set', 'Settings']].filter(Boolean);
   d.innerHTML = `<div class="epIn"><small>${esc($('#clock').textContent || '')}</small><h2>Paused</h2><i class="epRule"></i>${t ? `<p class="epObj"><b>${esc(t)}</b><span>${esc(h)}</span></p>` : ''}<nav>${rows.map(([k, n]) => `<button data-p="${k}">${n}</button>`).join('')}</nav></div>`;
   d.addEventListener('click', e => { const k = e.target.closest('[data-p]')?.dataset.p; if (!k) { if (e.target === d) closePause(); return; }
     sfx('ui'); closePause();
-    if (k === 'home') visitCottage(); else if (k === 'journal') openJournal(); else if (k === 'map') toggleMap(true); else if (k === 'pack') { toggleBag(true); setTab('items'); } else if (k === 'beast') openBestiary(); else if (k === 'med') meditate(); else if (k === 'self') { toggleBag(true); setTab('status'); } else if (k === 'set') { toggleBag(true); setTab('system'); } });
+    phoneBack = ['journal','map','pack','self','set'].includes(k);
+    if (k === 'home') visitCottage(); else if (k === 'journal') openJournal('story'); else if (k === 'map') toggleMap(true); else if (k === 'pack') { toggleBag(true); setTab('items'); } else if (k === 'beast') openBestiary(); else if (k === 'med') meditate(); else if (k === 'self') { toggleBag(true); setTab('status'); } else if (k === 'set') { toggleBag(true); setTab('system'); } });
   document.body.appendChild(d); paused = true; document.body.classList.add('menu-open'); sfx('open');
 }
 function openPhone() {
@@ -7756,6 +7764,11 @@ function phoneLaunch(k) {
   closePhone(); phoneBack = !A[4]; A[3]();
 }
 function backToPhone() { if (!phoneBack) return; phoneBack = false; if (!overlayOpen() && !P.dead) openPhone(); } // closing a screen you opened from the phone lands you back on it
+function phoneStepBack(){
+  if (phView === 'texts' && TX.inThread()) { TX.act('back'); renderPhoneApp(); }
+  else phoneView(null);
+  sfx('ui');
+}
 function phoneView(v) {
   leaveLobby?.(); leaveLobby = null;
   clearTimeout(renderPhoneApp.t);
@@ -7858,7 +7871,7 @@ $('#phone').addEventListener('click', e => {
     if(RELAY.click(t.closest('[data-relay]').dataset.relay))closePhone();else renderPhoneApp();
     return;
   }
-  if (t.closest('#phBack')) { if (phView === 'texts' && TX.inThread()) { TX.act('back'); renderPhoneApp(); return; } phoneView(null); sfx('ui'); return; }
+  if (t.closest('#phBack')) { phoneStepBack(); return; }
   if (phView === 'friends' && t.closest('#phBody')) { SOC.click(e); return; }
   if (phView === 'spire' && t.closest('#phBody')) { if (SPIRE.appClick(e)) renderPhoneApp(); return; }
   if (phView === 'beat' && t.closest('#phBody')) { if (BEAT.appClick(e)) renderPhoneApp(); return; }
