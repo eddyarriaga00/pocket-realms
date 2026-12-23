@@ -571,7 +571,8 @@ function move(e, dx, dy, r = 4) {
 function hoofDry(x,z){
   const f=P.stats.lostForest;
   if(FLOOR===1&&f?.campaign&&!f.done&&!f.away&&inStream(x,z,f.rescue==='bridge'))return false;
-  return !wetAt(x*T,z*T);
+  // Thin frost supports footsteps only. Real bridge decks still carry mounts.
+  return !solidTile(world.tileAt(x*T,z*T))||bridgeSet.has(tkey(x*T,z*T));
 }
 function horseGround(x,z){
   return hoofDry(x,z)&&hoofDry(x-.33,z)&&hoofDry(x+.33,z)&&hoofDry(x,z-.33)&&hoofDry(x,z+.33);
@@ -2391,9 +2392,9 @@ const tkey = (x, y) => Math.floor(x / T) + ',' + Math.floor(y / T);
 // frost path: a cryo hero freezes the water ahead into hexagonal floes you can run across; they thaw a few seconds later
 const ice = new Map(); let iceT = 0; // key -> { tx, ty, t: seconds left, born }
 function iceTick(dt) {
-  for (const [k, o] of ice) { const near = Math.abs((o.tx + 0.5) * T - P.x) < T * 1.2 && Math.abs((o.ty + 0.5) * T - P.y) < T * 1.2; if (near && o.t < 1.2) o.t = 1.2; if ((o.t -= dt) <= 0) ice.delete(k); }
+  for (const [k, o] of ice) { const near = !P.riding && Math.abs((o.tx + 0.5) * T - P.x) < T * 1.2 && Math.abs((o.ty + 0.5) * T - P.y) < T * 1.2; if (near && o.t < 1.2) o.t = 1.2; if ((o.t -= dt) <= 0) ice.delete(k); }
   if (KON.inside || SUB.inside || HOME.inside || ROOM.inside) { ice.clear(); return; } /* no floes on the sea under a room */
-  if (FLOOR === 0 || P.car || P.pk || P.dead || PARTY.el() !== 'cryo') return;
+  if (FLOOR === 0 || P.car || P.pk || P.dead || P.riding || PARTY.el() !== 'cryo') return;
   const a = P.angle; let made = 0;
   for (const [d, s2] of [[0, 0], [10, 0], [20, 0], [20, -11], [20, 11], [30, 0], [30, -12], [30, 12], [8, -14], [8, 14]]) {
     const x = P.x + Math.cos(a) * d - Math.sin(a) * s2, y = P.y + Math.sin(a) * d + Math.cos(a) * s2, k = tkey(x, y);
@@ -3728,7 +3729,7 @@ function mountTick(dt) {
   if (!m.up && P.stats.lostForest?.dawn && P.stats.lostForest.step===5)
     P.stats.lostForest.dawn.mareAt={x:P.x/T,y:P.y/T};
   if (!m.up) { const c = P.stats.lostForest?.child; if (c && childActive()) c.mareAt = [P.x / T, P.y / T]; /* she waits where you got down */
-    const a = m.a - Math.PI / 2, nx = P.x + Math.cos(a) * 0.62 * T, ny = P.y + Math.sin(a) * 0.62 * T; if (!blocked(nx, ny, 6)) { P.x = nx; P.y = ny; }
+    const a = m.a - Math.PI / 2, nx = P.x + Math.cos(a) * 0.62 * T, ny = P.y + Math.sin(a) * 0.62 * T; if (horseGround(nx/T,ny/T)&&!blocked(nx, ny, 6)) { P.x = nx; P.y = ny; }
     P.riding = false; P.landT = 0.35; }
   P.mount = null;
 }
@@ -6797,7 +6798,11 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
   if(inForestChapter()&&!run){
     const qf=grave&&markOf()?.field==='grave'?{title:'Recover materials',hint:'Walk over your marker to collect your bag.'}:objective(P.stats.lostForest);
     if(childActive()&&qf&&Number.isFinite(qf.x)&&!grave)qtCache=qf;
-    if(qf?.title)h='<div class="obj trailGoal"><b>'+qf.title+'</b>'+gps+'</div><small id="storyHint">'+qf.hint+'</small>';
+    const hint=qf?.id==='wreck'&&Math.hypot(P.x-qf.x,P.y-qf.y)<4*T
+      ? (P.riding?'Stop on the sand and tap Horse to get down. Stay on this bank.':
+        'Stay on the sand. Follow the marker and choose Survey to inspect the burned ferry.')
+      : qf?.hint;
+    if(qf?.title)h='<div class="obj trailGoal"><b>'+qf.title+'</b>'+gps+'</div><small id="storyHint">'+hint+'</small>';
   }
   if(ROOM.chapter){
     const [name,hint]=ROOM.hint();
@@ -8454,6 +8459,13 @@ function keepToForest(){
   const x=gateOpen&&y>209*T?clamp(P.x,415.45*T,417.55*T):clamp(P.x,l*T,r*T);
   // Recover old saves and scripted relocations without stranding a rider in the river.
   if(P.riding&&!city&&!horseGround(x/T,y/T)){
+    P.swim=false;P.gallopK=P.dashT=0;
+    // The nearest dry tile can be on the far side of the ferry inlet.
+    const goal=passage(f);
+    if(goal?.id==='wreck'&&Math.hypot(x-goal.x,y-goal.y)<12*T&&
+       horseGround(goal.x/T,goal.y/T)&&!blocked(goal.x,goal.y,6)){
+      forestPlace(goal.x,goal.y);return;
+    }
     for(let radius=.25;radius<=5;radius+=.25)for(let k=0;k<16;k++){
       const a=k*Math.PI/8,u=x/T+radius*Math.sin(a),v=y/T+radius*Math.cos(a);
       if(u>=l&&u<=r&&v>=t&&v<=b&&horseGround(u,v)&&!blocked(u*T,v*T,4)){

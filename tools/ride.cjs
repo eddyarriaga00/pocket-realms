@@ -93,9 +93,31 @@ const assert = require('node:assert/strict');
             const mount=P.riding;
             P.riding=true;
             const stops=childBeat().pts.map(([x,z])=>horseGround(x,z));
+            f.child.done=true;
+            Object.assign(f,{edition:1,step:5,age:12,line:null,cuts:3,dawn:{},seen:{mareWater:true,mareCare:true,eastTrack:true}});
             forestPlace(472.2*T,217.2*T);
-            move(P,8*T,0);
-            return {bank,bridge,broken,recovered,mount,stops,coast:P.x/T,dry:horseGround(P.x/T,P.y/T)};
+            // Recreate the cryo trail under a mounted player at the wreck.
+            const el=PARTY.el;
+            PARTY.el=()=> 'cryo';
+            P.angle=0;
+            ice.clear();
+            for(let i=0;i<80;i++){iceTick(.02);move(P,.1*T,0)}
+            const iceMade=ice.size;
+            const coast=P.x/T;
+            P.riding=false;
+            forestPlace(480.2*T,217.2*T);
+            iceTick(.02);
+            const foot=ice.has(tkey(P.x,P.y))&&!wetAt(P.x,P.y);
+            const saddle=horseGround(P.x/T,P.y/T);
+            P.riding=true;
+            keepToForest();
+            const saved=[P.x/T,P.y/T];
+            const dry=horseGround(P.x/T,P.y/T);
+            ride(false);
+            mountTick(1);
+            const survey=forestActionReady()&&passage(f)?.verb==='Survey';
+            PARTY.el=el;
+            return {bank,bridge,broken,recovered,mount,stops,coast,iceMade,foot,saddle,saved,dry,survey};
           },
           ignoreBaby(){
             chapterCardEnd();
@@ -396,6 +418,8 @@ const assert = require('node:assert/strict');
     if(process.argv.includes('--banks')){
       const result=await page.evaluate(()=>{testRide.start();return testRide.banks()});
       console.log(result);
+      assert.ok(!result.iceMade&&result.foot&&!result.saddle&&result.coast<476);
+      assert.ok(result.survey&&Math.hypot(result.saved[0]-472.2,result.saved[1]-217.2)<1);
       assert.ok(result.bank<223&&result.bridge>=227&&result.broken<223);
       assert.ok(result.recovered&&!result.mount&&result.stops.every(Boolean)&&result.dry&&result.coast<480);
       assert.deepEqual(errors,[]);

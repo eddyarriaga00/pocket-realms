@@ -19,7 +19,7 @@ const path=stop('eastTrack',461.6,210.2,'Track','The deer path',
     ['bank','Blue stitches','A strip of clinic linen hangs from the lowest branch. Elena has marked the route for you. The shore road turns southeast.']
   ],null,'Follow the cloth');
 const ferry=stop('wreck',472.2,217.2,'Survey','The burned ferry',
-  'Ride southeast to the water. Dismount on the sand and look for the old ferry.',[
+  'Follow the southeast trail to the beach. Leave Kasumi on the sand. The wreck is visible from shore.',[
     ['river','The far bank','A burnt rope is still looped around the post. The ferry never left this bank. Below the tide line, small footholds have been cut into the rock.'],
     ['river','At low tide','The children walked across. Someone went ahead with a chisel and made a stair for every short leg. You take a piece of charcoal from the wreck.']
   ],[['steps','Copy the steps for Amelia'],['tide','Mark the tide for Daniel']]);
