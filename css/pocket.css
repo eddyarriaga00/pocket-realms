@@ -73,3 +73,24 @@ body.contrast :is(#pocketAccount,.pocket.lobby,.pocket details) {background:#020
 #pocketAccount .loginHelp {margin:10px 0}
 #pocketAccount .loginHelp summary {cursor:pointer;padding:10px 0;color:var(--mint)}
 #pocketAccount .loginHelp input {width:100%;font-size:16px;margin-top:8px}
+
+/* Match the title screen's ink, aged brass and warm paper. */
+#pocketAccount, #phone .pocket section, #options {
+  --mint:#e5b5cb; --edge:1px solid #aa926958;
+  color:#eee5d7; color-scheme:dark; border:1px solid #aa92697a; border-radius:4px;
+  background:linear-gradient(145deg,#262027,#121116 48%,#17151a);
+}
+#pocketAccount::backdrop,#options::backdrop {background:#08070dc9}
+#pocketAccount h2,#options h2,#phone .pocket h2 {font:500 28px/1.2 Cinzel,Georgia,serif;color:#f3ede1}
+#pocketAccount small,#options legend,#options summary small {color:#e5b5cb;letter-spacing:.18em}
+#pocketAccount p,#pocketAccount p:last-child,#phone .pocket p,#options label small {color:#d5cdbf}
+#pocketAccount button,#phone .pocket button,#options button,#options details,#phone .pocket details,#pocketAccount .loginHelp {
+  border-radius:3px;border-color:#a7916b77;background:#242025;color:#eee5d7;
+}
+#pocketAccount .main,#phone .pocket .main,#phone .pocket form button {
+  color:#fff3dd;background:linear-gradient(110deg,#40352b,#282329);border-color:#c4ac81;
+}
+#pocketAccount .dismiss {width:44px;height:44px}
+#pocketAccount .googleIdentity {margin:12px auto;text-align:center}
+#pocketAccount .googleIdentity[hidden] {display:none}
+#options input:checked {background:#e5b5cb}

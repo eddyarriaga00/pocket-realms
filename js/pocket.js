@@ -178,7 +178,7 @@ account.innerHTML=`
   <button class="dismiss" aria-label="Close account" autofocus>×</button>
   <small>✦ &nbsp; POCKET REALMS</small><h2 id="pocketHeading">Your account</h2>
   <div role="status" aria-live="polite"></div>
-  <div class="providers"><button class="main"></button><button class="github"></button><button class="logout"></button></div>
+  <div class="googleIdentity" hidden></div><div class="providers"><button class="main"></button><button class="github"></button><button class="logout"></button></div>
   <p>Sign in to Pocket Realms with Google or GitHub. Your characters and saves stay on this device.</p>
   <p>Public Chat shows your chosen nickname. Your email stays private.</p>`;
 document.body.append(account);
@@ -200,9 +200,6 @@ function sessionAvailable(){
 }
 const appleTouch=/iPhone|iPad|iPod/.test(navigator.userAgent)||
   (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-const separateBrowser=appleTouch&&(navigator.standalone||
-  matchMedia('(display-mode: standalone)').matches||
-  /FBAN|FBAV|Instagram|GSA\/|Line\/|TikTok|; wv\)/i.test(navigator.userAgent));
 const help=document.createElement('details');
 help.className='loginHelp';
 help.innerHTML='<summary>Sign-in stuck or missing initial state?</summary>'+
@@ -222,6 +219,18 @@ copy.onclick=async()=>{
   }
 };
 
+// Google supplies a signed ID token directly to the page that drew its button.
+let identityLibrary;
+function loadGoogleIdentity(){
+  return identityLibrary ||= new Promise((resolve,reject)=>{
+    const script=document.createElement('script');
+    script.src='https://accounts.google.com/gsi/client';
+    script.async=true;
+    script.onload=()=>resolve(window.google.accounts.id);
+    script.onerror=()=>{identityLibrary=null;script.remove();reject(Error('Google unavailable'))};
+    document.head.append(script);
+  });
+}
 let accountVisit=0, stopVisit;
 export async function openAccount(){
   if(!account.open)account.showModal();
@@ -229,6 +238,10 @@ export async function openAccount(){
   const visit=++accountVisit;
   const active=()=>account.open && visit===accountVisit;
   const status=account.querySelector('[role=status]');
+  const identityButton=account.querySelector('.googleIdentity');
+  identityButton.hidden=true;
+  identityButton.replaceChildren();
+  let identityGeneration=0;
   const [google,github,logout]=account.querySelectorAll('.providers button');
   const busy=value=>{for(const b of [google,github,logout])b.disabled=value;};
   help.hidden=false;help.open=false;link.hidden=true;copy.textContent='Copy game link';
@@ -254,8 +267,10 @@ export async function openAccount(){
       status.textContent=signed?'Signed in · '+(user.displayName || user.email || 'Pocket player')+
         (methods.length?' · '+methods.join(' + '):''):'Playing as a guest';
       help.hidden=signed&&ids.has('google.com')&&ids.has('github.com');
-      help.open=!signed&&!!separateBrowser;
-      if(help.open)status.textContent='This app may open sign-in in a separate browser. Start in Safari to keep the session together.';
+      help.open=false;
+      const generation=++identityGeneration;
+      identityButton.hidden=true;
+      identityButton.replaceChildren();
       google.hidden=signed && ids.has('google.com');
       github.hidden=signed && ids.has('github.com');
       logout.hidden=!signed;
@@ -311,6 +326,30 @@ export async function openAccount(){
           }
         }
       };
+      if(appleTouch && location.origin==='https://eddyarriaga00.github.io' && !signed){
+        loadGoogleIdentity().then(identity=>{
+          if(!active()||generation!==identityGeneration||auth.currentUser!==user)return;
+          identity.initialize({
+            client_id:'959142463981-6cpl7u5qrgbr541vlts5i4n0k150r2d8.apps.googleusercontent.com',
+            auto_select:false,
+            callback:async response=>{
+              if(!response.credential||auth.currentUser!==user)return;
+              try{
+                if(active())status.textContent='Connecting your Google account…';
+                const credential=window.firebase.auth.GoogleAuthProvider.credential(response.credential);
+                await auth.signInWithCredential(credential);
+                sessionChanged(auth.currentUser);
+                if(active())show(auth.currentUser);
+              }catch(error){
+                if(active()){status.textContent=errorText(error);help.open=true}
+              }
+            }
+          });
+          identityButton.hidden=false;
+          identity.renderButton(identityButton,{theme:'filled_black',size:'large',text:'continue_with',width:Math.min(320,identityButton.clientWidth)});
+          google.textContent='Use alternate Google sign-in';
+        }).catch(()=>{}); // The Firebase provider button remains available.
+      }
       google.onclick=()=>run('Google');
       github.onclick=()=>run('GitHub');
       logout.onclick=()=>run(null);
