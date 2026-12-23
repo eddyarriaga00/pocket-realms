@@ -1,3 +1,4 @@
+import {horseGait} from '../locomotion.js';
 import {boar,revenant} from './predators.js';
 import {maw} from './maw.js';
 // PocketRealms 3D: everything that is not a person. Trees, rocks, buildings and creatures are built in code from
@@ -778,7 +779,7 @@ export function horse(pal = {}) {
   return { root, mats: k.mats, spine, neck, head, legs, tail, tick(e, dt, t, sp, o = {}) {
     /* sp is ground speed in tiles a second. Gaits: walk (four beats), trot (diagonal pairs), gallop (hind pair, fore pair,
        a moment of suspension). The phase runs on, so changing gait never jumps a leg. */
-    const v = Math.max(0, sp || 0), want = v < 0.15 ? 0 : v < 3 ? 1 : v < 7 ? 2 : 3;
+    const v = Math.max(0, sp || 0), want = horseGait(v);
     gait += (want - gait) * Math.min(1, dt * 3);
     const walk = Math.max(0, 1 - Math.abs(gait - 1)), trot = Math.max(0, 1 - Math.abs(gait - 2)), gal = Math.max(0, gait - 2), move = Math.min(1, gait);
     ph += dt * (v < 0.15 ? 0 : 2.4 + v * (gal > 0.5 ? 0.62 : 0.95));

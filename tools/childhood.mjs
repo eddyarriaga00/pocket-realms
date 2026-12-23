@@ -62,19 +62,28 @@ assert.match(memory[2][2],/cricket/);
 assert.equal(memory.at(-1),ending.lines.at(-1));
 console.log('Bridge cover, memory and chase marker checks passed.');
 
-// Compare base movement without perks, weather or road boosts.
-const speed = game.match(/let sp = 64 \* \(P\.riding[^;]+;/)[0];
-function baseSpeed(riding, horse, gallopK, sprintK=0) {
-  return runInNewContext(speed+' sp', {
-    P:{riding,gallopK,stats:{},sprintK}, onHorse:()=>horse,
-    bonus:()=>0, RELIC:{spd:()=>0}, perk:()=>false, road:false, clock:{}
-  });
+import {groundPace,stanceGain,horseGait} from '../js/locomotion.js';
+const shape=runInNewContext('('+game.slice(game.indexOf('function shapeStick'),game.indexOf('function pollPad'))+')');
+assert.equal(groundPace('',true,true),52);
+assert.equal(groundPace('',true,true,1),96);
+assert.equal(groundPace('',true,false,1),84);
+assert.equal(groundPace('',false,false),64);
+assert.equal(groundPace('',false,false,0,1),64*1.1);
+assert.deepEqual([0,1,52/16,96/16].map(horseGait),[0,1,2,3]);
+for(const args of [[.08,.92,1.65],[.16,.9,1.3]]){
+  let prev=0;
+  for(let i=0;i<=100;i++){
+    const r=i/100,m=shape(r,0,...args)[0];
+    const low=m<=.02?0:m*stanceGain(m);
+    assert(low>=prev&&low<=1);
+    if(r<=args[0])assert.equal(low,0);
+    if(r===.5)assert(low>.4&&low<.6);
+    assert(Math.abs(Math.hypot(...shape(.6*r,.8*r,...args).slice(0,2))-m)<1e-8);
+    prev=low;
+  }
 }
-assert.equal(baseSpeed(true,true,0),64);
-assert.equal(baseSpeed(true,true,1),64*1.9);
-assert.equal(baseSpeed(true,false,1),64*1.65);
-assert.equal(baseSpeed(false,false,0),64);
-assert.equal(baseSpeed(false,false,0,1),64*1.1);
+assert.equal(groundPace('crawl',false,false,0,1),7);
+assert.equal(groundPace('crouch',false,false,0,1),14);
 console.log('Horse walk, gallop, elk and on-foot speeds passed.');
 
 const shore=CHILD[ride].shore;
@@ -181,3 +190,15 @@ for(const [door,detail] of [['river',/river rose/],['still',/bolts/]]){
   assert.equal(pages.at(-1),ending.lines.at(-1));
 }
 console.log('Both cottage-door memories passed');
+
+// A held stick must earn the sprint again after crouching or stopping.
+for(const hz of [20,30,60,120]){
+  const ctx={SET:{},keys:{},stick:{tilt:1},padTilt:0,sprintHold:0,sprintIdle:0};
+  const want=runInNewContext(game.slice(game.indexOf('function sprintWant'),game.indexOf('let sprintLock'))+'let sprintLock=false; sprintWant',ctx);
+  for(let i=0;i<hz;i++)want(1/hz,1);
+  assert.ok(want(1/hz,1));
+  assert.equal(want(1/hz,1,false),false);
+  assert.equal(want(1/hz,1),false);
+  assert.equal(want(1/hz,0),false);
+  assert.equal(ctx.sprintHold,0);
+}

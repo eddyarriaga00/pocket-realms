@@ -1,3 +1,4 @@
+import {groundPace,stanceGain,horseGait} from './locomotion.js';
 import {movingShot,springShot} from './eclipse/director.js';
 import {waitingMare} from './eclipse/settlement.js';
 import {fixedSteps, arriveAtGate} from './simulation.js';
@@ -781,11 +782,11 @@ const drivePad = { gas: false, brake: false, boost: false }; // the on-screen pe
 function moveIn() { const [kx, ky] = readKeys(), x = input.x + kx, y = input.y + ky; return r3 ? r3.rot(x, y) : [x, y]; } // in 3D, up on the stick is away from the camera
 // sprint: hold the stick at the rim for a moment, or hold Shift / B (a tap still dashes), and you break into a run while no foe is close
 let sprintHold = 0;
-function sprintWant(dt, mag) {
+function sprintWant(dt, mag, allowed=true) {
   const tilt = Math.max(stick.tilt, padTilt);
-  sprintHold = SET.sprint !== false && tilt > 0.97 ? sprintHold + dt : 0;
+  sprintHold = allowed && mag>.5 && SET.sprint !== false && tilt > 0.97 ? sprintHold + dt : 0;
   if (sprintLock) { sprintIdle = mag > 0.1 ? 0 : sprintIdle + dt; if (sprintIdle > 1.2) setSprint(false); } // the Sprint button stays on while you keep moving
-  return mag > 0.5 && (keys.ShiftLeft || keys.ShiftRight || keys.KeyK || sprintHold > 0.35 || sprintLock);
+  return allowed && mag > 0.5 && (keys.ShiftLeft || keys.ShiftRight || keys.KeyK || sprintHold > 0.35 || sprintLock);
 }
 let sprintLock = false, sprintIdle = 0;
 /* Stance: '' standing, 'crouch' (quieter, slower, harder to notice) or 'crawl' on hands and knees (slower still,
@@ -6068,21 +6069,29 @@ function update(dt) {
     // sprint (full tilt, or Shift / B held): a tenth faster, only out of a fight and never mid-swing or in the saddle
     const fight = !!boss || enemies.some(e => !e.dead && e.kind !== 'hare' && e !== HUNT.state.h && Math.abs(e.x - P.x) < 90 && Math.abs(e.y - P.y) < 90);
     if (P.stance && (stanceBlocked() || P.dashT > 0 || (P.jz || 0) > 0 || P.atkT > 0 || P.castT > 0)) setStance(''); /* a jump, roll, blow or mount stands him up */
-    const run = !grief && !P.riding && !buildOn && P.atkT <= 0 && !fight && !P.stance && sprintWant(dt, Math.min(1, mag)) && !(tires() && (P.stam ?? 100) <= 0);
+    // Sample once even when blocked, so a previous full push cannot
+    // carry a sprint timer into a new stance or across a dismount.
+    const canRush=!grief&&!P.stance&&!P.mount&&P.atkT<=0&&
+      (P.riding ? onHorse() : !buildOn&&!fight);
+    const rush=sprintWant(dt,Math.min(1,mag),canRush)&&!(tires()&&(P.stam??100)<=0);
+    const run=!P.riding&&rush;
     if (run && tires()) { P.stam = Math.max(0, (P.stam ?? 100) - dt * 5); P.stamRest = 0.4; }
     P.sprintK = clamp((P.sprintK || 0) + (run ? dt * 2.5 : -dt * 6), 0, 1);
     { /* in the saddle, sprint is the gallop: it builds over a second, costs stamina, and eases off when you let go */
-      const gal = P.riding && onHorse() && !P.mount && mag > 0.5 && !grief && P.atkT <= 0 && sprintWant(dt, Math.min(1, mag)) && !(tires() && (P.stam ?? 100) <= 0);
+      const gal=P.riding&&rush;
       if (gal && tires()) { P.stam = Math.max(0, (P.stam ?? 100) - dt * 3); P.stamRest = 0.4; }
       P.gallopK = clamp((P.gallopK || 0) + (gal ? dt : -dt * 2.4), 0, 1);
     }
-    let sp = 64 * (P.riding ? (onHorse() ? 1.0 + .9 * (P.gallopK || 0) : 1.65) : 1) * (1 + (bonus('speed') + RELIC.spd()) / 100) * (perk('run') ? 1.06 : 1) * (P.stats.lostForest?.keepsake === 'thread' ? 1.06 : 1) * (road ? 1.2 : 1) * (P.atkT > 0 ? 0.45 : 1) * (clock.blizzard && !nearFire(P.x, P.y) ? 0.9 : 1) * (1 + 0.1 * P.sprintK);
+    let sp = groundPace(P.stance,P.riding,P.riding&&onHorse(),P.gallopK,P.sprintK) * (1 + (bonus('speed') + RELIC.spd()) / 100) * (perk('run') ? 1.06 : 1) * (P.stats.lostForest?.keepsake === 'thread' ? 1.06 : 1) * (road ? 1.2 : 1) * (P.atkT > 0 ? 0.45 : 1) * (clock.blizzard && !nearFire(P.x, P.y) ? 0.9 : 1);
     sp *= HUNT.pace();
     if(r3?.gy&&mag>.02&&!P.car&&!P.jT&&!P.swim&&!P.pk&&!(P.dashT>0)&&!G3.indoor&&
        (!inForestChapter()||childRideOk())){
       sp*=hillPace(r3.gy,P.x,P.y,ix,iy,!!P.riding);
     }
-    if (P.stance) sp *= P.stance === 'crawl' ? 0.07 : 0.13; /* a crouch-walk about a walk's pace, a crawl a slow creep (Crouch_Fwd_Loop and crawlPose keep the feet and hands planted at these) */
+    if(P.stance){
+      const gain=stanceGain(mag);
+      ix*=gain;iy*=gain;
+    }
     if (P.dashT > 0) { sp = 205; ix = Math.cos(P.dashA); iy = Math.sin(P.dashA); P.dashT -= dt; if (Math.random() < 0.7) parts.push({ x: P.x, y: P.y, vx: 0, vy: 0, life: 0.2, max: 0.2, col: 'ghost', grav: 0, face: P.face }); }
     else if (mag <= 0.02) { ix = iy = 0; }
     if (SKATE.on) { const o = SKATE.move(dt, ix, iy, mag); if (o) { ix = o[0]; iy = o[1]; sp = o[2]; P.vx = ix; P.vy = iy; P.moving = sp > 4; P.sprintK = 0; } } // on the board: momentum, carving, coasting
@@ -6097,7 +6106,7 @@ function update(dt) {
       if (travel > 0 && travel < 2) {
         P.hoofLeft = (P.hoofLeft || 0) - travel;
         if (P.hoofLeft <= 0) {
-          const gallop = P.gallopK > .6;
+          const gallop = horseGait(travel/dt)===3;
           P.hoofN = ((P.hoofN || 0) + 1) % (gallop ? 3 : 4);
           P.hoofLeft += gallop ? (P.hoofN === 0 ? 1.65 : .78) : (P.hoofN % 2 ? .78 : 1.04);
           sfx('hoof');
@@ -6107,9 +6116,12 @@ function update(dt) {
     } else P.hoofLeft = 0;
     // Landing owns its contact sound and dust. Resume the gait on the next step.
     if (P.moving && !P.jT && (!P.pk || P.pk.mode==='roof')) {
-      P.walk += dt * 8 * Math.max(0.5, mag) * (1 + 0.1 * P.sprintK);
-      stepT -= dt;
-      if (stepT <= 0 && !P.swim && !P.board && !P.riding) {
+      const travel=Math.hypot(P.x-sx0,P.y-sy0);
+      const pace=groundPace(P.stance,false,false,0,P.sprintK);
+      const stride=Math.min(dt*1.5,travel/pace);
+      P.walk+=stride*8*(1+.1*P.sprintK);
+      stepT-=stride;
+      if (stride>0 && stepT <= 0 && !P.swim && !P.board && !P.riding) {
         stepT = stepInterval();
         sfx('step');
         if (P.sprintK > 0.6) burst(P.x, P.y, '#e8e2d0', 2, 16, 0.3, 0);
