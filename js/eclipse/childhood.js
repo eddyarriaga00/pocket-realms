@@ -54,7 +54,7 @@ export const CHILD=[
   /* The evening of the seventh mark. It is also the night the child arrived, which is why Elias finally tells the story. */
   {cue:'hearth',kind:'walk',age:7,hour:.6,elias:[442.5,206.6],to:[441.5,206.7],r:1.8,verb:'Stand straight',snd:'chop',title:'Home from the meadow',hint:'Go north to the red post. Stop on the bridge to listen if you like.',
     say:[[7,'(calling, far up the road) The light is going! Home, and heels against the post!']],
-    look:[[440.9,240.6,'The cart ruts','Two ruts, a cart wide, with grass grown over both. Elias says loggers used this road once. You have never seen a cart on it. You have never seen anyone on it.'],
+    look:[[440.9,240.6,'The cart ruts','Grass fills the old wheel ruts. In one rut a wheel has pressed the grass flat again. A chip of red brick sits in the fold.'],
       [...ROADSIDE.stone,'The mile stone','A stone as tall as your knee, with a number cut in it that the moss has eaten. Somebody once cared how far it was to somewhere.'],
       [...BRIDGE,'The bridge','You tap the new plank with your heel. The stream swallows the sound. Even the cricket in your jar keeps singing.',null,'listen'],
       [440.5,216.5,'The red banners','Two red banners on tall poles, one each side of the path. He sews them again every autumn. “So that a stranger knows a house is near before he sees it,” he says. No stranger has come.']],
@@ -210,6 +210,7 @@ export function homecoming(beat, child) {
   if(child.said.firstBridge==='home')pages.push(['home','Elias','You put the match from the lower bridge across the gap between his knee and yours. He walks two fingers over it and leaves them there.']);
   if(child.said.shore==='boat')pages.push(['home','You','“Did she draw people on the ferry?” He dips a finger in the flour and puts two dots on the deck. “There. That’s us.”']);
   if(child.said.shore==='ears')pages.push(['home','Elias','“What did you hear on the beach?” “The chain.” “I heard you laugh. For a second I thought it was her.”']);
+  if(child.seen?.[CHILD.findIndex(b=>b.mid==='mark')+'.0'])pages.push(['home','You','You press a thumb into the flour. “There was red brick in the wheel track.” Elias draws a little square at the end of your line. “The kiln. When the porter comes back empty, you can hear the loose boards knock.”']);
   if (child.heardStream) pages.push(['home','You','“I tried it today. On the bridge. I tapped my heel and the cricket kept singing.” Elias smiles into his sleeve. “You used to sleep through that water too.”']);
   if(child.said.evening==='hand')pages.push(['home','You','You uncurl your hand. His little finger is still hooked round yours.']);
   if(child.said.evening==='light')pages.push(['lantern','You','The moth has gone. The light is still there.']);
