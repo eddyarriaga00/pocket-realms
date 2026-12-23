@@ -6688,6 +6688,17 @@ const J_PAGES = {
     }
     const row = (ic, title, sub, p, n, extra = '', cls = '') => `<div class="jtask ${p >= n ? 'ok' : ''} ${cls}"><i>${p >= n ? '✓' : ic}</i><div><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}${n > 1 || p >= n ? `<div class="jbar"><u style="width:${pct(p, n)}"></u></div>` : ''}</div><em>${n > 1 ? p + '/' + n : ''}</em>${extra}</div>`;
     const tr = id => `<button class="jpin ${P.stats.trackedQuest === id ? 'on' : ''}" data-jtrack="${id}" aria-label="Follow with the arrow">➤</button>`;
+    if(exploringEclipse()){
+      const accepted=activeQuests();
+      let h=recipeCard();
+      if(grave)h+=`<button class="recipeLink" data-recover>Recover materials · ${mapMetres(dist(grave,P)/T)} m <b>GPS ›</b></button>`;
+      h+='<h4 class="jsec">Promises to keep</h4>';
+      for(const q of accepted){
+        const progress=nqProg(q);
+        h+=row('◆',q.title,progress>=q.n?'Return to '+contact(q.from):requestHint(q),progress,q.n,tr(q.id));
+      }
+      return h+(accepted.length?'':'<p class="jempty">No errands promised. The Story page holds your place.</p>');
+    }
     let h = recipeCard(); const q = QUESTS[P.quest], now = storyNow();
     if (grave) h += `<button class="recipeLink" data-recover>Recover materials · ${mapMetres(dist(grave,P)/T)} m <b>GPS ›</b></button>`;
     if (q) h += `<h4 class="jsec">First steps</h4>` + row('○', q.text, q.tip, Math.min(q.goal, q.prog()), q.goal);
