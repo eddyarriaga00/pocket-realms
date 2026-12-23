@@ -1,3 +1,4 @@
+import {stableYard,makeBucket} from './handcraft.js';
 import {solarTime} from '../eclipse/calendar.js';
 import {gullRock} from './gull-rock.js';
 import {headland,deerPath,crag} from '../eclipse/ridge.js';
@@ -5,7 +6,7 @@ import {roadside as buildRoadside} from './roadside.js';
 import {FrameBudget,worldRatio} from './frame-budget.js';
 import {needsReview} from '../eclipse/exam.js';
 import {schoolWinter} from '../eclipse/seasons.js';
-import {makeShelter,makeBucket,makeBench,makePineRoad,makeSupper,makeEchoTrail} from './shelter.js';
+import {makeShelter,makeBench,makePineRoad,makeSupper,makeEchoTrail} from './shelter.js';
 import {waitingMare} from '../eclipse/settlement.js';
 import {makeLongRoad} from './long-road.js';
 import {onRoad} from '../eclipse/hunt.js';
@@ -3025,25 +3026,9 @@ export async function createR3D(G) {
   let yard=null,fallenLantern;
   function yardTick(on){
     if(!on){if(yard)yard.visible=false;return}
-    if(!yard){yard=new T.Group();const wood=new T.MeshLambertMaterial({color:'#6b5040'}),old=new T.MeshLambertMaterial({color:'#7d6a5a'}),dark=new T.MeshLambertMaterial({color:'#2a1e17'}),hay=new T.MeshLambertMaterial({color:'#9c8a5a'}),rope=new T.MeshLambertMaterial({color:'#b8a58a'});
-      const at=(m,x,z,yo=0)=>{m.position.set(x,gy(x*TS,z*TS)+yo,z);m.castShadow=m.receiveShadow=true;yard.add(m);return m};
-      /* the rail: two posts and a pole worn smooth where the rope goes and where Elias leans */
-      for(const x of [444.45,446.05]){const p=new T.Mesh(new T.CylinderGeometry(.05,.06,.78,7),wood);at(p,x,203.6,.39);p.rotation.z=(x-445.2)*.04}
-      const bar=new T.Mesh(new T.CylinderGeometry(.04,.045,1.9,7),old);bar.rotation.z=Math.PI/2;at(bar,445.25,203.6,.7);
-      const tip=new T.Mesh(new T.ConeGeometry(.04,.16,7),old);tip.rotation.z=-Math.PI/2;at(tip,446.28,203.6,.7);
-      const knot=new T.Mesh(new T.TorusGeometry(.055,.018,5,10),rope);knot.rotation.y=Math.PI/2;at(knot,444.9,203.6,.7);
-      const tail=new T.Mesh(new T.CylinderGeometry(.012,.012,.3,4),rope);at(tail,444.92,203.62,.54).rotation.z=.2;
-      /* the trough: a split log on two blocks, bone dry, a dark seam down one side */
-      const tr=new T.Group(),L=1.0;
-      const bot=new T.Mesh(new T.BoxGeometry(L,.04,.34),old);bot.position.y=.06;tr.add(bot);
-      for(const sd of [-1,1]){const w=new T.Mesh(new T.BoxGeometry(L,.2,.04),wood);w.position.set(0,.16,sd*.17);w.rotation.x=sd*-.12;tr.add(w);
-        const e=new T.Mesh(new T.BoxGeometry(.04,.2,.34),wood);e.position.set(sd*L/2,.16,0);tr.add(e);
-        const blk=new T.Mesh(new T.BoxGeometry(.14,.08,.4),dark);blk.position.set(sd*.32,0,0);tr.add(blk)}
-      const seam=new T.Mesh(new T.BoxGeometry(.7,.025,.01),dark);seam.position.set(.05,.15,.195);seam.rotation.z=.08;tr.add(seam);
-      const crust=new T.Mesh(new T.BoxGeometry(L-.08,.01,.28),new T.MeshLambertMaterial({color:'#8a7a66'}));crust.position.y=.085;tr.add(crust);
-      tr.rotation.y=.12;at(tr,446.35,204.75,0);
-      /* her hay, pulled loose */
-      for(const [x,z,r] of [[443.75,203.95,.26],[444.0,203.75,.18],[443.6,204.2,.14]]){const h=new T.Mesh(new T.SphereGeometry(r,8,6),hay);h.scale.y=.42;at(h,x,z,r*.12)}
+    if(!yard){
+      yard=new T.Group();
+      yard.add(stableYard((x,z)=>gy(x*TS,z*TS)));
       fallenLantern=buildRoadside(yard,(x,z)=>gy(x*TS,z*TS));
       scene.add(yard)}
     fallenLantern.visible=!!frameChild?.asElias;
@@ -4474,8 +4459,14 @@ export async function createR3D(G) {
     }
     for(let i=0;i<benches.length;i++)if(benches[i])benches[i].visible=i===benchStage;
     const repairing=chapter?.step===13&&chapter.seen?.cuffs&&!chapter.seen.handle;
-    if(city&&chapter.seen?.cuffs&&!bucket){
-      bucket=makeBucket();
+    if(city&&chapter.seen?.cuffs&&(!bucket||bucket.userData.handle!==chapter.seen.handle)){
+      if(bucket){
+        borough.remove(bucket);
+        bucket.geometry.dispose();
+        bucket.material.dispose();
+      }
+      bucket=makeBucket(chapter.seen.handle);
+      bucket.userData.handle=chapter.seen.handle;
       borough.add(bucket);
     }
     if(bucket){

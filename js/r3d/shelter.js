@@ -1,3 +1,4 @@
+import {supperWare} from './handcraft.js';
 import {schoolBench} from '../eclipse/forest.js';
 import * as T from 'three';
 
@@ -36,21 +37,6 @@ export function makeShelter(ground,method){
   return mesh;
 }
 
-export function makeBucket(){
-  const parts=[];
-  for(const side of [-1,1]){
-    parts.push([side*.17,.19,0,.032,.38,.35,0x935632,0],
-      [0,.19,side*.16,.31,.38,.032,0xb77946,0],
-      [side*.17,.46,0,.023,.28,.03,0x39343a,0]);
-  }
-  parts.push([0,.59,0,.38,.044,.044,0xb38457,0],[0,.24,0,.3,.02,.29,0x325e70,0]);
-  for(const y of [.07,.32])for(const side of [-1,1]){
-    parts.push([side*.19,y,0,.014,.035,.37,0x514347,0],
-      [0,y,side*.18,.38,.035,.014,0x514347,0]);
-  }
-  return woodwork(parts);
-}
-
 function woodwork(parts,geometry=new T.BoxGeometry()){
   const mesh=new T.InstancedMesh(geometry,new T.MeshLambertMaterial(),parts.length);
   const temp=new T.Object3D(),color=new T.Color();
@@ -72,7 +58,19 @@ export function makeBench(ground,stage){
   }
   parts.push([0,.51,0,1.35,.15,.1,0x513320,0]);
   for(const side of [-1,1]){
-    parts.push([side*.405,.8,0,.8,.12,.65,0xa06a40,stage===1?side*.095:0]);
+    // The grain and pegs follow each plank through the split.
+    const tilt=stage===1?side*.095:0;
+    for(let j=-1;j<=1;j++){
+      const z=j*.216;
+      parts.push([side*.405,.8,z,.8,.12,.213,j===0?0x965e36:0xa97047,tilt]);
+      const grain=(j+1)*.044;
+      parts.push([side*(.405+grain),.861+side*grain*Math.sin(tilt),z+.04,.38,.004,.008,0x86502d,tilt]);
+      parts.push([side*.704,.861+side*.299*Math.sin(tilt),z,.03,.006,.03,0x513320,tilt]);
+    }
+    for(const z of [-.22,.22]){
+      parts.push([side*.62,.09,z,.111,.046,.111,0x473f39,0],
+        [side*.51,.63,z,.32,.052,.07,0x794424,side*.78]);
+    }
     if(stage===1)parts.push([side*.13,.89,.03,.026,.24,.06,0xf1bf83,side*.52]);
     if(stage===2)parts.push([side*.16,.88,.24,.036,.02,.04,0x352622,0]);
   }
@@ -82,7 +80,9 @@ export function makeBench(ground,stage){
       const x=i*.135;
       parts.push([x,1.15-.6*x*x,0,.155,.054,.05,0x593621,-Math.atan(1.2*x)]);
     }
-    parts.push([0,.97,0,1.18,.023,.027,0xc83d35,0],
+    for(let i=-3;i<=3;i++)
+      parts.push([i*.022,1.148,0,.018,.066,.063,i%2?0xb28451:0x744125,0]);
+    parts.push([0,.97,0,1.18,.012,.012,0xc83d35,0],
       [-.6,.96,0,.12,.2,.21,0x3c4252,0],[.6,.96,0,.12,.2,.21,0x3c4252,0]);
   }
   if(stage===3){
@@ -91,7 +91,9 @@ export function makeBench(ground,stage){
       const x=side*.21;
       parts.push([x,.98,0,.055,.063,.79,0x374255,0],
         [x,.87,.37,.055,.29,.06,0x374255,0],
-        [x,.73,.31,.07,.055,.18,0xc28042,0]);
+        [x,.73,.31,.07,.055,.18,0xc28042,0],
+        [x,.83,.411,.019,.175,.019,0x9a8a74,0],
+        [x,.763,.411,.149,.022,.025,0xb68245,0]);
     }
   }
   if(stage===2)parts.push([0,.865,0,.45,.018,.62,0xe3b075,0]);
@@ -136,23 +138,16 @@ export function makePineRoad(ground){
 
 // Six settings and a letter on the washhouse trestle.
 export function makeSupper(ground){
-  const bowls=[];
-  const parts=[[0,.62,0,1.15,.085,2.3,0x915836,0],[0,.673,0,.39,.014,2.32,0x88384a,0],
-    [0,.688,.21,.27,.015,.34,0xffe5ac,0],[0,.7,.25,.065,.02,.065,0x9c2024,0]];
+  const parts=[[0,.673,0,.39,.014,2.32,0x88384a,0],
+    [0,.688,.21,.27,.015,.34,0xffe5ac,0]];
+  for(let i=-2;i<=2;i++)
+    parts.push([i*.23,.62,0,.227,.085,2.3,i%2?0x915836:0x814a2e,0]);
   for(const side of [-1,1]){
     for(const z of [-.91,.91])parts.push([side*.43,.3,z,.1,.6,.1,0x593524,0]);
-    for(const z of [-.74,0,.74]){
-      bowls.push([side*.384,.716,z,.266,.102,.266,0xa6714c,0],
-        [side*.384,.769,z,.23,.012,.23,0xe4bd89,0],
-        [side*.384,.777,z,.204,.008,.204,0x984227,0],
-        [side*.45,.689,z+.19,.077,.02,.06,0xaba59b,0]);
-      parts.push([side*.35,.688,z+.19,.16,.014,.017,0x706151,0]);
-    }
-    parts.push([0,.8,side*.73,.072,.25,.072,0xffdfb0,0],
-      [0,.958,side*.73,.044,.084,.044,0xffaf47,.13]);
+    parts.push([side*.43,.44,0,.054,.12,1.82,0x643922,0]);
   }
   const table=woodwork(parts);
-  table.add(woodwork(bowls,new T.CylinderGeometry(.5,.29,1,12)));
+  table.add(supperWare());
   table.position.set(415.55,ground(415.55*16,196.5*16)+.038,196.5);
   return table;
 }
