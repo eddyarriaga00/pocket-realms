@@ -351,49 +351,49 @@ body.contrast :is(#journal,#bag) :is(.harePlate,.larchPlate) p {color:#20140f}
 
 /* The keeper's field book. Leave the city journal and high contrast
    colour scheme untouched. The icons are drawn at the actual tab size. */
-body.forestPath #journal .jbook {border-radius:12px;max-width:490px}
-body.forestPath:not(.contrast) #journal {
+body:is(.forestPath,.eclipseRoam) #journal .jbook {border-radius:12px;max-width:490px}
+body:is(.forestPath,.eclipseRoam):not(.contrast) #journal {
   background:radial-gradient(ellipse at top,#241916a8,#080811e8);
   backdrop-filter:none;-webkit-backdrop-filter:none;
 }
-body.forestPath:not(.contrast) #journal .jbook {
+body:is(.forestPath,.eclipseRoam):not(.contrast) #journal .jbook {
   background:linear-gradient(103deg,#251819 0,#191820 9%,#15151e 67%,#211b22);
   border:1px solid #bb609aa1;color:#f3cfe6;
 }
-body.forestPath #journal .jbook header {padding:5px 10px 5px 16px}
-body.forestPath:not(.contrast) #journal .jbook header {
+body:is(.forestPath,.eclipseRoam) #journal .jbook header {padding:5px 10px 5px 16px}
+body:is(.forestPath,.eclipseRoam):not(.contrast) #journal .jbook header {
   background:linear-gradient(105deg,#542829,#361b22 72%,#24151b);
   border-bottom:3px double #b76097a3;
 }
-body.forestPath #journal #jTitle {font:600 23px/1.2 Georgia,serif;color:#fbd3ec}
-body.forestPath #jTitle::before {
+body:is(.forestPath,.eclipseRoam) #journal #jTitle {font:600 23px/1.2 Georgia,serif;color:#fbd3ec}
+body:is(.forestPath,.eclipseRoam) #jTitle::before {
   content:'';display:inline-block;width:22px;height:28px;margin-right:10px;vertical-align:-6px;
   background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 32' fill='none' stroke='%23edbf7e' stroke-linejoin='round'%3E%3Cpath d='M12 1 22 14 12 31 2 14Z M4 14H20M12 3V29'/%3E%3Ccircle cx='12' cy='14' r='7' fill='%234f2226'/%3E%3Cpath d='M12 7Q13 14 19 14Q13 14 12 21Q11 14 5 14Q11 14 12 7Z' fill='%23fff1bf'/%3E%3C/svg%3E");
 }
-body.forestPath #jClose {background:transparent;border:1px solid #f0b4da56;box-shadow:none;color:#fbd3ec}
-body.forestPath #journal #jBody {padding:10px 12px 16px}
-body.forestPath:not(.contrast) #journal :is(.jnow,.jentry) {border-radius:6px;border:1px solid #bf70a252;background:#29232a}
-body.forestPath:not(.contrast) #journal .jnow {
+body:is(.forestPath,.eclipseRoam) #jClose {background:transparent;border:1px solid #f0b4da56;box-shadow:none;color:#fbd3ec}
+body:is(.forestPath,.eclipseRoam) #journal #jBody {padding:10px 12px 16px}
+body:is(.forestPath,.eclipseRoam):not(.contrast) #journal :is(.jnow,.jentry) {border-radius:6px;border:1px solid #bf70a252;background:#29232a}
+body:is(.forestPath,.eclipseRoam):not(.contrast) #journal .jnow {
   padding:14px 15px 36px;
   background:
    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 340 34' preserveAspectRatio='none'%3E%3Cpath fill='%23696156' d='M0 20 39 12 75 18 108 7 145 22 200 16 216 19 250 8 282 13 318 4 340 18V34H0Z'/%3E%3Cpath fill='%2327252c' d='M0 12 48 24 87 18 142 26 193 19 242 27 282 17 315 22 340 11V34H0Z'/%3E%3Cpath fill='%2314141b' d='m0 23 9-2-4-1 7-10-3 1 6-10 6 11-3-2 7 12-5-2 8 8 5-9-2 1 6-13 7 14-3-2 7 10 37-3 3-9 4 8 21 3 12-2 4-8 4 9 35 3 38-4 4-11 5 10 26 3 8-14 6 11 7-3 4-13 7 14 18-3 5-11 6 13 7-12-2 1 7-10 5 10-2-1 6 10 5-4 4-10 8 13V34H0Z'/%3E%3C/svg%3E") bottom/100% 33px no-repeat,
    radial-gradient(ellipse at 90% 140%,#ac7053,#403235 47%,#252530 95%);
 }
-body.forestPath #journal .jnow h3 {font:400 14px/1.6 Georgia,serif;color:#e9bdd9}
-body.forestPath #journal .jnow h3 em {font:600 23px/1.17 Georgia,serif;color:#fce0f2}
-body.forestPath:not(.contrast) #journal :is(.jnow p,.jentry>p) {color:#e8d4e1;line-height:1.43}
-body.forestPath #journal .jnow p {margin:6px 0}
-body.forestPath #journal .jnow p:last-child {font-style:italic;font-family:Georgia,serif}
-body.forestPath #journal .jentry>summary {cursor:pointer;font:600 16px/1.4 Georgia,serif;color:#eeabd5;padding:11px 0;margin:-10px 0}
-body.forestPath #journal .jentry[open]>summary {margin-bottom:0}
-body.forestPath:not(.contrast) #journal #jTabs {background:#18151c;border-top:1px solid #996d47;padding:4px 6px}
-body.forestPath #journal #jTabs button {min-height:46px;border-radius:6px}
-body.forestPath:not(.contrast) #journal #jTabs .on {background:#49252b;color:#f8b3df;box-shadow:inset 0 0 0 1px #ce73ad77}
-body.forestPath #journal #jTabs button i {font-size:0;display:block;width:21px;height:21px;background:center/contain no-repeat}
-body.forestPath #journal #jTabs [data-j=story] i {background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f7dcab' stroke-width='1.5'%3E%3Cpath d='M2 5Q6 3 12 6Q18 3 22 5V19Q17 17 12 20Q7 17 2 19ZM12 6V20M5 9l4 1M5 12l4 1M15 10l4-1M15 13l4-1'/%3E%3C/svg%3E")}
-body.forestPath #journal #jTabs [data-j=tasks] i {background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f7dcab' stroke-width='1.5'%3E%3Cpath d='M12 2 21 12 12 22 3 12Z M8 12l3 3 5-6'/%3E%3C/svg%3E")}
-body.forestPath #journal #jTabs [data-j=notes] i {background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f7dcab' stroke-width='1.5'%3E%3Cpath d='M3 22 17 7M7 17Q7 4 21 3L19 10 14 12 17 13Q14 17 7 17Z'/%3E%3C/svg%3E")}
-body.forestPath.largeText #journal :is(.harePlate,.larchPlate) p {font-size:17px}
+body:is(.forestPath,.eclipseRoam) #journal .jnow h3 {font:400 14px/1.6 Georgia,serif;color:#e9bdd9}
+body:is(.forestPath,.eclipseRoam) #journal .jnow h3 em {font:600 23px/1.17 Georgia,serif;color:#fce0f2}
+body:is(.forestPath,.eclipseRoam):not(.contrast) #journal :is(.jnow p,.jentry>p) {color:#e8d4e1;line-height:1.43}
+body:is(.forestPath,.eclipseRoam) #journal .jnow p {margin:6px 0}
+body:is(.forestPath,.eclipseRoam) #journal .jnow p:last-child {font-style:italic;font-family:Georgia,serif}
+body:is(.forestPath,.eclipseRoam) #journal .jentry>summary {cursor:pointer;font:600 16px/1.4 Georgia,serif;color:#eeabd5;padding:11px 0;margin:-10px 0}
+body:is(.forestPath,.eclipseRoam) #journal .jentry[open]>summary {margin-bottom:0}
+body:is(.forestPath,.eclipseRoam):not(.contrast) #journal #jTabs {background:#18151c;border-top:1px solid #996d47;padding:4px 6px}
+body:is(.forestPath,.eclipseRoam) #journal #jTabs button {min-height:46px;border-radius:6px}
+body:is(.forestPath,.eclipseRoam):not(.contrast) #journal #jTabs .on {background:#49252b;color:#f8b3df;box-shadow:inset 0 0 0 1px #ce73ad77}
+body:is(.forestPath,.eclipseRoam) #journal #jTabs button i {font-size:0;display:block;width:21px;height:21px;background:center/contain no-repeat}
+body:is(.forestPath,.eclipseRoam) #journal #jTabs [data-j=story] i {background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f7dcab' stroke-width='1.5'%3E%3Cpath d='M2 5Q6 3 12 6Q18 3 22 5V19Q17 17 12 20Q7 17 2 19ZM12 6V20M5 9l4 1M5 12l4 1M15 10l4-1M15 13l4-1'/%3E%3C/svg%3E")}
+body:is(.forestPath,.eclipseRoam) #journal #jTabs [data-j=tasks] i {background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f7dcab' stroke-width='1.5'%3E%3Cpath d='M12 2 21 12 12 22 3 12Z M8 12l3 3 5-6'/%3E%3C/svg%3E")}
+body:is(.forestPath,.eclipseRoam) #journal #jTabs [data-j=notes] i {background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f7dcab' stroke-width='1.5'%3E%3Cpath d='M3 22 17 7M7 17Q7 4 21 3L19 10 14 12 17 13Q14 17 7 17Z'/%3E%3C/svg%3E")}
+body:is(.forestPath,.eclipseRoam).largeText #journal :is(.harePlate,.larchPlate) p {font-size:17px}
 #journal .nightRoute {padding:0;list-style:none;margin:8px 0 0}
 #journal .nightRoute li {display:flex;gap:10px;align-items:baseline;padding:9px 0;font:600 15px/1.4 Georgia,serif;border-top:1px solid #bf70a238;color:#f7afdd}
 #journal .nightRoute li.done {color:#d4c8bc;font-weight:400}
