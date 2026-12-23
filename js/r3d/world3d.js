@@ -107,6 +107,7 @@ export async function createR3D(G) {
   const sun = new T.DirectionalLight(0xfff2dd, 2); sun.castShadow = true; let shadowsLive = true; sun.shadow.mapSize.setScalar(recovering ? 1024 : 2048);
   { const sb = recovering ? 18 : 26; Object.assign(sun.shadow.camera, { left: -sb, right: sb, top: sb, bottom: -sb, near: 1, far: 120 }); }
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04; scene.add(sun, sun.target);
+  const draft={value:new T.Vector3()};
   const UT = { value: 0 }, foliageTime = { value: 0 }, UP = { value: new T.Vector3() };
   const mobileSurface=matchMedia('(pointer: coarse)').matches;
   const budget=new FrameBudget();
@@ -190,10 +191,13 @@ export async function createR3D(G) {
     s.uniforms.uFrost=frost;
     s.fragmentShader='uniform float uFrost;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.54,.74,.85)+.25*diffuseColor.rgb,.76*uFrost);`);
-    s.uniforms.uT = foliageTime; s.uniforms.uP = UP; s.vertexShader = 'uniform float uT; uniform vec3 uP;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    s.uniforms.uDraft=draft; s.uniforms.uT = foliageTime; s.uniforms.uP = UP; s.vertexShader = 'uniform vec3 uDraft; uniform float uT; uniform vec3 uP;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
     #ifdef USE_INSTANCING
       vec3 ip = instanceMatrix[3].xyz; float k = position.y * position.y * 4.0;
-      transformed.x += sin(uT * 2.1 + ip.x * 0.9 + ip.z * 0.6) * 0.1 * k; transformed.z += cos(uT * 1.7 + ip.z * 0.8) * 0.06 * k;
+      // Project the world gust onto each randomly rotated tuft.
+      vec2 localWind=(vec4(uDraft.x,0.,uDraft.y,0.)*instanceMatrix).xz;
+      float ripple=sin(uT*2.1+ip.x*.64+ip.z*.38);
+      transformed.xz+=localWind*(.13+.09*ripple)*k;
       vec2 aw = ip.xz - uP.xz; float d = length(aw); transformed.xz += normalize(aw + 0.001) * max(0.0, 1.0 - d / 0.9) * 0.5 * k;
     #endif`);
     s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);'); };
@@ -4556,7 +4560,7 @@ export async function createR3D(G) {
     }
     if((forestGroup.visible||G.openingStage)&&!forestGroup.userData.loading&&H&&FL===1&&performance.now()>(forestGroup.userData.retry||0)){
       forestGroup.userData.loading=true;
-      import('./forest.js').then(m=>m.forestSet(gy,city,glowTex,frost,patchValleyTrees)).then(items=>{
+      import('./forest.js').then(m=>m.forestSet(gy,city,glowTex,frost,patchValleyTrees,draft)).then(items=>{
         forestGroup.add(...items);
         if(!city){
           const lane=items.find(o=>o.userData.soleHeight)?.userData;
@@ -5054,6 +5058,9 @@ export async function createR3D(G) {
     const weatherDt = G.streetPaused ? 0 : dt;
     weather(cl, FL, day, nightK, weatherDt, G.gentle, daylight, disk);
     updateStreetWind(cl, weatherDt);
+    // Forecast speed ranges from .7 on still mornings to 5 in storms.
+    const gust=G.gentle?0:(.84+.16*Math.sin(foliageTime.value*1.7))/5;
+    draft.value.set(streetWind.x*gust,streetWind.y*gust,foliageTime.value);
     if (post) { const sp = post.U.sp.value; _sv.copy(sunDir).multiplyScalar(300).add(camera.position).project(camera); // where the sun is on screen, for the glare
       const on = day && _sv.z < 1 && Math.abs(_sv.x) < 1.15 && Math.abs(_sv.y) < 1.15 ? (1 - nightK) * (1 - caveK) * clamp((1.15 - Math.max(Math.abs(_sv.x), Math.abs(_sv.y))) * 5) : 0;
       sp.set(_sv.x * 0.5 + 0.5, _sv.y * 0.5 + 0.5, on * disk * (cl.blizzard ? 0 : 1 - (cl.intensity || 0)*.95)); }

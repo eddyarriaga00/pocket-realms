@@ -1,3 +1,4 @@
+import {dressEaves} from './eaves.js';
 import {deerPath} from '../eclipse/ridge.js';
 import {palmWorld} from './grip.js';
 import {district} from './district.js';
@@ -808,28 +809,28 @@ function dressHearth(scene,glowTex){
   };
 }
 
-function dressPennants(scene){
+function dressPennants(scene,draft){
   const west=scene.getObjectByName('WestPennant'),east=scene.getObjectByName('EastPennant');
   const torn=scene.getObjectByName('TornPennant');
   if(!west||!east||!torn)return;
-  const breeze={value:0};
+
   const fabric=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
   const shadow=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,side:T.DoubleSide});
   // Fold the free ends and their shadows together, pinned at the rail.
   fabric.onBeforeCompile=shadow.onBeforeCompile=shader=>{
-    shader.uniforms.uBreeze=breeze;
-    shader.vertexShader='uniform float uBreeze;\n'+shader.vertexShader.replace(
+    shader.uniforms.uBreeze=draft;
+    shader.vertexShader='uniform vec3 uBreeze;\n'+shader.vertexShader.replace(
       '#include <begin_vertex>',`#include <begin_vertex>
       float hem=clamp((3.22-position.y)*.58,0.,1.);
-      float beat=uBreeze*2.5+position.x*2.7-hem*4.;
-      transformed.z+=hem*hem*(.085+.13*sin(beat));
-      transformed.x+=hem*.05*sin(beat*.64);`);
+      float beat=uBreeze.z*2.5+position.x*2.7-hem*4.;
+      transformed.xz+=hem*hem*uBreeze.xy*(.24+.13*sin(beat));
+      transformed.z+=hem*.055*sin(beat*.64)*length(uBreeze.xy);`);
   };
   for(const flag of [west,east,torn]){
     flag.material=fabric;
     flag.customDepthMaterial=shadow;
     flag.geometry.computeBoundingSphere();
-    flag.geometry.boundingSphere.radius+=.24;
+    flag.geometry.boundingSphere.radius+=.45;
   }
   scene.userData.story=(f,t,calm)=>{
     const w=f.winter;
@@ -838,7 +839,7 @@ function dressPennants(scene){
     const mend=f.step===5&&w?.index===3;
     torn.visible=mend&&!w.step;
     east.visible=!mend;
-    breeze.value=calm?0:t;
+
   };
 }
 
@@ -1196,7 +1197,7 @@ async function forestCraft(sites){
   };
 }
 
-export async function forestSet(terrain,city=false,glowTex,frost={value:0},patchTrees){
+export async function forestSet(terrain,city=false,glowTex,frost={value:0},patchTrees,draft={value:new T.Vector3()}){
   const loader=new GLTFLoader().register(landmarkSurfaces);
   let ready;
   const kit=footway().then(parts=>ready=parts);
@@ -1280,7 +1281,7 @@ export async function forestSet(terrain,city=false,glowTex,frost={value:0},patch
           p.needsUpdate=true;g.computeBoundingBox();g.computeBoundingSphere();
         });
       }
-      dressPennants(scene);
+      dressPennants(scene,draft);
     }
     if(name==='college'){
       const hour=scene.getObjectByName('AetherHour'),minute=scene.getObjectByName('AetherMinute');
@@ -1299,6 +1300,7 @@ export async function forestSet(terrain,city=false,glowTex,frost={value:0},patch
       }
     }
     if(name==='cottage')dressHearth(scene,glowTex);
+    if(['college','arlen','infirmary','cottage'].includes(name))dressEaves(scene,name,draft);
     if(stations[name]&&name!=='resin')dressWorkshop(scene,name);
     if(name==='spring'){
       const ripple=new T.Mesh(new T.RingGeometry(.92,1,32),new T.MeshBasicMaterial({color:0xc8ffff,transparent:true,depthWrite:false}));
