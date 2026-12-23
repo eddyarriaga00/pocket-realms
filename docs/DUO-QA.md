@@ -86,3 +86,9 @@ Run `node tools/calendar.mjs` and `node tools/atlas-weather.mjs`. With the local
 ## Night at the spring
 
 [WebKit reference, 435 × 640](qa/cottage-spring.jpg) · Run `SHOTS=1 node tools/cottage-light.cjs` with the local server on port 8175. The fixture uses the white wick in “A place to stand” and a high camera looking over the spring toward the cottage. Check that the stone arch, spout and water stay visible, the quest glow does not cut through the slope, and the lantern frame remains distinct. On device, orbit behind the lamp and cottage to check that the yard stays lit when the camera hides their models.
+
+### Story camera rule
+
+Keep the opening prologue illustrated. Every subsequent story page, including single lines, long narration, choices and object inspections, must play in the live world with a moving camera. Prefer shots of the action and reactions. Keep motion bounded while the reader waits and respect Reduced Motion. Leave diagrams available as reference material. Check that the renderer continues drawing under the subtitles even when gameplay is paused.
+
+Run `node tools/director.mjs` for camera coverage and `node tools/live-scene.cjs http://127.0.0.1:8175` against a local server with Playwright WebKit. The latter checks the spring insert, the cut to Kasumi and camera movement late in the reply at 435 × 640.

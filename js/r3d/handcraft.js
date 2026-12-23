@@ -34,6 +34,27 @@ function workshop(){
   return {place,turn,rod,finish};
 }
 
+// The childhood pail is stitched hide. Daniel's wooden well bucket
+// belongs to the later household years.
+export function springPail(){
+  const {turn,rod,finish}=workshop();
+  turn(0,0,0,[[0,0],[.16,0],[.204,.32],[.196,.34],[.18,.32],[.15,.015]],0x763a22);
+  for(const y of [.04,.29]){
+    const r=.165+y*.135;
+    turn(0,y,0,[[r,0],[r+.006,.022]],0x44251c);
+  }
+  turn(0,.267,0,[[.175,0],[0,0]],0x538a91);
+  for(let i=0;i<9;i++){
+    const h=.062+i*.023;
+    rod([.053,h,.152+h*.14],[.067,h+.01,.148+h*.14],.0035,0xd0ac76);
+  }
+  for(let i=0;i<12;i++){
+    const point=a=>[.2*Math.cos(a),.302+.24*Math.sin(a),0];
+    rod(point(i*Math.PI/12),point((i+1)*Math.PI/12),.013,0x9b6843);
+  }
+  return finish('Leather pail');
+}
+
 export function makeBucket(repair){
   const {turn,place,rod,finish}=workshop();
   const iron=0x494048;

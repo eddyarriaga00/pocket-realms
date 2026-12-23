@@ -1,3 +1,5 @@
+import {movingShot,springShot} from './eclipse/director.js';
+import {waitingMare} from './eclipse/settlement.js';
 import {fixedSteps, arriveAtGate} from './simulation.js';
 import { bindHold } from './hold-input.js';
 import { checkpoint, encodeFloor, decodeFloor, restoreProgress } from './checkpoint.js';
@@ -8562,7 +8564,7 @@ function childResume(){if(CH.live)return;CH.live=true;childEnter(true)}
 function dreadSet(k){const on=k!=null;document.body.classList.toggle('hunted',on);if(on){const v=Math.round(k*20)/20;if(v!==CH.dreadV){CH.dreadV=v;document.documentElement.style.setProperty('--dread',v)}}else CH.dreadV=-1}
 function dropHunter(){dreadSet(null);if(CH.cutOn){CH.cutOn=false;document.body.classList.remove('catching')}CH.glance=0;CH.caught=0;if(CH.hunter){enemies=enemies.filter(e=>e!==CH.hunter);CH.hunter=null}if(CH.watch){enemies=enemies.filter(e=>e!==CH.watch);CH.watch=null}CH.decoy=null}
 /* Where the camera stands for a story page, by the page's picture. Only places that exist in the world near the hero. */
-let cineKey='',cineT0=0;
+
 function cineShot(k,who){
   if(CH.in&&ROOM.inside&&r3){ /* supper at seven is played inside the cottage: the bench with the two cups, Elias at its east end, the hearth behind */
     const v=ROOM.view();if(!v)return null;const X=v.x,Y=v.y;
@@ -8590,8 +8592,8 @@ function cineShot(k,who){
     const portrait=innerHeight>innerWidth;
     s={at:{x:hx,y:hy},yaw:-1.06,dist:portrait?4.5:3.6,pitch:.13,y:.68,push:.012,orbit:.006};
   }
-  else if(k==='mare'){const c0=P.stats.lostForest.child,m=P.riding?[hx,hy]:(c0.mareAt||MARE);s={at:{x:m[0],y:m[1]},yaw:Math.atan2(hx-m[0],hy-m[1])+.7,dist:3.4,pitch:.1,y:1.2,push:.03,orbit:.01}}
-  else if(k==='graves' && P.stats.lostForest.child.i===1)s={at:{x:448.9,y:295.3},yaw:1.3,dist:2.75,pitch:.36,y:.35,push:.015,orbit:.01};
+  else if(k==='mare'){const c0=P.stats.lostForest.child,m=P.riding?[hx,hy]:(c0?.mareAt||MARE);s={at:{x:m[0],y:m[1]},yaw:Math.atan2(hx-m[0],hy-m[1])+.7,dist:3.4,pitch:.1,y:1.2,push:.03,orbit:.01}}
+  else if(k==='graves' && P.stats.lostForest.child?.i===1)s={at:{x:448.9,y:295.3},yaw:1.3,dist:2.75,pitch:.36,y:.35,push:.015,orbit:.01};
   else if(k==='graves')s={at:{x:450.66,y:293.05},yaw:Math.PI+.75,dist:2.9,pitch:.28,y:.28,push:.014,orbit:.008}
   else if(k==='register')s={at:{x:D[0]+2.5,y:D[1]+7},yaw:.35,dist:3.2,pitch:-.62,y:2.3,push:-.03,orbit:.02} /* nobody in frame: the night sky over the road */
   else if(k==='river'||k==='crossing')s={at:{x:440.5,y:224},yaw:.95,dist:6.8,pitch:.2,y:1,push:.06,orbit:.008};
@@ -8601,10 +8603,9 @@ function cineShot(k,who){
 globalThis.__lessonSound=sfx;
 globalThis.__chapterShot=(image,title,index)=>{
   const f=P.stats.lostForest;
-  if(!r3||!f?.dawn||ROOM.inside||!onForestPath())return null;
+  if(!r3||!f?.dawn||childActive()||ROOM.inside||!onForestPath())return null;
   return r3.chapterShot(f,image,title,index);
 };
-globalThis.__cineShot=(k,who)=>!!cineShot(k,who);
 function childIndoors(on){
   if(on){
     if(ROOM.inside)return;CH.outEl=CH.el?{...CH.el}:null;CH.outTo=CH.elTo;
@@ -9462,6 +9463,13 @@ const G3 = {
   /* the director: a framing for the current story moment, blended in by the renderer */
   get studio(){return STUDIO},
   get storyCam(){
+    const sc=this.directedView;
+    const page=document.getElementById('forestScene');
+    if(!sc||!page?.dataset.shot||STUDIO||globalThis.__camOverride)return sc;
+    const seconds=sc.elapsed??(performance.now()-page.pageStart)/1000;
+    return movingShot(sc,seconds,SET.calm||SET.reduceMotion,ROOM.inside);
+  },
+  get directedView(){
     if(!started)return null;
     if(globalThis.__camOverride)return globalThis.__camOverride; /* test hook: a fixed shot for screenshots */
     if(STUDIO)return STUDIO.cam||null;
@@ -9482,11 +9490,27 @@ const G3 = {
       }
       return {id:'hall-'+hallView,at:{x:P.x/T,y:P.y/T},yaw:0,dist:4.8,pitch:.52,y:1.2,snap:true};
     }
-    {const dialog=document.getElementById('forestScene'),k=dialog?.dataset.shot,cs=dialog?.storyShot||(k&&cineShot(k));if(k==='handover'&&childActive())CH.given=P.stats.lostForest.child.beat; /* from this page on the child is in his coat, not her arms */
-      if(cs){const shot=cs.key||k;if(cineKey!==shot){cineKey=shot;cineT0=performance.now()}const t=Math.min(20,(performance.now()-cineT0)/1000);
-        const elapsed=cs.key?(SET.calm||SET.reduceMotion?0:Math.min(t,6)):t;
-        return {id:'cine-'+shot,at:cs.at,seek:!!cs.key,gnd:!!cs.key,yaw:cs.yaw+(cs.orbit??.01)*elapsed,dist:cs.dist-(cs.push||.03)*elapsed,pitch:cs.pitch,y:cs.y,low:1,snap:CH.in||cs.snap?1:0}}
-      else cineKey=''}
+    const k=page?.dataset.shot;
+    if(k){
+      if(k==='handover'&&childActive())CH.given=P.stats.lostForest.child.beat;
+      let cs=page.storyShot;
+      const mare=page.scenePart==='mareWater'&&waitingMare(P.stats.lostForest);
+      if(mare){
+        cs=springShot(page.pageIndex,(performance.now()-page.pageStart)/1000,mare,SET.calm||SET.reduceMotion);
+        if(cs.action==='knock'){
+          const beat=cs.elapsed>.79?2:cs.elapsed>.31?1:0;
+          if(beat>(page.knocks||0)){page.knocks=beat;sfx('hoof')}
+        }
+      }
+      // Legacy and childhood pages can lack a director entry. Hold a
+      // local reverse angle instead of cutting away to a painted image.
+      if(!cs)cs= page.coverage ??= cineShot(k)||{
+        at:{x:P.x/T,y:P.y/T},yaw:page.pageIndex%2?-.62:.58,
+        dist:ROOM.inside?3.1:3.75,pitch:ROOM.inside ? .48 : .27,y:1.03
+      };
+      return {...cs,id:'cine-'+(cs.key||k)+'/'+page.pageIndex,
+        seek:!!cs.key&&!cs.action,gnd:!!cs.key,low:1,snap:CH.in||cs.snap?1:0};
+    }
     if(sysCamT>performance.now())return {id:'sys',yaw:0,orbit:.45,dist:2.7,pitch:.08,y:1.1};
     {const shot=HUNT.cam();if(shot)return shot}
     if(!childActive()||!CH.live)return null;
@@ -9721,7 +9745,7 @@ function runFrame(now) {
   // alive, but don't render a hidden world or continuously rebuild map pins.
   // Illustrated pages cover the whole screen. Submit one preparation frame
   // and one for deferred scenery, then let the GPU sleep until the page closes.
-  if(started&&paused&&P.stats.lostForest?.line!=null&&!qualityDirty&&!G3.inspect){
+  if(started&&paused&&!qualityDirty&&document.querySelector('#forestScene.openingPlate[open]')){
     if(storyWarmAt>now)return;
     storyWarmAt=storyWarmAt?Infinity:now+600;
   }else storyWarmAt=0;
@@ -9730,7 +9754,7 @@ function runFrame(now) {
   // when the player changes view, then sleep as for the other menus.
   const watch=G3.watchman;
   if(lastWatch!==watch){lastWatch=watch;qualityDirty=true}
-  const covered = keeperOpen || atlas || $('#journal').classList.contains('open') || phoneOpen() || $('#bag').classList.contains('open');
+  const covered = !document.body.classList.contains('cineLive') && (keeperOpen || atlas || $('#journal').classList.contains('open') || phoneOpen() || $('#bag').classList.contains('open'));
   if (qualityDirty || !started || !paused || !covered) {
     coveredSince = 0;
     draw();

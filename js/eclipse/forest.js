@@ -427,25 +427,27 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
     }
     const revision=part===trail[state.step]&&(examLine(state)||seasonLine(state)||familyLine(state)||roadLine(state));
     if(revision)[image,title,line]=revision;
-    /* Every story page plays as a cutscene: letterboxed, the words as subtitles. Where the place stands in the world the
-       camera goes there; elsewhere the painting itself drifts and cuts. */
-    const cine=!closeup&&!d.classList.contains('openingPlate');
+    // Only the illustrated opening uses a full-screen plate. Dialogue,
+    // choices and prop inspections keep the live renderer underneath.
+    const opening=d.classList.contains('openingPlate');
+    const cine=!closeup&&!opening;
     d.classList.toggle('cine',cine);
-    let liveShot=false;
-    if(cine){
-      d.roomShot=part.roomShot;
-      d.storyShot=part.indoor||part.roomShot?null:globalThis.__chapterShot?.(image,title,state.line);
-      if(part.indoor)d.dataset.hall=part.id;
-      const live=liveShot=!!part.roomShot||!!part.indoor||!!d.storyShot||!!globalThis.__cineShot?.(image,title);
-      d.dataset.shot=live?image:'';d.dataset.kb=String(state.line%4);
-      d.classList.toggle('live',live);
-      document.body.classList.add('cinePage');document.body.classList.toggle('cineLive',live);
-    }
-    const picture=el('img'),src='icons/eclipse/'+image+(image==='ward-plan'||image==='north-window'?'.svg':'.webp');
-    if(liveShot){picture.hidden=true;picture.dataset.want=''} /* a page played live in the world needs no still, so none is fetched */
+    d.classList.toggle('live',cine);
+    d.pageStart=performance.now();
+    d.pageIndex=state.line;
+    d.coverage=null;d.knocks=0;
+    d.scenePart=part.id;
+    d.roomShot=part.roomShot;
+    d.storyShot=cine&&!part.indoor&&!part.roomShot
+      ?globalThis.__chapterShot?.(image,title,state.line):null;
+    if(part.indoor)d.dataset.hall=part.id;
+    d.dataset.shot=cine?image:'';
+    if(cine)document.body.classList.add('cinePage','cineLive');
+    if(closeup)d.classList.add('inWorld');
+    const picture=el('img'),src='icons/eclipse/'+image+'.webp';
+    if(!opening){picture.hidden=true;picture.dataset.want=''}
     else if((picture.dataset.want||picture.getAttribute('src'))!==src){
-      picture.alt=image==='north-window'?'Three arrows trace the red cord from the cottage window to a lamp between birches. Two strokes at each end.':
-        image==='ward-plan'?'Two boundary posts 30 paces apart. The first 5 paces are marked in gold.':'';
+      picture.alt='';
       picture.hidden=false;
       picture.onerror=()=>{picture.hidden=true};
       /* the page keeps its last picture until the next one has arrived, so there is never an empty frame */

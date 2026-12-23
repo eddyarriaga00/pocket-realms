@@ -1,4 +1,4 @@
-import {stableYard,makeBucket} from './handcraft.js';
+import {stableYard,makeBucket,springPail} from './handcraft.js';
 import {solarTime} from '../eclipse/calendar.js';
 import {gullRock} from './gull-rock.js';
 import {headland,deerPath,crag} from '../eclipse/ridge.js';
@@ -2994,7 +2994,29 @@ export async function createR3D(G) {
     kumo.tick(null,dt,t,kumo.speed,{low:c.eliasMounted?0:.45+.25*Math.sin(t*.6)});
     horseGrade(kumo,x,y,kumo.yaw,dt);
   }
-  let mare=null,mareHead=0;
+  let mare=null,mareHead=0,rinsePail;
+  function springAction(shot){
+    const wash=shot?.action==='wash';
+    if(wash&&!rinsePail){
+      rinsePail=springPail();
+      scene.add(rinsePail);
+    }
+    if(rinsePail)rinsePail.visible=wash;
+    if(wash){
+      const t=G.gentle?1:Math.min(1,shot.elapsed/3);
+      const dip=Math.sin(Math.PI*t);
+      rinsePail.position.set(443.64-.18*dip,gy(443.4*TS,213.2*TS)+.44-.22*dip,213.42);
+      rinsePail.rotation.z=.13+dip*.69;
+    }
+    if(mare?.root.visible&&(shot?.action==='knock'||shot?.action==='listen')){
+      const t=shot.elapsed;
+      const strike=shot.action==='knock'&&!G.gentle
+        ? Math.sin(Math.PI*clamp((t% .48)/.31))*(t<.96?1:0) : 0;
+      mare.legs[0].rotation.x-=strike*.86;
+      mare.neck.rotation.x-=mareHead*1.5+.07*strike;
+      mare.head.rotation.x-=mareHead*.45+.12;
+    }
+  }
   function mareTick(m,dt,t){
     if(!m||G.indoor||G.P.riding){if(mare)mare.root.visible=false;return}
     if(!mare){mare=horse();mare.root.scale.setScalar(.52);scene.add(mare.root);mare.yaw=Math.atan2(G.P.x/TS-m.x,G.P.y/TS-m.y)}
@@ -4793,6 +4815,10 @@ export async function createR3D(G) {
         look=talkAim.set(x,y+(reading ? 2.06 : 2.035)-drop,z+(reading ? .45 : .34));
       }
     }
+    if(inspect&&!G.gentle){
+      const age=(performance.now()-document.getElementById('forestScene').pageStart)/1000;
+      camera.position.lerp(look,.062*(1-Math.exp(-age/3))+.012*Math.sin(age*.68));
+    }
     if(P.pk?.rock){
       const k=P.pk;
       k.view=(k.view||0)+((k.top?1:0)-(k.view||0))*(1-Math.exp(-dt*3));
@@ -4997,6 +5023,7 @@ export async function createR3D(G) {
         obj.visible=!(along>-.1 && along<1 && (dx-along*rayX)**2+(dz-along*rayZ)**2<radius*radius);
         // A high camera can see over the spring arch. A top-down
         // intersection alone used to hide the basin and expose the marker.
+        if(obj.userData.ripple&&storyCamera?.action==='wash')obj.visible=true;
         if(!obj.visible && obj.userData.ripple){
           const sightY=camera.position.y+(py-camera.position.y)*along;
           if(sightY>obj.position.y+1.56)obj.visible=true;
@@ -5078,7 +5105,7 @@ export async function createR3D(G) {
       tickWalkers(dt); tickTraffic(dt);
     } else sigPrev=null;
     tickSignals(cityTime);
-    people(dt, t); groundPeople(woodland); creatures(dt, t);
+    people(dt, t); springAction(storyCamera); groundPeople(woodland); creatures(dt, t);
     // Keep the current sign sweep and TV image when motion is reduced.
     if (!G.gentle) CTIME.value += weatherDt;
     tickGlow(nightK, t);

@@ -78,3 +78,31 @@ export function chapterShot(f, image, title, index, x, z, cast) {
   return wide ? frame(x,z,.44,4.75,.31,1) :
     frame(x,z,reverse*2.54,2.85,.14,f.age < 15 ? .92 : 1.17);
 }
+
+// Reusable live coverage for dialogue, including long reads and choices.
+// Ease into a composition, then hold it with bounded lateral movement.
+export function movingShot(shot,seconds,still=false,interior=false){
+  const t=still?0:seconds;
+  const progress=1-Math.exp(-t/3.2);
+  const drift=Math.sin(t*.49);
+  const side=Math.sign(shot.orbit||1);
+  const distance=shot.dist??3;
+  const travel=interior ? .055 : .14;
+  return {...shot,
+    yaw:(shot.yaw??0)+side*travel*(progress+.32*drift),
+    dist:distance*(1-(interior ? .045 : .105)*progress-.012*Math.sin(t*.68)),
+    pitch:(shot.pitch??.25)+.018*Math.sin(t*.38),
+    orbit:0
+  };
+}
+
+export function springShot(index,seconds,mare,still){
+  const cut=index===0&&!still&&seconds>=3.2;
+  if(index===0&&!cut)return {
+    key:'wash',at:{x:443.4,y:213.2},dist:3.05,yaw:.46,pitch:.51,y:.34,
+    snap:true,action:'wash',elapsed:seconds
+  };
+  return {key:cut?'rail-knocks':'rail-answer',at:{x:mare.x,y:mare.y},
+    dist:cut?4.4:3.35,yaw:cut?-.69:.6,pitch:cut?.24:.15,y:.78,
+    snap:true,action:cut?'knock':'listen',elapsed:cut?seconds-3.2:seconds};
+}
