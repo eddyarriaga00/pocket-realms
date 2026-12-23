@@ -2989,7 +2989,11 @@ function use(a0) {
     if(a.story===1){
       // Keep the saved checkpoint on the sill until the actual crossing.
       releaseControls();P.moving=false;P.vx=P.vy=0;
-      ROOM.view().L.house.climb=G3.gentle?1:.001;
+      const house=ROOM.view().L.house;
+      if(house.climb)return;
+      house.climb=G3.gentle?1:.001;
+      house.farewellTime=G3.gentle?0:1.9;
+      if(house.farewellTime)document.body.classList.add('breachFarewell');
       useMoreT=0;renderUsePrompt();return;
     }
     ROOM.leave();
@@ -6088,6 +6092,10 @@ function update(dt) {
     if(h.climb){
       // Visual vault only. Never feed the height to fall damage or save
       // the temporary indoor coordinates as the outdoor return point.
+      if(h.farewellTime>0){
+        h.farewellTime=Math.max(0,h.farewellTime-dt);
+        return;
+      }
       h.climb+=dt/1.42;
       if(!CH.in&&h.climb>.68&&!h.lastCount){h.lastCount=true;chat('Elias','Six.')}
       if(h.climb>=1){
@@ -6096,6 +6104,7 @@ function update(dt) {
           chat('Elias','Go.');releaseControls();renderUsePrompt();return;
         }
         const f=P.stats.lostForest;
+        document.body.classList.remove('breachFarewell');
         ROOM.leave();f.step=2;f.household.escape='outside';
         releaseControls();forestPlace(440.5*T,202.1*T);
         qtCache=forestGoal();useMoreT=0;renderUsePrompt();renderQuest();save(true);
@@ -9723,6 +9732,12 @@ const G3 = {
     if(ROOM.chapter==='keeperHome'){
       const room=ROOM.view(), climb=room.L.house?.climb;
       if(climb&&!this.gentle){
+        const house=room.L.house;
+        if(house.farewellTime>0){
+          const keeper=house.people.find(a=>a.name==='Elias');
+          if(keeper)return {id:'elias-last-look',at:{x:room.x+keeper.x,y:room.y+keeper.z},
+            yaw:keeper.yaw,dist:2.15,pitch:.05,y:1.35,snap:true};
+        }
         const outside=climb>.66;
         return {id:outside?'sill-reverse':'sill-shoulder',
           at:{x:room.x+10,y:room.y+(outside?.7:.38)},yaw:outside?Math.PI:.49,

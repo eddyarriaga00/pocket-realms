@@ -69,7 +69,7 @@ export function buildRoom(L, sharedMaterial, glowTex, title) {
   const wall = (w, h, d, x, y, z) => { box(w, h, d, x, y, z, wallM, false); box(w + 0.02, 0.05, d + 0.02, x, y + h / 2 + 0.025, z, capM, false); };
   if(L.chapter==='keeperHome'){
     // Leave the north sash open all the way through the structural wall.
-    for(const [left,right,bottom,top] of [[-t,9.27,0,WH],[10.73,W+t,0,WH],[9.27,10.73,0,.83],[9.27,10.73,2.29,WH]])
+    for(const [left,right,bottom,top] of [[-t,3.27,0,WH],[3.27,4.73,0,.83],[3.27,4.73,2.29,WH],[4.73,9.27,0,WH],[10.73,W+t,0,WH],[9.27,10.73,0,.83],[9.27,10.73,2.29,WH]])
       box(right-left,top-bottom,t,(left+right)/2,(top+bottom)/2,-t/2,wallM,false);
   }else wall(W + t * 2, WH, t, W / 2, WH / 2, -t / 2);
   wall(t, WH, H, -t / 2, WH / 2, H / 2); wall(t, WH, H, W + t / 2, WH / 2, H / 2);

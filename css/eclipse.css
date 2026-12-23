@@ -1047,3 +1047,9 @@ body:has(#start.eclipse.on[data-page=landing]) { background-color: #080f15; }
   #start.eclipse.on[data-page=landing]:not(.gated) #landing header { margin-top: 2dvh; }
   #start.eclipse.on[data-page=landing]:not(.gated) #landing footer { zoom: 1.09; }
 }
+
+/* Leave dialogue and pause available while Elias holds the crossing. */
+body.breachFarewell :is(#hud .tl,#quest,#pad,#btns,#hotbar,#zoomPill,#mini){
+  visibility:hidden;
+  pointer-events:none;
+}

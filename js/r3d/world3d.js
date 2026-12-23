@@ -3301,7 +3301,8 @@ export async function createR3D(G) {
         const yaw=a.facing&&!a.seated?Math.atan2(P.x-x,P.y-y):a.yaw;
         person(actor,actor.look,x,y,yaw,dt,{always:true,house:true,height:actor.height,snap:5,seated:a.seated,splint:a.seated,alt:a.seated?-.342:0,
           talk:a.talking&&!G.gentle,listening:a.facing&&!a.talking,
-          chore:h.drill?{work:'answerLine',beat:h.drill===3?h.time-h.pullAt:-1}:
+          chore:a.name==='Elias'&&h.farewellTime>0?{work:'lastReach',beat:1-h.farewellTime/1.9}:
+            h.drill?{work:'answerLine',beat:h.drill===3?h.time-h.pullAt:-1}:
             a.work&&(h.alarm||(!a.talking&&!a.facing))?a:null});
       }
       return;

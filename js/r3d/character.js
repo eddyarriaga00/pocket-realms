@@ -1330,6 +1330,12 @@ export function animate(ch, dt, st = {}) {
           bend=.04+.24*flex;
           break;
         }
+        case 'lastReach':{
+          // One hand stays planted while the other reaches, hesitates and returns.
+          const reach=sign>0?Math.sin(Math.PI*Math.min(1,t))**2:0;
+          x=sign*(.45-.25*reach);y=-.47+.42*reach;z=1.13+.21*reach;
+          bend=.18*reach;break;
+        }
         case 'brace':x=sign*(.45+.05*wave);y=-.47+.06*arc;z=1.13;break;
         case 'warm':y=-.18+.06*wave;x=sign*.24;break;
         case 'fold':x=sign*(.12+.36*wave);y+=.28*arc;break;

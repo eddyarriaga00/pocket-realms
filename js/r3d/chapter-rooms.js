@@ -217,7 +217,7 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
     for(const s of [-1,1])box(1+i*2+s*.47,3.21,.11,.105,1.66,.14,oak,s*.65);
   }
   for(let i=0;i<=7;i++){
-    if(cottage&&i===5)continue;
+    if(cottage&&(i===2||i===5))continue;
     box(i*2,1.3,.09,.145,2.6,.19,oak);
     box(i*2,2.32,.136,.22,.21,.21,honey);
   }
@@ -227,7 +227,7 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
   }
   for(const side of [-1,1]){
     const x=7+side*3;
-    if(!cottage||side<0){
+    if(!cottage){
       box(x,1.55,.16,1.79,1.72,.1,edge);
       for(let j=-1;j<=1;j++){
         for(let k=0;k<3;k++)glow(x+j*.46,1.075+k*.47,.224,.411,.417,.036,
@@ -237,7 +237,7 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
     for(const a of [-1,1]){
       box(x+a*.803,1.54,.31,.22,1.51,.18,accent);
       box(x+a*.803,1.27,.32,.25,.078,.19,brass);
-      if(!cottage||side<0)box(x,1.54,.28,.056,1.03,.063,brass,a*.775);
+      if(!cottage)box(x,1.54,.28,.056,1.03,.063,brass,a*.775);
     }
     box(x,.776,.31,1.9,.12,.47,honey);
     for(let j=1;j<=4;j++)box(7+side*6.88,1.28,j*2,.23,2.56,.17,oak);
@@ -744,10 +744,10 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
   }
   if(cottage){
     // Stage the birch yard behind the opening in the same room-local batches.
-    box(10,-.15,-3.6,11,.22,7,0x343d30);
-    box(10,2.75,-7.1,13,6,.15,0x56647b);
+    box(7,-.15,-3.6,19,.22,7,0x343d30);
+    box(7,2.75,-7.1,20,6,.15,0x56647b);
     box(10,.01,-3.4,1.1,.12,6,0x625340);
-    for(const [x,z,h] of [[8.7,-1.5,3],[11.2,-2.5,3.8],[8,-4,4],[11.8,-5,4.4],[9.3,-6,3.7]]){
+    for(const [x,z,h] of [[3,-1.9,3.1],[4.7,-4,4],[2.2,-5.8,4.4],[8.7,-1.5,3],[11.2,-2.5,3.8],[8,-4,4],[11.8,-5,4.4],[9.3,-6,3.7]]){
       rod(x,h/2,z,.12,h,0xb9b6a6);
       for(let j=1;j<5;j++)box(x+.055,h*j/5,z+.1,.115,.045,.045,0x514b47);
       box(x+.36,h*.72,z,.09,.95,.09,0x82796e,-.64);
@@ -1017,48 +1017,6 @@ function keeperWard(g,canvasTex){
 // A single articulated sash and a rope with fixed GPU storage. The same
 // room can be visited before and after the alarm, including on resume.
 function escapeWindow(g,canvasTex){
-  const outside=canvasTex(256,256,c=>{
-    const sky=c.createLinearGradient(0,0,0,256);
-    sky.addColorStop(0,'#222650');sky.addColorStop(.64,'#8adefc');sky.addColorStop(1,'#213455');
-    c.fillStyle=sky;c.fillRect(0,0,256,256);
-    c.fillStyle='#fffce1';c.beginPath();c.arc(153,69,27,0,7);c.fill();
-    for(let j=0;j<2;j++)for(let i=0;i<18;i++){
-      const x=i*16,y=80+44*j+30*Math.sin(21*i+6*j);
-      c.fillStyle=j?'#162443':'#42648b';
-      for(let k=0;k<6;k++){
-        c.beginPath();c.moveTo(x,y+k*27);c.lineTo(x-14-k*3,y+k*27+47);
-        c.lineTo(x+14+k*3,y+k*27+47);c.fill();
-      }
-    }
-    for(const x of [12,48,221,242]){
-      c.save();c.translate(x,0);c.rotate(.065*Math.sin(x));
-      c.fillStyle='#b3cde0';c.fillRect(0,0,12,256);
-      c.fillStyle='#24324e';
-      for(let i=0;i<20;i++)c.fillRect(i%2*6,i*13,4+3*Math.sin(i+x),3);
-      c.restore();
-    }
-    c.fillStyle='#ffd679';c.fillRect(122,185,5,10);
-  });
-  // The west window has fixed panes. The east sash looks into the modeled yard.
-  const glass=new T.MeshBasicMaterial({map:outside,transparent:true,opacity:.72});
-  const panes=new T.InstancedMesh(new T.PlaneGeometry(.411,.417),glass,9);
-  const matrix=new T.Matrix4();
-  let index=0;
-  for(let j=-1;j<=1;j++)for(let k=0;k<3;k++){
-    matrix.makeTranslation(4+j*.46,1.075+k*.47,.245);
-    panes.setMatrixAt(index++,matrix);
-  }
-  // Sample continuous scenery across the leading rather than repeating
-  // the moon in every pane.
-  glass.onBeforeCompile=shader=>{
-    shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>',`
-      #include <uv_vertex>
-      vec2 pane=instanceMatrix[3].xy;
-      vMapUv=(uv+vec2((pane.x-(pane.x<7.?4.:10.))/.46+1.,(pane.y-1.075)/.47))/3.;
-      if(pane.x<7.)vMapUv.x=.46*(1.-vMapUv.x);
-    `);
-  };
-  g.add(panes);
   const pane=new T.Mesh(new T.BoxGeometry(1.46,1.46,.045),
     new T.MeshBasicMaterial({color:0x85aed2,transparent:true,opacity:.24}));
   pane.geometry.translate(.73,0,0);pane.position.set(9.27,1.56,.38);g.add(pane);
@@ -1068,6 +1026,7 @@ function escapeWindow(g,canvasTex){
     o.position.set(x,y,.035);o.scale.set(w,h,.062);o.updateMatrix();bars.setMatrixAt(i,o.matrix);
   });
   pane.add(bars);
+  const west=pane.clone();west.position.x=3.27;g.add(west);
   const latch=new T.Mesh(new T.BoxGeometry(.21,.066,.064),new T.MeshBasicMaterial({color:0xffd589}));
   latch.position.set(1.35,0,.094);pane.add(latch);
   const cord=new T.InstancedMesh(new T.CylinderGeometry(.016,.016,1,6),new T.MeshBasicMaterial(),24);
