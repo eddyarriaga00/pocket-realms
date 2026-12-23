@@ -20,7 +20,7 @@ window.addEventListener('error', event => {
   const link = event.target;
   if (!(link instanceof HTMLLinkElement) || link.rel !== 'stylesheet' || link.dataset.retried) return;
   const url = new URL(link.href);
-  if (url.origin !== location.origin || navigator.serviceWorker?.controller) return;
+  if (url.origin !== location.origin) return;
   link.dataset.retried = '1';
   url.searchParams.set('retry','1');
   setTimeout(() => { if (link.isConnected) link.href = url.href; }, 300);
@@ -58,6 +58,25 @@ window.addEventListener('error', event => {
 <link rel="stylesheet" href="css/title.css">
 <link rel="stylesheet" href="css/field.css">
 <link rel="stylesheet" href="css/options.css">
+<!-- Keep the account sheet usable even if the shared UI stylesheet misses a load. -->
+<style>
+:where(#pocketAccount) {
+  box-sizing:border-box;width:min(92vw,346px);max-height:86dvh;overflow:auto;
+  overscroll-behavior:contain;padding:22px 20px;color-scheme:dark;color:#eee5d7;
+  background:linear-gradient(145deg,#262027,#121116 48%,#17151a);
+  border:1px solid #aa92697a;border-radius:4px;font:500 14px/1.45 system-ui;
+}
+:where(#pocketAccount)::backdrop {background:#08070dc9}
+:where(#pocketAccount) h2 {font:500 28px/1.2 Cinzel,Georgia,serif;margin:12px 0}
+:where(#pocketAccount) small,:where(#pocketAccount) [role=status] {color:#e5b5cb}
+:where(#pocketAccount) [role=status] {padding:12px 0;border-top:1px solid #aa926958}
+:where(#pocketAccount) button {min-height:44px;padding:8px 12px;color:#eee5d7;background:#242025;border:1px solid #a7916b77;font:650 14px system-ui}
+:where(#pocketAccount) .dismiss {float:right;width:44px;border-radius:50%}
+:where(#pocketAccount) .providers,:where(#pocketAccount) .travelerProfile {display:grid;gap:8px}
+:where(#pocketAccount) .googleIdentity {margin:12px auto}
+:where(#pocketAccount) summary {padding:12px 0}
+#pocketAccount [hidden] {display:none!important}
+</style>
 <link rel="stylesheet" href="css/pocket.css">
 <link rel="stylesheet" href="css/dashboard.css">
 <link rel="stylesheet" href="css/city.css">
