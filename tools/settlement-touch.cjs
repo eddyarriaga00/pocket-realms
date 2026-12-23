@@ -43,8 +43,11 @@ const assert=require('node:assert/strict');
     await p.waitForFunction(()=>!__game.P.mount,null,{timeout:30000});
     await wait(260);
   };
-  if(process.argv.includes('--college')){
-    await p.evaluate(()=>Object.assign(__game.P.stats.lostForest,{
+  // Continue the very same exam save through registration, without
+  // injecting a passing score or pre-completing the household choices.
+  const continuous=process.argv.includes('--chapter3');
+  const college=async()=>{
+    if(!continuous)await p.evaluate(()=>Object.assign(__game.P.stats.lostForest,{
       step:20,age:18,seasons:true,publicExam:true,score:99,awakened:true,defeated:true,
       seen:{award:true,walk:true,lastMeal:'draw',promiseHome:'letters',debate:'fear',place:true,safeRoad:true}
     }));
@@ -127,7 +130,8 @@ const assert=require('node:assert/strict');
     console.log('College to city register passed');
     return;
   }
-  if(process.argv.includes('--exam')){
+  if(process.argv.includes('--college'))return await college();
+  if(continuous||process.argv.includes('--exam')){
     const review=process.argv.includes('--review');
     await p.evaluate(()=>Object.assign(__game.P.stats.lostForest,{
       step:17,age:18,seasons:true,family:'time',awakened:true,
@@ -175,6 +179,7 @@ const assert=require('node:assert/strict');
     await play(416.6,199.7,'Pack',3);
     const f=await p.evaluate(()=>__game.P.stats.lostForest);
     assert.deepEqual([f.score,f.seen.lastMeal,f.seen.walk,f.seen.escort],[review?97:99,'draw',true,true]);
+    if(continuous)return await college();
     await play(416.5,193,'Enter',4);
     assert.equal(await p.locator('#precisionCut').count(),1);
     assert.deepEqual(errors,[]);

@@ -54,10 +54,11 @@ For Chromium integration checks, run each command separately.
 ```sh
 node tools/settlement-touch.cjs --college --reload-archive
 node tools/settlement-touch.cjs --college --paper --reload-archive
+node tools/settlement-touch.cjs --chapter3 --paper --reload-archive
 node tools/term-evidence.cjs http://127.0.0.1:8175 --reload --archive
 ```
 
-The first two runs reload after the escape decision and follow Sen’s report. The last run starts at Ilsa, tries the forgery, binds the authentic account and reloads before Bram. It pairs the cuff with the lamp and the paper with the well. Omit --archive for legacy reports. The harness moves between stations and advances assignment objectives directly.
+The first two runs reload after the escape decision and follow Sen’s report. The --chapter3 run starts at the age-eighteen exam and carries the earned result, last meal and departure into the College on the same save. Omit --paper to take the cuff route. The last run starts at Ilsa, tries the forgery, binds the authentic account and reloads before Bram. It pairs the cuff with the lamp and the paper with the well. Omit --archive for legacy reports. The harness moves between stations and advances assignment objectives directly.
 
 On hardware, play through without skipping travel. Check safe areas after rotating, listen for one low and two high chimes, background the app mid-chase and verify that Resume restores a full cue. Check frame pacing during the lunge and when returning to the city.
 
