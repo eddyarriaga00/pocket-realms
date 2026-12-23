@@ -4546,7 +4546,28 @@ export async function createR3D(G) {
   // G.child builds a snapshot including the jar, goal and cast. Share it
   // between the camera, light and actor passes for this frame.
   const drawOutlands=streamOutlands(scene,(x,z)=>gy(x*TS,z*TS));
-  let frameChild=null;
+  let frameChild=null, harePrints=null;
+  function layHareTrail(points){
+    const marks=new T.InstancedMesh(new T.SphereGeometry(1,8,4),new T.MeshBasicMaterial({color:0x493e39}),points.length*12);
+    const foot=new T.Object3D();
+    let index=0;
+    points.forEach(([x,z],i)=>{
+      const next=points[i+1]||[x+1,z+.4];
+      const yaw=Math.atan2(next[0]-x,next[1]-z);
+      for(const hop of [-1,0,1])for(const side of [-1,1])for(const front of [false,true]){
+        const along=hop*.8+(front?.18:-.13), across=side*(front?.11:.068);
+        const u=x+Math.sin(yaw)*along+Math.cos(yaw)*across;
+        const v=z+Math.cos(yaw)*along-Math.sin(yaw)*across;
+        foot.position.set(u,gy(u*TS,v*TS)+.055,v);
+        foot.rotation.y=yaw;
+        foot.scale.set(.045,.014,front?.11:.055);
+        foot.updateMatrix();
+        marks.setMatrixAt(index++,foot.matrix);
+      }
+    });
+    scene.add(marks);
+    return marks;
+  }
   function render() {
     if(compiling){
       const sheet=warmMaps.shift();
@@ -4560,6 +4581,8 @@ export async function createR3D(G) {
       return;
     }
     frameChild=G.child;
+    if(frameChild?.hareTrail&&!harePrints)harePrints=layHareTrail(frameChild.hareTrail);
+    if(harePrints)harePrints.visible=!!frameChild?.hareTrail;
     // The crossing begins south of the clearing's streaming boundary (z=280).
     // Keep the same moon, fog and fill as scenery loads and the camera cuts.
     const crossingNight=!!frameChild?.murk;

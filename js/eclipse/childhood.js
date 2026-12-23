@@ -158,8 +158,10 @@ export const CHILD=[
   {cue:'ashes',kind:'scene',age:7,hour:.7,cap:'The cottage step, tonight',returnHome:true,at:DOOR,elias:[439.7,203.4],lines:[
     ['register','Elsewhere','The gods open their register to write the child’s name. For the first time, the page has nothing to say. You are not in it.'],
     ['home','Elias','“That is the whole of it. Neither of them came back. She left a light on for me once. So we leave one.”']]},
-  {cue:'hearth',kind:'card',n:3,title:'The house on stilts',sub:'Ages seven to eleven · The cottage',age:8,hour:.3,at:DOOR,elias:[439.7,204.4]},
-  {cue:'forest',kind:'seq',age:8,hour:.3,elias:[439.7,204.4],follow:1,verb:'Read tracks',title:'Tracking · Read the hare’s trail',hint:'Elias has found prints in the frost. Walk to each mark and look.',r:1.5,pts:[
+  {cue:'hearth',kind:'card',n:3,title:'The house on stilts',sub:'One year later · Shibu, age eight',age:8,hour:.3,at:DOOR,elias:[439.7,204.4]},
+  {cue:'forest',kind:'seq',age:8,hour:.3,elias:[439.7,204.4],follow:1,verb:'Read tracks',tracking:true,landmark:'the hare prints',title:'The first frost',
+    steps:['Look east of the cottage for two long prints beside two small ones.','Follow the long prints northeast to the flattened grass.','Turn southeast. Look for the gap in the tracks.','Walk east toward the shore. Find where the trail ends.'],
+    say:[[1,'Eight years old and you still put your boots on the wrong feet.'],[5,'I swapped them. You were taking too long.','You'],[10,'Then you can tell me which way our visitor went.']],hint:'Elias has found prints in the frost. Walk to each mark and look.',r:1.5,pts:[
     [447,200.5,'Two long prints, two small. The long ones land ahead. That tells you which way it ran.'],
     [456,197,'It stopped here. See how the grass is pressed flat? It was listening.'],
     [463,203,'If you lose the trail, look where it was listening. East, toward the water.'],
