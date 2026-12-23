@@ -8928,7 +8928,7 @@ function childEnter(resuming = false){
   else if(P.riding&&!childRideOk())P.riding=false;
   delete f.line; /* an open page number blocks movement; the childhood has no page open between scenes */
   document.body.classList.toggle('meadowHunt',!!b.bugs);
-  const resumeSteps = resuming === true && (b.bugs || b.graves || b.homeTrail || b.chapterDay&&b.pts) && Number.isInteger(c.i);
+  const resumeSteps = resuming === true && (b.kind==='seq' && !b.ride) && Number.isInteger(c.i);
   if (resumeSteps && b.bugs && c.i === b.pts.length) { nameCricket(c); return }
   if (resumeSteps) c.i = clamp(c.i,0,b.pts.length-1);
   else if (!resumeRide) c.i = 0;
