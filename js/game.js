@@ -6325,14 +6325,14 @@ function openGate() { // a gate that leads both ways asks where you want to go
 function trackRequest(id) {
   const next = P.stats.trackedQuest === id ? null : id;
   P.stats.trackedQuest = next;
-  qtT = 0; questHtml = ''; sfx('ui');
-  toast(!next ? 'Back to main objectives.' : markOf() ? 'Tracking request. Your GPS pin takes priority.' : 'Tracking request.');
+  qtT = 0; questHtml = null; renderQuest(); sfx('ui');
+  toast(!next ? (exploringEclipse()?'Request unpinned.':'Back to main objectives.') : markOf() ? 'Tracking request. Your GPS pin takes priority.' : 'Tracking request.');
   save();
 }
 function questTarget() {
   if(inForestChapter()&&!run)return forestGoal();
   if(exploringEclipse()&&!run&&!P.stats.trackedQuest)return null;
-  if(P.stats.arriving&&FLOOR===1&&!nq().on.s1&&!nq().done.s1)return npcs.find(n=>n.id==='ilsa');
+  if(!exploringEclipse()&&P.stats.arriving&&FLOOR===1&&!nq().on.s1&&!nq().done.s1)return npcs.find(n=>n.id==='ilsa');
   if (run) return run.gates[run.i];
   const id = P.stats.trackedQuest;
   if (id && !nq().on[id]) delete P.stats.trackedQuest;
@@ -6911,7 +6911,8 @@ function resetPedals() {
 let qBriefKey = '', qBriefAt = 0;
 let hudFp = -1, hudSt = -1;
 function renderQuest() { // the objective chip: what to do now, how far, and which way; then up to two quests from the locals
-  const q = QUESTS[P.quest], on = activeQuests();
+  const exploring=exploringEclipse();
+  const q = exploring ? null : QUESTS[P.quest], on = activeQuests();
   const gps = '<span class="gps" hidden><i></i><b></b></span>';
   let h = q ? `<div class="obj"><b>${q.text}${q.goal > 1 ? ` <em>${Math.min(q.goal, q.prog())}/${q.goal}</em>` : ''}</b>${gps}</div><small>${q.tip}</small>`
     : on.length ? '' : `<div class="obj"><b>Free roam</b>${gps}</div><small>${npcs.some(n => npcState(n) === 'offer') ? 'Locals have work for you. Look for the ! marker.' : 'All quests done. Chase trophies and jobs.'}</small>`;
@@ -6921,8 +6922,8 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
     h = `<div class="obj"><b>✦ ${tracked.title} <em>${p}/${tracked.n}</em></b>${gps}</div><small>${p>=tracked.n?'Return to '+contact(tracked.from):next?'Ask '+contact(next):requestHint(tracked)}</small>`;
     on.splice(on.indexOf(tracked),1);
   }
-  h += on.slice(0, q ? 2 : 3).map((x, i) => { const p = nqProg(x); return `<div class="nq ${p >= x.n ? 'ok' : ''}"><span>${p >= x.n ? '✓' : x.ch ? '★' : '◆'} ${x.title}</span><em>${p >= x.n ? 'return' : p + '/' + x.n}</em>${!h && !i ? gps : ''}</div>`; }).join('');
-  if(P.stats.arriving){
+  if(!exploring)h += on.slice(0, q ? 2 : 3).map((x, i) => { const p = nqProg(x); return `<div class="nq ${p >= x.n ? 'ok' : ''}"><span>${p >= x.n ? '✓' : x.ch ? '★' : '◆'} ${x.title}</span><em>${p >= x.n ? 'return' : p + '/' + x.n}</em>${!h && !i ? gps : ''}</div>`; }).join('');
+  if(!exploring&&P.stats.arriving){
     if(nq().on.s1||nq().done.s1)delete P.stats.arriving;
     else if(FLOOR===1&&!run)h='<div class="obj"><b>Meet Ilsa at the register</b>'+gps+'</div><small>Find Ilsa at the register. Ask about the missing student before your first lecture.</small>';
   }
@@ -6935,7 +6936,6 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
       : qf?.hint;
     if(qf?.title)h='<div class="obj trailGoal"><b>'+qf.title+'</b>'+gps+'</div><small id="storyHint">'+hint+'</small>';
   }
-  const exploring=exploringEclipse();
   document.body.classList.toggle('eclipseRoam',exploring);
   if(exploring&&!tracked&&!run)h='';
   if(ROOM.chapter){
