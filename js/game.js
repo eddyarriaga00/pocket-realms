@@ -8652,7 +8652,7 @@ function keepToForest(){
      f.line==null&&f.step!==3&&f.step!==7&&(leftMeadow||P.x!==x||P.y!==y||(!meadow&&walkingOffQuest(f)))){
     const goal=meadow?childGoalPx():objective(f);
     const here=goal&&Number.isFinite(goal.x)&&Number.isFinite(goal.y)?goal:{x,y};
-    f.storyPlace={x:here.x,y:here.y,label:meadow?'the cricket meadow':goal?.title||'the Lost Forest'};
+    f.storyPlace={x:here.x,y:here.y,label:meadow?'the cricket meadow':(childActive()&&childBeat()?.landmark)||goal?.title||'the Lost Forest'};
     f.away=true;trailOwner=null;CH.live=false;dropHunter();lanternDark(0);
     document.body.classList.remove('forestPath','beforeSword','quietHud','meadowHunt','griefDawn');
     enemies=enemies.filter(e=>!e.forestShade);qtCache=null;qtT=0;
