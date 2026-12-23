@@ -127,7 +127,7 @@ export const CHILD=[
       ['dad','Your father','He presses a small brass bell into Elias’s hand. It is tied to your blanket. “They follow the ringing. If anyone can teach a bell to lie, it’s you.”'],
       ['handover','Your mother','She puts you inside his coat herself and does up the top button with fingers that do not shake. You are not yet a day old. “Take the river road north. We’ll go east and make enough noise for both of us.”'],
       ['mum','Elias Veyr','“And after?” She looks at him the way she did when they were both nine and he asked a question he already knew the answer to. “Leave the light on,” she says.']]},
-  {cue:'breach',kind:'run',hunter:1,chapterDay:1,age:7,hour:.93,asElias:1,at:HAND,leave:[['mother',447.55,293.6],['father',448.4,293.4]],cps:[HAND,[443,266],[441,236]],to:DOOR,r:1.9,verb:'Throw voice',title:'Elias: bring the baby home',hint:'North to the cottage. Run and it gains. Crouch to creep. Throw voice to lure it away. Stop and hush the baby before the bell rings.'},
+  {cue:'breach',kind:'run',hunter:1,chapterDay:1,age:7,hour:.93,asElias:1,at:HAND,leave:[['mother',447.55,293.6],['father',448.4,293.4]],cps:[HAND,[443,266],[441,236]],to:DOOR,r:1.9,verb:'Throw voice',title:'Elias: bring the baby home',hint:'North to the cottage. Run and it gains. Crouch to creep. Throw voice to lure it away. Tap Soothe at the first stir, or Hush when he cries. Soft steps keep him asleep longer.'},
   /* First light, played. He goes back alone and does the one thing left to do for them. */
   {cue:'ashes',kind:'seq',age:7,hour:.21,asElias:1,noBaby:1,graves:1,chapterDay:2,steps:['Follow the east road to the red scarf caught on a thorn.','Turn back north from the scarf. Find the flat grey stone beside the road and dig.','Step east to the riverbank. Build two cairns beside the road.'],cap:'Second morning · First light',at:[446,293.4],who:0,unit:'Step',verb:'Look',snd:'rustle',title:'Elias: first light',hint:'Follow the east road from the crossing. Look for the scarf.',r:1.6,pts:[
     [448.9,295.3,'Her scarf is on a thorn beside the east road, as if she had hung it there to dry. They were loud about it, as promised. The noise ended here.','Look'],
@@ -218,6 +218,13 @@ export function homecoming(beat, child) {
 
 export function underBridgeCover(x,y) {
   return Math.hypot(x-BRIDGE[0],y-BRIDGE[1]) <= 4;
+}
+
+// The child's sleep clock advances in simulated seconds. Gentle travel buys time.
+export function blanketPace(moving,crouched,sprinting,water){
+  if(!moving)return .45;
+  if(crouched)return water?.52:.7;
+  return sprinting?1.35:1;
 }
 
 export function hunterPace(noise, pace, gap, decoy, crying, lag, cover=false) {

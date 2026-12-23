@@ -27,7 +27,7 @@ import {heroAge,heroIcon,ageLabel} from './eclipse/growth.js';
 import {stations as forestStations,available as winterAvailable,winterGoal,winterNotes,advanceWinter} from './eclipse/winter.js';
 import {keepers,nearKeeper,meetKeeper,keeperNotes,guardReady,courier} from './eclipse/keepers.js';
 import {openIntro} from './eclipse/intro.js';
-import {cricketCall,cricketGreeting,lastEvening,KUMO_RAIL,followRide,underBridgeCover,chaseMarker,childGoal,homecoming,hunterPace,echoSeconds,CHILD,CHILD_BOUNDS,SCALE as CHILD_SCALE,GAMES as CHILD_GAMES,MARE} from './eclipse/childhood.js';
+import {cricketCall,cricketGreeting,lastEvening,KUMO_RAIL,followRide,underBridgeCover,chaseMarker,childGoal,homecoming,blanketPace,hunterPace,echoSeconds,CHILD,CHILD_BOUNDS,SCALE as CHILD_SCALE,GAMES as CHILD_GAMES,MARE} from './eclipse/childhood.js';
 /* chapter boundaries by name, so a new beat never shifts them */
 const CH2_AT=CHILD.findIndex(b=>b.kind==='card'&&b.n===2),CH3_AT=CHILD.findIndex(b=>b.kind==='card'&&b.n===3),GRAVES_AT=CHILD.findIndex(b=>b.graves);
 import {trail,firstNight,forestScene,forestHit,forestQuery,wardClutter,clearingClutter,inClearing,objective,practice,inWard,chapterHours} from './eclipse/forest.js';
@@ -2824,7 +2824,7 @@ function useAction() {
   if(!useSkip&&nearBasket())return {k:'Unwrap',sub:'Honey rolls',basket:true};
   if(!useSkip&&P.stats.lostForest?.household?.escape==='outside'&&forestActionReady())
     return {k:'Tug',sub:P.stats.lostForest.household.tug?'Once more':'Red thread',forest:true};
-  if(!useSkip&&forestActionReady()&&!(childActive()&&CH.sat))return {k:childActive()?childVerb():passage(P.stats.lostForest)?.verb||(P.stats.lostForest.step===13&&P.stats.lostForest.seen?.place?'Talk':trail[P.stats.lostForest.step].verb)||['Light','Knock','Draw',null,'Leave tea','Rest', 'Look',null,'Shelter'][P.stats.lostForest.step],forest:true,sub:childActive()?(CH.look!=null&&!CH.atGoal&&childBeat()?.look?.[CH.look]?childBeat().look[CH.look][2]:childBeat()?.hunter?(CH.cry?'Quiet the bell':'Into the trees'):childBeat()?.sub||''):'Eclipse'};
+  if(!useSkip&&forestActionReady()&&!(childActive()&&CH.sat))return {k:childActive()?childVerb():passage(P.stats.lostForest)?.verb||(P.stats.lostForest.step===13&&P.stats.lostForest.seen?.place?'Talk':trail[P.stats.lostForest.step].verb)||['Light','Knock','Draw',null,'Leave tea','Rest', 'Look',null,'Shelter'][P.stats.lostForest.step],forest:true,sub:childActive()?(CH.look!=null&&!CH.atGoal&&childBeat()?.look?.[CH.look]?childBeat().look[CH.look][2]:childBeat()?.hunter?(CH.cry?'Quiet the bell':CH.warned?'Before he cries':'Into the trees'):childBeat()?.sub||''):'Eclipse'};
   if(onForestPath()&&!G3.indoor){
     const door=nearbyChapterDoor();
     if(useOk(door))return door;
@@ -8847,7 +8847,7 @@ function childEnter(resuming = false){
     {const L=[...(b.cps||[b.at]),b.to];for(let k=0;k<L.length-1;k++){const [ax,ay]=L[k],[bx,by]=L[k+1],n=Math.ceil(Math.hypot(bx-ax,by-ay));for(let q=0;q<=n;q++){const x=ax+(bx-ax)*q/n,y=ay+(by-ay)*q/n;nearObjects(x*T,y*T,2*T,o=>{if(o.type==='rock'&&!o.gone&&Math.hypot(o.x/T-x,o.y/T-y)<1.7){o.gone=true;o.solid=false}})}}} /* no stone to trip on in the dark along the straight line home */
     if(marker)CH.par=null;
     CH.grace=marker?2.3:2.75;CH.cry=0;CH.hush=0;CH.cryT=marker?5:7;
-    CH.replyT=0;CH.strideT=.25;CH.didBite=false;CH.warned=false;CH.fbT=1.5;CH.lastSound=null;CH.closeCall=false;CH.hushN=0;CH.seenIt=0;CH.glance=0;CH.caught=0;CH.cpI=marker;CH.hbT=0;CH.psp=4;CH.lx=null;const e=mkEnemy('shade',start[0]*T,(start[1]+9)*T,true);e.hunter=true;e.gname='The Hunter';e.fade=1;e.stun=5;enemies.push(e);CH.hunter=e;
+    CH.heardCry=false;CH.earlyHush=false;CH.replyT=0;CH.strideT=.25;CH.didBite=false;CH.warned=false;CH.fbT=1.5;CH.lastSound=null;CH.closeCall=false;CH.hushN=0;CH.seenIt=0;CH.glance=0;CH.caught=0;CH.cpI=marker;CH.hbT=0;CH.psp=4;CH.lx=null;const e=mkEnemy('shade',start[0]*T,(start[1]+9)*T,true);e.hunter=true;e.gname='The Hunter';e.fade=1;e.stun=5;enemies.push(e);CH.hunter=e;
     CH.wind=0;CH.counterRest=0;CH.counters=0;CH.gateWarned=false;
     if(b.repel)chat('Elias',marker?'The bridge. I know where to stand.':b.call);
     else if(marker)chat('Elias',marker===1?'(low) Back at the meadow. North, little one.':'(low) The mile stone is ahead. Listen for the water.');
@@ -8901,12 +8901,12 @@ function childGoalPx(){const f=P.stats.lostForest,b=childBeat();if(!b)return nul
 function childReady(){
   const b=childBeat();if(!b||paused||document.getElementById('forestScene')||document.getElementById('childGame'))return false;
   if(b.repel&&CH.wind>0)return true;
-  if(b.hunter)return !CH.caught&&!(CH.glance>0)&&(CH.cry?!(CH.hush>0):CH.cd<=0);
+  if(b.hunter)return !CH.caught&&!(CH.glance>0)&&((CH.cry||CH.warned)?!(CH.hush>0):CH.cd<=0);
   if(b.kind==='card'||b.kind==='scene'||b.drill)return false;
   if(b.ride&&(!P.riding||P.mount))return false;
   const g=childGoalPx();if(g&&dist(P,g)<g.r){CH.atGoal=1;return true}CH.atGoal=0;return CH.look!=null;
 }
-const childVerb=()=>{const b=childBeat();return b?.repel&&CH.wind>0?'Strike echo':b?.hunter&&CH.cry?'Hush':CH.look!=null&&!CH.atGoal?(b.look?.[CH.look]?.[5]==='listen'?'Listen':'Look'):b?.kind==='seq'&&b.pts[P.stats.lostForest.child.i||0]?.[3]||b?.verb||'Look'};
+const childVerb=()=>{const b=childBeat();return b?.repel&&CH.wind>0?'Strike echo':b?.hunter&&CH.cry?'Hush':b?.hunter&&CH.warned?'Soothe':CH.look!=null&&!CH.atGoal?(b.look?.[CH.look]?.[5]==='listen'?'Listen':'Look'):b?.kind==='seq'&&b.pts[P.stats.lostForest.child.i||0]?.[3]||b?.verb||'Look'};
 function eveningScene(c){
   const scene=lastEvening(c);
   childScene(scene.lines,scene.choices,answer=>{
@@ -8924,8 +8924,13 @@ function childUse(){
     CH.hunter.y+=2.2*T;CH.grace=1;CH.hunter.seize=0;CH.glance=.7;CH.glanceH=1;
     sfx('bellFar');buzz(16);chat('Elias',CH.counters<b.repel?'One hand opens. The other is still listening.':'Its hand opens. Now, through the gap.');renderUsePrompt();return;
   }
-  if(b.hunter&&CH.cry){ /* one arm is full: stop, and quiet him before the bell brings it */
-    if(CH.hush>0)return;CH.hush=1.5;CH.hx=P.x;CH.hy=P.y;releaseControls();sfx('rustle');renderUsePrompt();return;
+  if(b.hunter&&!b.noBaby&&(CH.cry||CH.warned)){ /* one arm is full: stop, and quiet him before the bell brings it */
+    if(CH.hush>0)return;
+    CH.earlyHush=!CH.cry;
+    CH.hush=CH.earlyHush?.8:1.5;
+    CH.hx=P.x;CH.hy=P.y;releaseControls();sfx('rustle');
+    chat('',CH.earlyHush?'You tuck the bell under the blanket. His fingers close around yours.':'You gather him against your chest. His breathing begins to slow.','sys');
+    renderUsePrompt();return;
   }
   if(b.hunter){ /* throw the bell's voice into the trees, away from the road and behind the hunter */
     const h=CH.hunter,side=(CH.rung++%2?1:-1),ax=clamp(P.x/T+side*(5.5+Math.random()*2),CHILD_BOUNDS[0]+1,CHILD_BOUNDS[2]-1),ay=clamp((h?h.y/T:P.y/T)+3+Math.random()*2,CHILD_BOUNDS[1]+1,CHILD_BOUNDS[3]-1);
@@ -9263,14 +9268,15 @@ function childTick(dt){
     }
     if(CH.grace>0){CH.grace-=dt;h.listen=1;return} /* a breath before it comes */
     /* the baby wakes now and then, and the bell on his blanket rings with him until Elias stands still and hushes him */
+    const cover=underBridgeCover(P.x/T,P.y/T);
     if(CH.hush>0){CH.hush-=dt;P.x=CH.hx;P.y=CH.hy;P.vx=P.vy=0;P.moving=false;
-      if(CH.hush<=0){CH.replyT=2.3;CH.cry=0;CH.cryT=9+Math.random()*4;CH.warned=false;chat('Elias',HUSH_LINES[CH.hushN++%HUSH_LINES.length]);renderUsePrompt()}}
-    else if(CH.cry){CH.bellT-=dt;if(CH.bellT<=0){CH.bellT=.85;sfx('bell');rings.push({x:P.x,y:P.y,life:.6,max:.6,r:11,col:'#e8f6ff'})}}
-    else if(!b.noBaby&&(CH.cryT-=dt)<=0){
+      if(CH.hush<=0){CH.replyT=CH.heardCry?2.3:0;CH.heardCry=false;CH.cry=0;CH.cryT=(CH.earlyHush?14:9)+Math.random()*4;CH.warned=false;chat('Elias',CH.earlyHush?'He’s asleep. Soft steps now.':HUSH_LINES[CH.hushN++%HUSH_LINES.length]);renderUsePrompt()}}
+    else if(CH.cry){CH.bellT-=dt;if(CH.bellT<=0){CH.bellT=.85;CH.heardCry=true;sfx('bell');rings.push({x:P.x,y:P.y,life:.6,max:.6,r:11,col:'#e8f6ff'})}}
+    else if(!b.noBaby&&(CH.cryT-=dt*blanketPace(P.moving,P.stance,P.sprintK>.5,cover))<=0){
       CH.cry=1;CH.cryLag=1.65;CH.bellT=1.65;sfx('blanketStir');
       chat('','His breath catches. Hush him now.','sys');renderUsePrompt();
     }else if(!b.noBaby&&!CH.warned&&CH.cryT<2){
-      CH.warned=true;sfx('blanketStir');chat('Elias','(whispering) Easy. Stay asleep.','sys');
+      CH.warned=true;sfx('blanketStir');chat('','He stirs. Tap Soothe before the bell slips free.','sys');renderUsePrompt();
     }
     if(CH.decoy&&(CH.decoy.t-=dt)<=0)CH.decoy=null;
     if(CH.rung>0&&(CH.fbT=(CH.fbT??1.5)-dt)<=0){CH.fbT=1.4+Math.random()*3.4/Math.min(3,CH.rung);sfx('bellFar');const a=Math.random()*6.283,r=(7+Math.random()*8)*T;rings.push({x:P.x+Math.cos(a)*r,y:P.y+Math.sin(a)*r,life:1,max:1,r:13,col:'#bfe6ff'})} /* once he has thrown the bell's voice it keeps ringing, somewhere else, all the way home */
@@ -9279,7 +9285,6 @@ function childTick(dt){
     if(CH.lx!=null&&dt>0)CH.psp+=(Math.min(8,Math.hypot(P.x-CH.lx,P.y-CH.ly)/dt/T)-CH.psp)*Math.min(1,dt*3);CH.lx=P.x;CH.ly=P.y;
     const nz=P.moving?Math.hypot(P.vx||0,P.vy||0)*(1+.3*(P.sprintK||0))*(P.stance?.45:1):0,crying=CH.cry&&!(CH.hush>0);
     if(crying&&(CH.cryLag-=dt)<=0)CH.decoy=null;
-    const cover=underBridgeCover(P.x/T,P.y/T);
     if(cover && !CH.byWater){
       sfx('brook');
       if(!crying)chat('Elias','(low) Let the water cover our steps. Softly now.');
@@ -9313,7 +9318,7 @@ function childTick(dt){
       sfx('hunterStride');
     }
     if(d>4){h.x+=dx/d*Math.min(d,sp);h.y+=dy/d*Math.min(d,sp);h.face=faceAngle(Math.atan2(dy,dx))}
-    if(!CH.seenIt&&!CH.cry&&!CH.decoy&&hd<6.5*T&&hd>2.6*T){CH.seenIt=1;CH.glance=2;CH.glanceH=0;sfx('hunterInhale');chat('Elias','(low) Do not look at it. It has no eyes to look back with.')}
+    if(!CH.seenIt&&!CH.warned&&!CH.cry&&!CH.decoy&&hd<6.5*T&&hd>2.6*T){CH.seenIt=1;CH.glance=2;CH.glanceH=0;sfx('hunterInhale');chat('Elias','(low) Do not look at it. It has no eyes to look back with.')}
     if(dist(h,P)<1.25*T){
       h.seize=.01;CH.caught=1.45;CH.glance=0;CH.decoy=null;sfx('hunterInhale');buzz(60);releaseControls();return;
     }
