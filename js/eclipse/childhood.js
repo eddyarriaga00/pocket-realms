@@ -268,7 +268,7 @@ function mark(api,done){
     s.say('The knife bites. “Seven.” He blows the dust out of the cut.');s.clear();s.btn('Continue',()=>{s.close();done()})};
   (function loop(now){if(!live)return;const dt=Math.min(.05,(now-last)/1000);last=now;
     if(held&&!toes){k+=dt/2.1;if(k>=1){k=1;draw();finish();return}}else if(k>0&&!held)k=Math.max(0,k-dt*1.6);
-    if(held||now===lastDraw||wasPouring)draw();wasPouring=held;requestAnimationFrame(loop)})(last);
+    draw();requestAnimationFrame(loop)})(last);
   const hold=s.btn('Hold still',()=>{});hold.className='mk-hold';
   const down=e=>{e.preventDefault();if(cut)return;if(toes){s.say('Heels. Down. I can wait longer than you can stand like that.');return}held=true;api.sfx('rustle')};
   const up=()=>{if(!held||cut)return;held=false;if(k>.15&&k<1){slips++;api.sfx('deny');s.say(['You moved. Again. A crooked mark is a lie that lasts a year.','Still. Like a heron. You have watched herons.','Breathe out, then hold. That is all an archer does, too.'][Math.min(2,slips-1)])}};
@@ -297,7 +297,7 @@ function tea(api,done){
   const lastDraw=last;let wasPouring=false;
   (function loop(now){if(!live)return;const dt=Math.min(.05,(now-last)/1000);last=now;
     if(held){lv[i]+=dt/2.6;if(lv[i]>=.93){held=false;lv[i]=0;spills++;api.sfx('deny');s.say(['Over the rim. That cup belongs to the table now. Wipe, and again.','Watch the tea, not the pot.','Slower. You have all evening and so does the kettle.'][Math.min(2,spills-1)])}}
-    draw();requestAnimationFrame(loop)})(last);
+    if(held||now===lastDraw||wasPouring)draw();wasPouring=held;requestAnimationFrame(loop)})(last);
   const hold=s.btn('Hold to pour',()=>{});hold.className='mk-hold';
   hold.addEventListener('pointerdown',e=>{e.preventDefault();if(live){held=true;api.sfx('rustle')}});addEventListener('pointerup',up);addEventListener('pointercancel',up);
 }
