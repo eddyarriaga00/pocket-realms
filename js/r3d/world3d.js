@@ -1,4 +1,4 @@
-import {trailLife,patrol,greetings,shyAnimal} from '../eclipse/trail-life.js';
+import {trailLife,patrol,greetings,shyAnimal,kilnShift,companion} from '../eclipse/trail-life.js';
 import {streamOutlands} from './outlands.js';
 import {outposts,outlandClutter} from '../eclipse/outlands.js';
 import {fieldLeg} from '../eclipse/first-class.js';
@@ -2912,11 +2912,37 @@ export async function createR3D(G) {
     pigeon:()=>FAUNA.pigeon('#95897b')
   };
   const passers=trailLife.map((route,i)=>({
-    route,pose:{},time:i*2.9,ox:0,oz:0,alarm:0,dwell:0,line:0,greeted:false,graze:0,
+    route,clear:G.trailStepClear,pose:{},time:i*2.9,ox:0,oz:0,alarm:0,dwell:0,line:0,greeted:false,graze:0,
     actor:route[1]==='person'?relation(route[0],route[8]):{name:route[0],seed:i}
   }));
+  let brickCart;
+  function drawBrickCart(pose){
+    if(!brickCart){
+      const root=new T.Group();
+      root.add(stepPlank(.78,.12,1.05,'#694735',0,.42,0));
+      const hubs=[];
+      for(const side of [-1,1]){
+        root.add(stepPlank(.06,.09,1.65,'#886645',side*.3,.49,.38));
+        const wheel=flour(.30,.30,.08,'#493a32',side*.45,.30,0,12);
+        wheel.rotation.z=Math.PI/2;root.add(wheel);
+        const hub=new T.Group();hub.position.set(side*.495,.30,0);
+        hub.add(stepPlank(.025,.49,.045,'#896a4c',0,0,0),stepPlank(.025,.045,.49,'#896a4c',0,0,0));
+        root.add(hub);hubs.push(hub);
+      }
+      const load=new T.Group();
+      for(const side of [-1,1])for(let row=-1;row<=1;row++)
+        load.add(stepPlank(.33,.2,.27,'#ae6148',side*.18,.58,row*.3));
+      root.add(load);scene.add(root);brickCart={root,load,hubs};
+    }
+    const {root,load}=brickCart;
+    const x=pose.x-Math.sin(pose.yaw)*1.35,z=pose.z-Math.cos(pose.yaw)*1.35;
+    root.position.set(x,gy(x*TS,z*TS),z);root.rotation.y=pose.yaw;
+    root.visible=true;load.visible=pose.loaded;
+    for(const hub of brickCart.hubs)hub.rotation.x=(pose.z-340)*Math.cos(pose.yaw)/.30;
+  }
   let lastTrailX=Infinity,lastTrailZ=Infinity;
   function trailTraffic(P,dt,t){
+    if(brickCart)brickCart.root.visible=false;
     if(!G.started||FL!==1||!P.stats.lostForest?.campaign||G.indoor||G.studio||
        G.cut||G.cine||G.hunt?.held||P.dead||frameChild?.asElias)return;
     const px=P.x/TS,pz=P.y/TS;
@@ -2927,15 +2953,28 @@ export async function createR3D(G) {
       if(Math.abs(px-route[2])>24||Math.abs(pz-route[3])>26){entry.dwell=0;entry.greeted=false;continue;}
       patrol(route,entry.time,pose);
       const kind=route[1],human=kind==='person';
+      const porter=route[0]==='Kiln porter';
+      if(porter){
+        const working=kilnShift(G.clock.t,pose);
+        drawBrickCart(pose);
+        if(!working)continue;
+      }
+      let pet;
+      if(kind==='cat'||kind==='dog'){
+        const bonds=P.stats.trailBonds||={};
+        const before=bonds[kind]?.level||0;
+        pet=companion(entry,kind,px,pz,still,dt,bonds,G.clock.day);
+        if((bonds[kind]?.level||0)>before)G.trailBond(kind,bonds[kind].level);
+      }
       const shy=kind==='deer'||kind==='pigeon';
       const frightened=shy&&shyAnimal(entry,px,pz,dt,G.trailStepClear);
       const distance=Math.hypot(px-pose.x,pz-pose.z),near=distance<2;
-      const facing=near&&(human||kind==='dog');
-      if(!facing&&!frightened&&Math.abs(entry.ox)+Math.abs(entry.oz)<.01)entry.time+=dt;
+      const facing=near&&(human&&(!porter||pose.resting)||pet?.sitting);
+      if(!pet?.waiting&&!facing&&!frightened&&Math.abs(entry.ox)+Math.abs(entry.oz)<.01)entry.time+=dt;
       const yaw=facing?Math.atan2(px-pose.x,pz-pose.z):pose.yaw;
       if(human){
         if(distance>3)entry.greeted=false;
-        entry.dwell=near&&still?entry.dwell+dt:0;
+        entry.dwell=facing&&still?entry.dwell+dt:0;
         if(!entry.greeted&&entry.dwell>.8){
           const lines=greetings[route[0]];
           entry.greeted=G.greetTraveler(route[0],lines[entry.line%lines.length]);
@@ -2943,8 +2982,8 @@ export async function createR3D(G) {
         }
         person(actor,actor.look,pose.x*TS,pose.z*TS,yaw,dt,{height:actor.height,listening:near});
       }else{
-        actor.sit=pose.resting||facing;
-        actor.wag=near;
+        actor.sit=pet?.sitting||pose.resting&&!pet?.waiting;
+        actor.wag=near&&!!pet?.friendly;
         const grazing=kind==='deer'&&pose.resting&&distance>4&&!frightened;
         entry.graze+=((grazing?2+.14*Math.sin(t*2.5):0)-entry.graze)*Math.min(1,dt*4);
         actor.z=((actor.z||0)+((kind==='pigeon'&&frightened?.8:0)-(actor.z||0))*Math.min(1,dt*5));

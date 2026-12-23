@@ -289,6 +289,13 @@ export function createHunt(g){
     if(S.ph==='rise')return {id:'huntRise',at:{x:h.x/T,y:h.y/T+1.4},yaw:.34,dist:5.4-Math.min(1,S.t*.5),pitch:-.03,y:1.7,low:1,gnd:1};
     if(S.ph==='roll'||S.ph==='down')return {id:'huntRoll',at:{x:px+.1,y:py-1.3},yaw:.3,dist:5.4,pitch:.1,y:1.05,low:1};
     if(S.ph==='cut')return {id:'huntCut',at:{x:px+.15,y:py-.75},yaw:.5,dist:4.6,pitch:.1,y:.75,low:1};
+    if(S.ph==='sever'&&!g.gentle()){
+      // Cut only after the player's strike lands. Return to the chase on its existing beat.
+      const dx=h.x/T-px,dz=h.y/T-py,axis=Math.atan2(dx,dz);
+      if(S.t<.8)return {id:'severJoint',at:{x:px+dx*.38,y:py+dz*.38},yaw:axis+.98,dist:3.1,pitch:.08,y:.92,low:1,gnd:1};
+      const reveal=Math.min(1,(S.t-.8)/1.6);
+      return {id:'severRain',at:{x:px+dx*.4,y:py+dz*.4},yaw:axis+.78,dist:4.3+reveal*1.5,pitch:.14,y:1.22,low:1,gnd:1};
+    }
     if(S.ph==='sever')return {id:'huntSever',at:{x:px-.1,y:py-.8},yaw:-.45-S.t*.06,dist:5.2+S.t*.2,pitch:.1,y:.95,low:1};
     if(S.ph==='run')return {id:'huntRun',dist:3.6,pitch:.2,y:1.05,k:.8};
     return null;

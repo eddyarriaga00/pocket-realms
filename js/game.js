@@ -9588,6 +9588,12 @@ const shakeNow = [0, 0];
 let redT = -Infinity; function redLight(cop,x,y) { const now = performance.now(); if (now - redT < 4000) return; redT = now; P.stats.reds = (P.stats.reds || 0) + 1;
   if (WATCH.red(cop,x,y)) { FEED.event('red'); } else if (!cop) float(P.x, P.y - 30, 'Red light!', '#ff5a7a'); }
 const G3 = {
+  trailBond(kind,level){
+    const lines=kind==='cat'
+      ? ['The boathouse cat stays beside you.','The cat comes a little closer today.','The cat settles within arm’s reach.']
+      : ['The trail hound falls into step beside you.','The hound walks closer to your heel.','The hound settles at your side.'];
+    toast(lines[level-1]);save();
+  },
   trailStepClear(x,z){return !blocked(x*T,z*T,T*.23);},
   greetTraveler(name,line){
     if(paused||talkNpc||cine||!SET.chatter||$('#toast').classList.contains('on'))return false;
