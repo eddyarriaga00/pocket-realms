@@ -102,23 +102,23 @@ body.forestPath #storyFade span{font:500 15px/1.4 var(--caps);letter-spacing:.3e
 
 /* ---- the book of menus ---- */
 body.r3d.forestPath #bag{font-family:var(--book)}
-body.forestPath #bag .panel{background:linear-gradient(180deg,#131118,#0b0a0f);border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:0 -10px 40px rgba(0,0,0,.7)}
-body.forestPath #bag .mhead{border-bottom:1px solid var(--line)}
-body.forestPath #bag #mTitle{font:500 21px/1.1 var(--caps);letter-spacing:.14em;text-transform:uppercase;color:var(--bone)}
-body.forestPath #bag .mwho b{font:600 15px/1.1 var(--book);color:var(--bone)} body.forestPath #bag .mwho small{font:500 8.5px/1.3 var(--caps);letter-spacing:.12em;text-transform:uppercase;color:var(--ash)}
-body.forestPath #bag .mxp i{background:var(--ash)}
-body.forestPath #bag .x{background:none;border:1px solid var(--line);border-radius:0;color:var(--bone);box-shadow:none}
-body.forestPath #bag .tabs{background:#0b0a0f;border-top:1px solid var(--line)}
-body.forestPath #bag .tabs button{border-radius:0;font:500 8.5px/1 var(--caps);letter-spacing:.1em;text-transform:uppercase;color:var(--ash)}
-body.forestPath #bag .tabs button i{border-radius:0;background:none;border:1px solid transparent;color:var(--ash);transform:none}
-body.forestPath #bag .tabs button.on{color:var(--bone)}
-body.forestPath #bag .tabs button.on i{background:rgba(233,227,216,.08);border-color:var(--line);color:var(--bone);transform:none;box-shadow:none}
-body.forestPath #bag .sec{font:500 10px/1 var(--caps);letter-spacing:.24em;color:var(--rose)}
-body.forestPath #bag :is(.box,.itile,.recipe,.acard,.lslot,.gslot,.set,.row,.opt){border-radius:0;background:rgba(233,227,216,.045);border-color:rgba(233,227,216,.16)}
-body.forestPath #bag .btn{border-radius:0;background:rgba(233,227,216,.08);border:1px solid var(--line);color:var(--bone);box-shadow:none;font:500 12px/1 var(--caps);letter-spacing:.14em;text-transform:uppercase}
-body.forestPath #bag .btn:hover:not(:disabled){background:rgba(233,227,216,.16)}
-body.forestPath #bag b{font-weight:600}
-body.forestPath #bag #mTitle{font-size:17px;letter-spacing:.1em;white-space:nowrap}
+body:is(.forestPath,.eclipseRoam) #bag .panel{background:linear-gradient(180deg,#131118,#0b0a0f);border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:0 -10px 40px rgba(0,0,0,.7)}
+body:is(.forestPath,.eclipseRoam) #bag .mhead{border-bottom:1px solid var(--line)}
+body:is(.forestPath,.eclipseRoam) #bag #mTitle{font:500 21px/1.1 var(--caps);letter-spacing:.14em;text-transform:uppercase;color:var(--bone)}
+body:is(.forestPath,.eclipseRoam) #bag .mwho b{font:600 15px/1.1 var(--book);color:var(--bone)} body:is(.forestPath,.eclipseRoam) #bag .mwho small{font:500 8.5px/1.3 var(--caps);letter-spacing:.12em;text-transform:uppercase;color:var(--ash)}
+body:is(.forestPath,.eclipseRoam) #bag .mxp i{background:var(--ash)}
+body:is(.forestPath,.eclipseRoam) #bag .x{background:none;border:1px solid var(--line);border-radius:0;color:var(--bone);box-shadow:none}
+body:is(.forestPath,.eclipseRoam) #bag .tabs{background:#0b0a0f;border-top:1px solid var(--line)}
+body:is(.forestPath,.eclipseRoam) #bag .tabs button{border-radius:0;font:500 8.5px/1 var(--caps);letter-spacing:.1em;text-transform:uppercase;color:var(--ash)}
+body:is(.forestPath,.eclipseRoam) #bag .tabs button i{border-radius:0;background:none;border:1px solid transparent;color:var(--ash);transform:none}
+body:is(.forestPath,.eclipseRoam) #bag .tabs button.on{color:var(--bone)}
+body:is(.forestPath,.eclipseRoam) #bag .tabs button.on i{background:rgba(233,227,216,.08);border-color:var(--line);color:var(--bone);transform:none;box-shadow:none}
+body:is(.forestPath,.eclipseRoam) #bag .sec{font:500 10px/1 var(--caps);letter-spacing:.24em;color:var(--rose)}
+body:is(.forestPath,.eclipseRoam) #bag :is(.box,.itile,.recipe,.acard,.lslot,.gslot,.set,.row,.opt){border-radius:0;background:rgba(233,227,216,.045);border-color:rgba(233,227,216,.16)}
+body:is(.forestPath,.eclipseRoam) #bag .btn{border-radius:0;background:rgba(233,227,216,.08);border:1px solid var(--line);color:var(--bone);box-shadow:none;font:500 12px/1 var(--caps);letter-spacing:.14em;text-transform:uppercase}
+body:is(.forestPath,.eclipseRoam) #bag .btn:hover:not(:disabled){background:rgba(233,227,216,.16)}
+body:is(.forestPath,.eclipseRoam) #bag b{font-weight:600}
+body:is(.forestPath,.eclipseRoam) #bag #mTitle{font-size:17px;letter-spacing:.1em;white-space:nowrap}
 body.forestPath #bag .setting{border-radius:0;background:none;border:0;border-bottom:1px solid rgba(233,227,216,.14);margin:0;padding:13px 2px}
 body.forestPath #bag .setting b{font:600 16.5px/1.2 var(--book);color:var(--bone)} body.forestPath #bag .setting small{font:400 14px/1.3 var(--book);color:var(--ash)}
 body.forestPath #bag .toggle{border-radius:0;width:50px;height:26px;background:rgba(0,0,0,.5);border:1px solid var(--line)}
@@ -1070,3 +1070,14 @@ body.eclipseRoam #clock{background:transparent;color:var(--bone);font:500 12px v
 @media (orientation:landscape) and (pointer:coarse){
   body.r3d.eclipseRoam #btns #bUse{--x:10px;--y:86px;max-width:min(168px,30vw)}
 }
+
+#bag .recipeBook{max-width:44rem;margin:auto;padding:8px;color:#f4e8d7;background:#1c191b}
+.recipeBook h2,.recipeBook h3{font-family:Georgia,serif;margin:.65em .4em}
+.recipeBook nav,.bookActions,.bookMats{display:flex;flex-wrap:wrap;gap:6px}
+.recipeBook button{min-height:44px;padding:7px 12px;background:#30292a;color:#f2e4d5;border:1px solid #76634e;border-radius:3px}
+.recipeBook button:is([aria-expanded=true],[aria-pressed=true]){border-color:#e2bf85;background:#46372e}
+.recipeBook button:disabled{opacity:.6}
+.recipeBook .bookRecipe{width:100%;display:grid;grid-template-columns:34px 1fr auto;align-items:center;gap:9px;text-align:left;margin-top:4px}
+.bookRecipe .pix{width:30px;height:30px}
+.bookMethod{padding:10px;border:1px solid #76634e;border-top:0}
+.bookMethod p{margin:3px 0 8px}.bookMats,.bookActions{margin-top:10px}

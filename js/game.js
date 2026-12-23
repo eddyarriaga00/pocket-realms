@@ -1,3 +1,4 @@
+import {recipeBook} from './eclipse/recipe-book.js';
 import {slotWriter,protectedSlot} from './save-guard.js';
 import {frontier,outposts,outlandHit,outlandClutter} from './eclipse/outlands.js';
 import {groundPace,stanceGain,horseGait} from './locomotion.js';
@@ -273,23 +274,26 @@ const MATERIALS = ['wood', 'stone', 'iron', 'berry', 'meat', 'cooked', 'hide', '
 const SELL = { wood: 1, stone: 1, berry: 1, meat: 2, cooked: 3, hide: 3, gel: 2, iron: 6, essence: 8, ember: 4, cinder: 9, pepper: 2, fish: 3, cfish: 5, tonic: 6 }; // what a trader pays for one
 const BLADE_DMG = [0, 2, 3, 4, 5, 7];
 const RECIPES = [
-  { id: 'fire', name: 'Campfire', note: 'Warmth and light. Keep it fed with wood. Shades and wolves stay out of its light.', cost: { wood: 6, stone: 3 } },
-  { id: 'pick', name: 'Stone Pick', note: 'Mine the orange-speckled iron rocks in the crags.', cost: { wood: 4, stone: 5 }, once: () => P.pick },
-  { id: 'bandage', name: 'Bandage', note: 'Store in your backpack. Use one to recover up to 40 HP.', cost: { berry: 2, gel: 2 } },
-  { id: 'tonic', name: 'Red Tonic', note: 'Brew one flask. Drink it with the flask button to heal 50 HP in a pinch.', cost: { berry: 4, gel: 3 } },
-  { id: 'jerky', name: 'Trail Jerky', note: 'Cures three cuts of meat without a fire. Counts as cooked meat.', cost: { meat: 3, pepper: 1 } },
-  { id: 'rod', name: 'Fishing Rod', note: 'Stand still at the water’s edge and cast. Fish grill well on a fire.', cost: { wood: 5, hide: 1 }, once: () => P.inv.rod > 0 },
-  { id: 'wall', name: 'Wooden Wall', note: 'Pack a wall, then choose where to place it. Foes can’t pass.', cost: { wood: 3 } },
-  { id: 'bed', name: 'Bedroll', note: 'Choose a campsite later. A placed bedroll sets your wake-up point.', cost: { hide: 3, wood: 4 } },
-  { id: 'blade2', name: 'Spark Blade', note: 'Sword damage 3. Brighter light at night.', cost: { stone: 10, essence: 5 }, once: () => P.blade >= 2 },
-  { id: 'blade3', name: 'Iron Blade', note: 'Sword damage 4.', cost: { iron: 6, wood: 4 }, once: () => P.blade >= 3 },
-  { id: 'cloak', name: 'Storm Cloak', note: 'Lose warmth at half speed; the storm charges faster.', cost: { hide: 4, gel: 6, essence: 6 }, once: () => P.cloak },
-  { id: 'blade4', name: 'Stormglass Blade', note: 'Damage 5; storm chains 2 more foes. Needs the Hollow’s charm.', cost: { lantern: 1, essence: 12, iron: 4 }, once: () => P.blade >= 4, need: () => P.blade >= 3 },
-  { id: 'plate', name: 'Cinderplate', note: 'Floor 2 armour: +30 max HP, and the Stag’s burning ground can’t hurt you.', cost: { cinder: 5, hide: 4, iron: 2 }, once: () => P.plate, need: () => P.maxFloor >= 2 },
-  { id: 'hone1', name: 'Hone the edge I', note: '+1 sword damage, for good. It stays when you forge a new blade.', cost: { coin: 30, stone: 6 }, once: () => (P.stats.hone || 0) >= 1, need: () => P.blade >= 2 },
-  { id: 'hone2', name: 'Hone the edge II', note: '+1 more sword damage.', cost: { coin: 70, iron: 5, essence: 4 }, once: () => (P.stats.hone || 0) >= 2, need: () => (P.stats.hone || 0) >= 1 },
-  { id: 'hone3', name: 'Hone the edge III', note: '+1 more sword damage. The edge sings.', cost: { coin: 140, iron: 8, essence: 10 }, once: () => (P.stats.hone || 0) >= 3, need: () => (P.stats.hone || 0) >= 2 },
-  { id: 'blade5', name: 'Emberbrand', note: 'Damage 7; a flame-edged blade that lights the dark. Needs the Cinder Stag’s antler.', cost: { antler: 1, cinder: 6, ember: 8 }, once: () => P.blade >= 5, need: () => P.blade >= 4 && P.maxFloor >= 2 },
+  { id: 'fire', section: 'camp', kit:'fire', name: 'Campfire', note: 'Warmth and light. Keep it fed with wood. Shades and wolves stay out of its light.', cost: { wood: 6, stone: 3 } },
+  { id: 'pick', section: 'tools', name: 'Stone Pick', note: 'Mine the orange-speckled iron rocks in the crags.', cost: { wood: 4, stone: 5 }, once: () => P.pick },
+  { id: 'bandage', section: 'provisions', kit:'bandage', name: 'Bandage', note: 'Store in your backpack. Use one to recover up to 40 HP.', cost: { berry: 2, gel: 2 } },
+  { id: 'hidewrap', section: 'provisions', name:'Hide splint', kit:'bandage', note:'Bind two wooden stays with strips of hide. Packs as one bandage for up to 40 HP.', cost:{wood:2,hide:1} },
+  { id: 'tonic', section: 'provisions', output:['tonic',1], name: 'Red Tonic', note: 'Brew one flask. Drink it from your backpack to recover 50 HP.', cost: { berry: 4, gel: 3 } },
+  { id: 'grillfish', section: 'provisions', requirement: 'Stand beside a lit campfire.', name:'Grilled fish', note:'Grill a fresh catch over a lit campfire. Eat it from your backpack.', cost:{fish:1}, output:['cfish',1], need:atCookingFire, cooking:true },
+  { id: 'roastmeat', section: 'provisions', requirement: 'Stand beside a lit campfire.', name:'Campfire roast', note:'Roast a cut of meat over the coals. Pack it for the road.', cost:{meat:1}, output:['cooked',1], need:atCookingFire, cooking:true },
+  { id: 'jerky', section: 'provisions', output:['cooked',3], name: 'Trail Jerky', note: 'Cures three cuts of meat without a fire. Counts as cooked meat.', cost: { meat: 3, pepper: 1 } },
+  { id: 'rod', section: 'tools', name: 'Fishing Rod', note: 'Stand still at the water’s edge and cast. Fish grill well on a fire.', cost: { wood: 5, hide: 1 }, once: () => P.inv.rod > 0 },
+  { id: 'wall', section: 'camp', kit:'wall', name: 'Wooden Wall', note: 'Pack a wall, then choose where to place it. Foes can’t pass.', cost: { wood: 3 } },
+  { id: 'bed', section: 'camp', kit:'bed', name: 'Bedroll', note: 'Choose a campsite later. A placed bedroll sets your wake-up point.', cost: { hide: 3, wood: 4 } },
+  { id: 'blade2', section: 'forge', name: 'Spark Blade', note: 'Sword damage 3. Brighter light at night.', cost: { stone: 10, essence: 5 }, once: () => P.blade >= 2 },
+  { id: 'blade3', section: 'forge', name: 'Iron Blade', note: 'Sword damage 4.', cost: { iron: 6, wood: 4 }, once: () => P.blade >= 3 },
+  { id: 'cloak', section: 'forge', name: 'Storm Cloak', note: 'Lose warmth at half speed; the storm charges faster.', cost: { hide: 4, gel: 6, essence: 6 }, once: () => P.cloak },
+  { id: 'blade4', section: 'forge', requirement: 'Forge the Iron Blade first.', name: 'Stormglass Blade', note: 'Damage 5; storm chains 2 more foes. Needs the Hollow’s charm.', cost: { lantern: 1, essence: 12, iron: 4 }, once: () => P.blade >= 4, need: () => P.blade >= 3 },
+  { id: 'plate', section: 'forge', requirement: 'Reach the cinder lands first.', name: 'Cinderplate', note: 'Floor 2 armour: +30 max HP, and the Stag’s burning ground can’t hurt you.', cost: { cinder: 5, hide: 4, iron: 2 }, once: () => P.plate, need: () => P.maxFloor >= 2 },
+  { id: 'hone1', section: 'forge', requirement: 'Forge the Spark Blade first.', name: 'Hone the edge I', note: '+1 sword damage, for good. It stays when you forge a new blade.', cost: { coin: 30, stone: 6 }, once: () => (P.stats.hone || 0) >= 1, need: () => P.blade >= 2 },
+  { id: 'hone2', section: 'forge', requirement: 'Finish the first honing first.', name: 'Hone the edge II', note: '+1 more sword damage.', cost: { coin: 70, iron: 5, essence: 4 }, once: () => (P.stats.hone || 0) >= 2, need: () => (P.stats.hone || 0) >= 1 },
+  { id: 'hone3', section: 'forge', requirement: 'Finish the second honing first.', name: 'Hone the edge III', note: '+1 more sword damage. The edge sings.', cost: { coin: 140, iron: 8, essence: 10 }, once: () => (P.stats.hone || 0) >= 3, need: () => (P.stats.hone || 0) >= 2 },
+  { id: 'blade5', section: 'forge', requirement: 'Reach the cinder lands and forge the Stormglass Blade.', name: 'Emberbrand', note: 'Damage 7; a flame-edged blade that lights the dark. Needs the Cinder Stag’s antler.', cost: { antler: 1, cinder: 6, ember: 8 }, once: () => P.blade >= 5, need: () => P.blade >= 4 && P.maxFloor >= 2 },
 ];
 const QUESTS = [
   { text: 'Clear 3 static slimes', goal: 3, prog: () => (P.stats.k || {}).slime || 0, xp: 15, tip: 'Leave the city lights behind. Follow the arrow to a slime and tap ⚔ up close.', target: 'slime' },
@@ -1263,7 +1267,7 @@ function drawLoot(ctx,toS,inView){
   ctx.restore();
 }
 function checkQuest() {
-  if(onForestPath())return;
+  if(onForestPath()||exploringEclipse())return;
   const q = QUESTS[P.quest]; if (!q) return;
   if (q.prog() >= q.goal) {
     P.quest++; gainXP(q.xp); sfx('quest'); buzz(20);
@@ -1272,7 +1276,7 @@ function checkQuest() {
   }
 }
 function checkFeats() {
-  for (const [id, name, , test] of FEATS) if (!P.feats[id] && test()) { P.feats[id] = true; sfx('quest'); toast(`★ Feat: ${name}`); chat('', `${P.name} earned the feat “${name}”.`, 'sys'); }
+  for (const [id, name, , test] of featsNow()) if (!P.feats[id] && test()) { P.feats[id] = true; sfx('quest'); toast(`★ Feat: ${name}`); chat('', `${P.name} earned the feat “${name}”.`, 'sys'); }
 }
 
 /* ---------- combat ---------- */
@@ -3260,9 +3264,11 @@ function use(a0) {
   if (a.k === 'Descend') { travel(FLOOR - 1); return; }
   if (a.k === 'Gate') { openGate(); return; }
   if (a.k === 'Sealed') { toast('The Ascent Gate is sealed. Drive back the Hollow to open it.'); sfx('deny'); return; }
-  if (a.k === 'Cook') { skillUp('cook'); if (skillLuck('cook')) { const k = P.inv.meat > 0 ? 'cooked' : 'cfish'; P.inv[k] = (P.inv[k] || 0) + 1; float(a.fire.x, a.fire.y - 26, 'Double portion!', '#48f5d6'); } }
-  if (a.k === 'Cook' && !(P.inv.meat > 0)) { P.inv.fish--; P.inv.cfish = (P.inv.cfish || 0) + 1; P.stats.cooked++; sfx('craft'); burst(a.fire.x, a.fire.y - 6, '#ffb347', 6, 25, 0.5, -30); float(a.fire.x, a.fire.y - 14, '+1 Grilled fish', '#ffb347'); renderInv(); checkFeats(); return; }
-  if (a.k === 'Cook') { P.inv.meat--; P.inv.cooked = (P.inv.cooked || 0) + 1; P.stats.cooked++; sfx('craft'); burst(a.fire.x, a.fire.y - 6, '#ffb347', 6, 25, 0.5, -30); float(a.fire.x, a.fire.y - 14, '+1 Cooked meat', '#ffb347'); renderInv(); checkFeats(); return; }
+  if (a.k === 'Cook') {
+    craft(P.inv.meat>0?'roastmeat':'grillfish');
+    burst(a.fire.x,a.fire.y-6,'#ffb347',6,25);
+    return;
+  }
   if (a.k === 'Feed') {
     P.inv.wood--; const was = a.fire.fuel; a.fire.fuel = Math.min(100, a.fire.fuel + 25); P.stats.fed++; sfx('build');
     burst(a.fire.x, a.fire.y - 4, '#ffb347', 10, 35, 0.5, -40); float(a.fire.x, a.fire.y - 14, was ? 'Fire fed' : 'Relit!', '#ffb347'); renderInv(); checkFeats(); return;
@@ -3294,6 +3300,7 @@ function eatItem(k) {
 }
 
 /* ---------- crafting and building ---------- */
+function atCookingFire(){return nearest('fire',P.x,P.y,26)?.fuel>0}
 function canCraft(r) { return Object.entries(r.cost).every(([k, v]) => (P.inv[k] || 0) >= v) && !(r.once && r.once()) && !(r.need && !r.need()); }
 // Packed items travel with the save. World arrays still hold only placed objects.
 const kitIds=['fire','bed','wall','bandage'];
@@ -3307,17 +3314,24 @@ function craft(id,count=1) {
   if(!r || !canCraft(r)){sfx('deny');return;}
   // A stack needs just one inventory redraw and save.
   const cost=Object.entries(r.cost);
-  const qty=kitIds.includes(id)?Math.min(count,...cost.map(([k,v])=>Math.floor(P.inv[k]/v))):1;
-  for(let i=0;i<qty;i++)SK && SK.gain('craft',8);
+  const qty=r.once?1:Math.min(clamp(Math.floor(count)||1,1,5),...cost.map(([k,v])=>Math.floor(P.inv[k]/v)));
   for(const [k,v] of cost)P.inv[k]-=v*qty;
-  if(kitIds.includes(id)){
-    pack(id,qty);
+  if(r.kit){
+    pack(r.kit,qty);
     if(id==='fire')P.stats.fires+=qty;
-    toast(r.name+' stored · Backpack ×'+packed(id));
+    toast(r.name+' stored · Backpack ×'+packed(r.kit));
   }
   if (id === 'pick') { P.pick = true; toast('Stone Pick made. Iron is in the grey crags.'); }
-  if (id === 'tonic') { give('tonic', 1, P.x, P.y - 14); }
-  if (id === 'jerky') { give('cooked', 3, P.x, P.y - 14); }
+  let extra=0;
+  if(r.cooking){
+    P.stats.cooked=(P.stats.cooked||0)+qty;
+    for(let i=0;i<qty;i++){
+      skillUp('cook');
+      if(skillLuck('cook'))extra++;
+    }
+  }
+  if(r.output)give(r.output[0],qty*r.output[1]+extra,P.x,P.y-14);
+  if(extra)toast('Extra portions · '+extra);
   if (id === 'rod') { P.inv.rod = 1; toast('Fishing rod made. Stand still by the water and press Use.'); }
   if (id === 'blade2') { P.blade = 2; toast('Spark Blade forged.'); }
   if (id === 'blade3') { P.blade = 3; toast('Iron Blade forged.'); }
@@ -3327,6 +3341,7 @@ function craft(id,count=1) {
   if (id.startsWith('hone')) { P.stats.hone = +id[4]; toast(`Edge honed: +${P.stats.hone} sword damage.`); burst(P.x, P.y - 12, '#e8f3ff', 16, 60, 0.6, -20); flash = 0.2; }
   if (id === 'blade4') { P.blade = 4; toast('Stormglass Blade: the storm answers you now.'); flash = 0.4; sfx('storm'); }
   if (P.stats.recipe === id) { delete P.stats.recipe; toast(r.name + ' · plan complete'); }
+  SK?.gain('craft',8*qty);
   gainXP(4*qty);
   sfx('craft');
   renderInv(); renderBag(); checkQuest(); checkFeats(); save();
@@ -5299,11 +5314,11 @@ function openCache(o) {
 let charmCd = 0;
 function goHome() {
   if (P.dead || boss || trial || charmCd > 0) { sfx('deny'); toast(charmCd > 0 ? `The charm is cold for ${Math.ceil(charmCd)}s.` : 'Not now.'); return; }
-  const hb = homeBed(), home = inForestChapter() ? {x:chapterShelter()[0],y:chapterShelter()[1]} : hb ? { x: hb.x, y: hb.y + 10 } : { x: world.spawn.x, y: world.spawn.y + 22 };
+  const hb = homeBed(), shelter = inForestChapter() || (exploringEclipse() && FLOOR===1 && !hb), home = shelter ? {x:chapterShelter()[0],y:chapterShelter()[1]} : hb ? { x: hb.x, y: hb.y + 10 } : { x: world.spawn.x, y: world.spawn.y + 22 };
   burst(P.x, P.y - 12, '#8fd3ff', 18, 60, 0.6, -30); P.x = home.x; P.y = home.y; cam.x = P.x; cam.y = P.y; fishing = null; charmCd = 240;
   burst(P.x, P.y - 12, '#8fd3ff', 22, 60, 0.8, -30); rings.push({ x: P.x, y: P.y - 4, life: 0.6, max: 0.6, r: 34, col: '#8fd3ff' }); sfx('level'); flash = 0.3;
   for (const b of bots) if (b.party) { b.x = P.x + rand(-20, 20); b.y = P.y + rand(8, 22); }
-  toast(inForestChapter()?'The charm carries you to shelter.':hb ? 'The charm carries you home to your bed.' : 'The charm carries you back to the agency.'); toggleBag(false);
+  toast(shelter?'The charm carries you to shelter.':hb ? 'The charm carries you home to your bed.' : inTale()?'The charm carries you to the landing.':'The charm carries you back to the agency.'); toggleBag(false);
 }
 function updateDoors(dt = 1 / 60) { for (const w of walls) { if (w.pop > 0) w.pop -= dt; if (w.hot > 0) w.hot -= dt; }
   for (const w of walls) if (w.piece === 'plot' && !w.gone && (w.g || 0) < 1) w.g = Math.min(1, (w.g || 0) + dt / (clock.rain ? 40 : 80));
@@ -5325,8 +5340,7 @@ try {
 } catch {}
 let itemSel = null, craftFilter = 'all', craftSel = null, wipeArm = 0;
 for (const k of ['fire', 'pick', 'bandage', 'wall', 'bed', 'blade1', 'blade2', 'blade3', 'blade4', 'blade5', 'cloak', 'plate']) deferIcon(ICON_URL,k,()=>icon(k));
-const RECIPE_ICON = { fire: 'fire', pick: 'pick', bandage: 'bandage', wall: 'wall', bed: 'bed', blade2: 'blade2', blade3: 'blade3', blade4: 'blade4', blade5: 'blade5', cloak: 'cloak', plate: 'plate', tonic: 'tonic', jerky: 'cooked', rod: 'rod', hone1: 'blade2', hone2: 'blade3', hone3: 'blade4' };
-const RECIPE_KIND = { fire: 'camp', wall: 'camp', bed: 'camp', bandage: 'camp', tonic: 'camp', jerky: 'camp' };
+const RECIPE_ICON = { grillfish:'cfish',roastmeat:'cooked',hidewrap:'bandage', fire: 'fire', pick: 'pick', bandage: 'bandage', wall: 'wall', bed: 'bed', blade2: 'blade2', blade3: 'blade3', blade4: 'blade4', blade5: 'blade5', cloak: 'cloak', plate: 'plate', tonic: 'tonic', jerky: 'cooked', rod: 'rod', hone1: 'blade2', hone2: 'blade3', hone3: 'blade4' };
 const ITEM_INFO = {
   coin: ['Copper coin for traders and ferrymen.', 'Contracts, requests and treasure.'],
   fish: ['Raw fish costs 3 HP. Grill it first.', 'Cast with a rod at the water’s edge.'],
@@ -5441,7 +5455,7 @@ function openRecipe(id) {
   closeJournal(); craftFilter = 'all'; craftSel = id;
   if (!$('#bag').classList.contains('open')) toggleBag(true);
   setTab('craft');
-  $('#tabbody .ctile.on')?.scrollIntoView({block:'nearest'});
+  $('#tabbody .bookRecipe[aria-expanded="true"]')?.scrollIntoView({block:'nearest'});
 }
 function setTab(t) {
   if (!TABS.includes(t)) return;
@@ -5456,7 +5470,7 @@ function renderBag() {
   $('#bag').classList.toggle('kidBag', kid);
   if (kid && !['status','items','system'].includes(menuTab)) menuTab = 'status';
   $('#mName').textContent = kid && kb.asElias ? 'Elias Veyr' : P.name || 'You';
-  $('#mSub').textContent = kid ? ageLabel(P.stats.lostForest) + ' · The Lost Forest' : `Lv ${P.lvl} · Floor ${FLOOR} · ${FLOORS[FLOOR].name}`;
+  $('#mSub').textContent = kid ? ageLabel(P.stats.lostForest) + ' · The Lost Forest' : exploringEclipse()?ageLabel(P.stats.lostForest)+' · Level '+P.lvl : `Lv ${P.lvl} · Floor ${FLOOR} · ${FLOORS[FLOOR].name}`;
   $('#mXp').style.width = pct(P.xp, needXP(P.lvl));
   for (const b of document.querySelectorAll('#bag .tabs button')) { const on = b.dataset.tab === menuTab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); }
   $('#craftBadge').textContent = RECIPES.filter(canCraft).length || '';
@@ -5529,7 +5543,7 @@ const MENU = {
     const vb = (n, v, m, col, txt) => `<div class="vbar"><span>${n}</span><div><i style="width:${pct(v, m)};background:${col};box-shadow:0 0 6px ${col}"></i></div><b>${txt}</b></div>`;
     const hr = P.hp / P.maxHp;
     const slot = (label, k, name, sub, have) => `<div class="gslot box ${have ? '' : 'empty'}"><small>${label}</small>${img(k)}<b>${have ? name : 'None'}</b><span>${have ? sub : '—'}</span></div>`;
-    const q = QUESTS[P.quest], qp = q ? Math.min(q.goal, q.prog()) : 0;
+    const q = inTale()?null:QUESTS[P.quest], qp = q ? Math.min(q.goal, q.prog()) : 0;
     const rec = [[P.stats.kills, 'Slain'], [P.stats.nights, 'Nights'], [P.stats.deaths || 0, 'Deaths'], [P.bossKills, 'Hollows'], [P.stats.stags || 0, 'Stags'], [P.maxFloor, 'Top floor'], [discList().length + '/' + regions().length, 'Lands found']];
     return `<div class="stat-cols"><div>
       <div class="sec">Character</div>
@@ -5540,15 +5554,15 @@ const MENU = {
       <div class="gear">${slot('Weapon', 'blade' + P.blade, wepName('blade'), 'Damage ' + BLADE_DMG[P.blade] + (P.stats.hone ? ' +' + P.stats.hone : ''), true)}${slot('Armour', 'plate', 'Cinderplate', '+30 max HP', P.plate)}${slot('Cloak', 'cloak', 'Storm Cloak', 'Half cold', P.cloak)}${slot('Tool', 'pick', 'Stone Pick', 'Mines ore', P.pick)}</div>
     </div><div>
       <div class="sec" data-pane="quests">Quest</div>${recipeCard()}<button class="fieldAction" data-tasks>Open task journal ›</button>
-      ${q ? `<div class="qcard box"><b>${q.text}</b><small>${q.tip}</small>${q.goal > 1 ? `<div class="qbar"><i style="width:${pct(qp, q.goal)}"></i></div><small>${qp} / ${q.goal}</small>` : ''}</div>` : `<div class="qcard box"><b>★ Free roam</b><small>Every quest is done. Chase feats, or climb the floors.</small></div>`}
+      ${inTale()?'':q ? `<div class="qcard box"><b>${q.text}</b><small>${q.tip}</small>${q.goal > 1 ? `<div class="qbar"><i style="width:${pct(qp, q.goal)}"></i></div><small>${qp} / ${q.goal}</small>` : ''}</div>` : `<div class="qcard box"><b>★ Free roam</b><small>Every quest is done. Chase feats, or climb the floors.</small></div>`}
       ${(() => { const on = activeQuests().map(x => [cast.get(x.from), x]); return `<div class="sec">Quest log <em>${on.length} from the locals</em></div>` + (on.length ? on.map(([n, x]) => { const pr = nqProg(x); return `<div class="qcard box qlog"><b>${pr >= x.n ? '✓' : '◆'} ${x.title} <em>${n.name}</em></b><small>${x.goal}</small><div class="qbar"><i style="width:${pct(Math.min(pr, x.n), x.n)}"></i></div><small>${pr >= x.n ? 'Done. Return to ' + n.name + '.' : pr + ' / ' + x.n} · +${x.xp} XP · $${Math.round(x.xp / 5)}</small><div class="titles qbtns"><button class="chip ${P.stats.trackedQuest === x.id ? 'on' : ''}" data-track="${x.id}">${P.stats.trackedQuest === x.id ? '📍 Tracking' : '📍 Track'}</button><button class="chip" data-drop="${x.id}">Abandon</button></div></div>`; }).join('') : '<div class="empty-note">No quests taken. Locals with a ! over their heads have work.</div>'); })()}
 
       <div class="sec" data-pane="growth">Attributes <em>${attrPts() ? `<b style="color:#48f5d6">${attrPts()} point${attrPts() > 1 ? 's' : ''} to spend</b>` : 'one point each level'}</em></div><div class="attrs">${Object.entries(ATTRS).map(([k, [n, per, ic, f]]) => { const v = (P.stats.attr || {})[k] || 0; return `<div class="attr box"><span class="ai">${ic}</span><div><b>${n} <em>${v}/10</em></b><small>${v ? f(v * per) : f(per) + ' each'}</small><i class="pips">${'▰'.repeat(v)}${'▱'.repeat(10 - v)}</i></div><button class="btn" data-attr="${k}" ${attrPts() && v < 10 ? '' : 'disabled'}>+</button></div>`; }).join('')}${attrSpent() ? '<button class="chip" data-attrreset>Reset points</button>' : ''}</div>
       <div class="sec">Path <em>${P.lvl >= 3 ? 'swap any time' : 'opens at level 3'}</em></div><div class="titles">${Object.entries(PATHS).map(([k, [n]]) => `<button class="chip ${path() === k ? 'on' : ''}" data-path="${k}" ${P.lvl >= 3 ? '' : 'disabled'}>${n}</button>`).join('')}</div><div class="empty-note">${PATHS[path()][1]}</div>
-      <div class="sec" data-pane="quests">Story · ${P.stats.lostForest?.campaign?'Eclipse':'The Long Dive'} <em>${onForestPath()?(inWard(P.stats.lostForest)?'Arlen years':'Lost Forest'):storyDone()+' / '+STORY.length+' chapters'}</em></div>${onForestPath()?forestJournal():(() => { const now = storyNow(), gf = now && +Object.keys(NPC_DEFS).find(f => NPC_DEFS[f].some(d => d.id === now.from)), giver = now && NPC_DEFS[gf].find(d => d.id === now.from).name, ACTS = ['', 'Act I · Waking in Aozora', 'Act II · Ashfall', 'Act III · The Quiet Floors', 'Act IV · The Error', 'Act V · The Gate That Opens Inward']; return `<div class="qcard box story">${STORY.filter(q => nq().done[q.id]).map(q => `${q.ch % 10 === 1 ? `<h5>${ACTS[Math.ceil(q.ch / 10)]}</h5>` : ''}<details><summary>${assignmentLabel(q)} · ${q.title}</summary><p>${q.beat}</p></details>`).join('') || (P.stats.lostForest?.campaign?'<small>Find Ilsa at the city register in Aozora.</small>':'<small>Ten thousand heroes. One hundred floors. An exit that went grey. You woke late.</small>')}${now ? `<small class="next">★ Next: ${assignmentLabel(now)}, “${now.title}”. ${nq().on[now.id] ? now.goal + '.' : 'Speak to ' + giver + (FLOOR === gf ? '.' : ' on Floor ' + gf + '.')}</small>` : `<small class="next">★ The Long Dive is complete. ${P.stats.ending === 'stay' ? 'You held the door.' : 'You stepped through.'} You can keep playing every floor.</small>`}</div>`; })()}
-      <div class="sec" data-pane="record">Agency standing <em>${REP[repRank()][0]}${repRank() ? ' · shops −' + repRank() * 5 + '%' : ''}</em></div>${(() => { const i = repRank(), r = P.stats.rep || 0, top = i === REP.length - 1, a = REP[i][1], b = top ? a : REP[i + 1][1]; return `<div class="qcard box"><div class="qbar"><i style="width:${top ? '100%' : pct(r - a, b - a)}"></i></div><small>${top ? 'The agency counts you as its champion.' : `${r} / ${b} to ${REP[i + 1][0]}. Quests, jobs, trials and gate breaks raise it.`}</small></div>`; })()}
+      <div class="sec" data-pane="quests">Story · ${P.stats.lostForest?.campaign?'Eclipse':'The Long Dive'} <em>${exploringEclipse()?ageLabel(P.stats.lostForest):onForestPath()?(inWard(P.stats.lostForest)?'Arlen years':'Lost Forest'):storyDone()+' / '+STORY.length+' chapters'}</em></div>${exploringEclipse()?J_PAGES.story():onForestPath()?forestJournal():(() => { const now = storyNow(), gf = now && +Object.keys(NPC_DEFS).find(f => NPC_DEFS[f].some(d => d.id === now.from)), giver = now && NPC_DEFS[gf].find(d => d.id === now.from).name, ACTS = ['', 'Act I · Waking in Aozora', 'Act II · Ashfall', 'Act III · The Quiet Floors', 'Act IV · The Error', 'Act V · The Gate That Opens Inward']; return `<div class="qcard box story">${STORY.filter(q => nq().done[q.id]).map(q => `${q.ch % 10 === 1 ? `<h5>${ACTS[Math.ceil(q.ch / 10)]}</h5>` : ''}<details><summary>${assignmentLabel(q)} · ${q.title}</summary><p>${q.beat}</p></details>`).join('') || (P.stats.lostForest?.campaign?'<small>Find Ilsa at the city register in Aozora.</small>':'<small>Ten thousand heroes. One hundred floors. An exit that went grey. You woke late.</small>')}${now ? `<small class="next">★ Next: ${assignmentLabel(now)}, “${now.title}”. ${nq().on[now.id] ? now.goal + '.' : 'Speak to ' + giver + (FLOOR === gf ? '.' : ' on Floor ' + gf + '.')}</small>` : `<small class="next">★ The Long Dive is complete. ${P.stats.ending === 'stay' ? 'You held the door.' : 'You stepped through.'} You can keep playing every floor.</small>`}</div>`; })()}
+      <div class="sec" data-pane="record">${inTale()?'Local reputation':'Agency standing'} <em>${REP[repRank()][0]}${repRank() ? ' · shops −' + repRank() * 5 + '%' : ''}</em></div>${(() => { const i = repRank(), r = P.stats.rep || 0, top = i === REP.length - 1, a = REP[i][1], b = top ? a : REP[i + 1][1]; return `<div class="qcard box"><div class="qbar"><i style="width:${top ? '100%' : pct(r - a, b - a)}"></i></div><small>${top ? (inTale()?'The traders know your name.':'The agency counts you as its champion.') : `${r} / ${b} to ${REP[i + 1][0]}. Quests, jobs, trials and gate breaks raise it.`}</small></div>`; })()}
       ${(P.stats.mounts || []).includes('elk') ? `<div class="sec" data-pane="hero">Mount <em>R on a keyboard · 65% faster · a hit throws you off</em></div><div class="titles"><button class="chip ${P.riding ? 'on' : ''}" data-ride>${P.riding ? 'Dismount' : '🦌 Ride the frost elk'}</button><button class="chip" data-run>🏁 Elk run${P.stats.runBest ? ' · best ' + P.stats.runBest + 's' : ''}</button></div>` : ''}
-      <div class="sec" data-pane="hero">Homeward charm <em>4 minute rest between uses</em></div><div class="titles"><button class="chip" data-home ${charmCd > 0 || boss || trial ? 'disabled' : ''}>${charmCd > 0 ? `Cold · ${Math.ceil(charmCd)}s` : homeBed() ? '⌂ Return to your bed' : inTale() ? '⌂ Return to the cottage' : '⌂ Return to the agency'}</button></div>
+      <div class="sec" data-pane="hero">Homeward charm <em>4 minute rest between uses</em></div><div class="titles"><button class="chip" data-home ${charmCd > 0 || boss || trial ? 'disabled' : ''}>${charmCd > 0 ? `Cold · ${Math.ceil(charmCd)}s` : homeBed() ? '⌂ Return to your bed' : inForestChapter() || (exploringEclipse() && FLOOR===1) ? '⌂ Return to shelter' : inTale() ? '⌂ Return to the landing' : '⌂ Return to the agency'}</button></div>
       <div class="sec" data-pane="growth">Skills</div><div class="skills">${Object.entries(SKILLS).map(([k, [n]]) => { const xp = (P.stats.sk || {})[k] || 0, l = skillLvl(k), a = 5 * (l - 1) ** 2, b2 = 5 * l ** 2; return `<div class="sk"><span>${n}</span><b>${l}</b><div class="qbar"><i style="width:${l >= 10 ? 100 : Math.round((xp - a) / (b2 - a) * 100)}%"></i></div></div>`; }).join('')}</div>
       <div class="sec" data-pane="record">Record</div>
       <div class="record">${rec.map(([v, n]) => `<div class="box"><b>${v}</b><small>${n}</small></div>`).join('')}</div>
@@ -5593,26 +5607,8 @@ const MENU = {
       <div class="sec">Sword arts <em>${learned} of ${Object.keys(ARTS).length} learned</em></div><div class="alist">${list || '<p>All skills learned.</p>'}</div>`;
   },
   craft() {
-    const st = r => r.once && r.once() ? 'done' : r.need && !r.need() ? 'locked' : canCraft(r) ? 'ready' : 'short';
-    const rank = { ready: 0, short: 1, locked: 2, done: 3 };
-    let list = RECIPES.slice().sort((a, b) => rank[st(a)] - rank[st(b)]);
-    const ready = list.filter(r => st(r) === 'ready').length;
-    if (craftFilter === 'ready') list = list.filter(r => st(r) === 'ready');
-    else if (craftFilter === 'gear') list = list.filter(r => !RECIPE_KIND[r.id]);
-    else if (craftFilter === 'camp') list = list.filter(r => RECIPE_KIND[r.id]);
-    const f = (k, t) => `<button data-filter="${k}" class="${craftFilter === k ? 'on' : ''}">${t}</button>`;
-    if (!list.find(r => r.id === craftSel)) craftSel = list[0] ? list[0].id : null;
-    const LAB = { ready: 'Ready', short: 'Need more', locked: 'Locked', done: 'Owned' };
-    const tiles = list.map(r => `<button class="ctile ${st(r)} ${r.id === craftSel ? 'on' : ''}" data-rsel="${r.id}">${img(RECIPE_ICON[r.id])}<span>${r.name}</span><i></i></button>`).join('');
-    let det = '<div class="empty-note">No recipes ready. <button class="btn" data-filter="all">See all recipes</button></div>';
-    const r = list.find(x => x.id === craftSel);
-    if (r) { const s2 = st(r), many = !r.once, max = many ? Math.min(...Object.entries(r.cost).map(([k, v]) => Math.floor((P.inv[k] || 0) / v))) : 1;
-      const mats = Object.entries(r.cost).map(([k, v]) => `<button data-part="${k}" class="mat ${(P.inv[k] || 0) >= v ? '' : 'short'}">${img(k)}<span>${ITEM_NAMES[k]}</span><b>${(P.inv[k]||0)<v?'Need '+(v-(P.inv[k]||0)):(P.inv[k]||0)+' / '+v}</b></button>`).join('');
-      det = `<div class="cdet ${s2}"><div class="chero">${img(RECIPE_ICON[r.id])}</div><small class="ckind">${RECIPE_KIND[r.id] ? 'Field kit' : 'Gear'} · ${LAB[s2]}</small><h3>${r.name}</h3><p>${r.note}</p>
-        ${kitIds.includes(r.id)?`<button class="kitLink" data-openkit="1">Backpack · ${packed(r.id)} stored <b>${packed(r.id)?r.id==='bandage'?'Use later':'Place later':'View'} ›</b></button>`:''}
-        <div class="sec">Materials ${s2==='done'?'':`<button data-plan="${r.id}" aria-pressed="${P.stats.recipe===r.id}">${P.stats.recipe===r.id?'Unpin':'Pin to tasks'}</button>`}</div><div class="mats">${mats}</div>
-        <div class="cbtns"><button class="btn big" data-craft="${r.id}" ${s2 === 'ready' ? '' : 'disabled'}>${s2 === 'done' ? 'Owned' : s2 === 'locked' ? 'Locked' : kitIds.includes(r.id)?'Craft & store':'Craft'}</button>${many && max >= 2 ? `<button class="btn blue big" data-craft="${r.id}" data-n="${Math.min(max, 5)}">Craft ×${Math.min(max, 5)}</button>` : ''}</div></div>`; }
-    return `<div class="craft2"><div class="cl"><div class="filters">${f('all', 'All')}${f('ready', `Ready (${ready})`)}${f('gear', 'Gear')}${f('camp', 'Field')}</div><div class="cgrid">${tiles}</div></div>${det}</div>`;
+    return recipeBook({recipes:RECIPES,inventory:P.inv,names:ITEM_NAMES,selected:craftSel,filter:craftFilter,
+      pinned:P.stats.recipe,packed,icon:id=>img(RECIPE_ICON[id])});
   },
   feats() {
     const FEATS = featsNow(), got = FEATS.filter(([id]) => P.feats[id]).length;
@@ -5657,18 +5653,21 @@ const MENU = {
       <div class="sec">Controls <em>touch · keyboard · controller</em></div>
       <table class="keys"><tr><td>Move</td><td>drag the stick side · WASD · left stick</td></tr><tr><td>Sprint</td><td>stick to the rim · hold Shift · hold B</td></tr>${r3 ? '<tr><td>Look around</td><td>drag the other side · mouse (click to lock) · right stick · , and .</td></tr><tr><td>Zoom</td><td>pinch · mouse wheel</td></tr><tr><td>Camera behind you</td><td>double-tap the look side · V · middle click</td></tr>' : ''}<tr><td>Attack</td><td>big round button, tap or hold · Space · click (mouse look) · A</td></tr><tr><td>Dash</td><td>Dash button (goes where the stick points) · Shift · right-click · B</td></tr><tr><td>Jump</td><td>Jump button · X</td></tr><tr><td>Sprint</td><td>Sprint button (on until you stop) · hold Shift</td></tr>
         <tr><td>Skills</td><td>the arc of three · 1 2 3 · LB RB LT</td></tr><tr><td>Burst</td><td>the pink ring, when full · Q · Y</td></tr><tr><td>Talk / open / enter</td><td>the action button that pops up · E · X</td></tr><tr><td>Eat</td><td>quick slot · E with nothing near</td></tr>
-        <tr><td>Red tonic</td><td>quick slot · H · RT</td></tr><tr><td>Ride</td><td>Phone → Garage · R · L3</td></tr><tr><td>Wave / social</td><td>tap a player · T · R3</td></tr>
-        <tr><td>Phone</td><td>button under the minimap · P</td></tr><tr><td>Elemental Sight</td><td>press and hold the minimap · hold V</td></tr><tr><td>Build mode</td><td>Phone → Build · F</td></tr><tr><td>Chat</td><td>Phone → Chat · Enter</td></tr><tr><td>Backpack · Map</td><td>Phone · minimap · B · M · Start · Back</td></tr></table>
+${inTale()?`<tr><td>Journal and pack</td><td>Pause under the minimap · P</td></tr><tr><td>Map</td><td>Tap the minimap · M</td></tr>`:`        <tr><td>Red tonic</td><td>quick slot · H · RT</td></tr><tr><td>Ride</td><td>Phone → Garage · R · L3</td></tr><tr><td>Wave / social</td><td>tap a player · T · R3</td></tr>
+        <tr><td>Phone</td><td>button under the minimap · P</td></tr><tr><td>Elemental Sight</td><td>press and hold the minimap · hold V</td></tr><tr><td>Build mode</td><td>Phone → Build · F</td></tr><tr><td>Chat</td><td>Phone → Chat · Enter</td></tr><tr><td>Backpack · Map</td><td>Phone · minimap · B · M · Start · Back</td></tr>`}</table>
       <div class="sec">Key bindings <em>tap one, then press a key</em></div>
       <div class="binds">${BINDS.map(([k, n, d]) => { const c = (SET.binds || {})[k] || d; return `<button class="bind ${bindWait === k ? 'wait' : ''} ${c !== d ? 'custom' : ''}" data-bind="${k}"><span>${n}</span><kbd>${bindWait === k ? 'press a key…' : keyName(c)}</kbd></button>`; }).join('')}</div>${Object.keys(SET.binds || {}).length ? '<div class="titles" style="margin-top:6px"><button class="chip" data-bindreset>Reset keys</button></div>' : ''}
       <div class="sec">Field guide</div>
       <div class="guide">
-        <details><summary>🔥 Staying alive</summary><p>Empty Food or Warmth drains HP after an 8-second warning outdoors. Safe zones and shelter protect you from this damage. Eat with the food button. Stand near a fire to warm up, and feed it wood before night. The cold bites twice as hard in a blizzard. If defeated, you wake at your bed or the shrine and can walk back to your grave for what you dropped.</p></details>
+        ${inTale()?`<details><summary>The walk home</summary><p>The Story page remembers your next landmark. Between scenes you can walk away, take an errand and earn experience. Return to the marked place and choose Resume story.</p></details>
+        <details><summary>Field recipes and camp</summary><p>While exploring, open Craft from the pause menu. Tap an ingredient to see where it comes from. Pin a recipe to keep its missing materials in Tasks. Packed shelters stay in Backpack → Kit until you place them.</p></details>
+        <details><summary>Skills and supplies</summary><p>Making supplies earns crafting practice and character XP. Spend level points in Character and equip learned sword arts in Skills. A bandage from your kit restores up to 40 HP.</p></details>`:`        <details><summary>🔥 Staying alive</summary><p>Empty Food or Warmth drains HP after an 8-second warning outdoors. Safe zones and shelter protect you from this damage. Eat with the food button. Stand near a fire to warm up, and feed it wood before night. The cold bites twice as hard in a blizzard. If defeated, you wake at your bed or the shrine and can walk back to your grave for what you dropped.</p></details>
         <details><summary>⚒ Building</summary><p>Open Build on your phone (F) and pick a group with the tabs (R cycles them). Tap a tile to place a piece, or press X to remove one. Q picks up the piece you point at. Walls, doors, floors, paths, furniture, chests and garden plots all save with your base. Paths make you walk faster, plots grow food in the rain, and a bed sets where you wake.</p></details>
         <details><summary>👥 Parties and wanderers</summary><p>The wanderers here are simulated players. Tap one (or press T) to wave, trade an item, invite them to a party of three, or challenge them to a duel. Party members share XP, fight beside you and can lift you back up if you fall near them.</p></details>
         <details><summary>📜 Quests and the story</summary><p>Locals with a ! over their heads have work. New heroes follow Eclipse through the Lost Forest. Rest at the cottage to grow up. Live with the Arlens and earn a place at Aetheris to unlock city travel. Your next chapter appears under Status. Pick 📍 Track on a quest to make the arrow lead you to it. The job board by the shrine refills with small tasks for cash and Agency standing.</p></details>
         <details><summary>🗺 Floors, bosses and lands</summary><p>Green boundaries on the map protect you from roaming monsters. Ring the bell by the shrine and travel five tiles beyond the boundary to start the boss fight. Return to safety to make the boss retreat. Each floor has a boss that rises every third night and a trial ring with four waves and a keeper. Beat the boss to open the Ascent Gate. Walking into a new land gives discovery XP and fills in your map. Six caches are hidden on every floor.</p></details>
-        <details><summary>⚔ Fighting well</summary><p>Swings chain into a three-hit combo. Dash through attacks: you can't be hit mid-dash. Bosses flash before a big attack. Skills unlock as you level, and a path (Guardian, Reaver or Mender) opens at level 3. Fog makes creatures notice you later.</p></details>
+        <details><summary>⚔ Fighting well</summary><p>Swings chain into a three-hit combo. Dash through attacks: you can't be hit mid-dash. Bosses flash before a big attack. Skills unlock as you level, and a path (Guardian, Reaver or Mender) opens at level 3. Fog makes creatures notice you later.</p></details>`}
+
       </div>
       <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">${VERSION_LINE}. Character models: CC0 VRoid samples by pixiv. City buildings, street lights and cars: CC0 City Kits and Car Kit by Kenney. Trees, plants, rocks, houses and town props: CC0 MegaKits by Quaternius. Recorded sounds: CC0 packs by Kenney and others via OpenGameArt. Surface textures: CC0 photos from Poly Haven, repainted. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
     </div></div>`;
@@ -5749,12 +5748,11 @@ $('#tabbody').addEventListener('click', e => {
   const pa = t.closest('[data-path]'); if (pa) { setPath(pa.dataset.path); renderBag(); return; }
   const ti = t.closest('[data-title]'); if (ti) { P.stats.title = ti.dataset.title; sfx('ui'); renderBag(); save(); return; }
   const ea = t.closest('[data-eat]'); if (ea) { if (eatItem(ea.dataset.eat)) renderBag(); return; }
-  const rs = t.closest('[data-rsel]'); if (rs) { craftSel = rs.dataset.rsel; sfx('ui'); renderBag(); return; }
+  const rs = t.closest('[data-rsel]'); if (rs) { craftSel = craftSel===rs.dataset.rsel?null:rs.dataset.rsel; sfx('ui'); renderBag(); return; }
   const cr=t.closest('[data-craft]');
   if(cr){
     const id=cr.dataset.craft, n=clamp(parseInt(cr.dataset.n,10)||1,1,5);
-    if(kitIds.includes(id))craft(id,n);
-    else for(let i=0;i<n;i++)craft(id);
+    craft(id,n);
     return;
   }
   const fl = t.closest('[data-filter]'); if (fl) { craftFilter = fl.dataset.filter; sfx('ui'); renderBag(); return; }
@@ -6685,7 +6683,7 @@ const J_PAGES = {
         const li=(t,d,h)=>'<li '+(d?'class="done"':'aria-current="step"')+'><span aria-hidden="true">'+(d?'✓':'◇')+'</span><div>'+t+(h?'<small>'+h+'</small>':'')+'</div></li>';
         return skyLabel+'<article class="jentry"><h3>'+(n<CH2_AT?'Why we leave a light':n<CH3_AT?'The night you arrived':'The house on stilts')+'</h3><ol class="nightRoute">'+done.map(x=>li(x.title,1)).join('')+(cb.title&&cb.kind!=='card'?li(cb.title,0,childGoal(f)?.hint||''):'')+'</ol>'+(f.child.intro?'<button class="jbtn small" data-chronicle>Read the chronicle again</button>':'')+'</article>';
       }
-      return skyLabel+(f.edition===1&&f.step<=2?firstNight(f,ROOM.chapter)+keeperNotes(f):forestJournal());
+      return skyLabel+recipeCard()+(f.edition===1&&f.step<=2?firstNight(f,ROOM.chapter)+keeperNotes(f):forestJournal());
     }
     const row = (ic, title, sub, p, n, extra = '', cls = '') => `<div class="jtask ${p >= n ? 'ok' : ''} ${cls}"><i>${p >= n ? '✓' : ic}</i><div><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}${n > 1 || p >= n ? `<div class="jbar"><u style="width:${pct(p, n)}"></u></div>` : ''}</div><em>${n > 1 ? p + '/' + n : ''}</em>${extra}</div>`;
     const tr = id => `<button class="jpin ${P.stats.trackedQuest === id ? 'on' : ''}" data-jtrack="${id}" aria-label="Follow with the arrow">➤</button>`;
