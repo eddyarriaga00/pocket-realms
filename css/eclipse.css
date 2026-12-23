@@ -1018,7 +1018,10 @@ body.r3d #start.eclipse.on[data-page=landing] {
 #start.eclipse.gated #landing header h1 {
   font-size: clamp(18px, 7cqi, 48px) !important;
 }
-#start.eclipse.gated > #titleGate { position: absolute; }
+#start.eclipse.gated > #titleGate {
+  position: absolute;
+  background: linear-gradient(180deg, rgba(5,4,10,.35), transparent 30% 55%, #080f15 94%);
+}
 
 /* Paint the installed window's exposed canvas in the landing artwork's edge colour. */
 html:has(#start.eclipse.on[data-page=landing]),
