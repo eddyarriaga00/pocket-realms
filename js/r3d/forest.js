@@ -1064,12 +1064,12 @@ function escapeLine(path,terrain){
   thread.frustumCulled=false;
   path.add(thread);
   let pull;
-  return (wrist,t,gentle,active,tug,measuring)=>{
+  return (wrist,t,gentle,active,tug,measuring,signalBeat)=>{
     thread.visible=!!(active&&wrist);
     if(!thread.visible){pull=undefined;return}
     if(tug)pull??=t;
     else pull=undefined;
-    const phase=t-(pull??t);
+    const phase=signalBeat?.t??(t-(pull??t));
     const slack=tug?(gentle?0:.44*Math.exp(-phase*6)):.44;
     const wave=gentle?0:.045*Math.sin(t*4);
     // A peg is already centred on its winding. Applying the glove offset
@@ -1081,7 +1081,12 @@ function escapeLine(path,terrain){
     last.copy(hand);
     for(let i=1;i<=thread.count;i++){
       const u=i/thread.count,bend=4*u*(1-u);
-      const pulse=tug&&!gentle?Math.max(0,1-Math.abs(u-phase*1.65)*7):0;
+      let pulse=tug&&!gentle?Math.max(0,1-Math.abs(u-phase*1.65)*7):0;
+      if(signalBeat?.second&&!gentle){
+        // Each reply travels from the sill and reaches his hand on its sound cue.
+        pulse=Math.max(pulse,1-Math.abs(u-(1.55-phase)*2.4)*7,
+          .72*(1-Math.abs(u-(2.22-phase)*2.4)*7));
+      }
       v.lerpVectors(hand,anchor,u);
       v.x+=bend*wave;
       // Lead the cord around the west edge of the post, clear of
@@ -1438,14 +1443,14 @@ export async function forestSet(terrain,city=false,glowTex,frost={value:0},patch
     const post=objects.find(o=>o.userData.peg);
     let signal;
     path.userData.soleHeight=soleHeight;
-    path.userData.signalTick=(f,wrist,t,gentle,lampHand)=>{
+    path.userData.signalTick=(f,wrist,t,gentle,lampHand,signalBeat)=>{
       path.userData.lampTick?.(lampHand,t,gentle);
       const active=f?.step===2&&f.household?.escape==='outside'&&!f.done&&!f.away;
       const measuring=f?.edition===1&&f.step===1&&!f.done&&!f.away&&post?.visible;
       const end=measuring?post.userData.peg:wrist;
       if((active||measuring)&&!signal)signal=escapeLine(path,terrain);
       const taut=f?.seen?.measure||(f?.interlude&&f.line===5);
-      signal?.(end,t,gentle,active||measuring,measuring?taut:f?.household?.tug,measuring);
+      signal?.(end,t,gentle,active||measuring,measuring?taut:f?.household?.tug,measuring,signalBeat);
     };
     const tracks=bootprints(terrain,frost);
     path.add(tracks);

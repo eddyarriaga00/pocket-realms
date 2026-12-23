@@ -356,8 +356,8 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
       el('article').insertAdjacentHTML('afterbegin',openingInk(state.line));
     }
     if(part.id==='farewell'&&state.signalled&&state.line===0)
-      line=state.practiced?'One pull. You wait for the second. It comes so faintly you almost miss it. You hear him at the window again. “That’s me saying I heard you.”':
-        'You hold your breath. One pull comes back through the thread. A pause. Then a second, so faint you nearly miss it.';
+      line=state.practiced?'Your fingers stay curled around the thread. At the kitchen table he had made you practise until you could feel it with your eyes shut. “That’s me saying I heard you.”':
+        'You keep your hand still in case there’s more. Across the clearing, the light in the cottage window drops below the sill.';
     if(part.id==='farewell'&&state.signalled&&state.line===1)
       line='Through the window you see the gold seal buckle. A black strand has caught your shadow. Elias winds it round his hands and steps down into the breach.';
     if(part.id==='farewell'&&state.response){

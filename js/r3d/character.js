@@ -1330,6 +1330,13 @@ export function animate(ch, dt, st = {}) {
           bend=.04+.24*flex;
           break;
         }
+        case 'birchPull':{
+          if(sign>0)continue;
+          const pulse=(start,duration)=>t>start&&t<start+duration?Math.sin(Math.PI*(t-start)/duration):0;
+          const draw=pulse(0,.52),answer=pulse(1.55,.32)+.7*pulse(2.22,.36);
+          x=-.28;y=-.58-.26*draw+.13*answer;z=1.04-.48*draw+.15*answer;
+          bend=.15+.27*draw;break;
+        }
         case 'lastReach':{
           // One hand stays planted while the other reaches, hesitates and returns.
           const reach=sign>0?Math.sin(Math.PI*Math.min(1,t))**2:0;

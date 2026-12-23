@@ -833,6 +833,8 @@ function eatBest() { if (P.dead || P.art) return; if (LIFE.eatBento() || KON.eat
 const pad = $('#pad'), knob = $('#knob'), stick = { id: null, ox: 0, oy: 0, tilt: 0 }; let R = 50, padKey = '', paintId = null, bTap = null; const taps = new Map();
 const touchUI = matchMedia('(pointer: coarse)').matches;
 let keeperOpen=false;
+// Only completed pulls belong to the save. Reopening during the reply resumes at the lamp.
+let birchSignal=null;
 const overlayOpen = () => keeperOpen || !!document.getElementById('ecPause') || P.stats.lostForest?.line!=null || CUTS?.id==='opening' || $('#bag').classList.contains('open') || $('#map').classList.contains('open') || $('#journal').classList.contains('open') || $('#phone').classList.contains('open') || !!document.querySelector('#findBox[open], #eats.open, #metro.open, #metroRide.on, #kon.open, #atm.open, #subSheet.open, #homeSheet.open, #roomSheet.open, #gymSheet.open, #bondSheet.open, #cvSheet.open, #shiftSheet.open');
 // Reserve only the lower movement corner. The renderer shares this boundary.
 const moveSide = (x,y) => y >= innerHeight*.46 && (SET.lefty ? x > innerWidth*.5 : x < innerWidth*.5);
@@ -2954,6 +2956,7 @@ function openKeeper(id,inPerson=false){
 function use(a0) {
   if (P.dead) return;
   const a = a0 && a0.k ? a0 : useAction();
+  if(birchSignal)return;
   if(a.practiceWindow){
     if(!CH.in||!childBeat()?.drill||ROOM.chapter!=='keeperHome')return;
     const house=ROOM.view().L.house;
@@ -3123,11 +3126,14 @@ function use(a0) {
       const f=P.stats.lostForest;
       if(f.dawn?.road&&f.step===0&&HUNT.use(passage(f)))return;
       if(f.step===2&&f.household?.escape==='outside'&&passage(f)?.id==='farewell'){
-        if(!f.household.tug){
-          f.household.tug=true;sfx('cord');
-          renderUsePrompt();renderQuest();save(true);return;
-        }
-        f.household.escape='safe';sfx(f.household.practiced?'answerCord':'bell');
+        const second=!!f.household.tug;
+        birchSignal={forest:f,second,t:0};
+        setStance('');
+        f.household.tug=true;
+        releaseControls();P.moving=false;P.vx=P.vy=0;
+        P.angle=Math.atan2(202.1-P.y/T,440.5-P.x/T);P.face=faceAngle(P.angle);
+        sfx('cord');document.body.classList.add('birchSignal');
+        renderUsePrompt();renderQuest();save(true);return;
       }
       if(!f.dawn&&f.edition===1&&f.step===5&&f.winter?.index!==10){
         f.interlude='winter';f.line=0;showForest();return;
@@ -6086,6 +6092,22 @@ function updateScore(){
 /* ---------- update (fixed step) ---------- */
 function update(dt) {
   time += dt;
+  if(birchSignal){
+    const beat=birchSignal,f=beat.forest;
+    if(P.stats.lostForest===f&&f.step===2&&f.household.escape==='outside'&&!P.dead){
+      const prev=beat.t;
+      beat.t+=dt;
+      if(beat.second){
+        if(prev<1.55&&beat.t>=1.55){sfx('threadReply');chat('','One pull against your wrist.','sys')}
+        if(prev<2.22&&beat.t>=2.22){sfx('threadEcho');chat('','Then another. The signal for safe.','sys')}
+      }
+      if(beat.t<(beat.second?3.35:.55))return;
+      if(beat.second){f.household.escape='safe';f.interlude=true;f.line=0}
+    }
+    document.body.classList.remove('birchSignal');birchSignal=null;releaseControls();
+    if(f===P.stats.lostForest&&f.interlude&&f.household.escape==='safe'){save(true);showForest()}
+    renderUsePrompt();return;
+  }
   if(P.pk?.rock&&(P.dead||traveling||FLOOR!==1))P.pk=null;
   if(ROOM.escaping){
     const h=ROOM.view().L.house;
@@ -9724,11 +9746,17 @@ const G3 = {
     }
     return shot;
   },
+  get birchSignal(){return birchSignal},
   get directedView(){
     if(!started)return null;
     if(globalThis.__camOverride)return globalThis.__camOverride; /* test hook: a fixed shot for screenshots */
     if(STUDIO)return STUDIO.cam||null;
     const page=document.getElementById('forestScene');
+    const memory=P.stats.lostForest?.household;
+    const waitingAtLamp=memory?.escape==='outside'&&memory.tug&&!P.moving&&forestActionReady();
+    if((birchSignal||waitingAtLamp)&&!this.gentle){
+      return {id:'birch-wrist',at:{x:P.x/T,y:P.y/T},yaw:-1.98,dist:1.85,pitch:.11,y:.89,snap:true};
+    }
     if(ROOM.chapter==='keeperHome'){
       const room=ROOM.view(), climb=room.L.house?.climb;
       if(climb&&!this.gentle){

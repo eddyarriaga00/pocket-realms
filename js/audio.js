@@ -158,6 +158,8 @@ const SFX = {
     tone({f:198,f2:293.66,a:.045,dur:.39,vol:.07});
     bell(587.33,.07,.038,.73);
   },
+  threadReply:()=>{noise({f:910,f2:250,dur:.14,vol:.045});tone({f:142,f2:196,a:.03,dur:.35,vol:.058})},
+  threadEcho:()=>{noise({f:780,f2:210,dur:.12,vol:.032});tone({f:138,f2:191,a:.04,dur:.42,vol:.042})},
   answerCord:()=>{
     SFX.cord();
     // A quieter pair, a fifth below the child's pluck.
