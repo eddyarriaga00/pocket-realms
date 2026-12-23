@@ -2,7 +2,7 @@
 // Monitor before enforcing so cached clients can continue to sign in.
 let activation;
 export function attest(app) {
-  if (location.origin !== 'https://eddyarriaga00.github.io' || app.options.projectId !== 'blockfootball-a13c9') return;
+  if (location.origin !== 'https://eddyarriaga00.github.io' || app.options.projectId !== 'pocket-realms-467fc') return;
   if (!activation) {
     activation = new Promise((resolve, reject) => {
       const sdk = document.createElement('script');
@@ -13,7 +13,7 @@ export function attest(app) {
       sdk.onerror = reject;
       sdk.onload = () => {
         try {
-          const provider = new window.firebase.appCheck.ReCaptchaEnterpriseProvider('6Lfp20guAAAAAI56PnQ-Vj02doPYY8v6f2uT77S7');
+          const provider = new window.firebase.appCheck.ReCaptchaEnterpriseProvider('6LfYyE4uAAAAACs5_fA15YwC3C7TjUvXAbdQfQxj');
           app.appCheck().activate(provider, true);
           resolve();
         } catch (err) { reject(err); }

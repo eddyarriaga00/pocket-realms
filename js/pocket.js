@@ -1,12 +1,12 @@
 // Shared public client config, pinned SDK loader and word filter from PocketBasketball/js/online.js.
 const FIREBASE = {
-  apiKey: 'AIzaSyC1TuSiIplRT4FeNyIZ3EoHzAJ4PM1dFxY',
-  authDomain: 'blockfootball-a13c9.firebaseapp.com',
-  databaseURL: 'https://blockfootball-a13c9-default-rtdb.firebaseio.com',
-  projectId: 'blockfootball-a13c9',
-  storageBucket: 'blockfootball-a13c9.firebasestorage.app',
-  messagingSenderId: '884284719107',
-  appId: '1:884284719107:web:ebc6b62de8d3392f974e36'
+  apiKey: 'AIzaSyDDKaGFZjz7IchDNgHI04v9qCfTZ2abXJ0',
+  authDomain: 'pocket-realms-467fc.firebaseapp.com',
+  databaseURL: 'https://pocket-realms-467fc-default-rtdb.firebaseio.com',
+  projectId: 'pocket-realms-467fc',
+  storageBucket: 'pocket-realms-467fc.firebasestorage.app',
+  messagingSenderId: '959142463981',
+  appId: '1:959142463981:web:6a0f6271328a99151f7fe4'
 };
 
 const NAME_MAX = 16, TEXT_MAX = 140, EVERY = 2500, KEEP = 50;
@@ -168,7 +168,7 @@ account.innerHTML=`
   <small>✦ &nbsp; POCKET GAMES</small><h2 id="pocketHeading">Your account</h2>
   <div role="status" aria-live="polite"></div>
   <div class="providers"><button class="main"></button><button class="github"></button><button class="logout"></button></div>
-  <p>One login for Realms, Basketball and Football. Your characters and saves stay on this device.</p>
+  <p>Sign in to Pocket Realms with Google or GitHub. Your characters and saves stay on this device.</p>
   <p>Public Chat shows your chosen nickname. Your email stays private.</p>`;
 document.body.append(account);
 account.querySelector('.dismiss').onclick=()=>account.close();
@@ -330,7 +330,7 @@ export function openLobby(host) {
   const find = s => root.querySelector(s);
   let closed = false, disconnect;
   root.innerHTML = `<section><small>✦ &nbsp; POCKET GAMES</small><h2>Global lounge</h2>
-    <p>Meet players from Pocket Realms, Basketball and Football. Everyone in the room can read your posts.</p>
+    <p>Meet other Pocket Realms players. Everyone in the room can read your posts.</p>
     <p>Keep it kind. Leave out links, contact details and real names. Tap a message to mute or report.</p>
     <button class="main" disabled>Connecting…</button><button class="login">Account</button>
     <p role="status"></p></section>`;

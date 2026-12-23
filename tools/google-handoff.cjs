@@ -18,7 +18,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
   const requested=ctx.waitForEvent('request',{predicate:req=>req.isNavigationRequest()&&new URL(req.url()).hostname==='accounts.google.com'});
   await page.tap('#pocketAccount .main');
   const oauth=new URL((await requested).url());
-  assert.equal(handler.origin,'https://blockfootball-a13c9.firebaseapp.com');
+  assert.equal(handler.origin,'https://pocket-realms-467fc.firebaseapp.com');
   assert.equal(handler.searchParams.get('providerId'),'google.com');
   assert.equal(handler.searchParams.get('authType'),'signInViaPopup');
   assert.equal(oauth.searchParams.get('redirect_uri'),handler.origin+'/__/auth/handler');
