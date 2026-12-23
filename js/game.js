@@ -1,3 +1,4 @@
+import {roadTraders} from './eclipse/road-trade.js';
 import {recipeBook} from './eclipse/recipe-book.js';
 import {slotWriter,protectedSlot} from './save-guard.js';
 import {frontier,outposts,outlandHit,outlandClutter} from './eclipse/outlands.js';
@@ -35,7 +36,7 @@ import {trail,firstNight,forestScene,forestHit,forestQuery,wardClutter,clearingC
 import { drawInterior } from './indoor-map.js';
 import { storage } from './containers.js';
 import { fieldKit, recoveryCount } from './field-kit.js';
-import { droppable, streetFinds, dropSpot } from './ground-items.js';
+import { droppable, streetFinds, trailFinds, dropSpot } from './ground-items.js';
 import { objectHit, siteIndex } from './footprints.js';
 import {kitbag} from './kitbag.js';
 import { choice, VAULT, slotKey, BLADES, VERSION_LINE, SET, SET_DEF, saveSet, options } from './launch.js';
@@ -126,6 +127,7 @@ import { unlock, sfx, music, setMuted, isMuted, setVolume, getVolume, babble, am
 const $ = s => document.querySelector(s);
 ITEM_NAMES.coin = 'Coin';
 const cash = n => '$' + n;
+const tradeMoney = n => inTale()?n+' mon':cash(n);
 // line icons for the HUD and the phone (24 px grid, drawn in currentColor)
 const ICO = {
   atk: '<path d="M20 4v3.5L10.5 17 7 13.5 16.5 4z"/><path d="M5 12.5l6.5 6.5M7.5 16.5 4 20"/>', plus: '<path d="M12 5v14M5 12h14"/>',
@@ -1108,7 +1110,7 @@ function gainXP(n) {
 function give(item, n, x, y, quiet, batch=false) {
   P.inv[item] = (P.inv[item] || 0) + n; P.stats.got[item] = (P.stats.got[item] || 0) + n;
   if(batch)return;
-  if (!quiet) float(x + rand(-3, 3), y, item === 'coin' ? `+$${n}` : `+${n} ${ITEM_NAMES[item]}`, item === 'essence' ? '#7be08f' : item === 'iron' ? '#ffb347' : '#eaf4ff');
+  if (!quiet) float(x + rand(-3, 3), y, item === 'coin' ? '+'+tradeMoney(n) : `+${n} ${ITEM_NAMES[item]}`, item === 'essence' ? '#7be08f' : item === 'iron' ? '#ffb347' : '#eaf4ff');
   sfx(item === 'coin' ? 'coin' : 'pickup'); if (!quiet) buzz(5); renderInv();
 }
 // Search is a bonus. Existing automatic drops and quest credit stay intact.
@@ -1135,15 +1137,17 @@ function lootReach(q) {
 }
 const emptyGround=[];
 const deposits=()=>P.stats.deposits?.[FLOOR] || emptyGround;
-let streetCells=null, streetWorld=null, cellKey=-1;
+let streetCells=null, trailCells=null, streetWorld=null, cellKey=-1, activeFindCells=null;
 const nearbyFinds=[];
 function streetItems(){
   if(FLOOR!==1 || streetWorld!==world || !streetCells)return emptyGround;
   const i=Math.floor(P.x/(16*T)), j=Math.floor(P.y/(16*T)), key=j*1024+i;
-  if(cellKey!==key){
+  const cells=exploringEclipse()?trailCells:streetCells;
+  if(cellKey!==key||activeFindCells!==cells){
+    activeFindCells=cells;
     cellKey=key; nearbyFinds.length=0;
     for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++){
-      const cell=streetCells.get(b*1024+a);
+      const cell=cells.get(b*1024+a);
       if(cell)nearbyFinds.push(...cell);
     }
   }
@@ -1197,11 +1201,11 @@ function findQuantity(q){
   return q.n+(q.model && P.stats.fieldNotes?.trait==='scout' && q.item!=='coin'?1:0);
 }
 const salvageParts={parcel:'wood',toolbox:'iron',grocery:'wood',cans:'iron',lunch:'iron',basket:'wood',satchel:'iron',books:'wood'};
-function scrapPart(q){return q.model && salvageParts[q.model];}
+function scrapPart(q){return q.fieldGood ? (q.model==='satchel'?'hide':'wood') : q.model && salvageParts[q.model];}
 function scoutStreet(kind){
   if(FLOOR!==1 || G3.indoor || !streetCells || streetWorld!==world)return false;
   let best=null,range=Infinity;
-  for(const cell of streetCells.values())for(const q of cell){
+  for(const cell of (exploringEclipse()?trailCells:streetCells).values())for(const q of cell){
     if(opened(q))continue;
     if(kind==='food'?!FOOD[q.item]:kind!=='supply' && q.item!==kind && scrapPart(q)!==kind)continue;
     const d=dist(P,q);
@@ -1234,7 +1238,7 @@ function collectGround(q,batch=false,part=null){
     if(pin?.field==='streetFind' && pin.x===q.x/T && pin.y===q.y/T)setMark(null);
     if(batch)return;
     save();
-    toast(q.label+' · '+(q.item==='coin'?cash(n):n+' × '+ITEM_NAMES[q.item]),1400);
+    toast(q.label+' · '+(item==='coin'?tradeMoney(n):n+' × '+ITEM_NAMES[item]),1400);
   }else searchLoot(q,batch);
 }
 function searchLoot(q,batch=false){
@@ -1248,7 +1252,7 @@ function searchLoot(q,batch=false){
   give(q.item,q.n,q.x,q.y-18,false,batch);
   P.stats.searched=(P.stats.searched||0)+1;
   if(batch)return;
-  toast(q.item==='coin' ? 'Found '+cash(q.n) : 'Found '+q.n+' × '+ITEM_NAMES[q.item],1300);
+  toast(q.item==='coin' ? 'Found '+tradeMoney(q.n) : 'Found '+q.n+' × '+ITEM_NAMES[q.item],1300);
   save();
 }
 function drawLoot(ctx,toS,inView){
@@ -4593,7 +4597,8 @@ const NPC_DEFS = {
       ] },
   ],
 };
-let npcs = [], talkNpc = null, buyback = []; // your last 12 sales this session, to buy back at the same price
+let npcs = [], talkNpc = null;
+const sessionSales=[];
 function placeNpcs() {
   npcs = (NPC_DEFS[FLOOR] || []).map(d => { let x = world.spawn.x + d.at[0], y = world.spawn.y + d.at[1];
     for (let k = 0; k < 10 && !walkable(x, y); k++) { x += (world.spawn.x - x) * 0.2; y += (world.spawn.y + 16 - y) * 0.2; }
@@ -4922,15 +4927,21 @@ for (const [floor, residents] of Object.entries(NPC_DEFS)) for (const n of resid
     requests.push(q);
   }
 }
-const questById = new Map([...STORY, ...requests].map(q => [q.id, q]));
+const roadOrders=Object.entries(roadTraders).map(([from,{order}])=>Object.assign(order,{from,floor:1}));
+const questById = new Map([...STORY, ...requests,...roadOrders].map(q => [q.id, q]));
 const contact = id => cast.get(id).name + ' · F' + cast.get(id).floor;
 for (const q of questById.values()) if (q.ask) {
   if (q.counter) q.cnt = () => Math.floor(P.stats[q.counter] || 0);
   q.contacts = Object.keys(q.ask);
   q.goal = 'Ask ' + q.contacts.map(contact).join(' and ') + (q.activity ? ' · ' + q.activity + (q.qty > 1 ? ' × ' + q.qty : '') : q.qty ? ' → bring ' + q.qty + ' ' + ITEM_NAMES[q.key] : '');
 }
-const sideQuest = n => { const done = nq().done; return n.quests.find(q => !done[q.id]); };
-const mainFor = n => { const q = storyNow(); return q?.from === n.id ? q : null; };
+const sideQuest = n => {
+  const state=nq(), order=roadTraders[n.id]?.order;
+  if(order && state.on[order.id])return order;
+  if(order && exploringEclipse())return n.quests.find(q=>state.on[q.id]) || (!state.done[order.id]?order:null);
+  return n.quests.find(q=>!state.done[q.id]);
+};
+const mainFor = n => { const q = storyNow(); return q?.from === n.id && (!exploringEclipse()||nq().on[q.id]) ? q : null; };
 const activeQuests = () => Object.keys(nq().on).map(id => questById.get(id)).filter(Boolean);
 function interviews(n, firstOnly = false) {
   const on = nq().on, list = [];
@@ -4972,7 +4983,7 @@ function nqProg(q) {
   // Existing conversation-only chapters were already ready on older saves.
   if (q.ch && q.ask && !st.heard) return q.n;
   if (q.ask) return requestWork(q, st) + q.contacts.filter(id => st.heard?.[id]).length;
-  const v = q.val ? q.val() : q.cnt ? q.cnt() - st.base : q.t === 'deliver' ? P.inv[q.key] || 0 : q.t === 'own' ? walls.filter(w => !w.gone && q.key.includes(w.piece)).length : q.t === 'decor' ? walls.filter(w => !w.gone && DECOR.has(w.piece)).length
+  const v = q.kit ? packed(q.kit) : q.val ? q.val() : q.cnt ? q.cnt() - st.base : q.t === 'deliver' ? P.inv[q.key] || 0 : q.t === 'own' ? walls.filter(w => !w.gone && q.key.includes(w.piece)).length : q.t === 'decor' ? walls.filter(w => !w.gone && DECOR.has(w.piece)).length
     : q.t === 'trial' ? (P.stats.trialBest?.[q.floor] ? 1 : 0) : q.t === 'boss' ? (q.key === 'stag' ? P.stats.stags : P.bossKills) : jobCount(q) - st.base;
   return Math.max(0, Math.min(q.n, v || 0));
 }
@@ -5059,11 +5070,12 @@ function renderTalk() {
   if (shopOn && n.shop) { renderShop(n); return; }
   const q = npcQuest(n), st = questState(q), p = q ? nqProg(q) : 0, key = n.id + st + (q ? q.id + p : ''); if (key === talkKey) return; talkKey = key;
   drawTalkFace(n);
-  const role=(P.stats.lostForest?.college && termCast.get(n.id)?.role) || n.role;
+  const trader=exploringEclipse()&&roadTraders[n.id];
+  const role=trader?.role||(P.stats.lostForest?.college && termCast.get(n.id)?.role) || n.role;
   $('#talkName').innerHTML = `<b>${n.name}</b><small>${role}</small>`;
-  $('#talkText').textContent = st === 'none' ? n.idle : st === 'offer' ? q.offer : st === 'busy' ? q.wait : q.done; $('#talkText').classList.remove('more');
+  $('#talkText').textContent = st === 'none' ? trader?.idle||n.idle : st === 'offer' ? q.offer : st === 'busy' ? q.wait : q.done; $('#talkText').classList.remove('more');
   if (!cine && cineStart(n, q, st)) { /* the scene types its own text */ } else if (cine && (cine.q !== q || cine.st !== st)) cineEnd();
-  $('#talkQuest').innerHTML = q ? `<b>${st === 'ready' ? '✓' : q.ch ? '★' : '◆'} ${q.ch ? assignmentLabel(q) + ' · ' : ''}${q.title}</b><span>${requestHint(q)}${q.ask ? '' : ` <em>·&nbsp;${p}/${q.n}</em>`}</span><small>Reward: +${q.xp} XP · $${Math.round(q.xp / 5)}${q.gift.map(([k, v]) => ` · <img src="${ICON_URL[k]}" alt="">${v} ${ITEM_NAMES[k]}`).join('')}</small>` : '';
+  $('#talkQuest').innerHTML = q ? `<b>${st === 'ready' ? '✓' : q.ch ? '★' : '◆'} ${q.ch ? assignmentLabel(q) + ' · ' : ''}${q.title}</b><span>${requestHint(q)}${q.ask ? '' : ` <em>·&nbsp;${p}/${q.n}</em>`}</span><small>Reward: +${q.xp} XP · ${tradeMoney(Math.round(q.xp / 5))}${exploringEclipse()?' · +10 local standing':''}${q.gift.map(([k, v]) => ` · <img src="${ICON_URL[k]}" alt="">${v} ${ITEM_NAMES[k]}`).join('')}</small>` : '';
   $('#talkQuest').className = q ? st : 'hide';
   if(q?.id==='s1'&&st==='offer'&&P.stats.lostForest?.college){
     $('#talkBtns').innerHTML='<button data-talk="accept" data-entry="lamp" class="go">Forest lamp</button><button data-talk="accept" data-entry="well" class="go">Ward well</button><button data-talk="bye">Not now</button>';
@@ -5091,20 +5103,32 @@ const GUILD = [['F', 0, 'Newcomer'], ['E', 40, 'Runner'], ['D', 120, 'Blade for 
 const guildRank = () => { const r = P.stats.gp || 0; let i = 0; while (i < GUILD.length - 1 && r >= GUILD[i + 1][1]) i++; return i; };
 const guildPay = n => Math.round(n * (1 + guildRank() * 0.12 + SOC.perk('pay') / 100));
 function addGp(n) { const was = guildRank(); P.stats.gp = (P.stats.gp || 0) + n; float(P.x, P.y - 54, `+${n} agency points`, '#71f8df'); const now = guildRank(); if (now > was) { const prize = 25 * now; give('coin', prize, P.x, P.y - 30); banner('THE AGENCY', `RANK ${GUILD[now][0]} · ${GUILD[now][2].toUpperCase()}`, `Jobs pay ${now * 12}% more · +$${prize}`, 'level', 3800); sfx('rank'); chat('', `${P.name} rose to Rank ${GUILD[now][0]} at the Agency.`, 'sys'); jlog(`The Agency raised me to Rank ${GUILD[now][0]}, ${GUILD[now][2]}.`, 'ok'); } }
-function addRep(n) { const was = repRank(); P.stats.rep = (P.stats.rep || 0) + n; float(P.x, P.y - 44, `+${n} standing`, '#9fe0b0'); const now = repRank(); if (now > was) { banner('AGENCY STANDING', REP[now][0].toUpperCase(), `Shop prices are ${now * 5}% lower`, 'level', 3000); sfx('level'); chat('', `${P.name} is now ${REP[now][0]} at the agency.`, 'sys'); } }
+function addRep(n) { const was = repRank(); P.stats.rep = (P.stats.rep || 0) + n; float(P.x, P.y - 44, `+${n} standing`, '#9fe0b0'); const now = repRank(); if (now > was) { banner(inTale()?'LOCAL REPUTATION':'AGENCY STANDING', REP[now][0].toUpperCase(), `Shop prices are ${now * 5}% lower`, 'level', 3000); sfx('level'); chat('', `${P.name} is now ${REP[now][0]} ${inTale()?'with the traders':'at the agency'}.`, 'sys'); } }
+function recentSales(n){
+  if(!inTale())return sessionSales;
+  const ledger=P.stats.merchantSales||={};
+  return ledger[n.id]||=[];
+}
+function traderStock(n){return (exploringEclipse()&&roadTraders[n.id]?.stock)||n.shop}
+function traderPrice(item,base){
+  const cost=price(base);
+  return exploringEclipse() ? Math.max(cost,SELL[item]||0) : cost;
+}
 function renderShop(n) {
-  const key = 'shop' + n.id + tradePage + JSON.stringify(P.inv); if (key === talkKey) return; talkKey = key;
+  const key = 'shop' + n.id + tradePage + repRank() + (P.stats.recipe||'') + JSON.stringify(P.inv); if (key === talkKey) return; talkKey = key;
   drawTalkFace(n);
-  $('#talkName').innerHTML = `<b>${n.name}</b><small>${n.role}${repRank() ? ' · ' + REP[repRank()][0] + ' −' + repRank() * 5 + '%' : ''} · you have $${P.inv.coin || 0}</small>`;
+  $('#talkName').innerHTML = `<b>${n.name}</b><small>${(exploringEclipse()&&roadTraders[n.id]?.role)||n.role}${repRank() ? ' · ' + REP[repRank()][0] + ' −' + repRank() * 5 + '%' : ''} · you have ${tradeMoney(P.inv.coin || 0)}</small>`;
   $('#talkText').textContent = '';
-  const row = (k, price, act, n2) => `<button class="sitem ${act === 'buy' && (P.inv.coin || 0) < price ? 'short' : ''}" data-${act}="${k}"><img src="${ICON_URL[k]}" alt=""><span>${ITEM_NAMES[k]}${n2 ? ' ×' + n2 : ''}</span><em>$${price}</em></button>`;
+  const plan=exploringEclipse()&&pinnedRecipe();
+  const row = (k, price, act, n2) => `<button class="sitem ${act === 'buy' && (P.inv.coin || 0) < price ? 'short' : ''}" data-${act}="${k}"><img src="${ICON_URL[k]}" alt=""><span>${ITEM_NAMES[k]}${n2 ? ' ×' + n2 : ''}${plan?.cost[k]?`<small>${plan.name} · ${P.inv[k]||0}/${plan.cost[k]}</small>`:''}</span><em>${tradeMoney(price)}</em></button>`;
+  const buyback=recentSales(n);
   const mine = Object.keys(SELL).filter(k => P.inv[k] > 0);
-  const catalog = tradePage === 'buy' ? Object.entries(n.shop).map(([k,v])=>row(k,price(v),'buy'))
+  const catalog = tradePage === 'buy' ? Object.entries(traderStock(n)).map(([k,v])=>row(k,traderPrice(k,v),'buy'))
     : tradePage === 'sell' ? mine.map(k=>row(k,SELL[k],'sell',P.inv[k]))
     : [...new Set(buyback)].map(k=>row(k,SELL[k],'back',buyback.filter(b=>b===k).length));
   $('#talkQuest').className = 'shop';
   $('#talkQuest').innerHTML = selectors('trade',tradePage,[['buy','Buy'],['sell','Sell'],['back','Buy back']]) +
-    `<small>${tradePage === 'buy' ? 'Tap to buy one' : tradePage === 'sell' ? 'Tap to sell one' : 'Your last 12 sales · original prices'}</small><div class="sgrid">${catalog.join('') || '<i>Nothing here yet.</i>'}</div>`;
+    `<small>${tradePage === 'buy' ? 'Tap to buy one' : tradePage === 'sell' ? 'Tap to sell one' : (inTale()?'Last 12 sales to this trader · original prices':'Your last 12 sales · original prices')}</small><div class="sgrid">${catalog.join('') || '<i>Nothing here yet.</i>'}</div>`;
   $('#talkBtns').innerHTML = '<button data-talk="back">Back</button><button data-talk="bye">Goodbye</button>';
 }
 $('#talk').addEventListener('click', e => {
@@ -5112,9 +5136,9 @@ $('#talk').addEventListener('click', e => {
   const trade = e.target.closest('[data-view="trade"]');
   if (trade) { tradePage = trade.dataset.value; talkKey = ''; renderTalk(); return; }
   const buy = e.target.closest('[data-buy]'), sell = e.target.closest('[data-sell]'), back = e.target.closest('[data-back]');
-  if (back) { const k = back.dataset.back, i = buyback.lastIndexOf(k); if (i < 0) return; if ((P.inv.coin || 0) < SELL[k]) { toast('Not enough coins.'); sfx('deny'); return; }
+  if (back && shopOn && talkNpc.shop) { const buyback=recentSales(talkNpc); const k = back.dataset.back, i = buyback.lastIndexOf(k); if (i < 0) return; if ((P.inv.coin || 0) < SELL[k]) { toast('Not enough coins.'); sfx('deny'); return; }
     buyback.splice(i, 1); P.inv.coin -= SELL[k]; P.stats.sold = Math.max(0, (P.stats.sold || 0) - SELL[k]); P.inv[k] = (P.inv[k] || 0) + 1; sfx('pickup'); toast(`Bought back: ${ITEM_NAMES[k]}.`); renderInv(); renderTalk(); save(); return; }
-  if (buy && talkNpc.shop) { const k = buy.dataset.buy, c = price(talkNpc.shop[k]); if ((P.inv.coin || 0) < c) { toast('Not enough coins.'); sfx('deny'); return; } if (k === 'rod' && P.inv.rod > 0) { toast('You already have a rod.'); sfx('deny'); return; }
+  if (buy && talkNpc.shop) { const k = buy.dataset.buy, stock=traderStock(talkNpc); if(!Object.hasOwn(stock,k))return; const c=traderPrice(k,stock[k]); if ((P.inv.coin || 0) < c) { toast('Not enough coins.'); sfx('deny'); return; } if (k === 'rod' && P.inv.rod > 0) { toast('You already have a rod.'); sfx('deny'); return; }
     if (k.startsWith('mount:')) { const mk = k.slice(6), own = (P.stats.mounts ||= []); if (own.includes(mk)) { toast(mk === 'dragon' ? 'The dragon is already yours.' : 'The elk is already yours.'); sfx('deny'); return; } P.inv.coin -= c; own.push(mk); sfx('quest');
       if (mk === 'dragon') { banner('A SKY DRAGON', 'IS YOURS', 'Phone → Garage, or R, to fly · Jump flaps higher', 'level', 3200); closeTalk(); checkFeats(); save(); return; }
       toast('The frost elk is yours. Press R, or Phone → Garage, to ride.', 4200); closeTalk(); ride(true); checkFeats(); save(); return; }
@@ -5122,7 +5146,7 @@ $('#talk').addEventListener('click', e => {
     if (k.startsWith('ammo:')) { const w = k.slice(5); if (!WS().own.includes(w)) { toast(`Buy the ${WEP[w].name} first.`); sfx('deny'); return; } P.inv.coin -= c; WS().res[w] = (WS().res[w] || 0) + WEP[w].box[0]; sfx('pickup'); toast(`+${WEP[w].box[0]} ${WEP[w].name} rounds.`); hotbar(true); renderInv(); renderTalk(); save(); return; }
     if (k.startsWith('pet:')) { const pk = k.slice(4), own = (P.stats.pets ||= []); if (own.includes(pk)) { toast('They already follow you.'); sfx('deny'); return; } P.inv.coin -= c; own.push(pk); P.stats.pet = pk; sfx('quest'); toast(`${PETS[pk][0]} is yours. ${PETS[pk][1]}.`, 3600); renderInv(); renderTalk(); checkFeats(); save(); return; }
     P.inv.coin -= c; P.inv[k] = (P.inv[k] || 0) + 1; sfx('pickup'); renderInv(); renderTalk(); save(); return; }
-  if (sell) { const k = sell.dataset.sell; if (!(P.inv[k] > 0)) return; P.inv[k]--; buyback.push(k); if (buyback.length > 12) buyback.shift(); P.inv.coin = (P.inv.coin || 0) + SELL[k]; P.stats.sold = (P.stats.sold || 0) + SELL[k]; sfx('coin'); renderInv(); renderTalk(); checkFeats(); save(); return; }
+  if (sell && shopOn && talkNpc.shop) { const buyback=recentSales(talkNpc); const k = sell.dataset.sell; if (!Object.hasOwn(SELL,k)||!(P.inv[k] > 0)) return; P.inv[k]--; buyback.push(k); if (buyback.length > 12) buyback.shift(); P.inv.coin = (P.inv.coin || 0) + SELL[k]; P.stats.sold = (P.stats.sold || 0) + SELL[k]; sfx('coin'); renderInv(); renderTalk(); checkFeats(); save(); return; }
   const b = e.target.closest('[data-talk]'); if (!b) return;
   const n = talkNpc, q = npcQuest(n), a = b.dataset.talk, wasCine = !!cine;
   if (a === 'bye') { closeTalk(); sfx('ui'); return; }
@@ -5187,10 +5211,11 @@ $('#talk').addEventListener('click', e => {
       applyForestArrival(P.stats.lostForest);
     }
     if (ending) P.stats.ending = a === 'endA' ? 'step' : 'stay';
+    if(q.kit)pack(q.kit,-q.n);
     if (q.t === 'deliver') P.inv[q.key] -= (q.qty ?? q.n);
     delete nq().on[q.id]; nq().done[q.id] = 1;
     if (P.stats.trackedQuest === q.id) { delete P.stats.trackedQuest; qtT = 0; }
-    jlog(q.ch ? `Finished ${assignmentLabel(q)}, “${q.title}”.` : `Finished “${q.title}” for ${n.name}.`, 'ok'); P.stats.npcDone = (P.stats.npcDone || 0) + 1; addRep(10); addGp(q.ch ? 15 : 8);
+    jlog(q.ch ? `Finished ${assignmentLabel(q)}, “${q.title}”.` : `Finished “${q.title}” for ${n.name}.`, 'ok'); P.stats.npcDone = (P.stats.npcDone || 0) + 1; addRep(10); if(!exploringEclipse())addGp(q.ch ? 15 : 8);
     for (const [k, v] of q.gift) give(k, v, n.x, n.y - 30); give('coin', Math.round(q.xp / 5), n.x, n.y - 38); gainXP(q.xp); sfx('quest'); burst(n.x, n.y - 14, '#48f5d6', 16, 55, 0.8, -20);
     banner(q.ch ? `${assignmentLabel(q).toUpperCase()} COMPLETE` : 'QUEST COMPLETE', q.title.toUpperCase(), `+${q.xp} XP · ${n.name}`, 'level', 2400); chat('', `Quest done: ${q.title}`, 'sys');
     if (q.ch && cine) { const c = cine; if (ending) c.q = { ...q, sys: q[a] }; c.margin = true; c.k = 0; chat('✦ Margin', q.sys, 'sys'); $('#talkBtns').innerHTML = '<button data-talk="bye" class="go">Continue</button>'; sfx('rank'); cineShow(); renderInv(); renderQuest(); checkFeats(); save();
@@ -5304,12 +5329,16 @@ function jobsTick() { // tell the player once when a job is ready, and keep the 
 const cacheList = () => ((P.stats.caches = P.stats.caches || {})[FLOOR] = P.stats.caches[FLOOR] || []);
 const cacheOpen = o => cacheList().includes(o.id);
 function openCache(o) {
+  if(cacheOpen(o))return;
   cacheList().push(o.id); const n = cacheList().length, total = world.objects.filter(c => c.type === 'cache').length;
   sfx('level'); shake(0.2); burst(o.x, o.y - 8, '#48f5d6', 18, 60, 0.8, -30); rings.push({ x: o.x, y: o.y - 4, life: 0.5, max: 0.5, r: 24, col: '#48f5d6' });
   give('coin', 10 + FLOOR * 6 + ((Math.random() * 6) | 0), o.x, o.y - 14);
-  const mats = FLOOR === 2 ? ['cinder', 'ember', 'iron'] : ['iron', 'essence', 'stone']; give(pick(mats), 3, o.x - 8, o.y - 22); give('tonic', 1, o.x + 8, o.y - 22);
+  const mats = FLOOR === 2 ? ['cinder', 'ember', 'iron'] : ['iron', 'essence', 'stone']; const plan=exploringEclipse()&&pinnedRecipe();
+  const supplies=FLOOR===1?['wood','stone','hide','berry','gel','iron']:mats;
+  const needed=plan&&supplies.find(k=>(plan.cost[k]||0)>(P.inv[k]||0));
+  give(needed||pick(mats),3,o.x-8,o.y-22); give('tonic', 1, o.x + 8, o.y - 22);
   if (n === total || n === 3) dropTrinket(o.x, o.y - 6, n === total ? 2 : 1);
-  gainXP(25); toast(`Hidden cache found · ${n}/${total} on this floor`); chat('', `${P.name} found a hidden cache.`); save();
+  gainXP(25); toast(needed?`Trail cache · 3 ${ITEM_NAMES[needed]} for ${plan.name}`:`Hidden cache found · ${n}/${total} on this floor`); chat('', `${P.name} found a hidden cache.`); save();
 }
 let charmCd = 0;
 function goHome() {
@@ -5555,7 +5584,7 @@ const MENU = {
     </div><div>
       <div class="sec" data-pane="quests">Quest</div>${recipeCard()}<button class="fieldAction" data-tasks>Open task journal ›</button>
       ${inTale()?'':q ? `<div class="qcard box"><b>${q.text}</b><small>${q.tip}</small>${q.goal > 1 ? `<div class="qbar"><i style="width:${pct(qp, q.goal)}"></i></div><small>${qp} / ${q.goal}</small>` : ''}</div>` : `<div class="qcard box"><b>★ Free roam</b><small>Every quest is done. Chase feats, or climb the floors.</small></div>`}
-      ${(() => { const on = activeQuests().map(x => [cast.get(x.from), x]); return `<div class="sec">Quest log <em>${on.length} from the locals</em></div>` + (on.length ? on.map(([n, x]) => { const pr = nqProg(x); return `<div class="qcard box qlog"><b>${pr >= x.n ? '✓' : '◆'} ${x.title} <em>${n.name}</em></b><small>${x.goal}</small><div class="qbar"><i style="width:${pct(Math.min(pr, x.n), x.n)}"></i></div><small>${pr >= x.n ? 'Done. Return to ' + n.name + '.' : pr + ' / ' + x.n} · +${x.xp} XP · $${Math.round(x.xp / 5)}</small><div class="titles qbtns"><button class="chip ${P.stats.trackedQuest === x.id ? 'on' : ''}" data-track="${x.id}">${P.stats.trackedQuest === x.id ? '📍 Tracking' : '📍 Track'}</button><button class="chip" data-drop="${x.id}">Abandon</button></div></div>`; }).join('') : '<div class="empty-note">No quests taken. Locals with a ! over their heads have work.</div>'); })()}
+      ${(() => { const on = activeQuests().map(x => [cast.get(x.from), x]); return `<div class="sec">Quest log <em>${on.length} from the locals</em></div>` + (on.length ? on.map(([n, x]) => { const pr = nqProg(x); return `<div class="qcard box qlog"><b>${pr >= x.n ? '✓' : '◆'} ${x.title} <em>${n.name}</em></b><small>${x.goal}</small><div class="qbar"><i style="width:${pct(Math.min(pr, x.n), x.n)}"></i></div><small>${pr >= x.n ? 'Done. Return to ' + n.name + '.' : pr + ' / ' + x.n} · +${x.xp} XP · ${tradeMoney(Math.round(x.xp / 5))}</small><div class="titles qbtns"><button class="chip ${P.stats.trackedQuest === x.id ? 'on' : ''}" data-track="${x.id}">${P.stats.trackedQuest === x.id ? '📍 Tracking' : '📍 Track'}</button><button class="chip" data-drop="${x.id}">Abandon</button></div></div>`; }).join('') : '<div class="empty-note">No quests taken. Locals with a ! over their heads have work.</div>'); })()}
 
       <div class="sec" data-pane="growth">Attributes <em>${attrPts() ? `<b style="color:#48f5d6">${attrPts()} point${attrPts() > 1 ? 's' : ''} to spend</b>` : 'one point each level'}</em></div><div class="attrs">${Object.entries(ATTRS).map(([k, [n, per, ic, f]]) => { const v = (P.stats.attr || {})[k] || 0; return `<div class="attr box"><span class="ai">${ic}</span><div><b>${n} <em>${v}/10</em></b><small>${v ? f(v * per) : f(per) + ' each'}</small><i class="pips">${'▰'.repeat(v)}${'▱'.repeat(10 - v)}</i></div><button class="btn" data-attr="${k}" ${attrPts() && v < 10 ? '' : 'disabled'}>+</button></div>`; }).join('')}${attrSpent() ? '<button class="chip" data-attrreset>Reset points</button>' : ''}</div>
       <div class="sec">Path <em>${P.lvl >= 3 ? 'swap any time' : 'opens at level 3'}</em></div><div class="titles">${Object.entries(PATHS).map(([k, [n]]) => `<button class="chip ${path() === k ? 'on' : ''}" data-path="${k}" ${P.lvl >= 3 ? '' : 'disabled'}>${n}</button>`).join('')}</div><div class="empty-note">${PATHS[path()][1]}</div>
@@ -10229,6 +10258,7 @@ function clearSites() { if (sitesFor === world) return; sitesFor = world; if (FL
   });
   each(()=>{
     streetCells=streetFinds(world,T,N,(x,y)=>!blocked(x,y,5));
+    trailCells=trailFinds(streetCells,T,(x,y)=>walkable(x,y)&&!blocked(x,y,5));
     cellKey=-1; streetWorld=world;
   });
   world.sitesCleared = n; }

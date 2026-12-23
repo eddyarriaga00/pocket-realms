@@ -43,3 +43,51 @@ export function dropSpot(player, piles, clear, side=0) {
     }
   }
 }
+
+// Keep town pickup IDs across the campaign transition, so a searched bag stays searched.
+const fieldGoods={
+  parcel:['satchel','Charcoal burner’s bundle','wood'],
+  toolbox:['basket','Smith’s offcuts','iron'],
+  grocery:['basket','Forager’s basket','berry'],
+  cans:['satchel','Stonecutter’s bag','stone'],
+  lunch:['satchel','Wrapped trail meal','cooked'],
+  basket:['basket','Spice basket','pepper'],
+  satchel:['satchel','Leatherworker’s scraps','hide'],
+  books:['satchel','Herbalist’s pouch','gel']
+};
+const trailGoods=[
+  ['south-meadow',437,248,'grocery'],['old-wheel-ruts',441,240,'parcel'],
+  ['logging-bridge',440,225,'cans'],['red-banners',441,217,'satchel'],
+  ['kiln-road',443,344,'toolbox']
+];
+export function trailFinds(streets,tile,clear){
+  const cells=new Map();
+  function good(q,type){
+    const [model,label,item]=fieldGoods[type];
+    return {...q,model,label,item,n:item==='wood'||item==='stone'?2:1,fieldGood:true};
+  }
+  const landmarks=new Map();
+  for(const [id,i,j,type] of trailGoods){
+    for(const [dx,dy] of [[0,0],[1,0],[-1,0],[0,1],[0,-1]]){
+      const x=(i+dx+.5)*tile,y=(j+dy+.5)*tile;
+      if(!clear(x,y))continue;
+      const key=((j+dy)>>4)*1024+((i+dx)>>4);
+      if(!landmarks.has(key))landmarks.set(key,[]);
+      landmarks.get(key).push(good({id:'trail-'+id,x,y},type));
+      break;
+    }
+  }
+  function get(key){
+    if(cells.has(key))return cells.get(key);
+    const town=streets.get(key), trail=landmarks.get(key);
+    if(!town)return trail;
+    const list=town.map(q=>good(q,q.model));
+    if(trail)list.push(...trail);
+    cells.set(key,list);
+    return list;
+  }
+  return {get,*values(){
+    for(const key of streets.keys())yield get(key);
+    for(const [key,list] of landmarks)if(!streets.has(key))yield list;
+  }};
+}
