@@ -1,4 +1,4 @@
-import {trailLife,patrol} from '../eclipse/trail-life.js';
+import {trailLife,patrol,greetings,shyAnimal} from '../eclipse/trail-life.js';
 import {streamOutlands} from './outlands.js';
 import {outposts,outlandClutter} from '../eclipse/outlands.js';
 import {fieldLeg} from '../eclipse/first-class.js';
@@ -2912,29 +2912,45 @@ export async function createR3D(G) {
     pigeon:()=>FAUNA.pigeon('#95897b')
   };
   const passers=trailLife.map((route,i)=>({
-    route,pose:{},time:i*2.9,
+    route,pose:{},time:i*2.9,ox:0,oz:0,alarm:0,dwell:0,line:0,greeted:false,graze:0,
     actor:route[1]==='person'?relation(route[0],route[8]):{name:route[0],seed:i}
   }));
+  let lastTrailX=Infinity,lastTrailZ=Infinity;
   function trailTraffic(P,dt,t){
     if(!G.started||FL!==1||!P.stats.lostForest?.campaign||G.indoor||G.studio||
        G.cut||G.cine||G.hunt?.held||P.dead||frameChild?.asElias)return;
     const px=P.x/TS,pz=P.y/TS;
+    const still=Math.hypot(px-lastTrailX,pz-lastTrailZ)<.15*dt;
+    lastTrailX=px;lastTrailZ=pz;
     for(const entry of passers){
       const {route,actor,pose}=entry;
-      if(Math.abs(px-route[2])>24||Math.abs(pz-route[3])>26)continue;
+      if(Math.abs(px-route[2])>24||Math.abs(pz-route[3])>26){entry.dwell=0;entry.greeted=false;continue;}
       patrol(route,entry.time,pose);
-      const near=Math.hypot(px-pose.x,pz-pose.z)<2;
-      const human=route[1]==='person';
-      entry.time+=dt*(near&&human?0:1);
-      const yaw=near&&human?Math.atan2(px-pose.x,pz-pose.z):pose.yaw;
+      const kind=route[1],human=kind==='person';
+      const shy=kind==='deer'||kind==='pigeon';
+      const frightened=shy&&shyAnimal(entry,px,pz,dt,G.trailStepClear);
+      const distance=Math.hypot(px-pose.x,pz-pose.z),near=distance<2;
+      const facing=near&&(human||kind==='dog');
+      if(!facing&&!frightened&&Math.abs(entry.ox)+Math.abs(entry.oz)<.01)entry.time+=dt;
+      const yaw=facing?Math.atan2(px-pose.x,pz-pose.z):pose.yaw;
       if(human){
+        if(distance>3)entry.greeted=false;
+        entry.dwell=near&&still?entry.dwell+dt:0;
+        if(!entry.greeted&&entry.dwell>.8){
+          const lines=greetings[route[0]];
+          entry.greeted=G.greetTraveler(route[0],lines[entry.line%lines.length]);
+          if(entry.greeted)entry.line++;else entry.dwell=0;
+        }
         person(actor,actor.look,pose.x*TS,pose.z*TS,yaw,dt,{height:actor.height,listening:near});
       }else{
-        actor.sit=pose.resting;
+        actor.sit=pose.resting||facing;
         actor.wag=near;
-        beast(actor,trailAnimals[route[1]],pose.x*TS,pose.z*TS,dt,t,{
-          yaw,scale:route[1]==='deer'?.74:route[1]==='dog'?.58:.45,
-          low:pose.resting&&!near?1:0,cull:18
+        const grazing=kind==='deer'&&pose.resting&&distance>4&&!frightened;
+        entry.graze+=((grazing?2+.14*Math.sin(t*2.5):0)-entry.graze)*Math.min(1,dt*4);
+        actor.z=((actor.z||0)+((kind==='pigeon'&&frightened?.8:0)-(actor.z||0))*Math.min(1,dt*5));
+        beast(actor,trailAnimals[kind],pose.x*TS,pose.z*TS,dt,t,{
+          yaw,scale:kind==='deer'?.74:kind==='dog'?.58:.45,
+          low:entry.graze,lift:actor.z,cull:18
         });
       }
     }

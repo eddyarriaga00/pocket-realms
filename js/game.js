@@ -9575,6 +9575,12 @@ const shakeNow = [0, 0];
 let redT = -Infinity; function redLight(cop,x,y) { const now = performance.now(); if (now - redT < 4000) return; redT = now; P.stats.reds = (P.stats.reds || 0) + 1;
   if (WATCH.red(cop,x,y)) { FEED.event('red'); } else if (!cop) float(P.x, P.y - 30, 'Red light!', '#ff5a7a'); }
 const G3 = {
+  trailStepClear(x,z){return !blocked(x*T,z*T,T*.23);},
+  greetTraveler(name,line){
+    if(paused||talkNpc||cine||!SET.chatter||$('#toast').classList.contains('on'))return false;
+    toast(name+' — “'+line+'”',4200);
+    return true;
+  },
   get visitPanel(){
     if(!keeperOpen)return null;
     const book=document.getElementById('keeperBook');
