@@ -7,10 +7,24 @@ export const ROAD={wake:[444.6,284.4],lantern:[442.6,275.4],berries:[442.4,265.2
   trunk:[441.6,245.9],reach:[440.9,237.4],again:[440.8,232.6],banners:[440.5,216.3],line:218.6};
 /* The old logging road, south to north. Trees are kept off it. */
 export const PATH=[[444.9,286.4],ROAD.wake,ROAD.lantern,[441.6,270.4],ROAD.berries,[442,260],ROAD.tags,[441.6,250],ROAD.trunk,[441.4,241.5],ROAD.reach,ROAD.again,[440.5,227.6]];
+// Only project onto segments whose padded bounds contain the sample.
+// Keep the original projection and strict distance test at bends and endpoints.
+const roadSegments=PATH.slice(1).map(([bx,by],i)=>{
+  const [ax,ay]=PATH[i], dx=bx-ax, dy=by-ay;
+  return {ax,ay,dx,dy,length2:dx*dx+dy*dy,
+    left:Math.min(ax,bx),right:Math.max(ax,bx),top:Math.min(ay,by),bottom:Math.max(ay,by)};
+});
+const roadLeft=Math.min(...roadSegments.map(s=>s.left));
+const roadRight=Math.max(...roadSegments.map(s=>s.right));
 export const onRoad=(x,y,w)=>{
-  if(y<227||y>288)return false;
-  for(let i=0;i+1<PATH.length;i++){const [ax,ay]=PATH[i],[bx,by]=PATH[i+1],dx=bx-ax,dy=by-ay,k=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy)));
-    if(Math.hypot(x-ax-dx*k,y-ay-dy*k)<w)return true}
+  if(y<227||y>288||x<roadLeft-w||x>roadRight+w)return false;
+  for(let i=0;i<roadSegments.length;i++){
+    const s=roadSegments[i];
+    if(x<s.left-w||x>s.right+w||y<s.top-w||y>s.bottom+w)continue;
+    const u=x-s.ax,v=y-s.ay;
+    const k=Math.max(0,Math.min(1,(u*s.dx+v*s.dy)/s.length2));
+    if(Math.hypot(u-s.dx*k,v-s.dy*k)<w)return true;
+  }
   return false;
 };
 
