@@ -2663,14 +2663,14 @@ export async function createR3D(G) {
     c.fieldCount=fields.length;
   }
   const _fp={L:new T.Vector3(),R:new T.Vector3()}, _fk=new T.Vector3();
-  function babyOn(mc, carry){ if(mc&&mc.ch&&(carry||mc.ch.gear.baby)){ let b=mc.ch.gear.baby;
+  function babyOn(mc, carry, rock=0){ if(mc&&mc.ch&&(carry||mc.ch.gear.baby)){ let b=mc.ch.gear.baby;
         if(!b&&carry){ b=mc.ch.gear.baby=new T.Group(); const cloth=new T.MeshLambertMaterial({color:'#efe6d8'}), skin=new T.MeshLambertMaterial({color:'#f1cdb0'}), brass=new T.MeshLambertMaterial({color:'#b98a4a'});
           const wrap=new T.Mesh(new T.SphereGeometry(.1,10,8),cloth); wrap.scale.set(1,1.75,.85); wrap.rotation.z=.5;
           const head=new T.Mesh(new T.SphereGeometry(.062,10,8),skin); head.position.set(-.085,.14,.02);
           const hood=new T.Mesh(new T.SphereGeometry(.07,10,8,0,Math.PI*2,0,Math.PI*.55),cloth); hood.position.copy(head.position); hood.rotation.set(-.5,0,.5);
           const bell=new T.Mesh(new T.SphereGeometry(.022,8,6),brass); bell.position.set(.06,-.06,.085);
           b.add(wrap,head,hood,bell); b.scale.set(-1,1,1); b.rotation.z=.55; b.position.set(.07,-.13,.15); const sp=mc.ch.bones['DEF-spine003']||mc.ch.bones['DEF-spine002']; sp&&sp.add(b); }
-        if(b)b.visible=carry; } }
+        if(b){b.visible=carry;b.position.y=-.13+.044*rock;b.position.x=.07-.023*rock;b.rotation.z=.55+.16*rock;} } }
   /* Two cairns by the east road. They are dug and stacked at first light in chapter 2 and stand there for the rest of the story. */
   let graveRig=null;
   function gravesTick(n,searching=false){
@@ -3393,7 +3393,7 @@ export async function createR3D(G) {
     trailTraffic(P,dt,t);
     chapterCast(P,dt,t);
     /* Elias's memory of the night the child arrived: the baby rides inside his coat, swaddled, with the brass bell tied on. */
-    babyOn(chars.get(P), !!frameChild?.asElias && !frameChild.noBaby);
+    babyOn(chars.get(P), !!frameChild?.asElias && !frameChild.noBaby,frameChild?.rock);
     const blink = !G.gentle && !P.dead && !P.art && !G.burstCine && P.iT > 0 && Math.floor(t * 14) % 2;
     // Ordinary conversations have no cinematic camera. Turn only the idle
     // rig toward the speaker, leaving movement and aim direction untouched.
@@ -3435,7 +3435,7 @@ export async function createR3D(G) {
       aerial:P.dead?null:over12>.12?'climb':Mo&&mu>.14&&mu<=.72?'mount':(P.riding&&mu>.72)||(P.pk&&P.pk.mode==='fly'&&!P.pk.heli&&!P.pk.plane)?'ride':P.pk?.rock&&P.pk.top?null:P.pk?({glide:'hang',zip:'hang',plunge:'dive',climb:'climb'})[P.pk.mode]||null:null,
       weapon:stow?'fist':wep,weaponStep:atBell?0:opening?.step,
       listening:listening||!!speaker, skating:rideBoard, rainshade:equipped.umbrella, dash:P.dashT>0&&!P.car&&!P.riding&&!rideBoard, grip:!!(P.car&&(P.car.bike||P.car.cart||P.car.boat&&!P.car.skiff)), seated:cartOn||!!P.sit,
-      chore:frameChild?.asElias&&!frameChild.noBaby?{work:'cradle',beat:t}:frameChild?.jar?{work:'jar',beat:t}:firstToll?tollPose:practice?{work:'pullLine',beat:practice.pullAt==null?-1:practice.time-practice.pullAt}:carryPeel?{work:'carryPeel',beat:t}:null,
+      chore:frameChild?.asElias&&!frameChild.noBaby?{work:'cradle',beat:t,rock:frameChild.rock}:frameChild?.jar?{work:'jar',beat:t}:firstToll?tollPose:practice?{work:'pullLine',beat:practice.pullAt==null?-1:practice.time-practice.pullAt}:carryPeel?{work:'carryPeel',beat:t}:null,
       air: !!vault || P.jT>0 && !P.dead && !P.car && !P.riding && !P.pk && !rideBoard && !G.onBus,
       jumpPhase: vault?.08+.59*vault:P.jT>0 && P.jD>0 ? clamp(1-P.jT/P.jD) : 0,
       down: P.dead, lift: P.riding ? mLift : cartOn ? .86 : bikeOn ? (drv && drv.bikeY || 0.3) : P.sit ? 0 : (P.jz || 0) + over12 + (rideBoard ? .128+.075*rideBoard.manual : 0), crouch: frameChild?.atStones || (!!Mo&&mu<=.14) || (frameChild?.jar?.t > .1 && frameChild.jar.t < 2.02) || bikeOn && !cartOn || !!(rideBoard && rideBoard.air) || !!(P.workout && P.workout.down) || P.stance === 'crouch', crawl: P.stance === 'crawl', pick: P.pickAt && !P.dead ? Math.min(1, (performance.now() - P.pickAt) / 800) : 0, pickAt: P.pickAt ? pickPt.set(P.pickX / TS, 0, P.pickY / TS) : null, jog: P.workout && P.workout.k === 'run' ? 1.5 + (P.workout.pace || 0) * 3.5 : 0, roll: bikeOn && drv ? drv.roll||0 : rideBoard ? -.24*rideBoard.manual : 0, pitch: vault ? -.33*Math.sin(vault*Math.PI) : bikeOn ? (cartOn ? 0 : 0.18) : rideBoard ? bank*.55 + rideBoard.settle*.08 : 0, alt: vault ? .83*over+.19*Math.sin(vault*Math.PI) : P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.5 : 1.36) * PS : cartOn ? -.246 : P.sit ? (P.sit.step ? (frameChild?.stepLesson ? 0 : STEP_SIT) : -.2) : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: !!P.sit || !!P.car || !!G.onBus || P.riding || P.dead || !!rideBoard || !!(P.pk && P.pk.mode === 'fly'), snap: bikeOn ? 40 : rideBoard ? (rideBoard.trick && rideBoard.trick.k === 'spin' ? 1000 : 10) : 16, hide: (!!G.inspect && !firstToll) || !!G.watchman || blink || (!!P.car && !bikeOn) || !!G.onBus, dance: G.photoPose === 'dance' || !!G.dancing, talk: G.photoPose === 'talk' || !!P.cutTalk, cast: (!!G.casting && !P.riding) || !!G.burstCine || G.photoPose === 'cast' || !!(P.pk && P.pk.mode === 'zip') });
@@ -3805,6 +3805,7 @@ export async function createR3D(G) {
       const scale=(CS[e.kind]||1)*(e.rare?1.4:1)*(v&&v.s||1);
       const aim=e.kind==='ember'&&e.state==='tell'&&e.castAngle!=null?Math.PI/2-e.castAngle:
         e.kind==='slime'&&e.heading!=null?Math.PI/2-e.heading:
+        e.hunter&&e.echoYaw!=null?e.echoYaw:
         e.hunter&&e.seize?Math.atan2(G.P.x-e.x,G.P.y-e.y):
         e.kind==='wolf'&&e.state==='crouch'?Math.atan2(e.lx-e.x,e.ly-e.y):
         e.kind==='boar'&&e.state==='scrape'?Math.PI/2-e.la:

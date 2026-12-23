@@ -1286,11 +1286,18 @@ export function animate(ch, dt, st = {}) {
           x=.27;y=-.88;z=.62;
           bend=.75+.03*wave;
           break;
-        case 'cradle':
-          /* the left arm is a cradle: forearm across the body, hand under the bundle */
-          if(sign<0)continue;
-          {const c=globalThis.__cr||[];x=c[0]??.12;y=c[1]??-1;z=c[2]??.2;bend=(c[3]??.12)+.015*wave;fx=c[4]??-.9;fz=c[5]??.5}
+        case 'cradle': {
+          const rock=st.chore?.rock||0;
+          if(sign<0){
+            if(!rock)continue;
+            x=-.16;y=-.62;z=.6;bend=.24;fx=.9;fz=.44;
+          }else{
+            const c=globalThis.__cr||[];
+            x=c[0]??.12;y=(c[1]??-1)+.2*rock;z=(c[2]??.2)+.1*rock;
+            bend=(c[3]??.12)+.015*wave+.12*rock;fx=c[4]??-.9;fz=c[5]??.5;
+          }
           break;
+        }
         case 'jar':
           /* a jar carried by its cord, a little out from the hip so it does not knock the knee */
           if(sign<0)continue;
@@ -1338,15 +1345,16 @@ export function animate(ch, dt, st = {}) {
       _d.set(x,y,z).normalize().applyQuaternion(facing);
       _q2.setFromUnitVectors(_up,_d);
       arm.parent.getWorldQuaternion(_q1).invert().multiply(_q2);
-      arm.quaternion.slerp(_q1,ch.workBlend);
+      const weight=ch.workBlend*(k==='cradle'&&sign<0?(st.chore?.rock||0):1);
+      arm.quaternion.slerp(_q1,weight);
       const fore=ch.bones['DEF-forearm'+side];
       if(fore&&bend!=null){
         arm.updateWorldMatrix(false,false);
         _d.set(fx,bend,fz).normalize().applyQuaternion(facing);
         _q2.setFromUnitVectors(_up,_d);
         arm.getWorldQuaternion(_q1).invert().multiply(_q2);
-        fore.quaternion.slerp(_q1,ch.workBlend);
-        ch.bones['DEF-hand'+side]?.quaternion.slerp(_q2.identity(),.91*ch.workBlend);
+        fore.quaternion.slerp(_q1,weight);
+        ch.bones['DEF-hand'+side]?.quaternion.slerp(_q2.identity(),.91*weight);
       }else fore?.quaternion.slerp(_q2.identity(),.78*ch.workBlend);
     }
   }
