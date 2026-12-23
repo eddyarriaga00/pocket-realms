@@ -1080,7 +1080,7 @@ function cityExchange(b) {
   setTimeout(() => { if (started && FLOOR === 1 && !P.dead && !paused && SET.chatter) botSay(other,lines[1]); }, 2300);
   return true;
 }
-function botSay(b, msg) { if (onForestPath()) return; /* no wanderer chatter inside the story */ b.say = msg; b.sayT = 4; chat(b.name, msg); }
+function botSay(b, msg) { if (onForestPath()||exploringEclipse()) return; /* no wanderer chatter inside the story */ b.say = msg; b.sayT = 4; chat(b.name, msg); }
 /* iPhones have no vibrate call. Since iOS 18 a tap on a hidden switch control makes the system haptic tick, so that stands in (one tick, at most every 70 ms) */
 const IS_IOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); let iosTick = null, iosTickAt = 0;
 function buzz(ms) { if (SET.vib === false || !started) return; try {
@@ -4190,7 +4190,7 @@ function say(msg) {
   const hit = REPLY.find(([re]) => re.test(msg)), lines = hit ? hit[1](P.name) : Math.random() < (SET.chatter ? 0.8 : 0.4) ? ['Tell me more?', 'Wait, what happened next?', 'You and me both.', 'That sounds like a story.', 'I was just thinking about that.', 'Okay, I need the long version.'] : null;
   if (lines) setTimeout(() => botSay(near, pick(lines)), 800 + Math.random() * 900);
 }
-net.on('chat', m => { const p = net.peers.get(m.id); if (!p) return; p.say = String(m.msg).slice(0, 80); p.sayT = 4; chat(p.name || 'Wanderer', p.say); });
+net.on('chat', m => { if(exploringEclipse()||onForestPath())return; const p = net.peers.get(m.id); if (!p) return; p.say = String(m.msg).slice(0, 80); p.sayT = 4; chat(p.name || 'Wanderer', p.say); });
 net.on('emote', m => { const p = net.peers.get(m.id); if (p && EMOTES[m.e]) emote(p, m.e); });
 net.on('invite', m => { if (m.to !== net.id) return; const p = net.peers.get(m.id); if (!p) return; invited = m.id; toast(`${p.name || 'A wanderer'} invites you to a party. Tap them to answer.`, 4000); sfx('quest'); openSocial(p); });
 net.on('accept', m => { if (m.to !== net.id) return; const p = net.peers.get(m.id); peerParty.add(m.id); toast(`${p ? p.name : 'They'} joined your party.`); sfx('quest'); renderSocial(true); });
@@ -4343,7 +4343,7 @@ function socialTick(dt) {
 }
 const partyNear = () => partyBots().filter(b => dist(b, P) < 240).length + [...peerParty].filter(id => { const p = net.peers.get(id); return p && Math.hypot(p.rx - P.x, p.ry - P.y) < 240; }).length;
 /* chat bar */
-function openChat() { if (!started || P.dead) return; $('#chatbar').classList.add('open'); $('#chatIn').value = ''; renderHist(); $('#chatIn').focus(); input.x = input.y = 0; for (const k in keys) keys[k] = false; }
+function openChat() { if (!started || P.dead || exploringEclipse()) return; $('#chatbar').classList.add('open'); $('#chatIn').value = ''; renderHist(); $('#chatIn').focus(); input.x = input.y = 0; for (const k in keys) keys[k] = false; }
 $('#chatHist').addEventListener('click', e => { const b = e.target.closest('[data-hist]'); if (b) { histTab = b.dataset.hist; renderHist(); $('#chatIn').focus(); } });
 function closeChat() { $('#chatbar').classList.remove('open'); $('#chatIn').blur(); }
 $('#quickChat').addEventListener('click', e => {
@@ -5998,7 +5998,7 @@ function updateBots(dt) {
   for (const b of bots) {
     b.t += dt; b.atkT -= dt; b.sayT -= dt; b.chatT -= dt; b.iT = (b.iT || 0) - dt; b.hurtT = (b.hurtT || 0) - dt;
     if (b.hurtT <= 0) b.hp = Math.min(b.max, b.hp + dt * 8);
-    if (b.chatT <= 0) { b.chatT = SET.chatter ? rand(18, 36) : rand(28, 60); if (!cityExchange(b)) { const f2 = FLOOR === 2, idle = f2 ? LINES.idle2 : LINES.idle; botSay(b, pick(clock.night ? (f2 ? LINES.dusk2 : LINES.dusk).concat(idle) : idle)); } }
+    if (b.chatT <= 0 && !exploringEclipse()) { b.chatT = SET.chatter ? rand(18, 36) : rand(28, 60); if (!cityExchange(b)) { const f2 = FLOOR === 2, idle = f2 ? LINES.idle2 : LINES.idle; botSay(b, pick(clock.night ? (f2 ? LINES.dusk2 : LINES.dusk).concat(idle) : idle)); } }
     const reviving = revive && revive.bot === b;
     let goal = null, swing = null;
     if (reviving) goal = { x: P.x + 8, y: P.y + 2 };
@@ -6331,6 +6331,7 @@ function trackRequest(id) {
 }
 function questTarget() {
   if(inForestChapter()&&!run)return forestGoal();
+  if(exploringEclipse()&&!run&&!P.stats.trackedQuest)return null;
   if(P.stats.arriving&&FLOOR===1&&!nq().on.s1&&!nq().done.s1)return npcs.find(n=>n.id==='ilsa');
   if (run) return run.gates[run.i];
   const id = P.stats.trackedQuest;
@@ -6918,6 +6919,9 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
       : qf?.hint;
     if(qf?.title)h='<div class="obj trailGoal"><b>'+qf.title+'</b>'+gps+'</div><small id="storyHint">'+hint+'</small>';
   }
+  const exploring=exploringEclipse();
+  document.body.classList.toggle('eclipseRoam',exploring);
+  if(exploring&&!tracked&&!run)h='';
   if(ROOM.chapter){
     const [name,hint]=ROOM.hint();
     h='<div class="obj hearthGoal"><b>'+name+'</b>'+gps+'</div><small id="storyHint">'+hint+'</small>';
@@ -6960,7 +6964,7 @@ function renderUsePrompt(){
     if (key !== useMoreK) { useMoreK = key; const el = $('#useMore'); el.classList.toggle('skiff',!!M[0]?.skiff); el.innerHTML = M.map((m, i) => { const L = useLabel(m); return `<button data-um="${i}" aria-label="${L[0]}${L[1] ? ': ' + L[1] : ''}"><i>${svgI(L[2])}</i><b>${L[0]}</b>${L[1] ? `<small>${L[1]}</small>` : ''}</button>`; }).join(''); el.classList.toggle('on', M.length > 0); } }
 }
 function hud(dt) {
-  clearSites(); socialTick(dt); if (started) echoTick(dt); if (started && TX) TX.tick(dt); if (started && HP) HP.tick(dt); if (charmCd > 0) charmCd -= dt; fishTick(dt); petTick(dt); trialTick(dt); riftTick(dt); SPIRE.tick(dt); TAGS.tick(dt); STREET.tick(dt); EATS.tick(dt); sitTick(dt); KON.tick(dt); SUB.tick(dt); HOME.tick(dt); ROOM.tick(dt); RESCUE.tick(dt); STK.tick(dt); FEED.tick(dt); MONEY.tick(dt); BUS.tick(dt); CAB.tick(dt); raidTick(dt); duelTick(dt); npcMove(dt); SOC.tick(dt); WORK.tick(dt); ELEM.tick(dt); if (started) DAILY.tick(dt); FAUNA.tick(dt); CIVIC.tick(dt); WANTED.tick(dt); WATCH.tick(dt); WANTED.hud($('#wanted'));
+  clearSites(); socialTick(dt); if (started) echoTick(dt); if (started && TX && !exploringEclipse()) TX.tick(dt); if (started && HP) HP.tick(dt); if (charmCd > 0) charmCd -= dt; fishTick(dt); petTick(dt); trialTick(dt); riftTick(dt); SPIRE.tick(dt); TAGS.tick(dt); STREET.tick(dt); EATS.tick(dt); sitTick(dt); KON.tick(dt); SUB.tick(dt); HOME.tick(dt); ROOM.tick(dt); RESCUE.tick(dt); STK.tick(dt); FEED.tick(dt); MONEY.tick(dt); BUS.tick(dt); CAB.tick(dt); raidTick(dt); duelTick(dt); npcMove(dt); SOC.tick(dt); WORK.tick(dt); ELEM.tick(dt); if (started) DAILY.tick(dt); FAUNA.tick(dt); CIVIC.tick(dt); WANTED.tick(dt); WATCH.tick(dt); WANTED.hud($('#wanted'));
   const hr = Math.max(0, P.hp / P.maxHp), hb = $('#hpBar');
   hb.style.width = hr * 100 + '%'; { const rv = P.rally > 0 ? Math.round(Math.min(100, (P.hp + P.rally) / P.maxHp * 100)) : 0; if (rv !== hb._rv) { hb._rv = rv; hb.parentElement.style.setProperty('--rally', rv + '%'); } } $('#pframe').classList.toggle('mid', hr <= 0.5 && hr >= 0.25);
   const health=$('#hpNum'), hpText=Math.ceil(Math.max(0,P.hp))+'/'+P.maxHp;
@@ -7827,7 +7831,7 @@ function openPause() {
 }
 function openPhone() {
   if (!started || P.dead || traveling || phoneOpen()) return;
-  if(onForestPath()){openPause();return;}
+  if(onForestPath()||exploringEclipse()){openPause();return;}
   closeTalk(); closeJobs(); closeSocial(); closeChat(); closeChest(); toggleBag(false); toggleMap(false); closeJournal(); if (photoOn) photoMode(false);
   pauseForMenu(); phoneView(null); { const f = $('#phFind'); if (f && f.value) { f.value = ''; f.dispatchEvent(new Event('input')); } $('#phHome').scrollTop = 0; } renderPhone(); $('#phone').classList.add('open'); paused = true; document.body.classList.add('menu-open', 'phone-on'); sfx('open');
 }
@@ -8575,6 +8579,10 @@ function dive(done, mid) { // the dive: light streams past, then a white-out (mi
   requestAnimationFrame(frame);
 }
 // Eclipse runs on the same floor, physics, combat loop and slot as the rest of the campaign.
+function exploringEclipse(){
+  const f=P.stats.lostForest;
+  return !!(f?.campaign&&f.away&&!f.done);
+}
 function onForestPath(){
   return P.stats.lostForest?.campaign && !P.stats.lostForest.done && !P.stats.lostForest.away;
 }
