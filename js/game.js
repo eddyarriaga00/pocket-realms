@@ -8803,7 +8803,7 @@ function childEnter(resuming = false){
   else if(P.riding&&!childRideOk())P.riding=false;
   delete f.line; /* an open page number blocks movement; the childhood has no page open between scenes */
   document.body.classList.toggle('meadowHunt',!!b.bugs);
-  const resumeSteps = resuming === true && (b.bugs || b.graves) && Number.isInteger(c.i);
+  const resumeSteps = resuming === true && (b.bugs || b.graves || b.homeTrail) && Number.isInteger(c.i);
   if (resumeSteps && b.bugs && c.i === b.pts.length) { nameCricket(c); return }
   if (resumeSteps) c.i = clamp(c.i,0,b.pts.length-1);
   else if (!resumeRide) c.i = 0;
@@ -8891,7 +8891,7 @@ function childFinish(){
   releaseControls();paused=overlayOpen();resetTiming();
   qtCache=forestGoal();qtT=0;
   updateScore();renderQuest();renderUsePrompt();save(true);
-  banner('ONE YEAR LATER','AGE TWELVE','The Lost Forest of Magic','level',3000);
+  banner('THAT AUTUMN','AGE TWELVE','The Lost Forest of Magic','level',3000);
 }
 const openingAt=[SNARE[0]+.2,SNARE[1]+2.4];
 function childGoalPx(){const f=P.stats.lostForest,b=childBeat();if(!b)return null;const p=b.kind==='seq'?(f.child.o||b.pts[Math.min(f.child.i||0,b.pts.length-1)]):b.to||b.at;return p&&{x:p[0]*T,y:p[1]*T,r:(b.r||1.7)*T}}
@@ -9022,7 +9022,7 @@ function childUse(){
   const tell=()=>childScene(b.lines,b.choices,r=>{if(b.key&&r)(c.said??={})[b.key]=r;if(b.reply&&r)childScene([b.reply[r]],null,fin,b.age);else fin()},b.age,b.key==='mare'?'firstMare':'child');
   if(b.lines&&b.mid&&CHILD_GAMES[b.mid]){ /* a page, then something for the hands, then the rest */
     P.x=b.to[0]*T;P.y=b.to[1]*T;P.angle=Math.PI*.75;P.face=faceAngle(P.angle);P.moving=false;
-    const hands=()=>{releaseControls();if(b.mid==='mark'&&markStart(tell))return;paused=true;CH.game=b.inside?b.mid:null;CHILD_GAMES[b.mid]({sfx},()=>{CH.game=null;paused=overlayOpen();resetTiming();releaseControls();tell()})};
+    const hands=()=>{releaseControls();if(b.mid==='mark'&&markStart(tell))return;paused=true;CH.game=b.inside?b.mid:null;CHILD_GAMES[b.mid]({sfx,practiced:b.age===12},()=>{CH.game=null;paused=overlayOpen();resetTiming();releaseControls();tell()})};
     if(b.inside&&b.pre.length>1)childScene([b.pre[0]],null,()=>{paused=true;CH.in=true;storyFade('',()=>{childIndoors(true);childScene(b.pre.slice(1),null,hands,b.age)})},b.age); /* the door page outside, then in to the table */
     else {
       const greeting=b.mid==='mark'&&cricketGreeting(c);

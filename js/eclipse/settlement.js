@@ -66,7 +66,17 @@ export function settlementStop(f){
       }
       return stage;
     }
-  if(f.step===8&&f.age===12&&f.seen?.rest&&!f.seen.safeRoad)return escort;
+  if(f.step===8&&f.age===12&&f.seen?.rest&&!f.seen.safeRoad){
+    const supper=f.child?.said?.lastSupper;
+    if(!supper)return escort;
+    const memory=supper==='rag'
+      ? 'You give Daniel the folded cloth to hold against his palm. Two floury thumbprints and a crooked beak are still there.'
+      : 'You wedge a scrap of wood under the cartwheel with your toe. The blankets stop rocking. For a moment you can feel the stool go steady under you.';
+    return {...escort,lines:[
+      ['lantern','The loose banner','The tail has slipped out again. You reach up to tuck it through. Daniel leans harder on your other arm. This time you leave it.'],
+      ...escort.lines,['home','At the cart',memory]
+    ]};
+  }
   if(f.step===9&&f.seen?.safeRoad){
     if(!f.seen.boundary)return well;
     if(!f.seen.shelter){

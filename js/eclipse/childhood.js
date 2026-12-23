@@ -155,7 +155,24 @@ export const CHILD=[
       ['bell','Elias','“If it ever rings, take the north window and run to the birches. Do not come back for me. Show me. I will count to six.”']]},
   {cue:'breach',kind:'run',drill:6,age:11,hour:.6,at:DOOR,elias:[439.7,203.4],to:LAMP,r:1.7,title:'Run to the birches',hint:'Run south to the lamp before Elias reaches six.'},
   {cue:'hearth',kind:'scene',age:11,hour:.62,elias:[439.7,203.4],lines:[
-    ['measure','Eleven winters','Hunting, mending, sums, the old wars. Eleven marks on the red post. Halfway through supper, you catch yourself counting under your breath. Across the table, Elias mouths “six.”']]}
+    ['measure','Eleven winters','Hunting, mending, sums, the old wars. Eleven marks on the red post. Halfway through supper, you catch yourself counting under your breath. Across the table, Elias mouths “six.”']]},
+  {cue:'hearth',kind:'seq',homeTrail:true,age:12,hour:.59,at:[439.2,232.3],elias:[439.7,203.4],
+    who:'You',unit:'Landmark',verb:'Inspect',title:'The road you know by heart',r:1.7,
+    hint:'Follow the old cart ruts north. The plank bridge and red banners mark the way home.',
+    steps:['Find the mossy mile stone beside the cart ruts.','Follow the stream to the repaired plank.','Look for the pair of red banners beyond the bridge.'],
+    pts:[[...ROADSIDE.stone,'The moss comes off on my sleeve. I can read the number standing up now.'],
+      [...BRIDGE,'The new plank still knocks under my left heel. From here I can pick out the red cloth between the trunks.'],
+      [440.5,216.5,'One banner has come loose again. I tuck its tail through the loop, the way Elias showed me.']]},
+  {cue:'hearth',kind:'walk',age:12,hour:.62,elias:[439.7,203.4],to:DOOR,r:1.7,
+    verb:'Come in',title:'Two cups before dark',inside:1,mid:'tea',
+    hint:'Past the birches, take the cottage step. Elias has left the lower bolt open for you.',
+    pre:[['door','The lower bolt','It catches halfway. You lift the latch with your knee and the door gives. From the hearth comes the scrape of a stool.'],
+      ['kitchen','Elias','“Hands full.” He holds up both thumbs, sticky with dough. You take the kettle off the coals and set out the two cups.']],
+    lines:[['kitchen','At the table','He takes a drink without looking up. You turned the chipped rim away from him before you poured.']],
+    key:'lastSupper',choices:[['rag','Leave the folded cloth by his cup'],['stool','Pull your stool beside his']],
+    reply:{rag:['kitchen','Elias','He wipes his hands and leaves two floury thumbprints on the cloth. “Look at those. An owl.” He adds a beak with his little finger.'],
+      stool:['kitchen','Elias','One leg rocks. He slips a folded scrap of paper under it with his toe. You finish your tea shoulder to shoulder.']}}
+
 ];
 // Resolve the supper choice on the same step seven years after the flight.
 // Older saves without a choice keep the original ending.
@@ -251,7 +268,7 @@ function mark(api,done){
     s.say('The knife bites. “Seven.” He blows the dust out of the cut.');s.clear();s.btn('Continue',()=>{s.close();done()})};
   (function loop(now){if(!live)return;const dt=Math.min(.05,(now-last)/1000);last=now;
     if(held&&!toes){k+=dt/2.1;if(k>=1){k=1;draw();finish();return}}else if(k>0&&!held)k=Math.max(0,k-dt*1.6);
-    draw();requestAnimationFrame(loop)})(last);
+    if(held||now===lastDraw||wasPouring)draw();wasPouring=held;requestAnimationFrame(loop)})(last);
   const hold=s.btn('Hold still',()=>{});hold.className='mk-hold';
   const down=e=>{e.preventDefault();if(cut)return;if(toes){s.say('Heels. Down. I can wait longer than you can stand like that.');return}held=true;api.sfx('rustle')};
   const up=()=>{if(!held||cut)return;held=false;if(k>.15&&k<1){slips++;api.sfx('deny');s.say(['You moved. Again. A crooked mark is a lie that lasts a year.','Still. Like a heron. You have watched herons.','Breathe out, then hold. That is all an archer does, too.'][Math.min(2,slips-1)])}};
@@ -267,16 +284,17 @@ function tea(api,done){
   const cup=(x,n)=>'<g transform="translate('+x+' 0)"><clipPath id="tc'+n+'"><path d="M6 62h58l-7 60h-44z"/></clipPath><rect class="tea-fill" data-n="'+n+'" x="0" y="122" width="70" height="0" fill="#7d8f5a" clip-path="url(#tc'+n+')"/><path d="M6 62h58l-7 60h-44z" fill="none" stroke="#e9e3d8" stroke-width="2"/><path d="M11 74h48" stroke="#d98ab8" stroke-width="1.2" stroke-dasharray="3 3"/><text x="35" y="140" class="mk-n">'+(n?'Yours':'His')+'</text></g>';
   s.stage.innerHTML='<svg class="mk" viewBox="0 0 250 150">'+cup(40,0)+cup(140,1)+'<g class="tea-pot"><path d="M0 0q16 -16 34 -6l14 -10 3 4-12 14q2 14 -8 20h-24q-10 -8 -7 -22z" fill="#2a2630" stroke="#a8a29b" stroke-width="1.2"/><path class="tea-stream" d="M46 -8q8 4 8 18v40" fill="none" stroke="#7d8f5a" stroke-width="2.4" opacity="0"/></g></svg><div class="cg-pips mk-bar"><u></u></div>';
   const fills=[...s.stage.querySelectorAll('.tea-fill')],pot=s.stage.querySelector('.tea-pot'),stream=s.stage.querySelector('.tea-stream'),bar=s.stage.querySelector('.mk-bar u');
-  s.say('To the line. His first. A cup poured short tells a guest he is not welcome; a cup poured over tells him you were not watching.');
+  s.say(api.practiced?'I left the cups where you like them. Mind my sleeve, I’ve got flour everywhere.':'To the line. His first. A cup poured short tells a guest he is not welcome; a cup poured over tells him you were not watching.');
   s.d.classList.add('teaLive');
   const draw=()=>{globalThis.__tea=live||lv[1]>0?{i,lv:[lv[0],lv[1]],held}:null;fills.forEach((f,n)=>{const h=60*Math.min(1,lv[n]);f.setAttribute('y',122-h);f.setAttribute('height',h)});
     pot.setAttribute('transform','translate('+(i?111:11)+' 22) rotate('+(held?16:0)+' 20 10)');stream.setAttribute('opacity',held?1:0);
     bar.style.cssText='display:block;width:'+Math.round(Math.min(1,lv[i]||0)*100)+'%;height:3px;background:#e9e3d8'};
-  const end=()=>{live=false;draw();s.clear();s.say(spills+shorts?'He looks at the two cups a moment longer than tea deserves. “Level. Good. A wiped table is still a table.”':'He looks at the two cups a moment longer than tea deserves. “Level. First time.” It is the nearest he comes to boasting about you.');s.btn('Continue',()=>{s.close();done()})};
+  const end=()=>{live=false;draw();s.clear();s.say(api.practiced?'He goes on kneading. Between turns of the dough he reaches for his cup, exactly where you set it.':spills+shorts?'He looks at the two cups a moment longer than tea deserves. “Level. Good. A wiped table is still a table.”':'He looks at the two cups a moment longer than tea deserves. “Level. First time.” It is the nearest he comes to boasting about you.');s.btn('Continue',()=>{s.close();done()})};
   const up=()=>{if(!held||!live)return;held=false;const v=lv[i];
     if(v<.72){shorts++;s.say(['More. That is a cup for someone you want to leave.','Up to the line, Shibu. The tea is not rationed.'][shorts%2])}
     else{api.sfx('ui');if(i===0){i=1;s.say('Now yours. The same. Nobody at this table gets less.')}else end()}
     draw()};
+  const lastDraw=last;let wasPouring=false;
   (function loop(now){if(!live)return;const dt=Math.min(.05,(now-last)/1000);last=now;
     if(held){lv[i]+=dt/2.6;if(lv[i]>=.93){held=false;lv[i]=0;spills++;api.sfx('deny');s.say(['Over the rim. That cup belongs to the table now. Wipe, and again.','Watch the tea, not the pot.','Slower. You have all evening and so does the kettle.'][Math.min(2,spills-1)])}}
     draw();requestAnimationFrame(loop)})(last);
