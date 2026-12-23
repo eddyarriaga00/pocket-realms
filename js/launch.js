@@ -50,4 +50,11 @@ const options = installOptions(SET, VERSION_LINE, saveSet);
 $('#pocketLogin').onclick = openAccount;
 const choice = chooseJourney(initialSlot, slotKey, VAULT, VERSION_LINE, FLOORS, BLADES);
 
+if(new URLSearchParams(location.search).get('account')==='1'){
+  const url=new URL(location.href);
+  url.searchParams.delete('account');
+  history.replaceState(history.state,'',url);
+  openAccount();
+}
+
 export { choice, VAULT, slotKey, BLADES, VERSION_LINE, SET, SET_DEF, saveSet, options };

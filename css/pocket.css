@@ -69,3 +69,7 @@ body.contrast :is(#pocketAccount,.pocket.lobby,.pocket details) {background:#020
 #pocketAccount p:last-child {margin:0;color:#b0c3df;font-size:13px}
 #start #pocketLogin.connected,#phone [data-app=account].connected span {color:#94ffdc}
 #phone [data-app=account].connected i {box-shadow:0 0 0 2px #94ffdc}
+#pocketAccount {overflow-y:auto;overscroll-behavior:contain}
+#pocketAccount .loginHelp {margin:10px 0}
+#pocketAccount .loginHelp summary {cursor:pointer;padding:10px 0;color:var(--mint)}
+#pocketAccount .loginHelp input {width:100%;font-size:16px;margin-top:8px}

@@ -44,13 +44,29 @@ const assert=require('node:assert/strict');
    `);
    await r.fulfill({response,body});
  });
- await p.goto('http://127.0.0.1:8175/play.html?nodive');
+ await p.goto('http://127.0.0.1:8175/play.html?nodive&account=1');
+ await p.waitForSelector('#pocketAccount .main:enabled');
+ assert.ok(!p.url().includes('account='));
+ await p.evaluate(()=>{
+   const original=Storage.prototype.setItem;
+   window.restoreTestStorage=()=>{Storage.prototype.setItem=original};
+   Storage.prototype.setItem=function(k,v){
+     if(this===sessionStorage&&k==='pocketrealms.sessionProbe')throw new Error('Blocked');
+     return original.call(this,k,v);
+   };
+ });
+ await p.tap('#pocketAccount .main');
+ assert.match(await p.textContent('#pocketAccount [role=status]'),/storage is unavailable/);
+ assert.equal(await p.evaluate(()=>testAuth.method),undefined);
+ assert.equal(await p.inputValue('.loginHelp input'),'http://127.0.0.1:8175/play.html?account=1');
+ await p.evaluate(()=>restoreTestStorage());
+ await p.tap('#pocketAccount .dismiss');
  const waitSigned=()=>p.waitForFunction(()=>['#pocketLogin'].every(s=>document.querySelector(s)?.textContent==='Signed in'));
  await p.waitForSelector('#start.ready');
  await p.tap('#pocketLogin');
  await p.waitForSelector('#pocketAccount .github:enabled');
  await p.screenshot({path:'/tmp/realms-login.png'});
- for(const [code,message] of [['auth/popup-blocked',/allow pop-ups/],['auth/popup-closed-by-user',/cancelled/],['auth/network-request-failed',/Reconnect/]]){
+ for(const [code,message] of [['auth/missing-initial-state',/lost the sign-in session/],['auth/popup-blocked',/allow pop-ups/],['auth/popup-closed-by-user',/cancelled/],['auth/network-request-failed',/Reconnect/]]){
    await p.evaluate(code=>testAuth.failure=code,code);
    await p.tap('#pocketAccount .main');
    assert.match(await p.textContent('#pocketAccount [role=status]'),message);

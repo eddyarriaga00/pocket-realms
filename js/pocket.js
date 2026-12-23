@@ -103,6 +103,7 @@ function errorText(e) {
     'auth/invalid-user-token':'Your session expired. Sign in again.',
     'auth/invalid-credential':'Google or GitHub could not verify the login. Reopen Account and try again.',
     'auth/timeout':'Sign-in timed out. Check your connection and try again.',
+    'auth/missing-initial-state':'The browser lost the sign-in session. Restart from the game link below.',
     'auth/popup-blocked':'Open the game directly in Safari or Chrome and allow pop-ups for sign-in.',
     'auth/web-storage-unsupported':'Sign-in needs browser storage. Open the game in a regular browser tab with cookies enabled.',
     'auth/network-request-failed':'Sign-in lost connection. Reconnect and tap again.',
@@ -175,6 +176,41 @@ for(const type of ['keydown','keyup'])window.addEventListener(type,e=>{
   if(account.open)e.stopImmediatePropagation();
 },true);
 
+// The hosted Firebase callback cannot recover state lost when iOS moves
+// a popup into another browser. Start a clean attempt from the game URL.
+function sessionAvailable(){
+  const key='pocketrealms.sessionProbe';
+  try{
+    sessionStorage.setItem(key,'1');
+    const ok=sessionStorage.getItem(key)==='1';
+    sessionStorage.removeItem(key);
+    return ok;
+  }catch{return false}
+}
+const appleTouch=/iPhone|iPad|iPod/.test(navigator.userAgent)||
+  (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const separateBrowser=appleTouch&&(navigator.standalone||
+  matchMedia('(display-mode: standalone)').matches||
+  /FBAN|FBAV|Instagram|GSA\/|Line\/|TikTok|; wv\)/i.test(navigator.userAgent));
+const help=document.createElement('details');
+help.className='loginHelp';
+help.innerHTML='<summary>Sign-in stuck or missing initial state?</summary>'+
+  '<p>Close the failed window. Copy the game link, paste it into a regular Safari or Chrome tab, then start sign-in there. Stay in that browser until the game confirms sign-in.</p>'+
+  '<button type="button">Copy game link</button><input hidden readonly aria-label="Game link">'+
+  '<p>Keep this game installed. Saves stay in the original browser or app. Do not clear website data.</p>';
+account.querySelector('.providers').after(help);
+const link=help.querySelector('input'),copy=help.querySelector('button');
+link.value=new URL('play.html?account=1',location.href).href;
+copy.onclick=async()=>{
+  try{
+    await navigator.clipboard.writeText(link.value);
+    copy.textContent='Copied · Paste in browser';
+  }catch{
+    link.hidden=false;link.focus();link.select();link.setSelectionRange(0,link.value.length);
+    copy.textContent='Select and copy the link below';
+  }
+};
+
 let accountVisit=0, stopVisit;
 export async function openAccount(){
   if(!account.open)account.showModal();
@@ -184,6 +220,7 @@ export async function openAccount(){
   const status=account.querySelector('[role=status]');
   const [google,github,logout]=account.querySelectorAll('.providers button');
   const busy=value=>{for(const b of [google,github,logout])b.disabled=value;};
+  help.hidden=false;help.open=false;link.hidden=true;copy.textContent='Copy game link';
   status.textContent='Checking your session…';
   google.hidden=github.hidden=logout.hidden=true;
   let attempt=0,timer,off;
@@ -205,6 +242,9 @@ export async function openAccount(){
       const methods=[ids.has('google.com')?'Google':'',ids.has('github.com')?'GitHub':''].filter(Boolean);
       status.textContent=signed?'Signed in · '+(user.displayName || user.email || 'Pocket player')+
         (methods.length?' · '+methods.join(' + '):''):'Playing as a guest';
+      help.hidden=signed&&ids.has('google.com')&&ids.has('github.com');
+      help.open=!signed&&!!separateBrowser;
+      if(help.open)status.textContent='This app may open sign-in in a separate browser. Start in Safari to keep the session together.';
       google.hidden=signed && ids.has('google.com');
       github.hidden=signed && ids.has('github.com');
       logout.hidden=!signed;
@@ -214,6 +254,11 @@ export async function openAccount(){
       const run=async method=>{
         if(!active())return;
         if(user!==auth.currentUser)return show(auth.currentUser);
+        if(method&&!sessionAvailable()){
+          help.open=true;
+          status.textContent='Session storage is unavailable. Open the game in a regular browser tab to sign in.';
+          return;
+        }
         if(method&&navigator.onLine===false){
           status.textContent='You’re offline. Reconnect to sign in. Local play is still available.';
           return;
@@ -223,7 +268,8 @@ export async function openAccount(){
         status.textContent=method?'Finish in the '+method+' window, then return here.':'Signing out…';
         timer=setTimeout(()=>{
           if(active() && id===attempt){
-            status.textContent='Still waiting. Finish in the other window or tap again to retry.';
+            help.open=true;
+            status.textContent='Still waiting. If the window shows “missing initial state”, close it and use the game link below.';
             busy(false);
           }
         },45000);
@@ -247,6 +293,7 @@ export async function openAccount(){
           if(active() && id===attempt){
             clearTimeout(timer);
             if(auth.currentUser!==user)return show(auth.currentUser);
+            if(method&&['auth/popup-closed-by-user','auth/popup-blocked','auth/web-storage-unsupported','auth/missing-initial-state'].includes(e?.code))help.open=true;
             status.textContent=errorText(e);
             busy(false);
           }
