@@ -14,6 +14,7 @@ const assert=require('node:assert/strict');
       document.body.classList.add('r3d');
       const {forestScene}=await import('./js/eclipse/forest.js');
       const {examStop}=await import('./js/eclipse/exam.js');
+      const {campusScene,campusLayout,wings}=await import('./js/eclipse/campus.js');
       const {hallScene}=await import('./js/eclipse/first-class.js');
       window.__cineShot=()=>true;
       const {fieldStop}=await import('./js/eclipse/first-class.js');
@@ -26,7 +27,7 @@ const assert=require('node:assert/strict');
           seen.archive=tool==='cuff'?'cuff':'paper';
           if(tool==='paperLeft')hall.register='child';
         }
-        const scene=['bolt','cairn'].includes(id)?{
+        const scene=wings[id]?campusScene({x:0,y:0,L:{...campusLayout(id),house:{college:hall}}},false):['bolt','cairn'].includes(id)?{
           id,lines:[['home',id==='bolt'?'The second bolt':'First light','First page'],['graves','First light','Second page']],action:'Continue',
           choices:id==='bolt'?[['river','Ring'],['still','Hold']]:null
         }:id==='notes'?hallScene(hall,'starHall:study'):
@@ -48,6 +49,15 @@ const assert=require('node:assert/strict');
         });
         assert.ok(fits,name+width);
       };
+      for(const [id,steps] of Object.entries({wardLab:[0,0,1,1,2,2,3,3],inkRoom:[0,0,0],nightRoom:[2,1,2,2,1]})){
+        await p.evaluate(id=>play(id),id);
+        await tap(0);await shot(id);
+        await tap(...steps);await shot(id+'Done');
+        await tap(0,0);
+        assert.equal(await p.locator('#forestScene').count(),0,id);
+      }
+      console.log(width,'Aetheris practicals passed');
+      if(process.argv.includes('--campus'))continue;
       for(const id of ['cuff','paperLeft','paperRight','bolt','cairn','watch','rope','lamp','escort','notes','soundPost','wellTest','echo']){
         const snag=id==='rope'||id==='lamp';
         const dispatch=id==='cuff'||id.startsWith('paper');

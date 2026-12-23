@@ -8,6 +8,7 @@ import {hillPace,crag,climbStep,onApron,rockHit} from './eclipse/ridge.js';
 import {stepMaw} from './maw.js';
 import {inStream} from './eclipse/ford.js';
 import {nearbyVisits,visitNotes,visit} from './eclipse/evenings.js';
+import {campusScene} from './eclipse/campus.js';
 import {counterfoil,hallScene} from './eclipse/first-class.js';
 import {entranceGrade} from './eclipse/exam.js';
 import {settle} from './eclipse/settlement.js';
@@ -2976,6 +2977,22 @@ function use(a0) {
     f.line=a.story===9&&f.household.desk?2:1;
     f.step++;showForest();return;
   }
+  const campus=ROOM.chapter&&ROOM.view().L.campus;
+  if(campus&&(a.resident||a.act?.course)){
+    if(keeperOpen||(a.resident?!ROOM.household().some(b=>b.resident===a.resident):ROOM.action()?.act!==a.act))return;
+    const f=P.stats.lostForest,room=ROOM.view(),part=campusScene(room,a.resident);
+    const page={step:-1,line:0,age:f.age,hall:f.hall};
+    const peer=room.L.house.people[0];
+    if(a.resident)peer.facing=peer.talking=true;
+    releaseControls();keeperOpen=true;paused=true;sfx('page');
+    forestScene(page,()=>{
+      peer.facing=peer.talking=false;
+      f.hall[part.id] ||= page.result||true;
+      keeperOpen=false;releaseControls();paused=overlayOpen();resetTiming();
+      save(true);renderJournal();renderQuest();renderUsePrompt();
+    },()=>{},part,P.look.avatar);
+    return;
+  }
   if(ROOM.chapter&&(a.resident||a.job)){
     ROOM.speak(a);useMoreT=0;renderUsePrompt();renderQuest();return;
   }
@@ -3120,7 +3137,7 @@ function use(a0) {
   if (KON.inside && KON.use(a)) return;
   if (SUB.inside && SUB.use(a)) return;
   if (HOME.inside && HOME.use(a)) return;
-  if (ROOM.inside && ROOM.use(a)) {if(a.k==='Leave')renderQuest();return;}
+  if (ROOM.inside && ROOM.use(a)) {if(a.k==='Leave'||a.act?.wing){useMoreT=0;renderQuest();renderUsePrompt()}return;}
   if (a.k === 'Enter') { if (WANTED.stars) { sfx('deny'); toast('They lock the doors when they see the sirens. Lose the police first.'); return; } ROOM.enter(a.room); return; }
   if (a.k === 'Home') { if (WANTED.stars) { sfx('deny'); toast('Not with the police on you. Lose them first.'); return; } HOME.enter(a.hs, a.i); return; }
   if (a.k === 'Tour') { if (WANTED.stars) { sfx('deny'); toast('The realtor will not show a house to someone with sirens on them.'); return; } HOME.enter(a.hs, a.i); return; }
@@ -6969,7 +6986,8 @@ function useLabel(a) {
   if(a.flourMemory)return ['Flour map','Remember','book'];
   if(a.supper)return ['Supper','With Elias','stew'];
   if(a.forest&&a.k==='Touch'&&P.stats.lostForest?.supperWalk==='going')return ['Touch','Skip meal','postMark'];
-  if(a.chapterRoom)return [a.k,a.sub,'door'];
+  if(a.chapterRoom||a.act?.wing)return [a.k,a.sub,'door'];
+  if(a.act?.course)return [a.k,a.sub,'book'];
   if(a.forest||a.job||a.resident||a.story){
     const icon=a.resident?'talk':chapterIcons[a.k];
     if(icon)return [a.k,a.sub||'',icon];
@@ -8141,7 +8159,7 @@ function toggleMap(open) {
     releaseMapCanvas();
   }
   if (on) {
-    if(survey&&ROOM.inside&&ROOM.chapter==='starHall'&&P.stats.lostForest.hall){
+    if(survey&&ROOM.inside&&(ROOM.chapter==='starHall'||ROOM.view().L.campus)&&P.stats.lostForest.hall){
       openHallPlan($('#survey'),P,ROOM.view(),()=>{toggleMap(false);backToPhone()},()=>openJournal('story'));
       sfx('ui');return;
     }

@@ -3,6 +3,7 @@ import {stations, familyLines, chooseResponse, decisionHint, escapeLine} from '.
 // Station coordinates are local to chapterLayout. Zero dwell points take
 // walkers around furniture. Only story memories are serialized.
 const routes={
+  peer:[[4.28,3.6,-1.57,7,'write'],[4.28,7.3,-1.57,6,'sort']],
   breach:[[7.42,3.6,-.55,6,'brace'],[6.43,4.1,1.16,4,'brace']],
   Elias:[[6.37,5.3,-1.57,6,'ladle'],[7.2,2.23,3.14,7,'warm'],[8.68,4.92,1.57,5,'inspectVial']],
   Elena:[[4.62,6.3,-.64,5,'fold'],[4.56,7.87,-1.57,8,'fold'],[4.55,4.2,0,0],[4.1,2.55,-1.57,6,'smooth'],[4.55,4.2,0,0]],
@@ -36,6 +37,7 @@ export function populate(L,f){
       add('Elena','tea');
     }
   }
+  if(L.campus){h.college=f.hall;add(L.campus.student,'peer');return}
   if(L.chapter==='starHall'&&f.hall){h.college=f.hall;add('Sen','tutor');return}
   const duty=[10,11,12,16,17].includes(f.step);
   h.supper=L.chapter==='washHome'&&f.step===9;
@@ -206,6 +208,10 @@ function request(L){
 }
 export function houseHint(L){
   const h=L.house;
+  if(L.campus){
+    const c=L.campus;
+    return [c.name,(h.college[L.chapter]?'✓ ':'')+c.course+' at the centre table. '+c.student+' is to the west. South to the hall.'];
+  }
   if(h.college)return h.text?[h.speaker,h.text]:hallHint(h.college);
   if(h.choosing)return ['Your promise','“I’ll keep the lamp lit.”  /  “You gave me a home.”'];
   if(h.text)return [h.speaker,h.text];

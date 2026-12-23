@@ -524,7 +524,11 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
         button('Left',()=>adjust(-1));button('Lock',()=>adjust(0));button('Right',()=>adjust(1));
       }
     }else if(part.choices&&state.line===part.lines.length-1){
-      for(const [value,label] of part.choices)button(label,()=>{state.result=value;advance()});
+      for(const [value,label] of part.choices)button(label,()=>{
+        state.result=value;
+        if(part.reply){part.lines.push(part.reply(value));part.choices=null}
+        advance();
+      });
     }else if(state.step===1&&state.line===0&&state.campaign){
       button('Remember his instructions',()=>{state.bell='remember';advance()});
       button('Read the engraving',()=>{state.bell='read';advance()});

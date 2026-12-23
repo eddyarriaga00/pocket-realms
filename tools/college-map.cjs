@@ -15,6 +15,7 @@ const assert=require('node:assert/strict');
       const {openHallPlan}=await import('./js/eclipse/hall-plan.js');
       const {openSurvey}=await import('./js/eclipse/atlas.js');
       const {chapterLayout}=await import('./js/eclipse/interiors.js');
+      const {populate}=await import('./js/eclipse/household.js');
       const root=document.querySelector('#survey');
       document.querySelector('#map').classList.add('open','surveyOpen');
       window.chart=inside=>{
@@ -22,16 +23,19 @@ const assert=require('node:assert/strict');
           hall:{register:'child',notes:true,aligned:true,oath:'glass',pins:3}};
         const p={stats:{lostForest:f},x:16*(inside?7:415.4),y:16*(inside?6.8:205.5)};
         const noop=()=>{};
-        if(inside)openHallPlan(root,p,{L:chapterLayout('starHall',f),x:0,y:0},noop,noop);
+        if(inside){
+          const L=chapterLayout(inside===true?'starHall':inside,f);
+          populate(L,f);openHallPlan(root,p,{L,x:0,y:0},noop,noop);
+        }
         else openSurvey(root,p,null,()=>false,noop,noop);
       };
     });
     for(const [width,height] of [[320,568],[435,640],[594,852],[951,594]]){
       await p.setViewportSize({width,height});
-      for(const inside of [true,false]){
+      for(const inside of [true,false,'wardLab','inkRoom','nightRoom']){
         await p.evaluate(inside=>window.chart(inside),inside);
         const buttons=p.locator('.surveyField button');
-        assert.equal(await buttons.count(),inside?5:7);
+        assert.equal(await buttons.count(),inside===true?5:inside?3:7);
         for(const button of await buttons.all()){
           await button.tap();
           assert.equal(await button.getAttribute('aria-pressed'),'true');
@@ -44,7 +48,7 @@ const assert=require('node:assert/strict');
         }
         if(process.env.SHOTS)await p.screenshot({path:'/tmp/map-'+inside+width+'.jpg'});
       }
-      console.log(width,'hall and field map passed');
+      console.log(width,'hall, wings and field map passed');
     }
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

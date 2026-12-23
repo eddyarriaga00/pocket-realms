@@ -1,7 +1,7 @@
 import {hallHint,hallStation,fieldStop} from './first-class.js';
 import {RW,RH,RDOOR} from '../rooms.js';
 
-const labels=[
+const hallLabels=[
   ['shelf','Roll',65,49],['altar','Oath',180,49],['study','Desks',295,49],
   ['orrery','Brass sun',95,391],['exit','South door',265,391]
 ];
@@ -23,13 +23,25 @@ function reading(key,f){
 }
 
 export function openHallPlan(root,p,view,close,journal){
-  const f=p.stats.lostForest,h=f.hall,goal=hallStation(h);
-  const pieces=view.L.pieces.filter(([k])=>labels.some(([id])=>id===k));
+  const f=p.stats.lostForest,h=f.hall,wing=view.L.campus;
+  const done=wing&&h[view.L.chapter];
+  const goal=wing?(done?'exit':'class'):hallStation(h);
+  const labels=wing?[['peer',wing.student,93,49],['class','Bench',267,49],['exit','Hall',180,391]]:hallLabels;
+  const pieces=wing?view.L.pieces.map(([k,x,z,w,d,o])=>[o.act?.course?'class':k,x,z,w,d]):
+    view.L.pieces.filter(([k])=>labels.some(([id])=>id===k));
+  if(wing){
+    const peer=view.L.house.people[0];
+    pieces.push(['peer',peer.x,peer.z,.8,.8]);
+  }
   pieces.push(['exit',RDOOR,RH-.2,2,.4]);
   const px=p.x/16-view.x,pz=p.y/16-view.y;
   root.innerHTML='<header><div><small>AETHERIS · FIRST CLASS</small><h2>Entrance hall</h2></div><button aria-label="Close map">✕</button></header><div class="surveyField"><canvas width="720" height="900" aria-label="Entrance hall floor plan, north up"></canvas></div><aside><span>● You</span><span>◆ Next</span><span>○ Selected</span></aside><section aria-live="polite"><small></small><h3></h3><p></p></section><footer><button>Journal</button><button>Resume</button></footer>';
   root.querySelector('header button').onclick=root.querySelector('footer button:last-child').onclick=close;
   root.querySelector('footer button').onclick=journal;
+  if(wing){
+    root.querySelector('h2').textContent=wing.name;
+    root.querySelector('canvas').setAttribute('aria-label',wing.name+' floor plan, north up');
+  }
   const field=root.querySelector('.surveyField'),c=field.querySelector('canvas').getContext('2d');
   c.scale(2,2);
   const X=x=>26+x*22,Y=z=>110+z*22;
@@ -52,6 +64,16 @@ export function openHallPlan(root,p,view,close,journal){
     c.strokeStyle='#c19965';
     for(const n of [0,5])c.strokeRect(X(0)-n,Y(0)-n,22*RW+2*n,22*RH+2*n);
     c.textAlign='center';c.font='bold 12px Georgia';c.fillStyle=gold;c.fillText('N',180,95);
+    c.fillStyle=blue;
+    if(wing){
+      for(const [k,x,z,w,d] of pieces)if(k!=='peer'&&k!=='exit'&&k!=='class'){
+        c.fillStyle='#948396';c.fillRect(X(x)-w*11,Y(z)-d*11,w*22,d*22);
+      }
+    }else for(const [kind,x,z,,,o] of view.L.pieces){
+      if(kind!=='portal')continue;
+      const name={wardLab:'← Wards',inkRoom:'Ink →',nightRoom:'Dorm ↓'}[o.act.wing];
+      c.fillText((h[o.act.wing]?'✓ ':'')+name,X(x)+(x<1?22:x>13?-20:0),Y(z)+4);
+    }
     for(const [key,,u,v] of labels){
       const button=buttons.get(key);
       button.setAttribute('aria-pressed',selected===key);
@@ -77,7 +99,11 @@ export function openHallPlan(root,p,view,close,journal){
       }
     }
     circle(X(px),Y(pz),9,ink,true);circle(X(px),Y(pz),6,'#edffff',true);
-    const [title,text]=selected?reading(selected,f):hallHint(h);
+    const [title,text]=wing?({
+      peer:[wing.student,'Look for your classmate by the west benches.'],
+      class:[wing.course,done?'Completed. Practise again at the centre table.':wing.lesson],
+      exit:['Entrance hall','Cross the mat to return to Sen. Your work here is optional.']
+    })[selected||goal]:selected?reading(selected,f):hallHint(h);
     root.querySelector('section small').textContent=selected?'FIELD NOTES':'NEXT · '+labels.find(([id])=>id===goal)[1].toUpperCase();
     root.querySelector('h3').textContent=title;root.querySelector('p').textContent=text;
   }

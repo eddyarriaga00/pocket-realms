@@ -125,3 +125,14 @@ for(const order of [['washHome:wash','herbHall:brew'],['herbHall:brew','washHome
   assert.equal(counterfoil(f,order[1]),undefined);
 }
 console.log('Hall navigation, three chalk legs, both evidence orders and report branches passed');
+
+// Practicals affect field observations without signing the register or granting marks.
+{
+  const f=clone({step:21,seen:{},hall:{wardLab:true,nightRoom:true,inkRoom:true}});
+  assert.equal(hallStation(f.hall),'shelf');
+  f.hall.oath='people';
+  assert.match(fieldStop(f).lines[0][2],/Yui/);
+  f.seen.soundPost=true;
+  assert.match(fieldStop(f).lines[0][2],/Hana/);
+  assert.match(counterfoil(f,'herbHall:brew').lines[0][2],/Kei/);
+}

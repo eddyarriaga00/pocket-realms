@@ -21,7 +21,7 @@ export function turn(h,delta){
 }
 
 export function hallHint(h){
-  if(!h.register)return ['Chapter 3 · First roll','Read a register on either shelf at the north wall. Walk around the brass sun.'];
+  if(!h.register)return ['Chapter 3 · First roll','Read the roll on a north shelf. Side doors lead to classes. The dorm is southwest.'];
   if(!h.notes)return ['The missing bearing','Study at any desk. Compare your account with the other student’s sketch.'];
   if(!h.aligned)return ['Three moving rings','Inspect the orrery in the middle of the hall. Turn each ring to the bearing in your notes.'];
   if(!h.oath)return ['The first oath','Read the inscription at the centre of the north wall. Tell Sen how you’ll test the reading.'];
@@ -61,12 +61,12 @@ export function fieldStop(f){
   const h=f.hall,m=f.seen||{};
   if(!m.soundPost)return field('soundPost',418.2,196.5,'Sound','The silent post',
     'Leave the hall by the south mat. Sound the red post east of the washhouse. Listen after the first knock.',[
-      ['binding','A familiar groove','Amelia’s blue knot is still there. Beneath it, the groove your first bad cut left in Daniel’s bench. Sen says, “Strike once. Then take your hand away.”'],
+      ['binding','A familiar groove','Amelia’s blue knot is still there. Beneath it, the groove your first bad cut left in Daniel’s bench. '+(h.nightRoom?'Yui’s last lesson comes back to you. Let the extra knock go unanswered.':'Sen says, “Strike once. Then take your hand away.”')],
       ['model','Your field book',h.oath==='people'?'Six people in the lane. Seven shadows on the wall. As you count a second time, one slips down the wall and heads for the well.':'You cover the glass. The needle turns south under your sleeve. From the well comes the squeal of a wet rope.']
     ],null,'Follow the echo');
   if(!m.wellTest)return field('wellTest',415.4,205.5,'Compare','The seventh shadow',
     'Go south to the well. Test what moves when the bucket moves.',[
-      ['river','At the well','The bucket hangs motionless. Two shadows lie across the water. You take the handle.'],
+      ['river','At the well','The bucket hangs motionless. Two shadows lie across the water. '+(h.wardLab?'You grip the handle. There it is again. The tug from Hana’s end of the wire.':'You take the handle.')],
       ['river','You','The counting cord is taut. A nick in the rim catches your thumb where Leo once held the handle. What will you try?']
     ],[['slack','Let the rope go slack'],['shade','Cover the reflected sun']]);
   if(!m.echo)return field('echo',416.6,199.7,'Mark','A mark in the lane',
@@ -123,7 +123,7 @@ export function counterfoil(f,key){
   const other=linen?h.intake:h.laundry;
   const lines=[linen?
     ['knot','The clean edge','Inside the fold is Elena’s laundry tally for the night of the exam. Six bundles out. Six back. Each strip has two blue stitches.']:
-    ['study','The last column','Six children sent home. Daniel signed for every one. A seventh strip sticks to the binding. His name is on that one too, backwards.']];
+    ['study','The last column','Six children sent home. Daniel signed for every one. A seventh strip sticks to the binding. '+(h.inkRoom?'You hold it over the first slip, as Kei taught you. Daniel’s signature runs backwards.':'His name is on that one too, backwards.')]];
   if(h.record){
     lines.push(['letter','Your copy',h.record==='seal'?'The originals are safe. Even through the paper you can feel the stitches.':'You left the names out. A single blue stitch marks the place in your book.']);
   }else if(other){

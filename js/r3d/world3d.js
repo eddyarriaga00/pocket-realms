@@ -1534,7 +1534,13 @@ export async function createR3D(G) {
       lightAt(v.x+4.27,y0+1.43,v.y+5.32,'#ffb35e',2.1*pulse,4.2);
       return;
     }
+    if(L.campus){
+      lightAt(v.x+4,y0+2.3,v.y+4.8,'#a6baff',2.6,8);
+      lightAt(v.x+7,y0+2.2,v.y+5.1,L.chapter==='wardLab'?'#ffc18a':'#ffac78',3.4,6);
+      lightAt(v.x+11,y0+2.6,v.y+2,'#899bd7',1.9,8);
+    }else{
     const warm = L.dark ? '#c99aff' : '#fff6ee'; lightAt(v.x + 3.5, y0 + 2.3, v.y + 3.5, warm, L.dark ? 2.4 : 3.0, 9); lightAt(v.x + 10.5, y0 + 2.3, v.y + 3.5, L.dark ? '#5fe0c8' : '#f2f8ff', L.dark ? 2.4 : 3.0, 9); lightAt(v.x + 7, y0 + 2.3, v.y + 7.5, warm, 2.6, 9);
+    }
     if (F.tick && (F.tvT = (F.tvT || 0) + dt) > 0.25) { F.tvT = 0; F.tick(t); } // the TVs play
     for (const [x, y, z, c] of F.glows.slice(0, 2)) lightAt(v.x + x, y0 + y, v.y + z, c, 1.8, 5);
     for (const m of F.spin) {
@@ -2954,7 +2960,7 @@ export async function createR3D(G) {
   api.chapterShot = (f,image,title,index) =>
     chapterShot(f,image,title,index,G.P.x/TS,G.P.y/TS,sceneCast(f));
   const walkingWith={8:[daniel,elena],10:[amelia],12:[leo],16:[amelia]};
-  const houseCast={Sen:sen,Elias:elias,Elena:elena,Daniel:daniel,Lily:lily,Leo:leo,Amelia:amelia};
+  const houseCast={Hana:relation('Hana',2,.98),Kei:relation('Kei',3),Yui:relation('Yui',5,.96),Sen:sen,Elias:elias,Elena:elena,Daniel:daniel,Lily:lily,Leo:leo,Amelia:amelia};
   // Elias meets the child on the west shoulder of the road. He turns
   // back at the red post and never walks through the post or the player.
   /* The red post in the childhood chapters: a plain post with one notch for every year so far, and the cutting of the seventh. */

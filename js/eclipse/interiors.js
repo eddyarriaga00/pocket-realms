@@ -1,3 +1,4 @@
+import {wings,campusLayout} from './campus.js';
 // The chapter owns the exterior door. ROOM owns movement and saves the
 // exact return point, so the pocket coordinates never enter a save.
 const doors=[
@@ -19,6 +20,7 @@ export function chapterDoor(p,t,ward){
 
 // Each footprint drives the renderer, collision, minimap and reach test.
 export function chapterLayout(key,f){
+  if(Object.hasOwn(wings,key))return campusLayout(key);
   const pieces=[];
   const put=(id,x,z,w,d,k,sub,text)=>pieces.push([id,x,z,w,d,{
     act:text?{k,sub,do:'find',find:key+':'+id,text}:{k,sub,do:'sit'}
@@ -62,6 +64,9 @@ export function chapterLayout(key,f){
       }
     }
     if(!clinic)put('orrery',7,5.35,1.98,1.98,'Inspect','Orrery','A thin ring of silver slips across the sun. For an instant its shadow has a white edge.');
+  }
+  if(school&&f.hall)for(const [wing,c] of Object.entries(wings)){
+    pieces.push(['portal',...c.gate,{act:{k:'Enter',sub:c.name,do:'wing',wing}}]);
   }
   return {name,pieces,people:[],alone:cottage&&f.step>=4,acc:color,wall:school?'#49506b':clinic?'#a5b8a9':cottage?'#6f5a47':'#b79a74',floor:school?'marble':clinic?'tile':'wood',chapter:key};
 }

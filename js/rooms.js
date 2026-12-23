@@ -207,13 +207,23 @@ export function initRooms(api) {
     }
     sfx('door'); recentre && recentre(); const v = R().visits; v[key] = (v[key] || 0) + 1; if(!cur.chapter)toast(`🚪 ${nameOf(b, key)} · ${cur.sub}`, 1800);
   }
-  function leave() { if (!inside) return; close(); dancing = false; inside = false; P.x = out.x; P.y = out.y; P.angle = Math.PI / 2; P.face = 'down'; P.swim = false; sfx('door'); recentre && recentre(); save(); }
+  function leave() {
+    if (!inside) return;
+    if(cur.campus){
+      const [x,z]=cur.campus.back;
+      enter({kind:'starHall',o:b});
+      if(key==='starHall'){
+        const s=px(x,z);P.x=s.x;P.y=s.y;recentre?.();
+      }
+      return;
+    }
+    close(); dancing = false; inside = false; P.x = out.x; P.y = out.y; P.angle = Math.PI / 2; P.face = 'down'; P.swim = false; sfx('door'); recentre && recentre(); save(); }
   const rectD = (lx, ly, [x0, y0, x1, y1]) => Math.hypot(Math.max(x0 - lx, 0, lx - x1), Math.max(y0 - ly, 0, ly - y1));
   // Story errands still need the nearest fixture after its inspection is complete.
   function nearbyFixture() {
     if (!inside) return null; const [lx, ly] = Lc(P.x, P.y);
     if(cur.house?.escape||cur.house?.choosing)return null;
-    if (ly > RH - 1.1 && Math.abs(lx - RDOOR) < 1.2) return { k: 'Leave', sub: cur.chapter?'Outside':'Back to the street', room: 1 };
+    if (ly > RH - 1.1 && Math.abs(lx - RDOOR) < 1.2) return { k: 'Leave', sub: cur.campus?'Entrance hall':cur.chapter?'Outside':'Back to the street', room: 1 };
     let best = null, bd = 0.9; for (const p of cur.pieces) { if (!p[5].act) continue; const r = rectOf(p), d = rectD(lx, ly, p[5].wall ? [r[0], 0, r[2], 0.9] : r); if (d < bd) { bd = d; best = p[5].act; } }
     if (best) return { k: best.k, sub: best.sub, act: best };
     return null;
@@ -228,6 +238,10 @@ export function initRooms(api) {
   }
   function use(a) {
     if (!inside || !a) return false; if (a.k === 'Leave' && a.room) { leave(); return true; } const act = a.act; if (!act) return false; const d = act.do, st = R();
+    if(d==='wing'){
+      if(cur.chapter==='starHall'&&action()?.act===act)enter({kind:act.wing,o:b});
+      return true;
+    }
     if (d.startsWith('legacy:')) { legacy(d.slice(7), b); return true; }
     if (d.startsWith('line:')) { toast(d.slice(5), 2600); sfx('ui'); return true; }
     if (d.startsWith('menu:')) { openMenu(d.slice(5)); return true; }

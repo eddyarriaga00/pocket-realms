@@ -1,6 +1,7 @@
 // Hands-on inserts between two live camera shots. No clock, no additional
 // campaign cursor. Reopening an unfinished page restores its first shot.
 export const actions = {
+  wardLab:'Turn the elbows',inkRoom:'Lift the copy',nightRoom:'Take watch',
   bolt:'Catch the bolt',cairn:'Set the stones',
   watch:'Find the knocks', snag:'Steady the branch', escort:'Answer the child',
   notes:'Compare the sketches', soundPost:'Sound the post', wellTest:'Work the winch',
@@ -52,7 +53,77 @@ export function fieldwork(dialog,part,button,finish){
     panel.onpointermove=e=>{if(panel.hasPointerCapture(e.pointerId))fn(point(e))};
   };
   const miss=text=>{sound('deny');tell(text)};
-  if(id==='watch'){
+  if(id==='wardLab'){
+    // Each elbow has one open end pointing right and one pointing up at zero.
+    const turns=[0,2,1,3],target=[2,0,3,1];
+    const draw=()=>{
+      const gap=turns.findIndex((n,i)=>n!==target[i]);
+      const color=i=>gap<0||i<=gap?'#ffdb83':'#986f5c';
+      paint(`<rect width="340" height="210" fill="#131724"/>
+        <path d="M0 63H62M100 101V109M138 147H202M240 109V101M278 63H340" stroke="#d5a678" stroke-width="6"/>
+        ${turns.map((n,i)=>{
+          const x=i<2?100:240,y=i===1||i===2?147:63;
+          return `<g transform="translate(${x} ${y})"><circle r="38" fill="#382b36" stroke="#bf956a"/>
+          <path transform="rotate(${90*n})" d="M38 0H0V-38" stroke="${color(i)}" stroke-width="7" fill="none"/>
+          <circle r="7" fill="#fff2bc"/>
+          <text x="${i<2?-56:56}" y="-15" text-anchor="middle" fill="#fff2bc" font-size="19">${i+1}</text></g>`;
+        }).join('')}`);
+      if(gap<0)complete('The ward holds. A tug comes through the copper.','Feel the pull');
+      else tell('Join each elbow to the two fixed wires. Tap a dial to turn it clockwise.');
+    };
+    const turn=i=>{turns[i]=(turns[i]+1)%4;sound('cord');draw()};
+    panel.onpointerdown=e=>{
+      const p=point(e);
+      turns.forEach((_,i)=>{if(Math.hypot(p.x-(i<2?100:240),p.y-(i===1||i===2?147:63))<39)turn(i)});
+    };
+    ['1','2','3','4'].forEach((label,i)=>button(label,()=>turn(i)));
+    draw();
+  }else if(id==='inkRoom'){
+    let dx=45;
+    const draw=()=>{
+      const copy=(offset,color,hook)=>`<g transform="translate(${offset} 0)" fill="none" stroke="${color}" stroke-width="4">
+        <path d="M55 42h26m-13-13v26 M235 165h26m-13-13v26"/>
+        <path stroke-width="7" d="M105 81l91 -6M128 54q-2 63 -33 82M171 47l1 99l${hook} -16M123 106l85 -6"/></g>`;
+      paint(`<rect width="340" height="210" fill="#241622"/><rect x="22" y="12" width="296" height="186" fill="#d6bc94"/>
+        ${copy(0,'#3d2531',-21)}<rect x="${22+dx}" y="12" width="296" height="186" fill="#fff2ce" opacity=".38"/>${copy(dx,'#a33a37',21)}`);
+      if(!dx)complete('The crosses meet. Only the red hook points the wrong way.','Show Kei');
+      else tell('Slide the red copy over the black ink. Match both crosses.');
+    };
+    const move=n=>{dx=Math.max(-45,Math.min(45,n));sound('page');draw()};
+    let start;
+    panel.onpointerdown=e=>{panel.setPointerCapture(e.pointerId);start=point(e).x-dx};
+    panel.onpointermove=e=>{if(panel.hasPointerCapture(e.pointerId)){
+      const n=Math.round((point(e).x-start)/15)*15;if(n!==dx)move(n);
+    }};
+    button('Slide left',()=>move(dx-15));button('Slide right',()=>move(dx+15));draw();
+  }else if(id==='nightRoom'){
+    const notes=[0,1,1,0],tones=['cord','answerCord'];
+    let n=0;
+    const draw=()=>paint(`<rect width="340" height="210" fill="#181421"/>
+      ${[0,1].map(i=>`<g transform="translate(${97+146*i} 99)">
+      <ellipse cy="36" rx="61" ry="15" fill="#090811"/>
+      <path d="M-53 -10Q-42 41 0 41T53 -10Z" fill="${i?'#bfb9cf':'#b2623b'}"/>
+      <ellipse cy="-10" rx="53" ry="19" fill="#372439" stroke="#efcd95" stroke-width="3"/></g>`).join('')}
+      ${notes.map((v,i)=>`<text x="${50+i*80}" y="182" text-anchor="middle" font-size="17" fill="${i<n?'#8ef1d7':'#ffd29a'}">${v?'Silver':'Copper'}</text>`).join('')}`);
+    function play(i=0){
+      if(!panel.isConnected||panel.classList.contains('solved'))return;
+      sound(tones[notes[i]]||'deny');
+      tell(i===4?'A fifth knock below. Repeat only the four notes above.':(i+1)+' · '+(notes[i]?'Silver':'Copper'));
+      if(i<4)setTimeout(()=>play(i+1),470);
+      else for(const b of foot.children)b.disabled=false;
+    }
+    function strike(i){
+      if(foot.firstChild.disabled)return;
+      if(i!==notes[n]){n=0;draw();miss('A bed creaks. Start quietly from the first cup.');return}
+      sound(tones[i]);n++;draw();
+      if(n===4)complete('A knock from below. Keep both hands still.','Let it pass');
+    }
+    panel.onpointerdown=e=>{const p=point(e);if(p.y>61&&p.y<145)strike(Number(p.x>170))};
+    button('Listen',()=>{n=0;draw();for(const b of foot.children)b.disabled=true;play()});
+    button('Copper',()=>strike(0));button('Silver',()=>strike(1));
+    draw();tell('Tap the cups in the written order, or listen to the watch signal.');
+  }else if(id==='watch'){
+
     const sites=[58,168,281];
     paint(`<path d="M19 178V122H94V178M19 129H94M259 178V100H304V178" stroke="url(#bark)" stroke-width="11" fill="none"/>
       <path d="M271 132V114Q281 97 291 114V132Z" fill="#d99544"/>

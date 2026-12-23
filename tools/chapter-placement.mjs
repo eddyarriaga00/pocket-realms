@@ -61,7 +61,7 @@ for(const town of [false,true]){
   assert.deepEqual([...missing],[]);
 }
 const distance=(x,z,[,u,v,w,d])=>Math.hypot(Math.max(0,Math.abs(x-u)-w/2),Math.max(0,Math.abs(z-v)-d/2));
-for(const [key,step] of [['keeperHome',1],['keeperHome',8],['washHome',9],['washHome',16],['herbHall',11],['starHall',21]]){
+for(const [key,step] of [['keeperHome',1],['keeperHome',8],['washHome',9],['washHome',16],['herbHall',11],['starHall',21],['wardLab',21],['inkRoom',21],['nightRoom',21]]){
   const f={step,dawn:{visits:{mend:true,class:true}},seen:{},hall:{},seasons:true};
   const room=chapterLayout(key,f),pieces=room.pieces;
   populate(room,f);

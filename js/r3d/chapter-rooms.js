@@ -299,6 +299,21 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
   }
   for(const [id,x,z,w,d] of L.pieces){
     shadow(x,z,w*1.55,d*1.58);
+    if(id==='portal'){
+      const side=w<d,light=x>7?0xf5b799:side?0x96e2fa:0xd5adff;
+      if(side){
+        box(x,1.26,z,.18,2.52,d,0x100f1a);
+        for(const s of [-1,1]){
+          box(x,1.32,z+s*.62,.31,2.64,.12,edge);
+          box(x,1.35,z+s*.49,.21,2.3,.024,light);
+        }
+        box(x,2.59,z,.38,.16,1.6,brass);
+        box(x,1.53,z,.24,.31,.31,light);
+      }else for(let j=0;j<4;j++)box(x,.042+j*.046,z+.12-j*.14,w,.08,.145,edge);
+      box(x,.16,z,w,.035,d,light);
+      glows.push([x,side?1.55:.33,z,'#c8aeff']);
+      continue;
+    }
     if(id==='settle'){
       bench(x,z,w,d,.435);
       const spring=batch([[0,0,0,.217,.041,.068,brass],[-.073,.037,0,.052,.071,.057,edge],
@@ -543,7 +558,27 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
       const h=id==='altar'?1.04:.82;
       bench(x,z,w,d,h);
       candle(x-w*.35,h,z-d*.24);
-      if(id==='brew'){
+      if(L.campus&&x===7&&id==='brew'){
+        box(x,h+.04,z,1.74,.08,1.14,edge);
+        for(const s of [-1,1])for(const t of [-1,1]){
+          const u=x+s*.49,v=z+t*.27;
+          rod(u,h+.12,v,.22,.08,bronze);
+          rod(u,h+.17,v,.185,.03,edge);
+          glow(u,h+.19,v,.28,.02,.032,brass);
+          glow(u,h+.19,v+t*.075,.032,.02,.15,brass);
+        }
+        for(const s of [-1,1])glow(x+s*.49,h+.09,z,.025,.02,.54,brass);
+        glow(x,h+.09,z+.27,.98,.02,.025,brass);
+      }else if(L.campus&&id==='supper'){
+        for(const s of [-1,1]){
+          const u=x+s*.41,c=s<0?bronze:0xc8c1cd;
+          rod(u,h+.15,z,.19,.3,c);rod(u,h+.29,z,.218,.058,c);
+          rod(u,h+.32,z,.181,.015,edge);
+          rod(u,h+.022,z,.21,.037,brass);
+        }
+        box(x,h+.045,z+.41,.86,.08,.069,oak);
+        rod(x-.44,h+.083,z+.41,.105,.147,honey);
+      }else if(id==='brew'){
         if(cottage&&L.house?.people.some(a=>a.name==='Elias')&&!L.house.alarm){
           // The corked sample lives at the near corner. Lift the whole
           // assembly by its neck and return it before the route advances.

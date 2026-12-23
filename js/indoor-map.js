@@ -38,6 +38,11 @@ export function drawInterior(ctx,size,player,tile,view,home,storage,playerMark){
   ctx.lineTo(door+1,height+.65);
   ctx.lineTo(door,height+1.7);
   ctx.fill();
+  for(const [kind,x,z,w,d,o] of view.L?.pieces||[]){
+    if(kind!=='portal'&&!o?.act?.course)continue;
+    ctx.fillStyle=kind==='portal'?'#b6e9ff':'#ffda85';
+    ctx.fillRect(x-w/2-.16,z-d/2-.16,w+.32,d+.32);
+  }
   const hall=player.stats?.lostForest?.hall;
   if(view.L?.chapter==='starHall'&&hall){
     const goal=hallStation(hall);
