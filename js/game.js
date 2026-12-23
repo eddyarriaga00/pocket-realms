@@ -6648,6 +6648,11 @@ function meetButton(id) {
 const J_PAGES = {
   story() {
     if(onForestPath())return weatherNote()+forestJournal();
+    if(exploringEclipse()){
+      const f=P.stats.lostForest, goal=objective(f);
+      const place=f.storyPlace?.label||'the Lost Forest cottage';
+      return weatherNote()+'<article class="jnow"><small>Eclipse · '+jesc(ageLabel(f))+'</small><h3>'+jesc(goal.title)+'</h3><p class="jq">'+jesc(goal.hint)+'</p><p>When you’re ready, return to '+jesc(place)+' and choose Resume story.</p></article>'+memories(f)+keeperNotes(f);
+    }
     const now = storyNow(), done = STORY.filter(q => nq().done[q.id]);
     let h = weatherNote();
     if (now) { const g = giverOf(now), on = nq().on[now.id], p = on ? nqProg(now) : 0, ok = on && p >= now.n;
@@ -7034,7 +7039,7 @@ function hud(dt) {
     const inside = indoor||home ? 0.12 : 1; ambience(Math.min(1, wet / 9 + (clock.intensity || 0) * .48) * inside, (FLOOR === 2 ? 0.25 : 0.24 + (clock.wind || 1)*.14 + (clock.blizzard ? 0.55 : 0) + (clock.night ? 0.1 : 0)) * inside,fire); }
   const remaining=sunset(clock.lightSeason)-clock.t, toNight=remaining*dayLength();
   const zone = warded() && !RMPG.on ? '<strong style="color:#6bffca">◆ SAFE</strong>' : 'F' + FLOOR;
-  $('#clock').innerHTML = onForestPath()?(childActive()&&childBeat()?.asElias?'':(inWard(P.stats.lostForest)?'Aozora':'Lost Forest')+' · ')+(childActive()?(childBeat()?.asElias?'Elias · Seven years earlier'+(childBeat().chapterDay?' · Day '+childBeat().chapterDay:''):'Age '+(childBeat()?.age||7)):'Age '+P.stats.lostForest.age):remaining>0&&remaining<.14 ? `<b class="warn">☾ Night in ${Math.ceil(toNight)}s</b><span>${zone}</span>` : `<b>${gameTime()}</b><span>${clock.night ? '☾' : '☀'} Day ${clock.day}</span><span>${zone}</span>`;
+  $('#clock').innerHTML = exploringEclipse()?ageLabel(P.stats.lostForest)+' · Day '+clock.day:onForestPath()?(childActive()&&childBeat()?.asElias?'':(inWard(P.stats.lostForest)?'Aozora':'Lost Forest')+' · ')+(childActive()?(childBeat()?.asElias?'Elias · Seven years earlier'+(childBeat().chapterDay?' · Day '+childBeat().chapterDay:''):'Age '+(childBeat()?.age||7)):'Age '+P.stats.lostForest.age):remaining>0&&remaining<.14 ? `<b class="warn">☾ Night in ${Math.ceil(toNight)}s</b><span>${zone}</span>` : `<b>${gameTime()}</b><span>${clock.night ? '☾' : '☀'} Day ${clock.day}</span><span>${zone}</span>`;
   $('#lvl').textContent = P.lvl; $('#pname').textContent = P.name || 'You'; $('#pcash').textContent = cash(P.inv.coin || 0);
   { const pm = (name, who, col, hp, star) => `<div class="pm ${star ? 'in' : ''}" data-who="${who}" style="--c:${col}"><b>${star ? '★ ' : ''}${name}</b><div><i style="width:${(hp * 100).toFixed(0)}%;background:${hp > 0.5 ? '#5fe0c8' : hp > 0.25 ? '#8fd3ff' : '#ff6a8a'}"></i></div></div>`;
     const rows = [...[...peerParty].map(id => net.peers.get(id)).filter(Boolean).map(p => pm(p.name || 'Wanderer', p.id, '#3ddc84', p.maxHp ? p.hp / p.maxHp : 1, true)),
@@ -8640,7 +8645,8 @@ function keepToForest(){
     f.away=true;trailOwner=null;CH.live=false;dropHunter();lanternDark(0);
     document.body.classList.remove('forestPath','beforeSword','quietHud','meadowHunt','griefDawn');
     enemies=enemies.filter(e=>!e.forestShade);qtCache=null;qtT=0;
-    toast('Story paused · Return to '+f.storyPlace.label+' to continue.');
+    if(meadow)toast('The chirping fades behind you. Your jar is still in your pocket.');
+    else toast('Your journal remembers where you left off.');
     renderQuest();renderUsePrompt();save(true);return;
   }
   // Recover old saves and scripted relocations without stranding a rider in the river.
