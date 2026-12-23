@@ -4698,6 +4698,26 @@ export async function createR3D(G) {
         if (s.y != null) tgt.y += (((G.studio || s.gnd) && s.at ? gy(s.at.x * TS, s.at.y * TS) : gy(P.x, P.y)) + s.y * PS - tgt.y) * e;
         if (s.dist != null) dist += (s.dist - dist) * e; if (s.pitch != null) pitch += (s.pitch - pitch) * e;
         if (s.yaw != null) { if (s.orbit) storyYaw += s.orbit * dt; const want = s.orbit ? storyYaw : s.yaw + (s.seek ? storyOff : 0); yaw += Math.atan2(Math.sin(want - yaw), Math.cos(want - yaw)) * e; } } }
+    // The cottage faces south. Keep the lens on the path side of the
+    // doorstep so the wall occlusion test never cuts away the whole house.
+    if(clearing.visible && !show && !ind && !storyCamera && !G.cine && !G.cut && !G.studio && !P.pk){
+      const dx=Math.abs(px-440.5);
+      const edge=Math.max(dx-2.65,pz-203.55,201-pz);
+      if(edge<1.2 && pz>=200.9){
+        // Narrow the orbit on approach. Constrain the input yaw too so the
+        // stick stays camera-relative and a flick cannot spring back on exit.
+        const free=T.MathUtils.smoothstep(edge,0,1.2);
+        const angle=Math.atan2(Math.sin(cam.yaw),Math.cos(cam.yaw));
+        const limit=Math.PI*free;
+        yaw=cam.yaw=clamp(angle,-limit,limit);
+        if(!free || Math.abs(angle)>limit){
+          cam.pY=cam.spin=cam.vY=cam.follow=0;
+          cam.yawTo=null;
+        }
+        pitch+=(clamp(pitch,.16,.30)-pitch)*(1-free);
+        dist+=(clamp(dist,8.6,10)-dist)*(1-free);
+      }
+    }
     if (api.dbgCam) { const d = api.dbgCam, pc = chars.get(P); yaw = pc ? pc.yaw + d.yaw : d.yaw; dist = d.dist; pitch = d.pitch; tgt.y = gy(P.x, P.y) + (d.y || 1.1) * PS; } // a fixed test camera, for screenshots
     { const g = G.P.riding && !G.P.mount ? G.P.gallopK || 0 : 0, f0 = camera.userData.fov0 || (camera.userData.fov0 = camera.fov); camera.userData.gk = (camera.userData.gk || 0) + (g - (camera.userData.gk || 0)) * Math.min(1, 1 / 60 * 4); const want = f0 + camera.userData.gk * 7; if (Math.abs(camera.fov - want) > .05) { camera.fov = want; camera.updateProjectionMatrix(); } } /* the world opens out a little at a gallop */
     camera.position.set(tgt.x + Math.sin(yaw) * Math.cos(pitch) * dist + sh[0] * 0.03, tgt.y + Math.sin(pitch) * dist + sh[1] * 0.03, tgt.z + Math.cos(yaw) * Math.cos(pitch) * dist);
