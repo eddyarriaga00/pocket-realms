@@ -1001,7 +1001,7 @@ body:has(:is(#betweenBells,#keeperBook[data-visitor])[open]) :is(#hud,#ui){visib
 
 /* The opening artwork and its tap surface share the viewport. The menu
    column stays narrow once the player enters it. */
-body.r3d #start.eclipse.gated.on[data-page=landing] {
+body.r3d #start.eclipse.on[data-page=landing] {
   inset: 0;
   width: 100%;
   height: 100dvh;
@@ -1019,3 +1019,14 @@ body.r3d #start.eclipse.gated.on[data-page=landing] {
   font-size: clamp(18px, 7cqi, 48px) !important;
 }
 #start.eclipse.gated > #titleGate { position: absolute; }
+
+/* Paint the installed window's exposed canvas in the landing artwork's edge colour. */
+html:has(#start.eclipse.on[data-page=landing]),
+body:has(#start.eclipse.on[data-page=landing]) { background-color: #080f15; }
+#start.eclipse.on[data-page=landing] #landing {
+  min-height: 0;
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+}
+@media (min-width:600px) and (min-height:540px) and (pointer:coarse) {
+  #start.eclipse.on[data-page=landing] #landing > header { zoom: 1; }
+}
