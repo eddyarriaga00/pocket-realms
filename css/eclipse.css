@@ -1064,7 +1064,7 @@ body:has(#start.eclipse.on[data-page=landing]) { background-color: #080f15; }
 }
 
 /* Exploration shares the story controls. Context actions still appear in reach. */
-body.eclipseRoam #hud :is(#party,#heroes,#who,#hotbar,#inv,#zoomPill,#bBeast,#bMed,#bStorm,#bRide,#bSeal,.art,#bPhone .dot,.pframe:not(.mid):not(.low)),
+body.eclipseRoam #hud :is(#party,#heroes,#who,#hotbar,#inv,#zoomPill,#bBeast,#bMed,#bStorm:not(.ready),#bRide,#bSeal,.art.locked,#bPhone .dot,.pframe:not(.mid):not(.low)),
 body.eclipseRoam #quest:empty{display:none!important}
 body.eclipseRoam #clock{background:transparent;color:var(--bone);font:500 12px var(--caps);letter-spacing:.09em}
 @media (orientation:landscape) and (pointer:coarse){

@@ -1096,7 +1096,7 @@ function gainXP(n) {
   while (P.xp >= needXP(P.lvl)) {
     P.xp -= needXP(P.lvl); P.lvl++; P.maxHp += 6; P.hp = P.maxHp; setTimeout(() => earnGlass(80), 1200);
     const art = Object.values(ARTS).find(a => a.lvl === P.lvl && artOpen(a));
-    sfx('level'); buzz([30, 50, 60]); banner('LEVEL UP', 'LEVEL ' + P.lvl, art ? `New skill: ${art.name}${art.key > 3 ? ' · set it in Phone → Skills' : ' [' + art.key + ']'}` : '+6 max HP · +1 attribute point (Phone → Profile)', 'level', 2800);
+    sfx('level'); buzz([30, 50, 60]); banner('LEVEL UP', 'LEVEL ' + P.lvl, art ? `New skill: ${art.name}${exploringEclipse() ? ' · Pause → Skills' : art.key > 3 ? ' · set it in Phone → Skills' : ' [' + art.key + ']'}` : exploringEclipse()?'+6 max HP · Spend your point in Character':'+6 max HP · +1 attribute point (Phone → Profile)', 'level', 2800);
     burst(P.x, P.y - 8, '#92f9e7', 24, 70, 0.9, -10); rings.push({ x: P.x, y: P.y, life: 0.6, max: 0.6, r: 30, col: '#92f9e7' });
     chat('', `${P.name} reached level ${P.lvl}.` + (art ? ` Unlocked ${art.name}.` : ''), 'sys'); SOC.event('level', P.lvl);
   }
@@ -3327,6 +3327,7 @@ function craft(id,count=1) {
   if (id.startsWith('hone')) { P.stats.hone = +id[4]; toast(`Edge honed: +${P.stats.hone} sword damage.`); burst(P.x, P.y - 12, '#e8f3ff', 16, 60, 0.6, -20); flash = 0.2; }
   if (id === 'blade4') { P.blade = 4; toast('Stormglass Blade: the storm answers you now.'); flash = 0.4; sfx('storm'); }
   if (P.stats.recipe === id) { delete P.stats.recipe; toast(r.name + ' · plan complete'); }
+  gainXP(4*qty);
   sfx('craft');
   renderInv(); renderBag(); checkQuest(); checkFeats(); save();
 }
@@ -5603,10 +5604,10 @@ const MENU = {
     if (!list.find(r => r.id === craftSel)) craftSel = list[0] ? list[0].id : null;
     const LAB = { ready: 'Ready', short: 'Need more', locked: 'Locked', done: 'Owned' };
     const tiles = list.map(r => `<button class="ctile ${st(r)} ${r.id === craftSel ? 'on' : ''}" data-rsel="${r.id}">${img(RECIPE_ICON[r.id])}<span>${r.name}</span><i></i></button>`).join('');
-    let det = '<div class="empty-note">Nothing here yet. Gather more and check back.</div>';
+    let det = '<div class="empty-note">No recipes ready. <button class="btn" data-filter="all">See all recipes</button></div>';
     const r = list.find(x => x.id === craftSel);
     if (r) { const s2 = st(r), many = !r.once, max = many ? Math.min(...Object.entries(r.cost).map(([k, v]) => Math.floor((P.inv[k] || 0) / v))) : 1;
-      const mats = Object.entries(r.cost).map(([k, v]) => `<button data-part="${k}" class="mat ${(P.inv[k] || 0) >= v ? '' : 'short'}">${img(k)}<span>${ITEM_NAMES[k]}</span><b>${P.inv[k] || 0}<em> / ${v}</em></b></button>`).join('');
+      const mats = Object.entries(r.cost).map(([k, v]) => `<button data-part="${k}" class="mat ${(P.inv[k] || 0) >= v ? '' : 'short'}">${img(k)}<span>${ITEM_NAMES[k]}</span><b>${(P.inv[k]||0)<v?'Need '+(v-(P.inv[k]||0)):(P.inv[k]||0)+' / '+v}</b></button>`).join('');
       det = `<div class="cdet ${s2}"><div class="chero">${img(RECIPE_ICON[r.id])}</div><small class="ckind">${RECIPE_KIND[r.id] ? 'Field kit' : 'Gear'} · ${LAB[s2]}</small><h3>${r.name}</h3><p>${r.note}</p>
         ${kitIds.includes(r.id)?`<button class="kitLink" data-openkit="1">Backpack · ${packed(r.id)} stored <b>${packed(r.id)?r.id==='bandage'?'Use later':'Place later':'View'} ›</b></button>`:''}
         <div class="sec">Materials ${s2==='done'?'':`<button data-plan="${r.id}" aria-pressed="${P.stats.recipe===r.id}">${P.stats.recipe===r.id?'Unpin':'Pin to tasks'}</button>`}</div><div class="mats">${mats}</div>
@@ -7837,12 +7838,12 @@ function openPause() {
   if (overlayOpen()) return;
   pauseForMenu(); const q = $('#quest'), t = currentObjectiveTitle(), h = q.querySelector('small')?.textContent || '';
   const d = document.createElement('div'); d.id = 'ecPause'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', 'Paused');
-  const rows = [['resume', 'Resume'], ['journal', 'Journal'], ['map', 'Map'], ['pack', 'Pack'], cottageRevisit() ? ['home', 'The cottage'] : null, tires() ? ['beast', 'Bestiary'] : null, tires() ? ['med', 'Meditate'] : null, ['self', 'Character'], ['set', 'Settings']].filter(Boolean);
+  const rows = [['resume', 'Resume'], ['journal', 'Journal'], ['map', 'Map'], ['pack', 'Pack'], !childActive()?['craft','Craft']:null, exploringEclipse()?['arts','Skills']:null, cottageRevisit() ? ['home', 'The cottage'] : null, tires() ? ['beast', 'Bestiary'] : null, tires() ? ['med', 'Meditate'] : null, ['self', 'Character'], ['set', 'Settings']].filter(Boolean);
   d.innerHTML = `<div class="epIn"><small>${esc($('#clock').textContent || '')}</small><h2>Paused</h2><i class="epRule"></i>${t ? `<p class="epObj"><b>${esc(t)}</b><span>${esc(h)}</span></p>` : ''}<nav>${rows.map(([k, n]) => `<button data-p="${k}">${n}</button>`).join('')}</nav></div>`;
   d.addEventListener('click', e => { const k = e.target.closest('[data-p]')?.dataset.p; if (!k) { if (e.target === d) closePause(); return; }
     sfx('ui'); closePause();
-    phoneBack = ['journal','map','pack','self','set'].includes(k);
-    if (k === 'home') visitCottage(); else if (k === 'journal') openJournal('story'); else if (k === 'map') toggleMap(true); else if (k === 'pack') { toggleBag(true); setTab('items'); } else if (k === 'beast') openBestiary(); else if (k === 'med') meditate(); else if (k === 'self') { toggleBag(true); setTab('status'); } else if (k === 'set') { toggleBag(true); setTab('system'); } });
+    phoneBack = ['journal','map','pack','craft','arts','self','set'].includes(k);
+    if (k === 'home') visitCottage(); else if (k === 'journal') openJournal('story'); else if (k === 'map') toggleMap(true); else if(k==='craft'||k==='arts'){if(k==='craft')craftFilter=RECIPES.some(canCraft)?'ready':'all';toggleBag(true);setTab(k);} else if (k === 'pack') { toggleBag(true); setTab('items'); } else if (k === 'beast') openBestiary(); else if (k === 'med') meditate(); else if (k === 'self') { toggleBag(true); setTab('status'); } else if (k === 'set') { toggleBag(true); setTab('system'); } });
   document.body.appendChild(d); paused = true; document.body.classList.add('menu-open'); sfx('open');
 }
 function openPhone() {
