@@ -1053,3 +1053,12 @@ body:has(#start.eclipse.on[data-page=landing]) { background-color: #080f15; }
   visibility:hidden;
   pointer-events:none;
 }
+
+/* Keep childhood interactions within thumb reach above the attack button. */
+@media (orientation: landscape) and (pointer: coarse) {
+  body.r3d.forestPath.quietHud #btns #bUse {
+    --x: 10px;
+    --y: 86px;
+    max-width: min(168px, 30vw);
+  }
+}
