@@ -998,3 +998,24 @@ body:has(:is(#betweenBells,#keeperBook[data-visitor])[open]) :is(#hud,#ui){visib
 #betweenBells::backdrop,#keeperBook[data-visitor="quill"]::backdrop {
   background:linear-gradient(transparent 28%,#080913ba);
 }
+
+/* The opening artwork and its tap surface share the viewport. The menu
+   column stays narrow once the player enters it. */
+body.r3d #start.eclipse.gated.on[data-page=landing] {
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+}
+#start.eclipse.gated #landing {
+  max-width: none;
+  height: 100%;
+  padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right));
+}
+#start.eclipse.gated #landing header {
+  transform: translateY(20dvh);
+  padding-inline: 0;
+}
+#start.eclipse.gated #landing header h1 {
+  font-size: clamp(18px, 7cqi, 48px) !important;
+}
+#start.eclipse.gated > #titleGate { position: absolute; }
