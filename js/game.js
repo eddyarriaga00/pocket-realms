@@ -2808,6 +2808,11 @@ function rockTick(dt){
   }
 }
 function useAction() {
+  const chapter=P.stats.lostForest;
+  if(!useSkip&&chapter?.campaign&&chapter.away&&FLOOR===1&&!G3.indoor&&!P.car&&!P.riding&&!P.dead&&!P.pk&&!P.jz&&!P.swim&&!P.board&&!run&&!boss&&!raid&&!trial&&!duel&&!traveling&&!RACE.on&&!WANTED.stars&&!WORK.status()){
+    const spot=chapter.storyPlace||{x:440.5*T,y:203*T};
+    if(dist(P,spot)<2.6*T)return {k:'Resume story',sub:spot.label||'Lost Forest',resumeChapter:true};
+  }
   if(P.pk?.rock)return {k:P.pk.top?'Descend':P.pk.auto?'Hold':'Climb',rock:true,sub:'Gull Rock'};
   if(!useSkip&&nearRock())return {k:P.riding?'Dismount':'Climb',rock:true,sub:'Gull Rock'};
   if(ROOM.chapter==='keeperHome'&&CH.in&&childBeat()?.drill){
@@ -2957,6 +2962,18 @@ function use(a0) {
   if (P.dead) return;
   const a = a0 && a0.k ? a0 : useAction();
   if(birchSignal)return;
+  if(a.resumeChapter){
+    if(!useAction().resumeChapter)return;
+    const f=P.stats.lostForest;
+    f.away=false;
+    document.body.classList.add('forestPath');
+    document.body.classList.toggle('beforeSword',beforeSword());
+    if(beforeSword())equip('fist',true);
+    if(childActive())childResume();
+    else if(f.line!=null)showForest();
+    delete f.storyPlace;
+    qtCache=forestGoal();renderQuest();renderUsePrompt();save(true);return;
+  }
   if(a.practiceWindow){
     if(!CH.in||!childBeat()?.drill||ROOM.chapter!=='keeperHome')return;
     const house=ROOM.view().L.house;
@@ -6629,7 +6646,7 @@ function meetButton(id) {
 }
 const J_PAGES = {
   story() {
-    if(onForestPath())return weatherNote()+forestJournal()+'<button class="jbtn" data-forest>Free roam · Save my place</button><p>Explore Aozora, take jobs and earn levels. Resume this chapter from the journal.</p>';
+    if(onForestPath())return weatherNote()+forestJournal();
     const now = storyNow(), done = STORY.filter(q => nq().done[q.id]);
     let h = weatherNote();
     if (now) { const g = giverOf(now), on = nq().on[now.id], p = on ? nqProg(now) : 0, ok = on && p >= now.n;
@@ -6640,7 +6657,8 @@ const J_PAGES = {
     h += `<h4 class="jsec">The story so far <em>${done.length} of ${STORY.length}</em></h4>`;
     const forest=P.stats.lostForest;
     if(FLOOR===1&&forest?.campaign&&forest.done&&!forest.college)h='<button class="jbtn" data-forest>Continue Eclipse · The Arlen years</button>'+h;
-    if(FLOOR===1&&!forest?.done)h='<button class="jbtn" data-forest>'+(!forest?'Begin Eclipse · Lost Forest':forest.away?'Return to the Lost Forest':'Leave the forest · keep progress')+'</button>'+h;
+    if(forest?.campaign&&forest.away)h='<article class="jentry"><h3>Eclipse · On hold</h3><p>Return to '+jesc(forest.storyPlace?.label||'the Lost Forest cottage')+' and choose Resume story.</p></article>'+h;
+    if(FLOOR===1&&!forest?.done&&!forest?.campaign)h='<button class="jbtn" data-forest>'+(!forest?'Begin Eclipse · Lost Forest':forest.away?'Return to the Lost Forest':'Leave the forest · keep progress')+'</button>'+h;
     if(forest)h=memories(forest)+keeperNotes(forest)+h;
     if(forest)h='<article class="jentry"><h3>Eclipse · '+(forest.college?'First term':'The Lost Forest')+'</h3><p>'+(forest.college?'Aetheris · Full scholarship · '+forest.score+'/100':forest.done?'The lamp is lit. The road is open.':FLOOR!==1?'Return to Floor 1.':trail[forest.step].hint||'Elias left a light for you.')+'</p></article>'+h;
     const arrival=openingRecord(P.stats.opening);
@@ -7045,6 +7063,7 @@ const chapterIcons={
   'Sit down':'seat','Stand straight':'postMark',Measure:'spool',Inside:'door',Winter:'book',Stand:'seat'
 };
 function useLabel(a) {
+  if(a.resumeChapter)return [a.k,a.sub,'book'];
   if(a.rock)return [a.k,a.sub,'jump'];
   if(a.forest&&a.k==='Throw voice')return [a.k,CH.rung>=2?'Short echo':'Lure away','bell'];
   if(a.forest&&a.k==='Hush')return ['Hush','Hold still','hush'];
@@ -8100,6 +8119,11 @@ function collectPins() {
   for (const b of bots) out.push(['friend', ...tt(b), b.name, 0, b.art.scarf[0]]);
   for (const [, p] of net.peers) out.push(['friend', p.rx / T, p.ry / T, p.name || 'Wanderer', 1, '#3ddc84']);
   for (const e of enemies) if (e.rare && !e.dead) out.push(['trial', ...tt(e), '★ ' + e.rare, 2, '#8fe9dc']);
+  const held=P.stats.lostForest;
+  if(FLOOR===1&&held?.campaign&&held.away){
+    const spot=held.storyPlace||{x:440.5*T,y:203*T};
+    out.push(['goal',...tt(spot),'Resume Eclipse · '+(spot.label||'Lost Forest cottage'),4,'#e6bd85']);
+  }
   if (qtCache && !(qtCache.dead || qtCache.gone || qtCache.down)) out.push(['goal', ...tt(qtCache), 'Quest goal', 4, '#8fe9dc']);
   if (boss) out.push(['boss', ...tt(boss), 'Boss', 5, '#ff6a6a']);
   const m = markOf(); if (m) out.push(['mark', m.x, m.y, m.label || 'Marker', 5, '#8fe9dc']);
@@ -8573,6 +8597,18 @@ function forestJournal(){
     visitNotes(f)+power+memories(f)+roomNotes(f)+winterNotes(f)+keeperNotes(f)+(f.rescue?'<p class="jentry">'+(f.rescue==='bridge'?'The clinic has its medicine. The bridge is gone.':'The crossing stands. The Arlens lost their harvest.')+'</p>':'')+past;
 }
 let wardNotice=0;
+let trailCheck=0,trailOwner=null,trailKey='',nearestQuest=Infinity;
+function walkingOffQuest(f){
+  if(time<trailCheck&&trailOwner===f)return false;
+  trailCheck=time+.25;
+  const goal=objective(f);
+  if(!goal||!Number.isFinite(goal.x)||!Number.isFinite(goal.y))return false;
+  const key=[f.step,f.child?.beat,f.child?.i,goal.x,goal.y].join('/');
+  const distance=dist(P,goal)/T;
+  if(trailOwner!==f||trailKey!==key){trailOwner=f;trailKey=key;nearestQuest=distance;return false}
+  nearestQuest=Math.min(nearestQuest,distance);
+  return distance>nearestQuest+16;
+}
 function chapterShelter(){
   return inWard(P.stats.lostForest)?[416.5*T,198*T]:[440.5*T,203*T];
 }
@@ -8584,6 +8620,21 @@ function keepToForest(){
   const gateOpen=city&&f.publicExam&&f.step===19&&f.seen.cart&&!f.seen.escort;
   const y=clamp(P.y,t*T,(city&&!gateOpen?208:b)*T);
   const x=gateOpen&&y>209*T?clamp(P.x,415.45*T,417.55*T):clamp(P.x,l*T,r*T);
+  // A mission can wait at its landmark while the player keeps walking.
+  // Use the meadow as a whole so moving between crickets never pauses the hunt.
+  const meadow=childActive()&&childBeat()?.bugs;
+  const leftMeadow=meadow&&Math.hypot(P.x/T-437.5,P.y/T-247.5)>20;
+  if(P.moving&&!paused&&!P.dead&&!CH.hunter&&!CH.fade&&!CH.catch&&!CH.game&&!birchSignal&&
+     f.line==null&&f.step!==3&&f.step!==7&&(leftMeadow||P.x!==x||P.y!==y||(!meadow&&walkingOffQuest(f)))){
+    const goal=meadow?childGoalPx():objective(f);
+    const here=goal&&Number.isFinite(goal.x)&&Number.isFinite(goal.y)?goal:{x,y};
+    f.storyPlace={x:here.x,y:here.y,label:meadow?'the cricket meadow':goal?.title||'the Lost Forest'};
+    f.away=true;trailOwner=null;CH.live=false;dropHunter();lanternDark(0);
+    document.body.classList.remove('forestPath','beforeSword','quietHud','meadowHunt','griefDawn');
+    enemies=enemies.filter(e=>!e.forestShade);qtCache=null;qtT=0;
+    toast('Story paused · Return to '+f.storyPlace.label+' to continue.');
+    renderQuest();renderUsePrompt();save(true);return;
+  }
   // Recover old saves and scripted relocations without stranding a rider in the river.
   if(P.riding&&!city&&!horseGround(x/T,y/T)){
     P.swim=false;P.gallopK=P.dashT=0;
@@ -9620,8 +9671,7 @@ function beginJourney() {
         delete P.stats.lostForest.line;
       }else if(!QS.has('nochild'))P.stats.lostForest.child={beat:0}; /* tools skip the childhood chapters */
       if(journey.mode==='hardcore')P.stats.lostForest.runId=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
-      if(journey.opening==='roam')P.stats.lostForest.away=true;
-      else forestPlace(...(P.stats.lostForest.dawn?ROAD.wake.map(v=>v*T):[openingStage.x*T,openingStage.z*T]));
+      forestPlace(...(P.stats.lostForest.dawn?ROAD.wake.map(v=>v*T):[openingStage.x*T,openingStage.z*T]));
     }
     if(onForestPath()){
       document.body.classList.add('forestPath');
