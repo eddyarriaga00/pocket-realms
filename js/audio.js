@@ -285,6 +285,11 @@ const SFX = {
   eat: () => { for (let i = 0; i < 3; i++) noise({ dur: 0.04, vol: 0.12, f: vary(1400), q: 3, at: i * 0.08 }); },
   quest: () => { [659, 784, 988, 1319].forEach((f, i) => bell(f, i * 0.09, 0.07, 0.4)); bell(1976, 0.4, 0.04, 0.7); },
   level: () => { [523, 659, 784, 1047].forEach((f, i) => bell(f, i * 0.08, 0.08, 0.35)); [784, 1047, 1319, 1568].forEach(f => bell(f, 0.38, 0.05, 0.9)); tone({ type: 'triangle', f: 131, dur: 0.6, vol: 0.09, at: 0.38 }); },
+  jarLid: () => {
+    tone({type:'triangle',f:780,f2:450,dur:.052,vol:.055});
+    tone({type:'sine',f:1740,dur:.095,vol:.019});
+  },
+  jarReply: () => tone({type:'sine',f:4320,f2:4550,dur:.076,vol:.034,a:.006}),
   cricketFar: () => { const f = 3600 + Math.random() * 1700, n = 2 + (Math.random() * 3 | 0), v = 0.006 + Math.random() * 0.011; for (let i = 0; i < n; i++) setTimeout(() => tone({ type: 'sine', f, dur: 0.04, vol: v, a: 0.004 }), i * (55 + Math.random() * 12)); },
   owl: () => { tone({ type: 'sine', f: 392, f2: 370, dur: 0.32, vol: 0.022, a: 0.05 }); setTimeout(() => tone({ type: 'sine', f: 349, f2: 330, dur: 0.5, vol: 0.02, a: 0.06 }), 430); },
   cricket: () => { for (let i = 0; i < 3; i++) setTimeout(() => tone({ type: 'sine', f: 4300 + Math.random() * 300, dur: 0.045, vol: 0.035, a: 0.004 }), i * 62); },

@@ -8901,6 +8901,39 @@ function cineShot(k,who){
   if(!s||Math.hypot(s.at.x-hx,s.at.y-hy)>46)return null;
   return s;
 }
+// Direct only existing dialogue pages. The page clock stops driving sound as
+// soon as the player advances, even when they skip a shot mid-phrase.
+const jarRhythm=[.26,.68,1.48,1.71,2.16];
+function firstEvening(page,k){
+  const seconds=(performance.now()-page.pageStart)/1000;
+  const u=SET.calm||SET.reduceMotion?0:clamp(seconds/3,0,1);
+  const ease=u*u*(3-2*u);
+  const base=page.coverage??=cineShot(k);
+  if(page.scenePart==='jarSong'){
+    const i=page.knocks;
+    if(seconds>=jarRhythm[i]){
+      if(seconds-jarRhythm[i]<.22)sfx(i===1||i===4?'jarReply':'jarLid');
+      page.knocks++;
+    }
+    if(base)return {...base,orbit:0,dist:base.dist-.36*ease,yaw:base.yaw+.075*ease};
+  }
+  if(!base||!CH.el||k!=='boots')return base;
+  // Keep both speakers on the same side of the axis as the lamp.
+  const x=P.x/T,z=P.y/T,dx=CH.el.x-x,dz=CH.el.y-z;
+  const child=page.pageIndex===2;
+  // Fast arrivals can start the exchange before Elias reaches the lamp.
+  // Frame the speaker alone rather than shooting through the woodpile.
+  if(Math.hypot(dx,dz)>2.35){
+    const toward=Math.atan2(dx,dz);
+    return {at:child?{x,y:z}:{x:CH.el.x,y:CH.el.y},
+      yaw:toward+(child?.65:Math.PI-.65),dist:2.7-.17*ease,
+      pitch:.32,y:child?.72:1.15,snap:true};
+  }
+  const weight=child?.27:.68;
+  return {at:{x:x+dx*weight,y:z+dz*weight},yaw:Math.atan2(-dz,dx)+(child?-.32:.24),
+    dist:2.65+Math.hypot(dx,dz)*.34-.22*ease,pitch:child?.35:.18,
+    y:child?.7:.96,snap:true};
+}
 globalThis.__lessonSound=sfx;
 globalThis.__chapterShot=(image,title,index)=>{
   const beat=childBeat();
@@ -8946,7 +8979,7 @@ function nameCricket(c){
   childScene([['meadow','One voice left','I tap the lid. One chirp. I tap twice. Still one. “All right. What shall I call you?”']],
     [['Pip','Pip · for his song'],['Thimble','Thimble · for his size']],name=>{
       (c.said??={}).cricket=name;sfx('cricket');childNext();
-    },7);
+    },7,'jarSong');
 }
 function childEnter(resuming = false, atLandmark = false){
   const f=P.stats.lostForest,c=f.child;
@@ -9269,7 +9302,7 @@ function childUse(){
   }
   const shoreReply=b.eastBank&&c.said?.hare;
   const pages=shoreReply?[['river','Elias',shoreReply==='wide'?'“You took us round the hollow without leaving the trail. Let’s see if you can take us home.”':'“All that waiting and neither of us sneezed.” He hands you his handkerchief just in case.'],...b.lines]:b.lines;
-  const tell=()=>childScene(pages,b.choices,r=>{if(b.key&&r)(c.said??={})[b.key]=r;if(b.reply&&r)childScene([b.reply[r]],null,fin,b.age);else fin()},b.age,b.key==='mare'?'firstMare':'child');
+  const tell=()=>childScene(pages,b.choices,r=>{if(b.key&&r)(c.said??={})[b.key]=r;if(b.reply&&r)childScene([b.reply[r]],null,fin,b.age);else fin()},b.age,b.key==='mare'?'firstMare':b.key==='lamp'?'firstLamp':'child');
   if(b.lines&&b.mid&&CHILD_GAMES[b.mid]){ /* a page, then something for the hands, then the rest */
     P.x=b.to[0]*T;P.y=b.to[1]*T;P.angle=Math.PI*.75;P.face=faceAngle(P.angle);P.moving=false;
     const hands=()=>{releaseControls();if(b.mid==='mark'&&markStart(tell))return;paused=true;CH.game=b.inside?b.mid:null;CHILD_GAMES[b.mid]({sfx,practiced:b.age===12},()=>{CH.game=null;paused=overlayOpen();resetTiming();releaseControls();tell()})};
@@ -9979,6 +10012,7 @@ const G3 = {
     if(k){
       if(k==='handover'&&childActive())CH.given=P.stats.lostForest.child.beat;
       let cs=page.storyShot;
+      if(page.scenePart==='jarSong'||page.scenePart==='firstLamp')cs=firstEvening(page,k);
       if(page.scenePart==='firstMare'&&page.pageIndex<2){
         cs=railShot(page.scenePart,page.pageIndex,(performance.now()-page.pageStart)/1000,{x:MARE[0],y:MARE[1]});
       }
@@ -10007,6 +10041,11 @@ const G3 = {
     {const shot=HUNT.cam();if(shot)return shot}
     if(!childActive()||!CH.live)return null;
     const b=childBeat();if(!b)return null;
+    if(b.kind==='card'&&b.n===1&&!SET.calm&&!SET.reduceMotion){
+      const t=clamp(CH.t/3.9,0,1),d=t*t*(3-2*t);
+      return {id:'card1',yaw:.2*d,dist:9.8-2.4*d,pitch:.68-.18*d,y:1.3,
+        at:{x:P.x/T,y:P.y/T-2.4*(1-d)}};
+    }
     if(b.kind==='card')return {id:'card'+b.n,yaw:0,orbit:.2,dist:7.4,pitch:.5,y:1.3};
     if(b.sit&&CH.stepView&&!CH.game){
       if(P.moving||r3?.cam?.manualAt>CH.stepStart)CH.stepView=false;
