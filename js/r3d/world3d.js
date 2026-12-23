@@ -4547,6 +4547,59 @@ export async function createR3D(G) {
   // between the camera, light and actor passes for this frame.
   const drawOutlands=streamOutlands(scene,(x,z)=>gy(x*TS,z*TS));
   let frameChild=null, harePrints=null;
+  // One draw for the entire animal. Animate local parts even while dialogue pauses simulation.
+  let frostHare;
+  function poseHare(child){
+    const reply=child?.hareReply;
+    const t=reply?(performance.now()-reply.start)/1000:0;
+    const wait=reply?.answer==='wait';
+    const hops=Math.max(0,(t-(wait?1.35:.85))/(wait?.55:.34));
+    if((!child?.hareTrail&&!reply)||hops>=5||Math.abs(G.P.x/TS-469)>13){
+      if(frostHare)frostHare.visible=false;
+      return;
+    }
+    if(!frostHare){
+      frostHare=new T.InstancedMesh(new T.SphereGeometry(1,12,8),new T.MeshStandardMaterial({roughness:1}),18);
+      frostHare.name='FrostHare';
+      frostHare.frustumCulled=false;
+      frostHare.userData.part=new T.Object3D();
+      scene.add(frostHare);
+    }
+    const mesh=frostHare,part=mesh.userData.part;
+    mesh.visible=true;
+    const phase=hops%1, lift=Math.sin(phase*Math.PI);
+    const run=Math.floor(hops)+phase*phase*(3-2*phase);
+    const x=468.85+run*(wait?.26:-.85),z=206.75-run*(wait?.85:.58);
+    mesh.position.set(x,gy(x*TS,z*TS)+.02+lift*.21,z);
+    mesh.rotation.y=-1.1+Math.min(1,hops*2)*(wait?-2.34:-1.07);
+    const clock=performance.now()*.003;
+    const rise=(wait?Math.sin(Math.min(1,t/1.35)*Math.PI)*.09:0)+.006*Math.sin(clock);
+    let i=0;
+    function oval(color,x,y,z,w,h,d,tilt=0,lean=0){
+      part.position.set(x,y,z);part.scale.set(w,h,d);part.rotation.set(tilt,0,lean);
+      part.updateMatrix();mesh.setMatrixAt(i,part.matrix);
+      if(!mesh.userData.colored)mesh.setColorAt(i,new T.Color(color));
+      i++;
+    }
+    const fur=0x826956,cream=0xe0d3bb,ink=0x211b1a;
+    oval(fur,0,.157,0,.128,.144,.224,-.19);
+    oval(cream,0,.142,.12,.094,.115,.11);
+    oval(cream,0,.155,-.21,.053,.057,.06);
+    oval(fur,0,.31+rise,.163,.097,.105,.112);
+    oval(cream,0,.282+rise,.235,.073,.06,.072);
+    oval(ink,0,.3+rise,.305,.02,.014,.01);
+    for(const s of [-1,1]){
+      const tilt=-.36-.21*Math.sin(clock+s)-lift*.65;
+      oval(fur,s*.047,.465+rise,.14,.034,.139,.029,tilt,-s*.14);
+      oval(ink,s*.065,.58+rise,.14+.115*Math.sin(tilt),.024,.039,.022,tilt);
+      oval(ink,s*.081,.335+rise,.213,.017,.021,.017);
+      oval(fur,s*.09,.123,-.095,.077,.113,.119);
+      oval(cream,s*.097,.033,-.055-lift*.13,.044,.031,.124);
+      oval(fur,s*.053,.068,.15+lift*.06,.032,.078,.039,.34+lift);
+    }
+    mesh.userData.colored=true;
+    mesh.instanceMatrix.needsUpdate=true;
+  }
   function layHareTrail(points){
     const marks=new T.InstancedMesh(new T.SphereGeometry(1,8,4),new T.MeshBasicMaterial({color:0x493e39}),points.length*12);
     const foot=new T.Object3D();
@@ -4581,6 +4634,7 @@ export async function createR3D(G) {
       return;
     }
     frameChild=G.child;
+    if(frameChild?.hareTrail||frameChild?.hareReply||frostHare?.visible)poseHare(frameChild);
     if(frameChild?.hareTrail&&!harePrints)harePrints=layHareTrail(frameChild.hareTrail);
     if(harePrints)harePrints.visible=!!frameChild?.hareTrail;
     // The crossing begins south of the clearing's streaming boundary (z=280).
@@ -5069,7 +5123,7 @@ export async function createR3D(G) {
       heroFill.position.set(px-.85,py+1.35,pz+.95);
       heroFill.intensity=1.65;
     }else if (heroFill) { const cotFill = G.indoor && G.room?.L?.chapter === 'keeperHome', on = !show && (!G.indoor || frameChild?.indoors || cotFill) && !P.car; const nearMare = G.P.riding || (frameChild?.mare && Math.hypot(frameChild.mare.x - G.P.x / TS, frameChild.mare.y - G.P.y / TS) < 4.5); /* a horse's head sits right in the fill light: keep it from burning white */
-      heroFill.intensity += ((on ? (frameChild?.indoors ? 1.9 : cotFill ? 1.4 : String(storyCamera?.id || '').startsWith('cine-') ? 6.5 : 3.2) * (nearMare ? .3 : 1) : 0) - heroFill.intensity) * Math.min(1, dt * 4); heroFill.position.copy(tgt).lerp(camera.position, 0.22); heroFill.position.y = tgt.y + (frameChild?.indoors ? 1.9 : 0.85); }
+      heroFill.intensity += ((on ? (frameChild?.frost && storyCamera ? .48 : frameChild?.indoors ? 1.9 : cotFill ? 1.4 : String(storyCamera?.id || '').startsWith('cine-') ? 6.5 : 3.2) * (nearMare ? .3 : 1) : 0) - heroFill.intensity) * Math.min(1, dt * 4); heroFill.position.copy(tgt).lerp(camera.position, 0.22); heroFill.position.y = tgt.y + (frameChild?.indoors ? 1.9 : 0.85); }
     if ((cfScanT -= dt) <= 0) { cfScanT = 1.5; const base = T.Material.prototype.onBeforeCompile; /* set-pieces loaded from files join the see-through window too */ scene.traverse(o => { const ms = o.isMesh && !o.isSkinnedMesh && o.material; if (!ms) return; for (const m of Array.isArray(ms) ? ms : [ms]) { if (m.__cf || m.userData.keepOpaque) continue; m.__cf = 1; if (m.onBeforeCompile !== base || m.transparent || !m.depthWrite || !(m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshToonMaterial)) continue; m.onBeforeCompile = patchFade; m.customProgramCacheKey = () => 'cf'; m.needsUpdate = true; } }); }
     { const cinePg = !show && !cu && String(storyCamera?.id || '').startsWith('cine-'); /* a story page keeps its subject clear: anything nearer the lens than the people is thinned out */
     { const hr = !cinePg && chars.get(P)?.ch?.root; if (hr && hr.visible) CAMHERO.value.set(hr.position.x, hr.position.y + 0.42, hr.position.z); else CAMHERO.value.set(cinePg ? tgt.x : px, tgt.y, cinePg ? tgt.z : pz); CAMHERO.value.applyMatrix4(camera.matrixWorldInverse); } { const off = show || (api.dbgCam && !api.dbgCam.fade) || cu, D = CAMHERO.value.length(); CAMFADE.value = off ? 0 : clamp(D - (cinePg ? 1.3 : 0.22), 0, cinePg ? 3.2 : 6); CAMFADE_B.value = off ? 0 : clamp(D - (cinePg ? 1.3 : 0.85), 0, cinePg ? 3.2 : 6); } } // fade what sits between the lens and the hero
