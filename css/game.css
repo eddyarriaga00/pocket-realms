@@ -7,6 +7,12 @@
   --px: 'Pixelify Sans', ui-monospace, monospace;
   --cut: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
 }
+/* Use one height for the world, HUD, full-screen panels and transitions.
+   WebKit can update dvh before its resize event when the Duo opens. */
+:root { --app-h: var(--window-h, 100vh); }
+@supports (height: 100dvh) {
+  :root { --app-h: max(var(--window-h, 0px), 100dvh); }
+}
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
 html, body { margin: 0; height: var(--app-h, 100%); overflow: hidden; background: var(--ink); color: var(--text); font: 14px/1.4 var(--px); touch-action: none; overscroll-behavior: none; }
 canvas { display: block; }

@@ -453,7 +453,7 @@ body.r3d.forestPath .hpbar i{position:relative}
 /* the unfolded Duo and tablets: phone-sized controls on a big screen read as tiny, so the HUD, title and story text are drawn larger */
 @media (min-width:600px) and (min-height:540px) and (pointer:coarse){
   :root{--uiz:1.22}
-  #hud{height:calc(var(--app-h,100vh) / 1.22)!important}
+  #hud,#dead{height:calc(var(--app-h,100vh) / 1.22)!important}
   body.r3d:not(.scene) #talk.open{max-height:calc(var(--app-h,100vh) / 1.22 - var(--st,0px) - var(--sb,0px) - 60px)}
   #landing>footer #contName{font-size:.82em;white-space:nowrap}
   body.forestPath #subs{bottom:45vh}
@@ -653,8 +653,10 @@ body.r3d #childGame.teaLive{background:linear-gradient(180deg,rgba(6,6,12,0) 0 5
 #chronicle .ch-next{background:linear-gradient(180deg,rgba(255,106,213,.24),rgba(255,106,213,.08));border-color:rgba(255,106,213,.55);opacity:.45;transition:opacity .4s}
 #chronicle.read .ch-next{opacity:1;animation:chPulse 1.8s ease-in-out infinite}
 @keyframes chPulse{50%{box-shadow:0 0 14px rgba(255,106,213,.45)}}
+/* Size the intro to its rendered box during a fold or rotation. */
+#chronicle{container:chronicle / size;display:grid;grid-template-rows:minmax(0,1fr) auto}
 /* short landscape screens (the Duo folded sideways): the words sit to the right of a narrower picture band */
-@media (orientation:landscape) and (max-height:520px){
+@container chronicle (orientation:landscape) and (max-height:520px){
   #chronicle section{left:auto;width:min(52%,440px);top:0;padding:46px calc(var(--sr,0px) + 20px) 74px 26px;display:flex;flex-direction:column;justify-content:center;text-align:left;
     background:linear-gradient(90deg,rgba(11,10,15,0),rgba(11,10,15,.88) 24%,#0b0a0f 60%)}
   #chronicle h2{font-size:24px;margin-bottom:8px}#chronicle h2:after{margin:8px 0 0}
@@ -663,7 +665,7 @@ body.r3d #childGame.teaLive{background:linear-gradient(180deg,rgba(6,6,12,0) 0 5
   #chronicle .ch-bars i{height:12px}
   #chronicle .ch-art{bottom:0;right:44%;--ink-edge:linear-gradient(90deg,transparent 80%,#0b0a0f)}
 }
-@media (orientation:landscape) and (min-height:521px){#chronicle .ch-art{bottom:22%}}
+@container chronicle (orientation:landscape) and (min-height:521px){#chronicle .ch-art{bottom:22%}}
 @media (prefers-reduced-motion:reduce){#chronicle g,#chronicle .glow,#chronicle .fly,#chronicle .tend{animation:none!important}}
 body.chronicleOpen #hud,body.chronicleOpen #btns,body.chronicleOpen #stick,body.chronicleOpen #chapCard{visibility:hidden}
 /* the title sizes to its own column, not the screen: on the Duo's wide inner screen the column is narrower than the viewport (3.5.0) */
@@ -677,7 +679,7 @@ body.chronicleOpen #hud,body.chronicleOpen #btns,body.chronicleOpen #stick,body.
 #chronicle footer .ch-back{min-width:60px;border:none;background:none;color:#e2d6c6}
 #chronicle .ch-back[hidden]{display:none}
 #chronicle .ch-skip{min-width:72px}
-@media (orientation:landscape) and (max-height:520px){
+@container chronicle (orientation:landscape) and (max-height:520px){
   #chronicle footer{left:48%;width:auto;padding-left:16px}
   #chronicle .ch-skip{min-width:58px}
   #chronicle .ch-next{min-width:88px}
@@ -685,13 +687,12 @@ body.chronicleOpen #hud,body.chronicleOpen #btns,body.chronicleOpen #stick,body.
 #chronicle button:focus-visible{outline:2px solid #ffe1a6;outline-offset:2px}
 #chronicle.gone{transition-duration:.7s}
 #chronicle p{text-wrap:pretty}
-@media (orientation:portrait), (orientation:landscape) and (min-height:521px) and (max-aspect-ratio:13/10){
-  #chronicle{display:grid;grid-template-rows:minmax(0,1fr) auto}
+@container chronicle ((orientation:portrait) or ((min-height:521px) and (max-aspect-ratio:13/10))){
   #chronicle .ch-art{position:relative;grid-row:1;bottom:auto;top:0;margin-top:max(34px,calc(env(safe-area-inset-top) + 28px));container-type:size}
   #chronicle .ch-svg{max-width:160cqh;margin:auto}
   #chronicle section{position:relative;grid-row:2;padding-top:6px}
 }
-@media (orientation:landscape) and (min-height:521px) and (min-aspect-ratio:13/10){
+@container chronicle (orientation:landscape) and (min-height:521px) and (min-aspect-ratio:13/10){
   #chronicle section{position:absolute;left:50%;right:0;top:0;bottom:0;padding:54px 5vw 80px 2vw;display:flex;flex-direction:column;justify-content:center;background:linear-gradient(90deg,transparent,#0b0a0f 18%);text-align:left}
   #chronicle h2:after{margin-left:0}
   #chronicle p{margin:0}
@@ -1092,4 +1093,23 @@ body.r3d #start.on:is([data-page=creator], [data-page=saves]) {
 html:has(#start.on:is([data-page=creator], [data-page=saves])),
 body:has(#start.on:is([data-page=creator], [data-page=saves])) {
   background-color: #08070c;
+}
+
+/* Continue the story backdrop into any installed-window inset. Individual
+   title pages and the loading screen keep their own edge colours. */
+html, body.r3d { background-color: #0b0a0f; }
+#chronicle, #journal, #childGame, #ecPause, #bestiary, #start.eclipse.on[data-page],
+#forestScene.cine[open] { min-height: var(--app-h); }
+
+/* Older browsers without size containers still need room for the intro controls. */
+@supports not (container-type: size) {
+  #chronicle { display:block }
+  @media (orientation:landscape) {
+    #chronicle section { left:44%;top:0;padding:42px 16px 68px;display:flex;flex-direction:column;justify-content:center }
+    #chronicle footer { left:44%;padding-inline:12px }
+    #chronicle h2 { font-size:22px;margin-bottom:6px }
+    #chronicle p { font-size:15px }
+    #chronicle .ch-art { bottom:0;right:44% }
+    #chronicle footer button { min-width:60px }
+  }
 }

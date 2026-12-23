@@ -193,7 +193,7 @@ function resize() {
   if (ui.width !== Math.floor(w * DPR)) ui.width = Math.floor(w * DPR);
   if (ui.height !== Math.floor(h * DPR)) ui.height = Math.floor(h * DPR); ui.style.width = w + 'px'; ui.style.height = h + 'px';
   // iPhone Safari keeps "100%" at the small, toolbar-showing height; size the page and its layers to the real one instead
-  document.documentElement.style.setProperty('--app-h', h + 'px');
+  document.documentElement.style.setProperty('--window-h', h + 'px');
 }
 // Keep the CSS viewport current while Safari animates its chrome. Resize
 // both backing stores together only when the viewport settles.
@@ -203,7 +203,7 @@ for (const ev of ['orientationchange', 'pageshow']) addEventListener(ev, () => {
 addEventListener('resize', () => {
   clearTimeout(viewportTimer);
   if (!innerWidth || !innerHeight) return;
-  document.documentElement.style.setProperty('--app-h', innerHeight + 'px');
+  document.documentElement.style.setProperty('--window-h', innerHeight + 'px');
   viewportTimer = setTimeout(() => {
     if (!innerWidth || !innerHeight) return;
     resize();
@@ -212,7 +212,7 @@ addEventListener('resize', () => {
 });
 resize();
 { // Safari's toolbar sliding away, a rotation, or coming back to the tab can change the height without a plain resize: check again
-  let lastH = innerHeight; const kick = () => { if (innerHeight !== lastH) { lastH = innerHeight; dispatchEvent(new Event('resize')); } };
+  let lastH = innerHeight, lastW = innerWidth; const kick = () => { if (innerHeight !== lastH || innerWidth !== lastW) { lastH = innerHeight; lastW = innerWidth; dispatchEvent(new Event('resize')); } };
   if (window.visualViewport) visualViewport.addEventListener('resize', kick);
   addEventListener('orientationchange', () => { for (const ms of [100, 350, 800]) setTimeout(kick, ms); });
   addEventListener('pageshow', kick); document.addEventListener('visibilitychange', () => setTimeout(kick, 200)); setInterval(kick, 1000); }
