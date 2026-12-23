@@ -100,6 +100,16 @@ const assert=require('node:assert/strict');
     await p.tap('#precisionCut button');await p.tap('#precisionCut button');
     await wait(700);
     await tap('Inside');
+    async function plan(expected){
+      await p.evaluate(()=>document.getElementById('mini').click());
+      const map=p.locator('#survey');
+      assert.match(await map.locator('section small').innerText(),expected);
+      await map.getByRole('button',{name:'Brass sun'}).tap({timeout:5000});
+      assert.match(await map.locator('h3').innerText(),/brass sun|stray reading/i);
+      if(process.env.SHOTS)await p.screenshot({path:'/tmp/hall-plan.jpg'});
+      await map.getByRole('button',{name:'Resume'}).tap();
+    }
+    await plan(/ROLL/i);
     await local(2.4,2.24);await tap('Read');await next();await next(1);
     await local(2.4,2.24);await tap('Read');await shot('shelf');
     assert.ok(await p.evaluate(()=>document.querySelector('#forestScene.live')?.roomShot));
@@ -119,6 +129,7 @@ const assert=require('node:assert/strict');
     await next(0);await next(1);await next(2);await next(2);await next(1);
     await next();
     await local(7,2.5);await tap('Read');await shot('oath');await next();await next(1);
+    await plan(/SOUTH DOOR/i);
     await local(7,9.28);await tap('Leave');
     await spot(418.2,196.5);await tap('Sound');await next();await next();await next(1);await next();await next();
     await spot(415.4,205.5);await tap('Compare');
@@ -128,6 +139,26 @@ const assert=require('node:assert/strict');
       return found;
     },null,{timeout:15000});
     await shot('well');await next();await next();await next(1);await next();await next(1);
+    await p.evaluate(()=>document.getElementById('mini').click());
+    await p.getByRole('button',{name:'Chalk lane'}).tap({timeout:6000});
+    assert.match(await p.locator('#survey section p').innerText(),/well/i);
+    if(process.env.SHOTS)await p.screenshot({path:'/tmp/field-plan.jpg'});
+    await p.tap('#survey header button');
+    if(process.argv.includes('--slips')){
+      await spot(418.5,202.5);await tap('Inside');
+      await local(7,2.5);await tap('Read');await next();await next();
+      await local(7,9.28);await tap('Leave');
+      await spot(414.5,196.5);await tap('Inside');
+      await local(3.08,6.67);await tap('Sort');await next();
+      await p.evaluate(()=>{
+        document.getElementById('forestScene').pageStart=performance.now()-2000;
+        window.renderShot();
+      });
+      if(process.env.SHOTS)await p.screenshot({path:'/tmp/college-slips.jpg'});
+      await next(0);
+      assert.equal(await p.evaluate(()=>__game.P.stats.lostForest.hall.record),'copy');
+      await local(7,9.28);await tap('Leave');
+    }
     await spot(416.6,199.7);await tap('Mark');await shot('echo');await next();for(let i=0;i<6;i++)await next();
     await spot(416.5,193);await tap('Report');
     await p.tap('#archiveRun footer button:first-child');

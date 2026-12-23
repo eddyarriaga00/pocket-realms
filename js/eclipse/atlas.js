@@ -1,7 +1,7 @@
 // A north-up survey of the playable wards. Distances are in world tiles.
 // The illustrated layer is shared by the journal-sized chart and the HUD.
 import {landmarks,borough,inWard,objective,lastCart,onPractical} from './forest.js';
-import {fieldStop,hallHint} from './first-class.js';
+import {fieldStop,hallHint,fieldPaths,fieldLeg} from './first-class.js';
 import {keepers,visitor} from './keepers.js';
 
 export const forestBounds=[430,195,451,222], wardBounds=[413,192.5,420,215];
@@ -23,9 +23,17 @@ const names={
  quill:['Quill','A night courier waits on the west side of the street with an undelivered letter.']
 };
 const entrances={cottage:[440.5,201.9],college:[416.5,193],arlen:[414.5,196.5],infirmary:[418.5,202.5],font:[415,205.5]};
-const art={cottage:'home',still:'tea',post:'measure',loom:'knot',beacon:'lantern',spring:'river',resin:'roots',
+const art={echo:'model',cottage:'home',still:'tea',post:'measure',loom:'knot',beacon:'lantern',spring:'river',resin:'roots',
  oath:'crossing',chimes:'bell',college:'academy',arlen:'desk',infirmary:'splint',font:'lantern',iven:'bell',quill:'letter'};
 function note(id,f){
+ if(f.hall?.oath){
+   const m=f.seen||{};
+   if(id==='echo')return ['Chalk lane',m.echo?'The key fits the last mark. The stair is under the north arch.':'The line from the well crosses the lane here. Trace it with the edge of your key.'];
+   if(id==='post')return ['Red post',m.soundPost?'Two notes from one strike. The second came from below the paving.':'Find Amelia’s blue knot. Fit the brass key into the groove below it.'];
+   if(id==='font')return ['Ward well',m.wellTest==='slack'?'The rope went slack. The line held.':m.wellTest==='shade'?'You covered the sun. The line stayed white.':'Leo once held this handle. Compare the bucket and its shadow.'];
+   if(id==='arlen')return ['Washhouse',f.hall.laundry?'Six bundles. Two blue stitches on each tally.':'Optional lead · Sort the linen at the south-west table. Elena keeps the tallies inside the fold.'];
+   if(id==='infirmary')return ['Infirmary',f.hall.intake?'A seventh strip carries Daniel’s name backwards.':'Optional lead · Read the intake book at the north wall. Check who walked the children home.'];
+ }
  if(id==='resin'&&f.edition===1&&f.step<2&&!f.seen?.measure)
    return ['Split larch',f.seen?.larch==='pitch'?'Elias mends the roof with amber from the old tree.':'West of the red banners. Study the stump to draw it in your notebook.'];
  if(id==='oath'&&f.rescue)return ['Red banners',f.rescue==='bridge'?
@@ -134,6 +142,7 @@ function survey(city,broken,practical){
 }
 function point(p){return [p.x/16,p.y/16]}
 function active(f){
+ if(pin?.id==='echo'&&!f.seen?.wellTest)pin=null;
  if(owner!==f||chapter!==f.step){pin=null;owner=f;chapter=f.step}
  if(pin?.id==='quill'||pin?.id==='iven')if(visitor(f)!==pin.id)pin=null;
  return pin;
@@ -141,12 +150,24 @@ function active(f){
 function dots(c,x,y,r,col){
  c.beginPath();c.arc(x,y,r,0,7);c.fillStyle=col;c.fill();c.strokeStyle='#101a2c';c.lineWidth=r*.32;c.stroke();
 }
+function trace(c,s,f,dx=0,dy=0){
+ const leg=fieldLeg(f);
+ if(!leg)return;
+ c.save();c.translate(-dx,-dy);
+ c.beginPath();
+ for(const [x,z] of fieldPaths[leg])c.lineTo(s.X(x),s.Y(z));
+ c.lineJoin='round';c.lineWidth=9;c.strokeStyle='#1e162f';c.stroke();
+ c.lineWidth=4;c.strokeStyle='#9cdfff';c.stroke();
+ for(const [x,z] of fieldPaths[leg])dots(c,s.X(x),s.Y(z),3,'#fff1bf');
+ c.restore();
+}
 export function storyMini(c,w,p,target,mark){
  const f=p.stats.lostForest,s=survey(inWard(f),f.rescue==='bridge',onPractical(f)),chosen=active(f);
  const x=s.X(p.x/16),y=s.Y(p.y/16),k=w/260;
  c.save();c.clearRect(0,0,w,w);c.beginPath();c.arc(w/2,w/2,w/2,0,7);c.clip();
  c.fillStyle=area?'#273140':'#12383b';c.fillRect(0,0,w,w);c.translate(w/2,w/2);c.scale(k,k);
  c.drawImage(s.canvas,-x,-y,360,450);
+ trace(c,s,f,x,y);
  function beacon(u,v,color){
    const dx=s.X(u)-x,dy=s.Y(v)-y,q=Math.max(1,Math.hypot(dx,dy)/108);
    dots(c,dx/q,dy/q,16,color);
@@ -159,6 +180,7 @@ export function storyMini(c,w,p,target,mark){
 // goals sit inside solid scenery, so stop at the nearest accessible edge.
 function route(city,start,end,blocked){
  const [l,t,r,b]=city?wardBounds:forestBounds,W=(r-l)*2+1,H=(b-t)*2+1;
+ if(start[0]<l||start[0]>r||start[1]<t||start[1]>b)return [];
  const from=Math.round((start[1]-t)*2)*W+Math.round((start[0]-l)*2);
  if(from<0||from>=W*H)return [];
  const seen=new Int32Array(W*H).fill(-1),queue=[from];
@@ -190,14 +212,31 @@ export function openSurvey(root,p,target,blocked,close,journal){
  card.querySelector('img').onerror=e=>{e.currentTarget.hidden=true};
  exit.onclick=close;root.querySelector('footer button').onclick=journal;
  root.querySelector('header small').textContent='ECLIPSE   /   '+(f.child&&!f.child.done&&f.child.ageNow?(f.child.el?'SEVEN YEARS EARLIER':'AGE '+f.child.ageNow):'AGE '+f.age);
- root.querySelector('h2').textContent=city?'The Arlen Ward':'The Lost Forest';
+ if(f.hall?.oath){
+   root.querySelector('header small').textContent='AETHERIS · FIELD BOOK';
+   root.querySelector('aside span:last-child').textContent='━ Trace';
+ }
+ root.querySelector('h2').textContent=f.hall?.oath?'The seventh shadow':city?'The Arlen Ward':'The Lost Forest';
  const c=field.querySelector('canvas').getContext('2d');c.scale(2,2);
  const places=s.sites.slice(),id=visitor(f);
  if(id)places.push([id,keepers[id].x,keepers[id].z]);
+ if(f.hall?.oath&&f.seen?.wellTest)places.push(['echo',416.6,199.7]);
  const buttons=[];
  let selected=active(f);
  function paint(){
    c.drawImage(s.canvas,0,0,360,450);
+   trace(c,s,f);
+   if(f.hall?.oath){
+     const m=f.seen||{};
+     const stages=[m.soundPost,m.wellTest,m.echo,m.archive];
+     c.fillStyle='#121122ee';c.fillRect(10,377,340,62);
+     c.font='bold 13px Georgia';c.textAlign='center';
+     ['POST','WELL','LANE','ARCH'].forEach((name,i)=>{
+       const x=53+84*i;
+       c.fillStyle=stages[i]?'#91f2e6':i===stages.findIndex(v=>!v)?'#ffda85':'#b5a8bd';
+       if(stages[i])dots(c,x,395,5,'#91f2e6');else c.fillText(String(i+1),x,400);c.fillText(name,x,423);
+     });
+   }
    for(const [button,site,u,v] of buttons){
      button.setAttribute('aria-pressed',site.id===selected?.id);
      c.beginPath();c.moveTo(u,v);c.lineTo(s.X(site.x),s.Y(site.z));c.strokeStyle='#efd09eaa';c.lineWidth=1.3;c.stroke();
@@ -230,11 +269,13 @@ export function openSurvey(root,p,target,blocked,close,journal){
  for(const [key,x,z] of places){
    const [title,text]=note(key,f);
    const [entryX,entryZ]=entrances[key]||[x,z];
-   const site=selected?.id===key?selected:{id:key,x:entryX,z:entryZ,title,text};
+   const site={id:key,x:entryX,z:entryZ,title,text};
+   if(selected?.id===key)selected=pin=site;
    const b=document.createElement('button');
-   const u=key==='college'||key==='cottage'?180:x<(city?416.5:440.5)||key==='oath'?61:299;
-   const v=key==='college'||key==='cottage'?31:city?s.Y(z):({oath:385,resin:331,loom:204,beacon:261,iven:236,post:181})[key]??s.Y(z);
-   b.textContent=title;b.style.left=u/3.6+'%';b.style.top=v/4.5+'%';
+   const u=key==='echo'?61:key==='college'||key==='cottage'?180:x<(city?416.5:440.5)||key==='oath'?61:299;
+   const v=key==='quill'&&f.hall?.oath?348:key==='echo'?218:key==='college'||key==='cottage'?31:city?s.Y(z):({oath:385,resin:331,loom:204,beacon:261,iven:236,post:181})[key]??s.Y(z);
+   const found=f.hall?.oath&&(key==='arlen'?f.hall.laundry:key==='infirmary'?f.hall.intake:null);
+   b.textContent=(found?'• ':'')+title;b.style.left=u/3.6+'%';b.style.top=v/4.5+'%';
    b.onclick=()=>{selected=selected===site?null:site;paint()};
    buttons.push([b,site,u,v]);field.append(b);
  }

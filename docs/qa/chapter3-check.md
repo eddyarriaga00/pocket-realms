@@ -38,3 +38,15 @@ SHOTS=1 node tools/settlement-touch.cjs --chapter3 --paper
 ```
 
 The capture checks sample specific scene times. Review the images for hand placement and framing, especially on a phone. The automated checks cover scene state and prop visibility, not finger contact throughout the motion.
+
+## The seventh shadow
+
+Open the compass in Aetheris to inspect the [hall plan](ch3-hall-plan.jpg). Read either register and compare the witness account at any desk. Check the bearings on the plan as you turn the brass sun. After the oath, leave through the south door.
+
+The [field book](ch3-field-book.jpg) follows the post, well, lane and arch. An optional investigation opens after the oath. Sort the linen at the washhouse and read the intake book in the infirmary, in either order. The [two slips](ch3-slips.jpg) give you a choice about what Sen receives. The decision changes Sen’s report dialogue and Pell’s later conversation. Earlier visits to the same furniture don't resolve this investigation.
+
+### Checks
+
+- Run `node tools/college.mjs` for the two evidence orders, both decisions, archive branches, chalk endpoints and hall progression.
+- With the game served on port 8175, run `node tools/college-map.cjs` in Chromium and `WEBKIT=1 node tools/college-map.cjs` in WebKit. This opens each map at four sizes and tests the label buttons.
+- Run `SHOTS=1 node tools/settlement-touch.cjs --college --slips` for the infirmary-first, copied-stitch and cut-cuff route. Use `--college --paper` for the direct route. The runner moves between stations and taps the game controls. It doesn't measure performance on phone hardware.

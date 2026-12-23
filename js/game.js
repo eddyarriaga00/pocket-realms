@@ -8,13 +8,14 @@ import {hillPace,crag,climbStep,onApron,rockHit} from './eclipse/ridge.js';
 import {stepMaw} from './maw.js';
 import {inStream} from './eclipse/ford.js';
 import {nearbyVisits,visitNotes,visit} from './eclipse/evenings.js';
-import {hallScene} from './eclipse/first-class.js';
+import {counterfoil,hallScene} from './eclipse/first-class.js';
 import {entranceGrade} from './eclipse/exam.js';
 import {settle} from './eclipse/settlement.js';
 import {chapterDoor,findScene,roomNotes} from './eclipse/interiors.js';
 import {archive} from './eclipse/archive.js';
 import {tutorial} from './eclipse/tutorials.js';
 import {termChapters,termCast} from './eclipse/term.js';
+import {openHallPlan} from './eclipse/hall-plan.js';
 import {forestBounds,wardBounds,storyMini,openSurvey} from './eclipse/atlas.js';
 import {remember,tombstone,recordedSave} from './eclipse/memorial.js';
 import {createHunt,cedarHit,mareEarned,ROAD} from './eclipse/hunt.js';
@@ -2983,19 +2984,24 @@ function use(a0) {
     const f=P.stats.lostForest;
     releaseControls();keeperOpen=true;paused=true;sfx('page');
     const lesson=ROOM.chapter==='starHall'&&f.hall&&hallScene(f.hall,a.act.find,f.seen);
-    const reading=lesson||findScene(a.act,f);
-    if(!lesson&&f.dawn&&r3){
+    const lead=counterfoil(f,a.act.find);
+    const reading=lesson||lead||findScene(a.act,f);
+    if(!lesson&&(f.dawn||lead)&&r3){
       const room=ROOM.view();
       const piece=room.L.pieces.find(p=>p[5]?.act===a.act);
       if(piece){
         const x=room.x+piece[1],y=room.y+piece[2];
-        reading.roomShot={id:'inspect-'+a.act.find,at:{x,y},
+        reading.roomShot={id:(lead?'clue-':'inspect-')+a.act.find,at:{x,y},
           yaw:Math.atan2(P.x/T-x,P.y/T-y)+.52,dist:3.55,pitch:.56,y:1.05,snap:true};
       }
     }
     const page={step:-1,line:0,age:f.age,hall:f.hall};
     forestScene(page,()=>{
       if(lesson)f.hall[lesson.id]=page.result||true;
+      if(lead){
+        f.hall[lead.evidence]=true;
+        if(page.result)f.hall.record=page.result;
+      }
       (f.roomNotes||={})[a.act.find]=true;
       keeperOpen=false;releaseControls();paused=overlayOpen();resetTiming();
       save(true);renderJournal();renderQuest();renderUsePrompt();
@@ -8135,6 +8141,10 @@ function toggleMap(open) {
     releaseMapCanvas();
   }
   if (on) {
+    if(survey&&ROOM.inside&&ROOM.chapter==='starHall'&&P.stats.lostForest.hall){
+      openHallPlan($('#survey'),P,ROOM.view(),()=>{toggleMap(false);backToPhone()},()=>openJournal('story'));
+      sfx('ui');return;
+    }
     if(survey&&!onStorySheet()){openRegion($('#survey'));sfx('ui');return}
     if(survey){
       openSurvey($('#survey'),P,forestGoal(),blocked,()=>{toggleMap(false);backToPhone()},()=>openJournal('story'));
@@ -9517,6 +9527,7 @@ const G3 = {
     const shot=movingShot(sc,seconds,SET.calm||SET.reduceMotion,ROOM.inside);
     const part=page.scenePart,index=page.pageIndex;
     const performanceId=sc.id==='inspect-starHall:shelf'?'book':
+      sc.id==='clue-washHome:wash'?'laundry':sc.id==='clue-herbHall:brew'?'intake':
       part==='lastMeal'?'letter':part==='promiseHome'?'rim':
       part==='wellTest'?'well':part==='dispatch'&&index===1?'watch':null;
     if(performanceId){

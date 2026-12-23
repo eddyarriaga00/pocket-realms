@@ -1,0 +1,50 @@
+const browserType=require('playwright')[process.env.WEBKIT?'webkit':'chromium'];
+const assert=require('node:assert/strict');
+(async()=>{
+  const browser=await browserType.launch(process.env.WEBKIT?{}:{executablePath:process.env.CHROMIUM});
+  try{
+    const p=await browser.newPage({isMobile:true,hasTouch:true,serviceWorkers:'block'});
+    p.setDefaultTimeout(4500);
+    await p.route('https://**',r=>r.abort());
+    await p.route('**/js/launch.js',r=>r.fulfill({contentType:'text/javascript',body:'export const choice=new Promise(()=>{});'}));
+    await p.goto('http://127.0.0.1:8175/play.html');
+    await p.evaluate(async()=>{
+      document.querySelector('#boot').style.display='none';
+      document.querySelector('#start').style.display='none';
+      document.body.classList.add('r3d');
+      const {openHallPlan}=await import('./js/eclipse/hall-plan.js');
+      const {openSurvey}=await import('./js/eclipse/atlas.js');
+      const {chapterLayout}=await import('./js/eclipse/interiors.js');
+      const root=document.querySelector('#survey');
+      document.querySelector('#map').classList.add('open','surveyOpen');
+      window.chart=inside=>{
+        const f={step:21,campaign:true,edition:1,age:18,seen:{soundPost:true,wellTest:'shade'},
+          hall:{register:'child',notes:true,aligned:true,oath:'glass',pins:3}};
+        const p={stats:{lostForest:f},x:16*(inside?7:415.4),y:16*(inside?6.8:205.5)};
+        const noop=()=>{};
+        if(inside)openHallPlan(root,p,{L:chapterLayout('starHall',f),x:0,y:0},noop,noop);
+        else openSurvey(root,p,null,()=>false,noop,noop);
+      };
+    });
+    for(const [width,height] of [[320,568],[435,640],[594,852],[951,594]]){
+      await p.setViewportSize({width,height});
+      for(const inside of [true,false]){
+        await p.evaluate(inside=>window.chart(inside),inside);
+        const buttons=p.locator('.surveyField button');
+        assert.equal(await buttons.count(),inside?5:7);
+        for(const button of await buttons.all()){
+          await button.tap();
+          assert.equal(await button.getAttribute('aria-pressed'),'true');
+          const fits=await p.evaluate(()=>{
+            const rects=[...document.querySelectorAll('#survey button')].map(b=>b.getBoundingClientRect());
+            return rects.every((a,i)=>a.left>=0&&a.right<=innerWidth&&a.bottom<=innerHeight+1&&
+              rects.every((b,j)=>i===j||a.bottom<=b.top||b.bottom<=a.top||a.right<=b.left||b.right<=a.left));
+          });
+          assert.ok(fits,width+' '+await button.textContent());
+        }
+        if(process.env.SHOTS)await p.screenshot({path:'/tmp/map-'+inside+width+'.jpg'});
+      }
+      console.log(width,'hall and field map passed');
+    }
+  }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})

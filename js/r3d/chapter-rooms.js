@@ -1,3 +1,4 @@
+import {hallStation} from '../eclipse/first-class.js';
 import {MeshoptDecoder} from '../vendor/addons/libs/meshopt_decoder.module.js';
 import {palmWorld} from './grip.js';
 import * as T from 'three';
@@ -481,7 +482,41 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
         dials.push({pivot,ring,tip});
       }
       const sun=new T.Mesh(shapes.sphere(.238,18,12),new T.MeshBasicMaterial({color:0xffda71}));
+      // Five stations of the first class. Brass tracks split around the sun.
+      // Only the inlaid stars at the current station catch the pink light.
+      const stars=[],stations=[];
+      function rose(kind,u,v){
+        for(let j=0;j<8;j++){
+          const a=j*Math.PI/4,r=j%2?.17:.215;
+          const px=u+Math.sin(a)*r,pz=v+Math.cos(a)*r;
+          wood.push([px,.039,pz,.096,.012,j%2?.17:.28,bronze,0,a]);
+          stars.push([px,.05,pz,.047,.012,j%2?.115:.22,0xe4aa61,0,a]);
+          stations.push(kind);
+        }
+      }
+      for(const [kind,u,v,,depth] of L.pieces){
+        if(kind==='shelf'||kind==='study'||kind==='altar')rose(kind,u,v+depth/2+.57);
+      }
+      rose('orrery',7,6.99);rose('exit',7,9.18);
+      for(const side of [-1,1]){
+        const aisle=7+side*2.15;
+        for(const offset of [-.055,.055])box(aisle+offset,.037,5.35,.024,.012,6.98,bronze);
+        for(const v of [2.275,5.41,8.95]){
+          box(aisle+side*1.05,.04,v,2.12,.016,.027,bronze);
+          wood.push([aisle,.045,v,.19,.017,.19,brass,0,.785]);
+        }
+      }
+      const guide=batch(stars,new T.BoxGeometry(),new T.MeshBasicMaterial());
+      guide.name='Keeper stars';
+      const ink=new T.Color();
+      let lastStation;
       orbit.userData.bearings=(h,dt,gentle)=>{
+        const station=hallStation(h);
+        if(station!==lastStation){
+          lastStation=station;
+          stations.forEach((kind,i)=>guide.setColorAt(i,ink.setHex(kind===station?0xff90da:0x957255)));
+          guide.instanceColor.needsUpdate=true;
+        }
         const pins=h.pins||0;
         sun.material.color.setHex(pins===3?0xd4ffff:0xffcd74);
         for(let i=0;i<3;i++){

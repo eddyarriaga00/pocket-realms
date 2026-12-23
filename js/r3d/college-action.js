@@ -68,6 +68,33 @@ function register(root,name){
   const ribbon=piece(book,new T.BoxGeometry(.305,.006,.004),0x963e31,.17,0,.006);
   return {book,leaf,ribbon};
 }
+function tally(root,linen){
+  const slip=new T.Group();
+  slip.name=linen?'Laundry tally':'Seventh strip';root.add(slip);
+  print(slip,.61,.38,0,0,0,(c,w,h)=>{
+    paper(c,w,h);
+    c.font='bold 27px Georgia';c.fillText(linen?'ARLEN  ·  WASHHOUSE':'INFIRMARY  ·  NIGHT ROLL',256,60);
+    c.fillStyle='#876242';c.font='20px Georgia';
+    c.fillText(linen?'OUT     VI             BACK     VI':'HOME     VI             SLIP     VII',256,109);
+    c.fillRect(45,128,422,2);
+    c.save();c.translate(256,196);
+    if(!linen)c.scale(-1,1);
+    c.font='italic 48px Georgia';c.fillStyle='#483440';
+    c.fillText(linen?'Elena Arlen':'Daniel Arlen',0,0);c.restore();
+    c.setLineDash([5,5]);c.strokeStyle='#9c7146';c.lineWidth=2;
+    c.beginPath();c.moveTo(35,256);c.lineTo(477,256);c.stroke();
+  });
+  for(const x of linen?[-.019,.019]:[0]){
+    const stitch=piece(slip,new T.CylinderGeometry(.006,.006,.066,7),0x234b91,x,-.115,.005);
+    stitch.rotation.z=-.31;
+  }
+  // Held against the lens. The wash table can cross the camera during the insert.
+  for(const mesh of slip.children){
+    mesh.material.depthTest=mesh.material.depthWrite=false;
+    mesh.renderOrder=mesh.geometry.isPlaneGeometry?90:91;
+  }
+  return slip;
+}
 function pocketWatch(root){
   const watch=new T.Group();root.add(watch);watch.name='Sen’s watch';
   piece(watch,new T.TorusGeometry(.022,.004,6,18),0xb48341,0,.108,0);
@@ -111,6 +138,7 @@ export function collegeActions(scene){
   const root=new T.Group();scene.add(root);
   const target=new T.Vector3(),pole=new T.Vector3();
   let note,ledger,clock,well;
+  const slips={};
   function grip(ch,side,point,w=1){
     if(!ch)return;
     reach(ch,side,point,w,pole.set(side==='R'?-.55:.55,-1,-.22));
@@ -140,6 +168,27 @@ export function collegeActions(scene){
             hand.getWorldPosition(pole).sub(target).clampLength(0,.12);
             note.position.addScaledVector(pole,hold*arc);
           }
+        }
+        break;
+      }
+      case 'intake':
+      case 'laundry':{
+        const linen=sc.performance==='laundry';
+        const both=sc.page&&(linen?player.stats.lostForest.hall.intake:player.stats.lostForest.hall.laundry);
+        const h=Math.tan(camera.fov*pi/360);
+        const scale=h*Math.min(both?1.12:1.84,camera.aspect*2.64);
+        const rise=smooth(t,0,1.18);
+        for(const key of ['laundry','intake']){
+          if(!both&&key!==sc.performance)continue;
+          const slip=slips[key]??=tally(root,key==='laundry');
+          slip.visible=true;
+          const side=key==='laundry'?1:-1;
+          slip.position.set(.025*side*(1-rise),h*(.39+(both?side*.229:0)-.41*(1-rise)),-1)
+            .applyMatrix4(camera.matrixWorld);
+          slip.quaternion.copy(camera.quaternion);
+          slip.rotateZ(side*(.025+.21*(1-rise)));
+          slip.rotateX(-.1-.55*(1-rise));
+          slip.scale.setScalar(scale);
         }
         break;
       }

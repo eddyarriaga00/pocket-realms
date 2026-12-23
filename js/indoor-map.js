@@ -1,3 +1,4 @@
+import {hallStation} from './eclipse/first-class.js';
 import { HW, HH, HDOOR, HRECTS } from './home.js';
 import { RW, RH, RDOOR } from './rooms.js';
 
@@ -37,6 +38,17 @@ export function drawInterior(ctx,size,player,tile,view,home,storage,playerMark){
   ctx.lineTo(door+1,height+.65);
   ctx.lineTo(door,height+1.7);
   ctx.fill();
+  const hall=player.stats?.lostForest?.hall;
+  if(view.L?.chapter==='starHall'&&hall){
+    const goal=hallStation(hall);
+    ctx.fillStyle='#ffda85';ctx.strokeStyle='#251b38';ctx.lineWidth=.18;
+    const mark=(x,y)=>{
+      ctx.beginPath();ctx.moveTo(x,y-.73);ctx.lineTo(x+.73,y);
+      ctx.lineTo(x,y+.73);ctx.lineTo(x-.73,y);ctx.closePath();ctx.fill();ctx.stroke();
+    };
+    if(goal==='exit')mark(door,height-.45);
+    else for(const [kind,x,y] of view.L.pieces)if(kind===goal)mark(x,y);
+  }
   ctx.restore();
   playerMark(ctx,left+(player.x/tile-view.x)*scale,top+(player.y/tile-view.y)*scale,size/135);
 }

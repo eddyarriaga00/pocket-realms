@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {hallScene,hallHint,turn,dialText} from '../js/eclipse/first-class.js';
+import {hallScene,hallHint,turn,dialText,hallStation,fieldLeg,fieldPaths,fieldStop,counterfoil} from '../js/eclipse/first-class.js';
 import {chapterLayout} from '../js/eclipse/interiors.js';
 import {populate,tickHouse,houseHint} from '../js/eclipse/household.js';
 import {passage,memories} from '../js/eclipse/passage.js';
@@ -88,3 +88,40 @@ for(const archive of ['cuff','paper']){
   }
 }
 console.log('Both archive reports, saved pages and witness framing passed');
+
+for(const order of [['washHome:wash','herbHall:brew'],['herbHall:brew','washHome:wash']]){
+  let f={step:21,hall:{},seen:{},roomNotes:{'washHome:wash':true,'herbHall:brew':true}};
+  assert.equal(counterfoil(f,order[0]),undefined);
+  for(const [station,flag] of [['shelf','register'],['study','notes'],['orrery','aligned'],['altar','oath']]){
+    assert.equal(hallStation(f.hall),station);
+    f.hall[flag]=true;
+  }
+  assert.equal(hallStation(f.hall),'exit');
+  const first=counterfoil(f,order[0]);
+  assert.equal(first.choices,null);
+  f.hall[first.evidence]=true;
+  f=clone(f);
+  assert.equal(counterfoil(f,order[0]).choices,null);
+  const second=counterfoil(f,order[1]);
+  assert.equal(second.choices.length,2);
+  f.hall[second.evidence]=true;
+  assert.equal(fieldLeg(f),0);
+  for(const flag of ['soundPost','wellTest','echo']){
+    f.seen[flag]=true;
+    const leg=fieldLeg(f),stop=fieldStop(f);
+    assert.deepEqual(fieldPaths[leg].at(-1),[stop.x/16,stop.y/16]);
+  }
+  for(const [record] of second.choices){
+    f.hall.record=record;
+    assert.match(termChapters(f).s3.offer,record==='copy'?/stitch/:/under seal/);
+    assert.equal(counterfoil(f,order[0]).choices,null);
+    for(const archive of ['paper','cuff']){
+      f.seen.archive=archive;
+      assert.match(fieldStop(clone(f)).lines.at(-1)[2],record==='seal'?/slips/:/names/);
+    }
+  }
+  f.seen.dispatch='sound';
+  assert.equal(fieldLeg(f),0);
+  assert.equal(counterfoil(f,order[1]),undefined);
+}
+console.log('Hall navigation, three chalk legs, both evidence orders and report branches passed');

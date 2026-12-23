@@ -1,3 +1,4 @@
+import {fieldPaths} from '../eclipse/first-class.js';
 import {supperWare} from './handcraft.js';
 import {schoolBench} from '../eclipse/forest.js';
 import * as T from 'three';
@@ -153,12 +154,11 @@ export function makeSupper(ground){
 
 // Trace the anomalous shadow along the paving. Both pulses use the same
 // curve and geometry. Nothing is allocated by the animation loop.
-export function makeEchoTrail(ground){
+export function makeEchoTrail(ground,leg){
   const g=new T.Group();
   g.name='The second reading';
   g.userData.chapterProp=true;
-  const knots=[[414.71,205.66],[415.55,204.7],[416,203.3],[416.82,201.8],
-    [416.36,200.46],[416.58,199.7],[417.6,198.35],[417.35,197.56],[418.75,196.6]];
+  const knots=fieldPaths[leg];
   const curve=new T.CatmullRomCurve3(knots.map(([x,z])=>new T.Vector3(x,ground(x*16,z*16)+.115,z)));
   const stroke=new T.Mesh(new T.TubeGeometry(curve,52,.048,5,false),new T.MeshBasicMaterial({color:0x201930}));
   const thread=new T.Mesh(new T.TubeGeometry(curve,52,.014,4,false),new T.MeshBasicMaterial({color:0xabfaff}));
@@ -166,11 +166,30 @@ export function makeEchoTrail(ground){
   const bead=new T.Mesh(new T.OctahedronGeometry(.072),new T.MeshBasicMaterial({color:0xfff5ae}));
   const pair=bead.clone();
   g.add(bead,pair);
-  g.userData.update=(time,reverse,calm)=>{
+  // Marks of a keeper's survey. Two chalk cuts at each turn, then
+  // the brass plate over the stair. One batch, no extra point lights.
+  const marks=[];
+  for(const [x,z] of knots.slice(1)){
+    const y=ground(x*16,z*16)+.132;
+    for(const side of [-1,1])marks.push([x+side*.122,y,z,.055,.026,.29,0xfce4bd,0]);
+  }
+  if(leg===3){
+    const [x,z]=knots.at(-1),y=ground(x*16,z*16)+.12;
+    for(const side of [-1,1]){
+      marks.push([x+side*.63,y,z,.054,.038,.93,0xc99653,0],
+        [x,y,z+side*.46,1.31,.038,.054,0xc99653,0]);
+    }
+    marks.push([x,y+.014,z,.5,.04,.58,0xb7844c,0],
+      [x,y+.046,z-.075,.16,.018,.16,0x1d1731,0],
+      [x,y+.046,z+.066,.07,.018,.21,0x1d1731,0]);
+  }
+  const cuts=woodwork(marks);
+  cuts.castShadow=false;g.add(cuts);
+  g.userData.update=(time,calm)=>{
     const t=calm ? .52 : (time*.22)%1;
     for(let i=0;i<2;i++){
       const point=i?pair:bead,phase=(1+t-i*.075)%1;
-      curve.getPoint(reverse?phase:1-phase,point.position);
+      curve.getPoint(phase,point.position);
       point.position.y+=.12;
     }
   };

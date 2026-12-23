@@ -1,3 +1,4 @@
+import {fieldLeg} from '../eclipse/first-class.js';
 import {collegeActions} from './college-action.js';
 import {railAction} from './rail-action.js';
 import {stableYard,makeBucket,springPail,recipeTin} from './handcraft.js';
@@ -3079,7 +3080,8 @@ export async function createR3D(G) {
     fallenLantern.visible=!!frameChild?.asElias;
     yard.visible=true;
   }
-  let pineRoad,supperTable,roadLamp,echoTrail;
+  let pineRoad,supperTable,roadLamp;
+  const echoTrails=[];
   const benches=[];
   let refuge=null, bucket=null;
   let wreck=null;
@@ -4495,14 +4497,16 @@ export async function createR3D(G) {
         roadLamp.position.set(x,gy(x*TS,z*TS)+(m.snag ? .47 : .18),z);
       }
     }
-    const showingEcho=city&&!G.indoor&&chapter.hall?.oath&&!chapter.seen.dispatch&&!chapter.away;
-    if(showingEcho&&!echoTrail){
-      echoTrail=makeEchoTrail(gy);
-      borough.add(echoTrail);
+    const leg=city&&!G.indoor&&!chapter.away?fieldLeg(chapter):0;
+    if(leg&&!echoTrails[leg]){
+      echoTrails[leg]=makeEchoTrail(gy,leg);
+      borough.add(echoTrails[leg]);
     }
-    if(echoTrail){
-      echoTrail.visible=!!showingEcho;
-      if(showingEcho)echoTrail.userData.update(performance.now()/1000,!!chapter.seen.wellTest,G.gentle);
+    for(let i=1;i<echoTrails.length;i++){
+      const trail=echoTrails[i];
+      if(!trail)continue;
+      trail.visible=i===leg;
+      if(trail.visible)trail.userData.update(performance.now()/1000,G.gentle);
     }
     let benchStage=-1;
     if(onBenchDuty(chapter)){

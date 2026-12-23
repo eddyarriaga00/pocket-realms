@@ -276,21 +276,27 @@ export function fieldwork(dialog,part,button,finish){
       button('Right',()=>illuminate((lamp+1)%3));
     }
   }else if(id==='echo'){
-    const points=[[54,166],[128,108],[213,130],[281,42]];
-    paint(`<rect width="340" height="210" fill="#373442"/>
-      ${Array.from({length:6},(_,j)=>Array.from({length:5},(_,i)=>`<rect x="${i*84-j%2*42}" y="${j*37}" width="81" height="34" rx="4" fill="${['#676177','#585669','#49485d'][(i*j+i+j)%3]}"/>`).join('')).join('')}
-      <path d="M54 166L128 108 213 130 281 42" fill="none" stroke="#161423" stroke-width="16"/>
+    // North-up rubbing, matching the well, lane, post and stair on the survey.
+    const points=[[107,178],[166,130],[185,90],[174,37]];
+    paint(`<rect width="340" height="210" fill="#252031"/>
+      ${Array.from({length:7},(_,j)=>Array.from({length:6},(_,i)=>`<rect x="${i*71-j%2*35}" y="${j*32}" width="69" height="30" rx="3" fill="${['#443d50','#393649','#353243'][(i+j)%3]}"/>`).join('')).join('')}
+      <path d="M135 55V24L174 6L213 24V55M140 54H208M148 40H201" stroke="#cda877" stroke-width="3" fill="#241f30"/>
+      <circle cx="107" cy="178" r="24" fill="#122534" stroke="#98baba" stroke-width="5"/>
+      <path d="M238 101V59M230 65H246" stroke="#ae584b" stroke-width="7"/>
+      <path d="M238 86L185 90" stroke="#97b4c7" stroke-dasharray="3 4" stroke-width="3"/>
+      <path d="M107 178L166 130L185 90L174 37" fill="none" stroke="#161423" stroke-width="16"/>
       <polyline class="chalk" stroke="#fff1cc" stroke-linecap="round" stroke-width="4" fill="none"/>
-      ${points.map(([x,y])=>wheel(x,y,13)).join('')}
-      <g fill="#fff4c7" font-size="14"><text x="28" y="197">Well</text><text x="254" y="21">School</text></g>`);
+      <g class="studs">${points.map(([x,y])=>wheel(x,y,13)).join('')}</g>
+      <g fill="#fff4c7" font-family="Georgia" font-size="16"><text x="30" y="183">Well</text><text x="51" y="37">Aetheris</text><text x="255" y="80">Post</text><text x="199" y="138">Lane</text></g>`);
+    const studs=panel.querySelectorAll('.studs circle');
     let n=0;
     tell('Start at the well. Trace the black seam past each brass stud to the school, or mark one stud at a time.');
     const mark=()=>{
       if(n===points.length)return;
-      panel.querySelectorAll('circle[stroke]')[n].setAttribute('fill','#fff4ce');
+      studs[n].setAttribute('fill','#fff4ce');
       panel.querySelector('.chalk').setAttribute('points',points.slice(0,++n).join(' '));
       sound('ui');
-      if(n===4)complete('The chalk catches in a crack. Your key fits it exactly.','Lay down the key');
+      if(n===4)complete('The rubbing shows a stair beneath the arch. Its first step is the width of your key.','Lay down the key');
     };
     drag(p=>{if(n<4&&Math.hypot(p.x-points[n][0],p.y-points[n][1])<30)mark()});
     button('Mark next stud',mark);
