@@ -61,7 +61,7 @@ const assert=require('node:assert/strict');
  assert.equal(await p.inputValue('.loginHelp input'),'http://127.0.0.1:8175/play.html?account=1');
  await p.evaluate(()=>restoreTestStorage());
  await p.tap('#pocketAccount .dismiss');
- const waitSigned=()=>p.waitForFunction(()=>['#pocketLogin'].every(s=>document.querySelector(s)?.textContent==='Signed in'));
+ const waitSigned=()=>p.waitForFunction(()=>['#pocketLogin'].every(s=>document.querySelector(s)?.textContent.startsWith('Signed in · ')));
  await p.waitForSelector('#start.ready');
  await p.tap('#pocketLogin');
  await p.waitForSelector('#pocketAccount .github:enabled');
@@ -72,6 +72,14 @@ const assert=require('node:assert/strict');
    assert.match(await p.textContent('#pocketAccount [role=status]'),message);
    assert.equal(await p.textContent('#pocketLogin'),'Account');
  }
+ // Safari may resume the game after Firebase updates its user.
+ await p.evaluate(()=>{
+   testAuth.currentUser={uid:'resume',displayName:'Returning player',providerData:[{providerId:'google.com'}]};
+   window.dispatchEvent(new Event('focus'));
+ });
+ await p.waitForFunction(()=>document.querySelector('#pocketLogin').textContent==='Signed in · Google');
+ assert.match(await p.textContent('#pocketAccount [role=status]'),/Returning player/);
+ await p.evaluate(()=>testAuth.change(null));
  await p.evaluate(()=>testAuth.failure=null);
  await p.tap('#pocketAccount .main');
  assert.equal(await p.evaluate(()=>testAuth.method),'google.com');
@@ -96,7 +104,7 @@ const assert=require('node:assert/strict');
  await p.tap('#tapGo');await p.tap('#enter');
  await p.waitForFunction(()=>!!window.fixture);
  await p.evaluate(()=>{fixture.toggleBag(true);fixture.setTab('system')});
- assert.equal(await p.textContent('[data-pocket-account]'),'Signed in');
+ assert.equal(await p.textContent('[data-pocket-account]'),'Signed in · GitHub');
  await p.evaluate(()=>testAuth.change(null));
  assert.equal(await p.textContent('[data-pocket-account]'),'Account');
  assert.deepEqual(errors,[]);

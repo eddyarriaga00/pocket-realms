@@ -5604,8 +5604,8 @@ const MENU = {
       ${ch('stickSz', 'Joystick size', 'How far your thumb travels for full speed', [[80, 'Small'], [100, 'Medium'], [125, 'Large']])}
       ${ch('stickOp', 'Joystick look', 'How solid the stick is, and whether a faint ring shows where it lives', [[0, 'Subtle'], [50, 'Soft'], [100, 'Clear']])}
       ${touchUI ? '' : tg('plock', SET.plock !== false, 'Mouse look', 'Click the world to steer the view with the mouse; click swings, right-click dashes. Esc frees the cursor')}
-      <div class="sec" data-pane="account">Pocket Games</div>
-      <div class="setting"><div><b>Shared login</b><small>Character saves stay on this device</small></div><button class="fieldAction" data-pocket-account>${accountLabel()}</button></div>
+      <div class="sec" data-pane="account">Pocket Realms</div>
+      <div class="setting"><div><b>Account</b><small>Character saves stay on this device</small></div><button class="fieldAction" data-pocket-account>${accountLabel()}</button></div>
       <div class="sec">Title <em>shown by your name</em></div><div class="titles">${TITLES.map(([n, ok]) => `<button class="chip ${(P.stats.title || '') === n ? 'on' : ''}" data-title="${n}" ${ok() ? '' : 'disabled'}>${n || 'None'}</button>`).join('')}</div>
       <div class="sec">Game</div>
       <div class="setting"><div><b>Slot 0${SLOT} · Day ${clock.day}</b><small role="status" id="saveState">${saveWarning ? 'Save failed. Check storage space.' : 'Autosave on this device'}</small></div><button class="fieldAction" data-checkpoint>Save now</button></div>

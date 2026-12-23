@@ -130,17 +130,21 @@ const blocked = s => dirty(s) || /https?:|www\.|@\S+\.|\b\S+\.(com|net|org|gg|io
 // Only Firebase decides who is signed in. This hint lets returning players
 // restore a session without loading the SDK on every new player's first paint.
 let signedIn=false;
-export function accountLabel(){return signedIn?'Signed in':'Account';}
+let providerLabel='';
+export function accountLabel(){return signedIn?'Signed in'+(providerLabel?' · '+providerLabel:''):'Account';}
 export function refreshAccountLabels(){
   for(const button of document.querySelectorAll('#pocketLogin,[data-app="account"],[data-pocket-account],.pocket.lobby .login')){
     const label=button.matches('[data-app]')?button.querySelector('span'):button;
     if(label)label.textContent=accountLabel();
     button.classList.toggle('connected',signedIn);
-    button.setAttribute('aria-label',signedIn?'Pocket Games account, signed in':'Pocket Games account');
+    button.setAttribute('aria-label','Pocket Realms · '+accountLabel());
   }
 }
 function sessionChanged(user){
   signedIn=!!user?.uid && !user.isAnonymous;
+  const providers=user?.providerData||[];
+  providerLabel=['google.com','github.com'].filter(id=>providers.some(p=>p.providerId===id))
+    .map(id=>id==='google.com'?'Google':'GitHub').join(' + ');
   write('sessionUsed',true);
   refreshAccountLabels();
 }
@@ -153,7 +157,14 @@ async function restorePocket(){
   }catch{}
   if(restore)connect().catch(()=>{}); // A failed check never blocks local play.
 }
-window.addEventListener('pageshow',restorePocket);
+async function resumeAccount(){
+  if(!ready)return restorePocket();
+  try{const auth=await ready;sessionChanged(auth.currentUser);}
+  catch{ /* The Account button offers another connection attempt. */ }
+}
+window.addEventListener('pageshow',resumeAccount);
+window.addEventListener('focus',resumeAccount);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)resumeAccount()});
 window.addEventListener('storage',e=>{
   if(e.key==='pocketrealms.sessionUsed' && !ready)restorePocket();
 });
@@ -165,7 +176,7 @@ account.id='pocketAccount';
 account.setAttribute('aria-labelledby','pocketHeading');
 account.innerHTML=`
   <button class="dismiss" aria-label="Close account" autofocus>×</button>
-  <small>✦ &nbsp; POCKET GAMES</small><h2 id="pocketHeading">Your account</h2>
+  <small>✦ &nbsp; POCKET REALMS</small><h2 id="pocketHeading">Your account</h2>
   <div role="status" aria-live="polite"></div>
   <div class="providers"><button class="main"></button><button class="github"></button><button class="logout"></button></div>
   <p>Sign in to Pocket Realms with Google or GitHub. Your characters and saves stay on this device.</p>
@@ -250,7 +261,7 @@ export async function openAccount(){
       logout.hidden=!signed;
       google.textContent=signed?'Link Google':'Continue with Google';
       github.textContent=signed?'Link GitHub':'Continue with GitHub';
-      logout.textContent='Sign out of Pocket Games';
+      logout.textContent='Sign out of Pocket Realms';
       const run=async method=>{
         if(!active())return;
         if(user!==auth.currentUser)return show(auth.currentUser);
@@ -282,6 +293,7 @@ export async function openAccount(){
             // Stay on the initiating tap for Safari. Never merge two UIDs
             // based on an email address, or expose a provider token to chat.
             const result=signed?await user.linkWithPopup(provider):await auth.signInWithPopup(provider);
+            sessionChanged(auth.currentUser);
             if(!active()||id!==attempt)return;
             if(result?.user&&result.user.uid!==auth.currentUser?.uid)return show(auth.currentUser);
             if(!auth.currentUser||auth.currentUser.isAnonymous)throw {code:'auth/invalid-credential'};
@@ -303,7 +315,12 @@ export async function openAccount(){
       github.onclick=()=>run('GitHub');
       logout.onclick=()=>run(null);
     };
-    off=auth.onAuthStateChanged(show,error=>{
+    let displayed=auth.currentUser;
+    const renderSession=user=>{displayed=user;show(user)};
+    const resume=()=>{if(displayed!==auth.currentUser)renderSession(auth.currentUser)};
+    window.addEventListener('focus',resume);
+    document.addEventListener('visibilitychange',resume);
+    const unsubscribe=auth.onAuthStateChanged(renderSession,error=>{
       if(!active())return;
       ++attempt;clearTimeout(timer);
       status.textContent=errorText(error);
@@ -312,6 +329,7 @@ export async function openAccount(){
       google.textContent='Retry';
       google.onclick=openAccount;
     });
+    off=()=>{unsubscribe();window.removeEventListener('focus',resume);document.removeEventListener('visibilitychange',resume)};
   }catch(e){
     if(!active())return;
     status.textContent=errorText(e);
@@ -329,7 +347,7 @@ export function openLobby(host) {
   host.parentElement.scrollTop = 0;
   const find = s => root.querySelector(s);
   let closed = false, disconnect;
-  root.innerHTML = `<section><small>✦ &nbsp; POCKET GAMES</small><h2>Global lounge</h2>
+  root.innerHTML = `<section><small>✦ &nbsp; POCKET REALMS</small><h2>Global lounge</h2>
     <p>Meet other Pocket Realms players. Everyone in the room can read your posts.</p>
     <p>Keep it kind. Leave out links, contact details and real names. Tap a message to mute or report.</p>
     <button class="main" disabled>Connecting…</button><button class="login">Account</button>
