@@ -109,8 +109,6 @@ export function supperWare(){
     rod([0,.884,z],[0,.907,z],.004,0x321d16);
     turn(0,.898,z,[[0,0],[.022,.027],[.014,.048],[0,.088]],0xffb643,8);
   }
-  // Raised wax impression on the folded letter.
-  turn(0,.696,.25,[[.034,0],[.034,.009],[.028,.013],[.023,.01],[0,.01]],0x9a2223,10);
   return finish('Six supper settings');
 }
 

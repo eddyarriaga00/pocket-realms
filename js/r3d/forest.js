@@ -1206,6 +1206,7 @@ export async function forestSet(terrain,city=false,glowTex,frost={value:0},patch
     const {scene}=await loader.loadAsync(new URL('../../models/eclipse/'+name+'.glb'+version,import.meta.url).href);
     // The oath's solid base is only .8 tiles wide on either side of centre.
     // The pennants at ±1.3 project much farther into the camera path.
+    if(name==='font')scene.userData.wardWell=true;
     scene.userData.width=name==='post' ? .84 : name==='beacon' ? .64 : name==='font'?1.73:name==='oath'?2.05:Math.max(w,d);
     scene.rotation.y=turn||0;
     scene.position.set(x,terrain(x*16,z*16),z);

@@ -1245,7 +1245,7 @@ export function animate(ch, dt, st = {}) {
         _d.normalize().applyQuaternion(q);
         _q2.setFromUnitVectors(_up,_d);
         bone.parent.getWorldQuaternion(_q1).invert().multiply(_q2);
-        bone.quaternion.copy(_q1);
+        bone.quaternion.slerp(_q1,Number(st.seated));
       }
       foot.quaternion.copy(shin.getWorldQuaternion(_q1).invert().multiply(sole));
     }

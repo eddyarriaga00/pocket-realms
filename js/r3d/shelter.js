@@ -136,10 +136,9 @@ export function makePineRoad(ground){
   return woodwork(parts);
 }
 
-// Six settings and a letter on the washhouse trestle.
+// Six settings on the washhouse trestle.
 export function makeSupper(ground){
-  const parts=[[0,.673,0,.39,.014,2.32,0x88384a,0],
-    [0,.688,.21,.27,.015,.34,0xffe5ac,0]];
+  const parts=[[0,.673,0,.39,.014,2.32,0x88384a,0]];
   for(let i=-2;i<=2;i++)
     parts.push([i*.23,.62,0,.227,.085,2.3,i%2?0x915836:0x814a2e,0]);
   for(const side of [-1,1]){

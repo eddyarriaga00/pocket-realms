@@ -9507,7 +9507,17 @@ const G3 = {
     const page=document.getElementById('forestScene');
     if(!sc||!page?.dataset.shot||STUDIO||globalThis.__camOverride)return sc;
     const seconds=sc.elapsed??(performance.now()-page.pageStart)/1000;
-    return movingShot(sc,seconds,SET.calm||SET.reduceMotion,ROOM.inside);
+    const shot=movingShot(sc,seconds,SET.calm||SET.reduceMotion,ROOM.inside);
+    const part=page.scenePart,index=page.pageIndex;
+    const performanceId=sc.id==='inspect-starHall:shelf'?'book':
+      part==='lastMeal'?'letter':part==='promiseHome'?'rim':
+      part==='wellTest'?'well':part==='dispatch'&&index===1?'watch':null;
+    if(performanceId){
+      shot.performance=performanceId;
+      shot.elapsed=seconds;shot.page=index;
+      shot.cuff=P.stats.lostForest.seen?.archive==='cuff';
+    }
+    return shot;
   },
   get directedView(){
     if(!started)return null;

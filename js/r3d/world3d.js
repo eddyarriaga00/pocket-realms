@@ -1,3 +1,4 @@
+import {collegeActions} from './college-action.js';
 import {railAction} from './rail-action.js';
 import {stableYard,makeBucket,springPail,recipeTin} from './handcraft.js';
 import {solarTime} from '../eclipse/calendar.js';
@@ -2995,7 +2996,7 @@ export async function createR3D(G) {
     kumo.tick(null,dt,t,kumo.speed,{low:c.eliasMounted?0:.45+.25*Math.sin(t*.6)});
     horseGrade(kumo,x,y,kumo.yaw,dt);
   }
-  let railPerformance, mare=null,mareHead=0,rinsePail,tin;
+  let collegePerformance, collegeShot, railPerformance, mare=null,mareHead=0,rinsePail,tin;
   function springAction(shot){
     const recipe=shot?.action==='recipe';
     if(recipe&&!tin){
@@ -3220,10 +3221,17 @@ export async function createR3D(G) {
         z=keeperZ;
       }
       const x=u*TS,y=z*TS;
-      const rig=person(actor,actor.look,x,y,null,dt,{idleYaw:Math.atan2(P.x-x,P.y-y),snap:ready?7:3,height:actor.height,
+      const sitting=actor===daniel&&collegeShot?.performance==='rim';
+      const sit=sitting?(G.gentle||collegeShot.page?1:T.MathUtils.smoothstep(collegeShot.elapsed,.16,1.2)):0;
+      const rig=person(actor,actor.look,x,y,null,dt,{seated:sit,idleYaw:Math.atan2(P.x-x,P.y-y),snap:ready?7:3,height:actor.height,
         chore:ready?{work:'lantern',beat:t}:null,
         cast:actor===elias&&!ready,crouch:actor===daniel&&f.step===7,talk:actor===speaker&&!ready,
         listening:!!speaker&&actor!==speaker&&Math.hypot(P.x-x,P.y-y)<3.5*TS});
+      if(sitting&&rig){
+        const root=rig.ch.root;
+        root.position.set(415.18-.29*sit,gy(414*TS,205.5*TS)+.107*sit,205.86);
+        root.rotation.y=1.01;
+      }
       if(ready&&rig?.ch.root.visible)lampHand=rig.ch.bones['DEF-handL'];
     }
     if(onPractical(f)&&f.publicExam){
@@ -4855,6 +4863,33 @@ export async function createR3D(G) {
       lookout.visible=!!P.stats.lostForest?.campaign&&!ind&&
         (P.pk?.rock||!behind||Math.abs(camera.position.x-crag.x)>3.4||Math.abs(px-crag.x)>4);
     }
+    collegeShot=storyCamera;
+    if(bucket&&storyCamera?.performance==='well')bucket.visible=false;
+    if(storyCamera?.performance){
+      const {performance:act,elapsed,page}=storyCamera;
+      const t=G.gentle?4:elapsed;
+      const drift=.05*Math.sin(t*.65);
+      if(act==='rim'||act==='well'){
+        const y=gy(414*TS,205.5*TS);
+        if(act==='rim'){
+          camera.position.set(416.28+drift,y+1.36,207.66);
+          look=talkAim.set(414.85,y+.79,205.82);
+        }else{
+          camera.position.set(415.28+drift,y+2.38,207.14);
+          look=talkAim.set(414.42,y+.57,205.91);
+        }
+      }else if(act==='letter'&&!page){
+        const y=gy(415.55*TS,196.5*TS);
+        const close=T.MathUtils.smoothstep(t,1.55,3.6);
+        camera.position.set(415.34+.44*close+drift,y+1.89-.44*close,197.89-.76*close);
+        look=talkAim.set(415.83,y+.62,196.99);
+      }else if(act==='watch'){
+        const y=gy(415.65*TS,193*TS);
+        const close=T.MathUtils.smoothstep(t,.4,1.74);
+        camera.position.set(416.05-.34*close+drift,y+1.16-.155*close,194.67-.805*close);
+        look=talkAim.set(415.65,y+.82,193.31);
+      }
+    }
     camera.lookAt(look); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
     if(heroFill&&crossingNight){
       heroFill.position.set(px-.85,py+1.35,pz+.95);
@@ -5046,6 +5081,7 @@ export async function createR3D(G) {
         obj.visible=!(along>-.1 && along<1 && (dx-along*rayX)**2+(dz-along*rayZ)**2<radius*radius);
         // A high camera can see over the spring arch. A top-down
         // intersection alone used to hide the basin and expose the marker.
+        if(storyCamera?.performance==='well'&&obj.userData.wardWell)obj.visible=true;
         if(obj.userData.ripple&&storyCamera?.action==='wash')obj.visible=true;
         if(!obj.visible && obj.userData.ripple){
           const sightY=camera.position.y+(py-camera.position.y)*along;
@@ -5131,6 +5167,8 @@ export async function createR3D(G) {
     people(dt, t); springAction(storyCamera);
     if(!railPerformance&&storyCamera?.rail)railPerformance=railAction(scene);
     railPerformance?.(storyCamera,mare,chars.get(P)?.ch,G.gentle);
+    if(!collegePerformance&&storyCamera?.performance)collegePerformance=collegeActions(scene);
+    collegePerformance?.(storyCamera,chars.get(P)?.ch,chars.get(lily)?.ch,chars.get(sen)?.ch,camera,gy,P,G.gentle);
     groundPeople(woodland); creatures(dt, t);
     // Keep the current sign sweep and TV image when motion is reduced.
     if (!G.gentle) CTIME.value += weatherDt;

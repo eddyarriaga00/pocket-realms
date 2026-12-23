@@ -46,6 +46,33 @@ const assert=require('node:assert/strict');
   // Continue the very same exam save through registration, without
   // injecting a passing score or pre-completing the household choices.
   const continuous=process.argv.includes('--chapter3');
+  async function captureAction(name,elapsed){
+    const result=await p.evaluate(([name,elapsed])=>{
+      const d=document.getElementById('forestScene');
+      d.pageStart=performance.now()-elapsed*1000;
+      window.renderShot();
+      const o=name==='Daniel'?[...__r3.chars].find(([a])=>a.name===name)?.[1].ch.root:
+        __r3.scene.getObjectByName(name);
+      if(!o)return false;
+      for(let node=o;node;node=node.parent)if(!node.visible)return false;
+      if(name==='Daniel')return Math.abs(o.position.x-414.89)<.01;
+      if(name==='Family letter')return elapsed<2?o.rotation.y>0&&o.rotation.y<Math.PI:o.rotation.y===Math.PI;
+      if(name==='Suspended bucket'){
+        let visible=false;
+        __r3.scene.traverseVisible(obj=>{if(obj.userData.wardWell)visible=true});
+        return visible;
+      }
+      if(name==='Sen’s watch'){
+        const cuff=__game.P.stats.lostForest.seen.archive==='cuff';
+        const angle=o.getObjectByName('Minute hand').rotation.z;
+        const count=o.getObjectByName('Black thread').geometry.drawRange.count;
+        return cuff?angle>-2.47&&count>0:angle===-2.47&&count===0;
+      }
+      return o.children[0].rotation.y<.1;
+    },[name,elapsed]);
+    assert.ok(result,name+' staging at '+elapsed+'s');
+    await p.screenshot({path:'/tmp/action-'+name+'-'+elapsed+'.jpg'});
+  }
   const college=async()=>{
     if(!continuous)await p.evaluate(()=>Object.assign(__game.P.stats.lostForest,{
       step:20,age:18,seasons:true,publicExam:true,score:99,awakened:true,defeated:true,
@@ -60,6 +87,9 @@ const assert=require('node:assert/strict');
       if(process.env.SHOTS){
         await p.evaluate(()=>window.renderShot());
         await p.screenshot({path:'/tmp/college-'+name+'.jpg'});
+        if(name==='shelf')await captureAction('Open admissions register',3);
+        if(name==='well')await captureAction('Suspended bucket',2);
+        if(name==='sen')await captureAction('Sen’s watch',3);
       }
     };
     await spot(416.5,193);await tap('Enter');
@@ -94,7 +124,7 @@ const assert=require('node:assert/strict');
     await spot(415.4,205.5);await tap('Compare');
     await p.waitForFunction(()=>{
       let found=false;
-      __r3.scene.traverse(o=>{if(o.userData.width===1.73)found=true});
+      __r3.scene.traverse(o=>{if(o.userData.wardWell)found=true});
       return found;
     },null,{timeout:15000});
     await shot('well');await next();await next();await next(1);await next();await next(1);
@@ -144,6 +174,11 @@ const assert=require('node:assert/strict');
         if(process.env.SHOTS){
           await p.evaluate(()=>window.renderShot());
           await p.screenshot({path:'/tmp/exam-'+label+'.jpg'});
+          if(label==='Promise')await captureAction('Daniel',2);
+          if(label==='Share'){
+            await captureAction('Family letter',1.1);
+            await captureAction('Family letter',4);
+          }
         }
       }
       if(label==='Assign')return next(2);
