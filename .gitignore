@@ -2,3 +2,18 @@
 node_modules/
 .venv/
 *.log
+
+# Local credentials and Firebase developer state
+.env
+.env.*
+!.env.example
+!.env.sample
+.runtimeconfig.json
+.firebase/
+*firebase-adminsdk*.json
+*service-account*.json
+serviceAccountKey.json
+*.p8
+*.p12
+*.pfx
+*.key

@@ -52,7 +52,7 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
     }
     const hero = d => HEROES[+d?.look?.avatar] ? +d.look.avatar : 1;
     function show(id) {
-      for (const section of menu.children) section.hidden = section.id !== id;
+      for (const section of menu.querySelectorAll(":scope > section")) section.hidden = section.id !== id;
       menu.dataset.page = id;
       $('#' + id).scrollTop = 0;
     }
@@ -194,7 +194,7 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
     if (q.has('gate') || !(navigator.webdriver || q.has('nogate'))) {
       const gate = document.createElement('button'); gate.id = 'titleGate'; gate.type = 'button';
       gate.innerHTML = '<span>Every road must carry a stranger home</span><b>Touch to begin</b>';
-      $('#landing').append(gate); menu.classList.add('gated'); gate.onclick = begin; addEventListener('keydown', begin);
+      menu.append(gate); menu.classList.add('gated'); gate.onclick = begin; addEventListener('keydown', begin);
     } else menu.addEventListener('pointerdown', () => { try { unlock(); music('title'); } catch {} }, { once: true });
     menu.addEventListener('click', e => { if (e.target.closest('button') && !e.target.closest('#titleGate')) try { sfx('ui'); } catch {} });
     $('#tapGo').onclick = () => lockedSlot(slot)?slots():saved ? launch() : edit();
