@@ -666,9 +666,11 @@ export const FAUNA = {
     for (const g of legs) g.add(scl(sph(0.058, l, 0, -0.25, 0.02, 6, 5), 1, 0.6, 1.2));
     spine.position.y = -0.1;
     const root = grp(spine, ...legs);
+    let seated=0;
     return { root, mats: k.mats, tick(e, dt, t, sp) {
-      const sit = e.sit ? 1 : 0, ph = t * (5.5 + sp * 2.6), a = sit ? 0 : Math.min(0.7, sp * 0.3);
-      legs.forEach((g, i) => { g.rotation.x = Math.sin(ph + (i === 0 || i === 3 ? 0 : Math.PI)) * a + (sit ? (i > 1 ? -1.4 : -0.1) : 0); g.position.y = 0.27 - sit * (i > 1 ? 0.13 : 0.02); });
+      seated+=((e.sit?1:0)-seated)*(-Math.expm1(-dt*7));
+      const sit=seated, ph=t*(5.5+sp*2.6), a=(1-sit)*Math.min(.7,sp*.3);
+      legs.forEach((g, i) => { g.rotation.x = Math.sin(ph + (i === 0 || i === 3 ? 0 : Math.PI)) * a + sit * (i > 1 ? -1.4 : -0.1); g.position.y = 0.27 - sit * (i > 1 ? 0.13 : 0.02); });
       spine.rotation.x = -sit * 0.5; spine.position.y = -0.1 - sit * 0.03; head.rotation.x = sit * 0.5; head.rotation.y = Math.sin(t * 0.6 + (e.seed || 0)) * 0.35;
       tail.rotation.y = Math.sin(t * (e.wag ? 5 : 1.6) + (e.seed || 0)) * 0.6; tail.rotation.x = sit * 0.8; const j = e.joy > 0 ? Math.sin(Math.min(1, e.joy) * Math.PI) * 0.06 : 0; root.scale.y = 1 + j; } };
   },

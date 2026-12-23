@@ -2978,9 +2978,13 @@ export async function createR3D(G) {
         if(!entry.greeted&&entry.dwell>.8){
           const lines=greetings[route[0]];
           entry.greeted=G.greetTraveler(route[0],lines[entry.line%lines.length]);
-          if(entry.greeted)entry.line++;else entry.dwell=0;
+          if(entry.greeted){entry.line++;entry.greetTime=t}
+          else entry.dwell=0;
         }
-        person(actor,actor.look,pose.x*TS,pose.z*TS,yaw,dt,{height:actor.height,listening:near});
+        const greeting=facing&&entry.greeted&&t-entry.greetTime<1.3;
+        const chore=porter&&!pose.resting?{work:'pullCart',beat:t}:
+          greeting?{work:'greet',beat:t-entry.greetTime}:null;
+        person(actor,actor.look,pose.x*TS,pose.z*TS,yaw,dt,{height:actor.height,listening:facing,chore});
       }else{
         actor.sit=pet?.sitting||pose.resting&&!pet?.waiting;
         actor.wag=near&&!!pet?.friendly;

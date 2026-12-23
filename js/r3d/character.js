@@ -1253,7 +1253,7 @@ export function animate(ch, dt, st = {}) {
   // Blend work over the same locomotion skeleton. Aim in actor space so
   // hands reach the table even when a station faces the opposite wall.
   if(st.chore||ch.workBlend){
-    const active=st.chore&&(sp<.25||st.chore.work==='firstToll'||st.chore.work==='rainshade'||st.chore.work==='lantern'||st.chore.work==='carryPeel'||st.chore.work==='cradle'||st.chore.work==='jar');
+    const active=st.chore&&(sp<.25||st.chore.work==='pullCart'||st.chore.work==='firstToll'||st.chore.work==='rainshade'||st.chore.work==='lantern'||st.chore.work==='carryPeel'||st.chore.work==='cradle'||st.chore.work==='jar');
     ch.workBlend=(ch.workBlend||0)+((active?1:0)-(ch.workBlend||0))*(1-Math.exp(-10*dt));
     if(active){ch.task=st.chore.work;ch.workTime=st.chore.beat}
     if(!active&&ch.workBlend<.001)ch.workBlend=0;
@@ -1273,6 +1273,16 @@ export function animate(ch, dt, st = {}) {
       // The carrying arm stays clear of the hip while the free arm swings.
       // The elbow bends as the forearm reaches out to meet the handle.
       switch(k){
+        case 'pullCart':
+          // Shafts extend behind each hip. Leave the legs on the walking clip.
+          x=sign*.24;y=-1;z=-.34;
+          fx=sign*.09;bend=-.94;fz=-.24;
+          break;
+        case 'greet':
+          if(sign>0)continue;
+          x=-.56;y=-.40;z=.63;
+          fx=-.13+.22*wave;bend=.92;fz=.40;
+          break;
         case 'firstToll':
           if(sign>0)continue;
           x=-.22;y=-.52;z=.85;bend=.98;
