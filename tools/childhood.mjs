@@ -1,3 +1,4 @@
+import {wornArmour} from '../js/eclipse/armour.js';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
@@ -34,13 +35,15 @@ const start = game.indexOf('function kidProfile()');
 const end = game.indexOf('\n}',game.indexOf('function kidPockets()'))+2;
 const child = {};
 const {kidProfile,kidPockets} = runInNewContext(game.slice(start,end)+'\n({kidProfile,kidPockets})',{
-  P:{stats:{lostForest:{child}},look:{}}, childBeat:()=>CHILD[child.beat],
+  wornArmour,armourSummary:()=> 'Birchguard vest',
+  P:{stats:{lostForest:{child},armour:{barkVest:true},wornArmour:'barkVest'},look:{}}, childBeat:()=>CHILD[child.beat],
   CH3_AT:CHILD.findIndex(b=>b.n===3), CH2_AT:CHILD.findIndex(b=>b.n===2),
   GRAVES_AT:CHILD.findIndex(b=>b.graves), kidCard:(name,text)=>name+' '+text,
   ageLabel:()=>'', heroIcon:()=>'', heroAge:()=>7
 });
 for (const [i,b] of CHILD.entries()) {
   child.beat=i;
+  assert.equal(kidPockets().includes('Birchguard vest'), !b.asElias);
   assert.equal(kidPockets().includes('Brass bell'), !!b.hunter || i>=CHILD.findIndex(x=>x.age===11));
   assert.equal(kidProfile().includes('You went back to the crossing alone.'), !!b.graves);
   if (b.returnHome) assert.match(kidProfile(),/This evening/);

@@ -1,0 +1,219 @@
+const { webkit } = require('playwright');
+(async () => {
+  const b = await webkit.launch({ executablePath: process.env.WEBKIT });
+  try {
+    const p = await b.newPage({
+      viewport: { width: 720, height: 410 },
+      isMobile: true,
+      hasTouch: true,
+      serviceWorkers: 'block',
+    });
+    const err = [];
+    p.on('console', (msg) => {
+      if (/shader error/i.test(msg.text())) err.push(msg.text().slice(0, 500));
+    });
+    p.on('pageerror', (e) => err.push(e.message));
+    await p.route('https://**', (r) => r.abort());
+    await p.route('**/js/game.js*', async (r) => {
+      const a = await r.fetch();
+      await r.fulfill({
+        response: a,
+        body: (await a.text())
+          .replace(
+            'window.__game = {',
+            "window.setHand = left=>{SET.lefty=left;document.body.classList.toggle('lefty',left)};window.__game = {",
+          )
+          .replace(
+            'child={beat:0}',
+            'child={beat:CHILD.findIndex(b=>b.mid==="mark"),i:0,v:6,intro:1}',
+          ),
+      });
+    });
+    await p.goto((process.argv[2] || 'http://localhost:8175') + '/play.html', {
+      waitUntil: 'domcontentloaded',
+    });
+    await p.tap('#start.ready #tapGo');
+    await p.tap('#enter');
+    await p.waitForFunction(
+      () => window.__game?.childDbg()?.kind === 'walk' && window.__r3?.camera,
+    );
+    await p.waitForTimeout(4800);
+    const assert = require('node:assert/strict');
+    p.setDefaultTimeout(16000);
+
+    // Force the maximum button set and two nearby actions, even when locked
+    // at this age. Flush WebKit's media query changes before hit testing.
+    const failures = [];
+    async function audit(stage) {
+      for (const [width, height] of [
+        [669, 951],
+        [951, 669],
+        [669, 867],
+        [951, 585],
+        [382, 580],
+        [594, 368],
+        [440, 956],
+        [874, 402],
+      ]) {
+        await p.setViewportSize({ width, height });
+        await p.waitForFunction(
+          (w) => matchMedia('(orientation:landscape)').matches === w,
+          width > height,
+        );
+        await p.waitForTimeout(450);
+        await p.screenshot();
+        await p.waitForTimeout(250);
+        const data = await p.evaluate(() => {
+          const use = document.querySelector('#bUse');
+          use.classList.remove('idle');
+          use.classList.add('hot');
+          if (document.body.classList.contains('eclipseRoam'))
+            for (const id of [
+              'bA1',
+              'bA2',
+              'bA3',
+              'bRide',
+              'bStorm',
+              'bSeal',
+            ]) {
+              const el = document.getElementById(id);
+              if (el) {
+                el.classList.remove('locked', 'idle');
+                el.style.setProperty('display', 'grid', 'important');
+                el.style.setProperty('opacity', '1', 'important');
+              }
+            }
+          const more = document.querySelector('#useMore');
+          more.classList.add('on');
+          more.innerHTML = '<button>Remember</button><button>Talk</button>';
+          if (!document.querySelector('#subs .line'))
+            document.getElementById('subs').innerHTML =
+              '<div class="line">Elias: Cross the bridge and follow the lanterns. I will meet you at the gate.</div>';
+          const block = [];
+          for (const x of [0.48, 0.5, 0.52])
+            for (const y of [0.42, 0.5, 0.55]) {
+              const e = document.elementFromPoint(
+                innerWidth * x,
+                innerHeight * y,
+              );
+              if (e?.closest('button,#mini,#quest'))
+                block.push(e.id || e.parentElement.id);
+            }
+          // Send a drag through the actual element under the finger, using
+          // WebKit's event listeners and the game's pending yaw before RAF.
+          const x =
+            innerWidth *
+            (document.body.classList.contains('lefty') ? 0.46 : 0.54);
+          const y = innerHeight * 0.49;
+          const target = document.elementFromPoint(x, y);
+          const start = __r3.cam.pY;
+          for (const type of ['touchstart', 'touchmove', 'touchend']) {
+            const touch = {
+              identifier: 721,
+              clientX: type === 'touchstart' ? x : x + 34,
+              clientY: y,
+              target,
+            };
+            const event = new Event(type, { bubbles: true, cancelable: true });
+            Object.assign(event, {
+              touches: type === 'touchend' ? [] : [touch],
+              changedTouches: [touch],
+            });
+            target.dispatchEvent(event);
+          }
+          if (__r3.cam.pY === start)
+            block.push(
+              'camera drag blocked by ' + target.tagName + '#' + target.id,
+            );
+          const pack = [
+            ...document.querySelectorAll(
+              '#btns>button,#useMore,#bFocus,#bPhone,#quest,#mini,#hotbar,#stick,#subs,#inv',
+            ),
+          ]
+            .filter((el) => {
+              const s = getComputedStyle(el);
+              return (
+                el.getBoundingClientRect().width &&
+                el.getBoundingClientRect().height &&
+                s.visibility === 'visible' &&
+                +s.opacity > 0 &&
+                !el.classList.contains('idle')
+              );
+            })
+            .map((el) => {
+              const r = el.getBoundingClientRect();
+              return [
+                el.id,
+                ...[r.left, r.top, r.width, r.height].map(Math.round),
+              ];
+            });
+          const clashes = block;
+          if (more.scrollHeight > more.clientHeight + 1)
+            clashes.push(['clipped', more.clientHeight, more.scrollHeight]);
+          for (const [i, [k, x, y, w, h]] of pack.entries()) {
+            if (
+              x < 0 ||
+              y < 0 ||
+              x + w > innerWidth + 1 ||
+              y + h > innerHeight + 1
+            )
+              clashes.push(k + ' out');
+            for (const [l, a, b, c, d] of pack.slice(i + 1))
+              if (
+                Math.min(x + w, a + c) - Math.max(x, a) > 2 &&
+                Math.min(y + h, b + d) - Math.max(y, b) > 2
+              )
+                clashes.push(k + '-' + l);
+          }
+          return {
+            pack,
+            clashes,
+            h: innerHeight,
+            body: document.body.className,
+          };
+        });
+        if (data.clashes.length)
+          failures.push({ stage, width, height, ...data });
+        if (process.env.SHOTS)
+          await p.screenshot({
+            path:
+              process.env.SHOTS + '/' + stage + width + 'x' + height + '.jpg',
+          });
+      }
+    }
+    await p.evaluate(() => {
+      const g = __game.childDbg().goal;
+      Object.assign(__game.P, { x: g.x - 10, y: g.y });
+    });
+    await p.waitForSelector('#bUse.hot');
+    await audit('post');
+    await p.evaluate(() => window.setHand(true));
+    await audit('postmirror');
+    await p.evaluate(() => window.setHand(false));
+    await p.evaluate(() =>
+      Object.assign(__game.P, { x: 482 * 16, y: 203 * 16 }),
+    );
+    await p.keyboard.down('w');
+    await p.waitForFunction(() => __game.P.stats.lostForest.away);
+    await p.keyboard.up('w');
+    await p.waitForFunction(() =>
+      document.body.classList.contains('eclipseRoam'),
+    );
+    await p.addStyleTag({
+      content:
+        '#btns .art,#btns #bStorm{display:grid!important} #bUse{opacity:1!important;visibility:visible!important}',
+    });
+    await audit('combat');
+    await p.evaluate(() => window.setHand(true));
+    await audit('mirror');
+    assert.deepEqual(err, []);
+    if (failures.length) console.log(JSON.stringify(failures));
+    assert.equal(failures.length, 0);
+    console.log('32 WebKit layouts passed, story and free roam, both hands');
+  } finally {
+    await b.close();
+  }
+})().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

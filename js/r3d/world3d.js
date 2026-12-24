@@ -1,3 +1,4 @@
+import {wornArmour} from '../eclipse/armour.js';
 import {trailLife,patrol,greetings,shyAnimal,kilnShift,companion} from '../eclipse/trail-life.js';
 import {streamOutlands} from './outlands.js';
 import {outposts,outlandClutter} from '../eclipse/outlands.js';
@@ -3444,6 +3445,16 @@ export async function createR3D(G) {
       air: !!vault || P.jT>0 && !P.dead && !P.car && !P.riding && !P.pk && !rideBoard && !G.onBus,
       jumpPhase: vault?.08+.59*vault:P.jT>0 && P.jD>0 ? clamp(1-P.jT/P.jD) : 0,
       down: P.dead, lift: P.riding ? mLift : cartOn ? .86 : bikeOn ? (drv && drv.bikeY || 0.3) : P.sit ? 0 : (P.jz || 0) + over12 + (rideBoard ? .128+.075*rideBoard.manual : 0), crouch: frameChild?.atStones || (!!Mo&&mu<=.14) || (frameChild?.jar?.t > .1 && frameChild.jar.t < 2.02) || bikeOn && !cartOn || !!(rideBoard && rideBoard.air) || !!(P.workout && P.workout.down) || P.stance === 'crouch', crawl: P.stance === 'crawl', pick: P.pickAt && !P.dead ? Math.min(1, (performance.now() - P.pickAt) / 800) : 0, pickAt: P.pickAt ? pickPt.set(P.pickX / TS, 0, P.pickY / TS) : null, jog: P.workout && P.workout.k === 'run' ? 1.5 + (P.workout.pace || 0) * 3.5 : 0, roll: bikeOn && drv ? drv.roll||0 : rideBoard ? -.24*rideBoard.manual : 0, pitch: vault ? -.33*Math.sin(vault*Math.PI) : bikeOn ? (cartOn ? 0 : 0.18) : rideBoard ? bank*.55 + rideBoard.settle*.08 : 0, alt: vault ? .83*over+.19*Math.sin(vault*Math.PI) : P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.5 : 1.36) * PS : cartOn ? -.246 : P.sit ? (P.sit.step ? (frameChild?.stepLesson ? 0 : STEP_SIT) : -.2) : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: !!P.sit || !!P.car || !!G.onBus || P.riding || P.dead || !!rideBoard || !!(P.pk && P.pk.mode === 'fly'), snap: bikeOn ? 40 : rideBoard ? (rideBoard.trick && rideBoard.trick.k === 'spin' ? 1000 : 10) : 16, hide: (!!G.inspect && !firstToll) || !!G.watchman || blink || (!!P.car && !bikeOn) || !!G.onBus, dance: G.photoPose === 'dance' || !!G.dancing, talk: G.photoPose === 'talk' || !!P.cutTalk, cast: (!!G.casting && !P.riding) || !!G.burstCine || G.photoPose === 'cast' || !!(P.pk && P.pk.mode === 'zip') });
+    // Reuse the actor's material so changing a coat costs no extra draw calls.
+    const fabric=me?.ch.mesh.material.userData;
+    if(fabric?.fieldDye){
+      const piece=G.started&&!G.studio&&!frameChild?.asElias&&P.stats?wornArmour(P.stats):undefined;
+      if(fabric.wornPiece!==piece?.id){
+        if(piece)fabric.fieldDye.fromArray(piece.tint);
+        else fabric.fieldDye.set(1,1,1);
+        fabric.wornPiece=piece?.id;
+      }
+    }
     if (me && !P.mount) rideYaw = me.yaw; /* she always arrives facing the way he faces */
     // On the bike and the jet ski both hands go to the bar ends, wherever the steering and the lean have put them.
     if(me&&bikeOn&&drv&&drv.m.userData.bar&&!P.car.skiff){

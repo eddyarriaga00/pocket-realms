@@ -203,10 +203,12 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role,sti
   // Seconds, running blend, eyelid closure and jaw opening.
   const motion=new T.Vector4();
   material.userData.motion=motion;
+  const fieldDye=material.userData.fieldDye=new T.Vector3(1,1,1);
   const gaze=material.userData.gaze=new T.Vector2();
   const stride=material.userData.stride={value:0};
   material.onBeforeCompile=shader=>{
     const [cloth,hair,trim,gem,skin,iris]=household[role]?.map(hex=>new T.Color(hex))||palettes[id];
+    shader.uniforms.fieldDye={value:fieldDye};
     shader.uniforms.order={value:id};
     shader.uniforms.keeper={value:keeperId[role]||0};
     shader.uniforms.features={value:features[id]};
@@ -619,6 +621,7 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role,sti
       }
     `);
     shader.fragmentShader=common+`
+      uniform vec3 fieldDye;
       uniform sampler2D faces, tailoring, childhood;
       uniform vec4 features, early;
       uniform vec2 nose, gaze;
@@ -1275,6 +1278,8 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role,sti
         float etch=smoothstep(.14,.32,albedo.r);
         albedo*=mix(vec3(1.26,.73,2.05),vec3(1.),etch);
       }
+      // Dye the torso fabric only. Keep skin, face and heirloom cape intact.
+      if(keeper==0. && (panel==18. || panel==19. || (panel==0. && rest.y>1.06 && rest.y<1.47)))albedo*=fieldDye;
       diffuseColor.rgb*=albedo;
     `).replace('#include <specularmap_fragment>',`
       #include <specularmap_fragment>

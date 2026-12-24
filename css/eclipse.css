@@ -210,7 +210,7 @@ body.r3d.forestPath #btns #useMore button{border-radius:0;background:linear-grad
 body.r3d.forestPath:not(.contrast) #btns #useMore i{border-radius:0;background:rgba(233,227,216,.1);box-shadow:inset 0 0 0 1px var(--line);color:var(--bone)}
 body.r3d.forestPath #btns #useMore b{font:700 11.5px/1.1 var(--caps);letter-spacing:.08em;color:var(--bone)}
 body.r3d.forestPath:not(.contrast) #btns #useMore small{font:400 italic 12px/1.1 var(--book);color:var(--ash)}
-body.r3d.forestPath #btns #bSeal{--y:105px!important;width:44px!important;height:44px!important}
+body.r3d.forestPath #btns #bSeal{--y:105px;width:44px!important;height:44px!important}
 body.forestPath #hotbar{gap:8px}
 /* the dark closes in when the child strays from Elias's lantern */
 #ecDark{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity 1.2s ease;background:radial-gradient(ellipse 85% 60% at 50% 55%,rgba(5,4,10,0) 0%,rgba(5,4,10,0) 22%,rgba(5,4,10,.6) 62%,rgba(5,4,10,.95) 100%)}
@@ -536,8 +536,8 @@ body:is(.forestPath,.eclipseRoam) #journal #jTabs button.on{background:rgba(233,
 body:is(.forestPath,.eclipseRoam) #journal #jTabs button i{filter:grayscale(1) brightness(1.5)}
 body:is(.forestPath,.eclipseRoam) #journal :is(.jwrite,#jLine){font-family:'EB Garamond',Georgia,serif}
 
-/* the pause menu during the childhood chapters: a boy and his pockets, no gear or crafting */
-#bag.kidBag .tabs [data-tab="arts"],#bag.kidBag .tabs [data-tab="craft"],#bag.kidBag .tabs [data-tab="feats"],#bag.kidBag .mxp{display:none!important}
+/* the pause menu during the childhood chapters: field armour stays with Shibu */
+#bag.kidBag .tabs [data-tab="arts"],#bag.kidBag:not(.fieldLessons) .tabs [data-tab="craft"],#bag.kidBag .tabs [data-tab="feats"],#bag.kidBag .mxp{display:none!important}
 #bag.kidBag{background:linear-gradient(180deg,#15131b,#0b0a0f)}
 #bag.kidBag #mTitle,#bag.kidBag .tabs span{font-family:Cinzel,serif;letter-spacing:.14em}
 .kidPage{max-width:560px;margin:0 auto;padding:4px 2px 18px;color:#e9e3d8;font-family:'EB Garamond',Georgia,serif}
@@ -1113,3 +1113,115 @@ html, body.r3d { background-color: #0b0a0f; }
     #chronicle footer button { min-width:60px }
   }
 }
+
+/* Keep the thumb controls at the outside edge, including when skills unlock.
+   The notch lesson, vehicles and climbing have their own control layouts. */
+@media (pointer:coarse) {
+  body.r3d:is(.forestPath,.eclipseRoam):not(.driving):not(.gullRock) #btns:not(.notchChoice) {
+    --prompt-row:194px;
+    bottom:calc(var(--sb) + 24px);
+    & #bAtk {--x:6px;--y:6px}
+    & #bDash {--x:84px;--y:10px}
+    & #bCrouch {--x:138px;--y:10px}
+    & #bJump {--x:6px;--y:82px}
+    & #bSprint {--x:60px;--y:82px}
+    & #bRide {--x:114px;--y:82px}
+    & #bStorm {--x:169px;--y:78px}
+    & #bA1 {--x:6px;--y:138px}
+    & #bA2 {--x:60px;--y:138px}
+    & #bA3 {--x:114px;--y:138px}
+    & #bSeal {--x:169px;--y:138px;width:48px;height:48px}
+    & #bUse {--x:6px;--y:var(--prompt-row);max-width:min(174px,41vw)}
+    & #useMore {
+      bottom:calc(var(--prompt-row) + 52px);
+      right:6px;
+      max-height:calc(100dvh / var(--uiz,1) - var(--prompt-row) - 215px - var(--st) - var(--sb));
+      overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;
+    }
+    &:is(.lefty #btns) #useMore {left:6px;right:auto}
+    & #useMore.on {pointer-events:auto}
+    & #useMore button {flex:none;touch-action:pan-y}
+  }
+  body.r3d.forestPath.beforeSword:not(.driving):not(.gullRock) #btns:not(.notchChoice){--prompt-row:138px}
+  body.r3d:is(.forestPath,.eclipseRoam) #bPhone {position:relative;right:auto;top:auto}
+  body.r3d:is(.forestPath,.eclipseRoam) #bFocus {width:44px;height:44px}
+  body.r3d:is(.forestPath,.eclipseRoam) #subs {max-width:calc(94vw / var(--uiz,1))}
+  body.r3d.eclipseRoam #subs {bottom:auto;top:calc(var(--st) + 145px);width:min(84vw,440px)}
+}
+@media (pointer:coarse) and (orientation:landscape) and (max-height:500px) {
+  body.r3d:is(.forestPath,.eclipseRoam):not(.driving):not(.gullRock) #btns:not(.notchChoice) {
+    --prompt-row:136px;
+    bottom:calc(var(--sb) + 12px);
+    & #bJump {--x:138px;--y:10px}
+    & #bSprint {--x:190px;--y:10px}
+    & #bCrouch {--x:242px;--y:10px}
+    & #bA1 {--x:6px;--y:84px}
+    & #bA2 {--x:56px;--y:84px}
+    & #bA3 {--x:106px;--y:84px}
+    & #bStorm {--x:158px;--y:80px}
+    & #bSeal {--x:216px;--y:81px}
+    & #bRide {--x:178px;--y:136px}
+    & #bUse {max-width:min(165px,29vw)}
+    & #useMore {gap:2px;max-height:calc(100dvh - 278px - var(--st) - var(--sb))}
+  }
+  body.r3d:is(.forestPath,.eclipseRoam) .tr {display:flex;flex-direction:row-reverse;align-items:flex-start}
+  body.r3d.eclipseRoam #subs {top:calc(var(--st) + 74px);width:54vw}
+  body.r3d.eclipseRoam #subs .line {font-size:14px;line-height:1.2}
+}
+
+/* The field kit opens off the pause page, leaving the camera unobstructed. */
+#ecPause {overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;align-items:safe center}
+#ecPause .epGear {width:100%;display:grid;gap:7px;padding:12px 6px;margin:0 0 12px;border-block:1px solid #d8b58742}
+#ecPause .epGear small {color:#d8b587;font-size:10px;letter-spacing:.2em}
+#ecPause .epGear b {font:normal 16px/1.2 Georgia,serif;color:#f6ecd9}
+#ecPause .epGear button {background:#ffffff08;color:#e8cdaa;min-height:44px;border:1px solid #d8b58742}
+#ecPause .epIn>nav {grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;width:100%}
+#ecPause nav button {font-size:14px;letter-spacing:.1em;border:1px solid #ede2cf30;background:#19151ac9;padding:10px 4px}
+#ecPause nav button[data-p=resume]{grid-column:1/-1;background:linear-gradient(110deg,#4a3931,#272022);border-color:#d5b38188}
+#ecPause nav button[data-p=armour],#ecPause nav button[data-p=craft]{color:#edd1a4}
+#ecPause .epCount {display:block;font:italic 13px/1.2 Georgia,serif;letter-spacing:0;text-transform:none;color:#bed9bd;margin-top:3px}
+#ecPause nav button:focus-visible {outline:2px solid #d8b587;outline-offset:1px}
+#ecPause nav button:only-child,#ecPause nav button:last-child:nth-child(even){grid-column:1/-1}
+@media(orientation:landscape) and (max-height:700px){
+  #ecPause .epGear{margin:0;padding:8px 0}
+  #ecPause .epIn>nav{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #ecPause .epIn>nav button{min-height:44px;padding:6px 2px;font-size:13px}
+  #ecPause nav button[data-p=resume],#ecPause nav button:last-child:nth-child(even){grid-column:auto}
+}
+@media(max-height:620px) and (orientation:portrait){
+  #ecPause .epRule{margin:7px 0}
+  #ecPause h2 {font-size:24px}
+  #ecPause .epGear{padding:6px 0}
+}
+#bag .armourIcon{width:32px;height:32px}
+#bag .armourSummary {margin:12px 0;padding:12px;color:#f7e9d1;background:#2e2521;border-left:2px solid #d8b587}
+#bag .armourSummary p{font:15px/1.4 Georgia,serif;margin:6px 0 0;color:#e0d6cb}
+#bag .bookActions [data-equip-armour]{width:100%;color:#f4d9ac;border-color:#d5b381}
+#bag .bookRecipe small {font-size:12px;letter-spacing:.04em;color:#e4ca9e}
+#bag .bookRecipe b {overflow-wrap:anywhere}
+body:has(#ecPause) #subs {visibility:hidden}
+
+@media (pointer:coarse) and (orientation:landscape) and (min-height:501px){
+  body.r3d:is(.forestPath,.eclipseRoam) #subs {max-width:calc(54vw / var(--uiz,1))}
+  /* Wide displays can show every nearby action above the skills. */
+  body.r3d:is(.forestPath,.eclipseRoam) .tr {display:flex;flex-direction:row-reverse;align-items:flex-start}
+  body.r3d:is(.forestPath,.eclipseRoam):not(.driving):not(.gullRock) #btns:not(.notchChoice) #useMore {
+    max-height:calc(100dvh / var(--uiz,1) - var(--prompt-row) - 170px - var(--st) - var(--sb));
+  }
+  body.r3d.forestPath:not(.building) #inv .slot:nth-child(n+4){display:none}
+  body.r3d.forestPath:not(.building) #inv[data-more]::after{content:attr(data-more);align-self:center;font-size:12px;background:#100f16bb;color:var(--bone);padding:4px 6px;border-radius:12px}
+}
+
+#bag .partTip:not(:empty){border-left:2px solid #d3b28a;padding:8px 10px;margin:8px 0;color:#e3c9ab;background:#30262a}
+#bag .armourLink{display:flex;align-items:center;gap:10px;text-align:left;width:100%;padding:10px;min-height:48px;background:#30262a;color:#f3e6d8;border:1px solid #d5b38166}
+#bag .armourLink span{flex:1}
+#bag .armourLink small{display:block;color:#debb90}
+#bag .bookMats button[data-lack]{border-style:dashed;color:#f3bfaa}
+#bag .bookMats button:not([data-lack]) b{color:#b7e1bb}
+@media (pointer:coarse) and (orientation:landscape) and (max-height:500px){
+  body.r3d.lefty.forestPath #subs {left:65%}
+}
+@media (pointer:coarse) and (orientation:landscape) and (min-height:501px) and (max-height:700px){
+  body.r3d.forestPath:not(.huntCine) #subs .line {font-size:15px;line-height:1.2;padding:3px 10px}
+}
+#bag .compareArmour{color:#edd1a4;font:italic 16px/1.25 Georgia,serif;margin:0 0 8px}

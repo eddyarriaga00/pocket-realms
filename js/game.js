@@ -1,4 +1,5 @@
 import {roadTraders} from './eclipse/road-trade.js';
+import {ARMOUR,armourIcon,wornArmour,wearArmour,afterArmour,protection} from './eclipse/armour.js';
 import {recipeBook} from './eclipse/recipe-book.js';
 import {slotWriter,protectedSlot} from './save-guard.js';
 import {frontier,outposts,outlandHit,outlandClutter} from './eclipse/outlands.js';
@@ -275,7 +276,10 @@ const ITEMS = Object.keys(ITEM_NAMES);
 const MATERIALS = ['wood', 'stone', 'iron', 'berry', 'meat', 'cooked', 'hide', 'gel', 'essence', 'ember', 'cinder', 'pepper', 'fish', 'cfish'];
 const SELL = { wood: 1, stone: 1, berry: 1, meat: 2, cooked: 3, hide: 3, gel: 2, iron: 6, essence: 8, ember: 4, cinder: 9, pepper: 2, fish: 3, cfish: 5, tonic: 6 }; // what a trader pays for one
 const BLADE_DMG = [0, 2, 3, 4, 5, 7];
+const fieldArmour=ARMOUR.map(piece=>({...piece, section:'armour',
+  once:()=>P.stats.armour?.[piece.id]===true}));
 const RECIPES = [
+  ...fieldArmour,
   { id: 'fire', section: 'camp', kit:'fire', name: 'Campfire', note: 'Warmth and light. Keep it fed with wood. Shades and wolves stay out of its light.', cost: { wood: 6, stone: 3 } },
   { id: 'pick', section: 'tools', name: 'Stone Pick', note: 'Mine the orange-speckled iron rocks in the crags.', cost: { wood: 4, stone: 5 }, once: () => P.pick },
   { id: 'bandage', section: 'provisions', kit:'bandage', name: 'Bandage', note: 'Store in your backpack. Use one to recover up to 40 HP.', cost: { berry: 2, gel: 2 } },
@@ -1670,10 +1674,22 @@ const WRAR = [['Common', '#8f9cba', '#46506e', '#b8c4e0'], ['Uncommon', '#45cf9c
 const BLADE_COLS = ['#c9d2de', '#dfe9f5', '#bfe2ff', '#9fd8ff', '#d9b6ff'];
 const wepRar = k => k === 'blade' ? Math.max(0, Math.min(4, P.blade - 1)) : { bow:1,twin:2,charm:2,luna:2,nova:3,bat: 0, pistol: 1, smg: 2, shotgun: 3, rifle: 4 }[k] || 0;
 const wepArt = k => { const u = r3 && r3.wepIcon ? r3.wepIcon(k, BLADE_COLS[Math.min(4, P.blade | 0)]) : null; return u ? `<img src="${u}" alt="">` : wepSvg(k); };
-let hbKey = '', hbNameT = 0;
+let hbState, hbNameT = 0;
+// The slots can mutate in place. Check only what the hotbar actually draws,
+// without serializing two ammunition tables on every animation frame.
+function hotbarMatches(s){
+  if(!hbState||hbState.id!==s.cur||hbState.blade!==P.blade||hbState.reload!==(P.reloadT>0)||
+    hbState.world!==!!r3||hbState.own.length!==s.own.length)return false;
+  for(let i=0;i<s.own.length;i++){
+    const k=s.own[i];
+    if(k!==hbState.own[i]||hbState.mag[k]!==s.mag[k]||hbState.res[k]!==s.res[k])return false;
+  }
+  return true;
+}
 function hotbar(force = false) {
-  const s = WS(), id = s.cur, W = WEP[id]; P.wep = id; const key = [id, s.own.join(), JSON.stringify(s.mag), JSON.stringify(s.res), P.reloadT > 0, P.blade, !!r3].join('|'); if (!force && key === hbKey) return;
-  const changed = hbKey && hbKey.split('|')[0] !== id; hbKey = key;
+  const s = WS(), id = s.cur, W = WEP[id]; P.wep = id; if(!force&&hotbarMatches(s))return;
+  const changed=hbState&&hbState.id!==id;
+  hbState={id,blade:P.blade,reload:P.reloadT>0,world:!!r3,own:s.own.slice(),mag:{...s.mag},res:{...s.res}};
   { const a = $('#bAtk .ic.a'); if (a) a.outerHTML = id === 'blade' ? svgI('atk', 'a') : wepSvg(id).replace('class="ic w', 'class="ic a w'); } $('#bAtk').classList.toggle('gun', !!W.gun);
   const box = $('#hbW'); if (!box) return;
   box.innerHTML = s.own.filter(k => k !== 'fist' && fitsStory(k) && !(childActive() || k !== 'bow' && beforeSword())).map(k => { const g = WEP[k].gun, dry = g && !(s.mag[k] > 0) && !(s.res[k] > 0), R = WRAR[wepRar(k)];
@@ -2041,7 +2057,10 @@ function hurt(n, fx, fy, cause = 'Combat') {
   /* The story's fights: blows land half again as hard, but nothing kills from a standing start. Once in a while a blow that
      should have finished you leaves a single breath, and half of what any blow takes can be won back by answering it. */
   const story = tires();
-  if (story) { n = Math.round(n * 1.55);
+  if(story)n=Math.round(n*1.55);
+  // Only real combat. Never touch the childhood escape, falls or scripted costs.
+  if(!childActive())n=afterArmour(n,cause,P,clock.night);
+  if (story) {
     if (n >= P.hp && !(P.breathCd > 0)) { n = Math.max(0, Math.ceil(P.hp) - 1); P.breathCd = 75; P.breathIT = 1; callout = { text: 'LAST BREATH', col: '#ff6ad5', life: 1.3, max: 1.3 }; slow = 0.55; sfx('bell'); rings.push({ x: P.x, y: P.y, life: 0.6, max: 0.6, r: 40, col: '#ff6ad5' }); }
     P.rally = Math.round(n * 0.5); P.rallyT = 4.5; }
   if (P.riding) { ride(false); toast('Thrown from the saddle!'); }
@@ -3305,7 +3324,15 @@ function eatItem(k) {
 
 /* ---------- crafting and building ---------- */
 function atCookingFire(){return nearest('fire',P.x,P.y,26)?.fuel>0}
-function canCraft(r) { return Object.entries(r.cost).every(([k, v]) => (P.inv[k] || 0) >= v) && !(r.once && r.once()) && !(r.need && !r.need()); }
+// Recipe prices are static. The HUD checks them four times per second.
+const materialCosts=new Map(RECIPES.map(r=>[r,Object.entries(r.cost)]));
+function canCraft(r) {
+  const cost=materialCosts.get(r);
+  for(let i=0;i<cost.length;i++){
+    if((P.inv[cost[i][0]]||0)<cost[i][1])return false;
+  }
+  return !r.once?.() && (!r.need || r.need());
+}
 // Packed items travel with the save. World arrays still hold only placed objects.
 const kitIds=['fire','bed','wall','bandage'];
 const packed=id=>P.stats.campKit?.[id] || 0;
@@ -3315,15 +3342,20 @@ function pack(id,n=1){
 }
 function craft(id,count=1) {
   const r = RECIPES.find(r => r.id === id);
-  if(!r || !canCraft(r)){sfx('deny');return;}
+  if(!r || !fieldRecipes().includes(r) || !canCraft(r)){sfx('deny');return;}
   // A stack needs just one inventory redraw and save.
-  const cost=Object.entries(r.cost);
+  const cost=materialCosts.get(r);
   const qty=r.once?1:Math.min(clamp(Math.floor(count)||1,1,5),...cost.map(([k,v])=>Math.floor(P.inv[k]/v)));
   for(const [k,v] of cost)P.inv[k]-=v*qty;
   if(r.kit){
     pack(r.kit,qty);
     if(id==='fire')P.stats.fires+=qty;
     toast(r.name+' stored · Backpack ×'+packed(r.kit));
+  }
+  if(r.section==='armour'){
+    (P.stats.armour??={})[id]=true;
+    craftFilter='armour';craftSel=id;
+    toast(r.name+' made · Equip when ready');
   }
   if (id === 'pick') { P.pick = true; toast('Stone Pick made. Iron is in the grey crags.'); }
   let extra=0;
@@ -3364,7 +3396,10 @@ for (const k of ITEMS) deferIcon(ICON_URL,k,()=>icon(k));
 ICON_URL.coin = 'data:image/svg+xml,' + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='2.5' y='8' width='27' height='16' rx='3.5' fill='#23a58e' stroke='#c9fff3' stroke-width='1.6'/><circle cx='16' cy='16' r='5.2' fill='#137462'/><path d='M18 13.6c-.5-.7-1.3-1-2.1-1-1.2 0-2 .6-2 1.5 0 2 4.3 1.1 4.3 3.3 0 .9-.9 1.6-2.2 1.6-1 0-1.8-.4-2.3-1.1M16 11.5v9' stroke='#eafff9' stroke-width='1.3' fill='none' stroke-linecap='round'/></svg>"); // cash: a teal note, not a gold coin
 function renderInv() {
   const have = ITEMS.filter(k => P.inv[k] > 0);
-  $('#inv').innerHTML = have.map(k => `<span class="slot ${k === 'lantern' ? 'gold' : ''}"><img src="${ICON_URL[k]}" alt="${ITEM_NAMES[k]}"><b>${P.inv[k]}</b></span>`).join('');
+  const inv=$('#inv');
+  if(have.length>3)inv.dataset.more='+'+(have.length-3);
+  else delete inv.dataset.more;
+  inv.innerHTML = have.map(k => `<span class="slot ${k === 'lantern' ? 'gold' : ''}"><img src="${ICON_URL[k]}" alt="${ITEM_NAMES[k]}"><b>${P.inv[k]}</b></span>`).join('');
 }
 
 /* ---------- build mode: tile-snapped pieces you place in front of you ---------- */
@@ -5369,7 +5404,7 @@ try {
 } catch {}
 let itemSel = null, craftFilter = 'all', craftSel = null, wipeArm = 0;
 for (const k of ['fire', 'pick', 'bandage', 'wall', 'bed', 'blade1', 'blade2', 'blade3', 'blade4', 'blade5', 'cloak', 'plate']) deferIcon(ICON_URL,k,()=>icon(k));
-const RECIPE_ICON = { grillfish:'cfish',roastmeat:'cooked',hidewrap:'bandage', fire: 'fire', pick: 'pick', bandage: 'bandage', wall: 'wall', bed: 'bed', blade2: 'blade2', blade3: 'blade3', blade4: 'blade4', blade5: 'blade5', cloak: 'cloak', plate: 'plate', tonic: 'tonic', jerky: 'cooked', rod: 'rod', hone1: 'blade2', hone2: 'blade3', hone3: 'blade4' };
+const RECIPE_ICON = { barkVest:'plate',ironCoat:'plate',nightMantle:'cloak', grillfish:'cfish',roastmeat:'cooked',hidewrap:'bandage', fire: 'fire', pick: 'pick', bandage: 'bandage', wall: 'wall', bed: 'bed', blade2: 'blade2', blade3: 'blade3', blade4: 'blade4', blade5: 'blade5', cloak: 'cloak', plate: 'plate', tonic: 'tonic', jerky: 'cooked', rod: 'rod', hone1: 'blade2', hone2: 'blade3', hone3: 'blade4' };
 const ITEM_INFO = {
   coin: ['Copper coin for traders and ferrymen.', 'Contracts, requests and treasure.'],
   fish: ['Raw fish costs 3 HP. Grill it first.', 'Cast with a rod at the water’s edge.'],
@@ -5378,13 +5413,13 @@ const ITEM_INFO = {
   tonic: ['Restores 50 HP before bonuses.', 'Brew with frostberries and gel.'],
   wood: ['Logs for fires, walls, beds and tools.', 'Chop any tree.'],
   stone: ['Rough stone for campfires and picks.', 'Hit grey rocks.'],
-  iron: ['Ore for the Iron Blade and Cinderplate.', 'Orange-speckled rocks up in the crags. Needs a Stone Pick.'],
+  iron: ['Ore for the Iron Blade, River iron coat and Cinderplate.', 'Orange-speckled rocks up in the crags. Needs a Stone Pick.'],
   berry: ['Frostberries. Eat for +14 food and +3 HP.', 'Blue-berried bushes on Floor 1.'],
   meat: ['Raw meat. Cook it at a fire first: raw it gives +6 food and costs 3 HP.', 'Hares, wolves and boars.'],
   cooked: ['Cooked meat. +32 food and +6 HP: the best meal there is.', 'Stand by a lit fire with raw meat and tap Cook.'],
-  hide: ['Tough hide for bedrolls, the Storm Cloak and Cinderplate.', 'Hares, wolves and boars.'],
+  hide: ['Stitch hide into field armour, bedrolls and cloaks.', 'Hares, wolves and boars.'],
   gel: ['Slime gel. For bandages and the Storm Cloak; +8 food in a pinch.', 'Frost slimes.'],
-  essence: ['Shade essence. It feeds storm gear.', 'Shades, which only come out at night.'],
+  essence: ['Shade essence powers storm gear and the Shadeweave mantle.', 'Shades, which only come out at night.'],
   lantern: ['The Hollow’s charm. It forges the Stormglass Blade.', 'Dropped by the Hollow, Floor 1’s boss.'],
   ember: ['An ember mote: a spark that never goes out.', 'Ember sprites on Floor 2.'],
   cinder: ['Cinderite, red-veined ore for Floor 2 gear.', 'Basalt rocks with glowing veins, Floor 2 crags. Needs a Stone Pick.'],
@@ -5420,11 +5455,16 @@ function pinnedRecipe() {
   const r = RECIPES.find(r => r.id === P.stats.recipe);
   return r && !r.once?.() ? r : null;
 }
+function planProgress(recipe){
+  const missing=Object.entries(recipe.cost)
+    .map(([key,n])=>[key,n-(P.inv[key]||0)]).filter(([,n])=>n>0);
+  if(missing.length)return 'Need '+missing.map(([key,n])=>n+' '+ITEM_NAMES[key]).join(' · ');
+  return canCraft(recipe)?'Ready to craft':'Materials ready · locked';
+}
 function recipeCard() {
   const r = pinnedRecipe();
   if (!r) return '';
-  const missing = Object.entries(r.cost).map(([k,n]) => [k,n-(P.inv[k]||0)]).filter(([,n])=>n>0);
-  return `<button class="recipeLink" data-recipe="${r.id}">${img(RECIPE_ICON[r.id])}<span><b>${r.name}</b><small>${missing.length ? 'Need ' + missing.map(([k,n])=>n+' '+ITEM_NAMES[k]).join(' · ') : canCraft(r) ? 'Ready to craft' : 'Materials ready · locked'}</small></span>›</button>`;
+  return `<button class="recipeLink" data-recipe="${r.id}">${r.section==='armour'?armourIcon(r):img(RECIPE_ICON[r.id])}<span><b>${r.name}</b><small>${planProgress(r)}</small></span>›</button>`;
 }
 function loadoutCards() {
   return '<div class="sets">' + ['A','B'].map(id => {
@@ -5438,7 +5478,23 @@ function loadoutCards() {
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const pct = (v, m) => Math.max(0, Math.min(100, v / m * 100)).toFixed(1) + '%';
 const img = (k, cls = 'pix') => `<img class="${cls}" src="${ICON_URL[k]}" alt="">`;
-const gearReady = () => RECIPES.filter(r => r.once && canCraft(r)).length;
+function fieldRecipes(){
+  if(!childActive())return RECIPES;
+  return childBeat()?.asElias?[]:fieldArmour;
+}
+const gearReady = () => fieldRecipes().some(r => r.once && canCraft(r));
+function compareArmour(id){
+  const worn=wornArmour(P.stats);
+  const strength=protection(id,clock.night,P);
+  const delta=strength-protection(worn?.id,clock.night,P);
+  const difference=!worn||id===worn.id?'':delta===0?' · Equal now':delta>0?' · '+delta+' more':' · '+(-delta)+' less';
+  return (clock.night?'Tonight':'Daylight')+' · Blocks '+strength+' per hit'+difference;
+}
+function armourSummary(){
+  const piece=wornArmour(P.stats);
+  if(!piece)return 'No field armour';
+  return piece.name+' · −'+protection(piece.id,clock.night,P)+' per hit';
+}
 function reachableCargo(){
   if(FLOOR!==1 || G3.indoor || P.pk || P.dead || P.swim)return null;
   let car=P.car;
@@ -5474,16 +5530,16 @@ function kitCards(ids){
       <span><b>${kitName(id)} <i>×${packed(id)}</i></b><small>${notes[id]}</small></span>
       <strong>${id==='bandage'?P.hp>=P.maxHp?'Full HP':'Use':'Place'}</strong></button>`).join('')}</section>`;
 }
-function toggleBag(open) {
+function toggleBag(open,tab) {
   const b = $('#bag'), on = open ?? !b.classList.contains('open');
   if (on && $('#map').classList.contains('open')) toggleMap(false);
   b.classList.toggle('open', on); paused = on || $('#map').classList.contains('open'); document.body.classList.toggle('menu-open', paused);
-  if (on) { pauseForMenu(); fieldPanel.reset(); itemSel = null; wipeArm = 0; renderBag(); sfx('open'); }
+  if (on) { pauseForMenu(); fieldPanel.reset(); itemSel = null; wipeArm = 0; if(tab)setTab(tab);else renderBag(); sfx('open'); }
 }
 function openRecipe(id) {
   closeJournal(); craftFilter = 'all'; craftSel = id;
-  if (!$('#bag').classList.contains('open')) toggleBag(true);
-  setTab('craft');
+  if (!$('#bag').classList.contains('open')) toggleBag(true,'craft');
+  else setTab('craft');
   $('#tabbody .bookRecipe[aria-expanded="true"]')?.scrollIntoView({block:'nearest'});
 }
 function setTab(t) {
@@ -5493,19 +5549,21 @@ function setTab(t) {
 }
 document.querySelector('#bag .tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) setTab(b.dataset.tab); });
 function renderBag() {
-  phoneBadge('bag', gearReady() > 0);
+  phoneBadge('bag', gearReady());
   if (!$('#bag').classList.contains('open')) return;
   const kid = childActive(), kb = kid ? childBeat() || {} : {};
   $('#bag').classList.toggle('kidBag', kid);
-  if (kid && !['status','items','system'].includes(menuTab)) menuTab = 'status';
+  $('#bag').classList.toggle('fieldLessons',kid&&!kb.asElias);
+  if(kid&&menuTab==='craft'&&!kb.asElias)craftFilter='armour';
+  else if (kid && !['status','items','system'].includes(menuTab)) menuTab = 'status';
   $('#mName').textContent = kid && kb.asElias ? 'Elias Veyr' : P.name || 'You';
   $('#mSub').textContent = kid ? ageLabel(P.stats.lostForest) + ' · The Lost Forest' : exploringEclipse()?ageLabel(P.stats.lostForest)+' · Level '+P.lvl : `Lv ${P.lvl} · Floor ${FLOOR} · ${FLOORS[FLOOR].name}`;
   $('#mXp').style.width = pct(P.xp, needXP(P.lvl));
   for (const b of document.querySelectorAll('#bag .tabs button')) { const on = b.dataset.tab === menuTab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); }
-  $('#craftBadge').textContent = RECIPES.filter(canCraft).length || '';
+  $('#craftBadge').textContent = fieldRecipes().filter(canCraft).length || '';
   const fine = matchMedia('(hover: hover)').matches;
   $('#mfoot').innerHTML = fine ? 'Switch tabs <kbd>←</kbd> <kbd>→</kbd> or <kbd>1</kbd>–<kbd>6</kbd> · Close <kbd>Esc</kbd> · Map <kbd>M</kbd>' : 'The game is paused while the menu is open';
-  const keepG = $('#tabbody .cgrid'), keepY = keepG ? keepG.scrollTop : 0; $('#tabbody').innerHTML = MENU[menuTab](); $('#bag').dataset.tab = menuTab; $('#mTitle').textContent = kid ? (menuTab === 'status' ? (kb.asElias ? 'Elias' : 'The boy') : menuTab === 'items' ? 'Pockets' : 'Settings') : menuTab === 'feats' && inTale() ? 'Deeds' : TAB_NAME[menuTab];
+  const keepG = $('#tabbody .cgrid'), keepY = keepG ? keepG.scrollTop : 0; $('#tabbody').innerHTML = MENU[menuTab](); $('#bag').dataset.tab = menuTab; $('#mTitle').textContent = kid ? (menuTab === 'status' ? (kb.asElias ? 'Elias' : 'The boy') : menuTab === 'items' ? 'Pockets' : menuTab==='craft'?'Armour':'Settings') : menuTab === 'feats' && inTale() ? 'Deeds' : TAB_NAME[menuTab];
   { const tb = document.querySelector('#bag .tabs [data-tab="items"] span'), tp = document.querySelector('#bag .tabs [data-tab="status"] span'); if (tb) tb.textContent = kid ? 'Pockets' : 'Backpack'; if (tp) tp.textContent = kid ? (kb.asElias ? 'Elias' : 'The boy') : 'Profile'; } if (keepY && $('#tabbody .cgrid')) $('#tabbody .cgrid').scrollTop = keepY;
   $('#mAvatar').src = heroIcon(P.look.avatar,heroAge(P.stats.lostForest));
   if ((menuTab === 'status' && !kid) || menuTab === 'system') {
@@ -5563,6 +5621,7 @@ function kidPockets() {
   else if (n < CH3_AT) rows = [['Cricket jar', n > 1 ? (said.cricket||'One cricket')+' sings under a lid punched full of holes.' : (c.i?'One cricket.':'Empty.')+' Holes punched in the lid with a nail.', 0],
     ['Flint and steel', 'His, not yours. He let you carry it home.', !c.lit], ['The tin', said.tin === 'tin' ? 'You asked what was in it. He told you some of it.' : 'On the shelf by the door. Not yours to open.', n < 8]];
   else rows = [['Cricket jar', 'Empty now. You let them go every morning.', 0], ['Anatomy book', 'His drawings, your thumbprints.', n < CH3_AT + 4], ['Measuring cord', 'Knotted at every pace.', n < CH3_AT + 5], ['Brass bell', 'Hung above the door. It was on your blanket the night you came.', n < CH3_AT + 6]];
+  if(!b.asElias&&wornArmour(P.stats))rows.push(['Field armour',armourSummary()+' while exploring.',false]);
   rows = rows.filter(r => !r[2]);
   return `<div class="kidPage"><div class="sec">${b.asElias ? 'What Elias carries' : 'In your pockets'}</div><ul class="kidList">${rows.map(r => kidCard(r[0], r[1])).join('')}</ul><p class="kidNote">${b.asElias ? '' : 'A boy’s pockets. The pack comes later.'}</p></div>`;
 }
@@ -5580,7 +5639,8 @@ const MENU = {
       <div class="stat-top"><div class="stage"><img id="mBig" src="${heroIcon(P.look.avatar,heroAge(P.stats.lostForest))}" alt=""></div>
         <div class="vit">${vb('HP', P.hp, P.maxHp, hr > 0.5 ? '#5fe08a' : hr > 0.25 ? '#48f5d6' : '#ff5a5a', `${Math.ceil(P.hp)}/${P.maxHp}`)}${vb('Food', P.food, 100, '#ff8a9a', Math.round(P.food) + '%')}${(n => vb('Energy', n.nrg, 100, '#8fd3ff', Math.round(n.nrg) + '%') + (inTale() ? '' : vb('Hygiene', n.hyg, 100, '#5fe0c8', Math.round(n.hyg) + '%') + vb('Fun', n.fun, 100, '#c99aff', Math.round(n.fun) + '%')))(LIFE.needs())}${vb('Warmth', P.warm, 100, '#ff8a3a', Math.round(P.warm) + '%')}${vb('XP', P.xp, needXP(P.lvl), '#c99bff', `${P.xp}/${needXP(P.lvl)}`)}</div></div>
       <div class="sec">Equipment</div>
-      <div class="gear">${slot('Weapon', 'blade' + P.blade, wepName('blade'), 'Damage ' + BLADE_DMG[P.blade] + (P.stats.hone ? ' +' + P.stats.hone : ''), true)}${slot('Armour', 'plate', 'Cinderplate', '+30 max HP', P.plate)}${slot('Cloak', 'cloak', 'Storm Cloak', 'Half cold', P.cloak)}${slot('Tool', 'pick', 'Stone Pick', 'Mines ore', P.pick)}</div>
+      <button class="armourLink" data-field-armour>${armourIcon(wornArmour(P.stats)||ARMOUR[0])}<span><small>Field armour</small>${armourSummary()}</span>›</button>
+      <div class="gear">${slot('Weapon', 'blade' + P.blade, wepName('blade'), 'Damage ' + BLADE_DMG[P.blade] + (P.stats.hone ? ' +' + P.stats.hone : ''), true)}${slot('Relic', 'plate', 'Cinderplate', '+30 max HP', P.plate)}${slot('Cloak', 'cloak', 'Storm Cloak', 'Half cold', P.cloak)}${slot('Tool', 'pick', 'Stone Pick', 'Mines ore', P.pick)}</div>
     </div><div>
       <div class="sec" data-pane="quests">Quest</div>${recipeCard()}<button class="fieldAction" data-tasks>Open task journal ›</button>
       ${inTale()?'':q ? `<div class="qcard box"><b>${q.text}</b><small>${q.tip}</small>${q.goal > 1 ? `<div class="qbar"><i style="width:${pct(qp, q.goal)}"></i></div><small>${qp} / ${q.goal}</small>` : ''}</div>` : `<div class="qcard box"><b>★ Free roam</b><small>Every quest is done. Chase feats, or climb the floors.</small></div>`}
@@ -5636,7 +5696,8 @@ const MENU = {
       <div class="sec">Sword arts <em>${learned} of ${Object.keys(ARTS).length} learned</em></div><div class="alist">${list || '<p>All skills learned.</p>'}</div>`;
   },
   craft() {
-    return recipeBook({recipes:RECIPES,inventory:P.inv,names:ITEM_NAMES,selected:craftSel,filter:craftFilter,
+    return recipeBook({recipes:fieldRecipes(),worn:wornArmour(P.stats)?.id,summary:armourSummary(),
+      lessons:childActive(),armourIcon,compareArmour,inventory:P.inv,names:ITEM_NAMES,selected:craftSel,filter:craftFilter,
       pinned:P.stats.recipe,packed,icon:id=>img(RECIPE_ICON[id])});
   },
   feats() {
@@ -5708,6 +5769,16 @@ $('#tabbody').addEventListener('click', e => {
   if (!b) return;
   const d = b.dataset;
   if(b.hasAttribute('data-pocket-account')){openAccount();return;}
+  if(b.hasAttribute('data-field-armour')){
+    craftFilter='armour';craftSel=wornArmour(P.stats)?.id;setTab('craft');return;
+  }
+  if(d.equipArmour){
+    if(!P.dead&&(!childActive()||!childBeat()?.asElias)&&wearArmour(P.stats,d.equipArmour)){
+      sfx('ui');save();renderBag();toast(armourSummary());
+      $('#tabbody [data-equip-armour]')?.focus({preventScroll:true});
+    }
+    return;
+  }
   if(d.openkit){bagView='kit';setTab('items');return;}
   if(d.kit){
     if(!kitIds.includes(d.kit) || !packed(d.kit) || P.dead)return;
@@ -5749,6 +5820,11 @@ $('#tabbody').addEventListener('click', e => {
   if (d.plan) {
     P.stats.recipe = P.stats.recipe === d.plan ? null : d.plan;
     save(); renderBag(); sfx('ui'); return;
+  }
+  if(d.part&&childActive()){
+    const tip=b.closest('.bookMethod').querySelector('.partTip');
+    tip.textContent=ITEM_NAMES[d.part]+' · '+(ITEM_INFO[d.part]?.[1]||'Gather supplies while exploring.');
+    return;
   }
   if (d.part) { bagView='all'; itemSel=d.part; setTab('items'); return; }
   if (d.recipe) { openRecipe(d.recipe); return; }
@@ -6179,7 +6255,7 @@ function update(dt) {
       return;
     }
   }
-  if (started) RELAY.tick(dt); if (started && !P.dead) checkRegion(dt); updateRun(); if (started) RACE.tick(dt, time); if (started) { iceTick(dt); swimTick(dt); SHARDS.tick(dt, time); WP.tick(); CHESTS.tick(dt); PUZ.tick(dt); TTR.tick(); HEIST.tick(dt); PASS.tick(dt); if (FLOOR === 1) WB.tick(foeDt(dt), time); else if (WB.fight) WB.sleep(); ttHud(); TUNE.tick(); WASH.tick(dt); BRAWL.tick(dt); EMPIRE.tick(dt); diveTick(); HOOPS.tick(dt); MONO.tick(dt); GUIDE.tick(dt); WRECK.tick(dt); if(!onForestPath())LANF.tick(); RMPG.tick(dt); WHEEL.tick(dt); GOLF.tick(dt); BALLOON.tick(dt); STARS.tick(dt); STYLE.tick(RACE.held || TUNE.open ? 0 : dt, T); SKATE.tick(dt); cityCut(dt); LIFE.tick(dt, { rain:rinsing(), fight: performance.now() - lastHurtMs < 6000 || P.atkT > 0, run: P.moving && !P.car, swim: !!P.swim, drive: !!(P.car && Math.abs(P.car.v || 0) > 40), home: HOME.inside, paused: !!(P.dead || sleeping) }); sightTick(dt); carTick(dt); draftTick(); stormTick(dt); fireTick(dt); }
+  if (started) RELAY.tick(dt); if (started && !P.dead) checkRegion(dt); updateRun(); if (started) RACE.tick(dt, time); if (started) { iceTick(dt); swimTick(dt); SHARDS.tick(dt, time); WP.tick(); CHESTS.tick(dt); PUZ.tick(dt); TTR.tick(); HEIST.tick(dt); PASS.tick(dt); if (FLOOR === 1) WB.tick(foeDt(dt), time); else if (WB.fight) WB.sleep(); ttHud(); TUNE.tick(); WASH.tick(dt); BRAWL.tick(dt); EMPIRE.tick(dt); diveTick(); HOOPS.tick(dt); MONO.tick(dt); GUIDE.tick(dt); WRECK.tick(dt); if(!onForestPath()&&!exploringEclipse())LANF.tick(); RMPG.tick(dt); WHEEL.tick(dt); GOLF.tick(dt); BALLOON.tick(dt); STARS.tick(dt); STYLE.tick(RACE.held || TUNE.open ? 0 : dt, T); SKATE.tick(dt); cityCut(dt); LIFE.tick(dt, { rain:rinsing(), fight: performance.now() - lastHurtMs < 6000 || P.atkT > 0, run: P.moving && !P.car, swim: !!P.swim, drive: !!(P.car && Math.abs(P.car.v || 0) > 40), home: HOME.inside, paused: !!(P.dead || sleeping) }); sightTick(dt); carTick(dt); draftTick(); stormTick(dt); fireTick(dt); }
   if (P.car && (P.dead || traveling)) { P.car = null; engine(false); radio(null); } // knocked out of the car, or carried off through a gate
   for (const k in P.cd) P.cd[k] = Math.max(0, P.cd[k] - dt);
   if (P.dead) P.art = null;
@@ -6659,6 +6735,18 @@ if (typeof ResizeObserver !== 'undefined') {
     if (width > 0) miniWidth = width;
   }).observe(mini);
 }
+// Avoid rebuilding unchanged labels four times a second. Store the source
+// markup, since WebKit normalizes inline styles when reading innerHTML back.
+function hudMarkup(el,html){
+  if(el._hudSource===html)return;
+  el.innerHTML=html;
+  el._hudSource=html;
+}
+function hudText(el,value){
+  const text=String(value);
+  if(el.textContent!==text)el.textContent=text;
+}
+const shoreWeights=Array.from({length:225},(_,i)=>1/(1+Math.hypot(i%15-7,Math.floor(i/15)-7)*.6));
 let hudT = 0, lastUse = '', partyHtml = '';
 const artBtns = [...document.querySelectorAll('#btns .art')];
 let questHtml = '';
@@ -6943,7 +7031,7 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
   const q = exploring ? null : QUESTS[P.quest], on = activeQuests();
   const gps = '<span class="gps" hidden><i></i><b></b></span>';
   let h = q ? `<div class="obj"><b>${q.text}${q.goal > 1 ? ` <em>${Math.min(q.goal, q.prog())}/${q.goal}</em>` : ''}</b>${gps}</div><small>${q.tip}</small>`
-    : on.length ? '' : `<div class="obj"><b>Free roam</b>${gps}</div><small>${npcs.some(n => npcState(n) === 'offer') ? 'Locals have work for you. Look for the ! marker.' : 'All quests done. Chase trophies and jobs.'}</small>`;
+    : on.length || (exploring&&!run) ? '' : `<div class="obj"><b>Free roam</b>${gps}</div><small>${npcs.some(n => npcState(n) === 'offer') ? 'Locals have work for you. Look for the ! marker.' : 'All quests done. Chase trophies and jobs.'}</small>`;
   const tracked = on.find(x=>x.id === P.stats.trackedQuest);
   if (tracked && !run) {
     const p = nqProg(tracked), next = pendingContact(tracked);
@@ -7069,8 +7157,8 @@ function hud(dt) {
   padTick();
   if (boss) $('#bossHp').style.width = Math.max(0, boss.hp / boss.max * 100) + '%';
   else if (WB.fight) { $('#bossHp').style.width = WB.hpK * 100 + '%'; const S = WB.shieldInfo, ph = WB.phase, sub = S ? `${EL[S.el].name.toUpperCase()} SHELL · ${EL[SHIELD_WEAK[S.el]].name} breaks it` : ph === 'rise' ? 'SMASH THE PYLONS' : 'CORE EXPOSED'; const sm = $('#bossbar small'); if (sm.textContent !== sub) { sm.textContent = sub; sm.style.color = S ? EL[S.el].col : ''; } }
-  if ((hudT -= dt) > 0) return; hudT = 0.25; jobsTick(); npcTick(); renderQuest();
-  { const ci = (P.x / T) | 0, cj = (P.y / T) | 0; let wet = 0; for (let j = -7; j <= 7; j += 1) for (let i = -7; i <= 7; i += 1) { const t = world.tileAt((ci + i) * T, (cj + j) * T); if (t !== undefined && solidTile(t)) wet += 1 / (1 + Math.hypot(i, j) * 0.6); }
+  if ((hudT -= dt) > 0) return; hudT = 0.25; jobsTick(); npcTick();
+  { const ci = (P.x / T) | 0, cj = (P.y / T) | 0; let wet = 0; for (let j = -7; j <= 7; j += 1) for (let i = -7; i <= 7; i += 1) { const t = world.tileAt((ci + i) * T, (cj + j) * T); if (t !== undefined && solidTile(t)) wet += shoreWeights[(j+7)*15+i+7]; }
     tension(P.dead || !started ? 0 : 1 - P.hp / (P.maxHp * 0.4));
     muffle(slow > 0.08 && !paused); space(SUB.inside ? 0.34 : indoor ? 0.2 : 0.05);
     const home=ROOM.chapter==='keeperHome'||ROOM.chapter==='washHome'?ROOM.view():null;
@@ -7078,15 +7166,16 @@ function hud(dt) {
     const inside = indoor||home ? 0.12 : 1; ambience(Math.min(1, wet / 9 + (clock.intensity || 0) * .48) * inside, (FLOOR === 2 ? 0.25 : 0.24 + (clock.wind || 1)*.14 + (clock.blizzard ? 0.55 : 0) + (clock.night ? 0.1 : 0)) * inside,fire); }
   const remaining=sunset(clock.lightSeason)-clock.t, toNight=remaining*dayLength();
   const zone = warded() && !RMPG.on ? '<strong style="color:#6bffca">◆ SAFE</strong>' : 'F' + FLOOR;
-  $('#clock').innerHTML = exploringEclipse()?ageLabel(P.stats.lostForest)+' · Day '+clock.day:onForestPath()?(childActive()&&childBeat()?.asElias?'':(inWard(P.stats.lostForest)?'Aozora':'Lost Forest')+' · ')+(childActive()?(childBeat()?.asElias?'Elias · Seven years earlier'+(childBeat().chapterDay?' · Day '+childBeat().chapterDay:''):'Age '+(childBeat()?.age||7)):'Age '+P.stats.lostForest.age):remaining>0&&remaining<.14 ? `<b class="warn">☾ Night in ${Math.ceil(toNight)}s</b><span>${zone}</span>` : `<b>${gameTime()}</b><span>${clock.night ? '☾' : '☀'} Day ${clock.day}</span><span>${zone}</span>`;
-  $('#lvl').textContent = P.lvl; $('#pname').textContent = P.name || 'You'; $('#pcash').textContent = cash(P.inv.coin || 0);
-  { const pm = (name, who, col, hp, star) => `<div class="pm ${star ? 'in' : ''}" data-who="${who}" style="--c:${col}"><b>${star ? '★ ' : ''}${name}</b><div><i style="width:${(hp * 100).toFixed(0)}%;background:${hp > 0.5 ? '#5fe0c8' : hp > 0.25 ? '#8fd3ff' : '#ff6a8a'}"></i></div></div>`;
+  hudMarkup($('#clock'),exploringEclipse()?ageLabel(P.stats.lostForest)+' · Day '+clock.day:onForestPath()?(childActive()&&childBeat()?.asElias?'':(inWard(P.stats.lostForest)?'Aozora':'Lost Forest')+' · ')+(childActive()?(childBeat()?.asElias?'Elias · Seven years earlier'+(childBeat().chapterDay?' · Day '+childBeat().chapterDay:''):'Age '+(childBeat()?.age||7)):'Age '+P.stats.lostForest.age):remaining>0&&remaining<.14 ? `<b class="warn">☾ Night in ${Math.ceil(toNight)}s</b><span>${zone}</span>` : `<b>${gameTime()}</b><span>${clock.night ? '☾' : '☀'} Day ${clock.day}</span><span>${zone}</span>`);
+  hudText($('#lvl'),P.lvl); hudText($('#pname'),P.name||'You'); hudText($('#pcash'),cash(P.inv.coin||0));
+  if(!onForestPath()&&!exploringEclipse()) { const pm = (name, who, col, hp, star) => `<div class="pm ${star ? 'in' : ''}" data-who="${who}" style="--c:${col}"><b>${star ? '★ ' : ''}${name}</b><div><i style="width:${(hp * 100).toFixed(0)}%;background:${hp > 0.5 ? '#5fe0c8' : hp > 0.25 ? '#8fd3ff' : '#ff6a8a'}"></i></div></div>`;
     const rows = [...[...peerParty].map(id => net.peers.get(id)).filter(Boolean).map(p => pm(p.name || 'Wanderer', p.id, '#3ddc84', p.maxHp ? p.hp / p.maxHp : 1, true)),
       ...bots.slice().sort((a, b) => (b.party ? 1 : 0) - (a.party ? 1 : 0) || dist(a, P) - dist(b, P)).map(b => pm(b.name, b.name, b.art.scarf[0], b.hp / b.max, b.party))].slice(0, 3).join('');
     if (rows !== partyHtml) { partyHtml = rows; $('#party').innerHTML = rows; } }
-  $('#buffs').innerHTML = EATS.badge() + (indoor ? `<span class="buff warm">⌂ Home</span>` : '') + (partyNear() ? `<span class="buff rest">◆ Party +${partyNear() * 10}% XP</span>` : '') + (P.stats.restXP > 0 ? `<span class="buff rest">✦ Well rested +50% XP</span>` : '') + (P.rested ? `<span class="buff rest">◷ Rested ${Math.ceil(P.rested)}s</span>` : '') + (clock.blizzard ? `<span class="buff bliz">❄\uFE0E Blizzard</span>` : '') + (nearFire(P.x, P.y) ? `<span class="buff warm">♨\uFE0E Warm</span>` : '');
-  $('#who').textContent = `● ${1 + bots.length + net.peers.size} here`;
-  phoneBadge('bag', gearReady() > 0);
+  const nearby=partyNear();
+  hudMarkup($('#buffs'),EATS.badge() + (indoor ? `<span class="buff warm">⌂ Home</span>` : '') + (nearby ? `<span class="buff rest">◆ Party +${nearby * 10}% XP</span>` : '') + (P.stats.restXP > 0 ? `<span class="buff rest">✦ Well rested +50% XP</span>` : '') + (P.rested ? `<span class="buff rest">◷ Rested ${Math.ceil(P.rested)}s</span>` : '') + (clock.blizzard ? `<span class="buff bliz">❄\uFE0E Blizzard</span>` : '') + (nearFire(P.x, P.y) ? `<span class="buff warm">♨\uFE0E Warm</span>` : ''));
+  hudText($('#who'),`● ${1 + bots.length + net.peers.size} here`);
+  phoneBadge('bag', gearReady());
   renderQuest();
 }
 // skill buttons take a cool or pink accent in the HUD (the world effects keep their own colours)
@@ -7865,12 +7954,20 @@ function openPause() {
   if (overlayOpen()) return;
   pauseForMenu(); const q = $('#quest'), t = currentObjectiveTitle(), h = q.querySelector('small')?.textContent || '';
   const d = document.createElement('div'); d.id = 'ecPause'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', 'Paused');
-  const rows = [['resume', 'Resume'], ['journal', 'Journal'], ['map', 'Map'], ['pack', 'Pack'], !childActive()?['craft','Craft']:null, exploringEclipse()?['arts','Skills']:null, cottageRevisit() ? ['home', 'The cottage'] : null, tires() ? ['beast', 'Bestiary'] : null, tires() ? ['med', 'Meditate'] : null, ['self', 'Character'], ['set', 'Settings']].filter(Boolean);
-  d.innerHTML = `<div class="epIn"><small>${esc($('#clock').textContent || '')}</small><h2>Paused</h2><i class="epRule"></i>${t ? `<p class="epObj"><b>${esc(t)}</b><span>${esc(h)}</span></p>` : ''}<nav>${rows.map(([k, n]) => `<button data-p="${k}">${n}</button>`).join('')}</nav></div>`;
+  const recipes=fieldRecipes(),ready=recipes.filter(canCraft).length, pin=pinnedRecipe();
+  const rows = [['resume', 'Resume'], ['journal', 'Journal'], ['map', 'Map'], ['pack', 'Pack'], !childActive()?['craft','Craft']:null,recipes.length?['armour','Armour']:null, exploringEclipse()?['arts','Skills']:null, cottageRevisit() ? ['home', 'The cottage'] : null, tires() ? ['beast', 'Bestiary'] : null, tires() ? ['med', 'Meditate'] : null, ['self', 'Character'], ['set', 'Settings']].filter(Boolean);
+  d.innerHTML = `<div class="epIn"><small>${esc($('#clock').textContent || '')}</small><h2>Paused</h2><i class="epRule"></i>${t ? `<p class="epObj"><b>${esc(t)}</b><span>${esc(h)}</span></p>` : ''}${recipes.length?`<div class="epGear"><small>Field kit</small><b>${armourSummary()}</b>${recipes.includes(pin)?`<button data-p="plan">Pinned · ${pin.name} ›<span class="epCount">${planProgress(pin)}</span></button>`:''}</div>`:''}<nav>${rows.map(([k,n])=>`<button data-p="${k}">${n}${k==='craft'&&ready?`<span class="epCount">${ready} ready</span>`:''}</button>`).join('')}</nav></div>`;
   d.addEventListener('click', e => { const k = e.target.closest('[data-p]')?.dataset.p; if (!k) { if (e.target === d) closePause(); return; }
     sfx('ui'); closePause();
-    phoneBack = ['journal','map','pack','craft','arts','self','set'].includes(k);
-    if (k === 'home') visitCottage(); else if (k === 'journal') openJournal('story'); else if (k === 'map') toggleMap(true); else if(k==='craft'||k==='arts'){if(k==='craft')craftFilter=RECIPES.some(canCraft)?'ready':'all';toggleBag(true);setTab(k);} else if (k === 'pack') { toggleBag(true); setTab('items'); } else if (k === 'beast') openBestiary(); else if (k === 'med') meditate(); else if (k === 'self') { toggleBag(true); setTab('status'); } else if (k === 'set') { toggleBag(true); setTab('system'); } });
+    phoneBack = ['journal','map','pack','craft','armour','plan','arts','self','set'].includes(k);
+    if (k === 'home') visitCottage(); else if (k === 'journal') openJournal('story'); else if (k === 'map') toggleMap(true); else if(k==='armour'||k==='craft'||k==='plan'){
+      const plan=k==='plan'&&pinnedRecipe();
+      craftFilter=k==='armour'?'armour':plan?'all':ready?'ready':'all';
+      craftSel=plan?.id||(k==='armour'?wornArmour(P.stats)?.id:null);
+      toggleBag(true,'craft');
+      if(plan)$('#tabbody .bookRecipe[aria-expanded="true"]')?.scrollIntoView({block:'nearest'});
+    }else if(k==='arts')toggleBag(true,'arts');
+    else if (k === 'pack') toggleBag(true,'items'); else if (k === 'beast') openBestiary(); else if (k === 'med') meditate(); else if (k === 'self') toggleBag(true,'status'); else if (k === 'set') toggleBag(true,'system'); });
   document.body.appendChild(d); paused = true; document.body.classList.add('menu-open'); sfx('open');
 }
 function openPhone() {
