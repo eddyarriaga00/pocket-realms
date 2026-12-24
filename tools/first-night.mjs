@@ -96,3 +96,38 @@ for(const practiced of [false,true]){
   assert.doesNotMatch(findScene(act,state).lines[0][2],/second pull|practice by the window/);
 }
 console.log('Optional window lesson, interrupted practice, old saves, real latch and quiet return passed');
+
+const {outsidePull,slackDrop}=await import('../js/eclipse/thread.js');
+{
+  const f={edition:1,step:0,seen:{},household:{}};
+  const L=visit(f),h=L.house;
+  function pull(job){
+    const action=houseActions(L,10,1.1).find(a=>a.job===job);
+    assert.ok(action,job);interact(L,f,action);
+  }
+  pull('practice');pull('firstPull');pull('replyPull');
+  tickHouse(L,.56,10,1.1);assert.equal(h.answered,1);
+  tickHouse(L,.41,10,1.1);assert.equal(h.answered,2);
+  tickHouse(L,1,10,1.1);
+  pull('repeatPull');pull('replyPull');
+  tickHouse(L,1.6,10,1.1);assert.equal(h.answered,0);
+  tickHouse(L,.6,10,1.1);assert.equal(h.answered,1);
+  tickHouse(L,.42,10,1.1);assert.equal(h.answered,2);
+  tickHouse(L,1,10,1.1);
+  pull('repeatPull');pull('replyPull');
+  tickHouse(L,.12,5,4);tickHouse(L,3,10,1.1);
+  assert.equal(h.drill,0);assert.equal(h.answered,0);
+  assert.deepEqual(f.household,{practiced:true});
+  f.step=2;f.household.escape='outside';
+  assert.equal(outsidePull(f.household),'first');
+  f.household.tug=true;
+  assert.equal(outsidePull(f.household),'second');
+  f.household.slack=true;
+  const restored=JSON.parse(JSON.stringify(f));
+  assert.equal(outsidePull(restored.household),'look');
+  assert.match(objective(restored).hint,/Look back/);
+  assert.equal(slackDrop(0),0);assert.equal(slackDrop(.72),1);
+  assert.ok(slackDrop(.4)<slackDrop(.6));
+  assert.equal(outsidePull({escape:'safe'}),null);
+}
+console.log('Window replies, interrupted waits and restored slack thread passed');

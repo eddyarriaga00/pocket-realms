@@ -1,3 +1,4 @@
+import {replyStart,replyGap,tension} from './thread.js';
 // Chapters 1 to 3 of the screenplay, played before the age-twelve opening.
 // A beat is a title card, a painted scene, a walk to a place, a row of
 // places (seq), a table game or a run. Coordinates are tiles in the clearing.
@@ -315,6 +316,59 @@ function mark(api,done){
 }
 // Strike the flint as the ring closes on the wick. Three sparks.
 // Two cups: the child pours tonight. Stop at the line. Too little is mean, too much is the table's.
+// Keep Continue available throughout. A player who leaves before the
+// answer gets no memory of hearing it, and no delayed sound next scene.
+function tableThread(s,api,done){
+  const slow=api.practiced,delay=replyStart(slow);
+  let live=true,pulls=0,elapsed=0,last,returned=0;
+  const go=()=>{live=false;globalThis.__tea=null;s.close();done()};
+  const button=s.btn('Tug the thread',()=>{
+    if(pulls===2){pulls=0;returned=0}
+    pulls++;elapsed=0;last=performance.now();
+    api.sfx('cord');
+    if(!line){
+      s.stage.innerHTML=`<svg viewBox="0 0 280 38" height="38" width="100%" aria-hidden="true">
+       <path d="M9 10Q140 46 271 10" fill="none" stroke="#dd6060" stroke-width="2.6"/>
+       <g fill="#ebd5ac"><circle cx="9" cy="10" r="4"/><circle cx="271" cy="10" r="4"/></g>
+       <g fill="#654043" stroke="#f6d9ae"><circle cx="130" cy="28" r="3"/><circle cx="150" cy="28" r="3"/></g></svg>`;
+      line=s.stage.querySelector('path');
+      knots=s.stage.querySelectorAll('g:last-child circle');
+      s.d.querySelector('.cg-say').setAttribute('aria-live','polite');
+    }
+    for(const k of knots)k.removeAttribute('fill');
+    if(pulls===1){
+      button.textContent='Tug again';
+      s.say(slow?'“One for wait.” He catches the other end with his little finger.':'“Once means wait. Twice means you’re safe. Try it.”');
+    }else{
+      button.disabled=true;button.textContent='Listening…';
+      s.say(slow?'He sets the kettle down. The thread lies still.':'He takes the slack up around his finger.','');
+    }
+    if(!running){running=true;requestAnimationFrame(frame)}
+  });
+  s.btn('Continue',go);
+  let line,knots,running=false;
+  function frame(now){
+    if(!live||!s.d.isConnected)return;
+    elapsed+=Math.min(.1,(now-last)/1000);last=now;
+    const age=elapsed-delay;
+    if(pulls===2&&returned<2&&age>=returned*replyGap){
+      api.sfx(returned?'threadEcho':'threadReply');
+      knots[returned++].setAttribute('fill','#ffdd83');
+      if(returned===2){
+        api.remember?.();
+        s.say(slow?'“You waited.” He nudges the warm cup across to you. “I knew you would.”':'“Two back means I heard you.” He keeps the thread looped round his finger while he drinks.');
+        button.textContent='Once more';button.disabled=false;
+      }
+    }
+    if(!api.gentle){
+      const flex=tension(elapsed)+(pulls===2?tension(age)+tension(age-replyGap):0);
+      line.setAttribute('d',`M9 10Q140 ${46-34*flex} 271 10`);
+      for(const k of knots)k.setAttribute('cy',28-17*flex);
+    }
+    if(elapsed<(pulls===1 ? .34:delay+replyGap+.34))requestAnimationFrame(frame);
+    else running=false;
+  }
+}
 function tea(api,done){
   const s=sheet('Two cups','Elias');const lv=[0,0];let i=0,held=false,live=true,last=performance.now(),spills=0,shorts=0;
   const cup=(x,n)=>'<g transform="translate('+x+' 0)"><clipPath id="tc'+n+'"><path d="M6 62h58l-7 60h-44z"/></clipPath><rect class="tea-fill" data-n="'+n+'" x="0" y="122" width="70" height="0" fill="#7d8f5a" clip-path="url(#tc'+n+')"/><path d="M6 62h58l-7 60h-44z" fill="none" stroke="#e9e3d8" stroke-width="2"/><path d="M11 74h48" stroke="#d98ab8" stroke-width="1.2" stroke-dasharray="3 3"/><text x="35" y="140" class="mk-n">'+(n?'Yours':'His')+'</text></g>';
@@ -322,10 +376,10 @@ function tea(api,done){
   const fills=[...s.stage.querySelectorAll('.tea-fill')],pot=s.stage.querySelector('.tea-pot'),stream=s.stage.querySelector('.tea-stream'),bar=s.stage.querySelector('.mk-bar u');
   s.say(api.practiced?'I left the cups where you like them. Mind my sleeve, I’ve got flour everywhere.':'To the line. His first. A cup poured short tells a guest he is not welcome; a cup poured over tells him you were not watching.');
   s.d.classList.add('teaLive');
-  const draw=()=>{globalThis.__tea=live||lv[1]>0?{i,lv:[lv[0],lv[1]],held}:null;fills.forEach((f,n)=>{const h=60*Math.min(1,lv[n]);f.setAttribute('y',122-h);f.setAttribute('height',h)});
+  const draw=()=>{globalThis.__tea=live||lv[1]>0?{i,lv:[lv[0],lv[1]],held,served:!live}:null;fills.forEach((f,n)=>{const h=60*Math.min(1,lv[n]);f.setAttribute('y',122-h);f.setAttribute('height',h)});
     pot.setAttribute('transform','translate('+(i?111:11)+' 22) rotate('+(held?16:0)+' 20 10)');stream.setAttribute('opacity',held?1:0);
     bar.style.cssText='display:block;width:'+Math.round(Math.min(1,lv[i]||0)*100)+'%;height:3px;background:#e9e3d8'};
-  const end=()=>{live=false;draw();s.clear();s.say(api.practiced?'He goes on kneading. Between turns of the dough he reaches for his cup, exactly where you set it.':spills+shorts?'He looks at the two cups a moment longer than tea deserves. “Level. Good. A wiped table is still a table.”':'He looks at the two cups a moment longer than tea deserves. “Level. First time.” It is the nearest he comes to boasting about you.');s.btn('Continue',()=>{s.close();done()})};
+  const end=()=>{live=false;draw();s.clear();s.say(api.practiced?'He goes on kneading. Between turns of the dough he reaches for his cup, exactly where you set it.':spills+shorts?'He looks at the two cups a moment longer than tea deserves. “Level. Good. A wiped table is still a table.”':'He looks at the two cups a moment longer than tea deserves. “Level. First time.” It is the nearest he comes to boasting about you.');removeEventListener('pointerup',up);removeEventListener('pointercancel',up);tableThread(s,api,done)};
   const up=()=>{if(!held||!live)return;held=false;const v=lv[i];
     if(v<.72){shorts++;s.say(['More. That is a cup for someone you want to leave.','Up to the line, Shibu. The tea is not rationed.'][shorts%2])}
     else{api.sfx('ui');if(i===0){i=1;s.say('Now yours. The same. Nobody at this table gets less.')}else end()}

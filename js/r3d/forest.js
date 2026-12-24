@@ -1,3 +1,4 @@
+import {slackDrop} from '../eclipse/thread.js';
 import {birds,brokenRoad} from '../eclipse/forest-secrets.js';
 import {dressEaves} from './eaves.js';
 import {deerPath} from '../eclipse/ridge.js';
@@ -1068,6 +1069,7 @@ function measuringRule(scene){
 function escapeLine(path,terrain){
   const x=442.15,z=201.48;
   const anchor=new T.Vector3(x,terrain(440.5*16,199.5*16)+1.29,z);
+  const lamp=new T.Vector3(439.72,terrain(439.5*16,210.5*16)+.42,210.5);
   const hand=new T.Vector3(),last=new T.Vector3(),v=new T.Vector3(),axis=new T.Vector3(0,1,0);
   const o=new T.Object3D(),color=new T.Color();
   const thread=new T.InstancedMesh(new T.CylinderGeometry(.013,.013,1,5),
@@ -1077,29 +1079,30 @@ function escapeLine(path,terrain){
   thread.frustumCulled=false;
   path.add(thread);
   let pull;
-  return (wrist,t,gentle,active,tug,measuring,signalBeat)=>{
+  return (wrist,t,gentle,active,tug,measuring,signalBeat,released)=>{
     thread.visible=!!(active&&wrist);
     if(!thread.visible){pull=undefined;return}
     if(tug)pull??=t;
     else pull=undefined;
     const phase=signalBeat?.t??(t-(pull??t));
-    const slack=tug?(gentle?0:.44*Math.exp(-phase*6)):.44;
-    const wave=gentle?0:.045*Math.sin(t*4);
+    const drop=released?1:signalBeat?.second?(gentle?1:slackDrop(phase)):0;
+    const slack=drop?drop*.86:tug?(gentle?0:.44*Math.exp(-phase*6)):.44;
+    const wave=gentle||drop?0:.045*Math.sin(t*4);
     // A peg is already centred on its winding. Applying the glove offset
     // here left the signal floating a palm above the newest notch.
     if(measuring){
       wrist.getWorldPosition(hand);
       wrist.rotation.z=gentle?0:.032*Math.sin(3*t)+(tug?-.61*Math.exp(-phase*3)*Math.sin(phase*12):0);
-    }else palmWorld(wrist,hand);
+    }else{
+      palmWorld(wrist,hand);
+      // Leave the loose end at the lamp instead of stretching it across
+      // the meadow when the player steps out of the farewell scene.
+      if(released)hand.lerp(lamp,T.MathUtils.smoothstep(Math.hypot(hand.x-440.4,hand.z-210.5),1.8,3.1));
+    }
     last.copy(hand);
     for(let i=1;i<=thread.count;i++){
       const u=i/thread.count,bend=4*u*(1-u);
-      let pulse=tug&&!gentle?Math.max(0,1-Math.abs(u-phase*1.65)*7):0;
-      if(signalBeat?.second&&!gentle){
-        // Each reply travels from the sill and reaches his hand on its sound cue.
-        pulse=Math.max(pulse,1-Math.abs(u-(1.55-phase)*2.4)*7,
-          .72*(1-Math.abs(u-(2.22-phase)*2.4)*7));
-      }
+      const pulse=tug&&!gentle&&!released?Math.max(0,1-Math.abs(u-phase*1.65)*7):0;
       v.lerpVectors(hand,anchor,u);
       v.x+=bend*wave;
       // Lead the cord around the west edge of the post, clear of
@@ -1534,7 +1537,7 @@ export async function forestSet(terrain,city=false,glowTex,frost={value:0},patch
       const end=measuring?post.userData.peg:wrist;
       if((active||measuring)&&!signal)signal=escapeLine(path,terrain);
       const taut=f?.seen?.measure||(f?.interlude&&f.line===5);
-      signal?.(end,t,gentle,active||measuring,measuring?taut:f?.household?.tug,measuring,signalBeat);
+      signal?.(end,t,gentle,active||measuring,measuring?taut:f?.household?.tug,measuring,signalBeat,!measuring&&f?.household?.slack);
     };
     const tracks=bootprints(terrain,frost);
     path.add(tracks);

@@ -1,3 +1,4 @@
+import {replyStart,replyGap} from './thread.js';
 import {hallHint} from './first-class.js';
 import {stations, familyLines, chooseResponse, decisionHint, escapeLine} from './cellar.js';
 // Station coordinates are local to chapterLayout. Zero dwell points take
@@ -78,9 +79,16 @@ export function tickHouse(L,dt,x,z){
     h.frameLine=(h.frameLine||0)+(Number(!!h.drill)-(h.frameLine||0))*(1-Math.exp(-dt*5));
     if(!h.drill&&h.frameLine<.001)h.frameLine=0;
   }
-  if(h.drill&&(!byLatch(x,z)||(h.drill===3&&h.time-h.pullAt>1.8))){
+  if(h.drill&&(!byLatch(x,z)||(h.drill===3&&h.time-h.pullAt>h.replyAt+1.25))){
     h.drill=0;
     if(!h.mem.practiced)h.until=h.time;
+  }
+  if(h.drill===3){
+    const age=h.time-h.pullAt-h.replyAt;
+    if(h.answered<2&&age>=h.answered*replyGap){
+      h.answered++;
+      if(h.answered===2)say(h,h.people[0],h.repeat?'You waited. I wondered if you would.':'Two back. That’s me saying I heard you.',3.8);
+    }
   }
   if(h.choosing&&Math.hypot(x-h.people[0].x,z-h.people[0].z)>=1.85)h.choosing=false;
   if(h.focus&&(h.time>=h.until||Math.hypot(x-h.focus.x,z-h.focus.z)>1.95))h.focus=null;
@@ -221,7 +229,8 @@ export function houseHint(L){
   if(h.text)return [h.speaker,h.text];
   if(h.family&&h.alarm&&!h.mem.response&&!h.mem.thread)return ['Footsteps below',decisionHint];
   if(h.mem.response&&h.mem.thread===3&&!h.mem.held&&!h.escape)return ['Hold the cellar door','Go to the split boards beside Elias. Choose Hold.'];
-  if(h.drill&&!h.mem.practiced)return ['Window practice',h.drill===1?'Give the cord a tug. Walk away to let go.':'Tug again to signal you’re safe.'];
+  if(h.drill===3)return ['Red cord','The line rests across your palm.'];
+  if(h.drill)return ['Window practice',h.drill===1?'Give the cord a tug. Walk away to let go.':'Tug again to signal you’re safe.'];
   if(h.escape)return h.escape==='open'?['Beyond the sill','Climb through the open window. Run to the birches by the lamp.']:
     ['The north window','Lift the latch on the window to the right of the fire.'];
   const task=request(L);
@@ -254,9 +263,9 @@ export function houseActions(L,x,z,act){
     const near=h.people.filter(a=>Math.hypot(x-a.x,z-a.z)<1.85);
     return near.map(a=>({k:a.name==='Elias'?'Help':'Warn',sub:a.name,job:'respond',choice:a.name==='Elias'?'help':'warn'}));
   }
-  if(!h.alarm&&h.people[0]?.name==='Elias'&&!h.mem.practiced&&byLatch(x,z))
+  if(!h.alarm&&h.people[0]?.name==='Elias'&&h.drill!==3&&byLatch(x,z))
     out.push(h.drill?{k:'Tug',sub:h.drill===1?'First pull':'Once more',job:h.drill===1?'firstPull':'replyPull'}:
-      {k:'Practice',sub:'Red cord',job:'practice'});
+      h.mem.practiced?{k:'Signal',sub:'Red cord',job:'repeatPull'}:{k:'Practice',sub:'Red cord',job:'practice'});
   if(act?.find==='keeperHome:supper'&&!h.alarm&&h.people[0]?.name==='Elias'&&h.mem.peel===3&&!h.mem.goodBowl)
     out.push({k:'Swap bowls',sub:'For Elias',job:'goodBowl'});
   if(h.supper&&h.mem.spoon===3&&act?.find==='washHome:supper')
@@ -307,7 +316,12 @@ export function interact(L,f,action){
     h.speaker='At the cellar';
     return;
   }
+  if(action.job==='repeatPull'){
+    h.drill=2;h.pullAt=h.time;h.repeat=true;
+    line('Elias','One for wait. I remember.');return;
+  }
   if(action.job==='practice'){
+    h.repeat=false;
     h.drill=1;h.pullAt=null;
     line('Elias','Pretend the river’s up and I can’t hear you. Take your end. Give it a tug.');return;
   }
@@ -317,7 +331,8 @@ export function interact(L,f,action){
   }
   if(action.job==='replyPull'){
     h.drill=3;h.pullAt=h.time;m.practiced=true;
-    line('Elias','Two means you’re safe. Feel those two coming back? That’s me saying I heard you.');return;
+    h.answered=0;h.replyAt=replyStart(h.repeat);
+    h.text=null;h.until=h.time;return;
   }
   if(action.job==='answer'){
     h.choosing=true;h.focus=h.people[0];

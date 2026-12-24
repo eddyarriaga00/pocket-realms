@@ -289,7 +289,9 @@ export function initRooms(api) {
     if (!inside) return; const [lx, ly] = Lc(P.x, P.y);
     if(cur.house){
       const h=cur.house;
+      const count=h.answered;
       tickHouse(cur,dt,lx,ly);
+      if(h.drill===3&&count!==h.answered)sfx(h.answered===1?'threadReply':'threadEcho');
       if(h.family&&h.alarm&&!h.mem.response&&!h.mem.thread&&h.time>=(h.nextEcho??2)){
         sfx('underfloor');h.nextEcho=h.time+15;
       }
@@ -312,7 +314,7 @@ export function initRooms(api) {
   function speak(a){
     if(!household().some(b=>b.k===a.k&&b.sub===a.sub))return;
     interact(cur,P.stats.lostForest,a);
-    const sound={respond:'bellFar',hold:'cord',peel:cur.house.mem.peel===2?'rind':'season',goodBowl:'crockery',tea:'crockery',spoon:'crockery',thread:'cord',latch:'latch',practice:'cord',firstPull:'cord',replyPull:'answerCord'};
+    const sound={respond:'bellFar',hold:'cord',peel:cur.house.mem.peel===2?'rind':'season',goodBowl:'crockery',tea:'crockery',spoon:'crockery',thread:'cord',latch:'latch',practice:'cord',firstPull:'cord',repeatPull:'cord',replyPull:'cord'};
     sfx(sound[a.job]||(a.job?'page':'ui'));save(true);
   }
   const mat=px(RDOOR,RH),windowPoint=px(10,.55);

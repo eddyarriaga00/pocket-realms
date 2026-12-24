@@ -1523,7 +1523,7 @@ export async function createR3D(G) {
       const tea=frameChild&&frameChild.tea;
       if(tea&&!F.teaSet){
         const g=new T.Group(),lam=c=>new T.MeshLambertMaterial({color:c}),cups=[];
-        for(const [cx,cz] of [[4.36,4.84],[3.96,5.22]]){
+        for(const [cx,cz] of [[4.36,4.84],[4.43,5.19]]){
           const wall=new T.Mesh(new T.CylinderGeometry(.085,.062,.13,16,1,true),new T.MeshLambertMaterial({color:0xe9e3d8,side:T.DoubleSide}));wall.position.set(cx,.895,cz);
           const foot=new T.Mesh(new T.CylinderGeometry(.062,.062,.012,16),lam(0xcfc8bc));foot.position.set(cx,.836,cz);
           const liq=new T.Mesh(new T.CylinderGeometry(.08,.08,.004,16),new T.MeshLambertMaterial({color:0x6f8450,emissive:0x1c2412}));liq.position.set(cx,.84,cz);
@@ -1536,15 +1536,18 @@ export async function createR3D(G) {
         const handle=new T.Mesh(new T.TorusGeometry(.085,.011,6,14,Math.PI),lam(0x5a4632));handle.position.y=.09;
         pot.add(body,lid,spout,handle);
         const stream=new T.Mesh(new T.CylinderGeometry(.007,.009,1,6).translate(0,-.5,0),new T.MeshBasicMaterial({color:0x9bb06c,transparent:true,opacity:.85}));
-        g.add(pot,stream);g.position.y=.245; /* the cups stand on the round serving board, which lies a hand above the bench */F.g.add(g);F.teaSet={g,cups,pot,stream,tilt:0,x:4.2,z:4.7};
+        g.add(pot,stream);g.position.y=.079; /* bench .82 + board .089 - cup foot .83 */F.g.add(g);F.teaSet={g,cups,pot,stream,settle:0,tilt:0,x:4.2,z:4.7};
       }
       if(F.teaSet){
         const S=F.teaSet;S.g.visible=!!tea;
         if(tea){
           const c=S.cups[tea.i?1:0],k=Math.min(1,dt*6);lightAt(v.x+4.5,y0+2.05,v.y+5.5,'#ffe2cf',2.6,4.2);
           S.cups.forEach((q,n)=>{const v=Math.min(1,tea.lv[n]||0);q.liq.visible=v>.01;q.liq.position.y=.842+.112*v;q.liq.scale.setScalar(.8+.2*v)});
-          S.x+=(c.cx-.27-S.x)*k;S.z+=(c.cz-S.z)*k;S.tilt+=((tea.held?.78:.08)-S.tilt)*k;
-          S.pot.position.set(S.x,1.2-S.tilt*.06,S.z);S.pot.rotation.z=-S.tilt;
+          const rest=tea.served;
+          S.x+=((rest?3.81:c.cx-.27)-S.x)*k;S.z+=((rest?5.03:c.cz)-S.z)*k;
+          S.tilt+=((rest ? 0 : tea.held ? .78 : .08)-S.tilt)*k;
+          S.settle+=(Number(!!rest)-S.settle)*k;
+          S.pot.position.set(S.x,1.2-S.tilt*.06-.275*S.settle,S.z);S.pot.rotation.z=-S.tilt;
           const top=S.pot.position.y-.02-S.tilt*.1,bot=.842+.112*Math.min(1,tea.lv[tea.i?1:0]||0);
           S.stream.visible=tea.held&&S.tilt>.5;S.stream.position.set(c.cx-.03,top,c.cz);S.stream.scale.set(1+.3*Math.sin(t*23),Math.max(.02,top-bot),1);
         }
@@ -2980,6 +2983,8 @@ export async function createR3D(G) {
     if(brickCart)brickCart.root.visible=false;
     if(!G.started||FL!==1||!P.stats.lostForest?.campaign||G.indoor||G.studio||
        G.cut||G.cine||G.hunt?.held||P.dead||frameChild?.asElias)return;
+    const f=P.stats.lostForest;
+    if(f.step===2&&!f.away&&!f.done&&f.household?.escape&&!f.seen?.farewell)return;
     const px=P.x/TS,pz=P.y/TS;
     const still=Math.hypot(px-lastTrailX,pz-lastTrailZ)<.15*dt;
     lastTrailX=px;lastTrailZ=pz;
@@ -3347,7 +3352,7 @@ export async function createR3D(G) {
         person(actor,actor.look,x,y,yaw,dt,{always:true,house:true,height:actor.height,snap:5,seated:a.seated,splint:a.seated,alt:a.seated?-.342:0,
           talk:a.talking&&!G.gentle,listening:a.facing&&!a.talking,
           chore:a.name==='Elias'&&h.farewellTime>0?{work:'lastReach',beat:1-h.farewellTime/1.9}:
-            h.drill?{work:'answerLine',beat:h.drill===3?h.time-h.pullAt:-1}:
+            h.drill?{work:'answerLine',beat:h.drill===3?h.time-h.pullAt-h.replyAt:-1}:
             a.work&&(h.alarm||(!a.talking&&!a.facing))?a:null});
       }
       return;
@@ -5567,7 +5572,7 @@ export async function createR3D(G) {
     if (!crossingNight && !P.dead && nightK > 0.2) { const fx = Math.sin(cam.yaw) * 1.8, fz = Math.cos(cam.yaw) * 1.8; lightAt(px + fx, py + 1.9, pz + fz, P.blade >= 2 ? '#8cb9ff' : '#a0acd2', 1.25 * nightK, 8); } // a soft fill from the camera side, high and off the body, so white hair never clips to a blown-out glow
     pU.uScale.value = R.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
     effects(dt, t, nightK);
-    guidance.draw(t, G.started && !G.birchSignal && !inspect && !G.indoor && !G.studio && G.route ? G.route() : null, G.P, H);
+    guidance.draw(t, G.started && !G.birchSignal && !(chapter?.household?.slack&&chapter.household.escape==='outside'&&!chapter.away) && !inspect && !G.indoor && !G.studio && G.route ? G.route() : null, G.P, H);
     applyLights(px,py,pz);
     // Use the register only during the first seven field-book conversations.
     // Keep the outdoor scene, save coordinates and orbit intact between pages.

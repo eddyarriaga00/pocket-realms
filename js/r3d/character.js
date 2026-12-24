@@ -1,3 +1,4 @@
+import {replyGap} from '../eclipse/thread.js';
 import {palmLocal} from './grip.js';
 import {reach,plant,fist,cutPose,startCut,carryPose,support,shoulderGun,dashPose,hookPose,swimPose,downPose,stancePose,twistHips,aerialPose,HILT,hiltLocal,bowPose,BOW_GRIP,HILT_L} from './pose.js';
 import {registrarHat,bramCap,pellFrames,nettleComb} from './registrar.js';
@@ -901,7 +902,7 @@ export function makeCharacter(look = {}, poseOnly = false, lazyActions = false) 
   return ch;
 }
 
-const HOLDS = { firstToll: ['R', .9], rainshade: ['L', 1], carryPeel: ['L', .9], cradle: ['L', .5], jar: ['L', .85], lantern: ['L', 1], pullLine: ['R', .9], answerLine: ['L', .9], inspectVial: ['L', .7], ladle: ['R', 1], stir: ['R', 1], write: ['R', .75] };
+const HOLDS = { firstToll: ['R', .9], rainshade: ['L', 1], carryPeel: ['L', .9], cradle: ['L', .5], jar: ['L', .85], lantern: ['L', 1], birchPull: ['R', .88], pullLine: ['R', .9], answerLine: ['L', .9], inspectVial: ['L', .7], ladle: ['R', 1], stir: ['R', 1], write: ['R', .75] };
 const POSES = ['Idle_Loop','Idle_Talking_Loop','Walk_Loop','Jog_Fwd_Loop','Sprint_Loop',
   'Jump_Loop','Dance_Loop','Spell_Simple_Shoot','Crouch_Idle_Loop','Crouch_Fwd_Loop'];
 
@@ -1334,7 +1335,7 @@ export function animate(ch, dt, st = {}) {
           const reply=k==='answerLine';
           if((sign>0)!==reply)continue;
           const pull=age=>age>0&&age<.32?Math.sin(age*Math.PI/.32)*amp:0;
-          const flex=reply?pull(t-.55)+pull(t-.96):pull(t);
+          const flex=reply?pull(t)+pull(t-replyGap):pull(t);
           x=sign*(.15+.13*flex);y=-.69-.19*flex;z=.88-.58*flex;
           bend=.04+.24*flex;
           break;
@@ -1342,8 +1343,8 @@ export function animate(ch, dt, st = {}) {
         case 'birchPull':{
           if(sign>0)continue;
           const pulse=(start,duration)=>t>start&&t<start+duration?Math.sin(Math.PI*(t-start)/duration):0;
-          const draw=pulse(0,.52),answer=pulse(1.55,.32)+.7*pulse(2.22,.36);
-          x=-.28;y=-.58-.26*draw+.13*answer;z=1.04-.48*draw+.15*answer;
+          const draw=pulse(0,.52);
+          x=-.28;y=-.58-.26*draw;z=1.04-.48*draw;
           bend=.15+.27*draw;break;
         }
         case 'lastReach':{

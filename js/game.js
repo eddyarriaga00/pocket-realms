@@ -1,3 +1,4 @@
+import {outsidePull} from './eclipse/thread.js';
 import {plankAction,plankNote,birdAt,turnBird,birdNotes,brokenRoad} from './eclipse/forest-secrets.js';
 import {signals,greetAnimal,supperMemory,familiarGreeting} from './eclipse/trail-life.js';
 import {fieldChain,wildFoe,witnessLoss,retreat} from './eclipse/field-combat.js';
@@ -2942,7 +2943,8 @@ function useAction() {
     return {k:'Listen',listenBug:true};
   if(!useSkip&&nearBasket())return {k:'Unwrap',sub:'Honey rolls',basket:true};
   if(!useSkip&&P.stats.lostForest?.household?.escape==='outside'&&forestActionReady())
-    return {k:'Tug',sub:P.stats.lostForest.household.tug?'Once more':'Red thread',forest:true};
+    return outsidePull(chapter.household)==='look'?{k:'Look back',sub:'Cottage',forest:true}:
+      {k:'Tug',sub:chapter.household.tug?'Once more':'Red thread',forest:true};
   if(!useSkip&&forestActionReady()&&!(childActive()&&CH.sat))return {k:childActive()?childVerb():passage(P.stats.lostForest)?.verb||(P.stats.lostForest.step===13&&P.stats.lostForest.seen?.place?'Talk':trail[P.stats.lostForest.step].verb)||['Light','Knock','Draw',null,'Leave tea','Rest', 'Look',null,'Shelter'][P.stats.lostForest.step],forest:true,sub:childActive()?(CH.look!=null&&!CH.atGoal&&childBeat()?.look?.[CH.look]?childBeat().look[CH.look][2]:childBeat()?.hunter?(CH.cry?'Quiet the bell':CH.warned?'Before he cries':'Into the trees'):childBeat()?.sub||''):'Eclipse'};
   if(onForestPath()&&!G3.indoor){
     const door=nearbyChapterDoor();
@@ -3310,6 +3312,11 @@ function use(a0) {
       const f=P.stats.lostForest;
       if(f.dawn?.road&&f.step===0&&HUNT.use(passage(f)))return;
       if(f.step===2&&f.household?.escape==='outside'&&passage(f)?.id==='farewell'){
+        if(outsidePull(f.household)==='look'){
+          if(a.k!=='Look back')return;
+          f.household.escape='safe';f.interlude=true;f.line=0;
+          save(true);showForest();return;
+        }
         const second=!!f.household.tug;
         birchSignal={forest:f,second,t:0};
         setStance('');
@@ -5812,6 +5819,7 @@ function kidProfile() {
   }
   if(!E&&P.stats.trailBonds?.deer?.known)rows.push(['Forest stag','If I keep low, he lets me get a little closer before he runs.']);
   if(!E&&(f.birds||f.boardSeen))rows.push(...birdNotes(f));
+  if(!E&&c.threadAge)rows.push(['Two back',c.threadAge===12?'I waited for him to put the kettle down. He still had the thread round his finger.':'One pull for wait. Two for safe. Two back for “I heard you.”']);
   if(!E&&c.waved)rows.push(['On the road','I raised my free hand. Elias waved back from the post.']);
   if(!E)for(const kind of ['dog','cat']){
     const bond=P.stats.trailBonds?.[kind],cue=signals[bond?.signal];
@@ -6436,17 +6444,12 @@ function update(dt) {
   if(birchSignal){
     const beat=birchSignal,f=beat.forest;
     if(P.stats.lostForest===f&&f.step===2&&f.household.escape==='outside'&&!P.dead){
-      const prev=beat.t;
       beat.t+=dt;
-      if(beat.second){
-        if(prev<1.55&&beat.t>=1.55){sfx('threadReply');chat('','One pull against your wrist.','sys')}
-        if(prev<2.22&&beat.t>=2.22){sfx('threadEcho');chat('','Then another. The signal for safe.','sys')}
-      }
-      if(beat.t<(beat.second?3.35:.55))return;
-      if(beat.second){f.household.escape='safe';f.interlude=true;f.line=0}
+      if(beat.t<(beat.second ? .76:.55))return;
+      if(beat.second){f.household.slack=true;save(true)}
     }
     document.body.classList.remove('birchSignal');birchSignal=null;releaseControls();
-    if(f===P.stats.lostForest&&f.interlude&&f.household.escape==='safe'){save(true);showForest()}
+    qtCache=null;qtT=0;renderQuest();
     renderUsePrompt();return;
   }
   if(P.pk?.rock&&(P.dead||traveling||FLOOR!==1))P.pk=null;
@@ -7364,6 +7367,7 @@ function renderUsePrompt(){
   // the use button is contextual: it names (and pictures) what is in reach, lights up for anything but eating, and hides when there is nothing to do
   // (eating has its own quick slot, so the action button only shows when there is something in reach: an icon, a verb and what it acts on)
   { const a = useAction(); curUse = a; const idle = a.k === 'Eat', L = useLabel(a), key = a.k + '|' + L.join('|'); if (key !== lastUse) { useMoreT=0; const b = $('#bUse'), was = !b.classList.contains('idle'); lastUse = key;
+    document.body.classList.toggle('threadWait',a.k==='Look back'&&!!a.forest&&!!P.stats.lostForest?.household?.slack);
     b.querySelector('.ci').innerHTML = svgI(L[2]); b.querySelector('.cv b').textContent = L[0]; b.querySelector('.cv small').textContent = L[1]; b.classList.toggle('idle', idle); b.classList.toggle('hot', !idle);
     b.setAttribute('aria-label', idle ? 'Action (E)' : `${L[0]}${L[1] ? ': ' + L[1] : ''} (E)`); if (!was && !idle) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); } } }
   if ((useMoreT -= 1) <= 0) { useMoreT = 12; const M = curUse && curUse.k !== 'Eat' && !P.dead ? useMore(curUse) : [], key = (M[0]?.skiff?'skiff':'')+M.map(useKey).join('~'); useMoreL = M;
@@ -9754,7 +9758,8 @@ function childUse(){
   const tell=()=>childScene(pages,b.choices,r=>{if(b.key&&r)(c.said??={})[b.key]=r;if(b.reply&&r)childScene([b.reply[r]],null,fin,b.age);else fin()},b.age,b.key==='mare'?'firstMare':b.key==='lamp'?'firstLamp':'child');
   if(b.lines&&b.mid&&CHILD_GAMES[b.mid]){ /* a page, then something for the hands, then the rest */
     P.x=b.to[0]*T;P.y=b.to[1]*T;P.angle=Math.PI*.75;P.face=faceAngle(P.angle);P.moving=false;
-    const hands=()=>{releaseControls();if(b.mid==='mark'&&markStart(tell))return;paused=true;CH.game=b.inside?b.mid:null;CHILD_GAMES[b.mid]({sfx,practiced:b.age===12},()=>{CH.game=null;paused=overlayOpen();resetTiming();releaseControls();tell()})};
+    const hands=()=>{releaseControls();if(b.mid==='mark'&&markStart(tell))return;paused=true;CH.game=b.inside?b.mid:null;CHILD_GAMES[b.mid]({sfx,practiced:b.age===12,gentle:G3.gentle,
+      remember:()=>{if(c.threadAge!==b.age){c.threadAge=b.age;save(true)}}},()=>{CH.game=null;paused=overlayOpen();resetTiming();releaseControls();tell()})};
     if(b.inside&&b.pre.length>1)childScene([b.pre[0]],null,()=>{paused=true;CH.in=true;storyFade('',()=>{childIndoors(true);childScene(b.pre.slice(1),null,hands,b.age)})},b.age); /* the door page outside, then in to the table */
     else {
       const greeting=b.mid==='mark'&&cricketGreeting(c);
@@ -10139,7 +10144,7 @@ function showForest(){
   }
   if(stop){
     // Use a separate page cursor so a stop never triggers a chapter transition.
-    const page={step:-1,line:f.line,age:f.age,dawn:f.dawn,response:f.household?.response,signalled:f.household?.escape==='safe',practiced:f.household?.practiced};
+    const page={step:-1,line:f.line,age:f.age,dawn:f.dawn,response:f.household?.response,signalled:f.household?.escape==='safe',practiced:f.household?.practiced,tableAge:f.child?.threadAge,slack:f.household?.slack};
     forestScene(page,()=>{
       delete f.line;delete f.interlude;
       if(stop.id==='winterChoice'){
@@ -10444,7 +10449,7 @@ const G3 = {
     if(STUDIO)return STUDIO.cam||null;
     const page=document.getElementById('forestScene');
     const memory=P.stats.lostForest?.household;
-    const waitingAtLamp=memory?.escape==='outside'&&memory.tug&&!P.moving&&forestActionReady();
+    const waitingAtLamp=memory?.escape==='outside'&&memory.tug&&!memory.slack&&!P.moving&&forestActionReady();
     if((birchSignal||waitingAtLamp)&&!this.gentle){
       return {id:'birch-wrist',at:{x:P.x/T,y:P.y/T},yaw:-1.98,dist:1.85,pitch:.11,y:.89,snap:true};
     }
@@ -10525,7 +10530,7 @@ const G3 = {
     }
     if(CH.game&&P.sit&&CH.elSit){const mx=(P.sit.x/T+CH.el.x)/2,my=P.sit.y/T,g=globalThis.__sc||[]; /* the two of them on the step, held in the upper half above the board */
       return {id:'stepTalk',at:{x:mx+(g[4]??0),y:my+(g[5]??0)},yaw:g[0]??.6,dist:g[1]??2.1,pitch:g[2]??.12,y:g[3]??.25,low:1}}
-    if(CH.in&&document.getElementById('childGame')){const v=CH.game==='tea'&&ROOM.view();if(v)return {id:'teaPour',at:{x:v.x+4.15,y:v.y+5.02},yaw:.62,dist:1.7,pitch:.5,y:1.85,snap:1}; /* the pour is played on the bench itself: close on the two cups */const cs=cineShot('tea');if(cs)return {id:'teaIn',at:cs.at,yaw:cs.yaw,dist:cs.dist,pitch:cs.pitch,y:cs.y,low:1,snap:1}} /* the bench and the two of them, held in the upper half above the cups */
+    if(CH.in&&document.getElementById('childGame')){const v=CH.game==='tea'&&ROOM.view();if(v)return {id:'teaPour',at:{x:v.x+4.15,y:v.y+5.02},yaw:.62,dist:1.7,pitch:.5,y:innerWidth>innerHeight?1.59:1.85,snap:1}; /* the pour is played on the bench itself: close on the two cups */const cs=cineShot('tea');if(cs)return {id:'teaIn',at:cs.at,yaw:cs.yaw,dist:cs.dist,pitch:cs.pitch,y:cs.y,low:1,snap:1}} /* the bench and the two of them, held in the upper half above the cups */
     if(CH.el&&document.getElementById('childGame')){ /* a low two-shot of the child and Elias above the table sheet */
       const ex=CH.el.x,ey=CH.el.y,hx=P.x/T,hy=P.y/T;let px=-(ey-hy),pz=ex-hx;if(pz<0){px=-px;pz=-pz}
       return {id:'two',at:{x:(hx+ex)/2,y:(hy+ey)/2},yaw:Math.atan2(px,pz),dist:Math.hypot(ex-hx,ey-hy)*.9+3.9,pitch:.16,y:-.75};

@@ -149,6 +149,8 @@ export const practice=f=>f?.campaign && !f.done && f.line==null &&
 export function objective(f){
   if(f?.child&&!f.child.done){const g=childGoal(f);if(g)return g}
   const stop=passage(f);
+  if(stop?.id==='farewell'&&f.household?.slack&&f.household.escape==='outside')
+    return {...stop,title:'At the birches',hint:'Look back at the cottage when you’re ready.'};
   if(stop?.id==='farewell'&&f.household?.escape==='outside')return {...stop,
     title:f.household.tug?'Tug once more':'Signal Elias',
     hint:f.household.tug?'One pull reached the window. Tap Tug again to tell Elias you’re safe.':'Run to the lamp by the birches. Pull twice on the red thread.'};
@@ -356,14 +358,19 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
       el('article').insertAdjacentHTML('afterbegin',openingInk(state.line));
     }
     if(part.id==='farewell'&&state.signalled&&state.line===0)
-      line=state.practiced?'Your fingers stay curled around the thread. At the kitchen table he had made you practise until you could feel it with your eyes shut. “That’s me saying I heard you.”':
+      line=state.slack?(state.tableAge===12?'You give him time to put the kettle down. Across the clearing, the kitchen light sinks below the sill.':
+        state.tableAge===7||state.practiced?'You keep a little loop round your finger, the way he does. The kitchen light sinks below the sill.':
+        'The loose end rests in your palm. Across the clearing, the light sinks below the sill.'):
+        state.practiced?'Your fingers stay curled around the thread. At the kitchen table he had made you practise until you could feel it with your eyes shut. “That’s me saying I heard you.”':
         'You keep your hand still in case there’s more. Across the clearing, the light in the cottage window drops below the sill.';
     if(part.id==='farewell'&&state.signalled&&state.line===1)
       line='Through the window you see the gold seal buckle. A black strand has caught your shadow. Elias winds it round his hands and steps down into the breach.';
+    if(part.id==='farewell'&&state.slack&&state.line===2)
+      line='The ground closes. Dawn catches on a single strand of red wool across your palm.';
     if(part.id==='farewell'&&state.response){
       if(state.line===0)line+=' A claw closes over your sleeve. A white joint shines through the rain.';
       if(state.line===1)line='Elias sinks to his knees. The gold seal steadies with every breath he gives it. When he stops breathing, the boards close over him. A black scar with a white edge runs beneath the house.';
-      if(state.line===2)line=aftershock[state.response]+' You tug twice. Nothing comes back.';
+      if(state.line===2)line=aftershock[state.response]+(state.slack?'':' You tug twice. Nothing comes back.');
     }
     if(part===trail[state.step]&&state.household){
       const m=state.household;
@@ -608,10 +615,10 @@ export function firstNight(f,room){
     if(h.escape&&h.escape!=='latched')add('Climb out beside the fire',f.step>1);
     if(f.step===2&&h.escape){
       add('Pull the cord beside the lamp',h.tug);
-      if(h.tug)add('Pull again so he knows you’re safe',h.escape==='safe');
+      if(h.tug)add('Pull again so he knows you’re safe',h.escape==='safe'||h.slack);
     }
   }
-  if(f.step===2&&(!h.escape||h.escape==='safe'))add('Look back at the cottage',m.farewell);
+  if(f.step===2&&(!h.escape||h.escape==='safe'||h.slack))add('Look back at the cottage',m.farewell);
   if(m.farewell)add('Search beneath the red banners',false);
   let instructions=objective(f).hint;
   if(inside){

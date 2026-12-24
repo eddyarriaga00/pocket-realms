@@ -1,3 +1,4 @@
+import {replyGap} from '../eclipse/thread.js';
 import {hallStation} from '../eclipse/first-class.js';
 import {MeshoptDecoder} from '../vendor/addons/libs/meshopt_decoder.module.js';
 import {palmWorld} from './grip.js';
@@ -1054,9 +1055,10 @@ function escapeWindow(g,canvasTex){
     }
     let sag=Math.min(.32,start.distanceTo(end)*.12,start.y*.65,end.y*.65);
     const age=h.drill&&h.pullAt!=null?h.time-h.pullAt:-1;
+    const replyAge=age-(h.replyAt||0);
     if(age>=0&&!gentle){
       const pull=t=>t>0&&t<.32?Math.sin(t*9.817):0;
-      sag*=1-.92*(pull(age)+(h.drill===3?pull(age-.55)+pull(age-.96):0));
+      sag*=1-.92*(pull(age)+(h.drill===3?pull(replyAge)+pull(replyAge-replyGap):0));
     }
     prev.copy(start);
     for(let i=1;i<=cord.count;i++){
@@ -1067,10 +1069,10 @@ function escapeWindow(g,canvasTex){
       // Under reduced motion keep a pair of gold knots in fixed positions.
       let shine=0;
       if(age>=0){
-        if(gentle)shine=i===6||h.drill===3&&i===9?1:0;
+        if(gentle)shine=i===6||h.drill===3&&replyAge>=0&&i===9?1:0;
         else{
           const gap=Math.min(Math.abs(t-age/.43),h.drill===3?
-            Math.min(Math.abs(1-t-(age-.55)/.4),Math.abs(1-t-(age-.96)/.4)):2);
+            Math.min(Math.abs(1-t-replyAge/.4),Math.abs(1-t-(replyAge-replyGap)/.4)):2);
           shine=Math.max(0,1-gap*5);
         }
       }
