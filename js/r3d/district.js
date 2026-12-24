@@ -1,3 +1,4 @@
+import {trap} from '../eclipse/reedbank.js';
 import {ford,bend} from '../eclipse/ford.js';
 import {projectSurface,swatch} from './masonry.js';
 import {deerPath} from '../eclipse/ridge.js';
@@ -286,7 +287,45 @@ export function district(terrain,city){
           i%2?0xa1b752:0x6f9346,.89);
       }
     }
+    // Willow creel on the south shelf. Weave the static ribs into the
+    // existing river batch. The repaired lip and raised float change alone.
+    const bx=trap.x,bz=trap.z-.62;
+    const willow=(a,h,r)=>[bx+r*Math.cos(a),y+.115+h,bz+r*Math.sin(a)];
+    const tau=Math.PI*2;
+    for(let i=0;i<16;i++){
+      const a=i*tau/16,b=(i+1)*tau/16;
+      face(willow(a,0,.26),willow(a+.095,0,.26),willow(a+.095,.53,.415),willow(a,.53,.415),0x995632);
+      for(let j=0;j<6;j++){
+        if(j>3&&i>=3&&i<6)continue;
+        const h=.06+j*.087,r=.27+.31*h+(i%2===j%2 ? .019 : -.009);
+        face(willow(a,h,r),willow(b,h,r),willow(b,h+.05,r+.015),willow(a,h+.05,r+.015),j===5?0xf1c481:0xb37a42,.86+.14*(i%2));
+      }
+    }
+    for(const side of [-1,1]){
+      block(bx+side*.465,y-.04,bz,.075,.86,.075,0x774632,.048,.048);
+      block(bx+side*.465,y+.68,bz,.088,.066,.088,0xe89c5a);
+      for(let j=0;j<6;j++){
+        const u=bx+side*(.61+.065*j),v=bz-.16+.16*Math.cos(j);
+        bough([u-.035,y+.08,v],[u+.035,y+.08,v],[u+.13*side,y+.71+.26*Math.sin(j*4),v-.18],j%2?0x859942:0xadb95b,1);
+      }
+    }
+    block(bx+.66,y,bz+.55,.31,.49,.33,0x67462e,.27,.28);
+    block(bx+.66,y+.49,bz+.55,.27,.02,.28,0xd3ae78);
+    block(bx+.66,y+.51,bz+.55,.04,.13,.1,0xaab6b9);
+    block(bx+.66,y+.64,bz+.55,.055,.18,.08,0x48291d);
     batch('River current');
+    for(let i=2;i<7;i++){
+      for(const h of [.4,.47]){
+        const a=i*tau/16,b=(i+1)*tau/16,r=.3+h*.3;
+        face(willow(a,h,r),willow(b,h,r),willow(b,h+.047,r+.01),willow(a,h+.047,r+.01),0xe1c077);
+      }
+    }
+    batch('Reed lashings').userData.trapLash=true;
+    block(bx,y+.18,bz,.035,.72,.035,0xd2a36b);
+    block(bx,y+.74,bz,.14,.17,.14,0xe15332,.085,.085);
+    block(bx,y+.91,bz,.085,.075,.085,0xffedc2);
+    batch('Cork float').userData.trapFloat=true;
+
     function plank(k,dz){
       const w=2.58+.096*Math.sin(4*k),cx=x+.048*Math.cos(5*k);
       const top=y+.423+.009*Math.sin(3*k);

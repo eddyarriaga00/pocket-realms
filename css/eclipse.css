@@ -1262,3 +1262,9 @@ body.eclipseRoam #fieldProgress i:not(:empty){
 
 /* The player can move, pause or turn back while the line hangs loose. */
 body.threadWait.forestPath :is(#quest,.miniwrap,#hud .tl,#hotbar,#zoomPill){visibility:hidden;pointer-events:none}
+
+/* Cut reeds stay with this journey and can be braided from either page. */
+#tabbody .reedKit{border-left:2px solid #d5af72;background:#261f24;color:#f6eddc;padding:11px 14px;margin:6px 0 12px}
+#tabbody .reedKit b{font:500 16px Cinzel,Georgia,serif}
+#tabbody .reedKit p{font:16px/1.3 'EB Garamond',Georgia,serif;margin:5px 0;color:#e0d1bf}
+#tabbody .reedKit button{width:100%;min-height:44px;margin-top:5px;background:#36292d;border:1px solid #997854;color:#fff3da;font:16px Georgia,serif}

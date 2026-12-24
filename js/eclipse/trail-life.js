@@ -153,6 +153,8 @@ export function supperMemory(child,bonds){
 export function familiarGreeting(name,stats,turn){
   const {dog,cat}=stats.trailBonds||{};
   if(turn%3===2)return;
+  if(name==='Reed cutter'&&turn%3===0&&stats.lostForest?.cutterCrossed&&stats.lostForest.rescue!=='bridge')
+    return stats.lostForest.trapMended?'That willow hoop held. I saw a flash of silver in the reeds.':'I used to walk the long bank. Now I get home before the kettle boils.';
   if(name==='Reed cutter'&&stats.trailBonds?.deer?.known&&(!dog?.signal||turn%3===1))
     return 'He went on grazing with you there. Last time I tried it, I sneezed.';
   if(name==='Reed cutter'&&dog?.signal)
@@ -161,9 +163,9 @@ export function familiarGreeting(name,stats,turn){
   if(name==='Net mender'&&cat?.signal)
     return cat.returns?'There she goes. I used to think it was the fish she came down for.':
       cat.signal==='blink'?'Been trading sleepy looks with my best mouser, have you?':'She’ll put her head in your hand, but mind the belly.';
-  if(name==='Kiln porter'&&stats.lostForest?.boardBound&&stats.lostForest.rescue!=='bridge')
-    return 'Took the cart over at first light. First time I ever heard the water under the wheels. Good knot.';
-  if(name==='Kiln porter'&&stats.lostForest?.child?.brickTrack)
+  if(name==='Kiln porter'&&stats.lostForest?.cutterCrossed&&stats.lostForest.rescue!=='bridge')
+    return 'The reed cutter came in with dry boots. First time all spring. Who taught you that knot?';
+  if(name==='Kiln porter'&&stats.lostForest?.child?.brickTrack&&!stats.lostForest.boardBound)
     return 'Red chips in the meadow? Lost a corner off the bottom course. Listen for the loose board.';
 }
 

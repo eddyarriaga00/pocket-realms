@@ -1,3 +1,4 @@
+import {cutterStep,catchReady} from '../eclipse/reedbank.js';
 import {wornArmour} from '../eclipse/armour.js';
 import {trailLife,patrol,greetings,shyAnimal,observeStag,kilnShift,companion} from '../eclipse/trail-life.js';
 import {streamOutlands} from './outlands.js';
@@ -2990,8 +2991,12 @@ export async function createR3D(G) {
     lastTrailX=px;lastTrailZ=pz;
     for(const entry of passers){
       const {route,actor,pose}=entry;
-      if(Math.abs(px-route[2])>24||Math.abs(pz-route[3])>26){entry.watchTime=entry.dwell=entry.patience=entry.response=0;entry.greeted=false;continue;}
-      patrol(route,entry.time,pose);
+      const cutter=route[0]==='Reed cutter'&&!f.done&&!inWard(f);
+      if(Math.abs(px-route[2])>24||Math.abs(pz-(cutter?216:route[3]))>26){entry.watchTime=entry.dwell=entry.patience=entry.response=0;entry.greeted=false;continue;}
+      if(cutter){
+        const stillTalking=entry.greeted&&t-entry.greetTime<1.3;
+        if(cutterStep(entry,f,G.streetPaused||stillTalking?0:dt))G.cutterCrossed(f);
+      }else patrol(route,entry.time,pose);
       const kind=route[1],human=kind==='person';
       const porter=route[0]==='Kiln porter';
       if(porter){
@@ -5453,6 +5458,8 @@ export async function createR3D(G) {
               const loose=!chapter.boardBound&&chapter.rescue!=='bridge';
               piece.rotation.z=loose?(G.gentle ? .046:.046+.024*Math.sin(t*4)):0;
             }
+            if(piece.userData.trapLash)piece.visible=!!chapter.trapMended;
+            if(piece.userData.trapFloat)piece.visible=catchReady(chapter,G.clock.day);
             if(piece.userData.binding)piece.visible=!!chapter.boardBound;
             if(piece.userData.crossing)piece.visible=chapter.rescue!=='bridge';
           }

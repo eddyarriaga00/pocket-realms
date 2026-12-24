@@ -1,3 +1,4 @@
+import {bankAction,workBank,braid,bridgeMemory,cordHint} from './eclipse/reedbank.js';
 import {outsidePull} from './eclipse/thread.js';
 import {plankAction,plankNote,birdAt,turnBird,birdNotes,brokenRoad} from './eclipse/forest-secrets.js';
 import {signals,greetAnimal,supperMemory,familiarGreeting} from './eclipse/trail-life.js';
@@ -2903,6 +2904,8 @@ function carvingAction(){
   if(inWard(f)||childActive()&&childBeat()?.asElias)return;
   const plank=plankAction(f,P.x/T,P.y/T);
   if(plank)return plank;
+  const bank=bankAction(f,P.x/T,P.y/T,clock.day);
+  if(bank)return bank;
   const bird=birdAt(f,P.x/T,P.y/T);
   if(!bird)return;
   return {k:brokenRoad(f)?'Mend':'Turn',sub:bird.name,bird};
@@ -3092,11 +3095,22 @@ function use(a0) {
   if (P.dead) return;
   const a = a0 && a0.k ? a0 : useAction();
   if(birchSignal)return;
+  if(a.bank){
+    if(carvingAction()?.bank!==a.bank)return;
+    const result=workBank(P.stats.lostForest,P.x/T,P.y/T,clock.day,a.bank);
+    if(!result)return;
+    if(result.xp)gainXP(result.xp);
+    if(result.fish)give('fish',result.fish,P.x,P.y-14);
+    else sfx(result.craft?'craft':a.bank==='mend'?'cord':'rustle');
+    toast(result.line,4700);save();renderUsePrompt();return;
+  }
   if(a.plank){
     if(carvingAction()?.plank!==a.plank)return;
     const f=P.stats.lostForest;
     f.boardSeen=true;
-    if(a.plank==='bind'){
+    if(a.plank==='bind'||a.plank==='reed'){
+      if(a.plank==='reed')delete f.fieldCord;
+      f.boundAge=(!f.child?.done&&f.child?.ageNow)||heroAge(f);
       f.boardBound=true;
       gainXP(12);sfx('cord');
     }else sfx('chop');
@@ -5795,6 +5809,13 @@ function renderBag() {
   }
 }
 const kidCard = (t, d, off) => `<li class="${off ? 'off' : ''}"><i aria-hidden="true">${off ? '◇' : '◆'}</i><div><b>${t}</b><p>${d}</p></div></li>`;
+function cordCard(){
+  const f=P.stats.lostForest;
+  if(!f?.campaign||f.done||childActive()&&childBeat()?.asElias)return '';
+  if(!f.fieldCord&&!f.reedBundle)return '';
+  return `<section class="reedKit"><b>${f.fieldCord?'Reed cord ×1':'Three cut reeds'}</b>
+    <p>${cordHint(f)}</p>${f.fieldCord?'':'<button data-braid>Braid one cord</button>'}</section>`;
+}
 function kidProfile() {
   const f = P.stats.lostForest, c = f.child, n = c.beat, b = childBeat() || {}, E = !!b.asElias, said = c.said || {};
   let who, lead, rows;
@@ -5818,7 +5839,7 @@ function kidProfile() {
       ['Measures', 'The south meadow, by cord and by step.', n < CH3_AT + 5], ['The bell above the door', 'It rings when something comes through that should not.', n < CH3_AT + 6], ['The northern window', 'Where you go when it rings.', n < CH3_AT + 7]];
   }
   if(!E&&P.stats.trailBonds?.deer?.known)rows.push(['Forest stag','If I keep low, he lets me get a little closer before he runs.']);
-  if(!E&&(f.birds||f.boardSeen))rows.push(...birdNotes(f));
+  if(!E&&(f.birds||f.boardSeen||f.trapSeen))rows.push(...birdNotes(f));
   if(!E&&c.threadAge)rows.push(['Two back',c.threadAge===12?'I waited for him to put the kettle down. He still had the thread round his finger.':'One pull for wait. Two for safe. Two back for “I heard you.”']);
   if(!E&&c.waved)rows.push(['On the road','I raised my free hand. Elias waved back from the post.']);
   if(!E)for(const kind of ['dog','cat']){
@@ -5839,7 +5860,7 @@ function kidPockets() {
   else rows = [['Cricket jar', 'Empty now. You let them go every morning.', 0], ['Anatomy book', 'His drawings, your thumbprints.', n < CH3_AT + 4], ['Measuring cord', 'Knotted at every pace.', n < CH3_AT + 5], ['Brass bell', 'Hung above the door. It was on your blanket the night you came.', n < CH3_AT + 6]];
   if(!b.asElias&&wornArmour(P.stats))rows.push(['Field armour',armourSummary()+' while exploring.',false]);
   rows = rows.filter(r => !r[2]);
-  return `<div class="kidPage"><div class="sec">${b.asElias ? 'What Elias carries' : 'In your pockets'}</div><ul class="kidList">${rows.map(r => kidCard(r[0], r[1])).join('')}</ul><p class="kidNote">${b.asElias ? '' : 'A boy’s pockets. The pack comes later.'}</p></div>`;
+  return `<div class="kidPage">${P.stats.lostForest.trapSeen?cordCard():''}<div class="sec">${b.asElias ? 'What Elias carries' : 'In your pockets'}</div><ul class="kidList">${rows.map(r => kidCard(r[0], r[1])).join('')}</ul><p class="kidNote">${b.asElias ? '' : 'A boy’s pockets. The pack comes later.'}</p></div>`;
 }
 const MENU = {
   status() {
@@ -5879,7 +5900,7 @@ const MENU = {
     const kinds = ITEMS.filter(k => P.inv[k] > 0).length+kits.length;
     const tabs=selectors('items',bagView,[['all','All'],['held','Held · '+kinds],['kit','Kit'],['food','Food'],['parts','Materials'],['field','Field']]);
     if(bagView==='field')return tabs+fieldPanel.view();
-    const kit=kitCards(kits);
+    const kit=cordCard()+kitCards(kits);
     if(bagView==='kit')return tabs+(kit || '<div class="empty-note">Make a field kit to carry it here.</div>')+
       '<button class="kitLink" data-recipe="fire">Craft field supplies <b>›</b></button>';
     const order = ITEMS.filter(k => bagView === 'all' || (bagView === 'held' ? P.inv[k]>0 : bagView === 'food' ? FOOD[k] : RECIPES.some(r=>r.cost[k]))).sort((a, b) => ((P.inv[b] || 0) > 0) - ((P.inv[a] || 0) > 0));
@@ -5918,7 +5939,7 @@ const MENU = {
       <div class="sec">Sword arts <em>${learned} of ${Object.keys(ARTS).length} learned</em></div><div class="alist">${list || '<p>All skills learned.</p>'}</div>`;
   },
   craft() {
-    return recipeBook({recipes:fieldRecipes(),worn:wornArmour(P.stats)?.id,summary:armourSummary(),
+    return cordCard()+recipeBook({recipes:fieldRecipes(),worn:wornArmour(P.stats)?.id,summary:armourSummary(),
       lessons:childActive(),armourIcon,compareArmour,inventory:P.inv,names:ITEM_NAMES,selected:craftSel,filter:craftFilter,
       pinned:P.stats.recipe,packed,icon:id=>img(RECIPE_ICON[id])});
   },
@@ -5991,6 +6012,12 @@ $('#tabbody').addEventListener('click', e => {
   const b = t.closest('button');
   if (!b) return;
   const d = b.dataset;
+  if(b.hasAttribute('data-braid')){
+    if(!cordCard()||P.dead)return;
+    const note=braid(P.stats.lostForest);
+    if(note){sfx('craft');save();renderBag();renderUsePrompt()}
+    return;
+  }
   if(b.hasAttribute('data-pocket-account')){openAccount();return;}
   if(b.hasAttribute('data-field-armour')){
     craftFilter='armour';craftSel=wornArmour(P.stats)?.id;setTab('craft');return;
@@ -7511,6 +7538,7 @@ const chapterIcons={
   'Sit down':'seat','Stand straight':'postMark',Measure:'spool',Inside:'door',Winter:'book',Stand:'seat'
 };
 function useLabel(a) {
+  if(a.bank)return [a.k,a.sub,'bag'];
   if(a.bird||a.plank)return [a.k,a.sub,'book'];
   if(a.animal||a.waveHome)return [a.k,a.sub,'hush'];
   if(a.roadStop)return [a.k,a.sub,"bag"];
@@ -9702,7 +9730,7 @@ function childUse(){
       },b.age,step===2?'cairn':'child');
       return;
     }
-    const p=b.pts[c.i||0];sfx(b.snd||'ui');if(b.ride&&(c.i||0)+1>=b.pts.length)ride(false); /* he gets down himself this time */chat(b.who===0?'':b.who||'Elias',p[2],b.who==='You'?'me':b.who===0?'sys':'');{const fa=b.faceAt&&b.faceAt[c.i||0];if(fa){P.angle=Math.atan2(fa[1]*T-P.y,fa[0]*T-P.x);P.face=faceAngle(P.angle);camRecentre()}} /* turn to what he is pointing at */c.i=(c.i||0)+1;delete c.o;CH.fled=0;CH.alert=0;
+    const p=b.pts[c.i||0];sfx(b.snd||'ui');if(b.ride&&(c.i||0)+1>=b.pts.length)ride(false); /* he gets down himself this time */chat(b.who===0?'':b.who||'Elias',b.homeTrail&&c.i===1?bridgeMemory(P.stats.lostForest,p[2]):p[2],b.who==='You'?'me':b.who===0?'sys':'');{const fa=b.faceAt&&b.faceAt[c.i||0];if(fa){P.angle=Math.atan2(fa[1]*T-P.y,fa[0]*T-P.x);P.face=faceAngle(P.angle);camRecentre()}} /* turn to what he is pointing at */c.i=(c.i||0)+1;delete c.o;CH.fled=0;CH.alert=0;
     if(c.i>=b.pts.length){sfx('quest');if(b.lines)setTimeout(()=>{if(childBeat()===b)childScene(b.lines,null,childNext,b.age)},2600);else childNext()}else{save();renderQuest();renderUsePrompt()}
     return;
   }
@@ -10379,6 +10407,10 @@ const G3 = {
       ? ['The boathouse cat stays beside you.','The cat comes a little closer today.','The cat settles within arm’s reach.']
       : ['The trail hound falls into step beside you.','The hound walks closer to your heel.','The hound settles at your side.'];
     toast(lines[level-1]);save();
+  },
+  cutterCrossed(f){
+    if(f!==P.stats.lostForest||!f.boardBound||f.cutterCrossed||f.rescue==='bridge')return;
+    f.cutterCrossed=true;save();
   },
   trailStepClear(x,z){return !blocked(x*T,z*T,T*.23);},
   greetTraveler(name,line,turn=0){

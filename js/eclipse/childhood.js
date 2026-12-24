@@ -188,7 +188,7 @@ export const CHILD=[
   {cue:'hearth',kind:'seq',homeTrail:true,age:12,hour:.59,at:[439.2,232.3],elias:[439.7,203.4],
     who:'You',unit:'Landmark',verb:'Inspect',title:'The road you know by heart',r:1.7,
     hint:'Follow the old cart ruts north. The plank bridge and red banners mark the way home.',
-    steps:['Find the mossy mile stone beside the cart ruts.','Follow the stream to the repaired plank.','Look for the pair of red banners beyond the bridge.'],
+    steps:['Find the mossy mile stone beside the cart ruts.','Follow the stream to the plank bridge.','Look for the pair of red banners beyond the bridge.'],
     pts:[[...ROADSIDE.stone,'The moss comes off on my sleeve. I can read the number standing up now.'],
       [...BRIDGE,'The new plank still knocks under my left heel. From here I can pick out the red cloth between the trunks.'],
       [440.5,216.5,'One banner has come loose again. I tuck its tail through the loop, the way Elias showed me.']]},

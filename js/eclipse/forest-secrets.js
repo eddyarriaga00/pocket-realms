@@ -1,3 +1,4 @@
+import {bankNote} from './reedbank.js';
 // Each carving has a permanent key. The order is only the suggested walk.
 export const birds=[
   {id:'wren',name:'Pine wren',x:438.35,z:234.6,
@@ -29,6 +30,9 @@ export function turnBird(f,b){
 export function birdNotes(f){
   const board=f.rescue!=='bridge'&&plankNote(f);
   const notes=board?[['The crossing',board]]:[];
+  const bank=bankNote(f);
+  if(bank)notes.push(['The reed trap',bank]);
+  if(f.cutterCrossed)notes.push(['Wet boots','The reed cutter took the repaired crossing to the south bank.']);
   if(!f.birds)return notes;
 
   let hint;
@@ -52,10 +56,12 @@ export function birdNotes(f){
 export function plankAction(f,x,z){
   if(!f?.campaign||f.done||f.rescue==='bridge'||f.boardBound||Math.abs(z-225.68)>1.18||Math.abs(x-441.44)>1.24)return;
   if(f.birds?.fisher)return {k:'Bind',sub:'Loose board',plank:'bind'};
+  if(f.fieldCord)return {k:'Bind',sub:'Use 1 cord',plank:'reed'};
   if(!f.boardSeen)return {k:'Inspect',sub:'Loose board',plank:'look'};
 }
 export function plankNote(f){
   if(f.boardBound)return 'Two turns round the nail. The board stays quiet under my heel.';
   if(f.birds?.fisher)return 'The cord under the kingfisher would hold the loose board at the south end of the bridge.';
-  if(f.boardSeen)return 'Red wool on a nail. I can see the same red on a wooden bird by the chimes across the water.';
+  if(f.fieldCord)return 'One length of reed cord. Bind the board or mend the fish trap.';
+  if(f.boardSeen)return 'Red wool on a nail. Find the matching bird across the water, or braid reeds at the trap east of this post.';
 }
