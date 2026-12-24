@@ -1,5 +1,5 @@
 import {wornArmour} from '../eclipse/armour.js';
-import {trailLife,patrol,greetings,shyAnimal,kilnShift,companion} from '../eclipse/trail-life.js';
+import {trailLife,patrol,greetings,shyAnimal,observeStag,kilnShift,companion} from '../eclipse/trail-life.js';
 import {streamOutlands} from './outlands.js';
 import {CameraClearance} from './camera-clearance.js';
 import {landmarks,borough as wardSites,gatePiers} from '../eclipse/forest.js';
@@ -2976,6 +2976,7 @@ export async function createR3D(G) {
   }
   let lastTrailX=Infinity,lastTrailZ=Infinity;
   function trailTraffic(P,dt,t){
+    api.trailFriend=null;
     if(brickCart)brickCart.root.visible=false;
     if(!G.started||FL!==1||!P.stats.lostForest?.campaign||G.indoor||G.studio||
        G.cut||G.cine||G.hunt?.held||P.dead||frameChild?.asElias)return;
@@ -2984,7 +2985,7 @@ export async function createR3D(G) {
     lastTrailX=px;lastTrailZ=pz;
     for(const entry of passers){
       const {route,actor,pose}=entry;
-      if(Math.abs(px-route[2])>24||Math.abs(pz-route[3])>26){entry.dwell=0;entry.greeted=false;continue;}
+      if(Math.abs(px-route[2])>24||Math.abs(pz-route[3])>26){entry.watchTime=entry.dwell=entry.patience=entry.response=0;entry.greeted=false;continue;}
       patrol(route,entry.time,pose);
       const kind=route[1],human=kind==='person';
       const porter=route[0]==='Kiln porter';
@@ -2997,14 +2998,18 @@ export async function createR3D(G) {
       if(kind==='cat'||kind==='dog'){
         const bonds=P.stats.trailBonds||={};
         const before=bonds[kind]?.level||0;
-        pet=companion(entry,kind,px,pz,still,dt,bonds,G.clock.day);
+        pet=companion(entry,kind,px,pz,still,G.streetPaused?0:dt,bonds,G.clock.day);
         if((bonds[kind]?.level||0)>before)G.trailBond(kind,bonds[kind].level);
       }
       const shy=kind==='deer'||kind==='pigeon';
-      const frightened=shy&&shyAnimal(entry,px,pz,dt,G.trailStepClear);
+      const quiet=kind==='deer'&&P.stance==='crouch'&&!P.riding&&!P.car&&!(P.atkT>0);
+      const familiar=quiet&&!!P.stats.trailBonds?.deer?.known;
+      const frightened=shy&&shyAnimal(entry,px,pz,dt,G.trailStepClear,familiar);
       const distance=Math.hypot(px-pose.x,pz-pose.z),near=distance<2;
       const facing=near&&(human&&(!porter||pose.resting)||pet?.sitting);
-      if(!pet?.waiting&&!facing&&!frightened&&Math.abs(entry.ox)+Math.abs(entry.oz)<.01)entry.time+=dt;
+      if(kind==='deer'&&observeStag(entry,P.stats,distance,quiet&&still&&!G.streetPaused,dt))
+        G.recogniseStag();
+      if(!entry.watching&&!pet?.waiting&&!facing&&!frightened&&Math.abs(entry.ox)+Math.abs(entry.oz)<.01)entry.time+=dt;
       const yaw=facing?Math.atan2(px-pose.x,pz-pose.z):pose.yaw;
       if(human){
         if(distance>3)entry.greeted=false;
@@ -3022,7 +3027,13 @@ export async function createR3D(G) {
       }else{
         actor.sit=pet?.sitting||pose.resting&&!pet?.waiting;
         actor.wag=near&&!!pet?.friendly;
-        const grazing=kind==='deer'&&pose.resting&&distance>4&&!frightened;
+        if(pet){
+          actor.response=pet.response;
+          if(pet.friendly&&!pet.greeted&&pet.patience>.4&&distance<2.2&&!G.streetPaused)
+            api.trailFriend=pet;
+        }
+        const grazing=kind==='deer'&&!frightened&&
+          (entry.watching?entry.watchTime>=(familiar?.7:4):pose.resting&&distance>4);
         entry.graze+=((grazing?2+.14*Math.sin(t*2.5):0)-entry.graze)*Math.min(1,dt*4);
         actor.z=((actor.z||0)+((kind==='pigeon'&&frightened?.8:0)-(actor.z||0))*Math.min(1,dt*5));
         beast(actor,trailAnimals[kind],pose.x*TS,pose.z*TS,dt,t,{
@@ -3320,7 +3331,7 @@ export async function createR3D(G) {
             ride:true,aerial:'ride',lift:.88+kumo.spine.position.y*.56,
             snap:40,height:elias.height,still:true,always:true
           });
-        }else person(elias,elias.look,x,y,c.eliasSit?0:null,dt,{idleYaw:Math.atan2(P.x-x,P.y-y),snap:6,height:elias.height,seated:!!c.eliasSit,still:!!c.eliasSit,alt:c.eliasSit?STEP_SIT:0,always:true,house:!!c.indoors,chore:c.lantern&&!c.eliasSit?{work:'lantern',beat:t}:null});}
+        }else person(elias,elias.look,x,y,c.eliasSit?0:null,dt,{idleYaw:Math.atan2(P.x-x,P.y-y),snap:6,height:elias.height,seated:!!c.eliasSit,still:!!c.eliasSit,alt:c.eliasSit?STEP_SIT:0,always:true,house:!!c.indoors,chore:c.waveHome>0&&c.waveHome<=1.8?{work:'greet',beat:1.8-c.waveHome}:c.lantern&&!c.eliasSit?{work:'lantern',beat:t}:null});}
       if(c.cast&&!G.indoor)for(const a of c.cast){const A=kin(a.who,c.kin||1),x=a.x*TS,y=a.y*TS;
         person(A,A.look,x,y,null,dt,{always:true,idleYaw:Math.atan2(P.x-x,P.y-y),snap:5,height:A.height,chore:a.baby?{work:'cradle',beat:t}:null});babyOn(chars.get(A),!!a.baby);}
       gravesTick(c.graves||0,c.searching);
@@ -3474,7 +3485,7 @@ export async function createR3D(G) {
       aerial:P.dead?null:over12>.12?'climb':Mo&&mu>.14&&mu<=.72?'mount':(P.riding&&mu>.72)||(P.pk&&P.pk.mode==='fly'&&!P.pk.heli&&!P.pk.plane)?'ride':P.pk?.rock&&P.pk.top?null:P.pk?({glide:'hang',zip:'hang',plunge:'dive',climb:'climb'})[P.pk.mode]||null:null,
       weapon:stow?'fist':wep,weaponStep:atBell?0:opening?.step,
       listening:listening||!!speaker, skating:rideBoard, rainshade:equipped.umbrella, dash:P.dashT>0&&!P.car&&!P.riding&&!rideBoard, grip:!!(P.car&&(P.car.bike||P.car.cart||P.car.boat&&!P.car.skiff)), seated:cartOn||!!P.sit,
-      chore:G.birchSignal?{work:'birchPull',beat:G.birchSignal.t}:frameChild?.asElias&&!frameChild.noBaby?{work:'cradle',beat:t,rock:frameChild.rock}:frameChild?.jar?{work:'jar',beat:t}:firstToll?tollPose:practice?{work:'pullLine',beat:practice.pullAt==null?-1:practice.time-practice.pullAt}:carryPeel?{work:'carryPeel',beat:t}:null,
+      chore:G.birchSignal?{work:'birchPull',beat:G.birchSignal.t}:frameChild?.asElias&&!frameChild.noBaby?{work:'cradle',beat:t,rock:frameChild.rock}:frameChild?.jar?{work:'jar',beat:t,wave:frameChild.waveHome>1.8}:firstToll?tollPose:practice?{work:'pullLine',beat:practice.pullAt==null?-1:practice.time-practice.pullAt}:carryPeel?{work:'carryPeel',beat:t}:null,
       air: !!vault || P.jT>0 && !P.dead && !P.car && !P.riding && !P.pk && !rideBoard && !G.onBus,
       jumpPhase: vault?.08+.59*vault:P.jT>0 && P.jD>0 ? clamp(1-P.jT/P.jD) : 0,
       down: P.dead, lift: P.riding ? mLift : cartOn ? .86 : bikeOn ? (drv && drv.bikeY || 0.3) : P.sit ? 0 : (P.jz || 0) + over12 + (rideBoard ? .128+.075*rideBoard.manual : 0), crouch: frameChild?.atStones || (!!Mo&&mu<=.14) || (frameChild?.jar?.t > .1 && frameChild.jar.t < 2.02) || bikeOn && !cartOn || !!(rideBoard && rideBoard.air) || !!(P.workout && P.workout.down) || P.stance === 'crouch', crawl: P.stance === 'crawl', pick: P.pickAt && !P.dead ? Math.min(1, (performance.now() - P.pickAt) / 800) : 0, pickAt: P.pickAt ? pickPt.set(P.pickX / TS, 0, P.pickY / TS) : null, jog: P.workout && P.workout.k === 'run' ? 1.5 + (P.workout.pace || 0) * 3.5 : 0, roll: bikeOn && drv ? drv.roll||0 : rideBoard ? -.24*rideBoard.manual : 0, pitch: vault ? -.33*Math.sin(vault*Math.PI) : bikeOn ? (cartOn ? 0 : 0.18) : rideBoard ? bank*.55 + rideBoard.settle*.08 : 0, alt: vault ? .83*over+.19*Math.sin(vault*Math.PI) : P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.5 : 1.36) * PS : cartOn ? -.246 : P.sit ? (P.sit.step ? (frameChild?.stepLesson ? 0 : STEP_SIT) : -.2) : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: !!P.sit || !!P.car || !!G.onBus || P.riding || P.dead || !!rideBoard || !!(P.pk && P.pk.mode === 'fly'), snap: bikeOn ? 40 : rideBoard ? (rideBoard.trick && rideBoard.trick.k === 'spin' ? 1000 : 10) : 16, hide: (!!G.inspect && !firstToll) || !!G.watchman || blink || (!!P.car && !bikeOn) || !!G.onBus, dance: G.photoPose === 'dance' || !!G.dancing, talk: G.photoPose === 'talk' || !!P.cutTalk, cast: (!!G.casting && !P.riding) || !!G.burstCine || G.photoPose === 'cast' || !!(P.pk && P.pk.mode === 'zip') });

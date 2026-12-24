@@ -1,3 +1,4 @@
+import {signals} from '../js/eclipse/trail-life.js';
 import {wornArmour} from '../js/eclipse/armour.js';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -35,7 +36,7 @@ const start = game.indexOf('function kidProfile()');
 const end = game.indexOf('\n}',game.indexOf('function kidPockets()'))+2;
 const child = {};
 const {kidProfile,kidPockets} = runInNewContext(game.slice(start,end)+'\n({kidProfile,kidPockets})',{
-  wornArmour,armourSummary:()=> 'Birchguard vest',
+  signals,wornArmour,armourSummary:()=> 'Birchguard vest',
   P:{stats:{lostForest:{child},armour:{barkVest:true},wornArmour:'barkVest'},look:{}}, childBeat:()=>CHILD[child.beat],
   CH3_AT:CHILD.findIndex(b=>b.n===3), CH2_AT:CHILD.findIndex(b=>b.n===2),
   GRAVES_AT:CHILD.findIndex(b=>b.graves), kidCard:(name,text)=>name+' '+text,

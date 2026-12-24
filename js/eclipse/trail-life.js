@@ -33,11 +33,11 @@ export const greetings={
 };
 
 // Keep a fleeing animal in its home clearing and walk it back after the danger passes.
-export function shyAnimal(entry,px,pz,dt,clear){
+export function shyAnimal(entry,px,pz,dt,clear,familiar=false){
   const {pose,route}=entry, bird=route[1]==='pigeon';
   const x=pose.x+entry.ox,z=pose.z+entry.oz;
   const distance=Math.hypot(x-px,z-pz);
-  if(distance<(bird?1.6:3))entry.alarm=1.8;
+  if(distance<(bird?1.6:familiar?2.4:3))entry.alarm=1.8;
   else entry.alarm=Math.max(0,entry.alarm-dt);
   const fleeing=entry.alarm>0;
   const speed=fleeing?(bird?2.6:3.6):.65;
@@ -73,25 +73,107 @@ export function kilnShift(clock,pose){
 }
 
 export function companion(entry,kind,px,pz,still,dt,bonds,day){
+  if(entry.owner!==bonds){
+    entry.owner=bonds;entry.greeted=false;entry.patience=entry.response=entry.ox=entry.oz=0;
+  }
   const pose=entry.pose,x=pose.x+entry.ox,z=pose.z+entry.oz;
   const d=Math.hypot(px-x,pz-z);
+  if(d>6)entry.greeted=false;
+  entry.response=Math.max(0,entry.response-dt);
   const record=bonds[kind];
   const level=record?.level||0;
   const patient=still&&d<(kind==='cat'?2.8:2.3);
   entry.patience=patient?(entry.patience||0)+dt:0;
-  if(entry.patience>=3&&level<3&&record?.day!==day)bonds[kind]={level:level+1,day};
+  if(entry.patience>=3&&level<3&&record?.day!==day)bonds[kind]={...record,level:level+1,day};
   const friendly=(bonds[kind]?.level||0)>0;
-  const follow=friendly&&d<5&&Math.hypot(px-pose.x,pz-pose.z)<(kind==='cat'?3:5);
+  const reach=record?.signal?(kind==='cat'?4.5:6):(kind==='cat'?3:5);
+  const follow=friendly&&d<Math.max(5,reach)&&Math.hypot(px-pose.x,pz-pose.z)<reach;
+  const close=record?.signal==='hand'||record?.signal==='palm';
+  const rest=close?.83:(kind==='cat'?1.5:1.35)-.15*(bonds[kind]?.level-1||0);
   const retreat=kind==='cat'&&!friendly&&!still&&d<1.8;
-  const angle=follow?Math.atan2(px-x,pz-z):retreat?Math.atan2(x-px,z-pz):Math.atan2(-entry.ox,-entry.oz);
-  const gap=follow?Math.max(0,d-(kind==='cat'?1.5:1.35)+.15*(bonds[kind].level-1)):retreat?Math.max(0,2-Math.hypot(entry.ox,entry.oz)):Math.hypot(entry.ox,entry.oz);
-  const step=Math.min(gap,dt*(retreat?1.6:kind==='cat'?.65:1.2));
+  // Give the player room to turn. Back out even on an exact overlap.
+  const crowded=d<.76;
+  const angle=crowded||retreat?Math.atan2(x-px,z-pz):follow?Math.atan2(px-x,pz-z):Math.atan2(-entry.ox,-entry.oz);
+  const gap=crowded?.76-d:follow?Math.max(0,d-rest):retreat?Math.max(0,2-Math.hypot(entry.ox,entry.oz)):patient?0:Math.hypot(entry.ox,entry.oz);
+  const step=Math.min(gap,Math.min(dt,.08)*(retreat?1.6:kind==='cat'?.65:1.2));
   if(step>.001&&entry.clear(x+Math.sin(angle)*step,z+Math.cos(angle)*step)){
     entry.ox+=Math.sin(angle)*step;entry.oz+=Math.cos(angle)*step;pose.yaw=angle;
   }
   pose.x+=entry.ox;pose.z+=entry.oz;
-  entry.waiting=patient||follow||retreat;
+  entry.waiting=crowded||patient||follow||retreat;
   entry.sitting=(patient||follow)&&gap<.1;
   entry.friendly=friendly;
   return entry;
+}
+
+// Store the first greeting and a bounded reunion count with the existing bond.
+// The latch belongs to the visit. Moving a foot or opening Pause isn't a visit.
+export function greetAnimal(entry,record,low,age){
+  if(!record?.level||entry.greeted)return;
+  const cat=entry.route[1]==='cat';
+  const first=!record.signal;
+  if(first){
+    record.signal=cat?(low?'palm':'blink'):(low?'hand':'tap');
+    record.metAt=age;
+  }else record.returns=Math.min(9,(record.returns||0)+1);
+  entry.greeted=true;
+  entry.response=2.4;
+  switch(record.signal){
+    case 'palm':return first?'You turn your palm up. The cat leans in to smell your sleeve.':'The cat knows that open palm. This time she presses her cheek into it.';
+    case 'blink':return first?'You blink slowly. The cat dips her head and waits.':'She dips her head before you finish your slow blink.';
+    case 'hand':return first?'You hold out a fist. A cold nose finds your knuckles.':'He knows that fist. He ducks under it for a scratch.';
+    case 'tap':return first?'You tap your knee twice. One ear lifts. The hound tips his head.':'Two taps on your knee. He remembers which side to come to.';
+  }
+}
+export const signals={
+  tap:['Tap twice','He knows two taps on the knee.'],
+  hand:['Offer hand','He looks for my knuckles.'],
+  palm:['Open palm','She comes to an open palm.'],
+  blink:['Slow blink','She answers a slow blink.']
+};
+
+export function supperMemory(child,bonds){
+  const dog=bonds?.dog,cat=bonds?.cat;
+  if(dog?.metAt===7&&dog.signal==='tap')
+    return 'Two taps on your knee under the table. A tail thumps against the step. Elias lifts an eyebrow. “Have we got a third for supper?”';
+  if(dog?.metAt===7&&dog.signal==='hand')
+    return 'Elias picks a stiff brown hair off your cuff. “He let you touch him?” You nod. “Took me a whole winter.”';
+  if(cat?.metAt===7&&cat.signal)
+    return cat.signal==='blink'?'You show Elias how the boathouse cat blinks. He tries it. “I think I’ve just told her I’m asleep.”':
+      'You tell Elias about the little head in your palm. “The boathouse cat? She still makes me leave my fish on the step.”';
+  if(child.waved)
+    return 'Elias lifts three fingers above his cup. “That’s how much of you I could see over the grass. Then up came that hand.” You raise yours. He raises his.';
+  if(child.said?.mark==='why')
+    return '“I told you I never knew the hour.” He slides the lantern between the bowls. “But I remember the light. Just like this.”';
+  if(child.said?.mark==='tall')
+    return 'You reach for the high shelf. Elias quietly nudges the stool across with his boot. “Three fingers taller. Still one stool short.”';
+  return '';
+}
+
+export function familiarGreeting(name,stats,turn){
+  const {dog,cat}=stats.trailBonds||{};
+  if(turn%3===2)return;
+  if(name==='Reed cutter'&&stats.trailBonds?.deer?.known&&(!dog?.signal||turn%3===1))
+    return 'He went on grazing with you there. Last time I tried it, I sneezed.';
+  if(name==='Reed cutter'&&dog?.signal)
+    return dog.returns?'I know when you’re coming. His tail sweeps the road clean.':
+      dog.signal==='tap'?'Two taps, was it? Tried it myself. He just looked at me.':'He used to shy from a hand. You gave him time.';
+  if(name==='Net mender'&&cat?.signal)
+    return cat.returns?'There she goes. I used to think it was the fish she came down for.':
+      cat.signal==='blink'?'Been trading sleepy looks with my best mouser, have you?':'She’ll put her head in your hand, but mind the belly.';
+  if(name==='Kiln porter'&&stats.lostForest?.child?.brickTrack)
+    return 'Red chips in the meadow? Lost a corner off the bottom course. Listen for the loose board.';
+}
+
+// A wild animal accepts a quiet observer, never follows or becomes a pet.
+// Keep the dwell timer local to this encounter. Only the result is saved.
+export function observeStag(entry,stats,distance,quiet,dt){
+  if(entry.observer!==stats){
+    entry.observer=stats;entry.watchTime=0;
+  }
+  entry.watching=quiet&&entry.alarm<=0&&distance>=2.4&&distance<=5.5;
+  entry.watchTime=entry.watching?Math.min(4,entry.watchTime+dt):0;
+  if(entry.watchTime<4||stats.trailBonds?.deer?.known)return false;
+  (stats.trailBonds??={}).deer={known:true};
+  return true;
 }

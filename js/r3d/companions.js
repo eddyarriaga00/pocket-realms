@@ -178,6 +178,12 @@ export function companionModel(kind,coat,bib,iris='#ae7037'){
     spine.position.set(0,height*(1-Math.cos(lean))-.26*Math.sin(lean)+.005*Math.sin(idle*3),
       .26*(1-Math.cos(lean))+height*Math.sin(lean));
     head.rotation.set(lean*.87+.046*Math.sin(idle*1.9),Math.sin(idle*.88)*(e.wag?.065:.21),.047*Math.sin(idle*1.3));
+    if(e.response>0){
+      const u=1-e.response/2.4, weight=Math.sin(Math.PI*u);
+      head.rotation.x+=weight*(cat?.33:.16);
+      head.rotation.z+=weight*(cat?-.17:.32);
+      head.rotation.y*=1-weight;
+    }
     tail.rotation.y=Math.sin(idle*(cat?1.65:e.wag?12:3))*(cat?.55:e.wag?.72:.17);
     tail.rotation.x=lean+(cat?-.18:hound?-.48:0)+.08*Math.sin(idle*2);
     for(let i=0;i<4;i++){

@@ -25,6 +25,7 @@ export function populate(L,f){
     h.people.push({name,route,x,z,yaw,wait,work,index:0,beat:h.people.length*1.79,lines:0});
   }
   if(L.chapter==='keeperHome'){
+    if(f.child?.done&&f.child.waved){h.oldWave=true;f.household=h.mem}
     h.alarm=f.step===1&&f.edition===1&&!!f.seen?.measure;
     if(f.step<2&&!f.seen?.farewell)add('Elias',h.alarm?'breach':'Elias');
     h.family=!!(f.dawn&&f.step<2&&h.people.length);
@@ -165,7 +166,10 @@ export function tickHouse(L,dt,x,z){
       L.chapter==='herbHall'?['Two knots for the red bottles.','Another clean sheet, please.']:
       a.name==='Daniel'?['North window shuts properly now.']:['I put the kettle on.'];
     if(a.wait>0){
-      say(h,a,lines[Math.floor(i/h.people.length)%lines.length],4);
+      if(a.name==='Elias'&&h.oldWave&&!h.alarm&&!h.mem.waveRecalled){
+        h.mem.waveRecalled=true;
+        say(h,a,'I used to watch for that hand above the grass. Now I can see your whole head.',5);
+      }else say(h,a,lines[Math.floor(i/h.people.length)%lines.length],4);
       h.exchange=i+1;
       if(a.name==='Lily'){
         h.reply={person:h.people.find(p=>p.name==='Leo'),text:h.ill?'Will you stay a bit?':h.visits?.watch?['Five. I rang the last one myself.','Wake me when it’s my turn. Promise?'][Math.floor(i/h.people.length)%2]:chatter.Leo[Math.floor(i/h.people.length)%2]};

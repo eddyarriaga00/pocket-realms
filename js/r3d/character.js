@@ -1315,7 +1315,11 @@ export function animate(ch, dt, st = {}) {
         }
         case 'jar':
           /* a jar carried by its cord, a little out from the hip so it does not knock the knee */
-          if(sign<0)continue;
+          if(sign<0){
+            if(!st.chore?.wave)continue;
+            x=-.56;y=-.40;z=.63;fx=-.13+.22*wave;bend=.92;fz=.40;
+            break;
+          }
           x=.2;y=-1;z=.16;bend=-.72+.03*wave;fx=.1;fz=.55;
           break;
         case 'lantern':
