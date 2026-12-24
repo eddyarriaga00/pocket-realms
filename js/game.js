@@ -1,5 +1,5 @@
 import {fieldChain,wildFoe,witnessLoss,retreat} from './eclipse/field-combat.js';
-import {roadTraders} from './eclipse/road-trade.js';
+import {roadTraders,roadMemory,roadStops} from './eclipse/road-trade.js';
 import {ARMOUR,armourIcon,wornArmour,wearArmour,afterArmour,protection} from './eclipse/armour.js';
 import {recipeBook} from './eclipse/recipe-book.js';
 import {slotWriter,protectedSlot} from './save-guard.js';
@@ -731,7 +731,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyX') jump();
   if (e.code === 'KeyP') { openPhone(); return; }
   if (e.code === 'Space' || e.code === 'KeyJ') { attack(); e.preventDefault(); }
-  if (e.code === 'KeyK'&&!onForestPath()) SKATE.toggle();
+  if (e.code === 'KeyK'&&!onForestPath()&&!exploringEclipse()) SKATE.toggle();
   if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyK') dash();
   if (e.code === 'KeyL' || e.code === 'KeyQ') storm();
   if (e.code === 'KeyE') use();
@@ -2866,6 +2866,14 @@ function rockTick(dt){
     camRecentre();
   }
 }
+function roadStopNear(){
+  if(FLOOR!==1||boss||P.car||P.pk||P.swim||P.dead||G3.indoor)return;
+  for(const o of world.sites){
+    if(Math.abs(P.x-o.door.x)>26||dist(P,o.door)>26)continue;
+    const stop=roadStops[o.id];
+    if(stop && P.stats.roadVisits?.[o.id]!==clock.day)return {k:'Collect',sub:stop[0],roadStop:o};
+  }
+}
 function useAction() {
   const chapter=P.stats.lostForest;
   if(!useSkip&&chapter?.campaign&&chapter.away&&FLOOR===1&&!G3.indoor&&!P.car&&!P.riding&&!P.dead&&!P.pk&&!P.jz&&!P.swim&&!P.board&&!run&&!boss&&!raid&&!trial&&!duel&&!traveling&&!RACE.on&&!WANTED.stars&&!WORK.status()){
@@ -2934,17 +2942,22 @@ function useAction() {
     return {k:'Land',sub};
   }
   { const a=groundAction(); if(a)return a; }
-  { const cb = !boss && !P.car && CAB.nearCab(); if (cb) { const _a = { k: 'Get in', cb, sub: 'Your Aozora Cab' }; if (useOk(_a)) return _a; } }
+  const trail=exploringEclipse();
+  if(!trail){ const cb = !boss && !P.car && CAB.nearCab(); if (cb) { const _a = { k: 'Get in', cb, sub: 'Your Aozora Cab' }; if (useOk(_a)) return _a; } }
   const gate = nearest('gate', P.x, P.y, 28);
   if (gate && !boss) { const up = !!FLOORS[FLOOR + 1] && !!P.cleared[FLOOR]; { const _a = { k: FLOOR === 1 ? (up ? 'Ascend' : 'Sealed') : up ? 'Gate' : 'Descend', gate }; if (useOk(_a)) return _a; } }
   const bell = nearest('bell', P.x, P.y, 26);
   if (bell && !boss) { const _a = { k: 'Ring', bell }; if (useOk(_a)) return _a; }
   if (fishing) { const _a = { k: fishing.bite > 0 ? 'Reel!' : 'Wait…' }; if (useOk(_a)) return _a; }
-  if(!boss && FLOOR===1){ const a=WATCH.action(); if(a && useOk(a))return a; }
-  if(!boss && FLOOR===1){ const a=RELAY.action(); if(a && useOk(a))return a; }
+  if(trail){
+    const stop=roadStopNear();if(stop&&useOk(stop))return stop;
+  }else{
+    if(!boss && FLOOR===1){ const a=WATCH.action(); if(a && useOk(a))return a; }
+    if(!boss && FLOOR===1){ const a=RELAY.action(); if(a && useOk(a))return a; }
+  }
   if (P.car && !P.car.loan && !P.car.bike && !P.car.cart && !P.car.boat && TUNE.near()) { const _a = { k: 'Tune' }; if (useOk(_a)) return _a; }
   if (WASH.busy) { const _a = { k: 'Washing', sub: 'Sit tight' }; if (useOk(_a)) return _a; }
-  if (WASH.near()) { const _a = WANTED.stars ? { k: 'Respray', sub: `$${60 + WANTED.stars * 20} · lose the cops` } : { k: 'Wash', sub: '$12 · repair & shine' }; if (useOk(_a)) return _a; }
+  if (!trail && WASH.near()) { const _a = WANTED.stars ? { k: 'Respray', sub: `$${60 + WANTED.stars * 20} · lose the cops` } : { k: 'Wash', sub: '$12 · repair & shine' }; if (useOk(_a)) return _a; }
   { const wk = FLOOR === 1 && !boss && !P.pk && (P.swim || (P.car && P.car.boat)) && WRECK.near(); if (wk) { const _a = { k: 'Dive', wk, sub: 'Sunken treasure' }; if (useOk(_a)) return _a; } }
   if (WRECK.diving) return { k: 'Diving', sub: 'Hold on' };
   if(P.car?.skiff && Math.abs(P.car.v)<1 && !fishing){
@@ -2953,45 +2966,51 @@ function useAction() {
     if(w && useOk(action))return action;
   }
   if (P.car) { const _a = { k: 'Exit' }; if (useOk(_a)) return _a; }
-  { const hb = HEIST.near(); if (hb) { const _a = { k: 'Grab cash', hb }; if (useOk(_a)) return _a; } }
+  if(!trail){ const hb = HEIST.near(); if (hb) { const _a = { k: 'Grab cash', hb }; if (useOk(_a)) return _a; } }
   { const cb = !boss && CHESTS.near(); if (cb) { const _a = { k: 'Open chest', cb }; if (useOk(_a)) return _a; } }
-  { const tq = !boss && !P.pk && TTR.near(); if (tq) { const _a = { k: 'Time trial', tq }; if (useOk(_a)) return _a; } }
-  { const tg = !boss && !P.pk && TAGS.near(); if (tg) { const _a = { k: 'Spray', tg }; if (useOk(_a)) return _a; } }
-  { const H = !boss && !P.car && cityFloor() && world.town ? world.town.houses.filter(h => h.kind === 'home') : []; for (let i = 0; i < H.length; i++) if (Math.hypot(H[i].door.x - P.x, H[i].door.y - P.y) < 22) { const _a = HOME.doorAction(H[i], i); if (useOk(_a)) return _a; } } // the houses for sale
-  { const ms = !boss && !P.pk && !P.car && METRO.near(); if (ms) { const _a = { k: 'Metro', ms }; if (useOk(_a)) return _a; } }
-  { const bq = !boss && !P.pk && !P.car && !P.riding && FLOOR === 1 && BALLOON.near(); if (bq) { const _a = { k: 'Balloon', sub: BALLOON.label() }; if (useOk(_a)) return _a; } }
-  { const gq = !boss && !P.pk && !P.car && !P.riding && FLOOR === 1 && GOLF.near(); if (gq) { const _a = { k: 'Driving range', sub: 'Bucket of 8 · $4' }; if (useOk(_a)) return _a; } }
-  { const wq = !boss && !P.pk && !P.car && !P.riding && FLOOR === 1 && WHEEL.near(); if (wq) { const _a = { k: 'Sky Wheel', sub: 'Ride · $6' }; if (useOk(_a)) return _a; } }
-  { const om = !boss && !P.pk && !P.car && !P.riding && FLOOR === 1 && LANF.near(); if (om) { const _a = { k: 'Fortune', om, sub: LANF.drawn() ? 'Drawn today' : LANF.on && LANF.host().name === om.town ? 'Festival · free' : 'Draw one · $5' }; if (useOk(_a)) return _a; } }
-  { const ms = !boss && !P.pk && !P.car && !P.riding && FLOOR === 1 && MONO.near(); if (ms) { const _a = { k: 'Monorail', ms, sub: ms.waiting ? `Cancel · ${ms.eta}s` : ms.docked ? `${ms.to} · $8` : `${ms.to} · ${ms.eta}s · $8` }; if (useOk(_a)) return _a; } }
-  { const hp = !boss && !P.pk && !P.car && !P.riding && FLOOR === 1 && !HOOPS.on && HOOPS.near(); if (hp) { const _a = { k: 'Hoops', hp, sub: hp.name }; if (useOk(_a)) return _a; } }
-  { const pad = !boss && !P.pk && !P.car && !P.riding && FLOOR === 1 && WORK.padNear(); if (pad) { const _a = { k: 'Fly', pad, sub: EMPIRE.owns('air') ? 'Skyline Air · yours' : `Helicopter · $${HELI_FARE}` }; if (useOk(_a)) return _a; } }
-  { const atm = !boss && !P.pk && !P.car && MONEY.near(() => METRO.all()); if (atm) { const _a = { k: 'ATM', atm }; if (useOk(_a)) return _a; } }
-  { const bb = !boss && !P.pk && !P.car && !P.riding && BUS.nearBus(); if (bb) { const _a = { k: 'Board', bb, sub: `Sakura Loop · $${2}` }; if (useOk(_a)) return _a; } }
+  if(!trail){
+    { const tq = !boss && !P.pk && TTR.near(); if (tq) { const _a = { k: 'Time trial', tq }; if (useOk(_a)) return _a; } }
+    { const tg = !boss && !P.pk && TAGS.near(); if (tg) { const _a = { k: 'Spray', tg }; if (useOk(_a)) return _a; } }
+    { const H = !boss && !P.car && cityFloor() && world.town ? world.town.houses.filter(h => h.kind === 'home') : []; for (let i = 0; i < H.length; i++) if (Math.hypot(H[i].door.x - P.x, H[i].door.y - P.y) < 22) { const _a = HOME.doorAction(H[i], i); if (useOk(_a)) return _a; } } // the houses for sale
+    { const ms = !boss && !P.pk && !P.car && METRO.near(); if (ms) { const _a = { k: 'Metro', ms }; if (useOk(_a)) return _a; } }
+    { const bq = !boss && !P.pk && !P.car && !P.riding && FLOOR === 1 && BALLOON.near(); if (bq) { const _a = { k: 'Balloon', sub: BALLOON.label() }; if (useOk(_a)) return _a; } }
+    { const gq = !boss && !P.pk && !P.car && !P.riding && FLOOR === 1 && GOLF.near(); if (gq) { const _a = { k: 'Driving range', sub: 'Bucket of 8 · $4' }; if (useOk(_a)) return _a; } }
+    { const wq = !boss && !P.pk && !P.car && !P.riding && FLOOR === 1 && WHEEL.near(); if (wq) { const _a = { k: 'Sky Wheel', sub: 'Ride · $6' }; if (useOk(_a)) return _a; } }
+    { const om = !boss && !P.pk && !P.car && !P.riding && FLOOR === 1 && LANF.near(); if (om) { const _a = { k: 'Fortune', om, sub: LANF.drawn() ? 'Drawn today' : LANF.on && LANF.host().name === om.town ? 'Festival · free' : 'Draw one · $5' }; if (useOk(_a)) return _a; } }
+    { const ms = !boss && !P.pk && !P.car && !P.riding && FLOOR === 1 && MONO.near(); if (ms) { const _a = { k: 'Monorail', ms, sub: ms.waiting ? `Cancel · ${ms.eta}s` : ms.docked ? `${ms.to} · $8` : `${ms.to} · ${ms.eta}s · $8` }; if (useOk(_a)) return _a; } }
+    { const hp = !boss && !P.pk && !P.car && !P.riding && FLOOR === 1 && !HOOPS.on && HOOPS.near(); if (hp) { const _a = { k: 'Hoops', hp, sub: hp.name }; if (useOk(_a)) return _a; } }
+    { const pad = !boss && !P.pk && !P.car && !P.riding && FLOOR === 1 && WORK.padNear(); if (pad) { const _a = { k: 'Fly', pad, sub: EMPIRE.owns('air') ? 'Skyline Air · yours' : `Helicopter · $${HELI_FARE}` }; if (useOk(_a)) return _a; } }
+    { const atm = !boss && !P.pk && !P.car && MONEY.near(() => METRO.all()); if (atm) { const _a = { k: 'ATM', atm }; if (useOk(_a)) return _a; } }
+    { const bb = !boss && !P.pk && !P.car && !P.riding && BUS.nearBus(); if (bb) { const _a = { k: 'Board', bb, sub: `Sakura Loop · $${2}` }; if (useOk(_a)) return _a; } }
+  }
   if (P.sit && !(P.sit.step && CH.sat)) { const _a = { k: 'Stand' }; if (useOk(_a)) return _a; }
-  { const vm = !boss && !P.pk && !P.car && nearObj(o => o.type === 'furn' && o.kind === 'vend', 22); if (vm) { const _a = { k: 'Drink', vm }; if (useOk(_a)) return _a; } }
+  if(!trail){ const vm = !boss && !P.pk && !P.car && nearObj(o => o.type === 'furn' && o.kind === 'vend', 22); if (vm) { const _a = { k: 'Drink', vm }; if (useOk(_a)) return _a; } }
   { const bn = !boss && !P.pk && !P.car && !P.riding && nearObj(o => o.type === 'furn' && o.kind === 'bench', 20); if (bn) { const _a = { k: 'Sit', bn }; if (useOk(_a)) return _a; } }
-  { const fs = !boss && !P.pk && nearest('stall', P.x, P.y, 34); if (fs && fs.truck) { const _a = { k: 'Order', fs }; if (useOk(_a)) return _a; } }
-  { const rs = !boss && RESCUE.action(); if (rs) { const _a = rs; if (useOk(_a)) return _a; } } // a cat on the roof, a kid on the street
+  if(!trail){
+    { const fs = !boss && !P.pk && nearest('stall', P.x, P.y, 34); if (fs && fs.truck) { const _a = { k: 'Order', fs }; if (useOk(_a)) return _a; } }
+    { const rs = !boss && RESCUE.action(); if (rs) { const _a = rs; if (useOk(_a)) return _a; } } // a cat on the roof, a kid on the street
+  }
   { const gt = grappleOk() && (!P.pk || P.pk.mode === 'roof' || P.pk.mode === 'glide') && PK.grappleTarget(P.angle); if (gt && P.pk) { const _a = { k: 'Grapple', gt, sub: `Rooftop · ${Math.round(gt.d * 2)} m` }; if (useOk(_a)) return _a; } }
   if (P.pk) { const _a = { k: P.pk.mode === 'roof' ? 'Leap' : P.pk.mode === 'glide' ? 'Gliding' : P.pk.mode === 'plunge' ? 'Plunging' : P.pk.mode === 'zip' ? 'Zipping' : 'Climbing' }; if (useOk(_a)) return _a; }
   let np, talkDistance = 30;
   for (const n of npcs) { const d = dist(n, P); if (d < talkDistance) { np = n; talkDistance = d; } }
   if (np && !boss) { const _a = { k: 'Talk', np }; if (useOk(_a)) return _a; }
   // a door you are standing at outranks whatever wanders past it: passers-by, pets, traffic and parked cars
-  { const rm = !boss && !P.car && cityFloor() && world.town && ROOM.near(roomBuildings()); if (rm) { const _a = rm; if (useOk(_a)) return _a; } } // every other building downtown has a door you can walk through
-  { const wk = CV && !boss && !P.car && !P.riding && !P.pk && !trial && !duel && cityFloor() && nearWalker(); if (wk) { const _a = { k: 'Talk', wk: wk[0], wi: wk[1], sub: CV.person(wk[0], wk[1]).name }; if (useOk(_a)) return _a; } } // anyone on the pavement
+  { const rm = !boss && !P.car && cityFloor() && world.town && ROOM.near(roomBuildings(trail)); if (rm) { const _a = rm; if (useOk(_a)) return _a; } } // every other building downtown has a door you can walk through
+  if(!trail){ const wk = CV && !boss && !P.car && !P.riding && !P.pk && !trial && !duel && cityFloor() && nearWalker(); if (wk) { const _a = { k: 'Talk', wk: wk[0], wi: wk[1], sub: CV.person(wk[0], wk[1]).name }; if (useOk(_a)) return _a; } } // anyone on the pavement
   { const an = !boss && FAUNA.pettable(); if (an) { const _a = { k: 'Pet', an }; if (useOk(_a)) return _a; } }
-  { const tc = !boss && !P.riding && !P.car && !P.pk && !trial && !duel && cityFloor() && r3 && r3.trafficCar && r3.trafficCar(P.x / T, P.y / T, 1.9); if (tc) { const _a = { k: 'Jack', tc, sub: CAR_NAME[tc.model] || 'Car' }; if (useOk(_a)) return _a; } } // a car in traffic: pull the driver out
-  { const cr = !boss && !P.riding && !trial && !duel && nearest('car', P.x, P.y, 30); if (cr) { const _a = { k: 'Drive', cr }; if (useOk(_a)) return _a;
-    const search=storageLoot.action(cr); if(useOk(search))return search; } }
-  { const hs = !boss && world.town && world.town.houses.find(h => h.kind === 'store' && Math.hypot(h.door.x - P.x, h.door.y - P.y) < 24); if (hs) { const _a = { k: 'Shop', hs, sub: 'Aozora Mart' }; if (useOk(_a)) return _a; } }
-  { const rq = !boss && !P.pk && !P.car && !P.riding && FLOOR === 1 && RMPG.near(); if (rq) { const _a = { k: 'Rampage', rq, sub: rq.name + (rq.medal ? ' · ' + ['', 'Bronze', 'Silver', 'Platinum'][rq.medal] : '') }; if (useOk(_a)) return _a; } } // after every door and counter, so a totem never takes the button from one
+  if(!trail){
+    { const tc = !boss && !P.riding && !P.car && !P.pk && !trial && !duel && cityFloor() && r3 && r3.trafficCar && r3.trafficCar(P.x / T, P.y / T, 1.9); if (tc) { const _a = { k: 'Jack', tc, sub: CAR_NAME[tc.model] || 'Car' }; if (useOk(_a)) return _a; } } // a car in traffic: pull the driver out
+    { const cr = !boss && !P.riding && !trial && !duel && nearest('car', P.x, P.y, 30); if (cr) { const _a = { k: 'Drive', cr }; if (useOk(_a)) return _a;
+      const search=storageLoot.action(cr); if(useOk(search))return search; } }
+    { const hs = !boss && world.town && world.town.houses.find(h => h.kind === 'store' && Math.hypot(h.door.x - P.x, h.door.y - P.y) < 24); if (hs) { const _a = { k: 'Shop', hs, sub: 'Aozora Mart' }; if (useOk(_a)) return _a; } }
+    { const rq = !boss && !P.pk && !P.car && !P.riding && FLOOR === 1 && RMPG.near(); if (rq) { const _a = { k: 'Rampage', rq, sub: rq.name + (rq.medal ? ' · ' + ['', 'Bronze', 'Silver', 'Platinum'][rq.medal] : '') }; if (useOk(_a)) return _a; } } // after every door and counter, so a totem never takes the button from one
+  }
   { const b = FLOOR === 1 && !boss && !P.riding && PK.wallAhead(P.angle, 12); if (b) { const _a = { k: 'Climb', b }; if (useOk(_a)) return _a; } }
   const ta = !trial && nearest('trial', P.x, P.y, 30); if (ta && !boss) { const _a = { k: 'Trial', ta }; if (useOk(_a)) return _a; }
   const ca = nearest('cache', P.x, P.y, 26); if (ca && !cacheOpen(ca)) { const _a = { k: 'Open', ca }; if (useOk(_a)) return _a; }
   const qb = nearest('qboard', P.x, P.y, 30);
-  if (qb) { const _a = { k: 'Jobs', qb }; if (useOk(_a)) return _a; }
+  if (qb) { const _a = trail ? {k:'Read',sub:'Road notices',roadBoard:true} : { k: 'Jobs', qb }; if (useOk(_a)) return _a; }
   const ch = walls.find(w => w.piece === 'chest' && !w.gone && Math.hypot(w.x - P.x, w.y - 6 - P.y) < 28);
   if (ch) { const _a = { k: 'Chest', ch }; if (useOk(_a)) return _a; }
   const plot = walls.find(w => w.piece === 'plot' && !w.gone && w.g >= 1 && Math.abs(w.x - P.x) < 14 && Math.abs(w.y - 4 - P.y) < 14);
@@ -3025,6 +3044,7 @@ function use(a0) {
     if(!useAction().resumeChapter)return;
     const f=P.stats.lostForest;
     f.away=false;
+    if(markOf()?.field==='storyRoad')setMark(null);
     document.body.classList.add('forestPath');
     document.body.classList.toggle('beforeSword',beforeSword());
     if(beforeSword())equip('fist',true);
@@ -3274,6 +3294,18 @@ function use(a0) {
   if (a.k === 'Wash' || a.k === 'Respray') { WASH.start(a.k === 'Respray' ? 'spray' : 'wash'); return; }
   if (a.k === 'Trial') { startTrial(); return; }
   if (a.k === 'Open') { openCache(a.ca); return; }
+  if(a.roadStop){
+    if(!exploringEclipse()||roadStopNear()?.roadStop!==a.roadStop)return;
+    const {id,door}=a.roadStop, [name,item,count,line]=roadStops[id];
+    const visits=P.stats.roadVisits ||= {}, first=visits[id]==null;
+    visits[id]=clock.day;
+    pickupArc(item,door);
+    give(item,count,P.x,P.y-22);
+    if(first){gainXP(15);jlog(name+' · '+line,'ok')}
+    toast(line+'  +'+count+' '+ITEM_NAMES[item]+(first?' · +15 XP':''),4500);
+    MAP.pins=null;save(true);return;
+  }
+  if(a.roadBoard){openJournal('tasks');return}
   if (a.k === 'Jobs') { jobsOpen ? closeJobs() : openJobs(a.qb); return; }
   if (a.k === 'Pet') { FAUNA.pet(a.an); return; }
   if (a.k === 'Land') { PK.fly(false); return; }
@@ -4996,7 +5028,7 @@ for (const [floor, residents] of Object.entries(NPC_DEFS)) for (const n of resid
 }
 const roadOrders=Object.entries(roadTraders).map(([from,{order}])=>Object.assign(order,{from,floor:1}));
 const questById = new Map([...STORY, ...requests,...roadOrders].map(q => [q.id, q]));
-const contact = id => cast.get(id).name + ' · F' + cast.get(id).floor;
+const contact = id => cast.get(id).name + (exploringEclipse()?'':' · F' + cast.get(id).floor);
 for (const q of questById.values()) if (q.ask) {
   if (q.counter) q.cnt = () => Math.floor(P.stats[q.counter] || 0);
   q.contacts = Object.keys(q.ask);
@@ -5005,12 +5037,14 @@ for (const q of questById.values()) if (q.ask) {
 const sideQuest = n => {
   const state=nq(), order=roadTraders[n.id]?.order;
   if(order && state.on[order.id])return order;
-  if(order && exploringEclipse())return n.quests.find(q=>state.on[q.id]) || (!state.done[order.id]?order:null);
+  if(order && exploringEclipse())return state.done[order.id]?null:order;
   return n.quests.find(q=>!state.done[q.id]);
 };
-const mainFor = n => { const q = storyNow(); return q?.from === n.id && (!exploringEclipse()||nq().on[q.id]) ? q : null; };
-const activeQuests = () => Object.keys(nq().on).map(id => questById.get(id)).filter(Boolean);
+const mainFor = n => { const q = storyNow(); return q?.from === n.id && !exploringEclipse() ? q : null; };
+// Keep legacy contracts in the save, but don't surface their city prompts on the trail.
+const activeQuests = () => Object.keys(nq().on).map(id => questById.get(id)).filter(q=>q&&(!exploringEclipse()||roadTraders[q.from]?.order===q));
 function interviews(n, firstOnly = false) {
+  if(exploringEclipse())return [];
   const on = nq().on, list = [];
   for (const id in on) {
     const heard = on[id].heard;
@@ -5121,7 +5155,7 @@ function openTalk(n, trade = false) {
   if (talkNpc) closeTalk();
   sideTab = false; reply = false;
   $('#talk').scrollTop = 0;
-  if (SK && n && !n.shop) SK.talk(n); if (BOND && n) BOND.greet(n); babble(VOICE[n.id] || 300, 5 + Math.floor(Math.random() * 3)); talkNpc = n; shopOn = trade; tradePage = 'buy'; talkKey = ''; closeChest(); closeJobs(); closeSocial(); renderTalk(); $('#talk').classList.add('open'); sfx('ui'); }
+  if (SK && n && !n.shop) SK.talk(n); if (BOND && n && !exploringEclipse()) BOND.greet(n); babble(VOICE[n.id] || 300, 5 + Math.floor(Math.random() * 3)); talkNpc = n; shopOn = trade; tradePage = 'buy'; talkKey = ''; closeChest(); closeJobs(); closeSocial(); renderTalk(); $('#talk').classList.add('open'); sfx('ui'); }
 // The welcome scene can start across the square. Preserve the greeting
 // through tab changes until the player leaves the spot or closes it.
 let greetingOrigin=null;
@@ -5156,6 +5190,10 @@ function renderTalk() {
   if (other) actions.insertAdjacentHTML('beforeend', `<button data-talk="switch">${questState(other) === 'ready' ? '✓ ' : ''}${other.ch ? 'Main story' : 'Side quest'}</button>`);
   for (const x of interviews(n)) actions.insertAdjacentHTML('beforeend', `<button data-talk="ask" data-request="${x.id}">Ask · ${x.title}</button>`);
   if (n.shop) $('#talkBtns').insertAdjacentHTML('afterbegin', '<button data-talk="shop">🛒 Trade</button>');
+  if(trader && roadMemory(n.id)){
+    actions.insertAdjacentHTML('beforeend','<button data-talk="memory">Ask about Elias</button>');
+    return;
+  }
   if (BOND && (!cine || !other)) $('#talkBtns').insertAdjacentHTML('afterbegin', '<button data-talk="social">💗 Socialize</button>');
   if ((!cine || !other) && echoReply(n.id, P.stats.echoEnd)) $('#talkBtns').insertAdjacentHTML('beforeend', '<button data-talk="echo">♫ Ask about Yui</button>');
   if (CV && (!cine || !other)) $('#talkBtns').insertAdjacentHTML('afterbegin', '<button data-talk="convo" class="cvGo">💬 Talk</button>');
@@ -5208,7 +5246,7 @@ $('#talk').addEventListener('click', e => {
   if (buy && talkNpc.shop) { const k = buy.dataset.buy, stock=traderStock(talkNpc); if(!Object.hasOwn(stock,k))return; const c=traderPrice(k,stock[k]); if ((P.inv.coin || 0) < c) { toast('Not enough coins.'); sfx('deny'); return; } if (k === 'rod' && P.inv.rod > 0) { toast('You already have a rod.'); sfx('deny'); return; }
     if (k.startsWith('mount:')) { const mk = k.slice(6), own = (P.stats.mounts ||= []); if (own.includes(mk)) { toast(mk === 'dragon' ? 'The dragon is already yours.' : 'The elk is already yours.'); sfx('deny'); return; } P.inv.coin -= c; own.push(mk); sfx('quest');
       if (mk === 'dragon') { banner('A SKY DRAGON', 'IS YOURS', 'Phone → Garage, or R, to fly · Jump flaps higher', 'level', 3200); closeTalk(); checkFeats(); save(); return; }
-      toast('The frost elk is yours. Press R, or Phone → Garage, to ride.', 4200); closeTalk(); ride(true); checkFeats(); save(); return; }
+      toast(exploringEclipse()?'The frost elk is yours. Find your mount under Character.':'The frost elk is yours. Press R, or Phone → Garage, to ride.', 4200); closeTalk(); ride(true); checkFeats(); save(); return; }
     if (k.startsWith('wep:')) { const w = k.slice(4); if (WS().own.includes(w)) { toast(`You already own the ${WEP[w].name}.`); sfx('deny'); return; } P.inv.coin -= c; giveWep(w); sfx('quest'); toast(`${WEP[w].name} bought. It is in your hotbar, bottom of the screen. ${WEP[w].note}`, 4200); P.stats.guns = (P.stats.guns || 0) + 1; renderInv(); renderTalk(); checkFeats(); save(); return; }
     if (k.startsWith('ammo:')) { const w = k.slice(5); if (!WS().own.includes(w)) { toast(`Buy the ${WEP[w].name} first.`); sfx('deny'); return; } P.inv.coin -= c; WS().res[w] = (WS().res[w] || 0) + WEP[w].box[0]; sfx('pickup'); toast(`+${WEP[w].box[0]} ${WEP[w].name} rounds.`); hotbar(true); renderInv(); renderTalk(); save(); return; }
     if (k.startsWith('pet:')) { const pk = k.slice(4), own = (P.stats.pets ||= []); if (own.includes(pk)) { toast('They already follow you.'); sfx('deny'); return; } P.inv.coin -= c; own.push(pk); P.stats.pet = pk; sfx('quest'); toast(`${PETS[pk][0]} is yours. ${PETS[pk][1]}.`, 3600); renderInv(); renderTalk(); checkFeats(); save(); return; }
@@ -5237,6 +5275,15 @@ $('#talk').addEventListener('click', e => {
     } else renderTalk();
     sfx('ui'); return;
   }
+  if(a==='memory' && exploringEclipse() && roadMemory(n.id)){
+    const [,line]=roadMemory(n.id);
+    const heard=P.stats.roadVoices ||= {};
+    if(!heard[n.id]){heard[n.id]=clock.day||1;save(true)}
+    $('#talkText').textContent=line;
+    $('#talkQuest').className='hide';
+    $('#talkBtns').innerHTML='<button data-talk="echoBack">Back</button><button data-talk="bye">Goodbye</button>';
+    reply=true;babble(VOICE[n.id]||300,6);return;
+  }
   if (a === 'echo') {
     cineEnd();
     $('#talkText').textContent = echoReply(n.id, P.stats.echoEnd);
@@ -5245,7 +5292,7 @@ $('#talk').addEventListener('click', e => {
     babble(VOICE[n.id] || 300, 6);
     return;
   }
-  if (a === 'echoBack') { talkKey = ''; renderTalk(); return; }
+  if (a === 'echoBack') { reply=false; talkKey = ''; renderTalk(); return; }
   if (a === 'social') { BOND.open(n); return; }
   if (a === 'convo') { CV.open(n); return; }
   if (!q || shopOn || reply || nq().done[q.id] || $('#talkBtns').dataset.quest !== q.id) return;
@@ -5285,6 +5332,13 @@ $('#talk').addEventListener('click', e => {
     jlog(q.ch ? `Finished ${assignmentLabel(q)}, “${q.title}”.` : `Finished “${q.title}” for ${n.name}.`, 'ok'); P.stats.npcDone = (P.stats.npcDone || 0) + 1; addRep(10); if(!exploringEclipse())addGp(q.ch ? 15 : 8);
     for (const [k, v] of q.gift) give(k, v, n.x, n.y - 30); give('coin', Math.round(q.xp / 5), n.x, n.y - 38); gainXP(q.xp); sfx('quest'); burst(n.x, n.y - 14, '#48f5d6', 16, 55, 0.8, -20);
     banner(q.ch ? `${assignmentLabel(q).toUpperCase()} COMPLETE` : 'QUEST COMPLETE', q.title.toUpperCase(), `+${q.xp} XP · ${n.name}`, 'level', 2400); chat('', `Quest done: ${q.title}`, 'sys');
+    if(roadOrders.includes(q)){
+      reply=true;
+      $('#talkText').textContent=q.done;
+      $('#talkQuest').className='hide';
+      $('#talkBtns').innerHTML='<button data-talk="echoBack">Back</button><button data-talk="bye" class="go">Goodbye</button>';
+      renderInv();renderQuest();checkFeats();save();return;
+    }
     if (q.ch && cine) { const c = cine; if (ending) c.q = { ...q, sys: q[a] }; c.margin = true; c.k = 0; chat('✦ Margin', q.sys, 'sys'); $('#talkBtns').innerHTML = '<button data-talk="bye" class="go">Continue</button>'; sfx('rank'); cineShow(); renderInv(); renderQuest(); checkFeats(); save();
       if (q.ch % 10 === 0) setTimeout(() => banner('THE LONG DIVE', `ACT ${['I', 'II', 'III', 'IV', 'V'][q.ch / 10 - 1]} COMPLETE`, ['Waking in Aozora · title earned: the Unwritten', 'Ashfall · title earned: the Returner', 'The Quiet Floors · title earned: Namekeeper', 'The Error · title earned: the Unmirrored', 'The Gate That Opens Inward'][q.ch / 10 - 1], 'level', 4200), 1200); return; }
     if (ending) {
@@ -5387,7 +5441,8 @@ $('#jobbox').addEventListener('click', e => {
   toast(`✓ Job done: ${j.text}  +${j.xp} XP`, 2600); chat('', `Job done: ${j.text}`, 'sys');
   renderJobs(); renderInv(); checkFeats(); save();
 });
-function jobsTick() { // tell the player once when a job is ready, and keep the open board fresh
+function jobsTick() {
+  if(exploringEclipse()&&!jobsOpen)return; // tell the player once when a job is ready, and keep the open board fresh
   if (!started) return;
   for (const j of jobsNow()) { const ok = jobProg(j) >= j.n; if (ok && !j.told && j.t !== 'deliver') { j.told = 1; toast('📋 Job ready: claim it at the board by the shrine.'); sfx('ui'); } else if (!ok) j.told = 0; }
   if (jobsOpen) { if (P.dead || dist(jobsOpen, P) > 48) closeJobs(); else renderJobs(); }
@@ -5865,6 +5920,7 @@ $('#tabbody').addEventListener('click', e => {
     return;
   }
   if (d.part) { bagView='all'; itemSel=d.part; setTab('items'); return; }
+  if (b.hasAttribute("data-story-road")) { markStoryRoad(); return; }
   if (d.recipe) { openRecipe(d.recipe); return; }
   if (d.findmat) { fieldRoute(nearestMaterial(d.findmat), ITEM_NAMES[d.findmat], 'material'); return; }
   const place=t.closest('[data-placeitem]');
@@ -6297,7 +6353,7 @@ function update(dt) {
       return;
     }
   }
-  if (started) RELAY.tick(dt); if (started && !P.dead) checkRegion(dt); updateRun(); if (started) RACE.tick(dt, time); if (started) { iceTick(dt); swimTick(dt); SHARDS.tick(dt, time); WP.tick(); CHESTS.tick(dt); PUZ.tick(dt); TTR.tick(); HEIST.tick(dt); PASS.tick(dt); if (FLOOR === 1) WB.tick(foeDt(dt), time); else if (WB.fight) WB.sleep(); ttHud(); TUNE.tick(); WASH.tick(dt); BRAWL.tick(dt); EMPIRE.tick(dt); diveTick(); HOOPS.tick(dt); MONO.tick(dt); GUIDE.tick(dt); WRECK.tick(dt); if(!onForestPath()&&!exploringEclipse())LANF.tick(); RMPG.tick(dt); WHEEL.tick(dt); GOLF.tick(dt); BALLOON.tick(dt); STARS.tick(dt); STYLE.tick(RACE.held || TUNE.open ? 0 : dt, T); SKATE.tick(dt); cityCut(dt); LIFE.tick(dt, { rain:rinsing(), fight: performance.now() - lastHurtMs < 6000 || P.atkT > 0, run: P.moving && !P.car, swim: !!P.swim, drive: !!(P.car && Math.abs(P.car.v || 0) > 40), home: HOME.inside, paused: !!(P.dead || sleeping) }); sightTick(dt); carTick(dt); draftTick(); stormTick(dt); fireTick(dt); }
+  if (started&&!exploringEclipse()) RELAY.tick(dt); if (started && !P.dead) checkRegion(dt); updateRun(); if (started) RACE.tick(dt, time); if (started) { iceTick(dt); swimTick(dt); SHARDS.tick(dt, time); WP.tick(); CHESTS.tick(dt); PUZ.tick(dt); TTR.tick(); HEIST.tick(dt); PASS.tick(dt); if (FLOOR === 1) WB.tick(foeDt(dt), time); else if (WB.fight) WB.sleep(); ttHud(); TUNE.tick(); WASH.tick(dt); BRAWL.tick(dt); EMPIRE.tick(dt); diveTick(); HOOPS.tick(dt); MONO.tick(dt); GUIDE.tick(dt); WRECK.tick(dt); if(!onForestPath()&&!exploringEclipse())LANF.tick(); RMPG.tick(dt); WHEEL.tick(dt); GOLF.tick(dt); BALLOON.tick(dt); STARS.tick(dt); STYLE.tick(RACE.held || TUNE.open ? 0 : dt, T); SKATE.tick(dt); cityCut(dt); LIFE.tick(dt, { rain:rinsing(), fight: performance.now() - lastHurtMs < 6000 || P.atkT > 0, run: P.moving && !P.car, swim: !!P.swim, drive: !!(P.car && Math.abs(P.car.v || 0) > 40), home: HOME.inside, paused: !!(P.dead || sleeping) }); sightTick(dt); carTick(dt); draftTick(); stormTick(dt); fireTick(dt); }
   if (P.car && (P.dead || traveling)) { P.car = null; engine(false); radio(null); } // knocked out of the car, or carried off through a gate
   for (const k in P.cd) P.cd[k] = Math.max(0, P.cd[k] - dt);
   if (P.dead) P.art = null;
@@ -6477,7 +6533,10 @@ function trackRequest(id) {
 }
 function questTarget() {
   if(inForestChapter()&&!run)return forestGoal();
-  if(exploringEclipse()&&!run&&!P.stats.trackedQuest)return null;
+  if(exploringEclipse()&&!run){
+    const id=P.stats.trackedQuest;
+    if(!id||!nq().on[id]||!roadOrders.includes(questById.get(id)))return null;
+  }
   if(!exploringEclipse()&&P.stats.arriving&&FLOOR===1&&!nq().on.s1&&!nq().done.s1)return npcs.find(n=>n.id==='ilsa');
   if (run) return run.gates[run.i];
   const id = P.stats.trackedQuest;
@@ -6708,7 +6767,7 @@ function draw() {
     }
     ux.globalAlpha = 1;
   }
-  for(const L of RELAY.signs){const [x,y]=toS(L.x,L.y,L.h);label(x,y,L.text,L.col,10);}
+  if(!exploringEclipse())for(const L of RELAY.signs){const [x,y]=toS(L.x,L.y,L.h);label(x,y,L.text,L.col,10);}
   for (const L of STREET.labels()) { const [x, y] = toS(L.x, L.y, L.h + Math.sin(time * 5) * 1.5); label(x, y, L.text, L.col, 10); }
   if (callout && !P.dead) { // the sword art's name, called out over your head
     const u = 1 - callout.life / callout.max, [x, y] = toS(P.x, P.y, 30), sz = 13 * (u < 0.1 ? 1 + (0.1 - u) * 5 : 1);
@@ -6801,15 +6860,28 @@ function openJournal(tab, fresh) { if (!started || P.dead) return; if (tab) jTab
 function closeJournal() { const j = $('#journal'); if (!j.classList.contains('open')) return; j.classList.remove('open'); jNew = null; paused = overlayOpen(); document.body.classList.toggle('menu-open', paused); save(); }
 const jesc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function meetButton(id) {
-  return npcs.some(n=>n.id===id) ? `<button class="meet" data-meet="${id}">GPS</button>` : '';
+  return npcs.some(n=>n.id===id) ? `<button class="meet" data-meet="${id}">${exploringEclipse()?'Mark trail':'GPS'}</button>` : '';
+}
+function roadsidePages(){
+  const heard=roadOrders.filter(q=>P.stats.roadVoices?.[q.from]);
+  if(!heard.length)return '';
+  return `<h4 class="jsec">Elias, as they remember him · ${heard.length} / ${roadOrders.length}</h4>`+heard.map(({from})=>{
+    const [title,line]=roadMemory(from);
+    return `<article class="jentry"><small>${jesc(cast.get(from).name)}</small><h3>${jesc(title)}</h3><p>“${jesc(line)}”</p></article>`;
+  }).join('');
+}
+function markStoryRoad(){
+  if(!exploringEclipse()||FLOOR!==1)return;
+  const spot=P.stats.lostForest.storyPlace||{x:440.5*T,y:203*T};
+  fieldRoute(spot,spot.label||'Lost Forest cottage','storyRoad');
 }
 const J_PAGES = {
   story() {
-    if(onForestPath())return weatherNote()+forestJournal();
+    if(onForestPath())return weatherNote()+forestJournal()+roadsidePages();
     if(exploringEclipse()){
       const f=P.stats.lostForest, goal=objective(f);
       const place=f.storyPlace?.label||'the Lost Forest cottage';
-      return weatherNote()+'<article class="jnow"><small>Eclipse · '+jesc(ageLabel(f))+'</small><h3>'+jesc(goal.title)+'</h3><p class="jq">'+jesc(goal.hint)+'</p><p>When you’re ready, return to '+jesc(place)+' and choose Resume story.</p></article>'+memories(f)+keeperNotes(f);
+      return weatherNote()+'<article class="jnow"><small>Eclipse · '+jesc(ageLabel(f))+'</small><h3>'+jesc(goal.title)+'</h3><p class="jq">'+jesc(goal.hint)+'</p><p>When you’re ready, return to '+jesc(place)+' and choose Resume story.</p>'+(FLOOR===1?'<button class="recipeLink" data-story-road>Mark the way back ›</button>':'')+'</article>'+roadsidePages()+memories(f)+keeperNotes(f);
     }
     const now = storyNow(), done = STORY.filter(q => nq().done[q.id]);
     let h = weatherNote();
@@ -6853,9 +6925,22 @@ const J_PAGES = {
       h+='<h4 class="jsec">Promises to keep</h4>';
       for(const q of accepted){
         const progress=nqProg(q);
-        h+=row('◆',q.title,progress>=q.n?'Return to '+contact(q.from):requestHint(q),progress,q.n,tr(q.id));
+        h+=row('◆',q.title,progress>=q.n?'Return to '+cast.get(q.from).name:requestHint(q),progress,q.n,tr(q.id));
       }
-      return h+(accepted.length?'':'<p class="jempty">No errands promised. The Story page holds your place.</p>');
+      if(!accepted.length)h+='<p class="jempty">No promises yet. Your place in the story is safe.</p>';
+      if(FLOOR===1){
+        const visited=world.sites.filter(o=>P.stats.roadVisits?.[o.id]!=null).length;
+        if(world.sites.length)h+=`<article class="jentry"><h3>Wayside stores · ${visited} / ${world.sites.length}</h3><p>Look for supplies by the doors along the coast. Each new stop earns 15 XP. The baskets fill again each day.</p></article>`;
+        h+='<h4 class="jsec">Along the cottage road</h4>';
+        for(const q of roadOrders){
+          const id=q.from, resident=roadTraders[id], done=nq().done[q.id];
+          const reward=q.gift.map(([k,v])=>v+' '+ITEM_NAMES[k]).join(' · ');
+          h+=`<article class="jentry"><small>${jesc(resident.role)}</small><h3>${jesc(cast.get(id).name)}</h3>
+            <p>${done?'✓ '+jesc(q.title):jesc(q.goal)+'<br>In return · '+q.xp+' XP · '+jesc(reward)}</p>
+            ${P.stats.roadVoices?.[id]?'':'<p>Ask about Elias</p>'}${meetButton(id)}</article>`;
+        }
+      }
+      return h;
     }
     let h = recipeCard(); const q = QUESTS[P.quest], now = storyNow();
     if (grave) h += `<button class="recipeLink" data-recover>Recover materials · ${mapMetres(dist(grave,P)/T)} m <b>GPS ›</b></button>`;
@@ -6991,6 +7076,7 @@ $('#journal').addEventListener('click', e => { const t = e.target;
     return;
   }
   const tk = t.closest('[data-jtrack]'); if (tk) { trackRequest(tk.dataset.jtrack); renderJournal(); return; }
+  if(t.closest('[data-story-road]')){markStoryRoad();return;}
   const npc = t.closest('[data-meet]');
   if (npc) { const n = npcs.find(n=>n.id===npc.dataset.meet); if (n) fieldRoute(n,n.name,'meeting'); return; }
   if (t.closest('[data-board]')) { fieldRoute(world.objects.find(o=>o.type==='qboard' && !o.gone),'Job board','board'); return; }
@@ -7257,7 +7343,8 @@ const chapterIcons={
   'Sit down':'seat','Stand straight':'postMark',Measure:'spool',Inside:'door',Winter:'book',Stand:'seat'
 };
 function useLabel(a) {
-  if(a.resumeChapter)return [a.k,a.sub,'book'];
+  if(a.roadStop)return [a.k,a.sub,"bag"];
+  if(a.resumeChapter||a.roadBoard)return [a.k,a.sub,'book'];
   if(a.rock)return [a.k,a.sub,'jump'];
   if(a.forest&&a.k==='Throw voice')return [a.k,CH.rung>=2?'Short echo':'Lure away','bell'];
   if(a.forest&&a.k==='Hush')return ['Hush','Hold still','hush'];
@@ -7787,7 +7874,16 @@ document.body.insertAdjacentHTML('beforeend', '<div id="styleBox" aria-hidden="t
 CUTS = initCuts({ settings: SET, P, $, sfx, babble: v => babble(v, 1), heroName: () => (PARTY.HEROES[P.look.avatar] || { name: 'You' }).name,
   hold: on => { if (on) { paused = true; holdAtk = false; input.x = input.y = 0; closeTalk(); } else paused = overlayOpen(); } });
 // every other building downtown: the named houses (bar the store and the homes) and the five side-street buildings
-let roomB = null, roomW = null; const roomBuildings = () => { if (roomW !== world) { roomW = world; roomB = world.objects.filter(o => o.rect && (o.type==='relay' || (o.type === 'house' && o.kind !== 'store' && o.kind !== 'home') || o.type === 'bldg')); } return roomB; };
+let roomB=null, roomW=null, trailRooms=null;
+function roomBuildings(trail=false){
+  if(roomW!==world){
+    roomW=world;
+    roomB=world.objects.filter(o=>o.rect&&(o.type==='relay'||(o.type==='house'&&o.kind!=='store'&&o.kind!=='home')||o.type==='bldg'));
+    // The coastal doors have their own supply interaction. Keep hamlet cottages accessible.
+    trailRooms=roomB.filter(o=>o.type==='house'||(o.type==='bldg'&&o.ham!==undefined&&!o.shop));
+  }
+  return trail?trailRooms:roomB;
+}
 const RELAY = initRelay({
   P,T,N,world:()=>world,clock,toast,save,sfx,banner,mark:setMark,marker:()=>markOf(),blocked,move,
   cars:myCars,carName:m=>CAR_NAME[m]||'Car',time:gameTime,spot:citySpot,city:()=>inCityPx(P.x,P.y,0),
@@ -8272,54 +8368,73 @@ function mapPins() {
   return MAP.pins;
 }
 function collectPins() {
+  const trail=exploringEclipse();
   const {landmarks, stalls, cars} = mapObjects(world);
   const out = [], tt = o => [o.x / T, o.y / T];
-  for(const o of world.sites)out.push([o.shop==='smith'?'tune':'goal',...tt(o.door),o.name,2,o.tint]);
+  for(const o of world.sites){
+    const stop=trail&&roadStops[o.id];
+    if(stop){
+      const note=P.stats.roadVisits?.[o.id]===clock.day?'Back tomorrow':ITEM_NAMES[stop[1]];
+      out.push(['goal',...tt(o.door),stop[0]+' · '+note,2,o.tint]);
+    }else if(!trail)out.push([o.shop==='smith'?'tune':'goal',...tt(o.door),o.name,2,o.tint]);
+  }
   out.push(['shrine', ...tt(world.spawn), 'Shrine', 3]);
   for (const o of landmarks) { if (o.gone) continue;
     if (o.type === 'gate') out.push(['gate', ...tt(o), gateOpen() ? 'Ascent Gate' : 'Ascent Gate (sealed)', 3, gateOpen() ? '#8fd3ff' : '#9aa6bd']);
     else if (o.type === 'house' && HOUSE_NAME[o.kind]) out.push([o.kind, o.door ? o.door.x / T : o.x / T, o.door ? o.door.y / T : o.y / T, HOUSE_NAME[o.kind], 1]);
-    else if (o.type === 'qboard') out.push(['board', ...tt(o), 'Job board', 1]);
+    else if (o.type === 'qboard') out.push(['board', ...tt(o), trail?'Road notices':'Job board', 1]);
     else if (o.type === 'bell') out.push(['bell', ...tt(o), 'Town bell', 1]);
     else if (o.type === 'cache' && cacheOpen(o)) out.push(['chest', ...tt(o), 'Cache (found)', 0, '#9aa6bd']); }
   { const g = gateAt(); if (g) out.push(['trial', g.x / T, g.y / T, raid ? 'Gate break!' : 'The Gate (Rift)', raid ? 5 : 3, '#c47cff']); }
   if (world.trial) out.push(['trial', ...tt(world.trial), trialDef().name, 3, '#c9a8ff']);
-  { const ts = TUNE.where(); if (ts) out.push(['tune', ts.x, ts.y, 'Tune Shop', 2, '#ff6ad5']); }
-  { const v = HEIST.van, d = HEIST.drop; if (v && !v.down) out.push(['van', v.x, v.y, 'Armoured van', 3, HEIST_COL]); if (d) out.push(['drop', d.x, d.y, 'Drop-off', 3, '#5affc8']); }
-  { const w = FLOOR === 1 && WB.site; if (w) out.push(['wboss', w.x / T, w.y / T, WB.ready ? 'World boss: Aether Prism' : 'Aether Prism (recharging)', 3, WB.ready ? WB_COL : '#7d8aa6']); }
-  for (const q of TTR.all()) out.push(['tt', q.x, q.y, q.kind + (q.done ? ' ✓' : ''), q.done ? 1 : 2, q.done ? '#9aa6bd' : TT_COL]);
-  for (const m of METRO.all()) out.push(['metro', m.x, m.y, `Metro: ${m.name}`, 2, '#ff6ad5']);
-  { const H = FLOOR === 1 && world.town ? world.town.houses.filter(h => h.kind === 'home') : []; H.forEach((h, i) => out.push(['home', h.door.x / T, h.door.y / T, HOME.owned === i ? 'Your place' : `House for sale · $${[900, 1100, 1300, 1600][i % 4]}`, HOME.owned === i ? 3 : 1, HOME.owned === i ? '#ff6ad5' : '#8fd3ff'])); }
-  for (const q of BUS.stops) out.push(['bus', q.x, q.z, `Bus stop: ${q.name}`, 1, '#5fe0c8']);
-  for (const a of MONEY.list(() => METRO.all())) out.push(['atm', a.x, a.y, 'ATM (Aozora Bank)', 1, '#5fe0c8']);
-  { const g = BRAWL.poi(); if (g && FLOOR === 1) out.push(['boss', g[0], g[1], 'Crimson Fang turf (street gang)', 2, '#ff4f7b']); }
-  for (const o of stalls) if (o.truck && FLOOR === 1 && !o.gone) out.push(['food', o.x / T, o.y / T, o.town ? `${o.town} food truck (regional special)` : 'Food truck (buffs)', 2, '#ff8a5a']);
-  if (FLOOR === 1) { const tr = WORK.traps(); for (const q of WORK.roadside()) { if (q.kind === 'gas') out.push(['fuel', q.px, q.py, 'Kaze Fuel (fill up and fix your car)', 2, '#5fe0c8']); else if (q.kind === 'cam') out.push(['cam', q.rx, q.ry, `Speed trap: ${q.name} road${tr.best[q.n] ? ' · best ' + tr.best[q.n] + ' km/h' : ''}`, 1, tr.hit.includes(q.n) ? '#9aa6bd' : '#7fd6ff']); else if (q.kind === 'scrap') out.push(['scrap', q.x, q.y + 3, q.open ? 'Scrapyard (buying Hot list cars today)' : 'Scrapyard (closed today)', q.open ? 2 : 1, q.open ? '#ff6ad5' : '#9aa6bd']); }
-    for (const q of WORK.roadside()) if (q.kind === 'dz') out.push(['goal', q.x, q.y, `Skydive drop zone: ${q.name}`, 2, '#ff6ad5']);
-    for (const q of WORK.roadside()) if (q.kind === 'hoop') out.push(['goal', q.x, q.y + 2, `Basketball: ${q.name}`, 1, '#ff9a6b']);
-    for (const q of MONO.stations()) out.push(['metro', q.x, q.y, `Monorail: ${q.name} (to ${q.to})`, 2, '#b58cff']);
-    for (const q of WRECK.spots()) if (!q.done) out.push(['goal', q.x, q.y, 'Sunken treasure (dive from a jet ski or swim out)', 1, '#3de8ff']);
-    for (const f of STARS.list()) out.push(['star', f.x, f.y, f.bright ? 'Bright fallen star' : 'Fallen star', 2, f.bright ? '#ff6ad5' : '#8fe6ff']);
-    { const bl = BALLOON.view(); if (bl) out.push(['goal', bl.pad.x, bl.pad.y, 'Balloon tour ($15 a lap)', 1, '#ff8fb0']); }
-    { const t = GOLF.view(); if (t) out.push(['goal', t.x, t.y, 'Driving range ($4 a bucket)', 1, '#5fe0c8']); }
-    { const w = WHEEL.view(); if (w) out.push(['star', w.x, w.y, 'Sky Wheel (Ferris wheel, $6 a turn)', 2, '#ff9be4']); }
-    for (const q of RMPG.spots()) out.push(['goal', q.x, q.y, `Rampage: ${q.name}`, 1, '#ff5a8a']);
-    { const f = LANF.view(); if (f) out.push(['star', f.x, f.y - 1.5, f.on ? `Lantern festival tonight: ${f.name}` : `Tonight's lantern festival: ${f.name}`, 2, '#ff6ad5']); }
-    for (const z of BRAWL.zones()) out.push(['goal', z.x / T, z.y / T, z.mine ? `Your territory: ${z.name}` : `Territory: ${z.name} (held by the ${z.crew})`, 2, z.mine ? '#5fe0c8' : '#ff5a8a']);
-    for (const q of WORK.pads()) out.push(['heli', q.x, q.y, `Helipad: ${q.name} (hire a helicopter)`, 3, '#ff6ad5']);
-    for (const q of BRAWL.bounties()) if (!q.done) out.push(['goal', q.x / T, q.y / T, `Wanted: ${q.name} · $${q.pay}+`, 3, '#ff5a8a']); }
-  for (const t of TAGS.all()) out.push(['spray', t.x, t.y, t.done ? `Neon tag: ${t.name} ✓` : 'Bare wall (spray a neon tag)', t.done ? 1 : 2, t.done ? '#9aa6bd' : '#ff6ad5']);
-  for (const r of STUNT.all()) out.push(['jump', r.x, r.y, r.done ? 'Stunt jump (done)' : 'Stunt jump', r.done ? 1 : 2, r.done ? '#9aa6bd' : '#ff6ad5']);
+  if(trail){
+    if(FLOOR===1){
+      for(const q of STARS.list())out.push(['star',q.x,q.y,'Fallen star',2,'#edc991']);
+      for(const q of WRECK.spots())if(!q.done)out.push(['goal',q.x,q.y,'Sunken cargo · swim out to dive',2,'#97c3be']);
+    }
+  }else{
+    { const ts = TUNE.where(); if (ts) out.push(['tune', ts.x, ts.y, 'Tune Shop', 2, '#ff6ad5']); }
+    { const v = HEIST.van, d = HEIST.drop; if (v && !v.down) out.push(['van', v.x, v.y, 'Armoured van', 3, HEIST_COL]); if (d) out.push(['drop', d.x, d.y, 'Drop-off', 3, '#5affc8']); }
+    { const w = FLOOR === 1 && WB.site; if (w) out.push(['wboss', w.x / T, w.y / T, WB.ready ? 'World boss: Aether Prism' : 'Aether Prism (recharging)', 3, WB.ready ? WB_COL : '#7d8aa6']); }
+    for (const q of TTR.all()) out.push(['tt', q.x, q.y, q.kind + (q.done ? ' ✓' : ''), q.done ? 1 : 2, q.done ? '#9aa6bd' : TT_COL]);
+    for (const m of METRO.all()) out.push(['metro', m.x, m.y, `Metro: ${m.name}`, 2, '#ff6ad5']);
+    { const H = FLOOR === 1 && world.town ? world.town.houses.filter(h => h.kind === 'home') : []; H.forEach((h, i) => out.push(['home', h.door.x / T, h.door.y / T, HOME.owned === i ? 'Your place' : `House for sale · $${[900, 1100, 1300, 1600][i % 4]}`, HOME.owned === i ? 3 : 1, HOME.owned === i ? '#ff6ad5' : '#8fd3ff'])); }
+    for (const q of BUS.stops) out.push(['bus', q.x, q.z, `Bus stop: ${q.name}`, 1, '#5fe0c8']);
+    for (const a of MONEY.list(() => METRO.all())) out.push(['atm', a.x, a.y, 'ATM (Aozora Bank)', 1, '#5fe0c8']);
+    { const g = BRAWL.poi(); if (g && FLOOR === 1) out.push(['boss', g[0], g[1], 'Crimson Fang turf (street gang)', 2, '#ff4f7b']); }
+    for (const o of stalls) if (o.truck && FLOOR === 1 && !o.gone) out.push(['food', o.x / T, o.y / T, o.town ? `${o.town} food truck (regional special)` : 'Food truck (buffs)', 2, '#ff8a5a']);
+    if (FLOOR === 1) { const tr = WORK.traps(); for (const q of WORK.roadside()) { if (q.kind === 'gas') out.push(['fuel', q.px, q.py, 'Kaze Fuel (fill up and fix your car)', 2, '#5fe0c8']); else if (q.kind === 'cam') out.push(['cam', q.rx, q.ry, `Speed trap: ${q.name} road${tr.best[q.n] ? ' · best ' + tr.best[q.n] + ' km/h' : ''}`, 1, tr.hit.includes(q.n) ? '#9aa6bd' : '#7fd6ff']); else if (q.kind === 'scrap') out.push(['scrap', q.x, q.y + 3, q.open ? 'Scrapyard (buying Hot list cars today)' : 'Scrapyard (closed today)', q.open ? 2 : 1, q.open ? '#ff6ad5' : '#9aa6bd']); }
+      for (const q of WORK.roadside()) if (q.kind === 'dz') out.push(['goal', q.x, q.y, `Skydive drop zone: ${q.name}`, 2, '#ff6ad5']);
+      for (const q of WORK.roadside()) if (q.kind === 'hoop') out.push(['goal', q.x, q.y + 2, `Basketball: ${q.name}`, 1, '#ff9a6b']);
+      for (const q of MONO.stations()) out.push(['metro', q.x, q.y, `Monorail: ${q.name} (to ${q.to})`, 2, '#b58cff']);
+      for (const q of WRECK.spots()) if (!q.done) out.push(['goal', q.x, q.y, 'Sunken treasure (dive from a jet ski or swim out)', 1, '#3de8ff']);
+      for (const f of STARS.list()) out.push(['star', f.x, f.y, f.bright ? 'Bright fallen star' : 'Fallen star', 2, f.bright ? '#ff6ad5' : '#8fe6ff']);
+      { const bl = BALLOON.view(); if (bl) out.push(['goal', bl.pad.x, bl.pad.y, 'Balloon tour ($15 a lap)', 1, '#ff8fb0']); }
+      { const t = GOLF.view(); if (t) out.push(['goal', t.x, t.y, 'Driving range ($4 a bucket)', 1, '#5fe0c8']); }
+      { const w = WHEEL.view(); if (w) out.push(['star', w.x, w.y, 'Sky Wheel (Ferris wheel, $6 a turn)', 2, '#ff9be4']); }
+      for (const q of RMPG.spots()) out.push(['goal', q.x, q.y, `Rampage: ${q.name}`, 1, '#ff5a8a']);
+      { const f = LANF.view(); if (f) out.push(['star', f.x, f.y - 1.5, f.on ? `Lantern festival tonight: ${f.name}` : `Tonight's lantern festival: ${f.name}`, 2, '#ff6ad5']); }
+      for (const z of BRAWL.zones()) out.push(['goal', z.x / T, z.y / T, z.mine ? `Your territory: ${z.name}` : `Territory: ${z.name} (held by the ${z.crew})`, 2, z.mine ? '#5fe0c8' : '#ff5a8a']);
+      for (const q of WORK.pads()) out.push(['heli', q.x, q.y, `Helipad: ${q.name} (hire a helicopter)`, 3, '#ff6ad5']);
+      for (const q of BRAWL.bounties()) if (!q.done) out.push(['goal', q.x / T, q.y / T, `Wanted: ${q.name} · $${q.pay}+`, 3, '#ff5a8a']); }
+    for (const t of TAGS.all()) out.push(['spray', t.x, t.y, t.done ? `Neon tag: ${t.name} ✓` : 'Bare wall (spray a neon tag)', t.done ? 1 : 2, t.done ? '#9aa6bd' : '#ff6ad5']);
+    for (const r of STUNT.all()) out.push(['jump', r.x, r.y, r.done ? 'Stunt jump (done)' : 'Stunt jump', r.done ? 1 : 2, r.done ? '#9aa6bd' : '#ff6ad5']);
+  }
   for (const q of world.coast) out.push(['goal',q.i+.5,q.j+.5,q.name,3,q.color]);
   for (const q of WP.all()) out.push(['wp', q.x, q.y, q.on ? q.name : 'Waypoint (not attuned)', q.on ? 3 : 1, q.on ? WP_COL : '#7d8aa6', q.id]);
-  for (const o of cars) if (o.mine && !o.gone) out.push(['car', o.x / T, o.y / T, 'Your car', 3, '#5affc8']);
+  if(!trail)for (const o of cars) if (o.mine && !o.gone) out.push(['car', o.x / T, o.y / T, 'Your car', 3, '#5affc8']);
   for (const c of caveMouths()) out.push(['cave', c[0], c[1], 'Cave', 1, '#c6cbd6']);
   for (const f of fires) if (!f.gone) out.push(['fire', ...tt(f), f.fuel > 0 ? 'Your fire' : 'Cold fire', 0, f.fuel > 0 ? '#ffb347' : '#9aa6bd']);
   if (bed && !bed.gone) out.push(['bed', ...tt(bed), 'Bed', 2, '#ff9a9a']);
   if (grave) out.push(['grave', ...tt(grave), 'Your grave', 4, '#c3cfe0']);
-  for (const n of npcs) { const st = npcState(n); if (st === 'offer' || st === 'ready') out.push([st === 'ready' ? 'turnin' : 'quest', ...tt(n), n.name, 2, '#8fe9dc']); }
+  for(const n of npcs){
+    const st=npcState(n), resident=trail&&roadTraders[n.id];
+    if(resident||st==='offer'||st==='ready')out.push([st==='ready'?'turnin':st==='offer'?'quest':'friend',...tt(n),resident?n.name+' · '+resident.role:n.name,2,'#8fe9dc']);
+  }
+  if(!trail){
   for (const b of bots) out.push(['friend', ...tt(b), b.name, 0, b.art.scarf[0]]);
   for (const [, p] of net.peers) out.push(['friend', p.rx / T, p.ry / T, p.name || 'Wanderer', 1, '#3ddc84']);
+  }
   for (const e of enemies) if (e.rare && !e.dead) out.push(['trial', ...tt(e), '★ ' + e.rare, 2, '#8fe9dc']);
   const held=P.stats.lostForest;
   if(FLOOR===1&&held?.campaign&&held.away){
@@ -8482,8 +8597,8 @@ function toggleMap(open) {
       sfx('ui');return;
     }
     MAP.pins=null; MAP.vis=null;
-    $('#mapFloor').textContent = mobility() + ' · F' + FLOOR + ' · '+clock.season+' · DAY ' + clock.day + ' · ' + (clock.front?.kind || 'Clear');
-    $('#mapName').textContent = FLOORS[FLOOR].name;
+    $('#mapFloor').textContent = exploringEclipse()?ageLabel(P.stats.lostForest)+' · '+clock.season+' · Day '+clock.day:mobility() + ' · F' + FLOOR + ' · '+clock.season+' · DAY ' + clock.day + ' · ' + (clock.front?.kind || 'Clear');
+    $('#mapName').textContent = exploringEclipse()&&FLOOR===1?'The Lost Forest':FLOORS[FLOOR].name;
     MAP.view.x = P.x / T; MAP.view.y = P.y / T; MAP.view.z = 7;
     if (MAP.cat==='coast') {
       const c=$('#bigmap');
@@ -8566,7 +8681,7 @@ function mapCard(pin) {
     const secs = etaSeconds(mobility(),len);
     const eta = secs < 60 ? secs + ' sec' : Math.ceil(secs/60) + ' min';
     el.innerHTML = `<div class="mci">${esc(m.label || 'Marker')}<small>${mapMetres(len)} m · ${MAP.route ? mobility() + ' ~' + eta : 'Straight line only'}</small></div><button class="mcb ghost" data-unmark>Remove</button>`; el.hidden = false; return; }
-  el.innerHTML = `<div class="mci hint">Tap the map to place a marker<small>Pink · your trail  Gold · quest  Mint line · GPS  Green border · safe</small></div>`; el.hidden = false;
+  el.innerHTML = `<div class="mci hint">Tap the map to place a marker<small>${exploringEclipse()?'Rose · your mark   Gold · promise   Mint · path':'Pink · your trail  Gold · quest  Mint line · GPS  Green border · safe'}</small></div>`; el.hidden = false;
 }
 { const c = $('#bigmap'), tc = (e) => { const r = c.getBoundingClientRect(), V = MAP.view; return [V.x + (e.clientX - r.left - r.width / 2) / V.z, V.y + (e.clientY - r.top - r.height / 2) / V.z]; };
   const zoomAt = (cx, cy, f) => { const r = c.getBoundingClientRect(), V = MAP.view, [z0, z1] = mapZoomLimits(c), nz = clamp(V.z * f, z0, z1), ax = cx - r.left - r.width / 2, ay = cy - r.top - r.height / 2; V.x += ax / V.z - ax / nz; V.y += ay / V.z - ay / nz; V.z = nz; mapAt = 0; };

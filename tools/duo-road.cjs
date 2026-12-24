@@ -1,0 +1,140 @@
+const { webkit } = require('playwright');
+(async () => {
+  const b = await webkit.launch({ executablePath: process.env.WEBKIT });
+  try {
+    const p = await b.newPage({
+      viewport: { width: 720, height: 410 },
+      isMobile: true,
+      hasTouch: true,
+      serviceWorkers: 'block',
+    });
+    const err = [];
+    p.on('console', (msg) => {
+      if (/shader error/i.test(msg.text())) err.push(msg.text().slice(0, 500));
+    });
+    p.on('pageerror', (e) => err.push(e.message));
+    await p.route('https://**', (r) => r.abort());
+    await p.route('**/js/game.js*', async (r) => {
+      const a = await r.fetch();
+      await r.fulfill({
+        response: a,
+        body: (await a.text())
+          .replace(
+            'window.__game = {',
+            'window.road={npcs,openTalk,closeTalk,collectPins,J_PAGES,nq,markStoryRoad,markOf,roadOrders,pack,roadStops,roadStopNear,use,useAction,sites:()=>world.sites,openJournal,closeJournal};window.__game = {',
+          )
+          .replace(
+            'child={beat:0}',
+            'child={beat:CHILD.findIndex(b=>b.mid==="mark"),i:0,v:6,intro:1}',
+          ),
+      });
+    });
+    await p.goto((process.argv[2] || 'http://localhost:8175') + '/play.html', {
+      waitUntil: 'domcontentloaded',
+    });
+    await p.tap('#start.ready #tapGo');
+    await p.tap('#enter');
+    await p.waitForFunction(
+      () => window.__game?.childDbg()?.kind === 'walk' && window.__r3?.camera,
+    );
+    await p.waitForTimeout(4800);
+    const assert = require('node:assert/strict');
+    p.setDefaultTimeout(16000);
+    await p.evaluate(() =>
+      Object.assign(__game.P, { x: 482 * 16, y: 203 * 16, iT: 120 }),
+    );
+    await p.keyboard.down('w');
+    await p.waitForFunction(() => __game.P.stats.lostForest.away);
+    await p.keyboard.up('w');
+    await p.waitForFunction(() =>
+      document.body.classList.contains('eclipseRoam'),
+    );
+    await p.evaluate(() => road.openJournal('tasks'));
+    for (const [width, height] of [
+      [450, 640],
+      [640, 450],
+    ]) {
+      await p.setViewportSize({ width, height });
+      await p.waitForTimeout(300);
+      await p.screenshot({ path: '/tmp/road-' + width + '.png' });
+      assert.equal(
+        await p.evaluate(
+          () => document.querySelectorAll('#jBody [data-meet]').length,
+        ),
+        6,
+      );
+    }
+    await p.evaluate(() => road.closeJournal());
+    const result = await p.evaluate(() => {
+      const g = window.road,
+        P = __game.P,
+        start = P.stats.lostForest.child?.beat;
+      const click = (a) => {
+        const btn = document.querySelector('[data-talk="' + a + '"]');
+        if (!btn) throw Error(a + document.querySelector('#talk').innerText);
+        btn.click();
+      };
+      if (
+        g
+          .collectPins()
+          .some((pin) => /Motors|Replay|Garage|ATM|Metro/.test(pin[3]))
+      )
+        throw Error('city pin');
+      if (!g.sites().length) throw Error('missing stops');
+      for (const o of g.sites()) {
+        P.x = o.door.x;
+        P.y = o.door.y;
+        const a = g.useAction();
+        if (a.roadStop !== o) throw Error('door: ' + o.id + ' ' + a.k);
+        const [, item, n] = g.roadStops[o.id],
+          before = P.inv[item] || 0;
+        g.use(a);
+        g.use(a);
+        if (P.inv[item] !== before + n || g.roadStopNear())
+          throw Error('duplicate or missing gift');
+      }
+      for (const q of g.roadOrders) {
+        const n = g.npcs.find((n) => n.id === q.from);
+        P.x = n.x + 4;
+        P.y = n.y;
+        g.openTalk(n);
+        click('memory');
+        click('echoBack');
+        click('accept');
+        g.closeTalk();
+        if (q.kit) g.pack(q.kit, q.n);
+        else P.inv[q.key] = q.n;
+        g.openTalk(n);
+        click('done');
+        if (document.querySelector('#talkText').textContent !== q.done)
+          throw Error('missing ending');
+        g.closeTalk();
+        if (!g.nq().done[q.id]) throw Error(q.id);
+      }
+      g.openJournal('story');
+      document.querySelector('#jBody [data-story-road]').click();
+      return [
+        g.J_PAGES.story().includes('6 / 6'),
+        g.J_PAGES.tasks().includes('undefined'),
+        g.markOf()?.field,
+        start === P.stats.lostForest.child?.beat,
+      ];
+    });
+    assert.deepEqual(result, [true, false, 'storyRoad', true]);
+    await p.evaluate(() => {
+      const P = __game.P, f = P.stats.lostForest;
+      P.x = f.storyPlace.x;
+      P.y = f.storyPlace.y;
+      if (!road.useAction().resumeChapter) throw Error('no return prompt');
+      road.use();
+      if (f.away || road.markOf()) throw Error('return failed');
+    });
+    assert.deepEqual(err, []);
+    console.log('road passed');
+  } finally {
+    await b.close();
+  }
+})().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});
