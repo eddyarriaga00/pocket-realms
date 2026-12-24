@@ -127,7 +127,7 @@ const { webkit } = require('playwright');
             );
           const pack = [
             ...document.querySelectorAll(
-              '#btns>button,#useMore,#bFocus,#bPhone,#quest,#mini,#hotbar,#stick,#subs,#inv',
+              '#btns>button,#useMore,#bFocus,#bPhone,#quest,#mini,#pframe,#hotbar,#stick,#subs,#inv',
             ),
           ]
             .filter((el) => {
@@ -148,6 +148,23 @@ const { webkit } = require('playwright');
               ];
             });
           const clashes = block;
+          if (document.body.classList.contains('eclipseRoam')) {
+            for (const id of [
+              'pframe',
+              'hpBar',
+              'fpBar',
+              'stBar',
+              'foodBar',
+              'warmBar',
+            ]) {
+              const bar = document.getElementById(id);
+              if (
+                !bar.getBoundingClientRect().height ||
+                getComputedStyle(bar).visibility !== 'visible'
+              )
+                clashes.push(id + ' hidden');
+            }
+          }
           if (more.scrollHeight > more.clientHeight + 1)
             clashes.push(['clipped', more.clientHeight, more.scrollHeight]);
           for (const [i, [k, x, y, w, h]] of pack.entries()) {
@@ -203,8 +220,21 @@ const { webkit } = require('playwright');
       content:
         '#btns .art,#btns #bStorm{display:grid!important} #bUse{opacity:1!important;visibility:visible!important}',
     });
+    // The field HUD must not depend on the player already being hurt.
+    await p.evaluate(() => {
+      // Keep roaming monsters from opening the death screen during rotation.
+      __game.P.iT = 120;
+      __game.P.hp = __game.P.maxHp;
+    });
+    await p.waitForFunction(
+      () => document.querySelector('#hpBar').style.width === '100%',
+    );
     await audit('combat');
     await p.evaluate(() => window.setHand(true));
+    await p.evaluate(() => {
+      __game.P.hp = __game.P.maxHp * 0.2;
+    });
+    await p.waitForSelector('#pframe.low');
     await audit('mirror');
     assert.deepEqual(err, []);
     if (failures.length) console.log(JSON.stringify(failures));
