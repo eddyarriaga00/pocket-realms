@@ -69,3 +69,51 @@ export const roadStops = [
   ['Westward Tannery','hide',1,'There’s a strip of good leather in the scrap basket.'],
   ['Dawn Infirmary','tonic',1,'The healer leaves a corked vial in the shade.']
 ];
+
+// One road favor changes both the resident's response and a distant supply basket.
+// Use the existing completion and daily collection records, including older saves.
+export const roadFavors = [
+  {from:'kaji', line:'He can close his hand again. He brought the first load of iron up himself.', news:'The porter left extra iron at the Bellfoundry.'},
+  null,
+  {from:'bram', line:'Count the boards when you cross. The short one by the bank is for you.', news:'Bram sent his spare timber to Copperleaf Press.'},
+  null,
+  {from:'pell', line:'All four of them slept until noon. I had to wake the little one for supper.', news:'The family left spare leather at Sunwheel Lodge.'},
+  {from:'ilsa', line:'I stood on the bridge last night. There it was, a blue flame just above the reeds.', news:'Ilsa set aside extra gel at Iris Wick House.'},
+  {from:'nettle', line:'One of those walkers came back with a whole sack of onions. You can smell the soup from here.', news:'Heron Kitchen packs an extra meal for the road.'},
+  {from:'mei', line:'Torn Ear came in through the door today. Walked right past me and went to sleep on the clean linen.', news:'The fishers left you an extra fish at Last Light Post.'}
+];
+export function favorAt(id,done){
+  const favor=roadFavors[id];
+  return favor && done?.[roadTraders[favor.from].order.id] ? favor : null;
+}
+export const coastLetters=[
+  'The bell rope ends in two loops. The lower one is just the height of my hand.',
+  'A paper crane hangs from every branch. Inside one wing someone wrote, “I made it home.”',
+  'Beneath the leaves there are little notches in the rail. One for every flood the bridge survived.',
+  'The tide went out and a line of old stepping stones appeared. Halfway across they vanished under the waves.',
+  'Someone has packed the gaps in the stone wall with wool. On the other side I could hear myself breathe again.',
+  'For a moment there were two sunsets. I put my hand in the pool and broke one into pieces.',
+  'A heron stood so still I took it for a branch. Then the branch caught a fish.',
+  'The last lantern has eight names scratched into the base. The bottom one is Elias.'
+];
+const encounters={
+  'Reed cutter':[5,2], 'Pass courier':[4,5], 'Net mender':[7,6], 'Kiln porter':[0,2],
+  Mira:[4,6],tobi_77:[2,0],Kestrel:[5,4],ashfern:[7,5],Duun:[6,0]
+};
+const reports={
+  kaji:'See that cart moving again? He can grip the handles thanks to those splints.',
+  bram:'I crossed with a full load this morning. Not a sound from the new planks.',
+  pell:'The little ones at the lodge slept through the bell. First warm night in days.',
+  ilsa:'I saw the blue wick from the river. Found the turn in thick fog.',
+  nettle:'Those two walkers shared their supper with me. They said to thank you.',
+  mei:'That cat with the torn ear follows Mei now. Keeps a pace behind, like a little shadow.'
+};
+export function roadGreeting(name,stats,clock,fallback,turn){
+  const pair=encounters[name];
+  if(!pair)return fallback;
+  const favor=favorAt(pair[turn%2],stats.nq?.done)||favorAt(pair[1-turn%2],stats.nq?.done);
+  if(favor && turn%3!==2)return reports[favor.from];
+  if(clock.rain)return 'Follow the roots uphill. The low trail turns to mud in this rain.';
+  if(clock.night)return 'Wait for the next bend. You can see the lanterns from there.';
+  return fallback;
+}

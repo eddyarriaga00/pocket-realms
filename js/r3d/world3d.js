@@ -2870,14 +2870,14 @@ export async function createR3D(G) {
   function residentLook(actor,npc){
     if(npc && G.P.stats.lostForest?.college && collegeLooks.has(actor.id))return collegeLooks.get(actor.id);
     const src=actor.look, prev=residents.get(actor);
-    const length=actor.name.length, city=FL===1;
+    const length=actor.name.length, city=FL===1&&!G.P.stats.lostForest?.campaign;
     const scarf=src?.scarf ? src.scarf[0] : null;
     if(prev && prev.npc===npc && prev.city===city && prev.length===length &&
        prev.id===actor.id && prev.style===src?.style && prev.hair===src?.hair &&
        prev.coat===src?.coat && prev.eye===src?.eye && prev.scarf===scarf &&
        prev.avatar===src?.avatar)return prev.look;
     const extras={face:length%5};
-    if(npc || city){
+    if(city || (npc&&!G.P.stats.lostForest?.campaign)){
       extras.modern=1+length%4;
       extras.shirt=W_TEE[length%W_TEE.length];
       extras.boots='#f0f0f4';
@@ -2978,7 +2978,7 @@ export async function createR3D(G) {
         entry.dwell=facing&&still?entry.dwell+dt:0;
         if(!entry.greeted&&entry.dwell>.8){
           const lines=greetings[route[0]];
-          entry.greeted=G.greetTraveler(route[0],lines[entry.line%lines.length]);
+          entry.greeted=G.greetTraveler(route[0],lines[entry.line%lines.length],entry.line);
           if(entry.greeted){entry.line++;entry.greetTime=t}
           else entry.dwell=0;
         }

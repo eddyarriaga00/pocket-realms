@@ -1,5 +1,5 @@
 import {fieldChain,wildFoe,witnessLoss,retreat} from './eclipse/field-combat.js';
-import {roadTraders,roadMemory,roadStops} from './eclipse/road-trade.js';
+import {roadTraders,roadMemory,roadStops,roadFavors,favorAt,coastLetters,roadGreeting} from './eclipse/road-trade.js';
 import {ARMOUR,armourIcon,wornArmour,wearArmour,afterArmour,protection} from './eclipse/armour.js';
 import {recipeBook} from './eclipse/recipe-book.js';
 import {slotWriter,protectedSlot} from './save-guard.js';
@@ -742,7 +742,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Digit5') useArt('cross');
   if (e.code === 'KeyF' && sealOn()) { castSeal(); return; }
   if (e.code === 'KeyT' && sealOn()) { sealNext(); return; }
-  if (e.code === 'KeyF') toggleBuild();
+  if (e.code === 'KeyF') { if(exploringEclipse()&&!buildOn)toggleBag(true,'craft');else toggleBuild(); }
   if (e.code === 'KeyV') camRecentre();
   if (e.code === 'KeyM') toggleMap();
   if (e.code === 'KeyL' || e.code === 'KeyN') { if ($('#journal').classList.contains('open')) { closeJournal(); phoneBack = false; } else openJournal(); }
@@ -757,7 +757,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyV' && started) SIGHT.held = true;
   if (e.code === 'KeyR' && !buildOn && P.car) { nextStation(); return; }
   if (e.code === 'KeyR' && !buildOn) { if (PK.flying || ((P.stats.mounts || []).includes('dragon') && FLOOR === 1 && !P.car && !P.riding)) skyDragon(); else ride(); return; }
-  if (e.code === 'KeyT' && !buildOn) { const w = [...bots, ...net.peers.values()].map(w => [w, Math.hypot(whoPos(w).x - P.x, whoPos(w).y - P.y)]).filter(a => a[1] < 120).sort((a, b) => a[1] - b[1])[0]; if (w) socialT === w[0] ? closeSocial() : openSocial(w[0]); }
+  if (e.code === 'KeyT' && !buildOn && !onForestPath() && !exploringEclipse()) { const w = [...bots, ...net.peers.values()].map(w => [w, Math.hypot(whoPos(w).x - P.x, whoPos(w).y - P.y)]).filter(a => a[1] < 120).sort((a, b) => a[1] - b[1])[0]; if (w) socialT === w[0] ? closeSocial() : openSocial(w[0]); }
 });
 addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'KeyV') SIGHT.held = false; if ((e.code === 'ControlLeft' || e.code === 'ControlRight') && stanceHold) stanceUp(); });
 // controllers (standard mapping): left stick or d-pad moves (push it to the rim to sprint), right stick looks, A attack, B dash (hold to sprint),
@@ -3296,13 +3296,14 @@ function use(a0) {
   if (a.k === 'Open') { openCache(a.ca); return; }
   if(a.roadStop){
     if(!exploringEclipse()||roadStopNear()?.roadStop!==a.roadStop)return;
-    const {id,door}=a.roadStop, [name,item,count,line]=roadStops[id];
+    const {id,door}=a.roadStop, [name,item,base,line]=roadStops[id];
+    const favor=favorAt(id,P.stats.nq?.done), count=base+(favor?1:0);
     const visits=P.stats.roadVisits ||= {}, first=visits[id]==null;
     visits[id]=clock.day;
     pickupArc(item,door);
     give(item,count,P.x,P.y-22);
     if(first){gainXP(15);jlog(name+' · '+line,'ok')}
-    toast(line+'  +'+count+' '+ITEM_NAMES[item]+(first?' · +15 XP':''),4500);
+    toast((favor?.news||line)+'  +'+count+' '+ITEM_NAMES[item]+(first?' · +15 XP':''),4500);
     MAP.pins=null;save(true);return;
   }
   if(a.roadBoard){openJournal('tasks');return}
@@ -4311,7 +4312,7 @@ function say(msg) {
 }
 net.on('chat', m => { if(exploringEclipse()||onForestPath())return; const p = net.peers.get(m.id); if (!p) return; p.say = String(m.msg).slice(0, 80); p.sayT = 4; chat(p.name || 'Wanderer', p.say); });
 net.on('emote', m => { const p = net.peers.get(m.id); if (p && EMOTES[m.e]) emote(p, m.e); });
-net.on('invite', m => { if (m.to !== net.id) return; const p = net.peers.get(m.id); if (!p) return; invited = m.id; toast(`${p.name || 'A wanderer'} invites you to a party. Tap them to answer.`, 4000); sfx('quest'); openSocial(p); });
+net.on('invite', m => { if (m.to !== net.id||onForestPath()||exploringEclipse()) return; const p = net.peers.get(m.id); if (!p) return; invited = m.id; toast(`${p.name || 'A wanderer'} invites you to a party. Tap them to answer.`, 4000); sfx('quest'); openSocial(p); });
 net.on('accept', m => { if (m.to !== net.id) return; const p = net.peers.get(m.id); peerParty.add(m.id); toast(`${p ? p.name : 'They'} joined your party.`); sfx('quest'); renderSocial(true); });
 net.on('leave', m => { if (m.to !== net.id || !peerParty.delete(m.id)) return; const p = net.peers.get(m.id); toast(`${p ? p.name : 'They'} left the party.`); renderSocial(true); });
 net.on('gift', m => { if (m.to !== net.id || !ITEM_NAMES[m.item]) return; const p = net.peers.get(m.id); give(m.item, 1, P.x, P.y - 30); toast(`${p ? p.name : 'Someone'} gave you 1 ${ITEM_NAMES[m.item]}.`); save(); });
@@ -4381,7 +4382,24 @@ function tapPerson(cx, cy) {
   if (w.npc) { if (dist(w, P) < 60) openTalk(w); else toast(`Walk closer to talk to ${w.name}.`); } else openSocial(w);
   return true;
 }
-function openSocial(w) { socialT = w; socialTab = ''; closeChest(); closeJobs(); closeTalk(); renderSocial(true); $('#pmenu').classList.add('open'); sfx('ui'); }
+const roadCompany={
+  Mira:['Mira','Pell keeps a dry bedroll for whoever comes in last.'],
+  tobi_77:['Tobin','Step where the nails are. Bram showed me.'],
+  Kestrel:['Kestrel','When the mist comes in, look low for the blue lamps.'],
+  ashfern:['Ash','A cat stole half my fish at the post. I left her the rest.'],
+  Duun:['Duun','The porter lets me ride back on the empty cart.']
+};
+function openSocial(w) {
+  if(onForestPath()||exploringEclipse()){
+    const traveler=w.bot&&roadCompany[w.name];
+    if(!traveler||paused||P.dead)return;
+    if(dist(w,P)>60){toast('Walk closer to speak to '+traveler[0]+'.');return}
+    const turn=w.roadTurn||0;
+    toast(traveler[0]+' — “'+roadGreeting(w.name,P.stats,clock,traveler[1],turn)+'”',4200);
+    w.roadTurn=turn+1;
+    return;
+  }
+  socialT = w; socialTab = ''; closeChest(); closeJobs(); closeTalk(); renderSocial(true); $('#pmenu').classList.add('open'); sfx('ui'); }
 function closeSocial() { socialT = null; $('#pmenu').classList.remove('open'); }
 let socialKey = '';
 /* ---------- duels: a friendly bout with a wanderer. Nobody dies; first to break the other's guard wins ---------- */
@@ -5172,9 +5190,10 @@ function renderTalk() {
   const q = npcQuest(n), st = questState(q), p = q ? nqProg(q) : 0, key = n.id + st + (q ? q.id + p : ''); if (key === talkKey) return; talkKey = key;
   drawTalkFace(n);
   const trader=exploringEclipse()&&roadTraders[n.id];
+  const followUp=trader&&nq().done[trader.order.id]&&roadFavors.find(f=>f?.from===n.id);
   const role=trader?.role||(P.stats.lostForest?.college && termCast.get(n.id)?.role) || n.role;
   $('#talkName').innerHTML = `<b>${n.name}</b><small>${role}</small>`;
-  $('#talkText').textContent = st === 'none' ? trader?.idle||n.idle : st === 'offer' ? q.offer : st === 'busy' ? q.wait : q.done; $('#talkText').classList.remove('more');
+  $('#talkText').textContent = st === 'none' ? followUp?.line||trader?.idle||n.idle : st === 'offer' ? q.offer : st === 'busy' ? q.wait : q.done; $('#talkText').classList.remove('more');
   if (!cine && cineStart(n, q, st)) { /* the scene types its own text */ } else if (cine && (cine.q !== q || cine.st !== st)) cineEnd();
   $('#talkQuest').innerHTML = q ? `<b>${st === 'ready' ? '✓' : q.ch ? '★' : '◆'} ${q.ch ? assignmentLabel(q) + ' · ' : ''}${q.title}</b><span>${requestHint(q)}${q.ask ? '' : ` <em>·&nbsp;${p}/${q.n}</em>`}</span><small>Reward: +${q.xp} XP · ${tradeMoney(Math.round(q.xp / 5))}${exploringEclipse()?' · +10 local standing':''}${q.gift.map(([k, v]) => ` · <img src="${ICON_URL[k]}" alt="">${v} ${ITEM_NAMES[k]}`).join('')}</small>` : '';
   $('#talkQuest').className = q ? st : 'hide';
@@ -5335,6 +5354,13 @@ $('#talk').addEventListener('click', e => {
     if(roadOrders.includes(q)){
       reply=true;
       $('#talkText').textContent=q.done;
+      const favor=roadFavors.find(f=>f?.from===n.id);
+      if(favor){
+        MAP.pins=null;
+        jlog(favor.news,'ok');
+        $('#talkQuest').className='ready';
+        $('#talkQuest').innerHTML='<small>'+jesc(favor.news)+'</small>';
+      }
       $('#talkQuest').className='hide';
       $('#talkBtns').innerHTML='<button data-talk="echoBack">Back</button><button data-talk="bye" class="go">Goodbye</button>';
       renderInv();renderQuest();checkFeats();save();return;
@@ -5719,7 +5745,7 @@ const MENU = {
     const hr = P.hp / P.maxHp;
     const slot = (label, k, name, sub, have) => `<div class="gslot box ${have ? '' : 'empty'}"><small>${label}</small>${img(k)}<b>${have ? name : 'None'}</b><span>${have ? sub : '—'}</span></div>`;
     const q = inTale()?null:QUESTS[P.quest], qp = q ? Math.min(q.goal, q.prog()) : 0;
-    const rec = [[P.stats.kills, 'Slain'], [P.stats.nights, 'Nights'], [P.stats.deaths || 0, 'Deaths'], [P.bossKills, 'Hollows'], [P.stats.stags || 0, 'Stags'], [P.maxFloor, 'Top floor'], [discList().length + '/' + regions().length, 'Lands found']];
+    const rec = [[P.stats.kills, 'Slain'], [P.stats.nights, 'Nights'], [P.stats.deaths || 0, 'Deaths'], [P.bossKills, 'Hollows'], [P.stats.stags || 0, 'Stags'], inTale()?[roadOrders.filter(q=>P.stats.nq?.done?.[q.id]).length+' / '+roadOrders.length,'Promises kept']:[P.maxFloor, 'Top floor'], [discList().length + '/' + regions().length, 'Lands found']];
     return `<div class="stat-cols"><div>
       <div class="sec">Character</div>
       <div class="fieldID"><span>${PARTY.HEROES[P.look.avatar].name} · ${PARTY.HEROES[P.look.avatar].role}${P.stats.lostForest?.campaign?' · '+ageLabel(P.stats.lostForest,heroAge(P.stats.lostForest)):''}</span><b>${inTale()?(P.inv.coin||0)+' mon':'$'+(P.inv.coin || 0)}</b></div>
@@ -5735,7 +5761,7 @@ const MENU = {
 
       <div class="sec" data-pane="growth">Attributes <em>${attrPts() ? `<b style="color:#48f5d6">${attrPts()} point${attrPts() > 1 ? 's' : ''} to spend</b>` : 'one point each level'}</em></div><div class="attrs">${Object.entries(ATTRS).map(([k, [n, per, ic, f]]) => { const v = (P.stats.attr || {})[k] || 0; return `<div class="attr box"><span class="ai">${ic}</span><div><b>${n} <em>${v}/10</em></b><small>${v ? f(v * per) : f(per) + ' each'}</small><i class="pips">${'▰'.repeat(v)}${'▱'.repeat(10 - v)}</i></div><button class="btn" data-attr="${k}" ${attrPts() && v < 10 ? '' : 'disabled'}>+</button></div>`; }).join('')}${attrSpent() ? '<button class="chip" data-attrreset>Reset points</button>' : ''}</div>
       <div class="sec">Path <em>${P.lvl >= 3 ? 'swap any time' : 'opens at level 3'}</em></div><div class="titles">${Object.entries(PATHS).map(([k, [n]]) => `<button class="chip ${path() === k ? 'on' : ''}" data-path="${k}" ${P.lvl >= 3 ? '' : 'disabled'}>${n}</button>`).join('')}</div><div class="empty-note">${PATHS[path()][1]}</div>
-      <div class="sec" data-pane="quests">Story · ${P.stats.lostForest?.campaign?'Eclipse':'The Long Dive'} <em>${exploringEclipse()?ageLabel(P.stats.lostForest):onForestPath()?(inWard(P.stats.lostForest)?'Arlen years':'Lost Forest'):storyDone()+' / '+STORY.length+' chapters'}</em></div>${exploringEclipse()?J_PAGES.story():onForestPath()?forestJournal():(() => { const now = storyNow(), gf = now && +Object.keys(NPC_DEFS).find(f => NPC_DEFS[f].some(d => d.id === now.from)), giver = now && NPC_DEFS[gf].find(d => d.id === now.from).name, ACTS = ['', 'Act I · Waking in Aozora', 'Act II · Ashfall', 'Act III · The Quiet Floors', 'Act IV · The Error', 'Act V · The Gate That Opens Inward']; return `<div class="qcard box story">${STORY.filter(q => nq().done[q.id]).map(q => `${q.ch % 10 === 1 ? `<h5>${ACTS[Math.ceil(q.ch / 10)]}</h5>` : ''}<details><summary>${assignmentLabel(q)} · ${q.title}</summary><p>${q.beat}</p></details>`).join('') || (P.stats.lostForest?.campaign?'<small>Find Ilsa at the city register in Aozora.</small>':'<small>Ten thousand heroes. One hundred floors. An exit that went grey. You woke late.</small>')}${now ? `<small class="next">★ Next: ${assignmentLabel(now)}, “${now.title}”. ${nq().on[now.id] ? now.goal + '.' : 'Speak to ' + giver + (FLOOR === gf ? '.' : ' on Floor ' + gf + '.')}</small>` : `<small class="next">★ The Long Dive is complete. ${P.stats.ending === 'stay' ? 'You held the door.' : 'You stepped through.'} You can keep playing every floor.</small>`}</div>`; })()}
+      <div class="sec" data-pane="quests">Story · ${P.stats.lostForest?.campaign?'Eclipse':'The Long Dive'} <em>${exploringEclipse()?ageLabel(P.stats.lostForest):onForestPath()?(inWard(P.stats.lostForest)?'Arlen years':'Lost Forest'):storyDone()+' / '+STORY.length+' chapters'}</em></div>${exploringEclipse()?J_PAGES.story():onForestPath()?forestJournal()+roadsidePages():(() => { const now = storyNow(), gf = now && +Object.keys(NPC_DEFS).find(f => NPC_DEFS[f].some(d => d.id === now.from)), giver = now && NPC_DEFS[gf].find(d => d.id === now.from).name, ACTS = ['', 'Act I · Waking in Aozora', 'Act II · Ashfall', 'Act III · The Quiet Floors', 'Act IV · The Error', 'Act V · The Gate That Opens Inward']; return `<div class="qcard box story">${STORY.filter(q => nq().done[q.id]).map(q => `${q.ch % 10 === 1 ? `<h5>${ACTS[Math.ceil(q.ch / 10)]}</h5>` : ''}<details><summary>${assignmentLabel(q)} · ${q.title}</summary><p>${q.beat}</p></details>`).join('') || (P.stats.lostForest?.campaign?'<small>Find Ilsa at the city register in Aozora.</small>':'<small>Ten thousand heroes. One hundred floors. An exit that went grey. You woke late.</small>')}${now ? `<small class="next">★ Next: ${assignmentLabel(now)}, “${now.title}”. ${nq().on[now.id] ? now.goal + '.' : 'Speak to ' + giver + (FLOOR === gf ? '.' : ' on Floor ' + gf + '.')}</small>` : `<small class="next">★ The Long Dive is complete. ${P.stats.ending === 'stay' ? 'You held the door.' : 'You stepped through.'} You can keep playing every floor.</small>`}</div>`; })()}
       <div class="sec" data-pane="record">${inTale()?'Local reputation':'Agency standing'} <em>${REP[repRank()][0]}${repRank() ? ' · shops −' + repRank() * 5 + '%' : ''}</em></div>${(() => { const i = repRank(), r = P.stats.rep || 0, top = i === REP.length - 1, a = REP[i][1], b = top ? a : REP[i + 1][1]; return `<div class="qcard box"><div class="qbar"><i style="width:${top ? '100%' : pct(r - a, b - a)}"></i></div><small>${top ? (inTale()?'The traders know your name.':'The agency counts you as its champion.') : `${r} / ${b} to ${REP[i + 1][0]}. Quests, jobs, trials and gate breaks raise it.`}</small></div>`; })()}
       ${(P.stats.mounts || []).includes('elk') ? `<div class="sec" data-pane="hero">Mount <em>R on a keyboard · 65% faster · a hit throws you off</em></div><div class="titles"><button class="chip ${P.riding ? 'on' : ''}" data-ride>${P.riding ? 'Dismount' : '🦌 Ride the frost elk'}</button><button class="chip" data-run>🏁 Elk run${P.stats.runBest ? ' · best ' + P.stats.runBest + 's' : ''}</button></div>` : ''}
       <div class="sec" data-pane="hero">Homeward charm <em>4 minute rest between uses</em></div><div class="titles"><button class="chip" data-home ${charmCd > 0 || boss || trial ? 'disabled' : ''}>${charmCd > 0 ? `Cold · ${Math.ceil(charmCd)}s` : homeBed() ? '⌂ Return to your bed' : inForestChapter() || (exploringEclipse() && FLOOR===1) ? '⌂ Return to shelter' : inTale() ? '⌂ Return to the landing' : '⌂ Return to the agency'}</button></div>
@@ -5815,7 +5841,7 @@ const MENU = {
       <div class="sec" data-pane="controls">Controls <em>touch · mouse · controller</em></div>
       ${ch('steering', 'Steering response', 'Fine control or quicker turns', [[75,'Soft'],[100,'Normal'],[130,'Quick']])}
       ${tg('guidance', SET.guidance, 'Quest arrows', 'Guide me when no GPS destination is pinned')}
-      ${tg('chatter', SET.chatter, 'City conversations', 'Extra chatter and more frequent texts')}
+      ${tg('chatter',SET.chatter,inTale()?'Trail greetings':'City conversations',inTale()?'Travelers speak when you stop beside them. Tap nearby companions to talk.':'Extra chatter and more frequent texts')}
       ${ch('sens', 'Camera speed', 'How fast a drag, the mouse or the right stick turns the view', [[60, 'Slow'], [100, 'Normal'], [140, 'Fast'], [190, 'Max']])}
       ${tg('invY', SET.invY, 'Invert look up and down', 'Drag up to look down')}
       ${r3 ? tg('autocam', SET.autocam, 'Camera follows you', 'The view eases round behind you as you run, and waits while you look around yourself. Double-tap the look side (or V) to snap it behind you') : ''}
@@ -5839,10 +5865,11 @@ const MENU = {
 ${inTale()?`<tr><td>Journal and pack</td><td>Pause under the minimap · P</td></tr><tr><td>Map</td><td>Tap the minimap · M</td></tr>`:`        <tr><td>Red tonic</td><td>quick slot · H · RT</td></tr><tr><td>Ride</td><td>Phone → Garage · R · L3</td></tr><tr><td>Wave / social</td><td>tap a player · T · R3</td></tr>
         <tr><td>Phone</td><td>button under the minimap · P</td></tr><tr><td>Elemental Sight</td><td>press and hold the minimap · hold V</td></tr><tr><td>Build mode</td><td>Phone → Build · F</td></tr><tr><td>Chat</td><td>Phone → Chat · Enter</td></tr><tr><td>Backpack · Map</td><td>Phone · minimap · B · M · Start · Back</td></tr>`}</table>
       <div class="sec">Key bindings <em>tap one, then press a key</em></div>
-      <div class="binds">${BINDS.map(([k, n, d]) => { const c = (SET.binds || {})[k] || d; return `<button class="bind ${bindWait === k ? 'wait' : ''} ${c !== d ? 'custom' : ''}" data-bind="${k}"><span>${n}</span><kbd>${bindWait === k ? 'press a key…' : keyName(c)}</kbd></button>`; }).join('')}</div>${Object.keys(SET.binds || {}).length ? '<div class="titles" style="margin-top:6px"><button class="chip" data-bindreset>Reset keys</button></div>' : ''}
+      <div class="binds">${BINDS.map(([k, n, d]) => { const c = (SET.binds || {})[k] || d; return `<button class="bind ${bindWait === k ? 'wait' : ''} ${c !== d ? 'custom' : ''}" data-bind="${k}"><span>${inTale()&&k==='phone'?'Pause menu':n}</span><kbd>${bindWait === k ? 'press a key…' : keyName(c)}</kbd></button>`; }).join('')}</div>${Object.keys(SET.binds || {}).length ? '<div class="titles" style="margin-top:6px"><button class="chip" data-bindreset>Reset keys</button></div>' : ''}
       <div class="sec">Field guide</div>
       <div class="guide">
         ${inTale()?`<details><summary>The walk home</summary><p>The Story page remembers your next landmark. Between scenes you can walk away, take an errand and earn experience. Return to the marked place and choose Resume story.</p></details>
+        <details><summary>Life along the road</summary><p>Open Tasks and mark a resident’s trail. Keep a promise and someone farther down the road will leave extra supplies for you. Check Stores I know to see what’s ready. You can collect once a day at each door.</p><p>Stop beside a traveler to hear news. Ask the people at the shrine about Elias. Their memories and your notes from the eight shore landmarks stay in Story.</p></details>
         <details><summary>Field recipes and camp</summary><p>While exploring, open Craft from the pause menu. Tap an ingredient to see where it comes from. Pin a recipe to keep its missing materials in Tasks. Packed shelters stay in Backpack → Kit until you place them.</p></details>
         <details><summary>Skills and supplies</summary><p>Making supplies earns crafting practice and character XP. Spend level points in Character and equip learned sword arts in Skills. A bandage from your kit restores up to 40 HP.</p></details>`:`        <details><summary>🔥 Staying alive</summary><p>Empty Food or Warmth drains HP after an 8-second warning outdoors. Safe zones and shelter protect you from this damage. Eat with the food button. Stand near a fire to warm up, and feed it wood before night. The cold bites twice as hard in a blizzard. If defeated, you wake at your bed or the shrine and can walk back to your grave for what you dropped.</p></details>
         <details><summary>⚒ Building</summary><p>Open Build on your phone (F) and pick a group with the tabs (R cycles them). Tap a tile to place a piece, or press X to remove one. Q picks up the piece you point at. Walls, doors, floors, paths, furniture, chests and garden plots all save with your base. Paths make you walk faster, plots grow food in the rain, and a bed sets where you wake.</p></details>
@@ -5852,7 +5879,7 @@ ${inTale()?`<tr><td>Journal and pack</td><td>Pause under the minimap · P</td></
         <details><summary>⚔ Fighting well</summary><p>Swings chain into a three-hit combo. Dash through attacks: you can't be hit mid-dash. Bosses flash before a big attack. Skills unlock as you level, and a path (Guardian, Reaver or Mender) opens at level 3. Fog makes creatures notice you later.</p></details>`}
 
       </div>
-      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">${VERSION_LINE}. Character models: CC0 VRoid samples by pixiv. City buildings, street lights and cars: CC0 City Kits and Car Kit by Kenney. Trees, plants, rocks, houses and town props: CC0 MegaKits by Quaternius. Recorded sounds: CC0 packs by Kenney and others via OpenGameArt. Surface textures: CC0 photos from Poly Haven, repainted. Online play is simulated for now: the other players are bots, and every open tab shares the world.</p>
+      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">${VERSION_LINE}. Character models: CC0 VRoid samples by pixiv. City buildings, street lights and cars: CC0 City Kits and Car Kit by Kenney. Trees, plants, rocks, houses and town props: CC0 MegaKits by Quaternius. Recorded sounds: CC0 packs by Kenney and others via OpenGameArt. Surface textures: CC0 photos from Poly Haven, repainted. ${inTale()?'':'Online play is simulated for now: the other players are bots, and every open tab shares the world.'}</p>
     </div></div>`;
   },
 };
@@ -6528,7 +6555,8 @@ function trackRequest(id) {
   const next = P.stats.trackedQuest === id ? null : id;
   P.stats.trackedQuest = next;
   qtT = 0; questHtml = null; renderQuest(); sfx('ui');
-  toast(!next ? (exploringEclipse()?'Request unpinned.':'Back to main objectives.') : markOf() ? 'Tracking request. Your GPS pin takes priority.' : 'Tracking request.');
+  if(exploringEclipse())toast(!next?'Promise unpinned.':markOf()?'Promise pinned. Your map mark still leads the way.':'Following this promise.');
+  else toast(!next?'Back to main objectives.':markOf()?'Tracking request. Your GPS pin takes priority.':'Tracking request.');
   save();
 }
 function questTarget() {
@@ -6611,21 +6639,22 @@ const RG = 32, REGION_WORDS = {
   4: [['Glass', 'Prism', 'Bright', 'Mirror', 'Shard', 'Clear', 'Facet', 'Sun'], ['reach', 'field', 'span', 'steps', 'garden', 'plain', 'spire', 'rise']],
   5: [['Last', 'Quiet', 'Iron', 'Gray', 'Rook', 'Margin', 'Lattice', 'Author'], ['stair', 'court', 'walk', 'deep', 'ward', 'gate', 'hall', 'edge']] };
 function regions() {
-  if (world._reg) return world._reg;
+  const cache=inTale()?'_forestRegions':'_reg';
+  if(world[cache])return world[cache];
   const out = [], M = Math.ceil(N / RG), W = REGION_WORDS[FLOOR] || REGION_WORDS[1], used = new Set();
   for (let cy = 0; cy < M; cy++) for (let cx = 0; cx < M; cx++) {
     let land = 0; for (let j = cy * RG; j < Math.min(N,(cy + 1) * RG); j++) for (let i = cx * RG; i < Math.min(N,(cx + 1) * RG); i++) if (!solidTile(world.tiles[j * N + i])) land++;
     if (land < RG * RG * 0.12) continue;
     let h = (world.seed * 31 + cx * 7 + cy * 13 + FLOOR * 101) >>> 0, name;
     const C = FLOOR === 1 && world.town && world.town.city; // the city's squares are its districts
-    if (C && Math.abs((cx + 0.5) * RG - C.si) < C.EXT + 8 && Math.abs((cy + 0.5) * RG - C.sj) < C.EXT + 8) { const D = ['Downtown', 'Neon Row', 'Sakura Park', 'Midtown', 'Tower Hill', 'Station Square', 'Old Market', 'Harbor Gate', 'Riverside']; name = Math.floor(C.si / RG) === cx && Math.floor(C.sj / RG) === cy ? 'Downtown' : D.find(d => d !== 'Downtown' && !used.has(d)) || 'Uptown'; used.add(name); out.push({ k: cx + cy * M, cx, cy, name, city: true }); continue; }
+    if (C && Math.abs((cx + 0.5) * RG - C.si) < C.EXT + 8 && Math.abs((cy + 0.5) * RG - C.sj) < C.EXT + 8) { const D = inTale()?['Bell Court','Lanterngate','Blossom Close','Coopers’ Row','Watch Hill','The Horse Fair','Old Market','Harbor Gate','Riverside']:['Downtown', 'Neon Row', 'Sakura Park', 'Midtown', 'Tower Hill', 'Station Square', 'Old Market', 'Harbor Gate', 'Riverside']; name = Math.floor(C.si / RG) === cx && Math.floor(C.sj / RG) === cy ? D[0] : D.find(d => d !== D[0] && !used.has(d)) || (inTale()?'High Ward':'Uptown'); used.add(name); out.push({ k: cx + cy * M, cx, cy, name, city: true }); continue; }
     const cape = world.coast.find(q => Math.floor(q.i/RG)===cx && Math.floor(q.j/RG)===cy);
     if (cape) { out.push({k:cx+cy*M,cx,cy,name:cape.name}); continue; }
     const HM = FLOOR === 1 && world.town && (world.town.hamlets || []).find(q => Math.floor(q.i / RG) === cx && Math.floor(q.j / RG) === cy && !used.has(q.name)); if (HM) { used.add(HM.name); out.push({ k: cx + cy * M, cx, cy, name: HM.name, town: true }); continue; } // a square with a town in it takes the town's name
     let tries = 0; do { h = (h * 1103515245 + 12345) >>> 0; name = W[0][(h >>> 8) % 8] + W[1][(h >>> 16) % 8]; if (++tries > 24) name = ['North ', 'East ', 'South ', 'West ', 'Far ', 'Upper ', 'Lower ', 'Old '][(h >>> 24) % 8] + name; } while (used.has(name) && tries < 400); used.add(name); // a bigger island has more squares than word pairs: the later ones take a compass word
     out.push({ k: cx + cy * M, cx, cy, name: name[0] + name.slice(1) });
   }
-  return (world._reg = out);
+  return (world[cache] = out);
 }
 const discList = () => { P.stats.coastAtlas=true; return ((P.stats.disc ||= {})[FLOOR] ||= []); };
 let regT = 0, regAt = -1;
@@ -6639,7 +6668,7 @@ function checkRegion(dt) {
       stops[FLOOR] = (stops[FLOOR] || 0) | (1<<site.id);
       const total = stops[FLOOR].toString(2).split('1').length-1;
       gainXP(total===8 ? 200 : 25);
-      sfx('attune'); banner('COAST LOG · '+total+'/8',site.name.toUpperCase(),site.note,'level',4100);
+      sfx('attune'); banner((inTale()?'SHORE JOURNAL':'COAST LOG')+' · '+total+'/8',site.name.toUpperCase(),inTale()?coastLetters[site.id]:site.note,'level',inTale()?6200:4100);
       save();
     }
   }
@@ -6726,7 +6755,7 @@ function draw() {
   if (started && !photoOn && !cine && !P.dead && !boss && !duel && !busyUi() && !bannerOn && (!P.car || P.car.hornTime>0) && !(P.sayT > 0))
     drawThoughts({ P, T, ux, DPR, npcs, walkers: r3?.walkers?.(), seen3, inView, toS, hudZone, time, clock, wanted: WANTED.stars });
   if (started) for (const n of npcs) if (inView(n.x, n.y) && seen3(n)) { const [x, y, d] = toS(n.x, n.y, 22); label(x, y, n.name, '#92f9e7', 10 * ls(d)); }
-  if (started) for (const b of bots) if (inView(b.x, b.y) && seen3(b)) { const [x, y, d] = toS(b.x, b.y, 22); label(x, y, (b.party ? '★ ' : '') + b.name, b.party ? '#92f9e7' : '#cfe0f2', 10 * ls(d)); if (duel && duel.bot === b) { const w = 30 * DPR, h = 3 * DPR, by = y + 4 * DPR; ux.fillStyle = '#0a1220'; ux.fillRect(x - w / 2 - DPR, by - DPR, w + 2 * DPR, h + 2 * DPR); ux.fillStyle = '#48f5d6'; ux.fillRect(x - w / 2, by, w * Math.max(0, duel.hp / duel.max), h); } if (b.sayT > 0) bubble(x, y - 13 * DPR, b.say); }
+  if (started) for (const b of bots) if (inView(b.x, b.y) && seen3(b)) { const [x, y, d] = toS(b.x, b.y, 22); label(x, y, inTale()?(roadCompany[b.name]?.[0]||'Traveler'):(b.party ? '★ ' : '') + b.name, b.party ? '#92f9e7' : '#cfe0f2', 10 * ls(d)); if (duel && duel.bot === b) { const w = 30 * DPR, h = 3 * DPR, by = y + 4 * DPR; ux.fillStyle = '#0a1220'; ux.fillRect(x - w / 2 - DPR, by - DPR, w + 2 * DPR, h + 2 * DPR); ux.fillStyle = '#48f5d6'; ux.fillRect(x - w / 2, by, w * Math.max(0, duel.hp / duel.max), h); } if (b.sayT > 0) bubble(x, y - 13 * DPR, b.say); }
   for (const [, p] of net.peers) { if (r3 && !inView(p.rx, p.ry)) continue; const [x, y, d] = toS(p.rx, p.ry, 22); label(x, y, (peerParty.has(p.id) ? '★ ' : '● ') + (p.name || 'Wanderer') + (p.title && !(r3 && d > 9) ? ' · ' + String(p.title).slice(0, 24) : '') + (p.lvl ? ' · ' + p.lvl : ''), '#3ddc84', 10 * ls(d)); if (p.sayT > 0) bubble(x, y - 13 * DPR, p.say); }
   if (!P.dead) { const [x, y] = toS(P.x, P.y, 22); if (!r3) label(x, y, (P.name || 'You') + (P.stats.title ? ' · ' + P.stats.title : ''), '#92f9e7', 10); // in 3D you are the one in the middle: no name tag needed
     if (P.sayT > 0) bubble(x, y - 13 * DPR, P.say);
@@ -6862,10 +6891,17 @@ const jesc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;'
 function meetButton(id) {
   return npcs.some(n=>n.id===id) ? `<button class="meet" data-meet="${id}">${exploringEclipse()?'Mark trail':'GPS'}</button>` : '';
 }
+function shorePages(){
+  const seen=P.stats.coastStops?.[1];
+  if(!seen||FLOOR!==1)return '';
+  const pages=world.coast.filter(q=>seen&(1<<q.id));
+  return `<details class="jentry"><summary>My walks along the shore · ${pages.length} / ${world.coast.length}</summary>`+
+    pages.map(q=>`<h3>${jesc(q.name)}</h3><p>${jesc(coastLetters[q.id]||q.note)}</p>`).join('')+'</details>';
+}
 function roadsidePages(){
   const heard=roadOrders.filter(q=>P.stats.roadVoices?.[q.from]);
-  if(!heard.length)return '';
-  return `<h4 class="jsec">Elias, as they remember him · ${heard.length} / ${roadOrders.length}</h4>`+heard.map(({from})=>{
+  if(!heard.length)return shorePages();
+  return shorePages()+`<h4 class="jsec">Elias, as they remember him · ${heard.length} / ${roadOrders.length}</h4>`+heard.map(({from})=>{
     const [title,line]=roadMemory(from);
     return `<article class="jentry"><small>${jesc(cast.get(from).name)}</small><h3>${jesc(title)}</h3><p>“${jesc(line)}”</p></article>`;
   }).join('');
@@ -6931,13 +6967,20 @@ const J_PAGES = {
       if(FLOOR===1){
         const visited=world.sites.filter(o=>P.stats.roadVisits?.[o.id]!=null).length;
         if(world.sites.length)h+=`<article class="jentry"><h3>Wayside stores · ${visited} / ${world.sites.length}</h3><p>Look for supplies by the doors along the coast. Each new stop earns 15 XP. The baskets fill again each day.</p></article>`;
+        if(visited)h+='<details class="jentry"><summary>Stores I know</summary>'+world.sites.map(o=>{
+          if(P.stats.roadVisits?.[o.id]==null)return '';
+          const [title,item,count]=roadStops[o.id], favor=favorAt(o.id,P.stats.nq?.done);
+          return `<article><h3>${title}</h3><p>${count+(favor?1:0)} ${jesc(ITEM_NAMES[item])} · ${P.stats.roadVisits[o.id]===clock.day?'Collected today':'Ready now'}</p>
+            ${favor?'<p>'+jesc(favor.news)+'</p>':''}<button class="meet" data-store-road="${o.id}">Mark trail</button></article>`;
+        }).join('')+'</details>';
         h+='<h4 class="jsec">Along the cottage road</h4>';
         for(const q of roadOrders){
           const id=q.from, resident=roadTraders[id], done=nq().done[q.id];
+          const news=done&&roadFavors.find(f=>f?.from===id)?.news;
           const reward=q.gift.map(([k,v])=>v+' '+ITEM_NAMES[k]).join(' · ');
           h+=`<article class="jentry"><small>${jesc(resident.role)}</small><h3>${jesc(cast.get(id).name)}</h3>
             <p>${done?'✓ '+jesc(q.title):jesc(q.goal)+'<br>In return · '+q.xp+' XP · '+jesc(reward)}</p>
-            ${P.stats.roadVoices?.[id]?'':'<p>Ask about Elias</p>'}${meetButton(id)}</article>`;
+            ${news?'<p>'+jesc(news)+'</p>':''}${P.stats.roadVoices?.[id]?'':'<p>Ask about Elias</p>'}${meetButton(id)}</article>`;
         }
       }
       return h;
@@ -7077,6 +7120,12 @@ $('#journal').addEventListener('click', e => { const t = e.target;
   }
   const tk = t.closest('[data-jtrack]'); if (tk) { trackRequest(tk.dataset.jtrack); renderJournal(); return; }
   if(t.closest('[data-story-road]')){markStoryRoad();return;}
+  const store=t.closest('[data-store-road]');
+  if(store&&exploringEclipse()&&FLOOR===1){
+    const o=world.sites.find(s=>s.id===Number(store.dataset.storeRoad));
+    if(o&&P.stats.roadVisits?.[o.id]!=null)fieldRoute(o.door,roadStops[o.id][0],'storeRoad');
+    return;
+  }
   const npc = t.closest('[data-meet]');
   if (npc) { const n = npcs.find(n=>n.id===npc.dataset.meet); if (n) fieldRoute(n,n.name,'meeting'); return; }
   if (t.closest('[data-board]')) { fieldRoute(world.objects.find(o=>o.type==='qboard' && !o.gone),'Job board','board'); return; }
@@ -8374,7 +8423,7 @@ function collectPins() {
   for(const o of world.sites){
     const stop=trail&&roadStops[o.id];
     if(stop){
-      const note=P.stats.roadVisits?.[o.id]===clock.day?'Back tomorrow':ITEM_NAMES[stop[1]];
+      const note=P.stats.roadVisits?.[o.id]===clock.day?'Back tomorrow':ITEM_NAMES[stop[1]]+(favorAt(o.id,P.stats.nq?.done)?' +1':'');
       out.push(['goal',...tt(o.door),stop[0]+' · '+note,2,o.tint]);
     }else if(!trail)out.push([o.shop==='smith'?'tune':'goal',...tt(o.door),o.name,2,o.tint]);
   }
@@ -8668,15 +8717,21 @@ function drawBigMap() {
   { const m = [2,5,10,20,50,100,200,500].find(v=>v*z/1.6>=48*D) || 500, px = m / 1.6 * z, X = 18 * D, Y = H - (Math.max(100, $('#mcard').offsetHeight+42)) * D; x.fillStyle = 'rgba(18,26,58,.6)'; x.fillRect(X - 6 * D, Y - 14 * D, px + 12 * D, 22 * D); x.fillStyle = '#fff'; x.fillRect(X, Y, px, 2 * D); x.fillRect(X, Y - 4 * D, 2 * D, 6 * D); x.fillRect(X + px - 2 * D, Y - 4 * D, 2 * D, 6 * D); x.font = `700 ${10 * D}px ui-rounded, system-ui, sans-serif`; x.fillText(m + ' m', X + 2 * D, Y - 7 * D); }
 }
 // the card along the bottom: what you tapped, how far, and what you can do with it
+function coastHint(label){
+  const q=world.coast.find(s=>s.name===label);
+  if(!q)return '';
+  if(!inTale())return ' · '+q.note;
+  return P.stats.coastStops?.[FLOOR]&(1<<q.id)?' · Recorded in your journal':' · Visit to write a journal entry';
+}
 function mapCard(pin) {
   mapAt = 0;
   const el = $('#mcard'), m = markOf();
   if (!pin && MAP.cat==='coast' && !m) {
-    el.innerHTML='<div class="mci hint">The Lantern Coast<small>Visit eight beacons to collect stamps. Tap one to plot a route.</small></div>';
+    el.innerHTML=inTale()?'<div class="mci hint">The forest shore<small>Visit the eight landmarks to fill your journal.</small></div>':'<div class="mci hint">The Lantern Coast<small>Visit eight beacons to collect stamps. Tap one to plot a route.</small></div>';
     el.hidden=false; return;
   }
   if (pin && pin[0] === 'wp') { const d = Math.hypot(pin[1] - P.x / T, pin[2] - P.y / T), on = WP.attuned(pin[6]); el.innerHTML = `<div class="mci">${on ? esc(pin[3]) : 'Waypoint'}<small>${on ? 'Waypoint · ' + mapMetres(d) + ' m' : 'Walk up to it to attune · ' + mapMetres(d) + ' m'}</small></div>${on ? `<button class="mcb warp" data-warp="${pin[6]}">Teleport</button>` : `<button class="mcb" data-mark="${pin[1].toFixed(2)},${pin[2].toFixed(2)}">Track</button>`}`; el.hidden = false; return; }
-  if (pin && pin[0] !== 'mark') { const d = Math.hypot(pin[1] - P.x / T, pin[2] - P.y / T); el.innerHTML = `<div class="mci">${esc(pin[3] || 'Here')}<small>${mapMetres(d)} m from you${world.coast.some(q=>q.name===pin[3])?' · '+world.coast.find(q=>q.name===pin[3]).note:''}</small></div><button class="mcb" data-mark="${pin[1].toFixed(2)},${pin[2].toFixed(2)}">Track</button>`; el.hidden = false; return; }
+  if (pin && pin[0] !== 'mark') { const d = Math.hypot(pin[1] - P.x / T, pin[2] - P.y / T); el.innerHTML = `<div class="mci">${esc(pin[3] || 'Here')}<small>${mapMetres(d)} m from you${coastHint(pin[3])}</small></div><button class="mcb" data-mark="${pin[1].toFixed(2)},${pin[2].toFixed(2)}">Track</button>`; el.hidden = false; return; }
   if (m) { const len = MAP.route ? routeLen(MAP.route) : Math.hypot(m.x - P.x / T, m.y - P.y / T);
     const secs = etaSeconds(mobility(),len);
     const eta = secs < 60 ? secs + ' sec' : Math.ceil(secs/60) + ' min';
@@ -10176,9 +10231,9 @@ const G3 = {
     toast(lines[level-1]);save();
   },
   trailStepClear(x,z){return !blocked(x*T,z*T,T*.23);},
-  greetTraveler(name,line){
+  greetTraveler(name,line,turn=0){
     if(paused||talkNpc||cine||!SET.chatter||$('#toast').classList.contains('on'))return false;
-    toast(name+' — “'+line+'”',4200);
+    toast(name+' — “'+roadGreeting(name,P.stats,clock,line,turn)+'”',4200);
     return true;
   },
   get visitPanel(){

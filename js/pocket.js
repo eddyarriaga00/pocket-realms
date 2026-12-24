@@ -185,7 +185,7 @@ account.innerHTML=`
   </form>
   <div class="googleIdentity" hidden></div><div class="providers"><button class="main"></button><button class="github"></button><button class="logout"></button></div>
   <p>Your profile follows your account. Characters and saves stay on this device.</p>
-  <p>Public Chat uses a separate nickname.</p>`;
+  <p>Use Journeys → Backup &amp; restore to take your saves with you.</p>`;
 document.body.append(account);
 const profile=account.querySelector('.travelerProfile');
 const portraitChoice=profile.elements.portrait;

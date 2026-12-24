@@ -21,7 +21,7 @@ const { webkit } = require('playwright');
         body: (await a.text())
           .replace(
             'window.__game = {',
-            'window.road={npcs,openTalk,closeTalk,collectPins,J_PAGES,nq,markStoryRoad,markOf,roadOrders,pack,roadStops,roadStopNear,use,useAction,sites:()=>world.sites,openJournal,closeJournal};window.__game = {',
+            'window.road={MENU,clock,bots,regions,openSocial,roadGreeting,coastHint,coast:()=>world.coast,npcs,openTalk,closeTalk,collectPins,J_PAGES,nq,markStoryRoad,markOf,roadOrders,pack,roadStops,roadStopNear,use,useAction,sites:()=>world.sites,openJournal,closeJournal};window.__game = {',
           )
           .replace(
             'child={beat:0}',
@@ -111,6 +111,50 @@ const { webkit } = require('playwright');
         g.closeTalk();
         if (!g.nq().done[q.id]) throw Error(q.id);
       }
+      if (
+        g.regions().some((q) => /Downtown|Neon Row|Station Square/.test(q.name))
+      )
+        throw Error('old district');
+      const porter = g.roadGreeting(
+        'Kiln porter',
+        P.stats,
+        g.clock,
+        'fallback',
+        0,
+      );
+      if (!porter.includes('splints')) throw Error('missing follow-up');
+      const friend = g.bots[1];
+      P.x = friend.x;
+      P.y = friend.y;
+      g.openSocial(friend);
+      if (document.querySelector('#pmenu.open') || !friend.roadTurn)
+        throw Error('party panel');
+      const cape = g.coast()[7];
+      P.stats.coastStops = { 1: 128 };
+      if (
+        !g.coastHint(cape.name).includes('Recorded') ||
+        !g.J_PAGES.story().includes('bottom one is Elias')
+      )
+        throw Error('missing shore note');
+      g.clock.day++;
+      let gifts = 0;
+      for (const o of g.sites()) {
+        P.x = o.door.x;
+        P.y = o.door.y;
+        const [, key, n] = g.roadStops[o.id],
+          before = P.inv[key] || 0;
+        g.use(g.useAction());
+        const bonus = P.inv[key] - before - n;
+        if (bonus !== ([0, 2, 4, 5, 6, 7].includes(o.id) ? 1 : 0))
+          throw Error('wrong favor ' + o.id);
+        gifts += bonus;
+      }
+      if (gifts !== 6 || !g.J_PAGES.tasks().includes('Collected today'))
+        throw Error('missing favors');
+      const settings = g.MENU.system();
+      if (!settings.includes('Trail greetings') || settings.includes('City conversations'))
+        throw Error('outdated settings');
+      if (!g.MENU.status().includes('Promises kept')) throw Error('missing record');
       g.openJournal('story');
       document.querySelector('#jBody [data-story-road]').click();
       return [
@@ -122,7 +166,8 @@ const { webkit } = require('playwright');
     });
     assert.deepEqual(result, [true, false, 'storyRoad', true]);
     await p.evaluate(() => {
-      const P = __game.P, f = P.stats.lostForest;
+      const P = __game.P,
+        f = P.stats.lostForest;
       P.x = f.storyPlace.x;
       P.y = f.storyPlace.y;
       if (!road.useAction().resumeChapter) throw Error('no return prompt');
