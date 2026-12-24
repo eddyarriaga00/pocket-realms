@@ -5035,8 +5035,10 @@ export async function createR3D(G) {
         const H=size.y*(o.k||1)+.5,[i0,j0,width,depth]=o.rect;
         for(let j=j0;j<j0+depth;j++)for(let i=i0;i<i0+width;i++) if (i >= 0 && j >= 0 && i < N && j < N) bH[j * N + i] = Math.max(bH[j * N + i], H); } }
     }
-    // Gameplay only. Authored shots and room cameras handle their own framing.
-    const orbit=!show&&!ind&&!storyShot&&!G.cine&&!G.cut&&!api.dbgCam&&!G.studio&&!P.car?.air&&!G.burstCine;
+    // Walking, tracking and chase presets adjust pitch and distance but leave
+    // the player in control. Only authored framing may cut scenery away.
+    const framed=storyShot&&(storyShot.at||storyShot.yaw!=null||storyShot.orbit);
+    const orbit=!show&&!ind&&!framed&&!G.cine&&!G.cut&&!api.dbgCam&&!G.studio&&!P.car?.air&&!G.burstCine;
     const roomOrbit=ind&&G.room&&!show&&!storyShot&&!G.cine&&!G.cut&&!api.dbgCam&&!G.studio;
     if(orbit){
       const lens=camera.position;
