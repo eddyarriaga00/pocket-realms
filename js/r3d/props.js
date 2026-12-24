@@ -182,22 +182,70 @@ export function bushGeo(pal, berries) {
 }
 // a tuft of grass: blades that taper, bright at the tip. Normals point up so a tuft is lit like the ground it grows from
 export function tuftGeo() {
-  const indices=[], pos = [], col = [], nor = [], r = rnd(9);
-  for (let b = 0; b < 7; b++) {
-    const a = b * 0.9 + r() * 0.6, d = b ? 0.1 + r() * 0.08 : 0, h = 0.32 + r() * 0.3, w = 0.06, lean = 0.1 + r() * 0.16, cx = Math.cos(a) * d, cz = Math.sin(a) * d, px = Math.cos(a + 1.6), pz = Math.sin(a + 1.6), lx = Math.cos(a) * lean, lz = Math.sin(a) * lean;
-    const P0 = [cx - px * w, 0, cz - pz * w], P1 = [cx + px * w, 0, cz + pz * w], P2 = [cx + lx * 0.4 - px * w * 0.6, h * 0.55, cz + lz * 0.4 - pz * w * 0.6], P3 = [cx + lx * 0.4 + px * w * 0.6, h * 0.55, cz + lz * 0.4 + pz * w * 0.6], P4 = [cx + lx, h, cz + lz];
-    // Three triangles share the middle vertices and the base corner.
+  // A twisted ribbon with a shaded foot and a sun-facing edge. The two
+  // shoulders share the same vertices as the tip triangle (21 tris/tuft).
+  const pos=[],col=[],nor=[],idx=[],r=rnd(9);
+  for(let b=0;b<7;b++){
+    const angle=b*.9+r()*.6, dx=Math.cos(angle), dz=Math.sin(angle);
+    const radius=b ? .08+r()*.11 : 0, h=.32+r()*.31;
+    const w=.038+.026*r(), bow=.07+r()*.22, twist=(r()-.5)*.14;
     const first=pos.length/3;
-    for(const index of [0,1,2,1,3,2,2,3,4])indices.push(first+index);
-    for (const [v,k] of [[P0,.72],[P1,.72],[P2,1],[P3,1],[P4,1.46]]) { pos.push(...v); col.push(k, k, k); nor.push(0, 1, 0); }
+    function vertex(y,lean,side,shade,edge){
+      pos.push(dx*(radius+lean)-dz*side,y*h,dz*(radius+lean)+dx*side);
+      col.push(shade*(.84+y*.33),shade,shade*(1.02-y*.32));
+      const nx=dx*y*.44-dz*edge,nz=dz*y*.44+dx*edge;
+      const inv=1/Math.hypot(nx,1,nz);
+      nor.push(nx*inv,inv,nz*inv);
+    }
+    vertex(0,0,-w,.49,-.1);vertex(0,0,w,.55,.1);
+    vertex(.55,bow*.29,twist*.22-w*.64,.94,-.25);
+    vertex(.55,bow*.29,twist*.22+w*.64,1.1,.25);
+    vertex(1,bow,twist,1.46,0);
+    for(const i of [0,1,2,1,3,2,2,3,4])idx.push(first+i);
   }
-  const g = new T.BufferGeometry(); g.setIndex(indices); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); return g;
+  const g=new T.BufferGeometry();
+  g.setIndex(idx);
+  g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  g.setAttribute('color',new T.Float32BufferAttribute(col,3));
+  g.setAttribute('normal',new T.Float32BufferAttribute(nor,3));
+  return g;
 }
-export function flowerGeo() {
-  const pos = [], col = [], nor = [], push = (v, c) => { pos.push(...v); col.push(...c); nor.push(0, 1, 0); }, st = [0.45, 0.75, 0.45], pe = [1, 1, 1], ce = [1.0, 0.85, 0.3];
-  for (const [v] of [[[-0.012, 0, 0]], [[0.012, 0, 0]], [[0, 0.3, 0]]]) push(v, st);
-  for (let k = 0; k < 5; k++) { const a = k * 1.2566, b = a + 1.2566; push([0, 0.31, 0], ce); push([Math.cos(a) * 0.075, 0.3, Math.sin(a) * 0.075], pe); push([Math.cos(b) * 0.075, 0.3, Math.sin(b) * 0.075], pe); }
-  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); return g;
+
+export function flowerGeo(){
+  // Five separate cupped petals around an amber throat. Lean the stem so
+  // random instance yaw gives each flower a different silhouette.
+  const pos=[],col=[],nor=[],idx=[];
+  function vertex(x,y,z,c,nx=0,nz=0){
+    pos.push(x,y,z);col.push(...c);
+    const inv=1/Math.hypot(nx,1,nz);
+    nor.push(nx*inv,inv,nz*inv);
+  }
+  const stem=[.24,.58,.29],heart=[1.55,.87,.16],lip=[1.2,1.18,1.13];
+  vertex(-.011,0,0,stem);vertex(.011,0,0,stem);vertex(.035,.325,0,heart);
+  idx.push(0,1,2);
+  // Stagger the basal leaves, leaving the crown readable from overhead.
+  for(const side of [-1,1]){
+    const start=pos.length/3, y=side<0 ? .085 : .148;
+    vertex(.012,y,0,stem);
+    vertex(side*.061,y+.045,-.023,stem,0,-.5);
+    vertex(side*.062,y+.04,.024,stem,0,.5);
+    vertex(side*.12,y+.092,.009,[.62,1,.51],-side*.4,0);
+    idx.push(start,start+1,start+2,start+2,start+1,start+3);
+  }
+  for(let k=0;k<5;k++){
+    const a=k*Math.PI*.4,x=Math.cos(a),z=Math.sin(a),base=pos.length/3;
+    const y=.345+.015*x+.008*Math.sin(2*a);
+    for(const side of [-1,1])
+      vertex(.035+x*.055-z*.034*side,y,z*.055+x*.034*side,lip,-x*.31,-z*.31);
+    vertex(.035+x*.09,y+.006,z*.09,[1.38,1.32,1.35],-x*.15,-z*.15);
+    idx.push(2,base,base+1,base,base+2,base+1);
+  }
+  const g=new T.BufferGeometry();
+  g.setIndex(idx);
+  g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  g.setAttribute('color',new T.Float32BufferAttribute(col,3));
+  g.setAttribute('normal',new T.Float32BufferAttribute(nor,3));
+  return g;
 }
 
 /* ---------- mesh helpers for buildings and creatures ---------- */

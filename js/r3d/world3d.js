@@ -189,6 +189,7 @@ export async function createR3D(G) {
     m.customProgramCacheKey = () => 'nat' + tree;
     m.onBeforeCompile = s => { patchAnime(s, false, tree); surfPatch(s, 'attr'); s.uniforms.uT = UT; s.vertexShader = 'uniform float uT;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\n float sw = max(0.0, position.y - 0.9); transformed.x += sin(uT * 1.5 + instanceMatrix[3].x * 0.5 + instanceMatrix[3].z * 0.3) * 0.03 * sw; transformed.z += cos(uT * 1.1 + instanceMatrix[3].x * 0.3) * 0.02 * sw;\n#endif'); }; return m; };
   const MAT_N = natMat(false), MAT_TREE = natMat(true), DEPTH_N = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, map: leafTex, alphaTest: 0.5, side: T.DoubleSide }); // leaves cast leaf-shaped shadows
+  const canopyLight={value:0};
   const GRASSN = lean ? 6000 : 15000;
   const grassMat = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
   grassMat.onBeforeCompile = s => {
@@ -202,7 +203,15 @@ export async function createR3D(G) {
       vec2 localWind=(vec4(uDraft.x,0.,uDraft.y,0.)*instanceMatrix).xz;
       float ripple=sin(uT*2.1+ip.x*.64+ip.z*.38);
       transformed.xz+=localWind*(.13+.09*ripple)*k;
-      vec2 aw = ip.xz - uP.xz; float d = length(aw); transformed.xz += normalize(aw + 0.001) * max(0.0, 1.0 - d / 0.9) * 0.5 * k;
+      // The player is in world space. Rotate the push back into each
+      // plant's own axes, leaving its roots fixed and the center stable.
+      vec2 aw=ip.xz-uP.xz;
+      float d2=dot(aw,aw);
+      if(d2<.81){
+        vec2 localPush=(vec4(aw.x,0.,aw.y,0.)*instanceMatrix).xz;
+        transformed.xz+=localPush*inversesqrt(max(dot(localPush,localPush),.0004))*
+          (.46*k*(1.-smoothstep(.03,.81,d2)));
+      }
     #endif`);
     s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);'); };
   let grass = null, flowers = null, kitIn = false, vilIn = false, cityIn = false, cityG = null, cityW = null, roadMaterial = null;
@@ -361,9 +370,9 @@ export async function createR3D(G) {
     const tg = new T.BufferGeometry(); tg.setAttribute('position', new T.BufferAttribute(pos, 3)); tg.setAttribute('color', new T.BufferAttribute(col, 3)); tg.setAttribute('aW', new T.BufferAttribute(aW, 4)); tg.setIndex(new T.BufferAttribute(idx, 1)); tg.computeVertexNormals();
     yield .7;
     const rock = cols[STONE].clone().lerp(new T.Color(FL === 2 ? '#4a3c40' : '#b9b2ac'), FL === 2 ? 0.3 : 0.55), mkT = o => { const tmat = new T.MeshLambertMaterial({ vertexColors: true, ...o });
-    tmat.onBeforeCompile = s => { s.uniforms.uFrost=frost; s.uniforms.uTex = { value: paintTex() }; s.uniforms.uBlade = { value: bladeTex() }; s.uniforms.uRock = { value: rock }; s.uniforms.uRoad = { value: roadC[1] }; s.uniforms.uPlaza = { value: roadC[2] }; s.uniforms.uSand = { value: cols[SHORE] }; s.uniforms.uSea = { value: sea }; s.uniforms.uDB = DETAIL.B; s.uniforms.uWet = WET;
+    tmat.onBeforeCompile = s => { s.uniforms.uCanopy=canopyLight; s.uniforms.uFrost=frost; s.uniforms.uTex = { value: paintTex() }; s.uniforms.uBlade = { value: bladeTex() }; s.uniforms.uRock = { value: rock }; s.uniforms.uRoad = { value: roadC[1] }; s.uniforms.uPlaza = { value: roadC[2] }; s.uniforms.uSand = { value: cols[SHORE] }; s.uniforms.uSea = { value: sea }; s.uniforms.uDB = DETAIL.B; s.uniforms.uWet = WET;
       s.vertexShader = 'attribute vec4 aW; varying vec4 vW; varying vec3 vWp; varying vec3 vNw;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWp = position; vNw = normal; vW = aW;');
-      s.fragmentShader = `varying vec4 vW; varying vec3 vWp; varying vec3 vNw; uniform sampler2D uTex, uBlade, uDB; uniform vec3 uRock, uRoad, uPlaza, uSand, uSea; uniform float uWet, uFrost;
+      s.fragmentShader = `varying vec4 vW; varying vec3 vWp; varying vec3 vNw; uniform sampler2D uTex, uBlade, uDB; uniform vec3 uRock, uRoad, uPlaza, uSand, uSea; uniform float uWet, uFrost, uCanopy;
         float hsh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         vec2 cobble(vec2 p){ vec2 ip = floor(p), fp = fract(p); float m1 = 8.0, m2 = 8.0, id = 0.0; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 g = vec2(float(i), float(j)), o = vec2(hsh(ip + g), hsh(ip + g + 17.3)) * 0.6 + 0.2; float d = length(g + o - fp); if (d < m1) { m2 = m1; m1 = d; id = hsh(ip + g + 3.1); } else if (d < m2) m2 = d; } return vec2(m2 - m1, id); }
         \n` + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
@@ -379,6 +388,10 @@ export async function createR3D(G) {
         // patches of leaf mould. No additional fragment texture reads.
         gr *= mix(vec3(.78,.84,.87),vec3(1.07,1.06,1.01),smoothstep(.33,.6,t1+edge*.35));
         gr += vec3(.036,.024,.006)*smoothstep(.54,.69,t4+.28*(t2-.5))*smoothstep(.36,.66,bl);
+        // Broad shafts interrupted by smaller leaf shadows. Reuse terrain
+        // noise so the pattern stays anchored when the camera turns.
+        float leaves=smoothstep(.42,.65,t2+.36*(t1-.5)+.14*(t4-.5));
+        gr*=mix(vec3(1.),mix(vec3(.76,.85,.97),vec3(1.53,1.27,.94),leaves),uCanopy);
         // snow: blue hollows and a glitter of ice
         float sn = smoothstep(0.35, 0.65, vW.w + edge * 0.5);
         vec3 snc = diffuseColor.rgb * (0.86 + t1 * 0.14 + (t4 - 0.5) * 0.12 + sin((vWp.x * 0.8 - vWp.z) * 3.2 + t2 * 7.0) * 0.035) * mix(vec3(0.76, 0.84, 1.0), vec3(1.0), smoothstep(0.4, 0.62, t3 + (t2 - 0.5) * 0.6)) + step(0.985, hsh(floor(vWp.xz * 18.0))) * smoothstep(0.35, 0.1, length(fract(vWp.xz * 18.0) - 0.5)) * 0.3;
@@ -2379,7 +2392,7 @@ export async function createR3D(G) {
     }
   }
   const SILVER=new T.Color(0xffe4a1);
-  const YEL = new T.Color(0.72, 1, 0.42), lastGrass = new T.Vector3(1e9, 0, 0), FLOWER = ['#ffffff', '#ba65ff', '#ff3989', '#63eaff', '#ffb51b'];
+  const YEL = new T.Color(0.72, 1, 0.42), lastGrass = new T.Vector3(1e9, 0, 0), FLOWER = ['#fff0ca', '#ad88d7', '#ed7695', '#9cc9e6', '#f9b54f'];
   const grassRadius = 18, grassStep = 2.2;
   function fillGrass() {
     const P = foc(), pcx = P.x / TS, pcz = P.y / TS; if (Math.hypot(pcx - lastGrass.x, pcz - lastGrass.z) < grassStep && built === lastGrass.y) return; lastGrass.set(pcx, built, pcz);
@@ -2411,7 +2424,10 @@ export async function createR3D(G) {
       // range. Shorten the rest gradually before skipping their terrain work.
       const ridge=forestRoad&&!townRoad&&i>=445&&i<=471&&j>=198&&j<=221;
       const meadow=forestRoad&&!townRoad&&j>=237&&j<=261&&i>=423&&i<=452;
-      const patch=meadow?Math.sin(i*.53+j*.27)*.045:0;
+      // Vary growth in drifts instead of tinting every tuft independently.
+      const grove=forestRoad && !townRoad && t!==SNOW;
+      const drift=grove ? .5+.25*Math.sin(i*.74+j*.43)+.25*Math.sin(j*1.07-i*.32) : .5;
+      const patch=grove?(drift-.5)*(meadow ? .19 : .13):0;
       for (let k = 0; k < dens; k++) {
         const x = i + h2(i * 3.1 + k * 1.3, j * 7.7), z = j + h2(i * 5.3 + k * 2.9, j * 2.9 + k), d = Math.hypot(x - pcx, z - pcz);
         const range=mobileSurface&&k>=3&&k>=dens*.5 ? 13+(k%3) : RG;
@@ -2425,11 +2441,11 @@ export async function createR3D(G) {
         const hs = h2(x * 9.1, z * 5.7), y = hRaw(x, z); if (y < 0.02) continue;
         D.position.set(x, y - 0.02, z); D.rotation.set(0, hs * 6.283*(1-field*.92), 0);
         D.scale.setScalar((0.3 + hs * 0.3) * fade * (t === SNOW ? 0.6 : 1));
-        D.scale.y*=1+field*1.2;
+        D.scale.y*=(1+field*1.2)*(grove ? .82+.4*drift : 1);
         D.updateMatrix(); grass.setMatrixAt(n, D.matrix);
-        CC.copy(gc).multiplyScalar(0.98 + hs * 0.16); if (t !== SNOW) CC.lerp(YEL, 0.055 + hs * 0.1 + patch); if(field)CC.lerp(SILVER,field*(.48+hs*.43));
+        CC.copy(gc).multiplyScalar(0.98 + hs * 0.16); if (t !== SNOW) CC.lerp(YEL, Math.max(.01,.055 + hs * .1 + patch)); if(field)CC.lerp(SILVER,field*(.48+hs*.43));
         grass.setColorAt(n++, CC);
-        if (FL !== 2 && fn < 1400 && (b === 3 ? k < 3 && h2(i * 1.9 + k, j * 4.3) > 0.3 : b === 6 ? k === 0 && h2(i * 1.9, j * 4.3) > 0.55 : k === 0 && t === GRASS && h2(i * 1.9, j * 4.3) > 0.8)) { D.scale.setScalar((b === 3 ? 0.8 : 0.55) * (1 + hs * 0.6) * fade); D.position.x += 0.2; D.updateMatrix(); flowers.setMatrixAt(fn, D.matrix); flowers.setColorAt(fn++, CC.set(b === 6 ? (hs > 0.5 ? '#ff9ac8' : '#ffd0e4') : FLOWER[(hs * 97 | 0) % 5])); }
+        if (FL !== 2 && fn < 1400 && (b === 3 ? k < 3 && h2(i * 1.9 + k, j * 4.3) > 0.3 : b === 6 ? k === 0 && h2(i * 1.9, j * 4.3) > 0.55 : k === 0 && t === GRASS && h2(i * 1.9, j * 4.3) > 0.8)) { D.scale.setScalar((b === 3 ? 0.8 : 0.55) * (1 + hs * 0.6) * fade); D.position.x += 0.2; D.updateMatrix(); flowers.setMatrixAt(fn, D.matrix); flowers.setColorAt(fn++, CC.set(b === 6 ? (hs > 0.5 ? '#ff9ac8' : '#ffd0e4') : FLOWER[grove&&hs<.78?Math.min(4,Math.floor(drift*5)):(hs*97|0)%5])); }
       }
     }
     showPlants(grass, n);
@@ -5194,6 +5210,9 @@ export async function createR3D(G) {
       hemi.groundColor.lerp(colOf('#987060'),.14);
       sun.intensity*=1.09;
     }
+    const clearWood=FL===1&&chapter?.campaign&&!ind&&!G.storm&&!crossingNight&&!G.boss&&
+      !frameChild?.dawn&&!frameChild?.murk&&!cl.blizzard;
+    canopyLight.value=clearWood?daylight*(1-(cl.intensity||0))*(1-frost.value):0;
     if(woodland&&!crossingNight){
       // Dusk at the snare, moonrise at the bell, first light on the run back.
       const dawn=chapter.step===2,blue=chapter.step===1;
@@ -5204,6 +5223,17 @@ export async function createR3D(G) {
       hemi.intensity=blue?1.75:1.94;
       sun.color.set(dawn?0xffdeb1:blue?0xb9dfff:0xffc999);
       sun.intensity=(blue?1.65:2.29)*(1-.45*(cl.intensity||0));
+    }
+    if(clearWood && frameChild && !frameChild.asElias && chapter.step===0){
+      // Last light through the birches. Lift shaded faces with reflected
+      // peach light while the distant woods keep their cool violet haze.
+      const warmth=canopyLight.value;
+      sun.color.lerp(colOf('#ffd598'),.65*warmth);
+      sun.intensity*=1+.22*warmth;
+      hemi.color.lerp(colOf('#c7d7fd'),.48*warmth);
+      hemi.groundColor.lerp(colOf('#c48872'),.42*warmth);
+      hemi.intensity*=1+.12*warmth;
+      cHor.lerp(colOf('#ffb880'),.36*warmth);
     }
     if(G.storm){ /* a moon behind cloud: enough to read a shape by, no colour left in the grass */
       hemi.color.set(0x7d8cb4);hemi.groundColor.set(0x3b3650);hemi.intensity=1.02;sun.color.set(0xaebfe6);sun.intensity=.62;
@@ -5243,6 +5273,7 @@ export async function createR3D(G) {
     scene.fog.color.copy(cHor); scene.fog.near = cl.blizzard ? 5 : FL === 3 ? 18 : 30-21*frost.value; scene.fog.far = cl.blizzard ? 26 : FL === 3 ? 54 : 80;
     if(woodland&&!cl.blizzard){
       scene.fog.color.set(chapter.step===2?0xbb91b5:chapter.step===1?0x655d9c:0x936d9d);
+      if(frameChild&&chapter.step===0)scene.fog.color.lerp(colOf('#d19890'),canopyLight.value*.34);
       scene.fog.near=6.2;
       scene.fog.far=44;
     }
