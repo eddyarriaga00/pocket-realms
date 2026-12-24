@@ -9,6 +9,29 @@ import { canvas } from './art.js';
 const rockR = (x, y) => { const h = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return Math.round(16 * 0.56 * (0.55 + (h - Math.floor(h)) * 0.45)); };
 
 export const T = 16, N = 498;
+
+// Raw world coordinates in pixels. Unlike player interaction queries this
+// includes scenery masked by a chapter. The visitor can stop at the first hit.
+export function someInBox(world,x,y,rx,ry,visit){
+  const left=Math.max(0,Math.floor((x-rx)/T)), right=Math.min(N-1,Math.floor((x+rx)/T));
+  const top=Math.max(0,Math.floor((y-ry)/T)), bottom=Math.min(N-1,Math.floor((y+ry)/T));
+  for(let row=top;row<=bottom;row++){
+    const start=row*N;
+    for(let i=start+left;i<=start+right;i++){
+      const cell=world.grid[i];
+      for(let j=0;j<cell.length;j++){
+        const o=cell[j];
+        if(!o.gone && Math.abs(o.x-x)<=rx && Math.abs(o.y-y)<=ry && visit(o))return true;
+      }
+    }
+  }
+  return false;
+}
+const leafy=/tree|pine|oak|birch|willow|rock/;
+export function clearOfProps(world,x,y,rx,ry){
+  return !someInBox(world,x,y,rx,ry,o=>
+    Math.abs(o.x-x)<rx && Math.abs(o.y-y)<ry && (o.solid||leafy.test(o.type||'')));
+}
 export const DEEP = 0, WATER = 1, SHORE = 2, GRASS = 3, FOREST = 4, SNOW = 5, STONE = 6;
 export { TILE_NAMES, FLOORS } from './floors.js';
 export const TILE_COLORS = [
@@ -656,9 +679,22 @@ function* worldSteps(seed,floor){
     const drop = o => o.type === 'relay'
       ? o.id >= coast.length
       : LATER.has(o.type) || !!o.model || (inCity(o.x,o.y) && !WILD.has(o.type));
-    for(const o of objects)if(drop(o)){o.gone=true;o.solid=false;o.later=true;}
-    for(let n=objects.length-1;n>=0;n--)if(objects[n].later)objects.splice(n,1);
-    for(let k=0;k<grid.length;k++){const cell=grid[k];if(cell.length && cell.some(o=>o.later))grid[k]=cell.filter(o=>!o.later);}
+    // Compact in place so add() keeps the same array and save indices stay
+    // stable. Only buckets that actually lost an object need revisiting.
+    let kept=0;
+    const changed=new Set();
+    for(const o of objects){
+      if(!drop(o)){objects[kept++]=o;continue}
+      o.gone=true;o.solid=false;o.later=true;
+      changed.add(Math.floor(o.y/T)*N+Math.floor(o.x/T));
+    }
+    objects.length=kept;
+    for(const k of changed){
+      const cell=grid[k];
+      let count=0;
+      for(const o of cell)if(!o.later)cell[count++]=o;
+      cell.length=count;
+    }
     for(let j=Math.max(3,c.sj-reach);j<=Math.min(N-4,c.sj+reach);j++)for(let i=Math.max(3,c.si-reach);i<=Math.min(N-4,c.si+reach);i++){const k=j*N+i;road[k]=0;lot[k]=0;}
     for(let n=sites.length-1;n>=0;n--)if(sites[n].id>=coast.length)sites.splice(n,1);
     for(let n=buildings.length-1;n>=0;n--)if(buildings[n].later||buildings[n].gone)buildings.splice(n,1);

@@ -7,7 +7,7 @@ import {frontier,outposts,outlandHit,outlandClutter} from './eclipse/outlands.js
 import {groundPace,stanceGain,horseGait} from './locomotion.js';
 import {movingShot,springShot,railShot} from './eclipse/director.js';
 import {waitingMare} from './eclipse/settlement.js';
-import {fixedSteps, arriveAtGate} from './simulation.js';
+import {fixedSteps, arriveAtGate, keepLive, recordPosition} from './simulation.js';
 import { bindHold } from './hold-input.js';
 import { checkpoint, encodeFloor, decodeFloor, restoreProgress } from './checkpoint.js';
 import {hillPace,crag,climbStep,onApron,rockHit} from './eclipse/ridge.js';
@@ -56,7 +56,7 @@ import { travelMode, directMode, routeTolerance, etaSeconds, driveInput, advance
 import { canvas, sprite, flip, silhouette, pixelize, avatar, HAIR_STYLES, HAIR_COLS, COAT_COLS, EYE_COLS, SCARF_COLS, SLIME, SLIME_PAL, SHADE, HARE, HARE_PAL, WOLF, WOLF_PAL, drawHollow,
   EMBER, EMBER_PAL, BOAR, BOAR_PAL, drawStag, makeCharred, EMBER_LEAVES,
   makePine, makeOak, makeClouds, makeRock, makeBush, makeWall, makeBed, makeGrave, icon, ITEM_NAMES, pline, boltPath, drawBolt } from './art.js';
-import { T, N, DEEP, WATER, GRASS, FOREST, SNOW, SHORE, STONE, FLOORS, genWorld, openingWorld, renderMinimap, solidTile, BIOME_NAMES } from './world.js';
+import { clearOfProps, T, N, DEEP, WATER, GRASS, FOREST, SNOW, SHORE, STONE, FLOORS, genWorld, openingWorld, renderMinimap, solidTile, BIOME_NAMES } from './world.js';
 import { Net } from './net.js';
 import { initSocial } from './social.js';
 import { initWork } from './work.js';
@@ -6486,14 +6486,14 @@ function update(dt) {
     updateSurvival(dt);
   } else if (revive) updateRevive(dt);
   if ((P.dashT > 0 || (P.art && P.art.ph === 'act')) && (!ghosts.length || Math.hypot(ghosts[ghosts.length - 1].x - P.x, ghosts[ghosts.length - 1].y - P.y) > 5)) ghosts.push({ x: P.x, y: P.y, face: P.face, life: 0.28 });
-  for (const g of ghosts) g.life -= dt; ghosts = ghosts.filter(g => g.life > 0);
+  keepLive(ghosts,dt);
   if (chain.t > 0 && (chain.t -= dt) <= 0) chain.n = 0;
-  P.trail.unshift({ x: P.x, y: P.y }); if (P.trail.length > 10) P.trail.pop();
-  for (const b of bots) { b.trail.unshift({ x: b.x, y: b.y }); if (b.trail.length > 10) b.trail.pop(); }
+  recordPosition(P);
+  for (const b of bots) recordPosition(b);
   if (!P.dead && !P.jT) stepMark(P);
   for (const b of bots) stepMark(b);
   updateCritters(dt);
-  for (const s of impacts) s.life -= dt; impacts = impacts.filter(s => s.life > 0);
+  keepLive(impacts,dt);
 
   if (pdT > 0) { pdT -= dt; if (pdT <= 0) document.body.classList.remove('pdodge'); } if (pdCd > 0) pdCd -= dt; const fdt = foeDt(dt);
   updateClock(dt); updateFires(dt); spawnEnemies(dt); biomeTick(dt); cityGuard(); updateEnemies(fdt); updateBots(dt);
@@ -6511,7 +6511,7 @@ function update(dt) {
     for (const b of bots) if (o.life > 0 && Math.hypot(o.x - b.x, o.y - (b.y - 12)) < 6) { botHurt(b, o.dmg || 9); o.life = 0; burst(o.x, o.y, oc, 6, 30); }
     if (walls.length && wallAt(o.x, o.y + 6, 0)) { o.life = 0; burst(o.x, o.y, oc, 4, 20); }
   }
-  orbs = orbs.filter(o => o.life > 0);
+  keepLive(orbs);
   for (const t of teles) { t.t -= fdt; if (t.t <= 0 && !t.lane) { shake(0.6); sfx('slam'); burst(t.x, t.y, '#3f74a8', 18, 80, 0.6); burst(t.x, t.y, '#7be08f', 8, 50); if (Math.hypot(P.x - t.x, (P.y - t.y) * 1.6) < t.r) wildHit(22, t.x, t.y); for (const b of bots) if (Math.hypot(b.x - t.x, (b.y - t.y) * 1.6) < t.r) botHurt(b, 22); } }
   teles = teles.filter(t => t.t > 0);
   for (const w of waves) { // shockwave rings: dash through them (the dash has i-frames)
@@ -6520,22 +6520,22 @@ function update(dt) {
     if (!w.hitP && !P.dead && Math.abs(dP - w.r) < 5) { w.hitP = true; wildHit(14, w.x, w.y); }
     for (const b of bots) if (Math.abs(Math.hypot(b.x - w.x, (b.y - w.y) * 1.5) - w.r) < 4) botHurt(b, 12);
   }
-  waves = waves.filter(w => w.life > 0);
+  keepLive(waves);
   for (const f of flames) { if (!f.evt) f.life -= dt; if (!P.dead && !P.plate && Math.hypot(P.x - f.x, (P.y - f.y) * 1.5) < 7) wildHit(6, f.x, f.y, 'Burning ground'); if (Math.random() < 0.15) parts.push({ x: f.x + rand(-3, 3), y: f.y - 2, vx: rand(-3, 3), vy: -rand(12, 24), life: 0.5, max: 0.5, col: Math.random() < 0.5 ? '#ff6a2b' : '#ffb347', grav: 0, sz: 1 }); }
-  flames = flames.filter(f => f.life > 0);
+  keepLive(flames);
   for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += p.grav * dt; p.life -= dt; }
-  parts = parts.filter(p => p.life > 0);
-  for (const b of bolts) b.life -= dt; bolts = bolts.filter(b => b.life > 0);
-  for (const t of texts) { t.y -= dt * 18; t.life -= dt; t.pop = Math.max(0, t.pop - dt); } texts = texts.filter(t => t.life > 0);
-  for (const s of slashes) s.life -= dt; slashes = slashes.filter(s => s.life > 0);
-  for (const s of shards) { s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 70 * dt; s.vx *= 0.985; s.rot += s.vr * dt; s.life -= dt; } shards = shards.filter(s => s.life > 0);
-  for (const r of rings) r.life -= dt; rings = rings.filter(r => r.life > 0);
+  keepLive(parts);
+  keepLive(bolts,dt);
+  for (const t of texts) { t.y -= dt * 18; t.life -= dt; t.pop = Math.max(0, t.pop - dt); } keepLive(texts);
+  keepLive(slashes,dt);
+  for (const s of shards) { s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 70 * dt; s.vx *= 0.985; s.rot += s.vr * dt; s.life -= dt; } keepLive(shards);
+  keepLive(rings,dt);
   for (const r of ribbons) for (const q of r.pts) q.age += dt;
   ribbons = ribbons.filter(r => (P.art && P.art.rib === r) || r.pts.some(q => q.age < 0.3));
   if (callout && (callout.life -= dt) <= 0) callout = null;
   for(let i=pickupFX.length-1;i>=0;i--)if((pickupFX[i].age+=dt)>=.54)pickupFX.splice(i,1);
   for(let i=remains.length-1;i>=0;i--)if((remains[i].life-=dt)<=0)remains.splice(i,1);
-  for (const d of decals) d.life -= dt; decals = decals.filter(d => d.life > 0);
+  keepLive(decals,dt);
   world.resources.tick(dt, P);
   // weather
   const cold = world.tileAt(P.x, P.y) === SNOW;
@@ -7286,42 +7286,60 @@ function renderUsePrompt(){
   if ((useMoreT -= 1) <= 0) { useMoreT = 12; const M = curUse && curUse.k !== 'Eat' && !P.dead ? useMore(curUse) : [], key = (M[0]?.skiff?'skiff':'')+M.map(useKey).join('~'); useMoreL = M;
     if (key !== useMoreK) { useMoreK = key; const el = $('#useMore'); el.classList.toggle('skiff',!!M[0]?.skiff); el.innerHTML = M.map((m, i) => { const L = useLabel(m); return `<button data-um="${i}" aria-label="${L[0]}${L[1] ? ': ' + L[1] : ''}"><i>${svgI(L[2])}</i><b>${L[0]}</b>${L[1] ? `<small>${L[1]}</small>` : ''}</button>`; }).join(''); el.classList.toggle('on', M.length > 0); } }
 }
+// These nodes live in play.html for the lifetime of the game. Dynamic
+// panels and replaced button contents are still resolved when needed.
+const hudNodes=Object.fromEntries(
+  'hpBar hpNum pframe fpBar stBar bAtk foodBar warmBar moodChip xpBar plv combo hurtfx bStorm bTonic bEat bossHp'.split(' ').map(id=>[id,document.getElementById(id)])
+);
+hudNodes.hits=$('#fieldProgress i');
+hudNodes.foodShell=hudNodes.foodBar.closest('.bar');
+hudNodes.warmShell=hudNodes.warmBar.closest('.bar');
 function hud(dt) {
   clearSites(); socialTick(dt); if (started) echoTick(dt); if (started && TX && !exploringEclipse()) TX.tick(dt); if (started && HP) HP.tick(dt); if (charmCd > 0) charmCd -= dt; fishTick(dt); petTick(dt); trialTick(dt); riftTick(dt); SPIRE.tick(dt); TAGS.tick(dt); STREET.tick(dt); EATS.tick(dt); sitTick(dt); KON.tick(dt); SUB.tick(dt); HOME.tick(dt); ROOM.tick(dt); RESCUE.tick(dt); STK.tick(dt); FEED.tick(dt); MONEY.tick(dt); BUS.tick(dt); CAB.tick(dt); raidTick(dt); duelTick(dt); npcMove(dt); SOC.tick(dt); WORK.tick(dt); ELEM.tick(dt); if (started) DAILY.tick(dt); FAUNA.tick(dt); CIVIC.tick(dt); WANTED.tick(dt); WATCH.tick(dt); WANTED.hud($('#wanted'));
-  const hr = Math.max(0, P.hp / P.maxHp), hb = $('#hpBar');
-  hb.style.width = hr * 100 + '%'; { const rv = P.rally > 0 ? Math.round(Math.min(100, (P.hp + P.rally) / P.maxHp * 100)) : 0; if (rv !== hb._rv) { hb._rv = rv; hb.parentElement.style.setProperty('--rally', rv + '%'); } } $('#pframe').classList.toggle('mid', hr <= 0.5 && hr >= 0.25);
-  const health=$('#hpNum'), hpText=Math.ceil(Math.max(0,P.hp))+'/'+P.maxHp;
+  const hr = Math.max(0, P.hp / P.maxHp), hb = hudNodes.hpBar;
+  if(hb._health!==hr){hb._health=hr;hb.style.width=hr*100+'%';} { const rv = P.rally > 0 ? Math.round(Math.min(100, (P.hp + P.rally) / P.maxHp * 100)) : 0; if (rv !== hb._rv) { hb._rv = rv; hb.parentElement.style.setProperty('--rally', rv + '%'); } } hudNodes.pframe.classList.toggle('mid', hr <= 0.5 && hr >= 0.25);
+  const health=hudNodes.hpNum, hpText=Math.ceil(Math.max(0,P.hp))+'/'+P.maxHp;
   if(health.textContent!==hpText)health.textContent=hpText;
-  $('#pframe').classList.toggle('low', hr < 0.25);
-  { const f = Math.round(Math.max(0, Math.min(100, P.fp === undefined ? 100 : P.fp))), s = Math.round(Math.max(0, Math.min(100, P.stam === undefined ? 100 : P.stam))); if (f !== hudFp) { hudFp = f; $('#fpBar').style.width = f + '%'; } if (s !== hudSt) { hudSt = s; const e = $('#stBar'); e.style.width = s + '%'; e.parentNode.classList.toggle('out', s < 25); } }
-  { const ba = $('#bAtk'), melee = !curW().gun, ctr = melee && !!BRAWL.threat(), fin = melee && !ctr && BRAWL.marks().some(m => m.k === 'stag' && enemies.some(e => !e.dead && e.stag > 0 && dist(e, P) < 46));
-    ba.classList.toggle('ctr', ctr); ba.classList.toggle('fin', fin); ba.style.setProperty('--chg', BRAWL.charge.toFixed(3)); ba.classList.toggle('chg', BRAWL.charge > 0);
+  hudNodes.pframe.classList.toggle('low', hr < 0.25);
+  { const f = Math.round(Math.max(0, Math.min(100, P.fp === undefined ? 100 : P.fp))), s = Math.round(Math.max(0, Math.min(100, P.stam === undefined ? 100 : P.stam))); if (f !== hudFp) { hudFp = f; hudNodes.fpBar.style.width = f + '%'; } if (s !== hudSt) { hudSt = s; const e = hudNodes.stBar; e.style.width = s + '%'; e.parentNode.classList.toggle('out', s < 25); } }
+  { const ba = hudNodes.bAtk, melee = !curW().gun, ctr = melee && !!BRAWL.threat(), fin = melee && !ctr && !!BRAWL.finisherTarget();
+    ba.classList.toggle('ctr', ctr); ba.classList.toggle('fin', fin); if(ba._charge!==BRAWL.charge){ba._charge=BRAWL.charge;ba.style.setProperty('--chg',ba._charge.toFixed(3));} ba.classList.toggle('chg', BRAWL.charge > 0);
     skateHud();
     const st = BRAWL.style(), sb = $('#styleBox');
     if(exploringEclipse()){
-      const hits=$('#fieldProgress i');
+      const hits=hudNodes.hits;
       if(hits)hudText(hits,st?.n>=3?st.n+' hits · '+st.r[1]:chain.n>=3?chain.n+' hits':'');
     }
      sb.classList.toggle('on', !!st && st.n >= 3); if (st && st.n >= 3) { const k = st.n + '|' + st.r[1]; if (sb.dataset.k !== k) { sb.dataset.k = k; sb.querySelector('b').textContent = st.n; const i = sb.querySelector('i'); i.textContent = st.r[1]; i.style.setProperty('--c', st.r[2]); if(!exploringEclipse()){sb.classList.remove('pop'); void sb.offsetWidth; sb.classList.add('pop');} } } }
-  $('#foodBar').style.width = P.food + '%'; $('#warmBar').style.width = P.warm + '%'; { const mc = $('#moodChip'), h = LIFE.chip(); if (mc && mc.dataset.h !== h) { mc.dataset.h = h; mc.innerHTML = h; } }
-  $('#foodBar').closest('.bar').classList.toggle('low', P.food < 20);
-  $('#warmBar').closest('.bar').classList.toggle('low', P.warm < 20);
+  hudNodes.foodBar.style.width = P.food + '%'; hudNodes.warmBar.style.width = P.warm + '%'; { const mc = hudNodes.moodChip, h = LIFE.chip(); if (mc && mc.dataset.h !== h) { mc.dataset.h = h; mc.innerHTML = h; } }
+  hudNodes.foodShell.classList.toggle('low', P.food < 20);
+  hudNodes.warmShell.classList.toggle('low', P.warm < 20);
   artBtns.forEach((b, i) => {
     const id = P.slots[i], A = ARTS[id], locked = !artOpen(A), cd = P.cd[id];
     if (b.dataset.art !== id) { b.dataset.art = id; b.querySelector('span').textContent = ART_ICON[id]; b.style.setProperty('--ac', UI_AC[id] || A.col); b.setAttribute('aria-label', `Skill ${i + 1}: ${A.name}`); }
     b.classList.toggle('locked', locked); b.classList.toggle('ready', !locked && cd <= 0);
-    b.style.setProperty('--cd', locked ? '0%' : (cd / A.cd * 100).toFixed(1) + '%');
+    const fraction=locked?-1:cd/A.cd;
+    if(b._cooldown!==fraction){
+      b._cooldown=fraction;
+      b.style.setProperty('--cd',locked?'0%':(fraction*100).toFixed(1)+'%');
+    }
     const lab = !locked && cd > 0 ? String(Math.ceil(cd)) : String(i + 1), em = b.querySelector('em'); if (em.textContent !== lab) { em.textContent = lab; b.classList.toggle('cool', cd > 0 && !locked); }
   });
-  $('#xpBar').style.width = P.xp / needXP(P.lvl) * 100 + '%'; $('#plv').style.setProperty('--xp', (P.xp / needXP(P.lvl) * 100).toFixed(1) + '%');
-  { const c = $('#combo'), show = chain.n >= 3 && !$('#styleBox').classList.contains('on'); c.classList.toggle('on', show);
+  const xpBar=hudNodes.xpBar;
+  if(xpBar._xp!==P.xp || xpBar._level!==P.lvl){
+    xpBar._xp=P.xp;xpBar._level=P.lvl;
+    const progress=P.xp/needXP(P.lvl)*100;
+    xpBar.style.width=progress+'%';
+    hudNodes.plv.style.setProperty('--xp',progress.toFixed(1)+'%');
+  }
+  { const c = hudNodes.combo, show = chain.n >= 3 && !$('#styleBox').classList.contains('on'); c.classList.toggle('on', show);
     if (show) { if (c.dataset.n !== String(chain.n)) { c.dataset.n = chain.n; c.querySelector('b').textContent = chain.n; c.className = 'on' + (chain.n >= 30 ? ' t3' : chain.n >= 15 ? ' t2' : ''); c.style.animation = 'none'; void c.offsetWidth; c.style.animation = ''; }
       c.querySelector('i').style.width = chain.t / 2.6 * 100 + '%'; }
-    const low = hr < 0.3 && !P.dead ? 0.35 + Math.sin(time * 5) * 0.15 : 0; $('#hurtfx').style.opacity = Math.max(low, P.hurtFlash > 0 ? P.hurtFlash * 3.2 : 0).toFixed(2); }
-  const st = $('#bStorm'); st.classList.toggle('ready', P.charge >= 100); st.style.setProperty('--c', P.charge + '%'); { const he = PARTY.el(), bc = he ? EL[he].col : ''; if (st.dataset.bc !== bc) { st.dataset.bc = bc; if (bc) st.style.setProperty('--bc', bc); else st.style.removeProperty('--bc'); st.setAttribute('aria-label', he ? `Burst: ${he === 'electro' ? 'Stormcall' : BURSTS[he]} (Q)` : 'Burst: storm strike (Q)'); } }
+    const low = hr < 0.3 && !P.dead ? 0.35 + Math.sin(time * 5) * 0.15 : 0; hudNodes.hurtfx.style.opacity = Math.max(low, P.hurtFlash > 0 ? P.hurtFlash * 3.2 : 0).toFixed(2); }
+  const st = hudNodes.bStorm; st.classList.toggle('ready', P.charge >= 100); if(st._charge!==P.charge){st._charge=P.charge;st.style.setProperty('--c',P.charge+'%');} { const he = PARTY.el(), bc = he ? EL[he].col : ''; if (st.dataset.bc !== bc) { st.dataset.bc = bc; if (bc) st.style.setProperty('--bc', bc); else st.style.removeProperty('--bc'); st.setAttribute('aria-label', he ? `Burst: ${he === 'electro' ? 'Stormcall' : BURSTS[he]} (Q)` : 'Burst: storm strike (Q)'); } }
   // the quick slot: your best food and the red tonic, each with how many you carry
   hotbar();
-  { const n = P.inv.tonic || 0, f = EAT_ORDER.find(k => P.inv[k] > 0), b = $('#bTonic'), e = $('#bEat'), key = n + ':' + (P.cd.tonic > 0) + ':' + f + ':' + (f ? P.inv[f] : 0);
+  { const n = P.inv.tonic || 0, f = EAT_ORDER.find(k => P.inv[k] > 0), b = hudNodes.bTonic, e = hudNodes.bEat, key = n + ':' + (P.cd.tonic > 0) + ':' + f + ':' + (f ? P.inv[f] : 0);
     if (b.dataset.k !== key) { b.dataset.k = key; if (!b.querySelector('img').getAttribute('src')) b.querySelector('img').src = ICON_URL.tonic;
       b.classList.toggle('on', n > 0); b.classList.toggle('empty', !n); b.classList.toggle('cool', P.cd.tonic > 0); b.querySelector('em').textContent = n;
       e.classList.toggle('empty', !f); e.querySelector('img').src = ICON_URL[f || 'berry']; e.querySelector('em').textContent = f ? P.inv[f] : 0; e.setAttribute('aria-label', f ? 'Eat: ' + ITEM_NAMES[f] : 'Nothing to eat'); } }
@@ -7351,8 +7369,8 @@ function hud(dt) {
     } else delete sp.dataset.gear; if (c) { const hp = Math.max(0, Math.round(c.hp ?? 100)); if (+sp.dataset.hp !== hp) { sp.dataset.hp = hp; sp.style.setProperty('--hp', hp + '%'); sp.classList.toggle('dmg', hp < 55); sp.classList.toggle('crit', hp < 25); } const k = Math.round(Math.abs(c.v) * 0.33); if (+sp.dataset.k !== k) { sp.dataset.k = k; sp.querySelector('b').textContent = k; sp.querySelector('.fl').style.strokeDashoffset = (198 * (1 - Math.min(1, Math.abs(c.v) / (c.max * 1.3)))).toFixed(1); sp.classList.toggle('hot', Math.abs(c.v) > c.max * 1.05); } } }
   renderUsePrompt();
   padTick();
-  if (boss) $('#bossHp').style.width = Math.max(0, boss.hp / boss.max * 100) + '%';
-  else if (WB.fight) { $('#bossHp').style.width = WB.hpK * 100 + '%'; const S = WB.shieldInfo, ph = WB.phase, sub = S ? `${EL[S.el].name.toUpperCase()} SHELL · ${EL[SHIELD_WEAK[S.el]].name} breaks it` : ph === 'rise' ? 'SMASH THE PYLONS' : 'CORE EXPOSED'; const sm = $('#bossbar small'); if (sm.textContent !== sub) { sm.textContent = sub; sm.style.color = S ? EL[S.el].col : ''; } }
+  if (boss) hudNodes.bossHp.style.width = Math.max(0, boss.hp / boss.max * 100) + '%';
+  else if (WB.fight) { hudNodes.bossHp.style.width = WB.hpK * 100 + '%'; const S = WB.shieldInfo, ph = WB.phase, sub = S ? `${EL[S.el].name.toUpperCase()} SHELL · ${EL[SHIELD_WEAK[S.el]].name} breaks it` : ph === 'rise' ? 'SMASH THE PYLONS' : 'CORE EXPOSED'; const sm = $('#bossbar small'); if (sm.textContent !== sub) { sm.textContent = sub; sm.style.color = S ? EL[S.el].col : ''; } }
   if ((hudT -= dt) > 0) return; hudT = 0.25; jobsTick(); npcTick();
   { const ci = (P.x / T) | 0, cj = (P.y / T) | 0; let wet = 0; for (let j = -7; j <= 7; j += 1) for (let i = -7; i <= 7; i += 1) { const t = world.tileAt((ci + i) * T, (cj + j) * T); if (t !== undefined && solidTile(t)) wet += shoreWeights[(j+7)*15+i+7]; }
     tension(P.dead || !started ? 0 : 1 - P.hp / (P.maxHp * 0.4));
@@ -7524,7 +7542,7 @@ function gateAt() {
 }
 function gateGround(x, y) { // land under a 7-tile clearing, off the roads, with nothing solid or leafy right where the Gate stands
   for (let b = -48; b <= 48; b += 16) for (let a = -48; a <= 48; a += 16) { const X = x + a, Y = y + b, i = (X / T) | 0, j = (Y / T) | 0; if (i < 3 || j < 3 || i >= N - 3 || j >= N - 3) return false; const t = world.tileAt(X, Y); if ((t !== GRASS && t !== SNOW && t !== FOREST && t !== STONE) || (world.road && world.road[j * N + i])) return false; }
-  return !world.objects.some(o => !o.gone && (o.solid || /tree|pine|oak|birch|willow|rock/.test(o.type || '')) && Math.abs(o.x - x) < 44 && Math.abs(o.y - y) < 40);
+  return clearOfProps(world,x,y,44,40);
 }
 function nearObj(f, r) { let best = null, bd = r; nearObjects(P.x, P.y, r, o => { if (!o.gone && f(o)) { const d = Math.hypot(o.x - P.x, o.y - P.y); if (d < bd) { bd = d; best = o; } } }); return best; }
 const DRINKS = [['Ramune', '#8fd3ff', 'heal', 22], ['Melon Soda', '#5fe0c8', 'heal', 16], ['Canned Coffee', '#c99a7a', 'food', 25], ['Peach Tea', '#ff9ab8', 'heal', 18], ['Ion Water', '#cfe8ff', 'heal', 26]];
@@ -7564,7 +7582,7 @@ function cityGuard() {
 }
 function openGround(x, y) {
   const ok = (x, y) => { for (let b = -72; b <= 72; b += 16) for (let a = -72; a <= 72; a += 16) { const X = x + a, Y = y + b, i = (X / T) | 0, j = (Y / T) | 0; if (i < 3 || j < 3 || i >= N - 3 || j >= N - 3) return false; const t = world.tileAt(X, Y); if ((t !== GRASS && t !== SNOW && t !== FOREST) || (world.road && world.road[j * N + i])) return false; }
-    return !world.objects.some(o => !o.gone && (o.solid || /tree|pine|oak|birch|willow|rock/.test(o.type || '')) && Math.abs(o.x - x) < 96 && Math.abs(o.y - y) < 90); }; // open grass with nothing standing on it, so the camera sees the fight
+    return clearOfProps(world,x,y,96,90); }; // open grass with nothing standing on it, so the camera sees the fight
   return ok(x, y);
 }
 const SPIRE = initSpire({ P, T, sfx, toast, banner, burst, float, shake, save, ring: (x, y, r, col) => rings.push({ x, y, life: 0.7, max: 0.7, r, col }), music: m => music(m || (clock.night ? 'night' : 'day')),

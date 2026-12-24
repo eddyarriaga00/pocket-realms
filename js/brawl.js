@@ -117,8 +117,13 @@ export function initBrawl(api) {
     if (!P.stats.counterTip) { P.stats.counterTip = 1; toast('COUNTER! Every “!” is a chance. Staggered foes can be FINISHED: tap attack next to them.', 3600); }
     return true;
   }
+  function finisherTarget() {
+    if (P.car || P.swim || P.dead) return null;
+    let e = null, bd = 46; for (const q of enemies()) { if (q.dead || !(q.stag > 0) || q.wb || q.wbPart || q.state === 'down') continue; const d = dist(q, P); if (d < bd) { bd = d; e = q; } }
+    return e;
+  }
   function finisher() {
-    if (P.car || P.swim || P.dead) return false; let e = null, bd = 46; for (const q of enemies()) { if (q.dead || !(q.stag > 0) || q.wb || q.wbPart || q.state === 'down') continue; const d = dist(q, P); if (d < bd) { bd = d; e = q; } }
+    const e=finisherTarget();
     if (!e) return false; const a = Math.atan2(e.y - P.y, e.x - P.x); P.angle = a; P.face = fx.face(a); P.x = e.x - Math.cos(a) * 13; P.y = e.y - Math.sin(a) * 13;
     P.iT = Math.max(P.iT || 0, 0.9); P.atkT = 0.3; P.atkCd = 0.5; fx.slow(0.75); stop(0.16); fx.flash(0.3); shake(0.7, a, 4); fx.callout('FINISHER', '#ff3fb4'); sfx('slam'); sfx('crit');
     for (let i = 0; i < 3; i++) slashes().push({ x: P.x, y: P.y - 12, a: a + (i - 1) * 0.5, life: 0.26, max: 0.26, by: P, fin: true, col: i === 1 ? '#ffffff' : '#ff6ad5' });
@@ -168,6 +173,6 @@ export function initBrawl(api) {
   function pick(x, y, name, look, friends) { if (gang || floor() !== 1) return false; spawn({ x, y }, friends ? ['punk', 'bat'] : ['punk']); if (!gang) return false;
     const th = gangThugs(); if (th[0]) { th[0].gname = name; if (look) th[0].look = { hair: look.hair, style: look.style }; th[0].x = x; th[0].y = y; } aggro(); return true; }
   function ambush(x, y, name) { if (gang || floor() !== 1) return false; spawn({ x, y }, ['bat', 'knife', 'punk']); if (!gang) return false; gang.road = true; const th = gangThugs(); th.forEach((e, i) => { e.gname = i ? 'Road Bandit' : name || 'Bandit Chief'; }); return true; } // a crew waiting on a country road: they leave you alone until you get out
-  return { pick, bounties, zones, ambush, tick, ai, onHit, onDown, counter, finisher, hold, view, marks, threat, get charge() { return charging ? chK : 0; }, style: () => style.n ? { n: style.n, pts: style.pts, r: rankOf(style.pts), t: style.t } : null,
+  return { pick, bounties, zones, ambush, tick, ai, onHit, onDown, counter, finisher, finisherTarget, hold, view, marks, threat, get charge() { return charging ? chK : 0; }, style: () => style.n ? { n: style.n, pts: style.pts, r: rankOf(style.pts), t: style.t } : null,
     poi: () => gang && !gang.aggro ? [gang.x / T, gang.y / T] : null, get active() { return !!(gang && gang.aggro); }, spawnNow: () => { gang && clear(false); spawn(); return !!gang; }, get gang() { return gang; } };
 }

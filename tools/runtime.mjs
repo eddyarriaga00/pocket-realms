@@ -102,3 +102,20 @@ assert.equal(recovery('{"v":3,"x":null}',ok),'restore');
 assert.throws(()=>parseSlot('{"stats":{"__proto__":{}}}'));
 assert.throws(()=>parseSlot('{"name":"\\u003cscript>"}',true));
 console.log('Invalid frames, storage quota, stale tabs, backup imports and future slots passed');
+
+const {keepLive,recordPosition}=await import('../js/simulation.js');
+for(const dt of [0,1/60,.25]){
+  const effects=[0,-1,1,1/60,NaN,.25,2,3,0].map(life=>({life}));
+  const expected=effects.filter(o=>o.life-dt>0);
+  const times=expected.map(o=>o.life-dt);
+  keepLive(effects,dt);
+  assert.deepEqual(effects.map(o=>o.life),times);
+  effects.forEach((o,i)=>assert.equal(o,expected[i]));
+}
+const actor={trail:[]};
+for(let i=0;i<120;i++){
+  actor.x=i;actor.y=-i;
+  recordPosition(actor);
+  assert.deepEqual(actor.trail,Array.from({length:Math.min(i+1,10)},(_,j)=>({x:i-j,y:-(i-j)})));
+}
+assert.equal(new Set(actor.trail).size,10);

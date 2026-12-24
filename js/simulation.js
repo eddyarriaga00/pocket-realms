@@ -24,3 +24,27 @@ export function arriveAtGate(player, world) {
     pk: null, target: null, art: null, artBuf: null, buf: 0, trail: []
   });
 }
+
+// Preserve draw order and live object identity without allocating a replacement
+// array on each simulation step. Lists that only age can do both passes here.
+export function keepLive(list,dt=0){
+  let write=0;
+  for(let read=0;read<list.length;read++){
+    const effect=list[read];
+    if(dt)effect.life-=dt;
+    if(effect.life>0){
+      if(write!==read)list[write]=effect;
+      write++;
+    }
+  }
+  if(write!==list.length)list.length=write;
+}
+
+// History is newest first. Recycle the expired sample once the trail fills.
+export function recordPosition(actor){
+  const trail=actor.trail;
+  const point=trail.length>=10?trail.pop():{};
+  point.x=actor.x;
+  point.y=actor.y;
+  trail.unshift(point);
+}

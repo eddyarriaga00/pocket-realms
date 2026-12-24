@@ -61,7 +61,7 @@ import { VILLAGE, villageLoad } from './village.js';
 import { Chunks, CH, tileIndices } from './chunks.js';
 import { CITY, cityLoad, cityPiece, NIGHT, CTIME, WET } from './city.js';
 import { carLights, tickGlow, warmBillboard } from './signs.js';
-import { N, tileColors, DEEP, WATER, SHORE, GRASS, FOREST, SNOW, STONE } from '../world.js';
+import { someInBox, N, tileColors, DEEP, WATER, SHORE, GRASS, FOREST, SNOW, STONE } from '../world.js';
 import { HAIR_COLS, COAT_COLS } from '../art.js';
 
 const TS = 16, HK = 0.064, WL = -0.22;
@@ -4495,8 +4495,13 @@ export async function createR3D(G) {
   function cutCam(cu) {
     if (cutShot !== cu.id) { cutShot = cu.id; cutBase = cam.yaw; occ = [];
       const cx = (cu.A.x + cu.B.x) / 2 / TS, cz = (cu.A.y + cu.B.y) / 2 / TS;
-      for (const o of world.objects) { const r0 = OCC[o.type]; if (r0 === undefined || o.gone || (o.type === 'car' && G.cine)) continue; const x = o.x / TS, z = o.y / TS; if (Math.abs(x - cx) > 14 || Math.abs(z - cz) > 14) continue;
-        const r = o.truck ? 1.7 : r0 || Math.max(o.w || 2, o.h || 2) * 0.5; occ.push({ x, z, r, h: hRaw(x, z) + (o.type === 'block' || o.type === 'rock' ? 1.2 : o.type === 'furn' ? 1.6 : o.type === 'car' ? 2 : 4) }); }
+      someInBox(world,cx*TS,cz*TS,14*TS,14*TS,o=>{
+        const r=OCC[o.type];
+        if(r===undefined || (o.type==='car' && G.cine))return;
+        const x=o.x/TS, z=o.y/TS;
+        const height=o.type==='block'||o.type==='rock'?1.2:o.type==='furn'?1.6:o.type==='car'?2:4;
+        occ.push({x,z,r:o.truck?1.7:r,h:hRaw(x,z)+height});
+      });
       if (!G.cine) for (const c of traffic) { if (c.gone || c.m.visible === false) continue; const q = c.m.position; if (Math.abs(q.x - cx) < 14 && Math.abs(q.z - cz) < 14) occ.push({ x: q.x, z: q.z, r: 1.5, h: hRaw(q.x, q.z) + 2 }); }
       for (const l of cityPoles) if (Math.abs(l[0] - cx) < 14 && Math.abs(l[1] - cz) < 14) occ.push({ x: l[0], z: l[1], r: 0.3, h: hRaw(l[0], l[1]) + 6.5 });
       let bad = 0, flip = 0; for (const u of [0, 0.5, 1]) { shotPose(cu, cu.side, u); if (occAt(0.12) < 1) bad++; shotPose(cu, -cu.side, u); if (occAt(0.12) < 1) flip++; }
