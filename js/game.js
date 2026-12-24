@@ -36,7 +36,7 @@ import {heroAge,heroIcon,ageLabel} from './eclipse/growth.js';
 import {stations as forestStations,available as winterAvailable,winterGoal,winterNotes,advanceWinter} from './eclipse/winter.js';
 import {keepers,nearKeeper,meetKeeper,keeperNotes,guardReady,courier} from './eclipse/keepers.js';
 import {openIntro} from './eclipse/intro.js';
-import {cricketCall,cricketGreeting,lastEvening,KUMO_RAIL,followRide,underBridgeCover,chaseMarker,childGoal,homecoming,blanketPace,hunterPace,echoSeconds,CHILD,CHILD_BOUNDS,SCALE as CHILD_SCALE,GAMES as CHILD_GAMES,MARE} from './eclipse/childhood.js';
+import {homeHint,postCall,bannerChoices,bannerMemory,cricketCall,cricketGreeting,lastEvening,KUMO_RAIL,followRide,underBridgeCover,chaseMarker,childGoal,homecoming,blanketPace,hunterPace,echoSeconds,CHILD,CHILD_BOUNDS,SCALE as CHILD_SCALE,GAMES as CHILD_GAMES,MARE} from './eclipse/childhood.js';
 /* chapter boundaries by name, so a new beat never shifts them */
 const CH2_AT=CHILD.findIndex(b=>b.kind==='card'&&b.n===2),CH3_AT=CHILD.findIndex(b=>b.kind==='card'&&b.n===3),GRAVES_AT=CHILD.findIndex(b=>b.graves);
 import {trail,firstNight,forestScene,forestHit,forestQuery,wardClutter,clearingClutter,inClearing,objective,practice,inWard,chapterHours} from './eclipse/forest.js';
@@ -7350,6 +7350,8 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
   }
   if(inForestChapter()&&!run){
     const qf=grave&&markOf()?.field==='grave'?{title:'Recover materials',hint:'Walk over your marker to collect your bag.'}:objective(P.stats.lostForest);
+    if(qf&&childActive()&&childBeat()?.mid==='mark'&&!grave)
+      qf.hint=homeHint(P.x/T,P.y/T)||qf.hint;
     if(qf&&childActive()&&childBeat()?.tracking&&!grave){
       const b=childBeat(),i=trackIndex(b,P.stats.lostForest.child,P.x/T,P.y/T);
       if(i>=0){
@@ -9657,6 +9659,20 @@ function childUse(){
   if(P.riding&&!b.ride&&!(CH.look!=null&&!CH.atGoal)){P.stats.lostForest.child.mareAt=[P.x/T,P.y/T];P.riding=false} /* get down before anything happens */
   if(CH.look!=null&&!CH.atGoal&&b.look){ /* something by the road worth a second look */
     const L=b.look[CH.look];
+    if(L[5]==='banner'){
+      const key=c.beat+'.'+CH.look;
+      CH.look=null;
+      childScene([['home','You',L[3]+' The right hem keeps slapping the post. There’s a loop just within reach.']],bannerChoices,answer=>{
+        if(!answer)return;
+        (c.said??={}).banner=answer;
+        (c.seen??={})[key]=1;
+        P.stats.looked=(P.stats.looked||0)+1;
+        sfx('rustle');
+        chat('You',answer==='tuck'?'It takes two tries on tiptoe. Now I can hear the water again.':'I step back. A gust lifts the red cloth clear above the ferns.','me');
+        save();renderUsePrompt();
+      },b.age);
+      return;
+    }
     if(L[5]==='listen'){
       c.heardStream=true;
       sfx('brook');
@@ -9753,7 +9769,7 @@ function childUse(){
       },b.age,step===2?'cairn':'child');
       return;
     }
-    const p=b.pts[c.i||0];sfx(b.snd||'ui');if(b.ride&&(c.i||0)+1>=b.pts.length)ride(false); /* he gets down himself this time */chat(b.who===0?'':b.who||'Elias',b.homeTrail&&c.i===1?bridgeMemory(P.stats.lostForest,p[2]):p[2],b.who==='You'?'me':b.who===0?'sys':'');{const fa=b.faceAt&&b.faceAt[c.i||0];if(fa){P.angle=Math.atan2(fa[1]*T-P.y,fa[0]*T-P.x);P.face=faceAngle(P.angle);camRecentre()}} /* turn to what he is pointing at */c.i=(c.i||0)+1;delete c.o;CH.fled=0;CH.alert=0;
+    const p=b.pts[c.i||0];sfx(b.snd||'ui');if(b.ride&&(c.i||0)+1>=b.pts.length)ride(false); /* he gets down himself this time */chat(b.who===0?'':b.who||'Elias',b.homeTrail&&c.i===1?bridgeMemory(P.stats.lostForest,p[2]):b.homeTrail&&c.i===2?bannerMemory(c,p[2]):p[2],b.who==='You'?'me':b.who===0?'sys':'');{const fa=b.faceAt&&b.faceAt[c.i||0];if(fa){P.angle=Math.atan2(fa[1]*T-P.y,fa[0]*T-P.x);P.face=faceAngle(P.angle);camRecentre()}} /* turn to what he is pointing at */c.i=(c.i||0)+1;delete c.o;CH.fled=0;CH.alert=0;
     if(c.i>=b.pts.length){sfx('quest');if(b.lines)setTimeout(()=>{if(childBeat()===b)childScene(b.lines,null,childNext,b.age)},2600);else childNext()}else{save();renderQuest();renderUsePrompt()}
     return;
   }
@@ -9932,6 +9948,10 @@ function childTick(dt){
     readChronicle();return}
   if(b.kind==='card'){if(!CH.carded){CH.carded=true;chapterCard(b.n,b.title,b.sub);sfx('bell')}CH.t+=dt;if(CH.t>3.9)chapterCardEnd(true);if(CH.t>4.6){chapterCardEnd();childNext()}return} /* the card runs on game time */
   if(CH.cd>0){CH.cd-=dt;if(CH.cd<=0)renderUsePrompt()}
+  if(b.mid==='mark'){
+    const hint=homeHint(P.x/T,P.y/T);
+    if(CH.homeHint!==hint){CH.homeHint=hint;renderQuest()}
+  }
   if(b.tracking){
     const near=trackIndex(b,P.stats.lostForest.child,P.x/T,P.y/T);
     if(CH.trackNear!==near){CH.trackNear=near;renderQuest()}
@@ -10009,9 +10029,16 @@ function childTick(dt){
   if(b.say){
     CH.t+=dt;
     const n=b.say[CH.sayI];
-    if(n&&CH.t>=n[0]&&(b.mid!=='mark'||CH.el&&Math.hypot(P.x/T-CH.el.x,P.y/T-CH.el.y)<24)){
-      if(b.mid!=='mark'||!P.stats.lostForest.child.waved)chat(n[2]||'Elias',n[1]);
-      CH.sayI++;
+    if(n&&CH.t>=n[0]){
+      if(b.mid==='mark'){
+        const c=P.stats.lostForest.child;
+        const line=postCall(c,P.x/T,P.y/T,n[1]);
+        if(line){chat('Elias',line);c.calledHome=true}
+        if(c.calledHome||c.waved)CH.sayI++;
+      }else{
+        chat(n[2]||'Elias',n[1]);
+        CH.sayI++;
+      }
     }
   }
   if(CH.par)for(const q of CH.par)if(q.go){q.x+=dt*(q.who==='father'?3.1:2.9);q.y+=dt*.12;if(q.x>q.x0+24)q.gone=1} /* they take the east road, and they are loud about it */ /* what Elias says on the way */

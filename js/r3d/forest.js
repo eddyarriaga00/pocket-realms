@@ -828,14 +828,21 @@ function dressPennants(scene,draft){
   const torn=scene.getObjectByName('TornPennant');
   if(!west||!east||!torn)return;
 
+  const fold={value:0};
   const fabric=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
   const shadow=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,side:T.DoubleSide});
   // Fold the free ends and their shadows together, pinned at the rail.
   fabric.onBeforeCompile=shadow.onBeforeCompile=shader=>{
     shader.uniforms.uBreeze=draft;
-    shader.vertexShader='uniform vec3 uBreeze;\n'+shader.vertexShader.replace(
+    shader.uniforms.uFold=fold;
+    shader.vertexShader='uniform vec3 uBreeze; uniform float uFold;\n'+shader.vertexShader.replace(
       '#include <begin_vertex>',`#include <begin_vertex>
       float hem=clamp((3.22-position.y)*.58,0.,1.);
+      float pin=uFold*step(0.,position.x)*smoothstep(.42,1.,hem);
+      transformed.x+=pin*(1.3-position.x)*.83;
+      transformed.y+=pin*.33;
+      transformed.z+=pin*.06;
+      hem*=1.-pin;
       float beat=uBreeze.z*2.5+position.x*2.7-hem*4.;
       transformed.xz+=hem*hem*uBreeze.xy*(.24+.13*sin(beat));
       transformed.z+=hem*.055*sin(beat*.64)*length(uBreeze.xy);`);
@@ -851,6 +858,9 @@ function dressPennants(scene,draft){
     // The right-hand cloth comes off the bar for the loom. The blade
     // and its pedestal remain independent of the missing pennant.
     const mend=f.step===5&&w?.index===3;
+    // The blanket run predates the child's walk. Winter replaces the cloth.
+    fold.value=f.child?.said?.banner==='tuck'&&(f.child.done||!f.child.el)&&
+      !mend&&(f.step<5||f.step===5&&(w?.index||0)<3)?1:0;
     torn.visible=mend&&!w.step;
     east.visible=!mend;
 

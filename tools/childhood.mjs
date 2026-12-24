@@ -3,7 +3,7 @@ import {wornArmour} from '../js/eclipse/armour.js';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
-import {cricketGreeting,cricketCall,lastEvening,followRide,KUMO_RAIL,MARE,BRIDGE, underBridgeCover, chaseMarker, CHILD, childGoal, homecoming, hunterPace, echoSeconds} from '../js/eclipse/childhood.js';
+import {homeHint,postCall,bannerMemory,cricketGreeting,cricketCall,lastEvening,followRide,KUMO_RAIL,MARE,BRIDGE, underBridgeCover, chaseMarker, CHILD, childGoal, homecoming, hunterPace, echoSeconds} from '../js/eclipse/childhood.js';
 
 const ride = CHILD.findIndex(b => b.ride);
 const hints = CHILD[ride].pts.map(([x,y], i) => {
@@ -206,3 +206,17 @@ for(const hz of [20,30,60,120]){
   assert.equal(want(1/hz,0),false);
   assert.equal(ctx.sprintHold,0);
 }
+
+const call=CHILD.find(b=>b.mid==='mark').say[0][1];
+assert.equal(postCall({},440,245,call),undefined);
+assert.equal(postCall({},440,220,call),call);
+assert.match(postCall({},440,204,call),/past me/);
+assert.match(postCall({},441.5,206.7,call),/Both heels/);
+for(const state of [{waved:true},{calledHome:true}])assert.equal(postCall(state,441,208,call),undefined);
+assert.match(homeHint(441.5,206.7),/seventh mark/);
+assert.match(homeHint(440,220),/banners/);
+assert.equal(homeHint(440,235),'');
+assert.equal(bannerMemory({},'original'),'original');
+assert.match(bannerMemory({said:{banner:'loose'}}),/meadow/);
+assert.match(bannerMemory({said:{banner:'tuck'}}),/tiptoe/);
+console.log('Homeward landmarks, one greeting and both banner callbacks passed');

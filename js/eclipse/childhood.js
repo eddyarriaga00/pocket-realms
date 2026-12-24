@@ -54,11 +54,11 @@ export const CHILD=[
       [438.4,238.4,'Three notes. I lift the lid and he springs over my thumb. A single chirp answers from the jar.']]},
   /* The evening of the seventh mark. It is also the night the child arrived, which is why Elias finally tells the story. */
   {cue:'hearth',kind:'walk',age:7,hour:.6,elias:[442.5,206.6],to:[441.5,206.7],r:1.8,verb:'Stand straight',snd:'chop',title:'Home from the meadow',landmark:'the red measuring post',hint:'Go north to the red post. Stop on the bridge to listen if you like.',
-    say:[[7,'(calling, far up the road) The light is going! Home, and heels against the post!']],
+    say:[[7,'The light is going! Home, and heels against the post!']],
     look:[[440.9,240.6,'The cart ruts','Grass fills the old wheel ruts. In one rut a wheel has pressed the grass flat again. A chip of red brick sits in the fold.'],
       [...ROADSIDE.stone,'The mile stone','A stone as tall as your knee, with a number cut in it that the moss has eaten. Somebody once cared how far it was to somewhere.'],
       [...BRIDGE,'The bridge','You tap the new plank with your heel. The stream swallows the sound. Even the cricket in your jar keeps singing.',null,'listen'],
-      [440.5,216.5,'The red banners','Two red banners on tall poles, one each side of the path. He sews them again every autumn. “So that a stranger knows a house is near before he sees it,” he says. No stranger has come.']],
+      [440.5,216.5,'The red banners','Two red banners on tall poles, one each side of the path. He sews them again every autumn. “So that a stranger knows a house is near before he sees it,” he says. No stranger has come.',null,'banner']],
     pre:[['measure','The red post','Every year, on the same evening, Elias stands you against the red post by the road and cuts a notch level with the top of your head. There are six notches. Tonight makes seven.']],mid:'mark',
     lines:[['notches','The seventh mark','He runs a white thread from last year’s notch to the new one and holds it to the light: three fingers wide. “A good year,” he says, and ties the thread around your wrist.']],
     choices:[['tall','“Am I tall for seven?”'],['why','“Why is it always tonight?”']],key:'mark',
@@ -257,6 +257,34 @@ export function cricketCall(i,dx,dy){
   const direction=['east','southeast','south','southwest','west','northwest','north','northeast'];
   const bearing=direction[(Math.round(Math.atan2(dy,dx)*4/Math.PI)+8)%8];
   return ['One chirp','Two chirps','Three chirps'][i]+' · '+bearing+'. '+(Math.hypot(dx,dy)<3.4?'Crouch now. Wait for green.':'Follow the lights through the grass.');
+}
+
+// On the return walk the camera can face either way. Give the child a
+// landmark, not a compass instruction that goes stale past the post.
+export function homeHint(x,z){
+  if((x-441.5)**2+(z-206.7)**2<1.8**2)return 'Stand straight beside Elias for your seventh mark.';
+  if(z<205)return 'The red measuring post is on the path out of the cottage yard.';
+  if(z<210.5)return 'Find Elias at the red post between the lamp and the cottage.';
+  if(z<217.5)return 'Follow the path past the lantern to Elias at the red post.';
+  if(z<225)return 'Pass between the red banners. The cottage lamp is just beyond them.';
+  return '';
+}
+
+export function postCall(c,x,z,call){
+  if(c.waved||c.calledHome)return;
+  const d=(x-442.5)**2+(z-206.6)**2;
+  if(d>=24*24)return;
+  if(z<205)return 'Over here, by the post. You’ve gone right past me!';
+  if(d<4*4)return 'Back to the post. Both heels down. I know that trick.';
+  if(d<10*10)return 'There you are. Let me see how much you’ve grown.';
+  return call;
+}
+
+export const bannerChoices=[['tuck','Tuck the hem into the loop'],['loose','Let it fly for travelers']];
+export function bannerMemory(c,fallback){
+  if(c.said?.banner==='tuck')return 'My little fold is still there. At seven I had to tiptoe to reach it. Now the loop barely comes to my shoulder.';
+  if(c.said?.banner==='loose')return 'The hem brushes my cheek. I left it loose so a stranger could spot it from the meadow. Today it brought me home.';
+  return fallback;
 }
 
 export function cricketGreeting(c){
