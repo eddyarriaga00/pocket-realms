@@ -3,7 +3,7 @@ import {wornArmour} from '../js/eclipse/armour.js';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
-import {homeHint,postCall,bannerMemory,cricketGreeting,cricketCall,lastEvening,followRide,KUMO_RAIL,MARE,BRIDGE, underBridgeCover, chaseMarker, CHILD, childGoal, homecoming, hunterPace, echoSeconds} from '../js/eclipse/childhood.js';
+import {supperPages,homeHint,postCall,bannerMemory,cricketGreeting,cricketCall,lastEvening,followRide,KUMO_RAIL,MARE,BRIDGE, underBridgeCover, chaseMarker, CHILD, childGoal, homecoming, hunterPace, echoSeconds} from '../js/eclipse/childhood.js';
 
 const ride = CHILD.findIndex(b => b.ride);
 const hints = CHILD[ride].pts.map(([x,y], i) => {
@@ -220,3 +220,17 @@ assert.equal(bannerMemory({},'original'),'original');
 assert.match(bannerMemory({said:{banner:'loose'}}),/meadow/);
 assert.match(bannerMemory({said:{banner:'tuck'}}),/tiptoe/);
 console.log('Homeward landmarks, one greeting and both banner callbacks passed');
+
+// Shared scripts survive switching slots and independent supper choices.
+for(const age of [7,12]){
+  const lines=CHILD.find(b=>b.mid==='tea'&&b.age===age).lines;
+  const original=JSON.stringify(lines);
+  assert.equal(supperPages(lines,age),lines);
+  for(const turnedCup of [false,true])for(const sharedDaikon of [false,true]){
+    const pages=supperPages(lines,age,{turnedCup,sharedDaikon});
+    assert.equal(pages.length,lines.length);
+    assert.equal(pages[0][2].includes(age===7?'You did it':'Seven years old'),turnedCup);
+    assert.equal(pages[0][2].includes(age===7?'back to your bowl':'My turn'),sharedDaikon);
+    assert.equal(JSON.stringify(lines),original);
+  }
+}

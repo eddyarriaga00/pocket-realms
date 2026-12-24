@@ -1284,6 +1284,14 @@ export function animate(ch, dt, st = {}) {
           x=sign*.24;y=-1;z=-.34;
           fx=sign*.09;bend=-.94;fz=-.24;
           break;
+        case 'thanks':{
+          if(sign<0)continue;
+          // A brief hand over the heart, then lower it beside the table.
+          const lift=Math.min(1,t*3,(1.5-t)*2.5);
+          x=.18;y=-1;z=.48;
+          fx=-.78*lift;bend=-1+1.88*lift;fz=.21;
+          break;
+        }
         case 'greet':
           if(sign>0)continue;
           x=-.56;y=-.40;z=.63;

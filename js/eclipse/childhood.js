@@ -349,7 +349,7 @@ function mark(api,done){
 function tableThread(s,api,done){
   const slow=api.practiced,delay=replyStart(slow);
   let live=true,pulls=0,elapsed=0,last,returned=0;
-  const go=()=>{live=false;globalThis.__tea=null;s.close();done()};
+  const go=()=>{live=false;const served=globalThis.__tea;globalThis.__tea=null;s.close();done(served)};
   const button=s.btn('Tug the thread',()=>{
     if(pulls===2){pulls=0;returned=0}
     pulls++;elapsed=0;last=performance.now();
@@ -397,18 +397,32 @@ function tableThread(s,api,done){
     else running=false;
   }
 }
+// Build the page after the pour. Never mutate the shared chapter script across slots.
+export function supperPages(pages,age,said){
+  const chip=said?.turnedCup,share=said?.sharedDaikon;
+  if(!chip&&!share)return pages;
+  const line=age===7
+    ? (chip?'His fingers start their usual quarter turn. He stops. “Oh. You did it.” Two cups on the table. There have always been two.':pages[0][2])+
+      (share?' He cuts the last slice of daikon in half. One half finds its way back to your bowl.':'')
+    : (chip?'“Seven years old,” he says. “That’s how little you were when you noticed the chip.” He drinks from the smooth side.':pages[0][2])+
+      (share?' Beside your cup lies a whole round of daikon. “My turn. And don’t you dare cut it in half.”':'');
+  return [[pages[0][0],pages[0][1],line],...pages.slice(1)];
+}
 function tea(api,done){
+  document.getElementById('siteBanner')?.remove();
+  let turned=!!api.said?.turnedCup,shared=!!api.said?.sharedDaikon,ack=0;
+
   const s=sheet('Two cups','Elias');const lv=[0,0];let i=0,held=false,live=true,last=performance.now(),spills=0,shorts=0;
   const cup=(x,n)=>'<g transform="translate('+x+' 0)"><clipPath id="tc'+n+'"><path d="M6 62h58l-7 60h-44z"/></clipPath><rect class="tea-fill" data-n="'+n+'" x="0" y="122" width="70" height="0" fill="#7d8f5a" clip-path="url(#tc'+n+')"/><path d="M6 62h58l-7 60h-44z" fill="none" stroke="#e9e3d8" stroke-width="2"/><path d="M11 74h48" stroke="#d98ab8" stroke-width="1.2" stroke-dasharray="3 3"/><text x="35" y="140" class="mk-n">'+(n?'Yours':'His')+'</text></g>';
   s.stage.innerHTML='<svg class="mk" viewBox="0 0 250 150">'+cup(40,0)+cup(140,1)+'<g class="tea-pot"><path d="M0 0q16 -16 34 -6l14 -10 3 4-12 14q2 14 -8 20h-24q-10 -8 -7 -22z" fill="#2a2630" stroke="#a8a29b" stroke-width="1.2"/><path class="tea-stream" d="M46 -8q8 4 8 18v40" fill="none" stroke="#7d8f5a" stroke-width="2.4" opacity="0"/></g></svg><div class="cg-pips mk-bar"><u></u></div>';
   const fills=[...s.stage.querySelectorAll('.tea-fill')],pot=s.stage.querySelector('.tea-pot'),stream=s.stage.querySelector('.tea-stream'),bar=s.stage.querySelector('.mk-bar u');
   s.say(api.practiced?'I left the cups where you like them. Mind my sleeve, I’ve got flour everywhere.':'To the line. His first. A cup poured short tells a guest he is not welcome; a cup poured over tells him you were not watching.');
   s.d.classList.add('teaLive');
-  const draw=()=>{globalThis.__tea=live||lv[1]>0?{i,lv:[lv[0],lv[1]],held,served:!live}:null;fills.forEach((f,n)=>{const h=60*Math.min(1,lv[n]);f.setAttribute('y',122-h);f.setAttribute('height',h)});
+  const draw=()=>{globalThis.__tea=live||lv[1]>0?{i,lv:[lv[0],lv[1]],held,served:!live,turned:turned||api.practiced,shared,older:api.practiced,ack}:null;fills.forEach((f,n)=>{const h=60*Math.min(1,lv[n]);f.setAttribute('y',122-h);f.setAttribute('height',h)});
     pot.setAttribute('transform','translate('+(i?111:11)+' 22) rotate('+(held?16:0)+' 20 10)');stream.setAttribute('opacity',held?1:0);
     bar.style.cssText='display:block;width:'+Math.round(Math.min(1,lv[i]||0)*100)+'%;height:3px;background:#e9e3d8'};
   const end=()=>{live=false;draw();s.clear();s.say(api.practiced?'He goes on kneading. Between turns of the dough he reaches for his cup, exactly where you set it.':spills+shorts?'He looks at the two cups a moment longer than tea deserves. “Level. Good. A wiped table is still a table.”':'He looks at the two cups a moment longer than tea deserves. “Level. First time.” It is the nearest he comes to boasting about you.');removeEventListener('pointerup',up);removeEventListener('pointercancel',up);tableThread(s,api,done)};
-  const up=()=>{if(!held||!live)return;held=false;const v=lv[i];
+  const up=e=>{if(!held||!live||e.pointerId!==pouringId)return;held=false;const v=lv[i];
     if(v<.72){shorts++;s.say(['More. That is a cup for someone you want to leave.','Up to the line, Shibu. The tea is not rationed.'][shorts%2])}
     else{api.sfx('ui');if(i===0){i=1;s.say('Now yours. The same. Nobody at this table gets less.')}else end()}
     draw()};
@@ -416,8 +430,23 @@ function tea(api,done){
   (function loop(now){if(!live)return;const dt=Math.min(.05,(now-last)/1000);last=now;
     if(held){lv[i]+=dt/2.6;if(lv[i]>=.93){held=false;lv[i]=0;spills++;api.sfx('deny');s.say(['Over the rim. That cup belongs to the table now. Wipe, and again.','Watch the tea, not the pot.','Slower. You have all evening and so does the kettle.'][Math.min(2,spills-1)])}}
     if(held||now===lastDraw||wasPouring)draw();wasPouring=held;requestAnimationFrame(loop)})(last);
+  if(!api.practiced){
+    const offer=(label,key,complete,reply)=>{
+      const button=s.btn(label,()=>{
+        if(!live||held||button.disabled)return;
+        button.disabled=true;
+        if(key==='turnedCup')turned=true;else shared=true;
+        api.rememberMeal(key);
+        ack=performance.now();draw();api.sfx('ui');s.say(reply);
+      });
+      button.disabled=complete;
+    };
+    offer('Turn his cup','turnedCup',turned,'You saw the chip? I’ve been catching my lip on that since before you had teeth.');
+    offer('Share the daikon','sharedDaikon',shared,'The last slice? Well, pass me the knife. Fair’s fair.');
+  }else if(shared)s.say('That slice beside your cup is yours. I remember who gave me the last one. Now, tea.');
+  let pouringId;
   const hold=s.btn('Hold to pour',()=>{});hold.className='mk-hold';
-  hold.addEventListener('pointerdown',e=>{e.preventDefault();if(live){held=true;api.sfx('rustle')}});addEventListener('pointerup',up);addEventListener('pointercancel',up);
+  hold.addEventListener('pointerdown',e=>{e.preventDefault();if(live&&!held){pouringId=e.pointerId;held=true;api.sfx('rustle')}});addEventListener('pointerup',up);addEventListener('pointercancel',up);
 }
 function flint(api,done){
   const s=sheet('Light the lamp','Elias');let hits=0,t=0,live=true,last=performance.now();

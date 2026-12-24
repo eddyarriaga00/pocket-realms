@@ -1529,7 +1529,13 @@ export async function createR3D(G) {
           const wall=new T.Mesh(new T.CylinderGeometry(.085,.062,.13,16,1,true),new T.MeshLambertMaterial({color:0xe9e3d8,side:T.DoubleSide}));wall.position.set(cx,.895,cz);
           const foot=new T.Mesh(new T.CylinderGeometry(.062,.062,.012,16),lam(0xcfc8bc));foot.position.set(cx,.836,cz);
           const liq=new T.Mesh(new T.CylinderGeometry(.08,.08,.004,16),new T.MeshLambertMaterial({color:0x6f8450,emissive:0x1c2412}));liq.position.set(cx,.84,cz);
-          g.add(wall,foot,liq);cups.push({cx,cz,liq});
+          if(!cups.length){
+            // A missing sliver of porcelain. The tea stays level as the cup turns.
+            const rim=wall.geometry.attributes.position;
+            for(const j of [0,16])rim.setY(j,.033);
+            wall.geometry.computeVertexNormals();
+          }
+          g.add(wall,foot,liq);cups.push({cx,cz,liq,wall});
         }
         const pot=new T.Group(),iron=lam(0x2b2832);
         const body=new T.Mesh(new T.SphereGeometry(.12,14,10),iron);body.scale.y=.78;
@@ -1538,13 +1544,48 @@ export async function createR3D(G) {
         const handle=new T.Mesh(new T.TorusGeometry(.085,.011,6,14,Math.PI),lam(0x5a4632));handle.position.y=.09;
         pot.add(body,lid,spout,handle);
         const stream=new T.Mesh(new T.CylinderGeometry(.007,.009,1,6).translate(0,-.5,0),new T.MeshBasicMaterial({color:0x9bb06c,transparent:true,opacity:.85}));
-        g.add(pot,stream);g.position.y=.079; /* bench .82 + board .089 - cup foot .83 */F.g.add(g);F.teaSet={g,cups,pot,stream,settle:0,tilt:0,x:4.2,z:4.7};
+        // Both cups share one translucent mesh. Reveal the second wisp only
+        // when that cup has tea. No texture, particle system or frame allocations.
+        const mist=new T.BufferGeometry(),verts=[],colors=[];
+        for(const cup of cups){
+          for(let i=0;i<10;i++){
+            for(const corner of [0,1,2,2,1,3]){
+              const h=(i+(corner>>1))*.1;
+              const x=cup.cx+.022*Math.sin(h*7)+((corner&1)-.5)*(.012+.02*h);
+              verts.push(x,.96+h*.19,cup.cz);
+              colors.push(1,.92,.8,.16*(1-h));
+            }
+          }
+        }
+        mist.setAttribute('position',new T.Float32BufferAttribute(verts,3));
+        mist.setAttribute('color',new T.Float32BufferAttribute(colors,4));
+        const steam=new T.Mesh(mist,new T.MeshBasicMaterial({transparent:true,vertexColors:true,depthWrite:false,side:T.DoubleSide}));
+        steam.material.forceSinglePass=true;
+        g.add(steam);
+        const dish=new T.Group();
+        const saucer=new T.Mesh(new T.CylinderGeometry(.103,.074,.024,16),lam(0x774031));
+        const slice=new T.Mesh(new T.CylinderGeometry(.067,.066,.026,14),lam(0xffdfa0));
+        slice.position.y=.024;dish.add(saucer,slice);
+        g.add(dish,pot,stream);g.position.y=.079; /* bench .82 + board .089 - cup foot .83 */F.g.add(g);F.teaSet={g,cups,pot,stream,dish,steam,settle:0,tilt:0,x:4.2,z:4.7};
       }
       if(F.teaSet){
-        const S=F.teaSet;S.g.visible=!!tea;
+        const S=F.teaSet;S.g.visible=!!tea;if(!tea)S.active=false;
         if(tea){
           const c=S.cups[tea.i?1:0],k=Math.min(1,dt*6);lightAt(v.x+4.5,y0+2.05,v.y+5.5,'#ffe2cf',2.6,4.2);
           S.cups.forEach((q,n)=>{const v=Math.min(1,tea.lv[n]||0);q.liq.visible=v>.01;q.liq.position.y=.842+.112*v;q.liq.scale.setScalar(.8+.2*v)});
+          S.steam.visible=tea.lv[0]>.15;
+          if(S.steam.visible){
+            S.steam.geometry.setDrawRange(0,tea.lv[1]>.15?120:60);
+            S.steam.position.x=G.gentle?0:.014*Math.sin(t*2);
+            S.steam.position.y=G.gentle?0:.009*Math.sin(t*3);
+          }
+          const ease=G.gentle||!S.active?1:k;
+          S.active=true;
+          const cup=S.cups[0].wall;
+          cup.rotation.y+=((tea.turned?Math.PI/2:Math.PI)-cup.rotation.y)*ease;
+          S.dish.position.z+=((tea.older||!tea.shared?5.12:4.87)-S.dish.position.z)*ease;
+          S.dish.position.x=4.62;S.dish.position.y=.843;
+          S.dish.visible=!tea.older||tea.shared;
           const rest=tea.served;
           S.x+=((rest?3.81:c.cx-.27)-S.x)*k;S.z+=((rest?5.03:c.cz)-S.z)*k;
           S.tilt+=((rest ? 0 : tea.held ? .78 : .08)-S.tilt)*k;
@@ -3336,13 +3377,14 @@ export async function createR3D(G) {
     if(frameChild){ /* the childhood chapters place Elias themselves */
       const c=frameChild;
       kumoTick(c,dt,t);
+      const thanks=c.tea?.ack&&!G.gentle?(performance.now()-c.tea.ack)*.001:2;
       if(c.elias&&!c.asElias&&(!G.indoor||c.indoors)){const x=c.elias.x*TS,y=c.elias.y*TS;
         if(c.eliasMounted && kumo?.root.visible){
           person(elias,elias.look,x,y,kumo.yaw,dt,{
             ride:true,aerial:'ride',lift:.88+kumo.spine.position.y*.56,
             snap:40,height:elias.height,still:true,always:true
           });
-        }else person(elias,elias.look,x,y,c.eliasSit?0:null,dt,{idleYaw:Math.atan2(P.x-x,P.y-y),snap:6,height:elias.height,seated:!!c.eliasSit,still:!!c.eliasSit,alt:c.eliasSit?STEP_SIT:0,always:true,house:!!c.indoors,chore:c.waveHome>0&&c.waveHome<=1.8?{work:'greet',beat:1.8-c.waveHome}:c.lantern&&!c.eliasSit?{work:'lantern',beat:t}:null});}
+        }else person(elias,elias.look,x,y,c.eliasSit?0:null,dt,{idleYaw:Math.atan2(P.x-x,P.y-y),snap:6,height:elias.height,seated:!!c.eliasSit,still:!!c.eliasSit,alt:c.eliasSit?STEP_SIT:0,always:true,house:!!c.indoors,chore:thanks<1.5?{work:'thanks',beat:thanks}:c.waveHome>0&&c.waveHome<=1.8?{work:'greet',beat:1.8-c.waveHome}:c.lantern&&!c.eliasSit?{work:'lantern',beat:t}:null});}
       if(c.cast&&!G.indoor)for(const a of c.cast){const A=kin(a.who,c.kin||1),x=a.x*TS,y=a.y*TS;
         person(A,A.look,x,y,null,dt,{always:true,idleYaw:Math.atan2(P.x-x,P.y-y),snap:5,height:A.height,chore:a.baby?{work:'cradle',beat:t}:null});babyOn(chars.get(A),!!a.baby);}
       gravesTick(c.graves||0,c.searching);

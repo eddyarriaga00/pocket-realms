@@ -12,8 +12,13 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     await r.fulfill({response,body:await response.text()+`
       window.supper=age=>{
         const c=P.stats.lostForest.child;
+        if(age===12&&${!!process.env.CARE})Object.assign(c.said??={},{turnedCup:true,sharedDaikon:true});
         c.beat=CHILD.findIndex(b=>b.mid==='tea'&&b.age===age);
         childEnter();forestPlace(440.5*T,203.3*T);renderUsePrompt();
+      };
+      window.savedMeal=()=>{
+        const c=recordedSave(JSON.parse(localStorage.getItem(SAVE_KEY))).stats.lostForest.child;
+        return [c.said.turnedCup,c.said.sharedDaikon];
       };
       window.savedAge=()=>recordedSave(JSON.parse(localStorage.getItem(SAVE_KEY))).stats.lostForest.child.threadAge;
     `});
@@ -24,7 +29,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
   await p.waitForSelector('#chronicle.in',{timeout:90000});await p.tap('.ch-skip');
   await p.waitForFunction(()=>document.querySelector('#bUse').textContent.includes('Listen'),null,{timeout:60000});
   const age=Number(process.env.AGE||7);
-  if(age===12)await p.setViewportSize({width:640,height:435});
+  if(age===12||process.env.WIDE)await p.setViewportSize({width:640,height:435});
   await p.evaluate(age=>supper(age),age);
   await p.locator('#bUse').filter({hasText:age===7?'Go in':'Come in'}).tap();
   for(let i=0;i<2;i++){
@@ -32,6 +37,17 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
   }
   await p.waitForSelector('.teaLive');
   console.log('At table',age);
+  const care=!!process.env.CARE;
+  if(age===7&&care){
+    await p.tap('.teaLive .cg-foot button:first-child');
+    await p.waitForTimeout(600);
+    await p.screenshot({path:'/tmp/meal-'+p.viewportSize().width+'.png'});
+    await p.tap('.teaLive .cg-foot button:nth-child(2)');
+    assert.deepEqual(await p.evaluate(()=>savedMeal()),[true,true]);
+    await p.waitForTimeout(560);
+    await p.screenshot({path:'/tmp/dish-'+p.viewportSize().width+'.png'});
+  }else assert.equal(await p.locator('.teaLive .cg-foot button').count(),age===7?3:1);
+  if(care&&age===12)assert.match(await p.innerText('.cg-say'),/slice beside your cup/);
   for(let i=0;i<2;i++){
     await p.evaluate(()=>document.querySelector('.mk-hold').dispatchEvent(new PointerEvent('pointerdown')));
     await p.waitForFunction(i=>__tea.lv[i]>.76,i);
@@ -46,6 +62,19 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
   await p.screenshot({path:'/tmp/thread-'+age+'.png'});
   await tap('Once more');await tap('Continue');
   await p.waitForSelector('#forestScene');
+  if(care&&age===7){
+    await p.waitForTimeout(1200);
+    assert.match(await p.innerText('#forestScene'),/quarter turn/);
+    await p.reload({waitUntil:'domcontentloaded'});
+    await p.tap('#start.ready #tapGo');
+    await p.waitForFunction(()=>window.__game?.P.stats.lostForest?.child?.said?.turnedCup,null,{timeout:60000});
+    assert.deepEqual(await p.evaluate(()=>savedMeal()),[true,true]);
+  }
+  if(care&&age===12){
+    await p.waitForTimeout(1500);
+    assert.match(await p.innerText('#forestScene'),/Seven years old/);
+    await p.screenshot({path:'/tmp/return-meal.png'});
+  }
   assert.deepEqual(errors,[]);
   console.log('Two cups, answer, save, repeat and leave passed',age);
  }finally{await b.close()}
