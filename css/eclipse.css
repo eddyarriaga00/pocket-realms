@@ -1227,3 +1227,21 @@ body:has(#ecPause) #subs {visibility:hidden}
 #bag .compareArmour{color:#edd1a4;font:italic 16px/1.25 Georgia,serif;margin:0 0 8px}
 /* Keep the chapter title behind menus opened during the first fade. */
 body.menu-open #chapCard,body:has(#bag.open) #chapCard {visibility:hidden}
+
+/* A single line in the existing vitals frame, away from the camera. */
+#fieldProgress{display:none}
+body.r3d.eclipseRoam #fieldProgress{
+  display:flex;align-items:center;gap:6px;max-width:190px;pointer-events:none;
+  font:600 10px/1.25 var(--caps);font-variant-numeric:tabular-nums;
+  color:var(--bone);text-shadow:0 1px 3px #000,0 0 4px #000;white-space:nowrap
+}
+#fieldProgress b{color:#ffdda5;letter-spacing:.06em}
+#fieldProgress i{flex:1;height:3px;background:linear-gradient(to right,#edcb92 var(--earned),#100e14c9 var(--earned));box-shadow:0 0 0 1px #100e1499}
+#bag .fieldGuide{background:#201b1e;color:#e8dfce;border:1px solid #d8b58755;padding:0 12px;margin-bottom:10px;font:16px/1.35 var(--book)}
+#bag .fieldGuide summary{padding:13px 0;cursor:pointer;font:600 13px/1.4 var(--caps);color:#e9cc9b}
+#bag .fieldGuide p{margin:0 0 12px}
+body.eclipseRoam :is(#combo,#styleBox){display:none!important}
+body.eclipseRoam #fieldProgress i:not(:empty){
+  height:auto;background:none;box-shadow:none;text-align:center;font:inherit;color:#ffd1ae;
+  overflow:hidden;text-overflow:ellipsis
+}

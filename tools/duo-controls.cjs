@@ -149,8 +149,17 @@ const { webkit } = require('playwright');
             });
           const clashes = block;
           if (document.body.classList.contains('eclipseRoam')) {
+            const meter = document.getElementById('fieldProgress');
+            meter.querySelector('i').textContent = '12 hits · B';
+            if (
+              !meter.textContent.includes('Lv ' + __game.P.lvl) ||
+              !meter.textContent.includes(__game.P.xp + ' / ') ||
+              meter.scrollWidth > meter.clientWidth + 1
+            )
+              clashes.push('level or XP');
             for (const id of [
               'pframe',
+              'fieldProgress',
               'hpBar',
               'fpBar',
               'stBar',
@@ -224,6 +233,8 @@ const { webkit } = require('playwright');
     await p.evaluate(() => {
       // Keep roaming monsters from opening the death screen during rotation.
       __game.P.iT = 120;
+      __game.P.lvl = 17;
+      __game.P.xp = 319;
       __game.P.hp = __game.P.maxHp;
     });
     await p.waitForFunction(

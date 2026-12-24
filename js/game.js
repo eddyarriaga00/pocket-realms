@@ -1,3 +1,4 @@
+import {fieldChain,wildFoe,witnessLoss,retreat} from './eclipse/field-combat.js';
 import {roadTraders} from './eclipse/road-trade.js';
 import {ARMOUR,armourIcon,wornArmour,wearArmour,afterArmour,protection} from './eclipse/armour.js';
 import {recipeBook} from './eclipse/recipe-book.js';
@@ -1723,6 +1724,7 @@ function plungeHit(drop) {
   if (boss && boss.phase === 'fight' && Math.hypot(boss.x - P.x, boss.y - P.y) < R + 20) { hitBoss(n); hit++; }
   if (hit) callout = { text: 'PLUNGE', col: c, life: 0.9, max: 0.9 }; else if (!(P.stats.plungeTip)) { P.stats.plungeTip = 1; toast('Plunge! Attack while gliding to dive onto foes below.', 2600); }
 }
+const fieldLinks=fieldChain();
 function doAttack() {
   if (P.car || (BUS.riding || CAB.riding || MONO.riding || WHEEL.riding || BALLOON.riding)) return;
   envHit(P.x + Math.cos(P.angle) * 14, P.y + Math.sin(P.angle) * 14, 20, PARTY.el());
@@ -1787,13 +1789,29 @@ function doAttack() {
     refreshWinter();
   }
   if (wid !== 'fist'||eclipse) slashes.push({ eclipse, x: P.x, y: P.y - 12, a: P.angle, life: fin ? 0.2 : 0.16, max: fin ? 0.2 : 0.16, by: P, fin, bat: wid === 'bat', col: PARTY.el() ? EL[PARTY.el()].col : null });
+  const field=exploringEclipse() && !P.riding && !duel;
+  const link=field?fieldLinks.start(time,wid):null;
+  let linked=false;
   let hitSomething = false;
   const base = (W.twin ? 0.62 : 1) * ((W.dmg ? W.dmg + Math.floor(P.lvl / 3) : BLADE_DMG[P.blade]) + (f?.awakened&&wid==='blade'?Math.floor(P.lvl/3):0) + bonus('dmg') + RELIC.atk()) * (fin ? 1.6 * RELIC.finK() * (PARTY.el() ? RELIC.elK() : 1) : 1) * pathDmg() * (perk('blade') && !W.gun ? 1.1 : 1) * WISH.dmgK() * RELIC.atkK() * (W.gun ? 1 : PARTY.talK('atk')) * pdK() * PARTY.resoAtk(), critP = 0.12 + (bonus('crit') + RELIC.cr()) / 100 + (path() === 'reaver' ? 0.08 : 0);
-  for (const e of enemies) if (!e.dead && Math.hypot(e.x - hx, e.y - 4 - hy) < reach + (e.rad || 0)) {
-    const crit = Math.random() < critP;
-    damage(e, Math.round(base * (crit ? 2 + RELIC.cdK() : 1)), P.angle, { fin: fin || (W.kb && Math.random() < 0.4), crit, el: fin ? PARTY.el() : null, col: fin && PARTY.el() && !crit ? EL[PARTY.el()].col : undefined }); hitSomething = true;
+  for (const e of enemies) {
+    if(e.dead)continue;
+    const eligible=field&&wildFoe(e);
+    const special=eligible&&link;
+    if(Math.hypot(e.x-hx,e.y-4-hy)>=reach+(e.rad||0)+(special?special.reach:0))continue;
+    const crit = Math.random() < critP, before=e.hp;
+    damage(e, Math.round(base * (special?special.power:1) * (crit ? 2 + RELIC.cdK() : 1)), P.angle, { fin: fin || (W.kb && Math.random() < 0.4), crit, el: fin ? PARTY.el() : null, col: special?special.color:fin && PARTY.el() && !crit ? EL[PARTY.el()].col : undefined });
+    hitSomething=true;
+    if(eligible && e.hp<before)linked=true;
     P.charge = Math.min(100, P.charge + (fin && wid==='blade' && f?.winter?.index>=5 ? 4 : 0) + (P.cloak ? 15 : 11) * (P.rested ? 1.2 : 1));
   }
+  if(field){
+    fieldLinks.finish(time,P.atkCd,link,linked);
+    if(link && linked){
+      float(P.x,P.y-38,link.name,link.color,true);
+      slashes.push({x:P.x,y:P.y-12,a:P.angle+.55,life:.21,max:.21,by:P,fin:true,col:link.color});
+    }
+  }else fieldLinks.reset();
   /* paired swords: the short sword follows the long one through the same line a moment later */
   if (W.twin) echoes.push({ t: fin ? 0.13 : 0.1, hx, hy, reach, base, critP, a: P.angle, fin });
   if (duel && duel.t <= 0 && Math.hypot(duel.bot.x - hx, duel.bot.y - 9 - hy) < reach + 3) {
@@ -1994,6 +2012,15 @@ function damage(e, n, a, o = {}) {
     if (o.by !== 'bot' && e.kind !== 'hare' && !e.ramp && !P.dead) {
       if (P.stats.echoEnd === 'archive') P.hp = Math.min(P.maxHp, P.hp + 3);
       recordHunt();
+      if(exploringEclipse() && wildFoe(e)){
+        let fled=0;
+        for(const other of enemies){
+          if(witnessLoss(other,e,time,9*T)){
+            if(++fled<=3)float(other.x,other.y-27,'Fear','#eacfa3',true);
+          }
+        }
+        if(fled)toast('The pack breaks. They watched three fall.',1900);
+      }
     }
     if (o.by !== 'bot') PARTY.bond(e.elite || e.rare || e.wb ? 12 : 2); RELIC.onKill(); if (o.by !== 'bot' && Math.random() < (e.elite || e.rare ? 0.25 : 0.025)) RELIC.drop(e.elite || e.rare ? 1 : 0, e.rare ? 'Dropped by ' + (e.name || 'a rare foe') : 'Dropped by a foe'); if (e.elite) { give('coin', 12 + ((Math.random() * 10) | 0), e.x, e.y - 30); gainXP(25); } SOC.event('kill'); if (o.by !== 'bot') buzz(e.rare || e.warden ? [20, 30, 40] : 22); (P.stats.k ||= {})[e.kind] = (P.stats.k[e.kind] || 0) + 1; localEvent(e.kind);
     shatter(e.x, e.y - (e.kind === 'shade' ? 10 : 5), SHARD_COLS[e.kind], e.kind === 'wolf' || e.kind === 'shade' ? 26 : 18);
@@ -2064,6 +2091,7 @@ function hurt(n, fx, fy, cause = 'Combat') {
     if (n >= P.hp && !(P.breathCd > 0)) { n = Math.max(0, Math.ceil(P.hp) - 1); P.breathCd = 75; P.breathIT = 1; callout = { text: 'LAST BREATH', col: '#ff6ad5', life: 1.3, max: 1.3 }; slow = 0.55; sfx('bell'); rings.push({ x: P.x, y: P.y, life: 0.6, max: 0.6, r: 40, col: '#ff6ad5' }); }
     P.rally = Math.round(n * 0.5); P.rallyT = 4.5; }
   if (P.riding) { ride(false); toast('Thrown from the saddle!'); }
+  if(n>0)fieldLinks.reset();
   P.hp -= n; P.iT = P.breathIT ? 1.6 : 0.8; P.breathIT = 0; P.hurtFlash = 0.25; if (boss && boss.meter) boss.meter.took += n; chain.n = 0; chain.t = 0; const a = Math.atan2(P.y - fy, P.x - fx);
   shake(0.45, a, 3); stop(0.06); move(P, Math.cos(a) * 8, Math.sin(a) * 8);
   float(P.x, P.y - 32, '-' + n, '#ff6b7a', true); sfx('hurt'); buzz(35);
@@ -2079,6 +2107,7 @@ function dash() {
   P.dashBuf = 0; if (!spend(16)) return;
   const [ix, iy] = moveIn(); // the way the stick points (relative to the camera), else the way you face
   P.dashA = Math.hypot(ix, iy) > 0.2 ? Math.atan2(iy, ix) : P.angle;
+  if(exploringEclipse())fieldLinks.dash(time);
   P.dashT = 0.16; if (tires()) P.rollT = 0.3; RELIC.onDash(); P.dashCd = (PARTY.el() === 'electro' ? 0.45 : 0.7) * (P.stats.echoEnd === 'relay' ? 0.8 : 1); P.lungeT = 0; burst(P.x, P.y, '#dfe9f5', 6, 30, 0.3, 0); sfx('dash'); buzz(12);
 }
 // a hero's burst opens with a cinematic: time stops, the camera swings round to the hero's face as they cast, the
@@ -2553,6 +2582,8 @@ function updateFires(dt) {
   }
 }
 function die(cause = 'Defeated') {
+  fieldLinks.reset();
+  for(const e of enemies){e.olderLoss=e.lastLoss=undefined;e.fear=0}
   if (P.dead) return;
   exposureTime = 0;
   if(kitPlan)toggleBuild(false);
@@ -2661,6 +2692,7 @@ function travel(f) {
   }, () => enterFloor(f));
 }
 function enterFloor(f) {
+  fieldLinks.reset();
   if (trial) endTrial(false); if (rift) endRift(false);
   if (RESCUE.on) RESCUE.end();
   P.floors[FLOOR] = floorData();
@@ -5692,7 +5724,13 @@ const MENU = {
       </div></div>`;
     }).join('');
     const learned = Object.values(ARTS).filter(artOpen).length;
-    return `${selectors('arts',artView,[['all','All skills'],['open','Learned'],['next','Locked']])}<div class="sec">Loadout <em>buttons 1 – 3</em></div><div class="loadout">${slots}</div>${loadoutCards()}
+    const guide=exploringEclipse()?`<details class="fieldGuide"><summary>Field combat · Combos &amp; fear</summary>
+      <p><b>Briar Cross</b> · Land a melee hit, dash, then strike again within 0.65 seconds for a stronger cut.</p>
+      <p><b>Reaping Arc</b> · Keep landing hits after your third swing. The fourth reaches farther and can catch a group.</p>
+      <p><b>Bell Breaker</b> · Land the fifth blow for 85% extra damage. Missing, switching melee weapons or taking damage breaks the sequence.</p>
+      <p><b>Fear</b> · A wild monster that sees three nearby foes fall to you within eight seconds hesitates, then flees. Use the opening to give chase or catch your breath. Elite foes and bosses hold their ground.</p>
+    </details>`:'';
+    return `${guide}${selectors('arts',artView,[['all','All skills'],['open','Learned'],['next','Locked']])}<div class="sec">Loadout <em>buttons 1 – 3</em></div><div class="loadout">${slots}</div>${loadoutCards()}
       <div class="sec">Sword arts <em>${learned} of ${Object.keys(ARTS).length} learned</em></div><div class="alist">${list || '<p>All skills learned.</p>'}</div>`;
   },
   craft() {
@@ -5965,6 +6003,10 @@ function updateEnemies(dt) {
     if (e.frozen > 0) { e.frozen -= dt; continue; } // locked in ice
     if (e.stun > 0) { e.stun -= dt; continue; } // reeling from a broken shield
     if (e.stag > 0) { e.stag -= dt; continue; } // staggered: poise broken, wide open
+    if(e.fear>0){
+      if(exploringEclipse() && !P.dead){retreat(e,P,dt,move);continue}
+      e.fear=0;
+    }
     if (e.kind === 'thug') { BRAWL.ai(e, dt); continue; }
     let tgt = P.dead || (protectedPlayer && !e.ramp) ? null : P, td = tgt ? dist(e, P) : 1e9; if (td > 24 && td < 1e9) td *= (1 + fogK() * 0.6) * (P.stance === 'crawl' ? 1.8 : P.stance ? 1.4 : 1); // in fog, or kept low, they notice you later
     for (const b of bots) { const d = dist(e, b); if (d < td - 20 && !warded(b)) { td = d; tgt = b; } }
@@ -7106,7 +7148,12 @@ function hud(dt) {
   { const ba = $('#bAtk'), melee = !curW().gun, ctr = melee && !!BRAWL.threat(), fin = melee && !ctr && BRAWL.marks().some(m => m.k === 'stag' && enemies.some(e => !e.dead && e.stag > 0 && dist(e, P) < 46));
     ba.classList.toggle('ctr', ctr); ba.classList.toggle('fin', fin); ba.style.setProperty('--chg', BRAWL.charge.toFixed(3)); ba.classList.toggle('chg', BRAWL.charge > 0);
     skateHud();
-    const st = BRAWL.style(), sb = $('#styleBox'); sb.classList.toggle('on', !!st && st.n >= 3); if (st && st.n >= 3) { const k = st.n + '|' + st.r[1]; if (sb.dataset.k !== k) { sb.dataset.k = k; sb.querySelector('b').textContent = st.n; const i = sb.querySelector('i'); i.textContent = st.r[1]; i.style.setProperty('--c', st.r[2]); sb.classList.remove('pop'); void sb.offsetWidth; sb.classList.add('pop'); } } }
+    const st = BRAWL.style(), sb = $('#styleBox');
+    if(exploringEclipse()){
+      const hits=$('#fieldProgress i');
+      if(hits)hudText(hits,st?.n>=3?st.n+' hits · '+st.r[1]:chain.n>=3?chain.n+' hits':'');
+    }
+     sb.classList.toggle('on', !!st && st.n >= 3); if (st && st.n >= 3) { const k = st.n + '|' + st.r[1]; if (sb.dataset.k !== k) { sb.dataset.k = k; sb.querySelector('b').textContent = st.n; const i = sb.querySelector('i'); i.textContent = st.r[1]; i.style.setProperty('--c', st.r[2]); if(!exploringEclipse()){sb.classList.remove('pop'); void sb.offsetWidth; sb.classList.add('pop');} } } }
   $('#foodBar').style.width = P.food + '%'; $('#warmBar').style.width = P.warm + '%'; { const mc = $('#moodChip'), h = LIFE.chip(); if (mc && mc.dataset.h !== h) { mc.dataset.h = h; mc.innerHTML = h; } }
   $('#foodBar').closest('.bar').classList.toggle('low', P.food < 20);
   $('#warmBar').closest('.bar').classList.toggle('low', P.warm < 20);
@@ -7167,6 +7214,16 @@ function hud(dt) {
   const remaining=sunset(clock.lightSeason)-clock.t, toNight=remaining*dayLength();
   const zone = warded() && !RMPG.on ? '<strong style="color:#6bffca">◆ SAFE</strong>' : 'F' + FLOOR;
   hudMarkup($('#clock'),exploringEclipse()?ageLabel(P.stats.lostForest)+' · Day '+clock.day:onForestPath()?(childActive()&&childBeat()?.asElias?'':(inWard(P.stats.lostForest)?'Aozora':'Lost Forest')+' · ')+(childActive()?(childBeat()?.asElias?'Elias · Seven years earlier'+(childBeat().chapterDay?' · Day '+childBeat().chapterDay:''):'Age '+(childBeat()?.age||7)):'Age '+P.stats.lostForest.age):remaining>0&&remaining<.14 ? `<b class="warn">☾ Night in ${Math.ceil(toNight)}s</b><span>${zone}</span>` : `<b>${gameTime()}</b><span>${clock.night ? '☾' : '☀'} Day ${clock.day}</span><span>${zone}</span>`);
+  if(exploringEclipse()){
+    const meter=$('#fieldProgress');
+    if(meter && (meter._level!==P.lvl || meter._xp!==P.xp)){
+      const goal=needXP(P.lvl);
+      meter._level=P.lvl;meter._xp=P.xp;
+      hudText(meter.firstElementChild,'Lv '+P.lvl);
+      hudText(meter.lastElementChild,P.xp+' / '+goal+' XP');
+      meter.style.setProperty('--earned',pct(P.xp,goal));
+    }
+  }
   hudText($('#lvl'),P.lvl); hudText($('#pname'),P.name||'You'); hudText($('#pcash'),cash(P.inv.coin||0));
   if(!onForestPath()&&!exploringEclipse()) { const pm = (name, who, col, hp, star) => `<div class="pm ${star ? 'in' : ''}" data-who="${who}" style="--c:${col}"><b>${star ? '★ ' : ''}${name}</b><div><i style="width:${(hp * 100).toFixed(0)}%;background:${hp > 0.5 ? '#5fe0c8' : hp > 0.25 ? '#8fd3ff' : '#ff6a8a'}"></i></div></div>`;
     const rows = [...[...peerParty].map(id => net.peers.get(id)).filter(Boolean).map(p => pm(p.name || 'Wanderer', p.id, '#3ddc84', p.maxHp ? p.hp / p.maxHp : 1, true)),
