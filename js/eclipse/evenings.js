@@ -27,6 +27,14 @@ const visits=[
     ['12','16','20'],[1,0,2],
     'Amelia signs the bottom of your page and passes you the pencil. “Your turn to write a question.”'],
   ['cut','Red post',418.2,196.5,'Daniel','Eclipse practice'],
+  ['stair','Washhouse',414.5,196.5,'Daniel','The step that wakes Leo',
+    'The tread lifts under your heel. “Hold the other end?” Daniel slips a cord beneath it. “Pull it level, tie it off, then try your weight.”',
+    ['Test with your heel','Draw the tread level','Tie two turns'],[1,2,0],
+    'You put your whole weight on the step. Upstairs Leo turns over and goes on sleeping. Daniel climbs back down in his socks, grinning.'],
+  ['boots','Washhouse',414.5,196.5,'Lily','One wet sock',
+    'A damp heel points to the stairs. Bare toes start halfway up. A single muddy boot sits by the door. Follow the prints back to where they began.',
+    ['The bare toes','The boot by the door','The wet heel'],[0,2,1],
+    'You turn the boot upside down. A key drops into your palm. Lily shuts her eyes. “I’ve had the whole house looking for that.”'],
   ['tea','Washhouse',414.5,196.5,'Lily','Two cups at the window',
     'Lily has saved the last pot. “What will you miss when you leave?”',
     ['The noise at supper','Our walks to the well','Having someone wait up'],null,
@@ -37,6 +45,11 @@ export function available(f,id){
   if(!f?.dawn||f.done||f.away||f.hall||f.line!=null||f.winter?.active)return false;
   if(id==='mare'||id==='tin')return f.step===5&&!!f.seen?.railHome;
   if(!f.seen?.shelter||f.step<9||f.step>20||f.seen.walk)return false;
+  if(id==='stair'||id==='boots'){
+    if(!f.seen.place||f.step<14||f.step>=18||f.step===16&&!f.seen.vigil||f.dawn.visits?.[id])return false;
+    const s=f.child?.said;
+    return id==='stair'?!!(f.boardBound||f.trapMended):!!(s?.firstTracks||s?.bedGrass||s?.snagThread);
+  }
   if(id==='tea')return f.step===20&&!!f.seen.award&&!f.dawn.visits?.tea;
   if(id==='class')return !!f.seasons&&f.step>=15&&f.step<18;
   if(id==='cut')return !!f.seasons&&!!f.seen.shaving;
@@ -138,7 +151,7 @@ export function visit(f,list,sound,exit){
       recordVisit(f,id,{errors,choice});
       sound('bell');page(person,title,text,true);
       button('Back to the road',leave);
-      if(id!=='tea')button('Practice again',()=>play(v),'footer');
+      if(id!=='tea'&&id!=='boots'&&id!=='stair')button('Practice again',()=>play(v),'footer');
     };
     if(id==='cut'){
       page(person,title,'Stop the edge as soon as it reaches the mark.');

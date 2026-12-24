@@ -66,12 +66,18 @@ export function examStop(f){
   const m=f.seen;
   if(f.step===18)return !m.board?board:m.board==='five'&&!m.revise?revise:null;
   if(f.step===19&&m.cart){
-    if(!m.watch)return {...watch,lines:[
+    const practice=f.dawn?.visits;
+    if(!m.watch)return {...watch,choices:practice?.boots||practice?.stair?[
+      ['rope',practice.stair?'Brace the branch with rope':'Take the driver’s rope'],
+      ['lamp',practice.boots?'Read the tracks by lamplight':'Carry the signal lamp']
+    ]:watch.choices,lines:[
       ['lantern','The gate bell',m.cart==='wait'?'You ring again. The driver answers. Out in the pines someone knocks twice on hollow wood. A pause. Twice more.':'You follow the driver’s tracks past the well. A small set of footprints leaves the road. Two knocks sound in the pines.'],
       watch.lines[1]
     ]};
     if(!m.snag)return {...snag,tool:m.watch,lines:[snag.lines[0],['slash','One finger of space',
-      (m.watch==='rope'?'The driver takes the strain on the rope. ':'The lamp shows a gap beneath the bark. ')+
+      (m.watch==='rope'
+        ?practice?.stair?'Two turns, like the stair. The driver holds the far end. You raise the branch a finger’s width. ':'The driver takes the strain on the rope. '
+        :practice?.boots?'You lower the lamp. One heel has dug a deep hole. You pack earth under it until the child can stand. ':'The lamp shows a gap beneath the bark. ')+
       'The guard holds. “Blow out a candle for me.” The sleeve falls still.']]};
     if(!m.escort)return {...returnTrip,lines:[returnTrip.lines[0],['lantern','The driver',
       m.watch==='lamp'?'“Here, let me.” He reaches for the lamp. The child shakes their head and holds it high until the last cart wheel clears the line.':'He hauls in the rope. The missing lamp swings from the knot at its end. “There it is.” You count everyone through.']]};
@@ -93,6 +99,7 @@ export function examStop(f){
         ['tea','Elena',visits.broth?'“You did take the pot off the heat?” She tastes it. “Good. I’ve written down how you do it.”':'Elena puts the last dumpling in your bowl. “You can give it back when you come home.”'],
         ['measure','Daniel',visits.mend?'“I packed the whetstone. I expect it back worn smooth.”':'He checks the buckle on your satchel a third time. This time you let him.'],
         ['siblings','Leo',visits.watch?'“West, middle, east.” His fingers drum on the table. “I can keep watch till you get back.”':'“Leave your boots here. People who leave boots have to come back.”']);
+      if(visits.boots)lines.splice(-1,0,['boots','Lily','She shakes out both your boots. A copper falls out. “You can have that one.”']);
       return {...meal,lines};
     }
     if(!m.walk){
@@ -101,6 +108,7 @@ export function examStop(f){
       lines.splice(1,0,['letter','A note from Sen',needsReview(f)?
         'Inside your field book Sen has marked a page for corrections. “Keep the first answer too. I want my students to see how you found the mistake.”':
         'Sen has tucked a blank lesson sheet inside the cover. “Would you show next year’s candidates how you made your count?”']);
+      if(f.dawn.visits?.stair)lines.unshift(['stairs','Daniel','You make it down all six steps in silence. “I’d rather you woke me,” he says from the kitchen. “I want to see you off.”']);
       return {...walk,lines};
     }
   }

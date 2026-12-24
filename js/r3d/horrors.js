@@ -161,7 +161,7 @@ function hunter() {
     }
     head.name='The Listener';
   });
-  let reach=0;
+  let reach=0,probe=0,grip=0;
   return { root, mats: k.mats, tick(e, dt, t, sp, options={}) {
     const go = Math.min(1, sp * 0.4), q = Math.min(1, dt * 6); near += ((e.near || 0) - near) * q; lis += ((e.listen ? 1 : 0) - lis) * Math.min(1, dt * 9);
     const lurch = Math.max(0, Math.sin(t * 2.3)) * go; body.position.y = 0.05 + Math.sin(t * 1.3) * 0.05 - lurch * 0.06; body.rotation.z = Math.sin(t * 1.15) * 0.05 * (0.3 + go);
@@ -169,6 +169,7 @@ function hunter() {
     const snap=calm?0:Math.max(0,Math.sin(t*2.15))**32;
     reach+=((attack||near*.62)-reach)*(1-Math.exp(-dt*12));
     // It turns an empty socket toward sound, then unfolds its neck to bite.
+    probe+=((e.testing&&!attack?1:0)-probe)*(1-Math.exp(-dt*(calm?5:10)));
     const listen=lis*(1-attack);
     tilt+=((listen*1.28+.12*Math.sin(t*.82)+snap*.47-attack*.26)-tilt)*(1-Math.exp(-dt*(calm?4:14)));
     head.rotation.z=tilt;head.rotation.y=listen*.69+Math.sin(t*.83)*.14*(1-attack);
@@ -181,6 +182,23 @@ function hunter() {
     body.rotation.x=.045+go*.09+near*.09+attack*.09;
     for (const a of arms) { const u = a.userData, i = u.s > 0 ? 0 : 2.2; a.rotation.x = -0.14 - go * 0.3 - near * 1.2 + Math.sin(t * 1.5 + i) * 0.14; a.rotation.z = u.s * (0.1 + near * 0.28 + Math.sin(t * 1.1 + i) * 0.05); u.fore.rotation.x = -0.12 - near * 0.55 - Math.max(0, Math.sin(t * 1.5 + i + 1)) * 0.1; u.hand.rotation.x = -near * 0.5;
       u.fingers.forEach((f, j) => { f.rotation.x = Math.sin(t * 3.2 + j * 1.4 + i) * 0.12 - near * 0.3; f.rotation.z = (j - 1.5) * (0.14 + near * 0.16); }); u.sl.rotation.x = 0.1 + Math.sin(t * 1.4 + i) * 0.12 + go * 0.35; }
+    // Close around the thrown voice. The probing hand stays curled,
+    // unlike the spread fingers of the real counter window.
+    if(e.gathering||grip) {
+      grip+=((e.gathering&&!attack?1:0)-grip)*Math.min(1,dt*5);
+      if(grip<.001)grip=0;
+      body.rotation.x+=.32*grip;
+    }
+    if(probe>.001||grip||attack)for(const arm of arms){
+      const u=arm.userData;
+      arm.rotation.x-=probe*(u.s>0?.82:.18);
+      u.fore.rotation.x-=probe*(u.s>0?.54:.1)+grip*.4;
+      const curl=grip*1.05+probe*(u.s>0?.72:.15);
+      for(const finger of u.fingers){
+        finger.rotation.x-=curl;
+        finger.rotation.z*=1-.65*curl+attack*.68;
+      }
+    }
     for (const g of mantle.children) g.rotation.x = 0.28 + Math.sin(t * 1.3 + g.userData.ph) * 0.09 + go * 0.2; for (const g of hem.children) g.rotation.x = 0.22 + Math.sin(t * 1.1 + g.userData.ph) * 0.12 + go * 0.25;
     for (const b of bells) { b.rotation.z = Math.sin(t * 2.4 + b.userData.ph) * (0.12 + go * 0.3); b.rotation.x = Math.cos(t * 2 + b.userData.ph) * 0.1; }
     const p = 0.5 + 0.5 * Math.sin(t * (2.2 + near * 5)); cold.emissiveIntensity = (.86 + p * .34 + lis * .8) * (1-.76*reach); glowS.material.opacity = 0.1 + p * 0.06 + lis * 0.14 + near * 0.1; glowS.scale.setScalar(0.5 * (1 + lis * 0.4 + near * 0.3 + p * 0.1));

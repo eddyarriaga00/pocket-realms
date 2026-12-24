@@ -1,3 +1,4 @@
+import {railHare} from '../eclipse/echoes.js';
 import {cutterStep,catchReady} from '../eclipse/reedbank.js';
 import {wornArmour} from '../eclipse/armour.js';
 import {trailLife,patrol,greetings,shyAnimal,observeStag,kilnShift,companion} from '../eclipse/trail-life.js';
@@ -4618,13 +4619,21 @@ export async function createR3D(G) {
   const drawOutlands=streamOutlands(scene,(x,z)=>gy(x*TS,z*TS));
   let frameChild=null, harePrints=null;
   // One draw for the entire animal. Animate local parts even while dialogue pauses simulation.
-  let frostHare;
+  let frostHare,hareFlight=0;
   function poseHare(child){
+    const home=child?.hareHome;
     const reply=child?.hareReply;
+    const hx=home?railHare.x:468.85,hz=home?railHare.z:206.75;
+    const near=(G.P.x/TS-hx)**2+(G.P.y/TS-hz)**2;
     const t=reply?(performance.now()-reply.start)/1000:0;
-    const wait=reply?.answer==='wait';
-    const hops=Math.max(0,(t-(wait?1.35:.85))/(wait?.55:.34));
-    if((!child?.hareTrail&&!reply)||hops>=5||Math.abs(G.P.x/TS-469)>13){
+    const wait=(home||reply?.answer)==='wait';
+    let hops=Math.max(0,(t-(wait?1.35:.85))/(wait?.55:.34));
+    if(!home)hareFlight=0;
+    else{
+      if(!hareFlight&&near<(wait?2.25:12.25))hareFlight=performance.now();
+      if(hareFlight)hops=(performance.now()-hareFlight)/380;
+    }
+    if((!child?.hareTrail&&!reply&&!home)||hops>=5||near>169){
       if(frostHare)frostHare.visible=false;
       return;
     }
@@ -4639,11 +4648,13 @@ export async function createR3D(G) {
     mesh.visible=true;
     const phase=hops%1, lift=Math.sin(phase*Math.PI);
     const run=Math.floor(hops)+phase*phase*(3-2*phase);
-    const x=468.85+run*(wait?.26:-.85),z=206.75-run*(wait?.85:.58);
+    const x=hx+run*(wait?.26:-.85),z=hz-run*(wait?.85:.58);
     mesh.position.set(x,gy(x*TS,z*TS)+.02+lift*.21,z);
     mesh.rotation.y=-1.1+Math.min(1,hops*2)*(wait?-2.34:-1.07);
     const clock=performance.now()*.003;
     const rise=(wait?Math.sin(Math.min(1,t/1.35)*Math.PI)*.09:0)+.006*Math.sin(clock);
+    const wash=home&&wait&&!hops?Math.max(0,Math.sin(clock*1.8)):0;
+    const paw=!home&&!reply?1:0;
     let i=0;
     function oval(color,x,y,z,w,h,d,tilt=0,lean=0){
       part.position.set(x,y,z);part.scale.set(w,h,d);part.rotation.set(tilt,0,lean);
@@ -4665,13 +4676,14 @@ export async function createR3D(G) {
       oval(ink,s*.081,.335+rise,.213,.017,.021,.017);
       oval(fur,s*.09,.123,-.095,.077,.113,.119);
       oval(cream,s*.097,.033,-.055-lift*.13,.044,.031,.124);
-      oval(fur,s*.053,.068,.15+lift*.06,.032,.078,.039,.34+lift);
+      const tuck=s===1?wash*.21+paw*.048:0;
+      oval(fur,s*.053,.068+tuck,.15+lift*.06+tuck*.32,.032,.078,.039,.34+lift+tuck*3);
     }
     mesh.userData.colored=true;
     mesh.instanceMatrix.needsUpdate=true;
   }
   function layHareTrail(points){
-    const marks=new T.InstancedMesh(new T.SphereGeometry(1,8,4),new T.MeshBasicMaterial({color:0x493e39}),points.length*12);
+    const marks=new T.InstancedMesh(new T.SphereGeometry(1,8,4),new T.MeshBasicMaterial({color:0x493e39}),points.length*12+10);
     const foot=new T.Object3D();
     let index=0;
     points.forEach(([x,z],i)=>{
@@ -4688,6 +4700,19 @@ export async function createR3D(G) {
         marks.setMatrixAt(index++,foot.matrix);
       }
     });
+    // A pressed bed and a strand of flax in the same draw as the prints.
+    const brown=new T.Color(0xffffff),grass=new T.Color().setRGB(3,4,1),flax=new T.Color().setRGB(10,6,3);
+    for(let j=0;j<index;j++)marks.setColorAt(j,brown);
+    for(let j=0;j<10;j++){
+      const bed=j<7,[x,z]=points[bed?1:2];
+      const u=x+(bed?-.36+j*.08:.28+.07*(j-7)),v=z+(bed?.25:.18);
+      foot.position.set(u,gy(u*TS,v*TS)+.064,v);
+      foot.rotation.y=bed?1.1+.24*Math.sin(j):1.56+.36*Math.sin(j);
+      foot.scale.set(bed?.037:.016,.016,bed?.23:.065);
+      foot.updateMatrix();
+      marks.setMatrixAt(index,foot.matrix);
+      marks.setColorAt(index++,bed?grass:flax);
+    }
     scene.add(marks);
     return marks;
   }
@@ -4704,7 +4729,7 @@ export async function createR3D(G) {
       return;
     }
     frameChild=G.child;
-    if(frameChild?.hareTrail||frameChild?.hareReply||frostHare?.visible)poseHare(frameChild);
+    if(frameChild?.hareHome||frameChild?.hareTrail||frameChild?.hareReply||hareFlight||frostHare?.visible)poseHare(frameChild);
     if(frameChild?.hareTrail&&!harePrints)harePrints=layHareTrail(frameChild.hareTrail);
     if(harePrints)harePrints.visible=!!frameChild?.hareTrail;
     // The crossing begins south of the clearing's streaming boundary (z=280).

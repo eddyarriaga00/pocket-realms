@@ -168,6 +168,8 @@ export function tickHouse(L,dt,x,z){
     const i=h.exchange||0,a=h.people[i%h.people.length];
     const lines=h.ill&&a.name==='Lily'?['I changed the cloth. Is that cooler?','Try another sip. Just a little.']:
       h.ill&&a.name==='Leo'?['Could you shut the curtains?','What time is it?']:
+      h.visits?.stair&&a.name==='Daniel'?['Try the third step on your way out.','Still quiet. I went up in my boots last night.']:
+      h.visits?.boots&&a.name==='Lily'?['My key? It’s on a string now.','Check your boots before you put them on. Trust me.']:
       h.visits?.watch&&a.name==='Lily'?['How many bells tonight, Leo?','You can leave your boots by the door. I’ll take first watch.']:
       h.visits?.broth&&a.name==='Elena'?['Leave two stems for seed, please.','I can smell the broth from the stairs.']:
       h.family&&a.name!=='Elias'?[familyLines[a.name],familyLines[a.name]]:L.chapter==='washHome'||a.name==='Elias'?chatter[a.name]:
