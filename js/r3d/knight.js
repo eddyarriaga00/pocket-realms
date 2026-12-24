@@ -94,7 +94,7 @@ export async function loadKnight(base){
   // High bits hold hair tangents on strands. Elsewhere, a story owner
   // switches off shared gear or adds a zero-mask accessory for that role.
   const cast=[null];
-  const extras=Array.from({length:9},()=>[]);
+  const extras=Array.from({length:10},()=>[]);
   for(let i=0;i<src.length;i+=3){
     const v=src[i];
     if(masks[v])continue;
@@ -158,7 +158,28 @@ export async function loadKnight(base){
     if(id===6)stories.Pell=stories.Bram=stories.Daniel;
     if(apprentice && id===1)stories.Leo=storyWardrobe(apprentice.empty,7,extras[7],textures);
     if(apprentice && id===4)stories.Lily=storyWardrobe(apprentice.empty,8,extras[8],textures);
-    cast.push({...textures,stories,apprentice,geometry:range(start[common],start[hilt]),
+    // The adult head has its own normals and topology. Build one alternate
+    // index stream only when needed, sharing all GPU vertex attributes.
+    let fitted;
+    function college(){
+      if(fitted)return fitted;
+      const replacement=extras[9];
+      const ids=indices.slice();
+      let n=0;
+      for(let i=start[common];i<start[adult];i+=3){
+        if(panel[ids[i]]!==2)continue;
+        for(let k=0;k<3;k++)ids[i+k]=replacement[n++];
+      }
+      if(n!==replacement.length)throw Error('Shibu head topology mismatch');
+      const index=new T.BufferAttribute(ids,1);
+      const geometry=range(start[common],start[hilt]).setIndex(index);
+      const sheathed=range(start[common],start[helmet]).setIndex(index);
+      const visor=subset(start[helmet],size[helmet]).setIndex(index);
+      fitted={...textures,geometry,sheathed,helmet:visor};
+      replacement.length=0;
+      return fitted;
+    }
+    cast.push({...textures,stories,apprentice,college:id===1&&extras[9].length?college:null,geometry:range(start[common],start[hilt]),
       sheathed:range(start[common],start[helmet]),
       helmet:size[helmet]?subset(start[helmet],size[helmet]):null});
   }
@@ -339,8 +360,8 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role,sti
               float fringe=smoothstep(.102,.18,position.z)*(1.-smoothstep(2.01,2.15,position.y));
               float sweep=smoothstep(-.044,.044,part)*2.-1.;
               float temple=smoothstep(.10,.17,abs(position.x));
-              transformed.x+=.033*sweep*fringe;
-              transformed.y+=fringe*(.016+.022*sweep)-.018*temple;
+              transformed.x+=.021*sweep*fringe;
+              transformed.y+=fringe*(-.003+.015*sweep)-.018*temple;
               transformed.z-=.036*temple*smoothstep(.01,.14,position.z);
               transformed.x+=wave*(.008*loose+.024*position.x);
               transformed.y+=wave*(.008+.006*loose);
@@ -499,7 +520,12 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role,sti
         transformed.x+=ends*motion.y*.014*ripple;
         transformed.z+=ends*motion.y*(.018+.012*ripple)*sign(position.z);
       }
-      if(panel==2.){
+      if(panel==2. && _flow.x==9.){
+        // The Blender sculpt is already posed at rest. Only animate speech.
+        float hinge=(1.-smoothstep(1.765,1.84,position.y))*smoothstep(.024,.128,position.z);
+        transformed.y-=motion.w*.012*hinge;
+        transformed.z-=motion.w*.003*hinge;
+      }else if(panel==2.){
         bool shibu=order==1. && keeper==0. && youth<.1;
         // Include the underside of the chin in the adult jaw deformation.
         float face=shibu?smoothstep(1.706,1.741,position.y):smoothstep(1.736,1.774,position.y);
@@ -689,7 +715,7 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role,sti
           float corner=smoothstep(9.,39.,abs(mouth.x))*(1.-smoothstep(41.,58.,abs(mouth.x)));
           float lift=(keeper==3.?4.5:4.*youth)*corner*(1.-smoothstep(5.,25.,abs(mouth.y)))*(1.-motion.w);
           if(order==1. && keeper==0. && youth<.1){
-            lift+=3.6*corner*(1.-smoothstep(5.,26.,abs(mouth.y)))*(1.-motion.w);
+            lift+=3.1*corner*(1.-smoothstep(5.,26.,abs(mouth.y)))*(1.-motion.w);
             float arch=smoothstep(9.,22.,-eye.y)*(1.-smoothstep(32.,54.,-eye.y));
             pigment.y-=arch*4.*(1.-smoothstep(-19.,26.,eye.x));
           }
@@ -743,7 +769,7 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role,sti
         albedo+=visible*(iris*glow*.74+vec3(.68,.81,.91)*glint);
         if(keeper==0.){
           float socket=(1.-smoothstep(.6,1.5,length(eye/vec2(34.,18.))))*smoothstep(.09,.13,rest.z);
-          float bounce=order==6.?.19:order==5.?.12:.07;
+          float bounce=order==6. ? .19 : order==5. ? .12 : (order==1. && youth<.1 ? .23 : .07);
           albedo*=1.+socket*(bounce+.14*youth)*(1.-motion.z);
           albedo+=visible*vec3(.034,.031,.029)*smoothstep(12.,19.,abs(sight.x));
         }
@@ -1309,7 +1335,7 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role,sti
         float grazing=1.-abs(dot(normalize(vViewPosition),normalize(vNormal)));
         float skinEdge=smoothstep(.18,.89,grazing)*smoothstep(1.73,1.81,rest.y);
         diffuseColor.rgb+=albedo*vec3(.21,.109,.072)*skinEdge;
-        polish=.18;
+        polish=(order==1. && keeper==0. && youth<.1) ? .105 : .18;
       }else if(panel==3.)polish=.28;
       else if(panel==18.)polish=.24+.43*smoothstep(.06,.3,albedo.r);
       specularStrength*=polish;
@@ -1319,7 +1345,19 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role,sti
       if(panel==2.){
         float key=dot(reflectedLight.directDiffuse,vec3(.27,.62,.11));
         float bounce=1.-smoothstep(.015,.27,key);
-        outgoingLight+=reflectedLight.indirectDiffuse*vec3(.32,.19,.14)*bounce;
+        // Soft skylight inside the brow, modulated by actual scene fill.
+        float upper=smoothstep(1.78,1.92,rest.y)*smoothstep(.052,.13,rest.z);
+        float portrait=(order==1. && keeper==0. && youth<.1)?1.:0.;
+        vec3 fill=reflectedLight.indirectDiffuse;
+        outgoingLight+=fill*vec3(.32,.19,.14)*bounce;
+        if(portrait>0.){
+          // The bright sliver across the nose should not overpower the
+          // cheek in the shade. Keep the fill tied to ambient irradiance.
+          outgoingLight-=reflectedLight.directDiffuse*.19;
+          vec3 soft=sqrt(max(fill,vec3(0.)));
+          outgoingLight+=bounce*(.64+.36*upper)*
+            (fill*vec3(1.12,.89,.69)+soft*vec3(.17,.124,.089));
+        }
       }else if(panel==3.||panel==18.||panel==19.){
         float nap=1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.);
         vec3 fill=reflectedLight.indirectDiffuse;

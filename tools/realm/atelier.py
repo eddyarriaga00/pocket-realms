@@ -20,32 +20,8 @@ palette=[('292223','552025'),('283250','174d70'),('9e3622','a42c13'),
 stories=[('Elias',1,('d2cebf','292944')),('Elena',5,('683926','186268')),('Daniel',6,('463733','863931'))]
 stories.extend([('Amelia',2,('a45530','374a75')),('Sen',4,('d6ccc5','20283c')),
                 ('Leo',7,('71391e','95522d')),('Lily',8,('4e3023','386253'))])
-def college_face(point):
-    # Adult facial offsets from knightMaterial, evaluated before posing
-    # or head scaling. Keep the shared runtime mesh in its neutral state.
-    x,y,h=point
-    z=-y
-    a=abs(x)
-    adult=ease((h-1.736)/.038)
-    jaw=(1-ease((h-1.75)/.19))*adult
-    front=ease((z-.055)/.073)
-    cheek=bell((a-.079)/.066,(h-1.86)/.047)*front
-    ridge=(1-ease((a-.007)/.036))*(1-ease(abs(h-1.891)/.072))
-    outer=ease((a-.026)/.076)
-    plane=1-ease(abs(h-1.812)/.069)
-    brow=(1-ease(abs(h-1.956)/.026))*front
-    chin=adult*(1-ease((h-1.76)/.177))
-    bridge=ridge*front
-    x*=(1-adult*.019*cheek)*(1+.069*adult*jaw)
-    x*=1-adult*(.043*outer*plane+.16*bridge)
-    z+=adult*front*(.009*ridge+.006*cheek+.014*jaw)
-    z+=adult*(.002*bridge-.005*front*outer*plane+.004*brow)
-    h-=.016*chin*ease((-y-.056)/.059)
-    h-=adult*(.006*jaw*front*(1-outer)+.001*bridge)
-    return x,-z,h
-
 def stage_face(point,order,young):
-    if order==1 and not young:return college_face(point)
+    if order==1 and not young:return shibu_face(point)
     x,y,h=point
     z=-y
     face=ease((h-1.736)/.038)

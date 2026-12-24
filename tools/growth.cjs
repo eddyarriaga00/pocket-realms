@@ -31,8 +31,11 @@ const base=process.argv.slice(2).find(a=>a.startsWith('http'))||'http://127.0.0.
     ctx.fillStyle=g;ctx.fillRect(0,0,900,826);
     const images={};
     for(const age of ages){
-     const render=bust=>__r3.portrait({avatar},{extra:{age},hi:1,bust,yaw:avatar===1?-.27:(bust?.38:.16)});
+     // A detached bust is treated as an NPC and loses Shibu's wardrobe.
+     // Select the player path without mutating the active hero or save.
+     const render=bust=>__r3.portrait(__game.P.look,{extra:{avatar,age},hi:1,bust,yaw:avatar===1?-.27:(bust?.38:.16)});
      const full=render(false),bust=render(true);
+     if(avatar===1&&bust===__r3.portrait({avatar:6},{extra:{age},hi:1,bust:true,yaw:-.27}))throw Error('Shibu preview resolved to NPC fallback');
      if(render(false)!==full)throw Error('Lost portrait cache entry');
      const pixels=full.getContext('2d').getImageData(0,0,300,388).data;
      let count=0;

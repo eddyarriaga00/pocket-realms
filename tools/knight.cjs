@@ -42,7 +42,25 @@ const base=process.argv[2]||'http://127.0.0.1:8175';
       for(let avatar=1;avatar<=6;avatar++){
       const actors=[12,15,16,17,18].map(age=>makeCharacter({avatar,age}));
       const first=actors.at(-1);
-      const mesh=first.mesh.geometry;
+      const mesh=actors[1].mesh.geometry;
+      if(avatar===1){
+        // Only adult Shibu swaps the face. No equipment, hair or other
+        // indices may change. Both meshes reuse all vertex attributes.
+        const mature=first.mesh.geometry;
+        const {position,_panel,_flow}=mesh.attributes;
+        if(mature.index.array.length!==mesh.index.array.length)throw Error('Adult topology changed');
+        let moved=0;
+        for(let i=0;i<mesh.index.count;i++){
+          const before=mesh.index.getX(i),after=mature.index.getX(i);
+          if(_panel.getX(before)!==2){
+            if(before!==after)throw Error('Unexpected adult equipment change');
+          }else{
+            if(_panel.getX(after)!==2||_flow.getX(after)!==9)throw Error('Missing adult face');
+            if(position.getY(after)!==position.getY(before))moved++;
+          }
+        }
+        if(!moved||makeCharacter({avatar,age:18}).mesh.geometry!==mature)throw Error('Adult face not fitted or cached');
+      }
       geometries.add(mesh);
       const ids=mesh.index.array;
       const {start,count:length}=mesh.drawRange;
@@ -88,7 +106,9 @@ const base=process.argv[2]||'http://127.0.0.1:8175';
       if(!!first.helmet!==(avatar===1))throw Error('Incorrect presentation equipment');
       for(const actor of actors){
         const drawn=actor.mesh.geometry;
-        if(!actor.mantle||drawn.index!==mesh.index||drawn.attributes.position!==mesh.attributes.position)
+        const expected=avatar===1&&actor.look.age===18?first.mesh.geometry:mesh;
+        const ids=drawn.index.array;
+        if(!actor.mantle||drawn.index!==expected.index||drawn.attributes.position!==mesh.attributes.position)
           throw Error('Knight geometry missing or duplicated');
         if(avatar===6)checkHood(drawn,true);
         if(avatar===3){
@@ -162,7 +182,7 @@ const base=process.argv[2]||'http://127.0.0.1:8175';
           for(let k=drawn.drawRange.start;k<bell.drawRange.start;k+=3)
             if(_panel.getX(ids[k])===15)straps=true;
           if(!straps)throw Error('Sword hanger missing from pickup for '+avatar);
-        }else if(drawn!==mesh)throw Error('Unexpected wardrobe after first winter');
+        }else if(drawn!==expected)throw Error('Unexpected wardrobe after first winter');
         actor.setWep('fist');
         const sheathed=actor.mesh.geometry.drawRange;
         const hilt=sheathed.count-drawn.drawRange.count;
@@ -183,7 +203,7 @@ const base=process.argv[2]||'http://127.0.0.1:8175';
           if(Math.abs(mesh.attributes.uv.getX(v)-.7)<.01)marks++;
         }
         if(marks!==24)throw Error('Expected twelve birthday inlays on '+avatar);
-        if((actor.helmet&&actor.helmet.index!==mesh.index)||actor.mesh.geometry.index!==mesh.index)throw Error('Duplicated GPU buffers');
+        if((actor.helmet&&actor.helmet.index!==drawn.index)||actor.mesh.geometry.index!==drawn.index)throw Error('Duplicated GPU buffers');
         if(actor.helmet&&actor.helmet.drawRange.start!==start+actor.mesh.geometry.drawRange.count)throw Error('Helmet overlaps body');
         actor.setWep('blade');
         if(actor.mesh.geometry!==drawn)throw Error('Weapon still sheathed');

@@ -73,6 +73,8 @@ async function asset(event) {
     WARD.test(url.pathname) ? '?ward=359' :
     HEARTH.test(url.pathname) ? '?hearth=359' :
     WAYSIDE.test(url.pathname) ? '?wayside=359' :
+    // Refresh only the sculpt and the two adult Shibu portraits.
+    /\/(?:models\/eclipse\/knight\.glb|icons\/eclipse\/age-18-1(?:-face)?\.webp)$/.test(url.pathname) ? '?cast=shibu-52' :
     CAST.test(url.pathname) ? '?cast=' + CAST_REVISION :
     STILLS.test(url.pathname) ? '?stills=' + STILLS_REVISION : '';
   if (version) url.search = version;

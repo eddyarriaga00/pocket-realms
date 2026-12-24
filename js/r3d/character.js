@@ -775,7 +775,9 @@ export function makeCharacter(look = {}, poseOnly = false, lazyActions = false) 
   // The common body, one costume and one facial sculpt share a single draw.
   const want = [suits[look.avatar]?look.avatar:0,7+ages.indexOf(age)];
   const order=!look.modern && TPL.knight?.[look.avatar];
-  const knight=order?.stories?.[look.relation]?.() || (age===12&&order?.apprentice||order);
+  const knight=order?.stories?.[look.relation]?.() ||
+    (!look.relation && age===18 && order?.college?.()) ||
+    (age===12 && order?.apprentice) || order;
   const geo = knight ? (look.sword===false?(knight.empty||knight.sheathed):knight.geometry) : geoFor(want), lo = !knight && lazyActions && MS.supported ? geoLo(want) : null;
   mesh.geometry = geo; mesh.material = knight ? knightMaterial(knight,youth,look.avatar,look.relation,look.stitch,look.wool) : bodyMaterial(look); mesh.castShadow = true; mesh.frustumCulled = false;
   const ink = knight ? null : new T.SkinnedMesh(geo, characterInk(look.avatar));
