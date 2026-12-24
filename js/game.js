@@ -187,8 +187,21 @@ const angDiff = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)))
 let caveSeen = false, caveOut = 0, r3 = null;
 const ui = $('#ui'), ux = ui.getContext('2d');
 let S = 2, VW = 200, VH = 400, DPR = 1;
+// An installed Duo can exclude the home-indicator strip from both innerHeight
+// and dvh. Only bridge a small discrepancy on a full-width installed surface.
+// Browser chrome, multitasking, zoom and the keyboard must keep their own size.
+const standaloneDisplay=matchMedia('(display-mode: standalone), (display-mode: fullscreen)');
+function measureGameHeight(){
+  const h=innerHeight, w=innerWidth, vv=window.visualViewport;
+  if(!(navigator.standalone||standaloneDisplay.matches)||!w||!h||
+     (vv && (Math.abs(vv.scale-1)>.01 || vv.height<h-48)))return h;
+  const sw=screen.width, sh=screen.height;
+  const full=Math.abs(sw-w)<=1?sh:Math.abs(sh-w)<=1?sw:0;
+  return full>h && full-h<=Math.min(48,h*.1)?full:h;
+}
+let gameHeight=measureGameHeight();
 function resize() {
-  const w = innerWidth, h = innerHeight;
+  const w = innerWidth, h = gameHeight=measureGameHeight();
   S = Math.max(2, Math.round(Math.min(w, h * 0.62) / 195));
   VW = Math.ceil(w / S); VH = Math.ceil(h / S);
   DPR = Math.min(2, devicePixelRatio || 1);
@@ -205,7 +218,8 @@ for (const ev of ['orientationchange', 'pageshow']) addEventListener(ev, () => {
 addEventListener('resize', () => {
   clearTimeout(viewportTimer);
   if (!innerWidth || !innerHeight) return;
-  document.documentElement.style.setProperty('--window-h', innerHeight + 'px');
+  gameHeight=measureGameHeight();
+  document.documentElement.style.setProperty('--window-h', gameHeight + 'px');
   viewportTimer = setTimeout(() => {
     if (!innerWidth || !innerHeight) return;
     resize();
@@ -214,7 +228,7 @@ addEventListener('resize', () => {
 });
 resize();
 { // Safari's toolbar sliding away, a rotation, or coming back to the tab can change the height without a plain resize: check again
-  let lastH = innerHeight, lastW = innerWidth; const kick = () => { if (innerHeight !== lastH || innerWidth !== lastW) { lastH = innerHeight; lastW = innerWidth; dispatchEvent(new Event('resize')); } };
+  let lastH = innerHeight, lastW = innerWidth; const kick = () => { if (innerHeight !== lastH || innerWidth !== lastW || measureGameHeight() !== gameHeight) { lastH = innerHeight; lastW = innerWidth; dispatchEvent(new Event('resize')); } };
   if (window.visualViewport) visualViewport.addEventListener('resize', kick);
   addEventListener('orientationchange', () => { for (const ms of [100, 350, 800]) setTimeout(kick, ms); });
   addEventListener('pageshow', kick); document.addEventListener('visibilitychange', () => setTimeout(kick, 200)); setInterval(kick, 1000); }
@@ -848,7 +862,7 @@ let keeperOpen=false;
 let birchSignal=null;
 const overlayOpen = () => keeperOpen || !!document.getElementById('ecPause') || P.stats.lostForest?.line!=null || CUTS?.id==='opening' || $('#bag').classList.contains('open') || $('#map').classList.contains('open') || $('#journal').classList.contains('open') || $('#phone').classList.contains('open') || !!document.querySelector('#findBox[open], #eats.open, #metro.open, #metroRide.on, #kon.open, #atm.open, #subSheet.open, #homeSheet.open, #roomSheet.open, #gymSheet.open, #bondSheet.open, #cvSheet.open, #shiftSheet.open');
 // Reserve only the lower movement corner. The renderer shares this boundary.
-const moveSide = (x,y) => y >= innerHeight*.46 && (SET.lefty ? x > innerWidth*.5 : x < innerWidth*.5);
+const moveSide = (x,y) => y >= gameHeight*.46 && (SET.lefty ? x > innerWidth*.5 : x < innerWidth*.5);
 const edgeZone = x => SET.lefty ? x > innerWidth - 20 : x < 20; // leave the screen edge to the system's back swipe
 let UIZ = 1; /* big screens (the unfolded Duo) draw the whole HUD larger; anything placed from touch coordinates divides by this */
 function stickSize() { UIZ = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--uiz')) || 1; R = Math.round(43 * (SET.stickSz || 100) / 100 * UIZ); pad.style.setProperty('--R', (R / UIZ).toFixed(1) + 'px'); padKey = ''; }
@@ -857,7 +871,7 @@ function knobAt(dx, dy) { knob.style.transform = `translate(calc(-50% + ${(dx / 
 const VIEW = { w: 0, h: 0 }; for (const ev of ['resize', 'orientationchange', 'pageshow']) addEventListener(ev, () => { VIEW.w = 0; stickSize(); });
 function padTick() { // the resting hint, and the sprint glow while you run
   if (stick.id !== null) { pad.classList.toggle('run', (P.sprintK || 0) > 0.5); return; }
-  if (!VIEW.w) { VIEW.w = innerWidth; VIEW.h = innerHeight; } /* read once per resize: reading the window size every frame forces a layout */
+  if (!VIEW.w) { VIEW.w = innerWidth; VIEW.h = gameHeight; } /* read once per resize: reading the window size every frame forces a layout */
   const show = touchUI && (SET.stickOp ?? 100) > 0 && !buildOn && !P.dead, x = SET.lefty ? VIEW.w - R - 44 : R + 44, y = VIEW.h - R - Math.min(150, VIEW.h * 0.16), key = `${show}|${x}|${y}`;
   if (key === padKey) return; padKey = key; pad.classList.toggle('idle', show); if (show) { placePad(x, y); knobAt(0, 0); }
 }
@@ -1026,7 +1040,7 @@ function chat(name, msg, cls = '') {
   const subs = $('#subs'), talk = $('#talk'), hold = Math.min(7000, 1700 + msg.length * 55) * (SET.longMessages ? 2 : 1);
   if (subs) { const last = subs.lastChild; if (last && last.dataset.k === name + '|' + msg) last.remove();
     row.dataset.k = name + '|' + msg; subs.appendChild(row); while (subs.children.length > 2) subs.firstChild.remove();
-    subs.style.bottom = talk && talk.classList.contains('open') && !document.body.classList.contains('scene') ? Math.round((innerHeight - talk.getBoundingClientRect().top) / UIZ + 10) + 'px' : '';
+    subs.style.bottom = talk && talk.classList.contains('open') && !document.body.classList.contains('scene') ? Math.round((gameHeight - talk.getBoundingClientRect().top) / UIZ + 10) + 'px' : '';
     requestAnimationFrame(() => row.classList.add('in'));
     setTimeout(() => { row.classList.remove('in'); setTimeout(() => row.remove(), 450); }, hold); }
   chatLog.push({ name, msg, cls }); if (chatLog.length > 80) chatLog.shift(); if ($('#chatbar').classList.contains('open')) renderHist();
@@ -7249,7 +7263,7 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
     }
   }
   // Genshin keeps the tracker to one line: the hint underneath shows when the objective changes, then folds away
-  const nearOpening=innerHeight<=715&&P.stats.lostForest?.edition===1&&P.stats.lostForest.step<=1&&
+  const nearOpening=gameHeight<=715&&P.stats.lostForest?.edition===1&&P.stats.lostForest.step<=1&&
     !SET.longMessages&&forestActionReady();
   $('#quest').classList.toggle('withinReach',nearOpening);
   $('#btns').classList.toggle('notchChoice',!!nearOpening&&passage(P.stats.lostForest)?.id==='measure');
@@ -9203,7 +9217,7 @@ function cineShot(k,who){
   if(!r3||FLOOR!==1||ROOM.inside||HOME.inside||!P.stats.lostForest?.campaign||(childBeat()?.asElias&&!/^(parents|handover|graves|mum|dad)$/.test(k)))return null;
   const hx=P.x/T,hy=P.y/T,lp=r3.lampPos&&r3.lampPos(),mp=r3.markPost&&r3.markPost(),D=[440.5,203.3];let s=null;
   if(k==='meadow')s={at:{x:hx,y:hy},yaw:Math.atan2(Math.cos(P.angle),Math.sin(P.angle))+.55,dist:2.5,pitch:.19,y:.68,push:.012,orbit:.01};
-  else if(k==='step'&&P.sit&&CH.elSit)s={at:{x:(P.sit.x/T+CH.el.x)/2,y:P.sit.y/T},yaw:.36,dist:innerHeight>innerWidth?2.65:2.25,pitch:.14,y:.28,push:.009,orbit:-.006};
+  else if(k==='step'&&P.sit&&CH.elSit)s={at:{x:(P.sit.x/T+CH.el.x)/2,y:P.sit.y/T},yaw:.36,dist:gameHeight>innerWidth?2.65:2.25,pitch:.14,y:.28,push:.009,orbit:-.006};
   else if(k==='door'||k==='home')s={at:{x:D[0],y:D[1]+.4},yaw:.28,dist:4.4,pitch:.12,y:1.5,push:.04};
   else if(k==='kitchen'||k==='tin'||k==='supper'||k==='tea'||k==='table')s={at:{x:D[0]-1.25,y:D[1]-.1},yaw:.12,dist:3.1,pitch:.05,y:1.7,push:.035,orbit:.006};
   else if((k==='boots'||k==='mother'||k==='bell')&&CH.el&&childActive()){const ex=CH.el.x,ey=CH.el.y;s={at:{x:ex,y:ey},yaw:Math.atan2(hx-ex,hy-ey)+.55,dist:2.3,pitch:.05,y:1.5,push:.02,orbit:-.01}}
@@ -9214,7 +9228,7 @@ function cineShot(k,who){
   else if((k==='mum'||k==='dad')&&CH.par){const a=CH.par[k==='dad'&&CH.par[1]?1:0],ya=Math.atan2(hx-a.x,hy-a.y);s={at:{x:a.x,y:a.y},yaw:ya+(k==='dad'?-.4:.4),dist:2.1,pitch:.03,y:k==='dad'?.95:.78,push:.02,orbit:k==='dad'?-.008:.008}} /* close on the one who is speaking, from just past Elias's shoulder */
   else if(k==='handover'&&CH.par){const a=CH.par[0],dx=a.x-hx,dy=a.y-hy,dd=Math.hypot(dx,dy)||1;s={at:{x:hx+dx*.12,y:hy+dy*.12},yaw:Math.atan2(dx,dy)+.36,dist:dd+.7,pitch:.04,y:.98,push:.025,orbit:.006}} /* over her shoulder, onto his face */
   else if(k==='mare' && P.riding && childBeat()?.ride){
-    const portrait=innerHeight>innerWidth;
+    const portrait=gameHeight>innerWidth;
     s={at:{x:hx,y:hy},yaw:-1.06,dist:portrait?4.5:3.6,pitch:.13,y:.68,push:.012,orbit:.006};
   }
   else if(k==='mare'){const c0=P.stats.lostForest.child,m=P.riding?[hx,hy]:(c0?.mareAt||MARE);s={at:{x:m[0],y:m[1]},yaw:Math.atan2(hx-m[0],hy-m[1])+.7,dist:3.4,pitch:.1,y:1.2,push:.03,orbit:.01}}
@@ -10224,6 +10238,7 @@ const shakeNow = [0, 0];
 let redT = -Infinity; function redLight(cop,x,y) { const now = performance.now(); if (now - redT < 4000) return; redT = now; P.stats.reds = (P.stats.reds || 0) + 1;
   if (WATCH.red(cop,x,y)) { FEED.event('red'); } else if (!cop) float(P.x, P.y - 30, 'Red light!', '#ff5a7a'); }
 const G3 = {
+  get viewportHeight(){return gameHeight},
   trailBond(kind,level){
     const lines=kind==='cat'
       ? ['The boathouse cat stays beside you.','The cat comes a little closer today.','The cat settles within arm’s reach.']

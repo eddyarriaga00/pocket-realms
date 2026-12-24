@@ -1700,7 +1700,7 @@ body.cut #subs,body.scene #subs,body.photo #subs,body.menu-open #subs{opacity:0}
 .ms-knot{position:absolute;top:24px;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:#fff;box-shadow:0 0 0 3px rgba(255,255,255,.25)}
 
 /* chapter title card and the table-game framing */
-#chapCard{position:fixed;inset:0;z-index:57;display:grid;grid-template-rows:11vh 1fr 11vh;pointer-events:none;opacity:0;transition:opacity .6s ease}
+#chapCard{position:fixed;inset:0 0 auto;height:var(--app-h,100vh);z-index:57;display:grid;grid-template-rows:11% 1fr 11%;pointer-events:none;opacity:0;transition:opacity .6s ease}
 #chapCard.in{opacity:1}
 #storyFade{position:fixed;inset:0;z-index:56;background:#05060a;opacity:0;transition:opacity .5s ease;display:grid;place-items:center;pointer-events:all}
 #storyFade.in{opacity:1}

@@ -74,6 +74,85 @@ const { webkit } = require('playwright');
     await p.tap('.ch-skip');
     await p.waitForFunction(() => window.__game?.childDbg()?.kind === 'seq');
     await check('play', '#gl,#ui,#hud,#cine,#cutUI');
+    // Simulate the installed Duo's 30 physical pixel strip at 2x scale.
+    // Keep the actual screenshot surface full size but shorten both height reports.
+    for (const [width, height] of [
+      [435, 640],
+      [640, 435],
+    ]) {
+      await p.setViewportSize({ width, height });
+      await p.evaluate(
+        ({ width, height }) => {
+          const originals = [
+            [window, 'innerHeight'],
+            [navigator, 'standalone'],
+            [screen, 'width'],
+            [screen, 'height'],
+          ].map(([target, key]) => [
+            target,
+            key,
+            Object.getOwnPropertyDescriptor(target, key),
+          ]);
+          window.restoreViewport = () => {
+            for (const [target, key, desc] of originals) {
+              if (desc) Object.defineProperty(target, key, desc);
+              else delete target[key];
+            }
+          };
+          Object.defineProperty(navigator, 'standalone', {
+            configurable: true,
+            value: true,
+          });
+          Object.defineProperty(window, 'innerHeight', {
+            configurable: true,
+            value: height - 15,
+          });
+          for (const [key, value] of Object.entries({ width, height }))
+            Object.defineProperty(screen, key, { configurable: true, value });
+          const css = document.createElement('style');
+          css.id = 'edgeTest';
+          css.textContent =
+            ':root{--app-h:max(var(--window-h),' +
+            (height - 15) +
+            'px)!important}';
+          document.head.append(css);
+          window.dispatchEvent(new Event('resize'));
+        },
+        { width, height },
+      );
+      await p.waitForTimeout(550);
+      const edges = await p.evaluate(() => {
+        const card = document.createElement('div');
+        card.id = 'chapCard';
+        card.className = 'in';
+        card.innerHTML = '<i></i><div></div><i></i>';
+        document.body.append(card);
+        const result = [
+          '#gl',
+          '#ui',
+          '#chapCard',
+          '#chapCard i:last-child',
+        ].map((s) => document.querySelector(s).getBoundingClientRect().bottom);
+        card.remove();
+        return [
+          ...result,
+          document.querySelector('#ui').height,
+          window.__r3.camera.aspect,
+        ];
+      });
+      assert.deepEqual(edges.slice(0, 5), Array(5).fill(height));
+      assert.ok(
+        Math.abs(edges[5] - width / height) < 0.001,
+        JSON.stringify(edges),
+      );
+      await p.evaluate(() => {
+        window.restoreViewport();
+        delete window.restoreViewport;
+        document.querySelector('#edgeTest').remove();
+        window.dispatchEvent(new Event('resize'));
+      });
+    }
+    console.log('checked installed Duo edges');
     await p.evaluate(() => __game.openJournal('story'));
     await check('journal', '#journal,#gl');
     await p.evaluate(() => __game.closeJournal());

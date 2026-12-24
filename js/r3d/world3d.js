@@ -137,7 +137,7 @@ export async function createR3D(G) {
   addEventListener('pagehide', suspendEffects);
   document.addEventListener('visibilitychange', () => { if (document.hidden) suspendEffects(); });
   let previousSize = '';
-  function resize() { const w = innerWidth, h = innerHeight;
+  function resize() { const w = innerWidth, h = G.viewportHeight;
     if (!w || !h) return;
     const ratio = worldRatio(w,h,devicePixelRatio,mobileSurface,saving||recovering,prK);
     const size = [w, h, ratio].join('/');
@@ -4887,9 +4887,9 @@ export async function createR3D(G) {
     }
     if (G.wbOn && !P.car) { dist *= 1.75; pitch = Math.max(pitch, 0.42); } // the world boss: pull back so the whole of it is in frame
     // before you dive in, the camera is a portrait of your hero: close, level, swaying a little, framed clear of the start sheet
-    if (show) { const wide = innerWidth > innerHeight, pk = startEl.classList.contains('pick'), md = (wide ? 2 : 1) + (pk ? 2 : 0); showK += ((pk ? 1 : 0) - showK) * Math.min(1, dt * 4);
+    if (show) { const wide = innerWidth > G.viewportHeight, pk = startEl.classList.contains('pick'), md = (wide ? 2 : 1) + (pk ? 2 : 0); showK += ((pk ? 1 : 0) - showK) * Math.min(1, dt * 4);
       const gk = 1 - showK; dist = ((wide ? 3.3 : 3.5) + gk * 1.25) * PS; pitch = 0.07 - gk * 0.1; yaw = stageAt().yaw + Math.sin(t * 0.12) * (0.1 + showK * 0.25); tgt.set(px, gy(F.x, F.y) + (0.98 + gk * 0.62) * PS, pz);
-      if (showing !== md) { showing = md; const w = innerWidth, h = innerHeight; camera.setViewOffset(w, h, wide ? w * 0.2 : 0, wide ? 0 : pk ? h * 0.24 : -h * 0.06, w, h); } }
+      if (showing !== md) { showing = md; const w = innerWidth, h = G.viewportHeight; camera.setViewOffset(w, h, wide ? w * 0.2 : 0, wide ? 0 : pk ? h * 0.24 : -h * 0.06, w, h); } }
     else if (showing) { showing = 0; camera.clearViewOffset(); first = true; }
     // story scenes: the camera drops to a low two-shot of you and whoever is speaking, from the side you were already looking from
     if (!show) { const cn = G.cine; if (cn) { if (cineN !== cn) { const a = Math.atan2(cn.y - P.y, cn.x - P.x), b0 = Math.atan2(-Math.cos(a), -Math.sin(a)), y1 = b0 + 0.42, y2 = b0 - 0.42, d1 = Math.abs(Math.atan2(Math.sin(y1 - cam.yaw), Math.cos(y1 - cam.yaw))), d2 = Math.abs(Math.atan2(Math.sin(y2 - cam.yaw), Math.cos(y2 - cam.yaw))); cineYaw = d1 < d2 ? y1 : y2; cineN = cn; } }
@@ -4898,7 +4898,7 @@ export async function createR3D(G) {
         tgt.x += (mx - tgt.x) * e; tgt.z += (mz - tgt.z) * e; tgt.y += (gy(n.x, n.y) + 1.22 * PS - tgt.y) * e; dist += (sep * 0.75 + 1.25 - dist) * e; pitch += (0.08 - pitch) * e;
         yaw += Math.atan2(Math.sin(cineYaw - yaw), Math.cos(cineYaw - yaw)) * e; } }
     if (G.tuning && !show) { tuneYaw += dt * 0.28; yaw = (P.car ? P.car.a : 0) + tuneYaw; pitch = 0.3; dist = 7 * PS; tgt.y = hRaw(tgt.x, tgt.z) + 0.6; } else tuneYaw = 0.7;
-    { const tv = G.tuning && !show && innerHeight > innerWidth ? 1 : 0; if (tv !== tuneView) { tuneView = tv; if (tv) camera.setViewOffset(innerWidth, innerHeight, 0, innerHeight * 0.2, innerWidth, innerHeight); else if (!showing) camera.clearViewOffset(); } } // lift the car clear of the shop's sheet
+    { const tv = G.tuning && !show && G.viewportHeight > innerWidth ? 1 : 0; if (tv !== tuneView) { tuneView = tv; if (tv) camera.setViewOffset(innerWidth, G.viewportHeight, 0, G.viewportHeight * 0.2, innerWidth, G.viewportHeight); else if (!showing) camera.clearViewOffset(); } } // lift the car clear of the shop's sheet
     const storyCamera=!show&&G.storyCam;
     { /* story shots from G.storyCam: wide orbits for title cards, two-shots at the table, a tight low chase */
       const sc = storyCamera || null; if (sc) { if (sc.id !== storyId) { storyId = sc.id; if (sc.orbit) storyYaw = yaw; storyOff = 0; if (sc.snap) storyK = 1; /* a cut, not a glide: used behind a fade */
@@ -4992,8 +4992,8 @@ export async function createR3D(G) {
       camera.position.lerp(look,.055*t*t*(3-2*t));
     }
     // Allow room for the extra row of shop controls on short portrait screens.
-    if(cu && G.registerScene && camera.aspect<1 && innerHeight<730){
-      const lift=Math.min(.16,(730-innerHeight)*.001);
+    if(cu && G.registerScene && camera.aspect<1 && G.viewportHeight<730){
+      const lift=Math.min(.16,(730-G.viewportHeight)*.001);
       look.y-=camera.position.distanceTo(look)*lift*Math.tan(camera.fov*Math.PI/360);
     }
     // Frame ordinary conversations above the bottom sheet without moving
@@ -5011,7 +5011,7 @@ export async function createR3D(G) {
         // Skip speakers behind the lens or too close to frame safely.
         if (range > 1 && dx * (look.x - camera.position.x) + dz * (look.z - camera.position.z) > 0) {
           const pitch = Math.atan2(talkAim.y - camera.position.y, range);
-          const tilt = Math.atan((innerHeight < 700 ? .29 : .25) * Math.tan(camera.fov * Math.PI / 360));
+          const tilt = Math.atan((G.viewportHeight < 700 ? .29 : .25) * Math.tan(camera.fov * Math.PI / 360));
           talkAim.y = camera.position.y + range * Math.tan(Math.max(-1.35, pitch - tilt));
           talkAim.sub(look);
         } else talkAim.set(0, 0, 0);
@@ -5054,7 +5054,7 @@ export async function createR3D(G) {
         if(subject)dialogue.classList.add('inWorld');
       }
       const x=snare?SNARE[0]:439.5,z=snare?SNARE[1]:210.5;
-      const y=gy(x*TS,z*TS),compact=innerHeight<715;
+      const y=gy(x*TS,z*TS),compact=G.viewportHeight<715;
       if(tally){
         tally.localToWorld(camera.position.set(-.16,1.347,1.08));
         look=tally.localToWorld(talkAim.set(.039,compact ? 1.033 : 1.13,.068));
@@ -5500,14 +5500,14 @@ export async function createR3D(G) {
 
   /* ---------- what the game asks of the renderer ---------- */
   function toS(x, y, h = 0) { // world pixels (and a height in sprite pixels) to a spot on the text canvas
-    const W = innerWidth * G.DPR, Hh = innerHeight * G.DPR; V.set(x / TS, gy(x, y) + h * HK, y / TS).applyMatrix4(camera.matrixWorldInverse);
+    const W = innerWidth * G.DPR, Hh = G.viewportHeight * G.DPR; V.set(x / TS, gy(x, y) + h * HK, y / TS).applyMatrix4(camera.matrixWorldInverse);
     if (V.z > -0.2) return [W / 2 + V.x * 1e5, Hh / 2 - V.y * 1e5];
     const dz = -V.z; V.applyMatrix4(camera.projectionMatrix); return [(V.x * 0.5 + 0.5) * W, (0.5 - V.y * 0.5) * Hh, dz];
   }
-  function inView(x, y, m = 40) { if (Math.hypot(x / TS - tgt.x, y / TS - tgt.z) > 22) return false; const s = toS(x, y, 16), W = innerWidth * G.DPR, Hh = innerHeight * G.DPR; return s[0] > -m * 2 && s[0] < W + m * 2 && s[1] > -m * 2 && s[1] < Hh + m * 4; }
+  function inView(x, y, m = 40) { if (Math.hypot(x / TS - tgt.x, y / TS - tgt.z) > 22) return false; const s = toS(x, y, 16), W = innerWidth * G.DPR, Hh = G.viewportHeight * G.DPR; return s[0] > -m * 2 && s[0] < W + m * 2 && s[1] > -m * 2 && s[1] < Hh + m * 4; }
   const rot = (ix, iy) => { const c = Math.cos(cam.yaw), s = Math.sin(cam.yaw); return [ix * c + iy * s, -ix * s + iy * c]; }; // stick or keys, turned to follow the camera
   function pick(cx, cy) { // the ground under a point on the screen, in world pixels
-    V.set(cx / innerWidth * 2 - 1, 1 - cy / innerHeight * 2, 0.5).unproject(camera).sub(camera.position).normalize(); let y0 = gy(G.P.x, G.P.y), hx = 0, hz = 0;
+    V.set(cx / innerWidth * 2 - 1, 1 - cy / G.viewportHeight * 2, 0.5).unproject(camera).sub(camera.position).normalize(); let y0 = gy(G.P.x, G.P.y), hx = 0, hz = 0;
     for (let k = 0; k < 3; k++) { if (V.y > -0.01) return [G.P.x, G.P.y]; const u = (y0 - camera.position.y) / V.y; hx = camera.position.x + V.x * u; hz = camera.position.z + V.z * u; y0 = Math.max(hRaw(hx, hz), WL); }
     return [hx * TS, hz * TS];
   }
