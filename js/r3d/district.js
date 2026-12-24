@@ -243,23 +243,36 @@ export function district(terrain,city){
   }else{
     // Water and the old crossing continue the south road beyond the seal.
     const x=ford.x,y=ground(x,227.6),z=ford.z; /* sampled off the deck: on it, the ground the feet stand on is the planks */
+    // Shared bank colours continue across each strip and along the bend.
+    const water=[0x799f79,0x478f85,0x235970,0x225669,0x438780,0x81a17d].map(c=>new T.Color(c));
+    function bankTint(j,i){
+      const depth=.93+.09*Math.sin(j*1.7+i*.83)+.06*Math.cos(j*.72-i);
+      const c=water[i];
+      colors.push(c.r*depth,c.g*depth,c.b*depth);
+    }
     for(let j=-ford.span;j<ford.span;j++){
       const wave=bend(j);
       const next=bend(j+1);
       // Continuous shallows on both banks. Keep the old random sequence
       // so the fir silhouettes stay in place across saved playthroughs.
       const banks=ford.banks;
-      const water=[0x4f9990,0x337e80,0x205e70,0x286d78,0x49908a];
-      for(let i=0;i<water.length;i++){
+      for(let i=0;i<banks.length-1;i++){
         const l=z+banks[i],r=z+banks[i+1];
-        face([x+j,y+.1,l+wave],[x+j,y+.1,r+wave],
-             [x+j+1,y+.1,r+next],[x+j+1,y+.1,l+next],water[i],.97+.04*Math.sin(j));
+        const v=positions.length/3;
+        positions.push(x+j,y+.1,l+wave,x+j,y+.1,r+wave,x+j+1,y+.1,r+next,x+j+1,y+.1,l+next);
+        bankTint(j,i);bankTint(j,i+1);bankTint(j+1,i+1);bankTint(j+1,i);
+        indices.push(v,v+1,v+2,v,v+2,v+3);
       }
       for(let n=0;n<4;n++){
-        const p=x+j,q=z+wave+rand()*3.2-1.6,len=.15+rand()*.7;
+        const offset=.42*Math.sin(j*5+n*7),p=x+j+offset,q=z+wave+offset*(next-wave)+rand()*3.2-1.6,len=.15+rand()*.7;
         const drift=len*(next-wave)*.45;
         face([p,y+.119,q],[p+len*.42,y+.121,q+drift+.034],
-          [p+len,y+.12,q+drift],[p+len*.36,y+.121,q+drift-.012],n?0x6eb9bd:0xa7eee0);
+          [p+len,y+.12,q+drift],[p+len*.36,y+.121,q+drift-.012],n?0x6eb9bd:0xa7eee0,.72+.22*Math.sin(j*2+n));
+        // Feather glints at both ends without a transparent material.
+        for(let channel=0;channel<3;channel++){
+          colors[colors.length-12+channel]*=.32;
+          colors[colors.length-6+channel]*=.32;
+        }
       }
       if(Math.abs(j)<2)continue;
       // Broken slate shelves and sedges share the river draw.
@@ -317,7 +330,15 @@ export function district(terrain,city){
       const r=h*.014;
       block(x,y-1,z,r*2,h*.86+1,r*2,0x533932,r,r);
       const twist=rand()*6;
+      const exposure=.86+.24*Math.sin(twist);
+      function needles(a,b,c,tint,shade){
+        bough(a,b,c,tint,shade*exposure);
+        // bough writes the high crown second. Recess it under the next tier.
+        for(let i=colors.length-6;i<colors.length-3;i++)colors[i]*=crownShade;
+      }
+      let crownShade;
       for(let j=0;j<5;j++){
+        crownShade=j===4?1.23:.57+.065*j;
         const base=y+h*(.14+.157*j),radius=h*(.194-.026*j);
         const lean=h*.032*j/4;
         const crown=[x+lean*Math.sin(twist),base+h*(j===4?.25:.35),z+lean*Math.cos(twist)];
@@ -330,9 +351,9 @@ export function district(terrain,city){
             const shade=.75+.38*rand();
             if(k%3===1){
               const branch=[x+(last[0]+tip[0]-2*x)*.64,base-h*.042,z+(last[2]+tip[2]-2*z)*.64];
-              bough(last,branch,crown,tint,shade*.84);
-              bough(branch,tip,crown,tint,shade*1.09);
-            }else bough(last,tip,crown,tint,shade);
+              needles(last,branch,crown,tint,shade*.84);
+              needles(branch,tip,crown,tint,shade*1.09);
+            }else needles(last,tip,crown,tint,shade);
           }
           else first=tip;
           last=tip;

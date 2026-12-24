@@ -30,6 +30,38 @@ export function kitColor(src){
   return new T.BufferAttribute(out,3,true);
 }
 
+// Tint the existing byte stream once in model space, before instancing.
+// Use continuous coordinates so near and distant meshes agree at the roots.
+function woodlandTint(geo,role){
+  const bark=role.startsWith('bark'),stone=role==='rocks'||role==='pebbles';
+  if(!bark&&!stone&&!LEAF.has(role))return;
+  const {position:p,color,normal}=geo.attributes,bytes=color.array;
+  const {center,radius}=geo.boundingSphere;
+  for(let i=0,k=0;i<p.count;i++,k+=3){
+    const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+    const height=T.MathUtils.clamp(.5+.5*(y-center.y)/Math.max(.001,radius),0,1);
+    const up=normal?Math.max(0,normal.getY(i)):0;
+    let r,g,b;
+    if(stone){
+      const seam=Math.sin(17*y+4*x-2*z);
+      const damp=(1-height)**2;
+      const lichen=up*Math.max(0,Math.sin(x*6+z*9+y*3));
+      const value=.97+.14*up-.43*damp+.1*seam;
+      r=value-.19*lichen;g=value+.035*lichen;b=value-.32*lichen+.09*damp;
+    }else if(bark){
+      const foot=1-T.MathUtils.smoothstep(y,0,1.55);
+      const ridge=.11*Math.sin(x*32+z*21+y*1.6);
+      r=1.04+ridge-.53*foot;g=.99+ridge-.28*foot;b=.95+ridge-.39*foot;
+    }else{
+      const sun=.73+.35*height+.06*Math.sin(2*x+z);
+      r=sun+.06*height;g=sun+.035;b=.89+.07*height;
+    }
+    bytes[k]=Math.min(255,bytes[k]*r);
+    bytes[k+1]=Math.min(255,bytes[k+1]*g);
+    bytes[k+2]=Math.min(255,bytes[k+2]*b);
+  }
+}
+
 // a white bark with dark marks, for birches
 function birchTex() { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.fillStyle = '#ece7dc'; x.fillRect(0, 0, 128, 128);
   let s = 9; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -53,6 +85,7 @@ export const kitLoad = new Promise(res => {
         const index = src.index;
         geo.setIndex(index.array.byteLength === index.array.buffer.byteLength ? index : index.clone());
         geo.applyMatrix4(m.matrixWorld); geo.computeBoundingSphere();
+        woodlandTint(geo,m.material.name);
         const tex = m.material.map; if (tex) tex.anisotropy = 4;
         return { geo, role: m.material.name, tex }; });
       /* Tall trunks, high crowns. The kit's trees start their foliage at head height, which puts the camera inside

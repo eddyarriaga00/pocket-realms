@@ -541,6 +541,13 @@ export async function createR3D(G) {
         float w1 = sin(vWp.x * 1.1 + uT * 0.9 + sin(vWp.z * 0.8 + uT * 0.4) * 1.6), w2 = sin(vWp.z * 1.3 - uT * 0.7 + sin(vWp.x * 0.6 - uT * 0.3) * 1.6);
         float rip = smoothstep(0.80, 0.9, w1 * w2 * 0.5 + 0.5);
         vec3 wc = mix(uDeep, uShal, smoothstep(0.0, 0.5, ld)) + rip * 0.1;
+        ${lava ? '' : `
+        // Reuse the two moving swells and bank mask for broken sky reflections.
+        float swell=w1*.62+w2*.38;
+        float sky=smoothstep(.32,.96,swell);
+        wc=mix(uDeep,uShal,smoothstep(.0,.53,ld))*(.96+.08*swell)
+          + vec3(.061,.107,.13)*sky + vec3(.09,.115,.12)*rip*sky;
+        `}
         float fo = smoothstep(0.40, 0.46, ld + sin(uT * 1.3 + vWp.x * 1.7 + vWp.z * 1.3) * 0.035) * (1.0 - smoothstep(0.62, 0.7, ld));
         fo = max(fo, smoothstep(0.27, 0.29, ld + sin(uT * 0.9 + vWp.x * 1.1 - vWp.z * 1.6) * 0.03) * (1.0 - smoothstep(0.3, 0.33, ld)) * 0.7);
         diffuseColor.rgb = mix(wc, uFoam, fo * 0.8) * uAmb; diffuseColor.a = ${lava ? '1.0' : 'mix(0.93, 0.74, smoothstep(0.15, 0.5, ld))'};`); };

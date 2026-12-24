@@ -56,14 +56,22 @@ export function finishSurface(mesh){
 export function projectSurface(g,kind){
   const {position:p,normal:n}=g.attributes;
   const uv=new T.BufferAttribute(new Float32Array(p.count*2),2);
-  const span=kind==='oak'?1.4:kind==='slate'?3.4:2.8;
+  const span=kind==='oak'?1.25:2.8;
+  // Carry the grain along upright posts instead of around them.
+  if(kind==='oak'&&!g.boundingBox)g.computeBoundingBox();
+  const bounds=g.boundingBox;
+  const upright=kind==='oak'&&bounds.max.y-bounds.min.y>1.4*Math.max(bounds.max.x-bounds.min.x,bounds.max.z-bounds.min.z);
   for(let i=0;i<p.count;i++){
     const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
     const a=Math.abs(n.getX(i)),b=Math.abs(n.getY(i)),c=Math.abs(n.getZ(i));
     const top=b>Math.max(a,c);
     const u=top?(kind==='slate'?z:x):a>c?z:x;
     const v=top?(kind==='slate'?Math.abs(x):z):y;
-    uv.setXY(i,u/span,v/span);
+    // Compensate for foreshortening on pitched slate. Opposite sides
+    // meet at the ridge, with courses running parallel to the eaves.
+    if(top&&kind==='slate')uv.setXY(i,u/span,v/(span*b));
+    else if(upright&&!top)uv.setXY(i,v/span,u/span);
+    else uv.setXY(i,u/span,v/span);
   }
   g.setAttribute('uv',uv);
 }

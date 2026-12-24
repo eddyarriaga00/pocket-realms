@@ -17,6 +17,16 @@ export function oakBoards(c,w,h){
       c.strokeStyle=k%3?'#49232026':'#fff5c924';c.stroke();
     }
     c.fillStyle='#60321e60';c.beginPath();c.ellipse(knot,y+height*.5,5,1.6,0,0,Math.PI*2);c.fill();
+    // Fine growth rings and a burnished lower edge around each knot.
+    for(let ring=1;ring<=3;ring++){
+      c.beginPath();
+      c.ellipse(knot,y+height*.5,5+ring*3,1.6+ring*.92,0,0,Math.PI*2);
+      c.strokeStyle=ring===2?'#ffdd9b42':'#4a211b4d';c.stroke();
+    }
+    const wear=c.createLinearGradient(0,y,0,y+height);
+    wear.addColorStop(0,'#341a2355');wear.addColorStop(.22,'#ffe8ac16');
+    wear.addColorStop(.76,'#fff1c500');wear.addColorStop(1,'#30111b52');
+    c.fillStyle=wear;c.fillRect(0,y,w,height);
     c.fillStyle='#351c2299';c.fillRect(0,y,w,1.6);c.fillRect(end,y,1.7,height);
     c.fillStyle='#ffe8bb6a';c.fillRect(0,y+1.6,w,1);c.fillRect(end+2,y,1,height);
     c.fillStyle='#341b2388';

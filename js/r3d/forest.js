@@ -195,7 +195,13 @@ function paving(terrain,city,kit,frost){
       chip.scale.set(w,h,d);
       chip.updateMatrix();
       outcrop.setMatrixAt(count,chip.matrix);
-      outcrop.setColorAt(count++,tint.setHex(color));
+      // Moss gathers in sheltered pockets, with dry warm chips between.
+      const pocket=.5+.5*Math.sin(z*2.7+x*1.3);
+      tint.setHex(color);
+      tint.r*=1.06-.27*pocket;
+      tint.g*=.98+.045*pocket;
+      tint.b*=.99-.22*pocket;
+      outcrop.setColorAt(count++,tint);
     }
     for(let j=0;j<rows;j++){
       const side=Math.sin(j*2.47)>0?1:-1;

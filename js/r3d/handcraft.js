@@ -10,7 +10,20 @@ function workshop(){
     g.translate(x,y,z);
     const rgb=new T.Color(color),p=g.attributes.position;
     const colors=new Float32Array(p.count*3);
-    for(let i=0;i<p.count;i++)rgb.toArray(colors,3*i);
+    // Bake the foot shadow and worn lip before merging the turned pieces.
+    // Use local height so the same glaze works at any table elevation.
+    if(shape.isLatheGeometry||shape.type==='LatheGeometry'){
+      g.computeBoundingBox();
+      const {min,max}=g.boundingBox,span=max.y-min.y;
+      for(let i=0;i<p.count;i++){
+        const h=span>.001?(p.getY(i)-min.y)/span:.65;
+        const rim=Math.max(0,h-.9)*1.65;
+        const shade=.63+.44*h+rim;
+        colors[i*3]=rgb.r*shade;
+        colors[i*3+1]=rgb.g*shade;
+        colors[i*3+2]=rgb.b*(shade+.065*(1-h));
+      }
+    }else for(let i=0;i<p.count;i++)rgb.toArray(colors,3*i);
     g.setAttribute('color',new T.BufferAttribute(colors,3));
     parts.push(g);
   }
