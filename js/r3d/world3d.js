@@ -2935,7 +2935,7 @@ export async function createR3D(G) {
   const driver=relation('Waggoner',6,.98),traveler=relation('Traveler',3,.72,12);
   const trailAnimals={
     deer:()=>stag({coat:'#78573b',belly:'#bd9c74',antler:'#b8a584'}),
-    dog:()=>FAUNA.dog('#876443','#c5ae85'),
+    dog:()=>FAUNA.dog('#97623b','#dfc69e','hound'),
     cat:()=>FAUNA.cat('#57504b','#aa9a82','#99935d'),
     pigeon:()=>FAUNA.pigeon('#95897b')
   };

@@ -1,3 +1,4 @@
+import {companionModel} from './companions.js';
 import {horseGait} from '../locomotion.js';
 import {boar,revenant} from './predators.js';
 import {maw} from './maw.js';
@@ -682,45 +683,11 @@ export const CREATURE = {
 };
 // the city's animals. Each faces +z, stands on y = 0 and reads its state from the entity: sit, wag, joy, fly, z
 export const FAUNA = {
-  dog(coat = '#d98a4a', cream = '#fff4e6') { // a shiba: big head, white cheeks, a curled tail
-    const k = kit(), d = k.c(coat), l = k.c(cream), spine = new T.Group();
-    spine.add(ink(scl(sph(0.3, d, 0, 0.6, -0.02), 0.88, 0.86, 1.45)), scl(sph(0.24, l, 0, 0.52, 0.06), 0.85, 0.72, 1.3), ink(scl(sph(0.2, l, 0, 0.66, 0.32), 0.95, 1.05, 0.8), true));
-    const head = grp(ink(sph(0.27, d, 0, 0, 0)), scl(sph(0.18, l, 0, -0.08, 0.12), 1.3, 0.78, 1.05), ink(scl(sph(0.11, l, 0, -0.08, 0.27), 1, 0.78, 1.15), true), sph(0.042, gm('#1b1e2e'), 0, -0.04, 0.39, 8, 6),
-      eye(-0.11, 0.05, 0.225, 0.048), eye(0.11, 0.05, 0.225, 0.048), sph(0.016, gm('#ffffff'), -0.095, 0.07, 0.268, 5, 4), sph(0.016, gm('#ffffff'), 0.125, 0.07, 0.268, 5, 4),
-      scl(sph(0.05, l, -0.13, 0.12, 0.2, 6, 5), 1.2, 0.6, 0.6), scl(sph(0.05, l, 0.13, 0.12, 0.2, 6, 5), 1.2, 0.6, 0.6));
-    for (const s of [-1, 1]) head.add(rot(grp(ink(cone(0.1, 0.22, d, 0, 0.11, 0, 4), true), scl(cone(0.06, 0.15, k.c('#f4b8c4'), 0, 0.09, 0.035, 4), 1, 1, 0.4)), -0.1, 0, s * -0.32), ...[]), head.children[head.children.length - 1].position.set(s * 0.15, 0.2, -0.03);
-    head.position.set(0, 0.98, 0.46); spine.add(head);
-    const tail = grp(ink(mesh(geo('dogtail', () => new T.TorusGeometry(0.11, 0.055, 6, 12, Math.PI * 1.6)), d)), sph(0.06, l, 0.11, 0, 0, 6, 5)); tail.position.set(0, 0.9, -0.44); tail.rotation.set(0, Math.PI / 2, 0.4); spine.add(tail);
-    const legs = [leg(d, 0.42, 0.062, -0.14, 0.44, 0.3), leg(d, 0.42, 0.062, 0.14, 0.44, 0.3), leg(d, 0.42, 0.068, -0.14, 0.44, -0.32), leg(d, 0.42, 0.068, 0.14, 0.44, -0.32)];
-    for (const g of legs) g.add(scl(sph(0.07, l, 0, -0.4, 0.02, 6, 5), 1, 0.6, 1.2));
-    const root = grp(spine, ...legs);
-    return { root, mats: k.mats, tick(e, dt, t, sp) {
-      const sit = e.sit ? 1 : 0, ph = t * (5 + sp * 2.4), a = sit ? 0 : Math.min(0.75, sp * 0.3);
-      legs.forEach((g, i) => { g.rotation.x = Math.sin(ph + (i === 0 || i === 3 ? 0 : Math.PI)) * a + (i > 1 ? sit * -1.25 : 0); g.position.y = i > 1 ? 0.44 - sit * 0.2 : 0.44; });
-      spine.rotation.x = -sit * 0.42; spine.position.y = sit * 0.02; spine.position.z = -sit * 0.04; head.rotation.x = sit * 0.42 + Math.sin(t * 1.7) * 0.04; head.rotation.z = Math.sin(t * 0.9 + (e.seed || 0)) * (sit ? 0.16 : 0.05);
-      tail.rotation.z = 0.4 + Math.sin(t * (e.wag ? 22 : 7)) * (e.wag ? 0.55 : 0.18); const j = e.joy > 0 ? Math.abs(Math.sin(e.joy * 9)) * 0.38 : 0; root.position.y = j + (sp > 0.4 && !sit ? Math.abs(Math.sin(ph)) * 0.04 : 0); } };
+  dog(coat = '#bd733f', cream = '#ead7b7', breed = 'shiba') {
+    return companionModel(breed,coat,cream);
   },
-  cat(coat = '#3b3f52', cream = '#f2f0f6', eyeC = '#5fd6c4') { // slim, big ears, a long tail that sways
-    const k = kit(), d = k.c(coat), l = k.c(cream), spine = new T.Group();
-    spine.add(ink(scl(sph(0.24, d, 0, 0.5, -0.04), 0.8, 0.82, 1.6)), scl(sph(0.17, l, 0, 0.47, 0.18), 0.85, 0.8, 1));
-    const head = grp(ink(scl(sph(0.22, d, 0, 0, 0), 1.08, 0.94, 1)), scl(sph(0.12, l, 0, -0.07, 0.13), 1.25, 0.8, 0.9), sph(0.03, gm('#f29bb0'), 0, -0.02, 0.22, 6, 4));
-    for (const s of [-1, 1]) { head.add(scl(eye(s * 0.09, 0.03, 0.18, 0.05, eyeC), 1, 1.1, 0.5), scl(eye(s * 0.09, 0.03, 0.2, 0.022, '#0e1220'), 0.6, 1.5, 0.5), sph(0.014, gm('#ffffff'), s * 0.09 + 0.02, 0.06, 0.205, 5, 4));
-      const ear = grp(ink(cone(0.09, 0.2, d, 0, 0.1, 0, 4), true), scl(cone(0.055, 0.13, k.c('#f4b8c4'), 0, 0.08, 0.03, 4), 1, 1, 0.4)); ear.position.set(s * 0.12, 0.17, -0.02); ear.rotation.set(-0.05, 0, s * -0.3); head.add(ear);
-      for (const w of [-1, 1]) head.add(rot(box(0.16, 0.006, 0.006, gm('#ffffff', 0.8), s * 0.17, -0.06 + w * 0.02, 0.17), 0, 0, w * s * 0.15)); }
-    head.position.set(0, 0.8, 0.36); spine.add(head);
-    const tail = new T.Group(), tg = geo('cattail', () => new T.TubeGeometry(new T.CatmullRomCurve3([[0, 0, 0], [0, 0.12, -0.18], [0, 0.4, -0.3], [0, 0.62, -0.22]].map(p => new T.Vector3(...p))), 12, 0.04, 6));
-    tail.add(ink(mesh(tg, d), true)); tail.position.set(0, 0.56, -0.38); spine.add(tail);
-    const legs = [leg(d, 0.26, 0.055, -0.1, 0.27, 0.22), leg(d, 0.26, 0.055, 0.1, 0.27, 0.22), leg(d, 0.26, 0.06, -0.1, 0.27, -0.28), leg(d, 0.26, 0.06, 0.1, 0.27, -0.28)];
-    for (const g of legs) g.add(scl(sph(0.058, l, 0, -0.25, 0.02, 6, 5), 1, 0.6, 1.2));
-    spine.position.y = -0.1;
-    const root = grp(spine, ...legs);
-    let seated=0;
-    return { root, mats: k.mats, tick(e, dt, t, sp) {
-      seated+=((e.sit?1:0)-seated)*(-Math.expm1(-dt*7));
-      const sit=seated, ph=t*(5.5+sp*2.6), a=(1-sit)*Math.min(.7,sp*.3);
-      legs.forEach((g, i) => { g.rotation.x = Math.sin(ph + (i === 0 || i === 3 ? 0 : Math.PI)) * a + sit * (i > 1 ? -1.4 : -0.1); g.position.y = 0.27 - sit * (i > 1 ? 0.13 : 0.02); });
-      spine.rotation.x = -sit * 0.5; spine.position.y = -0.1 - sit * 0.03; head.rotation.x = sit * 0.5; head.rotation.y = Math.sin(t * 0.6 + (e.seed || 0)) * 0.35;
-      tail.rotation.y = Math.sin(t * (e.wag ? 5 : 1.6) + (e.seed || 0)) * 0.6; tail.rotation.x = sit * 0.8; const j = e.joy > 0 ? Math.sin(Math.min(1, e.joy) * Math.PI) * 0.06 : 0; root.scale.y = 1 + j; } };
+  cat(coat = '#54505a', cream = '#c9bdae', eyeC = '#b7b761') {
+    return companionModel('cat',coat,cream,eyeC);
   },
   pigeon(tint = '#8b93a8') { // pecks the pavement; takes off when you come close
     const k = kit(), d = k.c(tint), dk = k.c('#5d6478'), nk = k.c('#5fbfa0');
