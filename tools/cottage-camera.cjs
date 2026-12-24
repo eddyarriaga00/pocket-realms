@@ -33,6 +33,35 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       if(locked)assert.ok(result.visible&&result.lens>z&&result.spin===0);
       if(x===440.5&&locked)await p.screenshot({path:'/tmp/cottage-front.jpg'});
     }
+    for(const [width,height] of [[435,640],[640,435]]){
+      await p.setViewportSize({width,height});
+      await p.waitForTimeout(250);
+      const samples=await p.evaluate(()=>{
+        const {P}=__game,{cam,camera,scene}=__r3;
+        const data=[];
+        for(const angle of [0,Math.PI,3.03,-3.03,Math.PI]){
+          Object.assign(P,{x:440.5*16,y:206*16});
+          Object.assign(cam,{yaw:angle,pitch:.21,pY:0,spin:0,manualAt:performance.now(),yawTo:null});
+          drawNow();
+          let door=false;
+          scene.traverseVisible(o=>{if(o.name==='DoorBell')door=true});
+          data.push([camera.position.z,door]);
+        }
+        return data;
+      });
+      console.log(width,height,samples);
+      for(const [lens,door] of samples)assert.ok(door&&lens>=201.69);
+      await p.screenshot({path:'/tmp/orbit-'+width+'.jpg'});
+    }
+    const shore=await p.evaluate(()=>{
+      const {P}=__game,{cam,camera,scene}=__r3;
+      Object.assign(P,{x:382*16,y:226*16});
+      Object.assign(cam,{yaw:-Math.PI/2,pitch:.15,manualAt:performance.now(),yawTo:null});
+      drawNow();
+      return [scene.getObjectByName('Reedbank · 2')?.visible,camera.position.x];
+    });
+    console.log('Reedbank west house',shore);
+    assert.ok(shore[0]&&shore[1]>379.5);
     assert.deepEqual(errors,[]);
   }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

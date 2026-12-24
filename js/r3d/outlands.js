@@ -119,6 +119,7 @@ export function streamOutlands(scene,height){
         scene.add(...items);loaded.set(cell,items);
       }
       if(!items)continue;
+      if(!camera){for(const mesh of items)mesh.visible=true;continue}
       const dx=camera.x-x,dz=camera.z-z,len=dx*dx+dz*dz||1;
       items.forEach((mesh,i)=>{
         const p=cell.plots[i],u=p.x-x,v=p.z-z,q=(u*dx+v*dz)/len;

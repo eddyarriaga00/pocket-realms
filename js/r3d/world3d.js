@@ -1,7 +1,9 @@
 import {wornArmour} from '../eclipse/armour.js';
 import {trailLife,patrol,greetings,shyAnimal,kilnShift,companion} from '../eclipse/trail-life.js';
 import {streamOutlands} from './outlands.js';
-import {outposts,outlandClutter} from '../eclipse/outlands.js';
+import {CameraClearance} from './camera-clearance.js';
+import {landmarks,borough as wardSites,gatePiers} from '../eclipse/forest.js';
+import {districts as cameraDistricts,outposts,outlandClutter} from '../eclipse/outlands.js';
 import {fieldLeg} from '../eclipse/first-class.js';
 import {collegeActions} from './college-action.js';
 import {railAction} from './rail-action.js';
@@ -641,7 +643,11 @@ export async function createR3D(G) {
     nat('stump', stumpGeo(pal), 200); nat('ore', rockGeo(pal, 'ore', 3), 200);
   }
   // the small things: loose stones, ferns, reeds, mushrooms, and (from the kit) flowers and broad-leaved plants
-  let cityK = 0, bH = null, bHw = null, camPull = 1, blooms = null, blooms2 = null, plants = null, clover = null;
+  const clearance=new CameraClearance();
+  const obstacleHeight={cottage:5.6,college:12,arlen:7,infirmary:7,beacon:2.6,post:1.7,
+    font:1.7,still:1.45,spring:1.56,resin:1.65,chimes:2.1,loom:1.65,oath:1.95};
+  const ruinHeight=[1.5,1.2,.8,.6,.95,.5];
+  let cityK = 0, bH = null, bHw = null, blooms = null, blooms2 = null, plants = null, clover = null;
   function makeDeco() {
     const deco = (g, n) => { const m = new T.InstancedMesh(g, grassMat, n); m.frustumCulled = false; m.count = 0; land.add(m); return m; };
     const kd = (name, n, sh = false) => new KitSet(name, n, foliageTime, { shadow: sh }).addTo(land);
@@ -4982,22 +4988,90 @@ export async function createR3D(G) {
         const size = CITY.size[o.model.replace('/', '')]; if (!size) continue;
         const H=size.y*(o.k||1)+.5,[i0,j0,width,depth]=o.rect;
         for(let j=j0;j<j0+depth;j++)for(let i=i0;i<i0+width;i++) if (i >= 0 && j >= 0 && i < N && j < N) bH[j * N + i] = Math.max(bH[j * N + i], H); } }
-      // The coarse city wall grid includes roof trim and antennas. Once
-      // standing on a roof, let the lens see over its own supporting lot.
-      const lot=P.pk?.mode==='roof' && P.pk.b?.rect;
-      let fk = 1; const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z, gy0 = hRaw(tgt.x, tgt.z);
-      { const Lh = Math.hypot(cx - tgt.x, cz - tgt.z) || 1, ax = (cx - tgt.x) / Lh * 0.55, az = (cz - tgt.z) / Lh * 0.55; /* facades overhang their footprint: stop half a tile short of the wall, so the lens never sits inside it */
-      for (let q = 1; q <= 24; q++) { const f = q / 24, x = tgt.x + (cx - tgt.x) * f + ax, z = tgt.z + (cz - tgt.z) * f + az, i = x | 0, j = z | 0; if (i < 0 || j < 0 || i >= N || j >= N) break;
-        if(lot && i>=lot[0] && i<lot[0]+lot[2] && j>=lot[1] && j<lot[1]+lot[3])continue;
-        const h = bH[j * N + i]; if (h && tgt.y + (cy - tgt.y) * f < gy0 + h) { fk = Math.max(0.02, (q - 1.5) / 24); break; } } }
-      camPull += (fk - camPull) * Math.min(1, dt * (fk < camPull ? 14 : lot ? 8 : 3)); if (camPull < 0.999) { camera.position.lerpVectors(tgt, camera.position, camPull); const dN = camera.position.distanceTo(tgt); if (dN < 2.3) camera.position.y = Math.min(camera.position.y + (2.3 - dN) * 1.15, Math.max(camera.position.y, gy0 + 2.15)); /* but never above a shop awning, which would hide them */ /* backed against a wall: the lens rises to look down at you instead of pressing into your face */ } } else camPull = 1;
+    }
+    // Gameplay only. Authored shots and room cameras handle their own framing.
+    const orbit=!show&&!ind&&!storyShot&&!G.cine&&!G.cut&&!api.dbgCam&&!G.studio&&!P.car?.air&&!G.burstCine;
+    const roomOrbit=ind&&G.room&&!show&&!storyShot&&!G.cine&&!G.cut&&!api.dbgCam&&!G.studio;
+    if(orbit){
+      const lens=camera.position;
+      clearance.begin(tgt,lens,camera.near,camera.fov,camera.aspect);
+      const reach=clearance.range+1, wild=FL===1&&inClearing(chapter);
+      if(forestGroup.visible){
+        const sites=city?wardSites:landmarks;
+        for(let i=0;i<sites.length;i++){
+          const site=sites[i],name=site[0],x=site[1]+(name==='oath'?2.75:0),z=site[2];
+          if(Math.abs(x-px)>reach+site[3]||Math.abs(z-pz)>reach+site[4])continue;
+          clearance.box(x,z,site[3],site[4],hRaw(x,z),obstacleHeight[name]);
+        }
+        if(city&&!chapter.away)for(const x of gatePiers)clearance.box(x,211,1.56,1.56,hRaw(x,211),8);
+      }
+      if(wild)for(const cell of cameraDistricts){
+        if(Math.abs(cell.x-px)>reach+11||Math.abs(cell.z-pz)>reach+11)continue;
+        for(const plot of cell.plots){
+          const {x,z,walls,site}=plot,base=hRaw(x,z);
+          for(let i=0;i<walls.length;i++){
+            const wall=walls[i];
+            clearance.box(x+wall[0],z+wall[1],wall[2],wall[3],base,site.ruin?ruinHeight[i]:3.85);
+          }
+          if(!site.ruin)clearance.box(x,z,2.55,2.33,base+2.46,1.45);
+        }
+      }
+      // Only visit cells under the arm. Ignore harvested and replaced props.
+      const lot=P.pk?.mode==='roof'&&P.pk.b?.rect;
+      const blocks=bHw===world&&liveCity()&&bH;
+      const x0=Math.max(0,Math.floor(Math.min(tgt.x,lens.x)-1.6)),x1=Math.min(N-1,Math.ceil(Math.max(tgt.x,lens.x)+1.6));
+      const z0=Math.max(0,Math.floor(Math.min(tgt.z,lens.z)-1.6)),z1=Math.min(N-1,Math.ceil(Math.max(tgt.z,lens.z)+1.6));
+      for(let j=z0;j<=z1;j++)for(let i=x0;i<=x1;i++){
+        const id=j*N+i,wall=blocks&&blocks[id];
+        if(wall&&!(lot&&i>=lot[0]&&i<lot[0]+lot[2]&&j>=lot[1]&&j<lot[1]+lot[3]))
+          clearance.box(i+.5,j+.5,.64,.64,hRaw(i+.5,j+.5),wall);
+        const objects=world.grid[id];
+        for(let n=0;n<objects.length;n++){
+          const o=objects[n],tree=o.type==='tree';
+          if((!tree&&o.type!=='rock')||o.gone||o.down||city&&wardClutter(o)||wild&&(clearingClutter(o)||outlandClutter(o)))continue;
+          const x=o.x/TS,z=o.y/TS,r=tree?.145:Math.max(.25,o.r/TS||0);
+          clearance.box(x,z,r,r,hRaw(x,z),tree?2.9:r*2);
+        }
+      }
+      // Generated village buildings can extend well beyond their grid cell.
+      // Only mounted props are candidates, never the entire world object list.
+      for(const [o,m] of props){
+        if(!m||o.gone||o.down)continue;
+        if(isWall(o)&&!o.open){
+          const x=o.x/TS,z=o.y/TS;
+          if(Math.abs(x-px)<reach+1&&Math.abs(z-pz)<reach+1){
+            const ns=Math.abs(m.rotation.y)>1;
+            clearance.box(x,z,ns?.115:.51,ns?.51:.115,hRaw(x,z),o.type==='wall'?1.72:.91);
+          }
+        }else if(o.type==='house'&&o.rect&&!blocks){
+          const [i,j,w,d]=o.rect,x=i+w*.5,z=j+d*.5;
+          if(Math.abs(x-px)<reach+w*.5&&Math.abs(z-pz)<reach+d*.5)
+            clearance.box(x,z,w*.5,d*.5,hRaw(x,z),4.2);
+        }else if(o.type==='stall'||o.type==='furn'&&o.kind==='vend'){
+          const x=o.x/TS,z=o.y/TS,stall=o.type==='stall';
+          if(Math.abs(x-px)<reach+1&&Math.abs(z-pz)<reach+1)
+            clearance.box(x,z,stall?1:.35,stall?.78:.35,hRaw(x,z),stall?2.2:1.8);
+        }
+      }
+      clearance.apply(lens,dt);
+    }else if(!roomOrbit)clearance.reset();
     const floorY = Math.max(hRaw(camera.position.x, camera.position.z), WL) + 0.6; if (camera.position.y < floorY) camera.position.y = floorY;
     /* inside a room the lens stays within the walls; if that squeezes it onto the hero (just through the door, back to the wall) it looks in from the room side instead of at a blank wall */
     const roomCam = (x0, x1, z0, z1) => { const c = camera.position; c.x = clamp(c.x, x0, x1); c.z = clamp(c.z, z0, z1); const dx = c.x - tgt.x, dz = c.z - tgt.z; if (dx * dx + dz * dz < 2.6) { const ux = (x0 + x1) / 2 - tgt.x, uz = (z0 + z1) / 2 - tgt.z, L = Math.hypot(ux, uz) || 1; c.x = clamp(tgt.x + ux / L * 2.6, x0, x1); c.z = clamp(tgt.z + uz / L * 2.6, z0, z1); } };
     { const kv = G.kon; if (kv && !show) roomCam(kv.x + 0.4, kv.x + 11.6, kv.y + 0.5, kv.y + 8.7); }
     { const hv = G.home; if (hv && !show) roomCam(hv.x + 0.4, hv.x + 13.6, hv.y + 0.5, hv.y + 9.6); }
-    { const rv = G.room; if (rv && !show) roomCam(rv.x + 0.4, rv.x + 13.6, rv.y + 0.5, rv.y + 19); }
+    { const rv = G.room; if (rv && !show) roomCam(rv.x + 0.4, rv.x + 13.6, rv.y + 0.5, rv.y + (storyShot||G.cine||G.cut||api.dbgCam?19:9.6)); }
     { const sv = G.sub; if (sv && !show) { camera.position.x = clamp(camera.position.x, sv.x + 0.4, sv.x + 23.6); camera.position.z = clamp(camera.position.z, sv.y + 1.0, sv.y + 14.5); } } // down in the station, the lens stays in the hall // in the store, the lens stays over the room
+    if(roomOrbit){
+      const room=G.room;
+      clearance.begin(tgt,camera.position,camera.near,camera.fov,camera.aspect);
+      for(const item of room.L.pieces){
+        const kind=item[0];
+        if(kind!=='shelf'&&kind!=='locker'&&kind!=='fridge')continue;
+        clearance.box(room.x+item[1],room.y+item[2],item[3]/2,item[4]/2,WL+.04,kind==='shelf'?2:1.9);
+      }
+      clearance.apply(camera.position,dt);
+    }
     // a stunt jump: the camera cuts to the side of the arc and watches the car fly across
     const air = !show && P.car && P.car.air; let look = tgt;
     if (air) { if (stCam.id !== air.id) { const fx = Math.sin(P.car.a), fz = Math.cos(P.car.a), R = Math.max(10, air.range || 14), r = air.r || {}, sx = r.cx || fz, sz = r.cy || -fx; // down the road at the landing, across the lanes, looking back
@@ -5340,7 +5414,7 @@ export async function createR3D(G) {
     const speaker = !show && G.cine;
     const clearLens = G.started && !speaker && !cu && !G.indoor;
     const lensX = camera.position.x, lensZ = camera.position.z;
-    drawOutlands(FL===1&&!G.indoor&&inClearing(chapter),P.x/TS,P.y/TS,camera.position);
+    drawOutlands(FL===1&&!G.indoor&&inClearing(chapter),P.x/TS,P.y/TS,orbit?null:camera.position);
     const rayX = P.x / TS - lensX, rayZ = P.y / TS - lensZ;
     const rayLen2 = rayX * rayX + rayZ * rayZ || 1;
     if(keepersDraw)keepersDraw(G,dt);
@@ -5368,7 +5442,7 @@ export async function createR3D(G) {
         const dx=obj.position.x-lensX,dz=obj.position.z-lensZ;
         const along=(dx*rayX+dz*rayZ)/rayLen2;
         const radius=obj.userData.width;
-        obj.visible=!(along>-.1 && along<1 && (dx-along*rayX)**2+(dz-along*rayZ)**2<radius*radius);
+        obj.visible=orbit||!(along>-.1 && along<1 && (dx-along*rayX)**2+(dz-along*rayZ)**2<radius*radius);
         // A high camera can see over the spring arch. A top-down
         // intersection alone used to hide the basin and expose the marker.
         if(storyCamera?.performance==='well'&&obj.userData.wardWell)obj.visible=true;
@@ -5436,7 +5510,7 @@ export async function createR3D(G) {
         const radius2 = (5.5 * TS) ** 2;
         visible = (o.x - P.x) ** 2 + (o.y - P.y) ** 2 >= radius2 &&
           (o.x - speaker.x) ** 2 + (o.y - speaker.y) ** 2 >= radius2;
-      } else if (visible && clearLens && LENS[o.type]) {
+      } else if (visible && clearLens && !(orbit&&(o.type==='stall'||o.kind==='vend')) && LENS[o.type]) {
         const ox = o.x / TS - lensX, oz = o.y / TS - lensZ;
         if (ox * ox + oz * oz < 12) {
           const u = clamp((ox * rayX + oz * rayZ) / rayLen2);
