@@ -417,6 +417,10 @@ export async function createR3D(G) {
         // rock shows on the steep; grass creeps a little way down it
         steep *= smoothstep(-0.25, 0.25, steep - 0.5 + edge * 0.9) ;
         diffuseColor.rgb = mix(gr, rk, clamp(steep, 0.0, 1.0));
+        // Darken recessed patches between stones and pick out exposed
+        // ridges using the existing world-space terrain samples.
+        float relief=smoothstep(.29,.69,t1*.58+t4*.42);
+        diffuseColor.rgb*=mix(vec3(.84,.89,.96),vec3(1.12,1.08,1.02),relief);
         float puddle = smoothstep(.50,.64,t2+t4*.11) * max(rd,pz);
         diffuseColor.rgb *= 1.0 - uWet * (.14 + .16*max(rd,pz)+.08*puddle);
         diffuseColor.rgb += vec3(.026,.045,.064) * puddle * uWet;
@@ -1551,15 +1555,15 @@ export async function createR3D(G) {
       F.g.userData.air?.(t,G.gentle);
       const pulse=G.gentle?1:1+.048*Math.sin(t*7.2)+.031*Math.sin(t*4.1);
       /* a cottage at night: the fire does the lighting, the windows only a little moon */
-      hemi.color.set(0x77738c);hemi.groundColor.set(0x5e3d31);
-      hemi.intensity=1.18;sun.intensity=.24;sun.color.set(0xffd2b0);
+      hemi.color.set(0x8585a1);hemi.groundColor.set(0x754d39);
+      hemi.intensity=1.22;sun.intensity=.26;sun.color.set(0xffd9bf);
       lightAt(v.x+7,y0+1.15,v.y+2.33,'#ff8a3c',7.4*pulse,7.6);
-      lightAt(v.x+9.77,y0+1.84,v.y+1.46,'#83a8e0',1.5,5);
+      lightAt(v.x+9.77,y0+1.84,v.y+1.46,'#8ebaff',1.92,5.7);
       if(L.house?.alarm){
         const stable=L.house.mem.thread===3;
         lightAt(v.x+6.94,y0+.54,v.y+4.32,stable?'#ffd48f':'#b4a4ff',stable?3.6:4.1*pulse,5);
       }else lightAt(v.x+6.8,y0+2.3,v.y+6.57,'#ffc898',3.8,8.5);
-      lightAt(v.x+4,y0+1.93,v.y+1.33,'#83a8e0',1.4,5);
+      lightAt(v.x+4,y0+1.93,v.y+1.33,'#8ebaff',1.76,5.6);
       lightAt(v.x+4.27,y0+1.43,v.y+5.32,'#ffb35e',2.1*pulse,4.2);
       return;
     }

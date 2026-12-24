@@ -84,16 +84,19 @@ export function patchAnime(sh, body, tree = false) {
     vec3 aL = vec3(0.0, 1.0, 0.0), aLc = vec3(0.0);
   #endif
   if (gSkin > 1.5) aN = normalize(vec3(aN.x, aN.y * 0.54, aN.z + 0.18));
-  float aNdl = dot(aN, aL), aSh = getShadowMask(), aLit = smoothstep(-0.03, 0.03, aNdl + (gSkin > 1.5 ? 0.13 : 0.0)) * mix(1.0, smoothstep(0.25, 0.6, aSh), gSkin > 1.5 ? 0.55 : 1.0);
+  float aNdl = dot(aN, aL), aSh = getShadowMask(), aLit = smoothstep(-0.19, 0.32, aNdl + (gSkin > 1.5 ? 0.13 : 0.0)) * mix(1.0, smoothstep(0.13, 0.87, aSh), gSkin > 1.5 ? 0.55 : 1.0);
+  // Roll the half-light into the sunlit planes. Keep the shadow hook
+  // above intact for translucent foliage and the procedural tree fallback.
+  aLit *= .79 + .21 * max(0., aNdl);
   vec3 aSun = aLc * aBase * RECIPROCAL_PI, aTint = gSkin > 0.5 ? vec3(0.98, 0.66, 0.62) : mix(vec3(0.62, 0.58, 0.86), aBase / max(max(aBase.r, max(aBase.g, aBase.b)), 0.05), 0.35);
-  vec3 outgoingLight = reflectedLight.indirectDiffuse * 1.12 + aSun * mix(aTint * 0.42, vec3(1.0), aLit) + max(reflectedLight.directDiffuse - aSun, 0.0) + totalEmissiveRadiance;
+  vec3 outgoingLight = reflectedLight.indirectDiffuse * 1.12 + aSun * mix(aTint * 0.38, vec3(1.0), aLit) + max(reflectedLight.directDiffuse - aSun, 0.0) + totalEmissiveRadiance;
   // Skin and hair roll off after the rim light, using one scale for RGB.
   if (gHair < 0.5 && gSkin < 0.5) outgoingLight = mix(outgoingLight, min(outgoingLight, vec3(0.97)), 0.8);
   float edge = 1.0 - clamp(dot(normal, aV), 0.0, 1.0);
   float rim = edge * edge * edge;
   float sunSide = smoothstep(-0.15, 0.5, dot(normal, aL));
-  outgoingLight += aLc * (0.1 + 0.25 * aBase) * smoothstep(0.52, 0.6, rim * sunSide) * aSh * RECIPROCAL_PI;
-  outgoingLight += mix(vec3(0.55, 0.7, 1.0), aBase, 0.3) * smoothstep(0.5, 0.58, rim * (1.0 - sunSide)) * 0.16 * (0.4 + 0.6 * max(normal.y + 0.3, 0.0));
+  outgoingLight += aLc * (0.1 + 0.25 * aBase) * smoothstep(0.29, 0.82, rim * sunSide) * aSh * RECIPROCAL_PI;
+  outgoingLight += mix(vec3(0.55, 0.7, 1.0), aBase, 0.3) * smoothstep(0.32, 0.84, rim * (1.0 - sunSide)) * 0.13 * (0.48 + 0.52 * max(dot(normal, viewMatrix[1].xyz), 0.0));
   if (gHair > 0.5 || gMetal > 0.5) {
     float aNh = dot(normal, normalize(aL + aV));
     float aBand = gMetal > 0.5 ? smoothstep(0.9, 0.93, aNh) : smoothstep(0.78, 0.83, aNh) * (1.0 - smoothstep(0.93, 0.97, aNh));

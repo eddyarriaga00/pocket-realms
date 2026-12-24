@@ -73,6 +73,9 @@ export function createPost(R, lean) {
       c *= mix(vec3(0.87, 0.91, 1.03), vec3(1.06, 1.01, 0.93), smoothstep(0.1, 0.8, l));             // cool shadows, warm lights
       if (pd > 0.0) { vec2 dq = vUv - 0.5; float ed = smoothstep(0.08, 0.45, dot(dq, dq) * 2.0), gl = dot(c, vec3(0.2126, 0.7152, 0.0722)); // perfect dodge: a cold grey world, violet at the edges
         c = mix(c, vec3(gl) * vec3(0.78, 0.94, 1.1), pd * 0.72) * (1.0 - pd * 0.12); c = mix(c, c * vec3(0.75, 0.6, 1.25) + vec3(0.05, 0.02, 0.09), pd * ed); }
+      // Preserve the black point while opening the bottom of the curve
+      // for dark leather, bark and shaded faces. Respect story blackouts.
+      c *= 1.0 + .15 * (1.0 - smoothstep(.0,.19,l)) * (1.0-grim);
       c = shoulder(max(c, 0.0)); vec2 q = vUv - 0.5; c *= 1.0 - (vig + 0.26 * grim) * smoothstep(0.2, 0.95, dot(q, q) * 2.0);
       c = mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
       c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;   // dither away banding in the sky

@@ -1292,7 +1292,9 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role,sti
         if(order==1. || (order==3. && panel==16.) || panel==5.){
           // A cool broad reflection and narrow warm horizon following
           // the normals of the plate. No environment texture or extra pass.
-          vec3 r=reflect(-normalize(vViewPosition),normalize(vNormal));
+          // Rotate the reflected ray back into the world. The sky stays
+          // above the horizon when the player tilts the camera.
+          vec3 r=reflect(-normalize(vViewPosition),normalize(vNormal))*mat3(viewMatrix);
           float sky=max(0.,r.y*.63+r.x*.38+r.z*.23);
           float strip=max(0.,1.-abs(r.x-.43*r.y-.32)*3.6);
           float shade=smoothstep(-.28,.48,r.y);
@@ -1311,6 +1313,19 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role,sti
       }else if(panel==3.)polish=.28;
       else if(panel==18.)polish=.24+.43*smoothstep(.06,.3,albedo.r);
       specularStrength*=polish;
+    `).replace('#include <opaque_fragment>',`
+      // Reuse the actual diffuse lighting so dark rooms stay dark. Warm
+      // the skin in half-light, with a softer sheen on wool and hair.
+      if(panel==2.){
+        float key=dot(reflectedLight.directDiffuse,vec3(.27,.62,.11));
+        float bounce=1.-smoothstep(.015,.27,key);
+        outgoingLight+=reflectedLight.indirectDiffuse*vec3(.32,.19,.14)*bounce;
+      }else if(panel==3.||panel==18.||panel==19.){
+        float nap=1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.);
+        vec3 fill=reflectedLight.indirectDiffuse;
+        outgoingLight+=fill*(.12+.44*nap*nap)+vec3(.038,.049,.073)*nap*nap*sqrt(max(fill,vec3(0.)));
+      }
+      #include <opaque_fragment>
     `);
   };
   return material;
