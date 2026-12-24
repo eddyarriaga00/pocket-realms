@@ -307,7 +307,7 @@ export function district(terrain,city){
         for(let i=0;i<4;i++)block(px,y+.71+i*.058,pz,.33,.044,.33,0xbf935c);
         block(px,y+1.64,pz,.13,.13,.13,0xffb942,.045,.045);
       }
-      for(let k=3;k<6;k++)plank(k*side,.42*k*side);
+      for(let k=3;k<6;k++)if(side<0||k!==4)plank(k*side,.42*k*side);
       // Bed the unbroken ends on stone abutments, even after the span falls.
       block(x,y-.33,z+side*2.01,2.69,.58,.69,0x655244,2.53,.67);
       for(let k=0;k<2;k++){
@@ -315,6 +315,18 @@ export function district(terrain,city){
       }
     }
     batch('East fork',surface('oak'));
+    // Pivot on the west nail. Only the free end lifts above foot level.
+    plank(4,1.68);
+    block(x+1.04,y+.425,z+1.68,.07,.037,.29,0xc24635);
+    const loose=batch('Loose board',surface('oak'));
+    loose.geometry.translate(-x+.91,-y-.42,-z-1.68);
+    loose.position.set(x-.91,y+.42,z+1.68);
+    loose.userData.board=true;
+    for(const u of [.84,.98]){
+      block(x+u,y+.428,z+1.68,.048,.029,.426,0xeab669);
+      for(const end of [-1,1])block(x+u,y+.24,z+1.68+end*.21,.048,.21,.03,0xcd9856);
+    }
+    batch('Double binding').userData.binding=true;
     // All spanning timbers, including the support beams and rails, must
     // vanish together when the crossing is lost.
     for(let k=-2;k<=2;k++)plank(k,.42*k);
@@ -324,6 +336,8 @@ export function district(terrain,city){
       for(let j=-2;j<=2;j++)block(x+side*1.22,y+.4,z+j*.45,.076,.79,.086,0x79543b);
     }
     batch('Last crossing',surface('oak')).userData.crossing=true;
+    // The river stays on the map when the player walks off the story.
+    for(const piece of group.children)piece.userData.river=true;
     // Scalloped whorls leave gaps between the boughs. Each bank is still
     // one draw, including the smaller second growth near the tree line.
     function spruce(x,y,z,h){

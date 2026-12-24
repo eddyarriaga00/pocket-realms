@@ -5436,13 +5436,19 @@ export async function createR3D(G) {
     if(forestGroup.visible){
       for(const obj of forestGroup.children){
         if(obj.userData.district){
-          obj.visible=!!chapter?.campaign&&!chapter.done&&!chapter.away;
+          obj.visible=!!chapter?.campaign&&!chapter.done&&(!city||!chapter.away);
           if(obj.visible)for(const piece of obj.children){
+            if(!city&&!piece.userData.river){piece.visible=!chapter.away;continue}
             const edge=piece.userData.edge;
             if(edge)piece.visible=edge==='west'?lensX>413.35:edge==='east'?lensX<419.65:
                                   edge==='south'?lensZ<209: lensZ>188.25;
             if(piece.userData.practical)piece.visible=onPractical(chapter);
             if(piece.userData.signal)piece.visible=onPractical(chapter)&&!chapter.publicExam&&!chapter.seen?.straggler&&chapter.seen?.cart!=='wait';
+            if(piece.userData.board){
+              const loose=!chapter.boardBound&&chapter.rescue!=='bridge';
+              piece.rotation.z=loose?(G.gentle ? .046:.046+.024*Math.sin(t*4)):0;
+            }
+            if(piece.userData.binding)piece.visible=!!chapter.boardBound;
             if(piece.userData.crossing)piece.visible=chapter.rescue!=='bridge';
           }
           continue;

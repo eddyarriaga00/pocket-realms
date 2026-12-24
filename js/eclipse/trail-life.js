@@ -161,6 +161,8 @@ export function familiarGreeting(name,stats,turn){
   if(name==='Net mender'&&cat?.signal)
     return cat.returns?'There she goes. I used to think it was the fish she came down for.':
       cat.signal==='blink'?'Been trading sleepy looks with my best mouser, have you?':'She’ll put her head in your hand, but mind the belly.';
+  if(name==='Kiln porter'&&stats.lostForest?.boardBound&&stats.lostForest.rescue!=='bridge')
+    return 'Took the cart over at first light. First time I ever heard the water under the wheels. Good knot.';
   if(name==='Kiln porter'&&stats.lostForest?.child?.brickTrack)
     return 'Red chips in the meadow? Lost a corner off the bottom course. Listen for the loose board.';
 }

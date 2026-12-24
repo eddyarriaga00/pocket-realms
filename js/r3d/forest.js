@@ -1,3 +1,4 @@
+import {birds,brokenRoad} from '../eclipse/forest-secrets.js';
 import {dressEaves} from './eaves.js';
 import {deerPath} from '../eclipse/ridge.js';
 import {palmWorld} from './grip.js';
@@ -1214,6 +1215,77 @@ async function forestCraft(sites){
   };
 }
 
+// A weathered peg, copper pin, whittled bird and two scraps of cloth.
+// One batch per perch. Only rewrite instance transforms on a story change.
+function birdPerches(ground){
+  // Cut the corners back like knife facets. Reuse the same low-poly blank
+  // for the oak spindle, the body, the wings and the tiny brass fittings.
+  const group=new T.Group(),blank=new T.CylinderGeometry(.5,.5,1,8,3);
+  const pos=blank.attributes.position;
+  for(let i=0;i<pos.count;i++){
+    const y=pos.getY(i),end=Math.abs(y)>.4;
+    const width=end ? .58 : 1;
+    pos.setXYZ(i,pos.getX(i)*width,end?y:y*1.52,pos.getZ(i)*width);
+  }
+  blank.computeVertexNormals();
+  const mat=new T.MeshStandardMaterial({roughness:.83,flatShading:true});
+  for(const site of birds){
+    const mesh=new T.InstancedMesh(blank,mat,17),part=new T.Object3D(),color=new T.Color();
+    mesh.name=site.name;
+    mesh.scale.setScalar(.76);
+    mesh.position.set(site.x,ground(site.x*16,site.z*16),site.z);
+    const body=site.id==='fisher'?0x35818a:site.id==='robin'?0x854932:0xa97548;
+    const home=Math.atan2(440.5-site.x,199.5-site.z);
+    let previous=-1;
+    mesh.userData.pose=(state)=>{
+      if(previous===state)return;
+      previous=state;
+      let n=0;
+      function block(c,x,y,z,w,h,d,tilt=0,roll=0){
+        part.position.set(x,y,z);part.scale.set(w,h,d);part.rotation.set(tilt,0,roll);part.updateMatrix();
+        mesh.setMatrixAt(n,part.matrix);mesh.setColorAt(n++,color.set(c));
+      }
+      const oak=state===2?0x3d302a:0x67422b;
+      block(oak,0,.27,0,.175,1.48,.175);
+      block(0xb78a56,0,.86,0,.24,.055,.21);
+      block(0xcea675,0,.72,0,.155,.09,.155);
+      block(0x922e25,0,.61,0,.16,.105,.16);
+      block(0xc44432,.16,.55,0,.25,.068,.032,0,-.35);
+      block(0x982c20,.26,.47,0,.14,.055,.025,0,-.72);
+      block(0xbba067,0,.94,0,.05,.17,.05);
+      block(body,0,1.08,0,.28,.24,.44,-.22);
+      block(site.id==='robin'?0xd84924:0xffcf85,0,1.09,.15,.2,.18,.14,-.26);
+      block(body,0,1.24,.155,.234,.215,.23,-.08);
+      block(0xd29543,0,1.226,.298,.056,.05,.134,.09);
+      block(0x181210,0,1.255,.19,.246,.045,.045);
+      block(body,0,1.04,-.27,.135,.064,.26,.32);
+      for(const side of [-1,1]){
+        block(0x60392a,.119*side,1.1,-.06,.064,.155,.32,-.32);
+        block(0xffd897,.149*side,1.107,-.052,.015,.028,.197,-.32);
+      }
+      mesh.count=n;
+      mesh.rotation.y=home+(state===0?1.45:state===3 ? .78 : 0);
+      mesh.rotation.z=state===3 ? .25 : 0;
+      mesh.instanceMatrix.needsUpdate=mesh.instanceColor.needsUpdate=true;
+    };
+    mesh.userData.pose(0);
+    group.add(mesh);
+  }
+  group.userData.update=(P,f)=>{
+    group.visible=!!f.campaign&&!f.done;
+    if(!group.visible)return;
+    for(let i=0;i<birds.length;i++){
+      const b=birds[i],mesh=group.children[i];
+      mesh.visible=(P.x/16-b.x)**2+(P.y/16-b.z)**2<26**2;
+      if(mesh.visible){
+        const state=f.birds?.[b.id]||0;
+        mesh.userData.pose(brokenRoad(f)&&state!==2?3:state);
+      }
+    }
+  };
+  return group;
+}
+
 export async function forestSet(terrain,city=false,glowTex,frost={value:0},patchTrees,draft={value:new T.Vector3()}){
   const loader=new GLTFLoader().register(landmarkSurfaces);
   let ready;
@@ -1470,6 +1542,7 @@ export async function forestSet(terrain,city=false,glowTex,frost={value:0},patch
     snowcap(joints.material,frost,.54);
     dressFirs(valley,frost,patchTrees);
     const breeze=understory(border,objects[0],terrain,frost,path,glowTex);
+    const perches=birdPerches(terrain);border.add(perches);
     const bank=lanternBank(terrain);
     const beams=canopyLight(terrain);border.add(bank,beams);
     const sites=Object.fromEntries(landmarks.map(([name],i)=>[name,objects[i]]));
@@ -1480,6 +1553,7 @@ export async function forestSet(terrain,city=false,glowTex,frost={value:0},patch
         forestCraft(sites).then(update=>{updateCraft=update}).catch(()=>{ /* offline landmark fallback */ });
       }
       updateCraft?.(f);
+      perches.userData.update(P,f);
       breeze(t,gentle);
       beams.userData.phase(f);
       if(f.edition===1&&f.step<=1&&!f.done)bank.userData.dusk(t,gentle);

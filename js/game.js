@@ -1,3 +1,4 @@
+import {plankAction,plankNote,birdAt,turnBird,birdNotes,brokenRoad} from './eclipse/forest-secrets.js';
 import {signals,greetAnimal,supperMemory,familiarGreeting} from './eclipse/trail-life.js';
 import {fieldChain,wildFoe,witnessLoss,retreat} from './eclipse/field-combat.js';
 import {roadTraders,roadMemory,roadStops,roadFavors,favorAt,coastLetters,roadGreeting} from './eclipse/road-trade.js';
@@ -2895,6 +2896,16 @@ function canWave(){
   const d=Math.hypot(P.x/T-CH.el.x,P.y/T-CH.el.y);
   return !c.waved&&d>2.4&&d<9&&P.y/T>207&&Math.abs(P.x/T-CH.el.x)<4.5;
 }
+function carvingAction(){
+  const f=P.stats.lostForest;
+  if(FLOOR!==1||paused||traveling||G3.indoor||P.dead||P.car||P.riding||P.pk||P.jz>0||P.swim||P.board||fishing||boss||run||raid||trial||duel||CH.hunter||CH.game||CH.catch||CH.mark||CH.flint)return;
+  if(inWard(f)||childActive()&&childBeat()?.asElias)return;
+  const plank=plankAction(f,P.x/T,P.y/T);
+  if(plank)return plank;
+  const bird=birdAt(f,P.x/T,P.y/T);
+  if(!bird)return;
+  return {k:brokenRoad(f)?'Mend':'Turn',sub:bird.name,bird};
+}
 function animalAction(){
   const pet=r3?.trailFriend;
   if(!pet||pet.greeted||pet.owner!==P.stats.trailBonds||paused||traveling||P.dead||P.riding||P.car||P.pk||P.swim||P.board||P.moving||fishing||boss||G3.indoor||CH.hunter||CH.game||CH.mark||CH.flint||CH.catch)return;
@@ -2972,6 +2983,10 @@ function useAction() {
     return {k:'Land',sub};
   }
   { const a=groundAction(); if(a)return a; }
+  if(chapter?.campaign){
+    const a=carvingAction();
+    if(useOk(a))return a;
+  }
   if(!useSkip&&!r3?.trailFriend&&canWave())return {k:"Wave",sub:"Elias",waveHome:true};
   if(chapter?.campaign&&r3?.trailFriend){
     const a=animalAction();
@@ -3075,6 +3090,29 @@ function use(a0) {
   if (P.dead) return;
   const a = a0 && a0.k ? a0 : useAction();
   if(birchSignal)return;
+  if(a.plank){
+    if(carvingAction()?.plank!==a.plank)return;
+    const f=P.stats.lostForest;
+    f.boardSeen=true;
+    if(a.plank==='bind'){
+      f.boardBound=true;
+      gainXP(12);sfx('cord');
+    }else sfx('chop');
+    toast(plankNote(f),6000);
+    save();renderUsePrompt();return;
+  }
+  if(a.bird){
+    const now=carvingAction();
+    if(now?.bird!==a.bird||now.k!==a.k)return;
+    const result=turnBird(P.stats.lostForest,a.bird);
+    if(!result)return;
+    P.angle=Math.atan2(a.bird.z*T-P.y,a.bird.x*T-P.x);P.face=faceAngle(P.angle);
+    gainXP(result.complete?18:6);
+    if(result.complete)give('iron',2,P.x,P.y-14);
+    else sfx('rustle');
+    toast(result.line+(result.complete?' Two spare iron pins come loose.':''),6000);
+    save();renderUsePrompt();return;
+  }
   if(a.waveHome){
     if(!canWave())return;
     const c=P.stats.lostForest.child;
@@ -5773,6 +5811,7 @@ function kidProfile() {
       ['Measures', 'The south meadow, by cord and by step.', n < CH3_AT + 5], ['The bell above the door', 'It rings when something comes through that should not.', n < CH3_AT + 6], ['The northern window', 'Where you go when it rings.', n < CH3_AT + 7]];
   }
   if(!E&&P.stats.trailBonds?.deer?.known)rows.push(['Forest stag','If I keep low, he lets me get a little closer before he runs.']);
+  if(!E&&(f.birds||f.boardSeen))rows.push(...birdNotes(f));
   if(!E&&c.waved)rows.push(['On the road','I raised my free hand. Elias waved back from the post.']);
   if(!E)for(const kind of ['dog','cat']){
     const bond=P.stats.trailBonds?.[kind],cue=signals[bond?.signal];
@@ -6956,8 +6995,10 @@ function shorePages(){
 }
 function roadsidePages(){
   const heard=roadOrders.filter(q=>P.stats.roadVoices?.[q.from]);
-  if(!heard.length)return shorePages();
-  return shorePages()+`<h4 class="jsec">Elias, as they remember him · ${heard.length} / ${roadOrders.length}</h4>`+heard.map(({from})=>{
+  const notes=shorePages()+birdNotes(P.stats.lostForest||{}).map(([name,line])=>
+    `<article class="jentry"><h3>${name}</h3><p>${line}</p></article>`).join('');
+  if(!heard.length)return notes;
+  return notes+`<h4 class="jsec">Elias, as they remember him · ${heard.length} / ${roadOrders.length}</h4>`+heard.map(({from})=>{
     const [title,line]=roadMemory(from);
     return `<article class="jentry"><small>${jesc(cast.get(from).name)}</small><h3>${jesc(title)}</h3><p>“${jesc(line)}”</p></article>`;
   }).join('');
@@ -7466,6 +7507,7 @@ const chapterIcons={
   'Sit down':'seat','Stand straight':'postMark',Measure:'spool',Inside:'door',Winter:'book',Stand:'seat'
 };
 function useLabel(a) {
+  if(a.bird||a.plank)return [a.k,a.sub,'book'];
   if(a.animal||a.waveHome)return [a.k,a.sub,'hush'];
   if(a.roadStop)return [a.k,a.sub,"bag"];
   if(a.resumeChapter||a.roadBoard)return [a.k,a.sub,'book'];
@@ -9703,7 +9745,12 @@ function childUse(){
   }
   const shoreReply=b.eastBank&&c.said?.hare;
   const memory=b.age===7&&b.mid==='tea'&&supperMemory(c,P.stats.trailBonds);
-  const pages=memory?[...b.lines,['kitchen','Elias',memory]]:shoreReply?[['river','Elias',shoreReply==='wide'?'“You took us round the hollow without leaving the trail. Let’s see if you can take us home.”':'“All that waiting and neither of us sneezed.” He hands you his handkerchief just in case.'],...b.lines]:b.lines;
+  let pages=memory?[...b.lines,['kitchen','Elias',memory]]:shoreReply?[['river','Elias',shoreReply==='wide'?'“You took us round the hollow without leaving the trail. Let’s see if you can take us home.”':'“All that waiting and neither of us sneezed.” He hands you his handkerchief just in case.'],...b.lines]:b.lines;
+  if(b.age===7&&b.mid==='tea'&&P.stats.lostForest.boardBound){
+    pages=[...pages,['kitchen','Elias','“Which knot?” You hold up two fingers. He gives the handle of the pot two hard pulls. “Good. The river does that all night.”']];
+  }else if(b.age===7&&b.mid==='tea'&&P.stats.lostForest.birds){
+    pages=[...pages,['kitchen','Elias','“You found my birds?” He turns his spoon on the table until the handle points at you. “Used to get lost coming back in the fog. Then one winter I had somebody waiting for me.”']];
+  }
   const tell=()=>childScene(pages,b.choices,r=>{if(b.key&&r)(c.said??={})[b.key]=r;if(b.reply&&r)childScene([b.reply[r]],null,fin,b.age);else fin()},b.age,b.key==='mare'?'firstMare':b.key==='lamp'?'firstLamp':'child');
   if(b.lines&&b.mid&&CHILD_GAMES[b.mid]){ /* a page, then something for the hands, then the rest */
     P.x=b.to[0]*T;P.y=b.to[1]*T;P.angle=Math.PI*.75;P.face=faceAngle(P.angle);P.moving=false;
