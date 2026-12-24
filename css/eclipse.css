@@ -1225,3 +1225,5 @@ body:has(#ecPause) #subs {visibility:hidden}
   body.r3d.forestPath:not(.huntCine) #subs .line {font-size:15px;line-height:1.2;padding:3px 10px}
 }
 #bag .compareArmour{color:#edd1a4;font:italic 16px/1.25 Georgia,serif;margin:0 0 8px}
+/* Keep the chapter title behind menus opened during the first fade. */
+body.menu-open #chapCard,body:has(#bag.open) #chapCard {visibility:hidden}
