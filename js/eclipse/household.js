@@ -249,15 +249,15 @@ function request(L){
     if(m.linen===1||m.linen===2)return errands.washHome[m.linen+1];
   }
 }
-export function houseHint(L){
+export function houseHint(L,includeSpeech=true){
   const h=L.house;
   if(L.campus){
     const c=L.campus;
     return [c.name,(h.college[L.chapter]?'✓ ':'')+c.course+' at the centre table. '+c.student+' is to the west. South to the hall.'];
   }
-  if(h.college)return h.text?[h.speaker,h.text]:h.fieldBrief||hallHint(h.college);
+  if(h.college)return includeSpeech&&h.text?[h.speaker,h.text]:h.fieldBrief||hallHint(h.college);
   if(h.choosing)return ['Your promise','“I’ll keep the lamp lit.”  /  “You gave me a home.”'];
-  if(h.text)return [h.speaker,h.text];
+  if(includeSpeech&&h.text)return [h.speaker,h.text];
   if(h.family&&h.alarm&&!h.mem.response&&!h.mem.thread)return ['Footsteps below',decisionHint];
   if(h.mem.response&&h.mem.thread===3&&!h.mem.held&&!h.escape)return ['Hold the cellar door','Go to the split boards beside Elias. Choose Hold.'];
   if(h.drill===3)return ['Red cord','The line rests across your palm.'];
@@ -265,7 +265,9 @@ export function houseHint(L){
   if(h.escape)return h.escape==='open'?['Beyond the sill','Climb through the open window. Run to the birches by the lamp.']:
     ['The north window','Lift the latch on the window to the right of the fire.'];
   const task=request(L);
-  if(h.recovery&&!task)return h.mem.tea===3?['Three cups','Speak to Daniel beside the fire, then leave when you’re ready.']:
+  if(h.recovery&&!task)return h.mem.tea===3?['Three cups',h.rested?
+    'Speak to Daniel beside the fire. Choose Stay beside him when you’re ready.':
+    'Speak to Daniel beside the fire, then leave by the south mat.']:
     ['Two guests','Elena is making tea. Ask her what she needs.'];
   if(h.supper&&!h.mem.spoon)return [L.name,'Speak to Lily by the supper table. She’s counting spoons.'];
   if(h.alarm&&!task)return ['Under the cottage','Speak to Elias before the boards give way.'];

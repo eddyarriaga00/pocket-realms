@@ -7930,9 +7930,7 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
   document.body.classList.toggle('eclipseRoam',exploring);
   if(exploring&&!tracked&&!run)h='';
   if(ROOM.chapter){
-    let [name,hint]=ROOM.hint();
-    const f=P.stats.lostForest;
-    if(ROOM.chapter==='keeperHome'&&f?.dawn&&f.step===1&&!f.seen?.measure)name='Yesterday · '+name;
+    const [name,hint]=chapterHint(P.stats.lostForest,true);
     h='<div class="obj hearthGoal"><b>'+name+'</b>'+gps+'</div><small id="storyHint">'+hint+'</small>';
   }
   if (h !== questHtml) { const key = h.replace(/<em>[^<]*<\/em>/g, ''); if (key !== qBriefKey) { qBriefKey = key; qBriefAt = performance.now(); } questHtml = h;
@@ -9798,17 +9796,24 @@ function exploringEclipse(){
 function onForestPath(){
   return P.stats.lostForest?.campaign && !P.stats.lostForest.done && !P.stats.lostForest.away;
 }
+function chapterHint(f,includeSpeech){
+  const [name,hint]=ROOM.hint(includeSpeech);
+  const yesterday=ROOM.chapter==='keeperHome'&&f?.dawn&&f.step===1&&!f.seen?.measure;
+  return [yesterday?'Yesterday · '+name:name,hint];
+}
 function forestJournal(){
   const f=P.stats.lostForest;
-  const current=objective(f);
-  const direction=f.hall||winterGoal(f)?'':inWard(f)?'The washhouse is west, the infirmary east and Aetheris north.':
+  // Keep the actionable room instruction even while the HUD is quoting a resident.
+  const room=ROOM.chapter&&chapterHint(f,false);
+  const current=room?{title:jesc(room[0]),hint:jesc(room[1])}:objective(f);
+  const direction=room||f.hall||winterGoal(f)?'':inWard(f)?'The washhouse is west, the infirmary east and Aetheris north.':
     f.dawn&&f.step===6?'The logging bridge is south of the birches.':
     f.dawn&&f.step===7?'Keep the wolf away from Daniel and Elena.':
     f.dawn&&f.step===8?'The cottage is unsafe. Stay on the road and keep Daniel steady.':
     f.step>=6?'Stay within the ward until you can leave with the Arlens.':
-    ROOM.chapter==='keeperHome'&&f.step<2?'Open Tasks for the next step inside the cottage.':
     f.step===1&&f.supperWalk==='going'?'At the north window you can practice a signal. Ask Elias about the stew to help him cook.':
     f.step===1&&f.supperWalk==='back'?'The post stands on the east bank of the path.':
+    f.dawn&&f.step===1?'':
     f.step===1&&!f.seen?.measure&&!f.household?.practiced?'Before touching the post, you can go Inside and practice with Elias at the window.':
     f.step<2&&(f.seen?.snare||f.dawn)?'':
     f.step===0?'The cottage lies up the road, beyond the birches.':'Follow the drifting lights along the keeper’s road.';

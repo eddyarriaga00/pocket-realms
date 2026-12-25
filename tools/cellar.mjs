@@ -79,13 +79,17 @@ for(const [choice,x,z,person] of [['help',7.4,3.6,'Daniel'],['warn',2.42,6.7,'El
   f=JSON.parse(JSON.stringify(f));L=room(f);
   if(choice!=='help')doAction(7,3,'Talk');
   doAction(10,7,'Take cord',study);
+  assert.match(houseHint(L,false)[1],/Carry the thread/);
   doAction(7,3,'Bind');
+  assert.match(houseHint(L,false)[1],/Choose Hold/);
   doAction(7,3,'Hold');
   assert.match(houseHint(L)[1],/./);
   doAction(7,3,'Answer');
   doAction(7,3,'Thank him');
   L=room(f);
+  assert.match(houseHint(L,false)[1],/latch/);
   doAction(10,1,'Unlatch');
+  assert.match(houseHint(L,false)[1],/Climb/);
   assert.equal(houseActions(L,10,1)[0].story,1);
   assert.deepEqual(Object.values(f.dawn.trust),[1]);
 }
@@ -126,3 +130,10 @@ for(const leave of [false,true]){
   assert.deepEqual(Object.values(f.dawn.trust),[1]);
 }
 console.log('32 combinations of decisions, promises, prior practice and room restores passed');
+
+for(const rested of [true,false]){
+  const L=room({edition:1,step:8,seen:rested?{rest:'song'}:{},household:{tea:3}});
+  L.house.text='A passing comment.';
+  assert.equal(houseHint(L)[1],L.house.text);
+  assert.match(houseHint(L,false)[1],rested?/Choose Stay/:/south mat/);
+}

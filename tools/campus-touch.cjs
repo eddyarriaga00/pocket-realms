@@ -62,7 +62,15 @@ const assert=require('node:assert/strict');
     assert.equal(await p.locator('#precisionCut button').innerText().then(text=>text.toLowerCase()),'step inside');
     await p.tap('#precisionCut button');
     await wait(700);
+    const checkJournal=async pattern=>{
+      await p.evaluate(()=>document.querySelector('#quest').click());
+      const card=await p.locator('#journal .jnow').first().textContent({timeout:4000});
+      assert.match(card,pattern);
+      assert.doesNotMatch(card,/Choose Inside|north doors/);
+      await p.tap('#jClose');
+    };
     assert.equal(await p.evaluate(()=>__game.room.chapter),'starHall');
+    await checkJournal(/First roll/i);
   if(!process.env.FIELD_RETURN)for(const [key,x,z,steps] of [
     ['wardLab',1.47,5.91,[0,0,1,1,2,2,3,3]],
     ['inkRoom',12.53,5.91,[0,0,0]],
@@ -70,6 +78,7 @@ const assert=require('node:assert/strict');
   ]){
     await local(x,z);await tap('Enter');
     assert.equal(await p.evaluate(()=>__game.room.chapter),key);
+    await checkJournal(/centre table/);
     await p.evaluate(()=>window.renderShot());
     await p.evaluate(()=>document.getElementById("mini").click());
     await p.locator("#survey").getByRole("button",{name:"Bench"}).tap();
@@ -130,6 +139,7 @@ const assert=require('node:assert/strict');
       await spot(416.5,193);
       await tap('Inside');
       assert.match(await p.innerText('#quest'),expected);
+      await checkJournal(expected);
       await local(7,9.28);await tap('Leave');
     }
     assert.deepEqual(errors,[]);
