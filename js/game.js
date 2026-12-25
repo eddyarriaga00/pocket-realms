@@ -7725,16 +7725,20 @@ $('#journal').addEventListener('input', e => { const t = e.target; if (t.id === 
 $('#journal').addEventListener('keydown', e => { if (e.code === 'Enter' && e.target.id === 'jLine') $('#journal [data-jadd]').click(); if (e.code === 'Escape') { closeJournal(); backToPhone(); } e.stopPropagation(); });
 $('#quest').addEventListener('click', () => openJournal(onForestPath()?'story':'tasks'));
 const focusButton=$('#bFocus');
+let hudFocused=false;
 function focusHud(active){
+  hudFocused=active;
   document.body.classList.toggle('hudFocus',active);
   focusButton.setAttribute('aria-pressed',String(active));
+  focusButton.title=active?'Show HUD':'Hide HUD';
+  focusButton.setAttribute('aria-label',focusButton.title);
 }
 try{focusHud(localStorage.getItem('pocketrealms.focusHud')==='1');}catch{}
 focusButton.addEventListener('click',()=>{
-  const active=!document.body.classList.contains('hudFocus');
+  const active=!hudFocused;
   focusHud(active);
   try{localStorage.setItem('pocketrealms.focusHud',active?'1':'0');}catch{}
-  toast(active?'Focus HUD · tap again to restore':'Full HUD');
+  if(!active)toast('Full HUD');
 });
 $('#bPhone').addEventListener('click', () => { phoneOpen() ? closePhone() : openPhone(); });
 const pedalPointers = new Map();
@@ -11489,7 +11493,7 @@ function runFrame(now) {
       if(onForestPath()&&!ROOM.inside)keepToForest();
       if(P.stats.lostForest.step===3||P.stats.lostForest.step===7)forestTick();
     }
-    if (now >= miniAt) { drawMini(); miniAt = now + (SET.saver ? 65 : 32); }
+    if (!hudFocused && now >= miniAt) { drawMini(); miniAt = now + (SET.saver ? 65 : 32); }
   } else { time += frame; net.tick(frame); }
   roadRing?.tick(frame);
   cineTick(frame); CUTS.tick(frame); if (started && paused && (phoneOpen() || cine)) riftQTick(frame);

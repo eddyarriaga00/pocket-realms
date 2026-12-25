@@ -3,9 +3,31 @@
   display:grid; place-items:center; pointer-events:auto; width:42px; height:42px; padding:0;
   border-radius:15px; color:#f2f9ff; border:1px solid #ffffff42; background:#0b1935db;
 }
-#bFocus[aria-pressed=true] { color:#102340; background:#87f4dc }
+
 body.phone-on #bFocus { visibility:hidden }
-body.hudFocus :is(#quest,#party,#heroes,#chat,#zoomPill,#inv),
+/* Focus keeps the world, dialogue and input live. Move the two utility
+   buttons below the resting stick so the entire skyline is clear. */
+body.hudFocus #hud > :is(.tl,#bossbar,#inv,#zoomPill,#hbName),
+body.hudFocus #hud > .tr > :not(.hudTools),
+body.hudFocus :is(#combo,#styleBox,#siteBanner,#bPhone .dot) {display:none!important}
+body.hudFocus #hud > .tr {
+  inset:auto auto calc(var(--sb) + 6px) calc(var(--sl) + 10px);
+  width:auto;height:auto;pointer-events:none
+}
+body.hudFocus.lefty #hud > .tr {left:auto;right:calc(var(--sr) + 10px)}
+body.hudFocus #hud .hudTools {gap:4px;flex-direction:row}
+body.hudFocus #hud .hudTools button {
+  position:relative;inset:auto;width:44px;height:44px;min-width:44px;min-height:44px;
+  color:white;background:#09081066;border:1px solid #fff6;border-radius:50%
+}
+body.hudFocus #hud :is(.hudTools button,#btns > button:not(#bUse),#hotbar button) {
+  opacity:.36
+}
+body.hudFocus #hud #pad.idle {opacity:min(.2,var(--stick-g,.4))}
+body.hudFocus #hud #pad.on {opacity:.6}
+body.hudFocus #hud #btns :is(#bUse.hot,#useMore button) {opacity:.65}
+body.hudFocus #hud :is(.hudTools,#btns,#hotbar) button:not(.idle):is(:active,:focus-visible,.down) {opacity:1!important}
+
 body.kitPlan :is(#btns,#quest,#chat,#party,#heroes,#zoomPill,#hotbar,#inv) { display:none!important }
 @media (pointer:coarse) and (orientation:portrait) {
   body.r3d .tr { gap:6px }

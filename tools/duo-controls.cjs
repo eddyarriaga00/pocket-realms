@@ -44,6 +44,8 @@ const { webkit } = require('playwright');
     // Force the maximum button set and two nearby actions, even when locked
     // at this age. Flush WebKit's media query changes before hit testing.
     const failures = [];
+    const focus = process.env.FOCUS === '1';
+    if(focus) await p.tap('#bFocus');
     async function audit(stage) {
       for (const [width, height] of [
         [669, 951],
@@ -80,7 +82,7 @@ const { webkit } = require('playwright');
               if (el) {
                 el.classList.remove('locked', 'idle');
                 el.style.setProperty('display', 'grid', 'important');
-                el.style.setProperty('opacity', '1', 'important');
+                if (!document.body.classList.contains('hudFocus')) el.style.setProperty('opacity', '1', 'important');
               }
             }
           const more = document.querySelector('#useMore');
@@ -148,7 +150,16 @@ const { webkit } = require('playwright');
               ];
             });
           const clashes = block;
-          if (document.body.classList.contains('eclipseRoam')) {
+          if (document.body.classList.contains('hudFocus')) {
+            for(const id of ['mini','quest','pframe','clock','bossbar','inv'])
+              if(document.getElementById(id).getClientRects().length) clashes.push(id+' still visible');
+            for(const id of ['bFocus','bPhone','bAtk']) {
+              const el=document.getElementById(id),r=el.getBoundingClientRect();
+              if(r.top<innerHeight/2 || +getComputedStyle(el).opacity>.55 ||
+                document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('button')!==el)
+                clashes.push(id+' not reachable or faded');
+            }
+          } else if (document.body.classList.contains('eclipseRoam')) {
             const meter = document.getElementById('fieldProgress');
             meter.querySelector('i').textContent = '12 hits · B';
             if (
@@ -212,6 +223,7 @@ const { webkit } = require('playwright');
       Object.assign(__game.P, { x: g.x - 10, y: g.y });
     });
     await p.waitForSelector('#bUse.hot');
+    if(focus)assert.equal(await p.getAttribute('#bFocus','aria-pressed'),'true');
     await audit('post');
     await p.evaluate(() => window.setHand(true));
     await audit('postmirror');
@@ -245,12 +257,19 @@ const { webkit } = require('playwright');
     await p.evaluate(() => {
       __game.P.hp = __game.P.maxHp * 0.2;
     });
-    await p.waitForSelector('#pframe.low');
+    await p.waitForSelector('#pframe.low',{state:focus?'attached':'visible'});
     await audit('mirror');
+    if(focus){
+      await p.tap('#bPhone');
+      await p.tap('[data-p=resume]');
+      await p.tap('#bFocus');
+      await p.waitForSelector('#mini');
+      assert.equal(await p.getAttribute('#bFocus','aria-pressed'),'false');
+    }
     assert.deepEqual(err, []);
     if (failures.length) console.log(JSON.stringify(failures));
     assert.equal(failures.length, 0);
-    console.log('32 WebKit layouts passed, story and free roam, both hands');
+    console.log('32 WebKit layouts passed, story and free roam, both hands',focus?'focus':'full HUD');
   } finally {
     await b.close();
   }
