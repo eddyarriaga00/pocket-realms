@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {settle,waitingMare,roadLine} from '../js/eclipse/settlement.js';
+import {settle,waitingMare,roadLine,afterMealPage} from '../js/eclipse/settlement.js';
 import {passage} from '../js/eclipse/passage.js';
 import {winterGoal,advanceWinter,winterNotes} from '../js/eclipse/winter.js';
 import {chapterDoor} from '../js/eclipse/interiors.js';
@@ -121,6 +121,22 @@ for(const [response,escapeItem] of [['warn','scarf'],['freeze','mitten'],['searc
 }
 import {populate,houseHint,houseActions,interact} from '../js/eclipse/household.js';
 import {chapterLayout,findScene,roomNotes} from '../js/eclipse/interiors.js';
+for(const desk of [true,false]){
+  for(const shelter of ['drip','raise']){
+    const f={...start(),step:9,dawn:{trust:{Daniel:1}},seen:{shelter},household:{desk,spoon:3}};
+    const L=chapterLayout('washHome',f);
+    populate(L,f);
+    for(let i=0;i<2;i++)interact(L,f,{resident:'Daniel'});
+    assert.match(L.house.text,shelter==='raise'?/crates/:/your knot/);
+    assert.equal(afterMealPage(f),1);
+    assert.equal(afterMealPage({...f,age:15,dawn:null}),desk?2:1);
+    assert.equal(afterMealPage({...f,seen:{}}),desk?2:1);
+    const saved=JSON.parse(JSON.stringify({...f,step:10,line:afterMealPage(f)}));
+    const reply=roadLine(saved)[2];
+    assert.equal(reply.includes('shared desk'),desk);
+    assert.match(reply,shelter==='raise'?/crates worked/:/loop you tied/);
+  }
+}
 for(const spoon of [0,1,2,3]){
   const f={...start(),step:9,household:{spoon},roomNotes:{'washHome:supper':true}};
   const table={find:'washHome:supper'};

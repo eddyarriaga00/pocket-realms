@@ -479,7 +479,9 @@ export function interact(L,f,action){
         again?'I can mend a chair. Still working on this leg.':'I left a nail by the door for your coat. As long as you want it.';
   }
   if(atHome&&again&&f.dawn?.trust?.[name]){
-    if(name==='Daniel'&&f.seen?.shelter)text='I kept the first bit of rope we used on that shelter. When the rain comes I still go out and check your knot.';
+    if(name==='Daniel'&&f.seen?.shelter)text=f.seen.shelter==='raise'?
+      'I went back to check those crates. Dry blankets, wet boots. We’ll need another one for the boots.':
+      'I kept the first bit of rope we used on that shelter. When the rain comes I still go out and check your knot.';
     if(name==='Amelia'&&f.seen?.wreck==='steps')text='I tried your steps on paper. If I make each one a little wider, Dad could use them with his bad leg.';
     if(name==='Leo'&&f.seen?.boundary&&(!h.supper||m.spoon!==2))text='I know where the note stops now. Tomorrow, will you come to the well with me anyway?';
   }

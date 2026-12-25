@@ -265,6 +265,27 @@ const assert=require('node:assert/strict');
     console.log('Exam to brass key passed');
     return;
   }
+  if(process.argv.includes('--shared-desk')){
+    for(const shelter of ['raise','drip']){
+      await p.evaluate(shelter=>Object.assign(__game.P.stats.lostForest,{
+        step:9,age:12,seen:{safeRoad:true,boundary:'teach',shelter},household:{spoon:3,desk:true}
+      }),shelter);
+      await spot(414.5,196.5);await tap('Inside');
+      const [u,v]=await p.evaluate(()=>{const r=__game.room.view();return [r.x,r.y]});
+      await spot(u+7,v+6.24);await tap('Share meal');
+      const reply=await p.innerText('#forestScene p');
+      assert.match(reply,/shared desk/);
+      assert.match(reply,shelter==='raise'?/crates worked/:/loop you tied/);
+      await next();
+      assert.match(await p.innerText('#forestScene p'),/basket/);
+      await next();
+      await p.waitForFunction(()=>__game.P.stats.lostForest.line==null);
+      assert.equal(await p.evaluate(()=>__game.P.stats.lostForest.step),10);
+    }
+    assert.deepEqual(errors,[]);
+    console.log('Both shelter choices remembered after sharing Amelia’s desk');
+    return;
+  }
   if(process.argv.includes('--late-supper')){
     // The player accepted Leo’s spoon, then finished outside instead of placing it.
     await p.evaluate(()=>Object.assign(__game.P.stats.lostForest,{
@@ -272,7 +293,10 @@ const assert=require('node:assert/strict');
     }));
     await spot(414.5,196.5);await tap('Supper');
     assert.match(await p.innerText('#forestScene p'),/put Leo’s bent spoon/);
-    await next();await next();await next();
+    await next();
+    assert.match(await p.innerText('#forestScene p'),/crates worked/);
+    assert.doesNotMatch(await p.innerText('#forestScene p'),/shared desk/);
+    await next();await next();
     assert.equal(await p.evaluate(()=>__game.P.stats.lostForest.step),10);
     for(const [step,spoon] of [[16,1],[18,2],[18,0]]){
       await p.evaluate(([step,spoon])=>Object.assign(__game.P.stats.lostForest,{

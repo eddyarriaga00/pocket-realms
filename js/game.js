@@ -31,7 +31,7 @@ import {nearbyVisits,visitNotes,visit} from './eclipse/evenings.js';
 import {campusScene} from './eclipse/campus.js';
 import {counterfoil,hallScene} from './eclipse/first-class.js';
 import {entranceGrade} from './eclipse/exam.js';
-import {settle} from './eclipse/settlement.js';
+import {settle,afterMealPage} from './eclipse/settlement.js';
 import {chapterDoor,findScene,roomNotes} from './eclipse/interiors.js';
 import {archive} from './eclipse/archive.js';
 import {tutorial} from './eclipse/tutorials.js';
@@ -3387,7 +3387,7 @@ function use(a0) {
       useMoreT=0;renderUsePrompt();return;
     }
     ROOM.leave();
-    f.line=a.story===9&&f.household.desk?2:1;
+    f.line=a.story===9?afterMealPage(f):1;
     f.step++;showForest();return;
   }
   const campus=ROOM.chapter&&ROOM.view().L.campus;

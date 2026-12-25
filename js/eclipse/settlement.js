@@ -125,6 +125,14 @@ export function waitingMare(f){
 }
 
 // Preserve the existing line counts so a reload can resume any dialogue page.
+function shelterMemory(f){
+  return f.dawn&&f.age===12&&f.seen?.shelter;
+}
+// The indoor meal already played the spoon exchange. Only the original
+// desk introduction can also be skipped after speaking with Amelia.
+export function afterMealPage(f){
+  return f.household?.desk&&!shelterMemory(f)?2:1;
+}
 export function roadLine(f){
   if(!f.dawn||f.age!==12)return;
   const m=f.seen||{},h=f.household||{};
@@ -153,7 +161,12 @@ export function roadLine(f){
       ['ticket','Elena',(f.rescue==='straps'?'“I can work nights to cover the roots. You still have a bed.” She squeezes your hand. ':'')+'“You take the bed by the window. Leo kicks. If he tells you otherwise, ask his sister.”'],
       ['city','The settlement','The washhouse is the last building inside the ward. Through an open window you hear a kettle begin to sing.']
     ][f.line];break;
-    case 10:if(m.shelter&&f.line===1)return ['desk','Amelia',(f.household?.desk?'She moves the candle back to the middle of your shared desk. ':'')+(m.shelter==='drip'?'“That little loop you tied kept the beds dry.” She clears half her desk. “Show me how.”':'“The crates worked. I saved the flat one for your feet.” She moves her books so you can sit beside her.')];break;
+    case 10:
+      if(f.line!==1||!shelterMemory(f))break;
+      if(h.desk)return ['desk','Amelia','She moves the candle back to the middle of your shared desk. '+(m.shelter==='drip'?
+        '“That little loop you tied kept the beds dry.” She hands you her bootlace. “Show me how.”':
+        '“The crates worked. I saved the flat one for your feet.” She nudges it under your stool.')];
+      return ['desk','Amelia',m.shelter==='drip'?'“That little loop you tied kept the beds dry.” She clears half her desk. “Show me how.”':'“The crates worked. I saved the flat one for your feet.” She moves her books so you can sit beside her.'];
     case 13:if(m.safeRoad&&f.line===1)return ['form','Elena','“Three winters from now you can sign the register for yourself. Until then, your bed is yours. Even when you’re cross with us.”'];break;
   }
 }
