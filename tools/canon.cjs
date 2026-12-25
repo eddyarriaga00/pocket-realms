@@ -16,6 +16,10 @@ const assert = require('node:assert/strict');
     page.on('console', m => {
       if (/Game frame failed/.test(m.text())) { errors.push(m.text()); console.error(m.text()); }
     });
+    page.on('requestfailed',r=>{
+      if(r.resourceType()==='script'&&new URL(r.url()).origin===new URL(page.url()).origin)
+        console.warn('Script request failed',new URL(r.url()).pathname,r.failure()?.errorText);
+    });
     await page.route('https://**', r => r.abort());
     const style=process.env.STYLE||'full';
     assert.ok(['fast','mixed','full'].includes(style));
@@ -44,7 +48,7 @@ const assert = require('node:assert/strict');
       await page.selectOption('#storyStart','canon');
     }
     await page.tap('#enter');
-    console.log('Entered',style);
+    console.log('Launch',style,await page.evaluate(()=>document.querySelector('#start').className));
     // On software GPUs the scene can take several seconds per frame. Keep the simulation and input running.
     await page.waitForSelector('#chronicle.in');
     if (process.env.LOGIC_ONLY) await page.evaluate(() => { __r3.render = () => {}; });
@@ -187,6 +191,10 @@ const assert = require('node:assert/strict');
       assert.ok(restored.seen.reach&&restored.seen.waking&&!!restored.child===cottage);
       assert.equal(await page.locator('#chronicle').count(),0);
       console.log('Restored age twelve on the unflagged URL');
+    }
+    if(process.env.BREACH){
+      assert.ok(process.env.LOGIC_ONLY,'Use LOGIC_ONLY for linked checkpoint runs');
+      await require('./cellar-touch.cjs')(page,style);
     }
     assert.deepEqual(errors, []);
     console.log('Age twelve trail passed');

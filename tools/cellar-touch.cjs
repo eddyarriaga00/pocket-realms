@@ -1,6 +1,6 @@
 const {chromium,webkit}=require('playwright');
 const assert=require('node:assert/strict');
-(async()=>{
+async function standalone(){
  const browser=process.env.WEBKIT?await webkit.launch({executablePath:process.env.WEBKIT}):await chromium.launch({executablePath:process.env.CHROMIUM,args:['--enable-unsafe-swiftshader']});
  try{
   const p=await browser.newPage({viewport:{width:382,height:580},isMobile:true,hasTouch:true,serviceWorkers:'block'});
@@ -21,11 +21,37 @@ const assert=require('node:assert/strict');
   });
   await p.tap('.ch-skip');
   await p.waitForSelector('#chronicle',{state:'detached'});
+  await p.evaluate(()=>{
+    Object.assign(__game.P.stats.lostForest,{step:1,seen:{measure:true,waking:true,reach:true}});
+    Object.assign(__game.P,{x:440.5*16,y:201.9*16});
+  });
+  await p.waitForTimeout(600);
+  await breach(p);
+  assert.deepEqual(errors,[]);
+  console.log('Breach and escape passed');
+ }finally{await browser.close()}
+}
+if(require.main===module)standalone().catch(e=>{console.error(e);process.exitCode=1});
+
+
+module.exports=breach;
+async function breach(p,style){
+  const route=style||'isolated';
+  const [response,person,item]={
+    fast:['help','Daniel','wedge'],mixed:['freeze','Lily','mitten'],
+    full:['warn','Elena','scarf'],isolated:['search','Amelia','pin']
+  }[route];
+  const restore=async()=>{
+    await p.reload({waitUntil:'domcontentloaded'});
+    await p.tap('#start.ready #tapGo');
+    await p.waitForFunction(()=>document.querySelector('#boot.out')&&window.__game?.P?.stats?.lostForest?.step>=1&&!!window.__r3);
+    await p.evaluate(()=>{window.renderShot=__r3.render;__r3.render=()=>{}});
+  };
   // Place the player at each station. Exercise real prompts and touch handlers.
   const wait=ms=>p.waitForTimeout(ms);
   const tap=async text=>{
     const el=p.locator('#bUse,#useMore button').filter({hasText:text}).first();
-    try {await el.tap({timeout:6000});await wait(360);}
+    try {await el.tap({timeout:6000});if(style!=='fast')await wait(360);}
     catch(e){console.error(await p.locator('#quest,#bUse,#useMore').allTextContents());throw e}
     console.log(text);
   };
@@ -34,14 +60,34 @@ const assert=require('node:assert/strict');
       const r=__game.room.view();
       Object.assign(__game.P,{x:((r?.x||0)+x)*16,y:((r?.y||0)+z)*16,vx:0,vy:0});
     },[x,z]);
-    await wait(500);
+    await wait(style==='fast'?120:500);
   }
-  await p.evaluate(()=>{
-    Object.assign(__game.P.stats.lostForest,{step:1,seen:{measure:true,waking:true,reach:true}});
-    Object.assign(__game.P,{x:440.5*16,y:201.9*16});
-  });
-  await wait(600);
-  if(process.argv.includes('--memory')){
+  if(style==='full'){
+    await spot(440.5,201.9);await tap('Inside');
+    await spot(10.4,8.86);await tap('Field notes');
+    await p.tap('#forestScene button');
+    await spot(10,1.23);await tap('Practice');await tap('First pull');
+    await spot(7.8,3.9);
+    assert.ok(!await p.evaluate(()=>__game.P.stats.lostForest.household.practiced));
+    await spot(10,1.23);await tap('Practice');await tap('First pull');await tap('Once more');
+    await spot(7,9.2);await tap('Leave');
+    assert.ok(await p.evaluate(()=>__game.P.stats.lostForest.household.practiced));
+  }
+  if(style){
+    await spot(441.6,206);
+    await tap('Touch');
+    const next=p.locator('#forestScene footer button');
+    await next.tap();
+    if(style==='mixed'){
+      const text=await p.innerText('#forestScene p');
+      await restore();
+      assert.equal(await p.innerText('#forestScene p'),text);
+    }
+    await next.tap();await next.tap();
+    assert.ok(await p.evaluate(()=>__game.P.stats.lostForest.seen.measure));
+    await spot(440.5,201.9);
+  }
+  if((process.argv.includes('--memory')||style==='full')&&!await p.evaluate(()=>__game.P.stats.lostForest.dawn.firstBridge)){
     const board=p.locator('.flourBoard');
     await tap('Flour map');
     await p.tap('.fm-back');
@@ -68,10 +114,14 @@ const assert=require('node:assert/strict');
     for(let i=0;i<3;i++)await p.evaluate(()=>window.renderShot());
     await p.screenshot({path:'/tmp/cellar.jpg'});
   }
-  await spot(10,6.7);await tap('Search');
-  await spot(7,4);await tap('Talk');
+  if(response==='help'){await spot(7,4);await tap('Help')}
+  if(response==='freeze'){await spot(7,8.4);await tap('Freeze')}
+  if(response==='warn'){await spot(5.9,6.25);await tap('Warn')}
+  if(response==='search'){await spot(10,6.7);await tap('Search')}
+  if(response!=='help'){await spot(7,4);await tap('Talk')}
   await spot(10,6.7);await tap('Take cord');
-  await spot(7,4);await tap('Bind');await tap('Hold');await tap('Answer');await tap('Thank him');
+  await spot(7,4);await tap('Bind');await tap('Hold');await tap('Answer');await tap(style==='fast'?'Keep lit':'Thank him');
+  if(style==='mixed')await restore();
   await spot(10,1.3);await tap('Unlatch');await tap('Climb out');
   if(process.env.KNOCK){
     await p.tap('#sceneCue',{timeout:2000});
@@ -82,11 +132,13 @@ const assert=require('node:assert/strict');
   await p.waitForFunction(()=>__game.P.stats.lostForest.step===2,null,{timeout:10000});
   await spot(440.4,210.5);
   if(!process.env.LOGIC_ONLY)await p.evaluate(()=>{__r3.render=window.renderShot});
-  await tap('Tug');await tap('Tug');
+  await tap('Tug');
+  if(style==='mixed')await restore();
+  await tap('Tug');
   assert.equal(await p.evaluate(()=>__game.G3.birchSignal?.second),true);
   assert.equal(await p.locator('#forestScene').count(),0);
   await p.waitForFunction(()=>!__game.G3.birchSignal);
-  await wait(2500);
+  if(style!=='fast')await wait(2500);
   if(!process.env.LOGIC_ONLY)await p.screenshot({path:'/tmp/thread-outside.png'});
   assert.equal(await p.locator('#forestScene').count(),0);
   assert.equal(await p.evaluate(()=>__game.P.stats.lostForest.household.slack),true);
@@ -101,14 +153,16 @@ const assert=require('node:assert/strict');
   await p.locator('#precisionCut input').fill('57',{timeout:5000});
   await p.tap('#precisionCut button');await p.tap('#precisionCut button');
   await p.tap('#forestScene footer button');
-  assert.match(await p.locator('#forestScene p').innerText(),/Amelia/);
-  await p.locator('#forestScene footer button').first().tap();
+  assert.ok((await p.innerText('#forestScene p')).includes(person));
+  if(style==='mixed')await restore();
+  await p.locator('#forestScene footer button').nth(style==='fast'?1:0).tap();
   const f=await p.evaluate(()=>__game.P.stats.lostForest);
   assert.equal(f.dawn.lessons.limb,1);
-  assert.equal(f.dawn.trust.Amelia,1);
-  assert.equal(f.seen.farewell,'wrist');
+  assert.equal(f.dawn.trust[person],1);
+  assert.equal(f.household.response,response);
+  assert.equal(f.household.escapeItem,item);
+  assert.equal(f.promise,style==='fast'?'light':'home');
+  assert.equal(f.seen.farewell,style==='fast'?'wick':'wrist');
   if(!process.env.LOGIC_ONLY) await p.evaluate(()=>window.renderShot());
-  assert.deepEqual(errors,[]);
-  console.log('Breach and escape passed');
- }finally{await browser.close()}
-})().catch(e=>{console.error(e);process.exitCode=1});
+  console.log('Verified',route,f.household.response,f.promise,f.seen.farewell);
+}

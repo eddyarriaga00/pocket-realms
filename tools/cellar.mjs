@@ -70,3 +70,39 @@ for(const [choice,x,z,person] of [['help',7.4,3.6,'Daniel'],['warn',2.42,6.7,'El
   assert.deepEqual(Object.values(f.dawn.trust),[1]);
 }
 console.log('Cottage routines, legacy access, four responses, saved escapes passed');
+
+// Play every response with each promise, including returning to the split
+// boards after leaving a choice unanswered. Reload between each completed job.
+for(const choice of ['help','search','warn','freeze'])
+for(const promise of ['Keep lit','Thank him'])
+for(const practice of [false,true])
+for(const leave of [false,true]){
+  let f=create();
+  if(practice)f.household={practiced:true,peel:3,goodBowl:true,talked:{'supper:Elias':true}};
+  let L=room(f);
+  const study={find:'keeperHome:study'};
+  const use=(label,x=7,z=3,fixture)=>{
+    const option=houseActions(L,x,z,fixture).find(a=>a.k===label);
+    assert.ok(option,choice+' missing '+label);
+    interact(L,f,option);
+    if(leave&&label!=='Answer'){
+      f=JSON.parse(JSON.stringify(f));L=room(f);
+    }
+  };
+  const [x,z]=({help:[7,3],search:[10,7],warn:[2.42,6.7],freeze:[7,8.6]})[choice];
+  use(choice[0].toUpperCase()+choice.slice(1),x,z,choice==='search'?study:null);
+  if(choice!=='help')use('Talk');
+  use('Take cord',10,7,study);use('Bind');use('Hold');use('Answer');
+  if(leave){
+    tickHouse(L,.05,10,7);
+    assert.ok(!f.promise);
+    use('Answer');
+  }
+  use(promise);use('Unlatch',10,1);
+  assert.equal(f.promise,promise==='Keep lit'?'light':'home');
+  assert.equal(f.household.response,choice);
+  assert.equal(f.household.escape,'open');
+  assert.equal(!!f.household.practiced,practice);
+  assert.deepEqual(Object.values(f.dawn.trust),[1]);
+}
+console.log('32 combinations of decisions, promises, prior practice and room restores passed');
