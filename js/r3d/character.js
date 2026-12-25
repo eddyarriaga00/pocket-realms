@@ -1519,7 +1519,11 @@ const AIM = (typeof location !== 'undefined' && new URLSearchParams(location.sea
 export function react(ch, name, dur = .4, k = 1) { const a = action(ch, name); if (!a) return; if (ch.shotT > 0 && ch.shot !== name && ch.acts[ch.shot]) ch.acts[ch.shot].setEffectiveWeight(0); a.reset(); a.timeScale = 1.25; a.play(); a.setEffectiveWeight(0); ch.shot = name; ch.shotT = ch.shotD = dur; ch.shotK = k; }
 export function flinch(ch) { react(ch, 'Hit_Chest', .42, .85); }
 // blow 0 is the jab clip; 1 and 2 are posed in pose.js, so three taps read as jab, cross, hook
-export function punch(ch, blow = 0) { if (blow % 3) { ch.hookT = ch.hookD = .4; ch.hookSide = blow % 3 === 1 ? 'L' : 'R'; return; } const a = action(ch, 'Punch_Jab'); if (!a) { swing(ch, 0.22, 1); return; } a.reset(); a.timeScale = 1.6; a.play(); ch.punchT = 0.42; }
+export function punch(ch, blow = 0, form = '') {
+  ch.hookForm=form;
+  if(form==='rise')blow=2;
+  if(form==='body')blow=1;
+  if (blow % 3) { ch.hookT = ch.hookD = .4; ch.hookSide = blow % 3 === 1 ? 'L' : 'R'; return; } const a = action(ch, 'Punch_Jab'); if (!a) { swing(ch, 0.22, 1); return; } a.reset(); a.timeScale = 1.6; a.play(); ch.punchT = 0.42; }
 // dir is the old two-way call: 1 opens the combo, -1 answers it. `cut` picks a move outright (0, 1, or 2 for the finisher).
 // The cut lands inside `dur`; the follow-through and recovery run on after it.
 // Called without a cut (companions, rivals, other players), blows that follow closely run through the combo on their own.

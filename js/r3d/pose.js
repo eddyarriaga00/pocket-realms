@@ -149,11 +149,19 @@ const CUTS=[
       {u:.44, p:[.2,.3,.82],    b:[0,.62,.78],    tw:.05,bow:.2,dz:0.1,dy:0.06},
       {u:.6,  p:[.24,-.42,.7],  b:[.02,-.45,.89], tw:.1,bow:.5,dz:0.17,dy:0.16},
       {u:1,   p:[.24,-.5,.62],  b:[.02,-.52,.85], tw:.1,bow:.46,dz:0.15,dy:0.15}]
+  },
+  { // Catch the line on the forte, extend the point, recover the guard.
+    keys:[
+      {u:0,   p:[-.38,.05,.46],b:[.12,.9,.36],tw:-.32,bow:.04,l:[.45,-.45,.2],dz:0,dy:0},
+      {u:.19, p:[-.54,.08,.53],b:[-.65,.58,.5],tw:-.45,bow:.02,l:[.48,-.4,.22],dz:-.02,dy:.03},
+      {u:.36, p:[-.28,-.1,.64],b:[.08,.15,.98],tw:-.2,bow:.08,l:[.5,-.5,0],dz:.04,dy:.05},
+      {u:.55, p:[-.12,.01,.94],b:[.04,.03,1],tw:.29,bow:.2,l:[.47,-.4,-.58],dz:.17,dy:.12},
+      {u:1,   p:[-.38,-.2,.48],b:[.16,.72,.65],tw:-.2,bow:.08,l:[.5,-.4,.16],dz:.03,dy:.04}]
   }
 ];
 /* Where the feet go for each cut, in leg lengths from where they stood: left x, left z, right x, right z
    (x to the fighter's left, z ahead). */
-const STEPS=[[.05,.3,-.07,-.1],[.07,.22,-.09,-.16],[.05,.44,-.1,-.18]];
+const STEPS=[[.05,.3,-.07,-.1],[.07,.22,-.09,-.16],[.05,.44,-.1,-.18],[.06,.39,-.1,-.08]];
 const _k={p:new T.Vector3(),b:new T.Vector3(),l:new T.Vector3(),tw:0,bow:0,dz:0,dy:0,hasL:false};
 const _k2={p:new T.Vector3(),b:new T.Vector3(),l:new T.Vector3(),tw:0,bow:0,dz:0,dy:0,hasL:false};
 const ease=x=>x*x*(3-2*x);
@@ -305,6 +313,12 @@ export function hookPose(ch,dt){
   const arm=_s.distanceTo(_e)+_e.distanceTo(_h);
   _a.set(out*(.16+.08*coil),heavy?-.5:-.3,(heavy?.12:.3)-.16*coil);
   _b.set(-out*.24,heavy?.14:.06,.95);
+  if(ch.hookForm==='rise'){
+    _a.set(-.21,-.76,.17);
+    _b.set(.08,.34,.76);
+  }else if(ch.hookForm==='body'){
+    _b.set(-.23,-.38,.79);
+  }
   _pw.lerpVectors(_a,_b,s).multiplyScalar(arm).applyQuaternion(_root).add(_s);
   _ew.set(out*.7,-.6,-.3).applyQuaternion(_root);
   reach(ch,side,_pw,env,_ew);

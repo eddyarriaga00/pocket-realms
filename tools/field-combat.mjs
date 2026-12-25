@@ -68,3 +68,26 @@ for (const hz of [20, 30, 60, 120]) {
 console.log(
   'Field links, dash, broken chains, local fear, resistance and recovery passed',
 );
+
+const gloves = fieldChain();
+const hand=t=>{
+  const m=gloves.start(t,'fist');
+  gloves.finish(t,.25,m,true);
+  return m?.name;
+};
+assert.deepEqual([0,.25,.5,.8,1.1].map(hand),[undefined,undefined,undefined,'Liver Hook','Rising Fist']);
+hand(2);gloves.dash(2.1);assert.equal(hand(2.3),'Slip Cross');
+import {intercept} from '../js/eclipse/field-combat.js';
+const rush={kind:'wolf',state:'lunge',st:.18,x:17,y:0,la:Math.PI};
+const guard={x:0,y:0,angle:0};
+assert.equal(intercept(rush,guard,'blade').name,'Turn the Edge');
+assert.equal(intercept({...rush,kind:'boar',state:'charge'},guard,'fist').name,'Shoulder Check');
+for(const change of [{hunter:true},{la:0},{x:25},{state:'recover'},{shield:true},{st:0},{x:-10,la:0}])
+  assert.equal(intercept({...rush,...change},guard,'blade'),null);
+gloves.reset();hand(3);
+assert.equal(gloves.dash(3.1,'fist'),false);
+gloves.reset();hand(4);hand(4.3);
+assert.equal(gloves.dash(4.4,'blade'),false);
+assert.equal(gloves.dash(4.4,'fist'),true);
+assert.equal(gloves.dash(4.65,'fist'),false);
+assert.equal(gloves.dash(6,'fist'),false);

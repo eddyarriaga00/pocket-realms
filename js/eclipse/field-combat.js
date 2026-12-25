@@ -7,23 +7,46 @@ const breaker = {
   reach: 3,
   color: '#ffdda5',
 };
+const slip = {name:'Slip Cross',power:1.65,reach:3,color:'#bfe5ef',stagger:.45};
+const hook = {name:'Liver Hook',form:'body',power:1.35,reach:1,color:'#f3d2aa',stagger:.38};
+const upper = {name:'Rising Fist',form:'rise',power:2.1,reach:2,color:'#ffdda5',stagger:.8};
+const riposte = {name:'Turn the Edge',form:'riposte',power:1.75,reach:0,color:'#dceafa'};
+const check = {name:'Shoulder Check',power:1.4,reach:0,color:'#f0bfaa'};
+
+// Only intercept an incoming rush in front, never a retreat or a scripted attack.
+export function intercept(e,p,id) {
+  if(!wildFoe(e)||e.stun>0||e.shield||e.st<=0 ||
+    !(e.kind==='wolf'&&e.state==='lunge'||e.kind==='boar'&&e.state==='charge'))return null;
+  const dx=e.x-p.x,dy=e.y-p.y,d=Math.hypot(dx,dy);
+  if(d>24||dx*Math.cos(p.angle)+dy*Math.sin(p.angle)<d*.5 ||
+     !(dx*Math.cos(e.la)+dy*Math.sin(e.la)<-d*.65))return null;
+  return id==='fist'?check:id==='blade'||id==='twin'?riposte:null;
+}
+
 export function fieldChain() {
   let hits = 0,
     until = 0,
     dashUntil = 0,
+    quickStep = false,
     weapon;
   function reset() {
     hits = until = dashUntil = 0;
+    quickStep = false;
     weapon = null;
   }
   return {
     reset,
-    dash(now) {
-      if (hits && now < until) dashUntil = now + 0.65;
+    dash(now,id=weapon) {
+      if (!hits || now >= until || id!==weapon) return false;
+      dashUntil = now + 0.65;
+      if (hits < 2 || quickStep || !['blade','fist','twin'].includes(id))return false;
+      quickStep=true;
+      return true;
     },
     start(now, id) {
       if (weapon !== id || now >= Math.max(until, dashUntil)) reset();
       weapon = id;
+      if(id==='fist')return now<dashUntil?slip:hits===3?hook:hits===4?upper:null;
       return now < dashUntil
         ? cross
         : hits === 3
@@ -33,7 +56,7 @@ export function fieldChain() {
             : null;
     },
     finish(now, cooldown, move, landed) {
-      if (!landed || move === cross || move === breaker) {
+      if (!landed || move === cross || move === breaker || move === upper || move === slip) {
         reset();
         return;
       }

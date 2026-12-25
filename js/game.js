@@ -5,7 +5,8 @@ import {bankAction,workBank,braid,bridgeMemory,cordHint} from './eclipse/reedban
 import {outsidePull} from './eclipse/thread.js';
 import {plankAction,plankNote,birdAt,turnBird,birdNotes,brokenRoad} from './eclipse/forest-secrets.js';
 import {petCare,petOrder,signals,greetAnimal,supperMemory,familiarGreeting} from './eclipse/trail-life.js';
-import {fieldChain,wildFoe,witnessLoss,retreat} from './eclipse/field-combat.js';
+import {practiceGround,ringLesson} from './eclipse/school-ring.js';
+import {intercept,fieldChain,wildFoe,witnessLoss,retreat} from './eclipse/field-combat.js';
 import {roadTraders,roadMemory,roadStops,roadFavors,favorAt,coastLetters,roadGreeting} from './eclipse/road-trade.js';
 import {ARMOUR,armourIcon,wornArmour,wearArmour,afterArmour,protection} from './eclipse/armour.js';
 import {recipeBook} from './eclipse/recipe-book.js';
@@ -867,7 +868,8 @@ const touchUI = matchMedia('(pointer: coarse)').matches;
 let keeperOpen=false;
 // Only completed pulls belong to the save. Reopening during the reply resumes at the lamp.
 let birchSignal=null;
-const overlayOpen = () => keeperOpen || !!document.getElementById('ecPause') || P.stats.lostForest?.line!=null || CUTS?.id==='opening' || $('#bag').classList.contains('open') || $('#map').classList.contains('open') || $('#journal').classList.contains('open') || $('#phone').classList.contains('open') || !!document.querySelector('#findBox[open], #eats.open, #metro.open, #metroRide.on, #kon.open, #atm.open, #subSheet.open, #homeSheet.open, #roomSheet.open, #gymSheet.open, #bondSheet.open, #cvSheet.open, #shiftSheet.open');
+let roadRing=null;
+const overlayOpen = () => !!roadRing || keeperOpen || !!document.getElementById('ecPause') || P.stats.lostForest?.line!=null || CUTS?.id==='opening' || $('#bag').classList.contains('open') || $('#map').classList.contains('open') || $('#journal').classList.contains('open') || $('#phone').classList.contains('open') || !!document.querySelector('#findBox[open], #eats.open, #metro.open, #metroRide.on, #kon.open, #atm.open, #subSheet.open, #homeSheet.open, #roomSheet.open, #gymSheet.open, #bondSheet.open, #cvSheet.open, #shiftSheet.open');
 // Reserve only the lower movement corner. The renderer shares this boundary.
 const moveSide = (x,y) => y >= gameHeight*.46 && (SET.lefty ? x > innerWidth*.5 : x < innerWidth*.5);
 const edgeZone = x => SET.lefty ? x > innerWidth - 20 : x < 20; // leave the screen edge to the system's back swipe
@@ -1367,6 +1369,8 @@ const wepSvg = k => k === 'blade' ? svgI('atk') : `<svg class="ic w ${k}" viewBo
 const WEP_ORDER = ['fist', 'blade', 'twin', 'bow', 'charm', 'luna', 'nova', 'bat', 'pistol', 'smg', 'shotgun', 'rifle'];
 /* what a road keeper's ward would carry: in the story the bat and the firearms stay out of the hands and off the bar */
 const OF_THE_AGE = ['fist', 'blade', 'twin', 'bow', 'charm', 'luna', 'nova'], fitsStory = id => !onForestPath() || OF_THE_AGE.includes(id);
+const fieldLinks=fieldChain();
+let fieldForm='';
 const WS = () => { const s = (P.stats.wep ||= { cur: 'blade', own: ['fist', 'blade'], mag: {}, res: {} }); s.mag ||= {}; s.res ||= {}; if (P.stats.lostForest?.campaign && !(s.own.includes('bow') && s.own.includes('twin') && s.own.includes('charm'))) { for (const k of ['bow', 'twin', 'charm']) if (!s.own.includes(k)) s.own.push(k); s.own.sort((a, b) => WEP_ORDER.indexOf(a) - WEP_ORDER.indexOf(b)); } if (!fitsStory(s.cur)) s.cur = 'fist'; if (!WEP[s.cur] || !s.own.includes(s.cur)) s.cur = 'fist'; return s; };
 const wepId = () => WS().cur, curW = () => WEP[wepId()];
 const wepName = id => {
@@ -1388,7 +1392,7 @@ function equip(id, quiet = false) {
   if(id!=='fist'&&(childActive()||!fitsStory(id)))return;
   const s = WS(); if (!WEP[id] || !s.own.includes(id)) return;
   if (id === s.cur && id !== 'fist' && !quiet) id = 'fist'; // tap the slot you hold to put it away
-  if (id === s.cur) return; s.cur = id; P.wep = id; P.reloadT = 0; P.atkCd = Math.max(P.atkCd, 0.18); P.buf = 0;
+  if (id === s.cur) return; fieldLinks.reset(); s.cur = id; P.wep = id; P.reloadT = 0; P.atkCd = Math.max(P.atkCd, 0.18); P.buf = 0;
   if (!quiet) sfx(WEP[id].gun ? 'gunDraw' : 'ui');
   hotbar(true); save();
 }
@@ -1748,7 +1752,6 @@ function plungeHit(drop) {
   if (boss && boss.phase === 'fight' && Math.hypot(boss.x - P.x, boss.y - P.y) < R + 20) { hitBoss(n); hit++; }
   if (hit) callout = { text: 'PLUNGE', col: c, life: 0.9, max: 0.9 }; else if (!(P.stats.plungeTip)) { P.stats.plungeTip = 1; toast('Plunge! Attack while gliding to dive onto foes below.', 2600); }
 }
-const fieldLinks=fieldChain();
 function doAttack() {
   if (P.car || (BUS.riding || CAB.riding || MONO.riding || WHEEL.riding || BALLOON.riding)) return;
   envHit(P.x + Math.cos(P.angle) * 14, P.y + Math.sin(P.angle) * 14, 20, PARTY.el());
@@ -1775,6 +1778,7 @@ function doAttack() {
   }
   let lunge = 0; // with a target just out of reach, the swing steps in to meet it (glides over a few frames, the blade lands at the end)
   if (tgt) { P.angle = Math.atan2(tgt.y - P.y, tgt.x - P.x); P.face = faceAngle(P.angle); lunge = clamp(dist(tgt, P) - (tgt.boss ? 30 : 15), 0, 10); }
+  fieldForm='';
   P.atkT = fin ? 0.26 : 0.2; P.atkCd = (W.cd || [0.25, 0.3, 0.45])[P.combo]; P.comboT = P.atkCd + 0.45;
   { const step = (fin ? 4 : 2) + lunge; P.lungeT = 0.07; P.lvx = Math.cos(P.angle) * step / 0.07; P.lvy = Math.sin(P.angle) * step / 0.07; }
   sfx(wid === 'fist' ? 'punch' : fin ? 'swing3' : 'swing'); shake(0.06);
@@ -1815,25 +1819,39 @@ function doAttack() {
   if (wid !== 'fist'||eclipse) slashes.push({ eclipse, x: P.x, y: P.y - 12, a: P.angle, life: fin ? 0.2 : 0.16, max: fin ? 0.2 : 0.16, by: P, fin, bat: wid === 'bat', col: PARTY.el() ? EL[PARTY.el()].col : null });
   const field=exploringEclipse() && !P.riding && !duel;
   const link=field?fieldLinks.start(time,wid):null;
-  let linked=false;
+  let linked=false, counter=null;
   let hitSomething = false;
   const base = (W.twin ? 0.62 : 1) * ((W.dmg ? W.dmg + Math.floor(P.lvl / 3) : BLADE_DMG[P.blade]) + (f?.awakened&&wid==='blade'?Math.floor(P.lvl/3):0) + bonus('dmg') + RELIC.atk()) * (fin ? 1.6 * RELIC.finK() * (PARTY.el() ? RELIC.elK() : 1) : 1) * pathDmg() * (perk('blade') && !W.gun ? 1.1 : 1) * WISH.dmgK() * RELIC.atkK() * (W.gun ? 1 : PARTY.talK('atk')) * pdK() * PARTY.resoAtk(), critP = 0.12 + (bonus('crit') + RELIC.cr()) / 100 + (path() === 'reaver' ? 0.08 : 0);
   for (const e of enemies) {
     if(e.dead)continue;
     const eligible=field&&wildFoe(e);
-    const special=eligible&&link;
+    const turn=eligible&&!counter&&intercept(e,P,wid);
+    const special=turn||eligible&&link;
     if(Math.hypot(e.x-hx,e.y-4-hy)>=reach+(e.rad||0)+(special?special.reach:0))continue;
     const crit = Math.random() < critP, before=e.hp;
     damage(e, Math.round(base * (special?special.power:1) * (crit ? 2 + RELIC.cdK() : 1)), P.angle, { fin: fin || (W.kb && Math.random() < 0.4), crit, el: fin ? PARTY.el() : null, col: special?special.color:fin && PARTY.el() && !crit ? EL[PARTY.el()].col : undefined });
     hitSomething=true;
-    if(eligible && e.hp<before)linked=true;
+    if(eligible && e.hp<before){
+      linked=true;
+      if(turn){
+        counter=turn;
+        if(!e.dead){e.state='recover';e.st=.95}
+        P.dashCd=Math.min(P.dashCd,.12);
+        sfx(wid==='fist'?'punch':'bell');
+      }else if(special?.stagger&&!e.dead){
+        e.stun=Math.max(e.stun||0,special.stagger);
+      }
+    }
     P.charge = Math.min(100, P.charge + (fin && wid==='blade' && f?.winter?.index>=5 ? 4 : 0) + (P.cloak ? 15 : 11) * (P.rested ? 1.2 : 1));
   }
   if(field){
     fieldLinks.finish(time,P.atkCd,link,linked);
-    if(link && linked){
-      float(P.x,P.y-38,link.name,link.color,true);
-      slashes.push({x:P.x,y:P.y-12,a:P.angle+.55,life:.21,max:.21,by:P,fin:true,col:link.color});
+    const technique=counter||link;
+    if(technique && linked){
+      fieldForm=technique.form||'';
+      float(P.x,P.y-38,technique.name,technique.color,true);
+      if(wid==='fist')burst(hx,hy,technique.color,6,46,.22);
+      else slashes.push({x:P.x,y:P.y-12,a:P.angle+.55,life:.21,max:.21,by:P,fin:true,col:technique.color});
     }
   }else fieldLinks.reset();
   /* paired swords: the short sword follows the long one through the same line a moment later */
@@ -2133,8 +2151,12 @@ function dash() {
   P.dashBuf = 0; if (!spend(16)) return;
   const [ix, iy] = moveIn(); // the way the stick points (relative to the camera), else the way you face
   P.dashA = Math.hypot(ix, iy) > 0.2 ? Math.atan2(iy, ix) : P.angle;
-  if(exploringEclipse())fieldLinks.dash(time);
+  const swift=exploringEclipse()&&!P.riding&&!duel&&fieldLinks.dash(time,wepId());
   P.dashT = 0.16; if (tires()) P.rollT = 0.3; RELIC.onDash(); P.dashCd = (PARTY.el() === 'electro' ? 0.45 : 0.7) * (P.stats.echoEnd === 'relay' ? 0.8 : 1); P.lungeT = 0; burst(P.x, P.y, '#dfe9f5', 6, 30, 0.3, 0); sfx('dash'); buzz(12);
+  if(swift){
+    P.dashCd=.22;
+    float(P.x,P.y-36,'Quickstep','#d6e9ff');
+  }
 }
 // a hero's burst opens with a cinematic: time stops, the camera swings round to the hero's face as they cast, the
 // burst's name sweeps across in the element's colour, and only then does it go off
@@ -5301,6 +5323,18 @@ $('#cinePrev').addEventListener('click', () => {
 $('#cineTap').addEventListener('click', () => cineNext());
 $('#talk').addEventListener('click', e => { if (cine && !e.target.closest('button')) cineNext(); }); /* the whole caption advances a scene, not only the words */
 $('#cineSkip').addEventListener('click', e => { e.stopPropagation(); const c = cine; if (!c) return; if (c.margin) { closeTalk(); return; } $('#chap').classList.remove('on'); c.i = c.pages.length - 1; c.k = c.pages[c.i].length; cineShow(); sfx('ui'); });
+function watchPractice(n){
+  if(roadRing||!exploringEclipse()||!r3||ROOM.inside||P.dead||!['ilsa','bram'].includes(n.id))return;
+  const site=practiceGround(n,P,T,blocked);
+  if(!site){toast('No room for a bout here. Try the other side of the road.');return}
+  closeTalk();releaseControls();paused=true;
+  document.body.classList.add('watchRing');
+  roadRing=ringLesson(site,T,n.id==='bram',G3.gentle,(beat,a)=>{
+    sfx(beat==='hit'?'hit':beat==='rush'?'dash':a.weapon==='blade'?'swing':'punch');
+  },()=>{
+    roadRing=null;document.body.classList.remove('watchRing');releaseControls();paused=overlayOpen();resetTiming();
+  });
+}
 function openTalk(n, trade = false) {
   if (!n) return;
   if (talkNpc) closeTalk();
@@ -5343,6 +5377,8 @@ function renderTalk() {
   for (const x of interviews(n)) actions.insertAdjacentHTML('beforeend', `<button data-talk="ask" data-request="${x.id}">Ask · ${x.title}</button>`);
   if (n.shop) $('#talkBtns').insertAdjacentHTML('afterbegin', '<button data-talk="shop">🛒 Trade</button>');
   if(trader){
+    if(r3&&!ROOM.inside&&(n.id==='ilsa'||n.id==='bram'))
+      actions.insertAdjacentHTML('beforeend','<button data-talk="practice">'+(n.id==='ilsa'?'Coach the students':'Coach the blade trial')+'</button>');
     const state=opinion(P.stats,n.id,clock.day);
     if(state)$('#talkName small').textContent+=' · '+state;
     const memory=state==='afraid'||state==='wary'?recollection(P.stats,n.id,clock.day):
@@ -5505,6 +5541,7 @@ $('#talk').addEventListener('click', e => {
   const n = talkNpc, q = npcQuest(n), a = b.dataset.talk, wasCine = !!cine;
   if (a === 'bye') { closeTalk(); sfx('ui'); return; }
   if (cine?.margin || $('#talkBtns').hidden) return;
+  if(a==='practice'){watchPractice(n);return}
   if (a === 'ask' || a === 'switch' || a === 'shop' || a === 'back') {
     const x = a === 'ask' && interviews(n).find(x => x.id === b.dataset.request);
     if (a === 'ask' && !x) return;
@@ -6108,13 +6145,17 @@ const MENU = {
       </div></div>`;
     }).join('');
     const learned = Object.values(ARTS).filter(artOpen).length;
+    const hands=exploringEclipse()?'<div class="uses">'+['fist','blade','twin'].filter(k=>WS().own.includes(k)).map(k=>`<button data-stance="${k}" aria-pressed="${wepId()===k}">${wepName(k)}</button>`).join('')+'</div>':'';
     const guide=exploringEclipse()?`<details class="fieldGuide"><summary>Field combat · Combos &amp; fear</summary>
+      <p><b>Turn the Edge</b> · Meet a charging boar or lunging wolf with a sword strike just before contact. Bare hands stop the rush with a Shoulder Check. Both ready your dash sooner.</p>
+      <p><b>Fists</b> · After three hits, a Liver Hook staggers your foe. Follow with Rising Fist. Dash between blows for a Slip Cross instead.</p>
+      <p><b>Quickstep</b> · Land two blows, then dash. You can dash again after 0.22 seconds. Each step costs stamina. Ask Ilsa or Bram to coach a practice bout.</p>
       <p><b>Briar Cross</b> · Land a melee hit, dash, then strike again within 0.65 seconds for a stronger cut.</p>
       <p><b>Reaping Arc</b> · Keep landing hits after your third swing. The fourth reaches farther and can catch a group.</p>
       <p><b>Bell Breaker</b> · Land the fifth blow for 85% extra damage. Missing, switching melee weapons or taking damage breaks the sequence.</p>
       <p><b>Fear</b> · A wild monster that sees three nearby foes fall to you within eight seconds hesitates, then flees. Use the opening to give chase or catch your breath. Elite foes and bosses hold their ground.</p>
     </details>`:'';
-    return `${guide}${selectors('arts',artView,[['all','All skills'],['open','Learned'],['next','Locked']])}<div class="sec">Loadout <em>buttons 1 – 3</em></div><div class="loadout">${slots}</div>${loadoutCards()}
+    return `${hands}${guide}${selectors('arts',artView,[['all','All skills'],['open','Learned'],['next','Locked']])}<div class="sec">Loadout <em>buttons 1 – 3</em></div><div class="loadout">${slots}</div>${loadoutCards()}
       <div class="sec">Sword arts <em>${learned} of ${Object.keys(ARTS).length} learned</em></div><div class="alist">${list || '<p>All skills learned.</p>'}</div>`;
   },
   craft() {
@@ -6234,6 +6275,10 @@ $('#tabbody').addEventListener('click', e => {
     return;
   }
   if (b.hasAttribute('data-tasks')) { openJournal('tasks'); return; }
+  if(d.stance && exploringEclipse() && ['fist','blade','twin'].includes(d.stance)){
+    if(wepId()!==d.stance){equip(d.stance,true);renderBag();sfx('ui')}
+    return;
+  }
   if (d.store || d.apply) {
     const kits = P.stats.kits ||= {}, id = d.store || d.apply;
     if (d.store) {
@@ -7398,6 +7443,7 @@ const J_PAGES = {
           const reward=q.gift.map(([k,v])=>v+' '+ITEM_NAMES[k]).join(' · ');
           h+=`<article class="jentry"><small>${jesc(resident.role)} · ${charter.marches[region].name} · ${local.status}</small><h3>${jesc(cast.get(id).name)}</h3>
             <p>${done?'✓ '+jesc(q.title):jesc(q.goal)+'<br>In return · '+q.xp+' XP · '+jesc(reward)}</p>
+            ${id==='ilsa'?'<p>Practice · Coach Rin, the fleet-footed Aetheris student, against Nara.</p>':id==='bram'?'<p>Practice · Call the cuts for Rin against Osric, a bridge guard.</p>':''}
             ${news?'<p>'+jesc(news)+'</p>':''}${P.stats.roadVoices?.[id]?'':'<p>Ask about Elias</p>'}${meetButton(id)}</article>`;
         }
       }
@@ -10913,7 +10959,10 @@ const G3 = {
   /* the director: a framing for the current story moment, blended in by the renderer */
   get studio(){return STUDIO},
   get sceneHandsBusy(){return started && sceneHandsBusy()},
+  get fieldForm(){return exploringEclipse()?fieldForm:''},
+  get roadRing(){return roadRing},
   get storyCam(){
+    if(roadRing)return roadRing.camera;
     const visit=this.visitPanel;
     if(visit&&!this.watchman&&!STUDIO&&!globalThis.__camOverride){
       const station=visit.station||keepers[visit.dataset.visitor];
@@ -11259,6 +11308,7 @@ function runFrame(now) {
     }
     if (now >= miniAt) { drawMini(); miniAt = now + (SET.saver ? 65 : 32); }
   } else { time += frame; net.tick(frame); }
+  roadRing?.tick(frame);
   cineTick(frame); CUTS.tick(frame); if (started && paused && (phoneOpen() || cine)) riftQTick(frame);
   // Menus already pause simulation. Keep network, controller and phone callbacks
   // alive, but don't render a hidden world or continuously rebuild map pins.

@@ -119,21 +119,21 @@ body:is(.forestPath,.eclipseRoam) #bag .btn{border-radius:0;background:rgba(233,
 body:is(.forestPath,.eclipseRoam) #bag .btn:hover:not(:disabled){background:rgba(233,227,216,.16)}
 body:is(.forestPath,.eclipseRoam) #bag b{font-weight:600}
 body:is(.forestPath,.eclipseRoam) #bag #mTitle{font-size:17px;letter-spacing:.1em;white-space:nowrap}
-body.forestPath #bag .setting{border-radius:0;background:none;border:0;border-bottom:1px solid rgba(233,227,216,.14);margin:0;padding:13px 2px}
-body.forestPath #bag .setting b{font:600 16.5px/1.2 var(--book);color:var(--bone)} body.forestPath #bag .setting small{font:400 14px/1.3 var(--book);color:var(--ash)}
-body.forestPath #bag .toggle{border-radius:0;width:50px;height:26px;background:rgba(0,0,0,.5);border:1px solid var(--line)}
-body.forestPath #bag .toggle::after{border-radius:0;width:18px;height:18px;top:3px;left:3px;background:#5c5861;box-shadow:none}
-body.forestPath #bag .toggle.on{background:rgba(233,227,216,.12);border-color:var(--bone)} body.forestPath #bag .toggle.on::after{background:var(--bone);transform:translateX(24px)}
-body.forestPath #bag input[type=range]{height:3px;border-radius:0;background:linear-gradient(90deg,var(--bone) var(--v,100%),rgba(233,227,216,.2) 0)}
-body.forestPath #bag input[type=range]::-webkit-slider-thumb{width:14px;height:14px;border-radius:0;transform:rotate(45deg);background:var(--ink);border:1px solid var(--bone);box-shadow:none}
-body.forestPath #bag input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:0;transform:rotate(45deg);background:var(--ink);border:1px solid var(--bone)}
-body.forestPath #bag :is(.filters button,.chip,.optionLinks button,.segs button,.seg button){border-radius:0;background:none;border:1px solid rgba(233,227,216,.2);color:var(--ash);font:500 10.5px/1 var(--caps);letter-spacing:.12em;text-transform:uppercase;box-shadow:none}
-body.forestPath #bag :is(.filters button,.chip,.segs button,.seg button).on{background:rgba(233,227,216,.12);border-color:var(--bone);color:var(--bone)}
-body.forestPath #bag .optionLinks button{color:var(--bone)}
-body.forestPath #bag .sec{margin-top:16px;display:flex;align-items:center;gap:10px}
-body.forestPath #bag .fieldTabs{background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:0;gap:0;box-shadow:none}
-body.forestPath #bag .fieldTabs button{border-radius:0;background:none;border:0;border-bottom:2px solid transparent;color:var(--ash);font:500 11.5px/1 var(--caps);letter-spacing:.14em;text-transform:uppercase;box-shadow:none}
-body.forestPath #bag .fieldTabs button[aria-pressed=true]{background:rgba(233,227,216,.07);color:var(--bone);border-bottom-color:var(--bone)}
+body:is(.forestPath,.eclipseRoam) #bag .setting{border-radius:0;background:none;border:0;border-bottom:1px solid rgba(233,227,216,.14);margin:0;padding:13px 2px}
+body:is(.forestPath,.eclipseRoam) #bag .setting b{font:600 16.5px/1.2 var(--book);color:var(--bone)} body:is(.forestPath,.eclipseRoam) #bag .setting small{font:400 14px/1.3 var(--book);color:var(--ash)}
+body:is(.forestPath,.eclipseRoam) #bag .toggle{border-radius:0;width:50px;height:26px;background:rgba(0,0,0,.5);border:1px solid var(--line)}
+body:is(.forestPath,.eclipseRoam) #bag .toggle::after{border-radius:0;width:18px;height:18px;top:3px;left:3px;background:#5c5861;box-shadow:none}
+body:is(.forestPath,.eclipseRoam) #bag .toggle.on{background:rgba(233,227,216,.12);border-color:var(--bone)} body:is(.forestPath,.eclipseRoam) #bag .toggle.on::after{background:var(--bone);transform:translateX(24px)}
+body:is(.forestPath,.eclipseRoam) #bag input[type=range]{height:3px;border-radius:0;background:linear-gradient(90deg,var(--bone) var(--v,100%),rgba(233,227,216,.2) 0)}
+body:is(.forestPath,.eclipseRoam) #bag input[type=range]::-webkit-slider-thumb{width:14px;height:14px;border-radius:0;transform:rotate(45deg);background:var(--ink);border:1px solid var(--bone);box-shadow:none}
+body:is(.forestPath,.eclipseRoam) #bag input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:0;transform:rotate(45deg);background:var(--ink);border:1px solid var(--bone)}
+body:is(.forestPath,.eclipseRoam) #bag :is(.filters button,.chip,.optionLinks button,.segs button,.seg button){border-radius:0;background:none;border:1px solid rgba(233,227,216,.2);color:var(--ash);font:500 10.5px/1 var(--caps);letter-spacing:.12em;text-transform:uppercase;box-shadow:none}
+body:is(.forestPath,.eclipseRoam) #bag :is(.filters button,.chip,.segs button,.seg button).on{background:rgba(233,227,216,.12);border-color:var(--bone);color:var(--bone)}
+body:is(.forestPath,.eclipseRoam) #bag .optionLinks button{color:var(--bone)}
+body:is(.forestPath,.eclipseRoam) #bag .sec{margin-top:16px;display:flex;align-items:center;gap:10px}
+body:is(.forestPath,.eclipseRoam) #bag .fieldTabs{background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:0;gap:0;box-shadow:none}
+body:is(.forestPath,.eclipseRoam) #bag .fieldTabs button{border-radius:0;background:none;border:0;border-bottom:2px solid transparent;color:var(--ash);font:500 11.5px/1 var(--caps);letter-spacing:.14em;text-transform:uppercase;box-shadow:none}
+body:is(.forestPath,.eclipseRoam) #bag .fieldTabs button[aria-pressed=true]{background:rgba(233,227,216,.07);color:var(--bone);border-bottom-color:var(--bone)}
 
 /* ---- story pages ---- */
 #forestScene{background:linear-gradient(180deg,#131118,#0b0a0f);color:#e9e3d8;border:1px solid rgba(233,227,216,.28);border-radius:0;font-family:'EB Garamond',Georgia,serif;box-shadow:0 0 0 5px rgba(8,7,12,.6),0 24px 70px #000c}
@@ -1301,3 +1301,80 @@ body:has(#ecPause.trailPets) :is(#toast,#siteBanner){visibility:hidden}
   .petBook article{grid-row:3/5;padding:7px 0}
   .petBook button{padding:6px}
 }
+
+/* The field books share one paper, rule and selection colour. */
+body.r3d:is(.forestPath,.eclipseRoam) :is(#bag #bagClose,#journal #jClose,#bag .tabs button.on,#journal #jTabs button.on){
+  border-color:var(--line);background:#e9e3d80d;color:var(--bone);box-shadow:inset 0 -2px var(--rose);
+}
+body.r3d:is(.forestPath,.eclipseRoam) #journal .jbook header{
+  background:linear-gradient(110deg,#d98ab810,transparent);border-bottom:1px solid var(--line)
+}
+body:is(.forestPath,.eclipseRoam) #bag .uses{
+  flex-wrap:wrap;overflow:visible;touch-action:pan-y;margin:8px 0 2px;
+}
+body:is(.forestPath,.eclipseRoam) #bag :is(.uses button,.sets button,.slotbtns button,.recipeBook button,.fieldAction,.armourLink,.btn),
+body:is(.forestPath,.eclipseRoam) #journal :is(.meet,.jlog button){
+  border:1px solid var(--line);background:#e9e3d809;color:var(--bone);box-shadow:none;border-radius:1px;
+  min-height:44px;white-space:normal;overflow-wrap:anywhere;max-width:100%;font:600 15px/1.15 var(--book);
+}
+body:is(.forestPath,.eclipseRoam) #bag :is(.uses button,.recipeBook nav button,.bookActions button){
+  flex:1 1 auto;padding:7px 10px
+}
+body:is(.forestPath,.eclipseRoam) #bag :is(.sets>div,.fieldGuide,.armourSummary,.bookMethod,.partTip:not(:empty)){
+  background:#e9e3d808;border:1px solid var(--line);border-radius:0;color:var(--bone);font:400 16px/1.3 var(--book)
+}
+body:is(.forestPath,.eclipseRoam) #bag :is(.sets b,.recipeBook h3,.recipeBook h2){
+  color:var(--rose);font:500 14px/1.3 var(--caps);letter-spacing:.07em
+}
+body:is(.forestPath,.eclipseRoam) #bag .recipeBook{background:none;padding:0;color:var(--bone)}
+body:is(.forestPath,.eclipseRoam) #bag .recipeBook h2{font-size:18px;color:var(--bone);margin:6px 0 12px}
+body:is(.forestPath,.eclipseRoam) #bag .recipeBook h3{margin:16px 0 6px}
+body:is(.forestPath,.eclipseRoam) #bag .bookRecipe{grid-template-columns:32px minmax(0,1fr) auto}
+body:is(.forestPath,.eclipseRoam) #bag :is(.armourSummary p,.compareArmour,.sets small,.idet p),
+body:is(.forestPath,.eclipseRoam) #journal #jBody :is(.jtask p,.jtask span,.jlog span){font:400 15px/1.28 var(--book);color:#d8d1c9}
+body:is(.forestPath,.eclipseRoam) #bag :is(.fieldTabs,.sets>div,.slotbtns){flex-wrap:wrap}
+body:is(.forestPath,.eclipseRoam) #bag .fieldTabs button{min-height:44px;flex:auto;padding:5px;letter-spacing:.06em}
+body:is(.forestPath,.eclipseRoam) #bag .slotbtns button{min-width:44px}
+body:is(.forestPath,.eclipseRoam) #bag :is(.recipeBook button[aria-expanded=true],.recipeBook button[aria-pressed=true],.slotbtns button.on,.uses button[aria-pressed=true],.itile.on,.fieldTabs button[aria-pressed=true]){
+  background:#d98ab813;color:var(--bone);border-color:var(--rose);outline:0;box-shadow:inset 0 -2px var(--rose)
+}
+body:is(.forestPath,.eclipseRoam) #bag .igrid{grid-template-columns:repeat(auto-fill,minmax(85px,1fr))}
+body:is(.forestPath,.eclipseRoam) #bag .itile{grid-template-columns:minmax(0,1fr);align-content:start;height:auto}
+body:is(.forestPath,.eclipseRoam) #bag .itile span{
+  white-space:normal;overflow-wrap:anywhere;overflow:visible;background:none;color:var(--bone);font:600 14px/1.1 var(--book)
+}
+body:is(.forestPath,.eclipseRoam) #bag .itile b{background:var(--ink);color:var(--bone);border-radius:1px}
+body:is(.forestPath,.eclipseRoam) #bag button:focus-visible{outline:2px solid var(--bone);outline-offset:-3px}
+body:is(.forestPath,.eclipseRoam).largeText #bag :is(.itile span,.recipeBook button,.sets small,.uses button,.idet p){font-size:17px}
+
+/* Practice is a live shot. Only its caption and choices catch touches. */
+body.watchRing :is(#hud,#ui,#subs,#noticeStack){visibility:hidden!important}
+#roadRing[open]{
+  position:fixed;inset:0;margin:0;max-width:none;max-height:none;width:100%;height:var(--app-h);
+  padding:calc(var(--st) + 8px) calc(var(--sr) + 12px) calc(var(--sb) + 10px) calc(var(--sl) + 12px);
+  display:flex;flex-direction:column;align-items:center;justify-content:space-between;
+  border:none;color:var(--bone);background:linear-gradient(#07050bd1,transparent 22%,transparent 59%,#07050be8);
+}
+#roadRing::backdrop{background:transparent}
+#roadRing :is(header,footer){width:min(100%,470px)}
+#roadRing header{display:flex;align-items:center;justify-content:space-between;font:500 17px/1.2 var(--caps);text-shadow:0 1px 4px #000}
+#roadRing b{white-space:pre}
+#roadRing p{font:400 18px/1.2 var(--book);text-align:center;margin:0 0 6px;text-shadow:0 1px 4px #000,0 1px 3px #000}
+#roadRing nav{display:flex;gap:8px}
+#roadRing nav button{flex:1}
+#roadRing button{min-height:44px;padding:5px 14px;background:#141018ec;border:1px solid #dcb9a8aa;border-radius:1px;color:var(--bone);font:600 16px/1.2 var(--book)}
+body.r3d.eclipseRoam:not(.scene) #talkBtns button{box-shadow:none}
+body.r3d.eclipseRoam:not(.scene) #talk #talkQuest:not(.shop,.courtNote){border-color:var(--rose);background:#e9e3d809;color:var(--bone)}
+body.r3d.eclipseRoam:not(.scene) #talk #talkQuest:not(.shop,.courtNote) b{font:600 16px/1.2 var(--book);color:#efb4cf}
+body.r3d.eclipseRoam:not(.scene) #talk #talkQuest:not(.shop,.courtNote) :is(span,small){font:400 15px/1.22 var(--book);color:var(--bone)}
+body:is(.forestPath,.eclipseRoam) #journal #jBody .jtask small{font:400 16px/1.22 var(--book);color:var(--bone)}
+body:is(.forestPath,.eclipseRoam) #bag .feat{
+  background:#e9e3d806;border:1px solid var(--line);border-radius:0;grid-template-columns:18px minmax(0,1fr);
+}
+body:is(.forestPath,.eclipseRoam) #bag .feat.got{background:#d98ab811;border-color:#d98ab880}
+body:is(.forestPath,.eclipseRoam) #bag .feat :is(b,i){color:var(--bone);font:600 16px/1.2 var(--book);text-shadow:none}
+body:is(.forestPath,.eclipseRoam) #bag .feat.got :is(b,i){color:#efb4cf}
+body:is(.forestPath,.eclipseRoam) #bag .feat small{font:400 15px/1.2 var(--book);color:#ccc5bd;opacity:1}
+body:is(.forestPath,.eclipseRoam) #bag .fprog i{background:var(--rose);box-shadow:none}
+body:is(.forestPath,.eclipseRoam) #journal #jBody .jentry>small{font:500 12px/1.3 var(--caps);color:#efb4cf}
+body:is(.forestPath,.eclipseRoam) #journal #jBody .jentry .meet{margin-top:8px}

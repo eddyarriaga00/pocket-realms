@@ -3839,7 +3839,9 @@ export async function createR3D(G) {
       const tip=barEnd.copy(grip).addScaledVector(cast,.62).add(barPole.set(0,.62+lift*2,0));
       (tackle??=makeTackle(scene)).draw(tip.x,tip.y,tip.z,f.x/TS,WL+.075,f.y/TS,f,grip);
     } else tackle?.hide();
-    if (!busy && P.atkT > me.atk + 0.05) { if (wep === 'fist') punch(me.ch, P.combo | 0); else swing(me.ch, wep === 'bat' ? 0.36 : 0.3, P.combo % 2 ? 1 : -1, P.combo | 0); } me.atk = P.atkT;
+    if (!busy && P.atkT > me.atk + 0.05) { if (wep === 'fist') punch(me.ch, P.combo | 0,G.fieldForm);
+      else if(G.fieldForm==='riposte')swing(me.ch,.25,1,3);
+      else swing(me.ch, wep === 'bat' ? 0.36 : 0.3, P.combo % 2 ? 1 : -1, P.combo | 0); } me.atk = P.atkT;
     if (P.hurtFlash > (me.hurt || 0) + 0.05 && !P.dead) flinch(me.ch); me.hurt = P.hurtFlash;
     { const wk = P.workout; if (wk && wk.k === 'bag' && wk.hit !== me.bagHit) { me.bagHit = wk.hit; punch(me.ch, wk.hit | 0); } else if (!wk) me.bagHit = 0; } // the heavy bag: a jab on every hit
     me.ch.aimNow = gun && P.aimT > 0 && !P.car ? gun : 0; me.ch.recoil = P.shotT > 0;
@@ -3875,6 +3877,22 @@ export async function createR3D(G) {
         mount.tick(P, dt, t, mount.v, { alert: Mo ? 1 : 0, listen: frameChild?.shoreListen });
         horseGrade(mount,hx,hz,rideYaw,dt);
       } else mount.tick(P, dt, t, mount.v); } else if (mount) { mount.root.visible=false; mount.lx=null; mount.v=0; }
+    const ring=G.roadRing;
+    if(ring)for(const a of ring.pair){
+      const other=a===ring.pair[0]?ring.pair[1]:ring.pair[0];
+      a.look??=look3({avatar:a.avatar},{age:18,relation:a.name,sword:a.weapon==='blade'});
+      const c=person(a,a.look,a.x,a.y,Math.atan2(other.x-a.x,other.y-a.y),dt,
+        {vip:true,weapon:a.weapon,still:!!a.stance||a.plant,snap:45,stance:a.stance,crouch:a.duck,dash:a.dash});
+      if(!c)continue;
+      if(a.attack!==c.ringStrike){
+        c.ringStrike=a.attack;
+        if(a.attack){
+          if(a.weapon==='blade')swing(c.ch,.34,a.attack%2?1:-1,a.cut);
+          else punch(c.ch,a.attack%3,a.form);
+        }
+      }
+      if(c.ringHit!==a.hit){c.ringHit=a.hit;if(a.hit)flinch(c.ch)}
+    }
     // in the city the other players dress for the street
     for (const b of G.bots) { const c = person(b, residentLook(b,false), b.x, b.y, null, dt, { idleYaw: Math.PI / 2 - (DIRS[b.face] ?? Math.PI / 2), hide: b.iT > 0.4 && Math.floor(t * 14) % 2 }); if (!c) continue; if (b.atkT > c.atk + 0.05) swing(c.ch, 0.3); c.atk = b.atkT || 0; }
     for (const n of G.npcs) { const near = Math.hypot(n.x - P.x, n.y - P.y) < 80; person(n, residentLook(n,true), n.x, n.y, null, dt, { idleYaw: near ? Math.atan2(P.x - n.x, P.y - n.y) : (h2(n.x, n.y) - 0.5) * 1.2, talk: G.talkNpc === n || !!n.cutTalk, dance: !!n.party, snap: 5 }); }
