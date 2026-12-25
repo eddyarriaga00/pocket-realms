@@ -74,3 +74,14 @@ console.log('Six later story starts, portraits and independent histories passed'
     if(family==='time')assert.match(familyLine(interrupted)[2],/form away/);
   }
 }
+
+// A saved birthday is enough to rule out earlier tasks, even without answers.
+for(const [age,id] of [[13,'handle'],[14,'shadowMark'],[15,'place']]){
+  const f=reload({...start,age});
+  const s=passage(f);
+  assert.equal(s.id,id);
+  assert.equal(passage(reload({...f,line:1,interlude:true,dialogueStop:id})).id,id);
+  settle(f,id,s.choices?.[1][0]);
+  assert.equal(f.age,Math.min(15,age+1));
+  assert.equal(f.seen.cuffs,undefined);
+}

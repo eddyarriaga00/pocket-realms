@@ -9,6 +9,8 @@ const assert=require('node:assert/strict');
       ['rescue',{step:1,household:{response:'help',thread:1}},'Get to Elias',440.5,203],
       ['cart',{step:8,seen:{safeRoad:true,rest:'shoulder'}},'The safe road',440.5,208.5],
       ['ward',{step:9,seen:{boundary:'teach'}},'Salvage a line',418.2,196.5],
+      ['bucket',{step:13,age:13,seen:{}},'A handle for two',418.2,196.5],
+      ['birthday',{step:13,age:15,seen:{safeRoad:true,shelter:true}},'Six places',416.6,199.7],
       ['family',{step:13,age:14,seen:{safeRoad:true,handle:'pair'}},'A line in the stone',415,205.5],
       ['school',{step:14,age:15,seasons:true,seen:{shaving:true}},'Winter · A steady hand',415,205.5],
       ['bell',{step:5,winter:{index:2,step:1,beat:1,active:true},seen:{railHome:true}},'A bell for the living · 2/3',443.1,218.6],
@@ -87,6 +89,16 @@ const assert=require('node:assert/strict');
         await page.waitForSelector('#quest:has-text("Wait by the lamp")');
       }
       if(id==='packed')await page.waitForSelector('#bUse:has-text("Pack")');
+      if(id==='birthday'){
+        await page.tap('#bUse:has-text("Unfold")');
+        assert.match(await page.innerText('#forestScene p'),/Last inch/);
+        for(let i=0;i<3;i++)await page.tap('#forestScene footer button');
+        await page.waitForSelector('#quest:has-text("A place at the table")');
+        const resumed=await page.evaluate(()=>__game.P.stats.lostForest);
+        assert.equal(resumed.age,15);
+        assert.equal(resumed.seen.cuffs,undefined);
+        assert.equal(resumed.dawn.trust,undefined);
+      }
       if(id==='family'){
         // Rush the first page, then interrupt the choice itself.
         await page.tap('#bUse:has-text("Trace")');

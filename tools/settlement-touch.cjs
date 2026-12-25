@@ -267,6 +267,32 @@ const assert=require('node:assert/strict');
     console.log('Exam to brass key passed');
     return;
   }
+  if(process.argv.includes('--first-morning')){
+    for(const helped of [true,false]){
+      await p.evaluate(helped=>Object.assign(__game.P.stats.lostForest,{
+        step:9,age:12,seen:{safeRoad:true,boundary:'teach'},dawn:{road:1,trust:helped?{Daniel:1}:{}},
+        household:helped?{spoon:2,desk:true}:{},defeated:true
+      }),helped);
+      if(!helped){await spot(418.2,196.5);await tap('Untie');await next()}
+      await spot(413.8,200.8);await tap('Build');
+      assert.match(await p.innerText('#forestScene p'),helped?/spare coil/:/sitting down/);
+      await next(helped?0:1);
+      await spot(414.5,196.5);await tap('Supper');
+      assert.match(await p.innerText('#forestScene p'),helped?/put Leo’s bent spoon/:/counts the spoons/);
+      await next();
+      assert.match(await p.innerText('#forestScene p'),helped?/loop you tied/:/crates worked/);
+      await next();await next();
+      await spot(416.6,199.7);await tap('Sort');await next(helped?1:0);
+      for(const [x,z,label] of [[418.5,202.5,'Deliver'],[415,205.5,'Draw'],[418.5,202.5,'Pour'],[414.5,196.5,'Fit']]){
+        await spot(x,z);await tap(label);await next();await next();
+      }
+      const f=await p.evaluate(()=>__game.P.stats.lostForest);
+      assert.deepEqual([f.age,f.step,f.seen.cuffs,f.seen.linen],[13,13,'green',helped?'trade':'bridge']);
+    }
+    assert.deepEqual(errors,[]);
+    console.log('Both shelters through the first birthday passed');
+    return;
+  }
   if(process.argv.includes('--shared-desk')){
     for(const shelter of ['raise','drip']){
       await p.evaluate(shelter=>Object.assign(__game.P.stats.lostForest,{

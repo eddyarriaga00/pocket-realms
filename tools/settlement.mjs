@@ -210,3 +210,15 @@ for(const f of [{...start(),step:9,age:15},{...start(),step:9,dawn:null}]){
   restoreSettlement(f);
   assert.equal(f.seen.safeRoad,undefined);
 }
+
+// An older boolean confirms construction but not the method.
+{
+  const f={...start(),step:10,line:1,dawn:{trust:{Daniel:1}},seen:{shelter:true},household:{desk:true}};
+  const L=chapterLayout('washHome',f);
+  populate(L,f);
+  for(let i=0;i<2;i++)interact(L,f,{resident:'Daniel'});
+  for(const text of [roadLine(f)[2],L.house.text,memories(f)]){
+    assert.match(text,/shelter/);
+    assert.doesNotMatch(text,/crates|your knot|loop you tied/);
+  }
+}

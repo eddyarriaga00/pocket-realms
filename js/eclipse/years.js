@@ -47,7 +47,11 @@ export function nextMilestone(list,seen){
 }
 export function yearStop(f){
   if(f.step!==13 || !f.dawn || !f.seen?.safeRoad)return;
-  const s=nextMilestone(years,f.seen);
+  // Old slots sometimes kept the birthday but lost one or more choices.
+  // Keep a later recorded milestone, and never send a teenager back to age 12.
+  const pending=nextMilestone(years,f.seen);
+  const current=years.find(year=>year.age===f.age);
+  const s=pending&&current&&current.age>pending.age?current:pending;
   if(!s)return;
   const lines=s.lines.slice();
   if(s.id==='shadowMark')lines[0]=['river','The following summer',
@@ -61,7 +65,7 @@ export function yearStop(f){
 
 export function finishYear(f,id){
   const s=yearStop(f);
-  if(s?.id===id)f.age=Math.min(15,s.age+1);
+  if(s?.id===id)f.age=Math.max(f.age||0,Math.min(15,s.age+1));
 }
 
 export const replies=[

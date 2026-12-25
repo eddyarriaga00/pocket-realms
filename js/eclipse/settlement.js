@@ -58,7 +58,7 @@ const ride=[spring,rail,path,ferry,returnRoad,leave];
 export function restoreSettlement(f){
   if(!f.dawn||f.step<9||f.step>13)return;
   const m=f.seen??={};
-  if(f.age===12||m.boundary||m.guyRope||m.shelter||m.cuffs||m.handle||m.shadowMark||m.place)
+  if(f.age===12||(f.step===13&&(f.age===13||f.age===14))||m.boundary||m.guyRope||m.shelter||m.cuffs||m.handle||m.shadowMark||m.place)
     m.safeRoad=true;
 }
 
@@ -177,6 +177,9 @@ export function roadLine(f){
     ][f.line];break;
     case 10:
       if(f.line!==1||!shelterMemory(f))break;
+      if(m.shelter!=='drip'&&m.shelter!=='raise')return ['desk','Amelia',h.desk?
+        'She sets the candle back in the middle of your shared desk. “The family under the shelter asked who built it. I told them your name.”':
+        '“I saw the shelter you built with Dad.” She shifts her books to one side. “Here. Half the desk is yours.”'];
       if(h.desk)return ['desk','Amelia','She moves the candle back to the middle of your shared desk. '+(m.shelter==='drip'?
         '“That little loop you tied kept the beds dry.” She hands you her bootlace. “Show me how.”':
         '“The crates worked. I saved the flat one for your feet.” She nudges it under your stool.')];

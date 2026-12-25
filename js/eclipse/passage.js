@@ -118,7 +118,7 @@ export function memories(f){
     m.mareCare&&(m.mareCare==='hum'?'Kasumi settled when I hummed Lily’s song.':'Kasumi leaned her whole weight into my palm.'),
     m.wreck&&(m.wreck==='steps'?'I copied the ferry steps for Amelia.':m.wreck==='tide'?'I marked the tide for Daniel.':'I saw the old ferry at low tide.'),
     m.safeRoad&&'We took the west road together. Six of us.',
-    m.shelter&&(m.shelter==='drip'?'A loop in the rope keeps the blankets dry.':'The spare crates are beds now.'),
+    m.shelter&&(m.shelter==='drip'?'A loop in the rope keeps the blankets dry.':m.shelter==='raise'?'The spare crates are beds now.':'Daniel and I built a shelter for the next family.'),
     f.dawn&&m.rest&&(m.rest==='song'?'I counted with Daniel at the lamp.':'I helped Daniel steady himself at the lamp.'),
     !f.dawn&&!m.safeRoad&&m.rest&&(m.rest==='song'?'It took us eighty-six steps to reach the cottage.':'Daniel leaned on me all the way to the door.'),
     m.linen&&(m.linen==='bridge'?'Amelia wants to build bridges.':'I mend sheets. Amelia checks my sums.'),
