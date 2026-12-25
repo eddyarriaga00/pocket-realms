@@ -2,7 +2,7 @@ import {noticeSuperior} from '../eclipse/standing.js';
 import {railHare} from '../eclipse/echoes.js';
 import {cutterStep,catchReady} from '../eclipse/reedbank.js';
 import {wornArmour} from '../eclipse/armour.js';
-import {cottagePets,trailLife,patrol,greetings,shyAnimal,observeStag,kilnShift,companion} from '../eclipse/trail-life.js';
+import {animalFooting,cottagePets,trailLife,patrol,greetings,shyAnimal,observeStag,kilnShift,companion} from '../eclipse/trail-life.js';
 import {streamOutlands} from './outlands.js';
 import {CameraClearance} from './camera-clearance.js';
 import {landmarks,borough as wardSites,gatePiers} from '../eclipse/forest.js';
@@ -3012,8 +3012,9 @@ export async function createR3D(G) {
     cat:()=>FAUNA.cat('#57504b','#aa9a82','#99935d'),
     pigeon:()=>FAUNA.pigeon('#95897b')
   };
+  const petClear=(x,z)=>animalFooting(x,z)&&G.trailStepClear(x,z);
   const passers=trailLife.map((route,i)=>({
-    route,clear:G.trailStepClear,pose:{},time:i*2.9,ox:0,oz:0,alarm:0,dwell:0,line:0,greeted:false,graze:0,
+    route,clear:petClear,pose:{},time:i*2.9,ox:0,oz:0,alarm:0,dwell:0,line:0,greeted:false,graze:0,
     actor:route[1]==='person'?relation(route[0],route[8]):{name:route[0],seed:i}
   }));
   let brickCart;
@@ -3053,7 +3054,13 @@ export async function createR3D(G) {
   // Keep the logical patrol independent of rig culling and camera direction.
   api.witnesses=()=>passers.filter(e=>e.actor.roadFrame===frame).map(e=>e.actor);
   const houseActors=passers.filter(e=>e.route[1]==='dog'||e.route[1]==='cat');
-  let keeperPet=null;
+  let keeperPet=null,quietAnimals=false;
+  // Preserve warm rigs through a camera cut, without drawing them, advancing
+  // social timers, or leaving behind an interaction target.
+  function restAnimal(actor){
+    const rig=beasts.get(actor);
+    if(rig){rig.outer.visible=false;rig.seen=frame}
+  }
   function indoorPets(P,v,dt,t){
     const h=v.L.house,child=frameChild?.indoors;
     const step=G.streetPaused&&!child?0:dt;
@@ -3083,7 +3090,9 @@ export async function createR3D(G) {
     touchingPet=nearbyPets.cat=nearbyPets.dog=null;
     api.trailFriend=null;
     if(brickCart)brickCart.root.visible=false;
-    if(G.indoor&&G.started&&!P.dead&&!G.studio){
+    if(quietAnimals){
+      for(const entry of passers)if(entry.route[1]!=='person')restAnimal(entry.actor);
+    }else if(G.indoor&&G.started&&!P.dead&&!G.studio){
       const room=G.room;
       if(room?.L.chapter==='keeperHome')indoorPets(P,room,dt,t);
     }
@@ -3096,6 +3105,7 @@ export async function createR3D(G) {
     lastTrailX=px;lastTrailZ=pz;
     for(const entry of passers){
       const {route,actor,pose}=entry;
+      if(quietAnimals&&route[1]!=='person')continue;
       const cutter=route[0]==='Reed cutter'&&!f.done&&!inWard(f);
       const order=P.stats.trailBonds?.[route[1]];
       const wait=order?.order==='stay'&&order.waitAt;
@@ -3257,7 +3267,7 @@ export async function createR3D(G) {
   let kumo=null;
   function kumoTick(c,dt,t){
     if(kumo)kumo.root.visible=false;
-    if(!c.kumo || G.indoor)return;
+    if(!c.kumo || G.indoor || (quietAnimals&&!c.eliasMounted&&!c.atRail))return;
     const {x,y}=c.kumo;
     if(!kumo){
       kumo=horse({coat:'#999590',belly:'#c5beb2',dark:'#34323b',cord:'#b88f50',cloth:'#1c4246'});
@@ -3322,7 +3332,7 @@ export async function createR3D(G) {
     }
   }
   function mareTick(m,dt,t){
-    if(!m||G.indoor||G.P.riding){if(mare)mare.root.visible=false;return}
+    if(!m||G.indoor||G.P.riding||(quietAnimals&&!frameChild?.atRail&&!collegeShot?.rail&&!G.mareScene)){if(mare)mare.root.visible=false;return}
     if(!mare){mare=horse();mare.head.name="Kasumi muzzle";mare.root.scale.setScalar(.52);scene.add(mare.root);mare.yaw=Math.atan2(G.P.x/TS-m.x,G.P.y/TS-m.y)}
     const x=m.x,z=m.y,d=Math.hypot(G.P.x/TS-x,G.P.y/TS-z),want=d<4?Math.atan2(G.P.x/TS-x,G.P.y/TS-z)+.9:mare.yaw;
     mare.yaw+=Math.atan2(Math.sin(want-mare.yaw),Math.cos(want-mare.yaw))*Math.min(1,dt*.8);
@@ -4084,6 +4094,10 @@ export async function createR3D(G) {
       if (b.kind === 'stag') beast(b, () => stag({ coat: '#3a2a28', belly: '#5a4038', dark: '#1a1418', antler: '#ff8a3a', glow: true, eye: '#ffd23a' }), b.x, b.y, dt, t, { scale: 1.85 * (0.3 + 0.7 * clamp(b.rise)), fade: fd, rear: b.rear || 0, low: b.dash ? 1 : 0, yaw: b.dash ? Math.atan2(Math.cos(b.dash.a ?? 0), Math.sin(b.dash.a ?? 0)) : yaw });
       else beast(b, () => hollow(FL === 3 ? { cloak: '#1f6c68', glow: '#bfe6ff' } : FL === 4 ? { cloak: '#9aa6c4', dark: '#5a6688', glow: '#ffd23a' } : FL === 5 ? { cloak: '#4a3080', glow: '#ffd88a' } : {}), b.x, b.y, dt, t, { scale: 1.25, fade: fd, lift: (clamp(b.rise) - 1) * 6, yaw }); }
     const pet = G.pet;
+    if(quietAnimals){
+      if(pet)restAnimal(pet);
+      for(const a of G.fauna||[])restAnimal(a);
+    }else{
     if (pet) { const k = pet.kind; if (k === 'wisp') beast(pet, CREATURE.ember, pet.x, pet.y, dt, t, { scale: 0.42, lift: 0.5 }); else if (k === 'shiba') beast(pet, () => FAUNA.dog(), pet.x, pet.y, dt, t, { scale: 0.55 });
       else if (k === 'cat') beast(pet, () => FAUNA.cat('#d9d6de', '#ffffff', '#4f9dff'), pet.x, pet.y, dt, t, { scale: 0.5 }); else if (k === 'whelp') beast(pet, () => FAUNA.dragon('#b46aff', '#4a2f8a', '#ffd0ff'), pet.x, pet.y, dt, t, { scale: 0.3, lift: 0.9 + Math.sin(t * 2) * 0.12 });
       else beast(pet, CREATURE.hare, pet.x, pet.y, dt, t, { scale: 0.8 }); }
@@ -4091,6 +4105,7 @@ export async function createR3D(G) {
     for (const a of G.fauna || []) { if (a.kind === 'dragon') { beast(a, () => FAUNA.dragon(...a.col), a.x, a.y, dt, t, { scale: 3.2, lift: a.lift || 24, sky: true }); continue; }
       if (a.kind === 'pigeon') beast(a, () => FAUNA.pigeon(), a.x, a.y, dt, t, { scale: 0.42, lift: (a.z || 0) * 0.45, cull: actors.bird });
       else beast(a, () => FAUNA[a.kind](...a.col), a.x, a.y, dt, t, { scale: a.kind === 'dog' ? 0.44 : 0.4, cull: actors.pet }); }
+    }
     for (const [e, c] of beasts) if (c.seen !== frame) { scene.remove(c.outer); for (const m of c.cr.mats) m.dispose(); beasts.delete(e); }
   }
 
@@ -5765,6 +5780,10 @@ export async function createR3D(G) {
       tickWalkers(dt); tickTraffic(dt);
     } else sigPrev=null;
     tickSignals(cityTime);
+    // Ordinary walking also uses a story camera. Only clear incidental
+    // animals for directed shots. The story mare, hare and mounts have their own cast.
+    quietAnimals=!!(G.animalScene||cu||G.burstCine||G.studio||
+      (storyCamera&&storyCamera.id!=='walk'&&storyCamera.id!=='seq'));
     people(dt, t); springAction(storyCamera);
     if(!railPerformance&&storyCamera?.rail)railPerformance=railAction(scene);
     railPerformance?.(storyCamera,mare,chars.get(P)?.ch,G.gentle);
@@ -5780,7 +5799,7 @@ export async function createR3D(G) {
       lightAt(p.x,p.y+c.cr.root.position.y+ (e.kind==='ember'?0:1),p.z,'#ff7828',4+heat*4,6);
     }
     if (G.stars && G.cops && G.cops.length) { let n = null, nd = 1e9; for (const c of G.cops) { const d = Math.hypot(c.x - G.P.x, c.y - G.P.y); if (d < nd) { nd = d; n = c; } } if (n && nd < 30 * TS) lightAt(n.x / TS, gy(n.x, n.y) + 2.2, n.y / TS, G.gentle ? '#7799ff' : Math.floor(t * 6) % 2 ? '#ff2a48' : '#2a6bff', 4 + nightK * 4, 9); }
-    if (G.pet && (G.pet.kind === 'wisp' || G.pet.kind === 'whelp')) lightAt(G.pet.x / TS, gy(G.pet.x, G.pet.y) + 1, G.pet.y / TS, '#ff9646', 5 + nightK * 3, 11);
+    if (!quietAnimals && G.pet && (G.pet.kind === 'wisp' || G.pet.kind === 'whelp')) lightAt(G.pet.x / TS, gy(G.pet.x, G.pet.y) + 1, G.pet.y / TS, '#ff9646', 5 + nightK * 3, 11);
     if(woodland&&chapter.step===0){
       lightAt(SNARE[0]+.62,gy(SNARE[0]*TS,SNARE[1]*TS)+1.08,SNARE[1]-.22,'#76dfff',1.46,3.7);
     }

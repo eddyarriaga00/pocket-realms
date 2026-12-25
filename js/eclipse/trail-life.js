@@ -5,12 +5,35 @@ export const trailLife=[
   ['Pass courier','person',408,128,408,140,1.08,4,5],
   ['Net mender','person',383,221,383,231,.72,5,3],
   ['Kiln porter','person',443,340,443,349,.83,3,6],
-  ['Forest stag','deer',442.4,211.7,443.1,215.8,.62,6],
-  ['Trail hound','dog',440.9,204.5,441,213.6,1.04,3],
-  ['Boathouse cat','cat',382,223,382,229,.57,6],
-  ['Kiln dove','pigeon',442.1,343,443.7,345,.42,4],
+  ['Forest stag','deer',445.75,211.7,446,215.8,.62,6],
+  ['Trail hound','dog',441.18,208.65,441.38,211.65,1.04,3],
+  ['Boathouse cat','cat',381.4,223,381.4,229,.57,6],
+  ['Kiln dove','pigeon',441.35,343,441.9,345,.42,4],
   ['Pass dove','pigeon',409.2,133,409.8,136,.47,3]
 ];
+
+// Leave the post, lamp, cottage threshold and Kasumi's rail open even
+// when a companion is called over from the far side of the clearing.
+export function animalFooting(x,z){
+  if(x<437||x>448||z<200||z>211)return true;
+  return (x-441.5)**2+(z-206.7)**2>1.55**2 &&
+    (x-439.9)**2+(z-209.2)**2>1.14**2 &&
+    (x-440.5)**2+(z-201.9)**2>1.1**2 &&
+    (x-443.9)**2+(z-205.6)**2>1.25**2;
+}
+
+// Bound the actual position, including flight and greeting offsets.
+const ranges={
+  'Trail hound':[438.8,208.3,442.1,212.3],
+  'Boathouse cat':[380.6,222.4,382.35,229.6],
+  'Forest stag':[445.42,210,450,216],
+  'Kiln dove':[440.3,342,442.35,346.8],
+  'Pass dove':[408.8,132.3,410.7,137]
+};
+export function inRange(route,x,z){
+  const box=ranges[route[0]];
+  return !box||(x>=box[0]&&z>=box[1]&&x<=box[2]&&z<=box[3]);
+}
 
 export function patrol(route,time,pose){
   const [, ,x,z,endX,endZ,speed,pause]=route;
@@ -48,7 +71,7 @@ export function shyAnimal(entry,px,pz,dt,clear,familiar=false){
     for(const turn of [0,.8,-.8,1.5,-1.5]){
       const yaw=heading+turn;
       const ox=entry.ox+Math.sin(yaw)*length,oz=entry.oz+Math.cos(yaw)*length;
-      if(Math.hypot(ox,oz)>9||!clear(pose.x+ox,pose.z+oz))continue;
+      if(Math.hypot(ox,oz)>9||!inRange(route,pose.x+ox,pose.z+oz)||!clear(pose.x+ox,pose.z+oz))continue;
       entry.ox=ox;entry.oz=oz;pose.yaw=yaw;break;
     }
   }
@@ -102,7 +125,7 @@ export function companion(entry,kind,px,pz,still,dt,bonds,day){
   const angle=crowded||retreat?Math.atan2(x-px,z-pz):follow?Math.atan2(px-x,pz-z):Math.atan2(-entry.ox,-entry.oz);
   const gap=crowded?.76-d:follow?Math.max(0,d-rest):retreat?Math.max(0,2-Math.hypot(entry.ox,entry.oz)):patient?0:Math.hypot(entry.ox,entry.oz);
   const step=Math.min(gap,Math.min(dt,.08)*(retreat?1.6:kind==='cat'?.65:1.2));
-  if(step>.001&&entry.clear(x+Math.sin(angle)*step,z+Math.cos(angle)*step)){
+  if(step>.001&&inRange(entry.route,x+Math.sin(angle)*step,z+Math.cos(angle)*step)&&entry.clear(x+Math.sin(angle)*step,z+Math.cos(angle)*step)){
     entry.ox+=Math.sin(angle)*step;entry.oz+=Math.cos(angle)*step;pose.yaw=angle;
   }
   pose.x+=entry.ox;pose.z+=entry.oz;
@@ -269,7 +292,9 @@ function travelPet(e,pet,px,pz,dt,still){
     e.stuck=(e.stuck||0)+dt;
     for(const a of detours){
       const x=p.x+Math.sin(yaw+a)*step,z=p.z+Math.cos(yaw+a)*step;
-      if((meet&&Math.hypot(px-x,pz-z)<.55)||!e.clear(x,z))continue;
+      // Don't let a detour around a prop turn play into a run out of reach.
+      const next=Math.hypot(px-x,pz-z);
+      if((play&&next>Math.max(1.8,d))||(meet&&next<.55)||!e.clear(x,z))continue;
       p.x=x;p.z=z;e.heading=p.yaw=yaw+a;e.stuck=0;break;
     }
   }else e.stuck=0;

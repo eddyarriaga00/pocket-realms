@@ -40,12 +40,18 @@ const { webkit } = require('playwright');
     );
     await p.waitForTimeout(4800);
     const snap=async name=>{
+      if(name!=='arrive'&&name!=='next'){
+        assert.equal(await p.evaluate(()=>!!(__r3.trailFriend||__r3.petTags.dog||__r3.nearbyPets.dog||
+          [...__r3.beasts].some(([a,r])=>r.outer.visible&&['Trail hound','Forest stag','Boathouse cat'].includes(a.name)))),false,name);
+      }
       console.log(name,await p.evaluate(()=>[road.CH.mark?.ph,road.CH.mark?.k,road.childReady(),document.querySelectorAll('#markHold').length,document.querySelector('#forestScene h2')?.textContent,document.querySelector('#bUse')?.innerText]));
       await p.screenshot({path:(process.env.WIDE?'/tmp/wide-':'/tmp/seven-')+name+'.png'});
     };
     p.setDefaultTimeout(16000);
     await p.evaluate(()=>Object.assign(__game.P,{x:441.5*16,y:206.7*16}));
     await p.waitForTimeout(800);
+    await p.evaluate(()=>__game.P.stats.trailBonds={dog:{name:'Rowan',adopted:true,order:'follow',level:2}});
+    await p.waitForFunction(()=>__r3.nearbyPets.dog);
     await snap('arrive');
     await p.tap('#bUse');
     await p.waitForTimeout(500);
@@ -99,6 +105,8 @@ const { webkit } = require('playwright');
     await p.tap('#forestScene footer button');
     await p.waitForTimeout(600);
     await snap('next');
+    await p.waitForFunction(()=>__r3.nearbyPets.dog);
+    assert.equal(await p.evaluate(()=>__game.P.stats.trailBonds.dog.order),'follow');
     const c=await p.evaluate(()=>__game.P.stats.lostForest.child);
     assert.equal(c.cut7,1);
     assert.equal(c.said.mark,process.env.WIDE?'tall':'why');

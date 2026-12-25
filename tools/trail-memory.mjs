@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {cottagePets,petOrder,petCare,observeStag,shyAnimal,companion,greetAnimal,supperMemory,familiarGreeting} from '../js/eclipse/trail-life.js';
+import {animalFooting,inRange,trailLife,patrol,cottagePets,petOrder,petCare,observeStag,shyAnimal,companion,greetAnimal,supperMemory,familiarGreeting} from '../js/eclipse/trail-life.js';
 import {checkpoint} from '../js/checkpoint.js';
 import {populate,tickHouse} from '../js/eclipse/household.js';
 for(const fps of [20,60,120]){
@@ -134,3 +134,25 @@ console.log('Hearth greeting, companionship, naps, outdoor stay and alarm isolat
   assert.equal(L.house.pets.spoken,true,'a delayed Elias can still greet the hound');
   assert.equal(cottagePets({people:[],windowLesson:true},bonds,1/60,true,7,4),null);
 }
+
+// Patrols, flight, trust and returns must share the same physical boundaries.
+for(const [x,z] of [[441.5,206.7],[439.9,209.2],[440.5,201.9],[443.9,205.6]])
+  assert.equal(animalFooting(x,z),false);
+for(const route of trailLife){
+  const kind=route[1];
+  if(kind==='person')continue;
+  const e={route,pose:{},clear:animalFooting,ox:0,oz:0,alarm:0};
+  const bonds={[kind]:{level:2}};
+  for(let i=0;i<1200;i++){
+    patrol(route,i/20,e.pose);
+    assert.ok(inRange(route,e.pose.x,e.pose.z)&&animalFooting(e.pose.x,e.pose.z),route[0]);
+  }
+  for(let i=0;i<600;i++){
+    patrol(route,0,e.pose);
+    const x=e.pose.x+e.ox+Math.cos(i/90),z=e.pose.z+e.oz+Math.sin(i/90);
+    if(kind==='deer'||kind==='pigeon')shyAnimal(e,x,z,.05,animalFooting);
+    else companion(e,kind,x,z,false,.05,bonds,1);
+    assert.ok(inRange(route,e.pose.x,e.pose.z)&&animalFooting(e.pose.x,e.pose.z),route[0]);
+  }
+}
+console.log('Animal ranges and clear story entrances passed');
