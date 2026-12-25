@@ -917,7 +917,7 @@ addEventListener('touchstart', e => {
   for (const t of e.changedTouches) {
     if (!buildOn && worldPt(t) && !t.target.closest('#pmenu,#talk,#chatbar,#party')) taps.set(t.identifier, { x: t.clientX, y: t.clientY, t0: e.timeStamp }); // a quick, still tap on a person talks to them (checked on release, so a thumb put down to steer never opens a menu)
     if (buildOn && paintId === null && e.touches.length===1 && !moveSide(t.clientX,t.clientY) && worldPt(t)) { paintId = t.identifier; bTap = { x: t.clientX, y: t.clientY, t0: e.timeStamp, mv: 0 }; if (r3 || kitPlan) continue; aimC = { x: t.clientX, y: t.clientY }; paint(true); continue; } // build mode: tap the world to place; in 3D a drag still turns the camera
-    if (stick.id !== null || !moveSide(t.clientX,t.clientY) || edgeZone(t.clientX) || t.target.closest('button,#mini,.quest,#pmenu,#talk,#eats,#metro,#kon,#atm,#subSheet,#homeSheet,#roomSheet,#busCard,#cabCard,#chatbar,#party,#jobbox,#chestbox,#hotbar')) continue;
+    if (stick.id !== null || !moveSide(t.clientX,t.clientY) || edgeZone(t.clientX) || t.target.closest('button,#useMore,#mini,.quest,#pmenu,#talk,#eats,#metro,#kon,#atm,#subSheet,#homeSheet,#roomSheet,#busCard,#cabCard,#chatbar,#party,#jobbox,#chestbox,#hotbar')) continue;
     stick.id = t.identifier; stick.ox = t.clientX; stick.oy = t.clientY; stick.t0 = performance.now(); stick.mv = 0; stick.sx = t.clientX; stick.sy = t.clientY; stick.tilt = 0; stick.go = 0;
     placePad(t.clientX, t.clientY); pad.classList.remove('idle', 'dir', 'run'); pad.classList.add('on'); knobAt(0, 0); padKey = '';
   }
@@ -981,7 +981,17 @@ $('#bAtk').insertAdjacentHTML('beforeend', svgI('plus', 'b')); $('#bPhone .pic')
   hb.addEventListener('click', e => { if (performance.now() - lastTouch < 600) return; pick(e); }); }
 tap('#bTonic', () => quaff()); tap('#bBoard', () => SKATE.toggle()); tap('#bAtk', () => attack()); tap('#bDash', () => dash()); tap('#bStorm', () => storm()); tap('#bUse', () => use());
 let useMoreT = 0, useMoreK = '', useMoreL = [];
-$('#useMore').addEventListener('pointerdown', e => { const b = e.target.closest('[data-um]'); if (!b) return; e.preventDefault(); e.stopPropagation(); const m = useMoreL[+b.dataset.um]; if (m) { use(m); useMoreT = 0; } });
+// Let the action list scroll without the world swallowing its pan. A
+// cancelled gesture must never spend supplies or commit a dialogue choice.
+const moreActions = $('#useMore');
+moreActions.addEventListener('touchmove', e => e.stopPropagation(), { passive: true });
+moreActions.addEventListener('click', e => {
+  const b = e.target.closest('[data-um]');
+  if (!b) return;
+  e.stopPropagation();
+  const m = useMoreL[+b.dataset.um];
+  if (m && moreActions.classList.contains('on')) { use(m); useMoreT = 0; }
+});
 const heldControls = [];
 function holdButton(element, handlers) {
   heldControls.push(bindHold(element, handlers));
@@ -3947,7 +3957,7 @@ function paint(first) { // place on the aimed tile; while dragging, once per new
   const t = buildTile(), key = t.tx + ',' + t.ty + buildPiece; if (key === lastPaint && !first) return; lastPaint = key;
   if (buildOk()) buildPlace(); else if (first) sfx('deny');
 }
-const worldPt = e => started && !P.dead && !overlayOpen() && !e.target.closest('button,#eats,#metro,#buildbar,#mini,#chestbox,#jobbox,#quest,#chat,input,#hotbar');
+const worldPt = e => started && !P.dead && !overlayOpen() && !e.target.closest('button,#useMore,#eats,#metro,#buildbar,#mini,#chestbox,#jobbox,#quest,#chat,input,#hotbar');
 addEventListener('mousemove', e => { if (kitPlan || !buildOn || performance.now() - lastTouch < 900) return; if (worldPt(e)) { aimC = { x: e.clientX, y: e.clientY }; aimAt = performance.now(); } if (painting && (e.buttons & 1)) paint(); });
 addEventListener('mousedown', e => { if (!buildOn || e.button !== 0 || performance.now() - lastTouch < 900 || !worldPt(e)) return; if(kitPlan){selectGround(e.clientX,e.clientY);return;} aimC = { x: e.clientX, y: e.clientY }; aimAt = performance.now(); painting = true; paint(true); });
 addEventListener('mouseup', () => { painting = false; });

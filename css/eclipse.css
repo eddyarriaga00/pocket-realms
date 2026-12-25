@@ -1591,36 +1591,96 @@ main.previewSystem{
   body.r3d:is(.forestPath,.termHud) #hotbar{--reserve:312px}
 }
 
-/* Let the weapons scroll independently of food and tonic. Keep the two
-   seal utilities beside the interaction row and zoom clear of the bar. */
+/* Keep the middle of the camera clear when an interaction appears. Anchor
+   the bestiary and meditation to the map instead of the moving prompt. */
 @media (pointer:coarse) {
   body.termHud #hotbar #hbW {
     min-width:0;overflow-x:auto;scrollbar-width:none;
     padding:10px 3px 4px;margin:-10px -3px -4px;
     overscroll-behavior:contain;touch-action:pan-x;
   }
-  body.r3d.termHud:not(.driving,.gullRock) #btns {
-    & #bBeast {--x:188px;--y:198px}
-    & #bMed {--x:230px;--y:198px}
+  body.r3d.termHud:not(.driving,.gullRock,.building) #btns {
+    & :is(#bBeast,#bMed){
+      position:fixed;inset:calc(var(--st) + 144px) calc(var(--sr) + 16px) auto auto;
+      width:38px;height:38px;
+    }
+    & #bMed{right:calc(var(--sr) + 60px)}
+  }
+  body.r3d.termHud:not(.hudFocus,.driving,.gullRock,.building) #hud #btns:not(.notchChoice) #useMore{
+    max-height:max(42px,calc(100dvh / var(--uiz,1) - var(--prompt-row) - 309px - var(--st) - var(--sb)));
+  }
+  /* Focus used to put both escape buttons underneath the weapon scroller.
+     Reserve the outer column on the movement side for all four utilities. */
+  body.r3d.termHud.hudFocus {
+    & #hud .hudTools{flex-direction:column}
+    & #hotbar{
+      --reserve:8px;
+      left:calc(var(--sl) + 64px);right:calc(var(--sr) + var(--reserve));
+      width:max-content;max-width:calc(100% - var(--sl) - var(--sr) - var(--reserve) - 64px);
+      margin-inline:auto;transform:none;
+    }
+    &.lefty #hotbar{left:calc(var(--sl) + var(--reserve));right:calc(var(--sr) + 64px)}
+    &:not(.driving,.gullRock,.building) #btns :is(#bMed,#bBeast) {
+      inset:auto auto calc(var(--sb) + 104px) calc(var(--sl) + 13px);
+    }
+    &.lefty:not(.driving,.gullRock,.building) #btns :is(#bMed,#bBeast) {
+      left:auto;right:calc(var(--sr) + 13px)
+    }
+    &:not(.driving,.gullRock,.building) #btns #bMed{bottom:calc(var(--sb) + 148px)}
   }
 }
-@media (pointer:coarse) and (orientation:landscape) and (max-height:500px) {
-  body.r3d.termHud:not(.driving,.gullRock) #btns {
-    & #bBeast {--x:228px;--y:141px}
-    & #bMed {--x:270px;--y:141px}
+@media (pointer:coarse) and (min-width:560px),(pointer:coarse) and (orientation:landscape){
+  body.r3d.termHud.hudFocus #hotbar{--reserve:214px}
+}
+@media (pointer:coarse) and (orientation:portrait) and (max-height:675px){
+  body.r3d.termHud:not(.hudFocus,.driving,.gullRock,.building) #hud #btns:not(.notchChoice) {
+    & :is(#bMed,#bBeast){inset:auto auto calc(var(--sb) + 77px) calc(var(--sl) + 8px)}
+    & #bMed{bottom:calc(var(--sb) + 121px)}
+    & #useMore{max-height:max(42px,calc(100dvh - var(--prompt-row) - 263px - var(--st) - var(--sb)))}
   }
-  body.r3d.termHud #zoomPill {
-    left:auto;right:calc(var(--sr) + 94px);top:calc(var(--st) + 8px);bottom:auto;
+  body.r3d.termHud.lefty:not(.hudFocus,.driving,.gullRock,.building) #hud #btns:not(.notchChoice) :is(#bMed,#bBeast){
+    left:auto;right:calc(var(--sr) + 8px)
   }
-  body.r3d.termHud.lefty .tl {top:calc(var(--st) + 136px)}
+  body.r3d.termHud:not(.driving):not(.gullRock,.building) #btns:not(.notchChoice) #bSeal{--x:188px;--y:9px}
+  body.r3d.termHud.lefty .tl{left:auto;right:calc(var(--sr) + 8px);top:calc(var(--st) + 142px);width:min(41vw,210px)}
+  body.r3d.termHud.lefty .pframe{position:fixed;top:calc(var(--st) + 8px);left:calc(var(--sl) + 8px);width:min(56vw,212px)}
+  body.r3d.termHud.lefty #zoomPill{left:calc(var(--sl) + min(56vw,212px) + 12px);right:auto;top:calc(var(--st) + 8px);transform:none}
+}
+@media (pointer:coarse) and (orientation:landscape) and (max-height:500px){
+  body.r3d.termHud.hudFocus #hotbar{--reserve:312px}
+}
+@media (pointer:coarse) and (orientation:landscape) {
+  body.r3d.termHud:not(.hudFocus) {
+    & .tr{display:flex;flex-direction:row-reverse;align-items:flex-start}
+    & #bPhone{position:relative;inset:auto}
+    & #zoomPill{left:auto;right:calc(var(--sr) + 188px);top:calc(var(--st) + 8px);bottom:auto;transform:none;flex-direction:row}
+    & #zoomLv{display:none}
+    &.lefty .tl{top:calc(var(--st) + 86px)}
+    &:not(.driving,.gullRock,.building) #btns {
+      & #bBeast{top:calc(var(--st) + 11px);right:calc(var(--sr) + 277px)}
+      & #bMed{top:calc(var(--st) + 11px);right:calc(var(--sr) + 320px)}
+    }
+    &:not(.driving,.gullRock,.building) #hud #btns:not(.notchChoice) #useMore{
+      max-height:max(42px,calc(100dvh - 284px - var(--st) - var(--sb)));
+    }
+  }
 }
 
-/* When there is no interaction, the empty prompt slot can keep these
-   shortcuts off the player's back, even on narrow portrait displays. */
-@media (pointer:coarse) {
-  body.r3d.termHud:not(.driving,.gullRock) #btns:has(#bUse.idle) {
-    & #bBeast {--x:10px}
-    & #bMed {--x:52px}
+@media (pointer:coarse) and (orientation:landscape) and (max-width:690px){
+  body.r3d.termHud:not(.hudFocus):not(.driving,.gullRock,.building) {
+    & #btns #bBeast{top:calc(var(--st) + 58px);right:calc(var(--sr) + 188px)}
+    & #btns #bMed{top:calc(var(--st) + 58px);right:calc(var(--sr) + 232px)}
+    &.lefty .tl{top:calc(var(--st) + 100px)}
+  }
+}
+@media (pointer:coarse) and (orientation:landscape) and (min-height:501px) {
+  body.r3d.termHud:not(.hudFocus) {
+    & .miniwrap{width:70px;height:70px}
+    &.lefty .tl{left:auto;right:calc(var(--sr) + 8px)}
+    &.lefty .pframe{position:fixed;top:calc(var(--st) + 8px);left:calc(var(--sl) + 8px);width:236px}
+    &:not(.driving,.gullRock,.building) #hud #btns:not(.notchChoice) #useMore{
+      max-height:max(42px,calc(100dvh / var(--uiz,1) - var(--prompt-row) - 169px - var(--st) - var(--sb)));
+    }
   }
 }
 

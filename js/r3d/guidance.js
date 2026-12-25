@@ -105,11 +105,13 @@ export function createGuidance(scene, glowTex, gy, TS, liveUpload) {
     const GAP = 1.05, SPAN = MOTES*GAP, flow = t*.85;
     moteTint.set(quest ? 0xff9fe0 : 0x9fefe6);
     let seg = 1, base = 0, segLen = Math.hypot(pts[1][0]-pts[0][0], pts[1][1]-pts[0][1]), total = 0;
-    for (let i=1;i<pts.length;i++) total += Math.hypot(pts[i][0]-pts[i-1][0], pts[i][1]-pts[i-1][1]);
-    const order = [];
-    for (let i=0;i<MOTES;i++) order.push([(i*GAP+flow)%SPAN, i]);
-    order.sort((p,q)=>p[0]-q[0]);
-    for (const [u,i] of order) {
+    // Nothing beyond the last visible mote can affect the fade. Walk the
+    // wrapped sequence from its first visible index without sorting each frame.
+    for (let i=1;i<pts.length && total<SPAN+1.5;i++) total += Math.hypot(pts[i][0]-pts[i-1][0], pts[i][1]-pts[i-1][1]);
+    const offset = flow%SPAN;
+    const step=Math.floor(offset/GAP), phase=offset-step*GAP, first=MOTES-step;
+    for (let j=0;j<MOTES;j++) {
+      const i=(first+j)%MOTES, u=phase+j*GAP;
       const along = 1.1+u, k = i*3;
       let fade = Math.min(1,u/1.2)*Math.pow(1-u/SPAN,1.3); /* brightest at your feet, thinning out ahead */
       if (along >= total-.4) fade = 0;
@@ -163,7 +165,9 @@ export function createGuidance(scene, glowTex, gy, TS, liveUpload) {
     const {mark,pts} = route;
     const distance = Math.hypot(mark.x-player.x/TS,mark.y-player.y/TS);
     const f=player.stats?.lostForest;
-    const story=f?.campaign&&!f.done;
+    // Admission finishes the forest prologue, not the campaign. Use its
+    // subtle path for lessons too, keeping vehicle guidance for manual pins.
+    const story=f?.campaign&&(!f.done||f.college);
     beam.visible=core.visible=!story;
     const tint = mark.quest ? 0xff6ad5 : 0x28ffe3;
     beamMat.color.set(tint);
@@ -183,7 +187,7 @@ export function createGuidance(scene, glowTex, gy, TS, liveUpload) {
       lastPath = lastTerrain = null;
       return;
     }
-    if (story && !player.car) { lastPath = lastTerrain = null; drawMotes(t, pts, mark.quest); return; }
+    if (story && (!player.car || mark.quest)) { lastPath = lastTerrain = null; drawMotes(t, pts, mark.quest); return; }
     const travel = player.car ? DRIVE : WALK;
     if (lastPath!==pts || lastLength!==pts.length || mode!==travel || lastTerrain!==terrain) {
       mode = travel;
