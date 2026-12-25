@@ -1,11 +1,48 @@
 // The armour is part of the hide. Each articulated section shares a single
 // indexed, vertex-painted surface. Only the cold glass has its own light.
+import {patchFade} from './character.js';
 import * as T from 'three';
 import {sculpt,surface} from './predators.js';
 
 const hide=0x574e57, slate=0x788a9b, edge=0x9eacb2, shadow=0x252332,
       horn=0xcab195, ivory=0xf2d6af, mouth=0x531d2c;
 let cast;
+// Bake the contact shade and crystal spill into the moving sections once.
+// The mask travels with the joints, without point lights or another draw pass.
+function shade(section,part){
+  const g=section.finish();
+  const {position:p,normal:n,color:c}=g.attributes;
+  const spill=new Uint8Array(p.count);
+  for(let i=0;i<p.count;i++){
+    const x=Math.abs(p.getX(i)),y=p.getY(i),z=p.getZ(i),up=n.getY(i);
+    const facing=Math.sign(p.getX(i))*n.getX(i);
+    const bone=c.getX(i)>c.getZ(i)*1.25;
+    const ao=.68+.52*Math.max(0,up)+.32*Math.max(0,facing);
+    const k=ao*(bone?1.85:1.48);
+    c.setXYZ(i,c.getX(i)*k,c.getY(i)*k,c.getZ(i)*k);
+    let glow=0;
+    if(part==='trunk')glow=(y-.16)*1.65*(1-.75*x);
+    if(part==='neck')glow=(y+.1)*(.62-z);
+    if(part==='head')glow=.65-3.5*Math.hypot(x-.405,y-.137,z-.31);
+    if(part==='tail')glow=-z-.8;
+    if(part==='thigh')glow=(y-.08)*.82;
+    spill[i]=255*T.MathUtils.clamp(glow*(.68+.32*up),0,1);
+  }
+  g.setAttribute('spill',new T.BufferAttribute(spill,1,true));
+  return g;
+}
+
+function shadeArmor(shader){
+  patchFade(shader);
+  shader.vertexShader='attribute float spill; varying float vSpill;\n'+shader.vertexShader.replace(
+    '#include <begin_vertex>','#include <begin_vertex>\n vSpill=spill;');
+  shader.fragmentShader='varying float vSpill;\n'+shader.fragmentShader.replace(
+    '#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+    float rim=1.0-clamp(dot(normal,normalize(vViewPosition)),0.0,1.0);
+    totalEmissiveRadiance+=vec3(.014,.031,.052)*rim*rim
+      +vec3(.016,.184,.252)*vSpill*vSpill;`);
+}
+
 // Bake the cut planes once. No transparency sorting or per-frame shader work.
 function glass(s){
   const indexed=s.finish(),g=indexed.toNonIndexed();
@@ -97,7 +134,7 @@ function build(){
     tail.sweep(slate,[[0,y,z+.11,r*.58],[0,y,z,r],[0,y+.018,z-.15,r*.91],[0,y+.065,z-.25,0]],8);
   }
   for(const s of [-1,0,1])barb.sweep(0x68dcea,[[0,-.14,-1.04,0],[s*.08,-.11,-1.33,.133],[s*.28,.12,-1.79+.22*Math.abs(s),0]],5);
-  return {trunk:trunk.finish(),neck:neck.finish(),head:head.finish(),jaw:jaw.finish(),tail:tail.finish(),
+  return {trunk:shade(trunk,'trunk'),neck:shade(neck,'neck'),head:shade(head,'head'),jaw:shade(jaw,'jaw'),tail:shade(tail,'tail'),
     eyes:lights.finish(),veins:veins.finish(),crest:glass(crest),barb:barb.finish(),limbs:[limb(1),limb(-1)]};
 }
 
@@ -117,12 +154,13 @@ function limb(dir){
       [s*.146,-.603,z+.139,.106,.112],[s*.164,-.637,z+.21,0]],7);
     paw.sweep(horn,[[s*.14,-.592,z+.146,.068],[s*.155,-.594,z+.216,.068],[s*.184,-.693,z+.347,0]],6);
   }
-  return [thigh.finish(),paw.finish()];
+  return [shade(thigh,'thigh'),shade(paw,'paw')];
 }
 
 export function glassbackRig(){
   const g=cast??=build();
-  const armor=new T.MeshStandardMaterial({vertexColors:true,map:surface(false),roughness:.68,metalness:.18});
+  const armor=new T.MeshStandardMaterial({vertexColors:true,map:surface(false),roughness:.54,metalness:.12});
+  armor.onBeforeCompile=shadeArmor;
   const light=new T.MeshBasicMaterial({vertexColors:true});
   light.userData.ember=true;
   const part=(parent,geometry,x=0,y=0,z=0,mat=armor)=>{
