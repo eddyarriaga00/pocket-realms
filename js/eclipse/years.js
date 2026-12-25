@@ -82,8 +82,9 @@ export function familyLine(f){
       (f.family==='time'?'The form is still in the drawer. Your coat hangs beside Leo’s. ':f.family==='elias'?'Three names inside your new coat. ':'Daniel still has ink on his thumb most mornings. ')+
       'Amelia slides a ward diagram across the desk. “Show me where the spell ends.”'];
   }
+  if(f.step===15&&f.line===0&&!f.seen.shadowMark)return ['model','Amelia','She knots the ribbons to the post. “Watch my hands. The red ribbon moves in the wind. The blue knot stays put.”'];
   if(f.step===15&&f.line===0)return ['model','Amelia',f.seen.shadowMark==='chalk'?
     '“Remember the chalk at the well? Your shadow stopped right here.” She ties a blue knot between two red ribbons.':
-    '“You pulled Leo back just in time at the well. Let’s see if we can stop the blade that close.” She ties two ribbons to the post.'];
+    '“Remember how Leo stopped when you called out at the well? Let’s see if we can stop the blade that close.” She ties two ribbons to the post.'];
   if(f.step===18&&f.line===1)return ['model','The logging bridge','You recognize the crossing where Daniel fell. “Five hundred residents. One in five awakens. How many mages can you put on the wall?”'];
 }

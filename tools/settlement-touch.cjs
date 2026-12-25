@@ -206,7 +206,7 @@ const assert=require('node:assert/strict');
   if(continuous||process.argv.includes('--exam')){
     const review=process.argv.includes('--review');
     await p.evaluate(()=>Object.assign(__game.P.stats.lostForest,{
-      step:17,age:18,seasons:true,family:'time',awakened:true,
+      step:17,age:18,seasons:true,family:'time',awakened:true,dawn:{intro:1,road:1,lessons:{knot:1}},
       seen:{cuffs:'blue',fee:true,place:true,homework:'seven',safeRoad:true,shelter:'raise'},defeated:true
     }));
     const play=async(x,z,label,pages,last=0)=>{
@@ -247,7 +247,9 @@ const assert=require('node:assert/strict');
     await p.tap('#precisionCut button');await p.tap('#precisionCut button');
     await play(416.5,208.6,'Count',2);
     await spot(418.2,196.5);await p.tap('#bAtk');await wait(1100);
-    await tap('Seal');await next();await next();
+    await tap('Seal');await next();
+    assert.match(await p.innerText('#forestScene p'),/Amelia.*blue knot/);
+    await next();
     await play(414.5,196.5,'Talk',3,2);
     await play(415.4,205.5,'Promise',2);
     if(review)await play(418.2,196.5,'Defend',1,1);
@@ -265,7 +267,7 @@ const assert=require('node:assert/strict');
   }
   if(process.argv.includes('--seasons')){
     await p.evaluate(()=>Object.assign(__game.P.stats.lostForest,{
-      step:14,age:15,seasons:true,family:'time',cuts:0,awakened:true,
+      step:14,age:15,seasons:true,family:'time',cuts:0,awakened:true,dawn:{intro:1,road:1,lessons:{pear:1}},
       seen:{cuffs:'green',place:true,safeRoad:true,shelter:'raise'},defeated:true
     }));
     const at={post:[418.2,196.5],home:[414.5,196.5],well:[415,205.5],lane:[416.6,199.7],clinic:[418.5,202.5]};
@@ -285,8 +287,20 @@ const assert=require('node:assert/strict');
         }
       }
       for(let i=1;i<pages;i++)await next();
+      if(label==='Study'&&where==='post')assert.match(await p.innerText('#forestScene p'),/pear skin/);
+      if(label==='Help'){
+        assert.match(await p.innerText('#forestScene p'),/wage book/);
+        assert.match(await p.innerText('#forestScene footer button'),/go home for your wages/i);
+      }
+      if(label==='Collect')assert.match(await p.innerText('#forestScene p'),/exam coins/);
       if(bedside&&process.argv.includes('--reload-bedside')){
         const text=await p.innerText('#forestScene p');
+        // Simulate an older slot on the first restore, a current one on the second.
+        await p.evaluate(first=>{
+          const dawn=__game.P.stats.lostForest.dawn;
+          if(first)delete dawn.intro;
+          else dawn.intro=1;
+        },label==='Check');
         await p.reload({waitUntil:'domcontentloaded'});
         await p.tap('#start.ready #tapGo');
         await p.waitForSelector('#forestScene[open]');
@@ -325,7 +339,9 @@ const assert=require('node:assert/strict');
     await play('home','Sit',2);
     await play('well','Fill',2);
     await play('clinic','Help',2);
-    await play('home','Collect',2);
+    await play('home','Collect',3);
+    await p.waitForSelector('#forestScene',{state:'detached',timeout:3000});
+    assert.ok(await p.evaluate(()=>__game.P.stats.lostForest.seen.fee));
     const f=await p.evaluate(()=>__game.P.stats.lostForest);
     assert.deepEqual([f.age,f.step,f.seen.correction,f.seen.vigil,f.dawn.lessons.shaving],[18,17,'seven',true,1]);
     assert.deepEqual(errors,[]);

@@ -81,11 +81,14 @@ export function seasonLine(f){
     'Outside, a branch creaks under tension. “Come and see,” Daniel calls. “I’ve rigged something for you.”'];
   if(f.step===15&&f.line===1)return ['binding','Amelia',
     (m.homework==='six'?'“Six gaps. Seven posts. Count the one under your feet.” ':'“Seven. You remembered both ends.” ')+
-    'She ties a ribbon over the join you repaired. “Red comes off. Blue stays.”'];
+    (f.dawn?.lessons?.pear===1?'“Remember that curl of pear skin? Do it again. Red comes off. Blue stays.”':
+     f.dawn?.lessons?.pear>1?'“Like the pear. Ease the edge back before it bites. Red comes off. Blue stays.”':
+     'She taps the join you repaired. “Red comes off. Blue stays.”')];
   if(f.step===16)return [
     ['study','The autumn register',m.correction?'Your corrected diagram is pinned beside the first one. Leo has drawn a face on post one.':'Amelia holds the ribbon across your diagram. The last post lands exactly on the mark.'],
     ['letter','First in the district','Mathematics '+(m.homework==='six'?97:100)+'. History 98. Practical wards 99. A dark patch spreads through the envelope. Snow is melting on your sleeve.'],
     ['ticket','Lily','“Aetheris invited you to the spring exam. I was going to make a cake.” She twists her apron. “Could you come home first? It’s Leo.”']
   ][f.line];
-  if(f.step===17&&f.line===0)return ['kitchen','The thaw',m.fever==='watch'?'Leo waits up for you on your last shift. “Your turn to sleep. I’ll sit here.”':'Lily has taken your morning chores. You come home after the last shift to find your boots already drying by the stove.'];
+  if(f.step===17&&f.line===0)return ['kitchen','The thaw',m.fever==='watch'?'Leo waits up for you on your last shift. “Your turn to sleep. I’ll sit here.”':'Lily has taken your morning chores. She brings dry socks to the infirmary just as your last shift ends.'];
+  if(f.step===17&&f.line===1)return ['boots','Your eighteenth birthday','Elena closes the wage book. “Enough for the exam, down to the last copper. Daniel’s keeping it safe at the washhouse. Go on. You’re off duty.”'];
 }

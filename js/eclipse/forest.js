@@ -584,6 +584,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
         state.publicExam&&state.step===20?'Go home':
         state.seasons&&state.step===14?'Meet Daniel':
         state.seasons&&state.step===16?'Check on Leo':
+        state.edition===1&&state.step===17&&!state.seen?.fee?'Go home for your wages':
         state.dawn&&state.age===12&&state.step===5?'Go to the post':
         state.dawn&&state.age===12&&state.step===8?'Guide Daniel':
         state.dawn&&state.age===12&&state.step===9?'Enter the settlement':

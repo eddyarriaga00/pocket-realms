@@ -47,6 +47,12 @@ for(const choice of [0,1])for(const answer of ['count','inside','roster'])for(co
   f.step=20;
   assert.match(memories(copy(f)),/knocking back/);
   assert.match(examLine({...f,line:0})[2],/knocking back/);
+  for(const knot of [undefined,1,2]){
+    const reply=examLine({...f,line:1,dawn:{lessons:{...f.dawn.lessons,knot}}})[2];
+    assert.match(reply,choice?/sleeve moved/:/One cut/);
+    if(knot)assert.match(reply,knot===1?/blue knot/:/tying the ribbon again/);
+    else assert.doesNotMatch(reply,/Amelia/);
+  }
   assert.ok(passage(f).lines[0][2].includes(f.seen.watch));
   play('debate',debate);play('promiseHome');
   if(needsReview(f))play('review');

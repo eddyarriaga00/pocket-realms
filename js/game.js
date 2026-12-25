@@ -11215,7 +11215,9 @@ function beginJourney() {
       if(P.stats.lostForest.fallen)wakeAtShelter();
       const saved=P.stats.lostForest;
       if(laterStart){equip('blade',true);renderUsePrompt();save(true);}
-      if(saved.dawn&&!saved.dawn.intro){
+      // Older slots may lack the intro flag. A saved scene or any progress
+      // beyond waking takes precedence over replaying the opening chronicle.
+      if(saved.dawn&&!saved.dawn.intro&&saved.step===0&&saved.line==null&&!saved.seen?.waking){
         qtCache=forestGoal();qtT=0;renderQuest();readChronicle();return;
       }
       if(saved.step===1&&saved.line==null&&['open','latched'].includes(saved.household?.escape)){

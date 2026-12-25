@@ -5,6 +5,10 @@ import {passage,memories} from '../js/eclipse/passage.js';
 import {settle} from '../js/eclipse/settlement.js';
 import {familyLine,replies,familyMemory} from '../js/eclipse/years.js';
 
+for(const shadowMark of ['chalk','leo',undefined]){
+  const line=familyLine({step:15,line:0,seen:{place:true,shadowMark}})[2];
+  assert.match(line,shadowMark==='chalk'?/chalk/:shadowMark==='leo'?/called out/:/Watch my hands/);
+}
 const reload=f=>JSON.parse(JSON.stringify(f));
 const start={edition:1,step:13,age:12,seen:{safeRoad:true},dawn:{}};
 assert.equal(passage({...start,seen:{}}),null);

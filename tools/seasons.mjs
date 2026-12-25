@@ -32,6 +32,11 @@ for(const choice of [0,1]){
   assert.equal(f.age,16);
   assert.ok(!schoolWinter(f));
   play('homework');
+  for(const pear of [undefined,1,2]){
+    const line=seasonLine({...f,step:15,line:1,dawn:{lessons:{pear}}})[2];
+    assert.match(line,pear===1?/pear skin/:pear===2?/Ease the edge/:/join you repaired/);
+    assert.match(line,/Red comes off. Blue stays/);
+  }
   assert.equal(passage(f),null);
   f.step=15;f.cuts=1;
   assert.equal(passage(f),null);
@@ -63,7 +68,10 @@ for(const choice of [0,1]){
   f.step=17;
   assert.match(memories(f),/worked the night shift/);
   assert.ok(!schoolWinter(f));
+  assert.match(seasonLine({...f,line:1})[2],/washhouse/);
+  assert.doesNotMatch(memories(f),/exam money/);
   play('fee');
+  assert.match(memories(f),/exam money/);
   assert.equal(passage(f),null);
 }
 console.log('Both school routes, restores, household recovery, snow and legacy saves passed');

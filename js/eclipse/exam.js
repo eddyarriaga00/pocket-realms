@@ -143,7 +143,11 @@ export function examLine(f){
   if(f.step===18&&f.line===3)return ['model','Examiner Sen','“Take the counters to the lane. Assign the wall guard in front of the families. Then light the well for the last cart.”'];
   if(f.step===20)return [
     ['binding','The last thread','Two lanterns clear the line. You cut the loose end. The ward draws tight behind the cart. The child holds up a sleeve. “I only tapped once each time. Something kept knocking back.”'],
-    ['exam','Examiner Sen',f.dawn.lessons?.snag===1?'“One cut. You checked the sleeve before you looked at me.” Sen folds the marks away. “Come back at dawn.”':'“You stopped when the sleeve moved. I saw that.” Sen folds the marks away. “Come back at dawn.”']
+    ['exam','Examiner Sen',(f.dawn.lessons?.snag===1?
+      '“One cut. You checked the sleeve before you looked at me.” ':'“You stopped when the sleeve moved. I saw that.” ')+
+      (f.dawn.lessons?.knot===1?'Across the yard, Amelia holds up a blue knot. ':
+       f.dawn.lessons?.knot>1?'You remember Amelia tying the ribbon again. “Once more.” ':'')+
+      'Sen folds the marks away. “Come back at dawn.”']
   ][f.line];
   if(f.step===21&&f.line===0&&f.dawn?.visits?.tea)return ['letter','Lily’s note',letters[f.dawn.visits.tea.choice]+' '+(m.lastMeal==='draw'?'Six bowls on the back.':'Six names on the back.')];
   if(f.step===21&&f.line===2&&signal(f))return ['door','You',rememberedSignal(f)];
