@@ -53,7 +53,7 @@ function supperNote(root,choice,hero){
         c.fillRect(-9,23,18,4);c.restore();
       }
     }else{
-      if(choice){
+      if(choice==='name'){
         c.font='italic 61px Georgia';c.fillStyle='#303d5a';c.fillText(hero||'You',256,569,386);
       }
       c.fillRect(105,choice?583:566,302,3);
@@ -164,7 +164,7 @@ export function collegeActions(scene){
     const t=calm?4:sc.elapsed;
     switch(sc.performance){
       case 'goodbye':{
-        goodbye??=supperNote(root,player.stats.lostForest.seen.lastMeal||'name',player.name);
+        goodbye??=supperNote(root,player.stats.lostForest.seen.lastMeal,player.name);
         const h=Math.tan(camera.fov*pi/360),rise=smooth(t,0,1.2);
         goodbye.visible=true;
         goodbye.position.set(-.06*(1-rise),h*(.38-.38*(1-rise)),-1).applyMatrix4(camera.matrixWorld);

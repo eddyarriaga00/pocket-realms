@@ -63,11 +63,37 @@ const walk=stop('walk',416.6,199.7,'Pack','Half a desk',
     ['boots','Amelia','“I’ll walk with you. When we get to the post, keep going straight. If you turn for home, I will too.”']
   ],null,'Walk to the gate');
 
-// Recover the public route only from checkpoints exclusive to that exam.
-// Older practicals also have a cart, a grade and a seal, but no public count.
+// Dialogue IDs are stable across script revisions. A named page belongs to
+// its own scene, never to the chapter dialogue that shares its step number.
+const pages={
+  18:['board','revise'],
+  19:['cart','watch','snag','escort'],
+  20:['debate','promiseHome','review','award','lastMeal','walk']
+};
+function restorePage(f,m){
+  const order=pages[f.step],id=f.dialogueStop;
+  const index=order?.indexOf(id)??-1;
+  if(index<0)return;
+  // Cart was shared with the original, shorter practical.
+  if(id!=='cart')f.publicExam=true;
+  if(order.some((key,i)=>i>=index&&m[key])||(id==='revise'&&m.board==='two')||
+     (f.step===19&&f.sealed)){
+    delete f.line;delete f.interlude;delete f.dialogueStop;
+    return;
+  }
+  f.interlude=true;
+  const page=Number(f.line);
+  f.line=Number.isInteger(page)&&page>=0?page:0;
+  // These are completed actions. Don't infer a tool, choice or trust reward.
+  if(id==='escort')m.snag=true;
+  if(id==='lastMeal'||id==='walk')m.award=true;
+}
+
 export function restoreExam(f){
   if(f.step<18||f.step>21)return;
   const m=f.seen||{};
+  if(typeof f.score==='string'&&/^\d{1,3}$/.test(f.score)&&Number(f.score)<=100)f.score=Number(f.score);
+  restorePage(f,m);
   const answered=['roster','inside','count'].includes(f.answer);
   if(f.step===18&&!f.interlude&&f.line!=null){
     if(answered&&f.line===1)f.line=2;
@@ -77,6 +103,7 @@ export function restoreExam(f){
      m.review||m.award||m.lastMeal||m.walk||f.hall||
      (f.step===18&&f.seasons&&answered))f.publicExam=true;
   if(!f.publicExam)return;
+  f.seen=m;
   f.age=Math.max(f.age||0,18);
   // The last cut is only offered after Count. Never replay a rescue or
   // grant trust for a second time if an older slot lost that marker.
@@ -88,6 +115,7 @@ export function restoreExam(f){
 export function resultsStage(f){
   const m=f.seen||{};
   if(m.walk)return 'gate';
+  if(f.step===20&&f.interlude&&pages[20].includes(f.dialogueStop))return f.dialogueStop;
   if(m.lastMeal)return 'walk';
   if(m.award)return 'lastMeal';
   if(m.review)return 'award';
@@ -97,16 +125,23 @@ export function resultsStage(f){
 // A rescued child or a chosen tool is also evidence the cart was checked.
 export function cartOutside(f){
   const m=f.seen;
-  return !!(f.publicExam&&f.step===19&&!m?.escort&&(m?.cart||m?.watch||m?.snag));
+  return !!(f.publicExam&&f.step===19&&!m?.escort&&(m?.cart||m?.watch||m?.snag||
+    f.interlude&&(f.dialogueStop==='watch'||f.dialogueStop==='snag')));
+}
+export function countingAgain(f){
+  return !f.seen?.revise&&(f.seen?.board==='five'||f.interlude&&f.dialogueStop==='revise');
+}
+export function atThorns(f){
+  return !f.seen?.snag&&!!(f.seen?.watch||f.interlude&&f.dialogueStop==='snag');
 }
 export function examStop(f){
   if(!f.publicExam)return;
   const m=f.seen||{};
-  if(f.step===18)return m.revise?null:!m.board?board:m.board==='five'?revise:null;
+  if(f.step===18)return countingAgain(f)?revise:m.board||m.revise?null:board;
   if(cartOutside(f)){
     if(m.snag&&m.watch!=='lamp'&&m.watch!=='rope')return returnTrip;
     const practice=f.dawn?.visits;
-    if(!m.watch)return {...watch,choices:practice?.boots||practice?.stair?[
+    if(!m.snag&&!atThorns(f))return {...watch,choices:practice?.boots||practice?.stair?[
       ['rope',practice.stair?'Brace the branch with rope':'Take the driver’s rope'],
       ['lamp',practice.boots?'Read the tracks by lamplight':'Carry the signal lamp']
     ]:watch.choices,lines:[
@@ -145,7 +180,7 @@ export function examStop(f){
     }[m.debate]||'“It’s a long road to the college. Walk with me a little way.”'],answer.lines[1]]};
     if(stage==='review')return review;
     if(stage==='award')return {...result,lines:[['letter','Examiner Sen',
-      'School '+schoolGrade(f)+'/100. '+examResult(f)+(m.review==='pairs'?'“One to help. One to call back. We’ll use your proposal.”':m.review==='names'?'“Your roll call would have caught the missing name. Well defended.”':m.revise?'“You corrected your count in front of everyone. That matters.”':'“Two on the wall. Three on the road. Everyone accounted for.”')],result.lines[1]]};
+      'School '+schoolGrade(f)+'/100. '+examResult(f)+(m.review==='pairs'?'“One to help. One to call back. We’ll use your proposal.”':m.review==='names'?'“Your roll call would have caught the missing name. Well defended.”':m.revise?'“You corrected your count in front of everyone. That matters.”':m.board==='two'?'“Two on the wall. Three on the road. Everyone accounted for.”':'“Every name on the road is in this book. We checked twice.”')],result.lines[1]]};
     if(stage==='lastMeal'){
       const visits=f.dawn?.visits||{};
       const lines=meal.lines.slice();
@@ -169,9 +204,10 @@ export function examStop(f){
 }
 
 // Old slots can have the scholarship without a numerical score.
-export const examResult=f=>Number.isFinite(f.score)?'Entrance exam '+f.score+'/100. ':'';
+const hasScore=f=>Number.isInteger(f.score)&&f.score>=0&&f.score<=100;
+export const examResult=f=>hasScore(f)?'Entrance exam '+f.score+'/100. ':'';
 export const schoolGrade=f=>(f.seen?.homework==='six'?98:99)+(f.dawn?.visits?.class?.errors===0?1:0);
-export const needsReview=f=>Number.isFinite(f.score)&&schoolGrade(f)+f.score<197;
+export const needsReview=f=>hasScore(f)&&schoolGrade(f)+f.score<197;
 export function entranceGrade(f){
   const m=f.seen||{};
   const control=f.dawn?.lessons?.snag===1?2:1;

@@ -1,4 +1,4 @@
-import {cartOutside} from './exam.js';
+import {cartOutside,atThorns,resultsStage} from './exam.js';
 // Objectives advance before the dialogue opens. Keep the cast of the place
 // the player actually reached until the conversation ends.
 export function sceneVisit(f) {
@@ -29,16 +29,17 @@ export function chapterShot(f, image, title, index, x, z, cast) {
   if(f.seasons&&f.step===14&&f.interlude&&!f.seen.shaving&&x>417)
     return frame(417.38,195.74,index?-.44:-.22,index?3.45:4.3,.49,1.42);
   if(f.interlude&&cartOutside(f)){
-    if(!f.seen.watch&&!f.seen.snag)return index?
+    if(!atThorns(f)&&!f.seen.snag)return index?
       {...frame(417.06,208.48,-.54,3.48,.2,1.15),speaker:'Sen'}:
       frame(416,208.57,-.8,3.65,.32,1.16);
     if(f.seen.snag)return index?frame(415.88,208.56,-.7,3.24,.24,1.22):frame(x,z,.54,4.25,.42,.96);
   }
-  if(f.publicExam&&f.step===19&&f.interlude&&f.seen.watch&&!f.seen.snag)
+  if(f.publicExam&&f.step===19&&f.interlude&&atThorns(f))
     return frame(416.94,214.67,index?-.84:-.34,index?2.8:4.1,.37,.89);
-  if(f.publicExam&&f.step===20&&f.interlude&&z<194&&f.seen.promiseHome&&!f.seen.award)
+  const result=f.publicExam&&f.step===20&&resultsStage(f);
+  if(result==='award'&&f.interlude&&z<194)
     return frame(416.26,193.1,.08,4.15,.24,1.06);
-  if(f.publicExam&&f.step===20&&f.seen.award&&!f.seen.lastMeal){
+  if(result==='lastMeal'){
     // Keep the same side of the table in every shot. The first and last
     // lines hold all six places, with a gentle push toward each speaker.
     const guest=cast?.find(([actor])=>actor.name===title);
@@ -48,7 +49,7 @@ export function chapterShot(f, image, title, index, x, z, cast) {
     shot.speaker=title;
     return shot;
   }
-  if(f.publicExam&&f.step===20&&f.interlude&&f.seen.lastMeal&&!f.seen.walk){
+  if(result==='walk'&&f.interlude){
     const shot=frame((x+416)/2,(z+199)/2,.78-index*.22,3.5-index*.22,.26,1);
     shot.speaker='Amelia';
     return shot;

@@ -150,3 +150,34 @@ assert.doesNotMatch(examLine({...sealed,step:20,line:1})[2],/sleeve moved|One cu
 assert.doesNotMatch(landmarkNote('font',{step:20,seen:{}})[1],/must answer/);
 assert.doesNotMatch(landmarkNote('infirmary',{step:18,rescue:true})[1],/bridge survived|bridge was lost/);
 assert.match(landmarkNote('college',{step:20,seen:{walk:true,award:true}})[1],/porter/);
+
+// A missing interlude bit must not reinterpret a saved page as the main
+// dialogue. Completing it must also take precedence over stale page data.
+for(const [step,ids] of [
+  [18,['board','revise']],
+  [19,['cart','watch','snag','escort']],
+  [20,['debate','promiseHome','review','award','lastMeal','walk']]
+])for(const id of ids){
+  const f={campaign:true,edition:1,step,dialogueStop:id,line:'0',dawn:{},age:17,seen:{},publicExam:true};
+  restoreExam(f);
+  assert.deepEqual([passage(f)?.id,f.age,f.line,f.interlude],[id,18,0,true]);
+  assert.deepEqual(f.seen,id==='escort'?{snag:true}:['lastMeal','walk'].includes(id)?{award:true}:{});
+  const once=copy(f);
+  restoreExam(f);
+  assert.deepEqual(f,once);
+  f.seen[id]=true;
+  restoreExam(f);
+  assert.deepEqual([f.dialogueStop,f.line,f.interlude,f.score,f.trust],Array(5).fill(undefined));
+}
+for(const score of ['96',96,'',null,-3,'133',133]){
+  const f={step:20,edition:1,score,seen:{promiseHome:'letters'}};
+  restoreExam(f);
+  const valid=Number(score)===96;
+  assert.equal(passage(f).id,valid?'review':'award');
+  if(valid)assert.equal(f.score,96);
+  else assert.doesNotMatch(passage(f).lines[0][2],/Entrance exam/);
+}
+const cartPage={step:19,age:18,edition:1,dialogueStop:'cart',line:1,seen:{}};
+restoreExam(cartPage);
+assert.equal(cartPage.publicExam,undefined);
+assert.equal(passage(cartPage).id,'cart');

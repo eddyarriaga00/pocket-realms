@@ -38,6 +38,9 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       const move=(x,y)=>p.evaluate(([x,y])=>{Object.assign(__game.P,{x:x*16,y:y*16,swim:false})},[x,y]);
       await p.goto((process.env.BASE||'http://127.0.0.1:8203')+'/play.html');
       await start();
+      const actor={spring:'Amelia',correction:'Leo',remedy:'Elena',shift:'Amelia'}[id];
+      if(actor)await p.waitForFunction(name=>[...__r3.chars].some(([a,c])=>
+        a.name===name&&c.ch.root.visible&&Math.hypot(c.px-__game.P.x,c.py-__game.P.y)<2*16),actor);
       try{
         if(id==='spring'){
           await next('Seven posts');await quest('Study with Amelia');

@@ -7,7 +7,7 @@ import {actions,fieldwork} from './fieldwork.js';
 import {onRoad} from './hunt.js';
 import {muster,brassSun} from './practicals.js';
 import {hallHint} from './first-class.js';
-import {examLine,examResult} from './exam.js';
+import {examLine,examResult,resultsStage} from './exam.js';
 import {seasonLine} from './seasons.js';
 import {familyLine,replies} from './years.js';
 import {roadLine} from './settlement.js';
@@ -36,7 +36,7 @@ export const borough=[
 // Shared footprints for the seasonal schoolyard and the exam road.
 export const schoolBench={x:417.65,z:195.65,w:.805,d:.325};
 export const onBenchDuty=f=>!!(f?.seasons&&inWard(f)&&!f.away&&!lastSupper(f));
-export const lastSupper=f=>!!(f?.publicExam&&inWard(f)&&f.step===20&&f.interlude&&f.seen?.award&&!f.seen.lastMeal);
+export const lastSupper=f=>!!(f?.publicExam&&inWard(f)&&f.step===20&&f.interlude&&resultsStage(f)==='lastMeal');
 export const gatePiers=[412.9,420.1];
 export function wardClutter(o){
   if(o.type!=='rock'&&o.type!=='tree'&&o.type!=='bush')return false;

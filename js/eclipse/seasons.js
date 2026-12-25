@@ -87,17 +87,21 @@ export function restoreSchool(f){
     else if(f.seasons)f.age=Math.max(f.age||0,15);
   }else f.age=Math.max(f.age||0,afterBirthday[f.step]);
 }
-export function seasonStop(f){
+// The cast uses the same checkpoint as the dialogue, including when an
+// earlier answer is missing. Return the shared definition without copying lines.
+export function schoolBeat(f,step=f.step){
   if(!f.seasons||!f.dawn)return;
-  const m=f.seen||{};
-  const list=terms[f.step];
-  if(!list?.length||(f.step===15&&(f.cuts||0)<2))return;
-  const final=shared[f.step],page=f.interlude&&f.dialogueStop;
-  if(final&&(m[final]||page===final))return;
-  const pending=page&&list.find(s=>s.id===page);
-  const route=f.step===15&&m.span!=='32'&&!m.correction?direct:list;
-  const s=pending||nextMilestone(route,m);
+  const list=terms[step];
+  if(!list?.length||(step===15&&(f.cuts||0)<2))return;
+  const m=f.seen,final=shared[step],page=f.interlude&&step===f.step&&f.dialogueStop;
+  if(final&&(m?.[final]||page===final))return;
+  if(page)for(const s of list)if(s.id===page)return s;
+  return nextMilestone(step===15&&m?.span!=='32'&&!m?.correction?direct:list,m);
+}
+export function seasonStop(f){
+  const s=schoolBeat(f);
   if(!s)return;
+  const m=f.seen||{};
   const lines=s.lines.slice();
   if(s===brace&&m.bench==='ask')lines[0]=['knot','Lily','“Daniel sent the clamp. He said to tell you the wood should be doing the shaking.” She wraps your palm before handing it over.'];
   if(s===thaw&&f.dawn.lessons?.shaving>1)lines[0]=['river','Amelia','“I counted the shavings. You kept going till the join was flush.” She drapes a wool coat across your shoulders.'];

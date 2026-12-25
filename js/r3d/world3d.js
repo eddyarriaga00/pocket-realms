@@ -17,8 +17,8 @@ import {gullRock} from './gull-rock.js';
 import {headland,deerPath,crag} from '../eclipse/ridge.js';
 import {roadside as buildRoadside} from './roadside.js';
 import {FrameBudget,worldRatio} from './frame-budget.js';
-import {cartOutside,resultsStage} from '../eclipse/exam.js';
-import {schoolWinter} from '../eclipse/seasons.js';
+import {cartOutside,resultsStage,countingAgain,atThorns} from '../eclipse/exam.js';
+import {schoolWinter,schoolBeat} from '../eclipse/seasons.js';
 import {makeShelter,makeBench,makePineRoad,makeSupper,makeEchoTrail} from './shelter.js';
 import {waitingMare} from '../eclipse/settlement.js';
 import {makeLongRoad} from './long-road.js';
@@ -3273,7 +3273,7 @@ export async function createR3D(G) {
     if(f.publicExam||f.seasons&&f.step===18){
       const m=f.seen;
       if(visit===17)return examCast.arch;
-      if(visit===18&&!m.revise)return !m.board?examCast.board:m.board==='five'?visits[15]:visits[18];
+      if(visit===18&&!m.revise)return countingAgain(f)?visits[15]:!m.board?examCast.board:visits[18];
       if(visit===19&&cartOutside(f))return examCast.southGate;
       if(visit===20){
         switch(resultsStage(f)){
@@ -3287,13 +3287,15 @@ export async function createR3D(G) {
         }
       }
     }
-    if(f.seasons){
-      const m=f.seen;
-      if(visit===14&&!m.thaw)return !m.bench||m.brace&&!m.shaving?schoolCast.bench:
-        !m.brace?schoolCast.brace:schoolCast.thaw;
-      if(visit===15&&f.cuts>=2)return !m.span?schoolCast.span:
-        m.span==='32'&&!m.correction?visits[11]:m.marks?schoolCast.results:visits[15];
-      if(visit===16&&!m.vigil)return m.fever&&!m.remedy?visits[10]:schoolCast.fever;
+    if(f.seasons&&visit>=14&&visit<=16){
+      const phase=schoolBeat(f,visit)?.id;
+      if(visit===14){
+        if(phase)return phase==='shaving'?schoolCast.bench:schoolCast[phase];
+        return f.seen.homework?visits[15]:visits[14];
+      }
+      if(visit===15&&f.cuts>=2)return phase==='span'?schoolCast.span:
+        phase==='correction'?visits[11]:f.seen.marks?schoolCast.results:visits[15];
+      if(visit===16&&phase)return phase==='remedy'?visits[10]:schoolCast.fever;
     }
     return visits[visit];
   }
@@ -3612,7 +3614,9 @@ export async function createR3D(G) {
     }
     if(onPractical(f)&&f.publicExam){
       const m=f.seen, outside=cartOutside(f);
-      const x=(outside?415.6:415.65)*TS,y=(outside?208.5:199.75)*TS;
+      // When the driver takes the strain, stage him by the fallen limb.
+      const helping=atThorns(f)&&m.watch!=='lamp';
+      const x=(helping?415.65:outside?415.6:415.65)*TS,y=(helping?215.12:outside?208.5:199.75)*TS;
       person(driver,driver.look,x,y,null,dt,{height:driver.height,idleYaw:Math.atan2(P.x-x,P.y-y)});
       if(!m.snag||m.escort){
         const u=(m.escort?415.7:417.15)*TS,v=(m.escort?200.46:214.7)*TS;
@@ -3633,7 +3637,7 @@ export async function createR3D(G) {
     }
     const escorting=f.publicExam&&f.step===19&&f.seen.snag&&!f.seen.escort;
     const departing=f.publicExam&&f.step===20&&f.seen.walk;
-    const group=escorting?escortWalk:departing?sisterWalk:visit===f.step&&!(f.seasons&&f.step===16&&!f.seen.vigil)&&walkingWith[f.step];
+    const group=escorting?escortWalk:departing?sisterWalk:visit===f.step&&!(f.step===16&&schoolBeat(f))&&walkingWith[f.step];
     if(!group)return;
     for(const [i,actor] of group.entries()){
       // Keep the splinted leg supported and give the hero a clear approach
