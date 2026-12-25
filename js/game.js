@@ -4545,6 +4545,11 @@ function festGift() {
   if (!FEST) return; const today = new Date().toDateString(); if (P.stats.festDay === today) return;
   P.stats.festDay = today; P.stats.fest = (P.stats.fest || 0) + 1;
   P.inv.coin = (P.inv.coin || 0) + 15; P.inv.cooked = (P.inv.cooked || 0) + 2; P.inv.tonic = (P.inv.tonic || 0) + 1;
+  if(P.stats.lostForest?.campaign){
+    jlog('Frostfest · A gift from the shrine. I found 15 coins, two cooked meals and a red tonic in my bag.');
+    renderInv();
+    return; // The caller saves the grant. Never queue a festival banner over a story scene.
+  }
   setTimeout(() => { banner('FROSTFEST', 'A GIFT AT THE SHRINE', '+$15 · 2 cooked meals · a red tonic. Come back tomorrow for another.', 'level', 3600); sfx('quest'); chat('', 'Frostfest: the agency has strung lights round the plaza.', 'sys'); renderInv(); save(); }, 2400);
 }
 /* ---------- fishing: stand at the water with a rod, cast, wait for the bite, reel in time ---------- */
@@ -5427,6 +5432,8 @@ function requestWork(q, st) {
   return Math.max(0, Math.min(q.qty, value));
 }
 function requestHint(q) {
+  if(q.ch<=7&&P.stats.lostForest?.college&&nq().on[q.id]&&nqProg(q)<q.n)
+    return lessonTask(q).join(' · ');
   if (!q.ask) return q.goal;
   const st = nq().on[q.id];
   if (q.ch && st && !st.heard) return 'Report back to ' + contact(q.from);
@@ -6817,7 +6824,7 @@ function updateBots(dt) {
   for (const b of bots) {
     b.t += dt; b.atkT -= dt; b.sayT -= dt; b.chatT -= dt; b.iT = (b.iT || 0) - dt; b.hurtT = (b.hurtT || 0) - dt;
     if (b.hurtT <= 0) b.hp = Math.min(b.max, b.hp + dt * 8);
-    if (b.chatT <= 0 && !exploringEclipse()) { b.chatT = SET.chatter ? rand(18, 36) : rand(28, 60); if (!cityExchange(b)) { const f2 = FLOOR === 2, idle = f2 ? LINES.idle2 : LINES.idle; botSay(b, pick(clock.night ? (f2 ? LINES.dusk2 : LINES.dusk).concat(idle) : idle)); } }
+    if (b.chatT <= 0 && !exploringEclipse()) { b.chatT = SET.chatter ? rand(18, 36) : rand(28, 60); if (!firstTermLesson()&&!cityExchange(b)) { const f2 = FLOOR === 2, idle = f2 ? LINES.idle2 : LINES.idle; botSay(b, pick(clock.night ? (f2 ? LINES.dusk2 : LINES.dusk).concat(idle) : idle)); } }
     const reviving = revive && revive.bot === b;
     if(b.post&&!b.party&&!reviving&&(!boss||dist(boss,b)>520)&&duel?.bot!==b){
       if(dist(b,b.post.site.door)>5*T){
@@ -7186,17 +7193,70 @@ function trackRequest(id) {
   else toast(!next?'Back to main objectives.':markOf()?'Tracking request. Your GPS pin takes priority.':'Tracking request.');
   save();
 }
+// A resumed student may have no arrival flag. The next incomplete lesson
+// is the default route, never a saved pin that would replace a player's errand.
+function firstTermLesson(){
+  const f=P.stats.lostForest;
+  if(!f?.campaign||!f.done||!f.college||FLOOR!==1||run)return null;
+  const q=storyNow();
+  return q?.ch<=7?q:null;
+}
+const lessonOffers={
+  s1:['Meet Ilsa at the register','Open your field book before you hunt slimes.'],
+  s2:['Take the pin to Bram','Ask the smith who wore its twin.'],
+  s3:['Show Pell the page','The stationer can read the marks on the back.'],
+  s4:['Find Nettle','Ask the cook about the violet writing.'],
+  s5:['Ask Ilsa about the bell','Who went to the shrine?'],
+  s6:['Visit Bram','Ask why the marks stop at the practice post.'],
+  s7:['Find Nettle','Ask what she remembers about Corin.']
+};
+function lessonTask(q){
+  switch(q.id){
+    case 's1':return ['Record slime readings','Defeat slimes beyond the safe streets.'];
+    case 's2':return [fires.length?'Place a bedroll':homeBed()?'Place a campfire':'Set up camp','Craft a fire and bedroll. Place both from your backpack.'];
+    case 's3':return ['Gather slime gel','Hunt slimes for Pell’s ink. Keep four portions.'];
+    case 's4':return ['Find a hidden cache','Open one on this floor for Nettle’s wax.'];
+    case 's5':return ['Hunt rime wolves','Look beyond the green boundary from the second night on.'];
+    case 's6':return ['Forge an Iron Blade','Mine orange veins with a Stone Pick. Craft with 6 iron and 4 wood.'];
+    case 's7':return [P.stats.partied?'Win a duel':P.stats.duels>0?'Form a party':'Find a sparring partner',
+      P.stats.partied?'Tap a wanderer and choose Duel.':P.stats.duels>0?'Tap a wanderer and invite them to your party.':'Invite a wanderer to your party and win a duel, in either order.'];
+  }
+}
+function lessonJournal(q,giver){
+  const state=questState(q);
+  if(state==='offer'){
+    const [title,hint]=lessonOffers[q.id];
+    return '<p class="jq">'+hint+'</p><div class="jtask"><i>○</i><div><b>'+title+'</b></div>'+meetButton(q.from)+'</div>';
+  }
+  const p=nqProg(q),ok=state==='ready';
+  const pinned=P.stats.trackedQuest;
+  const track=pinned&&pinned!==q.id?'<button class="jbtn" data-jtrack="'+q.id+'">Follow this lesson</button>':'';
+  return '<div class="jtask'+(ok?' ok':'')+'"><i>'+(ok?'✓':'○')+'</i><div><b>'+
+    (ok?'Return to '+giver.name:requestHint(q))+'</b><div class="jbar"><u style="width:'+pct(p,q.n)+
+    '"></u></div></div><em>'+p+'/'+q.n+'</em></div>'+track+
+    '<details><summary>What '+giver.name+' said</summary><p class="jq">“'+jesc(q.offer)+'”</p></details>';
+}
+function lessonCard(q,gps){
+  const active=nq().on[q.id],p=active?nqProg(q):0;
+  const [title,hint]=!active?lessonOffers[q.id]:p>=q.n?
+    ['Return to '+cast.get(q.from).name,q.title+' · Report what you found.']:lessonTask(q);
+  const count=active&&q.n>1?' <em>'+p+'/'+q.n+'</em>':'';
+  return '<div class="obj"><b>'+title+count+'</b>'+gps+'</div><small id="storyHint">'+hint+'</small>';
+}
 function questTarget() {
   if(inForestChapter()&&!run)return forestGoal();
   if(exploringEclipse()&&!run){
     const id=P.stats.trackedQuest;
     if(!id||!nq().on[id]||!roadOrders.includes(questById.get(id)))return null;
   }
-  if(!exploringEclipse()&&P.stats.arriving&&FLOOR===1&&!nq().on.s1&&!nq().done.s1)return npcs.find(n=>n.id==='ilsa');
   if (run) return run.gates[run.i];
-  const id = P.stats.trackedQuest;
-  if (id && !nq().on[id]) delete P.stats.trackedQuest;
-  else if (id) {
+  const lesson=firstTermLesson();
+  if(!lesson&&!exploringEclipse()&&P.stats.arriving&&FLOOR===1&&!nq().on.s1&&!nq().done.s1)return npcs.find(n=>n.id==='ilsa');
+  if(P.stats.trackedQuest&&!nq().on[P.stats.trackedQuest])delete P.stats.trackedQuest;
+  const pin=questById.has(P.stats.trackedQuest)?P.stats.trackedQuest:null;
+  if(lesson&&!pin&&!nq().on[lesson.id])return npcs.find(n=>n.id===lesson.from);
+  const id=pin||lesson?.id;
+  if (id) {
     const x = questById.get(id);
     if (x) {
       const next = pendingContact(x);
@@ -7207,10 +7267,11 @@ function questTarget() {
       if (!n && x.t === 'boss') return world.objects.find(o => o.type === 'gate');
       if (x.t === 'trial') return world.trial;
       if (x.t === 'boss') return boss || world.objects.find(o=>o.type==='bell');
-      if (x.t === 'hunt') {
+      if (x.t === 'hunt' || (x===lesson && id==='s3')) {
+        const kind=x.t==='hunt'?x.key:'slime';
         let target = null;
-        for (const e of enemies) if (!e.dead && e.kind === x.key && (!target || dist(e,P)<dist(target,P))) target=e;
-        return target || huntGround(x.key);
+        for (const e of enemies) if (!e.dead && e.kind === kind && (!target || dist(e,P)<dist(target,P))) target=e;
+        return target || huntGround(kind);
       }
       if ((x.t==='gather'||x.t==='deliver') && gatherTypes.includes(x.key)) {
         const now = performance.now();
@@ -7664,24 +7725,30 @@ const J_PAGES = {
         (hint?'<p class="jq">'+jesc(hint)+'</p>':'')+'</article>'+roadsidePages()+memories(f)+keeperNotes(f);
     }
     const now = storyNow(), done = STORY.filter(q => nq().done[q.id]);
-    let h = weatherNote();
+    const lesson=firstTermLesson();
+    let h = lesson?'':weatherNote();
     if (now) { const g = giverOf(now), on = nq().on[now.id], p = on ? nqProg(now) : 0, ok = on && p >= now.n;
       h += `<article class="jnow ${jNew === now.id ? 'fresh' : ''}"><small>${P.stats.lostForest?.college&&now.ch<=7?'Aetheris · First term':ACT_NAMES[Math.ceil(now.ch / 10)]}</small><h3>${assignmentLabel(now)}<br><em>${now.title}</em></h3>
-        ${on ? `<p class="jq">“${jesc(now.offer)}”</p><p class="jby">— ${g.name}</p><div class="jtask ${ok ? 'ok' : ''}"><i>${ok ? '✓' : '○'}</i><div><b>${ok ? 'Return to ' + g.name : requestHint(now)}</b><div class="jbar"><u style="width:${pct(p, now.n)}"></u></div></div><em>${p}/${now.n}</em></div><button class="jbtn" data-jtrack="${now.id}">${P.stats.trackedQuest === now.id ? '➤ Arrow is following this' : '➤ Follow with the arrow'}</button>`
+        ${lesson ? lessonJournal(lesson,g) : on ? `<p class="jq">“${jesc(now.offer)}”</p><p class="jby">— ${g.name}</p><div class="jtask ${ok ? 'ok' : ''}"><i>${ok ? '✓' : '○'}</i><div><b>${ok ? 'Return to ' + g.name : requestHint(now)}</b><div class="jbar"><u style="width:${pct(p, now.n)}"></u></div></div><em>${p}/${now.n}</em></div><button class="jbtn" data-jtrack="${now.id}">${P.stats.trackedQuest === now.id ? '➤ Arrow is following this' : '➤ Follow with the arrow'}</button>`
           : `<p class="jq">The next page is still blank.</p><div class="jtask"><i>○</i><div><b>Speak to ${g.name}${FLOOR === g.f ? ' on this floor' : ' on Floor ' + g.f}</b></div>${meetButton(now.from)}</div>`}</article>`; }
     else h += `<article class="jnow"><small>The Long Dive</small><h3><em>The End</em></h3><p class="jq">${P.stats.ending === 'stay' ? 'You held the door.' : 'You stepped through.'} Every floor is still yours to walk.</p></article>`;
-    h += `<h4 class="jsec">The story so far <em>${done.length} of ${STORY.length}</em></h4>`;
+    if(lesson){
+      const score=P.stats.lostForest.score;
+      h+='<article class="jentry"><h3>Aetheris · Full scholarship'+(Number.isFinite(score)?' · '+score+'/100':'')+'</h3></article>';
+    }
+    h += lesson?`<h4 class="jsec">First term <em>${lesson.ch-1} of 7 lessons</em></h4>`:`<h4 class="jsec">The story so far <em>${done.length} of ${STORY.length}</em></h4>`;
     const forest=P.stats.lostForest;
     if(FLOOR===1&&forest?.campaign&&forest.done&&!forest.college)h='<button class="jbtn" data-forest>Continue Eclipse · The Arlen years</button>'+h;
     if(forest?.campaign&&forest.away)h='<article class="jentry"><h3>Eclipse · On hold</h3><p>Return to '+jesc(forest.storyPlace?.label||'the Lost Forest cottage')+' and choose Resume story.</p></article>'+h;
     if(FLOOR===1&&!forest?.done&&!forest?.campaign)h='<button class="jbtn" data-forest>'+(!forest?'Begin Eclipse · Lost Forest':forest.away?'Return to the Lost Forest':'Leave the forest · keep progress')+'</button>'+h;
-    if(forest)h=memories(forest)+keeperNotes(forest)+h;
-    if(forest)h='<article class="jentry"><h3>Eclipse · '+(forest.college?'First term':'The Lost Forest')+'</h3><p>'+(forest.college?'Aetheris · Full scholarship'+(Number.isFinite(forest.score)?' · '+forest.score+'/100':''):forest.done?'The lamp is lit. The road is open.':FLOOR!==1?'Return to Floor 1.':trail[forest.step].hint||'Elias left a light for you.')+'</p></article>'+h;
+    if(lesson)h+=weatherNote()+memories(forest)+keeperNotes(forest);
+    else if(forest)h=memories(forest)+keeperNotes(forest)+h;
+    if(forest&&!lesson)h='<article class="jentry"><h3>Eclipse · '+(forest.college?'First term':'The Lost Forest')+'</h3><p>'+(forest.college?'Aetheris · Full scholarship'+(Number.isFinite(forest.score)?' · '+forest.score+'/100':''):forest.done?'The lamp is lit. The road is open.':FLOOR!==1?'Return to Floor 1.':trail[forest.step].hint||'Elias left a light for you.')+'</p></article>'+h;
     const arrival=openingRecord(P.stats.opening);
     if(arrival)h+=`<article class="jentry"><h3>Prologue · The missing name</h3><p>${jesc(arrival)}</p></article>`;
     else if (!done.length&&!forest?.campaign) h += '<p class="jempty">Ten thousand heroes. One hundred floors. An exit that went grey. You woke late. Nothing is written here yet.</p>';
     for (const q of done.slice().reverse()) { const note = (P.stats.jn || {})[q.id] || '';
-      h += `${q.ch % 10 === 0 || q === done[done.length - 1] ? `<h5 class="jact">${ACT_NAMES[Math.ceil(q.ch / 10)]}</h5>` : ''}<article class="jentry"><h3>${q.ch}. ${q.title}</h3><p>${jesc(q.beat)}</p><p class="jmargin">✦ ${jesc(q.sys)}</p>
+      h += `${q.ch % 10 === 0 || q === done[done.length - 1] ? `<h5 class="jact">${forest?.college&&q.ch<=7?'Aetheris':ACT_NAMES[Math.ceil(q.ch / 10)]}</h5>` : ''}<article class="jentry"><h3>${q.ch}. ${q.title}</h3><p>${jesc(q.beat)}</p><p class="jmargin">✦ ${jesc(q.sys)}</p>
         ${jNoteOpen === q.id ? `<textarea class="jwrite" data-jn="${q.id}" maxlength="400" placeholder="Write your own thoughts here…">${jesc(note)}</textarea><button class="jbtn small" data-jnclose>Done writing</button>` : note ? `<p class="jmine" data-jnopen="${q.id}">✎ ${jesc(note)}</p>` : `<button class="jbtn small ghost" data-jnopen="${q.id}">✎ Add your own note</button>`}</article>`; }
     return h;
   },
@@ -7735,7 +7802,7 @@ const J_PAGES = {
     }
     let h = recipeCard(); const q = QUESTS[P.quest], now = storyNow();
     if (grave) h += `<button class="recipeLink" data-recover>Recover materials · ${mapMetres(dist(grave,P)/T)} m <b>GPS ›</b></button>`;
-    if (q) h += `<h4 class="jsec">First steps</h4>` + row('○', q.text, q.tip, Math.min(q.goal, q.prog()), q.goal);
+    if (q&&!firstTermLesson()) h += `<h4 class="jsec">First steps</h4>` + row('○', q.text, q.tip, Math.min(q.goal, q.prog()), q.goal);
     h += `<h4 class="jsec">Story</h4>`;
     if (now) { const g = giverOf(now); h += nq().on[now.id] ? row('★', `Ch. ${now.ch} · ${now.title}`, nqProg(now) >= now.n ? 'Return to ' + g.name : requestHint(now), nqProg(now), now.n, tr(now.id)) : row('★', `Ch. ${now.ch} · ${now.title}`, `Speak to ${g.name}${FLOOR === g.f ? '' : ' on Floor ' + g.f}`, 0, 1, meetButton(now.from)); } else h += '<p class="jempty">The story is told.</p>';
     const on = activeQuests().filter(q => !q.ch);
@@ -7886,7 +7953,12 @@ $('#journal').addEventListener('click', e => { const t = e.target;
 });
 $('#journal').addEventListener('input', e => { const t = e.target; if (t.id === 'jNotes') P.stats.notes = t.value; else if (t.dataset.jn) { (P.stats.jn ||= {})[t.dataset.jn] = t.value; if (!t.value) delete P.stats.jn[t.dataset.jn]; } });
 $('#journal').addEventListener('keydown', e => { if (e.code === 'Enter' && e.target.id === 'jLine') $('#journal [data-jadd]').click(); if (e.code === 'Escape') { closeJournal(); backToPhone(); } e.stopPropagation(); });
-$('#quest').addEventListener('click', () => openJournal(onForestPath()?'story':'tasks'));
+$('#quest').addEventListener('click', () => {
+  const lesson=firstTermLesson(),pin=P.stats.trackedQuest;
+  const showLesson=lesson&&(!nq().on[pin]||!questById.has(pin)||pin===lesson.id);
+  openJournal(onForestPath()||showLesson?'story':'tasks');
+  if(showLesson)$('#jBody').scrollTop=0;
+});
 const focusButton=$('#bFocus');
 let hudFocused=false;
 function focusHud(active){
@@ -7971,20 +8043,22 @@ function storyHint(goal){
 }
 function renderQuest() { // the objective chip: what to do now, how far, and which way; then up to two quests from the locals
   const exploring=exploringEclipse();
-  const q = exploring ? null : QUESTS[P.quest], on = activeQuests();
+  const lesson=firstTermLesson();
+  const q = exploring||lesson ? null : QUESTS[P.quest], on = activeQuests();
   const gps = '<span class="gps" hidden><i></i><b></b></span>';
   let h = q ? `<div class="obj"><b>${q.text}${q.goal > 1 ? ` <em>${Math.min(q.goal, q.prog())}/${q.goal}</em>` : ''}</b>${gps}</div><small>${q.tip}</small>`
-    : on.length || (exploring&&!run) ? '' : `<div class="obj"><b>Free roam</b>${gps}</div><small>${npcs.some(n => npcState(n) === 'offer') ? 'Locals have work for you. Look for the ! marker.' : 'All quests done. Chase trophies and jobs.'}</small>`;
+    : lesson || on.length || (exploring&&!run) ? '' : `<div class="obj"><b>Free roam</b>${gps}</div><small>${npcs.some(n => npcState(n) === 'offer') ? 'Locals have work for you. Look for the ! marker.' : 'All quests done. Chase trophies and jobs.'}</small>`;
   const tracked = on.find(x=>x.id === P.stats.trackedQuest);
-  if (tracked && !run) {
+  if(lesson&&(!tracked||tracked===lesson))h=lessonCard(lesson,gps);
+  else if (tracked && !run) {
     const p = nqProg(tracked), next = pendingContact(tracked);
     h = `<div class="obj"><b>✦ ${tracked.title} <em>${p}/${tracked.n}</em></b>${gps}</div><small>${p>=tracked.n?'Return to '+contact(tracked.from):next?'Ask '+contact(next):requestHint(tracked)}</small>`;
     on.splice(on.indexOf(tracked),1);
   }
-  if(!exploring)h += on.slice(0, q ? 2 : 3).map((x, i) => { const p = nqProg(x); return `<div class="nq ${p >= x.n ? 'ok' : ''}"><span>${p >= x.n ? '✓' : x.ch ? '★' : '◆'} ${x.title}</span><em>${p >= x.n ? 'return' : p + '/' + x.n}</em>${!h && !i ? gps : ''}</div>`; }).join('');
+  if(!exploring&&!lesson)h += on.slice(0, q ? 2 : 3).map((x, i) => { const p = nqProg(x); return `<div class="nq ${p >= x.n ? 'ok' : ''}"><span>${p >= x.n ? '✓' : x.ch ? '★' : '◆'} ${x.title}</span><em>${p >= x.n ? 'return' : p + '/' + x.n}</em>${!h && !i ? gps : ''}</div>`; }).join('');
   if(!exploring&&P.stats.arriving){
     if(nq().on.s1||nq().done.s1)delete P.stats.arriving;
-    else if(FLOOR===1&&!run)h='<div class="obj"><b>Meet Ilsa at the register</b>'+gps+'</div><small>Find Ilsa at the register. Ask about the missing student before your first lecture.</small>';
+    else if(!lesson&&FLOOR===1&&!run)h='<div class="obj"><b>Meet Ilsa at the register</b>'+gps+'</div><small>Find Ilsa at the register. Ask about the missing student before your first lecture.</small>';
   }
   if(inForestChapter()&&!run){
     const qf=grave&&markOf()?.field==='grave'?{title:'Recover materials',hint:'Walk over your marker to collect your bag.'}:objective(P.stats.lostForest);
@@ -8002,6 +8076,7 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
     if(qf?.title)h='<div class="obj trailGoal"><b>'+qf.title+'</b>'+gps+'</div><small id="storyHint">'+hint+'</small>';
   }
   document.body.classList.toggle('eclipseRoam',exploring);
+  document.body.classList.toggle('termHud',!!P.stats.lostForest?.college&&!exploring&&!onForestPath());
   if(exploring&&!tracked&&!run)h='';
   if(ROOM.chapter){
     const [name,hint]=chapterHint(P.stats.lostForest,true);
@@ -8174,7 +8249,7 @@ function hud(dt) {
   hudText($('#lvl'),P.lvl); hudText($('#pname'),P.name||'You'); hudText($('#pcash'),cash(P.inv.coin||0));
   if(!onForestPath()&&!exploringEclipse()) { const pm = (name, who, col, hp, star) => `<div class="pm ${star ? 'in' : ''}" data-who="${who}" style="--c:${col}"><b>${star ? '★ ' : ''}${name}</b><div><i style="width:${(hp * 100).toFixed(0)}%;background:${hp > 0.5 ? '#5fe0c8' : hp > 0.25 ? '#8fd3ff' : '#ff6a8a'}"></i></div></div>`;
     const rows = [...[...peerParty].map(id => net.peers.get(id)).filter(Boolean).map(p => pm(p.name || 'Wanderer', p.id, '#3ddc84', p.maxHp ? p.hp / p.maxHp : 1, true)),
-      ...bots.slice().sort((a, b) => (b.party ? 1 : 0) - (a.party ? 1 : 0) || dist(a, P) - dist(b, P)).map(b => pm(b.name, b.name, b.art.scarf[0], b.hp / b.max, b.party))].slice(0, 3).join('');
+      ...(P.stats.lostForest?.college&&!nq().on.s7?partyBots():bots.slice()).sort((a, b) => (b.party ? 1 : 0) - (a.party ? 1 : 0) || dist(a, P) - dist(b, P)).map(b => pm(b.name, b.name, b.art.scarf[0], b.hp / b.max, b.party))].slice(0, 3).join('');
     if (rows !== partyHtml) { partyHtml = rows; $('#party').innerHTML = rows; } }
   const nearby=partyNear();
   hudMarkup($('#buffs'),EATS.badge() + (indoor ? `<span class="buff warm">⌂ Home</span>` : '') + (nearby ? `<span class="buff rest">◆ Party +${nearby * 10}% XP</span>` : '') + (P.stats.restXP > 0 ? `<span class="buff rest">✦ Well rested +50% XP</span>` : '') + (P.rested ? `<span class="buff rest">◷ Rested ${Math.ceil(P.rested)}s</span>` : '') + (clock.blizzard ? `<span class="buff bliz">❄\uFE0E Blizzard</span>` : '') + (nearFire(P.x, P.y) ? `<span class="buff warm">♨\uFE0E Warm</span>` : ''));
@@ -11476,7 +11551,7 @@ function beginJourney() {
       festGift();SOC.daily();save();updateScore();renderQuest();renderUsePrompt();return;
     }
     const first=!P.stats.lostForest?.away && FLOOR===1 && !nq().done.s1 && !nq().on.s1 && !!ilsa;
-    const opening=first && !QS.has('nodive') && !QS.has('boss') &&
+    const opening=first && !P.stats.lostForest?.campaign && !QS.has('nodive') && !QS.has('boss') &&
       P.stats.opening?.done===false;
     if(opening)P.stats.opening ||= {page:0,done:false};
     festGift(); SOC.daily(); save(); updateScore();
@@ -11506,6 +11581,7 @@ function beginJourney() {
       }
       setTimeout(meet,1600);
     }
+    if(firstTermLesson())return; // The register or current lesson already greets returning students.
     banner('FLOOR ' + FLOOR, FLOORS[FLOOR].name.toUpperCase(), had ? `Welcome back, ${P.name}.` : FLOOR === 1 ? 'The isle of the Hollow · light a fire before dark' : FLOORS[FLOOR].sub, '', 3400);
     chat('', had ? `Welcome back, ${P.name}.` : `${P.name} dived into Floor ${FLOOR}.`, 'sys');
     setTimeout(() => botSay(bots[0], had ? 'wb ' + P.name : 'hi ' + P.name + '! welcome'), 2500);

@@ -557,26 +557,26 @@ body.r3d #map.surveyOpen{background:#0b0a0f}
 #survey aside{color:#a8a29b}
 #survey footer button+button{color:#0b0a0f;background:#e9e3d8}
 /* the journal: ink page, bone lettering, square corners, like the rest of the pause screens */
-body:is(.forestPath,.eclipseRoam) #journal{background:rgba(5,4,8,.84)}
-body:is(.forestPath,.eclipseRoam) #journal .jbook{border-radius:0;border:1px solid rgba(233,227,216,.26);background:linear-gradient(180deg,#15131b,#0b0a0f);color:#e9e3d8;box-shadow:0 18px 70px rgba(0,0,0,.7)}
-body:is(.forestPath,.eclipseRoam) #journal .jbook header{background:none;border-bottom:1px solid rgba(233,227,216,.2)}
-body:is(.forestPath,.eclipseRoam) #journal #jTitle{font:600 19px/1.2 Cinzel,Georgia,serif;letter-spacing:.14em;text-transform:uppercase;color:#e9e3d8}
-body:is(.forestPath,.eclipseRoam) #jClose{border-radius:0;border:1px solid rgba(233,227,216,.34);background:rgba(233,227,216,.06);color:#e9e3d8}
-body:is(.forestPath,.eclipseRoam) #journal #jBody :is(.jtask,.jwrite,.jlog),body:is(.forestPath,.eclipseRoam) #journal :is(.jentry,.jnow,#jLine){border-radius:0;border:1px solid rgba(233,227,216,.16);background:rgba(233,227,216,.03);box-shadow:none;color:#e9e3d8}
-body:is(.forestPath,.eclipseRoam) #journal .jnow{background:linear-gradient(180deg,rgba(217,138,184,.1),rgba(233,227,216,.02));border-top:1px solid rgba(217,138,184,.5)}
-body:is(.forestPath,.eclipseRoam) #journal .jnow small,body:is(.forestPath,.eclipseRoam) #journal :is(.jact,.jsec,.jlog b,.jtask em){color:#d98ab8;font-family:Cinzel,Georgia,serif;letter-spacing:.14em}
-body:is(.forestPath,.eclipseRoam) #journal .jnow h3{font:400 15px/1.5 'EB Garamond',Georgia,serif;color:#a8a29b}
-body:is(.forestPath,.eclipseRoam) #journal .jnow h3 em{font:600 21px/1.2 Cinzel,Georgia,serif;letter-spacing:.04em;color:#e9e3d8}
-body:is(.forestPath,.eclipseRoam) #journal #jBody :is(p,.jq,.jtask small,.jby,.jempty,.jlog span){font-family:'EB Garamond',Georgia,serif;font-size:16px;color:#cfc8bd}
-body:is(.forestPath,.eclipseRoam) #journal #jBody :is(.jtask b,.jentry h3){font-family:'EB Garamond',Georgia,serif;color:#e9e3d8}
-body:is(.forestPath,.eclipseRoam) #journal .jentry>summary{color:#d98ab8;font:600 14px/1.4 Cinzel,Georgia,serif;letter-spacing:.06em}
-body:is(.forestPath,.eclipseRoam) #journal :is(.jtask i,.jpin,.meet,.jbtn){background:rgba(233,227,216,.06);color:#e9e3d8;border:1px solid rgba(233,227,216,.34);border-radius:0}
-body:is(.forestPath,.eclipseRoam) #journal .jpin.on{background:#d98ab8;color:#0b0a0f}
-body:is(.forestPath,.eclipseRoam) #journal #jTabs{background:#0b0a0f;border-top:1px solid rgba(233,227,216,.2)}
-body:is(.forestPath,.eclipseRoam) #journal #jTabs button{border-radius:0;color:#a8a29b;font:600 11px Cinzel,Georgia,serif;letter-spacing:.14em;text-transform:uppercase;box-shadow:none}
-body:is(.forestPath,.eclipseRoam) #journal #jTabs button.on{background:rgba(233,227,216,.08);color:#e9e3d8;box-shadow:inset 0 -2px 0 #d98ab8}
-body:is(.forestPath,.eclipseRoam) #journal #jTabs button i{filter:grayscale(1) brightness(1.5)}
-body:is(.forestPath,.eclipseRoam) #journal :is(.jwrite,#jLine){font-family:'EB Garamond',Georgia,serif}
+body:is(.forestPath,.eclipseRoam,.termHud) #journal{background:rgba(5,4,8,.84)}
+body:is(.forestPath,.eclipseRoam,.termHud) #journal .jbook{border-radius:0;border:1px solid rgba(233,227,216,.26);background:linear-gradient(180deg,#15131b,#0b0a0f);color:#e9e3d8;box-shadow:0 18px 70px rgba(0,0,0,.7)}
+body:is(.forestPath,.eclipseRoam,.termHud) #journal .jbook header{background:none;border-bottom:1px solid rgba(233,227,216,.2)}
+body:is(.forestPath,.eclipseRoam,.termHud) #journal #jTitle{font:600 19px/1.2 Cinzel,Georgia,serif;letter-spacing:.14em;text-transform:uppercase;color:#e9e3d8}
+body:is(.forestPath,.eclipseRoam,.termHud) #jClose{border-radius:0;border:1px solid rgba(233,227,216,.34);background:rgba(233,227,216,.06);color:#e9e3d8}
+body:is(.forestPath,.eclipseRoam,.termHud) #journal #jBody :is(.jtask,.jwrite,.jlog),body:is(.forestPath,.eclipseRoam,.termHud) #journal :is(.jentry,.jnow,#jLine){border-radius:0;border:1px solid rgba(233,227,216,.16);background:rgba(233,227,216,.03);box-shadow:none;color:#e9e3d8}
+body:is(.forestPath,.eclipseRoam,.termHud) #journal .jnow{background:linear-gradient(180deg,rgba(217,138,184,.1),rgba(233,227,216,.02));border-top:1px solid rgba(217,138,184,.5)}
+body:is(.forestPath,.eclipseRoam,.termHud) #journal .jnow small,body:is(.forestPath,.eclipseRoam,.termHud) #journal :is(.jact,.jsec,.jlog b,.jtask em){color:#d98ab8;font-family:Cinzel,Georgia,serif;letter-spacing:.14em}
+body:is(.forestPath,.eclipseRoam,.termHud) #journal .jnow h3{font:400 15px/1.5 'EB Garamond',Georgia,serif;color:#a8a29b}
+body:is(.forestPath,.eclipseRoam,.termHud) #journal .jnow h3 em{font:600 21px/1.2 Cinzel,Georgia,serif;letter-spacing:.04em;color:#e9e3d8}
+body:is(.forestPath,.eclipseRoam,.termHud) #journal #jBody :is(p,.jq,.jtask small,.jby,.jempty,.jlog span){font-family:'EB Garamond',Georgia,serif;font-size:16px;color:#cfc8bd}
+body:is(.forestPath,.eclipseRoam,.termHud) #journal #jBody :is(.jtask b,.jentry h3){font-family:'EB Garamond',Georgia,serif;color:#e9e3d8}
+body:is(.forestPath,.eclipseRoam,.termHud) #journal .jentry>summary{color:#d98ab8;font:600 14px/1.4 Cinzel,Georgia,serif;letter-spacing:.06em}
+body:is(.forestPath,.eclipseRoam,.termHud) #journal :is(.jtask i,.jpin,.meet,.jbtn){background:rgba(233,227,216,.06);color:#e9e3d8;border:1px solid rgba(233,227,216,.34);border-radius:0}
+body:is(.forestPath,.eclipseRoam,.termHud) #journal .jpin.on{background:#d98ab8;color:#0b0a0f}
+body:is(.forestPath,.eclipseRoam,.termHud) #journal #jTabs{background:#0b0a0f;border-top:1px solid rgba(233,227,216,.2)}
+body:is(.forestPath,.eclipseRoam,.termHud) #journal #jTabs button{border-radius:0;color:#a8a29b;font:600 11px Cinzel,Georgia,serif;letter-spacing:.14em;text-transform:uppercase;box-shadow:none}
+body:is(.forestPath,.eclipseRoam,.termHud) #journal #jTabs button.on{background:rgba(233,227,216,.08);color:#e9e3d8;box-shadow:inset 0 -2px 0 #d98ab8}
+body:is(.forestPath,.eclipseRoam,.termHud) #journal #jTabs button i{filter:grayscale(1) brightness(1.5)}
+body:is(.forestPath,.eclipseRoam,.termHud) #journal :is(.jwrite,#jLine){font-family:'EB Garamond',Georgia,serif}
 
 /* the pause menu during the childhood chapters: field armour stays with Shibu */
 #bag.kidBag .tabs [data-tab="arts"],#bag.kidBag:not(.fieldLessons) .tabs [data-tab="craft"],#bag.kidBag .tabs [data-tab="feats"],#bag.kidBag .mxp{display:none!important}
@@ -1106,7 +1106,7 @@ html, body.r3d { background-color: #0b0a0f; }
 /* Keep the thumb controls at the outside edge, including when skills unlock.
    The notch lesson, vehicles and climbing have their own control layouts. */
 @media (pointer:coarse) {
-  body.r3d:is(.forestPath,.eclipseRoam):not(.driving):not(.gullRock) #btns:not(.notchChoice) {
+  body.r3d:is(.forestPath,.eclipseRoam,.termHud):not(.driving):not(.gullRock) #btns:not(.notchChoice) {
     --prompt-row:194px;
     bottom:calc(var(--sb) + 24px);
     & #bAtk {--x:6px;--y:6px}
@@ -1138,7 +1138,7 @@ html, body.r3d { background-color: #0b0a0f; }
   body.r3d.eclipseRoam #subs {bottom:auto;top:calc(var(--st) + 145px);width:min(84vw,440px)}
 }
 @media (pointer:coarse) and (orientation:landscape) and (max-height:500px) {
-  body.r3d:is(.forestPath,.eclipseRoam):not(.driving):not(.gullRock) #btns:not(.notchChoice) {
+  body.r3d:is(.forestPath,.eclipseRoam,.termHud):not(.driving):not(.gullRock) #btns:not(.notchChoice) {
     --prompt-row:136px;
     bottom:calc(var(--sb) + 12px);
     & #bJump {--x:138px;--y:10px}
@@ -1277,7 +1277,7 @@ body:is(.forestPath,.eclipseRoam) #bag .uses{
   flex-wrap:wrap;overflow:visible;touch-action:pan-y;margin:8px 0 2px;
 }
 body:is(.forestPath,.eclipseRoam) #bag :is(.uses button,.sets button,.slotbtns button,.recipeBook button,.fieldAction,.armourLink,.btn),
-body:is(.forestPath,.eclipseRoam) #journal :is(.meet,.jlog button){
+body:is(.forestPath,.eclipseRoam,.termHud) #journal :is(.meet,.jlog button){
   border:1px solid var(--line);background:#e9e3d809;color:var(--bone);box-shadow:none;border-radius:1px;
   min-height:44px;white-space:normal;overflow-wrap:anywhere;max-width:100%;font:600 15px/1.15 var(--book);
 }
@@ -1295,7 +1295,7 @@ body:is(.forestPath,.eclipseRoam) #bag .recipeBook h2{font-size:18px;color:var(-
 body:is(.forestPath,.eclipseRoam) #bag .recipeBook h3{margin:16px 0 6px}
 body:is(.forestPath,.eclipseRoam) #bag .bookRecipe{grid-template-columns:32px minmax(0,1fr) auto}
 body:is(.forestPath,.eclipseRoam) #bag :is(.armourSummary p,.compareArmour,.sets small,.idet p),
-body:is(.forestPath,.eclipseRoam) #journal #jBody :is(.jtask p,.jtask span,.jlog span){font:400 15px/1.28 var(--book);color:#d8d1c9}
+body:is(.forestPath,.eclipseRoam,.termHud) #journal #jBody :is(.jtask p,.jtask span,.jlog span){font:400 15px/1.28 var(--book);color:#d8d1c9}
 body:is(.forestPath,.eclipseRoam) #bag :is(.fieldTabs,.sets>div,.slotbtns){flex-wrap:wrap}
 body:is(.forestPath,.eclipseRoam) #bag .fieldTabs button{min-height:44px;flex:auto;padding:5px;letter-spacing:.06em}
 body:is(.forestPath,.eclipseRoam) #bag .slotbtns button{min-width:44px}
@@ -1331,7 +1331,7 @@ body.r3d.eclipseRoam:not(.scene) #talkBtns button{box-shadow:none}
 body.r3d.eclipseRoam:not(.scene) #talk #talkQuest:not(.shop,.courtNote){border-color:var(--rose);background:#e9e3d809;color:var(--bone)}
 body.r3d.eclipseRoam:not(.scene) #talk #talkQuest:not(.shop,.courtNote) b{font:600 16px/1.2 var(--book);color:#efb4cf}
 body.r3d.eclipseRoam:not(.scene) #talk #talkQuest:not(.shop,.courtNote) :is(span,small){font:400 15px/1.22 var(--book);color:var(--bone)}
-body:is(.forestPath,.eclipseRoam) #journal #jBody .jtask small{font:400 16px/1.22 var(--book);color:var(--bone)}
+body:is(.forestPath,.eclipseRoam,.termHud) #journal #jBody .jtask small{font:400 16px/1.22 var(--book);color:var(--bone)}
 body:is(.forestPath,.eclipseRoam) #bag .feat{
   background:#e9e3d806;border:1px solid var(--line);border-radius:0;grid-template-columns:18px minmax(0,1fr);
 }
@@ -1340,8 +1340,8 @@ body:is(.forestPath,.eclipseRoam) #bag .feat :is(b,i){color:var(--bone);font:600
 body:is(.forestPath,.eclipseRoam) #bag .feat.got :is(b,i){color:#efb4cf}
 body:is(.forestPath,.eclipseRoam) #bag .feat small{font:400 15px/1.2 var(--book);color:#ccc5bd;opacity:1}
 body:is(.forestPath,.eclipseRoam) #bag .fprog i{background:var(--rose);box-shadow:none}
-body:is(.forestPath,.eclipseRoam) #journal #jBody .jentry>small{font:500 12px/1.3 var(--caps);color:#efb4cf}
-body:is(.forestPath,.eclipseRoam) #journal #jBody .jentry .meet{margin-top:8px}
+body:is(.forestPath,.eclipseRoam,.termHud) #journal #jBody .jentry>small{font:500 12px/1.3 var(--caps);color:#efb4cf}
+body:is(.forestPath,.eclipseRoam,.termHud) #journal #jBody .jentry .meet{margin-top:8px}
 
 /* Put the opening on the existing attack control, leaving the camera clear. */
 body.r3d.eclipseRoam #btns #bAtk.ringReady{
@@ -1572,21 +1572,54 @@ main.previewSystem{
 /* A drawn weapon adds a full row of shortcuts. Keep the combat cluster
    clear of that row without taking camera space from the early chapters. */
 @media (pointer:coarse) and (max-width:559px) and (orientation:portrait){
-  body.r3d.forestPath:not(.beforeSword,.huntRoad):not(.driving):not(.gullRock) #btns:not(.notchChoice){
+  body.r3d:is(.forestPath,.termHud):not(.beforeSword,.huntRoad):not(.driving):not(.gullRock) #btns:not(.notchChoice){
     bottom:calc(var(--sb) + 64px);
     & #useMore{max-height:calc(100dvh - var(--prompt-row) - 255px - var(--st) - var(--sb))}
   }
 }
 @media (pointer:coarse) and (min-width:560px), (pointer:coarse) and (orientation:landscape){
-  body.r3d.forestPath #hotbar{
+  body.r3d:is(.forestPath,.termHud) #hotbar{
     --reserve:214px;
     left:calc(var(--sl) + 12px);right:calc(var(--sr) + var(--reserve));
     width:max-content;max-width:calc(100% - var(--sl) - var(--sr) - var(--reserve) - 12px);
     margin-inline:auto;transform:none;bottom:calc(var(--sb) + 8px)
   }
-  body.r3d.forestPath.lefty #hotbar{left:calc(var(--sl) + var(--reserve));right:calc(var(--sr) + 12px)}
-  body.r3d.forestPath #hotbar :is(#bEat,#bTonic).empty{display:none}
+  body.r3d:is(.forestPath,.termHud).lefty #hotbar{left:calc(var(--sl) + var(--reserve));right:calc(var(--sr) + 12px)}
+  body.r3d:is(.forestPath,.termHud) #hotbar :is(#bEat,#bTonic).empty{display:none}
 }
 @media (pointer:coarse) and (orientation:landscape) and (max-height:500px){
-  body.r3d.forestPath #hotbar{--reserve:312px}
+  body.r3d:is(.forestPath,.termHud) #hotbar{--reserve:312px}
+}
+
+/* Let the weapons scroll independently of food and tonic. Keep the two
+   seal utilities beside the interaction row and zoom clear of the bar. */
+@media (pointer:coarse) {
+  body.termHud #hotbar #hbW {
+    min-width:0;overflow-x:auto;scrollbar-width:none;
+    padding:10px 3px 4px;margin:-10px -3px -4px;
+    overscroll-behavior:contain;touch-action:pan-x;
+  }
+  body.r3d.termHud:not(.driving,.gullRock) #btns {
+    & #bBeast {--x:188px;--y:198px}
+    & #bMed {--x:230px;--y:198px}
+  }
+}
+@media (pointer:coarse) and (orientation:landscape) and (max-height:500px) {
+  body.r3d.termHud:not(.driving,.gullRock) #btns {
+    & #bBeast {--x:228px;--y:141px}
+    & #bMed {--x:270px;--y:141px}
+  }
+  body.r3d.termHud #zoomPill {
+    left:auto;right:calc(var(--sr) + 94px);top:calc(var(--st) + 8px);bottom:auto;
+  }
+  body.r3d.termHud.lefty .tl {top:calc(var(--st) + 136px)}
+}
+
+/* When there is no interaction, the empty prompt slot can keep these
+   shortcuts off the player's back, even on narrow portrait displays. */
+@media (pointer:coarse) {
+  body.r3d.termHud:not(.driving,.gullRock) #btns:has(#bUse.idle) {
+    & #bBeast {--x:10px}
+    & #bMed {--x:52px}
+  }
 }
