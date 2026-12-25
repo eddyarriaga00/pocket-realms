@@ -66,3 +66,21 @@ for(const [firstBridge,clue] of [['mine',/chisel/],['home',/stride/],[undefined,
   assert.match(stop.lines[1][2],clue);
   assert.deepEqual(stop.choices.map(c=>c[0]),['steps','tide']);
 }
+
+import {memories} from '../js/eclipse/passage.js';
+for(const farewell of ['wick','wrist'])for(const rest of ['song','shoulder'])for(const study of ['healing','bridge']){
+  const f={...start(),seen:{farewell},study,promise:'home',household:{peel:3},line:0};
+  const cups=roadLine(f)[2];
+  assert.match(cups,/got home.*orange peel/);
+  assert.equal(cups.includes('white flame'),farewell==='wick');
+  assert.equal(passage({...f,line:null}).lines[1][2].includes('white flame'),farewell==='wick');
+  f.step=6;
+  assert.equal(roadLine(f)[2].includes('anatomy notes'),study==='healing');
+  f.step=8;f.line=2;
+  assert.equal(roadLine(f)[2].includes('wrist'),farewell==='wrist');
+  f.seen.rest=rest;
+  assert.match(memories(f),/at the lamp/);
+  assert.doesNotMatch(memories(f),/reach the cottage|all the way to the door/);
+  f.step=9;f.line=0;f.seen.safeRoad=true;
+  assert.equal(roadLine(JSON.parse(JSON.stringify(f)))[2].includes('Counting'),rest==='song');
+}

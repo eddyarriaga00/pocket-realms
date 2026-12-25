@@ -434,7 +434,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
       image='notches';title='Inside the rim';
       line='Your name in your mother’s hand. Below it, fresh scratches in the brass. “I moved it so you’d hear it before you reached the house. Run for the birches. E.”';
     }
-    if(state.step===19&&state.bell==='read')line+=' You turn the bell over. A new name is scratched inside. Someone is waiting for this driver, too.';
+
     if(state.step===5&&state.line===1&&state.promise==='home')line='You carry the flask to the lamp. “I got home, Elias.” Somewhere down the road a tired voice asks if there’s enough for two.';
     if(state.campaign&&state.step===5&&state.line===1)line+=' Before winter comes, practice three cuts on Elias’s red post beside the path.';
     if(state.step===11&&state.line===0)line=(state.rescue==='bridge'?'“Your roots saved this ward. We still have to fetch linen by the ford.”':'“We lost our roots, but the bridge is still there. Fresh medicine came this morning.”');
@@ -442,6 +442,8 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
     if(state.step===18&&state.line===2)line=({roster:'“You’re the first to ask for the roster.”',inside:'“Forty patients are inside. Their healers can’t leave.”',count:'“A hundred is an estimate. How many are children?”'})[state.answer]+' '+line;
     if(state.step===21&&state.line===0)line='School marks '+schoolMark(state)+' / 100. Entrance exam '+state.score+' / 100. '+line;
     if(state.edition===1&&state.step===19)line='You hang a lantern from the well roof. Wheels creak in the dark. One bell answers. At the school post, the last thread of the ward turns white.';
+    if(state.step===19&&state.bell==='read'&&(!state.dawn||state.keepsake==='bell'))
+      line+=' You turn the bell over. A new name is scratched inside. Someone is waiting for this driver, too.';
     if(state.dawn?.lessons?.pear && state.step===15 && state.line===1){
       line=state.dawn.lessons.pear===1
         ? '“Daniel still has that curl of pear skin in his toolbox. Try it on the ribbon. Leave the blue knot for me.”'
@@ -490,11 +492,11 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
     if(part.id==='award')when='Next morning · Aetheris';
     if(part.id==='lastMeal')when='That evening · Home';
     if(part.id==='walk')when='Departure · Morning';
-    if(state.publicExam&&state.step===21&&state.line===3)when='Chapter 3 · Aetheris';
+    if(state.publicExam&&state.step===21&&state.line===3)when='Age 18 · Aetheris';
     if(part.id==='measure')when=['Twelve years ago','Twelve years ago','Age 7 · A memory','Age 12 · Morning','Age 12 · Morning','Age 12 · Dusk'][state.line];
     if(part.morning)when=state.line===2?'Age 12 · Night':'Age 12 · Morning';
     if(state.step===0)when=['Before your birth','The night you were born','Age 7 · A memory','Age 12 · Dusk'][state.line];
-    if(state.step===1&&state.line===1&&state.bell!=='read')when='Yesterday · Age 12';
+    if(state.step===1&&state.line===1&&!state.dawn&&state.bell!=='read')when='Yesterday · Age 12';
     if(closeup&&state.line===0)when=part.id==='snare'||part.id==='waymark'?'Lost Forest · Dusk':'Wayside lamp';
     if(state.edition!==1&&state.step===2&&state.line===3)when='Age 12 · Dawn';
     el('small').textContent=when;
@@ -588,7 +590,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
         state.dawn&&state.step===21?(state.publicExam?'Release the key':'Open the letter'):state.dawn&&state.step===15?'Practice with Amelia':action;
       if(state.line===0&&Object.hasOwn(actions,part.id)&&(part.id!=='dispatch'||part.evidence)){
         button(actions[part.id],()=>fieldwork(d,part,button,advance));
-      }else button(state.line===part.lines.length-1?prompt:part.id==='waymark'?'Turn it over':closeup?'Take the bell':'Continue',advance);
+      }else button(state.line===part.lines.length-1?prompt:part.id==='waymark'?'Turn it over':state.step===1&&state.line===1?'Listen':closeup&&state.step===1?'Take the bell':'Continue',advance);
     }
     const controls=el('aside');
     controls.hidden=!(state.step===0&&state.line===3);

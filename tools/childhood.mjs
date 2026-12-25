@@ -5,7 +5,7 @@ import {wornArmour} from '../js/eclipse/armour.js';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
-import {supperPages,homeHint,postCall,bannerMemory,cricketGreeting,cricketCall,lastEvening,followRide,KUMO_RAIL,MARE,BRIDGE, underBridgeCover, chaseMarker, CHILD, childGoal, homecoming, hunterPace, echoSeconds} from '../js/eclipse/childhood.js';
+import {keeperPockets,supperPages,homeHint,postCall,bannerMemory,cricketGreeting,cricketCall,lastEvening,followRide,KUMO_RAIL,MARE,BRIDGE, underBridgeCover, chaseMarker, CHILD, childGoal, homecoming, hunterPace, echoSeconds} from '../js/eclipse/childhood.js';
 
 const ride = CHILD.findIndex(b => b.ride);
 const hints = CHILD[ride].pts.map(([x,y], i) => {
@@ -43,7 +43,7 @@ const {kidProfile,kidPockets} = runInNewContext(escapeLine+'\n'+game.slice(start
   signals,wornArmour,armourSummary:()=> 'Birchguard vest',
   honours,earned,standing,reputation,houses,charter,clock:{day:1},inTale:()=>true,
   P:{name:'Ren & Kai',lvl:3,stats:{lostForest:{child,campaign:true},armour:{barkVest:true},wornArmour:'barkVest'},look:{}}, childBeat:()=>CHILD[child.beat],
-  CH3_AT:CHILD.findIndex(b=>b.n===3), CH2_AT:CHILD.findIndex(b=>b.n===2),
+  keeperPockets,CH3_AT:CHILD.findIndex(b=>b.n===3), CH2_AT:CHILD.findIndex(b=>b.n===2),
   GRAVES_AT:CHILD.findIndex(b=>b.graves), kidCard:(name,text)=>name+' '+text,
   ageLabel:()=>'', heroIcon:()=>'', heroAge:()=>7
 });
@@ -52,12 +52,16 @@ for (const [i,b] of CHILD.entries()) {
   if(i===0)assert.match(kidProfile(),/Ren &amp; Kai/);
   assert.equal(kidProfile().includes('Titles · Hired Hand'), !b.asElias);
   assert.equal(kidPockets().includes('Birchguard vest'), !b.asElias);
-  assert.equal(kidPockets().includes('Brass bell'), !!b.hunter || i>=CHILD.findIndex(x=>x.age===11));
-  assert.equal(kidProfile().includes('You went back to the crossing alone.'), !!b.graves);
+  assert.equal(kidPockets().includes('Brass bell'), !!b.hunter&&!b.noBaby || i>=CHILD.findIndex(x=>x.age===11));
+  assert.equal(kidProfile().includes('You went back to the crossing alone.'), b.chapterDay>=2);
+  if(b.asElias){
+    assert.equal(kidPockets().includes('Tucked inside your coat'),b.chapterDay===1&&b.kind==='run');
+    assert.equal(kidProfile().includes('You held the crossing.'),b.chapterDay===4);
+  }
   if (b.returnHome) assert.match(kidProfile(),/This evening/);
   if (b.ride) assert.doesNotMatch(kidProfile(),/Soup, and tea/);
 }
-console.log('Childhood goals, choices, hearing and all 23 menu states passed.');
+console.log('Childhood goals, choices, hearing and all '+CHILD.length+' menu states passed.');
 
 const chase = CHILD.find(b => b.hunter);
 for (const index of [0,1,2]) assert.equal(chaseMarker(chase,index),index);

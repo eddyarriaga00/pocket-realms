@@ -46,7 +46,7 @@ import {heroAge,heroIcon,ageLabel} from './eclipse/growth.js';
 import {stations as forestStations,available as winterAvailable,winterGoal,winterNotes,advanceWinter} from './eclipse/winter.js';
 import {keepers,nearKeeper,meetKeeper,keeperNotes,guardReady,courier} from './eclipse/keepers.js';
 import {openIntro} from './eclipse/intro.js';
-import {supperPages,homeHint,postCall,bannerChoices,bannerMemory,cricketCall,cricketGreeting,lastEvening,KUMO_RAIL,followRide,underBridgeCover,chaseMarker,childGoal,homecoming,blanketPace,hunterPace,echoSeconds,CHILD,CHILD_BOUNDS,SCALE as CHILD_SCALE,GAMES as CHILD_GAMES,MARE} from './eclipse/childhood.js';
+import {keeperPockets,supperPages,homeHint,postCall,bannerChoices,bannerMemory,cricketCall,cricketGreeting,lastEvening,KUMO_RAIL,followRide,underBridgeCover,chaseMarker,childGoal,homecoming,blanketPace,hunterPace,echoSeconds,CHILD,CHILD_BOUNDS,SCALE as CHILD_SCALE,GAMES as CHILD_GAMES,MARE} from './eclipse/childhood.js';
 /* chapter boundaries by name, so a new beat never shifts them */
 const CH2_AT=CHILD.findIndex(b=>b.kind==='card'&&b.n===2),CH3_AT=CHILD.findIndex(b=>b.kind==='card'&&b.n===3),GRAVES_AT=CHILD.findIndex(b=>b.graves);
 import {trail,firstNight,forestScene,forestHit,forestQuery,wardClutter,clearingClutter,inClearing,objective,practice,inWard,chapterHours} from './eclipse/forest.js';
@@ -713,7 +713,7 @@ function readChronicle(replay = false) {
       }
       save();
     }
-  }, { sfx, replay, canon: !!f.dawn, project:r3?.chronicle });
+  }, { sfx, replay, canon: !!f.dawn&&!f.child?.intro, project:r3?.chronicle });
 }
 const input = { x: 0, y: 0 }, keys = {};
 // key rebinding: a rebound key is translated to the default one before the game sees it, so the defaults keep working too
@@ -5409,7 +5409,7 @@ const VOICE = { ilsa: 340, bram: 170, pell: 280, nettle: 420, vara: 250, wren: 4
 let cine = null;
 document.body.insertAdjacentHTML('beforeend', '<div id="cine" aria-hidden="true"><i class="bar t"></i><i class="bar b"></i><div id="chap"><small></small><b></b><span></span></div><button id="cineTap" aria-label="Next line"></button><button id="cinePrev" aria-label="Previous line">‹ Back</button><span id="cineCount"></span><button id="cineSkip">Skip ››</button></div>');
 function assignmentLabel(q){
-  return P.stats.lostForest?.college && q.ch<=7 ? 'Chapter 3 · Lesson '+q.ch : 'Chapter '+q.ch;
+  return P.stats.lostForest?.college && q.ch<=7 ? 'Aetheris · Lesson '+q.ch : 'Chapter '+q.ch;
 }
 function cinePages(t) { // sentences, two or three to a page
   const ss = String(t).match(/[^.!?…]+(?:[.!?…]+[”’"]?|$)\s*/g) || [String(t)], out = []; let cur = '';
@@ -6198,11 +6198,13 @@ function kidProfile() {
   const f = P.stats.lostForest, c = f.child, n = c.beat, b = childBeat() || {}, E = !!b.asElias, said = c.said || {};
   let who, lead, rows;
   if (E) {
-    who = 'Elias Veyr'; lead = 'Once an archmage of the court. Now a man who keeps a lamp at the edge of a forest. This is the night he tells you about.';
+    who = 'Elias Veyr'; lead = 'Once an archmage of the court. Now a man who keeps a lamp at the edge of a forest. This is the story he tells you on the cottage step.';
     rows = [['The crossing', 'Two travellers came out of the east road with a child and something behind them.', n < CH2_AT + 1],
       ['The child', 'You took him. They asked you to take the river road north.', n < GRAVES_AT - 1],
-      ['The river road', 'West along the water, with the bell ringing in a hundred places that were not you.', n < GRAVES_AT],
-      ['First light', 'You went back to the crossing alone.', !b.graves]];
+      ['The river road', 'North along the river, throwing the bell’s voice off the road.', n < GRAVES_AT],
+      ['First light', 'You went back to the crossing alone.', n < GRAVES_AT],
+      ['Second dusk', 'You drew the Hunter away from the cairns.', b.chapterDay < 3],
+      ['Third night', 'You held the crossing. The forest fell quiet.', b.chapterDay < 4]];
   } else if (n < CH3_AT) {
     who = (P.name || 'Shibu'); lead = 'Seven years old. Lives with Elias in the cottage by the logging road. Not allowed past the red banners after dark.';
     rows = [['Crickets', n > 1 ? 'Three caught. Two let go. One singing all the way home.' : (c.i || 0) + ' of 3 caught. '+(c.i?'One in the jar.':'Listen for a single chirp.'), n < 1],
@@ -6210,7 +6212,7 @@ function kidProfile() {
       ['Kasumi', c.lit || n > 4 ? 'She took you to the wreck and knew the way home.' : 'A warm nose in your palm. Her ears turn at every sound.', n < 4],
       ['The wayside lamp', c.lit ? 'You lit it yourself, with his flint.' : 'Elias lights it every night. Tonight he wants you to.', n < 5],
       ['Supper', 'Soup, and tea in two cups.', n < 8],
-      ['The map on the step', 'Rice flour on a board. Where the roads go, and why the lamp stays lit.', n < 8]];
+      ['The map on the step', 'Rice flour on a board. Where the roads go, and why the lamp stays lit.', !said.firstBridge]];
   } else {
     who = (P.name || 'Shibu'); lead = 'The years in the house on stilts. Elias teaches whatever the day puts in front of you.';
     rows = [['Tracking', 'Reading the hare’s trail.', n < CH3_AT + 1], ['The eastern shore', 'As far as the land goes.', n < CH3_AT + 2], ['Anatomy', 'What is under the skin, and where it is weakest.', n < CH3_AT + 4],
@@ -6232,7 +6234,7 @@ function kidPockets() {
   const c = P.stats.lostForest.child, n = c.beat, b = childBeat() || {}, said = c.said || {};
   let rows;
   if (b.graves) rows = [['A flat stone', 'The only thing to dig with. You left the spade at home.', 0]];
-  else if (b.asElias) rows = [['Lantern', 'Shuttered. You did not want to be seen arriving.', 0], ['The child', 'Asleep against your chest, in a blanket that is not yours.', !b.hunter], ['Brass bell', 'Sewn to the corner of the blanket. It should not be able to ring where it rings.', !b.hunter]];
+  else if (b.asElias) rows = keeperPockets(b);
   else if (n < CH3_AT) rows = [['Cricket jar', n > 1 ? (said.cricket||'One cricket')+' sings under a lid punched full of holes.' : (c.i?'One cricket.':'Empty.')+' Holes punched in the lid with a nail.', 0],
     ['Flint and steel', 'His, not yours. He let you carry it home.', !c.lit], ['The tin', said.tin === 'tin' ? 'You asked what was in it. He told you some of it.' : 'On the shelf by the door. Not yours to open.', n < 8]];
   else rows = [['Cricket jar', 'Empty now. You let them go every morning.', 0], ['Anatomy book', 'His drawings, your thumbprints.', n < CH3_AT + 4], ['Measuring cord', 'Knotted at every pace.', n < CH3_AT + 5], ['Brass bell', 'Hung above the door. It was on your blanket the night you came.', n < CH3_AT + 6]];
@@ -9768,7 +9770,9 @@ function forestJournal(){
   const f=P.stats.lostForest;
   const current=objective(f);
   const direction=f.hall?'Aetheris · First field class':inWard(f)?'The washhouse is west, the infirmary east and Aetheris north.':
-    f.dawn&&f.step>=6&&f.step<=8?'Follow the Arlens from the logging bridge to the settlement road.':
+    f.dawn&&f.step===6?'The logging bridge is south of the birches.':
+    f.dawn&&f.step===7?'Keep the wolf away from Daniel and Elena.':
+    f.dawn&&f.step===8?'The cottage is unsafe. Stay on the road and keep Daniel steady.':
     f.step>=6?'Stay within the ward until you can leave with the Arlens.':
     ROOM.chapter==='keeperHome'&&f.step<2?'Open Tasks for the next step inside the cottage.':
     f.step===1&&f.supperWalk==='going'?'At the north window you can practice a signal. Ask Elias about the stew to help him cook.':
@@ -9776,7 +9780,8 @@ function forestJournal(){
     f.step===1&&!f.seen?.measure&&!f.household?.practiced?'Before touching the post, you can go Inside and practice with Elias at the window.':
     f.step<2&&f.seen?.snare&&!f.seen.measure?'Tap the hare nearby to read its tracks.':
     f.step===0?'The cottage lies up the road, beyond the birches.':'Follow the drifting lights along the keeper’s road.';
-  const past=trail.slice(0,f.step).reverse().map(t=>'<article class="jentry"><h3>✓ '+t.title+'</h3></article>').join('');
+  const past=trail.slice(0,f.step).map((t,i)=>f.seen?.railHome&&i===5?'Bring Kasumi home':
+    f.seen?.safeRoad&&i===8?'Take the west road with the Arlens':t.title).reverse().map(title=>'<article class="jentry"><h3>✓ '+title+'</h3></article>').join('');
   const mode=f.mode==='hardcore'?' · Hardcore':'';
   const power=f.awakened?'<p>Eclipse · Level '+P.lvl+' · +'+Math.floor(P.lvl/3)+' blade damage · No level cap</p>':'';
   return '<article class="jnow"><small>Eclipse · '+ageLabel(f)+mode+'</small><h3>'+(f.hall?'The College of Magic':inWard(f)?'The Arlen Years':'The Lost Forest')+'<br><em>'+current.title+'</em></h3><p class="jq">'+current.hint+'</p>'+(childActive()?'':'<p>'+direction+'</p>')+'</article>'+
@@ -9962,7 +9967,7 @@ const KEEPSAKE={id:'keepsake',verb:'Choose',title:'One thing to keep',lines:[
   ['tea','Two places at the table','Winter is coming and the pack is small. Of everything Elias owned, you can carry one thing with you everywhere.'],
   ['study','On his desk','The brass bell from your blanket. The white measuring thread. His anatomy book, the spine mended twice. Which do you keep on you?']
 ],choices:[['bell','The brass bell'],['thread','The measuring thread'],['book','The anatomy book']]};
-const KEEPSAKE_NOTE={bell:'The brass bell · It stirs when something hunts nearby.',thread:'The measuring thread · You always know the shortest way. +6% speed on foot.',book:'The anatomy book · Food and tonics mend 15% more.'};
+const KEEPSAKE_NOTE={bell:'The brass bell · It stirs when something hunts nearby.',thread:'Elias’s thread · You always know the shortest way. +6% speed on foot.',book:'The anatomy book · Food and tonics mend 15% more.'};
 const STUDY={id:'study',verb:'Choose',title:'The empty chair',lines:[
   ['study','Six weeks later','A page falls out of Elias’s anatomy book. On the back is a table of magical limits. Every known ability has a ceiling. Yours has none.'],
   ['home','At the table','Every evening you set a problem for the empty chair. Every morning you try to prove yesterday’s answer wrong. What do you study?']
@@ -9973,6 +9978,13 @@ function forestAsk(stop,done){
     ['study','Between the pages','You shake the ash from Elias’s anatomy book. A chart slips out. Every power on it has a limit. Beside Eclipse he drew an open circle.'],
     ['home','One dry pocket','The strap on your satchel gives way. You can carry one set of loose notes inside your coat. Which do you save?']
   ]};
+  if(f.dawn&&stop.id==='keepsake'){
+    const wrist=f.seen?.farewell==='wrist';
+    stop={...stop,lines:[
+      ['tea','One dry pocket','On the step you lay out what you could salvage. There’s room for one keepsake in the pouch on your belt.'],
+      ['study','What stays with you','The brass bell you took down from the lamp. '+(wrist?'The rest of the thread from your wrist, wound on a spool.':'A spare spool of measuring thread, still wound tight.')+' Elias’s anatomy book, mended twice.']
+    ],choices:stop.choices.map(c=>c[0]==='thread'?['thread','The measuring spool']:c)};
+  }
   releaseControls();paused=true;
   forestScene(page,()=>{
     if(stop.id!=='study'){done(page.result);return}
@@ -9991,8 +10003,8 @@ function forestAsk(stop,done){
 // ---- Childhood: chapters 1 to 3, played before the age-twelve opening ----
 let sysCamT=0;
 const HUSH_LINES=['(low) Hush. Hush, little one. Not yet. Cry when we are home.','(low) I have you. I have you. Quiet as snow, now.','(low) Your mother said you would be loud. She was proud of it.','(low) There. Sleep. Let the old man do the walking.'];
-const LANTERN_WAIT=['I will wait. The lamp will not light itself, but it can wait too.','Stay where the light reaches, Shibu.','Take your time. I am not going on without you.','Mind the roots. Come up beside me.'];
-const LANTERN_FAR=['Shibu. Back to the path.','That is too far from the lantern. Come back.','I cannot see you. Walk toward the light.'];
+const LANTERN_WAIT=['I will wait. The lamp will not light itself, but it can wait too.','Stay where the light reaches.','Take your time. I am not going on without you.','Mind the roots. Come up beside me.'];
+const LANTERN_FAR=['Back to the path.','That is too far from the lantern. Come back.','I cannot see you. Walk toward the light.'];
 const LANTERN_AHEAD=['Not ahead of the lantern. You cannot see what I can.','Slow down. The dark is not going anywhere.','Walk with me, not in front of me.'];
 function lanternDark(k){let e=document.getElementById('ecDark');if(!e){if(!k)return;e=document.createElement('div');e.id='ecDark';const h=document.getElementById('hud');h.parentNode.insertBefore(e,h)}e.style.opacity=(k*.9).toFixed(2)}
 const CH={live:false,el:null,elTo:null,hunter:null,decoy:null,cd:0,t:0,rung:0,count:0};
@@ -10798,7 +10810,7 @@ function childTick(dt){
   }
   if(CH.watch){const w=CH.watch;w.stun=1;w.hp=w.maxHp;w.x=b.watcher[0]*T;w.y=b.watcher[1]*T;w.face=faceAngle(Math.atan2(P.y-w.y,P.x-w.x));CH.watchT+=dt;
     if(dist(w,P)<3.6*T){burst(w.x,w.y-10,'#1a1622',16,90,.7,-30);sfx('rustle');enemies=enemies.filter(e=>e!==w);CH.watch=null;CH.barkT=9;
-      chat('Elias','It cannot cross the banners. It can stand at them all night, and it will. Come away, Shibu.')}}
+      chat('Elias','It cannot cross the banners. It can stand at them all night, and it will. Come away from there.')}}
   if(b.hunter&&CH.hunter){
     const h=CH.hunter;h.stun=1;h.hp=h.maxHp;
     const hd=dist(h,P),dread=clamp(1-(hd-1.25*T)/(8*T),0,1);h.near=clamp(1-(hd-1.25*T)/(3.2*T),0,1);dreadSet(dread);

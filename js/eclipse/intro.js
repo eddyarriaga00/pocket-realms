@@ -117,8 +117,8 @@ export const INTRO_LINES=[
  'Then the deepest shaft broke through into another world. What climbed out had no shadow of its own, so it took ours. People call the wound a breach. Nobody has found a way to close one for good.',
  'The clans fought the shades together. Then they fought each other for the last bridge south. Both wars were lost. The road was all that was left, and the people who walked it.',
  'The road keepers swore an oath: no stranger turned from the door. A lamp at every crossing. A lock on every gate. The lock is for the monsters. The lamp is for anyone running from them.',
- 'Elias Veyr was a court magician until he broke with the court. They sent him into the Lost Forest. He went on foot, at night, with a baby in his arms. He has never told anyone whose.',
- 'You are the baby. Seven years old now, in a house on stilts at the edge of the wood. No shade has come this far south in your lifetime. The crickets are loud tonight, and the light is going.'
+ 'Elias Veyr was a court magician until he broke with the court. In exile he kept the lamp at the forest crossing. One night two travellers came to him with a baby. By morning he had a cradle beside his bed.',
+ 'You are the baby. Seven years old now, in a house on stilts at the edge of the wood. Elias always brings you home before dark. Tonight you want to catch three crickets first. The crickets are loud tonight, and the light is going.'
 ];
 
 export function openIntro(done,{sfx=()=>{},replay=false,canon=false,project}={}){
@@ -127,7 +127,8 @@ export function openIntro(done,{sfx=()=>{},replay=false,canon=false,project}={})
   if(canon&&!replay){sfx('bellFar');sfx('rainBreath')}
   const current=document.getElementById('chronicle');
   if(current)return current;
-  const d=document.createElement('div');d.id='chronicle';d.setAttribute('role','dialog');d.setAttribute('aria-label','Before Chapter One');
+  const heading=canon?'Before the storm':'Before Chapter One';
+  const d=document.createElement('div');d.id='chronicle';d.setAttribute('role','dialog');d.setAttribute('aria-label',heading);
   d.setAttribute('aria-modal','true');
   d.innerHTML='<div class="ch-art"></div><div class="ch-bars"><i></i><i></i></div><header><small></small><span class="ch-dots"></span></header>'+
     '<section aria-live="polite"><small class="ch-when"></small><h2></h2><p></p></section><footer><button class="ch-skip">'+(replay?'Close':'Skip')+'</button><button class="ch-back" hidden>Back</button><button class="ch-next">Continue</button></footer>';
@@ -178,7 +179,7 @@ export function openIntro(done,{sfx=()=>{},replay=false,canon=false,project}={})
     const old=art.querySelector('.ch-svg');art.insertAdjacentHTML('beforeend',svg);
     stage?.page(i);
     if(old){old.classList.add('out');setTimeout(()=>old.remove(),520)}
-    d.querySelector('header small').textContent='Before Chapter One · '+(i+1)+' / '+pages.length;
+    d.querySelector('header small').textContent=heading+' · '+(i+1)+' / '+pages.length;
     [...dots.children].forEach((e,k)=>e.className=k<i?'past':k===i?'on':'');
     d.querySelector('.ch-when').textContent=P.when;d.querySelector('h2').textContent=P.title;
     p.innerHTML=lines[i].split(' ').map(w=>'<span>'+w.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</span>').join(' ');

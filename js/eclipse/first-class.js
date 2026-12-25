@@ -21,7 +21,7 @@ export function turn(h,delta){
 }
 
 export function hallHint(h){
-  if(!h.register)return ['Chapter 3 · First roll','Read the roll on a north shelf. Side doors lead to classes. The dorm is southwest.'];
+  if(!h.register)return ['Aetheris · First roll','Read the roll on a north shelf. Side doors lead to classes. The dorm is southwest.'];
   if(!h.notes)return ['The missing bearing','Study at any desk. Compare your account with the other student’s sketch.'];
   if(!h.aligned)return ['Three moving rings','Inspect the orrery in the middle of the hall. Turn each ring to the bearing in your notes.'];
   if(!h.oath)return ['The first oath','Read the inscription at the centre of the north wall. Tell Sen how you’ll test the reading.'];
@@ -31,7 +31,7 @@ export function hallHint(h){
 export function hallScene(h,key,seen={}){
   const scene=(id,lines,choices,action)=>({id,lines,choices,action,indoor:true});
   if(key==='starHall:shelf'&&!h.register)return scene('register',[
-    ['study','Chapter 3 · First roll',seen.lastMeal==='draw'?
+    ['study','Aetheris · First roll',seen.lastMeal==='draw'?
       'Six little bowls show through the paper as you set your letter down. The brass key fits beside your name. Inside the drawer is a sketch of the south gate on exam night.':
       seen.lastMeal==='name'?'Your name looks strange here without the other five. You turn the key beside it. In the drawer is a sketch of the south gate on exam night.':
       'You slide the key into the slot beside your name. A drawer clicks open. Inside is a sketch of the south gate, dated the night of your exam.'],

@@ -6,7 +6,7 @@ const stop=(id,x,z,verb,title,hint,lines,choices,action='Continue')=>({
 });
 const spring=stop('mareWater',443.4,213.2,'Fill','A place to stand',
   'Fill the leather bucket at the spring east of the lamp. Kasumi won’t drink from the blackened trough.',[
-    ['river','Chapter 1 · A place to stand','You wash the ash out of the bucket. The water reflects the trees again. Across the clearing a mare knocks twice against her rail.'],
+    ['river','A place to stand','You wash the ash out of the bucket. The water reflects the trees again. Across the clearing a mare knocks twice against her rail.'],
     ['bank','You','For a moment you almost pull the thread. Then you hear her snort. “Coming, Kasumi.”']
   ],null,'Carry the water');
 const rail=stop('mareCare',444.7,205.1,'Tend','Kasumi · The near side',
@@ -64,6 +64,9 @@ export function settlementStop(f){
           ['river','At low tide',clue+' The children walked across. “I found it,” you say. Kasumi turns an ear.']
         ]};
       }
+      if(stage===spring&&f.seen.farewell==='wick')return {...spring,lines:[spring.lines[0],
+        ['bank','You','Two knocks. You look up at the white flame in the lamp. Then Kasumi snorts and rattles the rail again. “Coming.”']
+      ]};
       return stage;
     }
   if(f.step===8&&f.age===12&&f.seen?.rest&&!f.seen.safeRoad){
@@ -121,27 +124,30 @@ export function roadLine(f){
   const m=f.seen||{},trust=f.dawn.trust||{};
   switch(f.step){
     case 5:return [
-      ['tea','Two cups','You pour his tea into the flask before you remember. Lily takes the second cup. Neither of you drinks.'],
+      ['tea','Two cups','You pour his tea into the flask before you remember. Lily takes the second cup. Neither of you drinks.'+
+        (m.farewell==='wick'?' Through the steam you see a thread of white flame at the birches.':'')+
+        (f.promise==='home'?' “I got home, Elias,” you whisper.':'')+
+        (f.household?.peel===3?' Your fingers still smell of orange peel.':'')],
       ['home','Lily',trust.Lily?'“You kept my mitten. Keep this too.” She puts a little bread in your pocket. “Practise three cuts at the red post. Then find Kasumi.”':'“Mum and Dad went south for medicine. I’ll watch the gate. Try three cuts at the red post before you go near Kasumi.”']
     ][f.line];
     case 6:return [
-      ['study','The road south','You pack the book. Three shallow cuts run across the desk. The fourth stops at the skin of a pear.'],
+      ['study','The road south','You tuck '+(f.study==='healing'?'the anatomy notes':'the bridge drawings')+' inside your coat. On the board lies a single curl of pear skin.'],
       ['ravine','The logging road','Elena calls from the crossing. A second voice answers with her exact words, half a breath too late. Kasumi flattens her ears.']
     ][f.line];
     case 7:if(!f.line)return ['rescue','At the crossing','Elena has Daniel’s arm across her shoulders. Behind them a glassback tests the planks. A wolf is already on your bank.'];break;
     case 8:return [
       ['splint','After the fight','You cut a splint for Daniel. He watches you turn the smooth side against the skin, the way Elias taught you.'],
       ['splint','Elena',trust.Elena?'“The scarf. Remember how I tied it round your knee? Same knot. Leave room for the swelling.”':'“Two fingers under the bandage. Good. Can you get him as far as the lamp?”'],
-      ['home','You','“Lily knows the signal. I’ll give the thread two tugs.” Your hand closes on empty air. “I’ll call her.”']
+      ['home','You','“Lily knows the signal.” '+(m.farewell==='wrist'?'You touch the thread round your wrist. There’s nobody on the other end.':'You reach for the thread before you remember the lamp.')+' “I’ll call her.”']
     ][f.line];
     case 9:if(m.safeRoad)return [
-      ['tea','Six in the rain','Elena passes the flask down the line. You hold it until the tea goes cold. Then you take the last swallow.'],
+      ['tea','Six in the rain','Elena passes the flask down the line. You hold it until the tea goes cold. '+(m.rest==='song'?'“Eighty-six steps,” Daniel says. “Counting with you helped.”':'Daniel steadies the flask for you. “My turn to give you a hand.”')],
       ['ticket','Daniel',m.wreck==='tide'?'“That tide mark you drew saved us a whole morning. The west road is dry now.”':'“Amelia showed me your drawing. Someone cut a step for every child. We could do that at the well.”'],
       ['ticket','You','“Where do I sleep?” The question comes out small. You try again. “I can take the floor.”'],
-      ['ticket','Elena','“You take the bed by the window. Leo kicks. If he tells you otherwise, ask his sister.”'],
+      ['ticket','Elena',(f.rescue==='straps'?'“I can work nights to cover the roots. You still have a bed.” She squeezes your hand. ':'')+'“You take the bed by the window. Leo kicks. If he tells you otherwise, ask his sister.”'],
       ['city','The settlement','The washhouse is the last building inside the ward. Through an open window you hear a kettle begin to sing.']
     ][f.line];break;
-    case 10:if(m.shelter&&f.line===1)return ['desk','Amelia',m.shelter==='drip'?'“That little loop you tied kept the beds dry.” She clears half her desk. “Show me how.”':'“The crates worked. I saved the flat one for your feet.” She moves her books so you can sit beside her.'];break;
+    case 10:if(m.shelter&&f.line===1)return ['desk','Amelia',(f.household?.desk?'She moves the candle back to the middle of your shared desk. ':'')+(m.shelter==='drip'?'“That little loop you tied kept the beds dry.” She clears half her desk. “Show me how.”':'“The crates worked. I saved the flat one for your feet.” She moves her books so you can sit beside her.')];break;
     case 13:if(m.safeRoad&&f.line===1)return ['form','Elena','“Three winters from now you can sign the register for yourself. Until then, your bed is yours. Even when you’re cross with us.”'];break;
   }
 }

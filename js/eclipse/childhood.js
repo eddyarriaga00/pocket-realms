@@ -159,7 +159,7 @@ export const CHILD=[
   {cue:'ashes',kind:'scene',age:7,hour:.7,cap:'The cottage step, tonight',returnHome:true,at:DOOR,elias:[439.7,203.4],lines:[
     ['register','Elsewhere','The gods open their register to write the child’s name. For the first time, the page has nothing to say. You are not in it.'],
     ['home','Elias','“That is the whole of it. Neither of them came back. She left a light on for me once. So we leave one.”']]},
-  {cue:'hearth',kind:'card',n:3,title:'The house on stilts',sub:'One year later · Shibu, age eight',age:8,hour:.3,at:DOOR,elias:[439.7,204.4]},
+  {cue:'hearth',kind:'card',n:3,title:'The house on stilts',sub:'One year later · Age eight',age:8,hour:.3,at:DOOR,elias:[439.7,204.4]},
   {cue:'forest',kind:'seq',age:8,hour:.3,elias:[439.7,204.4],follow:1,verb:'Read tracks',tracking:true,landmark:'the hare prints',title:'The first frost',
     steps:['Look east of the cottage for two long prints beside two small ones.','Follow the long prints northeast to the flattened grass.','Turn southeast. Look for the gap in the tracks.','Walk east toward the shore. Find where the trail ends.'],
     say:[[1,'Eight years old and you still put your boots on the wrong feet.'],[5,'I swapped them. You were taking too long.','You'],[10,'Then you can tell me which way our visitor went.']],hint:'Elias has found prints in the frost. Read the marks or find her by the shore.',r:1.5,pts:[
@@ -435,7 +435,7 @@ function tea(api,done){
     bar.style.cssText='display:block;width:'+Math.round(Math.min(1,lv[i]||0)*100)+'%;height:3px;background:#e9e3d8'};
   const end=()=>{live=false;draw();s.clear();s.say(api.practiced?'He goes on kneading. Between turns of the dough he reaches for his cup, exactly where you set it.':spills+shorts?'He looks at the two cups a moment longer than tea deserves. “Level. Good. A wiped table is still a table.”':'He looks at the two cups a moment longer than tea deserves. “Level. First time.” It is the nearest he comes to boasting about you.');removeEventListener('pointerup',up);removeEventListener('pointercancel',up);tableThread(s,api,done)};
   const up=e=>{if(!held||!live||e.pointerId!==pouringId)return;held=false;const v=lv[i];
-    if(v<.72){shorts++;s.say(['More. That is a cup for someone you want to leave.','Up to the line, Shibu. The tea is not rationed.'][shorts%2])}
+    if(v<.72){shorts++;s.say(['More. That is a cup for someone you want to leave.','Up to the line. The tea is not rationed.'][shorts%2])}
     else{api.sfx('ui');if(i===0){i=1;s.say('Now yours. The same. Nobody at this table gets less.')}else end()}
     draw()};
   const lastDraw=last;let wasPouring=false;
@@ -920,5 +920,13 @@ function measure(api,done){
   s.say('Elias anchors the cord. “A span is thumb to little finger.” Pull the bead to the gold ring and release.'+(manual?'':' Or tap Tie as it passes.'));
   if(manual)s.btn('Measure one span',()=>{place(marks[n]);tie()});
   else{s.btn('Tie',tie);requestAnimationFrame(tick)}
+}
+// Only the first chase starts after the handover and before reaching home.
+export function keeperPockets(beat){
+  const rows=[['Lantern',beat.chapterDay>1?'The shutter closes without a sound.':'Shuttered. You did not want to be seen arriving.']];
+  if(beat.hunter&&!beat.noBaby)rows.push(
+    ['The child','Tucked inside your coat. You can feel his breath through the wool.'],
+    ['Brass bell','Tied to the blanket. You can throw its sound down the road.']);
+  return rows;
 }
 export const GAMES={flint,map,anatomy,measure,mark,tea};
