@@ -6,6 +6,35 @@ import {passage,memories} from '../js/eclipse/passage.js';
 import {termChapters} from '../js/eclipse/term.js';
 import {standing,attend} from '../js/eclipse/college.js';
 
+import {campusLayout,campusScene,wings} from '../js/eclipse/campus.js';
+
+// Both orders must work without repeating the offer or claiming the opposite choice.
+for(const key of Object.keys(wings)){
+  const notes=new Set(),after=new Set();
+  for(const answer of ['help','listen']){
+    const college={},room={x:0,y:0,L:{...campusLayout(key),house:{college,people:[{x:4,z:3}]}}};
+    const talk=()=>campusScene(room,true);
+    const initial=talk();
+    college[initial.id]=answer;
+    assert.equal(talk().choices,undefined);
+    assert.notEqual(talk().lines[0][2],initial.reply(answer)[2]);
+    assert.equal(college[key],undefined);
+    const note=memories({seen:{},hall:college});
+    assert.ok(note.includes(wings[key].student));
+    notes.add(note);
+    college[key]=true;
+    const followup=talk().lines[0][2];
+    after.add(followup);
+    delete college[initial.id];
+    assert.notEqual(talk().lines[0][2],initial.lines[0][2]);
+    assert.deepEqual(talk().choices,initial.choices);
+    college[initial.id]=answer;
+    assert.equal(talk().lines[0][2],followup);
+  }
+  assert.equal(notes.size,2);
+  assert.equal(after.size,2);
+}
+
 const clone=f=>JSON.parse(JSON.stringify(f));
 for(const index of [0,1]){
   let f={campaign:true,edition:1,step:21,age:18,publicExam:true,dawn:{lessons:{seal:1}},seen:{},hall:{}};

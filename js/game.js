@@ -3387,12 +3387,18 @@ function use(a0) {
     const peer=room.L.house.people[0];
     if(a.resident)peer.facing=peer.talking=true;
     releaseControls();keeperOpen=true;paused=true;sfx('page');
+    // Entering the reply or practical result commits the decision, even if
+    // the player closes the app before dismissing that page.
+    const recordCampus=()=>{
+      if(page.line!==1||(a.resident&&!page.result))return;
+      f.hall[part.id] ||= page.result||true;
+      save(true);
+    };
     forestScene(page,()=>{
       peer.facing=peer.talking=false;
-      f.hall[part.id] ||= page.result||true;
       keeperOpen=false;releaseControls();paused=overlayOpen();resetTiming();
-      save(true);renderJournal();renderQuest();renderUsePrompt();
-    },()=>{},part,P.look.avatar);
+      renderJournal();renderQuest();renderUsePrompt();
+    },recordCampus,part,P.look.avatar);
     return;
   }
   if(ROOM.chapter&&(a.resident||a.job)){

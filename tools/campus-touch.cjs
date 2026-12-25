@@ -1,7 +1,7 @@
-const {chromium}=require('playwright');
+const {chromium,webkit}=require('playwright');
 const assert=require('node:assert/strict');
 (async()=>{
- const browser=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--enable-unsafe-swiftshader']});
+ const browser=process.env.WEBKIT?await webkit.launch({executablePath:process.env.WEBKIT}):await chromium.launch({executablePath:process.env.CHROMIUM,args:['--enable-unsafe-swiftshader']});
  try{
   const p=await browser.newPage({viewport:{width:382,height:580},isMobile:true,hasTouch:true,serviceWorkers:'block'});
   p.setDefaultTimeout(120000);
@@ -9,7 +9,7 @@ const assert=require('node:assert/strict');
   p.on('pageerror',e=>{errors.push(e.message);console.error(e.stack)});
   p.on('console',m=>{if(m.text().includes('Game frame failed')){errors.push(m.text());console.error(m.text())}});
   await p.route('https://**',r=>r.abort());
-  await p.goto('http://127.0.0.1:8175/play.html?canon');
+  await p.goto((process.env.BASE||'http://127.0.0.1:8175')+'/play.html?canon');
   await p.tap('#start.ready #tapGo');
   await p.tap('#enter');
   await p.waitForSelector('#chronicle.in');
@@ -77,7 +77,29 @@ const assert=require('node:assert/strict');
     const pos=await p.evaluate(()=>__game.room.view().L.house.people[0].z);
     await local(4.86,pos);await tap('Talk');
     await p.evaluate(()=>window.renderShot());
-    await next();await next();
+    const answer=key==='nightRoom'?'listen':'help';
+    await next(answer==='listen'?1:0);
+    const stored=async(id,value)=>p.evaluate(([id,value])=>Object.values(localStorage).some(data=>{
+      try{return JSON.parse(data)?.stats?.lostForest?.hall?.[id]===value}catch{return false}
+    }),[id,value]);
+    assert.ok(await stored('meet_'+key,answer),'Classmate choice missing while reading the reply');
+    assert.equal(await stored(key,true),false);
+    if(key==='wardLab'&&process.argv.includes('--reload-peer')){
+      await p.reload({waitUntil:'domcontentloaded'});
+      await p.tap('#start.ready #tapGo');
+      await p.waitForFunction(()=>document.querySelector('#boot.out')&&window.__game?.P.stats.lostForest?.hall&&!!window.__r3);
+      await p.evaluate(()=>{window.renderShot=__r3.render;__r3.render=()=>{}});
+      assert.equal(await p.evaluate(()=>__game.P.stats.lostForest.hall.meet_wardLab),answer);
+      console.log('Restored classmate choice',await p.evaluate(()=>__game.room.chapter));
+      await spot(416.5,193);await tap('Inside');
+      await local(x,z);await tap('Enter');
+      await local(4.86,await p.evaluate(()=>__game.room.view().L.house.people[0].z));
+      await tap('Talk');
+      await p.waitForSelector("#forestScene footer button",{timeout:6000});
+      assert.equal(await p.locator('#forestScene footer button').count(),1);
+      assert.match(await p.innerText('#forestScene'),/little slack/);
+    }
+    await next();
     await local(7,6.1);await tap('Practice');
     await next();
     if(key==="nightRoom"){await next(0);await wait(2300)}
@@ -90,9 +112,10 @@ const assert=require('node:assert/strict');
       await p.tap('#precisionCut button');
       await p.tap('#precisionCut button');
     }
+    assert.ok(await stored(key,true),'Practical missing on its result page');
     await next();
     const h=await p.evaluate(()=>__game.P.stats.lostForest.hall);
-    assert.equal(h['meet_'+key],'help');assert.equal(h[key],true);
+    assert.equal(h['meet_'+key],answer);assert.equal(h[key],true);
     await local(7,9.28);await tap('Leave');
     assert.equal(await p.evaluate(()=>__game.room.chapter),'starHall');
   }

@@ -599,6 +599,17 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
     d.scrollTop=0;
     el('footer button').focus({preventScroll:true});
   }
+  // A secondary interaction opens on pointerdown. Mobile WebKit can deliver
+  // that same tap's click to the newly opened dialogue, skipping its first
+  // page or even selecting an answer. Accept pointer clicks begun here only.
+  let pressedHere=false;
+  d.addEventListener('pointerdown',()=>{pressedHere=true},true);
+  d.addEventListener('pointercancel',()=>{pressedHere=false},true);
+  d.addEventListener('click',e=>{
+    if(!e.isTrusted||!e.detail)return; // keyboard, assistive and scripted activation
+    if(!pressedHere){e.preventDefault();e.stopImmediatePropagation()}
+    pressedHere=false;
+  },true);
   d.addEventListener('click',e=>{if(active()&&!d.querySelector('#precisionCut')&&part.id!=='seventhMark'&&!d.classList.contains('practical')&&d.classList.contains('cine')&&!d.classList.contains('choice')&&!e.target.closest('button,input,select,textarea,a,summary,[role=button]'))el('footer button')?.click()}); /* tap anywhere to go on */
   d.oncancel=e=>e.preventDefault();
   d.onkeydown=e=>e.stopPropagation();
