@@ -9972,8 +9972,12 @@ const STUDY={id:'study',verb:'Choose',title:'The empty chair',lines:[
   ['study','Six weeks later','A page falls out of Elias’s anatomy book. On the back is a table of magical limits. Every known ability has a ceiling. Yours has none.'],
   ['home','At the table','Every evening you set a problem for the empty chair. Every morning you try to prove yesterday’s answer wrong. What do you study?']
 ],choices:[['bridge','Loads and bridges'],['healing','Healing and anatomy']]};
-function forestAsk(stop,done){
-  const f=P.stats.lostForest,page={step:-1,line:0,age:f.age};
+// Keep winterChoice active until the last cut. Each packing scene has two
+// pages. Only commit the study reward and year change when the lesson ends.
+function packingScene(f){
+  const page={step:-1,line:f.line===1?1:0,age:f.age};
+  const checkpointPage=()=>{f.line=page.line;save(true)};
+  let stop=f.keepsake?STUDY:KEEPSAKE;
   if(f.dawn&&stop.id==='study')stop={...stop,lines:[
     ['study','Between the pages','You shake the ash from Elias’s anatomy book. A chart slips out. Every power on it has a limit. Beside Eclipse he drew an open circle.'],
     ['home','One dry pocket','The strap on your satchel gives way. You can carry one set of loose notes inside your coat. Which do you save?']
@@ -9986,19 +9990,33 @@ function forestAsk(stop,done){
     ],choices:stop.choices.map(c=>c[0]==='thread'?['thread','The measuring spool']:c)};
   }
   releaseControls();paused=true;
-  forestScene(page,()=>{
-    if(stop.id!=='study'){done(page.result);return}
+  if(!f.keepsake||f.packing==='study'){
+    forestScene(page,()=>{
+      if(f.keepsake){f.packing=page.result;f.line=0;save(true);packingScene(f);return}
+      f.keepsake=page.result;
+      f.line=0;
+      save(true);
+      toast(KEEPSAKE_NOTE[f.keepsake],3600);
+      showForest();
+    },checkpointPage,stop,P.look.avatar);
+  }else{
     /* the pear: the first cut that stopped where it was told to */
     const after={id:'pear',action:'Three winters later',lines:[
-      ['study',page.result==='healing'?'Healing and anatomy':'Loads and bridges',page.result==='healing'?'A healer has to get blood to the fingers. Closing the wound is only half the answer.':'The bridge broke because you counted the weight of the snow and forgot the weight of the men coming to clear it.'],
+      ['study',f.packing==='healing'?'Healing and anatomy':'Loads and bridges',f.packing==='healing'?'A healer has to get blood to the fingers. Closing the wound is only half the answer.':'The bridge broke because you counted the weight of the snow and forgot the weight of the men coming to clear it.'],
       ['slash','The first winter','You teach yourself to stop a cut at a chosen depth. Your first success is a pear, sliced through the skin without spilling a drop of juice.']]};
     if(f.dawn){
       after.action='Try the cut';
       after.lines[1][1]='Before you leave';
       after.lines[1][2]='You set a pear on the board. The first stroke goes through the fruit and into the bench. Tomorrow you’ll have to tell Daniel. Tonight there’s one pear left.';
     }
-    forestScene({step:-1,line:0,age:f.age,dawn:f.dawn},()=>done(page.result),()=>{},after,P.look.avatar);
-  },()=>{},stop,P.look.avatar);
+    page.dawn=f.dawn;
+    forestScene(page,()=>{
+      f.study=f.packing;
+      delete f.packing;delete f.interlude;delete f.dialogueStop;
+      f.age=f.dawn?12:15;f.step=6;f.line=0;
+      save(true);showForest();
+    },checkpointPage,after,P.look.avatar);
+  }
 }
 // ---- Childhood: chapters 1 to 3, played before the age-twelve opening ----
 let sysCamT=0;
@@ -10985,16 +11003,19 @@ function showForest(){
     });
     return;
   }
-  if(stop?.id==='winterChoice'&&!f.keepsake){
-    forestAsk(KEEPSAKE,r=>{f.keepsake=r||'bell';save();toast(KEEPSAKE_NOTE[f.keepsake],3600);showForest()});return;
+  if(stop?.id==='winterChoice'&&(!f.keepsake||f.packing)){
+    packingScene(f);return;
   }
   if(stop){
     // Use a separate page cursor so a stop never triggers a chapter transition.
     const page={step:-1,line:f.line,age:f.age,dawn:f.dawn,conversations:f.conversations,response:f.household?.response,signalled:f.household?.escape==='safe',practiced:f.household?.practiced,tableAge:f.child?.threadAge,slack:f.household?.slack};
     forestScene(page,()=>{
+      if(stop.id==='winterChoice'&&page.result==='grow'){
+        f.packing='study';f.line=0;save(true);packingScene(f);return;
+      }
       delete f.line;delete f.interlude;delete f.dialogueStop;
       if(stop.id==='winterChoice'){
-        if(page.result==='grow'){forestAsk(STUDY,r=>{f.study=r||'bridge';f.age=f.dawn?12:15;f.step=6;f.line=0;showForest()});return}
+        save(true);
         paused=false;refreshWinter();openJournal('story');return;
       }
       settle(f,stop.id,page.result);
