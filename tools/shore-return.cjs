@@ -1,0 +1,79 @@
+// Isolated partial checkpoints at Kasumi's rail, the ferry and the return.
+// Move between stations directly, then use the real touch actions and saves.
+const {webkit}=require('playwright'),assert=require('node:assert/strict');
+(async()=>{
+  const browser=await webkit.launch({executablePath:process.env.WEBKIT});
+  try{
+    for(const id of ['rail','ferry','stale']){
+      if(process.argv[2]&&!process.argv.slice(2).includes(id))continue;
+      const p=await browser.newPage({viewport:id==='rail'?{width:435,height:640}:{width:640,height:435},
+        hasTouch:true,isMobile:true,serviceWorkers:'block'});
+      const errors=[];
+      p.setDefaultTimeout(20000);
+      p.on('pageerror',e=>errors.push(e.message));
+      p.on('console',m=>{if(/frame failed|save could not|shader error/i.test(m.text()))errors.push(m.text())});
+      await p.route('https://**',r=>r.abort());
+      await p.addInitScript(id=>{
+        const key='pocketrealms.save.v2';
+        if(localStorage.getItem(key))return;
+        const rail=id==='rail',stale=id==='stale';
+        const lostForest={campaign:true,edition:1,age:12,step:5,mode:'standard',line:1,
+          dialogueStop:rail?'mareCare':'wreck',interlude:!rail,away:id==='ferry',
+          seen:stale?{wreck:'steps'}:{mareWater:true},dawn:{intro:1,road:1,trust:{Kasumi:'1'},firstBridge:'mine'}};
+        localStorage.setItem(key,JSON.stringify({v:3,wv:3,name:'Aster',x:(rail?444.7:472.2)*16,y:(rail?205.1:217.2)*16,
+          hp:77,maxHp:100,food:90,warm:100,inv:{wood:7},lvl:6,floor:1,t:.31,day:2,stats:{lostForest}}));
+      },id);
+      const start=async()=>{
+        await p.tap('#start.ready #tapGo');
+        await p.waitForSelector('body.playing #boot.out',{state:'attached'});
+      };
+      const read=()=>p.evaluate(()=>__game.P.stats.lostForest);
+      const move=(x,y)=>p.evaluate(([x,y])=>{Object.assign(__game.P,{x:x*16,y:y*16,swim:false})},[x,y]);
+      const use=label=>p.tap('#bUse:has-text("'+label+'")');
+      const next=()=>p.tap('#forestScene footer button');
+      await p.goto((process.env.BASE||'http://127.0.0.1:8203')+'/play.html');
+      await start();
+      if(id==='rail'){
+        await p.tap('#forestScene footer button:has-text("palm")');
+        await p.waitForSelector('#quest:has-text("The deer path")');
+        assert.equal((await read()).dawn.trust.Kasumi,2);
+        await p.tap('#bRide');
+        await p.waitForFunction(()=>__game.P.riding&&!__game.P.mount);
+        await move(461.6,210.2);
+        await p.waitForSelector('#storyHint:has-text("then choose Track")');
+        await p.tap('#bRide');
+        await p.waitForFunction(()=>!__game.P.riding&&!__game.P.mount);
+        await use('Track');await next();
+        await move(472.2,217.2);
+        await use('Survey');await next();
+      }
+      if(id==='ferry'){
+        assert.equal((await read()).storyPlace.label,'The burned ferry');
+        await use('Resume story');
+      }
+      if(id!=='stale'){
+        await p.waitForSelector('#forestScene.choice');
+        await p.reload();await start();
+        assert.match(await p.innerText('#forestScene p'),/chisel/);
+        await p.tap('#forestScene footer button:has-text("'+(id==='rail'?'Amelia':'Daniel')+'")');
+      }
+      await p.waitForSelector('#quest:has-text("Bring Kasumi back")');
+      assert.equal(await p.locator('#forestScene[open]').count(),0);
+      await move(444.7,205.1);await use('Groom');
+      await p.waitForSelector('#forestScene:has-text("salt dries")');
+      await next();
+      await p.waitForSelector('#quest:has-text("The road out")');
+      await p.reload();await start();
+      const f=await read();
+      assert.deepEqual([f.seen.wreck,f.seen.railHome,f.dawn.trust.Kasumi,f.dialogueStop],
+        [id==='ferry'?'tide':'steps',true,id==='rail'?3:2,undefined]);
+      if(id!=='rail')assert.equal(f.seen.mareCare,undefined);
+      assert.equal(f.dawn.trust.Daniel,id==='ferry'?1:undefined);
+      assert.equal(f.dawn.trust.Amelia,id==='rail'?1:undefined);
+      assert.equal(await p.evaluate(()=>__game.P.inv.wood),7);
+      assert.deepEqual(errors,[]);
+      console.log(id,'passed');
+      await p.close();
+    }
+  }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

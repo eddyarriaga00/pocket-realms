@@ -53,10 +53,32 @@ const assisted={...yard,hint:'Daniel has a spare line. Meet him at the west edge
   ['table','Daniel','“Kept that spare coil for you.” He hooks the loop over a pole. Rain runs down the rope toward the blankets. “What do you reckon?”']
 ]};
 const ride=[spring,rail,path,ferry,returnRoad,leave];
+const stopOrder={
+  5:ride.map(s=>s.id),
+  8:['rest','safeRoad'],
+  9:['boundary','guyRope','shelter']
+};
+// A named page is a stronger checkpoint than earlier optional answers.
+// Do not project the next scene onto the old set if its answer already saved.
+function restoreRoadPage(f){
+  const route=stopOrder[f.step],id=f.dialogueStop;
+  if(!route||!id||!route.includes(id)||id==='winterChoice'||f.packing)return;
+  const index=route.indexOf(id);
+  if(f.step===5)f.cuts=3;
+  if(f.step===9)(f.seen??={}).safeRoad=true;
+  if(route.slice(index).some(key=>f.seen?.[key])){
+    delete f.line;delete f.interlude;delete f.dialogueStop;
+    return;
+  }
+  if(f.step===5&&f.winter?.active)f.winter.active=false;
+  f.interlude=true;
+  f.line=Number.isInteger(+f.line)&&+f.line>=0?+f.line:0;
+}
 // Later checkpoints prove the cart reached the ward. Recover the route,
 // never the answers or trust earned along it.
 export function restoreSettlement(f){
   restoreFamily(f);
+  if(f.dawn&&f.age===12)restoreRoadPage(f);
   if(f.step===14&&f.dawn&&f.seasons&&(f.seen?.thaw||f.seen?.homework))
     f.age=Math.max(f.age||0,16);
   if(!f.dawn||f.step<9||f.step>13)return;
@@ -69,7 +91,8 @@ export function settlementStop(f){
   if(!f.dawn)return null;
   if(f.step===13)return yearStop(f);
   if(f.step===5&&f.cuts>=3&&!f.winter?.active){
-      const stage=nextMilestone(ride,f.seen);
+      const pending=f.interlude&&f.dialogueStop&&ride.find(s=>s.id===f.dialogueStop);
+      const stage=pending||nextMilestone(ride,f.seen);
       if(!stage)return null;
       if(stage===ferry&&f.dawn.firstBridge){
         const clue=f.dawn.firstBridge==='mine'?'The marks are a chisel’s width. The little stair Elias cut in the flour runs down the rock.':'You walk two fingers down the rock as Elias did on the board. Each step is just a child’s stride.';
@@ -104,6 +127,8 @@ export function settlementStop(f){
     ]};
   }
   if(f.step===9&&f.seen?.safeRoad){
+    if(f.interlude&&f.dialogueStop==='guyRope')return cord;
+    if(f.interlude&&f.dialogueStop==='shelter')return f.seen.guyRope?yard:assisted;
     if(!f.seen.boundary&&!f.seen.guyRope&&!f.seen.shelter)return well;
     if(!f.seen.shelter){
       if(f.dawn.trust?.Daniel&&!f.seen.guyRope)return assisted;
@@ -125,14 +150,11 @@ export function settle(f,id,answer){
   if(!f.dawn)return;
   finishYear(f,id);
   if(f.seasons&&id==='thaw')f.age=16;
-  if(id==='railHome'&&!f.seen?.railHome){
-    const trust=f.dawn.trust??={};
-    trust.Kasumi=(trust.Kasumi||0)+1;
-  }
-  const person=rewards[id]?.[answer];
+  const person=id==='railHome'?'Kasumi':rewards[id]?.[answer];
   if(!person||f.seen?.[id])return;
   const trust=f.dawn.trust??={};
-  trust[person]=(trust[person]||0)+1;
+  const previous=Number(trust[person]);
+  trust[person]=(Number.isSafeInteger(previous)&&previous>0?previous:0)+1;
 }
 
 const hitch={x:444.7,y:205.1};

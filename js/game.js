@@ -45,7 +45,7 @@ import {passage,awakening,restoreAwakening,memories,sealReady,SNARE} from './ecl
 import {systemRecord,eclipseBonus} from './eclipse/private-system.js';
 import {pauseMenu} from './eclipse/pause-menu.js';
 import {heroAge,heroIcon,ageLabel} from './eclipse/growth.js';
-import {stations as forestStations,available as winterAvailable,restoreWinter,winterGoal,winterNotes,winterSupplies,useWinterSupply,advanceWinter,winterComplete} from './eclipse/winter.js';
+import {stations as forestStations,available as winterAvailable,restoreWinter,winterGoal,winterNotes,winterSupplies,useWinterSupply,provisionAmount,advanceWinter,winterComplete} from './eclipse/winter.js';
 import {keepers,nearKeeper,meetKeeper,keeperNotes,guardReady,courier} from './eclipse/keepers.js';
 import {openIntro} from './eclipse/intro.js';
 import {keeperPockets,supperPages,homeHint,postCall,bannerChoices,bannerMemory,cricketCall,cricketGreeting,lastEvening,KUMO_RAIL,followRide,underBridgeCover,chaseMarker,childGoal,homecoming,blanketPace,hunterPace,echoSeconds,CHILD,CHILD_BOUNDS,SCALE as CHILD_SCALE,GAMES as CHILD_GAMES,MARE} from './eclipse/childhood.js';
@@ -3716,11 +3716,26 @@ function quaff() { // the tonic quick slot: H on a keyboard, RT on a controller,
 function perk(k) { return !!((P.stats.civic || {}).perks || {})[k]; } // classes passed at the Academy (js/civic.js)
 const EAT_ORDER = ['cfish', 'cooked', 'pepper', 'berry', 'gel', 'meat'];
 const USE_ICON = { Hoops: '🏀', Balloon: '🎈', 'Driving range': '⛳', 'Sky Wheel': '🎡', Rampage: '💀', Land: '🛬', Fortune: '🎋', Dive: '🤿', Diving: '🤿', Monorail: '🚝', Riding: '🚝', 'Work a shift': '☕', Home: '🏠', 'Buy home': '🏠', Wardrobe: '👕', Laptop: '💻', Relax: '🛋', 'Watch TV': '📺', Fridge: '🍛', Trophies: '💠', 'Board train': '🚇', 'Tap in': '🚇', Gates: '🚇', 'Vault gate': '🏃', Wait: '⏱', Upstairs: '🚪', Vending: '🥤', 'Tip $1': '🎸', 'Line map': '🗺', 'Get in': '🌸', 'Get out': '🌸', Board: '🚌', 'Bus stop': '🔔', ATM: '🏧', Leave: '🚪', Browse: '🛒', Checkout: '🏪', Rob: '🔫', Robbing: '💰', Drink: '🥤', Sit: '🪑', Stand: '🧍', Metro: '🚇', Order: '🍜', Spray: '🎨', 'Grab cash': '💰', 'Open chest': '🗝', 'Time trial': '⏱', Eat: '🍖', Talk: '💬', Ring: '🔔', 'Reel!': '🎣', 'Wait…': '🎣', Fish: '🎣', Trial: '⚔', Open: '🗝', Jobs: '📋', Guild: '📋', Forge: '⚒', Shop: '🛒', Rest: '🛏', Chest: '📦', Pick: '🌱', Sleep: '💤', 'Cook all': '🍳', Cook: '🍳', Smelt: '🔥', Feed: '🔥', Write: '✎', Ascend: '⛩', Descend: '⛩', Gate: '⛩', Sealed: '🔒' };
+// Backpack previews and use share the same bonuses, caps and raw meat penalty.
+function foodEffect(k){
+  const [food,hp,,warm=0]=FOOD[k],f=P.stats.lostForest;
+  const trained=perk(k==='tonic'?'aid':'cook');
+  return [
+    Math.min(100-P.food,provisionAmount(f,food,trained)),
+    clamp(provisionAmount(f,hp,trained),1-P.hp,P.maxHp-P.hp),
+    Math.min(100-P.warm,warm)
+  ];
+}
 function eatItem(k) {
   if (!FOOD[k] || !(P.inv[k] > 0) || P.dead) return false;
-  const [food0, hp0, col, warm] = FOOD[k], kk = (k === 'tonic' ? (perk('aid') ? 1.3 : 1) : perk('cook') ? 1.3 : 1) * (P.stats.lostForest?.keepsake === 'book' ? 1.15 : 1), food = food0 > 0 ? Math.round(food0 * kk) : food0, hp = hp0 > 0 ? Math.round(hp0 * kk) : hp0; P.inv[k]--;
-  P.food = Math.min(100, P.food + food); P.hp = clamp(P.hp + hp, 1, P.maxHp); if (warm) P.warm = Math.min(100, P.warm + warm);
-  float(P.x, P.y - 20, k === 'tonic' ? '+50 HP' : k === 'meat' || k === 'fish' ? `raw... +${food} food` : `+${food} food${warm ? ' · warm' : ''}`, col); sfx('eat'); if (k === 'tonic') burst(P.x, P.y - 12, '#ff8a8a', 12, 40, 0.6, -30);
+  const [food,hp,warm]=foodEffect(k);
+  if(k==='tonic'&&hp<=0)return false;
+  P.inv[k]--;
+  P.food+=food; P.hp+=hp; P.warm+=warm;
+  const label=k==='tonic'?'+'+Math.ceil(hp)+' HP':
+    (k==='meat'||k==='fish'?'raw... ':'')+'+'+Math.ceil(food)+' food'+(warm?' · warm':'');
+  float(P.x,P.y-20,label,FOOD[k][2]);sfx('eat');
+  if(k==='tonic')burst(P.x,P.y-12,'#ff8a8a',12,40,0.6,-30);
   if (k === 'cooked') { P.stats.ateCooked++; checkQuest(); }
   renderInv(); return true;
 }
@@ -6360,10 +6375,10 @@ const MENU = {
     if (itemSel) {
       const [d, w] = ITEM_INFO[itemSel] || ['', ''], n = P.inv[itemSel] || 0, food = FOOD[itemSel];
       const uses = RECIPES.filter(r=>r.cost[itemSel] && !r.once?.());
-      const bonus = food && (itemSel === 'tonic' ? perk('aid') : perk('cook')) ? 1.3 : 1;
-      const delta = food && [Math.min(100-P.food,Math.round(food[0]*bonus)),Math.min(P.maxHp-P.hp,food[1]>0?Math.round(food[1]*bonus):food[1]),Math.min(100-P.warm,food[3]||0)];
-      const effect = food && delta.map((d,i)=>Math.round(d) ? (d>0?'+':'')+Math.round(d)+' '+['food','HP','warmth'][i]:'').filter(Boolean).join(' · ');
-      det = `<div class="idet box">${img(itemSel)}<div><b>${ITEM_NAMES[itemSel]} <span style="color:var(--mute)">×${n}</span></b><p>${d}</p><small>${w}</small>${food ? `<strong class="effect">${effect || "Already full"}</strong>` : ""}</div>${food ? `<button class="btn" data-eat="${itemSel}" ${n ? '' : 'disabled'}>${itemSel==='tonic'?'Drink':'Eat'}</button>` : ''}</div>
+      const delta=food&&foodEffect(itemSel);
+      const effect=food&&delta.map((d,i)=>d?(d>0?'+':'')+Math.sign(d)*Math.ceil(Math.abs(d))+' '+['food','HP','warmth'][i]:'').filter(Boolean).join(' · ');
+      const usable=n&&(itemSel!=='tonic'||delta[1]>0);
+      det = `<div class="idet box">${img(itemSel)}<div><b>${ITEM_NAMES[itemSel]} <span style="color:var(--mute)">×${n}</span></b><p>${d}</p><small>${w}</small>${food ? `<strong class="effect">${effect || "Already full"}</strong>` : ""}</div>${food ? `<button class="btn" data-eat="${itemSel}" ${usable ? '' : 'disabled'}>${itemSel==='tonic'?'Drink':'Eat'}</button>` : ''}</div>
       <div class="uses">${n && droppable.has(itemSel)?`<button class="placeItem" data-placeitem="${itemSel}">Drop one</button><button data-field="star/${itemSel}" aria-pressed="${!!P.stats.fieldNotes?.stars?.[itemSel]}">${P.stats.fieldNotes?.stars?.[itemSel]?'★ Starred':'☆ Star'}</button>`:''}${gatherTypes.includes(itemSel)?`<button data-findmat="${itemSel}">⌖ Find nearby</button>`:''}${uses.map(r=>`<button data-recipe="${r.id}">${r.name} ›</button>`).join('')}</div>`;
     }
     const tl = P.stats.trinkets || [], tr = tl.map((t, i) => `<div class="trk box ${P.stats.wornI === i ? 'on' : ''}" style="--rc:${RARITY[t.r][1]}"><div><b>${t.n}</b><small>${RARITY[t.r][0]} · ${TRINKETS[t.s][3](t.v)}</small>${(() => { const w = tl[P.stats.wornI]; if (!w || P.stats.wornI === i) return ''; if (w.s === t.s) { const d = Math.round((t.v - w.v) * 10) / 10, u = TRINKETS[t.s][3](1).includes('%') ? '%' : ''; return `<small class="cmp ${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${d > 0 ? `▲ ${d}${u} better than what you wear` : d < 0 ? `▼ ${-d}${u} worse than what you wear` : '= the same as what you wear'}</small>`; } return `<small class="cmp swap">⇄ instead of ${TRINKETS[w.s][3](w.v)}</small>`; })()}</div><button class="btn" data-wear="${i}">${P.stats.wornI === i ? 'Take off' : 'Wear'}</button><button class="btn ghost" data-scrap="${i}" title="Sell for cash">$${5 * (t.r + 1)}</button></div>`).join('');
@@ -6576,7 +6591,7 @@ $('#tabbody').addEventListener('click', e => {
     sfx('ui');save();return;
   }
   const ti = t.closest('[data-title]'); if (ti) { P.stats.title = ti.dataset.title; sfx('ui'); renderBag(); save(); return; }
-  const ea = t.closest('[data-eat]'); if (ea) { if (eatItem(ea.dataset.eat)) renderBag(); return; }
+  const ea = t.closest('[data-eat]'); if (ea) { if (eatItem(ea.dataset.eat)) { renderBag(); save(); } return; }
   const rs = t.closest('[data-rsel]'); if (rs) { craftSel = craftSel===rs.dataset.rsel?null:rs.dataset.rsel; sfx('ui'); renderBag(); return; }
   const cr=t.closest('[data-craft]');
   if(cr){
@@ -8049,7 +8064,9 @@ function storyHint(goal){
     return P.riding?'Stop on the sand and tap Horse to get down. Stay on this bank.':
       'Stay on the sand. Follow the marker and choose Survey to inspect the burned ferry.';
   if(dist(P,goal)>=1.52*T)return goal.hint;
-  if(goal.id==='railHome')return P.riding?'Tap Horse to dismount at the rail.':'Choose Groom to brush the salt from Kasumi’s coat.';
+  if(P.riding&&goal.verb&&!goal.auto&&!childActive())
+    return 'Tap Horse to dismount, then choose '+goal.verb+'.';
+  if(goal.id==='railHome')return 'Choose Groom to brush the salt from Kasumi’s coat.';
   if(goal.id==='shadowMark')return 'Choose Trace to follow the ward marks with Amelia.';
   if(goal.id==='marks')return 'Choose Submit to hand in your last paper.';
   if(goal.id==='watch')return 'Choose Listen. The driver is waiting under the banners.';

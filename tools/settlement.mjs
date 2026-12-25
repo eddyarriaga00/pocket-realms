@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {restoreSettlement,settle,waitingMare,roadLine,afterMealPage} from '../js/eclipse/settlement.js';
 import {passage} from '../js/eclipse/passage.js';
-import {winterGoal,advanceWinter,winterNotes,restoreWinter,winterSupplies,useWinterSupply} from '../js/eclipse/winter.js';
+import {winterGoal,advanceWinter,winterNotes,restoreWinter,winterSupplies,useWinterSupply,provisionAmount} from '../js/eclipse/winter.js';
 import {chapterDoor} from '../js/eclipse/interiors.js';
 
 const start=()=>({campaign:true,edition:1,age:12,step:5,cuts:3,seen:{},dawn:{}});
@@ -54,7 +54,6 @@ assert.equal(waitingMare(old),null);
 old.interlude='winter';old.line=0;
 assert.equal(passage(old).id,'winterChoice');
 assert.equal(roadLine(old),undefined);
-console.log('Winter, restored stops, trust, both shelter routes and legacy saves passed');
 
 for(const [firstBridge,clue] of [['mine',/chisel/],['home',/stride/],[undefined,/charcoal/]]){
   const f=start();
@@ -258,3 +257,49 @@ for(const f of [{...start(),step:9,age:15},{...start(),step:9,dawn:null}]){
     assert.doesNotMatch(text,/crates|your knot|loop you tied/);
   }
 }
+
+// Interrupted dialogue on a partial route must not move a scene to the next
+// landmark, replay a completed answer, or manufacture the missing choices.
+for(const [step,dialogueStop] of [[5,'mareCare'],[5,'eastTrack'],[5,'wreck'],[5,'railHome'],
+  [8,'rest'],[8,'safeRoad'],[9,'boundary'],[9,'guyRope'],[9,'shelter']]){
+  const f={...start(),step,cuts:0,line:'0',dialogueStop};
+  restoreSettlement(f);
+  assert.equal(passage(f)?.id,dialogueStop);
+  assert.equal(f.line,0);
+  assert.equal(f.dawn.trust,undefined);
+  assert.deepEqual(f.seen,step===9?{safeRoad:true}:{});
+  const reloaded=JSON.parse(JSON.stringify(f));
+  restoreSettlement(reloaded);
+  assert.deepEqual(reloaded,f);
+  f.seen[dialogueStop]=true;
+  restoreSettlement(f);
+  assert.equal(f.line,undefined);
+  assert.equal(f.interlude,undefined);
+  assert.equal(f.dialogueStop,undefined);
+}
+{
+  const f={...start(),away:true,dialogueStop:'wreck',line:1,winter:{index:2,active:true,beat:1}};
+  restoreSettlement(f);
+  assert.equal(passage(f),null);
+  f.away=false;
+  assert.equal(passage(f)?.id,'wreck');
+  assert.deepEqual(f.winter,{index:2,active:false,beat:1});
+  f.dawn.trust={Kasumi:'1'};
+  settle(f,'railHome');
+  assert.equal(f.dawn.trust.Kasumi,2);
+}
+{
+  const f={...start(),keepsake:'book',winter:{tea:1,bread:1}};
+  const p={hp:10,maxHp:100,stats:{lostForest:f}};
+  assert.match(winterSupplies(f),/tea · \+29 HP/);
+  assert.match(winterSupplies(f),/roll · \+17 HP/);
+  useWinterSupply(p,'tea');
+  useWinterSupply(p,'bread');
+  assert.equal(p.hp,56);
+}
+
+assert.equal(provisionAmount({keepsake:'book'},50),58);
+assert.equal(provisionAmount({keepsake:'book'},50,true),75);
+assert.equal(provisionAmount({keepsake:'book'},-3,true),-3);
+assert.equal(provisionAmount(undefined,50,true),65);
+console.log('Winter, restored stops, trust, both shelter routes and legacy saves passed');

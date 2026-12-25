@@ -114,11 +114,17 @@ export function winterGoal(f){
 }
 const button=(k,label)=>'<button class="jbtn" data-winter="'+k+'">'+label+'</button>';
 const supplies={tea:['Drink fever tea',25],bread:['Eat a honey roll',15]};
+// Apply both bonuses before rounding. Integer percentages keep 50 × 115%
+// from rounding down because of floating-point error.
+export function provisionAmount(f,base,trained=false){
+  return base>0?Math.round(base*(trained?130:100)*(f?.keepsake==='book'?115:100)/10000):base;
+}
+const supplyHealth=(f,key)=>provisionAmount(f,supplies[key][1]);
 export function useWinterSupply(player,key){
   const w=player.stats.lostForest?.winter;
   if(!w||!Object.hasOwn(supplies,key)||!(w[key]>0)||player.dead)return false;
   if(player.hp>=player.maxHp)return false;
-  player.hp=Math.min(player.maxHp,player.hp+supplies[key][1]);
+  player.hp=Math.min(player.maxHp,player.hp+supplyHealth(player.stats.lostForest,key));
   w[key]--;
   return true;
 }
@@ -127,8 +133,8 @@ export function useWinterSupply(player,key){
 export function winterSupplies(f){
   const w=f?.winter;
   if(!w)return '';
-  const items=Object.entries(supplies).map(([key,[label,hp]])=>
-    w[key]>0?button(key,label+' · +'+hp+' HP ('+Number(w[key])+')'):'').join('');
+  const items=Object.entries(supplies).map(([key,[label]])=>
+    w[key]>0?button(key,label+' · +'+supplyHealth(f,key)+' HP ('+Number(w[key])+')'):'').join('');
   return items?'<article class="jentry winterSupplies"><h3>Winter provisions</h3>'+items+'</article>':'';
 }
 export function winterNotes(f){
