@@ -2,7 +2,7 @@
 const years = [
   {
     id:'cuffs', age:12, x:414.5, z:196.5, verb:'Fit', title:'Room to grow',
-    hint:'Meet Elena outside the washhouse. Bring the coat you wore out of the forest.',
+    hint:'Choose Fit outside the washhouse. Lily is letting out the cuffs of your old coat.',
     lines:[
       ['stairs','Elena','“Hold your arms out.” She turns back the cuff. Three rows of stitches lie inside, each a different shade of green.'],
       ['knot','Lily','“Elias left you three inches.” She smiles. “I could let one out now. Want me to hide the old holes?”']
@@ -11,7 +11,7 @@ const years = [
   },
   {
     id:'handle', age:13, x:418.2, z:196.5, verb:'Mend', title:'A handle for two',
-    hint:'Find Daniel at the red practice post east of home. Bring the well bucket.',
+    hint:'Meet Daniel at the red post east of home. Choose Mend to fix the bucket handle.',
     lines:[
       ['desk','One winter later','The bucket handle snaps. You try to fit your fingers into the grooves you wore last year. Your knuckles spill over the edges.'],
       ['desk','Daniel','“Here. Try my rasp.” Leo reaches for the handle too. His hand fits the old grip exactly.']
@@ -20,7 +20,7 @@ const years = [
   },
   {
     id:'shadowMark', age:14, x:415, z:205.5, verb:'Trace', title:'A line in the stone',
-    hint:'Take the bucket south to the well. Amelia is copying the ward marks.',
+    hint:'Go south to the well. Choose Trace beside Amelia to follow the ward marks.',
     lines:[
       ['river','The following summer','You cross the paving in eight strides. It used to take ten. Your scar prickles as the bucket passes the last stone.'],
       ['model','Amelia','“Wait. Your shadow crossed the circle before you did.” She rubs out her sums with her sleeve. “Can you show me where it stopped?”']
@@ -29,7 +29,7 @@ const years = [
   },
   {
     id:'place', age:15, x:416.6, z:199.7, verb:'Unfold', title:'Six places',
-    hint:'Meet Lily in the lane north of the well. She has a parcel for your fifteenth birthday.',
+    hint:'Meet Lily in the lane north of the well. Choose Unfold to let out the last inch of your cuff.',
     lines:[
       ['knot','Lily','“Last inch.” She lets out the cuff. “We’ll have to make you a new coat next year.”'],
       ['table','Elena','“We’d like to be your foster parents. Daniel rehearsed that all morning and now he’s gone to put the kettle on.”'],

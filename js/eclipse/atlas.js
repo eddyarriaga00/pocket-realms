@@ -26,8 +26,16 @@ const entrances={cottage:[440.5,201.9],college:[416.5,193],arlen:[414.5,196.5],i
 const art={echo:'model',cottage:'home',still:'tea',post:'measure',loom:'knot',beacon:'lantern',spring:'river',resin:'roots',
  oath:'crossing',chimes:'bell',college:'academy',arlen:'desk',infirmary:'splint',font:'lantern',iven:'bell',quill:'letter'};
 export function landmarkNote(id,f){
- if(id==='post'&&!inWard(f)&&!f.seen?.measure)
+ if(id==='post'&&!inWard(f)&&!f.seen?.measure&&!(f.dawn&&f.step===1))
    return ['Red post','Elias cuts a notch here each birthday. You stand with your heels against the wood.'];
+ if(f.dawn&&f.step===1&&(id==='cottage'||id==='post')){
+   const name=id==='post'?'Red post':'Elias’s cottage';
+   if(f.seen?.measure)return [name,f.household?.thread||f.household?.response?
+     'Return to the cottage. Elias needs help at the split boards.':
+     'The red thread leads to the window. Choose Enter cottage at the door to reach Elias.'];
+   if(f.supperWalk==='going')return [name,'Yesterday · Follow Elias to the cottage. Choose Recall supper at the door.'];
+   return [name,'Tonight · Touch the highest notch on the red post between the lamp and the cottage.'];
+ }
  if(id==='cottage'&&f.dawn&&f.step>=2){
    if(f.step===2&&!f.seen?.farewell)return ['Elias’s cottage','The cord runs from the north window to the birches. The lamp is just beyond them.'];
    return ['Elias’s cottage','The floor gave way beneath the house. The porch still stands. Take shelter by the birches outside.'];

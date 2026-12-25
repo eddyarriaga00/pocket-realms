@@ -5,7 +5,7 @@ import {actions,fieldwork} from './fieldwork.js';
 import {onRoad} from './hunt.js';
 import {muster,brassSun} from './practicals.js';
 import {hallHint,dialText,turn,target} from './first-class.js';
-import {examLine} from './exam.js';
+import {examLine,examResult} from './exam.js';
 import {seasonLine} from './seasons.js';
 import {familyLine,replies} from './years.js';
 import {roadLine} from './settlement.js';
@@ -157,9 +157,9 @@ export function objective(f){
     hint:f.household.tug?'One pull reached the window. Tap Tug again to tell Elias you’re safe.':'Run to the lamp by the birches. Pull twice on the red thread.'};
   if(stop?.id==='measure'&&f.dawn){
     if(f.supperWalk==='going')return {...point(440.5,201.9),title:'Yesterday · Supper',
-      hint:'Follow Elias home. Choose Inside to remember the meal, or Touch the post to return to tonight.'};
+      hint:'Follow Elias home and choose Recall supper at the door. Touch the post to return to tonight.'};
     if(f.supperWalk==='back')return {...stop,title:'Tonight · The red post',hint:'Back in the rain. Touch the twelfth notch on the post by the path.'};
-    return {...stop,hint:'Touch the red post to follow the thread. Recall lets you revisit yesterday’s supper.'};
+    return {...stop,hint:'Touch the red post to follow the thread. Recall supper is an optional memory.'};
   }
   if(stop?.id==='measure'){
     if(f.supperWalk==='going')return {...point(440.5,201.9),title:'Supper with Elias',
@@ -170,11 +170,13 @@ export function objective(f){
   if(stop)return stop;
   if(f.hall&&!f.done)return {...gate,title:'Aetheris · The brass sun',hint:'Choose Inside at the north doors to enter Aetheris. '+hallHint(f.hall)[1]};
   if(f.publicExam&&f.step===20)return {...trail[20],hint:'Walk north with Amelia. Show the porter your letter at the arch.'};
+  if(f.dawn&&f.step===9&&f.seen?.shelter)return {...wash,verb:'Supper',title:'Your first supper',hint:'At the washhouse, choose Inside to help Lily set the table, or Supper to join the meal straight away.'};
   if(f.seasons&&f.step===15&&f.seen.marks)return {...trail[15],hint:'Meet Lily at the washhouse for your results and the first snow.'};
-  if(f.step===13&&f.seen?.place)return {...trail[13],verb:'Talk',hint:'Go to the washhouse door. Tell Elena how you feel about joining the family.'};
+  if(f.step===13&&f.seen?.place)return {...trail[13],verb:'Talk',hint:'Choose Talk at the washhouse door. Tell Elena how you feel about joining the family.'};
+  if(f.step===17&&f.seen?.fee)return {...trail[17],hint:'Take your exam coins north to Aetheris. Choose Exam at the arch.'};
   if(f.dawn&&f.step===8&&f.age===12)return {...point(440.4,210.5),title:'Guide Daniel to the lamp',hint:'Walk north past the banners. Help Daniel rest at the birches.'};
   if(f.dawn&&f.step===1)return {...trail[1],title:'Get to Elias',
-    hint:f.household?.thread?'Go back inside. Elias needs you at the split boards.':'Follow the red thread to the cottage. Choose Inside to find Elias.'};
+    hint:f.household?.thread||f.household?.response?'Go back inside. Elias needs you at the split boards.':'Elias has gone quiet. Follow the red thread and choose Enter cottage.'};
   if(f.dawn&&f.step===0)return {...trail[0],title:'Reach the lamp',hint:'Get to the wayside lamp ahead. Light it before the bell sounds.'};
   if(f.edition===1&&f.step===0&&f.seen?.snare)return {...trail[0],title:'Light the wayside lamp',
     hint:f.seen.snare==='free'?'The hare bolted west, for home. Follow it down the hunting path to the dark lamp.':'Follow the frozen tracks west along the hunting path to the lamp. Tap Light.'};
@@ -448,8 +450,8 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
     if(state.campaign&&state.step===5&&state.line===1)line+=' Before winter comes, practice three cuts on Elias’s red post beside the path.';
     if(state.step===11&&state.line===0)line=(state.rescue==='bridge'?'“Your roots saved this ward. We still have to fetch linen by the ford.”':'“We lost our roots, but the bridge is still there. Fresh medicine came this morning.”');
     if(state.step===14&&state.line===1)line=(state.family==='both'?'“Elias Veyr, then Daniel and Elena Arlen. In that order.”':'“Foster parents. I like the sound of it.”')+' Daniel passes you the pen.';
-    if(state.step===18&&state.line===2)line=({roster:'“You’re the first to ask for the roster.”',inside:'“Forty patients are inside. Their healers can’t leave.”',count:'“A hundred is an estimate. How many are children?”'})[state.answer]+' '+line;
-    if(state.step===21&&state.line===0)line='School marks '+schoolMark(state)+' / 100. Entrance exam '+state.score+' / 100. '+line;
+    if(state.step===18&&state.line===2&&['roster','inside','count'].includes(state.answer))line=({roster:'“You’re the first to ask for the roster.”',inside:'“Forty patients are inside. Their healers can’t leave.”',count:'“A hundred is an estimate. How many are children?”'})[state.answer]+' '+line;
+    if(state.step===21&&state.line===0)line='School marks '+schoolMark(state)+' / 100. '+examResult(state)+line;
     if(state.edition===1&&state.step===19)line='You hang a lantern from the well roof. Wheels creak in the dark. One bell answers. At the school post, the last thread of the ward turns white.';
     if(state.step===19&&state.bell==='read'&&(!state.dawn||state.keepsake==='bell'))
       line+=' You turn the bell over. A new name is scratched inside. Someone is waiting for this driver, too.';
@@ -628,6 +630,10 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
 
 // Show only the part of the route the child knows. Derive each check from
 // saved actions, including the shorter route for players who knocked.
+export function canRememberElias(f){
+  return !!(f?.dawn&&f.step===1&&f.seen?.measure&&!f.dawn.firstBridge&&
+    !f.household?.response&&!f.household?.thread&&!f.household?.escape);
+}
 export function firstNight(f,room){
   const m=f.seen||{},h=f.household||{},rows=[];
   const add=(text,done)=>rows.push([text,!!done]);
@@ -677,9 +683,11 @@ export function firstNight(f,room){
   if(!inside&&f.step===1&&m.measure&&h.thread)instructions='Go back through the cottage door to finish helping Elias.';
   const tasks=rows.filter(([,done])=>!inside||!done).map(([text,done])=>'<li '+(done?'class="done"':'aria-current="step"')+'><span aria-hidden="true">'+(done?'✓':'◇')+'</span><div>'+text+
     (!done?'<small>'+instructions+'</small>':'')+'</div></li>').join('');
+  const memory=!inside&&canRememberElias(f)?
+    '<p class="jentry">Optional memory · Remember Elias revisits the flour map you drew together at seven. Enter cottage continues tonight’s story.</p>':'';
   const early=f.step===1&&!cleared;
   const visit=!inside&&early&&!f.supperWalk&&(!h.practiced||!h.goodBowl)?
-    f.dawn?'<p class="jentry">Memory · Choose Recall at the post to revisit yesterday’s supper and practice the window signal.</p>':
+    f.dawn?'<p class="jentry">Optional memory · Choose Recall supper at the post to revisit yesterday’s supper and practice the window signal.</p>':
     '<p class="jentry">Optional · At the red post choose Supper to have a meal and practice with Elias. You can come back to the post afterward.</p>':'';
   const supper=inside&&!cleared&&!h.goodBowl?'<p class="jentry">Optional · '+[
     'Ask Elias what’s cooking.','Find the orange peel beside his bottles.','Season the stew at the table.','Go to the table and give Elias the good bowl.'
@@ -687,5 +695,5 @@ export function firstNight(f,room){
   const lesson=inside&&!m.measure&&f.step<2&&!h.practiced?
     '<p class="jentry">Optional · '+(f.roomNotes?.['keeperHome:study']?'':'Read the field notes at the desk. ')+'Practice the signal at the window to the right of the fire.</p>':'';
   const heading=inside&&early&&f.dawn?'Yesterday · Supper':'Before daybreak';
-  return '<article class="jentry"><h3>'+heading+'</h3><ol class="nightRoute">'+tasks+'</ol></article>'+visit+supper+lesson;
+  return '<article class="jentry"><h3>'+heading+'</h3><ol class="nightRoute">'+tasks+'</ol></article>'+memory+visit+supper+lesson;
 }

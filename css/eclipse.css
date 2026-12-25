@@ -1431,3 +1431,22 @@ body.eclipseRoam #bCrouch.boxing.parryReady{
 #sceneCue b{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background:#17121c;font:600 15px Cinzel,Georgia,serif;letter-spacing:.05em}
 #sceneCue:active b{background:#604051}
 @media (max-height:480px){#sceneCue{width:88px;height:88px}}
+
+/* Keep the book distinct from the action that advances tonight's story. */
+body.r3d.forestPath.beforeSword #hud #btns #bSeal{display:none!important}
+body.r3d.forestPath #btns #useMore button.storyMemory{
+  max-width:min(194px,52vw);padding-inline:6px 9px;column-gap:6px;
+}
+body.r3d.forestPath #btns #useMore .storyMemory small{
+  display:block;max-width:none;white-space:normal;
+}
+body.r3d.forestPath #btns #useMore .storyMemory b{
+  font-size:10.5px;letter-spacing:.04em;white-space:normal;
+}
+body.r3d.forestPath:not(.contrast) #btns :is(#bUse.hot,#useMore button).storyMemory{
+  border:1px dashed #d7bc8b!important;background:linear-gradient(105deg,#291f19f5,#151117ed);
+  box-shadow:none;
+}
+body.r3d.forestPath:not(.contrast) #btns :is(#bUse,#useMore) .storyMemory :is(i,b,small),
+body.r3d.forestPath:not(.contrast) #btns #bUse.storyMemory :is(.ci,b,small){color:#f2d7a4}
+body.r3d.forestPath #btns #bUse.cottageEntry .cv b{font-size:11.5px;letter-spacing:.035em}

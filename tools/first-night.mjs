@@ -19,8 +19,8 @@ for(const firstBridge of [undefined,'mine']){
   assert.match(objective(night).title,/Tonight/);
   delete night.supperWalk;
   night.seen.measure=true;
-  assert.match(objective(night).hint,/red thread.*Inside.*Elias/);
-  assert.match(firstNight(night),/red thread.*Inside.*Elias/);
+  assert.match(objective(night).hint,/Elias.*red thread.*Enter cottage/);
+  assert.match(firstNight(night),/Elias.*red thread.*Enter cottage/);
   night.household={thread:2};
   assert.match(objective(night).hint,/back inside/);
 }
@@ -168,3 +168,21 @@ const {outsidePull,slackDrop}=await import('../js/eclipse/thread.js');
   assert.equal(outsidePull({escape:'safe'}),null);
 }
 console.log('Window replies, interrupted waits and restored slack thread passed');
+
+import {landmarkNote} from '../js/eclipse/atlas.js';
+{
+  const storm={campaign:true,edition:1,step:1,age:12,dawn:{road:1},seen:{}};
+  for(const id of ['cottage','post']){
+    assert.match(landmarkNote(id,storm)[1],/Tonight/);
+    assert.match(landmarkNote(id,{...storm,supperWalk:'going'})[1],/Yesterday/);
+    assert.match(landmarkNote(id,{...storm,seen:{measure:true}})[1],/Enter cottage/);
+  }
+  assert.doesNotMatch(firstNight(storm),/Remember Elias/);
+  storm.seen.measure=true;
+  assert.match(firstNight(storm),/Optional memory · Remember Elias/);
+  assert.doesNotMatch(firstNight(storm,'keeperHome'),/Remember Elias/);
+  for(const response of ['warn','search','help','freeze'])
+    assert.doesNotMatch(firstNight({...storm,household:{response}}),/Remember Elias/);
+  storm.dawn.firstBridge='home';
+  assert.doesNotMatch(firstNight(storm),/Remember Elias/);
+}

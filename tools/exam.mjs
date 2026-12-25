@@ -71,3 +71,18 @@ for(const lastMeal of ['name','draw']){
   assert.match(gate[2],lastMeal==='draw'?/bowls/:/signatures/);
   assert.match(register.lines[0][2],lastMeal==='draw'?/bowls/:/other five/);
 }
+
+// Imported slots may have progress flags without the score or a recorded promise.
+{
+  const saved={step:20,edition:1,publicExam:true,seen:{debate:true,promiseHome:'letters'}};
+  const award=passage(saved);
+  assert.equal(award.id,'award');
+  assert.doesNotMatch(award.lines[0][2],/undefined|NaN/);
+  saved.seen.award=true;
+  assert.doesNotMatch(memories(saved),/undefined|NaN/);
+  assert.equal(passage(saved).id,'lastMeal');
+  saved.seen.lastMeal='draw';
+  assert.equal(passage(saved).id,'walk');
+  delete saved.seen.promiseHome;
+  assert.doesNotMatch(examLine({...saved,step:21,line:1})[2],/snow|Market day/);
+}

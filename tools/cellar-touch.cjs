@@ -78,7 +78,7 @@ async function breach(p,style){
     }
     await spot(440.5,201.9);
     assert.match(await p.innerText('#bUse'),/Yesterday/i);
-    await tap('Inside');
+    await tap('Recall supper');
     await spot(10.4,8.86);await tap('Field notes');
     await p.tap('#forestScene button');
     await spot(10,1.23);await tap('Practice');await tap('First pull');
@@ -107,11 +107,24 @@ async function breach(p,style){
   }
   if((process.argv.includes('--memory')||style==='full')&&!await p.evaluate(()=>__game.P.stats.lostForest.dawn.firstBridge)){
     const board=p.locator('.flourBoard');
-    await tap('Flour map');
+    assert.match(await p.innerText('#bUse'),/Enter cottage/i);
+    assert.equal(await p.locator('#bSeal').isVisible(),false);
+    assert.match(await p.innerText('#useMore .storyMemory'),/Five years earlier/i);
+    if(process.env.DOOR_SHOTS){
+      for(const [width,height] of [[435,640],[640,435],[382,580]]){
+        await p.setViewportSize({width,height});
+        await wait(600);
+        await p.evaluate(()=>window.renderShot());
+        await p.screenshot({path:'/tmp/door-'+width+'.jpg'});
+        const main=await p.locator('#bUse').boundingBox(),memory=await p.locator('#useMore .storyMemory').boundingBox();
+        assert.ok(memory&&main&&memory.y>=0&&memory.y+memory.height<=main.y+1,JSON.stringify({memory,main}));
+      }
+    }
+    await tap('Remember Elias');
     await p.tap('.fm-back');
     await wait(350);
     assert.equal(await p.evaluate(()=>__game.P.stats.lostForest.dawn.firstBridge),undefined);
-    await tap('Flour map');
+    await tap('Remember Elias');
     const next=()=>board.locator('.cg-foot button').tap({timeout:5000});
     await next();
     for(const key of ['mine','home'])await p.tap('.fm-b[data-b='+key+']');
@@ -124,13 +137,13 @@ async function breach(p,style){
     await wait(500);
     assert.equal(await p.evaluate(()=>__game.P.stats.lostForest.dawn.firstBridge),'mine');
     assert.ok(await p.evaluate(()=>Object.values(localStorage).some(v=>v.includes('"firstBridge":"mine"'))));
-    assert.equal(await p.locator('#useMore button').filter({hasText:'Flour map'}).count(),0);
+    assert.equal(await p.locator('#useMore button').filter({hasText:'Remember Elias'}).count(),0);
   }
   if(!process.env.LOGIC_ONLY){
     await p.evaluate(()=>window.renderShot());
     assert.equal(await p.evaluate(()=>[...__r3.chars].some(([a,c])=>a.name==='Elias'&&c.ch.root.visible)),false);
   }
-  await tap('Inside');
+  await tap('Enter cottage');
   assert.ok(await p.evaluate(()=>__game.room.view().L.house.people.some(a=>a.name==='Elias')));
   assert.equal(await p.evaluate(()=>__game.room.view().L.house.people.length),6);
   if(!process.env.LOGIC_ONLY){

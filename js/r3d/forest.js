@@ -1125,11 +1125,11 @@ function escapeLine(path,terrain){
       v.y-=bend*(slack+.095-.09*pulse);
       o.position.lerpVectors(last,v,.5);
       last.subVectors(v,last);
-      const width=(measuring ? .48 : 1)*(1+pulse);
+      const width=(measuring ? (tug?1.28:.82) : 1)*(1+pulse);
       o.scale.set(width,last.length()+.002,width);
       o.quaternion.setFromUnitVectors(axis,last.normalize());
       o.updateMatrix();thread.setMatrixAt(i-1,o.matrix);
-      color.setHex(tug?0xff6552:0xeb314a);
+      color.setHex(measuring?0xff233b:tug?0xff6552:0xeb314a);
       color.g+=pulse*.69;color.b+=pulse*.28;
       thread.setColorAt(i-1,color);
       last.copy(v);

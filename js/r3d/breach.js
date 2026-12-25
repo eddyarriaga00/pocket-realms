@@ -247,8 +247,8 @@ export function breach(scene,ground){
         ash.setMatrixAt(i,mote.matrix);
       }
       ash.instanceMatrix.needsUpdate=true;
-      if(f.step===1)silk(439.8,202.2,441.9,206,center+.65,ground(441.9*16,206*16)+.74,.015,t*2,.22);
-      else if(!f.household?.escape)silk(439.8,202.2,x,z,center+.65,ground(P.x,P.y)+.45,.016,t*3,.18);
+      // The post already carries a red cord to the window. Reserve pale silk for the escape.
+      if(f.step===2&&!f.household?.escape)silk(439.8,202.2,x,z,center+.65,ground(P.x,P.y)+.45,.016,t*3,.18);
     }
     if(sealReady(f)){
       const y=ground(419*16,196.5*16)+.8;

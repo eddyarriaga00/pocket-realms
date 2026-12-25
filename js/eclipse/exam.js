@@ -51,13 +51,13 @@ const result=stop('award',416.5,193,'Read','The public register',
     ['letter','The scholarship','“First overall. Tuition, lodging and books.” Sen leaves the letter in your hands. “Take it home. They’ve been waiting since dawn.”']
   ],null,'Take the letter home');
 const meal=stop('lastMeal',414.5,196.5,'Share','One last supper',
-  'Return to the washhouse. Bring the letter to all six places.',[
+  'Choose Share at the washhouse door to read your letter over supper.',[
     ['table','Lily','By supper Lily can recite the whole letter. “You missed the best bit.” She turns it over. Five names in five different hands.'],
     ['table','Leo','“I left room for yours.” There’s a spot of gravy exactly where you’re meant to sign.'],
     ['table','You','The dishes can wait a minute. You take the pen.']
   ],[['name','Add your name to theirs'],['draw','Draw the six bowls']]);
 const walk=stop('walk',416.6,199.7,'Pack','Half a desk',
-  'Meet Amelia in the lane with your satchel. Walk north together.',[
+  'Meet Amelia in the lane. Choose Pack before you walk north together.',[
     ['desk','Amelia','“I got the whole desk back.” Amelia waits for you to laugh. “I tried it this morning. It’s too big.”'],
     ['boots','Amelia','“I’ll walk with you. When we get to the post, keep going straight. If you turn for home, I will too.”']
   ],null,'Walk to the gate');
@@ -101,12 +101,12 @@ export function examStop(f){
       limits:'“A spotter saved my hand once. Make them stand close enough to stop you.”',
       stay:'“You could stay. We’d find you work. But I want you to see that library before you decide.”',
       fear:'“I thought you’d stopped being scared.” He sits on the rim. “That frightened me most.”'
-    }[m.debate]],answer.lines[1]]};
+    }[m.debate]||'“It’s a long road to the college. Walk with me a little way.”'],answer.lines[1]]};
     if(needsReview(f)&&!m.review)return review;
     if(!m.award)return {...result,lines:[['letter','Examiner Sen',
-      'School '+schoolGrade(f)+'/100. Entrance '+f.score+'/100. '+(m.review==='pairs'?'“One to help. One to call back. We’ll use your proposal.”':m.review==='names'?'“Your roll call would have caught the missing name. Well defended.”':m.revise?'“You corrected your count in front of everyone. That matters.”':'“Two on the wall. Three on the road. Everyone accounted for.”')],result.lines[1]]};
+      'School '+schoolGrade(f)+'/100. '+examResult(f)+(m.review==='pairs'?'“One to help. One to call back. We’ll use your proposal.”':m.review==='names'?'“Your roll call would have caught the missing name. Well defended.”':m.revise?'“You corrected your count in front of everyone. That matters.”':'“Two on the wall. Three on the road. Everyone accounted for.”')],result.lines[1]]};
     if(!m.lastMeal){
-      const visits=f.dawn.visits||{};
+      const visits=f.dawn?.visits||{};
       const lines=meal.lines.slice();
       lines.splice(2,0,
         ['tea','Elena',visits.broth?'“You did take the pot off the heat?” She tastes it. “Good. I’ve written down how you do it.”':'Elena puts the last dumpling in your bowl. “You can give it back when you come home.”'],
@@ -117,21 +117,23 @@ export function examStop(f){
     }
     if(!m.walk){
       const lines=walk.lines.slice();
-      if(f.dawn.visits?.class)lines[0]=['desk','Amelia','The next morning Amelia slips her ruler into your bag. “For the rematch. You still owe me a question.”'];
+      if(f.dawn?.visits?.class)lines[0]=['desk','Amelia','The next morning Amelia slips her ruler into your bag. “For the rematch. You still owe me a question.”'];
       lines.splice(1,0,['letter','A note from Sen',needsReview(f)?
         'Inside your field book Sen has marked a page for corrections. “Keep the first answer too. I want my students to see how you found the mistake.”':
         'Sen has tucked a blank lesson sheet inside the cover. “Would you show next year’s candidates how you made your count?”']);
-      if(f.dawn.visits?.stair)lines.unshift(['stairs','Daniel','You make it down all six steps in silence. “I’d rather you woke me,” he says from the kitchen. “I want to see you off.”']);
+      if(f.dawn?.visits?.stair)lines.unshift(['stairs','Daniel','You make it down all six steps in silence. “I’d rather you woke me,” he says from the kitchen. “I want to see you off.”']);
       return {...walk,lines};
     }
   }
 }
 
+// Old slots can have the scholarship without a numerical score.
+export const examResult=f=>Number.isFinite(f.score)?'Entrance exam '+f.score+'/100. ':'';
 export const schoolGrade=f=>(f.seen?.homework==='six'?98:99)+(f.dawn?.visits?.class?.errors===0?1:0);
 export const needsReview=f=>schoolGrade(f)+f.score<197;
 export function entranceGrade(f){
   const m=f.seen;
-  const control=f.dawn.lessons?.snag===1?2:1;
+  const control=f.dawn?.lessons?.snag===1?2:1;
   // Retrying and correcting the public count still earns partial credit.
   return 90+({roster:3,inside:2,count:1}[f.answer]||0)+(m.revise?1:2)+
     (m.escort?2:0)+(f.sealed?1:0)+control;
@@ -143,17 +145,17 @@ export function examLine(f){
   if(f.step===18&&f.line===3)return ['model','Examiner Sen','“Take the counters to the lane. Assign the wall guard in front of the families. Then light the well for the last cart.”'];
   if(f.step===20)return [
     ['binding','The last thread','Two lanterns clear the line. You cut the loose end. The ward draws tight behind the cart. The child holds up a sleeve. “I only tapped once each time. Something kept knocking back.”'],
-    ['exam','Examiner Sen',(f.dawn.lessons?.snag===1?
+    ['exam','Examiner Sen',(f.dawn?.lessons?.snag===1?
       '“One cut. You checked the sleeve before you looked at me.” ':'“You stopped when the sleeve moved. I saw that.” ')+
-      (f.dawn.lessons?.knot===1?'Across the yard, Amelia holds up a blue knot. ':
-       f.dawn.lessons?.knot>1?'You remember Amelia tying the ribbon again. “Once more.” ':'')+
+      (f.dawn?.lessons?.knot===1?'Across the yard, Amelia holds up a blue knot. ':
+       f.dawn?.lessons?.knot>1?'You remember Amelia tying the ribbon again. “Once more.” ':'')+
       'Sen folds the marks away. “Come back at dawn.”']
   ][f.line];
-  if(f.step===21&&f.line===0&&f.dawn?.visits?.tea)return ['letter','Lily’s note',letters[f.dawn.visits.tea.choice]+' '+(m.lastMeal==='draw'?'Six bowls on the back.':'Six names on the back.')];
+  if(f.step===21&&f.line===0&&letters[f.dawn?.visits?.tea?.choice])return ['letter','Lily’s note',letters[f.dawn.visits.tea.choice]+' '+(m.lastMeal==='draw'?'Six bowls on the back.':'Six names on the back.')];
   if(f.step===21&&f.line===2&&signal(f))return ['door','You',rememberedSignal(f)];
   if(f.step===21)return [
     ['letter','At the gate',m.lastMeal==='draw'?'Six little bowls on the back of the letter. The ink has bled through onto the seal.':'Six signatures on the back of the letter. You can still smell the gravy.'],
-    ['siblings','Daniel',m.promiseHome==='letters'?'“Market day,” Daniel says. “Even if all you write is that the food’s bad.” Amelia leans in. “Especially then.”':'“First snow,” Daniel says. “I’ll clear the road from our end.” Amelia nudges him. “We will.”'],
+    ['siblings','Daniel',!m.promiseHome?'Daniel checks the buckle on your satchel. “One more thing. Let us know you got there.”':m.promiseHome==='letters'?'“Market day,” Daniel says. “Even if all you write is that the food’s bad.” Amelia leans in. “Especially then.”':'“First snow,” Daniel says. “I’ll clear the road from our end.” Amelia nudges him. “We will.”'],
     ['door','You',m.farewell==='wrist'?'Two tugs on the thread. “I made it, Elias.”':'You remember the light Elias left in the window. “I made it, Elias.”'],
     ['academy','At the threshold','The porter reads your name. A key lies under a strip of paper. “Sen says you can cut a thread without touching the sleeve. Let’s see you do it with brass.”']
   ][f.line];

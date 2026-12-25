@@ -10,3 +10,7 @@ assert.equal(journeyName(1,old),'Shibu');
 assert.equal(journeyName(3,{name:'Victoria',look:{avatar:3}}),'Victoria');
 assert.equal(old.name,'Victoria');
 console.log('Seren, old names, slot identity and memorials passed');
+assert.equal(journeyName(1,{name:'Aster'}),'Aster');
+assert.equal(journeyName(1,{name:'Aster',look:{avatar:999}}),'Aster');
+assert.equal(journeyName(1,{name:'<bad>'}),'Shibu');
+assert.equal(journeyName(2,{name:'Aster'}),'Shino');

@@ -8,7 +8,7 @@ const lessons = {
     object: '<path stroke="#ee584c" fill="none" stroke-width="4" d="M-40 35Q122 5 166 122L228 144"/><g stroke="#cddbea" fill="#080919" stroke-width="2"><path d="M-44 49L67 68L89 53L126 81L119 114L-46 141"/><path class="release" d="M123 80L151 59L177 63L213 39L184 80L155 87L203 85L224 73L205 107L154 111L184 137L166 131L118 115Z"/></g><path stroke="white" stroke-width="4" d="M127 73L116 120"/>'
   },
   pear: {
-    name: 'The first winter', title: 'One curl of skin', target: 36, tolerance: 7,
+    name: 'Before you leave', title: 'One curl of skin', target: 36, tolerance: 7,
     hint: 'Guide the white edge through the peel. Leave the flesh whole.',
     shallow: 'A faint scratch. Go a little deeper.', deep: 'Juice on the board. Draw the edge back.',
     clean: 'A single curl falls away. The pear is dry.',

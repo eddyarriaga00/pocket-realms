@@ -1,5 +1,5 @@
 import {fieldStop} from './first-class.js';
-import {examStop,schoolGrade} from './exam.js';
+import {examStop,schoolGrade,examResult} from './exam.js';
 import {seasonStop} from './seasons.js';
 import {familyMemory} from './years.js';
 import {settlementStop} from './settlement.js';
@@ -66,7 +66,7 @@ const signal={...stops[2],x:440.4*16};
 // Keep the measuring cord and the supper detour, without revealing the child's origins.
 const rainPost={...stops[1],morning:true,lines:[
   ...stops[1].lines.slice(3,5),
-  ['knot','Now · The red post','The thread goes tight. “Stay outside!” Elias shouts from the cottage. A board cracks. You hear him hit the floor. “Elias?” Only rain answers.']
+  ['knot','Now · The red post','The thread goes tight. “Stay outside!” Elias shouts from the cottage. A board cracks. You hear him hit the floor. “Elias?” Only rain answers. You run for the door.']
 ]};
 export function passage(f){
   if(f?.edition!==1||f.done||f.away||(f.line!=null&&!f.interlude))return null;
@@ -137,7 +137,7 @@ export function memories(f){
     m.fee&&'My exam money fits in my boot.',
     m.escort&&(f.step===19?'We counted everyone through the south arch. The child came through with the last cart.':'The child came through the south arch. “I only tapped once each time. Something kept knocking back.”'),
     m.promiseHome&&(m.promiseHome==='letters'?'I owe Daniel a letter every market day.':'I promised Daniel I’d come home with the first snow.'),
-    m.award&&('First overall. Entrance exam '+f.score+'/100. Books included.'),
+    m.award&&('First overall. '+examResult(f)+'Books included.'),
     !f.publicExam&&(m.straggler||m.cart==='wait')&&'We left a light for the last child.',
     f.entry==='lamp'&&'My first field entry is about the lamp Elias left by the road.',
     f.entry==='well'&&'My first field entry is about the light I hung at the ward well.',

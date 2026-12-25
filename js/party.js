@@ -10,7 +10,9 @@ export const HEROES = {
 export function journeyName(id,saved){
   const current=HEROES[id]?.name||HEROES[1].name;
   if(saved?.memorial)return saved.memorial.name||saved.name||current;
-  if(+saved?.look?.avatar!==+id)return current;
+  // Pre-avatar slots use the same default as the title's Continue button.
+  const original=HEROES[+saved?.look?.avatar]?+saved.look.avatar:1;
+  if(original!==+id)return current;
   const name=saved?.name;
   if(+id===5&&name==='Victoria')return current;
   // Older journeys may have a personal name from the original creator.

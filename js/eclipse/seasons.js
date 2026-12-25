@@ -10,7 +10,7 @@ const bench=beat('bench',418.2,196.5,'Test','Summer · The first load',
     ['desk','You','Your scar burns all the way to your elbow. Daniel sets the vise down. “Can you open your hand?” It takes two tries.']
   ],[['rest','Show him the tremor'],['ask','Ask how to brace the wood']]);
 const brace=beat('brace',414.5,196.5,'Brace','A splint for the bench',
-  'Go west to the washhouse for a clamp. Ask Lily to steady the broken board.',[
+  'Choose Brace at the washhouse door. Lily will hold the board steady.',[
     ['knot','Lily','“You’re allowed to stop.” She winds cloth around your palm. “I’m going to count to five. Try letting go before I get there.”'],
     ['desk','Five mornings later','Your hand stays steady. Lily holds two strips of pine together while you turn the clamp.']
   ],null,'Carry the splint');
@@ -25,7 +25,7 @@ const thaw=beat('thaw',415,205.5,'Rinse','Winter · A steady hand',
     ['study','The school roll','Your name is pencilled into the spring term. The first lesson falls on your sixteenth birthday.']
   ],null,'Begin spring term · Age 16');
 const span=beat('span',416.6,199.7,'Lay out','Autumn · The missing post',
-  'Take two cut ribbons to the lane. Use them to count the gaps in a ward.',[
+  'Choose Lay out in the lane. Use the ribbons to count gaps in the ward.',[
     ['model','Amelia','“Eight posts this time. Four paces between neighbours. I’ll stand at the first. How far away is the last?”']
   ],[['28','Twenty-eight paces'],['32','Thirty-two paces']]);
 const correction=beat('correction',415,205.5,'Pace','Walk the line',
@@ -37,7 +37,7 @@ const marks=beat('marks',418.2,196.5,'Submit','The last paper',
     ['study','Your exercise book','On the first page, the ink shakes so badly you can barely read your name. On the last, every line ends where you meant it to.']
   ],null,'Close the term');
 const fever=beat('fever',414.5,196.5,'Check','Winter · The quiet room',
-  'Go home to Lily. Leo has missed two meals and the house is quiet.',[
+  'Leo has missed two meals. Choose Check at the washhouse door to see him.',[
     ['tea','Lily','“He keeps telling the same joke. Usually he waits for me to laugh.” She lowers her voice. “He’s still burning up.”'],
     ['siblings','Leo','“I’m getting out of tomorrow’s sums, though.” His voice catches halfway through. “Don’t tell Amelia. She’ll bring them here.”']
   ],[['watch','Stay until he sleeps'],['cover','Take Lily’s chores']]);
@@ -46,7 +46,7 @@ const remedy=beat('remedy',418.5,202.5,'Fetch','A measured dose',
     ['ticket','Elena','“One spoon at the first bell. Two more bells before the next spoon. Tell me when you’ll give it.”']
   ],[['third','At the third bell'],['second','At the second bell']]);
 const vigil=beat('vigil',414.5,196.5,'Sit','The third bell',
-  'Return to the washhouse. Stay with Leo until the bell sounds.',[
+  'Choose Sit at the washhouse door to stay with Leo until the bell sounds.',[
     ['tea','Lily','“Third bell. I’ll mark the hour.” She draws a line on the doorframe. You steady the spoon and Leo swallows.'],
     ['siblings','Three mornings later','A crust flies across the kitchen and hits you on the ear. “Missed,” Leo says. Lily has to sit down, she’s laughing so hard.']
   ],null,'Return to the winter rota');

@@ -30,7 +30,7 @@ import {inStream} from './eclipse/ford.js';
 import {nearbyVisits,visitNotes,visit} from './eclipse/evenings.js';
 import {campusScene} from './eclipse/campus.js';
 import {counterfoil,hallScene} from './eclipse/first-class.js';
-import {entranceGrade} from './eclipse/exam.js';
+import {entranceGrade,examResult} from './eclipse/exam.js';
 import {settle,afterMealPage} from './eclipse/settlement.js';
 import {chapterDoor,findScene,roomNotes} from './eclipse/interiors.js';
 import {archive} from './eclipse/archive.js';
@@ -49,7 +49,7 @@ import {openIntro} from './eclipse/intro.js';
 import {keeperPockets,supperPages,homeHint,postCall,bannerChoices,bannerMemory,cricketCall,cricketGreeting,lastEvening,KUMO_RAIL,followRide,underBridgeCover,chaseMarker,childGoal,homecoming,blanketPace,hunterPace,echoSeconds,CHILD,CHILD_BOUNDS,SCALE as CHILD_SCALE,GAMES as CHILD_GAMES,MARE} from './eclipse/childhood.js';
 /* chapter boundaries by name, so a new beat never shifts them */
 const CH2_AT=CHILD.findIndex(b=>b.kind==='card'&&b.n===2),CH3_AT=CHILD.findIndex(b=>b.kind==='card'&&b.n===3),GRAVES_AT=CHILD.findIndex(b=>b.graves);
-import {trail,firstNight,forestScene,forestHit,forestQuery,wardClutter,clearingClutter,inClearing,objective,practice,inWard,chapterHours} from './eclipse/forest.js';
+import {trail,firstNight,canRememberElias,forestScene,forestHit,forestQuery,wardClutter,clearingClutter,inClearing,objective,practice,inWard,chapterHours} from './eclipse/forest.js';
 import { drawInterior } from './indoor-map.js';
 import { storage } from './containers.js';
 import { fieldKit, recoveryCount } from './field-kit.js';
@@ -2844,7 +2844,7 @@ function nearbyChapterDoor(){
 }
 function flourMemoryAvailable(door){
   const f=P.stats.lostForest;
-  return door?.chapterRoom==='keeperHome'&&f.dawn&&f.step===1&&!f.dawn.firstBridge&&!f.household?.response;
+  return door?.chapterRoom==='keeperHome'&&canRememberElias(f);
 }
 function visitAction(){
   if(!inForestChapter()||G3.indoor||P.riding||P.dead||P.car)return;
@@ -2898,13 +2898,13 @@ function useMore(first) {
     return extra;
   }
   if(first.listenBug)return [];
-  if(first.chapterRoom)return flourMemoryAvailable(first)?[{k:'Flour map',sub:'Age 7',flourMemory:true}]:[visitAction()].filter(Boolean);
+  if(first.chapterRoom)return flourMemoryAvailable(first)?[{k:'Remember Elias',sub:'Five years earlier',flourMemory:true}]:[visitAction()].filter(Boolean);
   if(first.forest||first.winter){
     const extra=first.winter?winterActions().slice(1):[];
     if(first.forest&&first.k==='Rest'&&winterAvailable(P.stats.lostForest)&&P.stats.lostForest.winter?.index!==10)
       extra.push({k:'Winter',sub:'Quests',winterBook:true});
     if(first.forest&&first.k==='Touch'&&supperAvailable())
-      extra.push(P.stats.lostForest.dawn?{k:'Recall',sub:'Supper',supper:true}:{k:'Supper',sub:'With Elias',supper:true});
+      extra.push(P.stats.lostForest.dawn?{k:'Recall supper',sub:'Yesterday',supper:true}:{k:'Supper',sub:'With Elias',supper:true});
     const door=nearbyChapterDoor();
     if(door)extra.push(door);
     const optional=visitAction();
@@ -3065,6 +3065,19 @@ function animalAction(){
   const key=record.signal||(kind==='cat'?(low?'palm':'blink'):(low?'hand':'tap'));
   if(signals[key])return {k:signals[key][0],sub:kind==='cat'?'Cat':'Hound',animal:kind,low};
 }
+// Name the person or object on the action button. Keep the verb identical
+// to the journal, even when a shop or vehicle uses the same verb.
+const storyTargets={
+  measure:'Red post',mareWater:'Spring',mareCare:'Kasumi',railHome:'Kasumi',wreck:'Ferry',
+  winterChoice:'Forest road',rest:'Daniel',safeRoad:'West road',boundary:'Ward well',
+  guyRope:'Spare coil',shelter:'Shelter',linen:'Amelia',cuffs:'Coat',handle:'Bucket',
+  shadowMark:'Ward marks',place:'Coat cuff',bench:'Binding',brace:'With Lily',shaving:'Pine',
+  thaw:'Ward well',homework:'Amelia',span:'Ribbons',correction:'With Leo',marks:'Schoolwork',
+  fever:'On Leo',remedy:'Medicine',vigil:'With Leo',shift:'Kettle',fee:'Exam wages',
+  board:'Wardens',revise:'Patrol',watch:'South gate',snag:'Child',escort:'At the gate',
+  debate:'Family',promiseHome:'Daniel',review:'Your answer',award:'Results',lastMeal:'Letter',
+  walk:'With Amelia',soundPost:'Red post',wellTest:'Shadows',echo:'Chalk lane',dispatch:'To Sen'
+};
 function useAction() {
   if(!useSkip&&exploringEclipse()&&rivals.ring&&!talkNpc){
     const option=rivals.prompt(P);
@@ -3104,7 +3117,14 @@ function useAction() {
   if(!useSkip&&P.stats.lostForest?.household?.escape==='outside'&&forestActionReady())
     return outsidePull(chapter.household)==='look'?{k:'Look back',sub:'Cottage',forest:true}:
       {k:'Tug',sub:chapter.household.tug?'Once more':'Red thread',forest:true};
-  if(!useSkip&&forestActionReady()&&!(childActive()&&CH.sat))return {k:childActive()?childVerb():passage(P.stats.lostForest)?.verb||(P.stats.lostForest.step===13&&P.stats.lostForest.seen?.place?'Talk':trail[P.stats.lostForest.step].verb)||['Light','Knock','Draw',null,'Leave tea','Rest', 'Look',null,'Shelter'][P.stats.lostForest.step],forest:true,sub:childActive()?(CH.look!=null&&!CH.atGoal&&childBeat()?.look?.[CH.look]?childBeat().look[CH.look][2]:childBeat()?.hunter?(CH.wind>0?'Open hand':CH.cry?'Quiet the bell':CH.warned?'Before he cries':'Into the trees'):childBeat()?.sub||''):'Eclipse'};
+  if(!useSkip&&forestActionReady()&&!(childActive()&&CH.sat)){
+    if(!childActive()){
+      const stop=passage(chapter),step=chapter.step;
+      const k=stop?.verb||(step===13&&chapter.seen?.place?'Talk':trail[step].verb)||['Light','Knock','Draw',null,'Leave tea','Rest','Look',null,'Shelter'][step];
+      return {k,forest:true,sub:storyTargets[stop?.id]||(k==='Talk'&&step===13?'Elena':k==='Supper'?'Join meal':'Eclipse')};
+    }
+    return {k:childVerb(),forest:true,sub:(CH.look!=null&&!CH.atGoal&&childBeat()?.look?.[CH.look]?childBeat().look[CH.look][2]:childBeat()?.hunter?(CH.wind>0?'Open hand':CH.cry?'Quiet the bell':CH.warned?'Before he cries':'Into the trees'):childBeat()?.sub||'')};
+  }
   if(onForestPath()&&!G3.indoor){
     const door=nearbyChapterDoor();
     if(useOk(door))return door;
@@ -7961,16 +7981,23 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
   let rel = Math.atan2(dy, dx) - fa; rel = Math.atan2(Math.sin(rel), Math.cos(rel));
   g.querySelector('b').textContent = exit ? (exit.label||(ROOM.escaping?'Sill':'Exit')) : m < 1000 ? m + ' m' : (m / 1000).toFixed(1) + ' km'; g.querySelector('i').style.transform = `rotate(${rel.toFixed(3)}rad)`;
 }
+function optionalMemory(a){
+  return a.flourMemory||((a.supper||a.chapterRoom==='keeperHome')&&P.stats.lostForest?.dawn&&P.stats.lostForest.step===1&&!P.stats.lostForest.seen?.measure);
+}
 function renderUsePrompt(){
   document.body.classList.toggle('gullRock',!!P.pk?.rock);
   // the use button is contextual: it names (and pictures) what is in reach, lights up for anything but eating, and hides when there is nothing to do
   // (eating has its own quick slot, so the action button only shows when there is something in reach: an icon, a verb and what it acts on)
   { const a = useAction(); curUse = a; const idle = a.k === 'Eat', L = useLabel(a), key = a.k + '|' + L.join('|'); if (key !== lastUse) { useMoreT=0; const b = $('#bUse'), was = !b.classList.contains('idle'); lastUse = key;
     document.body.classList.toggle('threadWait',a.k==='Look back'&&!!a.forest&&!!P.stats.lostForest?.household?.slack);
+    b.classList.toggle('storyMemory',!!optionalMemory(a));
+    b.classList.toggle('cottageEntry',a.chapterRoom==='keeperHome'&&!!P.stats.lostForest?.seen?.measure);
     b.querySelector('.ci').innerHTML = svgI(L[2]); b.querySelector('.cv b').textContent = L[0]; b.querySelector('.cv small').textContent = L[1]; b.classList.toggle('idle', idle); b.classList.toggle('hot', !idle);
-    b.setAttribute('aria-label', idle ? 'Action (E)' : `${L[0]}${L[1] ? ': ' + L[1] : ''} (E)`); if (!was && !idle) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); } } }
+    b.setAttribute('aria-label', idle ? 'Action (E)' : `${optionalMemory(a)?'Optional memory. ':''}${L[0]}${L[1] ? ': ' + L[1] : ''} (E)`); if (!was && !idle) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); } } }
   if ((useMoreT -= 1) <= 0) { useMoreT = 12; const M = curUse && curUse.k !== 'Eat' && !P.dead ? useMore(curUse) : [], key = (M[0]?.skiff?'skiff':'')+M.map(useKey).join('~'); useMoreL = M;
-    if (key !== useMoreK) { useMoreK = key; const el = $('#useMore'); el.classList.toggle('skiff',!!M[0]?.skiff); el.innerHTML = M.map((m, i) => { const L = useLabel(m); return `<button data-um="${i}" aria-label="${L[0]}${L[1] ? ': ' + L[1] : ''}"><i>${svgI(L[2])}</i><b>${L[0]}</b>${L[1] ? `<small>${L[1]}</small>` : ''}</button>`; }).join(''); el.classList.toggle('on', M.length > 0); } }
+    if (key !== useMoreK) { useMoreK = key; const el = $('#useMore'); el.classList.toggle('skiff',!!M[0]?.skiff); el.innerHTML = M.map((m,i)=>{
+      const L=useLabel(m),memory=optionalMemory(m);
+      return `<button data-um="${i}"${memory?' class="storyMemory"':''} aria-label="${memory?'Optional memory. ':''}${L[0]}${L[1] ? ': ' + L[1] : ''}"><i>${svgI(L[2])}</i><b>${L[0]}</b>${L[1] ? `<small>${L[1]}</small>` : ''}</button>`; }).join(''); el.classList.toggle('on', M.length > 0); } }
 }
 // These nodes live in play.html for the lifetime of the game. Dynamic
 // panels and replaced button contents are still resolved when needed.
@@ -8135,9 +8162,13 @@ function useLabel(a) {
   if(a.forest&&a.k==='Hush')return ['Hush','Hold still','hush'];
   if(a.visits)return [a.k,a.sub,'book'];
   if(a.listenBug)return ['Listen','Cricket','bell'];
-  if(a.flourMemory)return ['Flour map','Age 7','book'];
+  if(a.flourMemory)return [a.k,a.sub,'book'];
   if(a.supper)return [a.k,a.sub,'stew'];
-  if(a.chapterRoom==='keeperHome'&&P.stats.lostForest?.dawn&&P.stats.lostForest.step===1&&!P.stats.lostForest.seen?.measure)return ['Inside','Yesterday','door'];
+  if(a.chapterRoom==='keeperHome'&&P.stats.lostForest?.dawn&&P.stats.lostForest.step===1){
+    const f=P.stats.lostForest;
+    if(!f.seen?.measure)return ['Recall supper','Yesterday','stew'];
+    return ['Enter cottage',f.household?.response||f.household?.thread?'Help Elias':'Find Elias','door'];
+  }
   if(a.forest&&a.k==='Touch'&&P.stats.lostForest?.supperWalk==='going')return ['Touch','Skip meal','postMark'];
   if(a.chapterRoom||a.act?.wing)return [a.k,a.sub,'door'];
   if(a.act?.course)return [a.k,a.sub,'book'];
@@ -8145,6 +8176,7 @@ function useLabel(a) {
     const icon=a.resident?'talk':chapterIcons[a.k];
     if(icon)return [a.k,a.sub||'',icon];
   }
+  if(a.forest&&!childActive()&&a.k!=='Rest')return [a.k,a.sub||'',USE_LABEL[a.k]?.[2]||'hand'];
   if(a.forest&&a.k==='Rest')return ['Rest','Age 15 · Eclipse','moon'];
   const l = ((a.act || a.room || a.tc || a.rescue) && ROOM_LABEL[a.k]) || USE_LABEL[a.k] || [a.k, '', 'hand']; if (a.sub) return [l[0], a.sub, l[2]]; if (a.k === 'Pet') return [l[0], a.an.name, l[2]]; if (a.k === 'Drive') return [l[0], CAR_NAME[a.cr.model] || 'Car', l[2]]; if (a.k === 'Exit') return [P.car.bike || P.car.boat ? 'Get off' : l[0], CAR_NAME[P.car.model] || 'Car', l[2]]; return a.k === 'Talk' && a.np ? [l[0], a.np.name, l[2]] : a.k === 'Rest' ? [l[0], `Hotel · ${cash(4 + FLOOR * 2)}`, l[2]] : l; }
 function gameTime(){return civilTime(clock.t)}
@@ -9725,6 +9757,17 @@ function load() {
       blade: s.blade || 1, cloak: !!s.cloak, pick: !!s.pick, plate: !!s.plate, bossKills: s.bossKills || 0, lvl: s.lvl || 1, xp: s.xp || 0, quest: s.quest || 0, feats: s.feats || {},
       slots: Array.isArray(s.slots) && s.slots.length === 3 ? s.slots : P.slots });
     Object.assign(P.stats, s.stats || {}); P.stats.got = { ...s.stats?.got };
+    // Earlier childhood saves can carry the bridge choice only on the child.
+    const forest=P.stats.lostForest, bridge=forest?.child?.said?.firstBridge;
+    if(forest?.dawn&&typeof forest.dawn==='object'){
+      if(!forest.dawn.firstBridge&&(bridge==='mine'||bridge==='home'))forest.dawn.firstBridge=bridge;
+      // A response or cord checkpoint is only possible after the notch.
+      const h=forest.household;
+      if(forest.step===1&&forest.line==null&&(h?.response||h?.thread||h?.escape)){
+        (forest.seen??={}).measure=true;
+        delete forest.supperWalk;
+      }
+    }
     if (!s.stats?.coastAtlas && P.stats.disc) {
       for (const list of Object.values(P.stats.disc)) if (Array.isArray(list))
         for (let i=0;i<list.length;i++) list[i]=Math.floor(list[i]/11)*16+list[i]%11;
@@ -11127,7 +11170,7 @@ function showForest(){
           clock.t=f.beforeHour;clock.night=dark(clock.t,seasonOf(clock.day));
           delete f.beforeHour;
         }
-        jlog('Aetheris · Full scholarship. Entrance exam '+f.score+'/100. Amelia left my half of the desk clear. First morning: find Ilsa at the register.');
+        jlog('Aetheris · Full scholarship. '+examResult(f)+'Amelia left my half of the desk clear. Find Ilsa at the register in the morning.');
       }
       f.done=true;
       assignRoadPosts();
