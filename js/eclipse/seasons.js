@@ -77,13 +77,13 @@ export function seasonLine(f){
   if(!f.seasons)return;
   const m=f.seen;
   if(f.step===14&&f.line===2)return ['desk','After supper',
-    (f.family==='time'?'Elena leaves the form in the drawer. ':f.family==='elias'?'Three names dry on the page. ':'Daniel washes the ink off his thumb. ')+
+    (f.family==='time'?'Elena leaves the form in the drawer. ':f.family==='elias'?'Three names dry on the page. ':f.family==='accept'?'Daniel washes the ink off his thumb. ':'Elena stacks the bowls. ')+
     'Outside, a branch creaks under tension. “Come and see,” Daniel calls. “I’ve rigged something for you.”'];
   if(f.step===15&&f.line===1)return ['binding','Amelia',
-    (m.homework==='six'?'“Six gaps. Seven posts. Count the one under your feet.” ':'“Seven. You remembered both ends.” ')+
+    (m.homework==='six'?'“Six gaps. Seven posts. Count the one under your feet.” ':m.homework==='seven'?'“Seven. You remembered both ends.” ':'“Thirty paces. Six gaps, seven posts.” ')+
     (f.dawn?.lessons?.pear===1?'“Remember that curl of pear skin? Do it again. Red comes off. Blue stays.”':
      f.dawn?.lessons?.pear>1?'“Like the pear. Ease the edge back before it bites. Red comes off. Blue stays.”':
-     'She taps the join you repaired. “Red comes off. Blue stays.”')];
+     m.shaving?'She taps the join you repaired. “Red comes off. Blue stays.”':'She points to the ribbons. “Red comes off. Blue stays.”')];
   if(f.step===16)return [
     ['study','The autumn register',m.correction?'Your corrected diagram is pinned beside the first one. Leo has drawn a face on post one.':'Amelia holds the ribbon across your diagram. The last post lands exactly on the mark.'],
     ['letter','First in the district','Mathematics '+(m.homework==='six'?97:100)+'. History 98. Practical wards 99. A dark patch spreads through the envelope. Snow is melting on your sleeve.'],

@@ -45,10 +45,10 @@ export function yearStop(f){
   if(!s)return;
   const lines=s.lines.slice();
   if(s.id==='shadowMark')lines[0]=['river','The following summer',
-    (f.seen.handle==='pair'?'Leo takes his grip. ':'The wrapping holds. ')+
+    (f.seen.handle==='pair'?'Leo takes his grip. ':f.seen.handle==='wrap'?'The wrapping holds. ':'Leo steadies the bucket. ')+
     'Eight strides to the well. It used to take ten. Your scar prickles as the bucket passes the last stone.'];
   if(s.id==='place')lines[0]=['knot','Lily',
-    (f.seen.cuffs==='blue'?'The blue border has faded to grey. ':'Three green seams, worn almost white. ')+
+    (f.seen.cuffs==='blue'?'The blue border has faded to grey. ':f.seen.cuffs==='green'?'Three green seams, worn almost white. ':'Lily turns back your cuff. ')+
     '“Last inch.” Lily lets out the cuff. “Next year you get a new coat.”'];
   return {...s,lines,x:s.x*16,y:s.z*16};
 }
@@ -74,15 +74,18 @@ export const familyMemory={
   elias:'I asked about Elias. We wrote all three names together.'
 };
 export function familyLine(f){
+  // A partial save can retain the answer without the earlier cuff scene.
+  // Never turn a request for time into a signature on reload.
+  if(f.step===14&&f.line===1&&Object.hasOwn(answers,f.family))return ['table',...answers[f.family]];
   if(!f.seen?.place)return;
   if(f.step===14){
-    if(f.line===0)return ['table','Elena','“Would you like us to make it official?” Daniel has set six bowls out already.'];
-    if(f.line===1&&answers[f.family])return ['table',...answers[f.family]];
+    if(f.line===0)return ['table','Elena','“Would you like Daniel and me to be your foster parents?” Elena sets the pen between you. “You can take your time.”'];
+    if(f.line===1&&!['both','arlen'].includes(f.family))return ['table','Elena','“The chair is yours either way.” She nudges the sixth bowl across the table.'];
     if(f.line===2)return ['study','Your sixteenth birthday',
       (f.family==='time'?'The form is still in the drawer. Your coat hangs beside Leo’s. ':f.family==='elias'?'Three names inside your new coat. ':'Daniel still has ink on his thumb most mornings. ')+
       'Amelia slides a ward diagram across the desk. “Show me where the spell ends.”'];
   }
-  if(f.step===15&&f.line===0&&!f.seen.shadowMark)return ['model','Amelia','She knots the ribbons to the post. “Watch my hands. The red ribbon moves in the wind. The blue knot stays put.”'];
+  if(f.step===15&&f.line===0&&!['chalk','leo'].includes(f.seen.shadowMark))return ['model','Amelia','She knots the ribbons to the post. “Watch my hands. The red ribbon moves in the wind. The blue knot stays put.”'];
   if(f.step===15&&f.line===0)return ['model','Amelia',f.seen.shadowMark==='chalk'?
     '“Remember the chalk at the well? Your shadow stopped right here.” She ties a blue knot between two red ribbons.':
     '“Remember how Leo stopped when you called out at the well? Let’s see if we can stop the blade that close.” She ties two ribbons to the post.'];

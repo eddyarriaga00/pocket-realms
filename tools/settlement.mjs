@@ -155,3 +155,10 @@ for(const spoon of [0,1,2,3]){
   }
 }
 assert.match(findScene({find:'keeperHome:study'},{step:5,household:{tug:true,slack:true}}).lines[0][2],/answer should have been/);
+
+for(const wreck of ['steps','tide',true,undefined]){
+  const f={...start(),step:9,line:1,seen:{safeRoad:true,wreck}};
+  const line=roadLine(JSON.parse(JSON.stringify(f)))[2];
+  assert.equal(line.includes('drawing'),wreck==='steps');
+  assert.equal(line.includes('tide mark'),wreck==='tide');
+}

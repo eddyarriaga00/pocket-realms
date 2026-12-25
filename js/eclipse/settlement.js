@@ -156,7 +156,7 @@ export function roadLine(f){
     ][f.line];
     case 9:if(m.safeRoad)return [
       ['tea','Six in the rain','Elena passes the flask down the line. You hold it until the tea goes cold. '+(m.rest==='song'?'“Eighty-six steps,” Daniel says. “Counting with you helped.”':'Daniel steadies the flask for you. “My turn to give you a hand.”')],
-      ['ticket','Daniel',m.wreck==='tide'?'“That tide mark you drew saved us a whole morning. The west road is dry now.”':'“Amelia showed me your drawing. Someone cut a step for every child. We could do that at the well.”'],
+      ['ticket','Daniel',m.wreck==='tide'?'“That tide mark you drew saved us a whole morning. The west road is dry now.”':m.wreck==='steps'?'“Amelia showed me your drawing. Someone cut a step for every child. We could do that at the well.”':'“See the well up ahead? Once we’re past it, you can let go of the cart. I can manage the last few steps.”'],
       ['ticket','You','“Where do I sleep?” The question comes out small. You try again. “I can take the floor.”'],
       ['ticket','Elena',(f.rescue==='straps'?'“I can work nights to cover the roots. You still have a bed.” She squeezes your hand. ':'')+'“You take the bed by the window. Leo kicks. If he tells you otherwise, ask his sister.”'],
       ['city','The settlement','The washhouse is the last building inside the ward. Through an open window you hear a kettle begin to sing.']

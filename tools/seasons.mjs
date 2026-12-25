@@ -75,3 +75,10 @@ for(const choice of [0,1]){
   assert.equal(passage(f),null);
 }
 console.log('Both school routes, restores, household recovery, snow and legacy saves passed');
+
+{
+  const partial={seasons:true,seen:{},step:14,line:2};
+  assert.doesNotMatch(seasonLine(partial)[2],/ink|drawer/);
+  assert.match(seasonLine({...partial,family:'time'})[2],/drawer/);
+  assert.doesNotMatch(seasonLine({...partial,step:15,line:1})[2],/remembered|repaired/);
+}

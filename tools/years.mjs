@@ -58,3 +58,19 @@ for(const [age,id] of [[13,'handle'],[14,'shadowMark'],[15,'place'],[16,'homewor
 }
 for(const key of ['canon','child','age19',undefined])assert.equal(wardStart(key),null);
 console.log('Six later story starts, portraits and independent histories passed');
+
+// Some saves kept completion flags without the original choice identifiers.
+{
+  const partial=reload({...start,seen:{safeRoad:true,cuffs:true,handle:true,wreck:true}});
+  assert.doesNotMatch(passage(partial).lines[0][2],/wrapping|grip/);
+  partial.seen.shadowMark=true;
+  assert.doesNotMatch(passage(partial).lines[0][2],/green|blue/);
+  assert.doesNotMatch(memories(partial),/blue|green|bind split wood|marked the tide/);
+  partial.seen.place=true;
+  assert.doesNotMatch(familyLine({...partial,step:15,line:0})[2],/called out|chalk/);
+  for(const [family] of replies){
+    const interrupted=reload({...start,step:14,line:1,family});
+    assert.deepEqual(familyLine(interrupted),familyLine({...interrupted,seen:{place:true}}));
+    if(family==='time')assert.match(familyLine(interrupted)[2],/form away/);
+  }
+}
