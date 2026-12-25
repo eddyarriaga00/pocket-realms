@@ -1,5 +1,5 @@
 import {winterComplete} from './winter.js';
-import {yearStop,finishYear,nextMilestone,restoreFamily} from './years.js';
+import {yearStop,finishYear,nextMilestone,restoreFamily,restoreYears} from './years.js';
 // The forest and the settlement share the existing save cursor. Only the
 // age-twelve preview takes this route. Older rescues keep their original order.
 const stop=(id,x,z,verb,title,hint,lines,choices,action='Continue')=>({
@@ -56,7 +56,8 @@ const ride=[spring,rail,path,ferry,returnRoad,leave];
 const stopOrder={
   5:ride.map(s=>s.id),
   8:['rest','safeRoad'],
-  9:['boundary','guyRope','shelter']
+  9:['boundary','guyRope','shelter'],
+  10:['linen']
 };
 // A named page is a stronger checkpoint than earlier optional answers.
 // Do not project the next scene onto the old set if its answer already saved.
@@ -77,8 +78,19 @@ function restoreRoadPage(f){
 // Later checkpoints prove the cart reached the ward. Recover the route,
 // never the answers or trust earned along it.
 export function restoreSettlement(f){
+  restoreYears(f);
   restoreFamily(f);
-  if(f.dawn&&f.age===12)restoreRoadPage(f);
+  if((f.dawn&&f.age===12)||f.step===10)restoreRoadPage(f);
+  // The indoor linen task is separate from Amelia’s outdoor basket answer.
+  const h=f.household;
+  if(h&&typeof h==='object'){
+    for(const key of ['spoon','linen','tea','peel']){
+      if(!Object.hasOwn(h,key))continue;
+      const value=Number(h[key]);
+      if(Number.isInteger(value)&&value>=0&&value<=3)h[key]=value;
+      else delete h[key];
+    }
+  }
   if(f.step===14&&f.dawn&&f.seasons&&(f.seen?.thaw||f.seen?.homework))
     f.age=Math.max(f.age||0,16);
   if(!f.dawn||f.step<9||f.step>13)return;

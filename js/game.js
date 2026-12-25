@@ -9927,6 +9927,20 @@ function save(forceMirror = false) {
     saveWarning = true;
   }
 }
+// A ward checkpoint can land on the edge of a solid fixture, especially
+// the well and Daniel's post. Keep the scene in reach on the same street.
+function recoverWardPosition(f){
+  if(FLOOR!==1||!inWard(f)||f.away)return false;
+  const [l,t,r]=wardBounds,x=P.x/T,y=P.y/T;
+  if(!(x>=l&&x<=r&&y>=t&&y<=208))return false;
+  for(let radius=.25;radius<=1.5;radius+=.25)for(let i=0;i<16;i++){
+    const a=i*Math.PI/8,u=x+radius*Math.cos(a),v=y+radius*Math.sin(a);
+    if(u>=l&&u<=r&&v>=t&&v<=208&&!blocked(u*T,v*T,4)){
+      P.x=u*T;P.y=v*T;return true;
+    }
+  }
+  return false;
+}
 function load() {
   try {
     const raw=localStorage.getItem(SAVE_KEY);
@@ -9994,7 +10008,7 @@ function load() {
     P.floors = s.floors || { 1: { fires: s.fires, walls: s.walls, bed: s.bed, grave: s.grave } };
     if (s.wv !== 3) { P.floors = {}; P.x = world.spawn.x; P.y = world.spawn.y + 48; if (P.stats.disc) P.stats.disc = {}; } // the island was redrawn round the city (v0.33): old camps and positions no longer fit, so start on the plaza with everything you carry
     restoreFloor(P.floors[FLOOR]);
-    if ((s.floor || 1) !== FLOOR || blocked(P.x, P.y, 4)) { const g = world.objects.find(o => o.type === 'gate') || world.spawn; P.x = g.x; P.y = g.y + 16; }
+    if ((s.floor || 1) !== FLOOR || (blocked(P.x, P.y, 4) && !(s.wv===3&&recoverWardPosition(forest)))) { const g = world.objects.find(o => o.type === 'gate') || world.spawn; P.x = g.x; P.y = g.y + 16; }
     return true;
   } catch (e) { saveSuspended=saveWarning=true;
     console.warn('Save could not load',e);

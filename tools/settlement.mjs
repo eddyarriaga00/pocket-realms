@@ -118,7 +118,7 @@ for(const [response,escapeItem] of [['warn','scarf'],['freeze','mitten'],['searc
     assert.equal(roadLine(f)[2].includes('scarf'),response==='warn');
   }
 }
-import {populate,houseHint,houseActions,interact} from '../js/eclipse/household.js';
+import {populate,houseHint,houseTarget,houseActions,interact} from '../js/eclipse/household.js';
 import {chapterLayout,findScene,roomNotes} from '../js/eclipse/interiors.js';
 for(const desk of [true,false]){
   for(const shelter of ['drip','raise']){
@@ -303,3 +303,36 @@ assert.equal(provisionAmount({keepsake:'book'},50,true),75);
 assert.equal(provisionAmount({keepsake:'book'},-3,true),-3);
 assert.equal(provisionAmount(undefined,50,true),65);
 console.log('Winter, restored stops, trust, both shelter routes and legacy saves passed');
+
+{
+  const f={...start(),step:10,line:'0',dialogueStop:'linen',household:{spoon:'3',linen:'2',tea:'1',peel:'bad'}};
+  restoreSettlement(f);
+  assert.equal(passage(f).id,'linen');
+  assert.deepEqual(f.household,{spoon:3,linen:2,tea:1});
+  f.seen.linen='bridge';
+  restoreSettlement(f);
+  assert.deepEqual([f.interlude,f.line,f.dialogueStop],[undefined,undefined,undefined]);
+  assert.equal(f.household.linen,2);
+}
+for(const [spoon,linen,label] of [[0,0,'Lily'],[1,0,'Leo'],[2,0,'Table'],[3,0,'Table'],[3,1,'Tubs'],[3,2,'Bed']]){
+  const f={...start(),step:9,seen:{boundary:'listen',shelter:'raise'},household:{spoon:String(spoon),linen}};
+  restoreSettlement(f);
+  const L=chapterLayout('washHome',f);
+  populate(L,f);
+  const target=houseTarget(L,{});
+  assert.equal(target.label,label);
+  if(label==='Bed')assert.ok(target.x>7);
+  if(spoon<3){
+    interact(L,f,{resident:'Leo'});
+    assert.match(L.house.text,spoon===0?/Lily/:/bowl/);
+  }
+}
+for(const [seen,pattern] of [[{},/candle/],[{linen:'bridge'},/bridge/],[{linen:'trade'},/needle/],
+  [{homework:'six'},/Count again/],[{homework:'seven'},/Seven posts/]]){
+  const f={...start(),step:14,age:15,seen,family:'time',roomNotes:{'washHome:quilt':true}};
+  const L=chapterLayout('washHome',f);
+  const read=id=>findScene(L.pieces.find(p=>p[0]===id&&p[5].act.find)[5].act,f).lines[0][2];
+  assert.match(read('study'),pattern);
+  assert.match(read('quilt'),/drawer/);
+  assert.doesNotMatch(roomNotes(f),/said yes/);
+}

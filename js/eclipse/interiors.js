@@ -35,15 +35,22 @@ export function chapterLayout(key,f){
     put('quilt',2.02,2.02,2.12,3.36,'Rest','Bed');
     put('quilt',11.98,2.02,2.12,3.36,'Look',cottage?'Elias’s bed':'Folded quilt',cottage?
       (f.step<2?'His boots are still under the bed. One has a hole clear through the sole.':'You smooth the blanket. His boots are still underneath, one sole worn through. The wool smells of cedar smoke.'):
-      'Your name is sewn into the corner. They made room before you said yes.');
+      (f.family==='time'?'Your name is sewn into the corner. The form is still in the drawer. No one has asked for the quilt back.':
+       f.family==='accept'?'Your name is sewn into the corner. They made room before you said yes.':
+       'Your name is sewn into the corner. The last stitch still has a long tail of blue thread.'));
     put('supper',wash?7:4.1,5.04,3.5,1.65,'Look','Supper',cottage?
       (f.step<2?'Two bowls. He always gives you the one without the crack.':'You still reach for a second spoon.'):
-      'Leo pushes his bent spoon over to you. Lily has already counted out six.');
+      'Each bowl has a different pattern around the rim.');
     put('shelf',1.02,6.8,1.45,2.27,'Read','Shelf',cottage?
       'In the margin of a field guide, Elias drew your first crooked snare. Below it he wrote “Held until morning.”':
       'Daniel keeps the rent ledger here. A pressed violet marks the day you came home.');
     put('study',10.41,7.76,3.06,1.33,'Read',wash?'Schoolwork':'Field notes',wash?
-      (f.age>=18?'Amelia has erased the line dividing the desk. The last page is blank except for five words. “For your first lecture. Amelia.”':'Amelia circled the missing unit. Five paces, not five posts. The line dividing the desk has moved an inch in your favor.'):
+      (f.age>=18?'Amelia has erased the line dividing the desk. The last page is blank except for five words. “For your first lecture. Amelia.”':
+       f.seen?.homework==='six'?'You drew six gaps. Amelia has pencilled a tiny arrow beside the very first post. “Count again from here.”':
+       f.seen?.homework==='seven'?'Seven posts in a row. A small tick in Amelia’s hand sits above each one.':
+       f.seen?.linen==='bridge'?'A bridge spans the margin of Amelia’s sums. The far bank runs right off the page onto your half of the desk.':
+       f.seen?.linen==='trade'?'Your needle holds the page open where Amelia has checked your sums. There’s a neat row of stitches in the cuff of her sleeve.':
+       'Amelia has drawn a line down the desk. Her books stay on one side. The candle stands right in the middle.'):
       'A charcoal sketch of the north window. Three arrows point to the birches.');
     if(wash)put('wash',3.08,7.86,2.21,1.53,'Sort','Linens','Two blue stitches for the infirmary. Fold the clean edge inward.');
     else put('brew',10.22,4.97,2.34,1.16,'Smell','Apothecary','Bitter root, rainwater and a twist of orange peel. Elias never wrote down the peel.');
@@ -78,7 +85,7 @@ const finds={
   'keeperHome:shelf':['study','Field guide','He kept a drawing of my very first snare.'],
   'keeperHome:study':['north-window','The north window','From the north window, make for the birches.'],
   'keeperHome:brew':['tea','The missing ingredient','A curl of orange peel takes the edge off bitter root.'],
-  'washHome:quilt':['knot','The corner stitch','My name was on the quilt before I ever said yes.'],
+  'washHome:quilt':['knot','The corner stitch','Someone stitched my name into the corner of the quilt.'],
   'washHome:supper':['supper','Six places','Lily has started counting six spoons without stopping.'],
   'washHome:shelf':['ticket','The pressed violet','Daniel marked my first day here in the rent ledger.'],
   'washHome:study':['desk','Half a desk','Amelia drew a line down the desk. Every week I get another inch.'],
@@ -96,7 +103,7 @@ export function findScene(act,f){
   if(act.find==='washHome:supper'&&f){
     const spoon=f.household?.spoon;
     text=f.step===9&&spoon!==3
-      ?spoon===2?'Leo’s bent spoon is in your hand. There’s a space for it beside Lily’s bowl.':'Six bowls, five spoons. Lily starts counting again.'
+      ?spoon===2?'Leo’s bent spoon is in your hand. There’s a space for it by your bowl, next to Lily’s.':'Six bowls, five spoons. Lily starts counting again.'
       :'Six places. You can tell yours by the bend in the spoon.';
   }
   if(act.find==='keeperHome:supper'&&f?.household?.goodBowl){

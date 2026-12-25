@@ -255,6 +255,29 @@ function request(L){
     if(m.linen===1||m.linen===2)return errands.washHome[m.linen+1];
   }
 }
+// Give the compass the same errand as the room prompt. Resolve moving
+// residents from their live route and reuse the fixture's actual position.
+export function houseTarget(L,point){
+  const h=L.house,m=h.mem;
+  if(h.feverVisit||h.college||h.alarm||h.drill)return;
+  const job=request(L);
+  let name,fixture=job?.[1];
+  if(h.supper&&!m.spoon)name='Lily';
+  else if(h.supper&&m.spoon===1)name='Leo';
+  else if(h.supper&&!fixture)fixture='supper';
+  else if(h.recovery&&!job)name=m.tea===3?'Daniel':'Elena';
+  if(name){
+    const resident=h.people.find(a=>a.name===name);
+    if(!resident)return;
+    point.x=resident.x;point.y=resident.z;point.label=name;
+  }else if(fixture){
+    const piece=L.pieces.find(p=>p[0]===fixture&&p[5].act?.find);
+    if(!piece)return;
+    point.x=piece[1];point.y=piece[2];
+    point.label=fixture==='supper'?'Table':fixture==='quilt'?'Bed':fixture==='wash'?'Tubs':fixture==='brew'?'Peel':'Shelf';
+  }else return;
+  return point;
+}
 export function houseHint(L,includeSpeech=true){
   const h=L.house;
   if(L.campus){
@@ -277,7 +300,9 @@ export function houseHint(L,includeSpeech=true){
     ['Two guests','Elena is making tea. Ask her what she needs.'];
   if(h.supper&&!h.mem.spoon)return [L.name,'Speak to Lily by the supper table. She’s counting spoons.'];
   if(h.alarm&&!task)return ['Under the cottage','Speak to Elias before the boards give way.'];
-  if(h.supper&&h.mem.spoon===3&&!task)return [L.name,'Talk to Amelia, or share supper at the table.'];
+  if(h.supper&&h.mem.spoon===3)return [L.name,task?
+    task[4]+' Or choose Share meal at the table.':
+    (h.mem.desk?'Choose Share meal at the table.':'Talk to Amelia, or choose Share meal at the table.')];
   if(L.chapter==='keeperHome'&&!task&&h.people.length&&h.people.every(a=>h.mem.talked?.[cottageTalk(h,a.name)]))
     return [L.name,'Leave by the south mat when you’re ready.'];
   return [L.name,task?.[4]||(h.people.length?'Walk up to someone to talk. Leave at the south mat.':'Walk up to furnishings. Leave at the south mat.')];
@@ -462,7 +487,9 @@ export function interact(L,f,action){
         m.linen===2?'Right bed. Look for a star in the corner.':
         again?'I can stitch your initials next.':'You can have the window side.';break;
     case 'Leo':
-      if(h.supper&&m.spoon===1){m.spoon=2;text='Take mine. The bend gets the corners. Put it by your bowl.'}
+      if(h.supper&&!m.spoon)text='Lily’s counting again. Ask her how many places we need.';
+      else if(h.supper&&m.spoon===2)text='Put the bent one beside your bowl. I’ll sit across from you.';
+      else if(h.supper&&m.spoon===1){m.spoon=2;text='Take mine. The bend gets the corners. Put it by your bowl.'}
       else text=again?'Lily counts everything. Even the stairs.':'Don’t straighten the spoon. Took me a week to get it right.';
       break;
     case 'Amelia':
@@ -490,7 +517,7 @@ export function interact(L,f,action){
       f.seen.shelter!=='drip'?'I passed the shelter on my way home. Six pairs of boots lined up outside. Six, just like us.':
       'I kept the first bit of rope we used on that shelter. When the rain comes I still go out and check your knot.';
     if(name==='Amelia'&&f.seen?.wreck==='steps')text='I tried your steps on paper. If I make each one a little wider, Dad could use them with his bad leg.';
-    if(name==='Leo'&&f.seen?.boundary&&(!h.supper||m.spoon!==2))text='I know where the note stops now. Tomorrow, will you come to the well with me anyway?';
+    if(name==='Leo'&&f.seen?.boundary&&(!h.supper||m.spoon===3))text='I know where the note stops now. Tomorrow, will you come to the well with me anyway?';
   }
   if(atHome&&again&&name==='Elena'&&f.seen?.place){
     if(f.family==='time')text='That drawer sticks. Lift it a little if you ever want the paper. Now, will you taste this for salt?';

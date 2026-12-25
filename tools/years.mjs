@@ -138,3 +138,22 @@ for(const key of ['thaw','homework']){
   assert.doesNotMatch(atLamp(true),/Eighty-six|give you a hand/);
 }
 console.log('Interrupted family replies, separate lesson cursors, first spring and older memories passed');
+
+for(const [id,age] of [['cuffs',12],['handle',13],['shadowMark',14],['place',15]]){
+  const f={...start,seen:{},dawn:{trust:{Leo:2}},dialogueStop:id,line:'1'};
+  restoreSettlement(f);
+  assert.deepEqual([f.age,f.line,f.interlude,passage(f).id],[age,1,true,id]);
+  assert.deepEqual(f.seen,{safeRoad:true});
+  const restored=reload(f);
+  restoreSettlement(restored);
+  assert.deepEqual(restored,f);
+  f.seen[id]=true;
+  restoreSettlement(f);
+  assert.deepEqual([f.age,f.interlude,f.dialogueStop,f.line],[Math.min(15,age+1),undefined,undefined,undefined]);
+  assert.deepEqual(f.dawn.trust,{Leo:2});
+}
+{
+  const f={...start,seen:{handle:'wrap'},dialogueStop:'cuffs',interlude:true,line:1};
+  restoreSettlement(f);
+  assert.deepEqual([f.age,passage(f).id,f.line,f.seen.cuffs],[14,'shadowMark',undefined,undefined]);
+}

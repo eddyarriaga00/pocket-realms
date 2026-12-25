@@ -45,6 +45,25 @@ export function nextMilestone(list,seen){
   for(let i=list.length-1;i>=0;i--)if(seen?.[list[i].id])return list[i+1];
   return list[0];
 }
+// Some saves wrote the birthday, the answer and the dialogue cursor on
+// different frames. The latest evidence sets a minimum age, never a choice.
+export function restoreYears(f){
+  if(f.step!==13||!f.dawn)return;
+  const page=years.find(s=>s.id===f.dialogueStop);
+  let last;
+  for(const year of years)if(f.seen?.[year.id])last=year;
+  if(!page&&!last)return;
+  (f.seen??={}).safeRoad=true;
+  f.age=Math.max(Number(f.age)||12,page?.age||12,last?Math.min(last.age+1,15):12);
+  if(!page)return;
+  if(f.age>page.age||f.seen[page.id]){
+    delete f.dialogueStop;delete f.line;delete f.interlude;
+  }else{
+    f.interlude=true;
+    const index=Number(f.line);
+    f.line=Number.isInteger(index)&&page.lines[index]?index:0;
+  }
+}
 export function yearStop(f){
   if(f.step!==13 || !f.dawn || !f.seen?.safeRoad)return;
   // Old slots sometimes kept the birthday but lost one or more choices.

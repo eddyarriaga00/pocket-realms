@@ -1,4 +1,4 @@
-import {populate,tickHouse,houseActions,houseHint,interact} from './eclipse/household.js';
+import {populate,tickHouse,houseActions,houseHint,houseTarget,interact} from './eclipse/household.js';
 import {chapterLayout} from './eclipse/interiors.js';
 import {buildingDoor} from './footprints.js';
 import { N } from './world.js';
@@ -324,7 +324,12 @@ export function initRooms(api) {
   function guidance(){
     const h=cur.house;
     if(h?.escape)return windowPoint;
-    if(!h?.alarm)return mat;
+    if(!h)return mat;
+    if(!h.alarm){
+      if(!houseTarget(cur,focus))return mat;
+      focus.x=OX+focus.x*T;focus.y=OY+focus.y*T;
+      return focus;
+    }
     if(h.family&&!h.mem.response&&!h.mem.thread)return null;
     if(h.mem.thread===1){
       const desk=cur.pieces.find(piece=>piece[0]==='study');
