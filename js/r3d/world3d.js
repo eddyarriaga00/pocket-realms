@@ -3248,7 +3248,7 @@ export async function createR3D(G) {
     box(0,1.59,.017,.107,.107,.107,0x8a6a3a,Math.PI/4);
     const notches=[], NY=j=>.86-(6-j)*.062+(j>6?(j-6)*.02:0);
     for(let j=0;j<12;j++){ const n=new T.Group(), w=j%3===2?.114:.077; box(-.073+w*.5,0,.075,w,.026,.008,0x2a1012,0,n); box(-.073+w*.5,.004,.081,w,.011,.008,0xe9e3d8,0,n); n.position.y=NY(j); g.add(n); notches.push(n); }
-    const thread=box(.02,(NY(5)+NY(6))/2,.09,.006,NY(6)-NY(5),.006,0xffffff); thread.visible=false;
+    const thread=box(-.052,(NY(5)+NY(6))/2,.09,.012,NY(6)-NY(5),.009,0xfff2cf); thread.visible=false;
     const knife=new T.Group(); box(0,0,.075,.022,.004,.15,0xcfd6dc,0,knife); box(0,0,-.04,.026,.02,.09,0x2a2019,0,knife); knife.visible=false; scene.add(knife);
     return markRig={g,rule,notches,thread,knife,NY,v:[new T.Vector3(),new T.Vector3(),new T.Vector3()]}; }
   let lampObj; api.lampPos=()=>{ if(lampObj===undefined){ lampObj=null; clearing.traverse(o=>{ if(!lampObj&&o.userData&&o.userData.flame)lampObj=o; }); } if(!lampObj)return null; const p=lampObj.getWorldPosition(new T.Vector3()); return {x:p.x,y:p.z,h:p.y+2.08}; };
@@ -3333,20 +3333,28 @@ export async function createR3D(G) {
     r.g.visible=on; r.rule.visible=!on; r.knife.visible=false; if(!on)return;
     const M=c.mark; r.notches.forEach((n,j)=>{ n.visible=j<c.notches; });
     /* the seventh sits level with the top of the child's head while it is being cut */
-    if(M){ const h=chars.get(G.P); if(h){ h.ch.bones['DEF-head'].updateWorldMatrix(true,false); const top=r.v[1].setFromMatrixPosition(h.ch.bones['DEF-head'].matrixWorld).y+.115*(c.scale||1); r.y7=(top-r.g.position.y)/r.g.scale.y; } }
+    if(M&&(M.ph===0||!r.y7)){ const h=chars.get(G.P); if(h){ h.ch.bones['DEF-head'].updateWorldMatrix(true,false); const top=r.v[1].setFromMatrixPosition(h.ch.bones['DEF-head'].matrixWorld).y+.115*(c.scale||1); r.y7=(top-r.g.position.y)/r.g.scale.y; } }
     /* every older notch sits below the newest by a year's growth, so the ladder always ends at the child's own height */
     { const ti=M?6:Math.max(0,c.notches-1), H=(M||c.notches===7)&&r.y7?r.y7:1.1*(c.scale||1)/r.g.scale.y, sp=H*.07; r.sp=sp;
       r.notches.forEach((n,j)=>{ n.position.y=H-(ti-j)*sp; }); r.thread.position.y=H-sp/2; r.thread.scale.y=sp/(r.NY(6)-r.NY(5)); }
-    r.thread.visible=!!M&&M.ph===3||(!M&&c.notches>=7&&!!r.y7&&false);
-    if(!M)return; const e=chars.get(elias); if(!e)return;
+    // Keep the ladder fixed once Elias sets his hand. Grow the cut from the blade edge.
     const sm=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)};
-    const f=r.v[0].set(0,0,1).applyQuaternion(r.g.quaternion), n7=r.v[1].set(-.02,r.notches[6].position.y,.1).applyMatrix4(r.g.matrixWorld), tg=r.v[2].copy(n7);
+    const cut=M?.ph===2?sm(.04,1.22,M.t):1, notch=r.notches[6];
+    notch.scale.x=Math.max(.001,cut); notch.position.x=-.073*(1-cut);
+    const span=M?.ph===3?sm(.2,1.6,M.t):0;
+    r.thread.visible=span>0;
+    if(span){r.thread.position.y=notch.position.y-r.sp*span/2;r.thread.scale.y=r.sp*span/(r.NY(6)-r.NY(5))}
+    if(!M)return; const e=chars.get(elias); if(!e)return;
+    const f=r.v[0].set(0,0,1).applyQuaternion(r.g.quaternion);
+    const n7=r.v[1].set(M.ph===3?-.052:-.073+.077*(M.ph===2?cut:0),notch.position.y,.09).applyMatrix4(r.g.matrixWorld),tg=r.v[2].copy(n7);
     const w=M.ph===0?sm(1.6,2.5,M.t):M.ph===1?1:M.ph===2?1-sm(1.5,2.2,M.t):M.ph===3?sm(.2,.8,M.t)*(1-sm(1.9,2.5,M.t)):0;
     const lift=M.ph<=1?(1-M.k)*.3+(M.ph===1&&!M.held?Math.sin(performance.now()*.0022)*.008:0):0, push=M.ph===2?sm(0,.12,M.t)*.03:0;
-    tg.y+=lift; tg.addScaledVector(f,.13-push); if(M.ph===3){ tg.y-=sm(.2,1.6,M.t)*r.sp*r.g.scale.y; }
-    e.ch.root.updateWorldMatrix(true,true); const q=e.ch.root.getWorldQuaternion(barTurn);
+    tg.y+=lift; tg.addScaledVector(f,.13-push); if(M.ph===3){ tg.y-=span*r.sp*r.g.scale.y; }
+    const q=e.ch.root.getWorldQuaternion(barTurn);
     reach(e.ch,'R',tg,w,barPole.set(-.6,-.5,-.3).applyQuaternion(q)); fist(e.ch,'R',.9);
-    if(M.ph<3){ const hand=e.ch.bones['DEF-handR']; hand.updateWorldMatrix(true,false); r.knife.position.setFromMatrixPosition(hand.matrixWorld); r.knife.visible=w>.3; r.knife.lookAt(n7.x,r.knife.position.y,n7.z); r.knife.scale.setScalar(1.1); } }
+    if(M.ph<3){ const hand=e.ch.bones['DEF-handR']; hand.updateWorldMatrix(true,false); r.knife.position.setFromMatrixPosition(hand.matrixWorld); r.knife.visible=w>.3; const carving=M.ph===2&&M.t<1.5;
+      r.knife.lookAt(n7.x,carving?n7.y:r.knife.position.y,n7.z);
+      r.knife.scale.set(1.1,1.1,carving?Math.min(1.55,r.knife.position.distanceTo(n7)/.15):1.1); } }
   /* The burned ferry in the shallows below the eastern shore. Elias shows it to the boy on his first ride: in the wars everything that could cross the water was burned. It stays there for the rest of the story. */
   /* Kasumi's corner of the yard, east of the cottage: the hitching rail she has chewed to a point, the trough that has sprung a seam, and her hay. */
   let yard=null,fallenLantern;

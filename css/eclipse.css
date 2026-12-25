@@ -1395,3 +1395,9 @@ body.eclipseRoam #bag .speedBook .uses{margin-bottom:10px}
 body.eclipseRoam #bCrouch.boxing.parryReady{
   outline:2px solid #b5ebe5;outline-offset:2px;color:#c9fff3;background:#173f42ed;
 }
+
+/* The measuring post owns touches until the thread is tied. */
+#markStage{position:fixed;inset:0;z-index:40;touch-action:none;user-select:none;-webkit-user-select:none}
+#markStage #markHold{min-height:48px;min-width:min(234px,86vw);border-color:#dfb9a1;box-shadow:inset 0 0 0 3px #110e14,0 4px 18px #0007;overflow:hidden}
+#markHold::after{content:'';position:absolute;left:4px;right:4px;bottom:4px;height:3px;transform-origin:left;transform:scaleX(var(--still,0));background:#eeb9cc}
+#markStage #markHold:active{background:#392531;color:#fff6e4}

@@ -325,7 +325,15 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
   const el=q=>d.querySelector(q);
   function button(label,fn){
     const b=document.createElement('button');
-    b.textContent=label;b.onclick=fn;el('footer').append(b);
+    b.textContent=label;
+    b.onclick=e=>{
+      if(part.id==='seventhMark'){
+        if(!d.open||!d.contains(b))return;
+        e.stopPropagation();
+      }
+      fn();
+    };
+    el('footer').append(b);
   }
   function advance(){
     const lesson = part.id==='wardLab' && state.line===0 ? 'wardStrand' :
@@ -443,7 +451,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
     d.classList.toggle('cine',cine);
     d.classList.toggle('live',cine);
     d.pageStart=performance.now();
-    d.pageIndex=state.line;
+    d.pageIndex=state.line;d.pageTitle=title;
     d.coverage=null;d.knocks=0;
     d.scenePart=part.id;
     d.roomShot=part.roomShot;
@@ -577,7 +585,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
     d.scrollTop=0;
     el('footer button').focus({preventScroll:true});
   }
-  d.addEventListener('click',e=>{if(!d.classList.contains('practical')&&d.classList.contains('cine')&&!d.classList.contains('choice')&&!e.target.closest('button'))el('footer button')?.click()}); /* tap anywhere to go on */
+  d.addEventListener('click',e=>{if(part.id!=='seventhMark'&&!d.classList.contains('practical')&&d.classList.contains('cine')&&!d.classList.contains('choice')&&!e.target.closest('button'))el('footer button')?.click()}); /* tap anywhere to go on */
   d.oncancel=e=>e.preventDefault();
   d.onkeydown=e=>e.stopPropagation();
   document.body.append(d);draw();d.showModal();

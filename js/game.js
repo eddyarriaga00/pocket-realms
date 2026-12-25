@@ -1,3 +1,4 @@
+import {holdAtPost,postShot} from './eclipse/seventh-mark.js';
 import {posts,shift,workplace,station,workStep} from './eclipse/workplaces.js';
 import * as charter from './eclipse/charters.js';
 import {honours,earned,standing,concession,officeRank,saluteLine,houses,reputation,opinion,remember as rememberHouse,recollection,rumor,hearsThreat} from './eclipse/standing.js';
@@ -718,7 +719,7 @@ for (const type of ['keydown', 'keyup']) addEventListener(type, e => {
   e.preventDefault(); e.stopImmediatePropagation(); dispatchEvent(new KeyboardEvent(type, { code: to, repeat: e.repeat }));
 }, true);
 addEventListener('keydown', e => {
-  if (chronicleActive || keeperOpen || document.getElementById('findBox')?.open || P.stats.lostForest?.line!=null) return;
+  if (CH.mark || chronicleActive || keeperOpen || document.getElementById('findBox')?.open || P.stats.lostForest?.line!=null) return;
   if (editingControl(e.target)) return;
   keys[e.code] = true; unlock();
   if (phView === 'beat' && phoneOpen() && BEAT.key(e)) { e.preventDefault(); return; }
@@ -3188,7 +3189,7 @@ function openKeeper(id,inPerson=false){
   },inPerson);
 }
 function use(a0) {
-  if (P.dead) return;
+  if (CH.mark||CH.flint||CH.catch||P.dead) return;
   const a = a0 && a0.k ? a0 : useAction();
   if(a.bout){
     if(!rivals.fighting&&!['blade','twin','fist'].includes(wepId())){
@@ -4531,6 +4532,7 @@ net.on('gift', m => { if (m.to !== net.id || !ITEM_NAMES[m.item]) return; const 
 function personAt3(cx, cy) { let best = null, bd = 34 * DPR; for (const w of [...npcs, ...bots, ...net.peers.values()]) { const q = whoPos(w); if (dist(q, P) > 400) continue; const [x, y] = r3.toS(q.x, q.y, 16), d = Math.hypot(x - cx * DPR, y - cy * DPR); if (d < bd) { bd = d; best = w; } } return best; }
 let startAt = 0;
 function tapPerson(cx, cy) {
+  if(CH.mark||CH.flint||CH.catch)return false;
   if (performance.now() - startAt < 1200) return false; // the tap that dived in is not a tap on whoever stands behind the button
   // Use the same reach and story gates as the action button. A short
   // tap on the visible prop works after turning or zooming the camera.
@@ -10009,6 +10011,7 @@ function childIndoors(on){
 }
 function childScene(lines,choices,done,age,id='child'){
   releaseControls();paused=true;
+  if(childBeat()?.mid==='mark')id='seventhMark';
   const page={step:-1,line:0,age:age||7};if(childBeat()?.asElias)page.when='Seven years earlier';
   forestScene(page,()=>{paused=overlayOpen();resetTiming();releaseControls();done(page.result)},()=>{},{id,lines,choices,action:'Continue'},P.look.avatar);
 }
@@ -10155,6 +10158,7 @@ function childFinish(){
 const openingAt=[SNARE[0]+.2,SNARE[1]+2.4];
 function childGoalPx(){const f=P.stats.lostForest,b=childBeat();if(!b)return null;const p=b.kind==='seq'?(f.child.o||b.pts[Math.min(f.child.i||0,b.pts.length-1)]):b.to||b.at;return p&&{x:p[0]*T,y:p[1]*T,r:(b.r||1.7)*T}}
 function childReady(){
+  if(CH.mark||CH.flint||CH.catch)return false;
   const b=childBeat();if(!b||paused||document.getElementById('forestScene')||document.getElementById('childGame'))return false;
   if(b.repel&&CH.wind>0)return true;
   if(b.hunter)return !CH.caught&&!(CH.glance>0)&&((CH.cry||CH.warned)?!(CH.hush>0):CH.cd<=0);
@@ -10174,6 +10178,7 @@ function eveningScene(c){
 }
 
 function childUse(){
+  if(CH.mark||CH.flint||CH.catch||document.getElementById("forestScene"))return;
   const f=P.stats.lostForest,c=f.child,b=childBeat();if(!b)return;
   if(b.hunter&&!childReady())return;
   if(b.repel&&CH.wind>0&&CH.hunter){
@@ -10355,7 +10360,7 @@ function childUse(){
       if(b.game==='flint'){c.lit=true;flash=.25;sfx('bell');siteBanner('Lamp Lit','Every road must carry a stranger home','lit')}paused=overlayOpen();resetTiming();releaseControls();if(b.after){const say=b.after;b.game==='flint'?setTimeout(()=>chat('Elias',say),3800):chat('Elias',say)}sfx('quest');childNext()});
     return;
   }
-  if(b.snd)sfx(b.snd);
+  if(b.snd&&b.mid!=='mark')sfx(b.snd);
   if(CH.par&&CH.par[0]){const q=CH.par[0];P.angle=Math.atan2(q.y*T-P.y,q.x*T-P.x);P.face=faceAngle(P.angle);P.moving=false}
   const fin=b.inside?()=>{if(!CH.in){childNext();return}paused=true;storyFade('',()=>{childIndoors(false);paused=overlayOpen();resetTiming();childNext()})}:childNext; /* supper over: back out to the step */
   if(b.eastBank||b.leadHome){
@@ -10381,9 +10386,15 @@ function childUse(){
   const tell=()=>childScene(b.mid==='tea'?supperPages(pages,b.age,c.said):pages,b.choices,r=>{if(b.key&&r)(c.said??={})[b.key]=r;if(b.reply&&r)childScene([b.reply[r]],null,fin,b.age);else fin()},b.age,b.key==='mare'?'firstMare':b.key==='lamp'?'firstLamp':'child');
   if(b.lines&&b.mid&&CHILD_GAMES[b.mid]){ /* a page, then something for the hands, then the rest */
     P.x=b.to[0]*T;P.y=b.to[1]*T;P.angle=Math.PI*.75;P.face=faceAngle(P.angle);P.moving=false;
+    if(b.mid==='mark'&&c.cut7){
+      const reply=b.reply?.[c.said?.mark];
+      if(reply)childScene([reply],null,fin,b.age);
+      else tell();
+      return;
+    }
     const hands=()=>{releaseControls();if(b.mid==='mark'&&markStart(tell))return;paused=true;CH.game=b.inside?b.mid:null;CHILD_GAMES[b.mid]({sfx,practiced:b.age===12,gentle:G3.gentle,
       said:c.said,rememberMeal:key=>{(c.said??={})[key]=true;save(true)},
-      remember:()=>{if(c.threadAge!==b.age){c.threadAge=b.age;save(true)}}},served=>{if(b.mid==='tea')CH.meal=served;CH.game=null;paused=overlayOpen();resetTiming();releaseControls();tell()})};
+      remember:()=>{if(c.threadAge!==b.age){c.threadAge=b.age;save(true)}}},served=>{if(b.mid==='mark'){c.cut7=1;save(true)}if(b.mid==='tea')CH.meal=served;CH.game=null;paused=overlayOpen();resetTiming();releaseControls();tell()})};
     if(b.inside&&b.pre.length>1)childScene([b.pre[0]],null,()=>{paused=true;CH.in=true;storyFade('',()=>{childIndoors(true);childScene(b.pre.slice(1),null,hands,b.age)})},b.age); /* the door page outside, then in to the table */
     else {
       const greeting=b.mid==='mark'&&cricketGreeting(c);
@@ -10396,16 +10407,16 @@ function childUse(){
 }
 /* The seventh mark, played in the world: Elias walks over, the child holds still while the knife comes level, the notch is cut in the red post. */
 function markStart(done){
+  if(CH.mark)return true;
   const mp=r3&&r3.markPost&&r3.markPost();if(!mp||!CH.el)return false;
   const sc=CHILD_SCALE[7]||1,a=Math.atan2(mp.fy,mp.fx),sx=-mp.fy,sy=mp.fx;
   P.x=(mp.x+mp.fx*.17*sc)*T;P.y=(mp.y+mp.fy*.17*sc)*T;P.angle=a;P.face=faceAngle(a);P.moving=false;
-  const btn=document.createElement('button');btn.id='markHold';btn.type='button';btn.textContent='Hold still';btn.hidden=true;document.body.appendChild(btn);
+  const btn=document.createElement('button');btn.id='markHold';btn.type='button';btn.textContent='Hold still';btn.hidden=true;
   const m=CH.mark={ph:0,t:0,k:0,held:0,slips:0,done,a,px:P.x,py:P.y,mp,ex0:CH.el.x,ey0:CH.el.y,ex:mp.x+mp.fx*.3+sx*.42,ey:mp.y+mp.fy*.3+sy*.42,btn};
-  const down=e=>{e.preventDefault();if(m.ph!==1)return;m.held=1;sfx('rustle')};
-  const up=()=>{if(!m.held||m.ph!==1)return;m.held=0;if(m.k>.15&&m.k<1){m.slips++;sfx('deny');chat('Elias',['You moved. Again. A crooked mark is a lie that lasts a year.','Still. Like a heron. You have watched herons.','Breathe out, then hold. That is all an archer does, too.'][Math.min(2,m.slips-1)])}};
-  btn.addEventListener('pointerdown',down);addEventListener('pointerup',up);addEventListener('pointercancel',up);m.off=()=>{removeEventListener('pointerup',up);removeEventListener('pointercancel',up);btn.remove()};
+  holdAtPost(m,sfx,chat);
+  P.vx=P.vy=P.dashT=P.lungeT=0;
   paused=false;resetTiming();document.body.classList.add('catching','marking');sfx('step');
-  chat('Elias','Heels to the wood. Chin level. Hold still until the knife is level with the top of your head.');return true;
+  chat('Elias','“Heels to the wood. Chin level. No standing on your toes this year.”');return true;
 }
 /* The wayside lamp, lit in the world: Elias steps in with his lantern, the child strikes steel on flint until the tinder takes, lifts the lit taper to the glass, and the road has a light. */
 function flintStart(after){
@@ -10433,10 +10444,21 @@ function flintTick(dt){
 function markTick(dt){
   const m=CH.mark,c=P.stats.lostForest.child;m.t+=dt;
   P.x=m.px;P.y=m.py;P.moving=false;P.angle=m.a+(m.ph===1&&!m.held?Math.sin(time*3.3)*.17:0);P.face=faceAngle(m.a);
+  // Step clear of the new notch so Elias can lay the thread against it.
+  if(m.ph===3){
+    const u=Math.min(1,m.t/.72),step=u*u*(3-2*u);
+    P.x+=step*T*(.14*m.mp.fx+.09*m.mp.fy);
+    P.y+=step*T*(.14*m.mp.fy-.09*m.mp.fx);
+    P.angle=m.a+step*1.65;P.face=faceAngle(P.angle);
+    P.moving=u<1;
+  }
   if(m.ph===0){const u=Math.min(1,m.t/2.1),e=u*u*(3-2*u);CH.el.x=m.ex0+(m.ex-m.ex0)*e;CH.el.y=m.ey0+(m.ey-m.ey0)*e;if(m.t>=2.5){m.ph=1;m.t=0;m.btn.hidden=false}}
-  else if(m.ph===1){if(m.held)m.k+=dt/2.4;else m.k=Math.max(0,m.k-dt*1.4);
-    if(m.k>=1){m.k=1;m.ph=2;m.t=0;m.btn.hidden=true;c.cut7=1;sfx('chop');buzz(25);shake(.14);hitStop=Math.max(hitStop,.06);burst(m.mp.x*T,m.mp.y*T-14,'#e9d9b8',10,60,.5,-40);chat('Elias','“Seven.” He blows the dust out of the cut.')}}
-  else if(m.ph===2){if(m.t>=2.3){m.ph=3;m.t=0;sfx('cord');chat('Elias','Last year to this year. Look.')}}
+  else if(m.ph===1){
+    if(!m.held)return;
+    m.k=Math.min(1,m.k+dt/2.1);
+    m.btn.style.setProperty('--still',m.k);
+    if(m.k>=1){m.k=1;m.ph=2;m.t=0;m.btn.hidden=true;c.cut7=1;save(true);sfx('chop');buzz(25);if(!G3.gentle)shake(.07);hitStop=Math.max(hitStop,.06);burst(m.mp.x*T,m.mp.y*T-14,'#e9d9b8',10,60,.5,-40);chat('Elias','“Seven.” He blows the dust out of the cut.')}}
+  else if(m.ph===2){if(m.t>=2.3){m.ph=3;m.t=0;sfx('cord');chat('Elias','“Put your fingers here. One, two… three. In one year.”')}}
   else if(m.t>=2.6){const done=m.done;m.off();CH.mark=null;document.body.classList.remove('catching','marking');save();done()}
 }
 function lastKnock(c){
@@ -11169,6 +11191,14 @@ const G3 = {
     if(k){
       if(k==='handover'&&childActive())CH.given=P.stats.lostForest.child.beat;
       let cs=page.storyShot;
+      if(page.scenePart==='seventhMark'&&CH.el){
+        const ex=CH.el.x,ey=CH.el.y,hx=P.x/T,hy=P.y/T;
+        const reply=P.stats.lostForest.child.cut7;
+        const mp=r3?.markPost?.();
+        if(reply&&mp)cs=postShot({mp,ph:4,t:0},gameHeight>innerWidth,true);
+        else if(k==='measure'&&page.pageTitle==='Elias')
+          cs={at:{x:hx*.23+ex*.77,y:hy*.23+ey*.77},yaw:Math.atan2(hy-ey,ex-hx),dist:gameHeight>innerWidth?2.45:3,pitch:.13,y:.94,snap:true};
+      }
       if(page.scenePart==='jarSong'||page.scenePart==='firstLamp')cs=firstEvening(page,k);
       if(page.scenePart==='firstMare'&&page.pageIndex<2){
         cs=railShot(page.scenePart,page.pageIndex,(performance.now()-page.pageStart)/1000,{x:MARE[0],y:MARE[1]});
@@ -11228,11 +11258,7 @@ const G3 = {
       if(m.ph===1)return {id:'flintB',at:{x:hx+fx*.38,y:hy+fy*.38},yaw:sh(.12,-.99),dist:1.95,pitch:.1,y:.8};
       if(m.ph===2)return {id:'flintC',at:{x:hx+fx*.4,y:hy+fy*.4},yaw:sh(-.8,-.6),dist:3.5-m.t*.08,pitch:-.2,y:1.35,low:1};
       return {id:'flintD',at:{x:hx+fx*.6,y:hy+fy*.6},yaw:sh(-1,-.3),dist:4.4+m.t*.15,pitch:.16,y:1.7}}
-    if(CH.mark){const m=CH.mark,fx=m.mp.fx,fy=m.mp.fy,sx=-fy,sy=fx,sh=(f,p)=>Math.atan2(fx*f+sx*p,fy*f+sy*p),hx=m.px/T,hy=m.py/T;
-      if(m.ph===0)return {id:'markA',at:{x:hx+sx*.3,y:hy+sy*.3},yaw:sh(.97,-.22),dist:3.0-Math.min(m.t,2.5)*.22,pitch:.13,y:.75};
-      if(m.ph===1)return {id:'markB',at:{x:hx+fx*.25+sx*.15,y:hy+fy*.25+sy*.15},yaw:sh(.5,-.9),dist:2.0-m.k*.4,pitch:.09,y:.95};
-      if(m.ph===2)return {id:'markC',at:{x:hx+sx*.1,y:hy+sy*.1},yaw:sh(.8,-.6)+m.t*.05,dist:1.2,pitch:.08,y:1.05};
-      return {id:'markD',at:{x:hx+sx*.15,y:hy+sy*.15},yaw:sh(.9,-.42),dist:1.7+m.t*.12,pitch:.1,y:.95}}
+    if(CH.mark)return postShot(CH.mark,gameHeight>innerWidth,this.gentle);
     if(CH.catch){const k=CH.catch,dx=Math.cos(k.a),dy=Math.sin(k.a),sh=(f,p)=>Math.atan2(dx*f-dy*p,dy*f+dx*p);
       /* three cuts: over the shoulder as the lid comes off, low in the grass for the pounce, close on the face and the jar */
       if(k.t<.88)return {id:'catchA',at:{x:(k.tx+dx*5)/T,y:(k.ty+dy*5)/T},yaw:sh(-.55,.85),dist:1.75-k.t*.25,pitch:.2,y:.5,low:1};

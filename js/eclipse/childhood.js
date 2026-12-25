@@ -60,7 +60,7 @@ export const CHILD=[
       [...BRIDGE,'The bridge','You tap the new plank with your heel. The stream swallows the sound. Even the cricket in your jar keeps singing.',null,'listen'],
       [440.5,216.5,'The red banners','Two red banners on tall poles, one each side of the path. He sews them again every autumn. “So that a stranger knows a house is near before he sees it,” he says. No stranger has come.',null,'banner']],
     pre:[['measure','The red post','Every year, on the same evening, Elias stands you against the red post by the road and cuts a notch level with the top of your head. There are six notches. Tonight makes seven.']],mid:'mark',
-    lines:[['notches','The seventh mark','He runs a white thread from last year’s notch to the new one and holds it to the light: three fingers wide. “A good year,” he says, and ties the thread around your wrist.']],
+    lines:[['notches','The seventh mark','“Three of my fingers,” you say. “Only two of yours.” Elias tries it both ways. “Then we’ll use yours.” He ties the white thread around your wrist, leaving room for you to grow.']],
     choices:[['tall','“Am I tall for seven?”'],['why','“Why is it always tonight?”']],key:'mark',
     reply:{tall:['measure','Elias','“You are exactly as tall as you are. Everything that grows has a mark it will not pass. Trees. Men. Magic. I have not found yours yet.” He folds the knife. “Now Kasumi. The trough has sprung a seam and run dry. She has had nothing since noon.”'],
       why:['measure','Elias','“Because seven years ago tonight you came up that road. I never knew the hour you were born, so we keep the night you arrived.” He folds the knife. “Kasumi first. Then the lamp.”']}},
@@ -332,13 +332,25 @@ function mark(api,done){
   const finish=()=>{cut=true;live=false;api.sfx('chop');s.stage.querySelector('.mk-new').setAttribute('opacity',1);s.stage.querySelector('.mk-thread').setAttribute('opacity',1);knife.setAttribute('opacity',.25);
     s.say('The knife bites. “Seven.” He blows the dust out of the cut.');s.clear();s.btn('Continue',()=>{s.close();done()})};
   (function loop(now){if(!live)return;const dt=Math.min(.05,(now-last)/1000);last=now;
-    if(held&&!toes){k+=dt/2.1;if(k>=1){k=1;draw();finish();return}}else if(k>0&&!held)k=Math.max(0,k-dt*1.6);
+    if(held&&!toes){k+=dt/2.1;if(k>=1){k=1;draw();finish();return}}
     draw();requestAnimationFrame(loop)})(last);
   const hold=s.btn('Hold still',()=>{});hold.className='mk-hold';
-  const down=e=>{e.preventDefault();if(cut)return;if(toes){s.say('Heels. Down. I can wait longer than you can stand like that.');return}held=true;api.sfx('rustle')};
-  const up=()=>{if(!held||cut)return;held=false;if(k>.15&&k<1){slips++;api.sfx('deny');s.say(['You moved. Again. A crooked mark is a lie that lasts a year.','Still. Like a heron. You have watched herons.','Breathe out, then hold. That is all an archer does, too.'][Math.min(2,slips-1)])}};
-  hold.addEventListener('pointerdown',down);addEventListener('pointerup',up);addEventListener('pointercancel',up);
-  const tip=s.btn('Stand on your toes',()=>{if(cut)return;toes=1;k=0;held=false;api.sfx('ui');tip.remove();
+  let owner=null;
+  hold.addEventListener('pointerdown',e=>{
+    e.preventDefault();
+    if(cut||held||e.button!==0)return;
+    if(toes){s.say('Heels. Down. I can wait longer than you can stand like that.');return}
+    owner=e.pointerId;
+    hold.setPointerCapture(owner);
+    held=true;api.sfx('rustle');
+  });
+  const up=e=>{
+    if(!held||cut||owner!==e.pointerId)return;
+    held=false;owner=null;
+    if(k>0&&!slips++)s.say('Take a breath. I’ll keep my thumb right here.');
+  };
+  for(const type of ['pointerup','pointercancel','lostpointercapture'])hold.addEventListener(type,up);
+  const tip=s.btn('Stand on your toes',()=>{if(cut||held)return;toes=1;api.sfx('ui');tip.remove();
     s.say('“No, you may not stand on your toes. This post has been honest for six years and I will not have it lied to tonight.”');setTimeout(()=>{toes=0},2600)});
   tip.className='mk-toes';
 }

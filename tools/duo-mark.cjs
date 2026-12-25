@@ -1,0 +1,108 @@
+const assert=require('node:assert/strict');
+const { webkit } = require('playwright');
+(async () => {
+  const b = await webkit.launch({ executablePath: process.env.WEBKIT });
+  try {
+    const p = await b.newPage({
+      viewport: process.env.WIDE ? {width:640,height:435} : { width: 435, height: 640 },
+      isMobile: true,
+      hasTouch: true,
+      serviceWorkers: 'block',
+    });
+    const err = [];
+    p.on('console', (msg) => {
+      if (/shader error/i.test(msg.text())) err.push(msg.text().slice(0, 500));
+    });
+    p.on('pageerror', (e) => err.push(e.message));
+    await p.route('https://**', (r) => r.abort());
+    await p.route('**/js/game.js*', async (r) => {
+      const a = await r.fetch();
+      await r.fulfill({
+        response: a,
+        body: (await a.text())
+          .replace(
+            'window.__game = {',
+            'window.road={CH,childUse,childReady};window.__game = {',
+          )
+          .replace(
+            'child={beat:0}',
+            'child={beat:CHILD.findIndex(b=>b.mid==="mark"),i:0,v:6,intro:1,said:{cricket:"Pip"}}',
+          ),
+      });
+    });
+    await p.goto((process.argv[2] || 'http://localhost:8175') + '/play.html', {
+      waitUntil: 'domcontentloaded',
+    });
+    await p.tap('#start.ready #tapGo');
+    await p.tap('#enter');
+    await p.waitForFunction(
+      () => window.__game?.childDbg()?.kind === 'walk' && window.__r3?.camera,
+    );
+    await p.waitForTimeout(4800);
+    const snap=async name=>{
+      console.log(name,await p.evaluate(()=>[road.CH.mark?.ph,road.CH.mark?.k,road.childReady(),document.querySelectorAll('#markHold').length,document.querySelector('#forestScene h2')?.textContent,document.querySelector('#bUse')?.innerText]));
+      await p.screenshot({path:(process.env.WIDE?'/tmp/wide-':'/tmp/seven-')+name+'.png'});
+    };
+    p.setDefaultTimeout(16000);
+    await p.evaluate(()=>Object.assign(__game.P,{x:441.5*16,y:206.7*16}));
+    await p.waitForTimeout(800);
+    await snap('arrive');
+    await p.tap('#bUse');
+    await p.waitForTimeout(500);
+    await snap('intro');
+    await p.touchscreen.tap(170,175);
+    assert.equal(await p.textContent('#forestScene h2'),'Elias');
+    await p.tap('#forestScene footer button');
+    await p.waitForTimeout(500);
+    await snap('pre');
+    await p.tap('#forestScene footer button');
+    await p.waitForSelector('#markHold:visible');
+    await snap('hold');
+    await p.touchscreen.tap(213,304);
+    await snap('tap');
+    await p.keyboard.press('e');
+    await snap('again');
+    assert.equal(await p.evaluate(()=>road.childReady()),false);
+    await p.evaluate(()=>road.childUse());
+    assert.equal(await p.locator('#forestScene').count(),0);
+    assert.equal(await p.locator('#markHold').count(),1);
+    await p.locator('#markHold').dispatchEvent('pointerdown',{button:0,pointerId:71});
+    await p.waitForTimeout(600);
+    await p.touchscreen.tap(82,114);
+    await p.waitForTimeout(220);
+    assert.equal(await p.evaluate(()=>road.CH.mark.held),1);
+    await p.locator('#markHold').dispatchEvent('pointercancel',{pointerId:71});
+    await snap('partial');
+    const partial=await p.evaluate(()=>road.CH.mark.k);
+    await p.waitForTimeout(430);
+    assert.equal(await p.evaluate(()=>road.CH.mark.k),partial);
+    if(process.env.WIDE)await p.keyboard.down('Space');
+    else {
+      const box=await p.locator('#markHold').boundingBox();
+      await p.mouse.move(box.x+10,box.y+10);
+      await p.mouse.down();
+      await p.mouse.move(16,16);
+    }
+    await p.waitForFunction(()=>road.CH.mark?.ph===2);
+    if(process.env.WIDE)await p.keyboard.up('Space');else await p.mouse.up();
+    await p.waitForTimeout(490);
+    await snap('cut');
+    await p.waitForFunction(()=>road.CH.mark?.ph===3);
+    await p.waitForTimeout(1430);
+    await snap('thread');
+    await p.waitForSelector('#forestScene[open]');
+    await p.waitForTimeout(600);
+    await snap('choice');
+    await p.tap(process.env.WIDE?'#forestScene footer button:first-child':'#forestScene footer button:nth-child(2)');
+    await p.waitForTimeout(650);
+    await snap('answer');
+    await p.tap('#forestScene footer button');
+    await p.waitForTimeout(600);
+    await snap('next');
+    const c=await p.evaluate(()=>__game.P.stats.lostForest.child);
+    assert.equal(c.cut7,1);
+    assert.equal(c.said.mark,process.env.WIDE?'tall':'why');
+    assert.equal(c.beat,3);
+    assert.deepEqual(err,[]);
+  }finally{await b.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});
