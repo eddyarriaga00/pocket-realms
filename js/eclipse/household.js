@@ -159,6 +159,15 @@ export function tickHouse(L,dt,x,z){
     return;
   }
   if(h.drill||h.college)return;
+  const pets=h.pets;
+  if(pets?.greeting&&!pets.spoken&&!h.text&&!h.focus&&!request(L)&&h.people[0]?.name==='Elias'){
+    pets.spoken=true;
+    pets.lineUntil=h.time+3.6;
+    say(h,h.people[0],pets.greeting===pets.cat?
+      'There you are. Warm paws first. Then you can have my lap.':
+      'Give me that paw. Another burr? You took the long way home.',3.6);
+    return;
+  }
   if(h.time>=h.next&&h.people.length&&!request(L)){
     // Let the other child answer before the next worker takes a turn.
     if(h.reply){

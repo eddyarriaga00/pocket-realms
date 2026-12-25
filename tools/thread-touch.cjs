@@ -11,6 +11,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     const response=await r.fetch();
     await r.fulfill({response,body:await response.text()+`
       window.supper=age=>{
+        if(${!!process.env.PETS})P.stats.trailBonds={cat:{adopted:true,order:'home',signal:'blink'},dog:{adopted:true,order:'follow',signal:'tap'}};
         const c=P.stats.lostForest.child;
         if(age===12&&${!!process.env.CARE})Object.assign(c.said??={},{turnedCup:true,sharedDaikon:true});
         c.beat=CHILD.findIndex(b=>b.mid==='tea'&&b.age===age);
@@ -33,10 +34,19 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
   await p.evaluate(age=>supper(age),age);
   await p.locator('#bUse').filter({hasText:age===7?'Go in':'Come in'}).tap();
   for(let i=0;i<2;i++){
-    await p.waitForTimeout(900);await p.locator('#forestScene footer button').first().tap();
+    await p.waitForTimeout(900);
+    if(i===1&&process.env.PETS){
+      await p.waitForTimeout(1300);
+      await p.screenshot({path:'/tmp/arrival-'+age+'.png'});
+    }
+    await p.locator('#forestScene footer button').first().tap();
   }
   await p.waitForSelector('.teaLive');
   console.log('At table',age);
+  if(process.env.PETS){
+    await p.waitForFunction(()=>__game.room.view().L.house.pets?.greeting);
+    await p.screenshot({path:'/tmp/tea-pets.png'});
+  }
   const care=!!process.env.CARE;
   if(age===7&&care){
     await p.tap('.teaLive .cg-foot button:first-child');

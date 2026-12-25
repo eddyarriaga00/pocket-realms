@@ -276,3 +276,61 @@ function travelPet(e,pet,px,pz,dt,still){
   e.atX=p.x;e.atZ=p.z;
   return e;
 }
+
+// Local floor positions for a single cottage visit. The table ends at x=5.85,
+// so both arrival paths stay in the aisle until they reach the north rug.
+export function cottagePets(h,bonds,dt,child,px,pz){
+  if(!h||h.alarm||h.escape||h.departure||h.climb||h.windowLesson)return null;
+  const dog=bonds?.dog?.adopted&&bonds.dog.order!=='stay';
+  const cat=bonds?.cat?.adopted&&bonds.cat.order!=='stay';
+  if(!dog&&!cat)return null;
+  const room=h.pets??={time:0};
+  room.time+=Math.min(.08,dt);
+  const phase=room.time%54;
+  const keeper=h.people[0];
+  const warm=!child&&keeper?.name==='Elias'&&keeper.work==='warm'&&(!keeper.talking||room.lineUntil>h.time)&&!h.drill&&!h.focus;
+  room.greeting=null;
+  for(const kind of houseKinds){
+    const feline=kind==='cat';
+    if(!(feline?cat:dog)){room[kind]=null;continue}
+    const lane=feline?7.97:6.42;
+    const e=room[kind]??={owner:bonds,pose:{},x:lane,z:child?3.55:8.62,yaw:Math.PI,response:0,rest:false};
+    e.response=Math.max(0,e.response-dt);
+    const bed=feline?8.03:h.recovery?7.07:6.25;
+    let x=bed,z=h.recovery?3.53:2.92,yaw=feline?-1.2:1.2,task='By the fire';
+    const waiting=room.time<5&&!child;
+    const partner=room[feline?'dog':'cat'];
+    const pair=dog&&cat&&!partner?.rest&&!(partner?.response>0)&&phase>=5&&phase<10;
+    const visit=child&&phase<5&&(dog?!feline:feline);
+    const care=e.response>0;
+    if(care){
+      x=e.x;z=e.z;yaw=Math.atan2(px-x,pz-z);task='With you';
+    }else if(!e.rest&&waiting){
+      x=lane;z=3.66;task=feline?'Checking the room':'Coming inside';
+    }else if(!e.rest&&visit){
+      x=5.17;z=3.63;yaw=-1.27;task='With Elias';
+    }else if(!e.rest&&pair){
+      x=feline?7.5:6.84;z=3.66;yaw=feline?-1.57:1.57;task='Nose to nose';
+    }else if(!e.rest&&warm&&(!room.spoken||room.lineUntil>h.time)&&(cat?feline:!feline)){
+      x=feline?7.65:6.78;z=2.86;yaw=feline?-2.55:2.55;task='With Elias';
+    }else if(!e.rest&&phase>=40&&phase<51){
+      x=feline?8.65:6.1;z=feline?3.56:4.23;yaw=feline?1.38:-1.36;
+      task=feline?'Watching the window':'Sniffing for crumbs';
+    }
+    if(e.z>3.8&&x<6){x=lane;z=3.6}
+    const dx=x-e.x,dz=z-e.z,d=Math.hypot(dx,dz);
+    const step=Math.min(d,Math.min(dt,.08)*(feline?1.12:1.31));
+    const moving=d>.04;
+    if(moving){
+      e.x+=dx*step/d;e.z+=dz*step/d;e.yaw=Math.atan2(dx,dz);
+    }else e.yaw=yaw;
+    e.sleep=!care&&!moving&&(e.rest||phase>=18&&phase<40)&&Math.hypot(px-e.x,pz-e.z)>.86;
+    e.nuzzle=!moving&&task==='Nose to nose'&&partner&&Math.hypot(e.x-partner.x,e.z-partner.z)<.75;
+    e.sitting=!moving&&!e.sleep;
+    e.task=e.sleep?'Asleep':task;
+    if(!moving&&task==='With Elias')room.greeting=e;
+    if(!moving&&task==='Sniffing for crumbs')e.sitting=false;
+  }
+  return room;
+}
+const houseKinds=['dog','cat'];

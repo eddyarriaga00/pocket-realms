@@ -1,7 +1,7 @@
 import {railHare} from '../eclipse/echoes.js';
 import {cutterStep,catchReady} from '../eclipse/reedbank.js';
 import {wornArmour} from '../eclipse/armour.js';
-import {trailLife,patrol,greetings,shyAnimal,observeStag,kilnShift,companion} from '../eclipse/trail-life.js';
+import {cottagePets,trailLife,patrol,greetings,shyAnimal,observeStag,kilnShift,companion} from '../eclipse/trail-life.js';
 import {streamOutlands} from './outlands.js';
 import {CameraClearance} from './camera-clearance.js';
 import {landmarks,borough as wardSites,gatePiers} from '../eclipse/forest.js';
@@ -3028,10 +3028,42 @@ export async function createR3D(G) {
     entry.sideAngle=action==='play'?null:cam.yaw+(dx*Math.cos(cam.yaw)-dz*Math.sin(cam.yaw)>0?1:-1)*Math.PI/2;
     entry.reaction=action;entry.response=2.4;
   };
+  const petTags=api.petTags={};
+  const houseActors=passers.filter(e=>e.route[1]==='dog'||e.route[1]==='cat');
+  let keeperPet=null;
+  function indoorPets(P,v,dt,t){
+    const h=v.L.house,child=frameChild?.indoors;
+    const step=G.streetPaused&&!child?0:dt;
+    const room=cottagePets(h,P.stats.trailBonds,step,child,P.x/TS-v.x,P.y/TS-v.y);
+    if(!room)return;
+    keeperPet=room.greeting;
+    for(const {route,actor} of houseActors){
+      const kind=route[1],e=room[kind];
+      if(!e)continue;
+      const x=e.pose.x=v.x+e.x,z=e.pose.z=v.y+e.z;
+      const distance=Math.hypot(P.x/TS-x,P.y/TS-z);
+      actor.sleep=e.sleep;actor.nuzzle=e.nuzzle;actor.sit=e.sitting;
+      actor.sniff=e.task==='Sniffing for crumbs';
+      actor.response=actor.sniff?1.15+.32*Math.sin(t*3):e.response;
+      actor.reaction=actor.sniff?'find':e.reaction;actor.joy=0;
+      actor.wag=!e.sleep&&(e.nuzzle||keeperPet===e||distance<1.5);
+      if(distance<2.2&&!h.drill){
+        nearbyPets[kind]=e;
+        if(e.response>0&&!P.moving&&distance<1.15)touchingPet=e;
+      }
+      beast(actor,trailAnimals[kind],x*TS,z*TS,step,t,{yaw:e.yaw,scale:kind==='dog'?.66:.53,room:true});
+      if(!child&&distance<6&&beasts.get(actor)?.outer.visible)petTags[kind]=e;
+    }
+  }
   function trailTraffic(P,dt,t){
+    keeperPet=petTags.dog=petTags.cat=null;
     touchingPet=nearbyPets.cat=nearbyPets.dog=null;
     api.trailFriend=null;
     if(brickCart)brickCart.root.visible=false;
+    if(G.indoor&&G.started&&!P.dead&&!G.studio){
+      const room=G.room;
+      if(room?.L.chapter==='keeperHome')indoorPets(P,room,dt,t);
+    }
     if(!G.started||FL!==1||!P.stats.lostForest?.campaign||G.indoor||G.studio||
        G.cut||G.cine||G.hunt?.held||P.dead||frameChild?.asElias)return;
     const f=P.stats.lostForest;
@@ -3090,6 +3122,7 @@ export async function createR3D(G) {
         actor.sit=pet?.sitting||pose.resting&&!pet?.waiting;
         actor.wag=near&&!!pet?.friendly;
         if(pet){
+          actor.sleep=actor.nuzzle=false;
           actor.response=pet.response;
           actor.reaction=pet.reaction;
           actor.joy=!G.gentle&&pet.reaction==='play'?pet.response:0;
@@ -3110,6 +3143,7 @@ export async function createR3D(G) {
           yaw,scale:kind==='deer'?.74:kind==='dog'?.58:.45,
           low:entry.graze,lift:actor.z,cull:18
         });
+        if(order?.adopted&&distance<5&&beasts.get(actor)?.outer.visible)petTags[kind]=entry;
       }
     }
   }
@@ -3402,7 +3436,7 @@ export async function createR3D(G) {
             ride:true,aerial:'ride',lift:.88+kumo.spine.position.y*.56,
             snap:40,height:elias.height,still:true,always:true
           });
-        }else person(elias,elias.look,x,y,c.eliasSit?0:null,dt,{idleYaw:Math.atan2(P.x-x,P.y-y),snap:6,height:elias.height,seated:!!c.eliasSit,still:!!c.eliasSit,alt:c.eliasSit?STEP_SIT:0,always:true,house:!!c.indoors,chore:thanks<1.5?{work:'thanks',beat:thanks}:c.waveHome>0&&c.waveHome<=1.8?{work:'greet',beat:1.8-c.waveHome}:c.lantern&&!c.eliasSit?{work:'lantern',beat:t}:null});}
+        }else person(elias,elias.look,x,y,c.eliasSit?0:null,dt,{idleYaw:keeperPet&&thanks>=1.5?Math.atan2(keeperPet.pose.x*TS-x,keeperPet.pose.z*TS-y):Math.atan2(P.x-x,P.y-y),snap:6,height:elias.height,seated:!!c.eliasSit,still:!!c.eliasSit,alt:c.eliasSit?STEP_SIT:0,always:true,house:!!c.indoors,chore:thanks<1.5?{work:'thanks',beat:thanks}:keeperPet?{work:'petWelcome',beat:t}:c.waveHome>0&&c.waveHome<=1.8?{work:'greet',beat:1.8-c.waveHome}:c.lantern&&!c.eliasSit?{work:'lantern',beat:t}:null});}
       if(c.cast&&!G.indoor)for(const a of c.cast){const A=kin(a.who,c.kin||1),x=a.x*TS,y=a.y*TS;
         person(A,A.look,x,y,null,dt,{always:true,idleYaw:Math.atan2(P.x-x,P.y-y),snap:5,height:A.height,chore:a.baby?{work:'cradle',beat:t}:null});babyOn(chars.get(A),!!a.baby);}
       gravesTick(c.graves||0,c.searching);
@@ -3414,12 +3448,13 @@ export async function createR3D(G) {
       const v=G.room,h=v?.L?.house;
       if(h)for(const a of h.people){
         const actor=houseCast[a.name],x=(v.x+a.x)*TS,y=(v.y+a.z)*TS;
-        const yaw=a.facing&&!a.seated?Math.atan2(P.x-x,P.y-y):a.yaw;
+        const greet=keeperPet&&a.name==='Elias';
+        const yaw=greet?Math.atan2(keeperPet.pose.x*TS-x,keeperPet.pose.z*TS-y):a.facing&&!a.seated?Math.atan2(P.x-x,P.y-y):a.yaw;
         person(actor,actor.look,x,y,yaw,dt,{always:true,house:true,height:actor.height,snap:5,seated:a.seated,splint:a.seated,alt:a.seated?-.342:0,
           talk:a.talking&&!G.gentle,listening:a.facing&&!a.talking,
           chore:a.name==='Elias'&&h.farewellTime>0?{work:'lastReach',beat:1-h.farewellTime/1.9}:
             h.drill?{work:'answerLine',beat:h.drill===3?h.time-h.pullAt-h.replyAt:-1}:
-            a.work&&(h.alarm||(!a.talking&&!a.facing))?a:null});
+            greet?{work:'petWelcome',beat:t}:a.work&&(h.alarm||(!a.talking&&!a.facing))?a:null});
       }
       return;
     }
@@ -3832,7 +3867,7 @@ export async function createR3D(G) {
     if(!G.started)return;
     let c = beasts.get(e);
     if(e!==G.boss && !o.sky && ((o.cull && Math.hypot(x-G.P.x,y-G.P.y)>o.cull*TS) ||
-        (chunks && !chunks.visAt(x/TS,y/TS)) || (e.kind!=='ember' && !inShot(x,y,3,2.5,o.lift||0)))) {
+        (!o.room && chunks && !chunks.visAt(x/TS,y/TS)) || (e.kind!=='ember' && !inShot(x,y,3,2.5,o.lift||0)))) {
       if(c){
         c.px=x;c.py=y;c.outer.visible=false;
         if(c.outer.parent)scene.remove(c.outer);

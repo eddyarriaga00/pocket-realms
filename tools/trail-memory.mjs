@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {petOrder,petCare,observeStag,shyAnimal,companion,greetAnimal,supperMemory,familiarGreeting} from '../js/eclipse/trail-life.js';
+import {cottagePets,petOrder,petCare,observeStag,shyAnimal,companion,greetAnimal,supperMemory,familiarGreeting} from '../js/eclipse/trail-life.js';
 import {checkpoint} from '../js/checkpoint.js';
 import {populate,tickHouse} from '../js/eclipse/household.js';
 for(const fps of [20,60,120]){
@@ -97,3 +97,40 @@ for(const fps of [20,60,120]){
   assert.equal(e.atX,null);
 }
 console.log('Companion care, orders, slot isolation, daily limits and travel passed');
+
+for(const fps of [20,60,120]){
+  const L={chapter:'keeperHome'},bonds={dog:{adopted:true,order:'follow'},cat:{adopted:true,order:'home'}};
+  populate(L,{step:1,seen:{}});
+  const h=L.house,dt=1/fps;
+  let met=false,spoke=false,slept=false;
+  for(let i=0;i<52*fps;i++){
+    tickHouse(L,dt,7,6.3);
+    const r=cottagePets(h,bonds,dt,false,7,6.3);
+    if(r.cat.nuzzle&&r.dog.nuzzle)met=true;
+    if(h.text?.includes('Warm paws'))spoke=true;
+    if(r.cat.sleep&&r.dog.sleep)slept=true;
+    for(const e of [r.cat,r.dog]){
+      assert.ok(e.x>5.85&&e.x<9);
+      assert.ok(e.z>1.68&&e.z<9);
+    }
+  }
+  assert.ok(met&&spoke&&slept);
+  assert.equal(h.pets.cat.sleep,false);
+  bonds.cat.order='stay';
+  assert.equal(cottagePets(h,bonds,dt,false,7,6).cat,null);
+  h.alarm=true;
+  assert.equal(cottagePets(h,bonds,dt,false,7,6),null);
+  assert.equal(cottagePets({people:[]},{},dt,false,7,6),null);
+}
+console.log('Hearth greeting, companionship, naps, outdoor stay and alarm isolation passed');
+{
+  const L={chapter:'keeperHome'},bonds={dog:{adopted:true,order:'follow'}};
+  populate(L,{step:1,seen:{}});
+  for(let i=0;i<34*60;i++){
+    const x=i<20*60?7.04:7.65;
+    tickHouse(L,1/60,x,4.8);
+    cottagePets(L.house,bonds,1/60,false,x,4.8);
+  }
+  assert.equal(L.house.pets.spoken,true,'a delayed Elias can still greet the hound');
+  assert.equal(cottagePets({people:[],windowLesson:true},bonds,1/60,true,7,4),null);
+}

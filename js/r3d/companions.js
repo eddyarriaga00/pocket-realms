@@ -58,6 +58,7 @@ function sculpt(cat, hound, coat, bib, iris) {
     .map(([y,z,w,h,c])=>[cat?y*.81:y,z,cat?w*.76:w,cat?h*.75:h,c]));
   finish();
 
+  const eyelids=[];
   const mask=(u,v)=>v<-.38?light:Math.abs(u)<.25&&hound?light:fur;
   loft([[-.21,0,0,0,mid],[-.17,0,.119,.123,mid],[-.097,.006,.17,.17,fur],
     [0,0,.185,.176,mask],[.085,-.009,.165,.148,mask],[.14,-.019,.132,.117,mask],
@@ -81,10 +82,12 @@ function sculpt(cat, hound, coat, bib, iris) {
       loft([[.12,.008,0,0,mid,s*.125],[.149,.009,.049,.009,leather,s*.127],
         [.266,-.034,0,0,mid,s*.17]]);
     }
+    const start=xyz.length/3;
     oval(s*.083,.018,.137,.046,.029,.026,dark,10,s*.27);
     oval(s*.083,.018,.149,.033,.021,.019,eye,10,s*.24);
     oval(s*.083,.018,.163,cat?.007:.016,.018,.007,black);
     oval(s*.076,.026,.17,.005,.005,.004,glint,6);
+    eyelids.push([start,xyz.length/3]);
     oval(s*.09,.058,.129,.045,.014,.018,cat?dark:light,8,s*.25);
     if(cat){
       oval(s*.041,-.074,.185,.055,.036,.038,light);
@@ -93,6 +96,11 @@ function sculpt(cat, hound, coat, bib, iris) {
     }
   }
   finish();
+  // Collapse the eye details to a dark line without adding a material or draw call.
+  const shut=parts[1].attributes.position.clone();
+  for(const [start,end] of eyelids)for(let i=start;i<end;i++)
+    shut.setY(i,.018+(shut.getY(i)-.018)*.09);
+  parts[1].morphAttributes.position=[shut];
   // Offset stifles and hocks, narrowing to pale socks and toe pads.
   for(const rear of [false,true]){
     const sock=cat?.11:.145;
@@ -164,20 +172,27 @@ export function companionModel(kind,coat,bib,iris='#ae7037'){
     joint.position.set((i%2?1:-1)*(cat?.09:.126),height,i<2?.26:-.35);
     return joint;
   });
-  let seated=0,phase=0;
+  let seated=0,phase=0,sleep=0;
   return {root,mats:[material],tint(color){
     const next=surfaces(color||coat);
     body.geometry=next[0];head.geometry=next[1];tail.geometry=next[4];
     legs.forEach((l,i)=>l.children[0].geometry=next[i<2?2:3]);
   },tick(e,dt,t,speed=0){
     seated+=((e.sit?1:0)-seated)*(-Math.expm1(-dt*7));
+    sleep+=((e.sleep?1:0)-sleep)*(-Math.expm1(-dt*4));
     const stride=(1-seated)*Math.min(.54,speed*.32), idle=t+(e.seed||0);
     phase=(phase+dt*(5+Math.min(4,speed)*2.4))%(Math.PI*2);
     const lean=seated*(cat?.49:.57);
     spine.rotation.x=-lean;
     spine.position.set(0,height*(1-Math.cos(lean))-.26*Math.sin(lean)+.005*Math.sin(idle*3),
       .26*(1-Math.cos(lean))+height*Math.sin(lean));
+    spine.position.y-=sleep*(height*.647-.009*Math.sin(idle*2.1));
     head.rotation.set(lean*.87+.046*Math.sin(idle*1.9),Math.sin(idle*.88)*(e.wag?.065:.21),.047*Math.sin(idle*1.3));
+    head.morphTargetInfluences[0]=sleep;
+    head.position.y=(cat?.798:1.015)-sleep*(cat?.19:.31);
+    head.rotation.x+=sleep*.56;
+    head.rotation.y+=sleep*.52;
+    if(e.nuzzle){head.rotation.y+=Math.sin(idle*4)*.21;head.rotation.z+=cat?-.23:.22}
     if(e.response>0){
       const u=1-e.response/2.4, weight=Math.sin(Math.PI*u);
       head.rotation.x+=weight*(cat?.33:.16);
@@ -188,14 +203,15 @@ export function companionModel(kind,coat,bib,iris='#ae7037'){
       if(e.reaction==='brush')head.rotation.z+=weight*.27*Math.sin(u*14);
     }
     tail.rotation.y=Math.sin(idle*(cat?1.65:e.wag?12:3))*(cat?.55:e.wag?.72:.17);
+    tail.rotation.y=tail.rotation.y*(1-sleep)+sleep*(cat?1.42:1.14);
     tail.rotation.x=lean+(cat?-.18:hound?-.48:0)+.08*Math.sin(idle*2);
     for(let i=0;i<4;i++){
       const rear=i>1, joint=legs[i], swing=Math.sin(phase+(i===0||i===3?0:Math.PI))*stride;
-      joint.rotation.x=swing;
+      joint.rotation.x=swing-(rear?0:1.22*sleep);
       if(i===0&&e.reaction==='trick'&&e.response>0)
         joint.rotation.x-=(cat?1.48:1.31)*Math.min(1,e.response/.65,(2.4-e.response)/.85);
-      if(rear)joint.children[0].morphTargetInfluences[0]=seated;
-      joint.position.y=height*Math.cos(swing); // Paw tricks pivot at the shoulder, above the ground.
+      if(rear)joint.children[0].morphTargetInfluences[0]=Math.min(1,seated+sleep);
+      joint.position.y=height*(Math.cos(swing)-(rear?0:.647*sleep)); // Paw tricks pivot at the shoulder, above the ground.
       joint.position.z=rear?-.35+.61*(1-Math.cos(lean)):.26;
     }
     root.position.y=e.joy>0?Math.abs(Math.sin(e.joy*9))*(cat?.06:.19):0;

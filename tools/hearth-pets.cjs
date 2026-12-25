@@ -1,0 +1,55 @@
+const {webkit}=require('playwright'),assert=require('node:assert/strict');
+(async()=>{
+ const b=await webkit.launch({executablePath:process.env.WEBKIT});
+ try{
+  const p=await b.newPage({viewport:{width:435,height:640},isMobile:true,hasTouch:true,serviceWorkers:'block'});
+  const errors=[];
+  p.on('pageerror',e=>{console.error(e);errors.push(e.message)});
+  p.on('console',m=>{if(/frame failed|shader error/i.test(m.text()))errors.push(m.text())});
+  await p.route('https://**',r=>r.abort());
+  p.setDefaultTimeout(35000);
+  await p.goto((process.argv[2]||'http://127.0.0.1:8198')+'/play.html?nochild');
+  await p.tap('#start.ready #tapGo');await p.tap('#enter');
+  await p.waitForSelector('#forestScene[open] footer button',{timeout:90000});
+  await p.evaluate(()=>{for(let i=0;i<4;i++)document.querySelector('#forestScene footer button').click()});
+  await p.waitForFunction(()=>window.__r3&&!__game.paused);
+  await p.evaluate(()=>{
+    const {P,room}=__game;
+    Object.assign(P.stats.lostForest,{age:12,step:1,line:null,seen:{},defeated:true});
+    P.stats.trailBonds={dog:{name:'Rowan',level:2,signal:'tap',adopted:true,order:'follow'},cat:{name:'Moss',level:2,signal:'blink',adopted:true,order:'home'}};
+    room.enter({kind:'keeperHome',o:{type:'chapter',door:{x:440.5*16,y:201.9*16}}});
+    const v=room.view();
+    window.house=v.L.house;
+    window.spot=(x,z)=>Object.assign(P,{x:(v.x+x)*16,y:(v.y+z)*16});
+    spot(7,6.3);
+  });
+  await p.waitForFunction(()=>house.pets?.dog?.nuzzle&&house.pets.cat.nuzzle);
+  console.log('Pair met');
+  await p.screenshot({path:'/tmp/nuzzle.png'});
+  await p.setViewportSize({width:640,height:435});
+  await p.evaluate(()=>spot(7.58,4.85));
+  await p.waitForFunction(()=>house.pets.greeting&&house.pets.spoken);
+  await p.waitForTimeout(400);
+  await p.screenshot({path:'/tmp/warm.png'});
+  await p.waitForFunction(()=>house.pets.dog.sleep&&house.pets.cat.sleep);
+  await p.waitForTimeout(1400);
+  await p.screenshot({path:'/tmp/sleep.png'});
+  await p.evaluate(()=>spot(6.3,4.01));
+  await p.waitForTimeout(650);
+  await p.tap('#bCrouch');
+  await p.locator('#bUse').filter({hasText:'Care'}).tap();
+  await p.waitForTimeout(350);
+  await p.screenshot({path:'/tmp/cottage-care.png'});
+  const act=k=>p.tap('[data-act="'+k+'"]');
+  await act('tag');await act('settle');
+  assert.equal(await p.evaluate(()=>__game.P.stats.trailBonds.dog.hideTag),true);
+  await p.waitForFunction(()=>!house.pets.dog.sleep);
+  await p.evaluate(()=>{house.alarm=true});
+  await p.waitForFunction(()=>!__r3.petTags.dog&&!__r3.petTags.cat&&!__r3.nearbyPets.dog);
+  await p.evaluate(()=>{house.alarm=false;__game.room.leave()});
+  await p.waitForFunction(()=>__r3.nearbyPets.dog);
+  assert.equal(await p.evaluate(()=>__game.P.stats.trailBonds.cat.order),'home');
+  assert.deepEqual(errors,[]);
+  console.log('Hearth, care, name tags, alarm and return passed');
+ }finally{await b.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});
