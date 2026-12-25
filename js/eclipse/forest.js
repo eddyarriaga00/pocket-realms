@@ -251,7 +251,7 @@ export const trail=[
     ['stairs','Your first morning','Amelia sets a basket by your boots. “Clean linen to the infirmary. You carry one handle. I’ll take the other.”']
   ]},
   {...well,verb:'Draw',title:'Draw clean water',hint:'Find the blue-roofed well southwest of the infirmary.',action:'Go to the well',lines:[
-    ['roots','Elena','“A fever ward needs fresh linen every morning. Will you take the last bundle upstairs?”'],
+    ['roots','Elena','“Thank you for the fresh linen. Could you fill the pitcher by the bed before you go?”'],
     ['kitchen','An empty pitcher','A little boy tries to swallow his medicine dry. Amelia slips you the pitcher. “The pump sticks. Lean on it.”']
   ]},
   {...clinic,verb:'Pour',title:'Bring water back to the ward',hint:'Return to the infirmary with Leo.',action:'Carry the pitcher',lines:[
@@ -331,6 +331,10 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
   // A saved page belongs to this dialogue only. Older scripts sometimes
   // have a different number of lines. Replay the scene instead of guessing a choice.
   if(!Number.isInteger(state.line)||!part.lines[state.line])state.line=0;
+  // Older slots can have the consequence page without the decision, or
+  // a saved decision with the cursor still on the choice.
+  if(state.step===7&&part===trail[7]&&state.line>=3)
+    state.line=state.rescue==='bridge'||state.rescue==='straps'?4:3;
   let finished=false;
   const active=()=>!finished&&d.open&&d.isConnected;
   const closeup=part.id==='repair'||part.id==='coat'||part.id==='rolls'||part.id==='waymark'||part.id==='snare'||(state.edition===1&&state.step===1&&part===trail[1]);
@@ -448,7 +452,10 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
 
     if(state.step===5&&state.line===1&&state.promise==='home')line='You carry the flask to the lamp. “I got home, Elias.” Somewhere down the road a tired voice asks if there’s enough for two.';
     if(state.campaign&&state.step===5&&state.line===1)line+=' Before winter comes, practice three cuts on Elias’s red post beside the path.';
-    if(state.step===11&&state.line===0)line=(state.rescue==='bridge'?'“Your roots saved this ward. We still have to fetch linen by the ford.”':'“We lost our roots, but the bridge is still there. Fresh medicine came this morning.”');
+    if(state.step===11&&state.line===0){
+      if(state.rescue==='bridge')line='“Three children slept through the night thanks to the fever root you saved. The laundry cart still has to go round by the ford.”';
+      if(state.rescue==='straps')line='“The last of our fever root went downriver. But the bridge held. A cart brought fresh medicine across this morning.”';
+    }
     if(state.step===14&&state.line===1)line=(state.family==='both'?'“Elias Veyr, then Daniel and Elena Arlen. In that order.”':'“Foster parents. I like the sound of it.”')+' Daniel passes you the pen.';
     if(state.step===18&&state.line===2&&['roster','inside','count'].includes(state.answer))line=({roster:'“You’re the first to ask for the roster.”',inside:'“Forty patients are inside. Their healers can’t leave.”',count:'“A hundred is an estimate. How many are children?”'})[state.answer]+' '+line;
     if(state.step===21&&state.line===0)line='School marks '+schoolMark(state)+' / 100. '+examResult(state)+line;

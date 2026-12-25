@@ -9995,7 +9995,8 @@ function applyForestArrival(f){
   }
   const rescued=f.rescue==='bridge'
     ? 'Elena brought enough fever root to treat the whole ward. I sent the masons to the crossing this morning.'
-    : 'Elena told me about the pack. Those roots cost her two months’ rent. She says she’d drop them again.';
+    : f.rescue==='straps'?'Elena told me about the pack. Those roots cost her two months’ rent. She says she’d drop them again.'
+    : 'Elena told me how you got Daniel home from the crossing.';
   Object.assign(questById.get('s1'),{
     title:'A Name in the Register',
     offer:rescued+' I’m Ilsa. I’ve entered you under the Arlens’ roof, but the register won’t take your mark. Fight three static slimes outside the gate. Let’s see if it can measure what you do.',
