@@ -10,11 +10,23 @@ export const termCast = new Map([
 // earlier handoffs, but reveals neither the player's choices nor rewards.
 export function restoreTerm(stats){
   const f=stats.lostForest,q=stats.nq;
-  if(!f?.campaign||!f.done||!f.college||!q)return;
+  if(!f?.campaign||!f.done||!f.college)return;
+  // Old numeric text must become a count before the next kill adds one.
+  // Otherwise five followed by one becomes 51 and instantly finishes a hunt.
+  for(const kind of ['slime','wolf']){
+    const raw=stats.k?.[kind];
+    if(typeof raw==='string'&&/^\d+$/.test(raw)&&Number.isSafeInteger(Number(raw)))stats.k[kind]=Number(raw);
+  }
   const record=o=>o&&typeof o==='object'&&!Array.isArray(o);
-  if(!record(q)||(q.on!=null&&!record(q.on))||(q.done!=null&&!record(q.done)))return;
+  if(!record(q))return;
+  // JSON omits named properties on an array. An empty list used as a
+  // quest ledger would lose the first stamp the moment the slot reloads.
+  for(const key of ['on','done'])if(Array.isArray(q[key])&&!q[key].length)q[key]={};
+  if((q.on!=null&&!record(q.on))||(q.done!=null&&!record(q.done)))return;
   const on=q.on??={},done=q.done??={};
-  let later=false;
+  // Lesson eight is unlocked only by the witness handoff. Its presence
+  // prevents repeating first-term rewards when the last stamp is missing.
+  let later=!!(on.s8||done.s8);
   for(let index=7;index>0;index--){
     const id='s'+index;
     if(later&&!done[id])done[id]=1;
@@ -45,7 +57,7 @@ export function termChapters(f){
     f.hall?.record==='seal'?'Sen kept the originals under seal. This morning a third slip arrived, signed backwards. ':'';
   const warning=f.seen?.archive==='paper'?'Sen sent word about the upside-down sun. Never sign a page like that. ':
     f.seen?.archive==='cuff'?'Sen sent me the black thread. It left a line of ink on my scissors. ':'';
-  const record=lamp?'the forest lamp':well?'the ward well':'the entrance exam';
+  const record=lamp?'the forest lamp':well?'the ward well':null;
   const proof=lamp
     ? (f.seen?.farewell==='wick'?'You put your measuring thread in the wick. The fibres left a double twist in the wax.':f.seen?.farewell==='wrist'?'The thread at your wrist has two knots. I taught Elias the second one.':'I made the hook that held that lamp. Elias wore through two of them.')
     : well
@@ -62,7 +74,7 @@ export function termChapters(f){
     f.signature==='moon'?'Bram brought me a rubbing of your crescent. Look. A second crescent has appeared beside it.':'Bram says you broke the twentieth mark.';
   return {
     s1:{
-      title:'A Name in the Register',
+      title:'A Name in the Register',goal:'Defeat 3 slimes outside the gate',
       offer:f.seen?.dispatch?
         evidence+(f.seen.dispatch==='sound'?'Two knocks below the school? I heard them under this counter.':f.seen.dispatch==='line'?'Your shadow crossed the square a minute before you did.':'Sen’s report arrived ahead of you.')+
         ' I’m Ilsa. Sen says the ink moved when you touched it. Take three slime readings outside the gate. If it moves again, come straight back. First, unlock your book. Where did you learn to keep someone safe?':
@@ -71,9 +83,9 @@ export function termChapters(f){
         : f.rescue==='bridge'?'Elena’s fever root saw us through the winter. The masons still owe us a bridge.':f.rescue==='straps'?'Elena tells me you saved the crossing. She still walks it every week.':'Elena sent word that you’d be here.')+
         ' I’m Ilsa. That brass key opens your field book. Aetheris wants three readings from the slimes outside the gate. Before you go, write down the first place you learned to keep someone safe. The lamp by the cottage, or the well at the exam?',
       wait:'Keep the key against the page. Take three readings by defeating slimes beyond the safe streets, then come back to me.',
-      done:'You wrote about '+record+'. Look what happened under it. Three readings. Each one higher than the last. There’s no upper mark. Take this pin to Bram. He made its twin for Elias.',
+      done:(record?'You wrote about '+record+'.':'Your first page is still here.')+' Look what happened under it. Three readings. Each one higher than the last. There’s no upper mark. Take this pin to Bram. He made its twin for Elias.',
       sys:'Eclipse · No upper limit recorded.',
-      beat:'I opened my field book with the brass key and wrote about '+record+'. Ilsa sent me to the man who made Elias’s pin.'
+      beat:'I opened my field book with the brass key'+(record?' and wrote about '+record:'')+'. Ilsa sent me to the man who made Elias’s pin.'
     },
     s2:{
       title:'A Nail by the Door',
@@ -85,7 +97,7 @@ export function termChapters(f){
     },
     s3:{
       title:'The Back of the Page',
-      offer:tally+warning+'Hold your field book up to the window. See those dents behind your account of '+record+'? Someone wrote on this sheet before it was bound. Four measures of slime gel will lift the impression. First we need to find the hand.',
+      offer:tally+warning+'Hold your field book up to the window. See those dents behind '+(record?'your account of '+record:'the first entry')+'? Someone wrote on this sheet before it was bound. Four measures of slime gel will lift the impression. First we need to find the hand.',
       wait:'Four portions of slime gel. Keep the book shut until I mix the ink.',
       done:'There. Read it before the ink dries. “'+reply+'” I didn’t put that violet line there. It’s moving. Nettle saw the same hand under a wax seal.',
       sys:reply,
@@ -100,7 +112,7 @@ export function termChapters(f){
       beat:'Nettle recognised the violet script. A page inside the seal asked us to count voices in the shrine bell.'
     },
     s5:{
-      title:'Five Sets of Tracks',
+      title:'Five Sets of Tracks',goal:'Hunt 3 rime wolves beyond the ward',
       offer:'I know that handwriting. Corin wrote the names on our bags the night we left Vigil Square. I carried every bag home alone. From the second night on, rime wolves walk our old route. Hunt three beyond the green boundary and see where they stop. Before you go, listen to this.',
       wait:'On the second night or later, hunt three rime wolves beyond the green boundary. Leave the bell alone unless you’re ready to face the Hollow.',
       done:'The practice yard? Corin made us run that circuit blind. He used to tap his ring on the post at the finish so we could find it by sound. Bram still has that post. Ask him why the marks stop.',

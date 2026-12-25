@@ -299,3 +299,32 @@ const emptyArchive=restoredCollege({hall:{oath:'people'},archiveCheckpoint:{},di
 assert.equal(passage(emptyArchive).id,'wellTest');
 assert.equal(emptyArchive.line,1);
 assert.equal(emptyArchive.seen.archive,undefined);
+
+// The next chapter proves Nettle's handoff, but never her reward amount
+// or the player's signature. Don't duplicate gifts or erase an active errand.
+for(const ledger of ['on','done']){
+  const stats={lostForest:{campaign:true,done:true,college:true},npcDone:9,
+    trackedQuest:'s7',nq:{on:{s7:{},other:{base:7}},done:{s5:1}}};
+  stats.nq[ledger].s8=ledger==='on'?{base:0}:1;
+  restoreTerm(stats);
+  assert.equal(stats.nq.done.s7,1);
+  assert.equal(stats.nq.on.s7,undefined);
+  assert.equal(stats.trackedQuest,undefined);
+  assert.equal(stats.npcDone,9);
+  assert.equal(stats.lostForest.signature,undefined);
+  assert.deepEqual(stats.nq.on.other,{base:7});
+  const saved=clone(stats);
+  restoreTerm(stats);
+  assert.deepEqual(stats,saved);
+}
+const oldLedger={lostForest:{campaign:true,done:true,college:true},k:{wolf:'5',slime:'12'},nq:{on:[],done:[]}};
+restoreTerm(oldLedger);
+oldLedger.nq.on.s5={base:'4'};
+restoreTerm(oldLedger);
+oldLedger.k.wolf+=1;
+assert.equal(oldLedger.k.wolf-oldLedger.nq.on.s5.base,2);
+assert.deepEqual(clone(oldLedger),oldLedger);
+assert.equal(oldLedger.k.slime,12);
+const unmarked=termChapters(oldLedger.lostForest);
+for(const line of [unmarked.s1.done,unmarked.s1.beat,unmarked.s3.offer])
+  assert.doesNotMatch(line,/entrance exam|ward well|forest lamp|null|undefined/i);
