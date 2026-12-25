@@ -10,7 +10,7 @@ import {trackIndex,walkBack,listenAgain,railHare} from './eclipse/echoes.js';
 import {bankAction,workBank,braid,bridgeMemory,cordHint} from './eclipse/reedbank.js';
 import {outsidePull} from './eclipse/thread.js';
 import {plankAction,plankNote,birdAt,turnBird,birdNotes,brokenRoad} from './eclipse/forest-secrets.js';
-import {petCare,petOrder,signals,greetAnimal,supperMemory,familiarGreeting} from './eclipse/trail-life.js';
+import {restoreTrailBonds,petCare,petOrder,signals,greetAnimal,supperMemory,familiarGreeting} from './eclipse/trail-life.js';
 import {circuit,sprintBonus,mastery,train,speedBook,rivalryBook} from './eclipse/rivalries.js';
 import {practiceGround,ringLesson} from './eclipse/school-ring.js';
 import {intercept,fieldChain,wildFoe,witnessLoss,retreat} from './eclipse/field-combat.js';
@@ -164,6 +164,7 @@ const ICO = {
   friends: '<circle cx="9" cy="8.5" r="3.5"/><path d="M3 20a6 6 0 0 1 12 0M15.5 5a3.5 3.5 0 0 1 0 7M17.5 14.5A6 6 0 0 1 21 20"/>', build: '<path d="M3 21h18M5 21v-9.5L12 5l7 6.5V21M10 21v-5.5h4V21"/>',
   me: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>', skill: '<path d="M12 3l2.2 6.3L20.5 12l-6.3 2.2L12 21l-2.2-6.8L3.5 12l6.3-2.7z"/>',
   craft: '<path d="M14.5 3.5a5 5 0 0 0-4.4 7.1L3.5 17.2l3.3 3.3 6.6-6.6a5 5 0 0 0 7.1-4.4l-3 1.5-2.5-2.5z"/>', cup: '<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4.5M16 6h3a3 3 0 0 1-3 4.5M12 13v4M8 20.5h8"/>',
+  paw: '<path d="M7 21q-6-1 0-7 5-7 10 0 6 6 0 7l-5-1zM3 8l1 2m4-7 1 3m7-3-1 3m6 2-1 2"/>',
   gps: '<path d="M12 2.5 19.5 20 12 16l-7.5 4z"/>', cal: '<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4M8.5 15l2.2 2.2 4.8-4.8"/>', flag: '<path d="M5.5 21V3.5M5.5 4.5h12.5l-2.5 4 2.5 4H5.5"/><path d="M9.5 4.5v8M13.5 4.5v8" stroke-dasharray="2 2"/>', paw: '<circle cx="7" cy="9" r="1.8"/><circle cx="11" cy="6" r="1.8"/><circle cx="15.5" cy="6.5" r="1.8"/><circle cx="18.5" cy="10.5" r="1.8"/><path d="M8.5 17c0-3 2-5.5 4.5-5.5s4.5 2.5 4.5 5c0 2-1.6 3-3 3-1.2 0-1.5-.7-2.5-.7s-1.4.7-2.4.7C9.6 19.5 8.5 18.6 8.5 17z"/>',
   school: '<path d="M2.5 9 12 4.5 21.5 9 12 13.5z"/><path d="M6.5 11v5c1.5 1.5 3.5 2.2 5.5 2.2s4-.7 5.5-2.2v-5M20 9.8V15"/>', book: '<path d="M4 5.5c2.5-1 5.5-1 8 .8 2.5-1.8 5.5-1.8 8-.8v13c-2.5-1-5.5-1-8 .8-2.5-1.8-5.5-1.8-8-.8z"/><path d="M12 6.3v13.5"/>',
   cross: '<path d="M9.5 3.5h5v6h6v5h-6v6h-5v-6h-6v-5h6z"/>', badge: '<path d="M12 2.5 19 5v6.5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V5z"/><path d="m12 8 1.2 2.4 2.6.4-1.9 1.8.5 2.6-2.4-1.3-2.4 1.3.5-2.6-1.9-1.8 2.6-.4z"/>', work: '<rect x="3.5" y="7.5" width="17" height="12" rx="2.5"/><path d="M9 7.5V5.5a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 5.5v2M3.5 12.5h17"/>',
@@ -5629,6 +5630,9 @@ function renderTalk() {
   const other = q?.ch ? sideQuest(n) : mainFor(n);
   const actions = $('#talkBtns');
   actions.dataset.quest = q?.id || '';
+  // A skipped last page must never force a turn-in or a permanent engraving.
+  if(st==='ready'&&P.stats.lostForest?.college&&q.ch>=1&&q.ch<=7)
+    actions.insertAdjacentHTML('beforeend','<button data-talk="bye">Come back later</button>');
   if(P.stats.lostForest?.campaign)actions.insertAdjacentHTML('beforeend','<button data-talk="chat">Just talk</button>');
   if (other) actions.insertAdjacentHTML('beforeend', `<button data-talk="switch">${questState(other) === 'ready' ? '✓ ' : ''}${other.ch ? 'Main story' : 'Side quest'}</button>`);
   for (const x of interviews(n)) actions.insertAdjacentHTML('beforeend', `<button data-talk="ask" data-request="${x.id}">Ask · ${x.title}</button>`);
@@ -9091,6 +9095,7 @@ function gpsTick(dt) {
 }
 let leaveLobby;
 const APPS = {
+  pets:['Pets','paw','#955441,#3a1d2c',() => openTrailPets(activeTrailPet(),'satchel'),true],
   kitbag:['Pocket Kit','bag','#ff8766,#8645ce',null],
   streets:['City Watch','map','#5196ff,#4251be',null],
   lobby: ['Public Chat','chat','#48dbe6,#5362e6',null],
@@ -9110,14 +9115,14 @@ const APPS = {
 };
 /* The menu is a hunter's satchel now: only what belongs to the age is in it. */
 const HOME_APPS = ['quest', 'beast', 'relic', 'me', 'skill', 'craft', 'cup', 'notes'], DOCK_APPS = ['map', 'msg', 'bag', 'set'];
-const PHONE_GROUPS = [['The road', ['quest', 'beast', 'notes']], ['Yourself', ['me', 'skill', 'craft', 'relic', 'cup']]];
-const phRecent = () => { try { return JSON.parse(localStorage.getItem('pocketrealms.phrecent') || '[]').filter(k => APPS[k]).slice(0, 4); } catch { return []; } };
+const PHONE_GROUPS = [['The road', ['quest', 'beast', 'notes','pets']], ['Yourself', ['me', 'skill', 'craft', 'relic', 'cup']]];
+const phRecent = () => { try { return JSON.parse(localStorage.getItem('pocketrealms.phrecent') || '[]').filter(k => APPS[k]&&(k!=='pets'||inTale())).slice(0, 4); } catch { return []; } };
 let phoneBack = false, photoOn = false, phView = null, phFriends = [];
 const phoneOpen = () => $('#phone').classList.contains('open');
 { const tile = k => { const A = APPS[k]; return `<button class="app" data-app="${k}" aria-label="${A[0]}"><i style="--g:linear-gradient(150deg,${A[2]})">${svgI(A[1])}<em class="badge"></em></i><span>${A[0]}</span></button>`; };
   $('#phApps').innerHTML = `<label class="phfind">${svgI('find')}<input id="phFind" type="search" placeholder="Search apps" autocomplete="off" enterkeyhint="search" aria-label="Search apps"></label><div id="phNow"></div>` + PHONE_GROUPS.map(([name, ks]) => `<section><h4>${name}</h4><div class="apps">${ks.map(tile).join('')}</div></section>`).join('') + '<p class="phnone" hidden>No app by that name.</p>';
   $('#phDock').innerHTML = DOCK_APPS.map(tile).join('');
-  $('#phFind').addEventListener('input', e => { const q = e.target.value.trim().toLowerCase(); let any = false; for (const sec of document.querySelectorAll('#phApps section')) { let n = 0; for (const b of sec.querySelectorAll('.app')) { const hit = !q || APPS[b.dataset.app][0].toLowerCase().includes(q); b.hidden = !hit; if (hit) n++; } sec.hidden = !n; any ||= n > 0; } $('#phNow').hidden = !!q; $('#phApps .phnone').hidden = any; });
+  $('#phFind').addEventListener('input', e => { const q = e.target.value.trim().toLowerCase(); let any = false; for (const sec of document.querySelectorAll('#phApps section')) { let n = 0; for (const b of sec.querySelectorAll('.app')) { const hit = (b.dataset.app!=='pets'||inTale())&&(!q || APPS[b.dataset.app][0].toLowerCase().includes(q)); b.hidden = !hit; if (hit) n++; } sec.hidden = !n; any ||= n > 0; } $('#phNow').hidden = !!q; $('#phApps .phnone').hidden = any; });
   $('#phone .sic').innerHTML = '<svg viewBox="0 0 18 12" width="18" height="12"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg><i class="bat"><u></u></i>';
   $('#phShot').innerHTML = '<i></i>'; }
 refreshAccountLabels();
@@ -9127,6 +9132,7 @@ function phoneBadge(k, on) { // a dot on an app (and on the phone button) when s
 }
 function renderPhone() {
   if (!$('#phone')) return; const t = gameTime();
+  if(!$('#phFind').value)$('#phApps [data-app=pets]').hidden=!inTale();
   if (!clock.front) updateFront(0); $('#phClock').textContent = t;
   const w = clock.blizzard ? ['❄', 'Blizzard'] : clock.snow ? ['❄','Snow'] : clock.storm && clock.rain ? ['⚡', 'Thunderstorm'] : clock.rain ? ['☂', clock.front?.kind || 'Rain'] : clock.fog ? ['≋', 'Fog'] : clock.front?.kind === 'Breezy' ? ['↝','Breezy'] : clock.night ? ['☾', 'Clear night'] : ['☀', 'Sunny'];
   $('#phWid').innerHTML = `<b class="wt">${t}</b><span class="wd">${clock.season||seasonOf(clock.day)} · Day ${clock.day} · ${esc(FLOORS[FLOOR].name)}</span>${forecastHTML(clock.day,FLOOR,clock.t,clock.front)}<div class="wr"><span>${w[0]} ${w[1]}</span><span>${cash(P.inv.coin || 0)}${MONEY.bank ? ` · 🏦 ${cash(MONEY.bank)}` : ''}</span><span>Lv ${P.lvl}</span><button class="lobbyJump" data-go="${DASH.auto()?'ride':'lobby'}">${DASH.auto()?'Controls':'Public Chat'} ›</button></div><button type="button" class="wq" data-go="quest"><small>Current objective</small><b>${esc(currentObjectiveTitle())}</b><i>›</i></button>`;
@@ -9172,7 +9178,11 @@ function visitCottage(){
 }
 /* the story's pause screen: a dark page with the objective and a short list, as in the games it looks up to */
 const petKinds=['dog','cat'];
-function openTrailPets(kind='dog',fromPause=false){
+function activeTrailPet(){
+  const bonds=P.stats.trailBonds;
+  return bonds?.cat?.order==='follow'||(bonds?.cat?.adopted&&!bonds?.dog?.adopted)?'cat':'dog';
+}
+function openTrailPets(kind='dog',origin=null){
   if(overlayOpen()||P.dead||traveling)return;
   pauseForMenu();paused=true;document.body.classList.add('menu-open');
   const d=document.createElement('div');
@@ -9188,15 +9198,16 @@ function openTrailPets(kind='dog',fromPause=false){
     const pet=bonds[kind],owned=pet?.adopted,here=nearby(),cat=kind==='cat';
     const place=cat?'by the boathouse on the western bank':'on the grass just south of the wayside lamp';
     const guest=cottage&&!cottage.alarm&&cottage.pets?.[kind];
-    const status=guest?guest.task:!owned?'Wild':pet.order==='follow'?'Walking with you':pet.order==='stay'?'Waiting where you asked':'On familiar ground';
+    const status=guest?guest.task:!owned?'Wild':FLOOR!==1?'In the Lost Forest':pet.order==='follow'?'Walking with you':pet.order==='stay'?'Waiting where you asked':'On familiar ground';
     const btn=(id,text,disabled=false)=>`<button data-act="${id}" ${disabled?'disabled':''}>${text}</button>`;
     const meal=pet?.fed===clock.day?'Fed today':P.inv.cfish>0?'Feed · 1 cooked fish':P.inv.cooked>0?'Feed · 1 cooked meat':'Needs cooked fish or meat';
     const affection=pet?.affection||0;
     const lesson=affection<4?'Learn a trick at 4.':affection<8?'Learn to forage at 8.':affection<12?'Find two berries at 12.':'Fully bonded.';
-    const hint=!owned?(!here||!pet?.signal?`Find the ${cat?'cat':'hound'} ${place}. Stand still nearby for three seconds, then use the greeting.`:
+    const hint=FLOOR!==1?'Your trail companions stay in the Lost Forest. Return to Floor 1 to visit them.':
+      !owned?(!here||!pet?.signal?`Find the ${cat?'cat':'hound'} ${place}. Stand still nearby for three seconds, then use the greeting.`:
       'You know each other now. Invite your new friend along or leave them on their usual path.'):
       guest?(here?'Care for them here, or let them curl up by the fire.':'Walk closer for care. Outdoor orders are kept for the way back.') :
-      !here?'One companion follows on the trail. Both come inside the cottage unless you ask them to wait.':"Crouch for care. Each activity builds affection once a day. "+lesson;
+      !here?(P.stats.lostForest?.done?'Only one companion follows you. Call them to your side here on Floor 1.':'One companion follows on the trail. Both come inside the cottage unless you ask them to wait.'):"Crouch for care. Each activity builds affection once a day. "+lesson;
     d.innerHTML=`<section class="petBook"><header><small>Forest companions</small>${btn('close','Done')}</header>
       <div class="petPair">${['dog','cat'].map(k=>`<button data-act="${k}" aria-pressed="${k===kind}">${esc(label(k))}</button>`).join('')}</div>
       <article><small>${cat?'Cat':'Hound'} · ${status}</small>
@@ -9207,12 +9218,12 @@ function openTrailPets(kind='dog',fromPause=false){
         (here?btn('pet',cat?'Scratch cheeks':'Scratch ears')+btn('brush','Brush coat')+(cottage?'':btn('play',pet.order!=='follow'?'Play & follow':'Play chase'))+btn('feed',meal,pet.fed===clock.day||!(P.inv.cfish>0||P.inv.cooked>0))+
           (affection>=4?btn('trick',cat?'High five':'Give paw'):'')+
           (!cottage&&affection>=8?btn('find',pet.found===clock.day?'Foraged today':'Find berries',pet.found===clock.day):''):'')+
-        (guest?btn('settle',guest.sleep||guest.rest?'Wake gently':'Rest by fire'):
+        (FLOOR!==1?'':guest?btn('settle',guest.sleep||guest.rest?'Wake gently':'Rest by fire'):
           (here&&pet.order==='follow'?btn('stay','Wait here'):btn('follow',here?'Follow me':'Call to me'))+
           (pet.order!=='home'?btn('home',cat?'Back to boathouse':'Back to trail'):''))+
         btn('tag',pet.hideTag?'Show name':'Hide name'):
         here&&pet?.signal?btn('adopt','Adopt & follow'):here?btn('greet',cat?'Slow blink':'Tap twice'):''}</div>
-      ${fromPause?btn('back','‹ Back to pause'):''}</section>`;
+      ${origin?btn('back',origin==='satchel'?'‹ Back to satchel':'‹ Back to pause'):''}</section>`;
   };
   d.onsubmit=e=>{
     e.preventDefault();
@@ -9223,7 +9234,7 @@ function openTrailPets(kind='dog',fromPause=false){
   d.onclick=e=>{
     const action=e.target.closest('[data-act]')?.dataset.act;
     if(action==='close'||e.target===d)return closePause();
-    if(action==='back'){closePause();return openPause()}
+    if(action==='back'){closePause();return openPhone()}
     if(action==='cat'||action==='dog'){kind=action;return draw()}
     if(!action)return;
     const pet=bonds[kind],entry=nearby();
@@ -9298,7 +9309,7 @@ function openPause() {
     }
     sfx('ui'); closePause();
     phoneBack = ['journal','map','pack','craft','armour','plan','arts','self','set'].includes(k);
-    if(k==='pets')return openTrailPets(P.stats.trailBonds?.cat?.order==='follow'?'cat':'dog',true);
+    if(k==='pets')return openTrailPets(activeTrailPet(),'pause');
     if (k === 'home') visitCottage(); else if (k === 'journal') openJournal('story'); else if (k === 'map') toggleMap(true); else if(k==='armour'||k==='craft'||k==='plan'){
       const plan=k==='plan'&&pinnedRecipe();
       craftFilter=k==='armour'?'armour':plan?'all':ready?'ready':'all';
@@ -10042,6 +10053,7 @@ function load() {
     Object.assign(P.stats, s.stats || {}); P.stats.got = { ...s.stats?.got };
     restoreSupplies(P, ITEMS, kitIds);
     restoreTerm(P.stats,questById);
+    restoreTrailBonds(P.stats);
     // Earlier childhood saves can carry the bridge choice only on the child.
     const forest=P.stats.lostForest, bridge=forest?.child?.said?.firstBridge;
     if(forest?.campaign)restoreWinter(forest);

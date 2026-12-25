@@ -17,6 +17,20 @@ const countOf=v=>{
 // Combat and errands share the same counters as college. Repair them once
 // before localEvent can write to a boolean or JSON can drop an array's keys.
 function restoreCounters(stats,quests){
+  // Each chest is a single discovery, even if a save mixes 101 and "101".
+  // A flag without an ID does not tell us which lid to open.
+  if(stats.caches!=null){
+    const floors=stats.caches=ledger(stats.caches);
+    for(const floor of Object.keys(floors)){
+      const list=floors[floor],seen=new Set();
+      if(Array.isArray(list))for(const id of list){
+        const n=countOf(id);
+        if(n!=null)seen.add(n);
+        else if(typeof id==='string'&&id.trim())seen.add(id);
+      }
+      floors[floor]=[...seen];
+    }
+  }
   if(stats.k!=null){
     stats.k=ledger(stats.k);
     for(const kind of Object.keys(stats.k))stats.k[kind]=countOf(stats.k[kind])??0;

@@ -101,6 +101,13 @@ const watch=require('./insert-helper.cjs');
        assert.equal((await story()).seen.postReply,'answer');
      }
      assert.deepEqual((await read()).slice(0,2),['s6','ready']);
+     // Reading the engraving prompt cannot commit a reply or grant the gift.
+     const before=await p.evaluate(()=>[__game.P.inv.iron,__game.P.inv.stone,__game.P.xp]);
+     await visit('bram');await p.tap('#talkBtns [data-talk=bye]');
+     await reload();
+     assert.deepEqual((await read()).slice(0,2),['s6','ready']);
+     assert.equal((await story()).signature,undefined);
+     assert.deepEqual(await p.evaluate(()=>[__game.P.inv.iron,__game.P.inv.stone,__game.P.xp]),before);
      const sign=id==='moon'?'moon':'name';
      await visit('bram');await p.tap('#talkBtns [data-sign='+sign+']');await p.tap('#cineSkip');
      await reload();assert.equal((await story()).signature,sign);

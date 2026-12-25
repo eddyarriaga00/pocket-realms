@@ -36,7 +36,8 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     const key='pocketrealms.save.v2';
     if(localStorage.getItem(key))return;
     const lostForest={campaign:true,edition:1,done:true,college:true,step:21,age:18,entry:'lamp',seen:{dispatch:'sound'}};
-    const stats={lostForest,nq:{on:{[id]:{base:'4'}},done:{s1:1}},k:{wolf:'5'}};
+    const trailBonds={cat:{name:'Moss',adopted:true,order:'home',level:2,affection:4}};
+    const stats={lostForest,trailBonds,nq:{on:{[id]:{base:'4'}},done:{s1:1}},k:{wolf:'5'}};
     localStorage.setItem(key,JSON.stringify({v:3,wv:3,floor:2,maxFloor:2,name:'Aster',x:2984,y:2942,hp:100,maxHp:100,food:80,warm:80,lvl:8,day:4,t:.3,
      floors:{1:{fires:[[3080,3016,55]],bed:[3120,3016]}},inv:{wood:7},stats}));
    },id);
@@ -51,6 +52,14 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
    console.log('away',await read());
    assert.deepEqual((await read()).slice(0,4),[2,id,expected,'gate']);
    assert.match((await read())[4],/Floor 1/);
+   const pets=async()=>{
+     await p.tap('#bPhone');await p.tap('#phone [data-app=pets]');
+     assert.equal(await p.inputValue('.petBook input'),'Moss');
+   };
+   await pets();
+   assert.match(await p.innerText('.petBook article'),/Return to Floor 1/);
+   assert.equal(await p.locator('.petBook [data-act=follow]').count(),0);
+   await p.tap('.petBook [data-act=close]');
    const pos=await p.evaluate(()=>[__game.P.x,__game.P.y]);
    for(const key of ['s','d','w','a']){
     await p.keyboard.down(key);await p.waitForTimeout(520);await p.keyboard.up(key);
@@ -69,6 +78,8 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
    await p.waitForFunction(()=>__game.FLOOR===1);
    await p.waitForSelector('body.playing #boot.out',{state:'attached'}).catch(async e=>{console.error((await p.innerText('body')).slice(0,450));throw e});
    assert.deepEqual((await read()).slice(0,3),[1,id,expected]);
+   await pets();await p.tap('.petBook [data-act=follow]');
+   await p.waitForFunction(()=>__r3.nearbyPets.cat);
    if(!camp){
      await p.evaluate(()=>termLog.kill());
      assert.equal((await read())[2],2);
@@ -87,6 +98,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
    await p.reload();await start();
    assert.equal((await read())[1],camp?'s3':'s6');
    assert.equal(await p.evaluate(()=>__game.P.stats.lostForest.entry),'lamp');
+   assert.equal(await p.evaluate(()=>__game.P.stats.trailBonds.cat.order),'follow');
    assert.deepEqual(errors,[]);
    console.log(id,'walk, reload and return passed');
    await p.close();

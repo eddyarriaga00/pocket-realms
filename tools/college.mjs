@@ -359,3 +359,17 @@ assert.deepEqual(journey.nq.done,{});
 assert.equal(journey.nights,7);
 assert.equal(journey.fish,6);
 console.log('Local hunt, raid, fishing and overnight counters survive interrupted ledgers');
+
+// A malformed chest list used to interrupt rendering on the way to Nettle.
+// Mixed ID types reopened claimed chests and inflated multi-cache quests.
+{
+  const stats={lostForest:{campaign:true,done:true,college:true},nq:{on:{s4:true}},
+    caches:{1:true,2:['101',101,'0',0,102,null],3:['cache1'],4:[],5:false}};
+  restoreTerm(stats);
+  assert.deepEqual(stats.caches,{1:[],2:[101,0,102],3:['cache1'],4:[],5:[]});
+  stats.caches[1].push(101);
+  const saved=JSON.parse(JSON.stringify(stats));
+  restoreTerm(saved);
+  assert.deepEqual(saved,stats);
+  assert.ok(saved.nq.on.s4&&!saved.nq.done.s4);
+}

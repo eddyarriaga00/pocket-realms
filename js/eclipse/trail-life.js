@@ -215,11 +215,41 @@ export function observeStag(entry,stats,distance,quiet,dt){
   return true;
 }
 
+// Restore once per slot, before the trail actors or the pet book see the data.
+// JSON arrays lose named keys on save. Numeric strings break daily comparisons.
+export function restoreTrailBonds(stats){
+  if(stats.trailBonds==null)return;
+  const record=v=>v&&typeof v==='object'&&!Array.isArray(v);
+  const number=v=>{
+    const n=typeof v==='string'&&/^\d+$/.test(v)?Number(v):v;
+    return Number.isSafeInteger(n)&&n>=0?n:0;
+  };
+  const bonds=stats.trailBonds=record(stats.trailBonds)?stats.trailBonds:{};
+  for(const kind of houseKinds){
+    const pet=bonds[kind];
+    if(!record(pet)){delete bonds[kind];continue}
+    for(const key of ['level','affection','returns','day','fed','found','metAt']){
+      if(pet[key]!=null)pet[key]=number(pet[key]);
+    }
+    if(pet.care!=null){
+      const care=pet.care=record(pet.care)?pet.care:{};
+      for(const key of ['pet','play','brush','feed']){
+        if(care[key]!=null)care[key]=number(care[key]);
+      }
+      if(care.feed||pet.fed)pet.fed=care.feed=Math.max(care.feed||0,pet.fed||0);
+    }
+    if(pet.order==='stay'&&!(Array.isArray(pet.waitAt)&&pet.waitAt.length===2&&pet.waitAt.every(Number.isFinite))){
+      delete pet.waitAt;
+      pet.order='home';
+    }
+  }
+}
+
 // Only orders belong to the save. The current stride and play arc live on the
 // existing trail actor so calling a companion never creates a duplicate.
 export function petOrder(bonds,kind,order,pose){
   const pet=bonds[kind];
-  if(!pet?.signal||(!pet.adopted&&order!=='adopt'))return false;
+  if(!pet?.adopted&&!(order==='adopt'&&pet?.signal))return false;
   if(order==='adopt'){
     if(pet.adopted)return false;
     pet.adopted=true;

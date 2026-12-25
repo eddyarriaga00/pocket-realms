@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {animalFooting,inRange,trailLife,patrol,cottagePets,petOrder,petCare,observeStag,shyAnimal,companion,greetAnimal,supperMemory,familiarGreeting} from '../js/eclipse/trail-life.js';
+import {restoreTrailBonds,animalFooting,inRange,trailLife,patrol,cottagePets,petOrder,petCare,observeStag,shyAnimal,companion,greetAnimal,supperMemory,familiarGreeting} from '../js/eclipse/trail-life.js';
 import {checkpoint} from '../js/checkpoint.js';
 import {populate,tickHouse} from '../js/eclipse/household.js';
 for(const fps of [20,60,120]){
@@ -156,3 +156,34 @@ for(const route of trailLife){
   }
 }
 console.log('Animal ranges and clear story entrances passed');
+
+{
+  const dog={name:'Rowan',signal:'tap',level:'2',adopted:true,order:'follow',care:{feed:'4',pet:'4'},affection:'8',found:'4'};
+  const cat={name:'Moss',signal:'blink',level:'3',adopted:true,order:'stay',waitAt:[382,226],care:[],affection:'2'};
+  const old={trailBonds:{dog,cat,deer:{known:true}}};
+  restoreTrailBonds(old);
+  const food={cooked:2};
+  assert.equal(petCare(dog,'feed',food,4),false);
+  assert.equal(petCare(dog,'find',food,4),false);
+  assert.ok(petCare(dog,'pet',food,4));
+  assert.equal(dog.affection,8);
+  assert.ok(petCare(cat,'brush',food,4));
+  assert.equal(cat.affection,3);
+  const saved=JSON.parse(JSON.stringify(old));
+  restoreTrailBonds(saved);
+  assert.deepEqual(saved,old);
+  assert.deepEqual(saved.trailBonds.cat.waitAt,[382,226]);
+  assert.ok(petCare(dog,'feed',food,5));
+  assert.equal(food.cooked,1);
+  assert.ok(petCare(dog,'find',food,5));
+  cat.waitAt=[null];
+  restoreTrailBonds(old);
+  assert.equal(cat.order,'home');
+  delete cat.signal; // An existing adoption survives an interrupted first greeting.
+  assert.ok(petOrder(old.trailBonds,'cat','follow'));
+  assert.equal(cat.signal,undefined);
+  assert.equal(dog.order,'home');
+  const interrupted={trailBonds:[]};
+  restoreTrailBonds(interrupted);
+  assert.deepEqual(interrupted.trailBonds,{});
+}
