@@ -1,7 +1,7 @@
 const { chromium, webkit } = require('playwright');
 const assert = require('node:assert/strict');
 (async () => {
-  const browser = process.env.WEBKIT ? await webkit.launch() : await chromium.launch({executablePath:process.env.CHROMIUM,args:['--enable-unsafe-swiftshader']});
+  const browser = process.env.WEBKIT ? await webkit.launch({executablePath:process.env.WEBKIT.startsWith('/')?process.env.WEBKIT:undefined}) : await chromium.launch({executablePath:process.env.CHROMIUM,args:['--enable-unsafe-swiftshader']});
   try {
     const page = await browser.newPage({viewport:process.argv.includes('--evening')?{width:435,height:640}:{width:382,height:580},isMobile:true,hasTouch:true,serviceWorkers:'block'});
     page.setDefaultTimeout(90000);
@@ -303,7 +303,7 @@ const assert = require('node:assert/strict');
           }
         };`});
     });
-    await page.goto('http://127.0.0.1:8175/play.html');
+    await page.goto((process.env.BASE||'http://127.0.0.1:8175')+'/play.html');
     if(process.argv.includes('--calendar')){
       await page.waitForSelector('#start.ready');
       await page.evaluate(()=>document.querySelector('[data-options=access]').click());
@@ -328,6 +328,45 @@ const assert = require('node:assert/strict');
       console.log(result);
       assert.ok(result[0]&&result[1]?.includes('Hunter')&&result[1]===result[2]);
       assert.deepEqual(errors,[]);
+      return;
+    }
+    if(process.argv.includes('--dialogue')){
+      await page.waitForSelector('body.meadowHunt');
+      const scene=page.locator('#forestScene[open]');
+      const reload=async()=>{
+        await page.reload();
+        await page.tap('#start.ready #tapGo');
+        await scene.waitFor();
+      };
+      const beat=await page.evaluate(()=>{
+        testRide.start();
+        testRide.stop();testRide.stop();testRide.stop();
+        return testRide.state()[0];
+      });
+      await scene.waitFor();
+      await page.evaluate(()=>{
+        const d=document.querySelector('#forestScene');
+        const [old,answer]=d.querySelectorAll('footer button');
+        d.querySelector('p').click();
+        answer.click();old.click();
+      });
+      await reload();
+      assert.match(await scene.innerText(),/chain under the water/);
+      await scene.locator('footer button').tap();
+      assert.equal(await page.evaluate(()=>testRide.state()[1]),3);
+      await page.evaluate(()=>testRide.stop());
+      await scene.waitFor();
+      await page.evaluate(()=>{
+        const d=document.querySelector('#forestScene'),old=d.querySelector('footer button');
+        d.querySelector('p').click();old.click();
+      });
+      assert.match(await scene.innerText(),/Whenever you need her/);
+      await reload();
+      assert.match(await scene.innerText(),/Whenever you need her/);
+      await scene.locator('footer button').tap();
+      assert.equal(await page.evaluate(()=>testRide.state()[0]),beat+1);
+      assert.deepEqual(errors,[]);
+      console.log('Skipped intro, shore choice, stale taps and both ride reloads passed');
       return;
     }
     if(process.argv.includes('--escape')){
@@ -394,7 +433,16 @@ const assert = require('node:assert/strict');
       await page.waitForSelector('#forestScene');
       if(process.env.SHOTS){await page.evaluate(()=>window.shot());await page.screenshot({path:'/tmp/evening.jpg'})}
       await page.evaluate(()=>{
-        for(let i=0;i<5;i++)document.querySelector('#forestScene footer button').click();
+        for(let i=0;i<3;i++)document.querySelector('#forestScene footer button').click();
+      });
+      if(process.argv.includes('--reload-reply')){
+        await page.reload();
+        await page.tap('#start.ready #tapGo');
+        await page.waitForSelector('#forestScene[open]');
+        assert.match(await page.locator('#forestScene p').innerText(),/only hold one finger/);
+      }
+      await page.evaluate(()=>{
+        for(let i=0;i<2;i++)document.querySelector('#forestScene footer button').click();
       });
       await page.waitForSelector('#chapCard');
       assert.equal(await page.evaluate(()=>__game.P.stats.lostForest.child.said.evening),'hand');

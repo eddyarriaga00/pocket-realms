@@ -4558,7 +4558,7 @@ net.on('gift', m => { if (m.to !== net.id || !ITEM_NAMES[m.item]) return; const 
 function personAt3(cx, cy) { let best = null, bd = 34 * DPR; for (const w of [...npcs, ...bots, ...net.peers.values()]) { const q = whoPos(w); if (dist(q, P) > 400) continue; const [x, y] = r3.toS(q.x, q.y, 16), d = Math.hypot(x - cx * DPR, y - cy * DPR); if (d < bd) { bd = d; best = w; } } return best; }
 let startAt = 0;
 function tapPerson(cx, cy) {
-  if(CH.mark||CH.flint||CH.catch)return false;
+  if(CH.fade||CH.rideEnding||CH.mark||CH.flint||CH.catch)return false;
   if (performance.now() - startAt < 1200) return false; // the tap that dived in is not a tap on whoever stands behind the button
   // Use the same reach and story gates as the action button. A short
   // tap on the visible prop works after turning or zooming the camera.
@@ -10052,11 +10052,37 @@ function childIndoors(on){
     if(CH.outEl){CH.el=CH.outEl;CH.elTo=CH.outTo||null}CH.outEl=null;
   }
 }
-function childScene(lines,choices,done,age,id='child'){
+function childScene(lines,choices,done,age,id='child',checkpoint=''){
+  const c=P.stats.lostForest.child,beat=c.beat;
+  if(document.getElementById('forestScene'))return;
   releaseControls();paused=true;
   if(childBeat()?.mid==='mark')id='seventhMark';
-  const page={step:-1,line:0,age:age||7};if(childBeat()?.asElias)page.when='Seven years earlier';
-  forestScene(page,()=>{paused=overlayOpen();resetTiming();releaseControls();done(page.result)},()=>{},{id,lines,choices,action:'Continue'},P.look.avatar);
+  const saved=c.dialogue;
+  const line=checkpoint&&saved?.beat===beat&&saved.part===checkpoint?saved.line:0;
+  const page={step:-1,line,age:age||7};
+  if(childBeat()?.asElias)page.when='Seven years earlier';
+  function rememberPage(){
+    if(!checkpoint)return;
+    c.dialogue={beat,part:checkpoint,line:page.line};
+    save();
+  }
+  forestScene(page,()=>{
+    if(!childActive()||P.stats.lostForest.child!==c||c.beat!==beat)return;
+    delete c.dialogue;
+    paused=overlayOpen();resetTiming();releaseControls();done(page.result);
+  },rememberPage,{id,lines,choices,action:'Continue'},P.look.avatar);
+  if(checkpoint)rememberPage();
+}
+function playShoreReply(b,c){
+  CH.shoreListen=c.said.shore==='ears';
+  childScene([b.shore.reply[c.said.shore]],null,()=>{
+    CH.shoreListen=false;
+    c.i++;CH.atGoal=0;save();renderQuest();renderUsePrompt();
+  },b.age,'child','shoreReply');
+}
+function finishRideScene(b){
+  CH.rideEnding=0;
+  childScene(b.lines,null,childNext,b.age,'child','rideEnd');
 }
 // The jar stays in the child's hand on the walk to the post.
 const carriedJar={n:1,t:-1,bug:null,rel:false};
@@ -10078,15 +10104,16 @@ function childEnter(resuming = false, atLandmark = false){
   if(b){c.ageNow=b.age||7;c.el=b.asElias?1:0}
   document.body.classList.toggle('quietHud',!!b&&c.beat<CH3_AT);document.body.classList.toggle('griefDawn',!!b?.graves); /* a child catching crickets and a man carrying a baby have no health to watch: chapters one and two keep the corner clear */
   if(!b){childFinish();return}
+  CH.rideEnding=0;
+  const dismounted=resuming&&b.ride&&c.i===b.pts.length;
   // Only a fresh lesson starts at the rail. Saves already contain the rider's position.
   const resumeRide = b.ride && resuming === true && c.horse && Number.isInteger(c.i);
   if (b.ride) {
     c.horse = 1;
     stable();
     if (resumeRide) {
-      // If the final dialogue was interrupted, let the player trigger it again.
-      c.i = clamp(c.i, 0, b.pts.length - 1);
-      P.riding = !c.mareAt;
+      if(dismounted){P.riding=false;P.mount=null}
+      else{c.i=clamp(c.i,0,b.pts.length-1);P.riding=!c.mareAt}
     } else {
       P.x = MARE[0] * T;
       P.y = MARE[1] * T;
@@ -10133,12 +10160,15 @@ function childEnter(resuming = false, atLandmark = false){
   CH.rideTrail=[];
   if(b.ride){
     CH.elVia=null;
-    CH.el=resumeRide?{x:P.x/T,y:P.y/T+(horseGround(P.x/T,P.y/T+1.35)?1.35:0)}:{x:KUMO_RAIL[0],y:KUMO_RAIL[1]};
+    CH.el=resumeRide&&!dismounted?{x:P.x/T,y:P.y/T+(horseGround(P.x/T,P.y/T+1.35)?1.35:0)}:{x:KUMO_RAIL[0],y:KUMO_RAIL[1]};
   }
   paused=false;resetTiming();save();
-  if(b.kind==='card'){
+  if(dismounted)finishRideScene(b);
+  else if(resumeRide&&b.shore&&c.i===b.shore.at&&c.dialogue?.beat===c.beat&&c.dialogue.part==='shoreReply'&&Object.hasOwn(b.shore.reply,c.said?.shore))playShoreReply(b,c);
+  else if(resuming&&b.game==='map'&&c.boardDone&&c.dialogue?.beat===c.beat)eveningScene(c);
+  else if(b.kind==='card'){
     document.body.classList.add('chapcard');CH.carded=false; /* childTick shows the card and ends it after 4.6 s of play, so loading never eats it */
-  }else if(b.kind==='scene')childScene(homecoming(b,c),null,childNext,b.age);
+  }else if(b.kind==='scene')childScene(homecoming(b,c),null,childNext,b.age,'child','scene');
   else if(b.hunter){
     import("./r3d/horrors.js").then(m=>m.prepareHunter()).catch(()=>{});
     {const L=[...(b.cps||[b.at]),b.to];for(let k=0;k<L.length-1;k++){const [ax,ay]=L[k],[bx,by]=L[k+1],n=Math.ceil(Math.hypot(bx-ax,by-ay));for(let q=0;q<=n;q++){const x=ax+(bx-ax)*q/n,y=ay+(by-ay)*q/n;nearObjects(x*T,y*T,2*T,o=>{if(o.type==='rock'&&!o.gone&&Math.hypot(o.x/T-x,o.y/T-y)<1.7){o.gone=true;o.solid=false}})}}} /* no stone to trip on in the dark along the straight line home */
@@ -10175,11 +10205,23 @@ function chapterCardEnd(out){const d=document.getElementById('chapCard');if(!d)r
 function storyFade(caption,fn){
   let d=document.getElementById('storyFade');if(!d){d=document.createElement('div');d.id='storyFade';d.innerHTML='<span></span>';document.body.appendChild(d)}
   d.querySelector('span').textContent=caption||'';CH.fade=true;
-  requestAnimationFrame(()=>d.classList.add('in'));
-  setTimeout(()=>{CH.fade=false;try{fn()}finally{setTimeout(()=>{d.classList.remove('in');setTimeout(()=>{if(!d.classList.contains('in'))d.remove()},600)},caption?1100:260)}},520);
+  // Continuing quickly can start another fade before the previous one clears.
+  const owner=d.fadeOwner={};
+  requestAnimationFrame(()=>{if(d.fadeOwner===owner)d.classList.add('in')});
+  setTimeout(()=>{
+    CH.fade=false;
+    try{fn()}finally{
+      setTimeout(()=>{
+        if(d.fadeOwner!==owner)return;
+        d.classList.remove('in');
+        setTimeout(()=>{if(d.fadeOwner===owner)d.remove()},600);
+      },caption?1100:260);
+    }
+  },520);
 }
 function childNext(){
   const c=P.stats.lostForest.child,a=CHILD[c.beat],b=CHILD[c.beat+1];c.beat++;
+  delete c.i;delete c.dialogue;
   if(a&&b&&(b.at||b.age!==a.age)){const n=b.age-a.age;storyFade(b.cap!=null?b.cap:b.kind==='card'?'':n===1?'A year later':n>1?['','','Two','Three','Four','Five'][n]+' years later':b.asElias&&!a.asElias?'Seven years earlier':'',childEnter)}
   else childEnter();
 }
@@ -10201,7 +10243,7 @@ function childFinish(){
 const openingAt=[SNARE[0]+.2,SNARE[1]+2.4];
 function childGoalPx(){const f=P.stats.lostForest,b=childBeat();if(!b)return null;const p=b.kind==='seq'?(f.child.o||b.pts[Math.min(f.child.i||0,b.pts.length-1)]):b.to||b.at;return p&&{x:p[0]*T,y:p[1]*T,r:(b.r||1.7)*T}}
 function childReady(){
-  if(CH.mark||CH.flint||CH.catch)return false;
+  if(CH.fade||CH.rideEnding||CH.mark||CH.flint||CH.catch)return false;
   const b=childBeat();if(!b||paused||document.getElementById('forestScene')||document.getElementById('childGame'))return false;
   if(b.repel&&CH.wind>0)return true;
   if(b.hunter)return !CH.caught&&!(CH.glance>0)&&((CH.cry||CH.warned)?!(CH.hush>0):CH.cd<=0);
@@ -10213,15 +10255,17 @@ function childReady(){
 const childVerb=()=>{const b=childBeat();return b?.tracking&&trackIndex(b,P.stats.lostForest.child,P.x/T,P.y/T)===3?'Watch hare':b?.repel&&CH.wind>0?'Strike echo':b?.hunter&&CH.cry?'Hush':b?.hunter&&CH.warned?'Soothe':CH.look!=null&&!CH.atGoal?(b.look?.[CH.look]?.[5]==='listen'?'Listen':'Look'):b?.kind==='seq'&&b.pts[P.stats.lostForest.child.i||0]?.[3]||b?.verb||'Look'};
 function eveningScene(c){
   const scene=lastEvening(c);
+  const reply=answer=>childScene([scene.reply[answer],scene.last],null,childNext,7,'child','eveningReply');
+  if(c.dialogue?.part==='eveningReply'&&Object.hasOwn(scene.reply,c.said?.evening))return reply(c.said.evening);
   childScene(scene.lines,scene.choices,answer=>{
     (c.said??={}).evening=answer;
     sfx(answer==='light'?'cricketFar':'rustle');
-    childScene([scene.reply[answer],scene.last],null,childNext,7);
-  },7);
+    reply(answer);
+  },7,'child','evening');
 }
 
 function childUse(){
-  if(CH.mark||CH.flint||CH.catch||document.getElementById("forestScene"))return;
+  if(CH.fade||CH.rideEnding||CH.mark||CH.flint||CH.catch||document.getElementById("forestScene"))return;
   const f=P.stats.lostForest,c=f.child,b=childBeat();if(!b)return;
   if(b.hunter&&!childReady())return;
   if(b.repel&&CH.wind>0&&CH.hunter){
@@ -10344,12 +10388,8 @@ function childUse(){
       sfx('splash');
       childScene(shore.lines,shore.choices,answer=>{
         (c.said??={}).shore=answer;
-        CH.shoreListen=answer==='ears';
-        if(CH.shoreListen)sfx('latch');
-        childScene([shore.reply[answer]],null,()=>{
-          CH.shoreListen=false;
-          c.i++;CH.atGoal=0;save();renderQuest();renderUsePrompt();
-        },b.age);
+        if(answer==='ears')sfx('latch');
+        playShoreReply(b,c);
       },b.age);
       return;
     }
@@ -10372,7 +10412,12 @@ function childUse(){
       return;
     }
     const p=b.pts[c.i||0];sfx(b.snd||'ui');if(b.ride&&(c.i||0)+1>=b.pts.length)ride(false); /* he gets down himself this time */chat(b.who===0?'':b.who||'Elias',b.homeTrail&&c.i===1?bridgeMemory(P.stats.lostForest,p[2]):b.homeTrail&&c.i===2?bannerMemory(c,p[2]):p[2],b.who==='You'?'me':b.who===0?'sys':'');{const fa=b.faceAt&&b.faceAt[c.i||0];if(fa){P.angle=Math.atan2(fa[1]*T-P.y,fa[0]*T-P.x);P.face=faceAngle(P.angle);camRecentre()}} /* turn to what he is pointing at */c.i=(c.i||0)+1;delete c.o;CH.fled=0;CH.alert=0;
-    if(c.i>=b.pts.length){sfx('quest');if(b.lines)setTimeout(()=>{if(childBeat()===b)childScene(b.lines,null,childNext,b.age)},2600);else childNext()}else{save();renderQuest();renderUsePrompt()}
+    if(c.i>=b.pts.length){
+      sfx('quest');
+      if(b.ride&&b.lines){CH.rideEnding=2.6;save(true);renderUsePrompt()}
+      else if(b.lines)childScene(b.lines,null,childNext,b.age);
+      else childNext();
+    }else{save();renderQuest();renderUsePrompt()}
     return;
   }
   if(b.kind==='game'){
@@ -10558,6 +10603,11 @@ function childTick(dt){
   if(CH.in)return; /* indoors the supper is all pages and hands: nothing out in the trees moves */
   if(!childActive()||!CH.live||paused||CH.fade)return;
   const b=childBeat();if(!b)return;
+  if(CH.rideEnding&&b.ride){
+    CH.rideEnding=Math.max(0,CH.rideEnding-dt);
+    if(!CH.rideEnding)finishRideScene(b);
+    return;
+  }
   if(CH.sat&&b.sit){
     P.x=b.sit[0]*T;P.y=b.sit[1]*T;P.moving=false;P.vx=P.vy=0;
     return;
@@ -10838,12 +10888,22 @@ function forestPlace(x,y){
   qtT=0;qtCache=null;
 }
 function showForest(){
+  if(document.querySelector('#forestScene[open]'))return;
   if(childActive()){childResume();return}
   updateScore();
   const f=P.stats.lostForest;
   releaseControls();paused=true;
-  save();
   const stop=f.interlude&&passage(f);
+  if(f.interlude&&!stop){
+    // A completed optional stop must never be reinterpreted as a main scene.
+    delete f.interlude;delete f.line;delete f.dialogueStop;
+    paused=overlayOpen();resetTiming();refreshWinter();renderUsePrompt();return;
+  }
+  if(stop){
+    if(f.dialogueStop&&f.dialogueStop!==stop.id)f.line=0;
+    f.dialogueStop=stop.id;
+  }
+  save();
   if(stop?.id==='dispatch'&&!f.seen.archive&&!f.line){
     archive(f,{sound:sfx,calm:SET.calm||SET.reduceMotion,
       checkpoint:state=>{f.archiveCheckpoint=state;save(true)},
@@ -10862,7 +10922,7 @@ function showForest(){
     // Use a separate page cursor so a stop never triggers a chapter transition.
     const page={step:-1,line:f.line,age:f.age,dawn:f.dawn,response:f.household?.response,signalled:f.household?.escape==='safe',practiced:f.household?.practiced,tableAge:f.child?.threadAge,slack:f.household?.slack};
     forestScene(page,()=>{
-      delete f.line;delete f.interlude;
+      delete f.line;delete f.interlude;delete f.dialogueStop;
       if(stop.id==='winterChoice'){
         if(page.result==='grow'){forestAsk(STUDY,r=>{f.study=r||'bridge';f.age=f.dawn?12:15;f.step=6;f.line=0;showForest()});return}
         paused=false;refreshWinter();openJournal('story');return;

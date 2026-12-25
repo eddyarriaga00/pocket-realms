@@ -303,7 +303,7 @@ export function childGoal(f){
     const hint=c.o?'It jumped! Listen, then creep closer.':b.steps[i];
     return {x:p[0]*16,y:p[1]*16,title:'Cricket '+(i+1)+' of 3',hint,verb:b.verb,r:b.r};
   }
-  return {x:p[0]*16,y:p[1]*16,title:b.title||'Chapter '+(b.n||''),hint:(b.chapterDay?'Day '+b.chapterDay+' of 4 · ':'')+(b.kind==='seq'?(b.unit||'Mark')+' '+((c.i||0)+1)+' of '+b.pts.length+'. ':'')+(b.legs?.[c.i||0]?.[0]||b.steps?.[c.i||0]||b.hint||''),verb:b.verb,r:b.r||1.7};
+  return {x:p[0]*16,y:p[1]*16,title:b.title||'Chapter '+(b.n||''),hint:(b.chapterDay?'Day '+b.chapterDay+' of 4 · ':'')+(b.kind==='seq'?(b.unit||'Mark')+' '+Math.min((c.i||0)+1,b.pts.length)+' of '+b.pts.length+'. ':'')+(b.legs?.[c.i||0]?.[0]||b.steps?.[c.i||0]||b.hint||''),verb:b.verb,r:b.r||1.7};
 }
 
 /* ---------- table games ---------- */

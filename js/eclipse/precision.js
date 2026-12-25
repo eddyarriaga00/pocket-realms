@@ -108,6 +108,7 @@ export function practiceCut(host, id, done, sound = () => {}, firstClass = false
   panel.onkeydown = e => e.stopPropagation();
   panel.onclick = e => e.stopPropagation();
   button.onclick = () => {
+    if (!panel.open || !panel.isConnected) return;
     if (complete) {
       panel.close();
       panel.remove();

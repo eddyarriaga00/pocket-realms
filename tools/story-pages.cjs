@@ -2,12 +2,13 @@
 const {webkit}=require('playwright');
 const assert=require('node:assert/strict');
 (async()=>{
- const browser=await webkit.launch();
+ const browser=await webkit.launch({executablePath:process.env.WEBKIT?.startsWith('/')?process.env.WEBKIT:undefined});
  try{
    const errors=[];
    for(const [width,height] of [[320,568],[375,667],[440,956]]){
      const page=await browser.newPage({viewport:{width,height},isMobile:true,hasTouch:true,serviceWorkers:'block'});
      page.on('pageerror',e=>errors.push(e.message));
+     await page.route('https://**',r=>r.abort());
      await page.goto((process.argv[2]||'http://127.0.0.1:8175')+'/play.html?nochild');
      await page.waitForSelector('#start.ready');
      const result=await page.evaluate(async()=>{
@@ -15,7 +16,8 @@ const assert=require('node:assert/strict');
        const {passage}=await import('./js/eclipse/passage.js');
        const overflow=[],missing=[],art=new Set(),faces=new Set();
        const collect=d=>{
-         art.add(d.querySelector('img').src);
+         const plate=d.querySelector('img');
+         if(!plate.hidden)art.add(plate.src);
          const face=d.querySelector('.speaker');
          if(face.hidden)return;
          faces.add(face.src);
@@ -80,7 +82,7 @@ const assert=require('node:assert/strict');
        const {forestScene}=await import('./js/eclipse/forest.js');
        const {passage}=await import('./js/eclipse/passage.js');
        forestScene({age:16,step:-1,line:0},()=>{},()=>{},passage({edition:1,step:14,interlude:true}),1);
-       await Promise.all([...document.querySelectorAll('#forestScene img')].map(i=>i.decode()));
+       await Promise.all([...document.querySelectorAll('#forestScene img:not([hidden])')].map(i=>i.decode()));
      });
      await page.screenshot({path:'/tmp/story-homework-'+width+'.png'});
      await page.evaluate(()=>{

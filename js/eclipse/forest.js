@@ -318,6 +318,11 @@ function openingInk(page){
 export function forestScene(state,finish,save,part=trail[state.step],avatar){
   const d=document.createElement('dialog');
   d.id='forestScene';
+  // A saved page belongs to this dialogue only. Older scripts sometimes
+  // have a different number of lines. Replay the scene instead of guessing a choice.
+  if(!Number.isInteger(state.line)||!part.lines[state.line])state.line=0;
+  let finished=false;
+  const active=()=>!finished&&d.open&&d.isConnected;
   const closeup=part.id==='repair'||part.id==='coat'||part.id==='rolls'||part.id==='waymark'||part.id==='snare'||(state.edition===1&&state.step===1&&part===trail[1]);
   if(closeup)d.dataset.inspect=part.id||'lamp';
   d.setAttribute('aria-label',state.step>=17?'Aetheris':state.step>=10?'The Arlen years':'Eclipse · The Lost Forest');
@@ -327,15 +332,14 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
     const b=document.createElement('button');
     b.textContent=label;
     b.onclick=e=>{
-      if(part.id==='seventhMark'){
-        if(!d.open||!d.contains(b))return;
-        e.stopPropagation();
-      }
+      e.stopPropagation();
+      if(!active()||!d.contains(b)||d.querySelector('#precisionCut'))return;
       fn();
     };
     el('footer').append(b);
   }
   function advance(){
+    if(!active())return;
     const lesson = part.id==='wardLab' && state.line===0 ? 'wardStrand' :
       state.response && part.id==='farewell' && state.line===0 ? 'limb' :
       state.dawn && state.line === part.lines.length - 1 &&
@@ -349,7 +353,9 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
     }, globalThis.__lessonSound, state.publicExam);
   }
   function nextPage(){
+    if(!active())return;
     if(++state.line<part.lines.length){save();draw();return;}
+    finished=true;
     delete state.line;
     document.body.classList.remove('cinePage','cineLive');
     d.close();d.remove();finish();
@@ -545,7 +551,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
     }else if(part.choices&&state.line===part.lines.length-1){
       for(const [value,label] of part.choices)button(label,()=>{
         state.result=value;
-        if(part.reply){part.lines.push(part.reply(value));part.choices=null}
+        if(typeof part.reply==='function')part={...part,lines:[...part.lines,part.reply(value)],choices:null}
         advance();
       });
     }else if(state.step===1&&state.line===0&&state.campaign){
@@ -587,7 +593,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
     d.scrollTop=0;
     el('footer button').focus({preventScroll:true});
   }
-  d.addEventListener('click',e=>{if(part.id!=='seventhMark'&&!d.classList.contains('practical')&&d.classList.contains('cine')&&!d.classList.contains('choice')&&!e.target.closest('button'))el('footer button')?.click()}); /* tap anywhere to go on */
+  d.addEventListener('click',e=>{if(active()&&!d.querySelector('#precisionCut')&&part.id!=='seventhMark'&&!d.classList.contains('practical')&&d.classList.contains('cine')&&!d.classList.contains('choice')&&!e.target.closest('button,input,select,textarea,a,summary,[role=button]'))el('footer button')?.click()}); /* tap anywhere to go on */
   d.oncancel=e=>e.preventDefault();
   d.onkeydown=e=>e.stopPropagation();
   document.body.append(d);draw();d.showModal();
