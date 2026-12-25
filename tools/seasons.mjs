@@ -24,7 +24,9 @@ for(const choice of [0,1]){
     settle(f,id,value);
     assert.deepEqual(f,saved);
   };
-  play('bench');play('brace');
+  play('bench');
+  assert.match(memories(clone(f)),choice?/brace the wood/:/hand was shaking/);
+  play('brace');
   assert.ok(schoolWinter(f));
   play('shaving');play('thaw');
   assert.equal(f.age,16);
@@ -35,7 +37,11 @@ for(const choice of [0,1]){
   assert.equal(passage(f),null);
   f.cuts=2;
   play('span');
-  if(choice)play('correction');
+  if(choice){
+    assert.doesNotMatch(memories(clone(f)),/twenty-eight paces/);
+    play('correction');
+    assert.match(memories(clone(f)),/seven lengths/);
+  }
   play('marks');
   assert.equal(schoolMark(f),choice?99:98);
   f.step=16;f.age=17;
@@ -44,12 +50,18 @@ for(const choice of [0,1]){
   const room={chapter:'washHome'};
   populate(room,f);
   assert.ok(room.house.ill);
-  play('fever');play('remedy');play('vigil');
+  play('fever');play('remedy');
+  const scene=passage(clone(f)).lines[0][2];
+  assert.match(scene,/first spoon.*second bell.*third/);
+  assert.match(scene,choice?/clean sheets.*catches your hand/:/Leo wakes.*both wait/);
+  play('vigil');
   populate(room,f);
   assert.ok(!room.house.ill);
   play('shift');
   assert.match(memories(f),/fever finally broke/);
+  assert.doesNotMatch(memories(f),/worked the night shift/);
   f.step=17;
+  assert.match(memories(f),/worked the night shift/);
   assert.ok(!schoolWinter(f));
   play('fee');
   assert.equal(passage(f),null);

@@ -12,6 +12,11 @@ export function chapterShot(f, image, title, index, x, z, cast) {
     key, snap:!!(f.seasons&&f.step>=14&&f.step<=17||f.publicExam), at: {x:u,y:v}, yaw, dist, pitch, y,
     orbit: .012 * reverse, push: .024
   });
+  if(f.seasons&&f.step===16&&f.interlude&&['fever','vigil'].includes(f.dialogueStop)){
+    // Leave room for Leo on the other side of the player in portrait.
+    return {...frame(414.6,196.48,Math.PI/2+.18*reverse,4.75,.23,.88),
+      speaker:title==='Lily'||title==='Leo'?title:undefined};
+  }
   // Keep the tabletop below Daniel’s sightline on narrow screens.
   if(f.seasons&&f.step===14&&f.interlude&&!f.seen.shaving&&x>417)
     return frame(417.38,195.74,index?-.44:-.22,index?3.45:4.3,.49,1.42);
@@ -62,7 +67,11 @@ export function chapterShot(f, image, title, index, x, z, cast) {
   if (actor && !(actor[0].name === 'Elias' && (f.household?.escape || f.seen?.farewell))) {
     const [person, u, v] = actor;
     if (Math.hypot(x-u,z-v) < 5) {
-      const shot = frame(u,v,Math.atan2(x-u,z-v)+.55*reverse,2.55,.09,person.height*1.06);
+      // At the washhouse the player can stand flush against the door. Keep
+      // both sides of a conversation on the street side of the west wall.
+      const atWash=u>=414&&u<415.2&&v>195&&v<198;
+      const yaw=atWash?Math.PI/2+.38*reverse:Math.atan2(x-u,z-v)+.55*reverse;
+      const shot = frame(u,v,yaw,2.55,.09,person.height*1.06);
       shot.speaker = person.name;
       return shot;
     }

@@ -37,3 +37,21 @@ for(const [part,actions] of [['firstMare',['graze','offer']],['mareCare',['drink
 }
 assert.equal(railShot('mareCare',1,4,mare).key,'listen');
 assert.equal(railShot('mareCare',1,4,mare,true).key,'burr');
+
+// Standing between Lily and the washhouse door used to put the lens inside the wall.
+for(const [name,v] of [['Lily',197.35],['Leo',195.6],['Daniel',195.8],['Elena',197.3]]){
+  for(const x of [414.5,415.7])for(const index of [0,1]){
+    const shot=chapterShot({step:16,seasons:true,interlude:true,seen:{}},'tea',name,index,x,196.5,
+      [[{name,height:1},414.6,v]]);
+    assert.equal(shot.speaker,name);
+    for(const t of [0,4,30]){
+      const {yaw,dist,pitch}=movingShot(shot,t,false,false);
+      assert(shot.at.x+Math.sin(yaw)*Math.cos(pitch)*dist>415.5);
+    }
+  }
+}
+for(const dialogueStop of ['fever','vigil']){
+  const shot=chapterShot({step:16,seasons:true,interlude:true,dialogueStop,seen:{}},'tea','Lily',0,414.5,196.5,[]);
+  assert.equal(shot.speaker,'Lily');
+  assert(Math.abs(shot.at.y-196.5)<.1&&shot.dist>4);
+}

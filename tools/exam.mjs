@@ -38,12 +38,14 @@ for(const choice of [0,1])for(const answer of ['count','inside','roster'])for(co
     assert.ok(!sealReady(f));
     play(id);
   }
+  assert.doesNotMatch(memories(copy(f)),/knocking back/);
   assert.ok(sealReady(f));
   f.sealed=true;
   assert.ok(!sealReady(f));
   f.score=entranceGrade(f);
   grades.add(f.score);
   f.step=20;
+  assert.match(memories(copy(f)),/knocking back/);
   assert.match(examLine({...f,line:0})[2],/knocking back/);
   assert.ok(passage(f).lines[0][2].includes(f.seen.watch));
   play('debate',debate);play('promiseHome');

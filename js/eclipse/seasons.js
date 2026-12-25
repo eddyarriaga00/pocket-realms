@@ -62,7 +62,11 @@ export function seasonStop(f){
   const lines=s.lines.slice();
   if(s===brace&&m.bench==='ask')lines[0]=['knot','Lily','“Daniel sent the clamp. He said to tell you the wood should be doing the shaking.” She wraps your palm before handing it over.'];
   if(s===thaw&&f.dawn.lessons?.shaving>1)lines[0]=['river','Amelia','“I counted the shavings. You kept going till the join was flush.” She drapes a wool coat across your shoulders.'];
-  if(s===vigil&&m.remedy==='second')lines[0]=['tea','Lily','“Mum said two more after the first. That’s the third.” You write it on the spoon. When the third bell rings, Lily holds the cup and you give Leo his dose.'];
+  if(s===vigil){
+    const first=m.fever==='cover'?'Lily takes the clean sheets from you.':'Leo wakes when you sit beside him.';
+    const second=m.remedy==='second'?'At the second bell Lily catches your hand. “Two more after the first. One to go.”':'At the second bell you both wait.';
+    lines[0]=['tea','Lily',first+' You give him the first spoon as the bell rings. '+second+' At the third, Lily holds the cup and you give him the next spoon.'];
+  }
   return {...s,lines};
 }
 export function schoolWinter(f){
