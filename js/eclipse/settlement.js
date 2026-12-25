@@ -33,7 +33,7 @@ const leave=stop('winterChoice',440.5,201.9,'Pack','The road out',
     ['study','The last bundle','The Arlens are collecting medicine at the logging bridge. You have time to finish work along the road or pack Elias’s books and follow them.']
   ],[['stay','Help on the forest road'],['grow','Pack for the settlement']]);
 const escort=stop('safeRoad',440.5,208.5,'Lead','The safe road',
-  'Lead Daniel north past the lamp to the bend. The house is unsafe. Take the road west.',[
+  'Walk north from the lamp to the bend. Choose Lead to take the west road with Daniel.',[
     ['home','The fork','Lily and Leo have waited in the rain with a handcart. You ease Daniel onto the blankets. Amelia counts the children twice before she takes the other handle.']
   ],null,'Take the west road');
 const well=stop('boundary',415,205.5,'Listen','Inside the boundary',
@@ -53,6 +53,15 @@ const assisted={...yard,hint:'Daniel has a spare line. Meet him at the west edge
   ['table','Daniel','“Kept that spare coil for you.” He hooks the loop over a pole. Rain runs down the rope toward the blankets. “What do you reckon?”']
 ]};
 const ride=[spring,rail,path,ferry,returnRoad,leave];
+// Later checkpoints prove the cart reached the ward. Recover the route,
+// never the answers or trust earned along it.
+export function restoreSettlement(f){
+  if(!f.dawn||f.step<9||f.step>13)return;
+  const m=f.seen??={};
+  if(f.age===12||m.boundary||m.guyRope||m.shelter||m.cuffs||m.handle||m.shadowMark||m.place)
+    m.safeRoad=true;
+}
+
 export function settlementStop(f){
   if(!f.dawn)return null;
   if(f.step===13)return yearStop(f);
@@ -76,7 +85,11 @@ export function settlementStop(f){
       };
       return stage;
     }
-  if(f.step===8&&f.age===12&&f.seen?.rest&&!f.seen.safeRoad){
+  if(f.step===8&&f.age===12&&f.seen?.safeRoad)return {...escort,
+    hint:'Meet the cart at the bend north of the lamp. Choose Lead to take the west road.',
+    lines:[['home','The west road','Daniel is tucked under the blankets. Amelia makes room for your hand beside hers on the handle. “Ready?”']]
+  };
+  if(f.step===8&&f.age===12&&(f.seen?.rest||f.dialogueStop==='safeRoad')){
     const supper=f.child?.said?.lastSupper;
     if(!supper)return escort;
     const memory=supper==='rag'

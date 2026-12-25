@@ -33,7 +33,7 @@ const stops={
     ['cairn','Dawn','The ground closes. For a long time you stand with the loose end in your hand. You tug twice. Nothing comes back.']
   ],null,[['wrist','Tie the thread to your wrist'],['wick','Weave it into the lamp wick']]),
   8:stop('rest',439.5,210.5,'Steady','Rest Daniel at the lamp','Guide the Arlens north to the wayside lamp.',[
-    ['splint','Halfway home','Daniel’s good knee buckles. You catch him. “How far now?” Behind him Elena has started counting the seconds between his breaths.']
+    ['splint','At the wayside lamp','Daniel’s good knee buckles. You catch him. “How far now?” Behind him Elena has started counting the seconds between his breaths.']
   ],null,[['song','Count the steps with him'],['shoulder','Put his arm around you']]),
   10:stop('linen',416.6,199.7,'Sort','Sort the linen with Amelia','Take the basket to the middle of the street.',[
     ['stairs','Two blue stitches','“See the little crosses? Two for the fever beds. One for the kitchen.” Amelia shows you a corner she has unpicked three times. “I’d rather be building bridges. Don’t tell Dad.”']

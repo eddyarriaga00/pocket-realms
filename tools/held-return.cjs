@@ -7,6 +7,8 @@ const assert=require('node:assert/strict');
     const cases=[
       ['post',{step:0,child:{v:2,beat:1,said:{firstBridge:'home'}}},'Home from the meadow',441.5,206.7],
       ['rescue',{step:1,household:{response:'help',thread:1}},'Get to Elias',440.5,203],
+      ['cart',{step:8,seen:{safeRoad:true,rest:'shoulder'}},'The safe road',440.5,208.5],
+      ['ward',{step:9,seen:{boundary:'teach'}},'Salvage a line',418.2,196.5],
       ['family',{step:13,age:14,seen:{safeRoad:true,handle:'pair'}},'A line in the stone',415,205.5],
       ['school',{step:14,age:15,seasons:true,seen:{shaving:true}},'Winter · A steady hand',415,205.5],
       ['bell',{step:5,winter:{index:2,step:1,beat:1,active:true},seen:{railHome:true}},'A bell for the living · 2/3',443.1,218.6],

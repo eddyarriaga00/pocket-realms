@@ -31,7 +31,7 @@ import {nearbyVisits,visitNotes,visit} from './eclipse/evenings.js';
 import {campusScene} from './eclipse/campus.js';
 import {counterfoil,hallScene} from './eclipse/first-class.js';
 import {cartOutside,entranceGrade,examResult} from './eclipse/exam.js';
-import {settle,afterMealPage} from './eclipse/settlement.js';
+import {settle,afterMealPage,restoreSettlement} from './eclipse/settlement.js';
 import {chapterDoor,findScene,roomNotes} from './eclipse/interiors.js';
 import {archive} from './eclipse/archive.js';
 import {tutorial} from './eclipse/tutorials.js';
@@ -9789,6 +9789,7 @@ function load() {
     if(forest?.campaign&&!forest.done&&forest.edition===1){
       const m=forest.seen??={};
       restoreWinter(forest);
+      restoreSettlement(forest);
       // Those tasks only unlock after the final practice cut.
       if(forest.step===5&&(m.mareWater||m.mareCare||m.eastTrack||m.wreck||m.railHome))
         forest.cuts=Math.max(forest.cuts||0,3);

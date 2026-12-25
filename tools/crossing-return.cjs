@@ -8,7 +8,7 @@ const assert=require('node:assert/strict');
       if(process.argv[2]&&!process.argv.slice(2).includes(name))continue;
       const page=await browser.newPage({viewport:name==='rush'?{width:640,height:435}:{width:435,height:640},isMobile:true,hasTouch:true,serviceWorkers:'block'});
       const errors=[];
-      page.on('pageerror',e=>errors.push(e.message));
+      page.on('pageerror',e=>{console.error(e.message);errors.push(e.message)});
       await page.route('https://**',r=>r.abort());
       await page.addInitScript(({line,rescue,choice})=>{
         const key='pocketrealms.save.v2';
@@ -40,6 +40,50 @@ const assert=require('node:assert/strict');
           const p=__game.P,f=p.stats.lostForest;
           return [f.rescue,f.step,f.keepsake,p.inv.wood,__game.G3.enemies.filter(e=>e.forestShade&&!e.dead).length];
         }),[choice,7,'thread',7,1]);
+        if(name==='rush'||name==='missing'){
+          const scene=page.locator('#forestScene[open]');
+          for(let i=0;i<32&&!await scene.count();i++){
+            try{await page.tap('#bAtk',{timeout:1200})}
+            catch(e){if(e.name!=='TimeoutError'||!await scene.count())throw e}
+            await page.waitForTimeout(230);
+          }
+          await scene.waitFor({timeout:3000});
+          assert.match(await page.innerText('#forestScene p'),/splint/);
+          await next();await next();await next();
+          await page.evaluate(()=>Object.assign(__game.P,{x:440.4*16,y:210.5*16}));
+          await page.tap('#bUse:has-text("Steady")');
+          await page.waitForSelector('#forestScene.choice');
+          assert.match(await page.textContent('#forestScene h2'),/wayside lamp/i);
+          await page.locator('#forestScene footer button').nth(name==='rush'?0:1).tap();
+          await page.waitForSelector('#quest:has-text("The safe road")');
+          // Allow the proximity tracker to sample the new landmark in game time.
+          await page.evaluate(()=>new Promise(resolve=>{
+            let n=0;
+            const tick=()=>++n>=36?resolve():requestAnimationFrame(tick);
+            requestAnimationFrame(tick);
+          }));
+          // Set up at a distance, then walk away under normal input.
+          await page.evaluate(()=>Object.assign(__game.P,{x:438*16,y:223.9*16}));
+          await page.keyboard.down('s');
+          try{await page.waitForFunction(()=>__game.P.stats.lostForest.away,null,{timeout:8000})}
+          finally{await page.keyboard.up('s')}
+          await page.waitForTimeout(1200);
+          await page.reload();await page.tap('#start.ready #tapGo');
+          await page.waitForSelector('body.playing.eclipseRoam');
+          const held=await page.evaluate(()=>{
+            const p=__game.P,f=p.stats.lostForest;
+            Object.assign(p,{x:f.storyPlace.x,y:f.storyPlace.y,swim:false});
+            return [f.storyPlace.label,f.seen.rest,f.rescue];
+          });
+          console.log(name,held);
+          assert.deepEqual(held,['The safe road',name==='rush'?'song':'shoulder',choice]);
+          await page.tap('#bUse:has-text("Resume story")');
+          await page.tap('#bUse:has-text("Lead")');
+          await next();
+          assert.match(await page.innerText('#forestScene p'),name==='rush'?/Counting with you/:/steady|turn to give/);
+          for(let i=0;i<5;i++)await next();
+          await page.waitForSelector('#quest:has-text("Inside the boundary")');
+        }
       }else{
         assert.match(await page.innerText('#forestScene p'),rescue==='bridge'?/by the ford/:rescue==='straps'?/bridge held/:/fresh linen/);
         await next();

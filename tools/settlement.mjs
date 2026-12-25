@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {settle,waitingMare,roadLine,afterMealPage} from '../js/eclipse/settlement.js';
+import {restoreSettlement,settle,waitingMare,roadLine,afterMealPage} from '../js/eclipse/settlement.js';
 import {passage} from '../js/eclipse/passage.js';
 import {winterGoal,advanceWinter,winterNotes,restoreWinter} from '../js/eclipse/winter.js';
 import {chapterDoor} from '../js/eclipse/interiors.js';
@@ -192,4 +192,21 @@ for(const packing of ['study','bridge','healing']){
   assert.equal(f.winter.active,false);
   assert.equal(f.winter.tea,1);
   assert.equal(passage(f).id,'winterChoice');
+}
+
+for(const seen of [{safeRoad:true},{rest:'shoulder',safeRoad:true}]){
+  const f={...start(),step:8,seen};
+  assert.equal(passage(f).verb,'Lead');
+  assert.match(passage(f).lines[0][2],/blankets/);
+}
+for(const [step,seen,id] of [[9,{boundary:'promise'},'guyRope'],[9,{guyRope:true},'shelter'],[13,{handle:'pair'},'shadowMark']]){
+  const f={...start(),step,seen,age:step===13?14:12};
+  restoreSettlement(f);
+  assert.equal(passage(f).id,id);
+  assert.equal(f.seen.rest,undefined);
+  assert.equal(f.dawn.trust,undefined);
+}
+for(const f of [{...start(),step:9,age:15},{...start(),step:9,dawn:null}]){
+  restoreSettlement(f);
+  assert.equal(f.seen.safeRoad,undefined);
 }
