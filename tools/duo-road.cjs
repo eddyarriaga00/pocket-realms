@@ -21,7 +21,7 @@ const { webkit } = require('playwright');
         body: (await a.text())
           .replace(
             'window.__game = {',
-            'window.road={MENU,clock,bots,regions,openSocial,roadGreeting,coastHint,coast:()=>world.coast,npcs,openTalk,closeTalk,collectPins,J_PAGES,nq,markStoryRoad,markOf,roadOrders,pack,roadStops,roadStopNear,use,useAction,sites:()=>world.sites,openJournal,closeJournal};window.__game = {',
+            'window.road={startRaid,raidAt,gates:()=>({floor:FLOOR,indoor:G3.indoor,run:!!run,boss:!!boss,raid:!!raid,trial:!!trial,duel:!!duel,traveling:!!traveling,race:RACE.on,stars:WANTED.stars,work:!!WORK.status(),skip:!!useSkip}),keepToForest,MENU,clock,bots,regions,openSocial,roadGreeting,coastHint,coast:()=>world.coast,npcs,openTalk,closeTalk,collectPins,J_PAGES,nq,markStoryRoad,markOf,roadOrders,pack,roadStops,roadStopNear,use,useAction,sites:()=>world.sites,openJournal,closeJournal};window.__game = {',
           )
           .replace(
             'child={beat:0}',
@@ -49,6 +49,39 @@ const { webkit } = require('playwright');
     await p.waitForFunction(() =>
       document.body.classList.contains('eclipseRoam'),
     );
+    if(process.argv.includes('--ward-return')){
+      const cases=await p.evaluate(()=>{
+        const P=__game.P;
+        __r3.render=()=>{};
+        return [
+          [19,{cart:'wait',watch:'lamp'},416.5,214.4,418,214.4],
+          [21,{soundPost:true,wellTest:'shade',echo:true},416.5,193,416.5,192.49],
+          [21,{soundPost:true},415.4,205.5,415.6,205.8]
+        ].map(([step,seen,x,z,u,v])=>{
+          const f=P.stats.lostForest={campaign:true,edition:1,age:18,step,dawn:{},publicExam:true,
+            hall:step===21?{oath:'glass'}:undefined,seen,away:true,storyPlace:{x:x*16,y:z*16}};
+          Object.assign(P,{x:u*16,y:v*16,moving:true,vx:1,vy:0,swim:false,jz:0,pk:null});
+          const blocked=__game.blk(u,v);
+          if(!road.useAction().resumeChapter)throw Error('Missing return prompt at '+u+','+v);
+          road.use();
+          road.keepToForest();
+          return {blocked,step,away:f.away,at:[P.x/16,P.y/16],quest:document.querySelector('#quest').innerText};
+        });
+      });
+      console.log(cases);
+      for(const c of cases){
+        assert.equal(c.blocked,false);
+        assert.equal(c.away,false);
+      }
+      assert.ok(cases[0].at[0]<=417.55);
+      assert.ok(cases[1].at[1]>=192.5);
+      assert.match(cases[0].quest,/Choose Free/);
+      assert.match(cases[1].quest,/report/i);
+      assert.match(cases[2].quest,/Choose Compare/);
+      assert.deepEqual(cases[2].at,[415.6,205.8]);
+      assert.deepEqual(err,[]);
+      return;
+    }
     // Inspect held objectives without ever writing the synthetic cases to a slot.
     const held=await p.evaluate(()=>{
       const stats=__game.P.stats,original=stats.lostForest;
@@ -256,15 +289,26 @@ const { webkit } = require('playwright');
         f = P.stats.lostForest;
       P.x = f.storyPlace.x;
       P.y = f.storyPlace.y;
+      road.startRaid();
+      if(!road.gates().raid)throw Error('remote raid not started');
+      const spot=f.storyPlace;
+      try{
+        f.storyPlace=road.raidAt();P.x=f.storyPlace.x;P.y=f.storyPlace.y;
+        if(road.useAction().resumeChapter)throw Error('local raid bypassed');
+      }finally{
+        f.storyPlace=spot;P.x=spot.x;P.y=spot.y;
+      }
     });
     // Let the terrain and grounded state settle after moving from the shore.
     await p.waitForFunction(()=>road.useAction().resumeChapter,null,{timeout:6000}).catch(async err=>{
-      console.log(await p.evaluate(()=>{const {x,y,pk,jz,swim,dead}=__game.P;return {x,y,pk,jz,swim,dead,action:road.useAction().k}}));
+      console.log(await p.evaluate(()=>{const {x,y,pk,jz,swim,dead}=__game.P;return {x,y,pk,jz,swim,dead,action:road.useAction().k,away:__game.P.stats.lostForest.away,...road.gates()}}));
       throw err;
     });
     await p.evaluate(()=>{
       const f=__game.P.stats.lostForest;
+      const rewards=__game.P.stats.raids;
       road.use();
+      if(road.gates().raid||__game.P.stats.raids!==rewards)throw Error('raid not abandoned cleanly');
       if (f.away || road.markOf()) throw Error('return failed');
     });
     assert.deepEqual(err, []);

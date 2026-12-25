@@ -3071,9 +3071,11 @@ function useAction() {
     if(option)return option;
   }
   const chapter=P.stats.lostForest;
-  if(!useSkip&&chapter?.campaign&&chapter.away&&FLOOR===1&&!G3.indoor&&!P.car&&!P.riding&&!P.dead&&!P.pk&&!P.jz&&!P.swim&&!P.board&&!run&&!boss&&!raid&&!trial&&!duel&&!traveling&&!RACE.on&&!WANTED.stars&&!WORK.status()){
+  if(!useSkip&&chapter?.campaign&&chapter.away&&FLOOR===1&&!G3.indoor&&!P.car&&!P.riding&&!P.dead&&!P.pk&&!P.jz&&!P.swim&&!P.board&&!run&&!boss&&!trial&&!duel&&!traveling&&!RACE.on&&!WANTED.stars&&!WORK.status()){
     const spot=chapter.storyPlace||{x:440.5*T,y:203*T};
-    if(dist(P,spot)<2.6*T)return {k:'Resume story',sub:spot.label||'Lost Forest',resumeChapter:true};
+    // A gate event elsewhere can last 150 seconds. Keep the combat lock
+    // at the gate and near live attackers, not across the entire floor.
+    if(dist(P,spot)<2.6*T&&(!raid||(dist(P,raidAt())>=260&&!enemies.some(e=>e.raid&&!e.dead&&dist(P,e)<=120))))return {k:'Resume story',sub:spot.label||'Lost Forest',resumeChapter:true};
   }
   if(P.pk?.rock)return {k:P.pk.top?'Descend':P.pk.auto?'Hold':'Climb',rock:true,sub:'Gull Rock'};
   if(!useSkip&&nearRock())return {k:P.riding?'Dismount':'Climb',rock:true,sub:'Gull Rock'};
@@ -3310,8 +3312,14 @@ function use(a0) {
   }
   if(a.resumeChapter){
     if(!useAction().resumeChapter)return;
+    if(raid)endRaid(false); // Return without a raid clear or its rewards.
     const f=P.stats.lostForest;
-    f.away=false;
+    // Resume is reachable from outside a narrow ward. Settle the player
+    // before saving so the same approach cannot immediately pause it again.
+    releaseControls();
+    P.moving=false;P.dashT=P.vx=P.vy=0;
+    f.away=false;trailOwner=null;
+    keepToForest(true);
     if(markOf()?.field==='storyRoad')setMark(null);
     document.body.classList.add('forestPath');
     document.body.classList.toggle('beforeSword',beforeSword());
@@ -9829,7 +9837,7 @@ function walkingOffQuest(f){
 function chapterShelter(){
   return inWard(P.stats.lostForest)?[416.5*T,198*T]:[440.5*T,203*T];
 }
-function keepToForest(){
+function keepToForest(resuming=false){
   // Constrain the player after movement so dash, vault and knockback respect the same ward.
   const city=inWard(P.stats.lostForest);
   const [l,t,r,b]=city?wardBounds:CH.hunter?CHILD_BOUNDS:frontier;
@@ -9841,7 +9849,7 @@ function keepToForest(){
   // Use the meadow as a whole so moving between crickets never pauses the hunt.
   const meadow=childActive()&&childBeat()?.bugs;
   const leftMeadow=meadow&&Math.hypot(P.x/T-437.5,P.y/T-247.5)>20;
-  if(P.moving&&!paused&&!P.dead&&!CH.hunter&&!CH.fade&&!CH.catch&&!CH.game&&!birchSignal&&
+  if(!resuming&&P.moving&&!paused&&!P.dead&&!CH.hunter&&!CH.fade&&!CH.catch&&!CH.game&&!birchSignal&&
      f.line==null&&f.step!==3&&f.step!==7&&(leftMeadow||P.x!==x||P.y!==y||(!meadow&&walkingOffQuest(f)))){
     const goal=meadow?childGoalPx():objective(f);
     const here=goal&&Number.isFinite(goal.x)&&Number.isFinite(goal.y)?goal:{x,y};
@@ -9871,14 +9879,14 @@ function keepToForest(){
     }
     forestPlace(MARE[0]*T,MARE[1]*T);return;
   }
-  if(P.x===x&&P.y===y)return;
+  if(P.x===x&&P.y===y&&(!resuming||!blocked(x,y,4)))return;
   let nx=x,ny=y;
   if(blocked(nx,ny,4)){ /* step back in toward home rather than whisking him off to the door */
     const [hx,hy]=chapterShelter(),d=Math.hypot(hx-nx,hy-ny)||1;
     for(let k=1;k<=24&&blocked(nx,ny,4);k++){nx=x+(hx-x)/d*k*T*.25;ny=y+(hy-y)/d*k*T*.25}}
   if(blocked(nx,ny,4))forestPlace(...chapterShelter());
   else Object.assign(P,{x:nx,y:ny,dashT:0,pk:null,jT:0,jz:0});
-  if(time>wardNotice){
+  if(!resuming&&time>wardNotice){
     wardNotice=time+4;
     toast(city?'Stay inside the ward.':childActive()?'Not that far. Elias said the forest is far enough for anyone.':'The outer ward is sealed. Follow the drifting lights.',3200);
   }

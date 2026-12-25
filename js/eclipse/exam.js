@@ -19,12 +19,12 @@ const watch=stop('watch',416.5,208.6,'Listen','Beyond the south gate',
     ['river','You','Sen snaps her watch shut. “Exam over. I’ll hold the gate. Take what you need from the cart.”']
   ],[['rope','Take the driver’s rope'],['lamp','Carry the signal lamp']]);
 const snag=stop('snag',416.5,214.4,'Free','A sleeve in the thorns',
-  'Go straight south through the arch into the pines. Find the child by the fallen limb.',[
+  'Choose Free beside the child at the fallen limb, south of the arch in the pines.',[
     ['bank','A voice under the pine','“Don’t cut my coat. My sister made it.” The child has twisted a sleeve around a thorn branch trying to pull free.'],
     ['slash','One finger of space','You slide a leather guard under the branch. The wood is wet. The sleeve moves with every breath.']
   ],null,'Cut the thorn');
 const returnTrip=stop('escort',416.5,208.6,'Count','Two sets of tracks',
-  'Lead the child north to the banners. Look back before you cross the ward.',[
+  'Choose Count under the red banners at the south gate. Make sure the child is with you.',[
     ['boots','At the arch','The child stops just short of the arch. “What if he closes it before I get there?”'],
     ['lantern','The driver','“You did.” He holds the light low. Together you count the feet coming through the arch.']
   ],null,'Bring the cart in');
