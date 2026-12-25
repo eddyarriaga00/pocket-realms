@@ -3906,7 +3906,7 @@ export async function createR3D(G) {
     }
     // in the city the other players dress for the street
     for (const b of G.bots) { const c = person(b, residentLook(b,false), b.x, b.y, null, dt, { idleYaw: Math.PI / 2 - (DIRS[b.face] ?? Math.PI / 2), hide: b.iT > 0.4 && Math.floor(t * 14) % 2 }); if (!c) continue; if (b.atkT > c.atk + 0.05) swing(c.ch, 0.3); c.atk = b.atkT || 0; }
-    for (const n of G.npcs) { const near = Math.hypot(n.x - P.x, n.y - P.y) < 80; person(n, residentLook(n,true), n.x, n.y, null, dt, { idleYaw: near ? Math.atan2(P.x - n.x, P.y - n.y) : (h2(n.x, n.y) - 0.5) * 1.2, talk: G.talkNpc === n || !!n.cutTalk, dance: !!n.party, snap: 5 }); }
+    for (const n of G.npcs) { const near = Math.hypot(n.x - P.x, n.y - P.y) < 80; person(n, residentLook(n,true), n.x, n.y, null, dt, { idleYaw: near ? Math.atan2(P.x - n.x, P.y - n.y) : n.post ? Math.PI / 2 - (DIRS[n.face] ?? 0) : (h2(n.x, n.y) - 0.5) * 1.2, talk: G.talkNpc === n || !!n.cutTalk, dance: !!n.party, snap: 5 }); }
     let shades=0;
     const wetStreet=G.clock.rain&&!G.indoor&&!G.saver;
     for (const w of walkers) { if (w.hide) continue;

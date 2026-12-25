@@ -1,6 +1,20 @@
 // Traveling Aetheris students borrow a patch of clear road. Positions and
 // scores exist only for the demonstration. No combatants enter the enemy list.
 export function practiceGround(n,p,tile,blocked){
+  // At a trading post keep the whole ring beyond both the doorway and
+  // the staff's route. A blocked yard should never push a fight indoors.
+  if(n.post){
+    const {door}=n.post.site;
+    for(const depth of [4,5,6])for(const offset of [0,-1,1,-2,2]){
+      const x=door.x+offset*tile,y=door.y+depth*tile;
+      let clear=true;
+      for(let i=-2;i<=2&&clear;i++)for(let j=-1;j<=2;j++){
+        if(blocked(x+i*tile,y+j*tile,6)){clear=false;break}
+      }
+      if(clear)return {x,y,direction:1};
+    }
+    return null;
+  }
   for(const radius of [3,4,5])for(const direction of [1,-1])for(const side of [0,2,-2]){
     const x=n.x+side*tile,y=n.y+direction*radius*tile;
     // Keep the actors and the short camera track on the same clear side.

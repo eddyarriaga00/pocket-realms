@@ -49,6 +49,39 @@ export function coastLights() {
         piece(1.45,2.04,2.1,.34,.05,.34,dark);piece(1.45,1.56,2.1,.34,.05,.34,dark);
         if(auto){piece(-1.9,.62,2.55,.7,.56,.5,'#55525e');piece(-1.9,.98,2.55,.5,.16,.34,'#ff7a5a',0,0,0,true);piece(-1.05,.5,2.7,.3,.34,.3,'#2a2a33');piece(-1.05,.72,2.7,.5,.12,.22,'#3b3b46');}
         else{piece(-1.6,.62,2.1,1.5,.08,.5,'#8a5a48');piece(-2.2,.5,2.1,.08,.26,.4,dark);piece(-1.0,.5,2.1,.08,.26,.4,dark);piece(-1.6,.72,2.1,.4,.1,.4,tint);}
+        // Occupations are legible from the road. Use the existing two
+        // batches and keep every prop on the raised counter or rear wall.
+        const iron='#413843',linen='#d8c49d',clay='#a25c40';
+        if(q.id===5){
+          for(const x of [-2.12,-1.54,-1.08]){
+            piece(x,.86,2.12,.19,.36,.19,'#ffb560',0,0,0,true);
+            for(const y of [.7,1.06])piece(x,y,2.12,.25,.06,.25,iron);
+            for(const side of [-1,1])piece(x+.1*side,.87,2.22,.028,.34,.026,iron);
+            piece(x,1.14,2.12,.09,.11,.05,brass);
+          }
+        }else if(q.id===2){
+          for(let i=0;i<4;i++)piece(-1.6,.715+i*.095,2.12,1.26-i*.08,.085,.36,i%2?'#bf8550':'#936539',0,.08*i);
+          for(const x of [-1.96,-1.25])piece(x,.89,2.12,.065,.41,.4,iron);
+        }else if(q.id===4){
+          for(let i=0;i<3;i++){
+            const y=.76+.18*i;
+            piece(-1.66,y,2.08,1.1,.17,.42,i%2?linen:'#8a3543');
+            for(const x of [-1.98,-1.34])piece(x,y,2.08,.07,.18,.44,wood);
+          }
+        }else if(q.id===6||q.id===7){
+          for(const x of [-2.04,-1.2]){
+            piece(x,.78,2.14,.41,.18,.36,clay);
+            piece(x,.89,2.14,.46,.065,.4,dark);
+            piece(x,.93,2.14,.39,.035,.34,q.id===6?'#efa94e':'#7aaaba');
+            if(q.id===6)piece(x+.09,1.09,2.14,.035,.42,.035,wood,0,0,-.42);
+            else piece(x,1,2.14,.27,.09,.11,'#aabbbf',0,.48);
+          }
+        }else if(q.id===3){
+          for(const x of [-2.2,-1.75,-1.3]){
+            piece(x,1.66,1.65,.055,.66,.08,'#885535');
+            piece(x,1.97,1.65,.32,.16,.16,iron);
+          }
+        }
         /* a swept yard with a line of stepping stones to the road */
         piece(0,.014,4.3,5.4,.05,4.6,earth);
         for(let i=0;i<5;i++)piece((i%2?.16:-.16),.05,2.8+i*.82,.66,.05,.56,'#96929e',0,i*.4);

@@ -1,3 +1,4 @@
+import {posts,shift,workplace,station,workStep} from './eclipse/workplaces.js';
 import * as charter from './eclipse/charters.js';
 import {honours,earned,standing,concession,officeRank,saluteLine,houses,reputation,opinion,remember as rememberHouse,recollection,rumor,hearsThreat} from './eclipse/standing.js';
 import {trackIndex,walkBack,listenAgain,railHare} from './eclipse/echoes.js';
@@ -5735,9 +5736,33 @@ $('#talk').addEventListener('click', e => {
   }
   closeTalk(); sfx('ui');
 });
+// Rebind on a new floor or campaign. A story pause/resume keeps everyone in place.
+let postWorld,postCast,postActive;
+function clearPost(x,y){return walkable(x,y)&&!blocked(x,y,6)}
+function assignRoadPosts(){
+  const active=!!(FLOOR===1&&P.stats.lostForest?.campaign&&!P.stats.lostForest.done);
+  if(postWorld===world&&postCast===npcs&&postActive===active)return;
+  const sameWorld=postWorld===world;
+  postWorld=world;postCast=npcs;postActive=active;
+  for(const a of [...npcs,...bots]){
+    if(a.post){
+      if(sameWorld&&!a.party)Object.assign(a,a.post.origin);
+      delete a.post;
+    }
+    if(!active||a.party)continue;
+    const post=workplace(a,world.sites,T,clearPost);
+    if(!post)continue;
+    post.origin={x:a.x,y:a.y,face:a.face};
+    station(a,post,clock);
+  }
+}
+function posting(n){
+  return n?.post?roadStops[n.post.site.id][0]+' · '+posts[n.id][shift(clock)]:'';
+}
 function npcMove(dt) { // a daily routine: by day each one potters about their own spot; at night they sit around the shrine fire
   npcs.forEach((n, i) => {
     if (n.party) { n.moving = false; return; } // at your house party
+    if(n.post){workStep(n,clock,dt,talkNpc===n||dist(n,P)<32,clearPost);return}
     n.hx ??= n.x; n.hy ??= n.y; n.wt = (n.wt ?? rand(2, 6)) - dt;
     const near = dist(n, P) < 44 || talkNpc === n;
     if (near) { n.moving = false; return; }
@@ -5756,7 +5781,7 @@ function npcMove(dt) { // a daily routine: by day each one potters about their o
   });
 }
 function npcTick() { // camp folk turn to face you; an open talk closes when you walk off
-  for (const n of npcs) { const d = dist(n, P); if (d < 60) n.face = faceAngle(Math.atan2(P.y - n.y, P.x - n.x)); else if (!n.moving && !clock.night) n.face = 'down'; }
+  for (const n of npcs) { const d = dist(n, P); if (d < 60) n.face = faceAngle(Math.atan2(P.y - n.y, P.x - n.x)); else if (!n.post && !n.moving && !clock.night) n.face = 'down'; }
   if (talkNpc) { if (P.dead || (dist(talkNpc,P)>50 && (!greetingOrigin||dist(greetingOrigin,P)>16))) closeTalk(); else renderTalk(); }
 }
 /* ---------- the job board: three short jobs by the shrine, never two of a kind. Finish one, claim it at the board, a new one goes up ---------- */
@@ -6655,6 +6680,15 @@ function updateBots(dt) {
     if (b.hurtT <= 0) b.hp = Math.min(b.max, b.hp + dt * 8);
     if (b.chatT <= 0 && !exploringEclipse()) { b.chatT = SET.chatter ? rand(18, 36) : rand(28, 60); if (!cityExchange(b)) { const f2 = FLOOR === 2, idle = f2 ? LINES.idle2 : LINES.idle; botSay(b, pick(clock.night ? (f2 ? LINES.dusk2 : LINES.dusk).concat(idle) : idle)); } }
     const reviving = revive && revive.bot === b;
+    if(b.post&&!b.party&&!reviving&&(!boss||dist(boss,b)>520)&&duel?.bot!==b){
+      if(dist(b,b.post.site.door)>5*T){
+        // A dismissed companion returns off camera, never across the map on foot.
+        if(dist(b,P)>18*T&&dist(b.post.site.door,P)>18*T)station(b,b.post,clock);
+        b.moving=false;continue;
+      }
+      workStep(b,clock,dt,dist(b,P)<30,clearPost);
+      continue;
+    }
     let goal = null, swing = null;
     if (reviving) goal = { x: P.x + 8, y: P.y + 2 };
     else if (duel && duel.bot === b) { if (duel.t > 0) goal = { x: P.x + (b.x > P.x ? 30 : -30), y: P.y }; else { goal = { x: P.x, y: P.y }; if (dist(b, P) < 17) swing = () => duelStrike(b); } }
@@ -6763,6 +6797,7 @@ function updateScore(){
 
 /* ---------- update (fixed step) ---------- */
 function update(dt) {
+  if(started)assignRoadPosts();
   time += dt;
   if(birchSignal){
     const beat=birchSignal,f=beat.forest;
@@ -7513,6 +7548,7 @@ const J_PAGES = {
           const news=done&&roadFavors.find(f=>f?.from===id)?.news;
           const reward=q.gift.map(([k,v])=>v+' '+ITEM_NAMES[k]).join(' · ');
           h+=`<article class="jentry"><small>${jesc(resident.role)} · ${charter.marches[region].name} · ${local.status}</small><h3>${jesc(cast.get(id).name)}</h3>
+            ${cast.get(id).post?'<p>'+jesc(posting(cast.get(id)))+'</p>':''}
             <p>${done?'✓ '+jesc(q.title):jesc(q.goal)+'<br>In return · '+q.xp+' XP · '+jesc(reward)}</p>
             ${id==='ilsa'?'<p>Practice · Coach Rin, the fleet-footed Aetheris student, against Nara.</p>':id==='bram'?'<p>Practice · Call the cuts for Rin against Osric, a bridge guard.</p>':''}
             ${news?'<p>'+jesc(news)+'</p>':''}${P.stats.roadVoices?.[id]?'':'<p>Ask about Elias</p>'}${meetButton(id)}</article>`;
@@ -7662,7 +7698,7 @@ $('#journal').addEventListener('click', e => { const t = e.target;
     return;
   }
   const npc = t.closest('[data-meet]');
-  if (npc) { const n = npcs.find(n=>n.id===npc.dataset.meet); if (n) fieldRoute(n,n.name,'meeting'); return; }
+  if (npc) { const n = npcs.find(n=>n.id===npc.dataset.meet); if (n) fieldRoute(n.post?.site.door||n,n.name+(n.post?' · '+roadStops[n.post.site.id][0]:''),'meeting'); return; }
   if (t.closest('[data-board]')) { fieldRoute(world.objects.find(o=>o.type==='qboard' && !o.gone),'Job board','board'); return; }
   if (t.closest('[data-recover]')) { fieldRoute(grave,'Recover materials','grave'); return; }
   const recipe = t.closest('[data-recipe]'); if (recipe) { openRecipe(recipe.dataset.recipe); return; }
@@ -8581,6 +8617,11 @@ function warpTo(id) {
 }
 function gpsPlaces() {
   const out = [], add = (name, sub, ic, col, x, y) => out.push({ name, sub, ic, col, x, y, m: mapMetres(Math.hypot(x - P.x / T, y - P.y / T)) }), H = { guild: ['Jobs, ranks and the board', '🏢', '#4f9dff'], inn: ['Rest and save', '🏨', '#b977ff'], smith: ['Forge and craft', '🔧', '#ff9a6b'], store: ['Food and supplies', '🏪', '#45cf9c'], school: ['Classes that stick', '🏫', '#7aa8ff'], library: ['Books, lore, study', '📚', '#a77bff'], hospital: ['Treatment, pharmacy', '🏥', '#ff6a8a'], police: ['Bounty desk', '🚓', '#3de8ff'] };
+  if(exploringEclipse()&&FLOOR===1){
+    for(const n of npcs)if(n.post)add(n.name,posting(n),'◆','#efb4cf',n.post.site.door.x/T,n.post.site.door.y/T);
+    for(const o of world.sites)add(roadStops[o.id][0],'Wayside supplies','◆',o.tint,o.door.x/T,o.door.y/T);
+    return out.sort((a,b)=>a.m-b.m);
+  }
   for (const h of (world.town && world.town.houses) || []) if (HOUSE_NAME[h.kind] && H[h.kind]) add(HOUSE_NAME[h.kind], H[h.kind][0], H[h.kind][1], H[h.kind][2], h.door.x / T, h.door.y / T);
   for (const n of npcs) if (n.id === 'kaji') add('Aozora Arms', 'Guns, ammo and the bat', '🎯', '#ff7aa4', n.x / T, n.y / T + 1); else if (n.id === 'nettle') add('Nettle’s Ramen', 'Hot bowls, cheap', '🍜', '#ff9a6b', n.x / T, n.y / T + 1); else if (n.id === 'mei') add('Paws & Claws', 'Pets: shiba, cat, sky whelp', '🐾', '#ff8ad8', n.x / T, n.y / T + 1);
   const f = world.objects.find(o => o.fountain); if (f) add('Sakura Park', 'The fountain and the trees', '🌸', '#ff7aa4', f.x / T, f.y / T + 2.4);
@@ -10818,6 +10859,7 @@ function showForest(){
         jlog('Aetheris · Full scholarship. Entrance exam '+f.score+'/100. Amelia left my half of the desk clear. First morning: find Ilsa at the register.');
       }
       f.done=true;
+      assignRoadPosts();
       document.body.classList.remove('forestPath');
       $('#bPhone').setAttribute('aria-label','Phone (P): map, messages, backpack, build, settings');
       const dest=blocked(f.home.x,f.home.y,4)?world.spawn:f.home;
@@ -10909,6 +10951,7 @@ function beginJourney() {
       if(journey.mode==='hardcore')P.stats.lostForest.runId=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
       forestPlace(...(P.stats.lostForest.dawn?ROAD.wake.map(v=>v*T):[openingStage.x*T,openingStage.z*T]));
     }
+    assignRoadPosts();
     if(onForestPath()){
       document.body.classList.add('forestPath');
       if(childActive())setTimeout(childResume,0);
