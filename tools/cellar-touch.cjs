@@ -83,7 +83,9 @@ async function breach(p,style){
       await restore();
       assert.equal(await p.innerText('#forestScene p'),text);
     }
-    await next.tap();await next.tap();
+    await next.tap();
+    assert.match(await p.innerText("#forestScene p"),/Stay outside/);
+    await next.tap();
     assert.ok(await p.evaluate(()=>__game.P.stats.lostForest.seen.measure));
     await spot(440.5,201.9);
   }
@@ -108,7 +110,12 @@ async function breach(p,style){
     assert.ok(await p.evaluate(()=>Object.values(localStorage).some(v=>v.includes('"firstBridge":"mine"'))));
     assert.equal(await p.locator('#useMore button').filter({hasText:'Flour map'}).count(),0);
   }
+  if(!process.env.LOGIC_ONLY){
+    await p.evaluate(()=>window.renderShot());
+    assert.equal(await p.evaluate(()=>[...__r3.chars].some(([a,c])=>a.name==='Elias'&&c.ch.root.visible)),false);
+  }
   await tap('Inside');
+  assert.ok(await p.evaluate(()=>__game.room.view().L.house.people.some(a=>a.name==='Elias')));
   assert.equal(await p.evaluate(()=>__game.room.view().L.house.people.length),6);
   if(!process.env.LOGIC_ONLY){
     for(let i=0;i<3;i++)await p.evaluate(()=>window.renderShot());

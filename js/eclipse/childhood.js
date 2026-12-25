@@ -671,7 +671,7 @@ function map(api,done){
       turn('All three cross. Elias sets two more grains beside the burnt ferry. “These two were too late for the bridge. How did they get home?”','“Did somebody carry them?”',()=>{
         board.classList.add('showSteps');
         const hint=firstBridge==='mine'?'“Think of the miners. What can you cut with a chisel?” He draws a little stair in the flour.':'“Think of the little one.” He walks two fingers along the shore. “How high can a child step?”';
-        turn(hint+' Rain washes the board clean.','Back to the storm',()=>{s.close();done(firstBridge)});
+        turn(hint+' Thunder brings you back to the doorstep. The red thread is still tight.','Back to the storm',()=>{s.close();done(firstBridge)});
       });
       return;
     }

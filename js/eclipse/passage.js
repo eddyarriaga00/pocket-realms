@@ -64,7 +64,10 @@ const winterChoice=stop('winterChoice',440.5,201.9,'Rest','Your first winter','C
 // inside the interaction radius for saves made before this change.
 const signal={...stops[2],x:440.4*16};
 // Keep the measuring cord and the supper detour, without revealing the child's origins.
-const rainPost={...stops[1],lines:stops[1].lines.slice(3),morning:true};
+const rainPost={...stops[1],morning:true,lines:[
+  ...stops[1].lines.slice(3,5),
+  ['knot','Now · The red post','The thread goes tight. “Stay outside!” Elias shouts from the cottage. A board cracks. You hear him hit the floor. “Elias?” Only rain answers.']
+]};
 export function passage(f){
   if(f?.edition!==1||f.done||f.away||(f.line!=null&&!f.interlude))return null;
   if(f.dawn&&f.step===0){

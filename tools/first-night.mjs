@@ -4,6 +4,18 @@ import assert from 'node:assert/strict';
 import {firstNight,objective} from '../js/eclipse/forest.js';
 import {storyCue} from '../js/eclipse/score.js';
 const f={edition:1,step:0,seen:{},household:{}};
+import {passage} from '../js/eclipse/passage.js';
+for(const firstBridge of [undefined,'mine']){
+  const night={edition:1,age:12,step:1,dawn:{road:1,firstBridge},seen:{}};
+  const post=passage(night);
+  assert.equal(post.lines.length,3);
+  assert.match(post.lines[2][2],/Stay outside/);
+  night.seen.measure=true;
+  assert.match(objective(night).hint,/red thread.*Inside.*Elias/);
+  assert.match(firstNight(night),/red thread.*Inside.*Elias/);
+  night.household={thread:2};
+  assert.match(objective(night).hint,/back inside/);
+}
 const h=f.household;
 const check=(match,inside=false)=>{
   const json=JSON.stringify(f);

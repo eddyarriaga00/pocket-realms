@@ -2898,7 +2898,7 @@ function useMore(first) {
     return extra;
   }
   if(first.listenBug)return [];
-  if(first.chapterRoom)return flourMemoryAvailable(first)?[{k:'Flour map',sub:'Remember',flourMemory:true}]:[visitAction()].filter(Boolean);
+  if(first.chapterRoom)return flourMemoryAvailable(first)?[{k:'Flour map',sub:'Age 7',flourMemory:true}]:[visitAction()].filter(Boolean);
   if(first.forest||first.winter){
     const extra=first.winter?winterActions().slice(1):[];
     if(first.forest&&first.k==='Rest'&&winterAvailable(P.stats.lostForest)&&P.stats.lostForest.winter?.index!==10)
@@ -8104,7 +8104,7 @@ function useLabel(a) {
   if(a.forest&&a.k==='Hush')return ['Hush','Hold still','hush'];
   if(a.visits)return [a.k,a.sub,'book'];
   if(a.listenBug)return ['Listen','Cricket','bell'];
-  if(a.flourMemory)return ['Flour map','Remember','book'];
+  if(a.flourMemory)return ['Flour map','Age 7','book'];
   if(a.supper)return ['Supper','With Elias','stew'];
   if(a.forest&&a.k==='Touch'&&P.stats.lostForest?.supperWalk==='going')return ['Touch','Skip meal','postMark'];
   if(a.chapterRoom||a.act?.wing)return [a.k,a.sub,'door'];
@@ -10978,7 +10978,7 @@ function showForest(){
   }
   if(stop){
     // Use a separate page cursor so a stop never triggers a chapter transition.
-    const page={step:-1,line:f.line,age:f.age,dawn:f.dawn,response:f.household?.response,signalled:f.household?.escape==='safe',practiced:f.household?.practiced,tableAge:f.child?.threadAge,slack:f.household?.slack};
+    const page={step:-1,line:f.line,age:f.age,dawn:f.dawn,conversations:f.conversations,response:f.household?.response,signalled:f.household?.escape==='safe',practiced:f.household?.practiced,tableAge:f.child?.threadAge,slack:f.household?.slack};
     forestScene(page,()=>{
       delete f.line;delete f.interlude;delete f.dialogueStop;
       if(stop.id==='winterChoice'){
