@@ -746,15 +746,28 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
   if(cottage){
     // Stage the birch yard behind the opening in the same room-local batches.
     box(7,-.15,-3.6,19,.22,7,0x343d30);
-    box(7,2.75,-7.1,20,6,.15,0x56647b);
+    // Rain-lit trees beyond the two sashes. Keep them in the existing
+    // batches so the view gains depth without another camera or texture.
+    glow(7,2.75,-7.1,20,6,.15,0x536487);
+    for(let i=0;i<23;i++){
+      const x=.66*i-.24,z=-6.8+(i%3)*.38;
+      box(x,2.85,z,.15+.1*(i%3),6,.1,0x495475,.058*Math.sin(i*5));
+      box(x+.19,1.2+i%4*.7,z,.07,1.42,.12,0x343c53,-.48);
+    }
+    for(let i=0;i<28;i++){
+      const x=6.8+(i*1.371)%5.4;
+      glow(x,.7+(i*1.71)%2.8,-2.7-(i%4)*.62,.012,.12+.05*(i%3),.012,0x78869b,.18);
+    }
     box(10,.01,-3.4,1.1,.12,6,0x625340);
     for(const [x,z,h] of [[3,-1.9,3.1],[4.7,-4,4],[2.2,-5.8,4.4],[8.7,-1.5,3],[11.2,-2.5,3.8],[8,-4,4],[11.8,-5,4.4],[9.3,-6,3.7]]){
       rod(x,h/2,z,.12,h,0xb9b6a6);
       for(let j=1;j<5;j++)box(x+.055,h*j/5,z+.1,.115,.045,.045,0x514b47);
       box(x+.36,h*.72,z,.09,.95,.09,0x82796e,-.64);
     }
-    box(10.4,.63,-4,.08,1.26,.08,oak);
-    glow(10.4,1.31,-4,.19,.26,.19,0xffbf64);
+    box(9.67,.85,-4,.1,1.7,.1,oak);
+    glow(9.67,1.9,-4,.26,.45,.26,0xffc270);
+    box(9.67,2.17,-4,.41,.09,.41,edge);
+    box(9.67,1.66,-4,.37,.08,.37,edge);
     escapeWindow(g,canvasTex);
     if(!L.alone)g.userData.crack=floorBreach(g,canvasTex);
   }
@@ -998,10 +1011,21 @@ function keeperWard(g,canvasTex){
     const t=gentle?0:h.time,bound=h.mem.thread===3;
     seal.visible=bound;seal.rotation.y=gentle?0:.07*Math.sin(t*1.6);
     seal.material.opacity=(bound?.24:.13)+.03*Math.sin(t*3.2);
+    const finish=h.lastSeal?T.MathUtils.smoothstep(t,2.78,3.95):0;
+    strands.visible=shards.visible=finish<1;
+    mat.color.setHex(h.lastSeal?0xffcf77:0xd6ddff);
+    seal.material.color.setHex(h.lastSeal?0xffcc71:0xffffff);
+    if(h.lastSeal){
+      seal.material.opacity=.18+.58*Math.sin(Math.min(1,t/2.6)*Math.PI);
+      seal.scale.setScalar(1-.28*T.MathUtils.smoothstep(t,1.9,3.7));
+    }
+    else seal.scale.setScalar(1);
     knots.visible=bound&&!!hero;
+    knots.count=h.lastSeal?3:6;
     if(knots.visible){
       bind(left,0);bind(hero,1);knots.instanceMatrix.needsUpdate=true;
     }
+    if(finish===1)return;
     strand(left,1,t);strand(right,-1,t);
     strands.instanceMatrix.needsUpdate=true;
     for(let i=0;i<shards.count;i++){
@@ -1040,10 +1064,11 @@ function escapeWindow(g,canvasTex){
     if(h?.alarm&&!ward)ward=keeperWard(g,canvasTex);
     ward?.(h,hero,keeper,right,gentle);
     pane.visible=true;
-    const target=h?.escape==='open'?-1.37:0;
-    pane.rotation.y+=(target-pane.rotation.y)*(gentle?1:1-Math.exp(-7*dt));
+    // Open away from the player so the latch never sweeps through their head.
+    const target=h?.escape==='open'||h?.lastSeal?1.56:0;
+    pane.rotation.y+=(target-pane.rotation.y)*(gentle||h?.lastSeal||h?.climb?1:1-Math.exp(-9*dt));
     latch.rotation.z=pane.rotation.y;
-    cord.visible=!!((h?.drill||h?.alarm&&h.mem.thread===3)&&hero&&keeper);
+    cord.visible=!h?.lastSeal&&!!((h?.drill||h?.alarm&&h.mem.thread===3)&&hero&&keeper);
     if(!cord.visible)return;
     if(h.drill){
       palmWorld(hero,start).sub(g.position);

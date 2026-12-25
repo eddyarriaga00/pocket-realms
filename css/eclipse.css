@@ -1450,3 +1450,15 @@ body.r3d.forestPath:not(.contrast) #btns :is(#bUse.hot,#useMore button).storyMem
 body.r3d.forestPath:not(.contrast) #btns :is(#bUse,#useMore) .storyMemory :is(i,b,small),
 body.r3d.forestPath:not(.contrast) #btns #bUse.storyMemory :is(.ci,b,small){color:#f2d7a4}
 body.r3d.forestPath #btns #bUse.cottageEntry .cv b{font-size:11.5px;letter-spacing:.035em}
+
+/* Keep the knock target and Elias's face clear during the crossing. */
+body.breachFarewell #hud .hudTools {visibility:hidden!important;pointer-events:none!important}
+body.r3d.breachFarewell #subs {
+  top:auto!important;bottom:calc(var(--sb,0px) + 8vh)!important;
+  left:50%!important;max-width:86vw!important
+}
+#forestScene.cine.atBirches :is(header,h2){display:none!important}
+#forestScene.cine.atBirches article {padding:4vh 5vw 0!important;background:linear-gradient(transparent,#050508dd)}
+#forestScene.cine.atBirches p {min-height:1.42em}
+#forestScene.cine.atBirches footer {background:linear-gradient(#050508dd,#050508)}
+#forestScene.cine.atBirches footer button {min-width:60px;min-height:44px;animation:none!important}

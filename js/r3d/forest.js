@@ -1125,7 +1125,7 @@ function escapeLine(path,terrain){
       v.y-=bend*(slack+.095-.09*pulse);
       o.position.lerpVectors(last,v,.5);
       last.subVectors(v,last);
-      const width=(measuring ? (tug?1.28:.82) : 1)*(1+pulse);
+      const width=(measuring ? (tug?1.28:.82) : released?.58:1)*(1+pulse);
       o.scale.set(width,last.length()+.002,width);
       o.quaternion.setFromUnitVectors(axis,last.normalize());
       o.updateMatrix();thread.setMatrixAt(i-1,o.matrix);
@@ -1540,11 +1540,13 @@ export async function forestSet(terrain,city=false,glowTex,frost={value:0},patch
   const border=verge(terrain,city,frost),valley=district(terrain,city);
   if(!city){
     const post=objects.find(o=>o.userData.peg);
-    let signal;
+    let signal,talons;
     path.userData.soleHeight=soleHeight;
-    path.userData.signalTick=(f,wrist,t,gentle,lampHand,signalBeat)=>{
+    path.userData.signalTick=(f,wrist,t,gentle,lampHand,signalBeat,claw)=>{
+      if(claw&&!talons)talons=birchClaw(path);
+      if(talons)talons(claw,wrist,gentle);
       path.userData.lampTick?.(lampHand,t,gentle);
-      const active=f?.step===2&&f.household?.escape==='outside'&&!f.done&&!f.away;
+      const active=!!claw||f?.step===2&&f.household?.escape==='outside'&&!f.done&&!f.away;
       const measuring=f?.edition===1&&f.step===1&&!f.done&&!f.away&&post?.visible;
       const end=measuring?post.userData.peg:wrist;
       if((active||measuring)&&!signal)signal=escapeLine(path,terrain);
@@ -1770,4 +1772,98 @@ function canopyLight(terrain){
   rays.userData.phase=f=>{rays.visible=f.edition===1&&f.step<=2&&!f.done;
     tint.value.setHex(f.step===1?0xaabfff:0xffd2a1)};
   return rays;
+}
+
+// The reaching shadow is built once on the first close-up. Sweep tapered
+// sections along each knuckle and hook. Only the two broken halves, edge
+// and splinters move, all in the coordinate system of the live hand.
+function birchClaw(path){
+  const rig=new T.Group();
+  rig.name='The hand beneath the birches';
+  rig.scale.setScalar(.79);path.add(rig);
+  const ink=new T.MeshStandardMaterial({vertexColors:true,roughness:.42,metalness:.27,side:T.DoubleSide});
+  const color=new T.Color(),nextColor=new T.Color(),up=new T.Vector3(0,1,0);
+  function sweep(parts){
+    const xyz=[],rgb=[],index=[];
+    for(const points of parts){
+      const curve=new T.CatmullRomCurve3(points.map(([x,y,z])=>new T.Vector3(x,y,z)));
+      const count=(points.length-1)*4;
+      for(let i=0;i<=count;i++){
+        const p=curve.getPoint(i/count),axis=curve.getTangent(i/count);
+        const a=new T.Vector3().crossVectors(axis,up).normalize(),b=new T.Vector3().crossVectors(axis,a);
+        const n=Math.min(points.length-2,Math.floor(i/4)),k=i/4-n;
+        const radius=T.MathUtils.lerp(points[n][3],points[n+1][3],k);
+        const base=xyz.length/3;
+        for(let j=0;j<8;j++){
+          const angle=Math.PI*j/4;
+          const v=p.clone().addScaledVector(a,Math.cos(angle)*radius).addScaledVector(b,Math.sin(angle)*radius);
+          xyz.push(v.x,v.y,v.z);
+          color.setHex(points[n][4]||0x231c37).lerp(nextColor.setHex(points[n+1][4]||0x231c37),k);
+          color.multiplyScalar(j===2||j===6?1.65:.85);
+          rgb.push(color.r,color.g,color.b);
+          if(i){const x=base+j,y=base+(j+1)%8;index.push(x-8,x,y,y,y-8,x-8)}
+        }
+      }
+    }
+    const geo=new T.BufferGeometry();
+    geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
+    geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
+    geo.setIndex(index);geo.computeVertexNormals();
+    const mesh=new T.Mesh(geo,ink);rig.add(mesh);
+    return mesh;
+  }
+  const joint=0xffeed4,horn=0x625579,tip=0xcac1e4;
+  const arm=sweep([
+    [[2.8,-.65,.74,.38],[1.45,-.31,.43,.21],[.91,-.02,.16,.17],[.49,.04,0,.086,horn],[.44,.04,0,.073,joint]],
+    [[.58,.03,0,.043],[.88,.16,.02,.092],[1.1,.23,.08,.036,horn],[1.39,.3,.21,0,tip]],
+    [[.63,.03,.08,.046],[.93,.01,-.033,.07],[1.31,.06,-.15,0,horn]],
+    [[.68,.052,.01,.038],[.77,.18,-.012,.043,horn],[.93,.29,-.04,0,tip]],
+    [[.83,.052,.01,.066],[1.02,.18,-.084,.062,horn],[1.21,.42,-.082,0,tip]],
+    [[.61,.02,.04,.06],[1.07,-.23,-.04,.047],[1.38,-.41,.12,.009,horn],[1.87,-.66,.25,0]]
+  ]);
+  const fingers=[[[.44,.04,0,.073,joint],[.39,.04,0,.086,horn],[.23,.03,0,.15],[.12,.04,.01,.08]]];
+  for(let j=-1;j<=1;j++){
+    const d=j*.094,h=.16+.056*j,x=-.152+.049*j;
+    fingers.push([[.22,.035,d,.048],[.11,h,d,.043],[x+.06,h+.01,d,.026,horn],
+      [x,.081,d,.014,tip],[x+.025,.007,d,0,tip]]);
+  }
+  fingers.push([[.25,-.018,-.04,.063],[.13,-.13,-.02,.05],[.01,-.14,0,.029,horn],[-.054,-.063,.01,0,tip]]);
+  const claw=sweep(fingers);
+  const white=new T.MeshBasicMaterial({color:0xfff8eb,toneMapped:false});
+  const edge=new T.Mesh(new T.OctahedronGeometry(1),white);
+  edge.rotation.z=.57;rig.add(edge);
+  const shadow=new T.Mesh(edge.geometry,new T.MeshBasicMaterial({color:0x090611}));
+  edge.add(shadow);shadow.scale.set(.72,.97,1);shadow.position.x=.39;
+  const shards=new T.InstancedMesh(edge.geometry,white,12);
+  const o=new T.Object3D();shards.frustumCulled=false;rig.add(shards);
+  return (beat,wrist,gentle)=>{
+    rig.visible=!!(beat&&wrist&&beat.t>1.36&&beat.t<4.68);
+    if(!rig.visible)return;
+    const t=beat.t,step=T.MathUtils.smoothstep;
+    const grab=step(t,1.36,2.15),split=step(t,3.14,4.68);
+    palmWorld(wrist,rig.position);
+    rig.position.x+=(1-grab)*(gentle?.35:1.35);
+    rig.position.y-=.39*(1-grab);
+    arm.position.set(1.45*split,-.44*split,.11*split);
+    claw.position.set(.18*split,-1.29*split,.05*split);
+    claw.rotation.z=.62*(1-grab)-1.62*split;
+    const close=step(t,1.97,2.47);
+    claw.scale.set(1-split,(1-split)*(1-.32*close),1-split);
+    edge.visible=t>=3&&t<3.59;
+    if(edge.visible){
+      const u=step(t,3,3.59);
+      edge.position.set(.37+.37*u,.16-.49*u,-.18);
+      edge.scale.set(.028*(1-u),(.36+.85*Math.sin(Math.PI*u))*(gentle?.56:1),.014);
+    }
+    shards.visible=!gentle&&t>=3.14&&t<4.07;
+    if(shards.visible){
+      const u=(t-3.14)/.93;
+      for(let i=0;i<shards.count;i++){
+        const a=i*2.4,s=(1-u)*.012;
+        o.position.set(.44+Math.sin(a)*u*.66,.04+Math.cos(a)*u*.73-.29*u*u,-.11-u*.18);
+        o.rotation.z=i+u*3;o.scale.set(s,s*3.2,s);o.updateMatrix();shards.setMatrixAt(i,o.matrix);
+      }
+      shards.instanceMatrix.needsUpdate=true;
+    }
+  };
 }

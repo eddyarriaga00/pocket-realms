@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 async function standalone(){
  const browser=process.env.WEBKIT?await webkit.launch({executablePath:process.env.WEBKIT}):await chromium.launch({executablePath:process.env.CHROMIUM,args:['--enable-unsafe-swiftshader']});
  try{
-  const p=await browser.newPage({viewport:{width:382,height:580},isMobile:true,hasTouch:true,serviceWorkers:'block'});
+  const p=await browser.newPage({viewport:process.env.WIDE?{width:640,height:435}:{width:382,height:580},isMobile:true,hasTouch:true,serviceWorkers:'block'});
   p.setDefaultTimeout(120000);
   const errors=[];
   p.on('pageerror',e=>{errors.push(e.message);console.error(e.stack)});
@@ -24,9 +24,9 @@ async function standalone(){
   await p.evaluate(supper=>{
     Object.assign(__game.P.stats.lostForest,{step:1,seen:{measure:!supper,waking:true,reach:true}});
     Object.assign(__game.P,{x:440.5*16,y:201.9*16});
-  },!!process.env.SUPPER);
+  },!!(process.env.SUPPER||process.env.ROUTE));
   await p.waitForTimeout(600);
-  await breach(p,process.env.SUPPER?'full':undefined);
+  await breach(p,process.env.SUPPER?'full':process.env.ROUTE);
   assert.deepEqual(errors,[]);
   console.log('Breach and escape passed');
  }finally{await browser.close()}
@@ -36,6 +36,12 @@ if(require.main===module)standalone().catch(e=>{console.error(e);process.exitCod
 
 module.exports=breach;
 async function breach(p,style){
+  const shots=!!process.env.SILL_SHOTS;
+  const capture=async label=>{
+    if(!shots)return;
+    await p.evaluate(()=>window.renderShot());
+    await p.screenshot({path:'/tmp/escape-'+(process.env.WIDE?'wide-':'')+label+'.png'});
+  };
   const route=style||'isolated';
   const [response,person,item]={
     fast:['help','Daniel','wedge'],mixed:['freeze','Lily','mitten'],
@@ -167,6 +173,7 @@ async function breach(p,style){
   if(style==='mixed')await restore();
   await guide('Sill');
   await spot(10,1.3);await tap('Unlatch');await tap('Climb out');
+  if(shots)await capture('keeper');
   const replied=!!process.env.KNOCK;
   if(replied){
     await p.tap('#sceneCue',{timeout:2000});
@@ -188,7 +195,20 @@ async function breach(p,style){
     assert.equal(await p.locator('#sceneCue').count(),0);
     console.log('Sill restored',replied);
   }
+  if(shots){
+    await p.waitForFunction(()=>__game.room.view()?.L.house.climb>.41,null,{timeout:8000});
+    await capture('sill');
+  }
   await p.waitForFunction(()=>__game.P.stats.lostForest.step===2,null,{timeout:10000});
+  if(shots)await capture('drop');
+  await p.waitForFunction(()=>!__game.G3.windowLanding);
+  const ground=await p.evaluate(()=>{
+    const {P,blk}=__game;
+    return [P.x/16,P.y/16,P.jz,!!blk(P.x/16,P.y/16),!!document.querySelector('#siteBanner')];
+  });
+  console.log('Landed',ground);
+  assert.deepEqual(ground,[442.15,202.94,0,false,false]);
+  await capture('ground');
   await spot(440.4,210.5);
   if(!process.env.LOGIC_ONLY)await p.evaluate(()=>{__r3.render=window.renderShot});
   await tap('Tug');
@@ -208,15 +228,38 @@ async function breach(p,style){
   await spot(440.4,210.5);
   await tap('Look back');
   assert.equal((await p.innerText('#forestScene p')).includes('Two knocks on the sill'),replied);
-  await p.tap('#forestScene footer button',{timeout:5000});
-  await p.locator('#precisionCut input').fill('57',{timeout:5000});
-  await p.tap('#precisionCut button');await p.tap('#precisionCut button');
-  await p.tap('#forestScene footer button');
+  assert.equal(await p.locator('#precisionCut').count(),0);
+  assert.equal(await p.locator('#forestScene footer button').textContent(),'Skip');
+  if(process.env.RELOAD_CLAW)await restore();
+  if(shots){
+    for(const [t,name] of [[.82,'wait'],[2.32,'claw'],[3.16,'slice'],[4.18,'free']]){
+      await p.waitForFunction(time=>document.querySelector('#forestScene').farewellBeat?.t>=time,t,{timeout:12000});
+      await capture(name);
+    }
+  }else if(style==='fast'||process.env.SKIP_CLAW)await p.tap('#forestScene footer button');
+  else await p.tap('#forestScene p');
+  await p.waitForFunction(()=>__game.room.view()?.L.house?.lastSeal,null,{timeout:16000});
+  assert.equal(await p.evaluate(()=>__game.room.view()?.L.house?.lastSeal),true);
+  if(process.env.RELOAD_SEAL){
+    await restore();
+    await p.waitForFunction(()=>__game.room.view()?.L.house?.lastSeal,null,{timeout:10000});
+    assert.equal(await p.locator('#precisionCut').count(),0);
+    console.log('Last seal restored');
+  }
+  if(shots){
+    await capture('seal');
+    await wait(2000);await capture('kneel');
+    if(process.env.AUTO_SEAL){await wait(2120);await capture('still')}
+  }
+  if(process.env.AUTO_SEAL)await p.waitForFunction(()=>!__game.room.inside,null,{timeout:15000});
+  else await p.tap('#forestScene footer button');
+  assert.equal(await p.evaluate(()=>__game.room.inside),false);
+  await capture('return');
   assert.ok((await p.innerText('#forestScene p')).includes(person));
   if(style==='mixed')await restore();
   await p.locator('#forestScene footer button').nth(style==='fast'?1:0).tap();
   const f=await p.evaluate(()=>__game.P.stats.lostForest);
-  assert.equal(f.dawn.lessons.limb,1);
+  assert.equal(f.dawn.lessons?.limb,undefined);
   assert.equal(f.dawn.trust[person],1);
   assert.equal(f.household.response,response);
   assert.equal(f.household.escapeItem,item);

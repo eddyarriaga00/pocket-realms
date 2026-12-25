@@ -159,6 +159,11 @@ const SFX = {
     bell(587.33,.07,.038,.73);
   },
   threadReply:()=>{noise({f:910,f2:250,dur:.14,vol:.045});tone({f:142,f2:196,a:.03,dur:.35,vol:.058})},
+  lastBreath:()=>{
+    noise({f:1040,f2:165,a:.24,dur:1.45,vol:.083});
+    noise({at:1.24,f:410,f2:80,dur:.34,vol:.12});
+    tone({at:1.24,f:91,f2:39,dur:.88,vol:.094});
+  },
   threadEcho:()=>{noise({f:780,f2:210,dur:.12,vol:.032});tone({f:138,f2:191,a:.04,dur:.42,vol:.042})},
   answerCord:()=>{
     SFX.cord();

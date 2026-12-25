@@ -1,12 +1,5 @@
 // The same hand movement, with a smaller margin each time. No reaction timer.
 const lessons = {
-  limb: {
-    name: 'The birches', title: 'Keep the thread', target: 57, tolerance: 9,
-    hint: 'Sever the reaching claw at the white joint. Spare the red thread.',
-    shallow: 'It still has your sleeve. Reach farther.', deep: 'You feel Elias tug. Pull the edge back.',
-    clean: 'The claw falls away. The thread is still warm.',
-    object: '<path stroke="#ee584c" fill="none" stroke-width="4" d="M-40 35Q122 5 166 122L228 144"/><g stroke="#cddbea" fill="#080919" stroke-width="2"><path d="M-44 49L67 68L89 53L126 81L119 114L-46 141"/><path class="release" d="M123 80L151 59L177 63L213 39L184 80L155 87L203 85L224 73L205 107L154 111L184 137L166 131L118 115Z"/></g><path stroke="white" stroke-width="4" d="M127 73L116 120"/>'
-  },
   pear: {
     name: 'Before you leave', title: 'One curl of skin', target: 36, tolerance: 7,
     hint: 'Guide the white edge through the peel. Leave the flesh whole.',

@@ -887,7 +887,10 @@ const pad = $('#pad'), knob = $('#knob'), stick = { id: null, ox: 0, oy: 0, tilt
 const touchUI = matchMedia('(pointer: coarse)').matches;
 let keeperOpen=false;
 // Only completed pulls belong to the save. Reopening during the reply resumes at the lamp.
-let birchSignal=null,sillCue=null;
+let birchSignal=null,sillCue=null,windowLanding=null;
+// Ground coordinates below the right-hand window, clear of its flower box.
+// Only this point, never interpolated room coordinates, can reach a save.
+const windowGround={x:442.15,z:202.94};
 let roadRing=null;
 const overlayOpen = () => !!roadRing || keeperOpen || !!document.getElementById('ecPause') || P.stats.lostForest?.line!=null || CUTS?.id==='opening' || $('#bag').classList.contains('open') || $('#map').classList.contains('open') || $('#journal').classList.contains('open') || $('#phone').classList.contains('open') || !!document.querySelector('#findBox[open], #eats.open, #metro.open, #metroRide.on, #kon.open, #atm.open, #subSheet.open, #homeSheet.open, #roomSheet.open, #gymSheet.open, #bondSheet.open, #cvSheet.open, #shiftSheet.open');
 // Reserve only the lower movement corner. The renderer shares this boundary.
@@ -1583,7 +1586,7 @@ function siteBanner(title, sub, cls) {
 function siteTick(dt) {
   siteT -= dt; if (siteT > 0) return; siteT = 0.5;
   const f = P.stats.lostForest; if (!f || f.line != null || overlayOpen() || document.getElementById('chapCard') || document.getElementById('forestScene') || document.getElementById('childGame') || document.getElementById('siteBanner') || document.querySelector('#subs .line')) return;
-  if (G3.storm) return; /* nobody reads a signpost while they are being followed */
+  if (G3.storm||windowLanding||f.step===2&&f.household?.escape) return; /* nobody reads a signpost while they are being followed */
   const b = childActive() ? childBeat() : null; if (b && (b.asElias || b.kind === 'card' || b.hunter)) return;
   const seen = f.sites ??= {};
   for (let i = 0; i < SITES.length; i++) { const S = SITES[i]; if (seen[i] || Math.hypot(P.x / T - S[1], P.y / T - S[2]) > S[3]) continue; seen[i] = 1; siteBanner(S[0], S[4]); sfx('bell'); break; }
@@ -3279,7 +3282,7 @@ function use(a0) {
     }
     rivals.enter(P,a.bout);replyUntil=0;if(rivals.fighting)setStance('');fieldLinks.reset();P.buf=0;P.artBufT=0;renderUsePrompt();return;
   }
-  if(birchSignal)return;
+  if(birchSignal||windowLanding)return;
   if(a.bank){
     if(carvingAction()?.bank!==a.bank)return;
     const result=workBank(P.stats.lostForest,P.x/T,P.y/T,clock.day,a.bank);
@@ -3387,6 +3390,8 @@ function use(a0) {
       const house=ROOM.view().L.house;
       if(house.climb)return;
       house.climb=.001;
+      setStance('');
+      document.getElementById('siteBanner')?.remove();
       // A completed signal survives an interruption on the sill. The player
       // still climbs out manually and the outside checkpoint waits for landing.
       const resolved=typeof f.dawn?.sillReply==='boolean';
@@ -6927,6 +6932,19 @@ function updateScore(){
 function update(dt) {
   if(started)assignRoadPosts();
   time += dt;
+  if(windowLanding){
+    const land=windowLanding;
+    land.t+=dt;
+    if(land.t>=.47&&!land.hit){
+      land.hit=true;sfx('step');buzz(12);
+      burst(P.x,P.y,'#b4c7d7',9,24,.27);
+    }
+    if(land.t>=1.24||land.forest!==P.stats.lostForest||P.dead){
+      windowLanding=null;document.body.classList.remove('breachFarewell');
+      releaseControls();qtCache=forestGoal();useMoreT=0;renderQuest();renderUsePrompt();
+    }
+    return;
+  }
   if(birchSignal){
     const beat=birchSignal,f=beat.forest;
     if(P.stats.lostForest===f&&f.step===2&&f.household.escape==='outside'&&!P.dead){
@@ -6957,16 +6975,18 @@ function update(dt) {
         return;
       }
       h.climb+=dt/1.42;
-      if(!CH.in&&h.climb>.68&&!h.lastCount){h.lastCount=true;chat('Elias','Six.')}
-      if(h.climb>=1){
+      if(!CH.in&&h.climb>.68&&!h.lastCount){h.lastCount=true;chat('Elias','To the lamp. Two pulls when you’re safe.')}
+      if(h.climb>=(CH.in?1:.86)){
         if(CH.in&&childBeat()?.drill){
-          childIndoors(false);forestPlace(440.5*T,202.1*T);CH.count=0;CH.t=0;
+          childIndoors(false);forestPlace(windowGround.x*T,windowGround.z*T);CH.count=0;CH.t=0;
           chat('Elias','Go.');releaseControls();renderUsePrompt();return;
         }
         const f=P.stats.lostForest;
-        document.body.classList.remove('breachFarewell');
-        ROOM.leave();f.step=2;f.household.escape='outside';
-        releaseControls();forestPlace(440.5*T,202.1*T);
+        ROOM.leave(true);f.step=2;f.household.escape='outside';
+        releaseControls();forestPlace(windowGround.x*T,windowGround.z*T);
+        P.angle=1.85;P.face=faceAngle(P.angle);P.moving=false;
+        if(!G3.gentle)windowLanding={forest:f,t:0};
+        else document.body.classList.remove('breachFarewell');
         qtCache=forestGoal();useMoreT=0;renderUsePrompt();renderQuest();save(true);
       }
       return;
@@ -11198,7 +11218,18 @@ function showForest(){
   if(stop){
     // Use a separate page cursor so a stop never triggers a chapter transition.
     const page={step:-1,line:f.line,age:f.age,dawn:f.dawn,conversations:f.conversations,response:f.household?.response,signalled:f.household?.escape==='safe',practiced:f.household?.practiced,tableAge:f.child?.threadAge,slack:f.household?.slack};
-    const scene=bedsideScene(stop);
+    const scene=stop.id==='farewell'&&page.response?{...stop,onPage(index){
+      if(index===0){
+        P.angle=-Math.PI/2;P.face=faceAngle(P.angle);
+        P.vx=P.vy=0;P.moving=false;
+      }else if(index===1&&!ROOM.inside){
+        ROOM.enter({kind:'keeperHome',lastSeal:true,cutaway:true,o:{type:'chapter',door:{x:P.x,y:P.y}}});
+        if(ROOM.inside)sfx('threadReply');
+      }else if(index!==1&&ROOM.view()?.L.house?.lastSeal){
+        ROOM.leave(true);
+        P.angle=-Math.PI/2;P.face=faceAngle(P.angle);
+      }
+    }}:bedsideScene(stop);
     forestScene(page,()=>{
       if(stop.id==='winterChoice'&&page.result==='grow'){
         f.packing='study';f.line=0;save(true);packingScene(f);return;
@@ -11211,7 +11242,7 @@ function showForest(){
       }
       settle(f,stop.id,page.result);
       (f.seen??={})[stop.id]=page.result||true;
-      if(scene!==stop)ROOM.leave();
+      if(scene!==stop&&ROOM.inside)ROOM.leave();
       if(stop.id==='dispatch'){finishPage();return}
       if(stop.id==='soundPost'||stop.id==='echo')sfx('answerCord');
       if(stop.id==='mareWater'||stop.id==='railHome')delete f.dawn.mareAt;
@@ -11524,7 +11555,7 @@ const G3 = {
     }
     const sc=this.directedView;
     const page=document.getElementById('forestScene');
-    if(!sc||!page?.dataset.shot||STUDIO||globalThis.__camOverride)return sc;
+    if(sc?.id==='cine-birches'||sc?.id==='last-seal'||sc?.id==='birch-return'||!sc||!page?.dataset.shot||STUDIO||globalThis.__camOverride)return sc;
     const seconds=sc.elapsed??(performance.now()-page.pageStart)/1000;
     const shot=movingShot(sc,seconds,SET.calm||SET.reduceMotion,ROOM.inside);
     const part=page.scenePart,index=page.pageIndex;
@@ -11545,6 +11576,11 @@ const G3 = {
     const h=HUNT?.state;
     return h?.ph==='bridge'?h.t-h.knockAt:null;
   },
+  get clawBeat(){
+    const beat=paused&&document.getElementById('forestScene')?.farewellBeat;
+    return beat&&!beat.seal?beat:null;
+  },
+  get windowLanding(){return windowLanding},
   get birchSignal(){return birchSignal},
   get directedView(){
     if(!started)return null;
@@ -11552,6 +11588,31 @@ const G3 = {
     if(STUDIO)return STUDIO.cam||null;
     const page=document.getElementById('forestScene');
     const memory=P.stats.lostForest?.household;
+    if(windowLanding){
+      const u=Math.min(1,windowLanding.t/.62),settle=u*u*(3-2*u);
+      return {id:'window-drop',at:{x:windowGround.x,y:windowGround.z-.32+.32*settle},gnd:true,
+        yaw:-.42+.19*settle,dist:2.95+.56*settle,pitch:.14+.12*settle,y:1.66-.98*settle,snap:true};
+    }
+    if(page?.farewellBeat&&!page.farewellBeat.seal){
+      const t=page.farewellBeat.t;
+      const tight=!this.gentle&&t>1.38&&t<3.84;
+      const u=this.gentle?0:clamp((t-1.38)/2,0,1);
+      return {id:'cine-birches',at:{x:P.x/T+(tight?.38:.18),y:P.y/T-.19},
+        gnd:true,snap:true,yaw:tight?2.92-.29*u:2.48,dist:tight?1.76-.17*u:2.37,
+        pitch:tight?.28:.11,y:tight?.9:1.02};
+    }
+    if(page?.scenePart==='farewell'&&page.pageIndex===1&&ROOM.view()?.L.house?.lastSeal){
+      const r=ROOM.view(),h=r.L.house;
+      const t=page.farewellBeat?.t||0;
+      h.time=t;h.sink=this.gentle?1:clamp((t-.22)/1.55,0,1);
+      const u=this.gentle?1:Math.min(1,t/4.2);
+      return {id:'last-seal',at:{x:r.x+6.94,y:r.y+4.32},yaw:.47-.31*u,
+        dist:3.25-1.21*u,pitch:.29-.14*u,y:1.21-.36*h.sink,snap:true};
+    }
+    if(page?.scenePart==='farewell'&&page.pageIndex===2&&!ROOM.inside){
+      // Cut back to the same wrist at the lamp, never fly from the room map.
+      return {id:'birch-return',at:{x:P.x/T,y:P.y/T},yaw:-2.54,dist:2.08,pitch:.16,y:.98,gnd:true,snap:true};
+    }
     const waitingAtLamp=memory?.escape==='outside'&&memory.tug&&!memory.slack&&!P.moving&&forestActionReady();
     if((birchSignal||waitingAtLamp)&&!this.gentle){
       return {id:'birch-wrist',at:{x:P.x/T,y:P.y/T},yaw:-1.98,dist:1.85,pitch:.11,y:.89,snap:true};
@@ -11565,10 +11626,11 @@ const G3 = {
           if(keeper)return {id:'elias-last-look',at:{x:room.x+keeper.x,y:room.y+keeper.z},
             yaw:keeper.yaw,dist:2.15,pitch:.05,y:1.35,snap:true};
         }
-        const outside=climb>.66;
-        return {id:outside?'sill-reverse':'sill-shoulder',
-          at:{x:room.x+10,y:room.y+(outside?.7:.38)},yaw:outside?Math.PI:.49,
-          dist:outside?2.65:2.4,pitch:.04,y:1.45,snap:true};
+        // Stay on the bed side of the open sash. A reverse angle would
+        // push the lens through the north wall and trigger roomCam's fallback.
+        const u=climb*climb*(3-2*climb);
+        return {id:'sill-shoulder',at:{x:room.x+10,y:room.y+.8-.66*u},
+          yaw:.42-.26*u,dist:2.88-.38*u,pitch:.16-.13*u,y:1.33+.86*u,snap:true};
       }
     }
     if(page?.roomShot&&ROOM.chapter)return page.roomShot;

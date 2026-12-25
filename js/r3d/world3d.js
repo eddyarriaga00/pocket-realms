@@ -1600,7 +1600,11 @@ export async function createR3D(G) {
     if(L.house)F.g.userData.bowlTick?.(dt,L.house.mem,G.gentle);
     const crack=F.g.userData.crack;
     if(crack){
-      crack.visible=!!L.house?.alarm;
+      const close=L.house?.lastSeal?T.MathUtils.smoothstep(L.house.time,2.5,3.8):0;
+      crack.visible=!!L.house?.alarm&&close<1;
+      // Contract the fissure about the seal, not the room origin.
+      crack.scale.set(1-close,1,1-close);
+      crack.position.set(6.94*close,0,4.32*close);
       if(crack.visible)crack.userData.tick?.(t,G.gentle);
     }
     if(F.g.userData.fire)F.g.userData.fire.value=G.gentle?0:t*4.2;
@@ -1614,7 +1618,7 @@ export async function createR3D(G) {
       lightAt(v.x+9.77,y0+1.84,v.y+1.46,'#8ebaff',1.92,5.7);
       if(L.house?.alarm){
         const stable=L.house.mem.thread===3;
-        lightAt(v.x+6.94,y0+.54,v.y+4.32,stable?'#ffd48f':'#b4a4ff',stable?3.6:4.1*pulse,5);
+        lightAt(v.x+6.94,y0+.54,v.y+4.32,stable?'#ffd48f':'#b4a4ff',L.house.lastSeal?3.6+2.1*Math.sin(Math.min(1,L.house.time/2.6)*Math.PI):stable?3.6:4.1*pulse,5);
       }else lightAt(v.x+6.8,y0+2.3,v.y+6.57,'#ffc898',3.8,8.5);
       lightAt(v.x+4,y0+1.93,v.y+1.33,'#8ebaff',1.76,5.6);
       lightAt(v.x+4.27,y0+1.43,v.y+5.32,'#ffb35e',2.1*pulse,4.2);
@@ -2861,7 +2865,7 @@ export async function createR3D(G) {
     if(hero&&e.pk?.rock)c.ch.airClock=e.pk.u*14*Math.PI/3.4-dt;
     // Pose the hands with the current weapon even on the first frame of a cut.
     if(st.weapon)c.ch.setWep?.(st.weapon,st.weaponStep);
-    animate(c.ch, G.hitStop > 0 ? dt * .12 : dt, { look:gazeAt, back:c.back, twist:c.twist, aerial:st.aerial, stance:st.stance, swim:!!st.swim, down:st.down?c.fall:0, keepsake:hero&&e.stats.lostForest?.seen?.farewell==='wrist', chore:st.crawl?null:st.chore||(st.rainshade?rainPose:null), /* on hands and knees the hands are on the ground, not on the jar */ seated:st.seated, splint:st.splint, skating:st.skating, gentle:G.gentle, listening:st.listening, bow:st.bow, air:st.air, dash:st.dash, grip:st.grip, jumpPhase:st.jumpPhase, speed: st.jog ? st.jog : st.still ? 0 : c.sp / PS * 0.8 / Math.max(.6, height), crouch: st.crouch, crawl: st.crawl, pick: st.pick, pickAt: st.pickAt, talk: st.talk, dance: st.dance, cast: st.cast, aim: c.ch.aimNow, recoil: c.ch.recoil });
+    animate(c.ch, G.hitStop > 0 ? dt * .12 : dt, { look:gazeAt, back:c.back, twist:c.twist, aerial:st.aerial, stance:st.stance, swim:!!st.swim, down:st.down?c.fall:0, keepsake:hero&&e.stats.lostForest?.seen?.farewell==='wrist', chore:st.crawl?null:st.chore||(st.rainshade?rainPose:null), /* on hands and knees the hands are on the ground, not on the jar */ kneel:st.kneel, seated:st.seated, splint:st.splint, skating:st.skating, gentle:G.gentle, listening:st.listening, bow:st.bow, air:st.air, dash:st.dash, grip:st.grip, jumpPhase:st.jumpPhase, speed: st.jog ? st.jog : st.still ? 0 : c.sp / PS * 0.8 / Math.max(.6, height), crouch: st.crouch, crawl: st.crawl, pick: st.pick, pickAt: st.pickAt, talk: st.talk, dance: st.dance, cast: st.cast, aim: c.ch.aimNow, recoil: c.ch.recoil });
     /* Footing. On a slope each foot finds its own ground: the hips settle to the lower foot and the knee of the
        higher one bends, so nobody floats over a dip or sinks a boot into a bank. Near people only. */
     { const F=c.foot||(c.foot={L:0,R:0,off:0}); if(hero)globalThis.__foot=F; const ok=(hero||dP<9*TS)&&!G.indoor&&!st.air&&!st.swim&&!st.down&&!st.ride&&!st.seated&&!st.skating&&!st.aerial&&!st.lift&&!st.alt&&!st.roll&&!st.pitch&&!st.crouch&&!st.crawl;
@@ -3500,11 +3504,12 @@ export async function createR3D(G) {
       const v=G.room,h=v?.L?.house;
       if(h)for(const a of h.people){
         const actor=houseCast[a.name],x=(v.x+a.x)*TS,y=(v.y+a.z)*TS;
-        const greet=keeperPet&&a.name==='Elias';
+        const kneel=h.lastSeal?h.sink||0:0;
+        const greet=!h.lastSeal&&keeperPet&&a.name==='Elias';
         const yaw=greet?Math.atan2(keeperPet.pose.x*TS-x,keeperPet.pose.z*TS-y):a.facing&&!a.seated?Math.atan2(P.x-x,P.y-y):a.yaw;
-        person(actor,actor.look,x,y,yaw,dt,{always:true,house:true,height:actor.height,snap:5,seated:a.seated,splint:a.seated&&actor===daniel,alt:a.seated?(actor===leo ? .21 : -.342):0,
+        person(actor,actor.look,x,y,yaw,dt,{always:true,house:true,height:actor.height,snap:5,kneel,pitch:kneel*(.24+(G.gentle?0:.26*T.MathUtils.smoothstep(h.time,3.21,4.23))),seated:a.seated,splint:a.seated&&actor===daniel,alt:kneel?-.38*kneel:a.seated?(actor===leo ? .21 : -.342):0,
           talk:a.talking&&!G.gentle,listening:a.facing&&!a.talking,
-          chore:a.name==='Elias'&&h.farewellTime>0?{work:'lastReach',beat:1-h.farewellTime/1.9}:
+          chore:h.lastSeal?{work:'sealKneel',beat:h.time}:a.name==='Elias'&&h.farewellTime>0?{work:'lastReach',beat:1-h.farewellTime/1.9}:
             h.drill?{work:'answerLine',beat:h.drill===3?h.time-h.pullAt-h.replyAt:-1}:
             greet?{work:'petWelcome',beat:t}:a.work&&(h.alarm||(!a.talking&&!a.facing))?a:null});
       }
@@ -3642,13 +3647,17 @@ export async function createR3D(G) {
     const carryPeel=home?.mem.peel===2&&!home.alarm&&!home.drill&&home.people[0]?.name==='Elias';
     const vault=home?.farewellTime>0?0:home?.climb||0;
     const knock=home?.farewellTime>0?(home.knockAt??3)-home.farewellTime:G.bridgeKnock;
+    const landing=G.windowLanding,claw=G.clawBeat;
+    const drop=landing?Math.min(1,landing.t/.47):1;
     const over=vault*vault*(3-2*vault);
+    const rise=Math.min(1,vault/.56);
+    const windowLift=.88*rise*rise*(3-2*rise)+.075*Math.sin(vault*Math.PI);
     const bikeOn = !!(P.car && (P.car.bike || P.car.boat || P.car.cart)), F = foc();
     /* mounting and dismounting: u runs 0 (standing at her near side) to 1 (in the saddle) */
     const Mo=P.mount, mk=Mo?Math.min(1,Mo.t/Mo.d):1, mu=Mo?(Mo.up?mk:1-mk):(P.riding?1:0), sideK=Mo?1-(mu*mu*(3-2*mu)):0;
     const sideX=Mo?Math.cos(rideYaw)*.62*TS*sideK:0, sideY=Mo?-Math.sin(rideYaw)*.62*TS*sideK:0;
-    const heroX=(vault?F.x+((room.x+10)*TS-F.x)*over:F.x)+sideX;
-    const heroY=(vault?F.y+((room.y-.72)*TS-F.y)*over:F.y)+sideY;
+    const heroX=(vault?F.x+((room.x+10)*TS-F.x)*Math.min(1,over*2):F.x)+sideX;
+    const heroY=(vault?F.y+((room.y-.43)*TS-F.y)*over:F.y)+sideY-(1-drop)*1.24*TS;
     const cl01=x=>Math.max(0,Math.min(1,x)), mUp=cl01((mu-.22)/.6), mLift=P.riding?.82*mUp*mUp*(3-2*mUp)+(Mo?.26*Math.sin(Math.PI*cl01((mu-.12)/.72)):0)+(mu>.95&&mount?mount.spine.position.y*.52:0):0, over12=G.hunt?.lift||0;
     const equipped=G.gear||{};
     const opening=P.stats.lostForest;
@@ -3673,10 +3682,10 @@ export async function createR3D(G) {
       stance:wep==='fist'&&!busy&&!P.stance&&!P.dashT&&(G.roadRing?.joined&&!G.roadRing.done||G.fieldGuard)?'guard':null,
       weapon:stow?'fist':wep,weaponStep:atBell?0:opening?.step,
       listening:listening||!!speaker, skating:rideBoard, rainshade:equipped.umbrella, dash:P.dashT>0&&!P.car&&!P.riding&&!rideBoard, grip:!!(P.car&&(P.car.bike||P.car.cart||P.car.boat&&!P.car.skiff)), seated:cartOn||!!P.sit,
-      chore:knock!=null?{work:'knock',beat:knock}:touch?{work:'petReach',beat:2.4-touch.response}:G.birchSignal?{work:'birchPull',beat:G.birchSignal.t}:frameChild?.asElias&&!frameChild.noBaby?{work:'cradle',beat:t,rock:frameChild.rock}:frameChild?.jar?{work:'jar',beat:t,wave:frameChild.waveHome>1.8}:firstToll?tollPose:practice?{work:'pullLine',beat:practice.pullAt==null?-1:practice.time-practice.pullAt}:carryPeel?{work:'carryPeel',beat:t}:null,
-      air: !!vault || P.jT>0 && !P.dead && !P.car && !P.riding && !P.pk && !rideBoard && !G.onBus,
-      jumpPhase: vault?.08+.59*vault:P.jT>0 && P.jD>0 ? clamp(1-P.jT/P.jD) : 0,
-      down: P.dead, lift: P.riding ? mLift : cartOn ? .86 : bikeOn ? (drv && drv.bikeY || 0.3) : P.sit ? 0 : (P.jz || 0) + over12 + (rideBoard ? .128+.075*rideBoard.manual : 0), crouch: !!touch || frameChild?.atStones || (!!Mo&&mu<=.14) || !!jarCrouch || bikeOn && !cartOn || !!(rideBoard && rideBoard.air) || !!(P.workout && P.workout.down) || (!catchingJar&&P.stance === 'crouch'), crawl: !catchingJar&&P.stance === 'crawl', pick: P.pickAt && !P.dead ? Math.min(1, (performance.now() - P.pickAt) / 800) : 0, pickAt: P.pickAt ? pickPt.set(P.pickX / TS, 0, P.pickY / TS) : null, jog: P.workout && P.workout.k === 'run' ? 1.5 + (P.workout.pace || 0) * 3.5 : 0, roll: bikeOn && drv ? drv.roll||0 : rideBoard ? -.24*rideBoard.manual : 0, pitch: vault ? -.33*Math.sin(vault*Math.PI) : bikeOn ? (cartOn ? 0 : 0.18) : rideBoard ? bank*.55 + rideBoard.settle*.08 : 0, alt: vault ? .83*over+.19*Math.sin(vault*Math.PI) : P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.5 : 1.36) * PS : cartOn ? -.246 : P.sit ? (P.sit.step ? (frameChild?.stepLesson ? 0 : STEP_SIT) : -.2) : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: !!P.sit || !!P.car || !!G.onBus || P.riding || P.dead || !!rideBoard || !!(P.pk && P.pk.mode === 'fly'), snap: bikeOn ? 40 : rideBoard ? (rideBoard.trick && rideBoard.trick.k === 'spin' ? 1000 : 10) : 16, hide: (!!G.inspect && !firstToll) || !!G.watchman || blink || (!!P.car && !bikeOn) || !!G.onBus, dance: G.photoPose === 'dance' || !!G.dancing, talk: G.photoPose === 'talk' || !!P.cutTalk, cast: (!!G.casting && !P.riding) || !!G.burstCine || G.photoPose === 'cast' || !!(P.pk && P.pk.mode === 'zip') });
+      chore:claw?{work:'breakGrip',beat:claw.t}:vault?{work:'sillBrace',beat:vault}:knock!=null?{work:'knock',beat:knock}:touch?{work:'petReach',beat:2.4-touch.response}:G.birchSignal?{work:'birchPull',beat:G.birchSignal.t}:frameChild?.asElias&&!frameChild.noBaby?{work:'cradle',beat:t,rock:frameChild.rock}:frameChild?.jar?{work:'jar',beat:t,wave:frameChild.waveHome>1.8}:firstToll?tollPose:practice?{work:'pullLine',beat:practice.pullAt==null?-1:practice.time-practice.pullAt}:carryPeel?{work:'carryPeel',beat:t}:null,
+      air: !!vault || drop<1 || P.jT>0 && !P.dead && !P.car && !P.riding && !P.pk && !rideBoard && !G.onBus,
+      jumpPhase: drop<1?.59+.41*drop:vault?.08+.59*vault:P.jT>0 && P.jD>0 ? clamp(1-P.jT/P.jD) : 0,
+      down: P.dead, lift: P.riding ? mLift : cartOn ? .86 : bikeOn ? (drv && drv.bikeY || 0.3) : P.sit ? 0 : (P.jz || 0) + over12 + (rideBoard ? .128+.075*rideBoard.manual : 0), crouch: !!touch || frameChild?.atStones || (!!Mo&&mu<=.14) || !!jarCrouch || bikeOn && !cartOn || !!(rideBoard && rideBoard.air) || !!(P.workout && P.workout.down) || (!catchingJar&&P.stance === 'crouch'), crawl: !catchingJar&&P.stance === 'crawl', pick: P.pickAt && !P.dead ? Math.min(1, (performance.now() - P.pickAt) / 800) : 0, pickAt: P.pickAt ? pickPt.set(P.pickX / TS, 0, P.pickY / TS) : null, jog: P.workout && P.workout.k === 'run' ? 1.5 + (P.workout.pace || 0) * 3.5 : 0, roll: bikeOn && drv ? drv.roll||0 : rideBoard ? -.24*rideBoard.manual : 0, pitch: vault ? -.33*Math.sin(vault*Math.PI) : bikeOn ? (cartOn ? 0 : 0.18) : rideBoard ? bank*.55 + rideBoard.settle*.08 : 0, alt: vault ? windowLift : drop<1 ? 1.26*(1-drop*drop) : P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.5 : 1.36) * PS : cartOn ? -.246 : P.sit ? (P.sit.step ? (frameChild?.stepLesson ? 0 : STEP_SIT) : -.2) : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: !!P.sit || !!P.car || !!G.onBus || P.riding || P.dead || !!rideBoard || !!(P.pk && P.pk.mode === 'fly'), snap: bikeOn ? 40 : rideBoard ? (rideBoard.trick && rideBoard.trick.k === 'spin' ? 1000 : 10) : 16, hide: (!!G.inspect && !firstToll) || !!G.watchman || blink || (!!P.car && !bikeOn) || !!G.onBus, dance: G.photoPose === 'dance' || !!G.dancing, talk: G.photoPose === 'talk' || !!P.cutTalk, cast: (!!G.casting && !P.riding) || !!G.burstCine || G.photoPose === 'cast' || !!(P.pk && P.pk.mode === 'zip') });
     // Reuse the actor's material so changing a coat costs no extra draw calls.
     const fabric=me?.ch.mesh.material.userData;
     if(fabric?.fieldDye){
@@ -3854,7 +3863,7 @@ export async function createR3D(G) {
       roomFx.g.userData.escapeTick(dt,room.L.house,me?.ch.bones['DEF-handR'],
         chars.get(elias)?.ch.bones['DEF-handL'],chars.get(elias)?.ch.bones['DEF-handR'],G.gentle);
     }
-    if(clearing.visible)clearing.userData.signalTick?.(P.stats.lostForest,me?.ch.bones['DEF-handR'],t,G.gentle,lampHand,G.birchSignal);
+    if(clearing.visible)clearing.userData.signalTick?.(P.stats.lostForest,me?.ch.bones['DEF-handR'],t,G.gentle,lampHand,G.birchSignal,claw);
     gearDraw(me,equipped);sport.tick(dt); drawGroundItems(t); boardDraw(rideBoard, t);
     if(G.fishing){
       const f=G.fishing;
@@ -5546,15 +5555,19 @@ export async function createR3D(G) {
       cTop.lerp(colOf('#101941'), dusk*.83);
       cHor.lerp(colOf('#4b447a'), dusk*.79);
     }
+    // The storm survives the window cut. Dawn arrives on the return
+    // from the seal. Keep this visual only, independent of survival rules.
+    const stormLight=G.storm||(!ind&&FL===1&&chapter?.step===2&&!chapter.away&&!chapter.done&&
+      (chapter.household?.escape==='outside'||storyCamera?.id==='cine-birches'));
     // Low sun on the ridges, cooler open sky in the shadows.
-    if(FL===1&&!ind&&!G.storm&&!crossingNight&&!G.boss){
+    if(FL===1&&!ind&&!stormLight&&!crossingNight&&!G.boss){
       const gold=1-Math.abs(2*daylight-1);
       sun.color.lerp(colOf('#ffbc7c'),.18*daylight+.35*gold);
       hemi.color.lerp(colOf('#bad6ff'),.15);
       hemi.groundColor.lerp(colOf('#987060'),.14);
       sun.intensity*=1.09;
     }
-    const clearWood=FL===1&&chapter?.campaign&&!ind&&!G.storm&&!crossingNight&&!G.boss&&
+    const clearWood=FL===1&&chapter?.campaign&&!ind&&!stormLight&&!crossingNight&&!G.boss&&
       !frameChild?.dawn&&!frameChild?.murk&&!cl.blizzard;
     canopyLight.value=clearWood?daylight*(1-(cl.intensity||0))*(1-frost.value):0;
     if(woodland&&!crossingNight){
@@ -5579,10 +5592,10 @@ export async function createR3D(G) {
       hemi.intensity*=1+.12*warmth;
       cHor.lerp(colOf('#ffb880'),.36*warmth);
     }
-    if(G.storm){ /* a moon behind cloud: enough to read a shape by, no colour left in the grass */
+    if(stormLight){ /* a moon behind cloud: enough to read a shape by, no colour left in the grass */
       hemi.color.set(0x7d8cb4);hemi.groundColor.set(0x3b3650);hemi.intensity=1.02;sun.color.set(0xaebfe6);sun.intensity=.62;
     }
-    if(borough.visible&&chapter?.seasons&&!chapter.away&&!chapter.done&&day&&!G.storm){
+    if(borough.visible&&chapter?.seasons&&!chapter.away&&!chapter.done&&day&&!stormLight){
       // Reuse the existing sky and sun. No extra lights or particle passes.
       if(chapter.step===15){
         cHor.lerp(colOf('#ffbf84'),.38);
@@ -5592,7 +5605,7 @@ export async function createR3D(G) {
         cHor.lerp(colOf('#ffead0'),.4);
       }
     }
-    if(FL===1&&!crossingNight&&!G.storm&&!ind&&daylight>0){
+    if(FL===1&&!crossingNight&&!stormLight&&!ind&&daylight>0){
       const strength=daylight*(1-(cl.intensity||0));
       if(season==='Autumn'){
         sun.color.lerp(colOf('#ffa75f'),.32*strength);
@@ -5603,7 +5616,7 @@ export async function createR3D(G) {
       cTop.lerp(colOf(day?'#7196c6':'#192745'),frost.value*.7);
       cHor.lerp(colOf(day?'#e4eef8':'#6b80aa'),frost.value*.79);
     }
-    if(daylight<1&&!crossingNight&&!G.storm&&!frameChild){
+    if(daylight<1&&!crossingNight&&!stormLight&&!frameChild){
       cTop.lerp(colOf('#07091b'),.34*(1-daylight));
       cHor.lerp(colOf('#443556'),.24*(1-daylight));
     }
@@ -5611,7 +5624,7 @@ export async function createR3D(G) {
       cTop.set(0x0a1027);cHor.set(0x3c496a);
       hemi.color.set(0x99acda);hemi.groundColor.set(0x524663);hemi.intensity=1.25;
       sun.color.set(0xb3d2ff);sun.intensity=.74;
-    }else if(G.storm){cTop.lerp(colOf('#05060d'),.86);cHor.lerp(colOf('#191a31'),.84);} /* the night of the crossing: no afterglow on any horizon */
+    }else if(stormLight){cTop.lerp(colOf('#05060d'),.86);cHor.lerp(colOf('#191a31'),.84);} /* the night of the crossing: no afterglow on any horizon */
     if(frameChild&&frameChild.dawn){cTop.lerp(colOf('#59606e'),.85);cHor.lerp(colOf('#a3a7b0'),.88);} /* the morning after: a low grey sky with no colour in it */
     skyU.uTop.value.copy(cTop); skyU.uHor.value.copy(cHor); skyU.uSunDir.value.copy(sunDir); skyU.uSun.value.set(day ? '#fff4d0' : '#cfe0ff');
     scene.fog.color.copy(cHor); scene.fog.near = cl.blizzard ? 5 : FL === 3 ? 18 : 30-21*frost.value; scene.fog.far = cl.blizzard ? 26 : FL === 3 ? 54 : 80;
@@ -5626,7 +5639,7 @@ export async function createR3D(G) {
       scene.fog.near*=1-.8*cl.mist;
       scene.fog.far+=(Math.min(36,scene.fog.far)-scene.fog.far)*cl.mist;
     }
-    if(frameChild&&frameChild.murk||G.storm){scene.fog.color.set(0x14152a);scene.fog.near=3.5;scene.fog.far=30;}
+    if(frameChild&&frameChild.murk||stormLight){scene.fog.color.set(0x14152a);scene.fog.near=3.5;scene.fog.far=30;}
     if(frameChild&&frameChild.dawn){scene.fog.color.set(0x9a9ea8);scene.fog.near=2.5;scene.fog.far=25;}
     { const VR = viewD(); scene.fog.far = Math.min(scene.fog.far, VR * 1.75); scene.fog.near = Math.min(scene.fog.near, scene.fog.far * 0.4); } // a nearer view distance brings the mist in to hide the edge
     sky.position.copy(camera.position); cloudCol.copy(cA).lerp(colOf('#ffffff'), 0.25).multiplyScalar(FL === 2 ? 0.55 : 1 - nk * 0.5);

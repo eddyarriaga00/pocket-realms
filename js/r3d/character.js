@@ -903,7 +903,7 @@ export function makeCharacter(look = {}, poseOnly = false, lazyActions = false) 
   return ch;
 }
 
-const HOLDS = { firstToll: ['R', .9], rainshade: ['L', 1], carryPeel: ['L', .9], cradle: ['L', .5], jar: ['L', .85], lantern: ['L', 1], birchPull: ['R', .88], pullLine: ['R', .9], answerLine: ['L', .9], inspectVial: ['L', .7], ladle: ['R', 1], stir: ['R', 1], write: ['R', .75] };
+const HOLDS = { firstToll: ['R', .9], rainshade: ['L', 1], carryPeel: ['L', .9], cradle: ['L', .5], jar: ['L', .85], lantern: ['L', 1], breakGrip: ['R', 1], birchPull: ['R', .88], pullLine: ['R', .9], answerLine: ['L', .9], inspectVial: ['L', .7], ladle: ['R', 1], stir: ['R', 1], write: ['R', .75] };
 const POSES = ['Idle_Loop','Idle_Talking_Loop','Walk_Loop','Jog_Fwd_Loop','Sprint_Loop',
   'Jump_Loop','Dance_Loop','Spell_Simple_Shoot','Crouch_Idle_Loop','Crouch_Fwd_Loop'];
 
@@ -1252,7 +1252,7 @@ export function animate(ch, dt, st = {}) {
       head.quaternion.multiply(_q1.setFromAxisAngle(_up,y*.5)).multiply(_q1.setFromAxisAngle(_d.set(1,0,0),-p*.7));
     }
   }
-  if(st.seated){
+  if(st.seated||st.kneel){
     // Preserve the foot orientation from the idle clip as the knees bend.
     // Extend the splinted leg farther, keeping the other foot under the knee.
     const q=ch.root.getWorldQuaternion(_q3);
@@ -1261,12 +1261,15 @@ export function animate(ch, dt, st = {}) {
       const sole=foot.getWorldQuaternion(ch.solePose??=new T.Quaternion());
       for(const bone of [thigh,shin]){
         const left=side==='L';
-        if(bone===thigh)_d.set(left?.17:-.17,-.15,1);
+        if(st.kneel){
+          if(bone===thigh)_d.set(left?.12:-.12,-1,.19);
+          else _d.set(0,-.06,-1);
+        }else if(bone===thigh)_d.set(left?.17:-.17,-.15,1);
         else _d.set(0,-1,left?.66:.08);
         _d.normalize().applyQuaternion(q);
         _q2.setFromUnitVectors(_up,_d);
         bone.parent.getWorldQuaternion(_q1).invert().multiply(_q2);
-        bone.quaternion.slerp(_q1,Number(st.seated));
+        bone.quaternion.slerp(_q1,st.kneel||Number(st.seated));
       }
       foot.quaternion.copy(shin.getWorldQuaternion(_q1).invert().multiply(sole));
     }
@@ -1274,7 +1277,7 @@ export function animate(ch, dt, st = {}) {
   // Blend work over the same locomotion skeleton. Aim in actor space so
   // hands reach the table even when a station faces the opposite wall.
   if(st.chore||ch.workBlend){
-    const active=st.chore&&(sp<.25||st.chore.work==='pullCart'||st.chore.work==='firstToll'||st.chore.work==='rainshade'||st.chore.work==='lantern'||st.chore.work==='carryPeel'||st.chore.work==='cradle'||st.chore.work==='jar');
+    const active=st.chore&&(sp<.25||st.chore.work==='sillBrace'||st.chore.work==='pullCart'||st.chore.work==='firstToll'||st.chore.work==='rainshade'||st.chore.work==='lantern'||st.chore.work==='carryPeel'||st.chore.work==='cradle'||st.chore.work==='jar');
     ch.workBlend=(ch.workBlend||0)+((active?1:0)-(ch.workBlend||0))*(1-Math.exp(-10*dt));
     if(active){ch.task=st.chore.work;ch.workTime=st.chore.beat}
     if(!active&&ch.workBlend<.001)ch.workBlend=0;
@@ -1378,12 +1381,36 @@ export function animate(ch, dt, st = {}) {
           x=sign*.26;y=-.36-.24*strike;z=.9+.21*strike;
           bend=.25+.23*strike;break;
         }
+        case 'breakGrip':{
+          // Keep the thread in the right fist. The left hand draws back,
+          // crosses the caught wrist and follows through past the cut.
+          const brace=T.MathUtils.smoothstep(t,1.6,2.15)-T.MathUtils.smoothstep(t,3.29,4.6);
+          const slash=T.MathUtils.smoothstep(t,2.88,3.36)-T.MathUtils.smoothstep(t,3.65,4.58);
+          if(sign<0){
+            x=-.35-.55*brace;y=-.46+.28*brace;z=.8;
+            fx=-.25-.51*brace;bend=.44-.39*brace;fz=.75;
+          }else{
+            x=.41-.98*slash;y=-.97+.78*brace-.39*slash;z=.24+.48*brace;
+            fx=-.26-.95*slash;bend=-.4+1.42*brace-1.8*slash;fz=.52;
+          }
+          break;
+        }
         case 'birchPull':{
           if(sign>0)continue;
           const pulse=(start,duration)=>t>start&&t<start+duration?Math.sin(Math.PI*(t-start)/duration):0;
           const draw=pulse(0,.52);
           x=-.28;y=-.58-.26*draw;z=1.04-.48*draw;
           bend=.15+.27*draw;break;
+        }
+        case 'sillBrace':{
+          const push=Math.sin(Math.PI*t);
+          x=sign*.37;y=-.14-.77*push;z=1.05-.65*push;
+          bend=-.22-.3*push;break;
+        }
+        case 'sealKneel':{
+          const close=st.gentle?1:T.MathUtils.smoothstep(t,.52,2.03);
+          x=sign*(.42-.28*close);y=-.52-.5*close;z=1.12-.68*close;
+          bend=.55-.72*close;break;
         }
         case 'lastReach':{
           // One hand stays planted while the other reaches, hesitates and returns.

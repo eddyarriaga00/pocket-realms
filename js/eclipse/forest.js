@@ -355,7 +355,6 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
   function advance(){
     if(!active())return;
     const lesson = part.id==='wardLab' && state.line===0 ? 'wardStrand' :
-      state.response && part.id==='farewell' && state.line===0 ? 'limb' :
       state.dawn && state.line === part.lines.length - 1 &&
       (part.id === 'snag' ? 'snag' : part.id === 'shaving' ? 'shaving' : part.id === 'pear' ? 'pear' : state.step === 15 ? 'knot' : state.step === 21 ? 'seal' : null);
     if (!lesson) return nextPage();
@@ -366,6 +365,52 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
       nextPage();
     }, globalThis.__lessonSound, state.publicExam);
   }
+  // The claw is part of the live birch shot. Only the next page is a
+  // checkpoint, so a reload midway always reconstructs both hands together.
+  function farewellShot(){
+    const seal=state.line===1;
+    const beat=d.farewellBeat={t:0,seal};
+    d.classList.add('atBirches');
+    let prev=performance.now();
+    function end(){
+      if(!active()||d.farewellBeat!==beat)return;
+      // An auto-cut can land between touch-down on Skip and touch-up
+      // over a choice. Require a fresh press in the next shot.
+      pressedHere=false;
+      d.farewellBeat=null;
+      d.classList.remove('atBirches');
+      nextPage();
+    }
+    function tick(now){
+      if(!active()||d.farewellBeat!==beat)return;
+      const old=beat.t;
+      if(!document.hidden)beat.t+=Math.max(0,Math.min(.1,(now-prev)/1000));
+      prev=now;
+      const crossed=at=>old<at&&beat.t>=at;
+      if(seal){
+        if(crossed(1.38))globalThis.__lessonSound?.('step');
+        if(crossed(2.47)){
+          el('p').textContent='Go on. I’ve got the door.';
+          globalThis.__lessonSound?.('lastBreath');
+        }
+        if(crossed(4.67))el('p').textContent='';
+      }else{
+        if(crossed(1.86)){
+          el('p').textContent='';
+          globalThis.__lessonSound?.('cord');
+        }
+        if(crossed(3.14))globalThis.__lessonSound?.('dash');
+        if(crossed(4.08)){
+          el('p').textContent='Elias?';
+          globalThis.__lessonSound?.('threadEcho');
+        }
+      }
+      if(beat.t>=(seal?6.25:5.65))return end();
+      requestAnimationFrame(tick);
+    }
+    button('Skip',end);
+    requestAnimationFrame(tick);
+  }
   function nextPage(){
     if(!active())return;
     if(++state.line<part.lines.length){save();draw();return;}
@@ -375,6 +420,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
     d.close();d.remove();finish();
   }
   function draw(){
+    part.onPage?.(state.line);
     let [image,title,line]=part.lines[state.line];
     if(state.dawn && state.step===21 && state.line===3)
       line='The porter lays a brass key across a sealed envelope. “First lesson. Open it without leaving a mark on the key.”';
@@ -385,22 +431,22 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
       el('.chronicle')?.remove();
       el('article').insertAdjacentHTML('afterbegin',openingInk(state.line));
     }
-    if(part.id==='farewell'&&state.signalled&&state.line===0)
+    if(part.id==='farewell'&&!state.response&&state.signalled&&state.line===0)
       line=state.slack?(state.tableAge===12?'You give him time to put the kettle down. Across the clearing, the kitchen light sinks below the sill.':
         state.tableAge===7||state.practiced?'You keep a little loop round your finger, the way he does. The kitchen light sinks below the sill.':
         'The loose end rests in your palm. Across the clearing, the light sinks below the sill.'):
         state.practiced?'Your fingers stay curled around the thread. At the kitchen table he had made you practise until you could feel it with your eyes shut. “That’s me saying I heard you.”':
         'You keep your hand still in case there’s more. Across the clearing, the light in the cottage window drops below the sill.';
-    if(part.id==='farewell'&&state.signalled&&state.line===0&&state.dawn?.sillReply)
+    if(part.id==='farewell'&&!state.response&&state.signalled&&state.line===0&&state.dawn?.sillReply)
       line='Two knocks on the sill. “There you are.” You wait for him to say it again. The thread lies still across your fingers.';
-    if(part.id==='farewell'&&state.signalled&&state.line===1)
+    if(part.id==='farewell'&&!state.response&&state.signalled&&state.line===1)
       line='Through the window you see the gold seal buckle. A black strand has caught your shadow. Elias winds it round his hands and steps down into the breach.';
-    if(part.id==='farewell'&&state.slack&&state.line===2)
+    if(part.id==='farewell'&&!state.response&&state.slack&&state.line===2)
       line='The ground closes. Dawn catches on a single strand of red wool across your palm.';
     if(part.id==='farewell'&&state.response){
-      if(state.line===0)line+=' A claw closes over your sleeve. A white joint shines through the rain.';
-      if(state.line===1)line='Elias sinks to his knees. The gold seal steadies with every breath he gives it. When he stops breathing, the boards close over him. A black scar with a white edge runs beneath the house.';
-      if(state.line===2)line=aftershock[state.response]+(state.slack?'':' You tug twice. Nothing comes back.');
+      if(state.line===0)line=state.dawn?.sillReply?'Two knocks on the sill. He heard me then.':'Elias? I’m at the lamp.';
+      if(state.line===1)line=state.dawn?.sillReply?'There you are.':'Two pulls. You made it.';
+      if(state.line===2)line=(aftershock[state.response]||'The boards are still. A white line of dawn catches on the loose thread.')+(state.slack?'':' You tug twice. Nothing comes back.');
     }
     if(part===trail[state.step]&&state.household){
       const m=state.household;
@@ -556,7 +602,9 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
         el('article').before(panel);
       }
     }
-    if(part.id==='board'){
+    if(part.id==='farewell'&&state.response&&state.line<2){
+      farewellShot();
+    }else if(part.id==='board'){
       muster(panel,el('p'),button,value=>{state.result=value;advance()});
     }else if(part.id==='aligned'&&state.hall){
       if(state.hall.pins===3){
@@ -629,7 +677,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
     if(!pressedHere){e.preventDefault();e.stopImmediatePropagation()}
     pressedHere=false;
   },true);
-  d.addEventListener('click',e=>{if(active()&&!d.querySelector('#precisionCut')&&part.id!=='seventhMark'&&!d.classList.contains('practical')&&d.classList.contains('cine')&&!d.classList.contains('choice')&&!e.target.closest('button,input,select,textarea,a,summary,[role=button]'))el('footer button')?.click()}); /* tap anywhere to go on */
+  d.addEventListener('click',e=>{if(active()&&!d.farewellBeat&&!d.querySelector('#precisionCut')&&part.id!=='seventhMark'&&!d.classList.contains('practical')&&d.classList.contains('cine')&&!d.classList.contains('choice')&&!e.target.closest('button,input,select,textarea,a,summary,[role=button]'))el('footer button')?.click()}); /* tap anywhere to go on */
   d.oncancel=e=>e.preventDefault();
   d.onkeydown=e=>e.stopPropagation();
   document.body.append(d);draw();d.showModal();

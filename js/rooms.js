@@ -192,7 +192,7 @@ export function initRooms(api) {
   function enter(room) {
     if (busy && busy()) { sfx('deny'); toast('Not now.'); return; }
     dancing = false; danceT = 0; b = room.o; key = room.kind; cur = L[key];
-    if(b.type==='chapter'){cur=chapterLayout(key,P.stats.lostForest);populate(cur,P.stats.lostForest);}
+    if(b.type==='chapter'){cur=chapterLayout(key,P.stats.lostForest);populate(cur,P.stats.lostForest,room.lastSeal);}
     if (b.type==='relay') {
       const host=api.host(b);
       cur={...cur,name:b.name,acc:b.tint,people:cur.people.map((a,i)=>i?a:[host.name,...a.slice(1,6),host.lines]),
@@ -205,9 +205,9 @@ export function initRooms(api) {
       const spot=cur.house.escape==='open'?px(10,1.22):px(8.12,3.13);
       P.x=spot.x;P.y=spot.y;
     }
-    sfx('door'); recentre && recentre(); if(!room.cutaway){const v = R().visits; v[key] = (v[key] || 0) + 1;} if(!cur.chapter)toast(`🚪 ${nameOf(b, key)} · ${cur.sub}`, 1800);
+    if(!room.lastSeal)sfx('door'); recentre && recentre(); if(!room.cutaway){const v = R().visits; v[key] = (v[key] || 0) + 1;} if(!cur.chapter)toast(`🚪 ${nameOf(b, key)} · ${cur.sub}`, 1800);
   }
-  function leave() {
+  function leave(silent=false) {
     if (!inside) return;
     if(cur.campus){
       const [x,z]=cur.campus.back;
@@ -217,7 +217,7 @@ export function initRooms(api) {
       }
       return;
     }
-    close(); dancing = false; inside = false; P.x = out.x; P.y = out.y; P.angle = Math.PI / 2; P.face = 'down'; P.swim = false; sfx('door'); recentre && recentre(); save(); }
+    close(); dancing = false; inside = false; P.x = out.x; P.y = out.y; P.angle = Math.PI / 2; P.face = 'down'; P.swim = false; if(silent!==true)sfx('door'); recentre && recentre(); if(silent!==true)save(); }
   const rectD = (lx, ly, [x0, y0, x1, y1]) => Math.hypot(Math.max(x0 - lx, 0, lx - x1), Math.max(y0 - ly, 0, ly - y1));
   // Story errands still need the nearest fixture after its inspection is complete.
   function nearbyFixture() {
