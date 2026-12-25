@@ -1177,6 +1177,7 @@ function gainXP(n) {
   // A reload during the level banner must keep the currency too. Credit
   // all levels in one transaction, including multi-level quest turn-ins.
   if(P.lvl>previousLevel)earnGlass(80*(P.lvl-previousLevel));
+  return n;
 }
 function give(item, n, x, y, quiet, batch=false) {
   P.inv[item] = (P.inv[item] || 0) + n; P.stats.got[item] = (P.stats.got[item] || 0) + n;
@@ -5666,7 +5667,20 @@ const price = c => Math.max(1, Math.round(c * (1 - repRank() * 0.05)));
 const GUILD = [['F', 0, 'Newcomer'], ['E', 40, 'Runner'], ['D', 120, 'Blade for hire'], ['C', 260, 'Pathfinder'], ['B', 480, 'Veteran'], ['A', 800, 'Elite'], ['S', 1300, 'Legend']];
 const guildRank = () => { const r = P.stats.gp || 0; let i = 0; while (i < GUILD.length - 1 && r >= GUILD[i + 1][1]) i++; return i; };
 const guildPay = n => Math.round(n * (1 + guildRank() * 0.12 + SOC.perk('pay') / 100));
-function addGp(n) { const was = guildRank(); P.stats.gp = (P.stats.gp || 0) + n; float(P.x, P.y - 54, `+${n} agency points`, '#71f8df'); const now = guildRank(); if (now > was) { const prize = 25 * now; give('coin', prize, P.x, P.y - 30); banner('THE AGENCY', `RANK ${GUILD[now][0]} · ${GUILD[now][2].toUpperCase()}`, `Jobs pay ${now * 12}% more · +$${prize}`, 'level', 3800); sfx('rank'); chat('', `${P.name} rose to Rank ${GUILD[now][0]} at the Agency.`, 'sys'); jlog(`The Agency raised me to Rank ${GUILD[now][0]}, ${GUILD[now][2]}.`, 'ok'); } }
+function addGp(n) {
+  const was=guildRank(), guild=inTale()?'Guild':'Agency';
+  P.stats.gp=(P.stats.gp||0)+n;
+  float(P.x,P.y-54,`+${n} ${guild.toLowerCase()} points`,'#71f8df');
+  const now=guildRank();
+  if(now<=was)return;
+  const prize=25*now, rank=GUILD[now];
+  give('coin',prize,P.x,P.y-30);
+  banner('THE '+guild.toUpperCase(),`RANK ${rank[0]} · ${rank[2].toUpperCase()}`,
+    `Jobs pay ${now*12}% more · +${tradeMoney(prize)}`,'level',3800);
+  sfx('rank');
+  chat('',`${P.name} rose to Rank ${rank[0]} at the ${guild}.`,'sys');
+  jlog(`The ${guild} raised me to Rank ${rank[0]}, ${rank[2]}.`,'ok');
+}
 function addRep(n) { const was = repRank(); P.stats.rep = (P.stats.rep || 0) + n; float(P.x, P.y - 44, `+${n} standing`, '#9fe0b0'); const now = repRank(); if (now > was) { banner(inTale()?'LOCAL REPUTATION':'AGENCY STANDING', REP[now][0].toUpperCase(), `Shop prices are ${now * 5}% lower`, 'level', 3000); sfx('level'); chat('', `${P.name} is now ${REP[now][0]} ${inTale()?'with the traders':'at the agency'}.`, 'sys'); } }
 function recentSales(n){
   if(!inTale())return sessionSales;
@@ -5909,8 +5923,8 @@ $('#talk').addEventListener('click', e => {
     }
     if (P.stats.trackedQuest === q.id) { delete P.stats.trackedQuest; qtT = 0; }
     jlog(q.ch ? `Finished ${assignmentLabel(q)}, “${q.title}”.` : `Finished “${q.title}” for ${n.name}.`, 'ok'); P.stats.npcDone = (P.stats.npcDone || 0) + 1; addRep(10); if(!exploringEclipse())addGp(q.ch ? 15 : 8);
-    for (const [k, v] of q.gift) give(k, v, n.x, n.y - 30); give('coin', Math.round(q.xp / 5), n.x, n.y - 38); gainXP(q.xp); sfx('quest'); burst(n.x, n.y - 14, '#48f5d6', 16, 55, 0.8, -20);
-    banner(q.ch ? `${assignmentLabel(q).toUpperCase()} COMPLETE` : 'QUEST COMPLETE', q.title.toUpperCase(), `+${q.xp} XP · ${n.name}`, 'level', 2400); chat('', `Quest done: ${q.title}`, 'sys');
+    for (const [k, v] of q.gift) give(k, v, n.x, n.y - 30); give('coin', Math.round(q.xp / 5), n.x, n.y - 38); const earnedXP=gainXP(q.xp); sfx('quest'); burst(n.x, n.y - 14, '#48f5d6', 16, 55, 0.8, -20);
+    banner(q.ch ? `${assignmentLabel(q).toUpperCase()} COMPLETE` : 'QUEST COMPLETE', q.title.toUpperCase(), `+${earnedXP} XP · ${n.name}`, 'level', 2400); chat('', `Quest done: ${q.title}`, 'sys');
     if(roadOrders.includes(q)){
       reply=true;
       $('#talkText').textContent=q.done;
@@ -6388,12 +6402,14 @@ const MENU = {
     </div><div>
       <div class="sec" data-pane="quests">Quest</div>${recipeCard()}<button class="fieldAction" data-tasks>Open task journal ›</button>
       ${inTale()?'':q ? `<div class="qcard box"><b>${q.text}</b><small>${q.tip}</small>${q.goal > 1 ? `<div class="qbar"><i style="width:${pct(qp, q.goal)}"></i></div><small>${qp} / ${q.goal}</small>` : ''}</div>` : `<div class="qcard box"><b>★ Free roam</b><small>Every quest is done. Chase feats, or climb the floors.</small></div>`}
-      ${(() => { const on = activeQuests().map(x => [cast.get(x.from), x]); return `<div class="sec">Quest log <em>${on.length} from the locals</em></div>` + (on.length ? on.map(([n, x]) => { const pr = nqProg(x); return `<div class="qcard box qlog"><b>${pr >= x.n ? '✓' : '◆'} ${x.title} <em>${n.name}</em></b><small>${x.goal}</small><div class="qbar"><i style="width:${pct(Math.min(pr, x.n), x.n)}"></i></div><small>${pr >= x.n ? 'Done. Return to ' + n.name + '.' : pr + ' / ' + x.n} · +${x.xp} XP · ${tradeMoney(Math.round(x.xp / 5))}</small><div class="titles qbtns"><button class="chip ${P.stats.trackedQuest === x.id ? 'on' : ''}" data-track="${x.id}">${P.stats.trackedQuest === x.id ? '📍 Tracking' : '📍 Track'}</button><button class="chip" data-drop="${x.id}">Abandon</button></div></div>`; }).join('') : '<div class="empty-note">No quests taken. Locals with a ! over their heads have work.</div>'); })()}
+      ${(() => { const on = activeQuests().map(x => [cast.get(x.from), x]); return `<div class="sec">Quest log <em>${on.length} active</em></div>` + (on.length ? on.map(([n, x]) => { const pr = nqProg(x); return `<div class="qcard box qlog"><b>${pr >= x.n ? '✓' : '◆'} ${x.title} <em>${n.name}</em></b><small>${P.stats.lostForest?.college&&x.ch<=7?lessonStep(x).title:x.goal}</small><div class="qbar"><i style="width:${pct(Math.min(pr, x.n), x.n)}"></i></div><small>${pr >= x.n ? (x.ch<=7&&P.stats.lostForest?.college?'Ready to report.':'Done. Return to ' + n.name + '.') : pr + ' / ' + x.n} · +${x.xp} XP · ${tradeMoney(Math.round(x.xp / 5))}</small><div class="titles qbtns"><button class="chip ${P.stats.trackedQuest === x.id ? 'on' : ''}" data-track="${x.id}">${P.stats.trackedQuest === x.id ? '📍 Tracking' : '📍 Track'}</button><button class="chip" data-drop="${x.id}">Abandon</button></div></div>`; }).join('') : '<div class="empty-note">No quests taken. Locals with a ! over their heads have work.</div>'); })()}
 
       <div class="sec" data-pane="growth">Attributes <em>${attrPts() ? `<b style="color:#48f5d6">${attrPts()} point${attrPts() > 1 ? 's' : ''} to spend</b>` : 'one point each level'}</em></div><div class="attrs">${Object.entries(ATTRS).map(([k, [n, per, ic, f]]) => { const v = (P.stats.attr || {})[k] || 0; return `<div class="attr box"><span class="ai">${ic}</span><div><b>${n} <em>${v}/10</em></b><small>${v ? f(v * per) : f(per) + ' each'}</small><i class="pips">${'▰'.repeat(v)}${'▱'.repeat(10 - v)}</i></div><button class="btn" data-attr="${k}" ${attrPts() && v < 10 ? '' : 'disabled'}>+</button></div>`; }).join('')}${attrSpent() ? '<button class="chip" data-attrreset>Reset points</button>' : ''}</div>
       <div class="sec">Path <em>${P.lvl >= 3 ? 'swap any time' : 'opens at level 3'}</em></div><div class="titles">${Object.entries(PATHS).map(([k, [n]]) => `<button class="chip ${path() === k ? 'on' : ''}" data-path="${k}" ${P.lvl >= 3 ? '' : 'disabled'}>${n}</button>`).join('')}</div><div class="empty-note">${PATHS[path()][1]}</div>
-      <div class="sec" data-pane="quests">Story · ${P.stats.lostForest?.campaign?'Eclipse':'The Long Dive'} <em>${exploringEclipse()?ageLabel(P.stats.lostForest):onForestPath()?(inWard(P.stats.lostForest)?'Arlen years':'Lost Forest'):storyDone()+' / '+STORY.length+' chapters'}</em></div>${exploringEclipse()?J_PAGES.story():onForestPath()?forestJournal()+roadsidePages():(() => { const now = storyNow(), gf = now && +Object.keys(NPC_DEFS).find(f => NPC_DEFS[f].some(d => d.id === now.from)), giver = now && NPC_DEFS[gf].find(d => d.id === now.from).name, ACTS = ['', 'Act I · Waking in Aozora', 'Act II · Ashfall', 'Act III · The Quiet Floors', 'Act IV · The Error', 'Act V · The Gate That Opens Inward']; return `<div class="qcard box story">${STORY.filter(q => nq().done[q.id]).map(q => `${q.ch % 10 === 1 ? `<h5>${ACTS[Math.ceil(q.ch / 10)]}</h5>` : ''}<details><summary>${assignmentLabel(q)} · ${q.title}</summary><p>${q.beat}</p></details>`).join('') || (P.stats.lostForest?.campaign?'<small>Find Ilsa at the city register in Aozora.</small>':'<small>Ten thousand heroes. One hundred floors. An exit that went grey. You woke late.</small>')}${now ? `<small class="next">★ Next: ${assignmentLabel(now)}, “${now.title}”. ${nq().on[now.id] ? now.goal + '.' : 'Speak to ' + giver + (FLOOR === gf ? '.' : ' on Floor ' + gf + '.')}</small>` : `<small class="next">★ The Long Dive is complete. ${P.stats.ending === 'stay' ? 'You held the door.' : 'You stepped through.'} You can keep playing every floor.</small>`}</div>`; })()}
+      ${termProfile() || `<div class="sec" data-pane="quests">Story · ${P.stats.lostForest?.campaign?'Eclipse':'The Long Dive'} <em>${exploringEclipse()?ageLabel(P.stats.lostForest):onForestPath()?(inWard(P.stats.lostForest)?'Arlen years':'Lost Forest'):storyDone()+' / '+STORY.length+' chapters'}</em></div>${exploringEclipse()?J_PAGES.story():onForestPath()?forestJournal()+roadsidePages():(() => { const now = storyNow(), gf = now && +Object.keys(NPC_DEFS).find(f => NPC_DEFS[f].some(d => d.id === now.from)), giver = now && NPC_DEFS[gf].find(d => d.id === now.from).name, ACTS = ['', 'Act I · Waking in Aozora', 'Act II · Ashfall', 'Act III · The Quiet Floors', 'Act IV · The Error', 'Act V · The Gate That Opens Inward']; return `<div class="qcard box story">${STORY.filter(q => nq().done[q.id]).map(q => `${q.ch % 10 === 1 ? `<h5>${ACTS[Math.ceil(q.ch / 10)]}</h5>` : ''}<details><summary>${assignmentLabel(q)} · ${q.title}</summary><p>${q.beat}</p></details>`).join('') || (P.stats.lostForest?.campaign?'<small>Find Ilsa at the city register in Aozora.</small>':'<small>Ten thousand heroes. One hundred floors. An exit that went grey. You woke late.</small>')}${now ? `<small class="next">★ Next: ${assignmentLabel(now)}, “${now.title}”. ${nq().on[now.id] ? now.goal + '.' : 'Speak to ' + giver + (FLOOR === gf ? '.' : ' on Floor ' + gf + '.')}</small>` : `<small class="next">★ The Long Dive is complete. ${P.stats.ending === 'stay' ? 'You held the door.' : 'You stepped through.'} You can keep playing every floor.</small>`}</div>`; })()}`}
       <div class="sec" data-pane="record">${inTale()?'Local reputation':'Agency standing'} <em>${REP[repRank()][0]}${repRank() ? ' · shops −' + repRank() * 5 + '%' : ''}</em></div>${(() => { const i = repRank(), r = P.stats.rep || 0, top = i === REP.length - 1, a = REP[i][1], b = top ? a : REP[i + 1][1]; return `<div class="qcard box"><div class="qbar"><i style="width:${top ? '100%' : pct(r - a, b - a)}"></i></div><small>${top ? (inTale()?'The traders know your name.':'The agency counts you as its champion.') : `${r} / ${b} to ${REP[i + 1][0]}. Quests, jobs, trials and gate breaks raise it.`}</small></div>`; })()}
+      ${P.stats.lostForest?.college?`<div class="sec">Guild <em>Rank ${GUILD[guildRank()][0]} · ${GUILD[guildRank()][2]}</em></div>
+        <div class="qcard box"><small>${P.stats.gp||0} guild points · ${P.stats.npcDone||0} requests completed</small></div>`:''}
       ${(P.stats.mounts || []).includes('elk') ? `<div class="sec" data-pane="hero">Mount <em>R on a keyboard · 65% faster · a hit throws you off</em></div><div class="titles"><button class="chip ${P.riding ? 'on' : ''}" data-ride>${P.riding ? 'Dismount' : '🦌 Ride the frost elk'}</button><button class="chip" data-run>🏁 Elk run${P.stats.runBest ? ' · best ' + P.stats.runBest + 's' : ''}</button></div>` : ''}
       <div class="sec" data-pane="hero">Homeward charm <em>4 minute rest between uses</em></div><div class="titles"><button class="chip" data-home ${charmCd > 0 || boss || trial ? 'disabled' : ''}>${charmCd > 0 ? `Cold · ${Math.ceil(charmCd)}s` : homeBed() ? '⌂ Return to your bed' : inForestChapter() || (exploringEclipse() && FLOOR===1) ? '⌂ Return to shelter' : inTale() ? '⌂ Return to the landing' : '⌂ Return to the agency'}</button></div>
       <div class="sec" data-pane="growth">Skills</div><div class="skills">${Object.entries(SKILLS).map(([k, [n]]) => { const xp = (P.stats.sk || {})[k] || 0, l = skillLvl(k), a = 5 * (l - 1) ** 2, b2 = 5 * l ** 2; return `<div class="sk"><span>${n}</span><b>${l}</b><div class="qbar"><i style="width:${l >= 10 ? 100 : Math.round((xp - a) / (b2 - a) * 100)}%"></i></div></div>`; }).join('')}</div>
@@ -6619,7 +6635,10 @@ $('#tabbody').addEventListener('click', e => {
   if (t.closest('[data-attrreset]')) { resetAttr(); renderBag(); return; }
   if (t.closest('[data-home]')) { goHome(); return; }
   const tk = t.closest('[data-track]'); if (tk) { trackRequest(tk.dataset.track); renderBag(); return; }
-  const dr = t.closest('[data-drop]'); if (dr) { if (dr.dataset.sure) { delete nq().on[dr.dataset.drop]; sfx('deny'); toast('Quest abandoned. You can take it again.'); questHtml = ''; renderBag(); save(); } else { dr.dataset.sure = 1; dr.textContent = 'Tap again to abandon'; dr.classList.add('on'); } return; }
+  const dr = t.closest('[data-drop]'); if (dr) { if (dr.dataset.sure) {
+    delete nq().on[dr.dataset.drop];
+    if(P.stats.trackedQuest===dr.dataset.drop){delete P.stats.trackedQuest;qtT=0}
+    sfx('deny'); toast('Quest abandoned. You can take it again.'); questHtml = ''; renderBag(); save(); } else { dr.dataset.sure = 1; dr.textContent = 'Tap again to abandon'; dr.classList.add('on'); } return; }
   const pa = t.closest('[data-path]'); if (pa) { setPath(pa.dataset.path); renderBag(); return; }
   const honour=t.closest('[data-honour]');
   if(honour&&inTale()){
@@ -7339,13 +7358,32 @@ function lessonJournal(q,giver){
     '"></u></div></div><em>'+p+'/'+q.n+'</em></div>'+track+
     '<details><summary>What '+giver.name+' said</summary><p class="jq">“'+jesc(q.offer)+'”</p></details>';
 }
-function lessonCard(q,gps){
+function lessonStep(q){
   const active=nq().on[q.id],p=active?nqProg(q):0;
   const [title,hint]=FLOOR!==1?['Return to Aetheris','Take the Ascent Gate to Floor 1. '+q.title+'.']:
     !active?lessonOffers[q.id]:p>=q.n?
     ['Return to '+cast.get(q.from).name,q.title+' · Report what you found.']:lessonTask(q);
+  return {title,hint,active,p};
+}
+function lessonCard(q,gps){
+  const {title,hint,active,p}=lessonStep(q);
   const count=active&&q.n>1?' <em>'+p+'/'+q.n+'</em>':'';
   return '<div class="obj"><b>'+title+count+'</b>'+gps+'</div><small id="storyHint">'+hint+'</small>';
+}
+// The character book stays on the same assignment as the journal, including
+// when the player has left the city or is ready to report back.
+function termProfile(){
+  const f=P.stats.lostForest;
+  if(!f?.campaign||!f.done||!f.college)return '';
+  const now=storyNow();
+  const handoff=now?.id==='s8'&&!nq().on.s8;
+  if(!now||(now.ch>7&&!handoff))return '';
+  const done=STORY.filter(q=>q.ch<=7&&nq().done[q.id]);
+  const {title,hint}=handoff?{title:'First term complete',hint:FLOOR===1?
+    'Take Nettle’s rubbing to Ilsa at the register.':'Take the Ascent Gate to Floor 1 and find Ilsa.'}:lessonStep(now);
+  return `<div class="sec" data-pane="quests">Aetheris · First term <em>${done.length} / 7 lessons</em></div>
+    <div class="qcard box story termStory"><b>${title}</b><small>${hint}</small>
+    ${done.reverse().map(q=>`<details><summary>${assignmentLabel(q)} · ${q.title}</summary><p>${jesc(q.beat)}</p></details>`).join('')}</div>`;
 }
 function questTarget() {
   if(inForestChapter()&&!run)return forestGoal();

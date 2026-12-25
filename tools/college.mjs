@@ -373,3 +373,16 @@ console.log('Local hunt, raid, fishing and overnight counters survive interrupte
   assert.deepEqual(saved,stats);
   assert.ok(saved.nq.on.s4&&!saved.nq.done.s4);
 }
+
+// Admission predates some edition markers. Preserve a surviving diary, but
+// don't invent the child's first-cut level, reply or later engraving.
+for(const log of [true,[null,{t:'Wait here.',k:'me'}]]){
+  const slot={lostForest:{campaign:true,done:true,college:true},log,gp:'28',rep:'25',npcDone:'5'};
+  restoreTerm(slot);
+  assert.deepEqual(slot.lostForest,{campaign:true,done:true,college:true,awakened:true});
+  assert.deepEqual(slot.log,log===true?[]:[log[1]]);
+  assert.deepEqual([slot.gp,slot.rep,slot.npcDone],[28,25,5]);
+  const reloaded=JSON.parse(JSON.stringify(slot));
+  restoreTerm(reloaded);
+  assert.deepEqual(reloaded,slot);
+}

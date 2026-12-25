@@ -68,6 +68,16 @@ export function restoreSupplies(player, items, kits) {
   counts(inv, items);
   counts(stats.got, items);
   counts(stats, ['cooked', 'fires', 'walls', 'ateCooked', 'fed']);
+  // A partially written Glass balance must not turn the next level reward
+  // into NaN and block the entire checkpoint. Leave brand new wallets alone.
+  if (stats.wish) {
+    const wallet = stats.wish = typeof stats.wish === 'object' ? {...stats.wish} : {};
+    const fields = ['glass', 'p5', 'p4', 'total'];
+    counts(wallet, fields);
+    for (const key of fields)
+      if (!Number.isSafeInteger(wallet[key]) || wallet[key] < 0) wallet[key] = 0;
+    if (!Array.isArray(wallet.log)) wallet.log = [];
+  }
   if (stats.campKit != null) {
     // An empty array loses named properties such as "bed" during JSON save.
     stats.campKit = {...stats.campKit};

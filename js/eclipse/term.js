@@ -17,6 +17,12 @@ const countOf=v=>{
 // Combat and errands share the same counters as college. Repair them once
 // before localEvent can write to a boolean or JSON can drop an array's keys.
 function restoreCounters(stats,quests){
+  // jlog runs between stamping the lesson and awarding its items. Recover
+  // intact diary entries before any quest can append to a torn log.
+  if(stats.log!=null){
+    const entries=Array.isArray(stats.log)?stats.log:Object.values(ledger(stats.log));
+    stats.log=entries.filter(row=>record(row)&&typeof row.t==='string');
+  }
   // Each chest is a single discovery, even if a save mixes 101 and "101".
   // A flag without an ID does not tell us which lid to open.
   if(stats.caches!=null){
@@ -35,7 +41,7 @@ function restoreCounters(stats,quests){
     stats.k=ledger(stats.k);
     for(const kind of Object.keys(stats.k))stats.k[kind]=countOf(stats.k[kind])??0;
   }
-  for(const key of ['searched','raids','fish','nights']){
+  for(const key of ['searched','raids','fish','nights','gp','rep','npcDone']){
     if(stats[key]!=null)stats[key]=countOf(stats[key])??0;
   }
   if(stats.nq==null)return;
@@ -64,7 +70,11 @@ export function restoreTerm(stats,quests){
   const f=stats.lostForest,admitted=f?.campaign&&f.done&&f.college;
   if(quests||admitted)restoreCounters(stats,quests??termHunts);
   const q=stats.nq;
-  if(!admitted||!q)return;
+  if(!admitted)return;
+  // Admission proves Eclipse even in a slot without an edition marker.
+  // Only a saved first cut can tell us the original level or thread choice.
+  f.awakened=true;
+  if(!q)return;
   const on=q.on??={},done=q.done??={};
   // Lesson eight is unlocked only by the witness handoff. Its presence
   // prevents repeating first-term rewards when the last stamp is missing.

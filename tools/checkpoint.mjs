@@ -56,3 +56,16 @@ click('hplay');
 assert.deepEqual(party.list(),before);
 assert.equal(p.look.avatar,4);
 console.log('Checkpoint round trip, damaged rows, story clock and protagonist lock passed');
+
+// Partial wallets must accept a level reward without string concatenation or
+// NaN. An absent wallet still follows the normal first-login initialization.
+for (const [wish,glass] of [[{total:2},0],[{glass:'90',total:'2',log:true},90]]) {
+  const slot={inv:{},stats:{wish,got:{}}};
+  restore(slot);
+  assert.deepEqual(slot.stats.wish,{glass,total:2,p4:0,p5:0,log:[]});
+  slot.stats.wish.glass+=80;
+  const reloaded=json(slot);
+  restore(reloaded);
+  assert.equal(reloaded.stats.wish.glass,glass+80);
+  assert.deepEqual(reloaded,slot);
+}

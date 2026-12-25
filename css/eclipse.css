@@ -1539,6 +1539,15 @@ body.inInsert #hud,body.inInsert #ui,body.inInsert #subs,body.inInsert #betweenB
 #tabbody .veilBook .veilRecord{background:#100d15;padding:12px}
 #tabbody .veilBook .umbra{height:92px}
 #tabbody .veilRecord h2{font-size:26px!important}
+/* Leave room for both the first-cut memory and the damage numbers on a
+   short display. A narrow book or larger type can still scroll vertically. */
+@media(orientation:landscape) and (min-width:610px) and (max-height:550px){
+  #tabbody .veilBook .veilRecord{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:14px;align-items:center}
+  #tabbody .veilBook .veilIdentity{margin:0}
+  #tabbody .veilBook .veilLabel{letter-spacing:.16em}
+  #tabbody .veilBook .veilXP{margin-top:10px;flex-wrap:wrap}
+  #tabbody .veilBook .veilMemory{font-size:16px}
+}
 @media(orientation:landscape) and (min-width:550px){
   .veilSheet{width:min(100%,800px)}
   .veilSheet .veilRecord{display:grid;grid-template-columns:.9fr 1.1fr;gap:4vw;align-items:center}
