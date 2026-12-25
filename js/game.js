@@ -4066,6 +4066,7 @@ function riftQTick(dt) {
   if (!riftQ) return; riftQ.t += dt;
   if (riftQ.t > 1.2 + riftQ.need * 0.9) { // the group finder hands you the nearest free people
     for (const b of bots.filter(b => !b.party).sort((a, c) => dist(a, P) - dist(c, P))) { if (partyBots().length >= 2) break; b.party = true; SOC.event('party', b.name); }
+    rememberParty();
     const d = riftQ.d; riftQ = null; startRift(d);
   } else if (phoneOpen() && phView === 'friends') SOC.rerender();
 }
@@ -4600,6 +4601,14 @@ const REPLY = [
 ];
 const BOT_LIKES = ['cooked', 'hide', 'berry', 'iron', 'wood'];
 bots.forEach((b, i) => { b.lvl = 2 + (b.name.length * 7 + i * 3) % 7; b.likes = BOT_LIKES[i % BOT_LIKES.length]; b.friend = 0; });
+// A party formed from a friend invite or the group finder counts just
+// like one formed through a nearby wanderer's menu. Peer IDs stay transient.
+function rememberParty(){
+  if(!started)return;
+  if(partySize()>0)P.stats.partied=1;
+  P.stats.party=partyBots().map(b=>b.name);
+  checkFeats();save();
+}
 const peerParty = new Set(); let socialT = null, socialTab = '', invited = null, partyInit = false;
 const partyBots = () => bots.filter(b => b.party);
 const partySize = () => partyBots().length + [...peerParty].filter(id => net.peers.has(id)).length;
@@ -4635,7 +4644,7 @@ function say(msg) {
 net.on('chat', m => { if(exploringEclipse()||onForestPath())return; const p = net.peers.get(m.id); if (!p) return; p.say = String(m.msg).slice(0, 80); p.sayT = 4; chat(p.name || 'Wanderer', p.say); });
 net.on('emote', m => { const p = net.peers.get(m.id); if (p && EMOTES[m.e]) emote(p, m.e); });
 net.on('invite', m => { if (m.to !== net.id||onForestPath()||exploringEclipse()) return; const p = net.peers.get(m.id); if (!p) return; invited = m.id; toast(`${p.name || 'A wanderer'} invites you to a party. Tap them to answer.`, 4000); sfx('quest'); openSocial(p); });
-net.on('accept', m => { if (m.to !== net.id) return; const p = net.peers.get(m.id); peerParty.add(m.id); toast(`${p ? p.name : 'They'} joined your party.`); sfx('quest'); renderSocial(true); });
+net.on('accept', m => { if (m.to !== net.id) return; const p = net.peers.get(m.id); if(!p||peerParty.has(m.id))return; peerParty.add(m.id); rememberParty(); toast(`${p ? p.name : 'They'} joined your party.`); sfx('quest'); renderSocial(true); });
 net.on('leave', m => { if (m.to !== net.id || !peerParty.delete(m.id)) return; const p = net.peers.get(m.id); toast(`${p ? p.name : 'They'} left the party.`); renderSocial(true); });
 net.on('gift', m => { if (m.to !== net.id || !ITEM_NAMES[m.item]) return; const p = net.peers.get(m.id); give(m.item, 1, P.x, P.y - 30); toast(`${p ? p.name : 'Someone'} gave you 1 ${ITEM_NAMES[m.item]}.`); save(); });
 function personAt3(cx, cy) { let best = null, bd = 34 * DPR; for (const w of [...npcs, ...bots, ...net.peers.values()]) { const q = whoPos(w); if (dist(q, P) > 400) continue; const [x, y] = r3.toS(q.x, q.y, 16), d = Math.hypot(x - cx * DPR, y - cy * DPR); if (d < bd) { bd = d; best = w; } } return best; }
@@ -4788,18 +4797,18 @@ $('#pmenu').addEventListener('click', e => {
   const b = e.target.closest('[data-soc]'); if (!b) return; const a = b.dataset.soc;
   if (a === 'duel') { startDuel(w); return; }
   if (a === 'give' || a === 'info') { socialTab = socialTab === a ? '' : a; sfx('ui'); renderSocial(true); return; }
-  if (a === 'accept') { peerParty.add(w.id); net.post({ t: 'accept', to: w.id }); invited = null; toast(`You joined ${w.name}'s party.`); sfx('quest'); renderSocial(true); return; }
+  if (a === 'accept') { if(invited!==w.id||!net.peers.has(w.id))return; peerParty.add(w.id); rememberParty(); net.post({ t: 'accept', to: w.id }); invited = null; toast(`You joined ${w.name}'s party.`); sfx('quest'); renderSocial(true); return; }
   if (a === 'party') {
     const inP = w.bot ? !!w.party : peerParty.has(w.id);
     if (inP) { if (w.bot) { w.party = false; w.home = { x: w.x, y: w.y }; botSay(w, pick(['later!', 'gl out there', 'o7'])); } else { peerParty.delete(w.id); net.post({ t: 'leave', to: w.id }); } sfx('ui'); }
     else if (partySize() >= 3) { toast('Your party is full (3).'); sfx('deny'); }
-    else if (w.bot) { w.party = true; sfx('quest'); emote(w, 'cheer'); setTimeout(() => botSay(w, pick(['lets go!', 'joined o7', 'right behind you', 'party time'])), 400); toast(`${w.name} joined your party. +10% XP while they are near.`); P.stats.partied = 1; SOC.event('party', w.name); }
+    else if (w.bot) { w.party = true; sfx('quest'); emote(w, 'cheer'); setTimeout(() => botSay(w, pick(['lets go!', 'joined o7', 'right behind you', 'party time'])), 400); toast(`${w.name} joined your party. +10% XP while they are near.`); SOC.event('party', w.name); }
     else { net.post({ t: 'invite', to: w.id }); toast(`Invite sent to ${w.name}.`); sfx('ui'); }
-    P.stats.party = partyBots().map(b => b.name); renderSocial(true); checkFeats(); save();
+    rememberParty(); renderSocial(true);
   }
 });
 function socialTick(dt) {
-  if (!partyInit && started) { partyInit = true; for (const b of bots) if ((P.stats.party || []).includes(b.name)) b.party = true; }
+  if (!partyInit && started) { partyInit = true; for (const b of bots) if ((P.stats.party || []).includes(b.name)) { b.party = true; P.stats.partied=1; } }
   for (const w of [P, ...bots, ...net.peers.values()]) { if (w.emoT > 0) w.emoT -= dt; if (w !== P && !w.bot && w.sayT > 0) w.sayT -= dt; } if (P.sayT > 0) P.sayT -= dt;
   if (socialT) { const q = whoPos(socialT); if (P.dead || (!socialT.bot && !net.peers.has(socialT.id)) || Math.hypot(q.x - P.x, q.y - P.y) > 260) closeSocial(); else renderSocial(); }
 }
@@ -5671,7 +5680,7 @@ function traderPrice(item,base,n){
 function renderShop(n) {
   const key = 'shop' + n.id + tradePage + clock.day + ':' + repRank() + (P.stats.recipe||'') + JSON.stringify(P.inv); if (key === talkKey) return; talkKey = key;
   drawTalkFace(n);
-  $('#talkName').innerHTML = `<b>${n.name}</b><small>${(exploringEclipse()&&roadTraders[n.id]?.role)||n.role}${repRank() ? ' · ' + REP[repRank()][0] + ' −' + repRank() * 5 + '%' : ''} · you have ${tradeMoney(P.inv.coin || 0)}</small>`;
+  $('#talkName').innerHTML = `<b>${n.name}</b><small>${(exploringEclipse()&&roadTraders[n.id]?.role)||(P.stats.lostForest?.college&&termCast.get(n.id)?.role)||n.role}${repRank() ? ' · ' + REP[repRank()][0] + ' −' + repRank() * 5 + '%' : ''} · you have ${tradeMoney(P.inv.coin || 0)}</small>`;
   const road=exploringEclipse()&&roadTraders[n.id],title=road&&standing(P);
   const discount=road?localTerms(n,title):0;
   if(discount>0&&P.stats.lostForest?.conversations?.[n.name]?.advice?.favor)
@@ -5683,7 +5692,7 @@ function renderShop(n) {
   }
   $('#talkText').textContent=road&&tradePage==='buy'?recollection(P.stats,n.id,clock.day)||
     (discount>0&&title?'For the '+title.name+', I can take a little off.':''):'';
-  const plan=exploringEclipse()&&pinnedRecipe();
+  const plan=exploringEclipse()?pinnedRecipe():null;
   const row = (k, price, act, n2) => `<button class="sitem ${act === 'buy' && (P.inv.coin || 0) < price ? 'short' : ''}" data-${act}="${k}"><img src="${ICON_URL[k]}" alt=""><span>${ITEM_NAMES[k]}${n2 ? ' ×' + n2 : ''}${plan?.cost[k]?`<small>${plan.name} · ${P.inv[k]||0}/${plan.cost[k]}</small>`:''}</span><em>${tradeMoney(price)}</em></button>`;
   const buyback=recentSales(n);
   const mine = Object.keys(SELL).filter(k => P.inv[k] > 0);
@@ -8192,7 +8201,7 @@ function weatherNote(){
 const SOC = initSocial({ P, $, esc: t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), sfx, toast, chat, give, banner, save, cash, phoneBadge: (k, on) => phoneBadge(k, on),
   inWorld: n => bots.some(b => b.name === n), inParty: n => !!(bots.find(b => b.name === n) || {}).party, worldNames: () => bots.map(b => b.name),
   distOf: n => { const b = bots.find(x => x.name === n); return b ? mapMetres(dist(b, P) / T) + ' m' : ''; },
-  invite: n => { const b = bots.find(x => x.name === n); if (!b || b.party || partySize() >= 2 + 0) return; b.party = true; emote(b, 'cheer'); botSay(b, pick(['omw!', 'joined o7', 'party up!'])); toast(`${n} joined your party.`); sfx('quest'); },
+  invite: n => { const b = bots.find(x => x.name === n); if (!b || b.party || partySize() >= 2 + 0) return; b.party = true; rememberParty(); emote(b, 'cheer'); botSay(b, pick(['omw!', 'joined o7', 'party up!'])); toast(`${n} joined your party.`); sfx('quest'); },
   meet: n => { const b = bots.find(x => x.name === n); if (b) { closePhone(); openSocial(b); } },
   feat: () => checkFeats(), trinket: r => dropTrinket(P.x, P.y, r), renderInv: () => renderInv(), week: () => riftWeek(), day: () => clock.day, me: () => P.name,
   itemIcon: k => k === 'coin' ? '<i class="gi">💵</i>' : k === 'trinket' ? '<i class="gi">💎</i>' : `<img src="${ICON_URL[k]}" alt="${ITEM_NAMES[k]}">`,

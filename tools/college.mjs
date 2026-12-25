@@ -187,3 +187,11 @@ for(const [seen,id,leg] of [[{wellTest:'shade'},'echo',2],[{echo:true},'dispatch
   assert.equal(fieldStop(f).id,id);
   assert.doesNotMatch(fieldStop(f).lines.at(-1)[2],/empty post/);
 }
+
+const partialTerm=termChapters({entry:'lamp',seen:{}});
+assert.doesNotMatch(partialTerm.s1.offer,/saved the crossing/);
+assert.doesNotMatch(partialTerm.s2.offer,/wrist|double twist/);
+assert.doesNotMatch(partialTerm.s6.beat,/crescent/);
+assert.match(partialTerm.s7.offer,/party.*duel/);
+assert.match(termChapters({entry:'lamp',seen:{farewell:'wrist'}}).s2.offer,/wrist/);
+assert.match(termChapters({entry:'lamp',seen:{farewell:'wick'}}).s2.offer,/double twist/);

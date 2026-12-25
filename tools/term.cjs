@@ -2,7 +2,7 @@
 // acceptance, storage and chapter progression code on both portrait sizes.
 const {webkit}=require('playwright'),assert=require('node:assert/strict');
 (async()=>{
- const b=await webkit.launch();
+ const b=await webkit.launch({executablePath:process.env.WEBKIT});
  try{
   for(const [entry,width,height] of [['lamp',320,568],['well',440,956]]){
    const p=await b.newPage({viewport:{width,height},isMobile:true,hasTouch:true,serviceWorkers:'block'});
@@ -111,6 +111,10 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
    require('node:fs').writeFileSync('/tmp/term-cook.png',Buffer.from(portraitCook.split(',')[1],'base64'));
    await p.screenshot({path:'/tmp/term-nettle-'+entry+'.png'});
    await p.tap('#talkBtns [data-talk=shop]');
+   await p.waitForSelector('#talkQuest.shop [data-buy]');
+   assert.match(await p.innerText('#talkName'),/Hearth cook/i);
+   await p.tap('#talkQuest [data-view="trade"][data-value="sell"]');
+   await p.tap('#talkQuest [data-view="trade"][data-value="buy"]');
    await p.tap('#talkBtns [data-talk=back]');
    await p.tap('#cineSkip');
    await p.tap('#talkBtns [data-talk=bye]');

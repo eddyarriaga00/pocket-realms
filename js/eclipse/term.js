@@ -17,7 +17,7 @@ export function termChapters(f){
     f.seen?.archive==='cuff'?'Sen sent me the black thread. It left a line of ink on my scissors. ':'';
   const record=lamp?'the forest lamp':well?'the ward well':'your entrance exam';
   const proof=lamp
-    ? (f.seen?.farewell==='wick'?'You put your measuring thread in the wick. The fibres left a double twist in the wax.':'The thread at your wrist has two knots. I taught Elias the second one.')
+    ? (f.seen?.farewell==='wick'?'You put your measuring thread in the wick. The fibres left a double twist in the wax.':f.seen?.farewell==='wrist'?'The thread at your wrist has two knots. I taught Elias the second one.':'I made the hook that held that lamp. Elias wore through two of them.')
     : well
       ? (f.seen?.escort?'My neighbour’s little one came home with every stitch intact. Asked me if wood can talk.':f.seen?.straggler?'You stopped to tie a sandal with an examiner counting the seconds. That child is my neighbour.':'You kept the gate open for the last light. My neighbour and his little boy came through together.')
       : 'You left the road open until the last cart was safe. Elias would have waited too.';
@@ -25,7 +25,7 @@ export function termChapters(f){
   const home=f.seen?.promiseHome==='letters'
     ? ' On market day I wrote to Daniel, “I made a friend.”'
     : f.seen?.promiseHome==='visits'?' I folded the rubbing into my coat to show Daniel at first snow.':'';
-  const named=f.signature==='name', sign=named?'my name':'a crescent';
+  const named=f.signature==='name', sign=named?'my name':f.signature==='moon'?'a crescent':'a mark';
   const witness=named?'Bram read me your name this morning. By lunch, two letters had gone missing.':
     f.signature==='moon'?'Bram brought me a rubbing of your crescent. Look. A second crescent has appeared beside it.':'Bram says you broke the twentieth mark.';
   return {
@@ -36,7 +36,7 @@ export function termChapters(f){
         ' I’m Ilsa. Sen says the ink moved when you touched it. Take three slime readings outside the gate. If it moves again, come straight back. First, unlock your book. Where did you learn to keep someone safe?':
         (f.dawn?.lessons?.seal
         ? (f.dawn.lessons.seal===1?'A clean fold. The porter owes me a bowl of noodles.':'You stopped when you felt the brass. The last student cut the key in half.')
-        : f.rescue==='bridge'?'Elena’s fever root saw us through the winter. The masons still owe us a bridge.':'Elena tells me you saved the crossing. She still walks it every week.')+
+        : f.rescue==='bridge'?'Elena’s fever root saw us through the winter. The masons still owe us a bridge.':f.rescue==='straps'?'Elena tells me you saved the crossing. She still walks it every week.':'Elena sent word that you’d be here.')+
         ' I’m Ilsa. That brass key opens your field book. Aetheris wants three readings from the slimes outside the gate. Before you go, write down the first place you learned to keep someone safe. The lamp by the cottage, or the well at the exam?',
       wait:'Keep the key against the page. Take three readings by defeating slimes beyond the safe streets, then come back to me.',
       done:'You wrote about '+record+'. Look what happened under it. Each time you used Eclipse, the ink climbed another line. There’s no upper mark. Take this pin to Bram. He made its twin for Elias.',
@@ -69,7 +69,7 @@ export function termChapters(f){
     },
     s5:{
       title:'Five Sets of Tracks',
-      offer:'I know that handwriting. Corin wrote the names on our bags the night we left Vigil Square. I carried every bag home alone. At dusk the wolves walk our old route. Find where they stop. Before you go, listen to this.',
+      offer:'I know that handwriting. Corin wrote the names on our bags the night we left Vigil Square. I carried every bag home alone. From the second night on, rime wolves walk our old route. Hunt three beyond the green boundary and see where they stop. Before you go, listen to this.',
       wait:'On the second night or later, hunt three rime wolves beyond the green boundary. Leave the bell alone unless you’re ready to face the Hollow.',
       done:'The practice yard? Corin made us run that circuit blind. He used to tap his ring on the post at the finish so we could find it by sound. Bram still has that post. Ask him why the marks stop.',
       sys:'One route replaying. Five runners missing.',
@@ -80,13 +80,13 @@ export function termChapters(f){
       offer:'Ilsa sent you? She made me promise to burn this post when the yard closed. I tried. The next morning it was standing in the ashes. Each morning he held his sword flat against this wood. Twenty mornings, twenty cuts. After that the blade fell into the same groove, every time. Bring an Iron Blade and we’ll see where yours lands. First, help me measure his last cut.',
       wait:'The crags have veins of orange iron. Forge an Iron Blade in Backpack → Craft. If you’ve already made a stronger blade, bring that.',
       done:'Keep the edge level. Easy. There. See the white slash above the red line? Corin tried for years to do that. His name used to be here too. The wood has forgotten it. What shall I cut above your mark? Your name, or a crescent moon?',
-      sys:named?'Bram carves your name. A violet shadow slips out of the letters.':'Bram cuts a crescent. A second curve begins beneath the grain.',
+      sys:named?'Bram carves your name. A violet shadow slips out of the letters.':f.signature==='moon'?'Bram cuts a crescent. A second curve begins beneath the grain.':'A second line appears beneath the grain.',
       beat:'My blade cut above the twentieth mark. I asked Bram to carve '+sign+' above it. Nettle has the rubbing.'
     },
     s7:{
       title:'Someone to Remember',
-      offer:witness+' When Corin disappeared, his sister forgot his face. I could still tell her which foot he led with. We used to spar. Win a friendly duel with a partner. Ask what they saw. First, let’s see what you remember.',
-      wait:'Form a party and win a duel in Social. Either order is fine. I’ll keep the rubbing by the stove.',
+      offer:witness+' When Corin disappeared, his sister forgot his face. I could still tell her which foot he led with. We used to spar. Form a party and win a friendly duel with a wanderer. Ask what they saw. First, let’s see what you remember.',
+      wait:'Tap a nearby wanderer. Choose Invite to party and win a Duel. Either order is fine. I’ll keep the rubbing by the stove.',
       done:'Your partner says you shift your weight just before you turn. I’ve seen that turn. Elias wore a hollow in the kitchen floor teaching it to Corin. Here, take the rubbing. Every line is back.',
       sys:'Witness present. Both records retained.'+home,
       beat:'My sparring partner remembered a detail of my stance. When I came home, the rubbing was whole again.'+home

@@ -1,8 +1,8 @@
 // Jump to the register in an isolated browser, then use the real dialogue,
 // acceptance and chapter progression code on both portrait sizes.
-const {chromium}=require('playwright'),assert=require('node:assert/strict');
+const {chromium,webkit}=require('playwright'),assert=require('node:assert/strict');
 (async()=>{
- const b=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--enable-unsafe-swiftshader']});
+ const b=process.env.WEBKIT?await webkit.launch({executablePath:process.env.WEBKIT}):await chromium.launch({executablePath:process.env.CHROMIUM,args:['--enable-unsafe-swiftshader']});
  try{
   for(const [entry,width,height] of [['lamp',320,568],['well',440,956]]){
    const archive=process.argv.includes('--archive')?(entry==='lamp'?'cuff':'paper'):null;
