@@ -1,7 +1,7 @@
 // Exercise both real sets in isolation, including material setup after parsing.
 const {webkit}=require('playwright'),assert=require('node:assert/strict');
 (async()=>{
-  const browser=await webkit.launch();
+  const browser=await webkit.launch({executablePath:process.env.WEBKIT});
   try{
     const page=await browser.newPage({serviceWorkers:'block'});
     const errors=[];
@@ -10,7 +10,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     await page.waitForFunction(()=>window.knight);
     const result=await page.evaluate(async()=>{
       const {forestSet}=await import('../js/r3d/forest.js');
-      const {swatch,landmarkSurfaces}=await import('../js/r3d/masonry.js');
+      const {swatch,landmarkSurfaces,projectSurface}=await import('../js/r3d/masonry.js');
       // An unrelated image, a non-oak material and an external URL must survive.
       const materials=['582e23','582e23','custom','582e23'].map((name,i)=>({
         name,pbrMetallicRoughness:{baseColorTexture:{index:[0,1,0,2][i]}}
@@ -19,7 +19,18 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       landmarkSurfaces({json:{materials,images,textures:images.map((_,source)=>({source}))}}).beforeRoot();
       const kept=materials.map(m=>m.pbrMetallicRoughness.baseColorTexture?.index??null);
       const {landmarks,borough}=await import('../js/eclipse/forest.js');
-      const {Texture}=await import('three');
+      const {Texture,BufferGeometry,Float32BufferAttribute}=await import('three');
+      const beam=new BufferGeometry();
+      beam.setAttribute('position',new Float32BufferAttribute([
+        0,0,0, .1,0,0, .1,3,0, 0,3,0,
+        0,4,0, 3,4,0, 3,4.1,0, 0,4.1,0
+      ],3));
+      beam.setIndex([0,1,2,0,2,3,4,5,6,4,6,7]);
+      beam.computeVertexNormals();
+      projectSurface(beam,'oak');
+      const uv=beam.attributes.uv;
+      for(const [a,b] of [[0,3],[4,5]])
+        if(Math.abs(uv.getX(a)-uv.getX(b))<2||uv.getY(a)!==uv.getY(b))throw Error('Grain crosses beam');
       const original=URL.createObjectURL;
       let png=0;
       URL.createObjectURL=function(blob){
@@ -34,7 +45,22 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
           const objects=await forestSet(()=>0,city,glow);
           if(objects.length!==sites.length+3)throw Error('Missing landmark');
           const district=objects.at(-1);
-          if(!district.userData.district||district.children.length!==(city?10:6))throw Error('Missing street or valley');
+          if(!district.userData.district)throw Error('Missing street or valley');
+          for(const name of city?['Weavers’ row','Apothecaries’ row','Aetheris bell towers','South gate','Last cart','Road signals']:
+            ['River current','Reed lashings','Cork float','East fork','Loose board','Double binding','Last crossing','Western firs','Eastern firs','War pass','Northern firs']){
+            if(!district.getObjectByName(name))throw Error('Missing '+name);
+            if(city&&name!=='Last cart'&&name!=='Road signals'&&!district.getObjectByName(name+' lights'))throw Error('Unlit '+name);
+          }
+          if(!city){
+            const home=objects[sites.findIndex(([id])=>id==='cottage')];
+            let glass;
+            home.traverse(m=>{if(m.material?.name==='ffad33*')glass=m.material});
+            if(!glass?.emissiveMap?.image)throw Error('Missing hearth gradient');
+            for(const step of [1,3,5]){
+              home.userData.story({step,seen:{}},1,true);
+              if((glass.emissiveIntensity>.1)!==(step!==3))throw Error('Incorrect fire state '+step);
+            }
+          }
           if(!district.getObjectByName(city?'South gate':'Last crossing'))throw Error('No southern approach');
           for(const m of district.children){
             const g=m.geometry;

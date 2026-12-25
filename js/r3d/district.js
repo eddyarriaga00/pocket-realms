@@ -67,12 +67,30 @@ export function district(terrain,city){
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
   if(city){
     const lamps=[];
+    // Street windows are flush with solid backing. Spend the old box
+    // budget on leaded panes and a gradient, still one batch per street.
+    function casement([x,y,z,warm]){
+      const glass=warm?0xffcb87:0x88adcb;
+      const at=(u,v)=>[x,y+v,z+u];
+      for(const [bottom,top] of [[0,.58],[.62,.93]]){
+        const start=colors.length;
+        face(at(-.155,bottom),at(.155,bottom),at(.155,top),at(-.155,top),glass);
+        for(let i=0;i<4;i++){
+          const gain=warm?(i<2?1:.53):(i<2?.28:.6);
+          colors[start+i*3]*=gain;
+          colors[start+i*3+1]*=gain*(warm?.81:1);
+          colors[start+i*3+2]*=gain*(warm?.62:1);
+        }
+      }
+      // A lead chevron above the crossbar.
+      for(const s of [-1,1])face(at(0,.93),at(.155*s,.725),at(.155*s,.68),at(0,.885),0x392836);
+    }
     // Cull a facade and its windows together when the orbit camera
     // moves behind it. Other streets stay visible across the lane.
     function facade(name,edge){
       const masonry=edge==='north'||edge==='south';
       batch(name,surface(masonry?'ashlar':'lime')).userData.edge=edge;
-      for(const pane of lamps)block(...pane);
+      for(const pane of lamps)if(pane.length===4)casement(pane);else block(...pane);
       batch(name+' lights',light).userData.edge=edge;
       lamps.length=0;
     }
@@ -97,6 +115,10 @@ export function district(terrain,city){
           block(u-side*.1,y+2.19,z+v,.28,.18,1.57,0x704b3e);
           // Split doors with iron strap hinges and a brass pull.
           const door=u-side*.064;
+          for(const offset of [-.31,0,.31]){
+            const plane=door-side*.004,mid=z+v+offset;
+            face([plane,y+.09,mid],[plane,y+.09,mid+.018],[plane,y+2.18,mid+.018],[plane,y+2.18,mid],0x21191e);
+          }
           for(const cross of [.31,1.78]){
             block(door,y+cross,z+v,.04,.075,1.13,0x232437);
           }
@@ -104,14 +126,29 @@ export function district(terrain,city){
           for(const level of [h*.61+.32,2.51]){
             if(level===2.51&&h<5.85)continue;
             block(u,y+level,z+v,.11,1.26,1,0x422e39);
-            for(const pane of [-.19,.19])lamps.push([u-side*.07,y+level+.13,z+v+pane,.045,.93,.31,rand()>.3?0xffc575:0x64859c]);
+            block(u-side*.09,y+level-.03,z+v,.24,.09,1.17,0x77523a);
+            const warm=rand()>.3;
+            // Keep the original sequence of seeded building placements.
+            const shade=rand();
+            for(const pane of [-.19,.19])lamps.push([u-side*.074,y+level+.13,z+v+pane,warm]);
+            const shutter=u-side*.062;
+            for(const dir of [-1,1]){
+              const edge=z+v+dir*.52,tip=edge+dir*(.12+.13*shade);
+              face([shutter,y+level,edge],[shutter,y+level,tip],[shutter,y+level+1.21,tip],[shutter,y+level+1.21,edge],side<0?0x39716c:0x813d40);
+            }
           }
         }
         // Scalloped awnings above the shops, clear of the walking lane.
         for(let k=0;k<8;k++){
           const at=z-1.68+k*.48,col=k%2?0xc9ae7a:j%2?0x316060:0x963d41;
-          block(front-side*.57,y+2.29,at,1.24,.14,.48,col);
-          block(front-side*1.16,y+2.11,at,.08,.23,.48,col);
+          const hem=(d,h,w)=>[front-side*d,y+h,at+w];
+          const sag=.046*Math.sin(Math.PI*(k+.5)/8);
+          const cloth=(d,h,q,r,gain)=>face(hem(d,h,-.24),hem(d,h,.24),hem(q,r,.24),hem(q,r,-.24),col,gain);
+          cloth(.08,2.51,.66,2.29,1);
+          cloth(.66,2.29,1.16,2.23,.91);
+          cloth(1.16,2.23,1.16,2.08,.84);
+          cloth(1.161,2.11,1.161,2.08,1.12);
+          face(hem(1.16,2.08,-.24),hem(1.16,2.08,.24),hem(1.16,2-sag,.14),hem(1.16,2-sag,-.14),col,.78);
         }
       }
       facade(side<0?'Weavers’ row':'Apothecaries’ row',side<0?'west':'east');

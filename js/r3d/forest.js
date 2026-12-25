@@ -4,7 +4,7 @@ import {dressEaves} from './eaves.js';
 import {deerPath} from '../eclipse/ridge.js';
 import {palmWorld} from './grip.js';
 import {district} from './district.js';
-import {swatch,finishSurface,landmarkSurfaces} from './masonry.js';
+import {swatch,hearthGlass,arlenCloth,finishSurface,landmarkSurfaces} from './masonry.js';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {stations} from '../eclipse/winter.js';
@@ -802,7 +802,7 @@ function dressHearth(scene,glowTex){
   const bell=scene.getObjectByName('DoorBell'),patch=scene.getObjectByName('PitchPatch');
   const soot=scene.getObjectByName('SootSun'),brace=scene.getObjectByName('StormBrace');
   let fire;
-  scene.traverse(o=>{if(o.material?.name==='ffad33*')fire=o.material});
+  scene.traverse(o=>{if(o.material?.name==='ffad33*'){fire=o.material;hearthGlass(o,true)}});
   const amber=fire?.color.clone();
   scene.userData.story=(f,t,calm)=>{
     const n=f.winter?.index||0;
@@ -1320,6 +1320,8 @@ export async function forestSet(terrain,city=false,glowTex,frost={value:0},patch
       /* lit paper, not yellow glass: windows and lamp panes glow the colour of a paper screen with a flame behind it; brass turns to worn copper */
       if(m.name&&m.name.startsWith('ffad33')){m.color.setRGB(1,.78,.62);if(m.emissive)m.emissive.setRGB(.92,.5,.34)}
       else if(m.name&&m.name.startsWith('edb24a'))m.color.setRGB(.5,.24,.15);
+      if(m.name==='ffd27a*')hearthGlass(mesh,false);
+      if(name==='arlen'&&['f0dcb5','558da7','ba5961'].includes(m.name))arlenCloth(mesh);
       finishSurface(mesh);
       if(!city&&m.map===swatch('slate'))snowcap(m,frost,1);
       if(name==='beacon'&&m.emissive?.getHex())scene.userData.lamp=m;

@@ -968,9 +968,9 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role,sti
         float nape=1.-smoothstep(.05,.14,rest.z);
         if(keeper==1.){
           float silver=smoothstep(.14,.95,tuft+.24*fibre);
-          lock+=.19*silver+.075*(1.-fall);
+          lock+=.12*silver+.09*(1.-fall);
         }
-        lock*=mix(.85,.92,nape)+.16*tuft+.18*nape*(1.-along);
+        lock*=mix(.85,.92,nape)+.16*tuft*detail+.18*nape*(1.-along);
         albedo=hair*lock*(1.+.35*grain*detail+.23*fibre+.14*sin(across*.7));
       }else if(panel==24.){
         vec2 p=vec2(rest.z+(rest.y-1.59)*.65,abs(rest.x))*vec2(70.,87.);
@@ -1336,7 +1336,8 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role,sti
         float skinEdge=smoothstep(.18,.89,grazing)*smoothstep(1.73,1.81,rest.y);
         diffuseColor.rgb+=albedo*vec3(.21,.109,.072)*skinEdge;
         polish=(order==1. && keeper==0. && youth<.1) ? .105 : .18;
-      }else if(panel==3.)polish=.28;
+      }else if(panel==25.&&keeper!=0.)polish=.24;
+      else if(panel==3.)polish=keeper==1.?.16:.28;
       else if(panel==18.)polish=.24+.43*smoothstep(.06,.3,albedo.r);
       specularStrength*=polish;
     `).replace('#include <opaque_fragment>',`
@@ -1350,6 +1351,13 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role,sti
         float portrait=(order==1. && keeper==0. && youth<.1)?1.:0.;
         vec3 fill=reflectedLight.indirectDiffuse;
         outgoingLight+=fill*vec3(.32,.19,.14)*bounce;
+        if(keeper!=0.){
+          // Broad warm bounce under the brow. Tied to the scene light
+          // rather than emissive paint so a dark room stays dark.
+          vec3 soft=sqrt(max(fill,vec3(0.)));
+          outgoingLight+=bounce*(.74+.26*upper)*
+            (fill*vec3(.82,.49,.29)+soft*vec3(.18,.105,.065));
+        }
         if(portrait>0.){
           // The bright sliver across the nose should not overpower the
           // cheek in the shade. Keep the fill tied to ambient irradiance.
@@ -1358,6 +1366,10 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role,sti
           outgoingLight+=bounce*(.64+.36*upper)*
             (fill*vec3(1.12,.89,.69)+soft*vec3(.17,.124,.089));
         }
+      }else if(keeper!=0.&&(panel==1.||panel==25.)){
+        float edge=1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.);
+        vec3 sky=reflectedLight.indirectDiffuse;
+        outgoingLight+=sky*.19+sqrt(max(sky,vec3(0.)))*vec3(.095,.127,.154)*edge*edge;
       }else if(panel==3.||panel==18.||panel==19.){
         float nap=1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.);
         vec3 fill=reflectedLight.indirectDiffuse;
