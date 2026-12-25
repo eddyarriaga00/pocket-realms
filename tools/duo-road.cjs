@@ -108,6 +108,11 @@ const { webkit } = require('playwright');
         click('done');
         if (document.querySelector('#talkText').textContent !== q.done)
           throw Error('missing ending');
+        if(q.from==='ilsa'){
+          const before=P.inv.coin;
+          click('give');
+          if(P.inv.coin!==before-5||!P.stats.houseWord?.ilsa?.gift)throw Error('gift from pay');
+        }
         g.closeTalk();
         if (!g.nq().done[q.id]) throw Error(q.id);
       }

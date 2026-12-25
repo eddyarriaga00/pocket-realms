@@ -1,4 +1,4 @@
-import {honours,earned,standing,concession,officeRank,saluteLine} from './eclipse/standing.js';
+import {honours,earned,standing,concession,officeRank,saluteLine,houses,reputation,opinion,remember as rememberHouse,recollection,rumor,hearsThreat} from './eclipse/standing.js';
 import {trackIndex,walkBack,listenAgain,railHare} from './eclipse/echoes.js';
 import {bankAction,workBank,braid,bridgeMemory,cordHint} from './eclipse/reedbank.js';
 import {outsidePull} from './eclipse/thread.js';
@@ -1127,7 +1127,7 @@ function gainXP(n) {
   while (P.xp >= needXP(P.lvl)) {
     P.xp -= needXP(P.lvl); P.lvl++; P.maxHp += 6; P.hp = P.maxHp; setTimeout(() => earnGlass(80), 1200);
     if(inTale())for(const h of honours){
-      if((h.level===P.lvl||h.id==='trail'&&P.lvl===h.goal)&&earned(P,h))toast('Title earned · '+h.name,3400);
+      if((h.level===P.lvl||h.unit==='levels'&&P.lvl===h.goal)&&earned(P,h))toast('Title earned · '+h.name,3400);
     }
     const art = Object.values(ARTS).find(a => a.lvl === P.lvl && artOpen(a));
     sfx('level'); buzz([30, 50, 60]); banner('LEVEL UP', 'LEVEL ' + P.lvl, art ? `New skill: ${art.name}${exploringEclipse() ? ' · Pause → Skills' : art.key > 3 ? ' · set it in Phone → Skills' : ' [' + art.key + ']'}` : exploringEclipse()?'+6 max HP · Spend your point in Character':'+6 max HP · +1 attribute point (Phone → Profile)', 'level', 2800);
@@ -2032,7 +2032,7 @@ function damage(e, n, a, o = {}) {
   if (e.hp <= 0 && !e.dead) {
     if(e.forestShade && inForestChapter())P.stats.lostForest.defeated=true;
     e.dead = true; P.stats.kills++;
-    if(inTale()&&P.stats.kills===10&&P.lvl>=5)toast('Title earned · Thornblade',3400);
+    if(inTale()&&P.stats.kills===10&&P.lvl>=5)toast('Title earned · Man-at-Arms',3400);
     petGain(); beastLearn(e); if (e.great) greatDown(e);
     if (o.by !== 'bot' && e.kind !== 'hare' && !e.ramp && !P.dead) {
       if (P.stats.echoEnd === 'archive') P.hp = Math.min(P.maxHp, P.hp + 3);
@@ -5341,6 +5341,13 @@ function renderTalk() {
   if (other) actions.insertAdjacentHTML('beforeend', `<button data-talk="switch">${questState(other) === 'ready' ? '✓ ' : ''}${other.ch ? 'Main story' : 'Side quest'}</button>`);
   for (const x of interviews(n)) actions.insertAdjacentHTML('beforeend', `<button data-talk="ask" data-request="${x.id}">Ask · ${x.title}</button>`);
   if (n.shop) $('#talkBtns').insertAdjacentHTML('afterbegin', '<button data-talk="shop">🛒 Trade</button>');
+  if(trader){
+    const state=opinion(P.stats,n.id,clock.day);
+    if(state)$('#talkName small').textContent+=' · '+state;
+    const memory=recollection(P.stats,n.id,clock.day);
+    if(memory&&!cine)$('#talkText').textContent=memory+' '+$('#talkText').textContent;
+    actions.insertAdjacentHTML('beforeend','<button data-talk="house">Speak privately</button>');
+  }
   if(trader && roadMemory(n.id)){
     actions.insertAdjacentHTML('beforeend','<button data-talk="memory">Ask about Elias</button>');
     return;
@@ -5365,21 +5372,43 @@ function recentSales(n){
   const ledger=P.stats.merchantSales||={};
   return ledger[n.id]||=[];
 }
+function houseConversation(n,step=''){
+  const m=P.stats.houseWord?.[n.id],coin=P.inv.coin||0;
+  const option=(action,label,disabled=false)=>`<button data-talk="${action}" ${disabled?'disabled':''}>${label}</button>`;
+  reply=true;
+  $('#talk').scrollTop=0;
+  $('#talkQuest').className='hide';
+  const state=opinion(P.stats,n.id,clock.day);
+  $('#talkName small').textContent=roadTraders[n.id].role+(state?' · '+state:'');
+  const threat=step==='warn';
+  $('#talkText').textContent=threat?'Demand protection money? They’ll remember the threat. Their trading partner will hear by tomorrow.':
+    recollection(P.stats,n.id,clock.day)||'We’re putting a little by for '+houses[n.id][2]+'. Five mon would do it.';
+  if(!step&&!m?.gift&&(!m?.took||m.paid)&&state)
+    $('#talkText').textContent+=' We’re collecting for '+houses[n.id][2]+'.';
+  const back=option('echoBack','Back');
+  let actions='';
+  if(threat)actions=option('take','Threaten · take 8 mon');
+  else if(!step){
+    if(m?.took&&!m.paid)actions=option('repay','Make amends · 10 mon',coin<10);
+    else if(!m?.gift)actions=option('give','Help out · 5 mon',coin<5);
+    if(!m?.took)actions+=option('warn','Demand protection money…');
+  }
+  $('#talkBtns').innerHTML=actions+back+option('bye','Goodbye');
+}
 function traderStock(n){return (exploringEclipse()&&roadTraders[n.id]?.stock)||n.shop}
 function traderPrice(item,base,n){
   const cost=price(base);
-  return exploringEclipse() ? Math.max(1,cost-concession(standing(P),n.id),SELL[item]||0) : cost;
+  return exploringEclipse() ? Math.max(1,cost-concession(standing(P),n.id,P.stats,clock.day),SELL[item]||0) : cost;
 }
 function renderShop(n) {
-  const key = 'shop' + n.id + tradePage + repRank() + (P.stats.recipe||'') + JSON.stringify(P.inv); if (key === talkKey) return; talkKey = key;
+  const key = 'shop' + n.id + tradePage + clock.day + ':' + repRank() + (P.stats.recipe||'') + JSON.stringify(P.inv); if (key === talkKey) return; talkKey = key;
   drawTalkFace(n);
   $('#talkName').innerHTML = `<b>${n.name}</b><small>${(exploringEclipse()&&roadTraders[n.id]?.role)||n.role}${repRank() ? ' · ' + REP[repRank()][0] + ' −' + repRank() * 5 + '%' : ''} · you have ${tradeMoney(P.inv.coin || 0)}</small>`;
-  const title=exploringEclipse()&&standing(P),discount=concession(title,n.id);
-  if(discount)$('#talkName small').textContent+=' · '+title.name+' · save up to '+discount+' mon';
-  $('#talkText').textContent = discount&&tradePage==='buy'?
-    ({stag:'Even the stag lets you close. Take the smaller price.',blade:'Leave a coin in your purse, Thornblade. You’ve earned it.',
-      lamp:'Lamp Bearer, the road keeps my shelves full. Let me pay a little back.',
-      warden:'Warden. You’ve carried something for every one of us. Our price, then.'}[title.id]):'';
+  const road=exploringEclipse()&&roadTraders[n.id],title=road&&standing(P);
+  const discount=road?concession(title,n.id,P.stats,clock.day):0;
+  if(discount)$('#talkName small').textContent+=discount<0?' · Distrust +1 mon':' · Save up to '+discount+' mon';
+  $('#talkText').textContent=road&&tradePage==='buy'?recollection(P.stats,n.id,clock.day)||
+    (discount&&title?'For the '+title.name+', I can take a little off.':''):'';
   const plan=exploringEclipse()&&pinnedRecipe();
   const row = (k, price, act, n2) => `<button class="sitem ${act === 'buy' && (P.inv.coin || 0) < price ? 'short' : ''}" data-${act}="${k}"><img src="${ICON_URL[k]}" alt=""><span>${ITEM_NAMES[k]}${n2 ? ' ×' + n2 : ''}${plan?.cost[k]?`<small>${plan.name} · ${P.inv[k]||0}/${plan.cost[k]}</small>`:''}</span><em>${tradeMoney(price)}</em></button>`;
   const buyback=recentSales(n);
@@ -5430,6 +5459,14 @@ $('#talk').addEventListener('click', e => {
       qtT = 0; renderQuest(); save();
     } else renderTalk();
     sfx('ui'); return;
+  }
+  if(exploringEclipse()&&Object.hasOwn(houses,n.id)&&!shopOn&&!cine){
+    if(a==='house'){houseConversation(n);return}
+    if(a==='warn'){houseConversation(n,'warn');return}
+    if(['give','take','repay'].includes(a)){
+      if(!reply||!rememberHouse(P,n.id,a,clock.day))return;
+      renderInv();save(true);sfx('ui');houseConversation(n,'result');return;
+    }
   }
   if(a==='memory' && exploringEclipse() && roadMemory(n.id)){
     const [,line]=roadMemory(n.id);
@@ -5485,7 +5522,7 @@ $('#talk').addEventListener('click', e => {
     if (q.t === 'deliver') P.inv[q.key] -= (q.qty ?? q.n);
     delete nq().on[q.id]; nq().done[q.id] = 1;
     if(exploringEclipse()&&roadTraders[n.id]?.order===q){
-      for(const h of honours)if((h.id==='lamp'||h.id==='warden')&&h.count(P)===h.goal&&earned(P,h))
+      for(const h of honours)if((h.id==='lamp'||h.id==='warden')&&h.count(P,reputation(P))===h.goal&&earned(P,h))
         toast('Title earned · '+h.name,3400);
     }
     if (P.stats.trackedQuest === q.id) { delete P.stats.trackedQuest; qtT = 0; }
@@ -5504,6 +5541,9 @@ $('#talk').addEventListener('click', e => {
       }
       $('#talkQuest').className='hide';
       $('#talkBtns').innerHTML='<button data-talk="echoBack">Back</button><button data-talk="bye" class="go">Goodbye</button>';
+      const account=P.stats.houseWord?.[n.id];
+      if(!account?.gift&&(!account?.took||account.paid)&&(P.inv.coin||0)>=5)
+        $('#talkBtns').insertAdjacentHTML('afterbegin','<button data-talk="give">Leave 5 mon for '+houses[n.id][2]+'</button>');
       renderInv();renderQuest();checkFeats();save();return;
     }
     if (q.ch && cine) { const c = cine; if (ending) c.q = { ...q, sys: q[a] }; c.margin = true; c.k = 0; chat('✦ Margin', q.sys, 'sys'); $('#talkBtns').innerHTML = '<button data-talk="bye" class="go">Continue</button>'; sfx('rank'); cineShow(); renderInv(); renderQuest(); checkFeats(); save();
@@ -5850,18 +5890,27 @@ function cordCard(){
 }
 function titleBook(){
   if(!inTale())return '';
-  const current=standing(P),mode=P.stats.roadTitle||'auto';
+  const r=reputation(P),current=standing(P,r),mode=P.stats.roadTitle||'auto';
   const row=(id,name,detail,locked=false)=>`<button data-honour="${id}" aria-pressed="${mode===id}" ${locked?'disabled':''}><b>${name}</b><small>${detail}</small></button>`;
+  const groups=new Map();
+  for(const h of honours){
+    if(!groups.has(h.group))groups.set(h.group,[]);
+    groups.get(h.group).push(h);
+  }
+  const ledger=Object.entries(P.stats.houseWord||{}).filter(([id])=>Object.hasOwn(houses,id)).map(([id,m])=>
+    `<p><b>${houses[id][0]}</b> · ${[m.gift?'Gave 5 mon for '+houses[id][2]:'',m.took?(m.paid?'Repaid the debt':'Took 8 mon by threat'):''].filter(Boolean).join(' · ')}</p>`).join('');
   return `<details class="honours"><summary>Titles · ${current?.name||'Untitled'}</summary>
-    <p>Travelers recognize your title. People defer to higher ranks. Only the title you wear counts.</p>
-    ${row('auto','Wear highest earned','Change automatically as your reputation grows.')}
-    ${honours.map(h=>{
-      const progress=(h.level?'Level '+Math.min(P.lvl,h.level)+'/'+h.level+' · ':'')+
-        Math.min(h.count(P),h.goal)+'/'+h.goal+' '+h.unit;
-      const shop=h.shop==='mei'?'Mei':h.shop==='kaji'?'Kaji':'Road shops';
-      return row(h.id,'✦'.repeat(h.rank)+' '+h.name,progress+(h.saving?' · '+shop+' up to −'+h.saving+' mon per item':''),!earned(P,h));
-    }).join('')}
-    ${row('none','Go untitled','Travel without the honors or shop benefits.')}
+    <div class="renown"><b>Respect ${r.respect}</b><b>Fear ${r.fear}</b></div>
+    <p>Orders and gifts earn respect. Threats spread fear. Changing your title won’t change what people remember.</p>
+    ${ledger?`<details><summary>Household accounts</summary>${ledger}</details>`:''}
+    ${row('auto','Wear highest earned','Follow your highest rank. Outlaw names are yours to choose.')}
+    ${[...groups].map(([group,list])=>`<details><summary>${group} · ${list.filter(h=>earned(P,h,r)).length}/${list.length}</summary>${list.map(h=>{
+      const progress=(h.level>1?'Level '+Math.min(P.lvl,h.level)+'/'+h.level+' · ':'')+
+        Math.min(h.count(P,r),h.goal)+'/'+h.goal+' '+h.unit;
+      const shop=houses[h.shop]?.[0]||'Road shops';
+      return row(h.id,(h.rank?'✦'.repeat(h.rank):'◇')+' '+h.name,progress+(h.saving?' · '+shop+' up to −'+h.saving+' mon per item':''),!earned(P,h,r));
+    }).join('')}</details>`).join('')}
+    ${row('none','Go untitled','Set aside your rank and its trade privileges.')}
   </details>`;
 }
 function kidProfile() {
@@ -6155,7 +6204,7 @@ $('#tabbody').addEventListener('click', e => {
     const id=honour.dataset.honour;
     if(!['none','auto'].includes(id)&&!honours.some(h=>h.id===id&&earned(P,h)))return;
     P.stats.roadTitle=id;
-    const book=honour.closest('details');
+    const book=honour.closest('.honours');
     book.querySelector('[aria-pressed=true]')?.setAttribute('aria-pressed','false');
     honour.setAttribute('aria-pressed','true');
     book.querySelector('summary').textContent='Titles · '+(standing(P)?.name||'Untitled');
@@ -10717,13 +10766,21 @@ let redT = -Infinity; function redLight(cop,x,y) { const now = performance.now()
   if (WATCH.red(cop,x,y)) { FEED.event('red'); } else if (!cop) float(P.x, P.y - 30, 'Red light!', '#ff5a7a'); }
 const G3 = {
   playerOffice(){return childActive()&&childBeat()?.asElias?3:standing(P)?.rank||0},
+  fearsHero(e){
+    if(!exploringEclipse()||!P.stats.houseWord)return false;
+    if(e.npc){
+      const state=opinion(P.stats,e.id,clock.day);
+      return state==='afraid'||state==='warned';
+    }
+    return !!(e.look?.relation&&hearsThreat(P.stats,e.name,clock.day));
+  },
   localOffice(e){
     if(e.id!=null&&net.peers.get(e.id)===e)return 0;
     return officeRank(localRole(e));
   },
   get viewportHeight(){return gameHeight},
   recogniseStag(){
-    toast('The stag lowers his head and goes back to grazing. Title earned · Friend of the Stag.',3900);
+    toast('The stag lowers his head and goes back to grazing. Title earned · Gamekeeper.',3900);
     save();
   },
   trailBond(kind,level){
@@ -10742,7 +10799,8 @@ const G3 = {
     const title=standing(P);
     const remembered=familiarGreeting(name,P.stats,turn);
     const news=roadGreeting(name,P.stats,clock,line,turn);
-    const greeting=title&&turn%3===0?saluteLine(title,name):turn%3===1&&news!==line?news:remembered||news;
+    const report=turn%3===0&&rumor(P.stats,name,clock.day);
+    const greeting=report||(title&&turn%3===0?saluteLine(title,name):turn%3===1&&news!==line?news:remembered||news);
     toast(name+' — “'+greeting+'”',4200);
     return true;
   },

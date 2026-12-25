@@ -2827,9 +2827,10 @@ export async function createR3D(G) {
       const target=c.superior==='hero'?G.P:c.superior;
       const tx=target===G.P?target.x:target.px,ty=target===G.P?target.y:target.py;
       st.look=lookPoint.set(tx/TS,gy(tx,ty)+1.48*PS,ty/TS);
-      if(!st.seated)yaw=Math.atan2(tx-x,ty-y);
-      st.listening=true;
-      st.bow=Math.sin(Math.PI*clamp((elapsed-.25)/.88,0,1))*.21;
+      const beat=Math.sin(Math.PI*clamp((elapsed-.25)/.88,0,1));
+      if(!st.seated)yaw=Math.atan2(tx-x,ty-y)+(c.alarmed?.8*beat:0);
+      st.listening=!c.alarmed;
+      st.bow=beat*(c.alarmed?-.15:.21);
     }
     if (yaw === null) yaw = v > 0.4 ? Math.atan2(dx, dy) : st.idleYaw !== undefined ? st.idleYaw : c.yaw;
     // Approach the shortest turn by elapsed time, independent of frame rate.
@@ -3570,7 +3571,10 @@ export async function createR3D(G) {
       const e=c.actor;
       if(!e.npc&&!e.bot&&!e.look?.relation&&e.cross===undefined)continue;
       if(G.net.peers.get(e.id)===e)continue;
-      const target=noticeSuperior(c,nearPeople,rank,TS);
+      const alarmed=c.range<2.8&&G.fearsHero(e);
+      const target=alarmed?'hero':noticeSuperior(c,nearPeople,rank,TS);
+      if(c.alarmed!==alarmed)c.superior=null;
+      c.alarmed=alarmed;
       if(!target){c.superior=null;continue}
       if(target!==c.superior||t-c.noticedAt>.65||t<c.noticedAt){
         c.superior=target;

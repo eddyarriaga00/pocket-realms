@@ -310,3 +310,22 @@ body:has(> #findBox[open]) #hud{visibility:hidden}
 #bag .honours button:disabled{opacity:.72}
 #bag .honours button[aria-pressed=true]{box-shadow:inset 3px 0 #edca89;background:#382e26;color:#ffdb98}
 #bag .honours button[aria-pressed=true] b::after{content:' ✓'}
+#bag .honours details{border-top:1px solid #51453b}
+#bag .honours details summary{font-size:14px;color:#eee1cc}
+#bag .honours .renown{display:flex;gap:12px;padding:0 12px 10px;font:600 15px Georgia,serif;color:#a8deca}
+#bag .honours .renown b+b{color:#f6b7a3}
+#talkBtns [data-talk="take"]{color:#ffd4c1;border-color:#b87466}
+body.r3d.eclipseRoam:not(.scene) #talk.open{
+  border-radius:5px;border:1px solid #907654;background:linear-gradient(145deg,#29222a,#121116 74%);
+  box-shadow:0 8px 26px #0009,inset 0 0 0 4px #171419;
+}
+body.eclipseRoam #talkName b{font:600 20px Georgia,serif;color:#ffe3a6}
+body.eclipseRoam #talkName small{color:#d9c6b4;line-height:1.45;white-space:normal}
+body.eclipseRoam #talkFace{border:1px solid #ae9470;border-radius:4px;background:#5c4844}
+body.eclipseRoam #talk #talkText{color:#f3e9dc}
+body.r3d.eclipseRoam:not(.scene) #talkBtns button{
+  border-radius:3px;border:1px solid #806952;color:#f3e9dc;background:#2d2527;min-height:44px;
+}
+body.r3d.eclipseRoam:not(.scene) #talkBtns :is(.go,[data-talk="give"],[data-talk="repay"]){color:#ffdfa5;border-color:#d2af74;background:#46362c}
+body.r3d.eclipseRoam:not(.scene) #talkBtns [data-talk="take"]{color:#ffd9cc;border-color:#c88b76;background:#532523}
+body.r3d.eclipseRoam:not(.scene) #talkBtns button:disabled{opacity:.55}
