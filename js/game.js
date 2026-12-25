@@ -3107,14 +3107,14 @@ function useAction() {
     const a=animalAction();
     if(useOk(a))return a;
   }
-  const trail=exploringEclipse();
-  if(!trail){ const cb = !boss && !P.car && CAB.nearCab(); if (cb) { const _a = { k: 'Get in', cb, sub: 'Your Aozora Cab' }; if (useOk(_a)) return _a; } }
+  const roaming=exploringEclipse();
+  if(!roaming){ const cb = !boss && !P.car && CAB.nearCab(); if (cb) { const _a = { k: 'Get in', cb, sub: 'Your Aozora Cab' }; if (useOk(_a)) return _a; } }
   const gate = nearest('gate', P.x, P.y, 28);
   if (gate && !boss) { const up = !!FLOORS[FLOOR + 1] && !!P.cleared[FLOOR]; { const _a = { k: FLOOR === 1 ? (up ? 'Ascend' : 'Sealed') : up ? 'Gate' : 'Descend', gate }; if (useOk(_a)) return _a; } }
   const bell = nearest('bell', P.x, P.y, 26);
   if (bell && !boss) { const _a = { k: 'Ring', bell }; if (useOk(_a)) return _a; }
   if (fishing) { const _a = { k: fishing.bite > 0 ? 'Reel!' : 'Wait…' }; if (useOk(_a)) return _a; }
-  if(trail){
+  if(roaming){
     const stop=roadStopNear();if(stop&&useOk(stop))return stop;
   }else{
     if(!boss && FLOOR===1){ const a=WATCH.action(); if(a && useOk(a))return a; }
@@ -3122,7 +3122,7 @@ function useAction() {
   }
   if (P.car && !P.car.loan && !P.car.bike && !P.car.cart && !P.car.boat && TUNE.near()) { const _a = { k: 'Tune' }; if (useOk(_a)) return _a; }
   if (WASH.busy) { const _a = { k: 'Washing', sub: 'Sit tight' }; if (useOk(_a)) return _a; }
-  if (!trail && WASH.near()) { const _a = WANTED.stars ? { k: 'Respray', sub: `$${60 + WANTED.stars * 20} · lose the cops` } : { k: 'Wash', sub: '$12 · repair & shine' }; if (useOk(_a)) return _a; }
+  if (!roaming && WASH.near()) { const _a = WANTED.stars ? { k: 'Respray', sub: `$${60 + WANTED.stars * 20} · lose the cops` } : { k: 'Wash', sub: '$12 · repair & shine' }; if (useOk(_a)) return _a; }
   { const wk = FLOOR === 1 && !boss && !P.pk && (P.swim || (P.car && P.car.boat)) && WRECK.near(); if (wk) { const _a = { k: 'Dive', wk, sub: 'Sunken treasure' }; if (useOk(_a)) return _a; } }
   if (WRECK.diving) return { k: 'Diving', sub: 'Hold on' };
   if(P.car?.skiff && Math.abs(P.car.v)<1 && !fishing){
@@ -3131,9 +3131,9 @@ function useAction() {
     if(w && useOk(action))return action;
   }
   if (P.car) { const _a = { k: 'Exit' }; if (useOk(_a)) return _a; }
-  if(!trail){ const hb = HEIST.near(); if (hb) { const _a = { k: 'Grab cash', hb }; if (useOk(_a)) return _a; } }
+  if(!roaming){ const hb = HEIST.near(); if (hb) { const _a = { k: 'Grab cash', hb }; if (useOk(_a)) return _a; } }
   { const cb = !boss && CHESTS.near(); if (cb) { const _a = { k: 'Open chest', cb }; if (useOk(_a)) return _a; } }
-  if(!trail){
+  if(!roaming){
     { const tq = !boss && !P.pk && TTR.near(); if (tq) { const _a = { k: 'Time trial', tq }; if (useOk(_a)) return _a; } }
     { const tg = !boss && !P.pk && TAGS.near(); if (tg) { const _a = { k: 'Spray', tg }; if (useOk(_a)) return _a; } }
     { const H = !boss && !P.car && cityFloor() && world.town ? world.town.houses.filter(h => h.kind === 'home') : []; for (let i = 0; i < H.length; i++) if (Math.hypot(H[i].door.x - P.x, H[i].door.y - P.y) < 22) { const _a = HOME.doorAction(H[i], i); if (useOk(_a)) return _a; } } // the houses for sale
@@ -3149,9 +3149,9 @@ function useAction() {
     { const bb = !boss && !P.pk && !P.car && !P.riding && BUS.nearBus(); if (bb) { const _a = { k: 'Board', bb, sub: `Sakura Loop · $${2}` }; if (useOk(_a)) return _a; } }
   }
   if (P.sit && !(P.sit.step && CH.sat)) { const _a = { k: 'Stand' }; if (useOk(_a)) return _a; }
-  if(!trail){ const vm = !boss && !P.pk && !P.car && nearObj(o => o.type === 'furn' && o.kind === 'vend', 22); if (vm) { const _a = { k: 'Drink', vm }; if (useOk(_a)) return _a; } }
+  if(!roaming){ const vm = !boss && !P.pk && !P.car && nearObj(o => o.type === 'furn' && o.kind === 'vend', 22); if (vm) { const _a = { k: 'Drink', vm }; if (useOk(_a)) return _a; } }
   { const bn = !boss && !P.pk && !P.car && !P.riding && nearObj(o => o.type === 'furn' && o.kind === 'bench', 20); if (bn) { const _a = { k: 'Sit', bn }; if (useOk(_a)) return _a; } }
-  if(!trail){
+  if(!roaming){
     { const fs = !boss && !P.pk && nearest('stall', P.x, P.y, 34); if (fs && fs.truck) { const _a = { k: 'Order', fs }; if (useOk(_a)) return _a; } }
     { const rs = !boss && RESCUE.action(); if (rs) { const _a = rs; if (useOk(_a)) return _a; } } // a cat on the roof, a kid on the street
   }
@@ -3161,10 +3161,10 @@ function useAction() {
   for (const n of npcs) { const d = dist(n, P); if (d < talkDistance) { np = n; talkDistance = d; } }
   if (np && !boss) { const _a = { k: 'Talk', np }; if (useOk(_a)) return _a; }
   // a door you are standing at outranks whatever wanders past it: passers-by, pets, traffic and parked cars
-  { const rm = !boss && !P.car && cityFloor() && world.town && ROOM.near(roomBuildings(trail)); if (rm) { const _a = rm; if (useOk(_a)) return _a; } } // every other building downtown has a door you can walk through
-  if(!trail){ const wk = CV && !boss && !P.car && !P.riding && !P.pk && !trial && !duel && cityFloor() && nearWalker(); if (wk) { const _a = { k: 'Talk', wk: wk[0], wi: wk[1], sub: CV.person(wk[0], wk[1]).name }; if (useOk(_a)) return _a; } } // anyone on the pavement
+  { const rm = !boss && !P.car && cityFloor() && world.town && ROOM.near(roomBuildings(roaming)); if (rm) { const _a = rm; if (useOk(_a)) return _a; } } // every other building downtown has a door you can walk through
+  if(!roaming){ const wk = CV && !boss && !P.car && !P.riding && !P.pk && !trial && !duel && cityFloor() && nearWalker(); if (wk) { const _a = { k: 'Talk', wk: wk[0], wi: wk[1], sub: CV.person(wk[0], wk[1]).name }; if (useOk(_a)) return _a; } } // anyone on the pavement
   { const an = !boss && FAUNA.pettable(); if (an) { const _a = { k: 'Pet', an }; if (useOk(_a)) return _a; } }
-  if(!trail){
+  if(!roaming){
     { const tc = !boss && !P.riding && !P.car && !P.pk && !trial && !duel && cityFloor() && r3 && r3.trafficCar && r3.trafficCar(P.x / T, P.y / T, 1.9); if (tc) { const _a = { k: 'Jack', tc, sub: CAR_NAME[tc.model] || 'Car' }; if (useOk(_a)) return _a; } } // a car in traffic: pull the driver out
     { const cr = !boss && !P.riding && !trial && !duel && nearest('car', P.x, P.y, 30); if (cr) { const _a = { k: 'Drive', cr }; if (useOk(_a)) return _a;
       const search=storageLoot.action(cr); if(useOk(search))return search; } }
@@ -3175,7 +3175,7 @@ function useAction() {
   const ta = !trial && nearest('trial', P.x, P.y, 30); if (ta && !boss) { const _a = { k: 'Trial', ta }; if (useOk(_a)) return _a; }
   const ca = nearest('cache', P.x, P.y, 26); if (ca && !cacheOpen(ca)) { const _a = { k: 'Open', ca }; if (useOk(_a)) return _a; }
   const qb = nearest('qboard', P.x, P.y, 30);
-  if (qb) { const _a = trail ? {k:'Read',sub:'Road notices',roadBoard:true} : { k: 'Jobs', qb }; if (useOk(_a)) return _a; }
+  if (qb) { const _a = roaming ? {k:'Read',sub:'Road notices',roadBoard:true} : { k: 'Jobs', qb }; if (useOk(_a)) return _a; }
   const ch = walls.find(w => w.piece === 'chest' && !w.gone && Math.hypot(w.x - P.x, w.y - 6 - P.y) < 28);
   if (ch) { const _a = { k: 'Chest', ch }; if (useOk(_a)) return _a; }
   const plot = walls.find(w => w.piece === 'plot' && !w.gone && w.g >= 1 && Math.abs(w.x - P.x) < 14 && Math.abs(w.y - 4 - P.y) < 14);

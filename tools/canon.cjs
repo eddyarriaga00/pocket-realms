@@ -1,8 +1,8 @@
-const {chromium} = require('playwright');
+const {chromium,webkit} = require('playwright');
 const assert = require('node:assert/strict');
 
 (async () => {
-  const browser = await chromium.launch({
+  const browser = process.env.WEBKIT?await webkit.launch({executablePath:process.env.WEBKIT}):await chromium.launch({
     executablePath: process.env.CHROMIUM,
     args: ['--enable-unsafe-swiftshader']
   });
@@ -95,6 +95,7 @@ const assert = require('node:assert/strict');
       try {
         const limit = Date.now() + 240000;
         while (!await page.evaluate(v => document.querySelector('#bUse').textContent.includes(v), verb)) {
+          assert.deepEqual(errors,[]);
           assert.ok(Date.now() < limit, 'Missing action ' + verb);
           if (verb !== 'Look') await page.keyboard.down('w');
           await page.waitForTimeout(80);
