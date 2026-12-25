@@ -80,6 +80,8 @@ const { webkit } = require('playwright');
       [435, 640, 15, false],
       [640, 435, 15, true],
       [435, 640, 55, false],
+      [450, 640, 55, false],
+      [640, 450, 55, true],
       [669, 951, 84, false],
       [951, 669, 84, true],
     ]) {
@@ -130,6 +132,11 @@ const { webkit } = require('playwright');
       );
       await p.waitForTimeout(550);
       const edges = await p.evaluate(() => {
+        const recovery=document.querySelector('#recovery');
+        if(!recovery.hidden) throw Error(recovery.innerText);
+        recovery.hidden=false;
+        const recoveryBottom=recovery.getBoundingClientRect().bottom;
+        recovery.hidden=true;
         const card = document.createElement('div');
         card.id = 'chapCard';
         card.className = 'in';
@@ -143,17 +150,17 @@ const { webkit } = require('playwright');
         ].map((s) => document.querySelector(s).getBoundingClientRect().bottom);
         card.remove();
         return [
-          ...result,
+          recoveryBottom,...result,
           document.querySelector('#ui').height,
           window.__r3.camera.aspect,
           parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--window-edge')),
 
         ];
       });
-      assert.equal(edges[6], gap > 48 ? gap : 0);
-      assert.deepEqual(edges.slice(0, 5), Array(5).fill(height));
+      assert.equal(edges[7], gap > 48 ? gap : 0);
+      assert.deepEqual(edges.slice(0, 6), Array(6).fill(height));
       assert.ok(
-        Math.abs(edges[5] - width / height) < 0.001,
+        Math.abs(edges[6] - width / height) < 0.001,
         JSON.stringify(edges),
       );
       await p.evaluate(() => {

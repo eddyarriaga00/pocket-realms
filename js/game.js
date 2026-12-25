@@ -11429,10 +11429,31 @@ document.addEventListener('visibilitychange', () => {
 const recovery = document.createElement('div');
 recovery.id = 'recovery';
 recovery.hidden = true;
-recovery.innerHTML = '<span role="status"></span><button type="button">Reload game</button>';
+recovery.innerHTML = '<span role="status"></span><small></small><button type="button" hidden id="retryFrame">Retry scene</button><button type="button">Reload game</button>';
 recovery.lastChild.onclick = () => location.reload();
 document.body.append(recovery);
+const retryFrame=recovery.querySelector('#retryFrame'),frameCode=recovery.querySelector('small');
+let framePhase='start', redrawOnly=false;
+// Show only the source location. Raw exception messages can contain player data.
+function frameFault(error){
+  const location=String(error?.stack||'').match(/([\w.-]+\.js)(?:\?[^:\s]*)?:(\d+)(?::(\d+))?/);
+  const kind=['TypeError','RangeError','ReferenceError','SyntaxError'].includes(error?.name)?error.name:'Error';
+  frameCode.textContent=[framePhase,kind,location&&location.slice(1).filter(Boolean).join(':')].filter(Boolean).join(' · ');
+}
+function retryDrawing(){
+  if(!redrawOnly||failures<3||saveSuspended||lost||document.hidden)return;
+  // Never tick combat, quests or autosave while probing a failed render.
+  try{draw()}catch(error){frameFault(error);recovery.firstChild.textContent='Still unable to draw this scene. Your last save is protected.';return}
+  failures=0;redrawOnly=false;recovery.hidden=true;
+  retryFrame.hidden=true;frameCode.textContent='';
+  cancelAnimationFrame(animationId);
+  resetTiming();lastCallback=performance.now();
+  animationId=requestAnimationFrame(loop);
+}
+retryFrame.onclick=retryDrawing;
+
 function suspendSaves(message){
+  retryFrame.hidden=true;frameCode.textContent="";
   saveSuspended=saveWarning=true;
   recovery.firstChild.textContent=message;
   recovery.hidden=false;
@@ -11448,14 +11469,15 @@ document.addEventListener('webglcontextlost', e => {
   lost = true;
   releaseControls();
   save(true);
-  if(!saveSuspended)recovery.firstChild.textContent = 'Restoring graphics…';
+  if(!saveSuspended&&failures<3)recovery.firstChild.textContent = 'Restoring graphics…';
   recovery.hidden = false;
 }, true);
 document.addEventListener('webglcontextrestored', e => {
   if (e.target.id !== 'gl') return;
   lost = false;
   qualityDirty = true;
-  if(!saveSuspended)recovery.hidden=true;
+  if(failures>=3)retryDrawing();
+  else if(!saveSuspended)recovery.hidden=true;
   resetTiming();
 }, true);
 window.render_game_to_text = () => JSON.stringify({ started, paused, lost, failures, restarts, floor: FLOOR,
@@ -11471,13 +11493,21 @@ function loop(now) {
   if (lost || document.hidden || r3?.renderer.getContext().isContextLost()) return;
   try {
     if (SET.saver && now - last < 1000 / 30 - 1) return;
-    runFrame(now);
+    if(redrawOnly){draw();redrawOnly=false;resetTiming()}
+    else {framePhase='input';runFrame(now)}
     failures = 0;
   } catch (error) {
     console.error('Game frame failed', error);
+    if(!failures)redrawOnly=framePhase==='draw';
     resetTiming();
     if (++failures >= 3) {
-      suspendSaves('Game interrupted. Reload to return to your last save.');
+      if(saveSuspended)return;
+      // The failure counter also blocks lifecycle writes while the loop is halted.
+      releaseControls();
+      retryFrame.hidden=!redrawOnly;
+      recovery.firstChild.textContent=redrawOnly?'Scene interrupted. Retry here or reload your last save.':'Game interrupted. Reload to return to your last save.';
+      frameFault(error);
+      recovery.hidden=false;
     }
   }
 }
@@ -11493,7 +11523,9 @@ function runFrame(now) {
   else if (started && !paused && !traveling) {
     const elapsed = slow > 0 ? Math.min(frame, slow) : 0;
     slow -= elapsed;
+    framePhase='simulation';
     simulation.advance(frame - elapsed * .65);
+    framePhase='hud';
     hud(frame); PARTY.hud($('#heroes'), true, frame); mapRoute(frame); gpsTick(frame);
     if(inForestChapter()&&!paused){
       if(onForestPath()&&!ROOM.inside)keepToForest();
@@ -11501,6 +11533,7 @@ function runFrame(now) {
     }
     if (!hudFocused && now >= miniAt) { drawMini(); miniAt = now + (SET.saver ? 65 : 32); }
   } else { time += frame; net.tick(frame); }
+  framePhase='scene';
   roadRing?.tick(frame);
   cineTick(frame); CUTS.tick(frame); if (started && paused && (phoneOpen() || cine)) riftQTick(frame);
   // Menus already pause simulation. Keep network, controller and phone callbacks
@@ -11516,6 +11549,7 @@ function runFrame(now) {
   const covered = !document.body.classList.contains('cineLive') && ((keeperOpen && !G3.visitPanel) || atlas || $('#journal').classList.contains('open') || phoneOpen() || $('#bag').classList.contains('open'));
   if (qualityDirty || !started || !paused || !covered) {
     coveredSince = 0;
+    framePhase='draw';
     draw();
     qualityDirty = false;
   } else if (!coveredSince) coveredSince = now;
@@ -11530,6 +11564,7 @@ function runFrame(now) {
   // frame time to cover a six-tile margin for turns and pulling away.
   // Dialogue and cutscenes still draw the world behind them. Use their
   // spare time too, but never rebuild an atlas under a menu or in the background.
+  framePhase='stream';
   const staging=paused && (talkNpc || cine || CUTS.on);
   if (started && (!paused || staging) && !covered && !traveling && !warpTarget && !SET.saver &&
       !P.dead && (!P.car || Math.abs(P.car.v)<40) && MAP.baseW===world && MAP.base) {

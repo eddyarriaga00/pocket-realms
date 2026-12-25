@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {viewportBounds} from '../js/game-viewport.js';
 const full={width:435,height:640},normal={height:585,edge:0};
 const vv={width:435,height:585,scale:1};
-for(const [w,h,gap] of [[435,640,55],[640,435,15],[669,951,84],[951,669,84]]){
+for(const [w,h,gap] of [[450,640,55],[900,1280,110],[1280,900,110],[435,640,55],[640,435,15],[669,951,84],[951,669,84]]){
   for(const screen of [{width:w,height:h},{width:h,height:w}]){
     const v={width:w,height:h-gap,scale:1};
     assert.deepEqual(viewportBounds(w,h-gap,screen,v,true),{height:h,edge:gap});

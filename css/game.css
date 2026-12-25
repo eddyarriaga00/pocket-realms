@@ -958,11 +958,15 @@ body.r3d #map.open { display: block; animation: mapIn .22s ease-out; }
 .attr small { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.25; }
 
 #recovery:not([hidden]) {
-  position: fixed; inset: 0; z-index: 2147483647; background: #10172eee;
+  position: fixed; inset: 0 0 auto; height: var(--app-h); z-index: 2147483647; background: #10172eee;
+  overflow-y:auto; touch-action:pan-y;
   display: grid; place-content: center; justify-items: center; gap: 18px;
-  color: white; text-align: center; padding: 24px; font: 600 17px/1.5 system-ui;
+  color: white; text-align: center; padding: calc(20px + var(--st)) calc(20px + var(--sr)) calc(20px + var(--sb)) calc(20px + var(--sl)); font: 600 17px/1.5 system-ui;
+  align-content:safe center;
 }
-#recovery button { border: 0; border-radius: 24px; padding: 14px 24px; background: #8fe9dc; color: #10172e; font: inherit; }
+#recovery small { font: 500 13px/1.5 ui-monospace, monospace; color:#ead1db; overflow-wrap:anywhere; }
+#recovery button { border: 1px solid #d5bc99; border-radius: 4px; padding: 12px 24px; background: #342930; color: #fff3dc; font: inherit; }
+#recovery #retryFrame { background:#f0d6ad; color:#20191b; }
 
 .pet-card .titles .chip, .pet-picks .chip { min-height: 44px; padding-inline: 11px; font-size: 13px; }
 .pet-card .chip:disabled { opacity: .62; }

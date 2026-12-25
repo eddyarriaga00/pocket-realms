@@ -11,8 +11,9 @@ export function viewportBounds(w,h,screen,visual,installed,editing=false){
   if(aligned&&visible>h&&visible-h<=96)bounds.height=Math.ceil(visible);
   if(!installed||editing)return bounds;
   const full=Math.abs(screen.width-w)<=2?screen.height:Math.abs(screen.height-w)<=2?screen.width:0;
+  // The same Duo strip can be 55 CSS pixels at 2x or 110 at 1x.
   const missing=full-h;
-  if(missing>0&&missing<=Math.min(96,h*.15)){
+  if(missing>0&&missing<=Math.min(144,h*.15)){
     bounds.height=full;
     // Paint through the uncertain strip, but keep touch targets reachable
     // when both WebKit measurements still end above the physical edge.
