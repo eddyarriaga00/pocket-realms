@@ -5391,6 +5391,7 @@ function charterCourt(n,choice=''){
   reply=true;
   $('#talk').scrollTop=0;
   $('#talkName small').textContent=m.house+' · '+m.name+' · '+local.status;
+  let terms=[];
   let line=charter.report(P.stats,key,day);
   let note='Respect '+local.respect+' · Fear '+local.fear+' · Orders '+local.orders+'/2';
   let actions='';
@@ -5401,7 +5402,8 @@ function charterCourt(n,choice=''){
     else if(choice==='work'||choice==='care'){
       const g=charter.guilds[choice];
       line=m[choice]+' This gives the '+g.name+' one vote and closes the other bid permanently.';
-      note=g.bill+' · +2 respect · +1 supply per local stop. If this guild leads, '+(choice==='work'?'Kaji charges 1 mon less and Nettle 1 more.':'Nettle charges 1 mon less and Kaji 1 more.');
+      terms=[['Cost',g.bill],['Benefit','+2 respect · +1 supply per local stop'],
+        ['If leading',choice==='work'?'Kaji −1 mon · Nettle +1 mon':'Nettle −1 mon · Kaji +1 mon']];
       const short=Object.entries(g.cost).some(([item,num])=>!(P.inv[item]>=num));
       actions=button('fund-'+choice,short?'Need '+g.bill:'Fund · '+g.bill,short)+button('charter','Compare bids');
     }else{
@@ -5412,7 +5414,8 @@ function charterCourt(n,choice=''){
     note+=' · '+charter.guilds[project].name+' · '+m.sites.map(i=>roadStops[i][0]).join(', ');
     if(choice==='oath'){
       line=m.lord+' asks you to swear, “'+m.oath+'”';
-      note='One patron at a time. Replaces any previous oath. +1 local supply and 1 mon off local prices, up to the shop limit. Change once a day.';
+      terms=[['Oath','Replaces your previous patron. Change once a day.'],
+        ['Benefit','+1 local supply · 1 mon off local prices, up to the shop limit.']];
       actions=button('seal','Swear to '+m.house);
     }else if(P.stats.patronDay===day)note+=local.seal?' · Your seal is active.':' · Return tomorrow to change patron.';
     else if(local.respect<5)note+=' · At 5 respect you may seek patronage.';
@@ -5422,7 +5425,8 @@ function charterCourt(n,choice=''){
   const caption=choice==='work'||choice==='care'?charter.guilds[choice].name:choice==='oath'?'Terms of patronage':m.lord;
   $('#talkQuest').className='busy courtNote';
   $('#talkQuest').dataset.realm=key;
-  $('#talkQuest').innerHTML='<b>✦ '+jesc(caption)+'</b><small>'+jesc(note)+'</small>';
+  $('#talkQuest').innerHTML='<b>✦ '+jesc(caption)+'</b>'+
+    (terms.length?'<dl>'+terms.map(([label,value])=>`<dt>${label}</dt><dd>${jesc(value)}</dd>`).join('')+'</dl>':'<small>'+jesc(note)+'</small>');
   $('#talkBtns').innerHTML=actions+button('echoBack','Back')+button('bye','Goodbye');
 }
 function houseConversation(n,step=''){
@@ -5975,14 +5979,14 @@ function titleBook(){
     groups.get(h.group).push(h);
   }
   const ledger=Object.entries(P.stats.houseWord||{}).filter(([id])=>Object.hasOwn(houses,id)).map(([id,m])=>
-    `<p><b>${houses[id][0]}</b> · ${[m.gift?'Gave 5 mon for '+houses[id][2]:'',m.took?(m.paid?'Repaid the debt':'Took 8 mon by threat'):''].filter(Boolean).join(' · ')}</p>`).join('');
+    `<p class="accountEntry"><b>${houses[id][0]}</b>${[m.gift?'Gave 5 mon for '+houses[id][2]:'',m.took?(m.paid?'Repaid the debt':'Took 8 mon by threat'):''].filter(Boolean).join(' · ')}</p>`).join('');
   return `<details class="honours"><summary>Titles · ${current?.name||'Untitled'}</summary>
     <div class="renown"><b>Respect ${r.respect}</b><b>Fear ${r.fear}</b></div>
     <p>Orders and gifts earn respect. Threats spread fear. Changing your title won’t change what people remember.</p>
     ${ledger?`<details><summary>Household accounts</summary>${ledger}</details>`:''}
     ${charter.societyBook(P.stats,clock.day)}
     ${row('auto','Wear highest earned','Follow your highest rank. Outlaw names are yours to choose.')}
-    ${[...groups].map(([group,list])=>`<details><summary>${group} · ${list.filter(h=>earned(P,h,r)).length}/${list.length}</summary>${list.map(h=>{
+    ${[...groups].map(([group,list])=>`<details><summary>${group}<small>${list.filter(h=>earned(P,h,r)).length} / ${list.length}</small></summary>${list.map(h=>{
       const progress=(h.level>1?'Level '+Math.min(P.lvl,h.level)+'/'+h.level+' · ':'')+
         Math.min(h.count(P,r),h.goal)+'/'+h.goal+' '+h.unit;
       const shop=houses[h.shop]?.[0]||'Road shops';

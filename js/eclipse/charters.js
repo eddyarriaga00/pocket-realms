@@ -161,7 +161,7 @@ export function societyBook(stats,day){
   text+='<p>'+(votes?(votes>0?'Bridgewrights lead by '+votes+'. Kaji offers a discount. Nettle charges more.':'Hearthkeepers lead by '+(-votes)+'. Nettle offers a discount. Kaji charges more.'):'The guilds hold equal influence.')+'</p>';
   for(const [key,m] of Object.entries(marches)){
     const r=region(stats,key,day);
-    text+='<details><summary>'+m.name+' · '+r.status+'</summary><p><b>'+m.house+'</b> · '+m.lord+(stats.patron===key?(r.seal?' · Your patron':' · Seal suspended'):'')+'</p><p>Respect '+r.respect+' · Fear '+r.fear+' · '+m.seats.map(witnessName).join(' &amp; ')+'</p><p>'+report(stats,key,day)+'</p>';
+    text+='<details><summary>'+m.name+'<small>'+r.status+'</small></summary><p><b>'+m.house+'</b> · '+m.lord+(stats.patron===key?(r.seal?' · Your patron':' · Seal suspended'):'')+'</p><p>Respect '+r.respect+' · Fear '+r.fear+' · '+m.seats.map(witnessName).join(' &amp; ')+'</p><p>'+report(stats,key,day)+'</p>';
     if(r.project)text+='<p>'+guilds[r.project].name+' · '+m.sites.map(i=>roadStops[i][0]).join(', ')+'</p>';
     for(const id of m.seats){
       const book=stats.testimony?.[id];
@@ -170,7 +170,7 @@ export function societyBook(stats,day){
         const rec=book[act];
         if(!rec)continue;
         const names=rec.seen.filter(k=>Object.hasOwn(houses,k)||Object.hasOwn(walkers,k)).map(witnessName);
-        text+='<p>Day '+Number(rec.day)+' · '+witnessName(id)+' · '+label+'<br>'+(names.length?'Witnessed by '+names.join(', '):'No other witness')+'</p>';
+        text+='<p class="accountEntry"><b>Day '+Number(rec.day)+' · '+witnessName(id)+' · '+label+'</b>'+(names.length?'Witnessed by '+names.join(', '):'No other witness')+'</p>';
       }
     }
     text+='</details>';

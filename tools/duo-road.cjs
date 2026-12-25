@@ -178,13 +178,20 @@ const { webkit } = require('playwright');
     });
     const press=async action=>p.tap('[data-talk="'+action+'"]');
     await press('charter');
+    const checkCourt=async()=> {
+      assert.ok(await p.locator('#talk').evaluate(el=>el.scrollWidth<=el.clientWidth+1 &&
+        el.querySelectorAll('.courtNote dt').length>=2 &&
+        [...el.querySelectorAll('#talkBtns button')].every(b=>b.offsetHeight>=44)));
+    };
     await press('bid-work');
+    await checkCourt();
     await p.screenshot({path:'/tmp/guild-offer.png'});
     await press('fund-work');
     assert.deepEqual(await p.evaluate(()=>[__game.P.inv.wood,__game.P.inv.iron,__game.P.stats.charters.lantern.guild]),[4,1,'work']);
     await press('oath');
     await p.setViewportSize({width:450,height:640});
     await p.waitForTimeout(350);
+    await checkCourt();
     await p.screenshot({path:'/tmp/house-oath.png'});
     await press('seal');
     assert.equal(await p.evaluate(()=>__game.P.stats.patron),'lantern');

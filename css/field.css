@@ -301,48 +301,92 @@ body:has(> #findBox[open]) #hud{visibility:hidden}
   #findBox .findAll + small{font-size:11px}
 }
 
-#bag .honours{margin:10px 0;border:1px solid #76624c;background:#17151bec;color:#f6ead5;text-align:left}
-#bag .honours summary{padding:14px 12px;cursor:pointer;color:#ffdb98;font:600 15px Georgia,serif}
-#bag .honours p{margin:0 12px 12px;font-size:13px;line-height:1.45}
-#bag .honours button{width:100%;display:grid;gap:4px;min-height:48px;text-align:left;padding:10px 12px;background:transparent;color:inherit;border:0;border-radius:0;border-top:1px solid #51453b;white-space:normal}
-#bag .honours button b{font:600 14px Georgia,serif}
-#bag .honours button small{font-size:12px;line-height:1.45;color:#ded2c4}
-#bag .honours button:disabled{opacity:.72}
-#bag .honours button[aria-pressed=true]{box-shadow:inset 3px 0 #edca89;background:#382e26;color:#ffdb98}
-#bag .honours button[aria-pressed=true] b::after{content:' ✓'}
-#bag .honours details{border-top:1px solid #51453b}
-#bag .honours details summary{font-size:14px;color:#eee1cc}
-#bag .honours .renown{display:flex;gap:12px;padding:0 12px 10px;font:600 15px Georgia,serif;color:#a8deca}
-#bag .honours .renown b+b{color:#f6b7a3}
-#talkBtns [data-talk="take"]{color:#ffd4c1;border-color:#b87466}
+/* Profile ledger and road audiences share the Eclipse book typography. */
+#bag .honours{
+  margin:12px 0;text-align:left;color:var(--bone);
+  background:linear-gradient(155deg,#211b24,var(--ink) 320px);
+  border-block:1px solid var(--line);
+}
+#bag .honours summary{
+  list-style:none;display:flex;align-items:center;gap:10px;min-height:46px;
+  padding:10px 12px;cursor:pointer;font:500 14px/1.3 var(--caps);letter-spacing:.045em;
+}
+#bag .honours summary::-webkit-details-marker{display:none}
+#bag .honours summary::after{
+  content:'';width:7px;height:7px;flex:none;border:solid var(--ash);border-width:0 1px 1px 0;
+  transform:rotate(-45deg);margin:0 4px 0 auto;
+}
+#bag .honours details[open]>summary::after,#bag .honours[open]>summary::after{transform:rotate(45deg)}
+#bag .honours>summary{color:var(--bone);font-size:17px}
+#bag .honours summary small{margin-left:auto;color:var(--rose);font:600 15px/1.2 var(--book);white-space:nowrap}
+#bag .honours summary:has(small)::after{margin-left:0}
+#bag .honours p{margin:0 12px 12px;font:400 16px/1.3 var(--book);color:#d3cbc5}
+#bag .honours :is(button,details){border-top:1px solid var(--line)}
+#bag .honours button{
+  width:100%;display:grid;gap:3px;min-height:48px;text-align:left;padding:10px 12px;
+  background:transparent;color:inherit;border-width:1px 0 0;border-radius:0;white-space:normal;
+}
+#bag .honours button b{font:600 17px/1.2 var(--book)}
+#bag .honours button small{font:400 15px/1.25 var(--book);color:#cec6c0}
+#bag .honours button:disabled{opacity:.78}
+#bag .honours button[aria-pressed=true]{box-shadow:inset 2px 0 var(--rose);background:#d98ab812}
+#bag .honours button[aria-pressed=true] b::after{content:'✦';float:right;color:var(--rose)}
+#bag .honours .renown{display:grid;grid-template-columns:1fr 1fr;margin:0 12px 10px;background:#07060a69}
+#bag .honours .renown b{padding:8px;text-align:center;font:500 14px/1.3 var(--caps);letter-spacing:.06em}
+#bag .honours .renown b+b{border-left:1px solid var(--line);color:#efb4cf}
+#bag .honours .marchBook details{margin-inline:12px}
+#bag .honours .marchBook details summary{padding-inline:0}
+#bag .honours .marchBook details p{margin-inline:0}
+#bag .honours .accountEntry{padding-left:10px;border-left:1px solid var(--rose)}
+#bag .honours .accountEntry b{display:block;color:var(--bone)}
 body.r3d.eclipseRoam:not(.scene) #talk.open{
-  border-radius:5px;border:1px solid #907654;background:linear-gradient(145deg,#29222a,#121116 74%);
-  box-shadow:0 8px 26px #0009,inset 0 0 0 4px #171419;
+  width:min(406px,calc(100vw - 28px));grid-auto-rows:max-content;
+  border-radius:2px;border:1px solid var(--line);background:linear-gradient(145deg,#211c24,#0b0a0f 76%);
+  color:var(--bone);box-shadow:0 8px 26px #0009;
 }
-body.eclipseRoam #talkName b{font:600 20px Georgia,serif;color:#ffe3a6}
-body.eclipseRoam #talkName small{color:#d9c6b4;line-height:1.45;white-space:normal}
-body.eclipseRoam #talkFace{border:1px solid #ae9470;border-radius:4px;background:#5c4844}
-body.eclipseRoam #talk #talkText{color:#f3e9dc}
+body.eclipseRoam #talk .thead{border-bottom:1px solid var(--line);padding-bottom:7px}
+body.eclipseRoam #talkName b{font:500 21px/1.2 var(--caps);letter-spacing:.05em;color:var(--bone)}
+body.eclipseRoam #talkName small{display:block;color:#efb4cf;font:500 11px/1.45 var(--caps);letter-spacing:.06em;white-space:normal}
+body.r3d.eclipseRoam #talkFace{width:42px;height:54px;border:1px solid var(--line);border-radius:1px;background:#312936}
+body.r3d.eclipseRoam:not(.scene) #talk #talkText{color:var(--bone);font:400 17px/1.25 var(--book)}
+body.r3d.eclipseRoam:not(.scene) #talkBtns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+body.eclipseRoam #talkBtns button:first-child:nth-last-child(odd){grid-column:1/-1}
 body.r3d.eclipseRoam:not(.scene) #talkBtns button{
-  border-radius:3px;border:1px solid #806952;color:#f3e9dc;background:#2d2527;min-height:44px;
+  border-radius:1px;border:1px solid var(--line);color:var(--bone);background:#ffffff06;
+  min-height:44px;padding:6px;white-space:normal;font:600 16px/1.15 var(--book);
 }
-body.r3d.eclipseRoam:not(.scene) #talkBtns :is(.go,[data-talk="give"],[data-talk="repay"]){color:#ffdfa5;border-color:#d2af74;background:#46362c}
+body.r3d.eclipseRoam:not(.scene) #talkBtns :is(.go,[data-talk="give"],[data-talk="repay"],[data-talk^="fund-"],[data-talk="seal"]){
+  background:linear-gradient(#efe2d623,#efe2d609);border-color:#d4b8a0;color:#ffe8c8
+}
 body.r3d.eclipseRoam:not(.scene) #talkBtns [data-talk="take"]{color:#ffd9cc;border-color:#c88b76;background:#532523}
-body.r3d.eclipseRoam:not(.scene) #talkBtns button:disabled{opacity:.55}
-
-/* Keep transient captions and tap targets out of a merchant's dialogue. */
+body.r3d.eclipseRoam:not(.scene) #talkBtns button:disabled{opacity:.6}
 body.eclipseRoam:not(.scene):has(#talk.open) :is(#subs,#bUse,#useMore){visibility:hidden}
 body.eclipseRoam #talk #talkQuest.courtNote{
-  padding:10px 12px;border:1px solid #806e53;border-left:3px solid var(--sigil);
-  background:#100f14;color:#f6e6c8;border-radius:2px;
+  padding:8px 10px;border:0;border-left:2px solid var(--sigil);background:#ffffff08;
+  color:var(--bone);border-radius:0;font:400 16px/1.25 var(--book);
 }
-body.eclipseRoam #talk #talkQuest.courtNote small{font:400 13px/1.4 Georgia,serif;color:#f2e7d5}
-body.eclipseRoam #talk #talkQuest.courtNote b{
-  display:block;color:var(--sigil);font:600 12px Georgia,serif;letter-spacing:.07em;margin:0 0 6px
-}
+body.eclipseRoam #talk #talkQuest.courtNote small{font:inherit;color:inherit}
+body.eclipseRoam #talk #talkQuest.courtNote b{display:block;color:var(--sigil);font:500 13px/1.3 var(--caps);letter-spacing:.07em;margin:0 0 4px}
+body.eclipseRoam #talk .courtNote dl{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin:0}
+body.eclipseRoam #talk .courtNote dt{color:#c9c0b9;font-style:italic}
+body.eclipseRoam #talk .courtNote dd{margin:0}
 body.eclipseRoam #talk .courtNote[data-realm="iron"]{--sigil:#ecac8c}
 body.eclipseRoam #talk .courtNote[data-realm="tide"]{--sigil:#9dd9d2}
 body.eclipseRoam #talk .courtNote[data-realm="lantern"]{--sigil:#ebca86}
-body.eclipseRoam #talkBtns :is([data-talk^="fund-"],[data-talk="seal"]):enabled{background:#483124;color:#ffe5aa;border-color:#c5a060}
-#bag .marchBook details p{padding-left:10px;border-left:1px solid #76624c}
-#bag .marchBook details b{color:#f2d19a}
+body.eclipseRoam #talk .fieldTabs{border:0;border-radius:0;background:var(--ink);padding:0}
+body.eclipseRoam #talk .fieldTabs button{
+  color:var(--ash);font:500 13px/1.15 var(--caps);border-radius:0;min-height:44px;
+}
+body.eclipseRoam #talk .fieldTabs button[aria-pressed=true]{
+  color:var(--bone);background:#d98ab812;box-shadow:inset 0 -2px var(--rose)
+}
+body.eclipseRoam #talk #talkQuest.shop .sitem{
+  grid-template-columns:28px 1fr auto;background:#ffffff06;border:1px solid var(--line);
+  border-radius:1px;color:var(--bone);font:600 16px/1.2 var(--book)
+}
+body.eclipseRoam #talk #talkQuest.shop .sitem em{color:#edd19a}
+body.eclipseRoam #talk #talkQuest.shop .short em{color:#ffb3ad}
+body.r3d.eclipseRoam.largeText:not(.scene) #talk #talkText{font-size:19px;line-height:1.45}
+body.r3d.eclipseRoam.largeText:not(.scene) #talkBtns button,
+body.eclipseRoam.largeText #talk #talkQuest.courtNote,
+body.largeText #bag .honours :is(p,button small,summary){font-size:18px;line-height:1.35}
