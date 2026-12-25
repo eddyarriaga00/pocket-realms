@@ -127,14 +127,14 @@ export function waitingMare(f){
 // Preserve the existing line counts so a reload can resume any dialogue page.
 export function roadLine(f){
   if(!f.dawn||f.age!==12)return;
-  const m=f.seen||{},trust=f.dawn.trust||{};
+  const m=f.seen||{},h=f.household||{};
   switch(f.step){
     case 5:return [
       ['tea','Two cups','You pour his tea into the flask before you remember. Lily takes the second cup. Neither of you drinks.'+
         (m.farewell==='wick'?' Through the steam you see a thread of white flame at the birches.':'')+
         (f.promise==='home'?' “I got home, Elias,” you whisper.':'')+
         (f.household?.peel===3?' Your fingers still smell of orange peel.':'')],
-      ['home','Lily',trust.Lily?'“You kept my mitten. Keep this too.” She puts a little bread in your pocket. “Practise three cuts at the red post. Then find Kasumi.”':'“Mum and Dad went south for medicine. I’ll watch the gate. Try three cuts at the red post before you go near Kasumi.”']
+      ['home','Lily',(h.escapeItem==='mitten'||h.response==='freeze')?'“You kept my mitten. Keep this too.” She puts a little bread in your pocket. “Practise three cuts at the red post. Then find Kasumi.”':'“Mum and Dad went south for medicine. I’ll watch the gate. Try three cuts at the red post before you go near Kasumi.”']
     ][f.line];
     case 6:return [
       ['study','The road south','You tuck '+(f.study==='healing'?'the anatomy notes':'the bridge drawings')+' inside your coat. On the board lies a single curl of pear skin.'],
@@ -143,7 +143,7 @@ export function roadLine(f){
     case 7:if(!f.line)return ['rescue','At the crossing','Elena has Daniel’s arm across her shoulders. Behind them a glassback tests the planks. A wolf is already on your bank.'];break;
     case 8:return [
       ['splint','After the fight','You cut a splint for Daniel. He watches you turn the smooth side against the skin, the way Elias taught you.'],
-      ['splint','Elena',trust.Elena?'“The scarf. Remember how I tied it round your knee? Same knot. Leave room for the swelling.”':'“Two fingers under the bandage. Good. Can you get him as far as the lamp?”'],
+      ['splint','Elena',(h.escapeItem==='scarf'||h.response==='warn')?'“The scarf. Remember how you tied it round your knee? Same knot. Leave room for the swelling.”':'“Two fingers under the bandage. Good. Can you get him as far as the lamp?”'],
       ['home','You','“Lily knows the signal.” '+(m.farewell==='wrist'?'You touch the thread round your wrist. There’s nobody on the other end.':'You reach for the thread before you remember the lamp.')+' “I’ll call her.”']
     ][f.line];
     case 9:if(m.safeRoad)return [

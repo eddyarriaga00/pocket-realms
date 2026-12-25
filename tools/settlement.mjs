@@ -108,3 +108,34 @@ for(const farewell of ['wick','wrist'])for(const rest of ['song','shoulder'])for
   assert.equal(passage(f).choices[0][1],'Stay in the forest');
   assert.doesNotMatch(winterNotes(f),/data-winter="toggle"/);
 }
+
+// The Arlens also award trust for unrelated help. Only the actual rescue
+// choice (or its saved item in older slots) should prompt these memories.
+for(const [response,escapeItem] of [['warn','scarf'],['freeze','mitten'],['search','pin'],['help','wedge']]){
+  for(const household of [{response},{escapeItem}]){
+    const f={...start(),line:1,household,dawn:{trust:{Elena:2,Lily:2}}};
+    assert.equal(roadLine(f)[2].includes('mitten'),response==='freeze');
+    f.step=8;
+    assert.equal(roadLine(f)[2].includes('scarf'),response==='warn');
+  }
+}
+import {populate,houseHint,houseActions,interact} from '../js/eclipse/household.js';
+import {chapterLayout,findScene,roomNotes} from '../js/eclipse/interiors.js';
+for(const spoon of [0,1,2,3]){
+  const f={...start(),step:9,household:{spoon},roomNotes:{'washHome:supper':true}};
+  const table={find:'washHome:supper'};
+  assert.equal(roomNotes(f).includes('still needs'),spoon!==3);
+  assert.equal(findScene(table,f).lines[0][2].includes('Six places'),spoon===3);
+  for(const step of [9,10,16,18]){
+    const slot={...f,step,seasons:true,household:{spoon}};
+    const L=chapterLayout('washHome',slot);
+    populate(L,slot);
+    assert.equal(houseActions(L,7,6.26,table).some(a=>a.k==='Set spoon'),step===9&&spoon===2);
+    interact(L,slot,{resident:'Lily'});
+    if(step===9)continue;
+    assert.equal(slot.household.spoon,spoon);
+    assert.doesNotMatch(houseHint(L)[1],/spoon|your bowl/i);
+    assert.equal(slot.household.linen,step===16?undefined:1);
+  }
+}
+assert.match(findScene({find:'keeperHome:study'},{step:5,household:{tug:true,slack:true}}).lines[0][2],/answer should have been/);

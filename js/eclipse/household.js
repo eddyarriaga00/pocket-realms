@@ -54,7 +54,8 @@ export function populate(L,f){
   if(L.chapter==='washHome'){
     if(!duty)add('Elena');
     h.visits=f.dawn?.visits;
-    h.ill=!!(f.seasons&&f.step===16&&!f.seen.vigil);
+    h.feverVisit=!!(f.seasons&&f.step===16);
+    h.ill=h.feverVisit&&!f.seen?.vigil;
     add('Daniel');
     // The mended axe frees Daniel to work at the stove between tool checks.
     if(f.dawn?.visits?.mend&&!h.ill)h.people.at(-1).route=[...routes.Daniel,[6.61,2.21,3.14,5,'stir']];
@@ -241,7 +242,10 @@ function request(L){
   if(L.house.alarm)return binding[m.thread-1];
   if(L.chapter==='keeperHome'&&L.house.people[0]?.name==='Elias')return errands.keeperHome[m.peel-1];
   if(L.chapter==='washHome'){
-    if(m.spoon===1||m.spoon===2)return errands.washHome[m.spoon-1];
+    // The first supper scene resolves the spoon even on the outdoor
+    // shortcut. Preserve partial saves without restarting it years later.
+    if(L.house.feverVisit)return;
+    if(L.house.supper&&(m.spoon===1||m.spoon===2))return errands.washHome[m.spoon-1];
     if(m.linen===1||m.linen===2)return errands.washHome[m.linen+1];
   }
 }
@@ -441,15 +445,16 @@ export function interact(L,f,action){
       text=['','Stew’s bitter. Find the orange peel by my bottles, will you?','Stir it into the pot. One turn, nice and slow.',
         m.goodBowl?'The last of the rye is yours. I’ve had the best bowl in the house.':again?'One day you’ll have to make this without me. Write it down.':'You take the good bowl. I know which way to hold the cracked one.'][m.peel];break;
     case 'Lily':
-      m.spoon||=1;
-      if(m.spoon===3)m.linen||=1;
-      text=m.spoon===1?'Five spoons. I counted twice. Can you ask Leo for one more?':
-        m.spoon===2?'Put it by your bowl. You sit beside me.':
+      if(h.feverVisit)break; // Bedside dialogue below takes priority over chores.
+      if(h.supper)m.spoon||=1;
+      if(!h.supper||m.spoon===3)m.linen||=1;
+      text=h.supper&&m.spoon===1?'Five spoons. I counted twice. Can you ask Leo for one more?':
+        h.supper&&m.spoon===2?'Put it by your bowl. You sit beside me.':
         m.linen===1?'Help with the beds? Fold one sheet at the wash tubs.':
         m.linen===2?'Right bed. Look for a star in the corner.':
         again?'I can stitch your initials next.':'You can have the window side.';break;
     case 'Leo':
-      if(m.spoon===1){m.spoon=2;text='Take mine. The bend gets the corners. Put it by your bowl.'}
+      if(h.supper&&m.spoon===1){m.spoon=2;text='Take mine. The bend gets the corners. Put it by your bowl.'}
       else text=again?'Lily counts everything. Even the stairs.':'Don’t straighten the spoon. Took me a week to get it right.';
       break;
     case 'Amelia':
@@ -472,9 +477,9 @@ export function interact(L,f,action){
         again?'I can mend a chair. Still working on this leg.':'I left a nail by the door for your coat. As long as you want it.';
   }
   if(atHome&&again&&f.dawn?.trust?.[name]){
-    if(name==='Daniel')text='I kept the first bit of rope we used on that shelter. When the rain comes I still go out and check your knot.';
+    if(name==='Daniel'&&f.seen?.shelter)text='I kept the first bit of rope we used on that shelter. When the rain comes I still go out and check your knot.';
     if(name==='Amelia'&&f.seen?.wreck==='steps')text='I tried your steps on paper. If I make each one a little wider, Dad could use them with his bad leg.';
-    if(name==='Leo'&&m.spoon!==2)text='I know where the note stops now. Tomorrow, will you come to the well with me anyway?';
+    if(name==='Leo'&&f.seen?.boundary&&(!h.supper||m.spoon!==2))text='I know where the note stops now. Tomorrow, will you come to the well with me anyway?';
   }
   if(atHome&&again&&name==='Elena'&&f.seen?.place){
     if(f.family==='time')text='That drawer sticks. Lift it a little if you ever want the paper. Now, will you taste this for salt?';
@@ -488,9 +493,9 @@ export function interact(L,f,action){
     if(name==='Lily'&&v.tin)text='I put the tea tin by the stove. Sometimes I warm an extra cup for him too.';
     if(name==='Amelia'&&v.class)text=v.class.errors?'One more round before supper?':'Three right. Just wait till I get to set the questions.';
   }
-  if(atHome&&f.seasons&&f.step===16){
-    if(name==='Leo')text=f.seen.vigil?'It was a perfectly good crust. I was saving it for you.':'Can you tell Lily I’m sorry I woke her again?';
-    if(name==='Lily')text=f.seen.vigil?'He asked for breakfast twice. I made it twice.':'I’m keeping the bell times on the doorframe. I keep losing count.';
+  if(atHome&&h.feverVisit){
+    if(name==='Leo')text=f.seen?.vigil?'It was a perfectly good crust. I was saving it for you.':'Can you tell Lily I’m sorry I woke her again?';
+    if(name==='Lily')text=f.seen?.vigil?'He asked for breakfast twice. I made it twice.':'I’m keeping the bell times on the doorframe. I keep losing count.';
   }
   h.focus=a;line(name,text);
 }

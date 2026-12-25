@@ -399,6 +399,9 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
     if(part===trail[state.step]&&state.household){
       const m=state.household;
       if(state.step===9&&state.line===0&&m.tea===3)line='For the third morning in a row you set three cups on the table. Daniel has fixed the window latch from his seat by the fire.';
+      if(state.step===10&&state.line===0&&m.spoon===2){
+        title='Lily';line='“Here, beside me.” You put Leo’s bent spoon down where she points. Lily counts the places one last time. “Six.”';
+      }
       if(state.step===10&&state.line===0&&m.spoon===3){
         title='Leo';line='“Told you.” The spoon fits the corner of the bowl exactly. Lily counts six empty bowls and starts on the cups.';
       }

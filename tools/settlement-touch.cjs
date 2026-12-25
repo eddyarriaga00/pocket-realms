@@ -265,6 +265,37 @@ const assert=require('node:assert/strict');
     console.log('Exam to brass key passed');
     return;
   }
+  if(process.argv.includes('--late-supper')){
+    // The player accepted Leo’s spoon, then finished outside instead of placing it.
+    await p.evaluate(()=>Object.assign(__game.P.stats.lostForest,{
+      step:9,age:12,seen:{safeRoad:true,boundary:'teach',shelter:'raise'},household:{spoon:2}
+    }));
+    await spot(414.5,196.5);await tap('Supper');
+    assert.match(await p.innerText('#forestScene p'),/put Leo’s bent spoon/);
+    await next();await next();await next();
+    assert.equal(await p.evaluate(()=>__game.P.stats.lostForest.step),10);
+    for(const [step,spoon] of [[16,1],[18,2],[18,0]]){
+      await p.evaluate(([step,spoon])=>Object.assign(__game.P.stats.lostForest,{
+        step,age:step===16?16:18,seasons:true,seen:{safeRoad:true,place:true},household:{spoon}
+      }),[step,spoon]);
+      await spot(414.5,196.5);await tap('Inside');
+      const local=async(x,z)=>{
+        const [u,v]=await p.evaluate(()=>{const r=__game.room.view();return [r.x,r.y]});
+        await spot(u+x,v+z);
+      };
+      assert.doesNotMatch(await p.innerText('#quest'),/spoon|your bowl/i);
+      await local(7,6.26);
+      assert.doesNotMatch(await p.innerText('#bUse')+await p.innerText('#useMore'),/Set spoon/);
+      const [x,z]=await p.evaluate(()=>{const a=__game.room.view().L.house.people.find(a=>a.name==='Lily');return [a.x,a.z]});
+      await local(x+.4,z);
+      await tap('Lily');
+      assert.match(await p.innerText('#quest'),step===16?/bell times/:/sheet/);
+      await local(7,9.2);await tap('Leave');
+    }
+    assert.deepEqual(errors,[]);
+    console.log('Late returns after missed or partial supper passed');
+    return;
+  }
   if(process.argv.includes('--seasons')){
     await p.evaluate(()=>Object.assign(__game.P.stats.lostForest,{
       step:14,age:15,seasons:true,family:'time',cuts:0,awakened:true,dawn:{intro:1,road:1,lessons:{pear:1}},

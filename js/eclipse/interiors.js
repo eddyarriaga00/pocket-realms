@@ -93,12 +93,19 @@ const finds={
 export function findScene(act,f){
   const [image,title]=finds[act.find];
   let text=act.text;
+  if(act.find==='washHome:supper'&&f){
+    const spoon=f.household?.spoon;
+    text=f.step===9&&spoon!==3
+      ?spoon===2?'Leo’s bent spoon is in your hand. There’s a space for it beside Lily’s bowl.':'Six bowls, five spoons. Lily starts counting again.'
+      :'Six places. You can tell yours by the bend in the spoon.';
+  }
   if(act.find==='keeperHome:supper'&&f?.household?.goodBowl){
     text=f.step<2?'You gave Elias the good bowl. The cracked one is still warm.':
       'Your thumb finds the crack. For once he let you take the chipped one.';
   }
   if(act.find==='keeperHome:study'){
-    text=f?.step>=2&&!f.household?.tug?'You find two short strokes where the line ends. The ink is brown now. You run your thumb over them until the page is warm.':
+    text=f?.step>=2&&f.household?.slack?'Two marks at each end of the line. You trace the two you sent. Where his answer should have been, the paper is worn thin.':
+      f?.step>=2&&!f.household?.tug?'You find two short strokes where the line ends. The ink is brown now. You run your thumb over them until the page is warm.':
       f?.step>=2?'You lay a finger on the two little marks by the window. You remember how long it took the second pull to reach your hand.':
       f?.step===1&&f.seen?.measure?'Three arrows from the window to the lamp. Two marks by the birches. You count them again. Pull twice.':
       f?.household?.practiced?'Two marks beside the lamp. Two beside the window. You draw a little hand around each end of the line.':
@@ -129,5 +136,5 @@ export function roomNotes(f){
     scenes.map(([,name,line])=>'<p><b>'+name+'</b> · '+line+'</p>').join('')+'</details>':'';
   const notes=Object.entries(finds).filter(([id])=>f.roomNotes?.[id]);
   return home+(notes.length?'<details class="jentry"><summary>Found indoors · '+notes.length+' / '+Object.keys(finds).length+
-    '</summary>'+notes.map(([id,entry])=>(id==='keeperHome:study'?'<img class="windowPlan" loading="lazy" src="icons/eclipse/north-window.svg" alt="The route from the window to the lamp by the birches">':'')+'<p><b>'+entry[1]+'</b> · '+entry[2]+'</p>').join('')+'</details>':'');
+    '</summary>'+notes.map(([id,entry])=>(id==='keeperHome:study'?'<img class="windowPlan" loading="lazy" src="icons/eclipse/north-window.svg" alt="The route from the window to the lamp by the birches">':'')+'<p><b>'+entry[1]+'</b> · '+(id==='washHome:supper'&&f.step===9&&m.spoon!==3?'Lily counted six bowls. One place still needs a spoon.':entry[2])+'</p>').join('')+'</details>':'');
 }
