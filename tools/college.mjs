@@ -170,3 +170,20 @@ console.log('Hall navigation, three chalk legs, both evidence orders and report 
   assert.match(fieldStop(f).lines[0][2],/Hana/);
   assert.match(counterfoil(f,'herbHall:brew').lines[0][2],/Kei/);
 }
+
+// Later milestones on a partially restored slot should not lead back to the roll.
+for(const [h,station,phrase] of [
+  [{notes:true},'orrery',/orrery/],
+  [{aligned:true},'altar',/inscription/],
+  [{oath:'glass'},'exit',/Leave/]
+]){
+  assert.equal(hallStation(h),station);
+  assert.match(hallHint(h)[1],phrase);
+  assert.equal(hallScene(h,'starHall:shelf'),undefined);
+}
+for(const [seen,id,leg] of [[{wellTest:'shade'},'echo',2],[{echo:true},'dispatch',3],[{archive:'paper'},'dispatch',3]]){
+  const f={step:21,hall:{oath:'people'},seen};
+  assert.equal(fieldLeg(f),leg);
+  assert.equal(fieldStop(f).id,id);
+  assert.doesNotMatch(fieldStop(f).lines.at(-1)[2],/empty post/);
+}

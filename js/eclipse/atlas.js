@@ -156,7 +156,7 @@ function survey(city,broken,practical){
 }
 function point(p){return [p.x/16,p.y/16]}
 function active(f){
- if(pin?.id==='echo'&&!f.seen?.wellTest)pin=null;
+ if(pin?.id==='echo'&&fieldLeg(f)<2)pin=null;
  if(owner!==f||chapter!==f.step){pin=null;owner=f;chapter=f.step}
  if(pin?.id==='quill'||pin?.id==='iven')if(visitor(f)!==pin.id)pin=null;
  return pin;
@@ -235,7 +235,7 @@ export function openSurvey(root,p,target,blocked,close,journal){
  const c=field.querySelector('canvas').getContext('2d');c.scale(2,2);
  const places=s.sites.slice(),id=visitor(f);
  if(id)places.push([id,keepers[id].x,keepers[id].z]);
- if(f.hall?.oath&&f.seen?.wellTest)places.push(['echo',416.6,199.7]);
+ if(fieldLeg(f)>=2)places.push(['echo',416.6,199.7]);
  const buttons=[];
  let selected=active(f);
  function paint(){
@@ -243,7 +243,7 @@ export function openSurvey(root,p,target,blocked,close,journal){
    trace(c,s,f);
    if(f.hall?.oath){
      const m=f.seen||{};
-     const stages=[m.soundPost,m.wellTest,m.echo,m.archive];
+     const leg=fieldLeg(f),stages=[leg>=1,leg>=2,leg>=3,m.archive];
      c.fillStyle='#121122ee';c.fillRect(10,377,340,62);
      c.font='bold 13px Georgia';c.textAlign='center';
      ['POST','WELL','LANE','ARCH'].forEach((name,i)=>{

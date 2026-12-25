@@ -7811,7 +7811,7 @@ $('#journal').addEventListener('click', e => { const t = e.target;
       CH.live=false;dropHunter();lanternDark(0);setStance('');
       document.body.classList.remove('forestPath','beforeSword','quietHud','meadowHunt','griefDawn');
       enemies=enemies.filter(e=>!e.forestShade);
-      const dest=blocked(f.home.x,f.home.y,4)?world.spawn:f.home;
+      const dest=forestReturnPoint(f);
       forestPlace(dest.x,dest.y);
     }
     save(true);renderQuest();return;
@@ -9939,6 +9939,10 @@ function keepToForest(resuming=false){
     toast(city?'Stay inside the ward.':childActive()?'Not that far. Elias said the forest is far enough for anyone.':'The outer ward is sealed. Follow the drifting lights.',3200);
   }
 }
+function forestReturnPoint(f){
+  const home=f.home;
+  return Number.isFinite(home?.x)&&Number.isFinite(home.y)&&!blocked(home.x,home.y,4)?home:world.spawn;
+}
 function applyForestArrival(f){
   if(!f?.campaign||!f.done)return;
   if(f.college){
@@ -11212,10 +11216,10 @@ function showForest(){
       assignRoadPosts();
       document.body.classList.remove('forestPath');
       $('#bPhone').setAttribute('aria-label','Phone (P): map, messages, backpack, build, settings');
-      const dest=blocked(f.home.x,f.home.y,4)?world.spawn:f.home;
+      const dest=forestReturnPoint(f);
       forestPlace(dest.x,dest.y);
       if(f.campaign){
-        jlog(f.rescue==='bridge'?'We saved the fever root. The bridge fell.':'We saved the bridge. The fever root went into the river.');
+        if(f.rescue==='bridge'||f.rescue==='straps')jlog(f.rescue==='bridge'?'We saved the fever root. The bridge fell.':'We saved the bridge. The fever root went into the river.');
         applyForestArrival(f);
         P.stats.arriving=true;
       }

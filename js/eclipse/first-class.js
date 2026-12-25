@@ -21,14 +21,16 @@ export function turn(h,delta){
 }
 
 export function hallHint(h){
-  if(!h.register)return ['Aetheris · First roll','Read the roll on a north shelf. Side doors lead to classes. The dorm is southwest.'];
-  if(!h.notes)return ['The missing bearing','Study at any desk. Compare your account with the other student’s sketch.'];
-  if(!h.aligned)return ['Three moving rings','Inspect the orrery in the middle of the hall. Turn each ring to the bearing in your notes.'];
-  if(!h.oath)return ['The first oath','Read the inscription at the centre of the north wall. Tell Sen how you’ll test the reading.'];
+  const goal=hallStation(h);
+  if(goal==='shelf')return ['Aetheris · First roll','Read the roll on a north shelf. Side doors lead to classes. The dorm is southwest.'];
+  if(goal==='study')return ['The missing bearing','Study at any desk. Compare your account with the other student’s sketch.'];
+  if(goal==='orrery')return ['Three moving rings','Inspect the orrery in the middle of the hall. Turn each ring to the bearing in your notes.'];
+  if(goal==='altar')return ['The first oath','Read the inscription at the centre of the north wall. Tell Sen how you’ll test the reading.'];
   return ['A field test','Leave by the south mat. Take a reading at the school post east of the washhouse.'];
 }
 
 export function hallScene(h,key,seen={}){
+  if(key!=='starHall:'+hallStation(h))return;
   const scene=(id,lines,choices,action)=>({id,lines,choices,action,indoor:true});
   if(key==='starHall:shelf'&&!h.register)return scene('register',[
     ['study','Aetheris · First roll',seen.lastMeal==='draw'?
@@ -57,33 +59,35 @@ const field=(id,x,z,verb,title,hint,lines,choices,action)=>({
   id,x:x*16,y:z*16,verb,title,hint,lines,choices,action
 });
 export function fieldStop(f){
-  if(f.step!==21||!f.hall?.oath)return;
+  if(f.step!==21||!f.hall?.oath||f.done||f.seen?.dispatch)return;
   const h=f.hall,m=f.seen||{};
-  if(!m.soundPost)return field('soundPost',418.2,196.5,'Sound','The silent post',
+  const leg=fieldLeg(f);
+  if(leg===0)return field('soundPost',418.2,196.5,'Sound','The silent post',
     'Choose Sound at the red post east of the washhouse. Listen after the first knock.',[
       ['binding','A familiar groove','Amelia’s blue knot is still there. Beneath it, the groove your first bad cut left in Daniel’s bench. '+(h.nightRoom?'Yui’s last lesson comes back to you. Let the extra knock go unanswered.':'Sen says, “Strike once. Then take your hand away.”')],
       ['model','Your field book',h.oath==='people'?'Six people in the lane. Seven shadows on the wall. As you count a second time, one slips down the wall and heads for the well.':'You cover the glass. The needle turns south under your sleeve. From the well comes the squeal of a wet rope.']
     ],null,'Follow the echo');
-  if(!m.wellTest)return field('wellTest',415.4,205.5,'Compare','The seventh shadow',
+  if(leg===1)return field('wellTest',415.4,205.5,'Compare','The seventh shadow',
     'Choose Compare at the ward well south of the post. Watch the bucket’s shadow.',[
       ['river','At the well','The bucket hangs motionless. Two shadows lie across the water. '+(h.wardLab?'You grip the handle. There it is again. The tug from Hana’s end of the wire.':'You take the handle.')],
       ['river','You','The counting cord is taut. A nick in the rim catches your thumb where Leo once held the handle. What will you try?']
     ],[['slack','Let the rope go slack'],['shade','Cover the reflected sun']]);
-  if(!m.echo)return field('echo',416.6,199.7,'Mark','A mark in the lane',
+  if(leg===2)return field('echo',416.6,199.7,'Mark','A mark in the lane',
     'Choose Mark in Chalk lane north of the well. '+(h.record?'Keep the rubbing for Sen.':
       h.laundry?'Optional · Check the infirmary book for a matching slip.':
       h.intake?'Optional · Check the washhouse linen for a matching stitch.':
       'Optional · Compare the infirmary book with the washhouse linen.'),[
-      ['model','Under the paving',m.wellTest==='slack'?'The rope went slack. The line on the stones stayed tight. You take a stick of chalk from your pocket.':'The reflection vanished. The white line underneath it stayed. You follow it back up the lane.'],
+      ['model','Under the paving',m.wellTest==='slack'?'The rope went slack. The line on the stones stayed tight. You take a stick of chalk from your pocket.':m.wellTest==='shade'?'The reflection vanished. The white line underneath it stayed. You follow it back up the lane.':'A white line runs from the well to the middle of the lane. You kneel to take a rubbing.'],
       ['study','The second mark','Two knocks run up the teeth of the key. The chalk creeps north. Under the College arch, a brass plate shows through the paving. Someone knocks again.']
     ],null,'Keep the rubbing');
   const report=field('dispatch',416.5,193,'Report','Your first field report',
     m.archive?'Meet Sen at the arch. Choose what to send to Ilsa.':'Choose Report at the brass plate under the north arch to open the stair.',[
       ['letter','Examiner Sen',m.archive==='paper'?'“You lost the rubbing?” Sen opens the register. A wet copy is drying between the pages. “You’ve been downstairs less than a minute.”':
-        m.archive==='cuff'?'Sen catches your bare wrist. “I heard you calling from below.” A scrap of your cuff slides under the door. “You were already standing here.”':h.register==='child'?'“You took the child’s word for it.” Sen lays your rubbing beside the first account. “Two knocks. Now we have them in your hand, too.”':'Sen folds your rubbing along the line of the empty post. “Look where the shadow ends.” The two marks meet under the school.'],
+        m.archive==='cuff'?'Sen catches your bare wrist. “I heard you calling from below.” A scrap of your cuff slides under the door. “You were already standing here.”':h.register==='child'?'“You took the child’s word for it.” Sen lays your rubbing beside the first account. “Two knocks. Now we have them in your hand, too.”':h.register==='guard'?'Sen folds your rubbing along the line of the empty post. “Look where the shadow ends.” The two marks meet under the school.':'Sen spreads the rubbing across her desk. “Show me where you heard it.”'],
       ['letter','Examiner Sen',h.register==='child'?
         '“You began with the child’s voice. Now it knows yours.” Sen seals a page for Ilsa, the city registrar. “What should she listen for when she opens this?”':
-        '“An empty post. A shadow at the well. Tell Ilsa what you can swear to.” Sen holds her pen above the report for the city register.']
+        h.register==='guard'?'“An empty post. A shadow at the well. Tell Ilsa what you can swear to.” Sen holds her pen above the report for the city register.':
+        '“Start with what you saw for yourself.” Sen holds her pen above the report. “What should I write to Ilsa?”']
     ],[['sound','Two knocks beneath the school'],['line','A shadow without a body']]);
   if(m.archive){
     report.evidence=m.archive;
@@ -99,7 +103,7 @@ export function fieldStop(f){
 
 // Shared by the pocket compass and the hall plan. Each shelf and desk works.
 export function hallStation(h){
-  return !h.register?'shelf':!h.notes?'study':!h.aligned?'orrery':!h.oath?'altar':'exit';
+  return h.oath?'exit':h.aligned?'altar':h.notes?'orrery':h.register?'study':'shelf';
 }
 
 // The chalk in the street and the field book follow the same survey.
@@ -112,7 +116,7 @@ const toArch=[lane,[416.25,198.8],[416.85,197.45],[416.45,196.25],[416.8,194.85]
 export const fieldPaths=[[],toWell,toLane,toArch];
 export function fieldLeg(f){
   if(!f?.hall?.oath||f.done||f.seen?.dispatch)return 0;
-  return f.seen?.echo?3:f.seen?.wellTest?2:f.seen?.soundPost?1:0;
+  return f.archiveCheckpoint||f.seen?.archive||f.seen?.echo?3:f.seen?.wellTest?2:f.seen?.soundPost?1:0;
 }
 
 // Earlier visits to these rooms must not count as field evidence. Record
