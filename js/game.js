@@ -6677,6 +6677,9 @@ function mkEnemy(kind, x, y, fromBoss = false) {
 function mkE(kind, x, y, hp, fromBoss) {
   return { kind, x, y, hp, max: hp, t: rand(0, 2), hit: 0, kx: 0, ky: 0, fade: kind === 'shade' ? 0 : 1, hop: 0, air: 0, state: 'stalk', st: rand(1.5, 3), face: 1, fromBoss, h: 7, sh: rand(1.5, 3), walk: 0 };
 }
+// Tidewood fen wolves and Glassreach hounds patrol by day as well.
+const daylightPack = () => FLOOR === 3 || FLOOR === 4;
+const rimeHours = () => clock.night && clock.day >= 2;
 function spawnEnemies(dt) {
   if(onForestPath())return;
   spawnT -= dt; if (spawnT > 0) return; if (trial || SPIRE.active || KON.inside || SUB.inside || HOME.inside || ROOM.inside) { spawnT = 1; return; }
@@ -6685,6 +6688,7 @@ function spawnEnemies(dt) {
   spawnT = hostile < cap / 3 ? 0.9 : clock.night ? 1.4 : 2.2; if (Math.hypot(P.x - world.spawn.x, P.y - world.spawn.y) < safeR - 60) spawnT = 3;
   const near = k => enemies.filter(e => e.kind === k && dist(e, P) < 320).length;
   const tryAt = (kind, pack = 1) => {
+    if (kind === 'wolf' && !clock.night && !daylightPack()) return;
     if (kind !== 'hare' && hostile + made >= cap) return;
     for (let i = 0; i < 8; i++) {
       const a = rand(0, 7), d = rand(150, 230), x = P.x + Math.cos(a) * d, y = P.y + Math.sin(a) * d;
@@ -6731,7 +6735,7 @@ function spawnEnemies(dt) {
   if (near('slime') < (clock.night ? 2 : 5)) tryAt('slime');
   if (!clock.night && near('hare') < 4) tryAt('hare');
   if (clock.night && near('shade') < 2 + Math.min(clock.day, 6)) tryAt('shade');
-  if (clock.night && clock.day >= 2 && near('wolf') === 0 && Math.random() < 0.12) tryAt('wolf', 2 + (clock.day > 4 ? 1 : 0));
+  if (rimeHours() && near('wolf') === 0 && Math.random() < 0.12) tryAt('wolf', 2 + (clock.day > 4 ? 1 : 0));
 }
 function updateEnemies(dt) {
   const protectedPlayer=warded();
@@ -6771,7 +6775,7 @@ function updateEnemies(dt) {
       if (clock.night && pd > 200) e.dead = true;
     } else if (e.kind === 'wolf') {
       e.st -= dt;
-      if (!clock.night && !e.forestShade && !e.dying && !e.trial && !e.raid) e.dying = true;
+      if (!clock.night && !daylightPack() && !e.forestShade && !e.dying && !e.trial && !e.raid) e.dying = true;
       if (e.dying) { e.fade -= dt * 0.5; if (e.fade <= 0) e.dead = true; }
       if (!tgt) continue;
       const a = Math.atan2(tgt.y - e.y, tgt.x - e.x);
@@ -7280,7 +7284,10 @@ function lessonTask(q){
     case 's2':return campTask();
     case 's3':return ['Gather slime gel','Hunt slimes for Pell’s ink. Keep four portions.'];
     case 's4':return ['Find a hidden cache','Open one on Floor 1 for Nettle’s wax.'];
-    case 's5':return ['Hunt rime wolves','Look beyond the green boundary from the second night on.'];
+    case 's5':return ['Hunt rime wolves',FLOOR!==1?'Only wolves on Floor 1 count for Ilsa.':
+      clock.day<2?'Return on Day 2 after sunset. Listen beyond the green ward.':
+      !clock.night?'Look beyond the green ward after sunset ('+civilTime(sunset(clock.season))+').':
+      'Listen for howls beyond the green ward. Follow the pack when it appears.'];
     case 's6':return ['Forge an Iron Blade','Mine orange veins with a Stone Pick. Craft with 6 iron and 4 wood.'];
     case 's7':return [P.stats.partied?'Win a duel':P.stats.duels>0?'Form a party':'Find a sparring partner',
       P.stats.partied?'Tap a wanderer and choose Duel.':P.stats.duels>0?'Tap a wanderer and invite them to your party.':'Invite a wanderer to your party and win a duel, in either order.'];
@@ -7364,8 +7371,16 @@ function questTarget() {
       if (x.t === 'hunt' || (x===lesson && id==='s3')) {
         const kind=x.t==='hunt'?x.key:'slime';
         let target = null;
-        for (const e of enemies) if (!e.dead && e.kind === kind && (!target || dist(e,P)<dist(target,P))) target=e;
-        return target || huntGround(kind);
+        for (const e of enemies) if (!e.dead && !e.dying && e.kind === kind && (!target || dist(e,P)<dist(target,P))) target=e;
+        if (target) return target;
+        // Don't chase an endlessly receding waypoint at noon or once the
+        // student has reached the search area. A live pack takes priority.
+        if (kind==='wolf' && FLOOR===1 && (x===lesson || id==='i2')) {
+          if (!rimeHours()) return null;
+          const safeR=world.town?world.town.r+24:100;
+          if (dist(P,world.spawn)>=safeR+3*T && !nearWard(P.x,P.y,6)) return null;
+        }
+        return huntGround(kind);
       }
       if ((x.t==='gather'||x.t==='deliver') && gatherTypes.includes(x.key)) {
         const now = performance.now();
@@ -7402,13 +7417,13 @@ let qtCache = null, qtT = 0, materialHint = {};
 /* nothing to hunt in sight (they never come into town): lead the player to the nearest open ground where they do turn up */
 let huntAt = null;
 function huntGround(kind) {
-  const h = huntAt; if (h && h.f === FLOOR && Math.hypot(P.x - h.px, P.y - h.py) < 10 * T && Math.hypot(P.x - h.x, P.y - h.y) > 9 * T) return h;
+  const h = huntAt; if (h && h.f === FLOOR && h.kind === kind && Math.hypot(P.x - h.px, P.y - h.py) < 10 * T && Math.hypot(P.x - h.x, P.y - h.y) > 9 * T) return h;
   const safeR = world.town ? world.town.r + 24 : 100, lim = N * T - 3 * T;
   for (let r = 11; r < 170; r += 4) for (let i = 0; i < 20; i++) {
     const a = i / 20 * 6.2832 + r, x = P.x + Math.cos(a) * r * T, y = P.y + Math.sin(a) * r * T; if (x < 3 * T || y < 3 * T || x > lim || y > lim) continue;
     if (!walkable(x, y) || Math.hypot(x - world.spawn.x, y - world.spawn.y) < safeR + 3 * T || nearWard(x,y,6) || inRoom(x, y) || wallAt(x, y, 10) || SITE.roadNear(x / T, y / T, 4)) continue;
     if (kind === 'hare') { const t = world.tileAt(x, y); if (t !== GRASS && t !== SNOW) continue; }
-    return huntAt = { x, y, px: P.x, py: P.y, f: FLOOR, hunt: 1 };
+    return huntAt = { x, y, px: P.x, py: P.y, f: FLOOR, hunt: 1, kind };
   }
   return huntAt = null;
 }
@@ -10026,7 +10041,7 @@ function load() {
       slots: Array.isArray(s.slots) && s.slots.length === 3 ? s.slots : P.slots });
     Object.assign(P.stats, s.stats || {}); P.stats.got = { ...s.stats?.got };
     restoreSupplies(P, ITEMS, kitIds);
-    restoreTerm(P.stats);
+    restoreTerm(P.stats,questById);
     // Earlier childhood saves can carry the bridge choice only on the child.
     const forest=P.stats.lostForest, bridge=forest?.child?.said?.firstBridge;
     if(forest?.campaign)restoreWinter(forest);

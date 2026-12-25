@@ -6,23 +6,51 @@ export const termCast = new Map([
   ['nettle', {avatar:3,relation:'Nettle',role:'Aetheris · Hearth cook'}]
 ]);
 
+const record=value=>value&&typeof value==='object'&&!Array.isArray(value);
+const ledger=value=>record(value)?value:Array.isArray(value)?{...value}:{};
+const termHunts=new Map([['s1',{t:'hunt',local:'slime'}],['s5',{t:'hunt',local:'wolf'}]]);
+const countOf=v=>{
+  const n=typeof v==='string'&&/^\d+$/.test(v)?Number(v):v;
+  return Number.isSafeInteger(n)&&n>=0?n:null;
+};
+
+// Combat and errands share the same counters as college. Repair them once
+// before localEvent can write to a boolean or JSON can drop an array's keys.
+function restoreCounters(stats,quests){
+  if(stats.k!=null){
+    stats.k=ledger(stats.k);
+    for(const kind of Object.keys(stats.k))stats.k[kind]=countOf(stats.k[kind])??0;
+  }
+  for(const key of ['searched','raids','fish','nights']){
+    if(stats[key]!=null)stats[key]=countOf(stats[key])??0;
+  }
+  if(stats.nq==null)return;
+  const q=stats.nq=ledger(stats.nq);
+  for(const key of ['on','done']){
+    if(q[key]!=null)q[key]=ledger(q[key]);
+  }
+  const on=q.on;
+  if(!on)return;
+  for(const id of Object.keys(on)){
+    if(!on[id]){delete on[id];continue}
+    const quest=quests.get(id),local=quest?.local;
+    if(!local)continue;
+    if(!record(on[id]))on[id]={};
+    // Only a known starting tally proves progress. Otherwise count future
+    // events from here, rather than crediting every kill before acceptance.
+    const current=(quest.t==='hunt'?stats.k?.[local]:stats[local])??0;
+    const base=countOf(on[id].base);
+    on[id].base=base!=null&&base<=current?base:current;
+  }
+}
+
 // These seven lessons unlock in order. A later active lesson proves the
 // earlier handoffs, but reveals neither the player's choices nor rewards.
-export function restoreTerm(stats){
-  const f=stats.lostForest,q=stats.nq;
-  if(!f?.campaign||!f.done||!f.college)return;
-  // Old numeric text must become a count before the next kill adds one.
-  // Otherwise five followed by one becomes 51 and instantly finishes a hunt.
-  for(const kind of ['slime','wolf']){
-    const raw=stats.k?.[kind];
-    if(typeof raw==='string'&&/^\d+$/.test(raw)&&Number.isSafeInteger(Number(raw)))stats.k[kind]=Number(raw);
-  }
-  const record=o=>o&&typeof o==='object'&&!Array.isArray(o);
-  if(!record(q))return;
-  // JSON omits named properties on an array. An empty list used as a
-  // quest ledger would lose the first stamp the moment the slot reloads.
-  for(const key of ['on','done'])if(Array.isArray(q[key])&&!q[key].length)q[key]={};
-  if((q.on!=null&&!record(q.on))||(q.done!=null&&!record(q.done)))return;
+export function restoreTerm(stats,quests){
+  const f=stats.lostForest,admitted=f?.campaign&&f.done&&f.college;
+  if(quests||admitted)restoreCounters(stats,quests??termHunts);
+  const q=stats.nq;
+  if(!admitted||!q)return;
   const on=q.on??={},done=q.done??={};
   // Lesson eight is unlocked only by the witness handoff. Its presence
   // prevents repeating first-term rewards when the last stamp is missing.
@@ -35,16 +63,6 @@ export function restoreTerm(stats){
       if(stats.trackedQuest===id)delete stats.trackedQuest;
     }
     if(done[id]||on[id])later=true;
-  }
-  // Without a baseline every future subtraction is NaN. Start at the
-  // current count only when no valid progress can be recovered.
-  for(const [id,kind] of [['s1','slime'],['s5','wolf']]){
-    if(!on[id])continue;
-    if(!record(on[id]))on[id]={};
-    const current=stats.k?.[kind]||0;
-    const base=on[id].base;
-    const count=typeof base==='string'&&/^\d+$/.test(base)?Number(base):base;
-    on[id].base=Number.isSafeInteger(count)&&count>=0&&count<=current?count:current;
   }
 }
 

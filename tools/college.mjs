@@ -328,3 +328,34 @@ assert.equal(oldLedger.k.slime,12);
 const unmarked=termChapters(oldLedger.lostForest);
 for(const line of [unmarked.s1.done,unmarked.s1.beat,unmarked.s3.offer])
   assert.doesNotMatch(line,/entrance exam|ward well|forest lamp|null|undefined/i);
+
+// An abandoned local errand still receives off-floor offsets. A primitive
+// flag or a JSON array must never interrupt a different quest's payout.
+const localQuests=new Map([
+  ['s5',{t:'hunt',local:'wolf'}],['i2',{t:'hunt',local:'wolf'}],
+  ['w2',{t:'hunt',local:'wolf'}],['s9',{local:'raids'}],
+  ['s21',{local:'nights'}],['s26',{local:'fish'}]
+]);
+for(const k of [[],true,'old',null,{wolf:'bad'},{wolf:-2}]){
+  const stats={lostForest:{campaign:true,done:true,college:true},k,
+    nq:{on:{s5:{base:0},i2:true,w2:[],unused:null},done:{}},searched:'2'};
+  restoreTerm(stats,localQuests);
+  (stats.k??={}).wolf=(stats.k.wolf||0)+1;
+  stats.nq.on.w2.base++;
+  stats.searched++;
+  const saved=clone(stats);
+  restoreTerm(saved,localQuests);
+  assert.deepEqual(saved,stats);
+  assert.deepEqual(saved.nq.on,{s5:{base:0},i2:{base:0},w2:{base:1}});
+  assert.equal(saved.k.wolf,1);
+  assert.equal(saved.searched,3);
+}
+const journey={k:{wolf:'8'},fish:'6',nights:'7',raids:4,
+  nq:{on:{i2:true,w2:{base:'6'},s9:true,s21:{base:'5'},s26:{base:7},other:{heard:{a:1}}},done:{}}};
+restoreTerm(journey,localQuests);
+assert.deepEqual(journey.nq.on,{i2:{base:8},w2:{base:6},s9:{base:4},s21:{base:5},
+  s26:{base:6},other:{heard:{a:1}}});
+assert.deepEqual(journey.nq.done,{});
+assert.equal(journey.nights,7);
+assert.equal(journey.fish,6);
+console.log('Local hunt, raid, fishing and overnight counters survive interrupted ledgers');
