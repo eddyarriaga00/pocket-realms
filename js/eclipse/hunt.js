@@ -72,6 +72,37 @@ const LINES={
   trunk:[['','Your knee opens again on the bark. You do not make a sound.']],
 };
 
+// Optional responses use simulation time. Pausing or hiding the tab never eats a cue.
+export function sceneCue(label,answer,enabled){
+  const button=document.createElement('button');
+  button.type='button';button.id='sceneCue';
+  const text=document.createElement('b');
+  text.textContent=label;
+  button.append(text);
+  let closed=false,last=-1;
+  function close(){
+    if(closed)return;
+    closed=true;button.remove();document.removeEventListener('keydown',key,true);
+  }
+  function press(e){
+    e.preventDefault();e.stopPropagation();
+    if(closed||!enabled())return;
+    const next=answer();
+    if(next)text.textContent=next;
+    else close();
+  }
+  function key(e){
+    if(e.code==='KeyE'&&enabled()){if(e.repeat){e.preventDefault();e.stopPropagation()}else press(e)}
+  }
+  button.onclick=press;
+  document.addEventListener('keydown',key,true);
+  document.body.append(button);
+  return {close,progress(k){
+    const n=Math.round(Math.min(1,k)*48);
+    if(!closed&&n!==last){last=n;button.style.setProperty('--remaining',1-n/48)}
+  }};
+}
+
 export function createHunt(g){
   const {P,T}=g,S={ph:'',t:0,miss:0,still:0,echo:0,h:null,arm:null,spd:0,lx:0,ly:0,glance:0,seenIt:false,lock:null,beat:0};
   const f=()=>P.stats.lostForest,seen=()=>(f().seen??={});
@@ -93,8 +124,9 @@ export function createHunt(g){
     document.body.append(ui);
   }
   function hide(){ui?.remove();ui=null}
-  function phase(ph){S.ph=ph;S.t=0;document.body.classList.toggle('huntCine',['rise','roll','cut','sever','glance','down'].includes(ph))}
+  function phase(ph){S.ph=ph;S.t=0;document.body.classList.toggle('huntCine',['rise','roll','cut','sever','glance','down','bridge'].includes(ph))}
   function reset(){
+    bridgeCue?.close();bridgeCue=null;S.bridgePlayed=S.firstKnock=false;S.bridge=0;
     hide();drop();g.dread(null);S.arm=null;S.lock=null;queue=[];S.ph='';S.miss=0;S.glance=0;
     document.body.classList.remove('huntCine','huntRoad','eclipseCut');S.on=false;
   }
@@ -184,17 +216,47 @@ export function createHunt(g){
     g.dread(Math.max(0,.34-far*.025));
   }
 
+  let bridgeCue;
+  function bridge(){
+    S.bridge=1;g.sfx('bell');
+    if(S.bridgePlayed||P.y<=ROAD.banners[1]*T+8)return;
+    S.bridgePlayed=true;S.knockAt=-1;S.answeredAt=null;
+    phase('bridge');lock();S.h.listen=1;
+    queue=[];g.say('Elias','Two knocks if you can hear me!');
+    const duration=g.gentle()?5:3.2;
+    S.end=duration;
+    bridgeCue=sceneCue('Knock',()=>{
+      S.knockAt=S.t;g.sfx('cord');g.buzz(14);
+      if(!S.firstKnock){S.firstKnock=true;return 'Again'}
+      f().dawn.bridgeReply=true;
+      S.answeredAt=S.t;S.end=S.t+1.65;
+      S.h.echoYaw=Math.PI*.64;
+      g.say('Elias','I hear you! Past the red posts!');
+      g.sfx('bellFar');
+    },()=>S.ph==='bridge'&&g.available());
+  }
+  function bridgeTick(){
+    bridgeCue.progress(S.t/S.end);
+    if(S.t<S.end)return;
+    bridgeCue.close();bridgeCue=null;
+    const answered=S.answeredAt!=null;
+    S.h.listen=answered?1:0;
+    S.lock=null;S.grace=answered?3:1.6;
+    phase('run');g.camera(-Math.PI/2);
+    if(!answered)g.say('','The bell rings again. Run for the red banners.');
+  }
   function run(dt){
     const h=S.h;if(!h){startRun();return}
     h.stun=1;h.hp=h.maxHp;h.fade=Math.min(1,h.fade+dt*1.4);
     if(S.grace>0){S.grace-=dt;h.near=.5;return}
+    if(h.echoYaw!=null){delete h.echoYaw;h.listen=0}
     const dx=P.x-h.x,dy=P.y-h.y,d=Math.hypot(dx,dy)||1,gap=d/T;
     const v=chasePace(gap,S.spd,S.runMiss||0),step=Math.min(d,v*T*dt);
     h.x+=dx/d*step;h.y+=dy/d*step;h.near=Math.max(0,Math.min(1,1-(gap-1.4)/3));
     h.face=Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up');
     g.dread(Math.max(.25,1-gap/8));
     if((S.beat-=dt)<=0){S.beat=Math.max(.34,gap*.12);g.sfx('heart');if(gap<3)g.buzz(12)}
-    if(!S.bridge&&P.y<226*T){S.bridge=1;g.sfx('bell');say([['','The bell. Closer now. Somebody is ringing it by hand.']],0)}
+    if(!S.bridge&&P.y<226*T&&gap>=1.2){bridge();if(S.ph==='bridge')return}
     if(gap<1.2){
       S.runMiss=(S.runMiss||0)+1;P.hp=Math.max(P.maxHp*.25,P.hp-P.maxHp*.1);g.hit();
       g.place(...ROAD.again);h.x=P.x;h.y=P.y+6.4*T;S.grace=1.6;S.bridge=0;S.lx=P.x;S.ly=P.y;S.spd=4;
@@ -285,7 +347,8 @@ export function createHunt(g){
       if(S.t>.5)document.body.classList.remove('eclipseCut');
       if(S.t>.9&&!S.cry){S.cry=1;g.sfx('roar');g.shake(.4)}
       if(S.t>2.9){S.cry=0;startRun()}
-    }else if(S.ph==='run')run(dt);
+    }else if(S.ph==='bridge')bridgeTick();
+    else if(S.ph==='run')run(dt);
     else if(S.ph==='watch'){
       h.near=0;h.listen=1;h.face='up';h.y+=(ROAD.line*T-h.y)*Math.min(1,dt*2);
     }
@@ -311,6 +374,11 @@ export function createHunt(g){
       return {id:'severRain',at:{x:px+dx*.4,y:py+dz*.4},yaw:axis+.78,dist:4.3+reveal*1.5,pitch:.14,y:1.22,low:1,gnd:1};
     }
     if(S.ph==='sever')return {id:'huntSever',at:{x:px-.1,y:py-.8},yaw:-.45-S.t*.06,dist:5.2+S.t*.2,pitch:.1,y:.95,low:1};
+    if(S.ph==='bridge'&&!g.gentle()){
+      const reply=S.answeredAt!=null&&S.t>S.answeredAt+.32;
+      return reply?{id:'hunterHears',at:{x:h.x/T,y:h.y/T},yaw:Math.PI-.54,dist:5.35,pitch:.09,y:1.87,low:1}:
+        {id:'bridgeCall',at:{x:px,y:py},yaw:Math.PI+.45,dist:3.1,pitch:.13,y:.92,low:1};
+    }
     if(S.ph==='run')return {id:'huntRun',dist:3.6,pitch:.2,y:1.05,k:.8};
     return null;
   }

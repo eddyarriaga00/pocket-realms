@@ -1372,6 +1372,12 @@ export function animate(ch, dt, st = {}) {
           bend=.04+.24*flex;
           break;
         }
+        case 'knock':{
+          // Keep the other hand braced while the right wrist rebounds.
+          const strike=sign<0?Math.max(0,1-t/.32):0;
+          x=sign*.26;y=-.36-.24*strike;z=.9+.21*strike;
+          bend=.25+.23*strike;break;
+        }
         case 'birchPull':{
           if(sign>0)continue;
           const pulse=(start,duration)=>t>start&&t<start+duration?Math.sin(Math.PI*(t-start)/duration):0;

@@ -38,7 +38,7 @@ import {termChapters,termCast} from './eclipse/term.js';
 import {openHallPlan} from './eclipse/hall-plan.js';
 import {forestBounds,wardBounds,storyMini,openSurvey} from './eclipse/atlas.js';
 import {remember,tombstone,recordedSave} from './eclipse/memorial.js';
-import {createHunt,cedarHit,mareEarned,ROAD} from './eclipse/hunt.js';
+import {sceneCue,createHunt,cedarHit,mareEarned,ROAD} from './eclipse/hunt.js';
 import {passage,awakening,memories,sealReady,SNARE} from './eclipse/passage.js';
 import {pauseMenu} from './eclipse/pause-menu.js';
 import {heroAge,heroIcon,ageLabel} from './eclipse/growth.js';
@@ -886,7 +886,7 @@ const pad = $('#pad'), knob = $('#knob'), stick = { id: null, ox: 0, oy: 0, tilt
 const touchUI = matchMedia('(pointer: coarse)').matches;
 let keeperOpen=false;
 // Only completed pulls belong to the save. Reopening during the reply resumes at the lamp.
-let birchSignal=null;
+let birchSignal=null,sillCue=null;
 let roadRing=null;
 const overlayOpen = () => !!roadRing || keeperOpen || !!document.getElementById('ecPause') || P.stats.lostForest?.line!=null || CUTS?.id==='opening' || $('#bag').classList.contains('open') || $('#map').classList.contains('open') || $('#journal').classList.contains('open') || $('#phone').classList.contains('open') || !!document.querySelector('#findBox[open], #eats.open, #metro.open, #metroRide.on, #kon.open, #atm.open, #subSheet.open, #homeSheet.open, #roomSheet.open, #gymSheet.open, #bondSheet.open, #cvSheet.open, #shiftSheet.open');
 // Reserve only the lower movement corner. The renderer shares this boundary.
@@ -3202,6 +3202,7 @@ function openKeeper(id,inPerson=false){
   },inPerson);
 }
 function use(a0) {
+  if(HUNT?.state.ph==='bridge'||sillCue)return;
   if (CH.mark||CH.flint||CH.catch||P.dead) return;
   const a = a0 && a0.k ? a0 : useAction();
   if(a.bout){
@@ -3311,9 +3312,21 @@ function use(a0) {
       releaseControls();P.moving=false;P.vx=P.vy=0;
       const house=ROOM.view().L.house;
       if(house.climb)return;
-      house.climb=G3.gentle?1:.001;
-      house.farewellTime=G3.gentle?0:1.9;
-      if(house.farewellTime)document.body.classList.add('breachFarewell');
+      house.climb=.001;
+      house.farewellTime=1.9;
+      document.body.classList.add('breachFarewell');
+      if(f.dawn&&!f.dawn.sillReply){
+        chat('Elias',f.dawn.bridgeReply?'Just like the bridge. Two knocks.':'Twice on the sill. So I know you’re there.');
+        let once=false;
+        sillCue=sceneCue('Knock',()=>{
+          house.knockAt=house.farewellTime;sfx('cord');buzz(12);
+          if(!once){once=true;return 'Again'}
+          f.dawn.sillReply=true;
+          chat('Elias','There you are. Now go.');
+          sfx('answerCord');
+          house.farewellTime=Math.min(.72,house.farewellTime);
+        },()=>!paused&&!lost&&!document.hidden&&!failures&&house.farewellTime>0);
+      }
       useMoreT=0;renderUsePrompt();return;
     }
     ROOM.leave();
@@ -6832,7 +6845,11 @@ function update(dt) {
       // Visual vault only. Never feed the height to fall damage or save
       // the temporary indoor coordinates as the outdoor return point.
       if(h.farewellTime>0){
-        h.farewellTime=Math.max(0,h.farewellTime-dt);
+        const waiting=sillCue&&!P.stats.lostForest.dawn?.sillReply;
+        const rate=waiting?(G3.gentle?.38:.6):1;
+        h.farewellTime=Math.max(0,h.farewellTime-dt*rate);
+        sillCue?.progress(1-h.farewellTime/1.9);
+        if(!h.farewellTime){sillCue?.close();sillCue=null;if(G3.gentle)h.climb=1}
         return;
       }
       h.climb+=dt/1.42;
@@ -10931,7 +10948,7 @@ function showForest(){
   }
 }
 /* The long way home: the age-twelve opening on foot. See eclipse/hunt.js. */
-HUNT=createHunt({P,T,sfx,shake,buzz,
+HUNT=createHunt({P,T,sfx,shake,buzz,available:()=>!paused&&!document.hidden&&!lost&&!failures,
   makeHunter(x,y){const e=mkEnemy('shade',x,y,true);e.hunter=true;e.stun=1;enemies.push(e);return e},
   removeEnemy(e){enemies=enemies.filter(o=>o!==e)},
   release:releaseControls,dread:dreadSet,gentle:()=>!!(SET.calm||SET.reduceMotion),
@@ -11173,6 +11190,10 @@ const G3 = {
       shot.cuff=P.stats.lostForest.seen?.archive==='cuff';
     }
     return shot;
+  },
+  get bridgeKnock(){
+    const h=HUNT?.state;
+    return h?.ph==='bridge'?h.t-h.knockAt:null;
   },
   get birchSignal(){return birchSignal},
   get directedView(){

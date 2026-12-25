@@ -73,6 +73,12 @@ const assert=require('node:assert/strict');
   await spot(10,6.7);await tap('Take cord');
   await spot(7,4);await tap('Bind');await tap('Hold');await tap('Answer');await tap('Thank him');
   await spot(10,1.3);await tap('Unlatch');await tap('Climb out');
+  if(process.env.KNOCK){
+    await p.tap('#sceneCue',{timeout:2000});
+    assert.equal(await p.innerText('#sceneCue b'),'Again');
+    await p.tap('#sceneCue',{timeout:2000});
+    assert.ok(await p.evaluate(()=>__game.P.stats.lostForest.dawn.sillReply));
+  }
   await p.waitForFunction(()=>__game.P.stats.lostForest.step===2,null,{timeout:10000});
   await spot(440.4,210.5);
   if(!process.env.LOGIC_ONLY)await p.evaluate(()=>{__r3.render=window.renderShot});
@@ -90,6 +96,7 @@ const assert=require('node:assert/strict');
   assert.equal(await p.evaluate(()=>document.body.classList.contains('threadWait')),false);
   await spot(440.4,210.5);
   await tap('Look back');
+  if(process.env.KNOCK)assert.match(await p.innerText('#forestScene p'),/Two knocks on the sill/);
   await p.tap('#forestScene footer button',{timeout:5000});
   await p.locator('#precisionCut input').fill('57',{timeout:5000});
   await p.tap('#precisionCut button');await p.tap('#precisionCut button');

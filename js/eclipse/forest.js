@@ -371,6 +371,8 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
         'The loose end rests in your palm. Across the clearing, the light sinks below the sill.'):
         state.practiced?'Your fingers stay curled around the thread. At the kitchen table he had made you practise until you could feel it with your eyes shut. “That’s me saying I heard you.”':
         'You keep your hand still in case there’s more. Across the clearing, the light in the cottage window drops below the sill.';
+    if(part.id==='farewell'&&state.signalled&&state.line===0&&state.dawn?.sillReply)
+      line='Two knocks on the sill. “There you are.” You wait for him to say it again. The thread lies still across your fingers.';
     if(part.id==='farewell'&&state.signalled&&state.line===1)
       line='Through the window you see the gold seal buckle. A black strand has caught your shadow. Elias winds it round his hands and steps down into the breach.';
     if(part.id==='farewell'&&state.slack&&state.line===2)

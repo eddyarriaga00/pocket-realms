@@ -78,7 +78,17 @@ const assert = require('node:assert/strict');
       });
       await until('first cut', () => __game.P.stats.lostForest.seen.reach);
       assert.ok(await page.evaluate(() => __misses === 0 && __game.P.hp > 0 && !__game.P.dead), 'A miss must hurt, never kill');
-      await page.evaluate(() => { clearInterval(__answer); __game.P.y = 216*16; __game.P.x = 440.5*16; });
+      await page.evaluate(() => { clearInterval(__answer); __game.P.y = 225.8*16; __game.P.x = 440.5*16; });
+      await page.waitForSelector('#sceneCue',{timeout:10000});
+      if(process.env.KNOCK){
+        await page.tap('#sceneCue');
+        await page.tap('#sceneCue');
+        assert.ok(await page.evaluate(()=>__game.P.stats.lostForest.dawn.bridgeReply));
+      }
+      await until('bridge release',()=>__game.hunt.state.ph==='run');
+      assert.equal(await page.locator('#sceneCue').count(),0);
+      await page.evaluate(() => { __game.P.y = 216*16; });
+
       await until('banners', () => __game.P.stats.lostForest.seen.banners);
       assert.equal(await page.locator('#bRide:visible').count(), 0, 'No horse before the settlement');
       console.log('Long road passed');
