@@ -1462,3 +1462,14 @@ body.r3d.breachFarewell #subs {
 #forestScene.cine.atBirches p {min-height:1.42em}
 #forestScene.cine.atBirches footer {background:linear-gradient(#050508dd,#050508)}
 #forestScene.cine.atBirches footer button {min-width:60px;min-height:44px;animation:none!important}
+
+/* The hearth fades to black before the first light at the lamp. */
+@media (prefers-reduced-motion:no-preference) {
+  #forestScene.cine:is(.lastLight,.lampDawn)::after {
+    content:"";position:absolute;inset:0;pointer-events:none;background:#050508;z-index:3;
+    animation:sealFade .85s ease-in both
+  }
+  #forestScene.cine.lampDawn::after {animation:lampReveal .64s ease-out both;z-index:4}
+}
+@keyframes sealFade {from{opacity:0}to{opacity:1}}
+@keyframes lampReveal {from{opacity:1}to{opacity:0}}

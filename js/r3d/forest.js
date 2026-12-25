@@ -1089,14 +1089,14 @@ function escapeLine(path,terrain){
   thread.frustumCulled=false;
   path.add(thread);
   let pull;
-  return (wrist,t,gentle,active,tug,measuring,signalBeat,released)=>{
+  return (wrist,t,gentle,active,tug,measuring,signalBeat,released,tension=0)=>{
     thread.visible=!!(active&&wrist);
     if(!thread.visible){pull=undefined;return}
     if(tug)pull??=t;
     else pull=undefined;
     const phase=signalBeat?.t??(t-(pull??t));
     const drop=released?1:signalBeat?.second?(gentle?1:slackDrop(phase)):0;
-    const slack=drop?drop*.86:tug?(gentle?0:.44*Math.exp(-phase*6)):.44;
+    const slack=drop?drop*(.86-.64*tension):tug?(gentle?0:.44*Math.exp(-phase*6)):.44;
     const wave=gentle||drop?0:.045*Math.sin(t*4);
     // A peg is already centred on its winding. Applying the glove offset
     // here left the signal floating a palm above the newest notch.
@@ -1551,7 +1551,8 @@ export async function forestSet(terrain,city=false,glowTex,frost={value:0},patch
       const end=measuring?post.userData.peg:wrist;
       if((active||measuring)&&!signal)signal=escapeLine(path,terrain);
       const taut=f?.seen?.measure||(f?.interlude&&f.line===5);
-      signal?.(end,t,gentle,active||measuring,measuring?taut:f?.household?.tug,measuring,signalBeat,!measuring&&f?.household?.slack);
+      const tension=!claw||gentle?0:T.MathUtils.smoothstep(claw.t,1.58,2.29)-T.MathUtils.smoothstep(claw.t,3.14,3.82);
+      signal?.(end,t,gentle,active||measuring,measuring?taut:f?.household?.tug,measuring,claw||signalBeat,!measuring&&f?.household?.slack,tension);
     };
     const tracks=bootprints(terrain,frost);
     path.add(tracks);
@@ -1830,22 +1831,42 @@ function birchClaw(path){
   fingers.push([[.25,-.018,-.04,.063],[.13,-.13,-.02,.05],[.01,-.14,0,.029,horn],[-.054,-.063,.01,0,tip]]);
   const claw=sweep(fingers);
   const white=new T.MeshBasicMaterial({color:0xfff8eb,toneMapped:false});
-  const edge=new T.Mesh(new T.OctahedronGeometry(1),white);
+  // One tapered crescent with an ivory cutting edge and an ink-black
+  // wake. Bend it in depth so the stroke reads from the side as well.
+  const vertices=[],colors=[],indices=[];
+  for(let i=0;i<=32;i++){
+    const u=i/32,q=2*u-1,w=Math.sin(u*Math.PI),x=-.21*q*q;
+    for(const [offset,lum] of [[-.094*w,.003],[-.016*w,.008],[-.015*w,1],[.018*w,1]]){
+      vertices.push(x+offset,q,-.08*q*q);
+      colors.push(lum,lum,lum*.96);
+    }
+    if(i)for(const j of [0,2]){
+      const n=4*i+j;
+      indices.push(n-4,n-3,n,n,n-3,n+1);
+    }
+  }
+  const crescent=new T.BufferGeometry();
+  crescent.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+  crescent.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  crescent.setIndex(indices);
+  const edge=new T.Mesh(crescent,new T.MeshBasicMaterial({vertexColors:true,toneMapped:false,side:T.DoubleSide}));
   edge.rotation.z=.57;rig.add(edge);
-  const shadow=new T.Mesh(edge.geometry,new T.MeshBasicMaterial({color:0x090611}));
-  edge.add(shadow);shadow.scale.set(.72,.97,1);shadow.position.x=.39;
-  const shards=new T.InstancedMesh(edge.geometry,white,12);
+  const shards=new T.InstancedMesh(new T.OctahedronGeometry(1),white,12);
+  let detached=false;
   const o=new T.Object3D();shards.frustumCulled=false;rig.add(shards);
   return (beat,wrist,gentle)=>{
     rig.visible=!!(beat&&wrist&&beat.t>1.36&&beat.t<4.68);
-    if(!rig.visible)return;
+    if(!rig.visible){detached=false;return}
     const t=beat.t,step=T.MathUtils.smoothstep;
     const grab=step(t,1.36,2.15),split=step(t,3.14,4.68);
-    palmWorld(wrist,rig.position);
+    // On impact the two pieces keep their own momentum. Shibu's
+    // recoil must never drag the severed hand back toward his chest.
+    if(!detached||t<3.14)palmWorld(wrist,rig.position);
+    detached=t>=3.14;
     rig.position.x+=(1-grab)*(gentle?.35:1.35);
     rig.position.y-=.39*(1-grab);
-    arm.position.set(1.45*split,-.44*split,.11*split);
-    claw.position.set(.18*split,-1.29*split,.05*split);
+    arm.position.set(1.86*split,-.38*split,.31*split);
+    claw.position.set(.18*split,-1.43*split,.05*split);
     claw.rotation.z=.62*(1-grab)-1.62*split;
     const close=step(t,1.97,2.47);
     claw.scale.set(1-split,(1-split)*(1-.32*close),1-split);
@@ -1853,7 +1874,8 @@ function birchClaw(path){
     if(edge.visible){
       const u=step(t,3,3.59);
       edge.position.set(.37+.37*u,.16-.49*u,-.18);
-      edge.scale.set(.028*(1-u),(.36+.85*Math.sin(Math.PI*u))*(gentle?.56:1),.014);
+      edge.rotation.z=.38+.39*u;
+      edge.scale.set(1-u,(.47+.65*Math.sin(Math.PI*u))*(gentle?.56:1),1);
     }
     shards.visible=!gentle&&t>=3.14&&t<4.07;
     if(shards.visible){

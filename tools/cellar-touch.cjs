@@ -212,7 +212,10 @@ async function breach(p,style){
   await spot(440.4,210.5);
   if(!process.env.LOGIC_ONLY)await p.evaluate(()=>{__r3.render=window.renderShot});
   await tap('Tug');
-  if(style==='mixed')await restore();
+  if(style==='mixed'){
+    await restore();
+    if(!process.env.LOGIC_ONLY)await p.evaluate(()=>{__r3.render=window.renderShot});
+  }
   await tap('Tug');
   assert.equal(await p.evaluate(()=>__game.G3.birchSignal?.second),true);
   assert.equal(await p.locator('#forestScene').count(),0);
@@ -232,7 +235,7 @@ async function breach(p,style){
   assert.equal(await p.locator('#forestScene footer button').textContent(),'Skip');
   if(process.env.RELOAD_CLAW)await restore();
   if(shots){
-    for(const [t,name] of [[.82,'wait'],[2.32,'claw'],[3.16,'slice'],[4.18,'free']]){
+    for(const [t,name] of [[.82,'wait'],[2.32,'claw'],[3.16,'slice'],[4.49,'free'],[5.42,'listen']]){
       await p.waitForFunction(time=>document.querySelector('#forestScene').farewellBeat?.t>=time,t,{timeout:12000});
       await capture(name);
     }
@@ -255,8 +258,16 @@ async function breach(p,style){
   else await p.tap('#forestScene footer button');
   assert.equal(await p.evaluate(()=>__game.room.inside),false);
   await capture('return');
-  assert.ok((await p.innerText('#forestScene p')).includes(person));
-  if(style==='mixed')await restore();
+  assert.equal(await p.locator('#forestScene h2').textContent(),person);
+  assert.equal(await p.evaluate(()=>__game.G3.lampWitness.name),person);
+  if(shots){
+    await wait(1910);await capture('witness');
+    assert.ok(await p.evaluate(name=>[...__r3.chars].some(([a,c])=>a.name===name&&c.ch.root.visible),person));
+  }
+  if(style==='mixed'){
+    await restore();
+    await p.waitForFunction(name=>__game.G3.lampWitness?.name===name,person,{timeout:10000});
+  }
   await p.locator('#forestScene footer button').nth(style==='fast'?1:0).tap();
   const f=await p.evaluate(()=>__game.P.stats.lostForest);
   assert.equal(f.dawn.lessons?.limb,undefined);

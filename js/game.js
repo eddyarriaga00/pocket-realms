@@ -11218,7 +11218,7 @@ function showForest(){
   if(stop){
     // Use a separate page cursor so a stop never triggers a chapter transition.
     const page={step:-1,line:f.line,age:f.age,dawn:f.dawn,conversations:f.conversations,response:f.household?.response,signalled:f.household?.escape==='safe',practiced:f.household?.practiced,tableAge:f.child?.threadAge,slack:f.household?.slack};
-    const scene=stop.id==='farewell'&&page.response?{...stop,onPage(index){
+    const scene=stop.id==='farewell'&&page.response?{...stop,gentle:G3.gentle,onPage(index){
       if(index===0){
         P.angle=-Math.PI/2;P.face=faceAngle(P.angle);
         P.vx=P.vy=0;P.moving=false;
@@ -11576,6 +11576,12 @@ const G3 = {
     const h=HUNT?.state;
     return h?.ph==='bridge'?h.t-h.knockAt:null;
   },
+  get lampWitness(){
+    if(!paused)return null;
+    const page=document.getElementById('forestScene');
+    if(!page?.witness)return null;
+    return {name:page.witness,t:this.gentle?6:Math.min(6,(performance.now()-page.pageStart)/1000)};
+  },
   get clawBeat(){
     const beat=paused&&document.getElementById('forestScene')?.farewellBeat;
     return beat&&!beat.seal?beat:null;
@@ -11595,7 +11601,13 @@ const G3 = {
     }
     if(page?.farewellBeat&&!page.farewellBeat.seal){
       const t=page.farewellBeat.t;
-      const tight=!this.gentle&&t>1.38&&t<3.84;
+      if(t>4.08&&!this.gentle){
+        // Hold on the child as the slack returns. Leave the hand in frame.
+        const u=clamp((t-4.08)/2.1,0,1);
+        return {id:'cine-birches',at:{x:P.x/T+.055,y:P.y/T-.105},gnd:true,
+          snap:true,yaw:2.61+.14*u,dist:1.08-.18*u,pitch:.065,y:1.26};
+      }
+      const tight=!this.gentle&&t>1.38;
       const u=this.gentle?0:clamp((t-1.38)/2,0,1);
       return {id:'cine-birches',at:{x:P.x/T+(tight?.38:.18),y:P.y/T-.19},
         gnd:true,snap:true,yaw:tight?2.92-.29*u:2.48,dist:tight?1.76-.17*u:2.37,
@@ -11604,12 +11616,24 @@ const G3 = {
     if(page?.scenePart==='farewell'&&page.pageIndex===1&&ROOM.view()?.L.house?.lastSeal){
       const r=ROOM.view(),h=r.L.house;
       const t=page.farewellBeat?.t||0;
-      h.time=t;h.sink=this.gentle?1:clamp((t-.22)/1.55,0,1);
-      const u=this.gentle?1:Math.min(1,t/4.2);
-      return {id:'last-seal',at:{x:r.x+6.94,y:r.y+4.32},yaw:.47-.31*u,
-        dist:3.25-1.21*u,pitch:.29-.14*u,y:1.21-.36*h.sink,snap:true};
+      const sink=clamp((t-.52)/1.15,0,1);
+      h.time=t;h.sink=this.gentle?1:sink*sink*(3-2*sink);
+      if(t<1.83&&!this.gentle){
+        // Match the red winding to the one we just left at the lamp.
+        return {id:'last-seal',at:{x:r.x+7.12,y:r.y+4.53},yaw:.92-.28*t,
+          dist:2.24+.5*h.sink,pitch:.32,y:1.09-.38*h.sink,snap:true};
+      }
+      const u=this.gentle?1:clamp((t-1.83)/3.4,0,1);
+      return {id:'last-seal',at:{x:r.x+7.03,y:r.y+4.52},yaw:-.21+.27*u,
+        dist:2.03-.26*u,pitch:.08+.16*u,y:1.08-.22*u,snap:true};
     }
     if(page?.scenePart==='farewell'&&page.pageIndex===2&&!ROOM.inside){
+      if(page.witness){
+        const u=this.gentle?1:clamp((performance.now()-page.pageStart)/3300,0,1);
+        const wide=gameHeight<innerWidth;
+        return {id:'birch-return',at:{x:P.x/T+.41,y:P.y/T-.05},yaw:3.12-.15*u,
+          dist:(wide?2.08:2.56)-.17*u,pitch:.13,y:wide?.79:.85,gnd:true,snap:true};
+      }
       // Cut back to the same wrist at the lamp, never fly from the room map.
       return {id:'birch-return',at:{x:P.x/T,y:P.y/T},yaw:-2.54,dist:2.08,pitch:.16,y:.98,gnd:true,snap:true};
     }

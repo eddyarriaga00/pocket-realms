@@ -159,6 +159,15 @@ const SFX = {
     bell(587.33,.07,.038,.73);
   },
   threadReply:()=>{noise({f:910,f2:250,dur:.14,vol:.045});tone({f:142,f2:196,a:.03,dur:.35,vol:.058})},
+  shadowGrip:()=>{
+    noise({f:720,f2:110,a:.036,dur:.52,vol:.12});
+    tone({type:'sine',f:106,f2:47,dur:.62,vol:.105});
+  },
+  threadCut:()=>{
+    noise({f:900,f2:5100,a:.014,dur:.14,vol:.15});
+    noise({at:.095,f:2200,f2:170,dur:.52,vol:.12});
+    tone({at:.084,f:184,f2:42,dur:.35,vol:.11});
+  },
   lastBreath:()=>{
     noise({f:1040,f2:165,a:.24,dur:1.45,vol:.083});
     noise({at:1.24,f:410,f2:80,dur:.34,vol:.12});

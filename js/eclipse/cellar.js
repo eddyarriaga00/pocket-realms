@@ -43,9 +43,11 @@ export const escapeLine = {
   mitten:'You press Lily’s mitten against the hot wood. One, two. The door settles under your hands.'
 };
 
+// The person who got the child moving comes back to the lamp.
 export const aftershock = {
-  help:'Daniel brings you the wedge, split down the grain. “It held long enough. All five of us got out.”',
-  warn:'Elena counts five heads before she comes back for you. “I heard you through the floor. That’s why we’re here.”',
-  search:'Amelia closes your fingers around the pin. “Five of us out the door. One through the window. I counted twice.”',
-  freeze:'Lily fits her bare hand into yours. “We all made it. When you’re ready, we’ll count again.”'
+  help:'“Your wedge split right down the grain. Held till the last of us was through.”',
+  warn:'“I heard you call through the floor. Five of us are here because you did.”',
+  search:'“Five out the door. One through the window. I counted twice.”',
+  freeze:'“Look at me. One, two. We can stay here till you’re ready for three.”'
 };
+export const witnessFor=choice=>Object.hasOwn(responses,choice)?responses[choice][0]:null;

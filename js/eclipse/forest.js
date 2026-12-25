@@ -9,7 +9,7 @@ import {examLine,examResult} from './exam.js';
 import {seasonLine} from './seasons.js';
 import {familyLine,replies} from './years.js';
 import {roadLine} from './settlement.js';
-import {aftershock,decisionHint} from './cellar.js';
+import {aftershock,decisionHint,witnessFor} from './cellar.js';
 import {practiceCut} from './precision.js';
 import { lampLines } from './prologue.js';
 import {heroIcon,ages} from './growth.js';
@@ -378,7 +378,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
       // over a choice. Require a fresh press in the next shot.
       pressedHere=false;
       d.farewellBeat=null;
-      d.classList.remove('atBirches');
+      d.classList.remove('atBirches','lastLight');
       nextPage();
     }
     function tick(now){
@@ -394,18 +394,20 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
           globalThis.__lessonSound?.('lastBreath');
         }
         if(crossed(4.67))el('p').textContent='';
+        if(!part.gentle&&crossed(5.36))d.classList.add('lastLight');
       }else{
         if(crossed(1.86)){
           el('p').textContent='';
           globalThis.__lessonSound?.('cord');
         }
-        if(crossed(3.14))globalThis.__lessonSound?.('dash');
-        if(crossed(4.08)){
+        if(crossed(2.12))globalThis.__lessonSound?.('shadowGrip');
+        if(crossed(3.14))globalThis.__lessonSound?.('threadCut');
+        if(crossed(4.33)){
           el('p').textContent='Elias?';
           globalThis.__lessonSound?.('threadEcho');
         }
       }
-      if(beat.t>=(seal?6.25:5.65))return end();
+      if(beat.t>=(seal?6.25:6.18))return end();
       requestAnimationFrame(tick);
     }
     button('Skip',end);
@@ -446,7 +448,11 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
     if(part.id==='farewell'&&state.response){
       if(state.line===0)line=state.dawn?.sillReply?'Two knocks on the sill. He heard me then.':'Elias? I’m at the lamp.';
       if(state.line===1)line=state.dawn?.sillReply?'There you are.':'Two pulls. You made it.';
-      if(state.line===2)line=(aftershock[state.response]||'The boards are still. A white line of dawn catches on the loose thread.')+(state.slack?'':' You tug twice. Nothing comes back.');
+      if(state.line===2){
+        d.witness=witnessFor(state.response);
+        title=d.witness||'Dawn';
+        line=d.witness?aftershock[state.response]:'The boards are still. A white line of dawn catches on the loose thread.';
+      }
     }
     if(part===trail[state.step]&&state.household){
       const m=state.household;
@@ -530,6 +536,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
     d.classList.toggle('live',cine);
     d.pageStart=performance.now();
     d.pageIndex=state.line;d.pageTitle=title;
+    if(d.witness&&!part.gentle)d.classList.add('lampDawn');
     d.coverage=null;d.knocks=0;
     d.scenePart=part.id;
     d.roomShot=part.roomShot;

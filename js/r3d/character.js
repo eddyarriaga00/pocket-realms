@@ -1180,7 +1180,15 @@ export function animate(ch, dt, st = {}) {
   ch.mixer.update(dt); ch.t += dt;
   /* a sidestep turns the legs under a chest that keeps facing forward */
   ch.twist = (ch.twist || 0) + ((st.twist || 0) - (ch.twist || 0)) * Math.min(1, dt * 9); if (Math.abs(ch.twist) > .02 || ch.twistKeep) twistHips(ch, Math.abs(ch.twist) > .02 ? ch.twist : 0);
-  if(st.splint){
+  if(st.chore?.work==='breakGrip'&&!st.gentle){
+    (ch.beforeBrace ||= new T.Quaternion()).copy(spine.quaternion);
+    const t=st.chore.beat,step=T.MathUtils.smoothstep;
+    const caught=step(t,1.89,2.23)-step(t,2.65,3.14);
+    const strike=step(t,2.88,3.31)-step(t,3.51,4.41);
+    spine.rotateX(.16*caught+.27*strike+.14*(step(t,4.05,4.44)-step(t,4.69,5.5)));
+    spine.rotateY(.31*caught-.5*strike);
+    spine.rotateZ(.13*caught-.11*strike);
+  }else if(st.splint){
     // Bend from the waist so both soles stay on the walk cycle. Favour
     // the uninjured side on contact and keep the gaze on the path.
     (ch.beforeBrace ||= new T.Quaternion()).copy(spine.quaternion);
@@ -1381,6 +1389,28 @@ export function animate(ch, dt, st = {}) {
           x=sign*.26;y=-.36-.24*strike;z=.9+.21*strike;
           bend=.25+.23*strike;break;
         }
+        case 'atLamp':{
+          const reach=T.MathUtils.smoothstep(t,1.14,1.98)-T.MathUtils.smoothstep(t,3.65,4.98);
+          const who=st.chore?.person;
+          if(sign>0&&who!=='Daniel')continue;
+          if(who==='Daniel'){
+            x=sign*.32;y=-.87;z=.28+.29*reach;fx=-sign*.62;bend=-.77+.92*reach;fz=.7;
+            break;
+          }
+          if(who==='Elena'){
+            x=-.17;y=-.8;z=.22+.53*reach;fx=.68;fz=.31;bend=-.49+1.68*reach;
+            break;
+          }
+          const count=who==='Lily'?Math.sin(t*5.55)*.18*reach:0;
+          x=-.14;y=-1+.33*reach;z=.23+.44*reach;
+          fx=.25;bend=-.81+1.26*reach+count;fz=.62;break;
+        }
+        case 'keepThread':{
+          const lift=1-T.MathUtils.smoothstep(t,1.35,3.14);
+          x=sign*.18;y=-.91;z=.18+.37*lift;
+          fx=-sign*.58;bend=sign>0?-.44+.58*lift:.12+.54*lift;fz=.47;
+          break;
+        }
         case 'breakGrip':{
           // Keep the thread in the right fist. The left hand draws back,
           // crosses the caught wrist and follows through past the cut.
@@ -1388,10 +1418,13 @@ export function animate(ch, dt, st = {}) {
           const slash=T.MathUtils.smoothstep(t,2.88,3.36)-T.MathUtils.smoothstep(t,3.65,4.58);
           if(sign<0){
             x=-.35-.55*brace;y=-.46+.28*brace;z=.8;
-            fx=-.25-.51*brace;bend=.44-.39*brace;fz=.75;
+            const recoil=T.MathUtils.smoothstep(t,3.17,3.7)-T.MathUtils.smoothstep(t,4.5,5.64);
+            fx=-.25-.51*brace+.66*recoil;bend=.19-.14*brace+.09*recoil;fz=.75-.21*recoil;
           }else{
             x=.41-.98*slash;y=-.97+.78*brace-.39*slash;z=.24+.48*brace;
             fx=-.26-.95*slash;bend=-.4+1.42*brace-1.8*slash;fz=.52;
+            const gather=T.MathUtils.smoothstep(t,3.91,4.53)-T.MathUtils.smoothstep(t,4.8,5.73);
+            x-=.56*gather;fx-=.59*gather;bend+=1.02*gather;
           }
           break;
         }
