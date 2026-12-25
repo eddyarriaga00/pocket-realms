@@ -90,7 +90,7 @@ export function termChapters(f){
     s2:{
       title:'A Nail by the Door',
       offer:'Your pin and Elias’s. I hammered both out of one bent nail. '+proof+' Last winter a student followed his own light into the woods. We found his bed still warm. Before you go out again, lay down a bed and light a fire. Now, try matching your pin to this print.',
-      wait:'Craft a campfire and a bedroll. Set both down from your backpack here on the first floor.',
+      wait:'I want to know you’ve got somewhere warm to sleep. A fire and a bed here on the first floor. If you’ve set one down, you only need the other.',
       done:'Elias used to hang a schoolbag on that nail. One morning he asked me to cut it in two. Said he needed a clasp for a coat small enough to fit a child. Ask Pell to turn your page over.',
       sys:'There is writing on the other side.',
       beat:'Bram recognised the pin. He made a pair of clasps for Elias and a child. One of them is in my hand.'

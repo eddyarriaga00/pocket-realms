@@ -54,6 +54,27 @@ export function decodeFloor(data) {
   };
 }
 
+// Repair quantity fields once, before pickups, recipe batches and the daily
+// gift use +=. Leave unrelated metadata and the original slot untouched.
+export function restoreSupplies(player, items, kits) {
+  const {inv, stats} = player;
+  const counts = (stock, keys) => {
+    for (const key of keys) {
+      const value = stock[key];
+      if (typeof value === 'string' && /^\d+$/.test(value) && Number.isSafeInteger(Number(value)))
+        stock[key] = Number(value);
+    }
+  };
+  counts(inv, items);
+  counts(stats.got, items);
+  counts(stats, ['cooked', 'fires', 'walls', 'ateCooked', 'fed']);
+  if (stats.campKit != null) {
+    // An empty array loses named properties such as "bed" during JSON save.
+    stats.campKit = {...stats.campKit};
+    counts(stats.campKit, kits);
+  }
+}
+
 export function restoreProgress(s, floor, defaults) {
   const cleared = { ...s.cleared };
   const kills = [s.bossKills, s.stats?.stags, s.stats?.tides, s.stats?.mirrors];

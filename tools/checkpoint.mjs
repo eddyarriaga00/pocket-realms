@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {checkpoint, encodeFloor, decodeFloor, restoreProgress} from '../js/checkpoint.js';
+import {checkpoint, encodeFloor, decodeFloor, restoreProgress, restoreSupplies} from '../js/checkpoint.js';
 import {restoredClock, advanceStoryClock} from '../js/eclipse/calendar.js';
 import {initParty} from '../js/party.js';
 
@@ -12,6 +12,15 @@ const data = {
 const {fires,walls,bed,grave} = decodeFloor(json(data));
 assert.deepEqual(encodeFloor(fires,[...walls,{gone:true}],bed,grave),data);
 assert.equal(decodeFloor({walls:[null,[],...data.walls],fires:true}).walls.length,4);
+const carried = {inv:{cooked:'2', wood:5, label:'42'},stats:{got:{cooked:'6'},campKit:{bed:'1'},cooked:'3',fires:'0'}};
+const restore = state => restoreSupplies(state,['cooked', 'wood'],['bed','fire']);
+restore(carried);
+restore(carried);
+assert.deepEqual(carried,{inv:{cooked:2,wood:5,label:'42'},stats:{got:{cooked:6},campKit:{bed:1},cooked:3,fires:0}});
+carried.stats.campKit=[];
+restore(carried);
+carried.stats.campKit.fire=1;
+assert.deepEqual(json(carried).stats.campKit,{fire:1});
 const p = {inv:{},x:2,y:3,food:90,warm:100,look:{avatar:4},stats:{stags:1,tides:1,mirrors:2},
   floors:{2:data},pk:{rock:true,sx:4,sy:5}};
 const clock = restoredClock({day:22,t:0});

@@ -24,7 +24,7 @@ import {movingShot,springShot,railShot} from './eclipse/director.js';
 import {waitingMare} from './eclipse/settlement.js';
 import {fixedSteps, arriveAtGate, keepLive, recordPosition} from './simulation.js';
 import { bindHold } from './hold-input.js';
-import { checkpoint, encodeFloor, decodeFloor, restoreProgress } from './checkpoint.js';
+import { checkpoint, encodeFloor, decodeFloor, restoreProgress, restoreSupplies } from './checkpoint.js';
 import {hillPace,crag,climbStep,onApron,rockHit} from './eclipse/ridge.js';
 import {stepMaw} from './maw.js';
 import {inStream} from './eclipse/ford.js';
@@ -3276,9 +3276,14 @@ function useAction() {
   const near = pc => walls.find(w => w.piece === pc && !w.gone && Math.hypot(w.x - P.x, w.y - 6 - P.y) < 26);
   const fz = near('furnace'); if (fz && (P.inv.meat > 0 || P.inv.fish > 0)) { const _a = { k: 'Cook all', fz }; if (useOk(_a)) return _a; } if (fz && P.inv.stone >= 4 && P.inv.wood >= 1) { const _a = { k: 'Smelt', fz }; if (useOk(_a)) return _a; }
   const sg = near('sign'); if (sg) { const _a = { k: 'Write', sg }; if (useOk(_a)) return _a; }
-  const fire = nearest('fire', P.x, P.y, 26);
-  if (fire && (P.inv.meat > 0 || P.inv.fish > 0) && fire.fuel > 0) { const _a = { k: 'Cook', fire }; if (useOk(_a)) return _a; }
-  if (fire && P.inv.wood > 0 && fire.fuel < 75) { const _a = { k: 'Feed', fire }; if (useOk(_a)) return _a; }
+  if (P.inv.meat > 0 || P.inv.fish > 0) {
+    const fire = nearbyCampfire(true);
+    if (fire) { const a = { k: 'Cook', fire }; if (useOk(a)) return a; }
+  }
+  if (P.inv.wood > 0) {
+    const fire = nearbyCampfire(false);
+    if (fire) { const a = { k: 'Feed', fire }; if (useOk(a)) return a; }
+  }
   if (P.inv.rod > 0 && !boss && !P.moving) { const w = fishSpot(); if (w) { const _a = { k: 'Fish', w }; if (useOk(_a)) return _a; } }
   { const a=groundAction(true); if(a)return a; }
   { const gt = grappleOk() && !P.pk && PK.grappleTarget(P.angle); if (gt) { const _a = { k: 'Grapple', gt, sub: `Rooftop · ${Math.round(gt.d * 2)} m` }; if (useOk(_a)) return _a; } } // nothing else to do here: the grapple line is ready
@@ -3706,8 +3711,10 @@ function use(a0) {
     return;
   }
   if (a.k === 'Feed') {
+    // Secondary touch prompts can outlive the last log or a step out of range.
+    if (!(P.inv.wood>0) || nearbyCampfire(false)!==a.fire) return;
     P.inv.wood--; const was = a.fire.fuel; a.fire.fuel = Math.min(100, a.fire.fuel + 25); P.stats.fed++; sfx('build');
-    burst(a.fire.x, a.fire.y - 4, '#ffb347', 10, 35, 0.5, -40); float(a.fire.x, a.fire.y - 14, was ? 'Fire fed' : 'Relit!', '#ffb347'); renderInv(); checkFeats(); return;
+    burst(a.fire.x, a.fire.y - 4, '#ffb347', 10, 35, 0.5, -40); float(a.fire.x, a.fire.y - 14, was ? 'Fire fed' : 'Relit!', '#ffb347'); renderInv(); checkFeats(); save(); return;
   }
   if (EAT_ORDER.some(eatItem)) return;
   { toast(FLOOR === 2 ? 'Nothing to eat. Hit ember bushes for emberberries or hunt boars.' : 'Nothing to eat. Hit bushes for frostberries or hunt hares.'); sfx('deny'); }
@@ -3751,7 +3758,18 @@ function eatItem(k) {
 }
 
 /* ---------- crafting and building ---------- */
-function atCookingFire(){return nearest('fire',P.x,P.y,26)?.fuel>0}
+// Only four fires can be placed. Look for the nearest usable one so cold
+// ashes cannot hide hot coals, or a full fire prevent relighting another.
+function nearbyCampfire(cooking){
+  let best=null, limit=26*26;
+  for(const f of fires){
+    if(f.gone || (cooking ? f.fuel<=0 : f.fuel>=75))continue;
+    const dx=f.x-P.x,dy=f.y-P.y,d=dx*dx+dy*dy;
+    if(d<limit){best=f;limit=d;}
+  }
+  return best;
+}
+function atCookingFire(){return !!nearbyCampfire(true)}
 // Recipe prices are static. The HUD checks them four times per second.
 const materialCosts=new Map(RECIPES.map(r=>[r,Object.entries(r.cost)]));
 function canCraft(r) {
@@ -7249,7 +7267,7 @@ const lessonOffers={
 function lessonTask(q){
   switch(q.id){
     case 's1':return ['Record slime readings','Defeat slimes beyond the safe streets.'];
-    case 's2':return [FLOOR!==1?'Set up camp':fires.length?'Place a bedroll':homeBed()?'Place a campfire':'Set up camp','Craft a fire and bedroll. Place both from your backpack.'];
+    case 's2':return campTask();
     case 's3':return ['Gather slime gel','Hunt slimes for Pell’s ink. Keep four portions.'];
     case 's4':return ['Find a hidden cache','Open one on Floor 1 for Nettle’s wax.'];
     case 's5':return ['Hunt rime wolves','Look beyond the green boundary from the second night on.'];
@@ -7258,15 +7276,29 @@ function lessonTask(q){
       P.stats.partied?'Tap a wanderer and choose Duel.':P.stats.duels>0?'Tap a wanderer and invite them to your party.':'Invite a wanderer to your party and win a duel, in either order.'];
   }
 }
-function campProgress(){
-  if(FLOOR===1||!P.stats.lostForest?.college)return Number(!!fires.length)+Number(!!homeBed());
-  // The actual objects are unloaded on other floors. Read only the two
-  // relevant placement flags from the last checkpoint back home.
-  const home=P.floors?.[1];
-  return Number(!!home?.fires?.some?.(placed))+Number(placed(home?.bed)||
-    !!home?.walls?.some?.(w=>placed(w)&&w[2]==='hbed'));
-}
+// When travelling, check the saved camp instead of the current floor.
 const placed=row=>Array.isArray(row)&&Number.isFinite(row[0])&&Number.isFinite(row[1]);
+function lessonCamp(){
+  if(FLOOR===1||!P.stats.lostForest?.college)return {fire:!!fires.length,bed:!!homeBed()};
+  const home=P.floors?.[1];
+  return {fire:!!home?.fires?.some?.(placed),bed:placed(home?.bed)||
+    !!home?.walls?.some?.(w=>placed(w)&&w[2]==='hbed')};
+}
+function campProgress(){
+  const {fire,bed}=lessonCamp();
+  return Number(fire)+Number(bed);
+}
+function campTask(){
+  const {fire,bed}=lessonCamp();
+  if(!fire&&!bed){
+    const missing=packed('fire')?'a bedroll':packed('bed')?'a campfire':'a campfire and bedroll';
+    return ['Set up camp',packed('fire')&&packed('bed')?'Place both from Backpack → Kit.':
+      'Craft '+missing+'. Place both from Backpack → Kit.'];
+  }
+  const id=fire?'bed':'fire', name=fire?'bedroll':'campfire';
+  return ['Place a '+name,packed(id)?'Open Backpack → Kit and choose Place.':
+    'Craft with '+(fire?'3 hide and 4 wood':'6 wood and 3 stone')+'. Place from Backpack → Kit.'];
+}
 function lessonJournal(q,giver){
   const state=questState(q);
   const pinned=P.stats.trackedQuest;
@@ -9983,6 +10015,7 @@ function load() {
       blade: s.blade || 1, cloak: !!s.cloak, pick: !!s.pick, plate: !!s.plate, bossKills: s.bossKills || 0, lvl: s.lvl || 1, xp: s.xp || 0, quest: s.quest || 0, feats: s.feats || {},
       slots: Array.isArray(s.slots) && s.slots.length === 3 ? s.slots : P.slots });
     Object.assign(P.stats, s.stats || {}); P.stats.got = { ...s.stats?.got };
+    restoreSupplies(P, ITEMS, kitIds);
     restoreTerm(P.stats);
     // Earlier childhood saves can carry the bridge choice only on the child.
     const forest=P.stats.lostForest, bridge=forest?.child?.said?.firstBridge;
