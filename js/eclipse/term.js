@@ -32,7 +32,7 @@ export function termChapters(f){
     s1:{
       title:'A Name in the Register',
       offer:f.seen?.dispatch?
-        evidence+(f.seen.dispatch==='sound'?'Two knocks below the school? I heard them under this counter.':'Your shadow crossed the square a minute before you did.')+
+        evidence+(f.seen.dispatch==='sound'?'Two knocks below the school? I heard them under this counter.':f.seen.dispatch==='line'?'Your shadow crossed the square a minute before you did.':'Sen’s report arrived ahead of you.')+
         ' I’m Ilsa. Sen says the ink moved when you touched it. Take three slime readings outside the gate. If it moves again, come straight back. First, unlock your book. Where did you learn to keep someone safe?':
         (f.dawn?.lessons?.seal
         ? (f.dawn.lessons.seal===1?'A clean fold. The porter owes me a bowl of noodles.':'You stopped when you felt the brass. The last student cut the key in half.')

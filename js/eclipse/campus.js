@@ -63,7 +63,11 @@ export function campusScene(room,talk){
   if(!talk)return {id,roomShot:shot,lines:[line(c.lesson),['study',c.course,c.end]],action:'Leave the bench'};
   if(friend){
     const helped=friend==='help';
-    const response=h[key]?(helped?c.after:c.witnessed):(helped?c.waiting:c.watching);
+    const response=(!helped&&friend!=='listen')?{
+      wardLab:'Mind the loose end. It moves when the bell rings, even if nobody touches the cord.',
+      inkRoom:'Wet ink on my elbow again. At least this time I can read what it says.',
+      nightRoom:'Keep your boots by the bed. If the fifth note sounds, we go down the stairs together.'
+    }[key]:h[key]?(helped?c.after:c.witnessed):(helped?c.waiting:c.watching);
     return {id,roomShot:shot,lines:[line(response)],action:'Stay a moment'};
   }
   return {id,roomShot:shot,lines:[line(h[key]?c.lateIntro:c.intro)],reply:value=>line(value==='help'?c.reply:c.other),action:'Back to class',choices:[['help',c.offer],['listen',c.solo]]};

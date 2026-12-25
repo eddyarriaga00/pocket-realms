@@ -10,13 +10,14 @@ function reading(key,f){
   switch(key){
     case 'shelf':return h.register?['Your account',h.register==='child'?
       'You began with the child’s voice. Compare your timing with the student at the desk.':
-      'You began with the empty post. Check where the lamp would have cast its shadow.']:
+      h.register==='guard'?'You began with the empty post. Check where the lamp would have cast its shadow.':
+      'Your account is in the register. The second account is at the desks.']:
       ['The school register','Either north shelf takes your key. Sen wants the part you remember most clearly.'];
     case 'study':return h.notes?['Bearings in the margin','Copper east · Silver west · Gold south. The page is scorched along the fold.']:
       ['The witness desks','A student has left a drawing beneath the blotter. Bring your account from the register.'];
     case 'orrery':return h.aligned?['A stray reading','The rings have stopped. One point of light remains outside the ward. Take the reading to Sen.']:
       ['The brass sun','Work from the south side. '+(h.notes?'Copper east, silver west, gold south.':'The diagram at the desks gives the three bearings.')];
-    case 'altar':return h.oath?['First oath',h.oath==='glass'?'You chose to test the glass. Follow its needle from the post.':'You chose to count people. Compare the shadows with the people casting them.']:
+    case 'altar':return h.oath?['First oath',h.oath==='glass'?'You chose to test the glass. Follow its needle from the post.':h.oath==='people'?'You chose to count people. Compare the shadows with the people casting them.':'Sen asked you to check the reading in the ward.']:
       ['The keeper’s oath','The inscription faces the central aisle. Read it once the brass sun stands still.'];
     case 'exit':return ['Back to the ward',fieldStop(f)?.hint||'The south mat opens onto the arch. You can return to finish the lesson.'];
   }

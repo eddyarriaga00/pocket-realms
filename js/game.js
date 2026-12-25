@@ -30,7 +30,7 @@ import {stepMaw} from './maw.js';
 import {inStream} from './eclipse/ford.js';
 import {nearbyVisits,visitNotes,visit} from './eclipse/evenings.js';
 import {campusScene} from './eclipse/campus.js';
-import {counterfoil,hallScene} from './eclipse/first-class.js';
+import {counterfoil,hallScene,restoreCollege} from './eclipse/first-class.js';
 import {cartOutside,entranceGrade,examResult,restoreExam} from './eclipse/exam.js';
 import {settle,afterMealPage,restoreSettlement} from './eclipse/settlement.js';
 import {chapterDoor,findScene,roomNotes} from './eclipse/interiors.js';
@@ -3080,7 +3080,7 @@ const storyTargets={
   fever:'On Leo',remedy:'Medicine',vigil:'With Leo',shift:'Kettle',fee:'Exam wages',
   board:'Wardens',revise:'Patrol',watch:'South gate',snag:'Child',escort:'At the gate',
   debate:'Family',promiseHome:'Daniel',review:'Your answer',award:'Results',lastMeal:'Letter',
-  walk:'With Amelia',soundPost:'Red post',wellTest:'Shadows',echo:'Chalk lane',dispatch:'To Sen'
+  walk:'With Amelia',soundPost:'Red post',wellTest:'Shadows',echo:'Chalk lane',dispatch:'To Sen',receipt:'From Sen'
 };
 function useAction() {
   if(!useSkip&&exploringEclipse()&&rivals.ring&&!talkNpc){
@@ -9818,7 +9818,7 @@ function load() {
         forest.cuts=Math.max(forest.cuts||0,3);
       if(forest.step===15&&forest.seasons&&(m.span||m.correction||m.marks))
         forest.cuts=Math.max(forest.cuts||0,2);
-      if(forest.step===21&&forest.publicExam&&forest.line==null&&!m.dispatch)forest.hall??={};
+      restoreCollege(forest);
       if(forest.child&&!forest.child.done)prepareChild(forest.child);
     }
     if(forest?.dawn&&typeof forest.dawn==='object'){
@@ -11243,6 +11243,7 @@ function showForest(){
         if(!winterComplete(f))openJournal('story');
         return;
       }
+      if(stop.id==='receipt'){finishPage();return}
       settle(f,stop.id,page.result);
       (f.seen??={})[stop.id]=page.result||true;
       if(scene!==stop&&ROOM.inside)ROOM.leave();
@@ -11567,7 +11568,7 @@ const G3 = {
     const performanceId=atGate?'goodbye':sc.id==='inspect-starHall:shelf'?'book':
       sc.id==='clue-washHome:wash'?'laundry':sc.id==='clue-herbHall:brew'?'intake':
       part==='lastMeal'?'letter':part==='promiseHome'?'rim':
-      part==='wellTest'?'well':part==='dispatch'&&index===1?'watch':null;
+      part==='wellTest'?'well':part==='dispatch'&&index===1&&['cuff','paper'].includes(f.seen?.archive)?'watch':null;
     if(performanceId){
       shot.performance=performanceId;
       shot.elapsed=seconds;shot.page=index;

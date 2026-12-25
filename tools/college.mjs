@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import {hallScene,hallHint,turn,dialText,hallStation,fieldLeg,fieldPaths,fieldStop,counterfoil} from '../js/eclipse/first-class.js';
+import {landmarkNote} from "../js/eclipse/atlas.js";
+import {restoreCollege,hallScene,hallHint,turn,dialText,hallStation,fieldLeg,fieldPaths,fieldStop,counterfoil} from '../js/eclipse/first-class.js';
 import {chapterLayout} from '../js/eclipse/interiors.js';
 import {populate,tickHouse,houseHint,interact} from '../js/eclipse/household.js';
 import {passage,memories} from '../js/eclipse/passage.js';
@@ -25,6 +26,10 @@ for(const key of Object.keys(wings)){
     college[key]=true;
     const followup=talk().lines[0][2];
     after.add(followup);
+    college[initial.id]=true;
+    assert.ok(talk().lines[0][2]);
+    assert.notEqual(talk().lines[0][2],followup);
+    assert.ok(!notes.has(memories({seen:{},hall:college})));
     delete college[initial.id];
     assert.notEqual(talk().lines[0][2],initial.lines[0][2]);
     assert.deepEqual(talk().choices,initial.choices);
@@ -195,3 +200,45 @@ assert.doesNotMatch(partialTerm.s6.beat,/crescent/);
 assert.match(partialTerm.s7.offer,/party.*duel/);
 assert.match(termChapters({entry:'lamp',seen:{farewell:'wrist'}}).s2.offer,/wrist/);
 assert.match(termChapters({entry:'lamp',seen:{farewell:'wick'}}).s2.offer,/double twist/);
+
+// A return to the arch can be a farewell, a lesson, a field conversation
+// or the handoff. Reloading twice must never advance a player another step.
+const restoredCollege=state=>{
+  const f=clone({edition:1,step:21,seen:{},...state});
+  restoreCollege(f);
+  const once=clone(f);
+  restoreCollege(f);
+  assert.deepEqual(f,once);
+  return f;
+};
+for(const state of [{publicExam:true,line:0},{step:20,publicExam:true},{done:true,seen:{dispatch:'line'}},{roomNotes:{'washHome:wash':true}}]){
+  assert.deepEqual(restoredCollege(state),{edition:1,step:21,seen:{},...state});
+}
+assert.deepEqual(restoredCollege({publicExam:true}).hall,{});
+for(const pins of [1,'2',3,true,-2,8]){
+  const h=restoredCollege({hall:{pins}}).hall;
+  assert.equal(hallStation(h),[1,'2',3].includes(pins)?'orrery':'shelf');
+  assert.equal(h.oath,undefined);
+}
+const held=restoredCollege({seen:{wellTest:'shade'},away:true});
+assert.equal(held.seen.soundPost,true);
+assert.equal(fieldStop(held).id,'echo');
+assert.equal(passage(held),null);
+const descent=restoredCollege({line:1,dialogueStop:'dispatch',archiveCheckpoint:{stage:'gate',choice:'cuff'}});
+assert.equal(descent.line,0);
+assert.equal(passage(descent).id,'dispatch');
+assert.equal(descent.seen.archive,undefined);
+for(const choice of ['paper','cuff']){
+  const f=restoredCollege({hall:{record:'seal',oath:'people'},seen:{archive:true},archiveCheckpoint:{stage:'gate',choice}});
+  assert.equal(f.archiveCheckpoint,undefined);
+  assert.equal(fieldStop(f).evidence,choice);
+  assert.deepEqual([f.hall.record,f.hall.oath,f.hall.intake,f.hall.laundry],['seal','people',true,true]);
+}
+const filed=restoredCollege({seen:{dispatch:true},hall:{register:true,record:true}});
+assert.equal(passage(filed).id,'receipt');
+assert.equal(passage(filed).choices,null);
+assert.match(landmarkNote('college',filed)[1],/Collect/);
+assert.doesNotMatch(landmarkNote('font',filed)[1],/Compare/);
+assert.doesNotMatch(memories(filed),/empty guard post|promised to count|shadow without a body|rope go slack|copied the stitch/);
+assert.doesNotMatch(termChapters(filed).s1.offer,/shadow crossed|Two knocks/);
+console.log('Recovered hall, arch, unfinished report and ambiguous register records passed');

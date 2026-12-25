@@ -331,7 +331,8 @@ export function archive(f,{sound,calm,finish,checkpoint=()=>{}}){
   function cue(){
     const target=run.getTarget();
     title.textContent=['Left lantern','Right lantern','Hold your breath'][target];
-    const trace=f.hall.register==='child'?'A child knocks twice from inside a book.':'The empty guard post casts a shadow across the aisle.';
+    const trace=f.hall.register==='child'?'A child knocks twice from inside a book.':
+      f.hall.register==='guard'?'The empty guard post casts a shadow across the aisle.':'A page turns by itself. Your name is on both sides.';
     text.textContent=target===2
       ? (run.index===5?'Your own voice whispers, “I can see you.” Stay silent.':'“Come back.” Sen’s voice is behind you. Stay silent.')
       : run.index===0?'Choose the lit side before the gold line runs out.'

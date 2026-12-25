@@ -44,7 +44,7 @@ export function landmarkNote(id,f){
    const m=f.seen||{};
    if(id==='echo')return ['Chalk lane',m.echo?'The key fits the last mark. The stair is under the north arch.':'The line from the well crosses the lane here. Trace it with the edge of your key.'];
    if(id==='post')return ['Red post',m.soundPost?'Two notes from one strike. The second came from below the paving.':'Find Amelia’s blue knot. Fit the brass key into the groove below it.'];
-   if(id==='font')return ['Ward well',m.wellTest==='slack'?'The rope went slack. The line held.':m.wellTest==='shade'?'You covered the sun. The line stayed white.':'Leo once held this handle. Compare the bucket and its shadow.'];
+   if(id==='font')return ['Ward well',m.wellTest==='slack'?'The rope went slack. The line held.':m.wellTest==='shade'?'You covered the sun. The line stayed white.':m.wellTest?'A white line led from the well to Chalk lane.':'Leo once held this handle. Compare the bucket and its shadow.'];
    if(id==='arlen')return ['Washhouse',f.hall.laundry?'Six bundles. Two blue stitches on each tally.':'Optional lead · Sort the linen at the south-west table. Elena keeps the tallies inside the fold.'];
    if(id==='infirmary')return ['Infirmary',f.hall.intake?'A seventh strip carries Daniel’s name backwards.':'Optional lead · Read the intake book at the north wall. Check who walked the children home.'];
  }
@@ -54,7 +54,7 @@ export function landmarkNote(id,f){
    'The middle of the bridge is gone. Daniel keeps looking back to make sure nobody tried to follow.' :
    'The bridge still stands. The water took the fever root before Elena could reach it.'];
  if(id==='college'&&f.hall){
-   if(f.seen?.dispatch||f.done)return ['Aetheris','Sen sent your first field report to Ilsa at the city register.'];
+   if(f.done)return ['Aetheris','Sen sent your first field report to Ilsa at the city register.'];
    const task=fieldStop(f);
    return ['Aetheris',task?.hint||hallHint(f.hall)[1]];
  }
@@ -244,7 +244,7 @@ export function openSurvey(root,p,target,blocked,close,journal){
    trace(c,s,f);
    if(f.hall?.oath){
      const m=f.seen||{};
-     const leg=fieldLeg(f),stages=[leg>=1,leg>=2,leg>=3,m.archive];
+     const leg=fieldLeg(f),stages=m.dispatch?[true,true,true,true]:[leg>=1,leg>=2,leg>=3,m.archive];
      c.fillStyle='#121122ee';c.fillRect(10,377,340,62);
      c.font='bold 13px Georgia';c.textAlign='center';
      ['POST','WELL','LANE','ARCH'].forEach((name,i)=>{
