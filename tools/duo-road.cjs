@@ -49,6 +49,31 @@ const { webkit } = require('playwright');
     await p.waitForFunction(() =>
       document.body.classList.contains('eclipseRoam'),
     );
+    // Inspect held objectives without ever writing the synthetic cases to a slot.
+    const held=await p.evaluate(()=>{
+      const stats=__game.P.stats,original=stats.lostForest;
+      try{
+        return [
+          {step:0,dawn:{road:1}},
+          {step:1,dawn:{}},
+          {step:2,dawn:{},household:{escape:'outside',tug:1}},
+          {step:5,seen:{winter:true},cuts:3,winter:{active:true,index:2,step:2}},
+          {step:21,age:18,hall:{oath:'glass'},seen:{soundPost:1}},
+        ].map(fields=>{
+          stats.lostForest={edition:1,campaign:true,away:true,age:12,seen:{},...fields};
+          const card=document.createElement('div');
+          card.innerHTML=road.J_PAGES.story();
+          return card.querySelector('.jnow h3').textContent;
+        });
+      }finally{stats.lostForest=original}
+    });
+    assert.deepEqual(held,['Under the cedars','Find the twelfth notch','Tug once more','A bell for the living · 3/3','The seventh shadow']);
+    await p.evaluate(()=>road.openJournal('story'));
+    assert.ok(await p.locator('#jBody [data-story-road]').isVisible());
+    assert.match(await p.innerText('#jBody .jnow .jq'),/seventh mark/);
+    await p.waitForTimeout(450);
+    await p.screenshot({path:'/tmp/held-journal.png'});
+    await p.evaluate(()=>road.closeJournal());
     await p.evaluate(() => road.openJournal('tasks'));
     for (const [width, height] of [
       [450, 640],
@@ -132,12 +157,6 @@ const { webkit } = require('playwright');
         0,
       );
       if (!porter.includes('splints')) throw Error('missing follow-up');
-      const friend = g.bots[1];
-      P.x = friend.x;
-      P.y = friend.y;
-      g.openSocial(friend);
-      if (document.querySelector('#pmenu.open') || !friend.roadTurn)
-        throw Error('party panel');
       const cape = g.coast()[7];
       P.stats.coastStops = { 1: 128 };
       if (
@@ -174,6 +193,18 @@ const { webkit } = require('playwright');
       ];
     });
     assert.deepEqual(result, [true, false, 'storyRoad', true]);
+    // Finish the traveler's asynchronous conversation before approaching Ilsa.
+    await p.evaluate(()=>{
+      const g=road,P=__game.P;
+      const friend = g.bots[1];
+      P.x = friend.x;
+      P.y = friend.y;
+      g.openSocial(friend);
+      if (document.querySelector('#pmenu.open') || !friend.roadTurn)
+        throw Error('party panel');
+    });
+    await p.tap('#fireside header button');
+    await p.waitForSelector('#fireside',{state:'detached'});
     await p.evaluate(()=>{
       const g=road,P=__game.P,n=g.npcs.find(a=>a.id==='ilsa');
       Object.assign(P,{x:n.x+4,y:n.y,iT:100});

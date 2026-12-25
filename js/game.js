@@ -7574,9 +7574,16 @@ const J_PAGES = {
   story() {
     if(onForestPath())return weatherNote()+forestJournal()+roadsidePages();
     if(exploringEclipse()){
-      const f=P.stats.lostForest, goal=objective(f);
-      const place=f.storyPlace?.label||'the Lost Forest cottage';
-      return weatherNote()+'<article class="jnow"><small>Eclipse · '+jesc(ageLabel(f))+'</small><h3>'+jesc(goal.title)+'</h3><p class="jq">'+jesc(goal.hint)+'</p><p>When you’re ready, return to '+jesc(place)+' and choose Resume story.</p>'+(FLOOR===1?'<button class="recipeLink" data-story-road>Mark the way back ›</button>':'')+'</article>'+roadsidePages()+memories(f)+keeperNotes(f);
+      // Free roam suppresses live encounters. Preview the held step without
+      // enabling its triggers or advancing to the fallback chapter objective.
+      const f=P.stats.lostForest, goal=objective({...f,away:false});
+      const place=f.storyPlace?.label||'Lost Forest cottage';
+      const atPost=f.child&&!f.child.done&&childBeat()?.mid==='mark';
+      const hint=atPost?homeHint(goal.x/T,goal.y/T)||goal.hint:goal.hint;
+      const route=FLOOR===1?'<button class="recipeLink" data-story-road>Mark the way back ›</button>':'<p>Return to Floor 1 to pick up the trail.</p>';
+      return weatherNote()+'<article class="jnow"><small>Eclipse · '+jesc(ageLabel(f))+' · On hold</small><h3>'+jesc(goal.title)+'</h3>'+
+        '<p>Choose Resume story at the return marker'+(place===goal.title?'':' · '+jesc(place))+'.</p>'+route+
+        (hint?'<p class="jq">'+jesc(hint)+'</p>':'')+'</article>'+roadsidePages()+memories(f)+keeperNotes(f);
     }
     const now = storyNow(), done = STORY.filter(q => nq().done[q.id]);
     let h = weatherNote();
