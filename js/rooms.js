@@ -205,7 +205,7 @@ export function initRooms(api) {
       const spot=cur.house.escape==='open'?px(10,1.22):px(8.12,3.13);
       P.x=spot.x;P.y=spot.y;
     }
-    sfx('door'); recentre && recentre(); const v = R().visits; v[key] = (v[key] || 0) + 1; if(!cur.chapter)toast(`🚪 ${nameOf(b, key)} · ${cur.sub}`, 1800);
+    sfx('door'); recentre && recentre(); if(!room.cutaway){const v = R().visits; v[key] = (v[key] || 0) + 1;} if(!cur.chapter)toast(`🚪 ${nameOf(b, key)} · ${cur.sub}`, 1800);
   }
   function leave() {
     if (!inside) return;

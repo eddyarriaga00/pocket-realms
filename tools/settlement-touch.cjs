@@ -1,7 +1,7 @@
-const {chromium}=require('playwright');
+const {chromium,webkit}=require('playwright');
 const assert=require('node:assert/strict');
 (async()=>{
- const browser=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--enable-unsafe-swiftshader']});
+ const browser=process.env.WEBKIT?await webkit.launch({executablePath:process.env.WEBKIT}):await chromium.launch({executablePath:process.env.CHROMIUM,args:['--enable-unsafe-swiftshader']});
  try{
   const p=await browser.newPage({viewport:{width:382,height:580},isMobile:true,hasTouch:true,serviceWorkers:'block'});
   p.setDefaultTimeout(120000);
@@ -9,7 +9,7 @@ const assert=require('node:assert/strict');
   p.on('pageerror',e=>{errors.push(e.message);console.error(e.stack)});
   p.on('console',m=>{if(m.text().includes('Game frame failed')){errors.push(m.text());console.error(m.text())}});
   await p.route('https://**',r=>r.abort());
-  await p.goto('http://127.0.0.1:8175/play.html?canon');
+  await p.goto((process.env.BASE||'http://127.0.0.1:8175')+'/play.html?canon');
   await p.tap('#start.ready #tapGo');
   await p.tap('#enter');
   await p.waitForSelector('#chronicle.in');
@@ -272,7 +272,12 @@ const assert=require('node:assert/strict');
     const play=async(where,label,pages,last=0)=>{
       await spot(...at[where]);
       await tap(label);
-      if(['Test','Shave','Rinse','Report','Sit'].includes(label)){
+      const bedside=label==='Check'||label==='Sit';
+      if(bedside){
+        assert.ok(await p.evaluate(()=>__game.room.chapter==='washHome'&&
+          __game.room.view().L.house.people.some(a=>a.name==='Leo'&&a.seated)));
+      }
+      if(bedside||['Test','Shave','Rinse','Report'].includes(label)){
         await p.evaluate(()=>window.renderShot());
         if(process.env.SHOTS){
           await p.evaluate(()=>window.renderShot());
@@ -280,7 +285,18 @@ const assert=require('node:assert/strict');
         }
       }
       for(let i=1;i<pages;i++)await next();
+      if(bedside&&process.argv.includes('--reload-bedside')){
+        const text=await p.innerText('#forestScene p');
+        await p.reload({waitUntil:'domcontentloaded'});
+        await p.tap('#start.ready #tapGo');
+        await p.waitForSelector('#forestScene[open]');
+        await p.evaluate(()=>{window.renderShot=__r3.render;__r3.render=()=>{}});
+        assert.equal(await p.innerText('#forestScene p'),text);
+        assert.equal(await p.evaluate(()=>__game.room.chapter),'washHome');
+      }
       await next(last);
+      if(bedside)assert.ok(await p.evaluate(()=>!__game.room.inside&&
+        Math.hypot(__game.P.x/16-414.5,__game.P.y/16-196.5)<.2));
     };
     const cut=async target=>{
       await p.locator('#precisionCut input').fill(String(target),{timeout:5000});

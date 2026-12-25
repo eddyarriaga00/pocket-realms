@@ -10975,6 +10975,21 @@ function forestPlace(x,y){
   camRecentre();
   qtT=0;qtCache=null;
 }
+// The cutaway borrows the real room. Checkpoints keep ROOM.out so reopening
+// on either page reconstructs the same shot from the original doorway.
+function bedsideScene(stop){
+  if(ROOM.inside||(stop.id!=='fever'&&stop.id!=='vigil'))return stop;
+  ROOM.enter({kind:'washHome',cutaway:true,o:{type:'chapter',door:{x:P.x,y:P.y}}});
+  const room=ROOM.view();
+  if(!room)return stop;
+  const h=room.L.house;
+  const leo=h.people.find(a=>a.name==='Leo'),lily=h.people.find(a=>a.name==='Lily');
+  Object.assign(leo,{x:2.81,z:2.35,yaw:1.1,seated:true,work:'warm'});
+  Object.assign(lily,{x:3.59,z:1.61,yaw:-.65,work:'warm'});
+  P.x=(room.x+4.16)*T;P.y=(room.y+2.99)*T;P.angle=-2.70;P.face=faceAngle(P.angle);
+  P.vx=P.vy=0;P.moving=false;
+  return {...stop,roomShot:{id:stop.id,at:{x:room.x+3.4,y:room.y+2.48},yaw:-.10,dist:4.40,pitch:.32,y:1.18,snap:true}};
+}
 function showForest(){
   if(document.querySelector('#forestScene[open]'))return;
   if(childActive()){childResume();return}
@@ -11009,6 +11024,7 @@ function showForest(){
   if(stop){
     // Use a separate page cursor so a stop never triggers a chapter transition.
     const page={step:-1,line:f.line,age:f.age,dawn:f.dawn,conversations:f.conversations,response:f.household?.response,signalled:f.household?.escape==='safe',practiced:f.household?.practiced,tableAge:f.child?.threadAge,slack:f.household?.slack};
+    const scene=bedsideScene(stop);
     forestScene(page,()=>{
       if(stop.id==='winterChoice'&&page.result==='grow'){
         f.packing='study';f.line=0;save(true);packingScene(f);return;
@@ -11020,6 +11036,7 @@ function showForest(){
       }
       settle(f,stop.id,page.result);
       (f.seen??={})[stop.id]=page.result||true;
+      if(scene!==stop)ROOM.leave();
       if(stop.id==='dispatch'){finishPage();return}
       if(stop.id==='soundPost'||stop.id==='echo')sfx('answerCord');
       if(stop.id==='mareWater'||stop.id==='railHome')delete f.dawn.mareAt;
@@ -11038,7 +11055,7 @@ function showForest(){
       f.line=page.line;
       if(stop.id==='measure'&&page.line===stop.lines.length-1)sfx('cord');
       save(true);
-    },stop,P.look.avatar);
+    },scene,P.look.avatar);
     return;
   }
   forestScene(f,finishPage,()=>{

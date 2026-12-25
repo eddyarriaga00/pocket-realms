@@ -38,15 +38,15 @@ const marks=beat('marks',418.2,196.5,'Submit','The last paper',
   ],null,'Close the term');
 const fever=beat('fever',414.5,196.5,'Check','Winter · The quiet room',
   'Go home to Lily. Leo has missed two meals and the house is quiet.',[
-    ['tea','Lily','“He keeps telling the same joke. Usually he waits for me to laugh.” She puts your hand against Leo’s forehead.'],
-    ['siblings','Leo','“I’m getting out of tomorrow’s sums, though.” His voice catches halfway through. The basin beside him is empty.']
+    ['tea','Lily','“He keeps telling the same joke. Usually he waits for me to laugh.” She lowers her voice. “He’s still burning up.”'],
+    ['siblings','Leo','“I’m getting out of tomorrow’s sums, though.” His voice catches halfway through. “Don’t tell Amelia. She’ll bring them here.”']
   ],[['watch','Stay until he sleeps'],['cover','Take Lily’s chores']]);
 const remedy=beat('remedy',418.5,202.5,'Fetch','A measured dose',
   'Ask Elena at the infirmary for Leo’s medicine. Remember her directions.',[
     ['ticket','Elena','“One spoon at the first bell. Two more bells before the next spoon. Tell me when you’ll give it.”']
   ],[['third','At the third bell'],['second','At the second bell']]);
 const vigil=beat('vigil',414.5,196.5,'Sit','The third bell',
-  'Return to the washhouse. Sit with Leo until the bell sounds.',[
+  'Return to the washhouse. Stay with Leo until the bell sounds.',[
     ['tea','Lily','“Third bell. I’ll mark the hour.” She draws a line on the doorframe. You steady the spoon and Leo swallows.'],
     ['siblings','Three mornings later','A crust flies across the kitchen and hits you on the ear. “Missed,” Leo says. Lily has to sit down, she’s laughing so hard.']
   ],null,'Return to the winter rota');
@@ -63,9 +63,9 @@ export function seasonStop(f){
   if(s===brace&&m.bench==='ask')lines[0]=['knot','Lily','“Daniel sent the clamp. He said to tell you the wood should be doing the shaking.” She wraps your palm before handing it over.'];
   if(s===thaw&&f.dawn.lessons?.shaving>1)lines[0]=['river','Amelia','“I counted the shavings. You kept going till the join was flush.” She drapes a wool coat across your shoulders.'];
   if(s===vigil){
-    const first=m.fever==='cover'?'Lily takes the clean sheets from you.':'Leo wakes when you sit beside him.';
-    const second=m.remedy==='second'?'At the second bell Lily catches your hand. “Two more after the first. One to go.”':'At the second bell you both wait.';
-    lines[0]=['tea','Lily',first+' You give him the first spoon as the bell rings. '+second+' At the third, Lily holds the cup and you give him the next spoon.'];
+    const first=m.fever==='cover'?'“Thanks for changing the sheets.”':'Leo wakes at the sound of your boots.';
+    const second=m.remedy==='second'?'At the second bell Lily stops you. “Two more after the first. One to go.”':'At the second bell you both wait.';
+    lines[0]=['tea','Lily',first+' Leo took the first spoon at the first bell. '+second+' At the third he takes the next spoon. “That one was worse.”'];
   }
   return {...s,lines};
 }

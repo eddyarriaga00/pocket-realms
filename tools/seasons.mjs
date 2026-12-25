@@ -53,7 +53,7 @@ for(const choice of [0,1]){
   play('fever');play('remedy');
   const scene=passage(clone(f)).lines[0][2];
   assert.match(scene,/first spoon.*second bell.*third/);
-  assert.match(scene,choice?/clean sheets.*catches your hand/:/Leo wakes.*both wait/);
+  assert.match(scene,choice?/changing the sheets.*stops you/:/Leo wakes.*both wait/);
   play('vigil');
   populate(room,f);
   assert.ok(!room.house.ill);

@@ -3202,7 +3202,7 @@ export async function createR3D(G) {
   const schoolCast={
     bench:[[daniel,416.55,195.65]],brace:[[lily,414.6,197.35]],
     thaw:[[amelia,415.6,204.65]],span:[[amelia,417.4,199.3]],
-    results:[[lily,414.6,197.35]],fever:[[lily,414.6,197.35],[leo,414.6,195.6]]
+    results:[[lily,414.6,197.35]],fever:[[lily,414.6,197.35]]
   };
   const examCast={
     board:[[sen,417.4,199.2],[amelia,415.7,199.4],[leo,415.3,200.15],[lily,417.9,200.1]],
@@ -3495,7 +3495,7 @@ export async function createR3D(G) {
         const actor=houseCast[a.name],x=(v.x+a.x)*TS,y=(v.y+a.z)*TS;
         const greet=keeperPet&&a.name==='Elias';
         const yaw=greet?Math.atan2(keeperPet.pose.x*TS-x,keeperPet.pose.z*TS-y):a.facing&&!a.seated?Math.atan2(P.x-x,P.y-y):a.yaw;
-        person(actor,actor.look,x,y,yaw,dt,{always:true,house:true,height:actor.height,snap:5,seated:a.seated,splint:a.seated,alt:a.seated?-.342:0,
+        person(actor,actor.look,x,y,yaw,dt,{always:true,house:true,height:actor.height,snap:5,seated:a.seated,splint:a.seated&&actor===daniel,alt:a.seated?(actor===leo ? .21 : -.342):0,
           talk:a.talking&&!G.gentle,listening:a.facing&&!a.talking,
           chore:a.name==='Elias'&&h.farewellTime>0?{work:'lastReach',beat:1-h.farewellTime/1.9}:
             h.drill?{work:'answerLine',beat:h.drill===3?h.time-h.pullAt-h.replyAt:-1}:
