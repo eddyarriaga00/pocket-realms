@@ -10,6 +10,14 @@ for(const firstBridge of [undefined,'mine']){
   const post=passage(night);
   assert.equal(post.lines.length,3);
   assert.match(post.lines[2][2],/Stay outside/);
+  assert.match(objective(night).hint,/Recall/);
+  assert.doesNotMatch(firstNight(night),/choose Supper/);
+  night.supperWalk='going';
+  assert.match(objective(night).title,/Yesterday/);
+  night.supperWalk='back';
+  assert.match(firstNight(night,'keeperHome'),/Yesterday/);
+  assert.match(objective(night).title,/Tonight/);
+  delete night.supperWalk;
   night.seen.measure=true;
   assert.match(objective(night).hint,/red thread.*Inside.*Elias/);
   assert.match(firstNight(night),/red thread.*Inside.*Elias/);

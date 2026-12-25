@@ -21,12 +21,12 @@ async function standalone(){
   });
   await p.tap('.ch-skip');
   await p.waitForSelector('#chronicle',{state:'detached'});
-  await p.evaluate(()=>{
-    Object.assign(__game.P.stats.lostForest,{step:1,seen:{measure:true,waking:true,reach:true}});
+  await p.evaluate(supper=>{
+    Object.assign(__game.P.stats.lostForest,{step:1,seen:{measure:!supper,waking:true,reach:true}});
     Object.assign(__game.P,{x:440.5*16,y:201.9*16});
-  });
+  },!!process.env.SUPPER);
   await p.waitForTimeout(600);
-  await breach(p);
+  await breach(p,process.env.SUPPER?'full':undefined);
   assert.deepEqual(errors,[]);
   console.log('Breach and escape passed');
  }finally{await browser.close()}
@@ -63,7 +63,22 @@ async function breach(p,style){
     await wait(style==='fast'?120:500);
   }
   if(style==='full'){
-    await spot(440.5,201.9);await tap('Inside');
+    if(process.env.SUPPER){
+      await spot(441.6,206);
+      const outdoors=()=>p.evaluate(()=>{
+        window.renderShot();
+        return [...__r3.chars].some(([a,c])=>a.name==='Elias'&&c.ch.root.visible);
+      });
+      assert.equal(await outdoors(),false,'Elias is inside during the storm');
+      await tap('Recall');
+      assert.match(await p.innerText('#quest'),/Yesterday/);
+      assert.equal(await outdoors(),true,'Elias walks home in the memory');
+      await restore();
+      await p.waitForSelector('#quest:has-text("Yesterday")',{timeout:5000});
+    }
+    await spot(440.5,201.9);
+    assert.match(await p.innerText('#bUse'),/Yesterday/i);
+    await tap('Inside');
     await spot(10.4,8.86);await tap('Field notes');
     await p.tap('#forestScene button');
     await spot(10,1.23);await tap('Practice');await tap('First pull');
@@ -75,6 +90,7 @@ async function breach(p,style){
   }
   if(style){
     await spot(441.6,206);
+    if(style==='full')assert.match(await p.innerText('#quest'),/Tonight/);
     await tap('Touch');
     const next=p.locator('#forestScene footer button');
     await next.tap();

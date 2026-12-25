@@ -2904,7 +2904,7 @@ function useMore(first) {
     if(first.forest&&first.k==='Rest'&&winterAvailable(P.stats.lostForest)&&P.stats.lostForest.winter?.index!==10)
       extra.push({k:'Winter',sub:'Quests',winterBook:true});
     if(first.forest&&first.k==='Touch'&&supperAvailable())
-      extra.push({k:'Supper',sub:'With Elias',supper:true});
+      extra.push(P.stats.lostForest.dawn?{k:'Recall',sub:'Supper',supper:true}:{k:'Supper',sub:'With Elias',supper:true});
     const door=nearbyChapterDoor();
     if(door)extra.push(door);
     const optional=visitAction();
@@ -7922,7 +7922,9 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
   document.body.classList.toggle('eclipseRoam',exploring);
   if(exploring&&!tracked&&!run)h='';
   if(ROOM.chapter){
-    const [name,hint]=ROOM.hint();
+    let [name,hint]=ROOM.hint();
+    const f=P.stats.lostForest;
+    if(ROOM.chapter==='keeperHome'&&f?.dawn&&f.step===1&&!f.seen?.measure)name='Yesterday · '+name;
     h='<div class="obj hearthGoal"><b>'+name+'</b>'+gps+'</div><small id="storyHint">'+hint+'</small>';
   }
   if (h !== questHtml) { const key = h.replace(/<em>[^<]*<\/em>/g, ''); if (key !== qBriefKey) { qBriefKey = key; qBriefAt = performance.now(); } questHtml = h;
@@ -8128,7 +8130,8 @@ function useLabel(a) {
   if(a.visits)return [a.k,a.sub,'book'];
   if(a.listenBug)return ['Listen','Cricket','bell'];
   if(a.flourMemory)return ['Flour map','Age 7','book'];
-  if(a.supper)return ['Supper','With Elias','stew'];
+  if(a.supper)return [a.k,a.sub,'stew'];
+  if(a.chapterRoom==='keeperHome'&&P.stats.lostForest?.dawn&&P.stats.lostForest.step===1&&!P.stats.lostForest.seen?.measure)return ['Inside','Yesterday','door'];
   if(a.forest&&a.k==='Touch'&&P.stats.lostForest?.supperWalk==='going')return ['Touch','Skip meal','postMark'];
   if(a.chapterRoom||a.act?.wing)return [a.k,a.sub,'door'];
   if(a.act?.course)return [a.k,a.sub,'book'];

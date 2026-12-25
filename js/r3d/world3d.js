@@ -3214,8 +3214,12 @@ export async function createR3D(G) {
   const archiveWitness=[[sen,415.65,193]];
   const sisterWalk=[amelia],escortWalk=[traveler];
   function sceneCast(f){
-    // The morning memory ends at the post. The indoor cast now owns Elias.
-    if(f.dawn&&f.step===1&&(f.seen?.measure||(f.dialogueStop==='measure'&&f.line===2)))return null;
+    // In the storm Elias is already below the window. Only the two
+    // playable memories can put him back outside before the breach.
+    if(f.dawn&&f.step===1){
+      const morning=f.interlude&&f.dialogueStop==='measure'&&f.line<2;
+      if(f.seen?.measure||!(f.interlude?morning:f.supperWalk==='going'))return null;
+    }
     if(f.step===9&&f.seen?.safeRoad&&!f.seen.shelter)return builders;
     const visit=sceneVisit(f);
     if(f.hall)return f.seen.echo?archiveWitness:visits[19];

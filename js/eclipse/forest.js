@@ -155,6 +155,12 @@ export function objective(f){
   if(stop?.id==='farewell'&&f.household?.escape==='outside')return {...stop,
     title:f.household.tug?'Tug once more':'Signal Elias',
     hint:f.household.tug?'One pull reached the window. Tap Tug again to tell Elias you’re safe.':'Run to the lamp by the birches. Pull twice on the red thread.'};
+  if(stop?.id==='measure'&&f.dawn){
+    if(f.supperWalk==='going')return {...point(440.5,201.9),title:'Yesterday · Supper',
+      hint:'Follow Elias home. Choose Inside to remember the meal, or Touch the post to return to tonight.'};
+    if(f.supperWalk==='back')return {...stop,title:'Tonight · The red post',hint:'Back in the rain. Touch the twelfth notch on the post by the path.'};
+    return {...stop,hint:'Touch the red post to follow the thread. Recall lets you revisit yesterday’s supper.'};
+  }
   if(stop?.id==='measure'){
     if(f.supperWalk==='going')return {...point(440.5,201.9),title:'Supper with Elias',
       hint:'Follow his lantern to the cottage. Choose Inside. You can touch the post after supper.'};
@@ -638,7 +644,7 @@ export function firstNight(f,room){
   }else if(!lit||m.snare)add(m.snare==='track'?'Lift the wire and follow the frost':
     m.snare==='free'?'Free the hare from the copper loop':'Inspect the hare snare',m.snare);
   if(m.snare||lit||(f.dawn&&(f.dawn.road?m.banners:m.reach)))add('Light the lamp by the birches',lit);
-  if(!cleared&&f.supperWalk==='going')add('Walk home with Elias',false);
+  if(!cleared&&f.supperWalk==='going')add(f.dawn?'Yesterday · Walk home with Elias':'Walk home with Elias',false);
   else if(lit)add('Find the twelfth mark on the red post',cleared);
   if(cleared)add('Reach the cottage',f.step>1||inside||h.thread);
   if((f.step===1&&m.measure&&(inside||h.thread))||h.escape){
@@ -670,11 +676,13 @@ export function firstNight(f,room){
     (!done?'<small>'+instructions+'</small>':'')+'</div></li>').join('');
   const early=f.step===1&&!cleared;
   const visit=!inside&&early&&!f.supperWalk&&(!h.practiced||!h.goodBowl)?
+    f.dawn?'<p class="jentry">Memory · Choose Recall at the post to revisit yesterday’s supper and practice the window signal.</p>':
     '<p class="jentry">Optional · At the red post choose Supper to have a meal and practice with Elias. You can come back to the post afterward.</p>':'';
   const supper=inside&&!cleared&&!h.goodBowl?'<p class="jentry">Optional · '+[
     'Ask Elias what’s cooking.','Find the orange peel beside his bottles.','Season the stew at the table.','Go to the table and give Elias the good bowl.'
   ][Math.min(3,Math.max(0,h.peel|0))]+'</p>':'';
   const lesson=inside&&!m.measure&&f.step<2&&!h.practiced?
     '<p class="jentry">Optional · '+(f.roomNotes?.['keeperHome:study']?'':'Read the field notes at the desk. ')+'Practice the signal at the window to the right of the fire.</p>':'';
-  return '<article class="jentry"><h3>Before daybreak</h3><ol class="nightRoute">'+tasks+'</ol></article>'+visit+supper+lesson;
+  const heading=inside&&early&&f.dawn?'Yesterday · Supper':'Before daybreak';
+  return '<article class="jentry"><h3>'+heading+'</h3><ol class="nightRoute">'+tasks+'</ol></article>'+visit+supper+lesson;
 }
