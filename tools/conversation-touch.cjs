@@ -1,0 +1,61 @@
+const {chromium,webkit}=require('playwright');
+const assert=require('node:assert/strict');
+async function standalone(){
+ const browser=process.env.WEBKIT?await webkit.launch({executablePath:process.env.WEBKIT}):await chromium.launch({executablePath:process.env.CHROMIUM,args:['--enable-unsafe-swiftshader']});
+ try{
+  const p=await browser.newPage({viewport:{width:435,height:640},isMobile:true,hasTouch:true,serviceWorkers:'block'});
+  p.setDefaultTimeout(120000);
+  const errors=[];
+  p.on('pageerror',e=>{errors.push(e.message);console.error(e.stack)});
+  p.on('console',m=>{if(m.text().includes('Game frame failed')){errors.push(m.text());console.error(m.text())}});
+  await p.route('https://**',r=>r.abort());
+  await p.goto((process.env.BASE||'http://127.0.0.1:8203')+'/play.html?canon');
+  await p.tap('#start.ready #tapGo');
+  await p.tap('#enter');
+  await p.waitForSelector('#chronicle.in');
+  await p.tap('.ch-skip');
+  await p.waitForSelector('#chronicle',{state:'detached'});
+  p.setDefaultTimeout(12000);
+  await p.evaluate(()=>{
+    Object.assign(__game.P.stats.lostForest,{step:1,seen:{waking:true,reach:true,banners:true}});
+    Object.assign(__game.P,{x:440.5*16,y:201.9*16});
+  });
+  const tap=async text=>{
+    try{await p.locator('#bUse,#useMore button').filter({hasText:text}).first().tap()}
+    catch(e){console.log(await p.locator('#quest,#bUse,#useMore').allTextContents());throw e}
+  };
+  await tap('Inside');
+  await p.waitForFunction(()=>__game.room.view()?.L.house?.people.length);
+  const approach=async()=>p.evaluate(()=>{
+    const r=__game.room.view(),el=r.L.house.people[0];
+    Object.assign(__game.P,{x:(r.x+el.x+.7)*16,y:(r.y+el.z)*16});
+  });
+  await approach();await tap('Chat');
+  const click=t=>p.locator('#fireside button').filter({hasText:t}).first().tap();
+  await p.waitForSelector('#fireside');
+  assert.equal(await p.textContent('#fireside strong'),'Elias');
+  for(const [width,height] of [[435,640],[640,435]]){
+    await p.setViewportSize({width,height});await p.waitForTimeout(400);
+    assert(await p.evaluate(()=>{const d=document.querySelector('#fireside'),r=d.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight&&d.scrollWidth<=d.clientWidth}));
+    await p.screenshot({path:'/tmp/fireside'+width+'.jpg'});
+  }
+  await click('Blunt knife');await click('Who else');await click('Leave');
+  await p.waitForSelector('#fireside',{state:'detached'});
+  await approach();await tap('Chat');await click('Go on');
+  assert.match(await p.textContent('#fireside p'),/flour/);
+  await click('I believe');await click('Keep it private');await click('between us');
+  await click('Leave');await p.waitForSelector('#fireside',{state:'detached'});
+  assert.deepEqual(await p.evaluate(()=>{const f=__game.P.stats.lostForest;return [f.step,f.conversations.Elias.tales[0].end]}),[1,0]);
+  assert.equal(await p.evaluate(()=>__game.paused),false);
+  await p.evaluate(()=>{__game.room.leave();__game.P.stats.lostForest.away=true});await p.waitForTimeout(1200);
+  await p.evaluate(()=>{const g=__game;const n=g.npcs().find(n=>n.id==='pell');Object.assign(g.P,{x:n.x,y:n.y+16});g.openTalk(n)});
+  await p.tap('#talkBtns [data-talk=chat]');
+  await p.waitForSelector('#fireside');
+  assert.equal(await p.textContent('#fireside strong'),'Pell');
+  await click('How are you');assert.match(await p.textContent('#fireside p'),/Hungry/);
+  await click('Leave');await p.waitForSelector('#fireside',{state:'detached'});
+  assert.deepEqual(errors,[]);
+  console.log('Conversation touch passed');
+ }finally{await browser.close()}
+}
+standalone().catch(e=>{console.error(e);process.exitCode=1});

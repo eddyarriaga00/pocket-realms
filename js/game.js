@@ -2850,11 +2850,52 @@ function visitAction(){
   const list=nearbyVisits(P.stats.lostForest,P.x/T,P.y/T);
   if(list.length)return {k:'Visit',sub:list[0].site,visits:list};
 }
+function chatNeighbor(){
+  const f=P.stats.lostForest;
+  if(!f?.campaign||f.line!=null||P.dead||P.riding||P.car||P.pk||P.jz>0||paused||keeperOpen||
+     CH.fade||CH.mark||CH.catch||CH.flint||CH.game||CH.hunter||CH.sat||birchSignal||sillCue||HUNT?.state.held)return;
+  let name;
+  if(ROOM.chapter){
+    const room=ROOM.view(),h=room?.L.house;
+    if(!h||h.alarm||h.escape||h.drill||h.choosing||CH.in)return;
+    let closest=1.85;
+    for(const a of h.people){
+      const d=Math.hypot(P.x/T-room.x-a.x,P.y/T-room.y-a.z);
+      if(d<closest){name=a.name;closest=d}
+    }
+  }else if(!G3.indoor){
+    name=r3?.trailSpeaker;
+    if(!name&&childActive()&&CH.el){
+      const beat=childBeat();
+      if(beat&&!beat.asElias&&!beat.hunter&&beat.kind==='walk'&&Math.hypot(P.x/T-CH.el.x,P.y/T-CH.el.y)<2.35)name='Elias';
+    }
+  }
+  if(name)return {k:'Chat',sub:name,chatWith:name};
+}
+async function chatWith(name,greeting){
+  const f=P.stats.lostForest;
+  if(!f?.campaign||keeperOpen||paused||P.dead)return;
+  releaseControls();keeperOpen=true;paused=true;
+  const end=()=>{
+    keeperOpen=false;releaseControls();paused=overlayOpen();resetTiming();
+    save(true);useMoreT=0;renderUsePrompt();
+  };
+  try{
+    const mod=await import('./eclipse/conversations.js');
+    mod.openConversation(f,name,greeting,end);
+  }catch(error){console.warn('Conversation unavailable',error);end();toast('Couldn’t start a conversation. Try again.')}
+}
 function useMore(first) {
+  if(first.chatWith)return [];
   if(first.bout&&rivals.fighting)return [];
   if(first.rock)return [];
   if(first.visits)return [];
-  if(ROOM.chapter)return ROOM.household().filter(a=>useKey(a)!==useKey(first)).slice(0,2);
+  if(ROOM.chapter){
+    const extra=ROOM.household().filter(a=>useKey(a)!==useKey(first)).slice(0,2);
+    const chat=extra.length<2&&chatNeighbor();
+    if(chat)extra.push(chat);
+    return extra;
+  }
   if(first.listenBug)return [];
   if(first.chapterRoom)return flourMemoryAvailable(first)?[{k:'Flour map',sub:'Remember',flourMemory:true}]:[visitAction()].filter(Boolean);
   if(first.forest||first.winter){
@@ -2867,6 +2908,8 @@ function useMore(first) {
     if(door)extra.push(door);
     const optional=visitAction();
     if(optional&&extra.length<2)extra.push(optional);
+    const chat=extra.length<2&&chatNeighbor();
+    if(chat)extra.push(chat);
     return extra;
   }
   if((first.relay || first.skiff) && P.car)return [{k:'Exit',skiff:first.skiff}]; if (USE_SOLO.has(first.k) || KON.inside || SUB.inside) return [];
@@ -3046,7 +3089,7 @@ function useAction() {
       if(friend)return friend;
     }
     if(primary?.room)return primary;
-    return urgent||primary||nearby[0]||{k:'Eat'};
+    return urgent||primary||nearby[0]||chatNeighbor()||{k:'Eat'};
   }
   if(!useSkip && P.stats.lostForest?.winter?.active){
     const action=winterActions()[0];
@@ -3107,6 +3150,7 @@ function useAction() {
     const a=animalAction();
     if(useOk(a))return a;
   }
+  if(chapter?.campaign&&!useSkip){const chat=chatNeighbor();if(chat)return chat}
   const roaming=exploringEclipse();
   if(!roaming){ const cb = !boss && !P.car && CAB.nearCab(); if (cb) { const _a = { k: 'Get in', cb, sub: 'Your Aozora Cab' }; if (useOk(_a)) return _a; } }
   const gate = nearest('gate', P.x, P.y, 28);
@@ -3205,6 +3249,7 @@ function use(a0) {
   if(HUNT?.state.ph==='bridge'||sillCue)return;
   if (CH.mark||CH.flint||CH.catch||P.dead) return;
   const a = a0 && a0.k ? a0 : useAction();
+  if(a.chatWith){if(chatNeighbor()?.chatWith===a.chatWith)chatWith(a.chatWith);return}
   if(a.bout){
     if(!rivals.fighting&&!['blade','twin','fist'].includes(wepId())){
       toast('Choose fists or a blade in Skills first.');return;
@@ -4635,7 +4680,9 @@ function openSocial(w) {
     if(!traveler||paused||P.dead)return;
     if(dist(w,P)>60){toast('Walk closer to speak to '+traveler[0]+'.');return}
     const turn=w.roadTurn||0;
-    toast(traveler[0]+' — “'+roadGreeting(w.name,P.stats,clock,traveler[1],turn)+'”',4200);
+    const greeting=roadGreeting(w.name,P.stats,clock,traveler[1],turn);
+    if(P.stats.lostForest?.campaign)chatWith(traveler[0],greeting);
+    else toast(traveler[0]+' — “'+greeting+'”',4200);
     w.roadTurn=turn+1;
     return;
   }
@@ -5459,6 +5506,7 @@ function renderTalk() {
   const other = q?.ch ? sideQuest(n) : mainFor(n);
   const actions = $('#talkBtns');
   actions.dataset.quest = q?.id || '';
+  if(P.stats.lostForest?.campaign)actions.insertAdjacentHTML('beforeend','<button data-talk="chat">Just talk</button>');
   if (other) actions.insertAdjacentHTML('beforeend', `<button data-talk="switch">${questState(other) === 'ready' ? '✓ ' : ''}${other.ch ? 'Main story' : 'Side quest'}</button>`);
   for (const x of interviews(n)) actions.insertAdjacentHTML('beforeend', `<button data-talk="ask" data-request="${x.id}">Ask · ${x.title}</button>`);
   if (n.shop) $('#talkBtns').insertAdjacentHTML('afterbegin', '<button data-talk="shop">🛒 Trade</button>');
@@ -5627,6 +5675,7 @@ $('#talk').addEventListener('click', e => {
   const n = talkNpc, q = npcQuest(n), a = b.dataset.talk, wasCine = !!cine;
   if (a === 'bye') { closeTalk(); sfx('ui'); return; }
   if (cine?.margin || $('#talkBtns').hidden) return;
+  if(a==='chat'){closeTalk();chatWith(n.name);return}
   if(a==='practice'){watchPractice(n);return}
   if (a === 'ask' || a === 'switch' || a === 'shop' || a === 'back') {
     const x = a === 'ask' && interviews(n).find(x => x.id === b.dataset.request);
@@ -8040,6 +8089,7 @@ const chapterIcons={
   'Sit down':'seat','Stand straight':'postMark',Measure:'spool',Inside:'door',Winter:'book',Stand:'seat'
 };
 function useLabel(a) {
+  if(a.chatWith)return [a.k,a.sub,'talk'];
   if(a.bout)return [a.k,a.sub,'sword'];
   if(a.bank)return [a.k,a.sub,'bag'];
   if(a.bird||a.plank)return [a.k,a.sub,'book'];

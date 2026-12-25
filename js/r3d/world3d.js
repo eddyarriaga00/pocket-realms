@@ -3088,7 +3088,7 @@ export async function createR3D(G) {
   function trailTraffic(P,dt,t){
     keeperPet=petTags.dog=petTags.cat=null;
     touchingPet=nearbyPets.cat=nearbyPets.dog=null;
-    api.trailFriend=null;
+    api.trailFriend=null;api.trailSpeaker=null;
     if(brickCart)brickCart.root.visible=false;
     if(quietAnimals){
       for(const entry of passers)if(entry.route[1]!=='person')restAnimal(entry.actor);
@@ -3134,6 +3134,7 @@ export async function createR3D(G) {
       const frightened=shy&&shyAnimal(entry,px,pz,dt,G.trailStepClear,familiar);
       const distance=Math.hypot(px-pose.x,pz-pose.z),near=distance<2;
       const facing=near&&(human&&(!porter||pose.resting)||pet?.sitting);
+      if(human&&facing)api.trailSpeaker=route[0];
       if(kind==='deer'&&observeStag(entry,P.stats,distance,quiet&&still&&!G.streetPaused,dt))
         G.recogniseStag();
       if(!entry.watching&&!pet?.waiting&&!facing&&!frightened&&Math.abs(entry.ox)+Math.abs(entry.oz)<.01)entry.time+=dt;
