@@ -12,6 +12,7 @@ const assert=require('node:assert/strict');
       ['bucket',{step:13,age:13,seen:{}},'A handle for two',418.2,196.5],
       ['birthday',{step:13,age:15,seen:{safeRoad:true,shelter:true}},'Six places',416.6,199.7],
       ['family',{step:13,age:14,seen:{safeRoad:true,handle:'pair'}},'A line in the stone',415,205.5],
+      ['spring',{step:14,age:15,seasons:true,family:'time',seen:{thaw:true,linen:true,mareCare:true}},'Measure the school ward',416.6,199.7],
       ['school',{step:14,age:15,seasons:true,seen:{shaving:true}},'Winter · A steady hand',415,205.5],
       ['bell',{step:5,winter:{index:2,step:1,beat:1,active:true},seen:{railHome:true}},'A bell for the living · 2/3',443.1,218.6],
       ['packed',{step:5,winter:{active:true,index:10},seen:{railHome:true}},'The road out',440.5,201.9],
@@ -77,6 +78,14 @@ const assert=require('node:assert/strict');
       assert.equal(result[4],state.household?.response);
       assert.ok(result[5].includes(title),result[5]);
       if(id==='rescue'||id==='school')await page.screenshot({path:'/tmp/return-'+id+'.png'});
+      if(id==='spring'){
+        assert.equal(await page.evaluate(()=>__game.P.stats.lostForest.age),16);
+        await page.tap('#bUse:has-text("Study")');
+        await page.tap('#forestScene footer button:has-text("Six posts")');
+        await page.waitForSelector('#quest:has-text("Study with Amelia")');
+        const f=await page.evaluate(()=>__game.P.stats.lostForest);
+        assert.deepEqual([f.family,f.age,f.seen.homework,f.dawn.trust],['time',16,'six',undefined]);
+      }
       if(id==='bell'){
         assert.match(result[5],/Next: Amber/);
         await page.screenshot({path:'/tmp/bell-return.png'});

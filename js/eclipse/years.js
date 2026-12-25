@@ -83,6 +83,20 @@ export const familyMemory={
   time:'Elena put the form away. My chair stayed at the table.',
   elias:'I asked about Elias. We wrote all three names together.'
 };
+// A family answer and the page cursor were not always saved together.
+// Step 14 is shared with several school errands. Never move their cursors.
+export function restoreFamily(f){
+  if(f.step!==14||!f.dawn)return;
+  const answered=Object.hasOwn(answers,f.family);
+  const legacy=f.family==='both'||f.family==='arlen';
+  if(!f.interlude){
+    if((answered||legacy)&&f.line===0)f.line=1;
+    if(!legacy&&!answered&&f.seen?.place&&f.line===1)f.line=0;
+  }
+  // Only the new three-way question leads to the summer at Daniel’s bench.
+  // Already in school? Keep the saved birthday and the current assignment.
+  if(answered&&f.age===15&&!f.seen?.homework&&!f.interlude)f.seasons=true;
+}
 export function familyLine(f){
   // A partial save can retain the answer without the earlier cuff scene.
   // Never turn a request for time into a signature on reload.

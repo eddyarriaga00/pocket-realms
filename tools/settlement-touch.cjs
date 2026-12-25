@@ -379,17 +379,42 @@ const assert=require('node:assert/strict');
       if(bedside)assert.ok(await p.evaluate(()=>!__game.room.inside&&
         Math.hypot(__game.P.x/16-414.5,__game.P.y/16-196.5)<.2));
     };
-    const cut=async target=>{
+    const cut=async lesson=>{
+      if(process.argv.includes('--reload-cut')){
+        const panel=p.locator('#storyInsert[open]');
+        await panel.waitFor({timeout:6000});
+        await p.evaluate(()=>{__r3.render=window.renderShot});
+        await p.setViewportSize({width:640,height:435});
+        await wait(500);
+        assert.ok(await panel.locator('button').evaluate(b=>b.getBoundingClientRect().bottom<=innerHeight+1));
+        const before=await p.evaluate(()=>{
+          const f=__game.P.stats.lostForest;
+          return [f.family,f.age,f.step,f.line,f.dialogueStop,f.dawn.trust];
+        });
+        await p.reload({waitUntil:'domcontentloaded'});
+        await p.tap('#start.ready #tapGo');
+        await p.waitForSelector('#forestScene[open]',{timeout:30000});
+        assert.deepEqual(await p.evaluate(()=>{
+          const f=__game.P.stats.lostForest;
+          return [f.family,f.age,f.step,f.line,f.dialogueStop,f.dawn.trust];
+        }),before);
+        await next();
+        await panel.waitFor({timeout:5000});
+        await p.setViewportSize({width:382,height:580});
+        await wait(350);
+        await p.evaluate(()=>{window.renderShot=__r3.render;__r3.render=()=>{}});
+      }
       await watchInsert(p);
+      assert.equal(await p.evaluate(id=>__game.P.stats.lostForest.dawn.lessons[id],lesson),1);
     };
     await play('post','Test',3);
     await play('home','Brace',2);
     await play('post','Shave',2);
-    await cut(53);
+    await cut('shaving');
     await play('well','Rinse',2);
     await play('lane','Study',1,1);
     await play('post','Study',2);
-    await cut(69);
+    await cut('knot');
     for(let i=0;i<2;i++){
       await wait(1000);
       await p.tap('#bAtk',{timeout:5000});

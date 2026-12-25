@@ -2,7 +2,7 @@ import {wardStart,wardHistory} from '../js/eclipse/starts.js';
 import {heroAge} from '../js/eclipse/growth.js';
 import assert from 'node:assert/strict';
 import {passage,memories} from '../js/eclipse/passage.js';
-import {settle} from '../js/eclipse/settlement.js';
+import {settle,restoreSettlement,roadLine} from '../js/eclipse/settlement.js';
 import {familyLine,replies,familyMemory} from '../js/eclipse/years.js';
 
 for(const shadowMark of ['chalk','leo',undefined]){
@@ -85,3 +85,56 @@ for(const [age,id] of [[13,'handle'],[14,'shadowMark'],[15,'place']]){
   assert.equal(f.age,Math.min(15,age+1));
   assert.equal(f.seen.cuffs,undefined);
 }
+
+
+// A save can land on either side of the family response, or on a separate
+// school errand that uses the same step and page numbers.
+for(const family of ['accept','time','elias','both','arlen']){
+  const current=['accept','time','elias'].includes(family);
+  for(const line of [0,1,2,undefined]){
+    const saved=reload({...start,step:14,age:15,family,line});
+    restoreSettlement(saved);
+    assert.equal(saved.line,line===0?1:line);
+    assert.equal(!!saved.seasons,current);
+    assert.equal(saved.family,family);
+    if(line===undefined)assert.equal(passage(saved).id,current?'bench':'homework');
+    const restored=reload(saved);
+    restoreSettlement(restored);
+    assert.deepEqual(restored,saved);
+  }
+}
+for(const line of [0,1]){
+  const errand=reload({...start,step:14,line,interlude:true,age:15,family:'time',seasons:true,dialogueStop:'shaving',seen:{brace:true}});
+  const before=reload(errand);
+  restoreSettlement(errand);
+  assert.deepEqual(errand,before);
+  assert.equal(passage(errand).id,'shaving');
+}
+{
+  const partial=reload({...start,step:14,age:15,line:1,seen:{place:true}});
+  restoreSettlement(partial);
+  assert.equal(partial.line,0);
+  assert.equal(partial.family,undefined);
+  assert.equal(partial.dawn.trust,undefined);
+}
+for(const key of ['thaw','homework']){
+  const f=reload({...start,step:14,age:15,seasons:true,seen:{[key]:true}});
+  restoreSettlement(f);
+  assert.equal(f.age,16);
+  assert.equal(passage(f)?.id,key==='thaw'?'homework':undefined);
+  assert.deepEqual(f.seen,{[key]:true});
+}
+{
+  const seen={mareCare:true,linen:true,rest:true,span:true,correction:true};
+  for(const f of [{seen},{...start,seen}]){
+    const notes=memories(f);
+    assert.doesNotMatch(notes,/my palm|my sums|leaned on me|stood in for the first post/);
+    assert.match(notes,/burr/);
+    assert.match(notes,/blue stitches/);
+  }
+  const atLamp=rest=>roadLine({...start,step:9,line:0,seen:{safeRoad:true,rest}})[2];
+  assert.match(atLamp('song'),/Eighty-six/);
+  assert.match(atLamp('shoulder'),/give you a hand/);
+  assert.doesNotMatch(atLamp(true),/Eighty-six|give you a hand/);
+}
+console.log('Interrupted family replies, separate lesson cursors, first spring and older memories passed');

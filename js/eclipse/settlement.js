@@ -1,5 +1,5 @@
 import {winterComplete} from './winter.js';
-import {yearStop,finishYear,nextMilestone} from './years.js';
+import {yearStop,finishYear,nextMilestone,restoreFamily} from './years.js';
 // The forest and the settlement share the existing save cursor. Only the
 // age-twelve preview takes this route. Older rescues keep their original order.
 const stop=(id,x,z,verb,title,hint,lines,choices,action='Continue')=>({
@@ -56,6 +56,9 @@ const ride=[spring,rail,path,ferry,returnRoad,leave];
 // Later checkpoints prove the cart reached the ward. Recover the route,
 // never the answers or trust earned along it.
 export function restoreSettlement(f){
+  restoreFamily(f);
+  if(f.step===14&&f.dawn&&f.seasons&&(f.seen?.thaw||f.seen?.homework))
+    f.age=Math.max(f.age||0,16);
   if(!f.dawn||f.step<9||f.step>13)return;
   const m=f.seen??={};
   if(f.age===12||(f.step===13&&(f.age===13||f.age===14))||m.boundary||m.guyRope||m.shelter||m.cuffs||m.handle||m.shadowMark||m.place)
@@ -169,7 +172,7 @@ export function roadLine(f){
       ['home','You','“Lily knows the signal.” '+(m.farewell==='wrist'?'You touch the thread round your wrist. There’s nobody on the other end.':'You reach for the thread before you remember the lamp.')+' “I’ll call her.”']
     ][f.line];
     case 9:if(m.safeRoad)return [
-      ['tea','Six in the rain','Elena passes the flask down the line. You hold it until the tea goes cold. '+(m.rest==='song'?'“Eighty-six steps,” Daniel says. “Counting with you helped.”':'Daniel steadies the flask for you. “My turn to give you a hand.”')],
+      ['tea','Six in the rain','Elena passes the flask down the line. You hold it until the tea goes cold. '+(m.rest==='song'?'“Eighty-six steps,” Daniel says. “Counting with you helped.”':m.rest==='shoulder'?'Daniel steadies the flask for you. “My turn to give you a hand.”':'Daniel closes your fingers around the flask. “Drink some yourself.”')],
       ['ticket','Daniel',m.wreck==='tide'?'“That tide mark you drew saved us a whole morning. The west road is dry now.”':m.wreck==='steps'?'“Amelia showed me your drawing. Someone cut a step for every child. We could do that at the well.”':'“See the well up ahead? Once we’re past it, you can let go of the cart. I can manage the last few steps.”'],
       ['ticket','You','“Where do I sleep?” The question comes out small. You try again. “I can take the floor.”'],
       ['ticket','Elena',(f.rescue==='straps'?'“I can work nights to cover the roots. You still have a bed.” She squeezes your hand. ':'')+'“You take the bed by the window. Leo kicks. If he tells you otherwise, ask his sister.”'],

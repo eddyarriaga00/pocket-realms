@@ -4,31 +4,58 @@ const assert=require('node:assert/strict');
 (async()=>{
   const browser=await webkit.launch({executablePath:process.env.WEBKIT});
   try{
-    for(const [family,phrase] of [['time','form away'],['accept','ink spatters'],['elias','enough cloth']]){
+    for(const [family,phrase,line=1,seasons=true] of [
+      ['time','form away',0],['elias','enough cloth',1,false],['time','form away'],
+      ['accept','ink spatters'],['elias','enough cloth'],[null,'form away',1,false]
+    ]){
       const page=await browser.newPage({viewport:{width:435,height:640},isMobile:true,hasTouch:true,serviceWorkers:'block'});
       const errors=[];
       page.on('pageerror',e=>errors.push(e.message));
       await page.route('https://**',r=>r.abort());
-      await page.addInitScript(family=>{
+      await page.addInitScript(({family,line,seasons})=>{
         const key='pocketrealms.save.v2';
         if(localStorage.getItem(key))return;
         const lostForest={campaign:true,edition:1,step:14,age:15,mode:'standard',family,
-          line:1,seasons:true,dawn:{intro:1,road:1},seen:{safeRoad:true}};
+          line,seasons,dawn:{intro:1,road:1},seen:{safeRoad:true,...(!family?{place:true}:{})}};
         localStorage.setItem(key,JSON.stringify({v:3,wv:3,name:'Aster',x:414.5*16,y:196.5*16,
           hp:100,maxHp:100,food:90,warm:100,inv:{wood:7},lvl:4,floor:1,t:.31,day:1,stats:{lostForest}}));
-      },family);
+      },{family,line,seasons});
       await page.goto((process.env.BASE||'http://127.0.0.1:8203')+'/play.html');
       await page.tap('#start.ready #tapGo');
       await page.waitForSelector('#forestScene[open]');
+      if(!family){
+        assert.equal(await page.locator('#forestScene footer button').count(),3);
+        await page.tap('#forestScene footer button:has-text("have time")');
+      }
       assert.ok((await page.innerText('#forestScene p')).includes(phrase),await page.innerText('#forestScene p'));
       await page.tap('#forestScene footer button');
-      if(family==='time')assert.match(await page.innerText('#forestScene p'),/drawer/);
+      if(!family||family==='time')assert.match(await page.innerText('#forestScene p'),/drawer/);
       await page.tap('#forestScene footer button');
       await page.waitForSelector('#forestScene',{state:'detached'});
       assert.deepEqual(await page.evaluate(()=>{
         const p=__game.P,f=p.stats.lostForest;
         return [p.inv.wood,f.age,f.family,f.step];
-      }),[7,15,family,14]);
+      }),[7,15,family||'time',14]);
+      await page.waitForSelector('#quest:has-text("The first load")',{timeout:4000});
+      if(!family){
+        await page.evaluate(()=>Object.assign(__game.P,{x:416.5*16,y:207.98*16}));
+        await page.keyboard.down('s');
+        try{await page.waitForFunction(()=>__game.P.stats.lostForest.away,null,{timeout:6000})}
+        finally{await page.keyboard.up('s')}
+        await page.waitForTimeout(1000);
+        await page.reload();
+        await page.tap('#start.ready #tapGo');
+        await page.waitForSelector('body.playing.eclipseRoam');
+        const held=await page.evaluate(()=>{
+          const {P}=__game,f=P.stats.lostForest;
+          Object.assign(P,{x:f.storyPlace.x,y:f.storyPlace.y});
+          return [f.family,f.age,f.storyPlace.label,P.inv.wood];
+        });
+        assert.deepEqual(held,['time',15,'Summer · The first load',7]);
+        await page.tap('#bUse:has-text("Resume story")');
+        await page.tap('#bUse:has-text("Test")');
+        assert.match(await page.innerText('#forestScene p'),/bent branch/);
+      }
       assert.deepEqual(errors,[]);
       console.log('Restored',family);
       await page.close();

@@ -25,7 +25,10 @@ export function storySeason(f,beat){
   if(f.step<6)return 'Autumn';
   if(f.step<10)return 'Spring';
   if(f.step===13&&f.dawn&&f.seen?.safeRoad&&!f.seen.handle)return 'Winter';
-  if(f.step===14)return f.seen?.thaw?'Spring':f.seen?.brace?'Winter':'Summer';
+  if(f.step===14){
+    if(f.seen?.thaw||f.seen?.homework)return 'Spring';
+    return f.seen?.brace||f.seen?.shaving?'Winter':'Summer';
+  }
   if(f.step===15)return f.cuts>=2?'Autumn':'Spring';
   if(f.step===16)return 'Winter';
   return f.step===13?'Summer':'Spring';

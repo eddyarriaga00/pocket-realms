@@ -78,3 +78,6 @@ for(const [flag,time] of [['review',.047],['award',.535],['lastMeal',.075],['wal
   const partial={step:20,publicExam:true,seen:{[flag]:true}};
   assert.equal(storyTime(partial,null,.41,0,'Spring').t,time);
 }
+
+assert.equal(storySeason({step:14,seen:{shaving:true}}),'Winter');
+assert.equal(storySeason({step:14,seen:{homework:'six'}}),'Spring');
