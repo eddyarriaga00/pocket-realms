@@ -41,7 +41,7 @@ import {openHallPlan} from './eclipse/hall-plan.js';
 import {forestBounds,wardBounds,storyMini,openSurvey} from './eclipse/atlas.js';
 import {remember,tombstone,recordedSave} from './eclipse/memorial.js';
 import {sceneCue,createHunt,cedarHit,mareEarned,ROAD} from './eclipse/hunt.js';
-import {passage,awakening,memories,sealReady,SNARE} from './eclipse/passage.js';
+import {passage,awakening,restoreAwakening,memories,sealReady,SNARE} from './eclipse/passage.js';
 import {pauseMenu} from './eclipse/pause-menu.js';
 import {heroAge,heroIcon,ageLabel} from './eclipse/growth.js';
 import {stations as forestStations,available as winterAvailable,restoreWinter,winterGoal,winterNotes,advanceWinter,winterComplete} from './eclipse/winter.js';
@@ -1801,6 +1801,16 @@ function doAttack() {
   if (P.car || (BUS.riding || CAB.riding || MONO.riding || WHEEL.riding || BALLOON.riding)) return;
   envHit(P.x + Math.cos(P.angle) * 14, P.y + Math.sin(P.angle) * 14, 20, PARTY.el());
   if (P.riding && !onHorse()) ride(false); /* a horse is fought from: cut and shoot from the saddle */
+  const f=P.stats.lostForest;
+  const eclipse=(inForestChapter() && f.step>=3)||(f?.awakened && f.done && wepId()==='blade');
+  const drill=eclipse&&winterGoal(f);
+  const post=eclipse&&practice(f)&&objective(f);
+  const seal=eclipse&&sealReady(f)&&trail[19];
+  const lesson=drill?.cut?drill:post||seal;
+  const inReach=lesson&&dist(lesson,P)<2.25*T;
+  // A returning player may still have a bow or charm drawn. Resolve only
+  // the story strike before those weapons consume the attack input.
+  if(eclipse&&(inReach||awakening(f))&&wepId()!=='blade')equip('blade',true);
   const W = curW(), wid = wepId(); if (W.bow) { drawBow(); return; }
   if (W.spell) { castCharm(); return; }
   if (!spend(wid === 'fist' ? 5 : W.twin ? 11 : P.comboT > 0 && (P.combo + 1) % 3 === 2 ? 14 : 9)) return;
@@ -1808,12 +1818,6 @@ function doAttack() {
   P.buf = 0;
   P.combo = P.comboT > 0 ? (P.combo + 1) % 3 : 0;
   const fin = P.combo === 2;
-  const f=P.stats.lostForest;
-  const eclipse=(inForestChapter() && f.step>=3)||(f?.awakened && f.done && wid==='blade');
-  const drill=eclipse&&winterGoal(f);
-  const post=eclipse&&practice(f)&&objective(f);
-  const lesson=drill?.cut?drill:post;
-  const inReach=lesson&&dist(lesson,P)<2.25*T;
   // Resolve the practice target before the lunge. Otherwise the character
   // faces the post but steps and tests the hit along the old heading.
   const tgt = inReach?null:aimTarget(); P.target = tgt && !tgt.boss ? tgt : null;
@@ -1830,14 +1834,13 @@ function doAttack() {
   sfx(wid === 'fist' ? 'punch' : fin ? 'swing3' : 'swing'); shake(0.06);
   const reach = (W.reach || 16) + (fin ? 4 : 0), hx = P.x + Math.cos(P.angle) * (11 + lunge), hy = P.y - 9 + Math.sin(P.angle) * (11 + lunge);
   if (FLOOR === 1) PUZ.strike(hx, hy + 9, reach, PARTY.el());
-  if(awakening(f)){
+  if(eclipse&&awakening(f)){
     const shade=enemies.find(e=>e.forestShade&&!e.dead);
     if(shade&&dist(shade,P)<2.65*T){
-      f.awakened=true;systemWindow();
+      f.awakened=true;
       shade.sw=shade.sd=0;shade.sr=1.6;
       P.iT=Math.max(P.iT,1.6);
       burst(shade.x,shade.y-12,'#ffffff',20,84,.45);
-      callout={text:'ECLIPSE',col:'#fff',life:1.35,max:1.35};
       slashes.push({eclipse:true,x:P.x,y:P.y-12,a:P.angle,life:.37,max:.37,by:P,fin:true});
       sfx('dash');refreshWinter();
       return;
@@ -1855,7 +1858,7 @@ function doAttack() {
     float(post.x,post.y-30,practice(f)?'✦ '+f.cuts:'Clean cut','#fff2bb');
     qtCache=forestGoal();qtT=0;renderQuest();save();
   }
-  if(sealReady(f)&&dist(P,trail[19])<2.25*T){
+  if(inReach&&seal){
     f.sealed=true;
     if(f.publicExam)f.score=entranceGrade(f);
     burst(trail[19].x,trail[19].y-12,'#fff6d3',28,72,.6);
@@ -9811,6 +9814,15 @@ function load() {
     const forest=P.stats.lostForest, bridge=forest?.child?.said?.firstBridge;
     if(forest?.campaign&&!forest.done&&forest.edition===1){
       const m=forest.seen??={};
+      // Older bow-only equipment lists can predate the buried sword.
+      // beforeSword still keeps it sheathed until the draw at the banners.
+      const kit=P.stats.wep;
+      if(kit){
+        if(!Array.isArray(kit.own))kit.own=[];
+        if(!kit.own.includes('fist'))kit.own.unshift('fist');
+        if(!kit.own.includes('blade'))kit.own.push('blade');
+      }
+      restoreAwakening(forest,P.lvl);
       restoreWinter(forest);
       restoreSettlement(forest);
       restoreExam(forest);
@@ -10174,7 +10186,6 @@ function packingScene(f){
   }
 }
 // ---- Childhood: chapters 1 to 3, played before the age-twelve opening ----
-let sysCamT=0;
 const HUSH_LINES=['(low) Hush. Hush, little one. Not yet. Cry when we are home.','(low) I have you. I have you. Quiet as snow, now.','(low) Your mother said you would be loud. She was proud of it.','(low) There. Sleep. Let the old man do the walking.'];
 const LANTERN_WAIT=['I will wait. The lamp will not light itself, but it can wait too.','Stay where the light reaches.','Take your time. I am not going on without you.','Mind the roots. Come up beside me.'];
 const LANTERN_FAR=['Back to the path.','That is too far from the lantern. Come back.','I cannot see you. Walk toward the light.'];
@@ -11154,13 +11165,6 @@ function childTick(dt){
   }
 }
 // The private window: a law of the world, seen by no one else.
-function systemWindow(){
-  let w=document.getElementById('sysWin');
-  if(!w){w=document.createElement('div');w.id='sysWin';w.setAttribute('role','status');document.body.appendChild(w)}
-  w.innerHTML='<div class="sw-card"><small>PRIVATE SYSTEM WINDOW</small><p class="sw-warn">Vital signs critical.</p><h2>E C L I P S E</h2><p>A single affinity answers.</p><dl><div><dt>Level</dt><dd>1</dd></div><div><dt>Growth limit</dt><dd>∞</dd></div></dl><p class="sw-law">The law of growth has found no upper bound.</p></div>';
-  w.classList.remove('on');void w.offsetWidth;w.classList.add('on');sysCamT=performance.now()+5200;
-  clearTimeout(systemWindow.t);systemWindow.t=setTimeout(()=>w.classList.remove('on'),SET.longMessages?9000:5200);
-}
 let bellCd=0;
 function keepsakeTick(dt){
   const f=P.stats.lostForest;if(f?.keepsake!=='bell'||P.dead||paused)return;
@@ -11269,7 +11273,16 @@ function showForest(){
     },scene,P.look.avatar);
     return;
   }
+  // Dialogue pauses forestTick. Stage the same combatant for both a
+  // page turn and a cold resume on the second shot.
+  function stageGrip(){
+    if(!inForestChapter()||!awakening(f))return;
+    if(f.line===1)stageForestEnemy(f);
+    else {P.angle=-Math.PI/2;P.face=faceAngle(P.angle)}
+  }
+  stageGrip();
   forestScene(f,finishPage,()=>{
+    stageGrip();
     if(f.edition===1&&f.step===1&&f.line===2)sfx('bell');
     save();
   },undefined,P.look.avatar);
@@ -11357,24 +11370,30 @@ function forestActionReady(){
   }
   return dist(P,goal)<26;
 }
+function stageForestEnemy(f){
+  const spot=trail[f.step];
+  if(dist(P,spot)>=130||enemies.some(e=>e.forestShade&&!e.dead))return;
+  const grip=awakening(f);
+  const e=mkEnemy(f.step===7?'wolf':'shade',grip?P.x:spot.x,grip?P.y-1.45*T:spot.y,true);
+  e.forestShade=true;e.fade=1;
+  if(e.kind==='shade')e.gname='Bound Shade';
+  if(grip){
+    e.sw=.36;e.sa=Math.PI/2;
+    P.angle=-Math.PI/2;P.face=faceAngle(P.angle);
+  }
+  enemies.push(e);qtCache=e;
+}
 function forestTick(){
   if(STUDIO||childActive())return;
   const f=P.stats.lostForest;
   if(P.dead||P.car||P.riding||traveling||G3.indoor||CUTS.on||cine||talkNpc||P.jz>0||run)return;
-  if(!f.defeated){
-    const spot=trail[f.step];
-    if(dist(P,spot)<130&&!enemies.some(e=>e.forestShade&&!e.dead)){
-      const e=mkEnemy(f.step===7?'wolf':'shade',spot.x,spot.y,true);
-      e.forestShade=true;e.fade=1;
-      if(e.kind==='shade'){
-        e.gname='Bound Shade';
-        if(awakening(f)){e.sw=.36;e.sa=Math.atan2(P.y-e.y,P.x-e.x)}
-      }
-      enemies.push(e);qtCache=e;
-    }
-    return;
+  if(!f.defeated)return stageForestEnemy(f);
+  if(f.step===3&&f.awakened){
+    f.awakeLevel??=P.lvl;
+    // Pausing here would freeze a full-sized slash and impact particles
+    // across the close-up. Retire transient visuals only, never the drops.
+    slashes.length=parts.length=rings.length=ribbons.length=impacts.length=0;
   }
-  if(f.step===3&&f.awakened)f.awakeLevel=P.lvl;
   f.step++;f.line=0;showForest();
 }
 
@@ -11541,6 +11560,14 @@ const G3 = {
   /* the director: a framing for the current story moment, blended in by the renderer */
   get studio(){return STUDIO},
   get sceneHandsBusy(){return started && sceneHandsBusy()},
+  get bladeScene(){
+    const f=P.stats.lostForest;
+    if(f?.edition!==1||f.interlude||f.line==null||(f.step!==3&&f.step!==4))return null;
+    const page=document.getElementById('forestScene');
+    if(!page?.open)return null;
+    return {work:f.step===4?'lowerSteel':f.line?'shadeGrip':'drawSteel',
+      beat:this.gentle?2:(performance.now()-page.pageStart)/1000};
+  },
   get handBeat(){return handBeat},
   get fieldGuard(){return P.comboT>0&&exploringEclipse()&&!P.car&&!P.riding&&!P.swim&&!P.pk&&!P.jT&&!P.dead&&!P.art},
   get fieldForm(){return exploringEclipse()?fieldForm:''},
@@ -11715,7 +11742,6 @@ const G3 = {
       return {...cs,id:'cine-'+(cs.key||k)+'/'+page.pageIndex,
         seek:!!cs.key&&!cs.action,gnd:!!cs.key,low:1,snap:CH.in||cs.snap?1:0};
     }
-    if(sysCamT>performance.now())return {id:'sys',yaw:0,orbit:.45,dist:2.7,pitch:.08,y:1.1};
     {const shot=HUNT.cam();if(shot)return shot}
     if(!childActive()||!CH.live)return null;
     const b=childBeat();if(!b)return null;
@@ -12086,4 +12112,4 @@ function clearSites() { if (sitesFor === world) return; sitesFor = world; if (FL
   });
   world.sitesCleared = n; }
 clearSites();
-window.__game = { greatSpawn, get hunt(){return HUNT}, get room(){return ROOM}, blk:(x,y)=>blocked(x*T,y*T,6), tile:(x,y)=>world.tileAt(x*T,y*T), recentre:()=>camRecentre(), set studio(v){STUDIO=v;const h=v?.hero;if(h){const a=Math.atan2(h.to[1]-h.y,h.to[0]-h.x);Object.assign(P,{x:h.x*T,y:h.y*T,vx:0,vy:0,angle:a,face:faceAngle(a)});if(h.age)P.stats.lostForest.age=h.age;if(h.age<12){WS().cur='fist';P.wep='fist'}if(h.step!=null)P.stats.lostForest.step=h.step;delete P.stats.lostForest.line}}, get studio(){return STUDIO}, RELAY, chat, showForest, systemWindow, childDbg: () => childActive() ? { jt: CH.catch ? CH.catch.t : -1, i: P.stats.lostForest.child.i || 0, beat: P.stats.lostForest.child.beat, kind: childBeat()?.kind, goal: childGoalPx(), ready: childReady(), el: CH.el, hunter: CH.hunter && { x: CH.hunter.x, y: CH.hunter.y, hv: CH.hv, psp: CH.psp, cry: CH.cry, decoy: !!CH.decoy, mv: P.moving } } : null, get CV() { return CV; }, get EMPIRE() { return EMPIRE; }, get STYLE() { return STYLE; }, get HOOPS() { return HOOPS; }, get MONO() { return MONO; }, get GUIDE() { return GUIDE; }, get WRECK() { return WRECK; }, get FEST() { return LANF; }, get RAMP() { return RMPG; }, get WHEEL() { return WHEEL; }, get GOLF() { return GOLF; }, get BALLOON() { return BALLOON; }, get STARS() { return STARS; }, get skyD() { return skyD; }, phone: v => { openPhone(); phoneView(v); }, nearWalker, GLD, get SHOP() { return SHOP; }, enterCar: c => enterCar(c), drivePad, get HP() { return HP; }, get SHIFT() { return SHIFT; }, get TX() { return TX; }, get BOND() { return BOND; }, get SKATE() { return SKATE; }, get CUTS() { return CUTS; }, get SK() { return SK; }, RESCUE, ROOM, HOME, get LIFE() { return LIFE; }, get BRAWL() { return BRAWL; }, SUB, FEED, CAB, BUS, MONEY, KON, STK, METRO, gateAt, inCityPx, EATS, BEAT, SPIRE, TAGS, STREET, beatClock, hurt, WB, PUZ, CHESTS_PUZ: () => CHESTS.puzzles(), burstSlow: k => { burstSpeed = k; }, G3, RELIC, HEIST, WP, warpTo, WISH, STUNT, CHESTS, TTR, blocked, solidTile, carHurt, TUNE, lendCar, garageGo, roadSpot, get fireEvt() { return fireEvt; }, startFire: () => { fireT = 0; }, envHit, SHARDS, get strikes() { return strikes; }, giveShield, get ice() { return ice; }, radioNow, nextStation, PARTY, RACE, ELEM, damage, SOC, WORK, FAUNA, CIVIC, WANTED, PK, jump, gpsPlaces, riftQueue, giveWep, equip, WS, shoot, get tracers() { return tracers; }, get arrows() { return arrows; }, get stuck() { return stuck; }, get casting() { return P.castT > 0; }, get tells() { return tells; }, get spikes() { return spikes; }, get bow() { return wepId() === 'bow' && (P.bowT > 0 || P.aimT > 0) ? { draw: P.bowT > 0 ? Math.min(1, P.bowT / (WEP.bow.draw + 0.5)) * 0.55 + (P.bowT > WEP.bow.draw ? Math.min(0.45, (P.bowT - WEP.bow.draw) * 0.7) : 0) : 0 } : null; }, spawnAt: (k, dx, dy) => { const e = mkEnemy(k, P.x + dx, P.y + dy, true); e.fromBoss = true; enemies.push(e); return e.hp; }, get cineS() { return cine && { q: cine.q.id, st: cine.st }; }, get paused() { return paused; }, talkQ: () => talkNpc && [talkNpc.id, npcState(talkNpc), (npcQuest(talkNpc) || {}).id], get rift() { return rift; }, get enemiesL() { return enemies; }, map: { view: MAP.view, mark: (x, y) => { setMark(x == null ? null : { x, y }); mapRoute(1); }, get route() { return MAP.route; }, base: () => mapBase(), pins: () => mapPins() }, openJournal, closeJournal, jlog, get buildWhy() { return buildWhy; }, questTarget, openTalk, openJobs, bounty, startRun, get run() { return run; }, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor || KON.inside || SUB.inside || HOME.inside || ROOM.inside; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };
+window.__game = { greatSpawn, get hunt(){return HUNT}, get room(){return ROOM}, blk:(x,y)=>blocked(x*T,y*T,6), tile:(x,y)=>world.tileAt(x*T,y*T), recentre:()=>camRecentre(), set studio(v){STUDIO=v;const h=v?.hero;if(h){const a=Math.atan2(h.to[1]-h.y,h.to[0]-h.x);Object.assign(P,{x:h.x*T,y:h.y*T,vx:0,vy:0,angle:a,face:faceAngle(a)});if(h.age)P.stats.lostForest.age=h.age;if(h.age<12){WS().cur='fist';P.wep='fist'}if(h.step!=null)P.stats.lostForest.step=h.step;delete P.stats.lostForest.line}}, get studio(){return STUDIO}, RELAY, chat, showForest, childDbg: () => childActive() ? { jt: CH.catch ? CH.catch.t : -1, i: P.stats.lostForest.child.i || 0, beat: P.stats.lostForest.child.beat, kind: childBeat()?.kind, goal: childGoalPx(), ready: childReady(), el: CH.el, hunter: CH.hunter && { x: CH.hunter.x, y: CH.hunter.y, hv: CH.hv, psp: CH.psp, cry: CH.cry, decoy: !!CH.decoy, mv: P.moving } } : null, get CV() { return CV; }, get EMPIRE() { return EMPIRE; }, get STYLE() { return STYLE; }, get HOOPS() { return HOOPS; }, get MONO() { return MONO; }, get GUIDE() { return GUIDE; }, get WRECK() { return WRECK; }, get FEST() { return LANF; }, get RAMP() { return RMPG; }, get WHEEL() { return WHEEL; }, get GOLF() { return GOLF; }, get BALLOON() { return BALLOON; }, get STARS() { return STARS; }, get skyD() { return skyD; }, phone: v => { openPhone(); phoneView(v); }, nearWalker, GLD, get SHOP() { return SHOP; }, enterCar: c => enterCar(c), drivePad, get HP() { return HP; }, get SHIFT() { return SHIFT; }, get TX() { return TX; }, get BOND() { return BOND; }, get SKATE() { return SKATE; }, get CUTS() { return CUTS; }, get SK() { return SK; }, RESCUE, ROOM, HOME, get LIFE() { return LIFE; }, get BRAWL() { return BRAWL; }, SUB, FEED, CAB, BUS, MONEY, KON, STK, METRO, gateAt, inCityPx, EATS, BEAT, SPIRE, TAGS, STREET, beatClock, hurt, WB, PUZ, CHESTS_PUZ: () => CHESTS.puzzles(), burstSlow: k => { burstSpeed = k; }, G3, RELIC, HEIST, WP, warpTo, WISH, STUNT, CHESTS, TTR, blocked, solidTile, carHurt, TUNE, lendCar, garageGo, roadSpot, get fireEvt() { return fireEvt; }, startFire: () => { fireT = 0; }, envHit, SHARDS, get strikes() { return strikes; }, giveShield, get ice() { return ice; }, radioNow, nextStation, PARTY, RACE, ELEM, damage, SOC, WORK, FAUNA, CIVIC, WANTED, PK, jump, gpsPlaces, riftQueue, giveWep, equip, WS, shoot, get tracers() { return tracers; }, get arrows() { return arrows; }, get stuck() { return stuck; }, get casting() { return P.castT > 0; }, get tells() { return tells; }, get spikes() { return spikes; }, get bow() { return wepId() === 'bow' && (P.bowT > 0 || P.aimT > 0) ? { draw: P.bowT > 0 ? Math.min(1, P.bowT / (WEP.bow.draw + 0.5)) * 0.55 + (P.bowT > WEP.bow.draw ? Math.min(0.45, (P.bowT - WEP.bow.draw) * 0.7) : 0) : 0 } : null; }, spawnAt: (k, dx, dy) => { const e = mkEnemy(k, P.x + dx, P.y + dy, true); e.fromBoss = true; enemies.push(e); return e.hp; }, get cineS() { return cine && { q: cine.q.id, st: cine.st }; }, get paused() { return paused; }, talkQ: () => talkNpc && [talkNpc.id, npcState(talkNpc), (npcQuest(talkNpc) || {}).id], get rift() { return rift; }, get enemiesL() { return enemies; }, map: { view: MAP.view, mark: (x, y) => { setMark(x == null ? null : { x, y }); mapRoute(1); }, get route() { return MAP.route; }, base: () => mapBase(), pins: () => mapPins() }, openJournal, closeJournal, jlog, get buildWhy() { return buildWhy; }, questTarget, openTalk, openJobs, bounty, startRun, get run() { return run; }, P, npcs: () => npcs, startDuel, get duel() { return duel; }, startRaid, get raid() { return raid; }, clock, view: () => ({ x: viewO.x, y: viewO.y, S }), mkPiece, get indoor() { return indoor || KON.inside || SUB.inside || HOME.inside || ROOM.inside; }, get world() { return world; }, get FLOOR() { return FLOOR; }, travel, waves: () => waves, flames: () => flames, get fires() { return fires; }, bots, ARTS, orbs: () => orbs, enemies: () => enemies, summonBoss, mkEnemy, push: e => enemies.push(e), get boss() { return boss; }, gainXP, craft, use, useArt, banner };

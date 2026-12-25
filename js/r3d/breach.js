@@ -2,7 +2,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import * as T from 'three';
 import {awakening,passage,sealReady,SNARE} from '../eclipse/passage.js';
 
-// The same strip of thread links the post, the house and the counter.
+// The same strip of thread links the post, the house and the shade.
 // Change vertices in place while the player runs. No new curves per frame.
 export function breach(scene,ground){
   const root=new T.Group();
@@ -18,15 +18,15 @@ export function breach(scene,ground){
     const obj=mesh(geometry,color),pos=geometry.attributes.position;
     pos.setUsage(T.DynamicDrawUsage);
     obj.frustumCulled=false;
-    return (x,z,u,v,h,k,width,t,drop)=>{
+    return (x,z,u,v,h,k,width,t,drop,vertical=.5)=>{
       const dx=u-x,dz=v-z,length=Math.max(.01,Math.hypot(dx,dz));
       for(let i=0;i<=40;i++){
         const f=i/40,s=Math.sin(f*Math.PI);
         const w=width*(1+.25*Math.cos(12*f+t)),bend=s*.062*Math.sin(f*13+t);
         const y=h+f*(k-h)+s*(.038*Math.cos(f*11+t)-drop);
         const a=x+dx*f+bend*dz/length,b=z+dz*f-bend*dx/length;
-        pos.setXYZ(i,a+w*dz/length,y+w*.5,b-w*dx/length);
-        pos.setXYZ(i+41,a-w*dz/length,y-w*.5,b+w*dx/length);
+        pos.setXYZ(i,a+w*dz/length,y+w*vertical,b-w*dx/length);
+        pos.setXYZ(i+41,a-w*dz/length,y-w*vertical,b+w*dx/length);
       }
       pos.needsUpdate=true;
       obj.visible=true;
@@ -67,10 +67,6 @@ export function breach(scene,ground){
   ash.frustumCulled=false;crack.add(ash);
   const beacon=mesh(shard,0xff6ad5);
   const loop=mesh(new T.TorusGeometry(.24,.014,5,32),0xff8fe0);
-  const counter=mesh(new T.TorusGeometry(.32,.012,5,48),0xfff5dc);
-  counter.scale.y=1.35;
-  const black=mesh(new T.CircleGeometry(.31,40),0x0a0814);
-  black.scale.y=1.35;
   const threadStart=root.children.slice(0,2);
   // A loop of copper is the first thing the player is asked to find.
   // Follow the black ice up the verge. The choice at the snare determines
@@ -234,7 +230,6 @@ export function breach(scene,ground){
       loop.rotation.x=-Math.PI/2;
     }
     for(const obj of threadStart)obj.visible=false;
-    counter.visible=black.visible=false;
     scar.visible=!!(f.dawn&&f.seen?.farewell&&Math.abs(x-440.5)<30&&Math.abs(z-202)<30);
     crack.visible=f.step===2&&!f.seen?.farewell||f.step===1&&!!f.seen?.measure;
     if(crack.visible){
@@ -257,15 +252,15 @@ export function breach(scene,ground){
     if(awakening(f)){
       const e=G.enemies.find(e=>e.forestShade&&!e.dead);
       if(!e)return;
-      const u=e.x/16,v=e.y/16,h=ground(e.x,e.y)+.98,k=ground(P.x,P.y)+.62;
-      lash(u,v,x,z,h,k,.096,t*3,-.15);
-      silk(u,v,x,z,h+.069,k+.065,.013,t*3,-.15);
-      const yaw=Math.atan2(x-u,z-v);
-      counter.position.set((x+u)/2,(h+k)/2+.1,(z+v)/2);
-      counter.rotation.set(0,yaw,-.65,'YXZ');
-      black.rotation.copy(counter.rotation);
-      black.position.copy(counter.position);
-      black.translateZ(-.013);
+      const u=e.x/16,v=e.y/16,h=ground(e.x,e.y)+1.27,k=ground(P.x,P.y)+.56;
+      // The grip snaps shut while the quest clock is paused. Widen the
+      // vertical edge so the white seam stays legible in the side view.
+      const beat=G.bladeScene?.beat??2;
+      const reach=T.MathUtils.smoothstep(beat,0,.43);
+      const endX=u+(x-u)*reach,endZ=v+(z-v)*reach,endY=h+(k-h)*reach;
+      const phase=t*3+Math.min(beat,2)*4;
+      lash(u,v,endX,endZ,h,endY,.079,phase,-.09,1.14);
+      silk(u,v,endX,endZ,h+.112,endY+.111,.026,phase,-.09,1.1);
     }
   };
 }

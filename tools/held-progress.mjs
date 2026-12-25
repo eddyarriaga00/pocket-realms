@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {objective} from '../js/eclipse/forest.js';
-import {passage,memories,sealReady} from '../js/eclipse/passage.js';
+import {passage,memories,sealReady,restoreAwakening} from '../js/eclipse/passage.js';
 import {cartOutside} from '../js/eclipse/exam.js';
 import {mareEarned} from '../js/eclipse/hunt.js';
 
@@ -14,6 +14,21 @@ function state(step,seen){
   return {step,seen,campaign:true,edition:1,dawn:{intro:1,road:1},cuts:3,
     age:step<13?12:step<17?16:18,seasons:step>=14,publicExam:step>=18};
 }
+for(const step of [3,4,5]){
+  const f={...state(step,{farewell:true}),cuts:'2',defeated:true,line:1};
+  restoreAwakening(f,7);
+  restoreAwakening(f,12);
+  assert.equal(f.awakeLevel,7);
+  assert.equal(f.awakened,true);
+  assert.equal(f.line,step===3?undefined:1);
+  if(step===5)assert.equal(f.cuts,2);
+  assert.doesNotMatch(memories(f),/burns in the lamp|held us together/);
+}
+const pinned={...state(3,{farewell:'wick'}),line:1};
+restoreAwakening(pinned,9);
+assert.equal(pinned.line,1);
+assert.ok(!pinned.awakened);
+assert.match(memories(pinned),/burns in the lamp/);
 for(const [step,seen,id] of [
   [5,{mareCare:'hum'},'eastTrack'],[5,{wreck:'steps'},'railHome'],[5,{railHome:true},'winterChoice'],
   [9,{safeRoad:true,guyRope:true},'shelter'],[9,{safeRoad:true,shelter:'drip'},undefined],

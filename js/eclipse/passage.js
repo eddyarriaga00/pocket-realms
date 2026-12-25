@@ -91,6 +91,16 @@ export function passage(f){
   return s&&!f.seen?.[s.id]?s:null;
 }
 export const awakening=f=>f?.edition===1&&f.step===3&&!f.awakened&&!f.defeated&&!f.done;
+// A defeated shade is proof of the first cut even on saves from before
+// the awakening record existed. Never rewrite a known historical level.
+export function restoreAwakening(f,level){
+  if(f.step===3&&(f.awakened||f.defeated))delete f.line;
+  if(f.step===3&&f.defeated||f.step===4||f.step===5){
+    f.awakened=true;
+    if(!(f.awakeLevel>=1))f.awakeLevel=level;
+  }
+  if(f.step===5)f.cuts=Math.max(0,Math.min(3,Math.floor(Number(f.cuts)||0)));
+}
 export function schoolMark(f){return schoolGrade(f)}
 export function memories(f){
   const m=f.seen;
@@ -108,7 +118,8 @@ export function memories(f){
     typeof f.dawn?.sillReply==='boolean'&&(f.dawn.sillReply?
       'I knocked twice on the sill. Elias said, “There you are.”':
       'Elias asked for two knocks on the sill. I never finished the signal.'),
-    m.farewell&&(m.farewell==='wrist'?'I wear the length of thread that held us together.':'The last thread between us burns in the lamp.'),
+    m.farewell==='wrist'&&'I wear the length of thread that held us together.',
+    m.farewell==='wick'&&'The last thread between us burns in the lamp.',
     f.awakened&&'I cut through the shade’s attack. Eclipse has no ceiling.',
     f.keepsake&&({bell:'I kept the brass bell from my blanket. It stirs when something hunts nearby.',thread:f.dawn?'I kept Elias’s measuring spool.':'I kept Elias’s measuring thread. One knot, one span.',book:'I kept the anatomy book. The spine has been mended twice.'})[f.keepsake],
     f.dawn&&f.study&&(f.study==='healing'?'I took the anatomy notes.':'I packed the bridge drawings.'),

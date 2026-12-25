@@ -13,6 +13,13 @@ export function chapterShot(f, image, title, index, x, z, cast) {
     key, snap:!!(f.seasons&&f.step>=14&&f.step<=17||f.publicExam), at: {x:u,y:v}, yaw, dist, pitch, y,
     orbit: .012 * reverse, push: .024
   });
+  if(f.edition===1&&!f.interlude&&f.step===3){
+    // Cut from the guard to the taut strand between the two actors.
+    return {...(index?frame(x,z-.725,1.23,4.85,.21,.93):frame(x,z,-2.56,2.75,.19,.79)),snap:true};
+  }
+  if(f.edition===1&&!f.interlude&&f.step===4){
+    return {...(index?frame(x,z,2.6,2.32,.12,.85):frame(x,z-.24,1.14,3.4,.51,.59)),snap:true};
+  }
   if(f.seasons&&f.step===16&&f.interlude&&['fever','vigil'].includes(f.dialogueStop)){
     // Leave room for Leo on the other side of the player in portrait.
     return {...frame(414.6,196.48,Math.PI/2+.18*reverse,4.75,.23,.88),

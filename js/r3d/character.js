@@ -903,7 +903,7 @@ export function makeCharacter(look = {}, poseOnly = false, lazyActions = false) 
   return ch;
 }
 
-const HOLDS = { firstToll: ['R', .9], rainshade: ['L', 1], carryPeel: ['L', .9], cradle: ['L', .5], jar: ['L', .85], lantern: ['L', 1], breakGrip: ['R', 1], birchPull: ['R', .88], pullLine: ['R', .9], answerLine: ['L', .9], inspectVial: ['L', .7], ladle: ['R', 1], stir: ['R', 1], write: ['R', .75] };
+const HOLDS = { drawSteel:['R',1], shadeGrip:['R',1], lowerSteel:['R',1], firstToll: ['R', .9], rainshade: ['L', 1], carryPeel: ['L', .9], cradle: ['L', .5], jar: ['L', .85], lantern: ['L', 1], breakGrip: ['R', 1], birchPull: ['R', .88], pullLine: ['R', .9], answerLine: ['L', .9], inspectVial: ['L', .7], ladle: ['R', 1], stir: ['R', 1], write: ['R', .75] };
 const POSES = ['Idle_Loop','Idle_Talking_Loop','Walk_Loop','Jog_Fwd_Loop','Sprint_Loop',
   'Jump_Loop','Dance_Loop','Spell_Simple_Shoot','Crouch_Idle_Loop','Crouch_Fwd_Loop'];
 
@@ -1404,6 +1404,27 @@ export function animate(ch, dt, st = {}) {
           const count=who==='Lily'?Math.sin(t*5.55)*.18*reach:0;
           x=-.14;y=-1+.33*reach;z=.23+.44*reach;
           fx=.25;bend=-.81+1.26*reach+count;fz=.62;break;
+        }
+        case 'drawSteel':
+        case 'lowerSteel':{
+          if(sign>0)continue;
+          const rise=T.MathUtils.smoothstep(t,.12,1.18);
+          const lift=k==='drawSteel'?rise:1-rise;
+          x=-.28;y=-.95;z=.12+.47*lift;
+          fx=.09+.26*lift;bend=-.8+1.15*lift;fz=.6;
+          break;
+        }
+        case 'shadeGrip':{
+          // Free the sword arm while the other hand tries to loosen the strand.
+          const brace=T.MathUtils.smoothstep(t,.02,.54);
+          if(sign>0){
+            x=.31;y=-.74;z=.4;
+            fx=-.62;bend=-.46+1.4*brace;fz=.55-.39*brace;
+          }else{
+            x=-.55;y=-.84;z=.14-.38*brace;
+            fx=-.24;bend=-.42+.14*wave;fz=.81;
+          }
+          break;
         }
         case 'keepThread':{
           const lift=1-T.MathUtils.smoothstep(t,1.35,3.14);

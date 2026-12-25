@@ -184,6 +184,7 @@ export function objective(f){
   if(f.step===19&&f.sealed)return {...trail[19],title:'The ward holds',hint:'Choose Seal at the red school post to finish the practical with Sen.'};
   if(sealReady(f))return {...yard,title:'Cut the last thread',hint:'Return to the red school post. Tap the sword or press J to seal the ward.'};
   if(awakening(f))return {...trail[3],title:'Cut the shadow · Attack',hint:'Tap the sword or press J to break free. There is no time limit.'};
+  if(f.edition===1&&f.step===3&&f.awakened)return {...trail[3],hint:'Eclipse awakened. Dodge its charge, then strike back.'};
   if(available(f))return winterGoal(f)||{...trail[5],hint:f.winter?.index===10?'First winter complete. Rest at the cottage to turn 15.':'Tap this objective for winter quests or rest at home to turn 15.'};
   if(!practice(f))return trail[f.step];
   const first=f.step===5;
@@ -464,8 +465,9 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
         if(state.dawn)line='He knots the thread around your wrist. “Two tugs at the birches. And if the forest calls your name, keep moving. Even if it sounds like me.”';
       }
       if(state.step===3&&state.line===0&&m.farewell==='wrist')line+=' The thread tightens against your pulse.';
-      if(state.step===3&&state.line===1)line='The shade pins you by the throat. Your sight narrows to a single white line across its claws. You can still move your sword hand.';
-      if(state.step===4&&state.line===0)line='The first cut broke its grip. The last one severed its shadow. It falls through the crack, leaving every blade of grass intact. You make it back to the road.';
+      if(state.step===3&&state.line===0&&m.farewell==='wick')line+=' Behind you, the wick flares white.';
+      if(state.step===3&&state.line===1)line='A strand of shadow tightens at your throat. '+(state.household?.response?'You know that white edge from the birches. ':'A white line runs along it. ')+'Your sword hand is free.';
+      if(state.step===4&&state.line===0)line='The first cut broke its grip. The last one severed its shadow. The grass springs back where it stood. Not a single blade cut.';
       if(state.step===5&&state.line===0&&m.farewell==='wick')line+=' The flame burns white where you wove in the thread.';
       if(state.step===9&&state.line===0&&(m.rest==='song'||m.rest==='shoulder'))line+=(m.rest==='song'?' “Eighty-six steps,” he says. “I counted them in my sleep.”':' “My turn to give you a hand,” he says.');
       if(state.step===15&&state.line===0)line=(m.homework==='six'?'“Six spans, seven posts. You forgot the first one.” ':m.homework==='seven'?'“Seven. Good. Most people forget the first one.” ':'“Count both ends of the ward.” ')+line;
