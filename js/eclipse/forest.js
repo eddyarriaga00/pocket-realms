@@ -1,3 +1,4 @@
+import {revealSystem} from './private-system.js';
 import {currentInsert,openingMemory} from './insert.js';
 import {signal} from './personal-history.js';
 import {deerPath,rockHit,crag} from './ridge.js';
@@ -312,7 +313,7 @@ const voices=new Map([
   ['Amelia’s diagram','amelia'],['Leo','leo'],['Lily','lily'],
   ['Aetheris · Examiner Sen','sen'],['Examiner Sen','sen']
 ]);
-export function forestScene(state,finish,save,part=trail[state.step],avatar){
+export function forestScene(state,finish,save,part=trail[state.step],avatar,gentle=false){
   const d=document.createElement('dialog');
   d.id='forestScene';
   // A saved page belongs to this dialogue only. Older scripts sometimes
@@ -455,7 +456,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
       if(state.step===0&&state.line===2)line='“Why leave the lamp on?” you asked. “Your parents died drawing a monster away from that bridge,” Elias said. “The lock is for monsters. The lamp is for anyone running from them.”';
       if(state.step===0&&state.line===3)line='You’re twelve now. In all the years Elias Veyr, the exiled magician, has raised you, he’s never let that flame go out. Tonight you’re late back from the snares. The lamp is dark.';
       if(state.step===2&&state.line===1)line='“It’s come for you. I have to close the fold from underneath. My sword is buried by the red banners. If it follows you, cut the part that touches the ground.”';
-      if(state.step===4&&state.line===1)line='Eclipse · Level '+(state.awakeLevel||1)+' · No limit. Every third level strengthens your blade. You close your eyes. The writing stays. Somewhere, the gods turn a blank page in their register.';
+      if(state.step===4&&state.line===1)title='Eclipse';
       const m=state.seen||{};
       if(state.dawn&&state.step===1)[image,title,line]=lampLines[state.line];
       else if(state.step===1&&state.line===0)line=(m.snare==='free'?'The wick catches. ':'Black frost fills your footprints. ')+'In the lantern hangs the bell from your baby blanket. Elias always keeps it above the cottage door.';
@@ -569,6 +570,11 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
     el('p').textContent=state.step===2&&state.line===3?
       (state.promise==='light'?'“I know you will,” he says. ':'“You already have,” he says. ')+line:line;
     if(part.id==='aligned'&&state.hall)el('p').textContent=state.hall.pins===3?'The pins hold. The brass sun begins to hum.':'The rings move under your hand. You check the bearings in the margin.';
+    const reveal=state.edition===1&&part===trail[4]&&state.line===1;
+    if(reveal){
+      d.classList.toggle('still',gentle);
+      revealSystem(d,state.awakeLevel||1);
+    }
     el('footer').replaceChildren();
     if(part.id==='farewell'&&state.response&&state.line<2){
       farewellShot();
@@ -602,7 +608,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
       }
     }else{
       const action=state.edition===1&&state.step===2?'Run to the birches':state.edition===1&&state.step===3?'Raise the blade':state.edition===1&&state.step===0?'Check the snares':state.step===5&&!state.campaign?'Return to the coast':part.action;
-      const prompt=state.publicExam&&state.step===18?'Assign the guard':
+      const prompt=reveal?'Return to the lamp':state.publicExam&&state.step===18?'Assign the guard':
         state.publicExam&&state.step===20?'Go home':
         state.seasons&&state.step===14?'Meet Daniel':
         state.seasons&&state.step===16?'Check on Leo':

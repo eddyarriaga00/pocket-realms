@@ -220,7 +220,7 @@ The wars, school and family names, the glassback, Sen and room 306 are draft det
 
 **Between heartbeats**  The forest goes quiet. Letters appear in the air, as close as your own eyelashes. You shut your eyes. The letters stay.
 
-**A private window**  Vital signs critical. The law of growth has found no upper bound. A single affinity answers. ECLIPSE.
+**Private System**  Eclipse stirs. Follow the white edge through the shadow.
 
 **You**  There’s a white line down the middle of its shadow. If I follow it …
 
@@ -232,7 +232,7 @@ The wars, school and family names, the glassback, Sen and room 306 are draft det
 
 **The ravine**  The glassback gathers itself for another strike. You slip through the gap, plunge into the current and crawl out half a mile downstream. It lives. So do you.
 
-**A private window**  Level 1   /   Eclipse learned   /   Growth limit ∞
+**Private System**  Eclipse awakened. Your strength can grow without limit.
 
 **You**  Elias said one person in five awakens. He never said anything about seeing words.
 
@@ -248,7 +248,7 @@ The wars, school and family names, the glassback, Sen and room 306 are draft det
 
 **You**  I’ve cut the same stone forty times. Every cut goes deeper. If there is a ceiling, I haven’t found it.
 
-**The private window**  Growth is a law of this world. No limit was set for you. No other person can see this record.
+**Private System**  Forty cuts. Each deeper than the last. Only you can read this record.
 
 **At the table**  Every evening you set a problem for the empty chair. Every morning you try to prove yesterday’s answer wrong.
 
@@ -439,7 +439,7 @@ The wars, school and family names, the glassback, Sen and room 306 are draft det
 
 **Leo**  When you study, do the answers appear in the air like they do in cartoons?
 
-**A private window**  Hours spent on one proof   /   11
+**Private System**  Eleven hours on the same proof.
 
 **You**  If they do, they’re late.
 
@@ -545,7 +545,7 @@ The wars, school and family names, the glassback, Sen and room 306 are draft det
 
 **Behind the door**  A spoon drops into a cup.
 
-**A private window**  Eclipse   /   Limit ∞   /   A second breach has opened beneath the college.
+**Private System**  A second breach has opened beneath the college.
 
 **You**  I was twelve the last time I heard that bell. This time I know what to do.
 
@@ -673,7 +673,7 @@ The wars, school and family names, the glassback, Sen and room 306 are draft det
 
 **Mara**  I’m going to give you about ten more seconds of this and then I’m going to be furious.
 
-**A private window**  Eclipse  /  Precision learned  /  Sever a binding without cutting its bearer.
+**Private System**  Precision learned. You can now sever a binding without cutting its bearer.
 
 - *Sign the objection publicly* — **Examiner Sen**  Forty students signed your objection. They’re downstairs asking why we assigned two people to a room that doesn’t exist. I’d like an answer too.
 - *Put the plan in the dispatch log* — **Examiner Sen**  That driver you spoke to kept his dispatch logs. Every autumn someone calls a carriage for room 306. Every autumn it leaves empty.

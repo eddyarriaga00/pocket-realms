@@ -1,3 +1,4 @@
+import {eclipseMark} from './private-system.js';
 import {scenes,inquiries} from './script.js';
 import {gallery,sceneArt} from './gallery.js';
 
@@ -64,6 +65,14 @@ function show(kind,location,stamp,title,speaker,words,progress=0){
   $('h1').textContent=title;
   $('strong').textContent=speaker;
   $('p').textContent=words;
+  const system=speaker==='Private System';
+  $('main').classList.toggle('previewSystem',system);
+  $('article .umbra')?.remove();
+  if(system){
+    $('strong').insertAdjacentHTML('beforebegin',eclipseMark());
+    if(s.awake)$('strong').textContent+=' · Level '+s.level;
+    $('main').scrollTop=0;
+  }
   $('#progress').style.setProperty('--pct',progress+'%');
   panel.replaceChildren();
   $('footer').textContent=volatile?'Temporary session · progress may not save':s?

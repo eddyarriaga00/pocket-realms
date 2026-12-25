@@ -42,6 +42,7 @@ import {forestBounds,wardBounds,storyMini,openSurvey} from './eclipse/atlas.js';
 import {remember,tombstone,recordedSave} from './eclipse/memorial.js';
 import {sceneCue,createHunt,cedarHit,mareEarned,ROAD} from './eclipse/hunt.js';
 import {passage,awakening,restoreAwakening,memories,sealReady,SNARE} from './eclipse/passage.js';
+import {systemRecord,eclipseBonus} from './eclipse/private-system.js';
 import {pauseMenu} from './eclipse/pause-menu.js';
 import {heroAge,heroIcon,ageLabel} from './eclipse/growth.js';
 import {stations as forestStations,available as winterAvailable,restoreWinter,winterGoal,winterNotes,advanceWinter,winterComplete} from './eclipse/winter.js';
@@ -1874,7 +1875,7 @@ function doAttack() {
   const bolt=speed>=18&&P.stats.footwork.school==='bolt';
   let linked=false, counter=null;
   let hitSomething = false;
-  const base = (W.twin ? 0.62 : 1) * ((W.dmg ? W.dmg + Math.floor(P.lvl / 3) : BLADE_DMG[P.blade]) + (f?.awakened&&wid==='blade'?Math.floor(P.lvl/3):0) + bonus('dmg') + RELIC.atk()) * (fin ? 1.6 * RELIC.finK() * (PARTY.el() ? RELIC.elK() : 1) : 1) * pathDmg() * (perk('blade') && !W.gun ? 1.1 : 1) * WISH.dmgK() * RELIC.atkK() * (W.gun ? 1 : PARTY.talK('atk')) * pdK() * PARTY.resoAtk(), critP = 0.12 + (bonus('crit') + RELIC.cr()) / 100 + (path() === 'reaver' ? 0.08 : 0);
+  const base = (W.twin ? 0.62 : 1) * ((W.dmg ? W.dmg + Math.floor(P.lvl / 3) : BLADE_DMG[P.blade]) + (f?.awakened&&wid==='blade'?eclipseBonus(P.lvl):0) + bonus('dmg') + RELIC.atk()) * (fin ? 1.6 * RELIC.finK() * (PARTY.el() ? RELIC.elK() : 1) : 1) * pathDmg() * (perk('blade') && !W.gun ? 1.1 : 1) * WISH.dmgK() * RELIC.atkK() * (W.gun ? 1 : PARTY.talK('atk')) * pdK() * PARTY.resoAtk(), critP = 0.12 + (bonus('crit') + RELIC.cr()) / 100 + (path() === 'reaver' ? 0.08 : 0);
   for (const e of enemies) {
     if(e.dead)continue;
     const eligible=field&&wildFoe(e);
@@ -6310,6 +6311,7 @@ const MENU = {
       <div class="fieldID"><span>${PARTY.HEROES[P.look.avatar].name} · ${PARTY.HEROES[P.look.avatar].role}${P.stats.lostForest?.campaign?' · '+ageLabel(P.stats.lostForest,heroAge(P.stats.lostForest)):''}</span><b>${inTale()?(P.inv.coin||0)+' mon':'$'+(P.inv.coin || 0)}</b></div>
       <div class="stat-top"><div class="stage"><img id="mBig" src="${heroIcon(P.look.avatar,heroAge(P.stats.lostForest))}" alt=""></div>
         <div class="vit">${vb('HP', P.hp, P.maxHp, hr > 0.5 ? '#5fe08a' : hr > 0.25 ? '#48f5d6' : '#ff5a5a', `${Math.ceil(P.hp)}/${P.maxHp}`)}${vb('Food', P.food, 100, '#ff8a9a', Math.round(P.food) + '%')}${(n => vb('Energy', n.nrg, 100, '#8fd3ff', Math.round(n.nrg) + '%') + (inTale() ? '' : vb('Hygiene', n.hyg, 100, '#5fe0c8', Math.round(n.hyg) + '%') + vb('Fun', n.fun, 100, '#c99aff', Math.round(n.fun) + '%')))(LIFE.needs())}${vb('Warmth', P.warm, 100, '#ff8a3a', Math.round(P.warm) + '%')}${vb('XP', P.xp, needXP(P.lvl), '#c99bff', `${P.xp}/${needXP(P.lvl)}`)}</div></div>
+      ${hasPrivateSystem()?'<details class="veilBook"><summary>Private System · Eclipse</summary>'+privateRecord()+'</details>':''}
       ${titleBook()}<div class="sec">Equipment</div>
       <button class="armourLink" data-field-armour>${armourIcon(wornArmour(P.stats)||ARMOUR[0])}<span><small>Field armour</small>${armourSummary()}</span>›</button>
       <div class="gear">${slot('Weapon', 'blade' + P.blade, wepName('blade'), 'Damage ' + BLADE_DMG[P.blade] + (P.stats.hone ? ' +' + P.stats.hone : ''), true)}${slot('Relic', 'plate', 'Cinderplate', '+30 max HP', P.plate)}${slot('Cloak', 'cloak', 'Storm Cloak', 'Half cold', P.cloak)}${slot('Tool', 'pick', 'Stone Pick', 'Mines ore', P.pick)}</div>
@@ -9062,13 +9064,22 @@ function openTrailPets(kind='dog',fromPause=false){
   draw();document.body.appendChild(d);
 }
 function closePause() { const d = document.getElementById('ecPause'); if (!d) return; d.remove(); paused = overlayOpen(); resetTiming(); document.body.classList.toggle('menu-open', paused); }
+function hasPrivateSystem(){
+  const f=P.stats.lostForest;
+  return !!(f?.campaign&&f.awakened&&!childActive());
+}
+function privateRecord(){
+  const level=Math.max(1,Number(P.lvl)||1);
+  return systemRecord({hero:P.name,rank:standing(P)?.name,level,xp:Number(P.xp)||0,
+    next:needXP(level),forest:P.stats.lostForest,escape:esc});
+}
 function openPause() {
   if (document.getElementById('ecPause')) { closePause(); return; }
   if (overlayOpen()) return;
   pauseForMenu(); const q = $('#quest'), t = currentObjectiveTitle(), h = q.querySelector('small')?.textContent || '';
   const d = document.createElement('div'); d.id = 'ecPause'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', 'Paused');
   const recipes=fieldRecipes(),ready=recipes.filter(canCraft).length, pin=pinnedRecipe();
-  const rows = [['resume', 'Resume'], ['journal', 'Journal'], ['map', 'Map'], ['pack', 'Pack'], !childBeat()?.asElias?['pets','Pets']:null, !childActive()?['craft','Craft']:null,recipes.length?['armour','Armour']:null, exploringEclipse()?['arts','Skills']:null, cottageRevisit() ? ['home', 'The cottage'] : null, tires() ? ['beast', 'Bestiary'] : null, tires() ? ['med', 'Meditate'] : null, ['self', 'Character'], ['set', 'Settings']].filter(Boolean);
+  const rows = [['resume', 'Resume'], hasPrivateSystem()?['eclipse','System']:null, ['journal', 'Journal'], ['map', 'Map'], ['pack', 'Pack'], !childBeat()?.asElias?['pets','Pets']:null, !childActive()?['craft','Craft']:null,recipes.length?['armour','Armour']:null, exploringEclipse()?['arts','Skills']:null, cottageRevisit() ? ['home', 'The cottage'] : null, tires() ? ['beast', 'Bestiary'] : null, tires() ? ['med', 'Meditate'] : null, ['self', 'Character'], ['set', 'Settings']].filter(Boolean);
   const f=P.stats.lostForest, elias=childBeat()?.asElias;
   d.innerHTML = pauseMenu({
     esc,rows,name:elias?'Elias':P.name,
@@ -9079,6 +9090,19 @@ function openPause() {
     pin:recipes.includes(pin)?{name:pin.name,progress:planProgress(pin)}:null,ready
   });
   d.addEventListener('click', e => { const k = e.target.closest('[data-p]')?.dataset.p; if (!k) { if (e.target === d) closePause(); return; }
+    if(k==='eclipse'&&hasPrivateSystem()){
+      const sheet=document.createElement('div');
+      sheet.className='veilSheet';
+      sheet.innerHTML='<button data-p="back">‹ Pause</button>'+privateRecord()+'<button data-p="resume">Resume</button>';
+      d.firstElementChild.hidden=true;
+      d.append(sheet);
+      d.setAttribute('aria-label','Private System');
+      d.scrollTop=0;sheet.querySelector('button').focus({preventScroll:true});sfx('ui');return;
+    }
+    if(k==='back'){
+      d.querySelector('.veilSheet')?.remove();d.firstElementChild.hidden=false;
+      d.setAttribute('aria-label','Paused');d.querySelector('[data-p=eclipse]').focus();sfx('ui');return;
+    }
     sfx('ui'); closePause();
     phoneBack = ['journal','map','pack','craft','armour','plan','arts','self','set'].includes(k);
     if(k==='pets')return openTrailPets(P.stats.trailBonds?.cat?.order==='follow'?'cat':'dog',true);
@@ -11164,7 +11188,6 @@ function childTick(dt){
     if(CH.t>b.drill+.6){sfx('deny');toast('Too slow. Back to the door.',2200);forestPlace(b.at[0]*T,b.at[1]*T);CH.t=0;CH.count=0;chat('Elias','Again. Go.')}
   }
 }
-// The private window: a law of the world, seen by no one else.
 let bellCd=0;
 function keepsakeTick(dt){
   const f=P.stats.lostForest;if(f?.keepsake!=='bell'||P.dead||paused)return;
@@ -11285,7 +11308,7 @@ function showForest(){
     stageGrip();
     if(f.edition===1&&f.step===1&&f.line===2)sfx('bell');
     save();
-  },undefined,P.look.avatar);
+  },undefined,P.look.avatar,SET.calm||SET.reduceMotion);
   function finishPage(){
     if(f.campaign&&grave&&(f.step===9||f.step===21)){
       for(const [k,v] of Object.entries(grave.items))if(v)give(k,v,P.x,P.y-10,true);
@@ -11590,6 +11613,15 @@ const G3 = {
     if(sc?.id==='cine-birches'||sc?.id==='last-seal'||sc?.id==='birch-return'||!sc||!page?.dataset.shot||STUDIO||globalThis.__camOverride)return sc;
     const seconds=sc.elapsed??(performance.now()-page.pageStart)/1000;
     const shot=movingShot(sc,seconds,SET.calm||SET.reduceMotion,ROOM.inside);
+    if(page.classList.contains('systemReveal')){
+      // Leave room in the gaze direction. Reframe on rotation without
+      // advancing the dialogue, moving the player or restarting the sound.
+      const wide=innerWidth>gameHeight;
+      const offset=wide?.42:0;
+      shot.dist=wide?1.68:1.93;
+      shot.at={x:P.x/T+Math.cos(shot.yaw)*offset,y:P.y/T-Math.sin(shot.yaw)*offset};
+      shot.y=wide?.84:.51;
+    }
     const part=page.scenePart,index=page.pageIndex;
     const f=P.stats.lostForest;
     const atGate=f?.publicExam&&f.step===21&&!f.hall&&!f.interlude&&f.line===0;
@@ -11969,6 +12001,7 @@ document.addEventListener('webglcontextrestored', e => {
   resetTiming();
 }, true);
 window.render_game_to_text = () => JSON.stringify({ started, paused, lost, failures, restarts, floor: FLOOR,
+  privateSystem:document.querySelector('.systemReveal[open]')?'awakening':document.querySelector('.veilSheet,#bag.open .veilBook[open]')?'record':null,
   forest:P.stats.lostForest,safeZone:warded(),cityTraffic:r3?.streetReport?.(),trafficStop:WATCH.stop,relay:RELAY.status(),travelMode: mobility(), weather: clock.front?.kind, rain:clock.intensity, phone:phoneOpen(), map:$('#map').classList.contains('open'), coordinates: 'world pixels, right and down positive', x: P.x, y: P.y, hp: P.hp, clock: clock.t, input,
   driving: P.car ? { speed:P.car.v, heading:P.car.a, cruise:P.car.cruise||0, proximity:P.car.proximity||0, trip:P.car.trip||0, steering:P.car.steer, pedals:drivePad } : null,
   guidance: MAP.guide ? { kind:MAP.guide.quest ? 'quest':'pin', metres:MAP.route ? mapMetres(routeLen(MAP.route)) : null } : null });

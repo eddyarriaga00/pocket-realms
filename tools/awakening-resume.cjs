@@ -37,6 +37,30 @@ const assert=require('node:assert/strict');
    const next=()=>p.locator('#forestScene footer button').first().tap();
    const act=label=>p.locator('#bUse,#useMore button').filter({hasText:label}).first().tap();
    const shot=async key=>{if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/'+id+'-'+key+'.jpg'})};
+   const inspectRecord=async()=>{
+     const {step,line,cuts,away}=await read();
+     await p.tap('#bPhone');
+     await p.tap('#ecPause [data-p=eclipse]');
+     const sheet=p.locator('.veilSheet');
+     const info=await p.evaluate(()=>JSON.parse(render_game_to_text()));
+     assert.equal(info.paused,true);
+     assert.equal(info.privateSystem,'record');
+     const {lvl,xp}=await p.evaluate(()=>({lvl:__game.P.lvl,xp:__game.P.xp}));
+     assert.equal(await sheet.locator('.veilStats b').first().textContent(),String(lvl));
+     assert.equal(await sheet.locator('.veilXP span').last().textContent(),xp+' / '+(30+25*lvl)+' XP');
+     assert.deepEqual(await sheet.locator('dd').allTextContents(),['+'+Math.floor(lvl/3),'Level '+(Math.floor(lvl/3)+1)*3]);
+     if(id==='wrist'||id==='wick')assert.match(await sheet.locator('.veilMemory').textContent(),id==='wick'?/lamp/:/wrist/);
+     if(id==='record'){
+       await p.setViewportSize({width:435,height:640});
+       await p.tap('.veilSheet [data-p=back]');
+       assert.equal(await sheet.count(),0);
+       await p.tap('#ecPause [data-p=eclipse]');
+     }
+     await p.tap('.veilSheet [data-p=resume]');
+     assert.equal(await p.locator('#ecPause').count(),0);
+     const after=await read();
+     assert.deepEqual([after.step,after.line,after.cuts,after.away],[step,line,cuts,away]);
+   };
    await p.goto((process.env.BASE||'http://127.0.0.1:8203')+'/play.html');
    await start();
    console.log(id,await p.innerText('#quest'),await p.locator('#forestScene p').allTextContents(),await p.evaluate(()=>__game.P.wep));
@@ -55,6 +79,7 @@ const assert=require('node:assert/strict');
      try{await p.waitForFunction(()=>__game.P.stats.lostForest.away,null,{timeout:6000})}
      finally{await p.keyboard.up('s')}
      await p.waitForTimeout(700);await reload();
+     await inspectRecord();
      const goal=(await read()).storyPlace;
      assert.match(goal.label,/2 \/ 3/);
      await p.evaluate(({x,y})=>Object.assign(__game.P,{x,y:y+19}),goal);
@@ -98,11 +123,14 @@ const assert=require('node:assert/strict');
     const f=await read();
     assert.equal(f.awakened,true);
     assert.ok(f.awakeLevel>=7);
-    assert.match(await p.innerText('#forestScene p'),new RegExp('Level '+f.awakeLevel));
+    assert.equal(await p.textContent('#forestScene.systemReveal .veilStats b'),String(f.awakeLevel));
+    assert.equal(await p.locator('#forestScene .veilStats b').last().textContent(),'∞');
+    assert.equal(await p.evaluate(()=>JSON.parse(render_game_to_text()).privateSystem),'awakening');
     assert.equal(await p.evaluate(()=>__game.G3.bladeScene?.work),'lowerSteel');
     await shot('record');await next();
     assert.equal((await read()).step,4);
     assert.equal(await p.locator('#forestScene[open]').count(),0);
+    await inspectRecord();
    }
    assert.equal(await p.evaluate(()=>__game.P.inv.wood),7);
    assert.deepEqual(errors,[]);

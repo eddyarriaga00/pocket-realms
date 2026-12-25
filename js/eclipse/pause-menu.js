@@ -1,5 +1,6 @@
 // Inline linework keeps the field menu usable offline, without a font or sprite fetch.
 const marks = {
+  eclipse:'M21 11a9 9 0 1 1-8-8A8 8 0 0 0 21 11ZM18 2v6m-3-3h6',
   resume:'M6 3l14 9-14 9z',
   journal:'M12 6Q8 3 2 4v15q6-1 10 2 4-3 10-2V4q-6-1-10 2v15',
   map:'M3 5l6-3 6 3 6-3v17l-6 3-6-3-6 3zM9 2v17m6-14v17',
