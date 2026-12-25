@@ -1,6 +1,7 @@
 // Walk all combinations of evidence, routes and frame rates using the real hunt.
 import assert from 'node:assert/strict';
 import {ROAD,createHunt,huntStop} from '../js/eclipse/hunt.js';
+import {memories} from '../js/eclipse/passage.js';
 globalThis.document={body:{classList:{add(){},remove(){},toggle(){}}}};
 const stops=['waking','lantern','berries','tags','trunk','reach','banners'].map(id=>({id,quick:true}));
 function run(hz,mask){
@@ -42,3 +43,26 @@ function run(hz,mask){
 }
 for(const hz of [20,30,60,120])for(let mask=0;mask<16;mask++)run(hz,mask);
 console.log('64 Hunter road combinations, interrupted climbs and legacy saves passed');
+
+// A resolved bridge call must behave like the same chase's retry, even after
+// the hunt object is rebuilt or discarded during a detour.
+assert.doesNotMatch(memories({seen:{},dawn:{road:1}}),/on the bridge/);
+for(const bridgeReply of [false,true]){
+  const f={step:0,dawn:{road:1,bridgeReply},seen:{waking:true,lantern:true,berries:true,tags:true,trunk:true,reach:true}};
+  const P={stats:{lostForest:f},x:0,y:0},noop=()=>{};
+  const hunt=createHunt({P,T:1,makeHunter:()=>({}),removeEnemy:noop,place(x,y){Object.assign(P,{x,y})},
+    save:noop,refresh:noop,camera:noop,tip:noop,say:noop,dread:noop,sfx:noop,buzz:noop,
+    release(){assert.fail('Completed bridge stopped the player again')}});
+  for(let attempt=0;attempt<2;attempt++){
+    hunt.tick(.02);
+    assert.equal(hunt.state.ph,'run');
+    assert.equal(P.y,ROAD.again[1]);
+    P.y=225.8;
+    for(let i=0;i<80;i++)hunt.tick(.02);
+    assert.equal(hunt.state.ph,'run');
+    assert.ok(hunt.state.bridge);
+    assert.equal(f.dawn.bridgeReply,bridgeReply);
+    assert.match(memories(f),bridgeReply?/I knocked twice/:/before I could give him both/);
+    f.away=true;hunt.tick(.02);f.away=false;
+  }
+}

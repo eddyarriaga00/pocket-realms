@@ -127,10 +127,40 @@ const assert = require('node:assert/strict');
       assert.ok(await page.evaluate(() => __misses === 0 && __game.P.hp > 0 && !__game.P.dead), 'A miss must hurt, never kill');
       await page.evaluate(() => { clearInterval(__answer); __game.P.y = 225.8*16; __game.P.x = 440.5*16; });
       await page.waitForSelector('#sceneCue',{timeout:10000});
+      if(process.env.ONE_KNOCK_RELOAD){
+        await page.tap('#sceneCue');
+        assert.equal(await page.innerText('#sceneCue b').then(t=>t.toLowerCase()),'again');
+        await page.reload({waitUntil:'domcontentloaded'});
+        await page.tap('#start.ready #tapGo');
+        await page.waitForFunction(()=>window.__game?.hunt?.state.ph==='run');
+        if(process.env.LOGIC_ONLY)await page.evaluate(()=>{__r3.render=()=>{}});
+        assert.equal(await page.evaluate(()=>__game.P.stats.lostForest.dawn.bridgeReply),undefined);
+        await page.evaluate(()=>Object.assign(__game.P,{x:440.5*16,y:225.8*16}));
+        await page.waitForSelector('#sceneCue',{timeout:10000});
+        assert.equal(await page.innerText('#sceneCue b').then(t=>t.toLowerCase()),'knock');
+        console.log('Unfinished signal retried');
+      }
       if(process.env.KNOCK){
         await page.tap('#sceneCue');
         await page.tap('#sceneCue');
         assert.ok(await page.evaluate(()=>__game.P.stats.lostForest.dawn.bridgeReply));
+      }
+      if(!process.env.KNOCK)await until('bridge release',()=>__game.hunt.state.ph==='run');
+      if(process.env.RELOAD_BRIDGE){
+        // Interrupt the answered shot immediately, or leave after the silent timeout.
+        const replied=!!process.env.KNOCK;
+        assert.ok(await page.evaluate(reply=>Object.values(localStorage).some(raw=>{
+          try{return JSON.parse(raw)?.stats?.lostForest?.dawn?.bridgeReply===reply}catch{return false}
+        }),replied),'bridge decision missing from save');
+        await page.reload({waitUntil:'domcontentloaded'});
+        await page.tap('#start.ready #tapGo');
+        await page.waitForFunction(()=>window.__game?.hunt?.state.ph==='run');
+        if(process.env.LOGIC_ONLY)await page.evaluate(()=>{__r3.render=()=>{}});
+        assert.equal(await page.evaluate(()=>__game.P.stats.lostForest.dawn.bridgeReply),replied);
+        await page.evaluate(()=>Object.assign(__game.P,{x:440.5*16,y:225.8*16}));
+        await until('bridge crossing',()=>__game.hunt.state.bridge);
+        assert.equal(await page.evaluate(()=>__game.hunt.state.ph),'run','bridge repeated on reload');
+        console.log('Bridge reload passed',replied);
       }
       await until('bridge release',()=>__game.hunt.state.ph==='run');
       assert.equal(await page.locator('#sceneCue').count(),0);
@@ -143,7 +173,10 @@ const assert = require('node:assert/strict');
       console.log('Long road passed',style);
     };
     for (const [verb, count] of [['Look', 2], ['Light', 3]]) {
-      if (verb === 'Light') await longRoad();
+      if (verb === 'Light') {
+        await longRoad();
+        if(process.env.ROAD_ONLY){assert.deepEqual(errors,[]);return}
+      }
       console.log(verb, await page.evaluate(() => [__game.P.y/16, document.querySelector('#bUse').textContent]));
       if (verb !== 'Look') {
         await page.evaluate(() => { __r3.cam.yaw = 0; });

@@ -99,6 +99,9 @@ export function memories(f){
     m.larch&&(m.larch==='pitch'?'Elias showed me where the larch keeps its spare glue.':'I made a rubbing of the split larch.'),
     m.waymark&&'Two stars on the back of our last marker. I made the crooked one when I was seven.',
     m.snare&&(m.snare==='free'?'I opened the loop and let the hare go.':'I lifted the wire without breaking the trail.'),
+    typeof f.dawn?.bridgeReply==='boolean'&&(f.dawn.bridgeReply?
+      'I knocked twice on the bridge. Elias heard me over the rain. So did the Hunter.':
+      'Elias called for two knocks on the bridge. The bell rang before I could give him both.'),
     f.bell&&(f.bell==='read'?'Elias moved my bell. He scratched a warning inside the rim.':'If the bell rings, take the north window. Run to the birches.'),
     f.dawn?.firstBridge&&!m.wreck&&(f.dawn.firstBridge==='mine'?'Elias drew stairs beside the burned ferry. Look for chisel marks.':'Two children made it home without a boat. Look for short steps by the water.'),
     m.measure&&'Elias measured twelve winters on the red post.',

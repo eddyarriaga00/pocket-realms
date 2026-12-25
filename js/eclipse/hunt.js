@@ -126,7 +126,7 @@ export function createHunt(g){
   function hide(){ui?.remove();ui=null}
   function phase(ph){S.ph=ph;S.t=0;document.body.classList.toggle('huntCine',['rise','roll','cut','sever','glance','down','bridge'].includes(ph))}
   function reset(){
-    bridgeCue?.close();bridgeCue=null;S.bridgePlayed=S.firstKnock=false;S.bridge=0;
+    bridgeCue?.close();bridgeCue=null;S.firstKnock=false;S.bridge=0;
     hide();drop();g.dread(null);S.arm=null;S.lock=null;queue=[];S.ph='';S.miss=0;
     S.glanceAt=0;S.climb=null;S.lift=S.vault=0;
     if(S.lying){S.lying=0;g.lie(false)}
@@ -227,8 +227,10 @@ export function createHunt(g){
   let bridgeCue;
   function bridge(){
     S.bridge=1;g.sfx('bell');
-    if(S.bridgePlayed||P.y<=ROAD.banners[1]*T+8)return;
-    S.bridgePlayed=true;S.knockAt=-1;S.answeredAt=null;
+    // Undefined means the player has not finished the call. A single knock
+    // interrupted by a reload can still be retried. Silence is a valid outcome.
+    if(typeof f().dawn.bridgeReply==='boolean'||P.y<=ROAD.banners[1]*T+8)return;
+    S.firstKnock=false;S.knockAt=-1;S.answeredAt=null;
     phase('bridge');lock();S.h.listen=1;
     queue=[];g.say('Elias','Two knocks if you can hear me!');
     const duration=g.gentle()?5:3.2;
@@ -236,7 +238,7 @@ export function createHunt(g){
     bridgeCue=sceneCue('Knock',()=>{
       S.knockAt=S.t;g.sfx('cord');g.buzz(14);
       if(!S.firstKnock){S.firstKnock=true;return 'Again'}
-      f().dawn.bridgeReply=true;
+      f().dawn.bridgeReply=true;g.save();
       S.answeredAt=S.t;S.end=S.t+1.65;
       S.h.echoYaw=Math.PI*.64;
       g.say('Elias','I hear you! Past the red posts!');
@@ -251,7 +253,10 @@ export function createHunt(g){
     S.h.listen=answered?1:0;
     S.lock=null;S.grace=answered?3:1.6;
     phase('run');g.camera(-Math.PI/2);
-    if(!answered)g.say('','The bell rings again. Run for the red banners.');
+    if(!answered){
+      f().dawn.bridgeReply=false;g.save();
+      g.say('','The bell rings again. Run for the red banners.');
+    }
   }
   function run(dt){
     const h=S.h;if(!h){startRun();return}
