@@ -18,7 +18,7 @@ See [Sculpt and review workflow](sculpt.md) for face fitting, hair guides, resea
 
 The player supplied a single 853 × 1280 knight reference for Pocket Realms. Its unchanged JPEG is the texture atlas at `textures/eclipse/shibu.jpg`. The same image is packed in the editable Blender file. The source image has no separate redistribution license recorded here. Review rights before public distribution.
 
-The original generated face sheet in `textures/eclipse/faces.webp` provides one frontal face per character. The matching childhood reference in `textures/eclipse/childhood.webp` was generated from the adult face sheet for this game. The shader reads separate pupil, nose and mouth landmarks for each sheet and blends the aligned faces as the character ages. The generated outfit sheet in `textures/eclipse/tailoring.webp` provides separate fabric, leather and plate references for Shino, Vivi, Vita and Victoria. All three are 1536 × 1024 WebP textures. The build uses the pixel landmarks in `knight.py`, `tailoring.py` and `js/r3d/knight.js` to align them. Rear and side details are inferred. The game maps these textures onto moving geometry.
+The original generated face sheet in `textures/eclipse/faces.webp` provides one frontal face per character. The matching childhood reference in `textures/eclipse/childhood.webp` was generated from the adult face sheet for this game. The shader reads separate pupil, nose and mouth landmarks for each sheet and blends the aligned faces as the character ages. The generated outfit sheet in `textures/eclipse/tailoring.webp` provides separate fabric, leather and plate references for Shino, Vivi, Vita and Seren. All three are 1536 × 1024 WebP textures. The build uses the pixel landmarks in `knight.py`, `tailoring.py` and `js/r3d/knight.js` to align them. Rear and side details are inferred. The game maps these textures onto moving geometry.
 
 `orders.py` defines profiles, hair and accessories. `tailoring.py` defines four separate sets of clothing and body proportions. The game keeps the existing animation skeleton, with separate character stature and age adjustments. The face and outfit materials share the character draw call.
 
@@ -72,7 +72,7 @@ At 12, each hero wears the Lost Forest outfit with a travel cloak, strapped boot
 - Shino wears a split scholar coat, spectacles and a bound notebook.
 - Vivi has a high ponytail, an asymmetric fire mantle, flame scales and a belt of vials.
 - Vita wears a diadem, a fan of metal feathers and an asymmetric overskirt.
-- Victoria has two braids, leaf ornaments, a deep green cloak and a quiver.
+- Seren has two braids, leaf ornaments, a deep green cloak and a quiver.
 - Fumiriya wears a hood, veil, leather doublet and belt pouches.
 
 Run `node tools/lineup.cjs` for adult, childhood, rear and close-up comparisons. Refresh the 30 close-ups after art changes with `node tools/lineup.cjs http://127.0.0.1:8175 --portraits` and verify both selection modes with `node tools/selection.cjs`. The MCP build runs `pack.mjs` after Blender. Meshoptimizer compresses the vertex and index data and checks each decoded view against the original bytes with the game's own decoder before replacement. The encoder is only required when building assets.

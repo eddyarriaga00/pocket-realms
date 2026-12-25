@@ -14,7 +14,7 @@ assert all(name in skeleton.data.bones for name in joint_names)
 for action in b.data.actions:action.use_fake_user=True
 skeleton.animation_data_clear()
 skeleton.data.pose_position='REST'
-names=('Shibu','Shino','Vivi','Vita','Victoria','Fumiriya')
+names=('Shibu','Shino','Vivi','Vita','Seren','Fumiriya')
 palette=[('292223','552025'),('283250','174d70'),('9e3622','a42c13'),
          ('cab6d7','502678'),('542619','215041'),('2e1b2b','342438')]
 stories=[('Elias',1,('d2cebf','292944')),('Elena',5,('683926','186268')),('Daniel',6,('463733','863931'))]

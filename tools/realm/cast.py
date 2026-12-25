@@ -301,7 +301,7 @@ for s in (-1,1):
     joint=9 if s==1 else 28
     band(s*.675,.064,1.59,.094,.102,.154,4,joint,1.36,s*pi/2)
     band(s*.748,.064,1.59,.13,.139,.016,12,joint,1,s*pi/2)
-# Victoria: gathered forest hood, leaf mantle, satchel and a quiver.
+# Seren: gathered forest hood, leaf mantle, satchel and a quiver.
 variant=5
 mantle(.672,.279,.203,2,-.107,.213,1,1.113)
 strap(1)

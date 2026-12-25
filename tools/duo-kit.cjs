@@ -33,6 +33,7 @@ const { webkit } = require('playwright');
       waitUntil: 'domcontentloaded',
     });
     await p.tap('#start.ready #tapGo');
+    await p.tap('[data-hero="5"]');
     await p.tap('#enter');
     await p.waitForFunction(
       () => window.__game?.childDbg()?.kind === 'walk' && window.__r3?.camera,
@@ -84,6 +85,7 @@ const { webkit } = require('playwright');
       }),
     );
     await p.tap('#bPhone');
+    assert.equal(await p.locator('.epIn h2').textContent(), 'Seren');
     await capture('kidpause');
     await p.tap('[data-p=armour]');
     await capture('kidarmour');
@@ -171,6 +173,7 @@ const { webkit } = require('playwright');
     await p.waitForFunction(
       () => window.__game?.P?.stats?.wornArmour === 'ironCoat',
     );
+    assert.equal(await p.evaluate(() => __game.P.name), 'Seren');
     assert.deepEqual(await p.evaluate(() => __game.P.stats.armour), {
       barkVest: true,
       ironCoat: true,

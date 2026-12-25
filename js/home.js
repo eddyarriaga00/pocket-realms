@@ -1,3 +1,4 @@
+import {HEROES} from './party.js';
 import { N } from './world.js';
 // Your Place: the four little houses tucked into the downtown blocks are for sale. Buy one and its door is yours: inside,
 // a warm studio with a big window over the city, a bed (sleep through to morning, fully healed and rested), a wardrobe
@@ -16,7 +17,7 @@ export const CHAIRS = [{ x: 3.7, y: 4.7, a: Math.PI / 2, face: 'down', px: 3.7, 
 export const SHOWER = { x: 2.2, y: 0.85 };
 export const HDOOR = 7;
 export const PRICES = [900, 1100, 1300, 1600];
-export const MODELS = ['Classic', 'Shibu', 'Shino', 'Vivi', 'Vita', 'Victoria', 'Fumiriya'], MODEL_COL = ['#3a4152', '#5fe0c8', '#b57aff', '#ff6ad5', '#8fd3ff', '#ff9ab8', '#7ad08a'];
+export const MODELS = ['Classic', ...Object.values(HEROES).map(h=>h.name)], MODEL_COL = ['#3a4152', '#5fe0c8', '#b57aff', '#ff6ad5', '#8fd3ff', '#ff9ab8', '#7ad08a'];
 export const OUTFIT = { coat: ['night', 'snow', 'crimson', 'forest', 'violet'], hair: ['silver', 'ink', 'chestnut', 'ember', 'rose', 'moss', 'azure'], style: ['spiky', 'long', 'pony', 'short'], scarf: [0, 1, 3, 4, 5] };
 export function initHome(api) {
   const { P, T, sfx, toast, float, save, banner, homes, recentre, onOpen, day, news, laptop, openLaptop, rerender, COLS, life } = api;

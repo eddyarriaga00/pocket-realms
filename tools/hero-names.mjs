@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {HEROES,journeyName} from '../js/party.js';
+const old={name:'Victoria',look:{avatar:5}};
+assert.equal(HEROES[5].name,'Seren');
+assert.equal(journeyName(5,old),'Seren');
+for(const name of ['Wren','Wren 🌙','Ren & Kai','Élodie'])assert.equal(journeyName(5,{...old,name}),name);
+assert.equal(journeyName(5,{...old,memorial:{name:'Victoria'}}),'Victoria');
+assert.equal(journeyName(5,{...old,name:'<bad>'}),'Seren');
+assert.equal(journeyName(1,old),'Shibu');
+assert.equal(journeyName(3,{name:'Victoria',look:{avatar:3}}),'Victoria');
+assert.equal(old.name,'Victoria');
+console.log('Seren, old names, slot identity and memorials passed');

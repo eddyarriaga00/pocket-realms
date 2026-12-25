@@ -1,0 +1,69 @@
+const {webkit}=require('playwright');
+const assert=require('node:assert/strict');
+(async()=>{
+ const b=await webkit.launch({executablePath:process.env.WEBKIT});
+ const avatar=Number(process.env.HERO||2),wide=process.env.WIDE==='1';
+ try{
+ const p=await b.newPage({viewport:wide?{width:640,height:435}:{width:435,height:640},isMobile:true,hasTouch:true,serviceWorkers:'block'});
+ const errors=[],prefix='/tmp/cricket-'+avatar+'-'+(wide?'wide':'tall')+'-';
+ p.on('pageerror',e=>errors.push(e.message));
+ p.on('console',e=>{if(/shader error|frame failed/i.test(e.text()))errors.push(e.text())});
+ p.setDefaultTimeout(70000);
+ await p.route('https://**',r=>r.abort());
+ await p.route('**/js/game.js*',async r=>{
+   const response=await r.fetch();
+   await r.fulfill({response,body:(await response.text()).replace('child={beat:0}', 'child={beat:CHILD.findIndex(b=>b.bugs),i:0,v:6,intro:1}')+`
+   window.measureCricket={
+     spot(i){
+       const g=childGoalPx(),a=[0,1.55,-1.4][i];
+       forestPlace(g.x+T*Math.sin(a),g.y+T*Math.cos(a));
+       P.stance=['crouch',null,'crawl'][i];renderUsePrompt();
+     },
+     get time(){return CH.catch?.t},
+     get count(){return P.stats.lostForest.child.i}
+   };`});
+ });
+ await p.goto((process.argv[2]||'http://127.0.0.1:8198')+'/play.html',{waitUntil:'domcontentloaded'});
+ await p.tap('#start.ready #tapGo');
+ await p.tap('[data-hero="'+avatar+'"]');
+ await p.tap('#enter');
+ await p.waitForFunction(()=>window.__r3?.chars.get(__game.P)&&document.querySelector('#bUse').innerText.includes('Listen'));
+ await p.evaluate(()=>{
+   window.samples=[];
+   let prev;
+   const q=__r3.camera.quaternion.clone(),r=q.clone(),forward=__r3.camera.position.clone();
+   function sample(){
+     requestAnimationFrame(sample);
+     const c=__r3.chars.get(__game.P),t=measureCricket.time;
+     if(!c||t==null){prev=null;return}
+     const ch=c.ch;
+     ch.bones['DEF-head'].getWorldQuaternion(q);
+     q.premultiply(ch.root.getWorldQuaternion(r).invert()).normalize();
+     forward.set(0,0,1).applyQuaternion(q);
+     const bone=n=>ch.bones['DEF-'+n].quaternion.toArray().map(x=>+x.toFixed(4));
+     samples.push({t:+t.toFixed(3),yaw:+Math.atan2(forward.x,forward.z).toFixed(3),step:prev?q.angleTo(prev):0,
+       neck:bone('neck'),head:bone('head'),chest:bone('spine003'),root:c.yaw,look:ch.lookYaw});
+     (prev??=q.clone()).copy(q);
+   }
+   sample();
+ });
+ assert.equal(await p.evaluate(()=>__game.P.look.avatar),avatar);
+ for(let i=0;i<Number(process.env.CATCHES||3);i++){
+   await p.evaluate(i=>{samples.length=0;measureCricket.spot(i)},i);
+   await p.locator('#bUse').filter({hasText:'Catch'}).tap();
+   await p.waitForFunction(()=>measureCricket.time>=3.27);
+   await p.screenshot({path:prefix+i+'.png'});
+   await p.waitForFunction(i=>measureCricket.count===i+1&&measureCricket.time==null,i);
+   const rows=await p.evaluate(()=>samples);
+   const turns=rows.filter(s=>s.t>=2.8);
+   const travel=turns.reduce((n,r)=>n+r.step,0);
+   console.log(avatar,wide?'landscape':'portrait',i+1,rows.length,'travel',travel.toFixed(3),'max',Math.max(...turns.map(r=>r.step)).toFixed(3));
+   require('node:fs').writeFileSync(prefix+i+'.json',JSON.stringify(rows));
+   assert.ok(turns.length>3);
+   assert.ok(travel<2.5,'Uncontrolled head rotation while looking at jar');
+   assert.ok(Math.max(...turns.map(s=>s.step))<.42,'Head snapped in close-up');
+   assert.equal(await p.evaluate(()=>__game.P.stance),['crouch',null,'crawl'][i]);
+ }
+ assert.deepEqual(errors,[]);
+ }finally{await b.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

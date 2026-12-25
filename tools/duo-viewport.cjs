@@ -76,15 +76,19 @@ const { webkit } = require('playwright');
     await check('play', '#gl,#ui,#hud,#cine,#cutUI');
     // Simulate the installed Duo's 30 physical pixel strip at 2x scale.
     // Keep the actual screenshot surface full size but shorten both height reports.
-    for (const [width, height] of [
-      [435, 640],
-      [640, 435],
+    for (const [width, height, gap, rotated] of [
+      [435, 640, 15, false],
+      [640, 435, 15, true],
+      [435, 640, 55, false],
+      [669, 951, 84, false],
+      [951, 669, 84, true],
     ]) {
       await p.setViewportSize({ width, height });
       await p.evaluate(
-        ({ width, height }) => {
+        ({ width, height, gap, rotated }) => {
           const originals = [
             [window, 'innerHeight'],
+            [visualViewport, 'height'],
             [navigator, 'standalone'],
             [screen, 'width'],
             [screen, 'height'],
@@ -105,20 +109,24 @@ const { webkit } = require('playwright');
           });
           Object.defineProperty(window, 'innerHeight', {
             configurable: true,
-            value: height - 15,
+            value: height - gap,
           });
-          for (const [key, value] of Object.entries({ width, height }))
+          if (gap > 48) Object.defineProperty(visualViewport, 'height', {
+            configurable: true,
+            value: height - gap,
+          });
+          for (const [key, value] of Object.entries(rotated ? {width:height,height:width} : {width,height}))
             Object.defineProperty(screen, key, { configurable: true, value });
           const css = document.createElement('style');
           css.id = 'edgeTest';
           css.textContent =
             ':root{--app-h:max(var(--window-h),' +
-            (height - 15) +
+            (height - gap) +
             'px)!important}';
           document.head.append(css);
           window.dispatchEvent(new Event('resize'));
         },
-        { width, height },
+        { width, height, gap, rotated },
       );
       await p.waitForTimeout(550);
       const edges = await p.evaluate(() => {
@@ -138,8 +146,11 @@ const { webkit } = require('playwright');
           ...result,
           document.querySelector('#ui').height,
           window.__r3.camera.aspect,
+          parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--window-edge')),
+
         ];
       });
+      assert.equal(edges[6], gap > 48 ? gap : 0);
       assert.deepEqual(edges.slice(0, 5), Array(5).fill(height));
       assert.ok(
         Math.abs(edges[5] - width / height) < 0.001,

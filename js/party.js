@@ -4,8 +4,18 @@ import {heroAge,heroIcon} from './eclipse/growth.js';
 // arts. The column of portraits sits on the right edge; tap one (or press ` to cycle) to swap in with a burst.
 export const HEROES = {
   1: { name: 'Shibu', el: 'cryo', role: 'Quiet blade' }, 2: { name: 'Shino', el: 'hydro', role: 'Field scholar' }, 3: { name: 'Vivi', el: 'pyro', role: 'Bright spark' },
-  4: { name: 'Vita', el: 'electro', role: 'Storm dancer' }, 5: { name: 'Victoria', el: 'anemo', role: 'Steady heart' }, 6: { name: 'Fumiriya', el: 'pyro', role: 'Night walker' },
+  4: { name: 'Vita', el: 'electro', role: 'Storm dancer' }, 5: { name: 'Seren', el: 'anemo', role: 'Steady heart' }, 6: { name: 'Fumiriya', el: 'pyro', role: 'Night walker' },
 };
+// The name changed, but the model, party slot and all earned progress keep ID 5.
+export function journeyName(id,saved){
+  const current=HEROES[id]?.name||HEROES[1].name;
+  if(saved?.memorial)return saved.memorial.name||saved.name||current;
+  if(+saved?.look?.avatar!==+id)return current;
+  const name=saved?.name;
+  if(+id===5&&name==='Victoria')return current;
+  // Older journeys may have a personal name from the original creator.
+  return typeof name==='string'&&/^[^<>\x00-\x1F\x7F]{1,64}$/u.test(name)&&name.trim()?name:current;
+}
 // what each hero says as they swap in, and as they let their burst go
 export const LINES = {
   1: { swap: ['Stay still. This won\u2019t take long.', 'Cold and clean.', 'I\u2019ll handle it.'], burst: ['Bloom, and be still.', 'Winter answers.'] },
@@ -57,9 +67,9 @@ const STORY = {
   4: [['Rhythm', 'Vita taught dance on the rooftop of Neon Row until the storms started following her class around. Now she teaches fewer students and wins more fights, and swears both are just about timing.'],
     ['Static', 'Doors shock her, headphones crackle near her and she has gone through six phones this year. She has made peace with it. Mostly she just likes that thunder always arrives on the beat.'],
     ['Encore', 'She keeps a list of everyone who ever came to a lesson, even once. When the rifts opened she went down the list and checked every single name was safe. It took two days. She did not sleep.']],
-  5: [['The steady one', 'Every group has one person who remembers where the car is parked. In Victoria\u2019s case it is also the person who carries the first aid kit, the spare charger and, somehow, snacks for everyone.'],
+  5: [['The steady one', 'Seren keeps a strip of clean linen wound around her bow. Once, on the ferry road, she tore her good sleeve to bind a stranger’s arm. Her other sleeve is still a hand longer.'],
     ['Tailwind', 'She grew up on the ferry between the islands, where the wind decides your day. She learned to read it before she learned to read, and still checks the sky before she makes any promise.'],
-    ['Home', 'Victoria does not chase glory. She stays because the people she cares about are here and somebody has to keep them breathing. On quiet nights she flies a paper kite off the pier, just to feel the wind say hello.']],
+    ['Home', 'Seren does not chase glory. She stays because the people she cares about are here and somebody has to keep them breathing. On quiet nights she flies a paper kite off the pier, just to feel the wind say hello.']],
   6: [['Night walker', 'Fumiriya keeps the hours of a city that never quite sleeps: up at dusk, home at dawn, with a pocketful of receipts from every all-night ramen bar in Aozora. He knows which alleys are safe and which only look it.'],
     ['Embers', 'The flame he carries is quieter than Vivi\u2019s, a slow burn that lights the dark rather than filling it. He used it once to keep a whole street warm through a blackout. Nobody saw who did it.'],
     ['Old debts', 'He owes favours all over the city and is owed more. He never collects. \u201cWhen the night needs a hand,\u201d he says, \u201cit remembers who held a lantern.\u201d']],

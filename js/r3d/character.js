@@ -1167,6 +1167,14 @@ export function animate(ch, dt, st = {}) {
   // Remove our last additive pose before the mixer runs, even for unkeyed bones.
   const head=ch.bones['DEF-head'];
   if(ch.neutralHead) head.quaternion.copy(ch.neutralHead);
+  // Undo gaze before crouch/lean, in reverse application order. A steady
+  // animation track may not write its quaternion again until its value changes.
+  if(ch.gazeApplied){
+    if(ch.gazeNeck)ch.bones['DEF-neck'].quaternion.copy(ch.gazeNeck);
+    if(ch.gazeChest)ch.bones['DEF-spine003'].quaternion.copy(ch.gazeChest);
+    ch.gazeApplied=false;
+  }
+  if(ch.layerActive)layerRestore(ch);
   const spine=ch.bones['DEF-spine002'];
   if(ch.beforeBrace)spine.quaternion.copy(ch.beforeBrace);
   ch.mixer.update(dt); ch.t += dt;
@@ -1180,7 +1188,10 @@ export function animate(ch, dt, st = {}) {
     spine.rotateX(.17+.025*shift);
     spine.rotateZ(.072+.043*shift);
   }else if(ch.beforeBrace)ch.beforeBrace=null;
-  { const lay=st.crawl||st.pick||st.crouch||ch.crawlW||ch.pickW||ch.crouchStill; if(lay){layerRestore(ch);layerKeep(ch,0);} crawlPose(ch,dt,sp,st);pickPose(ch,dt,sp,st);crouchLife(ch,dt,sp,st); if(lay)layerKeep(ch,1); }
+  ch.layerActive=!!(st.crawl||st.pick||st.crouch||ch.crawlW||ch.pickW||ch.crouchStill);
+  if(ch.layerActive)layerKeep(ch,0);
+  crawlPose(ch,dt,sp,st);pickPose(ch,dt,sp,st);crouchLife(ch,dt,sp,st);
+  if(ch.layerActive)layerKeep(ch,1);
   if(head) {
     (ch.neutralHead ||= new T.Quaternion()).copy(head.quaternion);
     const idle=!st.gentle && !st.air && !st.aim && !st.cast && !st.dance && !st.crouch && !(ch.swingT>0 || ch.hookT>0);
@@ -1233,6 +1244,9 @@ export function animate(ch, dt, st = {}) {
       if(ch.lookW<.004&&!on)ch.lookW=0;
       const y=(ch.lookYaw||0)*ch.lookW,p=(ch.lookPitch||0)*ch.lookW;
       const chest=ch.bones['DEF-spine003'],neck=ch.bones['DEF-neck'];
+      ch.gazeApplied=true;
+      if(chest)(ch.gazeChest??=new T.Quaternion()).copy(chest.quaternion);
+      if(neck)(ch.gazeNeck??=new T.Quaternion()).copy(neck.quaternion);
       if(chest)chest.quaternion.multiply(_q1.setFromAxisAngle(_up,y*.18));
       if(neck)neck.quaternion.multiply(_q1.setFromAxisAngle(_up,y*.3));
       head.quaternion.multiply(_q1.setFromAxisAngle(_up,y*.5)).multiply(_q1.setFromAxisAngle(_d.set(1,0,0),-p*.7));

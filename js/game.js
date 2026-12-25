@@ -1,3 +1,4 @@
+import {viewportBounds} from './game-viewport.js';
 import {holdAtPost,postShot} from './eclipse/seventh-mark.js';
 import {posts,shift,workplace,station,workStep} from './eclipse/workplaces.js';
 import * as charter from './eclipse/charters.js';
@@ -38,6 +39,7 @@ import {forestBounds,wardBounds,storyMini,openSurvey} from './eclipse/atlas.js';
 import {remember,tombstone,recordedSave} from './eclipse/memorial.js';
 import {createHunt,cedarHit,mareEarned,ROAD} from './eclipse/hunt.js';
 import {passage,awakening,memories,sealReady,SNARE} from './eclipse/passage.js';
+import {pauseMenu} from './eclipse/pause-menu.js';
 import {heroAge,heroIcon,ageLabel} from './eclipse/growth.js';
 import {stations as forestStations,available as winterAvailable,winterGoal,winterNotes,advanceWinter} from './eclipse/winter.js';
 import {keepers,nearKeeper,meetKeeper,keeperNotes,guardReady,courier} from './eclipse/keepers.js';
@@ -202,24 +204,26 @@ let S = 2, VW = 200, VH = 400, DPR = 1;
 // and dvh. Only bridge a small discrepancy on a full-width installed surface.
 // Browser chrome, multitasking, zoom and the keyboard must keep their own size.
 const standaloneDisplay=matchMedia('(display-mode: standalone), (display-mode: fullscreen)');
-function measureGameHeight(){
-  const h=innerHeight, w=innerWidth, vv=window.visualViewport;
-  if(!(navigator.standalone||standaloneDisplay.matches)||!w||!h||
-     (vv && (Math.abs(vv.scale-1)>.01 || vv.height<h-48)))return h;
-  const sw=screen.width, sh=screen.height;
-  const full=Math.abs(sw-w)<=1?sh:Math.abs(sh-w)<=1?sw:0;
-  return full>h && full-h<=Math.min(48,h*.1)?full:h;
+function readViewport(){
+  return viewportBounds(innerWidth,innerHeight,screen,window.visualViewport,
+    navigator.standalone||standaloneDisplay.matches,
+    document.activeElement?.matches('input:not([type=range],[type=checkbox],[type=radio],[type=button]),textarea,[contenteditable=true]'));
 }
-let gameHeight=measureGameHeight();
+let gameHeight=0,gameEdge=-1;
+function syncViewport(){
+  const {height,edge}=readViewport(),style=document.documentElement.style;
+  if(height!==gameHeight)style.setProperty('--window-h',height+'px');
+  if(edge!==gameEdge)style.setProperty('--window-edge',edge+'px');
+  gameEdge=edge;
+  return gameHeight=height;
+}
 function resize() {
-  const w = innerWidth, h = gameHeight=measureGameHeight();
+  const w = innerWidth, h = syncViewport();
   S = Math.max(2, Math.round(Math.min(w, h * 0.62) / 195));
   VW = Math.ceil(w / S); VH = Math.ceil(h / S);
   DPR = Math.min(2, devicePixelRatio || 1);
   if (ui.width !== Math.floor(w * DPR)) ui.width = Math.floor(w * DPR);
   if (ui.height !== Math.floor(h * DPR)) ui.height = Math.floor(h * DPR); ui.style.width = w + 'px'; ui.style.height = h + 'px';
-  // iPhone Safari keeps "100%" at the small, toolbar-showing height; size the page and its layers to the real one instead
-  document.documentElement.style.setProperty('--window-h', h + 'px');
 }
 // Keep the CSS viewport current while Safari animates its chrome. Resize
 // both backing stores together only when the viewport settles.
@@ -229,8 +233,7 @@ for (const ev of ['orientationchange', 'pageshow']) addEventListener(ev, () => {
 addEventListener('resize', () => {
   clearTimeout(viewportTimer);
   if (!innerWidth || !innerHeight) return;
-  gameHeight=measureGameHeight();
-  document.documentElement.style.setProperty('--window-h', gameHeight + 'px');
+  syncViewport();
   viewportTimer = setTimeout(() => {
     if (!innerWidth || !innerHeight) return;
     resize();
@@ -239,8 +242,17 @@ addEventListener('resize', () => {
 });
 resize();
 { // Safari's toolbar sliding away, a rotation, or coming back to the tab can change the height without a plain resize: check again
-  let lastH = innerHeight, lastW = innerWidth; const kick = () => { if (innerHeight !== lastH || innerWidth !== lastW || measureGameHeight() !== gameHeight) { lastH = innerHeight; lastW = innerWidth; dispatchEvent(new Event('resize')); } };
-  if (window.visualViewport) visualViewport.addEventListener('resize', kick);
+  let lastH=innerHeight,lastW=innerWidth;
+  const kick=()=>{
+    const {height,edge}=readViewport();
+    if(innerHeight!==lastH||innerWidth!==lastW||height!==gameHeight||edge!==gameEdge){
+      lastH=innerHeight;lastW=innerWidth;
+      dispatchEvent(new Event('resize'));
+    }
+  };
+  window.visualViewport?.addEventListener('resize',kick);
+  standaloneDisplay.addEventListener?.('change',kick);
+  addEventListener('focusout',()=>setTimeout(kick,200));
   addEventListener('orientationchange', () => { for (const ms of [100, 350, 800]) setTimeout(kick, ms); });
   addEventListener('pageshow', kick); document.addEventListener('visibilitychange', () => setTimeout(kick, 200)); setInterval(kick, 1000); }
 
@@ -6147,7 +6159,7 @@ function kidProfile() {
     if(cue)rows.push([bond.name?esc(bond.name):kind==='dog'?'Trail hound':'Boathouse cat',cue[1]+(bond.returns?' We found each other again.':'')]);
   }
   const face = E ? '' : `<div class="stage"><img id="mBig" src="${heroIcon(P.look.avatar, heroAge(f))}" alt=""></div>`;
-  return `<div class="kidPage"><div class="kidTop">${face}<div><small>${ageLabel(f)}</small><h3>${who}</h3><p>${lead}</p></div></div>
+  return `<div class="kidPage"><div class="kidTop">${face}<div><small>${esc(ageLabel(f))}</small><h3>${esc(who)}</h3><p>${lead}</p></div></div>
     ${E?'':titleBook()}<div class="sec">${E ? 'That night' : n < CH3_AT ? 'This evening' : 'What you have learned'}</div><ul class="kidList">${rows.map(r => kidCard(r[0], r[2] ? 'Not yet.' : r[1], r[2])).join('')}</ul></div>`;
 }
 function kidPockets() {
@@ -8866,7 +8878,15 @@ function openPause() {
   const d = document.createElement('div'); d.id = 'ecPause'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', 'Paused');
   const recipes=fieldRecipes(),ready=recipes.filter(canCraft).length, pin=pinnedRecipe();
   const rows = [['resume', 'Resume'], ['journal', 'Journal'], ['map', 'Map'], ['pack', 'Pack'], !childBeat()?.asElias?['pets','Pets']:null, !childActive()?['craft','Craft']:null,recipes.length?['armour','Armour']:null, exploringEclipse()?['arts','Skills']:null, cottageRevisit() ? ['home', 'The cottage'] : null, tires() ? ['beast', 'Bestiary'] : null, tires() ? ['med', 'Meditate'] : null, ['self', 'Character'], ['set', 'Settings']].filter(Boolean);
-  d.innerHTML = `<div class="epIn"><small>${esc($('#clock').textContent || '')}</small><h2>Paused</h2><i class="epRule"></i>${t ? `<p class="epObj"><b>${esc(t)}</b><span>${esc(h)}</span></p>` : ''}${recipes.length?`<div class="epGear"><small>Field kit</small><b>${armourSummary()}</b>${recipes.includes(pin)?`<button data-p="plan">Pinned · ${pin.name} ›<span class="epCount">${planProgress(pin)}</span></button>`:''}</div>`:''}<nav>${rows.map(([k,n])=>`<button data-p="${k}">${n}${k==='craft'&&ready?`<span class="epCount">${ready} ready</span>`:''}</button>`).join('')}</nav></div>`;
+  const f=P.stats.lostForest, elias=childBeat()?.asElias;
+  d.innerHTML = pauseMenu({
+    esc,rows,name:elias?'Elias':P.name,
+    portrait:elias?'icons/eclipse/speaker-elias.webp':heroIcon(P.look.avatar,heroAge(f),true),
+    clock:$('#clock').textContent||'',hardcore:f?.mode==='hardcore',
+    level:elias?0:P.lvl,hp:P.hp,maxHp:P.maxHp,xp:P.xp,next:needXP(P.lvl),
+    title:t,hint:h,armour:recipes.length?armourSummary():'',
+    pin:recipes.includes(pin)?{name:pin.name,progress:planProgress(pin)}:null,ready
+  });
   d.addEventListener('click', e => { const k = e.target.closest('[data-p]')?.dataset.p; if (!k) { if (e.target === d) closePause(); return; }
     sfx('ui'); closePause();
     phoneBack = ['journal','map','pack','craft','armour','plan','arts','self','set'].includes(k);
@@ -9623,7 +9643,7 @@ journey.pendingDraft = !had;
 const interrupted = journey.interrupted;
 P.look = { ...P.look, avatar: journey.avatar };
 P.scarf = P.look.scarf;
-P.name = 'Shibu'; /* fixed by the story; older saves are renamed on load */
+P.name = journey.name || PARTY.HEROES[journey.avatar]?.name || 'Shibu';
 function dive(done, mid) { // the dive: light streams past, then a white-out (mid runs under it), then the world
   if (SET.reduceMotion) { mid?.(); done(); return; }
   const c = $('#dive'), x = c.getContext('2d'), W = c.width = Math.max(120, VW), H = c.height = Math.max(200, VH);
@@ -10957,7 +10977,6 @@ function forestTick(){
 }
 
 function beginJourney() {
-  P.name = PARTY.HEROES[P.look.avatar]?.name || 'Shibu'; /* each hero has their own name; it cannot be changed, and older saves are renamed */
   applyForestArrival(P.stats.lostForest);
   renderInv(); renderQuest();
   const go = () => {
@@ -11264,7 +11283,7 @@ const G3 = {
       if(k.t<.88)return {id:'catchA',at:{x:(k.tx+dx*5)/T,y:(k.ty+dy*5)/T},yaw:sh(-.55,.85),dist:1.75-k.t*.25,pitch:.2,y:.5,low:1};
       if(k.t<2.38)return {id:'catchB',at:{x:k.x/T,y:k.y/T},yaw:sh(.7,-.72),dist:1.5-(k.t-.88)*.12,pitch:.1,y:.3,low:1};
       const o=Math.min(1,Math.max(0,(k.t-3.75)/.5))*(k.rel?1:0);
-      return {id:'catchC',at:{x:(k.tx+dx*3)/T,y:(k.ty+dy*3)/T},yaw:sh(.86,.5)+(k.t-2.38)*.07,dist:1.28+o*.35,pitch:.04+o*.05,y:.86-o*.1}}
+      return {id:'catchC',at:{x:(k.tx+dx*3)/T,y:(k.ty+dy*3)/T},yaw:sh(.86,.5)+(this.gentle?0:(k.t-2.38)*.07),dist:(gameHeight > innerWidth ? .97 : 1.16)+o*.35,pitch:.04+o*.05,y:.93-o*.1}}
     if(b.kind==='seq')return {id:'seq',dist:3.5,pitch:.46,y:.6,k:.6};
     if(b.kind==='walk'||b.kind==='game')return {id:'walk',dist:3.9,pitch:.2,y:.85,k:.6};
     return null;

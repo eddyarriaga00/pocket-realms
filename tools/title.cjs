@@ -2,7 +2,7 @@
 const engine = require('playwright')[process.env.BROWSER || 'chromium'];
 const assert = require('node:assert/strict');
 (async () => {
-  const browser = await engine.launch();
+  const browser = await engine.launch(process.env.WEBKIT ? {executablePath:process.env.WEBKIT} : {});
   try {
     for (const [width,height] of [[390,844],[320,568]]) {
       const p = await browser.newPage({viewport:{width,height},hasTouch:true,isMobile:true});
@@ -32,7 +32,7 @@ const assert = require('node:assert/strict');
         await p.tap('[data-hero="'+i+'"]');
         assert.equal(await p.getAttribute('#optAvatar [aria-pressed=true]','data-hero'),String(i));
       }
-      await p.fill('#name','Another hero');
+      assert.equal(await p.inputValue('#name'),'Fumiriya');
       await p.tap('#pickBack');
       await p.tap('#bSaves');
       await p.locator('.saveEntry').first().locator('button').first().tap();
@@ -51,8 +51,10 @@ const assert = require('node:assert/strict');
       // should survive, without creating a checkpoint or auto-retrying.
       await p.tap('#bSaves');
       await p.locator('.saveEntry').nth(1).locator('button').first().tap();
+      await p.tap('[data-hero="5"]');
+      assert.equal(await p.inputValue('#name'),'Seren');
       await p.tap('[data-hero="6"]');
-      await p.fill('#name','New arrival');
+      assert.equal(await p.inputValue('#name'),'Fumiriya');
       await p.evaluate(() => {
         window.requestAnimationFrame = () => 0;
         document.querySelector('#enter').click();
@@ -61,11 +63,11 @@ const assert = require('node:assert/strict');
       await p.waitForSelector('#start.ready');
       assert.equal(await p.textContent('#tapTxt'),'Review your hero');
       assert.equal(await p.getAttribute('#start','data-chapter'),'forest');
-      assert.ok(await p.locator('#landing').evaluate(el=>getComputedStyle(el).backgroundImage.includes('home.webp') &&
+      assert.ok(await p.locator('#landing').evaluate(el=>getComputedStyle(el.closest('#start')).backgroundImage.includes('home.webp') &&
         el.scrollHeight<=el.clientHeight+1));
       await shot('forest');
       await p.tap('#tapGo');
-      assert.equal(await p.inputValue('#name'),'New arrival');
+      assert.equal(await p.inputValue('#name'),'Fumiriya');
       assert.equal(await p.getAttribute('#optAvatar [aria-pressed=true]','data-hero'),'6');
       assert.equal(await p.evaluate(k=>localStorage.getItem(k+'.s2'),key),null);
       assert.equal(loads,2);

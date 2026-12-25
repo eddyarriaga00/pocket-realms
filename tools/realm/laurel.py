@@ -1,4 +1,4 @@
-"""Victoria and Elena share a woven hairline and two gathered side plaits."""
+"""Seren and Elena share a woven hairline and two gathered side plaits."""
 # Trace one continuous crossing from ear to ear. The double frequency on
 # the normal puts alternating loops in front without a seam on the brow.
 def crest(t,across=0,depth=0):

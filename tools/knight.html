@@ -51,7 +51,7 @@ await loadCharacters('../models/');
 const menu=document.querySelector('nav');
 const select=document.querySelector('#age');
 const hero=document.querySelector('#hero');
-const names=['Shibu','Shino','Vivi','Vita','Victoria','Fumiriya'];
+const names=['Shibu','Shino','Vivi','Vita','Seren','Fumiriya'];
 names.forEach((name,i)=>hero.add(new Option(name,i+1,false,+params.get('hero')===i+1)));
 const age=ages.includes(+params.get('age'))?+params.get('age'):18;
 for(const a of ages)select.add(new Option('Age '+a,a,false,a===age));

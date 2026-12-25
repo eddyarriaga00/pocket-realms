@@ -3,7 +3,7 @@
 :root {
   --ink: #0b1020; --glass: rgba(9, 16, 34, .74); --edge: rgba(143, 211, 255, .55); --edge2: rgba(143, 211, 255, .25); --text: #eaf4ff; --mute: #9fb0c8;
   --red: #ff5a5a; --food: #46d8be; --warm: #ff8a3a; --storm: #8fd3ff; --green: #7be08f; --hp: #5fe08a; --gold: #48f5d6;
-  --st: env(safe-area-inset-top); --sb: env(safe-area-inset-bottom); --sl: env(safe-area-inset-left); --sr: env(safe-area-inset-right);
+  --st: env(safe-area-inset-top); --sb: max(env(safe-area-inset-bottom, 0px), var(--window-edge, 0px)); --sl: env(safe-area-inset-left); --sr: env(safe-area-inset-right);
   --px: 'Pixelify Sans', ui-monospace, monospace;
   --cut: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
 }
