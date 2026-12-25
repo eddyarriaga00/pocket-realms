@@ -24,6 +24,21 @@ for(const step of [3,4,5]){
   if(step===5)assert.equal(f.cuts,2);
   assert.doesNotMatch(memories(f),/burns in the lamp|held us together/);
 }
+for(const step of [6,9,13,15,17,19,21]){
+  const f=state(step,{});
+  restoreAwakening(f,42);
+  assert.equal(f.awakened,true);
+  assert.equal(f.awakeLevel,undefined);
+  f.awakeLevel=8;
+  restoreAwakening(f,45);
+  assert.equal(f.awakeLevel,8);
+}
+for(const [saved,expected] of [['1',1],['11',2],['bad',0],[-2,0],[1.5,1]]){
+  const f={...state(15,{}),cuts:saved};
+  restoreAwakening(f,9);
+  assert.equal(f.cuts,expected);
+  assert.equal(passage(f)?.id,expected===2?'span':undefined);
+}
 const pinned={...state(3,{farewell:'wick'}),line:1};
 restoreAwakening(pinned,9);
 assert.equal(pinned.line,1);

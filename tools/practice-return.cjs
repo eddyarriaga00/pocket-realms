@@ -1,0 +1,94 @@
+// Exercise both practice posts on isolated saves. Use real touchscreen attacks.
+const {webkit}=require('playwright');
+const assert=require('node:assert/strict');
+(async()=>{
+ const browser=await webkit.launch({executablePath:process.env.WEBKIT});
+ try{
+  for(const [id,story,weapon,x,z] of [
+    ['school',{age:16,step:15,seasons:true,cuts:'1',seen:{homework:'seven'}},'bow',419,196.5],
+    ['term',{age:18,step:21,done:true,college:true,awakeLevel:4},'bow',416.5,201.5],
+    ['winter',{age:12,step:5,cuts:3,winter:{index:8,step:1,beat:0,active:true}},'charm',441.9,206],
+  ]){
+    if(process.argv.length>2&&!process.argv.includes(id))continue;
+    const p=await browser.newPage({viewport:id==='winter'?{width:640,height:435}:{width:435,height:640},isMobile:true,hasTouch:true,serviceWorkers:'block'});
+    const errors=[];
+    p.setDefaultTimeout(20000);
+    p.on('pageerror',e=>errors.push(e.message));
+    p.on('console',m=>{if(/frame failed|shader error|save could not/i.test(m.text()))errors.push(m.text())});
+    await p.route('https://**',r=>r.abort());
+    await p.addInitScript(({story,weapon,x,z})=>{
+      const key='pocketrealms.save.v2';
+      if(localStorage.getItem(key))return;
+      const lostForest={campaign:true,edition:1,mode:'standard',seen:{},dawn:{intro:1,road:1},...story};
+      const wep=story.done?{cur:weapon}:{cur:weapon,own:[weapon]};
+      localStorage.setItem(key,JSON.stringify({v:3,wv:3,name:'Aster',x:x*16,y:z*16+20,hp:100,maxHp:100,food:92,warm:100,
+        inv:{wood:7,tonic:2,berry:3},lvl:9,xp:26,blade:1,floor:1,t:.31,day:2,stats:{lostForest,wep}}));
+    },{story,weapon,x,z});
+    const start=async()=>{
+      await p.tap('#start.ready #tapGo');
+      await p.waitForSelector('body.playing');await p.waitForFunction(()=>document.querySelector('#boot.out'));
+      await p.waitForTimeout(650);
+    };
+    const read=()=>p.evaluate(()=>{
+      const {P}=__game,f=P.stats.lostForest;
+      return {cuts:f.cuts,awake:f.awakened,first:f.awakeLevel,weapon:P.stats.wep.cur,wood:P.inv.wood,xp:P.xp,
+        winter:f.winter,goal:document.querySelector('#quest').innerText};
+    });
+    const snap=async name=>{
+      console.log(id,name,await read());
+      if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/'+id+'-'+name+'.jpg'});
+    };
+    await p.goto((process.env.BASE||'http://127.0.0.1:8203')+'/play.html');
+    await start();await snap('start');
+    if(id!=='term'){
+      assert.deepEqual(await p.evaluate(()=>{
+        const buttons=['bCrouch','bAtk','bEat','bTonic'];
+        const bar=document.querySelector('#hotbar').getBoundingClientRect();
+        const blocked=buttons.filter(id=>{
+          const btn=document.getElementById(id),r=btn.getBoundingClientRect();
+          if(!btn.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)))return true;
+          if(btn.parentElement.id==='hotbar')return btn.querySelector('em').getBoundingClientRect().bottom>innerHeight;
+          return r.left<bar.right&&r.right>bar.left&&r.top<bar.bottom&&r.bottom>bar.top;
+        });
+        return blocked;
+      }),[]);
+      await p.tap('#bAtk');
+    }
+    if(id==='winter'){
+      await p.waitForTimeout(300);await p.tap('#bAtk');
+      await p.waitForTimeout(320);await p.tap('#bAtk');
+    }
+    await p.waitForTimeout(750);await snap('hit');
+    await p.reload();await start();await snap('return');
+    const result=await read();
+    assert.equal(result.awake,true);
+    assert.equal(result.xp,26);
+    assert.equal(result.wood,7);
+    if(id==='school'){
+      assert.equal(result.cuts,2);
+      assert.equal(result.first,undefined);
+      assert.match(result.goal,/missing post/);
+    }
+    if(id==='winter'){
+      assert.equal(result.winter.step,2);
+      assert.match(result.goal,/red banners/);
+    }
+    if(id!=='term')assert.equal(result.weapon,'blade');
+    await p.tap('#bPhone');
+    if(id==='term'){
+      await p.locator('#phone [data-app=me]:visible').first().tap();
+      await p.tap('.veilBook summary');
+    }else await p.tap('[data-p=eclipse]');
+    await snap('system');
+    const record=p.locator('.veilRecord:visible');
+    assert.equal(await record.locator('dd').first().textContent(),'+3');
+    const label=await record.locator('.veilMemory b').textContent();
+    if(id==='school')assert.equal(label,'The first cut');
+    if(id==='term')assert.equal(label,'The first cut · Level 4');
+    if(id!=='term')await p.tap('.veilSheet [data-p=resume]');
+    console.log(id,'passed');
+    await p.close();
+    assert.deepEqual(errors,[]);
+  }
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

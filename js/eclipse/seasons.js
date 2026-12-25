@@ -38,16 +38,16 @@ const marks=beat('marks',418.2,196.5,'Submit','The last paper',
     ['study','Your exercise book','On the first page, the ink shakes so badly you can barely read your name. On the last, every line ends where you meant it to.']
   ],null,'Close the term');
 const fever=beat('fever',414.5,196.5,'Check','Winter · The quiet room',
-  'Leo has missed two meals. Choose Check at the washhouse door to see him.',[
-    ['tea','Lily','“He keeps telling the same joke. Usually he waits for me to laugh.” She lowers her voice. “He’s still burning up.”'],
+  'Check on Leo at the washhouse door.',[
+    ['tea','Lily','“He’s missed two meals. He keeps telling the same joke. Usually he waits for me to laugh.” She lowers her voice. “He’s still burning up.”'],
     ['siblings','Leo','“I’m getting out of tomorrow’s sums, though.” His voice catches halfway through. “Don’t tell Amelia. She’ll bring them here.”']
   ],[['watch','Stay until he sleeps'],['cover','Take Lily’s chores']]);
 const remedy=beat('remedy',418.5,202.5,'Fetch','A measured dose',
-  'Ask Elena at the infirmary for Leo’s medicine. Remember her directions.',[
+  'Fetch Leo’s medicine from Elena at the infirmary.',[
     ['ticket','Elena','“One spoon at the first bell. Two more bells before the next spoon. Tell me when you’ll give it.”']
   ],[['third','At the third bell'],['second','At the second bell']]);
 const vigil=beat('vigil',414.5,196.5,'Sit','The third bell',
-  'Choose Sit at the washhouse door to stay with Leo until the bell sounds.',[
+  'Sit with Leo at the washhouse until the bell.',[
     ['tea','Lily','“Third bell. I’ll mark the hour.” She draws a line on the doorframe. You steady the spoon and Leo swallows.'],
     ['siblings','Three mornings later','A crust flies across the kitchen and hits you on the ear. “Missed,” Leo says. Lily has to sit down, she’s laughing so hard.']
   ],null,'Return to the winter rota');

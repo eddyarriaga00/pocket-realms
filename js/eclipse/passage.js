@@ -99,7 +99,13 @@ export function restoreAwakening(f,level){
     f.awakened=true;
     if(!(f.awakeLevel>=1))f.awakeLevel=level;
   }
-  if(f.step===5)f.cuts=Math.max(0,Math.min(3,Math.floor(Number(f.cuts)||0)));
+  // Later chapters require the first cut. Older saves can prove the
+  // ability, but not which level the player was when it happened.
+  if(Number.isInteger(f.step)&&f.step>=6&&f.step<=21)f.awakened=true;
+  if(f.step===5||f.step===15){
+    const limit=f.step===5?3:2;
+    f.cuts=Math.max(0,Math.min(limit,Math.floor(Number(f.cuts)||0)));
+  }
 }
 export function schoolMark(f){return schoolGrade(f)}
 export function memories(f){

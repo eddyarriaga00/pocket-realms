@@ -55,8 +55,8 @@ const quests=[
     'The coat is gone by morning. Two warm rolls sit in its place.'],
   ['The black edge','Your reflection draws its blade a heartbeat after you do.',[
     cut('spring','Cut the shadow on the spring with your sword.'),
-    cut('post','Strike the practice post with the third stroke of a combo.',true),
-    cut('sword','Finish a combo beneath the red banners.',true)],
+    cut('post','At the post, tap Attack three times in rhythm.',true),
+    cut('sword','At the red banners, tap Attack three times in rhythm.',true)],
     'For once your shadow sheathes its sword first.'],
   ['Keep a light','The road is almost snowed in. You have enough oil for one last light.',[
     work('resin','Tap','Draw fresh resin from the stump.'),

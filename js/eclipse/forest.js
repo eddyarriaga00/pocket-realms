@@ -183,15 +183,15 @@ export function objective(f){
   if(f.edition===1&&f.step===0&&f.seen?.snare)return {...trail[0],title:'Light the wayside lamp',
     hint:f.seen.snare==='free'?'The hare bolted west, for home. Follow it down the hunting path to the dark lamp.':'Follow the frozen tracks west along the hunting path to the lamp. Tap Light.'};
   if(f.step===19&&f.sealed)return {...trail[19],title:'The ward holds',hint:'Choose Seal at the red school post to finish the practical with Sen.'};
-  if(sealReady(f))return {...yard,title:'Cut the last thread',hint:'Return to the red school post. Tap the sword or press J to seal the ward.'};
-  if(awakening(f))return {...trail[3],title:'Cut the shadow · Attack',hint:'Tap the sword or press J to break free. There is no time limit.'};
+  if(sealReady(f))return {...yard,title:'Cut the last thread',hint:'Return to the red school post. Tap Attack or press J to seal the ward.'};
+  if(awakening(f))return {...trail[3],title:'Cut the shadow · Attack',hint:'Tap Attack or press J to break free. There is no time limit.'};
   if(f.edition===1&&f.step===3&&f.awakened)return {...trail[3],hint:'Eclipse awakened. Dodge its charge, then strike back.'};
   if(available(f))return winterGoal(f)||{...trail[5],hint:f.winter?.index===10?'First winter complete. Rest at the cottage to turn 15.':'Tap this objective for winter quests or rest at home to turn 15.'};
   if(!practice(f))return trail[f.step];
   const first=f.step===5;
   return {...(first?point(441.9,206):point(419,196.5)),
     title:'Practice Eclipse · '+(f.cuts||0)+' / '+(first?3:2),
-    hint:'Stand beside the red post. Tap the sword once for each cut.'};
+    hint:'By the red post, tap Attack once per cut.'};
 }
 // Fraction of a game day. Act breaks set the light, so taking longer to
 // explore the road never skips the night of the breach.

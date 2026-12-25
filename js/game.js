@@ -1336,7 +1336,7 @@ function checkQuest() {
   }
 }
 function checkFeats() {
-  for (const [id, name, , test] of featsNow()) if (!P.feats[id] && test()) { P.feats[id] = true; sfx('quest'); toast(`★ Feat: ${name}`); chat('', `${P.name} earned the feat “${name}”.`, 'sys'); }
+  for (const [id, name, , test] of featsNow()) if (!P.feats[id] && test()) { P.feats[id] = true; sfx('quest'); toast(`★ Feat: ${name}`); if(!P.stats.lostForest?.campaign)chat('', `${P.name} earned the feat “${name}”.`, 'sys'); }
 }
 
 /* ---------- combat ---------- */
@@ -8938,8 +8938,8 @@ function renderPhone() {
   const w = clock.blizzard ? ['❄', 'Blizzard'] : clock.snow ? ['❄','Snow'] : clock.storm && clock.rain ? ['⚡', 'Thunderstorm'] : clock.rain ? ['☂', clock.front?.kind || 'Rain'] : clock.fog ? ['≋', 'Fog'] : clock.front?.kind === 'Breezy' ? ['↝','Breezy'] : clock.night ? ['☾', 'Clear night'] : ['☀', 'Sunny'];
   $('#phWid').innerHTML = `<b class="wt">${t}</b><span class="wd">${clock.season||seasonOf(clock.day)} · Day ${clock.day} · ${esc(FLOORS[FLOOR].name)}</span>${forecastHTML(clock.day,FLOOR,clock.t,clock.front)}<div class="wr"><span>${w[0]} ${w[1]}</span><span>${cash(P.inv.coin || 0)}${MONEY.bank ? ` · 🏦 ${cash(MONEY.bank)}` : ''}</span><span>Lv ${P.lvl}</span><button class="lobbyJump" data-go="${DASH.auto()?'ride':'lobby'}">${DASH.auto()?'Controls':'Public Chat'} ›</button></div><button type="button" class="wq" data-go="quest"><small>Current objective</small><b>${esc(currentObjectiveTitle())}</b><i>›</i></button>`;
   const hp = clamp(P.hp / P.maxHp, 0, 1); $('#phone .bat u').style.width = (hp * 100).toFixed(0) + '%'; $('#phone .bat').classList.toggle('low', hp < 0.25);
-  const snd = $('#phone [data-app="snd"]'); snd.querySelector('i').innerHTML = svgI(isMuted() ? 'mute' : 'snd') + '<em class="badge"></em>'; snd.querySelector('span').textContent = isMuted() ? 'Muted' : 'Sound'; snd.setAttribute('aria-pressed', !isMuted());
-  $('#phone [data-app="build"]').classList.toggle('on', buildOn);
+  // The satchel no longer has separate Sound or Build tiles.
+  // Sound is controlled by Settings, including while the satchel is closed.
   const nc = RECIPES.filter(canCraft).length, cb = $('#phone [data-app="craft"] .badge'); cb.textContent = nc || ''; cb.classList.toggle('on', nc > 0); cb.classList.toggle('n', nc > 0);
   for (const [k, on] of Object.entries(phoneBadge.s || {})) { const b = document.querySelector(`#phone [data-app="${k}"] .badge`); if (b) b.classList.toggle('on', on); }
   // what needs you, then what you opened last: one tap each
@@ -9836,8 +9836,7 @@ function load() {
     restoreTerm(P.stats);
     // Earlier childhood saves can carry the bridge choice only on the child.
     const forest=P.stats.lostForest, bridge=forest?.child?.said?.firstBridge;
-    if(forest?.campaign&&!forest.done&&forest.edition===1){
-      const m=forest.seen??={};
+    if(forest?.campaign&&forest.edition===1){
       // Older bow-only equipment lists can predate the buried sword.
       // beforeSword still keeps it sheathed until the draw at the banners.
       const kit=P.stats.wep;
@@ -9846,7 +9845,10 @@ function load() {
         if(!kit.own.includes('fist'))kit.own.unshift('fist');
         if(!kit.own.includes('blade'))kit.own.push('blade');
       }
-      restoreAwakening(forest,P.lvl);
+      if(!forest.done||forest.college)restoreAwakening(forest,P.lvl);
+    }
+    if(forest?.campaign&&!forest.done&&forest.edition===1){
+      const m=forest.seen??={};
       restoreWinter(forest);
       restoreSettlement(forest);
       restoreExam(forest);

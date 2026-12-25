@@ -64,7 +64,7 @@ body:is(.forestPath,.eclipseRoam) #hotbar .hbs.cur{border:1px solid var(--bone);
 body:is(.forestPath,.eclipseRoam) #hotbar .hbs.cur::before{background:var(--bone);width:7px;height:7px;box-shadow:none}
 body:is(.forestPath,.eclipseRoam) #hotbar .hbi{border-radius:0;transform:rotate(45deg) scale(.82);background:linear-gradient(135deg,rgba(26,23,32,.88),rgba(8,7,12,.9));border:1px solid rgba(233,227,216,.3)}
 body:is(.forestPath,.eclipseRoam) #hotbar .hbi>img{transform:rotate(-45deg)}
-body:is(.forestPath,.eclipseRoam) #hotbar .hbi em{transform:rotate(-45deg);right:-9px;bottom:-9px;border-radius:0;background:var(--ink);color:var(--bone);font:700 9px/16px var(--caps);box-shadow:0 0 0 1px var(--line)}
+body:is(.forestPath,.eclipseRoam) #hotbar .hbi em{transform:rotate(-45deg);right:-3px;bottom:-3px;border-radius:0;background:var(--ink);color:var(--bone);font:700 9px/16px var(--caps);box-shadow:0 0 0 1px var(--line)}
 body:is(.forestPath,.eclipseRoam) #hotbar #bTonic{border-color:rgba(216,64,74,.6)}
 body:is(.forestPath,.eclipseRoam) #hotbar .hbsep{background:var(--line)}
 body:is(.forestPath,.eclipseRoam) #hbName b{font:500 12px/1 var(--caps);letter-spacing:.14em;text-transform:uppercase;color:var(--bone)}
@@ -1568,3 +1568,25 @@ main.previewSystem{
 .previewSystem .umbra{margin:0 auto 12px}
 .previewSystem #actions button{width:100%;border:1px solid #b8896180;background:#42283666;margin-bottom:10px}
 .previewSystem footer,.previewSystem #time{color:#deb0bd}
+
+/* A drawn weapon adds a full row of shortcuts. Keep the combat cluster
+   clear of that row without taking camera space from the early chapters. */
+@media (pointer:coarse) and (max-width:559px) and (orientation:portrait){
+  body.r3d.forestPath:not(.beforeSword,.huntRoad):not(.driving):not(.gullRock) #btns:not(.notchChoice){
+    bottom:calc(var(--sb) + 64px);
+    & #useMore{max-height:calc(100dvh - var(--prompt-row) - 255px - var(--st) - var(--sb))}
+  }
+}
+@media (pointer:coarse) and (min-width:560px), (pointer:coarse) and (orientation:landscape){
+  body.r3d.forestPath #hotbar{
+    --reserve:214px;
+    left:calc(var(--sl) + 12px);right:calc(var(--sr) + var(--reserve));
+    width:max-content;max-width:calc(100% - var(--sl) - var(--sr) - var(--reserve) - 12px);
+    margin-inline:auto;transform:none;bottom:calc(var(--sb) + 8px)
+  }
+  body.r3d.forestPath.lefty #hotbar{left:calc(var(--sl) + var(--reserve));right:calc(var(--sr) + 12px)}
+  body.r3d.forestPath #hotbar :is(#bEat,#bTonic).empty{display:none}
+}
+@media (pointer:coarse) and (orientation:landscape) and (max-height:500px){
+  body.r3d.forestPath #hotbar{--reserve:312px}
+}
