@@ -198,9 +198,9 @@ export const CHILD=[
     pre:[['door','The lower bolt','The bolt is drawn back, but the latch sticks. You lift the door with your knee and it gives. From the hearth comes the scrape of a stool.'],
       ['kitchen','Elias','“Hands full.” He holds up both thumbs, sticky with dough. You take the kettle off the coals and set out the two cups.']],
     lines:[['kitchen','At the table','He takes a drink without looking up. You turned the chipped rim away from him before you poured.']],
-    key:'lastSupper',choices:[['rag','Leave the folded cloth by his cup'],['stool','Pull your stool beside his']],
+    key:'lastSupper',choices:[['rag','Leave the folded cloth by his cup'],['stool','Show him how your stool rocks']],
     reply:{rag:['kitchen','Elias','He wipes his hands and leaves two floury thumbprints on the cloth. “Look at those. An owl.” He adds a beak with his little finger.'],
-      stool:['kitchen','Elias','One leg rocks. He slips a folded scrap of paper under it with his toe. You finish your tea shoulder to shoulder.']}}
+      stool:['kitchen','Elias','“I know that sound.” He folds a scrap of paper and passes it across the table. “Under the short leg. Now try.” You rock from heel to toe. For once the stool keeps quiet.']}}
 
 ];
 // Resolve the supper choice on the same step seven years after the flight.

@@ -10331,8 +10331,10 @@ function childEnter(resuming = false, atLandmark = false){
     CH.el=resumeRide&&!dismounted?{x:P.x/T,y:P.y/T+(horseGround(P.x/T,P.y/T+1.35)?1.35:0)}:{x:KUMO_RAIL[0],y:KUMO_RAIL[1]};
   }
   paused=false;resetTiming();save();
-  const part=resuming&&b.key&&c.dialogue?.beat===c.beat&&c.dialogue.part;
-  if(part==='question'||(part==='answerReply'&&Object.hasOwn(b.reply||{},c.said?.[b.key]))){
+  const part=resuming&&c.dialogue?.beat===c.beat&&c.dialogue.part;
+  if(b.tracking&&['firstTracks','firstTracksReply','hare','hareReply'].includes(part)){
+    childTrack(b,c,part.startsWith('hare')?3:0,part);
+  }else if(b.key&&(part==='question'||(part==='answerReply'&&Object.hasOwn(b.reply||{},c.said?.[b.key])))){
     if(b.inside){
       CH.in=true;childIndoors(true);
       if(b.mid==='tea')CH.meal={i:1,lv:[.8,.8],held:false,served:true,older:b.age===12,
@@ -10440,6 +10442,53 @@ function eveningScene(c){
   },7,'child','evening');
 }
 
+// A shortcut can reach the hare before the first print. Remember which
+// exchange was open separately from the player's route through the clues.
+function childTrack(b,c,index,part){
+  // The camera and the saved objective must agree even on a shortcut.
+  c.i=index;
+  if(part&&CH.el){
+    CH.el={x:P.x/T-1.3,y:P.y/T-.9};
+    CH.elVia=null;CH.elV=0;
+  }
+  const mark=b.pts[index];
+  P.angle=Math.atan2(mark[1]*T-P.y,mark[0]*T-P.x);
+  P.face=faceAngle(P.angle);
+  P.moving=false;P.vx=P.vy=0;
+  sfx('rustle');
+  const finish=()=>{
+    CH.atStones=false;
+    if(index===b.pts.length-1){childNext();return}
+    c.i=index+1;
+    CH.atGoal=false;
+    save();renderQuest();renderUsePrompt();
+  };
+  CH.atStones=true;
+  if(index!==0&&index!==3){
+    (c.said??={})[index===1?'bedGrass':'snagThread']=true;
+    chat('Elias',mark[2]);
+    finish();return;
+  }
+  CH.sayI=b.say.length;
+  const first=index===0,key=first?'firstTracks':'hare';
+  const choices=first?[['away','She went east.'],['door','She came to the door.']]:
+    [['wait','Sit still and let her leave.'],['wide','Take the long way around.']];
+  const respond=answer=>{
+    (c.said??={})[key]=answer;
+    if(!first){
+      CH.hareReply={answer,start:performance.now()};
+      sfx(answer==='wait'?'cricketFar':'rustle');
+    }
+    const reply=first?
+      (answer==='away'?'“Show me.” You put two fingers in the small prints and vault your thumb past them. Elias grins. “Good. You lead.”':'Elias puts two fingers in the little dents and swings his thumb past them. “The back feet land in front. Try it.” You hop. He laughs. “East, then.”'):
+      (answer==='wait'?'She puts her paw down. Four clean prints, then four more. “Your mother could sit that still,” he says. “I always sneezed.”':'You take him by the sleeve and lead him wide of the hollow. He puts each boot in your tracks. “You left her a way out. Remember that.”');
+    childScene([['hare','Elias',reply]],null,finish,b.age,'child',key+'Reply');
+  };
+  if(part===key+'Reply'&&choices.some(([id])=>id===c.said?.[key]))return respond(c.said[key]);
+  const question=first?['hare','Elias','“Two little dents. Two long ones. The cottage is behind us. Did she come to our door or leave it?”']:
+    ['hare','You','A grey ear folds flat. She holds one paw clear of the frost. Elias waits behind me.'];
+  childScene([question],choices,respond,b.age,'child',key);
+}
 function childUse(){
   if(CH.fade||CH.rideEnding||CH.mark||CH.flint||CH.catch||document.getElementById("forestScene"))return;
   const f=P.stats.lostForest,c=f.child,b=childBeat();if(!b)return;
@@ -10521,40 +10570,7 @@ function childUse(){
     if(b.tracking){
       const index=trackIndex(b,c,P.x/T,P.y/T);
       if(index<0)return;
-      const mark=b.pts[index];
-      P.angle=Math.atan2(mark[1]*T-P.y,mark[0]*T-P.x);
-      P.face=faceAngle(P.angle);
-      P.moving=false;P.vx=P.vy=0;
-      sfx('rustle');
-      const finish=()=>{
-        CH.atStones=false;
-        if(index===b.pts.length-1){childNext();return}
-        c.i=index+1;
-        CH.atGoal=false;
-        save();renderQuest();renderUsePrompt();
-      };
-      CH.atStones=true;
-      if(index===0){
-        CH.sayI=b.say.length;
-        childScene([['hare','Elias','“Two little dents. Two long ones. The cottage is behind us. Did she come to our door or leave it?”']],
-          [['away','She went east.'],['door','She came to the door.']],answer=>{
-            (c.said??={}).firstTracks=answer;
-            const reply=answer==='away'?'“Show me.” You put two fingers in the small prints and vault your thumb past them. Elias grins. “Good. You lead.”':'Elias puts two fingers in the little dents and swings his thumb past them. “The back feet land in front. Try it.” You hop. He laughs. “East, then.”';
-            childScene([['hare','Elias',reply]],null,finish,b.age);
-          },b.age);
-      }else if(index===3){
-        childScene([['hare','You','A grey ear folds flat. She holds one paw clear of the frost. Elias waits behind me.']],
-          [['wait','Sit still and let her leave.'],['wide','Take the long way around.']],answer=>{
-            (c.said??={}).hare=answer;
-            CH.hareReply={answer,start:performance.now()};
-            sfx(answer==='wait'?'cricketFar':'rustle');
-            childScene([['hare','Elias',answer==='wait'?'She puts her paw down. Four clean prints, then four more. “Your mother could sit that still,” he says. “I always sneezed.”':'You take him by the sleeve and lead him wide of the hollow. He puts each boot in your tracks. “You left her a way out. Remember that.”']],null,finish,b.age);
-          },b.age);
-      }else{
-        (c.said??={})[index===1?'bedGrass':'snagThread']=true;
-        chat('Elias',mark[2]);
-        finish();
-      }
+      childTrack(b,c,index);
       return;
     }
     if(b.shore && c.i===b.shore.at){
