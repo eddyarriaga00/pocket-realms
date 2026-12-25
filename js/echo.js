@@ -117,7 +117,7 @@ export function thought(id, seed, time, nightTime, wanted, stats, raining, wound
   return lines[(beat + seed) % lines.length];
 }
 
-export function drawThoughts({ P, T, ux, DPR, npcs, walkers, seen3, inView, toS, hudZone, time, clock, wanted }) {
+export function drawThoughts({ P, T, ux, DPR, occupiedTags, npcs, walkers, seen3, inView, toS, hudZone, time, clock, wanted }) {
   const { width, height } = ux.canvas;
   let best = 8 * T, pick;
   function consider(x, y, id, seed) {
@@ -137,7 +137,17 @@ export function drawThoughts({ P, T, ux, DPR, npcs, walkers, seen3, inView, toS,
   ux.save();
   ux.scale(DPR, DPR);
   ux.font = 'bold 11px system-ui,sans-serif';
-  const w = ux.measureText(txt).width + 20, x = Math.max(w/2 + 4, Math.min(width/DPR - w/2 - 4, sx/DPR)), y = cy/DPR;
+  const w = ux.measureText(txt).width + 20, x = Math.max(w/2 + 4, Math.min(width/DPR - w/2 - 4, sx/DPR));
+  let y = cy/DPR;
+  // Leave room for the speaker's name and title under the thought bubble.
+  for(let i=0;i<(occupiedTags?.length||0);i+=4){
+    if((x-w/2)*DPR<occupiedTags[i+1]&&(x+w/2)*DPR>occupiedTags[i]&&
+      (y-12)*DPR<occupiedTags[i+3]&&(y+26)*DPR>occupiedTags[i+2]){
+      y=occupiedTags[i+2]/DPR-28;
+      if(y<46||hudZone(sx,y*DPR)){ux.restore();return}
+      i=-4; // recheck the raised bubble against earlier labels
+    }
+  }
   ux.fillStyle = wanted ? '#ffe1ce' : id ? '#c0fff1' : '#ffe4fa';
   ux.strokeStyle = '#271946'; ux.lineWidth = 1.5;
   ux.beginPath();

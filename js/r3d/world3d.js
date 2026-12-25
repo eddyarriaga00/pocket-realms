@@ -2654,7 +2654,7 @@ export async function createR3D(G) {
     }
   }
   /* ---------- people ---------- */
-  const chars = new Map(); let frame = 0;
+  const chars = new Map(), nearPeople = api.nearPeople = []; let frame = 0;
   // Three updates world matrices before this hook, then culls the shadow
   // and color passes. Use the very same pose for both.
   scene.onBeforeRender = () => {
@@ -2867,6 +2867,11 @@ export async function createR3D(G) {
       hip.updateWorldMatrix(true,false);
       const top=lessonStep.position.y+.33;
       r.position.y+=top+.15*r.scale.y-hip.matrixWorld.elements[13];
+    }
+    // Collect during the existing visibility pass. Reuse the rig record.
+    if(!hero && r.visible && !st.down && !e.dead && dP<4*TS){
+      c.actor=e;c.range=dP/TS;
+      if(c.tagFrame!==frame){c.tagFrame=frame;nearPeople.push(c)}
     }
     return c;
   }
@@ -4943,7 +4948,7 @@ export async function createR3D(G) {
       });
     }
     if (pendingSize) { pendingSize = false; resize(); }
-    const now = performance.now(), raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now; frame++; infoLast = { calls: Math.round(infoLast.calls * 0.9 + R.info.render.calls * 0.1), triangles: Math.round(infoLast.triangles * 0.9 + R.info.render.triangles * 0.1) }; R.info.reset();
+    const now = performance.now(), raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now; frame++; nearPeople.length=0; infoLast = { calls: Math.round(infoLast.calls * 0.9 + R.info.render.calls * 0.1), triangles: Math.round(infoLast.triangles * 0.9 + R.info.render.triangles * 0.1) }; R.info.reset();
     // The third practice cut opens the optional winter. A paused errand
     // keeps its snow. Ground cover thaws separately from falling flakes.
     const winter=clearing.visible&&chapter?.campaign&&!chapter.away&&!chapter.done&&
@@ -5772,6 +5777,18 @@ export async function createR3D(G) {
   }
 
   /* ---------- what the game asks of the renderer ---------- */
+  // Read the rendered pose, including seats, slopes and indoor scale.
+  api.projectHead=c=>{
+    const root=c.ch.root,head=c.ch.bones['DEF-head'];
+    if(!root.visible||!root.parent||!head)return false;
+    V.setFromMatrixPosition(head.matrixWorld);
+    V.y+=.43*root.scale.y;
+    V.applyMatrix4(camera.matrixWorldInverse);
+    if(V.z>-.2)return false;
+    V.applyMatrix4(camera.projectionMatrix);
+    c.tx=.5+.5*V.x;c.ty=.5-.5*V.y;
+    return c.tx>0&&c.tx<1&&c.ty>0&&c.ty<1;
+  };
   function toS(x, y, h = 0) { // world pixels (and a height in sprite pixels) to a spot on the text canvas
     const W = innerWidth * G.DPR, Hh = G.viewportHeight * G.DPR; V.set(x / TS, gy(x, y) + h * HK, y / TS).applyMatrix4(camera.matrixWorldInverse);
     if (V.z > -0.2) return [W / 2 + V.x * 1e5, Hh / 2 - V.y * 1e5];

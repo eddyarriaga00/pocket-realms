@@ -6867,6 +6867,80 @@ function updateCritters(dt) {
   critters = critters.filter(c => c.life > 0 && Math.abs(c.x - P.x) < 420 && Math.abs(c.y - P.y) < 520);
 }
 
+// Titles belong to local roles. Never infer authority from a peer's display name.
+const householdTitles=new Map([['Elias','Forest Keeper'],['Sen','Examiner'],['Elena','Healer']]);
+const occupiedTags=[];
+function tagBlocked(l,r,top,y){
+  if(l<3*DPR||r>ui.width-3*DPR||top<22*DPR||y>ui.height-30*DPR||
+    hudZone(l,top)||hudZone(r,top))return true;
+  const W=ui.width,H=ui.height;
+  if(r>W-124*DPR&&y>H-224*DPR||l<132*DPR&&y>H-164*DPR||
+     r>W-214*DPR&&y>H-104*DPR)return true;
+  for(let i=0;i<occupiedTags.length;i+=4){
+    if(l<occupiedTags[i+1]&&r>occupiedTags[i]&&top<occupiedTags[i+3]&&y>occupiedTags[i+2])return true;
+  }
+  return false;
+}
+function drawPeople(){
+  const nearby=r3.nearPeople;
+  if(!nearby?.length)return;
+  const tale=inTale(),road=exploringEclipse(),college=P.stats.lostForest?.college;
+  const W=ui.width,H=ui.height,D=DPR;
+  nearby.sort((a,b)=>a.range-b.range);
+  ux.save();
+  ux.strokeStyle='#120e13';ux.lineWidth=3*D;
+  for(const c of nearby){
+    const e=c.actor;
+    if(e.sayT>0||!r3.projectHead(c))continue;
+    const peer=e.id!=null&&net.peers.get(e.id)===e;
+    if(!e.name&&!e.who&&CV&&e.cross!==undefined){
+      const index=r3.walkers().indexOf(e);
+      if(index>=0)CV.person(e,index);
+    }
+    const name=peer?(peerParty.has(e.id)?'★ ':'')+(e.name||'Wanderer'):
+      e.bot&&tale?roadCompany[e.name]?.[0]||'Traveler':
+      (e.party?'★ ':'')+(e.name||e.who?.name||(e.ham?'Villager':'Traveler'));
+    let role='';
+    if(peer)role=String(e.title||'').slice(0,24);
+    else if(e.npc){
+      const office=college&&termCast.get(e.id)?.role;
+      role=(road&&roadTraders[e.id]?.role)||(office&&office.split(' · ').pop())||
+        (tale&&roadTraders[e.id]?.role)||e.role;
+    }else if(e.look?.relation)role=householdTitles.get(e.name);
+    else if(!tale)role=e.who?.role;
+    if(c.tagName!==name||c.tagRole!==role||c.tagDpr!==D){
+      c.tagName=name;c.tagRole=role;c.tagDpr=D;
+      c.senior=!peer&&/keeper|examiner|registrar|master|captain|warden|sergeant/i.test(role||'');
+      c.subtitle=role?(c.senior?'✦ ':'')+role.toUpperCase():'';
+      ux.font='bold '+13*D+'px Georgia,serif';
+      let w=ux.measureText(name).width;
+      if(role){ux.font='600 '+10*D+'px Georgia,serif';w=Math.max(w,ux.measureText(c.subtitle).width)}
+      c.half=Math.min(75*D,w/2)+5*D;
+    }
+    const ax=c.tx*W,ay=c.ty*H,h=(role?30:17)*D;
+    let x=ax,y=ay-4*D;
+    ux.globalAlpha=Math.min(1,(4-c.range)/.85);
+    if(tagBlocked(x-c.half,x+c.half,y-h,y)){
+      // The quest card can cover the space above a seated speaker.
+      const side=ax<W/2?1:-1;
+      x+=side*(c.half+23*D);y+=h+18*D;
+      if(tagBlocked(x-c.half,x+c.half,y-h,y)||y>H*.72)continue;
+      ux.beginPath();ux.moveTo(ax+side*9*D,ay+6*D);ux.lineTo(x-side*c.half,y-h/2);
+      ux.lineWidth=D;ux.strokeStyle=c.senior?'#ffce78':'#fff4df';ux.stroke();
+      ux.lineWidth=3*D;ux.strokeStyle='#120e13';
+    }
+    occupiedTags.push(x-c.half,x+c.half,y-h,y+3*D,ax-14*D,ax+14*D,ay,ay+44*D);
+    ux.font='bold '+13*D+'px Georgia,serif';
+    ux.fillStyle=c.senior?'#ffe4a3':peer?'#bff3e6':'#fff4df';
+    ux.strokeText(name,x,y,150*D);ux.fillText(name,x,y,150*D);
+    if(role){
+      ux.font='600 '+10*D+'px Georgia,serif';
+      ux.fillStyle=c.senior?'#ffce78':'#c1dfd9';
+      ux.strokeText(c.subtitle,x,y-16*D,150*D);ux.fillText(c.subtitle,x,y-16*D,150*D);
+    }
+  }
+  ux.restore();
+}
 function draw() {
   if(paused && document.getElementById("archiveRun"))return;
   const tr = trauma * trauma * 6;
@@ -6882,7 +6956,7 @@ function draw() {
   if (r3) { if (flash > 0) { ux.fillStyle = `rgba(220,240,255,${flash * (SET.calm ? 0.15 : 0.5)})`; ux.fillRect(0, 0, ui.width, ui.height); } if (P.hurtFlash > 0) { ux.fillStyle = `rgba(255,40,60,${P.hurtFlash * (SET.calm ? 0.12 : 0.35)})`; ux.fillRect(0, 0, ui.width, ui.height); } }
   ux.textAlign = 'center'; ux.textBaseline = 'bottom'; ux.lineJoin = 'round';
   const label = (x, y, txt, col, size = 11, stroke = '#0b1020') => { if (hudZone(x, y)) return; ux.font = `800 ${size * DPR}px ui-rounded, "SF Pro Rounded", Nunito, system-ui, sans-serif`; ux.lineWidth = 3 * DPR; ux.strokeStyle = stroke; ux.strokeText(txt, x, y); ux.fillStyle = col; ux.fillText(txt, x, y); };
-  const ls = d => clamp(10 / (d || 10), 0.66, 1.08); // name tags shrink with distance in 3D
+  occupiedTags.length=0;
   if (run) { // the gates: the next one bright and pulsing, the rest faint, numbered
     for (let i = run.gates.length - 1; i >= run.i; i--) { const g = run.gates[i], [x, y] = toS(g.x, g.y), nx = i === run.i, pu = nx ? 1 + Math.sin(time * 8) * 0.08 : 1;
       ux.globalAlpha = nx ? 1 : 0.4; ux.lineWidth = (nx ? 3 : 2) * DPR; ux.strokeStyle = nx ? '#48f5d6' : '#cfe0f2';
@@ -6891,8 +6965,9 @@ function draw() {
       label(x, y - 8 * sc, String(i + 1), nx ? '#48f5d6' : '#cfe0f2', nx ? 13 : 10); ux.globalAlpha = 1; }
     label(ui.width / 2, ui.height * 0.2, `🏁 ELK RUN · GATE ${run.i + 1}/${run.gates.length} · ${(time - run.t0).toFixed(1)}s${P.stats.runBest ? ' · BEST ' + P.stats.runBest + 's' : ''}`, '#48f5d6', 14);
   }
-  if(started&&!paused&&!photoOn&&!cine&&!P.dead&&!boss&&!bannerOn&&r3.petTags){
-    let lastX=-Infinity,lastY=0,lastHalf=0;
+  const tagsOn=started&&!paused&&!photoOn&&!cine&&!P.dead&&!boss&&!bannerOn;
+  if(tagsOn&&r3.nearPeople?.length&&!busyUi())drawPeople();
+  if(tagsOn&&r3.petTags){
     for(const kind of petKinds){
       const e=r3.petTags[kind],pet=P.stats.trailBonds?.[kind];
       if(!e||!pet?.adopted||pet.hideTag)continue;
@@ -6906,24 +6981,22 @@ function draw() {
         e.tagText=tag;e.tagDpr=DPR;e.tagWidth=ux.measureText(tag).width;
       }
       const half=Math.min(width,e.tagWidth)/2+6*DPR;
-      const overlap=Math.abs(x-lastX)<half+lastHalf;
       let line=y;
-      if(y<32*DPR||hudZone(x-half,y)||hudZone(x+half,y)||overlap&&Math.abs(y-lastY)<19*DPR)
+      if(tagBlocked(x-half,x+half,line-17*DPR,line))
         line=toS(e.pose.x*T,e.pose.z*T,0)[1]+17*DPR;
-      if(line<32*DPR||line>ui.height-26*DPR||hudZone(x-half,line)||hudZone(x+half,line)||overlap&&Math.abs(line-lastY)<19*DPR)continue;
+      if(tagBlocked(x-half,x+half,line-17*DPR,line))continue;
       ux.lineWidth=3*DPR;ux.strokeStyle='#1c1518';ux.fillStyle='#ffebc9';
       ux.strokeText(tag,x,line,width);ux.fillText(tag,x,line,width);
-      lastX=x;lastY=line;lastHalf=half;
+      occupiedTags.push(x-half,x+half,line-17*DPR,line+3*DPR);
     }
   }
   if (pet && (P.stats.petNames || {})[pet.kind]) { const [x, y] = toS(pet.x, pet.y, 16); label(x, y, petName(pet.kind), '#cfe0f2', 9); }
   if(started)drawLoot(ux,toS,inView);
   const seen3 = e => { const c = r3 && r3.chars && r3.chars.get(e); return !r3?.chars || !!c?.ch.root.visible; }; /* no name floating over someone whose body is not on screen yet */
   if (started && !photoOn && !cine && !P.dead && !boss && !duel && !busyUi() && !bannerOn && (!P.car || P.car.hornTime>0) && !(P.sayT > 0))
-    drawThoughts({ P, T, ux, DPR, npcs, walkers: r3?.walkers?.(), seen3, inView, toS, hudZone, time, clock, wanted: WANTED.stars });
-  if (started) for (const n of npcs) if (inView(n.x, n.y) && seen3(n)) { const [x, y, d] = toS(n.x, n.y, 22); label(x, y, n.name, '#92f9e7', 10 * ls(d)); }
-  if (started) for (const b of bots) if (inView(b.x, b.y) && seen3(b)) { const [x, y, d] = toS(b.x, b.y, 22); label(x, y, inTale()?(roadCompany[b.name]?.[0]||'Traveler'):(b.party ? '★ ' : '') + b.name, b.party ? '#92f9e7' : '#cfe0f2', 10 * ls(d)); if (duel && duel.bot === b) { const w = 30 * DPR, h = 3 * DPR, by = y + 4 * DPR; ux.fillStyle = '#0a1220'; ux.fillRect(x - w / 2 - DPR, by - DPR, w + 2 * DPR, h + 2 * DPR); ux.fillStyle = '#48f5d6'; ux.fillRect(x - w / 2, by, w * Math.max(0, duel.hp / duel.max), h); } if (b.sayT > 0) bubble(x, y - 13 * DPR, b.say); }
-  for (const [, p] of net.peers) { if (r3 && !inView(p.rx, p.ry)) continue; const [x, y, d] = toS(p.rx, p.ry, 22); label(x, y, (peerParty.has(p.id) ? '★ ' : '● ') + (p.name || 'Wanderer') + (p.title && !(r3 && d > 9) ? ' · ' + String(p.title).slice(0, 24) : '') + (p.lvl ? ' · ' + p.lvl : ''), '#3ddc84', 10 * ls(d)); if (p.sayT > 0) bubble(x, y - 13 * DPR, p.say); }
+    drawThoughts({ P, T, ux, DPR, occupiedTags, npcs, walkers: r3?.walkers?.(), seen3, inView, toS, hudZone, time, clock, wanted: WANTED.stars });
+  if (started) for (const b of bots) if ((b.sayT>0||duel?.bot===b) && inView(b.x, b.y) && seen3(b)) { const [x, y] = toS(b.x, b.y, 22); if (duel && duel.bot === b) { const w = 30 * DPR, h = 3 * DPR, by = y + 4 * DPR; ux.fillStyle = '#0a1220'; ux.fillRect(x - w / 2 - DPR, by - DPR, w + 2 * DPR, h + 2 * DPR); ux.fillStyle = '#48f5d6'; ux.fillRect(x - w / 2, by, w * Math.max(0, duel.hp / duel.max), h); } if (b.sayT > 0) bubble(x, y - 13 * DPR, b.say); }
+  for (const [, p] of net.peers) { if (!(p.sayT>0) || !inView(p.rx, p.ry)) continue; const [x, y] = toS(p.rx, p.ry, 22); bubble(x, y - 13 * DPR, p.say); }
   if (!P.dead) { const [x, y] = toS(P.x, P.y, 22); if (!r3) label(x, y, (P.name || 'You') + (P.stats.title ? ' · ' + P.stats.title : ''), '#92f9e7', 10); // in 3D you are the one in the middle: no name tag needed
     if (P.sayT > 0) bubble(x, y - 13 * DPR, P.say);
     if (P.fp !== undefined && P.fp < 99.5) { const [sx3, sy3] = toS(P.x, P.y, 4), cx3 = sx3 + 30 * DPR, cy3 = sy3 - 26 * DPR; /* focus: a blue ring inside the stamina ring */
