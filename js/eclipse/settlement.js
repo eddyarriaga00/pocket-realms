@@ -146,7 +146,7 @@ export function roadLine(f){
       ['home','Lily',(h.escapeItem==='mitten'||h.response==='freeze')?'“You kept my mitten. Keep this too.” She puts a little bread in your pocket. “Practise three cuts at the red post. Then find Kasumi.”':'“Mum and Dad went south for medicine. I’ll watch the gate. Try three cuts at the red post before you go near Kasumi.”']
     ][f.line];
     case 6:return [
-      ['study','The road south','You tuck '+(f.study==='healing'?'the anatomy notes':'the bridge drawings')+' inside your coat. On the board lies a single curl of pear skin.'],
+      ['study','The road south','You tuck '+(f.study==='healing'?'the anatomy notes':f.study==='bridge'?'the bridge drawings':'Elias’s notes')+' inside your coat. On the board lies a single curl of pear skin.'],
       ['ravine','The logging road','Elena calls from the crossing. A second voice answers with her exact words, half a breath too late. Kasumi flattens her ears.']
     ][f.line];
     case 7:if(!f.line)return ['rescue','At the crossing','Elena has Daniel’s arm across her shoulders. Behind them a glassback tests the planks. A wolf is already on your bank.'];break;

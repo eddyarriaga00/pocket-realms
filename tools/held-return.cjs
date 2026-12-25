@@ -9,6 +9,8 @@ const assert=require('node:assert/strict');
       ['rescue',{step:1,household:{response:'help',thread:1}},'Get to Elias',440.5,203],
       ['family',{step:13,age:14,seen:{safeRoad:true,handle:'pair'}},'A line in the stone',415,205.5],
       ['school',{step:14,age:15,seasons:true,seen:{shaving:true}},'Winter · A steady hand',415,205.5],
+      ['bell',{step:5,winter:{index:2,step:1,beat:1,active:true},seen:{railHome:true}},'A bell for the living · 2/3',443.1,218.6],
+      ['packed',{step:5,winter:{active:true,index:10},seen:{railHome:true}},'The road out',440.5,201.9],
       ['ferry',{step:5,seen:{wreck:'steps'}},'Bring Kasumi back',444.7,205.1],
       ['paper',{step:15,age:16,seasons:true,seen:{correction:'rope'}},'The last paper',418.2,196.5],
       ['hall',{step:21,age:18,publicExam:true,seen:{award:true}},'Aetheris · The brass sun',416.5,193],
@@ -71,6 +73,18 @@ const assert=require('node:assert/strict');
       assert.equal(result[4],state.household?.response);
       assert.ok(result[5].includes(title),result[5]);
       if(id==='rescue'||id==='school')await page.screenshot({path:'/tmp/return-'+id+'.png'});
+      if(id==='bell'){
+        assert.match(result[5],/Next: Amber/);
+        await page.screenshot({path:'/tmp/bell-return.png'});
+        await page.tap(':is(#bUse,#useMore button):has-text("Amber")');
+        await page.waitForFunction(()=>__game.P.stats.lostForest.winter.beat===2);
+        await page.reload();
+        await page.tap('#start.ready #tapGo');
+        await page.waitForSelector('#quest:has-text("Next: Ice")');
+        await page.tap(':is(#bUse,#useMore button):has-text("Ice")');
+        await page.waitForSelector('#quest:has-text("Wait by the lamp")');
+      }
+      if(id==='packed')await page.waitForSelector('#bUse:has-text("Pack")');
       if(id==='family'){
         // Rush the first page, then interrupt the choice itself.
         await page.tap('#bUse:has-text("Trace")');
@@ -85,6 +99,9 @@ const assert=require('node:assert/strict');
         await page.keyboard.down('s');
         try{await page.waitForFunction(()=>__game.P.stats.lostForest.away)}
         finally{await page.keyboard.up('s')}
+        // This route models leaving for a while. Let the footstep bank finish
+        // loading before WebKit tears down the document on reload.
+        if(!process.env.INSTANT_RETURN)await page.waitForTimeout(1500);
         await page.reload();
         await page.tap('#start.ready #tapGo');
         await page.waitForSelector('body.playing.eclipseRoam');

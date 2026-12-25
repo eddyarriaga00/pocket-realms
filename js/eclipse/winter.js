@@ -68,13 +68,38 @@ const quests=[
 ];
 export const winterComplete=f=>f?.winter?.index>=quests.length;
 export const available=f=>f?.campaign && !f.done && !f.away && f.age===12 && f.step===5 && f.line==null && f.cuts>=3;
+// Repair only the cursor. Never replay a reward or infer a player's choices.
+export function restoreWinter(f){
+  if(f.step!==5||f.age!==12)return;
+  const w=f.winter;
+  const packing=f.packing||f.dialogueStop==='winterChoice';
+  if(packing){
+    if(f.dawn)(f.seen??={}).railHome??=true;
+    if(!f.away){
+      f.interlude=f.dawn?true:'winter';
+      f.line??=0;
+    }
+  }
+  if(packing||w?.active||w?.index>0||w?.step>0)f.cuts=Math.max(3,f.cuts||0);
+  if(!w||typeof w!=='object')return;
+  const cursor=(n,length)=>Number.isInteger(+n)&&+n>=0&&+n<length?+n:0;
+  w.index=w.index>=quests.length?quests.length:cursor(w.index,quests.length);
+  const steps=quests[w.index]?.[2];
+  if(!steps||packing)w.active=false;
+  w.step=cursor(w.step,steps?.length);
+  w.beat=cursor(w.beat,steps?.[w.step]?.answer?.length);
+}
+function winterHint(a,w){
+  if(!a.answer||!w.beat)return a.hint;
+  return a.hint+' Next: '+a.choices[a.answer[w.beat]]+' ('+(w.beat+1)+'/'+a.answer.length+').';
+}
 export function winterGoal(f){
   const w=f?.winter;
   if(!w?.active||!available(f))return null;
   const q=quests[w.index],a=q?.[2][w.step];
   if(!a)return null;
   const [x,y]=sites[a.site];
-  return {...a,x:x*16,y:y*16,title:q[0]+' · '+(w.step+1)+'/'+q[2].length};
+  return {...a,hint:winterHint(a,w),x:x*16,y:y*16,title:q[0]+' · '+(w.step+1)+'/'+q[2].length};
 }
 export function winterNotes(f){
   const w=f.winter||{index:0}, q=quests[w.index];
@@ -86,7 +111,7 @@ export function winterNotes(f){
     (w.gift?'<p>'+(w.gift==='share'?'You left a roll under the cloth for the next traveller.':'You packed both rolls for the road.')+'</p>':'')+
     (w.bread?button('bread','Eat a honey roll · +15 HP ('+w.bread+')'):'')+
     (w.tea?button('tea','Drink fever tea · +25 HP ('+w.tea+')'):'')+
-    (available(f)&&q?'<h3>'+q[0]+'</h3><p>'+q[1]+'</p>'+button('toggle',w.active?'Pause this task':w.step||w.beat?'Resume this task':'Begin this task')+
+    (available(f)&&q?'<h3>'+q[0]+'</h3><p>'+q[1]+'</p>'+(q[2][w.step]?'<p>'+winterHint(q[2][w.step],w)+'</p>':'')+button('toggle',w.active?'Pause this task':w.step||w.beat?'Resume this task':'Begin this task')+
     (f.dawn?'<p>Pause anytime. Pack at the cottage after bringing Kasumi home. Leaving ends unfinished errands.</p>':
     '<p>Pause anytime. Rest at the cottage to leave childhood and end unfinished tasks.</p>'):'')+entries+'</article>';
 }

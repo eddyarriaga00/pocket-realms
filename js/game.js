@@ -43,7 +43,7 @@ import {sceneCue,createHunt,cedarHit,mareEarned,ROAD} from './eclipse/hunt.js';
 import {passage,awakening,memories,sealReady,SNARE} from './eclipse/passage.js';
 import {pauseMenu} from './eclipse/pause-menu.js';
 import {heroAge,heroIcon,ageLabel} from './eclipse/growth.js';
-import {stations as forestStations,available as winterAvailable,winterGoal,winterNotes,advanceWinter,winterComplete} from './eclipse/winter.js';
+import {stations as forestStations,available as winterAvailable,restoreWinter,winterGoal,winterNotes,advanceWinter,winterComplete} from './eclipse/winter.js';
 import {keepers,nearKeeper,meetKeeper,keeperNotes,guardReady,courier} from './eclipse/keepers.js';
 import {openIntro} from './eclipse/intro.js';
 import {keeperPockets,supperPages,homeHint,postCall,bannerChoices,bannerMemory,cricketCall,cricketGreeting,lastEvening,KUMO_RAIL,followRide,underBridgeCover,chaseMarker,childGoal,homecoming,blanketPace,hunterPace,echoSeconds,CHILD,CHILD_BOUNDS,SCALE as CHILD_SCALE,GAMES as CHILD_GAMES,MARE} from './eclipse/childhood.js';
@@ -9788,8 +9788,9 @@ function load() {
     const forest=P.stats.lostForest, bridge=forest?.child?.said?.firstBridge;
     if(forest?.campaign&&!forest.done&&forest.edition===1){
       const m=forest.seen??={};
+      restoreWinter(forest);
       // Those tasks only unlock after the final practice cut.
-      if(forest.step===5&&(m.mareWater||m.mareCare||m.eastTrack||m.wreck||m.railHome||forest.winter?.active))
+      if(forest.step===5&&(m.mareWater||m.mareCare||m.eastTrack||m.wreck||m.railHome))
         forest.cuts=Math.max(forest.cuts||0,3);
       if(forest.step===15&&forest.seasons&&(m.span||m.correction||m.marks))
         forest.cuts=Math.max(forest.cuts||0,2);
@@ -10133,8 +10134,9 @@ function packingScene(f){
       ['slash','The first winter','You teach yourself to stop a cut at a chosen depth. Your first success is a pear, sliced through the skin without spilling a drop of juice.']]};
     if(f.dawn){
       after.action='Try the cut';
+      if(f.packing==='bridge')after.lines[0][2]='In the margin Elias has drawn six men with shovels. “You counted the snow. Did you count the men who’ll clear it?” You fold the drawing along the span.';
       after.lines[1][1]='Before you leave';
-      after.lines[1][2]='You set a pear on the board. The first stroke goes through the fruit and into the bench. Tomorrow you’ll have to tell Daniel. Tonight there’s one pear left.';
+      after.lines[1][2]='You set a pear on the board. The first stroke goes through the fruit and into the bench. One pear left. This time, cut only the skin.';
     }
     page.dawn=f.dawn;
     forestScene(page,()=>{

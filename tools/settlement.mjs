@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {settle,waitingMare,roadLine,afterMealPage} from '../js/eclipse/settlement.js';
 import {passage} from '../js/eclipse/passage.js';
-import {winterGoal,advanceWinter,winterNotes} from '../js/eclipse/winter.js';
+import {winterGoal,advanceWinter,winterNotes,restoreWinter} from '../js/eclipse/winter.js';
 import {chapterDoor} from '../js/eclipse/interiors.js';
 
 const start=()=>({campaign:true,edition:1,age:12,step:5,cuts:3,seen:{},dawn:{}});
@@ -161,4 +161,35 @@ for(const wreck of ['steps','tide',true,undefined]){
   const line=roadLine(JSON.parse(JSON.stringify(f)))[2];
   assert.equal(line.includes('drawing'),wreck==='steps');
   assert.equal(line.includes('tide mark'),wreck==='tide');
+}
+
+for(const [index,step,answer] of [[1,2,[0,1,2]],[2,1,[1,0,1]]]){
+  const f={...start(),cuts:0,winter:{index,step,active:true}};
+  restoreWinter(f);
+  assert.equal(f.cuts,3);
+  for(const [beat,input] of answer.entries()){
+    assert.equal(f.winter.beat,beat);
+    if(beat)assert.ok(winterNotes(f).includes('Next: '+winterGoal(f).choices[input]));
+    advanceWinter(f,input);
+    f.winter=JSON.parse(JSON.stringify(f.winter));
+    restoreWinter(f);
+  }
+  assert.equal(f.winter.beat,0);
+  if(index===1)assert.equal(f.winter.tea,2);
+  else assert.equal(winterGoal(f).site,'lamp');
+}
+for(const packing of ['study','bridge','healing']){
+  const f={...start(),cuts:0,packing,keepsake:'bell',winter:{active:true,index:2,step:1,beat:2}};
+  restoreWinter(f);
+  assert.equal(passage(f).id,'winterChoice');
+  assert.equal(f.line,0);
+  assert.equal(f.winter.beat,2);
+  assert.equal(f.keepsake,'bell');
+}
+{
+  const f={...start(),seen:{railHome:true},winter:{index:10,active:true,tea:1}};
+  restoreWinter(f);
+  assert.equal(f.winter.active,false);
+  assert.equal(f.winter.tea,1);
+  assert.equal(passage(f).id,'winterChoice');
 }
