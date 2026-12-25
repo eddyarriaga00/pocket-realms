@@ -1,3 +1,4 @@
+const watchInsert=require('./insert-helper.cjs');
 // Jump to the register in an isolated browser, then use the real dialogue,
 // acceptance and chapter progression code on both portrait sizes.
 const {chromium,webkit}=require('playwright'),assert=require('node:assert/strict');
@@ -39,7 +40,7 @@ const {chromium,webkit}=require('playwright'),assert=require('node:assert/strict
    await p.evaluate(()=>{window.shot=__r3.render;__r3.render=()=>{}});
    await p.tap('.ch-skip');await p.waitForSelector('#chronicle',{state:'detached'});
    await p.evaluate(a=>{termTest.arrive(a);termTest.visit('ilsa')},archive);
-   for(const [i,seq] of [[0,width===320?[0,2,1]:[2,0,1]],[1,[2,2,1]],[2,[2,2,2,2,2,1]],[3,[1,0,2]],[4,[0,1]],[5,[0,0,0,0,0,0,1,width===320?0:1]],[6,[0,width===320?0:1]]]){
+   for(let i=0;i<7;i++){
      if(i)await p.evaluate(i=>{termTest.next('s'+i);termTest.visit(['ilsa','bram','pell','nettle','ilsa','bram','nettle'][i])},i);
      await p.tap('#cineSkip',{timeout:30000});
      if(!i){
@@ -48,21 +49,8 @@ const {chromium,webkit}=require('playwright'),assert=require('node:assert/strict
        await p.screenshot({path:'/tmp/witness-'+entry+'.png'});
      }
      await p.tap('#talkBtns '+(i?'[data-talk=accept]':'[data-entry='+entry+']'));
-     const btn=p.locator('#forestScene footer button');
-     await btn.first().waitFor({timeout:10000});
-
-     for(const k of seq)await btn.nth(k).tap();
-     if(!i&&archive){
-       const copy=width===320?0:1;
-       assert.equal(await btn.count(),2);
-       await btn.nth(copy).tap();
-       assert.equal(await p.evaluate(()=>termTest.read()[1]),false);
-       assert.match(await p.locator('#forestScene p').innerText(),archive==='paper'?/drowned sun/:/black thread/);
-       await btn.nth(1-copy).tap();
-     }
-     if(i===1)assert.match(await p.locator('#forestScene p').innerText(),entry==='lamp'?/cottage lamp/:/well/);
-     assert.equal(await btn.count(),1);
-     await btn.first().tap();
+     await watchInsert(p,i===5&&width!==320?1:0,i===1?(entry==='lamp'?/cottage lamp/:/well/):null);
+     if(i===5)await watchInsert(p);
      await p.waitForSelector('#talk.open',{state:'detached',timeout:5000});
      if(i===5)assert.equal(await p.evaluate(()=>__game.P.stats.lostForest.seen.postReply),width===320?'answer':'silence');
      if(!i&&process.argv.includes('--reload')){

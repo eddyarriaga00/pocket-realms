@@ -69,6 +69,8 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
   if(age===12)assert.equal(await p.evaluate(()=>savedAge()),undefined);
   await p.waitForFunction(()=>document.querySelector('.cg-foot button')?.textContent==='Once more');
   assert.equal(await p.evaluate(()=>savedAge()),age);
+  assert.equal(await p.locator('.teaLive svg').count(),0);
+  await p.waitForFunction(()=>__r3.scene.getObjectByName('Supper thread')?.visible);
   await p.screenshot({path:'/tmp/thread-'+age+'.png'});
   await tap('Once more');await tap('Continue');
   await p.waitForSelector('#forestScene');

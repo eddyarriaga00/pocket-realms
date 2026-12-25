@@ -1,3 +1,4 @@
+const watchInsert=require('./insert-helper.cjs');
 // Interrupted departure on an older slot without the earlier ferry flags.
 const {webkit}=require('playwright');
 const assert=require('node:assert/strict');
@@ -29,8 +30,7 @@ const assert=require('node:assert/strict');
       await page.waitForSelector('#forestScene:has-text("One pear left")');
       await page.screenshot({path:'/tmp/pear-'+study+'.png'});
       await next();
-      await page.locator('#precisionCut input').fill('36');
-      await page.tap('#precisionCut button');await page.tap('#precisionCut button');
+      await watchInsert(page);
       await page.waitForSelector('#forestScene:has-text("'+(study==='bridge'?'bridge drawings':'anatomy notes')+'")');
       await next();await next();
       assert.deepEqual(await page.evaluate(()=>{

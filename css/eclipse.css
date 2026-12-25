@@ -298,10 +298,7 @@ body.forestPath #hotbar{gap:8px}
 }
 
 /* 2.75.0 playthrough pass: the last pages still in the older rounded pink look */
-#forestScene.openingPlate{background:linear-gradient(180deg,#131118,#0b0a0f);border:1px solid rgba(233,227,216,.28);border-radius:0}
-#forestScene.openingPlate > img:not([hidden]){filter:saturate(.5) contrast(1.08) brightness(.72)}
-#forestScene .chronicle{color:#a8a29b;filter:drop-shadow(0 2px 3px #000)}
-#forestScene.openingPlate footer button,#forestScene.inWorld.choice button:first-child{background:linear-gradient(180deg,rgba(233,227,216,.14),rgba(233,227,216,.05));box-shadow:none;color:#f3eee4}
+#forestScene.inWorld.choice button:first-child{background:linear-gradient(180deg,rgba(233,227,216,.14),rgba(233,227,216,.05));box-shadow:none;color:#f3eee4}
 #forestScene.inWorld.choice button:first-child{background:rgba(8,7,12,.6);color:#e9e3d8;border-color:rgba(233,227,216,.5)}
 body.r3d #start.on[data-page=creator],body.r3d #start.on[data-page=saves]{--mint:#d98ab8;--pearl:#e9e3d8;--edge:rgba(233,227,216,.2);background:radial-gradient(ellipse at 50% 0%,#221a22 0%,transparent 62%),linear-gradient(#0e0d13,#08070c)}
 #start :is(#creator,#saves) h2{font:500 clamp(22px,6.4vw,28px)/1.15 Cinzel,Georgia,serif;letter-spacing:.1em;text-transform:uppercase;color:#f3eee4}
@@ -339,7 +336,6 @@ body.r3d.forestPath #hud #quest #storyHint{display:-webkit-box;-webkit-box-orien
   #forestScene[open]:not(.inWorld):has(> img:not([hidden])){width:min(96vw,780px);display:grid;grid-template-columns:36% 1fr;align-items:stretch}
   #forestScene[open]:not(.inWorld) > img:not([hidden]){height:100%;min-height:200px;max-height:calc(100dvh - 30px);mask-image:linear-gradient(90deg,black 78%,transparent)}
   #forestScene h2{font-size:20px;margin:4px 0}#forestScene p{font-size:16px;line-height:1.32}
-  #forestScene .chronicle{display:none}
   body.forestPath #subs{bottom:auto;top:calc(var(--st) + 8px);left:50%;width:min(46vw,420px)}
   body.forestPath #subs .line{font-size:15px;line-height:1.25;padding:3px 10px}
   body.forestPath #subs .line:not(:last-child){display:none}
@@ -439,7 +435,7 @@ body.marking #subs{bottom:calc(var(--sb,0px) + 27vh)!important;top:auto!importan
 #forestScene.cine article{position:relative;z-index:3;grid-column:auto!important;margin:0!important;padding:16vh 7vw 14px!important;background:linear-gradient(180deg,rgba(5,5,8,0),rgba(5,5,8,.8) 46%,rgba(5,5,8,.97));text-align:center;animation:cineIn .5s ease-out}
 #forestScene.cine h2{font:600 12px/1.3 Cinzel,Georgia,serif!important;letter-spacing:.24em;text-transform:uppercase;color:#d98ab8;margin:0 0 7px!important}
 #forestScene.cine p{font:400 clamp(17px,4.6vw,21px)/1.42 'EB Garamond',Georgia,serif!important;color:#efe9df;text-shadow:0 1px 3px #000;max-width:34em;margin:0 auto!important}
-#forestScene.cine .speaker,#forestScene.cine .chronicle{display:none!important}
+#forestScene.cine .speaker{display:none!important}
 #forestScene.cine footer{position:relative;z-index:4;grid-column:auto!important;margin:0!important;padding:4px 7vw calc(var(--sb,0px) + 3vh)!important;background:rgba(5,5,8,.97);display:flex;flex-direction:column;gap:8px}
 #forestScene.cine:not(.choice) footer button{align-self:flex-end;width:auto;background:none!important;border:0!important;box-shadow:none!important;font:500 11px Cinzel,Georgia,serif!important;letter-spacing:.26em;color:#a8a29b!important;padding:10px 2px!important;animation:cinePulse 2.4s ease-in-out infinite}
 #forestScene.cine:not(.choice) footer button::after{content:"  \25B8"}
@@ -606,7 +602,6 @@ body:is(.forestPath,.eclipseRoam) #journal :is(.jwrite,#jLine){font-family:'EB G
 body.griefDawn #gl{filter:saturate(.34) brightness(.86) contrast(1.06);transition:filter 1.2s}
 
 /* the pour is played on the bench in the room: the flat diagram of the cups is not shown, only the level bar */
-body.r3d #childGame.teaLive .mk{display:none}
 body.r3d #childGame.teaLive .mk-bar{margin:2px 0 4px}
 body.r3d #childGame.teaLive{background:linear-gradient(180deg,rgba(6,6,12,0) 0 52%,rgba(6,6,12,.72))}
 /* the close button sits left of the title: on the Duo the phone's own clock-and-signal pill covers the top-right corner */
@@ -762,55 +757,7 @@ body.chronicleOpen #hud,body.chronicleOpen #btns,body.chronicleOpen #stick,body.
 }
 
 /* Precision lessons leave the live scene visible around the work surface. */
-#precisionCut {
-  box-sizing:border-box; width:min(92vw,410px); max-height:90dvh; overflow:auto;
-  padding:clamp(14px,4vw,24px); margin:auto; color:#f7f1dd; text-align:center;
-  border:1px solid #ba9660; border-radius:16px; background:radial-gradient(ellipse at 50% 33%,#30424a,#101623 68%);
-  font:18px/1.28 'EB Garamond',Georgia,serif;
-}
-#precisionCut::backdrop {background:#040715ac}
-#precisionCut small {font:12px Cinzel,serif;letter-spacing:.15em;color:#f0c686}
-#precisionCut h2 {font:600 21px Cinzel,serif;margin:4px 0}
-#precisionCut svg {display:block;width:100%;max-height:30dvh;overflow:hidden}
-#precisionCut p {min-height:3.9em;margin:5px 0}
-#precisionCut label {display:block;font-size:16px}
-#precisionCut input {display:block;width:100%;height:46px;margin:0;accent-color:#f0c686;touch-action:none}
-#precisionCut button {width:100%;min-height:48px;background:#242c3b;color:#fff;border:1px solid #958563;border-radius:9px;font:600 15px Cinzel,serif}
-#precisionCut.aligned button {background:#15443e;border-color:#95e7c2}
-#precisionCut.clean .edge {transform:translateX(100%);transition:transform .35s ease-out}
-#precisionCut.clean .subject {animation:cutLift .45s ease-out}
-@keyframes cutLift {50%{transform:translate(60px,-8px)}}
-@media(max-height:490px) and (orientation:landscape){
-  #precisionCut[open] {display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:center;width:min(94vw,720px);padding:12px}
-  #precisionCut svg {max-height:43dvh}
-}
-@media(prefers-reduced-motion:reduce){
-  #precisionCut.clean .edge {transition:none}
-  #precisionCut.clean .subject {animation:none}
-}
-#precisionCut input[type=range] {
-  appearance:none; -webkit-appearance:none; padding:0; border:0; box-shadow:none;
-  background:linear-gradient(#ad9262,#ad9262) no-repeat center/100% 2px;
-}
-#precisionCut input[type=range]::-webkit-slider-thumb {
-  width:24px; height:24px; border:2px solid #e9ca8e; border-radius:50%;
-  background:radial-gradient(#fff6d9 22%,#263d45 25%); box-shadow:0 0 10px #0008;
-}
-#precisionCut input[type=range]::-moz-range-thumb {
-  width:22px; height:22px; border-radius:50%; border:2px solid #e9ca8e;
-  background:radial-gradient(#fff6d9 22%,#263d45 25%);
-}
-#precisionCut svg {touch-action:none;cursor:crosshair}
-#precisionCut.clean svg {cursor:default}
-#precisionCut.clean .edge {opacity:0;transition:opacity .26s}
-#precisionCut.clean .release {transform:translateY(29px) rotate(18deg);transform-origin:center;transition:transform .5s ease-in}
-#precisionCut.clean .key {transform:translate(6px,-39px);transition:transform .6s ease-out}
-#precisionCut.clean .target {opacity:0}
-#forestScene.cine #precisionCut h2 {font-size:17px!important;letter-spacing:.08em;margin:5px 0!important;color:#fff2d8}
-#forestScene.cine #precisionCut p {font-size:18px!important;line-height:1.25!important}
-@media(prefers-reduced-motion:reduce){
-  #precisionCut.clean :is(.key,.release,.edge) {transition:none}
-}
+
 
 /* The game lends its existing drawing buffer to the Chronicle. */
 
@@ -1281,7 +1228,6 @@ body.eclipseRoam #fieldProgress i:not(:empty){
   .teaLive .cg-say{grid-column:1;min-height:0;font-size:16px;line-height:1.18}
   .teaLive .cg-say b{display:inline;margin-right:6px}
   .teaLive .cg-foot:has(button){grid-column:2;grid-row:1/3;grid-template-columns:1fr}
-  .teaLive .cg-stage svg{height:28px}
   #childGame.teaLive .cg-card:has(.mk-hold:not(:only-child)){grid-template-columns:1fr;gap:4px}
   .teaLive .cg-foot:has(.mk-hold:not(:only-child)){grid-column:1;grid-row:auto;grid-template-columns:1fr 1.2fr 1.3fr}
   .teaLive .cg-foot .mk-hold:not(:only-child){grid-column:auto;font-size:13px!important}
@@ -1473,3 +1419,24 @@ body.r3d.breachFarewell #subs {
 }
 @keyframes sealFade {from{opacity:0}to{opacity:1}}
 @keyframes lampReveal {from{opacity:1}to{opacity:0}}
+
+/* Cinematic inserts leave the game canvas visible even over a menu. */
+body.inInsert .underInsert,body.inInsert #childGame,body.inInsert #talk,body.inInsert #forestScene {visibility:hidden!important}
+body.inInsert dialog.underInsert::backdrop,body.inInsert #forestScene::backdrop,#storyInsert::backdrop {background:transparent!important;backdrop-filter:none!important}
+#storyInsert[open] {
+  position:fixed;inset:0!important;border:0!important;outline:0;margin:0!important;
+  padding:0!important;max-width:none!important;max-height:none!important;
+  width:100%!important;height:100%!important;overflow:hidden;
+  display:flex;flex-direction:column;justify-content:space-between;
+  background:linear-gradient(#060509ed,transparent 19%,transparent 55%,#070509db 78%,#050508 96%)!important;
+  color:#fff1df;box-shadow:none!important;border-radius:0!important;
+  font:19px/1.35 Georgia,serif;text-align:center;text-shadow:0 2px 5px #000;
+}
+#storyInsert header {padding:calc(var(--st,0px) + 14px) 6vw 0;letter-spacing:.18em;font:600 clamp(11px,2vmin,14px) Cinzel,serif;color:#ebc495}
+#storyInsert section {padding:0 max(6vw,var(--sr,0px)) calc(10px + var(--sb,0px)) max(6vw,var(--sl,0px));max-height:46%;overflow:auto}
+#storyInsert p {max-width:36em;margin:0 auto 8px;font:clamp(16px,4.3vmin,22px)/1.33 Georgia,serif;text-wrap:balance}
+#storyInsert footer {display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
+#storyInsert button {background:#17141aae;border:1px solid #bd9a7066;min-height:44px;color:#f8e5c8;font:600 14px Cinzel,serif;padding:6px 15px;letter-spacing:.06em;touch-action:manipulation}
+#storyInsert button:only-child {margin-left:auto;border:0;background:transparent}
+#storyInsert button:focus-visible {outline:2px solid #efc58a}
+body.inInsert #hud,body.inInsert #ui,body.inInsert #subs,body.inInsert #betweenBells {visibility:hidden!important}

@@ -1,0 +1,84 @@
+// Short prop shots share the world's WebGL context. The campaign cursor stays
+// on the preceding line until the player leaves the shot or chooses a reply.
+let active=null,memory=null;
+// Old age-twelve saves have three memories before the playable trail.
+// Keep the original pagination and save cursor, including a resume mid-memory.
+export function openingMemory(dialog,page){
+  memory=page<3?{dialog,index:[0,1,5][page],t:0}:null;
+}
+export function insertView(){
+  const shot=currentInsert();
+  if(shot)return shot;
+  if(!memory)return null;
+  if(!memory.dialog.open||!memory.dialog.isConnected)return memory=null;
+  memory.t=(performance.now()-memory.dialog.pageStart)/1000;
+  return memory;
+}
+export function currentInsert(){
+  return active?.dialog.isConnected&&active.dialog.open?active:null;
+}
+export function insert(id,title,lines,finish,options={}){
+  if(currentInsert())return;
+  const d=document.createElement('dialog');
+  d.id='storyInsert';
+  d.setAttribute('aria-label',title);
+  d.innerHTML='<header></header><section><p role="status"></p><footer></footer></section>';
+  d.querySelector('header').textContent=title;
+  const foot=d.querySelector('footer'),caption=d.querySelector('p');
+  const duration=options.duration||6;
+  const shot=active={id,dialog:d,t:0,duration,options};
+  let last=performance.now(),index=-1,over=false,pressed=false;
+  const sound=options.sound||globalThis.__lessonSound;
+  const cues=options.cues||[[.36,'rustle'],[2.65,'cord'],[4.28,'bell']];
+  const host=document.querySelector('dialog[open]#forestScene,dialog[open]#betweenBells');
+  host?.classList.add('underInsert');
+  document.body.append(d);
+  document.body.classList.add('inInsert');
+  function clear(){
+    if(active!==shot)return;
+    active=null;
+    document.body.classList.remove('inInsert');
+    host?.classList.remove('underInsert');
+    d.close();d.remove();
+  }
+  function button(label,fn){
+    const b=document.createElement('button');
+    b.textContent=label;
+    b.onpointerdown=()=>{pressed=true};
+    b.onpointercancel=()=>{pressed=false};
+    b.onclick=e=>{
+      e.stopPropagation();
+      if(active!==shot||!b.isConnected||(e.isTrusted&&e.detail&&!pressed))return;
+      pressed=false;
+      fn();
+    };
+    foot.append(b);
+  }
+  function end(){
+    if(over||active!==shot)return;
+    over=true;shot.t=duration;pressed=false;
+    caption.textContent=lines.at(-1);
+    foot.replaceChildren();
+    for(const [label,value] of options.answers||[[options.exit||'Continue']]){
+      button(label,()=>{clear();finish(value)});
+    }
+    foot.firstChild.focus({preventScroll:true});
+  }
+  function tick(now){
+    if(!d.open||!d.isConnected){clear();return}
+    if(over||active!==shot)return;
+    const prev=shot.t;
+    if(!document.hidden)shot.t+=Math.min(.1,Math.max(0,(now-last)/1000));
+    last=now;
+    for(const [at,key] of cues)if(prev<at&&shot.t>=at)sound?.(key);
+    const n=Math.min(lines.length-1,Math.floor(shot.t*lines.length/duration));
+    if(index!==n){index=n;caption.textContent=lines[n]}
+    if(shot.t>=duration)end();else requestAnimationFrame(tick);
+  }
+  d.oncancel=e=>e.preventDefault();
+  d.onkeydown=e=>e.stopPropagation();
+  d.onclose=clear;
+  button('Skip',end);
+  d.showModal();
+  tick(last);
+}

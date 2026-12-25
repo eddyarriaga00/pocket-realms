@@ -1,3 +1,4 @@
+import {insert} from './insert.js';
 import {practiceCut} from './precision.js';
 
 // Optional visits never advance the main story cursor. Only finished visits persist.
@@ -121,26 +122,10 @@ export function visit(f,list,sound,exit){
     button('Back to the road',leave,'footer');
   }
   function gather(v){
-    page('Elena · Window box','Two sprigs for supper','Pinch two stems with paired leaves. Let the flowering ones go to seed.');
-    el('div').className='sprigs';
-    let picked=0,errors=0;
-    const start=Math.floor(Math.random()*4);
-    for(let i=0;i<4;i++){
-      const flower=(i-start+4)%4<2;
-      const b=button('',()=>{
-        if(flower){el('p').textContent='Leave the gold flowers for next spring. Look for two green leaves.';errors++;return}
-        b.disabled=true;
-        b.innerHTML='✓';
-        if(++picked===2)play(v,errors);
-      });
-      b.setAttribute('aria-label',flower?'Flowering stem':'Paired leaves');
-      b.innerHTML=`<svg viewBox="0 0 60 100" aria-hidden="true">
-        <path d="M30 92Q35 58 29 23" stroke="#aac887" fill="none" stroke-width="3"/>
-        <path d="M31 65Q5 67 6 36Q29 37 31 65M31 51Q31 23 55 23Q54 50 31 51" fill="#89b877"/>
-        ${flower?'<path d="M29 32Q0 23 18 14Q24 -5 34 12Q59 13 37 31Z" fill="#ffbd56"/><circle cx="29" cy="21" r="6" fill="#ac572d"/>':''}
-      </svg>`;
-    }
-    button('Leave',leave,'footer');
+    insert('herbs','Elena · The window box',[
+      '“See the ones with gold flowers? Leave those for spring.”',
+      'You tuck two sprigs into your sleeve. The scent of mint stays on your hands.'
+    ],()=>play(v,0),{exit:'Bring the herbs',sound});
   }
   function play(v,pickingErrors){
     station=v;
@@ -154,59 +139,49 @@ export function visit(f,list,sound,exit){
       if(id!=='tea'&&id!=='boots'&&id!=='stair')button('Practice again',()=>play(v),'footer');
     };
     if(id==='cut'){
-      page(person,title,'Stop the edge as soon as it reaches the mark.');
+      page(person,title,'Choose a stroke to practise.');
       for(const [lesson,label] of [['pear','Pear skin'],['shaving','Pine shaving'],['knot','Ribbon knot']])
-        button(label+(f.dawn.practice?.[lesson]?' · Best '+f.dawn.practice[lesson]:''),()=>practiceCut(panel,lesson,tries=>{
+        button(label+(f.dawn.practice?.[lesson]?' · Practised':''),()=>practiceCut(panel,lesson,tries=>{
           errors=tries-1;
-          finish('Attempts · '+tries+'   /   Personal best · '+Math.min(tries,f.dawn.practice?.[lesson]??Infinity),lesson);
+          finish('You let the edge go dark. “Again, or shall we walk back?”',lesson);
         },sound));
       button('Leave',leave,'footer');return;
     }
-    const watch=id==='watch',school=id==='class';
-    const order=watch?Array.from({length:5},()=>Math.floor(Math.random()*3)):v.order;
+    if(id==='watch'){
+      const notes=[0,1,2,0,2];
+      insert('bells','Leo · Outside the line',[
+        '“West! Now the middle!” The glassback tests the outer stakes.',
+        'The last bell is still ringing when Leo lets go of your sleeve.'
+      ],()=>finish(v.end),{sound,notes,cues:notes.map((_,i)=>[.82+.85*i,'bell'])});
+      return;
+    }
+    const school=id==='class',order=v.order;
     const tip=id==='tea'&&f.dawn.visits?.tin?'You warm both cups the way Elias wrote it down. ':'';
     page(person,title,tip+v.hint);
     const status=document.createElement('strong');
     el('p').after(status);
-    if(watch){
-      const field=document.createElement('figure');
-      field.innerHTML=`<svg viewBox="0 0 330 105" aria-hidden="true">
-        <path fill="#1c2634" d="M0 60L36 11 60 40 88 5 163 54 222 9 264 44 308 12 330 46V105H0Z"/>
-        <path stroke="#668698" fill="none" d="M0 72Q120 51 330 69M0 80Q200 68 330 77"/>
-        <g class="glassback" fill="#090f20" stroke="#c9bce0">
-          <path d="M-32 4L-17 -8 -13 -20 -6 -13 1 -24 5 -14 17 -18 15 -10 29 2 21 3 24 14 13 7 12 1 -12 3 -19 14 -21 3Z"/>
-          <circle fill="#ffb471" cx="17" cy="-4" r="2"/>
-        </g>
-        ${[55,165,275].map(x=>`<g transform="translate(${x} 82)" stroke="#e6c485" fill="#966736"><path d="M-13 9Q-9 5 -8 -4 Q0 -18 8 -4 Q9 5 13 9Z"/><circle cy="12" r="2"/></g>`).join('')}
-      </svg>`;
-      status.before(field);
-    }
     const step=()=>{
-      if(watch){
-        el('.glassback').style.transform='translate('+(55+110*order[n])+'px,'+(54-n*5)+'px)';
-        status.textContent='Bell '+(n+1)+' / 5   ·   '+v.labels[order[n]];
-      }
       if(school)status.textContent=sums[n];
     };
     step();
-    el('div').classList.toggle('bells',watch||school);
+    el('div').classList.toggle('bells',school);
     v.labels.forEach((label,i)=>{
       const b=button(label,()=>{
         if(id==='tea'){status.remove();finish(v.end,i);return}
         if(i!==order[n]){
           errors++;sound('deny');
-          status.textContent=watch?'Leo points '+v.labels[order[n]].toLowerCase()+'. Ring again.':
+          status.textContent=
             school?['Count the gaps, then multiply by four.','Add six and six.','Count four lots of five.'][n]+' '+sums[n]:
             'Try this next · '+v.labels[order[n]];
           return;
         }
-        sound(watch?'bell':'page');
-        if(!watch&&!school){b.disabled=true;b.textContent='✓ '+label}
+        sound('page');
+        if(!school){b.disabled=true;b.textContent='✓ '+label}
         if(++n===order.length){
           status.remove();
           finish(school?(errors?'“I’ll take this round,” Amelia says. ':'“Three clean answers. You win.” Extra credit · 1 point. ')+v.end:v.end);
         }else{
-          if(!watch&&!school)status.textContent=n+' of '+order.length;
+          if(!school)status.textContent=n+' of '+order.length;
           step();
         }
       });

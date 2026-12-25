@@ -10,7 +10,7 @@ export const wings={
     intro:'My family mends nets. I got a place here on the strength of a knot. Will you take the other end?',
     offer:'Hold the cord for Hana',reply:'Here. Feel that tug? Both my hands are on the table.',
     solo:'Let her show you',other:'She winds the cord round a nail. The loose end winds itself around another.',
-    lesson:'Sen leaves us a broken ward every morning. Turn the copper elbows until the light runs all the way across. Then cut the copper loop loose. I’ll hold the thread.',
+    lesson:'Sen leaves us a broken ward every morning. When the light reaches the far end, cut the loop loose. I’ll hold the thread.',
     end:'The copper warms under your fingers. On the far side of the wall a nail scrapes slowly out of the plaster.',
     after:'I took the cord down for supper. Listen. Something’s still pulling on the nails.'
   },
@@ -24,7 +24,7 @@ export const wings={
     intro:'I copy the roll for my board. Last night the bursar docked me for a duplicate. I watched the ink dry on a blank page.',
     offer:'Share your paper',reply:'He tears the sheet in two. “One each. Tomorrow we compare them before the bell.”',
     solo:'Ask to see the fine',other:'Three whole days of meals. Kei folds the bill down to the size of a rice grain.',
-    lesson:'Stack the practice copy over the original. Slide the sheet until both registration crosses line up. Watch the last stroke.',
+    lesson:'I’ll hold the original under your copy. When the crosses meet, watch the last stroke.',
     end:'The first strokes disappear into each other. The last hook turns backwards. Kei rubs his thumb across it until the paper tears.',
     after:'The clerk says a hand can slip. Fine. How does it slip the same way on six different pages?'
   },
@@ -38,7 +38,7 @@ export const wings={
     intro:'The bed by the shelf is yours. Leave your register slip under the cup so you remember it in the morning. We take turns staying up. Last week someone called roll under the floor. One of the first years answered in his sleep.',
     offer:'Take the first watch',reply:'Yui hands you a cup. The tea is stone cold. “Wake me if you hear my name.”',
     solo:'Sit up together',other:'You split the last rice cake. For a while the loudest sound in the room is the two of you chewing.',
-    lesson:'We practise the night signal on these cups. Repeat the four notes in order. The last knock comes from under the boards. Leave it unanswered.',
+    lesson:'We practise the night signal on these cups. Four notes, then silence. The last knock comes from under the boards. Leave it unanswered.',
     end:'Four clean notes. The fifth comes again, further away. Under the next bed, someone draws a long breath.',
     after:'You’ve got first watch. If that sound comes any closer, wake me before you look under the bed.'
   }

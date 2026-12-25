@@ -1,17 +1,18 @@
+const watchInsert=require('./insert-helper.cjs');
 const { chromium, webkit } = require('playwright');
 const assert = require('node:assert/strict');
 
 (async()=>{
   const browser=process.env.CHROMIUM
     ? await chromium.launch({executablePath:process.env.CHROMIUM})
-    : await webkit.launch();
+    : await webkit.launch({executablePath:process.env.WEBKIT});
   try {
     const page=await browser.newPage({isMobile:true,hasTouch:true,serviceWorkers:'block'});
     const errors=[];
     page.on('pageerror',e=>errors.push(e.message));
     await page.route('https://**',r=>r.abort());
     await page.route('**/js/launch.js',r=>r.fulfill({contentType:'text/javascript',body:'export const choice=new Promise(()=>{});'}));
-    await page.goto('http://127.0.0.1:8175/play.html');
+    await page.goto((process.env.BASE||'http://127.0.0.1:8175')+'/play.html');
     await page.evaluate(async()=>{
       const {forestScene}=await import('./js/eclipse/forest.js');
       const {passage}=await import('./js/eclipse/passage.js');
@@ -141,48 +142,8 @@ const assert = require('node:assert/strict');
       console.log(width,height,failures.length,failures.slice(0,1));
       if(width===382 || width===594){
         await page.evaluate(memory=>window.board(memory),!!process.env.MEMORY);
-        await page.waitForTimeout(500);
-        const points=await page.evaluate(()=>{
-          const svg=document.querySelector('#childGame svg');
-          return [[36,44],[96,95],[150,124],[214,160],[268,184]].map(([x,y])=>{
-            const p=svg.createSVGPoint();
-            p.x=x;p.y=y;
-            const screen=p.matrixTransform(svg.getScreenCTM());
-            return [screen.x,screen.y];
-          });
-        });
-        await page.mouse.move(...points[0]);
-        await page.mouse.down();
-        for(const point of points.slice(1))await page.mouse.move(...point,{steps:4});
-        await page.mouse.up();
-        assert.equal(await page.locator('.fm.lay').count(),1,'river trace '+width);
-        const bridge=async key=>{
-          const r=await page.locator('.fm-b[data-b='+key+'] rect').first().boundingBox();
-          await page.touchscreen.tap(r.x+r.width/2,r.y+r.height/2);
-        };
-        const first=width===382?'home':'mine';
-        await bridge(first);
-        await bridge(first==='home'?'mine':'home');
-        const turn=page.locator('.flourBoard .cg-foot button');
-        await turn.tap({timeout:4000});
-        await bridge('home');
-        assert.equal(await page.locator('.fm-b.burnt').count(),0);
-        await bridge('mine');
-        for(let i=0;i<8;i++){
-          const bounds=await page.locator('.flourBoard .cg-card').evaluate(el=>[el.scrollHeight,el.clientHeight]);
-          assert.ok(bounds[0]<=bounds[1]+1,'Flour board overflow '+width+' '+bounds);
-          if(process.env.SHOTS&&[4,6,7].includes(i)){
-            await page.waitForTimeout(i===6?2300:600);
-            await page.screenshot({path:'/tmp/map-'+width+'-'+i+'.png'});
-          }
-          if(width===382&&i===0)await page.tap('.ferryTarget',{timeout:4000});
-          else if(width===382&&i===4)await bridge('home');
-          else if(width===382&&i===5)await page.tap('.lampTarget',{timeout:4000});
-          else await turn.tap({timeout:4000});
-          if(i===4)assert.equal(await page.locator('.fm.opened').count(),1);
-          if(i===5)assert.equal(await page.locator('.fm.lit').count(),1);
-          if(process.env.MEMORY&&i===6)assert.equal(await page.locator('.fm.showSteps .latePair ellipse').count(),2);
-        }
+        const first=width===382?'mine':'home';
+        for(let i=0;i<5;i++)await watchInsert(page,i===0&&first==='home'?1:0);
         assert.equal(await page.evaluate(()=>window.firstBridge),first);
         assert.equal(await page.locator('#childGame').count(),0);
       }

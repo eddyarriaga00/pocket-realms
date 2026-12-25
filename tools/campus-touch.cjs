@@ -1,3 +1,4 @@
+const watchInsert=require('./insert-helper.cjs');
 const {chromium,webkit}=require('playwright');
 const assert=require('node:assert/strict');
 (async()=>{
@@ -57,10 +58,7 @@ const assert=require('node:assert/strict');
       await p.screenshot({path:'/tmp/college-goodbye.jpg'});
     }
     for(let i=0;i<4;i++)await next();
-    await p.locator('#precisionCut input').fill('48',{timeout:30000});
-    await p.tap('#precisionCut button');
-    assert.equal(await p.locator('#precisionCut button').innerText().then(text=>text.toLowerCase()),'step inside');
-    await p.tap('#precisionCut button');
+    await watchInsert(p);
     await wait(700);
     const checkJournal=async pattern=>{
       await p.evaluate(()=>document.querySelector('#quest').click());
@@ -71,10 +69,8 @@ const assert=require('node:assert/strict');
     };
     assert.equal(await p.evaluate(()=>__game.room.chapter),'starHall');
     await checkJournal(/First roll/i);
-  if(!process.env.FIELD_RETURN)for(const [key,x,z,steps] of [
-    ['wardLab',1.47,5.91,[0,0,1,1,2,2,3,3]],
-    ['inkRoom',12.53,5.91,[0,0,0]],
-    ['nightRoom',4.54,8.8,[2,1,2,2,1]]
+  if(!process.env.FIELD_RETURN)for(const [key,x,z] of [
+    ['wardLab',1.47,5.91],['inkRoom',12.53,5.91],['nightRoom',4.54,8.8]
   ]){
     await local(x,z);await tap('Enter');
     assert.equal(await p.evaluate(()=>__game.room.chapter),key);
@@ -111,16 +107,8 @@ const assert=require('node:assert/strict');
     await next();
     await local(7,6.1);await tap('Practice');
     await next();
-    if(key==="nightRoom"){await next(0);await wait(2300)}
-    if(process.env.SHOTS)await p.screenshot({path:'/tmp/'+key+'.jpg'});
-    for(const i of steps)await next(i);
-    assert.equal(await p.locator('#forestScene .solved').count(),1);
-    await next();
-    if(key==='wardLab'){
-      await p.locator('#precisionCut input').fill('63');
-      await p.tap('#precisionCut button');
-      await p.tap('#precisionCut button');
-    }
+    await watchInsert(p);
+    if(key==='wardLab')await watchInsert(p);
     assert.ok(await stored(key,true),'Practical missing on its result page');
     await next();
     const h=await p.evaluate(()=>__game.P.stats.lostForest.hall);

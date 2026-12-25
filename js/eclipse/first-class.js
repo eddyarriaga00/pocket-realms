@@ -24,7 +24,7 @@ export function hallHint(h){
   const goal=hallStation(h);
   if(goal==='shelf')return ['Aetheris · First roll','Read the roll on a north shelf. Side doors lead to classes. The dorm is southwest.'];
   if(goal==='study')return ['The missing bearing','Study at any desk. Compare your account with the other student’s sketch.'];
-  if(goal==='orrery')return ['Three moving rings','Inspect the orrery in the middle of the hall. Turn each ring to the bearing in your notes.'];
+  if(goal==='orrery')return ['Three moving rings','Inspect the orrery in the middle of the hall. Use your notes to align the rings.'];
   if(goal==='altar')return ['The first oath','Read the inscription at the centre of the north wall. Tell Sen how you’ll test the reading.'];
   return ['A field test','Leave by the south mat. Take a reading at the school post east of the washhouse.'];
 }
@@ -64,7 +64,7 @@ export function fieldStop(f){
   const leg=fieldLeg(f);
   if(leg===0)return field('soundPost',418.2,196.5,'Sound','The silent post',
     'Choose Sound at the red post east of the washhouse. Listen after the first knock.',[
-      ['binding','A familiar groove','Amelia’s blue knot is still there. Beneath it, the groove your first bad cut left in Daniel’s bench. '+(h.nightRoom?'Yui’s last lesson comes back to you. Let the extra knock go unanswered.':'Sen says, “Strike once. Then take your hand away.”')],
+      ['binding','A familiar groove','Amelia’s blue knot is still there. Beneath it, the old groove in Daniel’s bench. '+(h.nightRoom?'Yui’s last lesson comes back to you. Let the extra knock go unanswered.':'Sen says, “Strike once. Then take your hand away.”')],
       ['model','Your field book',h.oath==='people'?'Six people in the lane. Seven shadows on the wall. As you count a second time, one slips down the wall and heads for the well.':'You cover the glass. The needle turns south under your sleeve. From the well comes the squeal of a wet rope.']
     ],null,'Follow the echo');
   if(leg===1)return field('wellTest',415.4,205.5,'Compare','The seventh shadow',

@@ -1,3 +1,4 @@
+const watchInsert=require('./insert-helper.cjs');
 const {webkit}=require("playwright");
 const assert=require('node:assert/strict');
 (async()=>{
@@ -49,8 +50,7 @@ const assert=require('node:assert/strict');
   await next(1);await next();await restore();await next(1);await next();
   await restore();
   await next();
-  await p.locator('#precisionCut input').fill('36',{timeout:6000});
-  await p.tap('#precisionCut button');await p.tap('#precisionCut button');
+  await watchInsert(p);
   assert.match(await p.innerText('#forestScene p'),/anatomy notes/);
   assert.deepEqual(await p.evaluate(()=>{
     const {step,age,study,keepsake,dawn}=__game.P.stats.lostForest;

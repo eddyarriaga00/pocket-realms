@@ -1,7 +1,7 @@
 // Use real screen taps on projected scene objects. No quest-state edits.
 const {webkit}=require('playwright'),assert=require('node:assert/strict');
 (async()=>{
-  const browser=await webkit.launch();
+  const browser=await webkit.launch({executablePath:process.env.WEBKIT});
   try{
     const p=await browser.newPage({viewport:process.env.COMPACT?{width:320,height:568}:{width:440,height:956},
       hasTouch:true,isMobile:true,deviceScaleFactor:3,serviceWorkers:'block'});
@@ -40,9 +40,11 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     await p.tap('#start.ready #tapGo');await p.tap('#enter');
     const plates=new Set();
     for(let i=0;i<4;i++){
-      const mark=p.locator('#forestScene .chronicle path:last-child');
-      await mark.waitFor({state:'attached'});
-      plates.add(await mark.getAttribute('d'));
+      const mark=p.locator('#forestScene.live');
+      await mark.waitFor();
+      plates.add(await mark.getAttribute('data-shot'));
+      assert.equal(await mark.locator('svg, img:not([hidden]):not(.speaker)').count(),0);
+      assert.equal(await p.evaluate(async()=> (await import('./js/eclipse/insert.js')).insertView()?.index??null),[0,1,5,null][i]);
       await p.tap('#forestScene button');
     }
     assert.equal(plates.size,4);
@@ -55,20 +57,26 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       });
     }), 'Expected the articulated winter coat and diffuse fur material');
     await p.waitForTimeout(1500);await snap('road');
-    await prop(440.5,212.5,5);
+    await prop(461,204,5);
     assert.equal(await p.locator('#forestScene').count(),0);
     await walk('Inspect');
     await p.evaluate(()=>{__r3.cam.yaw+=.18});
     await p.waitForTimeout(350);
-    await prop(440.5,212.5,5);await view('hare');
+    await prop(461,204,5);await view('hare');
     await p.locator('#forestScene button').last().tap();
     await p.evaluate(()=>{__r3.cam.yaw=0});
     await p.waitForFunction(()=>__r3.scene.getObjectByName('Wayside hare').position.z<210.3);
+    if(process.env.OPEN_ONLY){
+      await p.waitForFunction(()=>__game.P.stats.lostForest.seen.snare==='track');
+      assert.deepEqual(errors,[]);
+      console.log('Legacy opening, live shots, travel and hare choice passed');
+      return;
+    }
     if(process.env.MARK){
       await snap('loose');
       console.log('At the peg',await p.evaluate(()=>[__game.P.x/16,__game.P.y/16,__game.P.jz,document.querySelector('#bUse').textContent]));
       await p.waitForFunction(()=>document.querySelector('#bUse').textContent.includes('Study'),null,{timeout:2500});
-      if(process.env.MARK==='tap')await prop(441.135,212.68,5);
+      if(process.env.MARK==='tap')await prop(461.635,204.18,5);
       else await p.tap('#bUse');
       if(process.env.MARK==='offline'){
         await p.waitForSelector('#forestScene[open]');

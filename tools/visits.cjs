@@ -1,3 +1,4 @@
+const watchInsert=require('./insert-helper.cjs');
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 (async()=>{
@@ -9,7 +10,7 @@ const assert=require('node:assert/strict');
   p.on('pageerror',e=>{errors.push(e.message);console.error(e.stack)});
   p.on('console',m=>{if(m.text().includes('Game frame failed')){errors.push(m.text());console.error(m.text())}});
   await p.route('https://**',r=>r.abort());
-  await p.goto('http://127.0.0.1:8175/play.html?canon');
+  await p.goto((process.env.BASE||'http://127.0.0.1:8175')+'/play.html?canon');
   await p.tap('#start.ready #tapGo');
   await p.tap('#enter');
   await p.waitForSelector('#chronicle.in');
@@ -51,22 +52,17 @@ const assert=require('node:assert/strict');
   await open(444.7,205.1,'burr',5);await choose(1,2,0);await leave();
   await open(440.5,201.9,'tea tin',5);await choose(1,2,0);await leave();
   await open(414.5,196.5,'green leaves');
-  await p.locator('[aria-label="Flowering stem"]').first().tap();
-  for(const b of await p.locator('[aria-label="Paired leaves"]').all())await b.tap();
-  await choose(1,0,2);await leave();
+  await watchInsert(p);
+  await choose(0,1,0,2);await leave();
   await open(418.2,196.5,'axe');await choose(0,2,1);await leave();
   await open(415,205.5,'Outside');
   await p.screenshot({path:'/tmp/watch.jpg'});
-  for(let i=0;i<5;i++){
-    const label=(await p.locator('#betweenBells strong').innerText()).split('·').at(-1).trim();
-    await p.locator('#betweenBells > div button').filter({hasText:label}).tap({timeout:3000});
-  }
+  await watchInsert(p);
   await leave();
   await p.setViewportSize({width:951,height:669});
-  await open(418.2,196.5,'race',15);await choose(1,0,2);await leave();
+  await open(418.2,196.5,'race',15);await choose(0,1,0,2);await leave();
   await open(418.2,196.5,'Eclipse practice',15);await choose(0);
-  await p.locator('#precisionCut input').fill('36');
-  await p.tap('#precisionCut button');await p.tap('#precisionCut button');await leave();
+  await watchInsert(p);await leave();
   await open(414.5,196.5,'Two cups',20);await choose(2);await leave();
   const log=await p.evaluate(()=>__game.P.stats.lostForest.dawn.visits);
   assert.equal(Object.keys(log).length,8);

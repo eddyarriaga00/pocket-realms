@@ -1,3 +1,4 @@
+const watchInsert=require('./insert-helper.cjs');
 const {chromium, webkit} = require('playwright');
 const assert = require('node:assert/strict');
 
@@ -30,29 +31,13 @@ const assert = require('node:assert/strict');
     });
     for (const [width,height] of [[382,580],[594,368],[669,867],[951,585],[385,571],[669,951],[951,669]]) {
       await p.setViewportSize({width,height});
-      for (const [step,name,target] of [[-4,'snag',61],[-3,'shaving',53],[-1,'pear',36],[15,'knot',69],[21,'seal',48]]) {
+      for (const [step,name] of [[-4,'snag'],[-3,'shaving'],[-1,'pear'],[15,'knot'],[21,'seal']]) {
         await p.evaluate(n => startLesson(n),step);
         await p.locator('#forestScene.live footer button').tap({timeout:4000});
-        const panel=p.locator('#precisionCut');
-        const button=panel.locator('button');
-        await button.tap({timeout:4000});
-        assert.equal(await panel.evaluate(d=>d.classList.contains('clean')),false);
-        if (step===15) {
-          const point=await panel.locator('.target').evaluate(g=>{
-            const p=new DOMPoint(0,0).matrixTransform(g.getScreenCTM());
-            return [p.x,p.y];
-          });
-          await p.touchscreen.tap(...point);
-        } else await panel.locator('input').fill(String(target));
-        await button.tap();
-        assert.ok(await panel.evaluate(d=>d.classList.contains('clean')));
-        assert.ok(await panel.evaluate(d=>d.scrollHeight<=d.clientHeight+2 && d.scrollWidth<=d.clientWidth+2 &&
-          d.querySelector('button').getBoundingClientRect().height>=44),name+' overflow '+width);
-        if(step===21)assert.match(await panel.innerText(),width===594?/Ilsa/:/north register/);
-        if(step===-4)assert.match(await panel.innerText(),/yellow stitch/);
-        if (process.env.SHOTS && width===382) await p.screenshot({path:'/tmp/'+name+'.png'});
-        await button.tap();
-        assert.equal(await p.evaluate(id=>finished && story.dawn.lessons[id],name),2);
+        assert.equal(await p.locator('#precisionCut').count(),0);
+        assert.equal(await p.evaluate(()=>finished),false);
+        await watchInsert(p,0,step===21?(width===594?/Ilsa/:/north register/):step===-4?/yellow stitch/:null);
+        assert.equal(await p.evaluate(id=>finished && story.dawn.lessons[id],name),1);
       }
       console.log('passed',width,height);
     }

@@ -1,3 +1,4 @@
+const watchInsert=require('./insert-helper.cjs');
 const { chromium, webkit } = require('playwright');
 const assert = require('node:assert/strict');
 (async () => {
@@ -414,22 +415,7 @@ const assert = require('node:assert/strict');
         await page.screenshot({path:'/tmp/arrival.png'});
       }
       await page.evaluate(()=>testRide.sitDown());
-      await page.waitForSelector('.fm');
-      await page.evaluate(()=>{
-        const svg=document.querySelector('.fm');
-        const p=svg.createSVGPoint();
-        // Simulate board gestures without waiting a frame per pointer sample.
-        svg.setPointerCapture=()=>{};
-        for(const [x,y] of [[36,44],[96,95],[150,124],[214,160],[268,184]]){
-          p.x=x;p.y=y;
-          const t=p.matrixTransform(svg.getScreenCTM());
-          svg.dispatchEvent(new PointerEvent(x===36?'pointerdown':'pointermove',{clientX:t.x,clientY:t.y,pointerId:1}));
-        }
-        for(const b of ['mine','home'])svg.querySelector('[data-b='+b+']').dispatchEvent(new MouseEvent('click'));
-        document.querySelector('.cg-foot button').click();
-        svg.querySelector('[data-b=mine]').dispatchEvent(new MouseEvent('click'));
-        for(let i=0;i<8;i++)document.querySelector('.cg-foot button').click();
-      });
+      for(let i=0;i<5;i++)await watchInsert(page);
       await page.waitForSelector('#forestScene');
       if(process.env.SHOTS){await page.evaluate(()=>window.shot());await page.screenshot({path:'/tmp/evening.jpg'})}
       await page.evaluate(()=>{

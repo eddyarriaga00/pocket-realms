@@ -1,3 +1,4 @@
+import {insertCamera} from './inserts.js';
 import {noticeSuperior} from '../eclipse/standing.js';
 import {railHare} from '../eclipse/echoes.js';
 import {cutterStep,catchReady} from '../eclipse/reedbank.js';
@@ -1587,6 +1588,7 @@ export async function createR3D(G) {
           S.dish.position.z+=((tea.older||!tea.shared?5.12:4.87)-S.dish.position.z)*ease;
           S.dish.position.x=4.62;S.dish.position.y=.843;
           S.dish.visible=!tea.older||tea.shared;
+          if(S.wool&&!tea.cord)S.wool.strands.visible=S.wool.knots[0].visible=S.wool.knots[1].visible=false;
           const rest=tea.served;
           S.x+=((rest?3.81:c.cx-.27)-S.x)*k;S.z+=((rest?5.03:c.cz)-S.z)*k;
           S.tilt+=((rest ? 0 : tea.held ? .78 : .08)-S.tilt)*k;
@@ -3001,6 +3003,43 @@ export async function createR3D(G) {
   }
   // Keep one identity per speaker so the existing rig cache and visibility
   // checks also handle the family. No portrait download per encounter.
+  // Draw the supper signal from the keeper's animated wrist across the cups.
+  // Local to the room, with one batch for the wool and two answering knots.
+  function teaCord(set,keeper,cord){
+    if(!set.wool){
+      const strands=new T.InstancedMesh(new T.CylinderGeometry(.008,.008,1,6),new T.MeshLambertMaterial({color:0xe33238,emissive:0x620b13}),16);
+      strands.name='Supper thread';
+      strands.frustumCulled=false;
+      const knots=[0,1].map(()=>new T.Mesh(new T.SphereGeometry(.021,10,6),new T.MeshBasicMaterial()));
+      set.g.add(strands,...knots);
+      set.wool={strands,knots,m:new T.Object3D(),a:new T.Vector3(),b:new T.Vector3(),start:new T.Vector3(),up:new T.Vector3(0,1,0)};
+    }
+    const {strands,knots,m,a,b,start,up}=set.wool;
+    strands.visible=knots[0].visible=knots[1].visible=true;
+    const flex=cord.flex;
+    set.g.localToWorld(start.set(4.09,1.21+.065*flex,4.28-.092*flex));
+    reach(keeper,'R',start,1,barPole.set(-.6,-.45,0));
+    fist(keeper,'R',.67);
+    const hand=keeper.bones['DEF-handR'];
+    hand.updateWorldMatrix(true,false);
+    set.g.worldToLocal(start.set(.0,.044,0).applyMatrix4(hand.matrixWorld));
+    a.copy(start);
+    for(let i=1;i<=16;i++){
+      const u=i/16;
+      b.set(start.x+(4.23-start.x)*u,start.y+(1.24-start.y)*u-.119*(1-flex)*Math.sin(Math.PI*u),start.z+(5.95-start.z)*u);
+      m.position.lerpVectors(a,b,.5);
+      m.scale.y=a.distanceTo(b)+.002;
+      m.quaternion.setFromUnitVectors(up,a.subVectors(b,a).normalize());
+      m.updateMatrix();strands.setMatrixAt(i-1,m.matrix);
+      if(i===7||i===10){
+        const n=i===7?0:1;
+        knots[n].position.copy(b);
+        knots[n].material.color.setHex(cord.lit>n?0xffec95:0x992224);
+      }
+      a.copy(b);
+    }
+    strands.instanceMatrix.needsUpdate=true;
+  }
   function relation(name,avatar,height=1,age=18){
     return {name,height,look:look3({avatar},{sword:false,age,relation:name})};
   }
@@ -3495,6 +3534,10 @@ export async function createR3D(G) {
         }else person(elias,elias.look,x,y,c.eliasSit?0:null,dt,{idleYaw:keeperPet&&thanks>=1.5?Math.atan2(keeperPet.pose.x*TS-x,keeperPet.pose.z*TS-y):Math.atan2(P.x-x,P.y-y),snap:6,height:elias.height,seated:!!c.eliasSit,still:!!c.eliasSit,alt:c.eliasSit?STEP_SIT:0,always:true,house:!!c.indoors,chore:thanks<1.5?{work:'thanks',beat:thanks}:keeperPet?{work:'petWelcome',beat:t}:c.waveHome>0&&c.waveHome<=1.8?{work:'greet',beat:1.8-c.waveHome}:c.lantern&&!c.eliasSit?{work:'lantern',beat:t}:null});}
       if(c.cast&&!G.indoor)for(const a of c.cast){const A=kin(a.who,c.kin||1),x=a.x*TS,y=a.y*TS;
         person(A,A.look,x,y,null,dt,{always:true,idleYaw:Math.atan2(P.x-x,P.y-y),snap:5,height:A.height,chore:a.baby?{work:'cradle',beat:t}:null});babyOn(chars.get(A),!!a.baby);}
+      if(c.tea?.cord&&c.indoors&&roomFx?.teaSet){
+        const keeper=chars.get(elias)?.ch;
+        if(keeper)teaCord(roomFx.teaSet,keeper,c.tea.cord);
+      }
       gravesTick(c.graves||0,c.searching);
       markTick(c);
       mareTick(c.mare,dt,t);
@@ -4950,7 +4993,9 @@ export async function createR3D(G) {
     scene.add(marks);
     return marks;
   }
+  const insertFrame=insertCamera(R,id=>id==='watch'||id==='escort'?traveler.look:chars.get(G.P)?.ch.look);
   function render() {
+    if(insertFrame(G.gentle))return;
     if(compiling){
       const sheet=warmMaps.shift();
       if(sheet&&!R.getContext().isContextLost()){

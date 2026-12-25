@@ -1,13 +1,14 @@
+const watchInsert=require('./insert-helper.cjs');
 const browserType=require('playwright')[process.env.WEBKIT?'webkit':'chromium'];
 const assert=require('node:assert/strict');
 (async()=>{
-  const browser=await browserType.launch(process.env.WEBKIT?{}:{executablePath:process.env.CHROMIUM});
+  const browser=await browserType.launch(process.env.WEBKIT?{executablePath:process.env.WEBKIT}:{executablePath:process.env.CHROMIUM});
   try{
     const p=await browser.newPage({isMobile:true,hasTouch:true,serviceWorkers:'block'});
     p.setDefaultTimeout(4500);
     await p.route('https://**',r=>r.abort());
     await p.route('**/js/launch.js',r=>r.fulfill({contentType:'text/javascript',body:'export const choice=new Promise(()=>{});'}));
-    await p.goto('http://127.0.0.1:8175/play.html');
+    await p.goto((process.env.BASE||'http://127.0.0.1:8175')+'/play.html');
     await p.evaluate(async()=>{
       document.querySelector('#boot').style.display='none';
       document.querySelector('#start').style.display='none';
@@ -20,8 +21,10 @@ const assert=require('node:assert/strict');
       const {fieldStop}=await import('./js/eclipse/first-class.js');
       window.play=(id,tool)=>{
         const seen={cart:'wait',watch:tool,snag:true,soundPost:true,wellTest:'shade'};
+        if(id==='watch')delete seen.snag;
+        if(id==='soundPost')delete seen.wellTest;
         delete seen[id];
-        const hall={oath:'glass',register:'guard'};
+        const hall={register:'guard'};if(id!=='notes')hall.oath='glass';
         if(id==='dispatch'){
           seen.echo=true;
           seen.archive=tool==='cuff'?'cuff':'paper';
@@ -32,75 +35,26 @@ const assert=require('node:assert/strict');
           choices:id==='bolt'?[['river','Ring'],['still','Hold']]:null
         }:id==='notes'?hallScene(hall,'starHall:study'):
           ['watch','snag','escort'].includes(id)?examStop({step:19,publicExam:true,seen}):fieldStop({step:21,hall,seen});
-        if(scene.id!==id)throw Error(scene.id+' expected '+id);
+        if(scene?.id!==id)throw Error(scene?.id+' expected '+id);
         forestScene({line:0,step:-1,hall,age:18,when:['bolt','cairn'].includes(id)?'Seven years earlier':undefined,dawn:{}},()=>{},()=>{},scene);
       };
     });
-    const tap=async(...seq)=>{for(const i of seq)await p.locator('#forestScene footer button').nth(i).tap()};
     for(const [width,height] of [[435,640],[594,368],[320,568],[951,585]]){
       await p.setViewportSize({width,height});
-      const shot=async name=>{
-        if(process.env.SHOTS&&width===435)await p.screenshot({path:'/tmp/'+name+'.png'});
-        const fits=await p.evaluate(()=>{
-          const d=document.querySelector('#forestScene');
-          const rect=q=>d.querySelector(q).getBoundingClientRect();
-          return d.scrollHeight<=d.clientHeight+1&&d.scrollWidth<=d.clientWidth+1&&
-            rect('.instrument').top>=rect('header').bottom-1&&rect('footer').bottom<=innerHeight;
-        });
-        assert.ok(fits,name+width);
-      };
-      for(const [id,steps] of Object.entries({wardLab:[0,0,1,1,2,2,3,3],inkRoom:[0,0,0],nightRoom:[2,1,2,2,1]})){
-        await p.evaluate(id=>play(id),id);
-        await tap(0);await shot(id);
-        await tap(...steps);await shot(id+'Done');
-        await tap(0,0);
-        assert.equal(await p.locator('#forestScene').count(),0,id);
+      for(const id of ['wardLab','inkRoom','nightRoom','watch','snag','escort','notes','soundPost','wellTest','bolt','cairn','dispatch','echo']){
+        const variants=id==='snag'?['lamp','rope']:id==='dispatch'?['cuff','paper','paperLeft']:['rope'];
+        for(const variant of variants){
+          await p.evaluate(([key,tool])=>play(key,tool),[id,variant]);
+          const btn=p.locator('#forestScene footer button').first();
+          await btn.tap();
+          await watchInsert(p);
+          if(id==='wardLab')await watchInsert(p);
+          if(id==='snag'){await btn.tap();await watchInsert(p,0,/yellow stitch/)}
+          for(let i=0;i<4&&await btn.count();i++)await btn.tap();
+          assert.equal(await p.locator('#forestScene,#storyInsert').count(),0,id);
+        }
       }
-      console.log(width,'Aetheris practicals passed');
-      if(process.argv.includes('--campus'))continue;
-      for(const id of ['cuff','paperLeft','paperRight','bolt','cairn','watch','rope','lamp','escort','notes','soundPost','wellTest','echo']){
-        const snag=id==='rope'||id==='lamp';
-        const dispatch=id==='cuff'||id.startsWith('paper');
-        await p.evaluate(([id,tool])=>play(id,tool),[dispatch?'dispatch':snag?'snag':id,id]);
-        await tap(0);await shot(id);
-        if(dispatch){
-          await tap(1);
-          if(width===435){
-            const r=await p.locator('.instrument svg').boundingBox();
-            if(id==='cuff'){
-              await p.mouse.move(r.x+r.width*.72,r.y+r.height*.6);
-              await p.mouse.down();
-              await p.mouse.move(r.x+r.width*.72,r.y+r.height*(.6-40/210),{steps:5});
-              await p.mouse.up();
-            }else await p.touchscreen.tap(r.x+r.width*(id==='paperLeft' ? .2 : .8),r.y+r.height*.5);
-          }else if(id==='cuff')await tap(0,0,0,0);
-          else await tap(id==='paperLeft'?0:2);
-          await tap(1);
-        }
-        if(id==='bolt')await tap(0,0,0,0,0);
-        if(id==='cairn')await tap(0,0,1);
-        if(id==='watch')await tap(0,1);
-        if(id==='rope')await tap(1,2,2,2,2,2,1);
-        if(id==='lamp'){
-          const r=await p.locator('.instrument svg').boundingBox();
-          await p.mouse.move(r.x+55,r.y+r.height*.85);
-          await p.mouse.down();await p.mouse.move(r.x+r.width*218/340,r.y+r.height*.85,{steps:5});await p.mouse.up();
-          await tap(1);
-        }
-        if(id==='escort')await tap(0,0);
-        if(id==='notes')await tap(1,2,2,2,1);
-        if(id==='soundPost'||id==='wellTest')await tap(0,0,1);
-        if(id==='echo')await tap(0,0,0,0);
-        await shot(id+'Done');
-        await tap(0,0);
-        if(dispatch)await tap(1);
-        if(snag){
-          await p.locator('#precisionCut input').fill('61');
-          await p.tap('#precisionCut button');await p.tap('#precisionCut button');
-        }
-        assert.equal(await p.locator('#forestScene').count(),0,id);
-      }
-      console.log(width,'evidence, bolt, cairns, rescue, notes, post, well and chalk passed');
+      console.log('Field shots passed',width,height);
     }
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

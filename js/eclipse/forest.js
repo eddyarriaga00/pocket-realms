@@ -1,10 +1,11 @@
+import {currentInsert,openingMemory} from './insert.js';
 import {signal} from './personal-history.js';
 import {deerPath,rockHit,crag} from './ridge.js';
 import {inStream} from './ford.js';
 import {actions,fieldwork} from './fieldwork.js';
 import {onRoad} from './hunt.js';
 import {muster,brassSun} from './practicals.js';
-import {hallHint,dialText,turn,target} from './first-class.js';
+import {hallHint} from './first-class.js';
 import {examLine,examResult} from './exam.js';
 import {seasonLine} from './seasons.js';
 import {familyLine,replies} from './years.js';
@@ -309,22 +310,6 @@ const voices=new Map([
   ['Amelia’s diagram','amelia'],['Leo','leo'],['Lily','lily'],
   ['Aetheris · Examiner Sen','sen'],['Examiner Sen','sen']
 ]);
-// Marginal illustrations for the four opening plates. Keep the actual time
-// and page number in text for VoiceOver and when the illustration is hidden.
-const openingMarks=[
-  'M3 28 17 5l5 9 5-6 11 20M12 28v-6a5 5 0 0 1 10 0v6M17 19v5m-2 0h4M26 4l1 3 3 1-3 1-1 3',
-  'M3 24h4v-7l-2-2v-4h3v2h3v-2h3v4l-2 2v7M28 24v-7l-2-2v-4h3v2h3v-2h3v4l-2 2v7h4M12 17h16M12 24q8-12 16 0M4 28q4-2 8 0t8 0 8 0 8 0M20 3l1 3 3 1-3 1-1 3-1-3-3-1 3-1Z',
-  'M9 24c6-6 1-16 11-16s5 10 11 16ZM16 24q4 8 8 0M18 8V6a2 2 0 0 1 4 0v2M12 21h16M20 12l2 3-2 3-2-3ZM6 10l3 2m-5 4h3m27-6-3 2m5 4h-3',
-  'M3 26h34M11 26V15l9-9 9 9v11M8 17 20 5l12 12M18 26v-7a2 2 0 0 1 4 0v7M20 12l2 2-2 2-2-2ZM5 26v-6m-3 1 3-8 3 8M34 26v-6m-3 1 3-8 3 8'
-];
-function openingInk(page){
-  return `<svg class="chronicle" aria-hidden="true" viewBox="0 0 236 36" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round">
-    <path opacity=".65" d="M2 19h55l8-3h22l6 3-6 3H65l-8-3m177 0h-55l-8 3h-22l-6-3 6-3h22l8 3"/>
-    <path fill="currentColor" d="M70 19l6-2 6 2-6 2zm84 0 6-2 6 2-6 2z"/>
-    <path transform="translate(98 2)" stroke-width="1.35" d="${openingMarks[page]}"/>
-  </svg>`;
-}
-
 export function forestScene(state,finish,save,part=trail[state.step],avatar){
   const d=document.createElement('dialog');
   d.id='forestScene';
@@ -347,7 +332,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
     b.textContent=label;
     b.onclick=e=>{
       e.stopPropagation();
-      if(!active()||!d.contains(b)||d.querySelector('#precisionCut'))return;
+      if(!active()||!d.contains(b)||currentInsert())return;
       fn();
     };
     el('footer').append(b);
@@ -358,10 +343,10 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
       state.dawn && state.line === part.lines.length - 1 &&
       (part.id === 'snag' ? 'snag' : part.id === 'shaving' ? 'shaving' : part.id === 'pear' ? 'pear' : state.step === 15 ? 'knot' : state.step === 21 ? 'seal' : null);
     if (!lesson) return nextPage();
-    if (d.querySelector('#precisionCut')) return;
+    if (currentInsert()) return;
     practiceCut(d, lesson, tries => {
       const record = lesson === 'wardStrand' ? state.hall : state.dawn;
-      (record.lessons ??= {})[lesson] = tries;
+      (record.lessons ??= {})[lesson] ??= tries;
       nextPage();
     }, globalThis.__lessonSound, state.publicExam);
   }
@@ -428,11 +413,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
       line='The porter lays a brass key across a sealed envelope. “First lesson. Open it without leaving a mark on the key.”';
     if(part.id==='measure'&&state.line===part.lines.length-1)d.dataset.inspect='notch';
     if(part.id==='waymark')d.dataset.inspect=state.line?'waymarkBack':'waymark';
-    if(state.step===0&&part===trail[0]){
-      d.classList.add('openingPlate');
-      el('.chronicle')?.remove();
-      el('article').insertAdjacentHTML('afterbegin',openingInk(state.line));
-    }
+    if(state.step===0&&part===trail[0])openingMemory(d,state.line);
     if(part.id==='farewell'&&!state.response&&state.signalled&&state.line===0)
       line=state.slack?(state.tableAge===12?'You give him time to put the kettle down. Across the clearing, the kitchen light sinks below the sill.':
         state.tableAge===7||state.practiced?'You keep a little loop round your finger, the way he does. The kitchen light sinks below the sill.':
@@ -528,10 +509,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
     if(revision)[image,title,line]=revision;
     if(part.id==='farewell'&&state.line===2&&signal(state))
       line+=signal(state)==='rope'?' You leave room for the second pull until your fingers hurt.':' For a heartbeat the lamp rises above the sill. High as he could.';
-    // Only the illustrated opening uses a full-screen plate. Dialogue,
-    // choices and prop inspections keep the live renderer underneath.
-    const opening=d.classList.contains('openingPlate');
-    const cine=!closeup&&!opening;
+    const cine=!closeup;
     d.classList.toggle('cine',cine);
     d.classList.toggle('live',cine);
     d.pageStart=performance.now();
@@ -546,17 +524,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
     d.dataset.shot=cine?image:'';
     if(cine)document.body.classList.add('cinePage','cineLive');
     if(closeup)d.classList.add('inWorld');
-    const picture=el('img'),src='icons/eclipse/'+image+'.webp';
-    if(!opening){picture.hidden=true;picture.dataset.want=''}
-    else if((picture.dataset.want||picture.getAttribute('src'))!==src){
-      picture.alt='';
-      picture.hidden=false;
-      picture.onerror=()=>{picture.hidden=true};
-      /* the page keeps its last picture until the next one has arrived, so there is never an empty frame */
-      picture.dataset.want=src;
-      if(!picture.getAttribute('src'))picture.src=src;
-      else{const pre=new Image();pre.onload=()=>{if(picture.dataset.want===src)picture.src=src};pre.onerror=()=>{if(picture.dataset.want===src)picture.hidden=true};pre.src=src}
-    }
+    el('img').hidden=true;
     const birthday=state.step===14&&!state.seasons&&state.line===2?16:state.step===16&&state.line>=1?17:state.step===17&&state.line===1?18:null;
     let when='Age '+(birthday||state.age||12);
     if(state.when)when=state.when;
@@ -597,36 +565,14 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
       title==='This morning · Elias'?'Elias':title;
     el('p').textContent=state.step===2&&state.line===3?
       (state.promise==='light'?'“I know you will,” he says. ':'“You already have,” he says. ')+line:line;
-    if(part.id==='aligned'&&state.hall)el('p').textContent=dialText(state.hall);
+    if(part.id==='aligned'&&state.hall)el('p').textContent=state.hall.pins===3?'The pins hold. The brass sun begins to hum.':'The rings move under your hand. You check the bearings in the margin.';
     el('footer').replaceChildren();
-    let panel;
-    if(part.id==='board'||(part.id==='aligned'&&state.hall)){
-      d.classList.add('practical');
-      panel=el('.instrument');
-      if(!panel){
-        panel=document.createElement('div');
-        panel.className='instrument';
-        el('article').before(panel);
-      }
-    }
     if(part.id==='farewell'&&state.response&&state.line<2){
       farewellShot();
     }else if(part.id==='board'){
-      muster(panel,el('p'),button,value=>{state.result=value;advance()});
+      button('Count the wardens',()=>muster(value=>{state.result=value;advance()}));
     }else if(part.id==='aligned'&&state.hall){
-      if(state.hall.pins===3){
-        brassSun(panel,state.hall,target);
-        button(part.action,advance);
-      }else{
-        const adjust=delta=>{
-          turn(state.hall,delta);
-          save();
-          globalThis.__lessonSound?.(state.hall.miss?'deny':'bell');
-          draw();
-        };
-        brassSun(panel,state.hall,target,adjust);
-        button('Left',()=>adjust(-1));button('Lock',()=>adjust(0));button('Right',()=>adjust(1));
-      }
+      button(state.hall.pins===3?'Read the thread':'Align the rings',()=>brassSun(state.hall,save,advance));
     }else if(part.choices&&state.line===part.lines.length-1){
       for(const [value,label] of part.choices)button(label,()=>{
         state.result=value;
@@ -663,7 +609,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
         state.dawn&&state.age===12&&state.step===9?'Enter the settlement':
         state.dawn&&state.step===21?(state.publicExam?'Release the key':'Open the letter'):state.dawn&&state.step===15?'Practice with Amelia':action;
       if(state.line===0&&Object.hasOwn(actions,part.id)&&(part.id!=='dispatch'||part.evidence)){
-        button(actions[part.id],()=>fieldwork(d,part,button,advance));
+        button(actions[part.id],()=>fieldwork(part,advance));
       }else button(state.line===part.lines.length-1?prompt:part.id==='waymark'?'Turn it over':state.step===1&&state.line===1?'Listen':closeup&&state.step===1?'Take the bell':'Continue',advance);
     }
     const controls=el('aside');
@@ -684,7 +630,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
     if(!pressedHere){e.preventDefault();e.stopImmediatePropagation()}
     pressedHere=false;
   },true);
-  d.addEventListener('click',e=>{if(active()&&!d.farewellBeat&&!d.querySelector('#precisionCut')&&part.id!=='seventhMark'&&!d.classList.contains('practical')&&d.classList.contains('cine')&&!d.classList.contains('choice')&&!e.target.closest('button,input,select,textarea,a,summary,[role=button]'))el('footer button')?.click()}); /* tap anywhere to go on */
+  d.addEventListener('click',e=>{if(active()&&!d.farewellBeat&&!currentInsert()&&part.id!=='seventhMark'&&!d.classList.contains('practical')&&d.classList.contains('cine')&&!d.classList.contains('choice')&&!e.target.closest('button,input,select,textarea,a,summary,[role=button]'))el('footer button')?.click()}); /* tap anywhere to go on */
   d.oncancel=e=>e.preventDefault();
   d.onkeydown=e=>e.stopPropagation();
   document.body.append(d);draw();d.showModal();

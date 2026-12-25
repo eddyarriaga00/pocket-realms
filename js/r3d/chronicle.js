@@ -9,13 +9,7 @@ export function projectChronicle(renderer,art,calm,saver,restore){
   const interval=1000/(saver?15:30);
   function clear(){
     cancelAnimationFrame(frame);
-    const assets=new Set();
-    scene?.traverse(o=>{
-      if(o.geometry)assets.add(o.geometry);
-      if(o.material)assets.add(o.material);
-      if(o.isInstancedMesh)assets.add(o);
-    });
-    for(const a of assets)a.dispose();
+    disposeStage(scene);
     scene=animate=null;
   }
   function close(){
@@ -69,7 +63,17 @@ export function projectChronicle(renderer,art,calm,saver,restore){
   }};
 }
 
-function stage(scene,index){
+export function disposeStage(scene){
+  const assets=new Set();
+  scene?.traverse(o=>{
+    if(o.geometry)assets.add(o.geometry);
+    if(o.material)assets.add(o.material);
+    if(o.isInstancedMesh)assets.add(o);
+  });
+  for(const a of assets)a.dispose();
+}
+
+export function stage(scene,index){
   let seed=171+index;
   const random=()=>((seed=seed*16807%2147483647)/2147483647);
   const [night,haze,moon]=[

@@ -1,3 +1,4 @@
+import {currentInsert} from './eclipse/insert.js';
 import {personalTerms} from './eclipse/personal-history.js';
 import {wardStart,wardHistory} from './eclipse/starts.js';
 import {viewportBounds} from './game-viewport.js';
@@ -7423,6 +7424,7 @@ function drawPeople(){
   ux.restore();
 }
 function draw() {
+  if(currentInsert()){r3?.render();return}
   if(paused && document.getElementById("archiveRun"))return;
   const tr = trauma * trauma * 6;
   const sx = tr ? rand(-tr, tr) + kick.x : kick.x, sy = tr ? rand(-tr, tr) + kick.y : kick.y;
@@ -11855,7 +11857,7 @@ const simulation = fixedSteps(step => {
   } else update(step);
 });
 let last = performance.now();
-let qualityDirty = false, coveredSince = 0, storyWarmAt = 0;
+let qualityDirty = false, coveredSince = 0;
 let lost = false, miniAt = 0, mapAt = 0;
 function releaseControls() {
   for (const stop of heldControls) stop();
@@ -11995,16 +11997,10 @@ function runFrame(now) {
   cineTick(frame); CUTS.tick(frame); if (started && paused && (phoneOpen() || cine)) riftQTick(frame);
   // Menus already pause simulation. Keep network, controller and phone callbacks
   // alive, but don't render a hidden world or continuously rebuild map pins.
-  // Illustrated pages cover the whole screen. Submit one preparation frame
-  // and one for deferred scenery, then let the GPU sleep until the page closes.
-  if(started&&paused&&!qualityDirty&&document.querySelector('#forestScene.openingPlate[open]')){
-    if(storyWarmAt>now)return;
-    storyWarmAt=storyWarmAt?Infinity:now+600;
-  }else storyWarmAt=0;
   const atlas = $('#map').classList.contains('open');
   // In-person visits keep rendering while simulation and quest timers pause.
   const covered = !document.body.classList.contains('cineLive') && ((keeperOpen && !G3.visitPanel) || atlas || $('#journal').classList.contains('open') || phoneOpen() || $('#bag').classList.contains('open'));
-  if (qualityDirty || !started || !paused || !covered) {
+  if (qualityDirty || !started || !paused || !covered || currentInsert()) {
     coveredSince = 0;
     framePhase='draw';
     draw();
