@@ -181,6 +181,23 @@ function build(shot,look){
     for(let i=0;i<3;i++)box(k,brass,.22+.074*i,0,.06,.046,.064,.1+i%2*.09);
     return k;
   }
+  // Reveal the saved hero's handwriting from left to right. The paper and
+  // signature share the same prop transform, even while a page is moving.
+  function autograph(parent,x,y,z,start,end){
+    const sheet=document.createElement('canvas');
+    sheet.width=384;sheet.height=112;
+    const pen=sheet.getContext('2d');
+    pen.font='italic bold 88px Georgia,serif';
+    pen.fillStyle='#25142a';
+    pen.textAlign='center';pen.textBaseline='middle';
+    pen.fillText(opt.heroName||'Traveler',192,56,360);
+    const map=keep(new T.CanvasTexture(sheet));
+    map.colorSpace=T.SRGBColorSpace;
+    const mat=keep(new T.MeshBasicMaterial({map,transparent:true,depthWrite:false}));
+    const geo=keep(new T.PlaneGeometry(.86,.27,64,1));
+    put(new T.Mesh(geo,mat),parent,x,y,z).rotation.x=-pi/2;
+    act(t=>geo.setDrawRange(0,6*Math.floor(64*step(t,start,end))));
+  }
   if(id==='notch'){
     elevation=.19;
     box(props,'grain',0,.65,0,3.1,.58,.29).rotation.z=pi/2;
@@ -543,7 +560,7 @@ function build(shot,look){
     const moving=group(props,.57,.37,0);
     const page=leaf(moving,0,0,0,1.07,1.32);
     const overlay=id==='inkRoom'||id==='notes'||id==='dispatch';
-    const mark=group(moving,0,.047,0);
+    const mark=group(moving,['register','pin','signature'].includes(id)?-.065:0,.047,0);
     if(id==='echo'){
       for(let i=0;i<6;i++){
         const stair=box(props,brass,.32+i*.095,.32,.38-i*.14,.44,.048,.14);
@@ -564,26 +581,98 @@ function build(shot,look){
       cyl(mark,red,0,0,0,.2,.022);
       act(t=>{handle.position.y=.049+.88*(1-step(t,.74,2.12)+step(t,2.24,3.49));mark.visible=t>=2.12});
       line(mark,ice,[[-.16,.02,.1],[.12,.027,-.03],[.08,.025,-.09],[.31,.025,-.18]],.011);
-    }else if(id==='pin'){
-      const pin=group(props,0,.47,0);
-      line(pin,brass,[[-.51,0,.18],[.09,0,.16],[.33,0,-.14],[.56,0,-.23]],.059);
-      ring(pin,brass,-.57,0,.18,.091,.027);
-      act(t=>{pin.rotation.y=2.37*(1-step(t,.57,2.62));pin.position.y=.47+.38*(1-step(t,.74,2.8))});
-      if(opt.lamp)box(mark,light,0,0,0,.147,.039,.24);else ring(mark,ice,0,.01,0,.21);
+    }else if(id==='pin'||id==='register'){
+      // The mark on Bram's charcoal print echoes the page chosen at Ilsa's
+      // counter. Hold the changed page in frame even when the player skips.
+      if(id==='pin'){
+        const pin=group(props,-.51,.45,0);
+        line(pin,brass,[[-.39,0,.17],[.09,0,.16],[.33,0,-.14],[.43,0,-.22]],.059);
+        ring(pin,brass,-.43,0,.17,.091,.027);
+        act(t=>{pin.rotation.y=2.37*(1-step(t,.57,2.62));pin.position.y=.45+.38*(1-step(t,.74,2.8))});
+      }else{
+        const brassKey=key(props,-.51,.43,-.24);
+        if(opt.dispatch==='line'||opt.dispatch==='sound'){
+          autograph(props,-.59,.36,.29,3.08,4.78);
+        }else{
+          const script=line(props,ink,[[-.9,.36,.37],[-.72,.36,.17],[-.67,.36,.43],[-.58,.36,.22],[-.43,.36,.37],[-.2,.36,.14]],.018);
+          act(t=>script.geometry.setDrawRange(0,6*Math.floor(script.geometry.index.count*step(t,3.08,4.78)/6)));
+        }
+        if(opt.dispatch==='line'){
+          const shade=group(props,-.85,.33,.13);
+          bulb(shade,ink,0,0,0,.115,.007,.17);
+          for(let i=-1;i<=2;i++)
+            bulb(shade,ink,i*.049,0,.15,.022,.007,.125-.019*Math.abs(i));
+          act(t=>{
+            shade.visible=t>=2.57&&t<5.38;
+            shade.position.x=-.93+.72*step(t,3.08,4.78);
+            shade.scale.setScalar(step(t,2.57,3.12)*(1-step(t,4.78,5.38)));
+          });
+        }
+        act(t=>brassKey.rotation.y=-.38*(1-step(t,.45,1.72)));
+      }
+      // A small relief lifts out of the charcoal after the outlines appear.
+      act(t=>{
+        mark.scale.setScalar(.001+step(t,1.86,3.19));
+        mark.scale.y*=.055+.945*step(t,2.94,4.14);
+      });
+      if(opt.drawing==='lamp'){
+        ring(mark,ink,0,0,-.33,.065);
+        for(const side of [-1,1]){
+          line(mark,ink,[[0,0,-.29],[side*.19,0,-.15],[side*.16,0,.2],[0,0,.23]],.021);
+        }
+        box(mark,ink,0,0,-.14,.44,.022,.035);
+        const lantern=group(mark,0,.093,.19);
+        lantern.rotation.x=-.88;
+        cyl(lantern,oak,0,.045,0,.156,.06);
+        for(const s of [-1,1])box(lantern,brass,s*.117,.204,0,.023,.28,.052);
+        const flame=bulb(lantern,light,0,.19,0,.083,.127,.086);
+        cyl(lantern,oak,0,.35,0,.167,.041);
+        mesh(lantern,new T.ConeGeometry(.18,.128,8),iron,0,.429,0);
+        ring(lantern,brass,0,.522,0,.046,.012).rotation.x=0;
+        act((t,gentle)=>flame.scale.y=.127+(gentle?0:.013*Math.sin(t*9)));
+      }else if(opt.drawing==='well'){
+        ring(mark,ink,0,0,0,.32,.026);
+        cyl(mark,blue,0,.023,0,.25,.03);
+        for(let i=0;i<10;i++){
+          const a=i*pi/5;
+          box(mark,i%2?iron:0x727581,.278*Math.sin(a),.066,.278*Math.cos(a),.158,.128,.076).rotation.y=a;
+        }
+        for(const s of [-1,1])box(mark,oak,s*.26,.254,0,.05,.35,.056);
+        box(mark,wood,0,.42,0,.65,.056,.06);
+        cyl(mark,brass,0,.303,0,.011,.22);
+        cyl(mark,oak,0,.17,0,.066,.096);
+        ring(mark,brass,0,.215,0,.068,.009);
+        const ripple=ring(mark,ice,0,.044,0,.215);
+        act(t=>ripple.scale.setScalar(.04+.96*step(t,3,4.59)));
+      }else{
+        // The drawing was lost from this save. Compare the surviving key.
+        key(props,-.52,.44,.44);
+        for(let i=0;i<3;i++)box(mark,ink,-.18+i*.18,0,0,.08,.025,i===1?.46:.24);
+        box(mark,ink,0,0,-.14,.63,.025,.055);
+      }
     }else{
       if(id==='notes'){
         for(let i=0;i<3;i++){
           const a=group(mark,0,0,(i-1)*.31);
           line(a,red,[[-.14,0,0],[0,0,-.14],[.14,0,0]],.022);a.rotation.y=[-1.57,1.57,pi][i];
         }
-      }else if(id==='signature'&&!opt.name){
-        const crescent=mesh(mark,new T.TorusGeometry(.285,.038,9,32,4.5),ink,0,.01,0);
-        crescent.rotation.x=pi/2;
+      }else if(id==='signature'&&opt.signature==='name'){
+        autograph(mark,.05,.01,.235,1.68,4.05);
+      }else if(id==='signature'){
+        if(opt.signature==='moon'){
+          const crescent=mesh(mark,new T.TorusGeometry(.285,.029,7,32,4.5),ink,0,.01,0);
+          crescent.rotation.set(pi/2,0,.89);
+          const lid=line(mark,0x652969,[[.18,.01,-.22],[-.095,.01,0],[.18,.01,.22]],.022);
+          act(t=>{lid.visible=t>2.5;lid.position.x=.14*(1-step(t,2.5,4.5))});
+        }else{
+          box(mark,ink,0,0,.05,.68,.02,.038);
+          const groove=box(mark,0x652969,0,0,-.07,.68,.02,.038);
+          act(t=>groove.scale.x=.68*step(t,2.68,4.01));
+        }
       }else{
         const path=line(mark,id==='inkRoom'?red:id==='reverse'?0x924dbd:ink,[[-.37,0,.08],[-.24,0,-.16],[-.15,0,.11],[.05,0,-.09],[.09,0,.07],[.36,0,-.19]],.022);
         act(t=>{const geo=path.geometry;geo.setDrawRange(0,6*Math.floor(geo.index.count*step(t,1.62,3.95)/6))});
       }
-      if(id==='register')key(props,-.44,.43,.14);
       if(id==='reverse'){
         const taper=candle(props,-.77,.36,.49);
         act(t=>{taper.position.x=-.83+1.37*step(t,.48,3.2);fire.position.x=taper.position.x});
@@ -622,20 +711,21 @@ function build(shot,look){
     const dist=span*(1-.136*detail)/(.65*Math.min(maxAspect,aspect));
     // Start on the eyes, then cut down to the hands and ease back on the reply.
     const closeAtStart=!['shaving','seal','register','notes','inkRoom','toll','crossing','span'].includes(id);
-    const holdOnProp=['pear','wardStrand','snag','flour','homeLight','toll','board','knot','vigil','aligned','dispatch','pin','signature'].includes(id);
+    const holdOnProp=['pear','wardStrand','snag','flour','homeLight','toll','board','knot','vigil','aligned','dispatch','pin','signature','register'].includes(id);
     const face=actor&&!gentle&&((closeAtStart&&t<1.18)||(!holdOnProp&&t>shot.duration-1.21));
     if(actor){
       const dt=Math.min(.06,t-prevTime);prevTime=t;
       actor.root.rotation.y=.08;
       animate(actor,dt,{speed:0,look:aim.set(0,.45,.1),gentle,still:true});
       actor.root.updateMatrixWorld(true);
-      const stroke=step(t,1.48,2.55)-step(t,2.96,4.2);
+      const stroke=id==='register'?0:step(t,1.48,2.55)-step(t,2.96,4.2);
       const cross=step(t,2.21,2.84);
       const hx=casting?-.71+.48*stroke+.46*stroke*cross:-.83+.39*stroke;
       const hy=casting?.88+stroke*(.68-.57*cross):.57+.17*stroke;
       reach(actor,'R',aim.set(hx,hy,-.25+.39*stroke),1,poleDir);
       fist(actor,'R',casting?.23:.51);
-      reach(actor,'L',aim.set(.91,.53,-.16),1,poleDir.set(1,-.42,-.33));
+      const margin=id==='signature'||id==='register'||id==='pin';
+      reach(actor,'L',aim.set(margin?1.11:.91,.53,margin?-.32:-.16),1,poleDir.set(1,-.42,-.33));
       fist(actor,'L',.39);poleDir.set(-1,-.38,-.18);
     }
     const y=id==='escort' ? .93 : id==='watch' ? .72 : .62;

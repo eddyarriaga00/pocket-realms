@@ -4,7 +4,7 @@ import {restoreCollege,hallScene,hallHint,turn,dialText,hallStation,fieldLeg,fie
 import {chapterLayout} from '../js/eclipse/interiors.js';
 import {populate,tickHouse,houseHint,interact} from '../js/eclipse/household.js';
 import {passage,memories} from '../js/eclipse/passage.js';
-import {termChapters} from '../js/eclipse/term.js';
+import {restoreTerm,termChapters} from '../js/eclipse/term.js';
 import {standing,attend} from '../js/eclipse/college.js';
 
 import {campusLayout,campusScene,wings} from '../js/eclipse/campus.js';
@@ -242,3 +242,37 @@ assert.doesNotMatch(landmarkNote('font',filed)[1],/Compare/);
 assert.doesNotMatch(memories(filed),/empty guard post|promised to count|shadow without a body|rope go slack|copied the stitch/);
 assert.doesNotMatch(termChapters(filed).s1.offer,/shadow crossed|Two knocks/);
 console.log('Recovered hall, arch, unfinished report and ambiguous register records passed');
+
+// Only the sequential Aetheris chain can prove a missing handoff. Never
+// re-award a quest, reset a valid hunt, or drop unrelated side contracts.
+for(const [id,kind] of [['s1','slime'],['s5','wolf']]){
+  for(const [record,expected] of [[true,12],[{},12],[{base:18},12],[{base:null},12],[{base:'10'},10],[{base:9},9],[{base:0},0]]){
+    const stats={lostForest:{campaign:true,college:true,done:true},k:{[kind]:12},
+      trackedQuest:id,nq:{on:{[id]:record,errand:{base:3}}},npcDone:9};
+    restoreTerm(stats);
+    const once=clone(stats);
+    restoreTerm(stats);
+    assert.deepEqual(stats,once);
+    assert.equal(stats.nq.on[id].base,expected);
+    assert.equal(stats.nq.on.errand.base,3);
+    assert.equal(stats.trackedQuest,id);
+    assert.equal(stats.npcDone,9);
+    assert.equal(Object.keys(stats.nq.done).length,id==='s5'?4:0);
+    assert.equal(stats.lostForest.entry,undefined);
+  }
+}
+const proof={lostForest:{campaign:true,done:true,college:true},trackedQuest:'s1',
+  nq:{on:{s1:true,s7:{base:0}},done:{s2:1,errand:1}}};
+restoreTerm(proof);
+assert.equal(proof.trackedQuest,undefined);
+assert.deepEqual(proof.nq.on,{s7:{base:0}});
+assert.equal(proof.nq.done.errand,1);
+assert.equal(proof.lostForest.signature,undefined);
+assert.doesNotMatch(termChapters(proof.lostForest).s6.beat,/asked Bram/);
+for(const lostForest of [undefined,{campaign:true,done:true},{campaign:true,college:true,done:false}]){
+  const stats=clone({lostForest,nq:{on:{s7:true,s1:{}},done:{}}});
+  const before=clone(stats);
+  restoreTerm(stats);
+  assert.deepEqual(stats,before);
+}
+console.log('First-term handoffs, hunt baselines and pre-college saves passed');

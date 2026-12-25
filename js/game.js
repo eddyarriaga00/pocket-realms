@@ -36,7 +36,7 @@ import {settle,afterMealPage,restoreSettlement} from './eclipse/settlement.js';
 import {chapterDoor,findScene,roomNotes} from './eclipse/interiors.js';
 import {archive} from './eclipse/archive.js';
 import {tutorial} from './eclipse/tutorials.js';
-import {termChapters,termCast} from './eclipse/term.js';
+import {termChapters,termCast,restoreTerm} from './eclipse/term.js';
 import {openHallPlan} from './eclipse/hall-plan.js';
 import {forestBounds,wardBounds,storyMini,openSurvey} from './eclipse/atlas.js';
 import {remember,tombstone,recordedSave} from './eclipse/memorial.js';
@@ -5812,7 +5812,7 @@ $('#talk').addEventListener('click', e => {
     };
     const f=P.stats.lostForest;
     if(f?.college&&f.seen?.dispatch&&['s1','s2','s3','s4','s5','s6','s7'].includes(q.id)){
-      tutorial(q.id,f,b.dataset.entry,accept);
+      tutorial(q.id,f,b.dataset.entry,accept,P.name);
     }else accept();
     return;
   }
@@ -9806,6 +9806,7 @@ function load() {
       blade: s.blade || 1, cloak: !!s.cloak, pick: !!s.pick, plate: !!s.plate, bossKills: s.bossKills || 0, lvl: s.lvl || 1, xp: s.xp || 0, quest: s.quest || 0, feats: s.feats || {},
       slots: Array.isArray(s.slots) && s.slots.length === 3 ? s.slots : P.slots });
     Object.assign(P.stats, s.stats || {}); P.stats.got = { ...s.stats?.got };
+    restoreTerm(P.stats);
     // Earlier childhood saves can carry the bridge choice only on the child.
     const forest=P.stats.lostForest, bridge=forest?.child?.said?.firstBridge;
     if(forest?.campaign&&!forest.done&&forest.edition===1){

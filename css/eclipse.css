@@ -1421,7 +1421,7 @@ body.r3d.breachFarewell #subs {
 @keyframes lampReveal {from{opacity:1}to{opacity:0}}
 
 /* Cinematic inserts leave the game canvas visible even over a menu. */
-body.inInsert .underInsert,body.inInsert #childGame,body.inInsert #talk,body.inInsert #forestScene {visibility:hidden!important}
+body.inInsert #cine,body.inInsert .underInsert,body.inInsert #childGame,body.inInsert #talk,body.inInsert #forestScene {visibility:hidden!important}
 body.inInsert dialog.underInsert::backdrop,body.inInsert #forestScene::backdrop,#storyInsert::backdrop {background:transparent!important;backdrop-filter:none!important}
 #storyInsert[open] {
   position:fixed;inset:0!important;border:0!important;outline:0;margin:0!important;

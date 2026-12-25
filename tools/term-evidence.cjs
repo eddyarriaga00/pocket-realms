@@ -7,7 +7,8 @@ const {chromium,webkit}=require('playwright'),assert=require('node:assert/strict
  try{
   for(const [entry,width,height] of [['lamp',320,568],['well',440,956]]){
    const archive=process.argv.includes('--archive')?(entry==='lamp'?'cuff':'paper'):null;
-   const p=await b.newPage({viewport:{width,height},isMobile:true,hasTouch:true,serviceWorkers:'block'});
+   const viewport=process.argv.includes('--landscape')?{width:640,height:435}:{width,height};
+   const p=await b.newPage({viewport,isMobile:true,hasTouch:true,serviceWorkers:'block'});
    p.setDefaultTimeout(110000);
    const errors=[];
    p.on('pageerror',e=>console.error(e.message)||errors.push(e.message));
@@ -17,7 +18,7 @@ const {chromium,webkit}=require('playwright'),assert=require('node:assert/strict
        window.termTest={
          arrive(archive){
            closeTalk();
-           const f=P.stats.lostForest={campaign:true,edition:1,done:true,college:true,age:18,step:21,score:100,signature:innerWidth===320?'name':'moon',seen:{archive,dispatch:innerWidth===320?'sound':'line',farewell:'wrist',straggler:true},rescue:'bridge'};
+           const f=P.stats.lostForest={campaign:true,edition:1,done:true,college:true,age:18,step:21,score:100,signature:${width===320}?'name':'moon',seen:{archive,dispatch:${width===320}?'sound':'line',farewell:'wrist',straggler:true},rescue:'bridge'};
            applyForestArrival(f);
          },
          visit(id){
@@ -49,6 +50,20 @@ const {chromium,webkit}=require('playwright'),assert=require('node:assert/strict
        await p.screenshot({path:'/tmp/witness-'+entry+'.png'});
      }
      await p.tap('#talkBtns '+(i?'[data-talk=accept]':'[data-entry='+entry+']'));
+     await p.waitForSelector('#storyInsert[open]');
+     assert.equal(await p.isVisible('#cineSkip'),false);
+     assert.equal(await p.isVisible('#cineCount'),false);
+     if(process.env.SHOTS&&[0,1,6].includes(i)){
+       if(process.argv.includes('--watch')){
+         await p.evaluate(()=>{__r3.render=window.shot});
+         await p.waitForTimeout(3650);
+         await p.screenshot({path:process.env.SHOTS+'/'+entry+'-'+(i+1)+'-mid.jpg'});
+         await p.waitForSelector('#storyInsert button:has-text("Skip")',{state:'detached',timeout:20000});
+         await p.evaluate(()=>{__r3.render=()=>{}});
+       }else await p.tap('#storyInsert button:has-text("Skip")');
+       await p.evaluate(()=>window.shot());
+       await p.screenshot({path:process.env.SHOTS+'/'+entry+'-'+(i+1)+'.jpg'});
+     }
      await watchInsert(p,i===5&&width!==320?1:0,i===1?(entry==='lamp'?/cottage lamp/:/well/):null);
      if(i===5)await watchInsert(p);
      await p.waitForSelector('#talk.open',{state:'detached',timeout:5000});
@@ -57,7 +72,7 @@ const {chromium,webkit}=require('playwright'),assert=require('node:assert/strict
        await p.reload();
        await p.tap('#start.ready #tapGo');
        await p.waitForSelector('body.playing');
-       await p.evaluate(()=>{__r3.render=()=>{}});
+       await p.evaluate(()=>{window.shot=__r3.render;__r3.render=()=>{}});
      }
      if(!i&&archive)assert.equal(await p.evaluate(()=>__game.P.stats.lostForest.seen.archive),archive);
      if(!i)assert.deepEqual((await p.evaluate(()=>termTest.read())).slice(0,2),[entry,true]);

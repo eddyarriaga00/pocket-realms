@@ -6,6 +6,36 @@ export const termCast = new Map([
   ['nettle', {avatar:3,relation:'Nettle',role:'Aetheris · Hearth cook'}]
 ]);
 
+// These seven lessons unlock in order. A later active lesson proves the
+// earlier handoffs, but reveals neither the player's choices nor rewards.
+export function restoreTerm(stats){
+  const f=stats.lostForest,q=stats.nq;
+  if(!f?.campaign||!f.done||!f.college||!q)return;
+  const record=o=>o&&typeof o==='object'&&!Array.isArray(o);
+  if(!record(q)||(q.on!=null&&!record(q.on))||(q.done!=null&&!record(q.done)))return;
+  const on=q.on??={},done=q.done??={};
+  let later=false;
+  for(let index=7;index>0;index--){
+    const id='s'+index;
+    if(later&&!done[id])done[id]=1;
+    if(done[id]){
+      delete on[id];
+      if(stats.trackedQuest===id)delete stats.trackedQuest;
+    }
+    if(done[id]||on[id])later=true;
+  }
+  // Without a baseline every future subtraction is NaN. Start at the
+  // current count only when no valid progress can be recovered.
+  for(const [id,kind] of [['s1','slime'],['s5','wolf']]){
+    if(!on[id])continue;
+    if(!record(on[id]))on[id]={};
+    const current=stats.k?.[kind]||0;
+    const base=on[id].base;
+    const count=typeof base==='string'&&/^\d+$/.test(base)?Number(base):base;
+    on[id].base=Number.isSafeInteger(count)&&count>=0&&count<=current?count:current;
+  }
+}
+
 // The first college assignment shares the existing quest counters and
 // rewards. Save the first account and the signature on Corin’s post.
 export function termChapters(f){
@@ -15,12 +45,14 @@ export function termChapters(f){
     f.hall?.record==='seal'?'Sen kept the originals under seal. This morning a third slip arrived, signed backwards. ':'';
   const warning=f.seen?.archive==='paper'?'Sen sent word about the upside-down sun. Never sign a page like that. ':
     f.seen?.archive==='cuff'?'Sen sent me the black thread. It left a line of ink on my scissors. ':'';
-  const record=lamp?'the forest lamp':well?'the ward well':'your entrance exam';
+  const record=lamp?'the forest lamp':well?'the ward well':'the entrance exam';
   const proof=lamp
     ? (f.seen?.farewell==='wick'?'You put your measuring thread in the wick. The fibres left a double twist in the wax.':f.seen?.farewell==='wrist'?'The thread at your wrist has two knots. I taught Elias the second one.':'I made the hook that held that lamp. Elias wore through two of them.')
     : well
-      ? (f.seen?.escort?'My neighbour’s little one came home with every stitch intact. Asked me if wood can talk.':f.seen?.straggler?'You stopped to tie a sandal with an examiner counting the seconds. That child is my neighbour.':'You kept the gate open for the last light. My neighbour and his little boy came through together.')
-      : 'You left the road open until the last cart was safe. Elias would have waited too.';
+      ? (f.seen?.escort?'My neighbour’s little one came home with every stitch intact. Asked me if wood can talk.':f.seen?.straggler?'You stopped to tie a sandal with an examiner counting the seconds. That child is my neighbour.':
+        f.seen?.cart==='wait'?'You kept the gate open for the last light. My neighbour and his little boy came through together.':
+        'I made the handle on that well. My neighbour’s little boy used to lean over the rim and shout down at his echo.')
+      : 'Elias would turn the clasp in his fingers while he waited for you to come home.';
   const reply=lamp?'Two little tugs. Safe.':well?'The boy made it home.':'Leave the way open.';
   const home=f.seen?.promiseHome==='letters'
     ? ' On market day I wrote to Daniel, “I made a friend.”'
@@ -39,7 +71,7 @@ export function termChapters(f){
         : f.rescue==='bridge'?'Elena’s fever root saw us through the winter. The masons still owe us a bridge.':f.rescue==='straps'?'Elena tells me you saved the crossing. She still walks it every week.':'Elena sent word that you’d be here.')+
         ' I’m Ilsa. That brass key opens your field book. Aetheris wants three readings from the slimes outside the gate. Before you go, write down the first place you learned to keep someone safe. The lamp by the cottage, or the well at the exam?',
       wait:'Keep the key against the page. Take three readings by defeating slimes beyond the safe streets, then come back to me.',
-      done:'You wrote about '+record+'. Look what happened under it. Each time you used Eclipse, the ink climbed another line. There’s no upper mark. Take this pin to Bram. He made its twin for Elias.',
+      done:'You wrote about '+record+'. Look what happened under it. Three readings. Each one higher than the last. There’s no upper mark. Take this pin to Bram. He made its twin for Elias.',
       sys:'Eclipse · No upper limit recorded.',
       beat:'I opened my field book with the brass key and wrote about '+record+'. Ilsa sent me to the man who made Elias’s pin.'
     },
@@ -81,7 +113,7 @@ export function termChapters(f){
       wait:'The crags have veins of orange iron. Forge an Iron Blade in Backpack → Craft. If you’ve already made a stronger blade, bring that.',
       done:'Keep the edge level. Easy. There. See the white slash above the red line? Corin tried for years to do that. His name used to be here too. The wood has forgotten it. What shall I cut above your mark? Your name, or a crescent moon?',
       sys:named?'Bram carves your name. A violet shadow slips out of the letters.':f.signature==='moon'?'Bram cuts a crescent. A second curve begins beneath the grain.':'A second line appears beneath the grain.',
-      beat:'My blade cut above the twentieth mark. I asked Bram to carve '+sign+' above it. Nettle has the rubbing.'
+      beat:'My blade cut above the twentieth mark. '+(named||f.signature==='moon'?'I asked Bram to carve '+sign+' above it. ':'')+'Nettle has the rubbing.'
     },
     s7:{
       title:'Someone to Remember',

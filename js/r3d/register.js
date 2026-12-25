@@ -147,12 +147,13 @@ export function mountMeasure(room){
       cut=slash.visible?Math.min(1,cut+dt*3.5):0;
       slash.scale.x=cut;
       slash.position.x=-.17*(1-cut);
-      if(sign&&!inscription){
+      const signed=sign==='name'||sign==='moon';
+      if(signed&&!inscription){
         inscription=signature(sign,name);
         mount.add(inscription);
       }
       if(inscription){
-        inscription.visible=!!sign;
+        inscription.visible=signed;
         // As the Margin speaks, a faint copy peels away from the fresh cut.
         inkTime=Math.min(1,inkTime+dt);
         const echo=inscription.children[0],u=Math.max(0,(inkTime-.32)/.68);
