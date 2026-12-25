@@ -625,15 +625,18 @@ export function firstNight(f,room){
   const inside=room==='keeperHome';
   const cleared=f.step>1||m.measure;
   const lit=f.step>0;
+  // Older slots may only record the lamp. Don't send a player back down
+  // the road for missing evidence, or claim a climb they chose to bypass.
   if(f.dawn?.road){
-    add('Look at what you’re holding',m.waking);
-    if(m.waking)add('Follow the old road north',m.tags);
-    if(m.tags)add('Climb the fallen cedar',m.trunk);
-    if(m.trunk)add('Reach the red banners',m.banners);
+    if(!lit||m.waking)add('Look at what you’re holding',m.waking);
+    if(m.waking&&(!lit||m.tags))add('Follow the old road north',m.tags);
+    if(m.tags&&(!lit||m.trunk))add(m.trunk==='passed'?'Pass the fallen cedar':'Climb the fallen cedar',m.trunk);
+    if(m.trunk&&(!lit||m.banners))add('Reach the red banners',m.banners);
   }else if(f.dawn){
-    add('Inspect the wooden fish',m.waking);
-    if(m.waking)add('Escape the roots',m.reach);
-  }else add('Free the hare from the copper loop',m.snare||lit);
+    if(!lit||m.waking)add('Inspect the wooden fish',m.waking);
+    if(m.waking&&(!lit||m.reach))add('Escape the roots',m.reach);
+  }else if(!lit||m.snare)add(m.snare==='track'?'Lift the wire and follow the frost':
+    m.snare==='free'?'Free the hare from the copper loop':'Inspect the hare snare',m.snare);
   if(m.snare||lit||(f.dawn&&(f.dawn.road?m.banners:m.reach)))add('Light the lamp by the birches',lit);
   if(!cleared&&f.supperWalk==='going')add('Walk home with Elias',false);
   else if(lit)add('Find the twelfth mark on the red post',cleared);
@@ -665,7 +668,7 @@ export function firstNight(f,room){
   if(!inside&&f.step===1&&m.measure&&h.thread)instructions='Go back through the cottage door to finish helping Elias.';
   const tasks=rows.filter(([,done])=>!inside||!done).map(([text,done])=>'<li '+(done?'class="done"':'aria-current="step"')+'><span aria-hidden="true">'+(done?'✓':'◇')+'</span><div>'+text+
     (!done?'<small>'+instructions+'</small>':'')+'</div></li>').join('');
-  const early=!cleared&&(m.snare||(f.dawn&&lit));
+  const early=f.step===1&&!cleared;
   const visit=!inside&&early&&!f.supperWalk&&(!h.practiced||!h.goodBowl)?
     '<p class="jentry">Optional · At the red post choose Supper to have a meal and practice with Elias. You can come back to the post afterward.</p>':'';
   const supper=inside&&!cleared&&!h.goodBowl?'<p class="jentry">Optional · '+[

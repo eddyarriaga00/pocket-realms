@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {firstNight,objective} from '../js/eclipse/forest.js';
 import {storyCue} from '../js/eclipse/score.js';
 const f={edition:1,step:0,seen:{},household:{}};
-import {passage} from '../js/eclipse/passage.js';
+import {passage,memories} from '../js/eclipse/passage.js';
 for(const firstBridge of [undefined,'mine']){
   const night={edition:1,age:12,step:1,dawn:{road:1,firstBridge},seen:{}};
   const post=passage(night);
@@ -16,6 +16,21 @@ for(const firstBridge of [undefined,'mine']){
   night.household={thread:2};
   assert.match(objective(night).hint,/back inside/);
 }
+for(const road of [false,true]){
+  const old={edition:1,step:1,dawn:{road},seen:{waking:true,measure:true}};
+  const html=firstNight(old);
+  assert.equal(html.match(/aria-current/g)?.length,1);
+  assert.match(html,/Reach the cottage/);
+  assert.doesNotMatch(html,/old road north|Escape the roots/);
+  assert.doesNotMatch(memories(old),/on the sill/);
+  for(const sillReply of [false,true]){
+    old.dawn.sillReply=sillReply;
+    assert.match(memories(old),sillReply?/There you are/:/never finished/);
+  }
+}
+const bypass=firstNight({edition:1,step:0,dawn:{road:true},seen:{waking:true,lantern:true,tags:true,berries:true,trunk:'passed'}});
+assert.match(bypass,/Pass the fallen cedar/);
+assert.doesNotMatch(bypass,/Climb the fallen cedar/);
 const h=f.household;
 const check=(match,inside=false)=>{
   const json=JSON.stringify(f);
@@ -27,7 +42,9 @@ const check=(match,inside=false)=>{
   return html;
 };
 assert.doesNotMatch(check(/hare/),/Elias|Arlen|sword|window/);
-f.seen.snare='track';check(/lamp/);
+f.seen.snare='track';
+assert.doesNotMatch(check(/lamp/),/Free the hare|choose Supper/);
+assert.match(firstNight({...f,step:1}),/choose Supper/);
 h.peel=3;
 assert.match(check(/south mat/,true),/good bowl/);
 f.step=1;check(/twelfth/);

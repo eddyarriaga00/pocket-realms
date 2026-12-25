@@ -318,5 +318,24 @@ export function initRooms(api) {
     sfx(sound[a.job]||(a.job?'page':'ui'));save(true);
   }
   const mat=px(RDOOR,RH),windowPoint=px(10,.55);
-  return { household,speak,hint:()=>houseHint(cur), near, doorNear, enter, leave, blocked, action, use, tick, view, close, isOpen, get chapter(){return inside&&cur.chapter}, get inside() { return inside; }, get dancing() { return inside && dancing; }, get escaping(){return inside&&cur.house?.escape}, get exitPoint(){return this.escaping?windowPoint:mat}, get out() { return out; }, kindOf, doorOf };
+  // During the breach, pointing at the south mat sends players away from
+  // Elias. Leave the initial choice open, then follow the actual room props.
+  const focus=px(0,0);
+  function guidance(){
+    const h=cur.house;
+    if(h?.escape)return windowPoint;
+    if(!h?.alarm)return mat;
+    if(h.family&&!h.mem.response&&!h.mem.thread)return null;
+    if(h.mem.thread===1){
+      const desk=cur.pieces.find(piece=>piece[0]==='study');
+      if(!desk)return null;
+      focus.x=OX+desk[1]*T;focus.y=OY+desk[2]*T;focus.label='Desk';
+    }else{
+      const keeper=h.people[0];
+      if(!keeper)return null;
+      focus.x=OX+keeper.x*T;focus.y=OY+keeper.z*T;focus.label='Elias';
+    }
+    return focus;
+  }
+  return { guidance,household,speak,hint:()=>houseHint(cur), near, doorNear, enter, leave, blocked, action, use, tick, view, close, isOpen, get chapter(){return inside&&cur.chapter}, get inside() { return inside; }, get dancing() { return inside && dancing; }, get escaping(){return inside&&cur.house?.escape}, get exitPoint(){return this.escaping?windowPoint:mat}, get out() { return out; }, kindOf, doorOf };
 }

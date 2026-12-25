@@ -3359,15 +3359,18 @@ function use(a0) {
       const house=ROOM.view().L.house;
       if(house.climb)return;
       house.climb=.001;
-      house.farewellTime=1.9;
+      // A completed signal survives an interruption on the sill. The player
+      // still climbs out manually and the outside checkpoint waits for landing.
+      const resolved=typeof f.dawn?.sillReply==='boolean';
+      house.farewellTime=resolved ? .72 : 1.9;
       document.body.classList.add('breachFarewell');
-      if(f.dawn&&!f.dawn.sillReply){
+      if(f.dawn&&!resolved){
         chat('Elias',f.dawn.bridgeReply?'Just like the bridge. Two knocks.':'Twice on the sill. So I know you’re there.');
         let once=false;
         sillCue=sceneCue('Knock',()=>{
           house.knockAt=house.farewellTime;sfx('cord');buzz(12);
           if(!once){once=true;return 'Again'}
-          f.dawn.sillReply=true;
+          f.dawn.sillReply=true;save(true);
           chat('Elias','There you are. Now go.');
           sfx('answerCord');
           house.farewellTime=Math.min(.72,house.farewellTime);
@@ -6909,7 +6912,11 @@ function update(dt) {
         const rate=waiting?(G3.gentle?.38:.6):1;
         h.farewellTime=Math.max(0,h.farewellTime-dt*rate);
         sillCue?.progress(1-h.farewellTime/1.9);
-        if(!h.farewellTime){sillCue?.close();sillCue=null;if(G3.gentle)h.climb=1}
+        if(!h.farewellTime){
+          if(waiting){P.stats.lostForest.dawn.sillReply=false;save(true)}
+          sillCue?.close();sillCue=null;
+          if(G3.gentle)h.climb=1;
+        }
         return;
       }
       h.climb+=dt/1.42;
@@ -7939,11 +7946,12 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
   $('#quest').classList.toggle('brief', !ROOM.chapter&&performance.now() - qBriefAt > (SET.longMessages ? 14000 : 7000));
   // distance in metres and an arrow that points the way relative to the camera, kept fresh without redrawing the chip
   const g = $('#quest .gps'); if (!g) return;
-  const exit=ROOM.inside?ROOM.exitPoint:HOME.inside?HOME.exitPoint:null;
+  const exit=ROOM.inside?ROOM.guidance():HOME.inside?HOME.exitPoint:null;
+  if(ROOM.inside&&!exit){g.hidden=true;return}
   const t = exit || (!P.dead && qtCache && !(qtCache.dead || qtCache.gone || qtCache.down) && Number.isFinite(qtCache.x - P.x) && Number.isFinite(qtCache.y - P.y) ? qtCache : null); g.hidden = !t; if (!t) return;
   const dx = t.x - P.x, dy = t.y - P.y, m = mapMetres(Math.hypot(dx, dy) / T), fa = r3 && r3.camera ? Math.atan2(-r3.camera.matrixWorld.elements[10], -r3.camera.matrixWorld.elements[8]) : -Math.PI / 2;
   let rel = Math.atan2(dy, dx) - fa; rel = Math.atan2(Math.sin(rel), Math.cos(rel));
-  g.querySelector('b').textContent = exit ? (ROOM.escaping?'Sill':'Exit') : m < 1000 ? m + ' m' : (m / 1000).toFixed(1) + ' km'; g.querySelector('i').style.transform = `rotate(${rel.toFixed(3)}rad)`;
+  g.querySelector('b').textContent = exit ? (exit.label||(ROOM.escaping?'Sill':'Exit')) : m < 1000 ? m + ' m' : (m / 1000).toFixed(1) + ' km'; g.querySelector('i').style.transform = `rotate(${rel.toFixed(3)}rad)`;
 }
 function renderUsePrompt(){
   document.body.classList.toggle('gullRock',!!P.pk?.rock);

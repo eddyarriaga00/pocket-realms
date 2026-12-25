@@ -121,20 +121,43 @@ async function breach(p,style){
     for(let i=0;i<3;i++)await p.evaluate(()=>window.renderShot());
     await p.screenshot({path:'/tmp/cellar.jpg'});
   }
+  const guide=async label=>p.waitForFunction(want=>{
+    const chip=document.querySelector('#quest .gps');
+    return chip&&(want?(!chip.hidden&&chip.querySelector('b').textContent===want):chip.hidden);
+  },label,{timeout:3000});
+  await guide(null);
   if(response==='help'){await spot(7,4);await tap('Help')}
   if(response==='freeze'){await spot(7,8.4);await tap('Freeze')}
   if(response==='warn'){await spot(5.9,6.25);await tap('Warn')}
   if(response==='search'){await spot(10,6.7);await tap('Search')}
   if(response!=='help'){await spot(7,4);await tap('Talk')}
+  await guide('Desk');
   await spot(10,6.7);await tap('Take cord');
+  await guide('Elias');
   await spot(7,4);await tap('Bind');await tap('Hold');await tap('Answer');await tap(style==='fast'?'Keep lit':'Thank him');
   if(style==='mixed')await restore();
+  await guide('Sill');
   await spot(10,1.3);await tap('Unlatch');await tap('Climb out');
-  if(process.env.KNOCK){
+  const replied=!!process.env.KNOCK;
+  if(replied){
     await p.tap('#sceneCue',{timeout:2000});
     assert.equal(await p.innerText('#sceneCue b'),'Again');
     await p.tap('#sceneCue',{timeout:2000});
     assert.ok(await p.evaluate(()=>__game.P.stats.lostForest.dawn.sillReply));
+  }
+  if(process.env.RELOAD_SILL){
+    if(!replied)await p.waitForSelector('#sceneCue',{state:'detached',timeout:7500});
+    assert.ok(await p.evaluate(value=>Object.values(localStorage).some(raw=>{
+      try{
+        const f=JSON.parse(raw)?.stats?.lostForest;
+        return f?.dawn?.sillReply===value&&f?.household?.escape==='open'&&f.step===1;
+      }catch{return false}
+    }),replied),'Sill decision missing before vault');
+    await restore();
+    assert.equal(await p.evaluate(()=>__game.room.chapter),'keeperHome');
+    await tap('Climb out');
+    assert.equal(await p.locator('#sceneCue').count(),0);
+    console.log('Sill restored',replied);
   }
   await p.waitForFunction(()=>__game.P.stats.lostForest.step===2,null,{timeout:10000});
   await spot(440.4,210.5);
@@ -155,7 +178,7 @@ async function breach(p,style){
   assert.equal(await p.evaluate(()=>document.body.classList.contains('threadWait')),false);
   await spot(440.4,210.5);
   await tap('Look back');
-  if(process.env.KNOCK)assert.match(await p.innerText('#forestScene p'),/Two knocks on the sill/);
+  assert.equal((await p.innerText('#forestScene p')).includes('Two knocks on the sill'),replied);
   await p.tap('#forestScene footer button',{timeout:5000});
   await p.locator('#precisionCut input').fill('57',{timeout:5000});
   await p.tap('#precisionCut button');await p.tap('#precisionCut button');

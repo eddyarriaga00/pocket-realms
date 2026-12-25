@@ -105,6 +105,9 @@ export function memories(f){
     f.bell&&(f.bell==='read'?'Elias moved my bell. He scratched a warning inside the rim.':'If the bell rings, take the north window. Run to the birches.'),
     f.dawn?.firstBridge&&!m.wreck&&(f.dawn.firstBridge==='mine'?'Elias drew stairs beside the burned ferry. Look for chisel marks.':'Two children made it home without a boat. Look for short steps by the water.'),
     m.measure&&'Elias measured twelve winters on the red post.',
+    typeof f.dawn?.sillReply==='boolean'&&(f.dawn.sillReply?
+      'I knocked twice on the sill. Elias said, “There you are.”':
+      'Elias asked for two knocks on the sill. I never finished the signal.'),
     m.farewell&&(m.farewell==='wrist'?'I wear the length of thread that held us together.':'The last thread between us burns in the lamp.'),
     f.awakened&&'I cut through the shade’s attack. Eclipse has no ceiling.',
     f.keepsake&&({bell:'I kept the brass bell from my blanket. It stirs when something hunts nearby.',thread:f.dawn?'I kept Elias’s measuring spool.':'I kept Elias’s measuring thread. One knot, one span.',book:'I kept the anatomy book. The spine has been mended twice.'})[f.keepsake],
