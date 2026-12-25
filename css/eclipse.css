@@ -1277,3 +1277,27 @@ body.threadWait.forestPath :is(#quest,.miniwrap,#hud .tl,#hotbar,#zoomPill){visi
 #tabbody .reedKit b{font:500 16px Cinzel,Georgia,serif}
 #tabbody .reedKit p{font:16px/1.3 'EB Garamond',Georgia,serif;margin:5px 0;color:#e0d1bf}
 #tabbody .reedKit button{width:100%;min-height:44px;margin-top:5px;background:#36292d;border:1px solid #997854;color:#fff3da;font:16px Georgia,serif}
+
+/* Keep care off the movement HUD. The same sheet opens from Pause and the trail. */
+#ecPause.trailPets{overflow:auto;place-items:safe center;overscroll-behavior:contain}
+.trailPets .petBook{width:min(100%,390px);display:grid;gap:12px;color:#f3ebe0;font:18px/1.3 'EB Garamond',Georgia,serif}
+.petBook header,.petBook form,.petBook .petBond{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.petBook .petPair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.petBook button,.petBook input{box-sizing:border-box;min-width:0;min-height:44px;padding:8px 12px;border:1px solid #b398796e;background:#1d1921;color:inherit;font:inherit;overflow-wrap:anywhere}
+.petBook button:only-child{grid-column:1/-1}
+.petBook button[aria-pressed=true],.petBook button:active{border-color:#e0bb85;background:#392b2d;color:#ffe5bd}
+.petBook button:disabled{opacity:.62;font-size:15px}
+.petBook article{display:grid;gap:10px;border-block:1px solid #b398796e;padding:14px 0}
+#ecPause .petBook article small{letter-spacing:.12em;line-height:1.4;color:#e9bdcf}
+.petBook input{flex:1;background:#0c0b11}
+.petBook p{margin:0;color:#dbd2c8}
+.petBook .petBond{font-size:15px;color:#f0ceb0}
+.petBook .bondTrack{flex:1;height:5px;background:#594a47}
+.petBook .bondTrack i{display:block;height:100%;background:linear-gradient(90deg,#d98ab8,#efd2a9)}
+body:has(#ecPause.trailPets) :is(#toast,#siteBanner){visibility:hidden}
+@media(orientation:landscape) and (max-height:550px){
+  .trailPets .petBook{width:min(100%,640px);grid-template-columns:1fr 1fr;gap:8px 16px;font-size:16px}
+  .petBook header,.petBook .petPair:first-of-type{grid-column:1/-1}
+  .petBook article{grid-row:3/5;padding:7px 0}
+  .petBook button{padding:6px}
+}

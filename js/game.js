@@ -2,7 +2,7 @@ import {trackIndex,walkBack,listenAgain,railHare} from './eclipse/echoes.js';
 import {bankAction,workBank,braid,bridgeMemory,cordHint} from './eclipse/reedbank.js';
 import {outsidePull} from './eclipse/thread.js';
 import {plankAction,plankNote,birdAt,turnBird,birdNotes,brokenRoad} from './eclipse/forest-secrets.js';
-import {signals,greetAnimal,supperMemory,familiarGreeting} from './eclipse/trail-life.js';
+import {petCare,petOrder,signals,greetAnimal,supperMemory,familiarGreeting} from './eclipse/trail-life.js';
 import {fieldChain,wildFoe,witnessLoss,retreat} from './eclipse/field-combat.js';
 import {roadTraders,roadMemory,roadStops,roadFavors,favorAt,coastLetters,roadGreeting} from './eclipse/road-trade.js';
 import {ARMOUR,armourIcon,wornArmour,wearArmour,afterArmour,protection} from './eclipse/armour.js';
@@ -2913,10 +2913,11 @@ function carvingAction(){
 }
 function animalAction(){
   const pet=r3?.trailFriend;
-  if(!pet||pet.greeted||pet.owner!==P.stats.trailBonds||paused||traveling||P.dead||P.riding||P.car||P.pk||P.swim||P.board||P.moving||fishing||boss||G3.indoor||CH.hunter||CH.game||CH.mark||CH.flint||CH.catch)return;
+  if(!pet||pet.owner!==P.stats.trailBonds||paused||traveling||P.dead||P.riding||P.car||P.pk||P.swim||P.board||P.moving||fishing||boss||G3.indoor||CH.hunter||CH.game||CH.mark||CH.flint||CH.catch)return;
   const kind=pet.route[1], record=P.stats.trailBonds[kind];
   if(!record?.level||Math.hypot(P.x/T-pet.pose.x,P.y/T-pet.pose.z)>=2.2)return;
   const low=!!P.stance;
+  if(record.adopted||pet.greeted)return {k:record.adopted?'Care':'Befriend',sub:record.name||(kind==='cat'?'Cat':'Hound'),animal:kind,care:true};
   const key=record.signal||(kind==='cat'?(low?'palm':'blink'):(low?'hand':'tap'));
   if(signals[key])return {k:signals[key][0],sub:kind==='cat'?'Cat':'Hound',animal:kind,low};
 }
@@ -3141,8 +3142,9 @@ function use(a0) {
     const now=animalAction();
     if(now?.animal!==a.animal||now.k!==a.k)return;
     const f=P.stats.lostForest,c=f.child;
+    if(now.care)return openTrailPets(now.animal);
     const reply=greetAnimal(r3.trailFriend,P.stats.trailBonds[a.animal],now.low,c&&!c.done?c.ageNow:heroAge(f));
-    if(reply){toast(reply,3700);save();renderUsePrompt()}
+    if(reply){r3.trailFriend.reaction=null;toast(reply,3700);save();renderUsePrompt()}
     return;
   }
   if(a.resumeChapter){
@@ -5845,7 +5847,7 @@ function kidProfile() {
   if(!E&&c.waved)rows.push(['On the road','I raised my free hand. Elias waved back from the post.']);
   if(!E)for(const kind of ['dog','cat']){
     const bond=P.stats.trailBonds?.[kind],cue=signals[bond?.signal];
-    if(cue)rows.push([kind==='dog'?'Trail hound':'Boathouse cat',cue[1]+(bond.returns?' We found each other again.':'')]);
+    if(cue)rows.push([bond.name?esc(bond.name):kind==='dog'?'Trail hound':'Boathouse cat',cue[1]+(bond.returns?' We found each other again.':'')]);
   }
   const face = E ? '' : `<div class="stage"><img id="mBig" src="${heroIcon(P.look.avatar, heroAge(f))}" alt=""></div>`;
   return `<div class="kidPage"><div class="kidTop">${face}<div><small>${ageLabel(f)}</small><h3>${who}</h3><p>${lead}</p></div></div>
@@ -8309,6 +8311,78 @@ function visitCottage(){
   renderQuest();
 }
 /* the story's pause screen: a dark page with the objective and a short list, as in the games it looks up to */
+function openTrailPets(kind='dog',fromPause=false){
+  if(overlayOpen()||P.dead||traveling)return;
+  pauseForMenu();paused=true;document.body.classList.add('menu-open');
+  const d=document.createElement('div');
+  d.id='ecPause';d.className='trailPets';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-label','Pets');
+  const bonds=P.stats.trailBonds??={};
+  const nearby=()=>{
+    const e=r3?.nearbyPets?.[kind];
+    return e?.owner===bonds&&Math.hypot(P.x/T-e.pose.x,P.y/T-e.pose.z)<2.2?e:null;
+  };
+  const label=k=>bonds[k]?.name||(k==='cat'?'Boathouse cat':'Trail hound');
+  const draw=()=>{
+    const pet=bonds[kind],owned=pet?.adopted,here=nearby(),cat=kind==='cat';
+    const place=cat?'by the boathouse on the western bank':'on the road between the red post and the cottage';
+    const status=!owned?'Wild':pet.order==='follow'?'Walking with you':pet.order==='stay'?'Waiting where you asked':'On familiar ground';
+    const btn=(id,text,disabled=false)=>`<button data-act="${id}" ${disabled?'disabled':''}>${text}</button>`;
+    const meal=pet?.fed===clock.day?'Fed today':P.inv.cfish>0?'Feed · 1 cooked fish':P.inv.cooked>0?'Feed · 1 cooked meat':'Needs cooked fish or meat';
+    const affection=pet?.affection||0;
+    const lesson=affection<4?'Learn a trick at 4.':affection<8?'Learn to forage at 8.':affection<12?'Find two berries at 12.':'Fully bonded.';
+    const hint=!owned?(!here||!pet?.signal?`Find the ${cat?'cat':'hound'} ${place}. Stand still nearby for three seconds, then use the greeting.`:
+      'You know each other now. Invite your new friend along or leave them on their usual path.'):
+      !here?'Companions join you outside in the forest. Call one at a time.':"Crouch for care. Each activity builds affection once a day. "+lesson;
+    d.innerHTML=`<section class="petBook"><header><small>Forest companions</small>${btn('close','Done')}</header>
+      <div class="petPair">${['dog','cat'].map(k=>`<button data-act="${k}" aria-pressed="${k===kind}">${esc(label(k))}</button>`).join('')}</div>
+      <article><small>${cat?'Cat':'Hound'} · ${status}</small>
+      ${owned?`<form><input aria-label="Pet name" autocomplete="off" maxlength="18" value="${esc(label(kind))}"><button>Rename</button></form>
+      <div class="petBond">Affection <span class="bondTrack" aria-hidden="true"><i style="width:${Math.min(100,affection*100/12)}%"></i></span> ${pet.affection||0} / 12</div>`:''}
+      <p>${hint}</p></article>
+      <div class="petPair">${owned?
+        (here?btn('pet',cat?'Scratch cheeks':'Scratch ears')+btn('brush','Brush coat')+btn('play',pet.order!=='follow'?'Play & follow':'Play chase')+btn('feed',meal,pet.fed===clock.day||!(P.inv.cfish>0||P.inv.cooked>0))+
+          (affection>=4?btn('trick',cat?'High five':'Give paw'):'')+
+          (affection>=8?btn('find',pet.found===clock.day?'Foraged today':'Find berries',pet.found===clock.day):''):'')+
+        (here&&pet.order==='follow'?btn('stay','Wait here'):btn('follow',here?'Follow me':'Call to me'))+
+        (pet.order!=='home'?btn('home',cat?'Back to boathouse':'Back to trail'):''):
+        here&&pet?.signal?btn('adopt','Adopt & follow'):here?btn('greet',cat?'Slow blink':'Tap twice'):''}</div>
+      ${fromPause?btn('back','‹ Back to pause'):''}</section>`;
+  };
+  d.onsubmit=e=>{
+    e.preventDefault();
+    const name=d.querySelector('input').value.trim().replace(/\s+/g,' ').slice(0,18);
+    if(!name)return;
+    bonds[kind].name=name;save(true);draw();
+  };
+  d.onclick=e=>{
+    const action=e.target.closest('[data-act]')?.dataset.act;
+    if(action==='close'||e.target===d)return closePause();
+    if(action==='back'){closePause();return openPause()}
+    if(action==='cat'||action==='dog'){kind=action;return draw()}
+    if(!action)return;
+    const pet=bonds[kind],entry=nearby();
+    if(!pet||(!entry&&!['follow','home'].includes(action)))return;
+    const cat=kind==='cat';
+    if(action==='greet'){
+      const f=P.stats.lostForest;
+      const reply=greetAnimal(entry,pet,false,f.child&&!f.child.done?f.child.ageNow:heroAge(f));
+      if(reply){closePause();toast(reply,3700);save(true);renderUsePrompt()}
+      return;
+    }
+    const lines={trick:cat?'raises a paw to meet your hand.':'offers his paw.',find:'leads you to ripe frostberries.',adopt:'is coming with you. Crouch nearby for care.',stay:'will wait here.',follow:'will follow you outdoors.',
+      home:cat?'returns to the boathouse.':'returns to the cottage road.',feed:'finishes every bite.',
+      pet:cat?'leans into your palm.':'tilts his head for another scratch.',brush:'settles under the brush.',play:cat?'darts around your boots.':'races around you.'};
+    if(petCare(pet,action,P.inv,clock.day)){
+      if(action==='find')give('berry',pet.affection>=12?2:1,P.x,P.y);
+      if(action==='play'&&pet.order!=='follow')petOrder(bonds,kind,'follow');
+      r3.carePose(entry,action);
+    }else if(!petOrder(bonds,kind,action,entry?.pose))return;
+    if(entry&&pet.order==='follow'){entry.atX=entry.pose.x;entry.atZ=entry.pose.z;entry.ox=entry.oz=0}
+    if(entry&&action==='home')entry.response=0;
+    closePause();save(true);renderUsePrompt();toast(label(kind)+' '+lines[action],2800);
+  };
+  draw();document.body.appendChild(d);
+}
 function closePause() { const d = document.getElementById('ecPause'); if (!d) return; d.remove(); paused = overlayOpen(); resetTiming(); document.body.classList.toggle('menu-open', paused); }
 function openPause() {
   if (document.getElementById('ecPause')) { closePause(); return; }
@@ -8316,11 +8390,12 @@ function openPause() {
   pauseForMenu(); const q = $('#quest'), t = currentObjectiveTitle(), h = q.querySelector('small')?.textContent || '';
   const d = document.createElement('div'); d.id = 'ecPause'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', 'Paused');
   const recipes=fieldRecipes(),ready=recipes.filter(canCraft).length, pin=pinnedRecipe();
-  const rows = [['resume', 'Resume'], ['journal', 'Journal'], ['map', 'Map'], ['pack', 'Pack'], !childActive()?['craft','Craft']:null,recipes.length?['armour','Armour']:null, exploringEclipse()?['arts','Skills']:null, cottageRevisit() ? ['home', 'The cottage'] : null, tires() ? ['beast', 'Bestiary'] : null, tires() ? ['med', 'Meditate'] : null, ['self', 'Character'], ['set', 'Settings']].filter(Boolean);
+  const rows = [['resume', 'Resume'], ['journal', 'Journal'], ['map', 'Map'], ['pack', 'Pack'], !childBeat()?.asElias?['pets','Pets']:null, !childActive()?['craft','Craft']:null,recipes.length?['armour','Armour']:null, exploringEclipse()?['arts','Skills']:null, cottageRevisit() ? ['home', 'The cottage'] : null, tires() ? ['beast', 'Bestiary'] : null, tires() ? ['med', 'Meditate'] : null, ['self', 'Character'], ['set', 'Settings']].filter(Boolean);
   d.innerHTML = `<div class="epIn"><small>${esc($('#clock').textContent || '')}</small><h2>Paused</h2><i class="epRule"></i>${t ? `<p class="epObj"><b>${esc(t)}</b><span>${esc(h)}</span></p>` : ''}${recipes.length?`<div class="epGear"><small>Field kit</small><b>${armourSummary()}</b>${recipes.includes(pin)?`<button data-p="plan">Pinned · ${pin.name} ›<span class="epCount">${planProgress(pin)}</span></button>`:''}</div>`:''}<nav>${rows.map(([k,n])=>`<button data-p="${k}">${n}${k==='craft'&&ready?`<span class="epCount">${ready} ready</span>`:''}</button>`).join('')}</nav></div>`;
   d.addEventListener('click', e => { const k = e.target.closest('[data-p]')?.dataset.p; if (!k) { if (e.target === d) closePause(); return; }
     sfx('ui'); closePause();
     phoneBack = ['journal','map','pack','craft','armour','plan','arts','self','set'].includes(k);
+    if(k==='pets')return openTrailPets(P.stats.trailBonds?.cat?.order==='follow'?'cat':'dog',true);
     if (k === 'home') visitCottage(); else if (k === 'journal') openJournal('story'); else if (k === 'map') toggleMap(true); else if(k==='armour'||k==='craft'||k==='plan'){
       const plan=k==='plan'&&pinnedRecipe();
       craftFilter=k==='armour'?'armour':plan?'all':ready?'ready':'all';

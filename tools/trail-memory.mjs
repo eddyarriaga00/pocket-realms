@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {observeStag,shyAnimal,companion,greetAnimal,supperMemory,familiarGreeting} from '../js/eclipse/trail-life.js';
+import {petOrder,petCare,observeStag,shyAnimal,companion,greetAnimal,supperMemory,familiarGreeting} from '../js/eclipse/trail-life.js';
 import {checkpoint} from '../js/checkpoint.js';
 import {populate,tickHouse} from '../js/eclipse/household.js';
 for(const fps of [20,60,120]){
@@ -58,3 +58,42 @@ assert.equal(shyAnimal(stag,2.6,0,.016,()=>true,true),false);
 assert.equal(shyAnimal(stag,2.6,0,.016,()=>true,false),true);
 assert.equal(observeStag(stag,{},4,true,.016),false);
 console.log('Stag familiarity, interruption, slot isolation and flight passed');
+
+for(const fps of [20,60,120]){
+  const bonds={dog:{level:1,signal:'tap'},cat:{level:1,signal:'blink'}};
+  const inv={cfish:1,cooked:2};
+  assert.equal(petOrder(bonds,'dog','follow'),false);
+  assert.ok(petOrder(bonds,'dog','adopt'));
+  const pet=bonds.dog;
+  assert.equal(petCare(pet,'trick',inv,1),false);
+  for(let day=1;day<=3;day++){
+    for(const action of ['pet','play','brush','feed'])assert.ok(petCare(pet,action,inv,day));
+    assert.equal(petCare(pet,'feed',inv,day),false);
+    assert.ok(petCare(pet,'brush',inv,day));
+    assert.equal(pet.affection,day*4);
+    assert.ok(petCare(pet,'trick',inv,day));
+    assert.equal(petCare(pet,'find',inv,day),day>=2);
+    assert.equal(petCare(pet,'find',inv,day),false);
+  }
+  assert.deepEqual(inv,{cfish:0,cooked:0});
+  assert.equal(petCare(pet,'feed',inv,4),false);
+  const e={pose:{},route:['','dog'],clear:(x,z)=>z>=0};
+  function step(x){
+    Object.assign(e.pose,{x:0,z:0});
+    companion(e,'dog',x,1,false,1/fps,bonds,4);
+  }
+  for(let i=0;i<fps*10;i++)step(4*i/fps);
+  assert.ok(e.pose.x>37&&e.pose.x<40);
+  assert.ok(petOrder(bonds,'dog','stay',e.pose));
+  const pos=e.pose.x;
+  step(89);assert.equal(e.pose.x,pos);
+  assert.ok(petOrder(bonds,'dog','follow'));
+  step(89);assert.ok(e.pose.x>87);
+  assert.ok(petOrder(bonds,'cat','adopt'));
+  assert.equal(pet.order,'home');
+  assert.ok(petOrder(bonds,'dog','follow'));
+  assert.equal(bonds.cat.order,'home');
+  companion(e,'dog',20,0,true,.02,{},5);
+  assert.equal(e.atX,null);
+}
+console.log('Companion care, orders, slot isolation, daily limits and travel passed');

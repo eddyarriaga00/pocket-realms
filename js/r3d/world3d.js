@@ -3021,7 +3021,15 @@ export async function createR3D(G) {
     for(const hub of brickCart.hubs)hub.rotation.x=(pose.z-340)*Math.cos(pose.yaw)/.30;
   }
   let lastTrailX=Infinity,lastTrailZ=Infinity;
+  const nearbyPets=api.nearbyPets={};
+  let touchingPet=null;
+  api.carePose=(entry,action)=>{
+    const dx=entry.pose.x-G.P.x/TS,dz=entry.pose.z-G.P.y/TS;
+    entry.sideAngle=action==='play'?null:cam.yaw+(dx*Math.cos(cam.yaw)-dz*Math.sin(cam.yaw)>0?1:-1)*Math.PI/2;
+    entry.reaction=action;entry.response=2.4;
+  };
   function trailTraffic(P,dt,t){
+    touchingPet=nearbyPets.cat=nearbyPets.dog=null;
     api.trailFriend=null;
     if(brickCart)brickCart.root.visible=false;
     if(!G.started||FL!==1||!P.stats.lostForest?.campaign||G.indoor||G.studio||
@@ -3034,7 +3042,9 @@ export async function createR3D(G) {
     for(const entry of passers){
       const {route,actor,pose}=entry;
       const cutter=route[0]==='Reed cutter'&&!f.done&&!inWard(f);
-      if(Math.abs(px-route[2])>24||Math.abs(pz-(cutter?216:route[3]))>26){entry.watchTime=entry.dwell=entry.patience=entry.response=0;entry.greeted=false;continue;}
+      const order=P.stats.trailBonds?.[route[1]];
+      const wait=order?.order==='stay'&&order.waitAt;
+      if(order?.order!=='follow'&&(Math.abs(px-(wait?wait[0]:route[2]))>24||Math.abs(pz-(wait?wait[1]:cutter?216:route[3]))>26)){entry.watchTime=entry.dwell=entry.patience=entry.response=0;entry.greeted=false;continue;}
       if(cutter){
         const stillTalking=entry.greeted&&t-entry.greetTime<1.3;
         if(cutterStep(entry,f,G.streetPaused||stillTalking?0:dt))G.cutterCrossed(f);
@@ -3081,8 +3091,16 @@ export async function createR3D(G) {
         actor.wag=near&&!!pet?.friendly;
         if(pet){
           actor.response=pet.response;
-          if(pet.friendly&&!pet.greeted&&pet.patience>.4&&distance<2.2&&!G.streetPaused)
-            api.trailFriend=pet;
+          actor.reaction=pet.reaction;
+          actor.joy=!G.gentle&&pet.reaction==='play'?pet.response:0;
+          if(distance<2.2&&pet.friendly){
+            nearbyPets[kind]=pet;
+            if(!P.moving&&!P.riding&&!P.swim&&!(P.atkT>0)&&!P.car&&!P.pk&&!(P.jT>0)&&pet.response>0&&pet.reaction&&pet.reaction!=='play'&&pet.sitting)
+              touchingPet=pet;
+            const care=order?.adopted||pet.greeted;
+            if(pet.patience>.4&&!G.streetPaused&&(!care||P.stance||!order?.adopted)&&
+               (!api.trailFriend||!care))api.trailFriend=pet;
+          }
         }
         const grazing=kind==='deer'&&!frightened&&
           (entry.watching?entry.watchTime>=(familiar?.7:4):pose.resting&&distance>4);
@@ -3533,15 +3551,16 @@ export async function createR3D(G) {
     /* the helm sits back on the seat, not on the bow */
     const cartOn=!!(P.car&&P.car.cart&&drv), seat=bikeOn&&drv&&(P.car.boat||cartOn)?(drv.m.userData.seat||0)*TS:0, helm=seat?drv.m.rotation.y:0;
     if(api._jar?.userData.lb){ for(const [b,q0] of api._jar.userData.lb) b.quaternion.copy(q0); api._jar.userData.lb=null; } /* take last frame's lean off the spine before the clip is laid over it */
-    const me = person(P, pl, heroX+Math.sin(helm)*seat, heroY+Math.cos(helm)*seat, Mo&&mu<.95?rideYaw-Math.PI/2*Math.min(1,Math.max(0,(.92-mu)/.24)):vault?Math.PI:G.started ? (facing && !P.car ? Math.atan2(facing.x - F.x, facing.y - F.y) : rideBoard ? Math.PI + .72 - rideBoard.head + (rideBoard.trick && rideBoard.trick.k === 'spin' ? rideBoard.trick.u * Math.PI * 3 : 0) : Math.PI / 2 - P.angle) : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, {
+    const touch=touchingPet&&!facing&&!G.cut&&!G.cine&&!P.sit&&P.stance!=='crawl'?touchingPet:null;
+    const me = person(P, pl, heroX+Math.sin(helm)*seat, heroY+Math.cos(helm)*seat, Mo&&mu<.95?rideYaw-Math.PI/2*Math.min(1,Math.max(0,(.92-mu)/.24)):vault?Math.PI:G.started ? (touch?Math.atan2(touch.pose.x-P.x/TS,touch.pose.z-P.y/TS):facing && !P.car ? Math.atan2(facing.x - F.x, facing.y - F.y) : rideBoard ? Math.PI + .72 - rideBoard.head + (rideBoard.trick && rideBoard.trick.k === 'spin' ? rideBoard.trick.u * Math.PI * 3 : 0) : Math.PI / 2 - P.angle) : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, {
       look:frameChild?.jar?.t>=0?(frameChild.jar.t>2.7&&frameChild.jar.t<(frameChild.jar.dur||9)-.5&&api._jar?heroLook.set(P.x/TS+(api._jar.position.x-P.x/TS)*5,api._jar.position.y+.05,P.y/TS+(api._jar.position.z-P.y/TS)*5):null):facing&&!P.car&&!G.cine?heroLook.set(facing.x/TS,gy(facing.x,facing.y)+1.5*PS,facing.y/TS):!P.car&&!P.moving&&!G.cine&&!G.cut?passerby(F.x/TS,F.y/TS):null,
       aerial:P.dead?null:over12>.12?'climb':Mo&&mu>.14&&mu<=.72?'mount':(P.riding&&mu>.72)||(P.pk&&P.pk.mode==='fly'&&!P.pk.heli&&!P.pk.plane)?'ride':P.pk?.rock&&P.pk.top?null:P.pk?({glide:'hang',zip:'hang',plunge:'dive',climb:'climb'})[P.pk.mode]||null:null,
       weapon:stow?'fist':wep,weaponStep:atBell?0:opening?.step,
       listening:listening||!!speaker, skating:rideBoard, rainshade:equipped.umbrella, dash:P.dashT>0&&!P.car&&!P.riding&&!rideBoard, grip:!!(P.car&&(P.car.bike||P.car.cart||P.car.boat&&!P.car.skiff)), seated:cartOn||!!P.sit,
-      chore:G.birchSignal?{work:'birchPull',beat:G.birchSignal.t}:frameChild?.asElias&&!frameChild.noBaby?{work:'cradle',beat:t,rock:frameChild.rock}:frameChild?.jar?{work:'jar',beat:t,wave:frameChild.waveHome>1.8}:firstToll?tollPose:practice?{work:'pullLine',beat:practice.pullAt==null?-1:practice.time-practice.pullAt}:carryPeel?{work:'carryPeel',beat:t}:null,
+      chore:touch?{work:'petReach',beat:2.4-touch.response}:G.birchSignal?{work:'birchPull',beat:G.birchSignal.t}:frameChild?.asElias&&!frameChild.noBaby?{work:'cradle',beat:t,rock:frameChild.rock}:frameChild?.jar?{work:'jar',beat:t,wave:frameChild.waveHome>1.8}:firstToll?tollPose:practice?{work:'pullLine',beat:practice.pullAt==null?-1:practice.time-practice.pullAt}:carryPeel?{work:'carryPeel',beat:t}:null,
       air: !!vault || P.jT>0 && !P.dead && !P.car && !P.riding && !P.pk && !rideBoard && !G.onBus,
       jumpPhase: vault?.08+.59*vault:P.jT>0 && P.jD>0 ? clamp(1-P.jT/P.jD) : 0,
-      down: P.dead, lift: P.riding ? mLift : cartOn ? .86 : bikeOn ? (drv && drv.bikeY || 0.3) : P.sit ? 0 : (P.jz || 0) + over12 + (rideBoard ? .128+.075*rideBoard.manual : 0), crouch: frameChild?.atStones || (!!Mo&&mu<=.14) || (frameChild?.jar?.t > .1 && frameChild.jar.t < 2.02) || bikeOn && !cartOn || !!(rideBoard && rideBoard.air) || !!(P.workout && P.workout.down) || P.stance === 'crouch', crawl: P.stance === 'crawl', pick: P.pickAt && !P.dead ? Math.min(1, (performance.now() - P.pickAt) / 800) : 0, pickAt: P.pickAt ? pickPt.set(P.pickX / TS, 0, P.pickY / TS) : null, jog: P.workout && P.workout.k === 'run' ? 1.5 + (P.workout.pace || 0) * 3.5 : 0, roll: bikeOn && drv ? drv.roll||0 : rideBoard ? -.24*rideBoard.manual : 0, pitch: vault ? -.33*Math.sin(vault*Math.PI) : bikeOn ? (cartOn ? 0 : 0.18) : rideBoard ? bank*.55 + rideBoard.settle*.08 : 0, alt: vault ? .83*over+.19*Math.sin(vault*Math.PI) : P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.5 : 1.36) * PS : cartOn ? -.246 : P.sit ? (P.sit.step ? (frameChild?.stepLesson ? 0 : STEP_SIT) : -.2) : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: !!P.sit || !!P.car || !!G.onBus || P.riding || P.dead || !!rideBoard || !!(P.pk && P.pk.mode === 'fly'), snap: bikeOn ? 40 : rideBoard ? (rideBoard.trick && rideBoard.trick.k === 'spin' ? 1000 : 10) : 16, hide: (!!G.inspect && !firstToll) || !!G.watchman || blink || (!!P.car && !bikeOn) || !!G.onBus, dance: G.photoPose === 'dance' || !!G.dancing, talk: G.photoPose === 'talk' || !!P.cutTalk, cast: (!!G.casting && !P.riding) || !!G.burstCine || G.photoPose === 'cast' || !!(P.pk && P.pk.mode === 'zip') });
+      down: P.dead, lift: P.riding ? mLift : cartOn ? .86 : bikeOn ? (drv && drv.bikeY || 0.3) : P.sit ? 0 : (P.jz || 0) + over12 + (rideBoard ? .128+.075*rideBoard.manual : 0), crouch: !!touch || frameChild?.atStones || (!!Mo&&mu<=.14) || (frameChild?.jar?.t > .1 && frameChild.jar.t < 2.02) || bikeOn && !cartOn || !!(rideBoard && rideBoard.air) || !!(P.workout && P.workout.down) || P.stance === 'crouch', crawl: P.stance === 'crawl', pick: P.pickAt && !P.dead ? Math.min(1, (performance.now() - P.pickAt) / 800) : 0, pickAt: P.pickAt ? pickPt.set(P.pickX / TS, 0, P.pickY / TS) : null, jog: P.workout && P.workout.k === 'run' ? 1.5 + (P.workout.pace || 0) * 3.5 : 0, roll: bikeOn && drv ? drv.roll||0 : rideBoard ? -.24*rideBoard.manual : 0, pitch: vault ? -.33*Math.sin(vault*Math.PI) : bikeOn ? (cartOn ? 0 : 0.18) : rideBoard ? bank*.55 + rideBoard.settle*.08 : 0, alt: vault ? .83*over+.19*Math.sin(vault*Math.PI) : P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.5 : 1.36) * PS : cartOn ? -.246 : P.sit ? (P.sit.step ? (frameChild?.stepLesson ? 0 : STEP_SIT) : -.2) : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: !!P.sit || !!P.car || !!G.onBus || P.riding || P.dead || !!rideBoard || !!(P.pk && P.pk.mode === 'fly'), snap: bikeOn ? 40 : rideBoard ? (rideBoard.trick && rideBoard.trick.k === 'spin' ? 1000 : 10) : 16, hide: (!!G.inspect && !firstToll) || !!G.watchman || blink || (!!P.car && !bikeOn) || !!G.onBus, dance: G.photoPose === 'dance' || !!G.dancing, talk: G.photoPose === 'talk' || !!P.cutTalk, cast: (!!G.casting && !P.riding) || !!G.burstCine || G.photoPose === 'cast' || !!(P.pk && P.pk.mode === 'zip') });
     // Reuse the actor's material so changing a coat costs no extra draw calls.
     const fabric=me?.ch.mesh.material.userData;
     if(fabric?.fieldDye){

@@ -183,14 +183,19 @@ export function companionModel(kind,coat,bib,iris='#ae7037'){
       head.rotation.x+=weight*(cat?.33:.16);
       head.rotation.z+=weight*(cat?-.17:.32);
       head.rotation.y*=1-weight;
+      if(e.reaction==='feed'||e.reaction==='find')head.rotation.x+=weight*(.72+.14*Math.sin(u*28));
+      if(e.reaction==='pet')head.rotation.x-=weight*.58;
+      if(e.reaction==='brush')head.rotation.z+=weight*.27*Math.sin(u*14);
     }
     tail.rotation.y=Math.sin(idle*(cat?1.65:e.wag?12:3))*(cat?.55:e.wag?.72:.17);
     tail.rotation.x=lean+(cat?-.18:hound?-.48:0)+.08*Math.sin(idle*2);
     for(let i=0;i<4;i++){
       const rear=i>1, joint=legs[i], swing=Math.sin(phase+(i===0||i===3?0:Math.PI))*stride;
       joint.rotation.x=swing;
+      if(i===0&&e.reaction==='trick'&&e.response>0)
+        joint.rotation.x-=(cat?1.48:1.31)*Math.min(1,e.response/.65,(2.4-e.response)/.85);
       if(rear)joint.children[0].morphTargetInfluences[0]=seated;
-      joint.position.y=height*Math.cos(joint.rotation.x);
+      joint.position.y=height*Math.cos(swing); // Paw tricks pivot at the shoulder, above the ground.
       joint.position.z=rear?-.35+.61*(1-Math.cos(lean)):.26;
     }
     root.position.y=e.joy>0?Math.abs(Math.sin(e.joy*9))*(cat?.06:.19):0;

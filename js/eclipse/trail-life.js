@@ -74,13 +74,19 @@ export function kilnShift(clock,pose){
 
 export function companion(entry,kind,px,pz,still,dt,bonds,day){
   if(entry.owner!==bonds){
-    entry.owner=bonds;entry.greeted=false;entry.patience=entry.response=entry.ox=entry.oz=0;
+    entry.atX=null;entry.reaction=null;entry.stuck=0;entry.heading=null;entry.owner=bonds;entry.greeted=false;entry.patience=entry.response=entry.ox=entry.oz=0;
   }
   const pose=entry.pose,x=pose.x+entry.ox,z=pose.z+entry.oz;
   const d=Math.hypot(px-x,pz-z);
   if(d>6)entry.greeted=false;
   entry.response=Math.max(0,entry.response-dt);
   const record=bonds[kind];
+  if(record?.adopted&&entry.patience>=3&&record.day!==day&&record.level<3){
+    record.level++;record.day=day;
+  }
+  if(record?.adopted&&(record.order==='follow'||record.order==='stay'&&record.waitAt))
+    return travelPet(entry,record,px,pz,dt,still);
+  entry.atX=null;
   const level=record?.level||0;
   const patient=still&&d<(kind==='cat'?2.8:2.3);
   entry.patience=patient?(entry.patience||0)+dt:0;
@@ -134,6 +140,10 @@ export const signals={
 
 export function supperMemory(child,bonds){
   const dog=bonds?.dog,cat=bonds?.cat;
+  if(dog?.adopted&&dog.order==='follow')
+    return 'A scrape at the door. Elias lifts the latch and finds a stick on the step. “I threw that into the woodpile this morning.” He puts it beside your boots. “Your turn tomorrow.”';
+  if(cat?.adopted&&cat.order==='follow')
+    return 'Elias tips his boot upside down. A pine cone falls out. “She brings you presents, I see.” He checks the other boot before putting it on.';
   if(dog?.metAt===7&&dog.signal==='tap')
     return 'Two taps on your knee under the table. A tail thumps against the step. Elias lifts an eyebrow. “Have we got a third for supper?”';
   if(dog?.metAt===7&&dog.signal==='hand')
@@ -180,4 +190,89 @@ export function observeStag(entry,stats,distance,quiet,dt){
   if(entry.watchTime<4||stats.trailBonds?.deer?.known)return false;
   (stats.trailBonds??={}).deer={known:true};
   return true;
+}
+
+// Only orders belong to the save. The current stride and play arc live on the
+// existing trail actor so calling a companion never creates a duplicate.
+export function petOrder(bonds,kind,order,pose){
+  const pet=bonds[kind];
+  if(!pet?.signal||(!pet.adopted&&order!=='adopt'))return false;
+  if(order==='adopt'){
+    if(pet.adopted)return false;
+    pet.adopted=true;
+    order='follow';
+  }
+  if(order==='stay'){
+    if(!pose)return false;
+    pet.waitAt=[pose.x,pose.z];
+  }else if(order==='follow'||order==='home')delete pet.waitAt;
+  else return false;
+  if(order==='follow'){
+    const other=bonds[kind==='dog'?'cat':'dog'];
+    if(other?.order==='follow')other.order='home';
+  }
+  pet.order=order;
+  return true;
+}
+export function petCare(pet,action,inv,day){
+  if(!pet?.adopted)return false;
+  if(action==='trick')return pet.affection>=4;
+  if(action==='find'){
+    if(!(pet.affection>=8)||pet.found===day)return false;
+    pet.found=day;return true;
+  }
+  if(!['feed','pet','play','brush'].includes(action))return false;
+  if(action==='feed'){
+    const food=inv.cfish>0?'cfish':inv.cooked>0?'cooked':null;
+    if(!food||pet.fed===day)return false;
+    inv[food]--;pet.fed=day;
+  }
+  // Each kind of attention counts once per game day, even across reloads.
+  const care=pet.care??={};
+  if(care[action]!==day){
+    care[action]=day;
+    pet.affection=Math.min(12,(pet.affection||0)+1);
+  }
+  return true;
+}
+const detours=[0,.65,-.65,1.25,-1.25];
+function travelPet(e,pet,px,pz,dt,still){
+  const p=e.pose,cat=e.route[1]==='cat';
+  if(pet.order==='stay'){
+    p.x=pet.waitAt[0];p.z=pet.waitAt[1];
+  }else{
+    if(e.atX!=null){p.x=e.atX;p.z=e.atZ}
+    const distance=Math.hypot(px-p.x,pz-p.z);
+    if(distance>12||e.stuck>1.6){
+      // Recover after fast travel or an impassable corner on clear ground.
+      for(let i=0;i<8;i++){
+        const x=px+1.35*Math.sin(i*Math.PI/4),z=pz+1.35*Math.cos(i*Math.PI/4);
+        if(e.clear(x,z)){p.x=x;p.z=z;e.stuck=0;break}
+      }
+    }
+  }
+  const d=Math.hypot(px-p.x,pz-p.z);
+  e.patience=still&&d<2.2?e.patience+dt:0;
+  const play=e.reaction==='play'&&e.response>.55&&d<3.2;
+  const meet=!play&&e.response>0&&e.sideAngle!=null&&still;
+  const arm=cat?.56:.68;
+  const turn=play?(2.4-e.response)*3.4:0;
+  const dx=px-p.x+(play?1.65*Math.sin(turn):meet?arm*Math.sin(e.sideAngle):0),dz=pz-p.z+(play?1.65*Math.cos(turn):meet?arm*Math.cos(e.sideAngle):0);
+  const gap=Math.hypot(dx,dz);
+  const back=!play&&!meet&&gap<.75;
+  const yaw=Math.atan2(dx,dz)+(back?Math.PI:0);
+  const step=pet.order==='stay'&&!play?0:Math.min(Math.max(0,back?.85-gap:gap-(play||meet?0:cat?1:1.18)),Math.min(dt,.08)*(play?5.6:meet?3.4:Math.min(8,1.6+d)));
+  e.sitting=step<.001&&!play;
+  e.waiting=e.friendly=true;
+  p.yaw=e.heading??yaw;
+  if(step>.001){
+    e.stuck=(e.stuck||0)+dt;
+    for(const a of detours){
+      const x=p.x+Math.sin(yaw+a)*step,z=p.z+Math.cos(yaw+a)*step;
+      if((meet&&Math.hypot(px-x,pz-z)<.55)||!e.clear(x,z))continue;
+      p.x=x;p.z=z;e.heading=p.yaw=yaw+a;e.stuck=0;break;
+    }
+  }else e.stuck=0;
+  e.atX=p.x;e.atZ=p.z;
+  return e;
 }
