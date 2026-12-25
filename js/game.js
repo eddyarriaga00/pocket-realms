@@ -9603,6 +9603,11 @@ function save(forceMirror = false) {
       if(other?.memorial||(other&&other.stats?.lostForest?.runId!==f.runId))return;
     }
     const snapshot = checkpoint(P, clock, FLOOR, floorData(), [KON, SUB, HOME, ROOM]);
+    // pagehide may save halfway over the solid cedar. Resume from solid ground.
+    const climb=HUNT?.state.climb;
+    if(climb&&f?.dawn?.road&&f.step===0&&!f.away){
+      snapshot.x=climb.x;snapshot.y=climb.y;
+    }
     writeSlot(snapshot);
     localStorage.removeItem('pocketrealms.gone.' + SAVE_KEY);
     VAULT.mirror(SAVE_KEY, document.hidden || forceMirror === true);

@@ -17,6 +17,8 @@ const assert = require('node:assert/strict');
       if (/Game frame failed/.test(m.text())) { errors.push(m.text()); console.error(m.text()); }
     });
     await page.route('https://**', r => r.abort());
+    const style=process.env.STYLE||'full';
+    assert.ok(['fast','mixed','full'].includes(style));
     const cottage=!!process.env.COTTAGE;
     if(cottage)await page.route('**/js/game.js*',async route=>{
       const response=await route.fetch();
@@ -24,9 +26,15 @@ const assert = require('node:assert/strict');
         window.lastWinter=()=>{
           chapterCardEnd();
           const c=P.stats.lostForest.child;
-          c.beat=CHILD.length-1;
+          c.beat=CHILD.findIndex(b=>b.homeTrail);
           c.said={firstBridge:'mine'};
           childEnter();
+          for(let i=0;i<4;i++){
+            const goal=childGoalPx();
+            forestPlace(goal.x,goal.y);
+            if(!childReady())throw Error('Missing home landmark '+i);
+            childUse();
+          }
         };`});
     });
     await page.goto((process.argv[2] || 'http://127.0.0.1:8175') + (process.env.PICK || cottage ? '/play.html' : '/play.html?canon'));
@@ -36,16 +44,39 @@ const assert = require('node:assert/strict');
       await page.selectOption('#storyStart','canon');
     }
     await page.tap('#enter');
+    console.log('Entered',style);
     // On software GPUs the scene can take several seconds per frame. Keep the simulation and input running.
     await page.waitForSelector('#chronicle.in');
     if (process.env.LOGIC_ONLY) await page.evaluate(() => { __r3.render = () => {}; });
+    if(style==='mixed'){
+      await page.tap('.ch-next');await page.tap('.ch-next');
+    }
     await page.tap('#chronicle.in .ch-skip');
     await page.waitForSelector('#chronicle', {state:'detached'});
     if(cottage){
       await page.waitForSelector('body.meadowHunt');
       await page.evaluate(()=>lastWinter());
-      await page.locator('#forestScene[open] button').first().tap();
+      const next=page.locator('#forestScene[open] footer button').first();
+      await next.tap();await next.tap();
+      for(let i=0;i<2;i++){
+        await page.locator('.teaLive .mk-hold').dispatchEvent('pointerdown',{pointerId:81});
+        await page.waitForFunction(i=>__tea.lv[i]>.75,i,{timeout:12000});
+        await page.evaluate(()=>window.dispatchEvent(new PointerEvent('pointerup',{pointerId:81})));
+      }
+      const foot=page.locator('.teaLive .cg-foot button');
+      if(style!=='fast'){
+        await foot.first().tap();await foot.first().tap();
+        if(style==='full')await page.waitForFunction(()=>__game.P.stats.lostForest.child.threadAge===12);
+      }
+      await foot.last().tap();
+      await page.waitForSelector('#forestScene.choice');
+      const side=style==='fast'?0:1;
+      await page.locator('#forestScene footer button').nth(side).tap();
+      await next.tap();
+      await page.waitForFunction(()=>__game.P.stats.lostForest.child.done);
       const f=await page.evaluate(()=>__game.P.stats.lostForest);
+      assert.equal(f.child.said.lastSupper,side?'stool':'rag');
+      console.log('Supper to rain',style,f.child.said.lastSupper);
       assert.ok(f.child.done&&f.dawn.intro&&f.dawn.firstBridge==='mine'&&f.line==null);
     }
     // The long road: each piece of evidence, the climb, the attack (missed once
@@ -54,16 +85,28 @@ const assert = require('node:assert/strict');
       const until = async (label, fn, arg, ms = 30000) => {
         const limit = Date.now() + ms;
         while (!await page.evaluate(fn, arg)) {
-          assert.ok(Date.now() < limit, 'Timed out: ' + label + ' ' + await page.evaluate(() => JSON.stringify([__game.P.x/16, __game.P.y/16, __game.P.stats.lostForest.seen, __game.hunt.state.ph, __game.paused, document.querySelector('#bUse').className, document.querySelector('#bUse').textContent])));
+          if(Date.now() >= limit)assert.fail('Timed out: ' + label + ' ' + await page.evaluate(() => JSON.stringify([__game.P.x/16, __game.P.y/16, __game.P.stats.lostForest.seen, __game.hunt.state.ph, __game.paused, document.querySelector('#bUse').className, document.querySelector('#bUse').textContent])));
           await page.waitForTimeout(60);
         }
       };
       for (const [id, x, y] of [['lantern',442.6,276.4],['berries',442.4,266.2],['tags',441.2,255.4],['trunk',441.6,246.4]]) {
+        if(style==='fast'||style==='mixed'&&id!=='berries'&&id!=='trunk')continue;
         await page.evaluate(([x, y]) => { __game.P.x = x*16; __game.P.y = y*16; }, [x, y]);
-        await until(id + ' prompt', () => !document.querySelector('#bUse').classList.contains('idle'));
+        await until(id+' prompt',verb=>document.querySelector('#bUse').textContent.includes(verb),{lantern:'Look',berries:'Pick',tags:'Listen',trunk:'Climb'}[id]);
         await page.keyboard.press('e');
+        if(id==='trunk'&&style==='mixed'){
+          await until('in flight',()=>__game.hunt.state.vault>.25);
+          await page.reload();
+          await page.tap('#start.ready #tapGo');
+          await until('resume cedar',()=>window.__game?.hunt?.state.on&&document.querySelector('#bUse').textContent.includes('Climb'));
+          if(process.env.LOGIC_ONLY)await page.evaluate(()=>{__r3.render=()=>{}});
+          assert.equal(await page.evaluate(()=>__game.P.y/16),246.4);
+          await page.tap('#bUse');
+          console.log('Mid-climb reload passed');
+        }
         await until(id, i => __game.P.stats.lostForest.seen[i] === true, id);
       }
+      if(style==='fast')await page.evaluate(()=>{__game.P.y=243*16;__game.P.x=441.6*16});
       await until('climb', () => !__game.hunt.climbing());
       const landed = await page.evaluate(() => [__game.P.x/16, __game.P.y/16]);
       assert.ok(Math.abs(landed[0]-441.6) < .6 && landed[1] < 244.4, 'Landed off the road: ' + landed);
@@ -91,7 +134,9 @@ const assert = require('node:assert/strict');
 
       await until('banners', () => __game.P.stats.lostForest.seen.banners);
       assert.equal(await page.locator('#bRide:visible').count(), 0, 'No horse before the settlement');
-      console.log('Long road passed');
+      const seen=await page.evaluate(()=>__game.P.stats.lostForest.seen);
+      assert.deepEqual(['lantern','berries','tags','trunk'].map(k=>seen[k]),style==='fast'?Array(4).fill('passed'):style==='mixed'?['passed',true,'passed',true]:Array(4).fill(true));
+      console.log('Long road passed',style);
     };
     for (const [verb, count] of [['Look', 2], ['Light', 3]]) {
       if (verb === 'Light') await longRoad();
@@ -116,7 +161,14 @@ const assert = require('node:assert/strict');
       }
       await page.tap('#bUse');
       console.log('Used',verb,await page.evaluate(() => [__game.paused, __game.P.stats.lostForest.line]));
-      for (let i = 0; i < count; i++) {
+      if(style==='fast'){
+        await page.evaluate(n=>{
+          for(let i=0;i<n;i++){
+            const b=document.querySelector('#forestScene[open] footer button');
+            b.click();b.click();
+          }
+        },count);
+      }else for (let i = 0; i < count; i++) {
         await page.locator('#forestScene[open] button').first().tap();
       }
       await page.waitForSelector('#forestScene', {state:'detached'});

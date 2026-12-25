@@ -2,7 +2,7 @@
 import {spawnSync} from 'node:child_process';
 const suites = [
   'echoes','reedbank','forest-secrets','trail-memory','camera-clearance','field-combat','workplaces','rivalries','armour','runtime','hold-input','checkpoint','calendar','atlas-weather','cellar','chapter-placement','childhood',
-  'coast','college','director','door-clearance','exam','first-night','footprints','frame-budget','game-viewport','hero-names',
+  'coast','college','director','door-clearance','exam','first-night','hunt-flow','footprints','frame-budget','game-viewport','hero-names',
   'map-index','outland-routes','maw','monorail','navigation-social','parkour','pounces','resource-timers',
   'standing','charters','ridge','seasons','settlement','settlements','spatial-queries','skate-physics','visits','world-startup','years'
 ];

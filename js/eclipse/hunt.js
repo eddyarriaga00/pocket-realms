@@ -127,7 +127,9 @@ export function createHunt(g){
   function phase(ph){S.ph=ph;S.t=0;document.body.classList.toggle('huntCine',['rise','roll','cut','sever','glance','down','bridge'].includes(ph))}
   function reset(){
     bridgeCue?.close();bridgeCue=null;S.bridgePlayed=S.firstKnock=false;S.bridge=0;
-    hide();drop();g.dread(null);S.arm=null;S.lock=null;queue=[];S.ph='';S.miss=0;S.glance=0;
+    hide();drop();g.dread(null);S.arm=null;S.lock=null;queue=[];S.ph='';S.miss=0;
+    S.glanceAt=0;S.climb=null;S.lift=S.vault=0;
+    if(S.lying){S.lying=0;g.lie(false)}
     document.body.classList.remove('huntCine','huntRoad','eclipseCut');S.on=false;
   }
   const windup=()=>(S.ph==='roll'?1.5:1.35)*(g.gentle()?1.7:1)*(1+.12*S.miss);
@@ -185,11 +187,17 @@ export function createHunt(g){
   function use(stop){
     if(!stop?.quick||stop.auto)return false;
     const id=stop.id;
+    if(S.climb||seen()[id])return false;
+    // Do not pull the camera back to the berry patch after a later discovery.
+    S.glanceAt=0;
     if(id==='berries'){g.pick();P.food=Math.min(100,(P.food||0)+34);P.hp=Math.min(P.maxHp,P.hp+P.maxHp*.15)}
     if(id==='lantern'){g.pick();g.sfx('crockery')}
     if(id==='tags'){g.sfx('bellFar');setTimeout(()=>g.sfx('bellFar'),2300)}
     if(id==='trunk'){S.climb={t:0,x:P.x,y:P.y,to:ROAD.trunk[1]-2.5};g.release();g.sfx('rustle')}
-    seen()[id]=true;queue=[];say(LINES[id]);
+    queue=[];say(LINES[id]);
+    // The far side becomes the checkpoint only after both feet have landed.
+    if(id==='trunk'){g.refresh();return true}
+    seen()[id]=true;
     if(id==='berries')S.glanceAt=S.clock+4.4;
     if(id!=='trunk')g.sfx('ui');
     g.save();g.refresh();
@@ -275,7 +283,12 @@ export function createHunt(g){
     if(!onLongRoad(F)){if(S.on)reset();return}
     if(!S.on){
       S.on=true;document.body.classList.add('huntRoad');S.lx=P.x;S.ly=P.y;
-      const s=seen();if(!s.waking){S.lying=1;g.lie(true)}
+      const s=seen();
+      // Older saves recorded the climb from the approach side of the solid log.
+      if(s.trunk===true&&!s.reach&&!s.banners&&P.y>=ROAD.trunk[1]*T&&Math.abs(P.x/T-ROAD.trunk[0])<4.7){
+        delete s.trunk;g.refresh();
+      }
+      if(!s.waking){S.lying=1;g.lie(true)}
       else if(s.banners){const h=spawn(440.4,ROAD.line+.3);h.fade=1;phase('watch')}
       else if(s.reach){g.place(...ROAD.again);phase('')}
     }
@@ -293,13 +306,13 @@ export function createHunt(g){
       for(let i=0;i<3;i++){const id=order[i],next=i<2?ROAD[order[i+1]][1]+3:ROAD.trunk[1]+2.4;
         if(!s[id]&&P.y<next*T){s[id]='passed';g.refresh()}}
       if(!s.trunk&&P.y<(ROAD.trunk[1]-.35)*T){
-        if(P.y<(ROAD.trunk[1]-2)*T){s.trunk='passed';g.refresh()}}
+        if(P.y<(ROAD.trunk[1]-2)*T){s.trunk='passed';S.glanceAt=0;g.refresh()}}
     }
     if(S.climb){
       const c=S.climb;c.t+=dt;const u=Math.min(1,c.t/1.25),e=u*u*(3-2*u);
       S.lock=null;P.x=c.x+(ROAD.trunk[0]*T-c.x)*e;P.y=c.y+(c.to*T-c.y)*e;P.vx=P.vy=0;P.angle=-Math.PI/2;P.face='up';P.moving=false;
       S.lift=Math.sin(Math.PI*u)*.62;S.vault=u;
-      if(u>=1){S.climb=null;S.lift=0;S.vault=0;g.sfx('step');g.shake(.1)}
+      if(u>=1){S.climb=null;S.lift=0;S.vault=0;s.trunk=true;g.save();g.refresh();g.sfx('step');g.shake(.1)}
       return;
     }
     if(S.ph==='glance'){
@@ -307,7 +320,7 @@ export function createHunt(g){
       else if(S.h){S.h.fade=1;S.h.stun=1;S.h.listen=1}
       return;
     }
-    if(!S.ph&&S.glanceAt&&S.clock>S.glanceAt&&S.h&&!P.moving||!S.ph&&S.glanceAt&&S.clock>S.glanceAt+2.5&&S.h){
+    if(!S.ph&&S.glanceAt&&S.h&&S.clock>S.glanceAt+(P.moving?2.5:0)){
       S.glanceAt=0;const h=S.h;h.x=P.x+.5*T;h.y=P.y+6.6*T;h.fade=1;phase('glance');lock();g.sfx('rustle');g.sfx('heart');
       queue=[];say([['','Do not run. It has not decided yet.']],0);return;
     }
