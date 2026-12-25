@@ -1,3 +1,4 @@
+import {signal} from './personal-history.js';
 import {deerPath,rockHit,crag} from './ridge.js';
 import {inStream} from './ford.js';
 import {actions,fieldwork} from './fieldwork.js';
@@ -452,6 +453,8 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar){
     }
     const revision=part===trail[state.step]&&(examLine(state)||seasonLine(state)||familyLine(state)||roadLine(state));
     if(revision)[image,title,line]=revision;
+    if(part.id==='farewell'&&state.line===2&&signal(state))
+      line+=signal(state)==='rope'?' You leave room for the second pull until your fingers hurt.':' For a heartbeat the lamp rises above the sill. High as he could.';
     // Only the illustrated opening uses a full-screen plate. Dialogue,
     // choices and prop inspections keep the live renderer underneath.
     const opening=d.classList.contains('openingPlate');

@@ -1,3 +1,4 @@
+import {signal} from './personal-history.js';
 import {replyStart,replyGap} from './thread.js';
 import {hallHint} from './first-class.js';
 import {stations, familyLines, chooseResponse, decisionHint, escapeLine} from './cellar.js';
@@ -357,6 +358,11 @@ export function interact(L,f,action){
   }
   if(action.job==='latch'){
     h.escape=m.escape='open';
+    const plan=signal(f);
+    if(plan){
+      line('Elias',plan==='rope'?'Leave slack for the second pull. You picked the signal. I remember. Run, and don’t turn back for my voice.':'Look up. High as I can, just like you asked. Follow the light out. Don’t turn back for my voice.');
+      return;
+    }
     line('Elias',f.dawn?'If the forest calls your name, keep moving. Even if it sounds like me.':m.practiced?'Just like we practiced. I’ll answer you. Go.':'Go. I’ll hold it until you reach the trees.');return;
   }
   if(action.job==='thread'){

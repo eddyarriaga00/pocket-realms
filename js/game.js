@@ -1,3 +1,4 @@
+import {personalTerms} from './eclipse/personal-history.js';
 import {wardStart,wardHistory} from './eclipse/starts.js';
 import {viewportBounds} from './game-viewport.js';
 import {holdAtPost,postShot} from './eclipse/seventh-mark.js';
@@ -5624,7 +5625,7 @@ function houseConversation(n,step=''){
 }
 function traderStock(n){return (exploringEclipse()&&roadTraders[n.id]?.stock)||n.shop}
 function localTerms(n,title){
-  return charter.terms(P.stats,n.id,clock.day,concession(title,n.id,P.stats,clock.day));
+  return personalTerms(P.stats.lostForest,n.name,charter.terms(P.stats,n.id,clock.day,concession(title,n.id,P.stats,clock.day)));
 }
 function traderPrice(item,base,n){
   const cost=price(base);
@@ -5636,6 +5637,8 @@ function renderShop(n) {
   $('#talkName').innerHTML = `<b>${n.name}</b><small>${(exploringEclipse()&&roadTraders[n.id]?.role)||n.role}${repRank() ? ' · ' + REP[repRank()][0] + ' −' + repRank() * 5 + '%' : ''} · you have ${tradeMoney(P.inv.coin || 0)}</small>`;
   const road=exploringEclipse()&&roadTraders[n.id],title=road&&standing(P);
   const discount=road?localTerms(n,title):0;
+  if(discount>0&&P.stats.lostForest?.conversations?.[n.name]?.advice?.favor)
+    $('#talkName small').textContent+=' · Personal favor';
   if(discount){
     const court=charter.region(P.stats,charter.realmOf(n.id),clock.day);
     const wary=concession(title,n.id,P.stats,clock.day)<0||court.warrants.length;

@@ -1,32 +1,10 @@
+import {confidences} from './confidences.js';
 import {voices} from './voices.js';
 
 const ask=['What stands out?','Who else knows?','And afterwards?','Why tell me?','Does it still matter?'];
 const lead=['This part.','You do now.','Here’s the bit I left out.','Because I want you to know the whole of it.','It does. Listen.'];
 const reply=['I believe you.','I have doubts.','I know that feeling.','Teach me something.','Can I help?'];
-const response=[
-  ['I can picture it again now you’ve said that.','I might have some details wrong. That part I’d swear to.','Then you know how one little detail can stay with you.','Pick one thing to remember. Give it a shape.','Help me hold on to it while it’s clear.'],
-  ['One person who believes me is plenty.','Fair. You only have my word.','So that makes two of us who understand.','Listen to the quietest person in the room first.','Stay a little longer. I hate being the only one who knows.'],
-  ['I could have used that faith at the time.','I’ve gone over the order of it a hundred times myself.','Then you know the strange quiet afterwards.','Wait a full day before you decide what something means.','Next time, come find me afterwards. That’s the hard part.'],
-  ['That’s why I picked you. You let me finish.','I picked you because you’d question me.','I thought you might know what it’s like.','I hoped you’d ask. Start by hearing both sides.','You already did. I needed to say it out loud.'],
-  ['It’s easier to live with when someone believes you.','I still wake up wondering if I got it right.','I wish you didn’t have to know that feeling.','Some things take years to make sense. Give them time.','Come ask me again one day. See if my answer changes.']
-];
-const endings=[
-  ['Just between us',s=>'We’ll keep '+s+' between you and me.'],
-  ['In my journal',s=>'Leave my name out when you write about '+s+'.'],
-  ['I’ll draw it',s=>'Let me see your drawing of '+s+' before you put it away.'],
-  ['Say nothing',s=>'We can sit here a while and let '+s+' fade.'],
-  ['Around the fire',s=>'Tell them about '+s+' when the fire dies down.'],
-  ['One trusted friend',s=>'Choose well. Whoever hears about '+s+' will know a piece of me.'],
-  ['Make it a song',s=>'If you turn '+s+' into a song, give me a verse.'],
-  ['On the road',s=>'I wonder how far down the road '+s+' will travel.']
-];
-const echoes=[
-  'I still think about what you believed without asking for proof.',
-  'I’ve been trying to see it your way since you questioned me.',
-  'I’ve wondered how you came to know that feeling.',
-  'Have you tried what I taught you?',
-  'I remember you offered to help. Thank you.'
-];
+const endings=['Just between us','In my journal','I’ll draw it','Say nothing','Around the fire','One trusted friend','Make it a song','On the road'];
 // Optional witness pairs. Only an explicit offer to share can open the other side.
 const ties=[
  ['Elias','Sable','A wet ring? I set my glass on the sill that night. The bell in it had a cottage window behind it.','Ask where the glass came from. I dug a silvered shard out of the sill before you were tall enough to see over it.'],
@@ -45,22 +23,59 @@ export function conversation(f,name,greeting){
   const v=voices.get(name);
   if(!v)throw Error('Unknown speaker');
   const all=f.conversations??={}, m=all[name]??={tales:[]};
+  const personal=confidences.get(name);
+  const prior=m.advice;
+  const outcome=prior&&personal.choices[prior.choice];
   let page=m.pending?'resume':'home',line='',intro=greeting;
   const menu=()=>{page='home';intro=''};
   const choice=(label,select)=>({label,select});
   function view(){
     const d=m.pending, subject=v.stories[d?.topic]?.[0];
     const count=m.tales.filter(Boolean).length;
+    const understood=m.tales.some(t=>t?.reply===personal.value);
     const rank=['In conversation','One story told','Familiar','In confidence','In confidence','Confidants'][count];
     let text=line, options=[];
-    if(page==='resume'){
+    if(page==='advice'){
+      text=personal.question;
+      options=personal.choices.map((branch,choiceIndex)=>choice(branch.label,()=>{
+        m.advice={choice:choiceIndex};
+        line=branch.answer;page='follow';
+      }));
+      options.push(choice('I need to think',menu));
+    }else if(page==='result'){
+      text=outcome.after;
+      options=[
+        choice(outcome.welcome?'I’m glad I listened.':'I should have listened.',()=>{
+          prior.resolved=true;prior.favor=true;
+          line=outcome.secret;page='follow';
+        }),
+        choice(outcome.welcome?'You owe me.':'I’d say it again.',()=>{
+          prior.resolved=true;prior.favor=false;prior.distance=count;
+          line=personal.boundary;page='follow';
+        })
+      ];
+    }else if(page==='resume'){
       text='We were talking about '+subject+'. Shall we pick up there?';
       options=[choice('Go on',()=>page='story'),choice('Something else',()=>{delete m.pending;menu()})];
     }else if(page==='home'){
-      text=intro||(count?v.again+' '+echoes[m.last]:v.hello);
-      if(count&&intro)text+=' '+echoes[m.last];
+      text=intro||(count?personal.callbacks[m.last]:v.hello);
       options=v.stories.map(([s],topic)=>choice((m.tales[topic]?'↻ ':'')+cap(s),()=>{m.pending={topic};page='story'}));
       options.unshift(choice('How are you?',()=>{line=v.day;page='small'}));
+      if(!m.advice)options.push(choice(personal.title,()=>page='advice'));
+      else if(prior&&!prior.resolved){
+        text=intro||v.again;
+        options.unshift(choice('About my advice',()=>page='result'));
+      }else if(prior?.resolved){
+        if(prior.favor){
+          options.push(choice('Remember our talk?',()=>{line=outcome.secret;page='follow'}));
+        }else{
+          text=personal.boundary;
+          if(count>prior.distance||count===5||understood)options.push(choice('I owe you an apology.',()=>{
+            prior.favor=true;line=outcome.secret;page='follow';
+          }));
+          else options.push(choice('Can we start over?',()=>{line='Hear me out on something new first.';page='follow'}));
+        }
+      }
       const news=f.sharedTale;
       const story=voices.get(news?.from)?.stories[news?.topic];
       const delivery=story&&all[news.from]?.tales[news.topic]?.end;
@@ -88,7 +103,7 @@ export function conversation(f,name,greeting){
     }else if(page==='small'||page==='heard'){
       const topic=page==='heard'?m.heard.topic:count%5;
       options=[choice('Ask about '+v.stories[topic][0],()=>{m.pending={topic};page='story'}),choice('Change subject',menu)];
-      if(page==='small'&&count>=3)options.unshift(choice('How are you, really?',()=>{line=v.confidence;page='confidence'}));
+      if(page==='small'&&(prior?.favor||(count>=3||understood)&&!prior?.resolved))options.unshift(choice('How are you, really?',()=>{line=v.confidence;page='confidence'}));
     }else if(page==='story'){
       const [,start,secret]=v.stories[d.topic];
       if(d.ask==null){
@@ -96,16 +111,16 @@ export function conversation(f,name,greeting){
       }else if(d.reply==null){
         text=lead[d.ask]+' '+secret;options=reply.map((s,i)=>choice(s,()=>d.reply=i));
       }else if(d.share==null){
-        text=['Can I trust you with this?','Even if you doubt me, I need to ask you something.','Then you’ll understand why I’m asking.','Before we go any further, tell me something.','There is something you can do.'][d.reply]+' Will you keep the story of '+subject+' to yourself?';
+        text=personal.reactions[d.reply]+' Will you keep this between us?';
         options=['Keep it private','Pass it on'].map((s,i)=>choice(s,()=>d.share=i));
       }else{
         text=d.share?'All right. Who will you tell?':'How will you remember it?';
-        options=endings.slice(d.share*4,d.share*4+4).map(([s,finish],i)=>choice(s,()=>{
+        options=endings.slice(d.share*4,d.share*4+4).map((s,i)=>choice(s,()=>{
           const end=d.share*4+i;
           m.tales[d.topic]={ask:d.ask,reply:d.reply,end};m.last=d.reply;
           if(d.share)f.sharedTale={from:name,topic:d.topic};
           else if(f.sharedTale?.from===name&&f.sharedTale.topic===d.topic)delete f.sharedTale;
-          line=response[d.ask][d.reply]+' '+finish(subject);
+          line=personal.partings[end];
           if(end===5)line+=' Pick someone you’ve heard at least two stories from.';
           delete m.pending;page='end';
         }));
@@ -122,7 +137,7 @@ export function conversation(f,name,greeting){
         }));
       }
     }
-    return {text,options,rank};
+    return {text,options,rank:prior?.resolved?(prior.favor?'In your corner':'Keeping a distance'):rank};
   }
   return view;
 }

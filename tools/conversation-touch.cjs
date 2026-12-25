@@ -47,6 +47,14 @@ async function standalone(){
   await click('Leave');await p.waitForSelector('#fireside',{state:'detached'});
   assert.deepEqual(await p.evaluate(()=>{const f=__game.P.stats.lostForest;return [f.step,f.conversations.Elias.tales[0].end]}),[1,0]);
   assert.equal(await p.evaluate(()=>__game.paused),false);
+  await approach();await tap('Chat');await click('If we get lost');await click('Hold a light');
+  assert.match(await p.textContent('#fireside p'),/High as I can/);
+  await click('Leave');await p.waitForSelector('#fireside',{state:'detached'});
+  await approach();await tap('Chat');await click('About my advice');
+  assert.match(await p.textContent('#fireside p'),/hook/);
+  await click('I should have listened');await click('Leave');
+  await p.waitForSelector('#fireside',{state:'detached'});
+  assert.equal(await p.evaluate(()=>__game.P.stats.lostForest.conversations.Elias.advice.favor),true);
   await p.evaluate(()=>{__game.room.leave();__game.P.stats.lostForest.away=true});await p.waitForTimeout(1200);
   await p.evaluate(()=>{const g=__game;const n=g.npcs().find(n=>n.id==='pell');Object.assign(g.P,{x:n.x,y:n.y+16});g.openTalk(n)});
   await p.tap('#talkBtns [data-talk=chat]');

@@ -1,3 +1,4 @@
+import {signal,rememberedSignal,advice} from './personal-history.js';
 import {letters} from './evenings.js';
 // Keep the campaign cursor stable for saves made before the public exam.
 const stop=(id,x,z,verb,title,hint,lines,choices,action)=>({
@@ -79,11 +80,23 @@ export function examStop(f){
         ?practice?.stair?'Two turns, like the stair. The driver holds the far end. You raise the branch a finger’s width. ':'The driver takes the strain on the rope. '
         :practice?.boots?'You lower the lamp. One heel has dug a deep hole. You pack earth under it until the child can stand. ':'The lamp shows a gap beneath the bark. ')+
       'The guard holds. “Blow out a candle for me.” The sleeve falls still.']]};
+    if(!m.escort&&signal(f)===m.watch)return {...returnTrip,lines:m.watch==='rope'?[
+      ['boots','At the arch','The child won’t cross. You loop the rope around a little finger. “Twice if you hear me.” You walk backwards through the arch.'],
+      ['lantern','The child','Two pulls. You answer twice. The child steps across with a fistful of slack. “Who taught you that?” You count the last feet through before you say his name.']
+    ]:[
+      ['boots','At the arch','You lift the lamp above the press of shoulders. “Look up. As high as I can.” A small hand reaches out. “Can I do it?”'],
+      ['lantern','The child','You lift the child onto the cart. They hold the light up until the driver sees his way clear. “My arm hurts.” You take the weight together.']
+    ]};
     if(!m.escort)return {...returnTrip,lines:[returnTrip.lines[0],['lantern','The driver',
       m.watch==='lamp'?'“Here, let me.” He reaches for the lamp. The child shakes their head and holds it high until the last cart wheel clears the line.':'He hauls in the rope. The missing lamp swings from the knot at its end. “There it is.” You count everyone through.']]};
   }
   if(f.step===20){
-    if(!m.debate)return debate(m.watch);
+    if(!m.debate){
+      const stop=debate(m.watch);
+      if(advice(f,'Elena')?.choice===0)stop.lines[1]=['table','Elena','“I gave the child the key with the blue scrap. No questions. You taught me that. Now let’s find someone who can teach you to use that blade safely.”'];
+      if(advice(f,'Daniel')?.choice===1)stop.lines[2]=['table','Daniel','“I was waiting for your step on the landing. All I heard was that bench splitting. Who’ll hear you coming in at Aetheris?”'];
+      return stop;
+    }
     if(!m.promiseHome)return {...answer,lines:[['river','Daniel',{
       limits:'“A spotter saved my hand once. Make them stand close enough to stop you.”',
       stay:'“You could stay. We’d find you work. But I want you to see that library before you decide.”',
@@ -133,6 +146,7 @@ export function examLine(f){
     ['exam','Examiner Sen',f.dawn.lessons?.snag===1?'“One cut. You checked the sleeve before you looked at me.” Sen folds the marks away. “Come back at dawn.”':'“You stopped when the sleeve moved. I saw that.” Sen folds the marks away. “Come back at dawn.”']
   ][f.line];
   if(f.step===21&&f.line===0&&f.dawn?.visits?.tea)return ['letter','Lily’s note',letters[f.dawn.visits.tea.choice]+' '+(m.lastMeal==='draw'?'Six bowls on the back.':'Six names on the back.')];
+  if(f.step===21&&f.line===2&&signal(f))return ['door','You',rememberedSignal(f)];
   if(f.step===21)return [
     ['letter','At the gate',m.lastMeal==='draw'?'Six little bowls on the back of the letter. The ink has bled through onto the seal.':'Six signatures on the back of the letter. You can still smell the gravy.'],
     ['siblings','Daniel',m.promiseHome==='letters'?'“Market day,” Daniel says. “Even if all you write is that the food’s bad.” Amelia leans in. “Especially then.”':'“First snow,” Daniel says. “I’ll clear the road from our end.” Amelia nudges him. “We will.”'],
