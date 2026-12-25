@@ -1,3 +1,4 @@
+import {honours,earned,standing} from '../js/eclipse/standing.js';
 import {signals} from '../js/eclipse/trail-life.js';
 import {wornArmour} from '../js/eclipse/armour.js';
 import assert from 'node:assert/strict';
@@ -32,18 +33,20 @@ assert.equal(hunterPace(0,0,8,{},false,0), 5.4);
 
 // Run the menu renderers without booting WebGL.
 const game = readFileSync(new URL('../js/game.js', import.meta.url),'utf8');
-const start = game.indexOf('function kidProfile()');
+const start = game.indexOf('function titleBook()');
 const end = game.indexOf('\n}',game.indexOf('function kidPockets()'))+2;
 const child = {};
 const {kidProfile,kidPockets} = runInNewContext(game.slice(start,end)+'\n({kidProfile,kidPockets})',{
   signals,wornArmour,armourSummary:()=> 'Birchguard vest',
-  P:{stats:{lostForest:{child},armour:{barkVest:true},wornArmour:'barkVest'},look:{}}, childBeat:()=>CHILD[child.beat],
+  honours,earned,standing,inTale:()=>true,
+  P:{lvl:3,stats:{lostForest:{child,campaign:true},armour:{barkVest:true},wornArmour:'barkVest'},look:{}}, childBeat:()=>CHILD[child.beat],
   CH3_AT:CHILD.findIndex(b=>b.n===3), CH2_AT:CHILD.findIndex(b=>b.n===2),
   GRAVES_AT:CHILD.findIndex(b=>b.graves), kidCard:(name,text)=>name+' '+text,
   ageLabel:()=>'', heroIcon:()=>'', heroAge:()=>7
 });
 for (const [i,b] of CHILD.entries()) {
   child.beat=i;
+  assert.equal(kidProfile().includes('Titles · Trail Scout'), !b.asElias);
   assert.equal(kidPockets().includes('Birchguard vest'), !b.asElias);
   assert.equal(kidPockets().includes('Brass bell'), !!b.hunter || i>=CHILD.findIndex(x=>x.age===11));
   assert.equal(kidProfile().includes('You went back to the crossing alone.'), !!b.graves);

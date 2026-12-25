@@ -4,7 +4,7 @@ const suites = [
   'echoes','reedbank','forest-secrets','trail-memory','camera-clearance','field-combat','armour','runtime','hold-input','checkpoint','calendar','atlas-weather','cellar','chapter-placement','childhood',
   'coast','college','director','door-clearance','exam','first-night','footprints','frame-budget',
   'map-index','outland-routes','maw','monorail','navigation-social','parkour','pounces','resource-timers',
-  'ridge','seasons','settlement','settlements','spatial-queries','skate-physics','visits','world-startup','years'
+  'standing','ridge','seasons','settlement','settlements','spatial-queries','skate-physics','visits','world-startup','years'
 ];
 const failed = [];
 for (const name of suites) {

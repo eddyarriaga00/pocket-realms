@@ -300,3 +300,13 @@ body:has(> #findBox[open]) #hud{visibility:hidden}
   #findBox .findSlot,#findBox .findAll{margin:3px 0;padding:3px 10px}
   #findBox .findAll + small{font-size:11px}
 }
+
+#bag .honours{margin:10px 0;border:1px solid #76624c;background:#17151bec;color:#f6ead5;text-align:left}
+#bag .honours summary{padding:14px 12px;cursor:pointer;color:#ffdb98;font:600 15px Georgia,serif}
+#bag .honours p{margin:0 12px 12px;font-size:13px;line-height:1.45}
+#bag .honours button{width:100%;display:grid;gap:4px;min-height:48px;text-align:left;padding:10px 12px;background:transparent;color:inherit;border:0;border-radius:0;border-top:1px solid #51453b;white-space:normal}
+#bag .honours button b{font:600 14px Georgia,serif}
+#bag .honours button small{font-size:12px;line-height:1.45;color:#ded2c4}
+#bag .honours button:disabled{opacity:.72}
+#bag .honours button[aria-pressed=true]{box-shadow:inset 3px 0 #edca89;background:#382e26;color:#ffdb98}
+#bag .honours button[aria-pressed=true] b::after{content:' ✓'}

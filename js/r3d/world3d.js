@@ -1,3 +1,4 @@
+import {noticeSuperior} from '../eclipse/standing.js';
 import {railHare} from '../eclipse/echoes.js';
 import {cutterStep,catchReady} from '../eclipse/reedbank.js';
 import {wornArmour} from '../eclipse/armour.js';
@@ -2816,6 +2817,20 @@ export async function createR3D(G) {
     const speed=Math.min(v,14);
     c.sp=reset || resume ? speed : c.sp+(speed-c.sp)*(-Math.expm1(-11*dt));
     const cd = Math.hypot(x / TS - camera.position.x, y / TS - camera.position.z); if (c.ink) c.ink.visible = cd < actors.outline; c.ch.mesh.castShadow = cd < actors.shadow; if (c.ch.lod) c.ch.lod(e !== G.P && cd > actors.detail);
+    if(c.superior&&(dP>=4*TS||warp||G.time-c.noticedAt>.65))c.superior=null;
+    const elapsed=G.time-c.saluteAt;
+    const salute=c.superior&&elapsed>=0&&elapsed<1.45&&dP<4*TS&&c.sp<.35&&
+      !st.look&&!st.chore&&!st.talk&&!st.still&&!st.down&&!st.cast&&!st.aim&&!st.ride&&
+      !G.cut&&!G.cine&&!G.talkNpc&&!G.P.dead&&!G.P.car&&!G.gentle&&
+      (c.superior==='hero'||c.superior.ch.root.visible&&c.superior.ch.root.parent);
+    if(salute){
+      const target=c.superior==='hero'?G.P:c.superior;
+      const tx=target===G.P?target.x:target.px,ty=target===G.P?target.y:target.py;
+      st.look=lookPoint.set(tx/TS,gy(tx,ty)+1.48*PS,ty/TS);
+      if(!st.seated)yaw=Math.atan2(tx-x,ty-y);
+      st.listening=true;
+      st.bow=Math.sin(Math.PI*clamp((elapsed-.25)/.88,0,1))*.21;
+    }
     if (yaw === null) yaw = v > 0.4 ? Math.atan2(dx, dy) : st.idleYaw !== undefined ? st.idleYaw : c.yaw;
     // Approach the shortest turn by elapsed time, independent of frame rate.
     const turn=st.snap || 12;
@@ -2845,7 +2860,7 @@ export async function createR3D(G) {
     if(hero&&e.pk?.rock)c.ch.airClock=e.pk.u*14*Math.PI/3.4-dt;
     // Pose the hands with the current weapon even on the first frame of a cut.
     if(st.weapon)c.ch.setWep?.(st.weapon,st.weaponStep);
-    animate(c.ch, G.hitStop > 0 ? dt * .12 : dt, { look:gazeAt, back:c.back, twist:c.twist, aerial:st.aerial, stance:st.stance, swim:!!st.swim, down:st.down?c.fall:0, keepsake:hero&&e.stats.lostForest?.seen?.farewell==='wrist', chore:st.crawl?null:st.chore||(st.rainshade?rainPose:null), /* on hands and knees the hands are on the ground, not on the jar */ seated:st.seated, splint:st.splint, skating:st.skating, gentle:G.gentle, listening:st.listening, air:st.air, dash:st.dash, grip:st.grip, jumpPhase:st.jumpPhase, speed: st.jog ? st.jog : st.still ? 0 : c.sp / PS * 0.8 / Math.max(.6, height), crouch: st.crouch, crawl: st.crawl, pick: st.pick, pickAt: st.pickAt, talk: st.talk, dance: st.dance, cast: st.cast, aim: c.ch.aimNow, recoil: c.ch.recoil });
+    animate(c.ch, G.hitStop > 0 ? dt * .12 : dt, { look:gazeAt, back:c.back, twist:c.twist, aerial:st.aerial, stance:st.stance, swim:!!st.swim, down:st.down?c.fall:0, keepsake:hero&&e.stats.lostForest?.seen?.farewell==='wrist', chore:st.crawl?null:st.chore||(st.rainshade?rainPose:null), /* on hands and knees the hands are on the ground, not on the jar */ seated:st.seated, splint:st.splint, skating:st.skating, gentle:G.gentle, listening:st.listening, bow:st.bow, air:st.air, dash:st.dash, grip:st.grip, jumpPhase:st.jumpPhase, speed: st.jog ? st.jog : st.still ? 0 : c.sp / PS * 0.8 / Math.max(.6, height), crouch: st.crouch, crawl: st.crawl, pick: st.pick, pickAt: st.pickAt, talk: st.talk, dance: st.dance, cast: st.cast, aim: c.ch.aimNow, recoil: c.ch.recoil });
     /* Footing. On a slope each foot finds its own ground: the hips settle to the lower foot and the knee of the
        higher one bends, so nobody floats over a dip or sinks a boot into a bank. Near people only. */
     { const F=c.foot||(c.foot={L:0,R:0,off:0}); if(hero)globalThis.__foot=F; const ok=(hero||dP<9*TS)&&!G.indoor&&!st.air&&!st.swim&&!st.down&&!st.ride&&!st.seated&&!st.skating&&!st.aerial&&!st.lift&&!st.alt&&!st.roll&&!st.pitch&&!st.crouch&&!st.crawl;
@@ -3544,6 +3559,26 @@ export async function createR3D(G) {
         splint:actor===daniel,snap:5});
     }
   }
+  // Reassess just the people already collected for labels, five times a second.
+  let nextCourtesy=0;
+  function courtEtiquette(t){
+    if(!nearPeople.length||t<nextCourtesy&&nextCourtesy-t<.25)return;
+    nextCourtesy=t+.2;
+    const rank=G.playerOffice();
+    for(const c of nearPeople)c.office=G.localOffice(c.actor);
+    for(const c of nearPeople){
+      const e=c.actor;
+      if(!e.npc&&!e.bot&&!e.look?.relation&&e.cross===undefined)continue;
+      if(G.net.peers.get(e.id)===e)continue;
+      const target=noticeSuperior(c,nearPeople,rank,TS);
+      if(!target){c.superior=null;continue}
+      if(target!==c.superior||t-c.noticedAt>.65||t<c.noticedAt){
+        c.superior=target;
+        c.saluteAt=t;
+      }
+      c.noticedAt=t;
+    }
+  }
   function people(dt, t) {
     const P = G.P, pl = frameChild?.asElias ? elias.look : look3(P.look, { age:G.openingStage?.age??heroAge(P.stats.lostForest), arms: (frameChild && !frameChild.asElias) || G.studio?.hero?.age < 12 ? 0 : 1, cape: schoolWinter(P.stats.lostForest) ? '#54778a' : P.cloak ? (COAT_COLS[P.look.coat] || COAT_COLS.night)[1] : null, blade: ['#c9d2de', '#dfe9f5', '#bfe2ff', '#ffe08a', '#d9b6ff'][Math.min(4, P.blade | 0)] });
     const family=P.stats.lostForest;
@@ -3862,6 +3897,7 @@ export async function createR3D(G) {
     for (const x of G.extras || []) { const k = (x.look.hair || '').length; person(x, look3(x.look, { sword: false, avatar: 1 + k % 6, face: k % 5, modern: 1 + k % 4, shirt: W_TEE[k % W_TEE.length], boots: '#f0f0f4' }), x.x, x.y, null, dt, { idleYaw: Math.atan2(G.P.x - x.x, G.P.y - x.y), talk: x.wave, snap: 5 }); } // taxi fares waving at the kerb
     konClerk(dt); subFolk(dt); roomFolk(dt); rescueDraw(dt, G.time);
     for (const [, p] of G.net.peers) { const c = person(p, look3(p.look || {}, p.look && p.look.avatar ? {} : { avatar: 4 }), p.rx, p.ry, null, dt, { idleYaw: Math.PI / 2 - (DIRS[p.face] ?? Math.PI / 2), down: p.dead }); if (!c) continue; if (p.atk && !c.atk) swing(c.ch, 0.3); c.atk = p.atk ? 1 : 0; }
+    courtEtiquette(t);
     for (const [e, c] of chars) if (c.seen !== frame) { retirePerson(c); chars.delete(e); }
   }
 

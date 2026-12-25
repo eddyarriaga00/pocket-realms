@@ -1211,6 +1211,7 @@ export function animate(ch, dt, st = {}) {
       nod+=(.095*beat*beat*beat*beat-nod)*ch.listenWeight;
       glance*=1-ch.listenWeight;
     }
+    if(st.bow&&idle)nod+=st.bow;
     // The deck runs across the stance. Look along the leading shoulder.
     const studying=st.chore?.work==='firstToll';
     const gaze=studying ? -.25 : st.skating ? -1.02 + (st.gentle?0:st.skating.lean*.16) : glance*ch.restWeight;

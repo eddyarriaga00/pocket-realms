@@ -1,3 +1,4 @@
+import {honours,earned,standing,concession,officeRank,saluteLine} from './eclipse/standing.js';
 import {trackIndex,walkBack,listenAgain,railHare} from './eclipse/echoes.js';
 import {bankAction,workBank,braid,bridgeMemory,cordHint} from './eclipse/reedbank.js';
 import {outsidePull} from './eclipse/thread.js';
@@ -1125,6 +1126,9 @@ function gainXP(n) {
   P.xp += n;
   while (P.xp >= needXP(P.lvl)) {
     P.xp -= needXP(P.lvl); P.lvl++; P.maxHp += 6; P.hp = P.maxHp; setTimeout(() => earnGlass(80), 1200);
+    if(inTale())for(const h of honours){
+      if((h.level===P.lvl||h.id==='trail'&&P.lvl===h.goal)&&earned(P,h))toast('Title earned · '+h.name,3400);
+    }
     const art = Object.values(ARTS).find(a => a.lvl === P.lvl && artOpen(a));
     sfx('level'); buzz([30, 50, 60]); banner('LEVEL UP', 'LEVEL ' + P.lvl, art ? `New skill: ${art.name}${exploringEclipse() ? ' · Pause → Skills' : art.key > 3 ? ' · set it in Phone → Skills' : ' [' + art.key + ']'}` : exploringEclipse()?'+6 max HP · Spend your point in Character':'+6 max HP · +1 attribute point (Phone → Profile)', 'level', 2800);
     burst(P.x, P.y - 8, '#92f9e7', 24, 70, 0.9, -10); rings.push({ x: P.x, y: P.y, life: 0.6, max: 0.6, r: 30, col: '#92f9e7' });
@@ -2027,7 +2031,9 @@ function damage(e, n, a, o = {}) {
   if (e.kind === 'thug' && e.hp <= 0 && !e.dead) { e.dead = true; if (!BRAWL.onDown(e)) { leaveLoot(e); P.stats.kills++; RELIC.onKill(); petGain(); checkQuest(); } return; }
   if (e.hp <= 0 && !e.dead) {
     if(e.forestShade && inForestChapter())P.stats.lostForest.defeated=true;
-    e.dead = true; P.stats.kills++; petGain(); beastLearn(e); if (e.great) greatDown(e);
+    e.dead = true; P.stats.kills++;
+    if(inTale()&&P.stats.kills===10&&P.lvl>=5)toast('Title earned · Thornblade',3400);
+    petGain(); beastLearn(e); if (e.great) greatDown(e);
     if (o.by !== 'bot' && e.kind !== 'hare' && !e.ramp && !P.dead) {
       if (P.stats.echoEnd === 'archive') P.hp = Math.min(P.maxHp, P.hp + 3);
       recordHunt();
@@ -5360,20 +5366,25 @@ function recentSales(n){
   return ledger[n.id]||=[];
 }
 function traderStock(n){return (exploringEclipse()&&roadTraders[n.id]?.stock)||n.shop}
-function traderPrice(item,base){
+function traderPrice(item,base,n){
   const cost=price(base);
-  return exploringEclipse() ? Math.max(cost,SELL[item]||0) : cost;
+  return exploringEclipse() ? Math.max(1,cost-concession(standing(P),n.id),SELL[item]||0) : cost;
 }
 function renderShop(n) {
   const key = 'shop' + n.id + tradePage + repRank() + (P.stats.recipe||'') + JSON.stringify(P.inv); if (key === talkKey) return; talkKey = key;
   drawTalkFace(n);
   $('#talkName').innerHTML = `<b>${n.name}</b><small>${(exploringEclipse()&&roadTraders[n.id]?.role)||n.role}${repRank() ? ' · ' + REP[repRank()][0] + ' −' + repRank() * 5 + '%' : ''} · you have ${tradeMoney(P.inv.coin || 0)}</small>`;
-  $('#talkText').textContent = '';
+  const title=exploringEclipse()&&standing(P),discount=concession(title,n.id);
+  if(discount)$('#talkName small').textContent+=' · '+title.name+' · save up to '+discount+' mon';
+  $('#talkText').textContent = discount&&tradePage==='buy'?
+    ({stag:'Even the stag lets you close. Take the smaller price.',blade:'Leave a coin in your purse, Thornblade. You’ve earned it.',
+      lamp:'Lamp Bearer, the road keeps my shelves full. Let me pay a little back.',
+      warden:'Warden. You’ve carried something for every one of us. Our price, then.'}[title.id]):'';
   const plan=exploringEclipse()&&pinnedRecipe();
   const row = (k, price, act, n2) => `<button class="sitem ${act === 'buy' && (P.inv.coin || 0) < price ? 'short' : ''}" data-${act}="${k}"><img src="${ICON_URL[k]}" alt=""><span>${ITEM_NAMES[k]}${n2 ? ' ×' + n2 : ''}${plan?.cost[k]?`<small>${plan.name} · ${P.inv[k]||0}/${plan.cost[k]}</small>`:''}</span><em>${tradeMoney(price)}</em></button>`;
   const buyback=recentSales(n);
   const mine = Object.keys(SELL).filter(k => P.inv[k] > 0);
-  const catalog = tradePage === 'buy' ? Object.entries(traderStock(n)).map(([k,v])=>row(k,traderPrice(k,v),'buy'))
+  const catalog = tradePage === 'buy' ? Object.entries(traderStock(n)).map(([k,v])=>row(k,traderPrice(k,v,n),'buy'))
     : tradePage === 'sell' ? mine.map(k=>row(k,SELL[k],'sell',P.inv[k]))
     : [...new Set(buyback)].map(k=>row(k,SELL[k],'back',buyback.filter(b=>b===k).length));
   $('#talkQuest').className = 'shop';
@@ -5388,7 +5399,7 @@ $('#talk').addEventListener('click', e => {
   const buy = e.target.closest('[data-buy]'), sell = e.target.closest('[data-sell]'), back = e.target.closest('[data-back]');
   if (back && shopOn && talkNpc.shop) { const buyback=recentSales(talkNpc); const k = back.dataset.back, i = buyback.lastIndexOf(k); if (i < 0) return; if ((P.inv.coin || 0) < SELL[k]) { toast('Not enough coins.'); sfx('deny'); return; }
     buyback.splice(i, 1); P.inv.coin -= SELL[k]; P.stats.sold = Math.max(0, (P.stats.sold || 0) - SELL[k]); P.inv[k] = (P.inv[k] || 0) + 1; sfx('pickup'); toast(`Bought back: ${ITEM_NAMES[k]}.`); renderInv(); renderTalk(); save(); return; }
-  if (buy && talkNpc.shop) { const k = buy.dataset.buy, stock=traderStock(talkNpc); if(!Object.hasOwn(stock,k))return; const c=traderPrice(k,stock[k]); if ((P.inv.coin || 0) < c) { toast('Not enough coins.'); sfx('deny'); return; } if (k === 'rod' && P.inv.rod > 0) { toast('You already have a rod.'); sfx('deny'); return; }
+  if (buy && talkNpc.shop) { const k = buy.dataset.buy, stock=traderStock(talkNpc); if(!Object.hasOwn(stock,k))return; const c=traderPrice(k,stock[k],talkNpc); if ((P.inv.coin || 0) < c) { toast('Not enough coins.'); sfx('deny'); return; } if (k === 'rod' && P.inv.rod > 0) { toast('You already have a rod.'); sfx('deny'); return; }
     if (k.startsWith('mount:')) { const mk = k.slice(6), own = (P.stats.mounts ||= []); if (own.includes(mk)) { toast(mk === 'dragon' ? 'The dragon is already yours.' : 'The elk is already yours.'); sfx('deny'); return; } P.inv.coin -= c; own.push(mk); sfx('quest');
       if (mk === 'dragon') { banner('A SKY DRAGON', 'IS YOURS', 'Phone → Garage, or R, to fly · Jump flaps higher', 'level', 3200); closeTalk(); checkFeats(); save(); return; }
       toast(exploringEclipse()?'The frost elk is yours. Find your mount under Character.':'The frost elk is yours. Press R, or Phone → Garage, to ride.', 4200); closeTalk(); ride(true); checkFeats(); save(); return; }
@@ -5473,6 +5484,10 @@ $('#talk').addEventListener('click', e => {
     if(q.kit)pack(q.kit,-q.n);
     if (q.t === 'deliver') P.inv[q.key] -= (q.qty ?? q.n);
     delete nq().on[q.id]; nq().done[q.id] = 1;
+    if(exploringEclipse()&&roadTraders[n.id]?.order===q){
+      for(const h of honours)if((h.id==='lamp'||h.id==='warden')&&h.count(P)===h.goal&&earned(P,h))
+        toast('Title earned · '+h.name,3400);
+    }
     if (P.stats.trackedQuest === q.id) { delete P.stats.trackedQuest; qtT = 0; }
     jlog(q.ch ? `Finished ${assignmentLabel(q)}, “${q.title}”.` : `Finished “${q.title}” for ${n.name}.`, 'ok'); P.stats.npcDone = (P.stats.npcDone || 0) + 1; addRep(10); if(!exploringEclipse())addGp(q.ch ? 15 : 8);
     for (const [k, v] of q.gift) give(k, v, n.x, n.y - 30); give('coin', Math.round(q.xp / 5), n.x, n.y - 38); gainXP(q.xp); sfx('quest'); burst(n.x, n.y - 14, '#48f5d6', 16, 55, 0.8, -20);
@@ -5833,6 +5848,22 @@ function cordCard(){
   return `<section class="reedKit"><b>${f.fieldCord?'Reed cord ×1':'Three cut reeds'}</b>
     <p>${cordHint(f)}</p>${f.fieldCord?'':'<button data-braid>Braid one cord</button>'}</section>`;
 }
+function titleBook(){
+  if(!inTale())return '';
+  const current=standing(P),mode=P.stats.roadTitle||'auto';
+  const row=(id,name,detail,locked=false)=>`<button data-honour="${id}" aria-pressed="${mode===id}" ${locked?'disabled':''}><b>${name}</b><small>${detail}</small></button>`;
+  return `<details class="honours"><summary>Titles · ${current?.name||'Untitled'}</summary>
+    <p>Travelers recognize your title. People defer to higher ranks. Only the title you wear counts.</p>
+    ${row('auto','Wear highest earned','Change automatically as your reputation grows.')}
+    ${honours.map(h=>{
+      const progress=(h.level?'Level '+Math.min(P.lvl,h.level)+'/'+h.level+' · ':'')+
+        Math.min(h.count(P),h.goal)+'/'+h.goal+' '+h.unit;
+      const shop=h.shop==='mei'?'Mei':h.shop==='kaji'?'Kaji':'Road shops';
+      return row(h.id,'✦'.repeat(h.rank)+' '+h.name,progress+(h.saving?' · '+shop+' up to −'+h.saving+' mon per item':''),!earned(P,h));
+    }).join('')}
+    ${row('none','Go untitled','Travel without the honors or shop benefits.')}
+  </details>`;
+}
 function kidProfile() {
   const f = P.stats.lostForest, c = f.child, n = c.beat, b = childBeat() || {}, E = !!b.asElias, said = c.said || {};
   let who, lead, rows;
@@ -5865,7 +5896,7 @@ function kidProfile() {
   }
   const face = E ? '' : `<div class="stage"><img id="mBig" src="${heroIcon(P.look.avatar, heroAge(f))}" alt=""></div>`;
   return `<div class="kidPage"><div class="kidTop">${face}<div><small>${ageLabel(f)}</small><h3>${who}</h3><p>${lead}</p></div></div>
-    <div class="sec">${E ? 'That night' : n < CH3_AT ? 'This evening' : 'What you have learned'}</div><ul class="kidList">${rows.map(r => kidCard(r[0], r[2] ? 'Not yet.' : r[1], r[2])).join('')}</ul></div>`;
+    ${E?'':titleBook()}<div class="sec">${E ? 'That night' : n < CH3_AT ? 'This evening' : 'What you have learned'}</div><ul class="kidList">${rows.map(r => kidCard(r[0], r[2] ? 'Not yet.' : r[1], r[2])).join('')}</ul></div>`;
 }
 function kidPockets() {
   const c = P.stats.lostForest.child, n = c.beat, b = childBeat() || {}, said = c.said || {};
@@ -5892,7 +5923,7 @@ const MENU = {
       <div class="fieldID"><span>${PARTY.HEROES[P.look.avatar].name} · ${PARTY.HEROES[P.look.avatar].role}${P.stats.lostForest?.campaign?' · '+ageLabel(P.stats.lostForest,heroAge(P.stats.lostForest)):''}</span><b>${inTale()?(P.inv.coin||0)+' mon':'$'+(P.inv.coin || 0)}</b></div>
       <div class="stat-top"><div class="stage"><img id="mBig" src="${heroIcon(P.look.avatar,heroAge(P.stats.lostForest))}" alt=""></div>
         <div class="vit">${vb('HP', P.hp, P.maxHp, hr > 0.5 ? '#5fe08a' : hr > 0.25 ? '#48f5d6' : '#ff5a5a', `${Math.ceil(P.hp)}/${P.maxHp}`)}${vb('Food', P.food, 100, '#ff8a9a', Math.round(P.food) + '%')}${(n => vb('Energy', n.nrg, 100, '#8fd3ff', Math.round(n.nrg) + '%') + (inTale() ? '' : vb('Hygiene', n.hyg, 100, '#5fe0c8', Math.round(n.hyg) + '%') + vb('Fun', n.fun, 100, '#c99aff', Math.round(n.fun) + '%')))(LIFE.needs())}${vb('Warmth', P.warm, 100, '#ff8a3a', Math.round(P.warm) + '%')}${vb('XP', P.xp, needXP(P.lvl), '#c99bff', `${P.xp}/${needXP(P.lvl)}`)}</div></div>
-      <div class="sec">Equipment</div>
+      ${titleBook()}<div class="sec">Equipment</div>
       <button class="armourLink" data-field-armour>${armourIcon(wornArmour(P.stats)||ARMOUR[0])}<span><small>Field armour</small>${armourSummary()}</span>›</button>
       <div class="gear">${slot('Weapon', 'blade' + P.blade, wepName('blade'), 'Damage ' + BLADE_DMG[P.blade] + (P.stats.hone ? ' +' + P.stats.hone : ''), true)}${slot('Relic', 'plate', 'Cinderplate', '+30 max HP', P.plate)}${slot('Cloak', 'cloak', 'Storm Cloak', 'Half cold', P.cloak)}${slot('Tool', 'pick', 'Stone Pick', 'Mines ore', P.pick)}</div>
     </div><div>
@@ -5995,7 +6026,7 @@ const MENU = {
       ${touchUI ? '' : tg('plock', SET.plock !== false, 'Mouse look', 'Click the world to steer the view with the mouse; click swings, right-click dashes. Esc frees the cursor')}
       <div class="sec" data-pane="account">Pocket Realms</div>
       <div class="setting"><div><b>Account</b><small>Character saves stay on this device</small></div><button class="fieldAction" data-pocket-account>${accountLabel()}</button></div>
-      <div class="sec">Title <em>shown by your name</em></div><div class="titles">${TITLES.map(([n, ok]) => `<button class="chip ${(P.stats.title || '') === n ? 'on' : ''}" data-title="${n}" ${ok() ? '' : 'disabled'}>${n || 'None'}</button>`).join('')}</div>
+      ${inTale()?'<div class="sec">Titles <em>Choose under Character</em></div>':`<div class="sec">Title <em>shown by your name</em></div><div class="titles">${TITLES.map(([n, ok]) => `<button class="chip ${(P.stats.title || '') === n ? 'on' : ''}" data-title="${n}" ${ok() ? '' : 'disabled'}>${n || 'None'}</button>`).join('')}</div>`}
       <div class="sec">Game</div>
       <div class="setting"><div><b>Slot 0${SLOT} · Day ${clock.day}</b><small role="status" id="saveState">${saveWarning ? 'Save failed. Check storage space.' : 'Autosave on this device'}</small></div><button class="fieldAction" data-checkpoint>Save now</button></div>
       <div class="sysrow"><button class="btn blue" data-act="title">Back to title</button><button class="btn red" data-act="wipe">${wipeArm ? 'Tap again to delete' : 'Delete character'}</button></div>
@@ -6119,6 +6150,17 @@ $('#tabbody').addEventListener('click', e => {
   const tk = t.closest('[data-track]'); if (tk) { trackRequest(tk.dataset.track); renderBag(); return; }
   const dr = t.closest('[data-drop]'); if (dr) { if (dr.dataset.sure) { delete nq().on[dr.dataset.drop]; sfx('deny'); toast('Quest abandoned. You can take it again.'); questHtml = ''; renderBag(); save(); } else { dr.dataset.sure = 1; dr.textContent = 'Tap again to abandon'; dr.classList.add('on'); } return; }
   const pa = t.closest('[data-path]'); if (pa) { setPath(pa.dataset.path); renderBag(); return; }
+  const honour=t.closest('[data-honour]');
+  if(honour&&inTale()){
+    const id=honour.dataset.honour;
+    if(!['none','auto'].includes(id)&&!honours.some(h=>h.id===id&&earned(P,h)))return;
+    P.stats.roadTitle=id;
+    const book=honour.closest('details');
+    book.querySelector('[aria-pressed=true]')?.setAttribute('aria-pressed','false');
+    honour.setAttribute('aria-pressed','true');
+    book.querySelector('summary').textContent='Titles · '+(standing(P)?.name||'Untitled');
+    sfx('ui');save();return;
+  }
   const ti = t.closest('[data-title]'); if (ti) { P.stats.title = ti.dataset.title; sfx('ui'); renderBag(); save(); return; }
   const ea = t.closest('[data-eat]'); if (ea) { if (eatItem(ea.dataset.eat)) renderBag(); return; }
   const rs = t.closest('[data-rsel]'); if (rs) { craftSel = craftSel===rs.dataset.rsel?null:rs.dataset.rsel; sfx('ui'); renderBag(); return; }
@@ -6679,7 +6721,7 @@ function update(dt) {
   if (introT > 0 && boss) { introT -= dt; const k = 1 - Math.exp(-dt * 4), u = introT > 0.5 ? 0.8 : 0; cam.x += (P.x + (boss.x - P.x) * u - cam.x) * k; cam.y += (P.y - 10 + (boss.y - 24 - P.y) * u - cam.y) * k; }
   else { const k = 1 - Math.exp(-dt * 8); cam.x += (P.x + cam.lx - cam.x) * k; cam.y += (P.y - 10 + cam.ly - cam.y) * k; }
   net.tick(dt);
-  if ((netT -= dt) <= 0) { netT = 0.1; net.post({ t: 'state', floor: FLOOR, name: P.name, x: Math.round(P.x), y: Math.round(P.y), face: P.face, moving: P.moving, atk: P.atkT > 0 || !!P.art, look: P.look, dead: P.dead, lvl: P.lvl, hp: Math.round(P.hp), maxHp: P.maxHp, title: P.stats.title || '' }); }
+  if ((netT -= dt) <= 0) { netT = 0.1; net.post({ t: 'state', floor: FLOOR, name: P.name, x: Math.round(P.x), y: Math.round(P.y), face: P.face, moving: P.moving, atk: P.atkT > 0 || !!P.art, look: P.look, dead: P.dead, lvl: P.lvl, hp: Math.round(P.hp), maxHp: P.maxHp, title: inTale()?standing(P)?.name||'':P.stats.title || '' }); }
   if (performance.now() >= saveT) save();
   if ((featT -= dt) <= 0) { featT = 1; checkFeats(); checkQuest(); RELIC.sync(); }
 }
@@ -6869,6 +6911,15 @@ function updateCritters(dt) {
 
 // Titles belong to local roles. Never infer authority from a peer's display name.
 const householdTitles=new Map([['Elias','Forest Keeper'],['Sen','Examiner'],['Elena','Healer']]);
+function localRole(e){
+  if(e.npc){
+    const office=P.stats.lostForest?.college&&termCast.get(e.id)?.role;
+    return (exploringEclipse()&&roadTraders[e.id]?.role)||(office&&office.split(' · ').pop())||
+      (inTale()&&roadTraders[e.id]?.role)||e.role;
+  }
+  if(e.look?.relation)return householdTitles.get(e.name);
+  return !inTale()?e.who?.role:'';
+}
 const occupiedTags=[];
 function tagBlocked(l,r,top,y){
   if(l<3*DPR||r>ui.width-3*DPR||top<22*DPR||y>ui.height-30*DPR||
@@ -6884,7 +6935,7 @@ function tagBlocked(l,r,top,y){
 function drawPeople(){
   const nearby=r3.nearPeople;
   if(!nearby?.length)return;
-  const tale=inTale(),road=exploringEclipse(),college=P.stats.lostForest?.college;
+  const tale=inTale();
   const W=ui.width,H=ui.height,D=DPR;
   nearby.sort((a,b)=>a.range-b.range);
   ux.save();
@@ -6900,17 +6951,10 @@ function drawPeople(){
     const name=peer?(peerParty.has(e.id)?'★ ':'')+(e.name||'Wanderer'):
       e.bot&&tale?roadCompany[e.name]?.[0]||'Traveler':
       (e.party?'★ ':'')+(e.name||e.who?.name||(e.ham?'Villager':'Traveler'));
-    let role='';
-    if(peer)role=String(e.title||'').slice(0,24);
-    else if(e.npc){
-      const office=college&&termCast.get(e.id)?.role;
-      role=(road&&roadTraders[e.id]?.role)||(office&&office.split(' · ').pop())||
-        (tale&&roadTraders[e.id]?.role)||e.role;
-    }else if(e.look?.relation)role=householdTitles.get(e.name);
-    else if(!tale)role=e.who?.role;
+    const role=peer?String(e.title||'').slice(0,24):localRole(e);
     if(c.tagName!==name||c.tagRole!==role||c.tagDpr!==D){
       c.tagName=name;c.tagRole=role;c.tagDpr=D;
-      c.senior=!peer&&/keeper|examiner|registrar|master|captain|warden|sergeant/i.test(role||'');
+      c.senior=!peer&&officeRank(role)>0;
       c.subtitle=role?(c.senior?'✦ ':'')+role.toUpperCase():'';
       ux.font='bold '+13*D+'px Georgia,serif';
       let w=ux.measureText(name).width;
@@ -10672,9 +10716,14 @@ const shakeNow = [0, 0];
 let redT = -Infinity; function redLight(cop,x,y) { const now = performance.now(); if (now - redT < 4000) return; redT = now; P.stats.reds = (P.stats.reds || 0) + 1;
   if (WATCH.red(cop,x,y)) { FEED.event('red'); } else if (!cop) float(P.x, P.y - 30, 'Red light!', '#ff5a7a'); }
 const G3 = {
+  playerOffice(){return childActive()&&childBeat()?.asElias?3:standing(P)?.rank||0},
+  localOffice(e){
+    if(e.id!=null&&net.peers.get(e.id)===e)return 0;
+    return officeRank(localRole(e));
+  },
   get viewportHeight(){return gameHeight},
   recogniseStag(){
-    toast('The stag lowers his head and goes back to grazing. He knows your scent now.',3900);
+    toast('The stag lowers his head and goes back to grazing. Title earned · Friend of the Stag.',3900);
     save();
   },
   trailBond(kind,level){
@@ -10690,9 +10739,11 @@ const G3 = {
   trailStepClear(x,z){return !blocked(x*T,z*T,T*.23);},
   greetTraveler(name,line,turn=0){
     if(paused||talkNpc||cine||!SET.chatter||$('#toast').classList.contains('on'))return false;
+    const title=standing(P);
     const remembered=familiarGreeting(name,P.stats,turn);
     const news=roadGreeting(name,P.stats,clock,line,turn);
-    toast(name+' — “'+(turn%3===1&&news!==line?news:remembered||news)+'”',4200);
+    const greeting=title&&turn%3===0?saluteLine(title,name):turn%3===1&&news!==line?news:remembered||news;
+    toast(name+' — “'+greeting+'”',4200);
     return true;
   },
   get visitPanel(){
