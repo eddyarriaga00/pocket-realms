@@ -171,7 +171,7 @@ export function objective(f){
   if(f.hall&&!f.done)return {...gate,title:'Aetheris · The brass sun',hint:'Choose Inside at the north doors to enter Aetheris. '+hallHint(f.hall)[1]};
   if(f.publicExam&&f.step===20)return {...trail[20],hint:'Walk north with Amelia. Show the porter your letter at the arch.'};
   if(f.dawn&&f.step===9&&f.seen?.shelter)return {...wash,verb:'Supper',title:'Your first supper',hint:'At the washhouse, choose Inside to help Lily set the table, or Supper to join the meal straight away.'};
-  if(f.seasons&&f.step===15&&f.seen.marks)return {...trail[15],hint:'Meet Lily at the washhouse for your results and the first snow.'};
+  if(f.seasons&&f.step===15&&f.seen?.marks)return {...trail[15],hint:'Meet Lily at the washhouse for your results and the first snow.'};
   if(f.step===13&&f.seen?.place)return {...trail[13],verb:'Talk',hint:'Choose Talk at the washhouse door. Tell Elena how you feel about joining the family.'};
   if(f.step===17&&f.seen?.fee)return {...trail[17],hint:'Take your exam coins north to Aetheris. Choose Exam at the arch.'};
   if(f.dawn&&f.step===8&&f.age===12)return {...point(440.4,210.5),title:'Guide Daniel to the lamp',hint:'Walk north past the banners. Help Daniel rest at the birches.'};

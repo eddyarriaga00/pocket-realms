@@ -26,12 +26,13 @@ const snag=stop('snag',416.5,214.4,'Free','A sleeve in the thorns',
 const returnTrip=stop('escort',416.5,208.6,'Count','Two sets of tracks',
   'Choose Count under the red banners at the south gate. Make sure the child is with you.',[
     ['boots','At the arch','The child stops just short of the arch. “What if he closes it before I get there?”'],
-    ['lantern','The driver','“You did.” He holds the light low. Together you count the feet coming through the arch.']
+    ['lantern','The driver','“Stay beside me. We’ll count each other through.” He waits until the child takes the first step.']
   ],null,'Bring the cart in');
 const debate=watch=>stop('debate',414.5,196.5,'Talk','What leaving costs',
   'Meet Daniel and Elena by the washhouse. The examiner has asked you to return at dawn.',[
     ['table','Daniel',watch==='lamp'
       ? 'Daniel is cleaning pine sap off your lamp. “I could see that light from here. Then it went down and I couldn’t see you.”'
+      : watch!=='rope'?'Daniel has left the door open. “I counted every person through that gate. I had to go back and count again before I saw you.”'
       : 'Daniel works a knot out of the wet rope. “The driver told me how close you got to that branch. I wish he hadn’t.”'],
     ['table','Elena','“Daniel, you were ready to go after them yourself.” Elena takes his hands. “Who here can teach them to use that blade safely?”'],
     ['table','Daniel','“I still hear that bench splitting. If you go to Aetheris, who’s going to stop you when you’ve had enough?”']
@@ -65,7 +66,7 @@ const walk=stop('walk',416.6,199.7,'Pack','Half a desk',
 // Dialogue and the outdoor cast must resolve the same checkpoint. A letter
 // already in the player's hands is stronger evidence than missing older flags.
 export function resultsStage(f){
-  const m=f.seen;
+  const m=f.seen||{};
   if(m.walk)return 'gate';
   if(m.lastMeal)return 'walk';
   if(m.award)return 'lastMeal';
@@ -73,11 +74,17 @@ export function resultsStage(f){
   if(!m.promiseHome)return m.debate?'promiseHome':'debate';
   return needsReview(f)?'review':'award';
 }
+// A rescued child or a chosen tool is also evidence the cart was checked.
+export function cartOutside(f){
+  const m=f.seen;
+  return !!(f.publicExam&&f.step===19&&!m?.escort&&(m?.cart||m?.watch||m?.snag));
+}
 export function examStop(f){
   if(!f.publicExam)return;
-  const m=f.seen;
-  if(f.step===18)return !m.board?board:m.board==='five'&&!m.revise?revise:null;
-  if(f.step===19&&m.cart){
+  const m=f.seen||{};
+  if(f.step===18)return m.revise?null:!m.board?board:m.board==='five'?revise:null;
+  if(cartOutside(f)){
+    if(m.snag&&m.watch!=='lamp'&&m.watch!=='rope')return returnTrip;
     const practice=f.dawn?.visits;
     if(!m.watch)return {...watch,choices:practice?.boots||practice?.stair?[
       ['rope',practice.stair?'Brace the branch with rope':'Take the driver’s rope'],
@@ -91,14 +98,14 @@ export function examStop(f){
         ?practice?.stair?'Two turns, like the stair. The driver holds the far end. You raise the branch a finger’s width. ':'The driver takes the strain on the rope. '
         :practice?.boots?'You lower the lamp. One heel has dug a deep hole. You pack earth under it until the child can stand. ':'The lamp shows a gap beneath the bark. ')+
       'The guard holds. “Blow out a candle for me.” The sleeve falls still.']]};
-    if(!m.escort&&signal(f)===m.watch)return {...returnTrip,lines:m.watch==='rope'?[
+    if(signal(f)===m.watch)return {...returnTrip,lines:m.watch==='rope'?[
       ['boots','At the arch','The child won’t cross. You loop the rope around a little finger. “Twice if you hear me.” You walk backwards through the arch.'],
       ['lantern','The child','Two pulls. You answer twice. The child steps across with a fistful of slack. “Who taught you that?” You count the last feet through before you say his name.']
     ]:[
       ['boots','At the arch','You lift the lamp above the press of shoulders. “Look up. As high as I can.” A small hand reaches out. “Can I do it?”'],
       ['lantern','The child','You lift the child onto the cart. They hold the light up until the driver sees his way clear. “My arm hurts.” You take the weight together.']
     ]};
-    if(!m.escort)return {...returnTrip,lines:[returnTrip.lines[0],['lantern','The driver',
+    return {...returnTrip,lines:[returnTrip.lines[0],['lantern','The driver',
       m.watch==='lamp'?'“Here, let me.” He reaches for the lamp. The child shakes their head and holds it high until the last cart wheel clears the line.':'He hauls in the rope. The missing lamp swings from the knot at its end. “There it is.” You count everyone through.']]};
   }
   if(f.step===20){
@@ -144,7 +151,7 @@ export const examResult=f=>Number.isFinite(f.score)?'Entrance exam '+f.score+'/1
 export const schoolGrade=f=>(f.seen?.homework==='six'?98:99)+(f.dawn?.visits?.class?.errors===0?1:0);
 export const needsReview=f=>Number.isFinite(f.score)&&schoolGrade(f)+f.score<197;
 export function entranceGrade(f){
-  const m=f.seen;
+  const m=f.seen||{};
   const control=f.dawn?.lessons?.snag===1?2:1;
   // Retrying and correcting the public count still earns partial credit.
   return 90+({roster:3,inside:2,count:1}[f.answer]||0)+(m.revise?1:2)+
@@ -153,7 +160,7 @@ export function entranceGrade(f){
 export function examLine(f){
   if(f.seasons&&f.step===18&&f.line===0)return ['academy','Examiner Sen','The families gather under the arch. Sen turns the model so the smallest children can see. “Your answers are public. Anyone may challenge the count.”'];
   if(!f.publicExam)return;
-  const m=f.seen;
+  const m=f.seen||{};
   if(f.step===18&&f.line===2){
     const reply=f.answer==='roster'?'“Here’s the duty roster. You’re the first to ask for it.”':
       f.answer==='inside'?'“Forty patients are inside. Their healers must stay with them.”':

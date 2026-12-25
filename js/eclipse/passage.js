@@ -1,5 +1,5 @@
 import {fieldStop} from './first-class.js';
-import {examStop,schoolGrade,examResult} from './exam.js';
+import {cartOutside,examStop,schoolGrade,examResult} from './exam.js';
 import {seasonStop} from './seasons.js';
 import {familyMemory} from './years.js';
 import {settlementStop} from './settlement.js';
@@ -82,7 +82,7 @@ export function passage(f){
   }
   if(f.dawn&&f.step===1&&!f.seen?.measure)return rainPost;
   if(f.hall)return fieldStop(f)||null;
-  if(f.publicExam&&(f.step===18||f.step===20||f.step===19&&f.seen.cart))return examStop(f)||null;
+  if(f.publicExam&&(f.step===18||f.step===20||cartOutside(f)||f.step===19&&f.seen?.escort))return examStop(f)||null;
   const road=seasonStop(f)||settlementStop(f);
   if(road)return road;
   if(f.step===5&&f.interlude==='winter')return winterChoice;
@@ -103,7 +103,7 @@ export function memories(f){
       'I knocked twice on the bridge. Elias heard me over the rain. So did the Hunter.':
       'Elias called for two knocks on the bridge. The bell rang before I could give him both.'),
     f.bell&&(f.bell==='read'?'Elias moved my bell. He scratched a warning inside the rim.':'If the bell rings, take the north window. Run to the birches.'),
-    f.dawn?.firstBridge&&!m.wreck&&(f.dawn.firstBridge==='mine'?'Elias drew stairs beside the burned ferry. Look for chisel marks.':'Two children made it home without a boat. Look for short steps by the water.'),
+    f.dawn?.firstBridge&&!m.wreck&&!m.railHome&&f.step<=5&&(f.dawn.firstBridge==='mine'?'Elias drew stairs beside the burned ferry. Look for chisel marks.':'Two children made it home without a boat. Look for short steps by the water.'),
     m.measure&&'Elias measured twelve winters on the red post.',
     typeof f.dawn?.sillReply==='boolean'&&(f.dawn.sillReply?
       'I knocked twice on the sill. Elias said, “There you are.”':
@@ -126,11 +126,11 @@ export function memories(f){
     m.handle&&(m.handle==='pair'?'Leo and I share a bucket handle.':m.handle==='wrap'?'Daniel taught me to bind split wood.':'We mended the bucket handle.'),
     m.shadowMark&&'Amelia saw my shadow cross the ward ahead of me.',
     f.family&&(Object.hasOwn(familyMemory,f.family)?familyMemory[f.family]:f.family==='both'?'I signed the register under Elias Veyr, Daniel Arlen and Elena Arlen.':f.family==='arlen'?'Daniel and Elena signed their names beside mine.':'Elena asked me about the family register.'),
-    m.bench&&(m.bench==='rest'?'Daniel caught the vise. I showed him how badly my hand was shaking.':'Daniel caught the vise. I asked him how to brace the wood.'),
+    m.bench&&(m.bench==='rest'?'Daniel caught the vise. I showed him how badly my hand was shaking.':m.bench==='ask'?'Daniel caught the vise. I asked him how to brace the wood.':'Daniel caught the vise when the bench split.'),
     m.shaving&&'With the pine clamped, I trimmed it flush against the oak.',
     m.span&&(m.correction?(m.correction==='rope'?'I laid seven lengths of cord end to end. Twenty-eight paces.':'Leo stood in for the first post. Seven gaps, eight posts.'):
-      m.span==='32'?'I wrote thirty-two paces. Leo wants me to check the gaps at the well.':'Eight posts span twenty-eight paces.'),
-    m.fever&&(m.fever==='watch'?'I stayed with Leo until he fell asleep.':'I took over Lily’s chores so she could stay with Leo.'),
+      m.span==='32'&&!m.marks&&f.step===15?'I wrote thirty-two paces. Leo wants me to check the gaps at the well.':'Eight posts span twenty-eight paces.'),
+    m.fever&&(m.fever==='watch'?'I stayed with Leo until he fell asleep.':m.fever==='cover'?'I took over Lily’s chores so she could stay with Leo.':'Leo fell ill the day the school letter came.'),
     m.vigil&&'Leo threw a crust at me. His fever finally broke.',
     m.homework&&(m.homework==='six'&&f.step===14?'I ordered six posts for the school ward. Amelia wants to check the ends.':'Six spans. Seven posts. Count both ends.'),
     m.shift&&(f.step===16?'Amelia put her name beside mine on the rota. We filled the kettle at the well.':'Amelia worked the night shift with me.'),

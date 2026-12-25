@@ -1,3 +1,4 @@
+import {nextMilestone} from './years.js';
 // The foster response opts a new game into this sequence. Earlier saves can
 // finish their current school year without replaying any completed work.
 const beat=(id,x,z,verb,title,hint,lines,choices,action)=>({
@@ -20,7 +21,7 @@ const shaving=beat('shaving',418.2,196.5,'Shave','One curl of pine',
     ['slash','The join','You ask him to move his hand. He smiles and does. This time the wood is clamped.']
   ],null,'Trim the pine');
 const thaw=beat('thaw',415,205.5,'Rinse','Winter · A steady hand',
-  'Rinse the resin from your hands at the well. Choose when to start school.',[
+  'Rinse your hands at the well to start the spring term.',[
     ['river','Amelia','“It held.” She hands you a wool coat with one sleeve longer than the other. “Lily says you keep growing while she’s measuring you.”'],
     ['study','The school roll','Your name is pencilled into the spring term. The first lesson falls on your sixteenth birthday.']
   ],null,'Begin spring term · Age 16');
@@ -52,12 +53,14 @@ const vigil=beat('vigil',414.5,196.5,'Sit','The third bell',
   ],null,'Return to the winter rota');
 export function seasonStop(f){
   if(!f.seasons||!f.dawn)return;
-  const m=f.seen;
+  const m=f.seen||{};
+  if(f.step===14&&m.homework||f.step===16&&m.shift)return;
   let list;
   if(f.step===14)list=[bench,brace,shaving,thaw];
-  if(f.step===15&&f.cuts>=2)list=[span,...(m.span==='32'?[correction]:[]),marks];
+  if(f.step===15&&f.cuts>=2)list=[span,...(m.span==='32'||m.correction?[correction]:[]),marks];
   if(f.step===16)list=[fever,remedy,vigil];
-  const s=list?.find(item=>!m[item.id]);
+  if(!list)return;
+  const s=nextMilestone(list,m);
   if(!s)return;
   const lines=s.lines.slice();
   if(s===brace&&m.bench==='ask')lines[0]=['knot','Lily','“Daniel sent the clamp. He said to tell you the wood should be doing the shaking.” She wraps your palm before handing it over.'];
@@ -71,11 +74,11 @@ export function seasonStop(f){
 }
 export function schoolWinter(f){
   return !!(f?.seasons&&!f.done&&!f.away&&
-    ((f.step===14&&f.seen.brace&&!f.seen.thaw)||f.step===16));
+    ((f.step===14&&(f.seen?.brace||f.seen?.shaving)&&!f.seen.thaw&&!f.seen.homework)||f.step===16));
 }
 export function seasonLine(f){
   if(!f.seasons)return;
-  const m=f.seen;
+  const m=f.seen||{};
   if(f.step===14&&f.line===2)return ['desk','After supper',
     (f.family==='time'?'Elena leaves the form in the drawer. ':f.family==='elias'?'Three names dry on the page. ':f.family==='accept'?'Daniel washes the ink off his thumb. ':'Elena stacks the bowls. ')+
     'Outside, a branch creaks under tension. “Come and see,” Daniel calls. “I’ve rigged something for you.”'];

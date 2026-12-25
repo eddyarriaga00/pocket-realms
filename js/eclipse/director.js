@@ -1,3 +1,4 @@
+import {cartOutside} from './exam.js';
 // Objectives advance before the dialogue opens. Keep the cast of the place
 // the player actually reached until the conversation ends.
 export function sceneVisit(f) {
@@ -20,8 +21,8 @@ export function chapterShot(f, image, title, index, x, z, cast) {
   // Keep the tabletop below Daniel’s sightline on narrow screens.
   if(f.seasons&&f.step===14&&f.interlude&&!f.seen.shaving&&x>417)
     return frame(417.38,195.74,index?-.44:-.22,index?3.45:4.3,.49,1.42);
-  if(f.publicExam&&f.step===19&&f.interlude&&f.seen.cart&&!f.seen.escort){
-    if(!f.seen.watch)return index?frame(416.6,212.8,Math.PI,5.1,.24,1):frame(416,208.57,-.8,3.65,.32,1.16);
+  if(f.interlude&&cartOutside(f)){
+    if(!f.seen.watch&&!f.seen.snag)return index?frame(416.6,212.8,Math.PI,5.1,.24,1):frame(416,208.57,-.8,3.65,.32,1.16);
     if(f.seen.snag)return index?frame(415.88,208.56,-.7,3.24,.24,1.22):frame(x,z,.54,4.25,.42,.96);
   }
   if(f.publicExam&&f.step===19&&f.interlude&&f.seen.watch&&!f.seen.snag)

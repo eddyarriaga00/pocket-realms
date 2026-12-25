@@ -1,0 +1,46 @@
+import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
+import {objective} from '../js/eclipse/forest.js';
+import {passage,memories,sealReady} from '../js/eclipse/passage.js';
+import {cartOutside} from '../js/eclipse/exam.js';
+import {mareEarned} from '../js/eclipse/hunt.js';
+
+// Check the entry points too. Pure story tests don't import the DOM or WebGL renderer.
+for(const file of ['js/game.js','js/r3d/world3d.js']){
+  const parsed=spawnSync(process.execPath,['--check',file],{encoding:'utf8'});
+  assert.equal(parsed.status,0,parsed.stderr);
+}
+function state(step,seen){
+  return {step,seen,campaign:true,edition:1,dawn:{intro:1,road:1},cuts:3,
+    age:step<13?12:step<17?16:18,seasons:step>=14,publicExam:step>=18};
+}
+for(const [step,seen,id] of [
+  [5,{mareCare:'hum'},'eastTrack'],[5,{wreck:'steps'},'railHome'],[5,{railHome:true},'winterChoice'],
+  [9,{safeRoad:true,guyRope:true},'shelter'],[9,{safeRoad:true,shelter:'drip'},undefined],
+  [13,{safeRoad:true,handle:'wrap'},'shadowMark'],[13,{safeRoad:true,place:true},undefined],
+  [14,{shaving:true},'thaw'],[14,{homework:'six'},undefined],
+  [15,{correction:'rope'},'marks'],[15,{span:'32',marks:true},undefined],
+  [16,{remedy:'third'},'vigil'],[16,{shift:true},undefined],
+  [18,{revise:true},undefined],[19,{watch:'lamp'},'snag'],[19,{snag:true},'escort'],
+  [19,{escort:true},undefined],[20,{lastMeal:'draw'},'walk']
+]){
+  const f=state(step,seen);
+  const held=JSON.parse(JSON.stringify({...f,away:true}));
+  assert.equal(passage(held),null);
+  const resumed={...held,away:false};
+  assert.equal(passage(resumed)?.id,id,JSON.stringify(f));
+  assert.deepEqual(objective(resumed),objective(f));
+  if(step===5)assert.ok(mareEarned(resumed));
+  if(step===19){
+    assert.equal(cartOutside(resumed),!seen.escort);
+    assert.equal(!!sealReady(resumed),!!seen.escort);
+  }
+  assert.deepEqual(resumed.seen,seen);
+}
+for(let step=0;step<=20;step++){
+  const goal=objective(state(step));
+  assert.ok(goal.title&&Number.isFinite(goal.x+goal.y),String(step));
+}
+assert.doesNotMatch(memories(state(15,{span:'32',marks:true})),/wants me to check/);
+assert.doesNotMatch(passage(state(20,{})).lines[0][2],/rope|lamp/);
+console.log('Held checkpoints, partial campaign records and entry point syntax passed');

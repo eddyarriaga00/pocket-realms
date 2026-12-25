@@ -16,7 +16,7 @@ import {gullRock} from './gull-rock.js';
 import {headland,deerPath,crag} from '../eclipse/ridge.js';
 import {roadside as buildRoadside} from './roadside.js';
 import {FrameBudget,worldRatio} from './frame-budget.js';
-import {resultsStage} from '../eclipse/exam.js';
+import {cartOutside,resultsStage} from '../eclipse/exam.js';
 import {schoolWinter} from '../eclipse/seasons.js';
 import {makeShelter,makeBench,makePineRoad,makeSupper,makeEchoTrail} from './shelter.js';
 import {waitingMare} from '../eclipse/settlement.js';
@@ -3550,7 +3550,7 @@ export async function createR3D(G) {
       if(ready&&rig?.ch.root.visible)lampHand=rig.ch.bones['DEF-handL'];
     }
     if(onPractical(f)&&f.publicExam){
-      const m=f.seen, outside=m.cart&&!m.escort;
+      const m=f.seen, outside=cartOutside(f);
       const x=(outside?415.6:415.65)*TS,y=(outside?208.5:199.75)*TS;
       person(driver,driver.look,x,y,null,dt,{height:driver.height,idleYaw:Math.atan2(P.x-x,P.y-y)});
       if(!m.snag||m.escort){
@@ -4939,6 +4939,12 @@ export async function createR3D(G) {
       }
       return;
     }
+    // Chapter props and the hare sample ground height, even on the first frame.
+    if (G.world !== world) {
+      const work=build();
+      while(!work.next().done){}
+      first=true;
+    }
     frameChild=G.child;
     if(frameChild?.hareHome||frameChild?.hareTrail||frameChild?.hareReply||hareFlight||frostHare?.visible)poseHare(frameChild);
     if(frameChild?.hareTrail&&!harePrints)harePrints=layHareTrail(frameChild.hareTrail);
@@ -5102,12 +5108,6 @@ export async function createR3D(G) {
     const shadowInterval = !castShadows ? 3 : tier >= 2 ? 3 : mobileSurface && lvl >= 1 ? 2 : 1;
     R.shadowMap.autoUpdate = shadowInterval === 1;
     if (shadowInterval > 1) R.shadowMap.needsUpdate = !sun.shadow.map || (castShadows && frame % shadowInterval === 0);
-    // Existing floor changes are atomic to the gameplay loop.
-    if (G.world !== world) {
-      const work=build();
-      while(!work.next().done){}
-      first=true;
-    }
     if (KIT.ready && !kitIn && world) { releaseFoliage(); makeNature(); makeDeco(); lastGrass.set(1e9, 0, 0); }
     if (CITY.ready && !cityIn && world) { cityIn = true; for (const [o, m] of props) if (o.model || o.type === 'bldg' || o.type === 'car' || o.type === 'tlight' || o.city || o.truck) { if (m) scene.remove(m); props.delete(o); } makeTraffic(); } // the plain blocks give way to the city kit
     if (VILLAGE.ready && !vilIn) { vilIn = true; for (const [o, m] of props) if ((o.type === 'house' || o.type === 'stall') && m && !m.userData.kit) { scene.remove(m); props.delete(o); } } // the drawn houses give way to the kit's

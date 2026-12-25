@@ -1,5 +1,5 @@
 import {winterComplete} from './winter.js';
-import {yearStop,finishYear} from './years.js';
+import {yearStop,finishYear,nextMilestone} from './years.js';
 // The forest and the settlement share the existing save cursor. Only the
 // age-twelve preview takes this route. Older rescues keep their original order.
 const stop=(id,x,z,verb,title,hint,lines,choices,action='Continue')=>({
@@ -11,7 +11,7 @@ const spring=stop('mareWater',443.4,213.2,'Fill','A place to stand',
     ['bank','You','For a moment you almost pull the thread. Then you hear her snort. “Coming, Kasumi.”']
   ],null,'Carry the water');
 const rail=stop('mareCare',444.7,205.1,'Tend','Kasumi · The near side',
-  'Walk to the rail east of the cottage. Dismount beside Kasumi to offer the water.',[
+  'Take the bucket to the rail east of the cottage. Choose Tend on foot beside Kasumi.',[
     ['mare','The old rail','She drinks in long pulls. When you reach for the saddle she shifts her weight off one hoof. A burr is caught under the strap.'],
     ['mare','A little patience','You pick the burr free. Her ears turn toward the sea. How will you settle her before the ride?']
   ],[['hum','Hum the song Lily knows'],['palm','Let her lean into your palm']]);
@@ -56,8 +56,9 @@ const ride=[spring,rail,path,ferry,returnRoad,leave];
 export function settlementStop(f){
   if(!f.dawn)return null;
   if(f.step===13)return yearStop(f);
-  if(f.step===5&&f.cuts>=3&&!f.winter?.active)
-    for(const stage of ride)if(!f.seen?.[stage.id]){
+  if(f.step===5&&f.cuts>=3&&!f.winter?.active){
+      const stage=nextMilestone(ride,f.seen);
+      if(!stage)return null;
       if(stage===ferry&&f.dawn.firstBridge){
         const clue=f.dawn.firstBridge==='mine'?'The marks are a chisel’s width. The little stair Elias cut in the flour runs down the rock.':'You walk two fingers down the rock as Elias did on the board. Each step is just a child’s stride.';
         return {...ferry,lines:[
@@ -65,7 +66,7 @@ export function settlementStop(f){
           ['river','At low tide',clue+' The children walked across. “I found it,” you say. Kasumi turns an ear.']
         ]};
       }
-      if(stage===spring&&f.seen.farewell==='wick')return {...spring,lines:[spring.lines[0],
+      if(stage===spring&&f.seen?.farewell==='wick')return {...spring,lines:[spring.lines[0],
         ['bank','You','Two knocks. You look up at the white flame in the lamp. Then Kasumi snorts and rattles the rail again. “Coming.”']
       ]};
       if(stage===leave&&winterComplete(f))return {...leave,
@@ -87,7 +88,7 @@ export function settlementStop(f){
     ]};
   }
   if(f.step===9&&f.seen?.safeRoad){
-    if(!f.seen.boundary)return well;
+    if(!f.seen.boundary&&!f.seen.guyRope&&!f.seen.shelter)return well;
     if(!f.seen.shelter){
       if(f.dawn.trust?.Daniel&&!f.seen.guyRope)return assisted;
       return f.seen.guyRope?yard:cord;

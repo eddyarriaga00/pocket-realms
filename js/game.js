@@ -30,7 +30,7 @@ import {inStream} from './eclipse/ford.js';
 import {nearbyVisits,visitNotes,visit} from './eclipse/evenings.js';
 import {campusScene} from './eclipse/campus.js';
 import {counterfoil,hallScene} from './eclipse/first-class.js';
-import {entranceGrade,examResult} from './eclipse/exam.js';
+import {cartOutside,entranceGrade,examResult} from './eclipse/exam.js';
 import {settle,afterMealPage} from './eclipse/settlement.js';
 import {chapterDoor,findScene,roomNotes} from './eclipse/interiors.js';
 import {archive} from './eclipse/archive.js';
@@ -7609,6 +7609,13 @@ function roadsidePages(){
     return `<article class="jentry"><small>${jesc(cast.get(from).name)}</small><h3>${jesc(title)}</h3><p>“${jesc(line)}”</p></article>`;
   }).join('');
 }
+// Resolve only on departure or load. All prompts and the map share this point.
+function storyReturn(f){
+  const child=f.child&&!f.child.done&&CHILD[f.child.beat];
+  const goal=objective(f.away?{...f,away:false}:f);
+  if(!Number.isFinite(goal?.x)||!Number.isFinite(goal.y))return null;
+  return {x:goal.x,y:goal.y,label:child?.bugs?'the cricket meadow':child?.landmark||goal.title||'the Lost Forest'};
+}
 function markStoryRoad(){
   if(!exploringEclipse()||FLOOR!==1)return;
   const spot=P.stats.lostForest.storyPlace||{x:440.5*T,y:203*T};
@@ -7921,6 +7928,20 @@ function resetPedals() {
   zb('#bZoomIn', 0.85); zb('#bZoomOut', 1 / 0.85); setTimeout(zl, 1500); }
 let qBriefKey = '', qBriefAt = 0;
 let hudFp = -1, hudSt = -1;
+// The travel instruction stops being useful once the player has arrived.
+// Share the local action with the journal, including after a free-roam return.
+function storyHint(goal){
+  if(!goal?.id)return goal?.hint;
+  if(goal.id==='wreck'&&dist(P,goal)<4*T)
+    return P.riding?'Stop on the sand and tap Horse to get down. Stay on this bank.':
+      'Stay on the sand. Follow the marker and choose Survey to inspect the burned ferry.';
+  if(dist(P,goal)>=1.52*T)return goal.hint;
+  if(goal.id==='railHome')return P.riding?'Tap Horse to dismount at the rail.':'Choose Groom to brush the salt from Kasumi’s coat.';
+  if(goal.id==='shadowMark')return 'Choose Trace to follow the ward marks with Amelia.';
+  if(goal.id==='marks')return 'Choose Submit to hand in your last paper.';
+  if(goal.id==='watch')return 'Choose Listen. The driver is waiting under the banners.';
+  return goal.hint;
+}
 function renderQuest() { // the objective chip: what to do now, how far, and which way; then up to two quests from the locals
   const exploring=exploringEclipse();
   const q = exploring ? null : QUESTS[P.quest], on = activeQuests();
@@ -7950,10 +7971,7 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
       }
     }
     if(childActive()&&qf&&Number.isFinite(qf.x)&&!grave)qtCache=qf;
-    const hint=qf?.id==='wreck'&&Math.hypot(P.x-qf.x,P.y-qf.y)<4*T
-      ? (P.riding?'Stop on the sand and tap Horse to get down. Stay on this bank.':
-        'Stay on the sand. Follow the marker and choose Survey to inspect the burned ferry.')
-      : qf?.hint;
+    const hint=storyHint(qf);
     if(qf?.title)h='<div class="obj trailGoal"><b>'+qf.title+'</b>'+gps+'</div><small id="storyHint">'+hint+'</small>';
   }
   document.body.classList.toggle('eclipseRoam',exploring);
@@ -9415,7 +9433,7 @@ function mapRoute(dt) {
 
   if (G3.indoor) return;
   if (m.job && !WORK.cur) { setMark(null); return; } // a stop from a shift that ended (or a reload)
-  const px = P.x / T, py = P.y / T; if (!m.quest && !m.job && Math.hypot(px - m.x, py - m.y) < 2.2) { setMark(null); toast(m.label ? `Arrived: ${m.label}` : 'Marker reached'); sfx('quest'); return; }
+  const px = P.x / T, py = P.y / T; if (!m.quest && !m.job && Math.hypot(px - m.x, py - m.y) < 2.2) { setMark(null); if(m.field!=='storyRoad')toast(m.label ? `Arrived: ${m.label}` : 'Marker reached'); sfx('quest'); return; }
   const mode = mobility();
   if (MAP.mode !== mode) { MAP.mode = mode; MAP.profile = null; gpsKey=''; gpsT=0; MAP.route = null; MAP.routeAt = null; MAP.routeT = 0; }
   if (directMode(mode)) { MAP.route=[[px,py],[m.x,m.y]]; MAP.goal={...m,floor:FLOOR}; return; }
@@ -9768,6 +9786,16 @@ function load() {
     Object.assign(P.stats, s.stats || {}); P.stats.got = { ...s.stats?.got };
     // Earlier childhood saves can carry the bridge choice only on the child.
     const forest=P.stats.lostForest, bridge=forest?.child?.said?.firstBridge;
+    if(forest?.campaign&&!forest.done&&forest.edition===1){
+      const m=forest.seen??={};
+      // Those tasks only unlock after the final practice cut.
+      if(forest.step===5&&(m.mareWater||m.mareCare||m.eastTrack||m.wreck||m.railHome||forest.winter?.active))
+        forest.cuts=Math.max(forest.cuts||0,3);
+      if(forest.step===15&&forest.seasons&&(m.span||m.correction||m.marks))
+        forest.cuts=Math.max(forest.cuts||0,2);
+      if(forest.step===21&&forest.publicExam&&forest.line==null&&!m.dispatch)forest.hall??={};
+      if(forest.child&&!forest.child.done)prepareChild(forest.child);
+    }
     if(forest?.dawn&&typeof forest.dawn==='object'){
       if(!forest.dawn.firstBridge&&(bridge==='mine'||bridge==='home'))forest.dawn.firstBridge=bridge;
       // A response or cord checkpoint is only possible after the notch.
@@ -9775,6 +9803,14 @@ function load() {
       if(forest.step===1&&forest.line==null&&(h?.response||h?.thread||h?.escape)){
         (forest.seen??={}).measure=true;
         delete forest.supperWalk;
+      }
+    }
+    if(forest?.campaign&&forest.away&&!forest.done&&forest.edition===1){
+      const spot=storyReturn(forest);
+      if(spot){
+        forest.storyPlace=spot;
+        const pin=P.stats.marks?.[1];
+        if(pin?.field==='storyRoad')Object.assign(pin,{x:spot.x/T,y:spot.y/T,label:spot.label});
       }
     }
     if (!s.stats?.coastAtlas && P.stats.disc) {
@@ -9803,7 +9839,7 @@ let HUNT; // Initial spawn collision checks run before the chase controller exis
 const had = load();
 const laterStart=!had&&wardStart(journey.opening);
 const openingStage=!had ? laterStart?.stage||{x:440.5,z:214.5,yaw:0,age:12} :
-  inForestChapter()&&onForestPath() ? {x:P.x/T,z:P.y/T,yaw:0} : null;
+  FLOOR===1&&(onForestPath()||exploringEclipse()) ? {x:P.x/T,z:P.y/T,yaw:0} : null;
 journey.pendingDraft = !had;
 const interrupted = journey.interrupted;
 P.look = { ...P.look, avatar: journey.avatar };
@@ -9858,7 +9894,7 @@ function forestJournal(){
   // Keep the actionable room instruction even while the HUD is quoting a resident.
   const room=ROOM.chapter&&chapterHint(f,false);
   const current=room?{title:jesc(room[0]),hint:jesc(room[1])}:objective(f);
-  const direction=room||f.hall||winterGoal(f)?'':inWard(f)?'The washhouse is west, the infirmary east and Aetheris north.':
+  const direction=room||f.hall||winterGoal(f)||current?.id?'':inWard(f)?'The washhouse is west, the infirmary east and Aetheris north.':
     f.dawn&&f.step===6?'The logging bridge is south of the birches.':
     f.dawn&&f.step===7?'Keep the wolf away from Daniel and Elena.':
     f.dawn&&f.step===8?'The cottage is unsafe. Stay on the road and keep Daniel steady.':
@@ -9873,7 +9909,7 @@ function forestJournal(){
     f.seen?.safeRoad&&i===8?'Take the west road with the Arlens':t.title).reverse().map(title=>'<article class="jentry"><h3>✓ '+title+'</h3></article>').join('');
   const mode=f.mode==='hardcore'?' · Hardcore':'';
   const power=f.awakened?'<p>Eclipse · Level '+P.lvl+' · +'+Math.floor(P.lvl/3)+' blade damage · No level cap</p>':'';
-  return '<article class="jnow"><small>Eclipse · '+ageLabel(f)+mode+'</small><h3>'+(f.hall?'The College of Magic':inWard(f)?'The Arlen Years':'The Lost Forest')+'<br><em>'+current.title+'</em></h3><p class="jq">'+current.hint+'</p>'+(childActive()||!direction?'':'<p>'+direction+'</p>')+'</article>'+
+  return '<article class="jnow"><small>Eclipse · '+ageLabel(f)+mode+'</small><h3>'+(f.hall?'The College of Magic':inWard(f)?'The Arlen Years':'The Lost Forest')+'<br><em>'+current.title+'</em></h3><p class="jq">'+storyHint(current)+'</p>'+(childActive()||!direction?'':'<p>'+direction+'</p>')+'</article>'+
     visitNotes(f)+power+memories(f)+roomNotes(f)+winterNotes(f)+keeperNotes(f)+(f.rescue?'<p class="jentry">'+(f.rescue==='bridge'?'I dropped the bridge behind the Arlens. We saved the fever root.':'I cut the pack loose. The river took the fever root, but the bridge held.')+'</p>':'')+past;
 }
 let wardNotice=0;
@@ -9899,7 +9935,7 @@ function keepToForest(resuming=false){
   const city=inWard(P.stats.lostForest);
   const [l,t,r,b]=city?wardBounds:CH.hunter?CHILD_BOUNDS:frontier;
   const f=P.stats.lostForest;
-  const gateOpen=city&&f.publicExam&&f.step===19&&f.seen.cart&&!f.seen.escort;
+  const gateOpen=city&&cartOutside(f);
   const y=clamp(P.y,t*T,(city&&!gateOpen?208:b)*T);
   const x=gateOpen&&y>209*T?clamp(P.x,415.45*T,417.55*T):clamp(P.x,l*T,r*T);
   // A mission can wait at its landmark while the player keeps walking.
@@ -9908,10 +9944,8 @@ function keepToForest(resuming=false){
   const leftMeadow=meadow&&Math.hypot(P.x/T-437.5,P.y/T-247.5)>20;
   if(!resuming&&P.moving&&!paused&&!P.dead&&!CH.hunter&&!CH.fade&&!CH.catch&&!CH.game&&!birchSignal&&
      f.line==null&&f.step!==3&&f.step!==7&&(leftMeadow||P.x!==x||P.y!==y||(!meadow&&walkingOffQuest(f)))){
-    const goal=meadow?childGoalPx():objective(f);
-    const here=goal&&Number.isFinite(goal.x)&&Number.isFinite(goal.y)?goal:{x,y};
     if(meadow&&f.child.i>0)f.child.keptJar=true;
-    f.storyPlace={x:here.x,y:here.y,label:meadow?'the cricket meadow':(childActive()&&childBeat()?.landmark)||goal?.title||'the Lost Forest'};
+    f.storyPlace=storyReturn(f)||{x,y,label:'the Lost Forest'};
     f.away=true;trailOwner=null;CH.live=false;dropHunter();lanternDark(0);
     document.body.classList.remove('forestPath','beforeSword','quietHud','meadowHunt','griefDawn');
     enemies=enemies.filter(e=>!e.forestShade);qtCache=null;qtT=0;
@@ -10274,8 +10308,9 @@ function nameCricket(c){
       (c.said??={}).cricket=name;sfx('cricket');childNext();
     },7,'jarSong');
 }
-function childEnter(resuming = false, atLandmark = false){
-  const f=P.stats.lostForest,c=f.child;
+// Held journeys also need current beat numbers before the map or journal opens.
+function prepareChild(c){
+  const oldBeat=c.beat;
   if(!c.v){if(c.beat>=5)c.beat++;c.v=2} /* chapter 1 gained a beat in 2.48 */
   if(c.v<3){if(c.beat>=1)c.beat++;c.v=3} /* and the crickets in 2.65 */
   if(c.v<4){if(c.beat>=11)c.beat++;c.v=4} /* chapter 2 gained the burial at first light in 2.90 */
@@ -10283,6 +10318,12 @@ function childEnter(resuming = false, atLandmark = false){
   if((c.v||0)<6){const inserted=GRAVES_AT+1,ending=CHILD.findIndex(b=>b.returnHome&&b.age===7&&b.cue==='ashes');if(c.beat>=inserted)c.beat+=ending-inserted;c.v=6}
   const b=CHILD[c.beat];
   if(b){c.ageNow=b.age||7;c.el=b.asElias?1:0}
+  if(c.dialogue&&c.dialogue.beat===oldBeat)c.dialogue.beat=c.beat;
+}
+function childEnter(resuming = false, atLandmark = false){
+  const f=P.stats.lostForest,c=f.child;
+  prepareChild(c);
+  const b=CHILD[c.beat];
   document.body.classList.toggle('quietHud',!!b&&c.beat<CH3_AT);document.body.classList.toggle('griefDawn',!!b?.graves); /* a child catching crickets and a man carrying a baby have no health to watch: chapters one and two keep the corner clear */
   if(!b){childFinish();return}
   CH.rideEnding=0;
@@ -11345,6 +11386,11 @@ function beginJourney() {
       else {qtCache=forestGoal();qtT=0;renderQuest();}
       return;
     }
+    if(exploringEclipse()){
+      // A held chapter resumes quietly. Never queue the old island greeting
+      // or its delayed chat over a player returning to a story scene.
+      festGift();SOC.daily();save();updateScore();renderQuest();renderUsePrompt();return;
+    }
     const first=!P.stats.lostForest?.away && FLOOR===1 && !nq().done.s1 && !nq().on.s1 && !!ilsa;
     const opening=first && !QS.has('nodive') && !QS.has('boss') &&
       P.stats.opening?.done===false;
@@ -11380,7 +11426,7 @@ function beginJourney() {
     chat('', had ? `Welcome back, ${P.name}.` : `${P.name} dived into Floor ${FLOOR}.`, 'sys');
     setTimeout(() => botSay(bots[0], had ? 'wb ' + P.name : 'hi ' + P.name + '! welcome'), 2500);
   };
-  const calm = !had || inForestChapter() || interrupted || P.stats.opening?.done===false || QS.has('boss') || QS.has('nodive') || SET.reduceMotion;
+  const calm = !had || inForestChapter() || exploringEclipse() || interrupted || P.stats.opening?.done===false || QS.has('boss') || QS.has('nodive') || SET.reduceMotion;
   if (calm) go(); else dive(go);
   if (QS.has('boss')&&!onForestPath()) summonBoss();
 }

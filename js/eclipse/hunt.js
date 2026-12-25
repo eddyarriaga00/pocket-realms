@@ -47,7 +47,7 @@ export const huntStop=(f,list)=>list.find(s=>!f.seen?.[s.id])||null;
 /* True from the moment they wake until the lamp is lit. */
 export const onLongRoad=f=>!!(f?.dawn?.road&&f.step===0&&!f.done&&!f.away);
 /* Kasumi belongs to the settlement. Nobody rides her out of a nightmare. */
-export const mareEarned=f=>!f?.dawn||f.step>5||!!(f.seen?.mareWater||f.seen?.mareCare);
+export const mareEarned=f=>!f?.dawn||f.step>5||!!(f.seen?.mareWater||f.seen?.mareCare||f.seen?.eastTrack||f.seen?.wreck||f.seen?.railHome);
 
 /* How far behind it walks, and how it closes in as the road goes by. */
 export const gapFor=seen=>seen?.tags?6.6:seen?.berries?8.2:seen?.lantern?10.5:13;

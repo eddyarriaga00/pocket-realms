@@ -39,9 +39,15 @@ const years = [
   }
 ];
 
+// These sequences run in order. An older save may have retained a later
+// milestone without recording the early answers. Never invent those answers.
+export function nextMilestone(list,seen){
+  for(let i=list.length-1;i>=0;i--)if(seen?.[list[i].id])return list[i+1];
+  return list[0];
+}
 export function yearStop(f){
   if(f.step!==13 || !f.dawn || !f.seen?.safeRoad)return;
-  const s=years.find(item=>!f.seen[item.id]);
+  const s=nextMilestone(years,f.seen);
   if(!s)return;
   const lines=s.lines.slice();
   if(s.id==='shadowMark')lines[0]=['river','The following summer',
