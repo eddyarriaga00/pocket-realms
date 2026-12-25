@@ -11,18 +11,18 @@ const mix=['Root','Water','Heat'];
 const work=(site,verb,hint,choices,answer)=>({site,verb,hint,choices,answer});
 const cut=(site,hint,finish=false)=>({...work(site,'Cut',hint),cut:true,finish});
 const quests=[
-  ['The leaking roof','Elias’s bed is dry. The rain falls on yours now.',[
+  ['The leaking roof','Rain drips through the porch roof. The corners of Elias’s notes are starting to curl.',[
     work('resin','Scrape','Take amber pitch from the split stump.'),
     work('still','Soften','Melt the pitch over the copper still.'),
-    work('home','Seal','Seal the split shingles at the cottage.')],
-    'The rain goes quiet. You sleep until the birds start.'],
+    work('home','Seal','Seal the split shingles over the cottage steps.')],
+    'The dripping stops. You spread the damp pages across the dry step.'],
   ['A bitter cup','A pencilled recipe in the flask lid says “Root first. Water next. Fire last.”',[
     work('lamp','Gather','Collect the stranger’s fever root under the lamp.'),
     work('spring','Fill','Fill the flask at the blue spring.'),
     work('still','Brew','Brew in order · root, water, heat.',mix,[0,1,2])],
     'You save two doses of fever tea. Drink from the journal when hurt.'],
   ['A bell for the living','The cottage bell rang once for danger. What did it sound like for a friend?',[
-    work('home','Read','Look inside the brass bell above the door.'),
+    work('home','Read','Read the three notes Elias carved by the bell hook on the doorframe.'),
     work('chimes','Ring','Play the welcome · ice, amber, ice.',note,[1,0,1]),
     work('lamp','Listen','Wait by the lamp for a reply.')],
     'Three notes come back from beyond the trees. Someone heard you.'],
@@ -50,7 +50,7 @@ const quests=[
   ['A stranger’s coat','A soaked coat hangs by the lamp. One sleeve is pinned up short.',[
     work('lamp','Take','Bring the little coat in from the rain.'),
     work('loom','Weave','Patch the sleeve · under, over, under, over, over.',fibre,[1,0,1,0,0]),
-    work('home','Dry','Dry the coat over the kitchen stove.'),
+    work('home','Dry','Hang the coat under the mended porch roof to dry.'),
     work('lamp','Hang','Leave it beside the painted suns.')],
     'The coat is gone by morning. Two warm rolls sit in its place.'],
   ['The black edge','Your reflection draws its blade a heartbeat after you do.',[
@@ -66,6 +66,7 @@ const quests=[
     work('lamp','Light','Light the lamp for the next child on the road.')],
     'A pair of small boots stands beside a larger pair in the snow. Both sets of tracks go home.']
 ];
+export const winterComplete=f=>f?.winter?.index>=quests.length;
 export const available=f=>f?.campaign && !f.done && !f.away && f.age===12 && f.step===5 && f.line==null && f.cuts>=3;
 export function winterGoal(f){
   const w=f?.winter;
@@ -85,7 +86,7 @@ export function winterNotes(f){
     (w.gift?'<p>'+(w.gift==='share'?'You left a roll under the cloth for the next traveller.':'You packed both rolls for the road.')+'</p>':'')+
     (w.bread?button('bread','Eat a honey roll · +15 HP ('+w.bread+')'):'')+
     (w.tea?button('tea','Drink fever tea · +25 HP ('+w.tea+')'):'')+
-    (available(f)&&q?'<h3>'+q[0]+'</h3><p>'+q[1]+'</p>'+button('toggle',w.active?'Pause and return to the cottage':w.step?'Resume this task':'Begin this task')+
+    (available(f)&&q?'<h3>'+q[0]+'</h3><p>'+q[1]+'</p>'+button('toggle',w.active?'Pause this task':w.step||w.beat?'Resume this task':'Begin this task')+
     (f.dawn?'<p>Pause anytime. Pack at the cottage after bringing Kasumi home. Leaving ends unfinished errands.</p>':
     '<p>Pause anytime. Rest at the cottage to leave childhood and end unfinished tasks.</p>'):'')+entries+'</article>';
 }

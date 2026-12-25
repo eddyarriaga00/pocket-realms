@@ -43,7 +43,7 @@ import {sceneCue,createHunt,cedarHit,mareEarned,ROAD} from './eclipse/hunt.js';
 import {passage,awakening,memories,sealReady,SNARE} from './eclipse/passage.js';
 import {pauseMenu} from './eclipse/pause-menu.js';
 import {heroAge,heroIcon,ageLabel} from './eclipse/growth.js';
-import {stations as forestStations,available as winterAvailable,winterGoal,winterNotes,advanceWinter} from './eclipse/winter.js';
+import {stations as forestStations,available as winterAvailable,winterGoal,winterNotes,advanceWinter,winterComplete} from './eclipse/winter.js';
 import {keepers,nearKeeper,meetKeeper,keeperNotes,guardReady,courier} from './eclipse/keepers.js';
 import {openIntro} from './eclipse/intro.js';
 import {keeperPockets,supperPages,homeHint,postCall,bannerChoices,bannerMemory,cricketCall,cricketGreeting,lastEvening,KUMO_RAIL,followRide,underBridgeCover,chaseMarker,childGoal,homecoming,blanketPace,hunterPace,echoSeconds,CHILD,CHILD_BOUNDS,SCALE as CHILD_SCALE,GAMES as CHILD_GAMES,MARE} from './eclipse/childhood.js';
@@ -9790,7 +9790,7 @@ function onForestPath(){
 function forestJournal(){
   const f=P.stats.lostForest;
   const current=objective(f);
-  const direction=f.hall?'Aetheris · First field class':inWard(f)?'The washhouse is west, the infirmary east and Aetheris north.':
+  const direction=f.hall||winterGoal(f)?'':inWard(f)?'The washhouse is west, the infirmary east and Aetheris north.':
     f.dawn&&f.step===6?'The logging bridge is south of the birches.':
     f.dawn&&f.step===7?'Keep the wolf away from Daniel and Elena.':
     f.dawn&&f.step===8?'The cottage is unsafe. Stay on the road and keep Daniel steady.':
@@ -9799,14 +9799,14 @@ function forestJournal(){
     f.step===1&&f.supperWalk==='going'?'At the north window you can practice a signal. Ask Elias about the stew to help him cook.':
     f.step===1&&f.supperWalk==='back'?'The post stands on the east bank of the path.':
     f.step===1&&!f.seen?.measure&&!f.household?.practiced?'Before touching the post, you can go Inside and practice with Elias at the window.':
-    f.step<2&&f.seen?.snare&&!f.seen.measure?'Tap the hare nearby to read its tracks.':
+    f.step<2&&(f.seen?.snare||f.dawn)?'':
     f.step===0?'The cottage lies up the road, beyond the birches.':'Follow the drifting lights along the keeper’s road.';
   const past=trail.slice(0,f.step).map((t,i)=>f.seen?.railHome&&i===5?'Bring Kasumi home':
     f.seen?.safeRoad&&i===8?'Take the west road with the Arlens':t.title).reverse().map(title=>'<article class="jentry"><h3>✓ '+title+'</h3></article>').join('');
   const mode=f.mode==='hardcore'?' · Hardcore':'';
   const power=f.awakened?'<p>Eclipse · Level '+P.lvl+' · +'+Math.floor(P.lvl/3)+' blade damage · No level cap</p>':'';
-  return '<article class="jnow"><small>Eclipse · '+ageLabel(f)+mode+'</small><h3>'+(f.hall?'The College of Magic':inWard(f)?'The Arlen Years':'The Lost Forest')+'<br><em>'+current.title+'</em></h3><p class="jq">'+current.hint+'</p>'+(childActive()?'':'<p>'+direction+'</p>')+'</article>'+
-    visitNotes(f)+power+memories(f)+roomNotes(f)+winterNotes(f)+keeperNotes(f)+(f.rescue?'<p class="jentry">'+(f.rescue==='bridge'?'The clinic has its medicine. The bridge is gone.':'The crossing stands. The Arlens lost their harvest.')+'</p>':'')+past;
+  return '<article class="jnow"><small>Eclipse · '+ageLabel(f)+mode+'</small><h3>'+(f.hall?'The College of Magic':inWard(f)?'The Arlen Years':'The Lost Forest')+'<br><em>'+current.title+'</em></h3><p class="jq">'+current.hint+'</p>'+(childActive()||!direction?'':'<p>'+direction+'</p>')+'</article>'+
+    visitNotes(f)+power+memories(f)+roomNotes(f)+winterNotes(f)+keeperNotes(f)+(f.rescue?'<p class="jentry">'+(f.rescue==='bridge'?'I dropped the bridge behind the Arlens. We saved the fever root.':'I cut the pack loose. The river took the fever root, but the bridge held.')+'</p>':'')+past;
 }
 let wardNotice=0;
 let trailCheck=0,trailOwner=null,trailKey='',nearestQuest=Infinity;
@@ -11052,8 +11052,9 @@ function showForest(){
       }
       delete f.line;delete f.interlude;delete f.dialogueStop;
       if(stop.id==='winterChoice'){
-        save(true);
-        paused=false;refreshWinter();openJournal('story');return;
+        paused=false;refreshWinter();
+        if(!winterComplete(f))openJournal('story');
+        return;
       }
       settle(f,stop.id,page.result);
       (f.seen??={})[stop.id]=page.result||true;

@@ -1,3 +1,4 @@
+import {winterComplete} from './winter.js';
 import {yearStop,finishYear} from './years.js';
 // The forest and the settlement share the existing save cursor. Only the
 // age-twelve preview takes this route. Older rescues keep their original order.
@@ -67,6 +68,11 @@ export function settlementStop(f){
       if(stage===spring&&f.seen.farewell==='wick')return {...spring,lines:[spring.lines[0],
         ['bank','You','Two knocks. You look up at the white flame in the lamp. Then Kasumi snorts and rattles the rail again. “Coming.”']
       ]};
+      if(stage===leave&&winterComplete(f))return {...leave,
+        hint:'The winter errands are done. Choose Pack at the cottage when you’re ready to leave.',
+        lines:[['study','The last bundle','You cross the last name off the list. For once, nobody on the forest road needs you. The Arlens are gathering medicine by the logging bridge. You can stay a little longer, or take Elias’s notes and go.']],
+        choices:[['stay','Stay in the forest'],leave.choices[1]]
+      };
       return stage;
     }
   if(f.step===8&&f.age===12&&f.seen?.rest&&!f.seen.safeRoad){

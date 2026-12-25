@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {settle,waitingMare,roadLine} from '../js/eclipse/settlement.js';
 import {passage} from '../js/eclipse/passage.js';
-import {winterGoal,advanceWinter} from '../js/eclipse/winter.js';
+import {winterGoal,advanceWinter,winterNotes} from '../js/eclipse/winter.js';
 import {chapterDoor} from '../js/eclipse/interiors.js';
 
 const start=()=>({campaign:true,edition:1,age:12,step:5,cuts:3,seen:{},dawn:{}});
@@ -83,4 +83,28 @@ for(const farewell of ['wick','wrist'])for(const rest of ['song','shoulder'])for
   assert.doesNotMatch(memories(f),/reach the cottage|all the way to the door/);
   f.step=9;f.line=0;f.seen.safeRoad=true;
   assert.equal(roadLine(JSON.parse(JSON.stringify(f)))[2].includes('Counting'),rest==='song');
+}
+
+// The bell has already left the door. Pausing mid-tune must keep the next note.
+{
+  const f=start();
+  f.winter={index:2,active:true,step:0,beat:0};
+  assert.match(winterGoal(f).hint,/bell hook/);
+  assert.match(winterNotes(f),/Pause this task/);
+  advanceWinter(f,0);
+  advanceWinter(f,1);
+  f.winter.active=false;
+  assert.equal(passage(f).id,'mareWater');
+  assert.match(winterNotes(f),/Resume this task/);
+  f.winter.active=true;
+  advanceWinter(f,0);
+  advanceWinter(f,1);
+  assert.equal(winterGoal(f).site,'lamp');
+  f.seen={mareWater:true,mareCare:'hum',eastTrack:true,wreck:'steps',railHome:true};
+  f.winter={index:9,active:false,step:0,beat:2};
+  assert.match(winterNotes(f),/Resume this task/);
+  assert.equal(passage(f).choices[0][1],'Help on the forest road');
+  f.winter.index=10;
+  assert.equal(passage(f).choices[0][1],'Stay in the forest');
+  assert.doesNotMatch(winterNotes(f),/data-winter="toggle"/);
 }
