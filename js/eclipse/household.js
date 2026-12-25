@@ -1,6 +1,6 @@
 import {signal} from './personal-history.js';
 import {replyStart,replyGap} from './thread.js';
-import {hallHint} from './first-class.js';
+import {hallHint,fieldStop} from './first-class.js';
 import {stations, familyLines, chooseResponse, decisionHint, escapeLine} from './cellar.js';
 // Station coordinates are local to chapterLayout. Zero dwell points take
 // walkers around furniture. Only story memories are serialized.
@@ -41,7 +41,14 @@ export function populate(L,f){
     }
   }
   if(L.campus){h.college=f.hall;add(L.campus.student,'peer');return}
-  if(L.chapter==='starHall'&&f.hall){h.college=f.hall;add('Sen','tutor');return}
+  if(L.chapter==='starHall'&&f.hall){
+    h.college=f.hall;
+    // The survey advances outdoors. Capture its current destination once
+    // on re-entry, while the indoor lessons still update in place.
+    const field=f.seen?.soundPost&&fieldStop(f);
+    if(field)h.fieldBrief=[field.title,'Leave by the south mat. '+field.hint];
+    add('Sen','tutor');return;
+  }
   const duty=[10,11,12,16,17].includes(f.step);
   h.supper=L.chapter==='washHome'&&f.step===9;
   if(L.chapter==='washHome'){
@@ -62,6 +69,14 @@ function say(h,a,text,seconds=6){
   h.speaker=a.name;h.text=text;h.until=h.time+seconds;h.next=h.until+12;
   a.talking=true;
 }
+// Yesterday's supper predates the wet coat, the scraped knee and the knocks.
+const supperLines={
+  Elena:'Two blue stitches, see? That way even in the dark I can sort the clinic linen from our own.',
+  Daniel:'Put your heel on that loose board. There. Now I can drive the nail straight.',
+  Lily:'I saved the chair by the fire. Sit down before Leo decides he was here first.',
+  Leo:'It wasn’t me. The table wobbles. Here, push down on your end.',
+  Amelia:'Hold the page still for me. I’m trying to draw that knot Elias ties with one hand.'
+};
 const chatter={
   Elias:['Smell that? The root’s starting to catch.','Hold still a moment. Did you hear the floor knock?'],
   Daniel:['That leg’s a bit short. Pass me a scrap of wood.','There. Try leaning on the table now.'],
@@ -182,7 +197,7 @@ export function tickHouse(L,dt,x,z){
       h.visits?.boots&&a.name==='Lily'?['My key? It’s on a string now.','Check your boots before you put them on. Trust me.']:
       h.visits?.watch&&a.name==='Lily'?['How many bells tonight, Leo?','You can leave your boots by the door. I’ll take first watch.']:
       h.visits?.broth&&a.name==='Elena'?['Leave two stems for seed, please.','I can smell the broth from the stairs.']:
-      h.family&&a.name!=='Elias'?[familyLines[a.name],familyLines[a.name]]:L.chapter==='washHome'||a.name==='Elias'?chatter[a.name]:
+      h.family&&a.name!=='Elias'?[supperLines[a.name]]:L.chapter==='washHome'||a.name==='Elias'?chatter[a.name]:
       L.chapter==='herbHall'?['Two knots for the red bottles.','Another clean sheet, please.']:
       a.name==='Daniel'?['North window shuts properly now.']:['I put the kettle on.'];
     if(a.wait>0){
@@ -192,7 +207,7 @@ export function tickHouse(L,dt,x,z){
       }else say(h,a,lines[Math.floor(i/h.people.length)%lines.length],4);
       h.exchange=i+1;
       if(a.name==='Lily'){
-        h.reply={person:h.people.find(p=>p.name==='Leo'),text:h.ill?'Will you stay a bit?':h.visits?.watch?['Five. I rang the last one myself.','Wake me when it’s my turn. Promise?'][Math.floor(i/h.people.length)%2]:chatter.Leo[Math.floor(i/h.people.length)%2]};
+        h.reply={person:h.people.find(p=>p.name==='Leo'),text:h.family?'I was here first. I only got up for a spoon.':h.ill?'Will you stay a bit?':h.visits?.watch?['Five. I rang the last one myself.','Wake me when it’s my turn. Promise?'][Math.floor(i/h.people.length)%2]:chatter.Leo[Math.floor(i/h.people.length)%2]};
         h.next=h.until+.45;h.exchange++;
       }
     }
@@ -236,7 +251,7 @@ export function houseHint(L){
     const c=L.campus;
     return [c.name,(h.college[L.chapter]?'✓ ':'')+c.course+' at the centre table. '+c.student+' is to the west. South to the hall.'];
   }
-  if(h.college)return h.text?[h.speaker,h.text]:hallHint(h.college);
+  if(h.college)return h.text?[h.speaker,h.text]:h.fieldBrief||hallHint(h.college);
   if(h.choosing)return ['Your promise','“I’ll keep the lamp lit.”  /  “You gave me a home.”'];
   if(h.text)return [h.speaker,h.text];
   if(h.family&&h.alarm&&!h.mem.response&&!h.mem.thread)return ['Footsteps below',decisionHint];
@@ -399,9 +414,9 @@ export function interact(L,f,action){
   const name=action.resident,a=h.people.find(p=>p.name===name);
   if(L.chapter==='keeperHome')(m.talked||={})[cottageTalk(h,name)]=true;
   const again=a.lines++%2,atHome=L.chapter==='washHome';
-  if(h.college){h.focus=a;line(name,hallHint(h.college)[1]);return}
+  if(h.college){h.focus=a;line(name,(h.fieldBrief||hallHint(h.college))[1]);return}
   if(h.family&&name!=='Elias'){
-    h.focus=a;line(name,familyLines[name]);return;
+    h.focus=a;line(name,(h.alarm?familyLines:supperLines)[name]);return;
   }
   let text;
   switch(name){

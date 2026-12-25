@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {hallScene,hallHint,turn,dialText,hallStation,fieldLeg,fieldPaths,fieldStop,counterfoil} from '../js/eclipse/first-class.js';
 import {chapterLayout} from '../js/eclipse/interiors.js';
-import {populate,tickHouse,houseHint} from '../js/eclipse/household.js';
+import {populate,tickHouse,houseHint,interact} from '../js/eclipse/household.js';
 import {passage,memories} from '../js/eclipse/passage.js';
 import {termChapters} from '../js/eclipse/term.js';
 import {standing,attend} from '../js/eclipse/college.js';
@@ -138,6 +138,11 @@ for(const order of [['washHome:wash','herbHall:brew'],['herbHall:brew','washHome
   for(const flag of ['soundPost','wellTest','echo']){
     f.seen[flag]=true;
     const leg=fieldLeg(f),stop=fieldStop(f);
+    const room=chapterLayout('starHall',f);
+    populate(room,clone(f));
+    assert.equal(houseHint(room)[0],stop.title);
+    interact(room,f,{resident:'Sen'});
+    assert.ok(houseHint(room)[1].endsWith(stop.hint));
     assert.deepEqual(fieldPaths[leg].at(-1),[stop.x/16,stop.y/16]);
   }
   for(const [record] of second.choices){

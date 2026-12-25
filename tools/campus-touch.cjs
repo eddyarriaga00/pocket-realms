@@ -63,7 +63,7 @@ const assert=require('node:assert/strict');
     await p.tap('#precisionCut button');
     await wait(700);
     assert.equal(await p.evaluate(()=>__game.room.chapter),'starHall');
-  for(const [key,x,z,steps] of [
+  if(!process.env.FIELD_RETURN)for(const [key,x,z,steps] of [
     ['wardLab',1.47,5.91,[0,0,1,1,2,2,3,3]],
     ['inkRoom',12.53,5.91,[0,0,0]],
     ['nightRoom',4.54,8.8,[2,1,2,2,1]]
@@ -118,6 +118,23 @@ const assert=require('node:assert/strict');
     assert.equal(h['meet_'+key],answer);assert.equal(h[key],true);
     await local(7,9.28);await tap('Leave');
     assert.equal(await p.evaluate(()=>__game.room.chapter),'starHall');
+  }
+  if(process.env.FIELD_RETURN){
+    await local(7,9.28);await tap('Leave');
+    for(const [flag,expected] of [['soundPost',/well/i],['wellTest',/Chalk lane/i],['echo',/Report/i],['archive',/Ilsa/i]]){
+      await p.evaluate(flag=>{
+        const f=__game.P.stats.lostForest;
+        Object.assign(f.hall,{register:'child',notes:true,aligned:true,oath:'people'});
+        f.seen[flag]=flag==='archive'?'paper':flag==='wellTest'?'shade':true;
+      },flag);
+      await spot(416.5,193);
+      await tap('Inside');
+      assert.match(await p.innerText('#quest'),expected);
+      await local(7,9.28);await tap('Leave');
+    }
+    assert.deepEqual(errors,[]);
+    console.log('All four field returns passed');
+    return;
   }
   await local(2.4,2.24);await tap('Read');
   assert.match(await p.locator('#forestScene article p').innerText(),/six little bowls/i);

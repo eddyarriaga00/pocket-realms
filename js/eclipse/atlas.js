@@ -25,7 +25,13 @@ const names={
 const entrances={cottage:[440.5,201.9],college:[416.5,193],arlen:[414.5,196.5],infirmary:[418.5,202.5],font:[415,205.5]};
 const art={echo:'model',cottage:'home',still:'tea',post:'measure',loom:'knot',beacon:'lantern',spring:'river',resin:'roots',
  oath:'crossing',chimes:'bell',college:'academy',arlen:'desk',infirmary:'splint',font:'lantern',iven:'bell',quill:'letter'};
-function note(id,f){
+export function landmarkNote(id,f){
+ if(id==='post'&&!inWard(f)&&!f.seen?.measure)
+   return ['Red post','Elias cuts a notch here each birthday. You stand with your heels against the wood.'];
+ if(id==='cottage'&&f.dawn&&f.step>=2){
+   if(f.step===2&&!f.seen?.farewell)return ['Elias’s cottage','The cord runs from the north window to the birches. The lamp is just beyond them.'];
+   return ['Elias’s cottage','The floor gave way beneath the house. The porch still stands. Take shelter by the birches outside.'];
+ }
  if(f.hall?.oath){
    const m=f.seen||{};
    if(id==='echo')return ['Chalk lane',m.echo?'The key fits the last mark. The stair is under the north arch.':'The line from the well crosses the lane here. Trace it with the edge of your key.'];
@@ -268,7 +274,7 @@ export function openSurvey(root,p,target,blocked,close,journal){
    };
  }
  for(const [key,x,z] of places){
-   const [title,text]=note(key,f);
+   const [title,text]=landmarkNote(key,f);
    const [entryX,entryZ]=entrances[key]||[x,z];
    const site={id:key,x:entryX,z:entryZ,title,text};
    if(selected?.id===key)selected=pin=site;

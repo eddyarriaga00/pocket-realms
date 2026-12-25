@@ -103,7 +103,7 @@ export function openHallPlan(root,p,view,close,journal){
       peer:[wing.student,'Look for your classmate by the west benches.'],
       class:[wing.course,done?'Completed. Practise again at the centre table.':wing.lesson],
       exit:['Entrance hall','Cross the mat to return to Sen. Your work here is optional.']
-    })[selected||goal]:selected?reading(selected,f):hallHint(h);
+    })[selected||goal]:selected?reading(selected,f):view.L.house?.fieldBrief||hallHint(h);
     root.querySelector('section small').textContent=selected?'FIELD NOTES':'NEXT · '+labels.find(([id])=>id===goal)[1].toUpperCase();
     root.querySelector('h3').textContent=title;root.querySelector('p').textContent=text;
   }

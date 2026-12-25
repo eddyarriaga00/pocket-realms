@@ -466,8 +466,14 @@ body.r3d.forestPath .hpbar i{position:relative}
 /* ---- short landscape screens: a folded Duo on its side (594x368), small phones turned over ---- */
 @media (orientation:landscape) and (max-height:700px){
   #ecPause{place-items:center;overflow-y:auto;padding:calc(var(--st,0px) + 10px) 20px calc(var(--sb,0px) + 10px)}
-  #map.surveyOpen #survey{min-height:0;max-width:none;height:100%;grid-template-columns:auto minmax(210px,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;column-gap:14px;gap:5px 14px}
-  #survey .surveyField{grid-column:1;grid-row:1/-1;height:100%;max-height:none;width:auto}
+  /* WebKit collapses an auto column when the canvas and pins are
+     absolutely positioned. Give the map its own share before sizing it. */
+  #map.surveyOpen #survey{min-height:0;max-width:none;height:100%;grid-template-columns:min(52%,calc(80vh - 16px)) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;column-gap:14px;gap:5px 14px}
+  #survey .surveyField{grid-column:1;grid-row:1/-1;height:auto;min-height:0;max-height:100%;width:100%}
+  @supports (width:80cqh){
+    #map.surveyOpen #survey{container-type:size;grid-template-columns:52% minmax(0,1fr)}
+    #map.surveyOpen #survey .surveyField{width:min(100%,80cqh);max-height:100%}
+  }
   #survey>:not(.surveyField){grid-column:2}
   #survey section{overflow:auto;min-height:0;-webkit-overflow-scrolling:touch}
 }
@@ -478,7 +484,11 @@ body.r3d.forestPath .hpbar i{position:relative}
 /* ---- large touch screens: the Duo opened flat (669x867, 951x585), tablets. The menus are drawn a fifth larger so they use the room ---- */
 @media (min-width:600px) and (min-height:540px) and (pointer:coarse){
   body.forestPath #bag .panel,#journal>*,#bestiary>*,#map.surveyOpen #survey{zoom:1.22}
-  #map.surveyOpen #survey{min-height:0;height:calc(100% / 1.22)}
+  #map.surveyOpen #survey{min-height:0;height:100%}
+  @media (orientation:landscape) and (max-height:700px){
+    #map.surveyOpen #survey{zoom:1;font-size:17px}
+    #map.surveyOpen #survey .surveyField button{min-height:36px;font-size:16px}
+  }
   #survey .surveyField{max-height:min(520px,calc(100vw / 1.22 * 1.25 - 30px))}
 }
 @media (min-width:720px),(orientation:landscape){

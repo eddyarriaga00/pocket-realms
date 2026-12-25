@@ -1,13 +1,13 @@
 const browserType=require('playwright')[process.env.WEBKIT?'webkit':'chromium'];
 const assert=require('node:assert/strict');
 (async()=>{
-  const browser=await browserType.launch(process.env.WEBKIT?{}:{executablePath:process.env.CHROMIUM});
+  const browser=await browserType.launch(process.env.WEBKIT?{executablePath:process.env.WEBKIT}:{executablePath:process.env.CHROMIUM});
   try{
     const p=await browser.newPage({isMobile:true,hasTouch:true,serviceWorkers:'block'});
     p.setDefaultTimeout(4500);
     await p.route('https://**',r=>r.abort());
     await p.route('**/js/launch.js',r=>r.fulfill({contentType:'text/javascript',body:'export const choice=new Promise(()=>{});'}));
-    await p.goto('http://127.0.0.1:8175/play.html');
+    await p.goto((process.env.BASE||'http://127.0.0.1:8175')+'/play.html');
     await p.evaluate(async()=>{
       document.querySelector('#boot').style.display='none';
       document.querySelector('#start').style.display='none';
@@ -30,10 +30,13 @@ const assert=require('node:assert/strict');
         else openSurvey(root,p,null,()=>false,noop,noop);
       };
     });
-    for(const [width,height] of [[320,568],[435,640],[594,852],[951,594]]){
+    for(const [width,height] of [[320,568],[435,640],[594,852],[669,867],[951,585],[951,594],[594,368],[844,390]]){
       await p.setViewportSize({width,height});
       for(const inside of [true,false,'wardLab','inkRoom','nightRoom']){
         await p.evaluate(inside=>window.chart(inside),inside);
+        if(inside===true)assert.match(await p.innerText('#survey section'),/Chalk lane/i);
+        const box=await p.locator('.surveyField').boundingBox();
+        assert.ok(box.width>160&&box.y>=-1&&box.y+box.height<=height+1,JSON.stringify({width,height,box}));
         const buttons=p.locator('.surveyField button');
         assert.equal(await buttons.count(),inside===true?5:inside?3:7);
         for(const button of await buttons.all()){

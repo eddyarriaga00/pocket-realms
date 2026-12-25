@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import {populate,tickHouse,houseActions,interact,houseHint} from '../js/eclipse/household.js';
 import {chapterLayout,chapterDoor} from '../js/eclipse/interiors.js';
 
+import {landmarkNote} from '../js/eclipse/atlas.js';
+
 function room(f){
   const L=chapterLayout('keeperHome',f);
   populate(L,f);
@@ -28,6 +30,24 @@ for(const measure of [false,true]){
   const L=room(f);
   assert.equal(L.house.people.length,6);
   patrol(L);
+}
+{
+  const f=create();
+  f.seen.measure=false;
+  const before=room(f);
+  assert.doesNotMatch(landmarkNote('post',f)[1],/twelfth/);
+  for(const name of ['Lily','Amelia','Daniel','Leo','Elena']){
+    interact(before,f,{resident:name});
+    assert.doesNotMatch(before.house.text,/knee|wet coat|knock|cellar|twice/i);
+  }
+  f.seen.measure=true;
+  const storm=room(f);
+  interact(storm,f,{resident:'Lily'});
+  assert.match(storm.house.text,/knee/);
+  f.step=2;
+  assert.match(landmarkNote('cottage',f)[1],/north window/);
+  f.step=8;
+  assert.doesNotMatch(landmarkNote('cottage',f)[1],/still your shelter/);
 }
 // Vary the start relative to the side-to-side ward repair.
 for(const delay of [4,6,7,9,12,14,17,21,30]){
