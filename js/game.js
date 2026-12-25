@@ -5,6 +5,7 @@ import {bankAction,workBank,braid,bridgeMemory,cordHint} from './eclipse/reedban
 import {outsidePull} from './eclipse/thread.js';
 import {plankAction,plankNote,birdAt,turnBird,birdNotes,brokenRoad} from './eclipse/forest-secrets.js';
 import {petCare,petOrder,signals,greetAnimal,supperMemory,familiarGreeting} from './eclipse/trail-life.js';
+import {circuit,sprintBonus,mastery,train,speedBook,rivalryBook} from './eclipse/rivalries.js';
 import {practiceGround,ringLesson} from './eclipse/school-ring.js';
 import {intercept,fieldChain,wildFoe,witnessLoss,retreat} from './eclipse/field-combat.js';
 import {roadTraders,roadMemory,roadStops,roadFavors,favorAt,coastLetters,roadGreeting} from './eclipse/road-trade.js';
@@ -1369,6 +1370,13 @@ const wepSvg = k => k === 'blade' ? svgI('atk') : `<svg class="ic w ${k}" viewBo
 const WEP_ORDER = ['fist', 'blade', 'twin', 'bow', 'charm', 'luna', 'nova', 'bat', 'pistol', 'smg', 'shotgun', 'rifle'];
 /* what a road keeper's ward would carry: in the story the bat and the firearms stay out of the hands and off the bar */
 const OF_THE_AGE = ['fist', 'blade', 'twin', 'bow', 'charm', 'luna', 'nova'], fitsStory = id => !onForestPath() || OF_THE_AGE.includes(id);
+function trainSpeed(n){
+  const title=train(P.stats,n);
+  if(title)toast('Speedster · '+title,2600);
+}
+const rivals=circuit({tile:T,blocked,say:text=>toast(text,3000),
+  signal:(a,text)=>float(a.x,a.y-32,text,'#ffe1b8',true),
+  sound:key=>sfx(key),save:()=>save(),reward:trainSpeed});
 const fieldLinks=fieldChain();
 let fieldForm='';
 const WS = () => { const s = (P.stats.wep ||= { cur: 'blade', own: ['fist', 'blade'], mag: {}, res: {} }); s.mag ||= {}; s.res ||= {}; if (P.stats.lostForest?.campaign && !(s.own.includes('bow') && s.own.includes('twin') && s.own.includes('charm'))) { for (const k of ['bow', 'twin', 'charm']) if (!s.own.includes(k)) s.own.push(k); s.own.sort((a, b) => WEP_ORDER.indexOf(a) - WEP_ORDER.indexOf(b)); } if (!fitsStory(s.cur)) s.cur = 'fist'; if (!WEP[s.cur] || !s.own.includes(s.cur)) s.cur = 'fist'; return s; };
@@ -1388,6 +1396,7 @@ function sceneHandsBusy(){
     document.getElementById('childGame'));
 }
 function equip(id, quiet = false) {
+  if(!quiet&&rivals.fighting)return;
   if(id!=='fist'&&id!=='bow'&&beforeSword())return;
   if(id!=='fist'&&(childActive()||!fitsStory(id)))return;
   const s = WS(); if (!WEP[id] || !s.own.includes(id)) return;
@@ -1732,6 +1741,14 @@ function hotbar(force = false) {
 }
 function attack() {
   if (P.dead) return;
+  if(rivals.fighting){
+    if(P.atkCd>0||P.dashT>0||P.dead)return;
+    const id=wepId(),a=rivals.ring.foe;
+    if(!spend(id==='fist'?5:9))return;
+    P.angle=Math.atan2(a.y-P.y,a.x-P.x);P.face=faceAngle(P.angle);
+    P.atkT=.26;P.atkCd=.52;P.combo=P.comboT>0?(P.combo+1)%3:0;P.comboT=1.5;
+    fieldForm='';sfx(id==='fist'?'punch':'swing');rivals.strike(P,clock.day,id);return;
+  }
   if (HUNT.press('cut')) return;
   if (SKATE.on) SKATE.toggle(false); // step off the board to fight
   if (kitPlan) { confirmKit(); return; }
@@ -1819,6 +1836,9 @@ function doAttack() {
   if (wid !== 'fist'||eclipse) slashes.push({ eclipse, x: P.x, y: P.y - 12, a: P.angle, life: fin ? 0.2 : 0.16, max: fin ? 0.2 : 0.16, by: P, fin, bat: wid === 'bat', col: PARTY.el() ? EL[PARTY.el()].col : null });
   const field=exploringEclipse() && !P.riding && !duel;
   const link=field?fieldLinks.start(time,wid):null;
+  const dashStrike=link?.dashStrike;
+  const speed=dashStrike?mastery(P.stats):0;
+  const bolt=speed>=18&&P.stats.footwork.school==='bolt';
   let linked=false, counter=null;
   let hitSomething = false;
   const base = (W.twin ? 0.62 : 1) * ((W.dmg ? W.dmg + Math.floor(P.lvl / 3) : BLADE_DMG[P.blade]) + (f?.awakened&&wid==='blade'?Math.floor(P.lvl/3):0) + bonus('dmg') + RELIC.atk()) * (fin ? 1.6 * RELIC.finK() * (PARTY.el() ? RELIC.elK() : 1) : 1) * pathDmg() * (perk('blade') && !W.gun ? 1.1 : 1) * WISH.dmgK() * RELIC.atkK() * (W.gun ? 1 : PARTY.talK('atk')) * pdK() * PARTY.resoAtk(), critP = 0.12 + (bonus('crit') + RELIC.cr()) / 100 + (path() === 'reaver' ? 0.08 : 0);
@@ -1829,7 +1849,7 @@ function doAttack() {
     const special=turn||eligible&&link;
     if(Math.hypot(e.x-hx,e.y-4-hy)>=reach+(e.rad||0)+(special?special.reach:0))continue;
     const crit = Math.random() < critP, before=e.hp;
-    damage(e, Math.round(base * (special?special.power:1) * (crit ? 2 + RELIC.cdK() : 1)), P.angle, { fin: fin || (W.kb && Math.random() < 0.4), crit, el: fin ? PARTY.el() : null, col: special?special.color:fin && PARTY.el() && !crit ? EL[PARTY.el()].col : undefined });
+    damage(e, Math.round(base * (special?special.power:1) * (bolt&&special===link?1.25:1) * (crit ? 2 + RELIC.cdK() : 1)), P.angle, { fin: fin || (W.kb && Math.random() < 0.4), crit, el: fin ? PARTY.el() : null, col: special?special.color:fin && PARTY.el() && !crit ? EL[PARTY.el()].col : undefined });
     hitSomething=true;
     if(eligible && e.hp<before){
       linked=true;
@@ -1845,6 +1865,11 @@ function doAttack() {
     P.charge = Math.min(100, P.charge + (fin && wid==='blade' && f?.winter?.index>=5 ? 4 : 0) + (P.cloak ? 15 : 11) * (P.rested ? 1.2 : 1));
   }
   if(field){
+    if(counter)trainSpeed(1);
+    if(linked&&dashStrike&&speed>=10){
+      P.atkCd*=.8;
+      if(speed>=45){P.stam=Math.min(100,(P.stam??100)+8);P.dashCd=0}
+    }
     fieldLinks.finish(time,P.atkCd,link,linked);
     const technique=counter||link;
     if(technique && linked){
@@ -2099,6 +2124,10 @@ function perfectDodge(fx, fy) {
     float(P.x,P.y-52,'Ward restored','#ffdb89');
     save();
   }
+  if(exploringEclipse()&&!duel&&!P.riding){
+    trainSpeed(1);
+    if(mastery(P.stats)>=30)P.dashCd=0;
+  }
   pdT = PD_LEN; pdCd = 3.2; document.body.classList.add('pdodge'); P.iT = Math.max(P.iT, 0.45); P.charge = Math.min(100, P.charge + 14);
   const c = PARTY.el() ? EL[PARTY.el()].col : '#8ff6ff', a = Math.atan2(P.y - fy, P.x - fx);
   callout = { text: 'PERFECT DODGE', col: '#8ff6ff', life: 1.1, max: 1.1 }; sfx('pdodge'); buzz(40); stop(0.05);
@@ -2148,13 +2177,16 @@ function dash() {
   if (P.pk) { if (P.pk.mode === 'glide' || P.pk.mode === 'fly') { P.pk.v = 1.7; sfx('dash'); } return; } // a burst of speed in the air
   if (P.dead) return;
   if (P.dashCd > 0 || P.art) { P.dashBuf = 0.22; return; } // buffered like the sword
-  P.dashBuf = 0; if (!spend(16)) return;
+  const marks=exploringEclipse()&&!P.riding&&!duel?mastery(P.stats):0;
+  P.dashBuf = 0; if (!spend(marks>=18&&P.stats.footwork.school!=='bolt'?13:16)) return;
   const [ix, iy] = moveIn(); // the way the stick points (relative to the camera), else the way you face
   P.dashA = Math.hypot(ix, iy) > 0.2 ? Math.atan2(iy, ix) : P.angle;
   const swift=exploringEclipse()&&!P.riding&&!duel&&fieldLinks.dash(time,wepId());
   P.dashT = 0.16; if (tires()) P.rollT = 0.3; RELIC.onDash(); P.dashCd = (PARTY.el() === 'electro' ? 0.45 : 0.7) * (P.stats.echoEnd === 'relay' ? 0.8 : 1); P.lungeT = 0; burst(P.x, P.y, '#dfe9f5', 6, 30, 0.3, 0); sfx('dash'); buzz(12);
   if(swift){
     P.dashCd=.22;
+    if(marks>=4)P.stam=Math.min(100,(P.stam??100)+5);
+    if(!rivals.fighting)trainSpeed(1);
     float(P.x,P.y-36,'Quickstep','#d6e9ff');
   }
 }
@@ -2174,6 +2206,7 @@ function burstTick(frame) {
   const d = $('#burstFx'); if (d) d.className = 'off'; b.go();
 }
 function storm() {
+  if(rivals.fighting)return;
   if (P.dead || burstCine) return;
   if (P.charge < 100) { toast('Storm charge ' + Math.floor(P.charge) + '%: hit things to fill it', 1600); sfx('deny'); return; }
   const hel = PARTY.el(); P.charge = 0; P.stats.storms++;
@@ -2229,6 +2262,7 @@ function artTarget() { // arts lock on to the nearest foe in a wide circle, not 
   return best;
 }
 function useArt(id) {
+  if(rivals.fighting)return;
   const A = ARTS[id]; if (beforeSword() || !A || P.dead || !started || paused || P.car) return; if (wepId() !== 'blade') { equip('blade', true); hotbar(true); } // arts are sword arts: the blade comes out for them
   if (P.art) { if (artOpen(A) && !(P.cd[id] > 0)) { P.artBuf = id; P.artBufT = 0.4; } return; } // pressed while another art plays: it follows straight after
   if (!artOpen(A)) { toast(`${A.name}: ${artNeed(A)}.`, 1600); sfx('deny'); return; }
@@ -2791,6 +2825,7 @@ function visitAction(){
   if(list.length)return {k:'Visit',sub:list[0].site,visits:list};
 }
 function useMore(first) {
+  if(first.bout&&rivals.fighting)return [];
   if(first.rock)return [];
   if(first.visits)return [];
   if(ROOM.chapter)return ROOM.household().filter(a=>useKey(a)!==useKey(first)).slice(0,2);
@@ -2961,6 +2996,10 @@ function animalAction(){
   if(signals[key])return {k:signals[key][0],sub:kind==='cat'?'Cat':'Hound',animal:kind,low};
 }
 function useAction() {
+  if(!useSkip&&exploringEclipse()&&rivals.ring&&!talkNpc){
+    const option=rivals.prompt(P);
+    if(option)return option;
+  }
   const chapter=P.stats.lostForest;
   if(!useSkip&&chapter?.campaign&&chapter.away&&FLOOR===1&&!G3.indoor&&!P.car&&!P.riding&&!P.dead&&!P.pk&&!P.jz&&!P.swim&&!P.board&&!run&&!boss&&!raid&&!trial&&!duel&&!traveling&&!RACE.on&&!WANTED.stars&&!WORK.status()){
     const spot=chapter.storyPlace||{x:440.5*T,y:203*T};
@@ -3139,6 +3178,12 @@ function openKeeper(id,inPerson=false){
 function use(a0) {
   if (P.dead) return;
   const a = a0 && a0.k ? a0 : useAction();
+  if(a.bout){
+    if(!rivals.fighting&&!['blade','twin','fist'].includes(wepId())){
+      toast('Choose fists or a blade in Skills first.');return;
+    }
+    rivals.enter(P,a.bout);fieldLinks.reset();P.buf=0;P.artBufT=0;renderUsePrompt();return;
+  }
   if(birchSignal)return;
   if(a.bank){
     if(carvingAction()?.bank!==a.bank)return;
@@ -5325,6 +5370,7 @@ $('#talk').addEventListener('click', e => { if (cine && !e.target.closest('butto
 $('#cineSkip').addEventListener('click', e => { e.stopPropagation(); const c = cine; if (!c) return; if (c.margin) { closeTalk(); return; } $('#chap').classList.remove('on'); c.i = c.pages.length - 1; c.k = c.pages[c.i].length; cineShow(); sfx('ui'); });
 function watchPractice(n){
   if(roadRing||!exploringEclipse()||!r3||ROOM.inside||P.dead||!['ilsa','bram'].includes(n.id))return;
+  rivals.clear(15);
   const site=practiceGround(n,P,T,blocked);
   if(!site){toast('No room for a bout here. Try the other side of the road.');return}
   closeTalk();releaseControls();paused=true;
@@ -6155,7 +6201,7 @@ const MENU = {
       <p><b>Bell Breaker</b> · Land the fifth blow for 85% extra damage. Missing, switching melee weapons or taking damage breaks the sequence.</p>
       <p><b>Fear</b> · A wild monster that sees three nearby foes fall to you within eight seconds hesitates, then flees. Use the opening to give chase or catch your breath. Elite foes and bosses hold their ground.</p>
     </details>`:'';
-    return `${hands}${guide}${selectors('arts',artView,[['all','All skills'],['open','Learned'],['next','Locked']])}<div class="sec">Loadout <em>buttons 1 – 3</em></div><div class="loadout">${slots}</div>${loadoutCards()}
+    return `${hands}${hands?speedBook(P.stats):''}${guide}${selectors('arts',artView,[['all','All skills'],['open','Learned'],['next','Locked']])}<div class="sec">Loadout <em>buttons 1 – 3</em></div><div class="loadout">${slots}</div>${loadoutCards()}
       <div class="sec">Sword arts <em>${learned} of ${Object.keys(ARTS).length} learned</em></div><div class="alist">${list || '<p>All skills learned.</p>'}</div>`;
   },
   craft() {
@@ -6275,6 +6321,10 @@ $('#tabbody').addEventListener('click', e => {
     return;
   }
   if (b.hasAttribute('data-tasks')) { openJournal('tasks'); return; }
+  if(d.school&&exploringEclipse()&&mastery(P.stats)>=18&&['wind','bolt'].includes(d.school)){
+    P.stats.footwork.school=d.school;save();renderBag();sfx('ui');return;
+  }
+  if(d.stance&&rivals.fighting){toast('Finish the bout before switching weapons.');return}
   if(d.stance && exploringEclipse() && ['fist','blade','twin'].includes(d.stance)){
     if(wepId()!==d.stance){equip(d.stance,true);renderBag();sfx('ui')}
     return;
@@ -6745,6 +6795,7 @@ function update(dt) {
   for (const k in P.cd) P.cd[k] = Math.max(0, P.cd[k] - dt);
   if (P.dead) P.art = null;
   // buffered presses (sword, dash, a second art) keep counting down through an art, so a tap near its end is not lost
+  if(rivals.ring&&(P.pk?.rock||P.dead||P.art||P.car))rivals.clear(15);
   if(P.pk?.rock){rockTick(dt);P.iT-=dt;updateSurvival(dt)}
   else if (!P.dead && P.art) { updateArt(dt); P.iT -= dt; P.hurtFlash -= dt; P.comboT = 0; P.buf -= dt; P.dashBuf -= dt; P.artBufT -= dt; P.sprintK = 0; updateSurvival(dt); }
   else if (!P.dead && P.car) { drive(dt); P.iT -= dt; P.hurtFlash -= dt; updateSurvival(dt); }
@@ -6759,21 +6810,28 @@ function update(dt) {
     const road = walls.some(w => w.piece === 'path' && !w.gone && Math.abs(w.x - P.x) < 8 && Math.abs(w.y - 4 - P.y) < 8); // paths are quick to walk
     // sprint (full tilt, or Shift / B held): a tenth faster, only out of a fight and never mid-swing or in the saddle
     const fight = !!boss || enemies.some(e => !e.dead && e.kind !== 'hare' && e !== HUNT.state.h && Math.abs(e.x - P.x) < 90 && Math.abs(e.y - P.y) < 90);
+    if(rivals.ring||exploringEclipse()){
+      const clear=!fight&&started&&exploringEclipse()&&r3&&FLOOR===1&&!G3.indoor&&!talkNpc&&!cine&&!CUTS.on&&
+        !P.dead&&!P.car&&!P.riding&&!P.pk&&!P.swim&&!traveling&&!raid&&!run&&!trial&&!boss&&!duel&&!HUNT.busy()&&
+        !buildOn&&!kitPlan&&!P.art&&!roadRing&&!RACE.on&&!WANTED.stars;
+      rivals.tick(P,dt,clock.day,npcs,clear);
+    }
     if (P.stance && (stanceBlocked() || P.dashT > 0 || (P.jz || 0) > 0 || P.atkT > 0 || P.castT > 0)) setStance(''); /* a jump, roll, blow or mount stands him up */
     // Sample once even when blocked, so a previous full push cannot
     // carry a sprint timer into a new stance or across a dismount.
     const canRush=!grief&&!P.stance&&!P.mount&&P.atkT<=0&&
       (P.riding ? onHorse() : !buildOn&&!fight);
     const rush=sprintWant(dt,Math.min(1,mag),canRush)&&!(tires()&&(P.stam??100)<=0);
-    const run=!P.riding&&rush;
-    if (run && tires()) { P.stam = Math.max(0, (P.stam ?? 100) - dt * 5); P.stamRest = 0.4; }
-    P.sprintK = clamp((P.sprintK || 0) + (run ? dt * 2.5 : -dt * 6), 0, 1);
+    const sprinting=!P.riding&&rush;
+    if (sprinting && tires()) { P.stam = Math.max(0, (P.stam ?? 100) - dt * 5); P.stamRest = 0.4; }
+    P.sprintK = clamp((P.sprintK || 0) + (sprinting ? dt * 2.5 : -dt * 6), 0, 1);
     { /* in the saddle, sprint is the gallop: it builds over a second, costs stamina, and eases off when you let go */
       const gal=P.riding&&rush;
       if (gal && tires()) { P.stam = Math.max(0, (P.stam ?? 100) - dt * 3); P.stamRest = 0.4; }
       P.gallopK = clamp((P.gallopK || 0) + (gal ? dt : -dt * 2.4), 0, 1);
     }
     let sp = groundPace(P.stance,P.riding,P.riding&&onHorse(),P.gallopK,P.sprintK) * (1 + (bonus('speed') + RELIC.spd()) / 100) * (perk('run') ? 1.06 : 1) * (P.stats.lostForest?.keepsake === 'thread' ? 1.06 : 1) * (road ? 1.2 : 1) * (P.atkT > 0 ? 0.45 : 1) * (clock.blizzard && !nearFire(P.x, P.y) ? 0.9 : 1);
+    if(sprinting&&exploringEclipse()&&!G3.indoor&&!rivals.fighting&&!P.swim&&!P.pk&&!HUNT.busy())sp*=1+P.sprintK*sprintBonus(P.stats);
     sp *= HUNT.pace();
     if(r3?.gy&&mag>.02&&!P.car&&!P.jT&&!P.swim&&!P.pk&&!(P.dashT>0)&&!G3.indoor&&
        (!inForestChapter()||childRideOk())){
@@ -6826,6 +6884,7 @@ function update(dt) {
         if (trailQ && Math.hypot(P.x - trailQ.tx * T - 8, P.y - trailQ.ty * T - 12) > 12.5) { trailTile = { tx: trailQ.tx, ty: trailQ.ty, x: trailQ.tx * T + 8, y: trailQ.ty * T + 12 }; if (buildOk()) buildPlace(); trailTile = trailQ = null; }
       }
     }
+    else if(rivals.fighting)P.buf=0;
     else if (BRAWL.hold(dt, holdAtk || keys.Space || keys.KeyJ, !curW().gun && !curW().bow && !P.riding)) P.buf = 0; // holding: a charged attack builds
     else if ((P.buf > 0 || holdAtk || keys.Space || keys.KeyJ) && P.atkCd <= 0) doAttack();
     if (P.dashBuf > 0 && P.dashCd <= 0) dash();
@@ -7435,6 +7494,7 @@ const J_PAGES = {
           return `<article><h3>${title}</h3><p>${count+(favor?1:0)+charter.storeBonus(P.stats,o.id,clock.day)} ${jesc(ITEM_NAMES[item])} · ${P.stats.roadVisits[o.id]===clock.day?'Collected today':'Ready now'}</p>
             ${favor?'<p>'+jesc(favor.news)+'</p>':''}<button class="meet" data-store-road="${o.id}">Mark trail</button></article>`;
         }).join('')+'</details>';
+        h+=rivalryBook(P.stats);
         h+='<h4 class="jsec">Along the cottage road</h4>';
         for(const q of roadOrders){
           const id=q.from, resident=roadTraders[id], done=nq().done[q.id];
@@ -7763,6 +7823,7 @@ function hud(dt) {
   hudNodes.pframe.classList.toggle('low', hr < 0.25);
   { const f = Math.round(Math.max(0, Math.min(100, P.fp === undefined ? 100 : P.fp))), s = Math.round(Math.max(0, Math.min(100, P.stam === undefined ? 100 : P.stam))); if (f !== hudFp) { hudFp = f; hudNodes.fpBar.style.width = f + '%'; } if (s !== hudSt) { hudSt = s; const e = hudNodes.stBar; e.style.width = s + '%'; e.parentNode.classList.toggle('out', s < 25); } }
   { const ba = hudNodes.bAtk, melee = !curW().gun, ctr = melee && !!BRAWL.threat(), fin = melee && !ctr && !!BRAWL.finisherTarget();
+    ba.classList.toggle('ringReady',rivals.ready);
     ba.classList.toggle('ctr', ctr); ba.classList.toggle('fin', fin); if(ba._charge!==BRAWL.charge){ba._charge=BRAWL.charge;ba.style.setProperty('--chg',ba._charge.toFixed(3));} ba.classList.toggle('chg', BRAWL.charge > 0);
     skateHud();
     const st = BRAWL.style(), sb = $('#styleBox');
@@ -7840,7 +7901,7 @@ function hud(dt) {
     const inside = indoor||home ? 0.12 : 1; ambience(Math.min(1, wet / 9 + (clock.intensity || 0) * .48) * inside, (FLOOR === 2 ? 0.25 : 0.24 + (clock.wind || 1)*.14 + (clock.blizzard ? 0.55 : 0) + (clock.night ? 0.1 : 0)) * inside,fire); }
   const remaining=sunset(clock.lightSeason)-clock.t, toNight=remaining*dayLength();
   const zone = warded() && !RMPG.on ? '<strong style="color:#6bffca">◆ SAFE</strong>' : 'F' + FLOOR;
-  hudMarkup($('#clock'),exploringEclipse()?ageLabel(P.stats.lostForest)+' · Day '+clock.day:onForestPath()?(childActive()&&childBeat()?.asElias?'':(inWard(P.stats.lostForest)?'Aozora':'Lost Forest')+' · ')+(childActive()?(childBeat()?.asElias?'Elias · Seven years earlier'+(childBeat().chapterDay?' · Day '+childBeat().chapterDay:''):'Age '+(childBeat()?.age||7)):'Age '+P.stats.lostForest.age):remaining>0&&remaining<.14 ? `<b class="warn">☾ Night in ${Math.ceil(toNight)}s</b><span>${zone}</span>` : `<b>${gameTime()}</b><span>${clock.night ? '☾' : '☀'} Day ${clock.day}</span><span>${zone}</span>`);
+  hudMarkup($('#clock'),exploringEclipse()?(rivals.label()||ageLabel(P.stats.lostForest)+' · Day '+clock.day):onForestPath()?(childActive()&&childBeat()?.asElias?'':(inWard(P.stats.lostForest)?'Aozora':'Lost Forest')+' · ')+(childActive()?(childBeat()?.asElias?'Elias · Seven years earlier'+(childBeat().chapterDay?' · Day '+childBeat().chapterDay:''):'Age '+(childBeat()?.age||7)):'Age '+P.stats.lostForest.age):remaining>0&&remaining<.14 ? `<b class="warn">☾ Night in ${Math.ceil(toNight)}s</b><span>${zone}</span>` : `<b>${gameTime()}</b><span>${clock.night ? '☾' : '☀'} Day ${clock.day}</span><span>${zone}</span>`);
   if(exploringEclipse()){
     const meter=$('#fieldProgress');
     if(meter && (meter._level!==P.lvl || meter._xp!==P.xp)){
@@ -7884,6 +7945,7 @@ const chapterIcons={
   'Sit down':'seat','Stand straight':'postMark',Measure:'spool',Inside:'door',Winter:'book',Stand:'seat'
 };
 function useLabel(a) {
+  if(a.bout)return [a.k,a.sub,'sword'];
   if(a.bank)return [a.k,a.sub,'bag'];
   if(a.bird||a.plank)return [a.k,a.sub,'book'];
   if(a.animal||a.waveHome)return [a.k,a.sub,'hush'];
@@ -10960,7 +11022,7 @@ const G3 = {
   get studio(){return STUDIO},
   get sceneHandsBusy(){return started && sceneHandsBusy()},
   get fieldForm(){return exploringEclipse()?fieldForm:''},
-  get roadRing(){return roadRing},
+  get roadRing(){return roadRing||rivals.ring},
   get storyCam(){
     if(roadRing)return roadRing.camera;
     const visit=this.visitPanel;

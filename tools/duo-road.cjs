@@ -59,9 +59,13 @@ const { webkit } = require('playwright');
       await p.screenshot({ path: '/tmp/road-' + width + '.png' });
       assert.equal(
         await p.evaluate(
-          () => document.querySelectorAll('#jBody [data-meet]').length,
+          () => document.querySelectorAll('#jBody [data-meet]:not(.rivalBook *)').length,
         ),
         6,
+      );
+      assert.deepEqual(
+        await p.locator('#jBody .rivalBook [data-meet]').evaluateAll(nodes => nodes.map(n => n.dataset.meet)),
+        ['ilsa', 'bram', 'pell'],
       );
     }
     await p.evaluate(() => road.closeJournal());

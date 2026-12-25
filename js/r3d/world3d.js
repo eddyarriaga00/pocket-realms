@@ -3879,10 +3879,10 @@ export async function createR3D(G) {
       } else mount.tick(P, dt, t, mount.v); } else if (mount) { mount.root.visible=false; mount.lx=null; mount.v=0; }
     const ring=G.roadRing;
     if(ring)for(const a of ring.pair){
-      const other=a===ring.pair[0]?ring.pair[1]:ring.pair[0];
+      const other=ring.joined?ring.foe===a?P:ring.foe:a===ring.pair[0]?ring.pair[1]:ring.pair[0];
       a.look??=look3({avatar:a.avatar},{age:18,relation:a.name,sword:a.weapon==='blade'});
       const c=person(a,a.look,a.x,a.y,Math.atan2(other.x-a.x,other.y-a.y),dt,
-        {vip:true,weapon:a.weapon,still:!!a.stance||a.plant,snap:45,stance:a.stance,crouch:a.duck,dash:a.dash});
+        {vip:!ring.site||ring.joined,weapon:a.weapon,still:!!a.stance||a.plant,snap:45,stance:a.stance,crouch:a.duck,dash:a.dash&&!G.gentle});
       if(!c)continue;
       if(a.attack!==c.ringStrike){
         c.ringStrike=a.attack;

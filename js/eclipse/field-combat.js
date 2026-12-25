@@ -1,5 +1,5 @@
 // One link per successful swing, even if the arc catches several foes.
-const cross = { name: 'Briar Cross', power: 1.45, reach: 4, color: '#efbcac' };
+const cross = { name: 'Briar Cross', dashStrike:true, power: 1.45, reach: 4, color: '#efbcac' };
 const sweep = { name: 'Reaping Arc', power: 1.15, reach: 9, color: '#bedfc6' };
 const breaker = {
   name: 'Bell Breaker',
@@ -7,7 +7,7 @@ const breaker = {
   reach: 3,
   color: '#ffdda5',
 };
-const slip = {name:'Slip Cross',power:1.65,reach:3,color:'#bfe5ef',stagger:.45};
+const slip = {name:'Slip Cross',dashStrike:true,power:1.65,reach:3,color:'#bfe5ef',stagger:.45};
 const hook = {name:'Liver Hook',form:'body',power:1.35,reach:1,color:'#f3d2aa',stagger:.38};
 const upper = {name:'Rising Fist',form:'rise',power:2.1,reach:2,color:'#ffdda5',stagger:.8};
 const riposte = {name:'Turn the Edge',form:'riposte',power:1.75,reach:0,color:'#dceafa'};
