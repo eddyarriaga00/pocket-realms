@@ -276,3 +276,26 @@ for(const lostForest of [undefined,{campaign:true,done:true},{campaign:true,coll
   assert.deepEqual(stats,before);
 }
 console.log('First-term handoffs, hunt baselines and pre-college saves passed');
+
+// An interrupted survey should never reopen the farewell at the arch.
+for(const dialogueStop of ['soundPost','wellTest','echo','dispatch','receipt']){
+  const f=restoredCollege({dialogueStop,line:'0'});
+  assert.deepEqual([passage(f)?.id,f.line,f.interlude,f.hall.oath],[dialogueStop,0,true,true]);
+  for(const value of Object.values(f.seen))assert.equal(value,true);
+}
+const savedWell=restoredCollege({dialogueStop:'wellTest',line:1,seen:{wellTest:'slack'}});
+assert.equal(savedWell.line,undefined);
+assert.equal(passage(savedWell).id,'echo');
+assert.match(passage(savedWell).lines[0][2],/rope went slack/);
+const savedReport=restoredCollege({dialogueStop:'dispatch',line:1,interlude:true,seen:{dispatch:'line'}});
+assert.equal(savedReport.line,undefined);
+assert.equal(passage(savedReport).id,'receipt');
+assert.equal(savedReport.seen.dispatch,'line');
+const heldLane=restoredCollege({away:true,dialogueStop:'echo',interlude:true,line:1});
+assert.equal(heldLane.line,undefined);
+assert.equal(fieldStop(heldLane).id,'echo');
+assert.equal(passage(heldLane),null);
+const emptyArchive=restoredCollege({hall:{oath:'people'},archiveCheckpoint:{},dialogueStop:'wellTest',line:1});
+assert.equal(passage(emptyArchive).id,'wellTest');
+assert.equal(emptyArchive.line,1);
+assert.equal(emptyArchive.seen.archive,undefined);

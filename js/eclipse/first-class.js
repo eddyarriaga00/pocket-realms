@@ -1,11 +1,14 @@
 // The hall shares the campaign save. Local room positions never leave ROOM.
 // Load only. The farewell and hall share step 21. A saved field clue
 // outranks a missing admission flag, but never implies a particular answer.
+const outdoor=['soundPost','wellTest','echo','dispatch','receipt'];
+const inArchive=f=>f.archiveCheckpoint?.stage==='shelf'||f.archiveCheckpoint?.stage==='gate';
 export function restoreCollege(f){
   if(f.step!==21||f.done)return;
   const m=f.seen??={};
-  const checkpoint=['shelf','gate'].includes(f.archiveCheckpoint?.stage);
-  const field=checkpoint||m.archive||m.dispatch||m.echo||m.wellTest||m.soundPost||
+  const checkpoint=inArchive(f);
+  const page=outdoor.indexOf(f.dialogueStop);
+  const field=page>=0||checkpoint||m.archive||m.dispatch||m.echo||m.wellTest||m.soundPost||
     f.hall?.intake||f.hall?.laundry||f.hall?.record;
   if(!(field||f.hall||(f.publicExam&&f.line==null)))return;
   f.publicExam=true;
@@ -18,6 +21,9 @@ export function restoreCollege(f){
   }
   if(field){
     h.oath||=true;
+    // Reaching a station proves the previous leg was completed. Keep
+    // missing choices anonymous and let a newer record override stale text.
+    if(page>0)m[outdoor[page-1]]||=true;
     if(h.record)h.intake=h.laundry=true;
     if(m.archive||m.dispatch){
       // The recorded choice is more specific than a legacy completion bit.
@@ -30,10 +36,15 @@ export function restoreCollege(f){
     if(m.wellTest)m.soundPost=true;
   }
   // Only outdoor conversations use the main page cursor after admission.
-  if(f.line!=null&&!f.interlude){
-    if(field&&f.dialogueStop)f.interlude=true;
-    else delete f.line;
-  }
+  if(page>=0){
+    if(f.away||f.dialogueStop!==(m.dispatch?'receipt':outdoor[fieldLeg(f)])){
+      delete f.dialogueStop;delete f.line;delete f.interlude;
+    }else{
+      f.interlude=true;
+      const n=Number(f.line);
+      f.line=Number.isInteger(n)&&n>=0?n:0;
+    }
+  }else if(f.line!=null&&!f.interlude)delete f.line;
   // An interrupted descent takes priority over a stale report page.
   if(checkpoint&&f.interlude&&!m.archive&&!m.dispatch)f.line=0;
 }
@@ -164,7 +175,7 @@ const toArch=[lane,[416.25,198.8],[416.85,197.45],[416.45,196.25],[416.8,194.85]
 export const fieldPaths=[[],toWell,toLane,toArch];
 export function fieldLeg(f){
   if(!f?.hall?.oath||f.done||f.seen?.dispatch)return 0;
-  return f.archiveCheckpoint||f.seen?.archive||f.seen?.echo?3:f.seen?.wellTest?2:f.seen?.soundPost?1:0;
+  return inArchive(f)||f.seen?.archive||f.seen?.echo?3:f.seen?.wellTest?2:f.seen?.soundPost?1:0;
 }
 
 // Earlier visits to these rooms must not count as field evidence. Record

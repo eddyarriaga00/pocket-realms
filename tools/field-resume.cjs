@@ -1,11 +1,12 @@
 // Old archive exit saved without a return coordinate or every previous field flag.
+const watch=require('./insert-helper.cjs');
 const {webkit}=require('playwright');
 const assert=require('node:assert/strict');
 (async()=>{
   const browser=await webkit.launch({executablePath:process.env.WEBKIT});
   try{
     for(const choice of ['paper','cuff']){
-      const page=await browser.newPage({viewport:{width:435,height:640},isMobile:true,hasTouch:true,serviceWorkers:'block'});
+      const page=await browser.newPage({viewport:choice==='paper'?{width:435,height:640}:{width:640,height:435},isMobile:true,hasTouch:true,serviceWorkers:'block'});
       const errors=[];
       page.on('pageerror',e=>errors.push(e.message));
       await page.route('https://**',r=>r.abort());
@@ -22,10 +23,12 @@ const assert=require('node:assert/strict');
       await page.tap('#start.ready #tapGo');
       await page.getByRole('button',{name:'Find Sen'}).tap();
       const next=(i=0)=>page.locator('#forestScene footer button').nth(i).tap();
+      assert.match(await page.innerText('#forestScene p'),choice==='paper'?/wet copy/:/bare wrist/);
       await next();
-      if(choice==='paper')await next(2);
-      else for(let i=0;i<4;i++)await next();
-      await next(1);await next();await next();await next();
+      await watch(page);
+      assert.match(await page.innerText('#forestScene p'),choice==='paper'?/stopped/:/backwards/);
+      await next();
+      await page.tap('#forestScene footer button:has-text("Two knocks")');
       await page.waitForFunction(()=>__game.P.stats.lostForest.done);
       assert.deepEqual(await page.evaluate(()=>{
         const p=__game.P,f=p.stats.lostForest;
