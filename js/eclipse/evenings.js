@@ -46,15 +46,16 @@ export function available(f,id){
   if(!f?.dawn||f.done||f.away||f.hall||f.line!=null||f.winter?.active)return false;
   if(id==='mare'||id==='tin')return f.step===5&&!!f.seen?.railHome;
   if(!f.seen?.shelter||f.step<9||f.step>20||f.seen.walk)return false;
+  const bedside=f.step===16&&!f.seen.vigil&&!f.seen.shift;
   if(id==='stair'||id==='boots'){
-    if(!f.seen.place||f.step<14||f.step>=18||f.step===16&&!f.seen.vigil||f.dawn.visits?.[id])return false;
+    if(!f.seen.place||f.step<14||f.step>=18||bedside||f.dawn.visits?.[id])return false;
     const s=f.child?.said;
     return id==='stair'?!!(f.boardBound||f.trapMended):!!(s?.firstTracks||s?.bedGrass||s?.snagThread);
   }
   if(id==='tea')return f.step===20&&!!f.seen.award&&!f.dawn.visits?.tea;
   if(id==='class')return !!f.seasons&&f.step>=15&&f.step<18;
   if(id==='cut')return !!f.seasons&&!!f.seen.shaving;
-  return f.step<18&&!(f.step===16&&!f.seen.vigil);
+  return f.step<18&&!bedside;
 }
 export function visitNotes(f){
   const list=visits.filter(v=>available(f,v.id));

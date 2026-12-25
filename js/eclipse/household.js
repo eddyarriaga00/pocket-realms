@@ -61,7 +61,7 @@ export function populate(L,f,lastSeal=false){
     if(!duty)add('Elena');
     h.visits=f.dawn?.visits;
     h.feverVisit=!!(f.seasons&&f.step===16);
-    h.ill=h.feverVisit&&!f.seen?.vigil;
+    h.ill=h.feverVisit&&!f.seen?.vigil&&!f.seen?.shift;
     add('Daniel');
     // The mended axe frees Daniel to work at the stove between tool checks.
     if(f.dawn?.visits?.mend&&!h.ill)h.people.at(-1).route=[...routes.Daniel,[6.61,2.21,3.14,5,'stir']];
@@ -71,6 +71,16 @@ export function populate(L,f,lastSeal=false){
     if(f.dawn?.visits?.class)h.people.at(-1).route=[...routes.Amelia,[10.82,6.54,0,6,'write']];
   }
   if(L.chapter==='herbHall'&&duty)add('Elena','ward');
+  // The quest actions live on the street. Visiting the actual rooms during
+  // the vigil should tell the player which door to use when they leave.
+  if(f.seasons&&f.step===16&&(L.chapter==='herbHall'||h.feverVisit)){
+    const m=f.seen||{};
+    h.wardTask=m.shift?['The night shift','Outside the infirmary, choose Help to start your shift.']:
+      m.vigil?['The winter rota','Choose Fill at the well. Amelia will help you carry the kettle.']:
+      m.remedy?['The third bell','Choose Sit at the washhouse door to wait with Lily.']:
+      m.fever?['A measured dose','Choose Fetch outside the infirmary to collect the medicine.']:
+      ['The quiet room','Choose Check outside the washhouse to stay with Leo.'];
+  }
 }
 function say(h,a,text,seconds=6){
   h.speaker=a.name;h.text=text;h.until=h.time+seconds;h.next=h.until+12;
@@ -287,6 +297,7 @@ export function houseHint(L,includeSpeech=true){
   if(h.college)return includeSpeech&&h.text?[h.speaker,h.text]:h.fieldBrief||hallHint(h.college);
   if(h.choosing)return ['Your promise','“I’ll keep the lamp lit.”  /  “You gave me a home.”'];
   if(includeSpeech&&h.text)return [h.speaker,h.text];
+  if(h.wardTask)return h.wardTask;
   if(h.family&&h.alarm&&!h.mem.response&&!h.mem.thread)return ['Footsteps below',decisionHint];
   if(h.mem.response&&h.mem.thread===3&&!h.mem.held&&!h.escape)return ['Hold the cellar door','Go to the split boards beside Elias. Choose Hold.'];
   if(h.drill===3)return ['Red cord','The line rests across your palm.'];
@@ -532,8 +543,23 @@ export function interact(L,f,action){
     if(name==='Amelia'&&v.class)text=v.class.errors?'One more round before supper?':'Three right. Just wait till I get to set the questions.';
   }
   if(atHome&&h.feverVisit){
-    if(name==='Leo')text=f.seen?.vigil?'It was a perfectly good crust. I was saving it for you.':'Can you tell Lily I’m sorry I woke her again?';
-    if(name==='Lily')text=f.seen?.vigil?'He asked for breakfast twice. I made it twice.':'I’m keeping the bell times on the doorframe. I keep losing count.';
+    if(name==='Leo')text=h.ill?'Can you tell Lily I’m sorry I woke her again?':
+      f.seen?.vigil?'It was a perfectly good crust. I was saving it for you.':'I can eat again. Is there any more bread?';
+    if(name==='Lily')text=!h.ill?'He asked for breakfast twice. I made it twice.':
+      f.seen?.remedy?'I’ve marked the first bell. Come sit with us until the third.':
+      f.seen?.fever?'Mum has the medicine. She’s waiting outside the infirmary.':'I’m keeping the bell times on the doorframe. I keep losing count.';
+    if(name==='Amelia')text=h.ill?'I brought his sums. He looked so tired I hid them under my coat.':
+      'I put my name next to yours on the rota. Somebody has to get you home before breakfast.';
+    if(name==='Daniel'&&h.ill)text='He wants to know if he can miss his sums. I’d give him a whole year off to see him eat.';
   }
+  if(L.chapter==='herbHall'&&h.wardTask){
+    text=f.seen?.shift?'Bring the kettle round to the front. I’ll meet you there with the night book.':
+      f.seen?.vigil?'Lily says he’s eating again. Fill the kettle at the well and we can get to work.':
+      f.seen?.remedy?'Take it straight home. Lily knows which bell to listen for.':
+      f.seen?.fever?'Wait for me at the front step. I’ll bring Leo’s bottle out to you.':
+      'Lily sent word that Leo won’t eat. Go home and see how he is.';
+  }
+  if(atHome&&name==='Daniel'&&f.step===17&&!f.seen?.fee)
+    text='Your wages are safe. Meet me at the front step with your boots. I’ve something to show you.';
   h.focus=a;line(name,text);
 }

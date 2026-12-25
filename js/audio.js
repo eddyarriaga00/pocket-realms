@@ -394,17 +394,32 @@ function loadBank() {
   // Only the illustrated opening needs to compete with the first scene.
   // Warm other sounds on first use, then fill remaining takes after startup.
   const pending=new Set(bank.map(([k])=>k));
-  let active=0;
+  let active=0,queuedSteps=0,suspended=false;
+  const ready=()=>!suspended&&!document.hidden;
   function pump(){
+    if(!ready())return;
     while(active<4&&queue.length){active++;worker().finally(()=>{active--;pump()})}
   }
+  addEventListener('pagehide',()=>{suspended=true});
+  addEventListener('pageshow',()=>{suspended=false;pump()});
+  document.addEventListener('visibilitychange',pump);
   function enqueue(entries){
     const fresh=entries.filter(([k])=>pending.delete(k));
     for(let i=0;i<Math.max(...fresh.map(b=>b[1]));i++)
-      for(const [k,n] of fresh)if(i<n)queue.push([k,k+i+'.mp3',false]);
+      for(const [k,n] of fresh)if(i<n&&(k!=='step'||i>=queuedSteps))queue.push([k,k+i+'.mp3',false]);
     pump();
   }
-  warmEffect=b=>{if(pending.has(b[0]))enqueue([b])};
+  warmEffect=b=>{
+    const [k,n]=b;
+    if(!pending.has(k))return;
+    if(k!=='step'){enqueue([b]);return}
+    // A first footfall can also be the last frame before a reload. Load
+    // two takes per stride rather than chaining ten fetches on that frame.
+    const end=Math.min(n,queuedSteps+2);
+    for(;queuedSteps<end;queuedSteps++)queue.push([k,k+queuedSteps+'.mp3',false]);
+    if(queuedSteps===n)pending.delete(k);
+    pump();
+  };
   enqueue([BANK.page,BANK.ui,BANK.book,BANK.bell]);
   // Defer combat/crafting takes while the opening is quiet. Reloading
   // a story plate should not race a timer that starts dozens of fetches.
@@ -418,13 +433,7 @@ function loadBank() {
     warmRemaining();
   },12000);
   async function worker(){
-    while(queue.length){
-      // WebKit cancels outstanding requests before tearing down a page.
-      // Don't drain the remaining bank into a closing or hidden document.
-      if(document.hidden){
-        await new Promise(resolve=>document.addEventListener('visibilitychange',resolve,{once:true}));
-        continue;
-      }
+    while(ready()&&queue.length){
       const [k,file,loop]=queue.shift();
       try{
         const res=await fetch(SND(file),{priority:'low',signal:AbortSignal.timeout?.(12000)});

@@ -9977,8 +9977,6 @@ function load() {
       // Those tasks only unlock after the final practice cut.
       if(forest.step===5&&(m.mareWater||m.mareCare||m.eastTrack||m.wreck||m.railHome))
         forest.cuts=Math.max(forest.cuts||0,3);
-      if(forest.step===15&&forest.seasons&&(m.span||m.correction||m.marks))
-        forest.cuts=Math.max(forest.cuts||0,2);
       restoreCollege(forest);
       if(forest.child&&!forest.child.done)prepareChild(forest.child);
     }

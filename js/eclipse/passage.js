@@ -145,7 +145,7 @@ export function memories(f){
     f.family&&(Object.hasOwn(familyMemory,f.family)?familyMemory[f.family]:f.family==='both'?'I signed the register under Elias Veyr, Daniel Arlen and Elena Arlen.':f.family==='arlen'?'Daniel and Elena signed their names beside mine.':'Elena asked me about the family register.'),
     m.bench&&(m.bench==='rest'?'Daniel caught the vise. I showed him how badly my hand was shaking.':m.bench==='ask'?'Daniel caught the vise. I asked him how to brace the wood.':'Daniel caught the vise when the bench split.'),
     m.shaving&&'With the pine clamped, I trimmed it flush against the oak.',
-    m.span&&(m.correction?(m.correction==='rope'?'I laid seven lengths of cord end to end. Twenty-eight paces.':m.correction==='seven'?'Leo stood in for the first post. Seven gaps, eight posts.':'We checked the gaps at the well. Eight posts span twenty-eight paces.'):
+    (m.span||m.correction)&&(m.correction?(m.correction==='rope'?'I laid seven lengths of cord end to end. Twenty-eight paces.':m.correction==='seven'?'Leo stood in for the first post. Seven gaps, eight posts.':'We checked the gaps at the well. Eight posts span twenty-eight paces.'):
       m.span==='32'&&!m.marks&&f.step===15?'I wrote thirty-two paces. Leo wants me to check the gaps at the well.':'Eight posts span twenty-eight paces.'),
     m.fever&&(m.fever==='watch'?'I stayed with Leo until he fell asleep.':m.fever==='cover'?'I took over Lily’s chores so she could stay with Leo.':'Leo fell ill the day the school letter came.'),
     m.vigil&&'Leo threw a crust at me. His fever finally broke.',

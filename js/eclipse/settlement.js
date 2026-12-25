@@ -1,3 +1,4 @@
+import {restoreSchool} from './seasons.js';
 import {winterComplete} from './winter.js';
 import {yearStop,finishYear,nextMilestone,restoreFamily,restoreYears} from './years.js';
 // The forest and the settlement share the existing save cursor. Only the
@@ -79,6 +80,7 @@ function restoreRoadPage(f){
 // never the answers or trust earned along it.
 export function restoreSettlement(f){
   restoreYears(f);
+  restoreSchool(f);
   restoreFamily(f);
   if((f.dawn&&f.age===12)||f.step===10)restoreRoadPage(f);
   // The indoor linen task is separate from Amelia’s outdoor basket answer.
@@ -91,8 +93,6 @@ export function restoreSettlement(f){
       else delete h[key];
     }
   }
-  if(f.step===14&&f.dawn&&f.seasons&&(f.seen?.thaw||f.seen?.homework))
-    f.age=Math.max(f.age||0,16);
   if(!f.dawn||f.step<9||f.step>13)return;
   const m=f.seen??={};
   if(f.age===12||(f.step===13&&(f.age===13||f.age===14))||m.boundary||m.guyRope||m.shelter||m.cuffs||m.handle||m.shadowMark||m.place)

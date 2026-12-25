@@ -51,22 +51,58 @@ const vigil=beat('vigil',414.5,196.5,'Sit','The third bell',
     ['tea','Lily','“Third bell. I’ll mark the hour.” She draws a line on the doorframe. You steady the spoon and Leo swallows.'],
     ['siblings','Three mornings later','A crust flies across the kitchen and hits you on the ear. “Missed,” Leo says. Lily has to sit down, she’s laughing so hard.']
   ],null,'Return to the winter rota');
+// Homework, the night shift and the fee also exist on the earlier route.
+// Keep those checkpoints distinct from evidence of the longer school years.
+const terms={14:[bench,brace,shaving,thaw],15:[span,correction,marks],16:[fever,remedy,vigil],17:[]};
+const shared={14:'homework',16:'shift',17:'fee'};
+const direct=[span,marks];
+const schoolPages=Object.values(terms).flat();
+const afterBirthday={15:16,16:17,17:18};
+export function restoreSchool(f){
+  const list=terms[f.step];
+  if(!Array.isArray(list))return;
+  const m=f.seen||{},id=f.dialogueStop,final=shared[f.step];
+  const index=id?list.findIndex(s=>s.id===id):-1;
+  const named=index>=0||(!!final&&id===final);
+  const evidence=schoolPages.some(s=>m[s.id]);
+  if(f.dawn&&(index>=0||evidence))f.seasons=true;
+  // A dialogue page proves the practical is over even if the cut counter
+  // didn't make it into the save. Do not reconstruct choices or trust.
+  if(f.step===15&&(named||list.some(s=>m[s.id])))f.cuts=2;
+  if(named&&(f.dawn||id===final)){
+    const answered=(final&&m[final])||(index>=0&&list.some((s,i)=>i>=index&&m[s.id]));
+    if(answered||(id==='correction'&&m.span==='28')){
+      delete f.line;delete f.interlude;delete f.dialogueStop;
+    }else{
+      f.interlude=true;
+      const line=Number(f.line);
+      f.line=Number.isInteger(line)&&line>=0?line:0;
+    }
+  }
+  // The birthday title is partway through the main dialogue. Wait until
+  // that scene ends before raising the age on saves from its first page.
+  if(f.line!=null&&!f.interlude)return;
+  if(f.step===14){
+    if(m.thaw||m.homework||id==='homework')f.age=Math.max(f.age||0,16);
+    else if(f.seasons)f.age=Math.max(f.age||0,15);
+  }else f.age=Math.max(f.age||0,afterBirthday[f.step]);
+}
 export function seasonStop(f){
   if(!f.seasons||!f.dawn)return;
   const m=f.seen||{};
-  if(f.step===14&&m.homework||f.step===16&&m.shift)return;
-  let list;
-  if(f.step===14)list=[bench,brace,shaving,thaw];
-  if(f.step===15&&f.cuts>=2)list=[span,...(m.span==='32'||m.correction?[correction]:[]),marks];
-  if(f.step===16)list=[fever,remedy,vigil];
-  if(!list)return;
-  const s=nextMilestone(list,m);
+  const list=terms[f.step];
+  if(!list?.length||(f.step===15&&(f.cuts||0)<2))return;
+  const final=shared[f.step],page=f.interlude&&f.dialogueStop;
+  if(final&&(m[final]||page===final))return;
+  const pending=page&&list.find(s=>s.id===page);
+  const route=f.step===15&&m.span!=='32'&&!m.correction?direct:list;
+  const s=pending||nextMilestone(route,m);
   if(!s)return;
   const lines=s.lines.slice();
   if(s===brace&&m.bench==='ask')lines[0]=['knot','Lily','“Daniel sent the clamp. He said to tell you the wood should be doing the shaking.” She wraps your palm before handing it over.'];
   if(s===thaw&&f.dawn.lessons?.shaving>1)lines[0]=['river','Amelia','“I counted the shavings. You kept going till the join was flush.” She drapes a wool coat across your shoulders.'];
   if(s===vigil){
-    const first=m.fever==='cover'?'“Thanks for changing the sheets.”':'Leo wakes at the sound of your boots.';
+    const first=m.fever==='cover'?'“Thanks for changing the sheets.”':m.fever==='watch'?'Leo wakes at the sound of your boots.':'Lily makes room on the edge of the bed.';
     const second=m.remedy==='second'?'At the second bell Lily stops you. “Two more after the first. One to go.”':'At the second bell you both wait.';
     lines[0]=['tea','Lily',first+' Leo took the first spoon at the first bell. '+second+' At the third he takes the next spoon. “That one was worse.”'];
   }
@@ -74,7 +110,7 @@ export function seasonStop(f){
 }
 export function schoolWinter(f){
   return !!(f?.seasons&&!f.done&&!f.away&&
-    ((f.step===14&&(f.seen?.brace||f.seen?.shaving)&&!f.seen.thaw&&!f.seen.homework)||f.step===16));
+    ((f.step===14&&f.dialogueStop!=='homework'&&(f.seen?.brace||f.seen?.shaving||f.dialogueStop==='thaw')&&!f.seen?.thaw&&!f.seen?.homework)||f.step===16));
 }
 export function seasonLine(f){
   if(!f.seasons)return;
@@ -88,10 +124,10 @@ export function seasonLine(f){
      f.dawn?.lessons?.pear>1?'“Like the pear. Ease the edge back before it bites. Red comes off. Blue stays.”':
      m.shaving?'She taps the join you repaired. “Red comes off. Blue stays.”':'She points to the ribbons. “Red comes off. Blue stays.”')];
   if(f.step===16)return [
-    ['study','The autumn register',m.correction?'Your corrected diagram is pinned beside the first one. Leo has drawn a face on post one.':'Amelia holds the ribbon across your diagram. The last post lands exactly on the mark.'],
+    ['study','The autumn register',m.correction?'Your corrected diagram is pinned beside the first one. Leo has drawn a face on post one.':m.span==='28'?'Amelia holds the ribbon across your diagram. The last post lands exactly on the mark.':'Amelia rolls up the ribbon. Lily is waiting outside with a letter from the school.'],
     ['letter','First in the district','Mathematics '+(m.homework==='six'?97:100)+'. History 98. Practical wards 99. A dark patch spreads through the envelope. Snow is melting on your sleeve.'],
     ['ticket','Lily','“Aetheris invited you to the spring exam. I was going to make a cake.” She twists her apron. “Could you come home first? It’s Leo.”']
   ][f.line];
-  if(f.step===17&&f.line===0)return ['kitchen','The thaw',m.fever==='watch'?'Leo waits up for you on your last shift. “Your turn to sleep. I’ll sit here.”':'Lily has taken your morning chores. She brings dry socks to the infirmary just as your last shift ends.'];
+  if(f.step===17&&f.line===0)return ['kitchen','The thaw',m.fever==='watch'?'Leo waits up for you on your last shift. “Your turn to sleep. I’ll sit here.”':m.fever==='cover'?'Lily has taken your morning chores. She brings dry socks to the infirmary just as your last shift ends.':'As the last kettle empties, Amelia takes your apron off its hook. “I’ll wash both of ours. Go and get some sleep.”'];
   if(f.step===17&&f.line===1)return ['boots','Your eighteenth birthday','Elena closes the wage book. “Enough for the exam, down to the last copper. Daniel’s keeping it safe at the washhouse. Go on. You’re off duty.”'];
 }
