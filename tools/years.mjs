@@ -1,3 +1,5 @@
+import {wardStart,wardHistory} from '../js/eclipse/starts.js';
+import {heroAge} from '../js/eclipse/growth.js';
 import assert from 'node:assert/strict';
 import {passage,memories} from '../js/eclipse/passage.js';
 import {settle} from '../js/eclipse/settlement.js';
@@ -37,3 +39,18 @@ for(const choice of [0,1]){
   }
 }
 console.log('Ages, restored fragments, trust, three foster responses and school handoff passed');
+
+// New journeys arrive before their first decision. A reload must not replay the
+// storm, skip that decision or award an exam result.
+for(const [age,id] of [[13,'handle'],[14,'shadowMark'],[15,'place'],[16,'homework'],[17,'fever'],[18,'fee']]){
+  const start=wardStart('age'+age);
+  const f={campaign:true,edition:1,...wardHistory(start.age)};
+  assert.equal(start.stage.age,heroAge(f));
+  assert.equal(f.age,age);
+  assert.equal(passage(reload(f)).id,id);
+  assert.ok(f.dawn.intro && !f.child && !f.done && !f.score && !f.college);
+  f.seen[id]=true;
+  assert.equal(wardHistory(age).seen[id],undefined);
+}
+for(const key of ['canon','child','age19',undefined])assert.equal(wardStart(key),null);
+console.log('Six later story starts, portraits and independent histories passed');

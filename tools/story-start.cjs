@@ -1,26 +1,36 @@
 const {chromium,webkit}=require('playwright');
 const assert=require('node:assert/strict');
 (async()=>{
-  const browser=process.env.CHROMIUM?await chromium.launch({executablePath:process.env.CHROMIUM}):await webkit.launch();
+  const browser=process.env.CHROMIUM?await chromium.launch({executablePath:process.env.CHROMIUM}):await webkit.launch({executablePath:process.env.WEBKIT});
+  const url=(process.argv[2]||'http://127.0.0.1:8175')+'/play.html';
   try{
     const page=await browser.newPage({hasTouch:true,isMobile:true,serviceWorkers:'block'});
     await page.route('https://**',r=>r.abort());
-    await page.goto('http://127.0.0.1:8175/play.html');
+    await page.goto(url);
     await page.tap('#start.ready #tapGo');
     assert.equal(await page.inputValue('#storyStart'),'child');
     await page.selectOption('#storyStart','canon');
     await page.tap('#pickBack');await page.tap('#tapGo');
     assert.equal(await page.inputValue('#storyStart'),'canon');
-    await page.selectOption('#storyStart','child');
+    for (const age of [13,14,15,16,17,18,7]){
+      await page.selectOption('#storyStart',age===7?'child':'age'+age);
+      const model=age<15?12:age;
+      assert.ok(await page.locator('#optAvatar img').evaluateAll((images,a)=>
+        images.length===6&&images.every(img=>img.src.includes('/age-'+a+'-')), model));
+    }
+    await page.selectOption('#storyStart','age17');
     for(const [width,height] of [[320,568],[382,580],[594,368],[669,867],[951,585]]){
       await page.setViewportSize({width,height});
+      await page.waitForFunction(w=>innerWidth===w,width);
+      await page.screenshot();
       await page.waitForTimeout(400);
+      assert.ok(await page.isVisible('#difficulty'));
       const [picker,faces,enter]=await Promise.all(['#storyStart','#pickFaces','#enter'].map(s=>page.locator(s).boundingBox()));
       if(process.env.SHOTS)await page.screenshot({path:'/tmp/start-'+width+'.jpg'});
       console.log(width,picker,enter);
       assert.ok(picker.x>=0&&picker.x+picker.width<=faces.x&&enter.y+enter.height<=height+1);
     }
-    await page.goto('http://127.0.0.1:8175/play.html?canon');
+    await page.goto(url+'?canon');
     await page.tap('#start.ready #tapGo');
     assert.equal(await page.inputValue('#storyStart'),'canon');
     await require('./legacy-slot.cjs')(page);

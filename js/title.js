@@ -1,3 +1,4 @@
+import {openings,wardStart} from './eclipse/starts.js';
 import {parseSlot,protectedSlot,usable} from './save-guard.js';
 import {roll,recordedSave,remember} from './eclipse/memorial.js';
 import {heroAge,heroIcon,ageLabel} from './eclipse/growth.js';
@@ -18,7 +19,7 @@ function chapterFor(save) {
 }
 function stats(d) {
   const scene = chapterFor(d);
-  if (scene === 'ward' || scene === 'forest') return places[scene] + ' · ' + ageLabel(d.stats.lostForest,heroAge(d.stats.lostForest));
+  if (scene === 'ward' || scene === 'forest') return places[scene] + ' · ' + ageLabel(d.stats.lostForest);
   return 'Lv ' + (+d.lvl || 1) + ' · Floor ' + (+d.floor || 1) + ' · Day ' + (+d.day || 1);
 }
 
@@ -59,11 +60,13 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
     const opening=document.createElement('select');
     opening.id='storyStart';
     opening.setAttribute('aria-label','Starting chapter');
-    opening.add(new Option('Age 7 · Cottage','child'));
-    opening.add(new Option('Age 12 · Storm','canon'));
+    for(const [key,age,label] of openings) opening.add(new Option('Age '+age+' · '+label,key));
     $('#heroAge').after(opening);
     const starts=new Map();
-    opening.onchange=()=>starts.set(slot,opening.value);
+    opening.onchange=()=>{
+      starts.set(slot,opening.value);
+      previews($('#pickFaces').getAttribute('aria-pressed')==='true');
+    };
     let mode;
     function difficulty(value){
       mode=value==='hardcore'?'hardcore':'standard';
@@ -137,8 +140,9 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
       grid.append(b);
     }
     function previews(face) {
-      const age=saved?heroAge(saved.stats?.lostForest):12;
-      $('#heroAge').textContent=ageLabel(saved?.stats?.lostForest,age);
+      const chosen=opening.hidden?null:wardStart(opening.value);
+      const age=saved?heroAge(saved.stats?.lostForest):chosen?.stage.age??12;
+      $('#heroAge').textContent=ageLabel(saved?.stats?.lostForest);
       $('#pickFaces').setAttribute('aria-pressed',String(face));
       $('#pickOutfits').setAttribute('aria-pressed',String(!face));
       for(const button of grid.children){
@@ -177,7 +181,7 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
       } catch {}
       input.blur();
       menu.classList.remove('on');
-      const scene = chapterFor(saved), place = places[scene];
+      const scene = wardStart(choice.opening)?'ward':chapterFor(saved), place = places[scene];
       $('#boot').dataset.scene = scene;
       $('#boot .edition').textContent = place;
       $('#bootMsg').textContent = 'Opening ' + place;

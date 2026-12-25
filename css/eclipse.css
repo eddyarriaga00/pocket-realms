@@ -368,7 +368,9 @@ body.r3d.forestPath #hud #quest #storyHint{display:-webkit-box;-webkit-box-orien
   #creator .portraitTools{margin:0 0 4px}
   #creator #optAvatar{grid-template:minmax(104px,1fr)/repeat(6,minmax(0,1fr));min-height:104px}
   #start #creator #heroRole{margin:2px 0;font-size:14px}
-  #start #creator .nameRow{display:none}
+  #start #creator .nameRow{justify-content:center;margin:0 0 4px}
+  #start #creator .nameRow label{display:none}
+  #start #creator #difficulty{min-height:36px;padding:4px 14px}
   #start #creator button.launch{margin-top:2px;min-height:40px}
 }
 @media (orientation:landscape) and (max-height:480px){body.forestPath #subs{top:auto;bottom:calc(var(--sb) + 6px);width:min(38vw,300px)}}
@@ -843,6 +845,10 @@ body.chronicleOpen #hud,body.chronicleOpen #btns,body.chronicleOpen #stick,body.
   min-width:0;width:min(44%,166px);height:40px;padding:0 4px;
   font:15px Georgia,serif;color:#ffe2b5;background:#19151c;
   border:1px solid #806c52;border-radius:4px;color-scheme:dark;
+}
+@media(max-width:365px){
+  #start #creator .portraitTools button{min-width:0;padding:0 6px;font-size:10px;letter-spacing:.08em}
+  #start #creator #storyStart{width:52%;font-size:14px}
 }
 @media(max-height:500px){
   #start #creator #storyStart{height:32px}

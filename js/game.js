@@ -1,3 +1,4 @@
+import {wardStart,wardHistory} from './eclipse/starts.js';
 import {viewportBounds} from './game-viewport.js';
 import {holdAtPost,postShot} from './eclipse/seventh-mark.js';
 import {posts,shift,workplace,station,workStep} from './eclipse/workplaces.js';
@@ -9641,7 +9642,8 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) save(
 // or committing a draft before the game records the original return point.
 let HUNT; // Initial spawn collision checks run before the chase controller exists.
 const had = load();
-const openingStage=!had ? {x:440.5,z:214.5,yaw:0,age:12} :
+const laterStart=!had&&wardStart(journey.opening);
+const openingStage=!had ? laterStart?.stage||{x:440.5,z:214.5,yaw:0,age:12} :
   inForestChapter()&&onForestPath() ? {x:P.x/T,z:P.y/T,yaw:0} : null;
 journey.pendingDraft = !had;
 const interrupted = journey.interrupted;
@@ -10988,13 +10990,16 @@ function beginJourney() {
     const ilsa=npcs.find(n=>n.id==='ilsa');
     if(!had){
       P.stats.lostForest={campaign:true,edition:1,mode:journey.mode||"standard",step:0,age:12,line:0,home:{x:P.x,y:P.y}};
-      if(journey.opening==='canon'||(!journey.opening&&QS.has('canon'))){
+      if(laterStart){
+        Object.assign(P.stats.lostForest,wardHistory(laterStart.age));
+        delete P.stats.lostForest.line;
+      }else if(journey.opening==='canon'||(!journey.opening&&QS.has('canon'))){
         P.stats.lostForest.dawn={road:1};
         P.food=34;P.warm=46; /* a night and a day of running */
         delete P.stats.lostForest.line;
       }else if(!QS.has('nochild'))P.stats.lostForest.child={beat:0}; /* tools skip the childhood chapters */
       if(journey.mode==='hardcore')P.stats.lostForest.runId=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
-      forestPlace(...(P.stats.lostForest.dawn?ROAD.wake.map(v=>v*T):[openingStage.x*T,openingStage.z*T]));
+      forestPlace(...(!laterStart&&P.stats.lostForest.dawn?ROAD.wake.map(v=>v*T):[openingStage.x*T,openingStage.z*T]));
     }
     assignRoadPosts();
     if(onForestPath()){
@@ -11011,6 +11016,7 @@ function beginJourney() {
       SOC.daily();updateScore();
       if(P.stats.lostForest.fallen)wakeAtShelter();
       const saved=P.stats.lostForest;
+      if(laterStart){equip('blade',true);renderUsePrompt();save(true);}
       if(saved.dawn&&!saved.dawn.intro){
         qtCache=forestGoal();qtT=0;renderQuest();readChronicle();return;
       }
