@@ -15,7 +15,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         const c=P.stats.lostForest.child;
         if(age===12&&${!!process.env.CARE})Object.assign(c.said??={},{turnedCup:true,sharedDaikon:true});
         c.beat=CHILD.findIndex(b=>b.mid==='tea'&&b.age===age);
-        childEnter();forestPlace(440.5*T,203.3*T);renderUsePrompt();
+        childEnter();if(age===12&&CH.el)throw Error("Elias is already baking inside");forestPlace(440.5*T,203.3*T);renderUsePrompt();
       };
       window.savedMeal=()=>{
         const c=recordedSave(JSON.parse(localStorage.getItem(SAVE_KEY))).stats.lostForest.child;

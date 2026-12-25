@@ -10331,7 +10331,15 @@ function childEnter(resuming = false, atLandmark = false){
     CH.el=resumeRide&&!dismounted?{x:P.x/T,y:P.y/T+(horseGround(P.x/T,P.y/T+1.35)?1.35:0)}:{x:KUMO_RAIL[0],y:KUMO_RAIL[1]};
   }
   paused=false;resetTiming();save();
-  if(dismounted)finishRideScene(b);
+  const part=resuming&&b.key&&c.dialogue?.beat===c.beat&&c.dialogue.part;
+  if(part==='question'||(part==='answerReply'&&Object.hasOwn(b.reply||{},c.said?.[b.key]))){
+    if(b.inside){
+      CH.in=true;childIndoors(true);
+      if(b.mid==='tea')CH.meal={i:1,lv:[.8,.8],held:false,served:true,older:b.age===12,
+        turned:b.age===12||!!c.said?.turnedCup,shared:!!c.said?.sharedDaikon,ack:0};
+    }
+    childConversation(b,c,part);
+  }else if(dismounted)finishRideScene(b);
   else if(resumeRide&&b.shore&&c.i===b.shore.at&&c.dialogue?.beat===c.beat&&c.dialogue.part==='shoreReply'&&Object.hasOwn(b.shore.reply,c.said?.shore))playShoreReply(b,c);
   else if(resuming&&b.game==='map'&&c.boardDone&&c.dialogue?.beat===c.beat)eveningScene(c);
   else if(b.kind==='card'){
@@ -10616,7 +10624,10 @@ function childUse(){
       if(b.game==='flint'){c.lit=true;flash=.25;sfx('bell');siteBanner('Lamp Lit','Every road must carry a stranger home','lit')}paused=overlayOpen();resetTiming();releaseControls();if(b.after){const say=b.after;b.game==='flint'?setTimeout(()=>chat('Elias',say),3800):chat('Elias',say)}sfx('quest');childNext()});
     return;
   }
-  if(b.snd&&b.mid!=='mark')sfx(b.snd);
+  childConversation(b,c);
+}
+function childConversation(b,c,part=''){
+  if(!part&&b.snd&&b.mid!=='mark')sfx(b.snd);
   if(CH.par&&CH.par[0]){const q=CH.par[0];P.angle=Math.atan2(q.y*T-P.y,q.x*T-P.x);P.face=faceAngle(P.angle);P.moving=false}
   const fin=b.inside?()=>{if(!CH.in){childNext();return}paused=true;storyFade('',()=>{childIndoors(false);paused=overlayOpen();resetTiming();childNext()})}:childNext; /* supper over: back out to the step */
   if(b.eastBank||b.leadHome){
@@ -10639,12 +10650,21 @@ function childUse(){
   }else if(b.age===7&&b.mid==='tea'&&P.stats.lostForest.birds){
     pages=[...pages,['kitchen','Elias','“You found my birds?” He turns his spoon on the table until the handle points at you. “Used to get lost coming back in the fog. Then one winter I had somebody waiting for me.”']];
   }
-  const tell=()=>childScene(b.mid==='tea'?supperPages(pages,b.age,c.said):pages,b.choices,r=>{if(b.key&&r)(c.said??={})[b.key]=r;if(b.reply&&r)childScene([b.reply[r]],null,fin,b.age);else fin()},b.age,b.key==='mare'?'firstMare':b.key==='lamp'?'firstLamp':'child');
+  // Only checkpoint after any hands-on activity. A saved answer belongs to
+  // this beat's reply, never to a fresh visit to the interaction.
+  const answer=()=>childScene([b.reply[c.said[b.key]]],null,fin,b.age,'child','answerReply');
+  const tell=()=>childScene(b.mid==='tea'?supperPages(pages,b.age,c.said):pages,b.choices,r=>{
+    if(b.key&&r)(c.said??={})[b.key]=r;
+    if(b.key&&r&&Object.hasOwn(b.reply||{},r))answer();
+    else fin();
+  },b.age,b.key==='mare'?'firstMare':b.key==='lamp'?'firstLamp':'child',b.key?'question':'');
+  if(part==='answerReply')return answer();
+  if(part==='question')return tell();
   if(b.lines&&b.mid&&CHILD_GAMES[b.mid]){ /* a page, then something for the hands, then the rest */
     P.x=b.to[0]*T;P.y=b.to[1]*T;P.angle=Math.PI*.75;P.face=faceAngle(P.angle);P.moving=false;
     if(b.mid==='mark'&&c.cut7){
       const reply=b.reply?.[c.said?.mark];
-      if(reply)childScene([reply],null,fin,b.age);
+      if(reply)answer();
       else tell();
       return;
     }
