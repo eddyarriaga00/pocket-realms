@@ -1,3 +1,4 @@
+import * as charter from '../js/eclipse/charters.js';
 import {honours,earned,standing,reputation,houses} from '../js/eclipse/standing.js';
 import {signals} from '../js/eclipse/trail-life.js';
 import {wornArmour} from '../js/eclipse/armour.js';
@@ -38,7 +39,7 @@ const end = game.indexOf('\n}',game.indexOf('function kidPockets()'))+2;
 const child = {};
 const {kidProfile,kidPockets} = runInNewContext(game.slice(start,end)+'\n({kidProfile,kidPockets})',{
   signals,wornArmour,armourSummary:()=> 'Birchguard vest',
-  honours,earned,standing,reputation,houses,inTale:()=>true,
+  honours,earned,standing,reputation,houses,charter,clock:{day:1},inTale:()=>true,
   P:{lvl:3,stats:{lostForest:{child,campaign:true},armour:{barkVest:true},wornArmour:'barkVest'},look:{}}, childBeat:()=>CHILD[child.beat],
   CH3_AT:CHILD.findIndex(b=>b.n===3), CH2_AT:CHILD.findIndex(b=>b.n===2),
   GRAVES_AT:CHILD.findIndex(b=>b.graves), kidCard:(name,text)=>name+' '+text,

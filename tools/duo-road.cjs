@@ -170,12 +170,58 @@ const { webkit } = require('playwright');
       ];
     });
     assert.deepEqual(result, [true, false, 'storyRoad', true]);
+    await p.evaluate(()=>{
+      const g=road,P=__game.P,n=g.npcs.find(a=>a.id==='ilsa');
+      Object.assign(P,{x:n.x+4,y:n.y,iT:100});
+      Object.assign(P.inv,{wood:8,iron:2,coin:100});
+      g.openTalk(n);
+    });
+    const press=async action=>p.tap('[data-talk="'+action+'"]');
+    await press('charter');
+    await press('bid-work');
+    await p.screenshot({path:'/tmp/guild-offer.png'});
+    await press('fund-work');
+    assert.deepEqual(await p.evaluate(()=>[__game.P.inv.wood,__game.P.inv.iron,__game.P.stats.charters.lantern.guild]),[4,1,'work']);
+    await press('oath');
+    await p.setViewportSize({width:450,height:640});
+    await p.waitForTimeout(350);
+    await p.screenshot({path:'/tmp/house-oath.png'});
+    await press('seal');
+    assert.equal(await p.evaluate(()=>__game.P.stats.patron),'lantern');
+    await press('bye');
+    await p.evaluate(()=>{
+      const n=road.npcs.find(a=>a.id==='ilsa'),bram=road.npcs.find(a=>a.id==='bram');
+      Object.assign(bram,{x:n.x+5,y:n.y});
+      road.openTalk(n);
+    });
+    await press('house');await press('warn');await press('take');
+    assert.ok(await p.evaluate(()=>__game.P.stats.testimony.ilsa.take.seen.includes('bram')));
+    await press('echoBack');
+    assert.match(await p.innerText('[data-talk=charter]'),/wanted/i);
+    await press('house');await press('repay');await press('echoBack');
+    assert.doesNotMatch(await p.innerText('[data-talk=charter]'),/wanted/i);
+    await press('bye');
+    await p.evaluate(()=>{
+      const g=road,P=__game.P,o=g.sites().find(o=>o.id===5);
+      g.clock.day++;P.x=o.door.x;P.y=o.door.y;
+      const before=P.inv.gel||0;
+      g.use(g.useAction());
+      if(P.inv.gel-before!==5)throw Error('missing project / house goods');
+      if(!g.J_PAGES.tasks().includes('Lantern March'))throw Error('missing district');
+    });
     await p.evaluate(() => {
       const P = __game.P,
         f = P.stats.lostForest;
       P.x = f.storyPlace.x;
       P.y = f.storyPlace.y;
-      if (!road.useAction().resumeChapter) throw Error('no return prompt');
+    });
+    // Let the terrain and grounded state settle after moving from the shore.
+    await p.waitForFunction(()=>road.useAction().resumeChapter,null,{timeout:6000}).catch(async err=>{
+      console.log(await p.evaluate(()=>{const {x,y,pk,jz,swim,dead}=__game.P;return {x,y,pk,jz,swim,dead,action:road.useAction().k}}));
+      throw err;
+    });
+    await p.evaluate(()=>{
+      const f=__game.P.stats.lostForest;
       road.use();
       if (f.away || road.markOf()) throw Error('return failed');
     });

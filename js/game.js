@@ -1,3 +1,4 @@
+import * as charter from './eclipse/charters.js';
 import {honours,earned,standing,concession,officeRank,saluteLine,houses,reputation,opinion,remember as rememberHouse,recollection,rumor,hearsThreat} from './eclipse/standing.js';
 import {trackIndex,walkBack,listenAgain,railHare} from './eclipse/echoes.js';
 import {bankAction,workBank,braid,bridgeMemory,cordHint} from './eclipse/reedbank.js';
@@ -3429,13 +3430,13 @@ function use(a0) {
   if(a.roadStop){
     if(!exploringEclipse()||roadStopNear()?.roadStop!==a.roadStop)return;
     const {id,door}=a.roadStop, [name,item,base,line]=roadStops[id];
-    const favor=favorAt(id,P.stats.nq?.done), count=base+(favor?1:0);
+    const favor=favorAt(id,P.stats.nq?.done), bonus=charter.storeBonus(P.stats,id,clock.day),count=base+(favor?1:0)+bonus;
     const visits=P.stats.roadVisits ||= {}, first=visits[id]==null;
     visits[id]=clock.day;
     pickupArc(item,door);
     give(item,count,P.x,P.y-22);
     if(first){gainXP(15);jlog(name+' · '+line,'ok')}
-    toast((favor?.news||line)+'  +'+count+' '+ITEM_NAMES[item]+(first?' · +15 XP':''),4500);
+    toast((bonus?charter.marches[charter.stopRealm(id)].house+' · ':'')+(favor?.news||line)+'  +'+count+' '+ITEM_NAMES[item]+(first?' · +15 XP':''),4500);
     MAP.pins=null;save(true);return;
   }
   if(a.roadBoard){openJournal('tasks');return}
@@ -5344,7 +5345,10 @@ function renderTalk() {
   if(trader){
     const state=opinion(P.stats,n.id,clock.day);
     if(state)$('#talkName small').textContent+=' · '+state;
-    const memory=recollection(P.stats,n.id,clock.day);
+    const memory=state==='afraid'||state==='wary'?recollection(P.stats,n.id,clock.day):
+      charter.witnessRecall(P.stats,n.id)?.line||recollection(P.stats,n.id,clock.day);
+    const key=charter.realmOf(n.id);
+    actions.insertAdjacentHTML('beforeend','<button data-talk="charter">'+charter.marches[key].house+' · '+charter.region(P.stats,key,clock.day).status+'</button>');
     if(memory&&!cine)$('#talkText').textContent=memory+' '+$('#talkText').textContent;
     actions.insertAdjacentHTML('beforeend','<button data-talk="house">Speak privately</button>');
   }
@@ -5372,6 +5376,55 @@ function recentSales(n){
   const ledger=P.stats.merchantSales||={};
   return ledger[n.id]||=[];
 }
+function recordDeed(n,act){
+  const seen=charter.witnesses(P,n,[...npcs,...(r3?.witnesses?.()||[])],T,blocked);
+  charter.testimony(P.stats,n.id,act,clock.day,seen);
+  const note=seen.length?'Witnessed by '+seen.map(charter.witnessName).join(', '):
+    act==='take'?'No witnesses. The complaint reaches court tomorrow.':'No other witnesses.';
+  if(act!=='order')jlog(n.name+' · '+note,'ok');
+  return note;
+}
+function charterCourt(n,choice=''){
+  const key=charter.realmOf(n.id),m=charter.marches[key],day=clock.day;
+  const local=charter.region(P.stats,key,day),project=local.project;
+  const button=(act,label,off=false)=>`<button data-talk="${act}" ${off?'disabled':''}>${label}</button>`;
+  reply=true;
+  $('#talk').scrollTop=0;
+  $('#talkName small').textContent=m.house+' · '+m.name+' · '+local.status;
+  let line=charter.report(P.stats,key,day);
+  let note='Respect '+local.respect+' · Fear '+local.fear+' · Orders '+local.orders+'/2';
+  let actions='';
+  if(local.warrants.length){
+    note+=' · Patronage suspended. Repay 10 mon per complaint through Speak privately.';
+  }else if(!project){
+    if(!local.orders)note+=' · Complete one order for '+m.seats.map(charter.witnessName).join(' or ')+'.';
+    else if(choice==='work'||choice==='care'){
+      const g=charter.guilds[choice];
+      line=m[choice]+' This gives the '+g.name+' one vote and closes the other bid permanently.';
+      note=g.bill+' · +2 respect · +1 supply per local stop. If this guild leads, '+(choice==='work'?'Kaji charges 1 mon less and Nettle 1 more.':'Nettle charges 1 mon less and Kaji 1 more.');
+      const short=Object.entries(g.cost).some(([item,num])=>!(P.inv[item]>=num));
+      actions=button('fund-'+choice,short?'Need '+g.bill:'Fund · '+g.bill,short)+button('charter','Compare bids');
+    }else{
+      note+=' · One project only. Review both bids before committing.';
+      for(const side of ['work','care'])actions+=button('bid-'+side,charter.guilds[side].name+' ›');
+    }
+  }else{
+    note+=' · '+charter.guilds[project].name+' · '+m.sites.map(i=>roadStops[i][0]).join(', ');
+    if(choice==='oath'){
+      line=m.lord+' asks you to swear, “'+m.oath+'”';
+      note='One patron at a time. Replaces any previous oath. +1 local supply and 1 mon off local prices, up to the shop limit. Change once a day.';
+      actions=button('seal','Swear to '+m.house);
+    }else if(P.stats.patronDay===day)note+=local.seal?' · Your seal is active.':' · Return tomorrow to change patron.';
+    else if(local.respect<5)note+=' · At 5 respect you may seek patronage.';
+    else actions=local.seal?button('seal','Return the seal'):button('oath','Hear the oath');
+  }
+  $('#talkText').textContent=line;
+  const caption=choice==='work'||choice==='care'?charter.guilds[choice].name:choice==='oath'?'Terms of patronage':m.lord;
+  $('#talkQuest').className='busy courtNote';
+  $('#talkQuest').dataset.realm=key;
+  $('#talkQuest').innerHTML='<b>✦ '+jesc(caption)+'</b><small>'+jesc(note)+'</small>';
+  $('#talkBtns').innerHTML=actions+button('echoBack','Back')+button('bye','Goodbye');
+}
 function houseConversation(n,step=''){
   const m=P.stats.houseWord?.[n.id],coin=P.inv.coin||0;
   const option=(action,label,disabled=false)=>`<button data-talk="${action}" ${disabled?'disabled':''}>${label}</button>`;
@@ -5381,7 +5434,7 @@ function houseConversation(n,step=''){
   const state=opinion(P.stats,n.id,clock.day);
   $('#talkName small').textContent=roadTraders[n.id].role+(state?' · '+state:'');
   const threat=step==='warn';
-  $('#talkText').textContent=threat?'Demand protection money? They’ll remember the threat. Their trading partner will hear by tomorrow.':
+  $('#talkText').textContent=threat?'Demand protection money? Witnesses report threats immediately. Otherwise the court hears tomorrow.':
     recollection(P.stats,n.id,clock.day)||'We’re putting a little by for '+houses[n.id][2]+'. Five mon would do it.';
   if(!step&&!m?.gift&&(!m?.took||m.paid)&&state)
     $('#talkText').textContent+=' We’re collecting for '+houses[n.id][2]+'.';
@@ -5396,19 +5449,26 @@ function houseConversation(n,step=''){
   $('#talkBtns').innerHTML=actions+back+option('bye','Goodbye');
 }
 function traderStock(n){return (exploringEclipse()&&roadTraders[n.id]?.stock)||n.shop}
+function localTerms(n,title){
+  return charter.terms(P.stats,n.id,clock.day,concession(title,n.id,P.stats,clock.day));
+}
 function traderPrice(item,base,n){
   const cost=price(base);
-  return exploringEclipse() ? Math.max(1,cost-concession(standing(P),n.id,P.stats,clock.day),SELL[item]||0) : cost;
+  return exploringEclipse() ? Math.max(1,cost-localTerms(n,standing(P)),SELL[item]||0) : cost;
 }
 function renderShop(n) {
   const key = 'shop' + n.id + tradePage + clock.day + ':' + repRank() + (P.stats.recipe||'') + JSON.stringify(P.inv); if (key === talkKey) return; talkKey = key;
   drawTalkFace(n);
   $('#talkName').innerHTML = `<b>${n.name}</b><small>${(exploringEclipse()&&roadTraders[n.id]?.role)||n.role}${repRank() ? ' · ' + REP[repRank()][0] + ' −' + repRank() * 5 + '%' : ''} · you have ${tradeMoney(P.inv.coin || 0)}</small>`;
   const road=exploringEclipse()&&roadTraders[n.id],title=road&&standing(P);
-  const discount=road?concession(title,n.id,P.stats,clock.day):0;
-  if(discount)$('#talkName small').textContent+=discount<0?' · Distrust +1 mon':' · Save up to '+discount+' mon';
+  const discount=road?localTerms(n,title):0;
+  if(discount){
+    const court=charter.region(P.stats,charter.realmOf(n.id),clock.day);
+    const wary=concession(title,n.id,P.stats,clock.day)<0||court.warrants.length;
+    $('#talkName small').textContent+=discount<0?(wary?' · Distrust +1 mon':' · Guild levy +1 mon'):' · Save up to '+discount+' mon';
+  }
   $('#talkText').textContent=road&&tradePage==='buy'?recollection(P.stats,n.id,clock.day)||
-    (discount&&title?'For the '+title.name+', I can take a little off.':''):'';
+    (discount>0&&title?'For the '+title.name+', I can take a little off.':''):'';
   const plan=exploringEclipse()&&pinnedRecipe();
   const row = (k, price, act, n2) => `<button class="sitem ${act === 'buy' && (P.inv.coin || 0) < price ? 'short' : ''}" data-${act}="${k}"><img src="${ICON_URL[k]}" alt=""><span>${ITEM_NAMES[k]}${n2 ? ' ×' + n2 : ''}${plan?.cost[k]?`<small>${plan.name} · ${P.inv[k]||0}/${plan.cost[k]}</small>`:''}</span><em>${tradeMoney(price)}</em></button>`;
   const buyback=recentSales(n);
@@ -5461,11 +5521,27 @@ $('#talk').addEventListener('click', e => {
     sfx('ui'); return;
   }
   if(exploringEclipse()&&Object.hasOwn(houses,n.id)&&!shopOn&&!cine){
+    if(a==='charter'||a==='oath'||a==='bid-work'||a==='bid-care'){
+      charterCourt(n,a.replace('bid-',''));return;
+    }
+    if(reply&&(a==='fund-work'||a==='fund-care'||a==='seal')){
+      const key=charter.realmOf(n.id);
+      const changed=a==='seal'?charter.pledge(P.stats,key,clock.day):
+        charter.commission(P,key,a.slice(5),clock.day);
+      if(changed){
+        const local=charter.region(P.stats,key,clock.day);
+        jlog(charter.marches[key].house+' · '+(a==='seal'?(local.seal?'Oath sworn':'Seal returned'):charter.guilds[local.project].name+' funded'),'ok');
+        renderInv();save(true);sfx('ui');
+      }
+      charterCourt(n);return;
+    }
     if(a==='house'){houseConversation(n);return}
     if(a==='warn'){houseConversation(n,'warn');return}
     if(['give','take','repay'].includes(a)){
       if(!reply||!rememberHouse(P,n.id,a,clock.day))return;
-      renderInv();save(true);sfx('ui');houseConversation(n,'result');return;
+      const note=recordDeed(n,a);
+      renderInv();save(true);sfx('ui');houseConversation(n,'result');
+      $('#talkText').textContent+=' '+note;return;
     }
   }
   if(a==='memory' && exploringEclipse() && roadMemory(n.id)){
@@ -5522,6 +5598,7 @@ $('#talk').addEventListener('click', e => {
     if (q.t === 'deliver') P.inv[q.key] -= (q.qty ?? q.n);
     delete nq().on[q.id]; nq().done[q.id] = 1;
     if(exploringEclipse()&&roadTraders[n.id]?.order===q){
+      recordDeed(n,'order');
       for(const h of honours)if((h.id==='lamp'||h.id==='warden')&&h.count(P,reputation(P))===h.goal&&earned(P,h))
         toast('Title earned · '+h.name,3400);
     }
@@ -5903,6 +5980,7 @@ function titleBook(){
     <div class="renown"><b>Respect ${r.respect}</b><b>Fear ${r.fear}</b></div>
     <p>Orders and gifts earn respect. Threats spread fear. Changing your title won’t change what people remember.</p>
     ${ledger?`<details><summary>Household accounts</summary>${ledger}</details>`:''}
+    ${charter.societyBook(P.stats,clock.day)}
     ${row('auto','Wear highest earned','Follow your highest rank. Outlaw names are yours to choose.')}
     ${[...groups].map(([group,list])=>`<details><summary>${group} · ${list.filter(h=>earned(P,h,r)).length}/${list.length}</summary>${list.map(h=>{
       const progress=(h.level>1?'Level '+Math.min(P.lvl,h.level)+'/'+h.level+' · ':'')+
@@ -7305,15 +7383,16 @@ const J_PAGES = {
         if(visited)h+='<details class="jentry"><summary>Stores I know</summary>'+world.sites.map(o=>{
           if(P.stats.roadVisits?.[o.id]==null)return '';
           const [title,item,count]=roadStops[o.id], favor=favorAt(o.id,P.stats.nq?.done);
-          return `<article><h3>${title}</h3><p>${count+(favor?1:0)} ${jesc(ITEM_NAMES[item])} · ${P.stats.roadVisits[o.id]===clock.day?'Collected today':'Ready now'}</p>
+          return `<article><h3>${title}</h3><p>${count+(favor?1:0)+charter.storeBonus(P.stats,o.id,clock.day)} ${jesc(ITEM_NAMES[item])} · ${P.stats.roadVisits[o.id]===clock.day?'Collected today':'Ready now'}</p>
             ${favor?'<p>'+jesc(favor.news)+'</p>':''}<button class="meet" data-store-road="${o.id}">Mark trail</button></article>`;
         }).join('')+'</details>';
         h+='<h4 class="jsec">Along the cottage road</h4>';
         for(const q of roadOrders){
           const id=q.from, resident=roadTraders[id], done=nq().done[q.id];
+          const region=charter.realmOf(id),local=charter.region(P.stats,region,clock.day);
           const news=done&&roadFavors.find(f=>f?.from===id)?.news;
           const reward=q.gift.map(([k,v])=>v+' '+ITEM_NAMES[k]).join(' · ');
-          h+=`<article class="jentry"><small>${jesc(resident.role)}</small><h3>${jesc(cast.get(id).name)}</h3>
+          h+=`<article class="jentry"><small>${jesc(resident.role)} · ${charter.marches[region].name} · ${local.status}</small><h3>${jesc(cast.get(id).name)}</h3>
             <p>${done?'✓ '+jesc(q.title):jesc(q.goal)+'<br>In return · '+q.xp+' XP · '+jesc(reward)}</p>
             ${news?'<p>'+jesc(news)+'</p>':''}${P.stats.roadVoices?.[id]?'':'<p>Ask about Elias</p>'}${meetButton(id)}</article>`;
         }
@@ -10769,10 +10848,11 @@ const G3 = {
   fearsHero(e){
     if(!exploringEclipse()||!P.stats.houseWord)return false;
     if(e.npc){
+      if(charter.witnessedThreat(P.stats,e.id))return true;
       const state=opinion(P.stats,e.id,clock.day);
       return state==='afraid'||state==='warned';
     }
-    return !!(e.look?.relation&&hearsThreat(P.stats,e.name,clock.day));
+    return !!(e.look?.relation&&(hearsThreat(P.stats,e.name,clock.day)||charter.witnessedThreat(P.stats,e.name)));
   },
   localOffice(e){
     if(e.id!=null&&net.peers.get(e.id)===e)return 0;
@@ -10799,7 +10879,9 @@ const G3 = {
     const title=standing(P);
     const remembered=familiarGreeting(name,P.stats,turn);
     const news=roadGreeting(name,P.stats,clock,line,turn);
-    const report=turn%3===0&&rumor(P.stats,name,clock.day);
+    const district=charter.districtFor(name);
+    const report=turn%3===0?(charter.witnessRecall(P.stats,name)?.line||rumor(P.stats,name,clock.day)):
+      turn%3===2&&district&&P.stats.charters?.[district]?charter.report(P.stats,district,clock.day):'';
     const greeting=report||(title&&turn%3===0?saluteLine(title,name):turn%3===1&&news!==line?news:remembered||news);
     toast(name+' — “'+greeting+'”',4200);
     return true;

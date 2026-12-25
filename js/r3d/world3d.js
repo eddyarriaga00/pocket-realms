@@ -3050,6 +3050,8 @@ export async function createR3D(G) {
     entry.reaction=action;entry.response=2.4;
   };
   const petTags=api.petTags={};
+  // Keep the logical patrol independent of rig culling and camera direction.
+  api.witnesses=()=>passers.filter(e=>e.actor.roadFrame===frame).map(e=>e.actor);
   const houseActors=passers.filter(e=>e.route[1]==='dog'||e.route[1]==='cat');
   let keeperPet=null;
   function indoorPets(P,v,dt,t){
@@ -3127,6 +3129,7 @@ export async function createR3D(G) {
       if(!entry.watching&&!pet?.waiting&&!facing&&!frightened&&Math.abs(entry.ox)+Math.abs(entry.oz)<.01)entry.time+=dt;
       const yaw=facing?Math.atan2(px-pose.x,pz-pose.z):pose.yaw;
       if(human){
+        actor.x=pose.x*TS;actor.y=pose.z*TS;actor.roadFrame=frame;
         if(distance>3)entry.greeted=false;
         entry.dwell=facing&&still?entry.dwell+dt:0;
         if(!entry.greeted&&entry.dwell>.8){

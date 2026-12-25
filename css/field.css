@@ -329,3 +329,20 @@ body.r3d.eclipseRoam:not(.scene) #talkBtns button{
 body.r3d.eclipseRoam:not(.scene) #talkBtns :is(.go,[data-talk="give"],[data-talk="repay"]){color:#ffdfa5;border-color:#d2af74;background:#46362c}
 body.r3d.eclipseRoam:not(.scene) #talkBtns [data-talk="take"]{color:#ffd9cc;border-color:#c88b76;background:#532523}
 body.r3d.eclipseRoam:not(.scene) #talkBtns button:disabled{opacity:.55}
+
+/* Keep transient captions and tap targets out of a merchant's dialogue. */
+body.eclipseRoam:not(.scene):has(#talk.open) :is(#subs,#bUse,#useMore){visibility:hidden}
+body.eclipseRoam #talk #talkQuest.courtNote{
+  padding:10px 12px;border:1px solid #806e53;border-left:3px solid var(--sigil);
+  background:#100f14;color:#f6e6c8;border-radius:2px;
+}
+body.eclipseRoam #talk #talkQuest.courtNote small{font:400 13px/1.4 Georgia,serif;color:#f2e7d5}
+body.eclipseRoam #talk #talkQuest.courtNote b{
+  display:block;color:var(--sigil);font:600 12px Georgia,serif;letter-spacing:.07em;margin:0 0 6px
+}
+body.eclipseRoam #talk .courtNote[data-realm="iron"]{--sigil:#ecac8c}
+body.eclipseRoam #talk .courtNote[data-realm="tide"]{--sigil:#9dd9d2}
+body.eclipseRoam #talk .courtNote[data-realm="lantern"]{--sigil:#ebca86}
+body.eclipseRoam #talkBtns :is([data-talk^="fund-"],[data-talk="seal"]):enabled{background:#483124;color:#ffe5aa;border-color:#c5a060}
+#bag .marchBook details p{padding-left:10px;border-left:1px solid #76624c}
+#bag .marchBook details b{color:#f2d19a}
