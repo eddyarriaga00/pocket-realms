@@ -34,15 +34,15 @@ export function chapterLayout(key,f){
     put('hearth',7,.89,3.25,1.55,'Warm','Hearth');
     put('quilt',2.02,2.02,2.12,3.36,'Rest','Bed');
     put('quilt',11.98,2.02,2.12,3.36,'Look',cottage?'Elias’s bed':'Folded quilt',cottage?
-      (f.step<2?'His boots are still under the bed. One has a hole clear through the sole.':'You smooth the blanket. His boots are still underneath, one sole worn through. The wool smells of cedar smoke.'):
+      (f.step<2?'His boots are still under the bed. One has a hole clear through the sole.':'He patched that boot three times. He always said good leather was too dear. Mine never leaked.'):
       (f.family==='time'?'Your name is sewn into the corner. The form is still in the drawer. No one has asked for the quilt back.':
        f.family==='accept'?'Your name is sewn into the corner. They made room before you said yes.':
        'Your name is sewn into the corner. The last stitch still has a long tail of blue thread.'));
     put('supper',wash?7:4.1,5.04,3.5,1.65,'Look','Supper',cottage?
-      (f.step<2?'Two bowls. He always gives you the one without the crack.':'You still reach for a second spoon.'):
+      (f.step<2?'Two bowls. He always gives you the one without the crack.':'I reach for a second spoon. Across the table, there’s a pale ring where his bowl used to sit.'):
       'Each bowl has a different pattern around the rim.');
     put('shelf',1.02,6.8,1.45,2.27,'Read','Shelf',cottage?
-      'In the margin of a field guide, Elias drew your first crooked snare. Below it he wrote “Held until morning.”':
+      'There’s my first snare. He even drew the knot I tied backwards. Underneath, in his best hand, “Held until morning.”':
       'Daniel keeps the rent ledger here. A pressed violet marks the day you came home.');
     put('study',10.41,7.76,3.06,1.33,'Read',wash?'Schoolwork':'Field notes',wash?
       (f.age>=18?'Amelia has erased the line dividing the desk. The last page is blank except for five words. “For your first lecture. Amelia.”':
@@ -80,9 +80,9 @@ export function chapterLayout(key,f){
 
 // Store only known notebook keys. Never interpolate text from a save.
 const finds={
-  'keeperHome:quilt':['boots','Two woodcuts','His boots were worn through. Above our beds, the same bridge at dusk and dawn.'],
-  'keeperHome:supper':['spoon','The good bowl','Elias always gave me the good bowl.'],
-  'keeperHome:shelf':['study','Field guide','He kept a drawing of my very first snare.'],
+  'keeperHome:quilt':['boots','Elias’s boots','The same bridge hangs above both beds. A moon over mine, a sunrise over his.'],
+  'keeperHome:supper':['spoon','The good bowl','Elias always turned the chipped edge away from me.'],
+  'keeperHome:shelf':['study','Field guide','He drew the knot backwards, just as I tied it. “Held until morning.”'],
   'keeperHome:study':['north-window','The north window','From the north window, make for the birches.'],
   'keeperHome:brew':['tea','The missing ingredient','A curl of orange peel takes the edge off bitter root.'],
   'washHome:quilt':['knot','The corner stitch','Someone stitched my name into the corner of the quilt.'],
@@ -108,24 +108,50 @@ export function findScene(act,f){
   }
   if(act.find==='keeperHome:supper'&&f?.household?.goodBowl){
     text=f.step<2?'You gave Elias the good bowl. The cracked one is still warm.':
-      'Your thumb finds the crack. For once he let you take the chipped one.';
+      'My thumb finds the chip. The night we traded bowls, he turned it away from me. I still do it.';
   }
+  if(act.find==='keeperHome:brew'&&f?.household?.peel===3)
+    text='Bitter root and water. He left the orange peel out of the recipe. I know how much now. One curl.';
   if(act.find==='keeperHome:study'){
-    text=f?.step>=2&&f.household?.slack?'Two marks at each end of the line. You trace the two you sent. Where his answer should have been, the paper is worn thin.':
-      f?.step>=2&&!f.household?.tug?'You find two short strokes where the line ends. The ink is brown now. You run your thumb over them until the page is warm.':
-      f?.step>=2?'You lay a finger on the two little marks by the window. You remember how long it took the second pull to reach your hand.':
+    text=f?.step>=2&&f.household?.slack?'Two strokes by the lamp. I sent those. Where his answer should have been, I’ve rubbed the paper thin.':
+      f?.step>=2&&!f.household?.tug?'Two short strokes where the line ends. The ink is brown now. I rub it with my thumb until the paper is warm.':
+      f?.step>=2?'I put my finger on the marks by the window. I can still feel how long it took that second pull to reach my hand.':
       f?.step===1&&f.seen?.measure?'Three arrows from the window to the lamp. Two marks by the birches. You count them again. Pull twice.':
-      f?.household?.practiced?'Two marks beside the lamp. Two beside the window. You draw a little hand around each end of the line.':
+      f?.household?.practiced?'Two marks beside the lamp. Two beside the window. Each time I pull twice, Elias answers twice.':
       'Three arrows lead from the north window to the birches. Two marks at each end of the line. “Come practice by the window,” Elias calls. “Right of the fire.”';
   }
   const lines=[[image,title,text]];
   if(act.find==='keeperHome:quilt'){
     const memory=f?.step>=2?
-      'You lie where Elias slept. From here you see the moon over your bed. All those nights you thought he was watching the door, he was looking across at you.':
+      'From his pillow I can see the moon above my bed. All those nights I thought he was watching the door. He was watching me.':
       '“Why did I get the dark one?” you asked when he hung the prints. “Look across the room,” he said. From your pillow, the sun is coming up over the bridge.';
-    lines.push(['crossing','From your pillow',memory]);
+    lines.push(['crossing',f?.step>=2?'From his pillow':'From my pillow',memory]);
   }
-  return {action:'Keep in notebook',lines};
+  return {action:act.find.startsWith('keeperHome:')&&f?.roomNotes?.[act.find]?'Close notebook':'Keep in notebook',lines};
+}
+// The two prints face south. The second shot looks across to the other
+// bed, reversing the sightline when the child returns without Elias.
+export function cottageView(find,page,after){
+  if(find==='keeperHome:quilt')return page?(after?'moon':'dawn'):'boots';
+  return {'keeperHome:shelf':'guide','keeperHome:study':'thread','keeperHome:supper':'bowl','keeperHome:brew':'root'}[find];
+}
+export function cottageHint(f){
+  const unvisited=[
+    ['shelf','Elias kept a field guide on the west shelf.'],
+    ['study','His field notes lie open on the south desk.'],
+    ['quilt','His boots are at the foot of the bed on the right.'],
+    ['supper','One bowl is still on the supper table.'],
+    ['brew','The jars by his bed still smell of orange peel.']
+  ].filter(([id])=>!f.roomNotes?.['keeperHome:'+id]);
+  return unvisited.length?['Memories · '+(5-unvisited.length)+'/5',unvisited[0][1]+' Exit south.']:
+    ['Home','Five memories in your notebook. Leave by the south mat.'];
+}
+function noteFor(id,f,fallback){
+  const m=f.household||{};
+  if(id==='keeperHome:study'&&m.slack)return 'Two pulls by the birches. I waited for two back.';
+  if(id==='keeperHome:supper'&&m.goodBowl)return 'I gave him the good bowl. He turned the chip on mine away from me.';
+  if(id==='washHome:supper'&&f.step===9&&m.spoon!==3)return 'Lily counted six bowls. One place still needs a spoon.';
+  return fallback;
 }
 export function roomNotes(f){
   const m=f.household||{};
@@ -143,5 +169,5 @@ export function roomNotes(f){
     scenes.map(([,name,line])=>'<p><b>'+name+'</b> · '+line+'</p>').join('')+'</details>':'';
   const notes=Object.entries(finds).filter(([id])=>f.roomNotes?.[id]);
   return home+(notes.length?'<details class="jentry"><summary>Found indoors · '+notes.length+' / '+Object.keys(finds).length+
-    '</summary>'+notes.map(([id,entry])=>(id==='keeperHome:study'?'<img class="windowPlan" loading="lazy" src="icons/eclipse/north-window.svg" alt="The route from the window to the lamp by the birches">':'')+'<p><b>'+entry[1]+'</b> · '+(id==='washHome:supper'&&f.step===9&&m.spoon!==3?'Lily counted six bowls. One place still needs a spoon.':entry[2])+'</p>').join('')+'</details>':'');
+    '</summary>'+notes.map(([id,entry])=>(id==='keeperHome:study'?'<img class="windowPlan" loading="lazy" src="icons/eclipse/north-window.svg" alt="The route from the window to the lamp by the birches">':'')+'<p><b>'+entry[1]+'</b> · '+noteFor(id,f,entry[2])+'</p>').join('')+'</details>':'');
 }

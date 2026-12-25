@@ -48,6 +48,7 @@ import { coastLights } from './coast.js';
 // this module reads that state every frame and draws it as a third-person 3D scene with Three.js.
 // Game (x, y) in pixels becomes (x / 16, height, y / 16); 16 px (one tile) is one unit, and a person is about 1.7 units tall.
 import * as T from 'three';
+import {frameKeepsake} from './cottage-keepsakes.js';
 import { mergeGeometries as mergeGeo } from 'three/addons/utils/BufferGeometryUtils.js';
 import {armoryPose} from "./knight.js";
 import { reach, fist, plant } from './pose.js';
@@ -1506,6 +1507,7 @@ export async function createR3D(G) {
   }
   // every other building downtown: the room is built when you walk in and thrown away when you walk into a different one
   let roomFx = null, roomKey = ''; const roomMen = new Map();
+  const keepsakeOrigin=new T.Vector3();
   function roomDraw(dt, t) {
     const v = G.room; if (!v) { if (roomFx) roomFx.g.visible = false; return; }
     const key=v.key+'|'+(v.title||'')+(v.L.house?.family&&v.L.house.alarm?'|breach':v.L.house?.recovery?'|guests':v.L.alone?'|winter':'');
@@ -1611,6 +1613,7 @@ export async function createR3D(G) {
     }
     if(F.g.userData.fire)F.g.userData.fire.value=G.gentle?0:t*4.2;
     if(L.chapter==='keeperHome'){
+      F.g.userData.readKeepsake?.(collegeShot,G.gentle);
       F.g.userData.air?.(t,G.gentle);
       const pulse=G.gentle?1:1+.048*Math.sin(t*7.2)+.031*Math.sin(t*4.1);
       /* a cottage at night: the fire does the lighting, the windows only a little moon */
@@ -4448,7 +4451,7 @@ export async function createR3D(G) {
     for (const r of G.rings) { const m = pRing.get(), u = 1 - r.life / r.max, s = Math.max(0.05, r.r / TS * (0.3 + u * 0.7)); m.position.set(r.x / TS, gy(r.x, r.y) + 0.2, r.y / TS); m.scale.set(s, 1, s); m.material.color.set(r.col || '#ffffff'); m.material.opacity = (1 - u) * 0.9; }
     for (const w of G.waves) { const m = pRing.get(), s = Math.max(0.05, w.r / TS); m.position.set(w.x / TS, gy(w.x, w.y) + 0.25, w.y / TS); m.scale.set(s, 1, s * 0.67); m.material.color.set('#ffb347'); m.material.opacity = Math.min(1, w.life * 2); }
     pRing.end();
-    pFlame.begin(); for (const f of G.flames) { const g = pFlame.get(), k = Math.min(1, f.life / 0.8) * (f.big || 1); if (f.big) lightAt(f.x / TS, gy(f.x, f.y) + 0.8, f.y / TS, '#ff7a3a', 8, 7); g.position.set(f.x / TS, gy(f.x, f.y), f.y / TS); g.scale.set(k, k * (1 + Math.sin(t * 18 + f.x) * 0.3), k); } pFlame.end();
+    pFlame.begin(); if(!G.room?.L.chapter)for (const f of G.flames) { const g = pFlame.get(), k = Math.min(1, f.life / 0.8) * (f.big || 1); if (f.big) lightAt(f.x / TS, gy(f.x, f.y) + 0.8, f.y / TS, '#ff7a3a', 8, 7); g.position.set(f.x / TS, gy(f.x, f.y), f.y / TS); g.scale.set(k, k * (1 + Math.sin(t * 18 + f.x) * 0.3), k); } pFlame.end();
     pTracer.begin(); { const pc = chars.get(G.P), mz = pc && pc.ch.muzzle; for (const tr of G.tracers || []) { const m = pTracer.get(), k = tr.life / tr.max;
       if (mz) mz.getWorldPosition(_ta); else _ta.set(tr.x0 / TS, gy(tr.x0, tr.y0) + 1.1 * PS, tr.y0 / TS); _tb.set(tr.x1 / TS, gy(tr.x1, tr.y1) + 0.75 * PS, tr.y1 / TS);
       const L = _ta.distanceTo(_tb), u = 1 - k; m.position.copy(_ta).lerp(_tb, u * 0.6); m.lookAt(_tb); m.scale.set(1, 1, Math.max(0.05, L * (1 - u * 0.6))); m.material.opacity = 0.35 + k * 0.6; } } pTracer.end();
@@ -5586,10 +5589,17 @@ export async function createR3D(G) {
         look=talkAim.set(415.65,y+.82,193.31);
       }
     }
+    const keepsake=storyCamera?.memory&&G.room?.L.chapter==='keeperHome';
+    if(keepsake){
+      const room=G.room;
+      look=frameKeepsake(camera,talkAim,keepsakeOrigin.set(room.x,WL+.04,room.y),storyCamera,G.gentle);
+    }
     camera.lookAt(look); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
     // Bring the existing fill down to eye level for the last exchange.
     // A light directly above the brow leaves both faces in shadow.
-    if(heroFill&&(storyCamera?.id==='last-seal'||storyCamera?.id==='cine-birches'||storyCamera?.id==='birch-return')){
+    if(heroFill&&keepsake){
+      heroFill.intensity=0;
+    }else if(heroFill&&(storyCamera?.id==='last-seal'||storyCamera?.id==='cine-birches'||storyCamera?.id==='birch-return')){
       const inside=storyCamera.id==='last-seal';
       heroFill.position.copy(tgt).lerp(camera.position,.79);
       heroFill.position.y=tgt.y+(inside?.38:.29);
@@ -5602,7 +5612,7 @@ export async function createR3D(G) {
       heroFill.intensity += ((on ? (frameChild?.frost && storyCamera ? .48 : frameChild?.indoors ? 1.9 : cotFill ? 1.4 : String(storyCamera?.id || '').startsWith('cine-') ? 6.5 : 3.2) * (nearMare ? .3 : 1) : 0) - heroFill.intensity) * Math.min(1, dt * 4); heroFill.position.copy(tgt).lerp(camera.position, 0.22); heroFill.position.y = tgt.y + (frameChild?.indoors ? 1.9 : 0.85); }
     if ((cfScanT -= dt) <= 0) { cfScanT = 1.5; const base = T.Material.prototype.onBeforeCompile; /* set-pieces loaded from files join the see-through window too */ scene.traverse(o => { const ms = o.isMesh && !o.isSkinnedMesh && o.material; if (!ms) return; for (const m of Array.isArray(ms) ? ms : [ms]) { if (m.__cf || m.userData.keepOpaque) continue; m.__cf = 1; if (m.onBeforeCompile !== base || m.transparent || !m.depthWrite || !(m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshToonMaterial)) continue; m.onBeforeCompile = patchFade; m.customProgramCacheKey = () => 'cf'; m.needsUpdate = true; } }); }
     { const cinePg = !show && !cu && String(storyCamera?.id || '').startsWith('cine-'); /* a story page keeps its subject clear: anything nearer the lens than the people is thinned out */
-    { const hr = !cinePg && chars.get(P)?.ch?.root; if (hr && hr.visible) CAMHERO.value.set(hr.position.x, hr.position.y + 0.42, hr.position.z); else CAMHERO.value.set(cinePg ? tgt.x : px, tgt.y, cinePg ? tgt.z : pz); CAMHERO.value.applyMatrix4(camera.matrixWorldInverse); } { const off = show || (api.dbgCam && !api.dbgCam.fade) || cu, D = CAMHERO.value.length(); CAMFADE.value = off ? 0 : clamp(D - (cinePg ? 1.3 : 0.22), 0, cinePg ? 3.2 : 6); CAMFADE_B.value = off ? 0 : clamp(D - (cinePg ? 1.3 : 0.85), 0, cinePg ? 3.2 : 6); } } // fade what sits between the lens and the hero
+    { const hr = !cinePg && chars.get(P)?.ch?.root; if (hr && hr.visible) CAMHERO.value.set(hr.position.x, hr.position.y + 0.42, hr.position.z); else CAMHERO.value.set(cinePg ? tgt.x : px, tgt.y, cinePg ? tgt.z : pz); CAMHERO.value.applyMatrix4(camera.matrixWorldInverse); } { const off = keepsake || show || (api.dbgCam && !api.dbgCam.fade) || cu, D = CAMHERO.value.length(); CAMFADE.value = off ? 0 : clamp(D - (cinePg ? 1.3 : 0.22), 0, cinePg ? 3.2 : 6); CAMFADE_B.value = off ? 0 : clamp(D - (cinePg ? 1.3 : 0.85), 0, cinePg ? 3.2 : 6); } } // fade what sits between the lens and the hero
     // Cutaways can face a speaker or a landmark far from the player.
     const focus = TREE_FOCUS.value;
     if (show || (api.dbgCam && !api.dbgCam.fade)) focus.set(0, 0, 0);
@@ -5927,6 +5937,16 @@ export async function createR3D(G) {
     effects(dt, t, nightK);
     guidance.draw(t, G.started && !G.birchSignal && !(chapter?.household?.slack&&chapter.household.escape==='outside'&&!chapter.away) && !inspect && !G.indoor && !G.studio && G.route ? G.route() : null, G.P, H);
     applyLights(px,py,pz);
+    if(keepsake){
+      // Reuse the same two light slots on both GPU paths. Otherwise the
+      // lean phone path loses the key light when the character steps aside.
+      const key=lamps[0],rim=lamps[1];
+      const moon=storyCamera.memory==='moon';
+      key.position.copy(look);key.position.x-=.55;key.position.y+=1.05;key.position.z+=.82;
+      key.color.set(moon?0xc2d9ff:0xffdfb5);key.intensity=moon?3.9:3.15;key.distance=4.5;
+      rim.position.copy(look);rim.position.x+=.96;rim.position.y+=.82;rim.position.z+=.56;
+      rim.color.set(moon?0xffb679:0xc5dbff);rim.intensity=1.9;rim.distance=4;
+    }
     // Use the register only during the first seven field-book conversations.
     // Keep the outdoor scene, save coordinates and orbit intact between pages.
     const castMember=G.registerScene&&chars.get(G.cine),heroRig=castMember&&chars.get(P);
@@ -5971,6 +5991,11 @@ export async function createR3D(G) {
       lamps[1].position.set(x-1.14,y+1.7,z-.81);
       lamps[1].color.set(0xffede2);lamps[1].intensity=3.75;lamps[1].distance=5;
     }
+    // The view is through the child's eyes. Keep the saved orbit, rig and
+    // position intact even if the player was standing between lens and page.
+    const observer=keepsake&&chars.get(P)?.ch?.root;
+    const restoreObserver=observer?.visible;
+    if(observer)observer.visible=false;
     try{
       if(!openingCompiled&&G.openingStage&&!G.started){
         openingCompiled=true;
@@ -5987,6 +6012,7 @@ export async function createR3D(G) {
       }
       if (post && post.on) post.render(scene, camera); else { R.setRenderTarget(null); R.render(scene, camera); }
     }finally{
+      if(observer)observer.visible=restoreObserver;
       camera.layers.mask=mask;
       if(G.watchman){camera.zoom=1;camera.updateProjectionMatrix()}
       if(register)register.visible=false;

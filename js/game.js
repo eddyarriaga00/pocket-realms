@@ -33,7 +33,7 @@ import {campusScene} from './eclipse/campus.js';
 import {counterfoil,hallScene,restoreCollege} from './eclipse/first-class.js';
 import {cartOutside,entranceGrade,examResult,restoreExam} from './eclipse/exam.js';
 import {settle,afterMealPage,restoreSettlement} from './eclipse/settlement.js';
-import {chapterDoor,findScene,roomNotes} from './eclipse/interiors.js';
+import {chapterDoor,findScene,roomNotes,cottageView,cottageHint} from './eclipse/interiors.js';
 import {archive} from './eclipse/archive.js';
 import {tutorial} from './eclipse/tutorials.js';
 import {termChapters,termCast,restoreTerm} from './eclipse/term.js';
@@ -1795,7 +1795,7 @@ function hotbar(force = false) {
     n.classList.remove('on'); void n.offsetWidth; n.classList.add('on'); clearTimeout(hbNameT); hbNameT = setTimeout(() => n.classList.remove('on'), 1500); }
 }
 function attack() {
-  if (P.dead) return;
+  if (P.dead||ROOM.quietHome) return;
   if(rivals.fighting){
     if(P.atkCd>0||P.dashT>0||rivals.ring.parried)return;
     const id=wepId(),a=rivals.ring.foe;
@@ -2269,6 +2269,7 @@ function burstTick(frame) {
   const d = $('#burstFx'); if (d) d.className = 'off'; b.go();
 }
 function storm() {
+  if(ROOM.quietHome)return;
   if(rivals.fighting)return;
   if (P.dead || burstCine) return;
   if (P.charge < 100) { toast('Storm charge ' + Math.floor(P.charge) + '%: hit things to fill it', 1600); sfx('deny'); return; }
@@ -2325,6 +2326,7 @@ function artTarget() { // arts lock on to the nearest foe in a wide circle, not 
   return best;
 }
 function useArt(id) {
+  if(ROOM.quietHome)return;
   if(rivals.fighting)return;
   const A = ARTS[id]; if (beforeSword() || !A || P.dead || !started || paused || P.car) return; if (wepId() !== 'blade') { equip('blade', true); hotbar(true); } // arts are sword arts: the blade comes out for them
   if (P.art) { if (artOpen(A) && !(P.cd[id] > 0)) { P.artBuf = id; P.artBufT = 0.4; } return; } // pressed while another art plays: it follows straight after
@@ -3485,7 +3487,10 @@ function use(a0) {
     const lesson=ROOM.chapter==='starHall'&&f.hall&&hallScene(f.hall,a.act.find,f.seen);
     const lead=counterfoil(f,a.act.find);
     const reading=lesson||lead||findScene(a.act,f);
-    if(!lesson&&(f.dawn||lead)&&r3){
+    if(!lesson&&r3&&ROOM.chapter==='keeperHome'){
+      reading.memory=a.act.find;
+      reading.after=f.step>=2;
+    }else if(!lesson&&(f.dawn||lead)&&r3){
       const room=ROOM.view();
       const piece=room.L.pieces.find(p=>p[5]?.act===a.act);
       if(piece){
@@ -3501,7 +3506,8 @@ function use(a0) {
         f.hall[lead.evidence]=true;
         if(page.result)f.hall.record=page.result;
       }
-      (f.roomNotes||={})[a.act.find]=true;
+      if(!f.roomNotes||typeof f.roomNotes!=='object'||Array.isArray(f.roomNotes))f.roomNotes={};
+      f.roomNotes[a.act.find]=true;
       keeperOpen=false;releaseControls();paused=overlayOpen();resetTiming();
       save(true);renderJournal();renderQuest();renderUsePrompt();
     },()=>{if(lesson)save()},reading,P.look.avatar);
@@ -7232,7 +7238,7 @@ function update(dt) {
     for (const b of bots) if (Math.abs(Math.hypot(b.x - w.x, (b.y - w.y) * 1.5) - w.r) < 4) botHurt(b, 12);
   }
   keepLive(waves);
-  for (const f of flames) { if (!f.evt) f.life -= dt; if (!P.dead && !P.plate && Math.hypot(P.x - f.x, (P.y - f.y) * 1.5) < 7) wildHit(6, f.x, f.y, 'Burning ground'); if (Math.random() < 0.15) parts.push({ x: f.x + rand(-3, 3), y: f.y - 2, vx: rand(-3, 3), vy: -rand(12, 24), life: 0.5, max: 0.5, col: Math.random() < 0.5 ? '#ff6a2b' : '#ffb347', grav: 0, sz: 1 }); }
+  for (const f of flames) { if (!f.evt) f.life -= dt; if (!ROOM.chapter && !P.dead && !P.plate && Math.hypot(P.x - f.x, (P.y - f.y) * 1.5) < 7) wildHit(6, f.x, f.y, 'Burning ground'); if (Math.random() < 0.15) parts.push({ x: f.x + rand(-3, 3), y: f.y - 2, vx: rand(-3, 3), vy: -rand(12, 24), life: 0.5, max: 0.5, col: Math.random() < 0.5 ? '#ff6a2b' : '#ffb347', grav: 0, sz: 1 }); }
   keepLive(flames);
   for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += p.grav * dt; p.life -= dt; }
   keepLive(parts);
@@ -8236,9 +8242,11 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
   document.body.classList.toggle('eclipseRoam',exploring);
   document.body.classList.toggle('termHud',!!P.stats.lostForest?.college&&!exploring&&!onForestPath());
   if(exploring&&!tracked&&!run)h='';
+  const quiet=ROOM.quietHome;
+  document.body.classList.toggle('quietCottage',quiet);
   if(ROOM.chapter){
     const [name,hint]=chapterHint(P.stats.lostForest,true);
-    h='<div class="obj hearthGoal"><b>'+name+'</b>'+gps+'</div><small id="storyHint">'+hint+'</small>';
+    h='<div class="obj hearthGoal"><b>'+name+'</b>'+(quiet?'':gps)+'</div><small id="storyHint">'+hint+'</small>';
   }
   if (h !== questHtml) { const key = h.replace(/<em>[^<]*<\/em>/g, ''); if (key !== qBriefKey) { qBriefKey = key; qBriefAt = performance.now(); } questHtml = h;
     const card=$('#quest');
@@ -10205,6 +10213,7 @@ function onForestPath(){
   return P.stats.lostForest?.campaign && !P.stats.lostForest.done && !P.stats.lostForest.away;
 }
 function chapterHint(f,includeSpeech){
+  if(ROOM.quietHome)return cottageHint(f);
   const [name,hint]=ROOM.hint(includeSpeech);
   const yesterday=ROOM.chapter==='keeperHome'&&f?.dawn&&f.step===1&&!f.seen?.measure;
   return [yesterday?'Yesterday · '+name:name,hint];
@@ -11869,6 +11878,7 @@ const G3 = {
     }
     const sc=this.directedView;
     const page=document.getElementById('forestScene');
+    if(sc?.memory)return sc;
     if(sc?.id==='cine-birches'||sc?.id==='last-seal'||sc?.id==='birch-return'||!sc||!page?.dataset.shot||STUDIO||globalThis.__camOverride)return sc;
     const seconds=sc.elapsed??(performance.now()-page.pageStart)/1000;
     const shot=movingShot(sc,seconds,SET.calm||SET.reduceMotion,ROOM.inside);
@@ -11979,6 +11989,10 @@ const G3 = {
         return {id:'sill-shoulder',at:{x:room.x+10,y:room.y+.8-.66*u},
           yaw:.42-.26*u,dist:2.88-.38*u,pitch:.16-.13*u,y:1.33+.86*u,snap:true};
       }
+    }
+    if(page?.memory&&ROOM.chapter==='keeperHome'){
+      const frame=cottageView(page.memory,page.pageIndex,page.afterBreach);
+      if(frame)return {id:'cottage-'+frame,memory:frame,returning:page.afterBreach,elapsed:(performance.now()-page.pageStart)/1000};
     }
     if(page?.roomShot&&ROOM.chapter)return page.roomShot;
     const hallView=page?.dataset.hall;

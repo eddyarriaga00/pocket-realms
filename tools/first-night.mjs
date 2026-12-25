@@ -186,3 +186,28 @@ import {landmarkNote} from '../js/eclipse/atlas.js';
   storm.dawn.firstBridge='home';
   assert.doesNotMatch(firstNight(storm),/Remember Elias/);
 }
+
+// Optional readings use the saved visit, never the player's current bed
+// position or avatar. A repeat must not count as a new room note.
+{
+  const {cottageHint,cottageView}=await import('../js/eclipse/interiors.js');
+  const f={step:5,roomNotes:{'washHome:quilt':true},household:{slack:true,goodBowl:true,peel:3}};
+  const discoveries=chapterLayout('keeperHome',f).pieces.map(p=>p[5].act).filter(a=>a?.find);
+  assert.equal(discoveries.length,5);
+  assert.match(cottageHint(f)[0],/0\/5/);
+  for(const act of discoveries){
+    assert.equal(findScene(act,f).action,'Keep in notebook');
+    assert.ok(cottageView(act.find,0,true));
+    f.roomNotes[act.find]=true;
+    assert.equal(findScene(act,f).action,'Close notebook');
+  }
+  assert.match(cottageHint(f)[1],/Five memories/);
+  assert.match(roomNotes(f),/two back/);
+  assert.match(roomNotes(f),/chip on mine/);
+  const bed='keeperHome:quilt';
+  assert.equal(cottageView(bed,0,true),'boots');
+  assert.equal(cottageView(bed,1,false),'dawn');
+  assert.equal(cottageView(bed,1,true),'moon');
+  assert.match(findScene({find:bed},f).lines[1][1],/his pillow/);
+  assert.match(findScene({find:'keeperHome:brew'},f).lines[0][2],/One curl/);
+}

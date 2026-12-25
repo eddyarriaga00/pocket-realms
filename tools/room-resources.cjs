@@ -24,6 +24,14 @@ const assert=require('node:assert/strict');
     populate(meal,{step:0});layouts.push(meal);
     for(const layout of layouts){
       const fx=buildRoom(layout,tm,glow),seen=new Set(),released=new Set();
+      if(layout.alone&&!layout.house){
+        const show=fx.g.userData.readKeepsake;
+        show({memory:'guide',elapsed:1},false);
+        show({memory:'thread',elapsed:1},false);
+        show(null,false);
+        if(fx.g.getObjectByName('Field guide • first snare').visible||
+           fx.g.getObjectByName('Birch signal • tracing thread').visible)throw Error('Inspection left foreground props behind');
+      }
       if(layout===meal){
         const board=fx.g.getObjectByName('Ash turntable');
         const mem={peel:3,goodBowl:true};

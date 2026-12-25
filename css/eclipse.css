@@ -1707,3 +1707,25 @@ main.previewSystem{
   }
 }
 #journal .winterSupplies .jbtn{display:block;width:100%;min-height:44px;margin-top:6px}
+
+/* Quiet visits to the empty cottage. Leave food, medicine, movement,
+   pet care and the door accessible without drawing a combat wheel. */
+body.quietCottage #hud :is(#hbW,.hbsep,#bAtk,#bStorm,.art,#bSeal,#bBeast,#bRide){display:none!important}
+#forestScene.cine.keepsake article{
+  padding:12vh 6vw 8px!important;
+  background:linear-gradient(transparent,#090608cf 39%,#090608 96%);
+}
+#forestScene.cine.keepsake h2{color:#efc488;letter-spacing:.18em;font-size:13px!important}
+#forestScene.cine.keepsake p{max-width:30em;line-height:1.3!important;text-wrap:pretty}
+#forestScene.cine.keepsake footer{background:#090608;padding:2px 6vw calc(var(--sb,0px) + 2vh)!important}
+#forestScene.cine.keepsake:not(.choice) footer button{
+  font-size:12px!important;color:#ffe1b7!important;letter-spacing:.15em;min-height:44px;
+  border-top:1px solid #efc4885c!important;animation:none!important;
+}
+@media (orientation:landscape) and (max-height:550px){
+  #forestScene.cine.keepsake article{padding:8vh 6vw 0!important}
+  #forestScene.cine.keepsake p{max-width:35em;font-size:16px!important;line-height:1.2!important}
+  #forestScene.cine.keepsake h2{margin-bottom:3px!important}
+  #forestScene.cine.keepsake footer{padding-bottom:max(2px,var(--sb,0px))!important}
+}
+body.quietCottage #hud #hotbar{bottom:calc(var(--sb,0px) + 15px)!important;gap:12px}

@@ -228,11 +228,19 @@ export function initRooms(api) {
     if (best) return { k: best.k, sub: best.sub, act: best };
     return null;
   }
+  function quietHome(){
+    return !!(inside&&cur.chapter==='keeperHome'&&cur.alone&&!cur.house?.people.length&&!cur.house?.lastSeal);
+  }
   function action() {
     const choice = nearbyFixture();
     if (cur?.chapter !== 'keeperHome' || !choice?.act) return choice;
     const f = P.stats.lostForest, act = choice.act;
-    if (act.find && f.roomNotes?.[act.find]) return null;
+    if (act.find && f.roomNotes?.[act.find]) {
+      // A return to the empty house is a chance to look again. Leave
+      // quest fixtures and the family's recovery visit at their old priority.
+      if (!quietHome()) return null;
+      return {...choice,k:'Revisit'};
+    }
     if (act.do === 'sit' && f.cottageRest?.[act.k]) return null;
     return choice;
   }
@@ -342,5 +350,5 @@ export function initRooms(api) {
     }
     return focus;
   }
-  return { guidance,household,speak,hint:includeSpeech=>houseHint(cur,includeSpeech), near, doorNear, enter, leave, blocked, action, use, tick, view, close, isOpen, get chapter(){return inside&&cur.chapter}, get inside() { return inside; }, get dancing() { return inside && dancing; }, get escaping(){return inside&&cur.house?.escape}, get exitPoint(){return this.escaping?windowPoint:mat}, get out() { return out; }, kindOf, doorOf };
+  return { get quietHome(){return quietHome()}, guidance,household,speak,hint:includeSpeech=>houseHint(cur,includeSpeech), near, doorNear, enter, leave, blocked, action, use, tick, view, close, isOpen, get chapter(){return inside&&cur.chapter}, get inside() { return inside; }, get dancing() { return inside && dancing; }, get escaping(){return inside&&cur.house?.escape}, get exitPoint(){return this.escaping?windowPoint:mat}, get out() { return out; }, kindOf, doorOf };
 }

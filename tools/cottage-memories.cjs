@@ -1,0 +1,231 @@
+// Return to an old cottage on a disposable winter slot. Only the approach
+// positions are staged. Entrances, inspection, journal writes and exit are real.
+const { webkit } = require('playwright'),
+  assert = require('node:assert/strict');
+(async () => {
+  const b = await webkit.launch({ executablePath: process.env.WEBKIT });
+  try {
+    const p = await b.newPage({
+      viewport: { width: 435, height: 640 },
+      isMobile: true,
+      hasTouch: true,
+      serviceWorkers: 'block',
+    });
+    const errors = [];
+    p.on('pageerror', (e) => {
+      console.error(e);
+      errors.push(e.message);
+    });
+    p.on('console', (m) => {
+      if (/frame failed|shader error|checkpoint failed/i.test(m.text())) errors.push(m.text());
+    });
+    p.setDefaultTimeout(16000);
+    await p.route('https://**', (r) => r.abort());
+    await p.addInitScript(() => {
+      const key = 'pocketrealms.save.v2';
+      if (localStorage.getItem(key)) return;
+      const lostForest = {
+        campaign: true,
+        edition: 1,
+        age: 12,
+        step: 5,
+        mode: 'standard',
+        seen: { farewell: 'wrist' },
+        dawn: { intro: 1, road: 1 },
+        household: { slack: true, tug: true, goodBowl: true },
+        winter: { index: 8, step: 1, beat: 0, active: true },
+      };
+      localStorage.setItem(
+        key,
+        JSON.stringify({
+          v: 3,
+          wv: 3,
+          name: 'Shibu',
+          x: 440.5 * 16,
+          y: 201.9 * 16,
+          hp: 100,
+          maxHp: 100,
+          food: 92,
+          warm: 100,
+          inv: { wood: 7, tonic: 2, berry: 3 },
+          lvl: 9,
+          xp: 26,
+          blade: 1,
+          floor: 1,
+          t: 0.31,
+          day: 2,
+          stats: { lostForest },
+        }),
+      );
+    });
+    const snap = async (id) => {
+      if (!process.env.SHOTS) return;
+      await p.waitForTimeout(500);
+      await p.screenshot({ path: process.env.SHOTS + '/' + id + '.png' });
+    };
+    const tap = async (text) =>
+      p.locator('#bUse,#useMore button').filter({ hasText: text }).first().tap();
+    const enter = async () => {
+      await p.tap('#start.ready #tapGo');
+      await p.waitForSelector('body.playing #boot.out', { state: 'attached' });
+      await p.evaluate(() => Object.assign(__game.P, { x: 440.5 * 16, y: 201.9 * 16, vx: 0, vy: 0 }));
+      await tap('Inside');
+      await p.waitForFunction(() => __game.ROOM.chapter === 'keeperHome');
+      await p.waitForTimeout(950);
+    };
+    const spot = async (x, z) => {
+      await p.evaluate(
+        ([x, z]) => {
+          const r = __game.ROOM.view();
+          Object.assign(__game.P, { x: 16 * (r.x + x), y: 16 * (r.y + z), vx: 0, vy: 0 });
+        },
+        [x, z],
+      );
+      await p.waitForTimeout(500);
+    };
+    await p.goto((process.env.BASE || 'http://127.0.0.1:8203') + '/play.html');
+    await enter();
+    const next = () => p.tap('#forestScene footer button');
+    for (const mode of ['tall', 'wide']) {
+      if (mode === 'wide') {
+        await p.setViewportSize({ width: 640, height: 435 });
+        await p.reload();
+        await enter();
+      }
+      await spot(6.6, 6.6);
+      await snap(mode + '-room');
+      await p.waitForSelector('body.quietCottage');
+      assert.equal(await p.locator('#bAtk,#hbW,#btns .art').filter({ visible: true }).count(), 0);
+      assert.ok(await p.locator('#bCrouch').isVisible());
+      assert.match(await p.innerText('#quest'), mode === 'wide' ? /Five memories/i : /west shelf/i);
+      const origin = await p.evaluate(() => [
+        __game.P.xp,
+        __game.P.stats.lostForest.step,
+        __game.P.stats.lostForest.winter.index,
+      ]);
+
+      for (const [id, x, z, label] of [
+        ['shelf', 2.18, 7.54, /Shelf|Field guide/i],
+        ['study', 10.42, 8.87, /Field notes|North window/i],
+        ['quilt', 11.98, 4.29, /Elias’s bed/],
+        ['supper', 4, 6.27, /Supper|bowl/i],
+        ['brew', 10.21, 5.96, /Apothecary|root/i],
+      ]) {
+        await spot(x, z);
+        console.log(mode, id, await p.locator('#bUse,#useMore').allTextContents());
+        await tap(label);
+        await p.waitForSelector('#forestScene[open]');
+        await p.waitForTimeout(1380);
+        await snap(mode + '-' + id);
+        const dialog = p.locator('#forestScene');
+        assert.ok(
+          await dialog.evaluate(
+            (d) => d.classList.contains('keepsake') && !d.querySelector('img').getClientRects().length,
+          ),
+        );
+        assert.equal(await dialog.evaluate((d) => d.memory), 'keeperHome:' + id);
+        if (id === 'shelf')
+          await p.waitForFunction(
+            () => __r3.scene.getObjectByName('Field guide • first snare')?.visible,
+          );
+        if (id === 'study') {
+          await p.waitForFunction(
+            () => __r3.scene.getObjectByName('Birch signal • tracing thread')?.visible,
+          );
+          assert.match(await dialog.innerText(), /answer should have been/);
+        }
+        if (id === 'quilt') {
+          const first = await p.evaluate(() => __r3.camera.position.toArray());
+          assert.match(await dialog.innerText(), /patched that boot/);
+          await next();
+          await p.waitForTimeout(1450);
+          await snap(mode + '-moon');
+          const second = await p.evaluate(() => __r3.camera.position.toArray());
+          assert.ok(first[0] - second[0] > 4);
+          assert.match(await dialog.innerText(), /watching me/);
+        }
+        if (id === 'brew')
+          await p.waitForFunction(() => __r3.scene.getObjectByName('CitrusRibbon')?.visible);
+        if (id === 'supper')
+          await p.waitForFunction(
+            () => __r3.scene.getObjectByName('One setting • the chipped bowl')?.rotation.y > 1.7,
+          );
+        if (id === 'supper') assert.match(await dialog.innerText(), /traded bowls/);
+        assert.match(
+          await dialog.locator('footer button').innerText(),
+          mode === 'wide' ? /close notebook/i : /keep in notebook/i,
+        );
+        assert.ok(
+          await dialog.evaluate((d) => {
+            const rect = d.querySelector('button').getBoundingClientRect();
+            return rect.bottom <= innerHeight + 1 && rect.right <= innerWidth + 1 && rect.height >= 43;
+          }),
+        );
+        if (id === 'shelf' && mode === 'tall') {
+          assert.equal(
+            await p.evaluate(() => !!__game.P.stats.lostForest.roomNotes?.['keeperHome:shelf']),
+            false,
+          );
+          await p.reload();
+          await enter();
+          await spot(x, z);
+          await tap(label);
+          await p.waitForSelector('#forestScene[open]');
+        }
+        await next();
+        await p.waitForSelector('#forestScene', { state: 'detached' });
+        assert.ok(await p.evaluate((id) => __game.P.stats.lostForest.roomNotes['keeperHome:' + id], id));
+      }
+      await spot(7, 9.23);
+      await tap('Leave');
+      await p.waitForFunction(() => !__game.ROOM.inside);
+      await p.waitForFunction(() => !document.body.classList.contains('quietCottage'));
+      assert.deepEqual(
+        await p.evaluate(() => [
+          __game.P.xp,
+          __game.P.stats.lostForest.step,
+          __game.P.stats.lostForest.winter.index,
+        ]),
+        origin,
+      );
+      assert.equal(await p.evaluate(() => Object.keys(__game.P.stats.lostForest.roomNotes).length), 5);
+      console.log(mode, 'five memories, controls, exit and winter checkpoint passed');
+    }
+    // Re-stage the earlier chapter in memory. Reading must not consume
+    // Elias's cooking errand or show the later view from his empty bed.
+    await p.evaluate(() => {
+      const { P } = __game;
+      Object.assign(P.stats.lostForest, {
+        step: 0,
+        dawn: null,
+        winter: null,
+        seen: {},
+        roomNotes: {},
+        household: { peel: 1 },
+      });
+      Object.assign(P, { x: 440.5 * 16, y: 201.9 * 16, vx: 0, vy: 0 });
+    });
+    await tap('Inside');
+    await p.waitForFunction(() => __game.ROOM.chapter === 'keeperHome');
+    await spot(11.98, 4.29);
+    await tap('Elias’s bed');
+    await next();
+    await p.waitForTimeout(1500);
+    await snap('wide-dawn');
+    assert.match(await p.innerText('#forestScene p'), /sun is coming up/);
+    await next();
+    await spot(10.21, 5.96);
+    await tap('Apothecary');
+    await next();
+    await tap('Take peel');
+    assert.equal(await p.evaluate(() => __game.P.stats.lostForest.household.peel), 2);
+    assert.equal(await p.evaluate(() => __game.ROOM.quietHome), false);
+    console.log('Earlier visit, opposite bed, and orange peel passed');
+    assert.deepEqual(errors, []);
+  } finally {
+    await b.close();
+  }
+})().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

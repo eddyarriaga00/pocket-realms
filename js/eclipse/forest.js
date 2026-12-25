@@ -521,8 +521,11 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
     if(d.witness&&!part.gentle)d.classList.add('lampDawn');
     d.coverage=null;d.knocks=0;
     d.scenePart=part.id;
+    d.memory=part.memory;
+    d.afterBreach=part.after;
+    d.classList.toggle('keepsake',!!part.memory);
     d.roomShot=part.roomShot;
-    d.storyShot=cine&&!part.indoor&&!part.roomShot
+    d.storyShot=cine&&!part.indoor&&!part.roomShot&&!part.memory
       ?globalThis.__chapterShot?.(image,title,state.line):null;
     if(part.indoor)d.dataset.hall=part.id;
     d.dataset.shot=cine?image:'';

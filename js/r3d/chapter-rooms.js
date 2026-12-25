@@ -1,3 +1,4 @@
+import {bindKeepsakes,winterTable} from './cottage-keepsakes.js';
 import {replyGap} from '../eclipse/thread.js';
 import {hallStation} from '../eclipse/first-class.js';
 import {MeshoptDecoder} from '../vendor/addons/libs/meshopt_decoder.module.js';
@@ -466,6 +467,11 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
           else{
             box(u,y+h/2+.052,v,.21,h,.319,c);
             box(u,y+.119,v+.16,.19,.029,.013,brass);
+            if(cottage){
+              box(u,y+h+.005,v+.16,.19,.014,.014,bronze);
+              box(u,y+h*.55+.04,v+.16,.047,.047,.015,brass,.785);
+              for(const side of [-1,1])box(u+side*.081,y+h/2+.053,v+.16,.012,h-.017,.011,edge);
+            }
           }
         }
       }
@@ -615,6 +621,11 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
           cookpot(x+1.655,h+.016,z+.09);
         }
         if(cottage&&!L.alone)setSupper(x,h,z);
+        else if(cottage&&!L.house?.recovery){
+          winterTable(g,x,h,z);
+          rod(x-.315,h+.026,z+.46,.062,.02,bronze);
+          box(x-.5,h+.021,z+.46,.295,.021,.04,honey);
+        }
         else{
           for(const s of L.alone?[1]:[-1,1])for(const a of wash?[-1,0,1]:[0]){
             const u=x+a*.97,v=z+s*.49;
@@ -648,6 +659,7 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
         for(const t of [-1,1])box(x+s*1.106,1.98+t*.459,.308,.065,.065,.029,brass,.785);
       }
     }
+    bindKeepsakes(g,canvasTex);
     crossingPrints(g,canvasTex);
     keeperQuilts(g,canvasTex,beds);
     const proxies=[
@@ -666,7 +678,9 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
       small.visible=L.alone;
       for(const [key,id] of [['thread','ScarletSpool'],['peel','CitrusRibbon']]){
         const source=g.getObjectByName(key+' source'),detail=scene.getObjectByName(id);
-        if(!source){detail.visible=false;continue}
+        // Once the house is empty the curled rind stays by the mortar.
+        // It no longer represents an errand or goes into the child's hand.
+        if(!source){detail.visible=key==='peel'&&L.alone&&!L.house?.recovery;continue}
         source.count=0;
         source.add(detail);
       }
@@ -687,9 +701,9 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
     const plate=new Image();
     plate.onload=()=>{
       if(g.userData.disposed)return;
-      const map=canvasTex(256,160,(c,w,h)=>{
+      const map=canvasTex(720,450,(c,w,h)=>{
         c.drawImage(plate,0,0,w,h);
-        c.fillStyle='#53291499';c.fillRect(126,0,4,h);
+        c.fillStyle='#53291499';c.fillRect(w/2-3,0,6,h);
       });
       const leaf=new T.Mesh(new T.PlaneGeometry(.92,.593),new T.MeshLambertMaterial({map}));
       leaf.rotation.x=-Math.PI/2;leaf.position.set(10.41,.977,7.76);
