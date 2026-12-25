@@ -41,7 +41,7 @@ export function sculpt(){
 }
 // Two small, mipmapped detail maps shared by every instance.
 const grain=[];
-function surface(fur){
+export function surface(fur){
   const slot=fur?1:0;
   if(grain[slot])return grain[slot];
   const pixels=new Uint8Array(128*128*4);

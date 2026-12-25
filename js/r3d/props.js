@@ -1,3 +1,4 @@
+import {glassbackRig} from './glassback.js';
 import {companionModel} from './companions.js';
 import {horseGait} from '../locomotion.js';
 import {boar,revenant} from './predators.js';
@@ -591,22 +592,8 @@ export const CREATURE = {
   },
   /* The Glassback: a low, heavy thing on four legs, slate-skinned, with the breach grown out of its spine as blades of glass. */
   glassback() {
-    const k = kit(), sl = k.c('#1b212b'), bl = k.c('#28313e'), dk = k.c('#090c11'), glass = gm('#8ff6ff', 0.85), core = gm('#e8fdff'), spine = grp();
-    spine.add(ink(scl(sph(0.75, sl, 0, 0, 0, 14, 10), 1.0, 0.85, 1.65)), ink(scl(sph(0.7, sl, 0, 0.02, 0.78, 12, 9), 1.0, 0.95, 0.9)), ink(scl(sph(0.66, sl, 0, -0.04, -0.85, 12, 9), 0.95, 0.85, 0.95)), scl(sph(0.6, bl, 0, -0.28, 0.1, 12, 8), 0.9, 0.6, 1.7));
-    const blades = []; for (let i = 0; i < 17; i++) { const z = 1.05 - i * 0.14 + (i % 3) * 0.03, side = ((i * 7) % 5 - 2) * 0.13, h = 0.5 + ((i * 13) % 7) * 0.11, b = grp(cone(0.09 + (i % 3) * 0.02, h, glass, 0, h / 2, 0, 4), cone(0.035, h * 0.7, core, 0, h * 0.4, 0, 4)); b.position.set(side, 0.52 - Math.abs(side) * 0.5, z); b.rotation.set(-0.35 - (i % 4) * 0.08, i * 1.3, side * -1.2); spine.add(b); blades.push(b); }
-    const head = grp(ink(scl(sph(0.42, sl, 0, 0, 0.1, 12, 9), 0.95, 0.8, 1.35)), ink(scl(sph(0.3, dk, 0, -0.2, 0.36, 10, 7), 0.85, 0.5, 1.3)), rot(cone(0.08, 0.5, glass, 0, 0.28, 0.42, 4), 0.9, 0, 0), rot(cone(0.06, 0.34, glass, 0, 0.3, 0.12, 4), 0.5, 0, 0));
-    for (const s of [-1, 1]) { head.add(eye(s * 0.24, 0.08, 0.42, 0.05, '#e8fdff'), eye(s * 0.3, 0.14, 0.24, 0.035, '#8ff6ff')); for (let i = 0; i < 4; i++) head.add(rot(cone(0.03, 0.12, k.c('#e8e2d6'), s * 0.14, -0.26, 0.3 + i * 0.12, 4), Math.PI, 0, 0)); }
-    /* too many eyes, and a lower jaw that hangs split with glass needles in it */
-    for (const s of [-1, 1]) for (let i = 0; i < 3; i++) head.add(eye(s * (0.2 + i * 0.05), 0.2 - i * 0.02, 0.3 - i * 0.14, 0.022, '#c8fbff'));
-    const jaw = grp(ink(scl(sph(0.26, dk, 0, 0, 0.3, 9, 6), 0.8, 0.32, 1.35))); for (const s of [-1, 1]) for (let i = 0; i < 5; i++) jaw.add(cone(0.018, 0.2 - (i % 2) * 0.07, glass, s * 0.13, 0.12, 0.18 + i * 0.1, 4)); jaw.position.set(0, -0.3, 0.06); jaw.rotation.x = 0.3; head.add(jaw);
-    /* the breach shows through its hide in cracks along the ribs */
-    for (const s of [-1, 1]) for (let i = 0; i < 7; i++) { const z = 0.9 - i * 0.3, a = 0.5 + (i % 3) * 0.22, c2 = rot(box(0.02, 0.36 + (i % 2) * 0.2, 0.03, core, s * Math.cos(a - 0.4) * 0.73, Math.sin(a - 0.4) * 0.55 - 0.05, z), 0.5 * (i % 2 ? 1 : -1), 0, s * (a - 1.2)); spine.add(c2); }
-    const neck = grp(ink(rot(cyl(0.34, 0.42, 0.6, sl, 0, 0, 0.25, 9), 1.2)), head); head.position.set(0, -0.1, 0.62); neck.position.set(0, 0.1, 1.25); spine.add(neck);
-    const tail = grp(ink(rot(cyl(0.22, 0.3, 0.7, sl, 0, 0, -0.35, 8), 1.57)), ink(rot(cyl(0.13, 0.22, 0.7, sl, 0, 0, -1.0, 8), 1.57)), rot(cone(0.2, 0.5, glass, 0, 0, -1.55, 4), -1.57), rot(cone(0.2, 0.3, glass, 0, 0, -1.2, 4), 1.57), cone(0.1, 0.4, glass, 0, 0.2, -1.36, 4), rot(cone(0.1, 0.4, glass, 0.2, 0, -1.36, 4), 0, 0, -1.57), rot(cone(0.1, 0.4, glass, -0.2, 0, -1.36, 4), 0, 0, 1.57)); tail.position.set(0, 0.05, -1.3); spine.add(tail);
-    spine.position.y = 1.3;
-    const legs = [leg(sl, 1.3, 0.24, -0.55, 1.32, 0.8), leg(sl, 1.3, 0.24, 0.55, 1.32, 0.8), leg(sl, 1.3, 0.26, -0.52, 1.32, -0.85), leg(sl, 1.3, 0.26, 0.52, 1.32, -0.85)]; for (const g of legs) for (const s of [-1, 0, 1]) g.add(rot(cone(0.04, 0.16, k.c('#e8e2d6'), s * 0.09, -1.26, 0.24, 4), 1.9, 0, 0));
-    const body = grp(spine, ...legs), root = grp(body);
-    return { root, mats: k.mats, tick(e, dt, t, sp) {
+    const {root,body,spine,neck,head,jaw,tail,crest,legs,feet,mats}=glassbackRig();
+    return { root, mats, tick(e, dt, t, sp, options={}) {
       const kq = Math.min(1, dt * 14), k = easeK(prog(e)), run = e.mv === 'charge' && e.state === 'act', ph = (e.walk || 0) * (run ? 1 : 1.2), amp = run ? 0.8 : e.state === 'idle' ? Math.min(0.5, sp * 0.3) : 0;
       let sx = 0, sy = Math.sin(t * 1.4) * 0.03, hx = Math.sin(t * 0.9) * 0.06, ty = Math.sin(t * 1.7) * 0.25, bs = 1, spin = 0;
       if (e.stag > 0) { sy = -0.5; hx = 0.7; ty = 0; bs = 0.7; }
@@ -616,7 +603,14 @@ export const CREATURE = {
       else if (e.mv === 'tail') { if (e.state === 'wind') ty = -1.3 * k; else if (e.state === 'act') { spin = prog(e) * Math.PI * 2; ty = 1.0; } }
       legs.forEach((g, i) => { if (e.stag > 0) settle(g, kq, i < 2 ? -0.5 : 0.5, 0, (i % 2 ? -1 : 1) * 0.35); else if (!(e.mv === 'charge' && e.state === 'wind' && i === 0)) settle(g, run ? 1 : kq, Math.sin(ph + (i === 0 || i === 3 ? 0 : Math.PI)) * amp, 0, 0); });
       settle(jaw, kq, e.state === 'roar' ? 1.0 : e.state === 'wind' ? 0.7 : 0.3 + Math.sin(t * 2.2) * 0.06, 0, 0); settle(spine, kq, sx, 0, 0); spine.position.y += (1.3 + sy + Math.abs(Math.sin(ph)) * amp * 0.08 - spine.position.y) * kq; settle(neck, kq, hx, 0, 0); settle(tail, e.state === 'act' ? 1 : kq, 0, ty, 0); body.rotation.y = spin;
-      for (let i = 0; i < blades.length; i++) { const s = bs * (1 + Math.sin(t * 3 + i) * 0.04); blades[i].scale.y += (s - blades[i].scale.y) * Math.min(1, dt * 12); }
+      // Bend the wrist on the recovery stroke and brace on contact.
+      for(let i=0;i<feet.length;i++){
+        const step=legs[i].rotation.x;
+        settle(feet[i],kq,e.stag>0?-step*.6:-step*.36+Math.max(0,step)*.45);
+      }
+      head.rotation.y=options.gentle||e.state!=='idle'?0:Math.sin(t*.84)*.085;
+      const pulse=options.gentle?0:Math.sin(t*2.5)*.022;
+      crest.scale.y+=(bs+pulse-crest.scale.y)*Math.min(1,dt*12);
       root.rotation.z = e.hit > 0 ? Math.sin(t * 60) * 0.025 : 0; } };
   },
   /* The Hunter of the night you arrived: taller than a doorway, robed in dark, a stag's skull for a face, arms that reach the ground. */
