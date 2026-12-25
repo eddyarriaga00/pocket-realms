@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {restoreSettlement,settle,waitingMare,roadLine,afterMealPage} from '../js/eclipse/settlement.js';
 import {passage} from '../js/eclipse/passage.js';
-import {winterGoal,advanceWinter,winterNotes,restoreWinter} from '../js/eclipse/winter.js';
+import {winterGoal,advanceWinter,winterNotes,restoreWinter,winterSupplies,useWinterSupply} from '../js/eclipse/winter.js';
 import {chapterDoor} from '../js/eclipse/interiors.js';
 
 const start=()=>({campaign:true,edition:1,age:12,step:5,cuts:3,seen:{},dawn:{}});
@@ -177,6 +177,42 @@ for(const [index,step,answer] of [[1,2,[0,1,2]],[2,1,[1,0,1]]]){
   assert.equal(f.winter.beat,0);
   if(index===1)assert.equal(f.winter.tea,2);
   else assert.equal(winterGoal(f).site,'lamp');
+}
+// A provision belongs to the character after the errand, even away from
+// the trail. Loading a partial save may repair a count but never refill it.
+for(const later of [{away:true},{age:16,step:14},{age:18,step:21,done:true,college:true}]){
+  const f={...start(),...later,winter:{index:9,tea:'1',bread:1,gift:'share'}};
+  const p={hp:100,maxHp:100,stats:{lostForest:f}};
+  restoreWinter(f);
+  assert.match(winterSupplies(f),/Drink fever tea/);
+  assert.doesNotMatch(winterSupplies(f),/toggle/);
+  assert.equal(useWinterSupply(p,'tea'),false);
+  assert.equal(f.winter.tea,1);
+  p.hp=60;
+  assert.equal(useWinterSupply(p,'tea'),true);
+  assert.equal(p.hp,85);
+  assert.equal(useWinterSupply(p,'tea'),false);
+  assert.equal(useWinterSupply(p,'index'),false);
+  assert.equal(f.winter.index,9);
+  assert.equal(useWinterSupply(p,'bread'),true);
+  restoreWinter(f);
+  assert.equal(p.hp,100);
+  assert.equal(winterSupplies(f),'');
+  assert.equal(f.winter.gift,'share');
+}
+{
+  const f={...start(),winter:{index:6,step:1,active:true,beat:'1',tea:-1}};
+  restoreWinter(f);
+  assert.equal(winterSupplies(f),'');
+  assert.match(winterGoal(f).hint,/^Next: Ice/);
+  advanceWinter(f,0);
+  assert.equal(f.winter.beat,0);
+  for(const choice of [2,1,2,0]){
+    advanceWinter(f,choice);
+    restoreWinter(f);
+  }
+  assert.equal(winterGoal(f).site,'home');
+  assert.equal(f.winter.index,6);
 }
 for(const packing of ['study','bridge','healing']){
   const f={...start(),cuts:0,packing,keepsake:'bell',winter:{active:true,index:2,step:1,beat:2}};

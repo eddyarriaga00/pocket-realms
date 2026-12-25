@@ -45,7 +45,7 @@ import {passage,awakening,restoreAwakening,memories,sealReady,SNARE} from './ecl
 import {systemRecord,eclipseBonus} from './eclipse/private-system.js';
 import {pauseMenu} from './eclipse/pause-menu.js';
 import {heroAge,heroIcon,ageLabel} from './eclipse/growth.js';
-import {stations as forestStations,available as winterAvailable,restoreWinter,winterGoal,winterNotes,advanceWinter,winterComplete} from './eclipse/winter.js';
+import {stations as forestStations,available as winterAvailable,restoreWinter,winterGoal,winterNotes,winterSupplies,useWinterSupply,advanceWinter,winterComplete} from './eclipse/winter.js';
 import {keepers,nearKeeper,meetKeeper,keeperNotes,guardReady,courier} from './eclipse/keepers.js';
 import {openIntro} from './eclipse/intro.js';
 import {keeperPockets,supperPages,homeHint,postCall,bannerChoices,bannerMemory,cricketCall,cricketGreeting,lastEvening,KUMO_RAIL,followRide,underBridgeCover,chaseMarker,childGoal,homecoming,blanketPace,hunterPace,echoSeconds,CHILD,CHILD_BOUNDS,SCALE as CHILD_SCALE,GAMES as CHILD_GAMES,MARE} from './eclipse/childhood.js';
@@ -1460,7 +1460,7 @@ function greatDown(e) {
   if (P.stats.contract === e.site) { P.stats.contract = null; const pay = CONTRACTS[e.site][2]; give('coin', pay, e.x, e.y - 30); setTimeout(() => banner('CONTRACT FULFILLED', CONTRACTS[e.site][0].toUpperCase(), pay + ' coin paid', 'level', 3000), 3400); if (markOf()?.label?.startsWith('Contract')) setMark(null); }
 }
 function slamFx(x, y, r, col = '#ff3a6a') { shake(0.45); sfx('slam'); buzz(30); rings.push({ x, y, life: 0.5, max: 0.5, r, col }); burst(x, y - 4, '#cdbfae', 16, 80, 0.5, -30); }
-function greatHit(x, y, r, n, fx, fy) { if (Math.hypot(P.x - x, P.y - y) < r + 5 && !P.dead) { hurt(n, fx, fy); return true; } return false; }
+function greatHit(x, y, r, n, fx, fy) { if (Math.hypot(P.x - x, P.y - y) < r + 5 && !P.dead && !warded()) { hurt(n, fx, fy); return true; } return false; }
 function greatAI(e, dt, tgt, td) {
   const K = GREAT[e.kind]; e.kx = e.ky = 0; e.st -= dt;
   if (e.lastHp === undefined) e.lastHp = e.hp;
@@ -1508,9 +1508,15 @@ function greatAI(e, dt, tgt, td) {
   sfx(mv === 'charge' || mv === 'leap' ? 'howl' : 'swing');
 }
 function greatTick(dt) {
-  if (beforeSword()) return; /* the great ones keep their distance until there is a blade to meet them with */
+  // Site monsters are free-roam encounters, like the regular wild spawns.
+  // Discard pending attacks before the first frame back on the story path.
+  if(onForestPath()){
+    if(tells.length)tells.length=0;
+    if(spikes.length)spikes.length=0;
+    return;
+  }
   if (tells.length) { for (const t of tells) t.t += dt; tells = tells.filter(t => t.t < t.max && !t.by.dead && !(t.by.stag > 0)); }
-  if (spikes.length) { for (const s of spikes) { s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt; if (s.life > 0 && Math.hypot(P.x - s.x, P.y - 8 - s.y) < 8 && !P.dead) { hurt(s.dmg, s.x, s.y); s.life = 0; } else if (s.life > 0 && blocked(s.x, s.y + 8, 1)) { burst(s.x, s.y, '#8ff6ff', 6, 50, 0.3); s.life = 0; } } spikes = spikes.filter(s => s.life > 0); }
+  if (spikes.length) { for (const s of spikes) { s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt; if (s.life > 0 && Math.hypot(P.x - s.x, P.y - 8 - s.y) < 8 && !P.dead) { wildHit(s.dmg, s.x, s.y); s.life = 0; } else if (s.life > 0 && blocked(s.x, s.y + 8, 1)) { burst(s.x, s.y, '#8ff6ff', 6, 50, 0.3); s.life = 0; } } spikes = spikes.filter(s => s.life > 0); }
   if ((greatT -= dt) > 0) return; greatT = 1.5;
   const f = P.stats.lostForest; if (!f?.campaign || childActive() || FLOOR !== 1 || !started || G3.indoor) return;
   GREAT_SITES.forEach(([kind, x, y], i) => { const d = Math.hypot(P.x - x * T, P.y - y * T), live = enemies.find(e => e.great && e.site === i && !e.dead);
@@ -2933,7 +2939,7 @@ function winterActions(){
   if(!f?.winter?.active||!inForestChapter()||P.dead||P.car||P.riding||traveling||G3.indoor||P.pk||P.jz>0||run)return [];
   const a=winterGoal(f);
   if(!a||a.cut||dist(P,a)>2.05*T)return [];
-  return (a.choices||[a.verb]).map((k,input)=>({k,sub:a.choices?a.verb+' · '+(f.winter.beat+1)+'/'+a.answer.length:'Winter',winter:true,input}));
+  return (a.choices||[a.verb]).map((k,input)=>({k,sub:a.choices?a.verb+' · '+(f.winter.beat+1)+'/'+a.answer.length:'Winter',winter:true,sequence:!!a.choices,input}));
 }
 function refreshWinter(){
   useMoreT=0;qtCache=forestGoal();qtT=0;renderQuest();save(true);
@@ -6690,7 +6696,12 @@ function updateEnemies(dt) {
     if (e.kind === 'thug') { BRAWL.ai(e, dt); continue; }
     let tgt = P.dead || (protectedPlayer && !e.ramp) ? null : P, td = tgt ? dist(e, P) : 1e9; if (td > 24 && td < 1e9) td *= (1 + fogK() * 0.6) * (P.stance === 'crawl' ? 1.8 : P.stance ? 1.4 : 1); // in fog, or kept low, they notice you later
     for (const b of bots) { const d = dist(e, b); if (d < td - 20 && !warded(b)) { td = d; tgt = b; } }
-    if (GREAT[e.kind]) { greatAI(e, dt, tgt === P ? P : null, tgt === P ? td : 1e9); continue; }
+    if (GREAT[e.kind]) {
+      // A hunt left behind earns no kill, contract or respawn cooldown.
+      if(onForestPath())e.dead=true;
+      else greatAI(e, dt, tgt === P ? P : null, tgt === P ? td : 1e9);
+      continue;
+    }
     if (e.kind === 'slime') {
       if(stepMaw(e,dt,tgt,td,move,rand,sfx)){
         if(tgt===P)(e.ramp?hurt:wildHit)(7,e.x,e.y);
@@ -7722,7 +7733,7 @@ const J_PAGES = {
       const route=FLOOR===1?'<button class="recipeLink" data-story-road>Mark the way back ›</button>':'<p>Return to Floor 1 to pick up the trail.</p>';
       return weatherNote()+'<article class="jnow"><small>Eclipse · '+jesc(ageLabel(f))+' · On hold</small><h3>'+jesc(goal.title)+'</h3>'+
         '<p>Choose Resume story at the return marker'+(place===goal.title?'':' · '+jesc(place))+'.</p>'+route+
-        (hint?'<p class="jq">'+jesc(hint)+'</p>':'')+'</article>'+roadsidePages()+memories(f)+keeperNotes(f);
+        (hint?'<p class="jq">'+jesc(hint)+'</p>':'')+'</article>'+winterSupplies(f)+roadsidePages()+memories(f)+keeperNotes(f);
     }
     const now = storyNow(), done = STORY.filter(q => nq().done[q.id]);
     const lesson=firstTermLesson();
@@ -7732,6 +7743,7 @@ const J_PAGES = {
         ${lesson ? lessonJournal(lesson,g) : on ? `<p class="jq">“${jesc(now.offer)}”</p><p class="jby">— ${g.name}</p><div class="jtask ${ok ? 'ok' : ''}"><i>${ok ? '✓' : '○'}</i><div><b>${ok ? 'Return to ' + g.name : requestHint(now)}</b><div class="jbar"><u style="width:${pct(p, now.n)}"></u></div></div><em>${p}/${now.n}</em></div><button class="jbtn" data-jtrack="${now.id}">${P.stats.trackedQuest === now.id ? '➤ Arrow is following this' : '➤ Follow with the arrow'}</button>`
           : `<p class="jq">The next page is still blank.</p><div class="jtask"><i>○</i><div><b>Speak to ${g.name}${FLOOR === g.f ? ' on this floor' : ' on Floor ' + g.f}</b></div>${meetButton(now.from)}</div>`}</article>`; }
     else h += `<article class="jnow"><small>The Long Dive</small><h3><em>The End</em></h3><p class="jq">${P.stats.ending === 'stay' ? 'You held the door.' : 'You stepped through.'} Every floor is still yours to walk.</p></article>`;
+    if(P.stats.lostForest?.campaign)h+=winterSupplies(P.stats.lostForest);
     if(lesson){
       const score=P.stats.lostForest.score;
       h+='<article class="jentry"><h3>Aetheris · Full scholarship'+(Number.isFinite(score)?' · '+score+'/100':'')+'</h3></article>';
@@ -7871,7 +7883,7 @@ $('#journal').addEventListener('click', e => { const t = e.target;
     if(provision==='tea'||provision==='bread'){
       if(!f.winter?.[provision])return;
       if(P.hp>=P.maxHp){toast('Already at full health.');return;}
-      P.hp=Math.min(P.maxHp,P.hp+(provision==='tea'?25:15));f.winter[provision]--;
+      if(!useWinterSupply(P,provision))return;
       save(true);renderJournal();sfx('ui');return;
     }
     if(!winterAvailable(f))return;
@@ -8030,6 +8042,8 @@ let hudFp = -1, hudSt = -1;
 // The travel instruction stops being useful once the player has arrived.
 // Share the local action with the journal, including after a free-roam return.
 function storyHint(goal){
+  if(goal?.site&&!goal.cut&&P.riding&&dist(P,goal)<=2.05*T)
+    return 'Tap Horse to dismount. '+goal.hint;
   if(!goal?.id)return goal?.hint;
   if(goal.id==='wreck'&&dist(P,goal)<4*T)
     return P.riding?'Stop on the sand and tap Horse to get down. Stay on this bank.':
@@ -8119,6 +8133,7 @@ function renderUsePrompt(){
   // (eating has its own quick slot, so the action button only shows when there is something in reach: an icon, a verb and what it acts on)
   { const a = useAction(); curUse = a; const idle = a.k === 'Eat', L = useLabel(a), key = a.k + '|' + L.join('|'); if (key !== lastUse) { useMoreT=0; const b = $('#bUse'), was = !b.classList.contains('idle'); lastUse = key;
     document.body.classList.toggle('threadWait',a.k==='Look back'&&!!a.forest&&!!P.stats.lostForest?.household?.slack);
+    b.classList.toggle('winterSequence',!!a.sequence);
     b.classList.toggle('storyMemory',!!optionalMemory(a));
     b.classList.toggle('cottageEntry',a.chapterRoom==='keeperHome'&&!!P.stats.lostForest?.seen?.measure);
     b.querySelector('.ci').innerHTML = svgI(L[2]); b.querySelector('.cv b').textContent = L[0]; b.querySelector('.cv small').textContent = L[1]; b.classList.toggle('idle', idle); b.classList.toggle('hot', !idle);
@@ -8279,6 +8294,7 @@ const chapterIcons={
   'Sit down':'seat','Stand straight':'postMark',Measure:'spool',Inside:'door',Winter:'book',Stand:'seat'
 };
 function useLabel(a) {
+  if(a.winter)return [a.k,a.sub,a.sub.startsWith('Ring')?'bell':'hand'];
   if(a.chatWith)return [a.k,a.sub,'talk'];
   if(a.bout)return [a.k,a.sub,'sword'];
   if(a.bank)return [a.k,a.sub,'bag'];
@@ -9911,6 +9927,7 @@ function load() {
     restoreTerm(P.stats);
     // Earlier childhood saves can carry the bridge choice only on the child.
     const forest=P.stats.lostForest, bridge=forest?.child?.said?.firstBridge;
+    if(forest?.campaign)restoreWinter(forest);
     if(forest?.campaign&&forest.edition===1){
       // Older bow-only equipment lists can predate the buried sword.
       // beforeSword still keeps it sheathed until the draw at the banners.
@@ -9924,7 +9941,6 @@ function load() {
     }
     if(forest?.campaign&&!forest.done&&forest.edition===1){
       const m=forest.seen??={};
-      restoreWinter(forest);
       restoreSettlement(forest);
       restoreExam(forest);
       // Those tasks only unlock after the final practice cut.

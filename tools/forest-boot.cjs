@@ -56,13 +56,16 @@ const {webkit,chromium}=require('playwright'),assert=require('node:assert/strict
       }
       requestAnimationFrame(frame);
     },!!(process.env.PROFILE_ATLASES||process.env.ATLAS_FALLBACK));
-    // Optional failure injection. The first visit rejects the shader
+    // Optional failure injection. The first visit throws during the shader
     // warmup and the reload simulates a driver that never signals ready.
     let attempts=0;
     if(process.env.SHADER_FALLBACK)await page.route('**/js/r3d/world3d.js',async route=>{
       const response=await route.fetch(),source=await response.text();
-      const mock=attempts++?'new Promise(()=>{})':'Promise.reject(new Error("warmup unavailable"))';
-      const body=source.replace('R.compileAsync(view,camera,scene)',mock);
+      const mock=attempts++?'false':'(()=>{throw new Error("warmup unavailable")})()';
+      // A material disposed between compile and poll has no current program.
+      // Put it first so the test also verifies the next material gets checked.
+      const body=source.replace('R.compile(view,camera,scene)','new Set([{},...R.compile(view,camera,scene)])')
+        .replace('program.isReady()','(window.checkedLiveShader=true,'+mock+')');
       assert.notEqual(body,source,'Missing shader warmup test hook');
       await route.fulfill({response,body});
     });
@@ -83,6 +86,7 @@ const {webkit,chromium}=require('playwright'),assert=require('node:assert/strict
         assert.equal(report.atlases.length,3);
         if(process.env.ATLAS_FALLBACK)assert.ok(report.atlases.every(a=>a.kind==='HTMLImageElement'));
       }
+      if(process.env.SHADER_FALLBACK)assert.ok(await page.evaluate(()=>window.checkedLiveShader));
       if(fresh)home=report.origin;
       assert.deepEqual(report.home,home);
       assert.equal(report.line,fresh?0:1);

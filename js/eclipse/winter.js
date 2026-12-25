@@ -68,10 +68,21 @@ const quests=[
 ];
 export const winterComplete=f=>f?.winter?.index>=quests.length;
 export const available=f=>f?.campaign && !f.done && !f.away && f.age===12 && f.step===5 && f.line==null && f.cuts>=3;
-// Repair only the cursor. Never replay a reward or infer a player's choices.
+function restoreWinterSupplies(w){
+  // Consumables can outlive the quest. A missing count never implies a refill.
+  if(w&&typeof w==='object'){
+    for(const key of ['tea','bread']){
+      if(!(key in w))continue;
+      const count=Number(w[key]);
+      w[key]=Number.isInteger(count)?Math.max(0,Math.min(count,2)):0;
+    }
+  }
+}
 export function restoreWinter(f){
-  if(f.step!==5||f.age!==12)return;
   const w=f.winter;
+  restoreWinterSupplies(w);
+  // Repair only the cursor. Never replay a reward or infer a player’s choices.
+  if(f.done||f.edition!==1||f.step!==5||f.age!==12)return;
   const packing=f.packing||f.dialogueStop==='winterChoice';
   if(packing){
     if(f.dawn)(f.seen??={}).railHome??=true;
@@ -91,7 +102,7 @@ export function restoreWinter(f){
 }
 function winterHint(a,w){
   if(!a.answer||!w.beat)return a.hint;
-  return a.hint+' Next: '+a.choices[a.answer[w.beat]]+' ('+(w.beat+1)+'/'+a.answer.length+').';
+  return 'Next: '+a.choices[a.answer[w.beat]]+' ('+(w.beat+1)+'/'+a.answer.length+'). '+a.hint;
 }
 export function winterGoal(f){
   const w=f?.winter;
@@ -101,16 +112,32 @@ export function winterGoal(f){
   const [x,y]=sites[a.site];
   return {...a,hint:winterHint(a,w),x:x*16,y:y*16,title:q[0]+' · '+(w.step+1)+'/'+q[2].length};
 }
+const button=(k,label)=>'<button class="jbtn" data-winter="'+k+'">'+label+'</button>';
+const supplies={tea:['Drink fever tea',25],bread:['Eat a honey roll',15]};
+export function useWinterSupply(player,key){
+  const w=player.stats.lostForest?.winter;
+  if(!w||!Object.hasOwn(supplies,key)||!(w[key]>0)||player.dead)return false;
+  if(player.hp>=player.maxHp)return false;
+  player.hp=Math.min(player.maxHp,player.hp+supplies[key][1]);
+  w[key]--;
+  return true;
+}
+// Show only the carried items on a detour or after leaving the forest.
+// Starting or resuming an errand still requires the actual winter chapter.
+export function winterSupplies(f){
+  const w=f?.winter;
+  if(!w)return '';
+  const items=Object.entries(supplies).map(([key,[label,hp]])=>
+    w[key]>0?button(key,label+' · +'+hp+' HP ('+Number(w[key])+')'):'').join('');
+  return items?'<article class="jentry winterSupplies"><h3>Winter provisions</h3>'+items+'</article>':'';
+}
 export function winterNotes(f){
-  const w=f.winter||{index:0}, q=quests[w.index];
-  if(!available(f)&&!w.index)return '';
-  const button=(k,label)=>'<button class="jbtn" data-winter="'+k+'">'+label+'</button>';
+  const w=f.winter||{index:0}, q=quests[w.index],food=winterSupplies(f);
+  if(!available(f)&&!w.index)return food;
   const entries=quests.slice(0,w.index).reverse().map(([name,,,result])=>'<h3>✓ '+name+'</h3><p>'+result+'</p>').join('');
-  return '<article class="jentry"><h3>First winter · '+w.index+' / '+quests.length+'</h3>'+
+  return food+'<article class="jentry"><h3>First winter · '+w.index+' / '+quests.length+'</h3>'+
     (w.index===8&&!w.gift&&available(f)?'<p>There’s a covered basket at the wayside lamp. Unwrap it before you finish The black edge.</p>':'')+
     (w.gift?'<p>'+(w.gift==='share'?'You left a roll under the cloth for the next traveller.':'You packed both rolls for the road.')+'</p>':'')+
-    (w.bread?button('bread','Eat a honey roll · +15 HP ('+w.bread+')'):'')+
-    (w.tea?button('tea','Drink fever tea · +25 HP ('+w.tea+')'):'')+
     (available(f)&&q?'<h3>'+q[0]+'</h3><p>'+q[1]+'</p>'+(q[2][w.step]?'<p>'+winterHint(q[2][w.step],w)+'</p>':'')+button('toggle',w.active?'Pause this task':w.step||w.beat?'Resume this task':'Begin this task')+
     (f.dawn?'<p>Pause anytime. Pack at the cottage after bringing Kasumi home. Leaving ends unfinished errands.</p>':
     '<p>Pause anytime. Rest at the cottage to leave childhood and end unfinished tasks.</p>'):'')+entries+'</article>';

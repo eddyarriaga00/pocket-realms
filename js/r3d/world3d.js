@@ -4566,7 +4566,7 @@ export async function createR3D(G) {
     try{ R.setRenderTarget(post&&post.on?post.main:null); R.compile(warmView,camera,scene); }catch(e){ warmQ.length=0; warmScanAt=1e18; }
     for(const o of hid)o.visible=false; R.setRenderTarget(prevT); warmView.children=[]; }
   function warmOpening(subject=scene){
-    if(!R.compileAsync){preparedForest=true;return}
+    if(!R.compile||!R.properties?.get){preparedForest=true;return}
     const previous=R.getRenderTarget();
     try{
       scene.updateMatrixWorld();
@@ -4582,14 +4582,29 @@ export async function createR3D(G) {
         view.children.push(o);
       });
       R.setRenderTarget(post?.on?post.main:null);
-      const ready=R.compileAsync(view,camera,scene);
+      // Three's compileAsync polls disposed materials even after a timeout.
+      // Keep the same parallel linking, but own the lifetime of the poll.
+      const pending=R.compile(view,camera,scene);
+      const until=performance.now()+950;
       compiling=true;
-      // Never depend on a driver completing the optional warmup. Return
-      // to the ordinary render path on timeout, failure or context loss.
-      const timer=setTimeout(skip,950);
-      function resume(){clearTimeout(timer);compiling=false}
-      function skip(){preparedForest=true;resume()}
-      ready.then(resume,skip);
+      function poll(){
+        try{
+          if(performance.now()>=until||R.getContext().isContextLost())preparedForest=true;
+          else{
+            for(const material of pending){
+              // A streamed mesh may have left the scene between polls.
+              const program=R.properties.get(material).currentProgram;
+              if(!program||program.isReady())pending.delete(material);
+            }
+            if(pending.size){setTimeout(poll,10);return}
+          }
+        }catch(error){
+          preparedForest=true;
+          console.warn('Opening shader check unavailable',error);
+        }
+        compiling=false;
+      }
+      setTimeout(poll,10);
     }catch(error){
       compiling=false;preparedForest=true;
       console.warn('Opening shader warmup unavailable',error);

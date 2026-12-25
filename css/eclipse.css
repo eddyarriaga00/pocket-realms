@@ -1623,3 +1623,15 @@ main.previewSystem{
     & #bMed {--x:52px}
   }
 }
+
+/* A bell or still has three simultaneous choices. On short screens the
+   second alternate used to sit outside the scrollable touch area. */
+@media (pointer:coarse) and (max-height:620px) {
+  body.r3d.forestPath:not(.driving,.gullRock) #btns:not(.notchChoice):has(#bUse.winterSequence) #useMore.on {
+    flex-direction:row;gap:5px;max-height:none;overflow:visible;
+    & button {height:44px;min-width:66px;padding:0 6px;display:grid;grid-template-columns:1fr;text-align:center}
+    & i {display:none}
+    & :is(b,small) {grid-column:1}
+  }
+}
+#journal .winterSupplies .jbtn{display:block;width:100%;min-height:44px;margin-top:6px}
