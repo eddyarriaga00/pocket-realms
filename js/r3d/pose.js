@@ -1,3 +1,4 @@
+import {forms} from '../eclipse/boxing.js';
 // Hands that hold what they carry. Finger curls, a two-bone arm solver and
 // the sword combo built on them. Everything here runs after the mixer, on
 // top of whichever clip is playing, and aims in the actor's own frame.
@@ -44,7 +45,9 @@ function swingTo(bone,head,from,to,w){
   _b.copy(to).sub(head).normalize();
   _q.setFromUnitVectors(_a,_b);
   bone.getWorldQuaternion(_w).premultiply(_q);
-  bone.parent.getWorldQuaternion(_r).invert().multiply(_w);
+  // Age-specific limb scales introduce shear into the world matrices.
+  // Return to a unit rotation before interpolating back into local space.
+  bone.parent.getWorldQuaternion(_r).invert().multiply(_w).normalize();
   if(w>=1)bone.quaternion.copy(_r);else bone.quaternion.slerp(_r,w);
   bone.updateWorldMatrix(false,false);
 }
@@ -286,43 +289,44 @@ export function dashPose(ch,w){
     reach(ch,side,_pw,w,_ew);
   }
 }
-// The second and third blows of a fist combo: a straight left, then a
-// right thrown from the hip with the whole chest behind it.
+// Keep the off hand up. Travel from guard through load and contact and
+// retract along a tighter line so hooks don't unwind through the target.
 export function hookPose(ch,dt){
-  const B=ch.bones,side=ch.hookSide||'L',out=side==='L'?1:-1,heavy=side==='R';
-  ch.hookT-=dt;
-  const u=1-Math.max(0,ch.hookT)/ch.hookD;
-  const env=ease(Math.max(0,Math.min(1,u/.12,(1-u)/.3)));
-  // Load the rear shoulder before the cross. Retract into guard after contact.
-  const load=heavy?.19:.105;
-  const s=u<load?0:u<.4?ease((u-load)/(.4-load)):1-ease(Math.min(1,(u-.4)/.53));
-  const coil=Math.sin(Math.PI*Math.min(1,u/load));
-  const turn=-out*((heavy?.75:.5)*s-(.16+.17*coil)*(1-s));
-  for(const n of ['DEF-spine001','DEF-spine002','DEF-spine003']){
-    const b=B[n];
-    if(b)b.quaternion.multiply(_q.setFromAxisAngle(Y,turn*env/3)).multiply(_q.setFromAxisAngle(X,.12*s*env/3));
+  const move=forms[ch.hookForm];
+  if(!move)return;
+  const [hand,dur,hit,lx,ly,lz,x,y,z,twist,dip,weave,flare]=move;
+  ch.hookT=Math.max(0,ch.hookT-dt);
+  const t=1-ch.hookT/dur,prep=hit*.42;
+  const load=t<prep?ease(t/prep):t<hit?1-ease((t-prep)/(hit-prep)):0;
+  const push=t<prep?0:t<hit?1-load:1-ease((t-hit)/(1-hit));
+  const env=ease(Math.min(1,t/.11,(1-t)/.26));
+  const side=hand==='L'?1:-1,B=ch.bones;
+  const turn=side*(.19*load-twist*push)*env;
+  const lean=dip*(load+(ch.hookForm==='rise'?-.24:1)*push)*env;
+  const roll=weave*side*(load+.6*push)*env;
+  for(const name of spine){
+    const q=B[name]?.quaternion;
+    if(q)q.multiply(_q.setFromAxisAngle(Y,turn/3)).multiply(_q.setFromAxisAngle(X,lean/3)).multiply(_q.setFromAxisAngle(Z,roll/3));
   }
-  const head=B['DEF-head'];
-  if(head)head.quaternion.multiply(_q.setFromAxisAngle(Y,-turn*env*.6));
-  ch.root.updateWorldMatrix(true,false);
+  B['DEF-head']?.quaternion.multiply(_q.setFromAxisAngle(Y,-turn*.65)).multiply(_q.setFromAxisAngle(X,-lean*.52));
   ch.root.getWorldQuaternion(_root);
-  B['DEF-spine001']?.updateWorldMatrix(true,true);
-  const up=B['DEF-upper_arm'+side],fo=B['DEF-forearm'+side],ha=B['DEF-hand'+side];
-  if(!up||!fo||!ha)return;
-  _s.setFromMatrixPosition(up.matrixWorld);_e.setFromMatrixPosition(fo.matrixWorld);_h.setFromMatrixPosition(ha.matrixWorld);
-  const arm=_s.distanceTo(_e)+_e.distanceTo(_h);
-  _a.set(out*(.16+.08*coil),heavy?-.5:-.3,(heavy?.12:.3)-.16*coil);
-  _b.set(-out*.24,heavy?.14:.06,.95);
-  if(ch.hookForm==='rise'){
-    _a.set(-.21,-.76,.17);
-    _b.set(.08,.34,.76);
-  }else if(ch.hookForm==='body'){
-    _b.set(-.23,-.38,.79);
+  for(const s of hands){
+    const up=B['DEF-upper_arm'+s],fo=B['DEF-forearm'+s],ha=B['DEF-hand'+s];
+    if(!up||!fo||!ha)continue;
+    ha.updateWorldMatrix(true,false);
+    _s.setFromMatrixPosition(up.matrixWorld);_e.setFromMatrixPosition(fo.matrixWorld);_h.setFromMatrixPosition(ha.matrixWorld);
+    const length=_s.distanceTo(_e)+_e.distanceTo(_h),sign=s==='L'?1:-1;
+    _pw.set(-sign*.12,.08,s==='L'?.46:.34);
+    if(s===hand){
+      _pw.multiplyScalar(1-load-push).addScaledVector(_a.set(lx,ly,lz),load).addScaledVector(_b.set(x,y,z),push);
+      if(flare>.5&&t<hit)_pw.x+=sign*.19*4*load*push;
+    }
+    _pw.multiplyScalar(length).applyQuaternion(_root).add(_s);
+    _ew.set(sign*(s===hand?flare:.32),-.86+(s===hand?flare*.68*push:0),-.23).applyQuaternion(_root);
+    reach(ch,s,_pw,env,_ew);
   }
-  _pw.lerpVectors(_a,_b,s).multiplyScalar(arm).applyQuaternion(_root).add(_s);
-  _ew.set(out*.7,-.6,-.3).applyQuaternion(_root);
-  reach(ch,side,_pw,env,_ew);
 }
+const hands=['L','R'],spine=['DEF-spine001','DEF-spine002','DEF-spine003'];
 // A long gun's fore-end, for the off hand.
 export function support(ch,point,w){
   ch.root.getWorldQuaternion(_root);

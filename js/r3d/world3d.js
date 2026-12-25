@@ -3637,6 +3637,7 @@ export async function createR3D(G) {
     const me = person(P, pl, heroX+Math.sin(helm)*seat, heroY+Math.cos(helm)*seat, Mo&&mu<.95?rideYaw-Math.PI/2*Math.min(1,Math.max(0,(.92-mu)/.24)):vault?Math.PI:G.started ? (touch?Math.atan2(touch.pose.x-P.x/TS,touch.pose.z-P.y/TS):facing && !P.car ? Math.atan2(facing.x - F.x, facing.y - F.y) : rideBoard ? Math.PI + .72 - rideBoard.head + (rideBoard.trick && rideBoard.trick.k === 'spin' ? rideBoard.trick.u * Math.PI * 3 : 0) : Math.PI / 2 - P.angle) : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, {
       look:frameChild?.jar?.t>=0?(frameChild.jar.t>2.7&&frameChild.jar.t<(frameChild.jar.dur||9)-.5&&api._jar?heroLook.set(P.x/TS+(api._jar.position.x-P.x/TS)*5,api._jar.position.y+.05,P.y/TS+(api._jar.position.z-P.y/TS)*5):null):facing&&!P.car&&!G.cine?heroLook.set(facing.x/TS,gy(facing.x,facing.y)+1.5*PS,facing.y/TS):!P.car&&!P.moving&&!G.cine&&!G.cut?passerby(F.x/TS,F.y/TS):null,
       aerial:P.dead?null:over12>.12?'climb':Mo&&mu>.14&&mu<=.72?'mount':(P.riding&&mu>.72)||(P.pk&&P.pk.mode==='fly'&&!P.pk.heli&&!P.pk.plane)?'ride':P.pk?.rock&&P.pk.top?null:P.pk?({glide:'hang',zip:'hang',plunge:'dive',climb:'climb'})[P.pk.mode]||null:null,
+      stance:wep==='fist'&&!busy&&!P.stance&&!P.dashT&&(G.roadRing?.joined&&!G.roadRing.done||G.fieldGuard)?'guard':null,
       weapon:stow?'fist':wep,weaponStep:atBell?0:opening?.step,
       listening:listening||!!speaker, skating:rideBoard, rainshade:equipped.umbrella, dash:P.dashT>0&&!P.car&&!P.riding&&!rideBoard, grip:!!(P.car&&(P.car.bike||P.car.cart||P.car.boat&&!P.car.skiff)), seated:cartOn||!!P.sit,
       chore:touch?{work:'petReach',beat:2.4-touch.response}:G.birchSignal?{work:'birchPull',beat:G.birchSignal.t}:frameChild?.asElias&&!frameChild.noBaby?{work:'cradle',beat:t,rock:frameChild.rock}:frameChild?.jar?{work:'jar',beat:t,wave:frameChild.waveHome>1.8}:firstToll?tollPose:practice?{work:'pullLine',beat:practice.pullAt==null?-1:practice.time-practice.pullAt}:carryPeel?{work:'carryPeel',beat:t}:null,
@@ -3839,9 +3840,9 @@ export async function createR3D(G) {
       const tip=barEnd.copy(grip).addScaledVector(cast,.62).add(barPole.set(0,.62+lift*2,0));
       (tackle??=makeTackle(scene)).draw(tip.x,tip.y,tip.z,f.x/TS,WL+.075,f.y/TS,f,grip);
     } else tackle?.hide();
-    if (!busy && P.atkT > me.atk + 0.05) { if (wep === 'fist') punch(me.ch, P.combo | 0,G.fieldForm);
+    if (!busy && (P.atkT > me.atk + 0.05 || wep==='fist'&&P.atkT>0&&me.handBeat!==G.handBeat)) { if (wep === 'fist') punch(me.ch, P.combo | 0,G.fieldForm);
       else if(G.fieldForm==='riposte')swing(me.ch,.25,1,3);
-      else swing(me.ch, wep === 'bat' ? 0.36 : 0.3, P.combo % 2 ? 1 : -1, P.combo | 0); } me.atk = P.atkT;
+      else swing(me.ch, wep === 'bat' ? 0.36 : 0.3, P.combo % 2 ? 1 : -1, P.combo | 0); } me.atk = P.atkT;me.handBeat=G.handBeat;
     if (P.hurtFlash > (me.hurt || 0) + 0.05 && !P.dead) flinch(me.ch); me.hurt = P.hurtFlash;
     { const wk = P.workout; if (wk && wk.k === 'bag' && wk.hit !== me.bagHit) { me.bagHit = wk.hit; punch(me.ch, wk.hit | 0); } else if (!wk) me.bagHit = 0; } // the heavy bag: a jab on every hit
     me.ch.aimNow = gun && P.aimT > 0 && !P.car ? gun : 0; me.ch.recoil = P.shotT > 0;
@@ -3878,6 +3879,16 @@ export async function createR3D(G) {
         horseGrade(mount,hx,hz,rideYaw,dt);
       } else mount.tick(P, dt, t, mount.v); } else if (mount) { mount.root.visible=false; mount.lx=null; mount.v=0; }
     const ring=G.roadRing;
+    if(ring?.joined&&me){
+      if(ring.deflect!==ring.shownDeflect){
+        ring.shownDeflect=ring.deflect;
+        if(ring.deflect)punch(me.ch,0,'parry');
+      }
+      if(ring.recoil!==ring.shownRecoil){
+        ring.shownRecoil=ring.recoil;
+        if(ring.recoil){if(wep==='fist')punch(me.ch,0,'cover');flinch(me.ch)}
+      }
+    }
     if(ring)for(const a of ring.pair){
       const other=ring.joined?ring.foe===a?P:ring.foe:a===ring.pair[0]?ring.pair[1]:ring.pair[0];
       a.look??=look3({avatar:a.avatar},{age:18,relation:a.name,sword:a.weapon==='blade'});

@@ -8,6 +8,14 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
   p.on('console',m=>{if(/frame failed|shader error/i.test(m.text()))errors.push(m.text())});
   await p.route('https://**',r=>r.abort());
   p.setDefaultTimeout(35000);
+  // Probe the live skeleton. No hooks are included in the shipped build.
+  await p.route('**/js/r3d/pose.js*',async route=>{
+    const res=await route.fetch();
+    await route.fulfill({response:res,body:(await res.text()).replace(
+      'reach(ch,s,_pw,env,_ew);',
+      'reach(ch,s,_pw,env,_ew);if(env>.5&&s===hand){if(!ha.matrixWorld.elements.every(Number.isFinite))throw Error("Invalid wrist");window.testRig=ch;(window.handForms??=new Set()).add(ch.hookForm)}'
+    )});
+  });
   await p.route('**/js/game.js*',async route=>{
     const res=await route.fetch();
     await route.fulfill({response:res,body:(await res.text()).replace('window.__game = {','window.rivalTest={rivals,trainSpeed,equip};window.__game = {')});
@@ -43,6 +51,12 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
   for(let i=0;i<3;i++){
     if(i===1)await p.setViewportSize({width:640,height:435});
     await p.waitForFunction(()=>rivalTest.rivals.label().includes('Now!'));
+    if(i===1){
+      assert.equal(await p.innerText('#bCrouch small').then(t=>t.toLowerCase()),'parry');
+      await p.tap('#bCrouch');
+      await p.waitForFunction(()=>rivalTest.rivals.ring?.counter);
+      await p.screenshot({path:'/tmp/counterwide.png'});
+    }
     await p.tap('#bAtk');
     await p.waitForTimeout(560);
     assert.equal(await p.evaluate(()=>rivalTest.rivals.ring?.score),i+1);
@@ -70,6 +84,28 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     const stats=JSON.parse(localStorage.getItem('pocketrealms.save.v2')).stats;
     return [stats.rivals[0].won,stats.footwork.school,stats.footwork.xp];
   }),[1,'bolt',18]);
+  const poses=await p.evaluate(()=>Array.from(window.handForms||[]));
+  console.log(poses);
+  for(const form of ['parry','return','rise'])assert.ok(poses.includes(form),form);
+  const samples=await p.evaluate(async()=>{
+    const {forms}=await import('/js/eclipse/boxing.js'),{hookPose}=await import('/js/r3d/pose.js');
+    const ch=window.testRig,bones=Object.values(ch.bones);
+    const rest=bones.map(b=>b.quaternion.clone());
+    const reset=()=>bones.forEach((b,i)=>b.quaternion.copy(rest[i]));
+    const signatures=[];
+    try{
+      for(const [name,[side,duration,hit]] of Object.entries(forms)){
+        for(const phase of [.12,hit,.7,1]){
+          reset();
+          hookPose({bones:ch.bones,root:ch.root,hookForm:name,hookT:duration},phase*duration);
+          if(!bones.every(b=>Number.isFinite(b.quaternion.length())&&Math.abs(b.quaternion.length()-1)<.001))throw Error(name+' invalid rotation '+bones.map((b,i)=>[b.name,b.quaternion.length(),rest[i].length()]).filter(a=>!(Math.abs(a[1]-1)<.001)).slice(0,6).join(' '));
+          if(phase===hit)signatures.push(side+ch.bones['DEF-hand'+side].matrixWorld.elements.slice(12,15).map(n=>n.toFixed(4)).join());
+        }
+      }
+    }finally{reset();ch.root.updateWorldMatrix(true,true)}
+    return new Set(signatures).size;
+  });
+  assert.equal(samples,10);
   assert.deepEqual(errors,[]);
   console.log('Autonomous pair, join, three touches, XP and discipline passed');
  }finally{await b.close()}

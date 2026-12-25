@@ -101,13 +101,13 @@ export function circuit({tile,blocked,say,signal,sound,save,reward,random=Math.r
     attacker.dash=quick&&t>1&&t<1.19;
     attacker.stance=t<1?'wind':t>2?'guard':null;
     if(prev<1.18&&t>=1.18){
-      attacker.attack++;attacker.cut=b.round%3;sound(a.weapon==='blade'?'swing':'punch');
+      attacker.form=quick?'slip':b.round%3===1?'body':'hook';attacker.attack++;attacker.cut=b.round%3;sound(a.weapon==='blade'?'swing':'punch');
     }
     if(prev<1.51&&t>=1.51){
       // The previous loser learns to answer an opening on the next visit.
       const reversal=b.round>0&&random()<(p.stats.rivals?.[b.index]?.last===b.round%2 ? .45 : .22);
       const scorer=reversal?other:attacker;
-      if(reversal){other.attack++;other.cut=3}
+      if(reversal){other.form='return';other.attack++;other.cut=3}
       (reversal?attacker:other).hit++;
       scorer.points++;signal(scorer,scorer.name+' · '+scorer.points);sound('hit');
       if(scorer.points===3){finish(p,day,scorer===a?0:1);return}
@@ -118,19 +118,23 @@ export function circuit({tile,blocked,say,signal,sound,save,reward,random=Math.r
     const b=ring,a=b.foe;
     if(player){a.hit++;b.score++}else a.points++;
     sound('hit');signal(a,player?'Touch!':'Tagged');
-    b.wind=0;b.rest=1.05;b.open=0;a.stance=player?'stag':'guard';a.dash=false;
+    if(!player)b.recoil++;
+    b.counter=false;b.wind=0;b.rest=1.05;b.open=0;a.stance=player?'stag':'guard';a.dash=false;
     if(b.score===3||a.points===3)finish(p,day,player?-1:b.pair.indexOf(a));
   }
   function spar(p,dt,day){
     const b=ring,a=b.foe,d=distance(a,p);
+    b.guardCd=Math.max(0,b.guardCd-dt);
     if(b.rest>0){b.rest-=dt;return}
-    if(b.open>0){b.open-=dt;a.stance='stag';return}
+    if(b.open>0){b.open-=dt;if(b.open<=0)b.counter=false;a.stance='stag';return}
     if(b.wind>0){
       b.wind-=dt;
       if(b.wind<=0){
-        b.wind=0;a.attack++;a.cut=a.attack%3;a.stance=null;
+        b.wind=0;a.form=a.attack%3===0?'jab':a.attack%3===1?'cross':'rise';a.attack++;a.cut=a.attack%3;a.stance=null;
         sound(a.weapon==='blade'?'swing':'punch');
-        if(d<(a.weapon==='blade'?25:19)&&!(p.dashT>0))point(p,day,false);
+        if(b.parried){
+          b.parried=false;b.counter=true;b.open=.94;signal(a,'Counter!');sound('punch');
+        }else if(d<(a.weapon==='blade'?25:19)&&!(p.dashT>0))point(p,day,false);
         else {b.open=1.05;signal(a,'Open!')}
       }
       return;
@@ -175,12 +179,19 @@ export function circuit({tile,blocked,say,signal,sound,save,reward,random=Math.r
       if(b.joined){say('You step out of the ring.');clear(18);return}
       const r=p.stats.rivals?.[b.index];
       b.foe=b.pair[r?.last??(b.pair[1].points>b.pair[0].points?1:0)];
-      b.joined=true;b.feint=!!r?.playerWon;b.age=0;b.rest=1;b.open=0;b.stuck=0;
+      b.joined=true;b.feint=!!r?.playerWon;b.age=0;b.rest=1;b.open=0;b.stuck=0;b.guardCd=0;b.recoil=0;b.deflect=0;
       const second=b.pair.find(a=>a!==b.foe);
       second.x=b.site.x+(second===b.pair[0]?-1.9:1.9)*tile;
       second.stance='guard';second.dash=false;
       b.foe.points=0;b.foe.stance='guard';b.foe.dash=false;
       say((r?.playerWon?'“I remember that last hit.” ':'')+'Strike on “Now” or dodge and hit back. First to 3.');
+    },
+    parry(p){
+      const b=ring;
+      if(!this.fighting||b.foe.weapon!=='fist'||b.guardCd>0||b.rest>0||b.open>0||p.atkCd>0||p.dashT>0)return;
+      b.guardCd=.72;b.deflect++;
+      b.parried=b.wind>0&&b.wind<=.42&&distance(p,b.foe)<=20;
+      if(!b.parried)signal(p,'Too early');
     },
     strike(p,day,id){
       const b=ring;
@@ -191,12 +202,12 @@ export function circuit({tile,blocked,say,signal,sound,save,reward,random=Math.r
     },
     get ready(){
       const b=ring;
-      return !!(b?.joined&&!b.done&&b.rest<=0&&(b.open>0||b.wind>0&&b.wind<=.42));
+      return !!(b?.joined&&!b.done&&b.rest<=0&&(b.open>0||!b.parried&&b.wind>0&&b.wind<=.42));
     },
     label(){
       if(!this.fighting)return '';
       const b=ring;
-      return 'You '+b.score+' · '+b.foe.name+' '+b.foe.points+' · '+(b.rest>0?'Reset':b.open>0?'Strike':b.wind>0&&b.wind<=.42?'Now!':b.wind>0?'Wait':'Guard');
+      return 'You '+b.score+' · '+b.foe.name+' '+b.foe.points+' · '+(b.rest>0?'Reset':b.counter?'Counter':b.open>0?'Strike':b.parried?'Parry':b.wind>0&&b.wind<=.42?'Now!':b.wind>0?'Wait':'Guard');
     }
   };
 }

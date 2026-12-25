@@ -7,11 +7,12 @@ const breaker = {
   reach: 3,
   color: '#ffdda5',
 };
-const slip = {name:'Slip Cross',dashStrike:true,power:1.65,reach:3,color:'#bfe5ef',stagger:.45};
+const slip = {name:'Slip Cross',form:'slip',dashStrike:true,power:1.65,reach:3,color:'#bfe5ef',stagger:.45};
+const reply = {name:'Rolling Counter',form:'return',power:1.15,reach:2,color:'#ffdda5',stagger:.48};
 const hook = {name:'Liver Hook',form:'body',power:1.35,reach:1,color:'#f3d2aa',stagger:.38};
 const upper = {name:'Rising Fist',form:'rise',power:2.1,reach:2,color:'#ffdda5',stagger:.8};
 const riposte = {name:'Turn the Edge',form:'riposte',power:1.75,reach:0,color:'#dceafa'};
-const check = {name:'Shoulder Check',power:1.4,reach:0,color:'#f0bfaa'};
+const check = {name:'Shoulder Check',form:'check',power:1.4,reach:0,color:'#f0bfaa'};
 
 // Only intercept an incoming rush in front, never a retreat or a scripted attack.
 export function intercept(e,p,id) {
@@ -43,10 +44,10 @@ export function fieldChain() {
       quickStep=true;
       return true;
     },
-    start(now, id) {
+    start(now, id, dodge=false) {
       if (weapon !== id || now >= Math.max(until, dashUntil)) reset();
       weapon = id;
-      if(id==='fist')return now<dashUntil?slip:hits===3?hook:hits===4?upper:null;
+      if(id==='fist')return now<dashUntil?slip:hits===3?hook:hits===4?upper:dodge?reply:null;
       return now < dashUntil
         ? cross
         : hits === 3

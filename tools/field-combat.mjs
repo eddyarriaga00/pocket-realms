@@ -91,3 +91,7 @@ assert.equal(gloves.dash(4.4,'blade'),false);
 assert.equal(gloves.dash(4.4,'fist'),true);
 assert.equal(gloves.dash(4.65,'fist'),false);
 assert.equal(gloves.dash(6,'fist'),false);
+gloves.reset();
+assert.equal(gloves.start(7,'fist',true).name,'Rolling Counter');
+assert.equal(gloves.start(8,'blade',true),null);
+assert.equal(gloves.start(9,'fist'),null);
