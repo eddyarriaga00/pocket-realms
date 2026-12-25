@@ -62,6 +62,17 @@ const walk=stop('walk',416.6,199.7,'Pack','Half a desk',
     ['boots','Amelia','“I’ll walk with you. When we get to the post, keep going straight. If you turn for home, I will too.”']
   ],null,'Walk to the gate');
 
+// Dialogue and the outdoor cast must resolve the same checkpoint. A letter
+// already in the player's hands is stronger evidence than missing older flags.
+export function resultsStage(f){
+  const m=f.seen;
+  if(m.walk)return 'gate';
+  if(m.lastMeal)return 'walk';
+  if(m.award)return 'lastMeal';
+  if(m.review)return 'award';
+  if(!m.promiseHome)return m.debate?'promiseHome':'debate';
+  return needsReview(f)?'review':'award';
+}
 export function examStop(f){
   if(!f.publicExam)return;
   const m=f.seen;
@@ -91,21 +102,22 @@ export function examStop(f){
       m.watch==='lamp'?'“Here, let me.” He reaches for the lamp. The child shakes their head and holds it high until the last cart wheel clears the line.':'He hauls in the rope. The missing lamp swings from the knot at its end. “There it is.” You count everyone through.']]};
   }
   if(f.step===20){
-    if(!m.debate){
+    const stage=resultsStage(f);
+    if(stage==='debate'){
       const stop=debate(m.watch);
       if(advice(f,'Elena')?.choice===0)stop.lines[1]=['table','Elena','“I gave the child the key with the blue scrap. No questions. You taught me that. Now let’s find someone who can teach you to use that blade safely.”'];
       if(advice(f,'Daniel')?.choice===1)stop.lines[2]=['table','Daniel','“I was waiting for your step on the landing. All I heard was that bench splitting. Who’ll hear you coming in at Aetheris?”'];
       return stop;
     }
-    if(!m.promiseHome)return {...answer,lines:[['river','Daniel',{
+    if(stage==='promiseHome')return {...answer,lines:[['river','Daniel',{
       limits:'“A spotter saved my hand once. Make them stand close enough to stop you.”',
       stay:'“You could stay. We’d find you work. But I want you to see that library before you decide.”',
       fear:'“I thought you’d stopped being scared.” He sits on the rim. “That frightened me most.”'
     }[m.debate]||'“It’s a long road to the college. Walk with me a little way.”'],answer.lines[1]]};
-    if(needsReview(f)&&!m.review)return review;
-    if(!m.award)return {...result,lines:[['letter','Examiner Sen',
+    if(stage==='review')return review;
+    if(stage==='award')return {...result,lines:[['letter','Examiner Sen',
       'School '+schoolGrade(f)+'/100. '+examResult(f)+(m.review==='pairs'?'“One to help. One to call back. We’ll use your proposal.”':m.review==='names'?'“Your roll call would have caught the missing name. Well defended.”':m.revise?'“You corrected your count in front of everyone. That matters.”':'“Two on the wall. Three on the road. Everyone accounted for.”')],result.lines[1]]};
-    if(!m.lastMeal){
+    if(stage==='lastMeal'){
       const visits=f.dawn?.visits||{};
       const lines=meal.lines.slice();
       lines.splice(2,0,
@@ -115,10 +127,10 @@ export function examStop(f){
       if(visits.boots)lines.splice(-1,0,['boots','Lily','She shakes out both your boots. A copper falls out. “You can have that one.”']);
       return {...meal,lines};
     }
-    if(!m.walk){
+    if(stage==='walk'){
       const lines=walk.lines.slice();
       if(f.dawn?.visits?.class)lines[0]=['desk','Amelia','The next morning Amelia slips her ruler into your bag. “For the rematch. You still owe me a question.”'];
-      lines.splice(1,0,['letter','A note from Sen',needsReview(f)?
+      lines.splice(1,0,['letter','A note from Sen',m.review?
         'Inside your field book Sen has marked a page for corrections. “Keep the first answer too. I want my students to see how you found the mistake.”':
         'Sen has tucked a blank lesson sheet inside the cover. “Would you show next year’s candidates how you made your count?”']);
       if(f.dawn?.visits?.stair)lines.unshift(['stairs','Daniel','You make it down all six steps in silence. “I’d rather you woke me,” he says from the kitchen. “I want to see you off.”']);
@@ -130,7 +142,7 @@ export function examStop(f){
 // Old slots can have the scholarship without a numerical score.
 export const examResult=f=>Number.isFinite(f.score)?'Entrance exam '+f.score+'/100. ':'';
 export const schoolGrade=f=>(f.seen?.homework==='six'?98:99)+(f.dawn?.visits?.class?.errors===0?1:0);
-export const needsReview=f=>schoolGrade(f)+f.score<197;
+export const needsReview=f=>Number.isFinite(f.score)&&schoolGrade(f)+f.score<197;
 export function entranceGrade(f){
   const m=f.seen;
   const control=f.dawn?.lessons?.snag===1?2:1;
@@ -142,6 +154,12 @@ export function examLine(f){
   if(f.seasons&&f.step===18&&f.line===0)return ['academy','Examiner Sen','The families gather under the arch. Sen turns the model so the smallest children can see. “Your answers are public. Anyone may challenge the count.”'];
   if(!f.publicExam)return;
   const m=f.seen;
+  if(f.step===18&&f.line===2){
+    const reply=f.answer==='roster'?'“Here’s the duty roster. You’re the first to ask for it.”':
+      f.answer==='inside'?'“Forty patients are inside. Their healers must stay with them.”':
+      f.answer==='count'?'“A hundred may awaken. How many are children? We need trained wardens.”':'Sen opens the duty roster.';
+    return ['exam','Examiner Sen',reply+' She sets down seven counters. “Seven trained wardens. Two are ill. Three must patrol the road. Who’s left for the wall?”'];
+  }
   if(f.step===18&&f.line===3)return ['model','Examiner Sen','“Take the counters to the lane. Assign the wall guard in front of the families. Then light the well for the last cart.”'];
   if(f.step===20)return [
     ['binding','The last thread','Two lanterns clear the line. You cut the loose end. The ward draws tight behind the cart. The child holds up a sleeve. “I only tapped once each time. Something kept knocking back.”'],
@@ -151,11 +169,11 @@ export function examLine(f){
        f.dawn?.lessons?.knot>1?'You remember Amelia tying the ribbon again. “Once more.” ':'')+
       'Sen folds the marks away. “Come back at dawn.”']
   ][f.line];
-  if(f.step===21&&f.line===0&&letters[f.dawn?.visits?.tea?.choice])return ['letter','Lily’s note',letters[f.dawn.visits.tea.choice]+' '+(m.lastMeal==='draw'?'Six bowls on the back.':'Six names on the back.')];
+  if(f.step===21&&f.line===0&&letters[f.dawn?.visits?.tea?.choice])return ['letter','Lily’s note',letters[f.dawn.visits.tea.choice]+' '+(m.lastMeal==='draw'?'Six bowls on the back.':m.lastMeal==='name'?'Six names on the back.':'I fold it inside the letter.')];
   if(f.step===21&&f.line===2&&signal(f))return ['door','You',rememberedSignal(f)];
   if(f.step===21)return [
-    ['letter','At the gate',m.lastMeal==='draw'?'Six little bowls on the back of the letter. The ink has bled through onto the seal.':'Six signatures on the back of the letter. You can still smell the gravy.'],
-    ['siblings','Daniel',!m.promiseHome?'Daniel checks the buckle on your satchel. “One more thing. Let us know you got there.”':m.promiseHome==='letters'?'“Market day,” Daniel says. “Even if all you write is that the food’s bad.” Amelia leans in. “Especially then.”':'“First snow,” Daniel says. “I’ll clear the road from our end.” Amelia nudges him. “We will.”'],
+    ['letter','At the gate',m.lastMeal==='draw'?'Six little bowls on the back of the letter. The ink has bled through onto the seal.':m.lastMeal==='name'?'Six signatures on the back of the letter. You can still smell the gravy.':'You smooth the creases in the letter and hold it out to the porter.'],
+    ['siblings','Daniel',!['letters','visits'].includes(m.promiseHome)?'Daniel checks the buckle on your satchel. “One more thing. Let us know you got there.”':m.promiseHome==='letters'?'“Market day,” Daniel says. “Even if all you write is that the food’s bad.” Amelia leans in. “Especially then.”':'“First snow,” Daniel says. “I’ll clear the road from our end.” Amelia nudges him. “We will.”'],
     ['door','You',m.farewell==='wrist'?'Two tugs on the thread. “I made it, Elias.”':'You remember the light Elias left in the window. “I made it, Elias.”'],
     ['academy','At the threshold','The porter reads your name. A key lies under a strip of paper. “Sen says you can cut a thread without touching the sleeve. Let’s see you do it with brass.”']
   ][f.line];

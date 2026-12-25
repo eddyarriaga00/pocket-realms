@@ -74,3 +74,7 @@ assert.equal(at(),.09);
 at(.016);
 departure.sky=JSON.parse(JSON.stringify(departure.sky));
 assert.equal(at(),.09+.016);
+for(const [flag,time] of [['review',.047],['award',.535],['lastMeal',.075],['walk',.075]]){
+  const partial={step:20,publicExam:true,seen:{[flag]:true}};
+  assert.equal(storyTime(partial,null,.41,0,'Spring').t,time);
+}

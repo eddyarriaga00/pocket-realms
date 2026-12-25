@@ -230,7 +230,9 @@ const assert=require('node:assert/strict');
       if(label==='Count'){await next();await next();await next()}
       await next(last);
     };
-    await spot(416.5,193);await tap('Exam');await next();await next(review?0:2);await next();await next();
+    await spot(416.5,193);await tap('Exam');await next();await next(review?0:2);
+    assert.match(await p.innerText('#forestScene p'),/Seven trained wardens. Two are ill. Three must patrol the road/);
+    await next();await next();
     await play(416.6,199.7,'Assign',1,1);
     await play(418.2,196.5,'Recount',2);
     await play(415,205.5,'Signal',1);

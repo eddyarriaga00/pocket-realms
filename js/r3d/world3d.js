@@ -16,7 +16,7 @@ import {gullRock} from './gull-rock.js';
 import {headland,deerPath,crag} from '../eclipse/ridge.js';
 import {roadside as buildRoadside} from './roadside.js';
 import {FrameBudget,worldRatio} from './frame-budget.js';
-import {needsReview} from '../eclipse/exam.js';
+import {resultsStage} from '../eclipse/exam.js';
 import {schoolWinter} from '../eclipse/seasons.js';
 import {makeShelter,makeBench,makePineRoad,makeSupper,makeEchoTrail} from './shelter.js';
 import {waitingMare} from '../eclipse/settlement.js';
@@ -3230,12 +3230,15 @@ export async function createR3D(G) {
       if(visit===17)return examCast.arch;
       if(visit===18)return !m.board?examCast.board:m.board==='five'&&!m.revise?visits[15]:visits[18];
       if(visit===20){
-        if(!m.debate)return examCast.debate;
-        if(!m.promiseHome)return examCast.promise;
-        if(needsReview(f)&&!m.review)return visits[19];
-        if(!m.award)return examCast.arch;
-        if(!m.lastMeal)return examCast.meal;
-        return m.walk?(f.step===21?visits[20]:null):visits[14];
+        switch(resultsStage(f)){
+          case 'debate':return examCast.debate;
+          case 'promiseHome':return examCast.promise;
+          case 'review':return visits[19];
+          case 'award':return examCast.arch;
+          case 'lastMeal':return examCast.meal;
+          case 'walk':return visits[14];
+          case 'gate':return f.step===21?visits[20]:null;
+        }
       }
     }
     if(f.seasons){

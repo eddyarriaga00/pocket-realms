@@ -40,8 +40,8 @@ export function storyTime(f,beat,start,delta,season,locked){
   // two mornings. Seed the clock once per beat, including on resume.
   if(!beat&&f.publicExam){
     const m=f.seen;
-    if(f.step===20&&m?.promiseHome){
-      if(m.lastMeal){key='departure';start=.075}
+    if(f.step===20&&(m?.promiseHome||m?.review||m?.award||m?.lastMeal||m?.walk)){
+      if(m.lastMeal||m.walk){key='departure';start=.075}
       else if(m.award){key='supper';start=.535}
       else{key='results';start=.047}
     }else if(f.step===21)start=.09;

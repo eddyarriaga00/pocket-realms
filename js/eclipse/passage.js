@@ -136,7 +136,7 @@ export function memories(f){
     m.shift&&(f.step===16?'Amelia put her name beside mine on the rota. We filled the kettle at the well.':'Amelia worked the night shift with me.'),
     m.fee&&'My exam money fits in my boot.',
     m.escort&&(f.step===19?'We counted everyone through the south arch. The child came through with the last cart.':'The child came through the south arch. “I only tapped once each time. Something kept knocking back.”'),
-    m.promiseHome&&(m.promiseHome==='letters'?'I owe Daniel a letter every market day.':'I promised Daniel I’d come home with the first snow.'),
+    ['letters','visits'].includes(m.promiseHome)&&(m.promiseHome==='letters'?'I owe Daniel a letter every market day.':'I promised Daniel I’d come home with the first snow.'),
     m.award&&('First overall. '+examResult(f)+'Books included.'),
     !f.publicExam&&(m.straggler||m.cart==='wait')&&'We left a light for the last child.',
     f.entry==='lamp'&&'My first field entry is about the lamp Elias left by the road.',

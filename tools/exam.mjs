@@ -86,3 +86,23 @@ for(const lastMeal of ['name','draw']){
   delete saved.seen.promiseHome;
   assert.doesNotMatch(examLine({...saved,step:21,line:1})[2],/snow|Market day/);
 }
+
+// Never send a player holding a scholarship back to defend the exam.
+for(const score of [96,null,undefined]){
+  const saved={step:20,edition:1,publicExam:true,score,seen:{award:true}};
+  assert.equal(passage(copy(saved)).id,'lastMeal');
+  saved.seen.lastMeal=true;
+  assert.equal(passage(copy(saved)).id,'walk');
+  saved.seen.walk=true;
+  assert.equal(passage(copy(saved)),null);
+  saved.seen.promiseHome=true;
+  assert.doesNotMatch(memories(saved),/market day|first snow/);
+  assert.doesNotMatch(examLine({...saved,step:21,line:0})[2],/signatures|bowls/);
+  assert.doesNotMatch(examLine({...saved,step:21,line:1})[2],/Market day|First snow/);
+}
+assert.equal(needsReview({score:null}),false);
+for(const answer of ['count','inside','roster']){
+  const line=examLine({step:18,publicExam:true,line:2,answer})[2];
+  assert.match(line,/Two are ill. Three must patrol the road/);
+  assert.match(line,answer==='count'?/children/:answer==='inside'?/patients/:/roster/);
+}
