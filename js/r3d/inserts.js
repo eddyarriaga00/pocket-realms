@@ -161,9 +161,9 @@ function build(shot,look){
   }
   function sleeve(p){
     const a=group(p,.08,.46,.05);
-    const fabric=cyl(a,blue,.51,0,0,.28,1.1);fabric.rotation.z=pi/2;
-    for(const x of [.14,.23,.71,.92])ring(a,0x286381,x,0,0,.267,.023).rotation.set(0,pi/2,0);
-    ring(a,0x172a4a,.045,0,0,.267,.061).rotation.set(0,pi/2,0);
+    const fabric=cyl(a,id==='cuff'?blue:0x603e33,.51,0,0,.28,1.1);fabric.rotation.z=pi/2;
+    for(const x of [.14,.23,.71,.92])ring(a,id==='cuff'?0x286381:0x382331,x,0,0,.267,.023).rotation.set(0,pi/2,0);
+    ring(a,id==='cuff'?0x172a4a:0x261d21,.045,0,0,.267,.061).rotation.set(0,pi/2,0);
     for(let i=0;i<8;i++)box(a,gold,.154,.14-.04*i,.286-.005*(i-3.5)**2,.033,.018,.018);
     return a;
   }
@@ -336,34 +336,61 @@ function build(shot,look){
       if(i===2||i===3)act(t=>{const u=step(t,i-.14,i+1.2);a.position.y=.31+.48*u;a.rotation.z=-.81*u});
     }
   }else if(id==='watch'||id==='escort'){
-    elevation=.19;
-    for(const x of [-1,1]){
-      cyl(props,wood,x,.97,0,.117,2.02);
-      for(const y of [.21,1.26,1.56])ring(props,brass,x,y,0,.12,.021);
-      const lamp=bulb(props,light,x,1.32,.143,.087,.12,.09);
-      act(t=>lamp.visible=t>(x<0?.97:2.28));
-    }
-    box(props,red,0,1.98,0,2.49,.144,.27);
-    for(const x of [-1,1])box(props,oak,x*.81,1.73,0,.09,.49,.09).rotation.z=-x*.82;
-    for(let i=0;i<8;i++){
-      const stone=scale(mesh(props,new T.DodecahedronGeometry(1,0),i%2?0x51413b:iron,.16*Math.sin(i),0,.98-i*.37),.54,.044,.24);
-      stone.rotation.y=.19*Math.sin(i);
+    // At the first two knocks the child is still pinned in the pines.
+    // Save the lit arch and the walk through it for the return journey.
+    const walk=id==='escort';
+    elevation=walk?.19:.12;
+    if(walk){
+      for(const x of [-1,1]){
+        cyl(props,wood,x,.97,0,.117,2.02);
+        for(const y of [.21,1.26,1.56])ring(props,brass,x,y,0,.12,.021);
+        const lamp=bulb(props,light,x,1.32,.143,.087,.12,.09);
+        act(t=>lamp.visible=t>(x<0?.97:2.28));
+      }
+      box(props,red,0,1.98,0,2.49,.144,.27);
+      for(const x of [-1,1])box(props,oak,x*.81,1.73,0,.09,.49,.09).rotation.z=-x*.82;
+      const stone=keep(new T.DodecahedronGeometry(1,0));
+      for(let i=0;i<8;i++)
+        scale(mesh(props,stone,i%2?0x51413b:iron,.16*Math.sin(i),0,.98-i*.37),.54,.044,.24).rotation.y=.19*Math.sin(i);
+    }else{
+      span=2.02;
+      cyl(props,oak,1.09,1,-.47,.26,4.8);
+      line(props,wood,[[1.16,.91,-.41],[.87,.42,.11],[.36,.34,.26],[-.21,.13,.41],[-1.35,.07,.57]],.115);
+      line(props,wood,[[.36,.34,.26],[.22,.52,.22],[.26,.64,.09]],.048);
+      const thorn=keep(new T.ConeGeometry(.039,.19,6));
+      for(let i=0;i<4;i++)mesh(props,thorn,oak,.47+i*.14,.53+.03*i,.19-i*.05).rotation.z=.51;
+      fire.position.set(-1.25,1.15,1.56);
     }
     if(look){
       const kid=keep(makeCharacter(look,false,true));
       scene.add(kid.root);
       kid.root.scale.setScalar(.95);
       const aim=new T.Vector3(),poleDir=new T.Vector3(-1,-.2,0);
+      const hand=kid.bones['DEF-handR'];
+      const lamp=walk&&opt.lamp&&hand?group(scene):null;
+      if(lamp){
+        ring(lamp,brass,0,-.056,0,.063,.009).rotation.x=0;
+        cyl(lamp,light,0,-.19,0,.062,.14);
+        for(const y of [-.12,-.26])cyl(lamp,oak,0,y,0,.083,.028);
+        for(const x of [-.067,.067])box(lamp,brass,x,-.19,0,.012,.14,.012);
+      }
+      const rope=walk&&opt.rope&&hand?group(scene):null;
+      if(rope)line(rope,paper,[[0,0,0],[-.12,-.09,.46],[-.25,-.12,1.1],[-.57,.12,3.8]],.014);
       let last=0;
       act((t,g)=>{
-        const walk=id==='escort',u=step(t,.69,4.35);
-        kid.root.position.set(-.37+.33*u,0,walk?-1.54+2.15*u:-.46);
-        kid.root.rotation.y=.23;
-        animate(kid,Math.min(.07,t-last),{speed:walk&&u>0&&u<1?1.24:0,look:aim.set(0,1,2),gentle:g,talk:!walk&&t>3&&t<4.75});
+        const u=step(t,.69,4.35);
+        kid.root.position.set(walk?-.37+.33*u:-.08,0,walk?-1.54+2.15*u:-.12);
+        kid.root.rotation.y=walk?.23:-.08;
+        animate(kid,Math.min(.07,t-last),{speed:walk&&u>0&&u<1?1.24:0,crouch:!walk,look:aim.set(0,walk?1.55:1.83,2),gentle:g,talk:!walk&&t>3&&t<4.75});
         last=t;
         kid.root.updateMatrixWorld(true);
-        reach(kid,'R',aim.set(-.48,1.27,.13+kid.root.position.z),step(t,.84,1.56)-step(t,3.22,4.37),poleDir);
-        fist(kid,'R',.23);
+        const lift=step(t,.84,1.56)-step(t,3.22,4.37);
+        if(!walk)reach(kid,'L',aim.set(.24,.49,.23),1,poleDir.set(1,-.3,0));
+        const height=walk?(rope ? .83 : .93+.36*lift):.91+.16*lift;
+        reach(kid,'R',aim.set(kid.root.position.x-.34,height,kid.root.position.z+.29),
+          lamp||rope?1:lift,poleDir.set(-.6,-1,-.3));
+        fist(kid,'R',lamp||rope ? .82 : .23);
+        if(lamp||rope)hand.getWorldPosition((lamp||rope).position);
       });
     }
   }else if(['board','flour','crossing','ferry','toll','homeLight'].includes(id)){
@@ -589,7 +616,10 @@ function build(shot,look){
     const reverse=['shaving','seal','snag','wardLab','toll','notes','splint'].includes(id);
     const yaw=gentle?.09:(reverse?-1:1)*(-.29+.48*u+.15*detail);
     const pitch=elevation+(gentle?0:.09*u+.091*detail);
-    const dist=span*(1-.136*detail)/(.65*Math.min(1.34,aspect));
+    // Keep the child's head below the title during the walk, including the
+    // far side of the arch in landscape. The gate itself stays in frame.
+    const maxAspect=id==='escort' ? .85 : id==='watch' ? .82 : 1.34;
+    const dist=span*(1-.136*detail)/(.65*Math.min(maxAspect,aspect));
     // Start on the eyes, then cut down to the hands and ease back on the reply.
     const closeAtStart=!['shaving','seal','register','notes','inkRoom','toll','crossing','span'].includes(id);
     const holdOnProp=['pear','wardStrand','snag','flour','homeLight','toll','board','knot','vigil','aligned','dispatch','pin','signature'].includes(id);
@@ -608,7 +638,7 @@ function build(shot,look){
       reach(actor,'L',aim.set(.91,.53,-.16),1,poleDir.set(1,-.42,-.33));
       fist(actor,'L',.39);poleDir.set(-1,-.38,-.18);
     }
-    const y=.62;
+    const y=id==='escort' ? .93 : id==='watch' ? .72 : .62;
     camera.position.set(Math.sin(yaw)*dist*Math.cos(pitch),y+dist*Math.sin(pitch),Math.cos(yaw)*dist*Math.cos(pitch));
     camera.lookAt(0,y,0);
     props.visible=!face;

@@ -3248,6 +3248,7 @@ export async function createR3D(G) {
     results:[[lily,414.6,197.35]],fever:[[lily,414.6,197.35]]
   };
   const examCast={
+    southGate:[[sen,417.38,208.4]],
     board:[[sen,417.4,199.2],[amelia,415.7,199.4],[leo,415.3,200.15],[lily,417.9,200.1]],
     arch:[[sen,415.65,193],[amelia,417.35,193.25],[leo,417.78,194],[lily,415.25,194]],
     debate:[[daniel,414.6,195.6],[elena,414.7,197.35]],
@@ -3271,7 +3272,8 @@ export async function createR3D(G) {
     if(f.publicExam||f.seasons&&f.step===18){
       const m=f.seen;
       if(visit===17)return examCast.arch;
-      if(visit===18)return !m.board?examCast.board:m.board==='five'&&!m.revise?visits[15]:visits[18];
+      if(visit===18&&!m.revise)return !m.board?examCast.board:m.board==='five'?visits[15]:visits[18];
+      if(visit===19&&cartOutside(f))return examCast.southGate;
       if(visit===20){
         switch(resultsStage(f)){
           case 'debate':return examCast.debate;

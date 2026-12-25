@@ -20,6 +20,8 @@ const assert=require('node:assert/strict');
       ['paper',{step:15,age:16,seasons:true,seen:{correction:'rope'}},'The last paper',418.2,196.5],
       ['hall',{step:21,age:18,publicExam:true,seen:{award:true}},'Aetheris · The brass sun',416.5,193],
       ['exam',{step:18,age:18,publicExam:true},'The open examination',416.6,199.7],
+      ['child',{step:19,age:18,seen:{snag:true}},'Two sets of tracks',416.5,208.6],
+      ['debate',{step:20,age:18,seen:{debate:'fear'}},'Down by the well',415.4,205.5],
       ['gate',{step:19,age:18,publicExam:true,seen:{escort:true}},'Cut the last thread',418.2,196.5]
     ];
     for(const [id,state,title,x,z] of cases){
@@ -78,6 +80,19 @@ const assert=require('node:assert/strict');
       assert.equal(result[4],state.household?.response);
       assert.ok(result[5].includes(title),result[5]);
       if(id==='rescue'||id==='school')await page.screenshot({path:'/tmp/return-'+id+'.png'});
+      if(id==='child'){
+        await page.tap('#bUse:has-text("Count")');
+        await page.tap('#forestScene footer button');
+        await require('./insert-helper.cjs')(page);
+        await page.tap('#forestScene footer button');
+        await page.waitForSelector('#quest:has-text("Cut the last thread")');
+        const f=await page.evaluate(()=>__game.P.stats.lostForest);
+        assert.deepEqual([f.seen.escort,f.seen.watch,f.score],[true,undefined,undefined]);
+      }
+      if(id==='debate'){
+        await page.tap('#bUse:has-text("Promise")');
+        assert.match(await page.innerText('#forestScene p'),/stopped being scared/);
+      }
       if(id==='spring'){
         assert.equal(await page.evaluate(()=>__game.P.stats.lostForest.age),16);
         await page.tap('#bUse:has-text("Study")');

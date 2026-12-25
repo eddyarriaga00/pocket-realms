@@ -31,7 +31,7 @@ import {inStream} from './eclipse/ford.js';
 import {nearbyVisits,visitNotes,visit} from './eclipse/evenings.js';
 import {campusScene} from './eclipse/campus.js';
 import {counterfoil,hallScene} from './eclipse/first-class.js';
-import {cartOutside,entranceGrade,examResult} from './eclipse/exam.js';
+import {cartOutside,entranceGrade,examResult,restoreExam} from './eclipse/exam.js';
 import {settle,afterMealPage,restoreSettlement} from './eclipse/settlement.js';
 import {chapterDoor,findScene,roomNotes} from './eclipse/interiors.js';
 import {archive} from './eclipse/archive.js';
@@ -7671,7 +7671,7 @@ const J_PAGES = {
     if(forest?.campaign&&forest.away)h='<article class="jentry"><h3>Eclipse · On hold</h3><p>Return to '+jesc(forest.storyPlace?.label||'the Lost Forest cottage')+' and choose Resume story.</p></article>'+h;
     if(FLOOR===1&&!forest?.done&&!forest?.campaign)h='<button class="jbtn" data-forest>'+(!forest?'Begin Eclipse · Lost Forest':forest.away?'Return to the Lost Forest':'Leave the forest · keep progress')+'</button>'+h;
     if(forest)h=memories(forest)+keeperNotes(forest)+h;
-    if(forest)h='<article class="jentry"><h3>Eclipse · '+(forest.college?'First term':'The Lost Forest')+'</h3><p>'+(forest.college?'Aetheris · Full scholarship · '+forest.score+'/100':forest.done?'The lamp is lit. The road is open.':FLOOR!==1?'Return to Floor 1.':trail[forest.step].hint||'Elias left a light for you.')+'</p></article>'+h;
+    if(forest)h='<article class="jentry"><h3>Eclipse · '+(forest.college?'First term':'The Lost Forest')+'</h3><p>'+(forest.college?'Aetheris · Full scholarship'+(Number.isFinite(forest.score)?' · '+forest.score+'/100':''):forest.done?'The lamp is lit. The road is open.':FLOOR!==1?'Return to Floor 1.':trail[forest.step].hint||'Elias left a light for you.')+'</p></article>'+h;
     const arrival=openingRecord(P.stats.opening);
     if(arrival)h+=`<article class="jentry"><h3>Prologue · The missing name</h3><p>${jesc(arrival)}</p></article>`;
     else if (!done.length&&!forest?.campaign) h += '<p class="jempty">Ten thousand heroes. One hundred floors. An exit that went grey. You woke late. Nothing is written here yet.</p>';
@@ -9812,6 +9812,7 @@ function load() {
       const m=forest.seen??={};
       restoreWinter(forest);
       restoreSettlement(forest);
+      restoreExam(forest);
       // Those tasks only unlock after the final practice cut.
       if(forest.step===5&&(m.mareWater||m.mareCare||m.eastTrack||m.wreck||m.railHome))
         forest.cuts=Math.max(forest.cuts||0,3);
@@ -9934,7 +9935,7 @@ function forestJournal(){
   const mode=f.mode==='hardcore'?' · Hardcore':'';
   const power=f.awakened?'<p>Eclipse · Level '+P.lvl+' · +'+Math.floor(P.lvl/3)+' blade damage · No level cap</p>':'';
   return '<article class="jnow"><small>Eclipse · '+ageLabel(f)+mode+'</small><h3>'+(f.hall?'The College of Magic':inWard(f)?'The Arlen Years':'The Lost Forest')+'<br><em>'+current.title+'</em></h3><p class="jq">'+storyHint(current)+'</p>'+(childActive()||!direction?'':'<p>'+direction+'</p>')+'</article>'+
-    visitNotes(f)+power+memories(f)+roomNotes(f)+winterNotes(f)+keeperNotes(f)+(f.rescue?'<p class="jentry">'+(f.rescue==='bridge'?'I dropped the bridge behind the Arlens. We saved the fever root.':'I cut the pack loose. The river took the fever root, but the bridge held.')+'</p>':'')+past;
+    visitNotes(f)+power+memories(f)+roomNotes(f)+winterNotes(f)+keeperNotes(f)+(f.rescue==='bridge'||f.rescue==='straps'?'<p class="jentry">'+(f.rescue==='bridge'?'I dropped the bridge behind the Arlens. We saved the fever root.':'I cut the pack loose. The river took the fever root, but the bridge held.')+'</p>':'')+past;
 }
 let wardNotice=0;
 let trailCheck=0,trailOwner=null,trailKey='',nearestQuest=Infinity;

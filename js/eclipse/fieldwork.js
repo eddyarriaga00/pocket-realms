@@ -35,6 +35,12 @@ const sounds={
 export function fieldwork(part,finish){
   const id=part.id==='snag'?'brace':part.id==='dispatch'&&part.evidence==='cuff'?'cuff':part.id;
   const [title,start,end,exit]=shots[id],rope=part.tool==='rope';
-  const before=id==='brace'?(rope?'The rope takes the weight of the branch.':'The lamp catches a glint of gold thread.'):start;
-  insert(id,title,[before,end],finish,{exit,rope,cues:sounds[id]});
+  const before=id==='brace'&&rope?'The rope takes the weight of the branch.':
+    id==='brace'&&part.tool==='lamp'?'The lamp catches a glint of gold thread.':start;
+  const lamp=part.tool==='lamp';
+  const crossing=id==='escort'&&(rope||lamp);
+  insert(id,title,crossing?[
+    rope?'The first light comes on. A little fist closes around the rope.':'The first light comes on. The child lifts the lamp.',
+    'A second light. Two sets of wet footprints lead inside the gate.'
+  ]:[before,end],finish,{exit,rope,lamp,cues:sounds[id]});
 }

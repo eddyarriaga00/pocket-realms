@@ -50,7 +50,7 @@ export function landmarkNote(id,f){
  }
  if(id==='resin'&&f.edition===1&&f.step<2&&!f.seen?.measure)
    return ['Split larch',f.seen?.larch==='pitch'?'Elias mends the roof with amber from the old tree.':'West of the red banners. Study the stump to draw it in your notebook.'];
- if(id==='oath'&&f.rescue)return ['Red banners',f.rescue==='bridge'?
+ if(id==='oath'&&(f.rescue==='bridge'||f.rescue==='straps'))return ['Red banners',f.rescue==='bridge'?
    'The middle of the bridge is gone. Daniel keeps looking back to make sure nobody tried to follow.' :
    'The bridge still stands. The water took the fever root before Elena could reach it.'];
  if(id==='college'&&f.hall){
@@ -58,17 +58,18 @@ export function landmarkNote(id,f){
    const task=fieldStop(f);
    return ['Aetheris',task?.hint||hallHint(f.hall)[1]];
  }
- if(id==='college'&&f.seen?.award&&!f.seen.lastMeal)return ['Aetheris','Take the scholarship letter home to the washhouse. Lily wants to read it.'];
- if(id==='college'&&f.seen?.lastMeal&&!f.seen.walk)return ['Aetheris','Meet Amelia in the lane before you take the letter to the arch.'];
- if(id==='college'&&f.seen?.award)return ['Aetheris','Your scholarship covers tuition, lodging and books. Bring the letter to the porter.'];
+ if(id==='college'&&f.seen?.walk)return ['Aetheris','Your scholarship covers tuition, lodging and books. Show the porter your letter at the north arch.'];
+ if(id==='college'&&f.seen?.lastMeal)return ['Aetheris','Meet Amelia in the lane before you take the letter to the arch.'];
+ if(id==='college'&&f.seen?.award)return ['Aetheris','Take the scholarship letter home to the washhouse. Lily wants to read it.'];
  if(id==='font'&&f.seen?.escort)return ['Ward well','Two lights made it back through the arch.'];
+ if(id==='font'&&(f.sealed||f.step>19))return ['Ward well','The ward is closed. The last cart is safe inside.'];
  if(id==='arlen'&&f.seen?.fee)return ['Washhouse','Daniel stitched a pocket under the tongue of your left boot. Your exam coins fit where a stone used to catch.'];
  if(id==='font'&&f.step>=19)return ['Ward well','One light hangs above the well. The last cart must answer before the post can be sealed.'];
  if(id==='college'&&f.step===21)return ['Aetheris','The scholarship results are ready. Collect the sealed letter at the north doors.'];
  if(id==='post'&&inWard(f))return ['Practice yard','Count the posts on Amelia’s plan. The red post is also where the examiners test a controlled cut.'];
  if(id==='cottage'&&f.step>=2)return ['Elias’s cottage','Elias held the breach shut beneath the floor. The cottage is still your shelter.'];
  if(id==='beacon'&&f.seen?.farewell)return ['Wayside lamp',f.seen.farewell==='wick'?'Your measuring thread burns in the wick.':'The loose end of the measuring thread is still around your wrist.'];
- if(id==='infirmary'&&f.rescue)return ['Infirmary',f.rescue==='bridge'?'The bridge was lost, but Elena got the fever root to her patients.':'The bridge survived. Elena left the harvest behind to save Daniel.'];
+ if(id==='infirmary'&&(f.rescue==='bridge'||f.rescue==='straps'))return ['Infirmary',f.rescue==='bridge'?'The bridge was lost, but Elena got the fever root to her patients.':'The bridge survived. Elena left the harvest behind to save Daniel.'];
  return names[id];
 }
 let sheet,area,owner,pin,chapter;

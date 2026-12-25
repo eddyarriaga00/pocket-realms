@@ -1,9 +1,9 @@
 import {hallScene} from '../js/eclipse/first-class.js';
 import assert from 'node:assert/strict';
 import {passage,sealReady,memories} from '../js/eclipse/passage.js';
-import {entranceGrade,examLine,needsReview} from '../js/eclipse/exam.js';
+import {entranceGrade,examLine,needsReview,restoreExam} from '../js/eclipse/exam.js';
 import {settle} from '../js/eclipse/settlement.js';
-import {wardBounds} from '../js/eclipse/atlas.js';
+import {wardBounds,landmarkNote} from '../js/eclipse/atlas.js';
 
 const copy=f=>JSON.parse(JSON.stringify(f));
 assert.ok(wardBounds[3]>214.4);
@@ -106,3 +106,47 @@ for(const answer of ['count','inside','roster']){
   assert.match(line,/Two are ill. Three must patrol the road/);
   assert.match(line,answer==='count'?/children/:answer==='inside'?/patients/:/roster/);
 }
+
+// A stale question can be recovered, but a saved interlude owns its own
+// page number. Never move an old non-public cart onto the new road.
+for(const answer of ['roster','inside','count',true,undefined]){
+  const valid=typeof answer==='string';
+  const f={step:18,seasons:true,answer,line:valid?1:2,seen:{}};
+  restoreExam(f);
+  assert.equal(f.line,valid?2:1);
+  assert.equal(!!f.publicExam,valid);
+  const revise={...f,interlude:true,line:1,seen:{board:'five'}};
+  restoreExam(revise);
+  assert.equal(revise.line,1);
+  assert.equal(passage({...revise,edition:1}).id,'revise');
+}
+for(const cart of ['wait','scout']){
+  const legacy={step:19,edition:1,answer:'count',seen:{cart},score:95};
+  const before=copy(legacy);
+  restoreExam(legacy);
+  assert.deepEqual(legacy,before);
+}
+for(const [step,seen,stop] of [
+  [18,{board:'five'},'revise'],[19,{watch:true},'snag'],[19,{snag:true},'escort'],
+  [20,{debate:'fear'},'promiseHome'],[20,{review:'pairs'},'award'],[20,{award:true},'lastMeal'],
+  [20,{lastMeal:'draw'},'walk']
+]){
+  const f={step,edition:1,seen,age:17};
+  restoreExam(f);
+  assert.equal(f.age,18);
+  assert.equal(passage(f).id,stop);
+  if(stop==='snag')assert.doesNotMatch(passage(f).lines[1][2],/rope|lamp/);
+  const after=copy(f);
+  restoreExam(f);
+  assert.deepEqual(f,after);
+}
+const sealed={edition:1,step:19,publicExam:true,sealed:true,score:97,seen:{watch:'rope'}};
+restoreExam(sealed);
+assert.equal(sealed.score,97);
+assert.equal(passage(sealed),null);
+assert.equal(sealReady(sealed),false);
+assert.equal(sealed.seen.escort,true);
+assert.doesNotMatch(examLine({...sealed,step:20,line:1})[2],/sleeve moved|One cut/);
+assert.doesNotMatch(landmarkNote('font',{step:20,seen:{}})[1],/must answer/);
+assert.doesNotMatch(landmarkNote('infirmary',{step:18,rescue:true})[1],/bridge survived|bridge was lost/);
+assert.match(landmarkNote('college',{step:20,seen:{walk:true,award:true}})[1],/porter/);

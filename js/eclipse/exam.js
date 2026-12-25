@@ -16,7 +16,7 @@ const revise=stop('revise',418.2,196.5,'Recount','The empty road',
 const watch=stop('watch',416.5,208.6,'Listen','Beyond the south gate',
   'Follow the road south past the well. Listen beneath the red banners.',[
     ['lantern','The gate bell','The driver gives the answering ring. Farther off, two knocks on hollow wood. A long pause. Two more.'],
-    ['river','You','Sen snaps her watch shut. “Exam over. I’ll hold the gate. Take what you need from the cart.”']
+    ['river','Examiner Sen','Sen snaps her watch shut. “Exam over. I’ll hold the gate. Take what you need from the cart.”']
   ],[['rope','Take the driver’s rope'],['lamp','Carry the signal lamp']]);
 const snag=stop('snag',416.5,214.4,'Free','A sleeve in the thorns',
   'Choose Free beside the child at the fallen limb, south of the arch in the pines.',[
@@ -26,7 +26,7 @@ const snag=stop('snag',416.5,214.4,'Free','A sleeve in the thorns',
 const returnTrip=stop('escort',416.5,208.6,'Count','Two sets of tracks',
   'Choose Count under the red banners at the south gate. Make sure the child is with you.',[
     ['boots','At the arch','The child stops just short of the arch. “What if he closes it before I get there?”'],
-    ['lantern','The driver','“Stay beside me. We’ll count each other through.” He waits until the child takes the first step.']
+    ['lantern','The driver','“That’s everyone.” The driver puts the chalk in the child’s good hand. “You can mark the last one.”']
   ],null,'Bring the cart in');
 const debate=watch=>stop('debate',414.5,196.5,'Talk','What leaving costs',
   'Meet Daniel and Elena by the washhouse. The examiner has asked you to return at dawn.',[
@@ -63,6 +63,26 @@ const walk=stop('walk',416.6,199.7,'Pack','Half a desk',
     ['boots','Amelia','“I’ll walk with you. When we get to the post, keep going straight. If you turn for home, I will too.”']
   ],null,'Walk to the gate');
 
+// Recover the public route only from checkpoints exclusive to that exam.
+// Older practicals also have a cart, a grade and a seal, but no public count.
+export function restoreExam(f){
+  if(f.step<18||f.step>21)return;
+  const m=f.seen||{};
+  const answered=['roster','inside','count'].includes(f.answer);
+  if(f.step===18&&!f.interlude&&f.line!=null){
+    if(answered&&f.line===1)f.line=2;
+    if(!answered&&f.line===2)f.line=1;
+  }
+  if(m.board||m.revise||m.watch||m.snag||m.escort||m.debate||m.promiseHome||
+     m.review||m.award||m.lastMeal||m.walk||f.hall||
+     (f.step===18&&f.seasons&&answered))f.publicExam=true;
+  if(!f.publicExam)return;
+  f.age=Math.max(f.age||0,18);
+  // The last cut is only offered after Count. Never replay a rescue or
+  // grant trust for a second time if an older slot lost that marker.
+  if(f.step===19&&f.sealed)(f.seen??={}).escort=true;
+}
+
 // Dialogue and the outdoor cast must resolve the same checkpoint. A letter
 // already in the player's hands is stronger evidence than missing older flags.
 export function resultsStage(f){
@@ -90,23 +110,25 @@ export function examStop(f){
       ['rope',practice.stair?'Brace the branch with rope':'Take the driver’s rope'],
       ['lamp',practice.boots?'Read the tracks by lamplight':'Carry the signal lamp']
     ]:watch.choices,lines:[
-      ['lantern','The gate bell',m.cart==='wait'?'You ring again. The driver answers. Out in the pines someone knocks twice on hollow wood. A pause. Twice more.':'You follow the driver’s tracks past the well. A small set of footprints leaves the road. Two knocks sound in the pines.'],
+      ['lantern','The gate bell',m.cart==='wait'?'The driver answers your second signal. Out in the pines, someone knocks twice on hollow wood.':
+        m.cart==='scout'?'You follow the driver’s tracks past the well. A small set of footprints leaves the road. Two knocks sound in the pines.':'Beyond the gate a small set of footprints leaves the road. Two knocks sound in the pines.'],
       watch.lines[1]
     ]};
     if(!m.snag)return {...snag,tool:m.watch,lines:[snag.lines[0],['slash','One finger of space',
       (m.watch==='rope'
         ?practice?.stair?'Two turns, like the stair. The driver holds the far end. You raise the branch a finger’s width. ':'The driver takes the strain on the rope. '
+        :m.watch!=='lamp'?'The driver lifts the branch while you steady the little arm. '
         :practice?.boots?'You lower the lamp. One heel has dug a deep hole. You pack earth under it until the child can stand. ':'The lamp shows a gap beneath the bark. ')+
       'The guard holds. “Blow out a candle for me.” The sleeve falls still.']]};
-    if(signal(f)===m.watch)return {...returnTrip,lines:m.watch==='rope'?[
+    if(signal(f)===m.watch)return {...returnTrip,tool:m.watch,lines:m.watch==='rope'?[
       ['boots','At the arch','The child won’t cross. You loop the rope around a little finger. “Twice if you hear me.” You walk backwards through the arch.'],
-      ['lantern','The child','Two pulls. You answer twice. The child steps across with a fistful of slack. “Who taught you that?” You count the last feet through before you say his name.']
+      ['lantern','The child','Two pulls. You answer twice. Safe on the other side, the child won’t let go. “Who taught you that?” You count the last feet through before you say his name.']
     ]:[
       ['boots','At the arch','You lift the lamp above the press of shoulders. “Look up. As high as I can.” A small hand reaches out. “Can I do it?”'],
-      ['lantern','The child','You lift the child onto the cart. They hold the light up until the driver sees his way clear. “My arm hurts.” You take the weight together.']
+      ['lantern','The child','The last wheel clears the arch. The child is still holding the lamp up for the driver. “My arm hurts.” You take the weight together.']
     ]};
-    return {...returnTrip,lines:[returnTrip.lines[0],['lantern','The driver',
-      m.watch==='lamp'?'“Here, let me.” He reaches for the lamp. The child shakes their head and holds it high until the last cart wheel clears the line.':'He hauls in the rope. The missing lamp swings from the knot at its end. “There it is.” You count everyone through.']]};
+    return {...returnTrip,tool:m.watch,lines:[returnTrip.lines[0],['lantern','The driver',
+      m.watch==='lamp'?'“Here, let me.” He reaches for the lamp. The child shakes their head. “I can carry it from here.”':'He hauls in the rope. “That’s the last of us.” The child reaches for the chalk. “You didn’t count yourself.”']]};
   }
   if(f.step===20){
     const stage=resultsStage(f);
@@ -171,7 +193,9 @@ export function examLine(f){
   if(f.step===20)return [
     ['binding','The last thread','Two lanterns clear the line. You cut the loose end. The ward draws tight behind the cart. The child holds up a sleeve. “I only tapped once each time. Something kept knocking back.”'],
     ['exam','Examiner Sen',(f.dawn?.lessons?.snag===1?
-      '“One cut. You checked the sleeve before you looked at me.” ':'“You stopped when the sleeve moved. I saw that.” ')+
+      '“One cut. You checked the sleeve before you looked at me.” ':
+      f.dawn?.lessons?.snag>1?'“You stopped when the sleeve moved. I saw that.” ':
+      '“I checked the sleeve myself. Every stitch is still there.” ')+
       (f.dawn?.lessons?.knot===1?'Across the yard, Amelia holds up a blue knot. ':
        f.dawn?.lessons?.knot>1?'You remember Amelia tying the ribbon again. “Once more.” ':'')+
       'Sen folds the marks away. “Come back at dawn.”']
