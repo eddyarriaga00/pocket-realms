@@ -1535,7 +1535,15 @@ export function animate(ch, dt, st = {}) {
           x=sign*(.45-.25*reach);y=-.47+.42*reach;z=1.13+.21*reach;
           bend=.18*reach;break;
         }
-        case 'brace':x=sign*(.45+.05*wave);y=-.47+.06*arc;z=1.13;break;
+        case 'brace':{
+          // He lifts the bound wrist once as he asks for a light. The
+          // other hand stays on the seal, even if the player waits.
+          const at=st.chore?.askAt;
+          const reach=sign>0&&at!=null&&amp?Math.sin(Math.PI*T.MathUtils.clamp((t-at)/1.85,0,1))**2:0;
+          x=sign*(.45+.05*wave-.21*reach);y=-.47+.06*arc+.39*reach;z=1.13+.12*reach;
+          if(reach)bend=.15*reach;
+          break;
+        }
         case 'warm':y=-.18+.06*wave;x=sign*.24;break;
         case 'fold':x=sign*(.12+.36*wave);y+=.28*arc;break;
         case 'inspectVial':{

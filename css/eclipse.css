@@ -1485,7 +1485,7 @@ body.r3d.forestPath #btns #bUse.cottageEntry .cv b{font-size:11.5px;letter-spaci
 body:is(.breachFarewell,.birchSignal) #hud .hudTools {visibility:hidden!important;pointer-events:none!important}
 body.r3d.breachFarewell #subs {
   top:auto!important;bottom:calc(var(--sb,0px) + 8vh)!important;
-  left:50%!important;max-width:86vw!important
+  left:50%!important;width:min(84vw / var(--uiz,1),490px)!important;max-width:86vw!important
 }
 #forestScene.cine.atBirches :is(header,h2){display:none!important}
 #forestScene.cine.atBirches article {padding:4vh 5vw 0!important;background:linear-gradient(transparent,#050508dd)}
@@ -2325,3 +2325,18 @@ body.r3d.forestPath #hud #quest:has(.fieldSignal) {
     left:73%!important;
   }
 }
+
+/* Spoken lines stay legible even when the player hides the map and tracker. */
+#hud #hearthVoice {
+  color:#fff4de;font:500 16px/1.22 var(--book);text-shadow:0 1px 3px #000;
+  pointer-events:none;text-wrap:pretty;background:linear-gradient(100deg,#0e090bec,#130c10bf);
+  padding:6px 10px 8px;border-inline-start:1px solid #dfa869;box-sizing:border-box;
+}
+#hearthVoice b {display:block;color:#ffd89f;font:700 12px/1.5 var(--caps);letter-spacing:.12em}
+#hud > #hearthVoice {
+  position:absolute;top:calc(var(--st) + 14px);left:50%;transform:translateX(-50%);
+  width:min(84%,470px);text-align:center;text-wrap:balance;
+  background:linear-gradient(90deg,transparent,#0c070bd9 12% 88%,transparent);
+  border:0;padding:8px min(6%,32px);font-size:18px;
+}
+#hud .tl:has(> #hearthVoice) #quest #storyHint {display:none!important}

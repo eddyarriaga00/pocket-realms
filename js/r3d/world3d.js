@@ -6459,9 +6459,18 @@ export async function createR3D(G) {
       const w=family.close*family.close*(3-2*family.close);
       tgt.x+=((px+interior.x+family.cx)*.5-tgt.x)*w;
       tgt.z+=((pz+interior.y+family.cz)*.5-tgt.z)*w;
-      tgt.y+=(gy(P.x,P.y)+.89-tgt.y)*w;
-      dist+=(5.1-dist)*w;pitch+=(.39-pitch)*w;
-      yaw+=((family.cx+interior.x>px?-.32:.32)-yaw)*w;
+      // Push in to the two bound wrists. A continuous angle avoids flipping
+      // shoulders as the child steps across Elias's eyeline.
+      if(family.alarm&&family.mem.thread===3){
+        const dx=family.cx+interior.x-px;
+        tgt.y+=(gy(P.x,P.y)+1.12-tgt.y)*w;
+        dist+=((camera.aspect>1?3.28:3.58)+.45*Math.abs(dx)-dist)*w;
+        pitch+=(.16-pitch)*w;yaw+=(-.44*clamp(dx*2,-1,1)-yaw)*w;
+      }else{
+        tgt.y+=(gy(P.x,P.y)+.89-tgt.y)*w;
+        dist+=(5.1-dist)*w;pitch+=(.39-pitch)*w;
+        yaw+=((family.cx+interior.x>px?-.32:.32)-yaw)*w;
+      }
     }
     if (G.wbOn && !P.car) { dist *= 1.75; pitch = Math.max(pitch, 0.42); } // the world boss: pull back so the whole of it is in frame
     // before you dive in, the camera is a portrait of your hero: close, level, swaying a little, framed clear of the start sheet

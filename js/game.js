@@ -1132,6 +1132,8 @@ function chat(name, msg, cls = '') {
   document.getElementById('siteBanner')?.remove();
   const subs = $('#subs'), talk = $('#talk'), hold = Math.min(7000, 1700 + msg.length * 55) * (SET.longMessages ? 2 : 1);
   if (subs) {
+    // The count, the reply and the call to run form one exchange.
+    if(cls==='sillCall'||cls==='lampCall')subs.querySelector('.sillCall')?.remove();
     const last = subs.lastChild;
     // A passer-by yields the instant a story speaker has the floor.
     if (last && (last.classList.contains('passer') || last.dataset.k === name + '|' + msg)) last.remove();
@@ -4061,6 +4063,7 @@ function use(a0) {
       const house=ROOM.view().L.house;
       if(house.climb)return;
       house.climb=.001;
+      renderHearthVoice(null);
       setStance('');
       document.getElementById('siteBanner')?.remove();
       // A completed signal survives an interruption on the sill. The player
@@ -4069,13 +4072,13 @@ function use(a0) {
       house.farewellTime=resolved ? .72 : 1.9;
       document.body.classList.add('breachFarewell');
       if(f.dawn&&!resolved){
-        chat('Elias',f.dawn.bridgeReply?'Just like the bridge. Two knocks.':'Twice on the sill. So I know you’re there.');
+        chat('Elias',f.dawn.bridgeReply?'Just like the bridge. Two knocks.':'Twice on the sill. So I know you’re there.','sillCall');
         let once=false;
         sillCue=sceneCue('Knock',()=>{
           house.knockAt=house.farewellTime;sfx('cord');buzz(12);
           if(!once){once=true;return 'Again'}
           f.dawn.sillReply=true;save(true);
-          chat('Elias','There you are. Now go.');
+          chat('Elias','There you are. Now go.','sillCall');
           sfx('answerCord');
           house.farewellTime=Math.min(.72,house.farewellTime);
         },()=>!paused&&!lost&&!document.hidden&&!failures&&house.farewellTime>0);
@@ -9117,7 +9120,7 @@ function overlapsTag(l,r,top,y){
 }
 function drawPeople(){
   const nearby=r3.nearPeople;
-  if(!nearby?.length)return;
+  if(!nearby?.length||ROOM.house?.alarm&&ROOM.house.close>.1)return;
   const tale=inTale();
   const W=ui.width,H=ui.height,D=DPR;
   nearby.sort((a,b)=>a.range-b.range);
@@ -9730,6 +9733,25 @@ questCard.addEventListener('click', () => {
 });
 const focusButton=$('#bFocus');
 let hudFocused=false;
+// Household speech lives on the room clock. A line survives a pause, a
+// rotation or hiding the controls, and never folds with the quest hint.
+const hearthVoice=document.createElement('div');
+hearthVoice.id='hearthVoice';
+hearthVoice.setAttribute('role','status');
+hearthVoice.setAttribute('aria-atomic','true');
+const hearthName=document.createElement('b'),hearthLine=document.createElement('span');
+hearthVoice.append(hearthName,hearthLine);
+const hudRoot=$('#hud');
+function renderHearthVoice(house){
+  if(!house?.text||house.lastSeal||house.climb||(!house.alarm&&!hudFocused)){
+    if(hearthVoice.parentNode)hearthVoice.remove();
+    return;
+  }
+  const slot=hudFocused?hudRoot:questCard.parentElement;
+  if(slot!==hearthVoice.parentNode)slot.appendChild(hearthVoice);
+  hudText(hearthName,house.speaker);
+  hudText(hearthLine,house.text);
+}
 function focusHud(active){
   hudFocused=active;
   document.body.classList.toggle('hudFocus',active);
@@ -9740,7 +9762,7 @@ function focusHud(active){
 try{focusHud(localStorage.getItem('pocketrealms.focusHud')==='1');}catch{}
 focusButton.addEventListener('click',()=>{
   const active=!hudFocused;
-  focusHud(active);
+  focusHud(active);renderHearthVoice(ROOM.house);
   try{localStorage.setItem('pocketrealms.focusHud',active?'1':'0');}catch{}
   if(!active)tracker.replay();
   if(!active&&!inTale())toast('Full HUD');
@@ -9834,6 +9856,8 @@ function storyHint(goal){
   return goal.hint;
 }
 function renderQuest() { // the objective chip: what to do now, how far, and which way; then up to two quests from the locals
+  const house=ROOM.house;
+  renderHearthVoice(house);
   const exploring=exploringEclipse();
   const lesson=collegeAssignment();
   const q = exploring||lesson ? null : starterQuest(), on = activeQuests();
@@ -9877,7 +9901,7 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
   if(local){
     h='<div class="obj"><b>'+jesc(local.name)+'</b>'+gps+'</div><small id="storyHint">'+jesc(local.sub)+'</small>';
   }else if(ROOM.chapter){
-    const [name,hint]=chapterHint(P.stats.lostForest,true);
+    const [name,hint]=chapterHint(P.stats.lostForest,!house?.alarm);
     h='<div class="obj hearthGoal"><b>'+name+'</b>'+(quiet?'':gps)+'</div><small id="storyHint">'+hint+'</small>';
   }
   if (h !== questHtml) {
@@ -10135,7 +10159,7 @@ function hud(dt) {
   questElapsed+=dt;
   if ((hudT -= dt) > 0) return; hudT = 0.25; jobsTick(); npcTick();
   if(tracker.phase&&tracker.phase!=='compact'){
-    tracker.tick(questElapsed,SET.longMessages,paused||hudFocused||P.dead||document.hidden||
+    tracker.tick(questElapsed,SET.longMessages,paused||hudFocused||!!hearthVoice.parentNode||P.dead||document.hidden||
       document.body.matches('.scene,.cut,.catching,.cinePage,.huntCine,.chapcard,.breachFarewell,.birchSignal,.inInsert,.threadWait,.boss,.menu-open,.photo'));
   }
   questElapsed=0;

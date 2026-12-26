@@ -118,12 +118,20 @@ for(const leave of [false,true]){
   use(choice[0].toUpperCase()+choice.slice(1),x,z,choice==='search'?study:null);
   if(choice!=='help')use('Talk');
   use('Take cord',10,7,study);use('Bind');use('Hold');use('Answer');
+  for(let i=0;i<425;i++)tickHouse(L,.05,7,3);
+  assert.match(L.house.text,/leave a light/);
+  assert.equal(L.house.speaker,'Elias');
+  assert.equal(L.house.people[0].talking,false);
   if(leave){
     tickHouse(L,.05,10,7);
+    assert.equal(L.house.text,null);
+    assert.equal(L.house.focus,null);
     assert.ok(!f.promise);
     use('Answer');
   }
-  use(promise);use('Unlatch',10,1);
+  use(promise);
+  if(!leave)assert.match(L.house.text,promise==='Keep lit'?/know the way/:/home, too/);
+  use('Unlatch',10,1);
   assert.equal(f.promise,promise==='Keep lit'?'light':'home');
   assert.equal(f.household.response,choice);
   assert.equal(f.household.escape,'open');
@@ -132,6 +140,23 @@ for(const leave of [false,true]){
 }
 console.log('32 combinations of decisions, promises, prior practice and room restores passed');
 
+// A restored room has no volatile speech state. Only the next relevant
+// instruction should be voiced, with no change to the saved choices.
+for(const [progress,cue] of [
+  [{},/feet below/],[{response:'warn'},/split boards/],
+  [{thread:1},/desk/],[{thread:2},/wrist/],
+  [{thread:3,response:'help'},/cellar door/],
+  [{thread:3,held:true},/face/],[{thread:3,held:true,practiced:true},/practised/],
+  [{thread:3,escape:'latched'},/latch/],[{thread:3,escape:'open'},/Feet first/]
+]){
+  const f={...create(),household:progress},saved=JSON.stringify(f),L=room(f);
+  for(let i=0;i<30;i++)tickHouse(L,.05,7,4);
+  assert.equal(L.house.speaker,'Elias');
+  assert.match(L.house.text,cue);
+  for(let i=0;i<550;i++)tickHouse(L,.05,7,4);
+  assert.equal(L.house.text,null);
+  assert.equal(JSON.stringify(f),saved);
+}
 for(const rested of [true,false]){
   const L=room({edition:1,step:8,seen:rested?{rest:'song'}:{},household:{tea:3}});
   L.house.text='A passing comment.';

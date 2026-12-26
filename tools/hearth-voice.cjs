@@ -1,0 +1,90 @@
+// Isolated story slot. Use the real touch actions and renderer at each station.
+const {webkit}=require('playwright'),assert=require('node:assert/strict');
+const base=process.env.BASE||'http://127.0.0.1:8203';
+(async()=>{
+ const browser=await webkit.launch({executablePath:process.env.WEBKIT});
+ try{
+ const p=await browser.newPage({viewport:{width:435,height:640},isMobile:true,hasTouch:true,serviceWorkers:'block'});
+ const errors=[];
+ p.on('pageerror',e=>errors.push(e.stack));
+ p.on('console',m=>{if(/frame failed|checkpoint failed|shader error/i.test(m.text()))errors.push(m.text())});
+ p.setDefaultTimeout(12000);
+ await p.route('https://**',r=>r.request().url().startsWith(base+'/')?r.continue():r.abort());
+ await p.addInitScript(()=>localStorage.setItem('pocketrealms.focusHud','1'));
+ const shot=async id=>{if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/'+id+'.jpg'})};
+ const tap=async name=>p.locator('#bUse,#useMore button').filter({hasText:name}).first().tap();
+ const spot=async(x,z)=>{
+   await p.evaluate(([x,z])=>{
+     const r=__game.room.view();
+     Object.assign(__game.P,{x:(r.x+x)*16,y:(r.y+z)*16,vx:0,vy:0});
+   },[x,z]);await p.waitForTimeout(440);
+ };
+ const check=async id=>{
+   await p.waitForTimeout(380);await shot(id);
+   const result=await p.evaluate(()=>{
+     const h=__game.room.house,voice=document.querySelector('#hearthVoice');
+     const subs=document.querySelector('#subs');
+     if(!voice)return {line:subs.innerText,count:subs.querySelectorAll('.sillCall,.lampCall').length};
+     const box=voice.getBoundingClientRect();
+     const overlaps=[...document.querySelectorAll('#bUse,#useMore button,#bFocus,#bPhone,.miniwrap,#quest')].some(el=>{
+       const b=el.getBoundingClientRect();
+       return b.width&&b.height&&b.left<box.right&&b.right>box.left&&b.top<box.bottom&&b.bottom>box.top;
+     });
+     return {speaker:voice.firstChild.textContent,line:voice.lastChild.textContent,expected:h?.text,
+       visible:!!(box.width&&box.height&&box.top>=0&&box.left>=0&&box.right<=innerWidth+1&&box.bottom<=innerHeight&&
+         !overlaps&&getComputedStyle(voice).visibility==='visible'&&voice.scrollHeight<=voice.clientHeight+1)};
+   });
+   console.log(id,result.speaker||'Sill',result.line);
+   if(['knock','reply','landing'].includes(id)){
+     assert.equal(result.count,1);
+     assert.match(result.line,{knock:/Twice/,reply:/There you are/,landing:/Two pulls/}[id]);
+   }else{
+     assert.equal(result.visible,true,id+' clipped, missing or obstructed');
+     assert.equal(result.speaker,({help:'Daniel',hold:'At the cellar'})[id]||'Elias');
+     assert.equal(result.line,result.expected);
+     if(['promise','wide','shown','returned'].includes(id))assert.match(result.line,/leave a light/);
+   }
+ };
+ try{
+   await p.goto(base+'/play.html?canon',{waitUntil:'domcontentloaded'});
+   await p.tap('#start.ready #tapGo');await p.tap('#enter');
+   await p.waitForSelector('#chronicle.in',{timeout:70000});await p.tap('.ch-skip');
+   await p.waitForSelector('#chronicle',{state:'detached'});
+   await p.evaluate(()=>{
+     Object.assign(__game.P.stats.lostForest,{step:1,seen:{measure:true,waking:true,reach:true}});
+     Object.assign(__game.P,{x:440.5*16,y:201.9*16});
+   });
+   await tap('Enter cottage');
+   await p.waitForFunction(()=>__game.room.view()?.L.house?.alarm);
+   await p.waitForTimeout(3100);await check('arrival');
+   await spot(7,4);await tap('Help');await check('help');
+   await spot(10,6.7);await tap('Take cord');await check('desk');
+   if(process.env.WAIT_HINT){
+     await p.tap('#bFocus');
+     await p.waitForSelector('#hearthVoice',{state:'detached',timeout:30000});
+     await p.waitForTimeout(550);
+     assert.ok(await p.isVisible('#quest #storyHint'));
+     assert.match(await p.innerText('#quest #storyHint'),/Carry the thread/);
+     await shot('objective');await p.tap('#bFocus');
+   }
+   await spot(7,4);await tap('Bind');await check('bind');
+   await tap('Hold');await check('hold');
+   await p.waitForFunction(()=>!__game.room.house.people.some(a=>a.goAt!=null&&a.z<6.7));
+   await tap('Answer');await p.waitForTimeout(380);await check('promise');
+   await p.tap('#bFocus');await check('portrait');
+   await spot(9,6);
+   assert.equal(await p.locator('#hearthVoice').count(),0);
+   assert.ok(!await p.evaluate(()=>__game.P.stats.lostForest.promise));
+   await spot(7,4);await tap('Answer');await check('returned');
+   await p.tap('#bFocus');
+   await p.setViewportSize({width:640,height:435});await check('wide');
+   await p.tap('#bFocus');await check('shown');
+   await tap('Thank him');await check('thanks');
+   assert.equal(await p.evaluate(()=>__game.P.stats.lostForest.promise),'home');
+   await spot(10,1.3);await tap('Unlatch');await check('latch');
+   await tap('Climb out');await check('knock');await p.tap('#sceneCue');await p.tap('#sceneCue');
+   await check('reply');await p.waitForFunction(()=>__game.P.stats.lostForest.step===2);await check('landing');
+   assert.deepEqual(errors,[]);
+ }catch(e){console.log(errors,await p.locator('#quest,#bUse,#useMore').allTextContents());await shot('error');throw e}
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

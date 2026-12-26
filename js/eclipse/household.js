@@ -41,7 +41,10 @@ export function populate(L,f,lastSeal=false){
     if(h.family&&!h.mem.response&&!h.mem.thread){
       for(const name of Object.keys(stations))add(name,'guest');
     }
-    if(h.alarm&&h.mem.escape)h.escape=h.mem.escape;
+    if(h.alarm){
+      if(h.mem.escape)h.escape=h.mem.escape;
+      h.next=1.1;
+    }
     if(f.step===8){
       h.recovery=true;h.rested=!!f.seen?.rest||f.edition!==1;add('Daniel','latch');h.people[0].seated=true;
       add('Elena','tea');
@@ -110,6 +113,23 @@ const chatter={
 // The practice line belongs to this room visit. Only a completed
 // exchange becomes a memory, never a real escape or a consumed spool.
 const byLatch=(x,z)=>Math.hypot(x-10,z-.52)<1.48;
+// Reconstruct the next spoken cue from the actual checkpoint. No timers
+// or dialogue cursors go into the save, including on a return to the sill.
+function cellarCue(h){
+  const m=h.mem;
+  if(h.escape==='open')return 'Feet first. I’ve got this end. Run to the lamp by the birches.';
+  if(h.escape)return 'Right of the fire. Lift the latch. I’ll feel you through the thread.';
+  if(m.thread===3){
+    if(m.response&&!m.held)return 'Put your weight here. Hold the cellar door with me!';
+    return m.practiced?'Can you feel that? Just like we practised. Look at me a moment.':
+      'There. I can hold it now. Let me see your face.';
+  }
+  if(m.thread===2)return 'Here. Round my wrist, then yours. Leave enough to reach the trees.';
+  if(m.thread===1)return 'The red thread. On my writing desk, to your right.';
+  if(h.family&&!m.response)return 'Listen. We stopped walking. Those feet below us didn’t.';
+  return 'Stay off the split boards! Come here, quickly.';
+}
+
 export function tickHouse(L,dt,x,z){
   const h=L.house;
   h.time+=dt;
@@ -128,11 +148,16 @@ export function tickHouse(L,dt,x,z){
       if(h.answered===2)say(h,h.people[0],h.repeat?'You waited. I wondered if you would.':'Two back. That’s me saying I heard you.',3.8);
     }
   }
-  if(h.choosing&&Math.hypot(x-h.people[0].x,z-h.people[0].z)>=1.85)h.choosing=false;
-  if(h.focus&&(h.time>=h.until||Math.hypot(x-h.focus.x,z-h.focus.z)>1.95))h.focus=null;
-  h.close+=(Number(!!h.focus)-h.close)*(1-Math.exp(-dt*5));
+  if(h.choosing&&Math.hypot(x-h.people[0].x,z-h.people[0].z)>=1.85){
+    h.choosing=false;h.people[0].askAt=null;h.until=h.time;h.next=h.time+3;
+  }
+  if(h.focus&&((!h.choosing&&h.time>=h.until)||Math.hypot(x-h.focus.x,z-h.focus.z)>1.95))h.focus=null;
+  // Let the last person cross the rug before bringing the lens down to
+  // the child's height. A fast player can bind before Daniel is clear.
+  const crossing=h.focus&&h.departure&&h.people.some(a=>a.goAt!=null&&a.z<6.7);
+  h.close+=(Number(!!h.focus&&!crossing)-h.close)*(1-Math.exp(-dt*5));
   if(h.focus){h.cx=h.focus.x;h.cz=h.focus.z}
-  if(h.time>=h.until)h.text=null;
+  if(!h.choosing&&h.time>=h.until)h.text=null;
   if(h.departure){
     // Everyone moves to a clear aisle first, then through the south door.
     for(let i=h.people.length-1;i>0;i--){
@@ -156,19 +181,20 @@ export function tickHouse(L,dt,x,z){
   }
   for(const a of h.people){
     if(a.goAt!=null)continue;
-    a.talking=!!h.text&&a.name===h.speaker;
-    a.facing=a.talking&&Math.hypot(x-a.x,z-a.z)<2.6;
+    a.talking=!!h.text&&h.time<h.until&&a.name===h.speaker;
+    a.facing=(a.talking||h.choosing&&a===h.focus)&&Math.hypot(x-a.x,z-a.z)<2.6;
     if(h.drill){
       a.facing=true;a.beat+=dt;continue;
     }
     if(a.seated){a.beat+=dt;continue}
+    if(h.alarm&&h.mem.thread===3)a.work='brace';
     if(a.talking&&!(h.departure&&a.name==='Elias')){
       if(h.alarm)a.beat+=dt;
       continue;
     }
     if(h.alarm&&h.mem.thread===3){
       a.yaw=Math.atan2(6.91-a.x,4.38-a.z);
-      a.work='brace';a.beat+=dt;continue;
+      a.beat+=dt;continue;
     }
     if(a.wait>0){
       a.wait-=dt;
@@ -189,11 +215,10 @@ export function tickHouse(L,dt,x,z){
     if(!wait)a.index=(a.index+1)%a.route.length;
   }
   if(h.alarm){
-    if(h.family&&!h.mem.response&&!h.mem.thread){
-      if(h.time>=h.next)say(h,h.people[0],'Listen. We stopped walking. Those feet below us didn’t.',4);
-      return;
+    if(!h.lastSeal&&!h.climb&&!h.choosing&&h.time>=h.next&&h.people[0]?.name==='Elias'){
+      say(h,h.people[0],cellarCue(h));
+      h.next=Infinity; // One reminder per action, never a looping bark.
     }
-    if(h.time>=h.next&&!h.mem.thread)say(h,h.people[0],'Stay off the split boards! Come here, quickly.');
     return;
   }
   if(h.drill||h.college)return;
@@ -236,6 +261,7 @@ export function tickHouse(L,dt,x,z){
   }
 }
 
+const bindingTitles=['Red thread','Bind the thread','Answer Elias'];
 const binding=[
   ['thread','study','Take cord','Red thread','Find the red thread on the writing desk to the right.'],
   ['thread',null,null,null,'Carry the thread to Elias beside the split boards.'],
@@ -333,6 +359,7 @@ export function houseHint(L,includeSpeech=true){
     'Speak to Daniel beside the fire, then leave by the south mat.']:
     ['Two guests','Elena is making tea. Ask her what she needs.'];
   if(h.supper&&!h.mem.spoon)return [L.name,'Speak to Lily by the supper table. She’s counting spoons.'];
+  if(h.alarm&&task)return [bindingTitles[h.mem.thread-1],task[4]];
   if(h.alarm&&!task)return ['Under the cottage','Speak to Elias before the boards give way.'];
   if(h.supper&&h.mem.spoon===3)return [L.name,task?
     task[4]+' Or choose Share meal at the table.':
@@ -399,7 +426,7 @@ export function interact(L,f,action){
     const reply=chooseResponse(h,f,action.choice);
     if(!reply)return;
     line(...reply);
-    h.departure=true;
+    h.departure=true;h.next=h.until+.35;
     // Move Elias back to the east edge of the split before Daniel crosses.
     const keeper=h.people[0];
     keeper.index=0;keeper.wait=0;keeper.work=null;
@@ -410,9 +437,9 @@ export function interact(L,f,action){
     return;
   }
   if(action.job==='hold'){
-    m.held=true;
+    m.held=true;h.focus=h.people[0];
     line('Elias',escapeLine[m.escapeItem]);
-    h.speaker='At the cellar';
+    h.speaker='At the cellar';h.next=h.until+.35;
     return;
   }
   if(action.job==='repeatPull'){
@@ -434,13 +461,14 @@ export function interact(L,f,action){
     h.text=null;h.until=h.time;return;
   }
   if(action.job==='answer'){
-    h.choosing=true;h.focus=h.people[0];
-    line('Elias','What will you tell him?');return;
+    h.choosing=true;h.focus=h.people[0];h.focus.askAt=h.focus.beat;
+    line('Elias','If I’m late coming home… will you leave a light for me?');return;
   }
   if(action.job==='light'||action.job==='home'){
     h.choosing=false;f.promise=action.job;
     h.escape=m.escape='latched';
-    line('Elias',(f.promise==='light'?'I know you will.':'You already have.')+' North window, right of the fire. Two tugs at the birches so I know you’re safe.');
+    h.focus=h.people[0];h.focus.askAt=null;
+    line('Elias',(f.promise==='light'?'Then I’ll know the way.':'You gave me a home, too.')+' Right of the fire. Out the window. Two pulls at the birches so I know you’re safe.');
     return;
   }
   if(action.job==='latch'){
@@ -457,6 +485,7 @@ export function interact(L,f,action){
     else{
       h.focus=h.people[0];
       line('Elias','My sword is under the red banners. If it follows you, cut where it touches the ground.');
+      h.next=h.until+.45;
     }
     return;
   }
