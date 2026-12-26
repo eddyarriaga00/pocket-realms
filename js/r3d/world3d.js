@@ -1,3 +1,4 @@
+import {bladeTrail} from './blade-trails.js';
 import {insertCamera} from './inserts.js';
 import {noticeSuperior} from '../eclipse/standing.js';
 import {railHare} from '../eclipse/echoes.js';
@@ -2913,7 +2914,9 @@ export async function createR3D(G) {
     const r = c.ch.root; r.scale.setScalar(PS*height*((hero||st.house)&&G.room?.L?.chapter?1.39:1)); r.position.set(x / TS, gy(x, y) + sole + (st.lift || 0) * (st.ride ? 1 : PS) + (st.swim ? (c.alt = (c.alt ?? st.alt) + (st.alt - (c.alt ?? st.alt)) * Math.min(1, dt * 5)) : (c.alt = undefined, st.alt || 0)), y / TS); c.lean = (c.lean || 0) + ((st.swim ? (c.sp > 0.4 ? 1.16 : 0.1) : 0) - (c.lean || 0)) * Math.min(1, dt * 6); /* a fall takes time: the knees go first, then the body tips back and settles with one small bounce */
     c.fall = st.down ? Math.min(1, (c.fall ?? (c.fresh ? 1 : 0)) + dt / .52) : 0; c.fresh = false;
     const tip = c.fall * c.fall * (3 - 2 * c.fall), settle = c.fall > .78 ? Math.sin((c.fall - .78) / .22 * Math.PI) * .06 : 0;
-    r.rotation.set(st.down ? -Math.PI / 2 * (tip - settle) : c.lean + (st.pitch || 0) + c.tilt, c.yaw, (st.roll || 0) + c.bank, 'YXZ'); if (st.down) r.position.y += 0.18 * PS * tip;
+    // Spin in render space only. The camera, target lock and movement retain their heading.
+    const spin=st.art?.id==='whirl' && st.art.ph==='act' ? st.art.u*Math.PI*4 : 0;
+    r.rotation.set(st.down ? -Math.PI / 2 * (tip - settle) : c.lean + (st.pitch || 0) + c.tilt, c.yaw-spin, (st.roll || 0) + c.bank, 'YXZ'); if (st.down) r.position.y += 0.18 * PS * tip;
     // People turn their heads to the hero when close and at rest; the hero looks at whoever they face.
     let gazeAt=st.look||null;
     if(!gazeAt&&!hero&&c.sp<.35&&!st.still&&!st.chore&&!st.down&&!G.cut&&!G.cine&&G.P&&!G.P.dead&&!G.P.car){const hx=G.P.x/TS,hz=G.P.y/TS,away=Math.hypot(hx-x/TS,hz-y/TS);if(away>.5&&away<4.2)gazeAt=lookPoint.set(hx,gy(G.P.x,G.P.y)+1.5*PS+(G.P.jz||0)*PS,hz)}
@@ -2931,7 +2934,7 @@ export async function createR3D(G) {
       const fresh=c.handBeat!==G.handBeat;
       punch(c.ch,e.combo|0,fresh?G.fieldForm:'',fresh?e.atkCd:0);
     }
-    animate(c.ch, G.hitStop > 0 ? dt * .12 : dt, { look:gazeAt, back:c.back, twist:c.twist, aerial:st.aerial, stance:st.stance, boxing:st.boxing, swim:!!st.swim, down:st.down?c.fall:0, keepsake:hero&&(e.stats.lostForest?.seen?.farewell==='wrist'||st.chore?.work==='keepThread'||st.chore?.work==='breakGrip'), chore:st.crawl?null:st.chore||(st.rainshade?rainPose:null), /* on hands and knees the hands are on the ground, not on the jar */ kneel:st.kneel, seated:st.seated, splint:st.splint, skating:st.skating, gentle:G.gentle, listening:st.listening, bow:st.bow, air:st.air, dash:st.dash, grip:st.grip, jumpPhase:st.jumpPhase, speed: st.jog ? st.jog : st.still ? 0 : c.sp / PS * 0.8 / Math.max(.6, height), crouch: st.crouch, crawl: st.crawl, pick: st.pick, pickAt: st.pickAt, talk: st.talk, dance: st.dance, cast: st.cast, aim: c.ch.aimNow, recoil: c.ch.recoil });
+    animate(c.ch, G.hitStop > 0 ? dt * .12 : dt, { art:st.art, look:gazeAt, back:c.back, twist:c.twist, aerial:st.aerial, stance:st.stance, boxing:st.boxing, swim:!!st.swim, down:st.down?c.fall:0, keepsake:hero&&(e.stats.lostForest?.seen?.farewell==='wrist'||st.chore?.work==='keepThread'||st.chore?.work==='breakGrip'), chore:st.crawl?null:st.chore||(st.rainshade?rainPose:null), /* on hands and knees the hands are on the ground, not on the jar */ kneel:st.kneel, seated:st.seated, splint:st.splint, skating:st.skating, gentle:G.gentle, listening:st.listening, bow:st.bow, air:st.air, dash:st.dash, grip:st.grip, jumpPhase:st.jumpPhase, speed: st.jog ? st.jog : st.still ? 0 : c.sp / PS * 0.8 / Math.max(.6, height), crouch: st.crouch, crawl: st.crawl, pick: st.pick, pickAt: st.pickAt, talk: st.talk, dance: st.dance, cast: st.cast, aim: c.ch.aimNow, recoil: c.ch.recoil });
     /* Footing. On a slope each foot finds its own ground: the hips settle to the lower foot and the knee of the
        higher one bends, so nobody floats over a dip or sinks a boot into a bank. Near people only. */
     { const F=c.foot||(c.foot={L:0,R:0,off:0}); if(hero)globalThis.__foot=F; const ok=(hero||dP<9*TS)&&!G.indoor&&!st.air&&!st.swim&&!st.down&&!st.ride&&!st.seated&&!st.skating&&!st.aerial&&!st.lift&&!st.alt&&!st.roll&&!st.pitch&&!st.crouch&&!st.crawl;
@@ -3908,7 +3911,8 @@ export async function createR3D(G) {
     } /* take last frame's lean off the spine before the clip is laid over it */
     const touch=touchingPet&&!facing&&!G.cut&&!G.cine&&!P.sit&&P.stance!=='crawl'?touchingPet:null;
     const turnHome=witness?T.MathUtils.smoothstep(witness.t,.63,1.72):0;
-    const me = person(P, pl, heroX+Math.sin(helm)*seat, heroY+Math.cos(helm)*seat, firstBlade?Math.PI:Mo&&mu<.95?rideYaw-Math.PI/2*Math.min(1,Math.max(0,(.92-mu)/.24)):witness?Math.PI-.95*turnHome:vault?Math.PI:G.started ? (touch?Math.atan2(touch.pose.x-P.x/TS,touch.pose.z-P.y/TS):facing && !P.car ? Math.atan2(facing.x - F.x, facing.y - F.y) : rideBoard ? Math.PI + .72 - rideBoard.head + (rideBoard.trick && rideBoard.trick.k === 'spin' ? rideBoard.trick.u * Math.PI * 3 : 0) : Math.PI / 2 - P.angle) : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, {
+    const art=!stow&&!busy&&wep==='blade'&&P.art||null;
+    const me = person(P, pl, heroX+Math.sin(helm)*seat, heroY+Math.cos(helm)*seat, art?Math.PI/2-art.a:firstBlade?Math.PI:Mo&&mu<.95?rideYaw-Math.PI/2*Math.min(1,Math.max(0,(.92-mu)/.24)):witness?Math.PI-.95*turnHome:vault?Math.PI:G.started ? (touch?Math.atan2(touch.pose.x-P.x/TS,touch.pose.z-P.y/TS):facing && !P.car ? Math.atan2(facing.x - F.x, facing.y - F.y) : rideBoard ? Math.PI + .72 - rideBoard.head + (rideBoard.trick && rideBoard.trick.k === 'spin' ? rideBoard.trick.u * Math.PI * 3 : 0) : Math.PI / 2 - P.angle) : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, {
       look:frameChild?.indoors&&frameChild.asElias?heroLook.set(P.x/TS-.35,gy(P.x,P.y)+.68,P.y/TS-.08):
         firstBlade?heroLook.set(P.x/TS,gy(P.x,P.y)+(firstBlade.work==='shadeGrip'?1.88:.44),P.y/TS-1.25):
         witness?heroLook.set(P.x/TS+.77,gy(P.x,P.y)+(witness.name==='Lily'?.72:.98),P.y/TS-.23):
@@ -3916,7 +3920,7 @@ export async function createR3D(G) {
         catchingJar?(frameChild.jar.t>2.7&&frameChild.jar.t<(frameChild.jar.dur||9)-.5&&api._jar?heroLook.set(P.x/TS+(api._jar.position.x-P.x/TS)*5,api._jar.position.y+.05,P.y/TS+(api._jar.position.z-P.y/TS)*5):null):facing&&!P.car&&!G.cine?heroLook.set(facing.x/TS,gy(facing.x,facing.y)+1.5*PS,facing.y/TS):!P.car&&!P.moving&&!G.cine&&!G.cut?passerby(F.x/TS,F.y/TS):null,
       aerial:P.dead?null:over12>.12?'climb':Mo&&mu>.14&&mu<=.72?'mount':(P.riding&&mu>.72)||(P.pk&&P.pk.mode==='fly'&&!P.pk.heli&&!P.pk.plane)?'ride':P.pk?.rock&&P.pk.top?null:P.pk?({glide:'hang',zip:'hang',plunge:'dive',climb:'climb'})[P.pk.mode]||null:null,
       boxing:wep==='fist'&&!busy&&!P.stance&&!(P.dashT>0)&&(G.roadRing?.joined&&!G.roadRing.done||G.fieldGuard),
-      weapon:stow?'fist':wep,weaponStep:atBell?0:opening?.step,unarmedScene:busy&&!bladeShot,
+      art, weapon:stow?'fist':wep,weaponStep:atBell?0:opening?.step,unarmedScene:busy&&!bladeShot,
       listening:listening||!!speaker, skating:rideBoard, rainshade:equipped.umbrella, dash:P.dashT>0&&!P.car&&!P.riding&&!rideBoard, grip:!!(P.car&&(P.car.bike||P.car.cart||P.car.boat&&!P.car.skiff)), seated:cartOn||!!P.sit,
       chore:firstBlade?firstBlade:witness?{work:'keepThread',beat:witness.t}:claw?{work:'breakGrip',beat:claw.t}:vault?{work:'sillBrace',beat:vault}:knock!=null?{work:'knock',beat:knock}:touch?{work:'petReach',beat:2.4-touch.response}:G.birchSignal?{work:'birchPull',beat:G.birchSignal.t}:frameChild?.asElias&&!frameChild.noBaby?{work:'cradle',beat:t,rock:frameChild.rock,sheltered:frameChild.indoors}:frameChild?.jar?{work:'jar',beat:t,wave:frameChild.waveHome>1.8}:firstToll?tollPose:practice?{work:'pullLine',beat:practice.pullAt==null?-1:practice.time-practice.pullAt}:carryPeel?{work:'carryPeel',beat:t}:null,
       air: !!vault || drop<1 || P.jT>0 && !P.dead && !P.car && !P.riding && !P.pk && !rideBoard && !G.onBus,
@@ -4504,11 +4508,32 @@ export async function createR3D(G) {
   const pTele = pool(() => { const g = new T.Group(), a = new T.Mesh(G_RING, bm('#7be08f')), b = new T.Mesh(G_DISC, bm('#7be08f')); g.add(a, b); g.userData = { a, b }; return g; });
   const pLane = pool(() => new T.Mesh(G_PLANE, bm('#ff8a3a')));
   const pOrb = pool(() => { const g = new T.Group(), a = new T.Mesh(new T.SphereGeometry(0.16, 10, 8), bm('#ffffff')), b = new T.Mesh(new T.SphereGeometry(0.34, 10, 8), bm('#7be08f', true)); g.add(a, b); g.userData = { a, b }; return g; });
+  let rightTrail,leftTrail;
+  function bladeLight(P){
+    const ch=chars.get(P)?.ch, art=ch?.art;
+    if(!ch || (!art && !(ch.swingT>0)) || !ch.root.visible || P.dead || !ch.gear.sword ||
+      (ch.wep!=='blade' && ch.wep!=='twin') || G.sceneHandsBusy){
+      rightTrail?.clear(); leftTrail?.clear();
+      return;
+    }
+    if(art){
+      const u=art.u;
+      const cutting=art.ph==='act' && (art.id==='flare'?u<.37:art.id==='cross'?u<=.22||u>=.3&&u<.56:true);
+      // Use simulation seconds, not render frames, so a frozen hit holds its streak.
+      (rightTrail??=bladeTrail(fx)).draw(cutting?ch.gear.sword:null,art,art.elapsed,art.col,true,art.id==='comet');
+      leftTrail?.clear();
+      return;
+    }
+    const t=ch.swingD-ch.swingT,u=t/ch.swingD;
+    (rightTrail??=bladeTrail(fx)).draw(u>=.18&&u<.65?ch.gear.sword:null,ch.swingAtT,t,P.edgeColor,ch.swingCut===2,ch.swingCut===3);
+    if(ch.twin && ch.offBlade){
+      const delayed=u-(ch.swingCut===2?0:.17);
+      (leftTrail??=bladeTrail(fx)).draw(delayed>=.18&&delayed<.65?ch.offBlade:null,ch.swingAtT,t,P.edgeColor,false,false);
+    }else leftTrail?.clear();
+  }
   const RIBN = 48, RIB_IDX = (() => { const a = []; for (let i = 0; i < RIBN - 1; i++) a.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); return a; })(), _c = new T.Color();
   const pRib = pool(() => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(RIBN * 6), 3)); g.setAttribute('color', new T.BufferAttribute(new Float32Array(RIBN * 6), 3)); g.setIndex(RIB_IDX);
     const m = new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, fog: false })); m.frustumCulled = false; return m; });
-  const G_ECHO = (() => { const a = new T.CapsuleGeometry(0.2, 0.55, 3, 8); a.translate(0, 0.62, 0); const b = new T.SphereGeometry(0.24, 10, 8); b.translate(0, 1.3, 0); return mergeGeo([a, b]); })();
-  const pEcho = pool(() => new T.Mesh(G_ECHO, new T.MeshBasicMaterial({ color: '#7fe7ff', transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false })));
   const pSlash = pool(() => { const g = new T.Group(), a = new T.Mesh(G_ARC, bm('#cfe8ff', true)), b = new T.Mesh(G_ARC2, bm('#ffffff', true)); b.position.y = 0.01; g.add(a, b); g.userData = { a, b }; return g; });
   const pRing = pool(() => new T.Mesh(G_BAND, bm('#ffffff', true)));
   const pFlame = pool(() => { const g = new T.Group(); g.add(new T.Mesh(new T.ConeGeometry(0.16, 0.6, 6).translate(0, 0.3, 0), bm('#ff4422', true)), new T.Mesh(new T.ConeGeometry(0.09, 0.4, 5).translate(0, 0.2, 0), bm('#ff7a4a', true))); return g; });
@@ -4559,11 +4584,11 @@ export async function createR3D(G) {
       uniform float uScale, petalOpacity;
       void main(){
         vC = pc;
-        vPet = step(sz, 0.0);
+        vPet = sz < 0.0 ? 1.0 : spin < 0.0 ? -1.0 : 0.0;
         vTurn = vPet > 0.5 ? vec2(cos(spin), sin(spin)) : vec2(1., 0.);
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
         gl_PointSize = clamp(abs(sz) * uScale / -mv.z, 1.5, vPet > 0.5 ? 16.0 : abs(sz) < 0.16 ? 12.0 : 48.0);
-        vA = smoothstep(0.5, 1.6, -mv.z) * mix(1., petalOpacity, vPet);
+        vA = smoothstep(0.5, 1.6, -mv.z) * (vPet<0.0 ? -spin : mix(1., petalOpacity, vPet));
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: `
@@ -4583,6 +4608,13 @@ export async function createR3D(G) {
           vec3 pink = mix(vC*vec3(0.93,0.52,0.68),vC,q.y+0.5);
           float sheen = 0.34*smoothstep(0.48,0.95,e) + 0.19*max(0.0,u*vTurn.y);
           gl_FragColor = vec4(mix(pink,vec3(1.0,0.87,0.91),sheen),vA*(1.0-smoothstep(0.82,1.0,e)));
+        } else if(vPet<0.0) {
+          // Hot centre with four fine rays and a soft coloured halo.
+          vec2 a=abs(d);
+          float core=1.-smoothstep(.02,.24,a.x+a.y);
+          float ray=(1.-smoothstep(.0,.052,min(a.x,a.y)))*(1.-smoothstep(.08,.49,max(a.x,a.y)));
+          float halo=1.-smoothstep(.0,.24,dot(d,d));
+          gl_FragColor=vec4(mix(vC,vec3(1.),.6*core),vA*min(1.,core+ray+.25*halo*halo));
         } else {
           float r = dot(d,d);
           if (r > 0.25) discard;
@@ -4656,9 +4688,17 @@ export async function createR3D(G) {
       particleData[i+3] = c.r; particleData[i+4] = c.g; particleData[i+5] = c.b;
       particleData[i+6] = s; particleData[i+7] = spin;
     };
-    for (const p of G.parts) { if (p.col === 'ghost') continue; if (p._z === undefined) p._z = (p.y + 10) / TS; const gyy = gy(p.x, p._z * TS); put(p.x / TS, gyy + Math.max(0, (p._z * TS - p.y)) * HK, p._z, colOf(p.col === 'smoke' ? '#c4ccda' : p.col), p.col === 'smoke' ? 0.3 : 0.07 * (p.sz || 1) + 0.05); }
+    // Foot sparks travel through the existing point stream. No overlapping
+    // capsule meshes in front of the character or separate draws per echo.
+    for(const gh of G.ghosts){
+      const k=gh.life/.28,y=gy(gh.x,gh.y)+.04+(1-k)*.18;
+      const x=gh.x/TS,z=gh.y/TS,dx=gh.dx*(2-k),dz=gh.dz*(2-k);
+      put(x+dx,y,z+dz,colOf('#bff8ff'),.14*k,-k);
+      put(x-dx,y+.08,z-dz,colOf('#66c7fe'),.11*k,-k);
+    }
+    for (const p of G.parts) { if (p._z === undefined) p._z = (p.y + 10) / TS; const gyy = gy(p.x, p._z * TS); put(p.x / TS, gyy + Math.max(0, (p._z * TS - p.y)) * HK, p._z, colOf(p.col === 'smoke' ? '#c4ccda' : p.col), p.col === 'smoke' ? .3 : .044*(p.sz||1)+.052, p.col==='smoke'?0:-Math.min(1,p.life*6)); }
     for (const c of G.critters) { if (c.kind === 'fly') { if (nightK > 0.3) put(c.x / TS, gy(c.x, c.y) + 0.5 + c.h * 0.06, c.y / TS, colOf('#9ffff0'), 0.05 + c.glow * 0.08); } else if (c.kind === 'bfly') put(c.x / TS, gy(c.x, c.y) + 0.7 + Math.sin(t * 9 + c.t) * 0.15, c.y / TS, colOf(c.col), 0.1); else if (c.kind === 'bird') put(c.x / TS, gy(c.x, c.y) + 7 + c.h * 0.05, c.y / TS, colOf('#2a3148'), 0.22); }
-    for (const s of G.impacts) put(s.x / TS, gy(s.x, s.y + 8) + 0.9, (s.y + 8) / TS, colOf('#ffffff'), (s.big ? 0.5 : 0.3) * (1.2 - s.life / s.max));
+    for (const s of G.impacts) put(s.x / TS, gy(s.x, s.y + 8) + 0.9, (s.y + 8) / TS, colOf('#ffffff'), (s.big ? .32 : .22)*(1.2-s.life/s.max), -s.life/s.max);
     // weather round the camera: snow on the frostfields and in a blizzard, rain, embers over Ashgrove
     rainTick(dt, t, put); const cl = G.clock, tile = world.tileAt(P.x, P.y), mode = G.indoor ? '' : cl.blizzard ? 'bliz' : cl.snow ? 'snow' : cl.rain ? '' : FL === 2 ? 'ember' : (FL === 1 && tile === SNOW) ? 'snow' : '';
     // Follow the rendered shower as it builds and clears, so a change of
@@ -4729,14 +4769,32 @@ export async function createR3D(G) {
       const g = pTele.get(), r = tl.r / TS, tc = tl.rift ? '#c47cff' : '#7be08f'; g.userData.a.material.color.set(tc); g.userData.b.material.color.set(tc); g.position.set(tl.x / TS, gy(tl.x, tl.y) + 0.14, tl.y / TS); g.userData.a.scale.set(r, 1, r * 0.625); g.userData.b.scale.set(r * u + 0.001, 1, r * 0.625 * u + 0.001); g.userData.a.material.opacity = 0.6 + u * 0.4; g.userData.b.material.opacity = 0.18 + u * 0.3; }
     pTele.end(); pLane.end();
     pOrb.begin(); for (const o of G.orbs) { const g = pOrb.get(); g.position.set(o.x / TS, gy(o.x, o.y + 10) + (o.hz ?? 0.75), (o.y + 10) / TS); g.userData.a.material.color.set(o.laser ? '#ffe2ec' : o.fire ? '#fff1b8' : '#eaffea'); g.userData.b.material.color.set(o.laser ? '#ff3a6a' : o.fire ? '#ff7a2a' : '#5fe08a'); g.userData.b.scale.setScalar(1 + Math.sin(t * 20) * 0.15); lightAt(g.position.x, g.position.y, g.position.z, o.laser ? '#ff3a6a' : o.fire ? '#ff8232' : '#6ee68c', 4, 6); } pOrb.end();
+    bladeLight(P);
     pSlash.begin(); for (const s of G.slashes) { const g = pSlash.get(), u = 1 - s.life / s.max, k = (s.fin ? 1.0 : 0.75) * (0.85 + u * 0.35); g.position.set(s.x / TS, gy(s.x, s.y + 12) + 0.95, (s.y + 12) / TS); g.rotation.set(0, -s.a + (0.5 - u) * 1.2, 0); g.rotation.z = Math.sin(s.a * 3) * 0.25; g.scale.setScalar(k); g.userData.a.material.opacity = (1 - u) * (s.eclipse ? 1 : .35); g.userData.a.material.blending=s.eclipse ? T.NormalBlending : T.AdditiveBlending; { const sc = s.eclipse ? '#080414' : s.col || '#cfe8ff'; if (g.userData.c !== sc) { g.userData.c = sc; g.userData.a.material.color.set(sc); g.userData.b.material.color.set(s.col ? '#ffffff' : '#ffffff'); } } g.userData.b.material.opacity = (1 - u) * 0.8; } pSlash.end();
-    // sword-art ribbons: a tall glowing curtain that follows the blade and burns out behind it
-    pRib.begin(); for (const r of G.ribbons) { const pts = r.pts; if (pts.length < 2) continue; const m = pRib.get(), g = m.geometry, pa = g.attributes.position.array, ca = g.attributes.color.array; _c.set(r.col); let n = 0;
-      for (let i = Math.max(0, pts.length - RIBN); i < pts.length; i++) { const q = pts[i], u = q.age < 0 ? 0 : Math.max(0, 1 - q.age / 0.3), x = q.x / TS, z = (q.y + 12) / TS, y = gy(q.x, q.y + 12), hw = 0.1 + 0.3 * u * (r.w / 3);
-        pa.set([x, y + 0.92 - hw, z, x, y + 0.92 + hw, z], n * 6); const k = u * u * 1.5; ca.set([_c.r * k * 0.5, _c.g * k * 0.5, _c.b * k * 0.5, Math.min(1, _c.r * k + u * 0.35), Math.min(1, _c.g * k + u * 0.35), Math.min(1, _c.b * k + u * 0.35)], n * 6); n++; }
-      g.setDrawRange(0, Math.max(0, (n - 1) * 6)); g.attributes.position.needsUpdate = g.attributes.color.needsUpdate = true; } pRib.end();
-    // dash afterimages: cyan echoes of the hero, fading where they stood
-    pEcho.begin(); for (const gh of G.ghosts) { const m = pEcho.get(); m.position.set(gh.x / TS, gy(gh.x, gh.y), gh.y / TS); m.material.opacity = Math.min(0.55, gh.life * 2); const k = 0.9 + gh.life * 0.5; m.scale.set(k, 1, k); } pEcho.end();
+    // Companion whirl. Reveal the strip as the turn reaches each point.
+    pRib.begin();
+    for (const r of G.ribbons) {
+      const pts=r.pts;
+      if(pts.length<2)continue;
+      const m=pRib.get(), g=m.geometry, {position,color}=g.attributes;
+      _c.set(r.col);
+      let n=0;
+      for(let i=Math.max(0,pts.length-RIBN);i<pts.length;i++){
+        const q=pts[i];
+        if(q.age<0)break;
+        if(q.age>=.3)continue;
+        const u=1-q.age/.3, x=q.x/TS, z=(q.y+12)/TS, y=gy(q.x,q.y+12)+.71, hw=.22*u;
+        const k=u*u, j=n++*2;
+        position.setXYZ(j,x,y-hw,z); position.setXYZ(j+1,x,y+hw,z);
+        color.setXYZ(j,_c.r*k*.18,_c.g*k*.18,_c.b*k*.18);
+        color.setXYZ(j+1,_c.r*k+u*.23,_c.g*k+u*.23,_c.b*k+u*.23);
+      }
+      g.setDrawRange(0,Math.max(0,n-1)*6);
+      if(n>=2)for(const a of [position,color]){
+        a.clearUpdateRanges();a.addUpdateRange(0,n*6);a.needsUpdate=true;
+      }
+    }
+    pRib.end();
     pRing.begin();
     for (const r of G.rings) { const m = pRing.get(), u = 1 - r.life / r.max, s = Math.max(0.05, r.r / TS * (0.3 + u * 0.7)); m.position.set(r.x / TS, gy(r.x, r.y) + 0.2, r.y / TS); m.scale.set(s, 1, s); m.material.color.set(r.col || '#ffffff'); m.material.opacity = (1 - u) * 0.9; }
     for (const w of G.waves) { const m = pRing.get(), s = Math.max(0.05, w.r / TS); m.position.set(w.x / TS, gy(w.x, w.y) + 0.25, w.y / TS); m.scale.set(s, 1, s * 0.67); m.material.color.set('#ffb347'); m.material.opacity = Math.min(1, w.life * 2); }
@@ -5531,8 +5589,15 @@ export async function createR3D(G) {
       storyK=0;storyShot=null;storyId='';storyOff=0;
       followX=px;followZ=pzT;followHeight=py;first=false;
     } else {
-      const k=-Math.expm1(-dt*12);
+      // A thrust covers four tiles in .18s. Keep the shoulder in frame even
+      // when a tree shortens the camera arm. Walking stays damped.
+      const fast=!building&&!G.sceneHandsBusy&&(P.dashT>0||P.art?.ph==='act');
+      const k=-Math.expm1(-dt*(fast?32:12));
       followX+=(px-followX)*k;followZ+=(pzT-followZ)*k;
+      if(fast){
+        const dx=px-followX,dz=pzT-followZ,d=Math.hypot(dx,dz);
+        if(d>.31){followX=px-.31*dx/d;followZ=pzT-.31*dz/d}
+      }
       followHeight+=(py-followHeight)*(-Math.expm1(-6*dt));
     }
     tgt.set(followX,followHeight,followZ);

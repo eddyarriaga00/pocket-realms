@@ -416,11 +416,11 @@ const FEATS = [
 const needXP = l => 30 + 25 * l;
 // sword arts: a wind-up (pre), the strike (act) and a recovery (post). Movement is locked for all three, so timing them matters.
 const ARTS = {
-  comet: { name: 'Comet Thrust', el: 'cryo', lvl: 1, cd: 5, col: '#8fd3ff', rgb: '143,211,255', pre: 0.2, act: 0.18, post: 0.2, key: 1, desc: 'Cryo. A lunging thrust that pierces everything in a line.' },
-  whirl: { name: 'Gale Whirl', el: 'anemo', lvl: 3, cd: 7, col: '#5fe0c8', rgb: '95,224,200', pre: 0.18, act: 0.4, post: 0.2, key: 2, desc: 'Anemo. Two full spins that hit everything around you three times, and swirl any element they touch.' },
-  flurry: { name: 'Sixfold Rush', el: 'electro', lvl: 5, cd: 11, col: '#c99bff', rgb: '201,155,255', pre: 0.22, act: 0.78, post: 0.26, key: 3, desc: 'Electro. Six fast cuts at one target; the sixth hits hardest.' },
-  flare: { name: 'Flare Rise', el: 'pyro', lvl: 6, floor: 2, cd: 6, col: '#ff6a2b', rgb: '255,106,43', pre: 0.18, act: 0.42, post: 0.22, key: 4, desc: 'Pyro. An upswing that sends three fire geysers out along the ground.' },
-  cross: { name: 'Cross Ember', el: 'pyro', lvl: 8, floor: 2, cd: 9, col: '#ff5a7a', rgb: '255,90,122', pre: 0.2, act: 0.52, post: 0.24, key: 5, desc: 'Pyro. Two cuts in an X that burns, then bursts.' },
+  comet: { name: 'Comet Thrust', el: 'cryo', lvl: 1, cd: 5, col: '#8fd3ff', pre: 0.2, act: 0.18, post: 0.2, key: 1, desc: 'Cryo. A lunging thrust that pierces everything in a line.' },
+  whirl: { name: 'Gale Whirl', el: 'anemo', lvl: 3, cd: 7, col: '#5fe0c8', pre: 0.18, act: 0.4, post: 0.2, key: 2, desc: 'Anemo. Two full spins that hit everything around you three times, and swirl any element they touch.' },
+  flurry: { name: 'Sixfold Rush', el: 'electro', lvl: 5, cd: 11, col: '#c99bff', pre: 0.22, act: 0.78, post: 0.26, key: 3, desc: 'Electro. Six fast cuts at one target; the sixth hits hardest.' },
+  flare: { name: 'Flare Rise', el: 'pyro', lvl: 6, floor: 2, cd: 6, col: '#ff6a2b', pre: 0.18, act: 0.42, post: 0.22, key: 4, desc: 'Pyro. An upswing that sends three fire geysers out along the ground.' },
+  cross: { name: 'Cross Ember', el: 'pyro', lvl: 8, floor: 2, cd: 9, col: '#ff5a7a', pre: 0.2, act: 0.52, post: 0.24, key: 5, desc: 'Pyro. Two cuts in an X that burns, then bursts.' },
 };
 const ART_ICON = { comet: '➹', whirl: '✺', flurry: '✦', flare: '✹', cross: '✕' };
 const artOpen = A => P.lvl >= A.lvl && (!A.floor || P.maxFloor >= A.floor);
@@ -999,7 +999,19 @@ function burst(x, y, col, n = 8, sp = 40, life = 0.5, grav = 60) {
   if (parts.length > 420) return;
   for (let i = 0; i < n; i++) { const a = rand(0, 7); parts.push({ x, y, vx: Math.cos(a) * rand(sp * 0.3, sp), vy: Math.sin(a) * rand(sp * 0.3, sp) - 20, life, max: life, col, grav, sz: Math.random() < 0.3 ? 2 : 1 }); }
 }
-function float(x, y, text, col = '#fff', big = false) { texts.push({ x, y, text, col, life: big ? 1.2 : 1, big, pop: big ? 0.15 : 0 }); }
+function float(x, y, text, col = '#fff', big = false, reactionTarget) {
+  // Several contacts with the same aura share a callout. Damage and the
+  // reaction itself still resolve for every strike and each separate foe.
+  if(reactionTarget)for(const t of texts){
+    if(t.target===reactionTarget && t.reaction===text){
+      t.text=text+' ×'+(++t.hits);
+      t.life=1.2; t.x=x; t.y=y;
+      return;
+    }
+  }
+  texts.push({x,y,text,col,life:big?1.2:1,big,pop:big?.15:0,
+    target:reactionTarget,reaction:reactionTarget?text:null,hits:1});
+}
 function bolt(x0, y0, x1, y1, jag = 6, life = 0.22) { bolts.push({ ...boltPath(x0, y0, x1, y1, jag), life, max: life, x1, y1 }); }
 function applyUi() {
   const r = document.documentElement.style, o = SET.stickOp ?? 100; r.setProperty('--ui', (SET.ui || 100) / 100);
@@ -1902,7 +1914,8 @@ function doAttack() {
     sfx('bell');
     refreshWinter();
   }
-  if (wid !== 'fist') slashes.push({ eclipse, x: P.x, y: P.y - 12, a: P.angle, life: fin ? 0.2 : 0.16, max: fin ? 0.2 : 0.16, by: P, fin, bat: wid === 'bat', col: PARTY.el() ? EL[PARTY.el()].col : null });
+  if (!eclipse && (wid==='blade'||wid==='twin')) P.edgeColor=EL[PARTY.el()]?.col;
+  else if (wid !== 'fist') slashes.push({ eclipse, x: P.x, y: P.y - 12, a: P.angle, life: fin ? 0.2 : 0.16, max: fin ? 0.2 : 0.16, by: P, fin, bat: wid === 'bat', col: PARTY.el() ? EL[PARTY.el()].col : null });
   const field=fieldCombat() && !P.riding && !duel;
   const link=field?fieldLinks.start(time,wid,time<replyUntil):null;
   replyUntil=0;
@@ -2397,7 +2410,7 @@ function useArt(id) {
   const tgt = artTarget();
   if (tgt) { P.angle = Math.atan2(tgt.y - P.y, tgt.x - P.x); P.face = faceAngle(P.angle); }
   cancelStrike();
-  P.art = { id, ph: 'pre', t: 0, a: P.angle, tgt, hit: new Set(), k: -1, rib: null, moved: 0 };
+  P.art = { id, ph: 'pre', t: 0, a: P.angle, tgt, hit: new Set(), k: -1, u: 0, elapsed: 0, col: A.col, moved: 0 };
   P.cd[id] = A.cd; P.atkT = 0; P.buf = 0; P.dashT = 0; holdAtk = false;
   callout = { text: A.name.toUpperCase(), col: A.col, life: 1.1, max: 1.1 };
   sfx('artCharge'); buzz(10);
@@ -2416,29 +2429,28 @@ function artHit(x, y, r, n, a, A, once) { // damage every foe within r of (x, y)
   if (any) { stop(0.05); shake(0.22, a, 2.5); burst(x, y, A.col, 6, 50, 0.35, 0); }
   return any;
 }
-function ribbonPoint(x, y) { const r = P.art.rib; if (r) r.pts.push({ x, y, age: 0 }); }
 function updateArt(dt) {
   const s = P.art, A = ARTS[s.id], base = (BLADE_DMG[P.blade] + bonus('dmg') + Math.floor(P.lvl / 2)) * pathDmg();
   s.t += dt; P.moving = false;
+  // The rig reads the combat clock, including pauses and hit stop.
+  s.elapsed += dt;
+  s.u = Math.min(1, s.t / A[s.ph]);
   if (s.ph === 'pre') { // the blade rises and gathers light
     if (Math.random() < 0.8) parts.push({ x: P.x + rand(-10, 10), y: P.y - rand(4, 26), vx: 0, vy: -rand(20, 40), life: 0.3, max: 0.3, col: A.col, grav: 0, sz: 1 });
-    if (s.t >= A.pre) { s.ph = 'act'; s.t = 0; s.rib = { pts: [], col: A.col, rgb: A.rgb, w: s.id === 'comet' ? 4 : 3 }; ribbons.push(s.rib); sfx('artRelease'); buzz(20); if (s.id === 'comet') P.iT = Math.max(P.iT, A.act + 0.1); }
+    if (s.t >= A.pre) { s.ph = 'act'; s.t = 0; s.u = 0; sfx('artRelease'); buzz(20); if (s.id === 'comet') P.iT = Math.max(P.iT, A.act + 0.1); }
     return;
   }
   if (s.ph === 'act') {
-    const u = Math.min(1, s.t / A.act);
+    const u = s.u;
     if (s.id === 'comet') { // lunge: 64 px along the aim, piercing everything on the way
       const step = Math.min(64 - s.moved, 360 * dt); s.moved += step;
       move(P, Math.cos(s.a) * step, Math.sin(s.a) * step); P.moving = true; P.walk += dt * 16;
-      parts.push({ x: P.x, y: P.y, vx: 0, vy: 0, life: 0.22, max: 0.22, col: 'ghost', grav: 0, face: P.face });
       const tx = P.x + Math.cos(s.a) * 14, ty = P.y - 10 + Math.sin(s.a) * 10;
-      ribbonPoint(tx, ty); artHit(tx, ty + 4, 16, base * 3 + 2, s.a, A, s.hit);
+      artHit(tx, ty + 4, 16, base * 3 + 2, s.a, A, s.hit);
     } else if (s.id === 'whirl') { // two spins, hits at three points of the turn
       const a = s.a + u * Math.PI * 4; P.face = faceAngle(a);
-      ribbonPoint(P.x + Math.cos(a) * 21, P.y - 9 + Math.sin(a) * 13);
       const k = Math.floor(u * 3); if (k > s.k && k < 3) { s.k = k; artHit(P.x, P.y - 6, 30, Math.round(base * 1.4) + 1, a, A, null); sfx('swing3'); }
     } else if (s.id === 'flare') { // a rising cut, then three geysers walk out along the aim
-      if (u < 0.3) { const a = s.a + 1.2 - (u / 0.3) * 2.4; ribbonPoint(P.x + Math.cos(a) * 18, P.y - 4 - (u / 0.3) * 16 + Math.sin(a) * 6); }
       const k = Math.floor((u - 0.25) / 0.2);
       if (k >= 0 && k < 3 && k > s.k) {
         s.k = k; const d = 18 + k * 17, gx = P.x + Math.cos(s.a) * d, gy = P.y + Math.sin(s.a) * d * 0.8;
@@ -2447,10 +2459,8 @@ function updateArt(dt) {
     } else if (s.id === 'cross') { // two diagonal cuts across the target, then the X bursts
       const tx = s.tgt && !s.tgt.dead ? s.tgt.x : P.x + Math.cos(s.a) * 22, ty = (s.tgt && !s.tgt.dead ? s.tgt.y : P.y + Math.sin(s.a) * 18) - 8;
       if (s.tgt && !s.tgt.dead && !s.tgt.boss) { const d = Math.hypot(s.tgt.x - P.x, s.tgt.y - P.y); if (d > 16) move(P, Math.cos(s.a) * Math.min(d - 14, 160 * dt), Math.sin(s.a) * Math.min(d - 14, 160 * dt)); }
-      const cut = (u0, sx) => { const v = (u - u0) / 0.2; if (v < 0 || v > 1) return false; ribbonPoint(tx + sx * (14 - v * 28), ty - 14 + v * 28); return true; };
-      if (u < 0.22) cut(0, 1);
-      else if (u < 0.3 && s.k < 0) { s.k = 0; artHit(tx, ty + 4, 18, base + 2, s.a, A, null); sfx('swing'); s.rib = { pts: [], col: A.col, rgb: A.rgb, w: 3 }; ribbons.push(s.rib); }
-      else if (u < 0.5) cut(0.28, -1);
+      // A slow frame can cross the whole .22–.30 window. Resolve each edge once.
+      if (u >= .22 && s.k < 0) { s.k = 0; artHit(tx, ty + 4, 18, base + 2, s.a, A, null); sfx('swing'); }
       if (u >= 0.5 && s.k < 1) { s.k = 1; artHit(tx, ty + 4, 18, base + 2, s.a, A, null); sfx('swing3'); s.x = [tx, ty]; }
       if (u >= 0.92 && s.k < 2) {
         s.k = 2; const [bx2, by2] = s.x || [tx, ty]; artHit(bx2, by2 + 4, 26, base * 3 + 4, s.a, A, null);
@@ -2461,9 +2471,7 @@ function updateArt(dt) {
       const k = Math.min(5, Math.floor(u * 6)), su = (u * 6) % 1, side = k % 2 ? 1 : -1, w = k === 5 ? 1.5 : 1.05;
       if (s.tgt && !s.tgt.dead) { const ty = s.tgt.boss ? s.tgt.y : s.tgt.y, d = Math.hypot(s.tgt.x - P.x, ty - P.y); s.a = Math.atan2(ty - P.y, s.tgt.x - P.x); if (d > (s.tgt.boss ? 30 : 14)) move(P, Math.cos(s.a) * Math.min(d - 12, 150 * dt), Math.sin(s.a) * Math.min(d - 12, 150 * dt)); }
       P.face = faceAngle(s.a);
-      const a = s.a + side * w * (1 - 2 * su), R0 = k === 5 ? 22 : 18;
-      if (su < 0.85) ribbonPoint(P.x + Math.cos(a) * R0, P.y - 9 + Math.sin(a) * R0 * 0.75);
-      else if (s.rib.pts.length) { s.rib = { pts: [], col: A.col, rgb: A.rgb, w: k === 5 ? 4 : 3 }; ribbons.push(s.rib); }
+      const a = s.a + side * w * (1 - 2 * su);
       if (k > s.k) {
         s.k = k; sfx(k === 5 ? 'swing3' : 'swing');
         const hx = P.x + Math.cos(s.a) * 13, hy = P.y - 6 + Math.sin(s.a) * 10;
@@ -2471,7 +2479,7 @@ function updateArt(dt) {
         if (k === 5) { shake(0.35, s.a, 3); flash = Math.max(flash, 0.15); }
       }
     }
-    if (u >= 1) { s.ph = 'post'; s.t = 0; }
+    if (u >= 1) { s.ph = 'post'; s.t = s.u = 0; }
     return;
   }
   if (s.t >= A.post) P.art = null;
@@ -2481,7 +2489,7 @@ function geyser(x, y, col) { // a column of fire that bursts out of the ground; 
   rings.push({ x, y, life: 0.3, max: 0.3, r: 12, col }); impacts.push({ x, y: y - 6, life: 0.14, max: 0.14, big: true }); sfx('artRelease'); shake(0.12);
 }
 function botArt(b) { // simulated players fire a whirl of their own now and then, so a boss fight looks like a raid
-  const col = scarfColor(b), rgb = [1, 3, 5].map(i => parseInt(col.slice(i, i + 2), 16)).join(','), rib = { pts: [], col, rgb, w: 3 };
+  const rib = { pts: [], col:scarfColor(b) };
   for (let i = 0; i <= 40; i++) { const a = i / 40 * Math.PI * 4; rib.pts.push({ x: b.x + Math.cos(a) * 20, y: b.y - 9 + Math.sin(a) * 12, age: -i * 0.009 }); }
   ribbons.push(rib); sfx('artRelease');
 }
@@ -4741,6 +4749,7 @@ function petTick(dt) { keepsakeTick(dt); childTick(dt); HUNT.tick(dt);
 const RARITY = [['Common', '#c3cfe0', 1, 'Worn'], ['Uncommon', '#5fe08a', 1.6, 'Fine'], ['Rare', '#47b8ff', 2.4, 'Gleaming'], ['Epic', '#b47cff', 3.4, 'Mythic']];
 const TRINKETS = { hp: ['Charm', 'of Vigor', 8, v => `+${v} max HP`], dmg: ['Ring', 'of Edge', 0.9, v => `+${v} damage`], crit: ['Fang', 'of the Hawk', 4, v => `+${v}% critical hits`],
   speed: ['Feather', 'of Wind', 4, v => `+${v}% speed`], xp: ['Tome', 'of Insight', 5, v => `+${v}% XP`], warm: ['Emberstone', 'of Hearth', 12, v => `${v}% less cold`] };
+const WILD_NAMES={slime:['The Fen Maw','Stormblight'],ember:['Ashheart','Hearthbane']};
 const RARE_NAMES = { slime: ['Glub the Unmelting', 'Old Wobble'], wolf: ['Greyjaw', 'Frostfang'], shade: ['The Whisper', 'Hollow-eye'], ember: ['Cinderling Prime', 'Wickbiter'], boar: ['Tusk-of-Ash', 'Old Soot'] };
 /* ---------- paths: a light class choice, free to swap at camp, opened at level 3 ---------- */
 const PATHS = { '': ['Wanderer', 'No path. Balanced.'], warden: ['Guardian', '+25 max HP and 25% less damage taken, but 15% less damage dealt. Stands in front.'], reaver: ['Reaver', '+25% damage and +8% crit, but takes 20% more damage.'], mender: ['Mender', 'Every third strike heals you and your party for 5. 15% less damage dealt.'] };
@@ -4786,11 +4795,11 @@ function wearTrinket(i, deferSave=false) { // one at a time; max HP moves with i
 function scrapTrinket(i) { const list = P.stats.trinkets, t = list[i]; if (!t) return; if (P.stats.wornI === i) wearTrinket(i,true); list.splice(i, 1); if (P.stats.wornI > i) P.stats.wornI--; give('coin', 5 * (t.r + 1), P.x, P.y - 24); save(); }
 let rareNotice;
 function makeRare(e){
-  const names=RARE_NAMES[e.kind];
+  const names=(inTale()&&WILD_NAMES[e.kind])||RARE_NAMES[e.kind];
   if(!names)return e;
   e.rare=pick(names);
   e.hp=e.max=e.max*3+8;
-  toast(`★ A rare creature prowls nearby: ${e.rare}`,3600);
+  toast(inTale()?`✦ ${e.rare} prowls nearby`:`★ A rare creature prowls nearby: ${e.rare}`,3600);
   rareNotice=toastT;
   sfx('slamWarn');
   return e;
@@ -7426,7 +7435,7 @@ function update(dt) {
       const gain=stanceGain(mag);
       ix*=gain;iy*=gain;
     }
-    if (P.dashT > 0) { sp = 205; ix = Math.cos(P.dashA); iy = Math.sin(P.dashA); P.dashT -= dt; if (Math.random() < 0.7) parts.push({ x: P.x, y: P.y, vx: 0, vy: 0, life: 0.2, max: 0.2, col: 'ghost', grav: 0, face: P.face }); }
+    if (P.dashT > 0) { sp = 205; ix = Math.cos(P.dashA); iy = Math.sin(P.dashA); P.dashT -= dt; }
     else if (mag <= 0.02) { ix = iy = 0; }
     if (SKATE.on) { const o = SKATE.move(dt, ix, iy, mag); if (o) { ix = o[0]; iy = o[1]; sp = o[2]; P.vx = ix; P.vy = iy; P.moving = sp > 4; P.sprintK = 0; } } // on the board: momentum, carving, coasting
     // a short ramp into and out of each step (about 60 ms up, 45 ms down): starts and stops feel smooth, not robotic, and a dash glides out
@@ -7484,7 +7493,10 @@ function update(dt) {
     if (P.dashBuf > 0 && P.dashCd <= 0) dash();
     updateSurvival(dt);
   } else if (revive) updateRevive(dt);
-  if ((P.dashT > 0 || (P.art && P.art.ph === 'act')) && (!ghosts.length || Math.hypot(ghosts[ghosts.length - 1].x - P.x, ghosts[ghosts.length - 1].y - P.y) > 5)) ghosts.push({ x: P.x, y: P.y, face: P.face, life: 0.28 });
+  if ((P.dashT > 0 || (P.art?.ph === 'act' && P.art.moved)) && (!ghosts.length || Math.hypot(ghosts[ghosts.length - 1].x - P.x, ghosts[ghosts.length - 1].y - P.y) > 5)) {
+    const angle=P.art?.a??P.dashA;
+    ghosts.push({x:P.x,y:P.y,dx:-Math.sin(angle)*.11,dz:Math.cos(angle)*.11,life:.28});
+  }
   keepLive(ghosts,dt);
   if (chain.t > 0 && (chain.t -= dt) <= 0) chain.n = 0;
   recordPosition(P);
@@ -7529,8 +7541,13 @@ function update(dt) {
   keepLive(slashes,dt);
   for (const s of shards) { s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 70 * dt; s.vx *= 0.985; s.rot += s.vr * dt; s.life -= dt; } keepLive(shards);
   keepLive(rings,dt);
-  for (const r of ribbons) for (const q of r.pts) q.age += dt;
-  ribbons = ribbons.filter(r => (P.art && P.art.rib === r) || r.pts.some(q => q.age < 0.3));
+  // Companion whirl samples are ordered oldest first.
+  let liveRibbons=0;
+  for (const r of ribbons) {
+    for (const q of r.pts) q.age += dt;
+    if(r.pts.length && r.pts[r.pts.length-1].age < .3) ribbons[liveRibbons++]=r;
+  }
+  ribbons.length=liveRibbons;
   if (callout && (callout.life -= dt) <= 0) callout = null;
   for(let i=pickupFX.length-1;i>=0;i--)if((pickupFX[i].age+=dt)>=.54)pickupFX.splice(i,1);
   for(let i=remains.length-1;i>=0;i--)if((remains[i].life-=dt)<=0)remains.splice(i,1);
@@ -7869,6 +7886,9 @@ function tagBlocked(l,r,top,y){
   const W=ui.width,H=ui.height;
   if(r>W-124*DPR&&y>H-224*DPR||l<132*DPR&&y>H-164*DPR||
      r>W-214*DPR&&y>H-104*DPR)return true;
+  return overlapsTag(l,r,top,y);
+}
+function overlapsTag(l,r,top,y){
   for(let i=0;i<occupiedTags.length;i+=4){
     if(l<occupiedTags[i+1]&&r>occupiedTags[i]&&top<occupiedTags[i+3]&&y>occupiedTags[i+2])return true;
   }
@@ -8032,6 +8052,7 @@ function draw() {
     const u = 1 - callout.life / callout.max, [x, y] = toS(P.x, P.y, 30), sz = 13 * (u < 0.1 ? 1 + (0.1 - u) * 5 : 1);
     ux.globalAlpha = Math.min(1, callout.life * 3);
     ux.font = `800 ${sz * DPR}px ui-rounded, "SF Pro Rounded", Nunito, system-ui, sans-serif`; const tw = ux.measureText(callout.text).width, k = Math.min(1, u * 6);
+    occupiedTags.push(x-tw/2-8*DPR,x+tw/2+8*DPR,y-(sz+3)*DPR,y+5*DPR);
     ux.fillStyle = callout.col; ux.fillRect(x - (tw / 2 + 8 * DPR) * k, y + DPR, (tw + 16 * DPR) * k, 2 * DPR);
     ux.shadowColor = callout.col; ux.shadowBlur = 10 * DPR; label(x, y, callout.text, '#ffffff', sz, callout.col === '#ffb347' ? '#5a3010' : '#0b1a3a'); ux.shadowBlur = 0;
     ux.globalAlpha = 1;
@@ -8044,7 +8065,27 @@ function draw() {
   }
   const ua = useAction();
   if (ua.k === 'Ring') { const [x, y] = toS(ua.bell.x, ua.bell.y, 26); label(x, y, 'Ring the bell (Use)', '#7be08f', 10); }
-  for (const t of texts) { const [x, y] = toS(t.x, t.y + 14, 14); ux.globalAlpha = Math.min(1, t.life * 2); label(x, y, t.text, t.col, (t.big ? (t.text[0] === 'C' ? 17 : 14) : 11) * (1 + t.pop * 3)); ux.globalAlpha = 1; }
+  // Pack in projected space. Moving world Y alone can stack every number
+  // on one pixel when the camera is behind the opponent.
+  for(let i=texts.length-1,drawn=0;i>=0&&drawn<24;i--){
+    const t=texts[i], [x,y]=toS(t.x,t.y+14,14);
+    if(x<0||x>ui.width||y<0||y>ui.height)continue;
+    const size=(t.big?(t.text[0]==='C'?17:14):11)*(1+t.pop*3);
+    const half=(String(t.text).length*.41+.3)*size*DPR, h=(size+5)*DPR;
+    let line=y;
+    for(let row=0;row<6;row++){
+      if(line<h)break;
+      if(!hudZone(x,line)&&!overlapsTag(x-half,x+half,line-h,line)){
+        ux.globalAlpha=Math.min(1,t.life*2);
+        label(x,line,t.text,t.col,size);
+        occupiedTags.push(x-half,x+half,line-h,line+2*DPR);
+        drawn++;
+        break;
+      }
+      line-=h+3*DPR;
+    }
+  }
+  ux.globalAlpha=1;
   // Draw the overlay only for destinations explicitly pinned on the map.
   // Indoor scenes are stored offshore. Never pick a nearest world
   // target from there. Refresh it at the actual door before routing.
@@ -8077,8 +8118,16 @@ function draw() {
 const hudZone = (x, y) => { if (!started || photoOn) return false; const cw = ui.width / DPR, lx = x / DPR, ly = y / DPR; const ch = ui.height / DPR; return cw < 700 && ((lx > cw - 96 && ly < 362) || (lx < 216 && ly < 170) || (bannerOn && ly > ch * 0.25 && ly < ch * 0.385)); };
 function bubble(x, y, txt) {
   if (hudZone(x, y)) return;
-  ux.font = `600 ${10 * DPR}px ui-rounded, "SF Pro Rounded", Nunito, system-ui, sans-serif`;
+  const storyVoice=inTale();
+  ux.font = storyVoice?'italic '+(13*DPR)+'px Georgia, serif':`600 ${10 * DPR}px ui-rounded, "SF Pro Rounded", Nunito, system-ui, sans-serif`;
   const w = ux.measureText(txt).width + 12 * DPR, h = 16 * DPR; x = clamp(x, w / 2 + 4 * DPR, ui.width - w / 2 - 4 * DPR); // keep the whole bubble on the screen
+  if(storyVoice){
+    if(tagBlocked(x-w/2,x+w/2,y-h,y))return;
+    occupiedTags.push(x-w/2,x+w/2,y-h,y);
+    ux.fillStyle='#fff3db';ux.strokeStyle='#17141c';ux.lineWidth=3*DPR;
+    ux.strokeText(txt,x,y);ux.fillText(txt,x,y);
+    return;
+  }
   ux.fillStyle = 'rgba(244,247,251,.95)'; ux.fillRect(x - w / 2, y - h, w, h); ux.fillRect(x - 2 * DPR, y, 4 * DPR, 3 * DPR);
   ux.fillStyle = '#141a2a'; ux.textBaseline = 'middle'; ux.fillText(txt, x, y - h / 2 + DPR); ux.textBaseline = 'bottom';
 }

@@ -47,6 +47,25 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
             const bot={name:'Rowan',lvl:1,x:P.x+50,y:P.y,bot:true};
             duel={bot,hp:50,max:50,t:0,floor:P.maxHp*.15,start:time};
           },
+          art(id){
+            P.lvl=9; P.maxFloor=2; P.cd[id]=0;
+            useArt(id);
+          },
+          delayedCross(){
+            this.stage(14);
+            this.art('cross');
+            updateArt(.25);
+            updateArt(.18); // jump past the old 22–30% contact window
+            const first=P.art.k, hp=this.foe.hp;
+            updateArt(.01);
+            const held=this.foe.hp===hp;
+            updateArt(.1);
+            const second=P.art.k;
+            updateArt(.25);
+            const last=P.art.k;
+            updateArt(.3);
+            return [first,held,second,last,!P.art];
+          },
           opponent(){return duel.bot},
           endSpar(){duel=null},
           checkYield(){
@@ -293,6 +312,45 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         assert.equal((await state()).id,'blade');
         assert.deepEqual(errors,[]);
         console.log(layout,'quickstep, interruption and reload passed');
+        // Drive all five arts on the restored rig. Measure the strip against the
+        // true blade tip, including the smaller body and a camera near trees.
+        for(const id of ['comet','whirl','cross','flare','flurry']){
+          await stage(id==='comet'?53:17);
+          const data=await p.evaluate(id=>new Promise(resolve=>{
+            const {P}=__game;
+            arena.art(id);
+            let visible=0,miss=0,maxBytes=0,off=0;
+            function inspect(){
+              const ch=__r3.chars.get(P).ch;
+              const trail=__r3.scene.getObjectByName('Blade afterlight');
+              if(!P.art){
+                resolve({visible,miss,maxBytes,off,stale:!!trail?.visible});
+                return;
+              }
+              if(ch.art===P.art&&P.art.ph==='act'&&trail?.visible){
+                const g=trail.geometry, last=g.drawRange.count/3+1;
+                const {position,color}=g.attributes;
+                const tip=ch.root.position.clone().set(0,1,0).applyMatrix4(ch.gear.sword.matrixWorld);
+                const head=ch.root.position.clone().setFromMatrixPosition(ch.bones['DEF-head'].matrixWorld).project(__r3.camera);
+                if(Math.abs(head.x)>1||Math.abs(head.y)>1)off++;
+                const bytes=(last+1)*3*(position.array.BYTES_PER_ELEMENT+color.array.BYTES_PER_ELEMENT);
+                maxBytes=Math.max(maxBytes,bytes);
+                const u=P.art.u;
+                const drawing=id==='flare'?u<.37:id==='cross'?u<=.22||u>=.3&&u<.56:true;
+                if(drawing)miss=Math.max(miss,tip.distanceTo(ch.root.position.clone().fromBufferAttribute(position,last)));
+                visible++;
+              }
+              requestAnimationFrame(inspect);
+            }
+            requestAnimationFrame(inspect);
+          }),id);
+          console.log(layout,id,data);
+          assert.ok(data.visible>0 && data.miss<.002 && !data.stale,id+' trail follows the blade and clears');
+          assert.ok(data.maxBytes<=720);
+          if(id==='comet')assert.equal(data.off,0,'lunge carried hero off screen');
+        }
+        assert.deepEqual(await p.evaluate(()=>arena.delayedCross()),[0,true,1,2,true]);
+        assert.deepEqual(errors,[]);
       }catch(e){await shot('failed');console.error(await state());throw e}
       finally{await p.close()}
     }

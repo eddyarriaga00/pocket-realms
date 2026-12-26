@@ -35,10 +35,10 @@ const engine=require('playwright')[process.env.BROWSER||'chromium'];
           let sweep=0;for(let k=1;k<tips.length;k++)sweep+=tips[k].distanceTo(tips[k-1]);
           return {sweep,slid,pommel,rest:c.swingT};
         });
-        // The fist combo: blows two and three carry the wrist well out in front of the chest.
+        // The fist combo: the jab, cross and hook carry the wrist well out in front of the chest.
         if(c.setWep){
           c.setWep('fist');lab.step(i,{},.3);
-          r.blows=[['L',1],['R',2]].map(([side,blow])=>{
+          r.blows=[['L',0],['R',1],['L',2]].map(([side,blow])=>{
             let far=0;CH.punch(c,blow);
             for(let k=0;k<30;k++){lab.step(i,{},1/60);far=Math.max(far,at(B['DEF-hand'+side]).z-at(B['DEF-spine003']).z)}
             lab.step(i,{},.4);return far;

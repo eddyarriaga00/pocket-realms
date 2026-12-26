@@ -1545,10 +1545,15 @@ export function animate(ch, dt, st = {}) {
   // the fist keeps hold of the grip. Aimed in the actor's frame, so it reads the same whatever clip is playing.
   const sw = ch.gear.sword;
   const melee = sw && ch.wep !== 'fist' && !sw.userData.gun();
+  if(st.art!==ch.art){
+    if(st.art)startCut(ch,1,st.art.id==='comet'?3:0);
+    else if(ch.art)ch.swingT=0;
+    ch.art=st.art;
+  }
   if (ch.swingT > 0) {
     if (sw) sw.userData.rest();
     if (melee) fist(ch, 'R', 1);
-    cutPose(ch, dt, sp, !!st.air);
+    cutPose(ch, dt, sp, !!st.air, st.art);
   } else {
     if (sw && ch.swingT > -1) { sw.userData.rest(); ch.swingT = -1; }
     // Fingers close on whatever the hand holds and hang loose when it is empty.

@@ -363,17 +363,46 @@ export function support(ch,point,w){
   reach(ch,'L',point,w,_ew);
 }
 
+// Sword arts share the hand, elbow and planted-foot solve with ordinary cuts.
+// Sample the simulation phase directly so skipping a render never skips a pose change.
+function artFrame(art,k){
+  const u=art.ph==='pre'?0:art.ph==='post'?1:art.u;
+  if(art.id==='comet')return sample(CUTS[3],.19+.36*Math.min(1,u*4),k);
+  if(art.id==='flare')return sample(CUTS[0],.6-.39*Math.min(1,u/.32),k);
+  if(art.id==='whirl'){
+    // Turn the whole character around a lowered centre of gravity. Keep
+    // the point out and let the second pass rise above the first.
+    const lift=u*.36-.18;
+    k.p.set(-.28,lift-.13,.88); k.b.set(-.12,lift,1).normalize();
+    k.l.set(.56,-.2,-.62); k.hasL=true;
+    k.tw=-.08; k.bow=.14; k.dz=.05; k.dy=.13;
+    return k;
+  }
+  // Cross Ember lifts the point on the left between the two diagonal cuts.
+  // Sixfold Rush changes direction every sixth of the active phase.
+  const cross=art.id==='cross';
+  const side=cross&&u>=.3?-1:1;
+  const t=cross?Math.min(1,u<.22?u/.22:u<.30?1:(u-.30)/.2):u*6;
+  const x=-Math.cos(Math.PI*t)*side, front=Math.abs(Math.sin(Math.PI*t));
+  const high=cross?(u<.22?1-2*t:u<.30?-1+2*ease((u-.22)/.08):1-2*t):.2*Math.cos(Math.PI*t);
+  k.p.set(.54*x,.34*high,.45+.45*front);
+  k.b.set(.78*x,.65*high,.25+.75*front).normalize();
+  k.l.set(.54,-.46,-.36*x); k.hasL=true;
+  k.tw=.56*x; k.bow=.18-.12*high; k.dz=.12*front; k.dy=.09;
+  return k;
+}
 // Lay one frame of a cut over the clip. Returns the blend weight used.
 const _fl=new T.Vector3(),_fr=new T.Vector3(),_ql=new T.Quaternion(),_qr=new T.Quaternion();
-export function cutPose(ch,dt,speed=0,air=false){
+export function cutPose(ch,dt,speed=0,air=false,art=null){
   const B=ch.bones,cut=CUTS[ch.swingCut||0],sw=ch.gear.sword;
-  ch.swingT-=dt;
-  const u=1-Math.max(0,ch.swingT)/ch.swingD;
+  if(!art)ch.swingT-=dt;
+  const u=art?(art.ph==='pre'?art.u*.2:art.ph==='act'?.2+.44*art.u:.64+.36*art.u):
+    1-Math.max(0,ch.swingT)/ch.swingD;
   // Straight in when chaining from the last cut; out over the final third.
   const lead=ch.swingLead||0;
   const w=Math.min(1,Math.max(lead,u/.1),(1-u)/.3);
   const env=ease(Math.max(0,w));
-  const k=sample(cut,u,_k);
+  const k=art?artFrame(art,_k):sample(cut,u,_k);
   // Carry the end of the last cut into this one so a chain never snaps.
   const from=ch.swingFrom;
   if(from&&u<.16){

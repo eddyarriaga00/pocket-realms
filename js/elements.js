@@ -21,7 +21,7 @@ export function initElements(api) {
   const native = e => e.kind === 'ember' ? 'pyro' : e.kind === 'slime' ? (floor() === 1 ? 'electro' : floor() === 3 ? 'hydro' : null) : e.kind === 'wolf' && floor() === 1 ? 'cryo' : null;
   const aura = e => e.aura && e.aura.t > 0 ? e.aura.el : native(e);
   const near = (e, r) => enemies().filter(o => !o.dead && o !== e && Math.hypot(o.x - e.x, o.y - e.y) < r);
-  function show(e, k) { const R = RX[k]; float(e.x, e.y - 34, R.name, R.col, true); onReact && onReact(k); }
+  function show(e, k) { const R = RX[k]; float(e.x, e.y - 34, R.name, R.col, true, e); onReact && onReact(k); }
 
   // a hit of element `el` for `n` on foe `e`: returns the damage to deal after any reaction
   function apply(e, n, el, a) {
