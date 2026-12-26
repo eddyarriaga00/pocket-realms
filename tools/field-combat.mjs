@@ -157,3 +157,28 @@ for(const walking of [false,true]){
   assert.equal(punchForm(6,walking),beats[0]);
   assert.deepEqual(beats.map(name=>forms[name][0]),['L','R','L','R','L','R']);
 }
+
+// A relic's edition is presentation only, including equipped city relics.
+{
+  const P={look:{avatar:1},stats:{lostForest:{campaign:true},relics:{
+    seeded:true,bag:[{slot:'phones',set:'neon',id:2,star:4,main:'cr',lv:4,subs:[]}],
+    eq:{phones:2},shine:14,applied:0,nid:3
+  }}};
+  let deferred;
+  const items=initRelics({P,sfx:()=>{},save:()=>{},deferNotice:f=>{deferred=f;return true}});
+  const original=structuredClone(P.stats.relics);
+  const inspect=()=>{
+    items.appClick({target:{closest:()=>({dataset:{rslot:'phones'}})}});
+    return items.view();
+  };
+  assert.match(inspect(),/Ember Circlet/);
+  assert.doesNotMatch(inspect(),/Headphones|Neon Requiem/);
+  delete P.stats.lostForest;
+  assert.match(inspect(),/Bassline Headphones/);
+  assert.deepEqual(P.stats.relics,original);
+  items.drop(1,'West gate');
+  assert.equal(items.bag.length,2);
+  P.stats={};
+  deferred();
+  assert.deepEqual(P.stats,{});
+}

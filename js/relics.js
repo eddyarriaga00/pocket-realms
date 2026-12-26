@@ -1,4 +1,4 @@
-// Relics: Genshin's artifacts, dressed for a modern city. Five slots, four sets, 3★ to 5★.
+// Relics. Five stable slot IDs and four set IDs shared by both campaigns.
 //   Pin (flat HP) · Ear cuff (flat ATK) · Watch (ATK% / HP% / Speed) · Flask (ATK% / HP% / Element DMG) · Headphones (CRIT Rate / CRIT DMG / ATK%)
 // Each relic has a main stat that grows with its level and up to four substats; every fourth level adds a substat or
 // raises one. Two pieces of a set give a small bonus, four give its real effect. Salvaged relics become Shine, which
@@ -17,6 +17,19 @@ export const SETS = {
   tide: { name: 'Tidecaller', col: '#5affc8', two: 'HP +18%', four: 'Each defeated foe heals 4% max HP', pieces: ['Harbor Pin', 'Pearl Ear Cuff', 'Tidewatch', 'Sea-glass Flask', 'Shell Headphones'] },
   courier: { name: 'Midnight Courier', col: '#5fb8ff', two: 'Speed +8%', four: 'CRIT Rate +18% for 4 s after a dash', pieces: ['Route Pin', 'Signal Ear Cuff', 'Midnight Watch', 'Thermos Flask', 'Night-shift Headphones'] },
   star: { name: 'Starfall Choir', col: '#b77bff', two: 'Element DMG +15%', four: 'Element DMG +25% more, and CRIT DMG +20%', pieces: ['Choir Pin', 'Comet Ear Cuff', 'Orbit Watch', 'Stardust Flask', 'Halo Headphones'] },
+};
+// Keep the item rolls, references and set bonuses in old saves. Resolve
+// the names and heraldry at display time, including after switching slots.
+const fieldSlots={...SLOT,watch:'Bangle',phones:'Circlet'};
+const fieldIcons={...SLOT_ICO,
+  watch:'<ellipse cx="12" cy="10" rx="9" ry="5"/><path d="M3 10v4a9 5 0 0 0 18 0v-4M8 14v4m8-4v4m-4-3v4"/>',
+  phones:'<path d="m3 7 5 4 4-7 4 7 5-4-2 10-7 3-7-3zM5 14l7 3 7-3M12 10l1.5 2-1.5 2-1.5-2z"/>'
+};
+const fieldSets={
+  neon:{...SETS.neon,name:'Embers of the Ward',pieces:['Cinder Pin','Hearth Cuff','Coal Bangle','Afterglow Flask','Ember Circlet']},
+  tide:{...SETS.tide,pieces:['Harbor Pin','Pearl Ear Cuff','Foam Bangle','Sea-glass Flask','Shell Circlet']},
+  courier:{...SETS.courier,pieces:['Waypost Pin','Swallow Cuff','Midnight Bangle','Road Flask','Wind Circlet']},
+  star:{...SETS.star,pieces:['Choir Pin','Comet Ear Cuff','Orbit Bangle','Stardust Flask','Halo Circlet']}
 };
 export const REL_COL = { 3: '#5fb8ff', 4: '#b77bff', 5: '#ff6ad5' };
 const LABEL = { hp: 'HP', hpp: 'HP', atk: 'ATK', atkp: 'ATK', cr: 'CRIT Rate', cd: 'CRIT DMG', el: 'Element DMG', spd: 'Speed' };
@@ -73,7 +86,11 @@ export function initRelics(api) {
   const roll = (k, star) => { const [a, b] = SUB[k]; return (a + Math.random() * (b - a)) * STAR_K[star]; };
   const mainV = r => { const [a, b] = MAIN[r.main]; return (a + b * r.lv) * STAR_K[r.star]; };
   const need = r => Math.round((12 + r.lv * 6) * (r.star === 5 ? 2 : r.star === 4 ? 1.5 : 1));
-  const name = r => SETS[r.set].pieces[SLOTS.indexOf(r.slot)];
+  const field=()=>!!P.stats.lostForest?.campaign;
+  const setInfo=id=>(field()?fieldSets:SETS)[id];
+  const icon=id=>(field()?fieldIcons:SLOT_ICO)[id];
+  const label=id=>(field()?fieldSlots:SLOT)[id];
+  const name=r=>setInfo(r.set).pieces[SLOTS.indexOf(r.slot)];
   function addSub(r) {
     const have = r.subs.map(s => s[0]), opts = Object.keys(SUB).filter(k => k !== r.main && !have.includes(k));
     if (r.subs.length < 4 && opts.length) { const k = pick(opts); r.subs.push([k, roll(k, r.star)]); return k; }
@@ -117,7 +134,7 @@ export function initRelics(api) {
       pop(r, why); sfx(star === 5 ? 'wish5' : star === 4 ? 'relic4' : 'relic');
     };
     if(delay>0)setTimeout(announce,delay);
-    else announce();
+    else if(!api.deferNotice?.(announce))announce();
     return r;
   }
   function drop(tier, why, delay = 0) { // tier: 0 a foe, 1 a common thing, 2 good, 3 great
@@ -130,10 +147,10 @@ export function initRelics(api) {
   function pop(r, why) {
     let d = document.getElementById('relicPop'); if (!d) { d = document.createElement('div'); d.id = 'relicPop'; }
     // In free roam the right edge belongs to the combat controls.
-    const host=document.querySelector('body.eclipseRoam #noticeStack')||document.body;
+    const host=document.querySelector('body:is(.eclipseRoam,.termHud) #noticeStack')||document.body;
     if(d.parentNode!==host)host.appendChild(d);
-    d.style.setProperty('--rc', REL_COL[r.star]); d.style.setProperty('--sc', SETS[r.set].col);
-    d.innerHTML = `${tile(r, 'sm')}<div><small></small><b>${name(r)}</b><em>${'★'.repeat(r.star)} · ${SETS[r.set].name}</em></div>`;
+    d.style.setProperty('--rc', REL_COL[r.star]); d.style.setProperty('--sc', setInfo(r.set).col);
+    d.innerHTML = `${tile(r, 'sm')}<div><small></small><b>${name(r)}</b><em>${'★'.repeat(r.star)} · ${setInfo(r.set).name}</em></div>`;
     d.querySelector('div > small').textContent=why||'Relic found';
     d.classList.remove('on'); void d.offsetWidth; d.classList.add('on'); clearTimeout(popT); popT = setTimeout(() => d.classList.remove('on'), 3200);
   }
@@ -152,20 +169,20 @@ export function initRelics(api) {
 
   // ---------- the phone page ----------
   let sel = 'pin', open = null;
-  function tile(r, cls = '') { const st = SETS[r.set]; return `<span class="rtile s${r.star} ${cls}" style="--rc:${REL_COL[r.star]};--sc:${st.col}"><svg viewBox="0 0 24 24">${SLOT_ICO[r.slot]}</svg>${r.lv ? `<i>+${r.lv}</i>` : ''}</span>`; }
+  function tile(r, cls = '') { const st = setInfo(r.set); return `<span class="rtile s${r.star} ${cls}" style="--rc:${REL_COL[r.star]};--sc:${st.col}"><svg viewBox="0 0 24 24">${icon(r.slot)}</svg>${r.lv ? `<i>+${r.lv}</i>` : ''}</span>`; }
   const statRow = (k, v, main) => `<span class="${main ? 'rmain' : ''}"><em>${LABEL[k]}</em><b>${main || PCT[k] ? '' : '+'}${fmt(k, v)}</b></span>`;
   function card(r) {
-    const s = S(), st = SETS[r.set], on = s.eq[r.slot] === r.id, n = totals().sets[r.set] || 0, mx = r.lv >= MAX_LV[r.star];
+    const s = S(), st = setInfo(r.set), on = s.eq[r.slot] === r.id, n = totals().sets[r.set] || 0, mx = r.lv >= MAX_LV[r.star];
     return `<div class="rcard" style="--rc:${REL_COL[r.star]};--sc:${st.col}">
-      <div class="rhead">${tile(r, 'lg')}<div><small>${SLOT[r.slot]} · ${'★'.repeat(r.star)}</small><b>${name(r)}</b><span class="rlv">Level ${r.lv} / ${MAX_LV[r.star]}</span></div><button class="rlock${r.lock ? ' on' : ''}" data-rl="${r.id}" aria-label="Lock">${r.lock ? '🔒' : '🔓'}</button></div>
+      <div class="rhead">${tile(r, 'lg')}<div><small>${label(r.slot)} · ${'★'.repeat(r.star)}</small><b>${name(r)}</b><span class="rlv">Level ${r.lv} / ${MAX_LV[r.star]}</span></div><button class="rlock${r.lock ? ' on' : ''}" data-rl="${r.id}" aria-label="Lock">${r.lock ? '🔒' : '🔓'}</button></div>
       <div class="rstats">${statRow(r.main, mainV(r), true)}${r.subs.map(([k, v]) => statRow(k, v)).join('')}${r.subs.length < 4 ? `<span class="rnext"><em>New substat at level ${Math.min(MAX_LV[r.star], (Math.floor(r.lv / 4) + 1) * 4)}</em></span>` : ''}</div>
       <div class="rset"><b style="color:${st.col}">${st.name}</b><span class="${n >= 2 ? 'on' : ''}">2 pieces: ${st.two}</span><span class="${n >= 4 ? 'on' : ''}">4 pieces: ${st.four}</span></div>
       <div class="rbtns"><button class="pri" data-req="${r.id}">${on ? 'Take off' : 'Wear'}</button><button data-rup="${r.id}" ${mx ? 'disabled' : ''}>${mx ? 'Max level' : `Level up <small>${need(r)} Shine</small>`}</button><button data-rup4="${r.id}" ${mx ? 'disabled' : ''}>+4</button>${on || r.lock ? '' : `<button class="bad" data-rsv="${r.id}">Salvage <small>+${SALVAGE[r.star] + Math.round(invested(r) * 0.7)}</small></button>`}</div></div>`;
   }
   function view() {
     starter(); const s = S(), t = totals(), avatar = P.look.avatar | 0, art = api.heroArt && api.heroArt(avatar);
-    const slots = SLOTS.map(sl => { const r = s.bag.find(x => x.id === s.eq[sl]); return `<button class="rslot${sel === sl ? ' sel' : ''}" data-rslot="${sl}">${r ? tile(r) : `<span class="rtile empty"><svg viewBox="0 0 24 24">${SLOT_ICO[sl]}</svg></span>`}<small>${SLOT[sl]}</small></button>`; }).join('');
-    const sets = Object.entries(t.sets).filter(([, n]) => n >= 2).map(([k, n]) => `<span style="--sc:${SETS[k].col}"><b>${SETS[k].name} ×${n}</b>${SETS[k].two}${n >= 4 ? ` · ${SETS[k].four}` : ''}</span>`).join('') || '<span class="none">Wear two of one set for a bonus, four for its effect.</span>';
+    const slots = SLOTS.map(sl => { const r = s.bag.find(x => x.id === s.eq[sl]); return `<button class="rslot${sel === sl ? ' sel' : ''}" data-rslot="${sl}">${r ? tile(r) : `<span class="rtile empty"><svg viewBox="0 0 24 24">${icon(sl)}</svg></span>`}<small>${label(sl)}</small></button>`; }).join('');
+    const sets = Object.entries(t.sets).filter(([, n]) => n >= 2).map(([k, n]) => `<span style="--sc:${setInfo(k).col}"><b>${setInfo(k).name} ×${n}</b>${setInfo(k).two}${n >= 4 ? ` · ${setInfo(k).four}` : ''}</span>`).join('') || '<span class="none">Wear two of one set for a bonus, four for its effect.</span>';
     const tot = [['hp', `+${Math.round(t.hp + (P.maxHp - s.applied) * t.hpp / 100)}`], ['atk', `+${fmt('atk', t.atk)} · +${fmt('atkp', t.atkp)}`], ['cr', `+${fmt('cr', t.cr)}`], ['cd', `+${fmt('cd', t.cd)}`], ['el', `+${fmt('el', t.el)}`], ['spd', `+${fmt('spd', t.spd)}`]];
     const list = s.bag.filter(r => r.slot === sel).sort((a, b) => (s.eq[sel] === b.id) - (s.eq[sel] === a.id) || b.star - a.star || b.lv - a.lv || b.id - a.id);
     const cur = list.find(r => r.id === open) || list.find(r => r.id === s.eq[sel]) || list[0];
@@ -174,8 +191,8 @@ export function initRelics(api) {
       <div class="rsets">${sets}</div>
       <div class="rtot">${tot.map(([k, v]) => `<span><em>${LABEL[k]}</em><b>${v}</b></span>`).join('')}</div>
       <div class="rshine"><i></i><b>${s.shine.toLocaleString()}</b><span>Shine</span><button data-rsalv>Salvage all 3★</button></div>
-      ${cur ? card(cur) : `<div class="rempty">No ${SLOT[sel].toLowerCase()} yet. Relics drop from chests, bosses, time trials and daily commissions.</div>`}
-      ${list.length ? `<div class="wsec">${SLOT[sel]} · ${list.length}</div><div class="rlist">${list.map(r => `<button class="rrow${cur && cur.id === r.id ? ' sel' : ''}${s.eq[sel] === r.id ? ' worn' : ''}" data-ropen="${r.id}">${tile(r, 'sm')}<span><b>${name(r)}</b><em>${LABEL[r.main]} ${fmt(r.main, mainV(r))}</em></span></button>`).join('')}</div>` : ''}
+      ${cur ? card(cur) : `<div class="rempty">No ${label(sel).toLowerCase()} yet. Relics drop from chests, bosses, time trials and daily commissions.</div>`}
+      ${list.length ? `<div class="wsec">${label(sel)} · ${list.length}</div><div class="rlist">${list.map(r => `<button class="rrow${cur && cur.id === r.id ? ' sel' : ''}${s.eq[sel] === r.id ? ' worn' : ''}" data-ropen="${r.id}">${tile(r, 'sm')}<span><b>${name(r)}</b><em>${LABEL[r.main]} ${fmt(r.main, mainV(r))}</em></span></button>`).join('')}</div>` : ''}
     </div>`;
   }
   function appClick(e) {

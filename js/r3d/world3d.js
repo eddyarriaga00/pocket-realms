@@ -54,6 +54,7 @@ import { coastLights } from './coast.js';
 // this module reads that state every frame and draws it as a third-person 3D scene with Three.js.
 // Game (x, y) in pixels becomes (x / 16, height, y / 16); 16 px (one tile) is one unit, and a person is about 1.7 units tall.
 import * as T from 'three';
+import {makeWestGate,gateShot} from './west-gate.js';
 import {frameKeepsake} from './cottage-keepsakes.js';
 import { mergeGeometries as mergeGeo } from 'three/addons/utils/BufferGeometryUtils.js';
 import {armoryPose} from "./knight.js";
@@ -1445,7 +1446,22 @@ export async function createR3D(G) {
     const x = t.x, z = t.y; g.position.set(x, hRaw(x, z), z); g.rotation.y = Math.atan2(t.nx, t.ny); scene.add(g); return { g, ol, art };
   }
 
-  // the Gate: a tall swirling tear of blue and violet light out past the city's west kerb, where the Rift, raids and the Hollow come through
+  // Aetheris. Keep the same masonry for both visits and across retries.
+  let westModel;
+  function drawWest(t){
+    const v=G.west;
+    if(!v||G.indoor||Math.hypot(v.x-tgt.x,v.z-tgt.z)>55){
+      if(westModel)westModel.visible=false;
+      return;
+    }
+    if(!westModel){westModel=makeWestGate();scene.add(westModel)}
+    const z=v.z-2,y=gy(v.x*TS,z*TS);
+    westModel.visible=true;
+    westModel.position.set(v.x,y,z);
+    westModel.userData.pose(v,t,G.gentle);
+    lightAt(v.x,y+2,z+1.25,v.active?0xc292ff:0xffc368,2.6,4.2);
+  }
+  // Classic city Rift.
   let gateFx = null;
   function mkGate(v) {
     const g = new T.Group(), c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
@@ -4342,7 +4358,7 @@ export async function createR3D(G) {
     if (classicWorld) rampDraw(t);
     chestDraw(dt, t);
     if (classicWorld) { ttDraw(t); heistDraw(dt, t); }
-    wbDraw(dt, t); gateDraw(dt, t);
+    wbDraw(dt, t); gateDraw(dt, t); drawWest(t);
     if (classicWorld) metroDraw(t);
     konDraw(dt, t); subDraw(dt, t); homeDraw(dt, t); roomDraw(dt, t);
     if (classicWorld) { atmDraw(t); sideDraw(t); monoDraw(); wheelDraw(); balloonDraw(t); }
@@ -5014,10 +5030,13 @@ export async function createR3D(G) {
       rimeRetry=performance.now()+10000;
     }).finally(()=>{rimePending=false});
   }
-  function creatures(dt, t) {
+  function creatures(dt, t, gateFilm) {
     const tint = TINT[FL] || {}; sigN = iceN = shN = 0;
     for (const e of G.enemies) {
       if (e.dead || e.wb || e.wbPart || e.kind === 'thug') continue;
+      // A wild hare lives in the enemy list. Park it along with idle
+      // roamers for the prop inserts, preserving the rig and simulation.
+      if(gateFilm){restAnimal(e);continue}
       const bound=e.forestShade&&e.kind==='shade'&&boundFactory;
       // A slow connection may have put the fallback on screen first.
       const v=G.eVar?G.eVar(e):null;
@@ -5031,14 +5050,16 @@ export async function createR3D(G) {
         beasts.delete(e);
       }
       const mk=detailed||(e.hunter&&CREATURE.hunter)||(e.kind==='ember'?CREATURE.revenant:CREATURE[e.kind])||CREATURE.slime;
-      const scale=(CS[e.kind]||1)*(e.rare?1.4:1)*(v&&v.s||1);
+      const choir=e.west&&e.kind==='shade';
+      const scale=(CS[e.kind]||1)*(choir?(e.riftBoss?1.14:.79):e.rare?1.4:1)*(v&&v.s||1);
       const aim=e.kind==='ember'&&e.state==='tell'&&e.castAngle!=null?Math.PI/2-e.castAngle:
         e.kind==='slime'&&e.heading!=null?Math.PI/2-e.heading:
         e.hunter&&e.echoYaw!=null?e.echoYaw:
         e.hunter&&e.seize?Math.atan2(G.P.x-e.x,G.P.y-e.y):
         e.kind==='wolf'&&e.state==='crouch'?Math.atan2(e.lx-e.x,e.ly-e.y):
         e.kind==='boar'&&e.state==='scrape'?Math.PI/2-e.la:
-        e.kind==='shade'&&(e.sw>0||e.sd>0)?Math.PI/2-e.sa:undefined;
+        e.kind==='shade'&&(e.sw>0||e.sd>0)?Math.PI/2-e.sa:
+        choir?Math.atan2(G.P.x-e.x,G.P.y-e.y):undefined;
       const actor=beast(e,()=>mk(v?v.c:tint[e.kind]),e.x,e.y,dt,t,{gentle:G.gentle,scale:e.hunter ? .94 : scale,fade:e.fade,yaw:e.great&&e.state!=='idle'?Math.PI/2-e.la:aim,lift:e.great?(e.air||0)*1.7:0});
       if(actor?.outer.visible&&!G.indoor&&contacts.count<contacts.instanceMatrix.count&&e.kind!=='drone'&&e.kind!=='ember'&&
          !(e.fade<.5)&&Math.hypot(e.x-G.P.x,e.y-G.P.y)<15*TS){
@@ -6396,6 +6417,12 @@ export async function createR3D(G) {
       const lens=camera.position;
       clearance.begin(tgt,lens,camera.near,camera.fov,camera.aspect);
       const reach=clearance.range+1, wild=FL===1&&inClearing(chapter);
+      if(westModel?.visible){
+        const {x,y,z}=westModel.position;
+        clearance.box(x-1.54,z,.44,.43,y,2.45);
+        clearance.box(x+1.54,z,.44,.43,y,2.45);
+        clearance.box(x,z,1.85,.47,y+2.3,2);
+      }
       if(forestGroup.visible){
         const sites=city?wardSites:landmarks;
         for(let i=0;i<sites.length;i++){
@@ -6516,7 +6543,13 @@ export async function createR3D(G) {
           A:k===2?{x:n.x,y:n.y,h:1}:{x:P.x,y:P.y,h:1},B:k===2?{x:P.x,y:P.y,h:1}:{x:n.x,y:n.y,h:1}};
       }
     }else if(!G.cine)pageK=-1;
-    if(cutRequest){cutCam(cutRequest);camera.position.copy(cutPos);look=cutLook}
+    const gateFilm=cutRequest?.cam?.startsWith('gate');
+    if(gateFilm){
+      const b=cutRequest.B;
+      gateShot(camera,cutLook,cutRequest,b.x/TS,gy(b.x,b.y-2*TS),b.y/TS-2);
+      cutHideE=P;
+      look=cutLook;
+    }else if(cutRequest){cutCam(cutRequest);camera.position.copy(cutPos);look=cutLook}
     else cutHideE=null;
     const cu=!!cutRequest||registerView;
     // Frame ordinary conversations above the bottom sheet without moving
@@ -7050,7 +7083,7 @@ export async function createR3D(G) {
     if(storyCamera||notebook?.root.visible||lace?.visible)shoreAction(storyCamera,chars.get(P)?.ch);
     if(!collegePerformance&&storyCamera?.performance)collegePerformance=collegeActions(scene);
     collegePerformance?.(storyCamera,chars.get(P)?.ch,chars.get(sen)?.ch,camera,gy,P,G.gentle);
-    groundPeople(woodland||handcart?.visible); creatures(dt, t);
+    groundPeople(woodland||handcart?.visible); creatures(dt, t,gateFilm);
     // Keep the current sign sweep and TV image when motion is reduced.
     if (!G.gentle) CTIME.value += weatherDt;
     tickGlow(nightK, t);

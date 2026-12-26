@@ -19,7 +19,28 @@ export function initCuts(api) {
   let cut = null, opening=null;
   const line = kind => (HERO_LINES[P.look.avatar | 0] || HERO_LINES[1])[kind];
   /* ---------- the scenes ---------- */
+  function gateLine(cam,who,text,ring=false){
+    return {cam,a:'hero',b:'gate',dur:2.8,line:{who,text,col:'#f1c4ce'},on:ring?()=>sfx('bell'):null};
+  }
   const SCENES = {
+    rollCall:()=>[
+      gateLine('gateWide','A voice beyond the stones','Ilsa?'),
+      gateLine('gateBell',heroName(),'She sent me. Who’s taking the roll?'),
+      gateLine('gateWide','The Choir','One voice in her place. Step forward.',true)
+    ],
+    splitPine:()=>[
+      gateLine('gateBell','One voice','Tell Ilsa I kept her shield.'),
+      gateLine('gatePine',heroName(),'The pine on the rubbing. Even the bend in that branch.'),
+      gateLine('gateWide',heroName(),'I’m taking this back to her.')
+    ],
+    noonBell:()=>[
+      gateLine('gatePine',heroName(),'Pell, keep your eyes on that page.'),
+      gateLine('gateBell','The Choir','Strike out the living. Call back the dead.',true)
+    ],
+    threeCrosses:()=>[
+      gateLine('gateWide','Three voices','Corin. Ansel. Rue.'),
+      gateLine('gateBell',heroName(),'Three names. Did you get them, Pell?',true)
+    ],
     rook: c => [ // the first time you walk into a Fang boss
       { dur: 2.2, cam: 'wide', a: 'hero', b: 'foe', side: 1, line: { who: 'Rook', text: 'Well, well. Fresh meat on Fang turf.', col: '#ff6ad5', v: 150 }, on: () => { c.foe.cutTalk = 1; } },
       { dur: 3.0, cam: 'low', a: 'hero', b: 'foe', side: -1, title: { s: 'CRIMSON FANG BOSS', b: 'Rook', sub: 'Gets back up. Once.' }, line: { who: 'Rook', text: 'Name\'s Rook. Remember it. It\'s the last thing you\'ll hear.', col: '#ff6ad5', v: 150 }, act: (u, dt) => step(c.foe, c.hero, dt, 18) },
@@ -64,7 +85,7 @@ export function initCuts(api) {
     if(!SCENES[id])return false;
     const c = { hero: P, ...ctx }; if (!c.ahead) { const a = P.angle || 0; c.ahead = { x: P.x + Math.cos(a) * 40, y: P.y + Math.sin(a) * 40 }; }
     const shots = SCENES[id](c).map(s => ({ ...s, dur: Math.max(s.dur, s.line ? 1 + s.line.text.length / 24 : 0) * (s.line && settings.longMessages ? 2 : 1) }));
-    cut = { id, c, shots, i: -1, t: 0, k: 0, typed: 0 }; hold(true); document.body.classList.add('cut'); sfx('dash'); next(); return true;
+    cut = { id, c, shots, i: -1, t: 0, k: 0, typed: 0 }; hold(true); document.body.classList.add('cut'); if(ctx.gate)document.body.classList.add('westFilm');else sfx('dash'); next(); return true;
   }
   function next() {
     const c = cut; if (!c) return; c.i++; c.t = 0; c.typed = 0; if (c.i >= c.shots.length) return end();
@@ -72,11 +93,11 @@ export function initCuts(api) {
     if (A && B && s.a === 'hero' && B !== P) P.angle = Math.atan2(B.y - P.y, B.x - P.x); // the hero squares up to whoever they face
     sub.classList.toggle('on', !!s.line); if (s.line) { sub.querySelector('b').textContent = s.line.who || ''; sub.querySelector('b').style.color = s.line.col || '#b6f7ea'; sub.querySelector('span').textContent = ''; sub.classList.toggle('nar', !s.line.who); }
     if (s.title) { title.querySelector('small').textContent = s.title.s; title.querySelector('b').textContent = s.title.b; title.querySelector('span').textContent = s.title.sub || ''; title.classList.remove('on'); void title.offsetWidth; title.classList.add('on'); sfx(c.i ? 'rank' : 'quest'); }
-    else if (c.i) sfx('ui');
+    else if (c.i&&!c.c.gate) sfx('ui');
   }
   function end() {
     const c = cut; if (!c) return; cut = null; for (const o of [P, c.c.foe]) if (o) o.cutTalk = 0;
-    document.body.classList.remove('cut'); sub.classList.remove('on'); title.classList.remove('on'); hold(false); if (c.c.after) c.c.after();
+    document.body.classList.remove('cut','westFilm'); sub.classList.remove('on'); title.classList.remove('on'); hold(false); if (c.c.after) c.c.after();
   }
   function actor(k) { const c = cut && cut.c; return c ? c[k] || null : null; }
   function tick(dt) {

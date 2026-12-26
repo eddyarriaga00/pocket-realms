@@ -76,6 +76,9 @@ export function restoreTerm(stats,quests){
   f.awakened=true;
   if(!q)return;
   const on=q.on??={},done=q.done??={};
+  // Early builds kept a boolean acceptance flag for value-based goals.
+  if(on.s8&&!record(on.s8))on.s8={base:0};
+  if(stats.riftEnc!=null)stats.riftEnc=countOf(stats.riftEnc)??0;
   // A torn ledger can lose more than one stamp. Walk backwards from
   // the last known story lesson, never an errand or an unknown save key.
   let later=false;
@@ -118,6 +121,27 @@ export function termChapters(f){
   const witness=named?'Bram read me your name this morning. By lunch, two letters had gone missing.':
     f.signature==='moon'?'Bram brought me a rubbing of your crescent. Look. A second crescent has appeared beside it.':'Bram says you broke the twentieth mark.';
   return {
+    s8:{
+      title:'The Split Pine',goal:'Answer the bell at the west gate. Defeat the Choir.',
+      offer:(named?'Nettle sent the rubbing. I can read your whole name now. ':f.signature==='moon'?'I held your crescent up to the light. There’s a pine tree inside it. ':'I held Nettle’s rubbing up to the light. Look at the watermark. ')+
+        'Listen. The bell west of the ward is calling the roll of my old company. Last night it called my name and waited. Will you answer it for me? Take someone you trust if you can.',
+      wait:'Go west past the ward. Choose Answer by the hanging bell. If you need to leave, come back to the stones and choose Resume.',
+      done:'I know that shield. Corin held it while I painted the pine. He made me laugh and my brush slipped. See how the left branch bends? Take it to Pell. He crossed Corin off the roll himself.',
+      sys:'One voice identified. Corin, alto.',
+      beat:'I answered the roll call for Ilsa. Vey carried Corin’s shield, right down to the crooked branch.'
+    },
+    s9:{
+      title:'The Noon Receipt',goal:'Defend the west gate at noon or later. Hold for three waves.',
+      offer:'The moment you put that shield down, the cross beside Corin’s name vanished. Yesterday at noon I heard the gate bell strike twelve twice. The second time it rang, the cross came back. Go to the west gate at noon or later. Hold them there. I’ll watch the ink.',
+      wait:'Choose Defend at the west gate from noon onward. If you left the fight, you can resume it any time.',
+      done:'Three waves. Three white gaps. Look where I pressed this receipt against the page. The names are on the back. Don’t fold it. Take it straight to Ilsa.',
+      sys:'Three crosses lifted. Two remain.',
+      beat:'Pell caught three names on the back of a receipt while I held the west gate.'
+    },
+    s10:{
+      offer:'I’ve read these three names so often the paper’s warm. Two more, and we can sing the whole marching song. Ring the bell at the shrine. I’ll count the voices. If you’ve already faced the Hollow, tell me what you heard.',
+      done:'Five voices in the echo. I sang the sixth part. Pell’s waving his book out the window like a flag. The way to Cinderfall is open.'
+    },
     s1:{
       title:'A Name in the Register',goal:'Defeat 3 slimes outside the gate',
       offer:f.seen?.dispatch?

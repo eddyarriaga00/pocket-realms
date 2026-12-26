@@ -1,3 +1,4 @@
+import {watchRoster,restoreWatch,recordDefeat} from './eclipse/west-watch.js';
 import {currentInsert} from './eclipse/insert.js';
 import {personalTerms} from './eclipse/personal-history.js';
 import {wardStart,wardHistory,yearMemory,firstPlayedStep} from './eclipse/starts.js';
@@ -530,6 +531,10 @@ function blocked(x, y, r, hop) {
   if (ROOM.inside) { const rb = ROOM.blocked(x, y, r); if (rb !== null) return rb; } // inside a building downtown
   for (const [a, b] of [[-r, 0], [r, 0], [0, -r * 0.6], [0, r * 0.6]]) if (solidTile(world.tileAt(x + a, y + b)) && !bridgeSet.has(tkey(x + a, y + b)) && !ice.has(tkey(x + a, y + b)) && !swimPass) return true; // bridges (and frost floes) carry you over water
   if (FLOOR === 1 && P.stats.lostForest?.campaign && !ROOM.inside && !HOME.inside) { const bx = Math.abs(x / T - 440.5), bz = Math.abs(y / T - 224); if (bz < 2.4 && bx > 1.2 && bx < 1.66) return true; } /* the sides of the stream bridge: on at the ends, off at the ends */
+  if(FLOOR===1&&P.stats?.nq?.done?.s7&&westAssignment()){
+    const gate=WEST_AT.get(world);
+    if(gate&&Math.abs(y-gate.y+2*T)<.43*T+r&&Math.abs(Math.abs(x-gate.x)-1.54*T)<.44*T+r)return true;
+  }
   if (FLOOR === 1 && siteWorld === world && siteHit?.(x/T,y/T,r/T)) return true;
   if (FLOOR === 1) for (const [px, py] of cityPoles()) if (Math.abs(px - x) < 8 && Math.abs(py - y) < 8 && Math.hypot(px - x, py - y) < 2.2 + r) return true;
   if (pMove && !P.car && bodyAt(x, y, r)) return true;
@@ -2255,6 +2260,7 @@ function damage(e, n, a, o = {}) {
     else if (e.kind === 'drone') { P.stats.drones = (P.stats.drones || 0) + 1; give('iron', 1, e.x, e.y - 16); burst(e.x, e.y - 20, '#ff3a6a', 16, 70, 0.6); burst(e.x, e.y - 20, '#ffffff', 8, 50, 0.4); }
     else if (e.kind === 'ember') { P.stats.embers++; give('ember', 1 + (Math.random() < 0.4 ? 1 : 0), e.x, e.y - 16); }
     else if (e.kind === 'boar') { P.stats.boars++; give('meat', 2, e.x, e.y - 10); give('hide', 1, e.x, e.y - 18); }
+    if(e.west&&rift?.west===e.west)westDefeat(e);
     checkQuest();
     if(treasure||relicDrop||P.lvl!==initialLevel){
       checkFeats();
@@ -2904,6 +2910,7 @@ function die(cause = 'Defeated') {
   if(kitPlan)toggleBuild(false);
   cancelStrike();
   P.dead = true; P.hp = 0; P.stats.deaths++; holdAtk = false;
+  if(rift?.west)closeWestWatch(false);
   P.stats.lastDeath = cause;
   const f=P.stats.lostForest;
   const shelter=inForestChapter()?(inWard(f)?'the washhouse':'the cottage'):null;
@@ -3325,6 +3332,11 @@ function useAction() {
   // The wet plank, fish trap and bridge clues can be inspected on the
   // return walk. Do not offer them underneath the live escape prompt.
   if(HUNT?.held())return {k:'Eat'};
+  if(rift?.west)return {k:'Eat'};
+  if(!useSkip&&P.stats.lostForest?.college){
+    const watch=westAction();
+    if(watch)return watch;
+  }
   if(!useSkip&&exploringEclipse()&&rivals.ring&&!talkNpc){
     const option=rivals.prompt(P);
     if(option)return option;
@@ -3524,6 +3536,7 @@ function use(a0) {
   if(HUNT?.held()||sillCue)return;
   if (CH.mark||CH.flint||CH.catch||CH.cutOn||P.dead) return;
   const a = a0 && a0.k ? a0 : useAction();
+  if(a.west){openWestWatch(a.west);return}
   if(a.chatWith){if(chatNeighbor()?.chatWith===a.chatWith)chatWith(a.chatWith);return}
   if(a.bout){
     if(!rivals.fighting&&!['blade','twin','fist'].includes(wepId())){
@@ -4286,7 +4299,7 @@ function raidSpawn(list) {
   for (const [kind, k] of list) for (let j = 0; j < k; j++) { const a = a0 + (i++) * 0.35, d = rand(120, 150), x = c.x + Math.cos(a) * d, y = c.y + 20 + Math.sin(a) * d * 0.8; if (solidTile(world.tileAt(x, y)) || warded({x,y})) continue; const e = mkEnemy(kind, x, y, true); e.raid = true; e.fade = kind === 'shade' ? 0 : 1; enemies.push(e); burst(x, y - 6, '#ff6b7a', 8, 30, 0.5, -20); }
 }
 function startRaid() {
-  if (raid || boss || trial || clock.hollowAt || !started) return;
+  if (raid || boss || trial || clock.hollowAt || !started || westAssignment()) return;
   raid = { wave: 0, wait: 5, start: time, kills: 0 }; if (cityFloor()) { STK.shock('HOLO', 0.16, 'Gate break west of the city. Hollow Labs jumps on the news.'); FEED.event('gate'); } if (cityFloor()) banner('GATE BREAK', 'MONSTERS AT THE GATE', 'Hold them at the Gate west of the city before they reach the streets', 'warn', 3600); else banner('WORLD EVENT', 'GATE BREAK', 'Get to the Gate and hold the line', 'warn', 3600); sfx('slamWarn'); shake(0.3);
   chat('', cityFloor() ? 'A Gate break! Monsters are spilling out west of the city.' : 'A Gate break! A pack is spilling out into the wilds.', 'sys'); setTimeout(() => botSay(pick(bots), pick(['to the Gate!', 'they are coming, swords out', 'hold the fire!'])), 1200);
 }
@@ -4351,6 +4364,126 @@ const RIFT = { name: 'The Undercity Rift', sub: 'Through the Gate west of the ci
 const RDIFF = [['Normal', 1, 1, 1, '#5fe0c8'], ['Hard', 8, 1.9, 2, '#8fa8ff'], ['Nightmare', 15, 3.2, 3, '#ff6a9a']]; // name, level, hp ×, loot rarity, colour
 let rift = null, riftQ = null;
 const riftAt = () => { const g = gateAt(); if (g) return g; const f = world.objects.find(o => o.fountain); return f ? { x: f.x, y: f.y } : world.trial || { x: world.spawn.x, y: world.spawn.y + 36 }; }; // the fountain in Sakura Park, else the ring of stones
+// Nettle's rubbing opens a field assignment at the west gate. Classic
+// parties still use the full three-encounter Rift and its weekly loot.
+function westAssignment(){
+  const s=P.stats,f=s.lostForest,q=s.nq;
+  if(FLOOR!==1||!f?.campaign||!f.done||!f.college||!q?.done?.s7||q.done.s9)return null;
+  return q.done.s8?'s9':'s8';
+}
+function westAction(){
+  const id=westAssignment(),entry=id&&P.stats.nq.on?.[id];
+  if(!entry||rift||riftQ||P.dead||run||G3.indoor||P.jz||P.pk||P.swim||P.riding||P.car||traveling||CUTS?.on)return;
+  const site=westSite();
+  if(dist(P,site)>46||nqProg(questById.get(id)))return;
+  const wait=id==='s9'&&!entry.watch&&clock.t<.25;
+  return {west:id,k:wait?'Listen':entry.watch?'Resume':id==='s8'?'Answer':'Defend',sub:id==='s8'?'Roll call':'West gate'};
+}
+function openWestWatch(id){
+  if(westAction()?.west!==id)return;
+  const entry=nq().on[id];
+  if(id==='s9'&&!entry.watch&&clock.t<.25){
+    toast('The gate is quiet. Come back at noon or later.');return;
+  }
+  if(boss||duel||trial||raid||clock.hollowAt||SPIRE.active||WB.fight){
+    toast('Finish the other fight before answering the gate.');return;
+  }
+  const resume=!!entry.watch;
+  entry.watch=restoreWatch(id,entry);
+  const site=westSite();
+  rift={west:id,site,progress:entry.watch,i:0,d:0,wait:1.45,mt:3};
+  document.body.classList.add('rift');
+  qtT=0;save();
+  music('boss');sfx('bell');
+  if(!resume)cutPlay(id==='s8'?'rollCall':'noonBell',{gate:site});
+  else toast('West gate · wave '+(entry.watch.round+1)+' of 3');
+}
+function closeWestWatch(won){
+  const {west:id,site}=rift;
+  rift=null;
+  document.body.classList.remove('rift');
+  // Mark first. Combat can still be iterating the original array.
+  for(const e of enemies)if(e.west)e.dead=true;
+  teles=teles.filter(t=>!t.rift);
+  music(clock.night?'night':'day');
+  qtT=0;
+  if(!won){
+    if(!P.dead)toast('The gate falls silent. Return to resume the fight.');
+    return;
+  }
+  delete nq().on[id].watch;
+  if(id==='s8'){
+    P.stats.riftEnc=(Number(P.stats.riftEnc)||0)+1;
+    give('coin',26,P.x,P.y-24);gainXP(80+P.lvl*10);
+  }else{
+    P.stats.raids=(P.stats.raids||0)+1;localEvent('raids');addRep(15);
+    give('coin',25,P.x,P.y-24);give('tonic',1,P.x,P.y-34);gainXP(60);
+  }
+  checkFeats();save(true);
+  cutPlay(id==='s8'?'splitPine':'threeCrosses',{gate:site,after(){
+    const show=gateNotice;
+    gateNotice=null;
+    show?.();
+  }});
+}
+function westDefeat(e){
+  const {west,progress}=rift;
+  if(recordDefeat(west,progress,e.slot)){
+    if(progress.round===3){closeWestWatch(true);return}
+    rift.wait=2.3;
+    if(west==='s8')P.hp=Math.min(P.maxHp,P.hp+P.maxHp*.1);
+    sfx('cord');
+  }
+  // A single area attack can clear a wave. Commit one snapshot after
+  // the damage loop, including all drops, before the next input event.
+  if(!watchSaving){
+    watchSaving=true;
+    queueMicrotask(()=>{
+      watchSaving=false;
+      if(rift?.west)save();
+    });
+  }
+}
+let watchSaving=false;
+function westWatchTick(dt){
+  const {site,west,progress}=rift;
+  if(P.dead||westAssignment()!==west||!P.stats.nq.on[west]||dist(P,site)>115||G3.indoor){
+    closeWestWatch(false);return;
+  }
+  if(rift.wait>0){
+    if((rift.wait-=dt)>0)return;
+    const roster=watchRoster(west,progress.round);
+    // Raise the line on the far half of the clearing so the first lunge
+    // is readable even if the player answered from the opposite side.
+    const facing=Math.atan2(site.y-P.y,site.x-P.x);
+    for(let i=0;i<roster.length;i++){
+      if(progress.mask&(1<<i))continue;
+      const boss=roster[i]==='conductor';
+      const a=facing+(i-(roster.length-1)/2)*.72;
+      const x=site.x+Math.cos(a)*(boss?22:45);
+      const y=site.y+Math.sin(a)*(boss?17:42);
+      const e=mkEnemy(boss?'shade':roster[i],x,y,true);
+      if(blocked(x,y,4))e.y=site.y-15;
+      e.rift=true;e.west=west;e.slot=i;
+      if(e.kind==='shade'&&!boss)e.sr=.24+.36*i;
+      if(boss){
+        e.fade=1;e.rare='Conductor Vey';e.warden=true;e.riftBoss=true;
+        e.hp=e.max=240+P.lvl*8+(BLADE_DMG[P.blade]||0)*10;
+        rift.boss=e;
+      }
+      enemies.push(e);
+      burst(e.x,e.y-6,'#d6b5ff',8,30,.5,-20);
+    }
+    sfx(rift.boss?'slamWarn':'bell');
+  }
+  if(rift.boss)riftMech(dt);
+  rift.breath=Math.max(0,(rift.breath||0)-dt);
+  // A gate enemy should never chase a different traveller off the map.
+  for(const e of enemies)if(e.west&&!e.dead){
+    const d=dist(e,site);
+    if(d>80){e.x=site.x+(e.x-site.x)*80/d;e.y=site.y+(e.y-site.y)*80/d}
+  }
+}
 function riftWeek() { return Math.floor(clock.day / 7); }
 function riftQueue(d) {
   if (rift || riftQ) return; if (P.lvl < RDIFF[d][1]) { toast(`${RDIFF[d][0]} needs level ${RDIFF[d][1]}.`); sfx('deny'); return; }
@@ -4381,8 +4514,9 @@ function riftSpawn(list, bossDef) {
   if (bossDef) { const [x, y] = at(), e = mkEnemy(bossDef[0], x, y, true); e.rift = true; e.fromBoss = true; e.fade = 1; e.rare = bossDef[1]; e.warden = true; e.riftBoss = true; e.hp = e.max = Math.round((bossDef[2] + P.lvl * 8 + BLADE_DMG[P.blade] * 10) * D[2]); enemies.push(e); rift.boss = e; rift.mt = 3; burst(x, y - 8, '#ff6a9a', 24, 70, 0.9, -20); shake(0.5); sfx('slamWarn'); }
 }
 function riftMech(dt) { // each boss has its own pattern, read from the ground: purple circles land where you stand
-  const e = rift.boss; if (!e || e.dead) return; const E = RIFT.enc[rift.i], c = riftAt(), hard = rift.d;
-  if ((rift.mt -= dt) > 0) return;
+  const e=rift.boss;
+  if(!e||e.dead||(rift.mt-=dt)>0)return;
+  const E=RIFT.enc[rift.i],c=rift.site||riftAt(),hard=rift.d;
   const tgt = [P, ...partyBots()];
   if (E.mech === 'choir') { rift.mt = 6.5 - hard * 0.8; for (const t of tgt) teles.push({ x: t.x, y: t.y, r: 26, t: 1.15, max: 1.15, rift: true }); float(e.x, e.y - 40, '♪ The Choir sings', '#c99bff', true); sfx('slamWarn'); }
   else if (E.mech === 'hound') { rift.mt = 7 - hard; for (let k = 0; k < 1 + hard; k++) { const a = rand(0, 6.28), x = c.x + Math.cos(a) * 50, y = c.y + Math.sin(a) * 42, w = mkEnemy('wolf', x, y, true); w.rift = true; w.fromBoss = true; w.hp = w.max = Math.round(w.max * 0.6 * RDIFF[hard][2]); enemies.push(w); burst(x, y - 6, '#8fd3ff', 10, 40, 0.5, -20); }
@@ -4391,6 +4525,7 @@ function riftMech(dt) { // each boss has its own pattern, read from the ground: 
     teles.push({ x: P.x, y: P.y, r: 24, t: 1.5, max: 1.5, rift: true }); float(e.x, e.y - 44, 'It remembers the bell', '#ff6a9a', true); sfx('slamWarn'); shake(0.25); }
 }
 function riftTick(dt) {
+  if(rift?.west)return westWatchTick(dt);
   riftQTick(dt); if (!rift) return; const c = riftAt();
   if (P.dead) { endRift(false); return; }
   const d = Math.hypot(P.x - c.x, (P.y - c.y) * 1.13); if (d > 70) { const k = 70 / d; P.x = c.x + (P.x - c.x) * k; P.y = c.y + (P.y - c.y) * k; if (Math.random() < 0.3) burst(P.x, P.y - 8, '#b47cff', 2, 30, 0.3); }
@@ -4414,6 +4549,7 @@ function riftTick(dt) {
   }
 }
 function endRift(won) {
+  if(rift?.west)return closeWestWatch(false);
   const r = rift; if (!r) return; rift = null; document.body.classList.remove('rift'); enemies = enemies.filter(e => !e.rift); teles = teles.filter(t => !t.rift); music(clock.night ? 'night' : 'day');
   if (!won) { banner('RIFT', 'THE RIFT CLOSES', `You reached encounter ${r.i + 1} of ${RIFT.enc.length}. Regroup and try again.`, 'warn', 3600); chat('', `${P.name}'s party was thrown out of the Rift.`, 'sys'); return; }
   const secs = Math.round(time - r.start), D = RDIFF[r.d], wk = (P.stats.riftWk ||= {}), first = wk[r.d] !== riftWeek(); wk[r.d] = riftWeek();
@@ -5743,7 +5879,7 @@ function requestWork(q, st) {
   return Math.max(0, Math.min(q.qty, value));
 }
 function requestHint(q) {
-  if(q.ch<=7&&P.stats.lostForest?.college&&nq().on[q.id]&&nqProg(q)<q.n)
+  if(q.ch<=10&&P.stats.lostForest?.college&&nq().on[q.id]&&nqProg(q)<q.n)
     return lessonTask(q).join(' · ');
   if (!q.ask) return q.goal;
   const st = nq().on[q.id];
@@ -5795,7 +5931,7 @@ function cineStart(n, q, st) {
   if(!P.stats.lostForest?.college && st==='offer' && q.id==='s1' && P.stats.opening?.done && !P.stats.opening.skipped)
     speech="Zero. That’s what my reader says. See the three patches of static past the city lights? Break those slimes and let me scan you again. If that number changes, we’ll know you can grow without a licence.";
   if(!P.stats.lostForest?.college && st==='offer' && q.id==='s2' && bramMemory(P.stats.opening))speech=bramMemory(P.stats.opening)+' '+speech;
-  const register=!!P.stats.lostForest?.college&&q.ch<=7;
+  const register=!!P.stats.lostForest?.college&&q.ch<=10;
   document.body.classList.toggle('registerTalk',register);
   cine = { n, q, st, pages: cinePages(speech), i: 0, k: 0, margin: false, register };
   $('#cine').setAttribute('aria-hidden','false'); document.body.classList.add('scene'); paused = true; holdAtk = false; input.x = input.y = 0;
@@ -5892,7 +6028,7 @@ function renderTalk() {
   const actions = $('#talkBtns');
   actions.dataset.quest = q?.id || '';
   // A skipped last page must never force a turn-in or a permanent engraving.
-  if(st==='ready'&&P.stats.lostForest?.college&&q.ch>=1&&q.ch<=7)
+  if(st==='ready'&&P.stats.lostForest?.college&&q.ch>=1&&q.ch<=10)
     actions.insertAdjacentHTML('beforeend','<button data-talk="bye">Come back later</button>');
   if(P.stats.lostForest?.campaign)actions.insertAdjacentHTML('beforeend','<button data-talk="chat">Just talk</button>');
   if (other) actions.insertAdjacentHTML('beforeend', `<button data-talk="switch">${questState(other) === 'ready' ? '✓ ' : ''}${other.ch ? 'Main story' : 'Side quest'}</button>`);
@@ -7074,6 +7210,7 @@ function spawnEnemies(dt) {
 function updateEnemies(dt) {
   const protectedPlayer=warded();
   for (const e of enemies) {
+    if(e.dead&&e.west)continue;
     e.t += dt; e.hit = Math.max(0, e.hit - dt); if (e.wb || e.wbPart) { e.kx = e.ky = 0; continue; } // the world boss runs itself
     if (e.kx || e.ky) { move(e, e.kx * dt, e.ky * dt, 3); e.kx *= Math.pow(0.002, dt); e.ky *= Math.pow(0.002, dt); if (Math.abs(e.kx) + Math.abs(e.ky) < 2) e.kx = e.ky = 0; }
     if (e.shield && e.shield.flash > 0) e.shield.flash -= dt;
@@ -7086,7 +7223,7 @@ function updateEnemies(dt) {
     }
     if (e.kind === 'thug') { BRAWL.ai(e, dt); continue; }
     let tgt = P.dead || (protectedPlayer && !e.ramp) ? null : P, td = tgt ? dist(e, P) : 1e9; if (td > 24 && td < 1e9) td *= (1 + fogK() * 0.6) * (P.stance === 'crawl' ? 1.8 : P.stance ? 1.4 : 1); // in fog, or kept low, they notice you later
-    for (const b of bots) { const d = dist(e, b); if (d < td - 20 && !warded(b)) { td = d; tgt = b; } }
+    for (const b of bots) { if(e.west&&!b.party)continue;const d = dist(e, b); if (d < td - 20 && !warded(b)) { td = d; tgt = b; } }
     if (GREAT[e.kind]) {
       // A hunt left behind earns no kill, contract or respawn cooldown.
       if(onForestPath())e.dead=true;
@@ -7109,7 +7246,7 @@ function updateEnemies(dt) {
       if (clock.night && pd > 200) e.dead = true;
     } else if (e.kind === 'wolf') {
       e.st -= dt;
-      if (!clock.night && !daylightPack() && !e.forestShade && !e.dying && !e.trial && !e.raid) e.dying = true;
+      if (!clock.night && !daylightPack() && !e.forestShade && !e.dying && !e.trial && !e.raid && !e.west) e.dying = true;
       if (e.dying) { e.fade -= dt * 0.5; if (e.fade <= 0) e.dead = true; }
       if (!tgt) continue;
       const a = Math.atan2(tgt.y - e.y, tgt.x - e.x);
@@ -7203,7 +7340,14 @@ function updateEnemies(dt) {
         let struck = 0; if (tgt === P && dist(e,P)<10) { wildHit(11, e.x, e.y); e.sd = 0; struck = 1; } else if (tgt && tgt.bot && dist(e,tgt)<10) { botHurt(tgt, 8); e.sd = 0; struck = 1; }
         if (e.sd <= 0) { if (tires() && !struck && !e.twice && tgt === P && Math.random() < 0.35) { e.twice = 1; e.sw = e.swMax = 0.32; e.sa = Math.atan2(P.y - e.y, P.x - e.x); } /* it missed: sometimes it turns and comes straight back */ else { e.twice = 0; e.sr = 0.7; } }
       } else if (e.sr > 0) { e.sr -= dt;
-      } else if (tgt && td < 34 && !(nearFire(tgt.x, tgt.y, 4) && !e.fromBoss)) { if(tgt===P)sfx('shadeDraw'); e.sw = e.swMax = tires() ? rand(0.42, 0.72) : 0.42; e.sa = Math.atan2(tgt.y - e.y, tgt.x - e.x);
+      } else if (tgt && td < 34 && !(nearFire(tgt.x, tgt.y, 4) && !e.fromBoss)) {
+        // Choir attacks enter in sequence. Give the last singer room
+        // to finish the lunge before the next wind-up.
+        if(e.west&&rift?.west&&!e.riftBoss){
+          if(rift.breath>0)continue;
+          rift.breath=.81;
+        }
+        if(tgt===P)sfx('shadeDraw'); e.sw = e.swMax = tires() ? rand(0.42, 0.72) : 0.42; e.sa = Math.atan2(tgt.y - e.y, tgt.x - e.x);
       } else if (tgt && td < 170) {
         let a = Math.atan2(tgt.y - e.y, tgt.x - e.x) + Math.sin(e.t * 3) * 0.5;
         const sp = 32 + (e.storyDay ?? clock.day);
@@ -7226,7 +7370,7 @@ function updateBots(dt) {
   for (const b of bots) {
     b.t += dt; b.atkT -= dt; b.sayT -= dt; b.chatT -= dt; b.iT = (b.iT || 0) - dt; b.hurtT = (b.hurtT || 0) - dt;
     if (b.hurtT <= 0) b.hp = Math.min(b.max, b.hp + dt * 8);
-    if (b.chatT <= 0 && !inTale()) { b.chatT = SET.chatter ? rand(18, 36) : rand(28, 60); if (!firstTermLesson()&&!cityExchange(b)) { const f2 = FLOOR === 2, idle = f2 ? LINES.idle2 : LINES.idle; botSay(b, pick(clock.night ? (f2 ? LINES.dusk2 : LINES.dusk).concat(idle) : idle)); } }
+    if (b.chatT <= 0 && !inTale()) { b.chatT = SET.chatter ? rand(18, 36) : rand(28, 60); if (!collegeAssignment()&&!cityExchange(b)) { const f2 = FLOOR === 2, idle = f2 ? LINES.idle2 : LINES.idle; botSay(b, pick(clock.night ? (f2 ? LINES.dusk2 : LINES.dusk).concat(idle) : idle)); } }
     const reviving = revive && revive.bot === b;
     if(b.post&&!b.party&&!reviving&&(!boss||dist(boss,b)>520)&&duel?.bot!==b){
       if(dist(b,b.post.site.door)>5*T){
@@ -7655,11 +7799,11 @@ function trackRequest(id) {
 }
 // A resumed student may have no arrival flag. The next incomplete lesson
 // is the default route, never a saved pin that would replace a player's errand.
-function firstTermLesson(){
+function collegeAssignment(){
   const f=P.stats.lostForest;
   if(!f?.campaign||!f.done||!f.college||run)return null;
   const q=storyNow();
-  return q?.ch<=7?q:null;
+  return q?.ch<=10?q:null;
 }
 const lessonOffers={
   s1:['Meet Ilsa at the register','Open your field book before you hunt slimes.'],
@@ -7668,10 +7812,25 @@ const lessonOffers={
   s4:['Find Nettle','Ask the cook about the violet writing.'],
   s5:['Ask Ilsa about the bell','Who went to the shrine?'],
   s6:['Visit Bram','Ask why the marks stop at the practice post.'],
-  s7:['Find Nettle','Ask what she remembers about Corin.']
+  s7:['Find Nettle','Ask what she remembers about Corin.'],
+  s8:['First term complete','Take Nettle’s rubbing to Ilsa at the register.'],
+  s9:['Take the shield to Pell','Ask the stationer what changed in his ledger.'],
+  s10:['Bring Ilsa the receipt','Tell her which names came back.']
 };
 function lessonTask(q){
   switch(q.id){
+    case 's8':
+    case 's9':{
+      const choir=q.id==='s8';
+      if(rift?.west===q.id){
+        if(rift.boss)return ['Conductor Vey','Dodge the violet circles. Strike after the note.'];
+        return [(choir?'The Choir':'West gate')+' · '+(rift.progress.round+1)+'/3','Fight by the stones. Run clear to withdraw.'];
+      }
+      if(nq().on[q.id]?.watch)return ['Return to the west gate','Choose Resume at the stones. Defeated foes stay down.'];
+      if(choir)return ['Find the west gate','Choose Answer at the bell to face the Choir.'];
+      return ['Defend the west gate',clock.t<.25?'Reach the bell. Choose Defend at noon or later.':'Choose Defend by the bell. Hold back three waves.'];
+    }
+    case 's10':return ['Call the Hollow',clock.hollowAt?'Leave the green boundary.':boss?'Defeat the Hollow.':'Ring the shrine bell and go beyond the ward.'];
     case 's1':return ['Record slime readings','Defeat slimes beyond the safe streets.'];
     case 's2':return campTask();
     case 's3':return ['Gather slime gel','Hunt slimes for Pell’s ink. Keep four portions.'];
@@ -7745,11 +7904,9 @@ function termProfile(){
   const f=P.stats.lostForest;
   if(!f?.campaign||!f.done||!f.college)return '';
   const now=storyNow();
-  const handoff=now?.id==='s8'&&!nq().on.s8;
-  if(!now||(now.ch>7&&!handoff))return '';
+  if(!now||now.ch>10)return '';
   const done=STORY.filter(q=>q.ch<=7&&nq().done[q.id]);
-  const {title,hint}=handoff?{title:'First term complete',hint:FLOOR===1?
-    'Take Nettle’s rubbing to Ilsa at the register.':'Take the Ascent Gate to Floor 1 and find Ilsa.'}:lessonStep(now);
+  const {title,hint}=lessonStep(now);
   return `<div class="sec" data-pane="quests">Aetheris · First term <em>${done.length} / 7 lessons</em></div>
     <div class="qcard box story termStory"><b>${title}</b><small>${hint}</small>
     ${done.reverse().map(q=>`<details><summary>${assignmentLabel(q)} · ${q.title}</summary><p>${jesc(q.beat)}</p></details>`).join('')}</div>`;
@@ -7761,7 +7918,7 @@ function questTarget() {
     if(!id||!nq().on[id]||!roadOrders.includes(questById.get(id)))return null;
   }
   if (run) return run.gates[run.i];
-  const lesson=firstTermLesson();
+  const lesson=collegeAssignment();
   if(!lesson&&!exploringEclipse()&&P.stats.arriving&&FLOOR===1&&!nq().on.s1&&!nq().done.s1)return npcs.find(n=>n.id==='ilsa');
   if(P.stats.trackedQuest&&!nq().on[P.stats.trackedQuest])delete P.stats.trackedQuest;
   const pin=questById.has(P.stats.trackedQuest)?P.stats.trackedQuest:null;
@@ -7777,6 +7934,7 @@ function questTarget() {
       if (nqProg(x) >= x.n) return n || world.objects.find(o => o.type === 'gate');
       if (x.floor && FLOOR !== x.floor && (x.local || x.t === 'hunt' || x.t === 'trial')) return world.objects.find(o => o.type === 'gate');
       if (!n && x.t === 'boss') return world.objects.find(o => o.type === 'gate');
+      if(x===lesson&&(id==='s8'||id==='s9'))return rift?.west?null:westSite();
       if (x.t === 'trial') return world.trial;
       if (x.t === 'boss') return boss || world.objects.find(o=>o.type==='bell');
       if (x.t === 'hunt' || (x===lesson && id==='s3')) {
@@ -8299,7 +8457,7 @@ const J_PAGES = {
         (hint?'<p class="jq">'+jesc(hint)+'</p>':'')+'</article>'+yearNote(f)+winterSupplies(f)+roadsidePages()+memories(f)+keeperNotes(f);
     }
     const now = storyNow(), done = STORY.filter(q => nq().done[q.id]);
-    const lesson=firstTermLesson();
+    const lesson=collegeAssignment();
     let h = lesson?'':weatherNote();
     if (now) { const g = giverOf(now), on = nq().on[now.id], p = on ? nqProg(now) : 0, ok = on && p >= now.n;
       h += `<article class="jnow ${jNew === now.id ? 'fresh' : ''}"><small>${P.stats.lostForest?.college&&now.ch<=7?'Aetheris · First term':actHeading(now.ch)}</small><h3>${assignmentLabel(now)}<br><em>${now.title}</em></h3>
@@ -8311,7 +8469,7 @@ const J_PAGES = {
       const score=P.stats.lostForest.score;
       h+='<article class="jentry"><h3>Aetheris · Full scholarship'+(Number.isFinite(score)?' · '+score+'/100':'')+'</h3></article>';
     }
-    h += lesson?`<h4 class="jsec">First term <em>${lesson.ch-1} of 7 lessons</em></h4>`:`<h4 class="jsec">The story so far <em>${done.length} of ${STORY.length}</em></h4>`;
+    h += lesson&&lesson.ch<=7?`<h4 class="jsec">First term <em>${lesson.ch-1} of 7 lessons</em></h4>`:`<h4 class="jsec">The story so far <em>${done.length} of ${STORY.length}</em></h4>`;
     const forest=P.stats.lostForest;
     if(FLOOR===1&&forest?.campaign&&forest.done&&!forest.college)h='<button class="jbtn" data-forest>Continue Eclipse · The Arlen years</button>'+h;
     if(forest?.campaign&&forest.away)h='<article class="jentry"><h3>Eclipse · On hold</h3><p>Return to '+jesc(forest.storyPlace?.label||'the Lost Forest cottage')+' and choose Resume story.</p></article>'+h;
@@ -8386,7 +8544,7 @@ const J_PAGES = {
     }
     let h = recipeCard(); const q = starterQuest(), now = storyNow();
     if (grave) h += `<button class="recipeLink" data-recover>Recover materials · ${mapMetres(dist(grave,P)/T)} m <b>Mark on map ›</b></button>`;
-    if (q&&!firstTermLesson()) h += `<h4 class="jsec">First steps</h4>` + row('○', q.text, q.tip, Math.min(q.goal, q.prog()), q.goal);
+    if (q&&!collegeAssignment()) h += `<h4 class="jsec">First steps</h4>` + row('○', q.text, q.tip, Math.min(q.goal, q.prog()), q.goal);
     h += `<h4 class="jsec">Story</h4>`;
     if (now) { const g = giverOf(now); h += nq().on[now.id] ? row('★', `Ch. ${now.ch} · ${now.title}`, nqProg(now) >= now.n ? 'Return to ' + g.name : requestHint(now), nqProg(now), now.n, tr(now.id)) : row('★', `Ch. ${now.ch} · ${now.title}`, `Speak to ${g.name}${FLOOR === g.f ? '' : ' on Floor ' + g.f}`, 0, 1, meetButton(now.from)); } else h += '<p class="jempty">The story is told.</p>';
     const on = activeQuests().filter(q => !q.ch);
@@ -8547,7 +8705,7 @@ $('#journal').addEventListener('click', e => { const t = e.target;
 $('#journal').addEventListener('input', e => { const t = e.target; if (t.id === 'jNotes') P.stats.notes = t.value; else if (t.dataset.jn) { (P.stats.jn ||= {})[t.dataset.jn] = t.value; if (!t.value) delete P.stats.jn[t.dataset.jn]; } });
 $('#journal').addEventListener('keydown', e => { if (e.code === 'Enter' && e.target.id === 'jLine') $('#journal [data-jadd]').click(); if (e.code === 'Escape') { closeJournal(); backToPhone(); } e.stopPropagation(); });
 $('#quest').addEventListener('click', () => {
-  const lesson=firstTermLesson(),pin=P.stats.trackedQuest;
+  const lesson=collegeAssignment(),pin=P.stats.trackedQuest;
   const showLesson=lesson&&(!nq().on[pin]||!questById.has(pin)||pin===lesson.id);
   openJournal(onForestPath()||showLesson?'story':'tasks');
   if(showLesson)$('#jBody').scrollTop=0;
@@ -8657,15 +8815,13 @@ function storyHint(goal){
 }
 function renderQuest() { // the objective chip: what to do now, how far, and which way; then up to two quests from the locals
   const exploring=exploringEclipse();
-  const lesson=firstTermLesson();
+  const lesson=collegeAssignment();
   const q = exploring||lesson ? null : starterQuest(), on = activeQuests();
   const gps = '<span class="gps" hidden><i></i><b></b></span>';
   let h = q ? `<div class="obj"><b>${q.text}${q.goal > 1 ? ` <em>${Math.min(q.goal, q.prog())}/${q.goal}</em>` : ''}</b>${gps}</div><small>${q.tip}</small>`
     : lesson || on.length || (exploring&&!run) ? '' : `<div class="obj"><b>Free roam</b>${gps}</div><small>${npcs.some(n => npcState(n) === 'offer') ? 'Locals have work for you. Look for the ! marker.' : 'All quests done. Chase trophies and jobs.'}</small>`;
   const tracked = on.find(x=>x.id === P.stats.trackedQuest);
-  if(lesson&&(!tracked||tracked===lesson))h=lessonCard(lesson,gps);
-  else if(!tracked&&!run&&FLOOR===1&&P.stats.lostForest?.college&&nq().done.s7&&!nq().on.s8&&!nq().done.s8)
-    h='<div class="obj"><b>First term complete</b>'+gps+'</div><small>Take Nettle’s rubbing to Ilsa at the register.</small>';
+  if(lesson&&(!tracked||tracked===lesson||rift?.west))h=lessonCard(lesson,gps);
   else if (tracked && !run) {
     const p = nqProg(tracked), next = pendingContact(tracked);
     h = `<div class="obj"><b>✦ ${tracked.title} <em>${p}/${tracked.n}</em></b>${gps}</div><small>${p>=tracked.n?'Return to '+contact(tracked.from):next?'Ask '+contact(next):requestHint(tracked)}</small>`;
@@ -8965,6 +9121,7 @@ const chapterIcons={
   'Sit down':'seat','Stand straight':'postMark',Measure:'spool',Inside:'door',Winter:'book',Stand:'seat'
 };
 function useLabel(a) {
+  if(a.west)return [a.k,a.sub,'bell'];
   if(a.winter)return [a.k,a.sub,a.sub.startsWith('Ring')?'bell':'hand'];
   if(a.chatWith)return [a.k,a.sub,'talk'];
   if(a.bout)return [a.k,a.sub,'sword'];
@@ -9063,7 +9220,15 @@ const WISH = initWish({ P, sfx, save, toast, gainXP, give, HEROES: PARTY.HEROES,
   iconUrl: k => ICON_URL[k], pause: () => {}, done: () => { if (phoneOpen() && phView === 'wish') renderPhoneApp(); },
   heroArt: id => heroArtOf(id) });
 function heroArtOf(id) { const key=heroAge(P.stats.lostForest)+"/"+id; if (wishArt[key]) return wishArt[key]; if (!r3) return null; try { const c = r3.portrait({ ...P.look, avatar: id }, { yaw: 0.32, hi: 1, extra:{age:heroAge(P.stats.lostForest)} }); return c ? (wishArt[key] = c.toDataURL('image/png')) : null; } catch (e) { return null; } }
-const RELIC = initRelics({ P, sfx, save, toast, float, heroArt: id => heroArtOf(id) });
+// Award the drop in the kill frame, reveal it only after the gate film.
+let gateNotice=null;
+const RELIC=initRelics({P,sfx,save,toast,float,heroArt:id=>heroArtOf(id),
+  deferNotice(show){
+    if(CUTS?.id!=='splitPine'&&CUTS?.id!=='threeCrosses')return false;
+    gateNotice=show;
+    return true;
+  }
+});
 function earnGlass(n) { try { WISH.earn(n); } catch (e) { return; } float(P.x, P.y - 58, `+${n} Star Glass`, '#ff9ae6'); }
 $('#heroes').addEventListener('click', e => { if (PARTY.click(e)) e.stopPropagation(); });
 // daily commissions: four small tasks a day from the Daily app
@@ -9085,17 +9250,33 @@ let cityCutT = 0; function cityCut(dt) { // the first time you walk into downtow
 function inCityPx(x, y, pad = 0) { const C = world.town && world.town.city; return !!C && Math.abs(x / T - C.si - 0.5) < C.EXT + 1 + pad && Math.abs(y / T - C.sj - 0.5) < C.EXT + 1 + pad; }
 const cityFloor = () => !!(world.town && world.town.city);
 function nearWalker() { const L = r3 && r3.walkers ? r3.walkers() : []; let best = null, bd = 26; L.forEach((w, i) => { if (w.hide || w.panic > 0 || w.cross) return; const d = Math.hypot(w.x * T - P.x, w.z * T - P.y); if (d < bd) { bd = d; best = [w, i]; } }); return best; }
-const GATE_AT = new WeakMap();
+const GATE_AT = new WeakMap(), WEST_AT = new WeakMap();
 function gateAt() {
-  if (!cityFloor()) return null; if (GATE_AT.has(world)) return GATE_AT.get(world);
+  if (!cityFloor()) return null;
+  return findGate();
+}
+function westSite(){
+  return findGate(true)||world.trial;
+}
+function findGate(watch=false){
+  const cache=watch?WEST_AT:GATE_AT;
+  if(cache.has(world))return cache.get(world);
   const tr = world.trial, wb = WB.site; let at = null;
   for (let d = 640; d < 2400 && !at; d += 32) for (let k = 0; k < 40 && !at; k++) { const an = Math.PI + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.16, x = Math.round(world.spawn.x + Math.cos(an) * d), y = Math.round(world.spawn.y + Math.sin(an) * d * 0.85);
-    if (nearWard(x,y,6) || (tr && Math.hypot(tr.x - x, tr.y - y) < 300) || (wb && Math.hypot(wb.x - x, wb.y - y) < 260)) continue; if (gateGround(x, y)) at = { x, y }; }
-  GATE_AT.set(world, at); return at;
+    if (nearWard(x,y,6) || (tr && Math.hypot(tr.x - x, tr.y - y) < 300) || (wb && Math.hypot(wb.x - x, wb.y - y) < 260)) continue;
+    if (gateGround(x,y,watch)) at={x,y};
+  }
+  cache.set(world,at);return at;
 }
-function gateGround(x, y) { // land under a 7-tile clearing, off the roads, with nothing solid or leafy right where the Gate stands
-  for (let b = -48; b <= 48; b += 16) for (let a = -48; a <= 48; a += 16) { const X = x + a, Y = y + b, i = (X / T) | 0, j = (Y / T) | 0; if (i < 3 || j < 3 || i >= N - 3 || j >= N - 3) return false; const t = world.tileAt(X, Y); if ((t !== GRASS && t !== SNOW && t !== FOREST && t !== STONE) || (world.road && world.road[j * N + i])) return false; }
-  return clearOfProps(world,x,y,44,40);
+function gateGround(x,y,watch=false){ // A wider grass clearing for the arch and its side approaches.
+  const radius=watch?64:48;
+  for(let b=-radius;b<=radius;b+=T)for(let a=-radius;a<=radius;a+=T){
+    const X=x+a,Y=y+b,i=(X/T)|0,j=(Y/T)|0;
+    if(i<3||j<3||i>=N-3||j>=N-3||world.road?.[j*N+i])return false;
+    const tile=world.tileAt(X,Y);
+    if(tile!==GRASS&&tile!==SNOW&&tile!==FOREST&&(watch||tile!==STONE))return false;
+  }
+  return clearOfProps(world,x,y,watch?62:44,watch?62:40);
 }
 function nearObj(f, r) { let best = null, bd = r; nearObjects(P.x, P.y, r, o => { if (!o.gone && f(o)) { const d = Math.hypot(o.x - P.x, o.y - P.y); if (d < bd) { bd = d; best = o; } } }); return best; }
 const DRINKS = [['Ramune', '#8fd3ff', 'heal', 22], ['Melon Soda', '#5fe0c8', 'heal', 16], ['Canned Coffee', '#c99a7a', 'food', 25], ['Peach Tea', '#ff9ab8', 'heal', 18], ['Ion Water', '#cfe8ff', 'heal', 26]];
@@ -10195,7 +10376,10 @@ function collectPins() {
     else if (o.type === 'qboard') out.push(['board', ...tt(o), exploringEclipse()?'Road notices':boardName(), 1]);
     else if (o.type === 'bell') out.push(['bell', ...tt(o), 'Town bell', 1]);
     else if (o.type === 'cache' && cacheOpen(o)) out.push(['chest', ...tt(o), 'Cache (found)', 0, '#9aa6bd']); }
-  { const g = gateAt(); if (g) out.push(['trial', g.x / T, g.y / T, raid ? 'Gate break!' : 'The Gate (Rift)', raid ? 5 : 3, '#c47cff']); }
+  if(westAssignment()){
+    const g=westSite();
+    out.push(['trial',g.x/T,g.y/T,'West gate',4,'#efd492']);
+  }else{ const g = gateAt(); if (g) out.push(['trial', g.x / T, g.y / T, raid ? 'Gate break!' : 'The Gate (Rift)', raid ? 5 : 3, '#c47cff']); }
   if (world.trial) out.push(['trial', ...tt(world.trial), trialDef().name, 3, '#c9a8ff']);
   const prism = FLOOR === 1 && (!trail || P.stats.lostForest.done) && WB.site;
   if (prism) out.push(['wboss', prism.x/T, prism.y/T, WB.ready ? 'World boss: Aether Prism' : 'Aether Prism (recharging)', 3, WB.ready ? WB_COL : '#7d8aa6']);
@@ -13206,7 +13390,14 @@ const G3 = {
   get burstCine() { return !SET.reduceMotion && burstCine && { u: Math.min(1, burstCine.t / burstCine.dur), el: burstCine.el, col: burstCine.col }; },
   get puzzles() { return FLOOR === 1 ? PUZ.view() : null; },
   get wboss() { return FLOOR === 1 ? WB.view() : null; }, get wbOn() { return FLOOR === 1 && WB.fight; }, get heistVan() { return HEIST.van; }, get heistBags() { return HEIST.bags; }, get heistDrop() { return HEIST.drop; },
-  get heli() { return WANTED.heli; }, get tags() { return TAGS.all(); }, get delivery(){return RELAY.preview;}, get street() { const a=STREET.people();return RELAY.people.length?a.concat(RELAY.people):a; }, get metro() { return METRO.all(); }, get kon() { return KON.view(); }, get sub() { return SUB.view(); }, get home() { return HOME.view(); }, get room() { return ROOM.view(); }, get dancing() { return ROOM.dancing; }, get rescue() { return RESCUE.view(); }, get grapple() { const k = P.pk; if (k && k.mode === 'zip') return { x: k.ax / T, y: k.ay / T, h: k.anchorH, on: 1, u: Math.min(1, k.t / k.dur) }; const a = curUse; return a && a.k === 'Grapple' ? { x: a.gt.ax / T, y: a.gt.ay / T, h: a.gt.anchorH, on: 0 } : null; }, get atms() { return MONEY.list(() => METRO.all()); }, get roadside() { const R = WORK.roadside(), Z = BRAWL.zones(), K = WRECK.spots(), O = LANF.list(), RQ = RMPG.spots(), GQ = GOLF.list(); if (sideAll.r !== R || sideAll.z !== Z || sideAll.k !== K || sideAll.o !== O || sideAll.rq !== RQ || sideAll.gq !== GQ) { sideAll.gq = GQ; sideAll.r = R; sideAll.z = Z; sideAll.k = K; sideAll.o = O; sideAll.rq = RQ; sideAll.list = R.concat(Z.map(z => ({ id: 'flag' + z.i, kind: 'flag', x: z.x / T, y: z.y / T, yaw: 0, z })), K, O, RQ, GQ); } return sideAll.list; }, get buses() { return BUS.view(); }, get busStops() { return BUS.stops; }, get onBus() { return BUS.riding || CAB.riding || MONO.riding; }, get mono() { return FLOOR === 1 ? MONO.view() : null; }, get fest() { return FLOOR === 1 ? LANF.view() : null; }, get wheel() { return FLOOR === 1 ? WHEEL.view() : null; }, get balloon() { return FLOOR === 1 ? BALLOON.view() : null; }, get fallen() { return FLOOR === 1 ? STARS.view() : null; }, get cab() { return CAB.view(); }, get cash() { return MONEY.drops; }, get gear() { const o = KON.own(); return { ...(SHOP ? SHOP.gear() : {}), bag: o.bag || null, umbrella: !!(o.umbrella && clock.rain && !indoor && !KON.inside && !SUB.inside && !HOME.inside && !P.car && !P.riding && !P.pk && !P.swim) }; }, get gate() { const g = gateAt(); return g && { x: g.x / T, y: g.y / T, hot: !!raid || !!rift || !!(boss && cityFloor()) }; }, get cruisers() { return WANTED.cars; }, get pd() { return pdT > 0 ? Math.min(1, pdT / 0.2, (PD_LEN - pdT) / 0.12 + 0.3) : 0; }, get teles() { return teles; }, get orbs() { return orbs; }, get parts() { return parts; }, get slashes() { return slashes; }, get rings() { return rings; }, get waves() { return waves; }, get flames() { return flames; }, get bolts() { return bolts; }, get tracers() { return tracers; }, get arrows() { return arrows; }, get stuck() { return stuck; }, get casting() { return P.castT > 0; }, get tells() { return tells; }, get spikes() { return spikes; }, get bow() { return wepId() === 'bow' && (P.bowT > 0 || P.aimT > 0) ? { draw: P.bowT > 0 ? Math.min(1, P.bowT / (WEP.bow.draw + 0.5)) * 0.55 + (P.bowT > WEP.bow.draw ? Math.min(0.45, (P.bowT - WEP.bow.draw) * 0.7) : 0) : 0 } : null; }, get extras() { return WORK.extras; }, get fauna() { return FAUNA.list; }, get cops() { return WANTED.cops; }, get race() { return RACE.state(); }, get tuneShop() { return FLOOR === 1 ? TUNE.where() : null; }, get washSpot() { return FLOOR === 1 ? WASH.where() : null; }, get washJob() { return WASH.job; }, get tuning() { return TUNE.open; }, get sight() { return SIGHT.k > 0.01 ? SIGHT : null; }, get drafts() { return FLOOR === 1 ? SHARDS.drafts() : []; }, get waypoints() { return FLOOR === 1 ? WP.all() : []; }, get ramps() { return FLOOR === 1 ? STUNT.all() : []; }, get chests() { return FLOOR === 1 ? CHESTS.all(P.x / T, P.y / T, 64) : []; }, get seelies() { return FLOOR === 1 ? CHESTS.seelies() : []; }, get chestOpen() { return P.stats.chestOpen; }, get ttOrbs() { return TTR.orbs(); }, get ttSites() { return FLOOR === 1 ? TTR.all() : []; }, rampRise: (x, y) => STUNT.rise(x, y), get warp() { return warpAt && time - warpAt < 1.4 ? time - warpAt : -1; }, get carSmoke() { const out = []; { const v = HEIST.van; if (v && v.hp < 60) out.push({ x: v.x + Math.sin(v.a) * 0.95, y: v.y + Math.cos(v.a) * 0.95, k: clamp((60 - v.hp) / 50, 0, 1), fire: v.down }); } const c = P.car; if (c && !c.loan && (c.hp ?? 100) < 55) out.push({ x: P.x / T + Math.sin(c.a) * 0.95, y: P.y / T + Math.cos(c.a) * 0.95, k: clamp((55 - c.hp) / 40, 0, 1), fire: c.hp < 10 });
+  get heli() { return WANTED.heli; }, get tags() { return TAGS.all(); }, get delivery(){return RELAY.preview;}, get street() { const a=STREET.people();return RELAY.people.length?a.concat(RELAY.people):a; }, get metro() { return METRO.all(); }, get kon() { return KON.view(); }, get sub() { return SUB.view(); }, get home() { return HOME.view(); }, get room() { return ROOM.view(); }, get dancing() { return ROOM.dancing; }, get rescue() { return RESCUE.view(); }, get grapple() { const k = P.pk; if (k && k.mode === 'zip') return { x: k.ax / T, y: k.ay / T, h: k.anchorH, on: 1, u: Math.min(1, k.t / k.dur) }; const a = curUse; return a && a.k === 'Grapple' ? { x: a.gt.ax / T, y: a.gt.ay / T, h: a.gt.anchorH, on: 0 } : null; }, get atms() { return MONEY.list(() => METRO.all()); }, get roadside() { const R = WORK.roadside(), Z = BRAWL.zones(), K = WRECK.spots(), O = LANF.list(), RQ = RMPG.spots(), GQ = GOLF.list(); if (sideAll.r !== R || sideAll.z !== Z || sideAll.k !== K || sideAll.o !== O || sideAll.rq !== RQ || sideAll.gq !== GQ) { sideAll.gq = GQ; sideAll.r = R; sideAll.z = Z; sideAll.k = K; sideAll.o = O; sideAll.rq = RQ; sideAll.list = R.concat(Z.map(z => ({ id: 'flag' + z.i, kind: 'flag', x: z.x / T, y: z.y / T, yaw: 0, z })), K, O, RQ, GQ); } return sideAll.list; }, get buses() { return BUS.view(); }, get busStops() { return BUS.stops; }, get onBus() { return BUS.riding || CAB.riding || MONO.riding; }, get mono() { return FLOOR === 1 ? MONO.view() : null; }, get fest() { return FLOOR === 1 ? LANF.view() : null; }, get wheel() { return FLOOR === 1 ? WHEEL.view() : null; }, get balloon() { return FLOOR === 1 ? BALLOON.view() : null; }, get fallen() { return FLOOR === 1 ? STARS.view() : null; }, get cab() { return CAB.view(); }, get cash() { return MONEY.drops; }, get gear() { const o = KON.own(); return { ...(SHOP ? SHOP.gear() : {}), bag: o.bag || null, umbrella: !!(o.umbrella && clock.rain && !indoor && !KON.inside && !SUB.inside && !HOME.inside && !P.car && !P.riding && !P.pk && !P.swim) }; }, get west(){
+    const id=westAssignment();
+    if(!id)return null;
+    const g=westSite();
+    if(Math.abs(g.x-P.x)+Math.abs(g.y-P.y)>100*T)return null;
+    return {x:g.x/T,z:g.y/T,active:!!rift?.west,shield:id==='s9'||P.stats.riftEnc>0,round:rift?.progress?.round};
+  },
+  get gate() { const g = gateAt(); return g && { x: g.x / T, y: g.y / T, hot: !!raid || !!rift || !!(boss && cityFloor()) }; }, get cruisers() { return WANTED.cars; }, get pd() { return pdT > 0 ? Math.min(1, pdT / 0.2, (PD_LEN - pdT) / 0.12 + 0.3) : 0; }, get teles() { return teles; }, get orbs() { return orbs; }, get parts() { return parts; }, get slashes() { return slashes; }, get rings() { return rings; }, get waves() { return waves; }, get flames() { return flames; }, get bolts() { return bolts; }, get tracers() { return tracers; }, get arrows() { return arrows; }, get stuck() { return stuck; }, get casting() { return P.castT > 0; }, get tells() { return tells; }, get spikes() { return spikes; }, get bow() { return wepId() === 'bow' && (P.bowT > 0 || P.aimT > 0) ? { draw: P.bowT > 0 ? Math.min(1, P.bowT / (WEP.bow.draw + 0.5)) * 0.55 + (P.bowT > WEP.bow.draw ? Math.min(0.45, (P.bowT - WEP.bow.draw) * 0.7) : 0) : 0 } : null; }, get extras() { return WORK.extras; }, get fauna() { return FAUNA.list; }, get cops() { return WANTED.cops; }, get race() { return RACE.state(); }, get tuneShop() { return FLOOR === 1 ? TUNE.where() : null; }, get washSpot() { return FLOOR === 1 ? WASH.where() : null; }, get washJob() { return WASH.job; }, get tuning() { return TUNE.open; }, get sight() { return SIGHT.k > 0.01 ? SIGHT : null; }, get drafts() { return FLOOR === 1 ? SHARDS.drafts() : []; }, get waypoints() { return FLOOR === 1 ? WP.all() : []; }, get ramps() { return FLOOR === 1 ? STUNT.all() : []; }, get chests() { return FLOOR === 1 ? CHESTS.all(P.x / T, P.y / T, 64) : []; }, get seelies() { return FLOOR === 1 ? CHESTS.seelies() : []; }, get chestOpen() { return P.stats.chestOpen; }, get ttOrbs() { return TTR.orbs(); }, get ttSites() { return FLOOR === 1 ? TTR.all() : []; }, rampRise: (x, y) => STUNT.rise(x, y), get warp() { return warpAt && time - warpAt < 1.4 ? time - warpAt : -1; }, get carSmoke() { const out = []; { const v = HEIST.van; if (v && v.hp < 60) out.push({ x: v.x + Math.sin(v.a) * 0.95, y: v.y + Math.cos(v.a) * 0.95, k: clamp((60 - v.hp) / 50, 0, 1), fire: v.down }); } const c = P.car; if (c && !c.loan && (c.hp ?? 100) < 55) out.push({ x: P.x / T + Math.sin(c.a) * 0.95, y: P.y / T + Math.cos(c.a) * 0.95, k: clamp((55 - c.hp) / 40, 0, 1), fire: c.hp < 10 });
     for (const w of wrecks) if (w.t > 0) out.push({ x: w.x / T, y: w.y / T, k: 1, fire: w.t > 30, wreck: Math.min(1, w.t / 12) }); return out; }, get photoPose() { return photoOn ? phPose : (LIFE.cooking || LIFE.eating) ? 'talk' : ''; }, get swim() { return !!P.swim; }, get fireworks() { const C = FLOOR === 1 && world.town && world.town.city; if (!C || !clock.night || clock.rain || indoor || clock.t < 0.66) return null; const x = (C.si + 0.5) * T, y = (C.sj + 0.5) * T; return Math.hypot(P.x - x, P.y - y) < 140 * T ? { x, y } : null; },
   fwSound: (k, x, z) => { const d = Math.hypot(x * T - P.x, z * T - P.y) / T; setTimeout(() => sfx(k === 'boom' ? (d < 58 ? 'fwBoom' : 'fwFar') : 'fwLaunch'), Math.min(2500, d * 22)); if (k === 'boom' && !(P.stats.fwSeen === clock.day)) { P.stats.fwSeen = clock.day; P.stats.fireworks = (P.stats.fireworks || 0) + 1; toast('Fireworks over Aozora! Drag the view upward to watch.', 3400); } }, get ice() { return ice; }, shardsNear: (x, y, r) => SHARDS.visible(x, y, r), auraOf: e => ELEM.aura(e), shieldOf: e => e.shield ? { el: e.shield.el, k: e.shield.hp / e.shield.max, f: e.shield.flash || 0 } : null, get stars() { return WANTED.stars; }, get impacts() { return impacts; }, get critters() { return critters; },
   eVar, get thugs() { return BRAWL.view(); }, get workout() { return P.workout; }, get glider() { return GLD.on; }, get fishing(){return fishing;}, get board() { return SKATE.view(); }, get cut() { return !SET.reduceMotion && CUTS && CUTS.view(); }, get cinePage() { return cine ? (cine.margin ? 9 : cine.i) : -1; }, get fightMarks() { return BRAWL.marks(); }, get ribbons() { return ribbons; }, get ghosts() { return ghosts; }, get rooms() { return rooms; },

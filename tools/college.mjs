@@ -464,3 +464,37 @@ for(const right of [false,true]){
   assert.equal(stats.civic.perks.other,1);
   assert.deepEqual(standing(stats.lostForest),{n:15,m:right?150:90,of:15});
 }
+
+// Every saved subset of a wave can resume in any kill order. Retrying a
+// defeated slot, a despawn or an invalid slot must never finish the wave.
+import {watchRoster,restoreWatch,recordDefeat} from '../js/eclipse/west-watch.js';
+for(const id of ['s8','s9']){
+  for(let round=0;round<3;round++){
+    const n=watchRoster(id,round).length,complete=(1<<n)-1;
+    for(let mask=0;mask<complete;mask++){
+      const wave=restoreWatch(id,{watch:{round,mask}});
+      assert.deepEqual(wave,{round,mask});
+      assert.equal(recordDefeat(id,wave,n),false);
+      for(let slot=n-1;slot>=0;slot--){
+        const advanced=recordDefeat(id,wave,slot);
+        if(advanced)break;
+        assert.equal(recordDefeat(id,wave,slot),false);
+        assert.equal(wave.round,round);
+      }
+      assert.deepEqual(wave,{round:round+1,mask:0});
+    }
+    assert.deepEqual(restoreWatch(id,{watch:{round,mask:complete}}),{round,mask:0});
+  }
+}
+for(const value of [1,'1',0,-1,'bad']){
+  const old={lostForest:{campaign:true,done:true,college:true},nq:{on:{s8:true}},riftEnc:value};
+  restoreTerm(old,fieldBook);
+  assert.equal(old.riftEnc,Number(value)===1?1:0);
+  assert.deepEqual(old.nq.on.s8,{base:0});
+  assert.equal(old.nq.done.s7,1);
+}
+const legacy={nq:{on:{s8:true}},riftEnc:2};
+restoreTerm(legacy,fieldBook);
+assert.equal(legacy.nq.on.s8,true);
+assert.equal(legacy.riftEnc,2);
+console.log('West gate interrupted waves, duplicate defeats, previous clears and classic flags passed');
