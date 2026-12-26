@@ -29,6 +29,29 @@ export function frameSupper(shot,room,aspect,gentle){
   shot.pitch=pitch+.64*reveal;shot.yaw=yaw+.04*push;
   shot.dist=wide+(tall-wide)*narrow-.1*push-(.47+.23*narrow)*reveal;
   shot.rim=id==='sign' ? .2 : 1.14-.85*reveal;
+  // The ends of the table sit outside the narrower portrait gate.
+  // Split the frame between the speaker and the person receiving the gift.
+  if(id==='elena'||id==='daniel'){
+    const side=id==='elena'?1:-1;
+    shot.at.x=room.x+7-side*(.56-.075*push);
+    shot.at.y=room.y+5.96;
+    shot.y=1.54-.09*(1-narrow);
+    shot.dist=1.95+.64*narrow-.12*push;
+    shot.yaw=side*(2.99+.055*push);
+    shot.pitch=.28;
+  }else if(id==='leo'||id==='boots'||id==='flip'){
+    shot.at.x-=.15*narrow;
+    shot.dist+=.33*narrow;
+    shot.y-=.075*narrow;
+    if(id==='boots')shot.yaw+=.29;
+  }else if(id==='watch'){
+    // Look past the player's shoulder to Leo's tapping hand.
+    shot.at.x+=.12;
+    shot.at.y-=.21;
+    shot.yaw=-.41;
+    shot.pitch=.42;
+    shot.dist+=.56*narrow;
+  }
   if(id==='sign'){
     const pass=gentle?1:smooth(shot.elapsed,0,.94);
     shot.at.y-=.56*(1-pass);
@@ -69,7 +92,13 @@ export function performSupper(shot,room,person,P,look,cast,dt,tile,gentle){
   const focus=views[id];
   function seat(actor,u,v,a,speaks,lean=0){
     const child=actor===cast.Lily||actor===cast.Leo;
-    if(packing&&(actor===cast.Daniel||actor===P))aim.set(x+7.73,y+1,z+5.57);
+    const exchange=giving?cast.Elena:packing?cast.Daniel:null;
+    if(exchange&&(actor===exchange||actor===P)&&t>(giving?1.74:2.12)){
+      const turn=smooth(t,giving?1.74:2.12,3.14),side=giving?-1:1;
+      aim.set(x+7+(actor===P?1.06*side:0),y+1.24,z+6.1);
+      a+=side*(actor===P?-1:1)*turn*.34;
+    }
+    else if(packing&&(actor===cast.Daniel||actor===P))aim.set(x+7.73,y+1,z+5.57);
     else if(giving&&(actor===cast.Elena||actor===P))aim.set(x+6.4,y+1.11,z+5.74);
     else if(id==='flip'||id==='leo'||signing)aim.set(x+cx,y+.9,z+cz);
     else if(speaks)aim.set(x+7,y+1.21,z+6.14);

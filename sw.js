@@ -71,6 +71,7 @@ async function asset(event) {
     url.pathname.endsWith('/models/eclipse/snowhare.glb') ? '?keepers=351' :
     /\/models\/eclipse\/(?:quill|iven|belfry|bound|rime|measure|lanework|font)\.glb$/.test(url.pathname) ? '?bake=359' :
     WARD.test(url.pathname) ? '?ward=359' :
+    url.pathname.endsWith('/models/eclipse/cottage.glb') ? '?hearth=386' :
     HEARTH.test(url.pathname) ? '?hearth=359' :
     WAYSIDE.test(url.pathname) ? '?wayside=359' :
     // Refresh only the sculpt and the two adult Shibu portraits.

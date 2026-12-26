@@ -1490,8 +1490,9 @@ export function animate(ch, dt, st = {}) {
           if(sign>0)continue;
           const pulse=(start,duration)=>t>start&&t<start+duration?Math.sin(Math.PI*(t-start)/duration):0;
           const draw=pulse(0,.52);
-          x=-.28;y=-.58-.26*draw;z=1.04-.48*draw;
-          bend=.15+.27*draw;break;
+          const slack=T.MathUtils.smoothstep(t,.58,1.1);
+          x=-.28;y=-.58-.26*draw+.24*slack;z=1.04-.48*draw-.29*slack;
+          bend=.15+.27*draw-.08*slack;break;
         }
         case 'cedar':{
           const free=T.MathUtils.smoothstep(t,.44,.79);

@@ -803,9 +803,21 @@ function dressHearth(scene,glowTex){
   const soot=scene.getObjectByName('SootSun'),brace=scene.getObjectByName('StormBrace');
   let fire;
   scene.traverse(o=>{if(o.material?.name==='ffad33*'){fire=o.material;hearthGlass(o,true)}});
+  // The exterior and the room share a story state, including on a cold
+  // load between the window jump and the second pull at the birches.
+  const sash=scene.getObjectByName('EscapeSash');
+  if(sash){
+    const hinge=new T.Group();
+    hinge.name='East window hinge';
+    hinge.position.set(2.103,1.5,1.79);
+    sash.position.sub(hinge.position);
+    hinge.add(sash);
+    scene.add(hinge);
+  }
   const amber=fire?.color.clone();
   scene.userData.story=(f,t,calm)=>{
     const n=f.winter?.index||0;
+    if(sash)sash.parent.rotation.y=f.step>=2&&f.step<5?-1.42:0;
     if(bell)bell.visible=f.step>=5;
     if(patch)patch.visible=n>=1;
     if(soot)soot.visible=f.step===5&&n===5;
@@ -1305,7 +1317,7 @@ export async function forestSet(terrain,city=false,glowTex,frost={value:0},patch
   const kit=footway().then(parts=>ready=parts);
   const objects=await Promise.all((city?borough:landmarks).map(async ([name,x,z,w,d,turn])=>{
     const version=stations[name]&&name!=='resin'?'?v=358':name==='resin'?'?v=357':['arlen','college','infirmary'].includes(name)?'?v=338':
-      name==='oath'||name==='cottage'?'?v=336':'';
+      name==='cottage'?'?v=386':name==='oath'?'?v=336':'';
     const {scene}=await loader.loadAsync(new URL('../../models/eclipse/'+name+'.glb'+version,import.meta.url).href);
     // The oath's solid base is only .8 tiles wide on either side of centre.
     // The pennants at ±1.3 project much farther into the camera path.

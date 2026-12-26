@@ -54,8 +54,15 @@ export function postShot(m,portrait,calm){
   if(m.ph===1)return shot('markB',.27,.17,1.02,2.04-(calm?0:m.k*.22),.09,.97);
   if(m.ph===2)return shot('markC',.09,.05,-.46,.87+.13*e,.07,.87);
   if(m.ph===3)return shot('markD',.09,.05,-.48,1+.26*e,.07,.86);
-  if(m.ph===4)return shot('markTie',.29,.12,.18,1.55-.065*e,.13,portrait?.96:1.04);
-  if(m.ph===5)return shot('markReply',.28,.19,.83,1.45-.12*e,.13,portrait?1.26:1.14);
+  if(m.ph===4){
+    // The knot is under the choice text in a head-height two-shot. Cut to
+    // the wrist as the loop closes, then return to both faces on the reply.
+    const close=calm?.56:e;
+    return shot('markTie',.32,.105,.29-.13*close,1.37-.34*close,
+      .29+.12*close,(portrait?.78:.8)-.071*close);
+  }
+  if(m.ph===5)return shot('markReply',.29,.14,.44-.11*e,
+    (portrait?1.82:2.05)-.14*e,.16,portrait?.98:1.02);
   if(m.ph===6)return shot('markHello',.35,.19,.28,1.62-.14*e,.12,1.02);
   return shot('markRule',.12,.09,.81,1.69-.08*e,.14,portrait?.92:1.01);
 }

@@ -74,13 +74,31 @@ if kind=='cottage':
         for i in range(9):
             box((i-4)*.59,0,-.54+j*.22,.58,3.45,.215,rng.choice(['586073','454961','7b7485']))
     for j in range(10):
-        box(0,0,.38+j*.205,5.1,3.4,.201,rng.choice(['925032','884927','733822']))
+        wood=rng.choice(['925032','884927','733822'])
+        z=.38+j*.205
+        if 3<=j<=8:
+            # Recess between the jambs. Keep the full log course at the back.
+            box(-.725,0,z,3.65,3.4,.201,wood)
+            box(2.355,0,z,.39,3.4,.201,wood)
+            box(1.63,.56,z,1.06,2.28,.201,wood)
+        else:
+            box(0,0,z,5.1,3.4,.201,wood)
     for x in (-2.5,-.73,.73,2.5):
         box(x,-1.74,1.47,.18,.23,2.47,oak)
     for x in (-1.63,1.63):
-        box(x,-1.73,1.5,1.17,.14,1.24,oak)
+        before=set(sc.objects)
+        box(x,-1.73,1.5,1.17 if x<0 else .966,.14,1.24 if x<0 else 1.08,oak)
         for a in (-1,1):
             for j in (-1,1):box(x+a*.231,-1.82,1.5+j*.249,.39,.06,.43,'ffad33*')
+        if x>0:
+            moving['EscapeSash']=set(sc.objects)-before
+            for sign in (-1,1):
+                box(x+sign*.544,-1.67,1.5,.094,.28,1.24,oak)
+                box(x,-1.64,1.5+sign*.575,1.09,.24,.08,oak)
+                # Two folds of dark cloth set back from the sill.
+                for i in range(2):
+                    box(x+sign*(.43-i*.034),-1.39+i*.045,1.49,.083,.083,1.16,'49253a')
+            box(x,-.63,1.5,1.06,.08,1.25,'49253a')
         box(x,-1.87,.86,1.35,.37,.14,brass)
     for i in range(7):box((i-3)*.178,-1.77,1.19,.17,.16,1.96,'49253a')
     for z in (.46,1.8):box(0,-1.88,z,1.29,.11,.11,brass)
@@ -283,6 +301,7 @@ if moving:
     mat.node_tree.links.new(vertex.outputs[0],nodes.get('Principled BSDF').inputs['Base Color'])
     for label,objects in moving.items():
         combine(sorted(objects,key=lambda o:o.name),label)
+        if label=='EscapeSash':continue  # use the same oak and firelight as the west sash
         obj=b.context.object
         colors=obj.data.color_attributes.new(name='Color',type='BYTE_COLOR',domain='CORNER')
         for face in obj.data.polygons:

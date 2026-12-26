@@ -48,6 +48,7 @@ const { webkit } = require('playwright');
           };
         };`)});
     });
+    if(process.env.GENTLE)await p.addInitScript(()=>localStorage.setItem('pocketrealms.settings',JSON.stringify({reduceMotion:true})));
     await p.goto((process.argv[2] || 'http://localhost:8175') + '/play.html', {
       waitUntil: 'domcontentloaded',
     });

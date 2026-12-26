@@ -37,6 +37,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       const quest=text=>p.waitForSelector('#quest:has-text("'+text+'")');
       const use=text=>p.tap(':is(#bUse,#useMore button):has-text("'+text+'")');
       const choose=text=>p.tap('#forestScene footer button:has-text("'+text+'")');
+      if(process.env.GENTLE)await p.addInitScript(()=>localStorage.setItem('pocketrealms.settings',JSON.stringify({reduceMotion:true})));
       await p.goto((process.env.BASE||'http://127.0.0.1:8203')+'/play.html');
       await start();
 

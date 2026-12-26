@@ -274,7 +274,9 @@ export function breach(scene,ground){
     rime.visible=trap.visible||(f.step===0&&f.seen?.snare==='track');
     seam.visible=rime.visible;
     if(seam.visible)seam.material.opacity=.76+.16*Math.sin(2.2*t);
-    beacon.visible=loop.visible=!!s&&!inspect&&!s.auto&&!G.hunt?.held&&f.line==null;
+    // At arm’s reach the physical cord replaces the navigation marker.
+    const atLamp=f.step===2&&f.household?.escape==='outside'&&s&&Math.hypot(x-s.x/16,z-s.y/16)<1.65;
+    beacon.visible=loop.visible=!!s&&!atLamp&&!G.windowLanding&&!inspect&&!s.auto&&!G.hunt?.held&&f.line==null;
     if(s&&!inspect){
       const y=ground(s.x,s.y);
       beacon.position.set(s.x/16,y+.6+.05*Math.sin(t*3),s.y/16);

@@ -367,3 +367,30 @@ export function westRoadShot(f,image,index,seconds,still,wide){
     startle:beat==='banner'?ease(.1,.85)-ease(1.07,1.72):0,
     talk:!still&&seconds>.28&&seconds<2.9};
 }
+
+// Follow the actual arc of the feet. Keep the saved position on solid ground
+// throughout, even if the player backgrounds the game halfway down.
+export function sillFall(seconds){return Math.min(1,Math.max(0,seconds/.47))}
+export function dropShot(ground,t,wide){
+  const drop=sillFall(t),height=1.26*(1-drop*drop);
+  const v=Math.max(0,Math.min(1,(t-.47)/.77)),out=v*v*(3-2*v);
+  return {id:'window-drop',snap:true,gnd:true,
+    at:{x:ground.x,y:ground.z-.96*(1-drop)+.16*out},
+    yaw:.78-.11*drop-.32*out,dist:(wide?2.72:2.44)+1.77*out,
+    pitch:.12+.09*drop+.145*out,y:.93+height/.64-.12*out,
+    lift:height,rim:1.64-.76*out};
+}
+
+// The first pull holds on the glove. Keep the camera on the same side of
+// the cord through the second tug, then tilt up to the unanswered look.
+export function signalShot(x,z,beat,wide,still){
+  const second=!still&&beat?.second;
+  const t=beat?.t??.55;
+  const u=still?0:Math.min(1,Math.max(0,(t-.19)/.55));
+  const lift=second?u*u*(3-2*u):0;
+  const lean=still?0:Math.min(1,t/.55);
+  return {id:'birch-wrist',snap:true,gnd:true,at:{x:x+.06,y:z-.1},
+    yaw:2.32+.09*(second?1:lean)+.24*lift,
+    dist:(wide?1.66:1.59)-(second?.09:.09*lean)-.35*lift,
+    pitch:.17-.13*lift,y:(wide?1.02:1.04)+.24*lift,rim:1.22};
+}

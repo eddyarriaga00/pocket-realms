@@ -27,7 +27,7 @@ import {saveLabel} from './save-status.js';
 import {slotWriter,protectedSlot} from './save-guard.js';
 import {frontier,outposts,outlandHit,outlandClutter} from './eclipse/outlands.js';
 import {groundPace,stanceGain,horseGait} from './locomotion.js';
-import {supperBeat,lastSealShot,movingShot,charcoalProgress,springShot,railShot,gripShot,splintShot,steadyShot,westRoadShot,jarRhythm,jarSongShot,burrShot} from './eclipse/director.js';
+import {dropShot,signalShot,supperBeat,lastSealShot,movingShot,charcoalProgress,springShot,railShot,gripShot,splintShot,steadyShot,westRoadShot,jarRhythm,jarSongShot,burrShot} from './eclipse/director.js';
 import {waitingMare} from './eclipse/settlement.js';
 import {fixedSteps, arriveAtGate, keepLive, recordPosition} from './simulation.js';
 import { bindHold } from './hold-input.js';
@@ -4165,6 +4165,7 @@ function use(a0) {
           save(true);showForest();return;
         }
         const second=!!f.household.tug;
+        document.querySelector('#subs .lampCall')?.remove();
         birchSignal={forest:f,second,t:0};
         setStance('');
         f.household.tug=true;
@@ -8029,7 +8030,8 @@ function update(dt) {
     const beat=birchSignal,f=beat.forest;
     if(P.stats.lostForest===f&&f.step===2&&f.household.escape==='outside'&&!P.dead){
       beat.t+=dt;
-      if(beat.t<(beat.second ? .76:.55))return;
+      // Allow the tilt to settle on his face before returning control.
+      if(beat.t<(beat.second ? 1.14:.55))return;
       if(beat.second){f.household.slack=true;save(true)}
     }
     document.body.classList.remove('birchSignal');birchSignal=null;releaseControls();
@@ -8056,7 +8058,7 @@ function update(dt) {
         return;
       }
       h.climb+=dt/1.42;
-      if(!CH.in&&h.climb>.68&&!h.lastCount){h.lastCount=true;chat('Elias','To the lamp. Two pulls when you’re safe.')}
+      if(!CH.in&&h.climb>.68&&!h.lastCount){h.lastCount=true;chat('Elias','To the lamp. Two pulls when you’re safe.','lampCall')}
       if(h.climb>=(CH.in?1:.86)){
         if(CH.in&&childBeat()?.drill){
           childIndoors(false,{silent:true});forestPlace(windowGround.x*T,windowGround.z*T);CH.count=0;CH.t=0;
@@ -13984,17 +13986,16 @@ const G3 = {
   },
   get windowLanding(){return windowLanding},
   get birchSignal(){return birchSignal},
+  get waitingAtLamp(){
+    const f=P.stats.lostForest,h=f?.household;
+    return !!(f?.step===2&&!f.done&&!f.away&&h?.escape==='outside'&&h.tug&&!h.slack&&!P.moving&&forestActionReady());
+  },
   get directedView(){
     if(!started)return null;
     if(globalThis.__camOverride)return globalThis.__camOverride; /* test hook: a fixed shot for screenshots */
     if(STUDIO)return STUDIO.cam||null;
     const page=document.getElementById('forestScene');
-    const memory=P.stats.lostForest?.household;
-    if(windowLanding){
-      const u=Math.min(1,windowLanding.t/.62),settle=u*u*(3-2*u);
-      return {id:'window-drop',at:{x:windowGround.x,y:windowGround.z-.32+.32*settle},gnd:true,
-        yaw:-.42+.19*settle,dist:2.95+.56*settle,pitch:.14+.12*settle,y:1.66-.98*settle,snap:true};
-    }
+    if(windowLanding)return dropShot(windowGround,windowLanding.t,innerWidth>gameHeight);
     // Hold the child in frame until the cut to dawn reaches black.
     if(CH.in&&(page||CH.fade)&&childBeat()?.asElias&&ROOM.chapter==='keeperHome'){
       const shot=page?.dataset.shot||'handover',wide=innerWidth>gameHeight;
@@ -14039,13 +14040,11 @@ const G3 = {
       // Cut back to the same wrist at the lamp, never fly from the room map.
       return {id:'birch-return',at:{x:P.x/T,y:P.y/T},yaw:-2.54,dist:2.08,pitch:.16,y:.98,gnd:true,snap:true};
     }
-    const waitingAtLamp=memory?.escape==='outside'&&memory.tug&&!memory.slack&&!P.moving&&forestActionReady();
-    if((birchSignal||waitingAtLamp)&&!this.gentle){
-      return {id:'birch-wrist',at:{x:P.x/T,y:P.y/T},yaw:-1.98,dist:1.85,pitch:.11,y:.89,snap:true};
-    }
+    if(birchSignal||this.waitingAtLamp)
+      return signalShot(P.x/T,P.y/T,birchSignal,innerWidth>gameHeight,this.gentle);
     if(ROOM.chapter==='keeperHome'){
       const room=ROOM.view(), climb=room.L.house?.climb;
-      if(climb&&!this.gentle){
+      if(climb){
         const house=room.L.house;
         if(house.farewellTime>0){
           const keeper=house.people.find(a=>a.name==='Elias');
@@ -14054,9 +14053,9 @@ const G3 = {
         }
         // Stay on the bed side of the open sash. A reverse angle would
         // push the lens through the north wall and trigger roomCam's fallback.
-        const u=climb*climb*(3-2*climb);
+        const u=this.gentle?.5:climb*climb*(3-2*climb);
         return {id:'sill-shoulder',at:{x:room.x+10,y:room.y+.8-.66*u},
-          yaw:.42-.26*u,dist:2.88-.38*u,pitch:.16-.13*u,y:1.33+.86*u,snap:true};
+          yaw:.48-.25*u,dist:(innerWidth>gameHeight?3.28:2.85)-.3*u,pitch:.14-.08*u,y:1.41+.98*u,snap:true};
       }
     }
     if(page?.memory&&ROOM.chapter==='keeperHome'){

@@ -41,7 +41,9 @@ for x in (-1.63,1.63):
         for sy in (-1,1):
             u=x+sx*.231
             v=1.5+sy*.249
-            for a in (-.72,.72):box(u,-1.859,v,.019,.018,.561,oak,r=a)
+            for a in (-.72,.72):
+                slat=box(u,-1.859,v,.019,.018,.561,oak,r=a)
+                if x>0:moving['EscapeSash'].add(slat)
         box(x+sx*.503,-1.847,1.5,.057,.085,1.15,brass)
         rivet(x+sx*.503,-1.9,1.97,.03)
     for i in range(5):

@@ -1,7 +1,30 @@
 import assert from 'node:assert/strict';
 import {crossingShot,ford} from '../js/eclipse/ford.js';
 import {trail} from '../js/eclipse/forest.js';
-import {charcoalProgress,lastSealShot,jarSongShot,jarRhythm,burrShot,chapterShot,gripShot,splintShot,steadyShot,westRoadShot,movingShot,springShot,railShot} from '../js/eclipse/director.js';
+import {postShot} from '../js/eclipse/seventh-mark.js';
+import {sillFall,dropShot,signalShot,charcoalProgress,lastSealShot,jarSongShot,jarRhythm,burrShot,chapterShot,gripShot,splintShot,steadyShot,westRoadShot,movingShot,springShot,railShot} from '../js/eclipse/director.js';
+
+// The wrist stays in place between taps (including a restored first pull).
+for(const wide of [false,true]){
+  const ground={x:442.15,z:202.94};
+  const falling=t=>dropShot(ground,t,wide);
+  const feet=falling(.47);
+  assert.equal(sillFall(-.1),0);
+  assert.equal(sillFall(.47),1);
+  assert.equal(feet.lift,0);
+  assert.equal(feet.at.y,ground.z);
+  assert.equal(falling(1.24).lift,0);
+  assert.ok(falling(1.24).dist>feet.dist);
+  for(let i=1;i<=47;i++)assert.ok(falling(i/100).lift<falling((i-1)/100).lift);
+  const tug=(beat,still=false)=>signalShot(440.4,210.5,beat,wide,still);
+  assert.deepEqual(tug({t:.55}),tug(null));
+  assert.deepEqual(tug(null),tug({second:true,t:0}));
+  assert.ok(tug({second:true,t:1}).y>tug(null).y);
+  assert.deepEqual(tug({t:0},true),tug({second:true,t:1},true));
+  const mark=(ph,t)=>postShot({mp:{x:0,y:0,fx:0,fy:1},ph,t},!wide,true);
+  assert.ok(mark(4,2).dist<mark(5,0).dist);
+  for(const ph of [4,5])assert.deepEqual({...mark(ph,2),elapsed:0},mark(ph,0));
+}
 
 // The impact follows the fall. The last line reads before his eyes close.
 // A reduced-motion reader gets one fixed view through both lines.

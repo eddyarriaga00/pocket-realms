@@ -3,12 +3,13 @@ const assert=require('node:assert/strict');
 async function standalone(){
  const browser=process.env.WEBKIT?await webkit.launch({executablePath:process.env.WEBKIT}):await chromium.launch({executablePath:process.env.CHROMIUM,args:['--enable-unsafe-swiftshader']});
  try{
-  const p=await browser.newPage({viewport:process.env.WIDE?{width:640,height:435}:{width:382,height:580},isMobile:true,hasTouch:true,serviceWorkers:'block'});
+  const p=await browser.newPage({viewport:process.env.WIDE?{width:640,height:435}:process.env.DUO?{width:435,height:640}:{width:382,height:580},isMobile:true,hasTouch:true,serviceWorkers:'block'});
   p.setDefaultTimeout(120000);
   const errors=[];
   p.on('pageerror',e=>{errors.push(e.message);console.error(e.stack)});
   p.on('console',m=>{if(m.text().includes('Game frame failed')){errors.push(m.text());console.error(m.text())}});
   await p.route('https://**',r=>r.abort());
+  if(process.env.GENTLE)await p.addInitScript(()=>localStorage.setItem('pocketrealms.settings',JSON.stringify({reduceMotion:true})));
   await p.goto((process.env.BASE||'http://127.0.0.1:8175')+'/play.html?canon');
   await p.tap('#start.ready #tapGo');
   await p.tap('#enter');
@@ -40,7 +41,7 @@ async function breach(p,style){
   const capture=async label=>{
     if(!shots)return;
     await p.evaluate(()=>window.renderShot());
-    await p.screenshot({path:'/tmp/escape-'+(process.env.WIDE?'wide-':'')+label+'.png'});
+    await p.screenshot({path:(process.env.SHOTS||'/tmp')+'/escape-'+(process.env.WIDE?'wide-':'')+label+'.png'});
   };
   const route=style||'isolated';
   const [response,person,item]={
@@ -200,7 +201,11 @@ async function breach(p,style){
     await capture('sill');
   }
   await p.waitForFunction(()=>__game.P.stats.lostForest.step===2,null,{timeout:10000});
-  if(shots)await capture('drop');
+  if(shots&&!process.env.GENTLE){
+    await capture('drop');
+    await p.waitForFunction(()=>__game.G3.windowLanding?.t>=.5||!__game.G3.windowLanding);
+    await capture('feet');
+  }
   await p.waitForFunction(()=>!__game.G3.windowLanding);
   const ground=await p.evaluate(()=>{
     const {P,blk}=__game;
@@ -212,6 +217,7 @@ async function breach(p,style){
   await spot(440.4,210.5);
   if(!process.env.LOGIC_ONLY)await p.evaluate(()=>{__r3.render=window.renderShot});
   await tap('Tug');
+  if(shots)await capture('tug');
   if(style==='mixed'){
     await restore();
     if(!process.env.LOGIC_ONLY)await p.evaluate(()=>{__r3.render=window.renderShot});
@@ -219,6 +225,7 @@ async function breach(p,style){
   await tap('Tug');
   assert.equal(await p.evaluate(()=>__game.G3.birchSignal?.second),true);
   assert.equal(await p.locator('#forestScene').count(),0);
+  if(shots)await capture('second');
   await p.waitForFunction(()=>!__game.G3.birchSignal);
   if(style!=='fast')await wait(2500);
   if(!process.env.LOGIC_ONLY)await p.screenshot({path:'/tmp/thread-outside.png'});

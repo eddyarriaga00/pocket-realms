@@ -56,9 +56,13 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
             let glass;
             home.traverse(m=>{if(m.material?.name==='ffad33*')glass=m.material});
             if(!glass?.emissiveMap?.image)throw Error('Missing hearth gradient');
-            for(const step of [1,3,5]){
+            const hinge=home.getObjectByName('East window hinge');
+            if(!hinge?.getObjectByName('EscapeSash'))throw Error('Missing opening east window');
+            for(const step of [1,2,3,5,2,1]){
               home.userData.story({step,seen:{}},1,true);
-              if((glass.emissiveIntensity>.1)!==(step!==3))throw Error('Incorrect fire state '+step);
+              const open=step===2||step===3;
+              if(open?hinge.rotation.y> -1.3:hinge.rotation.y!==0)throw Error('Sash state '+step);
+              if((glass.emissiveIntensity>.1)===open)throw Error('Incorrect fire state '+step);
             }
           }
           if(!district.getObjectByName(city?'South gate':'Last crossing'))throw Error('No southern approach');
@@ -98,7 +102,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     assert.deepEqual(errors,[]);
     assert.match(result.src,/oak\.webp$/);
     assert.deepEqual(result.kept,[null,1,0,2]);
-    assert.deepEqual(result.coverage,{cottage:5,beacon:2,post:2,oath:3,still:2,spring:0,
+    assert.deepEqual(result.coverage,{cottage:6,beacon:2,post:2,oath:3,still:2,spring:0,
       resin:2,chimes:2,loom:2,college:3,arlen:3,infirmary:3,font:2});
     assert.equal(result.png,0,'Decoded embedded PNG despite runtime surface replacement');
   }finally{await browser.close()}

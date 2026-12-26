@@ -56,11 +56,15 @@ In Standard field combat and the first term, a dodge or weapon switch can interr
 
 Run `node tools/field-guard.mjs` to exercise the timing and exclusions. Run `GUARD_ONLY=1 node tools/field-fight.cjs` in the isolated WebKit setup to tap through all three weapon types, test ward preservation, let a rush through and interrupt finishers.
 
-## 6. Keep both people in the shot · risk
+## 6. Keep both people in the shot · v3.8.6
 
 [Camera clearance](../js/r3d/camera-clearance.js) checks obstacles. A collision-free camera can still frame a shelf instead of a face, or miss the hand and red thread at a critical moment. [Cinemachine’s collider](https://docs.unity3d.com/ja/Packages/com.unity.cinemachine%402.6/api/Cinemachine.CinemachineCollider.html) treats visibility as a measure of shot quality. [CD Projekt Red’s dialogue presentation](https://www.gdcvault.com/play/1022988/) also connects camera work with animation.
 
 **Pass when** · Review the height mark, cottage window, outside landing, thread pull and a foster-family exchange. Capture the frame before and after each cut, skip and reload, including reduced motion. The important face or object stays visible and the player regains the intended view.
+
+The seventh mark cuts to the wrist, then back to both faces. The cottage exterior has a hinged sash. The camera follows the fall while the save keeps the safe landing position. At the birches the first pull holds on the hand, the second rises to the face and reduced motion keeps one framing. At supper, portrait and landscape frame the handoffs and Leo’s signal separately.
+
+For repeat checks, use `tools/duo-mark.cjs`, `tools/cellar-touch.cjs` and `tools/exam-interrupt.cjs meal boots` with isolated WebKit contexts. Set `GENTLE=1` for reduced motion. `tools/director.mjs` checks the trajectory and camera continuity. These runs don't establish physical phone performance.
 
 ## 7. Measure demanding scenes on a phone · unverified on hardware
 
