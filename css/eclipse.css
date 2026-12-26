@@ -5,71 +5,71 @@ body:is(.forestPath,.eclipseRoam,.termHud),body.r3d :is(#bag,#journal){--bone:#e
 :root{--caps:Cinzel,'Trajan Pro',Georgia,serif;--book:'EB Garamond',Georgia,'Times New Roman',serif}
 
 /* ---- vitals: three plain bars, no card ---- */
-body.r3d:is(.forestPath,.eclipseRoam) .pframe{display:block;padding:0;border:0;border-radius:0;background:none;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;width:min(52vw,220px)}
-body.r3d:is(.forestPath,.eclipseRoam) .pframe :is(.plv,.ptop,#hpNum,.xp){display:none!important}
-body.r3d:is(.forestPath,.eclipseRoam) .pframe .pmain{display:grid;gap:3px}
-body.r3d:is(.forestPath,.eclipseRoam) :is(.hpbar,.ebar){position:relative;height:9px;border-radius:0;background:rgba(8,7,12,.72);box-shadow:0 0 0 1px rgba(0,0,0,.85),0 0 0 2px rgba(233,227,216,.2),0 2px 6px rgba(0,0,0,.5);overflow:hidden;margin:0 2px}
-body.r3d:is(.forestPath,.eclipseRoam) .hpbar i,body.r3d:is(.forestPath,.eclipseRoam) .pframe:is(.mid,.low) .hpbar i{display:block;height:100%;border-radius:0;background:linear-gradient(180deg,#d8444e,#a51e28 55%,#7c141c);box-shadow:none;transition:width .25s}
-body.r3d:is(.forestPath,.eclipseRoam) .pframe.low .hpbar{box-shadow:0 0 0 1px rgba(0,0,0,.85),0 0 0 2px rgba(216,64,74,.8),0 0 10px rgba(216,64,74,.55);animation:ecLow 1s ease-in-out infinite}
+body.r3d:is(.forestPath,.eclipseRoam,.termHud) .pframe{display:block;padding:0;border:0;border-radius:0;background:none;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;width:min(52vw,220px)}
+body.r3d:is(.forestPath,.eclipseRoam,.termHud) .pframe :is(.plv,.ptop,#hpNum,.xp){display:none!important}
+body.r3d:is(.forestPath,.eclipseRoam,.termHud) .pframe .pmain{display:grid;gap:3px}
+body.r3d:is(.forestPath,.eclipseRoam,.termHud) :is(.hpbar,.ebar){position:relative;height:9px;border-radius:0;background:rgba(8,7,12,.72);box-shadow:0 0 0 1px rgba(0,0,0,.85),0 0 0 2px rgba(233,227,216,.2),0 2px 6px rgba(0,0,0,.5);overflow:hidden;margin:0 2px}
+body.r3d:is(.forestPath,.eclipseRoam,.termHud) .hpbar i,body.r3d:is(.forestPath,.eclipseRoam,.termHud) .pframe:is(.mid,.low) .hpbar i{display:block;height:100%;border-radius:0;background:linear-gradient(180deg,#d8444e,#a51e28 55%,#7c141c);box-shadow:none;transition:width .25s}
+body.r3d:is(.forestPath,.eclipseRoam,.termHud) .pframe.low .hpbar{box-shadow:0 0 0 1px rgba(0,0,0,.85),0 0 0 2px rgba(216,64,74,.8),0 0 10px rgba(216,64,74,.55);animation:ecLow 1s ease-in-out infinite}
 @keyframes ecLow{50%{box-shadow:0 0 0 1px rgba(0,0,0,.85),0 0 0 2px rgba(216,64,74,.35),0 0 3px rgba(216,64,74,.2)}}
 .ebars{display:none}
-body.r3d:is(.forestPath,.eclipseRoam) .ebars{display:grid;gap:3px}
-body.r3d:is(.forestPath,.eclipseRoam) .ebar{height:6px;width:calc(86% - 4px)}
-body.r3d:is(.forestPath,.eclipseRoam) .ebar.st{width:calc(74% - 4px)}
-body.r3d:is(.forestPath,.eclipseRoam) .ebar i{display:block;height:100%;width:100%;transition:width .12s linear}
-body.r3d:is(.forestPath,.eclipseRoam) .ebar.fp i{background:linear-gradient(180deg,#7fb0e6,#44719f)}
-body.r3d:is(.forestPath,.eclipseRoam) .ebar.st i{background:linear-gradient(180deg,#86c79a,#447a58)}
-body.r3d:is(.forestPath,.eclipseRoam) .ebar.st.out i{background:linear-gradient(180deg,#d8444e,#7c141c)}
-body.r3d:is(.forestPath,.eclipseRoam) .subbars{display:flex;gap:10px;margin:3px 2px 0;opacity:.9}
-body.r3d:is(.forestPath,.eclipseRoam) .subbars .bar{display:flex;align-items:center;gap:5px;flex:0 0 auto}
-body.r3d:is(.forestPath,.eclipseRoam) .subbars .bar span{font:500 8px/1 var(--caps);letter-spacing:.14em;color:var(--ash);text-shadow:0 1px 2px #000}
-body.r3d:is(.forestPath,.eclipseRoam) .subbars .bar>div{width:34px;height:3px;border-radius:0;background:rgba(8,7,12,.7);box-shadow:0 0 0 1px rgba(0,0,0,.7)}
-body.r3d:is(.forestPath,.eclipseRoam) .subbars .bar i{border-radius:0;background:var(--ash)!important;box-shadow:none!important}
+body.r3d:is(.forestPath,.eclipseRoam,.termHud) .ebars{display:grid;gap:3px}
+body.r3d:is(.forestPath,.eclipseRoam,.termHud) .ebar{height:6px;width:calc(86% - 4px)}
+body.r3d:is(.forestPath,.eclipseRoam,.termHud) .ebar.st{width:calc(74% - 4px)}
+body.r3d:is(.forestPath,.eclipseRoam,.termHud) .ebar i{display:block;height:100%;width:100%;transition:width .12s linear}
+body.r3d:is(.forestPath,.eclipseRoam,.termHud) .ebar.fp i{background:linear-gradient(180deg,#7fb0e6,#44719f)}
+body.r3d:is(.forestPath,.eclipseRoam,.termHud) .ebar.st i{background:linear-gradient(180deg,#86c79a,#447a58)}
+body.r3d:is(.forestPath,.eclipseRoam,.termHud) .ebar.st.out i{background:linear-gradient(180deg,#d8444e,#7c141c)}
+body.r3d:is(.forestPath,.eclipseRoam,.termHud) .subbars{display:flex;gap:10px;margin:3px 2px 0;opacity:.9}
+body.r3d:is(.forestPath,.eclipseRoam,.termHud) .subbars .bar{display:flex;align-items:center;gap:5px;flex:0 0 auto}
+body.r3d:is(.forestPath,.eclipseRoam,.termHud) .subbars .bar span{font:500 8px/1 var(--caps);letter-spacing:.14em;color:var(--ash);text-shadow:0 1px 2px #000}
+body.r3d:is(.forestPath,.eclipseRoam,.termHud) .subbars .bar>div{width:34px;height:3px;border-radius:0;background:rgba(8,7,12,.7);box-shadow:0 0 0 1px rgba(0,0,0,.7)}
+body.r3d:is(.forestPath,.eclipseRoam,.termHud) .subbars .bar i{border-radius:0;background:var(--ash)!important;box-shadow:none!important}
 
 /* ---- where and when: a line of capitals, no pill ---- */
-body.r3d:is(.forestPath,.eclipseRoam) #hud #clock{background:none;border:0;padding:2px 2px 0;border-radius:0;color:var(--bone);font:500 10.5px/1.2 var(--caps);letter-spacing:.16em;text-transform:uppercase;text-shadow:0 1px 3px #000,0 0 8px #000;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+body.r3d:is(.forestPath,.eclipseRoam,.termHud) #hud #clock{background:none;border:0;padding:2px 2px 0;border-radius:0;color:var(--bone);font:500 10.5px/1.2 var(--caps);letter-spacing:.16em;text-transform:uppercase;text-shadow:0 1px 3px #000,0 0 8px #000;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
 
 /* ---- objective: text on the world, one hairline ---- */
-body.r3d:is(.forestPath,.eclipseRoam) #hud #quest{background:linear-gradient(90deg,rgba(8,7,12,.62),rgba(8,7,12,.28) 70%,rgba(8,7,12,0));border:0;border-left:1px solid var(--line);border-radius:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;color:var(--bone);padding:7px 10px 8px 11px;max-width:min(62vw,250px)}
-body.r3d:is(.forestPath,.eclipseRoam) #hud #quest b{font:700 12px/1.25 var(--caps);letter-spacing:.07em;color:var(--bone);text-shadow:0 1px 3px #000}
-body.r3d:is(.forestPath,.eclipseRoam) #hud #quest small{font:400 13.5px/1.28 var(--book);color:#d9d2c6;text-shadow:0 1px 2px #000;margin-top:3px}
-body.r3d:is(.forestPath,.eclipseRoam) #hud #quest :is(em,.qd,.dist){font-family:var(--caps);font-style:normal}
+body.r3d:is(.forestPath,.eclipseRoam,.termHud) #hud #quest{background:linear-gradient(90deg,rgba(8,7,12,.62),rgba(8,7,12,.28) 70%,rgba(8,7,12,0));border:0;border-left:1px solid var(--line);border-radius:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;color:var(--bone);padding:7px 10px 8px 11px;max-width:min(62vw,250px)}
+body.r3d:is(.forestPath,.eclipseRoam,.termHud) #hud #quest b{font:700 12px/1.25 var(--caps);letter-spacing:.07em;color:var(--bone);text-shadow:0 1px 3px #000}
+body.r3d:is(.forestPath,.eclipseRoam,.termHud) #hud #quest small{font:400 13.5px/1.28 var(--book);color:#d9d2c6;text-shadow:0 1px 2px #000;margin-top:3px}
+body.r3d:is(.forestPath,.eclipseRoam,.termHud) #hud #quest :is(em,.qd,.dist){font-family:var(--caps);font-style:normal}
 
 /* ---- map and tools ---- */
-body.r3d:is(.forestPath,.eclipseRoam) .miniwrap{background:rgba(8,7,12,.8);box-shadow:0 0 0 1px rgba(233,227,216,.32),0 0 0 4px rgba(8,7,12,.55),0 4px 14px rgba(0,0,0,.6);backdrop-filter:none;-webkit-backdrop-filter:none;padding:2px}
-body.r3d:is(.forestPath,.eclipseRoam) .miniwrap #mini{filter:saturate(.55) brightness(.88) contrast(1.08)}
-body.r3d:is(.forestPath,.eclipseRoam) .miniwrap .ntick{background:var(--ink);color:var(--bone);font:700 9px/1 var(--caps);box-shadow:0 0 0 1px var(--line)}
-body.r3d:is(.forestPath,.eclipseRoam) .hudTools button{background:rgba(8,7,12,.6);border:1px solid var(--line);border-radius:50%;width:40px;height:40px;color:var(--bone);box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+body.r3d:is(.forestPath,.eclipseRoam,.termHud) .miniwrap{background:rgba(8,7,12,.8);box-shadow:0 0 0 1px rgba(233,227,216,.32),0 0 0 4px rgba(8,7,12,.55),0 4px 14px rgba(0,0,0,.6);backdrop-filter:none;-webkit-backdrop-filter:none;padding:2px}
+body.r3d:is(.forestPath,.eclipseRoam,.termHud) .miniwrap #mini{filter:saturate(.55) brightness(.88) contrast(1.08)}
+body.r3d:is(.forestPath,.eclipseRoam,.termHud) .miniwrap .ntick{background:var(--ink);color:var(--bone);font:700 9px/1 var(--caps);box-shadow:0 0 0 1px var(--line)}
+body.r3d:is(.forestPath,.eclipseRoam,.termHud) .hudTools button{background:rgba(8,7,12,.6);border:1px solid var(--line);border-radius:50%;width:40px;height:40px;color:var(--bone);box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
 body.r3d:is(.forestPath,.eclipseRoam) #zoomPill{background:none;border:0;padding:0;opacity:1}
 body.r3d:is(.forestPath,.eclipseRoam) #zoomPill :is(#bZoomIn,#bZoomOut,#zoomLv){display:none}
 body.r3d:is(.forestPath,.eclipseRoam) #zoomPill #bSight{background:rgba(8,7,12,.6);border:1px solid var(--line);border-radius:0;color:var(--bone);font:500 9px/1 var(--caps);letter-spacing:.14em;text-transform:uppercase;width:auto;height:auto;padding:8px 9px}
 
 /* ---- the hands: ink discs with a bone rim ---- */
-body.r3d:is(.forestPath,.eclipseRoam):not(.contrast) #btns>button:not(#bUse){background:radial-gradient(circle at 50% 35%,rgba(40,36,48,.82),rgba(8,7,12,.86));border:1px solid rgba(233,227,216,.34);box-shadow:0 3px 10px rgba(0,0,0,.55),inset 0 0 0 3px rgba(8,7,12,.5);color:var(--bone);backdrop-filter:none;-webkit-backdrop-filter:none}
-body.r3d:is(.forestPath,.eclipseRoam):not(.contrast) #btns #bAtk{border-color:rgba(233,227,216,.6);background:radial-gradient(circle at 50% 35%,rgba(88,24,32,.9),rgba(20,8,12,.92));box-shadow:0 4px 14px rgba(0,0,0,.6),inset 0 0 0 4px rgba(8,7,12,.45),0 0 0 3px rgba(8,7,12,.5)}
-body.r3d:is(.forestPath,.eclipseRoam):not(.contrast) #btns>button:not(#bUse):active{filter:brightness(1.35)}
-body.r3d:is(.forestPath,.eclipseRoam):not(.contrast) #btns #bSeal{border-color:var(--sc,#ff6a4a);box-shadow:0 0 0 1px var(--sc,#ff6a4a),0 0 14px -4px var(--sc,#ff6a4a),inset 0 0 0 3px rgba(8,7,12,.5)}
-body.r3d:is(.forestPath,.eclipseRoam) #bSeal small{font:500 7.5px/1 var(--caps);letter-spacing:.14em;color:var(--bone)}
-body.r3d:is(.forestPath,.eclipseRoam) #pad{background:radial-gradient(circle,rgba(8,7,12,.12),rgba(8,7,12,.4));border:1px solid rgba(233,227,216,.22);box-shadow:none}
-body.r3d:is(.forestPath,.eclipseRoam) #pad #knob{background:radial-gradient(circle at 50% 35%,rgba(233,227,216,.5),rgba(120,112,104,.5));border:1px solid rgba(233,227,216,.5);box-shadow:0 2px 8px rgba(0,0,0,.5)}
+body.r3d:is(.forestPath,.eclipseRoam,.termHud):not(.contrast) #btns>button:not(#bUse){background:radial-gradient(circle at 50% 35%,rgba(40,36,48,.82),rgba(8,7,12,.86));border:1px solid rgba(233,227,216,.34);box-shadow:0 3px 10px rgba(0,0,0,.55),inset 0 0 0 3px rgba(8,7,12,.5);color:var(--bone);backdrop-filter:none;-webkit-backdrop-filter:none}
+body.r3d:is(.forestPath,.eclipseRoam,.termHud):not(.contrast) #btns #bAtk{border-color:rgba(233,227,216,.6);background:radial-gradient(circle at 50% 35%,rgba(88,24,32,.9),rgba(20,8,12,.92));box-shadow:0 4px 14px rgba(0,0,0,.6),inset 0 0 0 4px rgba(8,7,12,.45),0 0 0 3px rgba(8,7,12,.5)}
+body.r3d:is(.forestPath,.eclipseRoam,.termHud):not(.contrast) #btns>button:not(#bUse):active{filter:brightness(1.35)}
+body.r3d:is(.forestPath,.eclipseRoam,.termHud):not(.contrast) #btns #bSeal{border-color:var(--sc,#ff6a4a);box-shadow:0 0 0 1px var(--sc,#ff6a4a),0 0 14px -4px var(--sc,#ff6a4a),inset 0 0 0 3px rgba(8,7,12,.5)}
+body.r3d:is(.forestPath,.eclipseRoam,.termHud) #bSeal small{font:500 7.5px/1 var(--caps);letter-spacing:.14em;color:var(--bone)}
+body.r3d:is(.forestPath,.eclipseRoam,.termHud) #pad{background:radial-gradient(circle,rgba(8,7,12,.12),rgba(8,7,12,.4));border:1px solid rgba(233,227,216,.22);box-shadow:none}
+body.r3d:is(.forestPath,.eclipseRoam,.termHud) #pad #knob{background:radial-gradient(circle at 50% 35%,rgba(233,227,216,.5),rgba(120,112,104,.5));border:1px solid rgba(233,227,216,.5);box-shadow:0 2px 8px rgba(0,0,0,.5)}
 
 /* ---- belt: square slots ---- */
-body:is(.forestPath,.eclipseRoam) #hotbar .hbs{border-radius:0;border:1px solid rgba(233,227,216,.3);background:linear-gradient(180deg,rgba(26,23,32,.88),rgba(8,7,12,.9));box-shadow:0 3px 8px rgba(0,0,0,.5)}
-body:is(.forestPath,.eclipseRoam) #hotbar .hbs::after{display:none}
-body:is(.forestPath,.eclipseRoam) #hotbar .hbs.cur{border:1px solid var(--bone);box-shadow:0 0 0 1px rgba(8,7,12,.9),0 0 0 2px rgba(233,227,216,.45),0 6px 14px rgba(0,0,0,.6)}
-body:is(.forestPath,.eclipseRoam) #hotbar .hbs.cur::before{background:var(--bone);width:7px;height:7px;box-shadow:none}
+body:is(.forestPath,.eclipseRoam,.termHud) #hotbar .hbs{border-radius:0;border:1px solid rgba(233,227,216,.3);background:linear-gradient(180deg,rgba(26,23,32,.88),rgba(8,7,12,.9));box-shadow:0 3px 8px rgba(0,0,0,.5)}
+body:is(.forestPath,.eclipseRoam,.termHud) #hotbar .hbs::after{display:none}
+body:is(.forestPath,.eclipseRoam,.termHud) #hotbar .hbs.cur{border:1px solid var(--bone);box-shadow:0 0 0 1px rgba(8,7,12,.9),0 0 0 2px rgba(233,227,216,.45),0 6px 14px rgba(0,0,0,.6)}
+body:is(.forestPath,.eclipseRoam,.termHud) #hotbar .hbs.cur::before{background:var(--bone);width:7px;height:7px;box-shadow:none}
 body:is(.forestPath,.eclipseRoam) #hotbar .hbi{border-radius:0;transform:rotate(45deg) scale(.82);background:linear-gradient(135deg,rgba(26,23,32,.88),rgba(8,7,12,.9));border:1px solid rgba(233,227,216,.3)}
 body:is(.forestPath,.eclipseRoam) #hotbar .hbi>img{transform:rotate(-45deg)}
 body:is(.forestPath,.eclipseRoam) #hotbar .hbi em{transform:rotate(-45deg);right:-3px;bottom:-3px;border-radius:0;background:var(--ink);color:var(--bone);font:700 9px/16px var(--caps);box-shadow:0 0 0 1px var(--line)}
-body:is(.forestPath,.eclipseRoam) #hotbar #bTonic{border-color:rgba(216,64,74,.6)}
-body:is(.forestPath,.eclipseRoam) #hotbar .hbsep{background:var(--line)}
-body:is(.forestPath,.eclipseRoam) #hbName b{font:500 12px/1 var(--caps);letter-spacing:.14em;text-transform:uppercase;color:var(--bone)}
+body:is(.forestPath,.eclipseRoam,.termHud) #hotbar #bTonic{border-color:rgba(216,64,74,.6)}
+body:is(.forestPath,.eclipseRoam,.termHud) #hotbar .hbsep{background:var(--line)}
+body:is(.forestPath,.eclipseRoam,.termHud) #hbName b{font:500 12px/1 var(--caps);letter-spacing:.14em;text-transform:uppercase;color:var(--bone)}
 
 /* ---- the prompt ---- */
-body.r3d:is(.forestPath,.eclipseRoam):not(.contrast) #btns :is(#bUse.hot,#useMore button){background:linear-gradient(90deg,rgba(8,7,12,.86),rgba(20,17,26,.8));border:1px solid var(--line);border-radius:0;box-shadow:0 4px 14px rgba(0,0,0,.55);color:var(--bone)}
-body.r3d:is(.forestPath,.eclipseRoam) #btns #bUse b{font:700 12.5px/1.1 var(--caps);letter-spacing:.08em}
-body.r3d:is(.forestPath,.eclipseRoam):not(.contrast) #btns #bUse small{font:400 italic 12px/1.1 var(--book);color:var(--ash)}
-body.r3d:is(.forestPath,.eclipseRoam):not(.contrast) #btns #bUse .ci{border-radius:0;background:rgba(233,227,216,.1);box-shadow:inset 0 0 0 1px var(--line);color:var(--bone)}
+body.r3d:is(.forestPath,.eclipseRoam,.termHud):not(.contrast) #btns :is(#bUse.hot,#useMore button){background:linear-gradient(90deg,rgba(8,7,12,.86),rgba(20,17,26,.8));border:1px solid var(--line);border-radius:0;box-shadow:0 4px 14px rgba(0,0,0,.55);color:var(--bone)}
+body.r3d:is(.forestPath,.eclipseRoam,.termHud) #btns #bUse b{font:700 12.5px/1.1 var(--caps);letter-spacing:.08em}
+body.r3d:is(.forestPath,.eclipseRoam,.termHud):not(.contrast) #btns #bUse small{font:400 italic 12px/1.1 var(--book);color:var(--ash)}
+body.r3d:is(.forestPath,.eclipseRoam,.termHud):not(.contrast) #btns #bUse .ci{border-radius:0;background:rgba(233,227,216,.1);box-shadow:inset 0 0 0 1px var(--line);color:var(--bone)}
 
 /* ---- words on screen ---- */
 body.forestPath #toast{background:linear-gradient(90deg,rgba(8,7,12,0),rgba(8,7,12,.8) 18%,rgba(8,7,12,.8) 82%,rgba(8,7,12,0));border:0;border-radius:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;color:var(--bone);font:400 15px/1.3 var(--book);padding:7px 34px;text-shadow:0 1px 2px #000}
@@ -1221,7 +1221,7 @@ body.menu-open #chapCard,body:has(#bag.open) #chapCard {visibility:hidden}
 
 /* A single line in the existing vitals frame, away from the camera. */
 #fieldProgress{display:none}
-body.r3d.eclipseRoam #fieldProgress{
+body.r3d:is(.eclipseRoam,.termHud) #fieldProgress{
   display:flex;align-items:center;gap:6px;max-width:190px;pointer-events:none;
   font:600 10px/1.25 var(--caps);font-variant-numeric:tabular-nums;
   color:var(--bone);text-shadow:0 1px 3px #000,0 0 4px #000;white-space:nowrap
@@ -1231,8 +1231,8 @@ body.r3d.eclipseRoam #fieldProgress{
 #bag .fieldGuide{background:#201b1e;color:#e8dfce;border:1px solid #d8b58755;padding:0 12px;margin-bottom:10px;font:16px/1.35 var(--book)}
 #bag .fieldGuide summary{padding:13px 0;cursor:pointer;font:600 13px/1.4 var(--caps);color:#e9cc9b}
 #bag .fieldGuide p{margin:0 0 12px}
-body.eclipseRoam :is(#combo,#styleBox){display:none!important}
-body.eclipseRoam #fieldProgress i:not(:empty){
+body:is(.eclipseRoam,.termHud) :is(#combo,#styleBox){display:none!important}
+body:is(.eclipseRoam,.termHud) #fieldProgress i:not(:empty){
   height:auto;background:none;box-shadow:none;text-align:center;font:inherit;color:#ffd1ae;
   overflow:hidden;text-overflow:ellipsis
 }
@@ -1690,7 +1690,8 @@ main.previewSystem{
   body.r3d.termHud.lefty #zoomPill{left:calc(var(--sl) + min(56vw,212px) + 12px);right:auto;top:calc(var(--st) + 8px);transform:none}
 }
 @media (pointer:coarse) and (orientation:landscape) and (max-height:500px){
-  body.r3d.termHud.hudFocus #hotbar{--reserve:312px}
+  body.r3d.termHud.hudFocus #hotbar{--reserve:306px}
+  body.r3d.termHud.hudFocus #hotbar .hbi{width:38px}
 }
 @media (pointer:coarse) and (orientation:landscape) {
   body.r3d.termHud:not(.hudFocus) {
@@ -1799,35 +1800,86 @@ body:is(.eclipseRoam,.termHud) #bag .fieldWeapons button[aria-pressed=true]{
 
 /* Keep field rewards off the rider and the skill buttons in short windows. */
 @media (orientation:landscape) and (max-height:540px) {
-  body.r3d.eclipseRoam:not(.photo,.bursting,.driving,.tuning,.stunt):not(:has(#talk.open)) #hud #noticeStack {
+  body.r3d:is(.eclipseRoam,.termHud):not(.photo,.bursting,.driving,.tuning,.stunt):not(:has(#talk.open)) #hud #noticeStack {
     display:grid;
     grid-template-columns:minmax(0,1fr);
     width:min(100%,35vw,230px);
     gap:4px;
     pointer-events:none;
   }
-  body.r3d.eclipseRoam #hud #noticeStack:not(:has(.on)),
-  body.r3d.eclipseRoam #hud #noticeStack > :not(.on),
-  body.r3d.eclipseRoam #noticeStack #banner::before,
-  body.r3d.eclipseRoam #noticeStack #banner::after {display:none}
-  body.r3d.eclipseRoam:not(.photo,.bursting,.driving,.tuning,.stunt):not(:has(#talk.open)) #hud #noticeStack > :is(#toast,#banner) {
+  body.r3d:is(.eclipseRoam,.termHud) #hud #noticeStack:not(:has(.on)),
+  body.r3d:is(.eclipseRoam,.termHud) #hud #noticeStack > :not(.on),
+  body.r3d:is(.eclipseRoam,.termHud) #noticeStack #banner::before,
+  body.r3d:is(.eclipseRoam,.termHud) #noticeStack #banner::after {display:none}
+  body.r3d:is(.eclipseRoam,.termHud):not(.photo,.bursting,.driving,.tuning,.stunt):not(:has(#talk.open)) #hud #noticeStack > :is(#toast,#banner) {
     position:static;transform:none;width:fit-content;max-width:100%;box-sizing:border-box;
     margin:0;padding:5px 8px;text-align:left;justify-items:start;gap:2px;
     border:0;border-left:1px solid var(--ash);border-radius:0;
     background:rgba(8,7,12,.78);box-shadow:none;overflow-wrap:anywhere;
   }
-  body.r3d.eclipseRoam #hud #noticeStack #banner :is(b,small,span) {
+  body.r3d:is(.eclipseRoam,.termHud) #hud #noticeStack #banner :is(b,small,span) {
     max-width:100%;padding:0;text-align:left;letter-spacing:.04em;animation:none;
   }
-  body.r3d.eclipseRoam #hud #noticeStack #banner b {font:600 13px/1.2 var(--caps);color:var(--bone)}
-  body.r3d.eclipseRoam #hud #noticeStack #banner span {font:400 13px/1.15 var(--book)}
+  body.r3d:is(.eclipseRoam,.termHud) #hud #noticeStack #banner b {font:600 13px/1.2 var(--caps);color:var(--bone)}
+  body.r3d:is(.eclipseRoam,.termHud) #hud #noticeStack #banner span {font:400 13px/1.15 var(--book)}
 }
 @media (orientation:portrait), (max-height:540px) {
-  body.eclipseRoam #noticeStack #relicPop {
+  body:is(.eclipseRoam,.termHud) #noticeStack #relicPop {
     position:static;transform:none;max-width:100%;padding:5px 7px;gap:6px;
     background:rgba(8,7,12,.84);border:0;border-left:2px solid var(--rc);
     border-radius:0;box-shadow:none;box-sizing:border-box;overflow-wrap:anywhere;
   }
-  body.eclipseRoam #noticeStack #relicPop:not(.on){display:none}
-  body.eclipseRoam #noticeStack #relicPop b {font:600 13px/1.15 var(--caps);color:var(--bone)}
+  body:is(.eclipseRoam,.termHud) #noticeStack #relicPop:not(.on){display:none}
+  body:is(.eclipseRoam,.termHud) #noticeStack #relicPop b {font:600 13px/1.15 var(--caps);color:var(--bone)}
+}
+
+/* First term keeps the forest's parchment and metal, with room for the
+   full spell kit and zoom controls. Keep combat text off the sightline. */
+body.r3d.termHud #hud {
+  & #zoomPill {background:#100e15ba;border:1px solid var(--line);color:var(--bone);backdrop-filter:none;-webkit-backdrop-filter:none}
+  & #noticeStack #toast {font:500 14px/1.15 var(--book);color:var(--bone)}
+  & #hbName {top:auto;bottom:calc(var(--sb) + 68px);padding:4px 9px;background:#0a090ecc;border-bottom:1px solid var(--line)}
+  & #clock {letter-spacing:.06em}
+  & .pframe .subbars .bar span {color:var(--bone);text-shadow:0 1px 2px #000,0 0 4px #000}
+  & #quest {background:linear-gradient(90deg,#09080dd9,#09080d69)}
+  & #hotbar .hbi {
+    border-radius:2px;background:linear-gradient(#231f27e8,#09080df2);border:1px solid var(--line);
+    & em{bottom:0;right:0;border-radius:2px;font:700 10px/15px var(--caps);background:var(--ink);color:var(--bone)}
+  }
+  & #hotbar #bTonic{border-color:#994448}
+  & #btns #useMore button b{font:700 12px/1.15 var(--caps);white-space:normal;overflow-wrap:anywhere}
+  & #btns #useMore button small{font:italic 12px/1.1 var(--book);color:var(--ash)}
+}
+body.r3d.termHud:not(.contrast) #hud {
+  & #btns #useMore button i{border-radius:0;background:#e9e3d81a;box-shadow:inset 0 0 0 1px var(--line);color:var(--bone)}
+  & #noticeStack > :is(#toast,#banner){background:#0a090eda;border:0;border-left:1px solid var(--ash);border-radius:0}
+}
+@media (pointer:coarse) and (orientation:landscape){
+  body.r3d.termHud #hud #hbName {left:26%}
+  body.r3d.termHud.lefty #hud #hbName {left:74%}
+}
+/* Count only whole weapons in the space left after food, tonic and safe
+   areas. Selection lifts the slot without shifting the other touch targets. */
+@media (pointer:coarse){
+  body.termHud #hotbar #hbW:not(:empty) {
+    container:gear / inline-size;
+    position:relative;box-sizing:border-box;width:calc(var(--gear-count,4)*46px + 2px);
+    scroll-padding-inline:3px;
+    &:not(.sliding){scroll-snap-type:x mandatory}
+  }
+  body.termHud #hotbar #hbW:is(.moreLeft,.moreRight) + .hbsep {
+    &::before,&::after{position:absolute;bottom:12px;font:700 20px/1 var(--book);text-shadow:0 1px 3px black;color:#ffdfa7;pointer-events:none}
+  }
+  body.termHud #hotbar #hbW.moreLeft + .hbsep::before {content:'‹';left:-9px}
+  body.termHud #hotbar #hbW.moreRight + .hbsep::after {content:'›';margin-left:-4px}
+  body.termHud #hotbar #hbW .hbs {
+    --slots:min(6,var(--gear-count,4));
+    width:calc((100% + 4px) / var(--slots) - 4px);height:42px;
+    scroll-snap-align:start;transition-property:transform,box-shadow,filter;
+  }
+  @container gear (width < 248px){body.termHud #hotbar #hbW .hbs{--slots:min(5,var(--gear-count,4))}}
+  @container gear (width < 206px){body.termHud #hotbar #hbW .hbs{--slots:min(4,var(--gear-count,4))}}
+  @container gear (width < 164px){body.termHud #hotbar #hbW .hbs{--slots:min(3,var(--gear-count,4))}}
+  @container gear (width < 122px){body.termHud #hotbar #hbW .hbs{--slots:min(2,var(--gear-count,4))}}
+  @container gear (width < 80px){body.termHud #hotbar #hbW .hbs{--slots:1}}
 }

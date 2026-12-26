@@ -44,6 +44,7 @@ const { webkit } = require('playwright'),
         lostForest,
         nq: { on: { s2: { base: 0 } }, done: { s1: 1 } },
         campKit: { bed: 1 },
+        wep: { cur: 'blade', own: ['fist','blade','twin','bow','charm','luna','nova','rifle'] },
       };
       localStorage.setItem(
         key,
@@ -103,6 +104,25 @@ const { webkit } = require('playwright'),
         }, width > height);
       await p.screenshot();
       await p.waitForTimeout(450);
+      if (width === 594) {
+        // Interrupt a belt drag, then finish another and equip the last slot.
+        const first = await p.evaluate(() => {
+          const belt = document.querySelector('#hbW');
+          if (!belt.classList.contains('moreRight')) throw Error('missing swipe hint');
+          const slot = belt.firstElementChild;
+          for (const type of ['touchstart','touchmove','touchcancel','touchstart','touchmove','touchend']) {
+            const event = new Event(type, { bubbles:true, cancelable:true });
+            const touch = { identifier:728,clientX:type==='touchstart'?160:-120,clientY:315,target:slot };
+            Object.assign(event,{ changedTouches:[touch],touches:['touchend','touchcancel'].includes(type)?[]:[touch] });
+            slot.dispatchEvent(event);
+          }
+          return __game.P.wep;
+        });
+        assert.equal(first,'blade');
+        await p.waitForSelector('#hbW.moreLeft:not(.moreRight,.sliding)');
+        await p.tap('#hbW [data-wep=nova]');
+        await p.waitForFunction(()=>__game.P.wep==='nova');
+      }
       if (width === 382 && !process.env.NO_INSETS) {
         const wood = await p.evaluate(() => {
           const box = document.getElementById('useMore');
@@ -168,6 +188,26 @@ const { webkit } = require('playwright'),
               )
                 clash.push([e.id, 'blocked']);
             }
+            const belt = document.querySelector('#hbW');
+            const rail = geo(belt);
+            let visible = 0;
+            for (const slot of belt.children) {
+              const r = geo(slot);
+              const width = Math.min(rail.right, r.right) - Math.max(rail.left, r.left);
+              if (width <= 1) continue;
+              visible++;
+              if (r.width < 37 || width < r.width - 1 ||
+                  !slot.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)))
+                clash.push(['slot', slot.dataset.wep, r.width, width]);
+            }
+            const equipped = geo(belt.querySelector('.cur'));
+            if (equipped.left < rail.left-1 || equipped.right > rail.right+1)
+              clash.push(['equipped',equipped.left,equipped.right]);
+            if (visible < 2 || belt.childElementCount !== 6) clash.push(['equipment',visible]);
+            const meter = document.querySelector('#fieldProgress');
+            if (layout.pframe && (!meter.offsetWidth || !meter.innerText.includes('Lv 8') ||
+                !meter.innerText.includes('XP') || !document.querySelector('.ebars').offsetHeight))
+              clash.push(['progress',meter.innerText]);
             for (const x of [0.46, 0.5, 0.54])
               for (const y of [0.45, 0.5, 0.55]) {
                 const el = document

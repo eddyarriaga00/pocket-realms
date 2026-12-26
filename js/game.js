@@ -888,7 +888,25 @@ addEventListener('touchend', endTouch,{passive:false}); addEventListener('touchc
 const tap = (id, fn) => { const b = $(id), up = () => b.classList.remove('down'); b.addEventListener('touchstart', e => { e.preventDefault(); unlock(); b.classList.add('down'); fn(); }, { passive: false }); b.addEventListener('touchend', up); b.addEventListener('touchcancel', up); b.addEventListener('mousedown', e => { e.preventDefault(); unlock(); fn(); }); };
 for (const [id, ic] of [['#bAtk', 'atk'], ['#bDash', 'dash'], ['#bJump', 'jump'], ['#bSprint', 'sprint'], ['#bStorm', 'burst']]) $(id).insertAdjacentHTML('beforeend', svgI(ic, ic === 'atk' ? 'a' : ''));
 $('#bAtk').insertAdjacentHTML('beforeend', svgI('plus', 'b')); $('#bPhone .pic').innerHTML = svgI('pause'); $('#bBeast').innerHTML = svgI('book'); $('#bMed').innerHTML = svgI('moon'); $('#phShot').innerHTML = '<i></i>';
+// Only measure a belt that changed size, equipment or scroll position. Keep
+// the selected weapon visible after a rotation even if the previous row fit.
+function beltEdges(hb){
+  const x=hb.scrollLeft, max=hb.scrollWidth-hb.clientWidth;
+  hb.classList.toggle('moreLeft',x>1);
+  hb.classList.toggle('moreRight',max-x>1);
+}
+function fitTermBelt(hb){
+  if(!document.body.classList.contains('termHud')||!hb.clientWidth)return;
+  const slot=hb.querySelector('.cur');
+  if(slot && hb.scrollWidth>hb.clientWidth){
+    const left=slot.offsetLeft-3, right=slot.offsetLeft+slot.offsetWidth+3-hb.clientWidth;
+    hb.scrollLeft=Math.min(left,Math.max(right,hb.scrollLeft));
+  }
+  beltEdges(hb);
+}
 { const hb = $('#hbW'), pick = e => { const w = e.target.closest('[data-wep]'); if (!w) return; e.preventDefault(); e.stopPropagation(); if(sceneHandsBusy())return; unlock(); if (w.classList.contains('cur') && WEP[w.dataset.wep].gun && P.reloadT <= 0 && e.type !== 'click' && (performance.now() - (w._t || 0)) < 300) { reload(); return; } w._t = performance.now(); equip(w.dataset.wep); };
+  if(typeof ResizeObserver!=='undefined')new ResizeObserver(()=>fitTermBelt(hb)).observe(hb);
+  hb.addEventListener('scroll',()=>{if(document.body.classList.contains('termHud'))beltEdges(hb);},{passive:true});
   let swipe;
   hb.addEventListener('touchstart',e=>{
     if(hb.scrollWidth<=hb.clientWidth){pick(e);return;}
@@ -899,11 +917,19 @@ $('#bAtk').insertAdjacentHTML('beforeend', svgI('plus', 'b')); $('#bPhone .pic')
     if(!swipe)return;
     e.preventDefault();e.stopPropagation();
     const dx=e.changedTouches[0].clientX-swipe.x;
-    if(Math.abs(dx)>6)swipe.moved=true;
+    if(!swipe.moved && Math.abs(dx)>6){
+      swipe.moved=true;
+      hb.classList.add('sliding');
+    }
     if(swipe.moved)hb.scrollLeft=swipe.start-dx;
   },{passive:false});
-  hb.addEventListener('touchend',e=>{if(swipe && !swipe.moved)pick(e);swipe=null;},{passive:false});
-  hb.addEventListener('touchcancel',()=>{swipe=null;});
+  function finishSwipe(e){
+    if(swipe && !swipe.moved && e.type==='touchend')pick(e);
+    hb.classList.remove('sliding');
+    swipe=null;
+  }
+  hb.addEventListener('touchend',finishSwipe,{passive:false});
+  hb.addEventListener('touchcancel',finishSwipe);
   hb.addEventListener('click', e => { if (performance.now() - lastTouch < 600) return; pick(e); }); }
 tap('#bTonic', () => quaff()); tap('#bBoard', () => { if(!inTale()) SKATE.toggle(); }); tap('#bDash', () => dash()); tap('#bStorm', () => storm()); tap('#bUse', () => use());
 let useMoreT = 0, useMoreK = '', useMoreL = [];
@@ -1785,7 +1811,10 @@ function hotbar(force = false) {
   const box = $('#hbW'); if (!box) return;
   box.innerHTML = s.own.filter(k => k !== 'fist' && fitsStory(k) && !(childActive() || k !== 'bow' && beforeSword())).map(k => { const g = WEP[k].gun, dry = g && !(s.mag[k] > 0) && !(s.res[k] > 0), R = WRAR[wepRar(k)];
     return `<button data-wep="${k}" class="hbs ${k === id ? 'cur' : ''} ${dry ? 'dry' : ''} ${g ? 'g' : ''}" style="--c1:${R[1]};--c2:${R[2]};--gl:${R[3]}" aria-label="${wepName(k)}">${wepArt(k)}${g ? `<em><b>${s.mag[k] || 0}</b>${s.res[k] || 0}</em>` : ''}${k === id && P.reloadT > 0 ? '<i class="rl"></i>' : ''}</button>`; }).join('');
-  if(s.own.length>4 && box.scrollWidth>box.clientWidth){
+  box.style.setProperty('--gear-count',Math.max(1,box.childElementCount));
+  if(document.body.classList.contains('termHud')){
+    fitTermBelt(box);
+  }else if(s.own.length>4 && box.scrollWidth>box.clientWidth){
     const slot=box.querySelector('.cur');
     if(slot)box.scrollLeft=slot.offsetLeft-box.offsetLeft-(box.clientWidth-slot.offsetWidth)/2;
   }
@@ -5024,14 +5053,15 @@ function startDuel(b) {
   if (duel || boss || trial || P.dead) { sfx('deny'); return; }
   const max = 34 + (b.lvl || 1) * 6 + P.lvl * 4; duel = { bot: b, hp: max, max, t: 3.2, said: 4, start: time, floor: P.maxHp * 0.15 };
   closeSocial(); botSay(b, pick(['you are on!', 'a duel? gladly', 'first to yield buys the stew', 'come on then'])); emote(b, 'cheer'); sfx('quest');
-  chat('', `${P.name} challenged ${b.name} to a duel.`, 'sys');
+  if(!inTale())chat('', `${P.name} challenged ${b.name} to a duel.`, 'sys');
 }
 function endDuel(won, why) {
   const d = duel, b = d.bot; duel = null; P.iT = 1.5;
   if (why) { toast(why); return; }
-  if (won) { P.stats.duels = (P.stats.duels || 0) + 1; give('coin', 6, P.x, P.y - 24); gainXP(20); banner('DUEL', 'YOU WIN', `${b.name} yields`, 'level', 2200); sfx('level'); botSay(b, pick(['gg! well fought', 'ok ok i yield', 'you got me', 'rematch later?'])); emote(b, 'thumbs'); burst(b.x, b.y - 12, '#48f5d6', 16, 60, 0.7, -20); }
-  else { banner('DUEL', 'YOU YIELD', `${b.name} wins this one`, '', 2200); sfx('deny'); botSay(b, pick(['gg, close one', 'good bout!', 'again any time'])); P.hp = Math.max(P.hp, Math.round(P.maxHp * 0.3)); }
-  chat('', won ? `${P.name} won a duel against ${b.name}.` : `${b.name} won a duel against ${P.name}.`, 'sys'); SOC.event('duel', b.name); checkFeats(); save();
+  if (won) { P.stats.duels = (P.stats.duels || 0) + 1; give('coin', 6, P.x, P.y - 24); gainXP(20); banner('DUEL', 'YOU WIN', `${b.name} yields`, 'level', 2200); sfx('level'); botSay(b, inTale()?pick(['I yield!','You saw the opening.','Teach me that turn.']):pick(['gg! well fought', 'ok ok i yield', 'you got me', 'rematch later?'])); emote(b, 'thumbs'); burst(b.x, b.y - 12, '#48f5d6', 16, 60, 0.7, -20); }
+  else { banner('DUEL', 'YOU YIELD', `${b.name} wins this one`, '', 2200); sfx('deny'); botSay(b, inTale()?pick(['You nearly had me.','Another round, friend?','A good bout.']):pick(['gg, close one', 'good bout!', 'again any time'])); P.hp = Math.max(P.hp, Math.round(P.maxHp * 0.3)); }
+  if(!inTale())chat('', won ? `${P.name} won a duel against ${b.name}.` : `${b.name} won a duel against ${P.name}.`, 'sys');
+  SOC.event('duel', b.name); checkFeats(); save();
 }
 function duelStrike(b) { // the wanderer's cut: dodge it with a dash, or trade blows
   if (!duel || duel.bot !== b || duel.t > 0 || P.dead || dist(b, P) > 22) return;
@@ -8501,7 +8531,7 @@ focusButton.addEventListener('click',()=>{
   const active=!hudFocused;
   focusHud(active);
   try{localStorage.setItem('pocketrealms.focusHud',active?'1':'0');}catch{}
-  if(!active)toast('Full HUD');
+  if(!active&&!inTale())toast('Full HUD');
 });
 $('#bPhone').addEventListener('click', () => { phoneOpen() ? closePhone() : openPhone(); });
 const pedalPointers = new Map();
@@ -8679,7 +8709,16 @@ hudNodes.hits=$('#fieldProgress i');
 hudNodes.foodShell=hudNodes.foodBar.closest('.bar');
 hudNodes.warmShell=hudNodes.warmBar.closest('.bar');
 let speedometer;
+// A tenth of a point is less than a tenth of a pixel on the survival
+// meters. Keep simulation, warning thresholds and saves at full precision.
+function paintSurvivalBar(bar,value){
+  const tenths=Math.round(value*10);
+  if(bar._tenths===tenths)return;
+  bar._tenths=tenths;
+  bar.style.width=tenths/10+'%';
+}
 function hud(dt) {
+  const compactProgress=exploringEclipse()||!!P.stats.lostForest?.college;
   const city = !G3.eclipseTerrain;
   clearSites();
   socialTick(dt); // Party invites and the sparring witness use this in first term.
@@ -8727,12 +8766,26 @@ function hud(dt) {
     mountHud();
     if(city) skateHud();
     const st = BRAWL.style(), sb = $('#styleBox');
-    if(exploringEclipse()){
+    if(compactProgress){
       const hits=hudNodes.hits;
       if(hits)hudText(hits,st?.n>=3?st.n+' hits · '+st.r[1]:chain.n>=3?chain.n+' hits':'');
     }
-     sb.classList.toggle('on', !!st && st.n >= 3); if (st && st.n >= 3) { const k = st.n + '|' + st.r[1]; if (sb.dataset.k !== k) { sb.dataset.k = k; sb.querySelector('b').textContent = st.n; const i = sb.querySelector('i'); i.textContent = st.r[1]; i.style.setProperty('--c', st.r[2]); if(!exploringEclipse()){sb.classList.remove('pop'); void sb.offsetWidth; sb.classList.add('pop');} } } }
-  hudNodes.foodBar.style.width = P.food + '%'; hudNodes.warmBar.style.width = P.warm + '%';
+    const showStyle = !compactProgress && !!st && st.n >= 3;
+    sb.classList.toggle('on', showStyle);
+    if (showStyle) {
+      const k = st.n + '|' + st.r[1];
+      if (sb.dataset.k !== k) {
+        sb.dataset.k = k;
+        sb.querySelector('b').textContent = st.n;
+        const i = sb.querySelector('i');
+        i.textContent = st.r[1];
+        i.style.setProperty('--c', st.r[2]);
+        sb.classList.remove('pop'); void sb.offsetWidth; sb.classList.add('pop');
+      }
+    }
+  }
+  paintSurvivalBar(hudNodes.foodBar,P.food);
+  paintSurvivalBar(hudNodes.warmBar,P.warm);
   if (city) { const mc = hudNodes.moodChip, h = LIFE.chip(); if (mc && mc.dataset.h !== h) { mc.dataset.h = h; mc.innerHTML = h; } }
   hudNodes.foodShell.classList.toggle('low', P.food < 20);
   hudNodes.warmShell.classList.toggle('low', P.warm < 20);
@@ -8754,10 +8807,16 @@ function hud(dt) {
     xpBar.style.width=progress+'%';
     hudNodes.plv.style.setProperty('--xp',progress.toFixed(1)+'%');
   }
-  { const c = hudNodes.combo, show = chain.n >= 3 && !$('#styleBox').classList.contains('on'); c.classList.toggle('on', show);
+  { const c = hudNodes.combo, show = !compactProgress && chain.n >= 3 && !$('#styleBox').classList.contains('on'); c.classList.toggle('on', show);
     if (show) { if (c.dataset.n !== String(chain.n)) { c.dataset.n = chain.n; c.querySelector('b').textContent = chain.n; c.className = 'on' + (chain.n >= 30 ? ' t3' : chain.n >= 15 ? ' t2' : ''); c.style.animation = 'none'; void c.offsetWidth; c.style.animation = ''; }
       c.querySelector('i').style.width = chain.t / 2.6 * 100 + '%'; }
-    const low = hr < 0.3 && !P.dead ? 0.35 + Math.sin(time * 5) * 0.15 : 0; hudNodes.hurtfx.style.opacity = Math.max(low, P.hurtFlash > 0 ? P.hurtFlash * 3.2 : 0).toFixed(2); }
+    const low = hr < 0.3 && !P.dead ? 0.35 + Math.sin(time * 5) * 0.15 : 0;
+    const flash = Math.max(low, P.hurtFlash > 0 ? P.hurtFlash * 3.2 : 0);
+    if(hudNodes.hurtfx._flash!==flash){
+      hudNodes.hurtfx._flash=flash;
+      hudNodes.hurtfx.style.opacity=flash.toFixed(2);
+    }
+  }
   const st = hudNodes.bStorm; st.classList.toggle('ready', P.charge >= 100); if(st._charge!==P.charge){st._charge=P.charge;st.style.setProperty('--c',P.charge+'%');} { const he = PARTY.el(), bc = he ? EL[he].col : ''; if (st.dataset.bc !== bc) { st.dataset.bc = bc; if (bc) st.style.setProperty('--bc', bc); else st.style.removeProperty('--bc'); st.setAttribute('aria-label', he ? `Burst: ${he === 'electro' ? 'Stormcall' : BURSTS[he]} (Q)` : 'Burst: storm strike (Q)'); } }
   // the quick slot: your best food and the red tonic, each with how many you carry
   hotbar();
@@ -8811,7 +8870,7 @@ function hud(dt) {
   const remaining=sunset(clock.lightSeason)-clock.t, toNight=remaining*dayLength();
   const zone = warded() && !RMPG.on ? '<strong style="color:#6bffca">◆ SAFE</strong>' : 'F' + FLOOR;
   hudMarkup($('#clock'),exploringEclipse()?(rivals.label()||ageLabel(P.stats.lostForest)+' · Day '+clock.day):onForestPath()?(childActive()&&childBeat()?.asElias?'':(inWard(P.stats.lostForest)?'Aozora':'Lost Forest')+' · ')+(childActive()?(childBeat()?.asElias?'Elias · Seven years earlier'+(childBeat().chapterDay?' · Day '+childBeat().chapterDay:''):'Age '+(childBeat()?.age||7)):'Age '+P.stats.lostForest.age):remaining>0&&remaining<.14 ? `<b class="warn">☾ Night in ${Math.ceil(toNight)}s</b><span>${zone}</span>` : `<b>${gameTime()}</b><span>${clock.night ? '☾' : '☀'} Day ${clock.day}</span><span>${zone}</span>`);
-  if(exploringEclipse()){
+  if(compactProgress){
     const meter=$('#fieldProgress');
     if(meter && (meter._level!==P.lvl || meter._xp!==P.xp)){
       const goal=needXP(P.lvl);
