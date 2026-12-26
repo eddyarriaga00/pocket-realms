@@ -1121,7 +1121,7 @@ export function animate(ch, dt, st = {}) {
     const u=Math.min(1,(1-phase)*4);
     jumpWeight=u*u*(3-2*u);
   }
-  const rate=jumping || ch.w.Jump_Loop>.001 ? 25 : sp>.25 ? 11 : 8;
+  const rate=st.ring?.plant?23:jumping || ch.w.Jump_Loop>.001 ? 25 : sp>.25 ? 11 : 8;
   const r = ch.poseReady ? 1-Math.exp(-dt*rate) : 1;
   ch.poseReady=true;
   // A landing or a flinch plays once over the pose and hands back to it.
@@ -1586,10 +1586,25 @@ export function animate(ch, dt, st = {}) {
     else if(ch.art)ch.swingT=0;
     ch.art=st.art;
   }
+  const ring=st.ring;
+  if(ring){
+    const active=ring.u>0&&ring.u<1;
+    if(ring.weapon==='blade'){
+      if(active){
+        if(!(ch.swingT>0)||ch.swingCut!==ring.cut)startCut(ch,1,ring.cut);
+      }else ch.swingT=0;
+    }else{
+      ch.hookForm=ring.form;
+      ch.hookD=1;
+      ch.hookT=active?1-ring.u:0;
+      st.boxing=st.stance!=='stag';
+      if(st.boxing)st.stance=null;
+    }
+  }
   if (ch.swingT > 0) {
     if (sw) sw.userData.rest();
     if (melee) fist(ch, 'R', 1);
-    cutPose(ch, dt, sp, !!st.air, st.art);
+    cutPose(ch, dt, sp, !!st.air, st.art,ring?.u);
   } else {
     if (sw && ch.swingT > -1) { sw.userData.rest(); ch.swingT = -1; }
     // Fingers close on whatever the hand holds and hang loose when it is empty.
@@ -1603,7 +1618,7 @@ export function animate(ch, dt, st = {}) {
       }else{
         ch.boxW=(ch.boxW||0)+((st.boxing?1:0)-(ch.boxW||0))*Math.min(1,dt*(st.boxing?18:12));
         if(!st.boxing&&ch.boxW<.015)ch.boxW=0;
-        hookPose(ch,dt,ch.boxW,st.air||st.aerial?0:Math.max(0,1-sp/1.65));
+        hookPose(ch,ring?0:dt,ch.boxW,st.air||st.aerial?0:Math.max(0,1-sp/1.65));
       }
     }
     const boxing=ch.hookT>0||ch.boxW>.25;
@@ -1623,7 +1638,7 @@ export function animate(ch, dt, st = {}) {
     ch.windW = (ch.windW || 0) + ((st.stance === 'wind' && !busy ? 1 : 0) - (ch.windW || 0)) * k;
     ch.stagW = (ch.stagW || 0) + ((st.stance === 'stag' ? 1 : 0) - (ch.stagW || 0)) * k * .6;
     ch.stanceOn = ch.guardW + ch.windW + ch.stagW > .02; ch.stanceT = (ch.stanceT || 0) + dt;
-    if (ch.stanceOn) { stancePose(ch, ch.guardW, ch.windW, ch.stagW, ch.stanceT); if (ch.guardW + ch.windW > .3) { fist(ch, 'L', .9); if (ch.wep === 'fist') fist(ch, 'R', .9); } } }
+    if (ch.stanceOn) { stancePose(ch, ch.guardW, ch.windW, ch.stagW, ch.stanceT,ring); if (ch.guardW + ch.windW > .3) { fist(ch, 'L', .9); if (ch.wep === 'fist') fist(ch, 'R', .9); } } }
   // a gun held up: the right arm points straight ahead, two-handed guns bring the left hand to the barrel, and a shot kicks both up a touch
   const aimW = ch.aimW = (ch.aimW || 0) + ((st.aim ? 1 : 0) - (ch.aimW || 0)) * Math.min(1, dt * 14);
   if (aimW > 0.01 && !(ch.swingT > 0)) { const B = ch.bones; ch.root.updateWorldMatrix(true, false); const rq = ch.root.getWorldQuaternion(_q3);

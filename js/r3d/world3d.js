@@ -2984,7 +2984,11 @@ export async function createR3D(G) {
       const fresh=c.handBeat!==G.handBeat;
       punch(c.ch,e.combo|0,fresh?G.fieldForm:'',fresh?e.atkCd:0);
     }
-    animate(c.ch, G.hitStop > 0 ? dt * .12 : dt, { art:st.art, look:gazeAt, back:c.back, twist:c.twist, aerial:st.aerial, stance:st.stance, boxing:st.boxing, swim:!!st.swim, down:st.down?c.fall:0, keepsake:hero&&(e.stats.lostForest?.seen?.farewell==='wrist'||st.chore?.work==='keepThread'||st.chore?.work==='breakGrip'), chore:st.crawl?null:st.chore||(st.rainshade?rainPose:null), /* on hands and knees the hands are on the ground, not on the jar */ kneel:st.kneel, seated:st.seated, splint:st.splint, skating:st.skating, gentle:G.gentle, listening:st.listening, bow:st.bow, air:st.air, dash:st.dash, grip:st.grip, jumpPhase:st.jumpPhase, speed: st.jog ? st.jog : st.still ? 0 : c.sp / PS * 0.8 / Math.max(.6, height), crouch: st.crouch, crawl: st.crawl, pick: st.pick, pickAt: st.pickAt, talk: st.talk, dance: st.dance, cast: st.cast, aim: c.ch.aimNow, recoil: c.ch.recoil });
+    if(st.ring&&c.ringHit!==e.hit){
+      if(e.hit&&c.ringHit!=null&&!resume)flinch(c.ch);
+      c.ringHit=e.hit;
+    }
+    animate(c.ch, G.hitStop > 0 ? dt * .12 : dt, { art:st.art, ring:st.ring, look:gazeAt, back:c.back, twist:c.twist, aerial:st.aerial, stance:st.stance, boxing:st.boxing, swim:!!st.swim, down:st.down?c.fall:0, keepsake:hero&&(e.stats.lostForest?.seen?.farewell==='wrist'||st.chore?.work==='keepThread'||st.chore?.work==='breakGrip'), chore:st.crawl?null:st.chore||(st.rainshade?rainPose:null), /* on hands and knees the hands are on the ground, not on the jar */ kneel:st.kneel, seated:st.seated, splint:st.splint, skating:st.skating, gentle:G.gentle, listening:st.listening, bow:st.bow, air:st.air, dash:st.dash, grip:st.grip, jumpPhase:st.jumpPhase, speed: st.jog ? st.jog : st.still ? 0 : c.sp / PS * 0.8 / Math.max(.6, height), crouch: st.crouch, crawl: st.crawl, pick: st.pick, pickAt: st.pickAt, talk: st.talk, dance: st.dance, cast: st.cast, aim: c.ch.aimNow, recoil: c.ch.recoil });
     /* Footing. On a slope each foot finds its own ground: the hips settle to the lower foot and the knee of the
        higher one bends, so nobody floats over a dip or sinks a boot into a bank. Near people only. */
     { const F=c.foot||(c.foot={L:0,R:0,off:0}); if(hero)globalThis.__foot=F; const ok=(hero||dP<9*TS)&&!G.indoor&&!st.air&&!st.swim&&!st.down&&!st.ride&&!st.seated&&!st.skating&&!st.aerial&&!st.lift&&!st.alt&&!st.roll&&!st.pitch&&!st.crouch&&!st.crawl;
@@ -4867,17 +4871,14 @@ export async function createR3D(G) {
     if(ring)for(const a of ring.pair){
       const other=ring.joined?ring.foe===a?P:ring.foe:a===ring.pair[0]?ring.pair[1]:ring.pair[0];
       a.look??=look3({avatar:a.avatar},{age:18,relation:a.name,sword:a.weapon==='blade'});
-      const c=person(a,a.look,a.x,a.y,Math.atan2(other.x-a.x,other.y-a.y),dt,
-        {vip:!ring.site||ring.joined,weapon:a.weapon,still:!!a.stance||a.plant,snap:45,stance:a.stance,crouch:a.duck,dash:a.dash&&!G.gentle});
-      if(!c)continue;
-      if(a.attack!==c.ringStrike){
-        c.ringStrike=a.attack;
-        if(a.attack){
-          if(a.weapon==='blade')swing(c.ch,.34,a.attack%2?1:-1,a.cut);
-          else punch(c.ch,a.attack%3,a.form);
-        }
-      }
-      if(c.ringHit!==a.hit){c.ringHit=a.hit;if(a.hit)flinch(c.ch)}
+      const yaw=Math.atan2(other.x-a.x,other.y-a.y);
+      // The opponent commits their weight into the reach and recovers.
+      // This is a pose offset only. Leave hit tests and the player's
+      // counter window in simulation space.
+      const press=ring.foe===a&&a.press?Math.min(a.press,Math.max(0,Math.hypot(other.x-a.x,other.y-a.y)-TS*.48)):0;
+      person(a,a.look,a.x+Math.sin(yaw)*press,a.y+Math.cos(yaw)*press,yaw,dt,
+        {vip:!ring.site||ring.joined,weapon:a.weapon,ring:a,still:a.plant,
+          snap:45,stance:a.stance,crouch:a.duck,dash:a.dash&&!G.gentle});
     }
     // in the city the other players dress for the street
     for (const b of G.bots) { const c = person(b, residentLook(b,false), b.x, b.y, null, dt, { idleYaw: Math.PI / 2 - (DIRS[b.face] ?? Math.PI / 2), hide: b.iT > 0.4 && Math.floor(t * 14) % 2 }); if (!c) continue; if (b.atkT > c.atk + 0.05) swing(c.ch, 0.3); c.atk = b.atkT || 0; }
@@ -6646,7 +6647,7 @@ export async function createR3D(G) {
     camera.lookAt(look); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
     // The shore, stable and ford share the same reflected sky. Set the
     // near light by shot, without changing the mobile light count.
-    const outdoorFill=storyCamera?.rail?2.8:
+    const outdoorFill=storyCamera?.id==='cine-road-ring'?1.14:storyCamera?.rail?2.8:
       storyCamera?.action==='cart'?1.82:storyCamera?.action==='steady'?2.05:storyCamera?.action==='crossing'?1.87:storyCamera?.action==='splint'?1.54:
       (storyCamera?.action==='stitches'||storyCamera?.action==='ferry') ? .76 : 0;
     // Bring the existing fill down to eye level for the last exchange.

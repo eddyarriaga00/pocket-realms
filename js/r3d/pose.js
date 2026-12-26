@@ -393,9 +393,10 @@ function artFrame(art,k){
 }
 // Lay one frame of a cut over the clip. Returns the blend weight used.
 const _fl=new T.Vector3(),_fr=new T.Vector3(),_ql=new T.Quaternion(),_qr=new T.Quaternion();
-export function cutPose(ch,dt,speed=0,air=false,art=null){
+export function cutPose(ch,dt,speed=0,air=false,art=null,phase){
   const B=ch.bones,cut=CUTS[ch.swingCut||0],sw=ch.gear.sword;
-  if(!art)ch.swingT-=dt;
+  if(phase!=null)ch.swingT=1-phase;
+  else if(!art)ch.swingT-=dt;
   const u=art?(art.ph==='pre'?art.u*.2:art.ph==='act'?.2+.44*art.u:.64+.36*art.u):
     1-Math.max(0,ch.swingT)/ch.swingD;
   // Straight in when chaining from the last cut; out over the final third.
@@ -607,7 +608,7 @@ export function downPose(ch,w){
 // the chest turned away, the other hand out in front. `stag`: dazed, swaying
 // on the spot with the head down. Each takes its own weight so they can
 // cross-fade.
-export function stancePose(ch,guard,wind,stag,t){
+export function stancePose(ch,guard,wind,stag,t,ring){
   const B=ch.bones,rot=(n,ax,a)=>{const b=B[n];if(b&&a)b.quaternion.multiply(_q.setFromAxisAngle(ax,a))};
   const sway=Math.sin(t*3.1+(ch.swayAt??=Math.random()*6));
   rot('DEF-spine001',X,.07*guard+.1*stag);rot('DEF-spine002',X,.08*guard+.1*stag);
@@ -615,7 +616,8 @@ export function stancePose(ch,guard,wind,stag,t){
   rot('DEF-spine003',Y,-.42*wind);rot('DEF-spine002',Y,-.2*wind);
   rot('DEF-neck',Y,.3*wind);rot('DEF-head',Y,.26*wind);
   rot('DEF-head',X,.1*guard+.42*stag);rot('DEF-head',Z,.16*Math.sin(t*2.3)*stag);
-  const arms=Math.max(guard,wind);
+  const steel=ring?.weapon==='blade';
+  const arms=steel?Math.max(guard,wind,stag):Math.max(guard,wind);
   if(arms<.02)return;
   ch.root.updateWorldMatrix(true,false);
   ch.root.getWorldQuaternion(_root);
@@ -629,9 +631,19 @@ export function stancePose(ch,guard,wind,stag,t){
     _sw.set(-out*.05,-.2+(side==='L'?.07:0),.52);
     if(side==='R')_sp.set(-.34,.3,-.3);else _sp.set(-.08,.12,.62);
     const mix=wind/(guard+wind||1);
+    if(steel&&side==='R'){
+      _sw.set(.13,-.37,.61);
+      _sp.set(-.09,.18,.62);
+      _sw.y-=.36*(ring.beat||0);
+    }
     _pw.copy(_sw).lerp(_sp,mix).multiplyScalar(arm).applyQuaternion(_root).add(_s);
     _ew.set(out*.5,-.9+(side==='R'?.5*mix:0),-.2-(side==='R'?.6*mix:0)).applyQuaternion(_root);
     reach(ch,side,_pw,arms,_ew);
+    if(steel&&side==='R'){
+      // Keep the point out from the mask, even while reading the choice.
+      _bw.set(-.10,.59+.31*mix-.9*stag-.06*(ring.beat||0),.78-.32*mix).normalize().applyQuaternion(_root);
+      turnHand(ch,'R',bladeLine(fo,_bw,_hq),arms);
+    }
   }
 }
 

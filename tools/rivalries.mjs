@@ -107,3 +107,52 @@ train(broken,1);
 assert.equal(mastery(JSON.parse(JSON.stringify(broken))),1);
 assert.equal(mastery({}),0);
 console.log('Legacy pairing records, previous payout and retained discipline passed');
+
+// The scored frame must contain the contact pose even when the renderer
+// misses the precise beat. Also cover reverse-facing and reduced motion.
+const {exchange}=await import('../js/eclipse/school-ring.js');
+const {forms}=await import('../js/eclipse/boxing.js');
+const impact=a=>a.weapon==='blade'?[.46,.42,.505,.55][a.cut]:forms[a.form][2];
+for(const weapon of ['blade','fist'])for(const rate of [16,20,30,60,120])
+for(const direction of [-1,1])for(const gentle of [false,true])
+for(const round of [0,1,2])for(const winner of [0,1]){
+  const pair=[{weapon},{weapon}],cam={at:{}};
+  const site={x:100,y:80,direction};
+  const sample=t=>exchange(pair,cam,site,16,round,winner,t,gentle);
+  sample(0);
+  const angle=cam.yaw;
+  for(let i=1;i<=rate*3;i++){
+    const t=i/rate;
+    sample(t);
+    assert.ok([cam.yaw,cam.pitch,cam.dist,cam.at.x,...pair.flatMap(a=>[a.x,a.y,a.u])].every(Number.isFinite));
+    assert.ok((pair[1].x-pair[0].x)*direction>6);
+    if(gentle)assert.equal(angle,cam.yaw);
+    if(i===Math.ceil(1.02*rate))assert.equal(pair[1].u,impact(pair[1]));
+    if(i===Math.ceil(1.5*rate)&&!winner)assert.equal(pair[0].u,impact(pair[0]));
+    if(winner)assert.equal(pair[0].u,0);
+  }
+  assert.ok(pair.every(a=>a.plant&&!a.duck&&!a.dash&&(a.u===0||a.u===1)));
+}
+for(const host of ['ilsa','bram']){
+  npcs[0].id=host;
+  p.stats={};tick(1);start();
+  dice=0;
+  tick(30);
+  const [a,b]=c.ring.pair;
+  assert.equal(a.points,0);assert.ok(a.u>0&&a.u<impact(a));
+  tick(1);assert.equal(a.u,impact(a));assert.equal(a.points,1);
+  for(let i=0;i<100&&!c.ring.round;i++)tick(1);
+  assert.equal(c.ring.round,1);
+  tick(31);
+  assert.equal(b.u,impact(b));assert.ok(c.ring.reversal);assert.equal(a.points,1);
+  tick(8);
+  assert.equal(a.u,impact(a));assert.equal(a.points,2);
+  c.enter(p,c.prompt(p).bout);
+  assert.equal(a.u,0);assert.equal(b.u,0);
+  let left=100;
+  while(!c.ring.recoil&&left--)tick(1);
+  assert.equal(c.ring.recoil,1);
+  assert.equal(c.ring.foe.u,impact(c.ring.foe));
+  tick(13);assert.equal(c.ring.foe.u,1);
+}
+console.log('Hand and blade contacts, return after block and stepping into a live exchange passed');

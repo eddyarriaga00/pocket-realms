@@ -85,6 +85,9 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         await p.waitForFunction(()=>roadTest.ready);
         await p.tap('#bAtk');
         await p.waitForFunction(()=>roadTest.ring?.score===1);
+        await p.waitForSelector('body.sparring');
+        await p.waitForFunction(()=>document.querySelector('#clock').textContent.includes('You 1'));
+        assert.equal(await p.locator('#hud :is(.art,#bStorm,#bSeal,#banner):visible').count(),0);
         await snap('joined');
         await p.waitForFunction(()=>{
           const dog=__r3.petTags.dog,corner=roadTest.ring?.corner;
@@ -101,7 +104,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
           await p.evaluate(()=>__game.startRaid());
           await p.waitForFunction(()=>!roadTest.ring&&document.querySelector('#toast').textContent.includes('No result recorded'));
         }
-        await p.waitForFunction(()=>__r3.nearbyPets.dog);
+        await p.waitForFunction(()=>__r3.nearbyPets.dog&&!document.body.classList.contains('sparring'));
         await join();
         assert.deepEqual(await p.evaluate(()=>[roadTest.ring.score,__game.P.stats.rivals[0].won,__game.P.stats.footwork.xp]),[0,1,15]);
         const before=await p.evaluate(()=>__game.P.hp);

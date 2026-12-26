@@ -1,4 +1,4 @@
-import {practiceGround} from './school-ring.js';
+import {practiceGround,ringStroke} from './school-ring.js';
 
 // One record per pairing, independent of the number of visits or days played.
 export const bouts = [
@@ -81,7 +81,7 @@ function record(stats,i){
 }
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const clamp=x=>Math.max(0,Math.min(1,x));
-const actor=(name,avatar,weapon,x,y)=>({name,avatar,weapon,x,y,attack:0,hit:0,points:0,stance:'guard'});
+const actor=(name,avatar,weapon,x,y)=>({name,avatar,weapon,x,y,attack:0,hit:0,points:0,plant:true,u:0,stance:'guard'});
 
 export function circuit({tile,blocked,say,signal,sound,save,reward,random=Math.random}){
   let ring=null,wait=3,owner;
@@ -129,28 +129,46 @@ export function circuit({tile,blocked,say,signal,sound,save,reward,random=Math.r
     const t=b.phase,span=4.5-b.heat*.23;
     const attacker=b.round%2?c:a,other=attacker===a?c:a;
     const quick=attacker.name==='Rin';
-    const step=clamp((t-1)/(quick?.22:.46))-clamp((t-2.3)/.65);
-    const close=step*tile*(a.weapon==='blade'?.56:.79);
+    const steel=a.weapon==='blade';
+    const step=clamp((t-.9)/(quick?.32:.52))-clamp((t-2.32)/.65);
+    const close=step*step*(3-2*step)*tile*(steel?.49:.765);
     a.x=b.site.x-tile+close;c.x=b.site.x+tile-close;
-    attacker.dash=quick&&t>1&&t<1.19;
-    attacker.stance=t<1?'wind':t>2?'guard':null;
-    if(prev<1.18&&t>=1.18){
-      attacker.form=quick?'slip':b.round%3===1?'body':'hook';attacker.attack++;attacker.cut=b.round%3;sound(a.weapon==='blade'?'swing':'punch');
+    attacker.dash=quick&&t>.93&&t<1.13;
+    attacker.plant=other.plant=step===0||step===1;
+    attacker.stance=t<1?'wind':'guard';
+    other.stance='guard';
+    if(prev<1.25&&t>=1.25){
+      attacker.attack++;
+      sound(steel?'swing':'punch');
     }
     if(prev<1.51&&t>=1.51){
-      // The previous loser learns to answer an opening on the next visit.
-      const reversal=b.round>0&&random()<(p.stats.rivals?.[b.index]?.last===b.round%2 ? .45 : .22);
-      const scorer=reversal?other:attacker;
-      if(reversal){other.form='return';other.attack++;other.cut=3}
-      (reversal?attacker:other).hit++;
+      b.reversal=b.round>0&&random()<(p.stats.rivals?.[b.index]?.last===b.round%2 ? .45 : .22);
+      if(b.reversal){other.attack++;sound('block')}
+    }
+    // Let the block read before the return. Both the visible arm and
+    // the result use the same clock even if a render is skipped.
+    const contact=b.reversal?1.94:1.51;
+    const scorer=b.reversal?other:attacker,loser=b.reversal?attacker:other;
+    ringStroke(attacker,t-1.51,quick?'slip':b.round%3===1?'body':'hook',b.round%3,1.18);
+    ringStroke(other,b.reversal?t-1.94:-2,'return',3,1.14);
+    if(t>=contact&&t<contact+.48)loser.stance='stag';
+    if(prev<contact&&t>=contact){
+      loser.hit++;
       scorer.points++;signal(scorer,scorer.name+' · '+scorer.points);sound('hit');
       if(scorer.points===3){finish(p,day,scorer===a?0:1);return}
     }
-    if(t>=span){b.phase=0;b.round++}
+    if(t>=span){b.phase=0;b.round++;b.reversal=false}
+  }
+  function followThrough(a,dt){
+    if(a.u>0&&a.u<1){
+      a.after=(a.after||0)+dt;
+      ringStroke(a,a.after,a.form,a.cut);
+    }
+    if(a.press>0)a.press=Math.max(0,a.press-dt*tile*1.8);
   }
   function point(p,day,player){
     const b=ring,a=b.foe;
-    if(player){a.hit++;b.score++}else a.points++;
+    if(player){a.hit++;a.u=0;b.score++}else a.points++;
     sound('hit');signal(a,player?'Touch!':'Tagged');
     if(!player)b.recoil++;
     b.counter=false;b.wind=0;b.rest=1.05;b.open=0;a.stance=player?'stag':'guard';a.dash=false;
@@ -159,12 +177,18 @@ export function circuit({tile,blocked,say,signal,sound,save,reward,random=Math.r
   function spar(p,dt,day){
     const b=ring,a=b.foe,d=distance(a,p);
     b.guardCd=Math.max(0,b.guardCd-dt);
+    if(b.rest>0||b.open>0)followThrough(a,dt);
     if(b.rest>0){b.rest-=dt;return}
     if(b.open>0){b.open-=dt;if(b.open<=0)b.counter=false;a.stance='stag';return}
     if(b.wind>0){
       b.wind-=dt;
+      const steel=a.weapon==='blade';
+      const form=a.attack%3===0?'jab':a.attack%3===1?'cross':'rise';
+      ringStroke(a,-b.wind,form,(a.attack+1)%3);
+      const press=clamp(1-b.wind/.24);
+      a.press=press*press*(3-2*press)*clamp(d/tile-(steel?1.04:.48))*tile;
       if(b.wind<=0){
-        b.wind=0;a.form=a.attack%3===0?'jab':a.attack%3===1?'cross':'rise';a.attack++;a.cut=a.attack%3;a.stance=null;
+        b.wind=0;a.attack++;a.stance=null;a.after=0;
         sound(a.weapon==='blade'?'swing':'punch');
         if(b.parried){
           b.parried=false;b.counter=true;b.open=.94;signal(a,'Counter!');sound('punch');
@@ -177,11 +201,11 @@ export function circuit({tile,blocked,say,signal,sound,save,reward,random=Math.r
       const speed=a.name==='Rin'?64:41;
       const k=Math.min(.5,speed*dt/d);
       const x=a.x+(p.x-a.x)*k,y=a.y+(p.y-a.y)*k;
-      a.stance=null;a.dash=speed>50&&d>35;
+      a.stance=null;a.plant=false;a.dash=speed>50&&d>35;
       if(!blocked(x,y,4)){a.x=x;a.y=y;b.stuck=0}
       else if((b.stuck+=dt)>2){say('No clear footing. The bout ends in a draw.');clear(15)}
     }else{
-      a.dash=false;a.stance='wind';b.wind=.91-.045*b.heat-(a.name==='Rin'?.08:0);
+      a.dash=false;a.plant=true;a.stance='wind';b.wind=.91-.045*b.heat-(a.name==='Rin'?.08:0);
       // A rival who lost to an early counter will feint once on the rematch.
       if(b.feint){b.wind+=.46;b.feint=false;signal(a,'Feint…')}
       else signal(a,'Watch…');
@@ -196,7 +220,11 @@ export function circuit({tile,blocked,say,signal,sound,save,reward,random=Math.r
       if(!allowed){if(ring)clear();return}
       if(!ring){if((wait-=dt)<=0){wait=1;spawn(p,npcs)}return}
       if(distance(p,ring.site)>(ring.joined?6:15)*tile){clear(12);return}
-      if(ring.done){if((ring.done-=dt)<=0)clear(55);return}
+      if(ring.done){
+        for(const a of ring.pair)followThrough(a,dt);
+        if((ring.done-=dt)<=0)clear(55);
+        return;
+      }
       ring.age+=dt;
       if(ring.joined){
         if(ring.age>60){say('Time called · Draw');clear(20);return}
@@ -216,11 +244,11 @@ export function circuit({tile,blocked,say,signal,sound,save,reward,random=Math.r
       b.joined=true;b.feint=!!r?.playerWon;b.age=0;b.rest=1;b.open=0;b.stuck=0;b.guardCd=0;b.recoil=0;b.deflect=0;
       const second=b.pair.find(a=>a!==b.foe);
       second.x=b.site.x+(second===b.pair[0]?-1.9:1.9)*tile;
-      second.stance='guard';second.dash=false;
+      for(const a of b.pair){a.stance='guard';a.plant=true;a.u=0;a.dash=false}
       // The practice ground has already checked this corner for obstacles.
       // Keep the follower off the line between the two fighters.
       b.corner={x:b.site.x/tile+(second===b.pair[0]?-2:2),z:b.site.y/tile+2*b.site.direction};
-      b.foe.points=0;b.foe.stance='guard';b.foe.dash=false;
+      b.foe.points=0;
       say((r?.playerWon?'“I remember that last hit.” ':'')+'Strike on “Now” or dodge and hit back. First to 3.');
     },
     parry(p){

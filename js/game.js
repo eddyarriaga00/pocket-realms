@@ -5838,7 +5838,7 @@ function watchPractice(n){
   closeTalk();releaseControls();paused=true;
   document.body.classList.add('watchRing');
   roadRing=ringLesson(site,T,n.id==='bram',G3.gentle,(beat,a)=>{
-    sfx(beat==='hit'?'hit':beat==='rush'?'dash':a.weapon==='blade'?'swing':'punch');
+    sfx(beat==='hit'?'hit':beat==='rush'?'dash':beat==='beat'?'block':a.weapon==='blade'?'swing':'punch');
   },()=>{
     roadRing=null;document.body.classList.remove('watchRing');releaseControls();paused=overlayOpen();resetTiming();
   });
@@ -8783,6 +8783,10 @@ function hud(dt) {
   hudNodes.pframe.classList.toggle('low', hr < 0.25);
   { const f = Math.round(Math.max(0, Math.min(100, P.fp === undefined ? 100 : P.fp))), s = Math.round(Math.max(0, Math.min(100, P.stam === undefined ? 100 : P.stam))); if (f !== hudFp) { hudFp = f; hudNodes.fpBar.style.width = f + '%'; } if (s !== hudSt) { hudSt = s; const e = hudNodes.stBar; e.style.width = s + '%'; e.parentNode.classList.toggle('out', s < 25); } }
   { const ba = hudNodes.bAtk, melee = !!curW().melee && !rivals.fighting, ctr = melee && !!BRAWL.threat(), fin = melee && !ctr && !!BRAWL.finisherTarget();
+    if(ba._sparring!==rivals.fighting){
+      ba._sparring=rivals.fighting;
+      document.body.classList.toggle('sparring',ba._sparring);
+    }
     ba.classList.toggle('ringReady',rivals.ready);
     const parry=boxingBout();
     if(ba._parry!==parry){
