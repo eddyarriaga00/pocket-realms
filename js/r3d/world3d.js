@@ -13,6 +13,7 @@ import {fieldLeg} from '../eclipse/first-class.js';
 import {collegeActions} from './college-action.js';
 import {railAction} from './rail-action.js';
 import {ford,deckLift} from '../eclipse/ford.js';
+import {frameCare,performCare} from './winter-care.js';
 import {meadowBurr,cartMemory,familyCart,familyFlask,cedarSeat,feverPack,fordSpray,stableYard,makeBucket,springPail,recipeTin,ferryBones,ferryLanding,clinicMarker,tideLace} from './handcraft.js';
 import {solarTime} from '../eclipse/calendar.js';
 import {gullRock} from './gull-rock.js';
@@ -1535,6 +1536,8 @@ export async function createR3D(G) {
       roomKey=key;
       scene.add(roomFx.g);
     }
+    if(roomFx.footstool)roomFx.footstool.visible=false;
+    if(roomFx.careProp)roomFx.careProp.visible=false;
     const F = roomFx, y0 = WL + 0.04, L = v.L; F.g.visible = true; F.g.position.set(v.x, y0, v.y);
     for (let q = 0; q < F.screens.length; q++) F.screens[q].material.color.setHSL(0.47 + ((t * 0.04 + q * 0.27) % 1) * 0.47, 0.55, L.dark ? 0.6 : 0.7); // cyan through blue and violet to pink, never yellow
     if(L.house&&F.g.userData.keepsakes){
@@ -1647,7 +1650,20 @@ export async function createR3D(G) {
       lightAt(v.x+4.27,y0+1.43,v.y+5.32,'#ffb35e',2.1*pulse,4.2);
       return;
     }
-    if(L.campus){
+    // The vigil can start at any hour or resume on the breakfast page.
+    // Match the light to the page without touching the saved world clock.
+    if(collegeShot?.action==='winterCare'){
+      const dawn=collegeShot.id==='crust',clinic=collegeShot.id==='remedy';
+      hemi.color.set(dawn?0xffefda:0xb6c6e8);
+      hemi.groundColor.set(dawn?0xb59481:0x806675);
+      hemi.intensity=dawn?1.5:1.03;
+      sun.color.set(dawn?0xffdda1:0xd4e0ff);
+      sun.intensity=dawn?.72:.27;
+      const fx=v.x+(clinic||dawn?7:3.12),fz=v.y+(dawn?6.48:2.38);
+      lightAt(fx-1.25,y0+1.94,fz+.76,'#ffce9a',dawn?3.4:2.1,5);
+      lightAt(fx+.94,y0+1.93,fz-.58,clinic?'#b9efff':'#ffb063',dawn?4.3:2.45,5);
+      lightAt(fx+1.7,y0+2.1,fz+1.56,'#b4cdff',1.45,6);
+    }else if(L.campus){
       lightAt(v.x+4,y0+2.3,v.y+4.8,'#a6baff',2.6,8);
       lightAt(v.x+7,y0+2.2,v.y+5.1,L.chapter==='wardLab'?'#ffc18a':'#ffac78',3.4,6);
       lightAt(v.x+11,y0+2.6,v.y+2,'#899bd7',1.9,8);
@@ -4068,6 +4084,7 @@ export async function createR3D(G) {
     }
     if(G.indoor){
       const v=G.room,h=v?.L?.house;
+      if(collegeShot?.action==='winterCare')return;
       if(h)for(const a of h.people){
         const actor=houseCast[a.name],x=(v.x+a.x)*TS,y=(v.y+a.z)*TS;
         if(h.lastSeal&&h.sealPose){lastVigil(actor,x,y,a.yaw,dt,h,h.sealPose);continue}
@@ -4348,7 +4365,9 @@ export async function createR3D(G) {
     const stitches=collegeShot?.action==='stitches';
     const bandaging=collegeShot?.action==='splint';
     const cartScene=collegeShot?.action==='cart';
-    const me = cartScene?walkWest(P,pl,dt,collegeShot):
+    const me = collegeShot?.action==='winterCare'?
+      performCare(collegeShot,roomFx,person,P,pl,houseCast,dt,TS,G.gentle):
+      cartScene?walkWest(P,pl,dt,collegeShot):
       collegeShot?.action==='steady'?steadyDaniel(P,pl,dt,collegeShot):bandaging?tendDaniel(P,pl,dt,collegeShot):person(P, pl, ferry?472.722*TS:stitches?461.936*TS:heroX+Math.sin(helm)*seat, ferry?218.132*TS:stitches?209.894*TS:heroY+Math.cos(helm)*seat, lampEscort&&!P.moving?Math.PI:ferry?1.91:stitches?2.35:art?Math.PI/2-art.a:firstBlade?Math.PI:Mo&&mu<.95?rideYaw-Math.PI/2*Math.min(1,Math.max(0,(.92-mu)/.24)):witness?Math.PI-.95*turnHome:vault||cedar||brace?Math.PI:G.started ? (touch?Math.atan2(touch.pose.x-P.x/TS,touch.pose.z-P.y/TS):facing && !P.car ? Math.atan2(facing.x - F.x, facing.y - F.y) : rideBoard ? Math.PI + .72 - rideBoard.head + (rideBoard.trick && rideBoard.trick.k === 'spin' ? rideBoard.trick.u * Math.PI * 3 : 0) : Math.PI / 2 - P.angle) : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, {
       look:rocking?heroLook.set(P.x/TS+.32*Math.cos(P.angle),gy(P.x,P.y)+.5,P.y/TS+.32*Math.sin(P.angle)):ferry?heroLook.set(473.28,.29,217.76):stitches?heroLook.set(462.23,marker?.tree.position.y+1.12,209.64):frameChild?.indoors&&frameChild.asElias?heroLook.set(P.x/TS-.35,gy(P.x,P.y)+.68,P.y/TS-.08):
         brace?heroLook.set(P.x/TS,gy(P.x,P.y)+(danger==='rise'?2.8:danger==='cut'?1.68-.96*cl01(hunt.t):.35),P.y/TS-1.65):
@@ -6229,7 +6248,8 @@ export async function createR3D(G) {
     if (G.tuning && !show) { tuneYaw += dt * 0.28; yaw = (P.car ? P.car.a : 0) + tuneYaw; pitch = 0.3; dist = 7 * PS; tgt.y = hRaw(tgt.x, tgt.z) + 0.6; } else tuneYaw = 0.7;
     { const tv = G.tuning && !show && G.viewportHeight > innerWidth ? 1 : 0; if (tv !== tuneView) { tuneView = tv; if (tv) camera.setViewOffset(innerWidth, G.viewportHeight, 0, G.viewportHeight * 0.2, innerWidth, G.viewportHeight); else if (!showing) camera.clearViewOffset(); } } // lift the car clear of the shop's sheet
     const storyCamera=!show&&G.storyCam;
-    if((storyShot?.action==='cart'||storyShot?.action==='crossing'||storyShot?.action==='splint'||storyShot?.action==='steady')&&!storyCamera){
+    if(storyCamera?.action==='winterCare')frameCare(storyCamera,G.room,camera.aspect,G.gentle);
+    if((storyShot?.action==='winterCare'||storyShot?.action==='cart'||storyShot?.action==='crossing'||storyShot?.action==='splint'||storyShot?.action==='steady')&&!storyCamera){
       // The combat camera is back on the ridge. A blend would fly through the trees.
       storyK=0;storyShot=null;storyId='';storyOff=0;
     }
@@ -6588,6 +6608,11 @@ export async function createR3D(G) {
     const parting=storyCamera?.id==='last-seal'||storyCamera?.id==='cine-birches'||storyCamera?.id==='birch-return';
     if(heroFill&&(keepsake||storyCamera?.bolt)){
       heroFill.intensity=0;
+    }else if(storyCamera?.action==='winterCare'){
+      partingLight.position.copy(tgt).lerp(camera.position,.58);
+      partingLight.position.y+=.31;
+      partingLight.position.x-=.23;
+      partingLight.intensity=storyCamera.rim;
     }else if(storyCamera?.id==='cine-cradle'||storyCamera?.id==='cine-echo'){
       const key=partingLight.position,side=storyCamera.id==='cine-echo'?.72:-.21;
       key.copy(tgt).lerp(camera.position,.61);

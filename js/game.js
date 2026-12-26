@@ -12324,17 +12324,24 @@ function forestPlace(x,y){
 // The cutaway borrows the real room. Checkpoints keep ROOM.out so reopening
 // on either page reconstructs the same shot from the original doorway.
 function bedsideScene(stop){
-  if(ROOM.inside||(stop.id!=='fever'&&stop.id!=='vigil'))return stop;
-  ROOM.enter({kind:'washHome',cutaway:true,o:{type:'chapter',door:{x:P.x,y:P.y}}});
+  const clinic=stop.id==='remedy';
+  if(ROOM.inside||(!clinic&&stop.id!=='fever'&&stop.id!=='vigil'))return stop;
+  ROOM.enter({kind:clinic?'herbHall':'washHome',cutaway:true,o:{type:'chapter',door:{x:P.x,y:P.y}}});
   const room=ROOM.view();
   if(!room)return stop;
-  const h=room.L.house;
-  const leo=h.people.find(a=>a.name==='Leo'),lily=h.people.find(a=>a.name==='Lily');
-  Object.assign(leo,{x:2.81,z:2.35,yaw:1.1,seated:true,work:'warm'});
-  Object.assign(lily,{x:3.59,z:1.61,yaw:-.65,work:'warm'});
-  P.x=(room.x+4.16)*T;P.y=(room.y+2.99)*T;P.angle=-2.70;P.face=faceAngle(P.angle);
   P.vx=P.vy=0;P.moving=false;
-  return {...stop,roomShot:{id:stop.id,at:{x:room.x+3.4,y:room.y+2.48},yaw:-.10,dist:4.40,pitch:.32,y:1.18,snap:true}};
+  const shot={action:'winterCare',snap:true,at:{},wrongBell:P.stats.lostForest.seen?.remedy==='second'};
+  return {...stop,roomShot:shot,onPage(index){
+    shot.id=stop.id==='fever'?(index?'joke':'cloth'):clinic?'remedy':index?'crust':'spoon';
+    // Position the listener and the local light pool together. The saved
+    // position stays on the doorstep, even during the change of room.
+    const breakfast=shot.id==='crust';
+    // Let page changes and skips cancel the sound with the shot itself.
+    shot.cue=shot.id==='spoon'?(shot.wrongBell?1.48:.79):breakfast?1.4:shot.id==='cloth' ? .48 : null;
+    P.x=(room.x+(clinic?7.53:breakfast?8.1:3.63))*T;
+    P.y=(room.y+(clinic?2.81:breakfast?6.56:2.76))*T;
+    P.angle=-2.70;P.face=faceAngle(P.angle);
+  }};
 }
 function showForest(){
   if(document.querySelector('#forestScene[open]'))return;
@@ -12922,7 +12929,17 @@ const G3 = {
       const frame=cottageView(page.memory,page.pageIndex,page.afterBreach);
       if(frame)return {id:'cottage-'+frame,memory:frame,returning:page.afterBreach,elapsed:(performance.now()-page.pageStart)/1000};
     }
-    if(page?.roomShot&&ROOM.chapter)return page.roomShot;
+    if(page?.roomShot&&ROOM.chapter){
+      const shot=page.roomShot;
+      if(shot.action==='winterCare'){
+        shot.elapsed=Math.max(0,(performance.now()-page.pageStart)*.001);
+        if(shot.cue!=null&&shot.elapsed>=shot.cue){
+          if(shot.elapsed-shot.cue<.4&&!document.hidden)sfx(shot.id==='spoon'?'bell':'rustle');
+          shot.cue=null;
+        }
+      }
+      return shot;
+    }
     const hallView=page?.dataset.hall;
     if(hallView&&ROOM.chapter==='starHall'){
       const room=ROOM.view(),sun=hallView==='aligned';

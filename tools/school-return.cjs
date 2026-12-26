@@ -7,6 +7,8 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     for(const [id,state,x,y] of [
       ['spring',{step:14,age:16,family:'time',seasons:true,line:0,dialogueStop:'homework'},416.6,199.7],
       ['correction',{step:15,age:16,cuts:0,line:0,dialogueStop:'correction'},415,205.5],
+      ['watch',{step:16,age:17,seasons:true,line:0,dialogueStop:'fever'},414.5,196.5],
+      ['cover',{step:16,age:17,seasons:true,line:0,dialogueStop:'fever'},414.5,196.5],
       ['stale',{step:16,age:17,seasons:true,line:1,interlude:true,dialogueStop:'fever',seen:{fever:'watch'}},414.5,196.5],
       ['remedy',{step:16,age:17,seasons:true,interlude:true,line:0,dialogueStop:'remedy'},418.5,202.5],
       ['vigil',{step:16,age:16,seasons:true,line:1,dialogueStop:'vigil',seen:{remedy:'second'}},414.5,196.5],
@@ -14,7 +16,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       ['fee',{step:17,age:17,line:1,dialogueStop:'fee',seen:{fever:'watch',shift:true}},414.5,196.5]
     ]){
       if(process.argv[2]&&!process.argv.slice(2).includes(id))continue;
-      const p=await browser.newPage({viewport:['spring','remedy','shift'].includes(id)?{width:435,height:640}:{width:640,height:435},
+      const p=await browser.newPage({viewport:['spring','remedy','shift','watch'].includes(id)?{width:435,height:640}:{width:640,height:435},
         hasTouch:true,isMobile:true,serviceWorkers:'block'});
       const errors=[];
       p.setDefaultTimeout(20000);
@@ -42,7 +44,53 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       if(actor)await p.waitForFunction(name=>[...__r3.chars].some(([a,c])=>
         a.name===name&&c.ch.root.visible&&Math.hypot(c.px-__game.P.x,c.py-__game.P.y)<2*16),actor);
       try{
-        if(id==='spring'){
+        if(id==='watch'||id==='cover'){
+          const watch=id==='watch';
+          const stage=async (name,prop,actor,hand)=>{
+            await p.waitForFunction(([name,prop])=>{
+              const d=document.querySelector('#forestScene');
+              return d?.roomShot?.id===name&&d.roomShot.elapsed>.12&&
+                (!prop||__r3.scene.getObjectByName(prop)?.visible);
+            },[name,prop]);
+            const sample=await p.evaluate(([prop,actor,hand])=>{
+              const r=__r3,d=document.querySelector('#forestScene');
+              const c=[...r.chars].find(([a,c])=>a.name===actor&&c.ch.root.visible)?.[1];
+              const a=new r.T.Vector3(),b=a.clone();
+              if(prop){
+                r.scene.getObjectByName(prop).getWorldPosition(a);
+                c.ch.bones['DEF-hand'+hand].getWorldPosition(b);
+              }
+              const save=JSON.parse(localStorage.getItem('pocketrealms.save.v2'));
+              return [__game.room.chapter,d.scrollWidth<=d.clientWidth+1,!!c,a.distanceTo(b),save.x/16,save.y/16];
+            },[prop,actor,hand]);
+            assert.deepEqual(sample.slice(0,3),[name==='remedy'?'herbHall':'washHome',true,true]);
+            assert.ok(sample[3]<.11,'prop lost its grip '+sample);
+            assert.ok(Math.hypot(sample[4]-(name==='remedy'?418.5:414.5),sample[5]-(name==='remedy'?202.5:196.5))<1,'indoor checkpoint '+sample);
+            if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/'+id+'-'+name+'.jpg'});
+          };
+          await stage('cloth','Lily’s folded linen','Lily','L');
+          await next();
+          if(watch){await p.reload();await start()}
+          await stage('joke',null,'Leo');
+          await next(watch?'Stay until':'Take Lily');
+          await quest('A measured dose');
+          await move(418.5,202.5);await use('Fetch');
+          if(!watch){await p.reload();await start()}
+          await stage('remedy','Elena’s bell medicine','Elena','R');
+          await next(watch?'third bell':'second bell');await quest('The third bell');
+          await move(414.5,196.5);await use('Sit');
+          await stage('spoon','Third bell spoon','Aster','L');
+          assert.match(await p.innerText('#forestScene p'),watch?/boots.*both wait/:/changing the sheets.*stops you/);
+          await next();
+          if(watch){await p.reload();await start()}
+          await stage('crust',null,'Leo');
+          await next();await quest('Start the night shift');
+          await p.reload();await start();await quest('Start the night shift');
+          const f=await read();
+          assert.deepEqual([f.seen.fever,f.seen.remedy,f.seen.vigil],[id,watch?'third':'second',true]);
+          assert.deepEqual(f.dawn.trust,watch?{Leo:1,Elena:1}:{Lily:1});
+          assert.equal(await p.evaluate(()=>!!__game.room.chapter),false);
+        }else if(id==='spring'){
           await next('Seven posts');await quest('Study with Amelia');
           const f=await read();
           assert.deepEqual([f.family,f.seen.homework,f.seen.bench],['time','seven',undefined]);

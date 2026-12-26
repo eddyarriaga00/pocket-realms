@@ -475,3 +475,38 @@ export function cartMemory(cloth){
   }
   return finish(cloth?'Flour bird':'Wheel chock');
 }
+
+// One moving mesh per shot. The room owns it and releases it with the set.
+export function careProp(kind){
+  const {place,rod,turn,finish}=workshop();
+  if(kind==='stool'){
+    for(const x of [-.16,.16])for(const z of [-.14,.14])rod([x,0,z],[x*.88,.29,z*.88],.036,0x6b3921,.032,5);
+    place(new T.BoxGeometry(.42,.05,.39),0x8e5229,0,.295,0);
+    return finish('Washhouse step');
+  }
+  if(kind==='remedy'){
+    turn(0,0,0,[[.001,-.092],[.052,-.092],[.06,-.076],[.06,.015],[.028,.048],[.028,.07],[.034,.072],[.034,.085],[.001,.085]],0x185659);
+    turn(0,0,0,[[.061,-.056],[.061,-.004]],0xffe8bd);
+    for(const y of [-.047,-.016,.062])turn(0,0,0,[[y>0?.03:.062,y],[y>0?.03:.062,y+.007]],0x97652d);
+    rod([0,.08,0],[0,.109,0],.025,0xbd8749,.027,10);
+    return finish('Elena’s bell medicine');
+  }
+  if(kind==='spoon'){
+    rod([-.023,0,0],[.155,0,0],.014,0xca8441,.007,8);
+    place(new T.SphereGeometry(.042,12,8).scale(1.3,.33,.87),0xf4d39a,.174,0,0);
+    place(new T.SphereGeometry(.03,10,6).scale(1.3,.24,.8),0x873928,.174,.009,0);
+    return finish('Third bell spoon');
+  }
+  if(kind==='cloth'){
+    for(let i=0;i<3;i++){
+      const x=i*.005;
+      place(new T.BoxGeometry(.133,.097,.014),i===1?0xabc7c9:0xe8f2e4,x,-i*.009,i*.013);
+      for(const y of [-.023,-.036])place(new T.BoxGeometry(.134,.006,.016),0x2276a4,x,y-i*.009,i*.013);
+    }
+    return finish('Lily’s folded linen');
+  }
+  place(new T.IcosahedronGeometry(.052,1).scale(1.3,.8,.65),0xaf5620,0,0,0);
+  place(new T.IcosahedronGeometry(.045,1).scale(1.26,.72,.6),0xffd58b,0,-.007,.013);
+  for(let i=0;i<4;i++)place(new T.IcosahedronGeometry(.005,0),0x9a5d26,(i-1.5)*.019,.007*Math.sin(7*i),.038);
+  return finish('Leo’s breakfast crust');
+}
