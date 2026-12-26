@@ -187,6 +187,11 @@ const SFX = {
     tone({f:198,f2:293.66,a:.045,dur:.39,vol:.07});
     bell(587.33,.07,.038,.73);
   },
+  wardStone:()=>{
+    noise({f:520,f2:173,dur:.11,vol:.024});
+    tone({type:'sine',f:146,f2:147,a:.12,dur:1.45,vol:.064});
+    tone({type:'sine',f:294,f2:291,a:.16,dur:1.06,vol:.033});
+  },
   threadReply:()=>{noise({f:910,f2:250,dur:.14,vol:.045});tone({f:142,f2:196,a:.03,dur:.35,vol:.058})},
   shadowGrip:()=>{
     noise({f:720,f2:110,a:.036,dur:.52,vol:.12});

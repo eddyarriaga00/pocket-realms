@@ -38,10 +38,10 @@ export function makeShelter(ground,method){
   return mesh;
 }
 
-function woodwork(parts,geometry=new T.BoxGeometry()){
+export function woodwork(parts,geometry=new T.BoxGeometry()){
   const mesh=new T.InstancedMesh(geometry,new T.MeshLambertMaterial(),parts.length);
   const temp=new T.Object3D(),color=new T.Color();
-  parts.forEach(([x,y,z,w,h,d,c,r],i)=>{
+  parts.forEach(([x,y,z,w,h,d,c,r=0],i)=>{
     temp.position.set(x,y,z);temp.scale.set(w,h,d);temp.rotation.z=r;temp.updateMatrix();
     mesh.setMatrixAt(i,temp.matrix);mesh.setColorAt(i,color.set(c));
   });

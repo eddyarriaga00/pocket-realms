@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {crossingShot,ford} from '../js/eclipse/ford.js';
 import {trail} from '../js/eclipse/forest.js';
 import {postShot} from '../js/eclipse/seventh-mark.js';
-import {echoCounter,sillFall,dropShot,signalShot,charcoalProgress,lastSealShot,jarSongShot,jarRhythm,burrShot,chapterShot,gripShot,splintShot,steadyShot,westRoadShot,movingShot,springShot,railShot} from '../js/eclipse/director.js';
+import {echoCounter,sillFall,dropShot,signalShot,charcoalProgress,lastSealShot,jarSongShot,jarRhythm,burrShot,chapterShot,gripShot,splintShot,steadyShot,wardArrivalShot,westRoadShot,movingShot,springShot,railShot} from '../js/eclipse/director.js';
 
 // The wrist stays in place between taps (including a restored first pull).
 for(const wide of [false,true]){
@@ -259,4 +259,25 @@ for(const wide of [false,true])for(const arm of [-1,1]){
   for(const key of ['at','dist','pitch','yaw','rim'])assert.deepEqual(end[key],fixed[key]);
   assert.ok(frame(false).at.y>start.at.y);
   assert.ok(Math.abs(frame(false).yaw-start.yaw)<.06);
+}
+
+// The ward interludes own their actors only while their saved stop is open.
+for(const wide of [true,false]){
+  const f={campaign:true,age:12,dawn:{},step:9,interlude:true,dialogueStop:'boundary',seen:{safeRoad:true}};
+  const frame=(index,t,still=false,focus=false)=>wardArrivalShot(f,f.dialogueStop,index,t,still,wide,focus);
+  const last=frame(0,4),question=frame(1,0);
+  for(const k of ['press','wave','point','turn','join','clasp'])assert.equal(last[k],question[k]);
+  assert.ok(frame(0,1.77).wave>0&&frame(0,1.77).wave<1);
+  for(const stop of ['boundary','guyRope','shelter']){
+    f.dialogueStop=stop;
+    assert.equal(wardArrivalShot(f,'safeRoad',0,1,false,wide),undefined);
+    assert.deepEqual(frame(0,0,true),frame(0,6));
+    assert.ok(frame(0,1,false,true).y>frame(0,1).y);
+    for(const stale of [{age:13},{step:10},{away:true},{done:true},{interlude:false},{dawn:null}]){
+      assert.equal(wardArrivalShot({...f,...stale},stop,0,1,false,wide),undefined);
+    }
+  }
+  assert.equal(frame(0,0).assisted,true);
+  f.seen.guyRope=true;
+  assert.equal(frame(0,0).assisted,false);
 }

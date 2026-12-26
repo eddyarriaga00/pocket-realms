@@ -320,6 +320,43 @@ const replies=['','daniel','child','elena'];
 // A preview only. The real position and collisions change on Continue.
 export const arrivingByCart=(f,index=f?.line)=>!!(f?.campaign&&f.dawn&&!f.done&&!f.away&&
   f.age===12&&f.step===9&&f.seen?.safeRoad&&!f.interlude&&index>=1&&index<=4);
+// One clock per page. The second angle starts in contact even if the
+// player skipped the reach, or loaded directly into Leo's question.
+export function wardArrivalShot(f,part,index,t,still,wide,focus=false){
+  if(!f?.campaign||!f.dawn||f.age!==12||f.step!==9||!f.interlude||
+    f.done||f.away||part!==f.dialogueStop)return;
+  const ease=(a,b)=>{
+    if(still)return 1;
+    const u=Math.max(0,Math.min(1,(t-a)/(b-a)));
+    return u*u*(3-2*u);
+  };
+  const move=ease(0,3.35);
+  const shot=(beat,x,z,y,yaw,pitch,dist)=>({
+    id:'cine-ward/'+beat,action:'arrival',beat,at:{x,y:z},gnd:true,low:1,snap:true,
+    y:y+(focus?(wide?.25:.14):0),yaw,pitch,dist,talk:!still&&t>.22&&t<2.6
+  });
+  if(part==='boundary'&&(index===0||index===1)){
+    const question=index===1;
+    const frame=question?
+      shot('leo',413.986,206.72,.85+.18*move,.54-.33*move,.22-.09*move,(wide?1.58:1.66)-.31*move):
+      shot('stone',414.16-.26*move,206.38+.21*move,1.03+.09*move,2.8+.44*move,.73-.38*move,(wide?1.59:1.97)+.17*move);
+    return {...frame,well:true,press:question?1:ease(.16,.95),
+      wave:question?1:ease(.95,2.38),point:question?0:ease(1.18,1.96)-ease(2.82,3.54),
+      join:question?1:ease(1.86,2.86),turn:question?1:ease(2.42,3.45),
+      clasp:question?ease(.32,.94)-ease(1.52,2.54):0};
+  }
+  if(index!==0)return;
+  if(part==='guyRope')return {
+    ...shot('cord',418.24,196.56,1.035-.17*move,-.49+.45*move,.32,(wide?1.52:1.63)-.26*move),
+    reach:ease(.12,.9),free:ease(1.06,1.51),draw:ease(1.49,2.58)
+  };
+  if(part==='shelter')return {
+    ...shot('roof',413.18,202.16,1.04-.21*move,.54-.22*move,.26-.09*move,(wide?2.31:2.58)-.51*move),
+    assisted:!f.seen?.guyRope,brace:ease(.32,1.29),gust:ease(.5,1.08)-ease(1.08,1.81),
+    runoff:ease(1.27,2.43),wrap:ease(.81,1.91),follow:ease(1.6,2.51),pull:ease(2.04,2.94)
+  };
+}
+
 // The journey uses the existing stop and page cursors. Loading straight
 // into a reply must not depend on a previous frame, prop or camera.
 export function westRoadShot(f,image,index,seconds,still,wide,focus=false){

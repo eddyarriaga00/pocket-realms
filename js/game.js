@@ -28,7 +28,7 @@ import {saveLabel} from './save-status.js';
 import {slotWriter,protectedSlot} from './save-guard.js';
 import {frontier,outposts,outlandHit,outlandClutter} from './eclipse/outlands.js';
 import {groundPace,stanceGain,horseGait} from './locomotion.js';
-import {echoCounter,dropShot,signalShot,supperBeat,lastSealShot,movingShot,charcoalProgress,springShot,railShot,gripShot,splintShot,steadyShot,westRoadShot,jarRhythm,jarSongShot,burrShot} from './eclipse/director.js';
+import {echoCounter,dropShot,signalShot,supperBeat,lastSealShot,movingShot,charcoalProgress,springShot,railShot,gripShot,splintShot,steadyShot,westRoadShot,wardArrivalShot,jarRhythm,jarSongShot,burrShot} from './eclipse/director.js';
 import {waitingMare} from './eclipse/settlement.js';
 import {fixedSteps, arriveAtGate, keepLive, recordPosition} from './simulation.js';
 import { bindHold } from './hold-input.js';
@@ -14280,7 +14280,7 @@ const G3 = {
     }
     const sc=this.directedView;
     const page=document.getElementById('forestScene');
-    if(sc?.memory||sc?.bolt||sc?.action==='supper'||sc?.action==='jarSong'||sc?.action==='burr'||sc?.action==='cart'||sc?.action==='splint'||sc?.action==='steady')return sc;
+    if(sc?.memory||sc?.bolt||sc?.action==='supper'||sc?.action==='jarSong'||sc?.action==='burr'||sc?.action==='arrival'||sc?.action==='cart'||sc?.action==='splint'||sc?.action==='steady')return sc;
     if(sc?.id==='cine-birches'||sc?.id==='last-seal'||sc?.id==='birch-return'||!sc||!page?.dataset.shot||STUDIO||globalThis.__camOverride)return sc;
     const seconds=sc.elapsed??(performance.now()-page.pageStart)/1000;
     if(sc.action==='admission'){
@@ -14464,6 +14464,15 @@ const G3 = {
       const family=P.stats.lostForest;
       if(!G3.indoor&&(family?.step===8||family?.step===9)){
         const t=(performance.now()-page.pageStart)/1000;
+        const arrival=wardArrivalShot(family,page.scenePart,page.pageIndex,t,this.gentle,innerWidth>gameHeight,hudFocused);
+        if(arrival){
+          const cue=arrival.beat==='stone'?.95:arrival.beat==='cord'?1.06:arrival.beat==='roof'?.63:null;
+          if(cue!==null&&!page.knocks&&t>=cue){
+            page.knocks=1;
+            if(t-cue<.32&&!document.hidden)sfx(arrival.well?'wardStone':'rustle');
+          }
+          return arrival;
+        }
         const cart=westRoadShot(family,k,page.pageIndex,t,this.gentle,innerWidth>gameHeight,hudFocused);
         if(cart){
           if(!page.knocks&&t>=1.18){

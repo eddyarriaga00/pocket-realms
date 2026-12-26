@@ -60,7 +60,7 @@ const yard=stop('shelter',413.8,200.8,'Build','A dry roof',
     ['table','Daniel','“I can tie a knot sitting down. You take the high end.” A gust lifts the cover. Rain runs down the rope toward the blankets.']
   ],[['drip','Tie a low loop for the rain'],['raise','Raise the blankets on crates']]);
 const assisted={...yard,hint:'Daniel has a spare line. Build with him on the west side.',lines:[
-  ['table','Daniel','“Kept that spare coil for you.” He hooks the loop over a pole. Rain runs down the rope toward the blankets. “What do you reckon?”']
+  ['table','Daniel','“Kept that spare coil for you.” He draws the loop tight. Rain runs down the rope toward the blankets. “What do you reckon?”']
 ]};
 const ride=[spring,rail,path,ferry,returnRoad,leave];
 const stopOrder={

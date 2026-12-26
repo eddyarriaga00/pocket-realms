@@ -18,6 +18,7 @@ import {fieldLeg} from '../eclipse/first-class.js';
 import {collegeActions} from './college-action.js';
 import {railAction} from './rail-action.js';
 import {ford,deckLift} from '../eclipse/ford.js';
+import {makeWardArrival} from './ward-arrival.js';
 import {frameAdmission,makeAdmission} from './admission.js';
 import {frameSupper,performSupper} from './supper.js';
 import {frameCare,performCare} from './winter-care.js';
@@ -3353,7 +3354,7 @@ export async function createR3D(G) {
       if(room?.L.chapter==='keeperHome')indoorPets(P,room,dt,t);
     }
     if(!G.started||FL!==1||!P.stats.lostForest?.campaign||G.indoor||G.studio||
-       G.cut||G.cine||G.hunt?.held||P.dead||frameChild?.asElias||collegeShot?.action==='cart')return;
+       G.cut||G.cine||G.hunt?.held||P.dead||frameChild?.asElias||collegeShot?.action==='cart'||collegeShot?.action==='arrival')return;
     const f=P.stats.lostForest;
     if(!f.away&&!f.done&&(f.step===2&&f.household?.escape&&!f.seen?.farewell||
         f.step===3||f.step===4&&f.line!=null))return;
@@ -3772,6 +3773,7 @@ export async function createR3D(G) {
   let pineRoad,roadLamp;
   const echoTrails=[];
   const benches=[];
+  let wardArrival;
   let refuge=null, bucket=null;
   // Only build the shore pieces on approach. The wreck and landing each
   // use a single geometry, even when viewed from the headland above.
@@ -4301,7 +4303,7 @@ export async function createR3D(G) {
         chore:{work:'atLamp',beat:witness.t,person:witness.name}});
       return;
     }
-    if(collegeShot?.action==='admission'||collegeShot?.action==='cart'||collegeShot?.action==='splint'||collegeShot?.action==='steady')return;
+    if(collegeShot?.action==='admission'||collegeShot?.action==='cart'||collegeShot?.action==='arrival'||collegeShot?.action==='splint'||collegeShot?.action==='steady')return;
     if(collegeShot?.action==='crossing'){
       playCrossing(collegeShot,dt,t);
       return;
@@ -4569,6 +4571,7 @@ export async function createR3D(G) {
       performSupper(collegeShot,roomFx,person,P,pl,houseCast,dt,TS,G.gentle):
       collegeShot?.action==='winterCare'?
       performCare(collegeShot,roomFx,person,P,pl,houseCast,dt,TS,G.gentle):
+      collegeShot?.action==='arrival'?wardArrival.play(collegeShot,P,pl,dt):
       cartScene?walkWest(P,pl,dt,collegeShot):
       collegeShot?.action==='steady'?steadyDaniel(P,pl,dt,collegeShot):bandaging?tendDaniel(P,pl,dt,collegeShot):person(P, pl, ferry?472.722*TS:stitches?461.936*TS:heroX+Math.sin(helm)*seat, ferry?218.045*TS:stitches?209.894*TS:heroY+Math.cos(helm)*seat, counter&&!P.moving?counter.face:lampEscort&&!P.moving?Math.PI:ferry?1.91:stitches?2.35:art?Math.PI/2-art.a:firstBlade?Math.PI:Mo&&mu<.95?rideYaw-Math.PI/2*Math.min(1,Math.max(0,(.92-mu)/.24)):witness?Math.PI-.95*turnHome:vault||cedar||brace?Math.PI:G.started ? (touch?Math.atan2(touch.pose.x-P.x/TS,touch.pose.z-P.y/TS):facing && !P.car ? Math.atan2(facing.x - F.x, facing.y - F.y) : rideBoard ? Math.PI + .72 - rideBoard.head + (rideBoard.trick && rideBoard.trick.k === 'spin' ? rideBoard.trick.u * Math.PI * 3 : 0) : Math.PI / 2 - P.angle) : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, {
       look:counter?heroLook.set(P.x/TS+1.5*Math.sin(counter.face),gy(P.x,P.y)+1.92,P.y/TS+1.5*Math.cos(counter.face)):rocking?heroLook.set(P.x/TS+.32*Math.cos(P.angle),gy(P.x,P.y)+.5,P.y/TS+.32*Math.sin(P.angle)):ferry?heroLook.set(473.28,.29,217.76):stitches?heroLook.set(462.23,marker?.tree.position.y+1.12,209.64):frameChild?.indoors&&frameChild.asElias?heroLook.set(P.x/TS-.35,gy(P.x,P.y)+.68,P.y/TS-.08):
@@ -4954,7 +4957,7 @@ export async function createR3D(G) {
         chars.get(elias)?.ch.bones['DEF-handL'],chars.get(elias)?.ch.bones['DEF-handR'],G.gentle);
     }
     if(clearing.visible)clearing.userData.signalTick?.(P.stats.lostForest,me?.ch.bones['DEF-handR'],t,G.gentle,lampHand,G.birchSignal,claw);
-    gearDraw(me,equipped);sport.tick(dt); drawGroundItems(t,cartScene||bandaging||collegeShot?.action==='steady'||collegeShot?.action==='admission'); boardDraw(rideBoard, t);
+    gearDraw(me,equipped);sport.tick(dt); drawGroundItems(t,cartScene||collegeShot?.action==='arrival'||bandaging||collegeShot?.action==='steady'||collegeShot?.action==='admission'); boardDraw(rideBoard, t);
     if(G.fishing){
       const f=G.fishing;
       /* both hands on the rod, held low in front and raised toward the float; a bite lifts the tip */
@@ -6543,12 +6546,14 @@ export async function createR3D(G) {
     }
     if(storyCamera?.action==='supper')frameSupper(storyCamera,G.room,camera.aspect,G.gentle);
     if(storyCamera?.action==='winterCare')frameCare(storyCamera,G.room,camera.aspect,G.gentle);
-    if((storyShot?.action==='admission'||storyShot?.action==='supper'||storyShot?.action==='winterCare'||storyShot?.action==='cart'||storyShot?.action==='crossing'||storyShot?.action==='splint'||storyShot?.action==='steady')&&!storyCamera){
+    if((storyShot?.action==='admission'||storyShot?.action==='supper'||storyShot?.action==='winterCare'||storyShot?.action==='arrival'||storyShot?.action==='cart'||storyShot?.action==='crossing'||storyShot?.action==='splint'||storyShot?.action==='steady')&&!storyCamera){
       // The combat camera is back on the ridge. A blend would fly through the trees.
       storyK=0;storyShot=null;storyId='';storyOff=0;
     }
     if(fordProps)fordProps.visible=false;
     if(stump)stump.visible=false;
+    if(wardArrival)wardArrival.visible=false;
+    if(storyCamera?.action==='arrival')wardArrival??=makeWardArrival(scene,person,houseCast,gy,TS);
     if(handcart){handcart.visible=false;teaFlask.visible=false}
     if(napkin)napkin.visible=false;
     if(chock)chock.visible=false;
@@ -6954,7 +6959,7 @@ export async function createR3D(G) {
     // The shore, stable and ford share the same reflected sky. Set the
     // near light by shot, without changing the mobile light count.
     const outdoorFill=storyCamera?.id==='cine-road-ring'?1.14:storyCamera?.rail?2.8:
-      storyCamera?.action==='cart'?1.82:storyCamera?.action==='steady'?2.05:storyCamera?.action==='crossing'?1.87:storyCamera?.action==='splint'?1.54:
+      storyCamera?.action==='arrival'?1.37:storyCamera?.action==='cart'?1.82:storyCamera?.action==='steady'?2.05:storyCamera?.action==='crossing'?1.87:storyCamera?.action==='splint'?1.54:
       (storyCamera?.action==='stitches'||storyCamera?.action==='ferry') ? .76 : 0;
     // Bring the existing fill down to eye level for the last exchange.
     // A light directly above the brow leaves both faces in shadow.
@@ -7259,7 +7264,7 @@ export async function createR3D(G) {
         obj.visible=orbit||!(along>-.1 && along<1 && (dx-along*rayX)**2+(dz-along*rayZ)**2<radius*radius);
         // A high camera can see over the spring arch. A top-down
         // intersection alone used to hide the basin and expose the marker.
-        if(storyCamera?.performance==='well'&&obj.userData.wardWell)obj.visible=true;
+        if((storyCamera?.performance==='well'||storyCamera?.well)&&obj.userData.wardWell)obj.visible=true;
         if(obj.userData.ripple&&storyCamera?.action==='wash')obj.visible=true;
         if(!obj.visible && obj.userData.ripple){
           const sightY=camera.position.y+(py-camera.position.y)*along;
