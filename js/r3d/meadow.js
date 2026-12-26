@@ -66,3 +66,35 @@ export class Meadow {
     return dirty ? n : null;
   }
 }
+
+// Long-lived needle beds and sheltered soil, not a moving sun shadow.
+// Stamp the ground vertices once. Chopping a tree leaves the litter intact.
+// Max blending avoids crushed blacks where several trunks meet.
+export function forestBed(objects,size,tile){
+  const stride=size+1, bed=new Uint8Array(stride*stride);
+  for(const o of objects){
+    const trunk=o.type==='tree';
+    if(o.gone||(!trunk&&o.type!=='rock'))continue;
+    const x=o.x/tile,z=o.y/tile,r=trunk?(o.oak?3.6:2.9):1.48;
+    const endX=Math.min(size,x+r),endZ=Math.min(size,z+r),falloff=1/(r*r);
+    for(let j=Math.max(0,Math.ceil(z-r));j<=endZ;j++){
+      const dz=(j-z)**2;
+      for(let i=Math.max(0,Math.ceil(x-r));i<=endX;i++){
+        const a=1-((i-x)**2+dz)*falloff;
+        if(a<=0)continue;
+        const k=j*stride+i;
+        bed[k]=Math.max(bed[k],Math.round(a*a*(trunk?255:215)));
+      }
+    }
+  }
+  return bed;
+}
+
+// Interpolate along the same diagonal as the terrain mesh.
+export function bedAt(bed,stride,i,j,u,v){
+  const q=j*stride+i,b=bed[q+1],c=bed[q+stride];
+  if(((i+j)&1)===0)return (u>v ? bed[q]*(1-u)+b*(u-v)+bed[q+stride+1]*v :
+    bed[q]*(1-v)+c*(v-u)+bed[q+stride+1]*u)/255;
+  return (u+v<=1 ? bed[q]*(1-u-v)+b*u+c*v :
+    bed[q+stride+1]*(u+v-1)+b*(1-v)+c*(1-u))/255;
+}

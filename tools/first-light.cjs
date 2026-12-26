@@ -43,7 +43,11 @@ const watch=require('./insert-helper.cjs');
         await p.waitForSelector('#boot',{state:'hidden'});
       };
       const read=()=>p.evaluate(()=>__game.P.stats.lostForest.child);
-      const move=point=>p.evaluate(([x,y])=>{Object.assign(__game.P,{x:x*16,y:y*16,swim:false})},point);
+      // Match forestPlace when staging a distant landmark. An auto-hop
+      // over the shore rocks would otherwise restore the previous arc.
+      const move=point=>p.evaluate(([x,y])=>{
+        Object.assign(__game.P,{x:x*16,y:y*16,swim:false,jT:0,jz:0,vx:0,vy:0,pk:null});
+      },point);
       const use=async(point,label)=>{
         await move(point);
         await p.tap('#bUse:has-text("'+label+'")');

@@ -183,3 +183,89 @@ export function companionModel(kind,coat,bib,iris='#ae7037'){
     root.position.y=e.joy>0?Math.abs(Math.sin(e.joy*9))*(cat?.06:.19):0;
   }};
 }
+
+// Field hares run on the simulation's air timer. Keep the chapter's scripted
+// grooming pose separate. One cached coat per biome, one material per animal.
+const hareCoats=new Map();
+function hareParts(coat){
+  const {loft,oval,finish,parts}=coatBuilder();
+  const fur=new T.Color(coat),ruff=new T.Color('#e8dfcd'),tip=new T.Color('#31292a');
+  const flank=fur.clone().multiplyScalar(.65),guard=fur.clone().multiplyScalar(.39);
+  const lining=new T.Color('#b27968'),eye=new T.Color('#130f0c'),glint=new T.Color('#fff3d1');
+  const saddle=(u,v,i)=>v<-.6?ruff:v>.55?(i%3?flank:guard):fur;
+  const sides=[-1,1];
+  loft([[-.27,.19,0,0],[-.22,.19,.099,.122],[-.14,.195,.14,.16],
+    [-.045,.183,.142,.157],[.05,.176,.116,.13],[.145,.19,.089,.119],
+    [.19,.222,.072,.087],[.22,.24,0,0]].map(row=>[...row,saddle]),true);
+  oval(0,.204,-.258,.052,.057,.07,(u,v)=>v>.1?flank:ruff);
+  // Haunches fold around the rib cage. Keep the hocks free for push-off.
+  for(const s of sides)oval(.093*s,.158,-.102,.068,.118,.121,saddle);
+  finish();
+  // Nape and tapered muzzle rotate about the base of the neck.
+  loft([[-.092,.016,0,0,flank],[-.055,.038,.075,.096,flank],
+    [.017,.05,.09,.099,saddle],[.082,.04,.079,.078,fur],
+    [.139,.016,.061,.047,ruff],[.187,.016,.033,.028,ruff],[.197,.012,0,0,ruff]],true);
+  oval(0,.028,.189,.021,.014,.014,tip);
+  for(const s of sides){
+    oval(s*.075,.079,.056,.018,.023,.038,fur);
+    oval(s*.086,.074,.063,.013,.018,.021,eye);
+    oval(s*.098,.081,.071,.003,.003,.003,glint,6);
+    oval(s*.032,.002,.142,.035,.032,.044,ruff);
+  }
+  finish();
+  // Build one ear in its own pivot space and instance it on each side.
+  const ear=(u,v,i)=>i>=4?tip:v>.45?lining:v<-.4?flank:fur;
+  loft([[0,0,.019,.018,fur],[.068,-.006,.032,.02,ear],[.15,0,.038,.018,ear],
+    [.206,.007,.03,.013,ear],[.24,.012,.019,.01,ear],[.262,.016,0,0,tip]],false,8);
+  finish();
+  for(const s of sides){
+    oval(s*.103,-.024,-.038,.039,.066,.047,flank);
+    oval(s*.103,-.082,.021,.042,.026,.112,ruff);
+  }
+  finish();
+  for(const s of sides){
+    oval(s*.049,-.048,.009,.028,.084,.029,fur);
+    oval(s*.049,-.12,.042,.029,.022,.057,ruff);
+  }
+  finish();
+  return parts;
+}
+
+export function fieldHare(tint){
+  const coat=tint==='#c9a87a'?'#ad8764':tint==='#ffd6e6'?'#b49086':tint?'#c8af8f':'#bdb8ae';
+  if(!hareCoats.has(coat))hareCoats.set(coat,hareParts(coat));
+  const parts=hareCoats.get(coat),mat=new T.MeshLambertMaterial({vertexColors:true});
+  const root=new T.Group();
+  root.name='FieldHare';
+  function mount(i,parent,x,y,z){
+    const mesh=new T.Mesh(parts[i],mat);
+    mesh.position.set(x,y,z);mesh.receiveShadow=true;
+    parent.add(mesh);return mesh;
+  }
+  const body=mount(0,root,0,0,0),head=mount(1,body,0,.265,.145);
+  const a=mount(2,head,-.039,.115,-.01),b=mount(2,head,.039,.115,-.01);
+  const back=mount(3,body,0,.108,-.124),front=mount(4,body,0,.142,.128);
+  let phase;
+  return {root,mats:[mat],tick(e,dt,t,speed){
+    phase??=(e.x||0)*.27+(e.y||0)*.31;
+    const time=t+phase;
+    const run=e.air>0;
+    const duration=Math.hypot(e.vx||0,e.vy||0)>45?.28:.2;
+    const leap=run?1-Math.min(1,e.air/duration):0;
+    const hop=run?Math.sin(leap*Math.PI):e.air==null&&speed>.3?Math.abs(Math.sin(t*10)):0;
+    const graze=run||speed>.3?0:T.MathUtils.smoothstep(Math.sin(time*1.45),.08,.85);
+    root.position.y=hop*(duration===.28?.205:.135);
+    body.rotation.x=hop*(leap-.47)*1.24;
+    body.scale.y=1+.016*Math.sin(time*4)-.06*graze;
+    head.position.y=.265-.071*graze;
+    head.position.z=.145+.027*graze;
+    head.rotation.x=graze*1.11-hop*.15+.036*Math.sin(time*6);
+    head.rotation.y=.16*Math.sin(time*1.87)*(1-hop);
+    a.rotation.z=.16;b.rotation.z=-.16;
+    a.rotation.x=-.33-hop*.86-.45*graze+.14*Math.sin(time*3.1);
+    b.rotation.x=-.44-hop*.85-.37*graze+.17*Math.sin(time*2.45);
+    front.rotation.x=-hop*1.06;
+    back.rotation.x=hop*1.99;
+    back.position.z=-.124-hop*.079;
+  }};
+}

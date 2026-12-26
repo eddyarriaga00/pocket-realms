@@ -1,6 +1,6 @@
 import {kilnBuilding,kilnLamp} from './cinderfall.js';
 import {glassbackRig} from './glassback.js';
-import {companionModel} from './companions.js';
+import {companionModel,fieldHare} from './companions.js';
 export {horse} from './horse.js';
 import {boar,revenant} from './predators.js';
 import {maw} from './maw.js';
@@ -630,12 +630,7 @@ export const CREATURE = {
       arms.forEach((a, i) => { a.rotation.x = -0.25 - go * 0.9 + Math.sin(t * 1.5 + i * 2.2) * 0.18; a.rotation.z = (i ? -1 : 1) * (0.12 + Math.sin(t * 1.1 + i) * 0.06); }); } };
   },
   slime: maw,
-  hare() {
-    const k = kit(), w = k.c('#f4f7fb'), body = ink(scl(sph(0.26, w, 0, 0.3, 0), 0.85, 0.9, 1.25)), head = ink(sph(0.19, w, 0, 0.52, 0.28)), ears = grp();
-    for (const s of [-1, 1]) { const e = ink(scl(sph(0.1, w, 0, 0.26, 0, 8, 6), 0.45, 2.6, 0.3), true); const eg = grp(e, scl(sph(0.09, gm('#f29bb0'), 0, 0.26, 0.02, 8, 6), 0.26, 2.1, 0.2)); eg.position.set(s * 0.09, 0.62, 0.22); eg.rotation.set(-0.25, 0, s * -0.2); ears.add(eg); }
-    const root = grp(body, head, ears, sph(0.09, w, 0, 0.32, -0.33, 8, 6), eye(-0.12, 0.56, 0.42, 0.035), eye(0.12, 0.56, 0.42, 0.035), sph(0.025, gm('#f29bb0'), 0, 0.5, 0.47, 6, 4), scl(sph(0.08, w, -0.13, 0.08, 0.12, 6, 5), 0.8, 0.7, 1.8), scl(sph(0.08, w, 0.13, 0.08, 0.12, 6, 5), 0.8, 0.7, 1.8));
-    return { root, mats: k.mats, tick(e, dt, t, sp) { const hop = e.air > 0 ? Math.abs(Math.sin(e.air * 12)) : sp > 0.3 ? Math.abs(Math.sin(t * 12)) : 0; root.position.y = hop * 0.32; root.rotation.x = -hop * 0.25; ears.children.forEach((g, i) => { g.rotation.x = -0.25 - hop * 0.5 + Math.sin(t * 2 + i) * 0.05; }); } };
-  },
+  hare: fieldHare,
   wolf(tint = '#6f7b92', belly = '#a9b4c8') {
     const k = kit(), d = k.c(tint), l = k.c(belly), dk = k.c('#3b4456'), spine = new T.Group();
     spine.add(ink(scl(sph(0.3, d, 0, 0.72, 0.28), 1, 1.05, 1.25)), ink(scl(sph(0.26, d, 0, 0.7, -0.3), 0.95, 0.95, 1.4)), scl(sph(0.2, l, 0, 0.6, 0.3), 0.9, 0.8, 1.2));

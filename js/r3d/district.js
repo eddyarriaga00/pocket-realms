@@ -1,3 +1,4 @@
+import {DETAIL} from './surf.js';
 import {trap} from '../eclipse/reedbank.js';
 import {ford,bend,stoneTop} from '../eclipse/ford.js';
 import {projectSurface,swatch} from './masonry.js';
@@ -7,7 +8,7 @@ import * as T from 'three';
 
 // The perimeter lies beyond the playable ward. Build each side as a single
 // static coloured mesh so the renderer culls whole streets in one test.
-export function district(terrain,city){
+export function district(terrain,city,waterTime={value:0}){
   const ground=(x,z)=>terrain(x*16,z*16);
   const group=new T.Group();
   group.name=city?'Arlen streets':'Keeper valley';
@@ -288,7 +289,28 @@ export function district(terrain,city){
       const c=water[i];
       colors.push(c.r*depth,c.g*depth,c.b*depth);
     }
+    // Mark the channel and foam within the existing batch. Neither bank
+    // foliage nor the fish trap should move with the water.
+    const flow=[];
+    // A fractured shelf and a smaller stone break up each bank. Use the
+    // bend index instead of drawing from the seeded woodland generator.
+    function slate(cx,cz,size,height,phase){
+      const rim=[],cap=[];
+      for(let k=0;k<6;k++){
+        const angle=phase-k*Math.PI/3;
+        const radius=size*(.9+.19*Math.sin(k*3.6+phase));
+        const dx=radius*Math.cos(angle),dz=.76*radius*Math.sin(angle);
+        rim.push([cx+dx,y+.02,cz+dz]);
+        cap.push([cx+dx*.62+.08*size,y+height+dx*.14,cz+dz*.66]);
+      }
+      for(let k=0;k<6;k++){
+        const n=(k+1)%6;
+        face(rim[k],rim[n],cap[n],cap[k],0x495159,.82+.14*Math.sin(k+phase));
+        bough(cap[n],cap[k],[cx,y+height+.055,cz],k%3?0x73746b:0x68734a,.93+.11*Math.sin(k+phase));
+      }
+    }
     for(let j=-ford.span;j<ford.span;j++){
+      const base=positions.length/3;
       const wave=bend(j);
       const next=bend(j+1);
       // Continuous shallows on both banks. Keep the old random sequence
@@ -312,12 +334,15 @@ export function district(terrain,city){
           colors[colors.length-6+channel]*=.32;
         }
       }
+      const end=positions.length/3;
+      for(let k=base;k<end;k++)flow[k]=k<base+4*(banks.length-1)?1:2;
       if(Math.abs(j)<2)continue;
       // Broken slate shelves and sedges share the river draw.
       const side=j%2?1:-1,p=x+j+.42,q=z+wave+side*(1.73+.18*Math.sin(j*3));
       const h=.18+.12*Math.cos(j*2);
-      block(p,y-.08,q,.68,h+.15,.56,0x4e645d,.43,.34);
-      block(p+.09,y+h+.063,q,.36,.042,.32,0x728342,.29,.24);
+      slate(p,q,.45+.09*Math.sin(j*4.1),h+.13,j*1.82);
+      slate(p-.34,q-side*.25,.245,.165+.043*Math.sin(j*2),-j*3.3);
+      slate(p-.67,q+side*.1,.31,.21+.059*Math.sin(j),j*.7);
       for(let i=0;i<6;i++){
         const u=p-.39+.038*i,v=q+.14*Math.cos(i);
         bough([u-.035,y+.09,v],[u+.035,y+.09,v],[u+.11*Math.sin(i+j),y+.43+.14*Math.sin(i*4),v+side*.13],
@@ -350,7 +375,38 @@ export function district(terrain,city){
     block(bx+.66,y+.49,bz+.55,.27,.02,.28,0xd3ae78);
     block(bx+.66,y+.51,bz+.55,.04,.13,.1,0xaab6b9);
     block(bx+.66,y+.64,bz+.55,.055,.18,.08,0x48291d);
-    batch('River current');
+    const current=wool.clone();
+    const channel=batch('River current',current);
+    const mask=new Uint8Array(channel.geometry.attributes.position.count);
+    mask.set(flow);
+    channel.geometry.setAttribute('flow',new T.BufferAttribute(mask,1));
+    current.onBeforeCompile=s=>{
+      s.uniforms.uFlowTime=waterTime;
+      s.uniforms.uCurrent=DETAIL.A;
+      s.vertexShader='attribute float flow; uniform float uFlowTime; varying vec4 vFlow;\n'+
+        s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+          vFlow=vec4(0.);
+          if(flow>.5){
+            vec2 p=position.xz-vec2(${x.toFixed(2)},${z.toFixed(2)});
+            float run=uFlowTime*1.68;
+            float ripple=sin(p.x*2.35-run+p.y*3.1)+.5*cos(6.8*p.y+.7*p.x-run*.67);
+            vFlow.x=.12*ripple;
+            vFlow.zw=vec2(p.x*.42-run*.18,p.y*1.43+.08*ripple);
+            vFlow.y=.01;
+            if(flow>1.5){
+              transformed.x+=.19*sin(p.x*.6+p.y-run);
+              vFlow.y=.39+.22*ripple;
+            }
+          }`);
+      s.fragmentShader='uniform sampler2D uCurrent; varying vec4 vFlow;\n'+s.fragmentShader.replace(
+        '#include <color_fragment>',`#include <color_fragment>
+          vec2 broken=texture2D(uCurrent,vFlow.zw).rg;
+          if(vFlow.y>0.){
+            float wake=smoothstep(.76,.98,broken.r+.46*vFlow.x);
+            diffuseColor.rgb*=.71+.42*broken.g+vFlow.x;
+            diffuseColor.rgb+=vec3(.12,.23,.25)*(wake*.57+vFlow.y);
+          }`);
+    };
     for(let i=2;i<7;i++){
       for(const h of [.4,.47]){
         const a=i*tau/16,b=(i+1)*tau/16,r=.3+h*.3;
@@ -444,7 +500,16 @@ export function district(terrain,city){
         }
       }
     }
-    batch('Old slate steps').userData.stones=true;
+    const stone=wool.clone();
+    stone.map=DETAIL.B.value;
+    stone.name='fordSlate';
+    stone.onBeforeCompile=s=>{
+      s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`
+        float split=texture2D(map,vMapUv*2.1).g;
+        diffuseColor.rgb*=mix(vec3(.34,.42,.48),vec3(.96,1.,.94),smoothstep(.59,.89,split));
+      `);
+    };
+    batch('Old slate steps',stone).userData.stones=true;
     // The river stays on the map when the player walks off the story.
     for(const piece of group.children)piece.userData.river=true;
     // Scalloped whorls leave gaps between the boughs. Each bank is still

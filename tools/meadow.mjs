@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {Meadow} from '../js/r3d/meadow.js';
+import {Meadow,forestBed,bedAt} from '../js/r3d/meadow.js';
 
 const patch=new Meadow(128);
 const mesh={instanceMatrix:{array:new Float32Array(128*16)},instanceColor:{array:new Float32Array(128*3)}};
@@ -47,3 +47,19 @@ check(0,100,0);
 populate(3);
 check(20,22,3);
 console.log('Meadow turns, same view, wind margin, empty floor and replacement patch passed');
+
+// Terrain alternates the diagonal of adjacent faces. Sample both halves,
+// the shared tile boundary, and the island's two extreme corners.
+const marks=Uint8Array.of(0,100,80, 200,240,40);
+assert.ok(Math.abs(bedAt(marks,3,0,0,.75,.25)*255-110)<1e-5);
+assert.ok(Math.abs(bedAt(marks,3,0,0,.25,.75)*255-160)<1e-5);
+assert.ok(Math.abs(bedAt(marks,3,1,0,.25,.25)*255-130)<1e-5);
+assert.ok(Math.abs(bedAt(marks,3,1,0,.75,.75)*255-100)<1e-5);
+assert.equal(bedAt(marks,3,0,0,1,.6),bedAt(marks,3,1,0,0,.6));
+const tree={type:'tree',x:0,y:0},rock={type:'rock',x:64,y:64};
+const shaded=forestBed([tree,rock],4,16);
+assert.equal(shaded[0],255);
+assert.equal(shaded[4],0);
+assert.equal(shaded[24],215);
+assert.deepEqual(forestBed([tree,tree,rock,{...rock,gone:true,x:0}],4,16),shaded);
+console.log('Forest shade follows both terrain diagonals and clipped island edges');

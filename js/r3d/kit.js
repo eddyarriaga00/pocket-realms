@@ -2,6 +2,7 @@
 // tools/build_nature.mjs into models/nature.glb. Each model comes as a near copy and a lighter "_far" copy.
 // Leaves are white masks: the world tints them per tree (maple red, blossom pink, frosted pines) through instance colours.
 import * as T from 'three';
+import { DETAIL } from './surf.js';
 import { cherryFlowers } from './sakura.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -116,15 +117,57 @@ const MATS = new Map();
 // Both LODs use the same seasonal tint. Never rebuild tree instances
 // while the snow settles or a player resumes a winter task.
 export const canopyFrost={value:0};
+export const woodlandWet={value:0};
+
+// One extra filtered read on solid bark and outcrops. Use rest coordinates
+// so the grain stays fixed through wind, camera motion and LOD swaps.
+function weatherSurface(shader,bark){
+  shader.uniforms.uWoodlandDetail=DETAIL.B;
+  shader.uniforms.uWoodlandWet=woodlandWet;
+  shader.uniforms.uFrost=canopyFrost;
+  shader.vertexShader='varying vec4 vBed;\n'+shader.vertexShader.replace(
+    '#include <begin_vertex>',`#include <begin_vertex>
+      vBed=vec4(position,max(normal.y,0.));`);
+  shader.fragmentShader=`varying vec4 vBed;
+    uniform sampler2D uWoodlandDetail;
+    uniform float uWoodlandWet,uFrost;
+  `+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+    ${bark?`
+      vec2 grain=vec2(dot(vBed.xz,vec2(1.13,.79)),vBed.y*.57);
+      float grainVal=texture2D(uWoodlandDetail,grain).b;
+      float shelter=(1.-smoothstep(.05,1.22,vBed.y+.62*(grainVal-.5)))*smoothstep(.5,.72,grainVal);
+    `:`
+      vec2 grain=vBed.xz*.84+vec2(.46,-.59)*vBed.y;
+      float grainVal=texture2D(uWoodlandDetail,grain).g;
+      float shelter=vBed.w*smoothstep(.69,.87,grainVal);
+    `}
+    float groove=clamp((grainVal-${bark?'.62':'.74'})*2.15,-.45,.38);
+    vec3 pigment=diffuseColor.rgb*(1.+groove);
+    vec3 moss=pigment*vec3(.62,.88,.52)+vec3(.024,.044,.008);
+    pigment=mix(pigment,moss,shelter*.84);
+    pigment*=1.-uWoodlandWet*(.2-.12*groove);
+    diffuseColor.rgb=mix(pigment,vec3(.55,.68,.81)*(.88+.24*groove),
+      smoothstep(.36,.94,vBed.w)*uFrost*.84);
+  `);
+}
+
 export function kitMat(role, tex, tree, UT) {
   const k = role + '|' + tree;
   if (MATS.has(k)) return MATS.get(k);
   const cut = CUT.has(role), leaf = LEAF.has(role);
   const m = new T.MeshToonMaterial({ vertexColors: true, gradientMap: GRAD, map: tex,
     alphaTest: cut ? .5 : 0, side: T.DoubleSide });
-  m.customProgramCacheKey = () => 'kit' + cut + leaf + tree;
+  const bark=role.startsWith('bark'), stone=role==='rocks';
+  m.customProgramCacheKey = () => 'kit' + cut + leaf + tree + (bark?'grain':stone?'stone':'');
   m.onBeforeCompile = s => { patchAnime(s, false, tree); applyWind(s, UT, leaf);
+    if(bark||stone)weatherSurface(s,bark);
     if(leaf){
+      // A thin leaf glows on the side facing a low sun. Reuse the
+      // existing light and shadow values, including the canopy fade.
+      s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
+        float throughLeaf=max(0.,dot(-aL,aV));
+        outgoingLight+=aBase*aLc*vec3(.24,.16,.066)*throughLeaf*throughLeaf*aSh*(1.-uFrost);
+        #include <opaque_fragment>`);
       s.uniforms.uFrost=canopyFrost;
       s.fragmentShader='uniform float uFrost;\n'+s.fragmentShader.replace('#include <alphatest_fragment>',
         `#include <alphatest_fragment>

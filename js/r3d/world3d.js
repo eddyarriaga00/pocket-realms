@@ -26,7 +26,7 @@ import {solarTime} from '../eclipse/calendar.js';
 import {gullRock} from './gull-rock.js';
 import {headland,deerPath,crag} from '../eclipse/ridge.js';
 import {roadside as buildRoadside} from './roadside.js';
-import {Meadow} from './meadow.js';
+import {Meadow,forestBed,bedAt} from './meadow.js';
 import {FrameBudget,worldRatio} from './frame-budget.js';
 import {cartOutside,resultsStage,countingAgain,atThorns} from '../eclipse/exam.js';
 import {schoolWinter,schoolBeat} from '../eclipse/seasons.js';
@@ -80,7 +80,7 @@ import { buildHome, paintTv } from './home3d.js';
 import { buildRoom } from './rooms3d.js';
 import { buildBus, buildStop } from './bus3d.js';
 import { leafTex, surfPatch, DETAIL } from './surf.js';
-import { KIT, canopyFrost as frost } from './kit.js';
+import { KIT, woodlandWet, canopyFrost as frost } from './kit.js';
 import { Grove, buildShadowHull } from './grove.js';
 import { VILLAGE, villageLoad } from './village.js';
 import { Chunks, CH, tileIndices } from './chunks.js';
@@ -137,7 +137,7 @@ export async function createR3D(G) {
   { const sb = recovering ? 18 : 26; Object.assign(sun.shadow.camera, { left: -sb, right: sb, top: sb, bottom: -sb, near: 1, far: 120 }); }
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04; scene.add(sun, sun.target);
   const draft={value:new T.Vector3()};
-  const UT = { value: 0 }, foliageTime = { value: 0 }, UP = { value: new T.Vector3() };
+  const UT = { value: 0 }, waterTime={value:0}, foliageTime = { value: 0 }, UP = { value: new T.Vector3() };
   const mobileSurface=matchMedia('(pointer: coarse)').matches;
   const budget=new FrameBudget();
   let prK = 1, showing = 0, startedAt = 0, cineRes = false, cutHideE = null;
@@ -217,6 +217,7 @@ export async function createR3D(G) {
     m.onBeforeCompile = s => { patchAnime(s, false, tree); surfPatch(s, 'attr'); s.uniforms.uT = UT; s.vertexShader = 'uniform float uT;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\n float sw = max(0.0, position.y - 0.9); transformed.x += sin(uT * 1.5 + instanceMatrix[3].x * 0.5 + instanceMatrix[3].z * 0.3) * 0.03 * sw; transformed.z += cos(uT * 1.1 + instanceMatrix[3].x * 0.3) * 0.02 * sw;\n#endif'); }; return m; };
   const MAT_N = natMat(false), MAT_TREE = natMat(true), DEPTH_N = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, map: leafTex, alphaTest: 0.5, side: T.DoubleSide }); // leaves cast leaf-shaped shadows
   const canopyLight={value:0};
+  let bedShade=null;
   const GRASSN = lean ? 6000 : 15000;
   const tufts = new Meadow(GRASSN), flowerPatch = new Meadow(1400);
   function meadowMesh(geometry, patch) {
@@ -333,6 +334,7 @@ export async function createR3D(G) {
         for (let b = -2; b <= 2; b++) for (let a = -3; a <= 3; a++) if (a * a / 9 + b * b / 4 <= 1.1) mark(cx + a, cy + b); } }
     const peak = k => { const x = k % N, y = (k / N) | 0, d = dSt[k], n = vn(x * 0.21 + 3, y * 0.21), n2 = vn(x * 0.07 + 9, y * 0.07 + 4); return 0.9 + (2.6 + n2 * 3.2) * (1 - Math.exp(-d * 1.2)) + Math.min(d, 9) * 0.22 + n * 0.9; };
     const coastalRise=FL===1&&G.eclipseTerrain;
+    bedShade=coastalRise?forestBed(world.objects,N,TS):null;
     const elev = (i, j) => { const t = tl(i, j); if (t <= WATER) return BASE_H[t]; const k = j * N + i, inl = sm(dSh[k], 1, 8);
       const hill = inl === 0 ? 0 : (sm(vn(i * 0.035 + 11, j * 0.035 + 5), 0.3, 0.85) * 2.4 + vn(i * 0.09, j * 0.09) * 0.7) * inl, high = sm(dHi[k], 0, 7) * 2.6 + (dHi[k] > 0 ? 0.3 : 0);
       const shoulder = t >= GRASS ? sm(5 - dTo[k], 0, 5) * 0.9 * inl : 0; // the land climbs towards every crag
@@ -397,6 +399,10 @@ export async function createR3D(G) {
         }
         const top=a+Math.max(0,at), q=j*n1+i, snow=coastalRise&&i>445&&i<=472&&j>=189&&j<=222?snowWeight(i,j,a-headland(i,j)):snowWeight(i,j,a);
         cT.copy(c).lerp(snowC,top===a?snow:snowWeight(i,j,top)); colT[q * 3] = cT.r; colT[q * 3 + 1] = cT.g; colT[q * 3 + 2] = cT.b;
+        if(bedShade&&bedShade[q]&&cn&&wN===0){
+          const shade=bedShade[q]/255;
+          c.r*=1-.39*shade; c.g*=1-.56*shade; c.b*=1-.42*shade;
+        }
         if (at > 0.3) c.lerp(rockD, 0.7); else c.lerp(snowC, snow); aW[q * 4] = wR; aW[q * 4 + 1] = wS; aW[q * 4 + 2] = wP; aW[q * 4 + 3] = Math.max(wN, snow);
         const jit = 0.94 + h2(i * 1.7, j * 2.3) * 0.12; H[q] = a; Ht[q] = top; pos[q * 3] = i; pos[q * 3 + 1] = a; pos[q * 3 + 2] = j; col[q * 3] = c.r * jit; col[q * 3 + 1] = c.g * jit; col[q * 3 + 2] = c.b * jit;
       }
@@ -409,6 +415,7 @@ export async function createR3D(G) {
     const tg = new T.BufferGeometry(); tg.setAttribute('position', new T.BufferAttribute(pos, 3)); tg.setAttribute('color', new T.BufferAttribute(col, 3)); tg.setAttribute('aW', new T.BufferAttribute(aW, 4)); tg.setIndex(new T.BufferAttribute(idx, 1)); tg.computeVertexNormals();
     yield .7;
     const rock = cols[STONE].clone().lerp(new T.Color(FL === 2 ? '#4a3c40' : '#b9b2ac'), FL === 2 ? 0.3 : 0.55), mkT = o => { const tmat = new T.MeshLambertMaterial({ vertexColors: true, ...o });
+    if(coastalRise)tmat.defines={...tmat.defines,WOODLAND_BED:1};
     tmat.onBeforeCompile = s => { s.uniforms.uCanopy=canopyLight; s.uniforms.uFrost=frost; s.uniforms.uTex = { value: paintTex() }; s.uniforms.uBlade = { value: bladeTex() }; s.uniforms.uRock = { value: rock }; s.uniforms.uRoad = { value: roadC[1] }; s.uniforms.uPlaza = { value: roadC[2] }; s.uniforms.uSand = { value: cols[SHORE] }; s.uniforms.uSea = { value: sea }; s.uniforms.uDB = DETAIL.B; s.uniforms.uWet = WET;
       s.vertexShader = 'attribute vec4 aW; varying vec4 vW; varying vec3 vWp; varying vec3 vNw;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWp = position; vNw = normal; vW = aW;');
       s.fragmentShader = `varying vec4 vW; varying vec3 vWp; varying vec3 vNw; uniform sampler2D uTex, uBlade, uDB; uniform vec3 uRock, uRoad, uPlaza, uSand, uSea; uniform float uWet, uFrost, uCanopy;
@@ -419,7 +426,9 @@ export async function createR3D(G) {
         float steep = (1.0 - smoothstep(0.66, 0.86, normalize(vNw).y)) * step(0.12, vWp.y);
         float band = vWp.y * 1.15 + t2 * 1.4 + sin(vWp.x * 0.35 + vWp.z * 0.27) * 0.35, bf = fract(band);
         vec3 rk = uRock * (0.74 + t1 * 0.3 + smoothstep(0.0, 0.12, bf) * (1.0 - smoothstep(0.7, 1.0, bf)) * 0.2 + step(0.5, fract(band * 0.5)) * 0.07);
-        float t3 = texture2D(uTex, vWp.xz * 0.021 + 0.11).r, t4 = texture2D(uTex, vWp.xz * 0.9 + 0.5).r, bl = texture2D(uBlade, vWp.xz * 0.62).r, edge = (t1 - 0.5) * 0.7 + (t4 - 0.5) * 0.35;
+        float t3 = texture2D(uTex, vWp.xz * 0.021 + 0.11).r, t4 = texture2D(uTex, vWp.xz * 0.9 + 0.5).r, edge = (t1 - 0.5) * 0.7 + (t4 - 0.5) * 0.35;
+        vec3 floorPaint=texture2D(uBlade, vWp.xz*.62).rgb;
+        float bl=floorPaint.r;
         // living ground: brushed with short blade strokes, in broad lighter and deeper patches
         vec3 gr = diffuseColor.rgb * (0.8 + bl * 0.42 + t2 * 0.1);
         gr = mix(gr, gr * vec3(1.06, 1.1, 1.0) + vec3(0.0, 0.025, 0.012), smoothstep(0.5, 0.6, t3)); gr = mix(gr, gr * vec3(0.8, 0.88, 0.94), (1.0 - smoothstep(0.36, 0.47, t3)));
@@ -431,6 +440,15 @@ export async function createR3D(G) {
         // noise so the pattern stays anchored when the camera turns.
         float leaves=smoothstep(.42,.65,t2+.36*(t1-.5)+.14*(t4-.5));
         gr*=mix(vec3(1.),mix(vec3(.76,.85,.97),vec3(1.53,1.27,.94),leaves),uCanopy);
+        #ifdef WOODLAND_BED
+          // The blade map packs curled leaves and their contact shadows.
+          // Cluster litter at the scale of the grove, not the texture tile.
+          float litter=smoothstep(.39,.61,t2+.58*(t3-.5)+.29*(t1-.5));
+          gr*=mix(vec3(.72,.76,.84),vec3(1.16,1.09,.97),leaves);
+          gr*=1.-max(0.,bl-floorPaint.b)*litter;
+          vec3 leaf=mix(vec3(.12,.047,.013),vec3(.58,.28,.058),t1);
+          gr=mix(gr,leaf,clamp((floorPaint.g-bl)*2.4,0.,1.)*litter);
+        #endif
         // snow: blue hollows and a glitter of ice
         float sn = smoothstep(0.35, 0.65, vW.w + edge * 0.5);
         vec3 snc = diffuseColor.rgb * (0.86 + t1 * 0.14 + (t4 - 0.5) * 0.12 + sin((vWp.x * 0.8 - vWp.z) * 3.2 + t2 * 7.0) * 0.035) * mix(vec3(0.76, 0.84, 1.0), vec3(1.0), smoothstep(0.4, 0.62, t3 + (t2 - 0.5) * 0.6)) + step(0.985, hsh(floor(vWp.xz * 18.0))) * smoothstep(0.35, 0.1, length(fract(vWp.xz * 18.0) - 0.5)) * 0.3;
@@ -580,10 +598,10 @@ export async function createR3D(G) {
     const MN = N * 4, mask = shoreMask(tiles,N,WATER);
     const mt = new T.DataTexture(mask, MN, MN, T.RedFormat); mt.magFilter = mt.minFilter = T.LinearFilter; mt.needsUpdate = true;
     const tc = tileColors(FL), lava = FL === 2;
-    waterU = { uT: UT, uMask: { value: mt }, uDeep: { value: new T.Color(tc[DEEP][0]).lerp(new T.Color(tc[WATER][0]), lava ? 0.3 : 0.5) }, uShal: { value: new T.Color(tc[WATER][1]).lerp(new T.Color(lava ? '#ffd23a' : '#8fe0ff'), lava ? 0.1 : 0.42) }, uAmb: { value: new T.Color(1, 1, 1) }, uFoam: { value: new T.Color(lava ? '#2a1c1c' : '#ffffff') } };
+    waterU = { uT: lava?UT:waterTime, uHorizon:{value:scene.fog.color}, uChop:WET, uMask: { value: mt }, uDeep: { value: new T.Color(tc[DEEP][0]).lerp(new T.Color(tc[WATER][0]), lava ? 0.3 : 0.5) }, uShal: { value: new T.Color(tc[WATER][1]).lerp(new T.Color(lava ? '#ffd23a' : '#8fe0ff'), lava ? 0.1 : 0.42) }, uAmb: { value: new T.Color(1, 1, 1) }, uFoam: { value: new T.Color(lava ? '#2a1c1c' : '#ffffff') } };
     const wm = new T.MeshBasicMaterial({ transparent: !lava, opacity: 1 });
     wm.onBeforeCompile = s => { Object.assign(s.uniforms, waterU); s.vertexShader = 'varying vec3 vWp;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWp = (modelMatrix * vec4(position, 1.0)).xyz;');
-      s.fragmentShader = 'varying vec3 vWp; uniform float uT; uniform sampler2D uMask; uniform vec3 uDeep, uShal, uAmb, uFoam;\n' + s.fragmentShader.replace('#include <color_fragment>', `
+      s.fragmentShader = 'varying vec3 vWp; uniform float uT; uniform sampler2D uMask; uniform vec3 uDeep, uShal, uAmb, uFoam, uHorizon; uniform float uChop;\n' + s.fragmentShader.replace('#include <color_fragment>', `
         float ld = texture2D(uMask, vWp.xz / ${N}.0).r;
         float w1 = sin(vWp.x * 1.1 + uT * 0.9 + sin(vWp.z * 0.8 + uT * 0.4) * 1.6), w2 = sin(vWp.z * 1.3 - uT * 0.7 + sin(vWp.x * 0.6 - uT * 0.3) * 1.6);
         float rip = smoothstep(0.80, 0.9, w1 * w2 * 0.5 + 0.5);
@@ -597,6 +615,17 @@ export async function createR3D(G) {
         `}
         float fo = smoothstep(0.40, 0.46, ld + sin(uT * 1.3 + vWp.x * 1.7 + vWp.z * 1.3) * 0.035) * (1.0 - smoothstep(0.62, 0.7, ld));
         fo = max(fo, smoothstep(0.27, 0.29, ld + sin(uT * 0.9 + vWp.x * 1.1 - vWp.z * 1.6) * 0.03) * (1.0 - smoothstep(0.3, 0.33, ld)) * 0.7);
+        ${coastalRise ? `
+        // Reflect the actual horizon near grazing angles. Break the two
+        // uniform tide lines into lobes without a second scene or depth pass.
+        vec3 eye=normalize(cameraPosition-vWp);
+        float angle=1.-clamp(eye.y,0.,1.);
+        float crest=sin(vWp.z*12.6+vWp.x*3.1+w1*3.2-uT*1.46+w2);
+        float glint=smoothstep(.65,.99,crest)*smoothstep(.25,.91,swell);
+        float reflection=angle*angle*(.41+.16*crest);
+        wc=mix(wc,uHorizon,reflection)+vec3(.093,.137,.15)*glint*(1.-uChop*.58);
+        fo*=.4+.6*smoothstep(-.72,.69,w1*.6+w2*.45+crest*.29);
+        ` : ''}
         diffuseColor.rgb = mix(wc, uFoam, fo * 0.8) * uAmb; diffuseColor.a = ${lava ? '1.0' : 'mix(0.93, 0.74, smoothstep(0.15, 0.5, ld))'};`); };
     water = new T.Mesh(new T.PlaneGeometry(N + 700, N + 700), wm); water.rotation.x = -Math.PI / 2; water.position.set(N / 2, WL, N / 2); land.add(water);
     yield .91;
@@ -712,6 +741,17 @@ export async function createR3D(G) {
     if (_blade) return _blade; const S = 256, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d'), r = rnd(977); x.fillStyle = '#808080'; x.fillRect(0, 0, S, S); x.lineCap = 'round';
     for (let i = 0; i < 2600; i++) { const px = r() * S, py = r() * S, l = 5 + r() * 9, a = (r() - 0.5) * 0.9, lt = r() > 0.42; x.strokeStyle = lt ? `rgba(255,255,255,${0.1 + r() * 0.2})` : `rgba(0,0,0,${0.08 + r() * 0.16})`; x.lineWidth = 1 + r() * 1.6;
       for (const ox of wrapOffsets(px,l+2,S)) for (const oy of wrapOffsets(py,l+2,S)) { x.beginPath(); x.moveTo(px + ox, py + oy); x.quadraticCurveTo(px + ox + Math.sin(a) * l * 0.4, py + oy - l * 0.5, px + ox + Math.sin(a) * l, py + oy - l); x.stroke(); } }
+    // Red remains the short grass. Encode two masks in the unused channels.
+    for(let n=0;n<21;n++){
+      const a=r()*6.283,l=6+10*r(),w=l*(.18+r()*.22);
+      x.save();x.translate(19+r()*218,19+r()*218);x.rotate(a);
+      x.beginPath();x.moveTo(-l*.5,0);x.quadraticCurveTo(-l*.08,-w,l*.5,-1);
+      x.quadraticCurveTo(l*.2,w,-l*.5,0);
+      x.save();x.translate(1,1.5);x.fillStyle='#777700';x.fill();x.restore();
+      x.fillStyle='#80ff80';x.fill();
+      x.beginPath();x.moveTo(-l*.68,0);x.lineTo(l*.29,-.6);
+      x.strokeStyle='#80a080';x.lineWidth=.85;x.stroke();x.restore();
+    }
     _blade = new T.CanvasTexture(c); _blade.wrapS = _blade.wrapT = T.RepeatWrapping; _blade.anisotropy = 4; return _blade;
   }
   let _paint = null;
@@ -2601,6 +2641,13 @@ export async function createR3D(G) {
         D.scale.y*=(1+field*1.2)*(grove ? .82+.4*drift : 1);
         D.updateMatrix();
         CC.copy(gc).multiplyScalar(0.98 + hs * 0.16); if (t !== SNOW) CC.lerp(YEL, Math.max(.01,.055 + hs * .1 + patch)); if(field)CC.lerp(SILVER,field*(.48+hs*.43));
+        if(bedShade&&t!==SNOW){
+          const shade=bedAt(bedShade,N+1,i,j,x-i,z-j);
+          const light=drift-.5;
+          CC.r*=.96+.58*light-.51*shade;
+          CC.g*=.94+.34*light-.48*shade;
+          CC.b*=1.03-.25*light-.29*shade;
+        }
         tufts.add(D.matrix, CC);
         if (FL !== 2 && flowerPatch.count < 1400 && (b === 3 ? k < 3 && h2(i * 1.9 + k, j * 4.3) > 0.3 : b === 6 ? k === 0 && h2(i * 1.9, j * 4.3) > 0.55 : k === 0 && t === GRASS && h2(i * 1.9, j * 4.3) > 0.8)) { D.scale.setScalar((b === 3 ? 0.8 : 0.55) * (1 + hs * 0.6) * fade); D.position.x += 0.2; D.updateMatrix(); flowerPatch.add(D.matrix, CC.set(b === 6 ? (hs > 0.5 ? '#ff9ac8' : '#ffd0e4') : FLOWER[grove&&hs<.78?Math.min(4,Math.floor(drift*5)):(hs*97|0)%5])); }
       }
@@ -6060,7 +6107,7 @@ export async function createR3D(G) {
   function loadDistrict(forestGroup,city){
     if(forestGroup.userData.loading||performance.now()<=(forestGroup.userData.retry||0))return;
     forestGroup.userData.loading=true;
-    import('./forest.js').then(m=>m.forestSet(gy,city,glowTex,frost,patchValleyTrees,draft)).then(items=>{
+    import('./forest.js').then(m=>m.forestSet(gy,city,glowTex,frost,patchValleyTrees,draft,waterTime)).then(items=>{
       forestGroup.add(...items);
       if(!city){
         const lane=items.find(o=>o.userData.soleHeight)?.userData;
@@ -6387,6 +6434,7 @@ export async function createR3D(G) {
     if (G.tuning && !show) { tuneYaw += dt * 0.28; yaw = (P.car ? P.car.a : 0) + tuneYaw; pitch = 0.3; dist = 7 * PS; tgt.y = hRaw(tgt.x, tgt.z) + 0.6; } else tuneYaw = 0.7;
     { const tv = G.tuning && !show && G.viewportHeight > innerWidth ? 1 : 0; if (tv !== tuneView) { tuneView = tv; if (tv) camera.setViewOffset(innerWidth, G.viewportHeight, 0, G.viewportHeight * 0.2, innerWidth, G.viewportHeight); else if (!showing) camera.clearViewOffset(); } } // lift the car clear of the shop's sheet
     const storyCamera=!show&&G.storyCam;
+    if(!G.gentle&&(!G.streetPaused||storyCamera||cr))waterTime.value+=dt;
     if(storyCamera?.action==='admission'){
       admission??=makeAdmission(scene,person,houseCast,relation('Porter',3,1.03),gy,TS);
       frameAdmission(storyCamera,camera.aspect,G.gentle);
@@ -7154,6 +7202,7 @@ export async function createR3D(G) {
       }
     }
     WET.value += ((FL !== 2 ? (cl.intensity || 0) : 0) - WET.value) * Math.min(1, dt * .25);
+    woodlandWet.value=WET.value;
     const vigilLights=FL===1&&G.P.stats.lostForest?.campaign;
     streetLight(t,vigilLights?nightK:0,G.gentle);
     if(vigilLights)stkMat.color.setRGB(2,1.21,.54);
