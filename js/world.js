@@ -39,6 +39,28 @@ export const TILE_COLORS = [
   ['#3d805c', '#367653'], ['#d2deec', '#c6d4e6'], ['#848fa3', '#7a8599'],
 ];
 export const solidTile = t => t <= WATER;
+
+// The roof builder starts at a floor piece. Shelter checks start at the
+// player's feet, including in walled camps that have no constructed floor.
+// Keep the visited tiles on overflow so the builder can skip nearby starts.
+const roomSteps = [[1,0],[-1,0],[0,1],[0,-1]];
+export function scanRoom(world, walls, sx, sy) {
+  const tiles = new Set([sx + ',' + sy]);
+  const stack = [[sx,sy]];
+  while (stack.length) {
+    if (tiles.size > 60) return {tiles, enclosed:false};
+    const [x,y] = stack.pop();
+    for (const [dx,dy] of roomSteps) {
+      const nx = x + dx, ny = y + dy, key = nx + ',' + ny;
+      if (tiles.has(key) || walls.has(key)) continue;
+      if (solidTile(world.tileAt(nx*T + T/2, ny*T + T/2))) continue;
+      tiles.add(key);
+      stack.push([nx,ny]);
+    }
+  }
+  return {tiles, enclosed:true};
+}
+
 const TILE_COLORS2 = [
   ['#ffb43a', '#ffc85a'], ['#e8541c', '#f06a22'], ['#3e3846', '#443e4a'], ['#7a6c62', '#86786c'],
   ['#4e4240', '#544644'], ['#b6aeaa', '#c4bcb8'], ['#38333e', '#433d4a'],
@@ -710,74 +732,7 @@ function* worldSteps(seed,floor){
     biomeAt:(x,y)=>read(biome,x,y),tileAt:(x,y)=>read(tiles,x,y)};
 }
 
-const hex = s => [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16)];
-// three tones per ground type (dark, mid, light), blended with an ordered dither
-const TONES = [
-  ['#203b68', '#25467a', '#2a4e86'], ['#2f5b94', '#33619b', '#3a6ba6'], ['#b5a194', '#c8b4a6', '#d6c4b7'], ['#438a60', '#4e9a6c', '#5ca978'],
-  ['#2e684a', '#367653', '#3e825d'], ['#c8d8eb', '#d6e3f1', '#e6eff9'], ['#6c778c', '#7a8599', '#8a93a7'],
-].map(p => p.map(hex));
-const SHALLOW = ['#4c86c4', '#3f76b4', '#3769a6'].map(hex); // water near land, by distance band
-const HEIGHT = [0, 1, 2, 3, 3, 4, 5];                   // terraces: higher ground casts a face onto lower ground
-const FACE = {                                           // the visible face where a terrace drops to the south
-  [SHORE]: { h: 2, c: ['#a9b091', '#959c80'] }, [GRASS]: { h: 3, c: ['#3c7a52', '#6b4a33', '#563a27'] },
-  [FOREST]: { h: 3, c: ['#2f6a4b', '#5a3d2a', '#46301f'] }, [SNOW]: { h: 3, c: ['#f2f7fc', '#b9cbe2', '#9fb4d0'] },
-  [STONE]: { h: 6, c: ['#97a0b2', '#626d82', '#545e73', '#454e62'] },
-};
-const FACE_RGB = {}; for (const k in FACE) FACE_RGB[k] = FACE[k].c.map(hex);
-// Ashgrove: lava glows brightest in the middle and crusts over at the edges; ash and basalt in place of snow and granite
-const TONES2 = [
-  ['#ffa82e', '#ffc04a', '#ffd878'], ['#e0501a', '#ec6420', '#f6802a'], ['#38323e', '#423c48', '#4c4654'], ['#6e6158', '#7a6c62', '#86786c'],
-  ['#463a38', '#504240', '#5a4c48'], ['#a8a09c', '#b6aeaa', '#c4bcb8'], ['#2e2a33', '#38333e', '#433d4a'],
-].map(p => p.map(hex));
-const SHALLOW2 = ['#2e1612', '#6e2414', '#b23a16'].map(hex);
-const FACE2 = {
-  [SHORE]: { h: 2, c: ['#2c2832', '#221e28'] }, [GRASS]: { h: 3, c: ['#62564e', '#4a3228', '#3a261e'] },
-  [FOREST]: { h: 3, c: ['#3c3234', '#3a2a22', '#2c1e18'] }, [SNOW]: { h: 3, c: ['#d0c8c4', '#968e8a', '#807874'] },
-  [STONE]: { h: 6, c: ['#55505e', '#2a2530', '#221e28', '#1a161e'] },
-};
-const FACE2_RGB = {}; for (const k in FACE2) FACE2_RGB[k] = FACE2[k].c.map(hex);
-// Tidewood: teal tidewater, grey silt, deep moss, and pale lilac mistflats where the snow would be
-const TONES3 = [
-  ['#0e343c', '#123f46', '#174b52'], ['#1a5f5c', '#1f6c68', '#257a74'], ['#828a7e', '#8f978a', '#9da596'], ['#3f7a4e', '#4a8a58', '#569a64'],
-  ['#214e44', '#285a4e', '#30685a'], ['#a8a3be', '#b9b4cc', '#cac6da'], ['#454964', '#525672', '#606482'],
-].map(p => p.map(hex));
-const SHALLOW3 = ['#3fa094', '#318a80', '#277a72'].map(hex);
-const FACE3 = {
-  [SHORE]: { h: 2, c: ['#737b6e', '#636a5e'] }, [GRASS]: { h: 3, c: ['#386e46', '#4a4234', '#3a3328'] },
-  [FOREST]: { h: 3, c: ['#22483e', '#3c372c', '#2e2a22'] }, [SNOW]: { h: 3, c: ['#d6d2e4', '#8f8aa8', '#7a7594'] },
-  [STONE]: { h: 6, c: ['#6c7090', '#3e4260', '#343852', '#2a2e46'] },
-};
-const FACE3_RGB = {}; for (const k in FACE3) FACE3_RGB[k] = FACE3[k].c.map(hex);
-// Glassreach: salt and pale glass, blue glassmelt in place of water, crystal crags
-const TONES4 = [
-  ['#263a60', '#2c446e', '#33507c'], ['#5484c4', '#6292d0', '#72a2dc'], ['#d6d2c6', '#e4e0d6', '#f0ece4'], ['#9cbaa8', '#a9c6b6', '#b8d4c4'],
-  ['#6c9496', '#7ea6a8', '#8eb6b8'], ['#e2e6ee', '#f0f2f6', '#fbfcfe'], ['#8a96b4', '#9aa6c4', '#acb6d2'],
-].map(p => p.map(hex));
-const SHALLOW4 = ['#a8d4f4', '#8cc0ec', '#78aee2'].map(hex);
-const FACE4 = {
-  [SHORE]: { h: 2, c: ['#bcb8ac', '#a8a498'] }, [GRASS]: { h: 3, c: ['#88a898', '#6e7a86', '#5c6674'] },
-  [FOREST]: { h: 3, c: ['#5e8486', '#5a6476', '#4a5262'] }, [SNOW]: { h: 3, c: ['#ffffff', '#c4ccdc', '#aab4c8'] },
-  [STONE]: { h: 6, c: ['#c4ccec', '#7a86a8', '#6a7698', '#5a6688'] },
-};
-const FACE4_RGB = {}; for (const k in FACE4) FACE4_RGB[k] = FACE4[k].c.map(hex);
-// The Spire: a dusk-lit garden at the top of everything, with starwater and gilt stone and clouds for snow
-const TONES5 = [
-  ['#0e0a22', '#140e2e', '#1a133a'], ['#33256a', '#3d2e78', '#493888'], ['#c8a868', '#d8b878', '#e6c88c'], ['#5e4f84', '#6a5a8e', '#78689c'],
-  ['#3e3260', '#4c3e6e', '#584a7c'], ['#e2d8ea', '#efe6f4', '#faf4fc'], ['#7a6a96', '#8a7aa6', '#9a8ab6'],
-].map(p => p.map(hex));
-const SHALLOW5 = ['#7a62c4', '#634eaa', '#523e94'].map(hex);
-const FACE5 = {
-  [SHORE]: { h: 2, c: ['#a88850', '#8c6e3c'] }, [GRASS]: { h: 3, c: ['#5a4c7c', '#4a3a5a', '#3a2c48'] },
-  [FOREST]: { h: 3, c: ['#3a2e58', '#3a2c40', '#2c2034'] }, [SNOW]: { h: 3, c: ['#ffffff', '#c8bcd8', '#ac9ec0'] },
-  [STONE]: { h: 6, c: ['#b8a8d0', '#6a5a86', '#5a4a76', '#4a3c64'] },
-};
-const FACE5_RGB = {}; for (const k in FACE5) FACE5_RGB[k] = FACE5[k].c.map(hex);
-const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + 0.5) / 16);
-
-/* The ground is painted once into one big canvas. Biome edges are jittered, higher ground (crag > snow > meadow >
-   shore > water) gets a lit rim and a face on its south side with a shadow below, water shades by depth, and the
-   shoreline pixels are kept in per-tile lists so the foam can be animated cheaply every frame. */
-
+// The archive board still uses this overview. Gameplay renders the interactive atlas.
 export function renderMinimap(w) {
   const c = canvas(N, N), x = c.getContext('2d');
   const TC = tileColors(w.floor);

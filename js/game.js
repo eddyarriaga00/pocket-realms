@@ -71,10 +71,9 @@ import { initEcho, drawThoughts, echoReply } from './echo.js';
 import { travelMode, directMode, routeTolerance, etaSeconds, driveInput, advanceRoute, nextTurn } from './navigation.js';
 /* PocketRealms v0.4 "Ashgrove": Floor 1, Frostmere, and Floor 2, Ashgrove, joined by the Ascent Gate.
    Gather, craft, keep your fire fed, survive the night, chain sword arts, fight the Hollow. Design numbers come from docs/RESEARCH.md. */
-import { canvas, sprite, flip, silhouette, pixelize, avatar, HAIR_STYLES, HAIR_COLS, COAT_COLS, EYE_COLS, SCARF_COLS, SLIME, SLIME_PAL, SHADE, HARE, HARE_PAL, WOLF, WOLF_PAL, drawHollow,
-  EMBER, EMBER_PAL, BOAR, BOAR_PAL, drawStag, makeCharred, EMBER_LEAVES,
-  makePine, makeOak, makeClouds, makeRock, makeBush, makeWall, makeBed, makeGrave, icon, ITEM_NAMES, pline, boltPath, drawBolt } from './art.js';
-import { clearOfProps, T, N, DEEP, WATER, GRASS, FOREST, SNOW, SHORE, STONE, FLOORS, genWorld, openingWorld, renderMinimap, solidTile, BIOME_NAMES } from './world.js';
+import { sprite, HAIR_COLS, COAT_COLS, SCARF_COLS, HARE, HARE_PAL, EMBER, EMBER_PAL,
+  pieceIcons, icon, ITEM_NAMES, pline, boltPath } from './art.js';
+import { clearOfProps, T, N, DEEP, WATER, GRASS, FOREST, SNOW, SHORE, STONE, FLOORS, genWorld, openingWorld, scanRoom, solidTile, BIOME_NAMES } from './world.js';
 import { Net } from './net.js';
 import { initSocial } from './social.js';
 import { initWork } from './work.js';
@@ -166,7 +165,6 @@ const ICO = {
   friends: '<circle cx="9" cy="8.5" r="3.5"/><path d="M3 20a6 6 0 0 1 12 0M15.5 5a3.5 3.5 0 0 1 0 7M17.5 14.5A6 6 0 0 1 21 20"/>', build: '<path d="M3 21h18M5 21v-9.5L12 5l7 6.5V21M10 21v-5.5h4V21"/>',
   me: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>', skill: '<path d="M12 3l2.2 6.3L20.5 12l-6.3 2.2L12 21l-2.2-6.8L3.5 12l6.3-2.7z"/>',
   craft: '<path d="M14.5 3.5a5 5 0 0 0-4.4 7.1L3.5 17.2l3.3 3.3 6.6-6.6a5 5 0 0 0 7.1-4.4l-3 1.5-2.5-2.5z"/>', cup: '<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4.5M16 6h3a3 3 0 0 1-3 4.5M12 13v4M8 20.5h8"/>',
-  paw: '<path d="M7 21q-6-1 0-7 5-7 10 0 6 6 0 7l-5-1zM3 8l1 2m4-7 1 3m7-3-1 3m6 2-1 2"/>',
   gps: '<path d="M12 2.5 19.5 20 12 16l-7.5 4z"/>', cal: '<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4M8.5 15l2.2 2.2 4.8-4.8"/>', flag: '<path d="M5.5 21V3.5M5.5 4.5h12.5l-2.5 4 2.5 4H5.5"/><path d="M9.5 4.5v8M13.5 4.5v8" stroke-dasharray="2 2"/>', paw: '<circle cx="7" cy="9" r="1.8"/><circle cx="11" cy="6" r="1.8"/><circle cx="15.5" cy="6.5" r="1.8"/><circle cx="18.5" cy="10.5" r="1.8"/><path d="M8.5 17c0-3 2-5.5 4.5-5.5s4.5 2.5 4.5 5c0 2-1.6 3-3 3-1.2 0-1.5-.7-2.5-.7s-1.4.7-2.4.7C9.6 19.5 8.5 18.6 8.5 17z"/>',
   school: '<path d="M2.5 9 12 4.5 21.5 9 12 13.5z"/><path d="M6.5 11v5c1.5 1.5 3.5 2.2 5.5 2.2s4-.7 5.5-2.2v-5M20 9.8V15"/>', book: '<path d="M4 5.5c2.5-1 5.5-1 8 .8 2.5-1.8 5.5-1.8 8-.8v13c-2.5-1-5.5-1-8 .8-2.5-1.8-5.5-1.8-8-.8z"/><path d="M12 6.3v13.5"/>',
   cross: '<path d="M9.5 3.5h5v6h6v5h-6v6h-5v-6h-6v-5h6z"/>', badge: '<path d="M12 2.5 19 5v6.5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V5z"/><path d="m12 8 1.2 2.4 2.6.4-1.9 1.8.5 2.6-2.4-1.3-2.4 1.3.5-2.6-1.9-1.8 2.6-.4z"/>', work: '<rect x="3.5" y="7.5" width="17" height="12" rx="2.5"/><path d="M9 7.5V5.5a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 5.5v2M3.5 12.5h17"/>',
@@ -298,24 +296,6 @@ async function showTerrain(stage){
 }
 let world = await openingWorld(FLOORS[FLOOR].seed,FLOOR,showTerrain);
 await showTerrain(19);
-let miniBase = renderMinimap(world);
-const ART = {
-  pine: [0, 1, 2, 3].map(v => [makePine(false, v), makePine(false, v, 1)]), pineSnow: [0, 1, 2, 3].map(v => [makePine(true, v), makePine(true, v, 1)]),
-  oak: [0, 1].map(v => [makeOak(v), makeOak(v, 1)]), clouds: makeClouds(128),
-  rock: makeRock(false), rockSnow: makeRock(true), ore: makeRock(true, true), bush: makeBush(true), bushBare: makeBush(false),
-  slime: sprite(SLIME, SLIME_PAL), shade: sprite(SHADE, { e: '#e9fffb' }), hare: sprite(HARE, HARE_PAL), wolf: WOLF.map(w => sprite(w, WOLF_PAL)),
-  wall: makeWall(), ...makePieces(makeWall()), bed: makeBed(), grave: makeGrave(),
-  charred: [0, 1].map(v => [makeCharred(v), makeCharred(v, 1)]), emberOak: [0, 1].map(v => [makeOak(v, 0, EMBER_LEAVES), makeOak(v, 1, EMBER_LEAVES)]),
-  basalt: makeRock(false, false, true), cinderite: makeRock(false, true, true), emberBush: makeBush(true, true), emberBushBare: makeBush(false, true),
-  ember: sprite(EMBER, EMBER_PAL), boar: BOAR.map(b => sprite(b, BOAR_PAL)),
-};
-ART.boarL = ART.boar.map(flip); ART.emberHit = silhouette(ART.ember); ART.boarHit = ART.boar.map(b => silhouette(b)); ART.boarLHit = ART.boarL.map(b => silhouette(b));
-ART.hareL = flip(ART.hare); ART.wolfL = ART.wolf.map(flip);
-for (const k of ['slime', 'shade', 'hare', 'hareL']) ART[k + 'Hit'] = silhouette(ART[k]);
-ART.wolfHit = ART.wolf.map(w => silhouette(w)); ART.wolfLHit = ART.wolfL.map(w => silhouette(w));
-ART.coinIcon = icon('coin');
-ART.stump = (() => { const c = canvas(7, 4), x = c.getContext('2d'); x.fillStyle = '#3c271a'; x.fillRect(0, 1, 7, 3); x.fillStyle = '#b08a5a'; x.fillRect(1, 0, 5, 2); x.fillStyle = '#8a6440'; x.fillRect(3, 0, 1, 1); return c; })();
-
 /* ---------- data ---------- */
 const ITEMS = Object.keys(ITEM_NAMES);
 const MATERIALS = ['wood', 'stone', 'iron', 'berry', 'meat', 'cooked', 'hide', 'gel', 'essence', 'ember', 'cinder', 'pepper', 'fish', 'cfish'];
@@ -466,66 +446,6 @@ let enemies = [], orbs = [], parts = [], bolts = [], texts = [], slashes = [], t
 let callout = null, flames = [], waves = [];
 let flockT = 12;
 const fires = [], walls = [];
-function makePieces(fence) { // house wall with a lit top face, door, open door, window, floor planks and roof shingles
-  const mk = fn => { const c = canvas(16, 22), x = c.getContext('2d'); fn(x); return c; };
-  const wallOf = ([top, lit, mid, out, face, hi, lo]) => mk(x => { x.fillStyle = top; x.fillRect(0, 0, 16, 7); x.fillStyle = lit; x.fillRect(0, 0, 16, 1); x.fillStyle = mid; x.fillRect(0, 3, 16, 1); x.fillStyle = out; x.fillRect(0, 7, 16, 1);
-    x.fillStyle = face; x.fillRect(0, 8, 16, 14); for (let j = 0; j < 3; j++) { x.fillStyle = hi; x.fillRect(0, 8 + j * 5, 16, 1); x.fillStyle = lo; x.fillRect(0, 12 + j * 5, 16, 1); x.fillRect(j % 2 ? 4 : 11, 8 + j * 5, 1, 5); }
-    x.fillStyle = out; x.fillRect(0, 21, 16, 1); });
-  const wall = wallOf(['#c99a66', '#e0b580', '#a57a4e', '#2a1c12', '#7a5236', '#946a44', '#4a2f1e']);
-  const swall = wallOf(['#aab4c2', '#d2dae4', '#8a94a4', '#1c2230', '#6b7586', '#8792a3', '#3e4656']);
-  const slab = (() => { const c = canvas(16, 16), x = c.getContext('2d'); x.fillStyle = '#7d8798'; x.fillRect(0, 0, 16, 16);
-    for (const [a, b, w, h] of [[0, 0, 8, 8], [8, 0, 8, 8], [0, 8, 5, 8], [5, 8, 11, 8]]) { x.fillStyle = '#98a2b2'; x.fillRect(a, b, w, 1); x.fillRect(a, b, 1, h); x.fillStyle = '#4c5464'; x.fillRect(a, b + h - 1, w, 1); x.fillRect(a + w - 1, b, 1, h); } return c; })();
-  const torch = mk(x => { x.fillStyle = '#2a1c12'; x.fillRect(6, 9, 4, 13); x.fillStyle = '#7a5236'; x.fillRect(7, 10, 2, 11); x.fillStyle = '#4a4f5c'; x.fillRect(5, 8, 6, 2); x.fillStyle = '#1c2230'; x.fillRect(5, 10, 6, 1); });
-  const table = mk(x => { x.fillStyle = '#2a1c12'; x.fillRect(0, 7, 16, 9); x.fillRect(1, 16, 3, 5); x.fillRect(12, 16, 3, 5); x.fillStyle = '#b07a48'; x.fillRect(1, 8, 14, 5); x.fillStyle = '#d09a62'; x.fillRect(1, 8, 14, 1); x.fillStyle = '#7a5236'; x.fillRect(1, 13, 14, 2); x.fillRect(2, 16, 1, 4); x.fillRect(13, 16, 1, 4);
-    x.fillStyle = '#e8eef6'; x.fillRect(4, 9, 4, 2); x.fillStyle = '#d6453a'; x.fillRect(10, 9, 2, 2); });
-  const roof = (() => { const c = canvas(16, 16), x = c.getContext('2d'); x.fillStyle = '#a8553a'; x.fillRect(0, 0, 16, 16);
-    for (let j = 0; j < 4; j++) { x.fillStyle = '#c46a48'; x.fillRect(0, j * 4, 16, 1); x.fillStyle = '#6e3324'; x.fillRect(0, j * 4 + 3, 16, 1); for (let i = (j % 2) * 4; i < 16; i += 8) x.fillRect(i, j * 4, 1, 4); } return c; })();
-  const door = mk(x => { x.drawImage(wall, 0, 0); x.fillStyle = '#2a1c12'; x.fillRect(2, 3, 12, 19); x.fillStyle = '#8a5a34'; x.fillRect(3, 4, 10, 18); x.fillStyle = '#b07a48'; x.fillRect(3, 4, 10, 1); x.fillRect(3, 4, 1, 18);
-    x.fillStyle = '#5a3a22'; x.fillRect(8, 4, 1, 18); x.fillRect(3, 12, 10, 1); x.fillStyle = '#e9b74a'; x.fillRect(10, 13, 2, 2); });
-  const doorOpen = mk(x => { x.fillStyle = '#2a1c12'; x.fillRect(0, 2, 3, 20); x.fillRect(13, 2, 3, 20); x.fillRect(0, 2, 16, 2); x.fillStyle = '#7a5236'; x.fillRect(1, 3, 1, 19); x.fillRect(14, 3, 1, 19); x.fillRect(1, 3, 14, 1);
-    x.fillStyle = '#8a5a34'; x.fillRect(3, 5, 2, 17); x.fillStyle = '#e9b74a'; x.fillRect(3, 13, 1, 2); });
-  const window = mk(x => { x.drawImage(wall, 0, 0); x.fillStyle = '#2a1c12'; x.fillRect(3, 5, 10, 9); x.fillStyle = '#8fd3ff'; x.fillRect(4, 6, 8, 7); x.fillStyle = '#d8f0ff'; x.fillRect(4, 6, 3, 2); x.fillStyle = '#2a1c12'; x.fillRect(7, 6, 1, 7); x.fillRect(4, 9, 8, 1); });
-  const plank = (() => { const c = canvas(16, 16), x = c.getContext('2d'); x.fillStyle = '#8a6440'; x.fillRect(0, 0, 16, 16);
-    for (let j = 0; j < 4; j++) { x.fillStyle = '#a57a4e'; x.fillRect(0, j * 4, 16, 1); x.fillStyle = '#5e4128'; x.fillRect(0, j * 4 + 3, 16, 1); x.fillRect((j % 2 ? 5 : 11), j * 4, 1, 4); } return c; })();
-  const bench = mk(x => { x.fillStyle = '#2a1c12'; x.fillRect(0, 6, 16, 10); x.fillRect(1, 16, 3, 5); x.fillRect(12, 16, 3, 5); x.fillStyle = '#946a44'; x.fillRect(1, 7, 14, 6); x.fillStyle = '#c99a66'; x.fillRect(1, 7, 14, 1); x.fillStyle = '#5e4128'; x.fillRect(1, 13, 14, 2); x.fillRect(2, 16, 1, 4); x.fillRect(13, 16, 1, 4);
-    x.fillStyle = '#4a4f5c'; x.fillRect(3, 9, 6, 1); x.fillRect(3, 9, 1, 3); x.fillStyle = '#aab4c2'; x.fillRect(10, 8, 3, 2); x.fillStyle = '#7a5236'; x.fillRect(11, 10, 1, 3); });
-  const chest = mk(x => { x.fillStyle = '#2a1c12'; x.fillRect(1, 7, 14, 14); x.fillStyle = '#a8703c'; x.fillRect(2, 8, 12, 5); x.fillStyle = '#c98f52'; x.fillRect(2, 8, 12, 1); x.fillStyle = '#8a5a34'; x.fillRect(2, 14, 12, 6); x.fillStyle = '#2a1c12'; x.fillRect(2, 13, 12, 1);
-    x.fillStyle = '#e9b74a'; x.fillRect(2, 10, 12, 1); x.fillRect(4, 8, 1, 12); x.fillRect(11, 8, 1, 12); x.fillRect(7, 12, 2, 3); x.fillStyle = '#fff1b8'; x.fillRect(7, 12, 1, 1); });
-  const bridge = (() => { const c = canvas(16, 16), x = c.getContext('2d'); x.fillStyle = '#2a1c12'; x.fillRect(0, 0, 16, 16); for (let i = 0; i < 4; i++) { x.fillStyle = '#a57a4e'; x.fillRect(i * 4, 1, 3, 14); x.fillStyle = '#c99a66'; x.fillRect(i * 4, 1, 3, 1); x.fillStyle = '#7a5236'; x.fillRect(i * 4 + 2, 2, 1, 13); }
-    x.fillStyle = '#5e4128'; x.fillRect(0, 3, 16, 1); x.fillRect(0, 12, 16, 1); return c; })();
-  const plot = (() => { const c = canvas(16, 16), x = c.getContext('2d'); x.fillStyle = '#3a2618'; x.fillRect(0, 0, 16, 16); x.fillStyle = '#5a3c24'; x.fillRect(1, 1, 14, 14);
-    for (let j = 0; j < 4; j++) { x.fillStyle = '#6e4c2e'; x.fillRect(1, 2 + j * 4, 14, 1); x.fillStyle = '#42291a'; x.fillRect(1, 4 + j * 4, 14, 1); } return c; })();
-  const path = (() => { const c = canvas(16, 16), x = c.getContext('2d'); x.fillStyle = '#8f8a7c'; x.fillRect(0, 0, 16, 16); x.fillStyle = '#7a7568'; x.fillRect(0, 0, 16, 1); x.fillRect(0, 15, 16, 1);
-    for (const [a, b, w, h, col] of [[1, 2, 5, 3, '#aaa596'], [8, 1, 6, 4, '#a09b8c'], [2, 7, 4, 4, '#a09b8c'], [7, 6, 7, 4, '#b3ae9f'], [1, 12, 6, 3, '#b3ae9f'], [9, 11, 5, 4, '#aaa596']]) { x.fillStyle = '#5e5a50'; x.fillRect(a, b + h, w, 1); x.fillStyle = col; x.fillRect(a, b, w, h); x.fillStyle = '#c9c4b4'; x.fillRect(a, b, w - 1, 1); } return c; })();
-  const rail = mk(x => { for (const a of [1, 12]) { x.fillStyle = '#2a1c12'; x.fillRect(a - 1, 6, 5, 16); x.fillStyle = '#a57a4e'; x.fillRect(a, 7, 3, 14); x.fillStyle = '#c99a66'; x.fillRect(a, 7, 3, 1); x.fillStyle = '#7a5236'; x.fillRect(a + 2, 8, 1, 13); }
-    for (const b of [10, 15]) { x.fillStyle = '#2a1c12'; x.fillRect(0, b - 1, 16, 4); x.fillStyle = '#b88a58'; x.fillRect(0, b, 16, 2); x.fillStyle = '#8a6440'; x.fillRect(0, b + 1, 16, 1); } });
-  return { door, doorOpen, window, plank, roof, hwall: wall, swall, slab, torch, table, bench, chest, plot, path, bridge, fence: rail,
-    hbed: mk(x => { x.fillStyle = '#2a1c12'; x.fillRect(1, 3, 14, 19); x.fillStyle = '#8a5a34'; x.fillRect(2, 4, 12, 3); x.fillStyle = '#b07a48'; x.fillRect(2, 4, 12, 1); x.fillStyle = '#eef2f8'; x.fillRect(3, 8, 10, 4); x.fillStyle = '#c8d2e0'; x.fillRect(3, 11, 10, 1);
-      x.fillStyle = '#c0483a'; x.fillRect(2, 13, 12, 7); x.fillStyle = '#d8604e'; x.fillRect(2, 13, 12, 1); x.fillStyle = '#8f3028'; x.fillRect(2, 19, 12, 1); x.fillStyle = '#e9b74a'; x.fillRect(2, 16, 12, 1); x.fillStyle = '#5e4128'; x.fillRect(2, 20, 12, 1); }),
-    chair: mk(x => { x.fillStyle = '#2a1c12'; x.fillRect(4, 6, 8, 16); x.fillStyle = '#946a44'; x.fillRect(5, 7, 6, 7); x.fillStyle = '#c99a66'; x.fillRect(5, 7, 6, 1); x.fillStyle = '#5e4128'; x.fillRect(6, 9, 1, 4); x.fillRect(9, 9, 1, 4); x.fillStyle = '#b07a48'; x.fillRect(5, 14, 6, 3); x.fillStyle = '#7a5236'; x.fillRect(5, 17, 1, 4); x.fillRect(10, 17, 1, 4); }),
-    lamp: mk(x => { x.fillStyle = '#1c2230'; x.fillRect(7, 12, 2, 10); x.fillRect(5, 20, 6, 2); x.fillRect(4, 3, 8, 10); x.fillStyle = '#4a4f5c'; x.fillRect(5, 3, 6, 1); x.fillRect(6, 2, 4, 1); x.fillStyle = '#bfe6ff'; x.fillRect(5, 5, 6, 7); x.fillStyle = '#ffffff'; x.fillRect(7, 6, 2, 4); x.fillStyle = '#1c2230'; x.fillRect(5, 8, 6, 1); }),
-    sign: mk(x => { x.fillStyle = '#2a1c12'; x.fillRect(7, 13, 3, 9); x.fillRect(1, 4, 14, 10); x.fillStyle = '#7a5236'; x.fillRect(8, 14, 1, 7); x.fillStyle = '#c99a66'; x.fillRect(2, 5, 12, 8); x.fillStyle = '#e0b580'; x.fillRect(2, 5, 12, 1); x.fillStyle = '#7a5236'; x.fillRect(4, 7, 8, 1); x.fillRect(4, 9, 6, 1); x.fillRect(4, 11, 7, 1); }),
-    furnace: mk(x => { x.fillStyle = '#1c2230'; x.fillRect(1, 2, 14, 20); x.fillStyle = '#6b7586'; x.fillRect(2, 3, 12, 18); x.fillStyle = '#8792a3'; x.fillRect(2, 3, 12, 1); x.fillRect(2, 8, 12, 1); x.fillStyle = '#3e4656'; x.fillRect(2, 7, 12, 1); x.fillRect(7, 3, 1, 4); x.fillRect(4, 9, 1, 3); x.fillRect(11, 9, 1, 3);
-      x.fillStyle = '#1c2230'; x.fillRect(4, 12, 8, 8); x.fillStyle = '#3a1410'; x.fillRect(5, 13, 6, 6); }),
-    fgate: mk(x => { for (const a of [0, 13]) { x.fillStyle = '#2a1c12'; x.fillRect(a, 5, 3, 17); x.fillStyle = '#7a5236'; x.fillRect(a + 1, 6, 1, 15); } x.fillStyle = '#2a1c12'; x.fillRect(3, 8, 10, 12); x.fillStyle = '#c99a66'; x.fillRect(4, 9, 8, 10); x.fillStyle = '#a57a4e'; x.fillRect(6, 9, 1, 10); x.fillRect(9, 9, 1, 10); x.fillStyle = '#7a5236'; x.fillRect(4, 11, 8, 1); x.fillRect(4, 16, 8, 1); x.fillStyle = '#e9b74a'; x.fillRect(10, 13, 1, 2); }),
-    fgateOpen: mk(x => { for (const a of [0, 13]) { x.fillStyle = '#2a1c12'; x.fillRect(a, 5, 3, 17); x.fillStyle = '#7a5236'; x.fillRect(a + 1, 6, 1, 15); } x.fillStyle = '#2a1c12'; x.fillRect(3, 6, 3, 14); x.fillStyle = '#c99a66'; x.fillRect(4, 7, 1, 12); }),
-    post: mk(x => { x.fillStyle = '#2a1c12'; x.fillRect(5, 6, 5, 16); x.fillStyle = '#a57a4e'; x.fillRect(6, 7, 3, 14); x.fillStyle = '#c99a66'; x.fillRect(6, 7, 3, 1); x.fillStyle = '#7a5236'; x.fillRect(8, 8, 1, 13); }),
-    // decor and trophies. R(colour, x, y, w, h) is a filled box
-    plant: mk(x => { const R = (c, ...a) => { x.fillStyle = c; x.fillRect(...a); }; R('#141a2a', 4, 14, 8, 8); R('#141a2a', 2, 4, 12, 11); R('#b0603a', 5, 15, 6, 6); R('#d07a4a', 5, 15, 6, 1); R('#8a4428', 5, 20, 6, 1);
-      R('#2f7d46', 3, 5, 10, 9); R('#3f9a55', 4, 5, 4, 5); R('#62c274', 5, 6, 2, 2); R('#3f9a55', 9, 8, 3, 4); R('#1f5a34', 7, 10, 2, 4); R('#f29bb0', 10, 6, 2, 2); R('#ffd23a', 4, 10, 1, 1); }),
-    shelf: mk(x => { const R = (c, ...a) => { x.fillStyle = c; x.fillRect(...a); }; R('#2a1c12', 1, 2, 14, 20); R('#7a5236', 2, 3, 12, 18); R('#c99a66', 2, 3, 12, 1); R('#3c271a', 3, 5, 10, 4); R('#3c271a', 3, 11, 10, 4); R('#3c271a', 3, 17, 10, 3);
-      [['#d8403a', 3], ['#3aa0e8', 5], ['#f2c65a', 7], ['#62c274', 10], ['#d8d0f0', 11]].forEach(([c, a]) => R(c, a, 5, 2, 4)); [['#9a6ad8', 4], ['#f29bb0', 6], ['#3aa0e8', 9], ['#d8403a', 11]].forEach(([c, a]) => R(c, a, 11, 2, 4)); R('#c3cfe0', 4, 18, 3, 2); R('#f2c65a', 9, 17, 2, 3); }),
-    banner: mk(x => { const R = (c, ...a) => { x.fillStyle = c; x.fillRect(...a); }; R('#141a2a', 6, 1, 3, 21); R('#a57a4e', 7, 2, 1, 19); R('#141a2a', 2, 2, 12, 2); R('#c99a66', 3, 2, 10, 1); R('#141a2a', 3, 4, 10, 12); R('#b8424a', 4, 4, 8, 10); R('#d8606a', 4, 4, 2, 10); R('#141a2a', 7, 14, 2, 2); R('#b8424a', 4, 14, 3, 1); R('#b8424a', 9, 14, 3, 1);
-      R('#ffd23a', 7, 6, 2, 5); R('#ffd23a', 6, 7, 4, 1); R('#ffd23a', 6, 9, 4, 1); R('#141a2a', 5, 20, 5, 2); }),
-    pelt: mk(x => { const R = (c, ...a) => { x.fillStyle = c; x.fillRect(...a); }; R('#141a2a', 1, 3, 14, 3); R('#a57a4e', 2, 4, 12, 1); R('#141a2a', 2, 5, 2, 17); R('#141a2a', 12, 5, 2, 17); R('#7a5236', 2, 6, 1, 15); R('#7a5236', 13, 6, 1, 15);
-      R('#141a2a', 3, 5, 10, 13); R('#6f7b92', 4, 6, 8, 11); R('#a9b4c8', 5, 6, 6, 3); R('#3b4456', 4, 15, 8, 2); R('#a9b4c8', 4, 8, 1, 4); R('#a9b4c8', 11, 8, 1, 4); R('#141a2a', 6, 17, 4, 2); R('#6f7b92', 7, 17, 2, 2); }),
-    trophyH: mk(x => { const R = (c, ...a) => { x.fillStyle = c; x.fillRect(...a); }; R('#141a2a', 3, 15, 10, 7); R('#6b7586', 4, 16, 8, 5); R('#8792a3', 4, 16, 8, 1); R('#3e4656', 4, 20, 8, 1); R('#141a2a', 3, 2, 10, 13); R('#1a2f5a', 4, 3, 8, 11); R('#2f5f92', 5, 3, 6, 3); R('#4f88bd', 6, 3, 3, 1);
-      R('#7be08f', 5, 7, 2, 3); R('#7be08f', 9, 7, 2, 3); R('#e9fffb', 5, 7, 1, 1); R('#e9fffb', 9, 7, 1, 1); R('#141a2a', 6, 12, 1, 2); R('#141a2a', 8, 12, 1, 2); R('#141a2a', 10, 12, 1, 2); R('#141a2a', 1, 1, 3, 4); R('#4f88bd', 2, 2, 1, 2); R('#141a2a', 12, 1, 3, 4); R('#4f88bd', 13, 2, 1, 2); }),
-    trophyS: mk(x => { const R = (c, ...a) => { x.fillStyle = c; x.fillRect(...a); }; R('#141a2a', 4, 12, 8, 10); R('#7a5236', 5, 13, 6, 8); R('#c99a66', 5, 13, 6, 1); R('#141a2a', 5, 8, 6, 8); R('#3a2c2c', 6, 9, 4, 6); R('#ff6a2b', 7, 12, 1, 2); R('#ffd23a', 6, 10, 1, 1); R('#ffd23a', 9, 10, 1, 1);
-      [[3, 2], [11, 2]].forEach(([a, b]) => { R('#141a2a', a, b, 3, 8); R('#f2ecdc', a + 1, b + 1, 1, 7); }); R('#141a2a', 0, 3, 4, 3); R('#f2ecdc', 1, 4, 3, 1); R('#141a2a', 12, 3, 4, 3); R('#f2ecdc', 12, 4, 3, 1); R('#141a2a', 1, 0, 3, 3); R('#ff6a2b', 2, 1, 1, 1); R('#141a2a', 12, 0, 3, 3); R('#ff6a2b', 13, 1, 1, 1); R('#f2ecdc', 5, 8, 1, 2); R('#f2ecdc', 10, 8, 1, 2); }),
-    statue: mk(x => { const R = (c, ...a) => { x.fillStyle = c; x.fillRect(...a); }; R('#141a2a', 2, 16, 12, 6); R('#6b7586', 3, 17, 10, 4); R('#8792a3', 3, 17, 10, 1); R('#141a2a', 4, 1, 8, 16); R('#f2c65a', 5, 2, 6, 5); R('#fff1b8', 5, 2, 3, 2); R('#c99a3a', 5, 7, 6, 6); R('#f2c65a', 5, 7, 2, 6); R('#c99a3a', 6, 13, 2, 3); R('#c99a3a', 9, 13, 2, 3);
-      R('#141a2a', 12, 0, 3, 13); R('#fff1b8', 13, 1, 1, 9); R('#c99a3a', 12, 10, 3, 1); R('#141a2a', 7, 4, 1, 1); R('#141a2a', 9, 4, 1, 1); }) };
-}
 let bed = null, grave = null, boss = null;
 let trauma = 0, kick = { x: 0, y: 0 }, flash = 0, hitStop = 0, slow = 0, spawnT = 0, saveT = 0, featT = 0, started = false, paused = false, time = 0;
 let revive = null, stepT = 0;
@@ -553,10 +473,11 @@ const LINES = {
   boss2: ['STAG!!', 'who rang the ember bell??', 'sidestep the charge!', 'dash through the rings!', 'dont stand in the fire'],
   revive: ['got you!', 'on my way!', 'hold on!', 'up you get'],
 };
+const scarfColor = b => (b.look.scarf || SCARF_COLS[0])[0];
 const bots = BOTS.map(([name, look], i) => {
   const a = i / BOTS.length * Math.PI * 2;
   const b = { name, bot: true, x: world.spawn.x + Math.cos(a) * 64, y: world.spawn.y + 10 + Math.sin(a) * 48, face: 'down', walk: 0, moving: false,
-    art: avatar(look), look: { ...look, avatar: look.avatar || 1 + (i * 5 + name.length) % 6 }, hp: 120, max: 120, tx: 0, ty: 0, t: rand(0, 3), atkT: 0, say: '', sayT: 0, chatT: rand(10, 35), trail: [], home: null, chop: 0 };
+    look: { ...look, avatar: look.avatar || 1 + (i * 5 + name.length) % 6 }, hp: 120, max: 120, tx: 0, ty: 0, t: rand(0, 3), atkT: 0, say: '', sayT: 0, chatT: rand(10, 35), trail: [], home: null, chop: 0 };
   b.home = { x: b.x, y: b.y }; b.tx = b.x; b.ty = b.y; return b;
 });
 
@@ -1094,7 +1015,7 @@ function stop(s) { hitStop = Math.max(hitStop, s); }
 let toastT = 0;
 function toast(msg, ms = 2800) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms * (SET.longMessages ? 2 : 1)); }
 function chat(name, msg, cls = '') {
-  const log = $('#chat'), row = document.createElement('div');
+  const row = document.createElement('div');
   row.className = 'line ' + cls; row.innerHTML = name ? `<b></b> <span></span>` : `<span></span>`;
   if (name) row.querySelector('b').textContent = name; row.querySelector('span').textContent = msg;
   /* spoken lines are subtitles at the foot of the screen, never a corner log */
@@ -1692,7 +1613,7 @@ function openBestiary() {
   const known = P.stats.beasts || {}, d = document.createElement('div'); d.id = 'bestiary'; paused = true;
   const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
   let h = '<header><h2>Bestiary</h2><button class="x" aria-label="Close">×</button></header><p class="lead">' + (P.oil ? esc(OILS[P.oil.kind][0]) + ' is on your blade.' : 'No oil on your blade.') + ' Meditate at the cottage steps to pass the hours and mend.</p><div class="list">';
-  h += '<h4>Notices</h4>'; CONTRACTS.forEach(([title, text, pay], i) => { const kind = GREAT_SITES[i][0], rest = (P.stats.great || {})[i], gone = rest !== undefined && clock.day < rest + 2, on = P.stats.contract === i;
+  h += '<h4>Notices</h4>'; CONTRACTS.forEach(([title, text, pay], i) => { const rest = (P.stats.great || {})[i], gone = rest !== undefined && clock.day < rest + 2, on = P.stats.contract === i;
     h += '<article class="con' + (on ? ' on' : '') + '"><h3>' + esc(title) + ' <small>' + tradeMoney(pay) + '</small></h3><p>' + esc(text) + '</p><p class="weak">' + (gone ? '<i>Quiet for now. The road is safe a day or two.</i>' : on ? '<i>Taken. The place is marked on your map.</i>' : '<button data-con="' + i + '">Take the contract</button>') + '</p></article>'; });
   h += '<h4>What is known</h4>';
   for (const k in BEAST) { const b = BEAST[k], n = known[k] || 0, s = SEALS.find(q => q.id === b.seal);
@@ -2545,7 +2466,7 @@ function geyser(x, y, col) { // a column of fire that bursts out of the ground; 
   rings.push({ x, y, life: 0.3, max: 0.3, r: 12, col }); impacts.push({ x, y: y - 6, life: 0.14, max: 0.14, big: true }); sfx('artRelease'); shake(0.12);
 }
 function botArt(b) { // simulated players fire a whirl of their own now and then, so a boss fight looks like a raid
-  const col = b.art.scarf[0], rgb = [1, 3, 5].map(i => parseInt(col.slice(i, i + 2), 16)).join(','), rib = { pts: [], col, rgb, w: 3 };
+  const col = scarfColor(b), rgb = [1, 3, 5].map(i => parseInt(col.slice(i, i + 2), 16)).join(','), rib = { pts: [], col, rgb, w: 3 };
   for (let i = 0; i <= 40; i++) { const a = i / 40 * Math.PI * 4; rib.pts.push({ x: b.x + Math.cos(a) * 20, y: b.y - 9 + Math.sin(a) * 12, age: -i * 0.009 }); }
   ribbons.push(rib); sfx('artRelease');
 }
@@ -2780,7 +2701,7 @@ function stagRelease(kind) {
 
 /* ---------- survival ---------- */
 const fireR = f => f.fuel > 0 ? 34 + f.fuel * 0.3 : 9;
-let indoor = false, indoorT = 0, room = null;
+let indoor = false, indoorT = 0;
 let rooms = [], roomsDirty = true, wallSet = new Set(), bridgeSet = new Set();
 const tkey = (x, y) => Math.floor(x / T) + ',' + Math.floor(y / T);
 // frost path: a cryo hero freezes the water ahead into hexagonal floes you can run across; they thaw a few seconds later
@@ -2797,8 +2718,10 @@ function iceTick(dt) {
     ice.set(k, { tx: Math.floor(x / T), ty: Math.floor(y / T), t: 4.5, born: clock.t || 0 }); made++; }
   if (made && (iceT -= 1) <= 0) { iceT = 6; sfx('freeze'); P.stats.icewalk = (P.stats.icewalk || 0) + made; }
 }
+let shelterTile = null, sheltered = false;
 function findRooms() { // every floored space that walls close off (up to 60 tiles) is a room, and gets a roof
   roomsDirty = false;
+  shelterTile = null;
   wallSet = new Set();
   bridgeSet = new Set();
   const floors = [];
@@ -2811,11 +2734,9 @@ function findRooms() { // every floored space that walls close off (up to 60 til
   const old = rooms, done = new Set(); rooms = [];
   for (const f of floors) {
     const k0 = tkey(f.x, f.y); if (done.has(k0)) continue;
-    const seen = new Set([k0]), q = [k0.split(',').map(Number)]; let open = false;
-    while (q.length && !open) { const [x, y] = q.pop(); if (seen.size > 60) { open = true; break; }
-      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = (x + a) + ',' + (y + b); if (seen.has(k) || wallSet.has(k)) continue; if (solidTile(world.tileAt((x + a) * T + 8, (y + b) * T + 8))) continue; seen.add(k); q.push([x + a, y + b]); } }
+    const {tiles:seen, enclosed} = scanRoom(world, wallSet, Math.floor(f.x / T), Math.floor(f.y / T));
     for (const k of seen) done.add(k);
-    if (open) continue;
+    if (!enclosed) continue;
     const cover = new Set(seen); // the roof also covers the walls around the room
     for (const k of seen) { const [x, y] = k.split(',').map(Number); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (wallSet.has((x + a) + ',' + (y + b))) cover.add((x + a) + ',' + (y + b)); }
     const prev = old.find(r => r.tiles.has(k0)); let chim = null; for (const k of seen) { const [x, y] = k.split(',').map(Number); if (!chim || y < chim[1] || (y === chim[1] && x > chim[0])) chim = [x, y]; } // the chimney sits at the back right
@@ -2823,14 +2744,17 @@ function findRooms() { // every floored space that walls close off (up to 60 til
   }
 }
 const inRoom = (x, y) => { const k = tkey(x, y); return rooms.some(r => r.tiles.has(k)); };
-function checkIndoor() { // flood out from your tile; if walls, doors and windows stop it within 60 tiles, you're in a room
-  const sx = Math.floor(P.x / T), sy = Math.floor((P.y - 3) / T), solid = new Set();
-  for (const w of walls) if (!w.gone && w.type === 'wall') solid.add(Math.floor(w.x / T) + ',' + Math.floor(w.y / T));
-  if (!solid.size || solid.has(sx + ',' + sy)) { room = null; return false; }
-  const seen = new Set([sx + ',' + sy]), q = [[sx, sy]];
-  while (q.length) { const [x, y] = q.pop(); if (seen.size > 60) { room = null; return false; }
-    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = (x + a) + ',' + (y + b); if (seen.has(k) || solid.has(k)) continue; if (solidTile(world.tileAt((x + a) * T + 8, (y + b) * T + 8))) continue; seen.add(k); q.push([x + a, y + b]); } }
-  room = seen; return true;
+function checkIndoor() {
+  // Placement, demolition and floor restoration all invalidate the same index.
+  if (roomsDirty) findRooms();
+  if (!wallSet.size) return false;
+  const sx = Math.floor(P.x / T), sy = Math.floor((P.y - 3) / T);
+  const key = sx + ',' + sy;
+  if (key !== shelterTile) {
+    sheltered = !wallSet.has(key) && scanRoom(world, wallSet, sx, sy).enclosed;
+    shelterTile = key;
+  }
+  return sheltered;
 }
 function nearFire(x, y, pad = 0) {
   if (indoor && Math.abs(x - P.x) < 2 && Math.abs(y - P.y) < 2) return { home: true, vent: true };
@@ -3063,7 +2987,7 @@ function enterFloor(f) {
   if (RESCUE.on) RESCUE.end();
   P.floors[FLOOR] = floorData();
   FLOOR = P.floor = f; P.maxFloor = Math.max(P.maxFloor, f); net.floor = f; net.peers.clear();
-  world = genWorld(FLOORS[f].seed, f); miniBase = renderMinimap(world); placeNpcs(); closeTalk();
+  world = genWorld(FLOORS[f].seed, f); placeNpcs(); closeTalk();
   restoreFloor(P.floors[f]);
   // Clear in place so renderers and combat systems also lose old references.
   for (const list of [
@@ -3975,7 +3899,6 @@ function quaff() { // the tonic quick slot: H on a keyboard, RT on a controller,
 }
 function perk(k) { return !!((P.stats.civic || {}).perks || {})[k]; } // classes passed at the Academy (js/civic.js)
 const EAT_ORDER = ['cfish', 'cooked', 'pepper', 'berry', 'gel', 'meat'];
-const USE_ICON = { Hoops: '🏀', Balloon: '🎈', 'Driving range': '⛳', 'Sky Wheel': '🎡', Rampage: '💀', Land: '🛬', Fortune: '🎋', Dive: '🤿', Diving: '🤿', Monorail: '🚝', Riding: '🚝', 'Work a shift': '☕', Home: '🏠', 'Buy home': '🏠', Wardrobe: '👕', Laptop: '💻', Relax: '🛋', 'Watch TV': '📺', Fridge: '🍛', Trophies: '💠', 'Board train': '🚇', 'Tap in': '🚇', Gates: '🚇', 'Vault gate': '🏃', Wait: '⏱', Upstairs: '🚪', Vending: '🥤', 'Tip $1': '🎸', 'Line map': '🗺', 'Get in': '🌸', 'Get out': '🌸', Board: '🚌', 'Bus stop': '🔔', ATM: '🏧', Leave: '🚪', Browse: '🛒', Checkout: '🏪', Rob: '🔫', Robbing: '💰', Drink: '🥤', Sit: '🪑', Stand: '🧍', Metro: '🚇', Order: '🍜', Spray: '🎨', 'Grab cash': '💰', 'Open chest': '🗝', 'Time trial': '⏱', Eat: '🍖', Talk: '💬', Ring: '🔔', 'Reel!': '🎣', 'Wait…': '🎣', Fish: '🎣', Trial: '⚔', Open: '🗝', Jobs: '📋', Guild: '📋', Forge: '⚒', Shop: '🛒', Rest: '🛏', Chest: '📦', Pick: '🌱', Sleep: '💤', 'Cook all': '🍳', Cook: '🍳', Smelt: '🔥', Feed: '🔥', Write: '✎', Ascend: '⛩', Descend: '⛩', Gate: '⛩', Sealed: '🔒' };
 // Backpack previews and use share the same bonuses, caps and raw meat penalty.
 function foodEffect(k){
   const [food,hp,,warm=0]=FOOD[k],f=P.stats.lostForest;
@@ -4303,7 +4226,7 @@ function startRaid() {
   chat('', cityFloor() ? 'A Gate break! Monsters are spilling out west of the city.' : 'A Gate break! A pack is spilling out into the wilds.', 'sys'); setTimeout(() => botSay(pick(bots), pick(['to the Gate!', 'they are coming, swords out', 'hold the fire!'])), 1200);
 }
 function endRaid(won) {
-  const r = raid; raid = null; enemies = enemies.filter(e => !e.raid);
+  raid = null; enemies = enemies.filter(e => !e.raid);
   if (!won) { chat('', 'The pack slips away into the wild.', 'sys'); toast('The gate break is over. The pack slipped away.'); return; }
   const here = dist(P, raidAt()) < 260 && !P.dead;
   chat('', 'The Gate is sealed.', 'sys');
@@ -4417,7 +4340,7 @@ function riftTick(dt) {
   if (!enemies.some(e => e.rift && !e.dead)) {
     if (rift.wave <= E.waves.length) { rift.wait = 1.8; P.hp = Math.min(P.maxHp, P.hp + P.maxHp * 0.1); return; }
     // the encounter is done
-    const D = RDIFF[rift.d], coins = Math.round((20 + FLOOR * 6) * (1 + rift.d * 0.6)); give('coin', coins, P.x, P.y - 24); gainXP(Math.round((80 + P.lvl * 10) * (1 + rift.d * 0.5)));
+    const coins = Math.round((20 + FLOOR * 6) * (1 + rift.d * 0.6)); give('coin', coins, P.x, P.y - 24); gainXP(Math.round((80 + P.lvl * 10) * (1 + rift.d * 0.5)));
     P.stats.riftEnc = (P.stats.riftEnc || 0) + 1; SOC.event('rift', 0, rift.team); teles = teles.filter(t => !t.rift);
     rift.log.push(Math.round(time - rift.start)); rift.i++; rift.wave = 0; rift.boss = null;
     if (rift.i >= RIFT.enc.length) { endRift(true); return; }
@@ -4457,7 +4380,10 @@ const PETS = { hare: ['Snow hare', 'Digs up a frostberry now and then'], wisp: [
 { const svgUrl = (k, ammo) => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="#e8f3ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><style>.f{fill:#e8f3ff;stroke:none}</style>${ammo ? '<rect x="5" y="9" width="14" height="10" rx="1.5" fill="#3a4256"/><path d="M8 9V5.5a1 1 0 0 1 2 0V9M11 9V5.5a1 1 0 0 1 2 0V9M14 9V5.5a1 1 0 0 1 2 0V9" stroke="#d9b6ff"/>' : WEP_SVG[k]}</svg>`);
   for (const k of ['bat', 'pistol', 'smg', 'shotgun', 'rifle']) { ICON_URL['wep:' + k] = svgUrl(k); ITEM_NAMES['wep:' + k] = WEP[k].name; if (WEP[k].gun) { ICON_URL['ammo:' + k] = svgUrl(k, 1); ITEM_NAMES['ammo:' + k] = `${WEP[k].name} ammo ×${WEP[k].box[0]}`; } } }
 for (const [k, ic] of [['shiba', '🐕'], ['cat', '🐈'], ['whelp', '🐉']]) { ITEM_NAMES['pet:' + k] = 'Pet: ' + PETS[k][0].toLowerCase(); ICON_URL['pet:' + k] = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="34" height="34"><text x="12" y="18" font-size="17" text-anchor="middle">${ic}</text></svg>`); }
-ITEM_NAMES['pet:hare'] = 'Pet: snow hare'; ITEM_NAMES['pet:wisp'] = 'Pet: ember wisp'; ICON_URL['pet:hare'] = ART.hare.toDataURL(); ICON_URL['pet:wisp'] = ART.ember.toDataURL();
+ITEM_NAMES['pet:hare'] = 'Pet: snow hare';
+ITEM_NAMES['pet:wisp'] = 'Pet: ember wisp';
+deferIcon(ICON_URL,'pet:hare',()=>sprite(HARE,HARE_PAL));
+deferIcon(ICON_URL,'pet:wisp',()=>sprite(EMBER,EMBER_PAL));
 let pet = null;
 // companions grow: every creature you slay with them out is one point; level = 1 + √(points / 4), ten at most
 const petXp = k => ((P.stats.petXp || {})[k] || 0);
@@ -5384,7 +5310,7 @@ const sessionSales=[];
 function placeNpcs() {
   npcs = (NPC_DEFS[FLOOR] || []).map(d => { let x = world.spawn.x + d.at[0], y = world.spawn.y + d.at[1];
     for (let k = 0; k < 10 && !walkable(x, y); k++) { x += (world.spawn.x - x) * 0.2; y += (world.spawn.y + 16 - y) * 0.2; }
-    return { ...d, npc: true, x, y, face: 'down', walk: 0, moving: false, trail: [], art: avatar(d.look) }; });
+    return { ...d, npc: true, x, y, face: 'down', walk: 0, moving: false, trail: [] }; });
 }
 placeNpcs();
 const nq = () => { const s = (P.stats.nq ||= {}); s.on ||= {}; s.done ||= {}; return s; };
@@ -6370,9 +6296,7 @@ function updateDoors(dt = 1 / 60) { for (const w of walls) { if (w.pop > 0) w.po
 
 /* ---------- the menu: Status · Items · Arts · Craft · Feats · System ---------- */
 const PIECE_URL = {};
-const pieceArt = {floor:'plank', wall:'hwall', door:'door', window:'window', sfloor:'slab', swall:'swall', torch:'torch', table:'table', bench:'bench', chest:'chest', plot:'plot', path:'path', fence:'fence', fgate:'fgate', bridge:'bridge', sign:'sign', furnace:'furnace', hbed:'hbed', chair:'chair', lamp:'lamp'};
-for(const [key,art] of Object.entries(pieceArt)) deferIcon(PIECE_URL,key,()=>ART[art]);
-for(const key of DECOR) deferIcon(PIECE_URL,key,()=>ART[key]);
+for (const [key,paint] of Object.entries(pieceIcons)) deferIcon(PIECE_URL,key,paint);
 deferIcon(PIECE_URL,'remove',()=>icon('pick'));
 const inTale = () => !!P.stats.lostForest?.campaign, TALE_FEATS = new Set(['first','hunter','wolf','chef','keeper','owl','lumber','angler','rare','matador','level10','skill','arts','stag','bane','maps','cache']), featsNow = () => inTale() ? FEATS.filter(([id]) => TALE_FEATS.has(id)) : FEATS;
 const TABS = ['status', 'items', 'arts', 'craft', 'feats', 'system'], TAB_NAME = { status: 'Profile', items: 'Backpack', arts: 'Skills', craft: 'Crafting', feats: 'Trophies', system: 'Settings' };
@@ -7571,7 +7495,6 @@ function update(dt) {
   if ((featT -= dt) <= 0) { featT = 1; checkFeats(); checkQuest(); RELIC.sync(); }
 }
 let netT = 0;
-const peerArt = new Map();
 
 /* ---------- draw ---------- */
 const gateOpen = () => FLOOR > 1 || !!P.cleared[1];
@@ -8743,7 +8666,7 @@ function hud(dt) {
   hudText($('#lvl'),P.lvl); hudText($('#pname'),P.name||'You'); hudText($('#pcash'),cash(P.inv.coin||0));
   if(!onForestPath()&&!exploringEclipse()) { const pm = (name, who, col, hp, star) => `<div class="pm ${star ? 'in' : ''}" data-who="${who}" style="--c:${col}"><b>${star ? '★ ' : ''}${name}</b><div><i style="width:${(hp * 100).toFixed(0)}%;background:${hp > 0.5 ? '#5fe0c8' : hp > 0.25 ? '#8fd3ff' : '#ff6a8a'}"></i></div></div>`;
     const rows = [...[...peerParty].map(id => net.peers.get(id)).filter(Boolean).map(p => pm(p.name || 'Wanderer', p.id, '#3ddc84', p.maxHp ? p.hp / p.maxHp : 1, true)),
-      ...(P.stats.lostForest?.college&&!nq().on.s7?partyBots():bots.slice()).sort((a, b) => (b.party ? 1 : 0) - (a.party ? 1 : 0) || dist(a, P) - dist(b, P)).map(b => pm(b.name, b.name, b.art.scarf[0], b.hp / b.max, b.party))].slice(0, 3).join('');
+      ...(P.stats.lostForest?.college&&!nq().on.s7?partyBots():bots.slice()).sort((a, b) => (b.party ? 1 : 0) - (a.party ? 1 : 0) || dist(a, P) - dist(b, P)).map(b => pm(b.name, b.name, scarfColor(b), b.hp / b.max, b.party))].slice(0, 3).join('');
     if (rows !== partyHtml) { partyHtml = rows; $('#party').innerHTML = rows; } }
   const nearby=partyNear();
   hudMarkup($('#buffs'),EATS.badge() + (indoor ? `<span class="buff warm">⌂ Home</span>` : '') + (nearby ? `<span class="buff rest">◆ Party +${nearby * 10}% XP</span>` : '') + (P.stats.restXP > 0 ? `<span class="buff rest">✦ Well rested +50% XP</span>` : '') + (P.rested ? `<span class="buff rest">◷ Rested ${Math.ceil(P.rested)}s</span>` : '') + (clock.blizzard ? `<span class="buff bliz">❄\uFE0E Blizzard</span>` : '') + (nearFire(P.x, P.y) ? `<span class="buff warm">♨\uFE0E Warm</span>` : ''));
@@ -9053,7 +8976,7 @@ function roadSpot(lo, hi) {
 }
 // the Garage app: your tuned car brought round, your mount, the dragon
 function garageView() {
-  const my = P.stats.myCar, mounts = P.stats.mounts || [], rows = [DASH.view(CAR_NAME[P.car?.model] || 'Car')];
+  const mounts = P.stats.mounts || [], rows = [DASH.view(CAR_NAME[P.car?.model] || 'Car')];
   const L = myCars(), sel = P.stats.carSel || 0, mm = c => [c.mods && c.mods.glow ? 'underglow' : '', c.mods && c.mods.wing ? 'spoiler' : '', c.mods && c.mods.tune ? 'engine +' + c.mods.tune * 8 + '%' : ''].filter(Boolean).join(' · ');
   rows.push('<div class="rcard" style="--c:#ffad70"><div class="rinfo"><b>Relay</b><span>Courtesy car · dispatch · repairs</span></div><button class="rgo" data-g="relay">Call</button></div>');
   L.forEach((c, i) => { const on = P.car && P.car.mine && i === sel, img = r3 && r3.carShot ? r3.carShot(c.model, c.hue) : null;
@@ -9507,10 +9430,10 @@ const APPS = {
   echo: ['Echo', 'gps', '#ff62b8,#663de8', null], gps: ['GPS', 'gps', '#45cf9c,#1f7a8a', null], work: ['Work', 'work', '#ff9a6b,#d0456c', null], race: ['Race', 'flag', '#ff7ad9,#6a4ad8', null], biz: ['Empire', 'store', '#ff6ad5,#5a3fd0', null], guide: ['Guide', 'book', '#5fe0c8,#3a7bd5', null], heroes: ['Heroes', 'sword', '#9fefff,#7a5cf0', null], daily: ['Daily', 'cal', '#5fe0c8,#3a7bd5', null],
 };
 /* The menu is a hunter's satchel now: only what belongs to the age is in it. */
-const HOME_APPS = ['quest', 'beast', 'relic', 'me', 'skill', 'craft', 'cup', 'notes'], DOCK_APPS = ['map', 'msg', 'bag', 'set'];
+const DOCK_APPS = ['map', 'msg', 'bag', 'set'];
 const PHONE_GROUPS = [['The road', ['quest', 'beast', 'notes','pets']], ['Yourself', ['me', 'skill', 'craft', 'relic', 'cup']]];
 const phRecent = () => { try { return JSON.parse(localStorage.getItem('pocketrealms.phrecent') || '[]').filter(k => APPS[k]&&(k!=='pets'||inTale())).slice(0, 4); } catch { return []; } };
-let phoneBack = false, photoOn = false, phView = null, phFriends = [];
+let phoneBack = false, photoOn = false, phView = null;
 const phoneOpen = () => $('#phone').classList.contains('open');
 { const tile = k => { const A = APPS[k]; return `<button class="app" data-app="${k}" aria-label="${A[0]}"><i style="--g:linear-gradient(150deg,${A[2]})">${svgI(A[1])}<em class="badge"></em></i><span>${A[0]}</span></button>`; };
   $('#phApps').innerHTML = `<label class="phfind">${svgI('find')}<input id="phFind" type="search" placeholder="Search apps" autocomplete="off" enterkeyhint="search" aria-label="Search apps"></label><div id="phNow"></div>` + PHONE_GROUPS.map(([name, ks]) => `<section><h4>${name}</h4><div class="apps">${ks.map(tile).join('')}</div></section>`).join('') + '<p class="phnone" hidden>No app by that name.</p>';
@@ -9873,7 +9796,7 @@ const PH_VIG = { film: 0.45, dream: 0.3, dusk: 0.5, mono: 0.4, neon: 0.35, none:
 let phF = 'none', phPose = '', phSelf = false;
 function photoMode(on) {
   if (on && buildOn) toggleBuild(false); /* the camera never opens over the build bar */
-  photoOn = on; document.body.classList.toggle('photo', on); const cv = r3 && r3.canvas;
+  photoOn = on; document.body.classList.toggle('photo', on);
   if (!$('#phTools')) { const d = document.createElement('div'); d.id = 'phTools'; $('#photo').appendChild(d);
     d.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; sfx('ui');
       if (b.dataset.f) phF = b.dataset.f; else if (b.dataset.p !== undefined) phPose = phPose === b.dataset.p ? '' : b.dataset.p; else if (b.id === 'phFlip') { phSelf = !phSelf; r3 && r3.selfie && r3.selfie(phSelf); } photoUi(); }); }
@@ -10027,7 +9950,7 @@ function collectPins() {
     if(resident||st==='offer'||st==='ready')out.push([st==='ready'?'turnin':st==='offer'?'quest':'friend',...tt(n),resident?n.name+' · '+resident.role:n.name,2,'#8fe9dc']);
   }
   if(!trail){
-  for (const b of bots) out.push(['friend', ...tt(b), b.name, 0, b.art.scarf[0]]);
+  for (const b of bots) out.push(['friend', ...tt(b), b.name, 0, scarfColor(b)]);
   for (const [, p] of net.peers) out.push(['friend', p.rx / T, p.ry / T, p.name || 'Wanderer', 1, '#3ddc84']);
   }
   for (const e of enemies) if (e.rare && !e.dead) out.push(['trial', ...tt(e), '★ ' + e.rare, 2, '#8fe9dc']);

@@ -1,6 +1,6 @@
 // Compare camera and clearing queries with the previous whole-world scans.
 import assert from 'node:assert/strict';
-import {genWorld,FLOORS,T,N,someInBox,clearOfProps} from '../js/world.js';
+import {genWorld,FLOORS,T,N,someInBox,clearOfProps,scanRoom,GRASS,WATER} from '../js/world.js';
 import {initBrawl} from '../js/brawl.js';
 
 let queries=0, full=0, candidates=0;
@@ -45,4 +45,30 @@ for(const k of ['dead','car','swim']){
   P[k]=true;
   assert.equal(combat.finisherTarget(),null);
   P[k]=false;
+}
+
+// Roof and shelter queries share the 60-tile boundary. Wall keys use tile
+// coordinates, but the terrain sampler expects the center in world pixels.
+{
+  const land={tileAt:(x,y)=>{
+    assert.equal(Math.abs(x%T),T/2);
+    assert.equal(Math.abs(y%T),T/2);
+    return GRASS;
+  }};
+  const perimeter=new Set();
+  for(let x=0;x<=11;x++)for(let y=0;y<=7;y++)
+    if(x===0||x===11||y===0||y===7)perimeter.add(x+','+y);
+  const scan=()=>scanRoom(land,perimeter,5,3);
+  const room=scan();
+  assert.equal(room.enclosed,true);
+  assert.equal(room.tiles.size,60);
+  assert.ok(room.tiles.has('1,1')&&room.tiles.has('10,6'));
+  perimeter.delete('5,0');
+  perimeter.add('5,-1');
+  assert.equal(scan().enclosed,false); // enclosed but one tile too large
+  perimeter.delete('5,-1');
+  assert.equal(scan().enclosed,false); // open to the outdoors
+  const river={tileAt:(x,y)=>y<T?WATER:GRASS};
+  assert.deepEqual(scanRoom(river,perimeter,5,3),room);
+  assert.equal(scanRoom(land,new Set(),0,0).enclosed,false);
 }

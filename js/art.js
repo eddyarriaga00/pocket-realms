@@ -246,74 +246,6 @@ export const EMBER = [
   'kOoyykWWkyyok', 'kOoyykWWkyyok', 'kOoyyWWWWyyok', 'kOooyyWWyyook', '.kOooyyyyook.', '..kOOooooOk..', '...kkkkkkk...',
 ];
 export const EMBER_PAL = { o: '#ff6a2b', O: '#b8321c', y: '#ffb347', W: '#fff1b8' };
-const BOAR_TOP = [
-  '......kk.kk.kk.kk.....', '.....kRrkRrkRrkRrk....', '...kkrrRrrRrrRrrRkk...', '..kddddddddddddddddkk.', '.kdddddrdddddddddddddk',
-  'kkdddddrrdddddddddeddk', 'kddddddddddrdddddddppk', 'kDdddddddddrrddddWdppk', 'kDddddddddddddddWWkkk.', '.kDDddddddddddddkk....',
-  '.kDDDDDDDDDDDDDDk.....',
-];
-export const BOAR = [[...BOAR_TOP, '..kDk.kdk...kdk.kdk...', '..kDk.kdk...kdk.kdk...', '..kkk.kkk...kkk.kkk...'],
-  [...BOAR_TOP, '.kDk...kdk.kdk...kdk..', '.kDk...kdk.kdk...kdk..', '.kkk...kkk.kkk...kkk..']];
-export const BOAR_PAL = { d: '#4a3c3c', D: '#2a2024', r: '#ff6a2b', R: '#ffd23a', e: '#ffd23a', p: '#7a5450', W: '#f2ecdc' };
-
-/* The Cinder Stag: Floor 2's boss. A charcoal stag with glowing cracks, an ember mane and antlers that burn at the tips.
-   Drawn facing right with shapes at any size, then pixelized by the caller. bx, by is where its hooves meet the ground;
-   s is its body length. o.pose: 'stand' | 'lower' (charging) | 'rear' (before a flare or a stomp). */
-export function drawStag(x, bx, by, s, t, o = {}) {
-  const pose = o.pose || 'stand', run = o.run || 0, heat = o.heat ?? 0.6, P = (u, v) => [bx + u * s, by + v * s];
-  x.save();
-  if (pose === 'rear') { x.translate(...P(-0.38, 0)); x.rotate(-0.32); x.translate(-(bx - 0.38 * s), -by); }
-  const leg = (u, ph) => { // thin legs with a hock, swinging when it runs
-    const sw = Math.sin(t * 14 + ph) * run * 0.09, [hx, hy] = P(u, -0.52), [kx, ky] = P(u + sw - 0.03, -0.27), [fx, fy] = P(u + sw * 1.6, 0);
-    x.strokeStyle = '#120c0e'; x.lineWidth = Math.max(2, s * 0.07); x.beginPath(); x.moveTo(hx, hy); x.lineTo(kx, ky); x.lineTo(fx, fy); x.stroke();
-    x.strokeStyle = '#2e2428'; x.lineWidth = Math.max(1, s * 0.035); x.beginPath(); x.moveTo(hx, hy); x.lineTo(kx, ky); x.lineTo(fx, fy); x.stroke();
-    x.fillStyle = '#ff6a2b'; x.fillRect(fx - 1, fy - 2, 3, 2);
-  };
-  leg(-0.32, 0); leg(0.28, 2.2); // far legs
-  // body
-  let g = x.createLinearGradient(0, by - 0.8 * s, 0, by - 0.35 * s); g.addColorStop(0, '#3a2e32'); g.addColorStop(1, '#16101a');
-  x.fillStyle = g; x.beginPath(); x.ellipse(...P(0, -0.62), 0.5 * s, 0.22 * s, 0, 0, 7); x.fill();
-  // neck and head
-  const hd = pose === 'lower' ? [0.62, -0.42] : [0.52, -1.02], nk = pose === 'lower' ? [0.46, -0.6] : [0.42, -0.86];
-  x.fillStyle = '#241a20'; x.beginPath(); x.moveTo(...P(0.22, -0.78)); x.quadraticCurveTo(...P(nk[0], nk[1] - 0.08), ...P(hd[0] - 0.06, hd[1] - 0.06));
-  x.lineTo(...P(hd[0] + 0.04, hd[1] + 0.08)); x.quadraticCurveTo(...P(nk[0] + 0.06, nk[1] + 0.12), ...P(0.36, -0.48)); x.closePath(); x.fill();
-  x.fillStyle = '#2e2228'; x.beginPath(); x.ellipse(...P(hd[0], hd[1]), 0.12 * s, 0.085 * s, pose === 'lower' ? 0.6 : 0.25, 0, 7); x.fill();
-  x.fillStyle = '#1a1216'; x.beginPath(); x.ellipse(...P(hd[0] + 0.12, hd[1] + 0.05), 0.06 * s, 0.045 * s, 0.3, 0, 7); x.fill();
-  // ember mane down the neck and the cracks on the body, pulsing with heat
-  const glow = 0.55 + heat * 0.45 + Math.sin(t * 6) * 0.1;
-  x.strokeStyle = `rgba(255,106,43,${glow})`; x.lineWidth = Math.max(1, s * 0.03);
-  for (const [a, b, c2, d2] of [[-0.3, -0.7, -0.12, -0.6], [-0.12, -0.6, -0.02, -0.66], [0.06, -0.72, 0.2, -0.62], [-0.38, -0.56, -0.26, -0.5], [0.1, -0.5, 0.24, -0.56]]) { x.beginPath(); x.moveTo(...P(a, b)); x.lineTo(...P(c2, d2)); x.stroke(); }
-  x.fillStyle = `rgba(255,179,71,${glow})`;
-  for (let i = 0; i < 6; i++) { const u = i / 5, [mx, my] = P(0.24 + (hd[0] - 0.3) * u, -0.84 + (hd[1] + 0.84) * u); x.beginPath(); x.ellipse(mx - 0.03 * s, my - 0.02 * s + Math.sin(t * 9 + i) * 0.015 * s, 0.035 * s, 0.05 * s, 0, 0, 7); x.fill(); }
-  // eye
-  x.fillStyle = o.eye || '#fff1b8'; const [ex, ey] = P(hd[0] + 0.03, hd[1] - 0.025); x.fillRect(ex - 1, ey - 1, 3, 2);
-  // antlers: two branching beams; flames at every tip
-  const tips = [];
-  const beam = (side) => {
-    const base = P(hd[0] - 0.05 + side * 0.06, hd[1] - 0.06), dir = pose === 'lower' ? 0.9 : 0, k = side ? 1 : 0.85;
-    let [cx, cy] = base, a = -Math.PI / 2 + (side ? 0.2 : -0.62) - dir * 0.1;
-    x.strokeStyle = side ? '#3a2a24' : '#2a1e1a'; x.lineCap = 'round';
-    for (let seg = 0; seg < 4; seg++) {
-      const L = s * 0.17 * k, nx = cx + Math.cos(a) * L, ny = cy + Math.sin(a) * L;
-      x.lineWidth = Math.max(1, s * (0.05 - seg * 0.009)); x.beginPath(); x.moveTo(cx, cy); x.lineTo(nx, ny); x.stroke();
-      const ta = a + (seg % 2 ? 0.9 : -0.9), tl = s * 0.11 * k, tx = nx + Math.cos(ta) * tl, ty = ny + Math.sin(ta) * tl;
-      x.lineWidth = Math.max(1, s * 0.025); x.beginPath(); x.moveTo(nx, ny); x.lineTo(tx, ty); x.stroke(); tips.push([tx, ty]);
-      cx = nx; cy = ny; a += seg % 2 ? -0.32 : 0.22;
-    }
-    tips.push([cx, cy]);
-  };
-  beam(0); beam(1);
-  for (const [i, [tx, ty]] of tips.entries()) {
-    const f = 0.7 + Math.sin(t * 13 + i * 1.7) * 0.3, r = s * 0.05 * f * (0.8 + heat * 0.6);
-    x.fillStyle = '#ff6a2b'; x.beginPath(); x.ellipse(tx, ty - r * 0.6, r, r * 1.6, 0, 0, 7); x.fill();
-    x.fillStyle = '#ffd23a'; x.beginPath(); x.ellipse(tx, ty - r * 0.3, r * 0.55, r * 0.9, 0, 0, 7); x.fill();
-  }
-  leg(-0.38, 1.1); leg(0.34, 3.3); // near legs
-  // tail
-  x.fillStyle = '#ff8a3a'; x.beginPath(); x.ellipse(...P(-0.5, -0.7), 0.04 * s, 0.06 * s, -0.5, 0, 7); x.fill();
-  x.restore();
-  return tips;
-}
-
 /* The Hollow: a towering hooded shade with a gold charm on a cord. Drawn with shapes at any size, then pixelized
    by the caller. cx, cy is the middle of the face; s is roughly the hood's width in pixels. */
 export function drawHollow(x, cx, cy, s, t, o = {}) {
@@ -388,115 +320,63 @@ export function makePine(snowy, seed = 0, sway = 0) {
   return c;
 }
 
-/* A round meadow tree: overlapping leaf clumps lit from the top left, with a dark outline. */
-export function makeOak(seed = 0, sway = 0, cols = ['#163838', '#2c6b4a', '#3d8a5c', '#55a86e', '#7cc68a']) {
-  const W = 32, H = 38, c = canvas(W, H), x = c.getContext('2d');
-  x.fillStyle = '#2a1c12'; x.fillRect(13, 20, 6, 17); x.fillRect(11, 35, 10, 2); x.fillStyle = '#5e3e28'; x.fillRect(14, 20, 4, 16); x.fillRect(12, 35, 8, 1);
-  x.fillStyle = '#7a5236'; x.fillRect(14, 22, 1, 13); x.fillStyle = '#3c271a'; x.fillRect(17, 24, 1, 4); x.fillRect(15, 30, 1, 3);
-  x.fillStyle = '#5e3e28'; x.fillRect(18, 23, 4, 1); x.fillRect(21, 22, 1, 1); x.fillRect(10, 25, 4, 1);
-  const k = seed % 2;
-  const clumps = [[16, 12, 10.5], [8.5 + k, 17, 7], [23.5 - k, 17, 7], [16, 6, 7.2], [10, 9.5, 5.8], [22, 9.5, 5.8]];
-  for (let j = 0; j < 27; j++) for (let i = 0; i < W; i++) {
-    const sx = j < 11 ? i - sway : i; let best = -1, inside = false, edge = true;
-    for (const [cx, cy, r] of clumps) {
-      const d = Math.hypot(sx - cx, j - cy) / r;
-      if (d < 1) { inside = true; if (d < 0.86) edge = false; const l = 1 - d - ((sx - cx) + (j - cy)) / r * 0.45; if (l > best) best = l; }
-    }
-    if (!inside) continue;
-    let col = edge ? cols[0] : best > 0.95 ? cols[4] : best > 0.55 ? cols[3] : best > 0.2 ? cols[2] : cols[1];
-    if (!edge && col === cols[3] && ((i * 7 + j * 3 + seed) % 13 === 0)) col = cols[4];
-    if (!edge && col === cols[2] && ((i * 5 + j * 11 + seed) % 9 === 0)) col = cols[1];
-    x.fillStyle = col; x.fillRect(i, j, 1, 1);
-  }
-  return c;
-}
-
-export const EMBER_LEAVES = ['#2a0e0c', '#7a2418', '#b8421e', '#e8702a', '#ffb04a'];
-/* Ashgrove's dead trees: a charred trunk with forked branches and ember cracks that glow. */
-export function makeCharred(seed = 0, sway = 0) {
-  const W = 26, H = 44, c = canvas(W, H), x = c.getContext('2d'), k = seed % 2;
-  const limb = (x0, y0, x1, y1, w, top) => { const sw = top ? sway : 0; x.fillStyle = '#120c0e'; pline(x, x0, y0, x1 + sw, y1, w + 1); x.fillStyle = '#2a2024'; pline(x, x0, y0, x1 + sw, y1, w); };
-  x.fillStyle = '#120c0e'; x.fillRect(10, 14, 7, 30); x.fillStyle = '#2a2024'; x.fillRect(11, 14, 5, 29); x.fillStyle = '#3e3236'; x.fillRect(11, 16, 1, 26);
-  x.fillStyle = '#120c0e'; x.fillRect(8, 41, 11, 3); x.fillStyle = '#2a2024'; x.fillRect(9, 41, 9, 2);
-  limb(13, 16, 13, 2, 3, 1); limb(12, 22, 4 + k, 10, 2, 1); limb(15, 19, 23 - k, 8, 2, 1); limb(8, 15, 2, 12, 1, 1); limb(21, 12, 24, 5, 1, 1);
-  limb(13, 8, 9, 1, 1, 1); limb(14, 6, 18, 0, 1, 1); limb(11, 30, 5, 26, 1, 0);
-  for (const [a, b, col] of [[12, 24, '#ff6a2b'], [13, 25, '#ffb347'], [13, 26, '#ff6a2b'], [14, 33, '#b8321c'], [12, 35, '#ff6a2b'], [15, 18, '#b8321c'], [11, 39, '#ff6a2b']]) { x.fillStyle = col; x.fillRect(a, b, 1, 1); }
-  for (const [a, b] of [[13 + sway, 1], [4 + k + sway, 9], [23 - k + sway, 7]]) { x.fillStyle = '#ff8a3a'; x.fillRect(a, b, 1, 1); }
-  return c;
-}
-/* A tileable dithered cloud texture (opaque where the cloud is) for drifting cloud shadows. */
-export function makeClouds(size = 128, seed = 5) {
-  const c = canvas(size, size), x = c.getContext('2d'), img = x.createImageData(size, size), d = img.data, P = 8;
-  const h = (i, j) => { i = ((i % P) + P) % P; j = ((j % P) + P) % P; let v = Math.imul(i, 374761393) + Math.imul(j, 668265263) + seed * 2246822519; v = Math.imul(v ^ (v >>> 13), 1274126177); return ((v ^ (v >>> 16)) >>> 0) / 4294967296; };
-  const n = (u, v) => { const i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j, a = fu * fu * (3 - 2 * fu), b = fv * fv * (3 - 2 * fv);
-    return h(i, j) * (1 - a) * (1 - b) + h(i + 1, j) * a * (1 - b) + h(i, j + 1) * (1 - a) * b + h(i + 1, j + 1) * a * b; };
-  for (let y = 0; y < size; y++) for (let X = 0; X < size; X++) {
-    const u = X / size * P, v = y / size * P, val = n(u, v) * 0.7 + n(u * 2, v * 2) * 0.3;
-    const a = (val - 0.56) / 0.14;
-    const o = (y * size + X) * 4; d[o] = 18; d[o + 1] = 26; d[o + 2] = 40; d[o + 3] = Math.max(0, Math.min(1, a)) * 255;
-  }
-  x.putImageData(img, 0, 0);
-  return c;
-}
-
-function blob(W, H, rx, ry, cols, dots) {
-  const c = canvas(W, H), x = c.getContext('2d'), cx = W / 2 - 0.5, cy = H / 2;
-  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
-    const dx = (i - cx) / rx, dy = (j - cy) / ry, d = dx * dx + dy * dy;
-    if (d > 1) continue;
-    const edge = d > 0.72, light = dx + dy * 0.8;
-    x.fillStyle = edge ? cols[0] : light < -0.55 ? cols[3] : light < 0.25 ? cols[2] : cols[1];
-    if (edge && dy < -0.3 && dx < 0.2) x.fillStyle = cols[1];
-    x.fillRect(i, j, 1, 1);
-  }
-  if (dots) for (const [i, j, col] of dots) { x.fillStyle = col; x.fillRect(i, j, 1, 1); }
-  return c;
-}
-export const makeRock = (snowy, ore, basalt) => {
-  const r = basalt ? blob(15, 11, 7.4, 5.4, ['#141016', '#2a2530', '#3e3846', '#5a5266'])
-    : ore ? blob(15, 11, 7.4, 5.4, ['#3a2f2c', '#5c4a42', '#7a6458', '#9a8272'])
-    : blob(15, 11, 7.4, 5.4, ['#3b4456', '#626d82', '#848fa3', '#aab4c5']);
-  const x = r.getContext('2d');
-  if (basalt) { // cinderite veins glow red-gold; plain basalt only has a hairline crack
-    const v = ore ? [[3, 5, '#ff3a2a'], [4, 4, '#ff8a3a'], [5, 4, '#ffd23a'], [6, 5, '#ff8a3a'], [9, 3, '#ff3a2a'], [10, 4, '#ffd23a'], [10, 6, '#ff8a3a'], [7, 7, '#ff3a2a'], [8, 6, '#ffd23a']] : [[5, 5, '#1a161e'], [6, 6, '#1a161e'], [7, 6, '#1a161e']];
-    for (const [i, j, c] of v) { x.fillStyle = c; x.fillRect(i, j, 1, 1); }
-    return r;
-  }
-  if (ore) for (const [i, j, c] of [[4, 4, '#e07a3a'], [5, 4, '#ffb347'], [9, 3, '#e07a3a'], [10, 6, '#ffb347'], [6, 7, '#e07a3a'], [8, 5, '#ffd27a']]) { x.fillStyle = c; x.fillRect(i, j, 1, 1); }
-  if (snowy && !ore) { x.fillStyle = '#eef5fc'; x.fillRect(4, 1, 6, 1); x.fillRect(3, 2, 5, 1); }
-  return r;
+// The construction menu caches encoded URLs, so a painter only runs on first use.
+// Keep the palette shared between the wall, window and door without retaining canvases.
+const pieceCanvas = fn => { const c = canvas(16, 22), x = c.getContext('2d'); fn(x); return c; };
+const drawWall = (x, [top, lit, mid, out, face, hi, lo]) => { x.fillStyle = top; x.fillRect(0, 0, 16, 7); x.fillStyle = lit; x.fillRect(0, 0, 16, 1); x.fillStyle = mid; x.fillRect(0, 3, 16, 1); x.fillStyle = out; x.fillRect(0, 7, 16, 1);
+    x.fillStyle = face; x.fillRect(0, 8, 16, 14); for (let j = 0; j < 3; j++) { x.fillStyle = hi; x.fillRect(0, 8 + j * 5, 16, 1); x.fillStyle = lo; x.fillRect(0, 12 + j * 5, 16, 1); x.fillRect(j % 2 ? 4 : 11, 8 + j * 5, 1, 5); }
+    x.fillStyle = out; x.fillRect(0, 21, 16, 1); };
+const woodWall = ['#c99a66', '#e0b580', '#a57a4e', '#2a1c12', '#7a5236', '#946a44', '#4a2f1e'];
+export const pieceIcons = {
+  wall: () => pieceCanvas(x => drawWall(x, woodWall)),
+  swall: () => pieceCanvas(x => drawWall(x, ['#aab4c2', '#d2dae4', '#8a94a4', '#1c2230', '#6b7586', '#8792a3', '#3e4656'])),
+  sfloor: () => { const c = canvas(16, 16), x = c.getContext('2d'); x.fillStyle = '#7d8798'; x.fillRect(0, 0, 16, 16);
+    for (const [a, b, w, h] of [[0, 0, 8, 8], [8, 0, 8, 8], [0, 8, 5, 8], [5, 8, 11, 8]]) { x.fillStyle = '#98a2b2'; x.fillRect(a, b, w, 1); x.fillRect(a, b, 1, h); x.fillStyle = '#4c5464'; x.fillRect(a, b + h - 1, w, 1); x.fillRect(a + w - 1, b, 1, h); } return c; },
+  torch: () => pieceCanvas(x => { x.fillStyle = '#2a1c12'; x.fillRect(6, 9, 4, 13); x.fillStyle = '#7a5236'; x.fillRect(7, 10, 2, 11); x.fillStyle = '#4a4f5c'; x.fillRect(5, 8, 6, 2); x.fillStyle = '#1c2230'; x.fillRect(5, 10, 6, 1); }),
+  table: () => pieceCanvas(x => { x.fillStyle = '#2a1c12'; x.fillRect(0, 7, 16, 9); x.fillRect(1, 16, 3, 5); x.fillRect(12, 16, 3, 5); x.fillStyle = '#b07a48'; x.fillRect(1, 8, 14, 5); x.fillStyle = '#d09a62'; x.fillRect(1, 8, 14, 1); x.fillStyle = '#7a5236'; x.fillRect(1, 13, 14, 2); x.fillRect(2, 16, 1, 4); x.fillRect(13, 16, 1, 4);
+    x.fillStyle = '#e8eef6'; x.fillRect(4, 9, 4, 2); x.fillStyle = '#d6453a'; x.fillRect(10, 9, 2, 2); }),
+  door: () => pieceCanvas(x => { drawWall(x, woodWall); x.fillStyle = '#2a1c12'; x.fillRect(2, 3, 12, 19); x.fillStyle = '#8a5a34'; x.fillRect(3, 4, 10, 18); x.fillStyle = '#b07a48'; x.fillRect(3, 4, 10, 1); x.fillRect(3, 4, 1, 18);
+    x.fillStyle = '#5a3a22'; x.fillRect(8, 4, 1, 18); x.fillRect(3, 12, 10, 1); x.fillStyle = '#e9b74a'; x.fillRect(10, 13, 2, 2); }),
+  window: () => pieceCanvas(x => { drawWall(x, woodWall); x.fillStyle = '#2a1c12'; x.fillRect(3, 5, 10, 9); x.fillStyle = '#8fd3ff'; x.fillRect(4, 6, 8, 7); x.fillStyle = '#d8f0ff'; x.fillRect(4, 6, 3, 2); x.fillStyle = '#2a1c12'; x.fillRect(7, 6, 1, 7); x.fillRect(4, 9, 8, 1); }),
+  floor: () => { const c = canvas(16, 16), x = c.getContext('2d'); x.fillStyle = '#8a6440'; x.fillRect(0, 0, 16, 16);
+    for (let j = 0; j < 4; j++) { x.fillStyle = '#a57a4e'; x.fillRect(0, j * 4, 16, 1); x.fillStyle = '#5e4128'; x.fillRect(0, j * 4 + 3, 16, 1); x.fillRect((j % 2 ? 5 : 11), j * 4, 1, 4); } return c; },
+  bench: () => pieceCanvas(x => { x.fillStyle = '#2a1c12'; x.fillRect(0, 6, 16, 10); x.fillRect(1, 16, 3, 5); x.fillRect(12, 16, 3, 5); x.fillStyle = '#946a44'; x.fillRect(1, 7, 14, 6); x.fillStyle = '#c99a66'; x.fillRect(1, 7, 14, 1); x.fillStyle = '#5e4128'; x.fillRect(1, 13, 14, 2); x.fillRect(2, 16, 1, 4); x.fillRect(13, 16, 1, 4);
+    x.fillStyle = '#4a4f5c'; x.fillRect(3, 9, 6, 1); x.fillRect(3, 9, 1, 3); x.fillStyle = '#aab4c2'; x.fillRect(10, 8, 3, 2); x.fillStyle = '#7a5236'; x.fillRect(11, 10, 1, 3); }),
+  chest: () => pieceCanvas(x => { x.fillStyle = '#2a1c12'; x.fillRect(1, 7, 14, 14); x.fillStyle = '#a8703c'; x.fillRect(2, 8, 12, 5); x.fillStyle = '#c98f52'; x.fillRect(2, 8, 12, 1); x.fillStyle = '#8a5a34'; x.fillRect(2, 14, 12, 6); x.fillStyle = '#2a1c12'; x.fillRect(2, 13, 12, 1);
+    x.fillStyle = '#e9b74a'; x.fillRect(2, 10, 12, 1); x.fillRect(4, 8, 1, 12); x.fillRect(11, 8, 1, 12); x.fillRect(7, 12, 2, 3); x.fillStyle = '#fff1b8'; x.fillRect(7, 12, 1, 1); }),
+  bridge: () => { const c = canvas(16, 16), x = c.getContext('2d'); x.fillStyle = '#2a1c12'; x.fillRect(0, 0, 16, 16); for (let i = 0; i < 4; i++) { x.fillStyle = '#a57a4e'; x.fillRect(i * 4, 1, 3, 14); x.fillStyle = '#c99a66'; x.fillRect(i * 4, 1, 3, 1); x.fillStyle = '#7a5236'; x.fillRect(i * 4 + 2, 2, 1, 13); }
+    x.fillStyle = '#5e4128'; x.fillRect(0, 3, 16, 1); x.fillRect(0, 12, 16, 1); return c; },
+  plot: () => { const c = canvas(16, 16), x = c.getContext('2d'); x.fillStyle = '#3a2618'; x.fillRect(0, 0, 16, 16); x.fillStyle = '#5a3c24'; x.fillRect(1, 1, 14, 14);
+    for (let j = 0; j < 4; j++) { x.fillStyle = '#6e4c2e'; x.fillRect(1, 2 + j * 4, 14, 1); x.fillStyle = '#42291a'; x.fillRect(1, 4 + j * 4, 14, 1); } return c; },
+  path: () => { const c = canvas(16, 16), x = c.getContext('2d'); x.fillStyle = '#8f8a7c'; x.fillRect(0, 0, 16, 16); x.fillStyle = '#7a7568'; x.fillRect(0, 0, 16, 1); x.fillRect(0, 15, 16, 1);
+    for (const [a, b, w, h, col] of [[1, 2, 5, 3, '#aaa596'], [8, 1, 6, 4, '#a09b8c'], [2, 7, 4, 4, '#a09b8c'], [7, 6, 7, 4, '#b3ae9f'], [1, 12, 6, 3, '#b3ae9f'], [9, 11, 5, 4, '#aaa596']]) { x.fillStyle = '#5e5a50'; x.fillRect(a, b + h, w, 1); x.fillStyle = col; x.fillRect(a, b, w, h); x.fillStyle = '#c9c4b4'; x.fillRect(a, b, w - 1, 1); } return c; },
+  fence: () => pieceCanvas(x => { for (const a of [1, 12]) { x.fillStyle = '#2a1c12'; x.fillRect(a - 1, 6, 5, 16); x.fillStyle = '#a57a4e'; x.fillRect(a, 7, 3, 14); x.fillStyle = '#c99a66'; x.fillRect(a, 7, 3, 1); x.fillStyle = '#7a5236'; x.fillRect(a + 2, 8, 1, 13); }
+    for (const b of [10, 15]) { x.fillStyle = '#2a1c12'; x.fillRect(0, b - 1, 16, 4); x.fillStyle = '#b88a58'; x.fillRect(0, b, 16, 2); x.fillStyle = '#8a6440'; x.fillRect(0, b + 1, 16, 1); } }),
+  hbed: () => pieceCanvas(x => { x.fillStyle = '#2a1c12'; x.fillRect(1, 3, 14, 19); x.fillStyle = '#8a5a34'; x.fillRect(2, 4, 12, 3); x.fillStyle = '#b07a48'; x.fillRect(2, 4, 12, 1); x.fillStyle = '#eef2f8'; x.fillRect(3, 8, 10, 4); x.fillStyle = '#c8d2e0'; x.fillRect(3, 11, 10, 1);
+    x.fillStyle = '#c0483a'; x.fillRect(2, 13, 12, 7); x.fillStyle = '#d8604e'; x.fillRect(2, 13, 12, 1); x.fillStyle = '#8f3028'; x.fillRect(2, 19, 12, 1); x.fillStyle = '#e9b74a'; x.fillRect(2, 16, 12, 1); x.fillStyle = '#5e4128'; x.fillRect(2, 20, 12, 1); }),
+  chair: () => pieceCanvas(x => { x.fillStyle = '#2a1c12'; x.fillRect(4, 6, 8, 16); x.fillStyle = '#946a44'; x.fillRect(5, 7, 6, 7); x.fillStyle = '#c99a66'; x.fillRect(5, 7, 6, 1); x.fillStyle = '#5e4128'; x.fillRect(6, 9, 1, 4); x.fillRect(9, 9, 1, 4); x.fillStyle = '#b07a48'; x.fillRect(5, 14, 6, 3); x.fillStyle = '#7a5236'; x.fillRect(5, 17, 1, 4); x.fillRect(10, 17, 1, 4); }),
+  lamp: () => pieceCanvas(x => { x.fillStyle = '#1c2230'; x.fillRect(7, 12, 2, 10); x.fillRect(5, 20, 6, 2); x.fillRect(4, 3, 8, 10); x.fillStyle = '#4a4f5c'; x.fillRect(5, 3, 6, 1); x.fillRect(6, 2, 4, 1); x.fillStyle = '#bfe6ff'; x.fillRect(5, 5, 6, 7); x.fillStyle = '#ffffff'; x.fillRect(7, 6, 2, 4); x.fillStyle = '#1c2230'; x.fillRect(5, 8, 6, 1); }),
+  sign: () => pieceCanvas(x => { x.fillStyle = '#2a1c12'; x.fillRect(7, 13, 3, 9); x.fillRect(1, 4, 14, 10); x.fillStyle = '#7a5236'; x.fillRect(8, 14, 1, 7); x.fillStyle = '#c99a66'; x.fillRect(2, 5, 12, 8); x.fillStyle = '#e0b580'; x.fillRect(2, 5, 12, 1); x.fillStyle = '#7a5236'; x.fillRect(4, 7, 8, 1); x.fillRect(4, 9, 6, 1); x.fillRect(4, 11, 7, 1); }),
+  furnace: () => pieceCanvas(x => { x.fillStyle = '#1c2230'; x.fillRect(1, 2, 14, 20); x.fillStyle = '#6b7586'; x.fillRect(2, 3, 12, 18); x.fillStyle = '#8792a3'; x.fillRect(2, 3, 12, 1); x.fillRect(2, 8, 12, 1); x.fillStyle = '#3e4656'; x.fillRect(2, 7, 12, 1); x.fillRect(7, 3, 1, 4); x.fillRect(4, 9, 1, 3); x.fillRect(11, 9, 1, 3);
+    x.fillStyle = '#1c2230'; x.fillRect(4, 12, 8, 8); x.fillStyle = '#3a1410'; x.fillRect(5, 13, 6, 6); }),
+  fgate: () => pieceCanvas(x => { for (const a of [0, 13]) { x.fillStyle = '#2a1c12'; x.fillRect(a, 5, 3, 17); x.fillStyle = '#7a5236'; x.fillRect(a + 1, 6, 1, 15); } x.fillStyle = '#2a1c12'; x.fillRect(3, 8, 10, 12); x.fillStyle = '#c99a66'; x.fillRect(4, 9, 8, 10); x.fillStyle = '#a57a4e'; x.fillRect(6, 9, 1, 10); x.fillRect(9, 9, 1, 10); x.fillStyle = '#7a5236'; x.fillRect(4, 11, 8, 1); x.fillRect(4, 16, 8, 1); x.fillStyle = '#e9b74a'; x.fillRect(10, 13, 1, 2); }),
+  // decor and trophies. R(colour, x, y, w, h) is a filled box
+  plant: () => pieceCanvas(x => { const R = (c, ...a) => { x.fillStyle = c; x.fillRect(...a); }; R('#141a2a', 4, 14, 8, 8); R('#141a2a', 2, 4, 12, 11); R('#b0603a', 5, 15, 6, 6); R('#d07a4a', 5, 15, 6, 1); R('#8a4428', 5, 20, 6, 1);
+    R('#2f7d46', 3, 5, 10, 9); R('#3f9a55', 4, 5, 4, 5); R('#62c274', 5, 6, 2, 2); R('#3f9a55', 9, 8, 3, 4); R('#1f5a34', 7, 10, 2, 4); R('#f29bb0', 10, 6, 2, 2); R('#ffd23a', 4, 10, 1, 1); }),
+  shelf: () => pieceCanvas(x => { const R = (c, ...a) => { x.fillStyle = c; x.fillRect(...a); }; R('#2a1c12', 1, 2, 14, 20); R('#7a5236', 2, 3, 12, 18); R('#c99a66', 2, 3, 12, 1); R('#3c271a', 3, 5, 10, 4); R('#3c271a', 3, 11, 10, 4); R('#3c271a', 3, 17, 10, 3);
+    [['#d8403a', 3], ['#3aa0e8', 5], ['#f2c65a', 7], ['#62c274', 10], ['#d8d0f0', 11]].forEach(([c, a]) => R(c, a, 5, 2, 4)); [['#9a6ad8', 4], ['#f29bb0', 6], ['#3aa0e8', 9], ['#d8403a', 11]].forEach(([c, a]) => R(c, a, 11, 2, 4)); R('#c3cfe0', 4, 18, 3, 2); R('#f2c65a', 9, 17, 2, 3); }),
+  banner: () => pieceCanvas(x => { const R = (c, ...a) => { x.fillStyle = c; x.fillRect(...a); }; R('#141a2a', 6, 1, 3, 21); R('#a57a4e', 7, 2, 1, 19); R('#141a2a', 2, 2, 12, 2); R('#c99a66', 3, 2, 10, 1); R('#141a2a', 3, 4, 10, 12); R('#b8424a', 4, 4, 8, 10); R('#d8606a', 4, 4, 2, 10); R('#141a2a', 7, 14, 2, 2); R('#b8424a', 4, 14, 3, 1); R('#b8424a', 9, 14, 3, 1);
+    R('#ffd23a', 7, 6, 2, 5); R('#ffd23a', 6, 7, 4, 1); R('#ffd23a', 6, 9, 4, 1); R('#141a2a', 5, 20, 5, 2); }),
+  pelt: () => pieceCanvas(x => { const R = (c, ...a) => { x.fillStyle = c; x.fillRect(...a); }; R('#141a2a', 1, 3, 14, 3); R('#a57a4e', 2, 4, 12, 1); R('#141a2a', 2, 5, 2, 17); R('#141a2a', 12, 5, 2, 17); R('#7a5236', 2, 6, 1, 15); R('#7a5236', 13, 6, 1, 15);
+    R('#141a2a', 3, 5, 10, 13); R('#6f7b92', 4, 6, 8, 11); R('#a9b4c8', 5, 6, 6, 3); R('#3b4456', 4, 15, 8, 2); R('#a9b4c8', 4, 8, 1, 4); R('#a9b4c8', 11, 8, 1, 4); R('#141a2a', 6, 17, 4, 2); R('#6f7b92', 7, 17, 2, 2); }),
+  trophyH: () => pieceCanvas(x => { const R = (c, ...a) => { x.fillStyle = c; x.fillRect(...a); }; R('#141a2a', 3, 15, 10, 7); R('#6b7586', 4, 16, 8, 5); R('#8792a3', 4, 16, 8, 1); R('#3e4656', 4, 20, 8, 1); R('#141a2a', 3, 2, 10, 13); R('#1a2f5a', 4, 3, 8, 11); R('#2f5f92', 5, 3, 6, 3); R('#4f88bd', 6, 3, 3, 1);
+    R('#7be08f', 5, 7, 2, 3); R('#7be08f', 9, 7, 2, 3); R('#e9fffb', 5, 7, 1, 1); R('#e9fffb', 9, 7, 1, 1); R('#141a2a', 6, 12, 1, 2); R('#141a2a', 8, 12, 1, 2); R('#141a2a', 10, 12, 1, 2); R('#141a2a', 1, 1, 3, 4); R('#4f88bd', 2, 2, 1, 2); R('#141a2a', 12, 1, 3, 4); R('#4f88bd', 13, 2, 1, 2); }),
+  trophyS: () => pieceCanvas(x => { const R = (c, ...a) => { x.fillStyle = c; x.fillRect(...a); }; R('#141a2a', 4, 12, 8, 10); R('#7a5236', 5, 13, 6, 8); R('#c99a66', 5, 13, 6, 1); R('#141a2a', 5, 8, 6, 8); R('#3a2c2c', 6, 9, 4, 6); R('#ff6a2b', 7, 12, 1, 2); R('#ffd23a', 6, 10, 1, 1); R('#ffd23a', 9, 10, 1, 1);
+    [[3, 2], [11, 2]].forEach(([a, b]) => { R('#141a2a', a, b, 3, 8); R('#f2ecdc', a + 1, b + 1, 1, 7); }); R('#141a2a', 0, 3, 4, 3); R('#f2ecdc', 1, 4, 3, 1); R('#141a2a', 12, 3, 4, 3); R('#f2ecdc', 12, 4, 3, 1); R('#141a2a', 1, 0, 3, 3); R('#ff6a2b', 2, 1, 1, 1); R('#141a2a', 12, 0, 3, 3); R('#ff6a2b', 13, 1, 1, 1); R('#f2ecdc', 5, 8, 1, 2); R('#f2ecdc', 10, 8, 1, 2); }),
+  statue: () => pieceCanvas(x => { const R = (c, ...a) => { x.fillStyle = c; x.fillRect(...a); }; R('#141a2a', 2, 16, 12, 6); R('#6b7586', 3, 17, 10, 4); R('#8792a3', 3, 17, 10, 1); R('#141a2a', 4, 1, 8, 16); R('#f2c65a', 5, 2, 6, 5); R('#fff1b8', 5, 2, 3, 2); R('#c99a3a', 5, 7, 6, 6); R('#f2c65a', 5, 7, 2, 6); R('#c99a3a', 6, 13, 2, 3); R('#c99a3a', 9, 13, 2, 3);
+    R('#141a2a', 12, 0, 3, 13); R('#fff1b8', 13, 1, 1, 9); R('#c99a3a', 12, 10, 3, 1); R('#141a2a', 7, 4, 1, 1); R('#141a2a', 9, 4, 1, 1); })
 };
-export function makeWall() {
-  const c = canvas(16, 22), x = c.getContext('2d');
-  for (let i = 0; i < 4; i++) {
-    const X = i * 4, top = 2 + (i % 2) * 2;
-    x.fillStyle = '#2a1c12'; x.fillRect(X, top, 4, 22 - top);
-    x.fillStyle = '#7a5236'; x.fillRect(X + 1, top + 1, 2, 20 - top);
-    x.fillStyle = '#a5754c'; x.fillRect(X + 1, top + 1, 1, 20 - top);
-    x.fillStyle = '#2a1c12'; x.fillRect(X + 1, top - 1, 2, 1);
-  }
-  x.fillStyle = '#3c271a'; x.fillRect(0, 9, 16, 2); x.fillRect(0, 16, 16, 2);
-  return c;
-}
-export function makeBed() {
-  const c = canvas(14, 9), x = c.getContext('2d');
-  x.fillStyle = '#141a2a'; x.fillRect(0, 1, 14, 8);
-  x.fillStyle = '#8f2430'; x.fillRect(1, 2, 12, 6); x.fillStyle = '#d8403a'; x.fillRect(5, 2, 8, 5);
-  x.fillStyle = '#e9e2d0'; x.fillRect(1, 3, 3, 4); x.fillStyle = '#f2c65a'; for (let i = 6; i < 13; i += 2) x.fillRect(i, 4, 1, 1);
-  return c;
-}
-export function makeGrave() {
-  const c = canvas(10, 13), x = c.getContext('2d');
-  x.fillStyle = '#141a2a'; x.fillRect(1, 0, 8, 13); x.fillRect(0, 2, 10, 11);
-  x.fillStyle = '#848fa3'; x.fillRect(2, 1, 6, 11); x.fillRect(1, 3, 8, 9); x.fillStyle = '#aab4c5'; x.fillRect(2, 1, 2, 10);
-  x.fillStyle = '#3b4456'; x.fillRect(4, 3, 2, 6); x.fillRect(3, 4, 4, 2);
-  x.fillStyle = '#4e9a6c'; x.fillRect(0, 12, 10, 1);
-  return c;
-}
-export const makeBush = (berries, ember) => ember
-  ? blob(13, 11, 6.4, 5.2, ['#2a0e0c', '#5a1e16', '#8a3220', '#b8501e'], berries ? [[3, 4, '#ffd23a'], [4, 4, '#fff1b8'], [8, 3, '#ffd23a'], [9, 6, '#ffb347'], [6, 7, '#ffd23a'], [8, 2, '#fff1b8']] : null)
-  : blob(13, 11, 6.4, 5.2, ['#1d4a3c', '#2f6b52', '#3f8a66', '#5aa97c'],
-  berries ? [[3, 4, '#5b6ee1'], [4, 4, '#8a9bff'], [8, 3, '#5b6ee1'], [9, 6, '#5b6ee1'], [6, 7, '#5b6ee1'], [8, 2, '#8a9bff']] : null);
+
 
 /* ---------- Item icons (9x9) ---------- */
 const ICONS = {
