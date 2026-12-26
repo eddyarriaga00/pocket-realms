@@ -1751,3 +1751,15 @@ body.quietCottage #hud #hotbar{bottom:calc(var(--sb,0px) + 15px)!important;gap:1
 .lecture-book .cl-pips u.on{background:#e4b2c9}
 .lecture-book .cv-body button{min-height:44px;border-radius:3px;border:1px solid #9d876d;color:#f5eadd;background:#d8a86418;font:600 15px/1.25 Georgia,serif;white-space:normal}
 .lecture-book .cv-body button:active{background:#d8a86442}
+
+/* Reach every carried weapon even when the roaming HUD hides the hotbar. */
+body:is(.eclipseRoam,.termHud) #bag .uses.fieldWeapons{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(120px,100%),1fr));gap:6px;
+  margin:8px 0;overflow:visible;touch-action:pan-y;
+}
+body:is(.eclipseRoam,.termHud) #bag .fieldWeapons button{
+  min-height:44px;white-space:normal;min-width:0;padding:6px;
+}
+body:is(.eclipseRoam,.termHud) #bag .fieldWeapons button[aria-pressed=true]{
+  border:1px solid #edcda6;color:#fff2d9;background:#674638;
+}

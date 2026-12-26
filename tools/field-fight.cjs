@@ -1,0 +1,221 @@
+// Isolated saves. Stage stationary practice targets and incoming attacks,
+// then use the real hotbar, attacks, dodge, pause and reload in mobile WebKit.
+const {webkit}=require('playwright'),assert=require('node:assert/strict');
+(async()=>{
+  const browser=await webkit.launch({executablePath:process.env.WEBKIT});
+  try{
+    for(const college of [false,true]){
+      const layout=college?'wide':'tall';
+      if(process.argv[2]&&process.argv[2]!==layout)continue;
+      const p=await browser.newPage({viewport:college?{width:640,height:435}:{width:435,height:640},
+        isMobile:true,hasTouch:true,serviceWorkers:'block'});
+      const errors=[];
+      p.on('pageerror',e=>{console.error(e.message);errors.push(e.message)});
+      p.on('console',m=>{if(/frame failed|checkpoint failed|shader error/i.test(m.text()))errors.push(m.text())});
+      p.setDefaultTimeout(12000);
+      await p.route('https://**',r=>r.abort());
+      await p.route('**/js/game.js*',async r=>{
+        const res=await r.fetch();
+        await r.fulfill({response:res,body:await res.text()+`
+        window.arena={
+          stage(dx=18,dy=0,props={}){
+            enemies=[];
+            if(!this.origin){
+              // Pick a dry, unobstructed lane. A tree between us is a legitimate miss.
+              for(let j=0;j<24&&!this.origin;j++)outer:for(let i=-5;i<=4;i++){
+                const x=(440.5+i)*T,y=(214.4+j/2)*T;
+                for(let dx=0;dx<82;dx+=2)for(const dy of [-18,-12,-6,0])
+                  if(blocked(x+dx,y+dy,4))continue outer;
+                this.origin={x,y};break outer;
+              }
+              if(!this.origin)throw Error('No open lane');
+            }
+            Object.assign(P,{...this.origin,angle:0,comboT:0,atkCd:0,dashCd:0,stam:100,fp:100,iT:0,ward:0});
+            fieldLinks.reset();
+            const foe=mkEnemy('slime',P.x+dx,P.y+dy);
+            Object.assign(foe,{hp:2000,max:2000,fade:1,frozen:90},props);
+            enemies.push(foe);
+            this.foe=foe;
+          },
+          decoy(dx){
+            const hare=mkEnemy('hare',P.x+dx,P.y);
+            Object.assign(hare,{fade:1,frozen:90});
+            enemies.push(hare);
+          },
+          spar(){
+            this.foe.dead=true;
+            const bot={name:'Rowan',lvl:1,x:P.x+50,y:P.y,bot:true};
+            duel={bot,hp:50,max:50,t:0,floor:P.maxHp*.15,start:time};
+          },
+          opponent(){return duel.bot},
+          endSpar(){duel=null},
+          checkYield(){
+            const b=duel.bot;
+            b.x=P.x+14; P.iT=P.dashT=P.rollT=0;
+            P.hp=duel.floor+1;P.ward=1;
+            duelStrike(b);
+            const blocked=!!duel&&P.ward===0;
+            if(!blocked)return [false];
+            P.iT=0; P.hp=duel.floor+7;
+            duelStrike(b);
+            return [blocked,!duel,P.hp>=Math.round(P.maxHp*.3),!!P.dead];
+          },
+          contact(){wildHit(10,P.x+10,P.y);return pdT>0},
+          state(){
+            return {guard:duel?.hp,id:wepId(),hp:this.foe?.hp,health:P.hp,shots:P.stats.shots||0,fp:P.fp,stam:P.stam,
+              form:G3.fieldForm,guardPose:G3.fieldGuard,charge:BRAWL.charge,heavy:P.stats.charged||0,cd:P.atkCd,dash:P.dashCd,
+              arrows:arrows.length,paused,angle:P.angle,held:holdAtk,swim:P.swim,ward:warded()};
+          }
+        };`});
+      });
+      await p.addInitScript(college=>{
+        const key='pocketrealms.save.v2';
+        if(localStorage.getItem(key))return;
+        const lostForest={campaign:true,edition:1,age:college?18:15,step:college?21:11,awakened:true,
+          mode:'standard',done:college,college,away:!college,seen:{farewell:'wrist'}};
+        const stats={lostForest,wep:{cur:'blade',own:['blade','fist','bow','twin','charm']},
+          footwork:{xp:12},festDay:new Date().toDateString()};
+        localStorage.setItem(key,JSON.stringify({v:3,wv:3,floor:1,x:440.5*16,y:214.4*16,hp:118,maxHp:118,
+          food:92,warm:99,name:'Ash',lvl:4,xp:1,day:4,t:.25,inv:{wood:7},stats}));
+      },college);
+      const start=async()=>{
+        await p.tap('#start.ready #tapGo');
+        await p.waitForSelector('#boot',{state:'hidden'});
+        await p.waitForFunction(()=>window.arena&&!__game.paused);
+      };
+      const state=()=>p.evaluate(()=>arena.state());
+      const stage=(...args)=>p.evaluate(args=>arena.stage(...args),args);
+      const ready=()=>p.waitForFunction(()=>__game.P.atkCd<=0);
+      const attack=()=>p.tap('#bAtk');
+      const swap=async id=>{
+        if(college)await p.tap('#hbW [data-wep="'+id+'"]');
+        else{
+          await p.tap('#bPhone');
+          await p.tap('#ecPause [data-p=arts]');
+          if(id==='bow'){
+            await p.waitForSelector('[data-stance=bow]');
+            await shot('before');
+          }
+          const choice=(await state()).id===id?'fist':id;
+          await p.tap('[data-stance="'+choice+'"]');
+          if(id==='bow')await shot('weapons');
+          await p.tap('#bagClose');
+          if(await p.locator('#ecPause').count())await p.tap('[data-p=resume]');
+        }
+        await ready();
+      };
+      const shot=async id=>{if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/'+layout+'-'+id+'.jpg'})};
+      try{
+        await p.goto((process.env.BASE||'http://127.0.0.1:8203')+'/play.html');
+        await start();
+        await stage(68);
+        await shot('arena');
+        await swap('bow');
+        await attack();
+        await p.waitForFunction(()=>__game.P.stats.shots>0);
+        await p.waitForFunction(()=>arena.state().arrows===0);
+        console.log(layout,'bow',await state());
+        assert.ok((await state()).hp<2000,'bow missed stationary target');
+        await stage(50);
+        await p.evaluate(()=>arena.spar());
+        await attack();
+        await p.waitForFunction(()=>arena.state().guard<50);
+        assert.deepEqual(await p.evaluate(()=>arena.checkYield()),[true,true,true,false]);
+        console.log(layout,'ranged duel, ward and nonlethal yield passed');
+        await stage(55);
+        await swap('charm');await attack();
+        await p.waitForFunction(()=>arena.foe.hp<2000);
+        assert.ok((await state()).fp<91);
+        await p.keyboard.press('Digit3');
+        assert.equal((await state()).id,'charm','locked art switched weapon');
+        await stage(42);
+        await p.evaluate(()=>{
+          // A hare closer than the threat should not turn a thrust around.
+          arena.decoy(-14);
+        });
+        await p.tap('#bA1');
+        await p.waitForFunction(()=>arena.foe.hp<2000&&!__game.P.art);
+        assert.equal((await state()).id,'blade');
+        await stage(16);
+        await p.tap('#bA2');
+        await p.waitForFunction(()=>arena.foe.hp<2000&&!__game.P.art);
+        await stage(20);
+        await p.evaluate(()=>{__game.P.charge=100});
+        await p.waitForSelector('#bStorm.ready');
+        await shot('burst');
+        await p.tap('#bStorm');
+        await p.waitForFunction(()=>arena.foe.hp<2000&&__game.P.charge<100);
+        console.log(layout,'locked art, Comet Thrust, Gale Whirl and burst passed');
+        await stage();
+        await swap('twin');await attack();
+        await p.waitForFunction(()=>arena.foe.hp<2000);
+        await ready();
+        assert.ok((await state()).hp<=1996);
+        await swap('twin');
+        assert.equal((await state()).id,'fist');
+        await stage();
+        for(let i=0;i<5;i++){
+          await ready();
+          const hp=await p.evaluate(()=>{
+            const {P}=__game;
+            Object.assign(arena.foe,{x:P.x+17,y:P.y,kx:0,ky:0});
+            return arena.foe.hp;
+          });
+          await attack();
+          assert.ok((await state()).hp<hp,'missed punch '+i);
+          assert.equal((await state()).guardPose,true);
+          if(i>=3)assert.equal((await state()).form,i===3?'body':'rise');
+        }
+        console.log(layout,'bow, charm, twins and five punch chain passed');
+        await ready();await stage();
+        await swap('blade');
+        await p.evaluate(()=>{
+          arena.spar();
+          Object.assign(arena.opponent(),{x:__game.P.x-16});
+        });
+        await attack();
+        await p.waitForFunction(()=>arena.state().guard<50);
+        await p.evaluate(()=>arena.endSpar());
+        await ready();await stage();
+        await attack();await ready();await attack();
+        // Resolve contact on the same frame as the dash, even under slow rendering.
+        await p.evaluate(()=>{
+          const {P}=__game;
+          const hit=()=>{
+            if(P.dashT>0){
+              const hp=P.hp;
+              arena.dodged=arena.contact()&&P.hp===hp;
+            }else requestAnimationFrame(hit);
+          };
+          requestAnimationFrame(hit);
+        });
+        await p.tap('#bDash');
+        const step=await state();
+        assert.ok(step.dash>0&&step.dash<=.22,'two-hit quickstep '+step.dash);
+        await p.waitForFunction(()=>__game.P.dashT<=0);
+        assert.equal(await p.evaluate(()=>arena.dodged),true);
+        await ready();
+        await stage(30);
+        await p.keyboard.down('j');
+        await p.waitForFunction(()=>arena.state().charge>0);
+        const prior=await state();
+        await p.evaluate(()=>window.dispatchEvent(new Event('blur')));
+        await p.keyboard.up('j');
+        await p.waitForTimeout(500);
+        assert.equal((await state()).heavy,prior.heavy,'blur fired a charged attack');
+        const health=(await state()).health;
+        await stage(17,0,{kind:'wolf',state:'lunge',st:.36,la:Math.PI,frozen:0,trial:true});
+        await p.waitForFunction(h=>__game.P.hp<h,health);
+        const hit=(await state()).health;
+        await p.waitForTimeout(200);
+        assert.ok((await state()).health>=hit,'one lunge damaged twice'); // passive healing may tick
+        console.log(layout,'wolf lunge',health,'to',hit);
+        await p.reload();await start();
+        assert.equal((await state()).id,'blade');
+        assert.deepEqual(errors,[]);
+        console.log(layout,'quickstep, interruption and reload passed');
+      }catch(e){await shot('failed');console.error(await state());throw e}
+      finally{await p.close()}
+    }
+  }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});
