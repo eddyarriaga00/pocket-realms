@@ -3,6 +3,36 @@
 // surface (cups, plates with food, phones, bottles, cans, vapes). The small things are batched into two instanced
 // meshes per room (boxes and cylinders), so a room full of clutter still costs a handful of draw calls on a phone.
 import * as T from 'three';
+
+// Back the upper edges of a cutaway room when the lens is low enough
+// to see over its walls. One inward-facing mesh, open toward the mat.
+export function roomCeiling(group,width,depth,eaves,tint,openRoof=false){
+  const roof=4.6, x=width+.04, z=depth+6, y=eaves-.04;
+  const vertices=[],colors=[],tone=new T.Color(tint);
+  function face(a,b,c,d){
+    for(const v of [a,b,c,a,c,d]){
+      vertices.push(...v);
+      const shade=v[1]===roof ? .38 : 1;
+      colors.push(tone.r*shade,tone.g*shade,tone.b*shade);
+    }
+  }
+  const a=[-.04,roof,-.04],b=[x,roof,-.04],c=[x,roof,z],d=[-.04,roof,z];
+  if(!openRoof)face(a,b,c,d);
+  face([-.04,y,-.04],[x,y,-.04],b,a);
+  face([-.04,y,z],[-.04,y,-.04],a,d);
+  face([x,y,-.04],[x,y,z],c,b);
+  // Return the side walls past the cutaway so a sideways view cannot
+  // see the water under the isolated interior map.
+  face([-.04,-.1,depth],[-.04,-.1,0],[-.04,y,0],[-.04,y,depth]);
+  face([x,-.1,0],[x,-.1,depth],[x,y,depth],[x,y,0]);
+  face([0,-.1,z],[0,-.1,depth],[0,eaves,depth],[0,eaves,z]);
+  face([width,-.1,depth],[width,-.1,z],[width,eaves,z],[width,eaves,depth]);
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  group.add(new T.Mesh(geo,new T.MeshBasicMaterial({vertexColors:true})));
+}
+
 const GLASS = ['#3fae8a', '#5fa8e0', '#b57aff', '#ff9be3', '#cfe8ff', '#2f8c6a', '#e8576a'];
 const MUG = ['#ffffff', '#ffd6e0', '#cfe8ff', '#d8f5ec', '#e8dcff', '#2a2f3c', '#ff9ab8'];
 const SHOE = [['#f4f5f8', '#ff6ad5'], ['#16181f', '#f4f5f8'], ['#2a3f8c', '#f4f5f8'], ['#ff6ad5', '#f4f5f8'], ['#5fe0c8', '#2a2f3c'], ['#c9d2e4', '#3a4152'], ['#8a3a4a', '#16181f'], ['#b57aff', '#f4f5f8']];

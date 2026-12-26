@@ -5,7 +5,7 @@ import {deskKit} from './kitbag.js';
 // a wardrobe, a desk with a monitor, a teal couch facing the TV, a kitchen run with a fridge, a genkan by the door with
 // shoes, plants, and a shelf whose trophies fill in as you earn feats.
 import * as T from 'three';
-import { makeClutter } from './clutter.js';
+import { roomCeiling, makeClutter } from './clutter.js';
 const W = 14, H = 9, WH = 2.4;
 function canvasTex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; t.userData = { c }; return t; }
 function skyline(night) { return canvasTex(512, 160, (x, w, h) => {
@@ -18,16 +18,20 @@ function skyline(night) { return canvasTex(512, 160, (x, w, h) => {
 export function buildHome(tm, glowTex) { // glowTex: a soft round sprite for steam
   const g = new T.Group(), lam = c => new T.MeshLambertMaterial({ color: c }), basic = (c, o = {}) => new T.MeshBasicMaterial({ color: c, toneMapped: false, ...o });
   const box = (w, h, d, x, y, z, m, cast = false) => { const b = new T.Mesh(new T.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = cast; b.receiveShadow = true; g.add(b); return b; };
-  // the oak floor
+  // Continue the oak boards through the cutaway behind the mat.
+  const depth=H+4;
   const oak = canvasTex(256,256,oakBoards);
-  oak.wrapS = oak.wrapT = T.RepeatWrapping; oak.repeat.set(W / 2, H / 2);
-  { const s = lam('#8a6a4a'); const f = new T.Mesh(new T.BoxGeometry(W, 0.3, H), [s, s, new T.MeshLambertMaterial({ map: oak }), s, s, s]); f.position.set(W / 2, -0.15, H / 2); f.receiveShadow = true; g.add(f); }
+  oak.wrapS = oak.wrapT = T.RepeatWrapping; oak.repeat.set(W / 2, depth / 2);
+  { const s = lam('#8a6a4a'); const f = new T.Mesh(new T.BoxGeometry(W, 0.3, depth), [s, s, new T.MeshLambertMaterial({ map: oak }), s, s, s]); f.position.set(W / 2, -0.15, depth / 2); f.receiveShadow = true; g.add(f); }
   // walls: warm white, a wood skirting, dark caps seen from above; a wide window in the north wall
   const wallM = lam('#f6f0e8'), capM = basic('#1c2030'), skirt = lam('#a87a52'), t = 0.2;
   const wall = (w, h, d, x, y, z) => { box(w, h, d, x, y, z, wallM); box(w + 0.02, 0.05, d + 0.02, x, y + h / 2 + 0.025, z, capM).receiveShadow = false; };
   wall(3.4, WH, t, 1.7, WH / 2, -t / 2); wall(4.5, WH, t, 9.5 + 2.25, WH / 2, -t / 2); wall(6.1, 0.6, t, 6.45, 0.3, -t / 2); wall(6.1, 0.35, t, 6.45, WH - 0.175, -t / 2);
   wall(t, WH, H, -t / 2, WH / 2, H / 2); wall(t, WH, H, W + t / 2, WH / 2, H / 2);
-  const SH = 1.0; wall(6.2 + t, SH, t, 3.1 - t / 2, SH / 2, H + t / 2); wall(6.2 + t, SH, t, 7.8 + 3.1 + t / 2, SH / 2, H + t / 2); // the near wall cut low so the camera sees in
+  for(const x of [3.1,10.9]){
+    const front=new T.Mesh(new T.PlaneGeometry(6.2,1),wallM);
+    front.position.set(x,.5,H);front.rotation.y=Math.PI;g.add(front);
+  }
   for (const [w, d, x, z] of [[W, 0.02, W / 2, 0.01], [0.02, H, 0.01, H / 2], [0.02, H, W - 0.01, H / 2]]) box(w, 0.1, d, x, 0.05, z, skirt);
   // the window: frame, mullions, the skyline beyond, pink curtains
   const dayT = skyline(false), nightT = skyline(true), view = new T.Mesh(new T.PlaneGeometry(6.4, 1.6), new T.MeshBasicMaterial({ map: dayT, toneMapped: false })); view.position.set(6.45, 1.4, -0.35); g.add(view);
@@ -35,7 +39,8 @@ export function buildHome(tm, glowTex) { // glowTex: a soft round sprite for ste
   box(6.2, 0.04, 0.3, 6.45, 0.6, 0.1, lam('#e8e2d8'));
   for (const x of [3.1, 9.8]) { const c = box(0.5, 1.9, 0.08, x, 1.25, 0.15, tm('#ff9ab8')); c.castShadow = false; } box(7.6, 0.04, 0.04, 6.45, 2.22, 0.15, lam('#9aa4b8'));
   // the dark frame round the room
-  const voidM = basic('#0b0d16', { fog: false }); for (const [w, d, x, z, y] of [[160, 70, W / 2, -35 - t - 0.4, WH + 0.02], [160, 70, W / 2, H + 35 + t, SH + 0.02], [70, H + t * 2 + 0.8, -35 - t, H / 2 - 0.4, WH + 0.02], [70, H + t * 2 + 0.8, W + 35 + t, H / 2 - 0.4, WH + 0.02]]) { const v = new T.Mesh(new T.PlaneGeometry(w, d).rotateX(-Math.PI / 2), voidM); v.position.set(x, y, z); g.add(v); }
+  roomCeiling(g,W,H,WH,'#9e897b');
+  const voidM = basic('#0b0d16', { fog: false }); for (const [w, d, x, z, y] of [[160, 70, W / 2, -35 - t - 0.4, WH + 0.02], [70, H + t * 2 + 0.8, -35 - t, H / 2 - 0.4, WH + 0.02], [70, H + t * 2 + 0.8, W + 35 + t, H / 2 - 0.4, WH + 0.02]]) { const v = new T.Mesh(new T.PlaneGeometry(w, d).rotateX(-Math.PI / 2), voidM); v.position.set(x, y, z); g.add(v); }
   { const v = new T.Mesh(new T.PlaneGeometry(200, 200).rotateX(-Math.PI / 2), voidM); v.position.set(W / 2, -0.32, H / 2); g.add(v); }
   // the bed: oak frame, white sheet, pink duvet, two pillows, a headboard; a bedside table with a lamp
   box(3.75, 0.3, 2.45, 11.875, 0.15, 1.475, tm('#a87a52'), true); box(3.6, 0.22, 2.3, 11.875, 0.41, 1.475, lam('#f4f6fa'));

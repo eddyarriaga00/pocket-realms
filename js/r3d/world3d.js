@@ -1447,7 +1447,7 @@ export async function createR3D(G) {
   let konFx = null; const konMan = { name: 'Clerk Hana' }, konLook = look3({ hair: 'moss', style: 'long' }, { sword: false, avatar: 5, face: 3, modern: 1, shirt: '#ffffff', coat: '#3a8fd8', trim: '#5fe0c8', legs: '#2a2f3c', boots: '#16181f', cap: null });
   function konDraw(dt, t) {
     const v = G.kon; if (!v) { if (konFx) konFx.g.visible = false; return; } if (!konFx) { konFx = buildKonbini(tm, glowTex); scene.add(konFx.g); }
-    const F = konFx; F.g.visible = true; F.g.position.set(v.x, WL + 0.04, v.y);
+    const F = konFx; F.front.visible=camera.position.z<v.y+F.H; F.g.visible = true; F.g.position.set(v.x, WL + 0.04, v.y);
     const hx = G.P.x / TS - v.x, hz = G.P.y / TS - v.y, open = Math.abs(hx - 6) < 1.8 && hz > 7.1 ? 1 : 0; F.dk = (F.dk || 0) + (open - (F.dk || 0)) * Math.min(1, dt * 6);
     for (const q of F.doors) q.d.position.x = 6 + q.s * (0.5 + F.dk * 0.95);
     const al = v.alarm > 0 && v.alarm < 25, blink = al && Math.sin(t * 14) > 0; F.alarm.material.opacity = al ? (blink ? 0.9 : 0.15) : 0; F.bulb.material.color.set(blink ? '#ff2f55' : '#5a1020');
@@ -4278,7 +4278,8 @@ export async function createR3D(G) {
   const bm = (color, add) => new T.MeshBasicMaterial({ color, transparent: true, depthWrite: false, side: T.DoubleSide, blending: add ? T.AdditiveBlending : T.NormalBlending, fog: !add });
   const flatG = g => { g.rotateX(-Math.PI / 2); return g; };
   let bossWide = 0, bossSide = 0, bossLift = 0;
-  let camLift = 0, followHeight = 0, followX = 0, followZ = 0, followChapter;
+  let roomHeading = null;
+  let camLift = 0, followHeight = 0, followX = 0, followZ = 0, followSpace = null;
   const G_RING = flatG(new T.RingGeometry(0.93, 1, 48)), G_DISC = flatG(new T.CircleGeometry(1, 40)), G_PLANE = flatG(new T.PlaneGeometry(1, 1)), G_ARC = flatG(new T.RingGeometry(0.75, 1.55, 20, 1, -1.05, 2.1)), G_ARC2 = flatG(new T.RingGeometry(1.2, 1.5, 20, 1, -0.9, 1.8)), G_BAND = flatG(new T.RingGeometry(0.8, 1, 40));
   const pTele = pool(() => { const g = new T.Group(), a = new T.Mesh(G_RING, bm('#7be08f')), b = new T.Mesh(G_DISC, bm('#7be08f')); g.add(a, b); g.userData = { a, b }; return g; });
   const pLane = pool(() => new T.Mesh(G_PLANE, bm('#ff8a3a')));
@@ -4695,7 +4696,6 @@ export async function createR3D(G) {
   // never jitters, a flick on the touch screen keeps turning a moment after the thumb lifts, sensitivity and invert-Y come from Settings,
   // and the follow-cam waits a while after you look around yourself, so the two never fight.
   let tuneYaw = 0.7, tuneView = 0; const ZMIN = 3, ZMAX = 22, zSave = () => { clearTimeout(zSave.t); zSave.t = setTimeout(() => { try { localStorage.setItem('pr.zoom', cam.distT.toFixed(2)); } catch {} }, 400); }, Z0 = (() => { try { const v = +localStorage.getItem('pr.zoom'); return v >= 3 && v <= 22 ? v : 9; } catch { return 9; } })();
-  const cotCam = { y: 0, p: 0, d: 0, s: 0 };
   const cam = { yaw: 0, pitch: 0.46, dist: Z0, distT: Z0, drag: null, tid: null, moved: 0, pY: 0, pP: 0, spin: 0, vY: 0, lt: 0, manualAt: 0, follow: 0, pitchTo: null };
   const CAM_PMIN = 0.1, CAM_PMAX = 1.32, sens = () => (G.camSens ? G.camSens() : 1), invY = () => (G.invY && G.invY() ? -1 : 1);
   const freeTarget = e => e.target === cv, locked = () => document.pointerLockElement === cv;
@@ -5287,18 +5287,27 @@ export async function createR3D(G) {
     // camera: orbit the player
     camInput(dt);
     const F = foc(), px = F.x / TS, pz = F.y / TS, py = gy(F.x, F.y) + (P.riding ? 1.6 : 1.3 * PS) + (P.pk ? P.pk.alt : 0) + (monoY || 0);
-    /* indoors the camera aims a little into the room when you stand near the open front, so the screen shows the room and not the dark outside it */
     const interior=G.started&&G.room;
-    // At the college mat the narrow landscape view used to cut the
-    // student off below the hotbar. Keep the lens inside the south wall.
-    const roomChapter=interior?.L?.chapter;
-    const aimLimit=interior?.L?.house?.college?(camera.aspect<1?7.32:7.68):roomChapter?6.38:7;
-    const pzT=interior?pz-clamp(pz-(interior.y+aimLimit),0,interior.L.chapter?2.82:1)*(interior.L.chapter==='keeperHome'?.4:1):pz;
+    const home=G.started&&G.home, shop=G.started&&G.kon;
+    const building=interior||home||shop;
+    // All these entrances are on the south face. Cut on the threshold,
+    // looking into the room on arrival and back at the door on departure.
+    // Clear queued swipes too, so a flick cannot spin through the facade.
+    const space=interior?.key ?? (home?'property':shop?'mart':null);
+    const transfer=space!==followSpace;
+    if(transfer){
+      followSpace=space;
+      cam.yaw=cam.pY=cam.pP=cam.spin=cam.vY=cam.follow=0;
+      cam.yawTo=cam.pitchTo=null;
+      cam.pitch=building ? .34 : .31;
+      camLift=cineK=0;cineN=null;
+      clearance.reset();
+    }
+    const pzT=building?pz-clamp((pz-building.y-.5)*.22,0,.45):pz;
     // Story framing adjusts tgt later in the frame. Keep that offset out of
     // the terrain follower or uneven frame times make a stationary lens bob.
     // College wings reuse the same coordinates as the hall.
-    if (first || roomChapter!==followChapter || Math.hypot(px - followX, pzT - followZ) > 12) {
-      followChapter=roomChapter;
+    if (first || transfer || Math.hypot(px - followX, pzT - followZ) > 12) {
       // A room transfer cuts the follow target. Release the old shot on
       // the same frame or the indoor lens looks back across the world.
       storyK=0;storyShot=null;storyId='';storyOff=0;
@@ -5309,7 +5318,13 @@ export async function createR3D(G) {
       followHeight+=(py-followHeight)*(-Math.expm1(-6*dt));
     }
     tgt.set(followX,followHeight,followZ);
-    const ind = G.indoor, show = !G.started, sh = G.shake(); let dist = (ind ? (G.sub ? clamp(cam.dist * 1.2, 8, 15) : G.room ? clamp(cam.dist * 1.7, 11, 21) : clamp(cam.dist * 0.8, 4, G.kon || G.home ? 11 : 8)) : cam.dist) * PS * (P.car ? (P.car.bike ? 1.12 : P.car.boat ? 1.3 : 1.45) + Math.min(0.35, Math.abs(P.car.v) / 900) : P.pk && P.pk.mode === 'fly' ? 2.1 : P.pk && P.pk.mode === 'glide' ? 1.3 : G.onBus ? 2.0 : 1), pitch = ind ? Math.max(cam.pitch, G.kon || G.home ? 0.82 : G.room ? 0.74 : G.sub ? 0.74 : 0.95) : P.pk && P.pk.mode === 'fly' ? Math.min(cam.pitch, 0.42) : cam.pitch, yaw = cam.yaw;
+    const ind=G.indoor, show=!G.started, sh=G.shake();
+    const range=ind ? (G.sub ? clamp(cam.dist*1.2,8,15) : clamp(cam.dist*.8,4,8)) : cam.dist;
+    const travel=P.car ? (P.car.bike ? 1.12 : P.car.boat ? 1.3 : 1.45)+Math.min(.35,Math.abs(P.car.v)/900)
+      : P.pk?.mode==='fly' ? 2.1 : P.pk?.mode==='glide' ? 1.3 : G.onBus ? 2 : 1;
+    let dist=range*PS*travel, yaw=cam.yaw;
+    let pitch=ind ? (G.sub ? Math.max(cam.pitch,.74) : clamp(cam.pitch,.24,.52))
+      : P.pk?.mode==='fly' ? Math.min(cam.pitch,.42) : cam.pitch;
     if (frameChild && !frameChild.asElias && !ind && !show) dist *= 0.8; /* a seven-year-old is small: bring the lens in so he fills the same share of the frame */
     // Let the horizon open up over the saddle without taking over the stick.
     if(FL===1&&frameChild?.eliasMounted&&P.riding&&!ind&&!show&&px>450&&px<469 && !cam.drag && !cam.pinch && !G.gentle && G.autoCam()){
@@ -5319,17 +5334,30 @@ export async function createR3D(G) {
       pitch+=(Math.min(pitch,.165)-pitch)*weight;
     }
     if (!show && !ind && P.pk?.mode==='roof') pitch=Math.max(pitch,.25);
-    if (G.room && !show) { const w = Math.atan2(Math.sin(cam.yaw), Math.cos(cam.yaw)), c = clamp(w, -0.6, 0.6); if (c !== w) cam.yaw += (c - w) * Math.min(1, dt * 5); yaw = cam.yaw; } // in a building, look in through the open front wall
-    /* the cottage: a nearer, lower lens than other rooms. It drifts round to look into the room from the side
-       you stand on, drops toward the hearth and lifts by the door, and breathes very slightly when you are still */
-    if(interior?.L?.chapter==='keeperHome'&&!show){
-      const lx=px-interior.x,lz=pz-interior.y,k=Math.min(1,dt*1.5);
-      dist=clamp(cam.dist*1.15,6.5,15)*PS;pitch=Math.max(cam.pitch,.6);
-      cotCam.y+=(clamp((7-lx)*.07,-.42,.42)-cotCam.y)*k;
-      cotCam.p+=((lz<3.2?-.08:lz>7.6?.07:0)-cotCam.p)*k;
-      cotCam.d+=((lz<3.2?-.9:0)-cotCam.d)*k;
-      const still=P.moving?0:1;cotCam.s+=(still-cotCam.s)*Math.min(1,dt*.8);
-      yaw+=cotCam.y+(G.gentle?0:Math.sin(t*.23)*.035*cotCam.s);pitch+=cotCam.p;dist+=cotCam.d*PS-(G.gentle?0:.25*cotCam.s*PS);
+    if(building){
+      // Keep the stick and the view aligned. The lens can pan across the
+      // room and zoom, but never swing behind a solid side or back wall.
+      const angle=Math.atan2(Math.sin(cam.yaw),Math.cos(cam.yaw));
+      yaw=cam.yaw=clamp(angle,-.58,.58);
+      if(angle!==yaw){
+        cam.spin=cam.pY=cam.vY=cam.follow=0;
+        cam.yawTo=null;
+      }
+      pitch=cam.pitch=clamp(cam.pitch,.24,.49);
+      // Honour the saved zoom at both ends of its range.
+      const near=camera.aspect>1 ? 3.95 : 3.5;
+      dist=4.86+(cam.dist-9)*(cam.dist<9 ? (4.86-near)/(9-ZMIN) : 1.44/(ZMAX-9));
+      // In the passage between bed and bookcase, shoot along the shelf
+      // from the aisle. Blend by position so standing still stays still.
+      if(interior && (space==='keeperHome'||space==='washHome')){
+        const side=1-T.MathUtils.smoothstep(followX-interior.x,1.48,2.55);
+        const passage=1-T.MathUtils.smoothstep(Math.abs(followZ-interior.y-4.2),1.15,3);
+        // Use the damped focus, not stick activity. Letting go of a
+        // touch must never put the camera inside the bookcase.
+        const w=side*passage;
+        yaw+=(1.34-yaw)*w;
+        dist+=(3.8-dist)*w;
+      }
     }
     // A conversation stays in the room. Walking away releases the shot.
     const family=interior?.L?.house;
@@ -5441,7 +5469,8 @@ export async function createR3D(G) {
     // the player in control. Only authored framing may cut scenery away.
     const framed=storyShot&&(storyShot.at||storyShot.yaw!=null||storyShot.orbit);
     const orbit=!show&&!ind&&!framed&&!G.cine&&!G.cut&&!api.dbgCam&&!G.studio&&!P.car?.air&&!G.burstCine;
-    const roomOrbit=ind&&G.room&&!show&&!storyShot&&!G.cine&&!G.cut&&!api.dbgCam&&!G.studio;
+    const buildingOrbit=building&&!storyShot&&!G.cine&&!G.cut&&!api.dbgCam&&!G.studio;
+    const roomOrbit=buildingOrbit&&interior;
     if(orbit){
       const lens=camera.position;
       clearance.begin(tgt,lens,camera.near,camera.fov,camera.aspect);
@@ -5506,21 +5535,32 @@ export async function createR3D(G) {
       clearance.apply(lens,dt);
     }else if(!roomOrbit)clearance.reset();
     const floorY = Math.max(hRaw(camera.position.x, camera.position.z), WL) + 0.6; if (camera.position.y < floorY) camera.position.y = floorY;
-    /* inside a room the lens stays within the walls; if that squeezes it onto the hero (just through the door, back to the wall) it looks in from the room side instead of at a blank wall */
-    // The bolt close-ups are deliberately inside the free camera's collision radius.
-    const roomCam = (x0, x1, z0, z1) => { const c = camera.position; c.x = clamp(c.x, x0, x1); c.z = clamp(c.z, z0, z1); const dx = c.x - tgt.x, dz = c.z - tgt.z; if (!storyCamera?.bolt && dx * dx + dz * dz < 2.6) { const ux = (x0 + x1) / 2 - tgt.x, uz = (z0 + z1) / 2 - tgt.z, L = Math.hypot(ux, uz) || 1; c.x = clamp(tgt.x + ux / L * 2.6, x0, x1); c.z = clamp(tgt.z + uz / L * 2.6, z0, z1); } };
-    { const kv = G.kon; if (kv && !show) roomCam(kv.x + 0.4, kv.x + 11.6, kv.y + 0.5, kv.y + 8.7); }
-    { const hv = G.home; if (hv && !show) roomCam(hv.x + 0.4, hv.x + 13.6, hv.y + 0.5, hv.y + 9.6); }
-    { const rv = G.room; if (rv && !show) roomCam(rv.x + 0.4, rv.x + 13.6, rv.y + 0.5, rv.y + (storyShot||G.cine||G.cut||api.dbgCam?19:9.6)); }
+    roomHeading=null;
+    if(building){
+      const c=camera.position, x0=building.x+.4, x1=building.x+(shop?11.6:13.6);
+      const x=clamp(c.x,x0,x1);
+      // The south wall is a cutaway. Shortening the arm at the mat while
+      // retaining its height used to turn the camera almost vertical.
+      if(buildingOrbit && x!==c.x){
+        const radiusSq=(c.x-tgt.x)**2+(c.z-tgt.z)**2;
+        c.z=tgt.z+Math.sqrt(Math.max(0,radiusSq-(x-tgt.x)**2));
+      }
+      c.x=x;
+      c.z=clamp(c.z,building.y+.5,building.y+19);
+      if(buildingOrbit)roomHeading=Math.atan2(c.x-tgt.x,c.z-tgt.z);
+    }
     { const sv = G.sub; if (sv && !show) { camera.position.x = clamp(camera.position.x, sv.x + 0.4, sv.x + 23.6); camera.position.z = clamp(camera.position.z, sv.y + 1.0, sv.y + 14.5); } } // down in the station, the lens stays in the hall // in the store, the lens stays over the room
     if(roomOrbit){
-      const room=G.room;
+      const room=interior;
       clearance.begin(tgt,camera.position,camera.near,camera.fov,camera.aspect);
       for(const item of room.L.pieces){
         const kind=item[0];
         if(kind!=='shelf'&&kind!=='locker'&&kind!=='fridge')continue;
         clearance.box(room.x+item[1],room.y+item[2],item[3]/2,item[4]/2,WL+.04,kind==='shelf'?2:1.9);
       }
+      // When a tall prop leaves no usable shoulder shot, keep enough
+      // arm for the existing foreground fade to reveal the player.
+      clearance.limit=Math.max(clearance.limit,Math.min(1,3.25/clearance.range));
       clearance.apply(camera.position,dt);
     }
     // a stunt jump: the camera cuts to the side of the arc and watches the car fly across
@@ -6150,7 +6190,7 @@ export async function createR3D(G) {
     const dz = -V.z; V.applyMatrix4(camera.projectionMatrix); return [(V.x * 0.5 + 0.5) * W, (0.5 - V.y * 0.5) * Hh, dz];
   }
   function inView(x, y, m = 40) { if (Math.hypot(x / TS - tgt.x, y / TS - tgt.z) > 22) return false; const s = toS(x, y, 16), W = innerWidth * G.DPR, Hh = G.viewportHeight * G.DPR; return s[0] > -m * 2 && s[0] < W + m * 2 && s[1] > -m * 2 && s[1] < Hh + m * 4; }
-  const rot = (ix, iy) => { const c = Math.cos(cam.yaw), s = Math.sin(cam.yaw); return [ix * c + iy * s, -ix * s + iy * c]; }; // stick or keys, turned to follow the camera
+  const rot = (ix, iy) => { const a = roomHeading ?? cam.yaw, c = Math.cos(a), s = Math.sin(a); return [ix * c + iy * s, -ix * s + iy * c]; }; // stick or keys, turned to follow the camera
   function pick(cx, cy) { // the ground under a point on the screen, in world pixels
     V.set(cx / innerWidth * 2 - 1, 1 - cy / G.viewportHeight * 2, 0.5).unproject(camera).sub(camera.position).normalize(); let y0 = gy(G.P.x, G.P.y), hx = 0, hz = 0;
     for (let k = 0; k < 3; k++) { if (V.y > -0.01) return [G.P.x, G.P.y]; const u = (y0 - camera.position.y) / V.y; hx = camera.position.x + V.x * u; hz = camera.position.z + V.z * u; y0 = Math.max(hRaw(hx, hz), WL); }

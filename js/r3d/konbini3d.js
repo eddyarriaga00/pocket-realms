@@ -1,3 +1,4 @@
+import {roomCeiling} from './clutter.js';
 // The Aozora Mart interior: one group in room units (1 = a tile; x east, z south from the north-west corner, y up from the
 // floor). Built once, the first time you walk in. Shelves are filled with instanced packets in bright konbini colours,
 // fridges glow, laptops are lit, and a dark frame round the walls hides the sea the room is moored over.
@@ -11,23 +12,30 @@ export function buildKonbini(tm, glowTex) {
   const box = (w, h, d, x, y, z, m, cast = false) => { const b = new T.Mesh(new T.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = cast; b.receiveShadow = true; g.add(b); return b; };
   // floor: big pale tiles with grout, a little sheen
   const ft = canvasTex(256, 256, (x) => { x.fillStyle = '#e9edf2'; x.fillRect(0, 0, 256, 256); for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { x.fillStyle = (i + j) % 2 ? '#f4f6f9' : '#e3e8ef'; x.fillRect(i * 128 + 2, j * 128 + 2, 124, 124); } x.strokeStyle = 'rgba(120,130,150,.35)'; x.lineWidth = 3; x.strokeRect(0, 0, 256, 256); x.beginPath(); x.moveTo(128, 0); x.lineTo(128, 256); x.moveTo(0, 128); x.lineTo(256, 128); x.stroke(); });
-  ft.wrapS = ft.wrapT = T.RepeatWrapping; ft.repeat.set(W, H);
-  const floor = new T.Mesh(new T.BoxGeometry(W, 0.3, H), [lam('#cfd6e0'), lam('#cfd6e0'), new T.MeshLambertMaterial({ map: ft }), lam('#cfd6e0'), lam('#cfd6e0'), lam('#cfd6e0')]); floor.position.set(W / 2, -0.15, H / 2); floor.receiveShadow = true; g.add(floor);
+  const depth=H+4;
+  ft.wrapS = ft.wrapT = T.RepeatWrapping; ft.repeat.set(W, depth);
+  const floor = new T.Mesh(new T.BoxGeometry(W, 0.3, depth), [lam('#cfd6e0'), lam('#cfd6e0'), new T.MeshLambertMaterial({ map: ft }), lam('#cfd6e0'), lam('#cfd6e0'), lam('#cfd6e0')]); floor.position.set(W / 2, -0.15, depth / 2); floor.receiveShadow = true; g.add(floor);
   // walls: cream inside, a teal and pink brand stripe, dark caps you see from above
   const wallM = lam('#f4f1ea'), capM = basic('#1c2030'), t = 0.22;
   const wall = (w, d, x, z) => { box(w, WH, d, x, WH / 2, z, wallM); const c = box(w + 0.02, 0.06, d + 0.02, x, WH + 0.03, z, capM); c.receiveShadow = false; };
-  wall(W + t * 2, t, W / 2, -t / 2); wall(t, H, -t / 2, H / 2); wall(t, H, W + t / 2, H / 2); wall(5 + t, t, 2.5 - t / 2, H + t / 2); wall(5 + t, t, 9.5 + t / 2, H + t / 2);
+  wall(W + t * 2, t, W / 2, -t / 2); wall(t, H, -t / 2, H / 2); wall(t, H, W + t / 2, H / 2);
   const stripe = (w, d, x, z, y, c) => box(w, 0.09, d, x, y, z, basic(c));
   for (const [y, c] of [[1.62, '#5fe0c8'], [1.73, '#ff6ad5']]) { stripe(W, 0.02, W / 2, 0.005, y, c); stripe(0.02, H, 0.005, H / 2, y, c); stripe(0.02, H, W - 0.005, H / 2, y, c); }
   // the dark frame round the room: hides the sea, and reads as the cut-away of a building
-  const voidM = basic('#0b0d16', { fog: false }); for (const [w, d, x, z] of [[160, 70, W / 2, -35 - t], [160, 70, W / 2, H + 35 + t], [70, H + t * 2, -35 - t, H / 2], [70, H + t * 2, W + 35 + t, H / 2]]) { const v = new T.Mesh(new T.PlaneGeometry(w, d).rotateX(-Math.PI / 2), voidM); v.position.set(x, WH + 0.02, z); g.add(v); }
+  roomCeiling(g,W,H,WH,'#9da6b3');
+  const voidM = basic('#0b0d16', { fog: false }); for (const [w, d, x, z] of [[160, 70, W / 2, -35 - t], [70, H + t * 2, -35 - t, H / 2], [70, H + t * 2, W + 35 + t, H / 2]]) { const v = new T.Mesh(new T.PlaneGeometry(w, d).rotateX(-Math.PI / 2), voidM); v.position.set(x, WH + 0.02, z); g.add(v); }
   { const v = new T.Mesh(new T.PlaneGeometry(200, 200).rotateX(-Math.PI / 2), voidM); v.position.set(W / 2, -0.32, H / 2); g.add(v); }
   // the doors: two glass leaves that slide apart, a bright street beyond, a mat
+  const front=new T.Group();
+  const start=g.children.length;
+  wall(5 + t, t, 2.5 - t / 2, H + t / 2); wall(5 + t, t, 9.5 + t / 2, H + t / 2);
   const glass = new T.MeshLambertMaterial({ color: '#bfe6ff', transparent: true, opacity: 0.28, depthWrite: false }), frame = lam('#9aa4b8');
   const street = new T.Mesh(new T.PlaneGeometry(2.4, WH), basic('#cfe6ff')); street.position.set(6, WH / 2, H + 0.3); street.rotation.y = Math.PI; g.add(street);
   const doors = []; for (const s of [-1, 1]) { const d = new T.Group(); const p = new T.Mesh(new T.BoxGeometry(1.0, WH - 0.15, 0.04), glass); p.position.y = (WH - 0.15) / 2; d.add(p); const f = new T.Mesh(new T.BoxGeometry(1.02, 0.06, 0.06), frame); f.position.y = WH - 0.15; d.add(f); d.position.set(6 + s * 0.5, 0, H + 0.02); g.add(d); doors.push({ d, s }); }
-  box(2.1, 0.12, 0.08, 6, WH - 0.06, H + 0.03, frame); box(2, 0.012, 1.1, 6, 0.006, H - 0.6, lam('#3a4152'));
+  box(2.1, 0.12, 0.08, 6, WH - 0.06, H + 0.03, frame);
   const logo = new T.Mesh(new T.PlaneGeometry(1.9, 0.38), new T.MeshBasicMaterial({ map: signTex('AOZORA MART', '#5fe0c8', '#ffffff', 512, 104), toneMapped: false })); logo.position.set(6, WH - 0.35, H - 0.13); logo.rotation.y = Math.PI; g.add(logo);
+  front.add(...g.children.slice(start));g.add(front);
+  box(2, 0.012, 1.1, 6, 0.006, H - 0.6, lam('#3a4152'));
   // packets on shelves: one instanced set of little boxes, one of bottles
   const packs = [], bottles = []; const addPack = (x, y, z, w, h, d) => packs.push([x, y, z, w, h, d]); const addBottle = (x, y, z, h) => bottles.push([x, y, z, h]);
   const shelfM = lam('#dfe3ea'), shelfD = lam('#a9b2c2');
@@ -83,7 +91,7 @@ export function buildKonbini(tm, glowTex) {
   // the alarm: a red beacon over the till that spins when the store is robbed
   const alarm = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: '#ff2f55', transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending })); alarm.position.set(10.3, 2.0, 4.2); alarm.scale.setScalar(3); g.add(alarm);
   const bulb = box(0.16, 0.12, 0.16, 10.3, 2.12, 1.86, basic('#5a1020'));
-  return { g, doors, screens, alarm, bulb, W, H, WH };
+  return { g, front, doors, screens, alarm, bulb, W, H, WH };
 }
 // an Aozora Bank ATM: a slim grey kiosk, a teal screen, a keypad, a card slot and a lit header. Its screen faces +z.
 export function buildAtm(tm) {
