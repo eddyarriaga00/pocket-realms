@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {crossingShot,ford} from '../js/eclipse/ford.js';
 import {trail} from '../js/eclipse/forest.js';
-import {chapterShot,gripShot,splintShot,movingShot,springShot,railShot} from '../js/eclipse/director.js';
+import {chapterShot,gripShot,splintShot,steadyShot,movingShot,springShot,railShot} from '../js/eclipse/director.js';
 
 for(const wide of [false,true]){
   const shot=t=>gripShot(440,214,1,t,wide);
@@ -95,4 +95,18 @@ for(const dialogueStop of ['fever','vigil']){
   const shot=chapterShot({step:16,seasons:true,interlude:true,dialogueStop,seen:{}},'tea','Lily',0,414.5,196.5,[]);
   assert.equal(shot.speaker,'Lily');
   assert(Math.abs(shot.at.y-196.5)<.1&&shot.dist>4);
+}
+
+// Daniel buckles once. A long pause on the choice should hold the
+// recovered pose, and reduced motion should start in that pose.
+for(const wide of [false,true]){
+  const shot=t=>steadyShot(t,false,wide);
+  assert.deepEqual(steadyShot(0,true,wide),steadyShot(99,true,wide));
+  assert.equal(shot(0).reach,0);
+  assert.equal(shot(.62).reach,1);
+  assert.equal(shot(.62).dip,1);
+  assert.ok(shot(1.8).dip<.5&&shot(1.8).dip>0);
+  assert.ok(shot(1.46).breath>shot(2.14).breath);
+  assert.ok(shot(2.86).breath>shot(2.14).breath);
+  assert.deepEqual(shot(4),shot(120));
 }

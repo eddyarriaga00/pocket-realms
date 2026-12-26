@@ -21,7 +21,7 @@ import {recipeBook} from './eclipse/recipe-book.js';
 import {slotWriter,protectedSlot} from './save-guard.js';
 import {frontier,outposts,outlandHit,outlandClutter} from './eclipse/outlands.js';
 import {groundPace,stanceGain,horseGait} from './locomotion.js';
-import {movingShot,springShot,railShot,gripShot,splintShot} from './eclipse/director.js';
+import {movingShot,springShot,railShot,gripShot,splintShot,steadyShot} from './eclipse/director.js';
 import {waitingMare} from './eclipse/settlement.js';
 import {fixedSteps, arriveAtGate, keepLive, recordPosition} from './simulation.js';
 import { bindHold } from './hold-input.js';
@@ -12688,7 +12688,7 @@ const G3 = {
     }
     const sc=this.directedView;
     const page=document.getElementById('forestScene');
-    if(sc?.memory||sc?.bolt||sc?.action==='splint')return sc;
+    if(sc?.memory||sc?.bolt||sc?.action==='splint'||sc?.action==='steady')return sc;
     if(sc?.id==='cine-birches'||sc?.id==='last-seal'||sc?.id==='birch-return'||!sc||!page?.dataset.shot||STUDIO||globalThis.__camOverride)return sc;
     const seconds=sc.elapsed??(performance.now()-page.pageStart)/1000;
     if(sc.action==='crossing'){
@@ -12854,6 +12854,14 @@ const G3 = {
       if(P.stats.lostForest?.campaign&&P.stats.lostForest.step===7&&
           !P.stats.lostForest.interlude&&(k==='rescue'||k==='broken'||k==='roots')){
         return {id:'cine-ford/'+page.pageIndex,action:'crossing',snap:true,gnd:true,low:1};
+      }
+      if(k==='splint'&&P.stats.lostForest?.step===8&&P.stats.lostForest.dialogueStop==='rest'&&!G3.indoor){
+        const t=(performance.now()-page.pageStart)/1000;
+        if(!page.knocks&&t>=.39){
+          page.knocks=1;
+          if(t<.76)sfx('rustle');
+        }
+        return steadyShot(t,this.gentle,innerWidth>gameHeight);
       }
       if(P.stats.lostForest?.campaign&&P.stats.lostForest.step===8&&!P.stats.lostForest.interlude&&
           (k==='splint'||k==='home'&&page.pageIndex===2)&&!G3.indoor){

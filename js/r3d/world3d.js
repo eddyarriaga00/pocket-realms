@@ -25,7 +25,7 @@ import {makeShelter,makeBench,makePineRoad,makeSupper,makeEchoTrail} from './she
 import {waitingMare} from '../eclipse/settlement.js';
 import {makeLongRoad} from './long-road.js';
 import {onRoad} from '../eclipse/hunt.js';
-import {chapterShot,sceneVisit,roadside as restMark} from '../eclipse/director.js';
+import {chapterShot,sceneVisit,lampCatch,roadside as restMark} from '../eclipse/director.js';
 import {rainshade,holdShade} from './raincraft.js';
 import {paving,bunting,tintPosts} from './causeway.js';
 import {streetLight} from './lanework.js';
@@ -3807,7 +3807,42 @@ export async function createR3D(G) {
     reach(healer.ch,'L',target,1,pole.set(-.3,-.6,-.4));
     return hero;
   }
-  function chapterCast(P,dt,t,witness){
+  // Three live skeletons. Daniel's right knee gives under him while the
+  // splinted left leg stays long. Both helpers reach for moving bones.
+  function steadyDaniel(P,look,dt,shot){
+    const {x,z}=lampCatch,{reach:hold,dip,breath,settle}=shot;
+    const y=gy(x*TS,z*TS);
+    const patient=person(daniel,daniel.look,(x-.05*dip)*TS,(z-.092*dip)*TS,Math.PI+.12,dt,{
+      always:true,still:true,height:daniel.height,snap:40,splint:true,talk:shot.speaking,
+      pitch:.036+.21*dip-.021*breath,roll:-.083*dip,alt:-.145*dip,
+      look:lookPoint.set(x-.36*settle,y+.28+.44*settle,z-.42)});
+    const man=patient.ch,target=fordWrist,pole=fordPole;
+    plant(man,'R',target.set(x+.115,y+.06,z-.082),dip,pole.set(.46,0,-1));
+    plant(man,'L',target.set(x-.093,y+.06,z-.29*dip),dip,pole.set(-.4,0,-1));
+    const helper=person(elena,elena.look,(x+.366)*TS,(z+.082)*TS,-2.64,dt,{
+      always:true,still:true,height:elena.height,snap:40,pitch:.05+.14*dip,
+      roll:-.041,look:lookPoint.set(x,y+.78+.05*breath,z-.21)});
+    const hero=person(P,look,(x-.472+.078*hold)*TS,(z-.22)*TS,1.31+.28*hold,dt,{
+      always:true,still:true,snap:40,pitch:.12*dip,weapon:'fist',unarmedScene:true,
+      look:heroLook.set(x,y+.88+.12*settle,z-.11)});
+    const child=hero.ch,healer=helper.ch;
+    healer.bones['DEF-upper_armL'].localToWorld(target.set(.015,-.04,.05));
+    reach(man,'R',target,1,pole.set(.2,.8,1));
+    man.root.localToWorld(target.set(-.22,1.03,-.052));
+    reach(healer,'L',target,1,pole.set(.8,-.52,.3));
+    man.root.localToWorld(target.set(-.145,1.22,.26));
+    reach(healer,'R',target,hold,pole.set(.4,-.52,-1));
+    child.root.localToWorld(target.set(.11,1.02,.18));
+    reach(man,'L',target,hold,pole.set(.13,-.86,-.41));
+    man.bones['DEF-upper_armL'].localToWorld(target.set(0,-.13,.053));
+    reach(child,'R',target,hold,pole.set(.2,-1,-.5));
+    man.root.localToWorld(target.set(.195,.961,-.13));
+    reach(child,'L',target,hold,pole.set(-.2,-.7,.62));
+    return hero;
+  }
+  let lampEscort=null,escortX,escortY,escortFrame=-1;
+  function chapterCast(P,dt,t,witness,busy){
+    lampEscort=null;
     lampHand=null;
     if(!frameChild&&markRig)markTick(null);
     if(kumo)kumo.root.visible=false;
@@ -3876,7 +3911,7 @@ export async function createR3D(G) {
         chore:{work:'atLamp',beat:witness.t,person:witness.name}});
       return;
     }
-    if(collegeShot?.action==='splint')return;
+    if(collegeShot?.action==='splint'||collegeShot?.action==='steady')return;
     if(collegeShot?.action==='crossing'){
       playCrossing(collegeShot,dt,t);
       return;
@@ -3953,28 +3988,48 @@ export async function createR3D(G) {
     const passingLamp=road&&Math.abs(P.y/TS-209.8)<1.15;
     const gather=road?clamp(Math.min((6.6-Math.abs(P.y/TS+.73-ford.z))/3,
       2.5-Math.abs(P.x/TS-ford.x)),0,1):0;
-    const brace=gather*gather*(3-2*gather);
+    // The last few steps to the cart are a shared walk. Break contact
+    // immediately when the player turns back, leaves or uses their hands.
+    const together=road&&f.dawn&&(f.seen?.rest==='song'||f.seen?.rest==='shoulder')&&
+      !f.seen.safeRoad&&!f.interlude&&f.line==null&&!f.away&&!G.indoor&&
+      Math.abs(P.x/TS-440.5)<.94&&P.y/TS>=207.5&&P.y/TS<212.25&&
+      (!P.moving||Math.sin(P.angle)<-.45)&&!P.stance&&!P.sit&&!P.dead&&!P.car&&!P.riding&&
+      !P.pk&&!P.art&&!G.board&&!G.swim&&!busy&&!G.fieldGuard&&!G.fishing&&
+      !G.photoPose&&!G.casting&&!(P.atkT>0||P.jT>0||P.dashT>0||P.aimT>0);
+    const brace=together?1:gather*gather*(3-2*gather);
     // Pick a lane once on approach, leaving the player in view. Changing
     // lane on every sidestep would send both escorts through the hero.
-    if(!brace)daniel.lane=0;
+    if(!gather)daniel.lane=0;
     else if(!daniel.lane)daniel.lane=P.x/TS<ford.x-.13?.51:-.51;
+    // Follow the actual stride once joined, but close the gap gradually
+    // when rejoining after a dodge, a conversation or a change of direction.
+    const follow=together&&escortFrame===frame-1;
+    const k=-Math.expm1(-(together?11:6)*dt);
     let patient;
     for(const [i,actor] of group.entries()){
       const side=i?1:-1;
       let x=road?(passingLamp?440.8*TS:P.x)+side*.72*TS:
         Math.max(414.9*TS,Math.min(419*TS,P.x+side*.79*TS));
-      if(brace)x+=((ford.x+daniel.lane+side*.218)*TS-x)*brace;
-      const y=P.y+(f.step===10?-.68:.73+(.48+side*.035)*brace)*TS;
+      if(together)x=P.x+(i?.78:.36)*TS;
+      else if(brace)x+=((ford.x+daniel.lane+side*.218)*TS-x)*brace;
+      const y=P.y+(together?(i?.18:.085):f.step===10?-.68:.73+(.48+side*.035)*brace)*TS;
+      if(follow){
+        actor.x+=P.x-escortX;
+        actor.y+=P.y-escortY;
+      }
       if(actor.walkStep!==f.step||Math.hypot(actor.x-x,actor.y-y)>3*TS){
         actor.x=x;actor.y=y;actor.walkStep=f.step;
       }
-      const k=1-Math.exp(-6*dt);
       actor.x+=(x-actor.x)*k;actor.y+=(y-actor.y)*k;
       const rig=person(actor,actor.look,actor.x,actor.y,brace>.05?Math.PI+side*.08:null,dt,{
         idleYaw:Math.atan2(P.x-actor.x,P.y-actor.y),height:actor.height,
         splint:actor===daniel,snap:5,pitch:brace*(i?.06:.19),roll:brace*(i?-.02:.075)});
       if(!brace||!rig)continue;
-      if(!i){patient=rig.ch;continue}
+      if(!i){
+        patient=rig.ch;
+        if(together&&Math.hypot(x-actor.x,y-actor.y)<.1*TS)lampEscort=patient;
+        continue;
+      }
       if(!patient)continue;
       const helper=rig.ch;
       const hold=brace*clamp((.8-helper.root.position.distanceTo(patient.root.position))/.29,0,1);
@@ -3985,6 +4040,7 @@ export async function createR3D(G) {
         reach(helper,'L',fordWrist,hold,fordPole.set(-.6,-.35,1));
       }
     }
+    if(together){escortFrame=frame;escortX=P.x;escortY=P.y}
   }
   // Reassess just the people already collected for labels, five times a second.
   let nextCourtesy=0;
@@ -4022,7 +4078,8 @@ export async function createR3D(G) {
       for(const item of markRig.lean)if(item.bone)item.bone.quaternion.copy(item.rest);
       markRig.leaning=false;
     }
-    chapterCast(P,dt,t,witness);
+    const busy=G.sceneHandsBusy;
+    chapterCast(P,dt,t,witness,busy);
     /* Elias's memory of the night the child arrived: the baby rides inside his coat, swaddled, with the brass bell tied on. */
     babyOn(chars.get(P), !!frameChild?.asElias && !frameChild.noBaby,frameChild?.rock,frameChild?.indoors);
     // Keep the rider attached through ward protection and a forced
@@ -4076,12 +4133,11 @@ export async function createR3D(G) {
     const equipped=G.gear||{};
     const opening=P.stats.lostForest;
     const atBell=opening?.step===1&&opening.line!=null&&!opening.interlude;
-    const busy=G.sceneHandsBusy;
     const bladeShot=busy?G.bladeScene:G.bracingBlade?{work:'shadeGrip',beat:2}:null;
     const firstBlade=bladeShot?.work==='carry'?null:bladeShot;
     const wep=bladeShot?'blade':busy?'fist':P.wep||'blade';
     const gun={pistol:1,smg:2,shotgun:2,rifle:2}[wep]||0;
-    const stow=P.workout||rideBoard||G.swim||P.dead||(P.car&&!gun)||(P.pk&&P.pk.mode!=='roof')||
+    const stow=!!lampEscort||P.workout||rideBoard||G.swim||P.dead||(P.car&&!gun)||(P.pk&&P.pk.mode!=='roof')||
       (P.riding&&!(P.stats.mounts||[]).includes('horse'))||P.sit||G.fishing;
     const firstToll=atBell&&opening.line===2;
     /* the helm sits back on the seat, not on the bow */
@@ -4103,7 +4159,7 @@ export async function createR3D(G) {
     const ferry=collegeShot?.action==='ferry';
     const stitches=collegeShot?.action==='stitches';
     const bandaging=collegeShot?.action==='splint';
-    const me = bandaging?tendDaniel(P,pl,dt,collegeShot):person(P, pl, ferry?472.722*TS:stitches?461.936*TS:heroX+Math.sin(helm)*seat, ferry?218.132*TS:stitches?209.894*TS:heroY+Math.cos(helm)*seat, ferry?1.91:stitches?2.35:art?Math.PI/2-art.a:firstBlade?Math.PI:Mo&&mu<.95?rideYaw-Math.PI/2*Math.min(1,Math.max(0,(.92-mu)/.24)):witness?Math.PI-.95*turnHome:vault?Math.PI:G.started ? (touch?Math.atan2(touch.pose.x-P.x/TS,touch.pose.z-P.y/TS):facing && !P.car ? Math.atan2(facing.x - F.x, facing.y - F.y) : rideBoard ? Math.PI + .72 - rideBoard.head + (rideBoard.trick && rideBoard.trick.k === 'spin' ? rideBoard.trick.u * Math.PI * 3 : 0) : Math.PI / 2 - P.angle) : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, {
+    const me = collegeShot?.action==='steady'?steadyDaniel(P,pl,dt,collegeShot):bandaging?tendDaniel(P,pl,dt,collegeShot):person(P, pl, ferry?472.722*TS:stitches?461.936*TS:heroX+Math.sin(helm)*seat, ferry?218.132*TS:stitches?209.894*TS:heroY+Math.cos(helm)*seat, lampEscort&&!P.moving?Math.PI:ferry?1.91:stitches?2.35:art?Math.PI/2-art.a:firstBlade?Math.PI:Mo&&mu<.95?rideYaw-Math.PI/2*Math.min(1,Math.max(0,(.92-mu)/.24)):witness?Math.PI-.95*turnHome:vault?Math.PI:G.started ? (touch?Math.atan2(touch.pose.x-P.x/TS,touch.pose.z-P.y/TS):facing && !P.car ? Math.atan2(facing.x - F.x, facing.y - F.y) : rideBoard ? Math.PI + .72 - rideBoard.head + (rideBoard.trick && rideBoard.trick.k === 'spin' ? rideBoard.trick.u * Math.PI * 3 : 0) : Math.PI / 2 - P.angle) : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, {
       look:ferry?heroLook.set(473.28,.29,217.76):stitches?heroLook.set(462.23,marker?.tree.position.y+1.12,209.64):frameChild?.indoors&&frameChild.asElias?heroLook.set(P.x/TS-.35,gy(P.x,P.y)+.68,P.y/TS-.08):
         firstBlade?heroLook.set(P.x/TS,gy(P.x,P.y)+(firstBlade.work==='shadeGrip'?1.88:.44),P.y/TS-1.25):
         witness?heroLook.set(P.x/TS+.77,gy(P.x,P.y)+(witness.name==='Lily'?.72:.98),P.y/TS-.23):
@@ -4117,6 +4173,24 @@ export async function createR3D(G) {
       air: !!vault || drop<1 || P.jT>0 && !P.dead && !P.car && !P.riding && !P.pk && !rideBoard && !G.onBus,
       jumpPhase: drop<1?.59+.41*drop:vault?.08+.59*vault:P.jT>0 && P.jD>0 ? clamp(1-P.jT/P.jD) : 0,
       down: P.dead, lift: P.riding ? mLift : cartOn ? .86 : bikeOn ? (drv && drv.bikeY || 0.3) : P.sit ? 0 : (P.jz || 0) + over12 + (rideBoard ? .128+.075*rideBoard.manual : 0), crouch: ferry || !!touch || frameChild?.atStones || (!!Mo&&mu<=.14) || !!jarCrouch || bikeOn && !cartOn || !!(rideBoard && rideBoard.air) || !!(P.workout && P.workout.down) || (!catchingJar&&P.stance === 'crouch'), crawl: !ferry&&!stitches&&!catchingJar&&P.stance === 'crawl', pick: P.pickAt && !P.dead ? Math.min(1, (performance.now() - P.pickAt) / 800) : 0, pickAt: P.pickAt ? pickPt.set(P.pickX / TS, 0, P.pickY / TS) : null, jog: P.workout && P.workout.k === 'run' ? 1.5 + (P.workout.pace || 0) * 3.5 : 0, roll: bikeOn && drv ? drv.roll||0 : rideBoard ? -.24*rideBoard.manual : 0, pitch: vault ? -.33*Math.sin(vault*Math.PI) : bikeOn ? (cartOn ? 0 : 0.18) : rideBoard ? bank*.55 + rideBoard.settle*.08 : 0, alt: vault ? windowLift : drop<1 ? 1.26*(1-drop*drop) : P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.5 : 1.36) * PS : cartOn ? -.246 : P.sit ? (P.sit.step ? (frameChild?.stepLesson ? 0 : STEP_SIT) : -.2) : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: !!P.sit || !!P.car || !!G.onBus || P.riding || P.dead || !!rideBoard || !!(P.pk && P.pk.mode === 'fly'), snap: bikeOn ? 40 : rideBoard ? (rideBoard.trick && rideBoard.trick.k === 'spin' ? 1000 : 10) : 16, hide: (!!G.inspect && !firstToll) || !!G.watchman || blink || (!!P.car && !bikeOn) || !!G.onBus, dance: G.photoPose === 'dance' || !!G.dancing, talk: G.photoPose === 'talk' || !!P.cutTalk || !!(claw&&(claw.t<1.59||claw.t>4.33&&claw.t<5.24)), cast: (!!G.casting && !P.riding) || !!G.burstCine || G.photoPose === 'cast' || !!(P.pk && P.pk.mode === 'zip') });
+    if(lampEscort&&me){
+      if(opening.seen.rest==='shoulder'){
+        me.ch.bones['DEF-upper_armR'].localToWorld(fordWrist.set(0,-.035,0));
+        reach(lampEscort,'L',fordWrist,1,fordPole.set(-.32,.4,1));
+        lampEscort.root.localToWorld(fordWrist.set(.15,1.0,-.15));
+        reach(me.ch,'R',fordWrist,1,fordPole.set(.4,-.5,1));
+      }else{
+        // Keep Daniel's free hand over his injured thigh, clear of
+        // the child's counting hand even when their strides coincide.
+        lampEscort.root.localToWorld(fordWrist.set(.115,.88,.31));
+        reach(lampEscort,'L',fordWrist,1,fordPole.set(-.34,-.6,.8));
+        // Count footfalls rather than elapsed seconds so the hand
+        // falls still when Daniel stops.
+        const beat=P.moving&&!G.gentle?Math.sin(4*Math.PI*(lampEscort.stridePhase||0)):0;
+        me.ch.root.localToWorld(fordWrist.set(-.41,1.17+.12*beat,.31));
+        reach(me.ch,'R',fordWrist,1,fordPole.set(.3,-1,.14));
+      }
+    }
     // Reuse the actor's material so changing a coat costs no extra draw calls.
     const fabric=me?.ch.mesh.material.userData;
     if(fabric?.fieldDye){
@@ -4415,7 +4489,7 @@ export async function createR3D(G) {
         chars.get(elias)?.ch.bones['DEF-handL'],chars.get(elias)?.ch.bones['DEF-handR'],G.gentle);
     }
     if(clearing.visible)clearing.userData.signalTick?.(P.stats.lostForest,me?.ch.bones['DEF-handR'],t,G.gentle,lampHand,G.birchSignal,claw);
-    gearDraw(me,equipped);sport.tick(dt); drawGroundItems(t,bandaging); boardDraw(rideBoard, t);
+    gearDraw(me,equipped);sport.tick(dt); drawGroundItems(t,bandaging||collegeShot?.action==='steady'); boardDraw(rideBoard, t);
     if(G.fishing){
       const f=G.fishing;
       /* both hands on the rod, held low in front and raised toward the float; a bite lifts the tip */
@@ -5880,7 +5954,7 @@ export async function createR3D(G) {
     if (G.tuning && !show) { tuneYaw += dt * 0.28; yaw = (P.car ? P.car.a : 0) + tuneYaw; pitch = 0.3; dist = 7 * PS; tgt.y = hRaw(tgt.x, tgt.z) + 0.6; } else tuneYaw = 0.7;
     { const tv = G.tuning && !show && G.viewportHeight > innerWidth ? 1 : 0; if (tv !== tuneView) { tuneView = tv; if (tv) camera.setViewOffset(innerWidth, G.viewportHeight, 0, G.viewportHeight * 0.2, innerWidth, G.viewportHeight); else if (!showing) camera.clearViewOffset(); } } // lift the car clear of the shop's sheet
     const storyCamera=!show&&G.storyCam;
-    if((storyShot?.action==='crossing'||storyShot?.action==='splint')&&!storyCamera){
+    if((storyShot?.action==='crossing'||storyShot?.action==='splint'||storyShot?.action==='steady')&&!storyCamera){
       // The combat camera is back on the ridge. A blend would fly through the trees.
       storyK=0;storyShot=null;storyId='';storyOff=0;
     }
@@ -6229,7 +6303,7 @@ export async function createR3D(G) {
     // The shore, stable and ford share the same reflected sky. Set the
     // near light by shot, without changing the mobile light count.
     const outdoorFill=storyCamera?.rail?2.8:
-      storyCamera?.action==='crossing'?1.87:storyCamera?.action==='splint'?1.54:
+      storyCamera?.action==='steady'?2.05:storyCamera?.action==='crossing'?1.87:storyCamera?.action==='splint'?1.54:
       (storyCamera?.action==='stitches'||storyCamera?.action==='ferry') ? .76 : 0;
     // Bring the existing fill down to eye level for the last exchange.
     // A light directly above the brow leaves both faces in shadow.

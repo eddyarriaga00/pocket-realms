@@ -38,6 +38,14 @@ const escort=stop('safeRoad',440.5,208.5,'Lead','The safe road',
   'Walk north from the lamp to the bend. Choose Lead to take the west road with Daniel.',[
     ['home','The fork','Lily and Leo have waited in the rain with a handcart. You ease Daniel onto the blankets. Amelia counts the children twice before she takes the other handle.']
   ],null,'Take the west road');
+const countSteps={...escort,hint:'Count steps with Daniel. Walk north and choose Lead at the bend.'};
+const lendArm={...escort,hint:'Let Daniel lean on you. Walk north and choose Lead at the bend.'};
+const atCart=memory=>[
+  ['lantern','The loose banner','The tail has slipped out again. You reach up to tuck it through. Daniel stumbles beside you. This time you leave it.'],
+  ...escort.lines,['home','At the cart',memory]
+];
+const clothAtCart=atCart('You give Daniel the folded cloth to hold against his palm. Two floury thumbprints and a crooked beak are still there.');
+const chockAtCart=atCart('You wedge a scrap of wood under the cartwheel with your toe. The blankets stop rocking. For a moment you can feel the stool go steady under you.');
 const well=stop('boundary',415,205.5,'Listen','Inside the boundary',
   'At the settlement well, listen for the hum of the ward.',[
     ['river','A low note','You touch the well. A low note travels up your arm. Outside the gate it goes quiet. Elena shows you where the little ones must turn back.'],
@@ -129,15 +137,10 @@ export function settlementStop(f){
     lines:[['home','The west road','Daniel is tucked under the blankets. Amelia makes room for your hand beside hers on the handle. “Ready?”']]
   };
   if(f.step===8&&f.age===12&&(f.seen?.rest||f.dialogueStop==='safeRoad')){
+    const walk=f.seen?.rest==='song'?countSteps:f.seen?.rest==='shoulder'?lendArm:escort;
     const supper=f.child?.said?.lastSupper;
-    if(!supper)return escort;
-    const memory=supper==='rag'
-      ? 'You give Daniel the folded cloth to hold against his palm. Two floury thumbprints and a crooked beak are still there.'
-      : 'You wedge a scrap of wood under the cartwheel with your toe. The blankets stop rocking. For a moment you can feel the stool go steady under you.';
-    return {...escort,lines:[
-      ['lantern','The loose banner','The tail has slipped out again. You reach up to tuck it through. Daniel leans harder on your other arm. This time you leave it.'],
-      ...escort.lines,['home','At the cart',memory]
-    ]};
+    if(!supper)return walk;
+    return {...walk,lines:supper==='rag'?clothAtCart:chockAtCart};
   }
   if(f.step===9&&f.seen?.safeRoad){
     if(f.interlude&&f.dialogueStop==='guyRope')return cord;
@@ -205,7 +208,7 @@ export function roadLine(f){
       ['home','You','“Lily knows the signal.” '+(m.farewell==='wrist'?'You touch the thread round your wrist. There’s nobody on the other end.':'You reach for the thread before you remember the lamp.')+' “I’ll call her.”']
     ][f.line];
     case 9:if(m.safeRoad)return [
-      ['tea','Six in the rain','Elena passes the flask down the line. You hold it until the tea goes cold. '+(m.rest==='song'?'“Eighty-six steps,” Daniel says. “Counting with you helped.”':m.rest==='shoulder'?'Daniel steadies the flask for you. “My turn to give you a hand.”':'Daniel closes your fingers around the flask. “Drink some yourself.”')],
+      ['tea','Six in the rain','Elena passes the flask down the line. You hold it until the tea goes cold. '+(m.rest==='song'?'“I was still counting when they lifted me in,” Daniel says. “Counting with you helped.”':m.rest==='shoulder'?'Daniel steadies the flask for you. “My turn to give you a hand.”':'Daniel closes your fingers around the flask. “Drink some yourself.”')],
       ['ticket','Daniel',m.wreck==='tide'?'“That tide mark you drew saved us a whole morning. The west road is dry now.”':m.wreck==='steps'?'“Amelia showed me your drawing. Someone cut a step for every child. We could do that at the well.”':'“See the well up ahead? Once we’re past it, you can let go of the cart. I can manage the last few steps.”'],
       ['ticket','You','“Where do I sleep?” The question comes out small. You try again. “I can take the floor.”'],
       ['ticket','Elena',(f.rescue==='straps'?'“I can work nights to cover the roots. You still have a bed.” She squeezes your hand. ':'')+'“You take the bed by the window. Leo kicks. If he tells you otherwise, ask his sister.”'],

@@ -137,9 +137,9 @@ for(const key of ['thaw','homework']){
     assert.match(notes,/blue stitches/);
   }
   const atLamp=rest=>roadLine({...start,step:9,line:0,seen:{safeRoad:true,rest}})[2];
-  assert.match(atLamp('song'),/Eighty-six/);
+  assert.match(atLamp('song'),/still counting/);
   assert.match(atLamp('shoulder'),/give you a hand/);
-  assert.doesNotMatch(atLamp(true),/Eighty-six|give you a hand/);
+  assert.doesNotMatch(atLamp(true),/still counting|give you a hand/);
 }
 console.log('Interrupted family replies, separate lesson cursors, first spring and older memories passed');
 

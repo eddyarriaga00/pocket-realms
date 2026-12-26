@@ -195,3 +195,23 @@ export function splintShot(page,seconds,still,wide){
     bind:page||still?1:smooth(.19,1.63),listen:page===0?0:still||page===2?1:smooth(0,.89),
     wrist:page===2?(still?1:smooth(.1,1.25)):0,release:page===2&&!still?smooth(1.7,2.65):0};
 }
+
+// Keep the trio on the paving, regardless of which side the player
+// approached from. The lurch is answered by two slower, steadier breaths.
+export const lampCatch={x:440.67,z:210.89};
+export function steadyShot(seconds,still,wide){
+  const ease=(a,b)=>{
+    const u=Math.min(1,Math.max(0,(seconds-a)/(b-a)));
+    return u*u*(3-2*u);
+  };
+  const reach=still?1:ease(.17,.59);
+  const settle=still?1:ease(.67,1.72);
+  const breath=still?0:ease(.89,1.46)-ease(1.46,2.14)+.75*(ease(2.24,2.86)-ease(2.86,3.64));
+  const dip=still?.46:ease(.12,.56)-.54*settle;
+  const lean=still?0:ease(0,3.72);
+  return {id:'cine-steady',action:'steady',gnd:true,snap:true,low:1,
+    at:{x:lampCatch.x-.055-.08*lean,y:lampCatch.z-.17},
+    yaw:Math.PI+.39+.21*lean,dist:(wide?1.94:2.12)-.32*lean,
+    y:(wide?.94:.76)-.11*dip,pitch:.174+.064*lean,
+    dip,reach,settle,breath,speaking:!still&&seconds>1.28&&seconds<2.19};
+}

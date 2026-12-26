@@ -136,6 +136,32 @@ const assert=require('node:assert/strict');
             throw error;
           });
           assert.match(await page.textContent('#forestScene h2'),/wayside lamp/i);
+          if(name==='missing'){
+            // Interrupt the catch before choosing. The helpers should
+            // still be holding him on return, without a default answer.
+            await page.reload();await start();
+            await page.waitForSelector('#forestScene.choice');
+            assert.match(await page.innerText('#forestScene p'),/knee buckles/);
+            await page.waitForFunction(()=>performance.now()-document.querySelector('#forestScene').pageStart>1800);
+            const catchPose=await page.evaluate(()=>{
+              const p=__game.P,rigs={};
+              for(const [actor,{ch}] of __r3.chars){
+                if(actor===p)rigs.hero=ch;
+                else if(actor.name==='Daniel'||actor.name==='Elena')rigs[actor.name]=ch;
+              }
+              const bone=(ch,id)=>ch.bones['DEF-'+id].getWorldPosition(ch.root.position.clone());
+              const {hero,Daniel,Elena}=rigs;
+              return [p.stats.lostForest.seen.rest??null,
+                bone(hero,'handR').distanceTo(bone(Daniel,'upper_armL')),
+                bone(Daniel,'handR').distanceTo(bone(Elena,'upper_armL')),
+                [hero,Daniel,Elena].every(ch=>{
+                  const v=bone(ch,'head').project(__r3.camera);
+                  return ch.root.visible&&Math.abs(v.x)<.9&&v.y>0&&v.y<.78&&Math.abs(v.z)<1;
+                })];
+            });
+            assert.equal(catchPose[0],null);
+            assert.ok(catchPose[1]<.2&&catchPose[2]<.2&&catchPose[3],JSON.stringify(catchPose));
+          }
           await page.locator('#forestScene footer button').nth(name==='rush'?0:1).tap();
           await page.waitForSelector('#quest:has-text("The safe road")');
           // Allow the proximity tracker to sample the new landmark in game time.
@@ -144,6 +170,15 @@ const assert=require('node:assert/strict');
             const tick=()=>++n>=36?resolve():requestAnimationFrame(tick);
             requestAnimationFrame(tick);
           }));
+          const contact=await page.evaluate(()=>{
+            const child=__r3.chars.get(__game.P).ch;
+            const man=[...__r3.chars].find(([a])=>a.name==='Daniel')[1].ch;
+            const shoulder=child.bones['DEF-upper_armR'].getWorldPosition(child.root.position.clone());
+            const hand=man.bones['DEF-handL'].getWorldPosition(man.root.position.clone());
+            return hand.distanceTo(shoulder);
+          });
+          console.log(name,'hand to shoulder',contact);
+          assert.ok(name==='rush'?contact>.105:contact<.105,'Lamp choice lost, wrist distance '+contact);
           // Set up at a distance, then walk away under normal input.
           await page.evaluate(()=>Object.assign(__game.P,{x:438*16,y:223.9*16}));
           await page.keyboard.down('s');

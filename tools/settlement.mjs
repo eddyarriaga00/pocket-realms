@@ -78,6 +78,12 @@ for(const farewell of ['wick','wrist'])for(const rest of ['song','shoulder'])for
   f.step=8;f.line=2;
   assert.equal(roadLine(f)[2].includes('wrist'),farewell==='wrist');
   f.seen.rest=rest;
+  for(const lastSupper of [null,'rag','stool']){
+    const walk=passage({...f,line:null,child:{said:{lastSupper}}});
+    assert.equal(walk.id,'safeRoad');
+    assert.match(walk.hint,rest==='song'?/Count steps/:/lean on you/);
+    assert.equal(walk.lines.length,lastSupper?3:1);
+  }
   assert.match(memories(f),/at the lamp/);
   assert.doesNotMatch(memories(f),/reach the cottage|all the way to the door/);
   f.step=9;f.line=0;f.seen.safeRoad=true;

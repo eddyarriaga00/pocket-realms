@@ -64,7 +64,7 @@ const winterChoice=stop('winterChoice',440.5,201.9,'Rest','Your first winter','C
 // inside the interaction radius for saves made before this change.
 export const lampPaving={x:440.4*16,y:210.5*16};
 const signal={...stops[2],...lampPaving};
-const rest={...stops[8],...lampPaving,hint:'Walk north to the lamp by the birches. Choose Steady to help Daniel sit down.'};
+const rest={...stops[8],...lampPaving,hint:'Walk north to the lamp by the birches. Choose Steady to help Daniel keep his footing.'};
 // Keep the measuring cord and the supper detour, without revealing the child's origins.
 const rainPost={...stops[1],morning:true,lines:[
   ...stops[1].lines.slice(3,5),
