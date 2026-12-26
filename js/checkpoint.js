@@ -54,6 +54,13 @@ export function decodeFloor(data) {
   };
 }
 
+// These counters set the next boss's health as well as progression. A torn
+// value must neither open a gate nor produce a boss with NaN health.
+function bossCount(value){
+  const n=typeof value==='string'&&/^\d+$/.test(value)?Number(value):value;
+  return Number.isSafeInteger(n)&&n>=0?n:0;
+}
+
 // Repair quantity fields once, before pickups, recipe batches and the daily
 // gift use +=. Leave unrelated metadata and the original slot untouched.
 export function restoreSupplies(player, items, kits) {
@@ -65,6 +72,9 @@ export function restoreSupplies(player, items, kits) {
         stock[key] = Number(value);
     }
   };
+  for(const key of ['stags','tides','mirrors','lattice']){
+    if(key in stats)stats[key]=bossCount(stats[key]);
+  }
   counts(inv, items);
   counts(stats.got, items);
   counts(stats, ['cooked', 'fires', 'walls', 'ateCooked', 'fed']);
@@ -95,7 +105,7 @@ export function restoreSupplies(player, items, kits) {
 
 export function restoreProgress(s, floor, defaults, lastBlade = 5) {
   const cleared = { ...s.cleared };
-  const kills = [s.bossKills, s.stats?.stags, s.stats?.tides, s.stats?.mirrors];
+  const kills = [s.bossKills, s.stats?.stags, s.stats?.tides, s.stats?.mirrors,s.stats?.lattice].map(bossCount);
   kills.forEach((count, i) => {
     if (floor > i + 1 || count > 0) cleared[i + 1] = true;
   });
@@ -107,7 +117,7 @@ export function restoreProgress(s, floor, defaults, lastBlade = 5) {
   const blade=Number.isInteger(tier)&&tier>0&&tier<=lastBlade?tier:1;
   const validPosition = Number.isFinite(s.x) && Number.isFinite(s.y);
   return {
-    cleared, maxHp, blade,
+    cleared, maxHp, blade, bossKills:kills[0],
     hp: Math.min(maxHp, Math.max(30, meter(s.hp, maxHp))),
     food: meter(s.food, defaults.food), warm: meter(s.warm, defaults.warm),
     x: validPosition ? s.x : defaults.x, y: validPosition ? s.y : defaults.y,

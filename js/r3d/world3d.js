@@ -4238,8 +4238,11 @@ export async function createR3D(G) {
     for (let i = sigN; i < sigils.length; i++) sigils[i].visible = false; for (let i = iceN; i < ices.length; i++) ices[i].visible = false; for (let i = shN; i < shields.length; i++) shields[i].visible = false;
     const b = G.boss;
     if (b) { const P = G.P, fd = b.phase === 'fade' ? clamp(1 - b.t / 1.4) : 1, yaw = Math.atan2(P.x - b.x, P.y - b.y);
-      if (b.kind === 'stag') beast(b, () => stag({ coat: '#3a2a28', belly: '#5a4038', dark: '#1a1418', antler: '#ff8a3a', glow: true, eye: '#ffd23a' }), b.x, b.y, dt, t, { scale: 1.85 * (0.3 + 0.7 * clamp(b.rise)), fade: fd, rear: b.rear || 0, low: b.dash ? 1 : 0, yaw: b.dash ? Math.atan2(Math.cos(b.dash.a ?? 0), Math.sin(b.dash.a ?? 0)) : yaw });
-      else beast(b, () => hollow(FL === 3 ? { cloak: '#1f6c68', glow: '#bfe6ff' } : FL === 4 ? { cloak: '#9aa6c4', dark: '#5a6688', glow: '#ffd23a' } : FL === 5 ? { cloak: '#4a3080', glow: '#ffd88a' } : {}), b.x, b.y, dt, t, { scale: 1.25, fade: fd, lift: (clamp(b.rise) - 1) * 6, yaw }); }
+      // Match the charging muzzle to the lane and the lantern to the
+      // projectile origin (34 world pixels above the feet).
+      const storyScale=P.stats.lostForest?.campaign&&P.stats.lostForest.mode!=='hardcore';
+      if (b.kind === 'stag') beast(b, () => stag({ coat: '#3a2a28', belly: '#5a4038', dark: '#1a1418', antler: '#ff8a3a', glow: true, eye: '#ffd23a' }), b.x, b.y, dt, t, { scale: (storyScale?1.12:1.85) * (0.3 + 0.7 * clamp(b.rise)), fade: fd, rear: b.rear || 0, low: b.dash ? 1 : 0, yaw: b.dash ? Math.atan2(Math.cos(b.dash.a ?? 0), Math.sin(b.dash.a ?? 0)) : yaw });
+      else beast(b, () => hollow(FL === 3 ? { cloak: '#1f6c68', glow: '#bfe6ff' } : FL === 4 ? { cloak: '#9aa6c4', dark: '#5a6688', glow: '#ffd23a' } : FL === 5 ? { cloak: '#4a3080', glow: '#ffd88a' } : {}), b.x, b.y, dt, t, { scale: storyScale ? .81 : 1.25, fade: fd, lift: (clamp(b.rise) - 1) * 6, yaw }); }
     const pet = G.pet;
     if(quietAnimals){
       if(pet)restAnimal(pet);
@@ -4261,6 +4264,7 @@ export async function createR3D(G) {
   function pool(mk) { const items = []; let n = 0; return { begin() { n = 0; }, get() { let o = items[n]; if (!o) { o = mk(); items.push(o); fx.add(o); } o.visible = true; n++; return o; }, end() { for (let i = n; i < items.length; i++) items[i].visible = false; } }; }
   const bm = (color, add) => new T.MeshBasicMaterial({ color, transparent: true, depthWrite: false, side: T.DoubleSide, blending: add ? T.AdditiveBlending : T.NormalBlending, fog: !add });
   const flatG = g => { g.rotateX(-Math.PI / 2); return g; };
+  let bossWide = 0, bossSide = 0, bossLift = 0;
   let camLift = 0, followHeight = 0, followX = 0, followZ = 0;
   const G_RING = flatG(new T.RingGeometry(0.93, 1, 48)), G_DISC = flatG(new T.CircleGeometry(1, 40)), G_PLANE = flatG(new T.PlaneGeometry(1, 1)), G_ARC = flatG(new T.RingGeometry(0.75, 1.55, 20, 1, -1.05, 2.1)), G_ARC2 = flatG(new T.RingGeometry(1.2, 1.5, 20, 1, -0.9, 1.8)), G_BAND = flatG(new T.RingGeometry(0.8, 1, 40));
   const pTele = pool(() => { const g = new T.Group(), a = new T.Mesh(G_RING, bm('#7be08f')), b = new T.Mesh(G_DISC, bm('#7be08f')); g.add(a, b); g.userData = { a, b }; return g; });
@@ -5344,6 +5348,22 @@ export async function createR3D(G) {
     if (G.tuning && !show) { tuneYaw += dt * 0.28; yaw = (P.car ? P.car.a : 0) + tuneYaw; pitch = 0.3; dist = 7 * PS; tgt.y = hRaw(tgt.x, tgt.z) + 0.6; } else tuneYaw = 0.7;
     { const tv = G.tuning && !show && G.viewportHeight > innerWidth ? 1 : 0; if (tv !== tuneView) { tuneView = tv; if (tv) camera.setViewOffset(innerWidth, G.viewportHeight, 0, G.viewportHeight * 0.2, innerWidth, G.viewportHeight); else if (!showing) camera.clearViewOffset(); } } // lift the car clear of the shop's sheet
     const storyCamera=!show&&G.storyCam;
+    // Ease out once per fight, before wall and slope checks. A fixed span
+    // avoids a zoom pulse as the Stag crosses the player on each charge.
+    if(mobileSurface&&(G.boss||bossWide)){
+      const eligible=!ind&&!show&&!P.car&&!P.pk&&!G.cine&&!G.cut&&!G.studio&&!G.gentle&&!storyCamera;
+      const b=eligible&&G.frameBoss&&G.boss?.phase!=='fade'&&G.boss;
+      const wide=b?clamp(1.25/camera.aspect-.05,.32,.88):0;
+      const ease=eligible?-Math.expm1(-dt*3):1;
+      bossWide+=(wide-bossWide)*ease;
+      bossLift+=((b ? .77 : 0)-bossLift)*ease;
+      const across=b?((b.x-P.x)*Math.cos(yaw)-(b.y-P.y)*Math.sin(yaw))/TS:0;
+      bossSide+=(clamp(across*.3,-1.1,1.1)-bossSide)*ease;
+      if(bossWide<.001)bossWide=bossSide=bossLift=0;
+      // Bias the default distance, keeping both limits and the full zoom range.
+      const span=Math.min((cam.dist-ZMIN)/(9-ZMIN),(ZMAX-cam.dist)/(ZMAX-9));
+      dist+=9*PS*bossWide*clamp(span);
+    }
     { /* story shots from G.storyCam: wide orbits for title cards, two-shots at the table, a tight low chase */
       const sc = storyCamera || null; if (sc) { if (sc.id !== storyId) { storyId = sc.id; if (sc.orbit) storyYaw = yaw; storyOff = 0; if (sc.snap) storyK = 1; /* a cut, not a glide: used behind a fade */
         if (sc.seek && sc.at) { /* a shot that must not fail: swing round the subject to the first side with no slope in the way */ const ty = gy(P.x, P.y) + (sc.y || 1) * PS, cyy = ty + Math.sin(sc.pitch || 0) * sc.dist; let bestR = 1e9;
@@ -5483,6 +5503,12 @@ export async function createR3D(G) {
     }
     // a stunt jump: the camera cuts to the side of the arc and watches the car fly across
     const air = !show && P.car && P.car.air; let look = tgt;
+    if(bossWide&&orbit){
+      // Bias only the sight line. Keep collision anchored on the player,
+      // and release the offset if a wall forces the lens close.
+      const k=clamp((camera.position.distanceTo(tgt)-2)/6);
+      look=talkAim.set(tgt.x+Math.cos(yaw)*bossSide*k,tgt.y+bossLift*k,tgt.z-Math.sin(yaw)*bossSide*k);
+    }
     if (air) { if (stCam.id !== air.id) { const fx = Math.sin(P.car.a), fz = Math.cos(P.car.a), R = Math.max(10, air.range || 14), r = air.r || {}, sx = r.cx || fz, sz = r.cy || -fx; // down the road at the landing, across the lanes, looking back
         const cx = air.x0 + fx * R * 1.05 + sx * 4.6, cz = air.y0 + fz * R * 1.05 + sz * 4.6; stCam.id = air.id; stCam.pos.set(cx, hRaw(cx, cz) + 1.3, cz); }
       camera.position.copy(stCam.pos); stLook.set(P.x / TS, air.y + 0.45, P.y / TS); look = stLook; }

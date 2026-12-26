@@ -81,3 +81,15 @@ for (const [wish,glass] of [[{total:2},0],[{glass:'90',total:'2',log:true},90]])
 for(const [blade,expected] of [['2',2],[5,5],[0,1],[null,1],[6,1],[2.1,1],['NaN',1]]){
   assert.equal(restoreProgress({blade},1,p,5).blade,expected);
 }
+
+// An interrupted counter must not make an invincible boss or concatenate the next victory.
+for(const [legacy,count] of [['2',2],[2,2],['?',0],[true,0],[-1,0],[1.5,0],[{},0],[null,0]]){
+  const stats={got:{},stags:legacy,tides:legacy,mirrors:legacy,lattice:legacy};
+  const restored=restoreProgress({stats,bossKills:legacy},1,p);
+  assert.equal(restored.bossKills,count);
+  restore({inv:{},stats});
+  for(const [i,key] of ['stags','tides','mirrors','lattice'].entries()){
+    assert.equal(stats[key]+1,count+1);
+    assert.equal(!!restored.cleared[i+2],count>0);
+  }
+}

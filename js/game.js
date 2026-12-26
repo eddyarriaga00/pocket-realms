@@ -1166,7 +1166,7 @@ function cityExchange(b) {
   setTimeout(() => { if (started && FLOOR === 1 && !P.dead && !paused && SET.chatter) botSay(other,lines[1]); }, 2300);
   return true;
 }
-function botSay(b, msg) { if (onForestPath()||exploringEclipse()) return; /* no wanderer chatter inside the story */ b.say = msg; b.sayT = 4; chat(b.name, msg); }
+function botSay(b, msg) { if (!b||onForestPath()||exploringEclipse()||fieldCombat()) return; /* no wanderer chatter inside the story */ b.say = msg; b.sayT = 4; chat(b.name, msg); }
 /* iPhones have no vibrate call. Since iOS 18 a tap on a hidden switch control makes the system haptic tick, so that stands in (one tick, at most every 70 ms) */
 const IS_IOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); let iosTick = null, iosTickAt = 0;
 function buzz(ms) { if (SET.vib === false || !started) return; try {
@@ -2081,19 +2081,23 @@ function breed(e) {
   const b = world.biomeAt(e.x, e.y), v = (VARIANT[b] || {})[e.kind]; if (v) { e.vb = b; if (v.hp) e.hp = e.max = Math.max(1, Math.round(e.max * v.hp)); } return e; }
 // what each biome sends at you beyond the floor's usual creatures: [kind, how many nearby at most, the level you need on Floor 1]
 const BIOME_SPAWN = { 3: ['ember', 2, 3], 4: ['boar', 1, 4], 5: ['boar', 2, 4], 6: ['ember', 2, 3], 7: ['slime', 4, 1], 9: ['wolf', 2, 4], 10: ['boar', 1, 5], 11: ['wolf', 2, 4] };
-let biomeNow = 0, biomeT = 0, biomeCd = 0;
+let biomeNow = 0, biomeCandidate = 0, biomeT = 0, biomeCd = 0;
 function biomeTick(dt) {
   biomeCd -= dt;
   // Hold the area label during dialogue. Recheck the current biome after
   // closing so a conversation or teleport cannot queue stale labels.
-  if (talkNpc) { biomeT = 0; return; }
-  const b = world.biomeAt(P.x, P.y);
-  if (b === biomeNow || b < 2) { biomeT = 0; return; }
+  if (talkNpc || boss) { biomeT = 0; return; }
+  // Upper floors reuse the forest's generation codes. Name the actual
+  // surface there, and require a continuous stay in one area.
+  const b = FLOOR===1 ? world.biomeAt(P.x,P.y) : world.tileAt(P.x,P.y);
+  const key=FLOOR*256+b;
+  if (key===biomeNow || b<2) { biomeT=0; return; }
+  if (key!==biomeCandidate) { biomeCandidate=key; biomeT=0; }
   if ((biomeT += dt) <= 1.6) return;
-  biomeNow = b;
+  biomeNow = key;
   biomeT = 0;
   if (biomeCd <= 0 && started && !P.dead && !onForestPath()) {
-    toast(`◈ ${BIOME_NAMES[b]}`, 1900);
+    toast(`◈ ${FLOOR===1?BIOME_NAMES[b]:FLOORS[FLOOR].tiles[b]}`, 1900);
     biomeCd = 14;
   }
 }
@@ -2506,9 +2510,20 @@ function summonBoss(why) {
     face: 1, pose: 'stand', run: 0, heat: 0.6, dash: null, pant: 0, rear: 0 };
   clock.hollowAt = 0; P.riding = false;
   shake(0.6); flash = 0.3; sfx('roar'); music('boss');
-  introT = 2.6; document.body.classList.add('cine'); setTimeout(() => document.body.classList.remove('cine'), 2600); // the camera turns to it between letterbox bars
-  banner('WARNING · FLOOR BOSS', name.toUpperCase(), stag ? 'Lord of the burnt wood' : FLOOR === 3 ? 'It wears the faces of the drowned' : FLOOR === 4 ? 'You, with a cap' : FLOOR === 5 ? 'It cannot count you' : 'It comes with the third night', 'warn', 2600);
-  toast(why || `${name} rises.`, 3200); chat('', `${name} has risen.`, 'sys');
+  introT = 2.6;
+  // One introduction before the first wind-up. Keep the specific bell
+  // or night trigger instead of stacking three notices over the fight.
+  if(fieldCombat()&&P.stats.lostForest?.mode!=='hardcore'){
+    banner('FLOOR BOSS',name.toUpperCase(),why||(stag?'Lord of the burnt wood':'The ground stirs beneath you.'),'warn',1800);
+  }else{
+    document.body.classList.add('cine');
+    setTimeout(() => document.body.classList.remove('cine'), 2600);
+    banner('WARNING · FLOOR BOSS', name.toUpperCase(), stag ? 'Lord of the burnt wood' : FLOOR === 3 ? 'It wears the faces of the drowned' : FLOOR === 4 ? 'You, with a cap' : FLOOR === 5 ? 'It cannot count you' : 'It comes with the third night', 'warn', 2600);
+    toast(why || `${name} rises.`, 3200); chat('', `${name} has risen.`, 'sys');
+  }
+  const label=$('#bossbar small');
+  label.style.color='';
+  label.textContent='FLOOR BOSS';
   $('#bossbar b').textContent = name.toUpperCase(); $('#bossbar').classList.toggle('stag', stag);
   $('#bossbar').style.top = $('#pframe').getBoundingClientRect().bottom / UIZ + 6 + 'px'; $('#bossbar').classList.add('on'); document.body.classList.add('boss');
   setTimeout(() => botSay(pick(bots), pick(FLOOR === 2 ? LINES.boss2 : LINES.boss)), 900);
@@ -2519,7 +2534,9 @@ function retireBossAttacks(){
   if(P.stats.lostForest?.mode==='hardcore')return;
   orbs=orbs.filter(o=>!o.floorBoss);
   teles=teles.filter(t=>!t.floorBoss);
-  waves.length=flames.length=0;
+  waves.length=0;
+  // The brigade's fires have their own timer and remaining count.
+  flames=flames.filter(f=>f.evt);
 }
 function hitBoss(n, bot = false, crit = false) {
   if (!boss || boss.phase !== 'fight') return;
@@ -2542,6 +2559,19 @@ function hitBoss(n, bot = false, crit = false) {
   }
 }
 function fireRing(n, sp, off = Math.random()) { const ox = boss.x, oy = boss.y - 34; for (let i = 0; i < n; i++) { const a = (i + off) / n * Math.PI * 2; orbs.push({ floorBoss:true, x: ox, y: oy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 4 }); } sfx('orb'); }
+// Use the actual attack phase, including the second tell in a chained rush.
+function bossCue(b){
+  if(b.phase==='rise')return 'FLOOR BOSS';
+  if(b.phase==='fade')return 'DEFEATED';
+  if(b.dash)return b.dash.chain?'DOUBLE CHARGE':'CHARGE';
+  if(b.rearKind==='stomp'||waves.length)return 'THREE SHOCKWAVES';
+  if(b.rearKind==='embers')return 'EMBER VOLLEY';
+  if(b.rearKind==='flare')return 'FIRE RING';
+  if(b.pant>0)return b.queue.length?'SECOND CHARGE':'WINDED';
+  if(b.charge)return b.charge.kind==='spiral'?'SPIRAL':b.charge.kind==='volley'?'VOLLEY':'RING';
+  for(const t of teles)if(t.floorBoss&&!t.lane)return 'GROUND SLAM';
+  return b.rage?'ENRAGED':'FLOOR BOSS';
+}
 function updateBoss(dt) {
   const b = boss; b.t += dt; b.hit = Math.max(0, b.hit - dt);
   if (b.phase === 'rise') {
@@ -3506,8 +3536,8 @@ function use(a0) {
     if(!current||current.sub!==a.sub||paused||document.getElementById('betweenBells'))return;
     releaseControls();keeperOpen=true;paused=true;
     visit(P.stats.lostForest,current.visits,sfx,()=>{
-      keeperOpen=false;releaseControls();resetTiming();paused=overlayOpen();save(true);renderUsePrompt();
-    });
+      keeperOpen=false;releaseControls();resetTiming();paused=overlayOpen();renderUsePrompt();
+    },()=>save(true));
     return;
   }
   if(ROOM.chapter&&a.story){
@@ -8522,7 +8552,13 @@ function hud(dt) {
     } else delete sp.dataset.gear; if (c) { const hp = Math.max(0, Math.round(c.hp ?? 100)); if (+sp.dataset.hp !== hp) { sp.dataset.hp = hp; sp.style.setProperty('--hp', hp + '%'); sp.classList.toggle('dmg', hp < 55); sp.classList.toggle('crit', hp < 25); } const k = Math.round(Math.abs(c.v) * 0.33); if (+sp.dataset.k !== k) { sp.dataset.k = k; sp.querySelector('b').textContent = k; sp.querySelector('.fl').style.strokeDashoffset = (198 * (1 - Math.min(1, Math.abs(c.v) / (c.max * 1.3)))).toFixed(1); sp.classList.toggle('hot', Math.abs(c.v) > c.max * 1.05); } } }
   renderUsePrompt();
   padTick();
-  if (boss) hudNodes.bossHp.style.width = Math.max(0, boss.hp / boss.max * 100) + '%';
+  if (boss) {
+    hudNodes.bossHp.style.width = Math.max(0, boss.hp / boss.max * 100) + '%';
+    if(P.stats.lostForest?.mode!=='hardcore'&&fieldCombat()){
+      const cue=bossCue(boss);
+      if(boss.cue!==cue){boss.cue=cue;$('#bossbar small').textContent=cue}
+    }
+  }
   else if (WB.fight) { hudNodes.bossHp.style.width = WB.hpK * 100 + '%'; const S = WB.shieldInfo, ph = WB.phase, sub = S ? `${EL[S.el].name.toUpperCase()} SHELL · ${EL[SHIELD_WEAK[S.el]].name} breaks it` : ph === 'rise' ? 'SMASH THE PYLONS' : 'CORE EXPOSED'; const sm = $('#bossbar small'); if (sm.textContent !== sub) { sm.textContent = sub; sm.style.color = S ? EL[S.el].col : ''; } }
   if ((hudT -= dt) > 0) return; hudT = 0.25; jobsTick(); npcTick();
   { const ci = (P.x / T) | 0, cj = (P.y / T) | 0; let wet = 0; for (let j = -7; j <= 7; j += 1) for (let i = -7; i <= 7; i += 1) { const t = world.tileAt((ci + i) * T, (cj + j) * T); if (t !== undefined && solidTile(t)) wet += shoreWeights[(j+7)*15+i+7]; }
@@ -10238,7 +10274,7 @@ function load() {
     if (!s) { if (FLOOR > 1) { P.maxFloor = FLOOR; P.cleared[1] = true; if (FLOOR > 2) P.cleared[2] = true; if (FLOOR > 3) P.cleared[3] = true; if (FLOOR > 4) P.cleared[4] = true; const g = world.objects.find(o => o.type === 'gate') || world.spawn; P.x = g.x; P.y = g.y + 16; } return false; }
     Object.assign(P, { name: s.name, scarf: s.scarf || P.scarf, look: s.look || { ...P.look, scarf: s.scarf || P.look.scarf },
       ...restoreProgress(s, FLOOR, P, BLADE_DMG.length-1), inv: { ...s.inv },
-      cloak: !!s.cloak, pick: !!s.pick, plate: !!s.plate, bossKills: s.bossKills || 0, lvl: s.lvl || 1, xp: s.xp || 0, quest: s.quest || 0, feats: s.feats || {},
+      cloak: !!s.cloak, pick: !!s.pick, plate: !!s.plate, lvl: s.lvl || 1, xp: s.xp || 0, quest: s.quest || 0, feats: s.feats || {},
       slots: Array.isArray(s.slots) && s.slots.length === 3 ? s.slots : P.slots });
     Object.assign(P.stats, s.stats || {}); P.stats.got = { ...s.stats?.got };
     restoreSupplies(P, ITEMS, kitIds);
@@ -10377,7 +10413,8 @@ function leaveFieldCombat(f){
   P.lungeT=P.comboT=P.atkT=replyUntil=0;
   P.art=null;
   fieldLinks.reset();
-  for(const pool of [arrows,echoes,spikes,tells,orbs,flames,waves,strikes])pool.length=0;
+  for(const pool of [arrows,echoes,spikes,tells,orbs,waves,strikes])pool.length=0;
+  flames=flames.filter(f=>f.evt);
   teles=teles.filter(t=>t.rift||t.spire);
 }
 function exploringEclipse(){
@@ -12463,6 +12500,7 @@ const G3 = {
   get quillFlight(){return quillFlight?.floor===FLOOR&&time-quillFlight.at<.85?quillFlight:null;},
   streetHorn:model=>sfx(model==='taxi'?'honk1':'honk0'),
   interrupted, redLight, route: () => (MAP.guide ? { mark: MAP.guide, pts: MAP.route } : null), P, bots, fires, walls, clock, input, net, KIND, ambient, gateOpen, cacheOpen, FEST, shake: () => shakeNow, padLook: () => padLook, moveRaw: () => { const [kx, ky] = readKeys(); return [input.x + kx, input.y + ky]; },
+  get frameBoss(){return SET.autocam&&P.stats.lostForest?.mode!=='hardcore'&&fieldCombat()&&!ptrLocked()},
   autoCam: () => SET.autocam && (stick.id !== null || padTilt > 0) && !ptrLocked(), // the camera follows a thumb or a controller, never a mouse
   get saver() { return !!SET.saver; }, camSens: () => (SET.sens || 100) / 100, viewDist: () => SET.view || 46, invY: () => !!SET.invY, lefty: () => !!SET.lefty, moveSide,
   plock: () => SET.plock !== false && !touchUI && started && !P.dead && !buildOn && !busyUi() && performance.now() - lastTouch > 900, look: () => P.look, cropStage: o => { const g = o.g || 0; return g < 0.05 ? 0 : g < 0.35 ? 1 : g < 1 ? 2 : 3; },

@@ -985,6 +985,22 @@ body:has(:is(#betweenBells,#keeperBook[data-visitor])[open]) :is(#hud,#ui){visib
   position:fixed;inset:auto 0 max(8px,var(--sb,0px));margin:auto;
   max-height:60dvh;padding:12px;overscroll-behavior:contain;
 }
+#betweenBells[open] {
+  max-height:min(80dvh,calc(100dvh - var(--st,0px) - var(--sb,0px) - 20px));
+}
+@media(min-width:540px) and (max-height:500px) {
+  #betweenBells[open] {
+    width:min(36rem,calc(100vw - var(--sl,0px) - var(--sr,0px) - 24px));
+    inset-inline:var(--sl,0px) var(--sr,0px);
+    font-size:16px;
+  }
+  #betweenBells h2 {margin:.1em 0}
+  #betweenBells p {margin:.25em 0}
+  #betweenBells div:has(>button:nth-child(3)) {
+    display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;
+  }
+  #betweenBells :is(div,footer)>button {margin-top:5px;padding:6px}
+}
 #betweenBells::backdrop,#keeperBook[data-visitor="quill"]::backdrop {
   background:linear-gradient(transparent 28%,#080913ba);
 }
@@ -1762,4 +1778,12 @@ body:is(.eclipseRoam,.termHud) #bag .fieldWeapons button{
 }
 body:is(.eclipseRoam,.termHud) #bag .fieldWeapons button[aria-pressed=true]{
   border:1px solid #edcda6;color:#fff2d9;background:#674638;
+}
+
+/* Leave the portrait zoom column clear during an Aetheris field fight. */
+@media (orientation:portrait) {
+  body.r3d.termHud.boss #bossbar {
+    box-sizing:border-box;
+    width:min(56vw,208px,100vw - 158px);
+  }
 }

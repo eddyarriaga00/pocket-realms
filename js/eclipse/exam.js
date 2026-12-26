@@ -1,5 +1,5 @@
 import {signal,rememberedSignal,advice} from './personal-history.js';
-import {letters} from './evenings.js';
+import {teaLetter} from './evenings.js';
 // Keep the campaign cursor stable for saves made before the public exam.
 const stop=(id,x,z,verb,title,hint,lines,choices,action)=>({
   id,x:x*16,y:z*16,verb,title,hint,lines,choices,action
@@ -236,7 +236,7 @@ export function examLine(f){
        f.dawn?.lessons?.knot>1?'You remember Amelia tying the ribbon again. “Once more.” ':'')+
       'Sen folds the marks away. “Come back at dawn.”']
   ][f.line];
-  if(f.step===21&&f.line===0&&letters[f.dawn?.visits?.tea?.choice])return ['letter','Lily’s note',letters[f.dawn.visits.tea.choice]+' '+(m.lastMeal==='draw'?'Six bowls on the back.':m.lastMeal==='name'?'Six names on the back.':'I fold it inside the letter.')];
+  if(f.step===21&&f.line===0&&teaLetter(f))return ['letter','Lily’s note',teaLetter(f)+' '+(m.lastMeal==='draw'?'Six bowls on the back.':m.lastMeal==='name'?'Six names on the back.':'I fold it inside the letter.')];
   if(f.step===21&&f.line===2&&signal(f))return ['door','You',rememberedSignal(f)];
   if(f.step===21)return [
     ['letter','At the gate',m.lastMeal==='draw'?'Six little bowls on the back of the letter. The ink has bled through onto the seal.':m.lastMeal==='name'?'Six signatures on the back of the letter. You can still smell the gravy.':'You smooth the creases in the letter and hold it out to the porter.'],

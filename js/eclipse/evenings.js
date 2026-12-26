@@ -25,7 +25,7 @@ const visits=[
     ['West','Middle','East'],null,
     'The glassback turns into the pines. Leo uncurls his hand from your sleeve. “I knew that would work.”'],
   ['class','School post',418.2,196.5,'Amelia','A race to the far bank',
-    'Amelia sets out her counters. Beat her best of two correct answers on the first try.',
+    '“I got two right,” Amelia says. Get all three without a mistake for one extra school mark.',
     ['12','16','20'],[1,0,2],
     'Amelia signs the bottom of your page and passes you the pencil. “Your turn to write a question.”'],
   ['cut','Red post',418.2,196.5,'Daniel','Eclipse practice'],
@@ -43,6 +43,16 @@ const visits=[
     'Lily folds a scrap of paper twice and slips it inside your satchel. “Read it when you get there.”']
 ].map(([id,site,x,z,person,title,hint,labels,order,end])=>({id,site,x,z,person,title,hint,labels,order,end}));
 
+// Zero is the first answer. An unfinished note can be completed without
+// granting Lily's trust again or substituting a different answer at the gate.
+export function teaLetter(f){
+  const choice=f.dawn?.visits?.tea?.choice;
+  if([0,1,2,'0','1','2'].includes(choice))return letters[choice];
+}
+function finished(f,id){
+  return id==='tea'?!!teaLetter(f):!!f.dawn.visits?.[id];
+}
+
 export function available(f,id){
   if(!f?.dawn||f.done||f.away||f.hall||f.line!=null||f.winter?.active)return false;
   if(id==='mare'||id==='tin')return f.step===5&&!!f.seen?.railHome;
@@ -53,7 +63,7 @@ export function available(f,id){
     const s=f.child?.said;
     return id==='stair'?!!(f.boardBound||f.trapMended):!!(s?.firstTracks||s?.bedGrass||s?.snagThread);
   }
-  if(id==='tea')return f.step===20&&!!f.seen.award&&!f.dawn.visits?.tea;
+  if(id==='tea')return f.step===20&&!!(f.seen.award||f.seen.lastMeal)&&!finished(f,id);
   if(id==='class')return !!f.seasons&&f.step>=15&&f.step<18;
   if(id==='cut')return !!f.seasons&&!!f.seen.shaving;
   return f.step<18&&!bedside;
@@ -62,7 +72,7 @@ export function visitNotes(f){
   const list=visits.filter(v=>available(f,v.id));
   if(!list.length)return '';
   return '<article class="jentry"><h3>Between bells · Optional</h3><p>Walk to a stop outside and choose Visit. Practice as often as you like.</p>'+
-    list.map(v=>'<p>'+(f.dawn.visits?.[v.id]?'✓ ':'')+v.site+' · '+v.title+'</p>').join('')+'</article>';
+    list.map(v=>'<p>'+(finished(f,v.id)?'✓ ':'')+v.site+' · '+v.title+'</p>').join('')+'</article>';
 }
 export function nearbyVisits(f,x,z){
   if(!f?.dawn||f.step<5||f.step>20)return [];
@@ -83,14 +93,15 @@ export function recordVisit(f,id,result){
     const best=f.dawn.practice??={};
     best[result.choice]=Math.min(best[result.choice]??Infinity,result.errors+1);
   }
-  if(!log[id]||result.errors<log[id].errors)log[id]=result;
+  if(id==='tea'||!Number.isSafeInteger(log[id]?.errors)||result.errors<log[id].errors)log[id]=result;
+  return true;
 }
 const sums=['Five posts, four paces apart. How many paces from first to last?',
   'Two patrols of six. How many lanterns at one per person?',
   'Four bridges, five planks apiece. How many planks?'];
 export const letters=['“Save me a seat. I’ll bring the noise.”','“The well still sings. I checked.”','“Sleep. I’ll be up a little longer.”'];
 
-export function visit(f,list,sound,exit){
+export function visit(f,list,sound,exit,checkpoint){
   const panel=document.createElement('dialog');
   panel.id='betweenBells';
   panel.setAttribute('aria-labelledby','visitTitle');
@@ -115,12 +126,14 @@ export function visit(f,list,sound,exit){
   }
   function button(label,fn,slot='div'){
     const b=document.createElement('button');
-    b.textContent=label;b.onclick=fn;el(slot).append(b);
+    b.textContent=label;
+    b.onclick=()=>{if(panel.open&&panel.contains(b))fn()};
+    el(slot).append(b);
     return b;
   }
   function menu(){
     page('Age '+f.age+' · '+list[0].site,'Between bells','There’s time before you go.');
-    for(const v of list)button((f.dawn.visits?.[v.id]?'✓ ':'')+v.title,()=>play(v));
+    for(const v of list)button((finished(f,v.id)?'✓ ':'')+v.title,()=>play(v));
     button('Back to the road',leave,'footer');
   }
   function gather(v){
@@ -134,8 +147,10 @@ export function visit(f,list,sound,exit){
     const {id,person,title}=v;
     if(id==='broth'&&pickingErrors===undefined)return gather(v);
     let errors=pickingErrors||0,n=0;
+    const credited=id==='class'&&f.dawn.visits?.class?.errors===0;
     const finish=(text,choice)=>{
-      recordVisit(f,id,{errors,choice});
+      if(!panel.open||!recordVisit(f,id,{errors,choice}))return;
+      checkpoint?.();
       sound('bell');page(person,title,text,true);
       button('Back to the road',leave);
       if(id!=='tea'&&id!=='boots'&&id!=='stair')button('Practice again',()=>play(v),'footer');
@@ -181,7 +196,9 @@ export function visit(f,list,sound,exit){
         if(!school){b.disabled=true;b.textContent='✓ '+label}
         if(++n===order.length){
           status.remove();
-          finish(school?(errors?'“I’ll take this round,” Amelia says. ':'“Three clean answers. You win.” Extra credit · 1 point. ')+v.end:v.end);
+          const reply=errors?'“I’ll take this round,” Amelia says. ':'“Three clean answers. You win.” ';
+          const mark=credited?'Your extra mark is safe. ':errors?'Try again for the extra mark. ':'Extra credit · 1 point. ';
+          finish(school?reply+mark+v.end:v.end);
         }else{
           if(!school)status.textContent=n+' of '+order.length;
           step();

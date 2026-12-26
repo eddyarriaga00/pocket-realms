@@ -335,10 +335,25 @@ export function restoreStoryCursor(f){
   }
   if(f.dawn){
     if(typeof f.dawn!=='object'||Array.isArray(f.dawn))f.dawn={};
-    for(const key of ['trust','visits','practice']){
+    for(const key of ['trust','visits','practice','lessons']){
       const bucket=f.dawn[key];
       if(bucket!=null&&(typeof bucket!=='object'||Array.isArray(bucket)))f.dawn[key]={};
     }
+    // A saved "0" is a clean school round. Missing or bad scores carry no bonus.
+    const round=f.dawn.visits?.class;
+    if(round&&typeof round==='object'){
+      const value=round.errors;
+      if(typeof value==='string'&&/^\d+$/.test(value))round.errors=Number(value);
+      if(!Number.isSafeInteger(round.errors)||round.errors<0)delete round.errors;
+    }
+    for(const book of [f.dawn.practice,f.dawn.lessons,f.hall?.lessons]){
+      if(!book||typeof book!=='object')continue;
+      for(const [key,value] of Object.entries(book)){
+        if(typeof value==='string'&&/^\d+$/.test(value))book[key]=Number(value);
+        if(!Number.isSafeInteger(book[key])||book[key]<1)delete book[key];
+      }
+    }
+    if(f.hall?.lessons!=null&&(typeof f.hall.lessons!=='object'||Array.isArray(f.hall.lessons)))f.hall.lessons={};
     // A string zero used to unlock Daniel’s spare line and familiar dialogue.
     if(f.dawn.trust)for(const [name,value] of Object.entries(f.dawn.trust)){
       const n=Number(value);
