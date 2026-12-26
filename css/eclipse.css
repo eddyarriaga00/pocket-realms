@@ -2151,6 +2151,10 @@ body.termHud #bPhone .dot{display:none}
   & button:first-child{width:auto;padding:0 14px;background:none;margin:0}
   & button:last-child{margin:8px 0 0}
   & section:first-of-type strong{color:#f2afc8}
+  & .guideRecall{
+    & summary{color:#f1c791}
+    & p{border-left:2px solid #bd8a63;padding-left:14px;color:#f5e4ce;font-style:italic}
+  }
 }
 body.largeText :is(#start #helpPop,#ecPause .trailHelp) :is(p,summary,td){font-size:20px;line-height:1.4}
 @media (min-width:570px) and (orientation:landscape){

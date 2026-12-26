@@ -18,6 +18,21 @@ const assert=require('node:assert/strict');
         localStorage.setItem(key,JSON.stringify({v:3,wv:3,name:'Aster',x:(choice?439.5:415)*16,y:(choice?242:205)*16,hp:100,maxHp:100,
           food:90,warm:100,inv:{wood:7},lvl:4,floor:1,t:.31,day:1,stats:{lostForest}}));
       },{line,rescue,choice});
+      const recap=async(label,expected)=>{
+        await page.tap('#bPhone');
+        await page.tap('#ecPause [data-p=guide]');
+        await page.tap('.trailHelp .guideRecall summary');
+        const text=await page.innerText('.trailHelp .guideRecall p');
+        assert.match(text,expected);
+        assert.equal(await page.evaluate(()=>JSON.parse(render_game_to_text()).guideMemory),text);
+        assert.ok(await page.locator('.trailHelp').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+        if(process.env.SHOTS){
+          await page.waitForTimeout(250);
+          await page.screenshot({path:process.env.SHOTS+'/'+name+label+'.png'});
+        }
+        await page.tap('.trailHelp [data-p=resume]');
+        await page.waitForFunction(()=>!__game.paused);
+      };
       const next=()=>page.tap('#forestScene footer button');
       const start=async()=>{await page.tap('#start.ready #tapGo');await page.waitForSelector('#forestScene p')};
       await page.goto((process.env.BASE||'http://127.0.0.1:8203')+'/play.html');
@@ -110,6 +125,7 @@ const assert=require('node:assert/strict');
           await page.waitForFunction(()=>!__r3.scene.getObjectByName('Roadside • cut cedar').visible&&
             __r3.scene.getObjectByName('Ground items').visible);
 
+          await recap('bank',choice==='bridge'?/dropped the bridge.*long way/:/cut the pack.*can still cross/);
           // Walk north through the gap. Let the pair catch up and check
           // the actual wrist, not just the desired pose or the NPC labels.
           await page.evaluate(()=>Object.assign(__game.P,{x:440.5*16,y:228*16}));
@@ -187,6 +203,7 @@ const assert=require('node:assert/strict');
           await page.waitForTimeout(1200);
           await page.reload();await page.tap('#start.ready #tapGo');
           await page.waitForSelector('body.playing.eclipseRoam');
+          await recap('detour',name==='rush'?/counted steps/:/arm over my shoulder/);
           const held=await page.evaluate(()=>{
             const p=__game.P,f=p.stats.lostForest;
             Object.assign(p,{x:f.storyPlace.x,y:f.storyPlace.y,swim:false});
@@ -195,6 +212,7 @@ const assert=require('node:assert/strict');
           console.log(name,held);
           assert.deepEqual(held,['The safe road',name==='rush'?'song':'shoulder',choice]);
           await page.tap('#bUse:has-text("Resume story")');
+          await recap('back',name==='rush'?/counted steps/:/arm over my shoulder/);
           await page.tap('#bUse:has-text("Lead")');
           await next();
           assert.match(await page.innerText('#forestScene p'),name==='rush'?/Counting with you/:/steady|turn to give/);

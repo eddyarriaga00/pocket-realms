@@ -52,7 +52,7 @@ import {sceneCue,createHunt,cedarHit,mareEarned,ROAD} from './eclipse/hunt.js';
 import {passage,awakening,restoreAwakening,memories,sealReady,SNARE,lampPaving} from './eclipse/passage.js';
 import {systemRecord,eclipseBonus} from './eclipse/private-system.js';
 import {objectiveHud} from './eclipse/objective-hud.js';
-import {fieldTip,saveAdvice} from './eclipse/field-guide.js';
+import {fieldTip,saveAdvice,guideMemory} from './eclipse/field-guide.js';
 import {pauseMenu} from './eclipse/pause-menu.js';
 import {heroAge,heroIcon,ageLabel} from './eclipse/growth.js';
 import {stations as forestStations,available as winterAvailable,restoreWinter,winterGoal,winterNotes,winterSupplies,useWinterSupply,provisionAmount,advanceWinter,winterComplete} from './eclipse/winter.js';
@@ -7697,7 +7697,7 @@ ${inTale()?`<tr><td>Journal and pack</td><td>Pause under the minimap · P</td></
       <div class="binds">${BINDS.map(([k, n, d]) => { const c = (SET.binds || {})[k] || d; return `<button class="bind ${bindWait === k ? 'wait' : ''} ${c !== d ? 'custom' : ''}" data-bind="${k}"><span>${inTale()&&k==='phone'?'Pause menu':n}</span><kbd>${bindWait === k ? 'press a key…' : keyName(c)}</kbd></button>`; }).join('')}</div>${Object.keys(SET.binds || {}).length ? '<div class="titles" style="margin-top:6px"><button class="chip" data-bindreset>Reset keys</button></div>' : ''}
       <div class="sec">Field guide</div>
       <div class="guide">
-        ${inTale()?`<details open><summary>On this journey</summary>${fieldAdvice()}</details>
+        ${inTale()?`<details open><summary>On this journey</summary>${fieldAdvice()}</details>${guideRecap(P.stats.lostForest)}
         <details><summary>The walk home</summary><p>The Story page remembers your next landmark. Between scenes you can walk away, take an errand and earn experience. Return to the marked place and choose Resume story.</p></details>
         <details><summary>Life along the road</summary><p>Open Tasks and mark a resident’s trail. Keep a promise and someone farther down the road will leave extra supplies for you. Check Stores I know to see what’s ready. You can collect once a day at each door.</p><p>Stop beside a traveler to hear news. Ask the people at the shrine about Elias. Their memories and your notes from the eight shore landmarks stay in Story.</p></details>
         <details><summary>Field recipes and camp</summary><p>While exploring, open Craft from the pause menu. Tap an ingredient to see where it comes from. Pin a recipe to keep its missing materials in Tasks. Packed shelters stay in Backpack → Kit until you place them.</p></details>
@@ -11156,6 +11156,10 @@ function privateRecord(){
   return systemRecord({hero:P.name,rank:standing(P)?.name,level,xp:Number(P.xp)||0,
     next:needXP(level),forest:P.stats.lostForest,escape:esc});
 }
+function guideRecap(f){
+  const note=guideMemory(f);
+  return note?'<details class="guideRecall"><summary>Where I left off</summary><p>'+esc(note)+'</p></details>':'';
+}
 function fieldAdvice(){
   const f=P.stats.lostForest,b=childActive()?childBeat():null;
   const [heading,note]=fieldTip(f,{
@@ -11196,7 +11200,7 @@ function openPause() {
         ${t?`<section><strong>${esc(t)}</strong><p>${esc(h)}</p></section>`:''}
         <section>${fieldAdvice()}</section>
         ${exploringEclipse()&&FLOOR===1&&!G3.indoor&&!atStoryReturn()&&markOf()?.field!=='storyRoad'?'<button data-p="returnPin">Mark return point</button>':''}
-        </div><div><details><summary>Finding your way</summary><p>Tap your objective to open the journal. Tap the minimap for a wider view. In free roam, look in Story for your next meeting.</p></details>
+        </div><div>${guideRecap(f)}<details><summary>Finding your way</summary><p>Tap your objective to open the journal. Tap the minimap for a wider view. In free roam, look in Story for your next meeting.</p></details>
         <details><summary>Movement and actions</summary><p>Move the stick a little to walk quietly. Drag on the opposite side to look around. A named action appears when you are close enough to use it.</p></details>
         <details><summary>Keeping your save</summary><p>${esc(saveAdvice(f.mode==='hardcore'))}</p></details></div>`:privateRecord();
       sheet.innerHTML='<button data-p="back">‹ Pause</button>'+page+'<button data-p="resume">Resume</button>';
@@ -14809,6 +14813,7 @@ window.render_game_to_text = () => JSON.stringify({ started, paused, lost, failu
   checkpoint:{savedAt,failed:saveWarning,backup:VAULT.status(SAVE_KEY)},
   objectiveHud:tracker.phase,
   fieldGuide:!!document.querySelector('#ecPause .trailHelp'),
+  guideMemory:document.querySelector('.guideRecall[open] p')?.textContent,
   privateSystem:document.querySelector('.systemReveal[open]')?'awakening':document.querySelector('.veilSheet,#bag.open .veilBook[open]')?'record':null,
   forest:P.stats.lostForest,safeZone:warded(),cityTraffic:r3?.streetReport?.(),trafficStop:WATCH?.stop,relay:RELAY?.status(),travelMode: mobility(), weather: clock.front?.kind, rain:clock.intensity, phone:phoneOpen(), map:$('#map').classList.contains('open'), coordinates: 'world pixels, right and down positive', x: P.x, y: P.y, hp: P.hp, clock: clock.t, input,
   guard:defence.foe||defence.cover||defence.opening?{

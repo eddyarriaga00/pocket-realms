@@ -34,6 +34,13 @@ const assert=require('node:assert/strict');
   assert.deepEqual(state.slice(0,5),[age,age===17?'hardcore':'standard',age===17,false,'Seren']);
   assert.equal(state[6],age);
   await p.tap('#bPhone');
+  await p.tap('[data-p=guide]');
+  await p.tap('.trailHelp .guideRecall summary');
+  const memory=await p.innerText('.trailHelp .guideRecall p');
+  assert.match(memory,({13:/bench/,14:/marks around/,15:/decide/,16:/share a desk/,17:/keeping watch/,18:/wages/})[age]);
+  assert.doesNotMatch(memory,/thumbprint|bridge|fever root|seven posts|carved|third bell/);
+  if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/context'+age+'.png'});
+  await p.tap('.trailHelp [data-p=back]');
   await p.tap('[data-p=journal]');
   await p.waitForSelector('#journal #jBody .jentry');
   const journal=await p.innerText('#jBody');
@@ -61,6 +68,14 @@ const assert=require('node:assert/strict');
       await p.locator('#forestScene footer button').first().tap();
       await p.locator('#forestScene footer button').first().tap();
       await p.waitForFunction(()=>__game.P.stats.lostForest.age===14,null,{timeout:5000});
+      await p.reload({waitUntil:'domcontentloaded'});
+      await p.tap('#start.ready #tapGo');
+      await p.waitForFunction(()=>window.__r3?.camera&&window.__game&&!__game.paused,null,{timeout:45000});
+      await p.tap('#bPhone');
+      await p.tap('[data-p=guide]');
+      await p.tap('.trailHelp .guideRecall summary');
+      assert.match(await p.innerText('.trailHelp .guideRecall p'),/second grip/);
+      if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/handle.png'});
     }
   }
   assert.deepEqual(errors,[]);

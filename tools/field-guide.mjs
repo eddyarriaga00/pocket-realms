@@ -1,6 +1,7 @@
+import {wardHistory,restoreOpening} from '../js/eclipse/starts.js';
 import {fieldSignal,timeLeft} from '../js/eclipse/signals.js';
 import assert from 'node:assert/strict';
-import {fieldTip,saveAdvice} from '../js/eclipse/field-guide.js';
+import {fieldTip,saveAdvice,guideMemory} from '../js/eclipse/field-guide.js';
 const child={age:12,child:{beat:1,i:2}};
 const tip=(args,f=child)=>fieldTip(f,args)[1];
 assert.match(tip({bugs:true}),/Listen/);
@@ -44,3 +45,69 @@ console.log('Field guide chapter, return, Hunter and save advice passed');
   assert.match(fieldSignal(hands,gate).text,/red post/);
   assert.equal(fieldSignal(hands,{...gate,hunter:null}),null);
 }
+
+// The guide is a projection of the active slot, including paused journeys.
+// Opening it must not backfill missing answers or give trust/rewards.
+const journey={campaign:true,edition:1,mode:'hardcore',age:12,step:0,dawn:{road:1}};
+function recall(state,expected){
+  const f={...journey,...state},old=structuredClone(f);
+  const text=guideMemory(f);
+  assert.match(text,expected);
+  assert.ok(text.length<=110);
+  assert.deepEqual(f,old);
+  const reload=JSON.parse(JSON.stringify(f));
+  assert.equal(guideMemory({...reload,away:true}),text);
+  assert.deepEqual(f,old);
+}
+assert.equal(guideMemory({step:7,rescue:'bridge'}),'');
+assert.equal(guideMemory({...journey,step:NaN}),'');
+recall({},/raised me/);
+recall({child:{ageNow:7,said:{cricket:'Pip'}},rescue:'bridge'},/Pip/);
+recall({child:{el:1,said:{door:'still',lamp:'why'}}},/held the bolt/);
+for(const [hare,expect] of [['wait',/sat still/],['wide',/led Elias/]]){
+  recall({child:{ageNow:8,said:{hare,firstTracks:'door',shore:'boat'}}},expect);
+}
+recall({child:{done:true,said:{lastSupper:'rag'}}},/cloth/);
+recall({step:1,seen:{farewell:'wick'},household:{response:'warn'}},/alarm/);
+recall({step:2,household:{response:'help',escape:'outside'},promise:'home'},/gave me a home/);
+recall({step:3,promise:'home',seen:{farewell:'wick'}},/wick/);
+recall({step:5,seen:{mareCare:'palm',wreck:'tide'}},/waterline/);
+recall({step:6,study:'bridge',keepsake:'bell'},/drawings/);
+for(const [rescue,expected,route] of [['bridge',/long way/,/pale stones/],['straps',/still cross/,/red banners/]]){
+  const f={...journey,step:8,rescue,seen:{railHome:true}};
+  recall(f,expected);
+  assert.match(fieldTip(f)[1],route);
+  for(const [rest,memory] of [['song',/counted steps/],['shoulder',/over my shoulder/]]){
+    recall({...f,seen:{rest,railHome:true}},memory);
+    assert.match(fieldTip({...f,seen:{rest}})[1],/cart/);
+  }
+}
+for(const rescue of [true,'__proto__','constructor',null,['bridge'],{choice:'straps'}])
+  recall({step:8,line:1,dialogueStop:'rest',rescue,seen:{rest:true,dispatch:'sound'}},/hurt at the crossing/);
+recall({step:9,seen:{shelter:'drip',boundary:'teach',rest:'shoulder'}},/rain/);
+for(const [age,match] of [[13,/bench/],[14,/marks around/],[15,/decide/],[16,/share a desk/],[17,/keeping watch/],[18,/wages/]]){
+  const slot=wardHistory(age);
+  // Pre-migration shortcuts actually wrote some strings in skipped years.
+  const presets={cuffs:'green',shelter:'raise',...(age>13&&{handle:'pair'}),...(age>14&&{shadowMark:'chalk'}),
+    ...(age>15&&{bench:'ask'}),...(age>16&&{homework:'seven'}),...(age>17&&{remedy:'third'})};
+  Object.assign(slot.seen,presets);
+  if(age>15)slot.family='elias';
+  recall(slot,match);
+  restoreOpening(slot);
+  recall(slot,match);
+}
+recall({step:13,age:14,beganAt:13,seen:{handle:'pair',cuffs:'blue'}},/second grip/);
+recall({step:13,age:15,seen:{shadowMark:'leo',handle:'wrap'}},/called Leo/);
+recall({step:14,age:15,family:'time',seen:{place:true}},/asked for time/);
+recall({step:14,age:16,family:'time',seen:{bench:'rest'}},/hand shook/);
+recall({step:15,age:16,seen:{correction:'rope',span:'32',homework:'seven'}},/lengths of cord/);
+recall({step:16,age:17,seen:{remedy:'second',fever:'cover'}},/said the second bell when/);
+recall({step:16,age:17,seen:{remedy:'second',vigil:true}},/stopped me/);
+recall({step:19,age:18,seen:{watch:'lamp',board:'two'}},/signal lamp/);
+recall({step:20,age:18,seen:{promiseHome:'visits',debate:'fear'}},/first snow/);
+const hall={step:21,age:18,hall:{oath:'glass',register:'child'}};
+recall({...hall,archiveCheckpoint:{choice:'paper'}},/test the glass/);
+recall({...hall,seen:{archive:'cuff',wellTest:'shade'}},/sleeve/);
+recall({...hall,seen:{dispatch:'sound',archive:'cuff'}},/two knocks/);
+recall({...hall,done:true,college:true,signature:'moon',seen:{postReply:'silence'}},/crescent/);
+console.log('Field guide choices, shortcut defaults, incomplete history and read-only reloads passed');

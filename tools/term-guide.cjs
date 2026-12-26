@@ -15,6 +15,10 @@ const assert=require('node:assert/strict');
     const response=await r.fetch();
     await r.fulfill({response,body:await response.text()+`
       window.lessonProbe={
+        cache(){
+          const available=world.objects.filter(o=>o.type==='cache'&&!o.gone&&!cacheOpen(o));
+          return available.sort((a,b)=>dist(a,P)-dist(b,P))[0]?.id;
+        },
         read(){
           renderQuest();
           const target=questTarget();
@@ -59,6 +63,13 @@ const assert=require('node:assert/strict');
     await p.setViewportSize({width,height});
     await p.waitForTimeout(500);
     await shot('term-hud-'+width);
+    await p.keyboard.press('b');
+    await p.tap('.tabs button[data-tab=system]');
+    await p.tap('[data-view=settings][data-value=help]');
+    await p.tap('#bag .guideRecall summary');
+    assert.match(await p.innerText('#bag .guideRecall p'),/scholarship/);
+    await shot('term-guide-'+width);
+    await p.tap('#bagClose');
     for(const left of [false,true]){
       await p.evaluate(left=>document.body.classList.toggle('lefty',left),left);
       await p.waitForTimeout(300);
@@ -84,7 +95,13 @@ const assert=require('node:assert/strict');
     const task=await read();
     console.log(id,title,task[1]);
     assert.match(task[1],tasks[i-1]);assert.equal(task[3],null);
-    if([2,4,6,7].includes(i))assert.equal(task[2],null);
+    if(i===4){
+      // Nettle points to the nearest unopened cache on this island.
+      const nearest=await p.evaluate(()=>lessonProbe.cache());
+      assert.ok(Number.isInteger(nearest));
+      assert.equal(task[2],nearest);
+    }
+    if([2,6,7].includes(i))assert.equal(task[2],null);
   }
   await p.tap('#quest');
   await p.waitForSelector('#journal.open #jBody[data-page=story] .jnow');

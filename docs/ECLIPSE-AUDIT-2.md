@@ -51,6 +51,15 @@ Local mobile WebKit, bff75f0 → this release. Five isolated browser launches pe
 
 **Check** · Save on each bank, wander away, skip a conversation and return. Repeat with direct starts at twelve and sixteen and a save missing optional history. No spoilers or extra HUD panels. See [guidance on narrative summaries](https://gameaccessibilityguidelines.com/if-using-a-long-overarching-narrative-provide-summaries-of-progress/).
 
+### Delivered in 3.8.14 · Where I left off
+
+Open **Pause → Field guide → Where I left off** or **Settings → Help → Field guide**. The optional sentence reads the current journey when the menu opens. It uses the story sequence and chapter-specific answers already stored in the slot. It does not write saves, replay rewards or run in the frame loop. If the answer is missing, a short note can explain the situation. This is a chapter reminder, not a chronological record of side errands.
+
+- [Field guide checks](../tools/field-guide.mjs) cover the early years, both crossings, family, exam, Aetheris, shortcut presets, old completion flags and unknown answers.
+- In [crossing-return](../tools/crossing-return.cjs), choose either route, advance quickly or reload mid-conversation, support Daniel at the lamp, walk away and return after a reload. Both branches retained the right account and gesture.
+- [Age starts](../tools/duo-ages.cjs) and [returning slots](../tools/field-guide.cjs) cover unplayed years, a handle carved for Leo, a saved map pin, larger text and both Duo layouts. [First term](../tools/term-guide.cjs) checks the guide in Help, assignment targets and pinning a side task.
+- Local mobile WebKit with synthetic slots, 435 × 640 and 640 × 435. During movement and combat in rain, 120 frames per layout at DPR 1 measured 17 ms median, 19 ms p95 and 24/23 ms maximum with the same quality settings. Physical phone performance remains unverified.
+
 ## 4. Give each household a different version of what happened
 
 [The conversation bank](../js/eclipse/voices.js) contains five small stories for each of 29 voices. Preserve the saved order. Add follow-ups that distinguish what Elena saw, what Lily heard later and what a stranger could reasonably know. Use [Arlen relationships](../js/eclipse/arlen-bonds.js) to let trust affect a concrete offer, such as who asks for help first.
