@@ -335,7 +335,7 @@ export function restoreStoryCursor(f){
   }
   if(f.dawn){
     if(typeof f.dawn!=='object'||Array.isArray(f.dawn))f.dawn={};
-    for(const key of ['trust','visits','practice','lessons']){
+    for(const key of ['trust','visits','practice','lessons','bonds']){
       const bucket=f.dawn[key];
       if(bucket!=null&&(typeof bucket!=='object'||Array.isArray(bucket)))f.dawn[key]={};
     }

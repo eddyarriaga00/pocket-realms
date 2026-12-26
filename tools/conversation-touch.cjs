@@ -24,7 +24,7 @@ async function standalone(){
     try{await p.locator('#bUse,#useMore button').filter({hasText:text}).first().tap()}
     catch(e){console.log(await p.locator('#quest,#bUse,#useMore').allTextContents());throw e}
   };
-  await tap('Inside');
+  await tap('Recall supper');
   await p.waitForFunction(()=>__game.room.view()?.L.house?.people.length);
   const approach=async()=>p.evaluate(()=>{
     const r=__game.room.view(),el=r.L.house.people[0];

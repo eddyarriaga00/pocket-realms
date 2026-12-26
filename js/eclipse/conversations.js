@@ -1,3 +1,4 @@
+import {bond,greeting as recall,invitation} from './arlen-bonds.js';
 import {confidences} from './confidences.js';
 import {voices} from './voices.js';
 
@@ -35,7 +36,12 @@ export function conversation(f,name,greeting){
     const understood=m.tales.some(t=>t?.reply===personal.value);
     const rank=['In conversation','One story told','Familiar','In confidence','In confidence','Confidants'][count];
     let text=line, options=[];
-    if(page==='advice'){
+    const offer=invitation(f,name);
+    if(page==='promise'&&offer){
+      text=offer.text;
+      options=offer.options.map(o=>choice(o.label,()=>{line=o.select();page='follow'}));
+      options.push(choice('Another time',menu));
+    }else if(page==='advice'){
       text=personal.question;
       options=personal.choices.map((branch,choiceIndex)=>choice(branch.label,()=>{
         m.advice={choice:choiceIndex};
@@ -75,6 +81,10 @@ export function conversation(f,name,greeting){
           }));
           else options.push(choice('Can we start over?',()=>{line='Hear me out on something new first.';page='follow'}));
         }
+      }
+      if(!prior?.resolved||prior.favor){
+        if(!intro&&(!prior||prior.resolved))text=recall(f,name)||text;
+        if(offer)options.unshift(choice(offer.title,()=>page='promise'));
       }
       const news=f.sharedTale;
       const story=voices.get(news?.from)?.stories[news?.topic];
@@ -137,12 +147,14 @@ export function conversation(f,name,greeting){
         }));
       }
     }
-    return {text,options,rank:prior?.resolved?(prior.favor?'In your corner':'Keeping a distance'):rank};
+    const path=bond(f,name);
+    const relation=path==='race'?'Friendly rivals':path==='study'?'Study partners':path?'Kept your word':rank;
+    return {text,options,rank:prior?.resolved?(prior.favor?'In your corner':'Keeping a distance'):relation};
   }
   return view;
 }
 
-export function openConversation(f,name,greeting,done){
+export function openConversation(f,name,greeting,done,checkpoint){
   const view=conversation(f,name,greeting);
   const d=document.createElement('dialog');
   d.id='fireside';d.setAttribute('aria-labelledby','firesideName');
@@ -166,7 +178,13 @@ export function openConversation(f,name,greeting,done){
     d.querySelector('p').textContent=text;
     d.querySelector('section').replaceChildren(...options.map(o=>{
       const b=document.createElement('button');b.textContent=o.label;
-      b.onclick=()=>{if(d.open&&d.contains(b)){o.select();draw()}};
+      b.onclick=()=>{
+        if(!d.open||!d.contains(b))return;
+        const m=f.conversations[name],prior=m.advice,favor=prior?.favor,before=f.dawn?.bonds?.[name];
+        o.select();
+        if(before!==f.dawn?.bonds?.[name]||prior!==m.advice||favor!==m.advice?.favor)checkpoint?.();
+        draw();
+      };
       return b;
     }));
     d.scrollTop=0;

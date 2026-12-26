@@ -1,3 +1,4 @@
+import {bond} from './arlen-bonds.js';
 import {signal,rememberedSignal,advice} from './personal-history.js';
 import {teaLetter} from './evenings.js';
 // Keep the campaign cursor stable for saves made before the public exam.
@@ -193,12 +194,30 @@ export function examStop(f){
         ['tea','Elena',visits.broth?'“You did take the pot off the heat?” She tastes it. “Good. I’ve written down how you do it.”':'Elena puts the last dumpling in your bowl. “You can give it back when you come home.”'],
         ['measure','Daniel',visits.mend?'“I packed the whetstone. I expect it back worn smooth.”':'He checks the buckle on your satchel a third time. This time you let him.'],
         ['siblings','Leo',visits.watch?'“West, middle, east.” His fingers drum on the table. “I can keep watch till you get back.”':'“Leave your boots here. People who leave boots have to come back.”']);
+      const lily=bond(f,'Lily');
+      if(lily)lines[0]=['table','Lily',lily==='sleeve'?
+        'You pull the star over your hand. Lily touches your elbow. “We’ll go in a minute. Look.” She turns the letter over. Five names in five different hands.':
+        'Lily turns the letter over. Beside the five names she’s drawn the star from the bend in the road. “So you know where to turn for home.”'];
+      const elena=bond(f,'Elena'),daniel=bond(f,'Daniel'),leo=bond(f,'Leo');
+      if(elena)lines[2]=['tea','Elena',elena==='pocket'?
+        'Elena pats your coat. A little clink. “Good. There’ll be soup on the stove, whatever time you get in.”':
+        '“Your key was in the lock at dawn.” Elena pours you some broth. “The watch got four people in out of the snow.”'];
+      if(daniel)lines[3]=['measure','Daniel',daniel==='teach'?
+        'Daniel slips a small rasp into your bag. “From Leo. He made the handle himself. Try the grip.”':
+        'Daniel hands you the cord to tie his tool roll. “Take it. I’ve seen what you can do with a loose end.”'];
+      if(leo)lines[4]=['siblings','Leo',leo==='lead'?
+        'Leo takes the chair by the window. “I’ve got the east bell. You can sleep all the way to school.”':
+        'Leo taps twice under the table. You answer on his knee. He keeps his hand over yours until the plates are cleared.'];
       if(visits.boots)lines.splice(-1,0,['boots','Lily','She shakes out both your boots. A copper falls out. “You can have that one.”']);
       return {...meal,lines};
     }
     if(stage==='walk'){
       const lines=walk.lines.slice();
       if(f.dawn?.visits?.class)lines[0]=['desk','Amelia','Amelia slips her ruler into your bag. “For the rematch. You still owe me a question.”'];
+      const amelia=bond(f,'Amelia');
+      if(amelia)lines[0]=['desk','Amelia',amelia==='study'?
+        'Amelia cuts the beaded string in two. “Send me the sums they give you. We can still work them out together.”':
+        'Amelia seals a page with wax. “The hardest one I could think of. No opening it till you’re on the road.”'];
       lines.splice(1,0,['letter','A note from Sen',m.review?
         'Inside your field book Sen has marked a page for corrections. “Keep the first answer too. I want my students to see how you found the mistake.”':
         'Sen has tucked a blank lesson sheet inside the cover. “Would you show next year’s candidates how you made your count?”']);

@@ -16,7 +16,7 @@ const assert=require('node:assert/strict');
     assert.equal(await page.inputValue('#storyStart'),'canon');
     for (const age of [13,14,15,16,17,18,7]){
       await page.selectOption('#storyStart',age===7?'child':'age'+age);
-      assert.equal(/choices preset/i.test(await page.innerText('#openingNote')), age>=13);
+      assert.equal(/years skipped/i.test(await page.innerText('#openingNote')), age>=13);
       const model=age<15?12:age;
       assert.ok(await page.locator('#optAvatar img').evaluateAll((images,a)=>
         images.length===6&&images.every(img=>img.src.includes('/age-'+a+'-')), model));

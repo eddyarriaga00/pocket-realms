@@ -170,7 +170,7 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
       summary.hidden=!start;
       if(start){
         const lead=document.createElement('b');
-        lead.textContent=start[1]===7?'Full story':start[1]===12?'Skip childhood':'Earlier choices preset';
+        lead.textContent=start[1]===7?'Full story':start[1]===12?'Skip childhood':'Earlier years skipped';
         summary.replaceChildren(lead,start[3]);
       }
       const chosen=opening.hidden?null:wardStart(opening.value);

@@ -1,3 +1,4 @@
+import {helpFrom} from './arlen-bonds.js';
 import {nextMilestone} from './years.js';
 // The foster response opts a new game into this sequence. Earlier saves can
 // finish their current school year without replaying any completed work.
@@ -103,6 +104,16 @@ export function seasonStop(f){
   if(!s)return;
   const m=f.seen||{};
   const lines=s.lines.slice();
+  if(s===bench){
+    if(m.handle==='pair')lines[0]=['desk','Daniel','“You gave Leo a place for his hands. Think where yours will go when this cord lets go.” He bends the branch. “Stand to one side.”'];
+    if(m.handle==='wrap')lines[0]=['desk','Daniel','“Same knot we used on the pail. This time there’s a bent branch pulling against it. Stand to one side when you cut.”'];
+  }
+  if(s===shaving&&m.bench==='rest')lines[0]=['desk','Daniel','“You showed me when it shook. I’ll wait for you to tell me when it’s steady.” He rests a thumb on the split. “Stop where the pale wood turns dark.”'];
+  if(s===span){
+    const amelia=helpFrom(f,'Amelia');
+    if(amelia==='study')lines[0]=['model','Amelia','She slides the first bead along your string. “One bead per gap, remember? Eight posts, four paces apart. How far to the last?”'];
+    if(amelia==='race')lines[0]=['model','Amelia','She folds her answer out of sight. “No ties this time. Eight posts, four paces apart. First to last. How far?”'];
+  }
   if(s===brace&&m.bench==='ask')lines[0]=['knot','Lily','“Daniel sent the clamp. He said to tell you the wood should be doing the shaking.” She wraps your palm before handing it over.'];
   if(s===thaw&&f.dawn.lessons?.shaving>1)lines[0]=['river','Amelia','“I counted the shavings. You kept going till the join was flush.” She drapes a wool coat across your shoulders.'];
   if(s===vigil){
@@ -126,7 +137,7 @@ export function seasonLine(f){
     (m.homework==='six'?'“Six gaps. Seven posts. Count the one under your feet.” ':m.homework==='seven'?'“Seven. You remembered both ends.” ':'“Thirty paces. Six gaps, seven posts.” ')+
     (f.dawn?.lessons?.pear===1?'“Remember that curl of pear skin? Do it again. Red comes off. Blue stays.”':
      f.dawn?.lessons?.pear>1?'“Like the pear. Ease the edge back before it bites. Red comes off. Blue stays.”':
-     m.shaving?'She taps the join you repaired. “Red comes off. Blue stays.”':'She points to the ribbons. “Red comes off. Blue stays.”')];
+     m.shaving&&!(f.beganAt>=16)?'She taps the join you repaired. “Red comes off. Blue stays.”':'She points to the ribbons. “Red comes off. Blue stays.”')];
   if(f.step===16)return [
     ['study','The autumn register',m.correction?'Your corrected diagram is pinned beside the first one. Leo has drawn a face on post one.':m.span==='28'?'Amelia holds the ribbon across your diagram. The last post lands exactly on the mark.':'Amelia rolls up the ribbon. Lily is waiting outside with a letter from the school.'],
     ['letter','A year later · First in the district','A year of lessons fits on one slip. Mathematics '+(m.homework==='six'?97:100)+'. History 98. Practical wards 99. A second sheet bears the seal of Aetheris.'],

@@ -36,13 +36,13 @@ A checked page appears in the Pause target for four seconds after the slot write
 
 **Checked** · [Mobile WebKit](../tools/save-feedback.cjs) covers six layouts, failed writes and aborted transactions. [Vault tests](../tools/vault.cjs) cover missing and corrupt data, manual restore, slow discovery, competing progress, recovery after freeing space, deletion and Hardcore death across reloads. [Aetheris choices](../tools/term-record.cjs) verify rewards on return. Physical device verification remains open.
 
-## 4. Give characters memories that belong to this playthrough · design gap
+## 4. Give characters memories that belong to this playthrough · v3.8.3
 
-[Later starts](../js/eclipse/starts.js) seed earlier events, including a bucket repair and a chalk mark. [Conversations](../js/eclipse/conversations.js) combine character material with shared questions and replies. Counting combinations would overstate how much original dialogue each person has.
+[Later starts](../js/eclipse/starts.js) distinguish completed background events from player answers. In older saves with a recorded starting age, only matching defaults from skipped years are neutralized. Without that marker, keep the recorded history. Progress, trust and equipment are independent.
 
-Track which memories came from the starting age and which were played. Write different lines for Daniel when he remembers helping with the handle, watching the player work alone, or meeting a player who started later. Let the detail change what he offers to do next. [Ink’s choice and visit tracking](https://github.com/inkle/inky/blob/master/app/resources/Documentation/WritingWithInk.md) is a useful reference for keeping those paths separate.
+[Five Arlen conversations](../js/eclipse/arlen-bonds.js) can begin in Chat or during a visit. Each has two paths. Accepting saves a destination. Returning settles the promise once and earns trust. The family’s responses affect visits, the summer bench, school, the farewell and a letter or visit home during the first term. A falling-out can suspend help until the player makes amends. [Ink’s visit tracking](https://github.com/inkle/ink/blob/master/Documentation/WritingWithInk.md) informed the separation of having seen a scene from choosing an answer.
 
-**Pass when** · Compare a continuous journey with direct starts, skip alternating lines, leave midway and reload. No character attributes an unseen choice to the player. Each earned consequence happens once.
+**Check** · Run `node tools/arlen-bonds.mjs` for the ten paths and `node tools/arlen-memory.cjs` with mobile WebKit for interruptions, an old school slot, the red post with eight activities, and the rematch. Promises close at farewell supper. A later save can carry recorded memories forward without rewinding to play missed errands.
 
 ## 5. Make hits, blocks and misses easy to read · design gap
 

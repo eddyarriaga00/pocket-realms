@@ -19,29 +19,45 @@ export function wardStart(key) {
   return {age,stage:{age:heroAge({campaign:true,age}),x:416.5,z:201.5,yaw:0}};
 }
 
-// Seed only earlier story beats. No quest XP, exam results or inventory grants.
-// Every new slot gets its own history and the normal campaign takes over.
+// Milestones open the next scene. A boolean never means the player picked
+// a particular answer. The values here identify the old shortcut defaults.
+const priorYears=[
+  [12,{safeRoad:true,boundary:true,shelter:'raise',linen:'bridge',cuffs:'green'}],
+  [13,{handle:'pair'}],
+  [14,{shadowMark:'chalk'}],
+  [15,{place:true,bench:'ask',brace:true,shaving:true,thaw:true}],
+  [16,{homework:'seven',span:'28',marks:true}],
+  [17,{fever:'watch',remedy:'third',vigil:true,shift:true}]
+];
 export function wardHistory(age) {
-  const seen={safeRoad:true,boundary:true,shelter:'raise',linen:'bridge',cuffs:'green'};
-  const history={
-    age, beganAt:age, step:13, dawn:{intro:1,road:1}, seen, awakened:true, awakeLevel:1,
-    defeated:true, keepsake:'bell', study:'bridge', rescue:'bridge', cuts:0
+  const seen={};
+  for(const [year,defaults] of priorYears)if(year<age)
+    for(const key in defaults)seen[key]=true;
+  return {
+    age, beganAt:age, step:age>=18?17:age>=17?16:age>=16?14:13,
+    dawn:{intro:1,road:1}, seen, awakened:true, awakeLevel:1,
+    defeated:true, keepsake:'bell', study:'bridge', rescue:'bridge', cuts:0,
+    ...(age>=16?{seasons:true}:{})
   };
-  if(age>=14)seen.handle='pair';
-  if(age>=15)seen.shadowMark='chalk';
-  if(age>=16){
-    Object.assign(history,{step:14,seasons:true,family:'elias'});
-    Object.assign(seen,{place:true,bench:'ask',brace:true,shaving:true,thaw:true});
-  }
-  if(age>=17){
-    history.step=16;
-    Object.assign(seen,{homework:'seven',span:'28',marks:true});
-  }
-  if(age>=18){
-    history.step=17;
-    Object.assign(seen,{fever:'watch',remedy:'third',vigil:true,shift:true});
-  }
-  return history;
+}
+
+// Only known presets in skipped years are ambiguous. Keep conflicting
+// evidence, actual choices at the starting age, and unmarked saves intact.
+export function restoreOpening(f){
+  if(!firstPlayedStep(f)||!f.seen)return;
+  for(const [year,defaults] of priorYears)if(year<f.beganAt)
+    for(const key in defaults)if(f.seen[key]===defaults[key])f.seen[key]=true;
+  if(f.beganAt>=16&&f.family==='elias')delete f.family;
+}
+
+// Background events still determine the map and starting equipment. They
+// aren't entries in the player's notebook. Only build a copy on journal open.
+export function livedHistory(f){
+  if(!firstPlayedStep(f))return f;
+  const seen={...f.seen};
+  for(const [year,defaults] of priorYears)if(year<f.beganAt)
+    for(const key in defaults)if(seen[key]===true||seen[key]===defaults[key])delete seen[key];
+  return {...f,seen,study:undefined,keepsake:undefined,rescue:undefined,awakened:false};
 }
 
 // A later opening supplies a past, not a checklist of quests the player did.
@@ -83,6 +99,7 @@ export function yearMemory(f){
     return 'I helped Daniel back from the bridge. He and Elena have made room for me above the washhouse.';
   }
   if(!m.safeRoad)return '';
+  if(f.beganAt===13&&f.age===13)return 'It’s been a year since the breach. Daniel keeps a place for me at his bench. Leo has to stand on a box to see over it.';
   if(f.age===13)return 'I was twelve when the breach took Elias. I helped Daniel off the logging road. A year later I still sleep by the Arlens’ window.';
   if(f.age===14)return 'The ward around the well keeps us safe. ' +
     (m.handle==='pair'?'Leo still takes the little grip I carved for him.':m.handle==='wrap'?'Daniel and I bound that bucket handle together last winter.':'Leo and I draw water here.');

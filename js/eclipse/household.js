@@ -1,3 +1,4 @@
+import {helpFrom,greeting} from './arlen-bonds.js';
 import {signal} from './personal-history.js';
 import {replyStart,replyGap} from './thread.js';
 import {hallHint,hallStation,fieldStop} from './first-class.js';
@@ -65,10 +66,14 @@ export function populate(L,f,lastSeal=false){
     add('Daniel');
     // The mended axe frees Daniel to work at the stove between tool checks.
     if(f.dawn?.visits?.mend&&!h.ill)h.people.at(-1).route=[...routes.Daniel,[6.61,2.21,3.14,5,'stir']];
+    if(!h.ill&&helpFrom(f,'Daniel')==='bind'){
+      const a=h.people.at(-1);
+      a.route=[[5.85,3.56,0,12,'sort'],...a.route.slice(1)];
+    }
     add('Lily',h.ill?'bedside':'Lily');
     add('Leo',h.ill?'sick':'Leo');
     add('Amelia');
-    if(f.dawn?.visits?.class)h.people.at(-1).route=[...routes.Amelia,[10.82,6.54,0,6,'write']];
+    if(f.dawn?.visits?.class||helpFrom(f,'Amelia')==='study')h.people.at(-1).route=[...routes.Amelia,[10.82,6.54,0,6,'write']];
   }
   if(L.chapter==='herbHall'&&duty)add('Elena','ward');
   // The quest actions live on the street. Visiting the actual rooms during
@@ -560,6 +565,10 @@ export function interact(L,f,action){
     if(name==='Daniel'&&v.mend)text='I checked the axe after a week. Still tight. You can borrow it any time.';
     if(name==='Lily'&&v.tin)text='I put the tea tin by the stove. Sometimes I warm an extra cup for him too.';
     if(name==='Amelia'&&v.class)text=v.class.errors?'One more round before supper?':'Three right. Just wait till I get to set the questions.';
+  }
+  if(atHome&&!again&&!h.supper&&!request(L)){
+    const familiar=greeting(f,name);
+    if(familiar)text=familiar;
   }
   if(atHome&&h.feverVisit){
     if(name==='Leo')text=h.ill?'Can you tell Lily I’m sorry I woke her again?':

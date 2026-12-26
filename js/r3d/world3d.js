@@ -4180,6 +4180,17 @@ export async function createR3D(G) {
       }
       return;
     }
+    if(collegeShot?.action==='wardVisit'){
+      const actor=houseCast[collegeShot.speaker];
+      if(actor){
+        const dx=collegeShot.side*.96;
+        person(actor,actor.look,P.x+dx*TS,P.y-.16*TS,Math.atan2(-dx,.16),dt,{
+          height:actor.height,always:true,snap:40,
+          look:lookPoint.set(P.x/TS,gy(P.x,P.y)+.9,P.y/TS),
+          talk:!G.gentle&&!G.visitPanel?.reply,listening:!!G.visitPanel?.reply});
+        return;
+      }
+    }
     if(witness){
       const actor=houseCast[witness.name];
       const u=T.MathUtils.smoothstep(witness.t,0,1.23),dx=.72+.29*(1-u);
@@ -4421,7 +4432,8 @@ export async function createR3D(G) {
     const firstBlade=bladeShot?.work==='carry'?null:bladeShot;
     const wep=bladeShot?'blade':busy?'fist':P.wep||'blade';
     const gun={pistol:1,smg:2,shotgun:2,rifle:2}[wep]||0;
-    const stow=!!lampEscort||P.workout||rideBoard||G.swim||P.dead||(P.car&&!gun)||(P.pk&&P.pk.mode!=='roof')||
+    const speaking=collegeShot?.action==='wardVisit';
+    const stow=speaking||!!lampEscort||P.workout||rideBoard||G.swim||P.dead||(P.car&&!gun)||(P.pk&&P.pk.mode!=='roof')||
       (P.riding&&!(P.stats.mounts||[]).includes('horse'))||P.sit||G.fishing;
     const firstToll=atBell&&opening.line===2;
     /* the helm sits back on the seat, not on the bow */
@@ -4447,7 +4459,10 @@ export async function createR3D(G) {
     const stitches=collegeShot?.action==='stitches';
     const bandaging=collegeShot?.action==='splint';
     const cartScene=collegeShot?.action==='cart';
-    const me = collegeShot?.action==='admission'?
+    const me = speaking?person(P,pl,P.x,P.y,Math.atan2(collegeShot.side*.96,-.16),dt,{
+      snap:40,still:true,listening:true,unarmedScene:true,weapon:'fist',
+      look:heroLook.set(P.x/TS+collegeShot.side*.96,gy(P.x,P.y)+houseCast[collegeShot.speaker].height,P.y/TS-.16)
+    }):collegeShot?.action==='admission'?
       admission.play(collegeShot,P,pl,dt):
       collegeShot?.action==='supper'?
       performSupper(collegeShot,roomFx,person,P,pl,houseCast,dt,TS,G.gentle):

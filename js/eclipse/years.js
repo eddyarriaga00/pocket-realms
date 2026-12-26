@@ -127,7 +127,7 @@ export function familyLine(f){
     if(f.line===0)return ['table','Elena','Elena sets the pen between you. “Your name stays yours. May we put ours beside it as your foster parents?”'];
     if(f.line===1&&!['both','arlen'].includes(f.family))return ['table','Elena','“The chair is yours either way.” She nudges the sixth bowl across the table.'];
     if(f.line===2)return ['study','Your sixteenth birthday',
-      (f.family==='time'?'The form is still in the drawer. Your coat hangs beside Leo’s. ':f.family==='elias'?'Three names inside your new coat. ':'Daniel still has ink on his thumb most mornings. ')+
+      (f.family==='time'?'The form is still in the drawer. Your coat hangs beside Leo’s. ':f.family==='elias'?'Three names inside your new coat. ':f.family==='accept'?'Daniel still has ink on his thumb most mornings. ':'Elena puts a parcel by your bowl. ')+
       'Amelia slides a ward diagram across the desk. “Show me where the spell ends.”'];
   }
   if(f.step===15&&f.line===0&&!['chalk','leo'].includes(f.seen.shadowMark))return ['model','Amelia','She knots the ribbons to the post. “Watch my hands. The red ribbon moves in the wind. The blue knot stays put.”'];

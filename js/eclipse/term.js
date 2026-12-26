@@ -1,3 +1,4 @@
+import {bond} from './arlen-bonds.js';
 // One cast list for conversations, portraits and the people on the street.
 export const termCast = new Map([
   ['ilsa', {avatar:4,relation:'Ilsa',role:'Aetheris · City registrar'}],
@@ -144,9 +145,15 @@ export function termChapters(f){
         'I made the handle on that well. My neighbour’s little boy used to lean over the rim and shout down at his echo.')
       : 'Elias would turn the clasp in his fingers while he waited for you to come home.';
   const reply=lamp?'Two little tugs. Safe.':well?'The boy made it home.':'Leave the way open.';
+  const tools=bond(f,'Daniel');
   const home=f.seen?.promiseHome==='letters'
-    ? ' On market day I wrote to Daniel, “I made a friend.”'
-    : f.seen?.promiseHome==='visits'?' I folded the rubbing into my coat to show Daniel at first snow.':'';
+    ? tools==='teach'?' I wrote to Daniel, “I made a friend.” Leo sent back a sketch of a grip for two hands.':
+      tools==='bind'?' I wrote to Daniel, “I made a friend.” His reply came tied with our old knot.':
+      ' On market day I wrote to Daniel, “I made a friend.”'
+    : f.seen?.promiseHome==='visits'?(tools==='teach'?' At first snow I’ll show Leo the rubbing and give him back his rasp.':
+      tools==='bind'?' I rolled the rubbing into Daniel’s tool roll to take home at first snow.':
+      ' I folded the rubbing into my coat to show Daniel at first snow.'):'';
+
   const afterKnock=f.seen?.postReply==='answer'?'Leave both books shut. Last night I heard the pages tapping back. ':
     f.seen?.postReply==='silence'?'Take your coat. I moved the cupboard outside. I can still hear it. ':'';
   const named=f.signature==='name', sign=named?'my name':f.signature==='moon'?'a crescent':'a mark';

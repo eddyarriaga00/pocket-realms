@@ -3,7 +3,7 @@ import {settleOutpost} from './eclipse/cinderfall.js';
 import {watchRoster,restoreWatch,recordDefeat} from './eclipse/west-watch.js';
 import {currentInsert} from './eclipse/insert.js';
 import {personalTerms} from './eclipse/personal-history.js';
-import {wardStart,wardHistory,yearMemory,firstPlayedStep} from './eclipse/starts.js';
+import {wardStart,wardHistory,restoreOpening,yearMemory,firstPlayedStep} from './eclipse/starts.js';
 import {viewportBounds} from './game-viewport.js';
 import {holdAtPost,postShot} from './eclipse/seventh-mark.js';
 import {posts,shift,workplace,station,workStep} from './eclipse/workplaces.js';
@@ -3215,7 +3215,7 @@ async function chatWith(name,greeting){
   };
   try{
     const mod=await import('./eclipse/conversations.js');
-    mod.openConversation(f,name,greeting,end);
+    mod.openConversation(f,name,greeting,end,()=>save(true));
   }catch(error){console.warn('Conversation unavailable',error);end();toast('Couldn’t start a conversation. Try again.')}
 }
 function useMore(first) {
@@ -11490,6 +11490,7 @@ function load() {
     }
     if(forest?.campaign&&!forest.done&&forest.edition===1){
       const m=forest.seen??={};
+      restoreOpening(forest);
       restoreSettlement(forest);
       restoreExam(forest);
       // Those tasks only unlock after the final practice cut.
@@ -11647,7 +11648,7 @@ function chapterHint(f,includeSpeech){
 function yearNote(f){
   const text=yearMemory(f);
   if(!text)return '';
-  const start=firstPlayedStep(f)&&f.age===f.beganAt?'Started at '+f.beganAt+' · Earlier choices preset':'My journal';
+  const start=firstPlayedStep(f)&&f.age===f.beganAt?'Started at '+f.beganAt+' · Earlier years skipped':'My journal';
   return '<article class="jentry"><h3>'+start+'</h3><p>'+jesc(text)+'</p></article>';
 }
 function forestJournal(){
@@ -11672,7 +11673,7 @@ function forestJournal(){
   const mode=f.mode==='hardcore'?' · Hardcore':'';
   const power=f.awakened?'<p>Eclipse · Level '+P.lvl+' · +'+Math.floor(P.lvl/3)+' blade damage · No level cap</p>':'';
   return '<article class="jnow"><small>Eclipse · '+ageLabel(f)+mode+'</small><h3>'+(f.hall?'The College of Magic':inWard(f)?'The Arlen Years':'The Lost Forest')+'<br><em>'+current.title+'</em></h3><p class="jq">'+storyHint(current)+'</p>'+(childActive()||!direction?'':'<p>'+direction+'</p>')+'</article>'+
-    yearNote(f)+visitNotes(f)+power+memories(f)+roomNotes(f)+winterNotes(f)+keeperNotes(f)+(f.rescue==='bridge'||f.rescue==='straps'?'<p class="jentry">'+(f.rescue==='bridge'?'I dropped the bridge behind the Arlens. We saved the fever root.':'I cut the pack loose. The river took the fever root, but the bridge held.')+'</p>':'')+past;
+    yearNote(f)+visitNotes(f)+power+memories(f)+roomNotes(f)+winterNotes(f)+keeperNotes(f)+(!firstPlayedStep(f)&&(f.rescue==='bridge'||f.rescue==='straps')?'<p class="jentry">'+(f.rescue==='bridge'?'I dropped the bridge behind the Arlens. We saved the fever root.':'I cut the pack loose. The river took the fever root, but the bridge held.')+'</p>':'')+past;
 }
 let wardNotice=0;
 let trailCheck=0,trailOwner=null,trailKey='',nearestQuest=Infinity;
@@ -13624,6 +13625,15 @@ const G3 = {
     if(visit&&!this.watchman&&!STUDIO&&!globalThis.__camOverride){
       const station=visit.station||keepers[visit.dataset.visitor];
       const {x,z,id}=station;
+      if(visit.speaker){
+        // Place the speaker on the lane side of the player. Keep the
+        // sightline above the bottom sheet without moving the save point.
+        const side=x>416?-1:1,wide=innerWidth>gameHeight;
+        const shot={action:'wardVisit',speaker:visit.speaker,side,id:'visit-'+id+'-'+visit.reply,
+          at:{x:P.x/T+side*.64,y:P.y/T-.08},gnd:true,snap:true,
+          yaw:-side*.63,dist:wide?2.32:2.02,pitch:.12,y:wide?.65:.51};
+        return movingShot(shot,(performance.now()-visit.pageStart)/1000,this.gentle,true);
+      }
       const side=id==='tin'||id==='broth'||id==='tea' ? -1 : 1;
       const reply=visit.reply;
       const shot={action:id==='tin'&&!reply?'recipe':null,id:'cine-visit-'+(id||visit.dataset.visitor)+'-'+reply,

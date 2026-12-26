@@ -1,3 +1,5 @@
+import {bondNotes} from './arlen-bonds.js';
+import {livedHistory} from './starts.js';
 import {fieldStop} from './first-class.js';
 import {cartOutside,examStop,schoolGrade,examResult} from './exam.js';
 import {seasonStop} from './seasons.js';
@@ -112,9 +114,11 @@ export function restoreAwakening(f,level){
 }
 export function schoolMark(f){return schoolGrade(f)}
 export function memories(f){
+  f=livedHistory(f);
   const m=f.seen;
   if(!m)return '';
   const notes=[
+    ...bondNotes(f),
     m.larch&&(m.larch==='pitch'?'Elias showed me where the larch keeps its spare glue.':'I made a rubbing of the split larch.'),
     m.waymark&&'Two stars on the back of our last marker. I made the crooked one when I was seven.',
     m.snare&&(m.snare==='free'?'I opened the loop and let the hare go.':'I lifted the wire without breaking the trail.'),

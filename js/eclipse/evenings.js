@@ -1,8 +1,9 @@
+import {addBonds,helpFrom,finishBond,invitation} from './arlen-bonds.js';
 import {gainTrust} from './cellar.js';
 import {insert} from './insert.js';
 import {practiceCut} from './precision.js';
 
-// Optional visits never advance the main story cursor. Only finished visits persist.
+// Optional visits never advance the main story cursor. Promises also persist between stops.
 const visits=[
   ['mare','Kasumi’s rail',444.7,205.1,'Kasumi','A burr under the girth',
     'Kasumi pins her ears when you touch the strap. Take off the pressure before you reach underneath.',
@@ -70,9 +71,11 @@ export function available(f,id){
 }
 export function visitNotes(f){
   const list=visits.filter(v=>available(f,v.id));
+  addBonds(f,list);
   if(!list.length)return '';
   return '<article class="jentry"><h3>Between bells · Optional</h3><p>Walk to a stop outside and choose Visit. Practice as often as you like.</p>'+
-    list.map(v=>'<p>'+(finished(f,v.id)?'✓ ':'')+v.site+' · '+v.title+'</p>').join('')+'</article>';
+    (list.some(v=>v.owner&&v.path)?'<p>Finish your promises before the farewell supper.</p>':'')+
+    list.map(v=>'<p>'+(v.owner?(v.path?'Return · ':'')+v.person+' · ':finished(f,v.id)?'✓ ':'')+v.site+' · '+v.title+'</p>').join('')+'</article>';
 }
 export function nearbyVisits(f,x,z){
   if(!f?.dawn||f.step<5||f.step>20)return [];
@@ -81,6 +84,7 @@ export function nearbyVisits(f,x,z){
     const dx=x-v.x,dz=z-v.z;
     if(dx*dx+dz*dz<2.56&&available(f,v.id))list.push(v);
   }
+  addBonds(f,list,x,z);
   return list;
 }
 export function recordVisit(f,id,result){
@@ -114,6 +118,9 @@ export function visit(f,list,sound,exit,checkpoint){
   let station=list[0];
   function page(who,title,text,reply=false){
     panel.station=station;
+    // Only stage the person after a visit has been selected. Keep the
+    // speaker in frame through the reply.
+    panel.speaker=who===station.person&&(station.owner||['mend','broth','watch','class','tea','boots','stair'].includes(station.id))?who:null;
     panel.reply=reply;
     panel.pageStart=performance.now();
     panel.querySelector('figure')?.remove();
@@ -133,8 +140,35 @@ export function visit(f,list,sound,exit,checkpoint){
   }
   function menu(){
     page('Age '+f.age+' · '+list[0].site,'Between bells','There’s time before you go.');
-    for(const v of list)button((finished(f,v.id)?'✓ ':'')+v.title,()=>play(v));
+    // Several family members can be waiting at the same place.
+    if(list.length>4){
+      el('div').className='busyStop';
+      el('p').textContent='';
+    }
+    for(const v of list){
+      if(v.owner)button(v.person+' · '+v.title,()=>personal(v));
+      else button((finished(f,v.id)?'✓ ':'')+v.title,()=>play(v));
+    }
     button('Back to the road',leave,'footer');
+  }
+  function personal(v){
+    station=v;
+    const respond=text=>{
+      if(!text)return leave();
+      checkpoint?.();
+      sound('page');page(v.person,v.title,text,true);
+      button('Back to the road',leave);
+    };
+    if(v.path){
+      page(v.person,v.title,'You find '+v.person+' at the '+v.site.toLowerCase()+'.');
+      button(v.action,()=>respond(finishBond(f,v.owner,v.path)));
+    }else{
+      const offer=invitation(f,v.owner);
+      if(!offer)return leave();
+      page(v.person,v.title,offer.text);
+      for(const o of offer.options)button(o.label,()=>respond(o.select()));
+    }
+    button('Another time',leave,'footer');
   }
   function gather(v){
     insert('herbs','Elena · The window box',[
@@ -145,7 +179,8 @@ export function visit(f,list,sound,exit,checkpoint){
   function play(v,pickingErrors){
     station=v;
     const {id,person,title}=v;
-    if(id==='broth'&&pickingErrors===undefined)return gather(v);
+    const help=helpFrom(f,person);
+    if(id==='broth'&&help!=='share'&&pickingErrors===undefined)return gather(v);
     let errors=pickingErrors||0,n=0;
     const credited=id==='class'&&f.dawn.visits?.class?.errors===0;
     const finish=(text,choice)=>{
@@ -165,30 +200,46 @@ export function visit(f,list,sound,exit,checkpoint){
       button('Leave',leave,'footer');return;
     }
     if(id==='watch'){
-      const notes=[0,1,2,0,2];
+      const notes=help==='lead'?[2,0,1,2,0]:help==='answer'?[0,0,1,1,2]:[0,1,2,0,2];
       insert('bells','Leo · Outside the line',[
+        help==='lead'?'Leo takes first watch. “East! Now west!” You follow his finger.':
+        help==='answer'?'You strike west twice. Two notes from Leo answer across the ditch.':
         '“West! Now the middle!” The glassback tests the outer stakes.',
         'The last bell is still ringing when Leo lets go of your sleeve.'
       ],()=>finish(v.end),{sound,notes,cues:notes.map((_,i)=>[.82+.85*i,'bell'])});
       return;
     }
-    const school=id==='class',order=v.order;
+    const school=id==='class',race=school&&help==='race';
+    const order=race?[2,1,0]:v.order;
+    const questions=race?['Six posts, four paces apart. How far from first to last?',
+      'A patrol of four crosses four bridges. How many crossings in all?',
+      'Three ropes of five spans each. One span per rope is lost to knots. How many spans remain?']:sums;
+    const clues=race?['Five gaps of four.','Four times four.','Three lots of four.']:
+      ['Count the gaps, then multiply by four.','Add six and six.','Count four lots of five.'];
+    const assisted=(id==='mend'&&help==='bind')||(id==='broth'&&help==='share');
+    if(assisted)n=1;
     const tip=id==='tea'&&f.dawn.visits?.tin?'You warm both cups the way Elias wrote it down. ':'';
-    page(person,title,tip+v.hint);
+    const hint=assisted?(id==='mend'?'“I’ve seated the head. Your turn. Drive the wedge and check for play.”':
+      '“I washed the herbs for you. Bruise the leaves and stir them in off the heat.”'):
+      race?'“A tie at the post. Three harder questions to settle it. Ready?”':
+      school&&help==='study'?'“I’ll give you a clue for each sum. Three clean answers for the extra mark.”':
+      id==='mend'&&help==='teach'?'Leo sets his rasp beside yours. “Let me see how. Head first, then the wedge, then test it?”':tip+v.hint;
+    page(person,title,hint);
     const status=document.createElement('strong');
     el('p').after(status);
     const step=()=>{
-      if(school)status.textContent=sums[n];
+      if(school)status.textContent=(help==='study'?clues[n]+' ':'')+questions[n];
     };
     step();
     el('div').classList.toggle('bells',school);
     v.labels.forEach((label,i)=>{
+      if(assisted&&i===order[0])return;
       const b=button(label,()=>{
         if(id==='tea'){status.remove();finish(v.end,i);return}
         if(i!==order[n]){
           errors++;sound('deny');
           status.textContent=
-            school?['Count the gaps, then multiply by four.','Add six and six.','Count four lots of five.'][n]+' '+sums[n]:
+            school?clues[n]+' '+questions[n]:
             'Try this next · '+v.labels[order[n]];
           return;
         }
@@ -196,7 +247,7 @@ export function visit(f,list,sound,exit,checkpoint){
         if(!school){b.disabled=true;b.textContent='✓ '+label}
         if(++n===order.length){
           status.remove();
-          const reply=errors?'“I’ll take this round,” Amelia says. ':'“Three clean answers. You win.” ';
+          const reply=help==='study'?(errors?'“We’ll get the next one together.” ':'“We did it!” '):errors?'“I’ll take this round,” Amelia says. ':'“Three clean answers. You win.” ';
           const mark=credited?'Your extra mark is safe. ':errors?'Try again for the extra mark. ':'Extra credit · 1 point. ';
           finish(school?reply+mark+v.end:v.end);
         }else{
