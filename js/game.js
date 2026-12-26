@@ -266,6 +266,17 @@ resize();
 const journey = await choice;
 const SLOT = journey.slot, SAVE_KEY = slotKey(SLOT);
 const sessionKey = SAVE_KEY + '.active';
+const cleanExitKey = sessionKey + '.clean';
+// Preserve the title's resume prompt and quiet arrival on reload. Only a
+// completed checkpoint from a healthy renderer can waive the crash preset.
+function consumeCleanExit(){
+  try{
+    const stamp=sessionStorage.getItem(cleanExitKey);
+    sessionStorage.removeItem(cleanExitKey);
+    return !document.wasDiscarded && stamp!==null && stamp===sessionStorage.getItem(sessionKey);
+  }catch{return false}
+}
+const cleanReload=consumeCleanExit();
 markSession(true);
 function markSession(active) {
   try {
@@ -10610,6 +10621,7 @@ function save(forceMirror = false) {
     }
     if (saveWarning) toast('Saving again. Progress saved.', 3000);
     saveWarning = false;
+    return true;
   } catch (error) {
     if (!saveWarning) {
       console.warn('Checkpoint failed', error);
@@ -10720,9 +10732,24 @@ function load() {
     console.warn('Save could not load',e);
     return false; }
 }
-addEventListener('pagehide', () => save(true));
-document.addEventListener('freeze', () => save(true));
-document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+let departing=false;
+addEventListener('pagehide',event=>{
+  // A suspended tab or a BFCache entry can still be discarded. Keep
+  // recovery armed in those cases, and on failed writes or context loss.
+  if(!save(true)||event.persisted!==false||lost||!r3||r3.renderer.getContext().isContextLost())return;
+  try{
+    const stamp=sessionStorage.getItem(sessionKey);
+    if(stamp)sessionStorage.setItem(cleanExitKey,stamp);
+    departing=true;
+  }catch{}
+});
+addEventListener('pageshow',()=>{
+  if(departing){departing=false;consumeCleanExit()}
+});
+// WebKit may hide the page after pagehide. Don't serialize an identical
+// slot again or replace the timestamp associated with that final write.
+document.addEventListener('freeze', () => { if(!departing)save(true); });
+document.addEventListener('visibilitychange', () => { if(document.hidden&&!departing)save(); });
 
 /* ---------- start: character creator and the dive ---------- */
 // Let the renderer prepare the first playable view without moving the player
@@ -13078,7 +13105,7 @@ const G3 = {
   get lightWeather(){return SET.lightWeather||SET.saver||SET.reduceMotion;}, get gentle(){return SET.calm || SET.reduceMotion;}, get hitStop(){return hitStop;},
   get quillFlight(){return quillFlight?.floor===FLOOR&&time-quillFlight.at<.85?quillFlight:null;},
   streetHorn:model=>sfx(model==='taxi'?'honk1':'honk0'),
-  interrupted, redLight, route: () => (MAP.guide ? { mark: MAP.guide, pts: MAP.route } : null), P, bots, fires, walls, clock, input, net, KIND, ambient, gateOpen, cacheOpen, FEST, shake: () => shakeNow, padLook: () => padLook, moveRaw: () => { const [kx, ky] = readKeys(); return [input.x + kx, input.y + ky]; },
+  interrupted:interrupted&&!(had&&cleanReload), redLight, route: () => (MAP.guide ? { mark: MAP.guide, pts: MAP.route } : null), P, bots, fires, walls, clock, input, net, KIND, ambient, gateOpen, cacheOpen, FEST, shake: () => shakeNow, padLook: () => padLook, moveRaw: () => { const [kx, ky] = readKeys(); return [input.x + kx, input.y + ky]; },
   get frameBoss(){return SET.autocam&&P.stats.lostForest?.mode!=='hardcore'&&fieldCombat()&&!ptrLocked()},
   autoCam: () => SET.autocam && (stick.id !== null || padTilt > 0) && !ptrLocked(), // the camera follows a thumb or a controller, never a mouse
   get saver() { return !!SET.saver; }, camSens: () => (SET.sens || 100) / 100, viewDist: () => SET.view || 46, invY: () => !!SET.invY, lefty: () => !!SET.lefty, moveSide,

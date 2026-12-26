@@ -5565,7 +5565,7 @@ export async function createR3D(G) {
   api.wbDbg = () => { if (!wbFx) return null; let n = 0; const names = []; wbFx.g.traverseVisible(o => { if (o.isMesh || o.isLine || o.isSprite) { n++; names.push(o.type); } }); return { n, near: wbFx.near, d: Math.hypot(G.wboss.x - tgt.x, G.wboss.y - tgt.z), names: names.join(',') }; };
   api.scene = scene; api.camera = camera; api.T = T; api.R = R; api.hRaw = hRaw;
   api.cineDbg = () => ({ cineK: +cineK.toFixed(3), pageK, cp: G.cinePage, shot: cutShot, cam: camera.position.toArray().map(v => +v.toFixed(2)), look: cutLook.toArray().map(v => +v.toFixed(2)), n: G.cine && [+(G.cine.x / TS).toFixed(2), +(G.cine.y / TS).toFixed(2)], p: [+(G.P.x / TS).toFixed(2), +(G.P.y / TS).toFixed(2)], hide: cutHideE ? (cutHideE === G.P ? 'P' : 'n') : 0 });
-  api.perf = () => ({ ...infoLast, lean, actorRange: actors.range, skinBudget: actors.skins, recoveryTier, sun: sun.parent===scene, shadows: shadowsLive, prK, tier, post: !!(post && post.on), geo: R.info.memory.geometries, tex: R.info.memory.textures, progs: R.info.programs.length });
+  api.perf = () => ({ ...infoLast, lean, actorRange: actors.range, skinBudget: actors.skins, recoveryTier, sun: sun.parent===scene, shadows: shadowsLive, prK, tier, post: !!post?.on, bloom: !!post?.on&&!post.lite, geo: R.info.memory.geometries, tex: R.info.memory.textures, progs: R.info.programs.length });
   api.zoom = d => { cam.dist = cam.distT = d; };
   api.zoomBy = f => { cam.distT = clamp(cam.distT * f, ZMIN, ZMAX); zSave(); return api.zoomLevel(); }; // the + / − buttons: eased, kept between visits
   api.zoomLevel = () => (Math.log(cam.distT / ZMIN) / Math.log(ZMAX / ZMIN));
@@ -6068,6 +6068,12 @@ export async function createR3D(G) {
     cineRes = cr;
     if (saving !== G.saver) {
       saving = G.saver;
+      // Keep the same light and shaders. Release the full-resolution
+      // attachment only on explicit opt-out, never on a short frame dip.
+      if(saving&&sun.shadow.map){
+        sun.shadow.map.dispose();
+        sun.shadow.map=null;
+      }
       actors = saving || recovering ? lightActors : fullActors;
       [prK, tier] = saving ? STEPS.at(-1) : STEPS[lvl];
       budget.reset();
@@ -6084,10 +6090,14 @@ export async function createR3D(G) {
     /* Lowest tier: the shadow pass stops and the shadows fade out through their strength. The light keeps its shadow
        slot, so no material is rebuilt and the step costs nothing. */
     const castShadows = tier < 3 && !crossingNight;
-    shadowsLive = castShadows; sun.shadow.intensity = castShadows ? 1 : 0;
+    sun.shadow.intensity = castShadows ? 1 : 0;
     const shadowInterval = !castShadows ? 3 : tier >= 2 ? 3 : mobileSurface && lvl >= 1 ? 2 : 1;
     R.shadowMap.autoUpdate = shadowInterval === 1;
-    if (shadowInterval > 1) R.shadowMap.needsUpdate = !sun.shadow.map || (castShadows && frame % shadowInterval === 0);
+    // No initial 2048² allocation when the pass is disabled. Refresh on
+    // the very first visible frame even if the light was on a slow cadence.
+    R.shadowMap.needsUpdate = castShadows && (R.shadowMap.needsUpdate ||
+      !shadowsLive || !sun.shadow.map || frame % shadowInterval === 0);
+    shadowsLive = castShadows;
     if (KIT.ready && !kitIn && world) { releaseFoliage(); makeNature(); makeDeco(); lastGrass.set(1e9, 0, 0); }
     if (CITY.ready && !cityIn && world) { cityIn = true; for (const [o, m] of props) if (o.model || o.type === 'bldg' || o.type === 'car' || o.type === 'tlight' || o.city || o.truck) { if (m) scene.remove(m); props.delete(o); } makeTraffic(); } // the plain blocks give way to the city kit
     if (VILLAGE.ready && !vilIn) { vilIn = true; for (const [o, m] of props) if ((o.type === 'house' || o.type === 'stall') && m && !m.userData.kit) { scene.remove(m); props.delete(o); } } // the drawn houses give way to the kit's
