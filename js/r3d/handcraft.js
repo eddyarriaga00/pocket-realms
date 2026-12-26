@@ -741,3 +741,75 @@ export function ferryNotebook(){
     stick.position.set(path[i][0],.02,path[i][1]);
   }};
 }
+
+// The same basket and jug recur at three locations. Bake the weave, seams
+// and handles into the prop, leaving only the lifted sheet and pump movable.
+export function laundryProp(kind){
+  const {turn,rod,place,finish}=workshop();
+  const box=(w,h,d,c,x,y,z)=>place(new T.BoxGeometry(w,h,d),c,x,y,z);
+  const oak=0x60351f,reed=0xaa6937,brass=0xdeab58,blue=0x1c5082,linen=0xe1d6bc;
+  if(kind==='basket'){
+    turn(0,0,0,[[0,-.18],[.142,-.18],[.176,-.04],[.159,-.035],[.126,-.16],[0,-.16]],oak,20);
+    for(let i=0;i<11;i++){
+      const r=.145+i*.0032;
+      turn(0,-.18+i*.013,0,[[r,0],[r+.003,.006],[r,.012]],i%4===1?0xce9251:reed,20);
+    }
+    for(let i=0;i<16;i++){
+      const a=i*Math.PI/8,c=Math.cos(a),s=Math.sin(a);
+      rod([.147*c,-.179,.147*s],[.179*c,-.044,.179*s],.004,oak);
+    }
+    for(const side of [-1,1]){
+      for(const z of [-.056,.056])rod([side*.161,-.071,z],[side*.19,0,z],.008,reed);
+      rod([side*.19,0,-.06],[side*.19,0,.06],.012,oak);
+    }
+    for(let i=0;i<3;i++)box(.25,.032,.19,i===1?0xb4ac96:linen,0,-.108+i*.034,0);
+    return finish('Washhouse basket');
+  }
+  if(kind==='cloth'){
+    // Curl the hem over the front of the folded stack. The edge has
+    // two softer creases beside the stitched crosses and a loose corner.
+    const fold=new T.PlaneGeometry(.218,1,16,9),v=fold.attributes.position;
+    const path=[[-.086,-.006],[-.079,.011],[-.035,.014],[.032,.013],[.067,.013],
+      [.08,.008],[.086,-.003],[.086,-.024],[.086,-.054],[.089,-.082]];
+    for(let i=0;i<v.count;i++){
+      const x=v.getX(i),row=Math.floor(i/17),[z,y]=path[row];
+      const drape=.006*Math.sin(68*x)+.003*Math.cos(129*x);
+      const edge=Math.pow(x/.109,4);
+      v.setXYZ(i,x,y+drape*.63-.009*edge,z+(row>4?edge*.012+drape*.36:0));
+    }
+    fold.computeVertexNormals();
+    place(fold,0xd3c5a9,0,0,0);
+    for(const h of [-.012,-.004])box(.209,.008,.153,0xb8a487,0,h,0);
+    for(const y of [-.072,-.064])box(.218,.003,.002,blue,0,y,.091);
+    for(const x of [-.03,.03])for(const side of [-1,1])
+      rod([x-.016,-.024-.016*side,.092],[x+.016,-.024+.016*side,.092],.0045,blue);
+    const sheet=finish('Two blue stitches');
+    sheet.material.side=T.DoubleSide;
+    return sheet;
+  }
+  if(kind==='jug'){
+    turn(0,0,0,[[0,-.118],[.064,-.118],[.095,-.047],[.088,.008],[.052,.064],[.06,.103],
+      [.054,.108],[.046,.095],[.042,.063],[.076,.005],[0,-.076]],0x226365,20);
+    for(const [y,r] of [[-.09,.079],[-.042,.096],[-.027,.095],[.089,.06]])
+      turn(0,y,0,[[r,0],[r,.008]],brass,20);
+    for(const side of [-1,1]){
+      rod([.066*side,.045,0],[.127*side,.05,0],.01,brass);
+      rod([.127*side,.05,0],[.127*side,-.048,0],.012,oak);
+      rod([.127*side,-.048,0],[.08*side,-.06,0],.01,brass);
+    }
+    return finish('Fever ward pitcher');
+  }
+  if(kind==='pump'){
+    rod([0,0,0],[0,.69,0],.058,0x305556);
+    for(const y of [.035,.51,.608,.67])rod([0,y,0],[0,y+.02,0],.068,brass);
+    rod([0,.52,0],[0,.52,.315],.028,0x305556);
+    rod([0,.546,.31],[0,.457,.31],.033,brass);
+    box(.265,.05,.25,oak,0,.157,.31);
+    for(const x of [-.09,.09])box(.035,.16,.21,reed,x,.08,.31);
+    return finish('Ward pump');
+  }
+  rod([0,0,0],[0,0,.23],.015,brass);
+  rod([-.204,0,.23],[.204,0,.23],.018,oak);
+  for(const x of [-.196,.196])rod([x-.009,0,.23],[x+.009,0,.23],.022,brass);
+  return finish('Sticking pump handle');
+}

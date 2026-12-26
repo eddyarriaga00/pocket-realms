@@ -151,7 +151,8 @@ const assert=require('node:assert/strict');
             console.error(await page.evaluate(()=>[__game.P.x/16,__game.P.y/16,__game.P.stats.lostForest,document.querySelector('#forestScene')?.innerText,document.querySelector('#bUse').innerText]));
             throw error;
           });
-          assert.match(await page.textContent('#forestScene h2'),/wayside lamp/i);
+          assert.match(await page.textContent('#forestScene small'),/wayside lamp/i);
+          assert.equal(await page.textContent('#forestScene h2'),'Daniel');
           if(name==='missing'){
             // Interrupt the catch before choosing. The helpers should
             // still be holding him on return, without a default answer.
@@ -215,6 +216,7 @@ const assert=require('node:assert/strict');
           await recap('back',name==='rush'?/counted steps/:/arm over my shoulder/);
           await page.tap('#bUse:has-text("Lead")');
           await next();
+          assert.equal(await page.textContent('#forestScene h2'),'Daniel');
           assert.match(await page.innerText('#forestScene p'),name==='rush'?/Counting with you/:/steady|turn to give/);
           if(name==='missing'){
             // Reload on the handoff. The player has not entered the ward

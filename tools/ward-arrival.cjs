@@ -42,6 +42,11 @@ async function run(browser,route){
       const prop=name=>scene.getObjectByName(name);
       const point=(x,y,z)=>camera.position.clone().set(x,y,z);
       const hand=palm('hero','R');
+      const who=d.scenePart==='boundary'?(d.pageIndex?'Leo':'Elena'):d.scenePart==='guyRope'?'You':'Daniel';
+      const subtitle=d.querySelector('p');
+      if(d.querySelector('h2').textContent!==who||!subtitle.innerText.trim()||
+        !subtitle.offsetHeight||subtitle.getBoundingClientRect().bottom>d.querySelector('footer').getBoundingClientRect().top+1)
+        throw Error('Missing or obscured caption for '+who);
       const ward=prop('First night in the ward');
       if(!ward.visible)throw Error('Lost the shot');
       if(d.scenePart==='boundary'){

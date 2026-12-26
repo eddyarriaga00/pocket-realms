@@ -38,7 +38,7 @@ const stops={
     ['splint','At the wayside lamp','Daniel’s good knee buckles. You catch him. “How far now?” Behind him Elena has started counting the seconds between his breaths.']
   ],null,[['song','Count the steps with him'],['shoulder','Put his arm around you']]),
   10:stop('linen',416.6,199.7,'Sort','Sort the linen with Amelia','Take the basket to the middle of the street.',[
-    ['stairs','Two blue stitches','“See the little crosses? Two for the fever beds. One for the kitchen.” Amelia shows you a corner she has unpicked three times. “I’d rather be building bridges. Don’t tell Dad.”']
+    ['stairs','Amelia','“Two blue crosses for the fever beds. One for the kitchen. I’d rather be building bridges. Don’t tell Dad.”']
   ],null,[['bridge','Ask her to draw you a bridge'],['trade','Trade sewing for help with maths']]),
   14:stop('homework',416.6,199.7,'Study','Measure the school ward','Meet Amelia north of the well. Count the posts for your first school assignment.',[
     ['ward-plan','Amelia’s diagram','“First day of school and they’ve given us the whole street.” Amelia draws a line. “Thirty paces. A post at each end and one every five paces. How many do we order?”']

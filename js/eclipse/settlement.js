@@ -48,19 +48,19 @@ const clothAtCart=atCart('You give Daniel the folded cloth to hold against his p
 const chockAtCart=atCart('You wedge a scrap of wood under the cartwheel with your toe. The blankets stop rocking. For a moment you can feel the stool go steady under you.');
 const well=stop('boundary',415,205.5,'Listen','Inside the boundary',
   'At the settlement well, listen for the hum of the ward.',[
-    ['river','A low note','You touch the well. A low note travels up your arm. Outside the gate it goes quiet. Elena shows you where the little ones must turn back.'],
-    ['siblings','Leo','“If I forget, will you come get me?” His hand is already in yours.']
+    ['river','Elena','“Palm on the stone. Feel that hum? It stops at the gate. That’s where the little ones turn back.”'],
+    ['siblings','Leo','“If I forget, will you come get me?”']
   ],[['promise','“I’ll come with you.”'],['teach','Teach him to hear the stone']]);
 const cord=stop('guyRope',418.2,196.5,'Untie','Salvage a line',
   'Go northeast. Untie the spare coil at the red practice post.',[
-    ['measure','An old loop','A line hangs under the crosspiece, still knotted at a child’s height. Your hand remembers the twist Elias used to make. You keep the loop intact.']
+    ['measure','You','“Round twice. Tuck the end under. Just how Elias taught me.” You leave the loop intact.']
   ],null,'Carry the line west');
 const yard=stop('shelter',413.8,200.8,'Build','A dry roof',
   'Meet Daniel west of the street. Build a shelter together.',[
-    ['table','Daniel','“I can tie a knot sitting down. You take the high end.” A gust lifts the cover. Rain runs down the rope toward the blankets.']
+    ['table','Daniel','“I can tie a knot sitting down. You take the high end. See where that drip lands? Right on their blankets.”']
   ],[['drip','Tie a low loop for the rain'],['raise','Raise the blankets on crates']]);
 const assisted={...yard,hint:'Daniel has a spare line. Build with him on the west side.',lines:[
-  ['table','Daniel','“Kept that spare coil for you.” He draws the loop tight. Rain runs down the rope toward the blankets. “What do you reckon?”']
+  ['table','Daniel','“Kept that spare coil for you. There. Now how do we keep the rain off their blankets?”']
 ]};
 const ride=[spring,rail,path,ferry,returnRoad,leave];
 const stopOrder={
@@ -215,6 +215,7 @@ export function roadLine(f){
       ['city','The settlement','The washhouse is the last building inside the ward. Through an open window you hear a kettle begin to sing.']
     ][f.line];break;
     case 10:
+      if(f.line===2)return ['stairs','Amelia','“You take that handle. I’ll take this one. First stop, the infirmary.”'];
       if(f.line!==1||!shelterMemory(f))break;
       if(m.shelter!=='drip'&&m.shelter!=='raise')return ['desk','Amelia',h.desk?
         'She sets the candle back in the middle of your shared desk. “The family under the shelter asked who built it. I told them your name.”':
@@ -223,6 +224,16 @@ export function roadLine(f){
         '“That little loop you tied kept the beds dry.” She hands you her bootlace. “Show me how.”':
         '“The crates worked. I saved the flat one for your feet.” She nudges it under your stool.')];
       return ['desk','Amelia',m.shelter==='drip'?'“That little loop you tied kept the beds dry.” She clears half her desk. “Show me how.”':'“The crates worked. I saved the flat one for your feet.” She moves her books so you can sit beside her.'];
+    case 11:
+      if(f.line===1){
+        const reply=m.linen==='trade'?'Bring your sums tonight. ':m.linen==='bridge'?'I’ll draw you that bridge tonight. ':'';
+        return ['kitchen','Amelia','“'+reply+'That boy needs water for his medicine. The pump sticks. Lean on it.”'];
+      }
+      break;
+    case 12:
+      if(f.line===0)return ['river','Leo','“It sticks there. Put your hand next to mine. Now push!”'];
+      if(f.line===1)return ['siblings','Leo','“Do you have to go back when Dad can walk?” You tell him you don’t know. He takes the heavy side.'];
+      break;
     case 13:if(m.safeRoad&&f.line===1)return ['form','Elena','“Three winters from now you can sign the register for yourself. Until then, your bed is yours. Even when you’re cross with us.”'];break;
   }
 }

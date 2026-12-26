@@ -320,6 +320,56 @@ const replies=['','daniel','child','elena'];
 // A preview only. The real position and collisions change on Continue.
 export const arrivingByCart=(f,index=f?.line)=>!!(f?.campaign&&f.dawn&&!f.done&&!f.away&&
   f.age===12&&f.step===9&&f.seen?.safeRoad&&!f.interlude&&index>=1&&index<=4);
+// A fresh shot on each existing page. The basket, the stitched corner and
+// the pitcher all follow the same clock as the subtitle that introduces them.
+export function laundryShot(f,part,image,index,t,still,wide,focus=false){
+  if(!f?.campaign||!f.dawn||f.age!==12||f.done||f.away)return;
+  let beat;
+  if(f.step===10&&image==='stairs'){
+    if(f.interlude&&part==='linen'&&f.dialogueStop===part&&index===0)beat='stitches';
+    else if(!f.interlude&&!part&&index===2)beat='basket';
+  }else if(!f.interlude&&!part){
+    if(f.step===11){
+      if(index===0&&image==='roots')beat='deliver';
+      if(index===1&&image==='kitchen')beat='pitcher';
+    }else if(f.step===12){
+      if(index===0&&image==='river')beat='pump';
+      if(index===1&&image==='siblings')beat='share';
+    }
+  }
+  if(!beat)return;
+  const ease=(a,b)=>{
+    if(still)return 1;
+    const u=Math.max(0,Math.min(1,(t-a)/(b-a)));
+    return u*u*(3-2*u);
+  };
+  const track=ease(.1,3.35),lift=ease(.59,1.59),settle=ease(1.62,2.62);
+  const well=beat==='pump'||beat==='share';
+  const x=well?414:beat==='basket'?414.9:beat==='stitches'?416.6:418.36;
+  const z=well?206.885:beat==='basket'?196.6:beat==='stitches'?199.7:202.48;
+  let yaw=-.38+.29*track,dist=(wide?1.86:2.03)-.22*track,pitch=.32-.12*track,y=.93+.16*lift;
+  if(beat==='stitches'){
+    yaw=-.32+.24*track;pitch=.27-.19*track;
+    dist=(wide?1.77:1.93)-.46*track;
+    y=.96+.15*lift;
+  }else if(beat==='deliver'){
+    dist+=.27;y=1.24-.11*track;pitch=.16+.14*track;
+  }else if(beat==='pitcher'){
+    yaw=.37-.34*track;y=1.14-.21*track;
+  }else if(beat==='pump'){
+    pitch=.42-.21*track;dist+=.3;y=1.02-.12*track;
+  }else if(beat==='share'){
+    yaw=-.17-.24*track;pitch=.14;y=.89+.14*track;
+  }
+  const cue=beat==='pump'?1.14:beat==='pitcher'?1.62:beat==='share'?null:.81;
+  return {id:'cine-ward/'+beat,action:'arrival',beat,laundry:true,well,x,z,
+    at:{x,y:z},y:y+(focus?(wide?.27:.14):0),pitch,dist,yaw,snap:true,gnd:true,low:1,
+    talk:!still&&t>.21&&t<3.52,reach:ease(.09,.66),lift,settle,
+    accept:ease(.81,1.54),release:ease(1.69,2.31),weight:ease(1.36,1.63)-ease(1.63,2.06),
+    stroke:ease(.24,1.13)-ease(1.44,2.42),flow:ease(1.1,1.32)-ease(2.3,2.74),
+    cue,voice:beat==='pump'?'splash':beat==='pitcher'?'jarLid':'rustle'};
+}
+
 // One clock per page. The second angle starts in contact even if the
 // player skipped the reach, or loaded directly into Leo's question.
 export function wardArrivalShot(f,part,index,t,still,wide,focus=false){
@@ -339,7 +389,7 @@ export function wardArrivalShot(f,part,index,t,still,wide,focus=false){
     const question=index===1;
     const frame=question?
       shot('leo',413.986,206.72,.85+.18*move,.54-.33*move,.22-.09*move,(wide?1.58:1.66)-.31*move):
-      shot('stone',414.16-.26*move,206.38+.21*move,1.03+.09*move,2.8+.44*move,.73-.38*move,(wide?1.59:1.97)+.17*move);
+      shot('stone',414.01-.21*move,206.41+.21*move,.97+.16*move,.93-.65*move,.61-.39*move,(wide?1.95:2.08)+.14*move);
     return {...frame,well:true,press:question?1:ease(.16,.95),
       wave:question?1:ease(.95,2.38),point:question?0:ease(1.18,1.96)-ease(2.82,3.54),
       join:question?1:ease(1.86,2.86),turn:question?1:ease(2.42,3.45),

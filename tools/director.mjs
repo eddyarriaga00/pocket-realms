@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {crossingShot,ford} from '../js/eclipse/ford.js';
 import {trail} from '../js/eclipse/forest.js';
 import {postShot} from '../js/eclipse/seventh-mark.js';
-import {echoCounter,sillFall,dropShot,signalShot,charcoalProgress,lastSealShot,jarSongShot,jarRhythm,burrShot,chapterShot,gripShot,splintShot,steadyShot,wardArrivalShot,westRoadShot,movingShot,springShot,railShot} from '../js/eclipse/director.js';
+import {echoCounter,sillFall,dropShot,signalShot,charcoalProgress,lastSealShot,jarSongShot,jarRhythm,burrShot,chapterShot,gripShot,splintShot,steadyShot,laundryShot,wardArrivalShot,westRoadShot,movingShot,springShot,railShot} from '../js/eclipse/director.js';
 
 // The wrist stays in place between taps (including a restored first pull).
 for(const wide of [false,true]){
@@ -262,6 +262,29 @@ for(const wide of [false,true])for(const arm of [-1,1]){
 }
 
 // The ward interludes own their actors only while their saved stop is open.
+// The props must be reconstructed from a single page after a skip or reload.
+for(const wide of [true,false]){
+  for(const [step,part,image,index,beat] of [
+    [10,undefined,'stairs',2,'basket'],[10,'linen','stairs',0,'stitches'],
+    [11,undefined,'roots',0,'deliver'],[11,undefined,'kitchen',1,'pitcher'],
+    [12,undefined,'river',0,'pump'],[12,undefined,'siblings',1,'share']
+  ]){
+    const f=Object.freeze({campaign:true,age:12,dawn:{},step,interlude:!!part,dialogueStop:part});
+    const frame=(t,still=false,focus=false)=>laundryShot(f,part,image,index,t,still,wide,focus);
+    assert.equal(frame(0).beat,beat);
+    assert.deepEqual(frame(0,true),frame(6));
+    assert.ok(frame(1,false,true).y>frame(1).y);
+    if(beat==='pump'){
+      assert.equal(frame(1.4).stroke,1);
+      assert.equal(frame(1.4).flow,1);
+      assert.equal(frame(3).flow,0);
+    }
+    for(const stale of [{age:13},{step:9},{away:true},{done:true},{interlude:!part},{dawn:null},{campaign:false}]){
+      assert.equal(laundryShot({...f,...stale},part,image,index,1,false,wide),undefined);
+    }
+  }
+}
+
 for(const wide of [true,false]){
   const f={campaign:true,age:12,dawn:{},step:9,interlude:true,dialogueStop:'boundary',seen:{safeRoad:true}};
   const frame=(index,t,still=false,focus=false)=>wardArrivalShot(f,f.dialogueStop,index,t,still,wide,focus);

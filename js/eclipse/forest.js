@@ -388,7 +388,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
   const closeup=part.id==='repair'||part.id==='coat'||part.id==='rolls'||part.id==='waymark'||part.id==='snare'||(state.edition===1&&state.step===1&&part===trail[1]);
   if(closeup)d.dataset.inspect=part.id||'lamp';
   d.setAttribute('aria-label',state.step>=17?'Aetheris':state.step>=10?'The Arlen years':'Eclipse · The Lost Forest');
-  d.innerHTML='<img alt=""><article aria-live="polite"><header><small></small><span></span></header><h2></h2><img class="speaker" hidden alt=""><p></p><aside hidden></aside></article><footer></footer>';
+  d.innerHTML='<img alt=""><article aria-live="polite" aria-atomic="true"><header><small></small><span></span></header><h2></h2><img class="speaker" hidden alt=""><p></p><aside hidden></aside></article><footer></footer>';
   const el=q=>d.querySelector(q);
   function button(label,fn){
     const b=document.createElement('button');
@@ -598,6 +598,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
     const birthday=state.step===14&&!state.seasons&&state.line===2?16:state.step===16&&state.line>=1?17:state.step===17&&state.line===1?18:null;
     let when='Age '+(birthday||state.age||12);
     if(state.when)when=state.when;
+    if(state.step===10&&state.dawn&&state.age===12&&state.line===2)when='First morning · Arlen Ward';
     if(part.id==='award')when='Next morning · Aetheris';
     if(part.id==='lastMeal')when='That evening · Home';
     if(part.id==='walk')when='Departure · Morning';
@@ -608,6 +609,12 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
     if(state.step===1&&state.line===1&&!state.dawn&&state.bell!=='read')when='Yesterday · Age 12';
     if(closeup&&state.line===0)when=part.id==='snare'||part.id==='waymark'?'Lost Forest · Dusk':'Wayside lamp';
     if(state.edition!==1&&state.step===2&&state.line===3)when='Age 12 · Dawn';
+    // Retain the saved page title for the director and show the place
+    // above Daniel's name during his catch and the handoff on the road.
+    if(part.id==='rest'||(part===trail[9]&&state.dawn&&image==='tea'&&state.seen?.safeRoad&&state.age===12)){
+      when+=' · '+title;
+      title='Daniel';
+    }
     el('small').textContent=when;
     el('header span').textContent=part.id==='child' && part.lines.length===1
       ? '' : (state.line+1)+' / '+part.lines.length;
@@ -691,6 +698,10 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
     controls.hidden=!(state.step===0&&state.line===3);
     if(!controls.hidden)controls.textContent='Drag on the left to walk, on the right to look.';
     d.classList.toggle('choice',el('footer').childElementCount>1);
+    // Focus captions and the answer bar can scroll separately in short
+    // windows. A new page must never inherit the preceding line’s offset.
+    el('article').scrollTop=0;
+    el('footer').scrollTop=0;
     d.scrollTop=0;
     el('footer button').focus({preventScroll:true});
   }

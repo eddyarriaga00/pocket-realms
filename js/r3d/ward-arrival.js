@@ -1,11 +1,12 @@
 import * as T from 'three';
 import {gripFrame,holdAt} from './pose.js';
 import {palmWorld} from './grip.js';
+import {makeLaundry} from './laundry.js';
 import {woodwork} from './shelter.js';
 
 // All marks are in borough space. The shot can move the rigs without
 // moving the player, changing collision, or writing anything to a slot.
-export function makeWardArrival(scene,person,{Leo,Elena,Daniel},ground,TS){
+export function makeWardArrival(scene,person,{Leo,Elena,Daniel,Amelia},ground,TS){
   const root=new T.Group();
   root.name='First night in the ward';
   scene.add(root);
@@ -33,7 +34,7 @@ export function makeWardArrival(scene,person,{Leo,Elena,Daniel},ground,TS){
       always:true,still:true,snap:40,height:Leo.height,talk:s.beat==='leo'&&s.talk,
       pitch:.052+.13*(join-turn),look:eyes.set(414.18,y+.62+.18*turn,206.79)});
     const mother=person(Elena,Elena.look,413.427*TS,206.584*TS,.91-.53*point,dt,{
-      always:true,still:true,snap:40,height:Elena.height,pitch:.07-.06*point,
+      always:true,still:true,snap:40,height:Elena.height,talk:s.beat==='stone'&&s.talk,pitch:.07-.06*point,
       look:eyes.set(414.18,y+.714+.24*point,206.82+.95*point)});
     holdAt(mother.ch,'L',target.set(413.68,y+.892,206.81),gate,pole.set(1,-1,0),point,.08);
     holdAt(me.ch,'R',target.set(414.2,y+.715,206.474),stone,pole.set(1,-.65,.21),press,.09);
@@ -90,7 +91,7 @@ export function makeWardArrival(scene,person,{Leo,Elena,Daniel},ground,TS){
     }
     const {reach,free,draw}=s;
     const me=person(P,pl,418.12*TS,196.53*TS,1.48-.55*draw,dt,{
-      always:true,still:true,snap:40,weapon:'fist',unarmedScene:true,pitch:.05+.07*reach-.04*free,
+      always:true,still:true,snap:40,weapon:'fist',unarmedScene:true,talk:s.talk,pitch:.05+.07*reach-.04*free,
       look:look.set(418.38,y+.656-.13*draw,196.612+.11*draw)});
     peg.visible=coil.visible=true;
     coil.position.set(418.359-.086*draw,y+.724+.065*free-.16*draw,196.608+.046*free+.056*draw);
@@ -181,11 +182,17 @@ export function makeWardArrival(scene,person,{Leo,Elena,Daniel},ground,TS){
     }
     return me;
   }
+  let laundry;
   root.play=(s,P,pl,dt)=>{
     root.visible=true;
     ring.visible=false;
     if(coil)peg.visible=coil.visible=false;
     if(roof)roof.visible=false;
+    if(laundry)laundry.visible=false;
+    if(s.laundry){
+      laundry??=makeLaundry(root,person,{Leo,Amelia,Elena},ground,TS);
+      return laundry.play(s,P,pl,dt);
+    }
     if(s.well)return boundary(s,P,pl,dt);
     return s.beat==='cord'?spare(s,P,pl,dt):shelter(s,P,pl,dt);
   };
