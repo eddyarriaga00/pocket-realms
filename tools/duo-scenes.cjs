@@ -13,6 +13,7 @@ const assert = require('node:assert/strict');
     await page.route('https://**',r=>r.abort());
     await page.route('**/js/launch.js',r=>r.fulfill({contentType:'text/javascript',body:'export const choice=new Promise(()=>{});'}));
     await page.goto((process.env.BASE||'http://127.0.0.1:8175')+'/play.html');
+    if(process.env.FOCUS)await page.evaluate(()=>document.body.classList.add('hudFocus'));
     await page.evaluate(async()=>{
       const {forestScene}=await import('./js/eclipse/forest.js');
       const {passage}=await import('./js/eclipse/passage.js');
@@ -27,6 +28,21 @@ const assert = require('node:assert/strict');
       window.__cineShot=()=>true;
       window.firstClass=await import('./js/eclipse/first-class.js');
       window.years=await import('./js/eclipse/years.js');
+      window.checkSpeech=()=>{
+        const subs=document.querySelector('#subs');
+        const old=document.body.className;
+        subs.innerHTML='<div class="line in">Earlier</div><div class="line in"><b>Elias</b> <span>Twice on the sill. So I know you’re there.</span></div>';
+        for(const stage of ['forestPath','termHud','eclipseRoam','forestPath marking','forestPath catching','forestPath catching hunterCut',
+          'forestPath readingHand lefty','forestPath huntCine','forestPath breachFarewell','forestPath birchSignal']){
+          document.body.className=old+' '+stage;
+          const box=subs.lastChild.getBoundingClientRect();
+          if(box.top<0||box.top>innerHeight*.25||!box.width||box.left<0||box.right>innerWidth+1||
+             getComputedStyle(subs).visibility==='hidden'||subs.firstChild.getBoundingClientRect().height)
+            throw Error('Bad top subtitle '+stage+' '+JSON.stringify(box));
+        }
+        document.body.className=old;
+        subs.replaceChildren();
+      };
       window.checkPages=()=>{
         const failures=[];
         const show=(lines,choices)=>{
@@ -37,6 +53,7 @@ const assert = require('node:assert/strict');
             const p=box('p'),title=box('h2'),header=box('header');
             const buttons=[...dialog.querySelectorAll('button')];
             if(title.top<header.bottom || p.bottom>box('footer').top+1 ||
+              (document.body.classList.contains('hudFocus')&&p.top>innerHeight*.36) ||
               buttons.some(b=>{const r=b.getBoundingClientRect();return r.height<43.9||r.bottom>innerHeight+1||r.left<0||r.right>innerWidth+1}) ||
               dialog.scrollHeight>dialog.clientHeight+1)
               failures.push([name,line.slice(0,14),title.top,header.bottom,buttons[0].offsetHeight]);
@@ -136,8 +153,9 @@ const assert = require('node:assert/strict');
       };
       await document.fonts.ready;
     });
-    for(const [width,height] of [[382,580],[594,368],[669,867],[951,585],[385,571],[669,951],[951,669]]){
+    for(const [width,height] of [[435,640],[640,435],[382,580],[594,368],[669,867],[951,585],[385,571],[669,951],[951,669]]){
       await page.setViewportSize({width,height});
+      if(process.env.FOCUS)await page.evaluate(()=>window.checkSpeech());
       const failures=await page.evaluate(()=>window.checkPages());
       console.log(width,height,failures.length,failures.slice(0,1));
       if(width===382 || width===594){

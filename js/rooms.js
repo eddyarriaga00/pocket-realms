@@ -170,7 +170,7 @@ export function initRooms(api) {
   const { P, T, sfx, toast, float, save, gainXP, recentre, onOpen, day, legacy, guild, wardrobe, beat, rankLine, eat, busy, night, dj, onDance, gym, skill } = api;
   const OX = (N - 32) * T, OY = 8 * T;
   const R = () => (P.stats.rooms ||= { read: -1, train: -1, valve: -1, search: -1, plush: 0, visits: {} });
-  let kilnLine=null;
+  let roomLine=null;
   let dancing = false, danceT = 0, inside = false, out = null, cur = null, key = '', b = null, el = null, said = new Set(), sayT = 0, say = null;
   const Lc = (x, y) => [(x - OX) / T, (y - OY) / T], px = (lx, ly) => ({ x: OX + lx * T, y: OY + ly * T });
   const rectOf = p => [p[1] - p[3] / 2, p[2] - p[4] / 2, p[1] + p[3] / 2, p[2] + p[4] / 2];
@@ -202,7 +202,7 @@ export function initRooms(api) {
   function enter(room) {
     if (busy && busy()) { sfx('deny'); toast('Not now.'); return; }
     dancing = false; danceT = 0; b = room.o; key = room.kind; cur = L[key];
-    kilnLine=null;
+    roomLine=null;
     if(b.kiln&&kilnNames[key])cur=fitKilnRoom(cur,key,b.tide,b.prism,b.garden);
     if(b.type==='chapter'){cur=chapterLayout(key,P.stats.lostForest);populate(cur,P.stats.lostForest,room.lastSeal);}
     if (b.type==='relay') {
@@ -338,19 +338,19 @@ export function initRooms(api) {
     // Use the same safe text area as story directions in Cinderfall.
     // Queue greetings when two residents are in earshot of the same desk.
     if(sayT>0)sayT-=dt;
-    if(sayT<=0){say=null;kilnLine=null}
-    if(cur.kiln&&say)return;
+    if(sayT<=0){say=null;roomLine=null}
+    if(say&&(cur.kiln||api.focusHud?.()))return;
     for(const [n,x,y,,,,lines] of cur.people){
       const k=n+x;
       if(said.has(k)||Math.hypot(lx-x,ly-y)>2.6)continue;
       said.add(k);
       const text=lines[(Math.random()*lines.length)|0];
-      if(cur.kiln)kilnLine={name:n,sub:text};
-      else{
+      roomLine={speaker:n,text};
+      if(!cur.kiln&&!api.focusHud?.()){
         const p=px(x,y);
         float(p.x,p.y-30,`💬 ${text}`,'#e8f4ff');
       }
-      say=k;sayT=cur.kiln?Math.max(3,1.3+text.length*.055):2.6;
+      say=k;sayT=cur.kiln||api.focusHud?.()?Math.max(3,1.3+text.length*.055):2.6;
       break;
     }
   }
@@ -393,5 +393,5 @@ export function initRooms(api) {
     }
     return focus;
   }
-  return { get house(){return inside&&cur.house}, get kilnHint(){return inside&&cur.kiln?(kilnLine||cur):null},get quietHome(){return quietHome()}, guidance,household,speak,hint:includeSpeech=>houseHint(cur,includeSpeech), near, doorNear, enter, leave, blocked, action, use, tick, view, close, isOpen, get chapter(){return inside&&cur.chapter}, get inside() { return inside; }, get dancing() { return inside && dancing; }, get escaping(){return inside&&cur.house?.escape}, get exitPoint(){return this.escaping?windowPoint:mat}, get out() { return out; }, kindOf, doorOf };
+  return { get house(){return inside&&cur.house}, get roomSpeech(){return inside&&roomLine}, get kilnHint(){return inside&&cur.kiln?(roomLine||cur):null},get quietHome(){return quietHome()}, guidance,household,speak,hint:includeSpeech=>houseHint(cur,includeSpeech), near, doorNear, enter, leave, blocked, action, use, tick, view, close, isOpen, get chapter(){return inside&&cur.chapter}, get inside() { return inside; }, get dancing() { return inside && dancing; }, get escaping(){return inside&&cur.house?.escape}, get exitPoint(){return this.escaping?windowPoint:mat}, get out() { return out; }, kindOf, doorOf };
 }

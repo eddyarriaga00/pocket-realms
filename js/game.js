@@ -9120,7 +9120,8 @@ function overlapsTag(l,r,top,y){
 }
 function drawPeople(){
   const nearby=r3.nearPeople;
-  if(!nearby?.length||ROOM.house?.alarm&&ROOM.house.close>.1)return;
+  const house=ROOM.house;
+  if(!nearby?.length||house?.alarm&&(house.close>.1||house.climb))return;
   const tale=inTale();
   const W=ui.width,H=ui.height,D=DPR;
   nearby.sort((a,b)=>a.range-b.range);
@@ -9743,14 +9744,15 @@ const hearthName=document.createElement('b'),hearthLine=document.createElement('
 hearthVoice.append(hearthName,hearthLine);
 const hudRoot=$('#hud');
 function renderHearthVoice(house){
-  if(!house?.text||house.lastSeal||house.climb||(!house.alarm&&!hudFocused)){
+  const voice=house?.text?house:ROOM.roomSpeech;
+  if(!voice?.text||voice.lastSeal||voice.climb||(!voice.alarm&&!hudFocused)){
     if(hearthVoice.parentNode)hearthVoice.remove();
     return;
   }
   const slot=hudFocused?hudRoot:questCard.parentElement;
   if(slot!==hearthVoice.parentNode)slot.appendChild(hearthVoice);
-  hudText(hearthName,house.speaker);
-  hudText(hearthLine,house.text);
+  hudText(hearthName,voice.speaker);
+  hudText(hearthLine,voice.text);
 }
 function focusHud(active){
   hudFocused=active;
@@ -9899,7 +9901,7 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
   document.body.classList.toggle('quietCottage',quiet);
   const local=ROOM.kilnHint;
   if(local){
-    h='<div class="obj"><b>'+jesc(local.name)+'</b>'+gps+'</div><small id="storyHint">'+jesc(local.sub)+'</small>';
+    h='<div class="obj"><b>'+jesc(local.speaker||local.name)+'</b>'+gps+'</div><small id="storyHint">'+jesc(local.text||local.sub)+'</small>';
   }else if(ROOM.chapter){
     const [name,hint]=chapterHint(P.stats.lostForest,!house?.alarm);
     h='<div class="obj hearthGoal"><b>'+name+'</b>'+(quiet?'':gps)+'</div><small id="storyHint">'+hint+'</small>';
@@ -10834,7 +10836,7 @@ const RELAY = classic?.initRelay({
   deliver:(spot,loan)=>TUNE.deliver(spot,loan),remove:o=>TUNE.remove(o),tune:()=>garageGo('shop'),
   open:id=>{RELAY.focus(id);openPhone();phoneLaunch('relay');}
 });
-const ROOM = initRooms({ host:RELAY?.host,arrive:RELAY?.arrive,P, T, sfx, toast, float, save, gainXP, shift: () => SHIFT.open(), recentre: () => camRecentre(), onOpen: () => { closePhone(); closeTalk(); }, day: () => clock.day,
+const ROOM = initRooms({ focusHud:()=>hudFocused,host:RELAY?.host,arrive:RELAY?.arrive,P, T, sfx, toast, float, save, gainXP, shift: () => SHIFT.open(), recentre: () => camRecentre(), onOpen: () => { closePhone(); closeTalk(); }, day: () => clock.day,
   legacy: (k, hs) => use({ k, hs }), guild: () => { jobsOpen ? closeJobs() : (openJobs({ x: P.x, y: P.y, guild: true }), sfx('ui')); },
   wardrobe: () => HOME.wardrobe(), beat: () => { openPhone(); phoneLaunch('beat'); },
   rankLine: () => { const r = guildRank(), g = GUILD[r]; return `💠 You: Rank ${g[0]} · ${g[2]} · ${P.stats.gp || 0} pts${r < GUILD.length - 1 ? ` · ${GUILD[r + 1][1] - (P.stats.gp || 0)} to Rank ${GUILD[r + 1][0]}` : ' · top of the board'}`; },
@@ -14413,7 +14415,7 @@ const G3 = {
         if(house.farewellTime>0){
           const keeper=house.people.find(a=>a.name==='Elias');
           if(keeper)return {id:'elias-last-look',at:{x:room.x+keeper.x,y:room.y+keeper.z},
-            yaw:keeper.yaw,dist:2.15,pitch:.05,y:1.35,snap:true};
+            yaw:keeper.yaw,dist:2.15,pitch:.05,y:hudFocused?1.64:1.35,snap:true};
         }
         // Stay on the bed side of the open sash. A reverse angle would
         // push the lens through the north wall and trigger roomCam's fallback.
@@ -14731,6 +14733,11 @@ const simulation = fixedSteps(step => {
 });
 let last = performance.now();
 let qualityDirty = false, coveredSince = 0;
+// Resizing the WebGL backing store clears the frozen scene behind a
+// conversation. Paint one frame at the settled size, without unpausing.
+addEventListener('realmsviewport',()=>{
+  if(keeperOpen&&document.querySelector('#fireside[open],#keeperBook[open],#betweenBells[open]'))qualityDirty=true;
+});
 let lost = false, miniAt = 0, mapAt = 0;
 function releaseControls() {
   for (const stop of heldControls) stop();

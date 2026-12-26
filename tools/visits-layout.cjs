@@ -10,7 +10,8 @@ const assert=require('node:assert/strict');
     await p.route('**/visit-test',r=>r.fulfill({contentType:'text/html',body:
       '<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="css/eclipse.css"><body class="r3d forestPath">'}));
     await p.goto((process.env.BASE||'http://127.0.0.1:8175')+'/visit-test');
-    for(const [width,height] of [[382,580],[594,368],[669,867],[951,585],[385,571],[669,951],[951,669]]){
+    if(process.env.FOCUS)await p.evaluate(()=>document.body.classList.add('hudFocus'));
+    for(const [width,height] of [[435,640],[640,435],[382,580],[594,368],[669,867],[951,585],[385,571],[669,951],[951,669]]){
       await p.setViewportSize({width,height});
       for(const [x,z,index] of [[415,205.5,0],[418.2,196.5,1],[414.5,196.5,0],[418.2,196.5,2]]){
         const bounds=await p.evaluate(async([x,z,index])=>{
@@ -31,6 +32,6 @@ const assert=require('node:assert/strict');
       }
     }
     assert.deepEqual(errors,[]);
-    console.log(browser.browserType().name(),'28 activity layouts passed');
+    console.log(browser.browserType().name(),'36 activity layouts passed');
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

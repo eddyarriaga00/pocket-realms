@@ -2250,9 +2250,6 @@ body.largeText :is(#start #helpPop,#ecPause .trailHelp) :is(p,summary,td){font-s
   }
   body.r3d.lefty.termHud:not(.hudFocus,.scene,.cut) #subs {left:calc(var(--sl) + 186px)}
 }
-body.r3d.hudFocus:is(.forestPath,.termHud,.eclipseRoam):not(.catching,.marking,.huntCine,.breachFarewell,.scene,.cut,.cinePage,.inInsert) #subs {
-  left:50%;top:calc(var(--st) + 12px);bottom:auto;width:min(82vw / var(--uiz,1),460px)
-}
 
 /* The second action used to sit half outside the scrollport on the outer
    screen. Keep whole rows when the list needs a swipe. */
@@ -2315,13 +2312,13 @@ body.r3d.forestPath #hud #quest:has(.fieldSignal) {
 }
 /* The Hunter fills the top half of the portrait shot. Leave his face clear. */
 @media (orientation:portrait){
-  body.r3d.forestPath.readingHand:not(.catching) #subs {
+  body.r3d.forestPath.readingHand:not(.catching,.hudFocus) #subs {
     top:auto!important;bottom:calc(var(--sb,0px) + 5px)!important;
     left:27%!important;width:min(48vw / var(--uiz,1),375px);
     & .line {font-size:14px;line-height:1.12;padding:2px 4px}
     & .line:not(:last-child) {display:none}
   }
-  body.r3d.forestPath.readingHand.lefty:not(.catching) #subs {
+  body.r3d.forestPath.readingHand.lefty:not(.catching,.hudFocus) #subs {
     left:73%!important;
   }
 }
@@ -2340,3 +2337,117 @@ body.r3d.forestPath #hud #quest:has(.fieldSignal) {
   border:0;padding:8px min(6%,32px);font-size:18px;
 }
 #hud .tl:has(> #hearthVoice) #quest #storyHint {display:none!important}
+
+/* Focus mode leaves the upper edge for speech. Keep the original live
+   regions and tap targets so changing modes never replays a line. */
+body.hudFocus {
+  --voice-gold:#ffd89f;
+  --voice-ink:linear-gradient(90deg,transparent,#0c070be6 12% 88%,transparent);
+  --voice-size:clamp(16px,4vmin,18px);
+  --voice-edge:max(16px,var(--sl,0px),var(--sr,0px));
+}
+body.hudFocus.largeText {--voice-size:20px}
+body.r3d.hudFocus #subs {
+  top:calc(var(--st) + 12px)!important;bottom:auto!important;
+  left:50%!important;right:auto!important;
+  width:min(86%,490px)!important;
+  max-width:calc(100% - 2 * var(--voice-edge))!important;
+  & .line:not(:last-child) {display:none}
+  & .line {
+    padding:6px min(7%,32px) 9px;box-sizing:border-box;width:100%;
+    font:500 var(--voice-size)/1.2 var(--book);color:#fff4de;
+    text-shadow:0 1px 3px #000;text-wrap:balance;background:var(--voice-ink);
+  }
+  & .line b {
+    display:block;margin:0;color:var(--voice-gold);
+    font:700 12px/1.5 var(--caps);letter-spacing:.12em;
+  }
+  & .line b::after {content:none}
+}
+/* A current reply takes precedence over a passing greeting. */
+body.hudFocus:has(#hearthVoice,#fireside[open],#talk.open,#betweenBells[open],#keeperBook[open],#roadRing[open],#childGame) #subs,
+body.hudFocus:has(#talk.open,#betweenBells[open],#keeperBook[open]) #hearthVoice {visibility:hidden}
+
+/* Personal conversations. Let the landscape show between the speaker
+   and the choices. Long lists scroll without losing the question. */
+body.hudFocus #fireside[open] {
+  position:fixed;inset:0;margin:auto;width:min(100%,560px);max-width:100%;
+  height:100%;max-height:none;display:flex;flex-direction:column;
+  padding:calc(var(--st) + 10px) var(--voice-edge) calc(var(--sb) + 12px);
+  background:none;border:none;box-shadow:none;overflow:hidden;
+  color:#fff4de;text-align:center;
+  & header {position:relative;flex:none;display:block;padding:4px 72px 6px;
+    background:var(--voice-ink);border:0;min-height:40px}
+  & header button {position:absolute;left:0;top:0;background:#141015ef}
+  & small {font:500 11px/1.3 var(--caps);letter-spacing:.05em}
+  & strong {font:700 15px/1.4 var(--caps);letter-spacing:.1em;color:var(--voice-gold)}
+  & p {
+    margin:0 0 10px;padding:4px 8% 12px;background:var(--voice-ink);text-wrap:balance;
+    font:500 var(--voice-size)/1.24 var(--book);text-shadow:0 1px 3px black;
+    overflow:auto;flex:none;max-height:38%;touch-action:pan-y;
+  }
+  & section {margin-top:auto;overflow:auto;min-height:0;overscroll-behavior:contain;touch-action:pan-y}
+  & section button {background:#110e14ed;font:500 17px/1.13 var(--book);color:#fff2dd}
+  & button:is(:active,:focus-visible) {background:#543040}
+}
+body.hudFocus #fireside::backdrop {background:linear-gradient(#090610a6,transparent 44%,#0906109e)}
+
+/* Keep the scene's original Next, Back, trade and quest handlers. */
+body.r3d.hudFocus #talk.open:not(:has(.shop)) {
+  inset:calc(var(--st) + 10px) 0 auto;margin:auto;transform:none;align-content:start;
+  width:min(500px,calc(100% - 2 * var(--voice-edge)));box-sizing:border-box;
+  max-height:calc(100% - var(--st) - var(--sb) - 70px);
+  overflow:auto;overscroll-behavior:contain;touch-action:pan-y;
+  padding:8px 12px 10px;background:linear-gradient(#0d090fee,#100b12d9);
+  border:0;border-radius:2px;box-shadow:none;backdrop-filter:none;animation:none;
+  grid-template-columns:minmax(0,1fr);grid-auto-rows:max-content;gap:5px;
+  & .thead {border:0;justify-content:center;text-align:center;padding:0}
+  & #talkFace,& #talkName::after {display:none}
+  & #talkName b {color:var(--voice-gold);font:700 14px/1.35 var(--caps);letter-spacing:.1em}
+  & #talkText {text-align:center;text-wrap:balance;color:#fff4de;min-height:0;
+    max-height:none;font:500 var(--voice-size)/1.24 var(--book)}
+}
+body.r3d.hudFocus.scene #talk.open:not(:has(.shop)) {top:calc(var(--st) + 56px)}
+body.hudFocus.cut #cutSub {
+  top:calc(var(--st) + 8vh + 58px);bottom:auto;background:var(--voice-ink);
+  & b {color:var(--voice-gold)!important;font:700 13px/1.35 var(--caps)}
+  & span {color:#fff4de;font:500 var(--voice-size)/1.24 var(--book);background:none}
+}
+
+/* World dialogue pages keep their choice bar at the foot of the scene.
+   Puzzles, keepsake inspections and the System have their own framing. */
+body.hudFocus #forestScene.cine.live[open]:not(.practical,.systemReveal,.keepsake) {
+  justify-content:space-between;
+  & article {
+    flex:0 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;
+    padding:calc(var(--st) + 8px) max(6vw,var(--voice-edge)) 16px!important;
+    background:linear-gradient(#08060bf2,#0d080cc9 78%,transparent);text-wrap:balance;
+  }
+  & header {position:static;zoom:1;margin:0 auto 5px;max-width:46rem}
+  & h2 {color:var(--voice-gold);letter-spacing:.12em;margin-bottom:4px!important}
+  & p {font-size:var(--voice-size)!important;line-height:1.24!important}
+  & footer {flex:none;max-height:48%;overflow:auto;touch-action:pan-y}
+}
+body.hudFocus #storyInsert[open] {
+  & section {display:contents}
+  & p {margin:6px auto auto;max-height:42%;padding:4px max(7vw,var(--voice-edge)) 14px;
+    overflow:auto;touch-action:pan-y;font:500 var(--voice-size)/1.25 var(--book);background:var(--voice-ink)}
+  & footer {padding:8px var(--voice-edge) calc(var(--sb) + 10px);overflow:auto;max-height:42%}
+}
+body.hudFocus :is(#betweenBells,#keeperBook)[open] {
+  inset:calc(var(--st) + 12px) var(--voice-edge) auto;margin-inline:auto;
+  max-width:calc(100% - 2 * var(--voice-edge));max-height:calc(100% - var(--st) - var(--sb) - 24px);
+  & > :is(small,.voice) {color:var(--voice-gold)}
+}
+body.hudFocus #childGame.teaLive .cg-say {
+  position:absolute;top:calc(var(--st) + 12px);left:50%;transform:translateX(-50%);
+  width:min(90%,490px);margin:0;padding:6px min(7%,32px) 10px;background:var(--voice-ink);
+  font:500 var(--voice-size)/1.21 var(--book);color:#fff4de;
+  text-align:center;text-wrap:balance;text-shadow:0 1px 3px #000;
+  & b {display:block;margin:0;font:700 12px/1.5 var(--caps);color:var(--voice-gold)}
+}
+body.hudFocus #roadRing[open] {
+  & footer {display:contents}
+  & p {margin:8px auto auto;width:min(98%,490px);background:var(--voice-ink);text-wrap:balance}
+  & nav {width:min(100%,470px)}
+}

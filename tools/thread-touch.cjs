@@ -3,6 +3,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
  const b=await webkit.launch({executablePath:process.env.WEBKIT});
  try{
   const p=await b.newPage({viewport:{width:435,height:640},isMobile:true,hasTouch:true,serviceWorkers:'block'});
+  if(process.env.FOCUS)await p.addInitScript(()=>localStorage.setItem('pocketrealms.focusHud','1'));
   const errors=[];
   p.on('pageerror',e=>{console.error(e);errors.push(e.message)});
   p.on('console',m=>{if(/frame failed|shader error/i.test(m.text()))errors.push(m.text())});
@@ -39,10 +40,23 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       await p.waitForTimeout(1300);
       await p.screenshot({path:'/tmp/arrival-'+age+'.png'});
     }
+    if(process.env.FOCUS){
+      const line=await p.locator('#forestScene p').boundingBox();
+      assert.ok(line.y>0&&line.y<190,'supper introduction');
+      if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/supper'+i+'.jpg'});
+    }
     await p.locator('#forestScene footer button').first().tap();
   }
   await p.waitForSelector('.teaLive');
   console.log('At table',age);
+  if(process.env.FOCUS){
+    for(const width of [435,640]){
+      await p.setViewportSize({width,height:1075-width});await p.waitForTimeout(450);
+      const line=await p.locator('.cg-say').boundingBox(),bar=await p.locator('.cg-foot').boundingBox();
+      assert.ok(line.y>=0&&line.y<100&&line.y+line.height<=bar.y,'tea caption');
+      if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/tea'+width+'.jpg'});
+    }
+  }
   if(process.env.PETS){
     await p.waitForFunction(()=>__game.room.view().L.house.pets?.greeting);
     await p.screenshot({path:'/tmp/tea-pets.png'});

@@ -248,6 +248,8 @@ export function openConversation(f,name,greeting,done,checkpoint){
       return b;
     }));
     d.scrollTop=0;
+    d.querySelector('section').scrollTop=0;
+    d.querySelector('p').scrollTop=0;
   }
   draw();document.body.append(d);d.showModal();
 }

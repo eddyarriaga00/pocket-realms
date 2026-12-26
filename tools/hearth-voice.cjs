@@ -37,6 +37,10 @@ const base=process.env.BASE||'http://127.0.0.1:8203';
    console.log(id,result.speaker||'Sill',result.line);
    if(['knock','reply','landing'].includes(id)){
      assert.equal(result.count,1);
+     if(process.env.FOCUS){
+       const r=await p.locator('#subs .sillCall,#subs .lampCall').boundingBox();
+       assert.ok(r&&r.y>=0&&r.y<90&&r.x>=0&&r.x+r.width<=640,id+' not at the top');
+     }
      assert.match(result.line,{knock:/Twice/,reply:/There you are/,landing:/Two pulls/}[id]);
    }else{
      assert.equal(result.visible,true,id+' clipped, missing or obstructed');
@@ -82,6 +86,7 @@ const base=process.env.BASE||'http://127.0.0.1:8203';
    await tap('Thank him');await check('thanks');
    assert.equal(await p.evaluate(()=>__game.P.stats.lostForest.promise),'home');
    await spot(10,1.3);await tap('Unlatch');await check('latch');
+   if(process.env.FOCUS)await p.tap('#bFocus');
    await tap('Climb out');await check('knock');await p.tap('#sceneCue');await p.tap('#sceneCue');
    await check('reply');await p.waitForFunction(()=>__game.P.stats.lostForest.step===2);await check('landing');
    assert.deepEqual(errors,[]);

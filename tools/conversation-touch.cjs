@@ -4,11 +4,13 @@ async function standalone(){
  const browser=process.env.WEBKIT?await webkit.launch({executablePath:process.env.WEBKIT}):await chromium.launch({executablePath:process.env.CHROMIUM,args:['--enable-unsafe-swiftshader']});
  try{
   const p=await browser.newPage({viewport:{width:435,height:640},isMobile:true,hasTouch:true,serviceWorkers:'block'});
+  const focus=!!process.env.FOCUS;
+  if(focus)await p.addInitScript(()=>localStorage.setItem('pocketrealms.focusHud','1'));
   p.setDefaultTimeout(120000);
   const errors=[];
   p.on('pageerror',e=>{errors.push(e.message);console.error(e.stack)});
   p.on('console',m=>{if(m.text().includes('Game frame failed')){errors.push(m.text());console.error(m.text())}});
-  await p.route('https://**',r=>r.abort());
+  await p.route('https://**',r=>r.request().url().startsWith(process.env.BASE+'/')?r.continue():r.abort());
   await p.goto((process.env.BASE||'http://127.0.0.1:8203')+'/play.html?canon');
   await p.tap('#start.ready #tapGo');
   await p.tap('#enter');
@@ -37,7 +39,14 @@ async function standalone(){
   for(const [width,height] of [[435,640],[640,435]]){
     await p.setViewportSize({width,height});await p.waitForTimeout(400);
     assert(await p.evaluate(()=>{const d=document.querySelector('#fireside'),r=d.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight&&d.scrollWidth<=d.clientWidth}));
-    await p.screenshot({path:'/tmp/fireside'+width+'.jpg'});
+    if(focus)assert.ok(await p.evaluate(()=>{
+      const d=document.querySelector('#fireside');
+      const line=d.querySelector('p').getBoundingClientRect();
+      const choices=d.querySelector('section').getBoundingClientRect();
+      return line.top<innerHeight*.25&&line.bottom<=choices.top&&choices.bottom<=innerHeight&&
+        d.querySelector('section').clientHeight>=44;
+    }));
+    await p.screenshot({path:(process.env.SHOTS||'/tmp')+'/fireside'+width+'.jpg'});
   }
   await click('Blunt knife');await click('Who else');await click('Leave');
   await p.waitForSelector('#fireside',{state:'detached'});
@@ -57,6 +66,11 @@ async function standalone(){
   assert.equal(await p.evaluate(()=>__game.P.stats.lostForest.conversations.Elias.advice.favor),true);
   await p.evaluate(()=>{__game.room.leave();__game.P.stats.lostForest.away=true});await p.waitForTimeout(1200);
   await p.evaluate(()=>{const g=__game;const n=g.npcs().find(n=>n.id==='pell');Object.assign(g.P,{x:n.x,y:n.y+16});g.openTalk(n)});
+  if(focus){
+    const box=await p.locator('#talkText').boundingBox();
+    assert.ok(box&&box.y<150);
+    if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/pell.jpg'});
+  }
   await p.tap('#talkBtns [data-talk=chat]');
   await p.waitForSelector('#fireside');
   assert.equal(await p.textContent('#fireside strong'),'Pell');
