@@ -36,10 +36,10 @@ const assert=require('node:assert/strict');
         .replace('    for (const [, m] of props)',`    for(const g of shared)g.removeEventListener('dispose',observe);
     for (const [, m] of props)`)
         .replace('    sampleRow(-1);','    const startGrid=performance.now();sampleRow(-1);')
-        .replace('    const idx = tileIndices(0,0,N,N,n1);',`
+        .replace('    const normals = terrainNormals(H,n1);',`
     window.gridMs=performance.now()-startGrid;
     window.gridArrays=[H,Ht,pos,col,colT,aW];
-    const idx = tileIndices(0,0,N,N,n1);`)
+    const normals = terrainNormals(H,n1);`)
         .replace('makeDeco();','makeDeco(); window.lastBuildMs=performance.now()-buildStart;')
         .replace('// water (or lava):','const maskStart=performance.now(); // water (or lava):')
         .replace('    const mt = new T.DataTexture(mask',`

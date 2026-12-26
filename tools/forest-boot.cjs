@@ -6,7 +6,7 @@ const {webkit,chromium}=require('playwright'),assert=require('node:assert/strict
   const browser=await engine.launch(engine===chromium&&process.platform==='darwin'?
     {args:['--use-gl=angle','--use-angle=metal']}:{});
   try{
-    const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,serviceWorkers:'block'});
+    const page=await browser.newPage({viewport:{width:+process.env.WIDTH||390,height:+process.env.HEIGHT||844},hasTouch:true,isMobile:true,serviceWorkers:'block'});
     const errors=[],earlyProps=[];
     page.on('console',m=>{if(/frame failed|checkpoint failed|shader error/i.test(m.text()))errors.push(m.text())});
     page.on('request',r=>{
@@ -34,6 +34,9 @@ const {webkit,chromium}=require('playwright'),assert=require('node:assert/strict
           return result;
         };
       }
+      addEventListener('click',event=>{
+        if(event.target.closest('#enter,#tapGo'))boot.committed=performance.now();
+      },true);
       let last;
       function frame(){
         const now=performance.now(),r=window.__r3,g=window.__game;
@@ -53,7 +56,12 @@ const {webkit,chromium}=require('playwright'),assert=require('node:assert/strict
           boot.camera=[r.camera.position.x,r.camera.position.z];
         }
         if(!document.querySelector('#forestScene[open]'))requestAnimationFrame(frame);
-        else boot.story=Math.round(now);
+        else {
+          boot.story=Math.round(now);
+          boot.wait=Math.round(now-boot.committed);
+          boot.marks=performance.getEntriesByType('mark')
+            .filter(m=>m.name.startsWith('realms:')).map(m=>[m.name.slice(7),Math.round(m.startTime)]);
+        }
       }
       requestAnimationFrame(frame);
     },!!(process.env.PROFILE_ATLASES||process.env.ATLAS_FALLBACK));
@@ -84,6 +92,9 @@ const {webkit,chromium}=require('playwright'),assert=require('node:assert/strict
         return {...trace,reused:hero===__r3.chars.get(P).ch,home:[f.home.x,f.home.y],age:f.age,line:f.line};
       });
       console.log(fresh?'Fresh':'Resume',JSON.stringify(report));
+      const marks=Object.fromEntries(report.marks);
+      assert.ok(report.wait>0&&marks['draw-ready']<=marks['journey-ready']);
+      assert.ok(marks['cast-ready']<=marks['assembly-start']&&marks['assembly-ready']<=marks['draw-start']);
       if(report.atlases){
         assert.equal(report.atlases.length,3);
         if(process.env.ATLAS_FALLBACK)assert.ok(report.atlases.every(a=>a.kind==='HTMLImageElement'));

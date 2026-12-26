@@ -111,3 +111,33 @@ export function tileIndices(i0,j0,i1,j1,stride) {
   }
   return indices;
 }
+
+// Same triangles, winding and Float32 accumulation order as tileIndices
+// followed by computeVertexNormals. Unit grid spacing makes the vertical
+// component of each face normal exactly one. No island-wide index buffer.
+export function terrainNormals(height, stride) {
+  const normals = new Float32Array(height.length * 3);
+  function add(vertex, x, z) {
+    const i = vertex * 3;
+    normals[i] += x;
+    normals[i+1]++;
+    normals[i+2] += z;
+  }
+  for (let row=0; row<height.length/stride-1; row++) {
+    for (let col=0; col<stride-1; col++) {
+      const a=row*stride+col, b=a+1, d=a+stride, e=d+1;
+      const top=height[a]-height[b], bottom=height[d]-height[e];
+      const left=height[a]-height[d], right=height[b]-height[e];
+      const odd=(row+col)&1;
+      const x=odd?top:bottom, x2=odd?bottom:top;
+      add(a,x,left); add(d,x,left); add(odd?b:e,x,left);
+      add(odd?b:a,x2,right); add(odd?d:e,x2,right); add(odd?e:b,x2,right);
+    }
+  }
+  for (let i=0; i<normals.length; i+=3) {
+    const x=normals[i], y=normals[i+1], z=normals[i+2];
+    const inv=1/(Math.sqrt(x*x+y*y+z*z)||1);
+    normals[i]=x*inv; normals[i+1]=y*inv; normals[i+2]=z*inv;
+  }
+  return normals;
+}

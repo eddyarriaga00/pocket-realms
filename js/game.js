@@ -633,15 +633,19 @@ function walkIn(dx, dy, dt) {
 const wallAt = (x, y, pad = 6) => walls.some(w => !w.gone && w.type === 'wall' && Math.abs(w.x - x) < 8 + pad && Math.abs(w.y - y) < 5 + pad);
 
 /* ---------- input ---------- */
-let chronicleActive = false;
+let chronicleActive = false, meadowFrames = 0;
 function readChronicle(replay = false) {
   if (chronicleActive) return;
   const f = P.stats.lostForest;
   if (f.dawn && !replay) paused = true;
   chronicleActive = true;
+  // Only the opening ink plates leave the world canvas free. The storm
+  // Chronicle borrows it, and a journal replay already has its backdrop.
+  if(!replay&&!f.dawn&&f.child?.beat===0)meadowFrames=2;
   releaseControls();
   openIntro(() => {
     chronicleActive = false;
+    meadowFrames=0;
     releaseControls();
     resetTiming();
     if (!replay) {
@@ -2012,13 +2016,31 @@ function hotbarMatches(s){
   }
   return true;
 }
+function beltSlot(k){
+  return k!=='fist'&&fitsStory(k)&&!childActive()&&(k==='bow'||!beforeSword());
+}
+// A weapon thumbnail reads a small 3D render back from the GPU. Spread
+// visible slots over the existing fade without advancing or editing a save.
+function prepareBelt(){
+  if(meadowStart||childActive()||!openingStage)return;
+  const slots=had?(P.stats.wep?.own||[]).filter(beltSlot):
+    laterStart?['blade','twin','bow','charm']:['bow'];
+  const color=BLADE_COLS[Math.min(4,P.blade|0)];
+  function next(){
+    if(!BOOT.holding||document.hidden||lost)return;
+    try{r3.wepIcon(slots.shift(),color)}
+    catch(error){console.warn('Skipping early belt preview',error);return}
+    if(slots.length)requestAnimationFrame(next);
+  }
+  if(slots.length)requestAnimationFrame(next);
+}
 function hotbar(force = false) {
   const s = WS(), id = s.cur, W = WEP[id]; P.wep = id; if(!force&&hotbarMatches(s))return;
   const changed=hbState&&hbState.id!==id;
   hbState={id,blade:P.blade,reload:P.reloadT>0,world:!!r3,own:s.own.slice(),mag:{...s.mag},res:{...s.res}};
   { const a = $('#bAtk .ic.a'); if (a) a.outerHTML = id === 'blade' ? svgI('atk', 'a') : wepSvg(id).replace('class="ic w', 'class="ic a w'); } $('#bAtk').classList.toggle('gun', !!W.gun);
   const box = $('#hbW'); if (!box) return;
-  box.innerHTML = s.own.filter(k => k !== 'fist' && fitsStory(k) && !(childActive() || k !== 'bow' && beforeSword())).map(k => { const g = WEP[k].gun, dry = g && !(s.mag[k] > 0) && !(s.res[k] > 0), R = WRAR[wepRar(k)];
+  box.innerHTML = s.own.filter(beltSlot).map(k => { const g = WEP[k].gun, dry = g && !(s.mag[k] > 0) && !(s.res[k] > 0), R = WRAR[wepRar(k)];
     return `<button data-wep="${k}" class="hbs ${k === id ? 'cur' : ''} ${dry ? 'dry' : ''} ${g ? 'g' : ''}" style="--c1:${R[1]};--c2:${R[2]};--gl:${R[3]}" aria-label="${wepName(k)}">${wepArt(k)}${g ? `<em><b>${s.mag[k] || 0}</b>${s.res[k] || 0}</em>` : ''}${k === id && P.reloadT > 0 ? '<i class="rl"></i>' : ''}</button>`; }).join('');
   box.style.setProperty('--gear-count',Math.max(1,box.childElementCount));
   if(document.body.classList.contains('termHud')){
@@ -12123,8 +12145,13 @@ if(!journey.slotCurrent()){
 delete journey.slotCurrent;
 const had = load();
 const laterStart=!had&&wardStart(journey.opening);
+const stormStart=journey.opening==='canon'||(!journey.opening&&QS.has('canon'));
+const meadowStart=!had&&!laterStart&&!stormStart&&!QS.has('nochild');
 const openingStage=!had ? laterStart?.stage||{x:440.5,z:214.5,yaw:0,age:12} :
   FLOOR===1&&(onForestPath()||exploringEclipse()) ? {x:P.x/T,z:P.y/T,yaw:0} : null;
+// Stage the renderer at the first playable landmark. Leave the saved
+// home coordinates and childEnter's placement under story control.
+const previewStage=meadowStart ? {x:CHILD[0].at[0],z:CHILD[0].at[1],yaw:0,age:12} : openingStage;
 journey.pendingDraft = !had;
 const interrupted = journey.interrupted;
 P.look = { ...P.look, avatar: journey.avatar };
@@ -14001,11 +14028,11 @@ function beginJourney() {
       if(laterStart){
         Object.assign(P.stats.lostForest,wardHistory(laterStart.age));
         delete P.stats.lostForest.line;
-      }else if(journey.opening==='canon'||(!journey.opening&&QS.has('canon'))){
+      }else if(stormStart){
         P.stats.lostForest.dawn={road:1};
         P.food=34;P.warm=46; /* a night and a day of running */
         delete P.stats.lostForest.line;
-      }else if(!QS.has('nochild'))P.stats.lostForest.child={beat:0}; /* tools skip the childhood chapters */
+      }else if(meadowStart)P.stats.lostForest.child={beat:0}; /* tools skip the childhood chapters */
       if(journey.mode==='hardcore')P.stats.lostForest.runId=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
       forestPlace(...(!laterStart&&P.stats.lostForest.dawn?ROAD.wake.map(v=>v*T):[openingStage.x*T,openingStage.z*T]));
     }
@@ -14169,7 +14196,8 @@ const G3 = {
     return document.getElementById('forestScene')?.dataset.inspect;
   },
   // Terrain builds during the dive, before a new slot gets its first checkpoint.
-  get openingStage(){return started ? null : openingStage},
+  get openingStage(){return started ? null : previewStage},
+  get meadowFrames(){return meadowFrames},
   /* the director: a framing for the current story moment, blended in by the renderer */
   get studio(){return STUDIO},
   get sceneHandsBusy(){return started && sceneHandsBusy()},
@@ -14643,11 +14671,13 @@ function bootTick() {
     // Three warm frames are complete. Keep the current one under the
     // opaque loading screen instead of redrawing it during the final beat.
     BOOT.holding = !BOOT.skip;
+    if(BOOT.holding)prepareBelt();
     el.classList.add('leaving');
     setTimeout(() => {
       BOOT.holding = false;
       el.classList.add('out');
       beginJourney();
+      performance.mark('realms:journey-ready');
     }, 260);
     return;
   }
@@ -14707,9 +14737,19 @@ addEventListener('resize',()=>{
   if(touchUI&&started)releaseControls();
 });
 addEventListener('orientationchange',()=>{if(touchUI&&started)releaseControls()});
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) releaseControls();
+// WebKit can discard a scheduled frame when a page is frozen. Replace it
+// on return instead of waiting for the watchdog. Resume events may overlap.
+function resumeFrames(){
+  if(document.hidden||failures>=3)return;
   resetTiming();
+  lastCallback=last;
+  cancelAnimationFrame(animationId);
+  animationId=requestAnimationFrame(loop);
+}
+addEventListener('pageshow',event=>{if(event.persisted)resumeFrames()});
+document.addEventListener('visibilitychange', () => {
+  if(document.hidden){releaseControls();resetTiming()}
+  else resumeFrames();
 });
 const recovery = document.createElement('div');
 recovery.id = 'recovery';
@@ -14808,7 +14848,16 @@ function loop(now) {
 }
 let nextDeparturePrep = 0, preparedDoor = null;
 function runFrame(now) {
-  if (chronicleActive) return;
+  if (chronicleActive) {
+    // Stage the meadow, then draw it once under the ink after linking.
+    // Keep both frames inside the normal context-loss and retry guards.
+    if(meadowFrames&&r3?.heroReady()){
+      framePhase='draw';
+      draw();
+      meadowFrames--;
+    }
+    return;
+  }
   const frameStart = performance.now();
   if ((paused || P.dead || !P.car) && pedalPointers.size) resetPedals();
   if (started && !keeperOpen && P.stats.lostForest?.line==null) pollPad();
@@ -14821,7 +14870,9 @@ function runFrame(now) {
     framePhase='simulation';
     simulation.advance(frame - elapsed * .65);
     framePhase='hud';
-    hud(frame); PARTY.hud($('#heroes'), true, frame); mapRoute(frame); gpsTick(frame);
+    hud(frame);
+    if(chronicleActive)return;
+    PARTY.hud($('#heroes'), true, frame); mapRoute(frame); gpsTick(frame);
     if(inForestChapter()&&!paused){
       if(onForestPath()&&!ROOM.inside)keepToForest();
       if(P.stats.lostForest.step===3||P.stats.lostForest.step===7)forestTick();

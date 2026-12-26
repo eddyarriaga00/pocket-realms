@@ -84,6 +84,28 @@ export function createPost(R, lean) {
   const pass = (m, src, dst, extra) => { quad.material = m; U.t.value = src.texture; U.px.value.set(1 / src.width, 1 / src.height); if (extra) U.b.value = extra.texture; R.setRenderTarget(dst); R.render(quad, cam); };
   let W = 0, Hh = 0;
   return { U, main, on: true, lite: false,
+    // Link the actual full-screen programs while the world links. Three
+    // keys the final grade on the output target, so use the real targets.
+    prepare(pending) {
+      const previous = R.getRenderTarget(), material = quad.material;
+      try {
+        if (!this.lite) {
+          R.setRenderTarget(down[0]);
+          for (const pass of [mBright, mDown, mUp]) {
+            quad.material = pass;
+            R.compile(quad, cam);
+            pending.add(pass);
+          }
+        }
+        R.setRenderTarget(null);
+        quad.material = mFinal;
+        R.compile(quad, cam);
+        pending.add(mFinal);
+      } finally {
+        quad.material = material;
+        R.setRenderTarget(previous);
+      }
+    },
     release() { for (const target of [main, ...down, ...up]) target.dispose(); },
     /* The light finish for a device that is struggling: the glow chain and the sharpening are skipped, but the scene is
        still drawn into the same buffer and graded by the same last pass. Nothing about the world's materials changes,

@@ -30,6 +30,21 @@ In Standard free roam from age twelve on the first island, ask Bram, Kaji, Ilsa,
 
 **Check** · Compare five cold and five resumed loads of the same save. Report the slowest interval, time to input and missing objects on the opening frame. Aim to bring each stall below 100 ms without extending the wait or dropping visual detail. Follow [long task guidance](https://web.dev/articles/optimize-long-tasks).
 
+### Delivered in 3.8.13 · Loading and returning
+
+The terrain now accumulates its lighting normals directly from height samples. [The comparison test](../tools/terrain-normals.mjs) checks the result against the original Three.js triangle order, down to each Float32 bit. The world keeps its original geometry, materials, resolution and effects. The renderer schedules linking separately from populating the scene, prepares [texture uploads](https://threejs.org/docs/pages/WebGLRenderer.html#initTexture) and shader validation in small batches, then prepares equipment thumbnails during the existing fade.
+
+The opening ink Chronicle now prepares the south meadow from the gameplay camera while its pages are up. The storm's 3D Chronicle retains exclusive use of the canvas. After a tab returns via [pageshow](https://developer.mozilla.org/en-US/docs/Web/API/Window/pageshow_event) or visibility change, a single new frame replaces the prior request. This avoids waiting for the watchdog when WebKit drops that request.
+
+| Age 12 test | Median longest gap, ms | Worst gap, ms | Median tap to first story input, ms |
+| --- | ---: | ---: | ---: |
+| Fresh | 117 → 88 | 131 → 101 | 2,111 → 1,925 |
+| Resume | 160 → 81 | 176 → 88 | 2,270 → 2,116 |
+
+Local mobile WebKit, bff75f0 → this release. Five isolated browser launches per build. Each started at the age-twelve prologue, advanced one line and reloaded the same save. Run `WIDTH=435 HEIGHT=640 node tools/forest-boot.cjs "$BASE"` with the test environment, alternating 435×640, 640×435, 390×844, 435×640 and 640×435 at DPR 1. Frame gaps include page startup. The tap is the final selection or Continue. Timing varies with concurrent work and the GPU. These measurements do not predict a specific phone's frame rate.
+
+[The Duo opening test](../tools/duo-opening.cjs) uses both orientations at DPR 2. It checks the seven-year-old hero and terrain, reloads mid-Chronicle, skips into the meadow, drops a scheduled callback, delivers overlapping resume events and restores a lost graphics context where supported. Run `node tools/duo-opening.cjs` with BASE set. Optional SHOTS points to an existing screenshot directory.
+
 ## 3. Put a short memory of the last decision in the field guide
 
 [The guide](../js/eclipse/field-guide.js) explains the next action. A returning player may need to know why Daniel is walking the long way. Give them one optional sentence drawn from the last confirmed choice. For an older starting age, describe the situation without attributing a choice to the player.

@@ -83,7 +83,7 @@ import { leafTex, surfPatch, DETAIL } from './surf.js';
 import { KIT, woodlandWet, canopyFrost as frost } from './kit.js';
 import { Grove, buildShadowHull } from './grove.js';
 import { VILLAGE, villageLoad } from './village.js';
-import { Chunks, CH, tileIndices } from './chunks.js';
+import { Chunks, CH, terrainNormals } from './chunks.js';
 import { CITY, cityLoad, cityPiece, NIGHT, CTIME, WET } from './city.js';
 import { carLights, tickGlow, warmBillboard } from './signs.js';
 import { someInBox, N, tileColors, DEEP, WATER, SHORE, GRASS, FOREST, SNOW, STONE } from '../world.js';
@@ -108,15 +108,17 @@ export function look3(l = {}, o = {}) { // a saved look (palette names) as colou
 
 export async function createR3D(G) {
   // Load the shared cast and movement clips, before terrain construction.
+  performance.mark('realms:cast-start');
   const ensemble=await loadCharacters('models/');
+  performance.mark('realms:cast-ready');
   // Decoder, context creation and the island distance fields otherwise
   // share one uninterrupted task on cached mobile launches.
   const openingFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
   if(G.openingStage)await openingFrame();
   const suit=ensemble.knight?.[1];
-  // Share the driver's shader-link wait with texture uploads. All six
-  // outfits sample these same textures. Submit at most one per frame.
-  const warmMaps=suit?[suit.faces,suit.tailoring,suit.childhood]:[];
+  // Give the cast atlases priority during the driver's shader-link wait.
+  const warmMaps=suit?[suit.faces,suit.tailoring,suit.childhood].filter(Boolean):[];
+  const scheduledMaps=new WeakSet(warmMaps);
   const cv = document.createElement('canvas'); cv.id = 'gl'; cv.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:var(--app-h,100%);display:block';
   document.body.insertBefore(cv, document.getElementById('ui'));
   // Start at full quality on every device. Only an explicit saver choice or crash recovery
@@ -322,7 +324,11 @@ export async function createR3D(G) {
       }
       return d;
     };
-    const dSh = dist(t => t > WATER), dHi = dist(t => t >= SNOW), dSt = dist(t => t === STONE), dTo = dist(t => t !== STONE), sm = (v, a, b) => { const k = clamp((v - a) / (b - a)); return k * k * (3 - 2 * k); };
+    const dSh = dist(t => t > WATER), dHi = dist(t => t >= SNOW);
+    yield .05;
+    const dSt = dist(t => t === STONE), dTo = dist(t => t !== STONE);
+    yield .09;
+    const sm = (v, a, b) => { const k = clamp((v - a) / (b - a)); return k * k * (3 - 2 * k); };
     // caves: through every big crag runs a winding tunnel, three tiles wide, with a chamber at its heart
     cave = new Uint8Array(N * N); caveLid = new Uint8Array(N * N);
     { const seen = new Uint8Array(N * N); let ri = 0;
@@ -411,8 +417,8 @@ export async function createR3D(G) {
       strip(j,Math.min(j+64,n1));
       yield .12+.5*Math.min(j+64,n1)/n1;
     }
-    const idx = tileIndices(0,0,N,N,n1);
-    const tg = new T.BufferGeometry(); tg.setAttribute('position', new T.BufferAttribute(pos, 3)); tg.setAttribute('color', new T.BufferAttribute(col, 3)); tg.setAttribute('aW', new T.BufferAttribute(aW, 4)); tg.setIndex(new T.BufferAttribute(idx, 1)); tg.computeVertexNormals();
+    const normals = terrainNormals(H,n1);
+    const tg = new T.BufferGeometry(); tg.setAttribute('position', new T.BufferAttribute(pos, 3)); tg.setAttribute('color', new T.BufferAttribute(col, 3)); tg.setAttribute('aW', new T.BufferAttribute(aW, 4)); tg.setAttribute('normal', new T.BufferAttribute(normals, 3));
     yield .7;
     const rock = cols[STONE].clone().lerp(new T.Color(FL === 2 ? '#4a3c40' : '#b9b2ac'), FL === 2 ? 0.3 : 0.55), mkT = o => { const tmat = new T.MeshLambertMaterial({ vertexColors: true, ...o });
     if(coastalRise)tmat.defines={...tmat.defines,WOODLAND_BED:1};
@@ -5651,6 +5657,14 @@ export async function createR3D(G) {
     const hid=batch.filter(o=>!o.visible); for(const o of hid)o.visible=true;
     try{ R.setRenderTarget(post&&post.on?post.main:null); R.compile(warmView,camera,scene); }catch(e){ warmQ.length=0; warmScanAt=1e18; }
     for(const o of hid)o.visible=false; R.setRenderTarget(prevT); warmView.children=[]; }
+  function uploadOpeningMaps(budget){
+    try{
+      while(warmMaps.length&&performance.now()<budget)R.initTexture(warmMaps.shift());
+    }catch(error){
+      warmMaps.length=0;
+      console.warn('Skipping early texture uploads',error);
+    }
+  }
   function warmOpening(subject=scene){
     if(!R.compile||!R.properties?.get){preparedForest=true;return}
     const previous=R.getRenderTarget();
@@ -5670,35 +5684,62 @@ export async function createR3D(G) {
       R.setRenderTarget(post?.on?post.main:null);
       // Three's compileAsync polls disposed materials even after a timeout.
       // Keep the same parallel linking, but own the lifetime of the poll.
+      performance.mark('realms:link-start');
       const pending=R.compile(view,camera,scene);
+      if(!openingDrawn&&subject===scene&&post?.on)post.prepare(pending);
+      // Large surface maps would otherwise upload together on the first
+      // draw. Only consider decoded, static textures used by this view.
+      for(const material of pending){
+        const map=material.map;
+        if(map?.isTexture&&!map.isRenderTargetTexture&&!map.isVideoTexture&&
+            map.image?.width>=256&&map.version&&!scheduledMaps.has(map)){
+          scheduledMaps.add(map);
+          warmMaps.push(map);
+        }
+      }
       const until=performance.now()+950;
       compiling=true;
       function poll(){
         try{
-          if(performance.now()>=until||R.getContext().isContextLost())preparedForest=true;
+          if(performance.now()>=until||R.getContext().isContextLost()){
+            preparedForest=true;
+          }
           else{
+            const budget=performance.now()+6;
+            uploadOpeningMaps(budget);
             for(const material of pending){
               // A streamed mesh may have left the scene between polls.
               const program=R.properties.get(material).currentProgram;
-              if(!program||program.isReady())pending.delete(material);
+              if(!program)pending.delete(material);
+              else if(program.isReady()){
+                // isReady only checks link status. Reflection and validation
+                // otherwise synchronize every program inside the first draw.
+                program.getUniforms();
+                pending.delete(material);
+              }
+              if(performance.now()>=budget)break;
             }
-            if(pending.size){setTimeout(poll,10);return}
+            if(pending.size){setTimeout(poll,performance.now()>=budget?0:10);return}
           }
         }catch(error){
           preparedForest=true;
           console.warn('Opening shader check unavailable',error);
         }
+        warmMaps.length=0;
+        performance.mark('realms:link-ready');
         compiling=false;
       }
       setTimeout(poll,10);
     }catch(error){
+      warmMaps.length=0;
       compiling=false;preparedForest=true;
       console.warn('Opening shader warmup unavailable',error);
     }finally{R.setRenderTarget(previous)}
   }
-  let openingCompiled=false,compiling=false,preparedForest=false;
+  let openingCompiled=false,compiling=false,preparedForest=false,openingDrawn=false;
+  let openingLayers=null;
   api.loadP = () => openingCompiled ? 1 : .75;
-  api.heroReady = () => !compiling&&chars.has(G.P);
+  api.heroReady = () => openingLayers===null&&!compiling&&chars.has(G.P);
   // camera input. Every look (touch drag, mouse, keys, right stick) goes through look(): a drag is eased in over a few frames so it
   // never jitters, a flick on the touch screen keeps turning a moment after the thumb lifts, sensitivity and invert-Y come from Settings,
   // and the follow-cam waits a while after you look around yourself, so the two never fight.
@@ -5803,6 +5844,10 @@ export async function createR3D(G) {
     return nextBillboard !== before;
   };
   let last = performance.now(), first = true;
+  // Frozen time is neither motion nor GPU load.
+  function resumeView(){last=performance.now();budget.reset()}
+  addEventListener('pageshow',event=>{if(event.persisted)resumeView()});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)resumeView()});
   const shadowRight = new T.Vector3(), shadowUp = new T.Vector3(), shadowMove = new T.Vector3();
   function followSun() {
     const target = sun.target.position;
@@ -6123,15 +6168,14 @@ export async function createR3D(G) {
 
   function render() {
     if(insertFrame(G.gentle))return;
-    if(compiling){
-      const sheet=warmMaps.shift();
-      if(sheet&&!R.getContext().isContextLost()){
-        try{R.initTexture(sheet)}
-        catch(error){
-          warmMaps.length=0;
-          console.warn('Skipping early texture uploads',error);
-        }
-      }
+    if(compiling)return;
+    // First-frame foliage, actors and lights are expensive on a cold WebKit
+    // profile. Link that view on the next guarded frame without rebuilding it.
+    if(openingLayers!==null){
+      const previous=camera.layers.mask;
+      camera.layers.mask=openingLayers;
+      openingLayers=null;
+      try{warmOpening()}finally{camera.layers.mask=previous}
       return;
     }
     // Chapter props and the hare sample ground height, even on the first frame.
@@ -6287,7 +6331,7 @@ export async function createR3D(G) {
       if (budget.slow >= 1.5 && lvl < STEPS.length - 1) perfStep(1);
       else if (budget.fast >= upNeed && lvl > recoveryTier) perfStep(-1);
     }
-    warmStep(now);
+    if(!G.meadowFrames)warmStep(now);
     if (post) post.setLite(tier >= 1 && !postForce);
     /* Lowest tier: the shadow pass stops and the shadows fade out through their strength. The light keeps its shadow
        slot, so no material is rebuilt and the step costs nothing. */
@@ -7375,10 +7419,14 @@ export async function createR3D(G) {
     const restoreObserver=observer?.visible;
     if(observer)observer.visible=false;
     try{
+      if(G.meadowFrames===2){
+        warmOpening();
+        return;
+      }
       if(!openingCompiled&&G.openingStage&&!G.started){
         openingCompiled=true;
         preparedForest=forestGroup.visible&&forestGroup.children.length>0;
-        warmOpening();
+        openingLayers=camera.layers.mask;
         return;
       }
       // On a restored save the clearing can arrive after the initial
@@ -7388,7 +7436,12 @@ export async function createR3D(G) {
         warmOpening(forestGroup);
         return;
       }
+      if(!openingDrawn)performance.mark('realms:draw-start');
       if (post && post.on) post.render(scene, camera); else { R.setRenderTarget(null); R.render(scene, camera); }
+      if(!openingDrawn){
+        performance.mark('realms:draw-ready');
+        openingDrawn=true;
+      }
     }finally{
       if(observer)observer.visible=restoreObserver;
       camera.layers.mask=mask;
@@ -7558,12 +7611,14 @@ export async function createR3D(G) {
   if(G.openingStage){
     await openingFrame();
     let start=performance.now();
+    performance.mark('realms:assembly-start');
     for(const stage of build()){
       G.terrainProgress(stage);
       if(performance.now()-start<12)continue;
       await new Promise(resolve=>setTimeout(resolve,0));
       start=performance.now();
     }
+    performance.mark('realms:assembly-ready');
     await new Promise(resolve=>requestAnimationFrame(resolve));
   }
   return Object.assign(api, { portrait, render, toS, inView, rot, pick, cam, canvas: cv, scene, camera, renderer: R, chars, beasts, gy, caves: () => ({ cave, caveLid }), chunks: () => chunks, walkers: () => walkers });
