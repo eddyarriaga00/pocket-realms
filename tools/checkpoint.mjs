@@ -17,6 +17,14 @@ const restore = state => restoreSupplies(state,['cooked', 'wood'],['bed','fire']
 restore(carried);
 restore(carried);
 assert.deepEqual(carried,{inv:{cooked:2,wood:5,label:'42'},stats:{got:{cooked:6},campKit:{bed:1},cooked:3,fires:0}});
+carried.stats.fieldNotes={trait:'hardy',protected:'wood'};
+carried.stats.openFinds={day:4,ids:[]};
+restore(carried);
+carried.stats.openFinds.ids['trail-kiln-road']=true;
+carried.stats.fieldNotes.stars.wood=true;
+restore(carried);
+assert.deepEqual(json(carried).stats.openFinds,{day:4,ids:{'trail-kiln-road':true}});
+assert.deepEqual(json(carried).stats.fieldNotes,{trait:'hardy',protected:'wood',stars:{wood:true}});
 carried.stats.campKit=[];
 restore(carried);
 carried.stats.campKit.fire=1;

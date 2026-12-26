@@ -24,7 +24,7 @@ export function recoveryCount(stats,key,n){
   return stats.fieldNotes?.protected===key?Math.min(n,5):0;
 }
 
-export function fieldKit({P,names,icons,materials,nearby,collect,quantity,route,scrap,trunk,day,life,weather,save,sfx,refresh}){
+export function fieldKit({P,trail=()=>false,names,icons,materials,nearby,collect,quantity,route,scrap,trunk,day,life,weather,save,sfx,refresh}){
   let page='local', amount='all', note='', targets=[];
   const state=()=>P.stats.fieldNotes ||= {stars:{}};
   const btn=(key,title,on=false,disabled=false)=>`<button data-field="${key}" aria-pressed="${on}" ${disabled?'disabled':''}>${title}</button>`;
@@ -38,8 +38,9 @@ export function fieldKit({P,names,icons,materials,nearby,collect,quantity,route,
         return row(q.item,label,names[q.item]+' ×'+quantity(q),btn('pick/'+i,'Take'))+
           (part?btn('scrap/'+i,'Dismantle '+label.toLowerCase()+' for 1 × '+names[part]+' instead'):'');
       }).join('')+
-      btn('sweep','Take all nearby'):'<p>Stand beside street finds, fallen enemies or dropped items. Street finds return each morning.</p>');
-    return reach+`<h4>Scout the streets</h4><p>Route to an unopened container. Take its contents or break it down for parts.</p>
+      btn('sweep','Take all nearby'):trail()?'<p>Stand beside a trail cache, a fallen foe or an item you dropped to pick it up.</p>':'<p>Stand beside street finds, fallen enemies or dropped items. Street finds return each morning.</p>');
+    return reach+(trail()?'<h4>Scout the trail</h4><p>Mark a cache on your map. Take what’s inside or break it down for materials. Caches refill at dawn.</p>':
+      '<h4>Scout the streets</h4><p>Route to an unopened container. Take its contents or break it down for parts.</p>')+`
       <div class="fkWrap">${btn('route/supply','Nearest find')}${btn('route/food','Food')}${btn('route/iron','Metal')}${btn('route/wood','Wood')}</div>`;
 
   }
@@ -64,16 +65,19 @@ export function fieldKit({P,names,icons,materials,nearby,collect,quantity,route,
       ${s.protected?'<p>Recorded · '+names[s.protected]+'</p>':'<p>No entry recorded.</p>'}
       <div class="fkWrap">${items.map(k=>btn('record/'+k,names[k]+' ×'+(P.inv[k]||0),s.protected===k)).join('')||'Collect materials to write an entry.'}</div>
       <h4>Survival trait</h4><p>Choose one bonus. Tap it again to remove it.</p>
-      ${Object.entries(traits).map(([id,[name,desc]])=>btn('trait/'+id,name+'<small>'+desc+'</small>',s.trait===id)).join('')}`;
+      ${Object.entries(traits).map(([id,[name,desc]])=>btn('trait/'+id,name+'<small>'+(id==='scout'&&trail()?'Take one extra supply from each trail cache.':desc)+'</small>',s.trait===id)).join('')}`;
   }
   function view(){
+    const tabs=[['local','Nearby'],['journal','Journal']];
+    if(!trail()||trunk())tabs.splice(1,0,['trunk','Trunk']);
+    else if(page==='trunk')page='local';
     const {nrg,hyg}=life();
     const stats=[['Food',P.food],['Heat',P.warm],['Energy',nrg],['Clean',hyg]];
     return `<section class="fieldKit">
       <div class="fkHead"><small>FIELD KIT &nbsp; / &nbsp; DAY ${day()}</small><b>${weather()}</b>
         <div class="fkMeters">${stats.map(([name,n])=>`<div class="${n<25?'fkLow':''}">${name}<strong>${Math.round(n)}%</strong><progress aria-label="${name}" value="${n}" max="100"></progress></div>`).join('')}</div>
       </div>
-      <div class="fkTabs">${[['local','Nearby'],['trunk','Trunk'],['journal','Journal']].map(([id,label])=>btn('page/'+id,label,page===id)).join('')}</div>
+      <div class="fkTabs">${tabs.map(([id,label])=>btn('page/'+id,label,page===id)).join('')}</div>
       <div role="status">${note}</div>
       ${page==='local'?local():page==='trunk'?storage():journal()}
     </section>`;
@@ -94,7 +98,7 @@ export function fieldKit({P,names,icons,materials,nearby,collect,quantity,route,
       s.stars[k]=!s.stars[k];
     }else if(op==='route'){
       if(route(k))return;
-      note='No matching street finds here. Look outdoors on Floor 1.';
+      note=trail()?'No matching cache found. Try again outdoors or after dawn.':'No matching street finds here. Look outdoors on Floor 1.';
     }else if(op==='scrap'){
       const q=targets[Number(k)]?.q, part=q && scrap(q);
       if(part && nearby().some(v=>v.q===q)){

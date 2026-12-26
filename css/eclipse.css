@@ -1279,7 +1279,7 @@ body.r3d:is(.forestPath,.eclipseRoam) #journal .jbook header{
 body:is(.forestPath,.eclipseRoam) #bag .uses{
   flex-wrap:wrap;overflow:visible;touch-action:pan-y;margin:8px 0 2px;
 }
-body:is(.forestPath,.eclipseRoam) #bag :is(.uses button,.sets button,.slotbtns button,.recipeBook button,.fieldAction,.armourLink,.btn),
+body:is(.forestPath,.eclipseRoam) #bag :is(.uses button,.sets button,.slotbtns button,.recipeBook button,.fieldAction,.armourLink,.btn,.fieldKit button,.kitShelf button,.kitLink),
 body:is(.forestPath,.eclipseRoam,.termHud) #journal :is(.meet,.jlog button){
   border:1px solid var(--line);background:#e9e3d809;color:var(--bone);box-shadow:none;border-radius:1px;
   min-height:44px;white-space:normal;overflow-wrap:anywhere;max-width:100%;font:600 15px/1.15 var(--book);
@@ -1287,22 +1287,28 @@ body:is(.forestPath,.eclipseRoam,.termHud) #journal :is(.meet,.jlog button){
 body:is(.forestPath,.eclipseRoam) #bag :is(.uses button,.recipeBook nav button,.bookActions button){
   flex:1 1 auto;padding:7px 10px
 }
-body:is(.forestPath,.eclipseRoam) #bag :is(.sets>div,.fieldGuide,.armourSummary,.bookMethod,.partTip:not(:empty)){
+body:is(.forestPath,.eclipseRoam) #bag :is(.sets>div,.fieldGuide,.armourSummary,.bookMethod,.fieldKit .fkHead,.partTip:not(:empty)){
   background:#e9e3d808;border:1px solid var(--line);border-radius:0;color:var(--bone);font:400 16px/1.3 var(--book)
 }
-body:is(.forestPath,.eclipseRoam) #bag :is(.sets b,.recipeBook h3,.recipeBook h2){
+body:is(.forestPath,.eclipseRoam) #bag :is(.sets b,.recipeBook h3,.recipeBook h2,.fieldKit h4){
   color:var(--rose);font:500 14px/1.3 var(--caps);letter-spacing:.07em
 }
+body:is(.forestPath,.eclipseRoam) #bag :is(.fieldKit,.kitShelf){color:var(--bone)}
+body:is(.forestPath,.eclipseRoam) #bag :is(.fkHead>small,.fieldKit [role=status],.kitShelf i){color:var(--rose)}
+body:is(.forestPath,.eclipseRoam) #bag .fieldKit progress:not(.fkLow progress){accent-color:var(--rose)}
+body:is(.forestPath,.eclipseRoam) #bag .fkMeters{grid-template-columns:repeat(4,minmax(0,1fr))}
+body:is(.forestPath,.eclipseRoam) #bag .kitShelf strong{border-radius:1px;background:var(--bone);color:#19151a}
+body:is(.forestPath,.eclipseRoam) #bag .kitShelf button:disabled strong{background:var(--ash)}
 body:is(.forestPath,.eclipseRoam) #bag .recipeBook{background:none;padding:0;color:var(--bone)}
 body:is(.forestPath,.eclipseRoam) #bag .recipeBook h2{font-size:18px;color:var(--bone);margin:6px 0 12px}
 body:is(.forestPath,.eclipseRoam) #bag .recipeBook h3{margin:16px 0 6px}
 body:is(.forestPath,.eclipseRoam) #bag .bookRecipe{grid-template-columns:32px minmax(0,1fr) auto}
-body:is(.forestPath,.eclipseRoam) #bag :is(.armourSummary p,.compareArmour,.sets small,.idet p),
+body:is(.forestPath,.eclipseRoam) #bag :is(.armourSummary p,.compareArmour,.sets small,.idet p,.fieldKit p),
 body:is(.forestPath,.eclipseRoam,.termHud) #journal #jBody :is(.jtask p,.jtask span,.jlog span){font:400 15px/1.28 var(--book);color:#d8d1c9}
 body:is(.forestPath,.eclipseRoam) #bag :is(.fieldTabs,.sets>div,.slotbtns){flex-wrap:wrap}
 body:is(.forestPath,.eclipseRoam) #bag .fieldTabs button{min-height:44px;flex:auto;padding:5px;letter-spacing:.06em}
 body:is(.forestPath,.eclipseRoam) #bag .slotbtns button{min-width:44px}
-body:is(.forestPath,.eclipseRoam) #bag :is(.recipeBook button[aria-expanded=true],.recipeBook button[aria-pressed=true],.slotbtns button.on,.uses button[aria-pressed=true],.itile.on,.fieldTabs button[aria-pressed=true]){
+body:is(.forestPath,.eclipseRoam) #bag :is(.fieldKit button[aria-pressed=true],.recipeBook button[aria-expanded=true],.recipeBook button[aria-pressed=true],.slotbtns button.on,.uses button[aria-pressed=true],.itile.on,.fieldTabs button[aria-pressed=true]){
   background:#d98ab813;color:var(--bone);border-color:var(--rose);outline:0;box-shadow:inset 0 -2px var(--rose)
 }
 body:is(.forestPath,.eclipseRoam) #bag .igrid{grid-template-columns:repeat(auto-fill,minmax(85px,1fr))}

@@ -15,7 +15,7 @@ import {circuit,sprintBonus,mastery,train,speedBook,rivalryBook} from './eclipse
 import {practiceGround,ringLesson} from './eclipse/school-ring.js';
 import {intercept,fieldChain,wildFoe,witnessLoss,retreat} from './eclipse/field-combat.js';
 import {roadTraders,roadMemory,roadStops,roadFavors,favorAt,coastLetters,roadGreeting} from './eclipse/road-trade.js';
-import {ARMOUR,armourIcon,wornArmour,wearArmour,afterArmour,protection} from './eclipse/armour.js';
+import {ARMOUR,restoreArmour,armourIcon,wornArmour,wearArmour,afterArmour,protection} from './eclipse/armour.js';
 import {recipeBook} from './eclipse/recipe-book.js';
 import {slotWriter,protectedSlot} from './save-guard.js';
 import {frontier,outposts,outlandHit,outlandClutter} from './eclipse/outlands.js';
@@ -3845,10 +3845,15 @@ function craft(id,count=1) {
   if (id.startsWith('hone')) { P.stats.hone = +id[4]; toast(`Edge honed: +${P.stats.hone} sword damage.`); burst(P.x, P.y - 12, '#e8f3ff', 16, 60, 0.6, -20); flash = 0.2; }
   if (id === 'blade4') { P.blade = 4; toast('Stormglass Blade: the storm answers you now.'); flash = 0.4; sfx('storm'); }
   if (P.stats.recipe === id) { delete P.stats.recipe; toast(r.name + ' · plan complete'); }
+  // Spending the last ingredient removes this row from Can make. Keep
+  // the result and its backpack action in reach on the recipe's own tab.
+  const showResult=craftSel===id&&craftFilter==='ready'&&!canCraft(r);
+  if(showResult)craftFilter=r.section;
   SK?.gain('craft',8*qty);
   gainXP(4*qty);
   sfx('craft');
   renderInv(); renderBag(); checkQuest(); checkFeats(); save();
+  if(showResult)$('#tabbody .bookMethod')?.scrollIntoView({block:'nearest'});
 }
 // Tidewood pines: the same trees, drowned. Bluer, darker, hung with moss
 const ITEM_TIER = { iron: 2, cooked: 2, fish: 2, cfish: 2, pepper: 2, hide: 2, essence: 3, ember: 3, tonic: 3, rod: 3, coin: 3, cinder: 4, antler: 5, lantern: 5 }; // 1 grey, 2 green, 3 blue, 4 purple, 5 gold
@@ -6176,7 +6181,7 @@ function fieldRoute(o, label, kind) {
   toast('Marked · ' + label); sfx('ui');
 }
 function pinnedRecipe() {
-  const r = RECIPES.find(r => r.id === P.stats.recipe);
+  const r = fieldRecipes().find(r => r.id === P.stats.recipe);
   return r && !r.once?.() ? r : null;
 }
 function planProgress(recipe){
@@ -6242,7 +6247,7 @@ function nearbyStacks(){
 function rinsing(){
   return clock.rain && !G3.indoor && !P.car && !BUS.riding && !CAB.riding && !MONO.riding && !KON.own().umbrella;
 }
-const fieldPanel=fieldKit({P,names:ITEM_NAMES,icons:ICON_URL,materials:MATERIALS,nearby:nearbyStacks,
+const fieldPanel=fieldKit({P,trail:exploringEclipse,names:ITEM_NAMES,icons:ICON_URL,materials:MATERIALS,nearby:nearbyStacks,
   collect:collectGround,quantity:findQuantity,route:scoutStreet,scrap:scrapPart,trunk:reachableCargo,day:()=>clock.day,life:()=>LIFE.needs(),
   weather:()=>G3.indoor?'Under shelter':rinsing()?'Rain · rinses grime up to 60%':P.car?'Inside vehicle':clock.rain?'Sheltered from rain':clock.night?'Night watch':'Daylight',
   save,sfx,refresh:top=>{if(top)$('#tabbody').scrollTop=0;renderInv();renderBag();}});
@@ -10107,6 +10112,7 @@ function load() {
       slots: Array.isArray(s.slots) && s.slots.length === 3 ? s.slots : P.slots });
     Object.assign(P.stats, s.stats || {}); P.stats.got = { ...s.stats?.got };
     restoreSupplies(P, ITEMS, kitIds);
+    restoreArmour(P.stats);
     restoreTerm(P.stats,questById);
     restoreTrailBonds(P.stats);
     // Earlier childhood saves can carry the bridge choice only on the child.

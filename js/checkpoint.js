@@ -78,6 +78,14 @@ export function restoreSupplies(player, items, kits) {
       if (!Number.isSafeInteger(wallet[key]) || wallet[key] < 0) wallet[key] = 0;
     if (!Array.isArray(wallet.log)) wallet.log = [];
   }
+  // A record can predate stars, or lack the map of caches opened today.
+  // Array-backed maps would lose new named keys at the next checkpoint.
+  for (const [key, field] of [['fieldNotes', 'stars'], ['openFinds', 'ids']]) {
+    if (stats[key] == null) continue;
+    const record = stats[key] = typeof stats[key] === 'object' ? {...stats[key]} : {};
+    const map = record[field];
+    record[field] = map && typeof map === 'object' ? {...map} : {};
+  }
   if (stats.campKit != null) {
     // An empty array loses named properties such as "bed" during JSON save.
     stats.campKit = {...stats.campKit};

@@ -30,6 +30,21 @@ export const ARMOUR = [
   },
 ];
 const byId = new Map(ARMOUR.map((piece) => [piece.id, piece]));
+// JSON drops properties like armour.barkVest when a legacy kit is an
+// array. Only recover a known worn piece from that broken layout. An
+// ordinary ownership record always takes precedence over the worn ID.
+export function restoreArmour(stats) {
+  const pieces = stats.armour;
+  if (pieces == null) return;
+  if (Array.isArray(pieces)) {
+    const owned = {};
+    for (const id of pieces) if (byId.has(id)) owned[id] = true;
+    if (byId.has(stats.wornArmour)) owned[stats.wornArmour] = true;
+    stats.armour = owned;
+  } else if (typeof pieces !== 'object') {
+    stats.armour = {};
+  }
+}
 export function wornArmour(stats) {
   const id = stats.wornArmour;
   return id && stats.armour?.[id] === true ? byId.get(id) : undefined;

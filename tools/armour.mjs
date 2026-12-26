@@ -2,9 +2,23 @@ import assert from 'node:assert/strict';
 import {
   ARMOUR,
   afterArmour,
+  restoreArmour,
   wearArmour,
   wornArmour,
 } from '../js/eclipse/armour.js';
+const interrupted = {armour: ['ironCoat', 'unknown'], wornArmour: 'barkVest'};
+restoreArmour(interrupted);
+restoreArmour(interrupted);
+assert.deepEqual(interrupted.armour, {ironCoat: true, barkVest: true});
+assert.equal(wornArmour(interrupted).id, 'barkVest');
+for (const armour of [{}, false, 'broken', ['unknown']]) {
+  const stats = {armour, wornArmour: 'unknown'};
+  restoreArmour(stats);
+  assert.deepEqual(stats.armour, {});
+}
+const stale = {armour: {ironCoat: true}, wornArmour: 'barkVest'};
+restoreArmour(stale);
+assert.equal(wornArmour(stale), undefined);
 const player = { hp: 60, maxHp: 100, stats: {} };
 const hit = (n, cause = 'Monster attack', night = false) =>
   afterArmour(n, cause, player, night);
