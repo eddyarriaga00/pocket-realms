@@ -156,20 +156,25 @@ export function kitDepth(role, tex, UT) {
 const WHITE = new T.Color(1, 1, 1);
 export class KitSet {
   constructor(name, cap, UT, o = {}) {
+    // Every part follows the same transform. Tints still belong to each
+    // material, but bark and leaves share one matrix upload per refill.
+    let transforms;
     let parts = KIT.parts[name] || []; if (o.birch) parts = parts.map(p => p.role === 'bark' ? { ...p, role: 'barkB', tex: _birch || (_birch = birchTex()) } : p);
     if (o.cherry) parts = parts.map(p => LEAF.has(p.role) ? { ...p, role:'cherry', tex:cherryFlowers() } : p);
     this.cap = cap; this.tint = o.tint || null;
     this.parts = parts.map(p => { const s = new T.InstancedMesh(p.geo, kitMat(p.role, p.tex, !!o.tree, UT), cap);
+      if (transforms) s.instanceMatrix = transforms;
+      else transforms = s.instanceMatrix.setUsage(T.DynamicDrawUsage);
       s.instanceColor = new T.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3); s.frustumCulled = false; s.count = 0;
       s.castShadow = o.shadow !== false; s.receiveShadow = true; s.customDepthMaterial = kitDepth(p.role, p.tex, UT);
       s.userData.role = p.role; return s; });
     const self = this;
-    this.instanceMatrix = { set needsUpdate(v) { for (const p of self.parts) p.instanceMatrix.needsUpdate = v; } };
+    this.instanceMatrix = transforms;
     this.instanceColor = { set needsUpdate(v) { for (const p of self.parts) p.instanceColor.needsUpdate = v; } };
   }
   addTo(g) { for (const p of this.parts) g.add(p); return this; }
   removeFrom(g) { for (const p of this.parts) g.remove(p); }
-  setMatrixAt(i, m) { for (const p of this.parts) p.setMatrixAt(i, m); }
+  setMatrixAt(i, m) { this.parts[0]?.setMatrixAt(i, m); }
   // c tints every part; with a tint function, each part asks it for its own colour (bark one colour, leaves another)
   setColorAt(i, c, hs = 0) { for (const p of this.parts) p.setColorAt(i, this.tint ? this.tint(p.userData.role, hs, c) : c || WHITE); }
   set count(n) { for (const p of this.parts) p.count = n; }

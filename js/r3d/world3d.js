@@ -18,6 +18,7 @@ import {solarTime} from '../eclipse/calendar.js';
 import {gullRock} from './gull-rock.js';
 import {headland,deerPath,crag} from '../eclipse/ridge.js';
 import {roadside as buildRoadside} from './roadside.js';
+import {Meadow} from './meadow.js';
 import {FrameBudget,worldRatio} from './frame-budget.js';
 import {cartOutside,resultsStage,countingAgain,atThorns} from '../eclipse/exam.js';
 import {schoolWinter,schoolBeat} from '../eclipse/seasons.js';
@@ -202,6 +203,18 @@ export async function createR3D(G) {
   const MAT_N = natMat(false), MAT_TREE = natMat(true), DEPTH_N = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, map: leafTex, alphaTest: 0.5, side: T.DoubleSide }); // leaves cast leaf-shaped shadows
   const canopyLight={value:0};
   const GRASSN = lean ? 6000 : 15000;
+  const tufts = new Meadow(GRASSN), flowerPatch = new Meadow(1400);
+  function meadowMesh(geometry, patch) {
+    const capacity = patch.matrices.length / 16;
+    const mesh = new T.InstancedMesh(geometry, grassMat, capacity);
+    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    mesh.instanceColor = new T.InstancedBufferAttribute(new Float32Array(capacity*3),3).setUsage(T.DynamicDrawUsage);
+    mesh.frustumCulled = false;
+    mesh.receiveShadow = patch === tufts;
+    mesh.count = 0;
+    land.add(mesh);
+    return mesh;
+  }
   const grassMat = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
   grassMat.onBeforeCompile = s => {
     s.uniforms.uFrost=frost;
@@ -569,8 +582,8 @@ export async function createR3D(G) {
     water = new T.Mesh(new T.PlaneGeometry(N + 700, N + 700), wm); water.rotation.x = -Math.PI / 2; water.position.set(N / 2, WL, N / 2); land.add(water);
     yield .91;
     makeNature();
-    grass = new T.InstancedMesh(tuftGeo(), grassMat, GRASSN); grass.frustumCulled = false; grass.receiveShadow = true; grass.count = 0; land.add(grass);
-    flowers = new T.InstancedMesh(flowerGeo(), grassMat, 1400); flowers.frustumCulled = false; flowers.count = 0; land.add(flowers);
+    grass = meadowMesh(tuftGeo(), tufts);
+    flowers = meadowMesh(flowerGeo(), flowerPatch);
     stoneC = cols[STONE].clone().lerp(new T.Color('#c4c0bc'), 0.5); makeDeco();
   }
   // trees, rocks and bushes: one instanced set per kind, refilled around you as you move. Once the nature kit has loaded
@@ -2415,11 +2428,17 @@ export async function createR3D(G) {
     upload(count * buffer.itemSize);
   }
   function showPlants(mesh, count) {
-    if (!mesh) return;
+    if (!mesh || count === null) return;
     if (mesh.parts) {
-      for (const part of mesh.parts) showPlants(part, count);
+      if (count && mesh.parts.length) uploadPlantAttribute(mesh.instanceMatrix, count);
+      for (const part of mesh.parts) {
+        part.visible = count > 0;
+        part.count = count;
+        if (count) uploadPlantAttribute(part.instanceColor, count);
+      }
       return;
     }
+    mesh.visible = count > 0;
     mesh.count = count;
     if (!count) return;
     uploadPlantAttribute(mesh.instanceMatrix, count);
@@ -2477,7 +2496,8 @@ export async function createR3D(G) {
   function fillGrass() {
     const P = foc(), pcx = P.x / TS, pcz = P.y / TS; if (Math.hypot(pcx - lastGrass.x, pcz - lastGrass.z) < grassStep && built === lastGrass.y) return; lastGrass.set(pcx, built, pcz);
     const forestRoad=FL===1 && G.P.stats.lostForest, townRoad=inWard(forestRoad);
-    const RG = grassRadius, tiles = world.tiles, bio = world.biome; let n = 0, fn = 0, nf = 0, nr = 0, ns = 0, ps = 0, nb = 0, nb2 = 0, np = 0, nc = 0; const WHITE = CC2.set(1, 1, 1);
+    tufts.reset(); flowerPatch.reset();
+    const RG = grassRadius, tiles = world.tiles, bio = world.biome; let nf = 0, nr = 0, ns = 0, ps = 0, nb = 0, nb2 = 0, np = 0, nc = 0; const WHITE = CC2.set(1, 1, 1);
     for (let j = Math.max(1, (pcz - RG) | 0); j <= Math.min(N - 2, (pcz + RG) | 0); j++) for (let i = Math.max(1, (pcx - RG) | 0); i <= Math.min(N - 2, (pcx + RG) | 0); i++) {
       if (chunks && !chunks.flag(i, j)) continue; const t = tiles[j * N + i];
       const storySite=forestRoad&&!townRoad&&i>=428&&i<=474&&j>=195&&j<=298;
@@ -2512,7 +2532,7 @@ export async function createR3D(G) {
         const x = i + h2(i * 3.1 + k * 1.3, j * 7.7), z = j + h2(i * 5.3 + k * 2.9, j * 2.9 + k), d = Math.hypot(x - pcx, z - pcz);
         const range=mobileSurface&&k>=3&&k>=dens*.5 ? 13+(k%3) : RG;
         const fade=clamp((range-d)/4);
-        if(fade<=0||n>=GRASSN||(storySite&&nearSite(x,z,.31))||(dressed&&keepOpen(x,z,townRoad,.14)))continue;
+        if(fade<=0||tufts.count>=GRASSN||(storySite&&nearSite(x,z,.31))||(dressed&&keepOpen(x,z,townRoad,.14)))continue;
         if(cart&&onRoad(x,z,.98+.22*h2(i*2.7+k,j*5.1)))continue;
         if(forestRoad&&!townRoad&&z>201.8&&z<219.3&&Math.abs(x-440.57)<1.04)continue;
         const offset=ridge?Math.abs(z-deerPath(x)):99;
@@ -2522,14 +2542,12 @@ export async function createR3D(G) {
         D.position.set(x, y - 0.02, z); D.rotation.set(0, hs * 6.283*(1-field*.92), 0);
         D.scale.setScalar((0.3 + hs * 0.3) * fade * (t === SNOW ? 0.6 : 1));
         D.scale.y*=(1+field*1.2)*(grove ? .82+.4*drift : 1);
-        D.updateMatrix(); grass.setMatrixAt(n, D.matrix);
+        D.updateMatrix();
         CC.copy(gc).multiplyScalar(0.98 + hs * 0.16); if (t !== SNOW) CC.lerp(YEL, Math.max(.01,.055 + hs * .1 + patch)); if(field)CC.lerp(SILVER,field*(.48+hs*.43));
-        grass.setColorAt(n++, CC);
-        if (FL !== 2 && fn < 1400 && (b === 3 ? k < 3 && h2(i * 1.9 + k, j * 4.3) > 0.3 : b === 6 ? k === 0 && h2(i * 1.9, j * 4.3) > 0.55 : k === 0 && t === GRASS && h2(i * 1.9, j * 4.3) > 0.8)) { D.scale.setScalar((b === 3 ? 0.8 : 0.55) * (1 + hs * 0.6) * fade); D.position.x += 0.2; D.updateMatrix(); flowers.setMatrixAt(fn, D.matrix); flowers.setColorAt(fn++, CC.set(b === 6 ? (hs > 0.5 ? '#ff9ac8' : '#ffd0e4') : FLOWER[grove&&hs<.78?Math.min(4,Math.floor(drift*5)):(hs*97|0)%5])); }
+        tufts.add(D.matrix, CC);
+        if (FL !== 2 && flowerPatch.count < 1400 && (b === 3 ? k < 3 && h2(i * 1.9 + k, j * 4.3) > 0.3 : b === 6 ? k === 0 && h2(i * 1.9, j * 4.3) > 0.55 : k === 0 && t === GRASS && h2(i * 1.9, j * 4.3) > 0.8)) { D.scale.setScalar((b === 3 ? 0.8 : 0.55) * (1 + hs * 0.6) * fade); D.position.x += 0.2; D.updateMatrix(); flowerPatch.add(D.matrix, CC.set(b === 6 ? (hs > 0.5 ? '#ff9ac8' : '#ffd0e4') : FLOWER[grove&&hs<.78?Math.min(4,Math.floor(drift*5)):(hs*97|0)%5])); }
       }
     }
-    showPlants(grass, n);
-    showPlants(flowers, fn);
     showPlants(ferns, nf);
     showPlants(reeds, nr);
     showPlants(shrooms, ns);
@@ -6620,7 +6638,10 @@ export async function createR3D(G) {
       syncStructs(); structX = px; structZ = pz;
     }
     if(preload.length)warmStructs();
-    syncRoofs(dt); fillGrass(); if (chunkDbg && frame % 6 === 0) drawChunks();
+    syncRoofs(dt); fillGrass();
+    showPlants(grass, tufts.select(viewFrustum, grass));
+    showPlants(flowers, flowerPatch.select(viewFrustum, flowers));
+    if (chunkDbg && frame % 6 === 0) drawChunks();
     // Resolve fog and camera obstructions together, including newly streamed
     // props. No second scene scan or retained references to removed meshes.
     const speaker = !show && G.cine;
