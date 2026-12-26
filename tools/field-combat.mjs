@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {initRelics} from '../js/relics.js';
 import {
   fieldChain,
   wildFoe,
@@ -95,3 +96,27 @@ gloves.reset();
 assert.equal(gloves.start(7,'fist',true).name,'Rolling Counter');
 assert.equal(gloves.start(8,'blade',true),null);
 assert.equal(gloves.start(9,'fist'),null);
+
+// A reload or slot change during the boss banner must not move or lose loot.
+{
+  const P={stats:{}},writes=[],alerts=[];
+  const relics=initRelics({P,save:()=>writes.push(structuredClone(P.stats)),toast:s=>alerts.push(s),
+    sfx:()=>assert.fail('Sound played in another save')});
+  const r=relics.drop(3,'Boss reward',5);
+  assert.ok(r.star>=4);
+  assert.deepEqual(writes[0].relics.bag,[r]);
+  const original=P.stats;
+  P.stats={};
+  await new Promise(resolve=>setTimeout(resolve,15));
+  assert.deepEqual(P.stats,{});
+  assert.equal(writes.length,1);
+  P.stats=original;
+  const bag=relics.bag;
+  while(bag.length<300)bag.push({id:bag.length+1});
+  const shine=relics.shine;
+  assert.equal(relics.drop(3,'Boss reward',5),null);
+  assert.equal(writes.length,2);
+  assert.equal(writes[1].relics.bag.length,300);
+  assert.ok(writes[1].relics.shine>shine);
+  assert.equal(alerts.length,1);
+}

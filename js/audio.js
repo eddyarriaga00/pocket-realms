@@ -458,6 +458,9 @@ export function sfx(name) {
   const now = performance.now(); if (now - (last[name] || 0) < 35) return; last[name] = now;
   const b = BANK[name], got = b && BUF[b[0]] && BUF[b[0]].length ? BUF[b[0]] : null;
   if (b) warmEffect?.(b);
+  // The victory burst follows the fall. Queue its samples during the fade
+  // so the reward checkpoint can be reloaded without racing a new fetch.
+  if (name==='bossDie') warmEffect?.(BANK.shatter);
   if (got) play(got[(Math.random() * got.length) | 0], b[2] * (0.85 + Math.random() * 0.3), 0.94 + Math.random() * 0.12);
   if (!got || b[3] === 'mix') (SFX[name] || SFX[name === 'book' ? 'page' : ''])?.();
 }

@@ -2284,7 +2284,7 @@ function hurt(n, fx, fy, cause = 'Combat', yieldAt = null) {
     P.rally = Math.round(n * 0.5); P.rallyT = 4.5; }
   if (P.riding) { ride(false); toast('Thrown from the saddle!'); }
   if(n>0)fieldLinks.reset();
-  P.hp -= n; P.iT = P.breathIT ? 1.6 : 0.8; P.breathIT = 0; P.hurtFlash = 0.25; if (boss && boss.meter) boss.meter.took += n; chain.n = 0; chain.t = 0; const a = Math.atan2(P.y - fy, P.x - fx);
+  P.hp -= n; P.iT = P.breathIT ? 1.6 : 0.8; P.breathIT = 0; P.hurtFlash = 0.25; if (boss?.phase==='fight' && boss.meter) boss.meter.took += n; chain.n = 0; chain.t = 0; const a = Math.atan2(P.y - fy, P.x - fx);
   shake(0.45, a, 3); stop(0.06); move(P, Math.cos(a) * 8, Math.sin(a) * 8);
   float(P.x, P.y - 32, '-' + n, '#ff6b7a', true); sfx('hurt'); buzz(35);
   if (P.hp <= 0) die(cause);
@@ -2513,11 +2513,21 @@ function summonBoss(why) {
   $('#bossbar').style.top = $('#pframe').getBoundingClientRect().bottom / UIZ + 6 + 'px'; $('#bossbar').classList.add('on'); document.body.classList.add('boss');
   setTimeout(() => botSay(pick(bots), pick(FLOOR === 2 ? LINES.boss2 : LINES.boss)), 900);
 }
+// Only retire this encounter's attacks. An ember or a rift may be
+// throwing its own projectiles at the same time.
+function retireBossAttacks(){
+  if(P.stats.lostForest?.mode==='hardcore')return;
+  orbs=orbs.filter(o=>!o.floorBoss);
+  teles=teles.filter(t=>!t.floorBoss);
+  waves.length=flames.length=0;
+}
 function hitBoss(n, bot = false, crit = false) {
   if (!boss || boss.phase !== 'fight') return;
+  // Credit only remaining health, including fractional hits from helpers.
+  n=Math.min(n,boss.hp);
   boss.hp -= n; const m = (boss.meter ||= { you: 0, them: 0, took: 0, t0: time }); m[bot ? 'them' : 'you'] += n;
-  if (!bot) { impacts.push({ x: boss.x + rand(-8, 8), y: boss.y - rand(20, 44), life: 0.16, max: 0.16, big: crit }); boss.hit = 0.1; sfx(crit ? 'crit' : 'hit'); float(boss.x + rand(-10, 10), boss.y - 52, crit ? n + '!' : String(n), crit ? '#48f5d6' : n > 10 ? '#bfe6ff' : '#92f9e7', crit || n > 10); }
-  if (!boss.rage && boss.hp < boss.max / 2) {
+  if (!bot) { impacts.push({ x: boss.x + rand(-8, 8), y: boss.y - rand(20, 44), life: 0.16, max: 0.16, big: crit }); boss.hit = 0.1; sfx(crit ? 'crit' : 'hit'); float(boss.x + rand(-10, 10), boss.y - 52, crit ? Math.ceil(n) + '!' : String(Math.ceil(n)), crit ? '#48f5d6' : n > 10 ? '#bfe6ff' : '#92f9e7', crit || n > 10); }
+  if (!boss.rage && boss.hp < boss.max / 2 && (boss.hp>0||P.stats.lostForest?.mode==='hardcore')) {
     boss.rage = true; sfx('roar'); shake(0.6); flash = 0.25; banner('HALF HEALTH', 'ENRAGED', 'It moves faster now. Watch the tells.', 'warn', 2000);
     for (let i = 0; i < 3; i++) rings.push({ x: boss.x, y: boss.y - 10, r: 40 + i * 24, max: 0.5 + i * 0.15, life: 0.5 + i * 0.15, col: boss.kind === 'stag' ? '#ff8a3a' : '#7be08f' });
     const stag = boss.kind === 'stag';
@@ -2525,14 +2535,23 @@ function hitBoss(n, bot = false, crit = false) {
     for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2; enemies.push(mkEnemy(stag ? 'ember' : 'shade', boss.x + Math.cos(a) * 40, boss.y + Math.sin(a) * 30, true)); }
   }
   if (boss.hp <= 0) {
+    retireBossAttacks();
+    m.finished=time;
     boss.phase = 'fade'; boss.t = 0; flash = 0.9; shake(1); stop(0.25); slow = 1.2; sfx('bossDie');
     for (let i = 0; i < 6; i++) setTimeout(() => boss && bolt(boss.x + rand(-40, 40), cam.y - VH / 2, boss.x + rand(-20, 20), boss.y - rand(10, 60), 12, 0.4), i * 120);
   }
 }
-function fireRing(n, sp, off = Math.random()) { const ox = boss.x, oy = boss.y - 34; for (let i = 0; i < n; i++) { const a = (i + off) / n * Math.PI * 2; orbs.push({ x: ox, y: oy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 4 }); } sfx('orb'); }
+function fireRing(n, sp, off = Math.random()) { const ox = boss.x, oy = boss.y - 34; for (let i = 0; i < n; i++) { const a = (i + off) / n * Math.PI * 2; orbs.push({ floorBoss:true, x: ox, y: oy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 4 }); } sfx('orb'); }
 function updateBoss(dt) {
   const b = boss; b.t += dt; b.hit = Math.max(0, b.hit - dt);
-  if (b.phase === 'rise') { b.rise = Math.min(1, b.t / 2.2); if (b.rise >= 1) b.phase = 'fight'; return; }
+  if (b.phase === 'rise') {
+    b.rise = Math.min(1, b.t / 2.2);
+    if (b.rise >= 1) {
+      b.phase='fight';
+      b.meter={you:0,them:0,took:0,t0:time};
+    }
+    return;
+  }
   if (b.phase === 'fade') {
     b.rise = Math.max(0, 1 - b.t / 2.4);
     const stag = b.kind === 'stag';
@@ -2541,7 +2560,7 @@ function updateBoss(dt) {
       boss = null; $('#bossbar').classList.remove('on'); document.body.classList.remove('boss'); music(clock.night ? 'night' : 'day');
       const first = !P.cleared[FLOOR]; P.cleared[FLOOR] = true;
       if (b.meter) { // the fight report: time, your share of the damage, what you took, and your best time on this floor
-        const m = b.meter, t = Math.round(time - m.t0), tot = m.you + m.them || 1, best = (P.stats.bossBest ||= {}), pb = !best[FLOOR] || t < best[FLOOR]; if (pb) best[FLOOR] = t;
+        const m = b.meter, t = Math.max(1,Math.round((m.finished??time) - m.t0)), tot = m.you + m.them || 1, best = (P.stats.bossBest ||= {}), pb = !best[FLOOR] || t < best[FLOOR]; if (pb) best[FLOOR] = t;
         const ts = x => Math.floor(x / 60) + ':' + String(x % 60).padStart(2, '0');
         setTimeout(() => { chat('', `Fight report · ${ts(t)}${pb ? ' (best!)' : ' · best ' + ts(best[FLOOR])} · you dealt ${Math.round(m.you)} (${Math.round(m.you / tot * 100)}%) · wanderers ${Math.round(m.them)} · you took ${m.took}`, 'sys'); toast(`⚔ Fight report: ${ts(t)}${pb ? ' · new best' : ''} · your damage ${Math.round(m.you / tot * 100)}% · taken ${m.took}`, 6000); }, 4600);
       }
@@ -2570,14 +2589,15 @@ function updateBoss(dt) {
         give('essence', 20, b.x, b.y - 40); give('coin', 60, b.x, b.y - 52); give('iron', 8, b.x, b.y - 30); gainXP(320);
         chat('', 'The Tide Keeper sank back into the water.', 'sys');
       } else {
-        P.bossKills++; addGp(50); jlog('The Hollow fell.', 'ok'); dropTrinket(P.x, P.y, 2); setTimeout(() => RELIC.drop(3, 'Boss reward'), 2600);
+        P.bossKills++; addGp(50); jlog('The Hollow fell.', 'ok'); dropTrinket(P.x, P.y, 2); RELIC.drop(3, 'Boss reward', 2600);
         shatter(b.x, b.y - 36, ['#3f74a8', '#7be08f', '#5b93c8', '#bfe6ff', '#ffffff', '#1a2f5a'], 90, true); flash = 0.6; shake(0.5);
         banner('FLOOR BOSS DEFEATED', 'VICTORY', `+120 XP · the Hollow’s charm${first ? ' · the Ascent Gate is open' : ''}`, 'clear', 4200);
         give('essence', 15, b.x, b.y - 40); give('lantern', 1, b.x, b.y - 52); gainXP(120);
         chat('', 'The Hollow was driven back.' + (first ? ' The Ascent Gate by the shrine has opened.' : ''), 'sys');
       }
       setTimeout(() => { for (const bt of bots.slice(0, 3)) setTimeout(() => botSay(bt, pick(LINES.win)), rand(0, 2000)); }, 500);
-      orbs = []; teles = []; checkQuest(); checkFeats(); save();
+      if(P.stats.lostForest?.mode==='hardcore'){orbs=[];teles=[]}
+      checkQuest(); checkFeats(); save();
     }
     return;
   }
@@ -2597,15 +2617,15 @@ function updateBoss(dt) {
     const pattern = b.rage ? ['ring', 'spiral', 'slam', 'volley', 'ring', 'slam'] : ['ring', 'volley', 'slam', 'volley'];
     const kind = pattern[b.step++ % pattern.length];
     b.atkT = b.rage ? 2.1 : 2.8;
-    if (kind === 'slam') { teles.push({ x: P.x, y: P.y, r: 28, t: 1.0, max: 1.0 }); sfx('slamWarn'); }
+    if (kind === 'slam') { teles.push({ floorBoss:true, x: P.x, y: P.y, r: 28, t: 1.0, max: 1.0 }); sfx('slamWarn'); }
     else { b.charge = { kind, t: kind === 'volley' ? 0.4 : 0.6, max: kind === 'volley' ? 0.4 : 0.6 }; sfx('slamWarn'); }
   }
 }
 function release(kind) {
   const b = boss;
   if (kind === 'ring') fireRing(b.rage ? 18 : 12, b.rage ? 58 : 48);
-  if (kind === 'spiral') for (let k = 0; k < 10; k++) b.queue.push({ t: k * 0.12, fn: () => { if (!boss) return; const a = k * 0.62; for (const s of [0, Math.PI]) orbs.push({ x: boss.x, y: boss.y - 34, vx: Math.cos(a + s) * 60, vy: Math.sin(a + s) * 60, life: 4 }); sfx('orb'); } });
-  if (kind === 'volley') for (let k = 0; k < 3; k++) b.queue.push({ t: k * 0.28, fn: () => { if (!boss) return; const a = Math.atan2(P.y - 12 - (boss.y - 34), P.x - boss.x); for (const s of [-0.22, 0, 0.22]) orbs.push({ x: boss.x, y: boss.y - 34, vx: Math.cos(a + s) * 82, vy: Math.sin(a + s) * 82, life: 3 }); sfx('orb'); } });
+  if (kind === 'spiral') for (let k = 0; k < 10; k++) b.queue.push({ t: k * 0.12, fn: () => { if (!boss) return; const a = k * 0.62; for (const s of [0, Math.PI]) orbs.push({ floorBoss:true, x: boss.x, y: boss.y - 34, vx: Math.cos(a + s) * 60, vy: Math.sin(a + s) * 60, life: 4 }); sfx('orb'); } });
+  if (kind === 'volley') for (let k = 0; k < 3; k++) b.queue.push({ t: k * 0.28, fn: () => { if (!boss) return; const a = Math.atan2(P.y - 12 - (boss.y - 34), P.x - boss.x); for (const s of [-0.22, 0, 0.22]) orbs.push({ floorBoss:true, x: boss.x, y: boss.y - 34, vx: Math.cos(a + s) * 82, vy: Math.sin(a + s) * 82, life: 3 }); sfx('orb'); } });
 }
 /* the Cinder Stag: trots round you, then charges down a lane it shows you first, rears for a fire ring, throws embers,
    or stomps out three shockwaves you have to dash through. Burning ground lingers where it charged. */
@@ -2651,16 +2671,16 @@ function updateStag(dt) {
 function startCharge(chain) {
   const b = boss; if (!b) return; const a = Math.atan2(P.y - b.y, P.x - b.x);
   b.dash = { ph: 'tell', t: 0.85, a, trail: 0, chain, hitP: false }; b.face = Math.cos(a) > 0 ? 1 : -1;
-  teles.push({ lane: true, x: b.x, y: b.y, a, len: 240, t: 0.85, max: 0.85 }); sfx('slamWarn');
+  teles.push({ floorBoss:true, lane: true, x: b.x, y: b.y, a, len: 240, t: 0.85, max: 0.85 }); sfx('slamWarn');
 }
 function stagRelease(kind) {
   const b = boss; if (!b) return; const ax = b.x + b.face * 16, ay = b.y - 64;
   if (kind === 'flare') {
     const n = b.rage ? 18 : 13, sp = b.rage ? 64 : 54, off = Math.random();
-    for (let i = 0; i < n; i++) { const a = (i + off) / n * Math.PI * 2; orbs.push({ x: ax, y: ay + 30, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 4, fire: true, dmg: 10 }); }
+    for (let i = 0; i < n; i++) { const a = (i + off) / n * Math.PI * 2; orbs.push({ floorBoss:true, x: ax, y: ay + 30, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 4, fire: true, dmg: 10 }); }
     burst(ax, ay, '#ffb347', 16, 60, 0.5, 0); sfx('orb'); flash = Math.max(flash, 0.12);
   } else if (kind === 'embers') {
-    for (let k = 0; k < 3; k++) b.queue.push({ t: k * 0.26, fn: () => { if (!boss) return; const a = Math.atan2(P.y - 12 - ay, P.x - ax); for (const s2 of [-0.24, 0, 0.24]) orbs.push({ x: ax, y: ay, vx: Math.cos(a + s2) * 88, vy: Math.sin(a + s2) * 88, life: 3, fire: true, dmg: 9 }); sfx('orb'); } });
+    for (let k = 0; k < 3; k++) b.queue.push({ t: k * 0.26, fn: () => { if (!boss) return; const a = Math.atan2(P.y - 12 - ay, P.x - ax); for (const s2 of [-0.24, 0, 0.24]) orbs.push({ floorBoss:true, x: ax, y: ay, vx: Math.cos(a + s2) * 88, vy: Math.sin(a + s2) * 88, life: 3, fire: true, dmg: 9 }); sfx('orb'); } });
   } else if (kind === 'stomp') {
     shake(0.55); sfx('slam'); burst(b.x, b.y, '#6e6158', 18, 70, 0.6);
     for (let k = 0; k < 3; k++) b.queue.push({ t: k * 0.34, fn: () => { if (!boss) return; waves.push({ x: boss.x, y: boss.y, r: 8, life: 1.3, hitP: false }); if (k) sfx('slam'); } });
@@ -3185,7 +3205,7 @@ function useAction() {
     if(option)return option;
   }
   const chapter=P.stats.lostForest;
-  if(!useSkip&&chapter?.campaign&&chapter.away&&FLOOR===1&&!G3.indoor&&!P.car&&!P.riding&&!P.dead&&!P.pk&&!P.jz&&!P.swim&&!P.board&&!run&&!boss&&!trial&&!duel&&!traveling&&!RACE.on&&!WANTED.stars&&!WORK.status()){
+  if(!useSkip&&chapter?.campaign&&chapter.away&&!fieldEventActive(chapter)&&FLOOR===1&&!G3.indoor&&!P.car&&!P.riding&&!P.dead&&!P.pk&&!P.jz&&!P.swim&&!P.board&&!run&&!boss&&!trial&&!duel&&!traveling&&!RACE.on&&!WANTED.stars&&!WORK.status()){
     const spot=chapter.storyPlace||{x:440.5*T,y:203*T};
     // A gate event elsewhere can last 150 seconds. Keep the combat lock
     // at the gate and near live attackers, not across the entire floor.
@@ -3438,13 +3458,14 @@ function use(a0) {
     return;
   }
   if(a.resumeChapter){
-    if(!useAction().resumeChapter)return;
+    if(!useAction()?.resumeChapter)return;
     if(raid)endRaid(false); // Return without a raid clear or its rewards.
     const f=P.stats.lostForest;
     // Resume is reachable from outside a narrow ward. Settle the player
     // before saving so the same approach cannot immediately pause it again.
     releaseControls();
     P.moving=false;P.dashT=P.vx=P.vy=0;
+    leaveFieldCombat(f);
     f.away=false;trailOwner=null;
     keepToForest(true);
     if(markOf()?.field==='storyRoad')setMark(null);
@@ -7109,7 +7130,7 @@ function updateClock(dt) {
     if (clock.day % 3 === 0 && !boss) clock.hollowAt = time + 45;
   }
   if (clock.hollowAt && time > clock.hollowAt && !boss) { if (warded() || nearWard(P.x,P.y,5)) clock.hollowAt = time + 3; else summonBoss(`Night ${clock.day}: the Hollow comes for the light.`); }
-  if (boss && warded() && boss.phase !== 'fade') { boss = null; $('#bossbar').classList.remove('on'); document.body.classList.remove('boss'); music(clock.night ? 'night' : 'day'); clock.hollowAt = time + 8; toast('The boss retreats. Leave the safe zone to resume the fight.', 3200); }
+  if (boss && warded() && boss.phase !== 'fade') { retireBossAttacks(); boss = null; $('#bossbar').classList.remove('on'); document.body.classList.remove('boss'); music(clock.night ? 'night' : 'day'); clock.hollowAt = time + 8; toast('The boss retreats. Leave the safe zone to resume the fight.', 3200); }
   clock.night = night;
   updateFront(dt);
   updateScore();
@@ -8144,7 +8165,7 @@ $('#journal').addEventListener('click', e => { const t = e.target;
     if(onForestPath()&&(CH.hunter||CH.catch||CH.fade||birchSignal||P.stats.lostForest.line!=null||P.stats.lostForest.step===3)){
       toast('Finish this scene before leaving the story.');return;
     }
-    if(FLOOR!==1||P.dead||boss||raid||trial||duel||P.car||P.riding||P.pk||P.jz>0||G3.indoor||WANTED.stars||WORK.status()||run||traveling||P.board||RACE.on||P.swim||P.stats.lostForest?.college){
+    if(FLOOR!==1||P.dead||boss||raid||trial||duel||P.car||P.riding||P.pk||P.jz>0||G3.indoor||WANTED.stars||WORK.status()||run||traveling||P.board||RACE.on||P.swim||P.stats.lostForest?.college||fieldEventActive(P.stats.lostForest)){
       toast('Finish your activity and stand outdoors on Floor 1 first.');return;
     }
     closeJournal();
@@ -8161,6 +8182,7 @@ $('#journal').addEventListener('click', e => { const t = e.target;
       forestPlace(440.5*T,203*T);showForest();return;
     }
     if(f.away){
+      leaveFieldCombat(f);
       f.home={x:P.x,y:P.y};f.away=false;
       const at=f.storyPlace||{x:440.5*T,y:214.5*T};
       forestPlace(at.x,at.y);
@@ -8420,7 +8442,7 @@ function hud(dt) {
   if(health.textContent!==hpText)health.textContent=hpText;
   hudNodes.pframe.classList.toggle('low', hr < 0.25);
   { const f = Math.round(Math.max(0, Math.min(100, P.fp === undefined ? 100 : P.fp))), s = Math.round(Math.max(0, Math.min(100, P.stam === undefined ? 100 : P.stam))); if (f !== hudFp) { hudFp = f; hudNodes.fpBar.style.width = f + '%'; } if (s !== hudSt) { hudSt = s; const e = hudNodes.stBar; e.style.width = s + '%'; e.parentNode.classList.toggle('out', s < 25); } }
-  { const ba = hudNodes.bAtk, melee = curW().melee && !rivals.fighting, ctr = melee && !!BRAWL.threat(), fin = melee && !ctr && !!BRAWL.finisherTarget();
+  { const ba = hudNodes.bAtk, melee = !!curW().melee && !rivals.fighting, ctr = melee && !!BRAWL.threat(), fin = melee && !ctr && !!BRAWL.finisherTarget();
     ba.classList.toggle('ringReady',rivals.ready);
     const parry=boxingBout();
     if(ba._parry!==parry){
@@ -10341,6 +10363,22 @@ function dive(done, mid) { // the dive: light streams past, then a white-out (mi
 function fieldCombat(){
   const f=P.stats.lostForest;
   return exploringEclipse()||!!(f?.campaign&&f.college&&f.done&&f.mode!=='hardcore');
+}
+function fieldEventActive(f){
+  return f?.away&&f.mode!=='hardcore'&&(rift||SPIRE.active||WB.fight||RMPG.on||rivals.fighting);
+}
+// A return is not a kill. Retire roaming foes without triggering drops,
+// hunt credit or site cooldowns. Scripted actors have their own lifecycles.
+function leaveFieldCombat(f){
+  if(!f.campaign||f.mode==='hardcore')return;
+  enemies=enemies.filter(e=>e.kind==='hare'||e.hunter||e.forestShade||e.gang||
+    e.wb||e.wbPart||e.ramp||e.trial||e.rift||e.spire);
+  P.target=null;
+  P.lungeT=P.comboT=P.atkT=replyUntil=0;
+  P.art=null;
+  fieldLinks.reset();
+  for(const pool of [arrows,echoes,spikes,tells,orbs,flames,waves,strikes])pool.length=0;
+  teles=teles.filter(t=>t.rift||t.spire);
 }
 function exploringEclipse(){
   const f=P.stats.lostForest;

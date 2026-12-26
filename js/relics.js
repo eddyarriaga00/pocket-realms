@@ -70,13 +70,22 @@ export function initRelics(api) {
   function onDash() { dashT = now(); }
 
   // ---------- getting them ----------
-  function grant(star, why) {
+  function grant(star, why, delay = 0) {
     const s = S(); if (s.bag.length >= 300) { s.shine += SALVAGE[star]; toast(`Relic bag full: turned into ${SALVAGE[star]} Shine.`); save(); return null; }
-    const r = make(star); s.bag.push(r); save(); pop(r, why); sfx(star === 5 ? 'wish5' : star === 4 ? 'relic4' : 'relic'); return r;
+    // The reward belongs to the winning save even if the player leaves
+    // during the victory banner. Delay only its presentation.
+    const r = make(star); s.bag.push(r); save();
+    const announce=()=>{
+      if(P.stats.relics!==s||!s.bag.includes(r))return;
+      pop(r, why); sfx(star === 5 ? 'wish5' : star === 4 ? 'relic4' : 'relic');
+    };
+    if(delay>0)setTimeout(announce,delay);
+    else announce();
+    return r;
   }
-  function drop(tier, why) { // tier: 0 a foe, 1 a common thing, 2 good, 3 great
+  function drop(tier, why, delay = 0) { // tier: 0 a foe, 1 a common thing, 2 good, 3 great
     const p = Math.random(), star = tier >= 3 ? (p < 0.35 ? 5 : 4) : tier === 2 ? (p < 0.08 ? 5 : p < 0.7 ? 4 : 3) : tier === 1 ? (p < 0.25 ? 4 : 3) : (p < 0.15 ? 4 : 3);
-    return grant(star, why);
+    return grant(star, why, delay);
   }
   function starter() { const s = S(); if (s.seeded) return; s.seeded = true; for (const [st, set, sl] of [[4, 'courier', 'watch'], [4, 'neon', 'phones'], [3, 'tide', 'pin'], [3, 'neon', 'cuff'], [3, 'tide', 'flask']]) s.bag.push(make(st, set, sl)); save(); }
   // the little card that slides in when one drops
