@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {initRelics} from '../js/relics.js';
+import {initRelics,restoreRelics} from '../js/relics.js';
 import {
   fieldChain,
   wildFoe,
@@ -119,4 +119,29 @@ assert.equal(gloves.start(9,'fist'),null);
   assert.equal(writes[1].relics.bag.length,300);
   assert.ok(writes[1].relics.shine>shine);
   assert.equal(alerts.length,1);
+}
+
+// Partial relics used to stop the movement tick or throw on the first attack.
+{
+  const cuff={id:'12',slot:'cuff',set:'tide',main:'atk',star:'4',lv:'2',lock:true};
+  const P={maxHp:108,hp:55,stats:{relics:{seeded:true,nid:'5',shine:'13',eq:{cuff:'12',pin:99},
+    bag:{0:null,1:cuff,2:{...cuff,id:12},3:{...cuff,id:14,main:'unknown'}}}}};
+  restoreRelics(P);
+  const before=structuredClone(P.stats);
+  restoreRelics(P);
+  assert.deepEqual(P.stats,before);
+  const {bag,eq,nid,shine}=P.stats.relics;
+  assert.deepEqual([bag.map(r=>r.id),eq,nid,shine],[[12,13],{cuff:12},14,13]);
+  assert.ok(bag[0].lock);
+  const r=initRelics({P});
+  r.sync();
+  assert.equal(P.maxHp,108);
+  assert.ok(Math.abs(r.atk()-.56)<.00001);
+  assert.equal(r.spd(),0);
+  const next={slot:'pin',set:'star',star:5,lv:0,id:5,main:'hp',subs:[null,['spd','2.25'],['bad',{}]]};
+  P.stats.relics={bag:[next],eq:{pin:5},applied:'10'};
+  restoreRelics(P);
+  r.sync();
+  assert.equal(P.maxHp,108);
+  assert.equal(r.spd(),2.25);
 }

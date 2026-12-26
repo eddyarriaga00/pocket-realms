@@ -3747,7 +3747,9 @@ export async function createR3D(G) {
     chapterCast(P,dt,t,witness);
     /* Elias's memory of the night the child arrived: the baby rides inside his coat, swaddled, with the brass bell tied on. */
     babyOn(chars.get(P), !!frameChild?.asElias && !frameChild.noBaby,frameChild?.rock,frameChild?.indoors);
-    const blink = !G.gentle && !G.streetPaused && !P.dead && !P.art && !G.burstCine && P.iT > 0 && Math.floor(t * 14) % 2;
+    // Keep the rider attached through ward protection and a forced
+    // dismount. The flinch and ward burst already show the impact.
+    const blink = !P.riding && !G.gentle && !G.streetPaused && !P.dead && !P.art && !G.burstCine && P.iT > 0 && Math.floor(t * 14) % 2;
     // Ordinary conversations have no cinematic camera. Turn only the idle
     // rig toward the speaker, leaving movement and aim direction untouched.
     const rideBoard=G.board, bank=rideBoard && !G.gentle ? rideBoard.lean*.22 : 0;

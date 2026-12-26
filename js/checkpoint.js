@@ -56,7 +56,7 @@ export function decodeFloor(data) {
 
 // These counters set the next boss's health as well as progression. A torn
 // value must neither open a gate nor produce a boss with NaN health.
-function bossCount(value){
+function savedCount(value){
   const n=typeof value==='string'&&/^\d+$/.test(value)?Number(value):value;
   return Number.isSafeInteger(n)&&n>=0?n:0;
 }
@@ -72,8 +72,12 @@ export function restoreSupplies(player, items, kits) {
         stock[key] = Number(value);
     }
   };
-  for(const key of ['stags','tides','mirrors','lattice']){
-    if(key in stats)stats[key]=bossCount(stats[key]);
+  for(const key of ['stags','tides','mirrors','lattice','kills','wolves','rares','hares','boars','embers','drones','sentinels','rides']){
+    if(key in stats)stats[key]=savedCount(stats[key]);
+  }
+  if(stats.beasts!=null){
+    stats.beasts=typeof stats.beasts==='object'?{...stats.beasts}:{};
+    for(const kind of Object.keys(stats.beasts))stats.beasts[kind]=savedCount(stats.beasts[kind]);
   }
   counts(inv, items);
   counts(stats.got, items);
@@ -105,7 +109,7 @@ export function restoreSupplies(player, items, kits) {
 
 export function restoreProgress(s, floor, defaults, lastBlade = 5) {
   const cleared = { ...s.cleared };
-  const kills = [s.bossKills, s.stats?.stags, s.stats?.tides, s.stats?.mirrors,s.stats?.lattice].map(bossCount);
+  const kills = [s.bossKills, s.stats?.stags, s.stats?.tides, s.stats?.mirrors,s.stats?.lattice].map(savedCount);
   kills.forEach((count, i) => {
     if (floor > i + 1 || count > 0) cleared[i + 1] = true;
   });
@@ -123,4 +127,31 @@ export function restoreProgress(s, floor, defaults, lastBlade = 5) {
     x: validPosition ? s.x : defaults.x, y: validPosition ? s.y : defaults.y,
     maxFloor: Math.max(meter(s.maxFloor, 1), floor)
   };
+}
+
+// Recover indexed rows in their original order. A hole before the equipped
+// charm changes its index, but its HP is already in the saved maximum.
+export function restoreFieldGear(stats, bonuses, rarities){
+  const mounts=stats.mounts;
+  if(mounts!=null){
+    const ids=typeof mounts==='string'?[mounts]:Object.entries(mounts)
+      .map(([key,value])=>value===true?key:value);
+    stats.mounts=[...new Set(ids.filter(id=>typeof id==='string'&&id))];
+  }
+  const raw=stats.trinkets;
+  if(raw==null&&stats.wornI==null)return;
+  const list=[];
+  let equipped=-1;
+  for(const [index,t] of Object.entries(raw||{})){
+    if(!/^\d+$/.test(index)||typeof t?.s!=='string'||!Object.hasOwn(bonuses,t.s))continue;
+    const r=typeof t.r==='string'&&/^\d+$/.test(t.r)?Number(t.r):t.r;
+    const v=typeof t.v==='string'?Number(t.v):t.v;
+    if(!Number.isInteger(r)||!rarities[r]||!Number.isFinite(v)||v<=0)continue;
+    const [base,affix]=bonuses[t.s];
+    const n=typeof t.n==='string'&&t.n.trim()?t.n:rarities[r][3]+' '+base+' '+affix;
+    if(stats.wornI===Number(index)||stats.wornI===index)equipped=list.length;
+    list.push({...t,n,r,v});
+  }
+  stats.trinkets=list;
+  stats.wornI=equipped;
 }

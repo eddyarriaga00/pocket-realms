@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {checkpoint, encodeFloor, decodeFloor, restoreProgress, restoreSupplies} from '../js/checkpoint.js';
+import {checkpoint, encodeFloor, decodeFloor, restoreProgress, restoreSupplies, restoreFieldGear} from '../js/checkpoint.js';
 import {restoredClock, advanceStoryClock} from '../js/eclipse/calendar.js';
 import {initParty} from '../js/party.js';
 
@@ -93,3 +93,20 @@ for(const [legacy,count] of [['2',2],[2,2],['?',0],[true,0],[-1,0],[1.5,0],[{},0
     assert.equal(!!restored.cleared[i+2],count>0);
   }
 }
+
+// A torn pouch must never equip a different item after a reload.
+const repairGear=s=>restoreFieldGear(s,{hp:['Charm','of Vigor'],crit:['Fang','of the Hawk']},[['Common','',1,'Worn']]);
+const charm={s:'hp',v:'8',r:'0'}, tooth={s:'crit',v:4,r:0,n:'Hunter’s Fang'};
+for(const rows of [[null,charm,{},tooth],{0:{s:'constructor',r:0,v:7},1:charm,2:{...charm,r:9},3:tooth}]){
+  for(const [wornI,expected] of [['1',0],[3,1],[2,-1],[null,-1],[-1,-1]]){
+    const stats={mounts:{0:'horse',1:'horse',elk:true},trinkets:rows,wornI};
+    repairGear(stats);
+    assert.deepEqual(stats,{mounts:['horse','elk'],trinkets:[{s:'hp',r:0,v:8,n:'Worn Charm of Vigor'},tooth],wornI:expected});
+    const again=json(stats);
+    repairGear(again);
+    assert.deepEqual(again,stats);
+  }
+}
+const field={inv:{},stats:{got:{},rares:'2',beasts:{wolf:'3'},rides:'4'}};
+restore(field);
+assert.deepEqual([field.stats.rares+1,field.stats.beasts.wolf+1,field.stats.rides+1],[3,4,5]);

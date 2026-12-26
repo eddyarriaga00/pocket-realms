@@ -971,3 +971,8 @@ body.r3d #map.open { display: block; animation: mapIn .22s ease-out; }
 .pet-card .titles .chip, .pet-picks .chip { min-height: 44px; padding-inline: 11px; font-size: 13px; }
 .pet-card .chip:disabled { opacity: .62; }
 .pet-card .chip span { font-size: 16px; vertical-align: middle; }
+
+#bag .trk { grid-template-columns:minmax(0,1fr) auto auto; overflow-wrap:anywhere; }
+#bag .trk .btn { min-height:44px; padding:7px 9px; }
+#bag .trk [data-offer], #bag .trk [data-keep] { min-width:62px; }
+#bag .trk [data-scrap] { color:var(--gold); }

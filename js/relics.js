@@ -29,6 +29,43 @@ const STAR_K = { 3: 0.6, 4: 0.8, 5: 1 }, MAX_LV = { 3: 12, 4: 16, 5: 20 }, SALVA
 export const fmt = (k, v) => PCT[k] ? `${(Math.round(v * 10) / 10).toFixed(1)}%` : k === 'atk' ? (Math.round(v * 10) / 10).toFixed(1) : String(Math.round(v));
 export const statName = k => LABEL[k];
 
+// This bag feeds both movement speed and damage before the player ever
+// opens it. Recover partial rows on load, never during a combat frame.
+export function restoreRelics(player){
+  const old=player.stats.relics;
+  if(old==null)return;
+  const count=value=>{
+    const n=typeof value==='string'&&/^\d+$/.test(value)?Number(value):value;
+    return Number.isSafeInteger(n)&&n>=0?n:0;
+  };
+  const bag=[],eq={},ids=new Set();
+  let nid=Math.max(1,count(old.nid));
+  for(const row of Object.values(old.bag||{})){
+    if(!row||!SLOTS.includes(row.slot)||typeof row.set!=='string'||!Object.hasOwn(SETS,row.set)||
+       !MAINS[row.slot].includes(row.main))continue;
+    const star=count(row.star);
+    if(!STAR_K[star])continue;
+    const id=count(row.id),subs=[];
+    for(const pair of Object.values(row.subs||{})){
+      if(!Array.isArray(pair))continue;
+      const [k,value]=pair,v=typeof value==='string'?Number(value):value;
+      if(typeof k==='string'&&Object.hasOwn(SUB,k)&&Number.isFinite(v)&&v>0)subs.push([k,v]);
+    }
+    const item={...row,id,star,subs,lv:Math.min(count(row.lv),MAX_LV[star])};
+    if(id&&!ids.has(id)){
+      ids.add(id);
+      if(count(old.eq?.[row.slot])===id)eq[row.slot]=id;
+      nid=Math.max(nid,id+1);
+    }else item.id=0;
+    bag.push(item);
+  }
+  // Assign fresh IDs only after reserving every surviving original.
+  for(const item of bag)if(!item.id)item.id=nid++;
+  const applied=count(old.applied);
+  player.stats.relics={...(typeof old==='object'?old:{}),bag,eq,nid,
+    applied:applied<player.maxHp?applied:0,shine:count(old.shine)};
+}
+
 export function initRelics(api) {
   const { P, sfx, save, toast } = api;
   const S = () => { let s = P.stats.relics; if (!s) { s = P.stats.relics = { bag: [], eq: {}, shine: 600, nid: 1, applied: 0 }; } return s; };
@@ -91,9 +128,13 @@ export function initRelics(api) {
   // the little card that slides in when one drops
   let popT = 0;
   function pop(r, why) {
-    let d = document.getElementById('relicPop'); if (!d) { d = document.createElement('div'); d.id = 'relicPop'; document.body.appendChild(d); }
+    let d = document.getElementById('relicPop'); if (!d) { d = document.createElement('div'); d.id = 'relicPop'; }
+    // In free roam the right edge belongs to the combat controls.
+    const host=document.querySelector('body.eclipseRoam #noticeStack')||document.body;
+    if(d.parentNode!==host)host.appendChild(d);
     d.style.setProperty('--rc', REL_COL[r.star]); d.style.setProperty('--sc', SETS[r.set].col);
-    d.innerHTML = `${tile(r, 'sm')}<div><small>${why || 'Relic found'}</small><b>${name(r)}</b><em>${'★'.repeat(r.star)} · ${SETS[r.set].name}</em></div>`;
+    d.innerHTML = `${tile(r, 'sm')}<div><small></small><b>${name(r)}</b><em>${'★'.repeat(r.star)} · ${SETS[r.set].name}</em></div>`;
+    d.querySelector('div > small').textContent=why||'Relic found';
     d.classList.remove('on'); void d.offsetWidth; d.classList.add('on'); clearTimeout(popT); popT = setTimeout(() => d.classList.remove('on'), 3200);
   }
 

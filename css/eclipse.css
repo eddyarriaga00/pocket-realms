@@ -1787,3 +1787,38 @@ body:is(.eclipseRoam,.termHud) #bag .fieldWeapons button[aria-pressed=true]{
     width:min(56vw,208px,100vw - 158px);
   }
 }
+
+/* Keep field rewards off the rider and the skill buttons in short windows. */
+@media (orientation:landscape) and (max-height:540px) {
+  body.r3d.eclipseRoam:not(.photo,.bursting,.driving,.tuning,.stunt):not(:has(#talk.open)) #hud #noticeStack {
+    display:grid;
+    grid-template-columns:minmax(0,1fr);
+    width:min(100%,35vw,230px);
+    gap:4px;
+    pointer-events:none;
+  }
+  body.r3d.eclipseRoam #hud #noticeStack:not(:has(.on)),
+  body.r3d.eclipseRoam #hud #noticeStack > :not(.on),
+  body.r3d.eclipseRoam #noticeStack #banner::before,
+  body.r3d.eclipseRoam #noticeStack #banner::after {display:none}
+  body.r3d.eclipseRoam:not(.photo,.bursting,.driving,.tuning,.stunt):not(:has(#talk.open)) #hud #noticeStack > :is(#toast,#banner) {
+    position:static;transform:none;width:fit-content;max-width:100%;box-sizing:border-box;
+    margin:0;padding:5px 8px;text-align:left;justify-items:start;gap:2px;
+    border:0;border-left:1px solid var(--ash);border-radius:0;
+    background:rgba(8,7,12,.78);box-shadow:none;overflow-wrap:anywhere;
+  }
+  body.r3d.eclipseRoam #hud #noticeStack #banner :is(b,small,span) {
+    max-width:100%;padding:0;text-align:left;letter-spacing:.04em;animation:none;
+  }
+  body.r3d.eclipseRoam #hud #noticeStack #banner b {font:600 13px/1.2 var(--caps);color:var(--bone)}
+  body.r3d.eclipseRoam #hud #noticeStack #banner span {font:400 13px/1.15 var(--book)}
+}
+@media (orientation:portrait), (max-height:540px) {
+  body.eclipseRoam #noticeStack #relicPop {
+    position:static;transform:none;max-width:100%;padding:5px 7px;gap:6px;
+    background:rgba(8,7,12,.84);border:0;border-left:2px solid var(--rc);
+    border-radius:0;box-shadow:none;box-sizing:border-box;overflow-wrap:anywhere;
+  }
+  body.eclipseRoam #noticeStack #relicPop:not(.on){display:none}
+  body.eclipseRoam #noticeStack #relicPop b {font:600 13px/1.15 var(--caps);color:var(--bone)}
+}

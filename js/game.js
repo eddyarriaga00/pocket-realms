@@ -24,7 +24,7 @@ import {movingShot,springShot,railShot} from './eclipse/director.js';
 import {waitingMare} from './eclipse/settlement.js';
 import {fixedSteps, arriveAtGate, keepLive, recordPosition} from './simulation.js';
 import { bindHold } from './hold-input.js';
-import { checkpoint, encodeFloor, decodeFloor, restoreProgress, restoreSupplies } from './checkpoint.js';
+import { checkpoint, encodeFloor, decodeFloor, restoreProgress, restoreSupplies, restoreFieldGear } from './checkpoint.js';
 import {hillPace,crag,climbStep,onApron,rockHit} from './eclipse/ridge.js';
 import {stepMaw} from './maw.js';
 import {inStream} from './eclipse/ford.js';
@@ -82,7 +82,7 @@ import { initTune, PAINT } from './tune.js';
 import { initWash } from './wash.js';
 import { initWaypoints, WP_COL } from './waypoints.js';
 import { initWish } from './wish.js';
-import { initRelics } from './relics.js';
+import { initRelics, restoreRelics } from './relics.js';
 import { initHeist, HEIST_COL } from './heist.js';
 import { initWorldBoss, WB_COL } from './worldboss.js';
 import { initPass } from './pass.js';
@@ -1674,7 +1674,7 @@ const BEAST = {
   hunter: { name: 'The Hunter', kin: 'breach', seal: 'mamori', oil: 'breach', note: 'It follows a sound, not a sight. Nothing in these pages has cut it. A ward will turn one blow, once.' } };
 const OILS = { beast: ['Beast oil', 'wolf fat and pine tar'], spirit: ['Spirit oil', 'salt and camphor'], breach: ['Breach oil', 'lamp oil and iron filings'], ogre: ['Ogre oil', 'bitter gourd and ash'] };
 const beastOf = e => e.great ? e.kind : e.hunter ? 'hunter' : e.kind;
-function beastLearn(e) { const k = beastOf(e); if (!BEAST[k] || !tires()) return; const b = (P.stats.beasts ||= {}); b[k] = (b[k] || 0) + 1; if (b[k] === 1) { banner('BESTIARY', BEAST[k].name, 'A new page. Open the journal to read it.', 'level', 2600); } }
+function beastLearn(e) { const k = beastOf(e); if (!BEAST[k] || !tires()) return; const b = (P.stats.beasts ||= {}); b[k] = (b[k] || 0) + 1; if (b[k] === 1) { banner('BESTIARY', BEAST[k].name, 'New entry in Pause → Bestiary.', 'level', 2600); } }
 function oilK(e) { const o = P.oil; return o && BEAST[beastOf(e)]?.oil === o.kind ? 1.25 : 1; }
 function useOil(kind) { if (!OILS[kind]) return; P.oil = { kind, t: 240 }; sfx('craft'); toast(OILS[kind][0] + ' on the blade: a quarter more against its kind, for a while'); closeBestiary(); }
 /* Contracts, as a hunter takes them off a notice board: a name, a place, a price. Take one and the road is marked;
@@ -1689,7 +1689,7 @@ function openBestiary() {
   const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
   let h = '<header><h2>Bestiary</h2><button class="x" aria-label="Close">×</button></header><p class="lead">' + (P.oil ? esc(OILS[P.oil.kind][0]) + ' is on your blade.' : 'No oil on your blade.') + ' Meditate at the cottage steps to pass the hours and mend.</p><div class="list">';
   h += '<h4>Notices</h4>'; CONTRACTS.forEach(([title, text, pay], i) => { const kind = GREAT_SITES[i][0], rest = (P.stats.great || {})[i], gone = rest !== undefined && clock.day < rest + 2, on = P.stats.contract === i;
-    h += '<article class="con' + (on ? ' on' : '') + '"><h3>' + esc(title) + ' <small>' + pay + ' coin</small></h3><p>' + esc(text) + '</p><p class="weak">' + (gone ? '<i>Quiet for now. The road is safe a day or two.</i>' : on ? '<i>Taken. The place is marked on your map.</i>' : '<button data-con="' + i + '">Take the contract</button>') + '</p></article>'; });
+    h += '<article class="con' + (on ? ' on' : '') + '"><h3>' + esc(title) + ' <small>' + tradeMoney(pay) + '</small></h3><p>' + esc(text) + '</p><p class="weak">' + (gone ? '<i>Quiet for now. The road is safe a day or two.</i>' : on ? '<i>Taken. The place is marked on your map.</i>' : '<button data-con="' + i + '">Take the contract</button>') + '</p></article>'; });
   h += '<h4>What is known</h4>';
   for (const k in BEAST) { const b = BEAST[k], n = known[k] || 0, s = SEALS.find(q => q.id === b.seal);
     h += n ? '<article><h3>' + esc(b.name) + ' <small>felled ' + n + '</small></h3><p>' + esc(b.note) + '</p><p class="weak"><span style="--c:' + s.col + '">' + svgI(s.glyph) + ' ' + s.name + '</span><button data-oil="' + b.oil + '">Apply ' + esc(OILS[b.oil][0].toLowerCase()) + '</button></p></article>'
@@ -2194,6 +2194,7 @@ function damage(e, n, a, o = {}) {
   if (e.kind === 'thug' && e.hp <= 0 && !e.dead) { e.dead = true; if (!BRAWL.onDown(e)) { leaveLoot(e); P.stats.kills++; RELIC.onKill(); petGain(); checkQuest(); } return; }
   if (e.hp <= 0 && !e.dead) {
     if(e.forestShade && inForestChapter())P.stats.lostForest.defeated=true;
+    const initialLevel=P.lvl;
     e.dead = true; P.stats.kills++;
     if(inTale()&&P.stats.kills===10&&P.lvl>=5)toast('Title earned · Man-at-Arms',3400);
     petGain(); beastLearn(e); if (e.great) greatDown(e);
@@ -2210,16 +2211,27 @@ function damage(e, n, a, o = {}) {
         if(fled)toast('The pack breaks. They watched three fall.',1900);
       }
     }
-    if (o.by !== 'bot') PARTY.bond(e.elite || e.rare || e.wb ? 12 : 2); RELIC.onKill(); if (o.by !== 'bot' && Math.random() < (e.elite || e.rare ? 0.25 : 0.025)) RELIC.drop(e.elite || e.rare ? 1 : 0, e.rare ? 'Dropped by ' + (e.name || 'a rare foe') : 'Dropped by a foe'); if (e.elite) { give('coin', 12 + ((Math.random() * 10) | 0), e.x, e.y - 30); gainXP(25); } SOC.event('kill'); if (o.by !== 'bot') buzz(e.rare || e.warden ? [20, 30, 40] : 22); (P.stats.k ||= {})[e.kind] = (P.stats.k[e.kind] || 0) + 1; localEvent(e.kind);
+    if (o.by !== 'bot') PARTY.bond(e.elite || e.rare || e.wb ? 12 : 2);
+    RELIC.onKill();
+    const relicDrop=o.by!=='bot'&&Math.random()<(e.elite||e.rare ? .25 : .025);
+    if (e.elite) { give('coin', 12 + ((Math.random() * 10) | 0), e.x, e.y - 30); gainXP(25); } SOC.event('kill'); if (o.by !== 'bot') buzz(e.rare || e.warden ? [20, 30, 40] : 22); (P.stats.k ||= {})[e.kind] = (P.stats.k[e.kind] || 0) + 1; localEvent(e.kind);
     shatter(e.x, e.y - (e.kind === 'shade' ? 10 : 5), SHARD_COLS[e.kind], e.kind === 'wolf' || e.kind === 'shade' ? 26 : 18);
     sfx(KIND[e.kind].die); stop(0.07);
     if (o.by !== 'bot') leaveLoot(e);
     decals.push({ x: e.x, y: e.y, kind: e.kind, life: 25 });
     gainXP(Math.round(KIND[e.kind].xp * (e.rare ? 5 : 1) * (FLOOR === 3 ? 1.6 : FLOOR === 4 ? 2.4 : FLOOR === 5 ? 3.4 : 1))); if (FLOOR === 4 && e.kind === 'shade') P.stats.sentinels = (P.stats.sentinels || 0) + 1;
+    // A checkpoint in the middle of the kill used to lose the pelt,
+    // food, last coins and the corresponding feat on an immediate reload.
+    let treasure;
     if (e.warden) { give('coin', 10, e.x, e.y - 30); }
-    else if (e.rare) { P.stats.rares = (P.stats.rares || 0) + 1; give('coin', 8 + Math.floor(Math.random() * 8), e.x, e.y - 30); dropTrinket(e.x, e.y, 1); banner('RARE DEFEATED', e.rare.toUpperCase(), 'It dropped a trinket', 'level', 2400); shake(0.5); checkFeats(); }
-    else if (e.kind !== 'hare' && Math.random() < 0.025) dropTrinket(e.x, e.y);
-    { let c = e.kind === 'hare' ? (Math.random() < 0.3 ? 1 : 0) : e.kind === 'slime' ? (Math.random() < 0.6 ? 1 : 0) : 1 + Math.floor(Math.random() * 3); if (c) { c = Math.round(c * (1 + SOC.perk('coin') / 100)); give('coin', c, e.x, e.y - 24, true); float(e.x + 8, e.y - 26, '+$' + c, '#48f5d6'); } }
+    else if (e.rare) {
+      P.stats.rares = (P.stats.rares || 0) + 1;
+      give('coin', 8 + Math.floor(Math.random() * 8), e.x, e.y - 30);
+      treasure=dropTrinket(e.x,e.y,1,true);
+      banner('RARE DEFEATED', e.rare.toUpperCase(), treasure, 'level', 2400);
+      shake(0.5);
+    } else if (e.kind !== 'hare' && Math.random() < 0.025) treasure=dropTrinket(e.x,e.y,0,true);
+    { let c = e.kind === 'hare' ? (Math.random() < 0.3 ? 1 : 0) : e.kind === 'slime' ? (Math.random() < 0.6 ? 1 : 0) : 1 + Math.floor(Math.random() * 3); if (c) { c = Math.round(c * (1 + SOC.perk('coin') / 100)); give('coin', c, e.x, e.y - 24, true); float(e.x + 8, e.y - 26, '+' + tradeMoney(c), '#48f5d6'); } }
     if (e.kind === 'slime') give('gel', 1 + (Math.random() < 0.3 ? 1 : 0), e.x, e.y - 10);
     else if (e.kind === 'shade') give('essence', 1 + (Math.random() < 0.4 ? 1 : 0), e.x, e.y - 10);
     else if (e.kind === 'hare') { P.stats.hares++; give('meat', 1, e.x, e.y - 10); give('hide', 1, e.x, e.y - 18); }
@@ -2228,6 +2240,12 @@ function damage(e, n, a, o = {}) {
     else if (e.kind === 'ember') { P.stats.embers++; give('ember', 1 + (Math.random() < 0.4 ? 1 : 0), e.x, e.y - 16); }
     else if (e.kind === 'boar') { P.stats.boars++; give('meat', 2, e.x, e.y - 10); give('hide', 1, e.x, e.y - 18); }
     checkQuest();
+    if(treasure||relicDrop||P.lvl!==initialLevel){
+      checkFeats();
+      // Relic grants checkpoint the whole bag, including overflow Shine.
+      if(relicDrop)RELIC.drop(e.elite||e.rare?1:0,'Dropped by '+(e.rare||'a foe'));
+      else save();
+    }
   }
 }
 let chain = { n: 0, t: 0, pop: 0 }, ghosts = [];
@@ -2286,7 +2304,17 @@ function hurt(n, fx, fy, cause = 'Combat', yieldAt = null) {
   if (story) {
     if (n >= P.hp && !(P.breathCd > 0)) { n = Math.max(0, Math.ceil(P.hp) - 1); P.breathCd = 75; P.breathIT = 1; callout = { text: 'LAST BREATH', col: '#ff6ad5', life: 1.3, max: 1.3 }; slow = 0.55; sfx('bell'); rings.push({ x: P.x, y: P.y, life: 0.6, max: 0.6, r: 40, col: '#ff6ad5' }); }
     P.rally = Math.round(n * 0.5); P.rallyT = 4.5; }
-  if (P.riding) { ride(false); toast('Thrown from the saddle!'); }
+  if (P.riding && (!P.mount || P.mount.up)) {
+    // A hit can land during the swing up. Let the forced dismount take
+    // over, without restarting a descent that's already in progress.
+    const swing=P.mount;
+    if(swing){
+      swing.up=0;
+      swing.t=Math.max(0,swing.d-swing.t);
+      sfx('rustle');
+    }else ride(false);
+    toast('Thrown from the saddle!');
+  }
   if(n>0)fieldLinks.reset();
   P.hp -= n; P.iT = P.breathIT ? 1.6 : 0.8; P.breathIT = 0; P.hurtFlash = 0.25; if (boss?.phase==='fight' && boss.meter) boss.meter.took += n; chain.n = 0; chain.t = 0; const a = Math.atan2(P.y - fy, P.x - fx);
   shake(0.45, a, 3); stop(0.06); move(P, Math.cos(a) * 8, Math.sin(a) * 8);
@@ -4420,12 +4448,20 @@ function drawElk(c, x, y, dir, t, moving) { // side view, feet at (x, y)
 function skyDragon() { if (PK.flying) { PK.fly(false); return; } if (boss || trial || duel || raid || P.dead) { toast('Not now. The dragon will not land near a fight.'); sfx('deny'); return; } P.riding = false; if (PK.fly(true)) { P.stats.flights = (P.stats.flights || 0) + 1; float(P.x, P.y - 40, 'Up!', '#bffff0'); } }
 /* The story is set on the old roads of Japan: once the childhood is over, a horse answers your whistle. */
 const onHorse = () => (P.stats.mounts || []).includes('horse');
-function stable() { const m = (P.stats.mounts ||= []); if (P.stats.lostForest?.campaign && mareEarned(P.stats.lostForest) && (!childActive() || P.stats.lostForest.child?.horse) && !m.includes('horse')) m.push('horse'); return m; }
+function canCallMare(f){
+  return mareEarned(f)&&(!f?.child||f.child.done||f.child.horse||f.done);
+}
+function stable() {
+  const m=P.stats.mounts ||= [], f=P.stats.lostForest;
+  if(f?.campaign&&canCallMare(f)&&!m.includes('horse'))m.push('horse');
+  return m;
+}
 /* after Elias's lesson the boy may call Kasumi on the roads of the childhood, but never as Elias, in a run, at a grave, indoors or inside a page */
 function childRideOk() { const c = P.stats.lostForest?.child, b = childBeat(); return !!(c?.horse && b && !b.asElias && !b.hunter && !b.graves && (b.kind === 'walk' || b.kind === 'seq') && !b.bugs && !CH.in && !CH.game && !CH.mark && !CH.flint && !document.getElementById('forestScene') && !document.getElementById('childGame')); }
 function ride(on = !P.riding) {
   if(P.pk?.rock)return;
   const m = stable(); if (!(m.includes('elk') || m.includes('horse'))) return;
+  if (on && onHorse() && !canCallMare(P.stats.lostForest)) { sfx('deny'); return; }
   if (on && (G3.indoor || P.swim || P.car || (childActive() && !childRideOk()) || P.stats.lostForest?.line != null)) { sfx('deny'); return; }
   if (on && (boss || trial || duel || P.dead) && !onHorse()) { toast('Not now. The elk will not go near a fight.'); sfx('deny'); return; }
   if (P.mount) return; /* already swinging up or down */
@@ -4715,18 +4751,20 @@ function mkTrinket(minR = 0) {
   const roll = Math.random(), rr = Math.max(minR, roll < 0.5 ? 0 : roll < 0.8 ? 1 : roll < 0.95 ? 2 : 3), keys = Object.keys(TRINKETS), s2 = keys[Math.floor(Math.random() * keys.length)], [base, aff, k] = TRINKETS[s2];
   return { n: `${RARITY[rr][3]} ${base} ${aff}`, r: rr, s: s2, v: Math.max(1, Math.round(k * RARITY[rr][2])) };
 }
-function dropTrinket(x, y, minR = 0) {
+function dropTrinket(x, y, minR = 0, deferSave = false) {
   const t = mkTrinket(minR), list = (P.stats.trinkets ||= []);
-  if (list.length >= 12) { const c = 5 * (t.r + 1); give('coin', c, x, y - 20); toast(`Trinket pouch full: ${t.n} became $${c}.`); return; }
+  if (list.length >= 12) { const c = 5 * (t.r + 1); give('coin', c, x, y - 20); toast(`Pouch full. ${t.n} sold for ${tradeMoney(c)}.`); if(!deferSave)save(); return 'Pouch full · +'+tradeMoney(c); }
   list.push(t); if (P.stats.wornI == null) P.stats.wornI = -1;
   float(x, y - 26, t.n, RARITY[t.r][1], true); sfx('quest'); burst(x, y - 10, RARITY[t.r][1], 14, 50, 0.8, -20); rings.push({ x, y, life: 0.5, max: 0.5, r: 22, col: RARITY[t.r][1] });
-  toast(`Loot: ${t.n} (${RARITY[t.r][0]}) · ${TRINKETS[t.s][3](t.v)}. Wear it from Phone → Backpack.`, 4200); chat('', `${P.name} found ${t.n}.`, 'sys'); save();
+  toast(`Loot: ${t.n} (${RARITY[t.r][0]}) · ${TRINKETS[t.s][3](t.v)}. Wear it from ${inTale()?'Pause → Pack':'Phone → Backpack'}.`, 4200); chat('', `${P.name} found ${t.n}.`, 'sys');
+  if(!deferSave)save();
+  return t.n;
 }
-function wearTrinket(i) { // one at a time; max HP moves with it
+function wearTrinket(i, deferSave=false) { // one at a time; max HP moves with it
   const old = worn(); if (old && old.s === 'hp') { P.maxHp -= old.v; P.hp = Math.min(P.hp, P.maxHp); }
-  P.stats.wornI = P.stats.wornI === i ? -1 : i; const w = worn(); if (w && w.s === 'hp') P.maxHp += w.v; sfx('craft'); save();
+  P.stats.wornI = P.stats.wornI === i ? -1 : i; const w = worn(); if (w && w.s === 'hp') P.maxHp += w.v; sfx('craft'); if(!deferSave)save();
 }
-function scrapTrinket(i) { const list = P.stats.trinkets, t = list[i]; if (!t) return; if (P.stats.wornI === i) wearTrinket(i); list.splice(i, 1); if (P.stats.wornI > i) P.stats.wornI--; give('coin', 5 * (t.r + 1), P.x, P.y - 24); save(); }
+function scrapTrinket(i) { const list = P.stats.trinkets, t = list[i]; if (!t) return; if (P.stats.wornI === i) wearTrinket(i,true); list.splice(i, 1); if (P.stats.wornI > i) P.stats.wornI--; give('coin', 5 * (t.r + 1), P.x, P.y - 24); save(); }
 let rareNotice;
 function makeRare(e){
   const names=RARE_NAMES[e.kind];
@@ -6549,7 +6587,7 @@ const MENU = {
       <div class="sec" data-pane="record">${inTale()?'Local reputation':'Agency standing'} <em>${REP[repRank()][0]}${repRank() ? ' · shops −' + repRank() * 5 + '%' : ''}</em></div>${(() => { const i = repRank(), r = P.stats.rep || 0, top = i === REP.length - 1, a = REP[i][1], b = top ? a : REP[i + 1][1]; return `<div class="qcard box"><div class="qbar"><i style="width:${top ? '100%' : pct(r - a, b - a)}"></i></div><small>${top ? (inTale()?'The traders know your name.':'The agency counts you as its champion.') : `${r} / ${b} to ${REP[i + 1][0]}. Quests, jobs, trials and gate breaks raise it.`}</small></div>`; })()}
       ${P.stats.lostForest?.college?`<div class="sec">Guild <em>Rank ${GUILD[guildRank()][0]} · ${GUILD[guildRank()][2]}</em></div>
         <div class="qcard box"><small>${P.stats.gp||0} guild points · ${P.stats.npcDone||0} requests completed</small></div>`:''}
-      ${(P.stats.mounts || []).includes('elk') ? `<div class="sec" data-pane="hero">Mount <em>R on a keyboard · 65% faster · a hit throws you off</em></div><div class="titles"><button class="chip ${P.riding ? 'on' : ''}" data-ride>${P.riding ? 'Dismount' : '🦌 Ride the frost elk'}</button><button class="chip" data-run>🏁 Elk run${P.stats.runBest ? ' · best ' + P.stats.runBest + 's' : ''}</button></div>` : ''}
+      ${(P.stats.mounts || []).includes('elk') ? `<div class="sec" data-pane="hero">Mount <em>R on a keyboard · 65% faster · a hit throws you off</em></div><div class="titles"><button class="chip ${P.riding ? 'on' : ''}" data-ride>${P.riding ? 'Dismount' : onHorse()?'Ride Kasumi':'🦌 Ride the frost elk'}</button><button class="chip" data-run>🏁 Elk run${P.stats.runBest ? ' · best ' + P.stats.runBest + 's' : ''}</button></div>` : ''}
       <div class="sec" data-pane="hero">Homeward charm <em>4 minute rest between uses</em></div><div class="titles"><button class="chip" data-home ${charmCd > 0 || boss || trial ? 'disabled' : ''}>${charmCd > 0 ? `Cold · ${Math.ceil(charmCd)}s` : homeBed() ? '⌂ Return to your bed' : inForestChapter() || (exploringEclipse() && FLOOR===1) ? '⌂ Return to shelter' : inTale() ? '⌂ Return to the landing' : '⌂ Return to the agency'}</button></div>
       <div class="sec" data-pane="growth">Skills</div><div class="skills">${Object.entries(SKILLS).map(([k, [n]]) => { const xp = (P.stats.sk || {})[k] || 0, l = skillLvl(k), a = 5 * (l - 1) ** 2, b2 = 5 * l ** 2; return `<div class="sk"><span>${n}</span><b>${l}</b><div class="qbar"><i style="width:${l >= 10 ? 100 : Math.round((xp - a) / (b2 - a) * 100)}%"></i></div></div>`; }).join('')}</div>
       <div class="sec" data-pane="record">Record</div>
@@ -6578,7 +6616,7 @@ const MENU = {
       det = `<div class="idet box">${img(itemSel)}<div><b>${ITEM_NAMES[itemSel]} <span style="color:var(--mute)">×${n}</span></b><p>${d}</p><small>${w}</small>${food ? `<strong class="effect">${effect || "Already full"}</strong>` : ""}</div>${food ? `<button class="btn" data-eat="${itemSel}" ${usable ? '' : 'disabled'}>${itemSel==='tonic'?'Drink':'Eat'}</button>` : ''}</div>
       <div class="uses">${n && droppable.has(itemSel)?`<button class="placeItem" data-placeitem="${itemSel}">Drop one</button><button data-field="star/${itemSel}" aria-pressed="${!!P.stats.fieldNotes?.stars?.[itemSel]}">${P.stats.fieldNotes?.stars?.[itemSel]?'★ Starred':'☆ Star'}</button>`:''}${gatherTypes.includes(itemSel)?`<button data-findmat="${itemSel}">⌖ Find nearby</button>`:''}${uses.map(r=>`<button data-recipe="${r.id}">${r.name} ›</button>`).join('')}</div>`;
     }
-    const tl = P.stats.trinkets || [], tr = tl.map((t, i) => `<div class="trk box ${P.stats.wornI === i ? 'on' : ''}" style="--rc:${RARITY[t.r][1]}"><div><b>${t.n}</b><small>${RARITY[t.r][0]} · ${TRINKETS[t.s][3](t.v)}</small>${(() => { const w = tl[P.stats.wornI]; if (!w || P.stats.wornI === i) return ''; if (w.s === t.s) { const d = Math.round((t.v - w.v) * 10) / 10, u = TRINKETS[t.s][3](1).includes('%') ? '%' : ''; return `<small class="cmp ${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${d > 0 ? `▲ ${d}${u} better than what you wear` : d < 0 ? `▼ ${-d}${u} worse than what you wear` : '= the same as what you wear'}</small>`; } return `<small class="cmp swap">⇄ instead of ${TRINKETS[w.s][3](w.v)}</small>`; })()}</div><button class="btn" data-wear="${i}">${P.stats.wornI === i ? 'Take off' : 'Wear'}</button><button class="btn ghost" data-scrap="${i}" title="Sell for cash">$${5 * (t.r + 1)}</button></div>`).join('');
+    const tl = P.stats.trinkets || [], tr = tl.map((t, i) => `<div class="trk box ${P.stats.wornI === i ? 'on' : ''}" style="--rc:${RARITY[t.r][1]}"><div><b>${esc(t.n)}</b><small>${RARITY[t.r][0]} · ${TRINKETS[t.s][3](t.v)}</small>${(() => { const w = tl[P.stats.wornI]; if (!w || P.stats.wornI === i) return ''; if (w.s === t.s) { const d = Math.round((t.v - w.v) * 10) / 10, u = TRINKETS[t.s][3](1).includes('%') ? '%' : ''; return `<small class="cmp ${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${d > 0 ? `▲ ${d}${u} better than what you wear` : d < 0 ? `▼ ${-d}${u} worse than what you wear` : '= the same as what you wear'}</small>`; } return `<small class="cmp swap">⇄ instead of ${TRINKETS[w.s][3](w.v)}</small>`; })()}</div><button class="btn" data-wear="${i}">${P.stats.wornI === i ? 'Take off' : 'Wear'}</button><button class="btn" data-offer="${i}">Sell</button></div>`).join('');
     return `${tabs}${bagView==='all'||bagView==='held'?kit:''}${recipeCard()}${!order.length && kits.length?'':det}<div style="height:8px"></div><div class="igrid">${tiles}</div>${companionCard()}<div class="sec">Trinkets <em>${tl.length}/12 · wear one</em></div>${tr || '<div class="empty-note">No trinkets yet. Rare creatures (marked ★) and bosses always drop one.</div>'}`;
   },
   arts() {
@@ -6770,6 +6808,19 @@ $('#tabbody').addEventListener('click', e => {
   if(place){placeItem(place.dataset.placeitem);return;}
   const it = t.closest('[data-item]'); if (it) { itemSel = it.dataset.item; $('#tabbody').scrollTop = 0; sfx('ui'); renderBag(); return; }
   const wr = t.closest('[data-wear]'); if (wr) { wearTrinket(+wr.dataset.wear); renderBag(); return; }
+  if(b.hasAttribute('data-keep')){renderBag();return;}
+  if(d.offer!=null){
+    // A second tap in the same spot cancels, even on a double tap.
+    const item=P.stats.trinkets[+d.offer];
+    const accept=b.closest('.trk').querySelector('[data-wear]');
+    accept.dataset.scrap=d.offer;
+    delete accept.dataset.wear;
+    accept.textContent='Sell · '+tradeMoney(5*(item.r+1));
+    b.dataset.keep='';
+    delete b.dataset.offer;
+    b.textContent='Keep';
+    return;
+  }
   const sc = t.closest('[data-scrap]'); if (sc) { scrapTrinket(+sc.dataset.scrap); renderBag(); renderInv(); return; }
   const tint = t.closest('[data-tint]');
   if (tint && P.stats.pet && Object.hasOwn(petColors,tint.dataset.tint)) {
@@ -9516,7 +9567,9 @@ function openPause() {
   pauseForMenu(); const q = $('#quest'), t = currentObjectiveTitle(), h = q.querySelector('small')?.textContent || '';
   const d = document.createElement('div'); d.id = 'ecPause'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', 'Paused');
   const recipes=fieldRecipes(),ready=recipes.filter(canCraft).length, pin=pinnedRecipe();
-  const rows = [['resume', 'Resume'], hasPrivateSystem()?['eclipse','System']:null, ['journal', 'Journal'], ['map', 'Map'], ['pack', 'Pack'], !childBeat()?.asElias?['pets','Pets']:null, !childActive()?['craft','Craft']:null,recipes.length?['armour','Armour']:null, exploringEclipse()?['arts','Skills']:null, cottageRevisit() ? ['home', 'The cottage'] : null, tires() ? ['beast', 'Bestiary'] : null, tires() ? ['med', 'Meditate'] : null, ['self', 'Character'], ['set', 'Settings']].filter(Boolean);
+  const ridingAction=exploringEclipse()&&FLOOR===1&&!G3.indoor&&!P.car&&!P.mount&&
+    (P.riding||(!P.swim&&!P.pk?.rock&&canCallMare(P.stats.lostForest)&&P.stats.lostForest.line==null));
+  const rows = [['resume', 'Resume'], hasPrivateSystem()?['eclipse','System']:null, ['journal', 'Journal'], ['map', 'Map'], ['pack', 'Pack'], ridingAction?['ride',P.riding?'Dismount':'Ride Kasumi']:null, !childBeat()?.asElias?['pets','Pets']:null, !childActive()?['craft','Craft']:null,recipes.length?['armour','Armour']:null, exploringEclipse()?['arts','Skills']:null, cottageRevisit() ? ['home', 'The cottage'] : null, tires() ? ['beast', 'Bestiary'] : null, tires() ? ['med', 'Meditate'] : null, ['self', 'Character'], ['set', 'Settings']].filter(Boolean);
   const f=P.stats.lostForest, elias=childBeat()?.asElias;
   d.innerHTML = pauseMenu({
     esc,rows,name:elias?'Elias':P.name,
@@ -9542,6 +9595,7 @@ function openPause() {
     }
     sfx('ui'); closePause();
     phoneBack = ['journal','map','pack','craft','armour','plan','arts','self','set'].includes(k);
+    if(k==='ride')return ride();
     if(k==='pets')return openTrailPets(activeTrailPet(),'pause');
     if (k === 'home') visitCottage(); else if (k === 'journal') openJournal('story'); else if (k === 'map') toggleMap(true); else if(k==='armour'||k==='craft'||k==='plan'){
       const plan=k==='plan'&&pinnedRecipe();
@@ -10288,6 +10342,8 @@ function load() {
       slots: Array.isArray(s.slots) && s.slots.length === 3 ? s.slots : P.slots });
     Object.assign(P.stats, s.stats || {}); P.stats.got = { ...s.stats?.got };
     restoreSupplies(P, ITEMS, kitIds);
+    restoreFieldGear(P.stats, TRINKETS, RARITY);
+    restoreRelics(P);
     restoreArmour(P.stats);
     restoreTrailBonds(P.stats,N);
     restoreRivalries(P.stats);
