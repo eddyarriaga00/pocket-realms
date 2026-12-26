@@ -53,7 +53,22 @@ const watch=require('./insert-helper.cjs');
         const actual=await scene.first().textContent({timeout:2000}).catch(()=>null);
         assert.equal(actual,text,mode+' '+JSON.stringify(await read()));
         assert.equal(await p.locator('#forestScene[open]').count(),1);
-        if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/'+mode+'-'+(await read()).dialogue?.part+'.png'});
+        if(beat===run)await inside();
+        if(process.env.SHOTS){
+          const d=(await read()).dialogue;
+          await p.screenshot({path:process.env.SHOTS+'/'+mode+'-'+d.part+'-'+d.line+'.png'});
+        }
+      };
+      const inside=async()=>{
+        await p.waitForFunction(()=>__r3.chars.get(__game.P)?.ch.gear.baby?.visible);
+        assert.deepEqual(await p.evaluate(()=>{
+          const {P,ROOM,G3}=__game,h=ROOM.view()?.L.house;
+          const save=JSON.parse(localStorage.getItem('pocketrealms.save.v2'));
+          const prop=__r3.chars.get(P).ch.gear.baby;
+          return [ROOM.chapter,h?.people.length,!!h?.pets,!!P.stats.rooms?.visits?.keeperHome,
+            save.x===ROOM.out?.x&&save.y===ROOM.out?.y,G3.storyCam?.bolt,
+            prop.material.userData.keepOpaque,G3.child.noBaby];
+        }),['keeperHome',0,false,false,true,true,true,false]);
       };
       await p.goto((process.env.BASE||'http://127.0.0.1:8203')+'/play.html');
       await start();
@@ -61,7 +76,15 @@ const watch=require('./insert-helper.cjs');
         if(mode!=='legacy'){
           await move(b.to);
           await scene.waitFor();
-          if(mode==='still')await resume('lower bolt');
+          await inside();
+          if(mode==='still'){
+            await next();
+            await p.waitForSelector('#storyInsert[open]');
+            await p.reload();await start();
+            await inside();
+            assert.equal(await p.locator('#storyInsert').count(),0);
+            assert.match(await scene.textContent(),/lower bolt/);
+          }
           await next();await watch(p);
           if(mode==='river'){
             await resume('hiccups back');
@@ -71,9 +94,16 @@ const watch=require('./insert-helper.cjs');
         }
         await resume(mode==='river'?'under the bridge':'groove into his palm');
         await next();
-        if(mode==='still')await resume('ten little fingers');
+        if(mode==='still')await resume('hiccup once more');
         await next();
         await p.waitForSelector('body.griefDawn');
+        await p.waitForFunction(()=>!__game.ROOM.inside&&!__r3.chars.get(__game.P)?.ch.gear.baby?.visible);
+        assert.equal(await p.evaluate(()=>__game.G3.child.noBaby),true);
+        if(mode==='river'){
+          await p.reload();await start();
+          await p.waitForSelector('body.griefDawn');
+          assert.equal(await p.evaluate(()=>__game.ROOM.inside),false);
+        }
         assert.equal((await read()).said.door,mode==='river'?'river':'still');
       }else if(mode==='home'){
         await next();

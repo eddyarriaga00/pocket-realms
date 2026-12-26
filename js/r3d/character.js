@@ -1346,6 +1346,14 @@ export function animate(ch, dt, st = {}) {
           bend=.75+.03*wave;
           break;
         case 'cradle': {
+          if(st.chore?.sheltered){
+            // Support the head in the crook of his right elbow. Bring the
+            // other glove under the feet instead of crossing both wrists.
+            x=.08*sign;y=-.9;z=sign<0?.61:.46;
+            fx=-.92*sign;fz=.46;
+            bend=(sign<0?.02:-.13)+.02*wave;
+            break;
+          }
           const rock=st.chore?.rock||0;
           if(sign<0){
             if(!rock)continue;
