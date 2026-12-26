@@ -1,3 +1,4 @@
+import {gainTrust} from './cellar.js';
 import {restoreSchool} from './seasons.js';
 import {winterComplete} from './winter.js';
 import {yearStop,finishYear,nextMilestone,restoreFamily,restoreYears} from './years.js';
@@ -164,9 +165,7 @@ export function settle(f,id,answer){
   if(f.seasons&&id==='thaw')f.age=16;
   const person=id==='railHome'?'Kasumi':rewards[id]?.[answer];
   if(!person||f.seen?.[id])return;
-  const trust=f.dawn.trust??={};
-  const previous=Number(trust[person]);
-  trust[person]=(Number.isSafeInteger(previous)&&previous>0?previous:0)+1;
+  gainTrust(f,person);
 }
 
 const hitch={x:444.7,y:205.1};

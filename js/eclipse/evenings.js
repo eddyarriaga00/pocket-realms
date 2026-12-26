@@ -1,3 +1,4 @@
+import {gainTrust} from './cellar.js';
 import {insert} from './insert.js';
 import {practiceCut} from './precision.js';
 
@@ -76,8 +77,8 @@ export function recordVisit(f,id,result){
   if(!available(f,id))return;
   const v=visits.find(t=>t.id===id);
   if(!v)return;
-  const log=f.dawn.visits??={},trust=f.dawn.trust??={};
-  if(!log[id])trust[v.person]=(trust[v.person]||0)+1;
+  const log=f.dawn.visits??={};
+  if(!log[id])gainTrust(f,v.person);
   if(id==='cut'){
     const best=f.dawn.practice??={};
     best[result.choice]=Math.min(best[result.choice]??Infinity,result.errors+1);

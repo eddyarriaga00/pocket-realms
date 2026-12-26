@@ -41,7 +41,7 @@ import {openHallPlan} from './eclipse/hall-plan.js';
 import {forestBounds,wardBounds,storyMini,openSurvey} from './eclipse/atlas.js';
 import {remember,tombstone,recordedSave} from './eclipse/memorial.js';
 import {sceneCue,createHunt,cedarHit,mareEarned,ROAD} from './eclipse/hunt.js';
-import {passage,awakening,restoreAwakening,memories,sealReady,SNARE} from './eclipse/passage.js';
+import {passage,awakening,restoreAwakening,memories,sealReady,SNARE,lampPaving} from './eclipse/passage.js';
 import {systemRecord,eclipseBonus} from './eclipse/private-system.js';
 import {pauseMenu} from './eclipse/pause-menu.js';
 import {heroAge,heroIcon,ageLabel} from './eclipse/growth.js';
@@ -3222,7 +3222,8 @@ function useAction() {
     if(!childActive()){
       const stop=passage(chapter),step=chapter.step;
       const k=stop?.verb||(step===13&&chapter.seen?.place?'Talk':trail[step].verb)||['Light','Knock','Draw',null,'Leave tea','Rest','Look',null,'Shelter'][step];
-      return {k,forest:true,sub:storyTargets[stop?.id]||(k==='Talk'&&step===13?'Elena':k==='Supper'?'Join meal':'Eclipse')};
+      const place=!stop&&(step===0||step===4?'Wayside lamp':step===2?'Red banners':null);
+      return {k,forest:true,sub:storyTargets[stop?.id]||place||(k==='Talk'&&step===13?'Elena':k==='Supper'?'Join meal':'Eclipse')};
     }
     return {k:childVerb(),forest:true,sub:(CH.look!=null&&!CH.atGoal&&childBeat()?.look?.[CH.look]?childBeat().look[CH.look][2]:childBeat()?.hunter?(CH.wind>0?'Open hand':CH.cry?'Quiet the bell':CH.warned?'Before he cries':'Into the trees'):childBeat()?.sub||'')};
   }
@@ -10259,7 +10260,7 @@ function load() {
       if(!forest.dawn.firstBridge&&(bridge==='mine'||bridge==='home'))forest.dawn.firstBridge=bridge;
       // A response or cord checkpoint is only possible after the notch.
       const h=forest.household;
-      if(forest.step===1&&forest.line==null&&(h?.response||h?.thread||h?.escape)){
+      if(forest.edition!==1&&forest.step===1&&forest.line==null&&(h?.response||h?.thread||h?.escape)){
         (forest.seen??={}).measure=true;
         delete forest.supperWalk;
       }
@@ -11931,7 +11932,11 @@ function forestActionReady(){
   if(f.line!=null||f.step===3||f.step===7||sealReady(f)||practice(f)||winterGoal(f))return false;
   const stop=passage(f);
   if(stop?.auto||HUNT.busy())return false;
+  // The lamp post is solid. Keep the original reach on the west side
+  // and also accept players walking the clear lane east of the post.
+  if(stop?.id==='rest'&&f.dawn&&dist(P,trail[0])<1.52*T)return true;
   if(stop)return dist(P,stop)<1.52*T;
+  if(f.dawn&&(f.step===0||f.step===4)&&dist(P,lampPaving)<26)return true;
   if(f.hall)return false;
   if(f.dawn&&f.step===1)return false; // The window escape requires the indoor ward.
   if(inWard(f))return dist(P,trail[f.step])<2.15*T;
@@ -12103,6 +12108,13 @@ const G3 = {
   trailStepClear(x,z){return !blocked(x*T,z*T,T*.23);},
   greetTraveler(name,line,turn=0){
     if(paused||talkNpc||cine||!SET.chatter||$('#toast').classList.contains('on'))return false;
+    // Leave the signal, rescue and alarm audible. Explicit Chat and
+    // greetings on a detour still work.
+    const f=P.stats.lostForest;
+    if(inForestChapter()&&f.dawn&&!childActive()&&(
+      (f.step===0&&f.dawn.road)||(f.step===1&&!f.supperWalk)||
+      f.step===2||(f.step===8&&!f.seen?.rest)
+    ))return false;
     const title=standing(P);
     const remembered=familiarGreeting(name,P.stats,turn);
     const news=roadGreeting(name,P.stats,clock,line,turn);

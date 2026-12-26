@@ -1,3 +1,4 @@
+import {restoreStoryCursor} from '../js/eclipse/forest.js';
 import assert from 'node:assert/strict';
 import {populate,tickHouse,houseActions,interact,houseHint} from '../js/eclipse/household.js';
 import {chapterLayout,chapterDoor} from '../js/eclipse/interiors.js';
@@ -136,4 +137,26 @@ for(const rested of [true,false]){
   L.house.text='A passing comment.';
   assert.equal(houseHint(L)[1],L.house.text);
   assert.match(houseHint(L,false)[1],rested?/Choose Stay/:/south mat/);
+}
+
+{
+  const f={...create(),line:1,seen:{},household:{response:'warn',thread:'2'}};
+  restoreStoryCursor(f);
+  assert.equal(f.line,undefined);
+  assert.equal(f.seen.measure,true);
+  const L=room(f);
+  const bind=houseActions(L,7,3).find(a=>a.k==='Bind');
+  assert.ok(bind);
+  interact(L,f,bind);
+  const hold=houseActions(L,7,3)[0];
+  assert.equal(hold.k,'Hold');
+  interact(L,f,hold);
+  assert.match(L.house.text,/scarf/);
+}
+{
+  const f=create();
+  f.dawn.trust={Elena:'2'};
+  const L=room(f);
+  interact(L,f,houseActions(L,2.42,6.7).find(a=>a.k==='Warn'));
+  assert.equal(f.dawn.trust.Elena,3);
 }

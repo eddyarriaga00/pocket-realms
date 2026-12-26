@@ -11,12 +11,12 @@ import {examLine,examResult,resultsStage} from './exam.js';
 import {seasonLine} from './seasons.js';
 import {familyLine,replies} from './years.js';
 import {roadLine} from './settlement.js';
-import {aftershock,decisionHint,witnessFor} from './cellar.js';
+import {aftershock,decisionHint,witnessFor,restoreBreach} from './cellar.js';
 import {practiceCut} from './precision.js';
 import { lampLines } from './prologue.js';
 import {heroIcon,ages} from './growth.js';
 import {childGoal,CHILD,MARE,KUMO_RAIL} from './childhood.js';
-import {passage,awakening,schoolMark,sealReady} from './passage.js';
+import {passage,awakening,schoolMark,sealReady,lampPaving} from './passage.js';
 import {stations,available,winterGoal} from './winter.js';
 // The clearing is part of the seeded Floor 1 terrain. Coordinates are in tiles.
 export const landmarks=[
@@ -179,7 +179,8 @@ export function objective(f){
   if(f.dawn&&f.step===8&&f.age===12)return {...point(440.4,210.5),title:'Guide Daniel to the lamp',hint:'Walk north past the banners. Help Daniel rest at the birches.'};
   if(f.dawn&&f.step===1)return {...trail[1],title:'Get to Elias',
     hint:f.household?.thread||f.household?.response?'Go back inside. Elias needs you at the split boards.':'Elias has gone quiet. Follow the red thread and choose Enter cottage.'};
-  if(f.dawn&&f.step===0)return {...trail[0],title:'Reach the lamp',hint:'Get to the wayside lamp ahead. Light it before the bell sounds.'};
+  if(f.dawn&&f.step===0)return {...trail[0],...lampPaving,title:'Reach the lamp',hint:'Follow the road to the birches. Choose Light beside the lamp.'};
+  if(f.dawn&&f.step===4)return {...trail[4],...lampPaving,hint:'Walk back to the birches. Choose Leave tea beside the lamp.'};
   if(f.edition===1&&f.step===0&&f.seen?.snare)return {...trail[0],title:'Light the wayside lamp',
     hint:f.seen.snare==='free'?'The hare bolted west, for home. Follow it down the hunting path to the dark lamp.':'Follow the frozen tracks west along the hunting path to the lamp. Tap Light.'};
   if(f.step===19&&f.sealed)return {...trail[19],title:'The ward holds',hint:'Choose Seal at the red school post to finish the practical with Sen.'};
@@ -334,8 +335,17 @@ export function restoreStoryCursor(f){
   }
   if(f.dawn){
     if(typeof f.dawn!=='object'||Array.isArray(f.dawn))f.dawn={};
-    const trust=f.dawn.trust;
-    if(trust!=null&&(typeof trust!=='object'||Array.isArray(trust)))f.dawn.trust={};
+    for(const key of ['trust','visits','practice']){
+      const bucket=f.dawn[key];
+      if(bucket!=null&&(typeof bucket!=='object'||Array.isArray(bucket)))f.dawn[key]={};
+    }
+    // A string zero used to unlock Daniel’s spare line and familiar dialogue.
+    if(f.dawn.trust)for(const [name,value] of Object.entries(f.dawn.trust)){
+      const n=Number(value);
+      if(Number.isSafeInteger(n)&&n>0)f.dawn.trust[name]=n;
+      else delete f.dawn.trust[name];
+    }
+    if(f.edition===1&&!f.done)restoreBreach(f);
   }
 }
 // Explicit speaker credits keep narration and player choices separate.

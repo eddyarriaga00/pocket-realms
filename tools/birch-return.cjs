@@ -1,0 +1,133 @@
+// Cross the last stretch to the lamp with the game still rendering. Use
+// disposable saves and actual inputs to check the signal and the return path.
+const {webkit}=require('playwright'),assert=require('node:assert/strict');
+(async()=>{
+ const browser=await webkit.launch({executablePath:process.env.WEBKIT});
+ try{
+  for(const name of ['hunt','home','daniel','legacy','witness','tea','west','held']){
+   if(process.argv.length>2&&!process.argv.slice(2).includes(name))continue;
+   const wide=['home','daniel','witness'].includes(name);
+   const page=await browser.newPage({isMobile:true,hasTouch:true,serviceWorkers:'block',viewport:wide?{width:640,height:435}:{width:435,height:640}});
+   const errors=[];
+   page.on('pageerror',err=>errors.push(err.message));
+   page.on('console',m=>{if(/Game frame failed|checkpoint failed|shader error/i.test(m.text()))errors.push(m.text())});
+   page.setDefaultTimeout(22000);
+   await page.route('https://**',r=>r.abort());
+   await page.addInitScript(name=>{
+    const key='pocketrealms.save.v2';
+    if(localStorage.getItem(key))return;
+    const seen={waking:true,lantern:'passed',berries:true,tags:'passed',trunk:true,reach:true,banners:true};
+    const f={campaign:true,edition:1,step:0,age:12,mode:'standard',dawn:{intro:1,road:1,bridgeReply:true},seen};
+    if(name==='tea'||name==='west')Object.assign(f,{step:4,awakened:true,defeated:true,seen:{...seen,measure:true,farewell:'wick'}});
+    else if(name==='daniel')Object.assign(f,{step:8,awakened:true,rescue:'bridge',seen:{...seen,measure:true,farewell:'wick',railHome:true}});
+    else if(name!=='hunt'){
+      seen.measure=true;
+      f.step=2;
+      f.household={escape:'outside',thread:3,held:true,response:'warn',escapeItem:'scarf'};
+      f.promise='home';f.dawn.trust={Elena:1};
+      if(name==='held')Object.assign(f.household,{tug:true});
+      if(name==='legacy')Object.assign(f.household,{tug:true,slack:true,escape:'safe'});
+      if(name==='witness')Object.assign(f,{line:'2',dialogueStop:'farewell',household:{...f.household,tug:true,slack:true,escape:'safe'}});
+    }
+    const trailBonds={dog:{name:'Rowan',adopted:true,order:'follow',level:2,signal:'tap'}};
+    const approach=['hunt','daniel','tea'].includes(name);
+    const y=approach?215.7:name==='home'?206.8:210.5;
+    localStorage.setItem(key,JSON.stringify({v:3,wv:3,floor:1,x:(approach?441.18:name==='west'?438.25:440.45)*16,y:y*16,hp:118,maxHp:118,food:95,warm:98,
+      day:name==='held'?1:3,t:.25,name:'Ash',inv:{wood:7},lvl:5,xp:4,stats:{lostForest:f,trailBonds}}));
+   },name);
+   const state=()=>page.evaluate(()=>{
+    const p=__game.P,f=p.stats.lostForest;
+    return [p.x/16,p.y/16,f.step,f.line,f.away,f.household?.escape,document.querySelector('#quest')?.innerText,document.querySelector('#bUse')?.innerText,document.querySelector('#forestScene p')?.innerText];
+   });
+   const read=()=>page.evaluate(()=>__game.P.stats.lostForest);
+   const start=async()=>{
+    await page.tap('#start.ready #tapGo');
+    await page.waitForSelector('body.playing');
+    await page.waitForSelector('#boot',{state:'hidden'});
+    await page.waitForTimeout(750);
+   };
+   const reload=async()=>{await page.reload();await start()};
+   const shot=async id=>{if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/'+name+'-'+id+'.jpg'})};
+   const walk=async(key,verb)=>{
+    await page.evaluate(()=>{__r3.cam.yaw=0});
+    await page.keyboard.down(key);
+    // In free roam a hit can push us outside the trigger. Walk onto the
+    // paving before letting go, not just to the edge of the prompt.
+    try{await page.waitForFunction(verb=>
+      (verb!=='resume story'||__game.P.y/16<211.5)&&
+      document.querySelector('#bUse').innerText.toLowerCase().includes(verb),verb,{timeout:12000})}
+    finally{await page.keyboard.up(key)}
+    if(verb==='resume story')return;
+    await page.waitForTimeout(350);
+    console.log(name,await state());await shot('lamp');
+   };
+   const use=async text=>page.locator('#bUse').filter({hasText:text}).tap({timeout:3500});
+   const next=async()=>page.locator('#forestScene footer button').first().tap();
+   try{
+    await page.goto((process.env.BASE||'http://127.0.0.1:8203')+'/play.html');await start();
+    console.log(name,'start',await state());
+    if(name==='tea'||name==='west'){
+      if(name==='tea')await walk('w','leave tea');
+      await use('Leave tea');
+      await page.waitForSelector('#forestScene p');
+      assert.equal((await read()).step,5);
+      await next();await next();
+      assert.match(await page.innerText('#quest'),/Practice Eclipse/i);
+    }else if(name==='hunt'||name==='daniel'){
+      const verb=name==='hunt'?'Light':'Steady';
+      await walk('w',verb.toLowerCase());
+      await use(verb);await page.waitForSelector('#forestScene p');
+      console.log(await state());await shot('page');
+      if(name==='daniel'){
+        assert.match(await page.innerText('#forestScene p'),/knee buckles/);
+        await page.locator('#forestScene footer button').last().tap();
+        await reload();assert.equal((await read()).seen.rest,'shoulder');
+        assert.match(await page.innerText('#quest'),/safe road/i);
+      }else{
+        assert.match(await page.innerText('#forestScene p'),/spark/);
+        await next();await reload();
+        assert.match(await page.innerText('#forestScene p'),/north window/i);
+        await next();await next();
+        assert.match(await page.innerText('#quest'),/notch|red post/i);
+      }
+    }else if(name==='home'){
+      await walk('s','tug');await use('Tug');await reload();
+      assert.equal((await read()).household.tug,true);
+      await use('Tug');
+      await page.waitForFunction(()=>__game.P.stats.lostForest.household.slack);
+      await reload();await use('Look back');
+      await next();await next();
+    }
+    if(name==='held'){
+      await page.evaluate(()=>{__r3.cam.yaw=0});
+      await page.keyboard.down('s');
+      try{await page.waitForFunction(()=>__game.P.stats.lostForest.away)}
+      finally{await page.keyboard.up('s')}
+      await reload();
+      const f=await read();
+      assert.equal(f.storyPlace.label,'Tug once more');
+      assert.equal(f.household.tug,true);
+      assert.equal(f.household.slack,undefined);
+      await walk('w','resume story');await use('Resume story');
+      await use('Tug');
+      await page.waitForFunction(()=>__game.P.stats.lostForest.household.slack);
+      await use('Look back');await next();await next();
+    }
+    if(name==='legacy'){
+      await use('Look back');await next();await next();
+    }
+    if(!['hunt','daniel','tea','west'].includes(name)){
+      console.log('decision',await state());await shot('decision');
+      assert.equal(await page.locator('#forestScene h2').textContent({timeout:3500}),'Elena');
+      const wick=name==='held';
+      await page.locator('#forestScene footer button').nth(wick?1:0).tap();
+      const f=await read();
+      assert.equal(f.seen.farewell,wick?'wick':'wrist');
+      assert.equal(f.dawn.trust.Elena,1);
+    }
+    assert.deepEqual(errors,[]);console.log(name,'passed');
+   }catch(e){console.error(e.message,errors,await state());await shot('failure');process.exitCode=1}
+   finally{await page.close()}
+  }
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

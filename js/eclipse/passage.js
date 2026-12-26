@@ -62,7 +62,9 @@ const winterChoice=stop('winterChoice',440.5,201.9,'Rest','Your first winter','C
 ],null,[['stay','Stay at 12 · Open winter quests'],['grow','Three winters later · Age 15']]);
 // Stand on the paving beside the lamp. The old pole centre remains
 // inside the interaction radius for saves made before this change.
-const signal={...stops[2],x:440.4*16};
+export const lampPaving={x:440.4*16,y:210.5*16};
+const signal={...stops[2],...lampPaving};
+const rest={...stops[8],...lampPaving,hint:'Walk north to the lamp by the birches. Choose Steady to help Daniel sit down.'};
 // Keep the measuring cord and the supper detour, without revealing the child's origins.
 const rainPost={...stops[1],morning:true,lines:[
   ...stops[1].lines.slice(3,5),
@@ -87,6 +89,7 @@ export function passage(f){
   if(road)return road;
   if(f.step===5&&f.interlude==='winter')return winterChoice;
   if(f.step===2&&f.household?.escape==='outside'&&!f.seen?.farewell)return signal;
+  if(f.step===8&&f.dawn&&!f.seen?.rest)return rest;
   const s=f.step===19&&f.seen?.cart==='scout'?scout:stops[f.step];
   return s&&!f.seen?.[s.id]?s:null;
 }

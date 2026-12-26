@@ -31,9 +31,14 @@ export function chooseResponse(h,f,choice){
   memory.response=choice;
   memory.escapeItem=item;
   if(choice==='help')memory.thread=1;
-  const trust=f.dawn.trust??={};
-  trust[name]=(trust[name]||0)+1;
+  gainTrust(f,name);
   return [name,text];
+}
+
+export function gainTrust(f,name){
+  const trust=f.dawn.trust??={};
+  const previous=Number(trust[name]);
+  trust[name]=(Number.isSafeInteger(previous)&&previous>0?previous:0)+1;
 }
 
 export const escapeLine = {
@@ -51,3 +56,43 @@ export const aftershock = {
   freeze:'“Look at me. One, two. We can stay here till you’re ready for three.”'
 };
 export const witnessFor=choice=>Object.hasOwn(responses,choice)?responses[choice][0]:null;
+
+// The cord, window and farewell share a checkpoint across two chapters.
+// Only repair progress backed by a later action. Never infer a promise,
+// a witness, or how the player chose to keep the thread.
+export function restoreBreach(f){
+  const h=f.household;
+  if(!h||(f.step!==1&&f.step!==2))return;
+  if(witnessFor(h.response))h.escapeItem=responses[h.response][2];
+  else delete h.response;
+  if(Object.hasOwn(h,'thread')){
+    const n=Number(h.thread);
+    if(Number.isInteger(n)&&n>=1&&n<=3)h.thread=n;
+    else delete h.thread;
+  }
+  if(f.step===1){
+    if(h.held||h.escape==='open'||h.escape==='latched')h.thread=3;
+    if(h.thread||h.response){
+      (f.seen??={}).measure=true;
+      delete f.supperWalk;
+      delete f.line;delete f.interlude;delete f.dialogueStop;
+    }
+    return;
+  }
+  if(f.seen?.farewell){
+    if(h.escape==='outside')h.escape='safe';
+    delete f.line;delete f.interlude;delete f.dialogueStop;
+    return;
+  }
+  if(h.escape!=='outside'&&h.escape!=='safe')return;
+  if(h.slack)h.tug=true;
+  if(h.escape==='safe'&&(f.line!=null||f.dialogueStop==='farewell')){
+    f.interlude=true;f.dialogueStop='farewell';
+    f.line=Number.isInteger(f.line)&&f.line>=0&&f.line<=2?f.line:0;
+  }else{
+    // An interrupted pull has no dialogue page. Let the player finish the
+    // signal or look back again instead of replaying the cellar collapse.
+    if(h.escape==='safe'){h.escape='outside';h.tug=h.slack=true}
+    delete f.line;delete f.interlude;delete f.dialogueStop;
+  }
+}

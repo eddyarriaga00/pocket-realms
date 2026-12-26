@@ -73,7 +73,6 @@ for(let step=0;step<=20;step++){
 }
 assert.doesNotMatch(memories(state(15,{span:'32',marks:true})),/wants me to check/);
 assert.doesNotMatch(passage(state(20,{})).lines[0][2],/rope|lamp/);
-console.log('Held checkpoints, partial campaign records and entry point syntax passed');
 
 for(let step=0;step<trail.length;step++){
   const slot=state(step,{rest:'song',archive:'cuff'});
@@ -94,3 +93,48 @@ for(const college of [false,true]){
   restoreStoryCursor(replay);
   assert.deepEqual(replay,slot);
 }
+
+// The second pull, the cutaway and the witness are different checkpoints.
+// Restoring repeatedly must not convert any one into another or choose a reply.
+for(const [household,cursor,expected] of [
+  [{escape:'outside',tug:true},{line:1},'Tug once more'],
+  [{escape:'safe'},{},'At the birches'],
+  [{escape:'outside',slack:true},{},'At the birches'],
+  [{escape:'safe',slack:true},{line:'2',dialogueStop:'farewell'},'witness'],
+]){
+  const f={...state(2,{measure:true}),household:{response:'warn',...household},...cursor};
+  f.dawn.trust={Elena:1};
+  for(let i=0;i<2;i++){
+    restoreStoryCursor(f);
+    assert.equal(f.household.tug,true);
+    assert.equal(f.seen.farewell,undefined);
+    assert.equal(f.dawn.trust.Elena,1);
+    if(expected==='witness'){
+      assert.equal(f.interlude,true);
+      assert.equal(f.line,2);
+      assert.equal(passage(f).id,'farewell');
+    }else{
+      assert.equal(f.line,undefined);
+      assert.equal(objective(f).title,expected);
+    }
+  }
+}
+for(const farewell of ['wick','wrist']){
+  const f={...state(2,{measure:true,farewell}),household:{escape:'outside'},line:2,interlude:true};
+  restoreStoryCursor(f);
+  assert.equal(f.line,undefined);
+  assert.equal(f.interlude,undefined);
+  assert.equal(f.seen.farewell,farewell);
+  assert.equal(f.household.escape,'safe');
+  assert.equal(passage(f),null);
+}
+{
+  const f=state(9,{safeRoad:true,boundary:'promise'});
+  f.dawn.trust={Daniel:'0',Elena:'2'};
+  f.dawn.visits='yes';
+  restoreStoryCursor(f);
+  assert.deepEqual(f.dawn.trust,{Elena:2});
+  assert.deepEqual(f.dawn.visits,{});
+  assert.equal(passage(f).id,'guyRope');
+}
+console.log('Held checkpoints, partial campaign records and entry point syntax passed');
