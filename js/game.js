@@ -5795,18 +5795,24 @@ function cineStart(n, q, st) {
   if(!P.stats.lostForest?.college && st==='offer' && q.id==='s1' && P.stats.opening?.done && !P.stats.opening.skipped)
     speech="Zero. That’s what my reader says. See the three patches of static past the city lights? Break those slimes and let me scan you again. If that number changes, we’ll know you can grow without a licence.";
   if(!P.stats.lostForest?.college && st==='offer' && q.id==='s2' && bramMemory(P.stats.opening))speech=bramMemory(P.stats.opening)+' '+speech;
-  cine = { n, q, st, pages: cinePages(speech), i: 0, k: 0, margin: false };
+  const register=!!P.stats.lostForest?.college&&q.ch<=7;
+  document.body.classList.toggle('registerTalk',register);
+  cine = { n, q, st, pages: cinePages(speech), i: 0, k: 0, margin: false, register };
   $('#cine').setAttribute('aria-hidden','false'); document.body.classList.add('scene'); paused = true; holdAtk = false; input.x = input.y = 0;
   if(q.id==='s6'&&P.stats.lostForest?.college)sfx(st==='offer'?'circuitRing':'equip');
   if (st === 'offer') { const c = $('#chap'); c.querySelector('small').textContent = `${inTale()?'ECLIPSE':'THE LONG DIVE'} · ${assignmentLabel(q).toUpperCase()}`; c.querySelector('b').textContent = q.title; c.querySelector('span').textContent = n.name; c.classList.remove('on'); void c.offsetWidth; c.classList.add('on'); sfx('page'); }
   return true;
 }
-function cineEnd() { if (!cine) return; cine = null; $('#cine').setAttribute('aria-hidden','true'); document.body.classList.remove('scene'); $('#chap').classList.remove('on'); paused = overlayOpen(); }
+function cineEnd() { if (!cine) return; if(cine.register)$('#cineSkip').textContent='Skip ››'; cine = null; $('#cine').setAttribute('aria-hidden','true'); document.body.classList.remove('scene','registerTalk'); $('#chap').classList.remove('on'); paused = overlayOpen(); }
 function cineShow() { // the current page, typed out
   const c = cine; if (!c) return; const tx = c.margin ? c.q.sys : c.pages[c.i], last = c.margin || c.i >= c.pages.length - 1;
   if (SET.instant) c.k = tx.length;
   if (c.drawnPage !== c.i || c.drawnMargin !== c.margin) {
     c.drawnPage = c.i; c.drawnMargin = c.margin;
+    if(c.register){
+      $('#talk').scrollTop=0;
+      $('#cineSkip').textContent=c.margin?'Close': 'Skip ››';
+    }
     $('#cinePrev').hidden = c.margin || c.i === 0;
     $('#cineCount').textContent = c.margin || c.pages.length < 2 ? '' : (c.i+1) + ' / ' + c.pages.length;
   }
@@ -5827,7 +5833,11 @@ $('#cinePrev').addEventListener('click', () => {
   if (!cine || cine.margin || cine.i < 1) return;
   cine.i--; cine.k = cine.pages[cine.i].length; cineShow(); sfx('page');
 });
-$('#cineTap').addEventListener('click', () => cineNext());
+// The register caption grows as the speaker talks. Taps in the space
+// between it and the actor also advance, Back and Skip keep their own action.
+$('#cine').addEventListener('click',e=>{
+  if(e.target===e.currentTarget||e.target.id==='cineTap')cineNext();
+});
 $('#talk').addEventListener('click', e => { if (cine && !e.target.closest('button')) cineNext(); }); /* the whole caption advances a scene, not only the words */
 $('#cineSkip').addEventListener('click', e => { e.stopPropagation(); const c = cine; if (!c) return; if (c.margin) { closeTalk(); return; } $('#chap').classList.remove('on'); c.i = c.pages.length - 1; c.k = c.pages[c.i].length; cineShow(); sfx('ui'); });
 function watchPractice(n){
@@ -5887,7 +5897,8 @@ function renderTalk() {
   if(P.stats.lostForest?.campaign)actions.insertAdjacentHTML('beforeend','<button data-talk="chat">Just talk</button>');
   if (other) actions.insertAdjacentHTML('beforeend', `<button data-talk="switch">${questState(other) === 'ready' ? '✓ ' : ''}${other.ch ? 'Main story' : 'Side quest'}</button>`);
   for (const x of interviews(n)) actions.insertAdjacentHTML('beforeend', `<button data-talk="ask" data-request="${x.id}">Ask · ${x.title}</button>`);
-  if (n.shop) $('#talkBtns').insertAdjacentHTML('afterbegin', '<button data-talk="shop">🛒 Trade</button>');
+  if (n.shop) $('#talkBtns').insertAdjacentHTML(cine?.register?'beforeend':'afterbegin',
+    cine?.register?'<button data-talk="shop">Trade</button>':'<button data-talk="shop">🛒 Trade</button>');
   if(trader){
     if(r3&&!ROOM.inside&&(n.id==='ilsa'||n.id==='bram'))
       actions.insertAdjacentHTML('beforeend','<button data-talk="practice">'+(n.id==='ilsa'?'Coach the students':'Coach the blade trial')+'</button>');
@@ -6144,7 +6155,10 @@ $('#talk').addEventListener('click', e => {
   if (a === 'accept' && !nq().on[q.id]) {
     const accept=response=>{
       if(talkNpc!==n||nq().on[q.id]||nq().done[q.id])return;
-      if(q.id==='s6'&&response)f.seen.postReply=response;
+      if(q.id==='s6'&&response){
+        f.seen.postReply=response;
+        applyForestArrival(f);
+      }
       if(q.id==='s1'&&P.stats.lostForest?.college){
         const entry=b.dataset.entry;
         if(entry!=='lamp'&&entry!=='well')return;
@@ -13197,7 +13211,8 @@ const G3 = {
   fwSound: (k, x, z) => { const d = Math.hypot(x * T - P.x, z * T - P.y) / T; setTimeout(() => sfx(k === 'boom' ? (d < 58 ? 'fwBoom' : 'fwFar') : 'fwLaunch'), Math.min(2500, d * 22)); if (k === 'boom' && !(P.stats.fwSeen === clock.day)) { P.stats.fwSeen = clock.day; P.stats.fireworks = (P.stats.fireworks || 0) + 1; toast('Fireworks over Aozora! Drag the view upward to watch.', 3400); } }, get ice() { return ice; }, shardsNear: (x, y, r) => SHARDS.visible(x, y, r), auraOf: e => ELEM.aura(e), shieldOf: e => e.shield ? { el: e.shield.el, k: e.shield.hp / e.shield.max, f: e.shield.flash || 0 } : null, get stars() { return WANTED.stars; }, get impacts() { return impacts; }, get critters() { return critters; },
   eVar, get thugs() { return BRAWL.view(); }, get workout() { return P.workout; }, get glider() { return GLD.on; }, get fishing(){return fishing;}, get board() { return SKATE.view(); }, get cut() { return !SET.reduceMotion && CUTS && CUTS.view(); }, get cinePage() { return cine ? (cine.margin ? 9 : cine.i) : -1; }, get fightMarks() { return BRAWL.marks(); }, get ribbons() { return ribbons; }, get ghosts() { return ghosts; }, get rooms() { return rooms; },
   get measureScene(){return this.registerScene&&cine.q.id==='s6'&&cine.st},
-  get registerScene(){return !SET.reduceMotion&&P.stats.lostForest?.college&&cine?.q?.ch<=7&&FLOOR===1&&!G3.indoor},
+  get registerScene(){return !!cine?.register&&!SET.reduceMotion&&FLOOR===1&&!G3.indoor},
+  get cineSpeaking(){return !!cine&&!cine.margin&&cine.k<cine.pages[cine.i].length},
   get trial() { return trial; }, get indoor() { return indoor || KON.inside || SUB.inside || HOME.inside || ROOM.inside; }, get talkNpc() { return talkNpc; }, get cine() { if (SET.reduceMotion) return null; return (cine && cine.n) || (BOND && BOND.focus) || null; }, get target() { const t = P.target; return t && !t.dead && !P.dead ? t : null; },
   get building(){return buildOn && !P.dead;},
   get build() {

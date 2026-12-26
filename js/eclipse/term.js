@@ -64,7 +64,7 @@ function restoreCounters(stats,quests){
   }
 }
 
-// These seven lessons unlock in order. A later active lesson proves the
+// Field book lessons unlock in order. A later active lesson proves the
 // earlier handoffs, but reveals neither the player's choices nor rewards.
 export function restoreTerm(stats,quests){
   const f=stats.lostForest,admitted=f?.campaign&&f.done&&f.college;
@@ -76,11 +76,12 @@ export function restoreTerm(stats,quests){
   f.awakened=true;
   if(!q)return;
   const on=q.on??={},done=q.done??={};
-  // Lesson eight is unlocked only by the witness handoff. Its presence
-  // prevents repeating first-term rewards when the last stamp is missing.
-  let later=!!(on.s8||done.s8);
-  for(let index=7;index>0;index--){
+  // A torn ledger can lose more than one stamp. Walk backwards from
+  // the last known story lesson, never an errand or an unknown save key.
+  let later=false;
+  for(let index=quests?50:8;index>0;index--){
     const id='s'+index;
+    if(index>8&&quests.get(id)?.ch!==index)continue;
     if(later&&!done[id])done[id]=1;
     if(done[id]){
       delete on[id];
@@ -111,6 +112,8 @@ export function termChapters(f){
   const home=f.seen?.promiseHome==='letters'
     ? ' On market day I wrote to Daniel, “I made a friend.”'
     : f.seen?.promiseHome==='visits'?' I folded the rubbing into my coat to show Daniel at first snow.':'';
+  const afterKnock=f.seen?.postReply==='answer'?'Leave both books shut. Last night I heard the pages tapping back. ':
+    f.seen?.postReply==='silence'?'Take your coat. I moved the cupboard outside. I can still hear it. ':'';
   const named=f.signature==='name', sign=named?'my name':f.signature==='moon'?'a crescent':'a mark';
   const witness=named?'Bram read me your name this morning. By lunch, two letters had gone missing.':
     f.signature==='moon'?'Bram brought me a rubbing of your crescent. Look. A second crescent has appeared beside it.':'Bram says you broke the twentieth mark.';
@@ -157,7 +160,7 @@ export function termChapters(f){
       title:'Five Sets of Tracks',goal:'Hunt 3 rime wolves beyond the ward',
       offer:'I know that handwriting. Corin wrote the names on our bags the night we left Vigil Square. I carried every bag home alone. From the second night on, rime wolves walk our old route. Hunt three beyond the green boundary and see where they stop. Before you go, listen to this.',
       wait:'On the second night or later, hunt three rime wolves beyond the green boundary. Leave the bell alone unless you’re ready to face the Hollow.',
-      done:'The practice yard? Corin made us run that circuit blind. He used to tap his ring on the post at the finish so we could find it by sound. Bram still has that post. Ask him why the marks stop.',
+      done:'Let me see your map. All three trails stop here, on the very same stone. That was the finish of our practice yard. Corin made us run that circuit blind. He used to tap his ring on the post at the finish so we could find it by sound. Bram still has that post. Ask him why the marks stop.',
       sys:'One route replaying. Five runners missing.',
       beat:'Five candles answered the bell. Three rime wolves followed the old practice route to Corin’s post. Bram kept it.'
     },
@@ -165,7 +168,7 @@ export function termChapters(f){
       title:'The Mark Above the Line',
       offer:'Ilsa sent you? She made me promise to burn this post when the yard closed. I tried. The next morning it was standing in the ashes. Each morning he held his sword flat against this wood. Twenty mornings, twenty cuts. After that the blade fell into the same groove, every time. Bring an Iron Blade and we’ll see where yours lands. First, help me measure his last cut.',
       wait:'The crags have veins of orange iron. Forge an Iron Blade in Backpack → Craft. If you’ve already made a stronger blade, bring that.',
-      done:'Keep the edge level. Easy. There. See the white slash above the red line? Corin tried for years to do that. His name used to be here too. The wood has forgotten it. What shall I cut above your mark? Your name, or a crescent moon?',
+      done:afterKnock+'Keep the edge level. Easy. There. See the white slash above the red line? Corin tried for years to do that. His name used to be here too. The wood has forgotten it. What shall I cut above your mark? Your name, or a crescent moon?',
       sys:named?'Bram carves your name. A violet shadow slips out of the letters.':f.signature==='moon'?'Bram cuts a crescent. A second curve begins beneath the grain.':'A second line appears beneath the grain.',
       beat:'My blade cut above the twentieth mark. '+(named||f.signature==='moon'?'I asked Bram to carve '+sign+' above it. ':'')+'Nettle has the rubbing.'
     },
@@ -173,7 +176,7 @@ export function termChapters(f){
       title:'Someone to Remember',
       offer:witness+' When Corin disappeared, his sister forgot his face. I could still tell her which foot he led with. We used to spar. Form a party and win a friendly duel with a wanderer. Ask what they saw. First, let’s see what you remember.',
       wait:'Tap a nearby wanderer. Choose Invite to party and win a Duel. Either order is fine. I’ll keep the rubbing by the stove.',
-      done:'Your partner says you shift your weight just before you turn. I’ve seen that turn. Elias wore a hollow in the kitchen floor teaching it to Corin. Here, take the rubbing. Every line is back.',
+      done:'Your partner says you shift your weight just before you turn. I’ve seen that turn. Elias wore a hollow in the kitchen floor teaching it to Corin. Here, take the rubbing. '+(named?'Read your name. Every letter is back.':f.signature==='moon'?'One crescent. Just the one you chose.':'Every line is back.'),
       sys:'Witness present. Both records retained.'+home,
       beat:'My sparring partner remembered a detail of my stance. When I came home, the rubbing was whole again.'+home
     }

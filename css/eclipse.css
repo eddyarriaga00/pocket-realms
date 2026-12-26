@@ -1907,3 +1907,71 @@ body.r3d.termHud:not(.contrast) #hud {
   @container gear (width < 122px){body.termHud #hotbar #hbW .hbs{--slots:min(2,var(--gear-count,4))}}
   @container gear (width < 80px){body.termHud #hotbar #hbW .hbs{--slots:1}}
 }
+
+/* The register. Keep the last line of testimony with the player's reply. */
+body.scene.r3d.registerTalk {
+  & #cine {pointer-events:auto;background:linear-gradient(#09070dde,transparent 17%,transparent 39%,#09070daa 61%,#09070d)}
+  & #cine .bar {display:none}
+  & #cine :is(#cineSkip,#cinePrev,#cineCount) {
+    top:calc(var(--st) + 5px);height:44px;border-radius:1px;color:var(--bone);
+    font:600 14px var(--book);background:#0d0911ba;border-color:#debf9288;
+    padding:0 12px;transition:none;
+  }
+  & #cine #cineCount {
+    background:none;color:#f0cd9f;font:500 13px var(--caps);text-shadow:0 1px 4px #07060a;
+    left:auto;right:calc(var(--sr) + 80px);transform:none;
+  }
+  & #cine #cinePrev {left:calc(var(--sl) + 10px)}
+  & #cine #cineSkip {right:calc(var(--sr) + 10px)}
+  & #chap {display:none}
+  & #cineTap {bottom:61%}
+  & #talk.open {
+    grid-template-columns:minmax(0,1fr);grid-auto-rows:max-content;
+    left:0;right:0;bottom:0;gap:7px;padding:32px max(14px,var(--sr)) calc(var(--sb) + 10px) max(14px,var(--sl));
+    background:linear-gradient(transparent,#09070dec 40px,#09070d 88%);border-radius:0;
+    max-height:calc(var(--app-h) * .61 - var(--st));overscroll-behavior:contain;
+    animation:none;scroll-padding-block:10px;
+  }
+  & #talkName b {font:600 18px/1.2 var(--caps);letter-spacing:.08em;color:#f3c599}
+  & #talkName small {display:none}
+  & #talkName::after {display:none}
+  & #talk.margin .thead {display:none}
+  & #talk #talkText {
+    width:min(100%,34em);justify-self:center;overflow:visible;min-height:0;
+    font:400 18px/1.22 var(--book);text-wrap:pretty;color:var(--bone);
+  }
+  & #talk.margin #talkText {font-style:italic;color:#ebdafa}
+  & #talk.margin #talkText::before {font:600 13px var(--caps)}
+  & #talk #talkText.more::after {content:' ›';display:inline;color:#edc493;animation:none}
+  & #talk #talkQuest {
+    width:min(100%,480px);border:solid #d9b88657;border-width:1px 0;border-radius:0;
+    padding:6px 0;gap:2px;background:none;text-align:center;justify-items:center;
+  }
+  & #talkQuest b {font:600 13px/1.2 var(--caps);color:#efbaca}
+  & #talkQuest span,& #talkQuest small {font:400 15px/1.1 var(--book);color:var(--bone);justify-content:center}
+  & #talkQuest small,& #talkQuest em {color:#d1bfa7}
+  & #talk #talkBtns {gap:5px;justify-self:center;width:min(100%,520px)}
+  & #talk #talkBtns button {
+    flex:1 0 auto;max-width:100%;min-height:44px;padding:4px 10px;white-space:normal;
+    color:var(--bone);border:1px solid #ecd2ae61;background:#e6d8c309;
+    font:500 16px/1.12 var(--book);border-radius:1px;box-shadow:none;
+  }
+  & #talk #talkBtns button.go {
+    color:#ffe3af;border-color:#e1b578bf;background:linear-gradient(105deg,#62402894,#3c2724ad);
+    font-weight:600;flex-basis:100%;
+  }
+  & #talk #talkBtns button:is([data-sign],[data-entry]) {flex:1 1 45%}
+  & #talk #talkBtns button:active {background-color:#854f3e}
+  &.largeText #talk :is(#talkText,#talkBtns button) {font-size:19px}
+  @media (min-aspect-ratio:23/20) {
+    & #cineTap {right:53%;bottom:0}
+    & #cine {background:linear-gradient(90deg,transparent 34%,#09070dec 49%,#09070d),linear-gradient(#09070da1,transparent 24%,transparent 74%,#09070d99)}
+    & #talk.open {
+      left:47%;right:0;top:calc(var(--st) + 50px);max-height:none;
+      padding:4px max(12px,var(--sr)) calc(var(--sb) + 8px) 8px;
+      background:none;align-content:safe center;gap:5px;
+    }
+    & #talk #talkText {font-size:17px}
+    & #talk #talkBtns button {padding-inline:6px;font-size:15px}
+  }
+}

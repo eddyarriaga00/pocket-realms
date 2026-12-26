@@ -56,13 +56,38 @@ const lessons=[
       assert.deepEqual(await p.evaluate(()=>__game.cineS),{q:id,st:'ready'});
       if(i%2)await p.tap('#cineTap');
       await p.tap('#cineSkip');
+      // Skipping can reveal choices. Returning one page must hide them
+      // and stop the previous press from confirming a reward.
+      if(await p.isVisible('#cinePrev')){
+        await p.tap('#cinePrev');
+        assert.equal(await p.isVisible('#talkBtns'),false);
+        const width=p.viewportSize().width;
+        if(width===435)await p.touchscreen.tap(218,300);
+        else await p.tap('#cineTap');
+        await p.waitForFunction(()=>{
+          const [at,total]=document.querySelector('#cineCount').textContent.split('/').map(Number);
+          return at===total;
+        });
+        await p.tap('#cineSkip');
+      }
+      assert.equal(await p.isVisible('body.registerTalk #talkBtns'),true);
       const before=await snapshot();
       const rate=await p.evaluate(()=>termRate());
       assert.deepEqual([before.lvl,before.xp],[3,100]);
       const button=id==='s6'?'[data-sign=moon]':'[data-talk=done]';
       if(process.env.SHOTS)await p.waitForTimeout(750);
       if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/'+id+'.png'});
-      await p.tap('#talkBtns '+button);
+      const action=p.locator('#talkBtns '+button);
+      const usable=await action.evaluate(b=>{
+        const r=b.getBoundingClientRect();
+        return r.height>=44&&r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight&&
+          b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+      });
+      assert.ok(usable,id+' action visible and reachable');
+      await action.tap();
+      const claimed=await snapshot();
+      assert.deepEqual([claimed.lvl,claimed.xp],[4,before.xp+Math.round(xp*rate)-105]);
+      assert.equal(await p.textContent('#cineSkip'),'Close');
       await p.reload();await start();
       if(id==='s7')await p.waitForSelector('#quest:has-text("First term complete")');
       const after=await snapshot();

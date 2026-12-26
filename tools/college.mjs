@@ -343,6 +343,26 @@ for(const ledger of ['on','done']){
   restoreTerm(stats);
   assert.deepEqual(stats,saved);
 }
+// A later lesson proves the whole chain. Only known story IDs count.
+const fieldBook=new Map(Array.from({length:50},(_,i)=>['s'+(i+1),{ch:i+1}]));
+for(const [id,expected] of [['s10',9],['s50',49],['s51',0],['k4',0]]){
+  const stats={lostForest:{campaign:true,done:true,college:true},npcDone:7,
+    nq:{on:{[id]:{base:3}},done:{}}};
+  restoreTerm(stats,fieldBook);
+  assert.equal(Object.keys(stats.nq.done).length,expected);
+  assert.deepEqual(stats.nq.on,{[id]:{base:3}});
+  assert.equal(stats.lostForest.signature,undefined);
+  assert.equal(stats.lostForest.entry,undefined);
+  assert.equal(stats.npcDone,7);
+  const saved=clone(stats);
+  restoreTerm(stats,fieldBook);
+  assert.deepEqual(stats,saved);
+}
+assert.match(termChapters({seen:{postReply:'answer'}}).s6.done,/pages tapping/);
+assert.match(termChapters({seen:{postReply:'silence'}}).s6.done,/cupboard outside/);
+assert.doesNotMatch(termChapters({}).s6.done,/pages tapping|cupboard outside/);
+assert.match(termChapters({signature:'moon'}).s7.done,/One crescent/);
+assert.match(termChapters({signature:'name'}).s7.done,/Every letter/);
 const oldLedger={lostForest:{campaign:true,done:true,college:true},k:{wolf:'5',slime:'12'},nq:{on:[],done:[]}};
 restoreTerm(oldLedger);
 oldLedger.nq.on.s5={base:'4'};

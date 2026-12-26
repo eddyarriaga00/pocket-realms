@@ -4,6 +4,26 @@ import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {swatch} from './masonry.js';
 
+// Hold the witness on the same side as pages turn. Aim across the
+// room in landscape to leave the right half clear for the field book.
+export function registerShot(camera,look,p,n,tile,ground,page,time,measure,gentle){
+  const aspect=camera.aspect,wide=aspect>=1.15;
+  const u=gentle?0:Math.min(1,time/4.6),push=u*u*(3-2*u);
+  const close=page%2===1,post=!!measure;
+  const yaw=Math.atan2(p.x-n.x,p.y-n.y)-(close?.19:.38)+push*.06;
+  const x=n.x/tile,z=n.y/tile,eye=ground+.99;
+  const half=Math.tan(camera.fov*Math.PI/360);
+  const hat=n.id==='ilsa';
+  const span=post?.65:close?(hat?.56:.455):(hat?.62:.54);
+  const distance=Math.max(span, (post?.397:.205)/(aspect*(wide?.46:1)))/half*(1-.063*push);
+  const cx=wide?(post?.14:.224):(post?.31:.5);
+  const cy=wide?.40:page===9?.36:hat?.316:.275;
+  camera.position.set(x+distance*Math.sin(yaw),eye,z+distance*Math.cos(yaw));
+  const aim=yaw-Math.atan((1-2*cx)*aspect*half);
+  look.set(camera.position.x-distance*Math.sin(aim),eye-distance*(1-2*cy)*half,
+    camera.position.z-distance*Math.cos(aim));
+}
+
 export function makeRegister(){
   const room=new T.Group(),batches=new Map();
   room.name='Aetheris register';

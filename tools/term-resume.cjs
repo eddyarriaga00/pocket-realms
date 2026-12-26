@@ -5,6 +5,7 @@ const watch=require('./insert-helper.cjs');
 (async()=>{
  const browser=await webkit.launch({executablePath:process.env.WEBKIT});
  const cases={
+   later:{on:{s9:{base:0},s2:{base:1}},done:{s6:1}},
    book:{on:{s1:{}},forest:{entry:'lamp'}},
    tracks:{on:{s5:true},forest:{entry:'well'}},
    pin:{done:{s1:1}},
@@ -33,6 +34,7 @@ const watch=require('./insert-helper.cjs');
          Object.assign(P,{x:n.x+16,y:n.y+15});
          openTalk(n);
         },
+        persist(){save(true)},
         check(){
          const q=storyNow();
          return [q.id,questState(q),nqProg(q),nq().on[q.id]?.base];
@@ -65,7 +67,18 @@ const watch=require('./insert-helper.cjs');
    await p.goto((process.env.BASE||'http://127.0.0.1:8203')+'/play.html');
    await start();
    console.log(id,await read());
-   if(id==='book'||id==='tracks'){
+   if(id==='later'){
+     const inspect=()=>p.evaluate(()=>{
+       const {stats,xp,lvl}=__game.P;
+       return [termProbe.check()[0],Object.keys(stats.nq.done).length,Object.keys(stats.nq.on),xp,lvl];
+     });
+     const before=await inspect();
+     assert.deepEqual(before.slice(0,3),['s9',8,['s9']]);
+     assert.equal((await story()).signature,undefined);
+     await p.evaluate(()=>termProbe.persist());
+     await reload();
+     assert.deepEqual(await inspect(),before);
+   }else if(id==='book'||id==='tracks'){
      const q=id==='book'?'s1':'s5',base=id==='book'?4:9;
      assert.deepEqual(await read(),[q,'busy',0,base]);
      await p.evaluate(()=>termProbe.hunt(2));

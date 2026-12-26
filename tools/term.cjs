@@ -9,10 +9,14 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
    p.setDefaultTimeout(18000);
    const errors=[];
    p.on('pageerror',e=>errors.push(e.message));
+   await p.route('https://**',r=>r.abort());
    await p.route('**/game.js*',async route=>{
      const r=await route.fetch();
      await route.fulfill({response:r,body:await r.text()+`
        window.termTest={
+         framed(){
+           return [...__r3.chars.values()].filter(c=>c.ch.mesh.layers.isEnabled(2)).map(c=>c.ch.look.relation).join(',');
+         },
          arrive(){
            closeTalk();
            const f=P.stats.lostForest={campaign:true,edition:1,done:true,college:true,age:18,step:21,score:100,seen:{farewell:'wrist',straggler:true},rescue:'bridge'};
@@ -58,7 +62,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
    await p.screenshot({path:'/tmp/term-'+entry+'.png'});
    await p.tap('#talkBtns [data-entry='+entry+']');
    await p.waitForFunction(()=>termTest.read()[1]);
-   await p.waitForFunction(()=>!__r3.chars.get(__game.P).ch.mesh.layers.isEnabled(2));
+   await p.waitForFunction(()=>!termTest.framed());
    const expected=[entry,true,entry==='lamp'?'Two little tugs. Safe.':'The boy made it home.'];
    assert.deepEqual(await p.evaluate(()=>termTest.read()),expected);
    await p.reload();await p.tap('#start.ready #tapGo');
@@ -67,7 +71,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
    await p.evaluate(()=>{termTest.next('s1');termTest.visit('bram')});
    await p.waitForSelector('body.scene');
    await p.tap('#cineSkip');
-   await p.waitForFunction(()=>__r3.chars.get(__game.P).ch.mesh.layers.isEnabled(2)&&__r3.cineDbg().cineK>.9);
+   await p.waitForFunction(()=>termTest.framed()==='Bram'&&__r3.cineDbg().cineK>.9);
    await p.waitForTimeout(400);
    const smith=await p.evaluate(()=>{
      const ch=[...__r3.chars.values()].find(c=>c.ch.look.relation==='Bram')?.ch;
@@ -80,7 +84,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
    await p.screenshot({path:'/tmp/term-bram-'+entry+'.png'});
    await p.tap('#talkBtns [data-talk=bye]');
    await p.waitForSelector('#talk.open',{state:'detached'});
-   await p.waitForFunction(()=>!__r3.chars.get(__game.P).ch.mesh.layers.isEnabled(2));
+   await p.waitForFunction(()=>!termTest.framed());
    await p.evaluate(()=>{termTest.next('s2');termTest.visit('pell')});
    await p.tap('#cineSkip');
    await p.waitForFunction(()=>__r3.cineDbg().cineK>.9);
@@ -96,7 +100,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
    await p.screenshot({path:'/tmp/term-pell-'+entry+'.png'});
    await p.tap('#talkBtns [data-talk=bye]');
    await p.waitForSelector('#talk.open',{state:'detached'});
-   await p.waitForFunction(()=>!__r3.chars.get(__game.P).ch.mesh.layers.isEnabled(2));
+   await p.waitForFunction(()=>!termTest.framed());
    await p.evaluate(()=>{termTest.next('s3');termTest.visit('nettle')});
    await p.tap('#cineSkip');
    await p.waitForFunction(()=>__r3.cineDbg().cineK>.9);
@@ -119,20 +123,20 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
    await p.tap('#cineSkip');
    await p.tap('#talkBtns [data-talk=bye]');
    await p.waitForSelector('#talk.open',{state:'detached'});
-   await p.waitForFunction(()=>!__r3.chars.get(__game.P).ch.mesh.layers.isEnabled(2));
+   await p.waitForFunction(()=>!termTest.framed());
    await p.evaluate(()=>{termTest.next('s4');termTest.visit('ilsa')});
-   await p.waitForFunction(()=>__game.cineS?.q==='s5'&&__r3.chars.get(__game.P).ch.mesh.layers.isEnabled(2)&&__r3.cineDbg().cineK>.9);
+   await p.waitForFunction(()=>__game.cineS?.q==='s5'&&termTest.framed()==='Ilsa'&&__r3.cineDbg().cineK>.9);
    await p.tap('#cineSkip');
    await p.waitForTimeout(500);
    await p.screenshot({path:'/tmp/term-vigil-'+entry+'.png'});
    await p.tap('#talkBtns [data-talk=bye]');
-   await p.waitForFunction(()=>!__r3.chars.get(__game.P).ch.mesh.layers.isEnabled(2));
+   await p.waitForFunction(()=>!termTest.framed());
    await p.evaluate(()=>{termTest.next('s5');termTest.visit('bram')});
    await p.tap('#cineSkip');
    await p.waitForFunction(()=>__game.cineS?.q==='s6'&&__r3.cineDbg().cineK>.9&&__r3.scene.getObjectByName('EclipseNotch')?.visible===false);
    await p.screenshot({path:'/tmp/term-post-'+entry+'.png'});
    await p.tap('#talkBtns [data-talk=accept]');
-   await p.waitForFunction(()=>!__r3.chars.get(__game.P).ch.mesh.layers.isEnabled(2));
+   await p.waitForFunction(()=>!termTest.framed());
    const sign=entry==='lamp'?'name':'moon';
    await p.evaluate(()=>{__game.P.blade=3;termTest.visit('bram')});
    await p.tap('#cineSkip');

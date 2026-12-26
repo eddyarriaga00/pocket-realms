@@ -35,7 +35,7 @@ import {paving,bunting,tintPosts} from './causeway.js';
 import {streetLight} from './lanework.js';
 import {keepers as roadside} from '../eclipse/keepers.js';
 import {termCast} from '../eclipse/term.js';
-import {makeRegister,mountMeasure} from './register.js';
+import {makeRegister,mountMeasure,registerShot} from './register.js';
 import {heroAge} from '../eclipse/growth.js';
 import {SNARE} from '../eclipse/passage.js';
 import {onBenchDuty,keepOpen,nearSite,inWard,wardClutter,inClearing,clearingClutter,onPractical} from '../eclipse/forest.js';
@@ -2988,7 +2988,7 @@ export async function createR3D(G) {
       if(e.hit&&c.ringHit!=null&&!resume)flinch(c.ch);
       c.ringHit=e.hit;
     }
-    animate(c.ch, G.hitStop > 0 ? dt * .12 : dt, { art:st.art, ring:st.ring, look:gazeAt, back:c.back, twist:c.twist, aerial:st.aerial, stance:st.stance, boxing:st.boxing, swim:!!st.swim, down:st.down?c.fall:0, keepsake:hero&&(e.stats.lostForest?.seen?.farewell==='wrist'||st.chore?.work==='keepThread'||st.chore?.work==='breakGrip'), chore:st.crawl?null:st.chore||(st.rainshade?rainPose:null), /* on hands and knees the hands are on the ground, not on the jar */ kneel:st.kneel, seated:st.seated, splint:st.splint, skating:st.skating, gentle:G.gentle, listening:st.listening, bow:st.bow, air:st.air, dash:st.dash, grip:st.grip, jumpPhase:st.jumpPhase, speed: st.jog ? st.jog : st.still ? 0 : c.sp / PS * 0.8 / Math.max(.6, height), crouch: st.crouch, crawl: st.crawl, pick: st.pick, pickAt: st.pickAt, talk: st.talk, dance: st.dance, cast: st.cast, aim: c.ch.aimNow, recoil: c.ch.recoil });
+    animate(c.ch, G.hitStop > 0 ? dt * .12 : dt, { testimony:st.testimony, measure:st.measure, art:st.art, ring:st.ring, look:gazeAt, back:c.back, twist:c.twist, aerial:st.aerial, stance:st.stance, boxing:st.boxing, swim:!!st.swim, down:st.down?c.fall:0, keepsake:hero&&(e.stats.lostForest?.seen?.farewell==='wrist'||st.chore?.work==='keepThread'||st.chore?.work==='breakGrip'), chore:st.crawl?null:st.chore||(st.rainshade?rainPose:null), /* on hands and knees the hands are on the ground, not on the jar */ kneel:st.kneel, seated:st.seated, splint:st.splint, skating:st.skating, gentle:G.gentle, listening:st.listening, bow:st.bow, air:st.air, dash:st.dash, grip:st.grip, jumpPhase:st.jumpPhase, speed: st.jog ? st.jog : st.still ? 0 : c.sp / PS * 0.8 / Math.max(.6, height), crouch: st.crouch, crawl: st.crawl, pick: st.pick, pickAt: st.pickAt, talk: st.talk, dance: st.dance, cast: st.cast, aim: c.ch.aimNow, recoil: c.ch.recoil });
     /* Footing. On a slope each foot finds its own ground: the hips settle to the lower foot and the knee of the
        higher one bends, so nobody floats over a dip or sinks a boot into a bank. Near people only. */
     { const F=c.foot||(c.foot={L:0,R:0,off:0}); if(hero)globalThis.__foot=F; const ok=(hero||dP<9*TS)&&!G.indoor&&!st.air&&!st.swim&&!st.down&&!st.ride&&!st.seated&&!st.skating&&!st.aerial&&!st.lift&&!st.alt&&!st.roll&&!st.pitch&&!st.crouch&&!st.crawl;
@@ -4882,7 +4882,16 @@ export async function createR3D(G) {
     }
     // in the city the other players dress for the street
     for (const b of G.bots) { const c = person(b, residentLook(b,false), b.x, b.y, null, dt, { idleYaw: Math.PI / 2 - (DIRS[b.face] ?? Math.PI / 2), hide: b.iT > 0.4 && Math.floor(t * 14) % 2 }); if (!c) continue; if (b.atkT > c.atk + 0.05) swing(c.ch, 0.3); c.atk = b.atkT || 0; }
-    for (const n of G.npcs) { const near = Math.hypot(n.x - P.x, n.y - P.y) < 80; person(n, residentLook(n,true), n.x, n.y, null, dt, { idleYaw: near ? Math.atan2(P.x - n.x, P.y - n.y) : n.post ? Math.PI / 2 - (DIRS[n.face] ?? 0) : (h2(n.x, n.y) - 0.5) * 1.2, talk: G.talkNpc === n || !!n.cutTalk, dance: !!n.party, snap: 5 }); }
+    const termSpeaker=G.registerScene?G.cine:null;
+    for (const n of G.npcs) {
+      const focused=n===termSpeaker,near=focused||Math.hypot(n.x-P.x,n.y-P.y)<80;
+      const facing=near?Math.atan2(P.x-n.x,P.y-n.y):n.post?Math.PI/2-(DIRS[n.face]??0):(h2(n.x,n.y)-.5)*1.2;
+      const talk=focused?G.cineSpeaking:G.talkNpc===n||!!n.cutTalk;
+      person(n,residentLook(n,true),n.x,n.y,focused?facing:null,dt,{
+        idleYaw:facing,talk,dance:!focused&&!!n.party,snap:focused?45:5,
+        still:focused,listening:focused&&!talk,testimony:focused?n.id:null,measure:focused&&G.measureScene
+      });
+    }
     let shades=0;
     const wetStreet=G.clock.rain&&!G.indoor&&!G.saver;
     for (const w of walkers) { if (w.hide) continue;
@@ -5852,7 +5861,7 @@ export async function createR3D(G) {
     for(const lamp of [hemi,sun,...lamps])lamp.layers.enable(3);
     return bg;
   }
-  let framedHero,framedSpeaker;
+  let framedSpeaker;
   function frameRig(previous,next){
     if(previous===next)return next;
     if(previous)previous.traverse(o=>o.layers.disable(2));
@@ -6490,27 +6499,26 @@ export async function createR3D(G) {
     const bc = !show && G.burstCine; if (bc) { const u = bc.u, e = u * u * (3 - 2 * u), hx = P.x / TS, hz = P.y / TS, hy = gy(P.x, P.y), fx = Math.cos(P.angle), fz = Math.sin(P.angle), d = 2.2 - e * 0.75, sd = 1.0 - e * 1.7;
       camera.position.set(hx + fx * d - fz * sd, hy + 0.5 + e * 0.3, hz + fz * d + fx * sd); bcLook.set(hx, hy + 0.72 - e * 0.05, hz); look = bcLook; }
     // a cutscene: the director names the shot. Story talks cut between angles, a new one for each page
-    let cu = !show && G.cut; if (!cu && !show && G.cine && (G.registerScene || cineK > 0.8) && G.cinePage !== -1) { const pg = G.cinePage | 0, n = G.cine; if (pg !== pageK) { pageK = pg; pageT = 0; } pageT += dt;
-      const k = G.measureScene ? 0 : G.registerScene ? pg % 2 : pg % 3, sd = (pg % 2 ? 1 : -1) * (Math.sin(cineYaw - Math.atan2(n.x - P.x, n.y - P.y)) > 0 ? 1 : -1);
-      cu = { id: 'pg' + pg, cam: k === 1 ? 'close' : 'med', side: sd, u: Math.min(1, pageT / 7), A: k === 2 ? { x: n.x, y: n.y, h: 1 } : { x: P.x, y: P.y, h: 1 }, B: k === 2 ? { x: P.x, y: P.y, h: 1 } : { x: n.x, y: n.y, h: 1 } }; }
-    else if (!G.cine) pageK = -1;
-    if (cu) { cutCam(cu); camera.position.copy(cutPos); look = cutLook; } else cutHideE = null;
-    if(cu && G.measureScene){
-      // Leave space beside Bram for the rule and the new mark.
-      const yaw=Math.atan2(camera.position.x-look.x,camera.position.z-look.z);
-      look.x+=Math.cos(yaw)*.135;
-      look.z-=Math.sin(yaw)*.135;
-    }
-    // Ease in on the witness after the first page, then hold the frame.
-    if(cu && G.registerScene && !G.measureScene && pageK>0){
-      const t=Math.min(1,pageT/4);
-      camera.position.lerp(look,.055*t*t*(3-2*t));
-    }
-    // Allow room for the extra row of shop controls on short portrait screens.
-    if(cu && G.registerScene && camera.aspect<1 && G.viewportHeight<730){
-      const lift=Math.min(.16,(730-G.viewportHeight)*.001);
-      look.y-=camera.position.distanceTo(look)*lift*Math.tan(camera.fov*Math.PI/360);
-    }
+    let cutRequest=!show&&G.cut;
+    const registerView=!cutRequest&&!show&&G.registerScene;
+    if (!cutRequest&&!show&&G.cine&&(registerView||cineK>.8)&&G.cinePage!==-1) {
+      const pg=G.cinePage|0,n=G.cine;
+      if(pg!==pageK){pageK=pg;pageT=0}
+      pageT+=dt;
+      if(registerView){
+        // A private room on its own render layer. Outdoor walls and traffic
+        // cannot block this lens, even if the smith is beside a gate.
+        registerShot(camera,cutLook,P,n,TS,gy(n.x,n.y),pg,pageT,G.measureScene,G.gentle);
+        look=cutLook;
+      }else{
+        const k=pg%3, sd=(pg%2?1:-1)*(Math.sin(cineYaw-Math.atan2(n.x-P.x,n.y-P.y))>0?1:-1);
+        cutRequest={id:'pg'+pg,cam:k===1?'close':'med',side:sd,u:Math.min(1,pageT/7),
+          A:k===2?{x:n.x,y:n.y,h:1}:{x:P.x,y:P.y,h:1},B:k===2?{x:P.x,y:P.y,h:1}:{x:n.x,y:n.y,h:1}};
+      }
+    }else if(!G.cine)pageK=-1;
+    if(cutRequest){cutCam(cutRequest);camera.position.copy(cutPos);look=cutLook}
+    else cutHideE=null;
+    const cu=!!cutRequest||registerView;
     // Frame ordinary conversations above the bottom sheet without moving
     // the camera through scenery or changing the player's saved orbit.
     const canFrame = !show && !cu && !G.cine && !G.gentle && !air && !bc &&
@@ -7091,34 +7099,33 @@ export async function createR3D(G) {
     }
     // Use the register only during the first seven field-book conversations.
     // Keep the outdoor scene, save coordinates and orbit intact between pages.
-    const castMember=G.registerScene&&chars.get(G.cine),heroRig=castMember&&chars.get(P);
+    const castMember=registerView&&chars.get(G.cine);
     const mask=camera.layers.mask;
-    if(castMember&&heroRig){
+    if(castMember){
       if(!register){
         register=makeRegister();scene.add(register);
         for(const light of [hemi,sun,...lamps])light.layers.enable(2);
       }
-      const a=heroRig.ch.root,b=castMember.ch.root;
-      framedHero=frameRig(framedHero,a);
+      const b=castMember.ch.root;
       framedSpeaker=frameRig(framedSpeaker,b);
-      register.position.lerpVectors(a.position,b.position,.5);
-      register.position.y=Math.min(a.position.y,b.position.y);
+      register.position.copy(b.position);
       // Outdoor lights are rebuilt every frame. Reuse their slots for a
       // warm key and cool window fill without compiling a new light count.
       hemi.color.set(0xbfc9e5);hemi.groundColor.set(0x766888);
-      hemi.intensity=1.08;sun.intensity=.32;
+      hemi.intensity=1.43;sun.intensity=.38;
       for(const lamp of lamps)lamp.intensity=0;
       const key=lamps[0],rim=lamps[1];
-      key.position.copy(camera.position);key.position.y+=1.3;
-      key.color.set(0xffcd98);key.intensity=2.75;key.distance=6;
-      rim.position.copy(b.position);rim.position.y+=1.9;rim.position.x-=1.6;
+      const lens=Math.atan2(camera.position.x-b.position.x,camera.position.z-b.position.z);
+      const along=Math.sin(lens),across=Math.cos(lens);
+      key.position.set(b.position.x+along-.67*across,b.position.y+1.61,b.position.z+across+.67*along);
+      key.color.set(0xffd7b4);key.intensity=3.7;key.distance=6;
+      rim.position.set(b.position.x-.42*along+.85*across,b.position.y+1.57,b.position.z-.42*across-.85*along);
       rim.color.set(0x85aaff);rim.intensity=2.55;rim.distance=5;
       if(G.measureScene&&!measure)measure=mountMeasure(register);
       measure?.(G.measureScene,b.position,camera.position,G.gentle?1:dt,P.stats.lostForest?.signature,P.name);
       register.visible=true;
       camera.layers.set(2);
-    }else if(framedHero){
-      framedHero=frameRig(framedHero,null);
+    }else if(framedSpeaker){
       framedSpeaker=frameRig(framedSpeaker,null);
     }
     if(G.watchman){

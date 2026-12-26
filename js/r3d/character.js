@@ -1105,7 +1105,7 @@ export function animate(ch, dt, st = {}) {
      and crawlPose below takes the limbs onto hands and knees */
   else if (st.crouch || st.crawl || (st.pick > .02 && st.pick < .6 && sp < 1.2)) { base='Crouch_Idle_Loop'; if (sp > .15 && !st.crawl) { next='Crouch_Fwd_Loop'; blend=Math.min(1,sp/.6); } }
   else if (st.dance) base='Dance_Loop';
-  else if (sp < .25) { if (st.talk) base='Idle_Talking_Loop'; }
+  else if (sp < .25) { if (st.talk&&!st.testimony) base='Idle_Talking_Loop'; }
   /* Each gait covers the ground at its own pace (GAIT, below). Below a full walk the idle pose shortens the step,
      and between gaits the two strides are mixed, so a planted foot always travels at the speed of the ground. */
   else if (sp < 1.5) { next='Walk_Loop'; blend=Math.min(1,sp/GAIT.Walk_Loop); }
@@ -1648,6 +1648,23 @@ export function animate(ch, dt, st = {}) {
     if (sw) { sw.userData.rest(); sw.quaternion.slerp(st.aim && ch.foreOf ? _q2.set(0, 1, 0, 0) : _q2.identity(), aimW); }
     /* long guns: the off hand goes to the fore-end itself, wherever the kick has put it */
     if (st.aim) { const g = ch.foreOf; if (g) { B['DEF-handR'].updateWorldMatrix(true, false); sw.updateWorldMatrix(false, false); g.updateWorldMatrix(false, false); support(ch, _d.copy(g.userData.fore).applyMatrix4(g.matrixWorld), aimW); } else if (st.aim === 2) aimArm('L', AIM[2], AIM[3] + kick, aimW * 0.9); } }
+  // The field book has a live speaker, a listening pause and an
+  // unsigned reply from the Margin. Let the hand settle between phrases.
+  if(st.testimony&&!st.gentle){
+    const voice=ch.phraseWeight=(ch.phraseWeight||0)+((st.talk?1:0)-(ch.phraseWeight||0))*(-Math.expm1(-dt*6));
+    const accent=voice*(.5+.5*Math.sin(4.1*ch.t+.7*Math.cos(1.3*ch.t)));
+    const left=st.testimony==='pell'||!!st.measure;
+    if(st.measure)_ct.set(.51,1.38+.12*accent,.24);
+    else if(st.testimony==='bram')_ct.set(-.21,1+.18*accent,.4+.13*accent);
+    else if(st.testimony==='nettle')_ct.set(-.04,1.33+.025*accent,.24);
+    else if(left)_ct.set(.12,1.28+.18*accent,.33);
+    else _ct.set(-.125,1.19+.14*accent,.36+.1*accent);
+    ch.root.updateWorldMatrix(true,false);
+    _ct.applyMatrix4(ch.root.matrixWorld);
+    _cpole.set(left?.65:-.65,-1,-.26).transformDirection(ch.root.matrixWorld);
+    const weight=st.measure?.94:st.testimony==='nettle'?.9:.38+.58*voice;
+    reach(ch,left?'L':'R',_ct,weight,_cpole);
+  }else if(ch.phraseWeight)ch.phraseWeight=0;
   if (ch.twin && !st.grip) fist(ch, 'L', 1);
   if (ch.bow && ch.wep === 'bow' && !(ch.swingT > 0)) bowPose(ch, dt, ch.bowDraw || 0, ch.bowAim);
   if(ch.mantle){
