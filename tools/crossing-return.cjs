@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 (async()=>{
   const browser=await webkit.launch({executablePath:process.env.WEBKIT});
   try{
-    for(const [name,line,rescue,choice] of [['missing',4,null,'straps'],['rush',0,null,'bridge'],['stale',3,'straps','straps'],['clinic',0,null,null],['ford',0,'bridge',null],['cart',0,'straps',null]]){
+    for(const [name,line,rescue,choice] of [['oldPage',0,'bridge','bridge'],['missing',4,null,'straps'],['rush',0,null,'bridge'],['stale',3,'straps','straps'],['clinic',0,null,null],['ford',0,'bridge',null],['cart',0,'straps',null]]){
       if(process.argv[2]&&!process.argv.slice(2).includes(name))continue;
       const page=await browser.newPage({viewport:name==='rush'?{width:640,height:435}:{width:435,height:640},isMobile:true,hasTouch:true,serviceWorkers:'block'});
       const errors=[];
@@ -52,7 +52,10 @@ const assert=require('node:assert/strict');
           await next();await next();await next();
           await page.evaluate(()=>Object.assign(__game.P,{x:440.4*16,y:210.5*16}));
           await page.tap('#bUse:has-text("Steady")');
-          await page.waitForSelector('#forestScene.choice');
+          await page.waitForSelector('#forestScene.choice',{timeout:6000}).catch(async error=>{
+            console.error(await page.evaluate(()=>[__game.P.x/16,__game.P.y/16,__game.P.stats.lostForest,document.querySelector('#forestScene')?.innerText,document.querySelector('#bUse').innerText]));
+            throw error;
+          });
           assert.match(await page.textContent('#forestScene h2'),/wayside lamp/i);
           await page.locator('#forestScene footer button').nth(name==='rush'?0:1).tap();
           await page.waitForSelector('#quest:has-text("The safe road")');

@@ -5,7 +5,7 @@ import {chapterLayout} from '../js/eclipse/interiors.js';
 import {populate,tickHouse,houseHint,interact} from '../js/eclipse/household.js';
 import {passage,memories} from '../js/eclipse/passage.js';
 import {restoreTerm,termChapters} from '../js/eclipse/term.js';
-import {standing,attend} from '../js/eclipse/college.js';
+import {standing,attend,COURSES,restoreLectures,lessonsLeft,courseMarks} from '../js/eclipse/college.js';
 
 import {campusLayout,campusScene,wings} from '../js/eclipse/campus.js';
 
@@ -385,4 +385,36 @@ for(const log of [true,[null,{t:'Wait here.',k:'me'}]]){
   const reloaded=JSON.parse(JSON.stringify(slot));
   restoreTerm(reloaded);
   assert.deepEqual(reloaded,slot);
+}
+
+{
+  const f={college:true,term:{les:{ward:['10','6'],rune:true},day:'4',used:'1',pages:{ward:{i:2,step:3},rune:{i:1,step:2}}}};
+  const stats={lostForest:f};
+  restoreLectures(stats);
+  assert.equal(courseMarks(f,'ward'),16);
+  assert.deepEqual(f.term.pages,{ward:{i:2,step:3}});
+  assert.equal(lessonsLeft(f,4),1);
+  assert.equal(attend(f,'ward',true,4).perk,'ward');
+  assert.deepEqual(f.term.pages,{});
+  attend(f,'rune',true,4);
+  assert.deepEqual(standing(f),{n:3,m:26,of:15});
+}
+for(const right of [false,true]){
+  let stats={lostForest:{college:true,term:{}},civic:{perks:{other:1}}};
+  let day=1;
+  for(const c of COURSES){
+    for(let i=0;i<c.lessons.length;i++){
+      restoreLectures(stats);
+      const f=stats.lostForest;
+      if(!lessonsLeft(f,day))day++;
+      assert.equal(attend(f,c.id,right,day)?.perk,i===2?c.perk:undefined);
+      stats=JSON.parse(JSON.stringify(stats));
+    }
+    restoreLectures(stats);
+    assert.equal(stats.civic.perks[c.perk],1);
+    assert.equal(attend(stats.lostForest,c.id,true,day+1),null);
+  }
+  assert.equal(day,8);
+  assert.equal(stats.civic.perks.other,1);
+  assert.deepEqual(standing(stats.lostForest),{n:15,m:right?150:90,of:15});
 }

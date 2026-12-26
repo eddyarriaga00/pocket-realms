@@ -230,7 +230,7 @@ export const trail=[
     ['study','Three winters later','You are fifteen. In the margins of Elias’s books you’ve recorded every cut you’ve made. The last one stopped exactly where you wanted it to.'],
     ['ravine','The old logging road','A woman shouts for help far down the logging road, toward the south meadow. You know how far away she is. You’ve paced that road in the dark a hundred times.']
   ]},
-  {...point(439.5,243),title:'Protect the Arlens',hint:'They are at the crossing above the south meadow. Defeat the wolf guarding the path. Dodge its lunge and strike.',action:'Intercept the wolf',lines:[
+  {...point(439.5,243),title:'Protect the Arlens',hint:'Dodge the wolf’s lunge, then strike back.',action:'Intercept the wolf',lines:[
     ['rescue','At the crossing','A couple struggle across the bridge. A glassback is closing on them. On your side of the ravine a wolf has caught the scent of blood.'],
     ['rescue','Elena','“Daniel, let go of the pack. I can carry you or I can carry the roots.”'],
     ['rescue','Daniel','“That’s two months of rent.”'],
@@ -305,6 +305,39 @@ export const trail=[
   ]}
 
 ];
+// Run before per-chapter recovery. Saves allow a cursor one past the last
+// scene, but the last scene also owns the college hall and field report.
+export function restoreStoryCursor(f){
+  if(f.college&&f.step>=trail.length-1){
+    // Admission is written just before the chapter closes. A stale dialogue
+    // page here blocks keyboard input and keeps menus paused after closing.
+    f.step=trail.length-1;
+    f.done=true;
+    delete f.away;
+    delete f.line;
+    delete f.interlude;
+    delete f.dialogueStop;
+  }else if(f.step===trail.length&&!f.done){
+    f.step=trail.length-1;
+    if(f.edition===1)f.publicExam=true;
+    else f.line??=0;
+  }
+  if(typeof f.age==='string'&&/^1[2-8]$/.test(f.age))f.age=Number(f.age);
+  if(typeof f.line==='string'&&/^\d+$/.test(f.line))f.line=Number(f.line);
+  // Arrays discard named answers on the next save. Retain recorded values
+  // without guessing dialogue choices or granting extra trust.
+  for(const key of ['seen','household','hall','winter']){
+    const record=f[key];
+    if(record==null)continue;
+    if(Array.isArray(record))f[key]={...record};
+    else if(typeof record!=='object')delete f[key];
+  }
+  if(f.dawn){
+    if(typeof f.dawn!=='object'||Array.isArray(f.dawn))f.dawn={};
+    const trust=f.dawn.trust;
+    if(trust!=null&&(typeof trust!=='object'||Array.isArray(trust)))f.dawn.trust={};
+  }
+}
 // Explicit speaker credits keep narration and player choices separate.
 // Resolve the final title after branch-specific dialogue substitutions.
 const voices=new Map([
@@ -321,8 +354,10 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
   if(!Number.isInteger(state.line)||!part.lines[state.line])state.line=0;
   // Older slots can have the consequence page without the decision, or
   // a saved decision with the cursor still on the choice.
-  if(state.step===7&&part===trail[7]&&state.line>=3)
-    state.line=state.rescue==='bridge'||state.rescue==='straps'?4:3;
+  if(state.step===7&&part===trail[7]){
+    if(state.rescue==='bridge'||state.rescue==='straps')state.line=4;
+    else if(state.line>=3)state.line=3;
+  }
   let finished=false;
   const active=()=>!finished&&d.open&&d.isConnected;
   const closeup=part.id==='repair'||part.id==='coat'||part.id==='rolls'||part.id==='waymark'||part.id==='snare'||(state.edition===1&&state.step===1&&part===trail[1]);

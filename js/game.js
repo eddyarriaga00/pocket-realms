@@ -51,7 +51,7 @@ import {openIntro} from './eclipse/intro.js';
 import {keeperPockets,supperPages,homeHint,postCall,bannerChoices,bannerMemory,cricketCall,cricketGreeting,lastEvening,KUMO_RAIL,followRide,underBridgeCover,chaseMarker,childGoal,homecoming,blanketPace,hunterPace,echoSeconds,CHILD,CHILD_BOUNDS,SCALE as CHILD_SCALE,GAMES as CHILD_GAMES,MARE} from './eclipse/childhood.js';
 /* chapter boundaries by name, so a new beat never shifts them */
 const CH2_AT=CHILD.findIndex(b=>b.kind==='card'&&b.n===2),CH3_AT=CHILD.findIndex(b=>b.kind==='card'&&b.n===3),GRAVES_AT=CHILD.findIndex(b=>b.graves);
-import {trail,firstNight,canRememberElias,forestScene,forestHit,forestQuery,wardClutter,clearingClutter,inClearing,objective,practice,inWard,chapterHours} from './eclipse/forest.js';
+import {trail,restoreStoryCursor,firstNight,canRememberElias,forestScene,forestHit,forestQuery,wardClutter,clearingClutter,inClearing,objective,practice,inWard,chapterHours} from './eclipse/forest.js';
 import { drawInterior } from './indoor-map.js';
 import { storage } from './containers.js';
 import { fieldKit, recoveryCount } from './field-kit.js';
@@ -125,6 +125,7 @@ import { initShards, SHARD_COL } from './shards.js';
 import { initDaily } from './daily.js';
 import { initFauna } from './fauna.js';
 import { initCivic } from './civic.js';
+import {restoreLectures,standing as lectureStanding,lessonsLeft} from './eclipse/college.js';
 import { initWanted } from './wanted.js';
 import { initParkour } from './parkour.js';
 import { initEmpire } from './empire.js';
@@ -736,7 +737,7 @@ for (const type of ['keydown', 'keyup']) addEventListener(type, e => {
   e.preventDefault(); e.stopImmediatePropagation(); dispatchEvent(new KeyboardEvent(type, { code: to, repeat: e.repeat }));
 }, true);
 addEventListener('keydown', e => {
-  if (CH.mark || chronicleActive || keeperOpen || document.getElementById('findBox')?.open || P.stats.lostForest?.line!=null) return;
+  if (document.body.classList.contains('civic-on') || CH.mark || chronicleActive || keeperOpen || document.getElementById('findBox')?.open || P.stats.lostForest?.line!=null) return;
   if (editingControl(e.target)) return;
   keys[e.code] = true; unlock();
   if (phView === 'beat' && phoneOpen() && BEAT.key(e)) { e.preventDefault(); return; }
@@ -6712,8 +6713,8 @@ $('#tabbody').addEventListener('change', e => { if (e.target.closest('[data-vol=
 
 /* ---------- creatures ---------- */
 function walkable(x, y) { const t = world.tileAt(x, y); return t === GRASS || t === FOREST || t === SNOW || t === SHORE || t === STONE; }
-function mkEnemy(kind, x, y, fromBoss = false) {
-  const hp = { drone: 9 + Math.floor(clock.day / 3), slime: 4, shade: 6 + Math.floor(clock.day / 3), wolf: 8 + Math.floor(clock.day / 3), hare: 2, ember: 6 + Math.floor(clock.day / 3), boar: 14 + Math.floor(clock.day / 3) }[kind];
+function mkEnemy(kind, x, y, fromBoss = false, day = clock.day) {
+  const hp = { drone: 9 + Math.floor(day / 3), slime: 4, shade: 6 + Math.floor(day / 3), wolf: 8 + Math.floor(day / 3), hare: 2, ember: 6 + Math.floor(day / 3), boar: 14 + Math.floor(day / 3) }[kind];
   if (FLOOR === 3) return mkE(kind, x, y, Math.round(hp * 1.7 + 2), fromBoss);
   if (FLOOR === 4) return mkE(kind, x, y, Math.round(hp * 2.5 + 4), fromBoss);
   if (FLOOR === 5) return mkE(kind, x, y, Math.round(hp * 3.4 + 6), fromBoss);
@@ -6917,7 +6918,7 @@ function updateEnemies(dt) {
       } else if (tgt && td < 34 && !(nearFire(tgt.x, tgt.y, 4) && !e.fromBoss)) { if(tgt===P)sfx('shadeDraw'); e.sw = e.swMax = tires() ? rand(0.42, 0.72) : 0.42; e.sa = Math.atan2(tgt.y - e.y, tgt.x - e.x);
       } else if (tgt && td < 170) {
         let a = Math.atan2(tgt.y - e.y, tgt.x - e.x) + Math.sin(e.t * 3) * 0.5;
-        const sp = 32 + clock.day;
+        const sp = 32 + (e.storyDay ?? clock.day);
         let nx = e.x + Math.cos(a) * sp * dt, ny = e.y + Math.sin(a) * sp * dt;
         if (nearFire(nx, ny, 4) && !e.fromBoss) { a += Math.PI; nx = e.x + Math.cos(a) * sp * dt; ny = e.y + Math.sin(a) * sp * dt; }
         if (!wallAt(nx, ny)) { e.x = nx; e.y = ny; }
@@ -7919,9 +7920,18 @@ const J_PAGES = {
     if(FLOOR===1&&forest?.campaign&&forest.done&&!forest.college)h='<button class="jbtn" data-forest>Continue Eclipse · The Arlen years</button>'+h;
     if(forest?.campaign&&forest.away)h='<article class="jentry"><h3>Eclipse · On hold</h3><p>Return to '+jesc(forest.storyPlace?.label||'the Lost Forest cottage')+' and choose Resume story.</p></article>'+h;
     if(FLOOR===1&&!forest?.done&&!forest?.campaign)h='<button class="jbtn" data-forest>'+(!forest?'Begin Eclipse · Lost Forest':forest.away?'Return to the Lost Forest':'Leave the forest · keep progress')+'</button>'+h;
-    if(lesson)h+=weatherNote()+memories(forest)+keeperNotes(forest);
-    else if(forest)h=memories(forest)+keeperNotes(forest)+h;
+    if(forest&&!lesson)h=memories(forest)+keeperNotes(forest)+h;
     if(forest&&!lesson)h='<article class="jentry"><h3>Eclipse · '+(forest.college?'First term':'The Lost Forest')+'</h3><p>'+(forest.college?'Aetheris · Full scholarship'+(Number.isFinite(forest.score)?' · '+forest.score+'/100':''):forest.done?'The lamp is lit. The road is open.':FLOOR!==1?'Return to Floor 1.':trail[forest.step].hint||'Elias left a light for you.')+'</p></article>'+h;
+    if(forest?.college&&forest.done){
+      const {n,of,m}=lectureStanding(forest);
+      const left=lessonsLeft(forest,clock.day);
+      const courses='<article class="jentry"><h3>Optional lectures · '+n+' / '+of+'</h3>'+
+        '<p>'+m+' marks · '+(n===of?'All courses passed':left?left+' left today':'More tomorrow')+
+        '. These are separate from your field assignments.</p>'+
+        '<button class="jbtn" data-lectures>Open lecture notes</button></article>';
+      h=lesson?h+courses:courses+h;
+    }
+    if(lesson)h+=weatherNote()+memories(forest)+keeperNotes(forest);
     const arrival=openingRecord(P.stats.opening);
     if(arrival)h+=`<article class="jentry"><h3>Prologue · The missing name</h3><p>${jesc(arrival)}</p></article>`;
     else if (!done.length&&!forest?.campaign) h += '<p class="jempty">Ten thousand heroes. One hundred floors. An exit that went grey. You woke late. Nothing is written here yet.</p>';
@@ -8104,6 +8114,14 @@ $('#journal').addEventListener('click', e => { const t = e.target;
     }
     save(true);renderQuest();return;
   }
+  if(t.closest('[data-lectures]')){
+    const f=P.stats.lostForest;
+    if(!f?.college||!f.done||P.dead||!$('#journal').classList.contains('open'))return;
+    closeJournal();releaseControls();
+    paused=true;
+    CIVIC.show('school',()=>openJournal('story'));
+    return;
+  }
   if (t.closest('#jClose') || t === $('#journal')) { closeJournal(); sfx('ui'); backToPhone(); return; }
   const tb = t.closest('[data-j]'); if (tb) {
     jTab = tb.dataset.j; jNew = null; jNoteOpen = null; sfx('page'); renderJournal();
@@ -8217,6 +8235,10 @@ function storyHint(goal){
   if(dist(P,goal)>=1.52*T)return goal.hint;
   if(P.riding&&goal.verb&&!goal.auto&&!childActive())
     return 'Tap Horse to dismount, then choose '+goal.verb+'.';
+  if(goal.id==='receipt')return 'Choose Collect to take Sen’s letter.';
+  if(goal.id==='mareWater')return 'Choose Fill to bring Kasumi fresh water.';
+  if(goal.id==='mareCare')return 'Choose Tend to give Kasumi the water.';
+  if(goal.id==='eastTrack')return 'Choose Track to find the shore path.';
   if(goal.id==='railHome')return 'Choose Groom to brush the salt from Kasumi’s coat.';
   if(goal.id==='shadowMark')return 'Choose Trace to follow the ward marks with Amelia.';
   if(goal.id==='marks')return 'Choose Submit to hand in your last paper.';
@@ -8614,7 +8636,17 @@ function sitTick(dt) { // on a bench: still, slowly healing, up again the moment
 // Aozora blocks wild damage at impact, including attacks launched before crossing.
 // Street combat uses hurt directly. Rampage is a timed, player-started slime challenge.
 function warded(at=P) {
-  if(at===P && (inWard(P.stats.lostForest) || KON.inside || SUB.inside || HOME.inside || ROOM.inside))return true;
+  if(at===P){
+    if(KON.inside||SUB.inside||HOME.inside||ROOM.inside)return true;
+    const f=P.stats.lostForest;
+    // inWard also selects the pending chapter's map. Its protection must
+    // stay at the actual settlement when the player leaves a lesson.
+    if(inWard(f)){
+      if(!f.away||f.mode==='hardcore')return true;
+      const [left,top,right,bottom]=wardBounds;
+      if(FLOOR===1&&at.x>=left*T&&at.x<=right*T&&at.y>=top*T&&at.y<=bottom*T)return true;
+    }
+  }
   return !!world.wards.at(at.x/T,at.y/T);
 }
 const nearWard=(x,y,pad)=>!!world.wards.at(x/T,y/T,pad);
@@ -10116,18 +10148,22 @@ function load() {
     if (v1) s = { ...v1, inv: { ...v1.inv }, fires: (v1.fires || []).map(([x, y]) => [x, y, 100]), quest: 0, blade: Math.min(v1.blade || 1, 2) };
     if (!s) { if (FLOOR > 1) { P.maxFloor = FLOOR; P.cleared[1] = true; if (FLOOR > 2) P.cleared[2] = true; if (FLOOR > 3) P.cleared[3] = true; if (FLOOR > 4) P.cleared[4] = true; const g = world.objects.find(o => o.type === 'gate') || world.spawn; P.x = g.x; P.y = g.y + 16; } return false; }
     Object.assign(P, { name: s.name, scarf: s.scarf || P.scarf, look: s.look || { ...P.look, scarf: s.scarf || P.look.scarf },
-      ...restoreProgress(s, FLOOR, P), inv: { ...s.inv },
-      blade: s.blade || 1, cloak: !!s.cloak, pick: !!s.pick, plate: !!s.plate, bossKills: s.bossKills || 0, lvl: s.lvl || 1, xp: s.xp || 0, quest: s.quest || 0, feats: s.feats || {},
+      ...restoreProgress(s, FLOOR, P, BLADE_DMG.length-1), inv: { ...s.inv },
+      cloak: !!s.cloak, pick: !!s.pick, plate: !!s.plate, bossKills: s.bossKills || 0, lvl: s.lvl || 1, xp: s.xp || 0, quest: s.quest || 0, feats: s.feats || {},
       slots: Array.isArray(s.slots) && s.slots.length === 3 ? s.slots : P.slots });
     Object.assign(P.stats, s.stats || {}); P.stats.got = { ...s.stats?.got };
     restoreSupplies(P, ITEMS, kitIds);
     restoreArmour(P.stats);
-    restoreTerm(P.stats,questById);
     restoreTrailBonds(P.stats,N);
     restoreRivalries(P.stats);
     // Earlier childhood saves can carry the bridge choice only on the child.
     const forest=P.stats.lostForest, bridge=forest?.child?.said?.firstBridge;
-    if(forest?.campaign)restoreWinter(forest);
+    if(forest?.campaign){
+      restoreStoryCursor(forest);
+      restoreWinter(forest);
+    }
+    restoreTerm(P.stats,questById);
+    restoreLectures(P.stats);
     if(forest?.campaign&&forest.edition===1){
       // Older bow-only equipment lists can predate the buried sword.
       // beforeSword still keeps it sheathed until the draw at the banners.
@@ -11838,7 +11874,11 @@ function stageForestEnemy(f){
   const spot=trail[f.step];
   if(dist(P,spot)>=130||enemies.some(e=>e.forestShade&&!e.dead))return;
   const grip=awakening(f);
-  const e=mkEnemy(f.step===7?'wolf':'shade',grip?P.x:spot.x,grip?P.y-1.45*T:spot.y,true);
+  // These two required fights happen on the same story days even if the
+  // player spent a season exploring. Keep wild foes and Hardcore on world time.
+  const storyDay=f.campaign&&f.mode!=='hardcore'?1:undefined;
+  const e=mkEnemy(f.step===7?'wolf':'shade',grip?P.x:spot.x,grip?P.y-1.45*T:spot.y,true,storyDay);
+  e.storyDay=storyDay;
   e.forestShade=true;e.fade=1;
   if(e.kind==='shade')e.gname='Bound Shade';
   if(grip){

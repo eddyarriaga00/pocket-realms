@@ -93,7 +93,7 @@ export function restoreSupplies(player, items, kits) {
   }
 }
 
-export function restoreProgress(s, floor, defaults) {
+export function restoreProgress(s, floor, defaults, lastBlade = 5) {
   const cleared = { ...s.cleared };
   const kills = [s.bossKills, s.stats?.stags, s.stats?.tides, s.stats?.mirrors];
   kills.forEach((count, i) => {
@@ -101,9 +101,13 @@ export function restoreProgress(s, floor, defaults) {
   });
   const maxHp = Number.isFinite(s.maxHp) && s.maxHp > 0 ? s.maxHp : 100;
   const meter = (value, fallback) => Number.isFinite(value) ? value : fallback;
+  // An unknown tier indexes outside the damage table. String tiers also
+  // concatenate with base damage on plunges and elemental bursts.
+  const tier=typeof s.blade==='string'&&/^\d+$/.test(s.blade)?Number(s.blade):s.blade;
+  const blade=Number.isInteger(tier)&&tier>0&&tier<=lastBlade?tier:1;
   const validPosition = Number.isFinite(s.x) && Number.isFinite(s.y);
   return {
-    cleared, maxHp,
+    cleared, maxHp, blade,
     hp: Math.min(maxHp, Math.max(30, meter(s.hp, maxHp))),
     food: meter(s.food, defaults.food), warm: meter(s.warm, defaults.warm),
     x: validPosition ? s.x : defaults.x, y: validPosition ? s.y : defaults.y,

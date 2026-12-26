@@ -40,6 +40,34 @@ export const COURSES = [
     { say: ['Berries keep a day. Cooked food keeps three. Dried food keeps a season.', 'Pack for the walk back as well as the walk out.', 'Share the pot. A fed party watches your back.'],
       q: 'You are leaving for four days. What do you pack?', a: ['Fresh berries', 'Whatever is lightest', 'Cooked and dried food'], ok: 2, why: 'Fresh food is gone by the second night.' } ] },
 ];
+// Lecture credits are separate from the seven field assignments. A load
+// can repair a ledger, but must never re-award XP or add max HP a second time.
+export function restoreLectures(stats){
+  const f=stats.lostForest;
+  if(!f?.college)return;
+  const record=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{};
+  const c=stats.civic=record(stats.civic);
+  c.perks=record(c.perks);
+  if(!Array.isArray(c.books))c.books=[];
+  if(!f.term)return;
+  const t=f.term=record(f.term);
+  t.les=record(t.les);
+  t.pages=record(t.pages);
+  const number=n=>typeof n==='string'&&/^\d+$/.test(n)?Number(n):n;
+  t.day=number(t.day);
+  t.used=number(t.used);
+  if(!Number.isSafeInteger(t.day)||t.day<1)t.day=-1;
+  t.used=Number.isSafeInteger(t.used)?Math.max(0,Math.min(t.used,PER_DAY)):0;
+  for(const {id,lessons,perk} of COURSES){
+    const marks=t.les[id];
+    const list=Array.isArray(marks)?marks.map(number).filter(n=>n===6||n===10).slice(0,lessons.length):[];
+    if(marks!=null)t.les[id]=list;
+    if(list.length===lessons.length)c.perks[perk]=1;
+    const page=t.pages[id];
+    if(page&&(page.i!==list.length||!lessons[page.i]||!Number.isInteger(page.step)||
+       page.step<1||page.step>lessons[page.i].say.length))delete t.pages[id];
+  }
+}
 const term = f => (f.term ||= { les: {}, day: -1, used: 0 });
 export const lessonsLeft = (f, day) => { const t = term(f); return t.day === day ? Math.max(0, PER_DAY - t.used) : PER_DAY; };
 export const courseMarks = (f, id) => (term(f).les[id] || []).reduce((a, b) => a + b, 0);
@@ -47,4 +75,12 @@ export const courseDone = (f, id) => (term(f).les[id] || []).length >= 3;
 export const grade = m => m >= 30 ? 'Distinction' : m >= 26 ? 'Merit' : 'Pass';
 export function standing(f) { const n = COURSES.reduce((a, c) => a + (term(f).les[c.id] || []).length, 0), m = COURSES.reduce((a, c) => a + courseMarks(f, c.id), 0); return { n, m, of: COURSES.length * 3 }; }
 // record one attended lecture; returns the course if that finished it
-export function attend(f, id, right, day) { const t = term(f), c = COURSES.find(x => x.id === id); if (!c || courseDone(f, id)) return null; if (t.day !== day) { t.day = day; t.used = 0; } t.used++; (t.les[id] ||= []).push(right ? 10 : 6); return courseDone(f, id) ? c : null; }
+export function attend(f,id,right,day){
+  const t=term(f),c=COURSES.find(x=>x.id===id);
+  if(!c||courseDone(f,id)||!lessonsLeft(f,day))return null;
+  if(t.day!==day){t.day=day;t.used=0}
+  t.used++;
+  (t.les[id]??=[]).push(right?10:6);
+  if(t.pages)delete t.pages[id];
+  return courseDone(f,id)?c:null;
+}

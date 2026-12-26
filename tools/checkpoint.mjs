@@ -77,3 +77,7 @@ for (const [wish,glass] of [[{total:2},0],[{glass:'90',total:'2',log:true},90]])
   assert.equal(reloaded.stats.wish.glass,glass+80);
   assert.deepEqual(reloaded,slot);
 }
+
+for(const [blade,expected] of [['2',2],[5,5],[0,1],[null,1],[6,1],[2.1,1],['NaN',1]]){
+  assert.equal(restoreProgress({blade},1,p,5).blade,expected);
+}

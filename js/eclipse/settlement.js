@@ -7,7 +7,7 @@ const stop=(id,x,z,verb,title,hint,lines,choices,action='Continue')=>({
   id,x:x*16,y:z*16,verb,title,hint,lines,choices,action
 });
 const spring=stop('mareWater',443.4,213.2,'Fill','A place to stand',
-  'Fill the leather bucket at the spring east of the lamp. Kasumi won’t drink from the blackened trough.',[
+  'Fill Kasumi’s bucket at the spring east of the lamp.',[
     ['river','A place to stand','You wash the ash out of the bucket. The water reflects the trees again. Across the clearing a mare knocks twice against her rail.'],
     ['bank','You','For a moment you almost pull the thread. Then you hear her snort. “Coming, Kasumi.”']
   ],null,'Carry the water');

@@ -114,7 +114,7 @@ export function fieldStop(f){
   const h=f.hall,m=f.seen||{};
   // A surviving report with no city handoff needs only Sen's receipt.
   if(m.dispatch)return field('receipt',416.5,193,'Collect','A letter for Ilsa',
-    'Choose Collect at the north arch. Sen has your letter for the city register.',[
+    'Choose Collect at the north arch. Take Sen’s letter to Ilsa.',[
       ['letter','Examiner Sen','“I sent your report ahead.” Sen presses her seal into the wax. “Take this to Ilsa at the city register. Make sure the handwriting matches mine.”']
     ],null,'Take the letter');
   const leg=fieldLeg(f);

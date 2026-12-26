@@ -1,7 +1,7 @@
 // Aozora's civic block: the Academy (classes that make you better at things for good), the Library (books, lore and
 // a quiet hour of study), the Hospital (patched up, and tonics at cost) and the Police (a bounty board of named
 // troublemakers, each one marked on your GPS). One panel, opened at the door.
-import { COURSES, PER_DAY, lessonsLeft, courseMarks, courseDone, grade, standing, attend } from './eclipse/college.js';
+import { COURSES, lessonsLeft, courseMarks, courseDone, grade, standing, attend } from './eclipse/college.js';
 export function initCivic(api) {
   const { P, $, esc, sfx, toast, banner, give, gainXP, addGp, save, cash, T, skill, setMark, spot, spawnBoss, alive, clockDay, heal, feat } = api;
   const C = () => (P.stats.civic ||= { perks: {}, books: [], study: -1, bounty: null, caught: 0 });
@@ -42,13 +42,13 @@ export function initCivic(api) {
       if (lec.step < L.say.length) return `<div class="cl-talk"><small>${esc(c.name)} · lecture ${lec.i + 1} of 3</small><b>${esc(c.who)}</b><p>${esc(L.say[lec.step])}</p><button data-lnext>Continue</button></div>`;
       if (lec.pick == null) return `<div class="cl-talk"><small>${esc(c.name)} · question</small><b>${esc(c.who)}</b><p>${esc(L.q)}</p>${L.a.map((a, i) => `<button class="cl-opt" data-lans="${i}">${esc(a)}</button>`).join('')}</div>`;
       const right = lec.pick === L.ok; return `<div class="cl-talk ${right ? 'ok' : 'no'}"><small>${right ? 'Correct · 10 marks' : 'Attended · 6 marks'}</small><b>${esc(c.who)}</b><p>${right ? '' : 'Not quite. ' + esc(L.a[L.ok]) + '. '}${esc(L.why)}</p><button data-ldone>Close your book</button></div>`; }
-    return `<p class="cl-term"><b>First term</b> · ${s.n} of ${s.of} lectures · ${s.m} marks<br><small>${s.n >= s.of ? 'Every lecture attended. Your marks stand for the term.' : left ? `${left} lecture${left > 1 ? 's' : ''} left today` : 'No more lectures today. The hall opens again tomorrow.'}</small></p>` +
+    return `<p class="cl-term"><b>First term</b> · ${s.n} of ${s.of} lectures · ${s.m} marks<br><small>${s.n >= s.of ? 'Every lecture attended. Your marks stand for the term.' : left ? `${left} lecture${left > 1 ? 's' : ''} left today` : 'No more lectures today. Come back tomorrow.'}</small></p>` +
       COURSES.map(c => { const n = (f.term?.les[c.id] || []).length, done = courseDone(f, c.id), m = courseMarks(f, c.id);
-        return `<div class="cv-row ${done ? 'done' : ''}"><i>${c.ic}</i><div><b>${esc(c.name)}</b><small>${esc(c.who)} · ${done ? grade(m) + ' · ' + m + '/30 · ' + c.does : 'Passing grants: ' + c.does}</small><span class="cl-pips">${[0, 1, 2].map(k => `<u class="${k < n ? 'on' : ''}"></u>`).join('')}</span></div>${done ? '<em>Passed</em>' : left ? `<button data-lec="${c.id}">Attend</button>` : '<em class="lock">Tomorrow</em>'}</div>`; }).join(''); }
+        return `<div class="cv-row ${done ? 'done' : ''}"><i>${c.ic}</i><div><b>${esc(c.name)}</b><small>${esc(c.who)} · ${done ? grade(m) + ' · ' + m + '/30 · ' + c.does : 'Passing grants: ' + c.does}</small><span class="cl-pips">${[0, 1, 2].map(k => `<u class="${k < n ? 'on' : ''}"></u>`).join('')}</span></div>${done ? '<em>Passed</em>' : left ? `<button data-lec="${c.id}">${f.term.pages?.[c.id]?'Resume':'Attend'}</button>` : '<em class="lock">Tomorrow</em>'}</div>`; }).join(''); }
 
   const perk = k => !!C().perks[k];
   function view(kind) {
-    const col = kind === 'school' && enrolled(), L = col ? { name: 'Aetheris College of Magic', sub: 'Lecture hall · two lectures a day', ic: '🔮', col: '#b47cff', col2: '#5a2f8a' } : PLACES[kind], c = C(); let body = '';
+    const col = kind === 'school' && enrolled(), L = col ? { name: 'Aetheris College of Magic', sub: 'Lecture notes · two per day', ic: '✧', col: '#b47cff', col2: '#5a2f8a' } : PLACES[kind], c = C(); let body = '';
     if (col) body = collegeBody();
     else if (kind === 'school') body = Object.entries(CLASSES).map(([k, v]) => { const has = c.perks[k], lock = P.lvl < v.lvl;
       return `<div class="cv-row ${has ? 'done' : ''}"><i>${v.ic}</i><div><b>${v.name}</b><small>${v.does}</small></div>${has ? '<em>Passed</em>' : lock ? `<em class="lock">Lv ${v.lvl}</em>` : `<button data-class="${k}">${cash(v.cost)}</button>`}</div>`; }).join('');
@@ -63,19 +63,44 @@ export function initCivic(api) {
       body = (b ? `<div class="cv-hot"><b>Active: ${esc(b.name)}</b><small>${esc(b.txt)}</small><button data-track>Track on GPS</button><button data-drop class="ghost">Give up</button></div>` : '') +
         WANTED.map(w => `<div class="cv-row wanted ${b && b.id === w.id ? 'done' : ''}"><i>🪧</i><div><b>WANTED · ${esc(w.name)}</b><small>${esc(w.txt)}</small></div>${b ? `<em>${cash(w.pay)}</em>` : `<button data-bounty="${w.id}">${cash(w.pay)}</button>`}</div>`).join('') +
         `<p class="cv-foot">Bounties caught: <b>${c.caught || 0}</b> · Your record: <b>clean</b></p>`; }
-    return `<div class="cv-card" style="--c:${L.col};--c2:${L.col2}"><div class="cv-head"><i>${L.ic}</i><div><b>${L.name}</b><small>${L.sub}</small></div><button data-cvx aria-label="Close">✕</button></div><div class="cv-body">${body}</div></div>`;
+    return `<div class="cv-card${col?' lecture-book':''}" style="--c:${L.col};--c2:${L.col2}"><div class="cv-head"><i>${L.ic}</i><div><b>${L.name}</b><small>${L.sub}</small></div><button data-cvx aria-label="Close">✕</button></div><div class="cv-body">${body}</div></div>`;
   }
   function render() { const el = $('#civic'); if (!open) { el.hidden = true; el.innerHTML = ''; document.body.classList.remove('civic-on'); return; } el.hidden = false; el.innerHTML = view(open); document.body.classList.add('civic-on'); }
-  function show(kind) { open = kind; sfx('door'); render(); }
-  function close() { if (!open) return; lec = null; open = null; sfx('ui'); render(); }
+  let onReturn;
+  function show(kind,back) { onReturn=back; open = kind; sfx('door'); render(); }
+  function close(){
+    if(!open)return;
+    const back=onReturn;
+    onReturn=null;lec=null;open=null;
+    sfx('ui');render();
+    back?.();
+  }
   function click(e) {
     const t = e.target, c = C();
     if (t === $('#civic') || t.closest('[data-cvx]')) { close(); return; }
-    const lc = t.closest('[data-lec]'); if (lc) { const f = F(), id = lc.dataset.lec; if (!lessonsLeft(f, clockDay()) || courseDone(f, id)) return; lec = { id, i: (f.term?.les[id] || []).length, step: 0, pick: null }; sfx('page'); render(); return; }
-    if (t.closest('[data-lnext]') && lec) { lec.step++; sfx('ui'); render(); return; }
-    const la = t.closest('[data-lans]'); if (la && lec && lec.pick == null) { const f = F(), cc = COURSES.find(x => x.id === lec.id), right = +la.dataset.lans === cc.lessons[lec.i].ok; lec.pick = +la.dataset.lans;
+    const lc=t.closest('[data-lec]');
+    if(lc){
+      const f=F(),id=lc.dataset.lec;
+      if(lec||!lessonsLeft(f,clockDay())||courseDone(f,id))return;
+      const i=f.term.les[id]?.length||0,page=f.term.pages?.[id];
+      lec={id,i,step:page?.i===i?page.step:0,pick:null};
+      sfx('page');render();return;
+    }
+    if(t.closest('[data-lnext]')&&lec){
+      const lesson=COURSES.find(c=>c.id===lec.id).lessons[lec.i];
+      if(lec.step>=lesson.say.length)return;
+      (F().term.pages??={})[lec.id]={i:lec.i,step:++lec.step};
+      save();sfx('ui');render();return;
+    }
+    const la=t.closest('[data-lans]');
+    if(la&&lec&&lec.pick==null){
+      const f=F(),lesson=COURSES.find(x=>x.id===lec.id).lessons[lec.i];
+      if(!lessonsLeft(f,clockDay())||(f.term.les[lec.id]?.length||0)!==lec.i||
+        lec.step!==lesson.say.length||!lesson.a[la.dataset.lans])return;
+      lec.pick=Number(la.dataset.lans);
+      const right=lec.pick===lesson.ok;
       const fin = attend(f, lec.id, right, clockDay()); gainXP(right ? 30 : 18); skill && skill('mind', right ? 30 : 18); sfx(right ? 'quest' : 'book');
-      if (fin) { if (fin.perk === 'ward') { P.maxHp += 10; P.hp = Math.min(P.maxHp, P.hp + 10); } c.perks[fin.perk] = 1; banner('COURSE PASSED', fin.name.toUpperCase(), grade(courseMarks(f, fin.id)) + ' · ' + fin.does, 'level', 3000); feat(); }
+      if (fin) { if (fin.perk === 'ward' && !c.perks.ward) { P.maxHp += 10; P.hp = Math.min(P.maxHp, P.hp + 10); } c.perks[fin.perk] = 1; banner('COURSE PASSED', fin.name.toUpperCase(), grade(courseMarks(f, fin.id)) + ' · ' + fin.does, 'level', 3000); feat(); }
       save(); render(); return; }
     if (t.closest('[data-ldone]')) { lec = null; sfx('ui'); render(); return; }
     const cl = t.closest('[data-class]'); if (cl) { const k = cl.dataset.class, v = CLASSES[k]; if ((P.inv.coin || 0) < v.cost) { toast(`Tuition is ${cash(v.cost)}.`); sfx('deny'); return; } P.inv.coin -= v.cost; c.perks[k] = 1; sfx('level'); banner('CLASS PASSED', v.name.toUpperCase(), v.does, 'level', 2600); gainXP(30); skill && skill('mind', 30); feat(); save(); render(); return; }

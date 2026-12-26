@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {objective} from '../js/eclipse/forest.js';
+import {objective,restoreStoryCursor,trail} from '../js/eclipse/forest.js';
 import {passage,memories,sealReady,restoreAwakening} from '../js/eclipse/passage.js';
 import {cartOutside} from '../js/eclipse/exam.js';
 import {mareEarned} from '../js/eclipse/hunt.js';
@@ -74,3 +74,23 @@ for(let step=0;step<=20;step++){
 assert.doesNotMatch(memories(state(15,{span:'32',marks:true})),/wants me to check/);
 assert.doesNotMatch(passage(state(20,{})).lines[0][2],/rope|lamp/);
 console.log('Held checkpoints, partial campaign records and entry point syntax passed');
+
+for(let step=0;step<trail.length;step++){
+  const slot=state(step,{rest:'song',archive:'cuff'});
+  const snapshot=structuredClone(slot);
+  restoreStoryCursor(slot);
+  assert.deepEqual(slot,snapshot);
+}
+for(const college of [false,true]){
+  const slot={...state(trail.length,{archive:'paper'}),age:'18',college,household:[],hall:[],winter:[],line:'2'};
+  restoreStoryCursor(slot);
+  assert.equal(slot.step,trail.length-1);
+  assert.equal(!!slot.done,college);
+  assert.equal(slot.age,18);
+  assert.equal(slot.line,college?undefined:2);
+  assert.equal(slot.seen.archive,'paper');
+  slot.hall.field='carry';
+  const replay=JSON.parse(JSON.stringify(slot));
+  restoreStoryCursor(replay);
+  assert.deepEqual(replay,slot);
+}
