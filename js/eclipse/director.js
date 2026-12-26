@@ -120,10 +120,12 @@ export function chapterShot(f, image, title, index, x, z, cast) {
   }
   if(f.step===5 && image==='bank' && f.dialogueStop==='eastTrack')
     return {...frame(462.02,209.62,.13,2.16,.17,1.32),snap:true,action:'stitches'};
+  if(f.step===5 && image==='shoreNote')
+    return {...frame(473.12,218.075,.35,.69,1.02,.45),snap:true,action:'ferry',note:f.seen?.wreck};
   if(f.step===5 && image==='river' && (f.dialogueStop==='wreck'||x>465)){
     // Establish the rope and hull, then cut along the treads from the
     // water side. Both angles stay clear of the crouching player's head.
-    const shot=index?frame(473.67,217.71,-.34,2.82,.8,-.15):
+    const shot=index?frame(473.67,217.81,-.34,2.82,.76,-.24):
       frame(473.78,217.94,-1.07,4.81,.51,-.11);
     return {...shot,snap:true,action:'ferry'};
   }
@@ -231,6 +233,12 @@ export function movingShot(shot,seconds,still=false,interior=false){
     pitch:(shot.pitch??.25)+.018*Math.sin(t*.38),
     orbit:0
   };
+}
+
+// One clock for the tip, the line left on the paper and the sound.
+// Negative progress is the approach. At one the hand starts to lift.
+export function charcoalProgress(seconds,still){
+  return still?2:(seconds-.23)/2.7;
 }
 
 export function springShot(index,seconds,mare,still){

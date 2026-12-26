@@ -37,7 +37,8 @@ function workshop(){
     g.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),to.sub(from).normalize()));
     place(g,color,center.x,center.y,center.z);
   }
-  function finish(name){
+  function finish(name,extra){
+    if(extra)parts.push(extra);
     const mesh=new T.Mesh(mergeGeometries(parts),new T.MeshLambertMaterial({vertexColors:true}));
     mesh.castShadow=mesh.receiveShadow=true;
     mesh.name=name;
@@ -217,7 +218,7 @@ export function stableBrush(){
 }
 
 // The old ferry lies on its side. A single batch includes the broken frames,
-// clinker planks, wet gunwale, pegs and the far end of the mooring line.
+// clinker planks, wet gunwale and the far end of the mooring line.
 export function ferryBones(){
   const {place,rod,finish}=workshop();
   const hull=['#51413c','#433638','#604d42'];
@@ -238,70 +239,144 @@ export function ferryBones(){
         const [x,y,z]=frame(i,side,1);
         rod([x,y-.02,z],[x,y+.016,z],.048,'#977c59',.024);
       }
-      if(i===7)continue;
-      for(let j=1;j<=4;j++){
-        if(side<0&&(j>1&&i>0&&i<6||j>2&&i>0)||side>0&&j>2&&i===3)continue;
-        const p=frame(i,side,j/5),q=frame(i+1,side,j/5);
-        p[0]+=side*.037;q[0]+=side*.037;
-        rod(p,q,.073,hull[(i+j)%3],.071,5,i<6&&j<3);
+    }
+  }
+  const across=new T.Vector3(1,0,0),up=new T.Vector3(0,1,0),along=new T.Vector3(0,0,1);
+  // Broad planks split lengthwise from the breach, leaving the ribs
+  // exposed on the near side. Run the grain along the hull, not across it.
+  const caulk=['#30282a','#48352f','#503833','#71503c'];
+  function plank(a,b,h,depth,color,side){
+    const dir=new T.Vector3().subVectors(b,a);
+    const len=dir.length(),q=new T.Quaternion().setFromUnitVectors(along,dir.normalize());
+    const center=a.clone().lerp(b,.5);
+    place(new T.BoxGeometry(depth,h,len+.011).applyQuaternion(q),color,center.x,center.y,center.z);
+    if(!side)return;
+    // One flush grain face per board, following its exact local plane.
+    const grain=new T.PlaneGeometry(.68*len,.009).rotateY(side*Math.PI/2)
+      .translate(side*(depth/2+.0015),.021,0).applyQuaternion(q);
+    place(grain,0x2e2222,center.x,center.y,center.z);
+  }
+  for(const s of [-1,1])for(let i=0;i<7;i++){
+    const side=(j,t)=>new T.Vector3(...frame(j,s,t)).addScaledVector(across,.049*s);
+    for(let j=0;j<4;j++){
+      const t=.37+j*.158;
+      const torn=s<0?i>=1&&i<=5&&j>0:i===3&&j>=1;
+      const a=side(i,t),b=side(i+1,t);
+      if(torn){
+        if(i===1||i===3||i===5)for(let k=-1;k<=1;k++){
+          const from=i===5?b:a,to=i===5?a:b;
+          const chip=from.clone().lerp(to,.24+.19*Math.sin(i+4*j+k*2));
+          chip.y+=.043*k;
+          plank(from.clone().addScaledVector(up,.043*k),chip,.039,.045,k===0?0x8e6945:0x32272b);
+        }
+        continue;
       }
+      const h=.103+.024*j;
+      plank(a,b,h,.058,caulk[(j+2*i)%4],s);
     }
   }
   // Lift the bow above the water and break the stern down to splinters.
   rod([0,.08,-1.81],[0,1.42,-2.36],.12,hull[2],.064,7);
   for(const side of [-1,1]){
-    for(let j=1;j<=5;j++)rod(frame(0,side,j/5),[0,.07+.267*j,-1.82-j*.106],.067,hull[j%3],.048);
-    for(let j=1;j<5;j++)rod(frame(7,side,j/5),[0,.06+.248*j,1.91+j*.061],.07,hull[j%3],.037);
+    for(let j=1;j<=5;j++)rod(frame(0,side,j/5),[0,.07+.267*j,-1.82-j*.106],.067,hull[j%3],.048,6,true);
+    for(let j=1;j<5;j++)rod(frame(7,side,j/5),[0,.06+.248*j,1.91+j*.061],.07,hull[j%3],.037,6,true);
   }
   for(const i of [1,3,5]){
     const a=frame(i,-1,.5),b=frame(i,1,.5);
-    rod(a,b,.063,hull[2],.053,4);
+    rod(a,b,.063,hull[2],.053,4,true);
   }
   rod([0,.09,1.87],[.11,1.25,2.14],.091,hull[0],.052);
   for(let i=0;i<4;i++)place(new T.TorusGeometry(.081,.018,5,12).rotateX(1.32),'#94755b',.081,.89+i*.033,2.05);
   return finish('Burned ferry • broken frames');
 }
 
-// Each tread projects from a different face of the rock. Small pale chisel
-// strikes under the lip pick up the light even when the return is at night.
+// A split ledge with a weathered bevel, a damp lower band and distinct
+// fracture planes. Everything, including the cuts, stays in the shore batch.
 export function ferryLanding(){
   const {place,rod,finish}=workshop();
-  const shale=['#696574','#645f6c','#545465','#434756','#434857'];
+  const shale=[0x696574,0x645f6c,0x545465,0x434756,0x434857];
+  const rock=[],tint=[],tone=new T.Color();
+  function face(a,b,c,color,light){
+    rock.push(...a,...b,...c);
+    tone.set(color).multiplyScalar(light);
+    for(let i=0;i<3;i++)tint.push(tone.r,tone.g,tone.b);
+  }
+  function ledge(x,y,z,w,d,seed,top){
+    const n=seed>5?8:10,cut=[],rim=[],wet=[],base=[];
+    for(let i=0;i<n;i++){
+      const a=2*Math.PI*(i+.33+.11*Math.sin(seed+i))/n;
+      const r=.91+.082*Math.sin(14.1*i+seed*2.7);
+      const dx=w*Math.sign(Math.cos(a))*Math.abs(Math.cos(a))**.6*r;
+      const dz=d*Math.sign(Math.sin(a))*Math.abs(Math.sin(a))**.65*r;
+      const v=Math.sin(i*7.7+seed*6);
+      cut.push([x+dx,y,z+dz]);
+      rim.push([x+dx*1.12,y-.027-.012*v,z+dz*1.1]);
+      wet.push([x+dx*1.17+.026*v,Math.min(y-.073,-.085)+.018*v,z+dz*1.16]);
+      base.push([x+dx*1.32,-.43,z+dz*1.4+.021*v]);
+    }
+    for(let i=0;i<n;i++){
+      const j=(i+1)%n,k=.9+.093*Math.cos(i*2.29+seed);
+      face([x,y,z],cut[j],cut[i],top,k);
+      const band=(a,b,color,light)=>{
+        face(a[i],a[j],b[i],color,k*light);
+        face(b[i],a[j],b[j],color,(k+.11)*light);
+      };
+      band(cut,rim,top,1.08);
+      band(rim,wet,0x635d62,.89);
+      band(wet,base,0x363842,.82);
+    }
+  }
   for(let i=0;i<5;i++){
-    const x=i*.295,y=.34-i*.089,z=.044*Math.sin(i*2.3);
-    const step=new T.CylinderGeometry(.5,.64,.76,8).rotateY(.39).scale(.341,1,.89);
-    place(step,shale[i],x,y-.404,z);
-    place(new T.CylinderGeometry(.5,.53,.026,8).rotateY(.39).scale(.348,1,.916),['#92897f','#827e77','#7a756c','#6b6c67','#595e5c'][i],x,y-.013,z);
-    for(let j=0;j<4;j++){
-      const p=x-.079+.046*j+.01*Math.sin(i+j);
-      const end=z+.281+.037*Math.cos(j*3.45+i);
-      rod([p,y+.003,z+.365],[p+.019,y+.003,end],.009,'#383037',.004,4);
-      rod([p+.007,y+.005,z+.365],[p+.026,y+.005,end],.005,'#ecd2a9',.002,4);
+    const x=i*.295,y=.142-i*.068,z=.07*Math.sin(i*2.3);
+    ledge(x,y,z,i?.174:.204,.514+.044*Math.cos(i*1.7),i,[0x978776,0x83786b,0x797269,0x5a5957,0x40484d][i]);
+    // Narrow triangular scars in small fans. Only the upper lip catches light.
+    for(let j=0;j<6;j++){
+      const u=x-.102+.039*j+.006*Math.sin(i+j);
+      const v=z+.305+.024*Math.cos(j*2+i);
+      const dx=.017+.018*Math.sin(i*5+j);
+      const a=[u-.009,y+.002,v],b=[u+.007,y+.002,v+.005];
+      const end=[u+dx,y+.002,v-.071-.038*Math.cos(j*2.1+i)];
+      face(a,b,end,0x312c2b,1);
+      face(b,[u+.012,y+.002,v],end,0xceb998,.9);
     }
-    for(const side of [-1,1]){
-      const stone=new T.IcosahedronGeometry(1).scale(.277,.273,.224).rotateX(i*.42);
-      place(stone,shale[(i+1)%5],x,y-.241,z+side*.575);
+    for(let j=0;j<19;j++){
+      const u=x+.115*Math.cos(j*4+2*i),v=z+.272*Math.sin(j*1.7+i)-.047;
+      const r=.004+.014*(j%4)/4;
+      face([u-r,y+.001,v],[u+r,y+.001,v+.003],[u,y+.001,v-r*.54],j%3?0x564c43:0xcbbca0,.8);
+    }
+    for(const s of [-1,1]){
+      const u=x+.038*Math.cos(i*2+s),v=z+s*(.544+.04*Math.sin(i));
+      ledge(u,y-.103-.049*Math.sin(i*3+s),v,.192,.187,11+i*s,shale[i]);
+      for(let j=0;j<7;j++){
+        const a=u+.119*Math.cos(j*4+s),b=v+.118*Math.sin(j*3.06);
+        const h=y-.098-.049*Math.sin(i*3+s);
+        const r=.013+.008*(j%3),moss=j%4?0x676234:0xaf9760;
+        const l=[a-r,h,b],m=[a,h,b+r*.72],n=[a+r,h,b-.004],o=[a,h,b-r*.66];
+        const tip=[a,h+r*.36,b];
+        face(l,m,tip,moss,1);face(m,n,tip,moss,.9);
+        face(n,o,tip,moss,1.2);face(o,l,tip,moss,.83);
+      }
     }
   }
-  for(let i=0;i<39;i++){
-    const r=.017+.006*(i%5);
-    const z=i%2?.72:-.71;
-    place(new T.OctahedronGeometry(r).scale(1.1,.7,1),shale[i%5],(i*17%39)/39,.02-i%3*.017,z+.09*Math.sin(i*3.43));
-  }
-  // A broad sill at the normal water line gives the crouch a solid footing.
-  place(new T.CylinderGeometry(.48,.62,.19,8).scale(1.14,1,1.27),'#544f50',-.45,-.275,.38);
+  ledge(-.467,-.132,.351,.55,.66,19,0x554e4e);
+  const stone=new T.BufferGeometry();
+  stone.setAttribute('position',new T.Float32BufferAttribute(rock,3));
+  stone.setAttribute('color',new T.Float32BufferAttribute(tint,3));
+  stone.computeVertexNormals();
+  // The rope is frayed where it meets the tide. Keep its fibres and
+  // circling wet line distinct from the fresh charcoal on the page.
   const post=[.29,-.08,-.65];
   rod(post,[.26,1.01,-.71],.096,'#64493a',.082,10);
   rod([.26,1.01,-.71],[.258,1.016,-.712],.081,'#a18058',.08,10);
-  for(let i=0;i<6;i++)place(new T.TorusGeometry(.101,.021,5,12).rotateX(1.51),i%2?'#c49c6d':'#9e784f',.269,.62+.038*i,-.696);
+  for(let i=0;i<6;i++)place(new T.TorusGeometry(.101,.021,4,10).rotateX(1.51),i%2?'#c49c6d':'#9e784f',.269,.62+.038*i,-.696);
   rod([.2,.8,-.62],[.16,.44,-.53],.02,'#af8655');
   for(let i=0;i<5;i++)rod([.16,.44,-.53],[.117+i*.021,.367-.013*(i%2),-.51],.005,'#c19768',.003);
   // The line dives under the tide before it reaches the remains.
   const point=t=>[.31+1.88*t,.718-.55*t-.94*t*t,-.69-.16*t];
   for(let i=0;i<9;i++){
-    rod(point(i/9),point((i+1)/9),.019,i<5?'#ad8359':'#594233');
+    rod(point(i/9),point((i+1)/9),.019,i<5?'#ad8359':'#594233',.019,6,true);
   }
-  return finish('Ferry landing • five low steps');
+  return finish('Ferry landing • five low steps',stone);
 }
 
 export function clinicMarker(){
@@ -580,4 +655,71 @@ export function gateProp(kind){
     turn(0,-.28,0,[[.071,0],[.071,.164]],0xffdf93,8);
   }else throw Error('Unknown gate prop '+kind);
   return finish('Aetheris '+kind);
+}
+
+// The player draws on the first tread. Build the trail once. The tip and
+// revealed triangles always share a segment, even after a long frame.
+export function ferryNotebook(){
+  const {place,rod,finish}=workshop();
+  const root=new T.Group(),up=new T.Vector3(0,1,0);
+  root.name='Shore notebook';
+  place(new T.BoxGeometry(.293,.009,.286),0x442225,0,.005,0);
+  place(new T.BoxGeometry(.28,.008,.274),0x967452,.002,.013,0);
+  place(new T.BoxGeometry(.276,.002,.27),0xb59974,.002,.018,0);
+  for(let i=-2;i<=2;i++)
+    place(new T.TorusGeometry(.016,.002,4,10),0xad793c,-.134,.01,i*.05);
+  for(const z of [-.097,.105]){
+    rod([-.105,.02,z],[.119,.02,z],.0013,0x975241,.0006,4,true);
+    place(new T.BoxGeometry(.01,.001,.01).rotateY(.785),0x903935,-.105,.02,z);
+  }
+  // Two grains in the margin, like the children on Elias's flour map.
+  for(const x of [.09,.104]){
+    const seed=new T.IcosahedronGeometry(.004).scale(1,.53,2.1).rotateY(x*110);
+    place(seed,0x663731,x,.02,-.078);
+  }
+  root.add(finish('Linen bound sketchbook'));
+  function stroke(points){
+    const path=[],tri=[];
+    for(let i=1;i<points.length;i++){
+      const [x,z]=points[i-1],[u,v]=points[i];
+      const n=Math.ceil(Math.hypot(u-x,v-z)*400);
+      for(let j=0;j<n;j++)path.push([x+(u-x)*j/n,z+(v-z)*j/n]);
+    }
+    path.push(points.at(-1));
+    for(let i=1;i<path.length;i++){
+      const [x,z]=path[i-1],[u,v]=path[i];
+      const a=Math.atan2(v-z,u-x),w=.0026+.0007*Math.sin(i*2);
+      const dx=w*Math.sin(a),dz=w*Math.cos(a);
+      tri.push(x+dx,z-dz,x-dx,z+dz,u+dx,v-dz,u+dx,v-dz,x-dx,z+dz,u-dx,v+dz);
+    }
+    const geo=new T.BufferGeometry();
+    const vertices=[];
+    for(let i=0;i<tri.length;i+=2)vertices.push(tri[i],.02,tri[i+1]);
+    geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+    const line=new T.Mesh(geo,new T.MeshBasicMaterial({color:0x372222}));
+    root.add(line);
+    return {line,path};
+  }
+  const steps=[[-.087,-.064]];
+  for(let i=0;i<5;i++){
+    const x=-.05+i*.036,z=-.065+i*.028;
+    steps.push([x,z],[x+.002,z+.027]);
+  }
+  const stair=stroke(steps);
+  const tide=stroke([[-.086,.081],[-.082,-.067],[-.053,-.075],[-.042,-.064],[-.045,.078],
+    [-.061,.078],[-.062,.013],[-.086,.01],[-.046,.009],[-.022,-.001],[0,.014],
+    [.022,-.004],[.043,.012],[.067,-.006],[.092,.011]]);
+  const stick=new T.Mesh(new T.CylinderGeometry(.009,.004,1,6).translate(0,.5,0),
+    new T.MeshLambertMaterial({color:0x332829}));
+  stick.name='Willow charcoal';
+  stick.castShadow=true;
+  root.add(stick);
+  return {root,up,stick,trace(note,progress){
+    const first=note==='steps';
+    stair.line.visible=first;tide.line.visible=!first;
+    const {line,path}=first?stair:tide;
+    const i=Math.round(T.MathUtils.clamp(progress,0,1)*(path.length-1));
+    line.geometry.setDrawRange(0,i*6);
+    stick.position.set(path[i][0],.02,path[i][1]);
+  }};
 }

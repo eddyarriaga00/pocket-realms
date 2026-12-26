@@ -131,9 +131,21 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         }),['none',0,'1']);
         await frame('Ferry landing • five low steps',[.58,.16,.31],'steps');
         await p.tap('#forestScene footer button:has-text("'+(id==='rail'?'Amelia':'Daniel')+'")');
+        await p.waitForSelector('#forestScene footer button:has-text("Fold the page")');
+        await p.waitForFunction(()=>performance.now()-document.querySelector('#forestScene').pageStart>750);
+        const drawing=await p.evaluate(()=>{
+          const {scene}=__r3;
+          const line=scene.getObjectByName('Shore notebook').children.find(o=>o.visible&&o.material.isMeshBasicMaterial);
+          return [line.geometry.drawRange.count,line.geometry.attributes.position.count];
+        });
+        assert.ok(drawing[0]>0&&drawing[0]<drawing[1], 'charcoal line grows with the stroke');
+        await frame('Willow charcoal',[0,0,0],'charcoal');
+        if(id==='rail')await next();
+        else {await p.reload();await start()}
       }
       await p.waitForSelector('#quest:has-text("Bring Kasumi back")');
       assert.equal(await p.locator('#forestScene[open]').count(),0);
+      await p.waitForFunction(()=>!__r3.scene.getObjectByName('Shore notebook')?.visible);
       await move(444.7,205.1);await use('Groom');
       await p.waitForSelector('#forestScene:has-text("salt dries")');
       await frame('Kasumi muzzle',[0,.04,.1],'groom');

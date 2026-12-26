@@ -24,7 +24,7 @@ const path=stop('eastTrack',461.6,210.2,'Track','The deer path',
 const ferry=stop('wreck',472.2,217.2,'Survey','The burned ferry',
   'Follow the southeast trail to the beach. Leave Kasumi on the sand. The wreck is visible from shore.',[
     ['river','The far bank','A burnt rope is still looped around the post. The ferry never left this bank. Below the tide line, small footholds have been cut into the rock.'],
-    ['river','At low tide','The children walked across. Someone went ahead with a chisel and made a stair for every short leg. You take a piece of charcoal from the wreck.']
+    ['river','At low tide','Five steps, just the right height for a child. They crossed on foot when the water fell. You pick up a stick of charcoal from the wreck.']
   ],[['steps','Copy the steps for Amelia'],['tide','Mark the tide for Daniel']]);
 const returnRoad=stop('railHome',444.7,205.1,'Groom','Bring Kasumi back',
   'Ride back west. Get down at the rail and brush the salt from her coat.',[
@@ -116,10 +116,10 @@ export function settlementStop(f){
       const stage=pending||nextMilestone(ride,f.seen);
       if(!stage)return null;
       if(stage===ferry&&f.dawn.firstBridge){
-        const clue=f.dawn.firstBridge==='mine'?'The marks are a chisel’s width. The little stair Elias cut in the flour runs down the rock.':'You walk two fingers down the rock as Elias did on the board. Each step is just a child’s stride.';
+        const clue=f.dawn.firstBridge==='mine'?'You fit a nail into a chisel mark. Here are the stairs Elias cut in the flour.':'You walk two fingers down the steps as Elias did in the flour. A child’s stride.';
         return {...ferry,lines:[
           ['river','Two grains of rice','The ferry rope is still tied to the post. You crouch where Elias left the last two grains on his map. The tide draws back.'],
-          ['river','At low tide',clue+' The children walked across. “I found it,” you say. Kasumi turns an ear.']
+          ['river','At low tide',clue+' The children crossed on foot. You pick up a charred splinter.']
         ]};
       }
       if(stage===spring&&f.seen?.farewell==='wick')return {...spring,lines:[spring.lines[0],

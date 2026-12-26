@@ -94,6 +94,10 @@ const SFX = {
   },
   // A child's closed-mouth hum. Two connected pitches with
   // faint nasal overtones and a breath at the break.
+  charcoal:()=>{
+    noise({dur:.137,vol:.042,f:vary(2850),f2:1420,q:1.15});
+    noise({dur:.082,vol:.026,f:1680,f2:vary(3700),q:.74,at:.145});
+  },
   railHum:()=>{
     const t=ctx.currentTime;
     for(const h of [1,2,3]){

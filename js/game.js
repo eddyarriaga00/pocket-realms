@@ -21,7 +21,7 @@ import {recipeBook} from './eclipse/recipe-book.js';
 import {slotWriter,protectedSlot} from './save-guard.js';
 import {frontier,outposts,outlandHit,outlandClutter} from './eclipse/outlands.js';
 import {groundPace,stanceGain,horseGait} from './locomotion.js';
-import {supperBeat,lastSealShot,movingShot,springShot,railShot,gripShot,splintShot,steadyShot,westRoadShot,jarRhythm,jarSongShot,burrShot} from './eclipse/director.js';
+import {supperBeat,lastSealShot,movingShot,charcoalProgress,springShot,railShot,gripShot,splintShot,steadyShot,westRoadShot,jarRhythm,jarSongShot,burrShot} from './eclipse/director.js';
 import {waitingMare} from './eclipse/settlement.js';
 import {fixedSteps, arriveAtGate, keepLive, recordPosition} from './simulation.js';
 import { bindHold } from './hold-input.js';
@@ -12416,17 +12416,28 @@ function showForest(){
       (f.seen??={})[stop.id]=page.result||true;
       if(scene!==stop&&ROOM.inside)ROOM.leave();
       if(stop.id==='dispatch'){finishPage();return}
-      if(stop.id==='mareCare'&&waitingMare(f)&&['hum','palm'].includes(page.result)){
+      const railReply=stop.id==='mareCare'&&waitingMare(f)&&['hum','palm'].includes(page.result);
+      const draw=stop.id==='wreck'&&['steps','tide'].includes(page.result);
+      if(railReply||draw){
         // Commit the answer and trust before the short reaction. An
         // interrupted shot must never ask again or award trust twice.
         releaseControls();refreshWinter();
         const palm=page.result==='palm';
-        if(!palm)sfx('railHum');
+        if(draw)sfx('page');
+        else if(!palm)sfx('railHum');
+        const reaction=draw?{
+          id:'ferryNote',action:'Fold the page',
+          lines:[page.result==='steps'?
+            ['shoreNote','For Amelia','Five steps. You copy each one in charcoal. Even the smallest child could climb them alone.']:
+            ['shoreNote','For Daniel','You draw the post and the tide mark. When the water drops below that line, the children can cross.']]
+        }:{
+          id:palm?'marePalm':'mareHum',action:'Take the reins',
+          lines:[palm?['mare','Kasumi','You hold your hand still, the way Elias showed you. This time she comes to you.']:
+            ['mare','Lily’s song','You forget the last few notes. Kasumi keeps the beat for you.']]
+        };
         forestScene({step:-1,line:0,age:12},()=>{
           releaseControls();paused=overlayOpen();resetTiming();renderUsePrompt();
-        },()=>{},{id:palm?'marePalm':'mareHum',action:'Take the reins',seconds:4.6,
-          lines:[palm?['mare','Kasumi','You hold your hand still, the way Elias showed you. This time she comes to you.']:
-            ['mare','Lily’s song','You forget the last few notes. Kasumi keeps the beat for you.']]});
+        },()=>{},{...reaction,seconds:4.6});
         return;
       }
       if(stop.id==='soundPost'||stop.id==='echo')sfx('answerCord');
@@ -12852,6 +12863,14 @@ const G3 = {
     if(shot.action==='stitches'||shot.action==='ferry'){
       shot.elapsed=seconds;
       shot.page=index;
+      if(shot.note)shot.ink=charcoalProgress(seconds,this.gentle);
+      if(shot.note&&shot.ink>=0&&shot.ink<1){
+        const stroke=Math.floor(shot.ink*10)+1;
+        if(stroke>(page.knocks||0)){
+          page.knocks=stroke;
+          if(!document.hidden)sfx('charcoal');
+        }
+      }
     }
     const performanceId=sc.id==='inspect-starHall:shelf'?'book':
       sc.id==='clue-washHome:wash'?'laundry':sc.id==='clue-herbHall:brew'?'intake':

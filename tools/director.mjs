@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {crossingShot,ford} from '../js/eclipse/ford.js';
 import {trail} from '../js/eclipse/forest.js';
-import {lastSealShot,jarSongShot,jarRhythm,burrShot,chapterShot,gripShot,splintShot,steadyShot,westRoadShot,movingShot,springShot,railShot} from '../js/eclipse/director.js';
+import {charcoalProgress,lastSealShot,jarSongShot,jarRhythm,burrShot,chapterShot,gripShot,splintShot,steadyShot,westRoadShot,movingShot,springShot,railShot} from '../js/eclipse/director.js';
 
 // The impact follows the fall. The last line reads before his eyes close.
 // A reduced-motion reader gets one fixed view through both lines.
@@ -93,6 +93,18 @@ for(const wide of [false,true]){
     assert.ok(shot(0).dist>shot(4).dist);
   }
 }
+for(const wreck of ['steps','tide']){
+  const f={step:5,age:12,dawn:{},seen:{wreck}};
+  const shot=chapterShot(f,'shoreNote','',0,472,217,[]);
+  assert.equal(shot.note,wreck);
+  assert.equal(shot.action,'ferry');
+  assert.equal(shot.snap,true);
+  assert.deepEqual(movingShot(shot,0,true),movingShot(shot,4,true));
+}
+assert.equal(charcoalProgress(.23,false),0);
+assert.ok(charcoalProgress(2.94,false)>=1);
+assert.ok(charcoalProgress(0,true)>1.26);
+assert.equal(charcoalProgress(0,true),charcoalProgress(3,true));
 let pages=0;
 trail.forEach((part,step)=>{
   if(!step)return;
