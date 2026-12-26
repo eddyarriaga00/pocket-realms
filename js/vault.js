@@ -1,7 +1,7 @@
-import {parseSlot,usable,protectedSlot} from './save-guard.js';
+import {parseSlot,usable} from './save-guard.js';
 // Throttle each key independently. A pagehide flush must begin its write
 // synchronously when the IndexedDB connection is already open.
-export function mirrors(write, read, now = Date.now) {
+export function mirrors(write, read, now = Date.now, failed = () => {}) {
   const last = new Map(), pending = new Map();
   function cancel(key) {
     clearTimeout(pending.get(key));
@@ -18,13 +18,17 @@ export function mirrors(write, read, now = Date.now) {
     cancel(key);
     try {
       const value = read(key);
-      if (!value) return;
+      if (!value) { failed(key); return; }
       write(key, value);
       last.set(key, time);
-    } catch { /* localStorage remains authoritative if the mirror is unavailable */ }
+    } catch { failed(key); }
   }
   return {mirror, cancel};
 }
+
+// savedAt is appended last. A second flush on pagehide mustn't evict a
+// distinct previous checkpoint just because the wall clock moved.
+const content = raw => raw.replace(/,"savedAt":\d+}$/, '}');
 
 export function createVault() {
   let connection, opening;
@@ -46,37 +50,68 @@ export function createVault() {
     }
     return opening;
   }
-  function change(operation, deferred=false) {
+  // A scheduled write, including a throttled one, is only a promise to
+  // back up. An older transaction must never clear a newer pending status.
+  const states = new Map(), latest = new Map();
+  function status(key, state) {
+    if (states.get(key) === state) return;
+    states.set(key, state);
+    vault.onstatus?.(key);
+  }
+  function change(operation, finish = () => {}) {
     function apply(database) {
       const tx = database.transaction('saves', 'readwrite');
-      operation(tx.objectStore('saves'));
-      if(!deferred)tx.commit?.();
+      tx.oncomplete = () => finish(true);
+      tx.onabort = () => finish(false);
+      try { operation(tx.objectStore('saves')); }
+      catch { tx.abort(); }
     }
-    if (connection) apply(connection);
-    else db().then(apply).catch(() => {});
+    if (connection) {
+      try { apply(connection); } catch { finish(false); }
+    } else db().then(apply).catch(() => finish(false));
   }
-  const {mirror, cancel} = mirrors(
+  const queue = mirrors(
     (key, value) => {
-      const slot=key.startsWith('pocketrealms.save.');
-      if(slot&&protectedSlot(value))return;
-      change(store=>{
-        if(!slot){store.put(value,key);return}
-        // Rotate and commit together. Never retain a previous life after death.
-        const old=store.get(key);
-        old.onsuccess=()=>{
-          const prior=old.result;
-          if(parseSlot(value).memorial)store.delete(key+'.previous');
-          else if(prior&&prior!==value&&!protectedSlot(prior)&&!parseSlot(prior).memorial)
-            store.put(prior,key+'.previous');
-          store.put(value,key);
+      const ticket = latest.get(key);
+      const slot = key.startsWith('pocketrealms.save.');
+      const next = slot && parseSlot(value);
+      if (slot && !usable(next)) throw Error('Invalid backup');
+      change(store => {
+        if (!slot) { store.put(value, key); return; }
+        const old = store.get(key);
+        old.onsuccess = () => {
+          // A tab waiting for the database may have been superseded.
+          if (localStorage.getItem(key) !== value) {
+            if (latest.get(key) === ticket) status(key, 'stale');
+            return;
+          }
+          const prior = old.result;
+          if (next.memorial || next.stats?.lostForest?.mode === 'hardcore') {
+            store.delete(key + '.previous');
+          } else if (typeof prior === 'string' && content(prior) !== content(value)) {
+            let previous;
+            try { previous = parseSlot(prior); } catch { /* keep last good copy */ }
+            if (usable(previous) && !previous.memorial && previous.stats?.lostForest?.mode !== 'hardcore')
+              store.put(prior, key + '.previous');
+          }
+          store.put(value, key);
         };
-      },true);
+      }, ok => {
+        if (latest.get(key) === ticket && states.get(key) === 'pending') status(key, ok ? 'ready' : 'failed');
+      });
     },
-    key => localStorage.getItem(key)
+    key => localStorage.getItem(key), Date.now, key => status(key, 'failed')
   );
+  function mirror(key, force = false) {
+    latest.set(key, {});
+    status(key, 'pending');
+    queue.mirror(key, force);
+  }
   function del(key) {
-    cancel(key);
-    try { change(store => {store.delete(key);store.delete(key+'.previous')}); } catch { /* deletion marker remains */ }
+    queue.cancel(key);
+    latest.delete(key);
+    states.delete(key);
+    change(store => {store.delete(key);store.delete(key+'.previous')});
   }
   function forget(key) {
     try { localStorage.setItem('pocketrealms.gone.' + key, '1'); } catch {}
@@ -84,19 +119,22 @@ export function createVault() {
   }
   async function all() {
     const database = await db();
-    return new Promise(resolve => {
+    return new Promise((resolve,reject) => {
       const values = Object.create(null);
-      const cursor = database.transaction('saves').objectStore('saves').openCursor();
+      const tx = database.transaction('saves');
+      tx.onabort = () => reject(tx.error);
+      tx.oncomplete = () => resolve(values);
+      const cursor = tx.objectStore('saves').openCursor();
       cursor.onsuccess = () => {
         const row = cursor.result;
-        if (!row) return resolve(values);
+        if (!row) return;
         values[row.key] = row.value;
         row.continue();
       };
-      cursor.onerror = () => resolve({});
     });
   }
-  return {mirror, forget, del, all};
+  const vault = {mirror, forget, del, all, status:key => states.get(key)};
+  return vault;
 }
 
 // Keep readable legacy saves and future versions intact. Only recover a

@@ -47,6 +47,6 @@ export function fieldTip(f,{bugs=false,hunter=false,repel=0,counters=0,testing=f
 }
 
 export function saveAdvice(hardcore){
-  return hardcore?'Hardcore gives you one life. Death is permanent. Backup transfers are unavailable.':
-    'Saves stay on this device. To keep a copy, open Journeys on the title screen and choose Backup & restore. Keep your code private.';
+  return 'A small checked page beside Pause confirms a save on this device. Open Pause for the last save time. '+(hardcore?'Hardcore gives you one life. Death is permanent. Backup transfers are unavailable.':
+    'A local backup can recover a missing save. For a separate copy, open Journeys and choose Backup & restore. Keep your code private.');
 }

@@ -28,6 +28,7 @@ export function pauseMenu({esc,rows,name,portrait,clock,hardcore,level,hp,maxHp,
       <h2>${esc(name)}</h2><p>${esc(clock)}</p>
       ${level ? meter('HP',hp,maxHp)+meter('Lv '+level+' · XP',xp,next) : ''}
     </div></header>
+    <div id="epSave" role="status"></div>
     ${title?`<p class="epObj"><b>${esc(title)}</b><span>${esc(hint)}</span></p>`:''}
     ${armour?`<div class="epGear">${esc(armour)}
       ${pin?`<button data-p="plan">Pinned · ${esc(pin.name)} ›<span class="epCount">${esc(pin.progress)}</span></button>`:''}

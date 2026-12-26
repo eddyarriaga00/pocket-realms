@@ -18,14 +18,20 @@ const engine = require('playwright')[process.env.BROWSER || 'chromium'];
           nq().on.s1={base:0};
           Object.assign(P.inv,{wood:18,stone:12});
           window.field={P,npcs,openChest,closeChest,openJobs,closeJobs,toggleBuild,openJournal,toggleBag,openTalk,closeTalk,questTarget,markOf,setMark,die,updateSurvival,get grave(){return grave;}};
-          toggleBag(true);`});
+          toggleBag(true,"status");`});
       });
+      // New journeys open at age seven. This suite exercises an existing
+      // Classic slot, including its manual checkpoint and legacy loadouts.
+      await p.addInitScript(()=>localStorage.setItem('pocketrealms.save.v2',JSON.stringify({
+        v:3,wv:3,floor:1,name:'Aster',x:2824,y:3020,hp:100,maxHp:100,
+        food:80,warm:80,lvl:8,xp:12,day:4,t:.3,inv:{coin:50},stats:{festDay:new Date().toDateString()}
+      })));
       await p.goto((process.argv[2]||'http://127.0.0.1:8175')+'/play.html?nodive');
       const tap=s=>p.locator(s+":visible").first().tap();
       const snap=async name=>{
         if(process.env.SHOTS) {await p.waitForTimeout(240);await p.screenshot({path:process.env.SHOTS+'/'+name+width+'.png'});}
       };
-      await tap('#tapGo'); await tap('#enter');
+      await tap('#start.ready #tapGo');
       await p.waitForFunction(()=>window.field);
       for(const name of ['growth','record','quests']){
         await tap('[data-value="'+name+'"]');

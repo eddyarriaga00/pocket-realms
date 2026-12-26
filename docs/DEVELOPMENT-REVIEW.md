@@ -28,13 +28,13 @@ In v3.8.1 the chosen adaptive HUD shows the complete instruction for at least se
 
 **Checked** · [Age 13 and 17](../tools/adaptive-hud.cjs) with safe areas, subtitles, pause and journal return. [Story and free roam](../tools/duo-controls.cjs) with both hands. [Aetheris](../tools/term-controls.cjs) with equipment, simultaneous actions, dialogue, focus and canceled input. On a stationary age-thirteen objective, 100 refreshes produced zero changes to the tracker DOM, down from 100 text replacements. This measures display updates only. Physical device performance still needs measurement.
 
-## 3. Make the last safe checkpoint clear · risk
+## 3. Make the last safe checkpoint clear · completed
 
-[The save mirror](../js/vault.js) can defer a write for 15 seconds. [Startup](../js/launch.js) waits up to 2.5 seconds for backup discovery. Those timings serve different purposes. They warrant testing when the phone is suspended or storage is slow. No lost personal save was observed in this review.
+A checked page appears in the Pause target for four seconds after the slot write succeeds. The timestamp travels with the save. Pause and Settings distinguish a failed save, a changed slot, a backup in progress and a completed on-device backup. [The vault](../js/vault.js) confirms the latter on [transaction completion](https://developer.mozilla.org/en-US/docs/Web/API/IDBTransaction/complete_event). Frequent writes share a timer and [backgrounding](https://developer.mozilla.org/en-US/docs/Web/API/Document/visibilitychange_event) forces a flush. A timestamp-only flush retains the previous distinct Standard checkpoint.
 
-Show the last successful local checkpoint and distinguish a pending mirror from a failed write. Never replace newer progress with an older copy or resurrect a deleted slot. [MDN’s storage guide](https://developer.mozilla.org/en-US/docs/Web/API/Storage_API/Storage_quotas_and_eviction_criteria) distinguishes browser storage limits and eviction from application errors.
+[Startup](../js/launch.js) keeps looking after the title timeout. Missing slots wait for discovery, existing saves remain authoritative and deleted slots keep their markers. A recovery blocked by storage space protects the backup. Hardcore has no rewind. Both stores share the device, so keep a separate Standard backup code before clearing site data.
 
-**Pass when** · Simulate denied writes, a slow mirror, a closed tab immediately after a choice, a deleted slot and a Hardcore death. Reopen each twice. Check inventory, choice, reward count and save identity.
+**Checked** · [Mobile WebKit](../tools/save-feedback.cjs) covers six layouts, failed writes and aborted transactions. [Vault tests](../tools/vault.cjs) cover missing and corrupt data, manual restore, slow discovery, competing progress, recovery after freeing space, deletion and Hardcore death across reloads. [Aetheris choices](../tools/term-record.cjs) verify rewards on return. Physical device verification remains open.
 
 ## 4. Give characters memories that belong to this playthrough · design gap
 

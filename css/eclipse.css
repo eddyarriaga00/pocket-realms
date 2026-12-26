@@ -2254,3 +2254,33 @@ body.r3d.hudFocus:is(.forestPath,.termHud,.eclipseRoam):not(.catching,.marking,.
     }
   }
 }
+
+/* Inside the pause target, clear of the central bars. Inherits HUD hiding. */
+#bPhone #saveMark {
+  position:absolute;right:3px;bottom:3px;width:11px;height:11px;
+  pointer-events:none;fill:none;stroke:#f4d7a4;stroke-width:1.6;
+  stroke-linejoin:round;stroke-linecap:round;opacity:0;transition:opacity .5s;
+}
+#bPhone #saveMark.lit {opacity:.48;transition-duration:.18s}
+#ecPause #epSave {
+  font:normal 14px/1.25 var(--book);color:#e2ccad;
+  margin:0 0 9px;font-variant-numeric:tabular-nums;text-wrap:balance;
+}
+#ecPause #epSave.saveError,#tabbody #saveState.saveError {color:#ffc4c4}
+
+/* Keep the save line and the later chapters' longer action list together. */
+@media (orientation:portrait) and (min-width:370px) and (max-height:780px) {
+  #ecPause .epIn {gap:10px}
+  #ecPause .epIn nav {display:flex;flex-wrap:wrap;gap:4px}
+  #ecPause .epIn nav button {
+    flex:1 0 calc((100% - 8px)/3);min-width:0;min-height:44px;
+    font-size:12px;gap:5px;padding:4px 6px;justify-content:center;text-align:center;
+  }
+  #ecPause .epIn nav button[data-p=resume]{flex-basis:calc((200% - 4px)/3)}
+  .epIn nav svg {width:15px;height:15px}
+  .epIn header {margin:7px 0}
+  .epObj {padding-top:7px}
+}
+@media (orientation:landscape) and (max-height:380px) {
+  #ecPause .epIn nav {row-gap:3px}
+}

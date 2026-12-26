@@ -21,6 +21,7 @@ import {intercept,fieldChain,wildFoe,witnessLoss,retreat} from './eclipse/field-
 import {roadTraders,roadMemory,roadStops,roadFavors,favorAt,coastLetters,roadGreeting} from './eclipse/road-trade.js';
 import {ARMOUR,restoreArmour,armourIcon,wornArmour,wearArmour,afterArmour,protection} from './eclipse/armour.js';
 import {recipeBook} from './eclipse/recipe-book.js';
+import {saveLabel} from './save-status.js';
 import {slotWriter,protectedSlot} from './save-guard.js';
 import {frontier,outposts,outlandHit,outlandClutter} from './eclipse/outlands.js';
 import {groundPace,stanceGain,horseGait} from './locomotion.js';
@@ -7174,7 +7175,7 @@ const MENU = {
       <div class="setting"><div><b>Account</b><small>Character saves stay on this device</small></div><button class="fieldAction" data-pocket-account>${accountLabel()}</button></div>
       ${inTale()?'<div class="sec">Titles <em>Choose under Character</em></div>':`<div class="sec">Title <em>shown by your name</em></div><div class="titles">${TITLES.map(([n, ok]) => `<button class="chip ${(P.stats.title || '') === n ? 'on' : ''}" data-title="${n}" ${ok() ? '' : 'disabled'}>${n || 'None'}</button>`).join('')}</div>`}
       <div class="sec">Game</div>
-      <div class="setting"><div><b>Slot 0${SLOT} · Day ${clock.day}</b><small role="status" id="saveState">${saveWarning ? 'Save failed. Check storage space.' : 'Autosave on this device'}</small></div><button class="fieldAction" data-checkpoint>Save now</button></div>
+      <div class="setting"><div><b>Slot 0${SLOT} · Day ${clock.day}</b><small role="status" id="saveState">${esc(currentSaveLabel())}</small></div><button class="fieldAction" data-checkpoint>Save now</button></div>
       <div class="sysrow"><button class="btn blue" data-act="title">Back to title</button><button class="btn red" data-act="wipe">${wipeArm ? 'Tap again to delete' : 'Delete character'}</button></div>
     </div><div>
       <div class="sec">Controls <em>touch · keyboard · controller</em></div>
@@ -7246,7 +7247,7 @@ $('#tabbody').addEventListener('click', e => {
   }
   if (b.hasAttribute('data-checkpoint')) {
     save(true);
-    $('#saveState').textContent = saveWarning ? 'Save failed. Check storage space.' : 'Saved at ' + new Date().toLocaleTimeString();
+    refreshSaveLabel();
     return;
   }
   if (b.hasAttribute('data-tasks')) { openJournal('tasks'); return; }
@@ -10648,7 +10649,7 @@ function openPause() {
       if(plan)$('#tabbody .bookRecipe[aria-expanded="true"]')?.scrollIntoView({block:'nearest'});
     }else if(k==='arts')toggleBag(true,'arts');
     else if (k === 'pack') toggleBag(true,'items'); else if (k === 'beast') openBestiary(); else if (k === 'med') meditate(); else if (k === 'self') toggleBag(true,'status'); else if (k === 'set') toggleBag(true,'system'); });
-  document.body.appendChild(d); paused = true; document.body.classList.add('menu-open'); sfx('open');
+  document.body.appendChild(d); refreshSaveLabel(); paused = true; document.body.classList.add('menu-open'); sfx('open');
 }
 function openPhone() {
   if (!started || P.dead || traveling || phoneOpen()) return;
@@ -11343,9 +11344,32 @@ function restoreFloor(data) {
   if (grave) world.add(grave);
 }
 let saveWarning = false,writeSlot,saveSuspended=false,failures=0;
+let savedAt=0, savePulseTimer, saveConflict=false;
+const saveMark=document.createElementNS('http://www.w3.org/2000/svg','svg');
+saveMark.id='saveMark';
+saveMark.setAttribute('aria-hidden','true');
+saveMark.setAttribute('viewBox','0 0 16 16');
+saveMark.innerHTML='<path d="M3 2h7l3 3v9H3zM9 2v4h4M5.5 9.5 7.3 11.3 11 7.6"/>';
+$('#bPhone').append(saveMark);
+function currentSaveLabel(){
+  return saveLabel(savedAt,saveWarning,VAULT.status(SAVE_KEY),saveConflict);
+}
+function refreshSaveLabel(){
+  const node=$('#epSave')||$('#saveState');
+  if(!node)return;
+  const text=currentSaveLabel();
+  if(node.textContent!==text)node.textContent=text;
+  node.classList.toggle('saveError',saveWarning);
+}
+VAULT.onstatus=key=>{if(key===SAVE_KEY&&VAULT.status(key)!=='pending')refreshSaveLabel()};
+function pulseSave(ok){
+  clearTimeout(savePulseTimer);
+  saveMark.classList.toggle('lit',ok&&!document.hidden);
+  if(ok&&!document.hidden)savePulseTimer=setTimeout(()=>saveMark.classList.remove('lit'),3500);
+}
 function save(forceMirror = false) {
   if (!started) return;
-  if(saveSuspended||failures>0){saveWarning=true;return}
+  if(saveSuspended||failures>0){saveWarning=true;pulseSave(false);refreshSaveLabel();return}
   // Use elapsed time even when a slow device drops simulation steps.
   saveT = performance.now() + 5000;
   try {
@@ -11359,7 +11383,7 @@ function save(forceMirror = false) {
       }
       // A second tab may still be open after a character died or was archived.
       const other=recordedSave(JSON.parse(localStorage.getItem(SAVE_KEY)||'null'));
-      if(other?.memorial||(other&&other.stats?.lostForest?.runId!==f.runId))return;
+      if(other?.memorial||(other&&other.stats?.lostForest?.runId!==f.runId))throw Error('Slot changed in another tab');
     }
     if(trial?.record)trial.record.elapsed=time-trial.start;
     const snapshot = checkpoint(P, clock, FLOOR, floorData(), [KON, SUB, HOME, ROOM]);
@@ -11368,7 +11392,9 @@ function save(forceMirror = false) {
     if(climb&&f?.dawn?.road&&f.step===0&&!f.away){
       snapshot.x=climb.x;snapshot.y=climb.y;
     }
+    snapshot.savedAt=Date.now();
     writeSlot(snapshot);
+    savedAt=snapshot.savedAt;
     localStorage.removeItem('pocketrealms.gone.' + SAVE_KEY);
     VAULT.mirror(SAVE_KEY, document.hidden || forceMirror === true);
     markSession(true);
@@ -11377,14 +11403,19 @@ function save(forceMirror = false) {
       journey.pendingDraft = false;
     }
     if (saveWarning) toast('Saving again. Progress saved.', 3000);
-    saveWarning = false;
+    saveWarning = saveConflict = false;
+    pulseSave(true);
     return true;
   } catch (error) {
+    saveConflict = error?.message === 'Slot changed in another tab';
     if (!saveWarning) {
       console.warn('Checkpoint failed', error);
-      toast('Could not save. Check browser storage before leaving.', 6500);
+      toast(saveConflict?'Slot changed in another tab. Saving stopped.':'Could not save. Check browser storage before leaving.', 6500);
     }
     saveWarning = true;
+    pulseSave(false);
+  } finally {
+    refreshSaveLabel();
   }
 }
 // A saved approach may touch a solid fixture, including the measuring
@@ -11410,6 +11441,7 @@ function load() {
     if(protectedSlot(raw))throw Error('Unreadable save');
     writeSlot=slotWriter(localStorage,SAVE_KEY,raw);
     let s = JSON.parse(raw || 'null');
+    savedAt=s?.savedAt||0;
     const v1 = !s && SLOT === 1 && !localStorage.getItem('pocketrealms.gone.' + SAVE_KEY) && JSON.parse(localStorage.getItem('pocketrealms.save.v1') || 'null');
     if (v1) s = { ...v1, inv: { ...v1.inv }, fires: (v1.fires || []).map(([x, y]) => [x, y, 100]), quest: 0, blade: Math.min(v1.blade || 1, 2) };
     if (!s) { if (FLOOR > 1) { P.maxFloor = FLOOR; P.cleared[1] = true; if (FLOOR > 2) P.cleared[2] = true; if (FLOOR > 3) P.cleared[3] = true; if (FLOOR > 4) P.cleared[4] = true; const g = world.objects.find(o => o.type === 'gate') || world.spawn; P.x = g.x; P.y = g.y + 16; } return false; }
@@ -14136,6 +14168,7 @@ document.addEventListener('webglcontextrestored', e => {
   resetTiming();
 }, true);
 window.render_game_to_text = () => JSON.stringify({ started, paused, lost, failures, restarts, floor: FLOOR,
+  checkpoint:{savedAt,failed:saveWarning,backup:VAULT.status(SAVE_KEY)},
   objectiveHud:tracker.phase,
   fieldGuide:!!document.querySelector('#ecPause .trailHelp'),
   privateSystem:document.querySelector('.systemReveal[open]')?'awakening':document.querySelector('.veilSheet,#bag.open .veilBook[open]')?'record':null,

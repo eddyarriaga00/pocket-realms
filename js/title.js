@@ -48,7 +48,9 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
   return new Promise(resolve => {
     let slot = initial, avatar, saved, draft, interrupted, launching = false;
     const menu = $('#start'), input = $('#name'), grid = $('#optAvatar');
+    const checking = i => vault.checking?.has(slotKey(i));
     function lockedSlot(i){
+      if(vault.unrestored?.has(slotKey(i)))return true;
       try{return protectedSlot(localStorage.getItem(slotKey(i)))}catch{return false}
     }
     function read(i) {
@@ -132,7 +134,16 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
         $('#contSub').textContent='Hardcore · Age '+saved.memorial.age+' · '+saved.memorial.cause;
         $('#tapTxt').textContent='View journeys';
       }
-      if(lockedSlot(i)){
+      $('#tapGo').disabled = !!checking(i);
+      if(checking(i)){
+        $('#contName').textContent='Checking backups';
+        $('#contSub').textContent='Looking for a journey on this device.';
+        $('#tapTxt').textContent='Checking…';
+      }else if(vault.unrestored?.has(slotKey(i))){
+        $('#contName').textContent='Backup protected';
+        $('#contSub').textContent='Free up device space and reload to recover this journey.';
+        $('#tapTxt').textContent='View journeys';
+      }else if(lockedSlot(i)){
         $('#contName').textContent='Save protected';
         $('#contSub').textContent='This save is damaged or needs a newer version. Choose another slot or restore a backup.';
         $('#tapTxt').textContent='View journeys';
@@ -191,7 +202,7 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
       show('creator');
     }
     function launch() {
-      if (launching) return;
+      if (launching || checking(slot)) return;
       if (lockedSlot(slot)||read(slot)?.memorial){slots();return}
       launching = true;
       try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
@@ -243,7 +254,7 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
     sound();
 
     const target = $('#targetSlot'), code = $('#saveCode'), status = $('#codeStatus');
-    function slots() {
+    function slotRows() {
       $('#journeys').replaceChildren();
       for (const i of [1,2,3]) {
         const d = read(i), row = document.createElement('div');
@@ -255,10 +266,14 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
           '</span>›';
         b.querySelector('span').append(d ? stats(d) : 'Empty slot');
         b.querySelector('b').textContent = d ? journeyName(hero(d),d) : 'New journey';
-        if(lockedSlot(i)){
+        if(checking(i)){
+          b.disabled=true;
+          b.querySelector('b').textContent='Checking backups';
+          b.querySelector('span').lastChild.textContent='Please wait…';
+        }else if(lockedSlot(i)){
           b.disabled=true;
           b.querySelector('b').textContent='Save protected';
-          b.querySelector('span').lastChild.textContent='Restore a backup below';
+          b.querySelector('span').lastChild.textContent=vault.unrestored?.has(slotKey(i))?'Free up space and reload':'Restore a backup below';
         }else if(d?.memorial){
           b.disabled=true;
           b.querySelector('span').lastChild.textContent='Fallen · Age '+d.memorial.age+' · Hardcore';
@@ -283,6 +298,9 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
         }
         $('#journeys').append(row);
       }
+    }
+    function slots() {
+      slotRows();
       target.value = slot;
       code.value = status.textContent = '';
       for(const details of document.querySelectorAll('#saves details'))details.open=false;
@@ -311,6 +329,7 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
     status.before(previous);
     previous.onclick=async()=>{
       const i=+target.value,k=slotKey(i);
+      if(checking(i)||vault.unrestored?.has(k)){status.textContent='Finish recovering this slot first.';return}
       previous.disabled=true;
       try{
         const before=localStorage.getItem(k);
@@ -341,6 +360,8 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
       try { raw = decodeSave(code.value.trim()); }
       catch { status.textContent = 'Check your backup code.'; return; }
       const i = +target.value, k = slotKey(i);
+      if(checking(i)){status.textContent='Checking backups. Try again in a moment.';return}
+      if(vault.unrestored?.has(k)){status.textContent='Free up space and reload first.';return}
       if(read(i)?.memorial){status.textContent='Archive the memorial before reusing this slot.';return}
       if ((read(i)||lockedSlot(i)) && !confirm('Replace the save in slot ' + i + '?')) return;
       try {
@@ -355,6 +376,11 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
     window.render_game_to_text = () => JSON.stringify({started:false, screen:menu.dataset.page, slot, avatar});
     window.advanceTime = () => {};
     home(slot);
+    vault.discovery?.then(() => {
+      if (launching) return;
+      if (menu.dataset.page === 'landing') home(slot);
+      if (menu.dataset.page === 'saves') slotRows();
+    });
     menu.classList.add('ready');
     $('#boot').style.display = 'none';
     if (new URLSearchParams(location.search).has('boss')) launch();

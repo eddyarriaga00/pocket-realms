@@ -8,17 +8,17 @@ import { openAccount } from './pocket.js';
 import { FLOORS } from './floors.js';
 
 const $ = s => document.querySelector(s);
-const VERSION_LINE = 'PocketRealms v3.8.1';
+const VERSION_LINE = 'PocketRealms v3.8.2';
 const initialSlot = (() => { try { return Math.min(3, Math.max(1, Math.floor(+localStorage.getItem('pocketrealms.slot')) || 1)); } catch { return 1; } })(), slotKey = i => 'pocketrealms.save.v2' + (i === 1 ? '' : '.s' + i);
-/* a second copy of every save slot in IndexedDB (as Pocket City does). iPhones can clear a site's localStorage after a few
-   weeks away; the copy brings the save back on the next launch. A slot you deleted yourself leaves a marker so it stays deleted */
 const VAULT = createVault();
-// Resolve the active slot before constructing the world. Restoring a backup must
-// never navigate away from the player or race the first autosave.
-{
-  const backups = await Promise.race([VAULT.all().catch(() => ({})),
-    new Promise(resolve => setTimeout(() => resolve({}), 2500))]);
-  for (const k of [slotKey(1), slotKey(2), slotKey(3), rollKey]) {
+VAULT.unrestored = new Set();
+// Keep the title responsive on slow storage. A missing primary isn't a free
+// slot until the backup lookup finishes. Always re-read the primary then.
+const keys = [slotKey(1), slotKey(2), slotKey(3), rollKey];
+async function discover() {
+  const backups = await VAULT.all().catch(() => null);
+  if (!backups) return;
+  for (const k of keys) {
     try {
       if (localStorage.getItem('pocketrealms.gone.' + k)) {
         VAULT.del(k);
@@ -29,13 +29,28 @@ const VAULT = createVault();
       const replacement = action==='restore'?backups[k]:
         k!==rollKey&&recovery(primary,backups[k+'.previous'])==='restore'?backups[k+'.previous']:null;
       if(replacement){
-        localStorage.setItem(k,replacement);
+        // Don't advertise an empty slot if the intact backup won't fit.
+        try { localStorage.setItem(k,replacement); }
+        catch { VAULT.unrestored.add(k); continue; }
         VAULT.restored??=new Set();
         VAULT.restored.add(k);
       }
-      if (action === 'mirror' && k === slotKey(initialSlot)) VAULT.mirror(k, true);
+      if (action === 'mirror' || (replacement && replacement !== backups[k])) VAULT.mirror(k, true);
     } catch {}
   }
+}
+const discovery = discover();
+let timer;
+const slow = await Promise.race([discovery, new Promise(resolve => {
+  timer = setTimeout(() => resolve(true), 2500);
+})]);
+clearTimeout(timer);
+if (slow) {
+  VAULT.checking = new Set(keys.filter(k => {
+    try { return !localStorage.getItem(k) && !localStorage.getItem('pocketrealms.gone.' + k); }
+    catch { return false; }
+  }));
+  VAULT.discovery = discovery.then(() => VAULT.checking.clear());
 }
 const BLADES = ['', 'Old Blade', 'Spark Blade', 'Iron Blade', 'Stormglass Blade', 'Emberbrand'];
 // settings, with the controls ones: camera speed (sens %), invert look, aim assist, sprint at full tilt, vibration, left-handed layout,
