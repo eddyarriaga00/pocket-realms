@@ -440,6 +440,9 @@ function loadBank() {
         if(!res.ok)continue;
         const buffer=await decode(await res.arrayBuffer());
         if(loop)startLoop(k,buffer);else BUF[k].push(buffer);
+        // Let WebKit process pending navigation before starting another
+        // batch. A decode can finish after reload starts but before pagehide.
+        if(queue.length&&ready())await new Promise(requestAnimationFrame);
       }catch{
         // A cancelled fetch can precede pagehide. Yield before advancing
         // so navigation can finish. Live sessions keep the synth fallback.
