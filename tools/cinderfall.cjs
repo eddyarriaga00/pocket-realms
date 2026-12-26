@@ -1,6 +1,7 @@
 // Isolated mobile save. Stage walks to each door and service desk.
 const assert=require('node:assert/strict');
 const {webkit}=require('playwright');
+const tide=process.env.FLOOR==='3';
 (async()=>{
  const b=await webkit.launch({executablePath:process.env.WEBKIT});
  try{
@@ -15,7 +16,7 @@ const {webkit}=require('playwright');
     const response=await r.fetch();
     await r.fulfill({response,body:await response.text()+`
       window.vTest={
-        summary(){return [gateAt(),world.town?.kiln,r3.perf()]},
+        summary(){return [gateAt(),world.town?.timber,r3.perf()]},
         door(k){const h=world.town.houses.find(h=>h.kind===k);Object.assign(P,h.door);r3.recentre();const a=useAction();return [a?.k,a?.sub,blocked(P.x,P.y,5)]},
         exit(){const v=ROOM.view();Object.assign(P,{x:(v.x+7)*T,y:(v.y+9.2)*T,angle:-Math.PI/2})},
         inside(){return ROOM.view()?.L.kiln},
@@ -42,17 +43,17 @@ const {webkit}=require('playwright');
           const wave=enemies.filter(e=>e.raid&&!e.dead);
           return [!!wave.length,wave.every(e=>!warded(e)),dist(raidAt(),P)>440];
         },
-        state(){return [FLOOR,!!P.stats.nq.on.s11,P.stats.lostForest.signature,P.stats.civic?.books]}
+        state(){return [FLOOR,!!P.stats.nq.on[FLOOR===3?"s21":"s11"],P.stats.lostForest.signature,P.stats.civic?.books]}
       };
     `});
    });
-   await p.addInitScript(()=>{
+   await p.addInitScript(tide=>{
     const key='pocketrealms.save.v2';
     if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({
-     v:3,wv:3,name:'Aster',x:3240,y:3126,hp:170,maxHp:170,food:90,warm:100,inv:{wood:7,tonic:3},
-     lvl:7,floor:2,blade:3,t:.28,day:3,stats:{
-      lostForest:{campaign:true,edition:1,mode:'standard',age:18,step:21,done:true,college:true,seen:{dispatch:'line'},signature:'moon'},nq:{done:{s10:1},on:{}}}}));
-   });
+     v:3,wv:3,name:'Aster',x:tide?2648:3240,y:tide?3814:3126,hp:170,maxHp:170,food:90,warm:100,inv:{wood:7,tonic:3},
+     lvl:7,floor:tide?3:2,blade:3,t:.28,day:3,stats:{
+      lostForest:{campaign:true,edition:1,mode:'standard',age:18,step:21,done:true,college:true,seen:{dispatch:'line'},signature:'moon'},nq:{done:{[tide?"s20":"s10"]:1},on:{}}}}));
+   },tide);
    const start=async()=>{
     await p.tap('#start.ready #tapGo');
     await p.waitForSelector('body.playing #boot.out',{state:'attached'});
@@ -66,9 +67,9 @@ const {webkit}=require('playwright');
       const n=__game.npcs().find(n=>n.id===actor);
       Object.assign(__game.P,{x:n.x+16,y:n.y+15});
       __game.openTalk(n);
-    },'vara');
-    assert.deepEqual(await p.evaluate(()=>__game.cineS),{q:'s11',st:'offer'});
-    if(decline){await p.waitForTimeout(1350);await snap('Vara')}
+    },tide?'wren':'vara');
+    assert.deepEqual(await p.evaluate(()=>__game.cineS),{q:tide?'s21':'s11',st:'offer'});
+    if(decline){await p.waitForTimeout(1350);await snap(tide?'Wren':'Vara')}
     await p.tap('#cineSkip');
     await p.tap('#talkBtns [data-talk='+(decline?'bye':'accept')+']');
     assert.equal((await state())[1],!decline);
@@ -83,7 +84,7 @@ const {webkit}=require('playwright');
     await talk(true);
     await talk(false);
     await p.reload();await start();
-    assert.deepEqual((await state()).slice(0,3),[2,true,'moon']);
+    assert.deepEqual((await state()).slice(0,3),[tide?3:2,true,'moon']);
     for(const k of ['guild','smith','inn','school','library','hospital','police','tower']){
       const action=await p.evaluate(k=>vTest.door(k),k);
       assert.equal(action[0],'Enter',k);
@@ -113,7 +114,7 @@ const {webkit}=require('playwright');
       await p.waitForFunction(()=>!vTest.inside());
     }
     await p.reload();await start();
-    assert.deepEqual(await state(),[2,true,'moon',[0]]);
+    assert.deepEqual(await state(),[tide?3:2,true,'moon',[0]]);
     await p.evaluate(()=>vTest.door('police'));
     await p.waitForTimeout(450);await p.tap('#bUse');
     await p.waitForFunction(()=>vTest.inside());
@@ -126,7 +127,7 @@ const {webkit}=require('playwright');
     await p.evaluate(()=>vTest.door('smith'));
     assert.deepEqual(await p.evaluate(()=>vTest.testRaid()),[true,true,true]);
     assert.deepEqual(errors,[]);
-    console.log(width,'Cinderfall, Vara, eight doors, the archive and interrupted writ passed');
+    console.log(width,tide?'Tidewood':'Cinderfall','eight doors, the archive and interrupted writ passed');
    }catch(e){await snap('error');console.log(await state(),errors);throw e}
    finally{await p.close()}
   }

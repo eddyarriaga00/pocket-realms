@@ -516,3 +516,18 @@ for(const id of ['s16','s19','s20']){
   assert.deepEqual(copy,slot);
 }
 console.log('Ash gate, companion, scoreboards and register saves passed');
+
+for(const [entry,base] of [[true,7],[{base:'6'},6],[{base:45},7],[{base:'bad'},7]]){
+  const slot={lostForest:{campaign:true,done:true,college:true,signature:'moon'},
+    rares:'7',nq:{on:{s24:entry}}};
+  restoreTerm(slot,fieldBook);
+  assert.equal(slot.nq.done.s23,1);
+  assert.equal(slot.nq.on.s24.base,base);
+  assert.equal(slot.rares,7);
+  const saved=JSON.parse(JSON.stringify(slot));
+  saved.rares++;
+  restoreTerm(saved,fieldBook);
+  assert.equal(saved.rares-saved.nq.on.s24.base,8-base);
+  assert.equal(saved.lostForest.signature,'moon');
+}
+console.log('Tidewood rare totals, partial records and restored progress passed');

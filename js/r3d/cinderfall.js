@@ -46,10 +46,12 @@ const walls=[0xc99369,0xb47d59,0xc5937c,0xd1ad82],slate=[0x493f4b,0x623b38,0x514
 export function kilnBuilding(o){
   const [i,j,a,b]=o.rect,w=o.face&1?b:a,d=o.face&1?a:b;
   const tint=(i*3+j)%4,hall=o.kind==='guild',forge=o.kind==='smith';
-  const key=[w,d,tint,hall,forge].join('/');
+  const key=[w,d,tint,hall,forge,!!o.tide].join('/');
   if(!cuts.has(key)){
     const {box,tri,geometry}=batch();
-    const wall=walls[tint],roof=slate[tint],h=hall?2.64:2.16,z=d/2;
+    const wall=o.tide?[0xc4bc9f,0x709698,0x97aaa3,0xaab9c0][tint]:walls[tint];
+    const roof=o.tide?[0x203e4c,0x324054,0x295956,0x3f5061][tint]:slate[tint];
+    const h=hall?2.64:2.16,z=d/2;
     const rise=Math.min(1.46,w*.36),angle=Math.atan2(rise,w*.5);
     box(0,h*.5,0,w,h,d,wall);
     box(0,.24,0,w+.1,.55,d+.1,stone);
@@ -101,6 +103,24 @@ export function kilnBuilding(o){
       const x=w*.29*side;
       box(x,h+.64,-.3,.5,2.05,.56,stone);
       for(const y of [1.37,1.63])box(x,h+y,-.3,.61,.12,.66,beam);
+    }
+    if(o.tide){
+      // Copper fish vanes, drying poles, salt-stained boards and shutters.
+      for(let i=0;i<5;i++)box(0,.68+i*.29,z+.005,w,.023,.022,0x586060);
+      for(const s of [-1,1]){
+        box(s*.895,1.23,z+.18,.18,.92,.05,roof);
+        box(s*1.44,1.23,z+.18,.21,.92,.05,roof);
+        box(s*w*.43,h+.31,z+.23,.09,.85,.095,oak);
+        box(s*w*.43,h+.043,z+.24,.27,.55,.028,tint%2?0x196273:0xb55f42);
+        box(s*w*.43,h+.02,z+.26,.127,.127,.02,brass,Math.PI/4);
+      }
+      const top=h+rise+.67;
+      box(0,top-.27,.33,.045,.53,.045,brass);
+      box(0,top,.33,.66,.094,.075,brass);
+      for(const s of [-1,1]){
+        box(-.34,top+s*.067,.33,.21,.06,.07,brass,-s*.69);
+        box(.06,top+s*.054,.33,.16,.06,.07,brass,s*.55);
+      }
     }
     cuts.set(key,geometry());
   }
@@ -201,5 +221,130 @@ export function firingRoom(){
   walls.castShadow=false;
   room.add(walls,new T.Mesh(hot.geometry(),new T.MeshBasicMaterial({vertexColors:true})));
   room.traverse(m=>m.layers.set(2));
+  return room;
+}
+
+// Planks follow the grade of the square. Keep all the raised pieces clear
+// of the walking plane and preserve the original landing and door colliders.
+export function tideLanding(x,z,height){
+  const {quad,geometry}=batch(),grain=[0x7b685b,0x957660,0x76574a,0x926851,0x886950];
+  const pt=(a,b)=>[x+a,height(x+a,z+b)+.031,z+b];
+  for(let row=-20;row<20;row++){
+    const b=row*.32,w=Math.min(6.4,10.7-Math.abs(b));
+    // Tar beneath the seams avoids bright lines from sand below the dock.
+    const under=(u,v)=>[x+u,height(x+u,z+v)+.014,z+v];
+    quad(under(-w,b),under(-w,b+.32),under(w,b+.32),under(w,b),0x342932);
+    let a=-w,i=0;
+    while(a<w-.03){
+      const end=Math.min(w,a+(i===0?.83+.4*((row+20)%5):2.93));
+      const id=(row*7+200+i++*3)%5;
+      quad(pt(a,b),pt(a,b+.306),pt(end-.016,b+.306),pt(end-.016,b),grain[id]);
+      a=end;
+    }
+  }
+  // Brass compass inlays radiate from the ferry landing.
+  const floor=(r,a)=>[x+r*Math.sin(a),height(x,z)+.054,z+r*Math.cos(a)];
+  for(let i=0;i<8;i++){
+    const a=i*Math.PI/4;
+    quad(floor(.06,a),floor(.61,a-.38),floor(i%2?1.34:2,a),floor(.61,a+.38),i%2?0x4a8079:brass);
+  }
+  return instance(geometry(),0);
+}
+
+// One opaque room and two unlit batches for the view through its open shutters.
+// Only the ripples move. No extra lights, render targets or reflection pass.
+export function chartHouse(){
+  const room=new T.Group(),inside=batch(),horizon=batch(),wake=batch();
+  const {box}=inside,post=0x3b302c,paint=0x2b626a;
+  room.name='Wren · sounding house';
+  box(0,-.07,0,16,.13,10,oak);
+  for(let i=-6;i<=6;i++){
+    const x=i*1.16+.55;
+    box(x,1.49,-1.61,.113,4,.14,post);
+    box(x+.58,.37,-1.65,1.16,.8,.1,paint);
+    box(x+.58,2.95,-1.65,1.16,1.38,.11,paint);
+    box(x+.58,2.11,-1.59,1.18,.065,.09,post);
+    box(x+.58,2.22,-1.48,.88,.06,.09,brass);
+    for(let j=0;j<4;j++)box(x,.81+j*.041,-1.61,.15,.024,.16,0xbb8e60);
+  }
+  box(0,.756,-1.56,16,.105,.39,oak);
+  horizon.box(0,2,-8.8,42,14,.4,0xb9ded8);
+  for(let i=0;i<15;i++){
+    const h=.72+.5*Math.sin(i*5.63);
+    const base=i*1.6-11;
+    for(let k=0;k<12;k++){
+      const x=base+k*.14,high=1.68+h*.55+.067*Math.sin(14.1*x)+.05*Math.sin(5*x);
+      horizon.box(x,1.3,-8.06,.21,2*(high-1.3),.13,0x557c87);
+      const top=high+.2+.25*Math.sin(17*x);
+      horizon.tri([x-.13,high-.06,-7.91],[x+.13,high-.06,-7.91],[x,top,-7.91],0x557c87);
+    }
+    horizon.box(i*1.6-11,.94,-7.8,2.25,1.6-h*.45,.15,0x41636b,-.18);
+  }
+  horizon.box(0,.37,-7.4,39,2.3,.13,0x43888d);
+  for(let i=1;i<=9;i++){
+    const x=i*2.61-13.96;
+    horizon.box(x,1.58,-7.2,.54,.1,.07,0x343d49);
+    horizon.box(x,1.88,-7.2,.03,.62,.07,post);
+    horizon.tri([x+.01,1.65,-7.14],[x+.27,1.65,-7.14],[x+.01,2.12,-7.14],i%2?0xffcf98:0xa74637);
+  }
+  for(let i=0;i<105;i++)
+    wake.box(Math.sin(i*1.3)*10,.45+(i*41%100)*.0106,-7,.17+(i%6)*.06,.018,.04,i%4?0x70b8b9:0xffdfb3);
+  // The pilot's desk, a lead line with brass weights, and the borrowed pencil.
+  box(0,.59,.63,4,.09,.61,oak);
+  for(let i=0;i<2;i++){
+    box(-.22+i*.16,.64+i*.008,.62,.65,.008,.41,0xd1be9c);
+    for(let j=0;j<6;j++)box(-.39+i*.16,.647+i*.008,.49+j*.05,.14,.004,.01,0x5d5149);
+  }
+  box(.043,.656,.62,.48,.008,.41,0xf6e6be);
+  for(const side of [-1,1])box(.043+.217*side,.661,.62,.003,.002,.39,0xb39668);
+  box(.328,.659,.63,.024,.024,.29,0xdba14a);
+  box(.328,.659,.472,.023,.023,.029,0xf3cc91);
+  box(.328,.659,.452,.01,.011,.014,0x332c32);
+  // Jun's pencil drawing is part of the desk, visible only after the rescue.
+  const sketch=batch();
+  let strokes=0;
+  const path=(pts,color)=>{
+    for(let i=1;i<pts.length;i++){
+      const [a,b]=pts[i-1],[c,d]=pts[i];
+      // The short turns in the J and U need the same pencil width as a
+      // long stroke. Overlap the ends to close the joints on small screens.
+      const width=color===pencil?.0015:.001;
+      const k=width/Math.hypot(c-a,d-b),x=(b-d)*k,z=(c-a)*k;
+      const pt=(u,v,q)=>[.04+u+q*x,.663,.624+v+q*z];
+      strokes+=6;
+      sketch.quad(pt(a-z,b+x,1),pt(c+z,d-x,1),pt(c+z,d-x,-1),pt(a-z,b+x,-1),color);
+    }
+  };
+  const pencil=0x362933;
+  const fruit=[[0,-.094],[-.029,-.085],[-.04,-.048],[-.076,.01],[-.083,.053],[-.065,.092],[-.029,.109],[.01,.107],[.042,.11],[.081,.084],[.09,.047],[.079,.007],[.048,-.032],[.034,-.078],[0,-.094]];
+  path(fruit,0x45322b);
+  path(fruit.map(([x,z])=>[.94*x+.003,.93*z]),0x8d754e);
+  path([[0,-.084],[.007,-.123],[.035,-.144]],0x523328);
+  path([[.006,-.116],[-.041,-.15],[-.078,-.138],[-.038,-.105],[.006,-.116]],0x405438);
+  for(let i=0;i<5;i++)path([[-.069+i*.009,.023+i*.013],[-.039+i*.01,.002+i*.015]],0x987859);
+  // Add his signature to the same draw only once he answers to his name.
+  const unsigned=strokes;
+  path([[-.064,.132],[-.032,.129]],pencil);
+  path([[-.046,.13],[-.046,.161],[-.055,.17],[-.066,.165],[-.069,.154]],pencil);
+  path([[-.02,.132],[-.019,.159],[-.011,.169],[.004,.167],[.012,.158],[.013,.129]],pencil);
+  path([[.027,.169],[.029,.131],[.058,.166],[.06,.126]],pencil);
+  const drawing=instance(sketch.geometry(),0);
+  room.add(drawing);
+  for(const x of [-.69,.78]){
+    box(x,1.85,-.86,.014,1.16,.014,0xe3ad74);
+    for(let i=0;i<5;i++)box(x,1.37+i*.16,-.86,.04,.029,.04,brass);
+    box(x,1.26,-.86,.092,.092,.075,brass,.785);
+  }
+  const sky=new T.Mesh(horizon.geometry(),new T.MeshBasicMaterial({vertexColors:true}));
+  const water=new T.Mesh(wake.geometry(),new T.MeshBasicMaterial({vertexColors:true}));
+  room.add(instance(inside.geometry(),0),sky,water);
+  room.traverse(m=>{m.layers.set(2);m.castShadow=false});
+  room.userData.pose=(t,gentle,night,show,signed)=>{
+    drawing.visible=show;
+    drawing.geometry.setDrawRange(0,signed?strokes:unsigned);
+    water.position.x=gentle?0:.14*Math.sin(t*.84);
+    sky.material.color.setHex(night?0x5672a9:0xffffff);
+    water.material.color.setHex(night?0x7293c9:0xffffff);
+  };
   return room;
 }

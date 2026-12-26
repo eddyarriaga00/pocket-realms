@@ -82,7 +82,7 @@ export function restoreTerm(stats,quests){
       Object.entries(ledger(pets)).filter(([,owned])=>owned).map(([id,v])=>typeof v==='string'?v:id);
     stats.pets=[...new Set([...ids,stats.pet].filter(id=>typeof id==='string'&&id))];
   }
-  for(const key of ['stags','trials'])if(stats[key]!=null)stats[key]=countOf(stats[key])??0;
+  for(const key of ['stags','trials','rares'])if(stats[key]!=null)stats[key]=countOf(stats[key])??0;
   for(const key of ['trialBest','trialDay','bossBest']){
     if(stats[key]==null)continue;
     const scores=stats[key]=ledger(stats[key]);
@@ -96,8 +96,15 @@ export function restoreTerm(stats,quests){
   if(!q)return;
   const on=q.on??={},done=q.done??={};
   // Early builds kept a boolean acceptance flag for value-based goals.
-  for(const id of ['s8','s10','s16','s19'])if(on[id]&&!record(on[id]))on[id]={base:0};
+  for(const id of ['s8','s10','s16','s19','s22'])if(on[id]&&!record(on[id]))on[id]={base:0};
   if(on.s20?.heard&&!record(on.s20.heard))on.s20.heard=ledger(on.s20.heard);
+  // The star can be earned on any floor. Use the saved tally rather
+  // than treating the previous lifetime's kills as new work.
+  if(on.s24){
+    if(!record(on.s24))on.s24={};
+    const base=countOf(on.s24.base),total=countOf(stats.rares)??0;
+    on.s24.base=base!=null&&base<=total?base:total;
+  }
   if(stats.riftEnc!=null)stats.riftEnc=countOf(stats.riftEnc)??0;
   // A torn ledger can lose more than one stamp. Walk backwards from
   // the last known story lesson, never an errand or an unknown save key.
@@ -172,6 +179,25 @@ export function termChapters(f){
       s19:{
         wait:'Ring the Ember Bell. Cross the ward on the way out of Cinderfall. When the Stag lowers its antlers, dodge to the side.',
         done:'“You walk too fast.” All those years and I still knew that voice. Hand me the cord. A new knot, here, beside mine. Will you tell Pell to put her name back in the book?'
+      },
+      s21:{
+        offer:'Still got Pell’s pencil. Look at the point. I keep sharpening it and then the names go out with the tide. Stay in Tidewood until six tomorrow morning. You listen. I’ll write.',
+        wait:'Be on this shore when the watch changes at six. If you have a bed here, you can sleep through the night.',
+        done:'You heard them too. Here, put your thumb on that corner before the wind takes it. That’s how many people are waiting for a boat.'
+      },
+      s22:{
+        offer:'Three of them are coming ashore tonight. One keeps asking if there’s anywhere dry for his things. Can you set out a bed, a chest and a fire? Here. You can fit the boards together like this.',
+        wait:'In Tidewood, craft a bedroll, a travel chest and a campfire under Shelter. Place each from your backpack. Anything already here counts.',
+        done:'Three people came in while you were out. Two could tell me their names. The little one stood by the fire with his coat still buttoned up. I lent him the pencil. He drew this.'
+      },
+      s23:{
+        offer:'Yesterday I saw a patch just like his drawing sewn into a yellow coat. A shade was wearing it. If you can hold off the shades tonight, I’ll take my list down to the water.',
+        done:'I read out “Jun” and the yellow coat went still. Then a little voice beside me said, “That’s me.” He took the pencil out of my hand. Look what he’s written under the pear.'
+      },
+      s24:{
+        offer:'Jun saw his own footprints coming up out of the water. Then a set of yours. Look for a creature with a star above it. See if you can break its hold on the trail.',
+        wait:'Defeat a creature marked ★. I’ll watch the tracks here. You can hunt on any floor.',
+        done:'The tracks stopped halfway up the beach. They’re filling with water now. Go back to Aetheris and tell Nettle we have three more mouths to feed. She’s been saving something for you.'
       },
       s20:{
         wait:'Find Ilsa at the Aetheris register. Ask her to sign A Column for Returns. Then come back here.',

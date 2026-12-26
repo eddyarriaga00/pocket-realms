@@ -1,3 +1,4 @@
+import {harbourHouses,harbourTips} from './eclipse/tidewood.js';
 import {houses as kilnNames,fitKilnRoom,kilnTips} from './eclipse/kiln-rooms.js';
 import {populate,tickHouse,houseActions,houseHint,houseTarget,interact} from './eclipse/household.js';
 import {chapterLayout} from './eclipse/interiors.js';
@@ -151,6 +152,7 @@ export const LAYOUTS = L;
 const SHOPS = ['cafe', 'boutique', 'arcade', 'gym', 'ramen'];
 const MENUS = {
   kiln:['The Red Clay Inn',[['tea','Ginger tea','♨',2,{w:40},'Warm 40'],['broth','Bone broth','♨',3,{h:20},'Heal 20'],['rye','Hearth loaf','✦',6,{f:50,h:15},'Food 50, heal 15']]],
+  heron:['The Blue Heron',[['tea','Mint tea','♨',2,{w:40},'Warm 40'],['broth','Fish broth','♨',3,{h:20},'Heal 20'],['rye','Hearth loaf','✦',6,{f:50,h:15},'Food 50, heal 15']]],
   water:['The Burn Ward',[['mint','Mint water','♧',2,{h:22},'Heal 22'],['water','Spring water','◊',2,{h:14,s:1},'Heal 14, stamina']]],
   cafe: ['Café Hoshi', [['latte', 'Latte', '☕', 3, { s: 1, w: 20 }, 'Full stamina, warm'], ['matcha', 'Matcha Latte', '🍵', 3, { h: 15, w: 20 }, 'Heal 15, warm'], ['cake', 'Strawberry Shortcake', '🍰', 4, { f: 25, h: 10 }, 'Food 25, heal 10'], ['donut', 'Sakura Donut', '🍩', 3, { f: 30 }, 'Food 30']]],
   bar: ['Hotel Lounge', [['tea', 'Hot Tea', '🫖', 2, { w: 40 }, 'Warms you right up'], ['float', 'Melon Float', '🥤', 3, { h: 20 }, 'Heal 20'], ['club', 'Club Sandwich', '🥪', 6, { f: 50, h: 15 }, 'Food 50, heal 15']]],
@@ -171,7 +173,7 @@ export function initRooms(api) {
   // which layout a building gets: the named houses by kind, the five side-street buildings one shop each
   function kindOf(o, list) { if (o.shop) return o.shop; if(o.type==='bldg' && o.ham!==undefined)return 'cottage'; if (o.type === 'house') return L[o.kind] ? o.kind : null; const i = list.indexOf(o), k = i >= 0 ? SHOPS[i % SHOPS.length] : null; return k === 'arcade' && night && night() ? 'club' : k; } // the arcade turns into a club after dark
   function doorOf(o) { return o.door ||= buildingDoor(o,T); }
-  const TOWN_SHOP = { cafe: 'Kissaten', ramen: 'Ramen-ya', boutique: 'Threads', gym: 'Dojo' }, nameOf = (o, k) => o?.kiln&&kilnNames[k]?kilnNames[k][0]:o?.type === "relay" ? o.name : o && o.town && TOWN_SHOP[k] ? `${o.town} ${TOWN_SHOP[k]}` : L[k].name; // a town's corner shop carries the town's name
+  const TOWN_SHOP = { cafe: 'Kissaten', ramen: 'Ramen-ya', boutique: 'Threads', gym: 'Dojo' }, nameOf = (o, k) => o?.tide&&harbourHouses[k]?harbourHouses[k][0]:o?.kiln&&kilnNames[k]?kilnNames[k][0]:o?.type === "relay" ? o.name : o && o.town && TOWN_SHOP[k] ? `${o.town} ${TOWN_SHOP[k]}` : L[k].name; // a town's corner shop carries the town's name
   // The building list is stable for a floor. Only resolve a layout on approach
   // so the arcade can still change at night without filtering every frame.
   let buildings,shops;
@@ -197,7 +199,7 @@ export function initRooms(api) {
     if (busy && busy()) { sfx('deny'); toast('Not now.'); return; }
     dancing = false; danceT = 0; b = room.o; key = room.kind; cur = L[key];
     kilnLine=null;
-    if(b.kiln&&kilnNames[key])cur=fitKilnRoom(cur,key);
+    if(b.kiln&&kilnNames[key])cur=fitKilnRoom(cur,key,b.tide);
     if(b.type==='chapter'){cur=chapterLayout(key,P.stats.lostForest);populate(cur,P.stats.lostForest,room.lastSeal);}
     if (b.type==='relay') {
       const host=api.host(b);
@@ -269,7 +271,7 @@ export function initRooms(api) {
       P.hp = Math.min(P.maxHp, P.hp + Math.round(P.maxHp * 0.12)); P.warm = Math.min(100, (P.warm || 0) + 20);
       if (cur.chapter === 'keeperHome') save(true);
       sfx('rest'); float(P.x, P.y - 26, '♨ a breather · +12% HP', '#8fd3ff'); return true; }
-    if (d === 'read') { const tips=cur.kiln?kilnTips:TIPS; if (st.read === day()) { toast(`📖 "${tips[(Math.random() * tips.length) | 0]}"`, 3000); sfx('page'); return true; } st.read = day(); gainXP(15 + P.lvl * 2); skill && skill('mind', 18); toast(`📚 You lose an hour in the stacks. +${15 + P.lvl * 2} XP. "${tips[(Math.random() * tips.length) | 0]}"`, 3600); sfx('page'); save(); return true; }
+    if (d === 'read') { const tips=cur.tide?harbourTips:cur.kiln?kilnTips:TIPS; if (st.read === day()) { toast(`📖 "${tips[(Math.random() * tips.length) | 0]}"`, 3000); sfx('page'); return true; } st.read = day(); gainXP(15 + P.lvl * 2); skill && skill('mind', 18); toast(`📚 You lose an hour in the stacks. +${15 + P.lvl * 2} XP. "${tips[(Math.random() * tips.length) | 0]}"`, 3600); sfx('page'); save(); return true; }
     if (d === 'bed') { if (P.hp >= P.maxHp) { toast('Dr. Kuro: "You are fine. Go home."'); sfx('deny'); return true; } if ((P.inv.coin || 0) < 20) { toast('Full treatment is $20.'); sfx('deny'); return true; } P.inv.coin -= 20; P.hp = P.maxHp; P.warm = 100; sfx('rest'); float(P.x, P.y - 26, '✚ Fully treated', '#ff9ab8'); save(); return true; }
     if (d === 'wardrobe') { wardrobe(); return true; }
     if (d === 'beat') { beat(); return true; }

@@ -1,4 +1,4 @@
-import {firingRoom,kilnPaving} from './cinderfall.js';
+import {firingRoom,kilnPaving,tideLanding,chartHouse} from './cinderfall.js';
 import {bladeTrail} from './blade-trails.js';
 import {insertCamera} from './inserts.js';
 import {noticeSuperior} from '../eclipse/standing.js';
@@ -330,7 +330,7 @@ export async function createR3D(G) {
       const hill = inl === 0 ? 0 : (sm(vn(i * 0.035 + 11, j * 0.035 + 5), 0.3, 0.85) * 2.4 + vn(i * 0.09, j * 0.09) * 0.7) * inl, high = sm(dHi[k], 0, 7) * 2.6 + (dHi[k] > 0 ? 0.3 : 0);
       const shoulder = t >= GRASS ? sm(5 - dTo[k], 0, 5) * 0.9 * inl : 0; // the land climbs towards every crag
       return (t === SHORE ? 0.05 : 0.22) + hill + high + shoulder + (coastalRise&&i>445&&i<472?headland(i+.5,j+.5)*inl:0) + (t !== STONE ? 0 : cave[k] ? 0.25 : peak(k)); };
-    const CY = liveCity(), grade=CY||world.town?.kiln, flats = [grade ? [grade.si + 0.5, grade.sj + 0.5, grade.EXT + 3.5, grade.EXT + 11, 1] : [world.spawn.x / TS, world.spawn.y / TS, world.town ? 17 : 5, world.town ? 24 : 10, 0]]; if (world.trial) flats.push([world.trial.x / TS, world.trial.y / TS, 5, 9, 0]); for (const h of (world.town && world.town.hamlets) || []) flats.push([h.i + 0.5, h.j + 0.5, 15.5, 25, 0]); // each outlying town stands on its own level ground // the city is built on one flat square
+    const CY = liveCity(), grade=CY||world.town?.timber, flats = [grade ? [grade.si + 0.5, grade.sj + 0.5, grade.EXT + 3.5, grade.EXT + 11, 1] : [world.spawn.x / TS, world.spawn.y / TS, world.town ? 17 : 5, world.town ? 24 : 10, 0]]; if (world.trial) flats.push([world.trial.x / TS, world.trial.y / TS, 5, 9, 0]); for (const h of (world.town && world.town.hamlets) || []) flats.push([h.i + 0.5, h.j + 0.5, 15.5, 25, 0]); // each outlying town stands on its own level ground // the city is built on one flat square
     for (const q of world.sites) flats.push([q.x/TS,q.y/TS+2,4.8,7,1]);
     for (const q of world.coast) flats.push([q.i+.5,q.j+.5,7,11,1]);
     // Include the shop, sign footing and both pump islands in one grade.
@@ -541,6 +541,7 @@ export async function createR3D(G) {
     }
     yield .8;
     lights.rebuild(world.coast,hRaw,world.sites);
+    if(world.town?.harbour)land.add(tideLanding(world.spawn.x/TS,world.spawn.y/TS,hRaw));
     if(world.town?.kiln)land.add(kilnPaving(world.spawn.x/TS,world.spawn.y/TS,hRaw));
     if(coastalRise){
       lookout=gullRock(gy(crag.x*TS,(crag.z+.43)*TS));
@@ -3114,8 +3115,10 @@ export async function createR3D(G) {
   const collegeLooks=new Map();
   for(const [id,{avatar,relation}] of termCast)
     collegeLooks.set(id,look3({avatar},{sword:false,age:18,relation}));
+  const wrenLook=look3({avatar:4},{sword:false,age:18,relation:'Wren'});
   const varaLook=look3({avatar:3},{sword:false,age:18,relation:'Vara'});
   function residentLook(actor,npc){
+    if(npc&&world.town?.harbour&&actor.id==='wren')return wrenLook;
     if(npc&&world.town?.kiln&&actor.id==='vara')return varaLook;
     if(npc && G.P.stats.lostForest?.college && collegeLooks.has(actor.id))return collegeLooks.get(actor.id);
     const src=actor.look, prev=residents.get(actor);
@@ -5867,7 +5870,7 @@ export async function createR3D(G) {
   let boundFactory,boundPending=false,boundRetry=0;
   const clearing=new T.Group(),borough=new T.Group();
   scene.add(clearing,borough);
-  let register,kilnRoom,measure,watchBackdrop;
+  let register,kilnRoom,charts,measure,watchBackdrop;
   // A neutral sweep behind the live rig. Draw it at the far plane on
   // the portrait layer so grass and navigation marks never cover the face.
   function watchStudio(){
@@ -6542,6 +6545,19 @@ export async function createR3D(G) {
         // A private room on its own render layer. Outdoor walls and traffic
         // cannot block this lens, even if the smith is beside a gate.
         registerShot(camera,cutLook,P,n,TS,gy(n.x,n.y),pg,pageT,G.measureScene,G.gentle);
+        if(G.junPage){
+          // Cut to the pencil and the scrap at Wren's elbow, keeping both
+          // outside the landscape text column and above portrait captions.
+          const x=n.x/TS,z=n.y/TS,ground=gy(n.x,n.y);
+          const yaw=Math.atan2(camera.position.x-x,camera.position.z-z);
+          const s=Math.sin(yaw),c=Math.cos(yaw),wide=camera.aspect>=1.15;
+          const k=G.gentle?0:Math.min(1,pageT/4);
+          const span=(wide?.357:.45)-k*.031;
+          const d=span/Math.tan(camera.fov*Math.PI/360);
+          const side=wide?span*camera.aspect*.49:0;
+          camera.position.set(x+s*(.62+.59*d),ground+.66+.807*d,z+c*(.62+.59*d));
+          cutLook.set(x+s*.62+c*side,ground+.66-(wide?.05:.213),z+c*.62-s*side);
+        }
         look=cutLook;
       }else{
         const k=pg%3, sd=(pg%2?1:-1)*(Math.sin(cineYaw-Math.atan2(n.x-P.x,n.y-P.y))>0?1:-1);
@@ -7158,15 +7174,16 @@ export async function createR3D(G) {
     const castMember=registerView&&chars.get(G.cine);
     const mask=camera.layers.mask;
     if(castMember){
-      const firing=G.cine.id==='vara';
-      if(!register&&!kilnRoom){
+      const firing=G.cine.id==='vara',port=G.cine.id==='wren';
+      if(!register&&!kilnRoom&&!charts){
         for(const light of [hemi,sun,...lamps])light.layers.enable(2);
       }
       const b=castMember.ch.root;
       framedSpeaker=frameRig(framedSpeaker,b);
       if(firing&&!kilnRoom){kilnRoom=firingRoom();scene.add(kilnRoom)}
-      if(!firing&&!register){register=makeRegister();scene.add(register)}
-      const interior=firing?kilnRoom:register;
+      if(port&&!charts){charts=chartHouse();scene.add(charts)}
+      if(!firing&&!port&&!register){register=makeRegister();scene.add(register)}
+      const interior=port?charts:firing?kilnRoom:register;
       interior.position.copy(b.position);
       // Outdoor lights are rebuilt every frame. Reuse their slots for a
       // warm key and cool window fill without compiling a new light count.
@@ -7179,8 +7196,13 @@ export async function createR3D(G) {
       key.position.set(b.position.x+along-.67*across,b.position.y+1.61,b.position.z+across+.67*along);
       key.color.set(0xffd7b4);key.intensity=3.7;key.distance=6;
       rim.position.set(b.position.x-.42*along+.85*across,b.position.y+1.57,b.position.z-.42*across-.85*along);
-      if(firing)interior.rotation.y=lens;
-      rim.color.set(firing?0xff8536:0x85aaff);rim.intensity=firing?3.8:2.55;rim.distance=5;
+      if(firing||port)interior.rotation.y=lens;
+      if(port){
+        const done=P.stats.nq?.done;
+        charts.userData.pose(t,G.gentle,G.clock.night,G.junPage||!!done?.s22,
+          !!done?.s23||G.junPage&&!!done?.s22);
+      }
+      rim.color.set(port?0x76ffe4:firing?0xff8536:0x85aaff);rim.intensity=firing?3.8:2.55;rim.distance=5;
       if(G.measureScene&&!measure)measure=mountMeasure(register);
       measure?.(G.measureScene,b.position,camera.position,G.gentle?1:dt,P.stats.lostForest?.signature,P.name);
       interior.visible=true;
@@ -7226,6 +7248,7 @@ export async function createR3D(G) {
       if(G.watchman){camera.zoom=1;camera.updateProjectionMatrix()}
       if(register)register.visible=false;
       if(kilnRoom)kilnRoom.visible=false;
+      if(charts)charts.visible=false;
     }
     if (sightScene.visible) { const ac = R.autoClear; R.autoClear = false; R.setRenderTarget(null); R.clearDepth(); R.render(sightScene, camera); R.autoClear = ac; } // drawn over everything: seen through walls
   }

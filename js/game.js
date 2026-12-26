@@ -1,4 +1,4 @@
-import {settleAshgrove} from './eclipse/cinderfall.js';
+import {settleOutpost} from './eclipse/cinderfall.js';
 import {watchRoster,restoreWatch,recordDefeat} from './eclipse/west-watch.js';
 import {currentInsert} from './eclipse/insert.js';
 import {personalTerms} from './eclipse/personal-history.js';
@@ -309,7 +309,7 @@ async function showTerrain(stage){
   if(globalThis.scheduler?.yield)await globalThis.scheduler.yield();
   else await new Promise(resolve=>setTimeout(resolve,0));
 }
-let world = settleAshgrove(await openingWorld(FLOORS[FLOOR].seed,FLOOR,showTerrain),openingJourney);
+let world = settleOutpost(await openingWorld(FLOORS[FLOOR].seed,FLOOR,showTerrain),openingJourney);
 openingJourney=null;
 await showTerrain(19);
 /* ---------- data ---------- */
@@ -3115,7 +3115,7 @@ function enterFloor(f) {
   if (RESCUE.on) RESCUE.end();
   P.floors[FLOOR] = floorData();
   FLOOR = P.floor = f; P.maxFloor = Math.max(P.maxFloor, f); net.floor = f; net.peers.clear();
-  world = settleAshgrove(genWorld(FLOORS[f].seed, f),P.stats.lostForest); placeNpcs(); closeTalk();
+  world = settleOutpost(genWorld(FLOORS[f].seed, f),P.stats.lostForest); placeNpcs(); closeTalk();
   restoreFloor(P.floors[f]);
   // Clear in place so renderers and combat systems also lose old references.
   for (const list of [
@@ -3497,7 +3497,14 @@ function useAction() {
   const roaming=exploringEclipse(), tale=inTale();
   if(!tale){ const cb = !boss && !P.car && CAB.nearCab(); if (cb) { const _a = { k: 'Get in', cb, sub: 'Your Aozora Cab' }; if (useOk(_a)) return _a; } }
   const gate = nearest('gate', P.x, P.y, 28);
-  if (gate && !boss) { const up = !!FLOORS[FLOOR + 1] && !!P.cleared[FLOOR]; { const _a = { k: FLOOR === 1 ? (up ? 'Ascend' : 'Sealed') : up ? 'Gate' : 'Descend', gate }; if (useOk(_a)) return _a; } }
+  if (gate && !boss) {
+    const f=P.stats.lostForest;
+    const routes=f?.college&&f.mode!=='hardcore'&&P.cleared[2];
+    const up=!!FLOORS[FLOOR+1]&&!!P.cleared[FLOOR];
+    const k=routes?'Gate':FLOOR===1?(up?'Ascend':'Sealed'):up?'Gate':'Descend';
+    const action={k,gate};
+    if(useOk(action))return action;
+  }
   const bell = nearest('bell', P.x, P.y, 26);
   if (bell && !boss && !vigilEntry()?.called) { const _a = { k: 'Ring', bell }; if (useOk(_a)) return _a; }
   if (fishing) { const _a = { k: fishing.bite > 0 ? 'Reel!' : 'Wait…' }; if (useOk(_a)) return _a; }
@@ -3538,7 +3545,7 @@ function useAction() {
   if (P.sit && !(P.sit.step && CH.sat)) { const _a = { k: 'Stand' }; if (useOk(_a)) return _a; }
   if(!tale){ const vm = !boss && !P.pk && !P.car && nearObj(o => o.type === 'furn' && o.kind === 'vend', 22); if (vm) { const _a = { k: 'Drink', vm }; if (useOk(_a)) return _a; } }
   // Benches near the archive must never steal the door prompt.
-  if(world.town?.kiln&&!boss&&!P.car){
+  if(world.town?.timber&&!boss&&!P.car){
     const door=ROOM.near(roomBuildings(tale));
     if(door&&useOk(door))return door;
   }
@@ -3572,7 +3579,8 @@ function useAction() {
   if (ch) { const _a = { k: 'Chest', ch }; if (useOk(_a)) return _a; }
   const plot = walls.find(w => w.piece === 'plot' && !w.gone && w.g >= 1 && Math.abs(w.x - P.x) < 14 && Math.abs(w.y - 4 - P.y) < 14);
   if (plot) { const _a = { k: 'Pick', plot }; if (useOk(_a)) return _a; }
-  const hb = clock.night && !boss && walls.find(w => w.piece === 'hbed' && !w.gone && Math.hypot(w.x - P.x, w.y - 4 - P.y) < 26);
+  const hb = clock.night && !boss && (walls.find(w => w.piece === 'hbed' && !w.gone && Math.hypot(w.x - P.x, w.y - 4 - P.y) < 26)
+    || world.town?.harbour && bed && !bed.gone && dist(P,bed)<26 && bed);
   if (hb) { const _a = { k: 'Sleep', hb }; if (useOk(_a)) return _a; }
   const near = pc => walls.find(w => w.piece === pc && !w.gone && Math.hypot(w.x - P.x, w.y - 6 - P.y) < 26);
   const fz = near('furnace'); if (fz && (P.inv.meat > 0 || P.inv.fish > 0)) { const _a = { k: 'Cook all', fz }; if (useOk(_a)) return _a; } if (fz && P.inv.stone >= 4 && P.inv.wood >= 1) { const _a = { k: 'Smelt', fz }; if (useOk(_a)) return _a; }
@@ -4093,7 +4101,10 @@ function nearbyCampfire(cooking){
 }
 function atCookingFire(){return !!nearbyCampfire(true)}
 // Recipe prices are static. The HUD checks them four times per second.
-const materialCosts=new Map(RECIPES.map(r=>[r,Object.entries(r.cost)]));
+const travelChest={id:'chest',section:'camp',kit:'chest',name:'Travel chest',
+  note:'Wren’s folding chest. Place it from your backpack to store supplies on this floor.',cost:{wood:4}};
+const travellerRecipes=[...RECIPES,travelChest];
+const materialCosts=new Map(travellerRecipes.map(r=>[r,Object.entries(r.cost)]));
 function canCraft(r) {
   const cost=materialCosts.get(r);
   for(let i=0;i<cost.length;i++){
@@ -4102,15 +4113,15 @@ function canCraft(r) {
   return !r.once?.() && (!r.need || r.need());
 }
 // Packed items travel with the save. World arrays still hold only placed objects.
-const kitIds=['fire','bed','wall','bandage'];
+const kitIds=['fire','bed','wall','bandage','chest'];
 const packed=id=>P.stats.campKit?.[id] || 0;
-const kitName=id=>RECIPES.find(r=>r.id===id).name;
+const kitName=id=>travellerRecipes.find(r=>r.id===id).name;
 function pack(id,n=1){
   (P.stats.campKit ||= {})[id]=packed(id)+n;
 }
 function craft(id,count=1) {
-  const r = RECIPES.find(r => r.id === id);
-  if(!r || !fieldRecipes().includes(r) || !canCraft(r)){sfx('deny');return;}
+  const r = fieldRecipes().find(r => r.id === id);
+  if(!r || !canCraft(r)){sfx('deny');return;}
   // A stack needs just one inventory redraw and save.
   const cost=materialCosts.get(r);
   const qty=r.once?1:Math.min(clamp(Math.floor(count)||1,1,5),...cost.map(([k,v])=>Math.floor(P.inv[k]/v)));
@@ -4214,7 +4225,7 @@ function campTarget(t){
   const other=pieceAt(t.tx,t.ty);
   if((other && (other.type!=='plank'||['plot','bridge'].includes(other.piece))) ||
      (bed && !bed.gone && Math.hypot(bed.x-t.x,bed.y-t.y)<14))return no('Occupied');
-  if(kitPlan==='wall' && walls.length>=400)return no('Remove a piece first');
+  if((kitPlan==='wall'||kitPlan==='chest') && walls.length>=400)return no('Remove a piece first');
   return t;
 }
 function confirmKit(){
@@ -4230,7 +4241,7 @@ function confirmKit(){
     if(bed && !bed.gone){bed.gone=true;pack('bed');}
     bed={x,y,type:'bed',solid:false,r:0};world.add(bed);
   }else{
-    mkPiece(x,y,'wall').pop=.2;P.stats.walls++;
+    mkPiece(x,y,id).pop=.2;P.stats.walls++;
   }
   pack(id,-1);toggleBuild(false);sfx('build');
   toast(kitName(id)+' placed');renderInv();checkQuest();checkFeats();save();
@@ -5341,6 +5352,8 @@ function duelTick(dt) {
 function face(sel, look, o) { const c = typeof sel === 'string' ? $(sel) : sel; if (!c || !r3) return; const im = r3.portrait(look, o); if (!im) return; if (c.width !== im.width) { c.width = im.width; c.height = im.height; } const x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0); }
 const NPC_AV = { ilsa: 2, bram: 6, pell: 6, nettle: 3, ada: 5, sable: 1, wren: 2, vara: 1 };
 function npcX(n) {
+  if(world.town?.harbour&&n.id==='wren')return {sword:false,avatar:4,age:18,relation:'Wren'};
+  if(world.town?.kiln&&n.id==='vara')return {sword:false,avatar:3,age:18,relation:'Vara'};
   const actor=P.stats.lostForest?.college && termCast.get(n.id);
   if(actor)return {sword:false,avatar:actor.avatar,age:18,relation:actor.relation};
   return {sword:false,face:n.name.length%5,skirt:n.name.length%2===0,avatar:NPC_AV[n.id]||1+n.name.length%5};
@@ -6010,6 +6023,10 @@ function localEvent(key) {
 }
 function nqProg(q) {
   const st = nq().on[q.id]; if (!st) return 0;
+  if(q.id==='s22'&&guidedLesson(q)&&P.stats.lostForest?.college){
+    const {bed,chest,fire}=lessonCamp(3);
+    return Number(bed)+Number(chest)+Number(fire);
+  }
   if(P.stats.lostForest?.college&&((q.id==='s10'&&P.cleared[1])||
     (q.id==='s19'&&P.cleared[2])))return q.n;
   // Existing conversation-only chapters were already ready on older saves.
@@ -6046,7 +6063,7 @@ function cineStart(n, q, st) {
   if(!P.stats.lostForest?.college && st==='offer' && q.id==='s1' && P.stats.opening?.done && !P.stats.opening.skipped)
     speech="Zero. That’s what my reader says. See the three patches of static past the city lights? Break those slimes and let me scan you again. If that number changes, we’ll know you can grow without a licence.";
   if(!P.stats.lostForest?.college && st==='offer' && q.id==='s2' && bramMemory(P.stats.opening))speech=bramMemory(P.stats.opening)+' '+speech;
-  const register=!!P.stats.lostForest?.college&&(guidedLesson(q)||world.town?.kiln&&n.id==='vara');
+  const register=!!P.stats.lostForest?.college&&(guidedLesson(q)||world.town?.kiln&&n.id==='vara'||world.town?.harbour&&n.id==='wren');
   document.body.classList.toggle('registerTalk',register);
   cine = { n, q, st, pages: cinePages(speech), i: 0, k: 0, margin: false, register };
   $('#cine').setAttribute('aria-hidden','false'); document.body.classList.add('scene'); paused = true; holdAtk = false; input.x = input.y = 0;
@@ -6655,7 +6672,8 @@ try {
 } catch {}
 let itemSel = null, craftFilter = 'all', craftSel = null, wipeArm = 0;
 for (const k of ['fire', 'pick', 'bandage', 'wall', 'bed', 'blade1', 'blade2', 'blade3', 'blade4', 'blade5', 'cloak', 'plate']) deferIcon(ICON_URL,k,()=>icon(k));
-const RECIPE_ICON = { barkVest:'plate',ironCoat:'plate',nightMantle:'cloak', grillfish:'cfish',roastmeat:'cooked',hidewrap:'bandage', fire: 'fire', pick: 'pick', bandage: 'bandage', wall: 'wall', bed: 'bed', blade2: 'blade2', blade3: 'blade3', blade4: 'blade4', blade5: 'blade5', cloak: 'cloak', plate: 'plate', tonic: 'tonic', jerky: 'cooked', rod: 'rod', hone1: 'blade2', hone2: 'blade3', hone3: 'blade4' };
+ICON_URL.chest='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><path fill="#70442c" stroke="#351b19" d="M2 26V10Q2 5 8 5H24Q30 5 30 10V26Z"/><path fill="#a3653e" d="M3 12V9Q3 6 8 6H24Q29 6 29 9V12Z"/><path stroke="#e0b061" stroke-width="2" d="M7 6V26M25 6V26M2 14H30"/><path fill="#f5d081" d="M13 12H19V19H13Z"/></svg>');
+const RECIPE_ICON = { chest:'chest', barkVest:'plate',ironCoat:'plate',nightMantle:'cloak', grillfish:'cfish',roastmeat:'cooked',hidewrap:'bandage', fire: 'fire', pick: 'pick', bandage: 'bandage', wall: 'wall', bed: 'bed', blade2: 'blade2', blade3: 'blade3', blade4: 'blade4', blade5: 'blade5', cloak: 'cloak', plate: 'plate', tonic: 'tonic', jerky: 'cooked', rod: 'rod', hone1: 'blade2', hone2: 'blade3', hone3: 'blade4' };
 const ITEM_INFO = {
   coin: ['Copper coin for traders and ferrymen.', 'Contracts, requests and treasure.'],
   fish: ['Raw fish costs 3 HP. Grill it first.', 'Cast with a rod at the water’s edge.'],
@@ -6730,7 +6748,10 @@ const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 const pct = (v, m) => Math.max(0, Math.min(100, v / m * 100)).toFixed(1) + '%';
 const img = (k, cls = 'pix') => `<img class="${cls}" src="${ICON_URL[k]}" alt="">`;
 function fieldRecipes(){
-  if(!childActive())return RECIPES;
+  if(!childActive()){
+    const f=P.stats.lostForest,q=P.stats.nq;
+    return f?.college&&f.mode!=='hardcore'&&(q?.on?.s22||q?.done?.s22)?travellerRecipes:RECIPES;
+  }
   return childBeat()?.asElias?[]:fieldArmour;
 }
 const gearReady = () => fieldRecipes().some(r => r.once && canCraft(r));
@@ -6775,7 +6796,7 @@ const fieldPanel=fieldKit({P,trail:exploringEclipse,names:ITEM_NAMES,icons:ICON_
   save,sfx,refresh:top=>{if(top)$('#tabbody').scrollTop=0;renderInv();renderBag();}});
 function kitCards(ids){
   if(!ids.length)return '';
-  const notes={fire:'Warmth & cooking',bed:'Wake-up point',wall:'Blocks passage',bandage:'Restore up to 40 HP'};
+  const notes={chest:'Stores supplies here',fire:'Warmth & cooking',bed:'Wake-up point',wall:'Blocks passage',bandage:'Restore up to 40 HP'};
   return `<section class="kitShelf"><header>Field kit <span>${ids.reduce((n,id)=>n+packed(id),0)} packed</span></header>
     ${ids.map(id=>`<button data-kit="${id}" ${id==='bandage' && P.hp>=P.maxHp?'disabled':''}>${img(id)}
       <span><b>${kitName(id)} <i>×${packed(id)}</i></b><small>${notes[id]}</small></span>
@@ -6969,7 +6990,7 @@ const MENU = {
     let det = kits.length?'':'<div class="empty-note">Your bag is empty. Chop a tree to start.</div>';
     if (itemSel) {
       const [d, w] = ITEM_INFO[itemSel] || ['', ''], n = P.inv[itemSel] || 0, food = FOOD[itemSel];
-      const uses = RECIPES.filter(r=>r.cost[itemSel] && !r.once?.());
+      const uses = fieldRecipes().filter(r=>r.cost[itemSel] && !r.once?.());
       const delta=food&&foodEffect(itemSel);
       const effect=food&&delta.map((d,i)=>d?(d>0?'+':'')+Math.sign(d)*Math.ceil(Math.abs(d))+' '+['food','HP','warmth'][i]:'').filter(Boolean).join(' · ');
       const usable=n&&(itemSel!=='tonic'||delta[1]>0);
@@ -7328,7 +7349,7 @@ function updateEnemies(dt) {
     if(e.dead&&e.west)continue;
     // The watch desk is in a separate room. Suspend a distant contract or
     // outpost wave until the player reaches the field outside the ward.
-    if((e.kilnWrit||e.raid&&world.town?.kiln)&&dist(e,P)>440)continue;
+    if((e.kilnWrit||e.raid&&world.town?.timber)&&dist(e,P)>440)continue;
     e.t += dt; e.hit = Math.max(0, e.hit - dt); if (e.wb || e.wbPart) { e.kx = e.ky = 0; continue; } // the world boss runs itself
     if (e.kx || e.ky) { move(e, e.kx * dt, e.ky * dt, 3); e.kx *= Math.pow(0.002, dt); e.ky *= Math.pow(0.002, dt); if (Math.abs(e.kx) + Math.abs(e.ky) < 2) e.kx = e.ky = 0; }
     if (e.shield && e.shield.flash > 0) e.shield.flash -= dt;
@@ -7474,7 +7495,7 @@ function updateEnemies(dt) {
         if (!wallAt(nx, ny)) { e.x = nx; e.y = ny; }
       }
     }
-    if (!e.kilnWrit&&!(e.raid&&world.town?.kiln)&&dist(e,P)>440)e.dead=true;
+    if (!e.kilnWrit&&!(e.raid&&world.town?.timber)&&dist(e,P)>440)e.dead=true;
   }
   enemies = enemies.filter(e => !e.dead);
   if (P.target && P.target.dead) P.target = null;
@@ -7933,7 +7954,7 @@ function trackRequest(id) {
 // A resumed student may have no arrival flag. The next incomplete lesson
 // is the default route, never a saved pin that would replace a player's errand.
 function guidedLesson(q){
-  return q?.ch<=13||(q?.ch<=20&&P.stats.lostForest?.mode!=='hardcore');
+  return q?.ch<=13||(q?.ch<=24&&P.stats.lostForest?.mode!=='hardcore');
 }
 function collegeAssignment(){
   const f=P.stats.lostForest;
@@ -7961,7 +7982,11 @@ const lessonOffers={
   s17:['A parcel from Bram','Vara has a drawing from the smith.'],
   s18:['The second note','Find out who wrote back to Vara.'],
   s19:['Wait for Maren','Talk to Vara before ringing the Ember Bell.'],
-  s20:['Tell Pell about Maren','Find the stationer at Aetheris.']
+  s20:['Tell Pell about Maren','Find the stationer at Aetheris.'],
+  s21:['Borrowed pencil','Wren is taking names at the landing.'],
+  s22:['Make room for three','Ask Wren who is coming ashore.'],
+  s23:['The yellow coat','Wren recognised the drawing.'],
+  s24:['A second set of tracks','Meet Wren at Tidewood landing.']
 };
 function lessonTask(q){
   switch(q.id){
@@ -7999,6 +8024,17 @@ function lessonTask(q){
       if(boss)return ['Cinder Stag',boss.rage?'Dodge both charges. Strike while it rests.':'Dodge sideways when it lowers its head.'];
       if(clock.hollowAt)return ['Draw out the Stag',nearWard(P.x,P.y,5)?'Leave Cinderfall. Cross the ward into open land.':'Wait for the hoofbeats.'];
       return ['Call the Stag','Ring the Ember Bell beside the shrine.'];
+    case 's21':return ['Keep watch · '+gameTime(),clock.night&&lessonCamp(3).bed&&!clock.hollowAt?
+      'Stay until 06:00 or sleep at your bed.':'Be in Tidewood at 06:00. You can explore while you wait.'];
+    case 's22':{
+      const camp=lessonCamp(3);
+      const id=!camp.bed?'bed':!camp.chest?'chest':'fire';
+      const name=kitName(id);
+      return packed(id)?['Place the '+name,'Backpack → Kit → Place. Choose dry ground.']:
+        ['Shelter for three','Craft → Shelter → '+name+'. Place from Backpack → Kit.'];
+    }
+    case 's23':return ['Raincoats in the reeds',clock.night?'Defeat shades beyond the ward. Wren is reading the names.':'Shades come out after dusk. Return to the wilds tonight.'];
+    case 's24':return ['Out of step','Defeat a ★ rare creature beyond the ward. Any floor counts.'];
     case 's20':return ['A second signature','Speak to Ilsa. Ask about A Column for Returns.'];
     case 's1':return ['Record slime readings','Defeat slimes beyond the safe streets.'];
     case 's2':return campTask();
@@ -8034,11 +8070,15 @@ function nextCache(){
 }
 // When travelling, check the saved camp instead of the current floor.
 const placed=row=>Array.isArray(row)&&Number.isFinite(row[0])&&Number.isFinite(row[1]);
-function lessonCamp(){
-  if(FLOOR===1||!P.stats.lostForest?.college)return {fire:!!fires.length,bed:!!homeBed()};
-  const home=P.floors?.[1];
-  return {fire:!!home?.fires?.some?.(placed),bed:placed(home?.bed)||
-    !!home?.walls?.some?.(w=>placed(w)&&w[2]==='hbed')};
+function lessonCamp(floor=1){
+  if(FLOOR===floor||!P.stats.lostForest?.college){
+    return {fire:!!fires.length,bed:!!homeBed(),
+      chest:floor===3&&walls.some(w=>w.piece==='chest'&&!w.gone)};
+  }
+  const home=P.floors?.[floor],pieces=home?.walls;
+  const has=k=>Array.isArray(pieces)&&pieces.some(w=>placed(w)&&w[2]===k);
+  return {fire:Array.isArray(home?.fires)&&home.fires.some(placed),
+    bed:placed(home?.bed)||has('hbed'),chest:floor===3&&has('chest')};
 }
 function campProgress(){
   const {fire,bed}=lessonCamp();
@@ -8055,7 +8095,12 @@ function campTask(){
   return ['Place a '+name,packed(id)?'Open Backpack → Kit and choose Place.':
     'Craft with '+(fire?'3 hide and 4 wood':'6 wood and 3 stone')+'. Place from Backpack → Kit.'];
 }
-const lessonFloor=q=>q.floor||cast.get(q.from)?.floor||1;
+function lessonFloor(q){
+  // Wren accepts a rare on any shore. Only send the hunter home once
+  // it is time for the handoff.
+  if(q.id==='s24'&&nq().on.s24&&!nqProg(q))return FLOOR;
+  return q.floor||cast.get(q.from)?.floor||1;
+}
 function lessonJournal(q,giver){
   const state=questState(q);
   const pinned=P.stats.trackedQuest;
@@ -8078,7 +8123,8 @@ function lessonJournal(q,giver){
 function lessonStep(q){
   const active=nq().on[q.id],p=active?nqProg(q):0;
   const [title,hint]=FLOOR!==lessonFloor(q)?
-    (lessonFloor(q)===2?['Travel to Ashgrove','Take the Ascent Gate to Floor 2. Meet Vara in Cinderfall.']:
+    (lessonFloor(q)===3?['Tidewood landing','Take the Ascent Gate to Floor 3. Find Wren by the lanterns.']:
+     lessonFloor(q)===2?['Travel to Ashgrove','Take the Ascent Gate to Floor 2. Meet Vara in Cinderfall.']:
       ['Return to Aetheris','Take the Ascent Gate to Floor 1. Find '+cast.get(q.from).name+'.']):
     !active?lessonOffers[q.id]:p>=q.n?
     ['Return to '+cast.get(q.from).name,q.title+' · Report what you found.']:lessonTask(q);
@@ -8127,6 +8173,12 @@ function questTarget() {
       if (!n && x.t === 'boss') return world.objects.find(o => o.type === 'gate');
       if(x===lesson&&(id==='s4'||id==='s14'))return nextCache();
       if(x===lesson&&id==='s15')return n;
+      if(x===lesson&&id==='s21')return clock.night&&!clock.hollowAt?homeBed():null;
+      if(x===lesson&&id==='s23'&&!clock.night)return null;
+      if(x===lesson&&id==='s24'){
+        const live=enemies.find(e=>e.rare&&!e.dead&&!e.warden&&!e.dying);
+        return live||(nearWard(P.x,P.y,6)?huntGround('slime'):null);
+      }
       if(x===lesson&&(id==='s8'||id==='s9'||id==='s18'))return rift?.west?null:westSite();
       if (x.t === 'trial') return world.trial;
       if(id==='s19'&&clock.hollowAt&&vigilEntry())
@@ -8143,6 +8195,7 @@ function questTarget() {
         if (target) return target;
         // Don't chase an endlessly receding waypoint at noon or once the
         // student has reached the search area. A live pack takes priority.
+        if(x===lesson&&id==='s23'&&!nearWard(P.x,P.y,6))return null;
         if (kind==='wolf' && FLOOR===1 && (x===lesson || id==='i2')) {
           if (!rimeHours()) return null;
           const safeR=world.town?world.town.r+24:100;
@@ -9455,7 +9508,7 @@ const cityFloor = () => !!(world.town && world.town.city);
 function nearWalker() { const L = r3 && r3.walkers ? r3.walkers() : []; let best = null, bd = 26; L.forEach((w, i) => { if (w.hide || w.panic > 0 || w.cross) return; const d = Math.hypot(w.x * T - P.x, w.z * T - P.y); if (d < bd) { bd = d; best = [w, i]; } }); return best; }
 const GATE_AT = new WeakMap(), WEST_AT = new WeakMap();
 function gateAt() {
-  if (!cityFloor()&&!world.town?.kiln) return null;
+  if (!cityFloor()&&!world.town?.timber) return null;
   return findGate();
 }
 function westSite(){
@@ -9513,7 +9566,7 @@ function warded(at=P) {
 const nearWard=(x,y,pad)=>!!world.wards.at(x/T,y/T,pad);
 function wildHit(n, x, y, cause = 'Monster attack') { if (!warded()) hurt(n, x, y, cause); }
 function cityGuard() {
-  if (!cityFloor()&&!world.town?.kiln) return;
+  if (!cityFloor()&&!world.town?.timber) return;
   for (const e of enemies) {
     if (e.dead || e.gang || e.kind === 'hare' || e.trial || e.ramp || e.spire || e.rift || e.wb || e.wbPart || !warded(e)) continue;
     if (e.raid && gateAt()) {
@@ -9757,8 +9810,8 @@ const WB = initWorldBoss({ P, T, sfx, toast, banner, cut: cutPlay, burst, float,
   bar: (on, name, sub) => { const b = $('#bossbar'); if (!on) { if (!boss) { b.classList.remove('on', 'wb'); document.body.classList.remove('boss'); } return; } b.querySelector('b').textContent = name; b.querySelector('small').textContent = sub; b.classList.remove('stag'); b.classList.add('on', 'wb'); b.style.top = $('#pframe').getBoundingClientRect().bottom / UIZ + 6 + 'px'; document.body.classList.add('boss'); },
   busy: () => boss || trial || duel || raid ? 'Not now. Finish the fight first.' : null });
 const FAUNA = initFauna({ inB: (x, y) => SITE.inB(x / T, y / T, 0.35), lane: (x, y) => SITE.lane(x / T, y / T), P, T, sfx, toast, burst, float, rand, world: () => world, city: () => world.town && world.town.city || null, floor: () => FLOOR, onPet: () => { P.stats.petted = (P.stats.petted || 0) + 1; } });
-const CIVIC = initCivic({ kiln:()=>!!world.town?.kiln, P, $, esc, sfx, toast, banner, give, gainXP, addGp, save, cash, T, skill: (k, n) => SK.gain(k, n), setMark: m => setMark(m), spot: (lo, hi) => {
-    const gate=world.town?.kiln&&gateAt();
+const CIVIC = initCivic({ kiln:()=>!!world.town?.timber, harbour:()=>!!world.town?.harbour, P, $, esc, sfx, toast, banner, give, gainXP, addGp, save, cash, T, skill: (k, n) => SK.gain(k, n), setMark: m => setMark(m), spot: (lo, hi) => {
+    const gate=world.town?.timber&&gateAt();
     return gate?{x:gate.x/T,y:gate.y/T}:citySpot(lo,hi);
   }, clockDay: () => clock.day, feat: () => checkFeats(),
   heal: () => { P.hp = P.maxHp; burst(P.x, P.y - 10, '#7be08f', 14, 40); float(P.x, P.y - 30, 'Full HP', '#7be08f'); },
@@ -13619,8 +13672,10 @@ const G3 = {
     for (const w of wrecks) if (w.t > 0) out.push({ x: w.x / T, y: w.y / T, k: 1, fire: w.t > 30, wreck: Math.min(1, w.t / 12) }); return out; }, get photoPose() { return photoOn ? phPose : (LIFE.cooking || LIFE.eating) ? 'talk' : ''; }, get swim() { return !!P.swim; }, get fireworks() { const C = FLOOR === 1 && world.town && world.town.city; if (!C || !clock.night || clock.rain || indoor || clock.t < 0.66) return null; const x = (C.si + 0.5) * T, y = (C.sj + 0.5) * T; return Math.hypot(P.x - x, P.y - y) < 140 * T ? { x, y } : null; },
   fwSound: (k, x, z) => { const d = Math.hypot(x * T - P.x, z * T - P.y) / T; setTimeout(() => sfx(k === 'boom' ? (d < 58 ? 'fwBoom' : 'fwFar') : 'fwLaunch'), Math.min(2500, d * 22)); if (k === 'boom' && !(P.stats.fwSeen === clock.day)) { P.stats.fwSeen = clock.day; P.stats.fireworks = (P.stats.fireworks || 0) + 1; toast('Fireworks over Aozora! Drag the view upward to watch.', 3400); } }, get ice() { return ice; }, shardsNear: (x, y, r) => SHARDS.visible(x, y, r), auraOf: e => ELEM.aura(e), shieldOf: e => e.shield ? { el: e.shield.el, k: e.shield.hp / e.shield.max, f: e.shield.flash || 0 } : null, get stars() { return WANTED.stars; }, get impacts() { return impacts; }, get critters() { return critters; },
   eVar, get thugs() { return BRAWL.view(); }, get workout() { return P.workout; }, get glider() { return GLD.on; }, get fishing(){return fishing;}, get board() { return SKATE.view(); }, get cut() { return !SET.reduceMotion && CUTS && CUTS.view(); }, get cinePage() { return cine ? (cine.margin ? 9 : cine.i) : -1; }, get fightMarks() { return BRAWL.marks(); }, get ribbons() { return ribbons; }, get ghosts() { return ghosts; }, get rooms() { return rooms; },
+  get junPage(){return cine?.n.id==='wren'&&cine.st==='ready'&&!cine.margin&&cine.i>0&&
+    (cine.q.id==='s22'||cine.q.id==='s23')},
   get measureScene(){return this.registerScene&&cine.q.id==='s6'&&cine.st},
-  get registerScene(){return !!cine?.register&&!SET.reduceMotion&&(FLOOR===1||world.town?.kiln&&cine.n.id==='vara')&&!G3.indoor},
+  get registerScene(){return !!cine?.register&&!SET.reduceMotion&&(FLOOR===1||world.town?.kiln&&cine.n.id==='vara'||world.town?.harbour&&cine.n.id==='wren')&&!G3.indoor},
   get cineSpeaking(){return !!cine&&!cine.margin&&cine.k<cine.pages[cine.i].length},
   get trial() { return trial; }, get indoor() { return indoor || KON.inside || SUB.inside || HOME.inside || ROOM.inside; }, get talkNpc() { return talkNpc; }, get cine() { if (SET.reduceMotion) return null; return (cine && cine.n) || (BOND && BOND.focus) || null; }, get target() { const t = P.target; return t && !t.dead && !P.dead ? t : null; },
   get building(){return buildOn && !P.dead;},

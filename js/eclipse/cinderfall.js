@@ -14,13 +14,16 @@ function move(w,o,dx,dy){
   w.grid[k].push(o);
 }
 
-export function settleAshgrove(w,f){
-  if(w.floor!==2||!f?.campaign||f.mode==='hardcore'||!w.town?.city)return w;
+export function settleOutpost(w,f){
+  const tide=w.floor===3;
+  if(!tide&&w.floor!==2||!f?.campaign||f.mode==='hardcore'||!w.town?.city)return w;
   const {si,sj,EXT}=w.town.city;
-  w.town.kiln={si,sj,EXT};
+  const town=w.town.timber={si,sj,EXT};
+  if(tide)w.town.harbour=town;
+  else w.town.kiln=town;
   w.town.city=null;
   for(const z of w.wards.zones)if(z.kind==='city'){
-    z.name='Cinderfall';
+    z.name=tide?'Tidewood landing':'Cinderfall';
     z.kind='town';
   }
   for(const o of w.objects){
@@ -46,6 +49,7 @@ export function settleAshgrove(w,f){
       delete o.model;
       o.kiln=true;
     }else if(o.type==='well')delete o.fountain;
+    if(o.kiln&&tide)o.tide=true;
   }
   // The same corridors stay navigable. Expose the underlying ash and dirt
   // along verge tiles instead of marking the entire grid as paved.
