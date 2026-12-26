@@ -117,7 +117,11 @@ const assert=require('node:assert/strict');
      }
      await scene.waitFor({timeout:2500});
      assert.equal((await read()).step,4);
-     await p.waitForTimeout(500);await shot('win');await next();await reload();
+     assert.equal(await p.evaluate(()=>__game.G3.bladeScene?.work),'lowerSteel');
+     await p.waitForFunction(()=>__r3.chars.get(__game.P)?.ch.wep==='blade');
+     await p.waitForTimeout(500);await shot('win');await next();
+     await p.waitForFunction(()=>__r3.chars.get(__game.P)?.ch.wep==='fist');
+     await reload();
     }
     await p.waitForSelector('#forestScene[open]');
     const f=await read();
@@ -126,7 +130,8 @@ const assert=require('node:assert/strict');
     assert.equal(await p.textContent('#forestScene.systemReveal .veilStats b'),String(f.awakeLevel));
     assert.equal(await p.locator('#forestScene .veilStats b').last().textContent(),'∞');
     assert.equal(await p.evaluate(()=>JSON.parse(render_game_to_text()).privateSystem),'awakening');
-    assert.equal(await p.evaluate(()=>__game.G3.bladeScene?.work),'lowerSteel');
+    assert.equal(await p.evaluate(()=>__game.G3.bladeScene),null);
+    await p.waitForFunction(()=>window.__r3?.chars.get(__game.P)?.ch.wep==='fist');
     await shot('record');await next();
     assert.equal((await read()).step,4);
     assert.equal(await p.locator('#forestScene[open]').count(),0);

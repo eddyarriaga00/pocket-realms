@@ -216,11 +216,11 @@ export const trail=[
     ['cairn','Daybreak','He pulls the darkness off your heels and falls with it. By dawn the breach has sealed from below. Elias gave his life to close it.']
   ]},
   {...point(440.5,212.9),title:'Defeat the bound shade',hint:'Use your attack button or J. Dodge when it winds up.',action:'Face the bound shade',lines:[
-    ['ravine','The order of the road','You wrench the sword from the stone. Six marks on each side of the guard. One for every birthday Elias measured you against the cottage door.'],
-    ['beast','The thing that followed','The shade pins you by the throat. As your sight goes dark, the blade turns black with a white edge. You cut through its claws and roll free. Its shadow stretches across the grass.']
+    ['ravine','The order of the road','You wrench the sword from the stone. Six marks on each side of the guard. One for every birthday Elias measured you against the cottage door.','drawSteel'],
+    ['beast','The thing that followed','The shade pins you by the throat. As your sight goes dark, the blade turns black with a white edge. You cut through its claws and roll free. Its shadow stretches across the grass.','shadeGrip']
   ]},
   {...point(439.5,210.5),title:'Return to the lamp',hint:'Take the safe road back to the light.',action:'Carry the flame',lines:[
-    ['slash','Eclipse','You remember his words. Cut where it touches the ground. The last stroke leaves a black line edged in white. The shade comes apart. The grass beneath it stands uncut.'],
+    ['slash','Eclipse','You remember his words. Cut where it touches the ground. The last stroke leaves a black line edged in white. The shade comes apart. The grass beneath it stands uncut.','lowerSteel'],
     ['bank','A record only you can see','Affinity · Eclipse. Growth limit · ∞. You close your eyes. The writing is still there.']
   ]},
   {...point(440.5,201.9),title:'Prepare for winter',hint:'Go to the cottage steps. Rest when you’re ready to turn fifteen.',action:'Walk back to the cottage',lines:[
@@ -235,8 +235,8 @@ export const trail=[
     ['rescue','At the crossing','A couple struggle across the bridge. A glassback is closing on them. On your side of the ravine a wolf has caught the scent of blood.'],
     ['rescue','Elena','“Daniel, let go of the pack. I can carry you or I can carry the roots.”'],
     ['rescue','Daniel','“That’s two months of rent.”'],
-    ['rescue','One clean cut','Both travelers have cleared the last plank. Drop the span behind them and the clinic loses its winter road. Cut the pack loose and the beast will follow the medicine over the edge.'],
-    ['broken','The crossing','The bridge gives way behind the couple. The glassback falls into the river. The fever root is safe, but it’s a day’s walk to the nearest ford.']
+    ['rescue','One clean cut','Both travelers have cleared the last plank. Drop the span behind them and the clinic loses its winter road. Cut the pack loose and the beast will follow the medicine over the edge.','carry'],
+    ['broken','The crossing','The bridge gives way behind the couple. The glassback falls into the river. The fever root is safe, but it’s a day’s walk to the nearest ford.','carry']
   ]},
   {...point(440.5,201.9),title:'Bring them to shelter',hint:'It is a long walk back up the logging road. Follow the lamp home. Choose Inside to warm the Arlens, or Shelter to continue.',action:'Lead the way home',lines:[
     ['splint','After the fight','The wolf falls. You cut a straight branch and lay it alongside Daniel’s leg. He grips your sleeve to steady himself.'],
@@ -295,7 +295,7 @@ export const trail=[
     ['lantern','One light','You hang the lantern where the driver can see it. From the south comes the sound of wheels, then a single answering bell.']
   ]},
   {...gate,verb:'Enter',title:'Enter Aetheris',hint:'Return to the college doors for the scholarship decision.',action:'Collect your results',lines:[
-    ['binding','The final knot','The wheels clear the line. You draw Eclipse across the loose thread. The ward closes without touching the driver.'],
+    ['binding','The final knot','The wheels clear the line. You draw Eclipse across the loose thread. The ward closes without touching the driver.','carry'],
     ['exam','Examiner Sen','“You waited for the bell. Who taught you that?” For once it’s easy to say his name.']
   ]},
   {title:'Aetheris',hint:'Enter the College of Magic.',action:'Enter the College of Magic',lines:[
@@ -578,6 +578,9 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
     d.classList.toggle('live',cine);
     d.pageStart=performance.now();
     d.pageIndex=state.line;d.pageTitle=title;
+    // Only the current shot can call for steel. A memory may open at
+    // the same quest step, and a reload can start on any page.
+    d.bladeWork=part===trail[state.step]&&state.edition===1 ? part.lines[state.line][3]||null : null;
     if(d.witness&&!part.gentle)d.classList.add('lampDawn');
     d.coverage=null;d.knocks=0;
     d.scenePart=part.id;

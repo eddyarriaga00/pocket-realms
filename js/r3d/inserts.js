@@ -685,7 +685,7 @@ function build(shot,look){
   // reparent or pose the actor who must resume from the campaign checkpoint.
   const casting=['shaving','pear','knot','snag','seal','wardStrand'].includes(id);
   const actor=look&&!['tinder','notch','bolt','watch','escort','wellTest','cairn','ferry','soundPost'].includes(id)
-    ?makeCharacter({...look,sword:false},false,true):null;
+    ?makeCharacter({...look,sword:false,unarmedScene:true},false,true):null;
   const aim=new T.Vector3(),poleDir=new T.Vector3(-1,-.38,-.18);
   let prevTime=0;
   if(actor){

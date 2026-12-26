@@ -175,12 +175,14 @@ export async function loadKnight(base){
       const geometry=range(start[common],start[hilt]).setIndex(index);
       const sheathed=range(start[common],start[helmet]).setIndex(index);
       const visor=subset(start[helmet],size[helmet]).setIndex(index);
-      fitted={...textures,geometry,sheathed,helmet:visor};
+      const unarmed=range(start[common],start[scabbard]).setIndex(index);
+      fitted={...textures,geometry,sheathed,unarmed,helmet:visor};
       replacement.length=0;
       return fitted;
     }
     cast.push({...textures,stories,apprentice,college:id===1&&extras[9].length?college:null,geometry:range(start[common],start[hilt]),
       sheathed:range(start[common],start[helmet]),
+      unarmed:range(start[common],start[scabbard]),
       helmet:size[helmet]?subset(start[helmet],size[helmet]):null});
   }
   return cast;

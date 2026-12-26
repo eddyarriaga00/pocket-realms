@@ -1462,6 +1462,8 @@ function beforeSword(){
 // Leave WS().cur intact across chained scenes, saves and skipped pages.
 function sceneHandsBusy(){
   return !!(talkNpc || cine || CUTS?.on || BOND?.focus || CV?.isOpen() || keeperOpen ||
+    roadRing || burstCine || currentInsert() || windowLanding || birchSignal || sillCue || HUNT?.busy() ||
+    CH.catch || CH.mark || CH.flint || CH.fade || CH.cutOn || CH.game || document.getElementById('chapCard') ||
     document.getElementById('forestScene')?.open || document.getElementById('archiveRun')?.open ||
     document.getElementById('childGame'));
 }
@@ -12305,11 +12307,9 @@ const G3 = {
   get studio(){return STUDIO},
   get sceneHandsBusy(){return started && sceneHandsBusy()},
   get bladeScene(){
-    const f=P.stats.lostForest;
-    if(f?.edition!==1||f.interlude||f.line==null||(f.step!==3&&f.step!==4))return null;
     const page=document.getElementById('forestScene');
-    if(!page?.open)return null;
-    return {work:f.step===4?'lowerSteel':f.line?'shadeGrip':'drawSteel',
+    if(!page?.open||!page.bladeWork||currentInsert())return null;
+    return {work:page.bladeWork,
       beat:this.gentle?2:(performance.now()-page.pageStart)/1000};
   },
   get handBeat(){return handBeat},

@@ -116,6 +116,7 @@ const { webkit } = require('playwright'),
         await tap(label);
         await p.waitForSelector('#forestScene[open]');
         await p.waitForTimeout(1380);
+        assert.equal(await p.evaluate(() => __r3.chars.get(__game.P).ch.wep), 'fist');
         await snap(mode + '-' + id);
         const dialog = p.locator('#forestScene');
         assert.ok(
