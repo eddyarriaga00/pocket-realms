@@ -795,6 +795,7 @@ function stanceUp() { clearTimeout(stanceHold); stanceHold = 0; if (!stanceLong)
 function setSprint(on = !sprintLock) { sprintLock = on; sprintIdle = 0; $('#bSprint').classList.toggle('on', on); $('#bSprint').setAttribute('aria-pressed', on); }
 // jump: a hop on the spot, or forward along the stick; it lands only on clear ground and clears low things like rocks and fences
 function jump() {
+  if(CH.cutOn)return;
   if(P.pk?.rock||nearRock()){use({rock:true,k:"Climb"});return}
   if (P.car || (BUS.riding || CAB.riding || MONO.riding || WHEEL.riding || BALLOON.riding)) return;
   if (SKATE.on) { SKATE.ollie(); return; } // on the board: an ollie
@@ -1819,7 +1820,7 @@ function hotbar(force = false) {
     n.classList.remove('on'); void n.offsetWidth; n.classList.add('on'); clearTimeout(hbNameT); hbNameT = setTimeout(() => n.classList.remove('on'), 1500); }
 }
 function attack() {
-  if (!started||paused||P.dead||ROOM.quietHome) return;
+  if (!started||paused||CH.cutOn||P.dead||ROOM.quietHome) return;
   if(rivals.fighting){
     if(P.atkCd>0||P.dashT>0||rivals.ring.parried)return;
     const id=wepId(),a=rivals.ring.foe;
@@ -2329,7 +2330,7 @@ function hurt(n, fx, fy, cause = 'Combat', yieldAt = null) {
   if (P.hp <= 0) die(cause);
 }
 function dash() {
-  if (!started||paused||HUNT.press('roll')||HUNT.busy()) return;
+  if (!started||paused||CH.cutOn||HUNT.press('roll')||HUNT.busy()) return;
   if (SKATE.on) { SKATE.trick(); return; } // on the board, in the air: a flip trick
   if (P.car || (BUS.riding || CAB.riding || MONO.riding || WHEEL.riding || BALLOON.riding)) return;
   if (P.pk) { if (P.pk.mode === 'glide' || P.pk.mode === 'fly') { P.pk.v = 1.7; sfx('dash'); } return; } // a burst of speed in the air
@@ -3510,7 +3511,7 @@ function openKeeper(id,inPerson=false){
 }
 function use(a0) {
   if(HUNT?.held()||sillCue)return;
-  if (CH.mark||CH.flint||CH.catch||P.dead) return;
+  if (CH.mark||CH.flint||CH.catch||CH.cutOn||P.dead) return;
   const a = a0 && a0.k ? a0 : useAction();
   if(a.chatWith){if(chatNeighbor()?.chatWith===a.chatWith)chatWith(a.chatWith);return}
   if(a.bout){
@@ -7424,7 +7425,10 @@ function update(dt) {
   else if (!P.dead) {
     if (P.artBufT > 0) { P.artBufT = 0; useArt(P.artBuf); }
     mountTick(dt);
-    let [ix, iy] = CH.catch || CH.mark || CH.flint || CH.glance > 0 || CH.caught > 0 || P.mount || HUNT.busy() ? [0, 0] : moveIn(); /* the catch and the seventh mark are cutscenes: the stick does not turn or move him */ if (CH.catch || CH.mark || CH.flint) { P.dashT = 0; P.sprintK = 0; P.buf = 0; P.dashBuf = 0; } const mag = Math.hypot(ix, iy);
+    const staged=CH.catch||CH.mark||CH.flint||CH.cutOn||CH.glance>0||CH.caught>0;
+    let [ix, iy] = staged || P.mount || HUNT.busy() ? [0, 0] : moveIn();
+    if(staged)P.dashT=P.sprintK=P.buf=P.dashBuf=0;
+    const mag = Math.hypot(ix, iy);
     if (mag > 1) { ix /= mag; iy /= mag; }
     const grief = childActive() && !!childBeat()?.graves; if (grief) { ix *= .62; iy *= .62; P.dashT = 0; P.dashBuf = 0; } /* nobody runs to a burial */
     P.moving = mag > 0.02 || P.dashT > 0; // the stick is already dead-zoned and curved, so any input at all is a step
@@ -8594,6 +8598,15 @@ let hudFp = -1, hudSt = -1;
 // The travel instruction stops being useful once the player has arrived.
 // Share the local action with the journal, including after a free-roam return.
 function storyHint(goal){
+  if(CH.hunter&&goal?.verb==='Throw voice'){
+    const n=childBeat()?.repel;
+    if(CH.wind>0)return 'The hand is open. Tap Strike echo now.';
+    if(n&&CH.counters>=n)return n===1?'Echo broken. Run to the lamp.':'Both hands open. Run to the red post.';
+    if(CH.testing)return 'Hold still. It’s listening for your boots.';
+    if(n)return (n===2&&CH.counters?'One more. ':'')+'Draw it close. Strike when its hand opens.';
+    if(CH.cry)return CH.heardCry?'Tap Hush to quiet the bell.':'Tap Hush before the bell rings.';
+    if(CH.warned)return 'He stirs. Tap Soothe to keep him asleep.';
+  }
   if(goal?.site&&!goal.cut&&P.riding&&dist(P,goal)<=2.05*T)
     return 'Tap Horse to dismount. '+goal.hint;
   if(!goal?.id)return goal?.hint;
@@ -8933,7 +8946,7 @@ function useLabel(a) {
   if(a.resumeChapter||a.roadBoard)return [a.k,a.sub,'book'];
   if(a.rock)return [a.k,a.sub,'jump'];
   if(a.forest&&a.k==='Throw voice')return [a.k,CH.rung>=2?'Short echo':'Lure away','bell'];
-  if(a.forest&&a.k==='Hush')return ['Hush','Hold still','hush'];
+  if(a.forest&&(a.k==='Hush'||a.k==='Soothe'))return [a.k,a.k==='Hush'?'Hold still':'Before he cries','hush'];
   if(a.visits)return [a.k,a.sub,'book'];
   if(a.listenBug)return ['Listen','Cricket','bell'];
   if(a.flourMemory)return [a.k,a.sub,'book'];
@@ -11087,7 +11100,19 @@ const childActive=()=>{const f=P.stats.lostForest;return !!(f?.campaign&&!f.away
 const childBeat=()=>CHILD[P.stats.lostForest?.child?.beat];
 function childResume(atLandmark=false){if(CH.live)return;CH.live=true;childEnter(true,atLandmark)}
 function dreadSet(k){const on=k!=null;document.body.classList.toggle('hunted',on);if(on){const v=Math.round(k*20)/20;if(v!==CH.dreadV){CH.dreadV=v;document.documentElement.style.setProperty('--dread',v)}}else CH.dreadV=-1}
-function dropHunter(){dreadSet(null);if(CH.cutOn){CH.cutOn=false;document.body.classList.remove('catching')}CH.glance=0;CH.caught=0;if(CH.hunter){enemies=enemies.filter(e=>e!==CH.hunter);CH.hunter=null}if(CH.watch){enemies=enemies.filter(e=>e!==CH.watch);CH.watch=null}CH.decoy=null}
+function hunterCut(on){
+  if(on===!!CH.cutOn)return;
+  CH.cutOn=on;
+  // Cancel residual momentum too. Otherwise a buffered dash moves Elias
+  // while the camera is on the Hunter and the pursuit clock is stopped.
+  if(on){
+    P.vx=P.vy=P.dashT=P.dashBuf=P.buf=P.sprintK=P.lungeT=0;
+    P.moving=false;
+  }
+  document.body.classList.toggle('catching',on);
+  document.body.classList.toggle('hunterCut',on);
+}
+function dropHunter(){dreadSet(null);hunterCut(false);CH.glanceH=CH.glance=0;CH.caught=0;if(CH.hunter){enemies=enemies.filter(e=>e!==CH.hunter);CH.hunter=null}if(CH.watch){enemies=enemies.filter(e=>e!==CH.watch);CH.watch=null}CH.decoy=null}
 /* Where the camera stands for a story page, by the page's picture. Only places that exist in the world near the hero. */
 
 function cineShot(k,who){
@@ -11417,10 +11442,18 @@ function childEnter(resuming = false, atLandmark = false){
     if(marker)CH.par=null;
     CH.grace=marker?2.3:2.75;CH.cry=0;CH.hush=0;CH.cryT=marker?5:7;
     CH.listenHold=0;CH.heardCry=false;CH.earlyHush=false;CH.replyT=0;CH.strideT=.25;CH.didBite=false;CH.warned=false;CH.fbT=1.5;CH.lastSound=null;CH.closeCall=false;CH.hushN=0;CH.seenIt=0;CH.glance=0;CH.caught=0;CH.cpI=marker;CH.hbT=0;CH.psp=4;CH.lx=null;const e=mkEnemy('shade',start[0]*T,(start[1]+9)*T,true);e.hunter=true;e.gname='The Hunter';e.fade=1;e.stun=5;enemies.push(e);CH.hunter=e;
-    CH.testing=false;CH.betrayed=false;CH.wind=0;CH.counterRest=0;CH.counters=0;CH.gateWarned=false;
-    if(b.repel)chat('Elias',marker?'The bridge. I know where to stand.':
+    CH.testing=false;CH.betrayed=false;CH.wind=0;CH.counterRest=0;CH.gateWarned=false;
+    // Reload the earned strikes only for this night. Probing, hand timing
+    // and decoys always start afresh at the last safe crossing.
+    CH.counters=b.repel&&resuming===true&&c.echo?.beat===c.beat&&
+      Number.isInteger(c.echo.hits)&&c.echo.hits>0&&c.echo.hits<=b.repel?c.echo.hits:0;
+    if(!CH.counters)delete c.echo;
+    if(b.repel&&CH.counters)chat('Elias',CH.counters===b.repel?
+      (b.repel===1?'The echo is broken. Back to the lamp.':'Both hands are open. To the red post.'):
+      'One hand left. Wait for it to open.');
+    else if(b.repel)chat('Elias',marker?'The bridge. I know where to stand.':
       b.repel===2&&c.said?.drewHunter?'Yesterday it caught a fistful of leaves. Tonight I can choose which bank it hears.':b.call);
-    else if(marker)chat('Elias',marker===1?'(low) Back at the meadow. North, little one.':'(low) The mile stone is ahead. Listen for the water.');
+    else if(marker)chat('Elias',marker===1?'(low) Back at the meadow. North, little one.':'(low) Back at the mile stone. Listen for the water.');
     else {chat('Your father','(running east, shouting) HERE! This way, you blind thing! HERE!');setTimeout(()=>{if(CH.hunter===e&&!CH.caught&&!paused&&CH.cpI===0)chat('','It hunts by ear. Slow down before it reaches you. It remembers where you stopped.','sys')},4200);}
   }else if(b.drill){
     if(practice==='run'){
@@ -11474,7 +11507,7 @@ function storyFade(caption,fn){
 }
 function childNext(){
   const c=P.stats.lostForest.child,a=CHILD[c.beat],b=CHILD[c.beat+1];c.beat++;
-  delete c.i;delete c.dialogue;delete c.practice;
+  delete c.i;delete c.dialogue;delete c.practice;delete c.echo;delete c.chase;
   if(b?.drillSupper)save();
   if(a&&b&&(b.at||b.drillSupper||b.age!==a.age)){const n=b.age-a.age;storyFade(b.cap!=null?b.cap:b.kind==='card'?'':n===1?'A year later':n>1?['','','Two','Three','Four','Five'][n]+' years later':b.asElias&&!a.asElias?'Seven years earlier':'',childEnter)}
   else childEnter();
@@ -11500,7 +11533,7 @@ function childReady(){
   if(CH.fade||CH.rideEnding||CH.mark||CH.flint||CH.catch)return false;
   const b=childBeat();if(!b||paused||document.getElementById('forestScene')||document.getElementById('childGame'))return false;
   if(b.repel&&CH.wind>0)return true;
-  if(b.hunter)return !CH.caught&&!(CH.glance>0)&&((CH.cry||CH.warned)?!(CH.hush>0):CH.cd<=0);
+  if(b.hunter)return !CH.caught&&!(P.jT>0)&&!(CH.glance>0)&&((CH.cry||CH.warned)?!(CH.hush>0):CH.cd<=0);
   if(b.kind==='card'||b.kind==='scene'||b.drill)return false;
   if(b.ride&&(!P.riding||P.mount))return false;
   if(b.tracking)return trackIndex(b,P.stats.lostForest.child,P.x/T,P.y/T)>=0;
@@ -11573,17 +11606,21 @@ function childUse(){
     CH.wind=0;CH.counterRest=3;CH.counters++;CH.decoy=null;CH.lastSound=null;
     CH.testing=CH.counters<b.repel&&f.mode!=='hardcore';
     CH.hunter.gathering=false;
+    CH.hunter.echoYaw=null;
+    c.echo={beat:c.beat,hits:CH.counters};
+    save();
     CH.hunter.testing=CH.testing;
     if(CH.testing)CH.seenIt=1;
-    CH.hunter.y+=2.2*T;CH.grace=1;CH.hunter.seize=0;CH.glance=.7;CH.glanceH=1;
+    CH.hunter.y+=2.2*T;CH.grace=1;CH.hunter.seize=0;CH.glance=.7;CH.glanceH=1;hunterCut(true);
     sfx('bellFar');buzz(16);chat('Elias',CH.counters<b.repel?'Wait. Watch the other hand. Soft feet.':'Its hand opens. Now, through the gap.');renderUsePrompt();return;
   }
   if(b.hunter&&!b.noBaby&&(CH.cry||CH.warned)){ /* one arm is full: stop, and quiet him before the bell brings it */
     if(CH.hush>0)return;
     CH.earlyHush=!CH.cry;
     CH.hush=CH.earlyHush?.8:1.5;
-    CH.hx=P.x;CH.hy=P.y;releaseControls();sfx('rustle');
-    chat('',CH.earlyHush?'You tuck the bell under the blanket. His fingers close around yours.':'You gather him against your chest. His breathing begins to slow.','sys');
+    CH.hx=P.x;CH.hy=P.y;
+    releaseControls();hunterCut(true);sfx('rustle');
+    chat('Elias',CH.earlyHush?'There. I’ve got the bell.':HUSH_LINES[CH.hushN++%HUSH_LINES.length]);
     renderUsePrompt();return;
   }
   if(b.hunter){ /* throw the bell's voice into the trees, away from the road and behind the hunter */
@@ -11598,7 +11635,7 @@ function childUse(){
       CH.listenHold=f.mode==='hardcore'||b.noBaby?0:.55;
       h.listen=1;h.testing=CH.testing=false;
     }
-    CH.cd=7.5;sfx('bell');if(h&&CH.rung<=2&&dist(h,P)<16*T){CH.glance=1.25;CH.glanceH=1;h.listen=1}
+    CH.cd=7.5;sfx('bell');if(h&&CH.rung<=2&&dist(h,P)<16*T){CH.glance=1.25;CH.glanceH=1;h.listen=1;hunterCut(true);sfx('hunterInhale')}
     rings.push({x:ax*T,y:ay*T,life:.9,max:.9,r:46,col:'#e8f6ff'});float(ax*T,ay*T-20,'♪','#e8f6ff',true);
     for(let k=0;k<5;k++){const a=Math.random()*6.283,d=40+Math.random()*120;rings.push({x:ax*T+Math.cos(a)*d,y:ay*T+Math.sin(a)*d,life:.5+Math.random()*.6,max:1.1,r:14,col:'#bcd7ff'})}
     renderUsePrompt();return;
@@ -11913,7 +11950,8 @@ function lastKnock(c){
 
 function lostAtNight(){
   const f=P.stats.lostForest,c=f.child;
-  const reason=CH.cry?'The bell on the blanket gave you away. Hush him at the first whimper.':
+  const reason=CH.heardCry?'The bell on the blanket gave you away. Tap Soothe when he stirs, or Hush before the bell rings.':
+    CH.cry?'It was already close. Crouch earlier so he stays asleep longer.':
     CH.rung>1?'It learned the sound of your decoy. Crouch while it turns away.':
     'It followed the last footfall. Throw the bell’s voice before it gets close.';
   const marker=(childBeat()?.markers||['The handover','The meadow','The mile stone'])[CH.cpI];
@@ -12097,7 +12135,7 @@ function childTick(dt){
     const h=CH.hunter;h.stun=1;h.hp=h.maxHp;
     const hd=dist(h,P),dread=clamp(1-(hd-1.25*T)/(8*T),0,1);h.near=clamp(1-(hd-1.25*T)/(3.2*T),0,1);dreadSet(dread);
     if(dread>.12&&(CH.hbT-=dt)<=0){CH.hbT=1.15-dread*.7;sfx('heart');if(dread>.55)buzz(dread>.8?22:10)}
-    {const cut=CH.glance>0||CH.caught>0;if(cut!==!!CH.cutOn){CH.cutOn=cut;document.body.classList.toggle('catching',cut)}} /* a look back and the catch play between bars, with the controls away */
+    hunterCut(CH.glance>0||CH.caught>0||CH.hush>0);
     if(CH.caught>0){
       h.near=1;h.listen=0;
       h.seize=.01+.99*clamp((1.04-CH.caught)/.38,0,1);
@@ -12106,7 +12144,14 @@ function childTick(dt){
       if((CH.caught-=dt*(globalThis.__cutK??1))<=0)lostAtNight();
       return;
     }
-    if(CH.glance>0){if(CH.listenHold>0)CH.listenHold=Math.max(0,CH.listenHold-dt);h.listen=CH.glanceH||CH.glance>1?1:0;P.vx=P.vy=0;P.moving=false;if((CH.glance-=dt*(globalThis.__cutK??1))<=0)CH.glanceH=0;return} /* a look over the shoulder: nothing moves while he looks */
+    if(CH.glance>0){
+      if(CH.listenHold>0)CH.listenHold=Math.max(0,CH.listenHold-dt);
+      h.listen=CH.glanceH||CH.glance>1?1:0;
+      P.vx=P.vy=0;P.moving=false;
+      CH.glance-=dt*(globalThis.__cutK??1);
+      if(CH.glance<=0){CH.glanceH=0;hunterCut(false);renderQuest();renderUsePrompt()}
+      return;
+    }
     if(CH.listenHold>0&&CH.decoy){
       CH.listenHold=Math.max(0,CH.listenHold-dt);h.listen=1;
     }else if(!CH.decoy)h.echoYaw=null;
@@ -12114,24 +12159,32 @@ function childTick(dt){
       CH.counterRest=Math.max(0,CH.counterRest-dt);
       if(CH.wind>0){
         CH.wind=Math.max(0,CH.wind-dt);h.listen=0;h.seize=.3;
-        if(!CH.wind){h.seize=0;CH.counterRest=2;renderUsePrompt()}
+        if(!CH.wind){h.seize=0;CH.counterRest=2;renderQuest();renderUsePrompt()}
         return;
       }
-      if(!CH.counterRest&&!CH.grace&&hd<3.4*T){
-        CH.wind=1.25;sfx('hunterInhale');chat('','Its hand opens. Strike the echo!','sys');renderUsePrompt();return;
+      if(CH.counters<b.repel&&!CH.counterRest&&CH.grace<=0&&hd<3.4*T){
+        CH.wind=1.25;sfx('hunterInhale');chat('','Its hand opens. Strike the echo!','sys');renderQuest();renderUsePrompt();return;
       }
     }
-    if(CH.grace>0){CH.grace-=dt;h.listen=1;return} /* a breath before it comes */
+    if(CH.grace>0){CH.grace=Math.max(0,CH.grace-dt);h.listen=1;return} /* a breath before it comes */
     /* the baby wakes now and then, and the bell on his blanket rings with him until Elias stands still and hushes him */
     const cover=underBridgeCover(P.x/T,P.y/T);
-    if(CH.hush>0){CH.hush-=dt;P.x=CH.hx;P.y=CH.hy;P.vx=P.vy=0;P.moving=false;
-      if(CH.hush<=0){CH.replyT=CH.heardCry?2.3:0;CH.heardCry=false;CH.cry=0;CH.cryT=(CH.earlyHush?14:9)+Math.random()*4;CH.warned=false;chat('Elias',CH.earlyHush?'He’s asleep. Soft steps now.':HUSH_LINES[CH.hushN++%HUSH_LINES.length]);renderUsePrompt()}}
-    else if(CH.cry){CH.bellT-=dt;if(CH.bellT<=0){CH.bellT=.85;CH.heardCry=true;sfx('bell');rings.push({x:P.x,y:P.y,life:.6,max:.6,r:11,col:'#e8f6ff'})}}
+    if(CH.hush>0){
+      CH.hush=Math.max(0,CH.hush-dt);
+      P.x=CH.hx;P.y=CH.hy;P.vx=P.vy=0;P.moving=false;
+      if(!CH.hush){
+        hunterCut(false);
+        CH.replyT=CH.heardCry?2.3:0;CH.heardCry=false;
+        CH.cry=0;CH.cryT=(CH.earlyHush?14:9)+Math.random()*4;CH.warned=false;
+        renderQuest();renderUsePrompt();
+      }
+    }
+    else if(CH.cry){CH.bellT-=dt;if(CH.bellT<=0){CH.bellT=.85;if(!CH.heardCry){CH.heardCry=true;renderQuest()}sfx('bell');rings.push({x:P.x,y:P.y,life:.6,max:.6,r:11,col:'#e8f6ff'})}}
     else if(!b.noBaby&&(CH.cryT-=dt*blanketPace(P.moving,P.stance,P.sprintK>.5,cover))<=0){
       CH.cry=1;CH.cryLag=1.65;CH.bellT=1.65;sfx('blanketStir');
-      chat('','His breath catches. Hush him now.','sys');renderUsePrompt();
+      chat('','His breath catches. Hush him now.','sys');renderQuest();renderUsePrompt();
     }else if(!b.noBaby&&!CH.warned&&CH.cryT<2){
-      CH.warned=true;sfx('blanketStir');chat('','He stirs. Tap Soothe before the bell slips free.','sys');renderUsePrompt();
+      CH.warned=true;sfx('blanketStir');chat('','He stirs. Tap Soothe before the bell slips free.','sys');renderQuest();renderUsePrompt();
     }
     if(CH.decoy&&(CH.decoy.t-=dt)<=0){CH.decoy=null;h.echoYaw=null}
     if(CH.rung>0&&(CH.fbT=(CH.fbT??1.5)-dt)<=0){CH.fbT=1.4+Math.random()*3.4/Math.min(3,CH.rung);sfx('bellFar');const a=Math.random()*6.283,r=(7+Math.random()*8)*T;rings.push({x:P.x+Math.cos(a)*r,y:P.y+Math.sin(a)*r,life:1,max:1,r:13,col:'#bfe6ff'})} /* once he has thrown the bell's voice it keeps ringing, somewhere else, all the way home */
@@ -12204,10 +12257,20 @@ function childTick(dt){
       }
     }
 
-    const g=childGoalPx();if(dist(P,g)<g.r){
+    // Hunter runs have a fixed endpoint. Avoid rebuilding the same goal
+    // every simulation step, including the wait for the last reach.
+    if(Math.hypot(P.x-b.to[0]*T,P.y-b.to[1]*T)<b.r*T){
       if(!b.repel)lastKnock(P.stats.lostForest.child);
       else if(CH.counters>=b.repel){sfx('bellFar');dropHunter();childNext()}
-      else if(!CH.wind&&!CH.counterRest){CH.lastSound={x:P.x,y:P.y,t:1};CH.decoy=null;if(!CH.gateWarned){CH.gateWarned=true;chat('Elias','One last sound to draw it in. Then strike.')}}
+      else if(!CH.wind&&!CH.counterRest){
+        const mark=CH.lastSound??={};
+        mark.x=P.x;mark.y=P.y;mark.t=1;
+        CH.decoy=null;
+        if(!CH.gateWarned){
+          CH.gateWarned=true;
+          chat('Elias',b.repel-CH.counters>1?'Two hands. One strike for each.':'One last sound to draw it in. Then strike.');
+        }
+      }
     }
     return;
   }
@@ -12953,8 +13016,19 @@ const G3 = {
       const ex=CH.el.x,ey=CH.el.y,hx=P.x/T,hy=P.y/T;let px=-(ey-hy),pz=ex-hx;if(pz<0){px=-px;pz=-pz}
       return {id:'two',at:{x:(hx+ex)/2,y:(hy+ey)/2},yaw:Math.atan2(px,pz),dist:Math.hypot(ex-hx,ey-hy)*.9+3.9,pitch:.16,y:-.75};
     }
+    if(b.hunter&&!b.noBaby&&CH.hunter&&CH.hush>0&&!(CH.caught>0)){
+      const yaw=Math.PI/2-P.angle,wide=innerWidth>gameHeight;
+      const lift=this.gentle?0:Math.sin(Math.PI*CH.hush/(CH.earlyHush?.8:1.5));
+      return {id:'cine-cradle',at:{x:P.x/T+Math.sin(yaw)*.1,y:P.y/T+Math.cos(yaw)*.1},
+        yaw:yaw+.16,dist:(wide?.94:.83)-.045*lift,pitch:.16,y:1.39,rim:1.15,low:1,snap:1,gnd:1};
+    }
     if(b.hunter&&CH.hunter&&(CH.glance>0||CH.caught>0)){const h=CH.hunter,ya=Math.atan2(P.x-h.x,P.y-h.y);
       if(CH.caught>0)return {id:'caught',at:{x:h.x/T,y:h.y/T},yaw:ya+.035,dist:SET.calm||SET.reduceMotion?4.5:4.8-1.25*h.seize,pitch:-.06,y:4.45,snap:1,low:1,seek:1,gnd:1}; /* over him and up at it, from whichever side is clear */
+      if(CH.glanceH&&CH.decoy&&h.echoYaw!=null){
+        const settle=this.gentle?0:1-(CH.glance/1.25)**2;
+        return {id:'cine-echo',at:{x:h.x/T,y:h.y/T},yaw:h.echoYaw+.64,dist:(innerWidth>gameHeight?3.85:3.35)-.43*settle,
+          pitch:-.04,y:4.48,rim:4.85,snap:1,gnd:1,low:1};
+      }
       if(CH.glanceH&&h.testing)return {id:'secondHand',at:{x:h.x/T,y:h.y/T},yaw:ya-.38,dist:5.6,pitch:.04,y:2.65,low:1,gnd:1,snap:1};
       if(CH.glanceH)return {id:'glanceH',at:{x:h.x/T,y:h.y/T},yaw:ya+.3,dist:4.3,pitch:-.08,y:3,low:1,gnd:1} /* it stands close to three times his height: frame it from its own feet, not his */;
       return {id:'glance',at:{x:h.x/T,y:h.y/T},yaw:ya+.42,dist:4.8,pitch:-.15,y:3.6,snap:1,low:1,gnd:1}}

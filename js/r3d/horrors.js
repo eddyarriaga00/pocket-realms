@@ -161,7 +161,7 @@ function hunter() {
     }
     head.name='The Listener';
   });
-  let reach=0,probe=0,grip=0;
+  let reach=0,probe=0,grip=0,echo=0;
   return { root, mats: k.mats, tick(e, dt, t, sp, options={}) {
     const go = Math.min(1, sp * 0.4), q = Math.min(1, dt * 6); near += ((e.near || 0) - near) * q; lis += ((e.listen ? 1 : 0) - lis) * Math.min(1, dt * 9);
     const lurch = Math.max(0, Math.sin(t * 2.3)) * go; body.position.y = 0.05 + Math.sin(t * 1.3) * 0.05 - lurch * 0.06; body.rotation.z = Math.sin(t * 1.15) * 0.05 * (0.3 + go);
@@ -171,10 +171,14 @@ function hunter() {
     // It turns an empty socket toward sound, then unfolds its neck to bite.
     probe+=((e.testing&&!attack?1:0)-probe)*(1-Math.exp(-dt*(calm?5:10)));
     const listen=lis*(1-attack);
-    tilt+=((listen*1.28+.12*Math.sin(t*.82)+snap*.47-attack*.26)-tilt)*(1-Math.exp(-dt*(calm?4:14)));
-    head.rotation.z=tilt;head.rotation.y=listen*.69+Math.sin(t*.83)*.14*(1-attack);
-    neck.rotation.x=.21+reach*.84;
-    neck.scale.y=1+reach*.93;
+    // Even if it was already listening, the bell makes it lift its chin
+    // and feel for the new sound. Release before any real counter.
+    const seeking=e.echoYaw!=null&&e.listen&&!attack&&!e.gathering&&!e.testing;
+    echo+=((seeking?1:0)-echo)*(1-Math.exp(-dt*(calm?4:8)));
+    tilt+=((listen*(1.28-.58*echo)+.12*Math.sin(t*.82)+snap*.47*(1-echo)-attack*.26)-tilt)*(1-Math.exp(-dt*(calm?4:14)));
+    head.rotation.z=tilt;head.rotation.y=listen*(.69-.37*echo)+Math.sin(t*.83)*.14*(1-attack);
+    neck.rotation.x=.21+reach*.84+.28*echo;
+    neck.scale.y=1+reach*.93+.27*echo;
     head.rotation.x=.12-neck.rotation.x*.8;
     jaw.rotation.x=.13+reach*1.12+listen*.36+.11*Math.abs(Math.sin(t*9))*near;
     throat.scale.y=1.23+jaw.rotation.x*.58;
@@ -188,6 +192,12 @@ function hunter() {
       grip+=((e.gathering&&!attack?1:0)-grip)*Math.min(1,dt*5);
       if(grip<.001)grip=0;
       body.rotation.x+=.32*grip;
+    }
+    if(echo>.001){
+      const arm=arms[1],feel=echo*(1-attack)*(1-grip)*(1-probe);
+      arm.rotation.x-=.78*feel;
+      arm.userData.fore.rotation.x-=1.17*feel;
+      arm.rotation.z+=.24*feel;
     }
     if(probe>.001||grip||attack)for(const arm of arms){
       const u=arm.userData;

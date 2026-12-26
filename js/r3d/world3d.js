@@ -2832,8 +2832,8 @@ export async function createR3D(G) {
       b.position.set(.044,.014+.045*(rock-.87),.266);
       b.rotation.z=1.42+.22*(rock-.87);
     }else{
-      b.position.set(.07-.023*rock,-.13+.044*rock,.15);
-      b.rotation.z=.55+.16*rock;
+      b.position.set(.07-.028*rock,-.13+.087*rock,.15+.084*rock);
+      b.rotation.z=.55+.36*rock;
     }
   }
   /* Two cairns by the east road. They are dug and stacked at first light in chapter 2 and stand there for the rest of the story. */
@@ -4331,7 +4331,8 @@ export async function createR3D(G) {
     // approached crouched. Keep their actual stance for the return to play.
     const naming=shot?.action==='jarSong';
     const catchingJar=frameChild?.jar?.t>=0;
-    const allowStance=!cedar&&!brace&&danger!=='roll'&&danger!=='bridge'&&!catchingJar&&!naming&&!claw&&!witness;
+    const rocking=frameChild?.asElias&&!frameChild.noBaby&&!frameChild.indoors?frameChild.rock:0;
+    const allowStance=!rocking&&!cedar&&!brace&&danger!=='roll'&&danger!=='bridge'&&!catchingJar&&!naming&&!claw&&!witness;
     const jarCrouch=catchingJar && frameChild.jar.t<2.02 && (P.stance||frameChild.jar.t>.1);
     if(api._jar?.userData.leaning){
       const U=api._jar.userData;
@@ -4349,7 +4350,7 @@ export async function createR3D(G) {
     const cartScene=collegeShot?.action==='cart';
     const me = cartScene?walkWest(P,pl,dt,collegeShot):
       collegeShot?.action==='steady'?steadyDaniel(P,pl,dt,collegeShot):bandaging?tendDaniel(P,pl,dt,collegeShot):person(P, pl, ferry?472.722*TS:stitches?461.936*TS:heroX+Math.sin(helm)*seat, ferry?218.132*TS:stitches?209.894*TS:heroY+Math.cos(helm)*seat, lampEscort&&!P.moving?Math.PI:ferry?1.91:stitches?2.35:art?Math.PI/2-art.a:firstBlade?Math.PI:Mo&&mu<.95?rideYaw-Math.PI/2*Math.min(1,Math.max(0,(.92-mu)/.24)):witness?Math.PI-.95*turnHome:vault||cedar||brace?Math.PI:G.started ? (touch?Math.atan2(touch.pose.x-P.x/TS,touch.pose.z-P.y/TS):facing && !P.car ? Math.atan2(facing.x - F.x, facing.y - F.y) : rideBoard ? Math.PI + .72 - rideBoard.head + (rideBoard.trick && rideBoard.trick.k === 'spin' ? rideBoard.trick.u * Math.PI * 3 : 0) : Math.PI / 2 - P.angle) : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, {
-      look:ferry?heroLook.set(473.28,.29,217.76):stitches?heroLook.set(462.23,marker?.tree.position.y+1.12,209.64):frameChild?.indoors&&frameChild.asElias?heroLook.set(P.x/TS-.35,gy(P.x,P.y)+.68,P.y/TS-.08):
+      look:rocking?heroLook.set(P.x/TS+.32*Math.cos(P.angle),gy(P.x,P.y)+.5,P.y/TS+.32*Math.sin(P.angle)):ferry?heroLook.set(473.28,.29,217.76):stitches?heroLook.set(462.23,marker?.tree.position.y+1.12,209.64):frameChild?.indoors&&frameChild.asElias?heroLook.set(P.x/TS-.35,gy(P.x,P.y)+.68,P.y/TS-.08):
         brace?heroLook.set(P.x/TS,gy(P.x,P.y)+(danger==='rise'?2.8:danger==='cut'?1.68-.96*cl01(hunt.t):.35),P.y/TS-1.65):
         firstBlade?heroLook.set(P.x/TS,gy(P.x,P.y)+(firstBlade.work==='shadeGrip'?1.88:.44),P.y/TS-1.25):
         witness?heroLook.set(P.x/TS+.77,gy(P.x,P.y)+(witness.name==='Lily'?.72:.98),P.y/TS-.23):
@@ -4365,6 +4366,13 @@ export async function createR3D(G) {
       air: cedar>.24||!!vault || drop<1 || P.jT>0 && !P.dead && !P.car && !P.riding && !P.pk && !rideBoard && !G.onBus,
       jumpPhase: cedar?cl01((cedar-.24)/.76):drop<1?.59+.41*drop:vault?.08+.59*vault:P.jT>0 && P.jD>0 ? clamp(1-P.jT/P.jD) : 0,
       down: P.dead, lift: P.riding ? mLift : cartOn ? .86 : bikeOn ? (drv && drv.bikeY || 0.3) : P.sit ? 0 : (cedar?hunt.lift/PS:P.jz||0) + (rideBoard ? .128+.075*rideBoard.manual : 0), crouch: ferry || !!touch || frameChild?.atStones || (!!Mo&&mu<=.14) || !!jarCrouch || bikeOn && !cartOn || !!(rideBoard && rideBoard.air) || !!(P.workout && P.workout.down) || (allowStance&&P.stance === 'crouch'), crawl: !ferry&&!stitches&&allowStance&&P.stance === 'crawl', pick: P.pickAt && !P.dead ? Math.min(1, (performance.now() - P.pickAt) / 800) : 0, pickAt: P.pickAt ? pickPt.set(P.pickX / TS, 0, P.pickY / TS) : null, jog: P.workout && P.workout.k === 'run' ? 1.5 + (P.workout.pace || 0) * 3.5 : 0, roll: bikeOn && drv ? drv.roll||0 : rideBoard ? -.24*rideBoard.manual : 0, pitch: cedar?.27*Math.sin(cedar*Math.PI):brace?.28*stagger12-.12*recoil:vault ? -.33*Math.sin(vault*Math.PI) : bikeOn ? (cartOn ? 0 : 0.18) : rideBoard ? bank*.55 + rideBoard.settle*.08 : 0, alt: vault ? windowLift : drop<1 ? 1.26*(1-drop*drop) : P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.5 : 1.36) * PS : cartOn ? -.246 : P.sit ? (P.sit.step ? (frameChild?.stepLesson ? 0 : STEP_SIT) : -.2) : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: !!P.sit || !!P.car || !!G.onBus || P.riding || P.dead || !!rideBoard || !!(P.pk && P.pk.mode === 'fly'), snap: bikeOn || witness || claw ? 40 : rideBoard ? (rideBoard.trick && rideBoard.trick.k === 'spin' ? 1000 : 10) : 16, hide: (!!G.inspect && !firstToll) || !!G.watchman || blink || (!!P.car && !bikeOn) || !!G.onBus, dance: G.photoPose === 'dance' || !!G.dancing, talk: G.photoPose === 'talk' || !!P.cutTalk || !!(claw&&(claw.t<1.59||claw.t>4.33&&claw.t<5.24)), cast: (!!G.casting && !P.riding) || !!G.burstCine || G.photoPose === 'cast' || !!(P.pk && P.pk.mode === 'zip') });
+    if(rocking&&me?.ch.gear.baby?.visible){
+      // The bundle rides the chest bone. Follow its changing angle even
+      // on a slope, supporting the neck and feet from opposite sides.
+      const blanket=me.ch.gear.baby,press=T.MathUtils.smoothstep(rocking,0,.72);
+      reach(me.ch,'L',blanket.localToWorld(fordWrist.set(-.049,-.018,.099)),press,fordPole.set(-.1,-1,0));
+      reach(me.ch,'R',blanket.localToWorld(fordWrist.set(.058,-.093,.084)),press,fordPole.set(.1,-1,0));
+    }
     if(cedar&&me){
       // Plant, push, then let the trailing hand slide off the broken bark.
       const x=ROAD.trunk[0],z=ROAD.trunk[1]-1.15,y=hRaw(x,z)+.73;
@@ -6570,6 +6578,12 @@ export async function createR3D(G) {
     const parting=storyCamera?.id==='last-seal'||storyCamera?.id==='cine-birches'||storyCamera?.id==='birch-return';
     if(heroFill&&(keepsake||storyCamera?.bolt)){
       heroFill.intensity=0;
+    }else if(storyCamera?.id==='cine-cradle'||storyCamera?.id==='cine-echo'){
+      const key=partingLight.position,side=storyCamera.id==='cine-echo'?.72:-.21;
+      key.copy(tgt).lerp(camera.position,.61);
+      key.x+=Math.cos(yaw)*side;key.z-=Math.sin(yaw)*side;
+      key.y+=.34;
+      partingLight.intensity=storyCamera.rim;
     }else if(storyCamera?.rim){
       // Use the existing mobile light budget. Keep the child's silhouette
       // readable against the wet cedar and the hand against the coat.
