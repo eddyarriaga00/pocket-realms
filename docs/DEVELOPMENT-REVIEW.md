@@ -20,13 +20,13 @@ The new front page uses real scenes. It and How to play share the eight chapter 
 
 **Checked** · Preview every age, keep the original save intact, decline a pin replacement, accept one, reload, approach the marker and resume cricket three. See [the WebKit test](../tools/field-guide.cjs) and [the advice tests](../tools/field-guide.mjs).
 
-## 2. Keep the next action readable · reproduced
+## 2. Keep the next action readable · completed
 
 At 382 × 580 in mobile WebKit, the age-thirteen prompt ends at “Choose Mend to fix the…” and the age-seventeen prompt at “Check on Leo before taking the…”. The full text exists in the game. The [compact HUD](../css/eclipse.css) clamps it to two lines.
 
-Keep the verb and landmark together. A short first line such as “Mend the bucket with Daniel” and a second line such as “Red post east of home” would leave the camera clear. Tapping should reveal full directions, including what to do on arrival. [Xbox guideline 109](https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/109) supports making the current objective easy to retrieve.
+In v3.8.1 the chosen adaptive HUD shows the complete instruction for at least seven seconds, then keeps the objective title and live direction. Reading time scales with word count. Tapping opens the journal and restores the full instruction on return. [Xbox guideline 109](https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/109) supports making the current objective easy to retrieve.
 
-**Pass when** · All eight starts, long names, the next step after an interaction and restored quests show a complete action. Capture portrait, landscape and a short browser viewport with the minimap, distance and controls visible.
+**Checked** · [Age 13 and 17](../tools/adaptive-hud.cjs) with safe areas, subtitles, pause and journal return. [Story and free roam](../tools/duo-controls.cjs) with both hands. [Aetheris](../tools/term-controls.cjs) with equipment, simultaneous actions, dialogue, focus and canceled input. On a stationary age-thirteen objective, 100 refreshes produced zero changes to the tracker DOM, down from 100 text replacements. This measures display updates only. Physical device performance still needs measurement.
 
 ## 3. Make the last safe checkpoint clear · risk
 

@@ -47,6 +47,7 @@ import {remember,tombstone,recordedSave} from './eclipse/memorial.js';
 import {sceneCue,createHunt,cedarHit,mareEarned,ROAD} from './eclipse/hunt.js';
 import {passage,awakening,restoreAwakening,memories,sealReady,SNARE,lampPaving} from './eclipse/passage.js';
 import {systemRecord,eclipseBonus} from './eclipse/private-system.js';
+import {objectiveHud} from './eclipse/objective-hud.js';
 import {fieldTip,saveAdvice} from './eclipse/field-guide.js';
 import {pauseMenu} from './eclipse/pause-menu.js';
 import {heroAge,heroIcon,ageLabel} from './eclipse/growth.js';
@@ -9180,7 +9181,17 @@ $('#journal').addEventListener('click', e => { const t = e.target;
 });
 $('#journal').addEventListener('input', e => { const t = e.target; if (t.id === 'jNotes') P.stats.notes = t.value; else if (t.dataset.jn) { (P.stats.jn ||= {})[t.dataset.jn] = t.value; if (!t.value) delete P.stats.jn[t.dataset.jn]; } });
 $('#journal').addEventListener('keydown', e => { if (e.code === 'Enter' && e.target.id === 'jLine') $('#journal [data-jadd]').click(); if (e.code === 'Escape') { closeJournal(); backToPhone(); } e.stopPropagation(); });
-$('#quest').addEventListener('click', () => {
+const questCard=$('#quest'), tracker=objectiveHud(questCard);
+const subtitles=$('#subs');
+// Follow the actual status stack on folded screens. ResizeObserver supplies
+// post-layout dimensions, so the frame loop never needs a geometry read.
+if(typeof ResizeObserver!=='undefined'){
+  new ResizeObserver(([entry])=>{
+    subtitles.style.setProperty('--status-height',Math.ceil(entry.contentRect.height)+'px');
+  }).observe(questCard.parentElement);
+}
+questCard.addEventListener('click', () => {
+  tracker.replay();
   const lesson=collegeAssignment(),pin=P.stats.trackedQuest;
   const showLesson=lesson&&(!nq().on[pin]||!questById.has(pin)||pin===lesson.id);
   openJournal(onForestPath()||showLesson?'story':'tasks');
@@ -9200,6 +9211,7 @@ focusButton.addEventListener('click',()=>{
   const active=!hudFocused;
   focusHud(active);
   try{localStorage.setItem('pocketrealms.focusHud',active?'1':'0');}catch{}
+  if(!active)tracker.replay();
   if(!active&&!inTale())toast('Full HUD');
 });
 $('#bPhone').addEventListener('click', () => { phoneOpen() ? closePhone() : openPhone(); });
@@ -9252,7 +9264,7 @@ function resetPedals() {
     });
   };
   zb('#bZoomIn', 0.85); zb('#bZoomOut', 1 / 0.85); setTimeout(zl, 1500); }
-let qBriefKey = '', qBriefAt = 0;
+let qBriefKey = '', qBriefAt = 0, questElapsed = 0;
 let hudFp = -1, hudSt = -1;
 // The travel instruction stops being useful once the player has arrived.
 // Share the local action with the journal, including after a free-roam return.
@@ -9336,33 +9348,44 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
     const [name,hint]=chapterHint(P.stats.lostForest,true);
     h='<div class="obj hearthGoal"><b>'+name+'</b>'+(quiet?'':gps)+'</div><small id="storyHint">'+hint+'</small>';
   }
-  if (h !== questHtml) { const key = h.replace(/<em>[^<]*<\/em>/g, ''); if (key !== qBriefKey) { qBriefKey = key; qBriefAt = performance.now(); } questHtml = h;
-    const card=$('#quest');
+  if (h !== questHtml) {
+    questHtml = h;
+    const key = h.replace(/<em>[^<]*<\/em>/g, '');
+    const card=questCard;
     card.innerHTML=h;
+    const hint=card.querySelector('small'), title=card.querySelector('.obj > b');
+    const adaptive=inTale()&&hint&&title;
+    tracker.update(adaptive?key:'',hint?.textContent);
+    if(adaptive)hint.id='storyHint';
+    else if(key!==qBriefKey){qBriefKey=key;qBriefAt=performance.now()}
     // Give the current instruction to screen readers even when the HUD
     // folds the hint away. Leave the constantly changing metres out.
-    if(card.querySelector('#storyHint')){
-      card.setAttribute('aria-label',card.querySelector('.obj > b').textContent+'. Open journal');
+    if(hint?.id==='storyHint'&&title){
+      card.setAttribute('aria-label',title.textContent+'. Open journal');
       card.setAttribute('aria-describedby','storyHint');
     }else{
       card.setAttribute('aria-label','Objective: open Quests');
       card.removeAttribute('aria-describedby');
     }
   }
-  // Genshin keeps the tracker to one line: the hint underneath shows when the objective changes, then folds away
+  // Keep the notch controls separate from the lifetime of the objective.
   const nearOpening=gameHeight<=715&&P.stats.lostForest?.edition===1&&P.stats.lostForest.step<=1&&
     !SET.longMessages&&forestActionReady();
-  $('#quest').classList.toggle('withinReach',nearOpening);
+  questCard.classList.toggle('withinReach',nearOpening&&!tracker.phase);
   $('#btns').classList.toggle('notchChoice',!!nearOpening&&passage(P.stats.lostForest)?.id==='measure');
-  $('#quest').classList.toggle('brief', !ROOM.chapter&&performance.now() - qBriefAt > (SET.longMessages ? 14000 : 7000));
+  if(!tracker.phase)questCard.classList.toggle('brief', !ROOM.chapter&&performance.now() - qBriefAt > (SET.longMessages ? 14000 : 7000));
   // distance in metres and an arrow that points the way relative to the camera, kept fresh without redrawing the chip
-  const g = $('#quest .gps'); if (!g) return;
+  const g = questCard.querySelector('.gps'); if (!g) return;
   const exit=ROOM.inside?ROOM.guidance():HOME.inside?HOME.exitPoint:null;
-  if(ROOM.inside&&!exit){g.hidden=true;return}
-  const t = exit || (!P.dead && qtCache && !(qtCache.dead || qtCache.gone || qtCache.down) && Number.isFinite(qtCache.x - P.x) && Number.isFinite(qtCache.y - P.y) ? qtCache : null); g.hidden = !t; if (!t) return;
+  if(ROOM.inside&&!exit){if(!g.hidden)g.hidden=true;return}
+  const t = exit || (!P.dead && qtCache && !(qtCache.dead || qtCache.gone || qtCache.down) && Number.isFinite(qtCache.x - P.x) && Number.isFinite(qtCache.y - P.y) ? qtCache : null);
+  if(g.hidden!==!t)g.hidden=!t;
+  if(!t)return;
   const dx = t.x - P.x, dy = t.y - P.y, m = mapMetres(Math.hypot(dx, dy) / T), fa = r3 && r3.camera ? Math.atan2(-r3.camera.matrixWorld.elements[10], -r3.camera.matrixWorld.elements[8]) : -Math.PI / 2;
   let rel = Math.atan2(dy, dx) - fa; rel = Math.atan2(Math.sin(rel), Math.cos(rel));
-  g.querySelector('b').textContent = exit ? (exit.label||(ROOM.escaping?'Sill':'Exit')) : m < 1000 ? m + ' m' : (m / 1000).toFixed(1) + ' km'; g.querySelector('i').style.transform = `rotate(${rel.toFixed(3)}rad)`;
+  hudText(g.querySelector('b'), exit ? (exit.label||(ROOM.escaping?'Sill':'Exit')) : m < 1000 ? m + ' m' : (m / 1000).toFixed(1) + ' km');
+  const arrow=g.querySelector('i'),angle=rel.toFixed(3);
+  if(arrow._angle!==angle){arrow._angle=angle;arrow.style.transform=`rotate(${angle}rad)`;}
 }
 function optionalMemory(a){
   return a.flourMemory||((a.supper||a.chapterRoom==='keeperHome')&&P.stats.lostForest?.dawn&&P.stats.lostForest.step===1&&!P.stats.lostForest.seen?.measure);
@@ -9547,7 +9570,13 @@ function hud(dt) {
     }
   }
   else if (WB.fight) { hudNodes.bossHp.style.width = WB.hpK * 100 + '%'; const S = WB.shieldInfo, ph = WB.phase, sub = S ? `${EL[S.el].name.toUpperCase()} SHELL · ${EL[SHIELD_WEAK[S.el]].name} breaks it` : ph === 'rise' ? 'SMASH THE PYLONS' : 'CORE EXPOSED'; const sm = $('#bossbar small'); if (sm.textContent !== sub) { sm.textContent = sub; sm.style.color = S ? EL[S.el].col : ''; } }
+  questElapsed+=dt;
   if ((hudT -= dt) > 0) return; hudT = 0.25; jobsTick(); npcTick();
+  if(tracker.phase&&tracker.phase!=='compact'){
+    tracker.tick(questElapsed,SET.longMessages,paused||hudFocused||P.dead||document.hidden||
+      document.body.matches('.scene,.cut,.catching,.cinePage,.huntCine,.chapcard,.breachFarewell,.birchSignal,.inInsert,.threadWait,.boss,.menu-open,.photo'));
+  }
+  questElapsed=0;
   { const ci = (P.x / T) | 0, cj = (P.y / T) | 0; let wet = 0; for (let j = -7; j <= 7; j += 1) for (let i = -7; i <= 7; i += 1) { const t = world.tileAt((ci + i) * T, (cj + j) * T); if (t !== undefined && solidTile(t)) wet += shoreWeights[(j+7)*15+i+7]; }
     tension(P.dead || !started ? 0 : 1 - P.hp / (P.maxHp * 0.4));
     muffle(slow > 0.08 && !paused); space(SUB.inside ? 0.34 : indoor ? 0.2 : 0.05);
@@ -14107,6 +14136,7 @@ document.addEventListener('webglcontextrestored', e => {
   resetTiming();
 }, true);
 window.render_game_to_text = () => JSON.stringify({ started, paused, lost, failures, restarts, floor: FLOOR,
+  objectiveHud:tracker.phase,
   fieldGuide:!!document.querySelector('#ecPause .trailHelp'),
   privateSystem:document.querySelector('.systemReveal[open]')?'awakening':document.querySelector('.veilSheet,#bag.open .veilBook[open]')?'record':null,
   forest:P.stats.lostForest,safeZone:warded(),cityTraffic:r3?.streetReport?.(),trafficStop:WATCH.stop,relay:RELAY.status(),travelMode: mobility(), weather: clock.front?.kind, rain:clock.intensity, phone:phoneOpen(), map:$('#map').classList.contains('open'), coordinates: 'world pixels, right and down positive', x: P.x, y: P.y, hp: P.hp, clock: clock.t, input,

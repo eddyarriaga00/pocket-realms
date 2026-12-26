@@ -151,9 +151,10 @@ const { webkit } = require('playwright'),
         for (const focus of [false, true]) {
           await p.waitForTimeout(270);
           const result = await p.evaluate(() => {
+            document.querySelector('#subs').innerHTML='<div class="line in"><b>Bram</b> The register is full. Find me at the shop first.</div>';
             const elems = [
               ...document.querySelectorAll(
-                '#btns>button:not(.idle),#useMore.on,#zoomPill,#bPhone,#bFocus,#bEat,#bTonic,#bBoard,#hbW,#quest,#mini,#pframe,#clock',
+                '#btns>button:not(.idle),#useMore.on,#zoomPill,#bPhone,#bFocus,#bEat,#bTonic,#bBoard,#hbW,#quest,#mini,#pframe,#clock,#subs',
               ),
             ].filter(
               (e) =>
@@ -167,6 +168,13 @@ const { webkit } = require('playwright'),
             for (const [i, e] of elems.entries()) {
               const r = geo(e);
               layout[e.id] = [r.left, r.top, r.right, r.bottom].map(Math.round);
+              if(e.id==='useMore' && CSS.supports('height','round(down,80px,40px)')){
+                for(const button of e.children){
+                  const b=geo(button);
+                  const seen=Math.min(r.bottom,b.bottom)-Math.max(r.top,b.top);
+                  if(seen>1&&seen<b.height-1)clash.push(['partial action',seen,b.height]);
+                }
+              }
               for (const f of elems.slice(i + 1)) {
                 const b = geo(f);
                 if (
