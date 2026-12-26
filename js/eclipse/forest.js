@@ -599,6 +599,8 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
     let when='Age '+(birthday||state.age||12);
     if(state.when)when=state.when;
     if(state.step===10&&state.dawn&&state.age===12&&state.line===2)when='First morning · Arlen Ward';
+    if(part===trail[13]&&state.dawn&&state.age===12)
+      when=state.line?'That evening · Infirmary':'Age 12 · Infirmary';
     if(part.id==='award')when='Next morning · Aetheris';
     if(part.id==='lastMeal')when='That evening · Home';
     if(part.id==='walk')when='Departure · Morning';

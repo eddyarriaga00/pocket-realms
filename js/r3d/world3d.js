@@ -18,6 +18,7 @@ import {fieldLeg} from '../eclipse/first-class.js';
 import {collegeActions} from './college-action.js';
 import {railAction} from './rail-action.js';
 import {ford,deckLift} from '../eclipse/ford.js';
+import {walkingPitcher} from './laundry.js';
 import {makeWardArrival} from './ward-arrival.js';
 import {frameAdmission,makeAdmission} from './admission.js';
 import {frameSupper,performSupper} from './supper.js';
@@ -3519,7 +3520,7 @@ export async function createR3D(G) {
   api.chapterShot = (f,image,title,index) =>
     chapterShot(f,image,title,index,G.P.x/TS,G.P.y/TS,sceneCast(f));
   const walkingWith={8:[daniel,elena],10:[amelia],12:[leo],16:[amelia]};
-  const houseCast={Hana:relation('Hana',2,.98),Kei:relation('Kei',3),Yui:relation('Yui',5,.96),Sen:sen,Elias:elias,Elena:elena,Daniel:daniel,Lily:lily,Leo:leo,Amelia:amelia};
+  const houseCast={Patient:relation('Patient',3,.73,12),Hana:relation('Hana',2,.98),Kei:relation('Kei',3),Yui:relation('Yui',5,.96),Sen:sen,Elias:elias,Elena:elena,Daniel:daniel,Lily:lily,Leo:leo,Amelia:amelia};
   // Elias meets the child on the west shoulder of the road. He turns
   // back at the red post and never walks through the post or the player.
   /* The red post in the childhood chapters: a plain post with one notch for every year so far, and the cutting of the seventh. */
@@ -3773,7 +3774,7 @@ export async function createR3D(G) {
   let pineRoad,roadLamp;
   const echoTrails=[];
   const benches=[];
-  let wardArrival;
+  let wardArrival,wardWater;
   let refuge=null, bucket=null;
   // Only build the shore pieces on approach. The wreck and landing each
   // use a single geometry, even when viewed from the headland above.
@@ -4405,6 +4406,12 @@ export async function createR3D(G) {
       if(together)x=P.x+(i?.78:.36)*TS;
       else if(brace)x+=((ford.x+daniel.lane+side*.218)*TS-x)*brace;
       const y=P.y+(together?(i?.18:.085):f.step===10?-.68:.73+(.48+side*.035)*brace)*TS;
+      // The old left offset put Leo inside the well as the return
+      // started. Keep him on the eastern paving until past the rim.
+      if(actor===leo&&f.step===12&&f.dawn&&f.age===12&&P.x>=414.75*TS){
+        const clearance=1-T.MathUtils.smoothstep(Math.abs(y/TS-205.5),.88,2.45);
+        x+=(Math.min(P.x+.68*TS,419*TS)-x)*clearance;
+      }
       if(follow){
         actor.x+=P.x-escortX;
         actor.y+=P.y-escortY;
@@ -4535,7 +4542,13 @@ export async function createR3D(G) {
     const wep=bladeShot?'blade':busy?'fist':P.wep||'blade';
     const gun={pistol:1,smg:2,shotgun:2,rifle:2}[wep]||0;
     const speaking=collegeShot?.action==='wardVisit';
-    const stow=speaking||!!lampEscort||P.workout||rideBoard||G.swim||P.dead||(P.car&&!gun)||(P.pk&&P.pk.mode!=='roof')||
+    if(wardWater)wardWater.jug.visible=false;
+    const carryingWater=opening?.dawn&&opening.campaign&&opening.step===12&&opening.age===12&&
+      !opening.done&&!opening.away&&!opening.interlude&&opening.line==null&&!busy&&
+      !G.indoor&&!P.dead&&!P.stance&&!P.car&&!P.sit&&!P.riding&&!P.workout&&!P.art&&!P.pk&&
+      !rideBoard&&!touchingPet&&!G.fieldGuard&&!G.roadRing?.joined&&!G.fishing&&!G.casting&&!G.swim&&
+      !G.photoPose&&!G.talkNpc&&!G.stroke&&!(P.atkT>0||P.dashT>0||P.aimT>0||P.jT>0);
+    const stow=carryingWater||speaking||!!lampEscort||P.workout||rideBoard||G.swim||P.dead||(P.car&&!gun)||(P.pk&&P.pk.mode!=='roof')||
       (P.riding&&!(P.stats.mounts||[]).includes('horse'))||P.sit||G.fishing;
     const firstToll=atBell&&opening.line===2;
     /* the helm sits back on the seat, not on the bow */
@@ -4584,7 +4597,7 @@ export async function createR3D(G) {
         catchingJar?(frameChild.jar.t>2.7&&frameChild.jar.t<(frameChild.jar.dur||9)-.5&&api._jar?heroLook.set(P.x/TS+(api._jar.position.x-P.x/TS)*5,api._jar.position.y+.05,P.y/TS+(api._jar.position.z-P.y/TS)*5):null):facing&&!P.car&&!G.cine?heroLook.set(facing.x/TS,gy(facing.x,facing.y)+1.5*PS,facing.y/TS):!P.car&&!P.moving&&!G.cine&&!G.cut?passerby(F.x/TS,F.y/TS):null,
       aerial:P.dead?null:Mo&&mu>.14&&mu<=.72?'mount':(P.riding&&mu>.72)||(P.pk&&P.pk.mode==='fly'&&!P.pk.heli&&!P.pk.plane)?'ride':P.pk?.rock&&P.pk.top?null:P.pk?({glide:'hang',zip:'hang',plunge:'dive',climb:'climb'})[P.pk.mode]||null:null,
       boxing:wep==='fist'&&!busy&&!P.stance&&!(P.dashT>0)&&(G.roadRing?.joined&&!G.roadRing.done||G.fieldGuard),
-      art, weapon:stow?'fist':wep,weaponStep:atBell?0:opening?.step,unarmedScene:busy&&!bladeShot,
+      art, weapon:stow?'fist':wep,weaponStep:atBell?0:opening?.step,unarmedScene:carryingWater||busy&&!bladeShot,
       listening:listening||!!speaker, skating:rideBoard, rainshade:equipped.umbrella, dash:P.dashT>0&&!P.car&&!P.riding&&!rideBoard, grip:!!(P.car&&(P.car.bike||P.car.cart||P.car.boat&&!P.car.skiff)), seated:cartOn||!!P.sit,
       chore:counter&&!P.moving?{work:'echoCounter',beat:counter.counterTime,arm:counter.arm}:cedar?{work:'cedar',beat:cedar}:brace?{work:'hunterGuard',beat:danger==='rise'?cl01((hunt.t-1.4)*1.45):danger==='down'?stagger12:danger==='cut'?1:-recoil}:firstBlade?firstBlade:witness?{work:'keepThread',beat:witness.t}:claw?{work:'breakGrip',beat:claw.t}:vault?{work:'sillBrace',beat:vault}:knock!=null?{work:'knock',beat:knock}:touch?{work:'petReach',beat:2.4-touch.response}:(G.birchSignal||G.waitingAtLamp)?{work:'birchPull',beat:G.birchSignal?.t??.55}:frameChild?.asElias&&!frameChild.noBaby?{work:'cradle',beat:t,rock:frameChild.rock,sheltered:frameChild.indoors}:frameChild?.jar?{work:'jar',beat:t,wave:frameChild.waveHome>1.8}:firstToll?tollPose:practice?{work:'pullLine',beat:practice.pullAt==null?-1:practice.time-practice.pullAt}:carryPeel?{work:'carryPeel',beat:t}:null,
       air: cedar>.24||!!vault || drop<1 || P.jT>0 && !P.dead && !P.car && !P.riding && !P.pk && !rideBoard && !G.onBus,
@@ -4603,6 +4616,10 @@ export async function createR3D(G) {
       const press=T.MathUtils.smoothstep(cedar,.12,.32);
       reach(me.ch,'R',fordWrist.set(x+.17,y-.03,z+.1),press*(1-T.MathUtils.smoothstep(cedar,.41,.6)),fordPole.set(.55,.3,.3));
       reach(me.ch,'L',fordWrist.set(x-.18,y,z+.075),press*(1-T.MathUtils.smoothstep(cedar,.49,.67)),fordPole.set(-.55,.3,.3));
+    }
+    if(carryingWater&&me){
+      wardWater??=walkingPitcher(scene);
+      wardWater.carry(me.ch,G.gentle);
     }
     if(lampEscort&&me){
       if(opening.seen.rest==='shoulder'){

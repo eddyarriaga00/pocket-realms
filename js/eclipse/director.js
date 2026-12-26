@@ -332,6 +332,9 @@ export function laundryShot(f,part,image,index,t,still,wide,focus=false){
     if(f.step===11){
       if(index===0&&image==='roots')beat='deliver';
       if(index===1&&image==='kitchen')beat='pitcher';
+    }else if(f.step===13){
+      if(index===0&&image==='tea')beat='pour';
+      if(index===1&&image==='form')beat='watch';
     }else if(f.step===12){
       if(index===0&&image==='river')beat='pump';
       if(index===1&&image==='siblings')beat='share';
@@ -343,6 +346,24 @@ export function laundryShot(f,part,image,index,t,still,wide,focus=false){
     const u=Math.max(0,Math.min(1,(t-a)/(b-a)));
     return u*u*(3-2*u);
   };
+  if(beat==='pour'||beat==='watch'){
+    // Two independent pages. A cut to evening can be restored without
+    // replaying the pour, even if the first page was skipped immediately.
+    const watch=beat==='watch',track=ease(.12,watch?4.28:4.85);
+    const tip=ease(.36,1.42)-ease(2.24,3.05);
+    const sip=ease(2.78,3.85)-ease(4.66,5.53);
+    const x=417.52,z=202.52;
+    return {id:'cine-ward/'+beat,action:'arrival',beat,laundry:true,bedside:true,x,z,
+      at:{x:x+(watch?.65-.93*track:.024+.135*track),y:z},
+      y:(watch?.93+.108*track:.85+.12*track)+(focus?(wide?.21:.125):0),
+      pitch:watch?.395-.162*track:.22-.137*track,yaw:watch?.05-.30*track:.22-.49*track,
+      dist:(wide?1.62:1.84)+(watch?.51:.08)-(watch?-.08:.32)*track,
+      snap:true,gnd:true,low:1,tip,sip,tilt:ease(3.84,4.24)-ease(4.37,4.67),
+      pour:ease(1.09,1.36)-ease(2.18,2.47),fill:still?1:ease(1.21,2.41),
+      breath:still||!watch?0:Math.sin(2*t),lower:ease(2.45,3.62),sit:ease(.18,1.65),turn:ease(1.41,2.76),
+      talk:!still&&(watch?t>.68&&t<4.68:t>.12&&t<1.02),
+      cue:watch?1.06:1.17,voice:watch?'rustle':'splash'};
+  }
   const track=ease(.1,3.35),lift=ease(.59,1.59),settle=ease(1.62,2.62);
   const well=beat==='pump'||beat==='share';
   const x=well?414:beat==='basket'?414.9:beat==='stitches'?416.6:418.36;
@@ -359,14 +380,14 @@ export function laundryShot(f,part,image,index,t,still,wide,focus=false){
   }else if(beat==='pump'){
     pitch=.42-.21*track;dist+=.3;y=1.02-.12*track;
   }else if(beat==='share'){
-    yaw=-.17-.24*track;pitch=.14;y=.89+.14*track;
+    yaw=-.24+.32*track;pitch=.24-.11*track;y=.84+.16*track;
   }
   const cue=beat==='pump'?1.14:beat==='pitcher'?1.62:beat==='share'?null:.81;
   return {id:'cine-ward/'+beat,action:'arrival',beat,laundry:true,well,x,z,
     at:{x,y:z},y:y+(focus?(wide?.27:.14):0),pitch,dist,yaw,snap:true,gnd:true,low:1,
     talk:!still&&t>.21&&t<3.52,reach:ease(.09,.66),lift,settle,
     accept:ease(.81,1.54),release:ease(1.69,2.31),weight:ease(1.36,1.63)-ease(1.63,2.06),
-    stroke:ease(.24,1.13)-ease(1.44,2.42),flow:ease(1.1,1.32)-ease(2.3,2.74),
+    withdraw:beat==='share'?ease(.51,1.04):0,stroke:ease(.24,1.13)-ease(1.44,2.42),flow:ease(1.1,1.32)-ease(2.3,2.74),
     cue,voice:beat==='pump'?'splash':beat==='pitcher'?'jarLid':'rustle'};
 }
 

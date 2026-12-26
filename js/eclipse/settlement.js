@@ -234,6 +234,9 @@ export function roadLine(f){
       if(f.line===0)return ['river','Leo','“It sticks there. Put your hand next to mine. Now push!”'];
       if(f.line===1)return ['siblings','Leo','“Do you have to go back when Dad can walk?” You tell him you don’t know. He takes the heavy side.'];
       break;
-    case 13:if(m.safeRoad&&f.line===1)return ['form','Elena','“Three winters from now you can sign the register for yourself. Until then, your bed is yours. Even when you’re cross with us.”'];break;
+    case 13:
+      if(f.line===0)return ['tea','The boy','“Just a little, please.”'];
+      if(m.safeRoad&&f.line===1)return ['form','Elena','“His fever’s broken. Come home for supper. You can sign the register in three winters. The bed’s yours now, even when you’re cross with us.”'];
+      break;
   }
 }

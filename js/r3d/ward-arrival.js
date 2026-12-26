@@ -6,7 +6,7 @@ import {woodwork} from './shelter.js';
 
 // All marks are in borough space. The shot can move the rigs without
 // moving the player, changing collision, or writing anything to a slot.
-export function makeWardArrival(scene,person,{Leo,Elena,Daniel,Amelia},ground,TS){
+export function makeWardArrival(scene,person,{Leo,Elena,Daniel,Amelia,Patient},ground,TS){
   const root=new T.Group();
   root.name='First night in the ward';
   scene.add(root);
@@ -190,7 +190,7 @@ export function makeWardArrival(scene,person,{Leo,Elena,Daniel,Amelia},ground,TS
     if(roof)roof.visible=false;
     if(laundry)laundry.visible=false;
     if(s.laundry){
-      laundry??=makeLaundry(root,person,{Leo,Amelia,Elena},ground,TS);
+      laundry??=makeLaundry(root,person,{Leo,Amelia,Elena,Patient},ground,TS);
       return laundry.play(s,P,pl,dt);
     }
     if(s.well)return boundary(s,P,pl,dt);

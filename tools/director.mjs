@@ -267,12 +267,24 @@ for(const wide of [true,false]){
   for(const [step,part,image,index,beat] of [
     [10,undefined,'stairs',2,'basket'],[10,'linen','stairs',0,'stitches'],
     [11,undefined,'roots',0,'deliver'],[11,undefined,'kitchen',1,'pitcher'],
-    [12,undefined,'river',0,'pump'],[12,undefined,'siblings',1,'share']
+    [12,undefined,'river',0,'pump'],[12,undefined,'siblings',1,'share'],
+    [13,undefined,'tea',0,'pour'],[13,undefined,'form',1,'watch']
   ]){
     const f=Object.freeze({campaign:true,age:12,dawn:{},step,interlude:!!part,dialogueStop:part});
     const frame=(t,still=false,focus=false)=>laundryShot(f,part,image,index,t,still,wide,focus);
     assert.equal(frame(0).beat,beat);
-    assert.deepEqual(frame(0,true),frame(6));
+    const settled=frame(6);
+    if(beat==='watch')settled.breath=0;
+    assert.deepEqual(frame(0,true),settled);
+    if(beat==='pour'){
+      assert.equal(frame(1.6).pour,1);
+      assert.equal(frame(1.6).sip,0);
+      assert.equal(frame(4).sip,1);
+      assert.equal(frame(4).pour,0);
+      assert.equal(settled.fill,1);
+      assert.equal(settled.sip,0);
+    }
+    if(beat==='watch')assert.equal(settled.sit,1);
     assert.ok(frame(1,false,true).y>frame(1).y);
     if(beat==='pump'){
       assert.equal(frame(1.4).stroke,1);

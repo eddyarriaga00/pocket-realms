@@ -1,10 +1,10 @@
 import * as T from 'three';
-import {laundryProp} from './handcraft.js';
-import {gripFrame,holdAt} from './pose.js';
+import {laundryProp,bedsideProp} from './handcraft.js';
+import {gripFrame,holdAt,plant} from './pose.js';
 
 // Mark all grips in the prop's local frame. Reconstruct even the receiving
 // hand on a direct load, without depending on a previous actor or pose.
-export function makeLaundry(parent,person,{Leo,Amelia,Elena},ground,TS){
+export function makeLaundry(parent,person,{Leo,Amelia,Elena,Patient},ground,TS){
   const group=new T.Group(),props={};
   group.name='First delivery';
   parent.add(group);
@@ -17,7 +17,11 @@ export function makeLaundry(parent,person,{Leo,Amelia,Elena},ground,TS){
     if(!mesh){
       if(key==='water'){
         mesh=new T.Mesh(new T.CylinderGeometry(.013,.009,1,7),new T.MeshBasicMaterial({color:0x9ad4e0}));
-      }else mesh=laundryProp(key);
+      }else if(key==='pool'){
+        mesh=new T.Mesh(new T.CircleGeometry(1,18).rotateX(-Math.PI/2),new T.MeshBasicMaterial({color:0x62979c}));
+      }else if(key==='flame'){
+        mesh=new T.Mesh(new T.SphereGeometry(.014,7,6),new T.MeshBasicMaterial({color:0xffd382}));
+      }else mesh=key==='cot'||key==='cup'||key==='quilt'||key==='tray'?bedsideProp(key):laundryProp(key);
       group.add(mesh);props[key]=mesh;
     }
     mesh.visible=true;mesh.position.set(x,y,z);mesh.rotation.set(0,0,roll);
@@ -27,23 +31,90 @@ export function makeLaundry(parent,person,{Leo,Amelia,Elena},ground,TS){
     target.set(x,y,z).applyQuaternion(obj.quaternion).add(obj.position);
     holdAt(ch,side,target,frame,pole.set(ch.root.position.x<obj.position.x?-.34:.34,-1,side==='R'?.61:-.61),weight,curl);
   }
+  const pourGrip=gripFrame(.8,-.28,-.24,0,0,-1),support=gripFrame(.8,-.28,.24,0,0,1);
+  const near=gripFrame(-.65,-.34,-.32,0,0,-1),far=gripFrame(-.65,-.34,.32,0,0,1);
+  const lip=new T.Vector3(),rim=new T.Vector3(),tipFrame=new T.Quaternion(),up=new T.Vector3(0,1,0);
+  function bedside(s,P,pl,dt,y){
+    const {x,z,tip,lower,sip,tilt,sit,turn}=s,watch=s.beat==='watch';
+    prop('cot',x,y-.086,z).material.color.setHex(watch?0xba9284:0xffffff);
+    const child=watch?person(Patient,Patient.look,(x+.507)*TS,z*TS,-Math.PI/2,dt,{
+      always:true,still:true,snap:40,height:Patient.height,pitch:-1.48,alt:.391}).ch:person(Patient,Patient.look,(x+.324)*TS,z*TS,-1.36,dt,{
+      always:true,still:true,snap:40,seated:true,height:Patient.height,alt:.106,
+      pitch:.059-.05*sip-.031*tilt,talk:s.talk,
+      look:gaze.set(x-.23,y+.87-.18*sip,z+.1)}).ch;
+    const me=person(P,pl,(x-.32)*TS,(z+.11)*TS,watch?.74-1.22*turn:1.6,dt,{
+      always:true,still:true,snap:40,seated:true,alt:-.065,unarmedScene:true,weapon:'fist',
+      pitch:watch?.073-.064*turn:.095+.068*tip-.08*lower,
+      look:gaze.set(x+(watch?.34-.88*turn:.08+.24*lower),y+.603+.265*(watch?turn:lower),z+(watch?.18*turn:.07))});
+    if(watch){
+      const mum=person(Elena,Elena.look,(x-.722)*TS,(z+.035+.09*(1-sit))*TS,.75,dt,{
+        height:Elena.height,always:true,still:true,snap:40,seated:sit,alt:-.091*sit,
+        pitch:.046+.14*Math.sin(Math.PI*sit),talk:s.talk,
+        look:gaze.set(x+.38-.7*turn,y+.84,z+.09)}).ch;
+      me.ch.bones['DEF-upper_armR'].localToWorld(target.set(0,-.013,0));
+      holdAt(mum,'L',target,left,pole.set(-.18,-1,-.31),turn,.16);
+      child.setEyes?.(true);
+      prop('quilt',x+.61,y+.348,z).scale.set(.84,.87+.018*s.breath,1);
+      prop('tray',x+.68,y+.362,z+.527);
+      prop('jug',x+.568,y+.48,z+.527);
+      prop('cup',x+.735,y+.416,z+.559);
+      prop('flame',x+.867,y+.589,z+.527).scale.y=1.7;
+      return me;
+    }
+    // Keep the rim on the lower lip as the child tips the cup, even
+    // when a blink or a change in gaze moves his head during the sip.
+    child.face.localToWorld(lip.set(0,1.83,.183));
+    const cup=prop('cup',x+.116,y+.563,z+.052,-.38*tilt);
+    rim.set(.058,.054,-.02).applyQuaternion(cup.quaternion);
+    cup.position.lerp(lip.sub(rim),sip);
+    grip(child,'L',cup,0,.003,.056,near,1,.49);
+    grip(child,'R',cup,0,.003,-.056,far,1,.49);
+    if(s.fill>0){
+      const pool=prop('pool',0,0,0);
+      pool.position.copy(cup.position);pool.position.y+=-.039+.077*s.fill-.036*tilt;
+      pool.scale.setScalar(.038+.014*s.fill);
+    }
+    const jug=prop('jug',x-.079+.081*tip-.07*lower,y+.554+.141*tip-.064*lower,z+.052+.05*lower);
+    jug.rotation.set(0,Math.PI/2,-1.32*tip,'ZYX');
+    grip(me.ch,'R',jug,-.127,0,0,tipFrame.setFromAxisAngle(up.set(0,0,1),-.64*tip).multiply(pourGrip),1);
+    grip(me.ch,'L',jug,.127,0,0,tipFrame.setFromAxisAngle(up,-.64*tip).multiply(support),1);
+    if(s.pour>0){
+      lip.set(0,.106,.059).applyQuaternion(jug.quaternion).add(jug.position);
+      rim.copy(cup.position);rim.y+=.019;
+      const water=prop('water',0,0,0);
+      water.position.lerpVectors(lip,rim,.5);
+      water.scale.set(.6*s.pour,lip.distanceTo(rim),.6*s.pour);
+      water.quaternion.setFromUnitVectors(up.set(0,1,0),lip.sub(rim).normalize());
+    }
+    return me;
+  }
+  // Bend at the knees instead of sliding the boots below the paving.
+  function planted(ch,y,bend){
+    const root=ch.root,side=Math.sign(root.rotation.y);
+    for(const leg of ['R','L']){
+      target.set(root.position.x+side*.026,y+.046,root.position.z+(leg==='R'?1:-1)*side*.064);
+      plant(ch,leg,target,bend,pole.set(side,-.17,.26));
+    }
+  }
   group.play=(s,P,pl,dt)=>{
     group.visible=true;
     for(const mesh of group.children)mesh.visible=false;
     const {x,z,beat,reach,lift,settle,weight,accept,release,stroke}=s;
     const y=ground(x*TS,z*TS);
+    if(s.bedside)return bedside(s,P,pl,dt,y);
     const basket=beat==='basket',sort=beat==='stitches',delivery=beat==='deliver';
     const pump=beat==='pump',share=beat==='share';
     const actor=delivery?Elena:s.well?Leo:Amelia;
     const space=pump?.306:share?.308:beat==='pitcher'?.31:.36;
-    const angle=pump?1.92:1.29;
-    const bow=pump?.046+.12*stroke:basket?.19-.17*lift:.095-.077*settle;
+    const angle=pump?1.92:share?1.33-.21*reach:1.29;
+    const bend=share?(1-lift)*reach:0;
+    const bow=share?.046+.198*bend:pump?.046+.12*stroke:basket?.19-.17*lift:.095-.077*settle;
     const me=person(P,pl,(x-space)*TS,z*TS,angle,dt,{
       always:true,still:true,snap:40,unarmedScene:true,weapon:'fist',pitch:bow,
-      look:gaze.set(x+space*settle,y+.53+(delivery?.49:.23)*settle,z)});
+      alt:-.135*bend,look:gaze.set(x+space*settle,y+.53+(delivery?.49:.23)*settle,z)});
     const friend=person(actor,actor.look,(x+space)*TS,z*TS,-angle,dt,{
       always:true,still:true,snap:40,height:actor.height,talk:s.talk,pitch:bow+(delivery?.136:basket?.083*(1-lift):0),
-      look:gaze.set(x-space*settle,y+.5+.31*settle,z)}).ch;
+      alt:-.082*bend,look:gaze.set(x-space*settle,y+.5+.31*settle,z)}).ch;
     if(basket||sort||delivery){
       const rise=basket?lift:1;
       const tray=prop('basket',x+(delivery?.113*release:0),y+.516+.056*rise+.025*weight+(delivery?.084*release:0),z+.064,.047*weight);
@@ -64,16 +135,50 @@ export function makeLaundry(parent,person,{Leo,Amelia,Elena},ground,TS){
       grip(friend,'L',lever,.15,0,.23,pull,reach);
       if(s.flow>0){
         const water=prop('water',x,y+.457-.027*s.flow,z+.079);
-        water.scale.y=.054*s.flow;
+        water.scale.set(1,.054*s.flow,1);
       }
     }else{
-      const sway=share?-.045+.046*settle:.048-.093*release;
-      const jug=prop('jug',x+sway,y+.555+.046*lift-.034*weight,z+.055,.085*weight);
-      grip(me.ch,'R',jug,-.127,0,0,left,share?1:reach);
+      // Draw the pitcher clear of the spout before lifting it.
+      if(share){
+        if(bend>0){planted(me.ch,y,bend);planted(friend,y,bend)}
+        prop('pump',x,y,z-.231);
+        prop('lever',x,y+.628,z-.231).rotation.x=-.13+.94*reach;
+      }
+      const jug=share?
+        prop('jug',x,y+.301+.265*lift-.014*weight,z+.079+.121*s.withdraw-.038*settle,.038*weight):
+        prop('jug',x+.048-.093*release,y+.555+.046*lift-.034*weight,z+.055,.085*weight);
+      grip(me.ch,'R',jug,-.127,0,0,left,reach);
       grip(friend,'L',jug,.127,0,0,right,share?reach:1-release);
-      grip(me.ch,'L',jug,-.028,-.125,-.031,base,share?1-release:accept,.2);
+      if(!share)grip(me.ch,'L',jug,-.028,-.125,-.031,base,accept,.2);
     }
     return me;
   };
   return group;
+}
+
+// Keep the full jug level through turns. The rig supplies the heading
+// and both palms are solved after the walking clip, in the same frame.
+export function walkingPitcher(scene){
+  const jug=laundryProp('jug');
+  jug.name='Water for the infirmary';
+  scene.add(jug);
+  const right=gripFrame(.47,-.25,.85,1,0,0),left=gripFrame(-.47,-.25,.85,-1,0,0);
+  const q=new T.Quaternion(),point=new T.Vector3(),pole=new T.Vector3();
+  const up=new T.Vector3(0,1,0),a=new T.Vector3(),b=new T.Vector3();
+  function hand(ch,side,sign,frame){
+    const rot=jug.quaternion;
+    point.set(sign*.127,0,0).applyQuaternion(rot).add(jug.position);
+    pole.set(sign*.62,-1,-.14).applyQuaternion(rot);
+    holdAt(ch,side,point,q.multiplyQuaternions(rot,frame),pole,1,.68);
+  }
+  return {jug,carry(ch,calm){
+    jug.visible=ch.root.visible;
+    jug.quaternion.setFromAxisAngle(up,ch.root.rotation.y);
+    const step=calm?0:.008*Math.sin((ch.stridePhase||0)*4*Math.PI);
+    ch.bones['DEF-upper_armR'].getWorldPosition(a);
+    ch.bones['DEF-upper_armL'].getWorldPosition(b);
+    jug.position.set(0,-.106+step,.175).applyQuaternion(jug.quaternion).add(a.lerp(b,.5));
+    hand(ch,'R',-1,right);
+    hand(ch,'L',1,left);
+  }};
 }

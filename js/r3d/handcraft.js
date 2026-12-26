@@ -813,3 +813,87 @@ export function laundryProp(kind){
   for(const x of [-.196,.196])rod([x-.009,0,.23],[x+.009,0,.23],.022,brass);
   return finish('Sticking pump handle');
 }
+
+// Geometry for the reverse angle inside the infirmary. Static furnishings
+// share a single draw, including the same cross stitch as the delivery.
+export function bedsideProp(kind){
+  const {turn,rod,place,finish}=workshop();
+  const box=(w,h,d,c,x,y,z)=>place(new T.BoxGeometry(w,h,d),c,x,y,z);
+  const oak=0x50332b,edge=0x86573b,brass=0xc28b4d,linen=0xe9d5ac,blue=0x28577a;
+  if(kind==='cup'){
+    turn(0,0,0,[[0,-.054],[.044,-.054],[.062,.037],[.063,.053],[.056,.055],[.051,.032],[.038,-.044],[0,-.044]],linen,24);
+    for(const h of [.023,.033])turn(0,h,0,[[.063,0],[.063,.005]],blue,24);
+    turn(0,.05,0,[[.064,0],[.064,.005],[.055,.006]],brass,24);
+    return finish('Blue rim cup');
+  }
+  if(kind==='quilt'){
+    // Arch the cloth across the sleeping boy, with folds falling to the rails.
+    const g=new T.PlaneGeometry(.86,1,26,24),v=g.attributes.position;
+    for(let i=0;i<v.count;i++){
+      const x=v.getX(i),z=-v.getY(i)*.69;
+      const roll=.014*Math.sin(42*x+7*z)+.006*Math.sin(64*x-5*z);
+      const fold=Math.max(0,1-10*z*z);
+      v.setXYZ(i,x,roll+.022+.254*fold*(.93+.052*Math.cos(13*x)),z);
+    }
+    g.computeVertexNormals();
+    place(g,0x5c858c,0,0,0);
+    for(const i of [22,24])for(let j=0;j<24;j++){
+      const a=i+j*27,b=a+27;
+      rod([v.getX(a),v.getY(a),v.getZ(a)],[v.getX(b),v.getY(b),v.getZ(b)],.005,linen);
+    }
+    for(const sign of [-1,1]){
+      box(.86,.22,.019,0x3a586b,0,-.089,sign*.34);
+      for(const x of [-.35,-.31,.32,.36])box(.016,.215,.023,linen,x,-.088,sign*.34);
+    }
+    return finish('Ward coverlet');
+  }
+  if(kind==='tray'){
+    box(.518,.042,.284,edge,0,-.021,0);
+    for(const x of [-.212,.212])for(const z of [-.105,.105])
+      rod([x,-.362,z],[x,-.04,z],.014,oak);
+    turn(.187,0,0,[[0,0],[.043,0],[.049,.022],[.02,.03],[.022,.084],[0,.092]],brass);
+    rod([.187,.083,0],[.187,.204,0],.019,linen);
+    return finish('Medicine stand');
+  }
+  // Bed, turned posts and layered mattress.
+  for(const x of [.209,1.42])for(const z of [-.344,.345]){
+    rod([x,0,z],[x,.5,z],.037,oak);
+    turn(x,.49,z,[[.046,0],[.04,.031],[.052,.052],[0,.088]],edge);
+  }
+  box(1.3,.12,.72,oak,.82,.278,0);
+  box(1.26,.09,.678,linen,.82,.375,0);
+  box(1.31,.012,.74,edge,.82,.315,0);
+  box(.042,.54,.74,oak,1.42,.588,0);
+  box(.055,.045,.78,edge,1.42,.87,0);
+  const pillow=new T.SphereGeometry(1,16,10);
+  pillow.scale(.23,.087,.295);
+  place(pillow,linen,1.14,.448,0);
+  box(.42,.049,.71,0x65868c,.747,.44,0);
+  box(.42,.21,.04,0x466771,.747,.346,.35);
+  for(const x of [.608,.662,.83,.884]){
+    box(.014,.003,.71,linen,x,.466,0);
+    box(.014,.21,.004,linen,x,.346,.371);
+  }
+  for(const x of [.29,.372])for(const d of [-1,1])
+    rod([x-.023,.37-.023*d,.344],[x+.023,.37+.023*d,.344],.005,blue);
+  // Two low stools, a dark timber screen and a shelf of tinctures.
+  for(const [x,z,h] of [[-.32,.11,.417],[-.722,.035,.48]]){
+    turn(x,h,z,[[0,-.054],[.165,-.054],[.168,-.012],[.16,0],[0,0]],edge,16);
+    for(const i of [-1,1])for(const j of [-1,1])
+      rod([x+i*.117,0,z+j*.117],[x+i*.085,h-.05,z+j*.085],.024,oak);
+  }
+  for(let i=-8;i<=8;i++)box(5,.065,.223,i%2?0x593a32:0x67443a,0,.101,.226*i);
+  box(.1,3,3,0x503232,1.69,1.34,.3);
+  box(5.6,3,.08,0x493134,0,1.3,-1.07);
+  for(let i=-9;i<=9;i++)box(.287,2.3,.03,i%2?0x704438:0x654039,.3*i,1.12,-1.023);
+  for(const h of [.26,1.48])box(5.6,.083,.09,oak,0,h,-.97);
+  for(const x of [-1.52,-.18,1.22])box(.097,2.8,.11,oak,x,1.3,-.966);
+  box(1.22,.05,.23,edge,.52,1.036,-.889);
+  for(let i=0;i<6;i++){
+    const x=.112+i*.159,h=i%2?.123:.084;
+    turn(x,1.061,-.858,[[.051,0],[.056,.02],[.053,h],[.026,h+.028],[.028,h+.067],[0,h+.067]],i%3?0x235452:0x99472b,12);
+    turn(x,1.061,-.858,[[.057,.022],[.056,.062]],0xcfae85,12);
+    rod([x,1.126+h,-.858],[x,1.15+h,-.858],.022,brass);
+  }
+  return finish('Fever cot');
+}

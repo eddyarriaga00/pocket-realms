@@ -14462,7 +14462,7 @@ const G3 = {
         return {id:'cine-ford/'+page.pageIndex,action:'crossing',snap:true,gnd:true,low:1};
       }
       const family=P.stats.lostForest;
-      if(!G3.indoor&&family?.step>=10&&family.step<=12){
+      if(!G3.indoor&&family?.step>=10&&family.step<=13){
         const t=(performance.now()-page.pageStart)/1000;
         const shot=laundryShot(family,page.scenePart,k,page.pageIndex,t,this.gentle,innerWidth>gameHeight,hudFocused);
         if(shot){
