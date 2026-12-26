@@ -5,7 +5,7 @@ import {wornArmour} from '../js/eclipse/armour.js';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
-import {keeperPockets,supperPages,homeHint,postCall,bannerMemory,cricketGreeting,cricketCall,lastEvening,followRide,KUMO_RAIL,MARE,BRIDGE, underBridgeCover, chaseMarker, CHILD, childGoal, homecoming, hunterPace, echoSeconds} from '../js/eclipse/childhood.js';
+import {keeperPockets,supperPages,homeHint,postCall,bannerMemory,cricketGreeting,cricketCall,lastEvening,followRide,KUMO_RAIL,MARE,BRIDGE, underBridgeCover, chaseMarker, CHILD, prepareChild, childGoal, homecoming, hunterPace, echoSeconds} from '../js/eclipse/childhood.js';
 
 const ride = CHILD.findIndex(b => b.ride);
 const hints = CHILD[ride].pts.map(([x,y], i) => {
@@ -165,6 +165,36 @@ for(const [i,call,dir] of [[0,'One chirp','northeast'],[1,'Two chirps','west'],[
   const clue=cricketCall(i,x-px,y-py);
   assert.ok(clue.includes(call)&&clue.includes(dir),clue);
   assert.ok(childGoal({child:{beat:meadow,i}}).title.includes((i+1)+' of 3'));
+}
+// A paused objective must agree with the same beat after rejoining. Preserve
+// the last completed step while its choice or dismount scene is still open.
+for(const [beat,b] of CHILD.entries()){
+  for(let i=0;i<=(b.pts?.length||0);i++){
+    const c={v:'6',beat:String(beat),i:String(i),said:{cricket:'Pip'},seen:{'2.2':1},
+      dialogue:{beat:String(beat),part:'question',line:'1'}};
+    prepareChild(c);
+    const snapshot=JSON.stringify(c);
+    prepareChild(c);
+    assert.equal(JSON.stringify(c),snapshot);
+    assert.deepEqual([c.beat,c.i,c.dialogue.beat,c.dialogue.line,c.said.cricket,c.seen['2.2']],[beat,i,beat,1,'Pip',1]);
+    const goal=childGoal({child:c});
+    assert.ok(Number.isFinite(goal.x)&&Number.isFinite(goal.y));
+  }
+}
+const old={v:'2',beat:'1',dialogue:{beat:'1',line:'0'},practice:{beat:'1',stage:'hold'},said:[],seen:[]};
+prepareChild(old);
+assert.equal(CHILD[old.beat].mid,'mark');
+assert.deepEqual([old.dialogue.beat,old.practice.beat],[old.beat,old.beat]);
+old.said.cricket='Thimble';
+old.seen['2.2']=1;
+assert.deepEqual(JSON.parse(JSON.stringify(old)).said,{cricket:'Thimble'});
+assert.deepEqual(JSON.parse(JSON.stringify(old)).seen,{'2.2':1});
+for(const o of [[0],[null,242],[3,2],[435,248]]){
+  const c={v:6,beat:meadow,i:'2',o};
+  prepareChild(c);
+  const goal=childGoal({child:c});
+  const [x,y]=o[0]===435?o:CHILD[meadow].pts[2];
+  assert.deepEqual([goal.x,goal.y],[16*x,16*y]);
 }
 const moved=childGoal({child:{beat:meadow,i:1,o:[435,248]}});
 assert.deepEqual([moved.x,moved.y],[435*16,248*16]);

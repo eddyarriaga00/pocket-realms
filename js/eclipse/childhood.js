@@ -295,6 +295,41 @@ export function cricketGreeting(c){
     '“Thimble?” He holds his thumb beside the jar. “About right. Leave the lid loose tonight. He’ll want to go home too.”'];
 }
 
+// Held journeys also need current beat numbers before the map or journal opens.
+export function prepareChild(c){
+  // Read old string cursors before adding the beats inserted by later editions.
+  // A held journey uses this state to place its return marker before childEnter.
+  const numeric=(obj,key)=>{
+    const v=obj?.[key];
+    if(typeof v==='string'&&/^\d+$/.test(v)&&Number.isSafeInteger(+v))obj[key]=+v;
+  };
+  for(const key of ['beat','v','i','chase','jumps','threadAge'])numeric(c,key);
+  numeric(c.dialogue,'beat');
+  numeric(c.dialogue,'line');
+  numeric(c.practice,'beat');
+  numeric(c.practice,'stage');
+  for(const key of ['said','seen']){
+    const record=c[key];
+    if(Array.isArray(record))c[key]={...record};
+    else if(record!=null&&typeof record!=='object')delete c[key];
+  }
+  if(!Number.isSafeInteger(c.beat)||c.beat<0)c.beat=0;
+  const oldBeat=c.beat;
+  if(!c.v){if(c.beat>=5)c.beat++;c.v=2} /* chapter 1 gained a beat in 2.48 */
+  if(c.v<3){if(c.beat>=1)c.beat++;c.v=3} /* and the crickets in 2.65 */
+  if(c.v<4){if(c.beat>=11)c.beat++;c.v=4} /* chapter 2 gained the burial at first light in 2.90 */
+  if(c.v<5){if(c.beat>=3){c.beat+=2;c.horse=1}c.v=5} /* and Kasumi, the mare, in 3.5: a save already past her has met her */
+  if((c.v||0)<6){const inserted=CHILD.findIndex(b=>b.graves)+1,ending=CHILD.findIndex(b=>b.returnHome&&b.age===7&&b.cue==='ashes');if(c.beat>=inserted)c.beat+=ending-inserted;c.v=6}
+  const b=CHILD[c.beat];
+  if(b){c.ageNow=b.age||7;c.el=b.asElias?1:0}
+  for(const cursor of [c.dialogue,c.practice]){
+    if(cursor?.beat===oldBeat)cursor.beat=c.beat;
+  }
+  if(c.i!=null&&(!Number.isSafeInteger(c.i)||c.i<0||c.i>b?.pts?.length))c.i=0;
+  if(!b?.bugs||!Number.isInteger(c.i)||c.i===b.pts.length||!Array.isArray(c.o)||
+    c.o.length!==2||!c.o.every(Number.isFinite)||Math.hypot(c.o[0]-437.5,c.o[1]-247.5)>13)delete c.o;
+}
+
 export function childGoal(f){
   const c=f.child,b=CHILD[c.beat];
   if(!b)return null;

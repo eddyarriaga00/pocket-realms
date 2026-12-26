@@ -48,7 +48,7 @@ import {heroAge,heroIcon,ageLabel} from './eclipse/growth.js';
 import {stations as forestStations,available as winterAvailable,restoreWinter,winterGoal,winterNotes,winterSupplies,useWinterSupply,provisionAmount,advanceWinter,winterComplete} from './eclipse/winter.js';
 import {keepers,nearKeeper,meetKeeper,keeperNotes,guardReady,courier} from './eclipse/keepers.js';
 import {openIntro} from './eclipse/intro.js';
-import {keeperPockets,supperPages,homeHint,postCall,bannerChoices,bannerMemory,cricketCall,cricketGreeting,lastEvening,KUMO_RAIL,followRide,underBridgeCover,chaseMarker,childGoal,homecoming,blanketPace,hunterPace,echoSeconds,CHILD,CHILD_BOUNDS,SCALE as CHILD_SCALE,GAMES as CHILD_GAMES,MARE} from './eclipse/childhood.js';
+import {keeperPockets,supperPages,homeHint,postCall,bannerChoices,bannerMemory,cricketCall,cricketGreeting,lastEvening,KUMO_RAIL,followRide,underBridgeCover,chaseMarker,prepareChild,childGoal,homecoming,blanketPace,hunterPace,echoSeconds,CHILD,CHILD_BOUNDS,SCALE as CHILD_SCALE,GAMES as CHILD_GAMES,MARE} from './eclipse/childhood.js';
 /* chapter boundaries by name, so a new beat never shifts them */
 const CH2_AT=CHILD.findIndex(b=>b.kind==='card'&&b.n===2),CH3_AT=CHILD.findIndex(b=>b.kind==='card'&&b.n===3),GRAVES_AT=CHILD.findIndex(b=>b.graves);
 import {trail,restoreStoryCursor,firstNight,canRememberElias,forestScene,forestHit,forestQuery,wardClutter,clearingClutter,inClearing,objective,practice,inWard,chapterHours} from './eclipse/forest.js';
@@ -4727,7 +4727,17 @@ function wearTrinket(i) { // one at a time; max HP moves with it
   P.stats.wornI = P.stats.wornI === i ? -1 : i; const w = worn(); if (w && w.s === 'hp') P.maxHp += w.v; sfx('craft'); save();
 }
 function scrapTrinket(i) { const list = P.stats.trinkets, t = list[i]; if (!t) return; if (P.stats.wornI === i) wearTrinket(i); list.splice(i, 1); if (P.stats.wornI > i) P.stats.wornI--; give('coin', 5 * (t.r + 1), P.x, P.y - 24); save(); }
-function makeRare(e) { const names = RARE_NAMES[e.kind]; if (!names) return e; e.rare = pick(names); e.hp = e.max = e.max * 3 + 8; return e; }
+let rareNotice;
+function makeRare(e){
+  const names=RARE_NAMES[e.kind];
+  if(!names)return e;
+  e.rare=pick(names);
+  e.hp=e.max=e.max*3+8;
+  toast(`★ A rare creature prowls nearby: ${e.rare}`,3600);
+  rareNotice=toastT;
+  sfx('slamWarn');
+  return e;
+}
 const TITLES = [['', () => true], ['Good Samaritan', () => (P.stats.goodDeeds || 0) >= 5], ['Street Artist', () => { const [a, b] = TAGS.count(); return b > 0 && a >= b; }], ['Kindred Spirit', () => Object.keys(P.stats.friend || {}).some(id => PARTY.flv(+id).L >= 10)], ['Slime-bane', () => ((P.stats.k || {}).slime || 0) >= 25], ['Wolf-bane', () => P.stats.wolves >= 10], ['the Builder', () => P.stats.walls >= 50], ['the Angler', () => (P.stats.fish || 0) >= 10],
   ['Hollow-slayer', () => P.bossKills >= 1], ['Merrymaker', () => (P.stats.fest || 0) >= 1], ['Stag-breaker', () => P.stats.stags >= 1], ['Rare-hunter', () => (P.stats.rares || 0) >= 3], ['Friend of the Agency', () => (P.stats.npcDone || 0) >= 8], ['the Generous', () => (P.stats.gifts || 0) >= 5], ['Odd-jobber', () => (P.stats.jobsDone || 0) >= 10], ['the Delver', () => (P.stats.trials || 0) >= 3], ['Champion of the Agency', () => repRank() >= 4], ['the Unwritten', () => storyDone() >= 10], ['the Returner', () => storyDone() >= 20], ['Namekeeper', () => storyDone() >= 30], ['the Unmirrored', () => storyDone() >= 40], ['the Found', () => P.stats.ending === 'step'], ['Doorkeeper', () => P.stats.ending === 'stay']];
 /* ---------- Frostfest: in December the camp strings coloured lights round the shrine, and the shrine leaves a gift each day ---------- */
@@ -6860,8 +6870,8 @@ function spawnEnemies(dt) {
       if (!walkable(x, y) || Math.hypot(x - world.spawn.x, y - world.spawn.y) < safeR || nearWard(x,y,4) || nearFire(x, y, 30) || inRoom(x, y) || wallAt(x, y, 10) || SITE.roadNear(x / T, y / T, kind === 'hare' ? 1 : 3)) continue; /* the roads between towns stay clear */
       if (kind === 'hare' && t !== GRASS && t !== SNOW) continue;
       const far = Math.hypot(x - world.spawn.x, y - world.spawn.y) / T, tier = kind === 'hare' ? 0 : far > 58 ? 2 : far > 34 ? 1 : 0; // the wilds get harder the further you walk from town
-      for (let k = 0; k < pack; k++) { const e = breed(mkEnemy(kind, x + rand(-10, 10), y + rand(-10, 10))); if (tier) { e.tier = tier; e.hp = e.max = Math.round(e.max * (tier === 2 ? 1.7 : 1.3)); } made++; if (k === 0 && kind !== 'hare' && P.lvl >= 2 && Math.random() < 0.15) giveShield(e); if (k === 0 && kind !== 'hare' && Math.random() < 0.07 && !enemies.some(o => o.rare)) { makeRare(e); toast(`★ A rare creature prowls nearby: ${e.rare}`, 3600); sfx('slamWarn'); } enemies.push(e); }
-      if (kind === 'wolf') { sfx('howl'); chat('', 'Wolves are howling nearby.', 'sys'); }
+      for (let k = 0; k < pack; k++) { const e = breed(mkEnemy(kind, x + rand(-10, 10), y + rand(-10, 10))); if (tier) { e.tier = tier; e.hp = e.max = Math.round(e.max * (tier === 2 ? 1.7 : 1.3)); } made++; if (k === 0 && kind !== 'hare' && P.lvl >= 2 && Math.random() < 0.15) giveShield(e); if (k === 0 && kind !== 'hare' && Math.random() < 0.07 && !enemies.some(o => o.rare)) makeRare(e); enemies.push(e); }
+      if (kind === 'wolf') { sfx('howl'); chat('', 'Wolves are howling nearby.', 'sys fieldWarning'); }
       return;
     }
   };
@@ -10413,7 +10423,17 @@ function leaveFieldCombat(f){
   P.lungeT=P.comboT=P.atkT=replyUntil=0;
   P.art=null;
   fieldLinks.reset();
-  for(const pool of [arrows,echoes,spikes,tells,orbs,waves,strikes])pool.length=0;
+  chain.n=chain.t=chain.pop=hitStop=0;
+  // Withdraw warnings for departed enemies, never a newer loot or save notice.
+  if(rareNotice===toastT)$('#toast').classList.remove('on');
+  for(const line of document.querySelectorAll('#subs .fieldWarning'))line.remove();
+  // Rebuild the story slots silently even if the equipped weapon didn't change.
+  hbState=null;
+  $('#hbName').classList.remove('on');
+  // A return can open a choice on the same frame as a hit. Retire the
+  // attack visuals before dialogue pauses their lifetimes. Leave loot alone.
+  for(const pool of [arrows,echoes,spikes,tells,orbs,waves,strikes,slashes,impacts,
+    rings,ribbons,bolts,shards,parts,tracers,ghosts,texts])pool.length=0;
   flames=flames.filter(f=>f.evt);
   teles=teles.filter(t=>t.rift||t.spire);
 }
@@ -10756,7 +10776,7 @@ function firstEvening(page,k){
       if(seconds-jarRhythm[i]<.22)sfx(i===1||i===4?'jarReply':'jarLid');
       page.knocks++;
     }
-    if(base)return {...base,orbit:0,dist:base.dist-.36*ease,yaw:base.yaw+.075*ease};
+    if(base)return {...base,snap:true,orbit:0,dist:base.dist-.36*ease,yaw:base.yaw+.075*ease};
   }
   if(!base||!CH.el||k!=='boots')return base;
   // Keep both speakers on the same side of the axis as the lamp.
@@ -10887,18 +10907,6 @@ function nameCricket(c){
       (c.said??={}).cricket=name;sfx('cricket');childNext();
     },7,'jarSong');
 }
-// Held journeys also need current beat numbers before the map or journal opens.
-function prepareChild(c){
-  const oldBeat=c.beat;
-  if(!c.v){if(c.beat>=5)c.beat++;c.v=2} /* chapter 1 gained a beat in 2.48 */
-  if(c.v<3){if(c.beat>=1)c.beat++;c.v=3} /* and the crickets in 2.65 */
-  if(c.v<4){if(c.beat>=11)c.beat++;c.v=4} /* chapter 2 gained the burial at first light in 2.90 */
-  if(c.v<5){if(c.beat>=3){c.beat+=2;c.horse=1}c.v=5} /* and Kasumi, the mare, in 3.5: a save already past her has met her */
-  if((c.v||0)<6){const inserted=GRAVES_AT+1,ending=CHILD.findIndex(b=>b.returnHome&&b.age===7&&b.cue==='ashes');if(c.beat>=inserted)c.beat+=ending-inserted;c.v=6}
-  const b=CHILD[c.beat];
-  if(b){c.ageNow=b.age||7;c.el=b.asElias?1:0}
-  if(c.dialogue&&c.dialogue.beat===oldBeat)c.dialogue.beat=c.beat;
-}
 // Only save milestones, never an animation time or a held touch. Keep the
 // checkpoint scoped to this beat so the two suppers cannot share a cursor.
 function rememberPractice(c,stage){
@@ -10955,7 +10963,7 @@ function childEnter(resuming = false, atLandmark = false){
   const marker = b.hunter && resuming === true ? chaseMarker(b,c.chase) : 0;
   if (b.hunter) c.chase = marker;
   CH.byWater = false;CH.shoreListen=false;CH.atStones=false;
-  if(!resumeSteps||!b.bugs||!Array.isArray(c.o)||c.o.length!==2||!c.o.every(Number.isFinite)||Math.hypot(c.o[0]-437.5,c.o[1]-247.5)>13)delete c.o;
+  if(!resumeSteps)delete c.o;
   CH.listen=0;CH.notes=0;CH.hush=0;
   if(!b.eastBank||resuming)CH.hareReply=null;
   CH.waveHome=0;CH.t=0;CH.cd=0;CH.rung=0;CH.count=0;CH.sayI=b.tracking&&c.i?b.say.length:0;CH.leg=null;CH.soft=0;CH.fled=b.bugs&&resumeSteps?c.jumps||0:0;CH.alert=0;CH.look=null;CH.bugT=0;dropHunter();
@@ -11364,6 +11372,21 @@ function childConversation(b,c,part=''){
     if(b.key&&r&&Object.hasOwn(b.reply||{},r))answer();
     else fin();
   },b.age,b.key==='mare'?'firstMare':b.key==='lamp'?'firstLamp':'child',b.key?'question':'walk');
+  const post=b.mid==='mark'&&CH.el&&r3?.markPost?.();
+  if(post){
+    // Keep both speakers on the road side of the lantern. On reload use
+    // the same marks as the final step of the knife animation.
+    const {x,y,fx,fy}=post;
+    const ahead=c.cut7 ? .17*CHILD_SCALE[7]+.14 : .54;
+    const side=c.cut7 ? .09 : .03, reach=c.cut7 ? .42 : .69;
+    P.x=(x+fx*ahead+fy*side)*T;
+    P.y=(y+fy*ahead-fx*side)*T;
+    CH.el.x=x+fx*.3-fy*reach;
+    CH.el.y=y+fy*.3+fx*reach;
+    CH.elVia=null;CH.elV=0;
+    P.angle=Math.atan2(CH.el.y-P.y/T,CH.el.x-P.x/T);
+    P.face=faceAngle(P.angle);P.moving=false;
+  }
   if(part==='answerReply')return answer();
   if(part==='walk'&&b.cast){
     // A reload after the handover skips the frame that puts the baby in Elias's coat.
@@ -11372,7 +11395,9 @@ function childConversation(b,c,part=''){
   }
   if(part==='question'||part==='walk')return tell();
   if(b.lines&&b.mid&&CHILD_GAMES[b.mid]){ /* a page, then something for the hands, then the rest */
-    P.x=(b.to[0]-(b.mid==='mark'?.5:0))*T;P.y=b.to[1]*T;P.angle=Math.PI*.75;P.face=faceAngle(P.angle);P.moving=false;
+    if(!post){
+      P.x=(b.to[0]-(b.mid==='mark'?.5:0))*T;P.y=b.to[1]*T;P.angle=Math.PI*.75;P.face=faceAngle(P.angle);P.moving=false;
+    }
     if(b.mid==='mark'&&c.cut7&&part!=='hold'){
       const reply=b.reply?.[c.said?.mark];
       if(reply)answer();
@@ -12405,7 +12430,7 @@ const G3 = {
         const mp=r3?.markPost?.();
         if(reply&&mp)cs=postShot({mp,ph:4,t:0},gameHeight>innerWidth,true);
         else if(k==='measure'&&page.pageTitle==='Elias')
-          cs={at:{x:hx*.23+ex*.77,y:hy*.23+ey*.77},yaw:Math.atan2(hy-ey,ex-hx),dist:gameHeight>innerWidth?2.45:3,pitch:.13,y:.94,snap:true};
+          cs={at:{x:(hx+ex)/2,y:(hy+ey)/2},yaw:.07,dist:gameHeight>innerWidth?2.3:2.05,pitch:.18,y:.9,snap:true};
       }
       if(page.scenePart==='jarSong'||page.scenePart==='firstLamp')cs=firstEvening(page,k);
       if(page.scenePart==='firstMare'&&page.pageIndex<2){
