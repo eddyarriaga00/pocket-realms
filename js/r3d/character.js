@@ -1655,6 +1655,8 @@ export function animate(ch, dt, st = {}) {
     const accent=voice*(.5+.5*Math.sin(4.1*ch.t+.7*Math.cos(1.3*ch.t)));
     const left=st.testimony==='pell'||!!st.measure;
     if(st.measure)_ct.set(.51,1.38+.12*accent,.24);
+    else if(st.testimony==='sable')_ct.set(-.173,1.39+.14*accent,.22-.064*accent);
+    else if(st.testimony==='turnTags')_ct.set(-.41,1.25+.05*accent,.58);
     else if(st.testimony==='bram')_ct.set(-.21,1+.18*accent,.4+.13*accent);
     else if(st.testimony==='nettle')_ct.set(-.04,1.33+.025*accent,.24);
     else if(left)_ct.set(.12,1.28+.18*accent,.33);

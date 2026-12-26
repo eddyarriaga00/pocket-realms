@@ -3,7 +3,7 @@ import {T,N,FLOORS,genWorld,openingWorld} from '../js/world.js';
 import {settleOutpost} from '../js/eclipse/cinderfall.js';
 import {objectHit,buildingDoor} from '../js/footprints.js';
 import {arriveAtGate} from '../js/simulation.js';
-for(const [floor,name] of [[2,'Cinderfall'],[3,'Tidewood landing']]){
+for(const [floor,name] of [[2,'Cinderfall'],[3,'Tidewood landing'],[4,'Glassreach']]){
   const seed=FLOORS[floor].seed;
   const old=genWorld(seed,floor);
   const live={campaign:true,mode:'standard',done:true,college:true};
@@ -23,6 +23,7 @@ for(const [floor,name] of [[2,'Cinderfall'],[3,'Tidewood landing']]){
     assert.equal(w.town.city,null);
     assert.equal(w.wards.at(w.spawn.x/T,w.spawn.y/T),zone);
     assert.equal(zone.name,name);
+    assert.equal(!!w.town.prism,floor===4);
     assert.equal(!!w.town.harbour,floor===3);
     assert.equal(!!w.town.kiln,floor===2);
     assert.equal(w.objects.length,before.length);

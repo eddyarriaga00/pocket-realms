@@ -4,7 +4,7 @@ import * as T from 'three';
 
 const cuts=new Map(),tone=new T.Color();
 let finish;
-function batch(){
+export function batch(){
   const pos=[],colors=[];
   function tri(a,b,c,col){
     pos.push(...a,...b,...c);
@@ -46,11 +46,12 @@ const walls=[0xc99369,0xb47d59,0xc5937c,0xd1ad82],slate=[0x493f4b,0x623b38,0x514
 export function kilnBuilding(o){
   const [i,j,a,b]=o.rect,w=o.face&1?b:a,d=o.face&1?a:b;
   const tint=(i*3+j)%4,hall=o.kind==='guild',forge=o.kind==='smith';
-  const key=[w,d,tint,hall,forge,!!o.tide].join('/');
+  const key=[w,d,tint,hall,forge,!!o.tide,!!o.prism].join('/');
   if(!cuts.has(key)){
     const {box,tri,geometry}=batch();
-    const wall=o.tide?[0xc4bc9f,0x709698,0x97aaa3,0xaab9c0][tint]:walls[tint];
-    const roof=o.tide?[0x203e4c,0x324054,0x295956,0x3f5061][tint]:slate[tint];
+    const light=o.prism?new T.Color(.42,1.6,2.7):amber;
+    const wall=o.prism?[0x8783a4,0xbac4db,0xc6b1ab,0x918da8][tint]:o.tide?[0xc4bc9f,0x709698,0x97aaa3,0xaab9c0][tint]:walls[tint];
+    const roof=o.prism?[0x302952,0x343058,0x35456f,0x263852][tint]:o.tide?[0x203e4c,0x324054,0x295956,0x3f5061][tint]:slate[tint];
     const h=hall?2.64:2.16,z=d/2;
     const rise=Math.min(1.46,w*.36),angle=Math.atan2(rise,w*.5);
     box(0,h*.5,0,w,h,d,wall);
@@ -74,14 +75,14 @@ export function kilnBuilding(o){
         const side=k-z;
         box(edge,h*.52,side,.15,h,.12,beam);
         box(edge,h*.59,side+.47,.06,.77,.57,beam);
-        box(edge*1.004,h*.59,side+.47,.075,.59,.43,amber);
+        box(edge*1.004,h*.59,side+.47,.075,.59,.43,light);
         box(edge,h*.59,side+.47,.12,.048,.47,oak);
       }
       box(sign*.55,.87,z+.064,.16,1.74,.19,beam);
       for(let n=1.13;n<w*.5-.29;n+=1.32){
         const x=sign*n;
         box(x,1.26,z+.043,.75,.96,.10,beam);
-        box(x,1.26,z+.105,.58,.78,.05,amber);
+        box(x,1.26,z+.105,.58,.78,.05,light);
         box(x,1.26,z+.136,.058,.79,.064,oak);
         box(x,1.3,z+.136,.59,.067,.065,oak);
         box(x,.77,z+.14,.88,.11,.29,oak);
@@ -103,6 +104,22 @@ export function kilnBuilding(o){
       const x=w*.29*side;
       box(x,h+.64,-.3,.5,2.05,.56,stone);
       for(const y of [1.37,1.63])box(x,h+y,-.3,.61,.12,.66,beam);
+    }
+    if(o.prism){
+      // Brass ridge finials and the glaziers' eight-point rose.
+      for(const s of [-1,1]){
+        box(s*w*.48,h-.09,z+.109,.15,.81,.18,brass);
+        box(0,h+rise+.42,s*z,.064,.64,.064,brass);
+        box(0,h+rise+.77,s*z,.19,.19,.13,light,Math.PI/4);
+      }
+      const y=h+rise*.50,r=Math.min(.44,rise*.39);
+      box(0,y,z+.16,2*r,2*r,.09,roof,Math.PI/4);
+      for(let i=0;i<8;i++){
+        const a=i*Math.PI/4;
+        const pt=(v,b)=>[r*v*Math.sin(b),y+r*v*Math.cos(b),z+.218];
+        tri(pt(.12,a),pt(1,a+.31),pt(.82,a-.32),i%2?brass:light);
+      }
+      box(0,y,z+.234,r*.59,r*.59,.068,brass,Math.PI/4);
     }
     if(o.tide){
       // Copper fish vanes, drying poles, salt-stained boards and shutters.

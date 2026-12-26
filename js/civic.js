@@ -1,3 +1,4 @@
+import {glassHouses,indexLeaves,glassWrits} from './eclipse/glassreach.js';
 import {harbourHouses,charts,harbourWrits} from './eclipse/tidewood.js';
 import {houses,kilnBooks,writs} from './eclipse/kiln-rooms.js';
 // Aozora's civic block: the Academy (classes that make you better at things for good), the Library (books, lore and
@@ -50,11 +51,11 @@ export function initCivic(api) {
 
   const perk = k => !!C().perks[k];
   const kiln=()=>!!api.kiln?.();
-  const shelf=()=>api.harbour?.()?charts:kiln()?kilnBooks:BOOKS;
+  const shelf=()=>api.prism?.()?indexLeaves:api.harbour?.()?charts:kiln()?kilnBooks:BOOKS;
   function view(kind) {
-    const place=(api.harbour?.()?harbourHouses:houses)[kind];
+    const place=(api.prism?.()?glassHouses:api.harbour?.()?harbourHouses:houses)[kind];
     const local=kiln()&&place?{name:place[0],sub:place[1],ic:'✧',col:'#dfae79',col2:'#6c3935'}:PLACES[kind];
-    const notice=w=>esc(api.harbour?.()?harbourWrits[w.id]:kiln()?writs[w.id]:w.txt);
+    const notice=w=>esc(api.prism?.()?glassWrits[w.id]:api.harbour?.()?harbourWrits[w.id]:kiln()?writs[w.id]:w.txt);
     const col = kind === 'school' && enrolled(), L = col ? { name: 'Aetheris College of Magic', sub: 'Lecture notes · two per day', ic: '✧', col: '#b47cff', col2: '#5a2f8a' } : local, c = C(); let body = '';
     if (col) body = collegeBody();
     else if (kind === 'school') body = Object.entries(CLASSES).map(([k, v]) => { const has = c.perks[k], lock = P.lvl < v.lvl;
@@ -127,7 +128,7 @@ export function initCivic(api) {
     // the player can pick up the trail again when they return.
     if(target.kilnWrit&&!(target.hp<=0)){target=null;return}
     const w = WANTED.find(x => x.id === c.bounty); c.bounty = null; target = null; c.caught = (c.caught || 0) + 1; setMark(null);
-    give('coin', w.pay, P.x, P.y - 30); addGp(6); gainXP(40); banner('BOUNTY CAUGHT', w.name.toUpperCase(), `${cash(w.pay)} from ${api.harbour?.()?"the Harbour Watch":kiln()?"the Cinder Watch":"Aozora Police"}`, 'level', 2800); sfx('rank'); feat(); save();
+    give('coin', w.pay, P.x, P.y - 30); addGp(6); gainXP(40); banner('BOUNTY CAUGHT', w.name.toUpperCase(), `${cash(w.pay)} from ${api.prism?.()?"the Night Watch":api.harbour?.()?"the Harbour Watch":kiln()?"the Cinder Watch":"Aozora Police"}`, 'level', 2800); sfx('rank'); feat(); save();
   }
   return { show, close, click, tick, perk, get open() { return open; }, PLACES };
 }

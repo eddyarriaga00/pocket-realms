@@ -157,7 +157,28 @@ export function buildRoom(L, sharedMaterial, glowTex, title) {
       }
       case 'fridge': K.fridge(x, z, { ...o, w: lw, d: ld }); break;
       case 'icemaker': K.icemaker(x, z, { ...o, w: lw, d: ld }); break;
-      case 'barshelf': K.barshelf(x, z, { ...o, w: lw }); break;
+      case 'barshelf': {
+        if(!L.kiln){K.barshelf(x,z,{...o,w:lw});break}
+        // Keep the pantry and stools in the room's timber batch.
+        const glaze=L.prism?'#557598':L.tide?'#498680':'#bf643b';
+        addI(x,1.45,.108,w,1.57,.092,'#45271d');
+        for(const s of [-1,1])addI(x+s*w*.488,1.45,.21,.08,1.58,.33,'#784331');
+        for(let k=0;k<4;k++){
+          const y=.715+k*.49;
+          addI(x,y,.24,w,.065,.41,'#995937');
+          addI(x,y,.445,w,.017,.023,'#d39450');
+          if(k===3)break;
+          for(let j=-3;j<=3;j++){
+            const cx=x+j*w*.134,tall=(k+j+3)%3===0,h=tall?.251:.146;
+            const jar=(k+j)%2===0?glaze:'#d49e74';
+            addI(cx,y+.033+h/2,.25,.233,h,.204,jar);
+            addI(cx,y+.045+h,.25,tall?.105:.25,.039,.18,'#e4bc83');
+            if(tall)addI(cx,y+.097+h,.25,.12,.065,.122,'#874730');
+            else addI(cx+.124,y+.11,.25,.056,.08,.04,jar);
+          }
+        }
+        break;
+      }
       case 'poster': K.poster(x, z, { ...o, w: o.w || lw }); break;
       case 'bulbs': K.bulbs(x, z, o); break;
       case 'cables': K.cables(x, z, o); break;
@@ -181,7 +202,17 @@ export function buildRoom(L, sharedMaterial, glowTex, title) {
         if (o.lamp) { cyl(0.03, 0.03, 0.35, x + w / 2 - 0.3, h + 0.18, z - 0.2, '#2a2f3c', 6); const l = new T.Mesh(new T.ConeGeometry(0.15, 0.14, 12, 1, true), new T.MeshLambertMaterial({ color: '#7ad08a', emissive: '#d6ffe0', emissiveIntensity: 0.6, side: T.DoubleSide })); l.position.set(x + w / 2 - 0.3, h + 0.38, z - 0.2); g.add(l); }
         if (!o.low) for (let i = 0; i < 2; i++) { const m = cyl(0.045, 0.04, 0.09, x - 0.2 + i * 0.4, h + 0.07, z, '#ffffff', 10); m.castShadow = false; } } break;
       case 'chair': box(w * 0.8, 0.08, d * 0.8, x, 0.45, z, col); box(w * 0.8, 0.5, 0.08, x, 0.72, z + d * 0.38, col); for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) box(0.04, 0.45, 0.04, x + a * w * 0.33, 0.22, z + b * d * 0.33, '#3a4152', false); break;
-      case 'stool': cyl(0.2, 0.2, 0.06, x, 0.72, z, col === acc ? '#ff6ad5' : col); cyl(0.03, 0.03, 0.7, x, 0.35, z, '#9aa4b8', 8); break;
+      case 'stool':
+        if(L.kiln){
+          addI(x,.51,z,.43,.088,.43,'#975e41');
+          addI(x,.568,z,.39,.04,.39,L.prism?'#433854':L.tide?'#375356':'#773932');
+          for(const a of [-1,1]){
+            addI(x+.153*a,.155,z,.042,.045,.334,'#bd8853');
+            for(const s of [-1,1])addI(x+.153*a,.245,z+.153*s,.058,.49,.058,'#513020');
+          }
+          break;
+        }
+        cyl(0.2, 0.2, 0.06, x, 0.72, z, col === acc ? '#ff6ad5' : col); cyl(0.03, 0.03, 0.7, x, 0.35, z, '#9aa4b8', 8); break;
       case 'rug': { const r = new T.Mesh(new T.PlaneGeometry(w, d).rotateX(-Math.PI / 2), new T.MeshLambertMaterial({ map: canvasTex(128, 96, (c) => { c.fillStyle = col; c.fillRect(0, 0, 128, 96); c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = 5; c.strokeRect(8, 8, 112, 80); c.strokeStyle = 'rgba(0,0,0,.15)'; c.lineWidth = 2; c.strokeRect(16, 16, 96, 64); }) })); r.position.set(x, 0.01, z); r.receiveShadow = true; g.add(r); } break;
       case 'mat': { const r = box(w, 0.03, d, x, 0.015, z, col, false); } break;
       case 'plant': { cyl(0.2, 0.15, 0.34, x, 0.17, z, '#f4f1ea'); for (let k = 0; k < 6; k++) { const l = new T.Mesh(shapes.sphere(0.2, 8, 6), tm(k % 2 ? '#5fae6a' : '#3f8f52')); l.position.set(x + Math.cos(k * 1.1) * 0.14, 0.5 + (k % 3) * 0.17, z + Math.sin(k * 1.1) * 0.14); l.scale.y = 1.35; l.castShadow = true; g.add(l); } } break;

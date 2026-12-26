@@ -1,3 +1,4 @@
+import {glassHouses,glassTips} from './eclipse/glassreach.js';
 import {harbourHouses,harbourTips} from './eclipse/tidewood.js';
 import {houses as kilnNames,fitKilnRoom,kilnTips} from './eclipse/kiln-rooms.js';
 import {populate,tickHouse,houseActions,houseHint,houseTarget,interact} from './eclipse/household.js';
@@ -152,6 +153,7 @@ export const LAYOUTS = L;
 const SHOPS = ['cafe', 'boutique', 'arcade', 'gym', 'ramen'];
 const MENUS = {
   kiln:['The Red Clay Inn',[['tea','Ginger tea','♨',2,{w:40},'Warm 40'],['broth','Bone broth','♨',3,{h:20},'Heal 20'],['rye','Hearth loaf','✦',6,{f:50,h:15},'Food 50, heal 15']]],
+  star:['The Crooked Star',[['tea','Clove tea','♨',2,{w:40},'Warm 40'],['broth','Turnip broth','♨',3,{h:20},'Heal 20'],['rye','Hearth loaf','✦',6,{f:50,h:15},'Food 50, heal 15']]],
   heron:['The Blue Heron',[['tea','Mint tea','♨',2,{w:40},'Warm 40'],['broth','Fish broth','♨',3,{h:20},'Heal 20'],['rye','Hearth loaf','✦',6,{f:50,h:15},'Food 50, heal 15']]],
   water:['The Burn Ward',[['mint','Mint water','♧',2,{h:22},'Heal 22'],['water','Spring water','◊',2,{h:14,s:1},'Heal 14, stamina']]],
   cafe: ['Café Hoshi', [['latte', 'Latte', '☕', 3, { s: 1, w: 20 }, 'Full stamina, warm'], ['matcha', 'Matcha Latte', '🍵', 3, { h: 15, w: 20 }, 'Heal 15, warm'], ['cake', 'Strawberry Shortcake', '🍰', 4, { f: 25, h: 10 }, 'Food 25, heal 10'], ['donut', 'Sakura Donut', '🍩', 3, { f: 30 }, 'Food 30']]],
@@ -173,7 +175,7 @@ export function initRooms(api) {
   // which layout a building gets: the named houses by kind, the five side-street buildings one shop each
   function kindOf(o, list) { if (o.shop) return o.shop; if(o.type==='bldg' && o.ham!==undefined)return 'cottage'; if (o.type === 'house') return L[o.kind] ? o.kind : null; const i = list.indexOf(o), k = i >= 0 ? SHOPS[i % SHOPS.length] : null; return k === 'arcade' && night && night() ? 'club' : k; } // the arcade turns into a club after dark
   function doorOf(o) { return o.door ||= buildingDoor(o,T); }
-  const TOWN_SHOP = { cafe: 'Kissaten', ramen: 'Ramen-ya', boutique: 'Threads', gym: 'Dojo' }, nameOf = (o, k) => o?.tide&&harbourHouses[k]?harbourHouses[k][0]:o?.kiln&&kilnNames[k]?kilnNames[k][0]:o?.type === "relay" ? o.name : o && o.town && TOWN_SHOP[k] ? `${o.town} ${TOWN_SHOP[k]}` : L[k].name; // a town's corner shop carries the town's name
+  const TOWN_SHOP = { cafe: 'Kissaten', ramen: 'Ramen-ya', boutique: 'Threads', gym: 'Dojo' }, nameOf = (o, k) => o?.prism&&glassHouses[k]?glassHouses[k][0]:o?.tide&&harbourHouses[k]?harbourHouses[k][0]:o?.kiln&&kilnNames[k]?kilnNames[k][0]:o?.type === "relay" ? o.name : o && o.town && TOWN_SHOP[k] ? `${o.town} ${TOWN_SHOP[k]}` : L[k].name; // a town's corner shop carries the town's name
   // The building list is stable for a floor. Only resolve a layout on approach
   // so the arcade can still change at night without filtering every frame.
   let buildings,shops;
@@ -199,7 +201,7 @@ export function initRooms(api) {
     if (busy && busy()) { sfx('deny'); toast('Not now.'); return; }
     dancing = false; danceT = 0; b = room.o; key = room.kind; cur = L[key];
     kilnLine=null;
-    if(b.kiln&&kilnNames[key])cur=fitKilnRoom(cur,key,b.tide);
+    if(b.kiln&&kilnNames[key])cur=fitKilnRoom(cur,key,b.tide,b.prism);
     if(b.type==='chapter'){cur=chapterLayout(key,P.stats.lostForest);populate(cur,P.stats.lostForest,room.lastSeal);}
     if (b.type==='relay') {
       const host=api.host(b);
@@ -252,6 +254,7 @@ export function initRooms(api) {
     if (act.do === 'sit' && f.cottageRest?.[act.k]) return null;
     return choice;
   }
+  const price=value=>cur?.kiln?value+' mon':'$'+value;
   function use(a) {
     if (!inside || !a) return false; if (a.k === 'Leave' && a.room) { leave(); return true; } const act = a.act; if (!act) return false; const d = act.do, st = R();
     if(d==='wing'){
@@ -271,8 +274,8 @@ export function initRooms(api) {
       P.hp = Math.min(P.maxHp, P.hp + Math.round(P.maxHp * 0.12)); P.warm = Math.min(100, (P.warm || 0) + 20);
       if (cur.chapter === 'keeperHome') save(true);
       sfx('rest'); float(P.x, P.y - 26, '♨ a breather · +12% HP', '#8fd3ff'); return true; }
-    if (d === 'read') { const tips=cur.tide?harbourTips:cur.kiln?kilnTips:TIPS; if (st.read === day()) { toast(`📖 "${tips[(Math.random() * tips.length) | 0]}"`, 3000); sfx('page'); return true; } st.read = day(); gainXP(15 + P.lvl * 2); skill && skill('mind', 18); toast(`📚 You lose an hour in the stacks. +${15 + P.lvl * 2} XP. "${tips[(Math.random() * tips.length) | 0]}"`, 3600); sfx('page'); save(); return true; }
-    if (d === 'bed') { if (P.hp >= P.maxHp) { toast('Dr. Kuro: "You are fine. Go home."'); sfx('deny'); return true; } if ((P.inv.coin || 0) < 20) { toast('Full treatment is $20.'); sfx('deny'); return true; } P.inv.coin -= 20; P.hp = P.maxHp; P.warm = 100; sfx('rest'); float(P.x, P.y - 26, '✚ Fully treated', '#ff9ab8'); save(); return true; }
+    if (d === 'read') { const tips=cur.prism?glassTips:cur.tide?harbourTips:cur.kiln?kilnTips:TIPS; if (st.read === day()) { toast(`📖 "${tips[(Math.random() * tips.length) | 0]}"`, 3000); sfx('page'); return true; } st.read = day(); gainXP(15 + P.lvl * 2); skill && skill('mind', 18); toast(`📚 You lose an hour in the stacks. +${15 + P.lvl * 2} XP. "${tips[(Math.random() * tips.length) | 0]}"`, 3600); sfx('page'); save(); return true; }
+    if (d === 'bed') { if (P.hp >= P.maxHp) { toast(cur.kiln?'You’re well enough to travel. Rest if you need to.':'Dr. Kuro: "You are fine. Go home."'); sfx('deny'); return true; } if ((P.inv.coin || 0) < 20) { toast('Full treatment is '+price(20)+'.'); sfx('deny'); return true; } P.inv.coin -= 20; P.hp = P.maxHp; P.warm = 100; sfx('rest'); float(P.x, P.y - 26, '✚ Fully treated', '#ff9ab8'); save(); return true; }
     if (d === 'wardrobe') { wardrobe(); return true; }
     if (d === 'beat') { beat(); return true; }
     if (d === 'dance') { dancing = !dancing; danceT = 0; if (dancing) { sfx('quest'); float(P.x, P.y - 28, '🪩 Dancing · move to stop', '#ff9be3'); } return true; }
@@ -286,8 +289,22 @@ export function initRooms(api) {
       P.inv.coin -= 5; st.train = day(); const n = 25 + P.lvl * 3; gainXP(n); P.stam = 100; sfx('level'); float(P.x, P.y - 28, `💪 Trained · +${n} XP`, '#5fe0c8'); save(); return true; }
     if (d === 'punch') { sfx('punch'); float(P.x, P.y - 26, ['THUD', 'WHAM', 'POW'][(Math.random() * 3) | 0], '#ff9ab8'); return true; }
     if (d === 'anvil') { sfx('mine'); float(P.x, P.y - 26, 'CLANG', '#ff8a5a'); return true; }
-    if (d === 'valve') { if (st.valve === day()) { toast('Pressure is steady. Daichi gives you a thumbs up.'); sfx('ui'); return true; } st.valve = day(); gainXP(10); toast('You help Daichi bleed the pressure valve. +10 XP', 2400); sfx('steam'); save(); return true; }
-    if (d === 'search') { if (st.search === day()) { toast('Just tools. And a sandwich. Not yours.'); sfx('ui'); return true; } st.search = day(); const n = 5 + ((Math.random() * 16) | 0); P.inv.coin = (P.inv.coin || 0) + n; toast(`🔧 A tip jar under the wrenches. Daichi says keep it: +$${n}`, 2400); sfx('coin'); save(); return true; }
+    if(d==='valve'){
+      const lines=cur.prism?['The first drop falls on the brass mark.','The clock is keeping time.']:
+        cur.tide?['You ease the sluice open. The water slips down a step.','The steps are dry.']:
+        cur.kiln?['You bleed the cistern. Cool water reaches the kiln.','The cistern is running clear.']:
+        ['You help Daichi bleed the pressure valve.','Pressure is steady. Daichi gives you a thumbs up.'];
+      if(st.valve===day()){toast(lines[1]);sfx('ui');return true}
+      st.valve=day();gainXP(10);toast(lines[0]+' +10 XP',2400);sfx('steam');save();return true;
+    }
+    if(d==='search'){
+      if(st.search===day()){toast(cur.kiln?'Only the tools are left.':'Just tools. And a sandwich. Not yours.');sfx('ui');return true}
+      st.search=day();
+      const n=5+((Math.random()*16)|0);
+      P.inv.coin=(P.inv.coin||0)+n;
+      toast((cur.kiln?'A purse marked “For the next watch” · +':'🔧 A tip jar under the wrenches. Daichi says keep it: +')+price(n),2400);
+      sfx('coin');save();return true;
+    }
     return false;
   }
   /* ---------- the menu sheet: order food and drinks ---------- */
@@ -296,9 +313,9 @@ export function initRooms(api) {
     el.addEventListener('click', e => { const t = e.target.closest('[data-r]'); if (t) { if (t.dataset.r === 'x') close(); else buy(t.dataset.m, +t.dataset.v); return; } if (e.target === el) close(); });
     return el;
   }
-  function openMenu(m) { const M = MENUS[m]; if (!M) return; onOpen && onOpen(); sheetEl().innerHTML = `<div class="eatsCard"><div class="eatsTop"><b>${M[0]}</b><small>Tap to order · wallet $${P.inv.coin || 0}</small><button data-r="x">✕</button></div>
-    <div class="eatsGrid">${M[1].map(([id, n, em, c, , line], i) => `<button data-r="buy" data-m="${m}" data-v="${i}" class="dish"><i>${em}</i><b>${n}</b><small>${line}</small><em>$${c}</em></button>`).join('')}</div></div>`; el.classList.add('open'); sfx('ui'); }
-  function buy(m, i) { const it = MENUS[m][1][i]; if ((P.inv.coin || 0) < it[3]) { sfx('deny'); toast(`That is $${it[3]}.`); return; } P.inv.coin -= it[3]; eat(it[4]); sfx('eat'); float(P.x, P.y - 26, `${it[2]} ${it[1]}`, '#ffd6f2'); close(); save(); }
+  function openMenu(m) { const M = MENUS[m]; if (!M) return; onOpen && onOpen(); sheetEl().classList.toggle('provisions',!!cur.kiln); el.innerHTML = `<div class="eatsCard"><div class="eatsTop"><b>${cur.kiln?cur.name:M[0]}</b><small>Tap to order · ${cur.kiln?'Purse':'wallet'} ${price(P.inv.coin||0)}</small><button data-r="x">✕</button></div>
+    <div class="eatsGrid">${M[1].map(([id, n, em, c, , line], i) => `<button data-r="buy" data-m="${m}" data-v="${i}" class="dish"><i>${em}</i><b>${n}</b><small>${line}</small><em>${price(c)}</em></button>`).join('')}</div></div>`; el.classList.add('open'); sfx('ui'); }
+  function buy(m, i) { if(!inside||!el?.classList.contains('open'))return; const it = MENUS[m][1][i]; if ((P.inv.coin || 0) < it[3]) { sfx('deny'); toast(`That is ${price(it[3])}.`); return; } P.inv.coin -= it[3]; eat(it[4]); sfx('eat'); float(P.x, P.y - 26, `${it[2]} ${it[1]}`, '#ffd6f2'); close(); save(); }
   function close() { if (el) el.classList.remove('open'); }
   const isOpen = () => !!(el && el.classList.contains('open'));
   function tick(dt) {

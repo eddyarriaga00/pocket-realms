@@ -564,3 +564,28 @@ for(let i=25;i<=30;i++){
   assert.equal(termChapters({mode:'hardcore'})['s'+i],undefined);
 }
 console.log('Tidewood catches, trial saves, hall boards, bell and standings passed');
+
+const glassBook=new Map(fieldBook);
+glassBook.set('s31',{ch:31,t:'hunt',local:'shade',floor:4});
+glassBook.set('s32',{ch:32,local:'nights',floor:4});
+for(const [ch,entry,base] of [[31,{base:'7'},7],[31,true,12],[32,{base:90},4],[32,{base:'2'},2],[33,true,0],[34,true,0],[35,true,0]]){
+  const id='s'+ch;
+  const slot={lostForest:{campaign:true,done:true,college:true,signature:'moon'},
+    nights:'4',k:{shade:'12'},sk:{build:'124',wood:-2,mine:0,extra:77},caches:{4:[0,1,'1','2',3,4]},
+    nq:{on:{[id]:entry}}};
+  restoreTerm(slot,glassBook);
+  assert.equal(slot.nq.on[id].base,base);
+  assert.equal(slot.nq.done['s'+(ch-1)],1);
+  assert.equal(slot.nq.done[id],undefined);
+  assert.deepEqual(slot.sk,{build:124,wood:0,mine:0,extra:77});
+  assert.deepEqual(slot.caches[4],[0,1,2,3,4]);
+  const again=JSON.parse(JSON.stringify(slot));
+  restoreTerm(again,glassBook);
+  assert.deepEqual(again,slot);
+  assert.ok(returns[id].offer&&returns[id].wait&&returns[id].done);
+  assert.equal(termChapters({mode:'hardcore'})[id],undefined);
+}
+assert.match(termChapters({signature:'moon'}).s32.done,/crescent/);
+assert.match(termChapters({signature:'name'}).s32.done,/first letter/);
+assert.doesNotMatch(returns.s32.done,/crescent|first letter/);
+console.log('Glassreach tags, dawn, torn skill ledgers, signatures and cache counts passed');

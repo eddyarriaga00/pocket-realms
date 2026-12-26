@@ -149,7 +149,7 @@ export async function loadKnight(base){
     }:null;
     const stories=Object.create(null);
     const name=[null,'Elias','Amelia',null,'Sen','Elena','Daniel'][id];
-    const unarmed={3:'Nettle',4:'Ilsa'}[id];
+    const unarmed={2:'Sable',3:'Nettle',4:'Ilsa'}[id];
     if(unarmed){
       const dress=range(start[common],start[scabbard]);
       stories[unarmed]=()=>({...textures,geometry:dress,sheathed:dress});
@@ -209,8 +209,9 @@ const early=[null,[263,218,347,61],[772,226,350,62],[1289,227,350,62],
   [265,735,863,63],[776,735,864,66],[1296,729,862,63]].map(f=>f&&new T.Vector4(...f));
 const nose=[null,[293,302],[301,309],[301,310],[814,818],[809,819],[803,817]].map(n=>n&&new T.Vector2(...n));
 // Story cast share the knight rigs and face maps but own their dyes.
-const keeperId={Elias:1,Daniel:2,Elena:3,Sen:4,Ilsa:5,Bram:6,Pell:7,Nettle:8,Vara:9,Wren:10,Leo:-1,Lily:-2,Amelia:-3};
+const keeperId={Elias:1,Daniel:2,Elena:3,Sen:4,Ilsa:5,Bram:6,Pell:7,Nettle:8,Vara:9,Wren:10,Sable:11,Leo:-1,Lily:-2,Amelia:-3};
 const household={
+  Sable:['#761d3a','#211c2d','#ddb76a','#78f2ff','#e5b498','#6590ac'],
   Wren:['#195456','#b4d2cf','#deb882','#73ffe2','#ba805e','#5db4ae'],
   Vara:['#3e6f85','#693821','#da8743','#71d8df','#cd926b','#87582b'],
   Nettle:['#226451','#415439','#ffbf77','#d7614e','#ffd2a6','#b9612d'],

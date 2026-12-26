@@ -1,7 +1,7 @@
 // Isolated mobile save. Stage walks to each door and service desk.
 const assert=require('node:assert/strict');
 const {webkit}=require('playwright');
-const tide=process.env.FLOOR==='3';
+const floor=Number(process.env.FLOOR||2),tide=floor===3,prism=floor===4;
 (async()=>{
  const b=await webkit.launch({executablePath:process.env.WEBKIT});
  try{
@@ -22,7 +22,7 @@ const tide=process.env.FLOOR==='3';
         inside(){return ROOM.view()?.L.kiln},
         service(k){
           const v=ROOM.view();
-          const [,x,y,,d]=v.L.pieces.find(p=>p[5].act?.do==='legacy:'+k);
+          const [,x,y,,d]=v.L.pieces.find(p=>p[5].act?.do===(k.startsWith('menu:')?k:'legacy:'+k));
           Object.assign(P,{x:(v.x+x)*T,y:(v.y+y+d/2+.41)*T});r3.recentre();
           return ROOM.action()?.act.do;
         },
@@ -43,17 +43,18 @@ const tide=process.env.FLOOR==='3';
           const wave=enemies.filter(e=>e.raid&&!e.dead);
           return [!!wave.length,wave.every(e=>!warded(e)),dist(raidAt(),P)>440];
         },
-        state(){return [FLOOR,!!P.stats.nq.on[FLOOR===3?"s21":"s11"],P.stats.lostForest.signature,P.stats.civic?.books]}
+        state(){return [FLOOR,!!P.stats.nq.on[FLOOR===4?"s31":FLOOR===3?"s21":"s11"],P.stats.lostForest.signature,P.stats.civic?.books]}
       };
     `});
    });
-   await p.addInitScript(tide=>{
+   await p.addInitScript(floor=>{
+    const prism=floor===4,tide=floor===3;
     const key='pocketrealms.save.v2';
     if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({
-     v:3,wv:3,name:'Aster',x:tide?2648:3240,y:tide?3814:3126,hp:170,maxHp:170,food:90,warm:100,inv:{wood:7,tonic:3},
-     lvl:7,floor:tide?3:2,blade:3,t:.28,day:3,stats:{
-      lostForest:{campaign:true,edition:1,mode:'standard',age:18,step:21,done:true,college:true,seen:{dispatch:'line'},signature:'moon'},nq:{done:{[tide?"s20":"s10"]:1},on:{}}}}));
-   },tide);
+     v:3,wv:3,name:'Aster',x:prism?2520:tide?2648:3240,y:prism?3414:tide?3814:3126,hp:170,maxHp:170,food:90,warm:100,inv:{wood:7,tonic:3},
+     lvl:7,floor,blade:3,t:.28,day:3,stats:{
+      lostForest:{campaign:true,edition:1,mode:'standard',age:18,step:21,done:true,college:true,seen:{dispatch:'line'},signature:'moon'},nq:{done:{[prism?"s30":tide?"s20":"s10"]:1},on:{}}}}));
+   },floor);
    const start=async()=>{
     await p.tap('#start.ready #tapGo');
     await p.waitForSelector('body.playing #boot.out',{state:'attached'});
@@ -67,9 +68,9 @@ const tide=process.env.FLOOR==='3';
       const n=__game.npcs().find(n=>n.id===actor);
       Object.assign(__game.P,{x:n.x+16,y:n.y+15});
       __game.openTalk(n);
-    },tide?'wren':'vara');
-    assert.deepEqual(await p.evaluate(()=>__game.cineS),{q:tide?'s21':'s11',st:'offer'});
-    if(decline){await p.waitForTimeout(1350);await snap(tide?'Wren':'Vara')}
+    },prism?'sable':tide?'wren':'vara');
+    assert.deepEqual(await p.evaluate(()=>__game.cineS),{q:prism?'s31':tide?'s21':'s11',st:'offer'});
+    if(decline){await p.waitForTimeout(1350);await snap(prism?'Sable':tide?'Wren':'Vara')}
     await p.tap('#cineSkip');
     await p.tap('#talkBtns [data-talk='+(decline?'bye':'accept')+']');
     assert.equal((await state())[1],!decline);
@@ -84,7 +85,7 @@ const tide=process.env.FLOOR==='3';
     await talk(true);
     await talk(false);
     await p.reload();await start();
-    assert.deepEqual((await state()).slice(0,3),[tide?3:2,true,'moon']);
+    assert.deepEqual((await state()).slice(0,3),[floor,true,'moon']);
     for(const k of ['guild','smith','inn','school','library','hospital','police','tower']){
       const action=await p.evaluate(k=>vTest.door(k),k);
       assert.equal(action[0],'Enter',k);
@@ -92,6 +93,27 @@ const tide=process.env.FLOOR==='3';
       await p.tap('#bUse');await p.waitForTimeout(425);
       await p.waitForFunction(()=>vTest.inside());
       if(['guild','smith'].includes(k))await snap('room-'+k);
+      if(k==='inn'||k==='hospital'){
+        const action='menu:'+(k==='hospital'?'water':prism?'star':tide?'heron':'kiln');
+        assert.equal(await p.evaluate(d=>vTest.service(d),action),action);
+        await p.waitForTimeout(440);await p.tap('#bUse');
+        await p.waitForSelector('#roomSheet.open');
+        const menu=await p.innerText('#roomSheet');
+        assert.match(menu,/mon/);
+        assert.doesNotMatch(menu,/[$]|wallet/);
+        if(k==='hospital')assert.match(menu,prism?/Shard Ward/i:tide?/Salt Ward/i:/Burn Ward/i);
+        await p.waitForTimeout(350);await snap(k+'-menu');
+        assert.equal(await p.evaluate(()=>{
+          const btn=document.querySelector('#roomSheet [data-r=buy]');
+          const r=btn.getBoundingClientRect();
+          return r.top>=0&&r.bottom<=innerHeight&&btn.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+        }),true);
+        if(k==='inn'){
+          await p.tap('#roomSheet [data-r=buy]');
+          await p.waitForSelector('#roomSheet.open',{state:'detached'});
+        }else await p.tap('#roomSheet [data-r=x]');
+        await p.evaluate(()=>vTest.exit());
+      }
       if(k==='library'||k==='police'){
         const desk=k==='library'?'Library':'Police';
         assert.equal(await p.evaluate(d=>vTest.service(d),desk),'legacy:'+desk);
@@ -114,7 +136,7 @@ const tide=process.env.FLOOR==='3';
       await p.waitForFunction(()=>!vTest.inside());
     }
     await p.reload();await start();
-    assert.deepEqual(await state(),[tide?3:2,true,'moon',[0]]);
+    assert.deepEqual(await state(),[floor,true,'moon',[0]]);
     await p.evaluate(()=>vTest.door('police'));
     await p.waitForTimeout(450);await p.tap('#bUse');
     await p.waitForFunction(()=>vTest.inside());
@@ -127,7 +149,7 @@ const tide=process.env.FLOOR==='3';
     await p.evaluate(()=>vTest.door('smith'));
     assert.deepEqual(await p.evaluate(()=>vTest.testRaid()),[true,true,true]);
     assert.deepEqual(errors,[]);
-    console.log(width,tide?'Tidewood':'Cinderfall','eight doors, the archive and interrupted writ passed');
+    console.log(width,prism?'Glassreach':tide?'Tidewood':'Cinderfall','eight doors, the archive and interrupted writ passed');
    }catch(e){await snap('error');console.log(await state(),errors);throw e}
    finally{await p.close()}
   }

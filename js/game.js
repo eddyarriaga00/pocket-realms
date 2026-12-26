@@ -3593,7 +3593,7 @@ function useAction() {
   const plot = walls.find(w => w.piece === 'plot' && !w.gone && w.g >= 1 && Math.abs(w.x - P.x) < 14 && Math.abs(w.y - 4 - P.y) < 14);
   if (plot) { const _a = { k: 'Pick', plot }; if (useOk(_a)) return _a; }
   const hb = clock.night && !boss && (walls.find(w => w.piece === 'hbed' && !w.gone && Math.hypot(w.x - P.x, w.y - 4 - P.y) < 26)
-    || world.town?.harbour && bed && !bed.gone && dist(P,bed)<26 && bed);
+    || (world.town?.harbour||world.town?.prism) && bed && !bed.gone && dist(P,bed)<26 && bed);
   if (hb) { const _a = { k: 'Sleep', hb }; if (useOk(_a)) return _a; }
   const near = pc => walls.find(w => w.piece === pc && !w.gone && Math.hypot(w.x - P.x, w.y - 6 - P.y) < 26);
   const fz = near('furnace'); if (fz && (P.inv.meat > 0 || P.inv.fish > 0)) { const _a = { k: 'Cook all', fz }; if (useOk(_a)) return _a; } if (fz && P.inv.stone >= 4 && P.inv.wood >= 1) { const _a = { k: 'Smelt', fz }; if (useOk(_a)) return _a; }
@@ -4257,6 +4257,7 @@ function confirmKit(){
     bed={x,y,type:'bed',solid:false,r:0};world.add(bed);
   }else{
     mkPiece(x,y,id).pop=.2;P.stats.walls++;
+    if(P.stats.lostForest?.college&&P.stats.lostForest.mode!=='hardcore')skillUp('build');
   }
   pack(id,-1);
   if(id==='floor'&&packed(id)>0){
@@ -5402,6 +5403,7 @@ function duelTick(dt) {
 function face(sel, look, o) { const c = typeof sel === 'string' ? $(sel) : sel; if (!c || !r3) return; const im = r3.portrait(look, o); if (!im) return; if (c.width !== im.width) { c.width = im.width; c.height = im.height; } const x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0); }
 const NPC_AV = { ilsa: 2, bram: 6, pell: 6, nettle: 3, ada: 5, sable: 1, wren: 2, vara: 1 };
 function npcX(n) {
+  if(world.town?.prism&&n.id==='sable')return {sword:false,avatar:2,age:18,relation:'Sable'};
   if(world.town?.harbour&&n.id==='wren')return {sword:false,avatar:4,age:18,relation:'Wren'};
   if(world.town?.kiln&&n.id==='vara')return {sword:false,avatar:3,age:18,relation:'Vara'};
   const actor=P.stats.lostForest?.college && termCast.get(n.id);
@@ -6114,7 +6116,7 @@ function cineStart(n, q, st) {
   if(!P.stats.lostForest?.college && st==='offer' && q.id==='s1' && P.stats.opening?.done && !P.stats.opening.skipped)
     speech="Zero. That’s what my reader says. See the three patches of static past the city lights? Break those slimes and let me scan you again. If that number changes, we’ll know you can grow without a licence.";
   if(!P.stats.lostForest?.college && st==='offer' && q.id==='s2' && bramMemory(P.stats.opening))speech=bramMemory(P.stats.opening)+' '+speech;
-  const register=!!P.stats.lostForest?.college&&(guidedLesson(q)||world.town?.kiln&&n.id==='vara'||world.town?.harbour&&n.id==='wren');
+  const register=!!P.stats.lostForest?.college&&(guidedLesson(q)||world.town?.kiln&&n.id==='vara'||world.town?.harbour&&n.id==='wren'||world.town?.prism&&n.id==='sable');
   document.body.classList.toggle('registerTalk',register);
   cine = { n, q, st, pages: cinePages(speech), i: 0, k: 0, margin: false, register };
   $('#cine').setAttribute('aria-hidden','false'); document.body.classList.add('scene'); paused = true; holdAtk = false; input.x = input.y = 0;
@@ -6345,6 +6347,7 @@ function houseConversation(n,step=''){
 }
 // Keep the later shops (including Vara's wisp) available for the college lessons.
 function traderStock(n){
+  if(world.town?.harbour&&n.id==='wren'&&P.stats.nq?.on?.s34)return {...n.shop,cfish:8};
   return ((exploringEclipse() || (inTale() && n.id==='kaji')) && roadTraders[n.id]?.stock) || n.shop;
 }
 function traderRole(n){
@@ -8008,7 +8011,7 @@ function trackRequest(id) {
 // A resumed student may have no arrival flag. The next incomplete lesson
 // is the default route, never a saved pin that would replace a player's errand.
 function guidedLesson(q){
-  return q?.ch<=13||(q?.ch<=30&&P.stats.lostForest?.mode!=='hardcore');
+  return q?.ch<=13||(q?.ch<=35&&P.stats.lostForest?.mode!=='hardcore');
 }
 function collegeAssignment(){
   const f=P.stats.lostForest;
@@ -8046,7 +8049,12 @@ const lessonOffers={
   s27:['The seventh voice','Bring Wren’s letter to Ilsa at the register.'],
   s28:['One low peg','Bram has drawn a plan for a hall.'],
   s29:['The last crossing','Find Wren at the landing before ringing the bell.'],
-  s30:['Read the returns','Find Pell at his counter.']
+  s30:['Read the returns','Find Pell at his counter.'],
+  s31:['White tags','Look for Sable at the brass star.'],
+  s32:['The second copy','Ask Sable what happens at dawn.'],
+  s33:['Hands that learn','Meet Sable in the square.'],
+  s34:['Supper for three','Find Vara at the kiln.'],
+  s35:['Steam and ink','Take Vara’s number to Nettle.']
 };
 function lessonTask(q){
   switch(q.id){
@@ -8108,6 +8116,17 @@ function lessonTask(q){
       if(boss)return ['Tide Keeper',boss.rage?'Spirals follow the ring. Keep moving.':'Watch its hands. Dodge through the ring.'];
       if(clock.hollowAt)return ['Draw out the Keeper',nearWard(P.x,P.y,5)?'Leave the landing. Cross the ward into open land.':'Listen for Wren.'];
       return ['Forty voices','Ring the Tide Bell at the shrine.'];
+    case 's31':return ['White tags','Hunt sentinel shades beyond the ward. More appear after dark.'];
+    case 's32':return ['Keep watch · '+gameTime(),clock.night&&homeBed()&&!clock.hollowAt?
+      'Sleep at your bed or wait in Glassreach until 06:00.':'Stay in Glassreach until 06:00. You can explore while you wait.'];
+    case 's33':{
+      let best='wood';
+      for(const id in SKILLS)if((P.stats.sk?.[id]||0)>(P.stats.sk?.[best]||0))best=id;
+      const task={wood:'Chop trees',mine:'Mine stone',fish:'Fish on Floor 3',cook:'Cook at a fire',build:'Place building pieces'};
+      return ['Reach skill level 6',task[best]+' for '+SKILLS[best][0]+' ('+(P.stats.sk?.[best]||0)+'/125). Any craft counts.'];
+    }
+    case 's34':return ['Supper for three','Grill fish at a campfire or trade with Wren on Floor 3. Bring three to Vara.'];
+    case 's35':return ['Six impressions','Open six caches on one floor. Here · '+(P.stats.caches?.[FLOOR]?.length||0)+'/6.'];
     case 's30':return ['Honoured','Complete a request (+10) or clear a trial (+8).'];
     case 's24':return ['Out of step','Defeat a ★ rare creature beyond the ward. Any floor counts.'];
     case 's20':return ['A second signature','Speak to Ilsa. Ask about A Column for Returns.'];
@@ -8174,7 +8193,9 @@ function lessonFloor(q){
   // Ilsa gives and receives the letter on the first floor. The trial
   // is in Tidewood only while the seal on the letter is still intact.
   if(q.id==='s27')return nq().on.s27&&!nqProg(q)?3:1;
-  if(q.id==='s28'&&nq().on.s28&&nqProg(q)<q.n)return FLOOR;
+  if(['s28','s33','s35'].includes(q.id)&&nq().on[q.id]&&nqProg(q)<q.n)return FLOOR;
+  if(q.id==='s34'&&nq().on.s34&&nqProg(q)<q.n)
+    return (P.inv.fish||0)+(P.inv.cfish||0)>=q.n?FLOOR:3;
   // Wren accepts a rare on any shore. Only send the hunter home once
   // it is time for the handoff.
   if(q.id==='s24'&&nq().on.s24&&!nqProg(q))return FLOOR;
@@ -8202,7 +8223,9 @@ function lessonJournal(q,giver){
 function lessonStep(q){
   const active=nq().on[q.id],p=active?nqProg(q):0;
   const [title,hint]=FLOOR!==lessonFloor(q)?
-    (q.id==='s27'&&lessonFloor(q)===3?['Travel to the Sump','Take the Ascent Gate to Floor 3. Find the trial altar.']:
+    (lessonFloor(q)===4?['Travel to Glassreach','Take the Ascent Gate to Floor 4. Find Sable at the brass star.']:
+     q.id==='s34'&&lessonFloor(q)===3?['Supper for three','Take the gate to Floor 3. Trade with Wren or catch your own fish.']:
+     q.id==='s27'&&lessonFloor(q)===3?['Travel to the Sump','Take the Ascent Gate to Floor 3. Find the trial altar.']:
      lessonFloor(q)===3?['Tidewood landing','Take the Ascent Gate to Floor 3. Find Wren by the lanterns.']:
      lessonFloor(q)===2?['Travel to Ashgrove','Take the Ascent Gate to Floor 2. Meet Vara in Cinderfall.']:
       ['Return to Aetheris','Take the Ascent Gate to Floor 1. Find '+cast.get(q.from).name+'.']):
@@ -8251,12 +8274,16 @@ function questTarget() {
       if (nqProg(x) >= x.n) return n || world.objects.find(o => o.type === 'gate');
       if (x.floor && FLOOR !== x.floor && (x.local || x.t === 'hunt' || x.t === 'trial')) return world.objects.find(o => o.type === 'gate');
       if (!n && x.t === 'boss') return world.objects.find(o => o.type === 'gate');
-      if(x===lesson&&(id==='s4'||id==='s14'))return nextCache();
+      if(x===lesson&&(id==='s4'||id==='s14'||id==='s35'))return nextCache();
+      if(x===lesson&&id==='s34'){
+        if((P.inv.fish||0)+(P.inv.cfish||0)>=x.n)return fires.find(f=>f.fuel>0&&!f.gone);
+        return npcs.find(actor=>actor.id==='wren');
+      }
       if(x===lesson&&(id==='s15'||id==='s25'))return n;
       if(x===lesson&&id==='s26')return P.inv.rod?(fishing?null:tideBank()):n;
       if(x===lesson&&id==='s29'&&clock.hollowAt&&vigilEntry())
         return nearWard(P.x,P.y,5)?westSite():null;
-      if(x===lesson&&id==='s21')return clock.night&&!clock.hollowAt?homeBed():null;
+      if(x===lesson&&(id==='s21'||id==='s32'))return clock.night&&!clock.hollowAt?homeBed():null;
       if(x===lesson&&id==='s23'&&!clock.night)return null;
       if(x===lesson&&id==='s24'){
         const live=enemies.find(e=>e.rare&&!e.dead&&!e.warden&&!e.dying);
@@ -8278,7 +8305,7 @@ function questTarget() {
         if (target) return target;
         // Don't chase an endlessly receding waypoint at noon or once the
         // student has reached the search area. A live pack takes priority.
-        if(x===lesson&&id==='s23'&&!nearWard(P.x,P.y,6))return null;
+        if(x===lesson&&(id==='s23'||id==='s31')&&!nearWard(P.x,P.y,6))return null;
         if (kind==='wolf' && FLOOR===1 && (x===lesson || id==='i2')) {
           if (!rimeHours()) return null;
           const safeR=world.town?world.town.r+24:100;
@@ -9893,7 +9920,7 @@ const WB = initWorldBoss({ P, T, sfx, toast, banner, cut: cutPlay, burst, float,
   bar: (on, name, sub) => { const b = $('#bossbar'); if (!on) { if (!boss) { b.classList.remove('on', 'wb'); document.body.classList.remove('boss'); } return; } b.querySelector('b').textContent = name; b.querySelector('small').textContent = sub; b.classList.remove('stag'); b.classList.add('on', 'wb'); b.style.top = $('#pframe').getBoundingClientRect().bottom / UIZ + 6 + 'px'; document.body.classList.add('boss'); },
   busy: () => boss || trial || duel || raid ? 'Not now. Finish the fight first.' : null });
 const FAUNA = initFauna({ inB: (x, y) => SITE.inB(x / T, y / T, 0.35), lane: (x, y) => SITE.lane(x / T, y / T), P, T, sfx, toast, burst, float, rand, world: () => world, city: () => world.town && world.town.city || null, floor: () => FLOOR, onPet: () => { P.stats.petted = (P.stats.petted || 0) + 1; } });
-const CIVIC = initCivic({ kiln:()=>!!world.town?.timber, harbour:()=>!!world.town?.harbour, P, $, esc, sfx, toast, banner, give, gainXP, addGp, save, cash, T, skill: (k, n) => SK.gain(k, n), setMark: m => setMark(m), spot: (lo, hi) => {
+const CIVIC = initCivic({ kiln:()=>!!world.town?.timber, harbour:()=>!!world.town?.harbour, prism:()=>!!world.town?.prism, P, $, esc, sfx, toast, banner, give, gainXP, addGp, save, cash, T, skill: (k, n) => SK.gain(k, n), setMark: m => setMark(m), spot: (lo, hi) => {
     const gate=world.town?.timber&&gateAt();
     return gate?{x:gate.x/T,y:gate.y/T}:citySpot(lo,hi);
   }, clockDay: () => clock.day, feat: () => checkFeats(),
@@ -13763,10 +13790,11 @@ const G3 = {
     for (const w of wrecks) if (w.t > 0) out.push({ x: w.x / T, y: w.y / T, k: 1, fire: w.t > 30, wreck: Math.min(1, w.t / 12) }); return out; }, get photoPose() { return photoOn ? phPose : (LIFE.cooking || LIFE.eating) ? 'talk' : ''; }, get swim() { return !!P.swim; }, get fireworks() { const C = FLOOR === 1 && world.town && world.town.city; if (!C || !clock.night || clock.rain || indoor || clock.t < 0.66) return null; const x = (C.si + 0.5) * T, y = (C.sj + 0.5) * T; return Math.hypot(P.x - x, P.y - y) < 140 * T ? { x, y } : null; },
   fwSound: (k, x, z) => { const d = Math.hypot(x * T - P.x, z * T - P.y) / T; setTimeout(() => sfx(k === 'boom' ? (d < 58 ? 'fwBoom' : 'fwFar') : 'fwLaunch'), Math.min(2500, d * 22)); if (k === 'boom' && !(P.stats.fwSeen === clock.day)) { P.stats.fwSeen = clock.day; P.stats.fireworks = (P.stats.fireworks || 0) + 1; toast('Fireworks over Aozora! Drag the view upward to watch.', 3400); } }, get ice() { return ice; }, shardsNear: (x, y, r) => SHARDS.visible(x, y, r), auraOf: e => ELEM.aura(e), shieldOf: e => e.shield ? { el: e.shield.el, k: e.shield.hp / e.shield.max, f: e.shield.flash || 0 } : null, get stars() { return WANTED.stars; }, get impacts() { return impacts; }, get critters() { return critters; },
   eVar, get thugs() { return BRAWL.view(); }, get workout() { return P.workout; }, get glider() { return GLD.on; }, get fishing(){return fishing;}, get board() { return SKATE.view(); }, get cut() { return !SET.reduceMotion && CUTS && CUTS.view(); }, get cinePage() { return cine ? (cine.margin ? 9 : cine.i) : -1; }, get fightMarks() { return BRAWL.marks(); }, get ribbons() { return ribbons; }, get ghosts() { return ghosts; }, get rooms() { return rooms; },
+  get tagPage(){return cine?.n.id==='sable'&&cine.q?.id==='s31'&&cine.st==='ready'&&!cine.margin&&cine.i>0},
   get junPage(){return cine?.n.id==='wren'&&cine.st==='ready'&&!cine.margin&&cine.i>0&&
     (cine.q.id==='s22'||cine.q.id==='s23')},
   get measureScene(){return this.registerScene&&cine.q.id==='s6'&&cine.st},
-  get registerScene(){return !!cine?.register&&!SET.reduceMotion&&(FLOOR===1||world.town?.kiln&&cine.n.id==='vara'||world.town?.harbour&&cine.n.id==='wren')&&!G3.indoor},
+  get registerScene(){return !!cine?.register&&!SET.reduceMotion&&(FLOOR===1||world.town?.kiln&&cine.n.id==='vara'||world.town?.harbour&&cine.n.id==='wren'||world.town?.prism&&cine.n.id==='sable')&&!G3.indoor},
   get cineSpeaking(){return !!cine&&!cine.margin&&cine.k<cine.pages[cine.i].length},
   get trial() { return trial; }, get indoor() { return indoor || KON.inside || SUB.inside || HOME.inside || ROOM.inside; }, get talkNpc() { return talkNpc; }, get cine() { if (SET.reduceMotion) return null; return (cine && cine.n) || (BOND && BOND.focus) || null; }, get target() { const t = P.target; return t && !t.dead && !P.dead ? t : null; },
   get building(){return buildOn && !P.dead;},

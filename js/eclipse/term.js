@@ -93,10 +93,14 @@ export function restoreTerm(stats,quests){
       else delete scores[floor];
     }
   }
+  if(stats.sk!=null){
+    const skills=stats.sk=ledger(stats.sk);
+    for(const k of ['wood','mine','fish','build','cook'])if(k in skills)skills[k]=countOf(skills[k])??0;
+  }
   if(!q)return;
   const on=q.on??={},done=q.done??={};
   // Early builds kept a boolean acceptance flag for value-based goals.
-  for(const id of ['s8','s10','s16','s19','s22','s27','s29'])if(on[id]&&!record(on[id]))on[id]={base:0};
+  for(const id of ['s8','s10','s16','s19','s22','s27','s29','s33','s34','s35'])if(on[id]&&!record(on[id]))on[id]={base:0};
   if(on.s20?.heard&&!record(on.s20.heard))on.s20.heard=ledger(on.s20.heard);
   // Stars and hall pieces count on every floor. A torn baseline must
   // never turn a lifetime tally into instant credit for this lesson.
@@ -230,6 +234,36 @@ export function termChapters(f){
         offer:'I keep the returns under lock and key. You’d think they’d let me show you your own page. Honoured standing, they said. I’ll keep my finger in the book for you.',
         wait:'Earn 160 standing from requests, trials and gate defence. Then come back to the counter.',
         done:'More than half the book has crossed the line. Jun asked what I’ll sell when we get home. When. I wrote that down, too. Take the Ascent Gate to Glassreach. Ask for Sable.'
+      },
+      s31:{
+        offer:'You came through alone. Why did five shadows follow you? Out past the ward, look at the white tags on the sentinels. I need all five laid side by side.',
+        wait:'Defeat five sentinel shades here in Glassreach. We’ll read their tags through the lens.',
+        done:'Hold the lamp steady. Let me turn these over. The grooves are too fine to read until the light catches them. There. Can you see it? Five copies of the same number. Ten thousand and one. Yours. Someone has drawn a line through every one.',
+        beat:'Five shadows came through the gate with me. Each wore a tag with my number crossed out.'
+      },
+      s32:{
+        title:'The Second Copy',
+        offer:'The glass goes blank at six. Yesterday I lost the names of both my sisters. Pell sent me a second sheet. Put your hand here. When the bell goes, I’ll read you back.',
+        wait:'Stay in Glassreach until six in the morning. Sleep if you like. I’ll keep the lamp lit.',
+        done:'For a minute the pane was empty. '+(f.signature==='moon'?'Then a little crescent came through in Pell’s ink. You cut that mark at Bram’s post, didn’t you?':f.signature==='name'?'Then your first letter came through, leaning just the way you carved it at Bram’s post. The others followed.':'Then a smudge of Pell’s ink came through. I could read your name again.')+' I put my sisters’ names on the back.',
+        beat:'Sable kept a second copy in Pell’s ink. When the glass forgot me, she read me back.'
+      },
+      s33:{
+        offer:'Watch my hand in the glass. Every stitch comes out crooked in exactly the same place. Try something you know better than I do. Can you teach the other hand a new way?',
+        wait:'Reach level six in woodcutting, mining, cooking, building or fishing. You can practise on any floor.',
+        done:'Three hands followed yours. On the last pass they all tried something different. I should tell Vara. She and Maren are trying to remember the night the stair opened. Take them some supper, will you?'
+      },
+      s34:{
+        offer:'Maren remembers smoke. I remember fish skin sticking to the grate. If we make the same supper, maybe the rest will come back. Three grilled fish. Wren still sells them at the landing.',
+        wait:'Bring three grilled fish. Try Wren at the landing on Floor 3 or grill your catch at a campfire.',
+        done:'That smell. I was looking up through the smoke. A woman leaned over the top rail, waving both arms. She was warning us back. Her tag said 0001. Ask Nettle where she saw that number.',
+        beat:'Vara remembered a woman on the highest stair trying to wave everyone back. Her tag read 0001.'
+      },
+      s35:{
+        goal:'Open six hidden caches on the same floor',
+        offer:'On the corner of a wrapper. The caches have a little of that same paper under the lids. Six pieces from one floor should be enough to read the watermark. We can use the ones you’ve already opened.',
+        wait:'Six impressions from one floor. Bring them here and I’ll put the kettle on.',
+        done:'There, where the steam curls the edge. Ada Quill. She drew the very first plan of the tower. The ink’s fading as we speak. Get back to Sable. If anyone can keep a name from disappearing, she can.'
       },
       s20:{
         wait:'Find Ilsa at the Aetheris register. Ask her to sign A Column for Returns. Then come back here.',

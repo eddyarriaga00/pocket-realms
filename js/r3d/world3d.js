@@ -1,3 +1,4 @@
+import {meridian,lensRoom} from './meridian.js';
 import {firingRoom,kilnPaving,tideLanding,chartHouse} from './cinderfall.js';
 import {bladeTrail} from './blade-trails.js';
 import {insertCamera} from './inserts.js';
@@ -542,6 +543,7 @@ export async function createR3D(G) {
     }
     yield .8;
     lights.rebuild(world.coast,hRaw,world.sites);
+    if(world.town?.prism)land.add(meridian(world.spawn.x/TS,world.spawn.y/TS,hRaw));
     if(world.town?.harbour)land.add(tideLanding(world.spawn.x/TS,world.spawn.y/TS,hRaw));
     if(world.town?.kiln)land.add(kilnPaving(world.spawn.x/TS,world.spawn.y/TS,hRaw));
     if(coastalRise){
@@ -3116,9 +3118,11 @@ export async function createR3D(G) {
   const collegeLooks=new Map();
   for(const [id,{avatar,relation}] of termCast)
     collegeLooks.set(id,look3({avatar},{sword:false,age:18,relation}));
+  const sableLook=look3({avatar:2},{sword:false,age:18,relation:'Sable'});
   const wrenLook=look3({avatar:4},{sword:false,age:18,relation:'Wren'});
   const varaLook=look3({avatar:3},{sword:false,age:18,relation:'Vara'});
   function residentLook(actor,npc){
+    if(npc&&world.town?.prism&&actor.id==='sable')return sableLook;
     if(npc&&world.town?.harbour&&actor.id==='wren')return wrenLook;
     if(npc&&world.town?.kiln&&actor.id==='vara')return varaLook;
     if(npc && G.P.stats.lostForest?.college && collegeLooks.has(actor.id))return collegeLooks.get(actor.id);
@@ -4915,7 +4919,7 @@ export async function createR3D(G) {
       const talk=focused?G.cineSpeaking:G.talkNpc===n||!!n.cutTalk;
       person(n,residentLook(n,true),n.x,n.y,focused?facing:null,dt,{
         idleYaw:facing,talk,dance:!focused&&!!n.party,snap:focused?45:5,
-        still:focused,listening:focused&&!talk,testimony:focused?n.id:null,measure:focused&&G.measureScene
+        still:focused,listening:focused&&!talk,testimony:focused?(G.tagPage?"turnTags":n.id):null,measure:focused&&G.measureScene
       });
     }
     let shades=0;
@@ -5871,7 +5875,7 @@ export async function createR3D(G) {
   let boundFactory,boundPending=false,boundRetry=0;
   const clearing=new T.Group(),borough=new T.Group();
   scene.add(clearing,borough);
-  let register,kilnRoom,charts,measure,watchBackdrop;
+  let register,kilnRoom,charts,lensStudio,measure,watchBackdrop;
   // A neutral sweep behind the live rig. Draw it at the far plane on
   // the portrait layer so grass and navigation marks never cover the face.
   function watchStudio(){
@@ -6546,7 +6550,16 @@ export async function createR3D(G) {
         // A private room on its own render layer. Outdoor walls and traffic
         // cannot block this lens, even if the smith is beside a gate.
         registerShot(camera,cutLook,P,n,TS,gy(n.x,n.y),pg,pageT,G.measureScene,G.gentle);
-        if(G.junPage){
+        if(G.tagPage){
+          const x=n.x/TS,z=n.y/TS,ground=gy(n.x,n.y);
+          const yaw=Math.atan2(camera.position.x-x,camera.position.z-z);
+          const s=Math.sin(yaw),c=Math.cos(yaw),wide=camera.aspect>=1.15;
+          const span=((wide?1.18:.6)+(G.gentle?0:.08*Math.max(0,1-pageT/3)))/camera.aspect;
+          const distance=span/Math.tan(camera.fov*Math.PI/360);
+          const side=wide?span*camera.aspect*.665:0;
+          camera.position.set(x+s*(.72+distance)+c*side,ground+1.045,z+c*(.72+distance)-s*side);
+          cutLook.set(x+s*.72+c*side,ground+.944-(wide?.035:.26),z+c*.72-s*side);
+        }else if(G.junPage){
           // Cut to the pencil and the scrap at Wren's elbow, keeping both
           // outside the landscape text column and above portrait captions.
           const x=n.x/TS,z=n.y/TS,ground=gy(n.x,n.y);
@@ -7184,16 +7197,17 @@ export async function createR3D(G) {
     const castMember=registerView&&chars.get(G.cine);
     const mask=camera.layers.mask;
     if(castMember){
-      const firing=G.cine.id==='vara',port=G.cine.id==='wren';
-      if(!register&&!kilnRoom&&!charts){
+      const firing=G.cine.id==='vara',port=G.cine.id==='wren',glass=G.cine.id==='sable';
+      if(!register&&!kilnRoom&&!charts&&!lensStudio){
         for(const light of [hemi,sun,...lamps])light.layers.enable(2);
       }
       const b=castMember.ch.root;
       framedSpeaker=frameRig(framedSpeaker,b);
       if(firing&&!kilnRoom){kilnRoom=firingRoom();scene.add(kilnRoom)}
       if(port&&!charts){charts=chartHouse();scene.add(charts)}
-      if(!firing&&!port&&!register){register=makeRegister();scene.add(register)}
-      const interior=port?charts:firing?kilnRoom:register;
+      if(glass&&!lensStudio){lensStudio=lensRoom();scene.add(lensStudio)}
+      if(!glass&&!firing&&!port&&!register){register=makeRegister();scene.add(register)}
+      const interior=glass?lensStudio:port?charts:firing?kilnRoom:register;
       interior.position.copy(b.position);
       // Outdoor lights are rebuilt every frame. Reuse their slots for a
       // warm key and cool window fill without compiling a new light count.
@@ -7204,15 +7218,16 @@ export async function createR3D(G) {
       const lens=Math.atan2(camera.position.x-b.position.x,camera.position.z-b.position.z);
       const along=Math.sin(lens),across=Math.cos(lens);
       key.position.set(b.position.x+along-.67*across,b.position.y+1.61,b.position.z+across+.67*along);
-      key.color.set(0xffd7b4);key.intensity=3.7;key.distance=6;
+      key.color.set(0xffd7b4);key.intensity=glass?4.25:3.7;key.distance=6;
       rim.position.set(b.position.x-.42*along+.85*across,b.position.y+1.57,b.position.z-.42*across-.85*along);
-      if(firing||port)interior.rotation.y=lens;
+      if(firing||port||glass)interior.rotation.y=lens;
+      if(glass)interior.userData.pose(t,G.gentle,G.tagPage,pageT);
       if(port){
         const done=P.stats.nq?.done;
         charts.userData.pose(t,G.gentle,G.clock.night,G.junPage||!!done?.s22,
           !!done?.s23||G.junPage&&!!done?.s22);
       }
-      rim.color.set(port?0x76ffe4:firing?0xff8536:0x85aaff);rim.intensity=firing?3.8:2.55;rim.distance=5;
+      rim.color.set(glass?0x87deff:port?0x76ffe4:firing?0xff8536:0x85aaff);rim.intensity=firing?3.8:2.55;rim.distance=5;
       if(G.measureScene&&!measure)measure=mountMeasure(register);
       measure?.(G.measureScene,b.position,camera.position,G.gentle?1:dt,P.stats.lostForest?.signature,P.name);
       interior.visible=true;
@@ -7259,6 +7274,7 @@ export async function createR3D(G) {
       if(register)register.visible=false;
       if(kilnRoom)kilnRoom.visible=false;
       if(charts)charts.visible=false;
+      if(lensStudio)lensStudio.visible=false;
     }
     if (sightScene.visible) { const ac = R.autoClear; R.autoClear = false; R.setRenderTarget(null); R.clearDepth(); R.render(sightScene, camera); R.autoClear = ac; } // drawn over everything: seen through walls
   }
