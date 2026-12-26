@@ -34,8 +34,14 @@ export function encodeFloor(fires, walls, bed, grave) {
 const located = row => Array.isArray(row) && Number.isFinite(row[0]) && Number.isFinite(row[1]);
 const rows = list => Array.isArray(list) ? list.filter(located) : [];
 
+// Convert legacy quantities before merging another loss into the same bag.
+function recoveredItems(items){
+  if(!items||typeof items!=='object'||Array.isArray(items))return {};
+  return Object.fromEntries(Object.entries(items).map(([k,v])=>[k,savedCount(v)]).filter(([,n])=>n>0));
+}
 // Recover usable builds even when an older save has an incomplete row.
 export function decodeFloor(data) {
+  const items=located(data?.grave)?recoveredItems(data.grave[2]):null;
   return {
     fires: rows(data?.fires).map(([x, y, fuel]) => ({
       x, y, type: 'fire', r: 5, solid: true, fuel: Number.isFinite(fuel) ? fuel : 100
@@ -48,8 +54,8 @@ export function decodeFloor(data) {
       return w;
     }),
     bed: located(data?.bed) ? { x: data.bed[0], y: data.bed[1], type: 'bed', r: 0, solid: false } : null,
-    grave: located(data?.grave) ? {
-      x: data.grave[0], y: data.grave[1], items: data.grave[2] || {}, type: 'grave', r: 0, solid: false
+    grave: items&&Object.keys(items).length ? {
+      x: data.grave[0], y: data.grave[1], items, type: 'grave', r: 0, solid: false
     } : null
   };
 }
@@ -99,6 +105,17 @@ export function restoreSupplies(player, items, kits) {
     const record = stats[key] = typeof stats[key] === 'object' ? {...stats[key]} : {};
     const map = record[field];
     record[field] = map && typeof map === 'object' ? {...map} : {};
+  }
+  // Don't let a malformed mark hide the recovery route or break the next pin.
+  if(stats.marks!=null){
+    const marks=stats.marks=typeof stats.marks==='object'?{...stats.marks}:{};
+    for(const [floor,pin] of Object.entries(marks)){
+      if(pin==null)continue;
+      const coord=n=>typeof n==='string'&&n.trim()?Number(n):n;
+      const x=coord(pin.x),y=coord(pin.y);
+      if(Number.isFinite(x)&&Number.isFinite(y))marks[floor]={...pin,x,y};
+      else delete marks[floor];
+    }
   }
   if (stats.campKit != null) {
     // An empty array loses named properties such as "bed" during JSON save.

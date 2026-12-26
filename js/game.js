@@ -2810,13 +2810,23 @@ function nearFire(x, y, pad = 0) {
 // Count only exposed simulation time. A menu, a suspended tab, or leaving
 // a safe zone with an empty meter must not immediately cost the last HP.
 let exposureTime = 0;
+// Returning the player's own materials must not earn gathering progress a second time.
+function returnMaterials(){
+  for(const [k,v] of Object.entries(grave.items)){
+    if(ITEMS.includes(k)&&v)P.inv[k]=(P.inv[k]||0)+v;
+  }
+  grave.gone=true;
+  grave=null;
+  renderInv();
+  if(markOf()?.field==='grave')applyMark(null);
+}
 function updateSurvival(dt) {
   if(P.dead)return;
   // grave pickup
   if (grave && Math.hypot(grave.x - P.x, grave.y - P.y) < 12) {
-    for (const [k, v] of Object.entries(grave.items)) if (v) give(k, v, grave.x, grave.y - 10, true);
-    toast('Materials recovered.'); sfx('quest'); grave.gone = true; grave = null;
-    if (markOf()?.field === 'grave') setMark(null); else save();
+    returnMaterials();
+    save(true);
+    toast('Materials recovered.'); sfx('quest');
   }
   // Food and exposure pause in the prologue. Recovery must still run there.
   if(onForestPath())return;
@@ -2896,28 +2906,58 @@ function die(cause = 'Defeated') {
     return;
   }
   burst(P.x, P.y - 14, (P.look.scarf || ['#8a1c24'])[0], 20, 60, 0.8); sfx('hurt'); shake(0.6); slow = 0.8;
-  if(shelter){f.fallen=true;save(true)}
-  const helper = shelter?null:bots.filter(b => dist(b, P) < 340).sort((a, b) => dist(a, P) - dist(b, P))[0];
+  const checkpointFall=!!shelter||fieldCombat();
+  const helper = checkpointFall?null:bots.filter(b => dist(b, P) < 340).sort((a, b) => dist(a, P) - dist(b, P))[0];
   $('#fallPlace').textContent = cause + ' · ' + FLOORS[FLOOR].name + ' · Day ' + clock.day;
   $('#reviveBtn').style.display = helper ? '' : 'none';
   if (helper) $('#reviveBtn').textContent = `Call ${helper.name} · 50% HP`;
   $('#reviveBtn').dataset.bot = helper ? helper.name : '';
-  $('#respawn').textContent = shelter?'Wake at '+shelter:homeBed() ? 'Wake in your bed' : 'Wake at the shrine';
+  const {name:home}=returnHome();
+  $('#respawn').textContent = home==='your bed'?'Wake in your bed':'Wake at '+home;
   const bill = FLOOR === 1 && inCityPx(P.x, P.y, 2) ? MONEY.bill(0.1, 300) : 0; if (bill) FEED.event('wasted'); // downtown, the hospital sends a bill: a tenth of your wallet, never the bank
-  const held = MATERIALS.filter(k => P.inv[k] > recoveryCount(P.stats,k,P.inv[k])), home = shelter||(homeBed() ? 'your bed' : 'the shrine');
-  $('#recoverRoute').hidden = !held.length && !grave;
-  $('#routeBag').checked = !markOf();
-  $('#deadInfo').innerHTML = (bill ? `<div><i>🏥</i><span><b>Hospital bill: −$${bill}</b> from your wallet. Money in the bank is safe; use an ATM.</span></div>` : '') + `<div><i>🪦</i><span>${held.length ? `<b>Your materials stay ${grave ? 'at the previous grave' : 'where you were defeated'}.</b> Walk over the marker to collect them.<span class="loot">${held.map(k => `<span>${img(k, '')}${P.inv[k]}</span>`).join('')}</span>` : '<b>Your bag was empty</b>, so nothing is left behind.'}</span></div>
+  const drops=materialDrop();
+  const bag=MATERIALS.filter(k=>drops[k]||grave?.items[k]);
+  $('#recoverRoute').hidden = !bag.length;
+  $('#routeBag').checked = defaultRecoveryRoute();
+  // A page close on the defeat screen must resolve the same drop as tapping Wake.
+  if(checkpointFall){
+    f.fallen=true;
+    f.recoveryRoute=$('#routeBag').checked;
+    save(true);
+  }
+  const place=grave?'at your earlier marker':'where you fell';
+  const loss=bag.length
+    ? `<b>Materials ${place}</b> · Walk over the marker to recover your materials.<span class="loot">${bag.map(k=>`<span>${img(k,'')}${(drops[k]||0)+(grave?.items[k]||0)}</span>`).join('')}</span>`
+    : 'You keep everything in your pack.';
+  const key=P.stats.fieldNotes?.protected;
+  const keep=MATERIALS.includes(key)&&P.inv[key]>0?recoveryCount(P.stats,key,P.inv[key]):0;
+  const charge=bill&&inTale()?`<div><i>✦</i><span>Healer’s fee · ${tradeMoney(bill)}</span></div>`
+    :bill?`<div><i>🏥</i><span><b>Hospital bill: −$${bill}</b> from your wallet. Money in the bank is safe; use an ATM.</span></div>`:'';
+  $('#deadInfo').innerHTML = `${charge}<div><i>🪦</i><span>${loss}${keep?`<br>Journal protection · You keep ${keep} × ${ITEM_NAMES[key]}.`:''}</span></div>
     <div><i>🛡</i><span><b>Gear and arts are safe:</b> ${wepName('blade')}${P.plate ? ', Cinderplate' : ''}${P.cloak ? ', Storm Cloak' : ''}, level ${P.lvl}.</span></div>
     <div><i>${helper ? '💚' : '✦'}</i><span>${helper ? `<b>${helper.name}</b> is close and can revive you right here, with your bag.` : `You will wake at <b>${home}</b> with full HP.`}</span></div>`;
-  const key=P.stats.fieldNotes?.protected;
-  if(MATERIALS.includes(key) && P.inv[key]>0){
-    const text=document.createElement('div');
-    text.textContent='Journal · Keep '+recoveryCount(P.stats,key,P.inv[key])+' × '+ITEM_NAMES[key]+' when you wake.';
-    $('#deadInfo').append(text);
-  }
   setTimeout(() => $('#dead').classList.add('on'), 700);
 }
+function defaultRecoveryRoute(){
+  const pin=markOf();
+  return !pin||pin.field==='grave';
+}
+function materialDrop(){
+  const items={};
+  for(const k of MATERIALS){
+    const n=P.inv[k]||0;
+    const lost=n-recoveryCount(P.stats,k,n);
+    if(lost>0)items[k]=lost;
+  }
+  return items;
+}
+$('#routeBag').addEventListener('change',e=>{
+  const f=P.stats.lostForest;
+  if(P.dead&&f?.fallen&&!f.memorial){
+    f.recoveryRoute=e.target.checked;
+    save(true);
+  }
+});
 $('#respawn').addEventListener('click',wakeAtShelter);
 function wakeAtShelter(){
   if(P.stats.lostForest?.memorial){
@@ -2925,22 +2965,27 @@ function wakeAtShelter(){
     if(!saveWarning)location.assign(location.pathname);
     return;
   }
-  if(P.stats.lostForest?.fallen)delete P.stats.lostForest.fallen;
-  else if(!P.dead)return;
-  const items = {}; let any = false;
-  for (const k of MATERIALS) if (P.inv[k]) {
-    const keep=recoveryCount(P.stats,k,P.inv[k]);
-    if(P.inv[k]>keep){items[k]=P.inv[k]-keep;any=true;}
-    P.inv[k]=keep;
-    if(keep)delete P.stats.fieldNotes.protected;
+  const f=P.stats.lostForest;
+  if(!P.dead&&!f?.fallen)return;
+  const route=P.dead?$('#routeBag').checked:(f.recoveryRoute??defaultRecoveryRoute());
+  if(f){delete f.fallen;delete f.recoveryRoute}
+  const items=materialDrop();
+  const key=P.stats.fieldNotes?.protected;
+  if(MATERIALS.includes(key)&&P.inv[key]>0)delete P.stats.fieldNotes.protected;
+  for(const [k,n] of Object.entries(items))P.inv[k]-=n;
+  if(Object.keys(items).length){
+    if(grave){
+      for(const [k,n] of Object.entries(items))grave.items[k]=(grave.items[k]||0)+n;
+    }else{
+      grave={type:'grave',x:P.x,y:P.y,r:0,solid:false,items};
+      world.add(grave);
+    }
   }
-  if (any) {
-    if (grave) { for (const [k, v] of Object.entries(items)) grave.items[k] = (grave.items[k] || 0) + v; }
-    else { grave = { type: 'grave', x: P.x, y: P.y, r: 0, solid: false, items }; world.add(grave); }
-  }
-  const hb = homeBed(), home = inForestChapter() ? {x:chapterShelter()[0],y:chapterShelter()[1]} : hb ? { x: hb.x, y: hb.y + 10 } : { x: world.spawn.x, y: world.spawn.y + 22 };
-  Object.assign(P, home, { pk: null, jz: 0, jT: 0, vx: 0, vy: 0, hp: P.maxHp, food: Math.max(P.food, 60), warm: Math.max(P.warm, 70), dead: false, iT: 2 });
-  if (grave && $('#routeBag').checked) setMark({x:grave.x/T,y:grave.y/T,label:'Recover materials',field:'grave'});
+  const {x,y}=returnHome();
+  Object.assign(P, { x,y,riding:false,mount:null,gallopK:0,pk:null,jz:0,jT:0,vx:0,vy:0,hp:P.maxHp,
+    food:Math.max(P.food,60),warm:Math.max(P.warm,70),dead:false,iT:2 });
+  if(grave&&route)applyMark({x:grave.x/T,y:grave.y/T,label:'Recover materials',field:'grave'});
+  else if(markOf()?.field==='grave')applyMark(null);
   revive = null; cam.x = P.x; cam.y = P.y; enemies = enemies.filter(e => dist(e, P) > 150); $('#dead').classList.remove('on'); renderInv(); save(true);
 }
 $('#reviveBtn').addEventListener('click', () => {
@@ -6268,14 +6313,24 @@ function openCache(o) {
   if (n === total || n === 3) dropTrinket(o.x, o.y - 6, n === total ? 2 : 1);
   gainXP(25); toast(needed?`Trail cache · 3 ${ITEM_NAMES[needed]} for ${plan.name}`:`Hidden cache found · ${n}/${total} on this floor`); chat('', `${P.name} found a hidden cache.`); save();
 }
+// Waking in free roam follows the same destinations as the homeward charm.
+function returnHome(){
+  const bed=homeBed();
+  if(inForestChapter()||(exploringEclipse()&&FLOOR===1&&!bed)){
+    const [x,y]=chapterShelter();
+    return {x,y,name:inWard(P.stats.lostForest)?'the washhouse':'the cottage',shelter:true};
+  }
+  return bed?{x:bed.x,y:bed.y+10,name:'your bed',bed:true}:
+    {x:world.spawn.x,y:world.spawn.y+22,name:inTale()?'the landing':'the shrine'};
+}
 let charmCd = 0;
 function goHome() {
   if (P.dead || boss || trial || charmCd > 0) { sfx('deny'); toast(charmCd > 0 ? `The charm is cold for ${Math.ceil(charmCd)}s.` : 'Not now.'); return; }
-  const hb = homeBed(), shelter = inForestChapter() || (exploringEclipse() && FLOOR===1 && !hb), home = shelter ? {x:chapterShelter()[0],y:chapterShelter()[1]} : hb ? { x: hb.x, y: hb.y + 10 } : { x: world.spawn.x, y: world.spawn.y + 22 };
+  const home=returnHome();
   burst(P.x, P.y - 12, '#8fd3ff', 18, 60, 0.6, -30); P.x = home.x; P.y = home.y; cam.x = P.x; cam.y = P.y; fishing = null; charmCd = 240;
   burst(P.x, P.y - 12, '#8fd3ff', 22, 60, 0.8, -30); rings.push({ x: P.x, y: P.y - 4, life: 0.6, max: 0.6, r: 34, col: '#8fd3ff' }); sfx('level'); flash = 0.3;
   for (const b of bots) if (b.party) { b.x = P.x + rand(-20, 20); b.y = P.y + rand(8, 22); }
-  toast(shelter?'The charm carries you to shelter.':hb ? 'The charm carries you home to your bed.' : inTale()?'The charm carries you to the landing.':'The charm carries you back to the agency.'); toggleBag(false);
+  toast(home.shelter?'The charm carries you to shelter.':home.bed ? 'The charm carries you home to your bed.' : inTale()?'The charm carries you to the landing.':'The charm carries you back to the agency.'); toggleBag(false);
 }
 function updateDoors(dt = 1 / 60) { for (const w of walls) { if (w.pop > 0) w.pop -= dt; if (w.hot > 0) w.hot -= dt; }
   for (const w of walls) if (w.piece === 'plot' && !w.gone && (w.g || 0) < 1) w.g = Math.min(1, (w.g || 0) + dt / (clock.rain ? 40 : 80));
@@ -8449,17 +8504,18 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
     else if(!lesson&&FLOOR===1&&!run)h='<div class="obj"><b>Meet Ilsa at the register</b>'+gps+'</div><small>Find Ilsa at the register. Ask about the missing student before your first lecture.</small>';
   }
   if(inForestChapter()&&!run){
-    const qf=grave&&markOf()?.field==='grave'?{title:'Recover materials',hint:'Walk over your marker to collect your bag.'}:objective(P.stats.lostForest);
-    if(qf&&childActive()&&childBeat()?.mid==='mark'&&!grave)
+    const recovering=chapterBag();
+    const qf=recovering?{title:'Recover materials',hint:'Walk over your marker to collect your bag.'}:objective(P.stats.lostForest);
+    if(qf&&childActive()&&childBeat()?.mid==='mark'&&!recovering)
       qf.hint=homeHint(P.x/T,P.y/T)||qf.hint;
-    if(qf&&childActive()&&childBeat()?.tracking&&!grave){
+    if(qf&&childActive()&&childBeat()?.tracking&&!recovering){
       const b=childBeat(),i=trackIndex(b,P.stats.lostForest.child,P.x/T,P.y/T);
       if(i>=0){
         qf.x=b.pts[i][0]*T;qf.y=b.pts[i][1]*T;
         qf.hint=['Which way did she go?','Look where the grass lies flat.','Look closely at the thorn.','Keep still. Let her choose the distance.'][i];
       }
     }
-    if(childActive()&&qf&&Number.isFinite(qf.x)&&!grave)qtCache=qf;
+    if(childActive()&&qf&&Number.isFinite(qf.x)&&!recovering)qtCache=qf;
     const hint=storyHint(qf);
     if(qf?.title)h='<div class="obj trailGoal"><b>'+qf.title+'</b>'+gps+'</div><small id="storyHint">'+hint+'</small>';
   }
@@ -9356,6 +9412,16 @@ function mobility() { return travelMode(P,SKATE.on,BUS.riding || MONO.riding || 
 function gpsTick(dt) {
   if ((gpsT -= dt) > 0) return; gpsT = P.car ? 0.1 : 0.2; const el = $('#gps'), m = markOf(), R = MAP.route, st = WORK.status();
   if (!m || !started || G3.indoor) { if (!el.hidden) { el.hidden = true; gpsKey = ''; } return; }
+  if(m.field==='grave'&&grave&&dist(P,grave)<6*T){
+    // The last few steps are straight to the bag, not a turn on the road grid.
+    const metres=mapMetres(dist(P,grave)/T);
+    const key='bag'+metres;
+    if(key!==gpsKey){
+      gpsKey=key;el.hidden=false;
+      el.innerHTML=`<div class="gtop"><b>Materials · ${metres} m</b></div><small>Walk over the marker.</small>`;
+    }
+    return;
+  }
   if (!R || R.length < 2) {
     const metres = mapMetres(Math.hypot(m.x-P.x/T,m.y-P.y/T));
     const key = 'direct' + mobility() + metres;
@@ -9799,7 +9865,9 @@ $('#phShot').addEventListener('click', () => {
 const MAP = { base: null, baseW: null, base3: false, fog: null, fogKey: '', view: { x: 64, y: 64, z: 7 }, ptr: new Map(), pinch: null, down: null, profile: null, route: null, routeAt: null, routeT: 0, sel: null, caves: null, cavesW: null, cat: 'all', vis: null };
 const HOUSE_NAME = { guild: 'Agency', inn: 'Hotel', smith: 'Workshop', store: 'Store', school: 'Academy', library: 'Library', hospital: 'Hospital', police: 'Police' };
 const markOf = () => ((P.stats.marks ||= {})[FLOOR]) || null;
-function setMark(m) { MAP.returnPath=null; MAP.pins=null; (P.stats.marks ||= {})[FLOOR] = m; MAP.route = MAP.guide = null; MAP.routeAt = null; MAP.routeT = gpsT = 0; save(); }
+// Recovery commits the marker, bag and position in a single checkpoint.
+function setMark(m) { applyMark(m); save(); }
+function applyMark(m) { MAP.returnPath=null; MAP.pins=null; (P.stats.marks ||= {})[FLOOR] = m; MAP.route = MAP.guide = null; MAP.routeAt = null; MAP.routeT = gpsT = 0; }
 function mapBase(...view) {
   const has3 = !!(r3 && r3.gy);
   if (MAP.baseW !== world || (has3 && !MAP.base3)) { MAP.base?.release(); MAP.base = createAtlas(world, FLOOR, has3 ? (i, j) => r3.gy(i * T, j * T) : null); MAP.baseW = world; MAP.base3 = has3; MAP.fogKey = ''; }
@@ -9975,7 +10043,12 @@ function mapRoute(dt) {
 
   if (G3.indoor) return;
   if (m.job && !WORK.cur) { setMark(null); return; } // a stop from a shift that ended (or a reload)
-  const px = P.x / T, py = P.y / T; if (!m.quest && !m.job && Math.hypot(px - m.x, py - m.y) < 2.2) { setMark(null); if(m.field!=='storyRoad')toast(m.label ? `Arrived: ${m.label}` : 'Marker reached'); sfx('quest'); return; }
+  const px = P.x / T, py = P.y / T;
+  if(m.field==='grave'&&grave&&dist(P,grave)<6*T){
+    MAP.route=MAP.goal=null;
+    return; // Only walking over the bag clears this pin.
+  }
+  if (!m.quest && !m.job && Math.hypot(px - m.x, py - m.y) < 2.2) { setMark(null); if(m.field!=='storyRoad')toast(m.label ? `Arrived: ${m.label}` : 'Marker reached'); sfx('quest'); return; }
   const mode = mobility();
   if (MAP.mode !== mode) { MAP.mode = mode; MAP.profile = null; gpsKey=''; gpsT=0; MAP.route = null; MAP.routeAt = null; MAP.routeT = 0; }
   if (directMode(mode)) { MAP.route=[[px,py],[m.x,m.y]]; MAP.goal={...m,floor:FLOOR}; return; }
@@ -10266,6 +10339,11 @@ function restoreFloor(data) {
   }
   bed = restored.bed;
   grave = restored.grave;
+  const pin=P.stats.marks?.[FLOOR];
+  if(pin?.field==='grave'){
+    if(grave)P.stats.marks[FLOOR]={...pin,x:grave.x/T,y:grave.y/T};
+    else P.stats.marks[FLOOR]=null;
+  }
   if (bed) world.add(bed);
   if (grave) world.add(grave);
 }
@@ -10701,10 +10779,20 @@ function openRegion(root){
 function inForestChapter(){
   return FLOOR===1 && P.stats.lostForest && !P.stats.lostForest.away && !P.stats.lostForest.done;
 }
+// A bag can be far outside the active chapter. Keep its pin for the
+// next outing, but never replace a story objective with an unreachable one.
+function chapterBag(){
+  const f=P.stats.lostForest;
+  if(!grave||!f?.campaign||markOf()?.field!=='grave')return false;
+  const ward=inWard(f),x=grave.x/T,y=grave.y/T;
+  const [l,t,r,b]=ward?wardBounds:CH.hunter?CHILD_BOUNDS:frontier;
+  if(ward&&y>208&&(!cartOutside(f)||(y>209&&(x<415.45||x>417.55))))return false;
+  return x>=l&&x<=r&&y>=t&&y<=b;
+}
 function forestGoal(){
   if(!inForestChapter())return null;
   const f=P.stats.lostForest;
-  if(grave&&f.campaign&&dist(P,grave)>12&&markOf()?.field==='grave')return grave;
+  if(chapterBag())return grave;
   if(f.step===3||f.step===7)return enemies.find(e=>e.forestShade&&!e.dead)||trail[f.step];
   return objective(f);
 }
@@ -12018,9 +12106,7 @@ function showForest(){
   },undefined,P.look.avatar,SET.calm||SET.reduceMotion);
   function finishPage(){
     if(f.campaign&&grave&&(f.step===9||f.step===21)){
-      for(const [k,v] of Object.entries(grave.items))if(v)give(k,v,P.x,P.y-10,true);
-      grave.gone=true;grave=null;
-      if(markOf()?.field==='grave')setMark(null);
+      returnMaterials();
       toast('The Arlens brought your bag.',3000);
     }
     if(f.step===9)forestPlace(416.5*T,206.5*T);
@@ -12183,6 +12269,7 @@ function beginJourney() {
       else {qtCache=forestGoal();qtT=0;renderQuest();}
       return;
     }
+    if(P.stats.lostForest?.fallen&&fieldCombat()&&P.stats.lostForest.mode!=='hardcore')wakeAtShelter();
     if(exploringEclipse()){
       // A held chapter resumes quietly. Never queue the old island greeting
       // or its delayed chat over a player returning to a story scene.

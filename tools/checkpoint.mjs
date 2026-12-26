@@ -9,6 +9,10 @@ const data = {
   walls: [[5,6,'plot',{g:.42}],[7,8,'sign',{s:'Elias'}],[9,10,'chest',{berry:2}],[11,12,'wall']],
   bed: [13,14], grave: [15,16,{ore:8}]
 };
+const tornBag=[15,16,{wood:'4',stone:3,berry:null,fish:-1,iron:'two'}];
+assert.deepEqual(decodeFloor({grave:tornBag}).grave.items,{wood:4,stone:3});
+assert.equal(tornBag[2].wood,'4');
+for(const items of [null,'lost',[],{wood:0}])assert.equal(decodeFloor({grave:[1,2,items]}).grave,null);
 const {fires,walls,bed,grave} = decodeFloor(json(data));
 assert.deepEqual(encodeFloor(fires,[...walls,{gone:true}],bed,grave),data);
 assert.equal(decodeFloor({walls:[null,[],...data.walls],fires:true}).walls.length,4);
@@ -25,6 +29,9 @@ carried.stats.fieldNotes.stars.wood=true;
 restore(carried);
 assert.deepEqual(json(carried).stats.openFinds,{day:4,ids:{'trail-kiln-road':true}});
 assert.deepEqual(json(carried).stats.fieldNotes,{trait:'hardy',protected:'wood',stars:{wood:true}});
+carried.stats.marks={1:'broken',2:{x:'12.5',y:32,label:'Campsite'},3:{x:null,y:0}};
+restoreSupplies(carried,[],[]);
+assert.deepEqual(carried.stats.marks,{2:{x:12.5,y:32,label:'Campsite'}});
 carried.stats.campKit=[];
 restore(carried);
 carried.stats.campKit.fire=1;
