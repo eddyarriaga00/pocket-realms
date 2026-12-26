@@ -96,6 +96,11 @@ for(const wide of [false,true]){
       if(i<4)assert.equal(view(i,8).fall,0);
     }
     assert.equal(view(4,0).fall,0);
+    assert.equal(view(4,.15).release,0);
+    for(let i=0;i<4;i++){
+      assert.equal(view(i,0,true).sway,0);
+      assert.equal(view(i,4).sway,view(i+1,0).sway);
+    }
     assert.equal(view(4,.45).drop,choice==='bridge');
     assert.ok(view(4,.45).release>0);
     assert.equal(view(4,.45).fall>0,choice==='bridge');
@@ -228,6 +233,16 @@ for(const wide of [false,true]){
   assert.equal(JSON.stringify(f),before);
   assert.equal(view('tea',0,1).grip,0);
   assert.equal(view('tea',0,2.4).grip,1);
+  for(let frame=0;frame<=180;frame++){
+    const shot=view('tea',0,frame/60);
+    assert.ok(!shot.letGo||(shot.take===1&&shot.cup===1));
+    assert.ok(!shot.lift||shot.cup===1);
+    assert.ok(shot.squeeze>=0&&shot.squeeze<=1);
+  }
+  assert.equal(view('tea',0,0,true).steady,1);
+  assert.equal(view('tea',0,0,true).letGo,1);
+  assert.equal(view('tea',0,0,true).lift,0);
+  assert.ok(westRoadShot(f,'ticket',3,2,false,wide,true).y>view('ticket',3,2).y);
   delete f.dawn;
   assert.equal(view('tea',0),undefined);
 }

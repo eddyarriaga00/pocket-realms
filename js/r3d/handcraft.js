@@ -444,14 +444,24 @@ export function feverPack(){
   for(const x of [-.1,.1]){
     place(new T.BoxGeometry(.024,.286,.177),0x391e20,x,0,0);
     place(new T.BoxGeometry(.038,.042,.187),0xe5af54,x,.037,0);
-    rod([x,.13,0],[0,.255,0],.014,0x69391c);
+    rod([x,.13,0],[x*.7,.215,0],.012,0x69391c);
   }
   for(let i=0;i<7;i++){
     const x=(i-3)*.033,dz=i%2?.04:-.045;
     rod([x,.056,dz],[x*1.33,.19+.041*(i%3),dz],.027,i%2?0xe9b861:0xe68930,.014);
-    rod([x,.18,dz],[x*1.65,.31-.025*(i%3),dz*1.44],.019,0x879543,.001);
+    rod([x,.18,dz],[x*1.65,.255-.025*(i%3),dz*1.44],.019,0x879543,.001);
   }
   return finish('Fever root • harvest pack');
+}
+// The two short ends stay in Daniel's fist when the loaded pack falls.
+export function packHandle(){
+  const {rod,finish}=workshop();
+  for(const s of [-1,1]){
+    rod([s*.07,-.085,0],[s*.043,0,0],.012,0x87442b);
+    rod([s*.039,0,0],[s*.051,0,0],.017,0xe5af54);
+  }
+  rod([-.043,0,0],[.043,0,0],.015,0x532d22);
+  return finish('Fever root • grip');
 }
 export function fordSpray(){
   const {rod,place,finish}=workshop();
@@ -528,6 +538,14 @@ export function familyFlask(){
   turn(0,0,0,[[0,-.068],[.042,-.068],[.056,-.041],[.055,.022],[.027,.05],[.022,.079],[0,.079]],0x246b6a,12);
   for(const y of [-.043,.014,.069])turn(0,y,0,[[y>.05?.025:.057,0],[y>.05?.025:.057,.01]],0xf1b957,12);
   rod([0,.079,0],[0,.092,0],.019,0xb8783a,.022);
+  // Stitched leather sleeve with a brass sun on the side facing the child.
+  turn(0,0,0,[[.057,-.033],[.056,.014]],0x66372a,12);
+  rod([0,-.009,.055],[0,-.009,.06],.018,0xca893d,.016,8);
+  rod([0,-.009,.06],[0,-.009,.062],.01,0xffda8a,.009,4);
+  for(const side of [-1,1])for(let j=1;j<=3;j++){
+    const a=side*j*.42,x=.057*Math.sin(a),z=.057*Math.cos(a);
+    rod([x,-.016,z],[x,-.003,z],.0018,0xe9b56d,.0018,4,true);
+  }
   return finish('Arlen tea flask');
 }
 

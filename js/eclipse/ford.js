@@ -20,9 +20,11 @@ export function crossingShot(page,choice,seconds,still,wide){
   const cut=page===4;
   const drop=cut&&choice==='bridge';
   const fall=cut?ease(drop?.28:.48,drop?1.07:1.36):0;
-  const release=cut?ease(.12,.82):0;
+  // The edge reaches the straps before the first frame of separation.
+  const release=cut?ease(.165,drop?.82:1.08):0;
   const advance=still?1:ease(0,1.65);
   const walk=page===0?.52+advance*.79:page===1?1.31+advance*.43:page===2?1.74+advance*.34:2.08;
+  const sway=still?0:Math.sin((walk-2.08)*9);
   const lean=still?0:advance;
   const follow=still?0:fall;
   const aim=(dx,dz,yaw,dist,pitch,y)=>({at:{x:ford.x+dx,y:ford.z+dz},yaw,dist,pitch,y});
@@ -31,8 +33,8 @@ export function crossingShot(page,choice,seconds,still,wide){
     page===2?aim(.13,walk,.3-.06*lean,wide?1.78:2.37,.08,1.22):
     page===3?aim(.1,1.15,.61,wide?5.01:6.04,.52,.18):
     drop?aim(.05,.56,.59-.11*follow,wide?5.04:6.1,.46+.16*follow,1.04-.32*follow):
-      aim(.39+.21*follow,.96,.82-.28*follow,wide?5.42:6.5,.46+.12*follow,.52-.13*follow);
-  return {...lens,action:'crossing',page,drop,fall,release,walk,elapsed:seconds,cut,
+      aim(.65+.27*follow,1.16,.38-.24*follow,wide?4.83:5.85,.51+.1*follow,.56-.15*follow);
+  return {...lens,action:'crossing',page,drop,fall,release,walk,sway,elapsed:seconds,cut,
     edge:cut?ease(.04,.29):0,spray:cut?ease(drop?.68:1,drop?1.76:2.17):0};
 }
 

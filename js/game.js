@@ -14294,7 +14294,7 @@ const G3 = {
     if(sc.action==='crossing'){
       const take=crossingShot(page.pageIndex,P.stats.lostForest.rescue,seconds,this.gentle,innerWidth>gameHeight);
       if(take.cut){
-        const cue=take.spray>0?3:take.release>.1?2:take.edge>0?1:0;
+        const cue=take.spray>0?3:take.release>(take.drop?.1:0)?2:take.edge>0?1:0;
         if(cue>page.knocks){
           page.knocks=cue;
           if(take.spray<1)sfx(cue===3?'splash':cue===1?'swing':take.drop?'crack':'chop');
@@ -14464,7 +14464,7 @@ const G3 = {
       const family=P.stats.lostForest;
       if(!G3.indoor&&(family?.step===8||family?.step===9)){
         const t=(performance.now()-page.pageStart)/1000;
-        const cart=westRoadShot(family,k,page.pageIndex,t,this.gentle,innerWidth>gameHeight);
+        const cart=westRoadShot(family,k,page.pageIndex,t,this.gentle,innerWidth>gameHeight,hudFocused);
         if(cart){
           if(!page.knocks&&t>=1.18){
             page.knocks=1;

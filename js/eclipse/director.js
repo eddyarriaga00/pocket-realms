@@ -322,7 +322,7 @@ export const arrivingByCart=(f,index=f?.line)=>!!(f?.campaign&&f.dawn&&!f.done&&
   f.age===12&&f.step===9&&f.seen?.safeRoad&&!f.interlude&&index>=1&&index<=4);
 // The journey uses the existing stop and page cursors. Loading straight
 // into a reply must not depend on a previous frame, prop or camera.
-export function westRoadShot(f,image,index,seconds,still,wide){
+export function westRoadShot(f,image,index,seconds,still,wide,focus=false){
   if(!f?.campaign||!f.dawn||f.age!==12||f.done||f.away)return;
   let beat;
   if(f.step===8&&f.interlude&&f.dialogueStop==='safeRoad'){
@@ -348,22 +348,36 @@ export function westRoadShot(f,image,index,seconds,still,wide){
   const at={x:mark.x,y:mark.z};
   let yaw=.48-.20*drift,dist=(wide?2.87:3.24)-.34*drift,pitch=.3,y=wide?.78:.82;
   if(beat==='chock'){
-    yaw=1.56+.18*drift;dist=(wide?.85:.99)-.12*drift;
-    at.x+=.356;at.y+=.086;y=.14;pitch=.48;
+    yaw=1.55+.06*drift;dist=(wide?.74:.81)-.09*drift;
+    at.x+=.356;at.y+=.086;y=.14;pitch=.73;
   }else if(tea||beat==='cloth'){
-    yaw=-.29+.24*drift;dist=(wide?1.87:1.94)-.36*drift;
-    at.x+=.28;at.y+=.095;y=1.22-.09*drift;pitch=.19;
-  }else if(beat==='daniel'||beat==='child'||beat==='elena'){
-    yaw=beat==='daniel'?.08:beat==='child'?-.66:-.42;
-    at.x+=beat==='daniel'?.1:.365;
-    at.y+=beat==='child'?.22:0;
-    y=beat==='child'?1.06:1.13;dist=(wide?1.46:1.78)-.24*drift;pitch=.18;
+    yaw=-.39+.15*drift;dist=(wide?1.8:1.9)-.38*drift;
+    at.x+=.315;at.y+=.135;y=1.19-.17*drift;pitch=.17+.11*drift;
+  }else if(beat==='daniel'){
+    yaw=.08;at.x+=.1;y=1.13;dist=(wide?1.46:1.78)-.24*drift;pitch=.18;
+  }else if(beat==='child'){
+    // Stay on Elena's side of the cart. The opposite lens shoots
+    // straight through Amelia's head in a narrow viewport.
+    yaw=2.2-.26*drift;at.x+=.5;at.y+=.24;y=1.04;pitch=.17;
+    dist=(wide?1.38:1.64)-.22*drift;
+  }else if(beat==='elena'){
+    at.x+=.477;y=1.25-.26*ease(.55,2.18);pitch=.23+.12*drift;
+    yaw=1.06+.28*drift;dist=(wide?1.55:1.87)-.24*drift;
   }else if(gate){
     yaw=-.25+.14*drift;dist=(wide?3.47:3.95)+.42*drift;pitch=.32-.09*drift;y=.74+.24*drift;
   }
+  // Hold the eyelines below the top caption without altering the orbit.
+  if(focus&&(tea||beat==='cloth'||beat==='elena'||beat==='child'||beat==='daniel'))
+    y+=wide?.255:.139;
   return {id:'cine-road/'+beat,action:'cart',beat,mark,at,yaw,dist,pitch,y,
     gnd:true,low:1,snap:true,settle:beat==='board'?ease(.2,1.46):1,
     give:ease(.28,1.36),grip:ease(1.26,2.36),
+    // Reach, take weight, then withdraw. Seeking to any frame gives
+    // the same contact, even if earlier pages never ran.
+    take:ease(.22,1.14),cup:ease(.52,1.28),letGo:ease(1.32,1.88),
+    steady:ease(1.23,1.99),squeeze:ease(1.32,1.71)-ease(1.91,2.48),
+    lift:ease(1.46,1.97)-ease(2.04,2.66),
+    carry:f.seen?.rest==='shoulder',lostPack:f.rescue==='straps',
     startle:beat==='banner'?ease(.1,.85)-ease(1.07,1.72):0,
     talk:!still&&seconds>.28&&seconds<2.9};
 }

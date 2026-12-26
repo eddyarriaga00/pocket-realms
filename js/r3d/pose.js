@@ -1,3 +1,4 @@
+import {palmLocal} from './grip.js';
 import {forms} from '../eclipse/boxing.js';
 // Hands that hold what they carry. Finger curls, a two-bone arm solver and
 // the sword combo built on them. Everything here runs after the mixer, on
@@ -57,6 +58,53 @@ function swingTo(bone,head,from,to,w){
 export function reach(ch,side,target,w=1,pole=null){
   const B=ch.bones;
   return solve(B['DEF-upper_arm'+side],B['DEF-forearm'+side],B['DEF-hand'+side],target,w,pole);
+}
+// Pin a contact on the palm instead of burying the wrist in the object.
+// Define the grip once in shot space. Fingers run along +Y and curl toward +Z.
+export function gripFrame(x,y,z,nx,ny,nz){
+  _b.set(x,y,z).normalize();
+  _a.crossVectors(_b,_c.set(nx,ny,nz)).normalize();
+  _c.crossVectors(_a,_b);
+  return new T.Quaternion().setFromRotationMatrix(_m.makeBasis(_a,_b,_c));
+}
+// The wrist and elbow lie along their parent's +Y. Solve in the
+// shoulder's frame, where the child's narrower torso no longer skews
+// the reach. The upper arm is longer along Y than across X and Z.
+function aimJoint(bone,dir,w){
+  _a.copy(Y).applyQuaternion(bone.quaternion);
+  _q.setFromUnitVectors(_a,dir).multiply(bone.quaternion);
+  bone.quaternion.slerp(_q,w);
+  bone.updateWorldMatrix(false,false);
+}
+const palmOffset=new T.Vector3(),palmScale=new T.Vector3();
+export function holdAt(ch,side,contact,frame,pole,weight,curl){
+  if(weight<=0)return;
+  const B=ch.bones,up=B['DEF-upper_arm'+side],fo=B['DEF-forearm'+side],hand=B['DEF-hand'+side];
+  if(!hand||!up||!fo)return;
+  hand.getWorldScale(palmScale);
+  palmLocal(palmOffset).multiply(palmScale).applyQuaternion(frame);
+  palmOffset.subVectors(contact,palmOffset);
+  _m.copy(up.parent.matrixWorld).invert();
+  _t.copy(palmOffset).applyMatrix4(_m).sub(up.position);
+  const arm=fo.position.y*up.scale.y,fore=hand.position.y*fo.scale.y;
+  const axial=fore*up.scale.y,radial=fore*up.scale.x;
+  if(arm<=0||fore<=0||_t.lengthSq()<1e-10)return;
+  const d=T.MathUtils.clamp(_t.length(),Math.abs(arm-axial)+.008,arm+axial-.008);
+  // d² = (arm + axial*cos)² + radial²*sin². This form of the
+  // quadratic also works when axial and radial are identical.
+  const k=arm*axial,c=arm*arm+radial*radial-d*d;
+  const bend=-c/(k+Math.sqrt(Math.max(0,k*k-(axial*axial-radial*radial)*c)));
+  const along=T.MathUtils.clamp((arm+axial*bend)/d,-1,1);
+  _t.normalize();
+  _p.copy(pole).transformDirection(_m);
+  _p.addScaledVector(_t,-_p.dot(_t)).normalize();
+  _b.copy(_t).multiplyScalar(along).addScaledVector(_p,Math.sqrt(1-along*along)).normalize();
+  aimJoint(up,_b,weight);
+  _m.copy(up.matrixWorld).invert();
+  _b.copy(palmOffset).applyMatrix4(_m).sub(fo.position).normalize();
+  aimJoint(fo,_b,weight);
+  turnHand(ch,side,frame,weight);
+  fist(ch,side,.24+(curl-.24)*weight,.5+(curl-.5)*weight);
 }
 // The same for a leg: put an ankle on a world point, knee toward `pole`.
 export function plant(ch,side,target,w=1,pole=null){

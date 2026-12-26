@@ -21,7 +21,7 @@ import {ford,deckLift} from '../eclipse/ford.js';
 import {frameAdmission,makeAdmission} from './admission.js';
 import {frameSupper,performSupper} from './supper.js';
 import {frameCare,performCare} from './winter-care.js';
-import {meadowBurr,cartMemory,familyCart,familyFlask,cedarSeat,feverPack,fordSpray,stableYard,makeBucket,springPail,recipeTin,ferryBones,ferryLanding,ferryNotebook,clinicMarker,tideLace} from './handcraft.js';
+import {meadowBurr,cartMemory,familyCart,familyFlask,cedarSeat,feverPack,packHandle,fordSpray,stableYard,makeBucket,springPail,recipeTin,ferryBones,ferryLanding,ferryNotebook,clinicMarker,tideLace} from './handcraft.js';
 import {solarTime} from '../eclipse/calendar.js';
 import {gullRock} from './gull-rock.js';
 import {headland,deerPath,crag} from '../eclipse/ridge.js';
@@ -68,7 +68,8 @@ import {makeWestGate,gateShot} from './west-gate.js';
 import {frameKeepsake} from './cottage-keepsakes.js';
 import { mergeGeometries as mergeGeo } from 'three/addons/utils/BufferGeometryUtils.js';
 import {armoryPose} from "./knight.js";
-import { reach, fist, plant, turnHand } from './pose.js';
+import {palmWorld} from './grip.js';
+import { reach, fist, plant, turnHand, gripFrame, holdAt } from './pose.js';
 import { loadCharacters, makeCharacter, nonPlayerLook, weaponModel, animate, swing, punch, flinch, GRAD, patchAnime, patchValleyTrees, patchFade, CAMFADE, CAMFADE_B, CAMHERO, TREE_FOCUS, HAIR_T } from './character.js';
 import { clone as skClone2 } from 'three/addons/utils/SkeletonUtils.js';
 import './horrors.js';
@@ -3904,15 +3905,19 @@ export async function createR3D(G) {
   // The animal in the shot never enters the enemy list. Skipping, restoring
   // or finishing a choice leaves the one real wolf to the encounter script.
   const crossingBeast={kind:'glassback',state:'idle',walk:0};
-  let fordProps,harvest,spray,edge;
+  let fordProps,harvest,handle,spray,edge;
+  const bagGrip=gripFrame(.2,-.88,.48,0,-.2,-1);
+  const overShoulder=gripFrame(-.56,-.53,.67,0,-1,0);
+  const atWaist=gripFrame(.67,-.65,.31,0,0,1);
   const fordWrist=new T.Vector3(),fordPole=new T.Vector3();
   function playCrossing(shot,dt,t){
     if(!fordProps){
       fordProps=new T.Group();
-      harvest=feverPack();spray=fordSpray();
+      harvest=feverPack();handle=packHandle();spray=fordSpray();
+      harvest.scale.setScalar(.84);handle.scale.setScalar(.84);
       edge=new T.Mesh(new T.OctahedronGeometry(1),new T.MeshBasicMaterial({color:0xfff3cd}));
       edge.name='Eclipse • sever';
-      fordProps.add(harvest,spray,edge);
+      fordProps.add(harvest,handle,spray,edge);
       scene.add(fordProps);
     }
     fordProps.visible=true;
@@ -3920,31 +3925,45 @@ export async function createR3D(G) {
     const {page,walk,fall,drop,release}=shot;
     const flinch=G.gentle?0:Math.sin(release*Math.PI);
     const step=z+walk;
-    const support=person(elena,elena.look,(x-.218)*TS,(step+.065)*TS,.22,dt,{
+    const support=person(elena,elena.look,(x-.181)*TS,(step+.065)*TS,.22,dt,{
       always:true,height:elena.height,talk:page===1,snap:40,pitch:.07+flinch*.16,roll:-.021,
       look:lookPoint.set(x+.23,water+1.18,step+.38)});
-    const injured=person(daniel,daniel.look,(x+.218)*TS,(step-.046)*TS,-.17,dt,{
+    const injured=person(daniel,daniel.look,(x+.181)*TS,(step-.046)*TS,-.17,dt,{
       always:true,height:daniel.height,talk:page===2,snap:40,pitch:.2+flinch*.15,roll:.071,
       look:lookPoint.set(x-.24,water+1.24,step+.37)});
     const left=support.ch,right=injured.ch;
     const ground=right.root.position.y;
-    // Brace his ribs with the inner arm. His wrist rests over her shoulder.
-    reach(left,'L',fordWrist.set(x+.28,ground+.59,step-.15),1,fordPole.set(.6,-.35,-1));
-    reach(right,'R',fordWrist.set(x-.29,ground+.88,step+.075),1,fordPole.set(-.2,.65,-1));
+    // Brace his back while the other arm hooks over the near shoulder.
+    right.bones['DEF-upper_armR'].getWorldPosition(fordWrist);
+    fordWrist.y-=.138;fordWrist.z-=.094;
+    holdAt(left,'L',fordWrist,atWaist,fordPole.set(.16,-.44,-1),1,.31);
+    left.bones['DEF-upper_armL'].getWorldPosition(fordWrist);
+    fordWrist.x-=.082;fordWrist.z+=.05;
+    holdAt(right,'R',fordWrist,overShoulder,fordPole.set(-.28,.54,-1),1,.45);
     const toss=drop?0:release;
-    harvest.position.set(x+.47+1.57*toss,ground+.36+1.68*Math.sin(Math.PI*toss)-.88*toss*toss,step+.11-2.21*toss);
-    harvest.rotation.set(.1+toss*2.45,.3+toss,-.09-toss*1.8);
+    const recoil=G.gentle?0:Math.sin(Math.PI*Math.min(1,toss*3));
+    // The empty handle springs back. Only the loaded half flies over the rail.
+    fordWrist.set(x+.449-.05*toss,ground+.711+.012*shot.sway+.065*recoil-.046*toss,
+      step+.109+.039*shot.sway+.09*flinch-.038*toss);
+    handle.rotation.set(.1-.15*shot.sway-.5*recoil,.15,-.06-.38*toss);
+    holdAt(right,'L',fordWrist,bagGrip,fordPole.set(.5,-.6,-.84),1,.8-.28*toss);
+    // Once the arm runs out of reach the leather must follow the glove.
+    palmWorld(right.bones['DEF-handL'],handle.position);
     harvest.visible=toss<1;
     if(harvest.visible){
-      harvest.localToWorld(fordWrist.set(0,.25,0));
-      reach(right,'L',fordWrist,1-Math.min(1,toss*5),fordPole.set(.35,-1,-.3));
+      harvest.position.set(0,-.3*handle.scale.y,0).applyQuaternion(handle.quaternion).add(handle.position);
+      if(toss){
+        harvest.position.lerp(fordWrist.set(x+2.27,ground-.42,z+.104),toss);
+        harvest.position.y+=1.31*Math.sin(Math.PI*toss);
+        harvest.rotation.set(.1+toss*2.45,.15+toss,-.06-toss*1.8);
+      }else harvest.quaternion.copy(handle.quaternion);
     }
     // The cut travels from the player on the ridge. Keep it off the
     // silhouettes of the two people and release the pack as the edge hits.
     edge.visible=shot.edge>0&&shot.edge<1&&!G.gentle;
     if(edge.visible){
       const u=shot.edge;
-      edge.position.set(x+(drop?.96:.48),drop?water+.5:ground+.6,step+(drop?-1:.13)+.6-u*1.2);
+      edge.position.set(x+(drop?.96:.45),drop?water+.5:ground+.64,step+(drop?-1:.1)+.6-u*1.2);
       edge.scale.set((drop?1.54:.58)*Math.sin(u*Math.PI),.014,.039);
       edge.rotation.set(0,.17,drop?-.32:.29);
     }
@@ -4053,8 +4072,16 @@ export async function createR3D(G) {
   // All blocking is relative to the footboard. The last cut reverses
   // the whole party to face into the ward without moving the saved hero.
   let handcart,teaFlask,napkin,chock;
+  const pourGrip=gripFrame(.67,-.2,.72,0,0,1);
+  const takeGrip=gripFrame(-.68,.23,-.69,-1,0,0);
+  const cupGrip=gripFrame(-.81,.29,-.51,0,0,-1);
+  const baseGrip=gripFrame(.95,-.16,.28,0,1,0);
+  const offerGrip=gripFrame(-.18,.37,-1,0,1,0);
+  const comfortGrip=gripFrame(.03,-.47,1,0,-1,0);
+  const cartRight=gripFrame(.78,-.62,0,-.62,-.78,0);
+  const cartLeft=gripFrame(-.78,-.62,0,.62,-.78,0);
   function walkWest(P,look,dt,shot){
-    const {beat,settle,give,grip,talk,startle}=shot;
+    const {beat,settle,give,grip,talk,startle,take,cup,steady,letGo,lift,squeeze}=shot;
     const gate=beat==='gate',tea=beat==='tea',sign=gate?-1:1;
     const {x,z}=shot.mark,y=gy(x*TS,z*TS)+.037;
     if(!handcart){handcart=familyCart();teaFlask=familyFlask();scene.add(handcart,teaFlask)}
@@ -4065,18 +4092,26 @@ export async function createR3D(G) {
     const lower=beat==='board'?1-settle:beat==='banner'?1-.34*startle:0;
     const patient=person(daniel,daniel.look,x*TS,(z+sign*(.064+.18*lower))*TS,gate?Math.PI:.43,dt,{
       always:true,still:true,snap:40,height:daniel.height,seated:1-.7*lower,splint:true,
-      pitch:.1+.24*lower,talk:talk&&(beat==='daniel'||tea&&give>.98),
+      pitch:.1+.24*lower+(tea?.14*steady:0),talk:talk&&(beat==='daniel'||tea&&give>.98),
       look:lookPoint.set(x+.39*sign,y+(tea?.79+.18*grip:.91),z+.61*sign)}).ch;
     const hip=patient.bones['DEF-thighL'];
     hip.updateWorldMatrix(true,false);
     patient.root.position.y+=y+.50+.134*lower-hip.matrixWorld.elements[13];
     const brace=beat==='board'||beat==='banner'||beat==='ready';
-    const helper=person(elena,elena.look,(x+(gate?-.93:.413))*TS,(z+(gate?.17:beat==='chock'?-.448:-.148))*TS,gate?Math.PI:-.39,dt,{
-      always:true,still:true,snap:40,height:elena.height,talk:talk&&beat==='elena',pitch:.07+.095*lower,
-      look:lookPoint.set(x+(brace?.06:.44)*sign,y+(brace?.965:.76),z+.43*sign)}).ch;
-    const hero=person(P,look,(x+(gate?-.36:.482))*TS,(z+(gate?-.864:.346))*TS,gate?Math.PI:-1.94,dt,{
-      always:true,still:true,snap:40,weapon:'fist',unarmedScene:true,talk:talk&&beat==='child',
-      pitch:.04+.1*lower-.15*startle,look:heroLook.set(x+(beat==='elena'?.51:0)*sign,y+(tea?.72+.39*grip:1.02),z-.12*sign)});
+    // Stand outside the axle when leaning in beside the wheel.
+    const asking=beat==='child',answer=beat==='elena',familyReply=asking||answer||beat==='daniel';
+    const helperX=gate?-.93:(tea||familyReply)?.535:.46;
+    const helper=person(elena,elena.look,(x+helperX)*TS,(z+(gate?.17:beat==='chock'?-.448:tea?-.084:-.148))*TS,gate?Math.PI:tea?-.68:-.39,dt,{
+      always:true,still:true,snap:40,height:elena.height,talk:talk&&beat==='elena',pitch:.07+.095*lower+(tea?.13*give-.1*letGo:0),
+      look:lookPoint.set(x+(brace?.06:.44)*sign,y+(brace?.965:familyReply?.84-.14*squeeze:.76),z+.43*sign)}).ch;
+    // The question ends with an outstretched palm. Reconstruct that
+    // identical pose on Elena's first frame, including a direct reload.
+    const turn=asking?give:answer?1:0;
+    const glance=asking?take-grip:answer?squeeze*.45:0;
+    const hero=person(P,look,(x+(gate?-.36:.482))*TS,(z+(gate?-.864:.346))*TS,gate?Math.PI:-1.94-.59*turn,dt,{
+      always:true,still:true,snap:40,weapon:'fist',unarmedScene:true,talk:talk&&asking,
+      pitch:.04+.1*lower-.15*startle+.078*glance+(tea?.066*take-.057*grip:0),
+      look:heroLook.set(x+.51*turn,y+(tea?.72+.39*grip:1.02-.51*glance),z-.12*sign)});
     const child=hero.ch;
     // Only the boot, wheel and legs are in the low insert. Do not run
     // the three other siblings' skeletons behind the solid side rail.
@@ -4095,12 +4130,12 @@ export async function createR3D(G) {
     person(lily,lily.look,(x+(gate?1.07:-.952))*TS,(z+.029*sign)*TS,gate?Math.PI:1.07,dt,{
       always:true,still:true,snap:40,height:lily.height,look:lookPoint.set(x,y+.91,z+.08*sign)});
     if(gate){
-      reach(sister,'L',target.set(x+.233,y+.554,z-.91),1,pole.set(.51,-.5,.34));
-      reach(child,'R',target.set(x-.233,y+.554,z-.91),1,pole.set(-.51,-.5,.34));
+      holdAt(sister,'L',target.set(x+.233,y+.581,z-.91),cartLeft,pole.set(.51,-.5,.34),1,.71);
+      holdAt(child,'R',target.set(x-.233,y+.581,z-.91),cartRight,pole.set(-.51,-.5,.34),1,.71);
     }else{
       patient.bones['DEF-shinR'].localToWorld(target.set(0,-.08,.08));
       reach(patient,'R',target,1,pole.set(-1,-.2,.1));
-      reach(sister,'L',target.set(x-.24,y+.555,z+.84),settle,pole.set(-.52,-.38,.6));
+      holdAt(sister,'L',target.set(x-.233,y+.581,z+.857),cartRight,pole.set(-.52,-.38,.6),settle,.71);
       if(brace){
         patient.bones['DEF-upper_armL'].localToWorld(target.set(0,-.06,-.04));
         reach(helper,'R',target,1,pole.set(-.6,-.3,-.1));
@@ -4108,26 +4143,37 @@ export async function createR3D(G) {
         reach(child,'R',target,1,pole.set(.46,-.4,.26));
         if(startle)reach(child,'L',target.set(x+.35,y+1.08,z+.54),startle,pole.set(.4,-.2,.8));
       }else if(tea){
-        // One flask follows the receiving hands. The two holders overlap
-        // briefly before Elena lets go and Daniel steadies the base.
+        // Four distinct contacts on the same vessel. Leave Elena on the
+        // neck until the child has both sides. Daniel supports the base.
         teaFlask.visible=true;
-        teaFlask.position.set(x+.311,y+.79-.07*give+.048*grip,z-.034+.242*give);
-        teaFlask.rotation.z=.13*(1-give)-.08*grip;
-        reach(helper,'R',target.copy(teaFlask.position).setZ(teaFlask.position.z-.046),1-grip,pole.set(-1,-.5,.28));
-        reach(child,'R',target.copy(teaFlask.position).setX(teaFlask.position.x+.045),give,pole.set(1,-.65,-.4));
-        reach(child,'L',target.copy(teaFlask.position).setZ(teaFlask.position.z+.046),give,pole.set(.6,-.5,.7));
-        reach(patient,'L',target.copy(teaFlask.position).setY(teaFlask.position.y-.065),grip,pole.set(.4,-1,.6));
+        teaFlask.position.set(x+.329-.017*grip,y+.783-.082*give+.031*grip+.014*lift,z+.03+.164*give+.02*grip);
+        teaFlask.rotation.z=.13*(1-give)-.08*grip-.06*lift;
+        teaFlask.localToWorld(target.set(0,.041,-.036));
+        holdAt(helper,'R',target,pourGrip,pole.set(-1,-.62,.15),1-letGo,.52);
+        teaFlask.localToWorld(target.set(.055,.003,0));
+        holdAt(child,'R',target,takeGrip,pole.set(.78,-.85,-.6),take,.44+.14*squeeze);
+        teaFlask.localToWorld(target.set(-.008,-.018,.056));
+        holdAt(child,'L',target,cupGrip,pole.set(.2,-.56,.74),cup,.4+.11*squeeze);
+        teaFlask.localToWorld(target.set(-.017,-.07,shot.carry?0:.026));
+        holdAt(patient,'L',target,baseGrip,pole.set(-.12,-1,.29),steady,.24+.19*squeeze);
       }else if(beat==='cloth'){
         if(!napkin){napkin=cartMemory(true);scene.add(napkin)}
         napkin.visible=true;
         napkin.position.set(x+.358-.105*give,y+.69+.048*give,z+.298-.083*give);
         napkin.rotation.x=.44;
-        reach(child,'R',target.copy(napkin.position).setX(napkin.position.x+.061),1-grip,pole.set(.7,-.6,-.4));
-        reach(patient,'L',target.copy(napkin.position).setY(napkin.position.y-.026),give,pole.set(.2,-1,.3));
-      }else if(beat==='elena'){
-        reach(child,'R',target.set(x+.48,y+.657+.046*grip,z+.116),give,pole.set(.68,-1,.1));
-        child.bones['DEF-handR'].localToWorld(target.set(0,-.018,.02));
-        reach(helper,'L',target,give,pole.set(.7,-.62,-.27));
+        napkin.localToWorld(target.set(.056,.007,0));
+        holdAt(child,'R',target,takeGrip,pole.set(.7,-.6,-.4),1-letGo,.4);
+        napkin.localToWorld(target.set(-.021,-.009,0));
+        holdAt(patient,'L',target,baseGrip,pole.set(.2,-1,.3),take,.36+.17*grip);
+      }else if(asking||answer){
+        const press=asking?0:shot.lostPack?squeeze:.35*squeeze;
+        const open=asking?grip:1;
+        target.set(x+.532-.102*(1-open),y+.693+(answer?.028*grip:.037*(1-open))+.021*press,z+.113+.143*(1-open));
+        holdAt(child,'R',target,offerGrip,pole.set(.68,-1,.1),asking?take:1,.19+.18*press+.28*(1-open));
+        if(answer){
+          target.y+=.023-.008*press;
+          holdAt(helper,'L',target,comfortGrip,pole.set(.78,-.62,-.27),cup,.28+.36*press);
+        }
       }
     }
     return hero;
