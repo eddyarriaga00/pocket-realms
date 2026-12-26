@@ -1,4 +1,15 @@
 import {cartOutside,atThorns,resultsStage} from './exam.js';
+
+// Derive the shot from the saved dialogue, even if the optional visit
+// added a page between Leo's line and the final choice.
+export function supperBeat(image,title){
+  if(image==='boots')return 'boots';
+  if(image==='siblings')return 'watch';
+  if(title==='You')return 'sign';
+  if(title==='Lily')return 'flip';
+  return title.toLowerCase();
+}
+
 // Objectives advance before the dialogue opens. Keep the cast of the place
 // the player actually reached until the conversation ends.
 export function sceneVisit(f) {
@@ -53,14 +64,8 @@ export function chapterShot(f, image, title, index, x, z, cast) {
   if(result==='award'&&f.interlude&&z<194)
     return frame(416.26,193.1,.08,4.15,.24,1.06);
   if(result==='lastMeal'){
-    // Keep the same side of the table in every shot. The first and last
-    // lines hold all six places, with a gentle push toward each speaker.
-    const guest=cast?.find(([actor])=>actor.name===title);
-    const weight=guest && index ? .48 : 0;
-    const shot=frame(415.52+(guest?guest[1]-415.52:0)*weight,
-      196.5+(guest?guest[2]-196.5:0)*weight,.32,weight?3.9:5.35,weight ? .49 : .64,weight?1.05:.92);
-    shot.speaker=title;
-    return shot;
+    // Fallback for a caller without the washhouse cutaway.
+    return {...frame(414.55,196.77,.28,3.32,.27,1.05),speaker:title};
   }
   if(result==='walk'&&f.interlude){
     const shot=frame((x+416)/2,(z+199)/2,.78-index*.22,3.5-index*.22,.26,1);

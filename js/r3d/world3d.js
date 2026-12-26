@@ -13,6 +13,7 @@ import {fieldLeg} from '../eclipse/first-class.js';
 import {collegeActions} from './college-action.js';
 import {railAction} from './rail-action.js';
 import {ford,deckLift} from '../eclipse/ford.js';
+import {frameSupper,performSupper} from './supper.js';
 import {frameCare,performCare} from './winter-care.js';
 import {meadowBurr,cartMemory,familyCart,familyFlask,cedarSeat,feverPack,fordSpray,stableYard,makeBucket,springPail,recipeTin,ferryBones,ferryLanding,clinicMarker,tideLace} from './handcraft.js';
 import {solarTime} from '../eclipse/calendar.js';
@@ -23,7 +24,7 @@ import {Meadow} from './meadow.js';
 import {FrameBudget,worldRatio} from './frame-budget.js';
 import {cartOutside,resultsStage,countingAgain,atThorns} from '../eclipse/exam.js';
 import {schoolWinter,schoolBeat} from '../eclipse/seasons.js';
-import {makeShelter,makeBench,makePineRoad,makeSupper,makeEchoTrail} from './shelter.js';
+import {makeShelter,makeBench,makePineRoad,makeEchoTrail} from './shelter.js';
 import {waitingMare} from '../eclipse/settlement.js';
 import {makeLongRoad} from './long-road.js';
 import {onRoad,ROAD} from '../eclipse/hunt.js';
@@ -36,7 +37,7 @@ import {termCast} from '../eclipse/term.js';
 import {makeRegister,mountMeasure} from './register.js';
 import {heroAge} from '../eclipse/growth.js';
 import {SNARE} from '../eclipse/passage.js';
-import {onBenchDuty,lastSupper,keepOpen,nearSite,inWard,wardClutter,inClearing,clearingClutter,onPractical} from '../eclipse/forest.js';
+import {onBenchDuty,keepOpen,nearSite,inWard,wardClutter,inClearing,clearingClutter,onPractical} from '../eclipse/forest.js';
 import { makeRide, makeTackle } from './harbor.js';
 import {shoreMask} from './shore-mask.js';
 import {groundItems} from './ground-items.js';
@@ -1529,7 +1530,7 @@ export async function createR3D(G) {
   const keepsakeOrigin=new T.Vector3();
   function roomDraw(dt, t) {
     const v = G.room; if (!v) { if (roomFx) roomFx.g.visible = false; return; }
-    const key=v.key+'|'+(v.title||'')+(v.L.house?.family&&v.L.house.alarm?'|breach':v.L.house?.recovery?'|guests':v.L.alone?'|winter':'');
+    const key=v.key+'|'+(v.title||'')+(v.L.sendoff?'|sendoff':v.L.house?.family&&v.L.house.alarm?'|breach':v.L.house?.recovery?'|guests':v.L.alone?'|winter':'');
     if(roomKey!==key){
       if(roomFx){scene.remove(roomFx.g);roomFx.dispose();}
       roomFx=buildRoom(v.L,tm,glowTex,v.title);
@@ -1652,7 +1653,13 @@ export async function createR3D(G) {
     }
     // The vigil can start at any hour or resume on the breakfast page.
     // Match the light to the page without touching the saved world clock.
-    if(collegeShot?.action==='winterCare'){
+    if(collegeShot?.action==='supper'){
+      hemi.color.set(0xc4c6df);hemi.groundColor.set(0x966c6d);hemi.intensity=1.12;
+      sun.color.set(0xffdeaa);sun.intensity=.32;
+      for(const offset of [-1.06,1.06])
+        lightAt(v.x+7+offset,y0+1.44,v.y+5.04,'#ffbb79',1.86,4.3);
+      lightAt(v.x+7,y0+2.23,v.y+2.85,'#97caff',2.78,6);
+    }else if(collegeShot?.action==='winterCare'){
       const dawn=collegeShot.id==='crust',clinic=collegeShot.id==='remedy';
       hemi.color.set(dawn?0xffefda:0xb6c6e8);
       hemi.groundColor.set(dawn?0xb59481:0x806675);
@@ -3363,7 +3370,7 @@ export async function createR3D(G) {
     arch:[[sen,415.65,193],[amelia,417.35,193.25],[leo,417.78,194],[lily,415.25,194]],
     debate:[[daniel,414.6,195.6],[elena,414.7,197.35]],
     promise:[[daniel,415.9,205.65]],
-    meal:[[daniel,414.6,195.58],[elena,414.6,197.42],[lily,416.46,197.35],[leo,416.46,196.5],[amelia,416.46,195.65]]
+    meal:[[lily,414.68,197.47]]
   };
   const archiveWitness=[[sen,415.65,193]];
   const sisterWalk=[amelia],escortWalk=[traveler];
@@ -3661,7 +3668,7 @@ export async function createR3D(G) {
     fallenLantern.visible=!!frameChild?.asElias;
     yard.visible=true;
   }
-  let pineRoad,supperTable,roadLamp;
+  let pineRoad,roadLamp;
   const echoTrails=[];
   const benches=[];
   let refuge=null, bucket=null;
@@ -4084,7 +4091,7 @@ export async function createR3D(G) {
     }
     if(G.indoor){
       const v=G.room,h=v?.L?.house;
-      if(collegeShot?.action==='winterCare')return;
+      if(collegeShot?.action==='winterCare'||collegeShot?.action==='supper')return;
       if(h)for(const a of h.people){
         const actor=houseCast[a.name],x=(v.x+a.x)*TS,y=(v.y+a.z)*TS;
         if(h.lastSeal&&h.sealPose){lastVigil(actor,x,y,a.yaw,dt,h,h.sealPose);continue}
@@ -4365,7 +4372,9 @@ export async function createR3D(G) {
     const stitches=collegeShot?.action==='stitches';
     const bandaging=collegeShot?.action==='splint';
     const cartScene=collegeShot?.action==='cart';
-    const me = collegeShot?.action==='winterCare'?
+    const me = collegeShot?.action==='supper'?
+      performSupper(collegeShot,roomFx,person,P,pl,houseCast,dt,TS,G.gentle):
+      collegeShot?.action==='winterCare'?
       performCare(collegeShot,roomFx,person,P,pl,houseCast,dt,TS,G.gentle):
       cartScene?walkWest(P,pl,dt,collegeShot):
       collegeShot?.action==='steady'?steadyDaniel(P,pl,dt,collegeShot):bandaging?tendDaniel(P,pl,dt,collegeShot):person(P, pl, ferry?472.722*TS:stitches?461.936*TS:heroX+Math.sin(helm)*seat, ferry?218.132*TS:stitches?209.894*TS:heroY+Math.cos(helm)*seat, lampEscort&&!P.moving?Math.PI:ferry?1.91:stitches?2.35:art?Math.PI/2-art.a:firstBlade?Math.PI:Mo&&mu<.95?rideYaw-Math.PI/2*Math.min(1,Math.max(0,(.92-mu)/.24)):witness?Math.PI-.95*turnHome:vault||cedar||brace?Math.PI:G.started ? (touch?Math.atan2(touch.pose.x-P.x/TS,touch.pose.z-P.y/TS):facing && !P.car ? Math.atan2(facing.x - F.x, facing.y - F.y) : rideBoard ? Math.PI + .72 - rideBoard.head + (rideBoard.trick && rideBoard.trick.k === 'spin' ? rideBoard.trick.u * Math.PI * 3 : 0) : Math.PI / 2 - P.angle) : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, {
@@ -5970,12 +5979,6 @@ export async function createR3D(G) {
       refuge=makeShelter(gy,chapter.seen.shelter);
       borough.add(refuge);
     }
-    const supper=lastSupper(chapter);
-    if(supper&&!supperTable){
-      supperTable=makeSupper(gy);
-      borough.add(supperTable);
-    }
-    if(supperTable)supperTable.visible=!!supper;
     if(city&&chapter.publicExam&&!pineRoad){
       pineRoad=makePineRoad(gy);
       borough.add(pineRoad);
@@ -6248,8 +6251,9 @@ export async function createR3D(G) {
     if (G.tuning && !show) { tuneYaw += dt * 0.28; yaw = (P.car ? P.car.a : 0) + tuneYaw; pitch = 0.3; dist = 7 * PS; tgt.y = hRaw(tgt.x, tgt.z) + 0.6; } else tuneYaw = 0.7;
     { const tv = G.tuning && !show && G.viewportHeight > innerWidth ? 1 : 0; if (tv !== tuneView) { tuneView = tv; if (tv) camera.setViewOffset(innerWidth, G.viewportHeight, 0, G.viewportHeight * 0.2, innerWidth, G.viewportHeight); else if (!showing) camera.clearViewOffset(); } } // lift the car clear of the shop's sheet
     const storyCamera=!show&&G.storyCam;
+    if(storyCamera?.action==='supper')frameSupper(storyCamera,G.room,camera.aspect,G.gentle);
     if(storyCamera?.action==='winterCare')frameCare(storyCamera,G.room,camera.aspect,G.gentle);
-    if((storyShot?.action==='winterCare'||storyShot?.action==='cart'||storyShot?.action==='crossing'||storyShot?.action==='splint'||storyShot?.action==='steady')&&!storyCamera){
+    if((storyShot?.action==='supper'||storyShot?.action==='winterCare'||storyShot?.action==='cart'||storyShot?.action==='crossing'||storyShot?.action==='splint'||storyShot?.action==='steady')&&!storyCamera){
       // The combat camera is back on the ridge. A blend would fly through the trees.
       storyK=0;storyShot=null;storyId='';storyOff=0;
     }
@@ -6580,11 +6584,6 @@ export async function createR3D(G) {
           camera.position.set(415.28+drift,y+2.38,207.14);
           look=talkAim.set(414.42,y+.57,205.91);
         }
-      }else if(act==='letter'&&!page){
-        const y=gy(415.55*TS,196.5*TS);
-        const close=T.MathUtils.smoothstep(t,1.55,3.6);
-        camera.position.set(415.34+.44*close+drift,y+1.89-.44*close,197.89-.76*close);
-        look=talkAim.set(415.83,y+.62,196.99);
       }else if(act==='watch'){
         const y=gy(415.65*TS,193*TS);
         const close=T.MathUtils.smoothstep(t,.4,1.74);
@@ -6608,7 +6607,7 @@ export async function createR3D(G) {
     const parting=storyCamera?.id==='last-seal'||storyCamera?.id==='cine-birches'||storyCamera?.id==='birch-return';
     if(heroFill&&(keepsake||storyCamera?.bolt)){
       heroFill.intensity=0;
-    }else if(storyCamera?.action==='winterCare'){
+    }else if(storyCamera?.action==='winterCare'||storyCamera?.action==='supper'){
       partingLight.position.copy(tgt).lerp(camera.position,.58);
       partingLight.position.y+=.31;
       partingLight.position.x-=.23;
@@ -6656,7 +6655,7 @@ export async function createR3D(G) {
       heroFill.intensity += ((on ? (frameChild?.frost && storyCamera ? .48 : frameChild?.indoors ? 1.9 : cotFill ? 1.4 : String(storyCamera?.id || '').startsWith('cine-') ? 6.5 : 3.2) * (nearMare ? .3 : 1) : 0) - heroFill.intensity) * Math.min(1, dt * 4); heroFill.position.copy(tgt).lerp(camera.position, 0.22); heroFill.position.y = tgt.y + (frameChild?.indoors ? 1.9 : 0.85); }
     if ((cfScanT -= dt) <= 0) { cfScanT = 1.5; const base = T.Material.prototype.onBeforeCompile; /* set-pieces loaded from files join the see-through window too */ scene.traverse(o => { const ms = o.isMesh && !o.isSkinnedMesh && o.material; if (!ms) return; for (const m of Array.isArray(ms) ? ms : [ms]) { if (m.__cf || m.userData.keepOpaque) continue; m.__cf = 1; if (m.onBeforeCompile !== base || m.transparent || !m.depthWrite || !(m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshToonMaterial)) continue; m.onBeforeCompile = patchFade; m.customProgramCacheKey = () => 'cf'; m.needsUpdate = true; } }); }
     { const cinePg = !show && !cu && String(storyCamera?.id || '').startsWith('cine-'); /* a story page keeps its subject clear: anything nearer the lens than the people is thinned out */
-    { const hr = !cinePg && chars.get(P)?.ch?.root; if (hr && hr.visible) CAMHERO.value.set(hr.position.x, hr.position.y + 0.42, hr.position.z); else CAMHERO.value.set(cinePg ? tgt.x : px, tgt.y, cinePg ? tgt.z : pz); CAMHERO.value.applyMatrix4(camera.matrixWorldInverse); } { const off = keepsake || storyCamera?.bolt || show || (api.dbgCam && !api.dbgCam.fade) || cu, D = CAMHERO.value.length(); CAMFADE.value = off ? 0 : clamp(D - (cinePg ? 1.3 : 0.22), 0, cinePg ? 3.2 : 6); CAMFADE_B.value = off ? 0 : clamp(D - (cinePg ? 1.3 : 0.85), 0, cinePg ? 3.2 : 6); } } // fade what sits between the lens and the hero
+    { const hr = !cinePg && chars.get(P)?.ch?.root; if (hr && hr.visible) CAMHERO.value.set(hr.position.x, hr.position.y + 0.42, hr.position.z); else CAMHERO.value.set(cinePg ? tgt.x : px, tgt.y, cinePg ? tgt.z : pz); CAMHERO.value.applyMatrix4(camera.matrixWorldInverse); } { const off = keepsake || storyCamera?.action==='supper' || storyCamera?.bolt || show || (api.dbgCam && !api.dbgCam.fade) || cu, D = CAMHERO.value.length(); CAMFADE.value = off ? 0 : clamp(D - (cinePg ? 1.3 : 0.22), 0, cinePg ? 3.2 : 6); CAMFADE_B.value = off ? 0 : clamp(D - (cinePg ? 1.3 : 0.85), 0, cinePg ? 3.2 : 6); } } // fade what sits between the lens and the hero
     // Cutaways can face a speaker or a landmark far from the player.
     const focus = TREE_FOCUS.value;
     if (show || (api.dbgCam && !api.dbgCam.fade)) focus.set(0, 0, 0);
@@ -6988,7 +6987,7 @@ export async function createR3D(G) {
     if(storyCamera?.action==='stitches'||storyCamera?.action==='ferry')shoreAction(storyCamera,chars.get(P)?.ch);
     else if(lace)lace.visible=false;
     if(!collegePerformance&&storyCamera?.performance)collegePerformance=collegeActions(scene);
-    collegePerformance?.(storyCamera,chars.get(P)?.ch,chars.get(lily)?.ch,chars.get(sen)?.ch,camera,gy,P,G.gentle);
+    collegePerformance?.(storyCamera,chars.get(P)?.ch,chars.get(sen)?.ch,camera,gy,P,G.gentle);
     groundPeople(woodland||handcart?.visible); creatures(dt, t);
     // Keep the current sign sweep and TV image when motion is reduced.
     if (!G.gentle) CTIME.value += weatherDt;

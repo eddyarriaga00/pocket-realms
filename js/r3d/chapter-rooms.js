@@ -1,3 +1,4 @@
+import {makeSupper} from './shelter.js';
 import {bindKeepsakes,winterTable} from './cottage-keepsakes.js';
 import {replyGap} from '../eclipse/thread.js';
 import {hallStation} from '../eclipse/first-class.js';
@@ -566,6 +567,22 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
       }
     }else{
       const h=id==='altar'?1.04:.82;
+      if(wash&&L.sendoff&&id==='supper'){
+        // The reverse angle looks back at the normally open cutaway.
+        box(7,2.32,10.12,14,4.64,.18,0x8f654a);
+        for(const u of [2,4,6,8,10,12])box(u,1.3,9.99,.15,2.6,.16,oak);
+        for(const h of [.77,2.21])box(7,h,9.95,14,.12,.15,edge);
+        for(let j=-3;j<=3;j++)box(7+j*.25,1.08,9.91,.244,2.16,.08,j%2?honey:oak);
+        for(const h of [.42,1.71])box(7,h,9.84,1.81,.116,.1,edge);
+        box(7.61,1.12,9.79,.11,.11,.12,brass);
+        const meal=makeSupper();
+        meal.position.set(x,0,z);meal.rotation.y=Math.PI/2;
+        meal.scale.set(1.42,1.23,1.45);
+        g.add(meal);
+        for(const side of [-1,1])for(let i=-1;i<=1;i++)
+          bench(x+i*1.07,z+side*1.1,.51,.45,side<0&&i<1 ? .28 : .62);
+        continue;
+      }
       bench(x,z,w,d,h);
       candle(x-w*.35,h,z-d*.24);
       if(L.campus&&x===7&&id==='brew'){

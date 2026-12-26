@@ -123,9 +123,11 @@ export function supperWare(){
         const a=j*2.4+i+side;
         place(new T.OctahedronGeometry(1).scale(.029,.005,.014).rotateY(a),j?0x76934a:0xffdda4,x+.059*Math.cos(a),y+.096,z+.056*Math.sin(a));
       }
-      rod([x-.06,.675,z+.19],[x+.06,.675,z+.19],.012,0x738b88);
+      // Lay the first pair to the left, leaving a lane clear for the letter.
+      const dir=i===0?-1:1;
+      rod([x-.06,.675,z+dir*.19],[x+.06,.675,z+dir*.19],.012,0x738b88);
       for(const offset of [-.017,.017])
-        rod([x+offset,.69,z+.135],[x+offset*1.45,.69,z+.338],.004,0x482421,.008);
+        rod([x+offset,.69,z+dir*.135],[x+offset*1.45,.69,z+dir*.338],.004,0x482421,.008);
     }
     const z=side*.73;
     turn(0,.681,z,[[.062,0],[.082,.015],[.084,.035],[.068,.021],[0,.021]],0x9a6734);
@@ -509,4 +511,44 @@ export function careProp(kind){
   place(new T.IcosahedronGeometry(.045,1).scale(1.26,.72,.6),0xffd58b,0,-.007,.013);
   for(let i=0;i<4;i++)place(new T.IcosahedronGeometry(.005,0),0x9a5d26,(i-1.5)*.019,.007*Math.sin(7*i),.038);
   return finish('Leo’s breakfast crust');
+}
+
+// The last supper. Origins are the grips, except for the bag and inkpot
+// that stand on the trestle. Keep each accessory to one draw call.
+export function supperProp(kind){
+  if(kind==='spoon')return careProp(kind);
+  const {place,rod,turn,finish}=workshop();
+  const brass=0xc4893f,leather=0x512822;
+  if(kind==='pen'){
+    rod([0,-.073,0],[0,.18,0],.003,0xf8deb4,.008);
+    rod([0,-.075,0],[0,-.052,0],.001,0x1b1824,.005);
+    for(let i=0;i<12;i++)
+      rod([0,.047+i*.012,0],[0,.08+i*.012,.037*Math.sin(.24*(i+1))],.01,i%2?0x456887:0x7391a3,.004);
+  }else if(kind==='ink'){
+    turn(0,0,0,[[.05,0],[.055,.014],[.055,.06],[.032,.079],[.032,.1],[0,.1]],0x152032);
+    turn(0,.092,0,[[.035,0],[.036,.01],[.028,.011]],brass);
+  }else if(kind==='satchel'){
+    place(new T.BoxGeometry(.36,.237,.119),leather,0,.12,0);
+    place(new T.BoxGeometry(.37,.135,.147),0x803d2c,0,.175,0);
+    for(const x of [-.11,.11]){
+      place(new T.BoxGeometry(.041,.249,.159),0x381f1b,x,.13,0);
+      place(new T.BoxGeometry(.062,.046,.016),brass,x,.108,.08);
+      place(new T.BoxGeometry(.036,.021,.018),leather,x,.108,.08);
+    }
+    place(new T.TorusGeometry(.082,.012,6,16,Math.PI),leather,0,.235,0);
+  }else if(kind==='boots'){
+    for(const x of [-.091,.091]){
+      turn(x,-.028,0,[[.076,0],[.059,.16],[.063,.23],[0,.24]],leather);
+      turn(x,-.036,0,[[.08,0],[.08,.036],[.063,.036]],0x9a5631);
+      place(new T.SphereGeometry(1,12,8).scale(.071,.067,.128),0x663027,x,.211,.056);
+      place(new T.BoxGeometry(.145,.026,.26),0x2c1918,x,.263,.056);
+      for(let i=0;i<3;i++)rod([x-.031,.04*i+.039,.062],[x+.031,.04*i+.045,.062],.007,brass);
+    }
+  }else if(kind==='coin'){
+    turn(0,0,0,[[0,0],[.033,0],[.034,.01],[0,.01]],0xe09247);
+  }else if(kind==='dumpling'){
+    place(new T.SphereGeometry(1,12,7).scale(.052,.034,.036),0xffd69b,0,0,0);
+    for(let i=-2;i<=2;i++)rod([.014*i,.019,-.005],[.014*i,.039,.009],.008,0xffe3b1);
+  }else throw Error('Unknown supper prop '+kind);
+  return finish('Arlen '+kind);
 }

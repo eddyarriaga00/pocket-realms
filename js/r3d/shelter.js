@@ -138,7 +138,7 @@ export function makePineRoad(ground){
 }
 
 // Six settings on the washhouse trestle.
-export function makeSupper(ground){
+export function makeSupper(){
   const parts=[[0,.673,0,.39,.014,2.32,0x88384a,0]];
   for(let i=-2;i<=2;i++)
     parts.push([i*.23,.62,0,.227,.085,2.3,i%2?0x915836:0x814a2e,0]);
@@ -148,7 +148,6 @@ export function makeSupper(ground){
   }
   const table=woodwork(parts);
   table.add(supperWare());
-  table.position.set(415.55,ground(415.55*16,196.5*16)+.038,196.5);
   return table;
 }
 

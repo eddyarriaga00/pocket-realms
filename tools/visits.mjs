@@ -1,4 +1,4 @@
-import {chapterShot} from "../js/eclipse/director.js";
+import {chapterShot,supperBeat} from "../js/eclipse/director.js";
 import assert from 'node:assert/strict';
 import {nearbyVisits,recordVisit,visitNotes,letters} from '../js/eclipse/evenings.js';
 import {restoreStoryCursor} from '../js/eclipse/forest.js';
@@ -60,6 +60,12 @@ for(const [i,[image,title]] of examStop(f).lines.entries()){
   const shot=chapterShot(f,image,title,i,414.5,196.5,cast);
   assert.equal(shot.speaker,title);
   assert.ok(Number.isFinite(shot.at.x+shot.at.y+shot.dist));
+}
+
+for(const boots of [false,true]){
+  const meal={...f,dawn:{...f.dawn,visits:{boots}}};
+  assert.deepEqual(examStop(meal).lines.map(line=>supperBeat(...line)),
+    ['flip','leo','elena','daniel','watch',...(boots?['boots']:[]),'sign']);
 }
 
 // Preserve real best marks across legacy reloads, including "0", without

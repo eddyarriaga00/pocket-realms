@@ -28,7 +28,7 @@ function paper(ctx,w,h){
   ctx.strokeStyle='#ae7c42';ctx.lineWidth=4;ctx.strokeRect(16,16,w-32,h-32);
   ctx.fillStyle='#43261d';ctx.textAlign='center';
 }
-function supperNote(root,choice,hero){
+export function supperNote(root,choice,hero,family){
   const note=new T.Group();root.add(note);
   note.name=choice?'Letter at the gate':'Family letter';
   print(note,.3,.37,0,0,.002,(c,w,h)=>{
@@ -44,6 +44,19 @@ function supperNote(root,choice,hero){
       c.font=['bold 68px serif','italic 76px Georgia','70px cursive','bold 58px sans-serif','italic bold 68px serif'][i];
       c.fillStyle=['#482519','#593933','#682746','#212835','#263945'][i];c.fillText(name,0,0);c.restore();
     });
+    if(family==='elias'){
+      c.strokeStyle='#70412d';c.lineWidth=6;
+      c.beginPath();c.arc(414,58,12,Math.PI,2*Math.PI);c.stroke();
+      c.fillStyle='#ffc344';c.fillRect(394,64,40,45);c.strokeRect(394,64,40,45);
+      c.fillStyle='#623822';c.fillRect(386,55,56,10);c.fillRect(386,105,56,10);
+    }else if(family==='accept'){
+      c.strokeStyle='#413442ac';c.lineWidth=3;
+      for(let i=4;i<28;i+=4){
+        c.beginPath();c.ellipse(417,82,i,i*1.33,.36,.2*i,5+.2*i);c.stroke();
+      }
+    }else if(family!=='time'){
+      c.fillStyle='#a65d268a';c.beginPath();c.arc(191,557,21,0,2*pi);c.fill();
+    }
     if(choice==='draw'){
       for(let i=0;i<6;i++){
         c.save();c.translate(80+i*70,554+5*Math.sin(i));c.rotate(.1*Math.cos(i));
@@ -150,48 +163,28 @@ function rigWell(root,repair){
 export function collegeActions(scene){
   const root=new T.Group();scene.add(root);
   const target=new T.Vector3(),pole=new T.Vector3();
-  let note,ledger,clock,well,goodbye;
+  let ledger,clock,well,goodbye;
   const slips={};
   function grip(ch,side,point,w=1){
     if(!ch)return;
     reach(ch,side,point,w,pole.set(side==='R'?-.55:.55,-1,-.22));
     fist(ch,side,.6*w);
   }
-  return (sc,hero,lily,sen,camera,ground,player,calm)=>{
+  return (sc,hero,sen,camera,ground,player,calm)=>{
     root.visible=!!sc?.performance;
     if(!root.visible)return;
     for(const obj of root.children)obj.visible=false;
     const t=calm?4:sc.elapsed;
     switch(sc.performance){
       case 'goodbye':{
-        goodbye??=supperNote(root,player.stats.lostForest.seen.lastMeal,player.name);
+        const f=player.stats.lostForest;
+        goodbye??=supperNote(root,f.seen.lastMeal,player.name,f.family);
         const h=Math.tan(camera.fov*pi/360),rise=smooth(t,0,1.2);
         goodbye.visible=true;
         goodbye.position.set(-.06*(1-rise),h*(.38-.38*(1-rise)),-1).applyMatrix4(camera.matrixWorld);
         goodbye.quaternion.copy(camera.quaternion);
         goodbye.rotateY(pi);goodbye.rotateX(.1+.53*(1-rise));goodbye.rotateZ(.04+.18*(1-rise));
         goodbye.scale.setScalar(h*Math.min(2.45,camera.aspect*4.4));
-        break;
-      }
-      case 'letter':{
-        note??=supperNote(root);note.visible=true;
-        const flip=sc.page?1:smooth(t,.5,2.15);
-        const y=ground(415.55*16,196.5*16)+.736;
-        const arc=Math.sin(pi*flip);
-        note.position.set(415.82+.14*arc,y+.16*arc,196.86);
-        note.rotation.set(-pi/2,flip*pi,0,'XYZ');
-        if(!sc.page&&lily){
-          lily.root.position.set(416.13,y-.39,196.99);lily.root.rotation.y=-pi/2;
-          target.set(note.position.x+.15*Math.cos(pi*flip),y+.31*arc+.01,196.92);
-          const hold=1-smooth(flip,.5,.75);
-          grip(lily,'R',target,hold);
-          // Match the moving edge to the child's shorter reach until release.
-          const hand=lily.bones['DEF-handR'];
-          if(hand&&hold){
-            hand.getWorldPosition(pole).sub(target).clampLength(0,.12);
-            note.position.addScaledVector(pole,hold*arc);
-          }
-        }
         break;
       }
       case 'intake':

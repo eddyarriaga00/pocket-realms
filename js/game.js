@@ -21,7 +21,7 @@ import {recipeBook} from './eclipse/recipe-book.js';
 import {slotWriter,protectedSlot} from './save-guard.js';
 import {frontier,outposts,outlandHit,outlandClutter} from './eclipse/outlands.js';
 import {groundPace,stanceGain,horseGait} from './locomotion.js';
-import {lastSealShot,movingShot,springShot,railShot,gripShot,splintShot,steadyShot,westRoadShot,jarRhythm,jarSongShot,burrShot} from './eclipse/director.js';
+import {supperBeat,lastSealShot,movingShot,springShot,railShot,gripShot,splintShot,steadyShot,westRoadShot,jarRhythm,jarSongShot,burrShot} from './eclipse/director.js';
 import {waitingMare} from './eclipse/settlement.js';
 import {fixedSteps, arriveAtGate, keepLive, recordPosition} from './simulation.js';
 import { bindHold } from './hold-input.js';
@@ -12322,14 +12322,25 @@ function forestPlace(x,y){
   qtT=0;qtCache=null;
 }
 // The cutaway borrows the real room. Checkpoints keep ROOM.out so reopening
-// on either page reconstructs the same shot from the original doorway.
-function bedsideScene(stop){
-  const clinic=stop.id==='remedy';
-  if(ROOM.inside||(!clinic&&stop.id!=='fever'&&stop.id!=='vigil'))return stop;
+// on any page reconstructs the same shot from the original doorway.
+function arlenScene(stop){
+  const clinic=stop.id==='remedy',sendoff=stop.id==='lastMeal';
+  if(ROOM.inside||(!sendoff&&!clinic&&stop.id!=='fever'&&stop.id!=='vigil'))return stop;
   ROOM.enter({kind:clinic?'herbHall':'washHome',cutaway:true,o:{type:'chapter',door:{x:P.x,y:P.y}}});
   const room=ROOM.view();
   if(!room)return stop;
   P.vx=P.vy=0;P.moving=false;
+  if(sendoff){
+    room.L.sendoff=true;
+    const f=P.stats.lostForest;
+    const shot={action:'supper',snap:true,at:{},family:f.family,visits:f.dawn?.visits||{}};
+    P.x=(room.x+7)*T;P.y=(room.y+6.14)*T;
+    P.angle=-Math.PI/2;P.face=faceAngle(P.angle);
+    return {...stop,roomShot:shot,onPage(index){
+      shot.id=supperBeat(...stop.lines[index]);
+      shot.cue=shot.id==='flip' ? .83 : shot.id==='boots'?1.32:shot.id==='daniel' ? .88 : null;
+    }};
+  }
   const shot={action:'winterCare',snap:true,at:{},wrongBell:P.stats.lostForest.seen?.remedy==='second'};
   return {...stop,roomShot:shot,onPage(index){
     shot.id=stop.id==='fever'?(index?'joke':'cloth'):clinic?'remedy':index?'crust':'spoon';
@@ -12388,7 +12399,7 @@ function showForest(){
         ROOM.leave(true);
         P.angle=-Math.PI/2;P.face=faceAngle(P.angle);
       }
-    }}:bedsideScene(stop);
+    }}:arlenScene(stop);
     forestScene(page,()=>{
       if(stop.id==='winterChoice'&&page.result==='grow'){
         f.packing='study';f.line=0;save(true);packingScene(f);return;
@@ -12792,7 +12803,7 @@ const G3 = {
     }
     const sc=this.directedView;
     const page=document.getElementById('forestScene');
-    if(sc?.memory||sc?.bolt||sc?.action==='jarSong'||sc?.action==='burr'||sc?.action==='cart'||sc?.action==='splint'||sc?.action==='steady')return sc;
+    if(sc?.memory||sc?.bolt||sc?.action==='supper'||sc?.action==='jarSong'||sc?.action==='burr'||sc?.action==='cart'||sc?.action==='splint'||sc?.action==='steady')return sc;
     if(sc?.id==='cine-birches'||sc?.id==='last-seal'||sc?.id==='birch-return'||!sc||!page?.dataset.shot||STUDIO||globalThis.__camOverride)return sc;
     const seconds=sc.elapsed??(performance.now()-page.pageStart)/1000;
     if(sc.action==='crossing'){
@@ -12825,7 +12836,7 @@ const G3 = {
     const atGate=f?.publicExam&&f.step===21&&!f.hall&&!f.interlude&&f.line===0;
     const performanceId=atGate?'goodbye':sc.id==='inspect-starHall:shelf'?'book':
       sc.id==='clue-washHome:wash'?'laundry':sc.id==='clue-herbHall:brew'?'intake':
-      part==='lastMeal'?'letter':part==='promiseHome'?'rim':
+      part==='promiseHome'?'rim':
       part==='wellTest'?'well':part==='dispatch'&&index===1&&['cuff','paper'].includes(f.seen?.archive)?'watch':null;
     if(performanceId){
       shot.performance=performanceId;
@@ -12931,10 +12942,10 @@ const G3 = {
     }
     if(page?.roomShot&&ROOM.chapter){
       const shot=page.roomShot;
-      if(shot.action==='winterCare'){
+      if(shot.action==='winterCare'||shot.action==='supper'){
         shot.elapsed=Math.max(0,(performance.now()-page.pageStart)*.001);
         if(shot.cue!=null&&shot.elapsed>=shot.cue){
-          if(shot.elapsed-shot.cue<.4&&!document.hidden)sfx(shot.id==='spoon'?'bell':'rustle');
+          if(shot.elapsed-shot.cue<.4&&!document.hidden)sfx(shot.id==='spoon'?'bell':shot.id==='boots'?'coin':'rustle');
           shot.cue=null;
         }
       }
