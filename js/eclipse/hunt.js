@@ -32,7 +32,7 @@ const at=(stop,k,id,verb,title,hint,lines,action,choices)=>stop(id,ROAD[k][0],RO
 export function longRoad(stop){
   return [
     {...at(stop,'wake','waking','Look','Under the cedars','Look at what you’re holding.',[
-      ['bank','Under the cedars','Rain runs down your sleeve. Your knee has bled through the cloth. You ran until your legs stopped, and you must have slept where you fell.'],
+      ['bank','Under the cedars','Elias raised you in the cottage north of here. At dusk you heard him call from both ends of the trail. You ran until your legs gave out. Someone is still running.'],
       ['knot','A little wooden fish','Your fingers have gone white around a carved fish. One fin is chipped. You know exactly where the chip is, even in the dark. Whose is it?']
     ],'Get up')},
     {...at(stop,'lantern','lantern','Look','Find the old road','North, uphill, out of the trees. There is something pale by the road.'),quick:1},

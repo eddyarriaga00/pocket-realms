@@ -2,9 +2,14 @@ import {heroAge} from './growth.js';
 
 // Stable selector values are also stored in interrupted creation drafts.
 export const openings = [
-  ['child',7,'Cottage'], ['canon',12,'Storm'],
-  ['age13',13,'Daniel'], ['age14',14,'Well'], ['age15',15,'Family'],
-  ['age16',16,'School'], ['age17',17,'Infirmary'], ['age18',18,'Exam']
+  ['child',7,'Cottage','Play ages 7–11 with Elias, then face the storm.'],
+  ['canon',12,'Storm','Wake in the rain. Find your way back to Elias.'],
+  ['age13',13,'Repairs','Mend a bucket with Daniel and Leo Arlen.'],
+  ['age14',14,'Shadow','Follow a strange shadow at the well.'],
+  ['age15',15,'Family','Decide what to tell your foster family.'],
+  ['age16',16,'School','Study ward magic with Amelia.'],
+  ['age17',17,'Fever','Care for Leo and earn your exam fee.'],
+  ['age18',18,'Exam','Compete for a place at Aetheris.']
 ];
 
 export function wardStart(key) {
@@ -19,7 +24,7 @@ export function wardStart(key) {
 export function wardHistory(age) {
   const seen={safeRoad:true,boundary:true,shelter:'raise',linen:'bridge',cuffs:'green'};
   const history={
-    age, step:13, dawn:{intro:1,road:1}, seen, awakened:true, awakeLevel:1,
+    age, beganAt:age, step:13, dawn:{intro:1,road:1}, seen, awakened:true, awakeLevel:1,
     defeated:true, keepsake:'bell', study:'bridge', rescue:'bridge', cuts:0
   };
   if(age>=14)seen.handle='pair';
@@ -37,4 +42,57 @@ export function wardHistory(age) {
     Object.assign(seen,{fever:'watch',remedy:'third',vigil:true,shift:true});
   }
   return history;
+}
+
+// A later opening supplies a past, not a checklist of quests the player did.
+// Older slots have no marker. Their choices alone cannot prove where they began.
+export function firstPlayedStep(f){
+  switch(f.beganAt){
+    case 13:case 14:case 15:return 13;
+    case 16:return 14;
+    case 17:return 16;
+    case 18:return 17;
+    default:return 0;
+  }
+}
+
+// Written in the player's voice. Only recall things already known at this
+// checkpoint, including when the journal previews a paused story in free roam.
+export function yearMemory(f){
+  if(!f.campaign||f.done)return '';
+  const c=f.child, m=f.seen||{};
+  if(c&&!c.done){
+    if(c.el)return 'Seven years earlier. I’m seeing the night I came to the cottage through Elias’s eyes.';
+    return ({
+      7:'Elias raised me here. He locks the door at night and leaves the lamp burning outside.',
+      8:'Last year Elias told me how he carried me home. Today I get to lead the way.',
+      9:'Elias says you can learn a lot from a track. Today we’re looking under the skin.',
+      10:'I can find the meadow by its trees. Elias wants me to learn it in paces.',
+      11:'That little brass bell used to hang from my blanket. Elias has a new job for it.',
+      12:'I could walk this road in the dark. I know which plank will knock under my heel.'
+    })[c.ageNow]||'';
+  }
+  if(!f.dawn)return '';
+  if(f.age===12){
+    if(f.step<2)return f.step===1?'I found the lamp. Elias taught me the way out of that house. The north window, then the birches.':
+      m.waking&&f.dawn.road?'His voice came from both ends of the trail. I need to find the lamp.':'Elias raised me in the cottage. I need to get home.';
+    if(f.step===2)return '';
+    if(f.step<6)return (f.household?.escape==='safe'?'I sent two pulls down the thread. I waited for two back.':'The breach took Elias. I keep listening for his boots on the step.') +
+      (f.awakened?' The cut that freed me from the shade has a name. Eclipse.':'');
+    if(f.step<9)return 'Elias kept a light burning for strangers. Now it’s my turn to bring someone home.';
+    return 'I helped Daniel back from the bridge. He and Elena have made room for me above the washhouse.';
+  }
+  if(!m.safeRoad)return '';
+  if(f.age===13)return 'I was twelve when the breach took Elias. I helped Daniel off the logging road. A year later I still sleep by the Arlens’ window.';
+  if(f.age===14)return 'The ward around the well keeps us safe. ' +
+    (m.handle==='pair'?'Leo still takes the little grip I carved for him.':m.handle==='wrap'?'Daniel and I bound that bucket handle together last winter.':'Leo and I draw water here.');
+  if(f.age===15&&!f.family&&f.step===13)return 'Three winters ago Elena promised me a bed until I was old enough to sign for myself. Today I get to answer.';
+  if(f.seasons&&(f.age===15||f.age===16))return (f.family==='time'?'The form is still in the drawer. I still have my chair. ':f.family==='elias'?'We wrote Elias’s name beside Daniel’s and Elena’s. ':f.family==='accept'?'Daniel and I left two thumbprints on the register. ':'')+
+    (f.age===15?'Daniel wants to see how far I can trust my blade.':'Amelia and I share a desk. Now I’m learning to draw the wards that protect our street.');
+  if(f.age===17&&f.seasons)return 'My marks earned me an invitation to the Aetheris exam. I still need the fee. '+
+    (m.vigil?'Leo’s eating again. I can take a shift at the infirmary.':'The exam can wait. Leo is ill.');
+  if(f.age===18&&f.seasons&&!f.hall)return m.award?'The scholarship is mine. I’ll have a desk at Aetheris and half of one at home.':
+    m.fee?'My wages cover the exam. Only a scholarship will cover the tuition.':
+    'I worked nights at the infirmary to pay for this exam. Daniel kept my wages safe.';
+  return '';
 }

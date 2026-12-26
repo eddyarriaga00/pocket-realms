@@ -1,6 +1,6 @@
 import {currentInsert} from './eclipse/insert.js';
 import {personalTerms} from './eclipse/personal-history.js';
-import {wardStart,wardHistory} from './eclipse/starts.js';
+import {wardStart,wardHistory,yearMemory,firstPlayedStep} from './eclipse/starts.js';
 import {viewportBounds} from './game-viewport.js';
 import {holdAtPost,postShot} from './eclipse/seventh-mark.js';
 import {posts,shift,workplace,station,workStep} from './eclipse/workplaces.js';
@@ -3838,7 +3838,7 @@ function use(a0) {
         f.interlude=true;f.line=0;showForest();return;
       }
       if(f.step===0&&f.edition===1)sfx('ui');else if(f.step===0||f.step===18)sfx('bell');
-      if(f.step===5)f.age=15;
+      if(f.step===5&&!f.dawn)f.age=15;
       if(f.step===6)f.defeated=false;
       if(f.step===13&&f.seen?.safeRoad)f.age=15;
       if(f.step===14)f.cuts=0;
@@ -8177,7 +8177,7 @@ const J_PAGES = {
       const route=FLOOR===1?'<button class="recipeLink" data-story-road>Mark the way back ›</button>':'<p>Return to Floor 1 to pick up the trail.</p>';
       return weatherNote()+'<article class="jnow"><small>Eclipse · '+jesc(ageLabel(f))+' · On hold</small><h3>'+jesc(goal.title)+'</h3>'+
         '<p>Choose Resume story at the return marker'+(place===goal.title?'':' · '+jesc(place))+'.</p>'+route+
-        (hint?'<p class="jq">'+jesc(hint)+'</p>':'')+'</article>'+winterSupplies(f)+roadsidePages()+memories(f)+keeperNotes(f);
+        (hint?'<p class="jq">'+jesc(hint)+'</p>':'')+'</article>'+yearNote(f)+winterSupplies(f)+roadsidePages()+memories(f)+keeperNotes(f);
     }
     const now = storyNow(), done = STORY.filter(q => nq().done[q.id]);
     const lesson=firstTermLesson();
@@ -10627,6 +10627,12 @@ function chapterHint(f,includeSpeech){
   const yesterday=ROOM.chapter==='keeperHome'&&f?.dawn&&f.step===1&&!f.seen?.measure;
   return [yesterday?'Yesterday · '+name:name,hint];
 }
+function yearNote(f){
+  const text=yearMemory(f);
+  if(!text)return '';
+  const start=firstPlayedStep(f)&&f.age===f.beganAt?'Started at '+f.beganAt+' · Earlier choices preset':'My journal';
+  return '<article class="jentry"><h3>'+start+'</h3><p>'+jesc(text)+'</p></article>';
+}
 function forestJournal(){
   const f=P.stats.lostForest;
   // Keep the actionable room instruction even while the HUD is quoting a resident.
@@ -10643,12 +10649,13 @@ function forestJournal(){
     f.step===1&&!f.seen?.measure&&!f.household?.practiced?'Before touching the post, you can go Inside and practice with Elias at the window.':
     f.step<2&&(f.seen?.snare||f.dawn)?'':
     f.step===0?'The cottage lies up the road, beyond the birches.':'Follow the drifting lights along the keeper’s road.';
-  const past=trail.slice(0,f.step).map((t,i)=>f.seen?.railHome&&i===5?'Bring Kasumi home':
-    f.seen?.safeRoad&&i===8?'Take the west road with the Arlens':t.title).reverse().map(title=>'<article class="jentry"><h3>✓ '+title+'</h3></article>').join('');
+  const first=firstPlayedStep(f);
+  const past=trail.slice(first,f.step).map((t,i)=>f.seen?.railHome&&i+first===5?'Bring Kasumi home':
+    f.seen?.safeRoad&&i+first===8?'Take the west road with the Arlens':t.title).reverse().map(title=>'<article class="jentry"><h3>✓ '+title+'</h3></article>').join('');
   const mode=f.mode==='hardcore'?' · Hardcore':'';
   const power=f.awakened?'<p>Eclipse · Level '+P.lvl+' · +'+Math.floor(P.lvl/3)+' blade damage · No level cap</p>':'';
   return '<article class="jnow"><small>Eclipse · '+ageLabel(f)+mode+'</small><h3>'+(f.hall?'The College of Magic':inWard(f)?'The Arlen Years':'The Lost Forest')+'<br><em>'+current.title+'</em></h3><p class="jq">'+storyHint(current)+'</p>'+(childActive()||!direction?'':'<p>'+direction+'</p>')+'</article>'+
-    visitNotes(f)+power+memories(f)+roomNotes(f)+winterNotes(f)+keeperNotes(f)+(f.rescue==='bridge'||f.rescue==='straps'?'<p class="jentry">'+(f.rescue==='bridge'?'I dropped the bridge behind the Arlens. We saved the fever root.':'I cut the pack loose. The river took the fever root, but the bridge held.')+'</p>':'')+past;
+    yearNote(f)+visitNotes(f)+power+memories(f)+roomNotes(f)+winterNotes(f)+keeperNotes(f)+(f.rescue==='bridge'||f.rescue==='straps'?'<p class="jentry">'+(f.rescue==='bridge'?'I dropped the bridge behind the Arlens. We saved the fever root.':'I cut the pack loose. The river took the fever root, but the bridge held.')+'</p>':'')+past;
 }
 let wardNotice=0;
 let trailCheck=0,trailOwner=null,trailKey='',nearestQuest=Infinity;
@@ -11305,7 +11312,7 @@ function childFinish(){
   releaseControls();paused=overlayOpen();resetTiming();
   qtCache=forestGoal();qtT=0;
   updateScore();renderQuest();renderUsePrompt();save(true);
-  banner('THAT AUTUMN','AGE TWELVE','The Lost Forest of Magic','level',3000);
+  banner('THE NEXT EVENING','AGE TWELVE','The storm · South of the cottage','level',3000);
 }
 const openingAt=[SNARE[0]+.2,SNARE[1]+2.4];
 function childGoalPx(){const f=P.stats.lostForest,b=childBeat();if(!b)return null;const p=b.kind==='seq'?(f.child.o||b.pts[Math.min(f.child.i||0,b.pts.length-1)]):b.to||b.at;return p&&{x:p[0]*T,y:p[1]*T,r:(b.r||1.7)*T}}
@@ -12108,6 +12115,7 @@ function showForest(){
         return;
       }
       if(stop.id==='receipt'){finishPage();return}
+      const priorAge=f.age;
       settle(f,stop.id,page.result);
       (f.seen??={})[stop.id]=page.result||true;
       if(scene!==stop&&ROOM.inside)ROOM.leave();
@@ -12125,6 +12133,10 @@ function showForest(){
       }
       else sfx('ui');
       releaseControls();paused=overlayOpen();resetTiming();refreshWinter();renderUsePrompt();
+      if(f.age>priorAge){
+        const next=passage(f);
+        if(next)banner('ARLEN WARD','AGE '+f.age,next.title,'level',2400);
+      }
     },()=>{
       f.line=page.line;
       if(stop.id==='measure'&&page.line===stop.lines.length-1)sfx('cord');

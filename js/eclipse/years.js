@@ -13,8 +13,8 @@ const years = [
     id:'handle', age:13, x:418.2, z:196.5, verb:'Mend', title:'A handle for two',
     hint:'Meet Daniel at the red post east of home. Choose Mend to fix the bucket handle.',
     lines:[
-      ['desk','One winter later','The bucket handle snaps. You try to fit your fingers into the grooves you wore last year. Your knuckles spill over the edges.'],
-      ['desk','Daniel','“Here. Try my rasp.” Leo reaches for the handle too. His hand fits the old grip exactly.']
+      ['desk','The next winter','The handle snaps on the way up from the well. You set the bucket on Daniel’s bench. Last year he had to lift it for you.'],
+      ['desk','Daniel','“Try my rasp.” Daniel turns the wood over. Your fingers spill out of the grooves you wore last winter. Leo’s fit perfectly.']
     ],
     choices:[['pair','Carve a second grip for Leo'],['wrap','Wrap the split wood with Daniel']]
   },
@@ -32,8 +32,8 @@ const years = [
     hint:'Meet Lily in the lane north of the well. Choose Unfold to let out the last inch of your cuff.',
     lines:[
       ['knot','Lily','“Last inch.” She lets out the cuff. “We’ll have to make you a new coat next year.”'],
-      ['table','Elena','“We’d like to be your foster parents. Daniel rehearsed that all morning and now he’s gone to put the kettle on.”'],
-      ['table','Elena','“The registrar’s by the door. Come talk when you’re ready. Whatever you say, I need you home for supper.”']
+      ['table','Elena','“When you came here, I promised you could choose at fifteen. Daniel and I would like to be your foster parents.”'],
+      ['table','Elena','“The registrar’s at the washhouse. Come home when you’re ready.” She squeezes your hand. “Whatever you decide, it’s your turn to peel the potatoes.”']
     ],
     action:'Walk home'
   }
@@ -73,12 +73,14 @@ export function yearStop(f){
   const s=pending&&current&&current.age>pending.age?current:pending;
   if(!s)return;
   const lines=s.lines.slice();
-  if(s.id==='shadowMark')lines[0]=['river','The following summer',
-    (f.seen.handle==='pair'?'Leo takes his grip. ':f.seen.handle==='wrap'?'The wrapping holds. ':'Leo steadies the bucket. ')+
-    'Eight strides to the well. It used to take ten. Your scar prickles as the bucket passes the last stone.'];
+  if(s.id==='handle'&&f.seen.cuffs==='blue')lines[0]=['desk','The next winter',
+    'The bucket handle snaps. Daniel rolls up your sleeve before you reach for the rasp. “Lily will have my hide if you catch that blue stitching.”'];
+  if(s.id==='shadowMark')lines[0]=['river','Summer at fourteen',
+    (f.seen.handle==='pair'?'Leo takes his grip. ':f.seen.handle==='wrap'?'The wrapping you put on with Daniel holds. ':'Leo steadies the bucket. ')+
+    'Eight strides to the well. It used to take ten. At the last stone your scar prickles. Amelia drops her slate.'];
   if(s.id==='place')lines[0]=['knot','Lily',
     (f.seen.cuffs==='blue'?'The blue border has faded to grey. ':f.seen.cuffs==='green'?'Three green seams, worn almost white. ':'Lily turns back your cuff. ')+
-    '“Last inch.” Lily lets out the cuff. “Next year you get a new coat.”'];
+    '“Last inch.” Lily lets out the cuff. “Three winters already. Mum’s been waiting for you to turn fifteen.”'];
   return {...s,lines,x:s.x*16,y:s.z*16};
 }
 
@@ -122,7 +124,7 @@ export function familyLine(f){
   if(f.step===14&&f.line===1&&Object.hasOwn(answers,f.family))return ['table',...answers[f.family]];
   if(!f.seen?.place)return;
   if(f.step===14){
-    if(f.line===0)return ['table','Elena','“Would you like Daniel and me to be your foster parents?” Elena sets the pen between you. “You can take your time.”'];
+    if(f.line===0)return ['table','Elena','Elena sets the pen between you. “Your name stays yours. May we put ours beside it as your foster parents?”'];
     if(f.line===1&&!['both','arlen'].includes(f.family))return ['table','Elena','“The chair is yours either way.” She nudges the sixth bowl across the table.'];
     if(f.line===2)return ['study','Your sixteenth birthday',
       (f.family==='time'?'The form is still in the drawer. Your coat hangs beside Leo’s. ':f.family==='elias'?'Three names inside your new coat. ':'Daniel still has ink on his thumb most mornings. ')+

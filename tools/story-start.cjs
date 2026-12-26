@@ -9,22 +9,28 @@ const assert=require('node:assert/strict');
     await page.goto(url);
     await page.tap('#start.ready #tapGo');
     assert.equal(await page.inputValue('#storyStart'),'child');
+    assert.match(await page.innerText('#openingNote'),/7–11/);
     await page.selectOption('#storyStart','canon');
+    assert.match(await page.innerText('#openingNote'),/rain/);
     await page.tap('#pickBack');await page.tap('#tapGo');
     assert.equal(await page.inputValue('#storyStart'),'canon');
     for (const age of [13,14,15,16,17,18,7]){
       await page.selectOption('#storyStart',age===7?'child':'age'+age);
+      assert.equal(/choices preset/i.test(await page.innerText('#openingNote')), age>=13);
       const model=age<15?12:age;
       assert.ok(await page.locator('#optAvatar img').evaluateAll((images,a)=>
         images.length===6&&images.every(img=>img.src.includes('/age-'+a+'-')), model));
     }
     await page.selectOption('#storyStart','age17');
-    for(const [width,height] of [[320,568],[382,580],[594,368],[669,867],[951,585]]){
+    for(const [width,height] of [[435,640],[640,435],[320,568],[382,580],[594,368],[669,867],[951,585]]){
       await page.setViewportSize({width,height});
       await page.waitForFunction(w=>innerWidth===w,width);
       await page.screenshot();
       await page.waitForTimeout(400);
       assert.ok(await page.isVisible('#difficulty'));
+      const note=await page.locator('#openingNote').boundingBox();
+      const difficulty=await page.locator('#difficulty').boundingBox();
+      assert.ok(note.width>0&&note.x+note.width<=difficulty.x+1);
       const [picker,faces,enter]=await Promise.all(['#storyStart','#pickFaces','#enter'].map(s=>page.locator(s).boundingBox()));
       if(process.env.SHOTS)await page.screenshot({path:'/tmp/start-'+width+'.jpg'});
       console.log(width,picker,enter);
@@ -38,5 +44,6 @@ const assert=require('node:assert/strict');
     await page.waitForSelector('#start.ready');
     await page.tap('#editLook',{timeout:5000});
     assert.equal(await page.isVisible('#storyStart'),false);
+    assert.equal(await page.isVisible('#openingNote'),false);
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

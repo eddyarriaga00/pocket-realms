@@ -23,7 +23,7 @@ const shaving=beat('shaving',418.2,196.5,'Shave','One curl of pine',
 const thaw=beat('thaw',415,205.5,'Rinse','Winter · A steady hand',
   'Rinse your hands at the well to start the spring term.',[
     ['river','Amelia','“It held.” She hands you a wool coat with one sleeve longer than the other. “Lily says you keep growing while she’s measuring you.”'],
-    ['study','The school roll','Your name is pencilled into the spring term. The first lesson falls on your sixteenth birthday.']
+    ['study','The school roll','Amelia turns the school roll so you can see your name beside hers. “First lesson on your sixteenth birthday. I’ll save you a seat.”']
   ],null,'Begin spring term · Age 16');
 const span=beat('span',416.6,199.7,'Lay out','Autumn · The missing post',
   'Choose Lay out in the lane. Use the ribbons to count gaps in the ward.',[
@@ -37,9 +37,9 @@ const marks=beat('marks',418.2,196.5,'Submit','The last paper',
   'Return to the school post and submit your work for the year.',[
     ['study','Your exercise book','On the first page, the ink shakes so badly you can barely read your name. On the last, every line ends where you meant it to.']
   ],null,'Close the term');
-const fever=beat('fever',414.5,196.5,'Check','Winter · The quiet room',
-  'Check on Leo at the washhouse door.',[
-    ['tea','Lily','“He’s missed two meals. He keeps telling the same joke. Usually he waits for me to laugh.” She lowers her voice. “He’s still burning up.”'],
+const fever=beat('fever',414.5,196.5,'Check','Winter · Leo’s fever',
+  'Meet Lily at the washhouse door. Check on Leo before taking the night shift.',[
+    ['tea','Lily','“He’s told me the same joke four times. Usually he waits for me to laugh.” Lily presses a cool cloth to her brother’s forehead.'],
     ['siblings','Leo','“I’m getting out of tomorrow’s sums, though.” His voice catches halfway through. “Don’t tell Amelia. She’ll bring them here.”']
   ],[['watch','Stay until he sleeps'],['cover','Take Lily’s chores']]);
 const remedy=beat('remedy',418.5,202.5,'Fetch','A measured dose',
@@ -129,9 +129,9 @@ export function seasonLine(f){
      m.shaving?'She taps the join you repaired. “Red comes off. Blue stays.”':'She points to the ribbons. “Red comes off. Blue stays.”')];
   if(f.step===16)return [
     ['study','The autumn register',m.correction?'Your corrected diagram is pinned beside the first one. Leo has drawn a face on post one.':m.span==='28'?'Amelia holds the ribbon across your diagram. The last post lands exactly on the mark.':'Amelia rolls up the ribbon. Lily is waiting outside with a letter from the school.'],
-    ['letter','First in the district','Mathematics '+(m.homework==='six'?97:100)+'. History 98. Practical wards 99. A dark patch spreads through the envelope. Snow is melting on your sleeve.'],
-    ['ticket','Lily','“Aetheris invited you to the spring exam. I was going to make a cake.” She twists her apron. “Could you come home first? It’s Leo.”']
+    ['letter','A year later · First in the district','A year of lessons fits on one slip. Mathematics '+(m.homework==='six'?97:100)+'. History 98. Practical wards 99. A second sheet bears the seal of Aetheris.'],
+    ['ticket','Lily','“The scholarship exam. Next spring, when you turn eighteen.” Lily tries to smile. “I wanted to bake a cake. Can you come home? Leo’s burning up.”']
   ][f.line];
   if(f.step===17&&f.line===0)return ['kitchen','The thaw',m.fever==='watch'?'Leo waits up for you on your last shift. “Your turn to sleep. I’ll sit here.”':m.fever==='cover'?'Lily has taken your morning chores. She brings dry socks to the infirmary just as your last shift ends.':'As the last kettle empties, Amelia takes your apron off its hook. “I’ll wash both of ours. Go and get some sleep.”'];
-  if(f.step===17&&f.line===1)return ['boots','Your eighteenth birthday','Elena closes the wage book. “Enough for the exam, down to the last copper. Daniel’s keeping it safe at the washhouse. Go on. You’re off duty.”'];
+  if(f.step===17&&f.line===1)return ['boots','Your eighteenth birthday','Elena closes the wage book. “Enough for the exam, down to the last copper. Daniel’s keeping it safe at the washhouse.” She unties your apron. “Happy birthday.”'];
 }

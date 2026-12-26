@@ -33,6 +33,18 @@ const assert=require('node:assert/strict');
   if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/ward'+age+'.jpg'});
   assert.deepEqual(state.slice(0,5),[age,age===17?'hardcore':'standard',age===17,false,'Seren']);
   assert.equal(state[6],age);
+  await p.tap('#bPhone');
+  await p.tap('[data-p=journal]');
+  await p.waitForSelector('#journal #jBody .jentry');
+  const journal=await p.innerText('#jBody');
+  assert.ok(journal.includes('Started at '+age)||journal.includes('STARTED AT '+age));
+  assert.doesNotMatch(journal,/✓ Find the wayside lamp/);
+  if(process.env.SHOTS){
+    await p.waitForTimeout(450);
+    await p.screenshot({path:process.env.SHOTS+'/journal'+age+'.jpg'});
+  }
+  await p.tap('#jClose');
+  await p.tap('[data-p=resume]');
   assert.ok(state[5].length);
   await p.evaluate(([x,z])=>Object.assign(__game.P,{x:x*16,y:z*16}),[x,z]);
   await p.locator('#bUse,#useMore button').filter({hasText:verb}).first().tap({timeout:7000});

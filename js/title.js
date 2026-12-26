@@ -19,6 +19,7 @@ function chapterFor(save) {
 }
 function stats(d) {
   const scene = chapterFor(d);
+  if (scene === 'academy') return places.academy + ' · Age 18 · Lv ' + (+d.lvl || 1);
   if (scene === 'ward' || scene === 'forest') return places[scene] + ' · ' + ageLabel(d.stats.lostForest);
   return 'Lv ' + (+d.lvl || 1) + ' · Floor ' + (+d.floor || 1) + ' · Day ' + (+d.day || 1);
 }
@@ -62,6 +63,12 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
     opening.setAttribute('aria-label','Starting chapter');
     for(const [key,age,label] of openings) opening.add(new Option('Age '+age+' · '+label,key));
     $('#heroAge').after(opening);
+    const summary=document.createElement('span');
+    summary.id='openingNote';
+    summary.setAttribute('aria-live','polite');
+    opening.setAttribute('aria-describedby',summary.id);
+    const journeyLabel=$('#creator .nameRow label');
+    journeyLabel.after(summary);
     const starts=new Map();
     opening.onchange=()=>{
       starts.set(slot,opening.value);
@@ -140,6 +147,14 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
       grid.append(b);
     }
     function previews(face) {
+      const start=opening.hidden?null:openings.find(([key])=>key===opening.value);
+      journeyLabel.hidden=!!start;
+      summary.hidden=!start;
+      if(start){
+        const lead=document.createElement('b');
+        lead.textContent=start[1]===7?'Full story':start[1]===12?'Skip childhood':'Earlier choices preset';
+        summary.replaceChildren(lead,start[3]);
+      }
       const chosen=opening.hidden?null:wardStart(opening.value);
       const age=saved?heroAge(saved.stats?.lostForest):chosen?.stage.age??12;
       $('#heroAge').textContent=ageLabel(saved?.stats?.lostForest);

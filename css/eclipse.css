@@ -794,9 +794,22 @@ body.chronicleOpen #hud,body.chronicleOpen #btns,body.chronicleOpen #stick,body.
   .flourBoard .cg-card:has(.fm-back)>small{min-height:32px}
 }
 
+#start #creator .nameRow label[hidden]{display:none}
+#start #creator #openingNote{
+  flex:1;min-width:0;padding-right:10px;text-align:left;
+  font:400 16px/1.1 var(--book);color:var(--bone,#e9e3d8)
+}
+#start #creator #openingNote b{
+  display:block;margin-bottom:3px;color:#e3aac6;
+  font:600 10px/1.2 var(--caps);letter-spacing:.08em;text-transform:uppercase
+}
+#start #creator #difficulty{flex:none}
+@media(max-height:480px),(max-width:365px){
+  #start #creator #openingNote{font-size:14px}
+}
 #start #creator #storyStart{
   min-width:0;width:min(44%,166px);height:40px;padding:0 4px;
-  font:15px Georgia,serif;color:#ffe2b5;background:#19151c;
+  font:600 16px var(--book);color:#ffe2b5;background:#19151c;
   border:1px solid #806c52;border-radius:4px;color-scheme:dark;
 }
 @media(max-width:365px){

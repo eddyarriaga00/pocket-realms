@@ -38,15 +38,15 @@ const stops={
   10:stop('linen',416.6,199.7,'Sort','Sort the linen with Amelia','Take the basket to the middle of the street.',[
     ['stairs','Two blue stitches','“See the little crosses? Two for the fever beds. One for the kitchen.” Amelia shows you a corner she has unpicked three times. “I’d rather be building bridges. Don’t tell Dad.”']
   ],null,[['bridge','Ask her to draw you a bridge'],['trade','Trade sewing for help with maths']]),
-  14:stop('homework',416.6,199.7,'Study','Measure the school ward','Meet Amelia in the street and solve her ward problem.',[
-    ['ward-plan','Amelia’s diagram','“A ward runs thirty paces in a straight line. Set a post at each end and one every five paces in between. How many posts do we order?”']
+  14:stop('homework',416.6,199.7,'Study','Measure the school ward','Meet Amelia north of the well. Count the posts for your first school assignment.',[
+    ['ward-plan','Amelia’s diagram','“First day of school and they’ve given us the whole street.” Amelia draws a line. “Thirty paces. A post at each end and one every five paces. How many do we order?”']
   ],null,[['six','Six posts'],['seven','Seven posts']]),
   16:stop('shift',415.4,205.5,'Fill','Start the night shift','Fill the copper kettle at the well before reporting to Elena.',[
-    ['kitchen','The winter rota','Six names on the night rota. Five crossed out. Under yours someone has written a second name, in the same spidery hand as the numbers in your maths book.'],
+    ['kitchen','The winter rota','You count the nights on Elena’s rota. If you take every shift until spring, you can afford the exam. Someone has added a second name under yours in familiar, spidery writing.'],
     ['desk','Amelia','“Of course I’m coming. If you get in, I get the whole desk.” She takes the other handle, just as she did on your first morning here.']
   ],'Carry the kettle'),
   17:stop('fee',414.5,196.5,'Collect','Collect the exam fee','Collect your wages from Daniel at the washhouse before the exam.',[
-    ['boots','A birthday present','Daniel has resoled your boots. Under the left tongue, where a stone used to catch, he has stitched a little pocket for your examination coins.'],
+    ['boots','A birthday present','Eighteen today. Daniel has resoled the boots you wore on night duty. Under the left tongue he’s stitched a pocket just big enough for your exam fee.'],
     ['desk','Amelia','She has moved her bridge drawings onto her own half of the desk. On yours lies Elias’s old pencil, freshly sharpened. “In case you come home with a question.”'],
     ['ticket','Daniel','He tips your wages into your palm. “You earned every one. Count them anyway. Last night Leo paid the baker with a button.” You tuck the exam coins into the pocket and lace your boot.']
   ],'Head to the exam'),
@@ -76,7 +76,7 @@ export function passage(f){
     const road=!!f.dawn.road,stop=road?huntStop(f,roadStops):rainStops.find(s=>!f.seen?.[s.id]);
     if(stop?.id==='waking'&&f.child?.done){
       return {...stop,lines:[
-        ['bank','Under the cedars','Five. Six. You’re still counting, the way Elias taught you. You’ve been running since dusk. Rain stings your split knee. '+(road?'There are no birches here, and no lamp. Only cedars, and an old road.':'Beyond the birches, the lamp is dark.')],
+        ['bank','Under the cedars','Five. Six. Yesterday, tea with Elias. At dusk today, his voice calling from both ends of the trail. You ran until your knee gave out. '+(road?'There are no birches here, and no lamp. Only cedars, and an old road.':'Beyond the birches, the lamp is dark.')],
         stop.lines[1]
       ]};
     }

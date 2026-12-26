@@ -1,4 +1,4 @@
-import {wardStart,wardHistory} from '../js/eclipse/starts.js';
+import {wardStart,wardHistory,yearMemory,firstPlayedStep} from '../js/eclipse/starts.js';
 import {heroAge} from '../js/eclipse/growth.js';
 import assert from 'node:assert/strict';
 import {passage,memories} from '../js/eclipse/passage.js';
@@ -50,6 +50,10 @@ for(const [age,id] of [[13,'handle'],[14,'shadowMark'],[15,'place'],[16,'homewor
   const start=wardStart('age'+age);
   const f={campaign:true,edition:1,...wardHistory(start.age)};
   assert.equal(start.stage.age,heroAge(f));
+  assert.equal(firstPlayedStep(reload(f)),f.step);
+  assert.ok(yearMemory(f));
+  assert.equal(yearMemory({...f,away:true}),yearMemory(f));
+  assert.equal(firstPlayedStep({...f,beganAt:undefined}),0);
   assert.equal(f.age,age);
   assert.equal(passage(reload(f)).id,id);
   assert.ok(f.dawn.intro && !f.child && !f.done && !f.score && !f.college);
@@ -157,3 +161,31 @@ for(const [id,age] of [['cuffs',12],['handle',13],['shadowMark',14],['place',15]
   restoreSettlement(f);
   assert.deepEqual([f.age,passage(f).id,f.line,f.seen.cuffs],[14,'shadowMark',undefined,undefined]);
 }
+
+// Walk through both versions of the childhood return, with no invented
+// milestones on older saves, then check the delayed family callbacks.
+for(const ageNow of [7,8,9,10,11,12]){
+  const f={campaign:true,age:12,step:0,child:{ageNow},edition:1};
+  assert.ok(yearMemory(f));
+  assert.doesNotMatch(yearMemory(f),/breach took|Arlens|exam fee/);
+  assert.match(yearMemory({...f,child:{ageNow:7,el:1}}),/earlier/);
+}
+for(const child of [undefined,{done:true}]){
+  const f={campaign:true,edition:1,step:0,age:12,dawn:{road:1},child};
+  const scene=passage(f);
+  assert.equal(scene.id,'waking');
+  assert.match(scene.lines[0][2],/both ends/);
+  assert.equal(scene.lines[0][2].includes('tea'),!!child);
+}
+for(const [family,echo] of [['accept',/thumbprint/],['time',/drawer/],['elias',/his light/],[undefined,/room for yours/]]){
+  const f={...wardHistory(18),edition:1,campaign:true,family,publicExam:true,step:20};
+  f.seen.award=true;
+  const before=reload(f);
+  const meal=passage(f);
+  assert.equal(meal.id,'lastMeal');
+  assert.match(meal.lines[1][2],echo);
+  assert.deepEqual(meal.choices.map(c=>c[0]),['name','draw']);
+  assert.deepEqual(passage(reload({...f,line:1,interlude:true,dialogueStop:'lastMeal'})).lines,meal.lines);
+  assert.deepEqual(reload(f),before);
+}
+console.log('Age notes, shortcut history, storm handoff and supper callbacks passed');

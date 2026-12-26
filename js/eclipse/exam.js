@@ -55,7 +55,7 @@ const meal=stop('lastMeal',414.5,196.5,'Share','One last supper',
   'Choose Share at the washhouse door to read your letter over supper.',[
     ['table','Lily','By supper Lily can recite the whole letter. “You missed the best bit.” She turns it over. Five names in five different hands.'],
     ['table','Leo','“I left room for yours.” There’s a spot of gravy exactly where you’re meant to sign.'],
-    ['table','You','The dishes can wait a minute. You take the pen.']
+    ['table','You','Five names around an empty space. You take the pen.']
   ],[['name','Add your name to theirs'],['draw','Draw the six bowls']]);
 const walk=stop('walk',416.6,199.7,'Pack','Half a desk',
   'Meet Amelia in the lane. Choose Pack before you walk north together.',[
@@ -184,6 +184,11 @@ export function examStop(f){
     if(stage==='lastMeal'){
       const visits=f.dawn?.visits||{};
       const lines=meal.lines.slice();
+      // The signatures are on the back of the scholarship letter. Leave
+      // the earlier foster decision intact, including an unsigned form.
+      if(f.family==='time')lines[1]=['table','Leo','“It’s just us on the back. The grown-up paper’s still in the drawer.” He offers you the pen. “You could draw something instead.”'];
+      if(f.family==='accept')lines[1]=['table','Leo','“Dad smudged it again.” Daniel’s thumbprint sits beside his name. Leo slides the inkpot over. “There’s room for yours.”'];
+      if(f.family==='elias')lines[1]=['table','Leo','“I saved you this bit.” Leo points to a tiny lamp beside Daniel’s name. “I couldn’t fit all the letters in Elias, so I drew his light.”'];
       lines.splice(2,0,
         ['tea','Elena',visits.broth?'“You did take the pot off the heat?” She tastes it. “Good. I’ve written down how you do it.”':'Elena puts the last dumpling in your bowl. “You can give it back when you come home.”'],
         ['measure','Daniel',visits.mend?'“I packed the whetstone. I expect it back worn smooth.”':'He checks the buckle on your satchel a third time. This time you let him.'],
