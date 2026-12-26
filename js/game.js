@@ -10570,7 +10570,7 @@ function dive(done, mid) { // the dive: light streams past, then a white-out (mi
     }
     x.globalAlpha = 1;
     const core = 2 + Math.sin(t * 30) + t * 6; x.fillStyle = '#ffffff'; x.fillRect(Math.round(cx - core / 2), Math.round(cy - core / 2), Math.round(core), Math.round(core));
-    x.font = '8px "Pixelify Sans", monospace'; x.textAlign = 'center'; x.fillStyle = '#bfe6ff';
+    x.font = '600 8px system-ui, sans-serif'; x.textAlign = 'center'; x.fillStyle = '#bfe6ff';
     const pct = Math.min(100, Math.floor(t / 1.2 * 100));
     x.fillText(pct < 100 ? `SYNCHRONIZING ${pct}%` : 'SYNC COMPLETE', cx, H * 0.78);
     x.fillStyle = '#16244a'; x.fillRect(Math.round(cx - 40), Math.round(H * 0.8), 80, 2); x.fillStyle = '#8fd3ff'; x.fillRect(Math.round(cx - 40), Math.round(H * 0.8), Math.round(80 * pct / 100), 2);

@@ -1,10 +1,8 @@
-/* PocketRealms: in-game HUD. A holographic MMO overlay on a pixel world: translucent navy glass, thin cyan edges,
-   cut corners, one pixel font. */
+/* PocketRealms base HUD and shared controls. */
 :root {
   --ink: #0b1020; --glass: rgba(9, 16, 34, .74); --edge: rgba(143, 211, 255, .55); --edge2: rgba(143, 211, 255, .25); --text: #eaf4ff; --mute: #9fb0c8;
   --red: #ff5a5a; --food: #46d8be; --warm: #ff8a3a; --storm: #8fd3ff; --green: #7be08f; --hp: #5fe08a; --gold: #48f5d6;
   --st: env(safe-area-inset-top); --sb: max(env(safe-area-inset-bottom, 0px), var(--window-edge, 0px)); --sl: env(safe-area-inset-left); --sr: env(safe-area-inset-right);
-  --px: 'Pixelify Sans', ui-monospace, monospace;
   --cut: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
 }
 /* Use one height for the world, HUD, full-screen panels and transitions.
@@ -14,7 +12,7 @@
   :root { --app-h: max(var(--window-h, 0px), 100dvh); }
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
-html, body { margin: 0; height: var(--app-h, 100%); overflow: hidden; background: var(--ink); color: var(--text); font: 14px/1.4 var(--px); touch-action: none; overscroll-behavior: none; }
+html, body { margin: 0; height: var(--app-h, 100%); overflow: hidden; background: var(--ink); color: var(--text); font: 14px/1.4 var(--sans, system-ui, sans-serif); touch-action: none; overscroll-behavior: none; }
 canvas { display: block; }
 #ui { position: fixed; inset: 0; pointer-events: none; }
 button { font: inherit; color: inherit; cursor: pointer; }
@@ -191,7 +189,7 @@ body.lefty #btns button { right: auto; left: var(--x, 0); }
 .tabs button.on { color: var(--text); text-shadow: 0 0 8px rgba(143, 211, 255, .7); }
 .tabs button.on i { color: var(--storm); }
 .tabs button.on::after { transform: none; }
-.badge { position: absolute; top: 2px; right: calc(50% - 22px); min-width: 15px; height: 15px; padding: 0 3px; border-radius: 8px; background: #3ddc84; color: #06210f; font: 700 10px/15px var(--px); font-style: normal; box-shadow: 0 0 8px #3ddc84; }
+.badge { position: absolute; top: 2px; right: calc(50% - 22px); min-width: 15px; height: 15px; padding: 0 3px; border-radius: 8px; background: #3ddc84; color: #06210f; font: 700 10px/15px var(--sans, system-ui, sans-serif); font-style: normal; box-shadow: 0 0 8px #3ddc84; }
 .badge:empty { display: none; }
 #tabbody { overflow: auto; padding: 10px 12px 14px; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--edge2) transparent; }
 #tabbody > * { animation: tabIn .18s ease-out; }
@@ -259,7 +257,7 @@ body.lefty #btns button { right: auto; left: var(--x, 0); }
 .acard p { margin: 2px 0 6px; font-size: 12px; color: #cfe0f2; }
 .acard.locked p { color: var(--mute); }
 .slotbtns { display: flex; gap: 5px; align-items: center; font-size: 10px; color: var(--mute); letter-spacing: .08em; }
-.slotbtns button { width: 34px; height: 28px; padding: 0; font: 700 13px var(--px); color: var(--mute); background: rgba(5, 8, 18, .6); border: 1px solid var(--edge2); clip-path: var(--cut); }
+.slotbtns button { width: 34px; height: 28px; padding: 0; font: 700 13px var(--sans, system-ui, sans-serif); color: var(--mute); background: rgba(5, 8, 18, .6); border: 1px solid var(--edge2); clip-path: var(--cut); }
 .slotbtns button.on { color: #0b1020; background: var(--ac); border-color: var(--ac); }
 .lock { font-size: 11px; color: #ffb3bd; }
 
@@ -357,7 +355,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 18px; background: var
 .sw button { width: 22px; height: 22px; background: var(--s); border: 2px solid #0b1020; padding: 0; }
 .sw button.on { outline: 2px solid #fff; box-shadow: 0 0 10px var(--s); }
 label { display: grid; gap: 4px; text-align: left; font-size: 12px; color: var(--mute); }
-input { font: 18px var(--px); color: var(--text); background: rgba(0, 0, 0, .4); border: 1px solid var(--edge2); padding: 10px; outline: none; -webkit-user-select: text; user-select: text; }
+input { font: 18px var(--sans, system-ui, sans-serif); color: var(--text); background: rgba(0, 0, 0, .4); border: 1px solid var(--edge2); padding: 10px; outline: none; -webkit-user-select: text; user-select: text; }
 input:focus { border-color: var(--storm); box-shadow: 0 0 10px rgba(143, 211, 255, .3); }
 .go { position: relative; font-size: 20px; font-weight: 700; letter-spacing: .14em; background: linear-gradient(180deg, #3f7fc0, #1f4a86); border: 1px solid #bfe6ff; padding: 14px; box-shadow: 0 0 18px rgba(143, 211, 255, .45); clip-path: var(--cut); text-shadow: 0 2px 0 rgba(0, 0, 0, .4); }
 .go:hover { filter: brightness(1.12); } .go:active { transform: translateY(2px); }

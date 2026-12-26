@@ -51,13 +51,16 @@ const worker=readFileSync(require.resolve('../sw.js'),'utf8');
         assert.deepEqual(await get('js/game.js'),[200,'1']);
         if(!fault){
           await page.waitForFunction(async()=>!!await caches.match('models/car.glb'));
+          assert.deepEqual(await get('fonts/menu.woff2'),[200,'1']);
+          await page.waitForFunction(async()=>!!await caches.match('fonts/menu.woff2'));
           version=2;
+          assert.deepEqual(await get('fonts/menu.woff2'),[200,'1']);
           assert.deepEqual(await get('models/car.glb?x=1'),[200,'1']);
           assert.equal(hits,1);
           assert.deepEqual(await get('models/car.glb',true),[206,'2']);
           assert.deepEqual(await get('js/game.js'),[200,'2']);
           await page.waitForFunction(async()=>(await (await caches.match('js/game.js'))?.text())==='2');
-          for(const path of ['js/late.js','css/late.css','js/vendor/late.js','js/game.js','js/missing.js']){
+          for(const path of ['js/late.js','css/late.css','fonts/late.woff2','js/vendor/late.js','js/game.js','js/missing.js']){
             failing='/game/'+path;attempts=0;
             const missing=path.includes('missing');
             assert.deepEqual(await get(path),missing?[503,'unavailable']:[200,'2']);

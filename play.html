@@ -26,9 +26,11 @@ window.addEventListener('error', event => {
   setTimeout(() => { if (link.isConnected) link.href = url.href; }, 300);
 }, true);
 </script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400..700&display=swap">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/cinzel-latin-500-normal.woff2" data-family="Cinzel" data-weight="500" data-style="normal">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/eb-garamond-latin-400-italic.woff2" data-family="EB Garamond" data-weight="400" data-style="italic">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/eb-garamond-latin-400-normal.woff2" data-family="EB Garamond" data-weight="400" data-style="normal">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/cinzel-latin-700-normal.woff2" data-family="Cinzel" data-weight="700" data-style="normal">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/eb-garamond-latin-600-normal.woff2" data-family="EB Garamond" data-weight="600" data-style="normal">
 <link rel="stylesheet" href="css/game.css">
 <link rel="stylesheet" href="css/hud.css">
 <style>
@@ -90,6 +92,33 @@ html:has(#boot:not(.out)):not(:has(#start.ready.on)), body:has(#boot:not(.out)):
 <link rel="stylesheet" href="css/packing.css">
 <link rel="stylesheet" href="css/prologue.css">
 <link rel="stylesheet" href="css/eclipse.css">
+<style>
+html.typePending #start, html.typePending #boot :is(.bmid, .journey header, .btip) { display:none !important }
+html.typePending #boot { display:grid !important }
+</style>
+<script>
+// Warm every menu weight before the first title paint, including faces first
+// used in the journal. Keep the loading art up and fail open on slow networks.
+if (document.fonts && window.FontFace) {
+  const faces = Array.from(document.querySelectorAll('link[as="font"][data-family]'), link => {
+    const {family, weight, style} = link.dataset;
+    return new FontFace(family, `url("${link.href}")`, {weight, style});
+  });
+  const root = document.documentElement;
+  root.classList.add('typePending');
+  const reveal = () => {
+    // Publish only decoded faces together. A late download must never
+    // replace a fallback mid-menu or shift a control under a finger.
+    for (const face of faces) if (face.status === 'loaded') document.fonts.add(face);
+    root.classList.remove('typePending');
+  };
+  const timeout = setTimeout(reveal, 1600);
+  Promise.allSettled(faces.map(face => face.load())).then(() => {
+    clearTimeout(timeout);
+    if (root.classList.contains('typePending')) reveal();
+  });
+}
+</script>
 </head>
 <body class="r3d">
 <div id="boot" aria-live="polite">

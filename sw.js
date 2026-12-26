@@ -48,7 +48,7 @@ function remember(event, response, existing, key=event.request, previous) {
 async function fetchCode(req, download) {
   let response = await download();
   const transient = r => [502,503,504].includes(r.status);
-  if (!transient(response) || !/\.(js|css)$/.test(new URL(req.url).pathname)) return response;
+  if (!transient(response) || !/\.(js|css|woff2)$/.test(new URL(req.url).pathname)) return response;
   if (!response.headers.has('Retry-After')) {
     await new Promise(resolve => setTimeout(resolve, 300));
     if (!req.signal.aborted) response = await download();
@@ -99,6 +99,14 @@ async function asset(event) {
 
 async function networkFirst(event, own) {
   const req = event.request;
+  // Local font filenames are immutable. Reuse the existing offline copy
+  // before going to the network, even on the first load after this update.
+  if (own && /\/fonts\/[^/]+\.woff2$/.test(new URL(req.url).pathname) && !req.headers.has('range')) {
+    try {
+      const hit = await caches.match(req);
+      if (hit?.ok) return hit;
+    } catch { /* Storage blocked. */ }
+  }
   let response;
   try {
     // A media seek must carry its original Range header to the server.
