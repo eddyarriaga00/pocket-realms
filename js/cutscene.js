@@ -23,6 +23,24 @@ export function initCuts(api) {
     return {cam,a:'hero',b:'gate',dur:2.8,line:{who,text,col:'#f1c4ce'},on:ring?()=>sfx('bell'):null};
   }
   const SCENES = {
+    ashWatch:()=>[
+      gateLine('gateWide',heroName(),'Vara? There’s a strip of paper in the bell.'),
+      gateLine('gateBell','In Vara’s voice','Cancel both beds.',true),
+      gateLine('gateWide',heroName(),'She wouldn’t leave her sister behind.')
+    ],
+    numberCalled:()=>[
+      gateLine('gateBell','The Lattice','Ten thousand and one.',true),
+      gateLine('gateWide',heroName(),'That’s the number Pell wrote down for me.')
+    ],
+    emberBell:()=>[
+      gateLine('vigilBell',heroName(),'Four hundred and twelve. Maren.'),
+      {...gateLine('vigilFlames','A small voice','Is she still waiting?'),b:'shrine',on:()=>sfx('bellFar')},
+      {...gateLine('vigilChoir',heroName(),'She saved you a bed by the window.'),b:'shrine'}
+    ],
+    antlers:()=>[
+      gateLine('stagCrown','Maren','You walk too fast.'),
+      gateLine('stagEye',heroName(),'I’ll wait. Take your time.')
+    ],
     vigil:()=>[
       gateLine('vigilBell',heroName(),'Corin. Ansel. Rue.'),
       {...gateLine('vigilFlames','Two more voices','Here. We’re still here.'),b:'shrine',on:()=>sfx('bellFar')},

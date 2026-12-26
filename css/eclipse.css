@@ -2017,3 +2017,28 @@ body.r3d.termHud #jobbox {
     color:#ffe7c9;border-radius:2px;padding:6px 12px;font:600 15px var(--caps)}
 }
 body.termHud:has(#jobbox.open) #subs {visibility:hidden}
+
+/* Keep shop and interview sheets clear of transient rewards. */
+body.r3d.termHud:not(.scene) #talk.open {
+  grid-template-columns:minmax(0,1fr);
+  max-height:calc(var(--app-h) / var(--uiz,1) - var(--st) - var(--sb) - 40px);
+  overflow-y:auto;overscroll-behavior:contain;animation:none;
+}
+body.termHud #talk #talkQuest.shop .sgrid {grid-template-columns:repeat(auto-fit,minmax(min(168px,100%),1fr))}
+body.termHud #talk #talkQuest.shop .sitem span {font:inherit;overflow-wrap:anywhere}
+body.termHud #talk #talkQuest.shop .sitem em {font:500 14px var(--book)}
+body.termHud #talk #talkQuest.shop .sitem.short {opacity:.82}
+body.termHud:not(.scene) #talkQuest:not(.shop) {background:#ffffff07;border-color:var(--rose)}
+body.termHud:not(.scene) #talkQuest:not(.shop) b {color:#efc0c9;font:600 15px var(--book)}
+body.termHud:not(.scene) #talkQuest:not(.shop) span {color:var(--bone);font:400 15px var(--book)}
+body.termHud:not(.scene) #cine[aria-hidden="true"] #cineSkip,
+body.termHud:has(#talk.open,#gatebox.open) :is(#noticeStack,#subs,#siteBanner) {visibility:hidden}
+body.termHud #gatebox.open {
+  color:var(--bone);border-color:var(--line);background:linear-gradient(145deg,#211c24,#0b0a0f 76%);
+  font:500 17px/1.2 var(--book);width:min(310px,84vw);
+  max-height:calc(var(--app-h) - var(--st) - var(--sb) - 24px);overflow-y:auto;touch-action:pan-y;
+}
+body.termHud #gatebox b {color:var(--bone);font:500 20px/1.2 var(--caps)}
+body.termHud #gatebox small {color:#efc1cf;opacity:1}
+body.termHud #gatebox button {background:#ffffff08;border-color:var(--line);min-height:44px;flex:none}
+body.termHud #gatebox button[data-lesson] {background:#cd91431f;border-color:#d8ac6f;color:#ffe0ad}

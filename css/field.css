@@ -339,28 +339,28 @@ body:has(> #findBox[open]) #hud{visibility:hidden}
 #bag .honours .marchBook details p{margin-inline:0}
 #bag .honours .accountEntry{padding-left:10px;border-left:1px solid var(--rose)}
 #bag .honours .accountEntry b{display:block;color:var(--bone)}
-body.r3d.eclipseRoam:not(.scene) #talk.open{
+body.r3d:is(.eclipseRoam,.termHud):not(.scene) #talk.open{
   width:min(406px,calc(100vw - 28px));grid-auto-rows:max-content;
   border-radius:2px;border:1px solid var(--line);background:linear-gradient(145deg,#211c24,#0b0a0f 76%);
   color:var(--bone);box-shadow:0 8px 26px #0009;
 }
-body.eclipseRoam #talk .thead{border-bottom:1px solid var(--line);padding-bottom:7px}
-body.eclipseRoam #talkName b{font:500 21px/1.2 var(--caps);letter-spacing:.05em;color:var(--bone)}
-body.eclipseRoam #talkName small{display:block;color:#efb4cf;font:500 11px/1.45 var(--caps);letter-spacing:.06em;white-space:normal}
-body.r3d.eclipseRoam #talkFace{width:42px;height:54px;border:1px solid var(--line);border-radius:1px;background:#312936}
-body.r3d.eclipseRoam:not(.scene) #talk #talkText{color:var(--bone);font:400 17px/1.25 var(--book)}
-body.r3d.eclipseRoam:not(.scene) #talkBtns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-body.eclipseRoam #talkBtns button:first-child:nth-last-child(odd){grid-column:1/-1}
-body.r3d.eclipseRoam:not(.scene) #talkBtns button{
+body:is(.eclipseRoam,.termHud:where(:not(.scene))) #talk .thead{border-bottom:1px solid var(--line);padding-bottom:7px}
+body:is(.eclipseRoam,.termHud:where(:not(.scene))) #talkName b{font:500 21px/1.2 var(--caps);letter-spacing:.05em;color:var(--bone)}
+body:is(.eclipseRoam,.termHud:where(:not(.scene))) #talkName small{display:block;color:#efb4cf;font:500 11px/1.45 var(--caps);letter-spacing:.06em;white-space:normal}
+body.r3d:is(.eclipseRoam,.termHud:where(:not(.scene))) #talkFace{width:42px;height:54px;border:1px solid var(--line);border-radius:1px;background:#312936}
+body.r3d:is(.eclipseRoam,.termHud):not(.scene) #talk #talkText{color:var(--bone);font:400 17px/1.25 var(--book)}
+body.r3d:is(.eclipseRoam,.termHud):not(.scene) #talkBtns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+body:is(.eclipseRoam,.termHud:where(:not(.scene))) #talkBtns button:first-child:nth-last-child(odd){grid-column:1/-1}
+body.r3d:is(.eclipseRoam,.termHud):not(.scene) #talkBtns button{
   border-radius:1px;border:1px solid var(--line);color:var(--bone);background:#ffffff06;
   min-height:44px;padding:6px;white-space:normal;font:600 16px/1.15 var(--book);
 }
-body.r3d.eclipseRoam:not(.scene) #talkBtns :is(.go,[data-talk="give"],[data-talk="repay"],[data-talk^="fund-"],[data-talk="seal"]){
+body.r3d:is(.eclipseRoam,.termHud):not(.scene) #talkBtns :is(.go,[data-talk="give"],[data-talk="repay"],[data-talk^="fund-"],[data-talk="seal"]){
   background:linear-gradient(#efe2d623,#efe2d609);border-color:#d4b8a0;color:#ffe8c8
 }
-body.r3d.eclipseRoam:not(.scene) #talkBtns [data-talk="take"]{color:#ffd9cc;border-color:#c88b76;background:#532523}
-body.r3d.eclipseRoam:not(.scene) #talkBtns button:disabled{opacity:.6}
-body.eclipseRoam:not(.scene):has(#talk.open) :is(#subs,#bUse,#useMore){visibility:hidden}
+body.r3d:is(.eclipseRoam,.termHud):not(.scene) #talkBtns [data-talk="take"]{color:#ffd9cc;border-color:#c88b76;background:#532523}
+body.r3d:is(.eclipseRoam,.termHud):not(.scene) #talkBtns button:disabled{opacity:.6}
+body:is(.eclipseRoam,.termHud):not(.scene):has(#talk.open) :is(#subs,#bUse,#useMore){visibility:hidden}
 body.eclipseRoam #talk #talkQuest.courtNote{
   padding:8px 10px;border:0;border-left:2px solid var(--sigil);background:#ffffff08;
   color:var(--bone);border-radius:0;font:400 16px/1.25 var(--book);
@@ -373,19 +373,19 @@ body.eclipseRoam #talk .courtNote dd{margin:0}
 body.eclipseRoam #talk .courtNote[data-realm="iron"]{--sigil:#ecac8c}
 body.eclipseRoam #talk .courtNote[data-realm="tide"]{--sigil:#9dd9d2}
 body.eclipseRoam #talk .courtNote[data-realm="lantern"]{--sigil:#ebca86}
-body.eclipseRoam #talk .fieldTabs{border:0;border-radius:0;background:var(--ink);padding:0}
-body.eclipseRoam #talk .fieldTabs button{
+body:is(.eclipseRoam,.termHud:where(:not(.scene))) #talk .fieldTabs{border:0;border-radius:0;background:var(--ink);padding:0}
+body:is(.eclipseRoam,.termHud:where(:not(.scene))) #talk .fieldTabs button{
   color:var(--ash);font:500 13px/1.15 var(--caps);border-radius:0;min-height:44px;
 }
-body.eclipseRoam #talk .fieldTabs button[aria-pressed=true]{
+body:is(.eclipseRoam,.termHud:where(:not(.scene))) #talk .fieldTabs button[aria-pressed=true]{
   color:var(--bone);background:#d98ab812;box-shadow:inset 0 -2px var(--rose)
 }
-body.eclipseRoam #talk #talkQuest.shop .sitem{
+body:is(.eclipseRoam,.termHud:where(:not(.scene))) #talk #talkQuest.shop .sitem{
   grid-template-columns:28px 1fr auto;background:#ffffff06;border:1px solid var(--line);
   border-radius:1px;color:var(--bone);font:600 16px/1.2 var(--book)
 }
-body.eclipseRoam #talk #talkQuest.shop .sitem em{color:#edd19a}
-body.eclipseRoam #talk #talkQuest.shop .short em{color:#ffb3ad}
+body:is(.eclipseRoam,.termHud:where(:not(.scene))) #talk #talkQuest.shop .sitem em{color:#edd19a}
+body:is(.eclipseRoam,.termHud:where(:not(.scene))) #talk #talkQuest.shop .short em{color:#ffb3ad}
 body.r3d.eclipseRoam.largeText:not(.scene) #talk #talkText{font-size:19px;line-height:1.45}
 body.r3d.eclipseRoam.largeText:not(.scene) #talkBtns button,
 body.eclipseRoam.largeText #talk #talkQuest.courtNote,

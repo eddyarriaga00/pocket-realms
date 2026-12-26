@@ -74,10 +74,30 @@ export function restoreTerm(stats,quests){
   // Admission proves Eclipse even in a slot without an edition marker.
   // Only a saved first cut can tell us the original level or thread choice.
   f.awakened=true;
+  // A companion can be out walking even if the ownership list was lost.
+  // Never charge twice for the same wisp. Keep unknown future pet IDs.
+  if(stats.pets!=null||stats.pet){
+    const pets=stats.pets;
+    const ids=Array.isArray(pets)?pets:typeof pets==='string'?[pets]:
+      Object.entries(ledger(pets)).filter(([,owned])=>owned).map(([id,v])=>typeof v==='string'?v:id);
+    stats.pets=[...new Set([...ids,stats.pet].filter(id=>typeof id==='string'&&id))];
+  }
+  for(const key of ['stags','trials'])if(stats[key]!=null)stats[key]=countOf(stats[key])??0;
+  for(const key of ['trialBest','trialDay','bossBest']){
+    if(stats[key]==null)continue;
+    const scores=stats[key]=ledger(stats[key]);
+    for(const floor in scores){
+      const raw=scores[floor];
+      const n=key!=='trialDay'&&Number.isFinite(raw)&&raw>0?raw:countOf(raw);
+      if(n)scores[floor]=n;
+      else delete scores[floor];
+    }
+  }
   if(!q)return;
   const on=q.on??={},done=q.done??={};
   // Early builds kept a boolean acceptance flag for value-based goals.
-  for(const id of ['s8','s10'])if(on[id]&&!record(on[id]))on[id]={base:0};
+  for(const id of ['s8','s10','s16','s19'])if(on[id]&&!record(on[id]))on[id]={base:0};
+  if(on.s20?.heard&&!record(on.s20.heard))on.s20.heard=ledger(on.s20.heard);
   if(stats.riftEnc!=null)stats.riftEnc=countOf(stats.riftEnc)??0;
   // A torn ledger can lose more than one stamp. Walk backwards from
   // the last known story lesson, never an errand or an unknown save key.
@@ -138,6 +158,26 @@ export function termChapters(f){
       sys:'Three crosses lifted. Two remain.',
       beat:'Pell caught three names on the back of a receipt while I held the west gate.'
     },
+    ...(f.mode==='hardcore'?{}:{
+      s16:{
+        offer:'Do you hear that tiny tick between the hammer blows? We wore tin tags on the ferry. Maren used to knock hers on the rail. See what the Tyrant has hidden in the Kiln.',
+        done:'Zero four one two. See the little window she scratched in the corner? She used to look through it on the ferry. The tag was in the Kiln. Her voice is still up there in the antlers.',
+        beat:'Vara recognized her sister’s ferry tag. Maren’s voice was caught in the antlers of the Stag.'
+      },
+      s18:{
+        goal:'Hold the ash gate against three waves from noon onward.',
+        offer:'I pinned my note to Bram above the bench. This morning somebody had written “Cancel both beds” underneath. In my hand. The ink was still wet when the ash gate rang noon. Will you go and listen?',
+        wait:'Choose Defend at the ash gate at noon or later. Return to the stones to resume a broken watch.'
+      },
+      s19:{
+        wait:'Ring the Ember Bell. Cross the ward on the way out of Cinderfall. When the Stag lowers its antlers, dodge to the side.',
+        done:'“You walk too fast.” All those years and I still knew that voice. Hand me the cord. A new knot, here, beside mine. Will you tell Pell to put her name back in the book?'
+      },
+      s20:{
+        wait:'Find Ilsa at the Aetheris register. Ask her to sign A Column for Returns. Then come back here.',
+        done:'Nine names already. A woman called Wren just signed her own, took my pencil and walked through the gate to Tidewood. Catch up with her before she lends it to somebody else.'
+      }
+    }),
     s11:{
       offer:'Mind the sill. See those little pits? Sparks land there all night. I smooth the ash every morning to look for footprints. Since I slipped past the Hollow, yours are the first. Help me put out the sprites before they burn the trail away.'
     },

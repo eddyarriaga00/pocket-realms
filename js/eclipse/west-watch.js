@@ -2,8 +2,9 @@
 // never by a despawn, crossing a floor, or the enemy list becoming empty.
 const choir=[['shade','shade','shade','shade'],['shade','shade','shade','wolf','wolf'],['conductor']];
 const noon=[['slime','slime','slime','slime'],['wolf','wolf','wolf','slime','slime'],['wolf','wolf','wolf','shade','shade']];
+const ash=[['ember','ember','ember','ember'],['boar','boar','ember','ember'],['boar','boar','boar','shade','shade']];
 export function watchRoster(id,round){
-  return (id==='s8'?choir:noon)[round];
+  return (id==='s8'?choir:id==='s18'?ash:noon)[round];
 }
 export function restoreWatch(id,entry){
   const wave=entry?.watch;

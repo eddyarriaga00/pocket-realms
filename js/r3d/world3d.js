@@ -56,6 +56,7 @@ import { coastLights } from './coast.js';
 // Game (x, y) in pixels becomes (x / 16, height, y / 16); 16 px (one tile) is one unit, and a person is about 1.7 units tall.
 import * as T from 'three';
 import {choirHollow} from './choir-hollow.js';
+import {cinderStag,antlerShot} from './cinder-stag.js';
 import {makeWestGate,gateShot} from './west-gate.js';
 import {frameKeepsake} from './cottage-keepsakes.js';
 import { mergeGeometries as mergeGeo } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -5087,7 +5088,7 @@ export async function createR3D(G) {
       // Match the charging muzzle to the lane and the lantern to the
       // projectile origin (34 world pixels above the feet).
       const storyScale=P.stats.lostForest?.campaign&&P.stats.lostForest.mode!=='hardcore';
-      if (b.kind === 'stag') beast(b, () => stag({ coat: '#3a2a28', belly: '#5a4038', dark: '#1a1418', antler: '#ff8a3a', glow: true, eye: '#ffd23a' }), b.x, b.y, dt, t, { scale: (storyScale?1.12:1.85) * (0.3 + 0.7 * clamp(b.rise)), fade: fd, rear: b.rear || 0, low: b.dash ? 1 : 0, yaw: b.dash ? Math.atan2(Math.cos(b.dash.a ?? 0), Math.sin(b.dash.a ?? 0)) : yaw });
+      if (b.kind === 'stag') beast(b, () => storyScale?cinderStag(G.gentle):stag({ coat: '#3a2a28', belly: '#5a4038', dark: '#1a1418', antler: '#ff8a3a', glow: true, eye: '#ffd23a' }), b.x, b.y, dt, t, { scale: (storyScale?1.12:1.85) * (0.3 + 0.7 * clamp(b.rise)), fade: fd, rear: b.rear || 0, low: b.dash ? 1 : 0, yaw: b.dash ? Math.atan2(Math.cos(b.dash.a ?? 0), Math.sin(b.dash.a ?? 0)) : yaw });
       else beast(b, () => storyScale&&FL===1 ? choirHollow(G.gentle) : hollow(FL === 3 ? { cloak: '#1f6c68', glow: '#bfe6ff' } : FL === 4 ? { cloak: '#9aa6c4', dark: '#5a6688', glow: '#ffd23a' } : FL === 5 ? { cloak: '#4a3080', glow: '#ffd88a' } : {}), b.x, b.y, dt, t, { scale: storyScale ? .81 : 1.25, fade: fd, lift: (clamp(b.rise) - 1) * 6, yaw }); }
     const pet = G.pet;
     if(quietAnimals){
@@ -6550,7 +6551,13 @@ export async function createR3D(G) {
     }else if(!G.cine)pageK=-1;
     const gateFilm=cutRequest?.cam?.startsWith('gate');
     const vigilFilm=cutRequest?.cam?.startsWith('vigil');
-    if(vigilFilm){
+    if(cutRequest?.cam?.startsWith('stag')&&G.boss){
+      const b=G.boss;
+      antlerShot(camera,cutLook,cutRequest,b.x/TS,gy(b.x,b.y),b.y/TS,
+        beasts.get(b)?.yaw??Math.atan2(P.x-b.x,P.y-b.y),G.gentle);
+      cutHideE=P;
+      look=cutLook;
+    }else if(vigilFilm){
       const {B:b,cam}=cutRequest,u=G.gentle?.5:cutRequest.u;
       const bell=cam==='vigilBell',wide=cam==='vigilChoir';
       const x=b.x/TS,z=b.y/TS,y=gy(b.x,b.y);

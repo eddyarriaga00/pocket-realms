@@ -468,7 +468,8 @@ for(const right of [false,true]){
 // Every saved subset of a wave can resume in any kill order. Retrying a
 // defeated slot, a despawn or an invalid slot must never finish the wave.
 import {watchRoster,restoreWatch,recordDefeat} from '../js/eclipse/west-watch.js';
-for(const id of ['s8','s9']){
+assert.deepEqual(watchRoster('s18',2),['boar','boar','boar','shade','shade']);
+for(const id of ['s8','s9','s18']){
   for(let round=0;round<3;round++){
     const n=watchRoster(id,round).length,complete=(1<<n)-1;
     for(let mask=0;mask<complete;mask++){
@@ -498,3 +499,20 @@ restoreTerm(legacy,fieldBook);
 assert.equal(legacy.nq.on.s8,true);
 assert.equal(legacy.riftEnc,2);
 console.log('West gate interrupted waves, duplicate defeats, previous clears and classic flags passed');
+
+for(const id of ['s16','s19','s20']){
+  const f={campaign:true,done:true,college:true,signature:'name',entry:'well'};
+  const slot={lostForest:{...f},pet:'wisp',pets:{cat:true,owl:false},trials:'3',stags:'0',
+    trialBest:{1:22.5,2:'27'},trialDay:true,bossBest:'broken',nq:{on:{[id]:id==='s20'?{heard:true}:true}}};
+  restoreTerm(slot,fieldBook);
+  assert.deepEqual(slot.lostForest,{...f,awakened:true});
+  assert.deepEqual(slot.pets,['cat','wisp']);
+  assert.deepEqual([slot.trials,slot.stags,slot.trialBest,slot.trialDay,slot.bossBest],[3,0,{1:22.5,2:27},{},{}]);
+  assert.deepEqual(slot.nq.on[id],id==='s20'?{heard:{}}:{base:0});
+  assert.equal(slot.nq.done['s'+(Number(id.slice(1))-1)],1);
+  if(id==='s20')slot.nq.on.s20.heard.ilsa=1;
+  const copy=JSON.parse(JSON.stringify(slot));
+  restoreTerm(copy,fieldBook);
+  assert.deepEqual(copy,slot);
+}
+console.log('Ash gate, companion, scoreboards and register saves passed');

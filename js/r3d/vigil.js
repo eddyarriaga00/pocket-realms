@@ -75,7 +75,10 @@ export async function installVigil(g,type,G){
       const shot=G.cut;
       // Three names on Pell's receipt, then two replies. Ilsa takes
       // the last part. Keep the candles in step even on a long-text cut.
-      if(shot?.cam==='vigilBell')echoes.count=G.gentle?2:Math.min(2,Math.floor(shot.u*4));
+      if(shot?.id?.startsWith('emberBell')){
+        // Just two places at the hearth. Maren answers across the stone.
+        echoes.count=shot.cam==='vigilBell'||!G.gentle&&shot.cam==='vigilFlames'&&shot.u<.23?0:1;
+      }else if(shot?.cam==='vigilBell')echoes.count=G.gentle?2:Math.min(2,Math.floor(shot.u*4));
       else if(shot?.cam==='vigilFlames')echoes.count=G.gentle?4:2+Math.min(2,Math.floor(shot.u*5));
       else if(shot?.cam==='vigilChoir')echoes.count=5;
       else{

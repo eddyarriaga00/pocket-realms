@@ -100,11 +100,25 @@ export function makeWestGate(){
   const shield=batch('Corin’s shield',.18);
   shield.position.set(span,1.33,.44);
   shield.rotation.z=-.10;
+  // The forged note is caught under the lip of the ash bell. Mount at
+  // the pin, so it can swing against the motion of the clapper.
+  box(0xfce5ac,0,-.21,0,.19,.452,.009);
+  for(let i=0;i<4;i++)box(0x5d2727,0,-.11-i*.04,.006,i%2?.108:.149,.012,.004,-.045);
+  add(new T.CylinderGeometry(.038,.038,.016,12).rotateX(Math.PI/2),red,.027,-.324,.007);
+  add(new T.SphereGeometry(.024,8,5),brass,0,0,.013);
+  const note=batch('Forged order');
+  bell.add(note);
+  note.position.set(.087,-.8,.502);
   gate.userData.pose=(v,t,gentle)=>{
+    note.visible=!!v.ash;
+    if(v.ash){
+      note.rotation.x=gentle?0:-.14-.1*Math.sin(t*4);
+      note.rotation.z=gentle?0:.12*Math.sin(t*3.7-1.2);
+    }
     const swing=gentle?0:v.active?.26:.038;
     bell.rotation.z=swing*Math.sin(t*3.7);
     rope.rotation.z=swing*.67*Math.sin(t*3.7-1.7);
-    shield.visible=!!v.shield||v.round===2;
+    shield.visible=!v.ash&&(!!v.shield||v.round===2);
     bell.material.emissive.setHex(v.active?0x492557:0x24110a);
   };
   return gate;
