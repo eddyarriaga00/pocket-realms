@@ -20,8 +20,10 @@ export function makeLongRoad(ground){
     const g=geo.index?geo.toNonIndexed():geo;(bins.get(mat)||bins.set(mat,[]).get(mat)).push(g);
   };
   const cyl=(a,b,h,n=7)=>new T.CylinderGeometry(a,b,h,n);
-  const along=u=>{ // a point u (0 to 1) of the way down the road, and its heading
-    let total=0;const len=[];for(let i=0;i+1<PATH.length;i++){const l=Math.hypot(PATH[i+1][0]-PATH[i][0],PATH[i+1][1]-PATH[i][1]);len.push(l);total+=l}
+  // All the road, rut and print samples share this arc-length table.
+  const len=PATH.slice(1).map(([x,z],i)=>Math.hypot(x-PATH[i][0],z-PATH[i][1]));
+  const total=len.reduce((a,b)=>a+b,0);
+  const along=u=>{
     let d=u*total;for(let i=0;i<len.length;i++){if(d<=len[i]||i===len.length-1){const k=Math.min(1,d/len[i]),a=PATH[i],b=PATH[i+1];
       return {x:a[0]+(b[0]-a[0])*k,z:a[1]+(b[1]-a[1])*k,dx:(b[0]-a[0])/len[i],dz:(b[1]-a[1])/len[i],total}}d-=len[i]}
   };
@@ -85,6 +87,14 @@ export function makeLongRoad(ground){
     for(let i=0;i<9;i++){const a=i/9*6.283;put(M.bark,cyl(.02,.07,.9,5),cx+4.6,y+.7+Math.sin(a)*1.15,cz-.22+Math.cos(a)*1.15,Math.PI/2-a,0,.3)}
     for(const [k,h,r] of [[-3.1,1.2,.5],[-2.2,1.5,-.4],[-1.5,.8,.7],[2.1,1.1,-.6]])put(M.bark,cyl(.025,.07,h,5),cx+k,y+.55+h*.35,cz-.1,r,0,r*.7);
     for(let i=0;i<12;i++)put(M.leaf,new T.ConeGeometry(.24,.7,5),cx-3.6+noise(i)*2.2,y+.5+noise(i+9)*.9,cz-.5+noise(i+20)*1,1.2+noise(i),i,0,1,1,.45);
+    // Broken lengths of ridged bark and pale scrape marks share the
+    // trunk's material batches. Leave the central hand holds clear.
+    for(let i=0;i<48;i++){
+      const x=noise(i+35)*7.3-3.5,r=.41+.013*x;
+      const a=i*.39,w=.022+.026*noise(i+19);
+      put(i%11===0?M.pale:i%3===0?M.rope:M.bark,cyl(w*.4,w,.26+noise(i+41)*.68,5),
+        cx+x,y+.32+.02*x+r*Math.cos(a),cz-.05*x+r*Math.sin(a),0,.05,1.59);
+    }
     /* a low stub to put a foot on, just where the road meets it */
     put(M.pale,cyl(.07,.1,.34,6),cx+.35,y+.26,cz+.52,1.15,0,0); }
   /* berries: the bush stays, the fruit goes */
@@ -110,8 +120,18 @@ export function makeLongRoad(ground){
   const hand=new T.Group(),fingers=[];
   for(let i=0;i<5;i++){const f=new T.Group(),a=new T.Mesh(new T.CylinderGeometry(.022,.034,.42,5).translate(0,.21,0).rotateX(Math.PI/2),bone),tip=new T.Group(),c=new T.Mesh(new T.ConeGeometry(.024,.4,5).translate(0,.2,0).rotateX(Math.PI/2),wet);tip.position.z=.42;tip.add(c);f.add(a,tip);f.userData={tip};f.position.x=(i-2)*.07;f.rotation.y=(i-2)*.24;hand.add(f);fingers.push(f)}
   arm.add(hand);
-  const seam=new T.Mesh(new T.PlaneGeometry(5.2,.16),new T.MeshBasicMaterial({color:'#ffffff',transparent:true,side:T.DoubleSide,depthWrite:false,fog:false}));
-  const dark=new T.Mesh(new T.PlaneGeometry(5.6,.5),new T.MeshBasicMaterial({color:'#000000',transparent:true,side:T.DoubleSide,depthWrite:false,fog:false}));
+  // A tapered fracture, with both ends dying away from the white joint.
+  // The bright core and dark lip retain the two existing draw calls.
+  const fracture=(length,width)=>{
+    const g=new T.PlaneGeometry(length,width,16,1),pos=g.attributes.position;
+    for(let i=0;i<pos.count;i++){
+      const x=pos.getX(i)*2/length,fall=1-x*x;
+      pos.setY(i,pos.getY(i)*fall+.095*x*x+.012*Math.sin(14*x)*fall);
+    }
+    return g;
+  };
+  const seam=new T.Mesh(fracture(1.84,.038),new T.MeshBasicMaterial({color:'#ffffff',transparent:true,side:T.DoubleSide,depthWrite:false,fog:false}));
+  const dark=new T.Mesh(fracture(2.02,.118),new T.MeshBasicMaterial({color:'#000000',transparent:true,side:T.DoubleSide,depthWrite:false,fog:false}));
   dark.renderOrder=4;seam.renderOrder=5;arm.add(dark,seam);arm.visible=seam.visible=dark.visible=false;
   const p=new T.Vector3(),q=new T.Vector3();
   function curve(out,u,a,k,t){ // from the shoulder, up and over, down to the child
@@ -128,7 +148,7 @@ export function makeLongRoad(ground){
       const r=.075-.035*u,gone=cut&&i>=7;
       if(cut&&!gone){const back=Math.max(0,1-cut*.9);p.y+=cut*.5;q.y+=cut*.5;g.visible=back>.05;g.scale.setScalar(1)}
       else g.visible=true;
-      if(gone){const f=Math.min(1,fall*1.6);p.y+=(ground(p.x,p.z)+.06-p.y)*f*f;q.y+=(ground(q.x,q.z)+.06-q.y)*f*f;p.x+=f*.3*(i-7)*.12;g.visible=fall<2.2}
+      if(gone){const f=Math.min(1,fall*1.6);p.y+=(ground(p.x,p.z)+.06-p.y)*f*f;q.y+=(ground(q.x,q.z)+.06-q.y)*f*f;p.x+=f*.036*(i-7);q.x+=f*.036*(i-6);g.visible=fall<2.2}
       g.position.copy(p);g.lookAt(q);
       const L=p.distanceTo(q);g.userData.l.scale.set(r,r,L);g.userData.l.position.z=L/2;g.userData.k.scale.setScalar(r*(i===7?1.7:1.3));
     }
@@ -137,7 +157,7 @@ export function makeLongRoad(ground){
     const on=cut>0&&cut<1.5;seam.visible=dark.visible=on;
     if(on){curve(p,7/N,a,k,t);seam.position.copy(p);dark.position.copy(p);
       const w=Math.min(1,cut*14),o=Math.max(0,1-Math.max(0,cut-.55)*1.1);
-      for(const m of [seam,dark]){m.rotation.set(0,.55,.62);m.scale.set(w,o*(1+Math.max(0,.2-cut)*6),1);m.material.opacity=o}}
+      for(const m of [seam,dark]){m.rotation.set(0,1.12,-.68);m.scale.set(w,o*(1+Math.max(0,.2-cut)*6),1);m.material.opacity=o}}
   }
   root.add(arm);
   return {root,tick(view,t,wind=1){

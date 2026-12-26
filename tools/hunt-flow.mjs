@@ -66,3 +66,26 @@ for(const bridgeReply of [false,true]){
     f.away=true;hunt.tick(.02);f.away=false;
   }
 }
+
+// From either end of interaction range the boots must clear the same log.
+// Lingering on the far side must not respawn the hidden pursuer every tick.
+for(const hz of [20,30,60,120])for(const gap of [-.25,0,.8,1.5]){
+  let spawns=0;
+  const seen={waking:true,lantern:true,berries:true,tags:true};
+  const f={step:0,dawn:{road:true},seen};
+  const P={stats:{lostForest:f},x:ROAD.trunk[0],y:ROAD.trunk[1]+gap};
+  const noop=()=>{},hunt=createHunt({P,T:1,makeHunter(){spawns++;return {}},sfx:noop,dread:noop,
+    save:noop,refresh:noop,removeEnemy:noop,release:noop,shake:noop,say:noop});
+  hunt.tick(1/hz);
+  hunt.use(stops[4]);
+  assert.ok(hunt.busy()&&hunt.view().held);
+  let peak=0;
+  for(let i=0;i<hz*10;i++){
+    hunt.tick(1/hz);
+    if(Math.abs(P.y-ROAD.trunk[1]+1.15)<.15)peak=Math.max(peak,hunt.view().lift);
+  }
+  assert.ok(peak>.81,'Vault missed the top of the cedar');
+  assert.ok(seen.trunk&&!hunt.busy()&&!hunt.held());
+  assert.equal(spawns,1,'Hidden Hunter rebuilt while the player was standing still');
+}
+console.log('16 cedar approaches, crest clearance and idle spawn checks passed');

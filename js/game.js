@@ -3084,7 +3084,7 @@ function visitAction(){
 function chatNeighbor(){
   const f=P.stats.lostForest;
   if(!f?.campaign||f.line!=null||P.dead||P.riding||P.car||P.pk||P.jz>0||paused||keeperOpen||
-     CH.fade||CH.mark||CH.catch||CH.flint||CH.game||CH.hunter||CH.sat||birchSignal||sillCue||HUNT?.state.held)return;
+     CH.fade||CH.mark||CH.catch||CH.flint||CH.game||CH.hunter||CH.sat||birchSignal||sillCue||HUNT?.held())return;
   let name;
   if(ROOM.chapter){
     const room=ROOM.view(),h=room?.L.house;
@@ -3298,6 +3298,7 @@ function animalAction(){
 // Name the person or object on the action button. Keep the verb identical
 // to the journal, even when a shop or vehicle uses the same verb.
 const storyTargets={
+  waking:'Wooden fish',lantern:'Broken lamp',berries:'Red berries',tags:'Prayer cord',trunk:'Fallen cedar',
   measure:'Red post',mareWater:'Spring',mareCare:'Kasumi',railHome:'Kasumi',wreck:'Ferry',
   winterChoice:'Forest road',rest:'Daniel',safeRoad:'West road',boundary:'Ward well',
   guyRope:'Spare coil',shelter:'Shelter',linen:'Amelia',cuffs:'Coat',handle:'Bucket',
@@ -3309,6 +3310,9 @@ const storyTargets={
   walk:'With Amelia',soundPost:'Red post',wellTest:'Shadows',echo:'Chalk lane',dispatch:'To Sen',receipt:'From Sen'
 };
 function useAction() {
+  // The wet plank, fish trap and bridge clues can be inspected on the
+  // return walk. Do not offer them underneath the live escape prompt.
+  if(HUNT?.held())return {k:'Eat'};
   if(!useSkip&&exploringEclipse()&&rivals.ring&&!talkNpc){
     const option=rivals.prompt(P);
     if(option)return option;
@@ -3505,7 +3509,7 @@ function openKeeper(id,inPerson=false){
   },inPerson);
 }
 function use(a0) {
-  if(HUNT?.state.ph==='bridge'||sillCue)return;
+  if(HUNT?.held()||sillCue)return;
   if (CH.mark||CH.flint||CH.catch||P.dead) return;
   const a = a0 && a0.k ? a0 : useAction();
   if(a.chatWith){if(chatNeighbor()?.chatWith===a.chatWith)chatWith(a.chatWith);return}
@@ -7462,7 +7466,12 @@ function update(dt) {
       const gain=stanceGain(mag);
       ix*=gain;iy*=gain;
     }
-    if (P.dashT > 0) { sp = 205; ix = Math.cos(P.dashA); iy = Math.sin(P.dashA); P.dashT -= dt; }
+    if (P.dashT > 0) {
+      // A combat dash here would carry the child off the bridge approach
+      // into the water. Only the scripted dodge uses the short sidestep.
+      sp = HUNT.state.ph==='roll' ? 5*T*Math.min(1,P.dashT/Math.max(dt,.0001)) : 205;
+      ix = Math.cos(P.dashA); iy = Math.sin(P.dashA); P.dashT -= dt;
+    }
     else if (mag <= 0.02) { ix = iy = 0; }
     if (SKATE.on) { const o = SKATE.move(dt, ix, iy, mag); if (o) { ix = o[0]; iy = o[1]; sp = o[2]; P.vx = ix; P.vy = iy; P.moving = sp > 4; P.sprintK = 0; } } // on the board: momentum, carving, coasting
     // a short ramp into and out of each step (about 60 ms up, 45 ms down): starts and stops feel smooth, not robotic, and a dash glides out
@@ -9357,7 +9366,7 @@ const GOLF = initGolf({ P, T, sfx, toast, banner, cash, save, gainXP, site: () =
 const BALLOON = initBalloon({ P, T, sfx, toast, banner, cash, save, gainXP, night: () => !!clock.night, city: () => { const C = FLOOR === 1 && world.town && world.town.city; return C ? { x: C.si + 0.5, y: C.sj + 0.5 } : null; }, site: () => { const w = WHEEL.view(), g = GOLF.view(); if (!w) return null;
   const ok = (i, j) => { for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) { const x = i + a, y = j + b, t = world.tileAt((x + 0.5) * T, (y + 0.5) * T); if ((t !== GRASS && t !== SHORE) || world.road[y * N + x] || blocked((x + 0.5) * T, (y + 0.5) * T, 4)) return false; } return !(g && Math.hypot(g.x - i, g.y - j) < 9); };
   for (let r = 14; r < 46; r += 2) for (let k = 0; k < 24; k++) { const a = k / 24 * 6.283 + 2.2, i = Math.round(w.x + Math.cos(a) * r), j = Math.round(w.y + Math.sin(a) * r); if (ok(i, j)) return { x: i + 0.5, y: j + 0.5 }; } return null; } });
-const STARS = initStars({ P, T, sfx, toast, banner, cash, save, gainXP, night: () => !!clock.night, ok: () => FLOOR === 1 && started && !boss && !KON.inside && !SUB.inside && !HOME.inside && !ROOM.inside && !(world.town && world.town.city && inCityPx(P.x, P.y, -6)),
+const STARS = initStars({ P, T, sfx, toast, banner, cash, save, gainXP, night: () => !!clock.night, ok: () => FLOOR === 1 && started && !HUNT?.onRoad() && !boss && !KON.inside && !SUB.inside && !HOME.inside && !ROOM.inside && !(world.town && world.town.city && inCityPx(P.x, P.y, -6)),
   land: (x, y) => { const px = x * T, py = y * T; return x > 6 && y > 6 && x < N - 6 && y < N - 6 && walkable(px, py) && !blocked(px, py, 6) && !(world.road && world.road[Math.floor(y) * N + Math.floor(x)]) && !inCityPx(px, py, 0); } });
 const HOOPS = initHoops({ P, T, sfx, banner, cash, save, gainXP, roadside: () => WORK.roadside() });
 // skydiving: jump out of the helicopter and glide onto a drop zone's bullseye
@@ -12395,11 +12404,11 @@ HUNT=createHunt({P,T,sfx,shake,buzz,available:()=>!paused&&!document.hidden&&!lo
   makeHunter(x,y){const e=mkEnemy('shade',x,y,true);e.hunter=true;e.stun=1;enemies.push(e);return e},
   removeEnemy(e){enemies=enemies.filter(o=>o!==e)},
   release:releaseControls,dread:dreadSet,gentle:()=>!!(SET.calm||SET.reduceMotion),
-  say:(who,text)=>chat(who,text,'sys'),tip:text=>toast(text,2600),save:()=>save(true),place:(x,y)=>forestPlace(x*T,y*T),
+  say:(who,text)=>chat(who,text,'sys'),save:()=>save(true),place:(x,y)=>forestPlace(x*T,y*T),
   refresh(){qtCache=forestGoal();qtT=0;useMoreT=0;renderUsePrompt();renderQuest()},
   camera(){camRecentre()},lie:on=>setStance(on?'crawl':''),pick(){P.pickAt=performance.now()},
   farStep(v){sfx('step');rings.push({x:HUNT.state.h?.x??P.x,y:HUNT.state.h?.y??P.y,life:.5,max:.5,r:9,col:'#8fb0d0'})},
-  roll(x,y){const side=(P.x-x>=0?1:-1);P.dashA=side>0?.35:Math.PI-.35;P.dashT=.2;P.rollT=.34;P.dashCd=.5;releaseControls();sfx('dash');buzz(14);burst(P.x,P.y,'#a9b6c8',10,60,.4,0)},
+  roll(side){setStance('');P.dashA=side>0?0:Math.PI;P.dashT=.2;P.rollT=.34;P.dashCd=.5;releaseControls();sfx('dash');buzz(14);burst(P.x,P.y,'#a9b6c8',10,60,.4,0)},
   cut(){slashes.push({eclipse:true,x:P.x,y:P.y-14,a:-Math.PI/2,life:.5,max:.5,by:P,fin:true});P.atkT=.26;P.combo=2;flash=.55;shake(.6);hitStop=Math.max(hitStop,.16);slow=Math.max(slow,.35);sfx('artRelease');sfx('shatter');buzz(60);
     burst(P.x,P.y-26,'#ffffff',22,150,.6,60);burst(P.x,P.y-26,'#0a0a10',22,130,.8,60)},
   hit(){flash=.3;shake(.55);sfx('hurt');buzz(70)}

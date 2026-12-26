@@ -1309,7 +1309,7 @@ export function animate(ch, dt, st = {}) {
   // Blend work over the same locomotion skeleton. Aim in actor space so
   // hands reach the table even when a station faces the opposite wall.
   if(st.chore||ch.workBlend){
-    const active=st.chore&&(sp<.25||st.chore.work==='sillBrace'||st.chore.work==='pullCart'||st.chore.work==='firstToll'||st.chore.work==='rainshade'||st.chore.work==='lantern'||st.chore.work==='carryPeel'||st.chore.work==='cradle'||st.chore.work==='jar');
+    const active=st.chore&&(sp<.25||st.chore.work==='cedar'||st.chore.work==='hunterGuard'||st.chore.work==='sillBrace'||st.chore.work==='pullCart'||st.chore.work==='firstToll'||st.chore.work==='rainshade'||st.chore.work==='lantern'||st.chore.work==='carryPeel'||st.chore.work==='cradle'||st.chore.work==='jar');
     ch.workBlend=(ch.workBlend||0)+((active?1:0)-(ch.workBlend||0))*(1-Math.exp(-10*dt));
     if(active){ch.task=st.chore.work;ch.workTime=st.chore.beat}
     if(!active&&ch.workBlend<.001)ch.workBlend=0;
@@ -1492,6 +1492,20 @@ export function animate(ch, dt, st = {}) {
           const draw=pulse(0,.52);
           x=-.28;y=-.58-.26*draw;z=1.04-.48*draw;
           bend=.15+.27*draw;break;
+        }
+        case 'cedar':{
+          const free=T.MathUtils.smoothstep(t,.44,.79);
+          x=sign*(.28+.73*free);y=-.48-.27*free;z=1.28-1.85*free;
+          bend=-.24-.31*free;fz=1-.96*free;break;
+        }
+        case 'hunterGuard':{
+          // Shield the face with one sleeve, then open the empty palms
+          // on the flash. The first cut precedes learning to use a blade.
+          const pull=Math.abs(t),open=Math.max(0,-t);
+          x=sign*(.24+open);z=.2+pull*.84-open*.85;
+          y=-1.1+pull*(sign>0?1.08:.67);
+          bend=-1+pull*(sign>0?1.87:1.38)-open*.9;
+          fx=-sign*(.48-open);fz=.52;break;
         }
         case 'sillBrace':{
           const push=Math.sin(Math.PI*t);
