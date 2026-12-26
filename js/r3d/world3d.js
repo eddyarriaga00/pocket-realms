@@ -3223,7 +3223,9 @@ export async function createR3D(G) {
       if(kind==='cat'||kind==='dog'){
         const bonds=P.stats.trailBonds||={};
         const before=bonds[kind]?.level||0;
-        pet=companion(entry,kind,px,pz,still,G.streetPaused?0:dt,bonds,G.clock.day);
+        const ring=G.roadRing;
+        const corner=ring?.joined&&!ring.done?ring.corner:null;
+        pet=companion(entry,kind,px,pz,still,G.streetPaused?0:dt,bonds,G.clock.day,corner);
         if((bonds[kind]?.level||0)>before)G.trailBond(kind,bonds[kind].level);
       }
       const shy=kind==='deer'||kind==='pigeon';

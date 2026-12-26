@@ -84,6 +84,12 @@ for(const fps of [20,60,120]){
   }
   for(let i=0;i<fps*10;i++)step(4*i/fps);
   assert.ok(e.pose.x>37&&e.pose.x<40);
+  const corner={x:42,z:3};
+  for(let i=0;i<fps*3;i++)companion(e,'dog',40,1,true,1/fps,bonds,4,corner);
+  assert.ok(e.sitting&&Math.hypot(e.pose.x-42,e.pose.z-3)<.01);
+  assert.equal(pet.order,'follow');
+  for(let i=0;i<fps*2;i++)step(40);
+  assert.ok(Math.hypot(e.pose.x-40,e.pose.z-1)<1.2);
   assert.ok(petOrder(bonds,'dog','stay',e.pose));
   const pos=e.pose.x;
   step(89);assert.equal(e.pose.x,pos);
@@ -186,4 +192,19 @@ console.log('Animal ranges and clear story entrances passed');
   const interrupted={trailBonds:[]};
   restoreTrailBonds(interrupted);
   assert.deepEqual(interrupted.trailBonds,{});
+}
+
+{
+  const cat={adopted:true,order:'follow',affection:'14'};
+  const dog={adopted:true,order:'follow',level:2,signal:'tap'};
+  const old={trailBonds:{cat,dog}};
+  restoreTrailBonds(old,498);
+  assert.deepEqual([cat.order,dog.order,cat.affection,cat.level],['follow','home',12,1]);
+  assert.equal(petOrder(old.trailBonds,'dog','follow'),true);
+  assert.equal(cat.order,'home');
+  dog.order='stay';dog.waitAt=[-10,480];
+  restoreTrailBonds(old,498);
+  assert.equal(dog.order,'home');
+  assert.equal(dog.waitAt,undefined);
+  assert.equal(dog.signal,'tap');
 }

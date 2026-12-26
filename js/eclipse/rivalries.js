@@ -14,6 +14,34 @@ export const ranks=[
   [30,'Blink','Perfect dodges ready your next dash immediately. Outdoor sprint +10%.'],
   [45,'Storm runner','A successful dash strike restores 8 stamina and readies a follow-up dash. Outdoor sprint +15%.']
 ];
+// Only completed results and earned marks survive a reload. An unfinished
+// exchange has no score to credit. Repair partial ledgers before the journal
+// reads them and before the first automatic bout can start.
+export function restoreRivalries(stats){
+  const count=(v,fallback=0)=>{
+    const n=typeof v==='string'&&/^\d+$/.test(v)?Number(v):v;
+    return Number.isSafeInteger(n)&&n>=0?n:fallback;
+  };
+  if(stats.footwork!=null){
+    const old=stats.footwork;
+    const book=stats.footwork=typeof old==='object'?{...old}:{};
+    book.xp=Math.min(45,count(book.xp));
+  }
+  if(stats.rivals==null)return;
+  const records=stats.rivals=typeof stats.rivals==='object'?{...stats.rivals}:{};
+  for(let i=0;i<bouts.length;i++){
+    const r=records[i];
+    if(!r||typeof r!=='object'||Array.isArray(r)){delete records[i];continue}
+    r.wins=[count(r.wins?.[0]),count(r.wins?.[1])];
+    r.won=count(r.won);
+    r.lost=count(r.lost);
+    r.heat=Math.min(5,count(r.heat));
+    const last=count(r.last,-1);
+    if(last===0||last===1)r.last=last;
+    else delete r.last;
+    if(r.paid!=null)r.paid=count(r.paid);
+  }
+}
 export const mastery=stats=>stats.footwork?.xp||0;
 export function sprintBonus(stats){
   const xp=mastery(stats);
@@ -25,20 +53,26 @@ export function train(stats,n){
   (stats.footwork??={}).xp=xp;
   return ranks.find(([at])=>old<at&&xp>=at)?.[1];
 }
+export function disciplineName(stats){
+  return stats.footwork?.school==='bolt'?'Bolt':'Wind';
+}
 export function speedBook(stats){
   const xp=mastery(stats),current=ranks.filter(([at])=>at<=xp).at(-1);
-  return `<details class="fieldGuide speedBook"><summary>Speedster · ${current[1]} · ${xp}/45</summary>
+  return `<details class="fieldGuide speedBook"><summary>Speedster · ${current[1]} · ${xp}/45${xp>=18?` · <span data-discipline>${disciplineName(stats)}</span>`:''}</summary>
     <p>Gain 1 mark for Quickstep, a rush counter or a perfect dodge in the wild. Each road pairing awards 3 marks for your first win of the day.</p>
     ${ranks.map(([at,name,tip])=>`<p><b>${xp>=at?'✦':at+' ·'} ${name}</b> · ${tip}</p>`).join('')}
     ${xp>=18?`<div class="uses"><button data-school="wind" aria-pressed="${stats.footwork.school!=='bolt'}">Wind · cheaper dashes</button><button data-school="bolt" aria-pressed="${stats.footwork.school==='bolt'}">Bolt · stronger dash strikes</button></div><p>Wind saves 3 stamina per dash. Bolt adds 25% damage to dash strikes.</p>`:''}
   </details>`;
 }
-export function rivalryBook(stats){
-  return '<details class="jentry rivalBook"><summary>Road rivalries</summary><p>Find a pair near a trader. Step between them to take the next round. First to three touches wins. Walk away to withdraw.</p>'+
+export function rivalryBook(stats,day){
+  return '<details class="jentry rivalBook"><summary>Road rivalries</summary><p>Practice with Rin is a lesson. To earn marks, find two people sparring near a trader and choose Step in. First to three touches wins. Walk away to withdraw.</p>'+
     bouts.map(({names,hosts,reason},i)=>{
-      const r=stats.rivals?.[i];
+      const r=stats.rivals?.[i],marks=Math.min(3,45-mastery(stats));
+      const prize=!marks?'Speedster training complete':r?.paid===day?'Marks claimed today':
+        'First win today · +'+marks+' speed mark'+(marks===1?'':'s');
       return `<article><h3>${names.join(' &amp; ')}</h3><p>${reason}</p>
         <p>${r?`${names[0]} ${r.wins[0]} · ${names[1]} ${r.wins[1]} · ${r.heat>=3?'Bitter rivals':r.heat?'Rivals':'Testing each other'}<br>Your bouts · Wins ${r.won} · Losses ${r.lost}`:'No recorded bouts'}</p>
+        ${day!=null?`<p>${prize}</p>`:''}
         <button class="meet" data-meet="${hosts[0]}">Mark ${['Ilsa','Bram','Pell'][i]}’s trail</button></article>`;
     }).join('')+'</details>';
 }
@@ -183,6 +217,9 @@ export function circuit({tile,blocked,say,signal,sound,save,reward,random=Math.r
       const second=b.pair.find(a=>a!==b.foe);
       second.x=b.site.x+(second===b.pair[0]?-1.9:1.9)*tile;
       second.stance='guard';second.dash=false;
+      // The practice ground has already checked this corner for obstacles.
+      // Keep the follower off the line between the two fighters.
+      b.corner={x:b.site.x/tile+(second===b.pair[0]?-2:2),z:b.site.y/tile+2*b.site.direction};
       b.foe.points=0;b.foe.stance='guard';b.foe.dash=false;
       say((r?.playerWon?'“I remember that last hit.” ':'')+'Strike on “Now” or dodge and hit back. First to 3.');
     },

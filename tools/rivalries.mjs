@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {circuit,sprintBonus,train,mastery,speedBook,rivalryBook} from '../js/eclipse/rivalries.js';
+import {restoreRivalries,circuit,sprintBonus,train,mastery,speedBook,rivalryBook} from '../js/eclipse/rivalries.js';
 const p={x:4,y:0,stats:{},hp:60},npcs=[{id:'ilsa',x:0,y:0}];
 let day=1, saves=0, dice=1;
 const noop=()=>{};
@@ -73,3 +73,37 @@ assert.equal(c.ring.counter,false);
 untilReady();
 tick(12);assert.equal(c.ring.recoil,1);
 assert.equal(p.hp,60);
+
+
+// Restore an interrupted scorecard, then finish the rematch twice on the
+// original day and once after dawn. Only the first new day pays.
+p.stats={footwork:{xp:'15',school:'bolt'},rivals:{
+  0:{won:'1',lost:'2',paid:'4',heat:'1',last:'6'},
+  1:{wins:{0:'4',1:'1'},last:'1',playerWon:true,heat:3},
+  2:true
+}};
+restoreRivalries(p.stats);
+assert.equal(p.stats.rivals[0].last,undefined);
+assert.equal(p.stats.rivals[1].last,1);
+assert.equal(p.stats.rivals[1].playerWon,true);
+assert.equal(p.stats.rivals[2],undefined);
+assert.match(rivalryBook(p.stats),/Rin 4 · Osric 1/);
+day=4;tick(1);win();win();
+assert.equal(mastery(p.stats),15);
+assert.match(rivalryBook(p.stats,day),/Marks claimed today/);
+assert.match(rivalryBook({footwork:{xp:44}},day),/First win today · \+1 speed mark</);
+assert.match(rivalryBook({footwork:{xp:45}},day),/Speedster training complete/);
+assert.equal(p.stats.rivals[0].won,3);
+day++;win();
+assert.equal(mastery(p.stats),18);
+assert.equal(p.stats.footwork.school,'bolt');
+assert.deepEqual([p.stats.rivals[0].paid,p.stats.rivals[0].lost],[5,2]);
+const roundTrip=JSON.parse(JSON.stringify(p.stats));
+restoreRivalries(roundTrip);
+assert.deepEqual(roundTrip,p.stats);
+const broken={footwork:[],rivals:false};
+restoreRivalries(broken);
+train(broken,1);
+assert.equal(mastery(JSON.parse(JSON.stringify(broken))),1);
+assert.equal(mastery({}),0);
+console.log('Legacy pairing records, previous payout and retained discipline passed');

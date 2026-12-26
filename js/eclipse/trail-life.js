@@ -95,7 +95,7 @@ export function kilnShift(clock,pose){
   return active;
 }
 
-export function companion(entry,kind,px,pz,still,dt,bonds,day){
+export function companion(entry,kind,px,pz,still,dt,bonds,day,corner){
   if(entry.owner!==bonds){
     entry.atX=null;entry.reaction=null;entry.stuck=0;entry.heading=null;entry.owner=bonds;entry.greeted=false;entry.patience=entry.response=entry.ox=entry.oz=0;
   }
@@ -108,7 +108,7 @@ export function companion(entry,kind,px,pz,still,dt,bonds,day){
     record.level++;record.day=day;
   }
   if(record?.adopted&&(record.order==='follow'||record.order==='stay'&&record.waitAt))
-    return travelPet(entry,record,px,pz,dt,still);
+    return travelPet(entry,record,px,pz,dt,still,corner);
   entry.atX=null;
   const level=record?.level||0;
   const patient=still&&d<(kind==='cat'?2.8:2.3);
@@ -217,7 +217,7 @@ export function observeStag(entry,stats,distance,quiet,dt){
 
 // Restore once per slot, before the trail actors or the pet book see the data.
 // JSON arrays lose named keys on save. Numeric strings break daily comparisons.
-export function restoreTrailBonds(stats){
+export function restoreTrailBonds(stats,worldSize=Infinity){
   if(stats.trailBonds==null)return;
   const record=v=>v&&typeof v==='object'&&!Array.isArray(v);
   const number=v=>{
@@ -238,11 +238,18 @@ export function restoreTrailBonds(stats){
       }
       if(care.feed||pet.fed)pet.fed=care.feed=Math.max(care.feed||0,pet.fed||0);
     }
-    if(pet.order==='stay'&&!(Array.isArray(pet.waitAt)&&pet.waitAt.length===2&&pet.waitAt.every(Number.isFinite))){
-      delete pet.waitAt;
-      pet.order='home';
-    }
+    if(pet.affection>12)pet.affection=12;
+    if(pet.adopted)pet.level=Math.max(1,Math.min(3,pet.level||1));
+    if(!pet.adopted)delete pet.order;
+    else if(pet.order==='stay'){
+      const at=pet.waitAt;
+      if(!Array.isArray(at)||at.length!==2||!at.every(v=>Number.isFinite(v)&&v>=0&&v<worldSize))pet.order='home';
+    }else if(pet.order!=='follow')pet.order='home';
+    if(pet.order!=='stay')delete pet.waitAt;
   }
+  // A partial swap can leave two followers. Honour the companion that
+  // activeTrailPet opens in the book and send the other to its usual path.
+  if(bonds.cat?.order==='follow'&&bonds.dog?.order==='follow')bonds.dog.order='home';
 }
 
 // Only orders belong to the save. The current stride and play arc live on the
@@ -289,7 +296,7 @@ export function petCare(pet,action,inv,day){
   return true;
 }
 const detours=[0,.65,-.65,1.25,-1.25];
-function travelPet(e,pet,px,pz,dt,still){
+function travelPet(e,pet,px,pz,dt,still,corner){
   const p=e.pose,cat=e.route[1]==='cat';
   if(pet.order==='stay'){
     p.x=pet.waitAt[0];p.z=pet.waitAt[1];
@@ -304,20 +311,26 @@ function travelPet(e,pet,px,pz,dt,still){
       }
     }
   }
+  if(corner&&pet.order==='follow'&&e.clear(corner.x,corner.z)){
+    // Use the regular collision-aware steps below. Return to the owner's
+    // heel after a win, withdrawal or interruption without saving a stay.
+    e.patience=e.response=0;
+    e.reaction=null;
+  }else corner=null;
   const d=Math.hypot(px-p.x,pz-p.z);
-  e.patience=still&&d<2.2?e.patience+dt:0;
+  e.patience=!corner&&still&&d<2.2?e.patience+dt:0;
   const play=e.reaction==='play'&&e.response>.55&&d<3.2;
   const meet=!play&&e.response>0&&e.sideAngle!=null&&still;
   const arm=cat?.56:.68;
   const turn=play?(2.4-e.response)*3.4:0;
-  const dx=px-p.x+(play?1.65*Math.sin(turn):meet?arm*Math.sin(e.sideAngle):0),dz=pz-p.z+(play?1.65*Math.cos(turn):meet?arm*Math.cos(e.sideAngle):0);
+  const dx=(corner?.x??px)-p.x+(play?1.65*Math.sin(turn):meet?arm*Math.sin(e.sideAngle):0),dz=(corner?.z??pz)-p.z+(play?1.65*Math.cos(turn):meet?arm*Math.cos(e.sideAngle):0);
   const gap=Math.hypot(dx,dz);
-  const back=!play&&!meet&&gap<.75;
+  const back=!corner&&!play&&!meet&&gap<.75;
   const yaw=Math.atan2(dx,dz)+(back?Math.PI:0);
-  const step=pet.order==='stay'&&!play?0:Math.min(Math.max(0,back?.85-gap:gap-(play||meet?0:cat?1:1.18)),Math.min(dt,.08)*(play?5.6:meet?3.4:Math.min(8,1.6+d)));
+  const step=pet.order==='stay'&&!play?0:Math.min(Math.max(0,back?.85-gap:gap-(corner||play||meet?0:cat?1:1.18)),Math.min(dt,.08)*(play?5.6:meet?3.4:Math.min(8,1.6+d)));
   e.sitting=step<.001&&!play;
   e.waiting=e.friendly=true;
-  p.yaw=e.heading??yaw;
+  p.yaw=corner&&e.sitting?Math.atan2(px-p.x,pz-p.z):e.heading??yaw;
   if(step>.001){
     e.stuck=(e.stuck||0)+dt;
     for(const a of detours){

@@ -11,7 +11,7 @@ import {bankAction,workBank,braid,bridgeMemory,cordHint} from './eclipse/reedban
 import {outsidePull} from './eclipse/thread.js';
 import {plankAction,plankNote,birdAt,turnBird,birdNotes,brokenRoad} from './eclipse/forest-secrets.js';
 import {restoreTrailBonds,petCare,petOrder,signals,greetAnimal,supperMemory,familiarGreeting} from './eclipse/trail-life.js';
-import {circuit,sprintBonus,mastery,train,speedBook,rivalryBook} from './eclipse/rivalries.js';
+import {circuit,restoreRivalries,disciplineName,sprintBonus,mastery,train,speedBook,rivalryBook} from './eclipse/rivalries.js';
 import {practiceGround,ringLesson} from './eclipse/school-ring.js';
 import {intercept,fieldChain,wildFoe,witnessLoss,retreat} from './eclipse/field-combat.js';
 import {roadTraders,roadMemory,roadStops,roadFavors,favorAt,coastLetters,roadGreeting} from './eclipse/road-trade.js';
@@ -6598,7 +6598,14 @@ $('#tabbody').addEventListener('click', e => {
   }
   if (b.hasAttribute('data-tasks')) { openJournal('tasks'); return; }
   if(d.school&&exploringEclipse()&&mastery(P.stats)>=18&&['wind','bolt'].includes(d.school)){
-    P.stats.footwork.school=d.school;save();renderBag();sfx('ui');return;
+    // Keep the discipline choices in view instead of rebuilding and
+    // collapsing the whole book under the player's thumb.
+    P.stats.footwork.school=d.school;
+    const book=b.closest('.speedBook');
+    for(const choice of book.querySelectorAll('[data-school]'))
+      choice.setAttribute('aria-pressed',String(choice===b));
+    book.querySelector('[data-discipline]').textContent=disciplineName(P.stats);
+    save();sfx('ui');return;
   }
   if(d.stance&&rivals.fighting){toast('Finish the bout before switching weapons.');return}
   if(d.stance && exploringEclipse() && ['fist','blade','twin'].includes(d.stance)){
@@ -7137,6 +7144,8 @@ function update(dt) {
       const clear=!fight&&started&&exploringEclipse()&&r3&&FLOOR===1&&!G3.indoor&&!talkNpc&&!cine&&!CUTS.on&&
         !P.dead&&!P.car&&!P.riding&&!P.pk&&!P.swim&&!traveling&&!raid&&!run&&!trial&&!boss&&!duel&&!HUNT.busy()&&
         !buildOn&&!kitPlan&&!P.art&&!roadRing&&!RACE.on&&!WANTED.stars;
+      if(rivals.fighting&&(raid||fight))
+        toast(raid?'Gate break. The bout is called off. No result recorded.':'Danger nearby. The bout is called off. No result recorded.');
       rivals.tick(P,dt,clock.day,npcs,clear);
     }
     if (P.stance && (stanceBlocked() || P.dashT > 0 || (P.jz || 0) > 0 || P.atkT > 0 || P.castT > 0)) setStance(''); /* a jump, roll, blow or mount stands him up */
@@ -7953,7 +7962,7 @@ const J_PAGES = {
           return `<article><h3>${title}</h3><p>${count+(favor?1:0)+charter.storeBonus(P.stats,o.id,clock.day)} ${jesc(ITEM_NAMES[item])} · ${P.stats.roadVisits[o.id]===clock.day?'Collected today':'Ready now'}</p>
             ${favor?'<p>'+jesc(favor.news)+'</p>':''}<button class="meet" data-store-road="${o.id}">Mark trail</button></article>`;
         }).join('')+'</details>';
-        h+=rivalryBook(P.stats);
+        h+=rivalryBook(P.stats,clock.day);
         h+='<h4 class="jsec">Along the cottage road</h4>';
         for(const q of roadOrders){
           const id=q.from, resident=roadTraders[id], done=nq().done[q.id];
@@ -10114,16 +10123,21 @@ function load() {
     restoreSupplies(P, ITEMS, kitIds);
     restoreArmour(P.stats);
     restoreTerm(P.stats,questById);
-    restoreTrailBonds(P.stats);
+    restoreTrailBonds(P.stats,N);
+    restoreRivalries(P.stats);
     // Earlier childhood saves can carry the bridge choice only on the child.
     const forest=P.stats.lostForest, bridge=forest?.child?.said?.firstBridge;
     if(forest?.campaign)restoreWinter(forest);
     if(forest?.campaign&&forest.edition===1){
       // Older bow-only equipment lists can predate the buried sword.
       // beforeSword still keeps it sheathed until the draw at the banners.
-      const kit=P.stats.wep;
-      if(kit){
-        if(!Array.isArray(kit.own))kit.own=[];
+      const oldKit=P.stats.wep;
+      if(oldKit!=null){
+        // Broken slots in the weapon list used to throw while drawing the
+        // hotbar on every return to free roam. Keep valid gear in order.
+        const kit=P.stats.wep=typeof oldKit==='object'?{...oldKit}:{};
+        const owned=Array.isArray(kit.own)?kit.own:[];
+        kit.own=[...new Set(owned.filter(id=>WEP_ORDER.includes(id)))];
         if(!kit.own.includes('fist'))kit.own.unshift('fist');
         if(!kit.own.includes('blade'))kit.own.push('blade');
       }
