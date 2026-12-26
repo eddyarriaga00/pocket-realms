@@ -66,6 +66,16 @@ Open **Pause → Field guide → Where I left off** or **Settings → Help → F
 
 **Check** · Compare the same conversation after a rescue, a refusal and no encounter. Skip through the response, reload and revisit. The offered action must match the witness and the player should earn credit once. Use [branch testing](https://www.inklestudios.com/inklewriter/) to verify the paths meet again.
 
+### Delivered in 3.8.15 · What the river carried
+
+Ask about **The old crossing**. Elena and Daniel were there. Their children have their own memories of the aftermath. Six road users know the route. Telling one what you cut leaves that account with the listener. The six road keepers can also answer **How are you?** about a watch at their post.
+
+During the Arlen years, **Visit → The clinic run** at the washhouse or Chat with the person asking. The rescue or actual aid to the clinic cart makes it available. Positive advice and personal trust determine who asks first. A strained relationship takes someone out of consideration. With two points of trust they hand over medicine, otherwise linen. **Another time** leaves it open. Saying no ends the offer for this journey. Meet them at the well before the farewell supper. Only a successful delivery awards trust. The farewell calls back to it within the existing scene.
+
+- [Branch coverage](../tools/ward-memory.mjs) exercises both cuts, five requesters, skipped years, personal disclosures, broken trust, missed alarms, reloads and one-time credit.
+- [Duo playthrough](../tools/ward-memory.cjs) checks the washhouse, Chat, returning to the well, declining and interruptions in disposable existing slots. [Road users](../tools/crossing-witness.cjs) checks Bram and Ilsa across a reload and rotation.
+- Conversation indices and graphics settings remain unchanged. Tests use desktop WebKit in mobile mode. A physical device remains unverified.
+
 ## 5. Carry physical gestures across interruptions
 
 [The crossing tests](../tools/crossing-return.cjs) already distinguish a hand on the shoulder from the song choice. Both passed. Sample the frames immediately around a pause, fast advance and orientation change too. Check the hand, strap and flask through the whole motion, especially as control returns.

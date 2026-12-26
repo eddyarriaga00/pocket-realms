@@ -1,3 +1,4 @@
+import {parcelOffer,deliver} from './ward-memory.js';
 import {addBonds,helpFrom,finishBond,invitation} from './arlen-bonds.js';
 import {gainTrust} from './cellar.js';
 import {insert} from './insert.js';
@@ -159,11 +160,15 @@ export function visit(f,list,sound,exit,checkpoint){
       sound('page');page(v.person,v.title,text,true);
       button('Back to the road',leave);
     };
-    if(v.path){
+    if(v.id==='clinic-finish'){
+      const sealed=f.dawn.parcel?.sealed;
+      page(v.person,v.title,sealed?'“Here, let me see the wax. We need the seal intact for the rounds.”':'“There you are. I’ll take the linen from here.”');
+      button(sealed?'Hand over the case':'Pass over the linen',()=>respond(deliver(f,v.owner)));
+    }else if(v.path){
       page(v.person,v.title,'You find '+v.person+' at the '+v.site.toLowerCase()+'.');
       button(v.action,()=>respond(finishBond(f,v.owner,v.path)));
     }else{
-      const offer=invitation(f,v.owner);
+      const offer=v.id==='clinic-start'?parcelOffer(f,v.owner):invitation(f,v.owner);
       if(!offer)return leave();
       page(v.person,v.title,offer.text);
       for(const o of offer.options)button(o.label,()=>respond(o.select()));

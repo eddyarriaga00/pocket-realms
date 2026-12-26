@@ -1,5 +1,7 @@
+import {account,confidence,parcelOffer,trusted} from './ward-memory.js';
 import {bond,greeting as recall,invitation} from './arlen-bonds.js';
 import {confidences} from './confidences.js';
+import {realm,response} from './road-watch.js';
 import {voices} from './voices.js';
 
 const ask=['What stands out?','Who else knows?','And afterwards?','Why tell me?','Does it still matter?'];
@@ -19,12 +21,33 @@ const ties=[
  ['Reed cutter','Net mender','I know the patch. That’s where I pulled the net up. Even the knots came out dry.','I could lay those reeds across the channel and you’d get to the other side dry. I wouldn’t try it twice.'],
  ['Pell','Mira','He knows I mend it? And here I was hiding the thread.','Those stitches are finer than mine. I leave a needle in the roll now.']
 ];
+// Only a deliberate disclosure identifies the player to a road user.
+// Store the actual cut on the listener, never a global rumour or story index.
+const listeners={
+  'Kiln porter':['I cursed that detour for a year. Two people walked away? I can spare the day.','All those wheels on the planks. I never heard what went in the water.'],
+  'Pass courier':['I’ll mark the stones on my route sheet. Anyone coming after you ought to have a way out too.','Someone ought to tell the riders what that shortcut cost. I’ll keep your name out of it.'],
+  'Reed cutter':['That explains the clean cut. I’d been blaming the winter ice.','I found roots tangled in the reeds for a week. Now I know why.'],
+  'Net mender':['I wondered who could cut a rope that thick. I’d have needed both hands.','My boy was on that first cart across. I’ll tell him what you gave up.'],
+  'Old Bram':['I can splice a rope. Wouldn’t know where to start on a man. Good cut.','You left me a sound bridge. Bring the damaged straps next time. I’ll mend them.'],
+  Ilsa:['Two people home safe. There. That goes beside the cost of a new span.','I’ll add a line for the lost harvest. The road book only mentions the bridge.']
+};
+const watchNames={'Old Bram':'bram',Kaji:'kaji',Ilsa:'ilsa',Pell:'pell',Mei:'mei',Nettle:'nettle'};
+function watchReply(f,name){
+  const id=watchNames[name];
+  if(!id)return '';
+  const log=f.roadWatch?.[realm(id)];
+  return log?.last?.id===id||log?.vote&&log.aid?.id===id?response(f,id):'';
+}
 const cap=s=>s[0].toUpperCase()+s.slice(1);
 export function conversation(f,name,greeting){
   const v=voices.get(name);
   if(!v)throw Error('Unknown speaker');
   const all=f.conversations??={}, m=all[name]??={tales:[]};
+  // Early advice records can lack a tale array. Preserve any indexed
+  // stories and leave empty slots in place for the interrupted topic.
+  if(!Array.isArray(m.tales))m.tales=v.stories.map((_,i)=>m.tales?.[i]??null);
   const personal=confidences.get(name);
+  // Advice given in this chat pays off at the next meeting.
   const prior=m.advice;
   const outcome=prior&&personal.choices[prior.choice];
   let page=m.pending?'resume':'home',line='',intro=greeting;
@@ -36,11 +59,28 @@ export function conversation(f,name,greeting){
     const understood=m.tales.some(t=>t?.reply===personal.value);
     const rank=['In conversation','One story told','Familiar','In confidence','In confidence','Confidants'][count];
     let text=line, options=[];
-    const offer=invitation(f,name);
-    if(page==='promise'&&offer){
+    const run=page==='home'||page==='clinic'?parcelOffer(f,name):null;
+    const crossing=page==='home'||page==='crossing'?account(f,name):'';
+    const heard=crossing&&listeners[name]&&m.crossing===f.rescue;
+    const familiar=trusted(f,name);
+    const close=familiar||prior?.favor||(count>=3||understood)&&!prior?.resolved;
+    const offer=page==='clinic'?run:page==='home'||page==='promise'?invitation(f,name):null;
+    if((page==='promise'||page==='clinic')&&offer){
       text=offer.text;
       options=offer.options.map(o=>choice(o.label,()=>{line=o.select();page='follow'}));
       options.push(choice('Another time',menu));
+    }else if(page==='crossing'){
+      text=crossing;
+      options=[choice('Keep talking',menu)];
+      if(listeners[name]){
+        const detail=listeners[name][f.rescue==='bridge'?0:1];
+        if(heard)text=close?detail:'You told me how you got those two out. '+crossing;
+        else options.unshift(choice(f.rescue==='bridge'?'I cut the ropes to save two lives.':'I cut the pack loose to save two lives.',()=>{
+          m.crossing=f.rescue;
+          line=close?detail:'That’s a hard call to make. I’ll remember what you told me.';
+          page='follow';
+        }));
+      }
     }else if(page==='advice'){
       text=personal.question;
       options=personal.choices.map((branch,choiceIndex)=>choice(branch.label,()=>{
@@ -64,9 +104,12 @@ export function conversation(f,name,greeting){
       text='We were talking about '+subject+'. Shall we pick up there?';
       options=[choice('Go on',()=>page='story'),choice('Something else',()=>{delete m.pending;menu()})];
     }else if(page==='home'){
-      text=intro||(count?personal.callbacks[m.last]:v.hello);
+      text=intro||(count&&personal.callbacks[m.last])||v.hello;
       options=v.stories.map(([s],topic)=>choice((m.tales[topic]?'↻ ':'')+cap(s),()=>{m.pending={topic};page='story'}));
-      options.unshift(choice('How are you?',()=>{line=v.day;page='small'}));
+      options.unshift(choice('How are you?',()=>{
+        line=confidence(f,name)||watchReply(f,name)||(name==='Old Bram'&&f.rescue==='bridge'?'Still standing. Can’t say the same for the old span.':v.day);
+        page='small';
+      }));
       if(!m.advice)options.push(choice(personal.title,()=>page='advice'));
       else if(prior&&!prior.resolved){
         text=intro||v.again;
@@ -83,19 +126,22 @@ export function conversation(f,name,greeting){
         }
       }
       if(!prior?.resolved||prior.favor){
-        if(!intro&&(!prior||prior.resolved))text=recall(f,name)||text;
+        if(!intro&&(!prior||prior.resolved)&&(!listeners[name]||!count))text=recall(f,name)||text;
+        if(heard&&!intro&&(!prior||prior.resolved))text=f.rescue==='bridge'?'I remember you telling me why the span had to go.':'I remember what you told me about the lost pack.';
+        if(crossing)options.unshift(choice('The old crossing',()=>page='crossing'));
+        if(run)options.unshift(choice(run.title,()=>page='clinic'));
         if(offer)options.unshift(choice(offer.title,()=>page='promise'));
       }
       const news=f.sharedTale;
       const story=voices.get(news?.from)?.stories[news?.topic];
-      const delivery=story&&all[news.from]?.tales[news.topic]?.end;
+      const delivery=story&&all[news.from]?.tales?.[news.topic]?.end;
       if(m.returned){
         const {listener}=m.returned;
         options.unshift(choice('What '+listener+' said',()=>{
           line=m.returned.answer;page='follow';delete m.returned;
         }));
       }
-      if(delivery>=4&&news.from!==name&&(delivery!==5||count>=2)){
+      if(delivery>=4&&news.from!==name&&(delivery!==5||!prior?.resolved&&count>=2||prior?.favor||familiar)){
         options.unshift(choice('Tell '+name+' about '+story[0],()=>{
           const pair=ties.find(([a,b])=>a===news.from&&b===name||b===news.from&&a===name);
           line=pair&&news.topic===(pair[0]==='Pell'?4:3)?pair[pair[0]===name?3:2]:
@@ -113,7 +159,7 @@ export function conversation(f,name,greeting){
     }else if(page==='small'||page==='heard'){
       const topic=page==='heard'?m.heard.topic:count%5;
       options=[choice('Ask about '+v.stories[topic][0],()=>{m.pending={topic};page='story'}),choice('Change subject',menu)];
-      if(page==='small'&&(prior?.favor||(count>=3||understood)&&!prior?.resolved))options.unshift(choice('How are you, really?',()=>{line=v.confidence;page='confidence'}));
+      if(page==='small'&&close)options.unshift(choice('How are you, really?',()=>{line=v.confidence;page='confidence'}));
     }else if(page==='story'){
       const [,start,secret]=v.stories[d.topic];
       if(d.ask==null){
@@ -131,7 +177,7 @@ export function conversation(f,name,greeting){
           if(d.share)f.sharedTale={from:name,topic:d.topic};
           else if(f.sharedTale?.from===name&&f.sharedTale.topic===d.topic)delete f.sharedTale;
           line=personal.partings[end];
-          if(end===5)line+=' Pick someone you’ve heard at least two stories from.';
+          if(end===5)line+=' Choose someone who trusts you or has told you two stories.';
           delete m.pending;page='end';
         }));
         options.push(choice('Change my mind',()=>delete d.share));
@@ -148,7 +194,7 @@ export function conversation(f,name,greeting){
       }
     }
     const path=bond(f,name);
-    const relation=path==='race'?'Friendly rivals':path==='study'?'Study partners':path?'Kept your word':rank;
+    const relation=path==='race'?'Friendly rivals':path==='study'?'Study partners':path?'Kept your word':familiar&&count<3?'Trusted':rank;
     return {text,options,rank:prior?.resolved?(prior.favor?'In your corner':'Keeping a distance'):relation};
   }
   return view;
@@ -159,6 +205,7 @@ export function openConversation(f,name,greeting,done,checkpoint){
   const d=document.createElement('dialog');
   d.id='fireside';d.setAttribute('aria-labelledby','firesideName');
   d.innerHTML=`<style>
+  body:has(#fireside[open]) :is(#hud,#ui){visibility:hidden}
   #fireside{box-sizing:border-box;margin:auto;width:min(92vw,26rem);max-height:86vh;max-height:min(88dvh,calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 18px));overflow:auto;overscroll-behavior:contain;padding:0 16px 16px;color:#f6eddf;background:linear-gradient(135deg,#292028,#111016 65%);border:1px solid #876f5c;font:17px/1.4 Georgia,serif;touch-action:pan-y}
   #fireside::backdrop{background:#09081088}
   #fireside header{display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;padding:10px 0;background:#211a21;border-bottom:1px solid #796658}
@@ -168,6 +215,14 @@ export function openConversation(f,name,greeting,done,checkpoint){
   #fireside button{white-space:normal;min-height:44px;height:auto;padding:7px 8px;background:#ffffff08;color:#f1d7ba;font:16px/1.25 Georgia,serif;border:1px solid #746151;border-radius:2px;touch-action:manipulation}
   #fireside button:active,#fireside button:focus-visible{background:#57394b}
   #fireside section button:last-child:nth-child(odd){grid-column:1/-1}
+  @media(min-width:540px) and (max-height:500px){
+    #fireside{width:min(36rem,calc(100vw - var(--sl,0px) - var(--sr,0px) - 24px));inset-inline:var(--sl,0px) var(--sr,0px);padding:0 12px 12px}
+    #fireside header{padding:6px 0}
+    #fireside p{margin:8px 0}
+    #fireside section:has(>button:nth-child(7)){grid-template-columns:repeat(3,minmax(0,1fr))}
+    #fireside section:has(>button:nth-child(7)) button:last-child{grid-column:auto}
+    #fireside section:has(>button:nth-child(7)) button:last-child:nth-child(3n+1){grid-column:1/-1}
+  }
   </style><header><div><small></small><strong id="firesideName"></strong></div><button>Leave</button></header><p aria-live="polite"></p><section></section>`;
   d.querySelector('strong').textContent=name;
   d.querySelector('button').onclick=()=>d.close();
@@ -180,9 +235,14 @@ export function openConversation(f,name,greeting,done,checkpoint){
       const b=document.createElement('button');b.textContent=o.label;
       b.onclick=()=>{
         if(!d.open||!d.contains(b))return;
-        const m=f.conversations[name],prior=m.advice,favor=prior?.favor,before=f.dawn?.bonds?.[name];
+        const m=f.conversations[name],prior=m.advice,favor=prior?.favor;
+        const before=f.dawn?.bonds?.[name],parcel=f.dawn?.parcel;
+        const disclosed=m.crossing,shared=f.sharedTale,pending=m.pending;
         o.select();
-        if(before!==f.dawn?.bonds?.[name]||prior!==m.advice||favor!==m.advice?.favor)checkpoint?.();
+        // Commit before painting the reply. Reading, backing out of a
+        // request and scrolling don’t trigger synchronous storage writes.
+        if(parcel!==f.dawn?.parcel||before!==f.dawn?.bonds?.[name]||prior!==m.advice||favor!==m.advice?.favor||
+           disclosed!==m.crossing||shared!==f.sharedTale||pending&&!m.pending)checkpoint?.();
         draw();
       };
       return b;

@@ -1,3 +1,4 @@
+import {distant} from './ward-memory.js';
 import {bond} from './arlen-bonds.js';
 import {signal,rememberedSignal,advice} from './personal-history.js';
 import {teaLetter} from './evenings.js';
@@ -52,6 +53,18 @@ const result=stop('award',416.5,193,'Read','The public register',
     ['letter','Examiner Sen','The register opens.'],
     ['letter','The scholarship','“First overall. Tuition, lodging and books.” Sen leaves the letter in your hands. “Take it home. They’ve been waiting since dawn.”']
   ],null,'Take the letter home');
+// A keepsake fits inside an existing shot. Never insert another page
+// into an interrupted farewell or change the index of a saved choice.
+function clinicKeepsake(f,lines){
+  const p=f.dawn?.parcel;
+  if(p?.state!=='done'||distant(f,p.owner))return;
+  const index=lines.findIndex(([,who])=>who===p.owner);
+  if(index<0)return;
+  const [art,who,text]=lines[index];
+  lines[index]=[art,who,text+(p.sealed?
+    ' “For the road.” '+who+' slips you a tin with the seal from your clinic run.':
+    ' '+who+' wraps your lunch in a square of linen from the clinic run.')];
+}
 const meal=stop('lastMeal',414.5,196.5,'Share','One last supper',
   'Choose Share at the washhouse door to read your letter over supper.',[
     ['table','Lily','By supper Lily can recite the whole letter. “You missed the best bit.” She turns it over. Five names in five different hands.'],
@@ -208,6 +221,7 @@ export function examStop(f){
       if(leo)lines[4]=['siblings','Leo',leo==='lead'?
         'Leo takes the chair by the window. “I’ve got the east bell. You can sleep all the way to school.”':
         'Leo taps twice under the table. You answer on his knee. He keeps his hand over yours until the plates are cleared.'];
+      clinicKeepsake(f,lines);
       if(visits.boots)lines.splice(-1,0,['boots','Lily','She shakes out both your boots. A copper falls out. “You can have that one.”']);
       return {...meal,lines};
     }
@@ -218,6 +232,7 @@ export function examStop(f){
       if(amelia)lines[0]=['desk','Amelia',amelia==='study'?
         'Amelia cuts the beaded string in two. “Send me the sums they give you. We can still work them out together.”':
         'Amelia seals a page with wax. “The hardest one I could think of. No opening it till you’re on the road.”'];
+      clinicKeepsake(f,lines);
       lines.splice(1,0,['letter','A note from Sen',m.review?
         'Inside your field book Sen has marked a page for corrections. “Keep the first answer too. I want my students to see how you found the mistake.”':
         'Sen has tucked a blank lesson sheet inside the cover. “Would you show next year’s candidates how you made your count?”']);

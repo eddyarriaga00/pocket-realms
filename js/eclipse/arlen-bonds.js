@@ -1,3 +1,4 @@
+import {distant,visiting as open,parcelOwner,parcelNote,parcelMemory,confidence,account} from './ward-memory.js';
 import {gainTrust} from './cellar.js';
 
 // Start in person, then carry the decision to another place in the ward.
@@ -103,15 +104,6 @@ for(const owner of names){
   for(const [path,[,where,who,action]] of Object.entries(branches))returns.set(path,make(where,who,path,action));
   stops.set(owner,{first:make(from,owner),returns});
 }
-function distant(f,name){
-  const advice=f.conversations?.[name]?.advice;
-  return advice?.resolved&&!advice.favor;
-}
-function open(f){
-  return !!(f?.campaign&&f.edition===1&&f.dawn&&f.seen&&f.step>=13&&f.step<=20&&!f.winter?.active&&!f.hall&&!f.done&&!f.away&&
-    !f.seen.lastMeal&&!f.seen.walk&&f.line==null&&!f.interlude&&
-    !(f.step===16&&!f.seen.vigil&&!f.seen.shift));
-}
 export function bond(f,name){
   const record=f?.dawn?.bonds?.[name];
   if(!record)return null;
@@ -133,15 +125,17 @@ const withdrawn={
 export function greeting(f,name){
   if(!f)return '';
   if(distant(f,name))return withdrawn[name]||'';
+  const parcel=parcelMemory(f,name);
+  if(parcel&&f.dawn.parcel.state==='carried')return parcel;
   const path=bond(f,name);
   if(path)return promises[name].branches[path][5];
   const p=promises[name],record=f.dawn?.bonds?.[name];
-  if(!p?.branches||!open(f)||!p.ready(f))return '';
+  if(!p?.branches||!open(f)||!p.ready(f))return parcel||confidence(f,name)||account(f,name);
   if(record&&Object.hasOwn(p.branches,record.path)){
     const [,where,who]=p.branches[record.path];
     return (who===name?'I’ll meet you':'Look for '+who)+' at the '+sites[where].site.toLowerCase()+'.';
   }
-  return p.opening(f);
+  return parcel||confidence(f,name)||p.opening(f);
 }
 export function invitation(f,name){
   const p=promises[name];
@@ -168,10 +162,25 @@ export function finishBond(f,name,path){
   return p.branches[path][4];
 }
 
+const runs=new Map(names.map(owner=>{
+  const base={title:'The clinic run',owner,person:owner};
+  return [owner,{
+    start:{...sites.home,...base,id:'clinic-start'},
+    finish:{...sites.well,...base,id:'clinic-finish',path:'deliver'}
+  }];
+}));
 // Reuse the three existing proximity checks. No new actors or tick jobs.
 export function addBonds(f,list,x,z){
   if(!open(f))return;
   if(x!==undefined&&(x<412.9||x>419.8||z<194.9||z>207.1))return;
+  const parcel=f.dawn.parcel;
+  if(parcel?.state==='carried'){
+    const finish=runs.get(parcel.owner)?.finish;
+    if(finish&&(x===undefined||(x-finish.x)**2+(z-finish.z)**2<2.56))list.push(finish);
+  }else if(!parcel&&(x===undefined||(x-sites.home.x)**2+(z-sites.home.z)**2<2.56)){
+    const start=runs.get(parcelOwner(f))?.start;
+    if(start)list.push(start);
+  }
   for(const name of names){
     const p=promises[name],record=f.dawn.bonds?.[name];
     if(record?.done||!p.ready(f))continue;
@@ -184,7 +193,8 @@ export function addBonds(f,list,x,z){
   }
 }
 export function bondNotes(f){
-  const notes=[];
+  const notes=[],note=parcelNote(f);
+  if(note)notes.push(note);
   for(const name of names){
     const path=bond(f,name);
     if(path)notes.push(name+' · '+promises[name].branches[path][6]);

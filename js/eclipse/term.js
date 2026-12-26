@@ -326,7 +326,7 @@ export function termChapters(f){
         ' I’m Ilsa. Sen says the ink moved when you touched it. Take three slime readings outside the gate. If it moves again, come straight back. First, unlock your book. Where did you learn to keep someone safe?':
         (f.dawn?.lessons?.seal
         ? (f.dawn.lessons.seal===1?'A clean fold. The porter owes me a bowl of noodles.':'You stopped when you felt the brass. The last student cut the key in half.')
-        : f.rescue==='bridge'?'Elena’s fever root saw us through the winter. The masons still owe us a bridge.':f.rescue==='straps'?'Elena tells me you saved the crossing. She still walks it every week.':'Elena sent word that you’d be here.')+
+        : f.rescue==='bridge'?'Elena’s fever root saw us through the winter. The masons still owe us a bridge.':f.rescue==='straps'?'The old crossing held. Elena still walks it every week.':'Elena sent word that you’d be here.')+
         ' I’m Ilsa. That brass key opens your field book. Aetheris wants three readings from the slimes outside the gate. Before you go, write down the first place you learned to keep someone safe. The lamp by the cottage, or the well at the exam?',
       wait:'Keep the key against the page. Take three readings by defeating slimes beyond the safe streets, then come back to me.',
       done:(record?'You wrote about '+record+'.':'Your first page is still here.')+' Look what happened under it. Three readings. Each one higher than the last. There’s no upper mark. Take this pin to Bram. He made its twin for Elias.',
