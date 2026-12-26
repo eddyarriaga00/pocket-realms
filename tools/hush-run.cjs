@@ -68,8 +68,13 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         localStorage.setItem(key,JSON.stringify({v:3,wv:3,floor:1,name:'Ren',x:443*16,y:266*16,
           hp:100,maxHp:100,food:90,warm:94,lvl:4,xp:12,day:4,t:.93,inv:{berry:3,cooked:2},stats:{lostForest}}));
       },{beat,wide});
+      if(process.env.QUIET)await p.addInitScript(()=>{
+        localStorage.setItem('pocketrealms.muted','1');
+        localStorage.setItem('pocketrealms.settings',JSON.stringify({reduceMotion:true}));
+      });
       const boot=async reload=>{
         if(reload)await p.reload();else await p.goto((process.env.BASE||'http://127.0.0.1:8203')+'/play.html');
+        if(process.env.QUIET)await p.addStyleTag({content:'html{filter:grayscale(1)}'});
         await p.tap('#start.ready #tapGo');
         await p.waitForSelector('#boot',{state:'hidden'});
         await p.waitForFunction(()=>window.carryTest?.ch.hunter&&window.__r3?.chars.get(__game.P)&&(carryTest.ch.counters>0||__r3.chars.get(__game.P).ch.gear.baby?.visible));
@@ -148,6 +153,31 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         await p.waitForFunction(()=>carryTest.ch.hunter&&!carryTest.ch.cutOn);
         assert.deepEqual((await read()).pos,idle.pos);
         console.log(layout,'marker',idle.marker,'held',hold.L,hold.R,'early, late, echo, reload and retry passed');
+        // Neither a missed reach nor a loud step earns a quiet crossing.
+        // Use the normal countdown, including recovery, rather than
+        // manufacturing a missed hand by clearing the wind-up.
+        if(wide){
+          await p.evaluate(()=>carryTest.crossing(2,60));
+          await p.waitForFunction(()=>!carryTest.ch.wind&&carryTest.ch.counterRest>0);
+          assert.deepEqual(await p.evaluate(()=>[carryTest.ch.counters,carryTest.ch.hunter.openArm]),[0,0]);
+          await p.waitForFunction(()=>carryTest.ch.wind>0);
+          await use('Strike echo');
+          await p.waitForFunction(()=>carryTest.ch.testing&&!carryTest.ch.cutOn);
+          await p.keyboard.down('w');
+          try{
+            await p.waitForFunction(()=>!carryTest.ch.testing);
+            assert.equal(await p.evaluate(()=>carryTest.ch.betrayed),true);
+            assert.equal(await p.evaluate(()=>!!__game.P.stats.lostForest.child.said.stillHand),false);
+            await snap('heard');
+          }finally{await p.keyboard.up('w')}
+          console.log('Miss, second chance and loud footstep passed');
+          await p.evaluate(()=>{__game.P.stats.lostForest.mode='hardcore';carryTest.crossing(2,60)});
+          await use('Strike echo');
+          assert.deepEqual(await p.evaluate(()=>[carryTest.ch.counters,carryTest.ch.testing]),[1,false]);
+          await p.waitForFunction(()=>!carryTest.ch.cutOn);
+          console.log('Hardcore first hit gave no listening pause');
+          await p.evaluate(()=>{__game.P.stats.lostForest.mode='standard'});
+        }
         const needed=wide?2:1;
         for(const fps of [20,30,60,120]){
           const [grace,wind,verb]=await p.evaluate(([n,hz])=>carryTest.crossing(n,hz),[needed,fps]);
@@ -155,13 +185,31 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
           assert.ok(wind>0&&verb==='Strike echo');
         }
         assert.match(await p.locator('#storyHint').textContent(),/Strike echo/);
+        assert.equal(await p.evaluate(()=>__game.G3.storyCam.id),'cine-counter');
+        assert.equal(await p.locator('#bUse.timedAction').count(),1);
+        assert.ok(await p.locator('#storyHint.fieldSignal').evaluate(el=>
+          el.clientHeight>0&&el.scrollHeight<=el.clientHeight+1&&el.scrollWidth<=el.clientWidth+1));
+        await snap('strike');
         await use('Strike echo');
+        await p.waitForFunction(()=>carryTest.ch.hunter.counterTime>.17);
+        assert.ok(await p.evaluate(()=>{
+          const h=carryTest.ch.hunter,shot=__game.G3.storyCam;
+          return shot.id==='cine-counter'&&h.returnOffset>0&&__r3.beasts.get(h)?.outer.visible;
+        }));
+        await snap('impact');
+        await p.waitForFunction(()=>carryTest.ch.hunter.counterTime>.64);
+        await snap('recoil');
         assert.equal(await p.evaluate(()=>carryTest.ch.counters),1);
         if(wide){
+          await p.waitForFunction(()=>!carryTest.ch.cutOn);
+          await p.waitForSelector('#storyHint.fieldSignal:has-text("Hold still")');
+          await snap('still');
           await p.waitForFunction(()=>__game.P.stats.lostForest.child.said.stillHand);
           await boot(true);
           assert.equal(await p.evaluate(()=>carryTest.ch.counters),1);
           await p.evaluate(()=>carryTest.atGate());
+          await p.waitForFunction(()=>carryTest.ch.wind>0);
+          assert.equal(await p.evaluate(()=>carryTest.ch.hunter.openArm),-1);
           await use('Strike echo');
           assert.equal(await p.evaluate(()=>carryTest.ch.counters),2);
         }else await p.evaluate(()=>carryTest.atGate());

@@ -95,11 +95,13 @@ No frames above 50 ms. Peak frames were 22 → 23 ms in portrait and 23 → 22 m
 
 [The WebKit gesture test](../tools/duo-thumbs.cjs) drives both handed layouts in portrait and landscape. It combines simulated contacts with a browser tap at the seventh mark and checks the number of interactions and the state of each control. [First-term checks](../tools/term-controls.cjs) cover a second finger landing on the scrolling weapon belt. Confirm grip comfort, OS gesture interruptions and physical safe areas on a Duo.
 
-## 9. Make danger readable with sound off · design gap
+## 9. Make danger readable with sound off · v3.8.9 · physical device check pending
 
-The cricket lesson tells the player to listen and watch for pink. The Hunter uses short windows to listen and strike. Add a distinct still shape for “freeze” and another for “act”, keeping the original sound and timing. [Game Accessibility Guidelines](https://gameaccessibilityguidelines.com/ensure-that-all-important-supplementary-information-eg-the-direction-you-are-being-shot-from-conveyed-by-audio-is-replicated-in-text-visuals/) recommends a visual equivalent for important audio cues.
+The meadow introduces the raised palm for stillness. The Hunter uses the same palm while listening between strikes. The jar, bell, lightning bolt and double chevron distinguish actions at a glance. A line beneath Soothe, Hush and Strike echo follows the encounter clock, including pauses. [Game Accessibility Guidelines](https://gameaccessibilityguidelines.com/ensure-that-all-important-supplementary-information-eg-the-direction-you-are-being-shot-from-conveyed-by-audio-is-replicated-in-text-visuals/) recommends a visual equivalent for important audio cues.
 
-**Pass when** · Catch all three crickets and clear the carry, single-hand and double-hand runs muted, in grayscale and with reduced motion. The same input windows and Hardcore rules apply.
+Elias raises his guard against the open hand. The camera keeps both actors in view as the echo leaves his palm and the Hunter recoils. Reduced motion holds the framing and suppresses the travelling rings and pulsing vignette. The existing recovery, earned hits and Hardcore rules still govern play.
+
+With the local server and WebKit configured, run `QUIET=1 node tools/crickets.cjs`, repeat with `WIDE=1 PIP=1`, then run `QUIET=1 node tools/hush-run.cjs`. These use isolated saves, grayscale, mute and reduced motion. They stage proximity and use real inputs for catches, soothing, decoys and counters. The tests cover a missed hand, noisy and silent responses, a reload before the opposite hand, retry, and the Hardcore exception. Check thumb reach and sustained frame pacing on hardware.
 
 ## 10. Stop loading Classic systems on the campaign path · engineering opportunity
 

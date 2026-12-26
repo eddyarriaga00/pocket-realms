@@ -472,7 +472,7 @@ body.cinePage #styleBox,body.cinePage #combo,body.cinePage #hud,body.cinePage #u
   background:radial-gradient(ellipse 80% 62% at 50% 40%,transparent 30%,rgba(2,4,10,.6) 72%,rgba(0,0,0,.95) 100%),linear-gradient(to top,rgba(150,200,240,.2),transparent 26%)}
 body.hunted #dread{opacity:calc(.12 + var(--dread,0) * .88)}
 body.hunted #bAtk,body.hunted #bSeal,body.hunted #bJump{visibility:hidden}
-@media (prefers-reduced-motion:no-preference){body.hunted #dread{animation:dreadBeat 1s ease-in-out infinite}}
+@media (prefers-reduced-motion:no-preference){body.hunted:not(.stillDread) #dread{animation:dreadBeat 1s ease-in-out infinite}}
 @keyframes dreadBeat{0%,100%{transform:scale(1.06)}18%{transform:scale(1)}36%{transform:scale(1.04)}}
 
 /* rally: the part of the last blow that can still be won back shows as a pale ghost on the health bar */
@@ -2294,4 +2294,30 @@ body.r3d.hudFocus:is(.forestPath,.termHud,.eclipseRoam):not(.catching,.marking,.
 }
 @media (orientation:landscape) and (max-height:380px) {
   #ecPause .epIn nav {row-gap:3px}
+}
+
+/* Keep urgent cues in the objective's existing footprint, even after it folds. */
+body.r3d.forestPath #hud #quest #storyHint.fieldSignal {
+  display:flex;align-items:center;gap:.45em;opacity:1;transition:none;
+  color:#fff7e3;line-height:1.18;text-shadow:0 1px 3px #000;
+}
+body.r3d.forestPath #hud #quest:has(.fieldSignal) {
+  background:linear-gradient(90deg,#09080de8,#09080db8 80%,#09080d67);
+}
+#storyHint.fieldSignal svg {flex:none;width:1.32em;height:1.32em;color:#ffdda1}
+#btns #bUse.timedAction::after {
+  content:"";position:absolute;bottom:1px;left:3px;right:3px;height:2px;
+  background:#fff3ce;transform-origin:left;transform:scaleX(var(--remaining));pointer-events:none;
+}
+/* The Hunter fills the top half of the portrait shot. Leave his face clear. */
+@media (orientation:portrait){
+  body.r3d.forestPath.readingHand:not(.catching) #subs {
+    top:auto!important;bottom:calc(var(--sb,0px) + 5px)!important;
+    left:27%!important;width:min(48vw / var(--uiz,1),375px);
+    & .line {font-size:14px;line-height:1.12;padding:2px 4px}
+    & .line:not(:last-child) {display:none}
+  }
+  body.r3d.forestPath.readingHand.lefty:not(.catching) #subs {
+    left:73%!important;
+  }
 }

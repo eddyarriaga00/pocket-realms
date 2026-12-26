@@ -1309,7 +1309,7 @@ export function animate(ch, dt, st = {}) {
   // Blend work over the same locomotion skeleton. Aim in actor space so
   // hands reach the table even when a station faces the opposite wall.
   if(st.chore||ch.workBlend){
-    const active=st.chore&&(sp<.25||st.chore.work==='cedar'||st.chore.work==='hunterGuard'||st.chore.work==='sillBrace'||st.chore.work==='pullCart'||st.chore.work==='firstToll'||st.chore.work==='rainshade'||st.chore.work==='lantern'||st.chore.work==='carryPeel'||st.chore.work==='cradle'||st.chore.work==='jar');
+    const active=st.chore&&(sp<.25||st.chore.work==='cedar'||st.chore.work==='hunterGuard'||st.chore.work==='echoCounter'||st.chore.work==='sillBrace'||st.chore.work==='pullCart'||st.chore.work==='firstToll'||st.chore.work==='rainshade'||st.chore.work==='lantern'||st.chore.work==='carryPeel'||st.chore.work==='cradle'||st.chore.work==='jar');
     ch.workBlend=(ch.workBlend||0)+((active?1:0)-(ch.workBlend||0))*(1-Math.exp(-10*dt));
     if(active){ch.task=st.chore.work;ch.workTime=st.chore.beat}
     if(!active&&ch.workBlend<.001)ch.workBlend=0;
@@ -1498,6 +1498,17 @@ export function animate(ch, dt, st = {}) {
           const free=T.MathUtils.smoothstep(t,.44,.79);
           x=sign*(.28+.73*free);y=-.48-.27*free;z=1.28-1.85*free;
           bend=-.24-.31*free;fz=1-.96*free;break;
+        }
+        case 'echoCounter':{
+          // Deflect with the near palm. The opposite sleeve guards his throat.
+          const drive=T.MathUtils.smoothstep(t,0,.22)-T.MathUtils.smoothstep(t,.35,.92);
+          if(st.chore?.arm===sign){
+            x=sign*(.34-.22*drive);y=-.5+.96*drive;z=.77;
+            fx=-sign*(.6-.57*drive);bend=.85-.45*drive;fz=.68;
+          }else{
+            x=sign*.28;y=-.52;z=.72;fx=-sign*.85;bend=.91;fz=.3;
+          }
+          break;
         }
         case 'hunterGuard':{
           // Shield the face with one sleeve, then open the empty palms

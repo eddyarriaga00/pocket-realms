@@ -27,7 +27,7 @@ import {saveLabel} from './save-status.js';
 import {slotWriter,protectedSlot} from './save-guard.js';
 import {frontier,outposts,outlandHit,outlandClutter} from './eclipse/outlands.js';
 import {groundPace,stanceGain,horseGait} from './locomotion.js';
-import {dropShot,signalShot,supperBeat,lastSealShot,movingShot,charcoalProgress,springShot,railShot,gripShot,splintShot,steadyShot,westRoadShot,jarRhythm,jarSongShot,burrShot} from './eclipse/director.js';
+import {echoCounter,dropShot,signalShot,supperBeat,lastSealShot,movingShot,charcoalProgress,springShot,railShot,gripShot,splintShot,steadyShot,westRoadShot,jarRhythm,jarSongShot,burrShot} from './eclipse/director.js';
 import {waitingMare} from './eclipse/settlement.js';
 import {fixedSteps, arriveAtGate, keepLive, recordPosition} from './simulation.js';
 import { bindHold } from './hold-input.js';
@@ -57,6 +57,7 @@ import {heroAge,heroIcon,ageLabel} from './eclipse/growth.js';
 import {stations as forestStations,available as winterAvailable,restoreWinter,winterGoal,winterNotes,winterSupplies,useWinterSupply,provisionAmount,advanceWinter,winterComplete} from './eclipse/winter.js';
 import {keepers,nearKeeper,meetKeeper,keeperNotes,guardReady,courier} from './eclipse/keepers.js';
 import {openIntro} from './eclipse/intro.js';
+import {fieldSignal,timeLeft} from './eclipse/signals.js';
 import {keeperPockets,supperPages,homeHint,postCall,bannerChoices,bannerMemory,cricketCall,cricketGreeting,lastEvening,KUMO_RAIL,followRide,underBridgeCover,chaseMarker,prepareChild,childGoal,homecoming,blanketPace,hunterPace,echoSeconds,CHILD,CHILD_BOUNDS,SCALE as CHILD_SCALE,GAMES as CHILD_GAMES,MARE} from './eclipse/childhood.js';
 /* chapter boundaries by name, so a new beat never shifts them */
 const CH2_AT=CHILD.findIndex(b=>b.kind==='card'&&b.n===2),CH3_AT=CHILD.findIndex(b=>b.kind==='card'&&b.n===3),GRAVES_AT=CHILD.findIndex(b=>b.graves);
@@ -179,6 +180,10 @@ const ICO = {
   cam: '<path d="M4 8h3.5l2-3h5l2 3H20v11.5H4z"/><circle cx="12" cy="13.5" r="3.5"/>', snd: '<path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4zM16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/>',
   mute: '<path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4zM16 10l4 4M20 10l-4 4"/>', talk: '<path d="M20.5 11.5a8 8 0 0 1-11.7 7.1L4 20l1.3-4.3a8 8 0 1 1 15.2-4.2z"/><path d="M8.5 11.5h.01M12 11.5h.01M15.5 11.5h.01"/>',
   door: '<path d="M5 21V4.5L14 3v18M14 5h5v16M3 21h18M11 12.5v.01"/>', key: '<circle cx="7.5" cy="15.5" r="4"/><path d="M10.5 12.5 20 3M16 7l3 3M14 9l2 2"/>',
+  stillHand:'<path d="M6 13V6a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-6a1.5 1.5 0 0 1 3 0v6-3a1.5 1.5 0 0 1 3 0v5l2-2a1.4 1.4 0 0 1 2 2l-5 7q-1 2-4 2h-2q-4 0-6-4l-3-5q-1-3 2-2z" fill="currentColor" stroke-width=".6"/>',
+  fieldJar:'<path d="M7 3h10v3H7zM8 6v2l-3 3v8l2 2h10l2-2v-8l-3-3V6M12 11l2 3-2 3-2-3z"/>',
+  echoStrike:'<path d="M14 2 4 14h7l-1 8 10-13h-7z" fill="currentColor"/>',
+  stepThrough:'<path d="m4 5 7 7-7 7m9-14 7 7-7 7" stroke-width="3"/>',
   hand: '<path d="M8 12V5.5a1.5 1.5 0 0 1 3 0V11M11 10V4a1.5 1.5 0 0 1 3 0v7M14 10.5V6a1.5 1.5 0 0 1 3 0v8a7 7 0 0 1-7 7h-.5a6 6 0 0 1-5-2.7L3 15a1.6 1.6 0 0 1 2.6-1.8L8 15.5"/>',
   bell: '<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>', hook: '<path d="M12 3v11a4 4 0 0 1-8 0v-2l3 2M12 3h4"/>', moon: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
   pause: '<path d="M8.5 5v14M15.5 5v14" stroke-width="3"/>', eye: '<path d="M2.5 12s3.6-6 9.5-6 9.5 6 9.5 6-3.6 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.6"/>', seat: '<path d="M4 20v-5h7v-4h9v9M4 15h16"/><circle cx="8" cy="7" r="2.2"/>', wind: '<path d="M3 9h10.5a2.5 2.5 0 1 0-2.4-3.2M3 13.5h15a2.8 2.8 0 1 1-2.7 3.6M3 18h7"/>', shield: '<path d="M12 3l7.5 2.8v5.4c0 4.6-3.1 8-7.5 9.8-4.4-1.8-7.5-5.2-7.5-9.8V5.8z"/>', ring: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.2"/>', hush: '<path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9"/>',
@@ -9561,6 +9566,7 @@ function resetPedals() {
     });
   };
   zb('#bZoomIn', 0.85); zb('#bZoomOut', 1 / 0.85); setTimeout(zl, 1500); }
+let signal=null, signalTime=0;
 let qBriefKey = '', qBriefAt = 0, questElapsed = 0;
 let hudFp = -1, hudSt = -1;
 // The travel instruction stops being useful once the player has arrived.
@@ -9630,7 +9636,7 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
       }
     }
     if(childActive()&&qf&&Number.isFinite(qf.x)&&!recovering)qtCache=qf;
-    const hint=storyHint(qf);
+    const hint=signal&&!recovering?svgI(signal.icon)+'<span>'+signal.text+'</span>':storyHint(qf);
     if(qf?.title)h='<div class="obj trailGoal"><b>'+qf.title+'</b>'+gps+'</div><small id="storyHint">'+hint+'</small>';
   }
   document.body.classList.toggle('eclipseRoam',exploring);
@@ -9653,6 +9659,7 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
     const hint=card.querySelector('small'), title=card.querySelector('.obj > b');
     const adaptive=inTale()&&hint&&title;
     tracker.update(adaptive?key:'',hint?.textContent);
+    if(signal&&hint?.firstElementChild?.localName==='svg')hint.classList.add('fieldSignal');
     if(adaptive)hint.id='storyHint';
     else if(key!==qBriefKey){qBriefKey=key;qBriefAt=performance.now()}
     // Give the current instruction to screen readers even when the HUD
@@ -9710,6 +9717,21 @@ function renderUsePrompt(){
     b.classList.toggle('cottageEntry',a.chapterRoom==='keeperHome'&&!!P.stats.lostForest?.seen?.measure);
     b.querySelector('.ci').innerHTML = svgI(L[2]); b.querySelector('.cv b').textContent = L[0]; b.querySelector('.cv small').textContent = L[1]; b.classList.toggle('idle', idle); b.classList.toggle('hot', !idle);
     b.setAttribute('aria-label', idle ? 'Action (E)' : `${optionalMemory(a)?'Optional memory. ':''}${L[0]}${L[1] ? ': ' + L[1] : ''} (E)`); if (!was && !idle) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); } } }
+  // Don't wait for the quarter-second quest refresh on a short warning.
+  const cue=started&&childActive()?fieldSignal(childBeat(),CH,curUse.k):null;
+  if(cue!==signal){
+    signal=cue;
+    document.body.classList.toggle('readingHand',!!cue?.counter);
+    renderQuest();
+  }
+  const time=cue?timeLeft(cue,CH):0;
+  if(time!==signalTime){
+    signalTime=time;
+    const button=$('#bUse');
+    button.classList.toggle('timedAction',!!time);
+    if(time)button.style.setProperty('--remaining',time/24);
+    else button.style.removeProperty('--remaining');
+  }
   if ((useMoreT -= 1) <= 0) { useMoreT = 12; const M = curUse && curUse.k !== 'Eat' && !P.dead ? useMore(curUse) : [], key = (M[0]?.skiff?'skiff':'')+M.map(useKey).join('~'); useMoreL = M;
     if (key !== useMoreK) { useMoreK = key; const el = $('#useMore'); el.classList.toggle('skiff',!!M[0]?.skiff); el.innerHTML = M.map((m,i)=>{
       const L=useLabel(m),memory=optionalMemory(m);
@@ -9950,6 +9972,8 @@ function useLabel(a) {
   if(a.roadStop)return [a.k,a.sub,"bag"];
   if(a.resumeChapter||a.roadBoard)return [a.k,a.sub,'book'];
   if(a.rock)return [a.k,a.sub,'jump'];
+  if(a.forest&&a.k==='Strike echo')return [a.k,a.sub,'echoStrike'];
+  if(a.forest&&a.k==='Catch')return [a.k,a.sub,'fieldJar'];
   if(a.forest&&a.k==='Throw voice')return [a.k,CH.rung>=2?'Short echo':'Lure away','bell'];
   if(a.forest&&(a.k==='Hush'||a.k==='Soothe'))return [a.k,a.k==='Hush'?'Hold still':'Before he cries','hush'];
   if(a.visits)return [a.k,a.sub,'book'];
@@ -12250,7 +12274,7 @@ const CH={live:false,el:null,elTo:null,hunter:null,decoy:null,cd:0,t:0,rung:0,co
 const childActive=()=>{const f=P.stats.lostForest;return !!(f?.campaign&&!f.away&&f.child&&!f.child.done&&!f.done)};
 const childBeat=()=>CHILD[P.stats.lostForest?.child?.beat];
 function childResume(atLandmark=false){if(CH.live)return;CH.live=true;childEnter(true,atLandmark)}
-function dreadSet(k){const on=k!=null;document.body.classList.toggle('hunted',on);if(on){const v=Math.round(k*20)/20;if(v!==CH.dreadV){CH.dreadV=v;document.documentElement.style.setProperty('--dread',v)}}else CH.dreadV=-1}
+function dreadSet(k){const on=k!=null;document.body.classList.toggle('stillDread',on&&!!(SET.calm||SET.reduceMotion));document.body.classList.toggle('hunted',on);if(on){const v=Math.round(k*20)/20;if(v!==CH.dreadV){CH.dreadV=v;document.documentElement.style.setProperty('--dread',v)}}else CH.dreadV=-1}
 function hunterCut(on){
   if(on===!!CH.cutOn)return;
   CH.cutOn=on;
@@ -12762,8 +12786,12 @@ function childUse(){
     save();
     CH.hunter.testing=CH.testing;
     if(CH.testing)CH.seenIt=1;
-    CH.hunter.y+=2.2*T;CH.grace=1;CH.hunter.seize=0;CH.glance=.7;CH.glanceH=1;hunterCut(true);
-    sfx('bellFar');buzz(16);chat('Elias',CH.counters<b.repel?'Wait. Watch the other hand. Soft feet.':'Its hand opens. Now, through the gap.');renderUsePrompt();return;
+    const h=CH.hunter;
+    h.counterYaw??=Math.atan2(h.x-P.x,h.y-P.y);
+    h.counterTime=0;
+    h.returnOffset=2.2*T;
+    h.y+=h.returnOffset;CH.grace=1;h.seize=0;CH.glance=.7;CH.glanceH=1;hunterCut(true);
+    sfx('bellFar');buzz(16);chat('Elias',CH.testing?'Wait. It’s listening.':CH.counters<b.repel?'One more. Watch the other hand.':'Now. Through the gap.');renderUsePrompt();return;
   }
   if(b.hunter&&!b.noBaby&&(CH.cry||CH.warned)){ /* one arm is full: stop, and quiet him before the bell brings it */
     if(CH.hush>0)return;
@@ -13300,6 +13328,13 @@ function childTick(dt){
       h.listen=CH.glanceH||CH.glance>1?1:0;
       P.vx=P.vy=0;P.moving=false;
       CH.glance-=dt*(globalThis.__cutK??1);
+      if(h.counterTime!=null){
+        const t=h.counterTime=clamp(1-CH.glance/.7,0,1);
+        // A moment of resistance at the palm, then the robe follows.
+        const f=clamp((t-.24)/.71,0,1);
+        h.returnOffset=2.2*T*(1-f*f*(3-2*f));
+        if(CH.glance<=0){h.counterTime=null;h.openArm=0;h.returnOffset=0}
+      }
       if(CH.glance<=0){CH.glanceH=0;hunterCut(false);renderQuest();renderUsePrompt()}
       return;
     }
@@ -13310,11 +13345,14 @@ function childTick(dt){
       CH.counterRest=Math.max(0,CH.counterRest-dt);
       if(CH.wind>0){
         CH.wind=Math.max(0,CH.wind-dt);h.listen=0;h.seize=.3;
-        if(!CH.wind){h.seize=0;CH.counterRest=2;renderQuest();renderUsePrompt()}
+        if(!CH.wind){h.openArm=0;h.seize=0;CH.counterRest=2;renderQuest();renderUsePrompt()}
         return;
       }
       if(CH.counters<b.repel&&!CH.counterRest&&CH.grace<=0&&hd<3.4*T){
-        CH.wind=1.25;sfx('hunterInhale');chat('','Its hand opens. Strike the echo!','sys');renderQuest();renderUsePrompt();return;
+        h.counterYaw=Math.atan2(h.x-P.x,h.y-P.y);
+        h.openArm=CH.counters?-1:1;
+        h.counterY=h.y+1.1*T; // Fixed centre of the recoil for reduced motion.
+        CH.wind=1.25;sfx('hunterInhale');renderQuest();renderUsePrompt();return;
       }
     }
     if(CH.grace>0){CH.grace=Math.max(0,CH.grace-dt);h.listen=1;return} /* a breath before it comes */
@@ -14254,6 +14292,8 @@ const G3 = {
       return {id:'cine-cradle',at:{x:P.x/T+Math.sin(yaw)*.1,y:P.y/T+Math.cos(yaw)*.1},
         yaw:yaw+.16,dist:(wide?.94:.83)-.045*lift,pitch:.16,y:1.39,rim:1.15,low:1,snap:1,gnd:1};
     }
+    if(b.repel&&CH.hunter&&!CH.caught&&(CH.wind>0||CH.testing||CH.hunter.counterTime!=null))
+      return echoCounter(CH.hunter,P,T,innerWidth>gameHeight,this.gentle);
     if(b.hunter&&CH.hunter&&(CH.glance>0||CH.caught>0)){const h=CH.hunter,ya=Math.atan2(P.x-h.x,P.y-h.y);
       if(CH.caught>0)return {id:'caught',at:{x:h.x/T,y:h.y/T},yaw:ya+.035,dist:SET.calm||SET.reduceMotion?4.5:4.8-1.25*h.seize,pitch:-.06,y:4.45,snap:1,low:1,seek:1,gnd:1}; /* over him and up at it, from whichever side is clear */
       if(CH.glanceH&&CH.decoy&&h.echoYaw!=null){
@@ -14261,9 +14301,9 @@ const G3 = {
         return {id:'cine-echo',at:{x:h.x/T,y:h.y/T},yaw:h.echoYaw+.64,dist:(innerWidth>gameHeight?3.85:3.35)-.43*settle,
           pitch:-.04,y:4.48,rim:4.85,snap:1,gnd:1,low:1};
       }
-      if(CH.glanceH&&h.testing)return {id:'secondHand',at:{x:h.x/T,y:h.y/T},yaw:ya-.38,dist:5.6,pitch:.04,y:2.65,low:1,gnd:1,snap:1};
-      if(CH.glanceH)return {id:'glanceH',at:{x:h.x/T,y:h.y/T},yaw:ya+.3,dist:4.3,pitch:-.08,y:3,low:1,gnd:1} /* it stands close to three times his height: frame it from its own feet, not his */;
-      return {id:'glance',at:{x:h.x/T,y:h.y/T},yaw:ya+.42,dist:4.8,pitch:-.15,y:3.6,snap:1,low:1,gnd:1}}
+      const breath=this.gentle?0:1-(CH.glance/2)**2;
+      return {id:'cine-glance',at:{x:h.x/T,y:h.y/T},yaw:ya+.42-.09*breath,
+        dist:5.2-.65*breath,pitch:-.13,y:3.6,rim:3.6,snap:1,low:1,gnd:1}}
     if(b.hunter)return CH.decoy?{id:'wide',dist:5.6,pitch:.36,y:1.2,k:.8}:{id:'chase',dist:3,pitch:.12,y:1.25,k:.8};
     if(b.drill)return {id:'drill',dist:2.9,pitch:.12,y:.85,k:.8};
     if(CH.flint){const m=CH.flint,fx=m.fx,fy=m.fy,sx=m.sx,sy=m.sy,sh=(f,p)=>Math.atan2(fx*f+sx*p,fy*f+sy*p),hx=m.hx,hy=m.hy;
@@ -14502,7 +14542,7 @@ document.addEventListener('webglcontextrestored', e => {
   else if(!saveSuspended)recovery.hidden=true;
   resetTiming();
 }, true);
-window.render_game_to_text = () => JSON.stringify({ started, paused, lost, failures, restarts, floor: FLOOR,
+window.render_game_to_text = () => JSON.stringify({ started, paused, lost, failures, restarts, floor: FLOOR, fieldSignal:signal?.text,
   checkpoint:{savedAt,failed:saveWarning,backup:VAULT.status(SAVE_KEY)},
   objectiveHud:tracker.phase,
   fieldGuide:!!document.querySelector('#ecPause .trailHelp'),

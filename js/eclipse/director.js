@@ -394,3 +394,20 @@ export function signalShot(x,z,beat,wide,still){
     dist:(wide?1.66:1.59)-(second?.09:.09*lean)-.35*lift,
     pitch:.17-.13*lift,y:(wide?1.02:1.04)+.24*lift,rim:1.22};
 }
+
+// The simulation resolves the echo immediately. The actor and camera travel
+// together through the existing recovery cut, never moving the checkpoint.
+export function echoCounter(hunter,player,unit,wide,gentle){
+  const x=player.x/unit,z=player.y/unit;
+  const depth=gentle&&Number.isFinite(hunter.counterY)?hunter.counterY:hunter.y-(hunter.returnOffset||0);
+  const dx=hunter.x/unit-x,dz=depth/unit-z;
+  const t=hunter.counterTime??(hunter.openArm?0:1);
+  // The two reaches come from opposite shoulders. Keep the camera on the
+  // road side of the axis so the Hunter never swaps sides mid-strike.
+  const follow=gentle?.5:t*t*(3-2*t);
+  const yaw=hunter.counterYaw??Math.atan2(dx,dz);
+  return {id:'cine-counter',counterTime:t,arm:-(hunter.openArm||0),face:yaw,
+    at:{x:x+dx*.42,y:z+dz*.42},yaw:yaw+Math.PI+(wide?.87:.46)+.05*follow,
+    dist:(wide?4.82:5.14)+Math.hypot(dx,dz)*.31,
+    pitch:-.07,y:wide?2.72:2.4,rim:5.3+1.45*(1-follow),low:1,gnd:1,snap:1};
+}

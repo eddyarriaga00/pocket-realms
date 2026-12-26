@@ -18,6 +18,11 @@ const watch=require('./insert-helper.cjs');
       p.setDefaultTimeout(20000);
       p.on('pageerror',e=>errors.push(e.message));
       p.on('console',m=>{if(/frame failed|save could not|shader error/i.test(m.text()))errors.push(m.text())});
+      if(process.env.QUIET)await p.addInitScript(()=>{
+        localStorage.setItem('pocketrealms.muted','1');
+        localStorage.setItem('pocketrealms.settings',JSON.stringify({reduceMotion:true}));
+        addEventListener('DOMContentLoaded',()=>document.documentElement.style.filter='grayscale(1)');
+      });
       await p.route('https://**',r=>r.abort());
       const b=CHILD[beat];
       await p.addInitScript(({mode,beat,age,at})=>{

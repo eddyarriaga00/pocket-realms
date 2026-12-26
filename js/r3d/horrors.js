@@ -166,6 +166,9 @@ function hunter() {
     const go = Math.min(1, sp * 0.4), q = Math.min(1, dt * 6); near += ((e.near || 0) - near) * q; lis += ((e.listen ? 1 : 0) - lis) * Math.min(1, dt * 9);
     const lurch = Math.max(0, Math.sin(t * 2.3)) * go; body.position.y = 0.05 + Math.sin(t * 1.3) * 0.05 - lurch * 0.06; body.rotation.z = Math.sin(t * 1.15) * 0.05 * (0.3 + go);
     const calm=options.gentle, attack=e.seize||0;
+    const beat=e.counterTime;
+    const impact=beat==null?0:Math.sin(Math.PI*Math.max(0,(beat-.25)/.75));
+    const open=e.openArm?(beat==null?1:1-T.MathUtils.smoothstep(beat,.25,.59)):0;
     const snap=calm?0:Math.max(0,Math.sin(t*2.15))**32;
     reach+=((attack||near*.62)-reach)*(1-Math.exp(-dt*12));
     // It turns an empty socket toward sound, then unfolds its neck to bite.
@@ -209,9 +212,29 @@ function hunter() {
         finger.rotation.z*=1-.65*curl+attack*.68;
       }
     }
+    if(open||impact){
+      // The echo runs up the struck side. The free arm stays tucked for
+      // the second test, distinct from the long open fingers of a reach.
+      body.rotation.x-=.26*impact;
+      body.rotation.z+=e.openArm*.13*impact;
+      head.rotation.x-=.36*impact;
+      jaw.rotation.x+=.46*impact;
+      for(const arm of arms){
+        const {s,fore,hand,fingers}=arm.userData;
+        if(s!==e.openArm)continue;
+        arm.rotation.x+=(-.90-arm.rotation.x)*open-.97*impact;
+        arm.rotation.z+=s*(.16*impact-.22*open);
+        fore.rotation.x+=(-.39-fore.rotation.x)*open-.68*impact;
+        hand.rotation.x+=.34*open;
+        for(const finger of fingers){
+          finger.rotation.x+=.43*open-.82*impact;
+          finger.rotation.z*=1+.52*open-.4*impact;
+        }
+      }
+    }
     for (const g of mantle.children) g.rotation.x = 0.28 + Math.sin(t * 1.3 + g.userData.ph) * 0.09 + go * 0.2; for (const g of hem.children) g.rotation.x = 0.22 + Math.sin(t * 1.1 + g.userData.ph) * 0.12 + go * 0.25;
     for (const b of bells) { b.rotation.z = Math.sin(t * 2.4 + b.userData.ph) * (0.12 + go * 0.3); b.rotation.x = Math.cos(t * 2 + b.userData.ph) * 0.1; }
-    const p = 0.5 + 0.5 * Math.sin(t * (2.2 + near * 5)); cold.emissiveIntensity = (.86 + p * .34 + lis * .8) * (1-.76*reach); glowS.material.opacity = 0.1 + p * 0.06 + lis * 0.14 + near * 0.1; glowS.scale.setScalar(0.5 * (1 + lis * 0.4 + near * 0.3 + p * 0.1));
+    const p = 0.5 + 0.5 * Math.sin(t * (2.2 + near * 5)); cold.emissiveIntensity = (.86 + p * .34 + lis * .8) * (1-.76*reach)+.8*open+1.4*impact; glowS.material.opacity = 0.1 + p * 0.06 + lis * 0.14 + near * 0.1; glowS.scale.setScalar(0.5 * (1 + lis * 0.4 + near * 0.3 + p * 0.1));
     dark.material.opacity = 0.5 + near * 0.3; dark.scale.setScalar(1 + near * 0.35 + Math.sin(t * 0.9) * 0.05); } };
 }
 

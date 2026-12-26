@@ -1,9 +1,9 @@
-const { chromium } = require('playwright');
+const { chromium,webkit } = require('playwright');
 const assert = require('node:assert/strict');
 (async () => {
-  const browser = await chromium.launch({executablePath:process.env.CHROMIUM,args:['--enable-unsafe-swiftshader']});
+  const browser = process.env.WEBKIT?await webkit.launch({executablePath:process.env.WEBKIT}):await chromium.launch({executablePath:process.env.CHROMIUM,args:['--enable-unsafe-swiftshader']});
   try {
-    const page = await browser.newPage({viewport:{width:382,height:580},isMobile:true,hasTouch:true,serviceWorkers:'block'});
+    const page = await browser.newPage({viewport:process.env.WIDE?{width:594,height:368}:{width:382,height:580},isMobile:true,hasTouch:true,serviceWorkers:'block'});
     page.setDefaultTimeout(90000);
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
@@ -16,6 +16,11 @@ const assert = require('node:assert/strict');
             const g=childGoalPx();
             forestPlace(g.x,g.y+T);
             renderUsePrompt();
+          },
+          startle(){
+            const g=childGoalPx();
+            forestPlace(g.x,g.y+2*T);
+            CH.alert=.78;
           },
           state(){return [CH.listen,!!CH.catch,P.stats.lostForest.child.i]},
           bridge(){
@@ -37,18 +42,23 @@ const assert = require('node:assert/strict');
         };`});
     });
     page.on('console',m=>{if(/Game frame failed|THREE.WebGLProgram/.test(m.text()))errors.push(m.text())});
-    await page.goto('http://127.0.0.1:8175/play.html');
+    if(process.env.QUIET)await page.addInitScript(()=>{
+      localStorage.setItem('pocketrealms.muted','1');
+      localStorage.setItem('pocketrealms.settings',JSON.stringify({reduceMotion:true}));
+    });
+    await page.goto((process.env.BASE||'http://127.0.0.1:8175')+'/play.html');
+    if(process.env.QUIET)await page.addStyleTag({content:'html{filter:grayscale(1)}'});
     await page.tap('#start.ready #tapGo');
     await page.tap('#enter');
     await page.waitForSelector('#chronicle.in');
-    await page.evaluate(()=>{window.drawShot=__r3.render;__r3.render=()=>{}});
+    if(!process.env.QUIET)await page.evaluate(()=>{window.drawShot=__r3.render;__r3.render=()=>{}});
     await page.tap('.ch-skip');
     const action=verb=>page.locator('#bUse').filter({hasText:verb}).tap({timeout:30000});
     const shot=async id=>{
       if(!process.env.SHOTS)return;
-      await page.evaluate(()=>drawShot());
-      if(id==='name')await page.evaluate(()=>drawShot());
-      await page.screenshot({path:'/tmp/cricket-'+id+'.jpg'});
+      await page.evaluate(()=>window.drawShot?.());
+      if(id==='name')await page.evaluate(()=>window.drawShot?.());
+      await page.screenshot({path:(process.env.SHOTS==='1'?'/tmp':process.env.SHOTS)+'/cricket-'+id+'.jpg'});
     };
     for(let i=0;i<3;i++){
       await action('Listen');
@@ -57,12 +67,21 @@ const assert = require('node:assert/strict');
       assert.ok(state[0]>0&&!state[1]&&state[2]===i);
       if(!i){
         await shot('listen');
+        if(process.env.QUIET){
+          await page.evaluate(()=>meadow.startle());
+          await page.waitForSelector('#storyHint.fieldSignal:has-text("Stop")',{timeout:1800});
+          await shot('quiet');
+        }
         assert.ok(await page.evaluate(()=>meadow.spookAndRestore()));
       }
       await page.waitForTimeout(250);
       const hint=page.locator('#storyHint');
       assert.ok(await hint.evaluate(el=>el.scrollHeight<=el.clientHeight+1),'Clipped hint '+i);
       await page.evaluate(()=>meadow.spot());
+      if(process.env.QUIET){
+        await page.waitForSelector('#storyHint.fieldSignal:has-text("Catch")',{timeout:1800});
+        await shot('ready'+i);
+      }
       await action('Catch');
       await page.waitForFunction(n=>meadow.state()[2]===n&&!meadow.state()[1],i+1);
       console.log('Caught',i+1);

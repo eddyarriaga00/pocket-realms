@@ -47,7 +47,7 @@ export const CHILD=[
   {cue:'hearth',kind:'seq',bugs:1,who:'You',unit:'Cricket',age:7,hour:.585,elias:[442.5,206.6],verb:'Catch',snd:'rustle',title:'The meadow singers',r:1.4,
     steps:[
       'Listen, follow the glow, then crouch to catch.',
-      'Two chirps. Stop if the dots turn pink.',
+      'Two chirps. Stop at the raised palm.',
       'Three chirps. Crouch by the old road.'
     ],pts:[
       [443.6,251.4,'One little tap against the glass. I tap back. He does it again.'],
@@ -257,7 +257,7 @@ export function chaseMarker(beat, saved) {
 export function cricketCall(i,dx,dy){
   const direction=['east','southeast','south','southwest','west','northwest','north','northeast'];
   const bearing=direction[(Math.round(Math.atan2(dy,dx)*4/Math.PI)+8)%8];
-  return ['One chirp','Two chirps','Three chirps'][i]+' · '+bearing+'. '+(Math.hypot(dx,dy)<3.4?'Crouch now. Wait for green.':'Follow the lights through the grass.');
+  return ['One chirp','Two chirps','Three chirps'][i]+' · '+bearing+'. '+(Math.hypot(dx,dy)<3.4?'Crouch. Watch for the jar.':'Follow the lights through the grass.');
 }
 
 // On the return walk the camera can face either way. Give the child a

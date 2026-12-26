@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {crossingShot,ford} from '../js/eclipse/ford.js';
 import {trail} from '../js/eclipse/forest.js';
 import {postShot} from '../js/eclipse/seventh-mark.js';
-import {sillFall,dropShot,signalShot,charcoalProgress,lastSealShot,jarSongShot,jarRhythm,burrShot,chapterShot,gripShot,splintShot,steadyShot,westRoadShot,movingShot,springShot,railShot} from '../js/eclipse/director.js';
+import {echoCounter,sillFall,dropShot,signalShot,charcoalProgress,lastSealShot,jarSongShot,jarRhythm,burrShot,chapterShot,gripShot,splintShot,steadyShot,westRoadShot,movingShot,springShot,railShot} from '../js/eclipse/director.js';
 
 // The wrist stays in place between taps (including a restored first pull).
 for(const wide of [false,true]){
@@ -230,4 +230,18 @@ for(const wide of [false,true]){
   assert.equal(view('tea',0,2.4).grip,1);
   delete f.dawn;
   assert.equal(view('tea',0),undefined);
+}
+
+for(const wide of [false,true])for(const arm of [-1,1]){
+  const h={x:32,y:48,counterY:65.6,openArm:arm,counterYaw:0},p={x:32,y:0};
+  const frame=gentle=>echoCounter(h,p,16,wide,gentle);
+  const fixed=frame(true),start=frame(false);
+  assert.equal(start.arm,-arm);
+  h.y+=35.2;h.counterTime=0;h.returnOffset=35.2;
+  assert.deepEqual(frame(false),start);
+  h.returnOffset=0;h.counterTime=1;
+  const end=frame(true);
+  for(const key of ['at','dist','pitch','yaw','rim'])assert.deepEqual(end[key],fixed[key]);
+  assert.ok(frame(false).at.y>start.at.y);
+  assert.ok(Math.abs(frame(false).yaw-start.yaw)<.06);
 }

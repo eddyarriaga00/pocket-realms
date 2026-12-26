@@ -3,7 +3,7 @@
 import {openings} from './starts.js';
 
 const firstSteps={
-  child:['Three crickets','Tap Listen in the south meadow. Follow the glow, crouch in the grass and tap Catch. If the dots turn pink, stand still until they fade.'],
+  child:['Three crickets','Tap Listen in the south meadow. Follow the glow, crouch in the grass and tap Catch. Stop at the raised palm. Tap Catch when the jar appears.'],
   canon:['The logging road','Follow the drifting lights through the rain. Stay on the road to the birches and choose Light beside the lamp.'],
   age13:['A handle for two','Find Daniel by the red post east of home. Choose Mend to help him fix the bucket.'],
   age14:['Marks at the well','Walk south to the well. Choose Trace beside Amelia and follow the marks in the stone.'],
