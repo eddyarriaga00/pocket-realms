@@ -35,6 +35,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
           if(String(actual)!==String(expected))throw Error(label+' expected '+expected+' got '+actual);
           const count=ch.mesh.geometry.drawRange.count;
           if(__game.G3.sceneHandsBusy&&held==='fist'){
+            if(ch.hookT>0||ch.boxW>0)throw Error(label+' punch carried into dialogue');
             quietCount??=count;
             if(count!==quietCount)throw Error(label+' belt changed in dialogue');
           }else if(quietCount!=null&&count<=quietCount)throw Error(label+' belt missing '+count+' vs '+quietCount);
@@ -46,6 +47,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         for(const id of ['blade','twin','bow','fist']){
           equip(id,true);
           frame(id+' before',id,id);
+          if(id==='fist')Object.assign(__r3.chars.get(P).ch,{boxW:1,hookT:.18,hookD:.2,hookForm:'cross'});
           show();
           frame(id+' first page',id,'fist');
           for(const code of ['KeyZ','KeyG'])document.dispatchEvent(new KeyboardEvent('keydown',{code,bubbles:true}));

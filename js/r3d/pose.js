@@ -291,25 +291,47 @@ export function dashPose(ch,w){
 }
 // Keep the off hand up. Travel from guard through load and contact and
 // retract along a tighter line so hooks don't unwind through the target.
-export function hookPose(ch,dt){
-  const move=forms[ch.hookForm];
-  if(!move)return;
+export function hookPose(ch,dt,guard=0,planted=0){
+  const move=forms[ch.hookForm]||forms.jab;
   const [hand,dur,hit,lx,ly,lz,x,y,z,twist,dip,weave,flare]=move;
-  ch.hookT=Math.max(0,ch.hookT-dt);
-  const t=1-ch.hookT/dur,prep=hit*.42;
+  ch.hookT=Math.max(0,(ch.hookT||0)-dt);
+  const t=1-ch.hookT/(ch.hookD||dur),prep=hit*.36;
   const load=t<prep?ease(t/prep):t<hit?1-ease((t-prep)/(hit-prep)):0;
   const push=t<prep?0:t<hit?1-load:1-ease((t-hit)/(1-hit));
-  const env=ease(Math.min(1,t/.11,(1-t)/.26));
+  const strike=ease(Math.min(1,t/.15,(1-t)/.24));
+  const env=Math.max(guard,strike);
+  if(env<=0)return;
   const side=hand==='L'?1:-1,B=ch.bones;
-  const turn=side*(.19*load-twist*push)*env;
-  const lean=dip*(load+(ch.hookForm==='rise'?-.24:1)*push)*env;
-  const roll=weave*side*(load+.6*push)*env;
+  const turn=side*(.19*load-twist*push)*strike;
+  const lean=.09*guard+dip*(load+(ch.hookForm==='rise'?-.24:1)*push)*strike;
+  const roll=weave*side*(load+.6*push)*strike;
+  ch.root.getWorldQuaternion(_root);
+  // Shift the pelvis over a split stance without translating the player.
+  // Fade the foot locks away as the locomotion clip takes over.
+  const weight=guard*planted;
+  const hips=B['DEF-hips'],left=B['DEF-footL'],right=B['DEF-footR'];
+  if(weight>.015&&hips&&left&&right){
+    left.getWorldPosition(_fl);right.getWorldPosition(_fr);
+    left.getWorldQuaternion(_ql);right.getWorldQuaternion(_qr);
+    _s.setFromMatrixPosition(hips.matrixWorld);
+    const leg=_s.y-Math.min(_fl.y,_fr.y),k=weight*leg;
+    const sink=.055+.24*dip*load+(ch.hookForm==='rise'?-.032:.022)*push;
+    _t.set(side*(load*.04-push*.045),-sink,.08*push-.04*load).multiplyScalar(k).applyQuaternion(_root).add(_s);
+    hips.position.copy(hips.parent.worldToLocal(_t));
+    hips.quaternion.multiply(_q.setFromAxisAngle(Y,turn*.28*weight));
+    hips.updateWorldMatrix(false,false);
+    _fl.add(_t.set(.06*k,0,.14*k).applyQuaternion(_root));
+    _fr.add(_t.set(-.06*k,0,-.14*k).applyQuaternion(_root));
+    plant(ch,'L',_fl,weight,_ew.set(.22,0,1).applyQuaternion(_root));
+    plant(ch,'R',_fr,weight,_ew.set(-.32,0,1).applyQuaternion(_root));
+    left.parent.getWorldQuaternion(_q).invert().multiply(_ql);left.quaternion.copy(_q).normalize();
+    right.parent.getWorldQuaternion(_q).invert().multiply(_qr);right.quaternion.copy(_q).normalize();
+  }
   for(const name of spine){
     const q=B[name]?.quaternion;
     if(q)q.multiply(_q.setFromAxisAngle(Y,turn/3)).multiply(_q.setFromAxisAngle(X,lean/3)).multiply(_q.setFromAxisAngle(Z,roll/3));
   }
   B['DEF-head']?.quaternion.multiply(_q.setFromAxisAngle(Y,-turn*.65)).multiply(_q.setFromAxisAngle(X,-lean*.52));
-  ch.root.getWorldQuaternion(_root);
   for(const s of hands){
     const up=B['DEF-upper_arm'+s],fo=B['DEF-forearm'+s],ha=B['DEF-hand'+s];
     if(!up||!fo||!ha)continue;
@@ -319,10 +341,17 @@ export function hookPose(ch,dt){
     _pw.set(-sign*.12,.08,s==='L'?.46:.34);
     if(s===hand){
       _pw.multiplyScalar(1-load-push).addScaledVector(_a.set(lx,ly,lz),load).addScaledVector(_b.set(x,y,z),push);
-      if(flare>.5&&t<hit)_pw.x+=sign*.19*4*load*push;
+      const arc=4*load*push;
+      if(flare>.5&&t<hit)_pw.x+=sign*.19*arc;
+      if(ch.hookForm==='over')_pw.y+=.27*arc;
+      if(ch.hookForm==='rise'||ch.hookForm==='shovel')_pw.z+=.18*arc;
+    }else{
+      _pw.y+=.09*push;
+      _pw.z-=.07*push;
     }
     _pw.multiplyScalar(length).applyQuaternion(_root).add(_s);
-    _ew.set(sign*(s===hand?flare:.32),-.86+(s===hand?flare*.68*push:0),-.23).applyQuaternion(_root);
+    const elbow=s===hand?.32+(flare-.32)*strike:.32;
+    _ew.set(sign*elbow,-.86+(s===hand?elbow*.68*push:0),-.23).applyQuaternion(_root);
     reach(ch,s,_pw,env,_ew);
   }
 }

@@ -2921,10 +2921,16 @@ export async function createR3D(G) {
     // Pose the hands with the current weapon even on the first frame of a cut.
     if(st.unarmedScene){
       if(c.ch.swingT>0)c.ch.swingT=0;
-      c.ch.hookT=0;
+      c.ch.hookT=c.ch.boxW=0;
     }
     if(st.weapon)c.ch.setWep?.(st.weapon,st.weaponStep,st.unarmedScene);
-    animate(c.ch, G.hitStop > 0 ? dt * .12 : dt, { look:gazeAt, back:c.back, twist:c.twist, aerial:st.aerial, stance:st.stance, swim:!!st.swim, down:st.down?c.fall:0, keepsake:hero&&(e.stats.lostForest?.seen?.farewell==='wrist'||st.chore?.work==='keepThread'||st.chore?.work==='breakGrip'), chore:st.crawl?null:st.chore||(st.rainshade?rainPose:null), /* on hands and knees the hands are on the ground, not on the jar */ kneel:st.kneel, seated:st.seated, splint:st.splint, skating:st.skating, gentle:G.gentle, listening:st.listening, bow:st.bow, air:st.air, dash:st.dash, grip:st.grip, jumpPhase:st.jumpPhase, speed: st.jog ? st.jog : st.still ? 0 : c.sp / PS * 0.8 / Math.max(.6, height), crouch: st.crouch, crawl: st.crawl, pick: st.pick, pickAt: st.pickAt, talk: st.talk, dance: st.dance, cast: st.cast, aim: c.ch.aimNow, recoil: c.ch.recoil });
+    // Start before posing, so even short jabs get their first rendered frame.
+    if(hero && e.wep==='fist' && st.weapon==='fist' && !st.unarmedScene && !st.dash && e.atkT>0 &&
+       (e.atkT>c.atk+.05 || c.handBeat!==G.handBeat)){
+      const fresh=c.handBeat!==G.handBeat;
+      punch(c.ch,e.combo|0,fresh?G.fieldForm:'',fresh?e.atkCd:0);
+    }
+    animate(c.ch, G.hitStop > 0 ? dt * .12 : dt, { look:gazeAt, back:c.back, twist:c.twist, aerial:st.aerial, stance:st.stance, boxing:st.boxing, swim:!!st.swim, down:st.down?c.fall:0, keepsake:hero&&(e.stats.lostForest?.seen?.farewell==='wrist'||st.chore?.work==='keepThread'||st.chore?.work==='breakGrip'), chore:st.crawl?null:st.chore||(st.rainshade?rainPose:null), /* on hands and knees the hands are on the ground, not on the jar */ kneel:st.kneel, seated:st.seated, splint:st.splint, skating:st.skating, gentle:G.gentle, listening:st.listening, bow:st.bow, air:st.air, dash:st.dash, grip:st.grip, jumpPhase:st.jumpPhase, speed: st.jog ? st.jog : st.still ? 0 : c.sp / PS * 0.8 / Math.max(.6, height), crouch: st.crouch, crawl: st.crawl, pick: st.pick, pickAt: st.pickAt, talk: st.talk, dance: st.dance, cast: st.cast, aim: c.ch.aimNow, recoil: c.ch.recoil });
     /* Footing. On a slope each foot finds its own ground: the hips settle to the lower foot and the knee of the
        higher one bends, so nobody floats over a dip or sinks a boot into a bank. Near people only. */
     { const F=c.foot||(c.foot={L:0,R:0,off:0}); if(hero)globalThis.__foot=F; const ok=(hero||dP<9*TS)&&!G.indoor&&!st.air&&!st.swim&&!st.down&&!st.ride&&!st.seated&&!st.skating&&!st.aerial&&!st.lift&&!st.alt&&!st.roll&&!st.pitch&&!st.crouch&&!st.crawl;
@@ -3809,7 +3815,7 @@ export async function createR3D(G) {
         claw?heroLook.set(P.x/TS+(claw.t<3.82?.72:.13),gy(P.x,P.y)+(claw.t<4.59?.48:1.18),P.y/TS-.91):
         catchingJar?(frameChild.jar.t>2.7&&frameChild.jar.t<(frameChild.jar.dur||9)-.5&&api._jar?heroLook.set(P.x/TS+(api._jar.position.x-P.x/TS)*5,api._jar.position.y+.05,P.y/TS+(api._jar.position.z-P.y/TS)*5):null):facing&&!P.car&&!G.cine?heroLook.set(facing.x/TS,gy(facing.x,facing.y)+1.5*PS,facing.y/TS):!P.car&&!P.moving&&!G.cine&&!G.cut?passerby(F.x/TS,F.y/TS):null,
       aerial:P.dead?null:over12>.12?'climb':Mo&&mu>.14&&mu<=.72?'mount':(P.riding&&mu>.72)||(P.pk&&P.pk.mode==='fly'&&!P.pk.heli&&!P.pk.plane)?'ride':P.pk?.rock&&P.pk.top?null:P.pk?({glide:'hang',zip:'hang',plunge:'dive',climb:'climb'})[P.pk.mode]||null:null,
-      stance:wep==='fist'&&!busy&&!P.stance&&!P.dashT&&(G.roadRing?.joined&&!G.roadRing.done||G.fieldGuard)?'guard':null,
+      boxing:wep==='fist'&&!busy&&!P.stance&&!(P.dashT>0)&&(G.roadRing?.joined&&!G.roadRing.done||G.fieldGuard),
       weapon:stow?'fist':wep,weaponStep:atBell?0:opening?.step,unarmedScene:busy&&!bladeShot,
       listening:listening||!!speaker, skating:rideBoard, rainshade:equipped.umbrella, dash:P.dashT>0&&!P.car&&!P.riding&&!rideBoard, grip:!!(P.car&&(P.car.bike||P.car.cart||P.car.boat&&!P.car.skiff)), seated:cartOn||!!P.sit,
       chore:firstBlade?firstBlade:witness?{work:'keepThread',beat:witness.t}:claw?{work:'breakGrip',beat:claw.t}:vault?{work:'sillBrace',beat:vault}:knock!=null?{work:'knock',beat:knock}:touch?{work:'petReach',beat:2.4-touch.response}:G.birchSignal?{work:'birchPull',beat:G.birchSignal.t}:frameChild?.asElias&&!frameChild.noBaby?{work:'cradle',beat:t,rock:frameChild.rock,sheltered:frameChild.indoors}:frameChild?.jar?{work:'jar',beat:t,wave:frameChild.waveHome>1.8}:firstToll?tollPose:practice?{work:'pullLine',beat:practice.pullAt==null?-1:practice.time-practice.pullAt}:carryPeel?{work:'carryPeel',beat:t}:null,
@@ -4012,8 +4018,8 @@ export async function createR3D(G) {
       const tip=barEnd.copy(grip).addScaledVector(cast,.62).add(barPole.set(0,.62+lift*2,0));
       (tackle??=makeTackle(scene)).draw(tip.x,tip.y,tip.z,f.x/TS,WL+.075,f.y/TS,f,grip);
     } else tackle?.hide();
-    if (!busy && (P.atkT > me.atk + 0.05 || wep==='fist'&&P.atkT>0&&me.handBeat!==G.handBeat)) { if (wep === 'fist') punch(me.ch, P.combo | 0,G.fieldForm);
-      else if(G.fieldForm==='riposte')swing(me.ch,.25,1,3);
+    if (!busy && wep!=='fist' && P.atkT > me.atk + 0.05) {
+      if(G.fieldForm==='riposte')swing(me.ch,.25,1,3);
       else swing(me.ch, wep === 'bat' ? 0.36 : 0.3, P.combo % 2 ? 1 : -1, P.combo | 0); } me.atk = P.atkT;me.handBeat=G.handBeat;
     if (P.hurtFlash > (me.hurt || 0) + 0.05 && !P.dead) flinch(me.ch); me.hurt = P.hurtFlash;
     { const wk = P.workout; if (wk && wk.k === 'bag' && wk.hit !== me.bagHit) { me.bagHit = wk.hit; punch(me.ch, wk.hit | 0); } else if (!wk) me.bagHit = 0; } // the heavy bag: a jab on every hit

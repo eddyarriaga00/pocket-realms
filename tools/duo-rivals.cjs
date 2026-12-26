@@ -103,9 +103,10 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         }
       }
     }finally{reset();ch.root.updateWorldMatrix(true,true)}
-    return new Set(signatures).size;
+    return [new Set(signatures).size,Object.keys(forms).length];
   });
-  assert.equal(samples,10);
+  assert.ok(samples[1]>=14);
+  assert.equal(samples[0],samples[1]);
   assert.deepEqual(errors,[]);
   console.log('Autonomous pair, join, three touches, XP and discipline passed');
  }finally{await b.close()}

@@ -11,6 +11,7 @@ const slip = {name:'Slip Cross',form:'slip',dashStrike:true,power:1.65,reach:3,c
 const reply = {name:'Rolling Counter',form:'return',power:1.15,reach:2,color:'#ffdda5',stagger:.48};
 const hook = {name:'Liver Hook',form:'body',power:1.35,reach:1,color:'#f3d2aa',stagger:.38};
 const upper = {name:'Rising Fist',form:'rise',power:2.1,reach:2,color:'#ffdda5',stagger:.8};
+const hammer = {name:'Falling Hammer',form:'over',power:1,reach:2,color:'#ffe0ae',finish:true};
 const riposte = {name:'Turn the Edge',form:'riposte',power:1.75,reach:0,color:'#dceafa'};
 const check = {name:'Shoulder Check',form:'check',power:1.4,reach:0,color:'#f0bfaa'};
 
@@ -47,7 +48,7 @@ export function fieldChain() {
     start(now, id, dodge=false) {
       if (weapon !== id || now >= Math.max(until, dashUntil)) reset();
       weapon = id;
-      if(id==='fist')return now<dashUntil?slip:hits===3?hook:hits===4?upper:dodge?reply:null;
+      if(id==='fist')return now<dashUntil?slip:hits===3?hook:hits===4?upper:hits===5?hammer:dodge?reply:null;
       return now < dashUntil
         ? cross
         : hits === 3
@@ -57,7 +58,7 @@ export function fieldChain() {
             : null;
     },
     finish(now, cooldown, move, landed) {
-      if (!landed || move === cross || move === breaker || move === upper || move === slip) {
+      if (!landed || move === cross || move === breaker || move === hammer || move === slip) {
         reset();
         return;
       }

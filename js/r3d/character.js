@@ -1549,11 +1549,18 @@ export function animate(ch, dt, st = {}) {
     // Fingers close on whatever the hand holds and hang loose when it is empty.
     // Story work closes the hand that holds the tool: a lantern ring, a bell line, a ladle, a pen.
     const held = ch.workBlend > .3 && HOLDS[ch.task], holdR = st.grip ? .9 : held && held[0] === 'R' ? held[1] : 0, holdL = st.grip ? .9 : held && held[0] === 'L' ? held[1] : 0;
-    const boxing = ch.hookT > 0;
-    if (boxing) {
-      if (melee||st.chore||st.seated||st.swim||st.down)ch.hookT=0;
-      else hookPose(ch,dt);
+    // Keep one pair of wrist targets through contact, recovery and guard.
+    // Running a second stance pose on top used to pull the jab back mid-hit.
+    if(ch.hookT>0||st.boxing||ch.boxW>0){
+      if(melee||st.chore||st.seated||st.swim||st.down||st.dash||st.cast||st.grip||ch.wep==='bow'){
+        ch.hookT=ch.boxW=0;
+      }else{
+        ch.boxW=(ch.boxW||0)+((st.boxing?1:0)-(ch.boxW||0))*Math.min(1,dt*(st.boxing?18:12));
+        if(!st.boxing&&ch.boxW<.015)ch.boxW=0;
+        hookPose(ch,dt,ch.boxW,st.air||st.aerial?0:Math.max(0,1-sp/1.65));
+      }
     }
+    const boxing=ch.hookT>0||ch.boxW>.25;
     fist(ch, 'R', melee && !st.grip ? 1 : sw && ch.wep !== 'fist' && !st.grip ? .8 : boxing ? .9 : holdR || .24, melee ? 1 : holdR || .5);
     fist(ch, 'L', boxing ? .9 : st.aim ? .6 : holdL || .24, holdL || .5);
     /* a dash folds the body forward before the blade settles */
@@ -1632,10 +1639,11 @@ const AIM = (typeof location !== 'undefined' && new URLSearchParams(location.sea
 // Play a one-shot clip over the current pose: `dur` seconds on screen at weight `k`.
 export function react(ch, name, dur = .4, k = 1) { const a = action(ch, name); if (!a) return; if (ch.shotT > 0 && ch.shot !== name && ch.acts[ch.shot]) ch.acts[ch.shot].setEffectiveWeight(0); a.reset(); a.timeScale = 1.25; a.play(); a.setEffectiveWeight(0); ch.shot = name; ch.shotT = ch.shotD = dur; ch.shotK = k; }
 export function flinch(ch) { react(ch, 'Hit_Chest', .42, .85); }
-// blow 0 is the jab clip; 1 and 2 are posed in pose.js, so three taps read as jab, cross, hook
-export function punch(ch, blow = 0, form = '') {
+// Fit recovery into the next legal input. Never stretch out a missed punch.
+export function punch(ch, blow = 0, form = '', cadence = 0) {
   ch.hookForm=forms[form]?form:sequence(blow);
-  ch.hookT=ch.hookD=forms[ch.hookForm][1];
+  const duration=forms[ch.hookForm][1];
+  ch.hookT=ch.hookD=cadence>0?Math.min(duration,Math.max(.18,cadence)):duration;
 }
 // dir is the old two-way call: 1 opens the combo, -1 answers it. `cut` picks a move outright (0, 1, or 2 for the finisher).
 // The cut lands inside `dur`; the follow-through and recovery run on after it.

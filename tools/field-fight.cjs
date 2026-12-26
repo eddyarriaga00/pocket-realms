@@ -153,20 +153,99 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         assert.ok((await state()).hp<=1996);
         await swap('twin');
         assert.equal((await state()).id,'fist');
-        await stage();
-        for(let i=0;i<5;i++){
-          await ready();
-          const hp=await p.evaluate(()=>{
+        // A fresh burst between every pair of frames must queue only one
+        // follow-up, including the first frame of the long hook recovery.
+        for(const walking of [false,true]){
+          await stage(240);
+          await p.evaluate(()=>{
+            arena.foe.dead=true;
             const {P}=__game;
-            Object.assign(arena.foe,{x:P.x+17,y:P.y,kx:0,ky:0});
-            return arena.foe.hp;
+            Object.assign(P,{hp:P.maxHp,food:94,warm:90,vx:0,vy:0,lungeT:0,buf:0,atkT:0,angle:0});
+            arena.record=[];
+            arena.watch=true;
+            __r3.zoom(3);
+            function sample(){
+              const c=__r3.chars.get(P);
+              if(!arena.watch)return;
+              if(c.ch.hookT>0&&arena.record.at(-1)?.beat!==c.handBeat){
+                const {hookForm,boxW,bones}=c.ch;
+                arena.record.push({beat:c.handBeat,form:hookForm,guard:boxW,hips:bones['DEF-hips'].position.length()});
+              }
+              requestAnimationFrame(sample);
+            }
+            requestAnimationFrame(sample);
           });
+          if(walking){
+            await p.keyboard.down('d');
+            await p.waitForFunction(()=>__game.P.moving);
+          }
+          const start=await p.evaluate(()=>[__game.P.x,__game.P.y,__r3.chars.get(__game.P).handBeat]);
           await attack();
-          assert.ok((await state()).hp<hp,'missed punch '+i);
-          assert.equal((await state()).guardPose,true);
-          if(i>=3)assert.equal((await state()).form,i===3?'body':'rise');
+          await p.evaluate(base=>{
+            const key=document.querySelector('#bAtk');
+            function press(){
+              const c=__r3.chars.get(__game.P);
+              if(c.handBeat-base>=6)return;
+              for(let n=0;n<3;n++)for(const type of ['pointerdown','pointerup']){
+                key.dispatchEvent(new PointerEvent(type,{pointerId:51,button:0,bubbles:true}));
+              }
+              requestAnimationFrame(press);
+            }
+            press();
+          },start[2]);
+          await p.waitForFunction(()=>arena.record.length>=3);
+          await shot(walking?'steps':'hooks');
+          await p.waitForFunction(()=>arena.record.length>=6);
+          if(walking)await p.keyboard.up('d');
+          await p.waitForFunction(()=>__game.P.comboT<=0);
+          const result=await p.evaluate(()=>{
+            arena.watch=false;
+            const {P}=__game;
+            return {x:P.x,y:P.y,records:arena.record,combat:JSON.parse(render_game_to_text()).boxing};
+          });
+          const travel=Math.hypot(result.x-start[0],result.y-start[1]);
+          console.log(layout,walking?'walking':'standing',travel.toFixed(2),result.records.map(r=>r.form).join(' '));
+          assert.deepEqual(result.records.map(x=>x.form),[...(walking?['step','drive','shovel']:['jab','cross','hook']),'body','rise','over']);
+          assert.ok(result.records.slice(1).every(x=>x.guard>.8&&Number.isFinite(x.hips)));
+          assert.equal(result.combat,null);
+          assert.ok(walking?travel>10:travel<.01);
+          await p.evaluate(()=>__r3.zoom(9));
         }
-        console.log(layout,'bow, charm, twins and five punch chain passed');
+        // Stun the AI only. Ice shatters on the first punch and a return
+        // hit breaks the chain. Let all recoil and player movement run.
+        await stage(18,0,{frozen:0,stun:90});
+        for(const form of ['jab','cross','hook','body','rise','over']){
+          await ready();
+          const hp=(await state()).hp;
+          await attack();
+          const hit=await state();
+          assert.ok(hit.hp<hp,'missed '+form);
+          assert.equal(hit.guardPose,true);
+          assert.equal(hit.form,form);
+        }
+        await ready();
+        assert.ok(await p.evaluate(()=>arena.foe.x-__game.P.x>30),'finisher did not create space');
+        console.log(layout,'bow, charm, twins and six punch chain passed');
+        await stage(240);
+        // A dash cancels the pending follow-up. A NEW tap during the dash
+        // should wait until landing and fire exactly once.
+        const dashBeat=await p.evaluate(()=>{
+          const tap=id=>{
+            for(const type of ['pointerdown','pointerup'])document.getElementById(id).dispatchEvent(
+              new PointerEvent(type,{button:0,pointerId:92,bubbles:true}));
+          };
+          tap('bAtk');tap('bAtk');
+          const beat=JSON.parse(render_game_to_text()).boxing.beat;
+          if(!__game.P.buf)throw Error('missing buffer');
+          document.getElementById('bDash').dispatchEvent(new MouseEvent('mousedown',{button:0,bubbles:true}));
+          if(!(__game.P.dashT>0)||__game.P.buf)throw Error('dash kept old attack');
+          tap('bAtk');
+          if(!__game.P.buf||__game.P.atkT>0)throw Error('early dash punch');
+          return beat;
+        });
+        await p.waitForFunction(()=>__game.P.comboT<=0);
+        assert.equal(await p.evaluate(()=>__r3.chars.get(__game.P).handBeat),dashBeat+1);
+        console.log(layout,'dash cancelled queued attack and delayed the next tap');
         await ready();await stage();
         await swap('blade');
         await p.evaluate(()=>{

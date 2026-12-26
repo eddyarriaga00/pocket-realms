@@ -76,7 +76,11 @@ const hand=t=>{
   gloves.finish(t,.25,m,true);
   return m?.name;
 };
-assert.deepEqual([0,.25,.5,.8,1.1].map(hand),[undefined,undefined,undefined,'Liver Hook','Rising Fist']);
+assert.deepEqual([0,.25,.5,.8,1.1,1.4,1.8].map(hand),[undefined,undefined,undefined,'Liver Hook','Rising Fist','Falling Hammer',undefined]);
+gloves.reset();
+[0,.25,.5,.8,1.1].forEach(hand);
+assert.equal(hand(1.99),undefined,'expired hammer');
+gloves.reset();
 hand(2);gloves.dash(2.1);assert.equal(hand(2.3),'Slip Cross');
 import {intercept} from '../js/eclipse/field-combat.js';
 const rush={kind:'wolf',state:'lunge',st:.18,x:17,y:0,la:Math.PI};
@@ -144,4 +148,12 @@ assert.equal(gloves.start(9,'fist'),null);
   r.sync();
   assert.equal(P.maxHp,108);
   assert.equal(r.spd(),2.25);
+}
+
+import {forms,punchForm} from '../js/eclipse/boxing.js';
+for(const walking of [false,true]){
+  const beats=Array.from({length:6},(_,i)=>punchForm(i,walking));
+  assert.equal(new Set(beats).size,6);
+  assert.equal(punchForm(6,walking),beats[0]);
+  assert.deepEqual(beats.map(name=>forms[name][0]),['L','R','L','R','L','R']);
 }

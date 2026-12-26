@@ -13,6 +13,7 @@ import {plankAction,plankNote,birdAt,turnBird,birdNotes,brokenRoad} from './ecli
 import {restoreTrailBonds,petCare,petOrder,signals,greetAnimal,supperMemory,familiarGreeting} from './eclipse/trail-life.js';
 import {circuit,restoreRivalries,disciplineName,sprintBonus,mastery,train,speedBook,rivalryBook} from './eclipse/rivalries.js';
 import {practiceGround,ringLesson} from './eclipse/school-ring.js';
+import {punchForm} from './eclipse/boxing.js';
 import {intercept,fieldChain,wildFoe,witnessLoss,retreat} from './eclipse/field-combat.js';
 import {roadTraders,roadMemory,roadStops,roadFavors,favorAt,coastLetters,roadGreeting} from './eclipse/road-trade.js';
 import {ARMOUR,restoreArmour,armourIcon,wornArmour,wearArmour,afterArmour,protection} from './eclipse/armour.js';
@@ -1411,7 +1412,7 @@ const WEP = {
   nova:{name:'Nova Bloom',melee:1,dmg:6,reach:21,cd:[.41,.46,.62],kb:1.5,note:'A star from the outer gardens.'},
   charm: { name: 'Paper charms', spell: 1, dmg: 9, range: 250, speed: 230, cost: 14, note: 'Foxfire. Each charm burns a little focus and hunts down the nearest foe.' },
   bow: { name: 'Hunting bow', bow: 1, dmg: 8, range: 300, speed: 560, draw: .42, note: 'Tap to loose. Hold to draw to the ear for a shot that goes clean through.' },
-  fist: { name: 'Fists', melee: 1, dmg: 2, reach: 13, cd: [0.2, 0.22, 0.34], note: 'Hands free. Quick jabs.' },
+  fist: { name: 'Fists', melee: 1, dmg: 2, reach: 13, cd: [0.2, 0.22, 0.34], note: 'Tap to chain six punches. Move for stepping strikes.' },
   blade: { name: 'Blade', melee: 1, note: 'Your sword, and the only thing that can use arts.' },
   twin: { name: 'Paired swords', melee: 1, twin: 1, reach: 17, cd: [0.2, 0.22, 0.38], note: 'Long sword and short sword together. Every cut lands twice.' },
   bat: { name: 'Bat', melee: 1, dmg: 5, reach: 19, cd: [0.34, 0.38, 0.52], kb: 1.7, cost: 60, note: 'Heavy swings that knock foes flat.' },
@@ -1448,7 +1449,8 @@ const rivals=circuit({tile:T,blocked,say:text=>toast(text,3000),
   },
   sound:key=>sfx(key),save:()=>save(),reward:trainSpeed});
 const fieldLinks=fieldChain();
-let fieldForm='',handBeat=0,replyUntil=0;
+let fieldForm='',handBeat=0,handIndex=0,replyUntil=0;
+const handIndexAfter={check:0,slip:1,return:1,body:3,rise:4,over:5};
 const WS = () => { const s = (P.stats.wep ||= { cur: 'blade', own: ['fist', 'blade'], mag: {}, res: {} }); s.mag ||= {}; s.res ||= {}; if (P.stats.lostForest?.campaign && !(s.own.includes('bow') && s.own.includes('twin') && s.own.includes('charm'))) { for (const k of ['bow', 'twin', 'charm']) if (!s.own.includes(k)) s.own.push(k); s.own.sort((a, b) => WEP_ORDER.indexOf(a) - WEP_ORDER.indexOf(b)); } if (!fitsStory(s.cur)) s.cur = 'fist'; if (!WEP[s.cur] || !s.own.includes(s.cur)) s.cur = 'fist'; return s; };
 const wepId = () => WS().cur, curW = () => WEP[wepId()];
 const wepName = id => {
@@ -1868,6 +1870,11 @@ function attack() {
   if (PK.plunge()) return; // gliding: attack turns into a plunge
   if (P.swim) return; // no swinging a blade while you swim
   if (!P.car && curW().melee && (BRAWL.counter() || BRAWL.finisher())) { P.buf = 0; return; } // a pink "!" means counter; a reeling foe means finish it
+  // Keep just one follow-up through the long third beat, even on a slow frame.
+  if (P.wep==='fist'&&!P.art&&(P.atkCd>0||P.dashT>0)) {
+    P.buf=Math.min(.40,Math.max(.16,P.atkCd||0,P.dashT||0)+.06);
+    return;
+  }
   if (P.atkCd > 0 || P.art) { P.buf = 0.28; return; } // buffered: a tap mid-swing (or mid-art) fires as soon as the swing allows
   doAttack();
 }
@@ -1897,6 +1904,7 @@ function doAttack() {
   if(eclipse&&(inReach||awakening(f))&&wepId()!=='blade')equip('blade',true);
   const W = curW(), wid = wepId(); if (W.bow) { drawBow(); return; }
   if (W.spell) { castCharm(); return; }
+  if(wid==='fist')P.buf=0; // A winded attempt consumes the tap, too.
   if (!spend(wid === 'fist' ? 5 : W.twin ? 11 : P.comboT > 0 && (P.combo + 1) % 3 === 2 ? 14 : 9)) return;
   if (W.gun && !practice(P.stats.lostForest) && !winterGoal(P.stats.lostForest)?.cut) { shoot(); return; }
   P.buf = 0;
@@ -1912,10 +1920,19 @@ function doAttack() {
   let lunge = 0; // with a target just out of reach, the swing steps in to meet it (glides over a few frames, the blade lands at the end)
   if (tgt) { P.angle = Math.atan2(tgt.y - P.y, tgt.x - P.x); P.face = faceAngle(P.angle); lunge = clamp(dist(tgt, P) - (tgt.boss ? 30 : 15), 0, 10); }
   fieldForm='';
-  if(wid==='fist')handBeat++;
+  const boxing=wid==='fist'&&!P.riding;
+  if(wid==='fist'){
+    handBeat++;
+    handIndex=P.comboT>0?(handIndex+1)%6:0;
+    if(boxing)fieldForm=punchForm(handIndex,P.moving);
+  }
   P.atkT = fin ? 0.26 : 0.2; P.atkCd = (W.cd || [0.25, 0.3, 0.45])[P.combo]; P.comboT = P.atkCd + 0.45;
-  { const step = (fin ? 4 : 2) + lunge; P.lungeT = 0.07; P.lvx = Math.cos(P.angle) * step / 0.07; P.lvy = Math.sin(P.angle) * step / 0.07; }
-  sfx(wid === 'fist' ? 'punch' : fin ? 'swing3' : 'swing'); shake(0.06);
+  // Footwork lives on the rig. Only close a real gap to an opponent.
+  const step = boxing ? lunge : (fin ? 4 : 2) + lunge;
+  P.lungeT = step ? .07 : 0;
+  P.lvx = Math.cos(P.angle) * step / .07;
+  P.lvy = Math.sin(P.angle) * step / .07;
+  sfx(wid === 'fist' ? 'punch' : fin ? 'swing3' : 'swing'); if(!boxing)shake(0.06);
   const reach = (W.reach || 16) + (fin ? 4 : 0), hx = P.x + Math.cos(P.angle) * (11 + lunge), hy = P.y - 9 + Math.sin(P.angle) * (11 + lunge);
   if (FLOOR === 1) PUZ.strike(hx, hy + 9, reach, PARTY.el());
   if(eclipse&&awakening(f)){
@@ -1949,7 +1966,7 @@ function doAttack() {
     sfx('bell');
     refreshWinter();
   }
-  if (wid !== 'fist'||eclipse) slashes.push({ eclipse, x: P.x, y: P.y - 12, a: P.angle, life: fin ? 0.2 : 0.16, max: fin ? 0.2 : 0.16, by: P, fin, bat: wid === 'bat', col: PARTY.el() ? EL[PARTY.el()].col : null });
+  if (wid !== 'fist') slashes.push({ eclipse, x: P.x, y: P.y - 12, a: P.angle, life: fin ? 0.2 : 0.16, max: fin ? 0.2 : 0.16, by: P, fin, bat: wid === 'bat', col: PARTY.el() ? EL[PARTY.el()].col : null });
   const field=fieldCombat() && !P.riding && !duel;
   const link=field?fieldLinks.start(time,wid,time<replyUntil):null;
   replyUntil=0;
@@ -1970,6 +1987,13 @@ function doAttack() {
     hitSomething=true;
     if(eligible && e.hp<before){
       linked=true;
+      // The default third-hit impulse carries a foe beyond the next jab.
+      // Keep a little recoil on the setup, then clear space on the sixth hit.
+      if(boxing&&!turn&&!dashStrike&&!e.dead){
+        const impulse=special?.finish?210:Math.min(fin?62:46,Math.hypot(e.kx,e.ky));
+        e.kx=Math.cos(P.angle)*impulse;
+        e.ky=Math.sin(P.angle)*impulse;
+      }
       if(turn){
         counter=turn;
         if(!e.dead){e.state='recover';e.st=.95}
@@ -1991,6 +2015,9 @@ function doAttack() {
     const technique=counter||link;
     if(technique && linked){
       fieldForm=technique.form||'';
+      // A miss resets confirmed hits independently of the shadowboxing loop.
+      // Leave the next hand free after a counter or a late finisher.
+      if(boxing)handIndex=handIndexAfter[fieldForm]??handIndex;
       float(P.x,P.y-38,technique.name,technique.color,true);
       if(wid==='fist')burst(hx,hy,technique.color,6,46,.22);
       else slashes.push({x:P.x,y:P.y-12,a:P.angle+.55,life:.21,max:.21,by:P,fin:true,col:technique.color});
@@ -2317,7 +2344,10 @@ function hurt(n, fx, fy, cause = 'Combat', yieldAt = null) {
     }else ride(false);
     toast('Thrown from the saddle!');
   }
-  if(n>0)fieldLinks.reset();
+  if(n>0){
+    fieldLinks.reset();
+    if(P.wep==='fist')handIndex=-1;
+  }
   P.hp -= n; P.iT = P.breathIT ? 1.6 : 0.8; P.breathIT = 0; P.hurtFlash = 0.25; if (boss?.phase==='fight' && boss.meter) boss.meter.took += n; chain.n = 0; chain.t = 0; const a = Math.atan2(P.y - fy, P.x - fx);
   shake(0.45, a, 3); stop(0.06); move(P, Math.cos(a) * 8, Math.sin(a) * 8);
   float(P.x, P.y - 32, '-' + n, '#ff6b7a', true); sfx('hurt'); buzz(35);
@@ -2335,6 +2365,7 @@ function dash() {
   const [ix, iy] = moveIn(); // the way the stick points (relative to the camera), else the way you face
   P.dashA = Math.hypot(ix, iy) > 0.2 ? Math.atan2(iy, ix) : P.angle;
   const swift=fieldCombat()&&!P.riding&&!duel&&fieldLinks.dash(time,wepId());
+  if(P.wep==='fist'){P.buf=0;P.atkT=0}
   P.dashT = 0.16; if (tires()) P.rollT = 0.3; RELIC.onDash(); P.dashCd = (PARTY.el() === 'electro' ? 0.45 : 0.7) * (P.stats.echoEnd === 'relay' ? 0.8 : 1); P.lungeT = 0; burst(P.x, P.y, '#dfe9f5', 6, 30, 0.3, 0); sfx('dash'); buzz(12);
   if(swift){
     P.dashCd=.22;
@@ -6689,7 +6720,7 @@ const MENU = {
     const hands=fieldCombat()?'<div class="uses fieldWeapons" aria-label="Weapons">'+OF_THE_AGE.filter(k=>WS().own.includes(k)).map(k=>`<button data-stance="${k}" aria-pressed="${wepId()===k}">${wepName(k)}</button>`).join('')+'</div>':'';
     const guide=fieldCombat()?`<details class="fieldGuide"><summary>Field combat · Combos &amp; fear</summary>
       <p><b>Turn the Edge</b> · Meet a charging boar or lunging wolf with a sword strike just before contact. Bare hands stop the rush with a Shoulder Check. Both ready your dash sooner.</p>
-      <p><b>Fists</b> · Jab, cross, hook. After three hits, a Liver Hook staggers your foe. Follow with Rising Fist. Dash between blows for a Slip Cross instead. After a perfect dodge, punch within 0.9s for a Rolling Counter. In fist bouts tap Parry (Ctrl) just before impact, then attack on Counter. An early parry leaves you exposed.</p>
+      <p><b>Fists</b> · Tap for a jab, cross and hook. Walk as you strike for a stepping jab, body cross and shovel hook. Land three hits, then keep tapping for Liver Hook, Rising Fist and Falling Hammer. The last blow drives your foe back. Dash between blows for a Slip Cross instead. After a perfect dodge, punch within 0.9s for a Rolling Counter. In fist bouts tap Parry (Ctrl) just before impact, then attack on Counter. An early parry leaves you exposed.</p>
       <p><b>Quickstep</b> · Land two blows, then dash. You can dash again after 0.22 seconds. Each step costs stamina. Ask Ilsa or Bram to coach a practice bout.</p>
       <p><b>Briar Cross</b> · Land a melee hit, dash, then strike again within 0.65 seconds for a stronger cut.</p>
       <p><b>Reaping Arc</b> · Keep landing hits after your third swing. The fourth reaches farther and can catch a group.</p>
@@ -7373,7 +7404,8 @@ function update(dt) {
     if (mag > 1) { ix /= mag; iy /= mag; }
     const grief = childActive() && !!childBeat()?.graves; if (grief) { ix *= .62; iy *= .62; P.dashT = 0; P.dashBuf = 0; } /* nobody runs to a burial */
     P.moving = mag > 0.02 || P.dashT > 0; // the stick is already dead-zoned and curved, so any input at all is a step
-    if (mag > 0.02 && P.atkT <= 0) { P.angle = Math.atan2(iy, ix); P.face = faceAngle(P.angle); }
+    const boxing=P.wep==='fist'&&!P.riding&&P.comboT>0&&!rivals.fighting;
+    if (mag > 0.02 && (P.atkT <= 0 || (boxing&&!P.target&&!duel&&!boss))) { P.angle = Math.atan2(iy, ix); P.face = faceAngle(P.angle); }
     const road = walls.some(w => w.piece === 'path' && !w.gone && Math.abs(w.x - P.x) < 8 && Math.abs(w.y - 4 - P.y) < 8); // paths are quick to walk
     // sprint (full tilt, or Shift / B held): a tenth faster, only out of a fight and never mid-swing or in the saddle
     const fight = !!boss || enemies.some(e => !e.dead && e.kind !== 'hare' && e !== HUNT.state.h && Math.abs(e.x - P.x) < 90 && Math.abs(e.y - P.y) < 90);
@@ -7399,7 +7431,7 @@ function update(dt) {
       if (gal && tires()) { P.stam = Math.max(0, (P.stam ?? 100) - dt * 3); P.stamRest = 0.4; }
       P.gallopK = clamp((P.gallopK || 0) + (gal ? dt : -dt * 2.4), 0, 1);
     }
-    let sp = groundPace(P.stance,P.riding,P.riding&&onHorse(),P.gallopK,P.sprintK) * (1 + (bonus('speed') + RELIC.spd()) / 100) * (perk('run') ? 1.06 : 1) * (P.stats.lostForest?.keepsake === 'thread' ? 1.06 : 1) * (road ? 1.2 : 1) * (P.atkT > 0 ? 0.45 : 1) * (clock.blizzard && !nearFire(P.x, P.y) ? 0.9 : 1);
+    let sp = groundPace(P.stance,P.riding,P.riding&&onHorse(),P.gallopK,P.sprintK) * (1 + (bonus('speed') + RELIC.spd()) / 100) * (perk('run') ? 1.06 : 1) * (P.stats.lostForest?.keepsake === 'thread' ? 1.06 : 1) * (road ? 1.2 : 1) * (boxing&&P.atkCd>0 ? .68 : P.atkT > 0 ? 0.45 : 1) * (clock.blizzard && !nearFire(P.x, P.y) ? 0.9 : 1);
     if(sprinting&&fieldCombat()&&!G3.indoor&&!rivals.fighting&&!P.swim&&!P.pk&&!HUNT.busy())sp*=1+P.sprintK*sprintBonus(P.stats);
     sp *= HUNT.pace();
     if(r3?.gy&&mag>.02&&!P.car&&!P.jT&&!P.swim&&!P.pk&&!(P.dashT>0)&&!G3.indoor&&
@@ -7417,6 +7449,15 @@ function update(dt) {
     if (P.dashT > 0) { P.vx = ix; P.vy = iy; }
     else { const k = Math.min(1, dt * (ix * ix + iy * iy > (P.vx || 0) ** 2 + (P.vy || 0) ** 2 ? 16 : 22)); P.vx = (P.vx || 0) + (ix - (P.vx || 0)) * k; P.vy = (P.vy || 0) + (iy - (P.vy || 0)) * k; if (Math.hypot(P.vx, P.vy) < 0.015) P.vx = P.vy = 0; ix = P.vx; iy = P.vy; }
     if (P.lungeT > 0) { const k = Math.min(dt, P.lungeT); P.lungeT -= dt; move(P, P.lvx * k, P.lvy * k); }
+    // Trim only the forward component near contact. Keep lateral movement,
+    // retreats and rolls free so a moving string can't run through its target.
+    if(boxing&&P.atkCd>0&&P.dashT<=0&&P.target&&!P.target.dead&&wildFoe(P.target)){
+      const dx=P.target.x-P.x,dy=P.target.y-P.y,d=Math.hypot(dx,dy);
+      if(d>0&&d<18){
+        const trim=Math.max(0,ix*dx+iy*dy)*clamp((18-d)/5,0,1)/(d*d);
+        ix-=dx*trim;iy-=dy*trim;
+      }
+    }
     const sx0 = P.x, sy0 = P.y; if (P.dashT > 0) move(P, ix * sp * dt, iy * sp * dt); else walk(ix * sp * dt, iy * sp * dt, dt); if (SKATE.on) SKATE.after(sx0, sy0, dt);
     // Count ground covered, so pushing into a fence never sounds like galloping.
     if (P.riding && onHorse() && !P.mount && !P.jT && !P.swim) {
@@ -7455,7 +7496,7 @@ function update(dt) {
     }
     else if(rivals.fighting||P.swim||ROOM.quietHome||HUNT.busy())cancelStrike();
     else if (BRAWL.hold(dt, holdAtk || keys.Space || keys.KeyJ, curW().melee && !P.riding)) P.buf = 0; // holding: a charged attack builds
-    else if ((P.buf > 0 || holdAtk || keys.Space || keys.KeyJ) && P.atkCd <= 0) doAttack();
+    else if ((P.buf > 0 || holdAtk || keys.Space || keys.KeyJ) && P.atkCd <= 0 && !(P.wep==='fist'&&P.dashT>0)) doAttack();
     if (P.dashBuf > 0 && P.dashCd <= 0) dash();
     updateSurvival(dt);
   } else if (revive) updateRevive(dt);
@@ -12400,8 +12441,8 @@ const G3 = {
       beat:this.gentle?2:(performance.now()-page.pageStart)/1000};
   },
   get handBeat(){return handBeat},
-  get fieldGuard(){return P.comboT>0&&fieldCombat()&&!P.car&&!P.riding&&!P.swim&&!P.pk&&!P.jT&&!P.dead&&!P.art},
-  get fieldForm(){return fieldCombat()?fieldForm:''},
+  get fieldGuard(){return P.comboT>0&&P.wep==='fist'&&!P.car&&!P.riding&&!P.swim&&!P.pk&&!P.jT&&!P.dead&&!P.art},
+  get fieldForm(){return P.wep==='fist'||fieldCombat()?fieldForm:''},
   get roadRing(){return roadRing||rivals.ring},
   get storyCam(){
     if(roadRing)return roadRing.camera;
@@ -12831,6 +12872,7 @@ document.addEventListener('webglcontextrestored', e => {
 window.render_game_to_text = () => JSON.stringify({ started, paused, lost, failures, restarts, floor: FLOOR,
   privateSystem:document.querySelector('.systemReveal[open]')?'awakening':document.querySelector('.veilSheet,#bag.open .veilBook[open]')?'record':null,
   forest:P.stats.lostForest,safeZone:warded(),cityTraffic:r3?.streetReport?.(),trafficStop:WATCH.stop,relay:RELAY.status(),travelMode: mobility(), weather: clock.front?.kind, rain:clock.intensity, phone:phoneOpen(), map:$('#map').classList.contains('open'), coordinates: 'world pixels, right and down positive', x: P.x, y: P.y, hp: P.hp, clock: clock.t, input,
+  boxing:P.wep==='fist'&&!sceneHandsBusy()&&P.comboT>0?{form:fieldForm,guard:G3.fieldGuard,queued:P.buf>0,beat:handBeat}:null,
   driving: P.car ? { speed:P.car.v, heading:P.car.a, cruise:P.car.cruise||0, proximity:P.car.proximity||0, trip:P.car.trip||0, steering:P.car.steer, pedals:drivePad } : null,
   guidance: MAP.guide ? { kind:MAP.guide.quest ? 'quest':'pin', metres:MAP.route ? mapMetres(routeLen(MAP.route)) : null } : null });
 let animationId, lastCallback = performance.now(), restarts = 0;
