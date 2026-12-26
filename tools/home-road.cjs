@@ -1,6 +1,6 @@
 const {webkit}=require('playwright'),assert=require('node:assert/strict');
 (async()=>{
- const b=await webkit.launch();
+ const b=await webkit.launch({executablePath:process.env.WEBKIT});
  try{
   const p=await b.newPage({viewport:{width:435,height:640},isMobile:true,hasTouch:true,serviceWorkers:'block'});
   const errors=[];
@@ -21,7 +21,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         c.i=2;walkTo(440.5,216.5);
       };
       window.closeCall=()=>{CH.t=7;walkTo(441.4,206.8)};
-      window.leave=()=>{P.stats.lostForest.away=true;renderUsePrompt()};
+      window.trailCall=()=>G3.greetTraveler('Reed cutter','The cut reeds whistle.',1);
       window.savedRoad=()=>recordedSave(JSON.parse(localStorage.getItem(SAVE_KEY))).stats.lostForest;
     `});
   });
@@ -40,12 +40,21 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
   await p.evaluate(()=>walkTo(440.5,220));
   await p.waitForTimeout(1600);
   await p.screenshot({path:'/tmp/banner-'+(loose?'loose':'tuck')+'.png'});
+  assert.equal(await p.locator('#toast.on').filter({hasText:'Reed cutter'}).count(),0);
   await p.evaluate(()=>closeCall());
   await p.waitForFunction(()=>document.querySelector('#storyHint')?.innerText.includes('seventh mark'));
   await p.waitForFunction(()=>document.querySelector('#subs').innerText.includes('Both heels'));
+  assert.equal(await p.evaluate(()=>trailCall()),false,'Traveler interrupted Elias');
+  assert.equal(await p.locator('#subs .passer').count(),0);
+  await p.waitForFunction(()=>getComputedStyle(document.querySelector('#subs .line:last-child')).opacity==='1');
+  if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/call-'+(loose?'wide':'tall')+'.png'});
+  // Let the subtitle expire naturally. The next traveler can speak again.
+  await p.waitForFunction(()=>!document.querySelector('#subs .line, #siteBanner, #toast.on')&&trailCall());
+  await p.locator('#subs .passer').waitFor();
   await p.evaluate(()=>returnAtTwelve());
   await tap('Inspect');
   await p.waitForFunction(word=>document.querySelector('#subs').innerText.includes(word),loose?'meadow':'little fold');
+  assert.equal(await p.locator('#subs .passer').count(),0,'Ambient caption persisted over memory');
   assert.deepEqual(errors,[]);
   console.log('Seven to twelve, post greeting and banner',loose?'loose':'tucked','passed');
  }finally{await b.close()}

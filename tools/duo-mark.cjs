@@ -30,6 +30,24 @@ const { webkit } = require('playwright');
           ),
       });
     });
+    await p.route('**/js/r3d/world3d.js*',async r=>{
+      const file=await r.fetch();
+      await r.fulfill({response:file,body:(await file.text()).replace('let markRig=null;',`
+        let markRig=null;
+        window.measurePost=()=>{
+          const hero=chars.get(G.P).ch.bones,keeper=chars.get(elias).ch.bones;
+          const tip=keeper['DEF-f_index03R'].getWorldPosition(new T.Vector3());
+          const point=hero['DEF-f_index03R'].getWorldPosition(new T.Vector3());
+          const {tie,thread,knife,notches}=markRig;
+          return {
+            count:notches.filter(n=>n.visible).length,knife:knife.visible,
+            contact:tip.distanceTo(api._jar.position),
+            span:point.distanceTo(thread.getWorldPosition(new T.Vector3())),
+            loop:tie.visible,joining:tip.distanceTo(tie.position),
+            spacing:Math.hypot(G.P.x/TS-G.child.elias.x,G.P.y/TS-G.child.elias.y)
+          };
+        };`)});
+    });
     await p.goto((process.argv[2] || 'http://localhost:8175') + '/play.html', {
       waitUntil: 'domcontentloaded',
     });
@@ -56,6 +74,9 @@ const { webkit } = require('playwright');
     await p.tap('#bUse');
     await p.waitForTimeout(500);
     await snap('intro');
+    await p.waitForFunction(()=>measurePost().contact<.083);
+    assert.equal(await p.evaluate(()=>measurePost().count),6);
+    await snap('glass');
     await p.touchscreen.tap(170,175);
     assert.equal(await p.textContent('#forestScene h2'),'Elias');
     await p.tap('#forestScene footer button');
@@ -96,15 +117,21 @@ const { webkit } = require('playwright');
     await p.waitForFunction(()=>road.CH.mark?.ph===3);
     await p.waitForTimeout(1430);
     await snap('thread');
+    const tracing=await p.evaluate(()=>measurePost());
+    assert.ok(tracing.span<.125&&!tracing.knife&&tracing.count===7,JSON.stringify(tracing));
     await p.waitForSelector('#forestScene[open]');
     await p.waitForTimeout(600);
     await snap('choice');
+    await p.waitForFunction(()=>{const m=measurePost();return m.loop&&m.joining<.09});
+    await snap('knot');
     await p.tap(process.env.WIDE?'#forestScene footer button:first-child':'#forestScene footer button:nth-child(2)');
     await p.waitForTimeout(650);
     await snap('answer');
     await p.tap('#forestScene footer button');
     await p.waitForTimeout(600);
     await snap('next');
+    const exit=await p.evaluate(()=>measurePost());
+    assert.ok(exit.loop&&exit.spacing>.34,JSON.stringify(exit));
     await p.waitForFunction(()=>__r3.nearbyPets.dog);
     assert.equal(await p.evaluate(()=>__game.P.stats.trailBonds.dog.order),'follow');
     const c=await p.evaluate(()=>__game.P.stats.lostForest.child);

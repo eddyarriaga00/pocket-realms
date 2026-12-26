@@ -3385,7 +3385,12 @@ export async function createR3D(G) {
     for(let j=0;j<12;j++){ const n=new T.Group(), w=j%3===2?.114:.077; box(-.073+w*.5,0,.075,w,.026,.008,0x2a1012,0,n); box(-.073+w*.5,.004,.081,w,.011,.008,0xe9e3d8,0,n); n.position.y=NY(j); g.add(n); notches.push(n); }
     const thread=box(-.052,(NY(5)+NY(6))/2,.09,.012,NY(6)-NY(5),.009,0xfff2cf); thread.visible=false;
     const knife=new T.Group(); box(0,0,.075,.022,.004,.15,0xcfd6dc,0,knife); box(0,0,-.04,.026,.02,.09,0x2a2019,0,knife); knife.visible=false; scene.add(knife);
-    return markRig={g,rule,notches,thread,knife,NY,v:[new T.Vector3(),new T.Vector3(),new T.Vector3()]}; }
+    const tie=new T.Mesh(new T.TorusGeometry(.025,.003,5,20),new T.MeshLambertMaterial({color:0xffefd3,emissive:0x473622}));
+    tie.material.userData.keepOpaque=true;
+    tie.visible=false;scene.add(tie);
+    g.updateMatrixWorld(true);
+    const lean=['DEF-spine001','DEF-spine002'].map(key=>({key,rest:new T.Quaternion()}));
+    return markRig={g,rule,notches,thread,knife,tie,lean,NY,v:[new T.Vector3(),new T.Vector3(),new T.Vector3()]}; }
   let lampObj; api.lampPos=()=>{ if(lampObj===undefined){ lampObj=null; clearing.traverse(o=>{ if(!lampObj&&o.userData&&o.userData.flame)lampObj=o; }); } if(!lampObj)return null; const p=lampObj.getWorldPosition(new T.Vector3()); return {x:p.x,y:p.z,h:p.y+2.08}; };
   api.markPost=()=>{ const r=markSetup(); if(!r)return null; const f=r.v[0].set(0,0,1).applyQuaternion(r.g.quaternion); f.y=0; f.normalize(); return {x:r.g.position.x,y:r.g.position.z,fx:f.x,fy:f.z}; };
   /* Kasumi, the bay mare of the childhood: grazing by the rail, or where the boy last got down. She lifts her head when he comes near. */
@@ -3465,12 +3470,20 @@ export async function createR3D(G) {
     mare.root.visible=true;mare.root.position.set(x,gy(x*TS,z*TS),z);mare.root.rotation.y=mare.yaw;mare.tick(null,dt,t,0,{low:mareHead});
   }
   function markTick(c){ const on=!!c&&!c.asElias&&!G.indoor, r=on?markSetup():markRig; if(!r)return;
-    r.g.visible=on; r.rule.visible=!on; r.knife.visible=false; if(!on)return;
-    const M=c.mark; r.notches.forEach((n,j)=>{ n.visible=j<c.notches; });
+    if(!on&&!r.g.visible){r.tie.visible=false;return}
+    if(!on)r.count=null;
+    r.g.visible=on; r.rule.visible=!on; r.knife.visible=r.tie.visible=false; if(!on)return;
+    const M=c.mark;
+    // Away from the post the ladder is static, sometimes for a whole chapter.
+    if(!M&&!r.cutActive&&r.count===c.notches&&r.height===c.scale)return;
+    r.cutActive=!!M;r.count=c.notches;r.height=c.scale;
+    r.notches.forEach((n,j)=>{ n.visible=j<c.notches; });
     /* the seventh sits level with the top of the child's head while it is being cut */
     if(M&&(M.ph===0||!r.y7)){ const h=chars.get(G.P); if(h){ h.ch.bones['DEF-head'].updateWorldMatrix(true,false); const top=r.v[1].setFromMatrixPosition(h.ch.bones['DEF-head'].matrixWorld).y+.115*(c.scale||1); r.y7=(top-r.g.position.y)/r.g.scale.y; } }
     /* every older notch sits below the newest by a year's growth, so the ladder always ends at the child's own height */
-    { const ti=M?6:Math.max(0,c.notches-1), H=(M||c.notches===7)&&r.y7?r.y7:1.1*(c.scale||1)/r.g.scale.y, sp=H*.07; r.sp=sp;
+    { const ti=M?6:Math.max(6,c.notches-1);
+      const height=c.notches<=7 ? .73 : 1.1*(c.scale||1)/r.g.scale.y;
+      const H=(M||c.notches===7)&&r.y7?r.y7:height, sp=H*.07; r.sp=sp;
       r.notches.forEach((n,j)=>{ n.position.y=H-(ti-j)*sp; }); r.thread.position.y=H-sp/2; r.thread.scale.y=sp/(r.NY(6)-r.NY(5)); }
     // Keep the ladder fixed once Elias sets his hand. Grow the cut from the blade edge.
     const sm=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)};
@@ -3480,16 +3493,78 @@ export async function createR3D(G) {
     r.thread.visible=span>0;
     if(span){r.thread.position.y=notch.position.y-r.sp*span/2;r.thread.scale.y=r.sp*span/(r.NY(6)-r.NY(5))}
     if(!M)return; const e=chars.get(elias); if(!e)return;
+    if(M.ph===3)leanOverPost(e.ch,.28*sm(0,.8,M.t)*(1-sm(1.88,2.55,M.t)));
     const f=r.v[0].set(0,0,1).applyQuaternion(r.g.quaternion);
     const n7=r.v[1].set(M.ph===3?-.052:-.073+.077*(M.ph===2?cut:0),notch.position.y,.09).applyMatrix4(r.g.matrixWorld),tg=r.v[2].copy(n7);
     const w=M.ph===0?sm(1.6,2.5,M.t):M.ph===1?1:M.ph===2?1-sm(1.5,2.2,M.t):M.ph===3?sm(.2,.8,M.t)*(1-sm(1.9,2.5,M.t)):0;
-    const lift=M.ph<=1?(1-M.k)*.3+(M.ph===1&&!M.held?Math.sin(performance.now()*.0022)*.008:0):0, push=M.ph===2?sm(0,.12,M.t)*.03:0;
+    const lift=M.ph<=1?(1-M.k)*.148+(M.ph===1&&!M.held?Math.sin(performance.now()*.0022)*.008:0):0, push=M.ph===2?sm(0,.12,M.t)*.03:0;
     tg.y+=lift; tg.addScaledVector(f,.13-push); if(M.ph===3){ tg.y-=span*r.sp*r.g.scale.y; }
     const q=e.ch.root.getWorldQuaternion(barTurn);
     reach(e.ch,'R',tg,w,barPole.set(-.6,-.5,-.3).applyQuaternion(q)); fist(e.ch,'R',.9);
+    if(M.ph===3){
+      const ch=chars.get(G.P)?.ch;
+      if(ch){
+        // The child measures the same span back, from the sixth notch up.
+        const count=sm(.68,1.88,M.t);
+        tg.copy(n7).addScaledVector(f,.045);
+        tg.y-=r.sp*r.g.scale.y*(1-count)+.013;
+        reach(ch,'R',tg,sm(.37,.94,M.t)*(1-sm(2.04,2.56,M.t)),barPole.set(0,-1,.3));
+        fist(ch,'R',.08);
+      }
+    }
     if(M.ph<3){ const hand=e.ch.bones['DEF-handR']; hand.updateWorldMatrix(true,false); r.knife.position.setFromMatrixPosition(hand.matrixWorld); r.knife.visible=w>.3; const carving=M.ph===2&&M.t<1.5;
       r.knife.lookAt(n7.x,carving?n7.y:r.knife.position.y,n7.z);
-      r.knife.scale.set(1.1,1.1,carving?Math.min(1.55,r.knife.position.distanceTo(n7)/.15):1.1); } }
+      r.knife.scale.set(1.1,1.1,carving?Math.min(1.95,r.knife.position.distanceTo(n7)/.15):1.1); } }
+  // Stage the jar and the white thread in the post's local frame so the same
+  // gestures work for both routes, on a fresh approach or a restored page.
+  function leanOverPost(keeper,amount){
+    for(const item of markRig.lean){
+      const bone=item.bone=keeper.bones[item.key];
+      if(!bone)continue;
+      item.rest.copy(bone.quaternion);
+      bone.rotateX(amount*.5);
+    }
+    markRig.leaning=true;
+  }
+  function wristThread(child,loop){
+    const {tie}=markRig,hand=child.bones['DEF-handL'];
+    hand.updateWorldMatrix(true,false);
+    hand.matrixWorld.decompose(tie.position,tie.quaternion,tie.scale);
+    tie.rotateX(Math.PI/2);
+    tie.visible=loop>0;tie.scale.setScalar(1.52-.52*loop);
+  }
+  function postGesture(shot,child,keeper){
+    if(!keeper)return;
+    const {v,g,tie}=markRig,at=v[0],other=v[1],pole=v[2];
+    const t=shot.elapsed,sm=T.MathUtils.smoothstep;
+    if(shot.jarVisit){
+      const lift=sm(t,.05,.65),pip=shot.jarVisit==='Pip';
+      const touch=sm(t,.62,.92)*(1-sm(t,.94,1.2));
+      const respond=sm(t,.32,.83)*(1-sm(t,pip?1.14:1.66,pip?1.62:2.06));
+      leanOverPost(keeper,.46*respond);
+      at.set(-.155,.69,.498).applyMatrix4(g.matrixWorld);
+      reach(child,'L',at,lift,pole.set(.1,-1,.4));
+      other.set(-.155-(pip?.198-.063*touch:.121),.692,.49).applyMatrix4(g.matrixWorld);
+      reach(keeper,'R',other,respond,pole.set(0,-1,.38));
+      fist(keeper,'R',pip?.42:.89,pip?.47:.03);
+    }else if(shot.post===4||shot.post===5){
+      const tying=shot.post===4;
+      const present=tying?sm(t,0,.66):1-sm(t,0,.83);
+      leanOverPost(keeper,tying?.44*sm(t,.12,.79)*(1-sm(t,1.62,2.47)):0);
+      at.set(-.103,.632,.35).applyMatrix4(g.matrixWorld);
+      reach(child,'L',at,present,pole.set(0,-1,.65));
+      const loop=tying?sm(t,.92,1.53):1;
+      wristThread(child,loop);
+      if(tying){
+        const tieOff=sm(t,.23,.92)*(1-sm(t,1.61,2.26));
+        other.copy(tie.position);
+        other.y+=.052-.044*Math.sin(loop*Math.PI);
+        other.x-=.073;other.z+=.015;
+        reach(keeper,'R',other,tieOff,pole.set(0,-1,.68));
+        fist(keeper,'R',.55*tieOff);
+      }
+    }
+  }
   /* The burned ferry in the shallows below the eastern shore. Elias shows it to the boy on his first ride: in the wars everything that could cross the water was burned. It stays there for the rest of the story. */
   /* Kasumi's corner of the yard, east of the cottage: the hitching rail she has chewed to a point, the trough that has sprung a seam, and her hay. */
   let yard=null,fallenLantern;
@@ -3611,7 +3686,6 @@ export async function createR3D(G) {
         if(keeper)teaCord(roomFx.teaSet,keeper,c.tea.cord);
       }
       gravesTick(c.graves||0,c.searching);
-      markTick(c);
       mareTick(c.mare,dt,t);
       return;
     }
@@ -3746,7 +3820,7 @@ export async function createR3D(G) {
       c.noticedAt=t;
     }
   }
-  function people(dt, t) {
+  function people(dt, t, shot) {
     const P = G.P, pl = frameChild?.asElias ? elias.look : look3(P.look, { age:G.openingStage?.age??heroAge(P.stats.lostForest), arms: (frameChild && !frameChild.asElias) || G.studio?.hero?.age < 12 ? 0 : 1, cape: schoolWinter(P.stats.lostForest) ? '#54778a' : P.cloak ? (COAT_COLS[P.look.coat] || COAT_COLS.night)[1] : null, blade: ['#c9d2de', '#dfe9f5', '#bfe2ff', '#ffe08a', '#d9b6ff'][Math.min(4, P.blade | 0)] });
     const family=P.stats.lostForest;
     if(family?.seen?.cuffs&&!family.done&&!family.away&&family.step<=21){
@@ -3755,6 +3829,10 @@ export async function createR3D(G) {
     }
     trailTraffic(P,dt,t);
     const witness=G.lampWitness;
+    if(markRig?.leaning){
+      for(const item of markRig.lean)if(item.bone)item.bone.quaternion.copy(item.rest);
+      markRig.leaning=false;
+    }
     chapterCast(P,dt,t,witness);
     /* Elias's memory of the night the child arrived: the baby rides inside his coat, swaddled, with the brass bell tied on. */
     babyOn(chars.get(P), !!frameChild?.asElias && !frameChild.noBaby,frameChild?.rock,frameChild?.indoors);
@@ -3875,6 +3953,13 @@ export async function createR3D(G) {
       barEnd.copy(drv.m.userData.tiller).applyMatrix4(drv.m.matrixWorld);
       reach(me.ch,'R',barEnd,1,barPole.set(-.7,-.3,-.6).applyQuaternion(barTurn));
       fist(me.ch,'R',.9);
+    }
+    // The chalk height and the child's reaching hand both depend on this
+    // frame's player pose. Run after the mixer, alongside the other props.
+    if(frameChild){
+      markTick(frameChild);
+      if(shot?.post!=null&&me&&markRig)postGesture(shot,me.ch,chars.get(elias)?.ch);
+      else if(frameChild.wristThread&&me?.ch.root.visible&&markRig)wristThread(me.ch,1);
     }
     { /* the cricket jar. Carried by its cord in the left hand. On a catch both hands work: lid off, jar up, down over the cricket, lid under, up to the eyes. */
       const J=frameChild?.jar; let j=api._jar;
@@ -4019,6 +4104,11 @@ export async function createR3D(G) {
               U.wild.position.set(gx,gy(J.bug[0],J.bug[1])+.15+(ph<.12&&al<.35?Math.sin(ph/.12*Math.PI)*.018:0),gz); U.wild.rotation.set(0,al>.35?Math.atan2(P.x/TS-gx,P.y/TS-gz):gx*7+gz*3,0);
               { const far=Math.min(1,Math.max(0,(d/TS-1.6)/3)); U.wild.scale.setScalar(3+3.6*far); U.wild.position.y+=.12*far; { const h=U.wild.userData.halo, pu=ph<.25&&al<.35?1:0; h.visible=true; h.position.copy(U.wild.position); h.position.y+=.02; h.scale.setScalar((.16+.22*far)*(1+.5*pu)); h.material.opacity=al>.35?.25:.45+.4*pu; h.material.color.setHex(al>.35?0xffb0e0:0xffffff); } /* bigger from a distance so it can be spotted, true size as the jar comes near */ if(al<.35)lightAt(gx,U.wild.position.y+.05,gz,'#c8f0b0',.35+(ph<.2?.9:0),1.3); }
               U.wild.userData.pips.forEach((p,i)=>{ const on=al>(i+.5)/3.4; p.visible=d<5*TS; p.material.color.setHex(on?0xff6ad5:0xd8f0c8); p.material.opacity=on?1:.45; p.scale.setScalar(on?1.5+Math.sin(performance.now()*.02)*.25:1); }); for(const l of U.wild.userData.legs) l.rotation.x=ph<.3?Math.sin(ph*60)*.25:0; } }
+          if(shot?.jarVisit){
+            const lift=sm(.05,.65,shot.elapsed);
+            grip=lift;
+            fist(me.ch,'L',.8);
+          }
           hand.updateWorldMatrix(true,false); const Hp=barEnd.setFromMatrixPosition(hand.matrixWorld);
           /* hanging from the cord it swings with the walk; in the fist it sits in the palm */
           const sp=Math.min(1,(me.sp||0)*.5); U.sway+=((sp*Math.sin(t*9.5)*.16)-U.sway)*Math.min(1,dt*8);
@@ -5876,6 +5966,10 @@ export async function createR3D(G) {
       heroFill.position.y=tgt.y+(inside?.38:.29);
       heroFill.position.x+=inside?.34:-.31;
       heroFill.intensity=inside?2.85:storyCamera.dist<1.3?2.25:5.4;
+    }else if(heroFill&&storyCamera?.post!=null){
+      heroFill.position.copy(tgt).lerp(camera.position,.54);
+      heroFill.position.y+=.37;
+      heroFill.intensity=storyCamera.post===2||storyCamera.post===3?.66:1.52;
     }else if(heroFill&&storyCamera?.id==='catchB'){
       heroFill.position.copy(tgt).lerp(camera.position,.7);
       heroFill.position.y+=.6;heroFill.intensity=1.14;
@@ -6192,7 +6286,8 @@ export async function createR3D(G) {
     // animals for directed shots. The story mare, hare and mounts have their own cast.
     quietAnimals=!!(G.animalScene||cu||G.burstCine||G.studio||
       (storyCamera&&storyCamera.id!=='walk'&&storyCamera.id!=='seq'));
-    people(dt, t); springAction(storyCamera);
+    people(dt,t,storyCamera);
+    springAction(storyCamera);
     if(!railPerformance&&storyCamera?.rail)railPerformance=railAction(scene);
     railPerformance?.(storyCamera,mare,chars.get(P)?.ch,G.gentle);
     if(!collegePerformance&&storyCamera?.performance)collegePerformance=collegeActions(scene);

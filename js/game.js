@@ -1021,7 +1021,10 @@ function chat(name, msg, cls = '') {
   /* spoken lines are subtitles at the foot of the screen, never a corner log */
   document.getElementById('siteBanner')?.remove();
   const subs = $('#subs'), talk = $('#talk'), hold = Math.min(7000, 1700 + msg.length * 55) * (SET.longMessages ? 2 : 1);
-  if (subs) { const last = subs.lastChild; if (last && last.dataset.k === name + '|' + msg) last.remove();
+  if (subs) {
+    const last = subs.lastChild;
+    // A passer-by yields the instant a story speaker has the floor.
+    if (last && (last.classList.contains('passer') || last.dataset.k === name + '|' + msg)) last.remove();
     row.dataset.k = name + '|' + msg; subs.appendChild(row); while (subs.children.length > 2) subs.firstChild.remove();
     subs.style.bottom = talk && talk.classList.contains('open') && !document.body.classList.contains('scene') ? Math.round((gameHeight - talk.getBoundingClientRect().top) / UIZ + 10) + 'px' : '';
     requestAnimationFrame(() => row.classList.add('in'));
@@ -11092,6 +11095,8 @@ function childScene(lines,choices,done,age,id='child',checkpoint=''){
   if(childBeat()?.mid==='mark')id='seventhMark';
   const saved=c.dialogue;
   const line=checkpoint&&saved?.beat===beat&&saved.part===checkpoint?saved.line:0;
+  // Don't let a roadside exchange reappear after an early skip.
+  document.querySelector('#subs .passer')?.remove();
   const page={step:-1,line,age:age||7};
   if(childBeat()?.asElias)page.when='Seven years earlier';
   function rememberPage(){
@@ -11225,6 +11230,12 @@ function childEnter(resuming = false, atLandmark = false){
   { const was=CH.el, near=was&&b.elias&&!b.at&&CH.elAge===b.age&&Math.hypot(was.x-b.elias[0],was.y-b.elias[1])<14;
     CH.el=b.elias?(near?was:{x:b.elias[0],y:b.elias[1]}):null;CH.elVia=near?{x:b.elias[0],y:b.elias[1]}:null;CH.elAge=b.age;CH.elV=near?CH.elV||0:0;
     CH.elTo=b.eliasTo?{x:b.eliasTo[0],y:b.eliasTo[1]}:null; CH.sat=0; CH.elSit=0; CH.wait=0; CH.barkT=6; if(CH.dark){CH.dark=0;lanternDark(0)} if(P.sit&&P.sit.step)P.sit=null; }
+  // Step round the measuring post instead of crossing the child and lantern
+  // on the straight line to Kasumi. Leave a restored walk at its saved stop.
+  if(b.mare&&b.eliasTo&&CH.elVia&&c.cut7&&!resuming){
+    const post=r3?.markPost?.();
+    if(post)CH.elVia={x:post.x-.38,y:post.y+1.05};
+  }
   // Supper exits facing down the road. Stage the return under its existing fade.
   CH.stepView=false;
   if(b.sit){
@@ -11624,12 +11635,12 @@ function childConversation(b,c,part=''){
     // Keep both speakers on the road side of the lantern. On reload use
     // the same marks as the final step of the knife animation.
     const {x,y,fx,fy}=post;
-    const ahead=c.cut7 ? .17*CHILD_SCALE[7]+.14 : .54;
-    const side=c.cut7 ? .09 : .03, reach=c.cut7 ? .42 : .69;
+    const ahead=c.cut7 ? .265 : .44;
+    const side=c.cut7 ? .09 : .03, reach=c.cut7 ? .36 : .45;
     P.x=(x+fx*ahead+fy*side)*T;
     P.y=(y+fy*ahead-fx*side)*T;
-    CH.el.x=x+fx*.3-fy*reach;
-    CH.el.y=y+fy*.3+fx*reach;
+    CH.el.x=x+fx*.26-fy*reach;
+    CH.el.y=y+fy*.26+fx*reach;
     CH.elVia=null;CH.elV=0;
     P.angle=Math.atan2(CH.el.y-P.y/T,CH.el.x-P.x/T);
     P.face=faceAngle(P.angle);P.moving=false;
@@ -11700,10 +11711,10 @@ function childConversation(b,c,part=''){
 function markStart(done,phase=0){
   if(CH.mark)return true;
   const mp=r3&&r3.markPost&&r3.markPost();if(!mp||!CH.el)return false;
-  const sc=CHILD_SCALE[7]||1,a=Math.atan2(mp.fy,mp.fx),sx=-mp.fy,sy=mp.fx;
-  P.x=(mp.x+mp.fx*.17*sc)*T;P.y=(mp.y+mp.fy*.17*sc)*T;P.angle=a;P.face=faceAngle(a);P.moving=false;
+  const a=Math.atan2(mp.fy,mp.fx),sx=-mp.fy,sy=mp.fx;
+  P.x=(mp.x+mp.fx*.20)*T;P.y=(mp.y+mp.fy*.20)*T;P.angle=a;P.face=faceAngle(a);P.moving=false;
   const btn=document.createElement('button');btn.id='markHold';btn.type='button';btn.textContent='Hold still';btn.hidden=true;
-  const m=CH.mark={ph:0,t:0,k:0,held:0,slips:0,done,a,px:P.x,py:P.y,mp,ex0:CH.el.x,ey0:CH.el.y,ex:mp.x+mp.fx*.3+sx*.42,ey:mp.y+mp.fy*.3+sy*.42,btn};
+  const m=CH.mark={ph:0,t:0,k:0,held:0,slips:0,done,a,px:P.x,py:P.y,mp,ex0:CH.el.x,ey0:CH.el.y,ex:mp.x+mp.fx*.26+sx*.36,ey:mp.y+mp.fy*.26+sy*.36,btn};
   holdAtPost(m,sfx,chat);
   P.vx=P.vy=P.dashT=P.lungeT=0;
   paused=false;resetTiming();document.body.classList.add('catching','marking');sfx('step');
@@ -11747,8 +11758,8 @@ function markTick(dt){
   // Step clear of the new notch so Elias can lay the thread against it.
   if(m.ph===3){
     const u=Math.min(1,m.t/.72),step=u*u*(3-2*u);
-    P.x+=step*T*(.14*m.mp.fx+.09*m.mp.fy);
-    P.y+=step*T*(.14*m.mp.fy-.09*m.mp.fx);
+    P.x+=step*T*(.065*m.mp.fx+.09*m.mp.fy);
+    P.y+=step*T*(.065*m.mp.fy-.09*m.mp.fx);
     P.angle=m.a+step*1.65;P.face=faceAngle(P.angle);
     P.moving=u<1;
   }
@@ -11757,7 +11768,7 @@ function markTick(dt){
     if(!m.held)return;
     m.k=Math.min(1,m.k+dt/2.1);
     m.btn.style.setProperty('--still',m.k);
-    if(m.k>=1){m.k=1;m.ph=2;m.t=0;m.btn.hidden=true;c.cut7=1;save(true);sfx('chop');buzz(25);if(!G3.gentle)shake(.07);hitStop=Math.max(hitStop,.06);burst(m.mp.x*T,m.mp.y*T-14,'#e9d9b8',10,60,.5,-40);chat('Elias','“Seven.” He blows the dust out of the cut.')}}
+    if(m.k>=1){m.k=1;m.ph=2;m.t=0;m.btn.hidden=true;c.cut7=1;save(true);sfx('chop');buzz(18);chat('Elias','“Seven.” He blows the dust out of the cut.')}}
   else if(m.ph===2){if(m.t>=2.3){m.ph=3;m.t=0;sfx('cord');chat('Elias','“Put your fingers here. One, two… three. In one year.”')}}
   else if(m.t>=2.6){const done=m.done;m.off();CH.mark=null;document.body.classList.remove('catching','marking');save();done()}
 }
@@ -12482,7 +12493,8 @@ const G3 = {
   },
   trailStepClear(x,z){return !blocked(x*T,z*T,T*.23);},
   greetTraveler(name,line,turn=0){
-    if(paused||talkNpc||cine||!SET.chatter||$('#toast').classList.contains('on'))return false;
+    if(paused||talkNpc||cine||!SET.chatter||$('#toast').classList.contains('on')||
+       $('#subs').childElementCount||document.getElementById('siteBanner')||document.getElementById('chapCard'))return false;
     // Leave the signal, rescue and alarm audible. Explicit Chat and
     // greetings on a detour still work.
     const f=P.stats.lostForest;
@@ -12497,7 +12509,7 @@ const G3 = {
     const report=turn%3===0?(charter.witnessRecall(P.stats,name)?.line||rumor(P.stats,name,clock.day)):
       turn%3===2&&district&&P.stats.charters?.[district]?charter.report(P.stats,district,clock.day):'';
     const greeting=report||(title&&turn%3===0?saluteLine(title,name):turn%3===1&&news!==line?news:remembered||news);
-    toast(name+' — “'+greeting+'”',4200);
+    chat(name,greeting,'passer');
     return true;
   },
   get visitPanel(){
@@ -12712,12 +12724,23 @@ const G3 = {
       if(k==='handover'&&childActive())CH.given=P.stats.lostForest.child.beat;
       let cs=page.storyShot;
       if(page.scenePart==='seventhMark'&&CH.el){
-        const ex=CH.el.x,ey=CH.el.y,hx=P.x/T,hy=P.y/T;
-        const reply=P.stats.lostForest.child.cut7;
-        const mp=r3?.markPost?.();
-        if(reply&&mp)cs=postShot({mp,ph:4,t:0},gameHeight>innerWidth,true);
-        else if(k==='measure'&&page.pageTitle==='Elias')
-          cs={at:{x:(hx+ex)/2,y:(hy+ey)/2},yaw:.07,dist:gameHeight>innerWidth?2.3:2.05,pitch:.18,y:.9,snap:true};
+        const child=P.stats.lostForest.child,mp=r3?.markPost?.();
+        const t=(performance.now()-page.pageStart)/1000;
+        if(mp){
+          const ph=child.cut7?(k==='notches'?4:5):page.pageTitle==='Elias'?6:7;
+          cs=postShot({mp,ph,t},gameHeight>innerWidth,this.gentle);
+          if(ph===6&&page.pageIndex===0&&child.said?.cricket){
+            cs.jarVisit=child.said.cricket;
+            if(!page.knocks&&t>=.92){
+              page.knocks=1;
+              if(t<1.13&&cs.jarVisit==='Pip')sfx('jarLid');
+            }
+            if(page.knocks===1&&t>=1.26){
+              page.knocks=2;
+              if(t<1.48)sfx('jarReply');
+            }
+          }
+        }
       }
       if(page.scenePart==='jarSong'||page.scenePart==='firstLamp')cs=firstEvening(page,k);
       if(page.scenePart==='firstMare'&&page.pageIndex<2){
@@ -12796,7 +12819,7 @@ const G3 = {
   get hunt(){return started?HUNT.view():null},
   /* the storm of the first night, from the cedars to the cottage door */
   get storm(){const f=P.stats.lostForest;return !!(started&&f?.dawn?.road&&f.step<2&&!f.done&&onForestPath())},
-  get child(){if(!started||!childActive())return null;const b=childBeat()||{};const c0=P.stats.lostForest.child,mp=(b.mare||c0.horse)&&!P.riding&&!b.asElias&&!CH.in?(c0.mareAt||MARE):null;return {atRail:!!b.mare,frost:b.tracking||b.eastBank||b.leadHome,hareReply:CH.hareReply,hareHome:b.leadHome&&c0.said?.hare,hareTrail:b.tracking?b.pts:null,mare:mp?{x:mp[0],y:mp[1]}:null,kumo:b.ride?CH.el:!b.asElias&&!CH.in&&(b.mare||c0.horse)?{x:KUMO_RAIL[0],y:KUMO_RAIL[1]}:null,eliasMounted:!!b.ride,elias:CH.el,waveHome:b.mid==='mark'&&!CH.mark?CH.waveHome:0,eliasSit:!!CH.elSit,stepLesson:b.sit?b.game:null,asElias:!!b.asElias,rock:CH.in&&b.asElias ? (this.gentle?.87:.87+.07*Math.sin(performance.now()*.0026)) : b.hunter&&!b.noBaby&&CH.hush>0?Math.sin(Math.PI*Math.min(1,CH.hush/(CH.earlyHush?.8:1.5))):0,kin:P.look.avatar,noBaby:!!b.noBaby&&!(CH.in&&b.asElias)&&!(b.cast&&CH.given===P.stats.lostForest.child.beat),tea:CH.in?(CH.game==='tea'?globalThis.__tea:CH.meal):null,dawn:!!b.graves,murk:!!b.asElias&&!b.graves,cast:CH.par?CH.par.filter(q=>!q.gone).map(q=>q.baby&&CH.given===P.stats.lostForest.child.beat?{...q,baby:0}:q):null,atStones:(b.graves||b.tracking)&&CH.atStones,shoreListen:CH.shoreListen,searching:!!b.graves,graves:b.graves?(P.stats.lostForest.child.i||0):P.stats.lostForest.child.beat>GRAVES_AT?3:0,scale:b.asElias?1.04:(CHILD_SCALE[b.age]||1),lantern:!!b.lantern&&!CH.in,indoors:!!CH.in,notches:b.asElias?0:P.stats.lostForest.child.beat<2?6:P.stats.lostForest.child.beat===2?(P.stats.lostForest.child.cut7?7:6):Math.min(12,b.age||7),flint:CH.flint?{ph:CH.flint.ph,t:CH.flint.t,hits:CH.flint.hits,n:CH.flint.n,st:CH.flint.st,ok:CH.flint.ok}:null,mark:CH.mark?{ph:CH.mark.ph,t:CH.mark.t,k:CH.mark.k,held:CH.mark.held}:null,jar:b.bugs?{n:CH.catch?CH.catch.keep:Math.min(1,P.stats.lostForest.child.i||0),rel:!!CH.catch?.rel,injured:CH.catch?CH.catch.injured:c0.i===1,dur:CH.catch?.dur||0,bug:CH.catch?[CH.catch.x,CH.catch.y]:c0.i>=b.pts.length?null:(g=>g&&[g.x,g.y])(childGoalPx()),t:CH.catch?CH.catch.t:-1,listen:CH.listen||0,sing:CH.bugT||0,alert:CH.alert||0}:b.mid==='mark'&&!CH.mark&&!c0.cut7?carriedJar:null}},
+  get child(){if(!started||!childActive())return null;const b=childBeat()||{};const c0=P.stats.lostForest.child,mp=(b.mare||c0.horse)&&!P.riding&&!b.asElias&&!CH.in?(c0.mareAt||MARE):null;return {wristThread:b.age===7&&!!c0.cut7&&!b.asElias&&!CH.mark,atRail:!!b.mare,frost:b.tracking||b.eastBank||b.leadHome,hareReply:CH.hareReply,hareHome:b.leadHome&&c0.said?.hare,hareTrail:b.tracking?b.pts:null,mare:mp?{x:mp[0],y:mp[1]}:null,kumo:b.ride?CH.el:!b.asElias&&!CH.in&&(b.mare||c0.horse)?{x:KUMO_RAIL[0],y:KUMO_RAIL[1]}:null,eliasMounted:!!b.ride,elias:CH.el,waveHome:b.mid==='mark'&&!CH.mark?CH.waveHome:0,eliasSit:!!CH.elSit,stepLesson:b.sit?b.game:null,asElias:!!b.asElias,rock:CH.in&&b.asElias ? (this.gentle?.87:.87+.07*Math.sin(performance.now()*.0026)) : b.hunter&&!b.noBaby&&CH.hush>0?Math.sin(Math.PI*Math.min(1,CH.hush/(CH.earlyHush?.8:1.5))):0,kin:P.look.avatar,noBaby:!!b.noBaby&&!(CH.in&&b.asElias)&&!(b.cast&&CH.given===P.stats.lostForest.child.beat),tea:CH.in?(CH.game==='tea'?globalThis.__tea:CH.meal):null,dawn:!!b.graves,murk:!!b.asElias&&!b.graves,cast:CH.par?CH.par.filter(q=>!q.gone).map(q=>q.baby&&CH.given===P.stats.lostForest.child.beat?{...q,baby:0}:q):null,atStones:(b.graves||b.tracking)&&CH.atStones,shoreListen:CH.shoreListen,searching:!!b.graves,graves:b.graves?(P.stats.lostForest.child.i||0):P.stats.lostForest.child.beat>GRAVES_AT?3:0,scale:b.asElias?1.04:(CHILD_SCALE[b.age]||1),lantern:!!b.lantern&&!CH.in,indoors:!!CH.in,notches:b.asElias?0:P.stats.lostForest.child.beat<2?6:P.stats.lostForest.child.beat===2?(P.stats.lostForest.child.cut7?7:6):Math.min(12,b.age||7),flint:CH.flint?{ph:CH.flint.ph,t:CH.flint.t,hits:CH.flint.hits,n:CH.flint.n,st:CH.flint.st,ok:CH.flint.ok}:null,mark:CH.mark?{ph:CH.mark.ph,t:CH.mark.t,k:CH.mark.k,held:CH.mark.held}:null,jar:b.bugs?{n:CH.catch?CH.catch.keep:Math.min(1,P.stats.lostForest.child.i||0),rel:!!CH.catch?.rel,injured:CH.catch?CH.catch.injured:c0.i===1,dur:CH.catch?.dur||0,bug:CH.catch?[CH.catch.x,CH.catch.y]:c0.i>=b.pts.length?null:(g=>g&&[g.x,g.y])(childGoalPx()),t:CH.catch?CH.catch.t:-1,listen:CH.listen||0,sing:CH.bugT||0,alert:CH.alert||0}:b.mid==='mark'&&!CH.mark&&!c0.cut7?carriedJar:null}},
   terrainProgress(value){BOOT.stage=value},
   get eclipseTerrain(){return !had||!!P.stats.lostForest?.campaign},
   storageLoot,
