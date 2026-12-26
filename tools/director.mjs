@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {crossingShot,ford} from '../js/eclipse/ford.js';
 import {trail} from '../js/eclipse/forest.js';
 import {chapterShot,gripShot,movingShot,springShot,railShot} from '../js/eclipse/director.js';
 
@@ -9,6 +10,25 @@ for(const wide of [false,true]){
   assert.equal(shot(1).k,0);
   assert.ok(shot(.4).dist>shot(0).dist);
   for(let i=1;i<=90;i++)assert.ok(shot(i/100).k<=shot((i-1)/100).k);
+}
+// The shot does not depend on the player's checkpoint or mutate the choice.
+for(const wide of [false,true]){
+  for(const choice of ['straps','bridge']){
+    const view=(page,seconds,still=false)=>crossingShot(page,choice,seconds,still,wide);
+    for(let i=0;i<=4;i++){
+      const a=view(i,0,true),b=view(i,8,true);
+      for(const key of ['at','yaw','dist','pitch','y'])assert.deepEqual(a[key],b[key]);
+      assert.ok(Math.abs(a.at.x-ford.x)<1 && Math.abs(a.at.y-ford.z)<3);
+      if(i)assert.equal(view(i,0).walk,view(i-1,8).walk);
+      if(i<4)assert.equal(view(i,8).fall,0);
+    }
+    assert.equal(view(4,0).fall,0);
+    assert.equal(view(4,.45).drop,choice==='bridge');
+    assert.ok(view(4,.45).release>0);
+    assert.equal(view(4,.45).fall>0,choice==='bridge');
+    assert.ok(view(4,1.3).spray>0&&view(4,1.3).spray<1);
+    for(const key of ['release','fall','spray'])assert.equal(view(4,3)[key],1);
+  }
 }
 let pages=0;
 trail.forEach((part,step)=>{

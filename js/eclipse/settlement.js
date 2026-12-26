@@ -198,7 +198,7 @@ export function roadLine(f){
       ['study','The road south','You tuck '+(f.study==='healing'?'the anatomy notes':f.study==='bridge'?'the bridge drawings':'Elias’s notes')+' inside your coat. On the board lies a single curl of pear skin.'],
       ['ravine','The logging road','Elena calls from the crossing. A second voice answers with her exact words, half a breath too late. Kasumi flattens her ears.']
     ][f.line];
-    case 7:if(!f.line)return ['rescue','At the crossing','Elena has Daniel’s arm across her shoulders. Behind them a glassback tests the planks. A wolf is already on your bank.'];break;
+    case 7:if(!f.line)return ['rescue','At the crossing','You turn back at Elena’s cry. Daniel leans on her as they cross. A glassback tests the planks behind them. Ahead of you, a wolf steps onto the road.'];break;
     case 8:return [
       ['splint','After the fight','You cut a splint for Daniel. He watches you turn the smooth side against the skin, the way Elias taught you.'],
       ['splint','Elena',(h.escapeItem==='scarf'||h.response==='warn')?'“The scarf. Remember how you tied it round your knee? Same knot. Leave room for the swelling.”':'“Two fingers under the bandage. Good. Can you get him as far as the lamp?”'],

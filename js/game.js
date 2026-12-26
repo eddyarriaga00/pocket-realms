@@ -28,7 +28,7 @@ import { bindHold } from './hold-input.js';
 import { checkpoint, encodeFloor, decodeFloor, restoreProgress, restoreSupplies, restoreFieldGear } from './checkpoint.js';
 import {hillPace,crag,climbStep,onApron,rockHit} from './eclipse/ridge.js';
 import {stepMaw} from './maw.js';
-import {inStream} from './eclipse/ford.js';
+import {inStream,crossingShot} from './eclipse/ford.js';
 import {nearbyVisits,visitNotes,visit} from './eclipse/evenings.js';
 import {campusScene} from './eclipse/campus.js';
 import {counterfoil,hallScene,restoreCollege} from './eclipse/first-class.js';
@@ -12685,6 +12685,17 @@ const G3 = {
     if(sc?.memory||sc?.bolt)return sc;
     if(sc?.id==='cine-birches'||sc?.id==='last-seal'||sc?.id==='birch-return'||!sc||!page?.dataset.shot||STUDIO||globalThis.__camOverride)return sc;
     const seconds=sc.elapsed??(performance.now()-page.pageStart)/1000;
+    if(sc.action==='crossing'){
+      const take=crossingShot(page.pageIndex,P.stats.lostForest.rescue,seconds,this.gentle,innerWidth>gameHeight);
+      if(take.cut){
+        const cue=take.spray>0?3:take.release>.1?2:take.edge>0?1:0;
+        if(cue>page.knocks){
+          page.knocks=cue;
+          if(take.spray<1)sfx(cue===3?'splash':cue===1?'swing':take.drop?'crack':'chop');
+        }
+      }
+      return {...sc,...take};
+    }
     const shot=movingShot(sc,seconds,SET.calm||SET.reduceMotion,ROOM.inside);
     if(page.classList.contains('systemReveal')){
       // Leave room in the gaze direction. Reframe on rotation without
@@ -12834,6 +12845,10 @@ const G3 = {
     const k=page?.dataset.shot;
     if(k){
       if(k==='handover'&&childActive())CH.given=P.stats.lostForest.child.beat;
+      if(P.stats.lostForest?.campaign&&P.stats.lostForest.step===7&&
+          !P.stats.lostForest.interlude&&(k==='rescue'||k==='broken'||k==='roots')){
+        return {id:'cine-ford/'+page.pageIndex,action:'crossing',snap:true,gnd:true,low:1};
+      }
       let cs=page.storyShot;
       if(page.scenePart==='seventhMark'&&CH.el){
         const child=P.stats.lostForest.child,mp=r3?.markPost?.();

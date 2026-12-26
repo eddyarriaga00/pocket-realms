@@ -8,3 +8,30 @@ export function inStream(x,z,broken){
   const j=Math.floor(dx),offset=z-ford.z-bend(j)*(1-(dx-j))-bend(j+1)*(dx-j);
   return offset>=ford.banks[0]&&offset<=ford.banks.at(-1);
 }
+
+// The player reaches the south ridge before the Arlens clear the ford.
+// Keep the cutaway on the real deck, even when loading mid-conversation
+// from an older checkpoint farther down the road. Only the lens travels.
+export function crossingShot(page,choice,seconds,still,wide){
+  const ease=(a,b)=>{
+    const u=Math.min(1,Math.max(0,(seconds-a)/(b-a)));
+    return u*u*(3-2*u);
+  };
+  const cut=page===4;
+  const drop=cut&&choice==='bridge';
+  const fall=cut?ease(drop?.28:.48,drop?1.07:1.36):0;
+  const release=cut?ease(.12,.82):0;
+  const advance=still?1:ease(0,1.65);
+  const walk=page===0?.52+advance*.79:page===1?1.31+advance*.43:page===2?1.74+advance*.34:2.08;
+  const lean=still?0:advance;
+  const follow=still?0:fall;
+  const aim=(dx,dz,yaw,dist,pitch,y)=>({at:{x:ford.x+dx,y:ford.z+dz},yaw,dist,pitch,y});
+  const lens=page===0?aim(.02,.39+walk*.38,.36-.08*lean,wide?4.6:5.64,.33,.55):
+    page===1?aim(-.12,walk,-.18+.07*lean,wide?1.74:2.32,.09,1.29):
+    page===2?aim(.13,walk,.3-.06*lean,wide?1.78:2.37,.08,1.22):
+    page===3?aim(.1,1.15,.61,wide?5.01:6.04,.52,.18):
+    drop?aim(.05,.56,.59-.11*follow,wide?5.04:6.1,.46+.16*follow,1.04-.32*follow):
+      aim(.39+.21*follow,.96,.82-.28*follow,wide?5.42:6.5,.46+.12*follow,.52-.13*follow);
+  return {...lens,action:'crossing',page,drop,fall,release,walk,elapsed:seconds,cut,
+    edge:cut?ease(.04,.29):0,spray:cut?ease(drop?.68:1,drop?1.76:2.17):0};
+}

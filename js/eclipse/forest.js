@@ -661,7 +661,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
       button('“I’ll keep the lamp lit.”',()=>{state.promise='light';advance();});
       button('“You gave me a home.”',()=>{state.promise='home';advance();});
     }else if(state.step===7&&state.line===3){
-      button('Drop the empty bridge',()=>{state.rescue='bridge';advance();});
+      button('Drop the span',()=>{state.rescue='bridge';advance();});
       button('Cut the pack straps',()=>{state.rescue='straps';advance();});
     }else if(state.step===14&&state.line===0&&state.seen?.place){
       for(const [value,label] of replies)button(label,()=>{state.family=value;state.seasons=true;advance()});

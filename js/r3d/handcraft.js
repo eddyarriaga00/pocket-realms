@@ -344,3 +344,37 @@ export function tideLace(){
   lace.castShadow=lace.receiveShadow=false;
   return lace;
 }
+
+// The Arlens' harvest. The pack, bindings and cut ends share one draw.
+export function feverPack(){
+  const {rod,place,finish}=workshop();
+  const leather=0x743423;
+  const bag=new T.LatheGeometry([[0,-.15],[.125,-.15],[.177,-.115],[.173,.012],
+    [.142,.077],[.151,.116],[.12,.117],[.1,.06],[0,.05]].map(([r,h])=>new T.Vector2(r,h)),12);
+  place(bag.scale(1,1,.66),leather,0,0,0);
+  place(new T.TorusGeometry(.145,.013,5,12).rotateX(Math.PI/2).scale(1,1,.66),0xe39648,0,.107,0);
+  for(const x of [-.1,.1]){
+    place(new T.BoxGeometry(.024,.286,.177),0x391e20,x,0,0);
+    place(new T.BoxGeometry(.038,.042,.187),0xe5af54,x,.037,0);
+    rod([x,.13,0],[0,.255,0],.014,0x69391c);
+  }
+  for(let i=0;i<7;i++){
+    const x=(i-3)*.033,dz=i%2?.04:-.045;
+    rod([x,.056,dz],[x*1.33,.19+.041*(i%3),dz],.027,i%2?0xe9b861:0xe68930,.014);
+    rod([x,.18,dz],[x*1.65,.31-.025*(i%3),dz*1.44],.019,0x879543,.001);
+  }
+  return finish('Fever root • harvest pack');
+}
+export function fordSpray(){
+  const {rod,place,finish}=workshop();
+  for(let i=0;i<3;i++){
+    const ring=new T.TorusGeometry(.55+i*.22,.023-i*.004,4,22,4.5);
+    place(ring.rotateX(Math.PI/2).rotateY(i*2.2),0x7dc6d8,0,.01,0);
+  }
+  for(let i=0;i<32;i++){
+    const a=i*2.39996,r=.48+(i%5)*.107;
+    const x=Math.cos(a)*r,z=Math.sin(a)*r;
+    rod([x*.79,.04,z*.79],[x,.11+.054*(i%7),z],.023,i%3?0xa1d8d0:0xecfff9,.008,4);
+  }
+  return finish('East fork • white water');
+}

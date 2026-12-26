@@ -12,7 +12,8 @@ import {districts as cameraDistricts,outposts,outlandClutter} from '../eclipse/o
 import {fieldLeg} from '../eclipse/first-class.js';
 import {collegeActions} from './college-action.js';
 import {railAction} from './rail-action.js';
-import {stableYard,makeBucket,springPail,recipeTin,ferryBones,ferryLanding,clinicMarker,tideLace} from './handcraft.js';
+import {ford} from '../eclipse/ford.js';
+import {feverPack,fordSpray,stableYard,makeBucket,springPail,recipeTin,ferryBones,ferryLanding,clinicMarker,tideLace} from './handcraft.js';
 import {solarTime} from '../eclipse/calendar.js';
 import {gullRock} from './gull-rock.js';
 import {headland,deerPath,crag} from '../eclipse/ridge.js';
@@ -2222,7 +2223,7 @@ export async function createR3D(G) {
   function iceDraw(t) {
     // The low-tide shot shows the last stair. Pause the visual floes only,
     // so Cryo can still walk back onto the same ice after the choice.
-    const I = collegeShot?.action==='ferry'?null:G.ice; if (!I || !I.size) { iceFx.a.count = iceFx.b.count = 0; return; } let n = 0; const o = iceFx.o;
+    const I = collegeShot?.action==='ferry'||collegeShot?.action==='crossing'?null:G.ice; if (!I || !I.size) { iceFx.a.count = iceFx.b.count = 0; return; } let n = 0; const o = iceFx.o;
     for (const [, c] of I) { if (n >= iceFx.N) break; const grow = Math.min(1, (t - (c.seen ?? (c.seen = t))) * 5), fade = Math.min(1, c.t / 0.8), k = grow * fade, h = ((c.tx * 7 + c.ty * 13) % 6) / 6;
       o.position.set(c.tx + 0.5 + (h - 0.5) * 0.12, WL + 0.03 - (1 - fade) * 0.08, c.ty + 0.5 + (((c.tx * 3 + c.ty * 5) % 5) / 5 - 0.5) * 0.12); o.rotation.set(0, h * 1.05, 0);
       o.scale.set(0.35 + 0.75 * k, 1, 0.35 + 0.75 * k); o.updateMatrix(); iceFx.a.setMatrixAt(n, o.matrix); o.position.y += 0.06; o.updateMatrix(); iceFx.b.setMatrixAt(n, o.matrix); n++; }
@@ -3687,6 +3688,74 @@ export async function createR3D(G) {
     }
   }
   let keeperZ=202.2,walkingChapter,lampHand,longRoad=null;
+  // The animal in the shot never enters the enemy list. Skipping, restoring
+  // or finishing a choice leaves the one real wolf to the encounter script.
+  const crossingBeast={kind:'glassback',state:'idle',walk:0};
+  let fordProps,harvest,spray,edge;
+  const fordWrist=new T.Vector3(),fordPole=new T.Vector3();
+  function playCrossing(shot,dt,t){
+    if(!fordProps){
+      fordProps=new T.Group();
+      harvest=feverPack();spray=fordSpray();
+      edge=new T.Mesh(new T.OctahedronGeometry(1),new T.MeshBasicMaterial({color:0xfff3cd}));
+      edge.name='Eclipse • sever';
+      fordProps.add(harvest,spray,edge);
+      scene.add(fordProps);
+    }
+    fordProps.visible=true;
+    const {x,z}=ford,water=gy(x*TS,227.6*TS)+.1;
+    const {page,walk,fall,drop,release}=shot;
+    const flinch=G.gentle?0:Math.sin(release*Math.PI);
+    const step=z+walk;
+    const support=person(elena,elena.look,(x-.218)*TS,(step+.065)*TS,.22,dt,{
+      always:true,height:elena.height,talk:page===1,snap:40,pitch:.07+flinch*.16,roll:-.021,
+      look:lookPoint.set(x+.23,water+1.18,step+.38)});
+    const injured=person(daniel,daniel.look,(x+.218)*TS,(step-.046)*TS,-.17,dt,{
+      always:true,height:daniel.height,talk:page===2,snap:40,pitch:.2+flinch*.15,roll:.071,
+      look:lookPoint.set(x-.24,water+1.24,step+.37)});
+    const left=support.ch,right=injured.ch;
+    const ground=right.root.position.y;
+    // Brace his ribs with the inner arm. His wrist rests over her shoulder.
+    reach(left,'L',fordWrist.set(x+.28,ground+.59,step-.15),1,fordPole.set(.6,-.35,-1));
+    reach(right,'R',fordWrist.set(x-.29,ground+.88,step+.075),1,fordPole.set(-.2,.65,-1));
+    const toss=drop?0:release;
+    harvest.position.set(x+.47+1.57*toss,ground+.36+1.68*Math.sin(Math.PI*toss)-.88*toss*toss,step+.11-2.21*toss);
+    harvest.rotation.set(.1+toss*2.45,.3+toss,-.09-toss*1.8);
+    harvest.visible=toss<1;
+    if(harvest.visible){
+      harvest.localToWorld(fordWrist.set(0,.25,0));
+      reach(right,'L',fordWrist,1-Math.min(1,toss*5),fordPole.set(.35,-1,-.3));
+    }
+    // The cut travels from the player on the ridge. Keep it off the
+    // silhouettes of the two people and release the pack as the edge hits.
+    edge.visible=shot.edge>0&&shot.edge<1&&!G.gentle;
+    if(edge.visible){
+      const u=shot.edge;
+      edge.position.set(x+(drop?.96:.48),drop?water+.5:ground+.6,step+(drop?-1:.13)+.6-u*1.2);
+      edge.scale.set((drop?1.54:.58)*Math.sin(u*Math.PI),.014,.039);
+      edge.rotation.set(0,.17,drop?-.32:.29);
+    }
+    const bound=drop?0:fall;
+    if(fall<1){
+      const advance=Math.min(1,walk/2.08);
+      crossingBeast.walk=advance*7+fall*2;
+      const beastX=x+2.31*bound,beastZ=z-2.03+advance*1.77+.46*fall;
+      const monster=beast(crossingBeast,CREATURE.glassback,beastX*TS,beastZ*TS,dt,t,
+        {room:true,gentle:G.gentle,scale:.54,yaw:0});
+      if(monster){
+        const body=monster.outer;
+        body.position.y=water+.322+1.46*Math.sin(bound*Math.PI)-1.92*(drop?fall*fall:fall**4);
+        body.rotation.set(fall*.83-.33*Math.sin(bound*Math.PI),bound*1.36,(drop?-.4:.6)*fall,'YXZ');
+      }
+    }
+    const splash=shot.spray;
+    spray.visible=splash>0&&splash<1;
+    if(spray.visible){
+      const radius=.32+1.53*splash;
+      spray.position.set(x+(drop?0:2.3),water+.015,z+.14);
+      spray.scale.set(radius,Math.sin(splash*Math.PI)*(drop?2.6:1.72),radius*.8);
+    }
+  }
   function chapterCast(P,dt,t,witness){
     lampHand=null;
     if(!frameChild&&markRig)markTick(null);
@@ -3754,6 +3823,10 @@ export async function createR3D(G) {
         look:lookPoint.set(P.x/TS,gy(P.x,P.y)+.9,P.y/TS),
         talk:!G.gentle&&witness.t>.57&&witness.t<4.8,
         chore:{work:'atLamp',beat:witness.t,person:witness.name}});
+      return;
+    }
+    if(collegeShot?.action==='crossing'){
+      playCrossing(collegeShot,dt,t);
       return;
     }
     const visit=sceneVisit(f);
@@ -5724,6 +5797,11 @@ export async function createR3D(G) {
     if (G.tuning && !show) { tuneYaw += dt * 0.28; yaw = (P.car ? P.car.a : 0) + tuneYaw; pitch = 0.3; dist = 7 * PS; tgt.y = hRaw(tgt.x, tgt.z) + 0.6; } else tuneYaw = 0.7;
     { const tv = G.tuning && !show && G.viewportHeight > innerWidth ? 1 : 0; if (tv !== tuneView) { tuneView = tv; if (tv) camera.setViewOffset(innerWidth, G.viewportHeight, 0, G.viewportHeight * 0.2, innerWidth, G.viewportHeight); else if (!showing) camera.clearViewOffset(); } } // lift the car clear of the shop's sheet
     const storyCamera=!show&&G.storyCam;
+    if(storyShot?.action==='crossing'&&!storyCamera){
+      // The combat camera is back on the ridge. A blend would fly through the trees.
+      storyK=0;storyShot=null;storyId='';storyOff=0;
+    }
+    if(fordProps)fordProps.visible=false;
     // Ease out once per fight, before wall and slope checks. A fixed span
     // avoids a zoom pulse as the Stag crosses the player on each charge.
     if(mobileSurface&&(G.boss||bossWide)){
@@ -6087,11 +6165,11 @@ export async function createR3D(G) {
     }else if(heroFill&&crossingNight){
       heroFill.position.set(px-.85,py+1.35,pz+.95);
       heroFill.intensity=1.65;
-    }else if(heroFill&&(storyCamera?.action==='stitches'||storyCamera?.action==='ferry'||storyCamera?.rail)){
+    }else if(heroFill&&(storyCamera?.action==='stitches'||storyCamera?.action==='ferry'||storyCamera?.action==='crossing'||storyCamera?.rail)){
       // A near-camera lantern would sit inside the linen on the approach.
       heroFill.position.copy(tgt).lerp(camera.position,.54);
       heroFill.position.y+=1.18;
-      heroFill.intensity=storyCamera.rail?2.8:.76;
+      heroFill.intensity=storyCamera.rail?2.8:storyCamera.action==='crossing'?1.87:.76;
     }else if (heroFill) { const cotFill = G.indoor && G.room?.L?.chapter === 'keeperHome', on = !show && (!G.indoor || frameChild?.indoors || cotFill) && !P.car; const nearMare = G.P.riding || (frameChild?.mare && Math.hypot(frameChild.mare.x - G.P.x / TS, frameChild.mare.y - G.P.y / TS) < 4.5); /* a horse's head sits right in the fill light: keep it from burning white */
       heroFill.intensity += ((on ? (frameChild?.frost && storyCamera ? .48 : frameChild?.indoors ? 1.9 : cotFill ? 1.4 : String(storyCamera?.id || '').startsWith('cine-') ? 6.5 : 3.2) * (nearMare ? .3 : 1) : 0) - heroFill.intensity) * Math.min(1, dt * 4); heroFill.position.copy(tgt).lerp(camera.position, 0.22); heroFill.position.y = tgt.y + (frameChild?.indoors ? 1.9 : 0.85); }
     if ((cfScanT -= dt) <= 0) { cfScanT = 1.5; const base = T.Material.prototype.onBeforeCompile; /* set-pieces loaded from files join the see-through window too */ scene.traverse(o => { const ms = o.isMesh && !o.isSkinnedMesh && o.material; if (!ms) return; for (const m of Array.isArray(ms) ? ms : [ms]) { if (m.__cf || m.userData.keepOpaque) continue; m.__cf = 1; if (m.onBeforeCompile !== base || m.transparent || !m.depthWrite || !(m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshToonMaterial)) continue; m.onBeforeCompile = patchFade; m.customProgramCacheKey = () => 'cf'; m.needsUpdate = true; } }); }
@@ -6177,7 +6255,7 @@ export async function createR3D(G) {
       hemi.intensity*=1+.12*warmth;
       cHor.lerp(colOf('#ffb880'),.36*warmth);
     }
-    if(!stormLight&&!ind&&(storyCamera?.rail||storyCamera?.action==='stitches'||storyCamera?.action==='ferry')){
+    if(!stormLight&&!ind&&(storyCamera?.rail||storyCamera?.action==='crossing'||storyCamera?.action==='stitches'||storyCamera?.action==='ferry')){
       // Reflected sky off wet sand and pale straw. Existing lights only.
       hemi.color.lerp(colOf('#d7e1ff'),.47);
       hemi.groundColor.lerp(colOf('#b08a72'),.36);
@@ -6305,7 +6383,12 @@ export async function createR3D(G) {
             if(piece.userData.trapLash)piece.visible=!!chapter.trapMended;
             if(piece.userData.trapFloat)piece.visible=catchReady(chapter,G.clock.day);
             if(piece.userData.binding)piece.visible=!!chapter.boardBound;
-            if(piece.userData.crossing)piece.visible=chapter.rescue!=='bridge';
+            if(piece.userData.crossing){
+              const sinking=storyCamera?.action==='crossing'&&storyCamera.drop;
+              const fall=sinking?storyCamera.fall:0;
+              piece.visible=sinking?fall<1:chapter.rescue!=='bridge';
+              piece.position.y=-1.75*fall*fall;
+            }
           }
           continue;
         }

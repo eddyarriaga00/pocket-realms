@@ -26,6 +26,22 @@ const assert=require('node:assert/strict');
       if(choice){
         if(name==='rush')for(let i=0;i<3;i++)await next();
         if(!rescue){
+          await page.waitForFunction(()=>window.__r3?.scene.getObjectByName('Fever root • harvest pack')?.parent.visible);
+          const props=await page.evaluate(()=>{
+            const {scene,camera,beasts}=__r3;
+            const pack=scene.getObjectByName('Fever root • harvest pack');
+            const spray=scene.getObjectByName('East fork • white water');
+            const onScreen=o=>{
+              const point=o.getWorldPosition(o.position.clone()).project(camera);
+              return Math.abs(point.x)<1&&Math.abs(point.y)<1&&Math.abs(point.z)<1;
+            };
+            const pursuer=[...beasts].some(([e,b])=>e.kind==='glassback'&&b.outer.visible&&onScreen(b.outer));
+            return {ready:pursuer&&pack.visible&&onScreen(pack)&&scene.getObjectByName('Last crossing').visible,
+              triangles:[pack,spray].map(mesh=>mesh.geometry.attributes.position.count/3)};
+          });
+          console.log(name,props);
+          assert.ok(props.ready);
+          assert.ok(props.triangles.every(n=>n>0&&n<1800));
           assert.equal(await page.locator('#forestScene footer button').count(),2);
           await page.locator('#forestScene footer button').nth(choice==='bridge'?0:1).tap();
         }
@@ -33,6 +49,15 @@ const assert=require('node:assert/strict');
         assert.match(await page.innerText('#forestScene p'),outcome);
         await page.reload();await start();
         assert.match(await page.innerText('#forestScene p'),outcome);
+        if(name!=='rush'){
+          await page.waitForFunction(()=>performance.now()-document.querySelector('#forestScene').pageStart>2400);
+          assert.deepEqual(await page.evaluate(()=>{
+            const {scene}=__r3, p=__game.P;
+            return [scene.getObjectByName('Last crossing').visible,scene.getObjectByName('Fever root • harvest pack').visible,
+              scene.getObjectByName('East fork • white water').visible,p.x/16,p.y/16,
+              __game.G3.enemies.filter(e=>e.forestShade&&!e.dead).length];
+          }),[choice!=='bridge',choice==='bridge',false,439.5,242,0]);
+        }
         await page.screenshot({path:'/tmp/crossing-'+name+'.png'});
         await next();
         await page.waitForFunction(()=>__game.G3.enemies.some(e=>e.forestShade&&e.kind==='wolf'&&!e.dead),null,{timeout:6000});
