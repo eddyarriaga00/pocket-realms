@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {crossingShot,ford} from '../js/eclipse/ford.js';
 import {trail} from '../js/eclipse/forest.js';
-import {chapterShot,gripShot,movingShot,springShot,railShot} from '../js/eclipse/director.js';
+import {chapterShot,gripShot,splintShot,movingShot,springShot,railShot} from '../js/eclipse/director.js';
 
 for(const wide of [false,true]){
   const shot=t=>gripShot(440,214,1,t,wide);
@@ -28,6 +28,19 @@ for(const wide of [false,true]){
     assert.equal(view(4,.45).fall>0,choice==='bridge');
     assert.ok(view(4,1.3).spray>0&&view(4,1.3).spray<1);
     for(const key of ['release','fall','spray'])assert.equal(view(4,3)[key],1);
+  }
+}
+for(const wide of [false,true]){
+  for(let page=0;page<3;page++){
+    const shot=(seconds,still=false)=>splintShot(page,seconds,still,wide);
+    assert.deepEqual(shot(0,true),shot(5,true));
+    assert.equal(shot(0).bind,page===0?0:1);
+    assert.equal(shot(2).bind,1);
+    assert.equal(shot(2).listen,page===0?0:1);
+    assert.equal(shot(1.5).wrist,page===2?1:0);
+    assert.equal(shot(1.5).release,0);
+    assert.equal(shot(3).release,page===2?1:0);
+    assert.ok(shot(0).dist>shot(4).dist);
   }
 }
 let pages=0;

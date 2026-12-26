@@ -442,7 +442,7 @@ body.reduceMotion #forestScene.cine :is(article,footer button,img:not(.speaker))
 /* A transform here moves the fixed chapter header into the subtitles. */
 @keyframes cineIn{from{opacity:0}to{opacity:1}}
 @keyframes cinePulse{0%,100%{opacity:.55}50%{opacity:1}}
-body.cinePage #hud,body.cinePage #ui,body.cinePage #quest,body.cinePage #banner,body.cinePage .float,body.cinePage #subs,body.cinePage #siteBanner{opacity:0!important;pointer-events:none!important}
+body.cinePage #styleBox,body.cinePage #combo,body.cinePage #hud,body.cinePage #ui,body.cinePage #quest,body.cinePage #banner,body.cinePage .float,body.cinePage #subs,body.cinePage #siteBanner{opacity:0!important;pointer-events:none!important}
 @media (orientation:landscape) and (max-height:480px){#forestScene.cine article{padding:8vh 14vw 8px!important}#forestScene.cine p{font-size:16px!important;line-height:1.3!important}#forestScene.cine footer{padding:2px 14vw calc(var(--sb,0px) + 2vh)!important}#forestScene.cine.choice footer{flex-direction:row;flex-wrap:wrap}#forestScene.cine.choice footer button{width:auto;flex:1 1 40%}}
 @media (prefers-reduced-motion:reduce){#forestScene.cine>img:not(.speaker),#forestScene.cine article,#forestScene.cine footer button{animation:none!important}}
 

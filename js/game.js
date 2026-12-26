@@ -21,7 +21,7 @@ import {recipeBook} from './eclipse/recipe-book.js';
 import {slotWriter,protectedSlot} from './save-guard.js';
 import {frontier,outposts,outlandHit,outlandClutter} from './eclipse/outlands.js';
 import {groundPace,stanceGain,horseGait} from './locomotion.js';
-import {movingShot,springShot,railShot,gripShot} from './eclipse/director.js';
+import {movingShot,springShot,railShot,gripShot,splintShot} from './eclipse/director.js';
 import {waitingMare} from './eclipse/settlement.js';
 import {fixedSteps, arriveAtGate, keepLive, recordPosition} from './simulation.js';
 import { bindHold } from './hold-input.js';
@@ -12448,11 +12448,16 @@ function forestTick(){
   const f=P.stats.lostForest;
   if(P.dead||P.car||P.riding||traveling||G3.indoor||CUTS.on||cine||talkNpc||P.jz>0||run)return;
   if(!f.defeated)return stageForestEnemy(f);
-  if(f.step===3&&f.awakened){
-    f.awakeLevel??=P.lvl;
-    // Pausing here would freeze a full-sized slash and impact particles
-    // across the close-up. Retire transient visuals only, never the drops.
+  if(f.step===3&&f.awakened)f.awakeLevel??=P.lvl;
+  // Both fights pause on the last hit. Finish the visual bursts before
+  // the close-up without touching inventory, remains or combat timers.
+  if(f.step===7||f.step===3&&f.awakened){
     slashes.length=parts.length=rings.length=ribbons.length=impacts.length=0;
+    if(f.step===7){
+      pickupFX.length=0;
+      // Keep the reward callouts, not the last blow's damage numbers.
+      for(let i=texts.length-1;i>=0;i--)if(/^(?:-?\d+|(?:CRIT|WEAK) \d+|STAGGERED|COUNTER)$/.test(texts[i].text))texts.splice(i,1);
+    }
   }
   f.step++;f.line=0;showForest();
 }
@@ -12682,7 +12687,7 @@ const G3 = {
     }
     const sc=this.directedView;
     const page=document.getElementById('forestScene');
-    if(sc?.memory||sc?.bolt)return sc;
+    if(sc?.memory||sc?.bolt||sc?.action==='splint')return sc;
     if(sc?.id==='cine-birches'||sc?.id==='last-seal'||sc?.id==='birch-return'||!sc||!page?.dataset.shot||STUDIO||globalThis.__camOverride)return sc;
     const seconds=sc.elapsed??(performance.now()-page.pageStart)/1000;
     if(sc.action==='crossing'){
@@ -12848,6 +12853,10 @@ const G3 = {
       if(P.stats.lostForest?.campaign&&P.stats.lostForest.step===7&&
           !P.stats.lostForest.interlude&&(k==='rescue'||k==='broken'||k==='roots')){
         return {id:'cine-ford/'+page.pageIndex,action:'crossing',snap:true,gnd:true,low:1};
+      }
+      if(P.stats.lostForest?.campaign&&P.stats.lostForest.step===8&&!P.stats.lostForest.interlude&&
+          (k==='splint'||k==='home'&&page.pageIndex===2)&&!G3.indoor){
+        return splintShot(page.pageIndex,(performance.now()-page.pageStart)/1000,this.gentle,innerWidth>gameHeight);
       }
       let cs=page.storyShot;
       if(page.scenePart==='seventhMark'&&CH.el){

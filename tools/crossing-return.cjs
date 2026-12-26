@@ -74,7 +74,41 @@ const assert=require('node:assert/strict');
           }
           await scene.waitFor({timeout:3000});
           assert.match(await page.innerText('#forestScene p'),/splint/);
-          await next();await next();await next();
+          // The last attack must retire before we come in close. The camera
+          // uses the road mark while the checkpoint remains at the battle.
+          const mark=async()=>{
+            await page.waitForFunction(()=>window.__r3?.scene.getObjectByName('Roadside • cut cedar')?.visible);
+            return page.evaluate(()=>{
+              const {camera,scene,chars}=__r3;
+              const p=__game.P,hero=chars.get(p).ch;
+              const brace=scene.getObjectByName('Arlen field splint');
+              const point=brace.localToWorld(hero.root.position.clone().set(0,.22,0));
+              const hand=hero.bones['DEF-handR'].getWorldPosition(point.clone());
+              const close=point.distanceTo(hand)<.24;
+              point.project(camera);
+              return {visible:brace.visible&&Math.abs(point.x)<1&&Math.abs(point.y)<1&&close,
+                quiet:!scene.getObjectByName('Ground items').visible&&!__game.G3.slashes.length&&
+                  !__game.G3.pickupFX.length&&!Number(getComputedStyle(document.querySelector('#styleBox')).opacity),
+                at:[p.x,p.y],rescue:p.stats.lostForest.rescue};
+            });
+          };
+          const first=await mark();
+          assert.ok(first.visible&&first.quiet,JSON.stringify(first));
+          assert.equal(first.rescue,choice);
+          if(name==='missing'){
+            await next();
+            await page.waitForTimeout(1100);
+            assert.deepEqual(await page.evaluate(()=>[__game.P.x,__game.P.y]),first.at);
+            await page.reload();await start();
+            assert.match(await scene.innerText(),/bandage/i);
+            assert.deepEqual(await page.evaluate(()=>[__game.P.stats.lostForest.rescue,__game.P.stats.lostForest.line]),[choice,1]);
+            await next();
+            assert.match(await scene.innerText(),/Lily knows the signal/);
+            await next();
+          }else{await next();await next();await next()}
+          await page.waitForFunction(()=>!__r3.scene.getObjectByName('Roadside • cut cedar').visible&&
+            __r3.scene.getObjectByName('Ground items').visible);
+
           await page.evaluate(()=>Object.assign(__game.P,{x:440.4*16,y:210.5*16}));
           await page.tap('#bUse:has-text("Steady")');
           await page.waitForSelector('#forestScene.choice',{timeout:6000}).catch(async error=>{

@@ -241,8 +241,8 @@ export function groundItems(scene,G,tile,gy,inShot,indoorBase,carMesh){
     matrix.setPosition(q.x/tile,h+.009,q.y/tile);
     write(batch(q.item));
   }
-  return t=>{
-    group.visible=G.started && (!G.indoor || G.storageLoot.interior);
+  return (t,staged=false)=>{
+    group.visible=!staged && G.started && (!G.indoor || G.storageLoot.interior);
     if(!group.visible)return;
     shadow.count=0;
     for(const m of batches.values())m.count=0;

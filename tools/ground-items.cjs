@@ -19,10 +19,10 @@ const assert=require('node:assert/strict');
  await p.waitForSelector('body.scene');
  assert.equal(await p.isVisible('body.cut #cutTap'),false,'City cutscene intercepts dialogue');
  await p.tap('#cineSkip');await p.tap('[data-talk=accept]');
- await p.waitForFunction(()=>__game.P.stats.cutCity || document.body.classList.contains('cut'),null,{timeout:12000});
- if(await p.isVisible('body.cut #cutSkip'))await p.tap('#cutSkip');
- await p.waitForFunction(()=>!JSON.parse(render_game_to_text()).paused);
- await p.waitForFunction(()=>JSON.parse(render_game_to_text()).cityTraffic?.moving>0 && __game.G3.footBeat.length && __r3.heroReady());
+ // The legacy save still gets the coastal introduction and loot. The
+ // retired downtown flyover and traffic simulation cannot be load gates.
+ await p.waitForFunction(()=>!JSON.parse(render_game_to_text()).paused && __r3.heroReady());
+ assert.deepEqual(await p.evaluate(()=>[__game.G3.eclipseTerrain,__game.G3.world.town.city]),[false,null]);
  const inspect=()=>p.evaluate(()=>{
    const {P,G3}=__game;
    return {held:P.inv.berry,got:P.stats.got.berry||0,near:G3.streetItems().length,total:fixture.finds().length,

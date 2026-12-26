@@ -177,3 +177,21 @@ export function railShot(part,index,seconds,mare,still=false){
   return {action,key,elapsed:seconds,snap:true,rail:true,
     at:{x:mare.x-.16,y:mare.y+offset},yaw,dist,pitch,y};
 }
+
+// A patch of cleared logging road, sheltered on the ford side of the wolf.
+// Camera and rigs use the same mark even when the last hit landed off-road.
+export const roadside={x:440.6,z:234.8};
+export function splintShot(page,seconds,still,wide){
+  const smooth=(start,end)=>{
+    const t=Math.max(0,Math.min(1,(seconds-start)/(end-start)));
+    return t*t*(3-2*t);
+  };
+  const lean=still?0:smooth(0,3);
+  const frame=(dx,dz,yaw,dist,pitch,y)=>({at:{x:roadside.x+dx,y:roadside.z+dz},yaw,dist,pitch,y});
+  const lens=page===0?frame(.24,.41,.17-.32*lean,(wide?1.59:1.77)-.22*lean,.39,.35-.08*lean):
+    page===1?frame(-.19,.13,.53-.09*lean,(wide?1.76:2.3)-.17*lean,.14,.77):
+    frame(.49,.55,-.84-.21*lean,(wide?1.07:1.31)-.16*lean,.09,.65-.04*lean);
+  return {...lens,id:'cine-splint/'+page,action:'splint',page,gnd:true,snap:true,low:1,
+    bind:page||still?1:smooth(.19,1.63),listen:page===0?0:still||page===2?1:smooth(0,.89),
+    wrist:page===2?(still?1:smooth(.1,1.25)):0,release:page===2&&!still?smooth(1.7,2.65):0};
+}

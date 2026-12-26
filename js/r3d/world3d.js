@@ -13,7 +13,7 @@ import {fieldLeg} from '../eclipse/first-class.js';
 import {collegeActions} from './college-action.js';
 import {railAction} from './rail-action.js';
 import {ford} from '../eclipse/ford.js';
-import {feverPack,fordSpray,stableYard,makeBucket,springPail,recipeTin,ferryBones,ferryLanding,clinicMarker,tideLace} from './handcraft.js';
+import {cedarSeat,feverPack,fordSpray,stableYard,makeBucket,springPail,recipeTin,ferryBones,ferryLanding,clinicMarker,tideLace} from './handcraft.js';
 import {solarTime} from '../eclipse/calendar.js';
 import {gullRock} from './gull-rock.js';
 import {headland,deerPath,crag} from '../eclipse/ridge.js';
@@ -25,7 +25,7 @@ import {makeShelter,makeBench,makePineRoad,makeSupper,makeEchoTrail} from './she
 import {waitingMare} from '../eclipse/settlement.js';
 import {makeLongRoad} from './long-road.js';
 import {onRoad} from '../eclipse/hunt.js';
-import {chapterShot,sceneVisit} from '../eclipse/director.js';
+import {chapterShot,sceneVisit,roadside as restMark} from '../eclipse/director.js';
 import {rainshade,holdShade} from './raincraft.js';
 import {paving,bunting,tintPosts} from './causeway.js';
 import {streetLight} from './lanework.js';
@@ -3338,6 +3338,7 @@ export async function createR3D(G) {
       const morning=f.interlude&&f.dialogueStop==='measure'&&f.line<2;
       if(f.seen?.measure||!(f.interlude?morning:f.supperWalk==='going'))return null;
     }
+    if(f.step===7&&f.dawn)return waitingByRoad;
     if(f.step===9&&f.seen?.safeRoad&&!f.seen.shelter)return builders;
     const visit=sceneVisit(f);
     if(f.hall)return f.seen.echo?archiveWitness:visits[19];
@@ -3756,6 +3757,54 @@ export async function createR3D(G) {
       spray.scale.set(radius,Math.sin(splash*Math.PI)*(drop?2.6:1.72),radius*.8);
     }
   }
+  // Pose the three live rigs at one stable mark. A fighting stance or a
+  // late dodge should never move the child out from under Daniel's hand.
+  const waitingByRoad=[[elena,restMark.x-.48,restMark.z+.17],[daniel,restMark.x,restMark.z]];
+  let stump;
+  function tendDaniel(P,look,dt,shot){
+    const {x,z}=restMark,{page,bind,listen,wrist}=shot;
+    const touch=wrist*(P.stats.lostForest.seen?.farewell==='wrist'?1:1-shot.release);
+    const y=gy(x*TS,z*TS)+.025;
+    if(!stump){stump=cedarSeat();scene.add(stump)}
+    stump.visible=true;
+    stump.position.set(x,y,z);
+    const patient=person(daniel,daniel.look,x*TS,z*TS,0,dt,{
+      always:true,still:true,height:daniel.height,snap:40,seated:true,splint:true,pitch:.12,
+      look:lookPoint.set(x+.46,y+.28+listen*.43,z+.45)});
+    const man=patient.ch;
+    const hip=man.bones['DEF-thighL'];
+    hip.updateWorldMatrix(true,false);
+    man.root.position.y+=y+.38-hip.matrixWorld.elements[13];
+    const healer=person(elena,elena.look,(x-.52)*TS,(z+.08)*TS,.96,dt,{
+      always:true,still:true,height:elena.height,snap:40,talk:page===1,pitch:.14-.09*listen,
+      look:lookPoint.set(x+.25,y+.25+.42*listen,z+.52)});
+    const hero=person(P,look,(x+.574)*TS,(z+.534)*TS,-1.63+.31*wrist,dt,{
+      always:true,still:true,snap:40,kneel:1,pitch:.42-.36*listen+.09*wrist,talk:page===2,
+      weapon:'fist',unarmedScene:true,
+      look:heroLook.set(x+.15-.67*listen+.86*wrist,y+.18+.88*listen-.67*touch,z+.49-.4*listen+.48*wrist)});
+    const child=hero.ch;
+    const knee=child.bones['DEF-shinR'];
+    knee.updateWorldMatrix(true,false);
+    child.root.position.y+=y+.052-knee.matrixWorld.elements[13];
+    // Keep the left hand at the lower band while the right moves up the
+    // shin. Then release the brace and check the thread on the wrist.
+    const target=fordWrist,pole=fordPole,brace=man.gear.splint;
+    const tension=G.gentle?0:Math.sin(Math.PI*bind);
+    brace.localToWorld(target.set(.097,.31,.056));
+    reach(child,'L',target,1-listen,pole.set(.2,-.5,1));
+    brace.localToWorld(target.set(.09+.04*tension,.31-.19*bind,.07));
+    reach(child,'R',target,1-listen,pole.set(.4,-.6,-1));
+    if(touch){
+      reach(child,'R',target.set(x+.326,y+.43,z+.56),touch,pole.set(.2,-1,-1));
+      child.bones['DEF-handR'].localToWorld(target.set(.01,-.04,.06));
+      reach(child,'L',target,touch,pole.set(.2,-1,1));
+    }
+    man.bones['DEF-shinR'].localToWorld(target.set(0,-.08,.08));
+    reach(man,'R',target,.94,pole.set(-1,-.2,.1));
+    man.bones['DEF-upper_armR'].localToWorld(target.set(.02,.05,-.04));
+    reach(healer.ch,'L',target,1,pole.set(-.3,-.6,-.4));
+    return hero;
+  }
   function chapterCast(P,dt,t,witness){
     lampHand=null;
     if(!frameChild&&markRig)markTick(null);
@@ -3825,6 +3874,7 @@ export async function createR3D(G) {
         chore:{work:'atLamp',beat:witness.t,person:witness.name}});
       return;
     }
+    if(collegeShot?.action==='splint')return;
     if(collegeShot?.action==='crossing'){
       playCrossing(collegeShot,dt,t);
       return;
@@ -4028,7 +4078,8 @@ export async function createR3D(G) {
     // second line. Never move the saved player or change their real stance.
     const ferry=collegeShot?.action==='ferry';
     const stitches=collegeShot?.action==='stitches';
-    const me = person(P, pl, ferry?472.722*TS:stitches?461.936*TS:heroX+Math.sin(helm)*seat, ferry?218.132*TS:stitches?209.894*TS:heroY+Math.cos(helm)*seat, ferry?1.91:stitches?2.35:art?Math.PI/2-art.a:firstBlade?Math.PI:Mo&&mu<.95?rideYaw-Math.PI/2*Math.min(1,Math.max(0,(.92-mu)/.24)):witness?Math.PI-.95*turnHome:vault?Math.PI:G.started ? (touch?Math.atan2(touch.pose.x-P.x/TS,touch.pose.z-P.y/TS):facing && !P.car ? Math.atan2(facing.x - F.x, facing.y - F.y) : rideBoard ? Math.PI + .72 - rideBoard.head + (rideBoard.trick && rideBoard.trick.k === 'spin' ? rideBoard.trick.u * Math.PI * 3 : 0) : Math.PI / 2 - P.angle) : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, {
+    const bandaging=collegeShot?.action==='splint';
+    const me = bandaging?tendDaniel(P,pl,dt,collegeShot):person(P, pl, ferry?472.722*TS:stitches?461.936*TS:heroX+Math.sin(helm)*seat, ferry?218.132*TS:stitches?209.894*TS:heroY+Math.cos(helm)*seat, ferry?1.91:stitches?2.35:art?Math.PI/2-art.a:firstBlade?Math.PI:Mo&&mu<.95?rideYaw-Math.PI/2*Math.min(1,Math.max(0,(.92-mu)/.24)):witness?Math.PI-.95*turnHome:vault?Math.PI:G.started ? (touch?Math.atan2(touch.pose.x-P.x/TS,touch.pose.z-P.y/TS):facing && !P.car ? Math.atan2(facing.x - F.x, facing.y - F.y) : rideBoard ? Math.PI + .72 - rideBoard.head + (rideBoard.trick && rideBoard.trick.k === 'spin' ? rideBoard.trick.u * Math.PI * 3 : 0) : Math.PI / 2 - P.angle) : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, {
       look:ferry?heroLook.set(473.28,.29,217.76):stitches?heroLook.set(462.23,marker?.tree.position.y+1.12,209.64):frameChild?.indoors&&frameChild.asElias?heroLook.set(P.x/TS-.35,gy(P.x,P.y)+.68,P.y/TS-.08):
         firstBlade?heroLook.set(P.x/TS,gy(P.x,P.y)+(firstBlade.work==='shadeGrip'?1.88:.44),P.y/TS-1.25):
         witness?heroLook.set(P.x/TS+.77,gy(P.x,P.y)+(witness.name==='Lily'?.72:.98),P.y/TS-.23):
@@ -4340,7 +4391,7 @@ export async function createR3D(G) {
         chars.get(elias)?.ch.bones['DEF-handL'],chars.get(elias)?.ch.bones['DEF-handR'],G.gentle);
     }
     if(clearing.visible)clearing.userData.signalTick?.(P.stats.lostForest,me?.ch.bones['DEF-handR'],t,G.gentle,lampHand,G.birchSignal,claw);
-    gearDraw(me,equipped);sport.tick(dt); drawGroundItems(t); boardDraw(rideBoard, t);
+    gearDraw(me,equipped);sport.tick(dt); drawGroundItems(t,bandaging); boardDraw(rideBoard, t);
     if(G.fishing){
       const f=G.fishing;
       /* both hands on the rod, held low in front and raised toward the float; a bite lifts the tip */
@@ -5239,6 +5290,14 @@ export async function createR3D(G) {
     contacts.count=0;
     const cottage=G.indoor&&G.room?.L?.chapter==='keeperHome';
     if (!cottage&&((!cityG&&!woodland)||G.indoor)) return;
+    if(stump?.visible){
+      const {x,y,z}=stump.position;
+      // The seated and kneeling roots are below the road surface.
+      for(const offset of [0,.56]){
+        contactMatrix.makeScale(.91,1,.78).setPosition(x+offset,y+.031,z+(offset?.53:.19));
+        contacts.setMatrixAt(contacts.count++,contactMatrix);
+      }
+    }
     for(const {ch} of chars.values()) {
       if (!ch.root.visible || !ch.root.parent) continue;
       const p=ch.root.position;
@@ -5797,11 +5856,12 @@ export async function createR3D(G) {
     if (G.tuning && !show) { tuneYaw += dt * 0.28; yaw = (P.car ? P.car.a : 0) + tuneYaw; pitch = 0.3; dist = 7 * PS; tgt.y = hRaw(tgt.x, tgt.z) + 0.6; } else tuneYaw = 0.7;
     { const tv = G.tuning && !show && G.viewportHeight > innerWidth ? 1 : 0; if (tv !== tuneView) { tuneView = tv; if (tv) camera.setViewOffset(innerWidth, G.viewportHeight, 0, G.viewportHeight * 0.2, innerWidth, G.viewportHeight); else if (!showing) camera.clearViewOffset(); } } // lift the car clear of the shop's sheet
     const storyCamera=!show&&G.storyCam;
-    if(storyShot?.action==='crossing'&&!storyCamera){
+    if((storyShot?.action==='crossing'||storyShot?.action==='splint')&&!storyCamera){
       // The combat camera is back on the ridge. A blend would fly through the trees.
       storyK=0;storyShot=null;storyId='';storyOff=0;
     }
     if(fordProps)fordProps.visible=false;
+    if(stump)stump.visible=false;
     // Ease out once per fight, before wall and slope checks. A fixed span
     // avoids a zoom pulse as the Stag crosses the player on each charge.
     if(mobileSurface&&(G.boss||bossWide)){
@@ -6142,6 +6202,11 @@ export async function createR3D(G) {
       look=frameKeepsake(camera,talkAim,keepsakeOrigin.set(room.x,WL+.04,room.y),storyCamera,G.gentle);
     }
     camera.lookAt(look); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
+    // The shore, stable and ford share the same reflected sky. Set the
+    // near light by shot, without changing the mobile light count.
+    const outdoorFill=storyCamera?.rail?2.8:
+      storyCamera?.action==='crossing'?1.87:storyCamera?.action==='splint'?1.54:
+      (storyCamera?.action==='stitches'||storyCamera?.action==='ferry') ? .76 : 0;
     // Bring the existing fill down to eye level for the last exchange.
     // A light directly above the brow leaves both faces in shadow.
     if(heroFill&&(keepsake||storyCamera?.bolt)){
@@ -6165,11 +6230,11 @@ export async function createR3D(G) {
     }else if(heroFill&&crossingNight){
       heroFill.position.set(px-.85,py+1.35,pz+.95);
       heroFill.intensity=1.65;
-    }else if(heroFill&&(storyCamera?.action==='stitches'||storyCamera?.action==='ferry'||storyCamera?.action==='crossing'||storyCamera?.rail)){
+    }else if(heroFill&&outdoorFill){
       // A near-camera lantern would sit inside the linen on the approach.
       heroFill.position.copy(tgt).lerp(camera.position,.54);
       heroFill.position.y+=1.18;
-      heroFill.intensity=storyCamera.rail?2.8:storyCamera.action==='crossing'?1.87:.76;
+      heroFill.intensity=outdoorFill;
     }else if (heroFill) { const cotFill = G.indoor && G.room?.L?.chapter === 'keeperHome', on = !show && (!G.indoor || frameChild?.indoors || cotFill) && !P.car; const nearMare = G.P.riding || (frameChild?.mare && Math.hypot(frameChild.mare.x - G.P.x / TS, frameChild.mare.y - G.P.y / TS) < 4.5); /* a horse's head sits right in the fill light: keep it from burning white */
       heroFill.intensity += ((on ? (frameChild?.frost && storyCamera ? .48 : frameChild?.indoors ? 1.9 : cotFill ? 1.4 : String(storyCamera?.id || '').startsWith('cine-') ? 6.5 : 3.2) * (nearMare ? .3 : 1) : 0) - heroFill.intensity) * Math.min(1, dt * 4); heroFill.position.copy(tgt).lerp(camera.position, 0.22); heroFill.position.y = tgt.y + (frameChild?.indoors ? 1.9 : 0.85); }
     if ((cfScanT -= dt) <= 0) { cfScanT = 1.5; const base = T.Material.prototype.onBeforeCompile; /* set-pieces loaded from files join the see-through window too */ scene.traverse(o => { const ms = o.isMesh && !o.isSkinnedMesh && o.material; if (!ms) return; for (const m of Array.isArray(ms) ? ms : [ms]) { if (m.__cf || m.userData.keepOpaque) continue; m.__cf = 1; if (m.onBeforeCompile !== base || m.transparent || !m.depthWrite || !(m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshToonMaterial)) continue; m.onBeforeCompile = patchFade; m.customProgramCacheKey = () => 'cf'; m.needsUpdate = true; } }); }
@@ -6255,7 +6320,7 @@ export async function createR3D(G) {
       hemi.intensity*=1+.12*warmth;
       cHor.lerp(colOf('#ffb880'),.36*warmth);
     }
-    if(!stormLight&&!ind&&(storyCamera?.rail||storyCamera?.action==='crossing'||storyCamera?.action==='stitches'||storyCamera?.action==='ferry')){
+    if(!stormLight&&!ind&&outdoorFill){
       // Reflected sky off wet sand and pale straw. Existing lights only.
       hemi.color.lerp(colOf('#d7e1ff'),.47);
       hemi.groundColor.lerp(colOf('#b08a72'),.36);

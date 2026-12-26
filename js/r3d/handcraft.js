@@ -378,3 +378,20 @@ export function fordSpray(){
   }
   return finish('East fork • white water');
 }
+
+// A single draw for the bark, pale rings and split on a sawyer's stump.
+export function cedarSeat(){
+  const {rod,finish}=workshop();
+  const axis=(h,end,r,tint,top=r)=>rod([0,h,0],[0,end,0],r,tint,top,14);
+  axis(-.1,.295,.26,0x503425,.211);
+  axis(.295,.3,.194,0xd8a362);
+  axis(.3,.301,.162,0x946239);
+  axis(.301,.302,.159,0xc88f54);
+  axis(.302,.303,.081,0x945634);
+  axis(.303,.304,.075,0xbc8243);
+  for(let i=0;i<14;i++){
+    const a=i*Math.PI/7,x=Math.cos(a),z=Math.sin(a);
+    rod([x*.252,-.06,z*.252],[x*.207,.284,z*.207],.028,i%3?0x68452b:0x382619,.012,4);
+  }
+  return finish('Roadside • cut cedar');
+}
