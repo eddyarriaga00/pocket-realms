@@ -69,7 +69,8 @@ import { buildHome, paintTv } from './home3d.js';
 import { buildRoom } from './rooms3d.js';
 import { buildBus, buildStop } from './bus3d.js';
 import { leafTex, surfPatch, DETAIL } from './surf.js';
-import { KIT, KitSet, canopyFrost as frost } from './kit.js';
+import { KIT, canopyFrost as frost } from './kit.js';
+import { Grove } from './grove.js';
 import { VILLAGE, villageLoad } from './village.js';
 import { Chunks, CH, tileIndices } from './chunks.js';
 import { CITY, cityLoad, cityPiece, NIGHT, CTIME, WET } from './city.js';
@@ -594,10 +595,17 @@ export async function createR3D(G) {
   const KNEAR2 = (lean ? 12 : 24) ** 2, TC = new T.Color(), TW = new T.Color(1, 1, 1);
   // Instance matrices and colours belong to each mesh, even when several
   // levels of detail or floors share the same kit geometry and material.
+  const groves=[];
+  function grove(name,cap,options){
+    const group=new Grove(name,cap,foliageTime,options).addTo(land);
+    groves.push(group);
+    return group;
+  }
   function releaseFoliage(){
+    groves.length=0;
     function release(set){
       if(!set)return;
-      if(set instanceof KitSet){
+      if(set instanceof Grove){
         set.removeFrom(land);
         for(const mesh of set.parts)mesh.dispose();
       }else{
@@ -637,9 +645,9 @@ export async function createR3D(G) {
         : role === 'flowers' ? F : role === 'rocks' ? TC.copy(Rk).multiplyScalar(0.9 + hs * 0.2) : B; };
     const kitNat = (key, name, cap, tree, tint, options = {}) => {
       const config = { ...options, tree, tint };
-      const near = new KitSet(name, cap, foliageTime, config).addTo(land);
+      const near = grove(name,cap,config);
       const farName = KIT.parts[name + '_far'] ? name + '_far' : name;
-      const far = new KitSet(farName, cap, foliageTime, { ...config, shadow: false }).addTo(land);
+      const far = grove(farName,cap,{...config,shadow:false});
       return NAT[key] = { kit: true, lod: [near, far], s: near, n: [0, 0], cap };
     };
     if (K) {
@@ -675,7 +683,7 @@ export async function createR3D(G) {
   let cityK = 0, bH = null, bHw = null, blooms = null, blooms2 = null, plants = null, clover = null;
   function makeDeco() {
     const deco = (g, n) => { const m = new T.InstancedMesh(g, grassMat, n); m.frustumCulled = false; m.count = 0; land.add(m); return m; };
-    const kd = (name, n, sh = false) => new KitSet(name, n, foliageTime, { shadow: sh }).addTo(land);
+    const kd = (name, n, sh = false) => grove(name,n,{shadow:sh});
     reeds = deco(reedGeo(), 500); blooms = blooms2 = plants = clover = null;
     if (KIT.ready) { stones = kd('Pebble_Round_1', 800); ferns = kd('Fern_1', 500, true); shrooms = kd('Mushroom_Common', 260); blooms = kd('Flower_3_Group', 260); blooms2 = kd('Flower_3_Group', 200); plants = kd('Plant_1_Big', 200, true); clover = kd('Clover_1', 300); return; }
     stones = new T.InstancedMesh(new T.DodecahedronGeometry(1, 0).scale(1, 0.55, 0.8), (() => { const m = new T.MeshLambertMaterial(); m.onBeforeCompile = sh => surfPatch(sh, 1); m.customProgramCacheKey = () => 'stone1'; return m; })(), 800); stones.frustumCulled = false; stones.count = 0; stones.receiveShadow = true; land.add(stones); ferns = deco(fernGeo(), 500); shrooms = deco(shroomGeo(), 260);
@@ -2453,13 +2461,8 @@ export async function createR3D(G) {
   }
   function showPlants(mesh, count) {
     if (!mesh || count === null) return;
-    if (mesh.parts) {
-      if (count && mesh.parts.length) uploadPlantAttribute(mesh.instanceMatrix, count);
-      for (const part of mesh.parts) {
-        part.visible = count > 0;
-        part.count = count;
-        if (count) uploadPlantAttribute(part.instanceColor, count);
-      }
+    if (mesh instanceof Grove) {
+      mesh.refresh(count);
       return;
     }
     mesh.visible = count > 0;
@@ -6123,7 +6126,10 @@ export async function createR3D(G) {
     R.shadowMap.needsUpdate = castShadows && (R.shadowMap.needsUpdate ||
       !shadowsLive || !sun.shadow.map || frame % shadowInterval === 0);
     shadowsLive = castShadows;
-    if (KIT.ready && !kitIn && world) { releaseFoliage(); makeNature(); makeDeco(); lastGrass.set(1e9, 0, 0); }
+    // Populate the incoming kit on the swap frame, even if the camera
+    // is still and the regular three-frame refill isn't due yet.
+    const kitArrived=KIT.ready && !kitIn && world;
+    if (kitArrived) { releaseFoliage(); makeNature(); makeDeco(); lastGrass.set(1e9, 0, 0); }
     if (CITY.ready && !cityIn && world) { cityIn = true; for (const [o, m] of props) if (o.model || o.type === 'bldg' || o.type === 'car' || o.type === 'tlight' || o.city || o.truck) { if (m) scene.remove(m); props.delete(o); } makeTraffic(); } // the plain blocks give way to the city kit
     if (VILLAGE.ready && !vilIn) { vilIn = true; for (const [o, m] of props) if ((o.type === 'house' || o.type === 'stall') && m && !m.userData.kit) { scene.remove(m); props.delete(o); } } // the drawn houses give way to the kit's
     const P = G.P, t = G.time; UT.value = t; lightCount = 0;
@@ -6839,7 +6845,7 @@ export async function createR3D(G) {
     // A turn at the fog boundary cannot affect the existing grass patch.
     if (turned && chunks.closestChange <= grassRadius + grassStep + 2) lastGrass.x = 1e9;
     syncArrival();
-    if (turned || frame % 3 === 1) fillNature();
+    if (kitArrived || turned || frame % 3 === 1) fillNature();
     // Structure preloading depends on position, never viewing direction.
     if (frame % 8 === 2 || scanI !== world.objects.length || scene.fog.far!==structFog ||
         Math.abs(px - structX) + Math.abs(pz - structZ) >= 8) {
@@ -6847,6 +6853,13 @@ export async function createR3D(G) {
     }
     if(preload.length)warmStructs();
     syncRoofs(dt); fillGrass();
+    for(const group of groves){
+      const count=group.select(viewFrustum,shadowsLive);
+      if(count){
+        uploadPlantAttribute(group.instanceMatrix,count);
+        for(const part of group.parts)uploadPlantAttribute(part.instanceColor,count);
+      }
+    }
     showPlants(grass, tufts.select(viewFrustum, grass));
     showPlants(flowers, flowerPatch.select(viewFrustum, flowers));
     if (chunkDbg && frame % 6 === 0) drawChunks();

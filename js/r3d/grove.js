@@ -1,0 +1,105 @@
+// Keep the resident trees and low plants across camera turns. A colour draw
+// uses the visible prefix, in the original order. Depth draws additionally
+// use the tail so even a tree behind the camera keeps its full shadow.
+import * as T from 'three';
+import {KitSet} from './kit.js';
+
+const bounds=new T.Box3(), point=new T.Vector3();
+function grow(source,size){
+  const next=new Float32Array(size);
+  if(source)next.set(source);
+  return next;
+}
+
+export class Grove extends KitSet {
+  constructor(name,cap,time,options){
+    super(name,cap,time,options);
+    bounds.makeEmpty();
+    this.casts=false;
+    for(const mesh of this.parts){
+      const geo=mesh.geometry;
+      if(!geo.boundingBox)geo.computeBoundingBox();
+      bounds.union(geo.boundingBox);
+      if(mesh.castShadow){
+        this.casts=true;
+        mesh.onBeforeShadow=()=>{mesh.count=this.resident};
+        mesh.onAfterShadow=()=>{mesh.count=this.shown};
+      }
+    }
+    // kit.js applyWind caps the trunk bend at (.15,0,.10) and leaf
+    // motion along the normal at .0525. Include both at every angle.
+    this.local=bounds.getBoundingSphere(new T.Sphere());
+    this.local.radius+=.25;
+    this.capacity=this.shown=this.resident=0;
+    this.colors=[];
+  }
+  setMatrixAt(i,m){
+    // Allocate only for occupied species and LODs. Reuse across refills.
+    if(i>=this.capacity){
+      const n=this.capacity=Math.min(this.cap,Math.max(16,this.capacity*2,i+1));
+      this.matrices=grow(this.matrices,n*16);
+      this.spheres=grow(this.spheres,n*4);
+      for(let j=0;j<this.parts.length;j++)this.colors[j]=grow(this.colors[j],n*3);
+      this.front=new Uint16Array(n);
+      this.back=new Uint16Array(n);
+      this.dirty=true;
+    }
+    m.toArray(this.matrices,i*16);
+    point.copy(this.local.center).applyMatrix4(m).toArray(this.spheres,i*4);
+    this.spheres[i*4+3]=this.local.radius*m.getMaxScaleOnAxis()+.01;
+  }
+  setColorAt(i,c,hs=0){
+    for(let j=0;j<this.parts.length;j++){
+      const color=this.tint?this.tint(this.parts[j].userData.role,hs,c):c;
+      color.toArray(this.colors[j],i*3);
+    }
+  }
+  refresh(count){
+    this.resident=count;
+    this.dirty=true;
+  }
+  select(view,shadows){
+    if(!this.parts.length)return null;
+    const keep=shadows&&this.casts;
+    let dirty=this.dirty||this.keep!==keep,n=0,b=0;
+    this.keep=keep;
+    this.dirty=false;
+    const {front,back,spheres}=this;
+    for(let i=0;i<this.resident;i++){
+      const k=i*4,r=spheres[k+3];
+      point.fromArray(spheres,k);
+      let visible=true;
+      for(const plane of view.planes){
+        if(plane.distanceToPoint(point)<-r){visible=false;break}
+      }
+      if(visible){
+        if(front[n]!==i)dirty=true;
+        front[n++]=i;
+      }else if(keep)back[b++]=i;
+    }
+    if(!dirty&&this.shown===n)return null;
+    this.shown=n;
+    const count=n+b;
+    const matrices=this.instanceMatrix.array;
+    let upload=count!==this.uploaded;
+    for(let i=0;i<count;i++){
+      const index=i<n?front[i]:back[i-n];
+      for(let j=i*16,k=index*16;j<i*16+16;j++,k++){
+        const v=this.matrices[k];
+        if(matrices[j]!==v){matrices[j]=v;upload=true}
+      }
+      for(let p=0;p<this.parts.length;p++){
+        const dst=this.parts[p].instanceColor.array,src=this.colors[p];
+        for(let j=i*3,k=index*3;j<i*3+3;j++,k++){
+          if(dst[j]!==src[k]){dst[j]=src[k];upload=true}
+        }
+      }
+    }
+    for(const mesh of this.parts){
+      mesh.visible=count>0;
+      mesh.count=n;
+    }
+    this.uploaded=count;
+    return upload?count:null;
+  }
+}
