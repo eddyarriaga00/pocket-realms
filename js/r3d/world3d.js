@@ -3823,7 +3823,11 @@ export async function createR3D(G) {
     // approached crouched. Keep their actual stance for the return to play.
     const catchingJar=frameChild?.jar?.t>=0;
     const jarCrouch=catchingJar && frameChild.jar.t<2.02 && (P.stance||frameChild.jar.t>.1);
-    if(api._jar?.userData.lb){ for(const [b,q0] of api._jar.userData.lb) b.quaternion.copy(q0); api._jar.userData.lb=null; } /* take last frame's lean off the spine before the clip is laid over it */
+    if(api._jar?.userData.leaning){
+      const U=api._jar.userData;
+      for(const entry of U.leanBones)if(entry.bone)entry.bone.quaternion.copy(entry.q);
+      U.leaning=false;
+    } /* take last frame's lean off the spine before the clip is laid over it */
     const touch=touchingPet&&!facing&&!G.cut&&!G.cine&&!P.sit&&P.stance!=='crawl'?touchingPet:null;
     const turnHome=witness?T.MathUtils.smoothstep(witness.t,.63,1.72):0;
     const me = person(P, pl, heroX+Math.sin(helm)*seat, heroY+Math.cos(helm)*seat, firstBlade?Math.PI:Mo&&mu<.95?rideYaw-Math.PI/2*Math.min(1,Math.max(0,(.92-mu)/.24)):witness?Math.PI-.95*turnHome:vault?Math.PI:G.started ? (touch?Math.atan2(touch.pose.x-P.x/TS,touch.pose.z-P.y/TS):facing && !P.car ? Math.atan2(facing.x - F.x, facing.y - F.y) : rideBoard ? Math.PI + .72 - rideBoard.head + (rideBoard.trick && rideBoard.trick.k === 'spin' ? rideBoard.trick.u * Math.PI * 3 : 0) : Math.PI / 2 - P.angle) : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, {
@@ -3892,11 +3896,24 @@ export async function createR3D(G) {
         const cord=new T.Mesh(new T.TorusGeometry(.056,.005,6,16),brown); cord.rotation.x=Math.PI/2; cord.position.y=-.002;
         const loop=new T.Mesh(new T.TorusGeometry(.032,.0045,6,14,Math.PI),brown); loop.position.y=.012;
         cap.add(lid,skirt,cord,loop);
-        const mk=()=>{ const g=new T.Group(), m=new T.MeshLambertMaterial({color:'#2f4a26'}), d=new T.MeshLambertMaterial({color:'#1f3019'}), b=new T.Mesh(new T.SphereGeometry(.012,8,6),m); b.scale.set(1,.8,2.1);
-          const h=new T.Mesh(new T.SphereGeometry(.009,8,6),d); h.position.z=.026; const legs=[];
-          for(const sx of [-1,1]){ const leg=new T.Group(), th=new T.Mesh(new T.BoxGeometry(.005,.005,.03),d); th.position.set(0,.008,-.012); th.rotation.x=-.8; const sh=new T.Mesh(new T.BoxGeometry(.003,.003,.03),d); sh.position.set(0,.006,-.03); sh.rotation.x=.75; leg.add(th,sh); leg.position.x=sx*.013; legs.push(leg); g.add(leg);
-            const ant=new T.Mesh(new T.BoxGeometry(.0018,.0018,.034),d); ant.position.set(sx*.007,.013,.044); ant.rotation.set(-.5,sx*.3,0); g.add(ant); }
-          g.add(b,h); g.userData.legs=legs; return g; };
+        // Shared shell and articulated hind legs. One draw per leg, even in
+        // close-up, with the same missing limb on the stem and in the jar.
+        const shell=new T.MeshLambertMaterial({color:0x546a30,emissive:0x111609});
+        const dark=new T.MeshLambertMaterial({color:0x2b341d,emissive:0x070802});
+        const back=new T.SphereGeometry(.012,10,6).scale(1,.8,2.1);
+        const limb=mergeGeo([
+          new T.BoxGeometry(.005,.005,.03).rotateX(-.8).translate(0,.008,-.012),
+          new T.BoxGeometry(.003,.003,.03).rotateX(.75).translate(0,.006,-.03)
+        ]);
+        const head=mergeGeo([new T.SphereGeometry(.009,8,6).translate(0,0,.026),
+          ...[-1,1].map(x=>new T.BoxGeometry(.0018,.0018,.034).rotateY(x*.3).rotateX(-.5).translate(x*.007,.013,.044))]);
+        const mk=()=>{
+          const g=new T.Group(),legs=[];
+          for(const sx of [-1,1]){
+            const leg=new T.Mesh(limb,dark);leg.position.x=sx*.013;legs.push(leg);g.add(leg);
+          }
+          g.add(new T.Mesh(back,shell),new T.Mesh(head,dark));g.userData.legs=legs;return g;
+        };
         const kept=mk(), caught=mk(), wild=mk(); wild.scale.setScalar(2.2);
         { /* so it can be found: it sits up on a bent grass stem, with three small pips over it that fill as it grows alarmed */
           const stem=new T.Mesh(new T.CylinderGeometry(.0016,.0026,.06,4).translate(0,-.03,0),new T.MeshLambertMaterial({color:0x6f9a58})); wild.add(stem); wild.userData.stem=stem; { const cv=document.createElement('canvas'); cv.width=cv.height=64; const x=cv.getContext('2d'), gr=x.createRadialGradient(32,32,0,32,32,32); gr.addColorStop(0,'rgba(255,255,255,1)'); gr.addColorStop(.25,'rgba(220,255,200,.55)'); gr.addColorStop(1,'rgba(200,255,180,0)'); x.fillStyle=gr; x.fillRect(0,0,64,64);
@@ -3909,27 +3926,59 @@ export async function createR3D(G) {
           }
           const pips=[-1,0,1].map(i=>{ const p=new T.Mesh(new T.SphereGeometry(.0034,6,5),new T.MeshBasicMaterial({color:0xd8f0c8,transparent:true,depthTest:false})); p.position.set(i*.012,.034,0); p.renderOrder=6; wild.add(p); return p; }); wild.userData.pips=pips; }
         jar.add(body,shoulder,base,rim,foot,shine,twig,leaf,kept,caught); j.add(jar); scene.add(j,cap,wild);
-        j.userData={jar,cap,kept,caught,wild,sway:0,v:[0,1,2,3,4,5,6,7,8,9].map(()=>new T.Vector3()),q:[new T.Quaternion(),new T.Quaternion()],mouth:new T.Vector3()}; }
-      if(j){ const U=j.userData, on=!!(J&&me&&me.ch.root.visible); j.visible=U.cap.visible=on; U.wild.visible=false; U.wild.scale.setScalar(1.5); U.wild.userData.halo.visible=false;for(const mote of U.wild.userData.echoes)mote.visible=false; U.wild.userData.stem.visible=false; for(const p of U.wild.userData.pips)p.visible=false;
+        const light=new T.Sprite(wild.userData.halo.material.clone());
+        light.material.depthTest=true;light.renderOrder=6;light.material.color.setHex(0xffd582);
+        light.visible=false;jar.add(light);
+        // Place the reed at the side of the low shot. Only its tip bends
+        // toward the lip. Batch the two leaves into the stem.
+        const reed=new T.Mesh(mergeGeo([
+          new T.CylinderGeometry(.002,.005,1,5).translate(0,-.5,0),
+          leaf.geometry.clone().scale(2.4,.44,.83).rotateZ(.28).translate(.036,-.01,0),
+          leaf.geometry.clone().scale(3,.61,.87).rotateZ(-.65).translate(-.04,-.34,0)
+        ]),leaf.material);
+        const perch=new T.Group();perch.add(reed);perch.visible=false;scene.add(perch);
+        const leanBones=['DEF-spine002','DEF-spine003'].map(name=>({name,q:new T.Quaternion()}));
+        j.userData={jar,cap,kept,caught,wild,light,leanBones,perch,reed,anchor:new T.Vector3(),exit:new T.Vector3(),landing:new T.Vector3(),sway:0,v:[0,1,2,3,4,5,6,7,8,9].map(()=>new T.Vector3()),q:[new T.Quaternion(),new T.Quaternion()],mouth:new T.Vector3()}; }
+      // Hide once on departure. Later chapters shouldn't run jar updates.
+      if(j&&(J||j.visible)){
+        const U=j.userData, on=!!(J&&me&&me.ch.root.visible);
+        j.visible=U.cap.visible=on;
+        U.perch.visible=U.wild.visible=U.wild.userData.halo.visible=U.wild.userData.stem.visible=false;
+        U.wild.scale.setScalar(1.5);
+        for(const mote of U.wild.userData.echoes)mote.visible=false;
+        for(const p of U.wild.userData.pips)p.visible=false;
         if(on){ const s=frameChild.scale||1, B=me.ch.bones, hand=B['DEF-handL'], handR=B['DEF-handR'], k=J.t, V=U.v, D=J.dur||4.4, R0=3.75,
             sm=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)}, add=(o,v,n)=>o.addScaledVector(v,n*s), up=V[2].set(0,1,0);
-          me.ch.root.updateWorldMatrix(true,false); const q=me.ch.root.getWorldQuaternion(barTurn), fwd=V[0].set(0,0,1).applyQuaternion(q), left=V[1].set(1,0,0).applyQuaternion(q);
+          U.caught.userData.legs[1].visible=U.wild.userData.legs[1].visible=!J.injured;
+          const q=me.ch.root.getWorldQuaternion(barTurn), fwd=V[0].set(0,0,1).applyQuaternion(q), left=V[1].set(1,0,0).applyQuaternion(q);
           let flip=0, tip=0, grip=0, capOff=0, wR=0, hold=0, lookTurn=0;
           if(k>=0){ /* it hops once as he closes in, and ends where the jar can reach it */
-            me.ch.root.updateWorldMatrix(true,true); const rp=V[6].setFromMatrixPosition(B['DEF-upper_armL'].matrixWorld), hu=sm(.05,.38,k); if(k<.6||!U.L)U.L=[rp.x+fwd.x*.15*s,rp.z+fwd.z*.15*s]; const lx=U.L[0], lz=U.L[1];
+            const hu=sm(.05,.38,k);
+            if(k<.6||!U.landed){
+              B['DEF-upper_armL'].getWorldPosition(U.landing).addScaledVector(fwd,.15*s);
+              U.landed=true;
+            }
+            const lx=U.landing.x,lz=U.landing.z;
             const gx=J.bug[0]/TS+(lx-J.bug[0]/TS)*hu, gz=J.bug[1]/TS+(lz-J.bug[1]/TS)*hu, gY=gy(gx*TS,gz*TS), hopA=Math.sin(hu*Math.PI)*.07*s;
             /* the back goes with the arm: a little away on the wind-up, well over the knee on the pounce */
             const lean=-.16*sm(.5,.85,k)*(1-sm(.9,1,k))+.2*sm(.92,1.05,k)*(1-sm(1.85,2.2,k));
-            U.lb=[]; for(const n of ['DEF-spine002','DEF-spine003']){ const b=B[n]; if(!b)continue; U.lb.push([b,(U.lq??={})[n]??=new T.Quaternion()]); U.lq[n].copy(b.quaternion); b.rotateX(lean*.5); }
-            me.ch.root.updateWorldMatrix(true,true);
-            const S=V[3].setFromMatrixPosition(B['DEF-upper_armL'].matrixWorld), SR=V[4].setFromMatrixPosition(B['DEF-upper_armR'].matrixWorld), H=V[5].setFromMatrixPosition(B['DEF-head'].matrixWorld);
+            // Only refresh the arm/head chains. Updating every bone twice here
+            // also walked every attached prop on every frame of the catch.
+            if(lean){
+              U.leaning=true;
+              for(const entry of U.leanBones){
+                const b=entry.bone=B[entry.name];if(!b)continue;
+                entry.q.copy(b.quaternion);b.rotateX(lean*.5);
+              }
+            }
+            const S=B['DEF-upper_armL'].getWorldPosition(V[3]),SR=B['DEF-upper_armR'].getWorldPosition(V[4]),H=B['DEF-head'].getWorldPosition(V[5]);
             const rel=J.rel?sm(R0,R0+.3,k)*(1-sm(D-.5,D-.2,k)):0;
             const tg=V[6].copy(S); add(tg,fwd,.2); add(tg,up,-.1); add(tg,left,-.06);                        /* held in front while the lid comes off */
             const p=V[7].copy(S); add(p,fwd,.02); add(p,up,.3); add(p,left,.05); tg.lerp(p,sm(.5,.86,k));  /* wound up beside the head */
             p.set(gx,gY+.172*s,gz); tg.lerp(p,Math.pow(sm(.9,1.05,k),2));                                    /* down over it */
             p.copy(H); add(p,fwd,.2); add(p,up,-.3); add(p,left,-.05); tg.lerp(p,sm(1.9,2.5,k));             /* gathered to the chest */
-            p.copy(H); add(p,fwd,.25); add(p,up,-.05); add(p,left,.11); tg.lerp(p,sm(2.65,3.2,k));             /* up to the eyes, against the light */
-            p.copy(H); add(p,fwd,.27); add(p,up,-.2); add(p,left,.0); tg.lerp(p,rel);                        /* out and low to let one go */
+            p.copy(H); add(p,fwd,J.rel?.25:.213); add(p,up,-.05); add(p,left,J.rel?.11:.048); tg.lerp(p,sm(2.65,3.2,k));             /* up to the eyes, against the light */
+            p.copy(H); add(p,fwd,.27); add(p,up,-.2); add(p,left,J.injured?-.1*sm(4.4,4.8,k):0); tg.lerp(p,rel);                        /* out and low to let one go */
             grip=Math.min(sm(0,.3,k),1-sm(D-.5,D-.05,k)); reach(me.ch,'L',tg,grip,barPole.set(.6,-.5,-.4).applyQuaternion(q)); fist(me.ch,'L',.8);
             flip=sm(.5,.84,k)*(1-sm(1.95,2.45,k)); hold=sm(1.02,1.1,k)*(1-sm(1.9,2.1,k)); tip=rel*.95; lookTurn=sm(2.9,3.3,k)*(1-rel);
             /* the right hand: lifts the lid away, slides it under the jar on the ground, caps it, steadies it, lets go */
@@ -3938,12 +3987,21 @@ export async function createR3D(G) {
             p.set(gx,gY+.05*s,gz); add(p,left,-.1); rt.lerp(p,sm(1.45,1.8,k)*(1-sm(1.95,2.2,k)));
             if(J.rel){ p.copy(U.mouth); add(p,up,.11); add(p,left,-.1); rt.lerp(p,sm(R0+.2,R0+.45,k)*(1-sm(D-.55,D-.3,k))); }
             wR=Math.max(Math.min(sm(.06,.25,k),1-sm(2.9,3.3,k)), J.rel?Math.min(sm(R0-.05,R0+.2,k),1-sm(D-.25,D,k)):0);
-            reach(me.ch,'R',rt,wR,barPole.set(-.6,-.5,-.4).applyQuaternion(q)); fist(me.ch,'R',.55);
+            if(!J.rel&&k>2.93){
+              // Draw back, touch the near side with the knuckle, then listen.
+              const knock=sm(3.28,3.46,k)*(1-sm(3.46,3.65,k));
+              p.copy(U.mouth);add(p,up,-.108);add(p,left,-.17+.109*knock);add(p,fwd,.025);
+              rt.lerp(p,sm(2.93,3.25,k));
+              wR=Math.max(wR,sm(2.93,3.25,k)*(1-sm(3.64,4.04,k)));
+            }
+            reach(me.ch,'R',rt,wR,barPole.set(-.6,-.5,-.4).applyQuaternion(q));
+            if(wR>0)fist(me.ch,'R',.55*wR);
             capOff=Math.max(sm(.27,.42,k)*(1-sm(2.05,2.3,k)), J.rel?sm(R0+.2,R0+.4,k)*(1-sm(D-.55,D-.3,k)):0);
             /* the cricket: still, then it jumps as the jar comes, and the jar takes it out of the air */
             if(k<1.05){ U.wild.visible=true; const tw=k>.55&&k<.9?Math.sin(k*40)*.004:0, jump=k>.94?Math.sin((k-.94)/.11*Math.PI*.6)*.09*s:0;
               const ju=sm(.93,1.05,k); U.wild.position.set(gx+tw+(j.position.x-gx)*ju,gY+.014+jump+hopA,gz+(j.position.z-gz)*ju); U.wild.rotation.set(-jump*6-hopA*5,me.yaw+2.4,0); for(const l of U.wild.userData.legs) l.rotation.x=jump||hopA>.004?-.9:0; }
           } else if(J.bug){
+            U.landed=false;
             const dx=J.bug[0]-P.x,dz=J.bug[1]-P.y,d=Math.hypot(dx,dz);
             if(J.listen>0&&d>1.4*TS){
               const span=Math.min(d,9*TS)/d,fade=Math.min(1,J.listen*2);
@@ -3975,11 +4033,65 @@ export async function createR3D(G) {
           else { U.cap.position.copy(U.mouth); U.cap.quaternion.copy(jq); }
           U.cap.scale.setScalar(s*1.05);
           /* inside the glass */
-          const fl=flip>.5, floor=fl?.058:-.056, dirY=fl?-1:1;
+          const fl=flip>.5, floor=fl?.058:-.053, dirY=fl?-1:1;
           U.kept.visible=J.n>0; if(U.kept.visible){ const h=Math.max(0,Math.sin(t*2.1+1))>.96?.012:0; U.kept.position.set(-.02,floor+dirY*h,.012); U.kept.rotation.set(fl?Math.PI:0,1.9,0); }
-          const out=J.rel?sm(R0+.42,R0+.9,k):0; U.caught.visible=k>=1.05&&out<1;
-          if(U.caught.visible){ const fr=k<1.9?1:k<2.6?.5:.22, hopT=Math.abs(Math.sin(k*(k<1.9?17:7)))*.05*fr, wx=k<2.6?Math.sin(k*23)*.022*fr:0;
-            U.caught.position.set(.014+wx, floor+dirY*hopT+out*.34, .006+Math.cos(k*19)*.018*fr+out*out*.12); U.caught.rotation.set((fl?Math.PI:0)-out*.8,k<2.6?k*9:.6+Math.sin(k*2)*.4,0); for(const l of U.caught.userData.legs) l.rotation.x=hopT>.012||out>0?-.9:0; } } }
+          // Both releases cross the mouth in jar space, then leave the
+          // moving wrist behind. The second cricket needs a perch to climb.
+          const out=J.rel?sm(4.07,4.41,k):0;
+          U.caught.visible=k>=1.05&&out<1;U.light.visible=false;
+          if(J.rel&&k>=2.38){
+            if(k<4.41||!U.released){
+              U.exit.copy(U.mouth).addScaledVector(fwd,.012*s).addScaledVector(left,.014*s);
+              U.released=true;
+            }
+            if(J.injured){
+              if(!U.perched){
+                U.anchor.set(P.x/TS,0,P.y/TS).addScaledVector(left,.39).addScaledVector(fwd,.22);
+                U.anchor.y=gy(U.anchor.x*TS,U.anchor.z*TS)-.025;
+                U.perched=true;
+              }
+              const bend=sm(3.87,4.35,k)*(1-sm(4.46,5.2,k));
+              U.perch.visible=true;
+              U.perch.position.copy(U.anchor).addScaledVector(left,-.12).addScaledVector(up,.45)
+                .lerp(V[6].copy(U.exit).addScaledVector(up,-.012),bend);
+              const axis=V[7].subVectors(U.perch.position,U.anchor);
+              U.reed.scale.y=axis.length();
+              U.perch.quaternion.setFromUnitVectors(up,axis.normalize());
+              U.reed.rotation.y=me.yaw;
+            }
+            if(out===1){
+              const travel=sm(4.41,5.08,k);
+              U.wild.visible=true;U.wild.scale.setScalar(s*1.05);
+              U.wild.position.copy(U.exit);U.wild.rotation.set(.15,me.yaw+1.2,0);
+              if(J.injured){
+                U.wild.position.copy(U.perch.position).addScaledVector(left,.042*sm(4.41,4.89,k));
+                U.wild.position.y+=.012+.014*travel;
+                U.wild.userData.legs[0].rotation.x=.35*Math.sin(k*39);
+              }else{
+                const ground=gy(U.exit.x*TS,U.exit.z*TS);
+                U.wild.position.addScaledVector(left,.48*travel).addScaledVector(fwd,.14*travel);
+                U.wild.position.y+=(ground-U.exit.y)*travel*travel+.25*Math.sin(Math.PI*travel);
+                U.wild.rotation.x=travel*2-1;
+                for(const leg of U.wild.userData.legs)leg.rotation.x=-.96;
+              }
+            }
+          }else U.released=U.perched=false;
+          if(U.caught.visible){
+            const fr=k<1.9?1:k<2.6?.5:.12,wx=k<2.6?Math.sin(k*23)*.022*fr:0;
+            const answer=J.rel?0:Math.max(0,1-Math.min(Math.abs(k-3.06),Math.abs(k-3.84))/.18);
+            const hop=Math.abs(Math.sin(k*(k<1.9?17:7)))*.05*fr+.04*answer;
+            U.caught.position.set(.006+wx-.038*answer,floor+dirY*hop+out*.145,-.004+Math.cos(k*19)*.018*fr);
+            U.caught.rotation.set((fl?Math.PI:0)-out*1.35,k<2.6?k*9:.6+Math.sin(k*2)*.4,0);
+            for(const l of U.caught.userData.legs)l.rotation.x=hop>.012||out>0?-.9:0;
+            if(k>2.45){
+              const tap=J.rel?0:Math.max(0,1-Math.abs(k-3.46)/.16);
+              U.light.visible=true;U.light.position.copy(U.caught.position);
+              U.light.scale.setScalar(.14+.07*(answer+tap));
+              U.light.material.opacity=(.25+.36*answer+.18*tap)*sm(2.45,2.96,k)*(1-out);
+            }
+          }
+        }
+      }
     }
     { /* flint and steel at the wayside lamp: the left hand holds the stone over the tinder, the right strikes down across it; then the lit taper goes up to the glass */
       const Fl=frameChild?.flint; let fr=api._flint;
@@ -5764,6 +5876,12 @@ export async function createR3D(G) {
       heroFill.position.y=tgt.y+(inside?.38:.29);
       heroFill.position.x+=inside?.34:-.31;
       heroFill.intensity=inside?2.85:storyCamera.dist<1.3?2.25:5.4;
+    }else if(heroFill&&storyCamera?.id==='catchB'){
+      heroFill.position.copy(tgt).lerp(camera.position,.7);
+      heroFill.position.y+=.6;heroFill.intensity=1.14;
+    }else if(heroFill&&storyCamera?.id==='catchC'){
+      heroFill.position.copy(tgt).lerp(camera.position,.85);
+      heroFill.position.y+=.25;heroFill.intensity=1.05;
     }else if(heroFill&&crossingNight){
       heroFill.position.set(px-.85,py+1.35,pz+.95);
       heroFill.intensity=1.65;

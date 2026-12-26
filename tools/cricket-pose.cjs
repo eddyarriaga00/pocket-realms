@@ -31,7 +31,7 @@ const assert=require('node:assert/strict');
  await p.evaluate(()=>{
    window.samples=[];
    let prev;
-   const q=__r3.camera.quaternion.clone(),r=q.clone(),forward=__r3.camera.position.clone();
+   const q=__r3.camera.quaternion.clone(),r=q.clone(),forward=__r3.camera.position.clone(),finger=forward.clone();
    function sample(){
      requestAnimationFrame(sample);
      const c=__r3.chars.get(__game.P),t=measureCricket.time;
@@ -41,7 +41,17 @@ const assert=require('node:assert/strict');
      q.premultiply(ch.root.getWorldQuaternion(r).invert()).normalize();
      forward.set(0,0,1).applyQuaternion(q);
      const bone=n=>ch.bones['DEF-'+n].quaternion.toArray().map(x=>+x.toFixed(4));
-     samples.push({t:+t.toFixed(3),yaw:+Math.atan2(forward.x,forward.z).toFixed(3),step:prev?q.angleTo(prev):0,
+     const jar=__r3._jar.userData;
+     let reach=Infinity;
+     if(t>3.25&&t<3.65){
+       for(const bone of ['DEF-f_index02R','DEF-f_middle02R','DEF-f_index03R']){
+         ch.bones[bone].getWorldPosition(finger);
+         jar.jar.worldToLocal(finger);
+         reach=Math.min(reach,Math.hypot(finger.x,finger.z,Math.max(0,Math.abs(finger.y)-.06)));
+       }
+     }
+     const legs=jar.wild.userData.legs.filter(l=>l.visible).length;
+     samples.push({reach,legs,free:jar.wild.visible,perch:jar.perch.visible,kept:jar.kept.visible,t:+t.toFixed(3),yaw:+Math.atan2(forward.x,forward.z).toFixed(3),step:prev?q.angleTo(prev):0,
        neck:bone('neck'),head:bone('head'),chest:bone('spine003'),root:c.yaw,look:ch.lookYaw});
      (prev??=q.clone()).copy(q);
    }
@@ -51,7 +61,7 @@ const assert=require('node:assert/strict');
  for(let i=0;i<Number(process.env.CATCHES||3);i++){
    await p.evaluate(i=>{samples.length=0;measureCricket.spot(i)},i);
    await p.locator('#bUse').filter({hasText:'Catch'}).tap();
-   await p.waitForFunction(()=>measureCricket.time>=3.27);
+   await p.waitForFunction(t=>measureCricket.time>=t,i===0?3.43:i===1?4.7:4.61);
    await p.screenshot({path:prefix+i+'.png'});
    await p.waitForFunction(i=>measureCricket.count===i+1&&measureCricket.time==null,i);
    const rows=await p.evaluate(()=>samples);
@@ -60,9 +70,40 @@ const assert=require('node:assert/strict');
    console.log(avatar,wide?'landscape':'portrait',i+1,rows.length,'travel',travel.toFixed(3),'max',Math.max(...turns.map(r=>r.step)).toFixed(3));
    require('node:fs').writeFileSync(prefix+i+'.json',JSON.stringify(rows));
    assert.ok(turns.length>3);
+   if(i===0){
+     const near=turns.filter(s=>s.t>3.31&&s.t<3.59);
+     const gap=Math.min(...near.map(row=>row.reach));
+     console.log('Knuckle distance to axis in jar space',gap);
+     assert.ok(gap<.09,'Knuckle missed jar');
+   }else{
+     const exit=turns.filter(s=>s.t>4.45&&s.t<4.95);
+     assert.ok(exit.length&&exit.every(s=>s.kept&&s.free),'First cricket lost during release');
+     assert.ok(exit.every(s=>s.perch===(i===1)&&s.legs===i),'Wrong release or leg count');
+   }
    assert.ok(travel<2.5,'Uncontrolled head rotation while looking at jar');
    assert.ok(Math.max(...turns.map(s=>s.step))<.42,'Head snapped in close-up');
    assert.equal(await p.evaluate(()=>__game.P.stance),['crouch',null,'crawl'][i]);
+ }
+ if(Number(process.env.CATCHES||3)===3){
+   const name=wide?'Pip':'Thimble';
+   const button=p.locator('#forestScene footer button').filter({hasText:name});
+   const resume=async()=>{
+     await p.reload({waitUntil:'domcontentloaded'});
+     await p.tap('#start.ready #tapGo');
+     await p.waitForSelector('body.playing #boot.out',{state:'attached'});
+     await p.waitForSelector('#boot',{state:'hidden'});
+   };
+   await button.waitFor();
+   const old=await p.evaluate(()=>__game.P.stats.lostForest.child.beat);
+   await resume();
+   await button.tap();
+   await p.waitForFunction(b=>__game.P.stats.lostForest.child.beat>b,old);
+   await resume();
+   const c=await p.evaluate(()=>__game.P.stats.lostForest.child);
+   assert.equal(c.beat,old+1);
+   assert.equal(c.said.cricket,name);
+   assert.equal(await p.locator('body.catching, #forestScene[open]').count(),0);
+   console.log('Reload before and after naming passed',name);
  }
  assert.deepEqual(errors,[]);
  }finally{await b.close()}
