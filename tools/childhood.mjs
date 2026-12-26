@@ -199,8 +199,9 @@ assert.ok(echoSeconds(1)>echoSeconds(2)&&echoSeconds(2)>echoSeconds(3));
 assert.ok(echoSeconds(10)>1);
 console.log('Runner catch, soft steps and repeated decoys passed');
 
-for(const [door,detail] of [['river',/river rose/],['still',/bolts/]]){
-  const pages=homecoming(ending,{said:{tin:'mother',door}});
+for(const tin of ['mother','tin'])for(const [door,detail] of [['river',/river rose/],['still',/bolts/]]){
+  const pages=homecoming(ending,{said:{tin,door}});
+  assert.equal(pages.some(page=>page[2].includes('bell stayed here')),door==='river');
   assert.ok(pages.some(page=>detail.test(page[2])));
   assert.equal(pages.at(-1),ending.lines.at(-1));
 }

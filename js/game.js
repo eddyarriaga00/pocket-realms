@@ -10618,6 +10618,34 @@ function childScene(lines,choices,done,age,id='child',checkpoint=''){
   },rememberPage,{id,lines,choices,action:'Continue'},P.look.avatar);
   if(checkpoint)rememberPage();
 }
+function burialScene(b,c,step){
+  const p=b.pts[step],target=step===0?p:[450.66,293.05];
+  P.angle=Math.atan2(target[1]*T-P.y,target[0]*T-P.x);
+  P.face=faceAngle(P.angle);
+  P.moving=false;P.vx=P.vy=0;
+  CH.atStones=step>0;
+  if(c.i===step){sfx(step===1?'chop':'rustle');buzz(18)}
+  c.i=step+1;
+  const pages=[['graves',step===0?'The east road':'First light',p[2]]];
+  if(c.i===b.pts.length)pages.push(...b.lines);
+  childScene(pages,null,()=>{
+    CH.atStones=false;
+    if(c.i===b.pts.length)childNext();
+    else{save();renderQuest();renderUsePrompt()}
+  },b.age,step===2?'cairn':'child','burial');
+}
+function shoreScene(b,c,part){
+  const shore=b.shore;
+  P.angle=.82;P.face=faceAngle(P.angle);
+  P.moving=false;P.vx=P.vy=P.gallopK=0;
+  if(part==='shoreReply'&&Object.hasOwn(shore.reply,c.said?.shore))return playShoreReply(b,c);
+  if(!part)sfx('splash');
+  childScene(shore.lines,shore.choices,answer=>{
+    (c.said??={}).shore=answer;
+    if(answer==='ears')sfx('latch');
+    playShoreReply(b,c);
+  },b.age,'child','shore');
+}
 function playShoreReply(b,c){
   CH.shoreListen=c.said.shore==='ears';
   childScene([b.shore.reply[c.said.shore]],null,()=>{
@@ -10657,6 +10685,12 @@ function childEnter(resuming = false, atLandmark = false){
   document.body.classList.toggle('quietHud',!!b&&c.beat<CH3_AT);document.body.classList.toggle('griefDawn',!!b?.graves); /* a child catching crickets and a man carrying a baby have no health to watch: chapters one and two keep the corner clear */
   if(!b){childFinish();return}
   CH.rideEnding=0;
+  const part=resuming&&c.dialogue?.beat===c.beat&&c.dialogue.part;
+  // The door decision was already persisted by pagehide on older versions,
+  // even though the dialogue cursor wasn't. Never restart a finished chase.
+  const atBolt=resuming&&b.hunter&&!b.repel&&(
+    part==='bolt'||part==='boltReply'||c.said?.door==='river'||c.said?.door==='still');
+  const inWalk=b.kind==='walk'&&!b.key&&part==='walk';
   const dismounted=resuming&&b.ride&&c.i===b.pts.length;
   // Only a fresh lesson starts at the rail. Saves already contain the rider's position.
   const resumeRide = b.ride && resuming === true && c.horse && Number.isInteger(c.i);
@@ -10681,8 +10715,12 @@ function childEnter(resuming = false, atLandmark = false){
   document.body.classList.toggle('meadowHunt',!!b.bugs);
   const resumeSteps = resuming === true && (b.kind==='seq' && !b.ride) && Number.isInteger(c.i);
   if (resumeSteps && b.bugs && c.i === b.pts.length) { nameCricket(c); return }
-  if (resumeSteps) c.i = clamp(c.i,0,b.pts.length-1);
-  else if (!resumeRide) c.i = 0;
+  // At first light i includes the action currently on screen. The last
+  // pair of stones has no subsequent waypoint until the farewell closes.
+  const graveStep=resumeSteps&&b.graves&&c.i>0&&c.i<=b.pts.length&&
+    (part==='burial'||c.i===b.pts.length)?c.i-1:null;
+  if (resumeSteps && graveStep===null) c.i = clamp(c.i,0,b.pts.length-1);
+  else if (!resumeSteps&&!resumeRide) c.i = 0;
   const marker = b.hunter && resuming === true ? chaseMarker(b,c.chase) : 0;
   if (b.hunter) c.chase = marker;
   CH.byWater = false;CH.shoreListen=false;CH.atStones=false;
@@ -10691,7 +10729,9 @@ function childEnter(resuming = false, atLandmark = false){
   if(!b.eastBank||resuming)CH.hareReply=null;
   CH.waveHome=0;CH.t=0;CH.cd=0;CH.rung=0;CH.count=0;CH.sayI=b.tracking&&c.i?b.say.length:0;CH.leg=null;CH.soft=0;CH.fled=b.bugs&&resumeSteps?c.jumps||0:0;CH.alert=0;CH.look=null;CH.bugT=0;dropHunter();
   const start = b.hunter ? b.cps[marker] : b.at;
-  if(start && !(atLandmark && !b.hunter) && !(resumeSteps && c.i>0))forestPlace(start[0]*T,start[1]*T);
+  if(atBolt||inWalk){
+    if(Math.hypot(P.x/T-b.to[0],P.y/T-b.to[1])>b.r)forestPlace(b.to[0]*T,b.to[1]*T);
+  }else if(start && !(atLandmark && !b.hunter) && !(resumeSteps && c.i>0))forestPlace(start[0]*T,start[1]*T);
   CH.par=(b.cast||b.leave)?(b.cast||b.leave).map(([who,x,y,baby])=>({who,x,y,baby:!!baby,go:b.leave?1:0,x0:x})):null;
   /* Elias is never put down in a new spot while you watch: if he is already near, he walks to where this beat needs him */
   { const was=CH.el, near=was&&b.elias&&!b.at&&CH.elAge===b.age&&Math.hypot(was.x-b.elias[0],was.y-b.elias[1])<14;
@@ -10715,8 +10755,10 @@ function childEnter(resuming = false, atLandmark = false){
     CH.el=resumeRide&&!dismounted?{x:P.x/T,y:P.y/T+(horseGround(P.x/T,P.y/T+1.35)?1.35:0)}:{x:KUMO_RAIL[0],y:KUMO_RAIL[1]};
   }
   paused=false;resetTiming();save();
-  const part=resuming&&c.dialogue?.beat===c.beat&&c.dialogue.part;
-  if(b.tracking&&['firstTracks','firstTracksReply','hare','hareReply'].includes(part)){
+  if(atBolt)lastKnock(c);
+  else if(inWalk)childConversation(b,c,part);
+  else if(graveStep!==null)burialScene(b,c,graveStep);
+  else if(b.tracking&&['firstTracks','firstTracksReply','hare','hareReply'].includes(part)){
     childTrack(b,c,part.startsWith('hare')?3:0,part);
   }else if(b.key&&(part==='question'||(part==='answerReply'&&Object.hasOwn(b.reply||{},c.said?.[b.key])))){
     if(b.inside){
@@ -10726,7 +10768,7 @@ function childEnter(resuming = false, atLandmark = false){
     }
     childConversation(b,c,part);
   }else if(dismounted)finishRideScene(b);
-  else if(resumeRide&&b.shore&&c.i===b.shore.at&&c.dialogue?.beat===c.beat&&c.dialogue.part==='shoreReply'&&Object.hasOwn(b.shore.reply,c.said?.shore))playShoreReply(b,c);
+  else if(resumeRide&&b.shore&&c.i===b.shore.at&&(part==='shore'||part==='shoreReply'))shoreScene(b,c,part);
   else if(resuming&&b.game==='map'&&c.boardDone&&c.dialogue?.beat===c.beat)eveningScene(c);
   else if(b.kind==='card'){
     document.body.classList.add('chapcard');CH.carded=false; /* childTick shows the card and ends it after 4.6 s of play, so loading never eats it */
@@ -10957,36 +10999,8 @@ function childUse(){
       childTrack(b,c,index);
       return;
     }
-    if(b.shore && c.i===b.shore.at){
-      const shore=b.shore;
-      P.angle=.82;P.face=faceAngle(P.angle);
-      P.moving=false;P.vx=P.vy=P.gallopK=0;
-      sfx('splash');
-      childScene(shore.lines,shore.choices,answer=>{
-        (c.said??={}).shore=answer;
-        if(answer==='ears')sfx('latch');
-        playShoreReply(b,c);
-      },b.age);
-      return;
-    }
-    if(b.graves){
-      const step=c.i||0, p=b.pts[step];
-      const target=step===0?p:[450.66,293.05];
-      P.angle=Math.atan2(target[1]*T-P.y,target[0]*T-P.x);
-      P.face=faceAngle(P.angle);
-      P.moving=false;P.vx=P.vy=0;
-      CH.atStones=step>0;
-      sfx(step===1?'chop':'rustle');buzz(18);
-      c.i=step+1;
-      const pages=[['graves',step===0?'The east road':'First light',p[2]]];
-      if(c.i===b.pts.length)pages.push(...b.lines);
-      childScene(pages,null,()=>{
-        CH.atStones=false;
-        if(c.i===b.pts.length)childNext();
-        else{save();renderQuest();renderUsePrompt()}
-      },b.age,step===2?'cairn':'child');
-      return;
-    }
+    if(b.shore&&c.i===b.shore.at)return shoreScene(b,c);
+    if(b.graves)return burialScene(b,c,c.i||0);
     const p=b.pts[c.i||0];sfx(b.snd||'ui');if(b.ride&&(c.i||0)+1>=b.pts.length)ride(false); /* he gets down himself this time */chat(b.who===0?'':b.who||'Elias',b.homeTrail&&c.i===1?bridgeMemory(P.stats.lostForest,p[2]):b.homeTrail&&c.i===2?bannerMemory(c,p[2]):p[2],b.who==='You'?'me':b.who===0?'sys':'');{const fa=b.faceAt&&b.faceAt[c.i||0];if(fa){P.angle=Math.atan2(fa[1]*T-P.y,fa[0]*T-P.x);P.face=faceAngle(P.angle);camRecentre()}} /* turn to what he is pointing at */c.i=(c.i||0)+1;delete c.o;CH.fled=0;CH.alert=0;
     if(c.i>=b.pts.length){
       sfx('quest');
@@ -11057,9 +11071,14 @@ function childConversation(b,c,part=''){
     if(b.key&&r)(c.said??={})[b.key]=r;
     if(b.key&&r&&Object.hasOwn(b.reply||{},r))answer();
     else fin();
-  },b.age,b.key==='mare'?'firstMare':b.key==='lamp'?'firstLamp':'child',b.key?'question':'');
+  },b.age,b.key==='mare'?'firstMare':b.key==='lamp'?'firstLamp':'child',b.key?'question':'walk');
   if(part==='answerReply')return answer();
-  if(part==='question')return tell();
+  if(part==='walk'&&b.cast){
+    // A reload after the handover skips the frame that puts the baby in Elias's coat.
+    const given=pages.findIndex(row=>row[0]==='handover');
+    if(given>=0&&Number.isInteger(c.dialogue.line)&&pages[c.dialogue.line]&&c.dialogue.line>=given)CH.given=c.beat;
+  }
+  if(part==='question'||part==='walk')return tell();
   if(b.lines&&b.mid&&CHILD_GAMES[b.mid]){ /* a page, then something for the hands, then the rest */
     P.x=b.to[0]*T;P.y=b.to[1]*T;P.angle=Math.PI*.75;P.face=faceAngle(P.angle);P.moving=false;
     if(b.mid==='mark'&&c.cut7){
@@ -11138,21 +11157,25 @@ function markTick(dt){
   else if(m.t>=2.6){const done=m.done;m.off();CH.mark=null;document.body.classList.remove('catching','marking');save();done()}
 }
 function lastKnock(c){
-  dropHunter();
+  dropHunter();CH.par=null;
+  const reply=answer=>{
+    const river=answer==='river';
+    sfx(river?'bellFar':'heart');
+    childScene([
+      river?['river','Downstream','He cups the bell against your blanket. Its tongue never moves. One small chime under the bridge. Another, farther off. The bolt goes slack. Wet feet race across the roof.']:
+        ['home','Behind the door','The bolt presses a groove into his palm. All night the thing tries voices. The last one, just before dawn, is his own.'],
+      ['handover','Elias','He counts ten little fingers twice. “There you are,” he whispers. This time nothing answers.']
+    ],null,childNext,7,'child','boltReply');
+  };
+  if(c.said?.door==='river'||c.said?.door==='still')return reply(c.said.door);
   sfx('hunterInhale');
   childScene([
     ['home','The second bolt','The door shuts. A hundred bells fall silent. The lower bolt slides open by itself. Elias catches it a finger’s width from the end.'],
     ['bell','At the door','“Open up, Elias. It’s me.” It sounds like the boy’s father. Beneath his coat the baby hiccups. Outside, in exactly the same pitch, something hiccups back.']
-  ],[['river','Send the bell downriver'],['still','Hold the bolt and wait']],answer=>{
+  ],[['river','Send the sound downriver'],['still','Hold the bolt and wait']],answer=>{
     (c.said??={}).door=answer;
-    const river=answer==='river';
-    sfx(river?'bellFar':'heart');
-    childScene([
-      river?['river','Downstream','One small chime under the bridge. Then another, farther off. The weight leaves the bolt. Wet feet cross the roof once, very fast.']:
-        ['home','Behind the door','The bolt presses a groove into his palm. All night the thing tries voices. The last one, just before dawn, is his own.'],
-      ['handover','Elias','He counts ten little fingers twice. “There you are,” he whispers. This time nothing answers.']
-    ],null,childNext,7);
-  },7,'bolt');
+    reply(answer);
+  },7,'bolt','bolt');
 }
 
 function lostAtNight(){

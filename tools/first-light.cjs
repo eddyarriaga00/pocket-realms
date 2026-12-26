@@ -1,0 +1,131 @@
+// Disposable v6 childhood saves. Stage approaches, use the real scene buttons
+// and reload the entire page at each change of speaker or chapter.
+const {webkit}=require('playwright');
+const assert=require('node:assert/strict');
+const watch=require('./insert-helper.cjs');
+(async()=>{
+  const {CHILD}=await import('../js/eclipse/childhood.js');
+  const run=CHILD.findIndex(b=>b.hunter&&!b.repel);
+  const browser=await webkit.launch({executablePath:process.env.WEBKIT});
+  try{
+    for(const [mode,beat,wide] of [['still',run,false],['river',run,true],['legacy',run,false],
+      ['home',CHILD.findIndex(b=>b.returnHome),false],['oldCairn',run+1,true],['crossing',run-1,true],['burial',run+1,false],['shore',CHILD.findIndex(b=>b.ride),true],
+      ['detour',CHILD.findIndex(b=>b.eastBank),false]]){
+      if(process.argv.length>2&&!process.argv.slice(2).includes(mode))continue;
+      const p=await browser.newPage({viewport:wide?{width:640,height:435}:{width:435,height:640},
+        isMobile:true,hasTouch:true,serviceWorkers:'block'});
+      const errors=[];
+      p.setDefaultTimeout(20000);
+      p.on('pageerror',e=>errors.push(e.message));
+      p.on('console',m=>{if(/frame failed|save could not|shader error/i.test(m.text()))errors.push(m.text())});
+      await p.route('https://**',r=>r.abort());
+      const b=CHILD[beat];
+      await p.addInitScript(({mode,beat,age,at})=>{
+        const key='pocketrealms.save.v2';
+        if(localStorage.getItem(key))return;
+        const said={cricket:'Pip',firstBridge:'mine'};
+        if(mode==='legacy'||mode==='burial'||mode==='oldCairn')said.door='still';
+        if(mode==='home'){said.door='river';said.tin='tin'}
+        if(mode==='detour')said.hare='wide';
+        const child={beat,v:6,intro:1,cut7:1,horse:1,said,i:mode==='shore'?2:mode==='oldCairn'?3:0,chase:2};
+        const lostForest={campaign:true,edition:1,step:0,age,mode:'standard',child};
+        localStorage.setItem(key,JSON.stringify({v:3,wv:3,name:'Aster',x:at[0]*16,y:at[1]*16,
+          hp:88,maxHp:100,food:90,warm:100,inv:{wood:7},lvl:4,floor:1,t:.31,day:1,stats:{lostForest}}));
+      },{mode,beat,age:b.age,at:mode==='oldCairn'?b.pts[2]:b.at||b.to||b.pts[2]});
+      const start=async()=>{
+        await p.tap('#start.ready #tapGo');
+        await p.waitForSelector('body.playing #boot.out',{state:'attached'});
+        await p.waitForSelector('#boot',{state:'hidden'});
+      };
+      const read=()=>p.evaluate(()=>__game.P.stats.lostForest.child);
+      const move=point=>p.evaluate(([x,y])=>{Object.assign(__game.P,{x:x*16,y:y*16,swim:false})},point);
+      const use=async(point,label)=>{
+        await move(point);
+        await p.tap('#bUse:has-text("'+label+'")');
+      };
+      const next=()=>p.locator('#forestScene footer button').first().tap();
+      const scene=p.locator('#forestScene[open] p');
+      const resume=async fragment=>{
+        await scene.waitFor();
+        const text=await scene.textContent();
+        assert.ok(text.includes(fragment),text);
+        await p.reload();await start();
+        const actual=await scene.first().textContent({timeout:2000}).catch(()=>null);
+        assert.equal(actual,text,mode+' '+JSON.stringify(await read()));
+        assert.equal(await p.locator('#forestScene[open]').count(),1);
+        if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/'+mode+'-'+(await read()).dialogue?.part+'.png'});
+      };
+      await p.goto((process.env.BASE||'http://127.0.0.1:8203')+'/play.html');
+      await start();
+      if(beat===run){
+        if(mode!=='legacy'){
+          await move(b.to);
+          await scene.waitFor();
+          if(mode==='still')await resume('lower bolt');
+          await next();await watch(p);
+          if(mode==='river'){
+            await resume('hiccups back');
+            assert.match(await p.innerText('#forestScene footer'),/Send the sound downriver/);
+          }
+          await p.locator('#forestScene.choice footer button').nth(mode==='river'?0:1).tap();
+        }
+        await resume(mode==='river'?'under the bridge':'groove into his palm');
+        await next();
+        if(mode==='still')await resume('ten little fingers');
+        await next();
+        await p.waitForSelector('body.griefDawn');
+        assert.equal((await read()).said.door,mode==='river'?'river':'still');
+      }else if(mode==='home'){
+        await next();
+        assert.match(await scene.textContent(),/Inside the bell/);
+        await next();await resume('bell stayed here');
+        await next();await next();await next();
+      }else if(mode==='oldCairn'){
+        assert.match(await scene.textContent(),/stones in pairs/);
+        await next();await watch(p);await next();
+      }else if(mode==='burial'){
+        for(const [i,pt] of b.pts.entries()){
+          await use(pt,pt[3]);
+          await resume(pt[2].slice(0,18));
+          await next();
+          if(i===2){
+            await watch(p);await resume('says their names');await next();
+          }
+        }
+      }else if(mode==='shore'){
+        await use(b.pts[2],b.verb);await resume('Salt');
+        await p.locator('#forestScene.choice footer button').first().tap();
+        await resume('Our own men');await next();
+        assert.equal((await read()).i,3);
+        assert.equal((await read()).said.shore,'boat');
+      }else{
+        if(mode==='detour'){
+          // Establish the nearest distance, then continue walking at the far end of the trail.
+          const step=async()=>{
+            await p.keyboard.down('a');
+            try{await p.waitForTimeout(630)}finally{await p.keyboard.up('a')}
+          };
+          await step();await move([441.5,206.7]);await step();
+          await p.waitForFunction(()=>__game.P.stats.lostForest.away);
+          await p.reload();await start();
+          const landmark=await p.evaluate(()=>__game.P.stats.lostForest.storyPlace);
+          await use([landmark.x/16,landmark.y/16],'Resume story');
+          await p.waitForFunction(()=>!__game.P.stats.lostForest.away);
+          assert.equal((await read()).said.hare,'wide');
+        }
+        await use(b.to,b.verb);
+        if(mode==='detour')assert.match(await scene.textContent(),/round the hollow/);
+        await next();await next();await next();
+        await resume(b.lines.at(-1)[2].slice(0,16));await next();
+      }
+      if(mode!=='shore')await p.waitForFunction(n=>__game.P.stats.lostForest.child.beat===n,beat+1);
+      const c=await read();
+      assert.equal(c.dialogue,undefined);
+      assert.equal(c.said.cricket,'Pip');
+      assert.deepEqual(await p.evaluate(()=>[__game.P.name,__game.P.inv.wood,__game.P.lvl]),['Aster',7,4]);
+      assert.deepEqual(errors,[]);
+      console.log(mode,'passed');
+      await p.close();
+    }
+  }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

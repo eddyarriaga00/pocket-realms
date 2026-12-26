@@ -214,7 +214,7 @@ export function homecoming(beat, child) {
     : ['home','Elias','“You asked if she saw the lamp.” He shifts along the step until your shoulders touch. “See that little sliver of light between the trees? That’s what she could see from the crossing.”'];
   const pages = [beat.lines[0], answer];
   if(child.said.door==='still')pages.push(['home','You','“Is that why you put two bolts on?” He turns his hand over. Even now there’s a pale line across his palm.']);
-  if(child.said.door==='river')pages.push(['bell','Elias','“For a year after that, every time the river rose, I went out to listen. Just in case the bell was coming back.”']);
+  if(child.said.door==='river')pages.push(['bell','Elias','“But the bell stayed here?” He nods. “For a year, every time the river rose, I went down to listen. I was afraid something out there had learned to ring it back.”']);
   if(child.said.firstBridge==='mine')pages.push(['home','You','The burnt match comes away black on your thumb. You draw a little door on the mountain. “So they can get out,” you tell him. Elias draws a road from it.']);
   if(child.said.firstBridge==='home')pages.push(['home','Elias','You put the match from the lower bridge across the gap between his knee and yours. He walks two fingers over it and leaves them there.']);
   if(child.said.shore==='boat')pages.push(['home','You','“Did she draw people on the ferry?” He dips a finger in the flour and puts two dots on the deck. “There. That’s us.”']);
