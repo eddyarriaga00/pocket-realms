@@ -1,7 +1,29 @@
 import assert from 'node:assert/strict';
 import {crossingShot,ford} from '../js/eclipse/ford.js';
 import {trail} from '../js/eclipse/forest.js';
-import {jarSongShot,jarRhythm,burrShot,chapterShot,gripShot,splintShot,steadyShot,westRoadShot,movingShot,springShot,railShot} from '../js/eclipse/director.js';
+import {lastSealShot,jarSongShot,jarRhythm,burrShot,chapterShot,gripShot,splintShot,steadyShot,westRoadShot,movingShot,springShot,railShot} from '../js/eclipse/director.js';
+
+// The impact follows the fall. The last line reads before his eyes close.
+// A reduced-motion reader gets one fixed view through both lines.
+for(const wide of [false,true]){
+  const shot=(t,still=false)=>lastSealShot(20,40,t,wide,still);
+  assert.equal(shot(0).pose.sink,0);
+  assert.equal(shot(1.52).pose.sink,1);
+  assert.equal(shot(1.52).pose.impact,1);
+  assert.equal(shot(2.6).pose.breath,1);
+  assert.equal(shot(3.8).pose.shut,0);
+  assert.equal(shot(5.36).pose.shut,1);
+  assert.equal(shot(5.36).pose.bow,1);
+  for(const key of ['yaw','pitch','at','dist','y'])
+    assert.deepEqual(shot(0,true)[key],shot(5.4,true)[key]);
+  let last=0;
+  for(let i=0;i<=625;i++){
+    const {pose}=shot(i/100);
+    assert.ok(last<=pose.close&&pose.close<=1);
+    last=pose.close;
+  }
+  assert.equal(last,1);
+}
 
 // The hand and cricket trade places on the sound cues, even if the
 // intervening frames never ran. Both cameras hold during a long read.

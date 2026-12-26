@@ -1179,7 +1179,18 @@ export function animate(ch, dt, st = {}) {
   if(ch.layerActive)layerRestore(ch);
   const spine=ch.bones['DEF-spine002'];
   if(ch.beforeBrace)spine.quaternion.copy(ch.beforeBrace);
+  // The mixer skips writes for constant keys. Never let a slope correction,
+  // kneel or planted strike become the starting point of the next frame.
+  const legs=ch.clipLegs??=['thighL','shinL','footL','thighR','shinR','footR'].map(name=>{
+    const joint=ch.bones['DEF-'+name].quaternion;
+    return {joint,clip:joint.clone()};
+  });
+  for(let i=0;i<legs.length;i++){
+    const {joint,clip}=legs[i];
+    if(!joint.equals(clip))joint.copy(clip);
+  }
   ch.mixer.update(dt); ch.t += dt;
+  for(let i=0;i<legs.length;i++)legs[i].clip.copy(legs[i].joint);
   /* a sidestep turns the legs under a chest that keeps facing forward */
   ch.twist = (ch.twist || 0) + ((st.twist || 0) - (ch.twist || 0)) * Math.min(1, dt * 9); if (Math.abs(ch.twist) > .02 || ch.twistKeep) twistHips(ch, Math.abs(ch.twist) > .02 ? ch.twist : 0);
   if(st.chore?.work==='breakGrip'&&!st.gentle){
@@ -1190,6 +1201,12 @@ export function animate(ch, dt, st = {}) {
     spine.rotateX(.16*caught+.27*strike+.14*(step(t,4.05,4.44)-step(t,4.69,5.5)));
     spine.rotateY(.31*caught-.5*strike);
     spine.rotateZ(.13*caught-.11*strike);
+  }else if(st.chore?.work==='sealKneel'){
+    (ch.beforeBrace ||= new T.Quaternion()).copy(spine.quaternion);
+    const {impact,breath,bow,gather}=st.chore.pose;
+    spine.rotateX(.125*impact-.061*breath+.37*bow);
+    spine.rotateY(.11*gather-.16*bow);
+    spine.rotateZ(.117*bow);
   }else if(st.splint){
     // Bend from the waist so both soles stay on the walk cycle. Favour
     // the uninjured side on contact and keep the gaze on the path.
@@ -1204,7 +1221,8 @@ export function animate(ch, dt, st = {}) {
   if(ch.layerActive)layerKeep(ch,1);
   if(head) {
     (ch.neutralHead ||= new T.Quaternion()).copy(head.quaternion);
-    const idle=!st.gentle && !st.air && !st.aim && !st.cast && !st.dance && !st.crouch && !(ch.swingT>0 || ch.hookT>0);
+    const vigil=st.chore?.work==='sealKneel'?st.chore.pose:null;
+    const idle=!vigil && !st.gentle && !st.air && !st.aim && !st.cast && !st.dance && !st.crouch && !(ch.swingT>0 || ch.hookT>0);
     if(ch.gaze){
       if(!idle||st.skating||st.listening||sp>=1.3)ch.gaze.set(0,0);
       else{
@@ -1233,6 +1251,10 @@ export function animate(ch, dt, st = {}) {
       glance*=1-ch.listenWeight;
     }
     if(st.bow&&idle)nod+=st.bow;
+    if(vigil){
+      head.rotateY(.22+.19*vigil.breath-.45*vigil.bow);
+      head.rotateX(.16*vigil.impact-.28*vigil.breath+.23*vigil.bow);
+    }
     // The deck runs across the stance. Look along the leading shoulder.
     const studying=st.chore?.work==='firstToll';
     const gaze=studying ? -.25 : st.skating ? -1.02 + (st.gentle?0:st.skating.lean*.16) : glance*ch.restWeight;
@@ -1631,7 +1653,14 @@ export function animate(ch, dt, st = {}) {
       }
     }
   }
-  if ((ch.blinkT -= dt) < 0) {
+  if(st.chore?.work==='sealKneel'){
+    const shut=st.chore.pose.shut;
+    if(ch.mantle)ch.mantle.z=shut;
+    else ch.setEyes(shut>.5);
+    ch.vigilEyes=true;
+  }else if(ch.vigilEyes){
+    ch.setEyes(false);ch.vigilEyes=false;
+  }else if ((ch.blinkT -= dt) < 0) {
     if(ch.mantle){
       // Faster downstroke and a short hold so a slow frame can still show closure.
       const elapsed=-ch.blinkT;

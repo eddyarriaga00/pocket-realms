@@ -132,6 +132,38 @@ export function chapterShot(f, image, title, index, x, z, cast) {
     frame(x,z,reverse*2.54,2.85,.14,f.age < 15 ? .92 : 1.17);
 }
 
+// The keeper and the floor seal share the foreground dialogue clock. No
+// frame integration: resuming, jumping a frame or holding still stays in sync.
+export function lastSealShot(x,z,t,wide,still){
+  const rise=(a,b)=>{
+    const u=Math.max(0,Math.min(1,(t-a)/(b-a)));
+    return u*u*(3-2*u);
+  };
+  const sink=still?1:rise(.48,1.44);
+  const impact=still?0:rise(1.26,1.52)-rise(1.52,1.99);
+  const breath=rise(1.67,2.54)-rise(2.67,4.12);
+  const gather=rise(1.62,2.48);
+  const bow=rise(3.88,5.29);
+  const pose={sink,impact,breath,gather,bow,
+    release:rise(3.66,4.71),shut:rise(4.08,4.53),
+    close:rise(2.63,4.51),still};
+  if(t<1.83&&!still){
+    // Keep the face below the top matte even in landscape.
+    const focus=rise(0,1.83);
+    return {id:'last-seal',pose,snap:true,at:{x:x+7.12,y:z+4.53},
+      yaw:.96-.39*focus,dist:(wide?2.57:2.22)+.16*sink,pitch:.24,
+      y:(wide?1.31:1.18)-.47*sink-.035*impact};
+  }
+  // Let his eyes rise to the window before following the bound hand down.
+  const push=still?0:rise(1.83,4.04);
+  const fall=still?0:rise(4.16,5.52);
+  return {id:'last-seal',pose,snap:true,
+    at:{x:x+7.04+.035*push,y:z+4.58+.21*fall},
+    yaw:-.39+.23*push+.07*fall,pitch:.084+.074*fall,
+    dist:(wide?1.73:1.56)-.26*push+.39*fall,
+    y:still?.99:(wide?1.077:1.013)+.032*breath-.258*fall};
+}
+
 // One tap, one answer. Two taps, still just one voice. Audio and hand
 // contact use the same page clock, including after a suspended tab resumes.
 export const jarRhythm=[.72,1.10,1.88,2.14,2.61];

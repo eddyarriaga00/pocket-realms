@@ -21,7 +21,7 @@ import {recipeBook} from './eclipse/recipe-book.js';
 import {slotWriter,protectedSlot} from './save-guard.js';
 import {frontier,outposts,outlandHit,outlandClutter} from './eclipse/outlands.js';
 import {groundPace,stanceGain,horseGait} from './locomotion.js';
-import {movingShot,springShot,railShot,gripShot,splintShot,steadyShot,westRoadShot,jarRhythm,jarSongShot,burrShot} from './eclipse/director.js';
+import {lastSealShot,movingShot,springShot,railShot,gripShot,splintShot,steadyShot,westRoadShot,jarRhythm,jarSongShot,burrShot} from './eclipse/director.js';
 import {waitingMare} from './eclipse/settlement.js';
 import {fixedSteps, arriveAtGate, keepLive, recordPosition} from './simulation.js';
 import { bindHold } from './hold-input.js';
@@ -12785,16 +12785,9 @@ const G3 = {
     if(page?.scenePart==='farewell'&&page.pageIndex===1&&ROOM.view()?.L.house?.lastSeal){
       const r=ROOM.view(),h=r.L.house;
       const t=page.farewellBeat?.t||0;
-      const sink=clamp((t-.52)/1.15,0,1);
-      h.time=t;h.sink=this.gentle?1:sink*sink*(3-2*sink);
-      if(t<1.83&&!this.gentle){
-        // Match the red winding to the one we just left at the lamp.
-        return {id:'last-seal',at:{x:r.x+7.12,y:r.y+4.53},yaw:.92-.28*t,
-          dist:2.24+.5*h.sink,pitch:.32,y:1.09-.38*h.sink,snap:true};
-      }
-      const u=this.gentle?1:clamp((t-1.83)/3.4,0,1);
-      return {id:'last-seal',at:{x:r.x+7.03,y:r.y+4.52},yaw:-.21+.27*u,
-        dist:2.03-.26*u,pitch:.08+.16*u,y:1.08-.22*u,snap:true};
+      const shot=lastSealShot(r.x,r.y,t,innerWidth>gameHeight,this.gentle);
+      h.time=t;h.sealPose=shot.pose;
+      return shot;
     }
     if(page?.scenePart==='farewell'&&page.pageIndex===2&&!ROOM.inside){
       if(page.witness){

@@ -4,7 +4,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
 (async()=>{
  const browser=await webkit.launch({executablePath:process.env.WEBKIT});
  try{
-  for(const name of ['hunt','home','daniel','legacy','witness','tea','west','held']){
+  for(const name of ['hunt','home','daniel','legacy','seal','witness','tea','west','held']){
    if(process.argv.length>2&&!process.argv.slice(2).includes(name))continue;
    const wide=['home','daniel','witness'].includes(name);
    const page=await browser.newPage({isMobile:true,hasTouch:true,serviceWorkers:'block',viewport:wide?{width:640,height:435}:{width:435,height:640}});
@@ -26,7 +26,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       f.household={escape:'outside',thread:3,held:true,response:'warn',escapeItem:'scarf'};
       f.promise='home';f.dawn.trust={Elena:1};
       if(name==='held')Object.assign(f.household,{tug:true});
-      if(name==='legacy')Object.assign(f.household,{tug:true,slack:true,escape:'safe'});
+      if(name==='legacy'||name==='seal')Object.assign(f.household,{tug:true,slack:true,escape:'safe'});
       if(name==='witness')Object.assign(f,{line:'2',dialogueStop:'farewell',household:{...f.household,tug:true,slack:true,escape:'safe'}});
     }
     const trailBonds={dog:{name:'Rowan',adopted:true,order:'follow',level:2,signal:'tap'}};
@@ -113,12 +113,57 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       await page.waitForFunction(()=>__game.P.stats.lostForest.household.slack);
       await use('Look back');await next();await next();
     }
+    if(name==='seal'){
+      await use('Look back');await next();
+      // A background save from the cutaway must point back to the lamp.
+      await page.waitForFunction(()=>__game.room.view()?.L.house?.sealPose?.sink===1);
+      const pause=()=>page.evaluate(()=>{
+        Object.defineProperty(document,'hidden',{value:true,configurable:true});
+        document.dispatchEvent(new Event('visibilitychange'));
+        return document.querySelector('#forestScene').farewellBeat.t;
+      });
+      const t=await pause();
+      await page.waitForTimeout(325);
+      assert.equal(await page.evaluate(()=>document.querySelector('#forestScene').farewellBeat.t),t);
+      const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('pocketrealms.save.v2')));
+      assert.equal(saved.stats.lostForest.line,1);
+      assert.ok(Math.hypot(saved.x/16-440.45,saved.y/16-210.5)<.15);
+      await reload();
+      await page.waitForFunction(()=>__game.room.view()?.L.house?.sealPose?.breath>.65);
+      await shot('breath');
+      await page.waitForFunction(()=>__game.room.view()?.L.house?.sealPose?.shut===1);
+      await shot('close');
+      await page.waitForFunction(()=>__game.G3.lampWitness?.name==='Elena');
+      const [x,z]=await state();
+      assert.ok(Math.hypot(x-440.45,z-210.5)<.15);
+    }
     if(name==='legacy'){
       await use('Look back');await next();await next();
     }
     if(!['hunt','daniel','tea','west'].includes(name)){
       console.log('decision',await state());await shot('decision');
       assert.equal(await page.locator('#forestScene h2').textContent({timeout:3500}),'Elena');
+      if(name==='seal'||name==='witness'){
+        // A constant leg track once fed the slope solution back into the
+        // next frame, eventually lifting Elena's boot over her head.
+        await page.waitForFunction(()=>__game.G3.lampWitness?.t>=2.2);
+        const lift=await page.evaluate(async()=>{
+          const {ch}=Array.from(__r3.chars).find(([actor])=>actor.name==='Elena')[1];
+          const foot=ch.root.position.clone();
+          let high=0;
+          for(let i=0;i<45;i++){
+            await new Promise(requestAnimationFrame);
+            for(const side of ['L','R']){
+              ch.bones['DEF-foot'+side].getWorldPosition(foot);
+              high=Math.max(high,foot.y-ch.root.position.y);
+            }
+          }
+          return high;
+        });
+        console.log(name,'maximum ankle height',lift);
+        assert.ok(lift>.03&&lift<.23);
+        await shot('stance');
+      }
       const wick=name==='held';
       await page.locator('#forestScene footer button').nth(wick?1:0).tap();
       const f=await read();

@@ -828,6 +828,11 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
     grad.addColorStop(0,'#17091ac9');grad.addColorStop(.7,'#180d1e69');grad.addColorStop(1,'#180d1e00');
     c.fillStyle=grad;c.fillRect(0,0,64,64);
   });
+  // Contact on the rug at the keeper's final kneel, batched with the room.
+  if(L.house?.lastSeal){
+    shade.push([6.94,.055,4.29,.94,1,.84,0xffffff]);
+    for(const x of [6.83,7.072])shade.push([x,.056,4.41,.37,1,.41,0xffffff]);
+  }
   batch(shade,new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),
     new T.MeshBasicMaterial({map:falloff,transparent:true,depthWrite:false}));
 }
@@ -981,6 +986,8 @@ function keeperWard(g,canvasTex){
   const strands=new T.InstancedMesh(new T.CylinderGeometry(.008,.008,1,5),mat,count*2);
   const knots=new T.InstancedMesh(new T.TorusGeometry(.055,.008,5,20),new T.MeshBasicMaterial({color:0xd63041}),6);
   knots.name='Wrist bindings';
+  const silk=new T.Color();
+  for(let i=0;i<6;i++)knots.setColorAt(i,silk.setScalar([.76,1,.54][i%3]));
   const shards=new T.InstancedMesh(new T.OctahedronGeometry(1),new T.MeshBasicMaterial(),18);
   const obj=new T.Object3D(),tint=new T.Color();
   for(const batch of [strands,knots,shards]){
@@ -993,19 +1000,25 @@ function keeperWard(g,canvasTex){
     hand.getWorldPosition(origin).sub(g.position);
     hand.getWorldQuaternion(obj.quaternion);
     obj.quaternion.multiply(turn);
-    const size=slot?.84:1.26;
+    // Wrap the sleeve, even when the wrist turns in toward the chest.
+    if(!slot&&hand.parent){
+      hand.parent.getWorldPosition(v).sub(g.position);
+      obj.quaternion.setFromUnitVectors(normal,v.sub(origin).normalize().negate());
+    }
+    const size=slot?.84:1.12;
     obj.scale.setScalar(size);
+    v.copy(normal).applyQuaternion(obj.quaternion);
     for(let i=0;i<3;i++){
-      obj.position.copy(origin).addScaledVector(v.copy(normal).applyQuaternion(obj.quaternion),size*(i*.02-.039));
+      obj.position.copy(origin).addScaledVector(v,size*(i*.021-.043));
       obj.updateMatrix();knots.setMatrixAt(slot*3+i,obj.matrix);
     }
   }
   const turn=new T.Quaternion().setFromUnitVectors(normal,axis);
-  function strand(hand,side,t){
+  function strand(hand,side,t,radius){
     palmWorld(hand,origin).sub(g.position);
     dest.set(6.94+side*.71,.072,4.32+side*.29);
     prev.copy(origin);
-    obj.scale.set(1,1,1);
+    obj.scale.set(radius,1,radius);
     for(let i=1;i<=count;i++){
       const u=i/count,bend=Math.sin(u*Math.PI);
       v.lerpVectors(origin,dest,u);
@@ -1025,13 +1038,13 @@ function keeperWard(g,canvasTex){
     const t=gentle?0:h.time,bound=h.mem.thread===3;
     seal.visible=bound;seal.rotation.y=gentle?0:.07*Math.sin(t*1.6);
     seal.material.opacity=(bound?.24:.13)+.03*Math.sin(t*3.2);
-    const finish=h.lastSeal?T.MathUtils.smoothstep(t,2.78,3.95):0;
+    const finish=h.sealPose?.close||0;
     strands.visible=shards.visible=finish<1;
     mat.color.setHex(h.lastSeal?0xffcf77:0xd6ddff);
     seal.material.color.setHex(h.lastSeal?0xffcc71:0xffffff);
     if(h.lastSeal){
-      seal.material.opacity=.18+.58*Math.sin(Math.min(1,t/2.6)*Math.PI);
-      seal.scale.setScalar(1-.28*T.MathUtils.smoothstep(t,1.9,3.7));
+      seal.material.opacity=.45+.39*(h.sealPose?.breath||0)-.34*finish;
+      seal.scale.setScalar(1-.28*finish);
     }
     else seal.scale.setScalar(1);
     knots.visible=bound&&!!hero;
@@ -1040,14 +1053,14 @@ function keeperWard(g,canvasTex){
       bind(left,0);bind(hero,1);knots.instanceMatrix.needsUpdate=true;
     }
     if(finish===1)return;
-    strand(left,1,t);strand(right,-1,t);
+    strand(left,1,t,1-finish);strand(right,-1,t,1-finish);
     strands.instanceMatrix.needsUpdate=true;
     for(let i=0;i<shards.count;i++){
       const u=(i*.618+t*.37)%1,k=Math.sin(Math.PI*u)*(.019+.013*(i%3));
       const side=Math.sin(i*11),x=6.94+.32*side+.16*Math.sin(i);
       obj.position.set(x,.09+u*(bound?.34:.72),4.3+.57*side);
       obj.rotation.set(i+t*.4,i*3,t+i);
-      obj.scale.set(k,k*1.91,k);obj.updateMatrix();shards.setMatrixAt(i,obj.matrix);
+      obj.scale.set(k,k*1.91,k).multiplyScalar(1-finish);obj.updateMatrix();shards.setMatrixAt(i,obj.matrix);
     }
     shards.instanceMatrix.needsUpdate=true;
   };

@@ -54,7 +54,7 @@ import * as T from 'three';
 import {frameKeepsake} from './cottage-keepsakes.js';
 import { mergeGeometries as mergeGeo } from 'three/addons/utils/BufferGeometryUtils.js';
 import {armoryPose} from "./knight.js";
-import { reach, fist, plant } from './pose.js';
+import { reach, fist, plant, turnHand } from './pose.js';
 import { loadCharacters, makeCharacter, nonPlayerLook, weaponModel, animate, swing, punch, flinch, GRAD, patchAnime, patchValleyTrees, patchFade, CAMFADE, CAMFADE_B, CAMHERO, TREE_FOCUS, HAIR_T } from './character.js';
 import { clone as skClone2 } from 'three/addons/utils/SkeletonUtils.js';
 import './horrors.js';
@@ -1622,7 +1622,7 @@ export async function createR3D(G) {
     if(L.house)F.g.userData.bowlTick?.(dt,L.house.mem,G.gentle);
     const crack=F.g.userData.crack;
     if(crack){
-      const close=L.house?.lastSeal?T.MathUtils.smoothstep(L.house.time,2.5,3.8):0;
+      const close=L.house?.sealPose?.close||0;
       crack.visible=!!L.house?.alarm&&close<1;
       // Contract the fissure about the seal, not the room origin.
       crack.scale.set(1-close,1,1-close);
@@ -1641,7 +1641,7 @@ export async function createR3D(G) {
       lightAt(v.x+9.77,y0+1.84,v.y+1.46,'#8ebaff',1.92,5.7);
       if(L.house?.alarm){
         const stable=L.house.mem.thread===3;
-        lightAt(v.x+6.94,y0+.54,v.y+4.32,stable?'#ffd48f':'#b4a4ff',L.house.lastSeal?3.6+2.1*Math.sin(Math.min(1,L.house.time/2.6)*Math.PI):stable?3.6:4.1*pulse,5);
+        lightAt(v.x+6.94,y0+.54,v.y+4.32,stable?'#ffd48f':'#b4a4ff',L.house.sealPose?3.6+2.5*L.house.sealPose.breath-2.87*L.house.sealPose.close:stable?3.6:4.1*pulse,5);
       }else lightAt(v.x+6.8,y0+2.3,v.y+6.57,'#ffc898',3.8,8.5);
       lightAt(v.x+4,y0+1.93,v.y+1.33,'#8ebaff',1.76,5.6);
       lightAt(v.x+4.27,y0+1.43,v.y+5.32,'#ffb35e',2.1*pulse,4.2);
@@ -3981,6 +3981,36 @@ export async function createR3D(G) {
     return hero;
   }
   let lampEscort=null,escortX,escortY,escortFrame=-1;
+  // One hand takes the weight of the ward. The winding on the other
+  // comes to his chest on the last line, then slips back to his lap.
+  const sealTarget=new T.Vector3(),sealPole=new T.Vector3();
+  const foldHand=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(
+    new T.Vector3(0,1,0),new T.Vector3(-1,0,0),new T.Vector3(0,0,1)));
+  function lastVigil(actor,x,z,yaw,dt,h,pose){
+    const {sink,impact,breath,gather,bow,release,still}=pose;
+    const floor=WL+.04,ox=x/TS,oz=z/TS;
+    const keeper=person(actor,actor.look,x,z,yaw,dt,{
+      always:true,still:true,house:true,height:actor.height,snap:40,kneel:sink,
+      pitch:.18*sink+.076*impact-.068*breath+.21*bow,alt:-.38*sink,
+      talk:!still&&(h.time<1.21||h.time>2.47&&h.time<4.06),
+      chore:{work:'sealKneel',beat:h.time,pose}
+    }).ch;
+    // Pivot on the knees once the shins are down.
+    const knee=keeper.bones['DEF-shinR'];
+    if(sink>.84){
+      knee.updateWorldMatrix(true,false);
+      keeper.root.position.y+=(floor+.099-knee.matrixWorld.elements[13])*T.MathUtils.smoothstep(sink,.84,1);
+    }
+    sealTarget.set(ox-.205+.067*sink,floor+1.24-.73*sink-.058*impact-.16*bow,oz+.39+.168*sink+.218*bow);
+    reach(keeper,'R',sealTarget,1,sealPole.set(-1,-.5,-.2));
+    fist(keeper,'R',.64-.54*release);
+    const hold=gather-release;
+    sealTarget.set(ox+.376-.081*sink-.161*hold,floor+1.24-.66*sink+.113*hold+.052*breath-.131*release,
+      oz+.394+.172*sink-.216*hold+.203*bow);
+    reach(keeper,'L',sealTarget,1,sealPole.set(.9,-1,.2));
+    if(hold>0)turnHand(keeper,'L',foldHand,.94*hold);
+    fist(keeper,'L',.43+.08*hold-.28*release);
+  }
   function chapterCast(P,dt,t,witness,busy){
     lampEscort=null;
     lampHand=null;
@@ -4040,12 +4070,12 @@ export async function createR3D(G) {
       const v=G.room,h=v?.L?.house;
       if(h)for(const a of h.people){
         const actor=houseCast[a.name],x=(v.x+a.x)*TS,y=(v.y+a.z)*TS;
-        const kneel=h.lastSeal?h.sink||0:0;
+        if(h.lastSeal&&h.sealPose){lastVigil(actor,x,y,a.yaw,dt,h,h.sealPose);continue}
         const greet=!h.lastSeal&&keeperPet&&a.name==='Elias';
         const yaw=greet?Math.atan2(keeperPet.pose.x*TS-x,keeperPet.pose.z*TS-y):a.facing&&!a.seated?Math.atan2(P.x-x,P.y-y):a.yaw;
-        person(actor,actor.look,x,y,yaw,dt,{always:true,house:true,height:actor.height,snap:5,kneel,pitch:kneel*(.24+(G.gentle?0:.26*T.MathUtils.smoothstep(h.time,3.21,4.23))),seated:a.seated,splint:a.seated&&actor===daniel,alt:kneel?-.38*kneel:a.seated?(actor===leo ? .21 : -.342):0,
-          talk:!G.gentle&&(h.lastSeal?(h.time<1.21||h.time>2.47&&h.time<4.14):a.talking),listening:a.facing&&!a.talking,
-          chore:h.lastSeal?{work:'sealKneel',beat:h.time}:a.name==='Elias'&&h.farewellTime>0?{work:'lastReach',beat:1-h.farewellTime/1.9}:
+        person(actor,actor.look,x,y,yaw,dt,{always:true,house:true,height:actor.height,snap:5,seated:a.seated,splint:a.seated&&actor===daniel,alt:a.seated?(actor===leo ? .21 : -.342):0,
+          talk:!G.gentle&&a.talking,listening:a.facing&&!a.talking,
+          chore:a.name==='Elias'&&h.farewellTime>0?{work:'lastReach',beat:1-h.farewellTime/1.9}:
             h.drill?{work:'answerLine',beat:h.drill===3?h.time-h.pullAt-h.replyAt:-1}:
             greet?{work:'petWelcome',beat:t}:a.work&&(h.alarm||(!a.talking&&!a.facing))?a:null});
       }
@@ -4055,7 +4085,7 @@ export async function createR3D(G) {
       const actor=houseCast[witness.name];
       const u=T.MathUtils.smoothstep(witness.t,0,1.23),dx=.72+.29*(1-u);
       const x=P.x+dx*TS,y=P.y-(.09+.23*(1-u))*TS;
-      person(actor,actor.look,x,y,-2.08,dt,{height:actor.height,always:true,snap:40,
+      person(actor,actor.look,x,y,-1.84,dt,{height:actor.height,always:true,snap:40,still:u===1,
         look:lookPoint.set(P.x/TS,gy(P.x,P.y)+.9,P.y/TS),
         talk:!G.gentle&&witness.t>.57&&witness.t<4.8,
         chore:{work:'atLamp',beat:witness.t,person:witness.name}});
@@ -4297,6 +4327,7 @@ export async function createR3D(G) {
     // approached crouched. Keep their actual stance for the return to play.
     const naming=shot?.action==='jarSong';
     const catchingJar=frameChild?.jar?.t>=0;
+    const allowStance=!catchingJar&&!naming&&!claw&&!witness;
     const jarCrouch=catchingJar && frameChild.jar.t<2.02 && (P.stance||frameChild.jar.t>.1);
     if(api._jar?.userData.leaning){
       const U=api._jar.userData;
@@ -4328,7 +4359,7 @@ export async function createR3D(G) {
       chore:firstBlade?firstBlade:witness?{work:'keepThread',beat:witness.t}:claw?{work:'breakGrip',beat:claw.t}:vault?{work:'sillBrace',beat:vault}:knock!=null?{work:'knock',beat:knock}:touch?{work:'petReach',beat:2.4-touch.response}:G.birchSignal?{work:'birchPull',beat:G.birchSignal.t}:frameChild?.asElias&&!frameChild.noBaby?{work:'cradle',beat:t,rock:frameChild.rock,sheltered:frameChild.indoors}:frameChild?.jar?{work:'jar',beat:t,wave:frameChild.waveHome>1.8}:firstToll?tollPose:practice?{work:'pullLine',beat:practice.pullAt==null?-1:practice.time-practice.pullAt}:carryPeel?{work:'carryPeel',beat:t}:null,
       air: !!vault || drop<1 || P.jT>0 && !P.dead && !P.car && !P.riding && !P.pk && !rideBoard && !G.onBus,
       jumpPhase: drop<1?.59+.41*drop:vault?.08+.59*vault:P.jT>0 && P.jD>0 ? clamp(1-P.jT/P.jD) : 0,
-      down: P.dead, lift: P.riding ? mLift : cartOn ? .86 : bikeOn ? (drv && drv.bikeY || 0.3) : P.sit ? 0 : (P.jz || 0) + over12 + (rideBoard ? .128+.075*rideBoard.manual : 0), crouch: ferry || !!touch || frameChild?.atStones || (!!Mo&&mu<=.14) || !!jarCrouch || bikeOn && !cartOn || !!(rideBoard && rideBoard.air) || !!(P.workout && P.workout.down) || (!catchingJar&&!naming&&P.stance === 'crouch'), crawl: !ferry&&!stitches&&!catchingJar&&!naming&&P.stance === 'crawl', pick: P.pickAt && !P.dead ? Math.min(1, (performance.now() - P.pickAt) / 800) : 0, pickAt: P.pickAt ? pickPt.set(P.pickX / TS, 0, P.pickY / TS) : null, jog: P.workout && P.workout.k === 'run' ? 1.5 + (P.workout.pace || 0) * 3.5 : 0, roll: bikeOn && drv ? drv.roll||0 : rideBoard ? -.24*rideBoard.manual : 0, pitch: vault ? -.33*Math.sin(vault*Math.PI) : bikeOn ? (cartOn ? 0 : 0.18) : rideBoard ? bank*.55 + rideBoard.settle*.08 : 0, alt: vault ? windowLift : drop<1 ? 1.26*(1-drop*drop) : P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.5 : 1.36) * PS : cartOn ? -.246 : P.sit ? (P.sit.step ? (frameChild?.stepLesson ? 0 : STEP_SIT) : -.2) : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: !!P.sit || !!P.car || !!G.onBus || P.riding || P.dead || !!rideBoard || !!(P.pk && P.pk.mode === 'fly'), snap: bikeOn ? 40 : rideBoard ? (rideBoard.trick && rideBoard.trick.k === 'spin' ? 1000 : 10) : 16, hide: (!!G.inspect && !firstToll) || !!G.watchman || blink || (!!P.car && !bikeOn) || !!G.onBus, dance: G.photoPose === 'dance' || !!G.dancing, talk: G.photoPose === 'talk' || !!P.cutTalk || !!(claw&&(claw.t<1.59||claw.t>4.33&&claw.t<5.24)), cast: (!!G.casting && !P.riding) || !!G.burstCine || G.photoPose === 'cast' || !!(P.pk && P.pk.mode === 'zip') });
+      down: P.dead, lift: P.riding ? mLift : cartOn ? .86 : bikeOn ? (drv && drv.bikeY || 0.3) : P.sit ? 0 : (P.jz || 0) + over12 + (rideBoard ? .128+.075*rideBoard.manual : 0), crouch: ferry || !!touch || frameChild?.atStones || (!!Mo&&mu<=.14) || !!jarCrouch || bikeOn && !cartOn || !!(rideBoard && rideBoard.air) || !!(P.workout && P.workout.down) || (allowStance&&P.stance === 'crouch'), crawl: !ferry&&!stitches&&allowStance&&P.stance === 'crawl', pick: P.pickAt && !P.dead ? Math.min(1, (performance.now() - P.pickAt) / 800) : 0, pickAt: P.pickAt ? pickPt.set(P.pickX / TS, 0, P.pickY / TS) : null, jog: P.workout && P.workout.k === 'run' ? 1.5 + (P.workout.pace || 0) * 3.5 : 0, roll: bikeOn && drv ? drv.roll||0 : rideBoard ? -.24*rideBoard.manual : 0, pitch: vault ? -.33*Math.sin(vault*Math.PI) : bikeOn ? (cartOn ? 0 : 0.18) : rideBoard ? bank*.55 + rideBoard.settle*.08 : 0, alt: vault ? windowLift : drop<1 ? 1.26*(1-drop*drop) : P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.5 : 1.36) * PS : cartOn ? -.246 : P.sit ? (P.sit.step ? (frameChild?.stepLesson ? 0 : STEP_SIT) : -.2) : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: !!P.sit || !!P.car || !!G.onBus || P.riding || P.dead || !!rideBoard || !!(P.pk && P.pk.mode === 'fly'), snap: bikeOn || witness || claw ? 40 : rideBoard ? (rideBoard.trick && rideBoard.trick.k === 'spin' ? 1000 : 10) : 16, hide: (!!G.inspect && !firstToll) || !!G.watchman || blink || (!!P.car && !bikeOn) || !!G.onBus, dance: G.photoPose === 'dance' || !!G.dancing, talk: G.photoPose === 'talk' || !!P.cutTalk || !!(claw&&(claw.t<1.59||claw.t>4.33&&claw.t<5.24)), cast: (!!G.casting && !P.riding) || !!G.burstCine || G.photoPose === 'cast' || !!(P.pk && P.pk.mode === 'zip') });
     if(lampEscort&&me){
       if(opening.seen.rest==='shoulder'){
         me.ch.bones['DEF-upper_armR'].localToWorld(fordWrist.set(0,-.035,0));
@@ -5280,6 +5311,9 @@ export async function createR3D(G) {
 
   /* ---------- lights that follow the nearest fires and lamps ---------- */
   const heroFill = lean ? null : new T.PointLight(0xe6e2ff, 0, 3.6, 1.5); if (heroFill) scene.add(heroFill); /* a soft light that travels with the hero, so a small dark figure still reads against dusk grass */
+  // On recovery and saver builds borrow a slot from the three closest
+  // lights for the cutaway. Do not add lights or compile another shader.
+  const partingLight=heroFill||{position:new T.Vector3(),intensity:0};
   const LN = lean ? 3 : 5, lamps = Array.from({ length: LN }, () => { const l = new T.PointLight(0xffffff, 0, 10, 1.3); scene.add(l); return l; });
   // Maintain only the nearest lights that can reach the view. Recycle the
   // last slot on insertion and preserve submission order at equal distances.
@@ -6521,14 +6555,16 @@ export async function createR3D(G) {
       (storyCamera?.action==='stitches'||storyCamera?.action==='ferry') ? .76 : 0;
     // Bring the existing fill down to eye level for the last exchange.
     // A light directly above the brow leaves both faces in shadow.
+    const parting=storyCamera?.id==='last-seal'||storyCamera?.id==='cine-birches'||storyCamera?.id==='birch-return';
     if(heroFill&&(keepsake||storyCamera?.bolt)){
       heroFill.intensity=0;
-    }else if(heroFill&&(storyCamera?.id==='last-seal'||storyCamera?.id==='cine-birches'||storyCamera?.id==='birch-return')){
+    }else if(parting){
       const inside=storyCamera.id==='last-seal';
-      heroFill.position.copy(tgt).lerp(camera.position,.79);
-      heroFill.position.y=tgt.y+(inside?.38:.29);
-      heroFill.position.x+=inside?.34:-.31;
-      heroFill.intensity=inside?2.85:storyCamera.dist<1.3?2.25:5.4;
+      const key=partingLight.position;
+      key.copy(tgt).lerp(camera.position,.79);
+      key.y=tgt.y+(inside?.38:.29);
+      key.x+=inside?.34:-.31;
+      partingLight.intensity=inside?2.85:storyCamera.dist<1.3?2.25:5.4;
     }else if(heroFill&&storyCamera?.post!=null){
       heroFill.position.copy(tgt).lerp(camera.position,.54);
       heroFill.position.y+=.37;
@@ -6710,6 +6746,10 @@ export async function createR3D(G) {
     // the world
     // chunks: which 16 x 16 squares are in view this frame. When that changes (you turn or walk on), refill at once so nothing pops in late
     viewFrustum.setFromProjectionMatrix(viewMatrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+    if(parting&&!heroFill){
+      const {x,y,z}=partingLight.position;
+      lightAt(x,y,z,0xe6e2ff,partingLight.intensity,3.6);
+    }
     updateShadowHull();
     cityW?.selectVisible(viewFrustum,shadowsLive,shadowHull,hullCount);
     sigFx?.body.selectVisible(viewFrustum,shadowsLive,shadowHull,hullCount);
