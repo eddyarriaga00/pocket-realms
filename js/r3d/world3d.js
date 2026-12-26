@@ -1,3 +1,4 @@
+import {firingRoom,kilnPaving} from './cinderfall.js';
 import {bladeTrail} from './blade-trails.js';
 import {insertCamera} from './inserts.js';
 import {noticeSuperior} from '../eclipse/standing.js';
@@ -328,7 +329,7 @@ export async function createR3D(G) {
       const hill = inl === 0 ? 0 : (sm(vn(i * 0.035 + 11, j * 0.035 + 5), 0.3, 0.85) * 2.4 + vn(i * 0.09, j * 0.09) * 0.7) * inl, high = sm(dHi[k], 0, 7) * 2.6 + (dHi[k] > 0 ? 0.3 : 0);
       const shoulder = t >= GRASS ? sm(5 - dTo[k], 0, 5) * 0.9 * inl : 0; // the land climbs towards every crag
       return (t === SHORE ? 0.05 : 0.22) + hill + high + shoulder + (coastalRise&&i>445&&i<472?headland(i+.5,j+.5)*inl:0) + (t !== STONE ? 0 : cave[k] ? 0.25 : peak(k)); };
-    const CY = liveCity(), flats = [CY ? [CY.si + 0.5, CY.sj + 0.5, CY.EXT + 3.5, CY.EXT + 11, 1] : [world.spawn.x / TS, world.spawn.y / TS, world.town ? 17 : 5, world.town ? 24 : 10, 0]]; if (world.trial) flats.push([world.trial.x / TS, world.trial.y / TS, 5, 9, 0]); for (const h of (world.town && world.town.hamlets) || []) flats.push([h.i + 0.5, h.j + 0.5, 15.5, 25, 0]); // each outlying town stands on its own level ground // the city is built on one flat square
+    const CY = liveCity(), grade=CY||world.town?.kiln, flats = [grade ? [grade.si + 0.5, grade.sj + 0.5, grade.EXT + 3.5, grade.EXT + 11, 1] : [world.spawn.x / TS, world.spawn.y / TS, world.town ? 17 : 5, world.town ? 24 : 10, 0]]; if (world.trial) flats.push([world.trial.x / TS, world.trial.y / TS, 5, 9, 0]); for (const h of (world.town && world.town.hamlets) || []) flats.push([h.i + 0.5, h.j + 0.5, 15.5, 25, 0]); // each outlying town stands on its own level ground // the city is built on one flat square
     for (const q of world.sites) flats.push([q.x/TS,q.y/TS+2,4.8,7,1]);
     for (const q of world.coast) flats.push([q.i+.5,q.j+.5,7,11,1]);
     // Include the shop, sign footing and both pump islands in one grade.
@@ -539,6 +540,7 @@ export async function createR3D(G) {
     }
     yield .8;
     lights.rebuild(world.coast,hRaw,world.sites);
+    if(world.town?.kiln)land.add(kilnPaving(world.spawn.x/TS,world.spawn.y/TS,hRaw));
     if(coastalRise){
       lookout=gullRock(gy(crag.x*TS,(crag.z+.43)*TS));
       land.add(lookout);
@@ -1556,7 +1558,7 @@ export async function createR3D(G) {
   const keepsakeOrigin=new T.Vector3();
   function roomDraw(dt, t) {
     const v = G.room; if (!v) { if (roomFx) roomFx.g.visible = false; return; }
-    const key=v.key+'|'+(v.title||'')+(v.L.sendoff?'|sendoff':v.L.house?.family&&v.L.house.alarm?'|breach':v.L.house?.recovery?'|guests':v.L.alone?'|winter':'');
+    const key=v.key+(v.L.kiln?'|kiln':'')+'|'+(v.title||'')+(v.L.sendoff?'|sendoff':v.L.house?.family&&v.L.house.alarm?'|breach':v.L.house?.recovery?'|guests':v.L.alone?'|winter':'');
     if(roomKey!==key){
       if(roomFx){scene.remove(roomFx.g);roomFx.dispose();}
       roomFx=buildRoom(v.L,tm,glowTex,v.title);
@@ -1722,7 +1724,7 @@ export async function createR3D(G) {
   }
   function roomFolk(dt) {
     const v = G.room; if (!v) return; const P = G.P;
-    v.L.people.forEach(([n, x, y, yaw, l, o], i) => { const id = v.key + i + n; let e = roomMen.get(id); if (!e) { const { dance, ...oo } = o || {}; e = { name: n, look: look3(l, { sword: false, avatar: 1 + (n.length + i) % 6, face: (n.length + i) % 5, modern: 1 + (n.length % 4), boots: '#2a2f3c', ...oo }) }; roomMen.set(id, e); }
+    v.L.people.forEach(([n, x, y, yaw, l, o], i) => { const id = (v.L.kiln?'kiln:':'') + v.key + i + n; let e = roomMen.get(id); if (!e) { const { dance, ...oo } = o || {}; e = { name: n, look: look3(l, { sword: false, avatar: 1 + (n.length + i) % 6, face: (n.length + i) % 5, modern: 1 + (n.length % 4), boots: '#2a2f3c', ...oo }) }; roomMen.set(id, e); }
       const px = (v.x + x) * TS, py = (v.y + y) * TS, dn = !!(o && o.dance), near = !dn && Math.hypot(P.x - px, P.y - py) < 3.2 * TS; person(e, e.look, px, py, near ? Math.atan2(P.x - px, P.y - py) : yaw + (dn ? Math.sin(G.time * 0.8 + i) * 0.5 : 0), dt, { idleYaw: yaw, talk: v.say === n + x, dance: dn, snap: 5, always: true }); });
   }
   // your own things: a book bag on your back, and an umbrella over you in the rain
@@ -3111,7 +3113,9 @@ export async function createR3D(G) {
   const collegeLooks=new Map();
   for(const [id,{avatar,relation}] of termCast)
     collegeLooks.set(id,look3({avatar},{sword:false,age:18,relation}));
+  const varaLook=look3({avatar:3},{sword:false,age:18,relation:'Vara'});
   function residentLook(actor,npc){
+    if(npc&&world.town?.kiln&&actor.id==='vara')return varaLook;
     if(npc && G.P.stats.lostForest?.college && collegeLooks.has(actor.id))return collegeLooks.get(actor.id);
     const src=actor.look, prev=residents.get(actor);
     const length=actor.name.length, city=FL===1&&!G.P.stats.lostForest?.campaign;
@@ -5862,7 +5866,7 @@ export async function createR3D(G) {
   let boundFactory,boundPending=false,boundRetry=0;
   const clearing=new T.Group(),borough=new T.Group();
   scene.add(clearing,borough);
-  let register,measure,watchBackdrop;
+  let register,kilnRoom,measure,watchBackdrop;
   // A neutral sweep behind the live rig. Draw it at the far plane on
   // the portrait layer so grass and navigation marks never cover the face.
   function watchStudio(){
@@ -6193,7 +6197,7 @@ export async function createR3D(G) {
     // is still and the regular three-frame refill isn't due yet.
     const kitArrived=KIT.ready && !kitIn && world;
     if (kitArrived) { releaseFoliage(); makeNature(); makeDeco(); lastGrass.set(1e9, 0, 0); }
-    if (CITY.ready && !cityIn && world) { cityIn = true; for (const [o, m] of props) if (o.model || o.type === 'bldg' || o.type === 'car' || o.type === 'tlight' || o.city || o.truck) { if (m) scene.remove(m); props.delete(o); } makeTraffic(); } // the plain blocks give way to the city kit
+    if (CITY.ready && !cityIn && world) { cityIn = true; for (const [o, m] of props) if (o.model || (o.type === 'bldg'&&!o.kiln) || o.type === 'car' || o.type === 'tlight' || o.city || o.truck) { if (m) scene.remove(m); props.delete(o); } makeTraffic(); } // the plain blocks give way to the city kit
     if (VILLAGE.ready && !vilIn) { vilIn = true; for (const [o, m] of props) if ((o.type === 'house' || o.type === 'stall') && m && !m.userData.kit) { scene.remove(m); props.delete(o); } } // the drawn houses give way to the kit's
     const P = G.P, t = G.time; UT.value = t; lightCount = 0;
     // Integrate changes in wind speed without snapping the canopy when the
@@ -6471,7 +6475,7 @@ export async function createR3D(G) {
             const ns=Math.abs(m.rotation.y)>1;
             clearance.box(x,z,ns?.115:.51,ns?.51:.115,hRaw(x,z),o.type==='wall'?1.72:.91);
           }
-        }else if(o.type==='house'&&o.rect&&!blocks){
+        }else if((o.type==='house'||o.kiln&&o.type==='bldg')&&o.rect&&!blocks){
           const [i,j,w,d]=o.rect,x=i+w*.5,z=j+d*.5;
           if(Math.abs(x-px)<reach+w*.5&&Math.abs(z-pz)<reach+d*.5)
             clearance.box(x,z,w*.5,d*.5,hRaw(x,z),4.2);
@@ -7142,18 +7146,21 @@ export async function createR3D(G) {
       rim.position.copy(look);rim.position.x+=.96;rim.position.y+=.82;rim.position.z+=.56;
       rim.color.set(moon?0xffb679:0xc5dbff);rim.intensity=1.9;rim.distance=4;
     }
-    // Use the register only during the first seven field-book conversations.
+    // Isolate each speaking room from passers-by and outdoor props.
     // Keep the outdoor scene, save coordinates and orbit intact between pages.
     const castMember=registerView&&chars.get(G.cine);
     const mask=camera.layers.mask;
     if(castMember){
-      if(!register){
-        register=makeRegister();scene.add(register);
+      const firing=G.cine.id==='vara';
+      if(!register&&!kilnRoom){
         for(const light of [hemi,sun,...lamps])light.layers.enable(2);
       }
       const b=castMember.ch.root;
       framedSpeaker=frameRig(framedSpeaker,b);
-      register.position.copy(b.position);
+      if(firing&&!kilnRoom){kilnRoom=firingRoom();scene.add(kilnRoom)}
+      if(!firing&&!register){register=makeRegister();scene.add(register)}
+      const interior=firing?kilnRoom:register;
+      interior.position.copy(b.position);
       // Outdoor lights are rebuilt every frame. Reuse their slots for a
       // warm key and cool window fill without compiling a new light count.
       hemi.color.set(0xbfc9e5);hemi.groundColor.set(0x766888);
@@ -7165,10 +7172,11 @@ export async function createR3D(G) {
       key.position.set(b.position.x+along-.67*across,b.position.y+1.61,b.position.z+across+.67*along);
       key.color.set(0xffd7b4);key.intensity=3.7;key.distance=6;
       rim.position.set(b.position.x-.42*along+.85*across,b.position.y+1.57,b.position.z-.42*across-.85*along);
-      rim.color.set(0x85aaff);rim.intensity=2.55;rim.distance=5;
+      if(firing)interior.rotation.y=lens;
+      rim.color.set(firing?0xff8536:0x85aaff);rim.intensity=firing?3.8:2.55;rim.distance=5;
       if(G.measureScene&&!measure)measure=mountMeasure(register);
       measure?.(G.measureScene,b.position,camera.position,G.gentle?1:dt,P.stats.lostForest?.signature,P.name);
-      register.visible=true;
+      interior.visible=true;
       camera.layers.set(2);
     }else if(framedSpeaker){
       framedSpeaker=frameRig(framedSpeaker,null);
@@ -7210,6 +7218,7 @@ export async function createR3D(G) {
       camera.layers.mask=mask;
       if(G.watchman){camera.zoom=1;camera.updateProjectionMatrix()}
       if(register)register.visible=false;
+      if(kilnRoom)kilnRoom.visible=false;
     }
     if (sightScene.visible) { const ac = R.autoClear; R.autoClear = false; R.setRenderTarget(null); R.clearDepth(); R.render(sightScene, camera); R.autoClear = ac; } // drawn over everything: seen through walls
   }

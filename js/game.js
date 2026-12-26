@@ -1,3 +1,4 @@
+import {settleAshgrove} from './eclipse/cinderfall.js';
 import {watchRoster,restoreWatch,recordDefeat} from './eclipse/west-watch.js';
 import {currentInsert} from './eclipse/insert.js';
 import {personalTerms} from './eclipse/personal-history.js';
@@ -286,9 +287,11 @@ function markSession(active) {
   } catch {}
 }
 try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch {}
+let openingJourney;
 let FLOOR = (() => {
   try {
     const s=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');
+    openingJourney=s?.stats?.lostForest;
     if(!s || (s.stats?.lostForest?.campaign&&!s.stats.lostForest.done&&!s.stats.lostForest.away))return 1;
     const q=+new URLSearchParams(location.search).get('floor');
     return FLOORS[q]?q:FLOORS[s.floor]?s.floor:1;
@@ -306,7 +309,8 @@ async function showTerrain(stage){
   if(globalThis.scheduler?.yield)await globalThis.scheduler.yield();
   else await new Promise(resolve=>setTimeout(resolve,0));
 }
-let world = await openingWorld(FLOORS[FLOOR].seed,FLOOR,showTerrain);
+let world = settleAshgrove(await openingWorld(FLOORS[FLOOR].seed,FLOOR,showTerrain),openingJourney);
+openingJourney=null;
 await showTerrain(19);
 /* ---------- data ---------- */
 const ITEMS = Object.keys(ITEM_NAMES);
@@ -3077,7 +3081,7 @@ function enterFloor(f) {
   if (RESCUE.on) RESCUE.end();
   P.floors[FLOOR] = floorData();
   FLOOR = P.floor = f; P.maxFloor = Math.max(P.maxFloor, f); net.floor = f; net.peers.clear();
-  world = genWorld(FLOORS[f].seed, f); placeNpcs(); closeTalk();
+  world = settleAshgrove(genWorld(FLOORS[f].seed, f),P.stats.lostForest); placeNpcs(); closeTalk();
   restoreFloor(P.floors[f]);
   // Clear in place so renderers and combat systems also lose old references.
   for (const list of [
@@ -3498,6 +3502,11 @@ function useAction() {
   }
   if (P.sit && !(P.sit.step && CH.sat)) { const _a = { k: 'Stand' }; if (useOk(_a)) return _a; }
   if(!tale){ const vm = !boss && !P.pk && !P.car && nearObj(o => o.type === 'furn' && o.kind === 'vend', 22); if (vm) { const _a = { k: 'Drink', vm }; if (useOk(_a)) return _a; } }
+  // Benches near the archive must never steal the door prompt.
+  if(world.town?.kiln&&!boss&&!P.car){
+    const door=ROOM.near(roomBuildings(tale));
+    if(door&&useOk(door))return door;
+  }
   { const bn = !boss && !P.pk && !P.car && !P.riding && nearObj(o => o.type === 'furn' && o.kind === 'bench', 20); if (bn) { const _a = { k: 'Sit', bn }; if (useOk(_a)) return _a; } }
   if(!tale){
     { const fs = !boss && !P.pk && nearest('stall', P.x, P.y, 34); if (fs && fs.truck) { const _a = { k: 'Order', fs }; if (useOk(_a)) return _a; } }
@@ -5966,7 +5975,7 @@ function cineStart(n, q, st) {
   if(!P.stats.lostForest?.college && st==='offer' && q.id==='s1' && P.stats.opening?.done && !P.stats.opening.skipped)
     speech="Zero. That’s what my reader says. See the three patches of static past the city lights? Break those slimes and let me scan you again. If that number changes, we’ll know you can grow without a licence.";
   if(!P.stats.lostForest?.college && st==='offer' && q.id==='s2' && bramMemory(P.stats.opening))speech=bramMemory(P.stats.opening)+' '+speech;
-  const register=!!P.stats.lostForest?.college&&q.ch<=13;
+  const register=!!P.stats.lostForest?.college&&(q.ch<=13||world.town?.kiln&&n.id==='vara');
   document.body.classList.toggle('registerTalk',register);
   cine = { n, q, st, pages: cinePages(speech), i: 0, k: 0, margin: false, register };
   $('#cine').setAttribute('aria-hidden','false'); document.body.classList.add('scene'); paused = true; holdAtk = false; input.x = input.y = 0;
@@ -7246,6 +7255,9 @@ function updateEnemies(dt) {
   const protectedPlayer=warded();
   for (const e of enemies) {
     if(e.dead&&e.west)continue;
+    // The watch desk is in a separate room. Suspend a distant contract or
+    // outpost wave until the player reaches the field outside the ward.
+    if((e.kilnWrit||e.raid&&world.town?.kiln)&&dist(e,P)>440)continue;
     e.t += dt; e.hit = Math.max(0, e.hit - dt); if (e.wb || e.wbPart) { e.kx = e.ky = 0; continue; } // the world boss runs itself
     if (e.kx || e.ky) { move(e, e.kx * dt, e.ky * dt, 3); e.kx *= Math.pow(0.002, dt); e.ky *= Math.pow(0.002, dt); if (Math.abs(e.kx) + Math.abs(e.ky) < 2) e.kx = e.ky = 0; }
     if (e.shield && e.shield.flash > 0) e.shield.flash -= dt;
@@ -7391,7 +7403,7 @@ function updateEnemies(dt) {
         if (!wallAt(nx, ny)) { e.x = nx; e.y = ny; }
       }
     }
-    if (dist(e, P) > 440) e.dead = true;
+    if (!e.kilnWrit&&!(e.raid&&world.town?.kiln)&&dist(e,P)>440)e.dead=true;
   }
   enemies = enemies.filter(e => !e.dead);
   if (P.target && P.target.dead) P.target = null;
@@ -8915,7 +8927,10 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
   if(exploring&&!tracked&&!run)h='';
   const quiet=ROOM.quietHome;
   document.body.classList.toggle('quietCottage',quiet);
-  if(ROOM.chapter){
+  const local=ROOM.kilnHint;
+  if(local){
+    h='<div class="obj"><b>'+jesc(local.name)+'</b>'+gps+'</div><small id="storyHint">'+jesc(local.sub)+'</small>';
+  }else if(ROOM.chapter){
     const [name,hint]=chapterHint(P.stats.lostForest,true);
     h='<div class="obj hearthGoal"><b>'+name+'</b>'+(quiet?'':gps)+'</div><small id="storyHint">'+hint+'</small>';
   }
@@ -9314,7 +9329,7 @@ const cityFloor = () => !!(world.town && world.town.city);
 function nearWalker() { const L = r3 && r3.walkers ? r3.walkers() : []; let best = null, bd = 26; L.forEach((w, i) => { if (w.hide || w.panic > 0 || w.cross) return; const d = Math.hypot(w.x * T - P.x, w.z * T - P.y); if (d < bd) { bd = d; best = [w, i]; } }); return best; }
 const GATE_AT = new WeakMap(), WEST_AT = new WeakMap();
 function gateAt() {
-  if (!cityFloor()) return null;
+  if (!cityFloor()&&!world.town?.kiln) return null;
   return findGate();
 }
 function westSite(){
@@ -9372,7 +9387,7 @@ function warded(at=P) {
 const nearWard=(x,y,pad)=>!!world.wards.at(x/T,y/T,pad);
 function wildHit(n, x, y, cause = 'Monster attack') { if (!warded()) hurt(n, x, y, cause); }
 function cityGuard() {
-  if (!cityFloor()) return;
+  if (!cityFloor()&&!world.town?.kiln) return;
   for (const e of enemies) {
     if (e.dead || e.gang || e.kind === 'hare' || e.trial || e.ramp || e.spire || e.rift || e.wb || e.wbPart || !warded(e)) continue;
     if (e.raid && gateAt()) {
@@ -9616,7 +9631,10 @@ const WB = initWorldBoss({ P, T, sfx, toast, banner, cut: cutPlay, burst, float,
   bar: (on, name, sub) => { const b = $('#bossbar'); if (!on) { if (!boss) { b.classList.remove('on', 'wb'); document.body.classList.remove('boss'); } return; } b.querySelector('b').textContent = name; b.querySelector('small').textContent = sub; b.classList.remove('stag'); b.classList.add('on', 'wb'); b.style.top = $('#pframe').getBoundingClientRect().bottom / UIZ + 6 + 'px'; document.body.classList.add('boss'); },
   busy: () => boss || trial || duel || raid ? 'Not now. Finish the fight first.' : null });
 const FAUNA = initFauna({ inB: (x, y) => SITE.inB(x / T, y / T, 0.35), lane: (x, y) => SITE.lane(x / T, y / T), P, T, sfx, toast, burst, float, rand, world: () => world, city: () => world.town && world.town.city || null, floor: () => FLOOR, onPet: () => { P.stats.petted = (P.stats.petted || 0) + 1; } });
-const CIVIC = initCivic({ P, $, esc, sfx, toast, banner, give, gainXP, addGp, save, cash, T, skill: (k, n) => SK.gain(k, n), setMark: m => setMark(m), spot: (lo, hi) => citySpot(lo, hi), clockDay: () => clock.day, feat: () => checkFeats(),
+const CIVIC = initCivic({ kiln:()=>!!world.town?.kiln, P, $, esc, sfx, toast, banner, give, gainXP, addGp, save, cash, T, skill: (k, n) => SK.gain(k, n), setMark: m => setMark(m), spot: (lo, hi) => {
+    const gate=world.town?.kiln&&gateAt();
+    return gate?{x:gate.x/T,y:gate.y/T}:citySpot(lo,hi);
+  }, clockDay: () => clock.day, feat: () => checkFeats(),
   heal: () => { P.hp = P.maxHp; burst(P.x, P.y - 10, '#7be08f', 14, 40); float(P.x, P.y - 30, 'Full HP', '#7be08f'); },
   alive: e => !!e && !e.dead && enemies.includes(e),
   spawnBoss: (kind, x, y, k, name) => { const e = mkEnemy(kind, x, y, true); e.fromBoss = true; e.rare = name; e.hp = e.max = Math.round(e.max * k + P.lvl * 3); enemies.push(e); return e; } });
@@ -13472,7 +13490,7 @@ const G3 = {
   fwSound: (k, x, z) => { const d = Math.hypot(x * T - P.x, z * T - P.y) / T; setTimeout(() => sfx(k === 'boom' ? (d < 58 ? 'fwBoom' : 'fwFar') : 'fwLaunch'), Math.min(2500, d * 22)); if (k === 'boom' && !(P.stats.fwSeen === clock.day)) { P.stats.fwSeen = clock.day; P.stats.fireworks = (P.stats.fireworks || 0) + 1; toast('Fireworks over Aozora! Drag the view upward to watch.', 3400); } }, get ice() { return ice; }, shardsNear: (x, y, r) => SHARDS.visible(x, y, r), auraOf: e => ELEM.aura(e), shieldOf: e => e.shield ? { el: e.shield.el, k: e.shield.hp / e.shield.max, f: e.shield.flash || 0 } : null, get stars() { return WANTED.stars; }, get impacts() { return impacts; }, get critters() { return critters; },
   eVar, get thugs() { return BRAWL.view(); }, get workout() { return P.workout; }, get glider() { return GLD.on; }, get fishing(){return fishing;}, get board() { return SKATE.view(); }, get cut() { return !SET.reduceMotion && CUTS && CUTS.view(); }, get cinePage() { return cine ? (cine.margin ? 9 : cine.i) : -1; }, get fightMarks() { return BRAWL.marks(); }, get ribbons() { return ribbons; }, get ghosts() { return ghosts; }, get rooms() { return rooms; },
   get measureScene(){return this.registerScene&&cine.q.id==='s6'&&cine.st},
-  get registerScene(){return !!cine?.register&&!SET.reduceMotion&&FLOOR===1&&!G3.indoor},
+  get registerScene(){return !!cine?.register&&!SET.reduceMotion&&(FLOOR===1||world.town?.kiln&&cine.n.id==='vara')&&!G3.indoor},
   get cineSpeaking(){return !!cine&&!cine.margin&&cine.k<cine.pages[cine.i].length},
   get trial() { return trial; }, get indoor() { return indoor || KON.inside || SUB.inside || HOME.inside || ROOM.inside; }, get talkNpc() { return talkNpc; }, get cine() { if (SET.reduceMotion) return null; return (cine && cine.n) || (BOND && BOND.focus) || null; }, get target() { const t = P.target; return t && !t.dead && !P.dead ? t : null; },
   get building(){return buildOn && !P.dead;},

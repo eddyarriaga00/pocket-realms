@@ -66,7 +66,7 @@ export function buildRoom(L, sharedMaterial, glowTex, title) {
     slab.addGroup(0,12,0);
     slab.addGroup(12,6,1);
     slab.addGroup(18,18,0);
-    const f = new T.Mesh(slab, [s,new T.MeshLambertMaterial({map:ft,color:L.chapter?0xbba2a4:0xffffff})]); f.position.set(W / 2, -0.15, depth / 2); f.receiveShadow = true; g.add(f); }
+    const f = new T.Mesh(slab, [s,new T.MeshLambertMaterial({map:ft,color:L.chapter?0xbba2a4:L.kiln?0xac9290:0xffffff})]); f.position.set(W / 2, -0.15, depth / 2); f.receiveShadow = true; g.add(f); }
   const wallM = lam(L.wall), capM = L.chapter ? lam('#1e130d') : basic('#14182a'), t = 0.2;
   const wall = (w, h, d, x, y, z) => { box(w, h, d, x, y, z, wallM, false); box(w + 0.02, 0.05, d + 0.02, x, y + h / 2 + 0.025, z, capM, false); };
   if(L.chapter==='keeperHome'){
@@ -80,7 +80,7 @@ export function buildRoom(L, sharedMaterial, glowTex, title) {
     for(const x of [3,11])plane(6,SWH,wallM,x,SWH/2,H,Math.PI);
   }
   for (const [w, d, x, z] of [[W, 0.02, W / 2, 0.01], [0.02, H, 0.01, H / 2], [0.02, H, W - 0.01, H / 2]]) { box(w, 0.08, d, x, L.dark ? 2.2 : 0.04, z, L.chapter ? lam('#24160f') : basic(acc), false); if (L.dark) box(w, 0.05, d, x, 0.4, z, basic('#5fe0c8'), false); else if (!L.chapter) box(w, 0.06, d, x, 1.9, z, basic(acc), false); }
-  box(2.1, 0.012, 1.0, 7, 0.006, H - 0.5, lam('#3a4152'), false);
+  box(2.1, 0.012, 1.0, 7, 0.006, H - 0.5, lam(L.kiln?'#613528':'#3a4152'), false);
   roomCeiling(g,W,H,WH,L.chapter ? '#362124' : '#343241',L.chapter==='keeperHome');
   const voidM = basic('#0b0d16', { fog: false }); for (const [w, d, x, z, y] of [[160, 70, W / 2, -35 - t, WH + 0.02], [70, H + t * 2, -35 - t, H / 2, WH + 0.02], [70, H + t * 2, W + 35 + t, H / 2, WH + 0.02]]) { const v = new T.Mesh(new T.PlaneGeometry(w, d).rotateX(-Math.PI / 2), voidM); v.position.set(x, y, z); g.add(v); }
   { const v = new T.Mesh(new T.PlaneGeometry(200, 200).rotateX(-Math.PI / 2), voidM); v.position.set(W / 2, -0.32, H / 2); g.add(v); }
@@ -92,7 +92,28 @@ export function buildRoom(L, sharedMaterial, glowTex, title) {
     furnishChapter(L,g,shapes,canvasTex,glows,spin);
     return {g,dispose,glows,screens,spin,floorT};
   }
-  if(L.name==='Coast cottage'){
+  if(L.kiln){
+    // Shared instance buffer for the carved uprights, sill lamps, cross
+    // beams and inlaid threshold. None of these change room collision.
+    const dark='#472a24',wood='#774335',gold='#d39450';
+    for(const side of [-1,1]){
+      const x=W/2+side*(W/2-.11);
+      for(let i=0;i<6;i++){
+        const z=.18+i*1.88;
+        addI(x,WH/2,z,.21,WH,.24,dark);
+        for(const y of [.44,2.21])addI(x,y,z,.24,.06,.29,gold);
+        if(i%2){
+          addI(x-side*.13,1.68,z,.22,.42,.245,'#ffc164');
+          for(const y of [1.45,1.92])addI(x-side*.13,y,z,.28,.065,.31,dark);
+        }
+      }
+      for(const dx of [2.2,5.1])addI(W/2+side*dx,WH/2,.067,.18,WH,.13,dark);
+      for(const y of [.34,.49,2.33])addI(x,y,H/2,.17,.075,H,wood);
+      for(const z of [H-.93,H-.85,H-.17,H-.09])addI(7+side*.51,.016,z,1.02,.005,.025,gold);
+    }
+    for(const y of [.34,.48,2.42])addI(W/2,y,.059,W,.12,.11,dark);
+  }
+  if(L.name==='Coast cottage'||L.kiln&&L.name==='Ashwood cottage'){
     // The window sits above the reading chair on the long wall.
     box(.083,1.63,2.41,.063,1.464,8.13,'#683e2e');
     box(.051,1.426,2.16,.119,1.473,8.13,basic('#f6b960'));
@@ -141,10 +162,18 @@ export function buildRoom(L, sharedMaterial, glowTex, title) {
       case 'bulbs': K.bulbs(x, z, o); break;
       case 'cables': K.cables(x, z, o); break;
       case 'shoes': K.shoes(x, z, { ...o, w: lw }); break;
-      case 'counter': box(w, 0.95, d, x, 0.475, z, col); box(w + 0.08, 0.06, d + 0.12, x, 0.98, z, tm('#e8e2d8')); box(w, 0.08, 0.02, x, 0.7, z + d / 2 + 0.01, basic(acc), false); { const r = box(0.3, 0.2, 0.25, x + w / 2 - 0.5, 1.11, z, '#2a2f3c'); const s = box(0.26, 0.14, 0.01, x + w / 2 - 0.5, 1.15, z + 0.13, basic(acc), false); } break;
+      case 'counter':
+        if(L.kiln){
+          addI(x,.325,z,w,.65,d,'#633b2c');
+          addI(x,.685,z,w+.12,.07,d+.08,'#ab734d');
+          for(const y of [.08,.59])addI(x,y,z+d/2,w,.055,.038,'#d39450');
+          for(let i=0;i<=8;i++)addI(x-w/2+w*i/8,.33,z+d/2,.058,.48,.08,'#45271d');
+          break;
+        }
+        box(w, 0.95, d, x, 0.475, z, col); box(w + 0.08, 0.06, d + 0.12, x, 0.98, z, tm('#e8e2d8')); box(w, 0.08, 0.02, x, 0.7, z + d / 2 + 0.01, basic(acc), false); { const r = box(0.3, 0.2, 0.25, x + w / 2 - 0.5, 1.11, z, '#2a2f3c'); const s = box(0.26, 0.14, 0.01, x + w / 2 - 0.5, 1.15, z + 0.13, basic(acc), false); } break;
       case 'board': box(w, 1.1, 0.06, x, 1.4, 0.05, '#a87a52', false); for (let i = 0; i < 7; i++) { const nw = 0.36 + (i % 3) * 0.08; const p = plane(nw, 0.44, o.wanted ? new T.MeshLambertMaterial({ map: textTex('WANTED', '#f4efe2', '#a8323a', 128, 160) }) : lam(['#ffffff', '#ffd6e0', '#cfe8ff', '#e0ffe8'][i % 4]), x - w / 2 + 0.35 + i * (w - 0.6) / 6, 1.4 + ((i % 2) ? 0.22 : -0.2), 0.085); p.rotation.z = (i % 3 - 1) * 0.06; } break;
       case 'screen': { box(w, 1.0, 0.08, x, 1.5, 0.05, '#16181f', false); const s = plane(w - 0.12, 0.88, new T.MeshBasicMaterial({ map: canvasTex(512, 160, (c) => { c.fillStyle = '#0c1226'; c.fillRect(0, 0, 512, 160); c.fillStyle = acc; c.font = '900 30px system-ui'; c.fillText(o.text || '', 20, 40); c.font = '700 22px system-ui'; ['1. KESTREL · S', '2. MIRA · A', '3. YOU · ?', '4. DUUN · B'].forEach((l, i) => { c.fillStyle = i === 2 ? '#ff6ad5' : '#e8eef8'; c.fillText(l, 24 + (i % 2) * 250, 90 + ((i / 2) | 0) * 40); }); }), toneMapped: false }), x, 1.5, 0.1); screens.push(s); } break;
-      case 'logo': plane(w, 0.42, new T.MeshBasicMaterial({ map: textTex(o.text, L.dark ? '#16182a' : '#ffffff', acc), toneMapped: false }), x, 2.15, 0.02); break;
+      case 'logo': plane(w, 0.42, new T.MeshBasicMaterial({ map: textTex(o.text, L.kiln?'#392222':L.dark ? '#16182a' : '#ffffff', acc), toneMapped: false }), x, 2.15, 0.02); break;
       case 'menuboard': { box(w, 0.9, 0.05, x, 1.75, 0.04, '#1c2030', false); plane(w - 0.1, 0.8, new T.MeshBasicMaterial({ map: canvasTex(512, 128, (c) => { c.fillStyle = '#1c2030'; c.fillRect(0, 0, 512, 128); c.fillStyle = '#fff'; c.font = '900 34px system-ui'; c.textAlign = 'center'; c.fillText(title || o.text, 256, 40); c.font = '600 20px system-ui'; c.fillStyle = acc; c.fillText('· · · today’s menu · · ·', 256, 80); c.fillStyle = '#e8eef8'; c.fillText('$1  ·  $3  ·  $4  ·  $6  ·  $7', 256, 112); }), toneMapped: false }), x, 1.75, 0.075); } break;
       case 'sofa': { if (o.side) { const t2 = w; w = d; d = t2; } const s = new T.Group(); s.position.set(x, 0, z); s.rotation.y = o.side ? -Math.PI / 2 : rot; g.add(s); box(w, 0.42, d, 0, 0.21, 0, col, true, s); box(w, 0.5, 0.22, 0, 0.62, d / 2 - 0.11, col, true, s); for (const sx of [-1, 1]) box(0.2, 0.55, d, sx * (w / 2 - 0.1), 0.35, 0, col, true, s); for (let i = 0; i < 2; i++) box(w / 2 - 0.25, 0.08, d - 0.3, (i - 0.5) * (w / 2 - 0.15), 0.46, -0.05, tm('#ffffff'), false, s); } break;
       case 'table': { const h = o.low ? 0.42 : 0.74; if (o.round) cyl(Math.min(w, d) / 2, Math.min(w, d) / 2, 0.05, x, h, z, '#d8c2a8', 20); else box(w, 0.05, d, x, h, z, '#d8c2a8'); cyl(0.05, 0.08, h, x, h / 2, z, '#3a4152', 8);
@@ -163,7 +192,7 @@ export function buildRoom(L, sharedMaterial, glowTex, title) {
       case 'bench': box(w, 0.08, d, x, 0.88, z, '#a87a52'); for (const s of [-1, 1]) box(0.08, 0.86, d - 0.1, x + s * (w / 2 - 0.1), 0.43, z, '#3a4152'); for (let i = 0; i < 4; i++) box(0.25, 0.08, 0.12, x - w / 2 + 0.5 + i * 0.8, 0.96, z, tm(['#9aa4b8', '#ff8a5a', '#2a2f3c', '#c9d2e4'][i]), false); break;
       case 'toolwall': { box(w, 1.3, 0.05, x, 1.45, 0.04, '#d8c2a8', false); for (let i = 0; i < 9; i++) box(0.06 + (i % 3) * 0.05, 0.35 + (i % 2) * 0.2, 0.03, x - w / 2 + 0.3 + i * (w - 0.6) / 8, 1.45, 0.08, tm(i % 3 ? '#5a6274' : '#ff8a5a'), false); } break;
       case 'anvil': box(0.6, 0.12, 0.3, x, 0.75, z, '#2a2f3c'); box(0.3, 0.55, 0.22, x, 0.42, z, '#2a2f3c'); box(0.5, 0.15, 0.4, x, 0.08, z, '#2a2f3c'); break;
-      case 'shelf': { const vert = d > w, L2 = vert ? d : w, D = vert ? w : d; box(w, 2.0, d, x, 1.0, z, tm(o.fill === 'books' ? '#8a5e3a' : '#c9d2e4'));
+      case 'shelf': { const vert = d > w, L2 = vert ? d : w, D = vert ? w : d; box(w, 2.0, d, x, 1.0, z, tm(o.fill === 'books'||L.kiln ? '#8a5e3a' : '#c9d2e4'));
         for (let r = 0; r < 4; r++) { const y = 0.18 + r * 0.46; for (let k = 0.1; k < L2 - 0.1;) { const s = o.fill === 'books' ? 0.06 + Math.random() * 0.05 : o.fill === 'plush' ? 0.3 : 0.18 + Math.random() * 0.1, h = o.fill === 'books' ? 0.26 + Math.random() * 0.1 : o.fill === 'plush' ? 0.24 : 0.14 + Math.random() * 0.12;
           const c = o.fill === 'meds' ? ['#ffffff', '#ffd6e0', '#cfe8ff'][(k * 7 | 0) % 3] : o.fill === 'parts' || o.fill === 'files' ? ['#5a6274', '#9aa4b8', '#3a8fd8', '#c9d2e4'][(k * 7 | 0) % 4] : PAL[(r * 5 + (k * 13 | 0)) % PAL.length];
           const pos = -L2 / 2 + k + s / 2; if (vert) addI(x + (x < 7 ? D / 2 + 0.005 - 0.25 : -D / 2 - 0.005 + 0.25), y + h / 2, z + pos, 0.4, h, s, c); else addI(x + pos, y + h / 2, z + D / 2 - 0.2, s, h, 0.3, c); k += s + 0.02; } } } break;
@@ -175,7 +204,7 @@ export function buildRoom(L, sharedMaterial, glowTex, title) {
       case 'locker': for (let i = 0; i < Math.floor(d / 0.6); i++) { box(w, 1.9, 0.56, x, 0.95, z - d / 2 + 0.3 + i * 0.6, col); box(0.02, 0.3, 0.06, x + w / 2 + 0.005, 1.1, z - d / 2 + 0.45 + i * 0.6, '#c9d2e4', false); } break;
       case 'globe': cyl(0.04, 0.2, 0.7, x, 0.35, z, '#8a5e3a', 8); { const s = new T.Mesh(shapes.sphere(0.28, 18, 12), tm('#3a8fd8')); s.position.set(x, 0.95, z); s.castShadow = true; g.add(s); } break;
       case 'hbed':
-        if(L.name==='Coast cottage'){
+        if(L.name==='Coast cottage'||L.kiln&&L.name==='Ashwood cottage'){
           box(w,.49,d,x,.292,z,'#593025');
           box(w-.08,.21,d-.13,x,.621,z,'#ffedcb');
           box(w-.05,.98,.136,x,.582,z-d/2+.076,'#713c28');
@@ -242,10 +271,10 @@ export function buildRoom(L, sharedMaterial, glowTex, title) {
   const set = L.clutter || ['cup', 'phone', 'plate'];
   for (const [type, x, z, w, d, o] of L.pieces) { if (o.bare) continue;
     if (type === 'table') K.surface(x, z, w * (o.round ? 0.68 : 1), d * (o.round ? 0.68 : 1), (o.low ? 0.42 : 0.74) + 0.025, set, o.low ? 2 : undefined);
-    else if (type === 'counter') { if (w > d) K.surface(x - 0.45, z, w - 1.1, d * 0.75, 1.01, L.counter || set); else K.surface(x, z - 0.4, w * 0.75, d - 1.1, 1.01, L.counter || set); }
+    else if (type === 'counter') { if (w > d) K.surface(x - 0.45, z, w - 1.1, d * 0.75, L.kiln?.725:1.01, L.counter || set); else K.surface(x, z - 0.4, w * 0.75, d - 1.1, L.kiln?.725:1.01, L.counter || set); }
     else if (type === 'desk') K.surface(x + (o.pc ? 0.45 : 0), z + 0.08, w * (o.pc ? 0.4 : 0.85), d * 0.65, 0.765, L.desk || ['cup', 'phone', 'book', 'laptop'], o.pc ? 1 : 3);
-    else if (type === 'sdesk') K.surface(x, z, w * 0.72, d * 0.65, 0.70, ['book', 'phone', 'can', 'book'], 2);
-    else if (type === 'bench') K.surface(x, z, w * 0.9, d * 0.75, 0.92, ['bottle', 'can', 'cup'], 3); }
+    else if (type === 'sdesk') K.surface(x, z, w * 0.72, d * 0.65, 0.70, L.kiln ? ['book','cup'] : ['book', 'phone', 'can', 'book'], 2);
+    else if (type === 'bench') K.surface(x, z, w * 0.9, d * 0.75, 0.92, L.kiln ? ['bottle','cup'] : ['bottle', 'can', 'cup'], 3); }
   K.finish();
   if (inst.length) { const im = new T.InstancedMesh(shapes.box(1, 1, 1), new T.MeshLambertMaterial(), inst.length), m4 = new T.Matrix4(), c = new T.Color(); inst.forEach(([x, y, z, w, h, d, col], i) => { m4.makeScale(w, h, d); m4.setPosition(x, y, z); im.setMatrixAt(i, m4); im.setColorAt(i, c.set(col)); }); im.castShadow = true; im.receiveShadow = true; g.add(im); }
   return { g, dispose, glows: glows.concat(K.glows), screens, spin, floorT, tick: K.tick };

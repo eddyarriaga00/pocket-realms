@@ -1,3 +1,4 @@
+import {houses,kilnBooks,writs} from './eclipse/kiln-rooms.js';
 // Aozora's civic block: the Academy (classes that make you better at things for good), the Library (books, lore and
 // a quiet hour of study), the Hospital (patched up, and tonics at cost) and the Police (a bounty board of named
 // troublemakers, each one marked on your GPS). One panel, opened at the door.
@@ -47,21 +48,26 @@ export function initCivic(api) {
         return `<div class="cv-row ${done ? 'done' : ''}"><i>${c.ic}</i><div><b>${esc(c.name)}</b><small>${esc(c.who)} · ${done ? grade(m) + ' · ' + m + '/30 · ' + c.does : 'Passing grants: ' + c.does}</small><span class="cl-pips">${[0, 1, 2].map(k => `<u class="${k < n ? 'on' : ''}"></u>`).join('')}</span></div>${done ? '<em>Passed</em>' : left ? `<button data-lec="${c.id}">${f.term.pages?.[c.id]?'Resume':'Attend'}</button>` : '<em class="lock">Tomorrow</em>'}</div>`; }).join(''); }
 
   const perk = k => !!C().perks[k];
+  const kiln=()=>!!api.kiln?.();
+  const shelf=()=>kiln()?kilnBooks:BOOKS;
   function view(kind) {
-    const col = kind === 'school' && enrolled(), L = col ? { name: 'Aetheris College of Magic', sub: 'Lecture notes · two per day', ic: '✧', col: '#b47cff', col2: '#5a2f8a' } : PLACES[kind], c = C(); let body = '';
+    const place=houses[kind];
+    const local=kiln()&&place?{name:place[0],sub:place[1],ic:'✧',col:'#dfae79',col2:'#6c3935'}:PLACES[kind];
+    const notice=w=>esc(kiln()?writs[w.id]:w.txt);
+    const col = kind === 'school' && enrolled(), L = col ? { name: 'Aetheris College of Magic', sub: 'Lecture notes · two per day', ic: '✧', col: '#b47cff', col2: '#5a2f8a' } : local, c = C(); let body = '';
     if (col) body = collegeBody();
     else if (kind === 'school') body = Object.entries(CLASSES).map(([k, v]) => { const has = c.perks[k], lock = P.lvl < v.lvl;
       return `<div class="cv-row ${has ? 'done' : ''}"><i>${v.ic}</i><div><b>${v.name}</b><small>${v.does}</small></div>${has ? '<em>Passed</em>' : lock ? `<em class="lock">Lv ${v.lvl}</em>` : `<button data-class="${k}">${cash(v.cost)}</button>`}</div>`; }).join('');
     else if (kind === 'library') { const read = new Set(c.books), sd = c.study === clockDay();
       body = `<div class="cv-row"><i>🕯️</i><div><b>Quiet study</b><small>${sd ? 'Done for today. Come back tomorrow.' : `An hour with the reference shelves · +${20 + P.lvl * 4} XP`}</small></div>${sd ? '<em>Tomorrow</em>' : '<button data-study>Study</button>'}</div>` +
-        BOOKS.map((b, i) => `<div class="cv-row ${read.has(i) ? 'done' : ''}"><i>${read.has(i) ? '📖' : '📕'}</i><div><b>${esc(b[0])}</b><small>${esc(b[1])}${read.has(i) ? ' · read' : ' · +25 XP'}</small></div><button data-book="${i}">${read.has(i) ? 'Again' : 'Read'}</button></div>`).join('') + `<div id="cvPage"></div>`; }
+        shelf().map((b, i) => `<div class="cv-row ${read.has(i) ? 'done' : ''}"><i>${read.has(i) ? '📖' : '📕'}</i><div><b>${esc(b[0])}</b><small>${esc(b[1])}${read.has(i) ? ' · read' : ' · +25 XP'}</small></div><button data-book="${i}">${read.has(i) ? 'Again' : 'Read'}</button></div>`).join('') + `<div id="cvPage"></div>`; }
     else if (kind === 'hospital') { const cost = P.lvl < 5 ? 0 : 3 + P.lvl, hurt = P.hp < P.maxHp;
       body = `<div class="cv-row"><i>🩺</i><div><b>Treatment</b><small>${hurt ? `${Math.ceil(P.hp)} / ${P.maxHp} HP · patched up in a minute` : 'You are in one piece. Nice.'}</small></div>${hurt ? `<button data-heal>${cost ? cash(cost) : 'Free'}</button>` : '<em>Healthy</em>'}</div>
         <div class="cv-row"><i>💊</i><div><b>Pharmacy · tonic</b><small>At cost, no questions asked</small></div><button data-buy="tonic">${cash(10)}</button></div>
-        <div class="cv-row"><i>🍱</i><div><b>Cafeteria bento</b><small>Hospital food. Better than its name.</small></div><button data-buy="cooked">${cash(6)}</button></div>`; }
+        <div class="cv-row"><i>🍱</i><div><b>${kiln()?'Hot supper</b><small>A bowl from the inn.':'Cafeteria bento</b><small>Hospital food. Better than its name.'}</small></div><button data-buy="cooked">${cash(6)}</button></div>`; }
     else { const b = c.bounty && WANTED.find(w => w.id === c.bounty);
-      body = (b ? `<div class="cv-hot"><b>Active: ${esc(b.name)}</b><small>${esc(b.txt)}</small><button data-track>Track on GPS</button><button data-drop class="ghost">Give up</button></div>` : '') +
-        WANTED.map(w => `<div class="cv-row wanted ${b && b.id === w.id ? 'done' : ''}"><i>🪧</i><div><b>WANTED · ${esc(w.name)}</b><small>${esc(w.txt)}</small></div>${b ? `<em>${cash(w.pay)}</em>` : `<button data-bounty="${w.id}">${cash(w.pay)}</button>`}</div>`).join('') +
+      body = (b ? `<div class="cv-hot"><b>Active: ${esc(b.name)}</b><small>${notice(b)}</small><button data-track>${kiln()?"Mark the trail":"Track on GPS"}</button><button data-drop class="ghost">Give up</button></div>` : '') +
+        WANTED.map(w => `<div class="cv-row wanted ${b && b.id === w.id ? 'done' : ''}"><i>🪧</i><div><b>WANTED · ${esc(w.name)}</b><small>${notice(w)}</small></div>${b ? `<em>${cash(w.pay)}</em>` : `<button data-bounty="${w.id}">${cash(w.pay)}</button>`}</div>`).join('') +
         `<p class="cv-foot">Bounties caught: <b>${c.caught || 0}</b> · Your record: <b>clean</b></p>`; }
     return `<div class="cv-card${col?' lecture-book':''}" style="--c:${L.col};--c2:${L.col2}"><div class="cv-head"><i>${L.ic}</i><div><b>${L.name}</b><small>${L.sub}</small></div><button data-cvx aria-label="Close">✕</button></div><div class="cv-body">${body}</div></div>`;
   }
@@ -105,19 +111,22 @@ export function initCivic(api) {
     if (t.closest('[data-ldone]')) { lec = null; sfx('ui'); render(); return; }
     const cl = t.closest('[data-class]'); if (cl) { const k = cl.dataset.class, v = CLASSES[k]; if ((P.inv.coin || 0) < v.cost) { toast(`Tuition is ${cash(v.cost)}.`); sfx('deny'); return; } P.inv.coin -= v.cost; c.perks[k] = 1; sfx('level'); banner('CLASS PASSED', v.name.toUpperCase(), v.does, 'level', 2600); gainXP(30); skill && skill('mind', 30); feat(); save(); render(); return; }
     if (t.closest('[data-study]')) { if (c.study === clockDay()) return; c.study = clockDay(); const n = 20 + P.lvl * 4; gainXP(n); skill && skill('mind', 25); sfx('book'); toast(`You read until the lamps buzz. +${n} XP`); save(); render(); return; }
-    const bk = t.closest('[data-book]'); if (bk) { const i = +bk.dataset.book, b = BOOKS[i], first = !c.books.includes(i); if (first) { c.books.push(i); gainXP(25); skill && skill('mind', 15); if (c.books.length === BOOKS.length) { banner('WELL READ', 'THE WHOLE SHELF', 'Every book in Hoshi Library', 'level', 2600); addGp(5); } feat(); save(); }
+    const bk = t.closest('[data-book]'); if (bk) { const i = +bk.dataset.book, b = shelf()[i], first = !c.books.includes(i); if (first) { c.books.push(i); gainXP(25); skill && skill('mind', 15); if (c.books.length === BOOKS.length) { banner('WELL READ', 'THE WHOLE SHELF', kiln()?'Every book in the Ash Archive':'Every book in Hoshi Library', 'level', 2600); addGp(5); } feat(); save(); }
       sfx('page'); render(); const pg = $('#cvPage'); if (pg) { pg.innerHTML = `<div class="cv-page"><b>${esc(b[0])}</b><small>${esc(b[1])}</small><p>${esc(b[2])}</p></div>`; pg.scrollIntoView({ block: 'nearest' }); } return; }
     if (t.closest('[data-heal]')) { const cost = P.lvl < 5 ? 0 : 3 + P.lvl; if ((P.inv.coin || 0) < cost) { toast(`Treatment is ${cash(cost)}.`); sfx('deny'); return; } P.inv.coin -= cost; heal(); sfx('rest'); toast('Good as new. Try not to come back.'); render(); return; }
-    const by = t.closest('[data-buy]'); if (by) { const k = by.dataset.buy, cost = k === 'tonic' ? 10 : 6; if ((P.inv.coin || 0) < cost) { toast(`That is ${cash(cost)}.`); sfx('deny'); return; } P.inv.coin -= cost; give(k, 1, P.x, P.y - 20, true); sfx('coin'); toast(k === 'tonic' ? 'One tonic.' : 'One bento.'); return; }
-    const bo = t.closest('[data-bounty]'); if (bo) { const w = WANTED.find(x => x.id === bo.dataset.bounty); c.bounty = w.id; spawnTarget(w); sfx('quest'); toast(`Bounty taken: ${w.name}. Marked on your GPS.`, 3200); save(); close(); return; }
+    const by = t.closest('[data-buy]'); if (by) { const k = by.dataset.buy, cost = k === 'tonic' ? 10 : 6; if ((P.inv.coin || 0) < cost) { toast(`That is ${cash(cost)}.`); sfx('deny'); return; } P.inv.coin -= cost; give(k, 1, P.x, P.y - 20, true); sfx('coin'); toast(k === 'tonic' ? 'One tonic.' : kiln()?'One hot supper.':'One bento.'); return; }
+    const bo = t.closest('[data-bounty]'); if (bo) { const w = WANTED.find(x => x.id === bo.dataset.bounty); c.bounty = w.id; spawnTarget(w); sfx('quest'); toast(`Bounty taken: ${w.name}. Marked on your map.`, 3200); save(); close(); return; }
     if (t.closest('[data-track]')) { const w = WANTED.find(x => x.id === c.bounty); if (!target || !alive(target)) spawnTarget(w); else setMark({ x: target.x / T, y: target.y / T, label: w.name }); close(); return; }
-    if (t.closest('[data-drop]')) { c.bounty = null; target = null; setMark(null); toast('Bounty dropped.'); render(); return; }
+    if (t.closest('[data-drop]')) { if(target?.kilnWrit)target.dead=true; c.bounty = null; target = null; setMark(null); toast('Bounty dropped.'); save(); render(); return; }
   }
-  function spawnTarget(w) { const s = spot(24, 40); target = spawnBoss(w.kind, s.x * T, s.y * T, w.hp, w.name); setMark({ x: s.x, y: s.y, label: w.name }); }
+  function spawnTarget(w) { const s = spot(24, 40); target = spawnBoss(w.kind, s.x * T, s.y * T, w.hp, w.name); if(kiln())target.kilnWrit=true; setMark({ x: s.x, y: s.y, label: w.name }); }
   function tick() {
     const c = C(); if (!c.bounty || !target) return; if (alive(target)) { if (Math.random() < 0.004) { const m = { x: target.x / T, y: target.y / T }; setMark({ ...m, label: (WANTED.find(x => x.id === c.bounty) || {}).name }); } return; }
+    // A ward despawn or changing floors is not a kill. Keep the writ so
+    // the player can pick up the trail again when they return.
+    if(target.kilnWrit&&!(target.hp<=0)){target=null;return}
     const w = WANTED.find(x => x.id === c.bounty); c.bounty = null; target = null; c.caught = (c.caught || 0) + 1; setMark(null);
-    give('coin', w.pay, P.x, P.y - 30); addGp(6); gainXP(40); banner('BOUNTY CAUGHT', w.name.toUpperCase(), `${cash(w.pay)} from Aozora Police`, 'level', 2800); sfx('rank'); feat(); save();
+    give('coin', w.pay, P.x, P.y - 30); addGp(6); gainXP(40); banner('BOUNTY CAUGHT', w.name.toUpperCase(), `${cash(w.pay)} from ${kiln()?"the Cinder Watch":"Aozora Police"}`, 'level', 2800); sfx('rank'); feat(); save();
   }
   return { show, close, click, tick, perk, get open() { return open; }, PLACES };
 }

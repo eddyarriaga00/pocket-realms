@@ -1,3 +1,4 @@
+import {kilnBuilding,kilnLamp} from './cinderfall.js';
 import {glassbackRig} from './glassback.js';
 import {companionModel} from './companions.js';
 export {horse} from './horse.js';
@@ -531,9 +532,11 @@ export const PIECE = {
   statue: () => grp(box(0.7, 0.3, 0.7, STONE_D, 0, 0.15, 0), cyl(0.18, 0.24, 0.9, STONE_C, 0, 0.75, 0, 8), sph(0.19, STONE_L, 0, 1.38, 0, 10, 8), rot(box(0.06, 1.2, 0.06, STONE_L, 0.3, 0.95, 0.1), 0, 0, -0.15), box(0.6, 0.16, 0.3, STONE_C, 0, 1.08, 0)),
 };
 export function buildStruct(o, G) {
+  if(o.kiln && o.rect)return kilnBuilding(o);
+  if(o.kiln && o.type==='lamppost')return kilnLamp(o);
   const f = o.piece ? PIECE[o.piece] || (() => grp(box(0.6, 0.6, 0.6, WOOD, 0, 0.3, 0))) : STRUCT[o.type];
   if (!f) return null; const g = f(o, G); if (!g) return null;
-  if(G?.FLOOR===1 && G.P?.stats?.lostForest?.campaign && ['gate','bell','shrine','qboard'].includes(o.type)){
+  if((G?.FLOOR===1||o.kiln) && G.P?.stats?.lostForest?.campaign && ['gate','bell','shrine','qboard'].includes(o.type)){
     import('./vigil.js').then(m=>m.installVigil(g,o.type,G)).catch(()=>{/* The working timber and stone models stay in place. */});
   }
   g.traverse(m => { if (m.isMesh && !m.material.isMeshBasicMaterial) { m.castShadow = true; m.receiveShadow = true; } }); return g;
