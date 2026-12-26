@@ -874,13 +874,19 @@ function padTick() { // the resting hint, and the sprint glow while you run
   const show = touchUI && (SET.stickOp ?? 100) > 0 && !buildOn && !P.dead, x = SET.lefty ? VIEW.w - R - 44 : R + 44, y = VIEW.h - R - Math.min(150, VIEW.h * 0.16), key = `${show}|${x}|${y}`;
   if (key === padKey) return; padKey = key; pad.classList.toggle('idle', show); if (show) { placePad(x, y); knobAt(0, 0); }
 }
+// Buttons and the belt can consume the event before it bubbles to the world.
+addEventListener('touchstart',e=>{
+  if(e.touches.length>1){
+    taps.clear();
+    if(bTap)bTap.mv=99;
+  }
+},{capture:true,passive:true});
 addEventListener('touchstart', e => {
   unlock();
   if (!started || P.dead || overlayOpen()) return;
   lastTouch = performance.now();
-  if(bTap && e.touches.length>1)bTap.mv=99;
   for (const t of e.changedTouches) {
-    if (!buildOn && worldPt(t) && !t.target.closest('#pmenu,#talk,#chatbar,#party')) taps.set(t.identifier, { x: t.clientX, y: t.clientY, t0: e.timeStamp }); // a quick, still tap on a person talks to them (checked on release, so a thumb put down to steer never opens a menu)
+    if (e.touches.length===1 && !buildOn && worldPt(t) && !t.target.closest('#pmenu,#talk,#chatbar,#party')) taps.set(t.identifier, { x: t.clientX, y: t.clientY, t0: e.timeStamp }); // a quick, still tap on a person talks to them (checked on release, so a thumb put down to steer never opens a menu)
     if (buildOn && paintId === null && e.touches.length===1 && !moveSide(t.clientX,t.clientY) && worldPt(t)) { paintId = t.identifier; bTap = { x: t.clientX, y: t.clientY, t0: e.timeStamp, mv: 0 }; if (r3 || kitPlan) continue; aimC = { x: t.clientX, y: t.clientY }; paint(true); continue; } // build mode: tap the world to place; in 3D a drag still turns the camera
     if (stick.id !== null || !moveSide(t.clientX,t.clientY) || edgeZone(t.clientX) || t.target.closest('button,#useMore,#mini,.quest,#pmenu,#talk,#eats,#metro,#kon,#atm,#subSheet,#homeSheet,#roomSheet,#busCard,#cabCard,#chatbar,#party,#jobbox,#chestbox,#hotbar')) continue;
     stick.id = t.identifier; stick.ox = t.clientX; stick.oy = t.clientY; stick.t0 = performance.now(); stick.mv = 0; stick.sx = t.clientX; stick.sy = t.clientY; stick.tilt = 0; stick.go = 0;
@@ -888,6 +894,11 @@ addEventListener('touchstart', e => {
   }
 }, { passive: true });
 addEventListener('touchmove', e => {
+  // Returning to the starting point after a drag is still a drag.
+  for(const t of e.changedTouches){
+    const start=taps.get(t.identifier);
+    if(start&&Math.hypot(t.clientX-start.x,t.clientY-start.y)>=10)taps.delete(t.identifier);
+  }
   for (const t of e.changedTouches) if (t.identifier === paintId) { if (r3 || kitPlan) { if (bTap) bTap.mv = Math.max(bTap.mv, Math.hypot(t.clientX - bTap.x, t.clientY - bTap.y)); } else { aimC = { x: t.clientX, y: t.clientY }; paint(); } }
   for (const t of e.changedTouches) if (t.identifier === stick.id) {
     stick.mv = Math.max(stick.mv, Math.hypot(t.clientX - stick.sx, t.clientY - stick.sy));
@@ -906,7 +917,7 @@ const endTouch = e => {
     const tp=taps.get(t.identifier);
     taps.delete(t.identifier);
     if(tp&&e.type==='touchend'&&!buildOn&&started&&!P.dead&&!overlayOpen()&&
-      e.timeStamp-tp.t0<300&&Math.hypot(t.clientX-tp.x,t.clientY-tp.y)<12){
+      e.timeStamp-tp.t0<300&&Math.hypot(t.clientX-tp.x,t.clientY-tp.y)<10){
       // A consumed tap opens a panel under the finger. Suppress the
       // synthetic click so it cannot also choose an answer or fold it.
       if(tapPerson(tp.x,tp.y)&&e.cancelable)e.preventDefault();
@@ -921,10 +932,26 @@ const endTouch = e => {
   }
   for (const t of e.changedTouches) if (t.identifier === stick.id) {
     if (e.type === 'touchend' && buildOn && stick.mv < 9 && performance.now() - stick.t0 < 320 && worldPt(t)) { selectGround(t.clientX,t.clientY); } // a quick tap on the stick side places too
-    stick.id = null; stick.tilt = 0; input.x = input.y = 0; pad.classList.remove('on', 'dir', 'run'); padKey = ''; } };
+    if(e.type==='touchcancel')setSprint(false);
+    stick.id = null; sprintHold = stick.tilt = input.x = input.y = 0; pad.classList.remove('on', 'dir', 'run'); padKey = ''; } };
 addEventListener('touchend', endTouch,{passive:false}); addEventListener('touchcancel', endTouch);
 // action buttons fire on touch-down (no 300 ms wait) and light up while held, since a prevented touch never gets :active
-const tap = (id, fn) => { const b = $(id), up = () => b.classList.remove('down'); b.addEventListener('touchstart', e => { e.preventDefault(); unlock(); b.classList.add('down'); fn(); }, { passive: false }); b.addEventListener('touchend', up); b.addEventListener('touchcancel', up); b.addEventListener('mousedown', e => { e.preventDefault(); unlock(); fn(); }); };
+const heldControls = [];
+function tap(id,fn){
+  const button=$(id);
+  holdButton(button,{
+    start(e){
+      if(e.button!==0)return;
+      e.preventDefault();unlock();
+      button.classList.add('down');
+      fn();
+    },
+    finish(){button.classList.remove('down')},
+    cancel(){button.classList.remove('down')}
+  });
+  // Suppress the compatibility click even if a new panel replaced the button.
+  button.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});
+}
 for (const [id, ic] of [['#bAtk', 'atk'], ['#bDash', 'dash'], ['#bJump', 'jump'], ['#bSprint', 'sprint'], ['#bStorm', 'burst']]) $(id).insertAdjacentHTML('beforeend', svgI(ic, ic === 'atk' ? 'a' : ''));
 $('#bAtk').insertAdjacentHTML('beforeend', svgI('plus', 'b')); $('#bPhone .pic').innerHTML = svgI('pause'); $('#bBeast').innerHTML = svgI('book'); $('#bMed').innerHTML = svgI('moon'); $('#phShot').innerHTML = '<i></i>';
 // Only measure a belt that changed size, equipment or scroll position. Keep
@@ -947,15 +974,24 @@ function fitTermBelt(hb){
   if(typeof ResizeObserver!=='undefined')new ResizeObserver(()=>fitTermBelt(hb)).observe(hb);
   hb.addEventListener('scroll',()=>{if(document.body.classList.contains('termHud'))beltEdges(hb);},{passive:true});
   let swipe;
+  function clearSwipe(){
+    if(swipe)hb.classList.remove('sliding');
+    swipe=null;
+  }
+  heldControls.push(clearSwipe);
   hb.addEventListener('touchstart',e=>{
+    lastTouch=performance.now();
+    if(swipe){e.preventDefault();return;}
     if(hb.scrollWidth<=hb.clientWidth){pick(e);return;}
     e.preventDefault();e.stopPropagation();
-    swipe={x:e.changedTouches[0].clientX,start:hb.scrollLeft,moved:false};
+    swipe={id:e.changedTouches[0].identifier,x:e.changedTouches[0].clientX,start:hb.scrollLeft,moved:false};
   },{passive:false});
   hb.addEventListener('touchmove',e=>{
     if(!swipe)return;
     e.preventDefault();e.stopPropagation();
-    const dx=e.changedTouches[0].clientX-swipe.x;
+    const owner=Array.from(e.changedTouches).find(t=>t.identifier===swipe.id);
+    if(!owner)return;
+    const dx=owner.clientX-swipe.x;
     if(!swipe.moved && Math.abs(dx)>6){
       swipe.moved=true;
       hb.classList.add('sliding');
@@ -963,14 +999,14 @@ function fitTermBelt(hb){
     if(swipe.moved)hb.scrollLeft=swipe.start-dx;
   },{passive:false});
   function finishSwipe(e){
-    if(swipe && !swipe.moved && e.type==='touchend')pick(e);
-    hb.classList.remove('sliding');
-    swipe=null;
+    if(!swipe||!Array.from(e.changedTouches).some(t=>t.identifier===swipe.id))return;
+    if(!swipe.moved && e.type==='touchend')pick(e);
+    clearSwipe();
   }
   hb.addEventListener('touchend',finishSwipe,{passive:false});
   hb.addEventListener('touchcancel',finishSwipe);
   hb.addEventListener('click', e => { if (performance.now() - lastTouch < 600) return; pick(e); }); }
-tap('#bTonic', () => quaff()); tap('#bBoard', () => { if(!inTale()) SKATE.toggle(); }); tap('#bDash', () => dash()); tap('#bStorm', () => storm()); tap('#bUse', () => use());
+tap('#bTonic', () => quaff()); tap('#bBoard', () => { if(!inTale()) SKATE.toggle(); }); tap('#bDash', () => dash()); tap('#bStorm', () => storm()); tap('#bUse', () => useDisplayed(lastUse));
 let useMoreT = 0, useMoreK = '', useMoreL = [];
 // Let the action list scroll without the world swallowing its pan. A
 // cancelled gesture must never spend supplies or commit a dialogue choice.
@@ -981,9 +1017,8 @@ moreActions.addEventListener('click', e => {
   if (!b) return;
   e.stopPropagation();
   const m = useMoreL[+b.dataset.um];
-  if (m && moreActions.classList.contains('on')) { use(m); useMoreT = 0; }
+  if (m && moreActions.classList.contains('on')) useDisplayed(useKey(m),true);
 });
-const heldControls = [];
 function holdButton(element, handlers) {
   heldControls.push(bindHold(element, handlers));
   element.addEventListener('contextmenu', event => event.preventDefault());
@@ -9652,6 +9687,18 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
 function optionalMemory(a){
   return a.flourMemory||((a.supper||a.chapterRoom==='keeperHome')&&P.stats.lostForest?.dawn&&P.stats.lostForest.step===1&&!P.stats.lostForest.seen?.measure);
 }
+// The player can move out of reach between drawing a prompt and pressing it.
+// Recheck the displayed action so a disappearing prompt never spends a berry
+// or activates a different nearby object. Only scan alternatives on demand.
+function useDisplayed(key,secondary=false){
+  if(!started||paused||P.dead||overlayOpen())return;
+  const first=useAction();
+  const option=first.k!=='Eat'&&(useKey(first)===key?first:
+    secondary&&useMore(first).find(a=>useKey(a)===key));
+  useMoreT=0;
+  if(option)use(option);
+  else renderUsePrompt();
+}
 function renderUsePrompt(){
   document.body.classList.toggle('gullRock',!!P.pk?.rock);
   // the use button is contextual: it names (and pictures) what is in reach, lights up for anything but eating, and hides when there is nothing to do
@@ -14378,7 +14425,7 @@ function releaseControls() {
   painting = SIGHT.held = false;
   if (SIGHT.latched) latchSight(false);
   stick.id = paintId = aimC = bTap = null;
-  stick.tilt = input.x = input.y = 0;
+  sprintHold = stick.tilt = input.x = input.y = 0;
   taps.clear();
   pad.classList.remove('on', 'dir', 'run');
   padKey = '';
@@ -14387,6 +14434,16 @@ function releaseControls() {
 }
 function resetTiming() { last = performance.now(); simulation.reset(); }
 addEventListener('blur', releaseControls);
+addEventListener('pagehide', releaseControls);
+// A rotation or fold invalidates the stick's origin and the camera's drag.
+// Height-only browser chrome changes and delayed iOS resize retries do not.
+let controlWidth=innerWidth;
+addEventListener('resize',()=>{
+  if(controlWidth===innerWidth)return;
+  controlWidth=innerWidth;
+  if(touchUI&&started)releaseControls();
+});
+addEventListener('orientationchange',()=>{if(touchUI&&started)releaseControls()});
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) releaseControls();
   resetTiming();

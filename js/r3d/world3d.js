@@ -1,3 +1,4 @@
+import {bindTouchLook} from './touch-look.js';
 import {sillFall} from '../eclipse/director.js';
 import {roseCourt} from './cinderfall.js';
 import {meridian,lensRoom} from './meridian.js';
@@ -5642,23 +5643,14 @@ export async function createR3D(G) {
   cv.addEventListener('contextmenu', e => e.preventDefault());
   addEventListener('wheel', e => { if (!freeTarget(e)) return; cam.distT = clamp(cam.distT * Math.exp(clamp(e.deltaY, -120, 120) * 0.0016), ZMIN, ZMAX); zSave(); }, { passive: true }); // eased, and in proportion to the scroll
   // touch: drag on the look side (right, or left in the left-handed layout) to look, pinch there to zoom, double-tap to swing the view behind you
-  const lookSide = tc => tc.target === cv && (G.moveSide ? !G.moveSide(tc.clientX,tc.clientY) : G.lefty && G.lefty() ? tc.clientX < innerWidth * 0.5 : tc.clientX > innerWidth * 0.5), pinchOf = e => { const a = [...e.touches].filter(lookSide); return a.length >= 2 ? Math.hypot(a[0].clientX - a[1].clientX, a[0].clientY - a[1].clientY) : 0; };
-  addEventListener('touchstart', e => { const pd = pinchOf(e); if (pd) { cam.pinch = { d: pd, dist: cam.distT }; cam.tid = null; cam.drag = null; cam.spin = 0; return; }
-    for (const tc of e.changedTouches) if (cam.tid === null && lookSide(tc)) { cam.tid = tc.identifier; cam.drag = { x: tc.clientX, y: tc.clientY }; cam.tapAt = performance.now(); cam.moved = 0; cam.spin = 0; cam.vY = 0; cam.lt = e.timeStamp; } }, { passive: true }); // a finger down catches a spinning view
-  addEventListener('touchmove', e => { if (cam.pinch) { const pd = pinchOf(e); if (pd) { cam.dist = cam.distT = clamp(cam.pinch.dist * cam.pinch.d / pd, ZMIN, ZMAX); zSave(); } return; }
-    for (const tc of e.changedTouches) if (tc.identifier === cam.tid && cam.drag) { const dx = tc.clientX - cam.drag.x, dy = tc.clientY - cam.drag.y; cam.moved += Math.abs(dx) + Math.abs(dy); cam.drag.x = tc.clientX; cam.drag.y = tc.clientY;
-      const yy = look(dx, dy, 0.0075), ms = Math.max(8, e.timeStamp - cam.lt) / 1000; cam.lt = e.timeStamp; cam.vY = cam.vY * 0.5 + (yy / ms) * 0.5; } }, { passive: true });
-  api.resetInput = () => {
-    cam.tid = cam.drag = cam.pinch = null;
-    cam.pY = cam.pP = 0;
-    cam.kq = cam.ke = cam.spin = cam.vY = cam.lastTap = 0;
+  const resetTouch=bindTouchLook(cam,cv,G.moveSide,look,distance=>{
+    cam.dist=cam.distT=clamp(distance,ZMIN,ZMAX);
+    zSave();
+  },()=>api.recentre());
+  api.resetInput=()=>{
+    resetTouch();
+    cam.kq=cam.ke=0;
   };
-  const endT = e => { if (e.type === 'touchcancel' && !e.touches.length) return api.resetInput(); if (cam.pinch && !pinchOf(e)) cam.pinch = null;
-    for (const tc of e.changedTouches) if (tc.identifier === cam.tid) { const now = performance.now();
-      if (cam.moved < 10 && now - cam.tapAt < 260) { if (now - (cam.lastTap || 0) < 340) { api.recentre(); cam.lastTap = 0; } else cam.lastTap = now; }
-      else if (e.timeStamp - cam.lt < 70 && Math.abs(cam.vY) > 1.5) cam.spin = clamp(cam.vY * 0.5, -4, 4); // let go mid-swipe: the view coasts on a little
-      cam.tid = null; cam.drag = null; } };
-  addEventListener('touchend', endT); addEventListener('touchcancel', endT);
   addEventListener('keydown', e => { if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return; if (e.code === 'BracketLeft' || e.code === 'Comma') cam.kq = 1; if (e.code === 'BracketRight' || e.code === 'Period') cam.ke = 1; });
   addEventListener('keyup', e => { if (e.code === 'BracketLeft' || e.code === 'Comma') cam.kq = 0; if (e.code === 'BracketRight' || e.code === 'Period') cam.ke = 0; });
   api.fwDbg = () => [fwFx.rockets.length, fwFx.sparks.length, fwFx.g.drawRange.count, fwFx.sparks[0] && [fwFx.sparks[0].x, fwFx.sparks[0].y, fwFx.sparks[0].z].map(v => +v.toFixed(1)), camera.position.toArray().map(v => +v.toFixed(1)), fwFx.pts.visible, fwFx.pts.parent === scene];

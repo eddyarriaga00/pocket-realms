@@ -85,11 +85,15 @@ No frames above 50 ms. Peak frames were 22 → 23 ms in portrait and 23 → 22 m
 
 `tools/grove-view.cjs` and `tools/meadow-view.cjs` compared 48 views against all resident instances with zero differing RGB pixels. The tests include moving light, wind, cached shadow coverage and interrupted grass uploads. Full caster coverage stays enabled when a shadow map spans multiple frames.
 
-## 8. Test thumbs in motion · coverage gap
+## 8. Test thumbs in motion · v3.8.8 · device check pending
 
 [The Duo layout checks](../tools/duo-controls.cjs) are a useful baseline. They cannot tell us whether a player can hold the stick, drag the camera and reach a changing action prompt comfortably. [Apple’s game controls guidance](https://developer.apple.com/design/human-interface-guidelines/game-controls?changes=__5_2) puts touch alongside other supported input methods.
 
 **Pass when** · Hold movement while turning, use an interaction, rotate the device and background the browser. Exercise both hands and both orientations with browser controls open and closed. No stuck input, double action, covered character or bottom gap.
+
+**What changed** · A touch keeps its job when it crosses the screen. Pinching needs two camera contacts. Lifting either lets the other keep turning. Cancelling a swipe drops its momentum, and cancelling movement clears sprint. A hidden or expired prompt cannot spend food. Rotation releases held inputs while a toolbar height change leaves them alone.
+
+[The WebKit gesture test](../tools/duo-thumbs.cjs) drives both handed layouts in portrait and landscape. It combines simulated contacts with a browser tap at the seventh mark and checks the number of interactions and the state of each control. [First-term checks](../tools/term-controls.cjs) cover a second finger landing on the scrolling weapon belt. Confirm grip comfort, OS gesture interruptions and physical safe areas on a Duo.
 
 ## 9. Make danger readable with sound off · design gap
 

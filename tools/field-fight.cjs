@@ -429,7 +429,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
           tap('bAtk');tap('bAtk');
           const beat=JSON.parse(render_game_to_text()).boxing.beat;
           if(!__game.P.buf)throw Error('missing buffer');
-          document.getElementById('bDash').dispatchEvent(new MouseEvent('mousedown',{button:0,bubbles:true}));
+          tap('bDash');
           if(!(__game.P.dashT>0)||__game.P.buf)throw Error('dash kept old attack');
           tap('bAtk');
           if(!__game.P.buf||__game.P.atkT>0)throw Error('early dash punch');

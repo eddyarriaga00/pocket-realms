@@ -115,6 +115,15 @@ const { webkit } = require('playwright'),
             const touch = { identifier:728,clientX:type==='touchstart'?160:-120,clientY:315,target:slot };
             Object.assign(event,{ changedTouches:[touch],touches:['touchend','touchcancel'].includes(type)?[]:[touch] });
             slot.dispatchEvent(event);
+            if(type==='touchmove'){
+              const other={...touch,identifier:729};
+              for(const name of ['touchstart','touchend']){
+                const extra=new Event(name,{bubbles:true,cancelable:true});
+                Object.assign(extra,{changedTouches:[other],touches:name==='touchend'?[touch]:[touch,other]});
+                slot.dispatchEvent(extra);
+              }
+              if(!belt.classList.contains('sliding'))throw Error('second finger ended the belt swipe');
+            }
           }
           return __game.P.wep;
         });
