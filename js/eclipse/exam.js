@@ -198,11 +198,11 @@ export function examStop(f){
     }
     if(stage==='walk'){
       const lines=walk.lines.slice();
-      if(f.dawn?.visits?.class)lines[0]=['desk','Amelia','The next morning Amelia slips her ruler into your bag. “For the rematch. You still owe me a question.”'];
+      if(f.dawn?.visits?.class)lines[0]=['desk','Amelia','Amelia slips her ruler into your bag. “For the rematch. You still owe me a question.”'];
       lines.splice(1,0,['letter','A note from Sen',m.review?
         'Inside your field book Sen has marked a page for corrections. “Keep the first answer too. I want my students to see how you found the mistake.”':
         'Sen has tucked a blank lesson sheet inside the cover. “Would you show next year’s candidates how you made your count?”']);
-      if(f.dawn?.visits?.stair)lines.unshift(['stairs','Daniel','You make it down all six steps in silence. “I’d rather you woke me,” he says from the kitchen. “I want to see you off.”']);
+      if(f.dawn?.visits?.stair)lines.unshift(['stairs','Daniel','You make it down all six steps in silence. Daniel catches you at the door. “I’d rather you woke me. I want to see you off.”']);
       return {...walk,lines};
     }
   }
@@ -247,6 +247,6 @@ export function examLine(f){
     ['letter','At the gate',m.lastMeal==='draw'?'Six little bowls on the back of the letter. The ink has bled through onto the seal.':m.lastMeal==='name'?'Six signatures on the back of the letter. You can still smell the gravy.':'You smooth the creases in the letter and hold it out to the porter.'],
     ['siblings','Daniel',!['letters','visits'].includes(m.promiseHome)?'Daniel checks the buckle on your satchel. “One more thing. Let us know you got there.”':m.promiseHome==='letters'?'“Market day,” Daniel says. “Even if all you write is that the food’s bad.” Amelia leans in. “Especially then.”':'“First snow,” Daniel says. “I’ll clear the road from our end.” Amelia nudges him. “We will.”'],
     ['door','You',m.farewell==='wrist'?'Two tugs on the thread. “I made it, Elias.”':'You remember the light Elias left in the window. “I made it, Elias.”'],
-    ['academy','At the threshold','The porter reads your name. A key lies under a strip of paper. “Sen says you can cut a thread without touching the sleeve. Let’s see you do it with brass.”']
+    ['academy','At the threshold','The porter reads your name and lays a brass key across a sealed envelope. “Sen says you can cut a thread without touching the sleeve. Let’s see you do it with brass.”']
   ][f.line];
 }

@@ -12,7 +12,7 @@ function piece(parent,geometry,color,x=0,y=0,z=0){
   parent.add(mesh);
   return mesh;
 }
-function print(parent,w,h,x,y,z,paint){
+export function print(parent,w,h,x,y,z,paint){
   const canvas=document.createElement('canvas');
   canvas.width=512;canvas.height=Math.round(512*h/w);
   const ctx=canvas.getContext('2d');
@@ -28,7 +28,7 @@ function paper(ctx,w,h){
   ctx.strokeStyle='#ae7c42';ctx.lineWidth=4;ctx.strokeRect(16,16,w-32,h-32);
   ctx.fillStyle='#43261d';ctx.textAlign='center';
 }
-export function supperNote(root,choice,hero,family){
+export function supperNote(root,choice,hero,family,frontOnly=false){
   const note=new T.Group();root.add(note);
   note.name=choice?'Letter at the gate':'Family letter';
   print(note,.3,.37,0,0,.002,(c,w,h)=>{
@@ -37,6 +37,7 @@ export function supperNote(root,choice,hero,family){
     c.fillStyle='#9e3128';c.beginPath();c.arc(256,484,60,0,2*pi);c.fill();
     c.fillStyle='#ffc783';c.font='76px Georgia';c.fillText('☀',256,510);
   });
+  if(frontOnly)return note;
   print(note,.3,.37,0,0,-.002,(c,w,h)=>{
     paper(c,w,h);
     ['Daniel','Elena','Lily','Leo','Amelia'].forEach((name,i)=>{
@@ -163,7 +164,7 @@ function rigWell(root,repair){
 export function collegeActions(scene){
   const root=new T.Group();scene.add(root);
   const target=new T.Vector3(),pole=new T.Vector3();
-  let ledger,clock,well,goodbye;
+  let ledger,clock,well;
   const slips={};
   function grip(ch,side,point,w=1){
     if(!ch)return;
@@ -176,17 +177,6 @@ export function collegeActions(scene){
     for(const obj of root.children)obj.visible=false;
     const t=calm?4:sc.elapsed;
     switch(sc.performance){
-      case 'goodbye':{
-        const f=player.stats.lostForest;
-        goodbye??=supperNote(root,f.seen.lastMeal,player.name,f.family);
-        const h=Math.tan(camera.fov*pi/360),rise=smooth(t,0,1.2);
-        goodbye.visible=true;
-        goodbye.position.set(-.06*(1-rise),h*(.38-.38*(1-rise)),-1).applyMatrix4(camera.matrixWorld);
-        goodbye.quaternion.copy(camera.quaternion);
-        goodbye.rotateY(pi);goodbye.rotateX(.1+.53*(1-rise));goodbye.rotateZ(.04+.18*(1-rise));
-        goodbye.scale.setScalar(h*Math.min(2.45,camera.aspect*4.4));
-        break;
-      }
       case 'intake':
       case 'laundry':{
         const linen=sc.performance==='laundry';

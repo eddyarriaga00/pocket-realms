@@ -1,3 +1,4 @@
+import {signal} from './personal-history.js';
 import {cartOutside,atThorns,resultsStage} from './exam.js';
 
 // Derive the shot from the saved dialogue, even if the optional visit
@@ -61,24 +62,28 @@ export function chapterShot(f, image, title, index, x, z, cast) {
   if(f.publicExam&&f.step===19&&f.interlude&&atThorns(f))
     return frame(416.94,214.67,index?-.84:-.34,index?2.8:4.1,.37,.89);
   const result=f.publicExam&&f.step===20&&resultsStage(f);
-  if(result==='award'&&f.interlude&&z<194)
-    return frame(416.26,193.1,.08,4.15,.24,1.06);
+  // A checkpoint can begin halfway through any exchange. Optional morning
+  // visits add a line at the stairs, so identify the lane shots by subject.
+  function admission(beat,cue,voice){
+    return {key,action:'admission',beat,cue,voice,snap:true,at:{},signal:signal(f)};
+  }
+  if(result==='award'&&f.interlude)
+    return index?admission('award',1.14,'rustle'):admission('marks',.36,'page');
   if(result==='lastMeal'){
     // Fallback for a caller without the washhouse cutaway.
     return {...frame(414.55,196.77,.28,3.32,.27,1.05),speaker:title};
   }
   if(result==='walk'&&f.interlude){
-    const shot=frame((x+416)/2,(z+199)/2,.78-index*.22,3.5-index*.22,.26,1);
-    shot.speaker='Amelia';
-    return shot;
+    if(image==='stairs')return admission('steps');
+    if(image==='desk')return admission('desk',f.dawn?.visits?.class ? .96 : null,'rustle');
+    if(image==='letter')return admission('note',.46,'page');
+    return admission('walk');
   }
   if(f.publicExam&&f.step===21&&!f.hall&&!f.interlude){
-    // Stay on the south side of the arch for the goodbye, then look up
-    // the aisle with the player as the porter calls their name.
-    if(index===0)return frame(416.52,193.22,.12,4.9,.3,1);
-    if(index===1)return {...frame(417.33,193.24,-.19,3.95,.24,1.07),speaker:'Daniel'};
-    if(index===2)return frame(x,z,2.45,2.45,.1,1.22);
-    return frame(416.5,192.62,.06,4.8,.18,1.6);
+    if(index===0)return admission('names',.36,'rustle');
+    if(index===1)return admission('promise');
+    if(index===2)return admission('light');
+    return admission('seal',1.06,'coin');
   }
   if(f.hall&&f.interlude){
     if(!f.seen.soundPost)return frame(418.08,196.74,-.85,3.85,.58,.75);

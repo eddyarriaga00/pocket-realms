@@ -13,6 +13,7 @@ import {fieldLeg} from '../eclipse/first-class.js';
 import {collegeActions} from './college-action.js';
 import {railAction} from './rail-action.js';
 import {ford,deckLift} from '../eclipse/ford.js';
+import {frameAdmission,makeAdmission} from './admission.js';
 import {frameSupper,performSupper} from './supper.js';
 import {frameCare,performCare} from './winter-care.js';
 import {meadowBurr,cartMemory,familyCart,familyFlask,cedarSeat,feverPack,fordSpray,stableYard,makeBucket,springPail,recipeTin,ferryBones,ferryLanding,clinicMarker,tideLace} from './handcraft.js';
@@ -3469,7 +3470,7 @@ export async function createR3D(G) {
     kumo.tick(null,dt,t,kumo.speed,{low:c.eliasMounted?0:.45+.25*Math.sin(t*.6)});
     horseGrade(kumo,x,y,kumo.yaw,dt);
   }
-  let collegePerformance, collegeShot, railPerformance, mare=null,mareHead=0,rinsePail,tin;
+  let admission, collegePerformance, collegeShot, railPerformance, mare=null,mareHead=0,rinsePail,tin;
   function springAction(shot){
     const recipe=shot?.action==='recipe';
     if(recipe&&!tin){
@@ -4115,7 +4116,7 @@ export async function createR3D(G) {
         chore:{work:'atLamp',beat:witness.t,person:witness.name}});
       return;
     }
-    if(collegeShot?.action==='cart'||collegeShot?.action==='splint'||collegeShot?.action==='steady')return;
+    if(collegeShot?.action==='admission'||collegeShot?.action==='cart'||collegeShot?.action==='splint'||collegeShot?.action==='steady')return;
     if(collegeShot?.action==='crossing'){
       playCrossing(collegeShot,dt,t);
       return;
@@ -4372,7 +4373,9 @@ export async function createR3D(G) {
     const stitches=collegeShot?.action==='stitches';
     const bandaging=collegeShot?.action==='splint';
     const cartScene=collegeShot?.action==='cart';
-    const me = collegeShot?.action==='supper'?
+    const me = collegeShot?.action==='admission'?
+      admission.play(collegeShot,P,pl,dt):
+      collegeShot?.action==='supper'?
       performSupper(collegeShot,roomFx,person,P,pl,houseCast,dt,TS,G.gentle):
       collegeShot?.action==='winterCare'?
       performCare(collegeShot,roomFx,person,P,pl,houseCast,dt,TS,G.gentle):
@@ -4760,7 +4763,7 @@ export async function createR3D(G) {
         chars.get(elias)?.ch.bones['DEF-handL'],chars.get(elias)?.ch.bones['DEF-handR'],G.gentle);
     }
     if(clearing.visible)clearing.userData.signalTick?.(P.stats.lostForest,me?.ch.bones['DEF-handR'],t,G.gentle,lampHand,G.birchSignal,claw);
-    gearDraw(me,equipped);sport.tick(dt); drawGroundItems(t,cartScene||bandaging||collegeShot?.action==='steady'); boardDraw(rideBoard, t);
+    gearDraw(me,equipped);sport.tick(dt); drawGroundItems(t,cartScene||bandaging||collegeShot?.action==='steady'||collegeShot?.action==='admission'); boardDraw(rideBoard, t);
     if(G.fishing){
       const f=G.fishing;
       /* both hands on the rod, held low in front and raised toward the float; a bite lifts the tip */
@@ -6251,9 +6254,16 @@ export async function createR3D(G) {
     if (G.tuning && !show) { tuneYaw += dt * 0.28; yaw = (P.car ? P.car.a : 0) + tuneYaw; pitch = 0.3; dist = 7 * PS; tgt.y = hRaw(tgt.x, tgt.z) + 0.6; } else tuneYaw = 0.7;
     { const tv = G.tuning && !show && G.viewportHeight > innerWidth ? 1 : 0; if (tv !== tuneView) { tuneView = tv; if (tv) camera.setViewOffset(innerWidth, G.viewportHeight, 0, G.viewportHeight * 0.2, innerWidth, G.viewportHeight); else if (!showing) camera.clearViewOffset(); } } // lift the car clear of the shop's sheet
     const storyCamera=!show&&G.storyCam;
+    if(storyCamera?.action==='admission'){
+      admission??=makeAdmission(scene,person,houseCast,relation('Porter',3,1.03),gy,TS);
+      frameAdmission(storyCamera,camera.aspect,G.gentle);
+    }else if(admission){
+      admission.dispose();
+      admission=null;
+    }
     if(storyCamera?.action==='supper')frameSupper(storyCamera,G.room,camera.aspect,G.gentle);
     if(storyCamera?.action==='winterCare')frameCare(storyCamera,G.room,camera.aspect,G.gentle);
-    if((storyShot?.action==='supper'||storyShot?.action==='winterCare'||storyShot?.action==='cart'||storyShot?.action==='crossing'||storyShot?.action==='splint'||storyShot?.action==='steady')&&!storyCamera){
+    if((storyShot?.action==='admission'||storyShot?.action==='supper'||storyShot?.action==='winterCare'||storyShot?.action==='cart'||storyShot?.action==='crossing'||storyShot?.action==='splint'||storyShot?.action==='steady')&&!storyCamera){
       // The combat camera is back on the ridge. A blend would fly through the trees.
       storyK=0;storyShot=null;storyId='';storyOff=0;
     }
@@ -6607,7 +6617,7 @@ export async function createR3D(G) {
     const parting=storyCamera?.id==='last-seal'||storyCamera?.id==='cine-birches'||storyCamera?.id==='birch-return';
     if(heroFill&&(keepsake||storyCamera?.bolt)){
       heroFill.intensity=0;
-    }else if(storyCamera?.action==='winterCare'||storyCamera?.action==='supper'){
+    }else if(storyCamera?.action==='winterCare'||storyCamera?.action==='supper'||storyCamera?.action==='admission'){
       partingLight.position.copy(tgt).lerp(camera.position,.58);
       partingLight.position.y+=.31;
       partingLight.position.x-=.23;

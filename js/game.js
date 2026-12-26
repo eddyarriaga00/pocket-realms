@@ -12806,6 +12806,14 @@ const G3 = {
     if(sc?.memory||sc?.bolt||sc?.action==='supper'||sc?.action==='jarSong'||sc?.action==='burr'||sc?.action==='cart'||sc?.action==='splint'||sc?.action==='steady')return sc;
     if(sc?.id==='cine-birches'||sc?.id==='last-seal'||sc?.id==='birch-return'||!sc||!page?.dataset.shot||STUDIO||globalThis.__camOverride)return sc;
     const seconds=sc.elapsed??(performance.now()-page.pageStart)/1000;
+    if(sc.action==='admission'){
+      if(!page.knocks&&sc.cue!=null&&seconds>=sc.cue){
+        page.knocks=1;
+        if(seconds-sc.cue<.38&&!document.hidden)sfx(sc.voice);
+      }
+      sc.elapsed=seconds;
+      return sc;
+    }
     if(sc.action==='crossing'){
       const take=crossingShot(page.pageIndex,P.stats.lostForest.rescue,seconds,this.gentle,innerWidth>gameHeight);
       if(take.cut){
@@ -12832,12 +12840,10 @@ const G3 = {
       shot.elapsed=seconds;
       shot.page=index;
     }
-    const f=P.stats.lostForest;
-    const atGate=f?.publicExam&&f.step===21&&!f.hall&&!f.interlude&&f.line===0;
-    const performanceId=atGate?'goodbye':sc.id==='inspect-starHall:shelf'?'book':
+    const performanceId=sc.id==='inspect-starHall:shelf'?'book':
       sc.id==='clue-washHome:wash'?'laundry':sc.id==='clue-herbHall:brew'?'intake':
       part==='promiseHome'?'rim':
-      part==='wellTest'?'well':part==='dispatch'&&index===1&&['cuff','paper'].includes(f.seen?.archive)?'watch':null;
+      part==='wellTest'?'well':part==='dispatch'&&index===1&&['cuff','paper'].includes(P.stats.lostForest.seen?.archive)?'watch':null;
     if(performanceId){
       shot.performance=performanceId;
       shot.elapsed=seconds;shot.page=index;

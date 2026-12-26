@@ -552,3 +552,32 @@ export function supperProp(kind){
   }else throw Error('Unknown supper prop '+kind);
   return finish('Arlen '+kind);
 }
+
+// The key and the folded paper share the proportions of the close-up
+// played when the player chooses Release the key.
+export function gateProp(kind){
+  const {turn,place,rod,finish}=workshop();
+  const brass=0xe7ac53,red=0x933732;
+  if(kind==='key'){
+    place(new T.TorusGeometry(.031,.008,6,18).rotateX(Math.PI/2),brass,-.077,0,0);
+    rod([-.048,0,0],[.095,0,0],.009,brass);
+    for(let i=0;i<3;i++)rod([.05+.018*i,0,0],[.05+.018*i,0,.019+(i%2)*.016],.006,brass);
+  }else if(kind==='envelope'){
+    place(new T.BoxGeometry(.44,.026,.302),0x663920,0,0,0);
+    place(new T.BoxGeometry(.376,.014,.253),0xf4e3bd,0,.019,0);
+    for(const s of [-1,1])rod([s*.187,.027,-.122],[0,.027,.006],.003,0xb08d58);
+    turn(0,.028,0,[[.039,0],[.04,.01],[0,.01]],red);
+    turn(0,.038,0,[[.027,0],[.024,.001]],brass);
+  }else if(kind==='ruler'){
+    place(new T.BoxGeometry(.035,.285,.014),0xd69b55,0,0,0);
+    for(let i=0;i<17;i++)place(new T.BoxGeometry(i%4 ? .01 : .024,.003,.016),0x583426,.005,i*.016-.126,0);
+  }else if(kind==='cord'){
+    rod([0,-.5,0],[0,.5,0],.006,0xff3850);
+  }else if(kind==='lamp'){
+    place(new T.TorusGeometry(.056,.009,6,18),brass,0,-.046,0);
+    for(const y of [-.108,-.295])rod([0,y-.012,0],[0,y+.012,0],.103,0x51342c,.108,8);
+    for(const x of [-.063,.063])for(const z of [-.063,.063])rod([x,-.12,z],[x,-.285,z],.008,brass);
+    turn(0,-.28,0,[[.071,0],[.071,.164]],0xffdf93,8);
+  }else throw Error('Unknown gate prop '+kind);
+  return finish('Aetheris '+kind);
+}
