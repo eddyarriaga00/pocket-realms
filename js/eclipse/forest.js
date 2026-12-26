@@ -236,7 +236,7 @@ export const trail=[
     ['rescue','Elena','“Daniel, let go of the pack. I can carry you or I can carry the roots.”'],
     ['rescue','Daniel','“That’s two months of rent.”'],
     ['rescue','One clean cut','Both travelers have cleared the last plank. Drop the span behind them and the clinic loses its winter road. Cut the pack loose and the beast will follow the medicine over the edge.','carry'],
-    ['broken','The crossing','The bridge gives way behind the couple. The glassback falls into the river. The fever root is safe, but it’s a day’s walk to the nearest ford.','carry']
+    ['broken','The crossing','The bridge gives way behind the couple. The river takes the glassback. The fever root is safe. You can cross on the old stones, but the clinic cart must go a day out of its way.','carry']
   ]},
   {...point(440.5,201.9),title:'Bring them to shelter',hint:'It is a long walk back up the logging road. Follow the lamp home. Choose Inside to warm the Arlens, or Shelter to continue.',action:'Lead the way home',lines:[
     ['splint','After the fight','The wolf falls. You cut a straight branch and lay it alongside Daniel’s leg. He grips your sleeve to steady himself.'],

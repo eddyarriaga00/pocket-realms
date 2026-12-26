@@ -294,7 +294,7 @@ export const inquiries={
     ['Read his last note','Elias’s handwriting','A hand closes by pulling on strings. Learn where they lead before you decide which one to cut.']
   ],
   '7.6':[
-    ['Trace the bridge ropes','Your assessment','They’ve reached the last plank. Cut the ropes behind them and they keep the pack. The nearest ford is a day north. The clinic will lose its winter route.'],
+    ['Trace the bridge ropes','Your assessment','They’ve reached the last plank. Cut the ropes behind them and they keep the pack. We can cross on foot, but the nearest ford wide enough for the clinic cart is a day north.'],
     ['Watch the beast’s eyes','Your assessment','It turned when the pack swung. It’s tracking the smell of fever root. Drop the pack into the current and it’ll follow. The road stays open, but the harvest is gone.']
   ],
   '8.10':[

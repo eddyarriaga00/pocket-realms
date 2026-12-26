@@ -1,5 +1,5 @@
 import {trap} from '../eclipse/reedbank.js';
-import {ford,bend} from '../eclipse/ford.js';
+import {ford,bend,stoneTop} from '../eclipse/ford.js';
 import {projectSurface,swatch} from './masonry.js';
 import {deerPath} from '../eclipse/ridge.js';
 import {lastCart,gatePiers} from '../eclipse/forest.js';
@@ -412,6 +412,39 @@ export function district(terrain,city){
       for(let j=-2;j<=2;j++)block(x+side*1.22,y+.4,z+j*.45,.076,.79,.086,0x79543b);
     }
     batch('Last crossing',surface('oak')).userData.crossing=true;
+    // Old stone steps below the cart road. Their weathered rims, shale
+    // chips and wakes are one replacement draw for the missing timbers.
+    for(let k=-2;k<=2;k++){
+      const p=x+.066*Math.sin(k*5+2),q=z+.425*k;
+      const top=y+stoneTop(q-z);
+      const rim=[],lip=[],foot=[];
+      const tint=[0xb5b6a4,0xb2a593,0xbabdaf,0xaab2ab,0xa6a99d][k+2];
+      for(let i=0;i<10;i++){
+        const a=i*Math.PI/5+.04*Math.sin(k*6+i);
+        const dx=Math.cos(a)*(1.03+.069*Math.sin(k*2+i*14));
+        const dz=Math.sin(a)*.214;
+        const wear=.011*Math.sin(i*4+k*6);
+        rim.push([p+dx*.91,top+wear,q+dz*.87]);
+        lip.push([p+dx,top-.033+wear,q+dz]);
+        foot.push([p+dx*1.14,y+.035,q+dz*.94]);
+      }
+      for(let i=0;i<10;i++){
+        const j=(i+1)%10;
+        face(foot[j],foot[i],lip[i],lip[j],0x445656,.86+.06*(i%5));
+        face(lip[j],lip[i],rim[i],rim[j],0x879189,.86+.08*(i%4));
+        bough(rim[i],rim[j],[p,top,q],tint,.91+.03*(i%4));
+      }
+      for(const s of [-1,1]){
+        const u=p+s*.84,v=q+.067*Math.sin(k+s),h=top+.016;
+        bough([u,h,v],[u-s*.092,h,v+.025],[u+s*.054,h,v+.052],0x69745a,.84);
+        const edge=p+s*1.05;
+        for(let i=0;i<3;i++){
+          const a=edge+s*.063*i,b=q-.12+.085*i;
+          bough([a,y+.126,b],[a+.19,y+.125,b+.07],[a+.06,y+.125,b+.046],0xb8e2de,.78+i*.07);
+        }
+      }
+    }
+    batch('Old slate steps').userData.stones=true;
     // The river stays on the map when the player walks off the story.
     for(const piece of group.children)piece.userData.river=true;
     // Scalloped whorls leave gaps between the boughs. Each bank is still

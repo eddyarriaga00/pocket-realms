@@ -28,7 +28,7 @@ import { bindHold } from './hold-input.js';
 import { checkpoint, encodeFloor, decodeFloor, restoreProgress, restoreSupplies, restoreFieldGear } from './checkpoint.js';
 import {hillPace,crag,climbStep,onApron,rockHit} from './eclipse/ridge.js';
 import {stepMaw} from './maw.js';
-import {inStream,crossingShot} from './eclipse/ford.js';
+import {inStream,crossingShot,crossingHint} from './eclipse/ford.js';
 import {nearbyVisits,visitNotes,visit} from './eclipse/evenings.js';
 import {campusScene} from './eclipse/campus.js';
 import {counterfoil,hallScene,restoreCollege} from './eclipse/first-class.js';
@@ -8591,6 +8591,10 @@ function storyHint(goal){
   if(goal?.site&&!goal.cut&&P.riding&&dist(P,goal)<=2.05*T)
     return 'Tap Horse to dismount. '+goal.hint;
   if(!goal?.id)return goal?.hint;
+  if(goal.id==='rest'){
+    const path=crossingHint(P.stats.lostForest,P.x/T,P.y/T,P.riding);
+    if(path)return path;
+  }
   if(goal.id==='wreck'&&dist(P,goal)<4*T)
     return P.riding?'Stop on the sand and tap Horse to get down. Stay on this bank.':
       'Stay on the sand. Follow the marker and choose Survey to inspect the burned ferry.';

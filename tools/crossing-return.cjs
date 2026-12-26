@@ -53,10 +53,11 @@ const assert=require('node:assert/strict');
           await page.waitForFunction(()=>performance.now()-document.querySelector('#forestScene').pageStart>2400);
           assert.deepEqual(await page.evaluate(()=>{
             const {scene}=__r3, p=__game.P;
-            return [scene.getObjectByName('Last crossing').visible,scene.getObjectByName('Fever root • harvest pack').visible,
+            return [scene.getObjectByName('Old slate steps').visible,scene.getObjectByName('Last crossing').visible,
+              scene.getObjectByName('Fever root • harvest pack').visible,
               scene.getObjectByName('East fork • white water').visible,p.x/16,p.y/16,
               __game.G3.enemies.filter(e=>e.forestShade&&!e.dead).length];
-          }),[choice!=='bridge',choice==='bridge',false,439.5,242,0]);
+          }),[choice==='bridge',choice!=='bridge',choice==='bridge',false,439.5,242,0]);
         }
         await page.screenshot({path:'/tmp/crossing-'+name+'.png'});
         await next();
@@ -108,6 +109,25 @@ const assert=require('node:assert/strict');
           }else{await next();await next();await next()}
           await page.waitForFunction(()=>!__r3.scene.getObjectByName('Roadside • cut cedar').visible&&
             __r3.scene.getObjectByName('Ground items').visible);
+
+          // Walk north through the gap. Let the pair catch up and check
+          // the actual wrist, not just the desired pose or the NPC labels.
+          await page.evaluate(()=>Object.assign(__game.P,{x:440.5*16,y:228*16}));
+          await page.waitForSelector(choice==='bridge'?'#quest:has-text("pale stones")':'#quest:has-text("red banners")');
+          await page.keyboard.down('w');
+          try{await page.waitForFunction(()=>__game.P.y<223.3*16,null,{timeout:6500})}
+          finally{await page.keyboard.up('w')}
+          await page.waitForFunction(()=>{
+            const {chars}=__r3;
+            const get=name=>[...chars].find(([actor])=>actor.name===name)?.[1].ch;
+            const d=get('Daniel'),e=get('Elena');
+            if(!d?.root.visible||!e?.root.visible||Math.abs(d.root.position.z-224)>.85)return false;
+            const hand=d.bones['DEF-handR'].getWorldPosition(d.root.position.clone());
+            const shoulder=e.bones['DEF-upper_armL'].getWorldPosition(e.root.position.clone());
+            return hand.distanceTo(shoulder)<.13&&Math.abs(e.root.position.x-440.5)>.2;
+          },null,{timeout:4000});
+          assert.deepEqual(await page.evaluate(()=>[!!__game.P.swim,__game.P.stats.lostForest.rescue,
+            __r3.scene.getObjectByName('Old slate steps').visible]),[false,choice,choice==='bridge']);
 
           await page.evaluate(()=>Object.assign(__game.P,{x:440.4*16,y:210.5*16}));
           await page.tap('#bUse:has-text("Steady")');

@@ -12,7 +12,7 @@ import {districts as cameraDistricts,outposts,outlandClutter} from '../eclipse/o
 import {fieldLeg} from '../eclipse/first-class.js';
 import {collegeActions} from './college-action.js';
 import {railAction} from './rail-action.js';
-import {ford} from '../eclipse/ford.js';
+import {ford,deckLift} from '../eclipse/ford.js';
 import {cedarSeat,feverPack,fordSpray,stableYard,makeBucket,springPail,recipeTin,ferryBones,ferryLanding,clinicMarker,tideLace} from './handcraft.js';
 import {solarTime} from '../eclipse/calendar.js';
 import {gullRock} from './gull-rock.js';
@@ -189,8 +189,10 @@ export async function createR3D(G) {
   const lights = coastLights(); scene.add(lights.group);
   const hRaw = (x, z) => { x = clamp(x, 0, N - 0.001); z = clamp(z, 0, N - 0.001); const i = x | 0, j = z | 0, u = x - i, v = z - j, n1 = N + 1; return (H[j * n1 + i] * (1 - u) + H[j * n1 + i + 1] * u) * (1 - v) + (H[(j + 1) * n1 + i] * (1 - u) + H[(j + 1) * n1 + i + 1] * u) * v; };
   /* the stream bridge on the logging road is a real deck: feet stand on the planks, with the stone steps as a ramp at each end */
-  const deckY = (x, z) => { if (FL !== 1 || !G.eclipseTerrain) return 0; const dx = Math.abs(x - 440.5), dz = Math.abs(z - 224); if (dx > 1.32 || dz > 3.12) return 0;
-    if (dz < 1.2 && G.P && G.P.stats.lostForest && G.P.stats.lostForest.rescue === 'bridge') return 0; const u = clamp((3.12 - dz) / .95, 0, 1); return u * u * (3 - 2 * u); };
+  const deckY=(x,z)=>{
+    if(FL!==1||!G.eclipseTerrain||Math.abs(z-ford.z)>3.12||Math.abs(x-ford.x)>1.32)return 0;
+    return deckLift(x-ford.x,z-ford.z,G.P?.stats.lostForest?.rescue==='bridge');
+  };
   const gy = (px, py) => { const b = Math.max(hRaw(px / TS, py / TS), WL + 0.04), k = deckY(px / TS, py / TS); return k ? Math.max(b, b + (hRaw(440.5, 222) + .425 - b) * k) : b; }; // where feet stand: the ground, or just over the water on a bridge
   globalThis.__heightAt = (x, z) => [hRaw(x, z), deckY(x, z), gy(x * TS, z * TS), FL, !!G.eclipseTerrain];
   const NAT = {}, natMat = tree => {
@@ -3945,21 +3947,43 @@ export async function createR3D(G) {
     const departing=f.publicExam&&f.step===20&&f.seen.walk;
     const group=escorting?escortWalk:departing?sisterWalk:visit===f.step&&!(f.step===16&&schoolBeat(f))&&walkingWith[f.step];
     if(!group)return;
+    // On the way north the pair turn together, with Daniel on Elena’s
+    // left. Ease into single-track formation only on the river approach.
+    const road=f.step===8;
+    const passingLamp=road&&Math.abs(P.y/TS-209.8)<1.15;
+    const gather=road?clamp(Math.min((6.6-Math.abs(P.y/TS+.73-ford.z))/3,
+      2.5-Math.abs(P.x/TS-ford.x)),0,1):0;
+    const brace=gather*gather*(3-2*gather);
+    // Pick a lane once on approach, leaving the player in view. Changing
+    // lane on every sidestep would send both escorts through the hero.
+    if(!brace)daniel.lane=0;
+    else if(!daniel.lane)daniel.lane=P.x/TS<ford.x-.13?.51:-.51;
+    let patient;
     for(const [i,actor] of group.entries()){
-      // Keep the splinted leg supported and give the hero a clear approach
-      // to the lamp. Clamp city companions to the walkable street.
       const side=i?1:-1;
-      const passingLamp=f.step===8&&Math.abs(P.y/TS-209.8)<1.15;
-      const x=f.step===8?(passingLamp?440.8*TS:P.x)+side*.72*TS:
+      let x=road?(passingLamp?440.8*TS:P.x)+side*.72*TS:
         Math.max(414.9*TS,Math.min(419*TS,P.x+side*.79*TS));
-      const y=P.y+(f.step===10?-.68:.73)*TS;
+      if(brace)x+=((ford.x+daniel.lane+side*.218)*TS-x)*brace;
+      const y=P.y+(f.step===10?-.68:.73+(.48+side*.035)*brace)*TS;
       if(actor.walkStep!==f.step||Math.hypot(actor.x-x,actor.y-y)>3*TS){
         actor.x=x;actor.y=y;actor.walkStep=f.step;
       }
       const k=1-Math.exp(-6*dt);
       actor.x+=(x-actor.x)*k;actor.y+=(y-actor.y)*k;
-      person(actor,actor.look,actor.x,actor.y,null,dt,{idleYaw:Math.atan2(P.x-actor.x,P.y-actor.y),height:actor.height,
-        splint:actor===daniel,snap:5});
+      const rig=person(actor,actor.look,actor.x,actor.y,brace>.05?Math.PI+side*.08:null,dt,{
+        idleYaw:Math.atan2(P.x-actor.x,P.y-actor.y),height:actor.height,
+        splint:actor===daniel,snap:5,pitch:brace*(i?.06:.19),roll:brace*(i?-.02:.075)});
+      if(!brace||!rig)continue;
+      if(!i){patient=rig.ch;continue}
+      if(!patient)continue;
+      const helper=rig.ch;
+      const hold=brace*clamp((.8-helper.root.position.distanceTo(patient.root.position))/.29,0,1);
+      if(hold){
+        helper.bones['DEF-upper_armL'].localToWorld(fordWrist.set(0,-.045,.02));
+        reach(patient,'R',fordWrist,hold,fordPole.set(.3,.8,1));
+        patient.root.localToWorld(fordWrist.set(-.12,.96,-.19));
+        reach(helper,'L',fordWrist,hold,fordPole.set(-.6,-.35,1));
+      }
     }
   }
   // Reassess just the people already collected for labels, five times a second.
@@ -6448,6 +6472,8 @@ export async function createR3D(G) {
             if(piece.userData.trapLash)piece.visible=!!chapter.trapMended;
             if(piece.userData.trapFloat)piece.visible=catchReady(chapter,G.clock.day);
             if(piece.userData.binding)piece.visible=!!chapter.boardBound;
+            if(piece.userData.stones)piece.visible=chapter.rescue==='bridge'&&
+              (storyCamera?.action!=='crossing'||storyCamera.fall>.42);
             if(piece.userData.crossing){
               const sinking=storyCamera?.action==='crossing'&&storyCamera.drop;
               const fall=sinking?storyCamera.fall:0;

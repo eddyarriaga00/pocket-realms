@@ -35,3 +35,31 @@ export function crossingShot(page,choice,seconds,still,wide){
   return {...lens,action:'crossing',page,drop,fall,release,walk,elapsed:seconds,cut,
     edge:cut?ease(.04,.29):0,spray:cut?ease(drop?.68:1,drop?1.76:2.17):0};
 }
+
+// The old foot crossing lies under the cart bridge. Share this profile
+// between the exposed stones, feet and camera. Hooves still use inStream.
+export function stoneTop(dz){
+  const u=Math.min(1,Math.abs(dz)/1.09);
+  return .165+.26*u*u*(3-2*u);
+}
+export function deckLift(dx,dz,broken){
+  dx=Math.abs(dx);dz=Math.abs(dz);
+  if(dx>=1.32||dz>=3.12)return 0;
+  const ramp=Math.min(1,(3.12-dz)/.95);
+  const edge=Math.min(1,(1.32-dx)/.24);
+  let k=ramp*ramp*(3-2*ramp)*edge*edge*(3-2*edge);
+  if(broken&&dz<1.09){
+    const path=Math.max(0,Math.min(1,(1.12-dx)/.31));
+    const u=dz/1.09;
+    const bank=.086+.339*u*u*(3-2*u);
+    k*=(bank+(stoneTop(dz)-bank)*path*path*(3-2*path))/.425;
+  }
+  return k;
+}
+
+export function crossingHint(f,x,z,riding){
+  if(!f?.dawn||f.step!==8||f.seen?.rest||z<ford.z-1.1||z>ford.z+10||Math.abs(x-ford.x)>4)return;
+  if(f.rescue==='bridge')return riding?'Dismount before the gap. Take the stones north on foot.':
+    'Take the pale stones north. Elena will help Daniel across.';
+  if(f.rescue==='straps')return 'Cross the bridge and follow the red banners north to the lamp.';
+}
