@@ -539,7 +539,7 @@ export async function createR3D(G) {
       sigFx = citySignals(CY);
       land.add(cityW,sigFx.g);
     }
-    makeTraffic(); makeWalkers();
+    if (!G.eclipseTerrain) { makeTraffic(); makeWalkers(); }
     // water (or lava): unlit, with drifting ripples and foam where it meets the shore
     const MN = N * 4, mask = shoreMask(tiles,N,WATER);
     const mt = new T.DataTexture(mask, MN, MN, T.RedFormat); mt.magFilter = mt.minFilter = T.LinearFilter; mt.needsUpdate = true;
@@ -1181,9 +1181,10 @@ export async function createR3D(G) {
     drv.air += ((c.air ? pt : drv.pitch + (rr > 0 ? -0.34 : 0)) - drv.air) * Math.min(1, dt * (c.air ? 8 : 14)); drv.m.position.set(x, y, z); drv.m.rotation.set(drv.air, c.a, -c.steer * Math.min(1, Math.abs(c.v) / 250) * 0.06, 'YXZ');
   }
   // street races: the next ring (bright) and the one after (faint), a pillar of light over the next, and the rival cars
-  const raceFx = (() => { const g = new T.Group(), mat = (o, add = true) => new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: o, depthWrite: false, blending: add ? T.AdditiveBlending : T.NormalBlending, fog: false, toneMapped: false, side: T.DoubleSide });
+  let raceFx;
+  function createRaceFx() { const g = new T.Group(), mat = (o, add = true) => new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: o, depthWrite: false, blending: add ? T.AdditiveBlending : T.NormalBlending, fog: false, toneMapped: false, side: T.DoubleSide });
     const tor = new T.TorusGeometry(2.3, 0.17, 10, 56), a = new T.Mesh(tor, mat(0.92, false)), a2 = new T.Mesh(new T.TorusGeometry(2.62, 0.05, 6, 56), mat(0.7)), b = new T.Mesh(tor, mat(0.35, false));
-    const pil = new T.Mesh(new T.CylinderGeometry(0.55, 1.1, 34, 20, 1, true).translate(0, 17, 0), mat(0.16)); g.add(a, a2, b, pil); g.visible = false; scene.add(g); return { g, a, a2, b, pil }; })();
+    const pil = new T.Mesh(new T.CylinderGeometry(0.55, 1.1, 34, 20, 1, true).translate(0, 17, 0), mat(0.16)); g.add(a, a2, b, pil); g.visible = false; scene.add(g); return { g, a, a2, b, pil }; }
   // the Tune Shop: a neon arch over the avenue, a sign on the beam both ways, and a pulsing bay painted on the road
   const GLOW_COL = [null, '#3de8ff', '#ff4fa3', '#a77bff', '#5affc8', '#ff5a6e', '#ffffff'];
   let tuneG = null, tuneAt = null;
@@ -2267,8 +2268,8 @@ export async function createR3D(G) {
   }
   const rivalM = new Map();
   function raceDraw(P, dt, t) {
-    const R = G.race; if (!R) { if (raceFx.g.visible) { raceFx.g.visible = false; for (const [, m] of rivalM) scene.remove(m); rivalM.clear(); } return; }
-    const F = raceFx; F.g.visible = true; const col = R.last ? '#ffffff' : R.col; for (const m of [F.a, F.a2, F.pil]) m.material.color.set(col); F.b.material.color.set(R.col);
+    const R = G.race; if (!R) { if (raceFx?.g.visible) { raceFx.g.visible = false; for (const [, m] of rivalM) scene.remove(m); rivalM.clear(); } return; }
+    const F = raceFx ??= createRaceFx(); F.g.visible = true; const col = R.last ? '#ffffff' : R.col; for (const m of [F.a, F.a2, F.pil]) m.material.color.set(col); F.b.material.color.set(R.col);
     const put = (m, q, from) => { const x = q.x / TS, z = q.y / TS; m.position.set(x, hRaw(x, z) + 2.0, z); m.rotation.set(0, Math.atan2(q.x - from.x, q.y - from.y), 0); };
     F.a.visible = F.a2.visible = F.pil.visible = !!R.next; F.b.visible = !!R.after;
     if (R.next) { put(F.a, R.next, P); put(F.a2, R.next, P); const k = 1 + Math.sin(t * 5) * 0.04; F.a.scale.setScalar(k); F.a2.scale.setScalar(1 + ((t * 0.8) % 1) * 0.25); F.a2.material.opacity = 0.55 * (1 - ((t * 0.8) % 1));
@@ -3766,7 +3767,24 @@ export async function createR3D(G) {
     const listening = G.talkNpc && !G.gentle && !G.cine && !G.cut && !G.photoPose &&
       !P.moving && !P.car && !P.riding && !P.sit && !P.dead && !P.pk && !P.jT &&
       !rideBoard && !G.onBus && !G.swim && !(P.aimT > 0 || P.atkT > 0);
-    driveMesh(P, dt); raceDraw(P, dt, t); tuneDraw(t); washDraw(dt, t); wpDraw(dt, t); rampDraw(t); chestDraw(dt, t); ttDraw(t); heistDraw(dt, t); wbDraw(dt, t); gateDraw(dt, t); metroDraw(t); konDraw(dt, t); subDraw(dt, t); homeDraw(dt, t); roomDraw(dt, t); atmDraw(t); sideDraw(t); monoDraw(); wheelDraw(); balloonDraw(t); starDraw(t); festDraw(dt, t); cashDraw(dt, t); busDraw(dt, t); cabDraw(dt, t); heliDraw(dt, t); cruiserDraw(dt, t); pdGhostDraw(dt, t); tagDraw(t); burstDraw(t); puzzleDraw(t); sightDraw(t); smokeDraw(dt, t); windDraw(t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
+    const classicWorld = !G.eclipseTerrain;
+    driveMesh(P, dt);
+    if (classicWorld) { raceDraw(P, dt, t); tuneDraw(t); washDraw(dt, t); }
+    wpDraw(dt, t);
+    if (classicWorld) rampDraw(t);
+    chestDraw(dt, t);
+    if (classicWorld) { ttDraw(t); heistDraw(dt, t); }
+    wbDraw(dt, t); gateDraw(dt, t);
+    if (classicWorld) metroDraw(t);
+    konDraw(dt, t); subDraw(dt, t); homeDraw(dt, t); roomDraw(dt, t);
+    if (classicWorld) { atmDraw(t); sideDraw(t); monoDraw(); wheelDraw(); balloonDraw(t); }
+    starDraw(t); festDraw(dt, t);
+    if (classicWorld) { cashDraw(dt, t); busDraw(dt, t); cabDraw(dt, t); heliDraw(dt, t); cruiserDraw(dt, t); }
+    pdGhostDraw(dt, t);
+    if (classicWorld) tagDraw(t);
+    burstDraw(t); puzzleDraw(t); sightDraw(t);
+    if (classicWorld) smokeDraw(dt, t);
+    windDraw(t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
     const room=G.indoor&&G.room,practice=room?.L?.house?.drill?room.L.house:null;
     const speaker=practice?practice.people[0]:room?.L?.house?.focus;
     const facing = G.cine || (listening && G.talkNpc) || (speaker&&!P.moving&&{
@@ -4045,7 +4063,7 @@ export async function createR3D(G) {
       planeModel.children[0].rotation.z+=dt*39;
       me.ch.root.visible=false;
     } else if(planeModel?.visible){planeModel.visible=false;me.ch.root.visible=true;}
-    { const mr = (G.mono && G.mono.riding) || (G.wheel && G.wheel.riding) || (G.balloon && G.balloon.riding); if (mr) { me.ch.root.visible = false; monoHid = true; } else if (monoHid) { monoHid = false; me.ch.root.visible = true; } }
+    { const mr = classicWorld && (G.mono?.riding || G.wheel?.riding || G.balloon?.riding); if (mr) { me.ch.root.visible = false; monoHid = true; } else if (monoHid) { monoHid = false; me.ch.root.visible = true; } }
     if (P.pk && P.pk.mode === 'fly' && !P.pk.heli) beast(skyMount, () => FAUNA.dragon('#3fbfb0', '#2a5f8a', '#bffff0'), F.x, F.y, dt, t, { scale: 1.3, lift: P.pk.alt - 0.75, sky: true, yaw: me.yaw });
     // the glider: a wide sail over your head while you fall from a roof
     { const gl = P.pk && P.pk.mode === 'glide', gid = G.glider || 'sakura'; if (gl && (!glider || glider.userData.id !== gid)) { if (glider) glider.visible = false; glider = gliderMesh(gid); }
@@ -4093,14 +4111,14 @@ export async function createR3D(G) {
       if(rainshade&&walking?.ch.root.visible)rainGear(walking.ch,shades++);
     }
     for(let i=shades;i<umbrellas.length;i++)umbrellas[i].visible=false;
-    for (const c of G.street || []) { const k = (c.name || '').length; person(c, look3(c.look, c.name === 'Snatcher' ? { sword: false, avatar: 6, face: 2, modern: 1, shirt: '#22242e', cap: '#16181f', boots: '#16181f', legs: '#2a2c36', coat: '#22242e', trim: '#ff4f7b' } : { sword: false, avatar: c.relay ? 0 : 1 + k % 6, face: k % 5, modern: 1 + k % 4, shirt: W_TEE[k % W_TEE.length], boots: '#f0f0f4' }), c.x, c.y, null, dt, { talk: c.talk, idleYaw: c.talk ? Math.atan2(G.P.x - c.x, G.P.y - c.y) : undefined }); } // a street event: the snatcher and the one he robbed
-    for (const o of G.footBeat || []) {
+    if (classicWorld) for (const c of G.street || []) { const k = (c.name || '').length; person(c, look3(c.look, c.name === 'Snatcher' ? { sword: false, avatar: 6, face: 2, modern: 1, shirt: '#22242e', cap: '#16181f', boots: '#16181f', legs: '#2a2c36', coat: '#22242e', trim: '#ff4f7b' } : { sword: false, avatar: c.relay ? 0 : 1 + k % 6, face: k % 5, modern: 1 + k % 4, shirt: W_TEE[k % W_TEE.length], boots: '#f0f0f4' }), c.x, c.y, null, dt, { talk: c.talk, idleYaw: c.talk ? Math.atan2(G.P.x - c.x, G.P.y - c.y) : undefined }); } // a street event: the snatcher and the one he robbed
+    if (classicWorld) for (const o of G.footBeat || []) {
       const dx=P.x-o.x,dy=P.y-o.y;
       if (dx*dx+dy*dy>32*32*TS*TS) continue;
       const talking=!P.car && dx*dx+dy*dy<4*TS*TS;
       person(o,look3(o.look,{sword:false,modern:1,shirt:'#2a3f6e',cap:'#1c2440',boots:'#16181f',legs:'#1f2a44',coat:'#2a3f6e',trim:'#e8eef8'}),o.x,o.y,talking?Math.atan2(dx,dy):null,dt,{talk:talking});
     }
-    for (const c of G.cops || []) person(c, look3(c.look, { sword: false, avatar: 1 + c.name.length % 6, face: c.name.length % 5, modern: 1, shirt: '#2a3f6e', cap: '#1c2440', boots: '#16181f', legs: '#1f2a44', coat: '#2a3f6e', trim: '#e8eef8' }), c.x, c.y, null, dt, { talk: c.zap > 0 }); // officers in navy with peaked caps
+    if (classicWorld) for (const c of G.cops || []) person(c, look3(c.look, { sword: false, avatar: 1 + c.name.length % 6, face: c.name.length % 5, modern: 1, shirt: '#2a3f6e', cap: '#1c2440', boots: '#16181f', legs: '#1f2a44', coat: '#2a3f6e', trim: '#e8eef8' }), c.x, c.y, null, dt, { talk: c.zap > 0 }); // officers in navy with peaked caps
     for (const h of G.thugs || []) { const k = h.i || 0, c = person(h.ref, look3(h.look, { sword: false, avatar: 1 + k % 6, arms: true, face: k % 5, modern: 1 + k % 3, shirt: h.shirt, coat: h.shirt, trim: '#ff4f7b', legs: '#2a2c36', boots: '#16181f', cap: k % 2 ? '#ff4f7b' : null }), h.x, h.y, h.down ? null : h.yaw, dt, { down: h.down, stance: h.stag ? 'stag' : h.wind ? 'wind' : h.guard ? 'guard' : null, always: !h.down, snap: 14, talk: !!(h.ref && h.ref.cutTalk) }); // the Crimson Fang: dark jackets, pink trim
       // Downed actors remain in the simulation when their rig is culled.
       // Only skip this actor so the rest of the scene and cleanup still run.
@@ -4109,7 +4127,7 @@ export async function createR3D(G) {
       if (h.hit > (c.hitWas || 0) + .03 && !h.down) flinch(c.ch); c.hitWas = h.hit || 0; }
     fightMarks(t);
     for (const x of G.extras || []) { const k = (x.look.hair || '').length; person(x, look3(x.look, { sword: false, avatar: 1 + k % 6, face: k % 5, modern: 1 + k % 4, shirt: W_TEE[k % W_TEE.length], boots: '#f0f0f4' }), x.x, x.y, null, dt, { idleYaw: Math.atan2(G.P.x - x.x, G.P.y - x.y), talk: x.wave, snap: 5 }); } // taxi fares waving at the kerb
-    konClerk(dt); subFolk(dt); roomFolk(dt); rescueDraw(dt, G.time);
+    konClerk(dt); subFolk(dt); roomFolk(dt); if (classicWorld) rescueDraw(dt, G.time);
     for (const [, p] of G.net.peers) { const c = person(p, look3(p.look || {}, p.look && p.look.avatar ? {} : { avatar: 4 }), p.rx, p.ry, null, dt, { idleYaw: Math.PI / 2 - (DIRS[p.face] ?? Math.PI / 2), down: p.dead }); if (!c) continue; if (p.atk && !c.atk) swing(c.ch, 0.3); c.atk = p.atk ? 1 : 0; }
     courtEtiquette(t);
     for (const [e, c] of chars) if (c.seen !== frame) { retirePerson(c); chars.delete(e); }
@@ -6046,12 +6064,14 @@ export async function createR3D(G) {
       if (ck && !ck.vis) continue;
       const d2 = (m.position.x - tgt.x) ** 2 + (m.position.z - tgt.z) ** 2; if (d2 > 2500) continue; if (ud.tick) ud.tick(t, o); if (ud.light) { const L = ud.light(o, t); if (L) lightAt(m.position.x, m.position.y + L[2], m.position.z, L[0], L[1] * (0.3 + 0.7 * nightK), L[3]); } }
     uploadStreaks(stk.count * 16);
-    if (!G.streetPaused) {
-      cityTime+=dt;
-      if (cityTime>=nextPulse) { conditions=flow(G.clock);nextPulse=cityTime+1; }
-      tickWalkers(dt); tickTraffic(dt);
-    } else sigPrev=null;
-    tickSignals(cityTime);
+    if (!G.eclipseTerrain) {
+      if (!G.streetPaused) {
+        cityTime+=dt;
+        if (cityTime>=nextPulse) { conditions=flow(G.clock);nextPulse=cityTime+1; }
+        tickWalkers(dt); tickTraffic(dt);
+      } else sigPrev=null;
+      tickSignals(cityTime);
+    }
     // Ordinary walking also uses a story camera. Only clear incidental
     // animals for directed shots. The story mare, hare and mounts have their own cast.
     quietAnimals=!!(G.animalScene||cu||G.burstCine||G.studio||
@@ -6070,7 +6090,7 @@ export async function createR3D(G) {
       const heat=e.kind==='ember'&&e.state==='tell'&&!G.gentle?clamp(1-e.sh/.5):0;
       lightAt(p.x,p.y+c.cr.root.position.y+ (e.kind==='ember'?0:1),p.z,'#ff7828',4+heat*4,6);
     }
-    if (G.stars && G.cops && G.cops.length) { let n = null, nd = 1e9; for (const c of G.cops) { const d = Math.hypot(c.x - G.P.x, c.y - G.P.y); if (d < nd) { nd = d; n = c; } } if (n && nd < 30 * TS) lightAt(n.x / TS, gy(n.x, n.y) + 2.2, n.y / TS, G.gentle ? '#7799ff' : Math.floor(t * 6) % 2 ? '#ff2a48' : '#2a6bff', 4 + nightK * 4, 9); }
+    if (!G.eclipseTerrain && G.stars && G.cops && G.cops.length) { let n = null, nd = 1e9; for (const c of G.cops) { const d = Math.hypot(c.x - G.P.x, c.y - G.P.y); if (d < nd) { nd = d; n = c; } } if (n && nd < 30 * TS) lightAt(n.x / TS, gy(n.x, n.y) + 2.2, n.y / TS, G.gentle ? '#7799ff' : Math.floor(t * 6) % 2 ? '#ff2a48' : '#2a6bff', 4 + nightK * 4, 9); }
     if (!quietAnimals && G.pet && (G.pet.kind === 'wisp' || G.pet.kind === 'whelp')) lightAt(G.pet.x / TS, gy(G.pet.x, G.pet.y) + 1, G.pet.y / TS, '#ff9646', 5 + nightK * 3, 11);
     if(woodland&&chapter.step===0){
       lightAt(SNARE[0]+.62,gy(SNARE[0]*TS,SNARE[1]*TS)+1.08,SNARE[1]-.22,'#76dfff',1.46,3.7);

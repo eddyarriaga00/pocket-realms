@@ -152,7 +152,13 @@ export function initLife(api) {
     if(st.rain && !st.paused && !st.swim && s.hyg<60)add('hyg',Math.min(60-s.hyg,dt*.32));
     if (st.swim) add('hyg', dt * 0.6 * (s.hyg < 60 ? 1 : 0)); if (st.drive) add('fun', dt * 0.12); if (st.dance) add('fun', dt * 0.5);
     if (s.fresh > 0) s.fresh = Math.max(0, s.fresh - dt);
-    for (const [k, , , , tip] of NEEDS) { if (k === 'food') continue; if (s[k] < 18) warn(k, `${NEEDS.find(n => n[0] === k)[2]} ${tip}`); else if (s[k] > 40) s.warned[k] = 0; }
+    // Eclipse only displays energy and hunger. Keep the saved needs intact.
+    const tale=P.stats.lostForest?.campaign;
+    for (const [k, , icon, , tip] of NEEDS) {
+      if (k === 'food' || (tale && k !== 'nrg')) continue;
+      if (s[k] < 18) warn(k, tale ? 'Low energy. Rest in a bed.' : `${icon} ${tip}`);
+      else if (s[k] > 40) s.warned[k] = 0;
+    }
     if (showerT > 0) { showerT -= dt; add('hyg', dt * 40); if (P.moving) showerT = 0; if (showerT <= 0) { s.hyg = 100; s.fresh = 300; sfx('quest'); float(P.x, P.y - 40, '🫧 Fresh! XP +10% for 5 min', '#5fe0c8', true); save(); } }
     if (eating) { eating.t += dt; if (!P.sit || eating.t >= eating.dur) { const e = eating; eating = null; apply(e.id, e.q, true); if (P.sit && P.sit.meal) P.sit = null; } }
     if (isOpen() && view === 'needs' && Math.random() < dt * 2) render();

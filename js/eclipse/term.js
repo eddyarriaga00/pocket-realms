@@ -179,3 +179,70 @@ export function termChapters(f){
     }
   };
 }
+
+// The field book and the earlier city game share request IDs. Keep the same
+// contacts, quantities, reward tables and completion flags across editions.
+export function prepareFieldRequests(quests, stats) {
+  const edit = (id, fields) => Object.assign(quests.get(id), fields);
+  function changeWork(id, counter, activity) {
+    const q = quests.get(id), active = stats.nq?.on?.[id];
+    if (active && typeof active === 'object' && active.counter !== counter) {
+      // Transfer only work done since acceptance. Interviews are counted
+      // separately by the journal. Keep the old totals for classic slots.
+      const before = countOf(stats[q.counter]) ?? 0, base = countOf(active.base);
+      const credit = base === null ? 0 : Math.min(q.qty, Math.max(0, before - base));
+      active.base = (countOf(stats[counter]) ?? 0) - credit;
+      active.counter = counter;
+    }
+    edit(id, { counter, activity });
+  }
+  changeWork('k1', 'cooked', 'Cook portions at a fire');
+  changeWork('k3', 'fish', 'Catch a fish');
+  edit('k1', {
+    title: 'The Second Bowl',
+    ask: {bram: 'I made the stool low so her feet would reach. She still comes by after the last bell.'},
+    offer: 'A girl waits by my stall every night. Says she’s keeping a place for her brother. Ask Bram about her. Cook two portions, will you? She won’t eat unless there’s one for him.',
+    wait: 'Ask Bram about the little stool. Cook two portions of meat or fish at a campfire.',
+    done: 'She wrapped the second helping in a leaf. Then a small hand reached out from under the cart and took it. I think we’ll need another stool.'
+  });
+  edit('k2', {
+    offer: 'The children sing half a song while they wait for supper. Nettle knows the rest. Ask her for the words and bring three measures of slime gel to mend my drum.',
+    wait: 'Ask Nettle for the missing words. Three measures of slime gel should hold the skin in place.'
+  });
+  edit('k3', {
+    title: 'The Long Way to Supper',
+    offer: 'The boy says they follow the smell of fish to find us. I want to walk their route before dark. Ask Ilsa and Pell where they can stop safely. Catch a fish for tonight’s pot.',
+    wait: 'Ask Ilsa about the road and Pell about closing time. Catch one fish with a rod by the water.',
+    done: 'Pell hung a lantern at the turn. The two of them beat me here tonight. They had the bowls laid out and everything.'
+  });
+  edit('k4', {
+    activity: 'Pet a cat or hound',
+    offer: 'I’ve hung the children’s coats out to dry. Mei claims her cat can smell a storm coming. Ask her what to watch for, and give a cat or hound a pat for me.',
+    wait: 'Speak to Mei, then pet a cat or hound. A companion counts too.',
+    done: 'One sneeze and I brought the coats in. Listen to that roof now.'
+  });
+  edit('k5', {
+    title: 'A Place at the Table',
+    offer: 'The children want to put on a show. Invite Bram for a joke and Nettle for the song. Bring three portions of cooked meat. I’ll find more stools.',
+    done: 'Bram forgot the punchline. Nettle sang it. The boy laughed so hard he had to sit down. First time I’ve heard him make a sound.'
+  });
+  edit('i1', {title:'Twelve Muddy Boots', wait:'Clear five slimes beyond the last lamp on the meadow road.'});
+  edit('i3', {offer:'Three patrol coats vanished off the line. Now people follow figures in watch red beyond the gates. Put a stop to it before somebody goes missing.'});
+  edit('p4', {
+    activity:'Mon earned selling goods',
+    ask:{...quests.get('p4').ask, kaji:'Half a stall is plenty if I can hang the packs overhead.'},
+    wait:'Ask Mei and Kaji about their stalls. Sell 10 mon worth of goods at a shop.'
+  });
+  edit('m4', {
+    ask:{...quests.get('m4').ask, kaji:'I can put the drum away after lunch. Tell Miso she owes me a song.'},
+    offer:'Market day sends Miso under the floorboards. Could the drums and patrol whistles give us one quiet hour?',
+    done:'For one whole hour all I heard was purring. Then someone cracked a walnut.'
+  });
+  edit('n4', {done:'Every stool was empty again before the first ferry sailed. Breakfast stays.'});
+  edit('n5', {offer:'There’s enough in the tin to send breakfast out. Ask Ilsa and Mei who’s missing a hot meal and cook a batch.'});
+  edit('s16', {done:'Zero four one two. She scratched a tiny window in the corner so she could look through it on the ferry. The tag’s here. The voice is coming from the Stag.'});
+  edit('s30', {goal:'Reach local reputation rank Honoured',offer:'The registrar won’t let me show a private register to anyone below Honoured. I’ve argued that you’re in it. Apparently that makes it worse.'});
+  edit('s43', {offer:'I used to keep a little list of ordinary things. Ferry tokens. Cold toast. The click of a kettle. Tell me yours until the garden turns light.'});
+  edit('s50', {sys:'Eclipse is complete.'});
+  edit('s47', {goal:'Reach local reputation rank Champion', wait:'Reach 300 local reputation. Requests and gate defences help. Come to Aozora for the count.'});
+}

@@ -54,7 +54,7 @@ export function initEcho({ P, T, npcs, floor, markOf, setMark, save, gainXP, toa
     if (rank() > old) {
       const bonus = rank() * 40;
       gainXP(bonus);
-      toast('Echo · ' + ranks[rank()][1] + ' hunter · +' + bonus + ' XP');
+      toast((P.stats.lostForest?.campaign ? '' : 'Echo · ') + ranks[rank()][1] + ' hunter · +' + bonus + ' XP');
     }
   }
   function echoAct(action) {
@@ -108,8 +108,23 @@ const night = ['Last train already?', 'Neon looks good on me.', 'Ramen at midnig
 const rain = ['Spare umbrella, anyone?', 'I left the washing out!', 'Neon in every puddle.', 'Wet shoes all day…', 'The park smells like tea.', 'Race you to the awning.'];
 const concern = ['Someone get a tonic!', 'You need a breather.', 'Stay inside the ward.', 'That looked painful.'];
 const alarm = ['Stay off the road!', 'Sirens again?', 'Get everyone inside!', 'There goes my quiet walk.'];
+const fieldVoices = {
+  ilsa: ['Leave room for one more name.', 'Where’s the west gate ledger?', 'The ink’s hardly dry.'],
+  bram: ['Listen to that hinge.', 'Ash for the handle, I think.', 'One more heat should do it.'],
+  pell: ['Ink on my cuffs again.', 'I know that handwriting.', 'Has anyone seen my penknife?'],
+  nettle: ['Two more bowls, please.', 'Mind the hot lid.', 'There’s bread by the fire.'],
+  mei: ['Found a little paw print.', 'Easy now. Let them come to you.', 'Who’s been in the feed sack?'],
+  kaji: ['I can smell supper from here.', 'Best be back by the bell.', 'Those little feet go a long way.']
+};
+const fieldDay = ['The river’s running high.', 'Was that the bell?', 'I left my cloak by the gate.'];
+const fieldNight = ['I’ll leave a light on.', 'The stars feel closer.', 'Hear the owls?'];
+const fieldRain = ['Pull your hood up.', 'I left the washing out!', 'Mind the slick stones.'];
 export function thought(id, seed, time, nightTime, wanted, stats, raining, wounded) {
   const beat = Math.floor(time / 6);
+  if (stats.lostForest?.campaign) {
+    const lines = wounded ? concern : raining && beat % 2 === 0 ? fieldRain : fieldVoices[id] || (nightTime ? fieldNight : fieldDay);
+    return lines[(beat + seed) % lines.length];
+  }
   if (!wanted && id && stats.echoEnd && beat % 2 === 0 && replies[id])
     return stats.echoEnd === 'relay' ? 'The whole city sang.' : 'Nettle heard her voice.';
   if (!wanted && id && stats.echoTracking && trail[stats.echoStep || 0]?.[0] === id) return '♫ Scan here with Echo';

@@ -4,10 +4,28 @@ import {restoreCollege,hallScene,hallHint,turn,dialText,hallStation,fieldLeg,fie
 import {chapterLayout} from '../js/eclipse/interiors.js';
 import {populate,tickHouse,houseHint,houseTarget,interact} from '../js/eclipse/household.js';
 import {passage,memories} from '../js/eclipse/passage.js';
-import {restoreTerm,termChapters} from '../js/eclipse/term.js';
+import {thought} from '../js/echo.js';
+import {restoreTerm,termChapters,prepareFieldRequests} from '../js/eclipse/term.js';
 import {standing,attend,COURSES,restoreLectures,lessonsLeft,courseMarks} from '../js/eclipse/college.js';
 
 import {campusLayout,campusScene,wings} from '../js/eclipse/campus.js';
+
+// A completed drive still counts even if the player has never gone fishing.
+// Reloading from negative, transferred baselines must not erase the credit.
+{
+  const stats={lostForest:{campaign:true},echoTracking:true,drives:3,fish:0,
+    nq:{on:{k3:{base:'2',heard:{ilsa:1}}}}};
+  const quests=new Map('k1 k2 k3 k4 k5 i1 i3 p4 m4 n4 n5 s16 s30 s43 s47 s50'.split(' ').map(id=>[id,{}]));
+  Object.assign(quests.get('k3'),{counter:'drives',qty:1});
+  prepareFieldRequests(quests,stats);
+  const saved=JSON.parse(JSON.stringify(stats));
+  restoreTerm(saved,quests);
+  prepareFieldRequests(quests,saved);
+  assert.deepEqual(saved.nq.on.k3,{base:-1,heard:{ilsa:1},counter:'fish'});
+  assert.equal(quests.get('k3').counter,'fish');
+  assert.doesNotMatch(thought('pell',0,0,false,0,saved),/Scan|Echo/);
+  assert.match(thought('pell',0,0,false,0,{echoTracking:true}),/Scan/);
+}
 
 // Both orders must work without repeating the offer or claiming the opposite choice.
 for(const key of Object.keys(wings)){

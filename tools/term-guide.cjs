@@ -99,7 +99,7 @@ const assert=require('node:assert/strict');
   await p.evaluate(()=>lessonProbe.side());
   await p.reload();await start();
   const pinned=await read();
-  assert.match(pinned[1],/Walking Bus/);assert.equal(pinned[3],'i1');
+  assert.match(pinned[1],/Twelve Muddy Boots 0\/5/);assert.equal(pinned[3],'i1');
   await p.tap('#quest');await p.waitForSelector('#journal.open #jBody[data-page=tasks]');
   await p.tap('#jBody [data-jtrack=i1]');
   await p.tap('#jClose');
