@@ -11,7 +11,7 @@ const cues=[
   {"0": "study"},
   {"0": "rescue", "7": "cost", "8": "splint"},
   {"0": "home", "6": "ticket"},
-  {"0": "bus", "2": "city", "4": "table", "12": "supper", "14": "desk", "25": "form"},
+  {"0": "city", "2": "city", "4": "table", "12": "supper", "14": "desk", "25": "form"},
   {"0": "desk", "9": "tuition"},
   {"0": "academy", "1": "exam", "2": "model", "8": "exam"},
   {"0": "letter", "6": "academy", "10": "notches", "12": "door"},
@@ -41,7 +41,6 @@ const descriptions={
   splint:'Elena holds a lantern as you splint Daniel’s leg.',
   broken:'The broken rope bridge hangs over the river.',
   roots:'Water sweeps the pack of fever root away.',
-  bus:'City lights reflect in the window of your first bus ride.',
   table:'The family makes room for a sixth plate.',
   desk:'You and Amelia study together late into the night.',
   form:'A pear magnet holds your foster agreement on the fridge.',
@@ -59,13 +58,13 @@ const descriptions={
   beast:'A horned glassback casts a red lash from upper left to lower right.',
   slash:'A black and white cut crosses the red lash above the river.',
   rescue:'The traveler sees the glassback chasing two people over a rope bridge.',
-  ticket:'Daniel and Elena offer the young traveler a bus ticket.',
-  city:'The bus passes Aozora harbor under a luminous barrier.',
+  ticket:'Daniel and Elena offer the young traveler a ferry token.',
+  city:'Lanterns line the cobbled lane from Aozora harbour.',
   supper:'Lily falls asleep on the traveler’s sleeve while Amelia reads.',
   tuition:'A worn envelope passes across the table beside a stack of textbooks.',
   academy:'The traveler climbs the steps below a golden astronomical clock.',
   exam:'Examiner Sen looks across her desk in a vaulted hall.',
-  letter:'The new student calls home with a scholarship letter in hand.',
+  letter:'The new student carries the scholarship letter home.',
   door:'A hairline of light spills beneath a closed door. A key lies on the floor.'
 };
 export function sceneArt(scene,beat,flags){

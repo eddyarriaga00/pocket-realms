@@ -2068,3 +2068,23 @@ body.termHud #gatebox button[data-lesson] {background:#cd91431f;border-color:#d8
   & .dish em {grid-column:3;grid-row:1/3;position:static;font:600 15px var(--caps);color:#f3d4ad}
   & .dish small {grid-column:2;font-size:12px}
 }
+
+
+/* A road companion's invitation should stay above the combat controls. */
+body.r3d.termHud #pmenu {
+  top:calc((100% + var(--st) - var(--sb)) / 2);bottom:auto;transform:translate(-50%,-50%);
+  max-height:calc(100dvh - var(--st) - var(--sb) - 20px);margin:auto 0;
+  width:min(352px,calc(100vw - var(--sl) - var(--sr) - 24px));overflow:auto;
+  background:linear-gradient(150deg,#281e27,#100e15 62%);border:1px solid var(--line);
+  color:var(--bone);border-radius:3px;z-index:36;animation:none;zoom:1;
+  backdrop-filter:none;-webkit-backdrop-filter:none;
+  & #pName b{font:600 20px var(--book);color:var(--bone)}
+  & #pName small{color:#deb8c0}
+  & #pClose{width:44px;height:44px;color:var(--bone);font-size:20px}
+  & .travelWord{font:italic 17px/1.22 var(--book);margin:0 0 5px;color:#eddec8}
+  & .pact{grid-template-columns:1fr 1fr;gap:6px}
+  & button{border-radius:2px;min-height:42px}
+  & .pact button{font:600 16px var(--book);border:1px solid var(--line);color:var(--bone);background:#211b20}
+  & .pact :is(button.go,button[aria-expanded=true]){border-color:#dbb17a;background:#49332b;color:#ffe1ad;box-shadow:none}
+}
+body.termHud #bPhone .dot{display:none}

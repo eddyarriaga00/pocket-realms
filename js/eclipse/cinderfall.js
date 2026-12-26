@@ -15,49 +15,60 @@ function move(w,o,dx,dy){
 }
 
 export function settleOutpost(w,f){
-  const tide=w.floor===3,prism=w.floor===4;
-  if((!tide&&!prism&&w.floor!==2)||!f?.campaign||f.mode==='hardcore'||!w.town?.city)return w;
-  const {si,sj,EXT}=w.town.city;
-  const town=w.town.timber={si,sj,EXT};
-  if(prism)w.town.prism=town;
-  else if(tide)w.town.harbour=town;
-  else w.town.kiln=town;
-  w.town.city=null;
-  for(const z of w.wards.zones)if(z.kind==='city'){
-    z.name=prism?'Glassreach':tide?'Tidewood landing':'Cinderfall';
-    z.kind='town';
-  }
+  if(!f?.campaign||!w.town||w.town.trails)return w;
+  // Village markets survive the old city teardown even in the Lost Forest.
+  // Retire their traffic props without reindexing harvest or cache saves.
+  const tide=w.floor===3,prism=w.floor===4,garden=w.floor===5,central=!!w.town.city;
+  w.town.trails=true;
+  for(const ham of w.town.hamlets||[])ham.fuel=null;
   for(const o of w.objects){
+    if(o.type==='shrine')w.town.trailShrine=o;
     if(o.type==='car'||o.type==='tlight'||o.type==='block'&&o.car||
        o.type==='furn'&&o.kind!=='bench'){
       o.gone=true;
       o.solid=false;
       o.type='retired';
       delete o.model;
-    }else if(square[o.type]){
-      move(w,o,...square[o.type]);
-      o.kiln=true;
+      delete o.car;
     }else if(o.type==='stall'){
-      if(!o.town)move(w,o,o.v?111:-100,o.v?-38:42);
       delete o.truck;
       o.kiln=true;
     }else if(o.type==='lamppost'){
-      if(o.x===w.spawn.x)
-        move(w,o,o.y>w.spawn.y?52:-42,o.y-w.spawn.y);
       delete o.city;
       o.kiln=true;
     }else if(o.rect&&(o.type==='house'||o.type==='bldg')){
       delete o.model;
+      delete o.shop;
       o.kiln=true;
-    }else if(o.type==='well')delete o.fountain;
+    }
     if(o.kiln&&tide)o.tide=true;
     if(o.kiln&&prism)o.prism=true;
+    if(o.kiln&&garden)o.garden=true;
   }
-  // The same corridors stay navigable. Expose the underlying ash and dirt
-  // along verge tiles instead of marking the entire grid as paved.
   for(let k=0;k<w.road.length;k++){
     if(w.road[k]===4)w.road[k]=0;
     else if(w.road[k]===3)w.road[k]=1;
+  }
+  if(!central)return w;
+  const {si,sj,EXT}=w.town.city;
+  const town=w.town.timber={si,sj,EXT};
+  if(garden)w.town.garden=town;
+  else if(prism)w.town.prism=town;
+  else if(tide)w.town.harbour=town;
+  else w.town.kiln=town;
+  w.town.city=null;
+  for(const z of w.wards.zones)if(z.kind==='city'){
+    z.name=garden?'The Spire Garden':prism?'Glassreach':tide?'Tidewood landing':'Cinderfall';
+    z.kind='town';
+  }
+  for(const o of w.objects){
+    if(square[o.type]){
+      move(w,o,...square[o.type]);
+      o.kiln=true;
+    }else if(o.type==='stall'&&!o.town)move(w,o,o.v?111:-100,o.v?-38:42);
+    else if(o.type==='lamppost'&&o.x===w.spawn.x)
+      move(w,o,o.y>w.spawn.y?52:-42,o.y-w.spawn.y);
+    else if(o.type==='well')delete o.fountain;
   }
   // Keep the inner firebrick clear of grass tufts.
   for(let j=-6;j<=6;j++)for(let i=-6;i<=6;i++)

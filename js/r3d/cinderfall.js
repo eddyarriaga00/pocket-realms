@@ -46,12 +46,12 @@ const walls=[0xc99369,0xb47d59,0xc5937c,0xd1ad82],slate=[0x493f4b,0x623b38,0x514
 export function kilnBuilding(o){
   const [i,j,a,b]=o.rect,w=o.face&1?b:a,d=o.face&1?a:b;
   const tint=(i*3+j)%4,hall=o.kind==='guild',forge=o.kind==='smith';
-  const key=[w,d,tint,hall,forge,!!o.tide,!!o.prism].join('/');
+  const key=[w,d,tint,hall,forge,!!o.tide,!!o.prism,!!o.garden].join('/');
   if(!cuts.has(key)){
     const {box,tri,geometry}=batch();
-    const light=o.prism?new T.Color(.42,1.6,2.7):amber;
-    const wall=o.prism?[0x8783a4,0xbac4db,0xc6b1ab,0x918da8][tint]:o.tide?[0xc4bc9f,0x709698,0x97aaa3,0xaab9c0][tint]:walls[tint];
-    const roof=o.prism?[0x302952,0x343058,0x35456f,0x263852][tint]:o.tide?[0x203e4c,0x324054,0x295956,0x3f5061][tint]:slate[tint];
+    const light=o.garden?new T.Color(2.1,1.27,.54):o.prism?new T.Color(.42,1.6,2.7):amber;
+    const wall=o.garden?[0xd7b089,0xd8cab2,0xd4ae8e,0xab9885][tint]:o.prism?[0x8783a4,0xbac4db,0xc6b1ab,0x918da8][tint]:o.tide?[0xc4bc9f,0x709698,0x97aaa3,0xaab9c0][tint]:walls[tint];
+    const roof=o.garden?[0x264344,0x274638,0x354944,0x3e5152][tint]:o.prism?[0x302952,0x343058,0x35456f,0x263852][tint]:o.tide?[0x203e4c,0x324054,0x295956,0x3f5061][tint]:slate[tint];
     const h=hall?2.64:2.16,z=d/2;
     const rise=Math.min(1.46,w*.36),angle=Math.atan2(rise,w*.5);
     box(0,h*.5,0,w,h,d,wall);
@@ -104,6 +104,18 @@ export function kilnBuilding(o){
       const x=w*.29*side;
       box(x,h+.64,-.3,.5,2.05,.56,stone);
       for(const y of [1.37,1.63])box(x,h+y,-.3,.61,.12,.66,beam);
+    }
+    if(o.garden){
+      // A climbing rose on each end of the lintel. Keep all the leaves
+      // in the opaque facade so they share its geometry and shadow pass.
+      for(const s of [-1,1]){
+        for(let i=0;i<9;i++){
+          const x=s*(.55+i*(w*.5-.71)/9),y=h-.18-Math.sin(i*.6+tint)*.09;
+          const v=z+.26;
+          tri([x-.28,y+.1,v],[x+.27,y+.1,v],[x+.07*s,y-.21-(i%3)*.084,v+.14],i%2?0x455e38:0x264432);
+          if(i%3===1)box(x,y-.14,v+.11,.12,.13,.08,tint%2?0xf0ab96:0xffdfaf,i);
+        }
+      }
     }
     if(o.prism){
       // Brass ridge finials and the glaziers' eight-point rose.
@@ -364,4 +376,35 @@ export function chartHouse(){
     water.material.color.setHex(night?0x7293c9:0xffffff);
   };
   return room;
+}
+
+// A petal for every landing, laid into individual pieces of fieldstone.
+export function roseCourt(x,z,height){
+  const {tri,quad,geometry}=batch();
+  const point=(r,a,h=.033)=>{
+    const u=x+r*Math.sin(a),v=z+r*Math.cos(a);
+    return [u,height(u,v)+h,v];
+  };
+  const stone=[0x756659,0x887968,0x796d63,0x766759,0x726351];
+  for(let j=0;j<10;j++){
+    const n=10+j*5,step=Math.PI*2/n,r=j*.64+.03;
+    for(let i=0;i<n;i++){
+      const a=(i+.5*(j%2))*step,b=a+step*.979;
+      if(j===9&&i%3===0)continue;
+      quad(point(r,a),point(r+.615,a),point(r+.615,b),point(r,b),stone[(i*7+j)%5]);
+      if(j===7||j===8)quad(point(r,a,.051),point(r+.067,a,.051),point(r+.067,b,.051),point(r,b,.051),brass);
+    }
+  }
+  for(let k=0;k<10;k++){
+    const a=k*Math.PI/5,t=(r,b)=>point(r,a+b,.062),tip=k%2?3.1:4.35;
+    for(const side of [-1,1]){
+      const hue=k%2?(side<0?0x305447:0x537256):(side<0?0x983546:0xd69280);
+      tri(t(.51,0),t(2.46,.264*side),t(tip,0),hue);
+      tri(t(.51,0),t(.59,.31*side),t(2.46,.264*side),brass);
+      tri(t(.51,0),t(.51,side*.32),t(0,0),0xeec675);
+    }
+  }
+  const m=new T.Mesh(geometry(),new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}));
+  m.receiveShadow=true;
+  return m;
 }

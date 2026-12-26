@@ -1,3 +1,4 @@
+import {gardenHouses} from './spire-garden.js';
 import {glassHouses} from './glassreach.js';
 import {harbourHouses} from './tidewood.js';
 
@@ -53,8 +54,11 @@ export const kilnTips=[
 ];
 const omit=new Set(['tv','fridge','elevator','cart','bike','bulbs','cables','poster','locker','icemaker','pc','shoes']);
 const replace={screen:'board',panel:'bench',vending:'cupboard',coldcase:'cupboard',tank:'crate',pump:'crate'};
-export function fitKilnRoom(base,key,tide=false,prism=false){
-  const [name,sub,...cast]=(prism?glassHouses:tide?harbourHouses:houses)[key],pieces=[];
+export function outpostDesk(o,kind=o.kind){
+  return o.kiln?(o.garden?gardenHouses:o.prism?glassHouses:o.tide?harbourHouses:houses)[kind]:null;
+}
+export function fitKilnRoom(base,key,tide=false,prism=false,garden=false){
+  const [name,sub,...cast]=(garden?gardenHouses:prism?glassHouses:tide?harbourHouses:houses)[key],pieces=[];
   for(const [type,x,y,w,h,source] of base.pieces){
     if(omit.has(type))continue;
     const o={...source};
@@ -62,9 +66,12 @@ export function fitKilnRoom(base,key,tide=false,prism=false){
     if(o.act){
       const a=o.act={...o.act};
       if(a.do.startsWith('line:'))delete o.act;
-      else if(a.do==='menu:bar')Object.assign(a,{k:'Supper',sub:'Food and drink',do:prism?'menu:star':tide?'menu:heron':'menu:kiln'});
+      else if(a.do==='menu:bar')Object.assign(a,{k:'Supper',sub:'Food and drink',do:garden?'menu:pear':prism?'menu:star':tide?'menu:heron':'menu:kiln'});
       else if(a.do==='menu:vend')Object.assign(a,{k:'Drink',sub:'From the pantry',do:'menu:water'});
-      else if(a.do==='valve')Object.assign(a,{k:'Valve',sub:prism?'Wind the water clock':tide?'Open the sluice':'Bleed the cistern'});
+      else if(a.do==='valve')Object.assign(a,{k:'Valve',sub:garden?'Water the orchard':prism?'Wind the water clock':tide?'Open the sluice':'Bleed the cistern'});
+      else if(a.do==='legacy:Hospital')Object.assign(a,{k:'Healer',sub:'Treatment and tonics'});
+      else if(a.do==='legacy:Police')Object.assign(a,{k:'Writs',sub:'Watch bounties'});
+      else if(a.do==='legacy:Rest')Object.assign(a,{k:'Rest',sub:'A room and a hot meal'});
       else if(a.do==='rank')a.sub='The hunters’ roll';
       else if(a.do==='guild')a.sub='Trail work';
       else if(a.do==='sit')a.sub='Rest a moment';
@@ -72,8 +79,8 @@ export function fitKilnRoom(base,key,tide=false,prism=false){
     }
     if(type==='logo')o.text=name.toUpperCase();
     if(type==='screen')o.text='HUNTERS';
-    if(type==='counter'||type==='desk')o.col=prism?'#493849':tide?'#60504a':'#754737';
-    if(['chair','sofa','rug'].includes(type))o.col=prism?'#443c71':tide||key==='hospital'?'#375356':'#733d36';
+    if(type==='counter'||type==='desk')o.col=garden?'#634233':prism?'#493849':tide?'#60504a':'#754737';
+    if(['chair','sofa','rug'].includes(type))o.col=garden?'#34594f':prism?'#443c71':tide||key==='hospital'?'#375356':'#733d36';
     if(type==='shelf'&&o.fill!=='books')o.fill='parts';
     pieces.push([replace[type]||type,x,y,w,h,o]);
   }
@@ -82,6 +89,6 @@ export function fitKilnRoom(base,key,tide=false,prism=false){
     return [who,x,y,yaw,look,{modern:0,avatar:2+(who.length+i)%5,relation:who},[line]];
   });
   const clutter=['book','cup','bottle'];
-  return {name,sub,people,pieces,tide,prism,kiln:true,clutter,counter:clutter,desk:clutter,
-    floor:'wood',wall:prism?'#697394':tide?'#698486':'#9b735b',acc:prism?'#b7c9ec':tide?'#83caba':'#d69552'};
+  return {name,sub,people,pieces,tide,prism,garden,kiln:true,clutter,counter:clutter,desk:clutter,
+    floor:'wood',wall:garden?'#938269':prism?'#697394':tide?'#698486':'#9b735b',acc:garden?'#d4ac6c':prism?'#b7c9ec':tide?'#83caba':'#d69552'};
 }

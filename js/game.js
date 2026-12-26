@@ -1,3 +1,4 @@
+import {outpostDesk} from './eclipse/kiln-rooms.js';
 import {settleOutpost} from './eclipse/cinderfall.js';
 import {watchRoster,restoreWatch,recordDefeat} from './eclipse/west-watch.js';
 import {currentInsert} from './eclipse/insert.js';
@@ -287,13 +288,14 @@ function markSession(active) {
   } catch {}
 }
 try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch {}
+const QS = new URLSearchParams(location.search);
 let openingJourney;
 let FLOOR = (() => {
   try {
     const s=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');
-    openingJourney=s?.stats?.lostForest;
+    openingJourney=s?.stats?.lostForest||(!s&&!QS.has('nodive')?{campaign:true}:null);
     if(!s || (s.stats?.lostForest?.campaign&&!s.stats.lostForest.done&&!s.stats.lostForest.away))return 1;
-    const q=+new URLSearchParams(location.search).get('floor');
+    const q=+QS.get('floor');
     return FLOORS[q]?q:FLOORS[s.floor]?s.floor:1;
   }catch{return 1;}
 })();
@@ -442,7 +444,7 @@ const ART_ICON = { comet: '➹', whirl: '✺', flurry: '✦', flare: '✹', cros
 const artOpen = A => P.lvl >= A.lvl && (!A.floor || P.maxFloor >= A.floor);
 const artNeed = A => A.floor && P.maxFloor < A.floor ? `Reach Floor ${A.floor} and level ${A.lvl}` : `Level ${A.lvl}`;
 const SHARD_COLS = { oni: ['#b3362e', '#5a1512', '#e8dcc8', '#2a1a1a'], glassback: ['#8ff6ff', '#ffffff', '#3a4658', '#bfe2ff'], prism: ['#8ff6ff', '#ffffff', '#b57aff', '#5fe0c8'], pylon: ['#8ff6ff', '#ffffff', '#3a3f5c', '#5fe0c8'], ember: ['#ff6a2b', '#ffd23a', '#fff1b8', '#b8321c'], boar: ['#4a3c3c', '#ff6a2b', '#2a2024', '#ffd23a'], slime: ['#5fd6c4', '#bff5ec', '#2e9488', '#ffffff'], shade: ['#4f88bd', '#7be08f', '#bfe6ff', '#ffffff'], wolf: ['#8e9ab0', '#dfe7f2', '#5a6478', '#ffffff'], hare: ['#eef5fc', '#c3cfe0', '#ffffff', '#b9d4ff'] };
-const QS = new URLSearchParams(location.search);
+
 
 /* ---------- state ---------- */
 const dayLength=()=>SET.longDays?720:360; // seconds per full day
@@ -2570,6 +2572,8 @@ function vigilEntry(){
   const s=P.stats,f=s.lostForest;
   if(!f?.campaign||!f.done||!f.college||P.cleared[FLOOR])return;
   if(FLOOR===1)return s.nq?.on?.s10;
+  if(f.mode==='hardcore')return;
+  if(world.town?.garden&&!s.lattice)return s.nq?.on?.s49;
   if(world.town?.prism&&!s.mirrors)return s.nq?.on?.s39;
   if(world.town?.harbour&&!s.tides)return s.nq?.on?.s29;
   if(world.town?.kiln&&!s.stags)return s.nq?.on?.s19;
@@ -2614,7 +2618,7 @@ function summonBoss(why) {
   if(entry&&P.stats.lostForest.mode!=='hardcore'){
     // The boss bar already carries the name. Don't queue a second title
     // over the attack wind-up or announce a false nightfall at midday.
-    toast(FLOOR===4?'Watch the raised hand. Move when the glass flashes.':FLOOR===3?'Watch its hands. Dodge through the wave.':stag?'The Stag lowers its crown. Dodge sideways.':'Ilsa holds the last note. The earth opens.',1700);
+    toast(FLOOR===5?'Listen for your name. Dodge the marked ground.':FLOOR===4?'Watch the raised hand. Move when the glass flashes.':FLOOR===3?'Watch its hands. Dodge through the wave.':stag?'The Stag lowers its crown. Dodge sideways.':'Ilsa holds the last note. The earth opens.',1700);
   }else if(fieldCombat()&&P.stats.lostForest?.mode!=='hardcore'){
     banner('FLOOR BOSS',name.toUpperCase(),why||(stag?'Lord of the burnt wood':'The ground stirs beneath you.'),'warn',1800);
   }else{
@@ -2727,7 +2731,7 @@ function updateBoss(dt) {
       } else if (FLOOR === 5) {
         P.stats.lattice = (P.stats.lattice || 0) + 1; dropTrinket(P.x, P.y, 3);
         shatter(b.x, b.y - 36, ['#ffd23a', '#ffffff', '#c8a868', '#7a62c4', '#efe6f4', '#ffe08a'], 120, true); flash = 0.9; shake(0.6);
-        banner('FLOOR BOSS DEFEATED', 'THE LATTICE FALLS', `+600 XP · $150${first ? ' · the grey door is open' : ''}`, 'clear', 4800);
+        banner('FLOOR BOSS DEFEATED', 'THE LATTICE FALLS', `+600 XP · ${inTale()?'150 mon':'$150'}${first ? ' · the grey door is open' : ''}`, 'clear', 4800);
         give('essence', 30, b.x, b.y - 40); give('coin', 150, b.x, b.y - 52); gainXP(600);
         chat('', 'The Lattice lost count.', 'sys');
       } else if (FLOOR === 4) {
@@ -3008,7 +3012,7 @@ function die(cause = 'Defeated') {
   const helper = checkpointFall?null:bots.filter(b => dist(b, P) < 340).sort((a, b) => dist(a, P) - dist(b, P))[0];
   $('#fallPlace').textContent = cause + ' · ' + FLOORS[FLOOR].name + ' · Day ' + clock.day;
   $('#reviveBtn').style.display = helper ? '' : 'none';
-  if (helper) $('#reviveBtn').textContent = `Call ${helper.name} · 50% HP`;
+  if (helper) $('#reviveBtn').textContent = `Call ${companionName(helper)} · 50% HP`;
   $('#reviveBtn').dataset.bot = helper ? helper.name : '';
   const {name:home}=returnHome();
   $('#respawn').textContent = home==='your bed'?'Wake in your bed':'Wake at '+home;
@@ -3033,7 +3037,7 @@ function die(cause = 'Defeated') {
     :bill?`<div><i>🏥</i><span><b>Hospital bill: −$${bill}</b> from your wallet. Money in the bank is safe; use an ATM.</span></div>`:'';
   $('#deadInfo').innerHTML = `${charge}<div><i>🪦</i><span>${loss}${keep?`<br>Journal protection · You keep ${keep} × ${ITEM_NAMES[key]}.`:''}</span></div>
     <div><i>🛡</i><span><b>Gear and arts are safe:</b> ${wepName('blade')}${P.plate ? ', Cinderplate' : ''}${P.cloak ? ', Storm Cloak' : ''}, level ${P.lvl}.</span></div>
-    <div><i>${helper ? '💚' : '✦'}</i><span>${helper ? `<b>${helper.name}</b> is close and can revive you right here, with your bag.` : `You will wake at <b>${home}</b> with full HP.`}</span></div>`;
+    <div><i>${helper ? '💚' : '✦'}</i><span>${helper ? `<b>${companionName(helper)}</b> is close and can revive you right here, with your bag.` : `You will wake at <b>${home}</b> with full HP.`}</span></div>`;
   setTimeout(() => $('#dead').classList.add('on'), 700);
 }
 function defaultRecoveryRoute(){
@@ -3595,7 +3599,7 @@ function useAction() {
   const plot = walls.find(w => w.piece === 'plot' && !w.gone && w.g >= 1 && Math.abs(w.x - P.x) < 14 && Math.abs(w.y - 4 - P.y) < 14);
   if (plot) { const _a = { k: 'Pick', plot }; if (useOk(_a)) return _a; }
   const hb = clock.night && !boss && (walls.find(w => w.piece === 'hbed' && !w.gone && Math.hypot(w.x - P.x, w.y - 4 - P.y) < 26)
-    || (world.town?.harbour||world.town?.prism) && bed && !bed.gone && dist(P,bed)<26 && bed);
+    || (world.town?.harbour||world.town?.prism||world.town?.garden) && P.stats.lostForest?.mode!=='hardcore' && bed && !bed.gone && dist(P,bed)<26 && bed);
   if (hb) { const _a = { k: 'Sleep', hb }; if (useOk(_a)) return _a; }
   const near = pc => walls.find(w => w.piece === pc && !w.gone && Math.hypot(w.x - P.x, w.y - 6 - P.y) < 26);
   const fz = near('furnace'); if (fz && (P.inv.meat > 0 || P.inv.fish > 0)) { const _a = { k: 'Cook all', fz }; if (useOk(_a)) return _a; } if (fz && P.inv.stone >= 4 && P.inv.wood >= 1) { const _a = { k: 'Smelt', fz }; if (useOk(_a)) return _a; }
@@ -3963,7 +3967,7 @@ function use(a0) {
     sfx('bell');
     save();
     const shrine=world.objects.find(o=>o.type==='shrine');
-    if(shrine)cutPlay(world.town?.prism?'glassBell':world.town?.harbour?'tideBell':world.town?.kiln?'emberBell':'vigil',{gate:a.bell,shrine,after(){delete a.bell.rangAt}});
+    if(shrine)cutPlay(world.town?.garden?'gardenBell':world.town?.prism?'glassBell':world.town?.harbour?'tideBell':world.town?.kiln?'emberBell':'vigil',{gate:a.bell,shrine,after(){delete a.bell.rangAt}});
     return;
   }
   if (a.k === 'Ring') { a.bell.rangAt=time; sfx('bell'); summonBoss(FLOOR === 3 ? 'You rang the Tide Bell. The water draws back from the shore.' : FLOOR === 4 ? 'You rang the Glass Bell. Something wearing your face steps out of the light.' : FLOOR === 5 ? 'You rang the last bell. The Lattice stops counting, and turns to look at you.' : FLOOR === 2 ? 'You rang the Ember Bell. The ground cracks open.' : 'You rang the Hollow Bell. Something answers.'); return; }
@@ -4029,8 +4033,8 @@ function use(a0) {
   if (a.k === 'Forge') { sfx('door'); toggleBag(true); setTab('craft'); return; }
   if (a.k === 'Shop' && cityFloor() && !boss) { if (WANTED.stars) { sfx('deny'); toast('The clerk sees the sirens and locks the doors. Lose the police first.'); return; } KON.enter(); return; }
   if (a.k === 'Shop') { const sn = npcs.find(n => n.shop); if (!sn) { toast('The shutters are down today.'); sfx('deny'); return; } if (talkNpc) { closeTalk(); return; } openTalk(sn, true); return; }
-  if (a.k === 'Rest') { const c = 4 + FLOOR * 2; if (P.cd.inn > 0) { toast('You only just got up.'); sfx('deny'); return; } if ((P.inv.coin || 0) < c) { toast(`A room and a hot meal cost $${c}.`); sfx('deny'); return; } if (enemies.some(e => dist(e, P) < 110)) { toast('Not with foes this close.'); sfx('deny'); return; }
-    P.inv.coin -= c; P.hp = P.maxHp; P.food = Math.max(P.food, 90); P.warm = 100; P.cd.inn = 60; LIFE.slept(); LIFE.hyg(60); flash = 0.25; sfx('rest'); banner('THE HOTEL', 'WELL RESTED', `−$${c} · full health, fed and warm`, 'level', 2600); jlog('Slept a while at the hotel.'); renderInv(); save(); return; }
+  if (a.k === 'Rest') { const c = 4 + FLOOR * 2; if (P.cd.inn > 0) { toast('You only just got up.'); sfx('deny'); return; } if ((P.inv.coin || 0) < c) { toast(`A room and a hot meal cost ${tradeMoney(c)}.`); sfx('deny'); return; } if (enemies.some(e => dist(e, P) < 110)) { toast('Not with foes this close.'); sfx('deny'); return; }
+    P.inv.coin -= c; P.hp = P.maxHp; P.food = Math.max(P.food, 90); P.warm = 100; P.cd.inn = 60; LIFE.slept(); LIFE.hyg(60); flash = 0.25; sfx('rest'); banner(inTale()?'THE INN':'THE HOTEL', 'WELL RESTED', `−${tradeMoney(c)} · full health, fed and warm`, 'level', 2600); jlog(inTale()?'A hot meal and a little sleep at the inn.':'Slept a while at the hotel.'); renderInv(); save(); return; }
   if (a.k === 'Chest') { chestOpen === a.ch ? closeChest() : openChest(a.ch); return; }
   if (a.k === 'Pick') { a.plot.g = 0; give(FLOOR === 2 ? 'pepper' : 'berry', 3, a.plot.x, a.plot.y - 8); burst(a.plot.x, a.plot.y - 6, '#62c274', 8, 30); sfx('craft'); save(); return; }
   if (a.k === 'Sleep') {
@@ -4464,6 +4468,8 @@ function trialSpawn(list, bossDef) {
 // The mask records defeated spawn slots, not a particular enemy type.
 // Derive its width from this floor's wave table (including the two guards).
 function trialLedger(){
+  if(P.stats.lostForest?.mode==='hardcore')return;
+  if(world.town?.garden)return P.stats.nq?.on?.s46;
   if(world.town?.kiln)return P.stats.nq?.on?.s16;
   if(world.town?.harbour)return P.stats.nq?.on?.s27;
 }
@@ -4529,6 +4535,7 @@ const watchEndings=new Set(Object.values(watchScenes).map(pair=>pair[1]));
 function westAssignment(){
   const s=P.stats,f=s.lostForest,q=s.nq;
   if(!f?.campaign||!f.done||!f.college||!q?.done?.s7)return null;
+  if(FLOOR!==1&&f.mode==='hardcore')return null;
   if(world.town?.prism&&q.done.s37&&!q.done.s38)return 's38';
   if(world.town?.kiln&&q.done.s17&&!q.done.s18)return 's18';
   if(FLOOR!==1||q.done.s9)return null;
@@ -5271,7 +5278,7 @@ const peerParty = new Set(); let socialT = null, socialTab = '', invited = null,
 const partyBots = () => bots.filter(b => b.party);
 const partySize = () => partyBots().length + [...peerParty].filter(id => net.peers.has(id)).length;
 const whoPos = w => ({ x: w.rx ?? w.x, y: w.ry ?? w.y });
-function emote(w, e) { w.emo = e; w.emoT = 2.4; }
+function emote(w, e) { if(inTale())return; w.emo = e; w.emoT = 2.4; }
 function doEmote(e, target) {
   if (P.dead) return; emote(P, e); net.post({ t: 'emote', e }); sfx('ui');
   const b = target && target.bot ? target : bots.filter(b => dist(b, P) < 70).sort((a, c) => dist(a, P) - dist(c, P))[0];
@@ -5379,6 +5386,10 @@ const roadCompany={
   ashfern:['Ash','A cat stole half my fish at the post. I left her the rest.'],
   Duun:['Duun','The porter lets me ride back on the empty cart.']
 };
+// The old handles remain party, gift and workplace keys in the save.
+function companionName(w){
+  return inTale()&&w.bot?roadCompany[w.name]?.[0]||'Traveler':w.name||'Wanderer';
+}
 function openSocial(w) {
   if(onForestPath()||exploringEclipse()){
     const traveler=w.bot&&roadCompany[w.name];
@@ -5405,8 +5416,8 @@ function startDuel(b) {
 function endDuel(won, why) {
   const d = duel, b = d.bot; duel = null; P.iT = 1.5;
   if (why) { toast(why); return; }
-  if (won) { P.stats.duels = (P.stats.duels || 0) + 1; give('coin', 6, P.x, P.y - 24); gainXP(20); banner('DUEL', 'YOU WIN', `${b.name} yields`, 'level', 2200); sfx('level'); botSay(b, inTale()?pick(['I yield!','You saw the opening.','Teach me that turn.']):pick(['gg! well fought', 'ok ok i yield', 'you got me', 'rematch later?'])); emote(b, 'thumbs'); burst(b.x, b.y - 12, '#48f5d6', 16, 60, 0.7, -20); }
-  else { banner('DUEL', 'YOU YIELD', `${b.name} wins this one`, '', 2200); sfx('deny'); botSay(b, inTale()?pick(['You nearly had me.','Another round, friend?','A good bout.']):pick(['gg, close one', 'good bout!', 'again any time'])); P.hp = Math.max(P.hp, Math.round(P.maxHp * 0.3)); }
+  if (won) { P.stats.duels = (P.stats.duels || 0) + 1; give('coin', 6, P.x, P.y - 24); gainXP(20); banner('DUEL', 'YOU WIN', `${companionName(b)} yields`, 'level', 2200); sfx('level'); botSay(b, inTale()?pick(['I yield!','You saw the opening.','Teach me that turn.']):pick(['gg! well fought', 'ok ok i yield', 'you got me', 'rematch later?'])); emote(b, 'thumbs'); burst(b.x, b.y - 12, '#48f5d6', 16, 60, 0.7, -20); }
+  else { banner('DUEL', 'YOU YIELD', `${companionName(b)} wins this one`, '', 2200); sfx('deny'); botSay(b, inTale()?pick(['You nearly had me.','Another round, friend?','A good bout.']):pick(['gg, close one', 'good bout!', 'again any time'])); P.hp = Math.max(P.hp, Math.round(P.maxHp * 0.3)); }
   if(!inTale())chat('', won ? `${P.name} won a duel against ${b.name}.` : `${b.name} won a duel against ${P.name}.`, 'sys');
   SOC.event('duel', b.name); checkFeats(); save();
 }
@@ -5426,6 +5437,7 @@ function duelTick(dt) {
 function face(sel, look, o) { const c = typeof sel === 'string' ? $(sel) : sel; if (!c || !r3) return; const im = r3.portrait(look, o); if (!im) return; if (c.width !== im.width) { c.width = im.width; c.height = im.height; } const x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0); }
 const NPC_AV = { ilsa: 2, bram: 6, pell: 6, nettle: 3, ada: 5, sable: 1, wren: 2, vara: 1 };
 function npcX(n) {
+  if(world.town?.garden&&n.id==='ada')return {sword:false,avatar:3,age:18,relation:'Ada'};
   if(world.town?.prism&&n.id==='sable')return {sword:false,avatar:2,age:18,relation:'Sable'};
   if(world.town?.harbour&&n.id==='wren')return {sword:false,avatar:4,age:18,relation:'Wren'};
   if(world.town?.kiln&&n.id==='vara')return {sword:false,avatar:3,age:18,relation:'Vara'};
@@ -5437,10 +5449,19 @@ function renderSocial(force) {
   const w = socialT; if (!w) return;
   const inP = w.bot ? !!w.party : peerParty.has(w.id), key = [w.name, inP, socialTab, invited, w.friend, socialTab === 'give' ? JSON.stringify(P.inv) : ''].join('|'); if (!force && key === socialKey) return; socialKey = key;
   face('#pFace', w.look || {}, { bust: 1, extra: w.bot ? { face: w.name.length % 5 } : {} });
-  $('#pName').innerHTML = `<b>${inP ? '★ ' : ''}${w.name || 'Wanderer'}${w.friend >= 3 ? ' <i>♥ friend</i>' : ''}</b><small>Lv ${w.lvl || 1} · ${inP ? 'in your party' : w.bot ? 'wanderer' : 'player in another tab'}</small>`;
-  const em = Object.entries(EMOTES).slice(0, 5).map(([k, v]) => `<button data-emo="${k}" aria-label="${k}">${v}</button>`).join('');
+  $('#pName').innerHTML = `<b>${inP ? '★ ' : ''}${esc(companionName(w))}${w.friend >= 3 ? ' <i>♥ friend</i>' : ''}</b><small>Lv ${w.lvl || 1} · ${inP ? 'in your party' : w.bot ? 'wanderer' : 'player in another tab'}</small>`;
   const give = socialTab === 'give' ? `<div class="pgive">${ITEMS.filter(k => P.inv[k] > 0).map(k => `<button class="slot" data-give="${k}"><img src="${ICON_URL[k]}" alt="${ITEM_NAMES[k]}"><b>${P.inv[k]}</b></button>`).join('') || '<i>Your bag is empty.</i>'}</div>` : '';
   const info = socialTab === 'info' ? `<div class="pinfo">${w.bot ? `<span>Blade</span><b>${BLADES[Math.min(5, 1 + Math.floor(w.lvl / 2))]}</b><span>Likes</span><b>${ITEM_NAMES[w.likes]}</b><span>Gifts from you</span><b>${w.friend}</b>` : `<span>Level</span><b>${w.lvl || 1}</b><span>Playing from</span><b>another tab on this device</b>`}</div>` : '';
+  if(inTale()&&w.bot){
+    const greeting=roadCompany[w.name]?.[1]||'Walk with me a while.';
+    $('#pBody').innerHTML=`<p class="travelWord">“${esc(greeting)}”</p>
+      <div class="pact"><button data-soc="party" class="${inP?'':'go'}">${inP?'Part ways':'Invite to party'}</button>
+      <button data-soc="duel">Duel</button>
+      <button data-soc="give" aria-expanded="${socialTab==='give'}">Give a gift</button>
+      <button data-soc="info" aria-expanded="${socialTab==='info'}">Inspect</button></div>${give}${info}`;
+    return;
+  }
+  const em = Object.entries(EMOTES).slice(0, 5).map(([k, v]) => `<button data-emo="${k}" aria-label="${k}">${v}</button>`).join('');
   $('#pBody').innerHTML = `<div class="pemo">${em}</div>${invited === w.id ? '<button data-soc="accept" class="go">✓ Accept party invite</button>' : ''}<div class="pact"><button data-soc="party" class="${inP ? '' : 'go'}">${inP ? '✕ Remove from party' : '🤝 Invite to party'}</button><button data-soc="give" class="${socialTab === 'give' ? 'on' : ''}">🎁 Give</button><button data-soc="info" class="${socialTab === 'info' ? 'on' : ''}">🔍 Inspect</button>${w.bot ? '<button data-soc="duel">⚔ Duel</button>' : ''}</div>${give}${info}`;
 }
 $('#pmenu').addEventListener('click', e => {
@@ -5463,7 +5484,7 @@ $('#pmenu').addEventListener('click', e => {
     const inP = w.bot ? !!w.party : peerParty.has(w.id);
     if (inP) { if (w.bot) { w.party = false; w.home = { x: w.x, y: w.y }; botSay(w, pick(['later!', 'gl out there', 'o7'])); } else { peerParty.delete(w.id); net.post({ t: 'leave', to: w.id }); } sfx('ui'); }
     else if (partySize() >= 3) { toast('Your party is full (3).'); sfx('deny'); }
-    else if (w.bot) { w.party = true; sfx('quest'); emote(w, 'cheer'); setTimeout(() => botSay(w, pick(['lets go!', 'joined o7', 'right behind you', 'party time'])), 400); toast(`${w.name} joined your party. +10% XP while they are near.`); SOC.event('party', w.name); }
+    else if (w.bot) { w.party = true; sfx('quest'); emote(w, 'cheer'); setTimeout(() => botSay(w, pick(['lets go!', 'joined o7', 'right behind you', 'party time'])), 400); toast(`${companionName(w)} joined your party. +10% XP while they are near.`); SOC.event('party', w.name); }
     else { net.post({ t: 'invite', to: w.id }); toast(`Invite sent to ${w.name}.`); sfx('ui'); }
     rememberParty(); renderSocial(true);
   }
@@ -6098,6 +6119,7 @@ function localEvent(key) {
 }
 function nqProg(q) {
   const st = nq().on[q.id]; if (!st) return 0;
+  if(q.id==='s49'&&P.stats.lostForest?.college&&P.stats.lostForest.mode!=='hardcore'&&P.cleared[5])return q.n;
   if(q.id==='s39'&&P.stats.lostForest?.college&&P.stats.lostForest.mode!=='hardcore'&&P.cleared[4])return q.n;
   if(q.id==='s29'&&P.stats.lostForest?.college&&P.stats.lostForest.mode!=='hardcore'&&P.cleared[3])return q.n;
   if(q.id==='s22'&&guidedLesson(q)&&P.stats.lostForest?.college){
@@ -6142,7 +6164,7 @@ function cineStart(n, q, st) {
   if(!P.stats.lostForest?.college && st==='offer' && q.id==='s1' && P.stats.opening?.done && !P.stats.opening.skipped)
     speech="Zero. That’s what my reader says. See the three patches of static past the city lights? Break those slimes and let me scan you again. If that number changes, we’ll know you can grow without a licence.";
   if(!P.stats.lostForest?.college && st==='offer' && q.id==='s2' && bramMemory(P.stats.opening))speech=bramMemory(P.stats.opening)+' '+speech;
-  const register=!!P.stats.lostForest?.college&&(guidedLesson(q)||world.town?.kiln&&n.id==='vara'||world.town?.harbour&&n.id==='wren'||world.town?.prism&&n.id==='sable');
+  const register=!!P.stats.lostForest?.college&&(guidedLesson(q)||world.town?.kiln&&n.id==='vara'||world.town?.harbour&&n.id==='wren'||world.town?.garden&&n.id==='ada'||world.town?.prism&&n.id==='sable');
   document.body.classList.toggle('registerTalk',register);
   cine = { n, q, st, pages: cinePages(speech), i: 0, k: 0, margin: false, register };
   $('#cine').setAttribute('aria-hidden','false'); document.body.classList.add('scene'); paused = true; holdAtk = false; input.x = input.y = 0;
@@ -8038,7 +8060,7 @@ function trackRequest(id) {
 // A resumed student may have no arrival flag. The next incomplete lesson
 // is the default route, never a saved pin that would replace a player's errand.
 function guidedLesson(q){
-  return q?.ch<=13||(q?.ch<=41&&P.stats.lostForest?.mode!=='hardcore');
+  return q?.ch<=13||(q?.ch<=50&&P.stats.lostForest?.mode!=='hardcore');
 }
 function collegeAssignment(){
   const f=P.stats.lostForest;
@@ -8087,6 +8109,15 @@ const lessonOffers={
   s38:['Two alarms','Ask Sable why the watch is ringing.'],
   s39:['The Glass Bell','Meet Sable at the brass star.'],
   s40:['An order gone cold','Nettle has a message from Ada.'],
+  s42:['The Spire Garden','Bring Nettle’s bowl to Ada by the stone rose.'],
+  s43:['A night in the garden','Stay with Ada a little longer.'],
+  s44:['The scattered page','Ask Ada where she hid the pieces.'],
+  s45:['The first name','Take the page to Pell at Aetheris.'],
+  s46:['Meet the Herald','Ask Ada about the voice in the trial.'],
+  s47:['The last cross','Find Pell at Aetheris.'],
+  s48:['The unfinished count','Tell Ada the register is full.'],
+  s49:['The last bell','Find Ada by the stone rose.'],
+  s50:['The grey door','Speak to Ada when you’re ready.'],
   s41:['Ada’s stair','Take Nettle’s bowl to Sable.']
 };
 function lessonTask(q){
@@ -8162,6 +8193,20 @@ function lessonTask(q){
       if(boss)return ['The Mirror','Watch the arms. Dodge through the ring and leave the marked ground.'];
       if(clock.hollowAt)return ['Beyond the glass',nearWard(P.x,P.y,5)?'Leave the ward. Look for your reflection.':'Wait for the answering bell.'];
       return ['Call the Mirror','Ring the Glass Bell at the shrine.'];
+    case 's42':return ['Two witnesses','Tap a wanderer and choose Invite to party. Bring two to Ada.'];
+    case 's43':return ['Until dawn · '+gameTime(),clock.night&&homeBed()&&!clock.hollowAt?
+      'Sleep at your bed or keep watch until 06:00.':'Stay on the Spire until 06:00. You can explore while you wait.'];
+    case 's44':return ['Find the three leaves','Open hidden caches on the Spire. Earlier finds count.'];
+    case 's45':return ['The first page','Ask Nettle about the page. Return to Pell.'];
+    case 's46':return trial?['The Herald · '+Math.max(1,trial.wave)+'/4','Dodge between strikes. Clear the ring.']:
+      ['The Herald','Choose Trial at the altar beyond the ward.'];
+    case 's47':return ['Champion · '+(P.stats.rep||0)+'/300','Help people with requests and defend the gate.'];
+    case 's48':return ['The last sentries','Hunt shades outside the ward. More come at night.'];
+    case 's49':
+      if(boss)return ['The Lattice','Move out of the marks. Close in between attacks.'];
+      if(clock.hollowAt)return ['Leave the ward','Go beyond the garden to face the Lattice.'];
+      return ['The last roll call','Ring the bell at the shrine.'];
+    case 's50':return ['The grey door','Choose your future with Ada.'];
     case 's41':return ['Climb Ada’s stair','Take the gate to Floor 5.'];
     case 's40':return ['A missing step','Show Bram the mark on Nettle’s bowl.'];
     case 's31':return ['White tags','Hunt sentinel shades beyond the ward. More appear after dark.'];
@@ -8241,7 +8286,7 @@ function lessonFloor(q){
   // Ilsa gives and receives the letter on the first floor. The trial
   // is in Tidewood only while the seal on the letter is still intact.
   if(q.id==='s27')return nq().on.s27&&!nqProg(q)?3:1;
-  if(['s28','s33','s35'].includes(q.id)&&nq().on[q.id]&&nqProg(q)<q.n)return FLOOR;
+  if(['s28','s33','s35','s47'].includes(q.id)&&nq().on[q.id]&&nqProg(q)<q.n)return FLOOR;
   if(q.id==='s41'&&nq().on.s41&&nqProg(q)<q.n)return 5;
   if(q.id==='s37'&&nq().on.s37&&nqProg(q)<q.n)return 4;
   if(q.id==='s34'&&nq().on.s34&&nqProg(q)<q.n)
@@ -8273,7 +8318,8 @@ function lessonJournal(q,giver){
 function lessonStep(q){
   const active=nq().on[q.id],p=active?nqProg(q):0;
   const [title,hint]=FLOOR!==lessonFloor(q)?
-    (lessonFloor(q)===5?['Ada’s stair','Take the Ascent Gate to Floor 5. Return to Sable with a petal.']:
+    (q.ch>41&&lessonFloor(q)===5?['The Spire Garden','Take the Ascent Gate to Floor 5. Meet Ada at the stone rose.']:
+     lessonFloor(q)===5?['Ada’s stair','Take the Ascent Gate to Floor 5. Return to Sable with a petal.']:
      q.id==='s37'&&lessonFloor(q)===4?['Find essence','Hunt sentinel shades in Glassreach on Floor 4.']:
      lessonFloor(q)===4?['Travel to Glassreach','Take the Ascent Gate to Floor 4. Find Sable at the brass star.']:
      q.id==='s34'&&lessonFloor(q)===3?['Supper for three','Take the gate to Floor 3. Trade with Wren or catch your own fish.']:
@@ -8326,16 +8372,22 @@ function questTarget() {
       if (nqProg(x) >= x.n) return n || world.objects.find(o => o.type === 'gate');
       if (x.floor && FLOOR !== x.floor && (x.local || x.t === 'hunt' || x.t === 'trial')) return world.objects.find(o => o.type === 'gate');
       if (!n && x.t === 'boss') return world.objects.find(o => o.type === 'gate');
-      if(x===lesson&&(id==='s4'||id==='s14'||id==='s35'))return nextCache();
+      if(x===lesson&&id==='s42'){
+        let witness=null;
+        for(const b of bots)if(!b.party&&(!witness||dist(P,b)<dist(P,witness)))witness=b;
+        return witness;
+      }
+      if(x===lesson&&id==='s47')return world.objects.find(o=>o.type==='qboard');
+      if(x===lesson&&(id==='s4'||id==='s14'||id==='s35'||id==='s44'))return nextCache();
       if(x===lesson&&id==='s34'){
         if((P.inv.fish||0)+(P.inv.cfish||0)>=x.n)return fires.find(f=>f.fuel>0&&!f.gone);
         return npcs.find(actor=>actor.id==='wren');
       }
       if(x===lesson&&(id==='s15'||id==='s25'))return n;
       if(x===lesson&&id==='s26')return P.inv.rod?(fishing?null:tideBank()):n;
-      if(x===lesson&&(id==='s29'||id==='s39')&&clock.hollowAt&&vigilEntry())
+      if(x===lesson&&(id==='s29'||id==='s39'||id==='s49')&&clock.hollowAt&&vigilEntry())
         return nearWard(P.x,P.y,5)?westSite():null;
-      if(x===lesson&&(id==='s21'||id==='s32'))return clock.night&&!clock.hollowAt?homeBed():null;
+      if(x===lesson&&(id==='s21'||id==='s32'||id==='s43'))return clock.night&&!clock.hollowAt?homeBed():null;
       if(x===lesson&&id==='s23'&&!clock.night)return null;
       if(x===lesson&&id==='s24'){
         const live=enemies.find(e=>e.rare&&!e.dead&&!e.warden&&!e.dying);
@@ -9509,7 +9561,7 @@ function hud(dt) {
   hudText($('#lvl'),P.lvl); hudText($('#pname'),P.name||'You'); hudText($('#pcash'),tradeMoney(P.inv.coin||0));
   if(!onForestPath()&&!exploringEclipse()) { const pm = (name, who, col, hp, star) => `<div class="pm ${star ? 'in' : ''}" data-who="${who}" style="--c:${col}"><b>${star ? '★ ' : ''}${name}</b><div><i style="width:${(hp * 100).toFixed(0)}%;background:${hp > 0.5 ? '#5fe0c8' : hp > 0.25 ? '#8fd3ff' : '#ff6a8a'}"></i></div></div>`;
     const rows = [...[...peerParty].map(id => net.peers.get(id)).filter(Boolean).map(p => pm(p.name || 'Wanderer', p.id, '#3ddc84', p.maxHp ? p.hp / p.maxHp : 1, true)),
-      ...(P.stats.lostForest?.college&&!nq().on.s7?partyBots():bots.slice()).sort((a, b) => (b.party ? 1 : 0) - (a.party ? 1 : 0) || dist(a, P) - dist(b, P)).map(b => pm(b.name, b.name, scarfColor(b), b.hp / b.max, b.party))].slice(0, 3).join('');
+      ...(P.stats.lostForest?.college&&!nq().on.s7&&!nq().on.s42?partyBots():bots.slice()).sort((a, b) => (b.party ? 1 : 0) - (a.party ? 1 : 0) || dist(a, P) - dist(b, P)).map(b => pm(companionName(b), b.name, scarfColor(b), b.hp / b.max, b.party))].slice(0, 3).join('');
     if (rows !== partyHtml) { partyHtml = rows; $('#party').innerHTML = rows; } }
   const nearby=partyNear();
   hudMarkup($('#buffs'),EATS.badge() + (indoor ? `<span class="buff warm">⌂ Home</span>` : '') + (nearby ? `<span class="buff rest">◆ Party +${nearby * 10}% XP</span>` : '') + (P.stats.restXP > 0 ? `<span class="buff rest">✦ Well rested +50% XP</span>` : '') + (P.rested ? `<span class="buff rest">◷ Rested ${Math.ceil(P.rested)}s</span>` : '') + (clock.blizzard ? `<span class="buff bliz">❄\uFE0E Blizzard</span>` : '') + (nearFire(P.x, P.y) ? `<span class="buff warm">♨\uFE0E Warm</span>` : ''));
@@ -9972,7 +10024,7 @@ const WB = initWorldBoss({ P, T, sfx, toast, banner, cut: cutPlay, burst, float,
   bar: (on, name, sub) => { const b = $('#bossbar'); if (!on) { if (!boss) { b.classList.remove('on', 'wb'); document.body.classList.remove('boss'); } return; } b.querySelector('b').textContent = name; b.querySelector('small').textContent = sub; b.classList.remove('stag'); b.classList.add('on', 'wb'); b.style.top = $('#pframe').getBoundingClientRect().bottom / UIZ + 6 + 'px'; document.body.classList.add('boss'); },
   busy: () => boss || trial || duel || raid ? 'Not now. Finish the fight first.' : null });
 const FAUNA = initFauna({ inB: (x, y) => SITE.inB(x / T, y / T, 0.35), lane: (x, y) => SITE.lane(x / T, y / T), P, T, sfx, toast, burst, float, rand, world: () => world, city: () => world.town && world.town.city || null, floor: () => FLOOR, onPet: () => { P.stats.petted = (P.stats.petted || 0) + 1; } });
-const CIVIC = initCivic({ kiln:()=>!!world.town?.timber, harbour:()=>!!world.town?.harbour, prism:()=>!!world.town?.prism, P, $, esc, sfx, toast, banner, give, gainXP, addGp, save, cash, T, skill: (k, n) => SK.gain(k, n), setMark: m => setMark(m), spot: (lo, hi) => {
+const CIVIC = initCivic({ kiln:()=>!!world.town?.timber, harbour:()=>!!world.town?.harbour, prism:()=>!!world.town?.prism, garden:()=>!!world.town?.garden, P, $, esc, sfx, toast, banner, give, gainXP, addGp, save, cash, T, skill: (k, n) => SK.gain(k, n), setMark: m => setMark(m), spot: (lo, hi) => {
     const gate=world.town?.timber&&gateAt();
     return gate?{x:gate.x/T,y:gate.y/T}:citySpot(lo,hi);
   }, clockDay: () => clock.day, feat: () => checkFeats(),
@@ -10202,7 +10254,11 @@ function warpTo(id) {
 }
 function gpsPlaces() {
   const out = [], add = (name, sub, ic, col, x, y) => out.push({ name, sub, ic, col, x, y, m: mapMetres(Math.hypot(x - P.x / T, y - P.y / T)) }), H = { guild: ['Jobs, ranks and the board', '🏢', '#4f9dff'], inn: ['Rest and save', '🏨', '#b977ff'], smith: ['Forge and craft', '🔧', '#ff9a6b'], store: ['Food and supplies', '🏪', '#45cf9c'], school: ['Classes that stick', '🏫', '#7aa8ff'], library: ['Books, lore, study', '📚', '#a77bff'], hospital: ['Treatment, pharmacy', '🏥', '#ff6a8a'], police: ['Bounty desk', '🚓', '#3de8ff'] };
-  if(inTale()&&FLOOR===1){
+  if(inTale()){
+    for(const h of world.town?.houses||[]){
+      const desk=outpostDesk(h);
+      if(desk&&h.door)add(desk[0],desk[1],'◆','#e6bd85',h.door.x/T,h.door.y/T);
+    }
     for(const n of npcs)if(n.post)add(n.name,posting(n),'◆','#efb4cf',n.post.site.door.x/T,n.post.site.door.y/T);
     for(const o of world.sites)add(roadStops[o.id][0],'Wayside supplies','◆',o.tint,o.door.x/T,o.door.y/T);
     return out.sort((a,b)=>a.m-b.m);
@@ -10722,9 +10778,15 @@ $('#phShot').addEventListener('click', () => {
 /* ---------- the map: painted base, icons, fog, markers and routes ---------- */
 const MAP = { base: null, baseW: null, base3: false, fog: null, fogKey: '', view: { x: 64, y: 64, z: 7 }, ptr: new Map(), pinch: null, down: null, profile: null, route: null, routeAt: null, routeT: 0, sel: null, caves: null, cavesW: null, cat: 'all', vis: null };
 const HOUSE_NAME = { guild: 'Agency', inn: 'Hotel', smith: 'Workshop', store: 'Store', school: 'Academy', library: 'Library', hospital: 'Hospital', police: 'Police' };
+const retiredPlace=/^(?:Agency|Hotel|Police|Hospital|Aozora Motors|Tune Shop|Sakura Wash|Your car|Armoured van|Drop-off|Metro|Monorail|Bus stop|Helipad|Driving range|Sky Wheel|Balloon tour|Stunt jump|Skydive drop zone|ATM|Basketball|Food truck|Neon tag|Gas station)\b/i;
 function markOf() {
   const pin = P.stats.marks?.[FLOOR];
-  if (inTale() && (pin?.echo || pin?.job || pin?.street)) return null;
+  if(inTale()&&pin){
+    if(pin.echo||pin.job||pin.street||pin.dz)return null;
+    // Imported map selections can point at buildings that no longer exist.
+    // Do not delete the stored marks or hide player-placed coordinates.
+    if(!pin.field&&pin.label&&retiredPlace.test(pin.label))return null;
+  }
   return pin || null;
 }
 // Recovery commits the marker, bag and position in a single checkpoint.
@@ -10794,9 +10856,14 @@ function collectPins() {
       out.push(['goal',...tt(o.door),stop[0]+' · '+note,2,o.tint]);
     }else if(!trail)out.push([o.shop==='smith'?'tune':'goal',...tt(o.door),o.name,2,o.tint]);
   }
-  out.push(['shrine', ...tt(world.spawn), 'Shrine', 3]);
+  const shrine=trail?world.town?.trailShrine:null;
+  out.push(['shrine', ...tt(shrine||world.spawn), 'Shrine', 3]);
   for (const o of landmarks) { if (o.gone) continue;
     if (o.type === 'gate') out.push(['gate', ...tt(o), gateOpen() ? 'Ascent Gate' : 'Ascent Gate (sealed)', 3, gateOpen() ? '#8fd3ff' : '#9aa6bd']);
+    else if(o.type==='house'&&trail){
+      const desk=outpostDesk(o);
+      if(desk)out.push([o.kind==='tower'?'home':o.kind,...tt(o.door||o),desk[0],1]);
+    }
     else if (o.type === 'house' && HOUSE_NAME[o.kind]) out.push([o.kind, o.door ? o.door.x / T : o.x / T, o.door ? o.door.y / T : o.y / T, HOUSE_NAME[o.kind], 1]);
     else if (o.type === 'qboard') out.push(['board', ...tt(o), exploringEclipse()?'Road notices':boardName(), 1]);
     else if (o.type === 'bell') out.push(['bell', ...tt(o), 'Town bell', 1]);
@@ -10852,7 +10919,7 @@ function collectPins() {
     if(resident||st==='offer'||st==='ready')out.push([st==='ready'?'turnin':st==='offer'?'quest':'friend',...tt(n),resident?n.name+' · '+traderRole(n):n.name,2,'#8fe9dc']);
   }
   if(!trail || P.stats.lostForest?.done){
-    for (const b of bots) out.push(['friend', ...tt(b), b.name, 0, scarfColor(b)]);
+    for (const b of bots) out.push(['friend', ...tt(b), companionName(b), 0, scarfColor(b)]);
     for (const [, p] of net.peers) out.push(['friend', p.rx / T, p.ry / T, p.name || 'Wanderer', 1, '#3ddc84']);
   }
   for (const e of enemies) if (e.rare && !e.dead) out.push(['trial', ...tt(e), '★ ' + e.rare, 2, '#8fe9dc']);
@@ -11306,6 +11373,7 @@ function load() {
     // Don't manufacture kills, replay rewards or touch a classic ledger.
     if(forest?.campaign&&forest.done&&forest.college){
       if(P.stats.nq?.done?.s10)P.cleared[1]=true;
+      if(forest.mode!=='hardcore'&&(P.stats.nq?.done?.s49||P.stats.lattice>0))P.cleared[5]=true;
       if(forest.mode!=='hardcore'&&(P.stats.nq?.done?.s39||P.stats.mirrors>0))P.cleared[4]=true;
       if(forest.mode!=='hardcore'&&(P.stats.nq?.done?.s29||P.stats.tides>0))P.cleared[3]=true;
       if(P.stats.nq?.done?.s19||P.stats.stags>0)P.cleared[2]=true;
@@ -13848,7 +13916,7 @@ const G3 = {
   get junPage(){return cine?.n.id==='wren'&&cine.st==='ready'&&!cine.margin&&cine.i>0&&
     (cine.q.id==='s22'||cine.q.id==='s23')},
   get measureScene(){return this.registerScene&&cine.q.id==='s6'&&cine.st},
-  get registerScene(){return !!cine?.register&&!SET.reduceMotion&&(FLOOR===1||world.town?.kiln&&cine.n.id==='vara'||world.town?.harbour&&cine.n.id==='wren'||world.town?.prism&&cine.n.id==='sable')&&!G3.indoor},
+  get registerScene(){return !!cine?.register&&!SET.reduceMotion&&(FLOOR===1||world.town?.kiln&&cine.n.id==='vara'||world.town?.harbour&&cine.n.id==='wren'||world.town?.garden&&cine.n.id==='ada'||world.town?.prism&&cine.n.id==='sable')&&!G3.indoor},
   get cineSpeaking(){return !!cine&&!cine.margin&&cine.k<cine.pages[cine.i].length},
   get trial() { return trial; }, get indoor() { return indoor || KON.inside || SUB.inside || HOME.inside || ROOM.inside; }, get talkNpc() { return talkNpc; }, get cine() { if (SET.reduceMotion) return null; return (cine && cine.n) || (BOND && BOND.focus) || null; }, get target() { const t = P.target; return t && !t.dead && !P.dead ? t : null; },
   get building(){return buildOn && !P.dead;},

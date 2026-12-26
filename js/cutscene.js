@@ -39,6 +39,11 @@ export function initCuts(api) {
       gateLine('gateWide','Sable','Nothing left on the road. Why is it still ringing?'),
       gateLine('gateBell',heroName(),'Two tugs. Wait. There’s the answer.',true)
     ],
+    gardenBell:()=>[
+      gateLine('vigilBell','Ada','When it calls the last name, don’t let go of the rope.'),
+      {...gateLine('vigilFlames','The Lattice','Ten thousand. The roll is closed.'),b:'shrine',on:()=>sfx('bellFar')},
+      {...gateLine('vigilChoir',heroName(),'One more. I’ll meet you beyond the garden.'),b:'shrine'}
+    ],
     glassBell:()=>[
       gateLine('vigilBell','Sable','It’s counting the space between the knocks.'),
       {...gateLine('vigilFlames','The other side','Two to say I’m safe. Two to bring me home.'),b:'shrine',on:()=>sfx('bellFar')},

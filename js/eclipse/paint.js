@@ -52,8 +52,7 @@ export function illustrate(canvas,art){
         const w=20+r()*56,y=460+r()*90-Math.abs(400-x)*.35+layer*38;
         const shade=layer?'#202342':'#363460';
         rect(x,y,w,640-y,shade);
-        if(art!=='city')poly(shade,x-4,y,x+w*.5,y-w*1.6,x+w+5,y);
-        else rect(x+w*.45,y-36,2,36,shade);
+        poly(shade,x-4,y,x+w*.5,y-w*(art==='city'?.71:1.6),x+w+5,y);
         for(let i=x+6;i<x+w-4;i+=12)for(let j=y+10;j<616;j+=15)
           if(r()<.46)rect(i,j,5,7,r()<.7?gold:'#a8ebef');
         x+=w+3;

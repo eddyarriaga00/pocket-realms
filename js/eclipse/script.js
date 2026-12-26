@@ -130,15 +130,15 @@ export const scenes=[
     ['Daniel','We live in Aozora. Two bedrooms. Five people. We can make a sixth place if you want one.'],
     ['You','You’ve counted the beds. Have you counted the meals?'],
     ['Elena','Yes. It’ll be tight. You’re allowed to come anyway.'],
-    choose('trust',['Ask what they want in return','debt'],['Ask to see the city','city'],['Admit you’re afraid to leave','fear']),
-    s=>['Daniel',({debt:'Tuesday dishes. I’ve been looking for a way out of them for seventeen years.',city:'Sit on the left of the bus. The whole skyline comes out of the sea at once.',fear:'So am I. I haven’t walked that far on this leg yet. We can go slowly.'})[s.trust]],
-    ['At the door','Elena gives you the third ticket. On the back, in tiny print, a promise about taking strangers home. You lock the cottage and keep the key.'],
-    ["On the ticket", "Every road must carry a stranger home. You can almost see two matches lying across a river of flour."],
+    choose('trust',['Ask what they want in return','debt'],['Ask about the harbour','city'],['Admit you’re afraid to leave','fear']),
+    s=>['Daniel',({debt:'Tuesday dishes. I’ve been looking for a way out of them for seventeen years.',city:'Stay on my left at the last bend. You’ll see all the harbour lights between the pines.',fear:'So am I. I haven’t walked that far on this leg yet. We can go slowly.'})[s.trust]],
+    ['At the door','Elena gives you a ferry token. A promise runs round the edge in tiny letters. You lock the cottage and keep the key.'],
+    ["On the token", "Every road must carry a stranger home. You can almost see two matches lying across a river of flour."],
   ]},
-  {title:'The sixth place',time:'Age 15  /  Aozora City',art:'city',beats:[
-    ["On the bus", "At the first traffic light you reach for your knife. A red eye the size of a fist has just opened over the road."],
-    ["Daniel", "Wait till you see the green one."],
-    ["Elena", "That dome over the harbor keeps monsters out. Our place is above the laundromat. The children know we’re bringing someone home."],
+  {title:'The sixth place',time:'Age 15  /  Aozora harbour',art:'city',beats:[
+    ["At the harbour gate", "You reach for your knife. A red eye the size of a fist has just opened above the arch."],
+    ["Daniel", "Easy. That’s the harbour ward. See? It blinks every time a boat comes in."],
+    ["Elena", "Follow the smell of hot linen up the hill. We live above the washhouse. The children know we’re bringing someone home."],
     ["Daniel", "Amelia’s seventeen. Leo’s ten. Lily’s six. If she offers to tell you a story, find a comfortable chair first."],
     ['Amelia, 17','Mum, you said a guest. You gave away my desk.'],
     ['You','I can work on the floor.'],
@@ -163,8 +163,8 @@ export const scenes=[
     ['You','You’ve already seen all of them.'],
     ['At the school office','You write your name beside theirs. Daniel asks for a second copy. That evening he puts it on the refrigerator under a magnet shaped like a pear.'],
   ]},
-  {title:'Results day',time:'Age 17  /  Municipal school',art:'city',beats:[
-    ["Two years later", "You attend municipal school by day and sort laundry downstairs at night. Amelia stays up to quiz you. The loser has to fold the fitted sheets."],
+  {title:'Results day',time:'Age 17  /  Harbour school',art:'city',beats:[
+    ["Two years later", "You attend the harbour school by day and sort laundry downstairs at night. Amelia stays up to quiz you. The loser has to mend the torn sheets."],
     s=>s.rescue==='bridge'?['Local paper, pinned to the fridge','Logging road still closed. The clinic has moved its twice-weekly forest rounds to the river ferry.']:['Local paper, pinned to the fridge','The logging road stays open through winter. Elena’s extra night shifts finally cover the debt for the lost roots.'],
     ['School record','Three school years. Mathematics 100. History 98. Practical wards 99. First in the district. Your foster parents have signed every report, even the one you tried to hide.'],
     ['Amelia','I still can’t believe you lost two points for arguing with a dead general.'],
@@ -196,12 +196,12 @@ export const scenes=[
   ]},
   {title:'A key of your own',time:'Age 18  /  First term',art:'academy',beats:[
     s=>['Admissions office','Entrance examination '+(s.answer==='roster'?100:s.answer==='inside'?98:95)+' out of 100. Your academic record and examination score place you first overall. Full scholarship awarded.'],
-    ['Daniel, on the phone','Hang on. I’ve put you on speaker. Say the last part again.'],
+    ['Daniel, at the kitchen door','Hang on. Lily, get down off the table. Now read that last part again.'],
     ['You','Books are included.'],
     ['Amelia','The other last part, idiot.'],
     ['You','I got in.'],
-    ['The Arlen kitchen','A chair scrapes. Somebody drops a fork. Through the shouting you hear Elena quietly asking the plumber how soon he can come.'],
-    ["After the call", "You collect a key for room 306. An attendant tells you the east wing stops at 305. She checks the key twice and goes to find the porter."],
+    ['The Arlen kitchen','A chair scrapes. Somebody drops a fork. Through the shouting you hear Elena quietly asking how soon you have to leave.'],
+    ["Back at Aetheris", "You collect a key for room 306. An attendant tells you the east wing stops at 305. She checks the key twice and goes to find the porter."],
     s=>['In your pocket',({bell:'The brass bell rings once. Its clapper has been missing for six years.',thread:'A thirteenth knot has appeared in the white thread.',book:'A line appears beneath the last diagram in Elias’s hand. “Measure the house.”'})[s.keepsake]],
     s=>['Outside the lecture hall',s.record==='public'?'Someone has pinned your signed objection to the noticeboard. Beneath it, in another hand, are forty names.':'A driver in a salt-stained coat waits outside the lecture hall. He has brought you a copy of the dispatch log.'],
     ["The east wing", "A bell rings behind the wall. You know that sound. The same warning Elias hung above your door. Where the corridor ended a minute ago, there’s another room."],
@@ -221,7 +221,7 @@ export const scenes=[
     ['Behind the door','I’ll buy you new ones.'],
     ['Mara','That’s my brother.'],
     ['You','How did he get in?'],
-    ['Mara','He went to fetch water. I saw him turn the corner and then I heard our dad calling him to supper. Dad’s three days away by train.'],
+    ['Mara','He went to fetch water. I saw him turn the corner and then I heard our dad calling him to supper. Dad’s three days away on foot.'],
     ['At your feet','A paper bird slips under the door. Its wings are folded from a college room assignment. Niko has circled 306.'],
     ['You','They gave us both the same room.'],
     ['Mara','He folds one of those every time he’s scared. When we moved here I found a whole flock in his suitcase.'],
@@ -238,7 +238,7 @@ export const scenes=[
     ['Niko','Please tell me you can see the table.'],
     ['Across the water','A boy in a teal sweater is crouched on the kitchen table. A black cord coils around one ankle. It tightens every time the spoon hits the cup.'],
     ['You','I can see it. What do you see?'],
-    ['Niko','The roof of our train. We’re about to go into a tunnel.'],
+    ['Niko','The raft we lost in the flood. We’re about to hit the bridge.'],
     ['You','Stay low, then. When I tell you to jump, jump toward the light. We can both see that.'],
     ['At the threshold','You knot your scarf around the lantern handle. Mara braces her boots against the frame. You take the loose end.'],
     s=>['Your keepsake',({bell:'You move the bell along the floor. It rings at the threshold. The black cord runs back through the gap under the door.',thread:'You float the white thread on the water. It catches on a black cord running back to the door.',book:'You remember Elias’s drawing of a hand. Follow the tendon away from the finger. The cord around Niko’s ankle runs back to the door.'})[s.keepsake]],
@@ -298,7 +298,7 @@ export const inquiries={
     ['Watch the beast’s eyes','Your assessment','It turned when the pack swung. It’s tracking the smell of fever root. Drop the pack into the current and it’ll follow. The road stays open, but the harvest is gone.']
   ],
   '8.10':[
-    ['Why take a stranger in?','Elena','My first winter in Aozora I slept in the railway station. A woman gave me a key. I still have it, though they tore the building down years ago.'],
+    ['Why take a stranger in?','Elena','My first winter in Aozora I slept under the ferry steps. A woman gave me a key. I still have it, though they rebuilt the landing years ago.'],
     ['What if I want to come back?','Daniel','Keep the cottage key. When my knee’s good, we’ll come back and put a proper hinge on that window. You can hold the ladder.']
   ],
   '11.5':[
@@ -306,7 +306,7 @@ export const inquiries={
     ['Ask how much time is left','Examiner Sen','Twelve minutes. A cart takes two to cross. And before you ask, yes, the people on the far bank can hear the warning bell.']
   ],
   '11.9':[
-    ['Ask who can read the log','Examiner Sen','The relief drivers and the night dispatcher. The mayor can remove a line from the public record. The drivers each keep a carbon copy.'],
+    ['Ask who can read the log','Examiner Sen','The relief drivers and the night watch. The mayor can remove a line from the public record. The drivers each keep a copy in their own hand.'],
     ['Ask who accepts the blame','Examiner Sen','The warden who opens the gate. Unless somebody else signs their name beside hers.']
   ]
 };

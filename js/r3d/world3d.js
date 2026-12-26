@@ -1,3 +1,4 @@
+import {roseCourt} from './cinderfall.js';
 import {meridian,lensRoom} from './meridian.js';
 import {firingRoom,kilnPaving,tideLanding,chartHouse} from './cinderfall.js';
 import {bladeTrail} from './blade-trails.js';
@@ -545,6 +546,7 @@ export async function createR3D(G) {
     }
     yield .8;
     lights.rebuild(world.coast,hRaw,world.sites);
+    if(world.town?.garden)land.add(roseCourt(world.spawn.x/TS,world.spawn.y/TS,hRaw));
     if(world.town?.prism)land.add(meridian(world.spawn.x/TS,world.spawn.y/TS,hRaw));
     if(world.town?.harbour)land.add(tideLanding(world.spawn.x/TS,world.spawn.y/TS,hRaw));
     if(world.town?.kiln)land.add(kilnPaving(world.spawn.x/TS,world.spawn.y/TS,hRaw));
@@ -554,7 +556,7 @@ export async function createR3D(G) {
     }
     chunks = new Chunks(N, H, n1); terrain = chunks.terrain(tg, tmat, N, n1); land.add(terrain); // the ground in 16 x 16 squares, so only the ones in view are drawn
     if (cityG) { cityG.material.map.dispose(); cityG.material.dispose(); cityG = null; } if (CY) { cityG = cityGround(CY); land.add(cityG); }
-    land.userData.asphalt = countryRoads(); if (land.userData.asphalt) land.add(land.userData.asphalt);
+    land.userData.asphalt = world.town?.trails ? null : countryRoads(); if (land.userData.asphalt) land.add(land.userData.asphalt);
     cityPoles.length = 0;
     // The land reset already disposed the direct wire geometry.
     if (cityW) cityW.material.dispose();
@@ -3120,10 +3122,12 @@ export async function createR3D(G) {
   const collegeLooks=new Map();
   for(const [id,{avatar,relation}] of termCast)
     collegeLooks.set(id,look3({avatar},{sword:false,age:18,relation}));
+  const adaLook=look3({avatar:3},{sword:false,age:18,relation:'Ada'});
   const sableLook=look3({avatar:2},{sword:false,age:18,relation:'Sable'});
   const wrenLook=look3({avatar:4},{sword:false,age:18,relation:'Wren'});
   const varaLook=look3({avatar:3},{sword:false,age:18,relation:'Vara'});
   function residentLook(actor,npc){
+    if(npc&&world.town?.garden&&actor.id==='ada')return adaLook;
     if(npc&&world.town?.prism&&actor.id==='sable')return sableLook;
     if(npc&&world.town?.harbour&&actor.id==='wren')return wrenLook;
     if(npc&&world.town?.kiln&&actor.id==='vara')return varaLook;

@@ -1,3 +1,4 @@
+import {gardenHouses,gardenLeaves,gardenWrits} from './eclipse/spire-garden.js';
 import {glassHouses,indexLeaves,glassWrits} from './eclipse/glassreach.js';
 import {harbourHouses,charts,harbourWrits} from './eclipse/tidewood.js';
 import {houses,kilnBooks,writs} from './eclipse/kiln-rooms.js';
@@ -51,14 +52,15 @@ export function initCivic(api) {
 
   const perk = k => !!C().perks[k];
   const kiln=()=>!!api.kiln?.();
-  const shelf=()=>api.prism?.()?indexLeaves:api.harbour?.()?charts:kiln()?kilnBooks:BOOKS;
+  const teaches=k=>!F()?.campaign||k!=='drive'&&k!=='aim';
+  const shelf=()=>api.garden?.()?gardenLeaves:api.prism?.()?indexLeaves:api.harbour?.()?charts:kiln()?kilnBooks:BOOKS;
   function view(kind) {
-    const place=(api.prism?.()?glassHouses:api.harbour?.()?harbourHouses:houses)[kind];
+    const place=(api.garden?.()?gardenHouses:api.prism?.()?glassHouses:api.harbour?.()?harbourHouses:houses)[kind];
     const local=kiln()&&place?{name:place[0],sub:place[1],ic:'✧',col:'#dfae79',col2:'#6c3935'}:PLACES[kind];
-    const notice=w=>esc(api.prism?.()?glassWrits[w.id]:api.harbour?.()?harbourWrits[w.id]:kiln()?writs[w.id]:w.txt);
+    const notice=w=>esc(api.garden?.()?gardenWrits[w.id]:api.prism?.()?glassWrits[w.id]:api.harbour?.()?harbourWrits[w.id]:kiln()?writs[w.id]:w.txt);
     const col = kind === 'school' && enrolled(), L = col ? { name: 'Aetheris College of Magic', sub: 'Lecture notes · two per day', ic: '✧', col: '#b47cff', col2: '#5a2f8a' } : local, c = C(); let body = '';
     if (col) body = collegeBody();
-    else if (kind === 'school') body = Object.entries(CLASSES).map(([k, v]) => { const has = c.perks[k], lock = P.lvl < v.lvl;
+    else if (kind === 'school') body = Object.entries(CLASSES).filter(([k])=>teaches(k)).map(([k, v]) => { const has = c.perks[k], lock = P.lvl < v.lvl;
       return `<div class="cv-row ${has ? 'done' : ''}"><i>${v.ic}</i><div><b>${v.name}</b><small>${v.does}</small></div>${has ? '<em>Passed</em>' : lock ? `<em class="lock">Lv ${v.lvl}</em>` : `<button data-class="${k}">${cash(v.cost)}</button>`}</div>`; }).join('');
     else if (kind === 'library') { const read = new Set(c.books), sd = c.study === clockDay();
       body = `<div class="cv-row"><i>🕯️</i><div><b>Quiet study</b><small>${sd ? 'Done for today. Come back tomorrow.' : `An hour with the reference shelves · +${20 + P.lvl * 4} XP`}</small></div>${sd ? '<em>Tomorrow</em>' : '<button data-study>Study</button>'}</div>` +
@@ -111,7 +113,7 @@ export function initCivic(api) {
       if (fin) { if (fin.perk === 'ward' && !c.perks.ward) { P.maxHp += 10; P.hp = Math.min(P.maxHp, P.hp + 10); } c.perks[fin.perk] = 1; banner('COURSE PASSED', fin.name.toUpperCase(), grade(courseMarks(f, fin.id)) + ' · ' + fin.does, 'level', 3000); feat(); }
       save(); render(); return; }
     if (t.closest('[data-ldone]')) { lec = null; sfx('ui'); render(); return; }
-    const cl = t.closest('[data-class]'); if (cl) { const k = cl.dataset.class, v = CLASSES[k]; if ((P.inv.coin || 0) < v.cost) { toast(`Tuition is ${cash(v.cost)}.`); sfx('deny'); return; } P.inv.coin -= v.cost; c.perks[k] = 1; sfx('level'); banner('CLASS PASSED', v.name.toUpperCase(), v.does, 'level', 2600); gainXP(30); skill && skill('mind', 30); feat(); save(); render(); return; }
+    const cl = t.closest('[data-class]'); if (cl) { const k = cl.dataset.class, v = CLASSES[k]; if(!v||!teaches(k))return; if ((P.inv.coin || 0) < v.cost) { toast(`Tuition is ${cash(v.cost)}.`); sfx('deny'); return; } P.inv.coin -= v.cost; c.perks[k] = 1; sfx('level'); banner('CLASS PASSED', v.name.toUpperCase(), v.does, 'level', 2600); gainXP(30); skill && skill('mind', 30); feat(); save(); render(); return; }
     if (t.closest('[data-study]')) { if (c.study === clockDay()) return; c.study = clockDay(); const n = 20 + P.lvl * 4; gainXP(n); skill && skill('mind', 25); sfx('book'); toast(`You read until the lamps buzz. +${n} XP`); save(); render(); return; }
     const bk = t.closest('[data-book]'); if (bk) { const i = +bk.dataset.book, b = shelf()[i], first = !c.books.includes(i); if (first) { c.books.push(i); gainXP(25); skill && skill('mind', 15); if (c.books.length === BOOKS.length) { banner('WELL READ', 'THE WHOLE SHELF', kiln()?'Every book in the Ash Archive':'Every book in Hoshi Library', 'level', 2600); addGp(5); } feat(); save(); }
       sfx('page'); render(); const pg = $('#cvPage'); if (pg) { pg.innerHTML = `<div class="cv-page"><b>${esc(b[0])}</b><small>${esc(b[1])}</small><p>${esc(b[2])}</p></div>`; pg.scrollIntoView({ block: 'nearest' }); } return; }
@@ -128,7 +130,7 @@ export function initCivic(api) {
     // the player can pick up the trail again when they return.
     if(target.kilnWrit&&!(target.hp<=0)){target=null;return}
     const w = WANTED.find(x => x.id === c.bounty); c.bounty = null; target = null; c.caught = (c.caught || 0) + 1; setMark(null);
-    give('coin', w.pay, P.x, P.y - 30); addGp(6); gainXP(40); banner('BOUNTY CAUGHT', w.name.toUpperCase(), `${cash(w.pay)} from ${api.prism?.()?"the Night Watch":api.harbour?.()?"the Harbour Watch":kiln()?"the Cinder Watch":"Aozora Police"}`, 'level', 2800); sfx('rank'); feat(); save();
+    give('coin', w.pay, P.x, P.y - 30); addGp(6); gainXP(40); banner('BOUNTY CAUGHT', w.name.toUpperCase(), `${cash(w.pay)} from ${api.garden?.()?"the Garden Watch":api.prism?.()?"the Night Watch":api.harbour?.()?"the Harbour Watch":kiln()?"the Cinder Watch":"Aozora Police"}`, 'level', 2800); sfx('rank'); feat(); save();
   }
   return { show, close, click, tick, perk, get open() { return open; }, PLACES };
 }

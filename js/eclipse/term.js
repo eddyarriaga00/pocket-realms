@@ -82,7 +82,7 @@ export function restoreTerm(stats,quests){
       Object.entries(ledger(pets)).filter(([,owned])=>owned).map(([id,v])=>typeof v==='string'?v:id);
     stats.pets=[...new Set([...ids,stats.pet].filter(id=>typeof id==='string'&&id))];
   }
-  for(const key of ['stags','trials','rares','tides','walls','sentinels','mirrors'])if(stats[key]!=null)stats[key]=countOf(stats[key])??0;
+  for(const key of ['stags','trials','rares','tides','walls','sentinels','mirrors','lattice'])if(stats[key]!=null)stats[key]=countOf(stats[key])??0;
   for(const key of ['trialBest','trialDay','bossBest']){
     if(stats[key]==null)continue;
     const scores=stats[key]=ledger(stats[key]);
@@ -100,8 +100,8 @@ export function restoreTerm(stats,quests){
   if(!q)return;
   const on=q.on??={},done=q.done??={};
   // Early builds kept a boolean acceptance flag for value-based goals.
-  for(const id of ['s8','s10','s16','s19','s22','s27','s29','s33','s34','s35','s37','s39','s40','s41'])if(on[id]&&!record(on[id]))on[id]={base:0};
-  for(const id of ['s20','s40'])if(on[id]?.heard&&!record(on[id].heard))on[id].heard=ledger(on[id].heard);
+  for(const id of ['s8','s10','s16','s19','s22','s27','s29','s33','s34','s35','s37','s39','s40','s41','s42','s44','s45','s46','s47','s49','s50'])if(on[id]&&!record(on[id]))on[id]={base:0};
+  for(const id of ['s20','s40','s45'])if(on[id]?.heard&&!record(on[id].heard))on[id].heard=ledger(on[id].heard);
   // Stars and hall pieces count on every floor. A torn baseline must
   // never turn a lifetime tally into instant credit for this lesson.
   for(const [id,key] of [['s24','rares'],['s28','walls'],['s36','sentinels'],['s38','raids']]){
@@ -438,7 +438,16 @@ export function prepareFieldRequests(quests, stats) {
   edit('n5', {offer:'There’s enough in the tin to send breakfast out. Ask Ilsa and Mei who’s missing a hot meal and cook a batch.'});
   edit('s16', {done:'Zero four one two. She scratched a tiny window in the corner so she could look through it on the ferry. The tag’s here. The voice is coming from the Stag.'});
   edit('s30', {goal:'Reach local reputation rank Honoured',offer:'The registrar won’t let me show a private register to anyone below Honoured. I’ve argued that you’re in it. Apparently that makes it worse.'});
+  if(quests.has('s42'))edit('s42',{wait:'Tap two wanderers and invite them to your party. Bring both to me by the stone rose.'});
+  if(quests.has('s44'))edit('s44',{
+    offer:'The first time we opened the gate, a girl was left alone on the stair. Six minutes in the dark. I made her mother a promise. Find the three pieces of it in the garden.',
+    beat:'Ada taught the gate to wait for every traveller. When the first names faded, the gate stayed shut.'
+  });
+  if(quests.has('s45'))edit('s45',{
+    offer:'The first page has been blank since the tower opened. I folded it under the till to stop it rocking. Ask Nettle what Ada’s first note looked like. There might be something I missed.',
+    done:'Read that first line aloud. “0001, Ada Quill, keeper of the gate.” Good. Take the whole page. I can live with a wobble.'
+  });
   edit('s43', {offer:'I used to keep a little list of ordinary things. Ferry tokens. Cold toast. The click of a kettle. Tell me yours until the garden turns light.'});
   edit('s50', {sys:'Eclipse is complete.'});
-  edit('s47', {goal:'Reach local reputation rank Champion', wait:'Reach 300 local reputation. Requests and gate defences help. Come to Aozora for the count.'});
+  edit('s47', {goal:'Reach local reputation rank Champion', wait:'Reach 300 local reputation. Requests and gate defences help. Meet Pell at Aetheris for the count.'});
 }

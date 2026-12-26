@@ -1,6 +1,7 @@
-import {glassHouses,glassTips} from './eclipse/glassreach.js';
-import {harbourHouses,harbourTips} from './eclipse/tidewood.js';
-import {houses as kilnNames,fitKilnRoom,kilnTips} from './eclipse/kiln-rooms.js';
+import {gardenTips} from './eclipse/spire-garden.js';
+import {glassTips} from './eclipse/glassreach.js';
+import {harbourTips} from './eclipse/tidewood.js';
+import {outpostDesk,houses as kilnNames,fitKilnRoom,kilnTips} from './eclipse/kiln-rooms.js';
 import {populate,tickHouse,houseActions,houseHint,houseTarget,interact} from './eclipse/household.js';
 import {chapterLayout} from './eclipse/interiors.js';
 import {buildingDoor} from './footprints.js';
@@ -153,6 +154,7 @@ export const LAYOUTS = L;
 const SHOPS = ['cafe', 'boutique', 'arcade', 'gym', 'ramen'];
 const MENUS = {
   kiln:['The Red Clay Inn',[['tea','Ginger tea','♨',2,{w:40},'Warm 40'],['broth','Bone broth','♨',3,{h:20},'Heal 20'],['rye','Hearth loaf','✦',6,{f:50,h:15},'Food 50, heal 15']]],
+  pear:['The Spare Chair',[['tea','Pear tea','♨',2,{w:40},'Warm 40'],['broth','Bean soup','♨',3,{h:20},'Heal 20'],['rye','Hearth loaf','✦',6,{f:50,h:15},'Food 50, heal 15']]],
   star:['The Crooked Star',[['tea','Clove tea','♨',2,{w:40},'Warm 40'],['broth','Turnip broth','♨',3,{h:20},'Heal 20'],['rye','Hearth loaf','✦',6,{f:50,h:15},'Food 50, heal 15']]],
   heron:['The Blue Heron',[['tea','Mint tea','♨',2,{w:40},'Warm 40'],['broth','Fish broth','♨',3,{h:20},'Heal 20'],['rye','Hearth loaf','✦',6,{f:50,h:15},'Food 50, heal 15']]],
   water:['The Burn Ward',[['mint','Mint water','♧',2,{h:22},'Heal 22'],['water','Spring water','◊',2,{h:14,s:1},'Heal 14, stamina']]],
@@ -173,9 +175,9 @@ export function initRooms(api) {
   const Lc = (x, y) => [(x - OX) / T, (y - OY) / T], px = (lx, ly) => ({ x: OX + lx * T, y: OY + ly * T });
   const rectOf = p => [p[1] - p[3] / 2, p[2] - p[4] / 2, p[1] + p[3] / 2, p[2] + p[4] / 2];
   // which layout a building gets: the named houses by kind, the five side-street buildings one shop each
-  function kindOf(o, list) { if (o.shop) return o.shop; if(o.type==='bldg' && o.ham!==undefined)return 'cottage'; if (o.type === 'house') return L[o.kind] ? o.kind : null; const i = list.indexOf(o), k = i >= 0 ? SHOPS[i % SHOPS.length] : null; return k === 'arcade' && night && night() ? 'club' : k; } // the arcade turns into a club after dark
+  function kindOf(o, list) { if(o.kiln&&o.type==='bldg')return 'cottage'; if (o.shop) return o.shop; if(o.type==='bldg' && o.ham!==undefined)return 'cottage'; if (o.type === 'house') return L[o.kind] ? o.kind : null; const i = list.indexOf(o), k = i >= 0 ? SHOPS[i % SHOPS.length] : null; return k === 'arcade' && night && night() ? 'club' : k; } // the arcade turns into a club after dark
   function doorOf(o) { return o.door ||= buildingDoor(o,T); }
-  const TOWN_SHOP = { cafe: 'Kissaten', ramen: 'Ramen-ya', boutique: 'Threads', gym: 'Dojo' }, nameOf = (o, k) => o?.prism&&glassHouses[k]?glassHouses[k][0]:o?.tide&&harbourHouses[k]?harbourHouses[k][0]:o?.kiln&&kilnNames[k]?kilnNames[k][0]:o?.type === "relay" ? o.name : o && o.town && TOWN_SHOP[k] ? `${o.town} ${TOWN_SHOP[k]}` : L[k].name; // a town's corner shop carries the town's name
+  const TOWN_SHOP = { cafe: 'Kissaten', ramen: 'Ramen-ya', boutique: 'Threads', gym: 'Dojo' }, nameOf = (o, k) => o?.kiln?(outpostDesk(o,k)?.[0]||L[k].name):o?.type === "relay" ? o.name : o && o.town && TOWN_SHOP[k] ? `${o.town} ${TOWN_SHOP[k]}` : L[k].name; // a town's corner shop carries the town's name
   // The building list is stable for a floor. Only resolve a layout on approach
   // so the arcade can still change at night without filtering every frame.
   let buildings,shops;
@@ -201,7 +203,7 @@ export function initRooms(api) {
     if (busy && busy()) { sfx('deny'); toast('Not now.'); return; }
     dancing = false; danceT = 0; b = room.o; key = room.kind; cur = L[key];
     kilnLine=null;
-    if(b.kiln&&kilnNames[key])cur=fitKilnRoom(cur,key,b.tide,b.prism);
+    if(b.kiln&&kilnNames[key])cur=fitKilnRoom(cur,key,b.tide,b.prism,b.garden);
     if(b.type==='chapter'){cur=chapterLayout(key,P.stats.lostForest);populate(cur,P.stats.lostForest,room.lastSeal);}
     if (b.type==='relay') {
       const host=api.host(b);
@@ -274,7 +276,7 @@ export function initRooms(api) {
       P.hp = Math.min(P.maxHp, P.hp + Math.round(P.maxHp * 0.12)); P.warm = Math.min(100, (P.warm || 0) + 20);
       if (cur.chapter === 'keeperHome') save(true);
       sfx('rest'); float(P.x, P.y - 26, '♨ a breather · +12% HP', '#8fd3ff'); return true; }
-    if (d === 'read') { const tips=cur.prism?glassTips:cur.tide?harbourTips:cur.kiln?kilnTips:TIPS; if (st.read === day()) { toast(`📖 "${tips[(Math.random() * tips.length) | 0]}"`, 3000); sfx('page'); return true; } st.read = day(); gainXP(15 + P.lvl * 2); skill && skill('mind', 18); toast(`📚 You lose an hour in the stacks. +${15 + P.lvl * 2} XP. "${tips[(Math.random() * tips.length) | 0]}"`, 3600); sfx('page'); save(); return true; }
+    if (d === 'read') { const tips=cur.garden?gardenTips:cur.prism?glassTips:cur.tide?harbourTips:cur.kiln?kilnTips:TIPS; if (st.read === day()) { toast(`📖 "${tips[(Math.random() * tips.length) | 0]}"`, 3000); sfx('page'); return true; } st.read = day(); gainXP(15 + P.lvl * 2); skill && skill('mind', 18); toast(`📚 You lose an hour in the stacks. +${15 + P.lvl * 2} XP. "${tips[(Math.random() * tips.length) | 0]}"`, 3600); sfx('page'); save(); return true; }
     if (d === 'bed') { if (P.hp >= P.maxHp) { toast(cur.kiln?'You’re well enough to travel. Rest if you need to.':'Dr. Kuro: "You are fine. Go home."'); sfx('deny'); return true; } if ((P.inv.coin || 0) < 20) { toast('Full treatment is '+price(20)+'.'); sfx('deny'); return true; } P.inv.coin -= 20; P.hp = P.maxHp; P.warm = 100; sfx('rest'); float(P.x, P.y - 26, '✚ Fully treated', '#ff9ab8'); save(); return true; }
     if (d === 'wardrobe') { wardrobe(); return true; }
     if (d === 'beat') { beat(); return true; }
@@ -290,7 +292,8 @@ export function initRooms(api) {
     if (d === 'punch') { sfx('punch'); float(P.x, P.y - 26, ['THUD', 'WHAM', 'POW'][(Math.random() * 3) | 0], '#ff9ab8'); return true; }
     if (d === 'anvil') { sfx('mine'); float(P.x, P.y - 26, 'CLANG', '#ff8a5a'); return true; }
     if(d==='valve'){
-      const lines=cur.prism?['The first drop falls on the brass mark.','The clock is keeping time.']:
+      const lines=cur.garden?['A ribbon of rainwater runs down to the orchard.','The beds have enough water.']:
+        cur.prism?['The first drop falls on the brass mark.','The clock is keeping time.']:
         cur.tide?['You ease the sluice open. The water slips down a step.','The steps are dry.']:
         cur.kiln?['You bleed the cistern. Cool water reaches the kiln.','The cistern is running clear.']:
         ['You help Daichi bleed the pressure valve.','Pressure is steady. Daichi gives you a thumbs up.'];

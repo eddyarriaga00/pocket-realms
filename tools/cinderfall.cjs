@@ -1,7 +1,7 @@
 // Isolated mobile save. Stage walks to each door and service desk.
 const assert=require('node:assert/strict');
 const {webkit}=require('playwright');
-const floor=Number(process.env.FLOOR||2),tide=floor===3,prism=floor===4;
+const floor=Number(process.env.FLOOR||2),tide=floor===3,garden=floor===5,prism=floor===4;
 (async()=>{
  const b=await webkit.launch({executablePath:process.env.WEBKIT});
  try{
@@ -16,7 +16,7 @@ const floor=Number(process.env.FLOOR||2),tide=floor===3,prism=floor===4;
     const response=await r.fetch();
     await r.fulfill({response,body:await response.text()+`
       window.vTest={
-        summary(){return [gateAt(),world.town?.timber,r3.perf()]},
+        summary(){return [gateAt(),world.town?.timber,r3.perf(),collectPins().map(v=>v[3]),gpsPlaces().map(v=>v.name)]},
         door(k){const h=world.town.houses.find(h=>h.kind===k);Object.assign(P,h.door);r3.recentre();const a=useAction();return [a?.k,a?.sub,blocked(P.x,P.y,5)]},
         exit(){const v=ROOM.view();Object.assign(P,{x:(v.x+7)*T,y:(v.y+9.2)*T,angle:-Math.PI/2})},
         inside(){return ROOM.view()?.L.kiln},
@@ -43,17 +43,17 @@ const floor=Number(process.env.FLOOR||2),tide=floor===3,prism=floor===4;
           const wave=enemies.filter(e=>e.raid&&!e.dead);
           return [!!wave.length,wave.every(e=>!warded(e)),dist(raidAt(),P)>440];
         },
-        state(){return [FLOOR,!!P.stats.nq.on[FLOOR===4?"s31":FLOOR===3?"s21":"s11"],P.stats.lostForest.signature,P.stats.civic?.books]}
+        state(){return [FLOOR,!!P.stats.nq.on[FLOOR===5?"s42":FLOOR===4?"s31":FLOOR===3?"s21":"s11"],P.stats.lostForest.signature,P.stats.civic?.books]}
       };
     `});
    });
    await p.addInitScript(floor=>{
-    const prism=floor===4,tide=floor===3;
+    const garden=floor===5,prism=floor===4,tide=floor===3;
     const key='pocketrealms.save.v2';
     if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({
-     v:3,wv:3,name:'Aster',x:prism?2520:tide?2648:3240,y:prism?3414:tide?3814:3126,hp:170,maxHp:170,food:90,warm:100,inv:{wood:7,tonic:3},
+     v:3,wv:3,name:'Aster',x:garden?2360:prism?2520:tide?2648:3240,y:garden?3734:prism?3414:tide?3814:3126,hp:170,maxHp:170,food:90,warm:100,inv:{wood:7,tonic:3},
      lvl:7,floor,blade:3,t:.28,day:3,stats:{
-      lostForest:{campaign:true,edition:1,mode:'standard',age:18,step:21,done:true,college:true,seen:{dispatch:'line'},signature:'moon'},nq:{done:{[prism?"s30":tide?"s20":"s10"]:1},on:{}}}}));
+      lostForest:{campaign:true,edition:1,mode:'standard',age:18,step:21,done:true,college:true,seen:{dispatch:'line'},signature:'moon'},nq:{done:{[garden?"s41":prism?"s30":tide?"s20":"s10"]:1},on:{}}}}));
    },floor);
    const start=async()=>{
     await p.tap('#start.ready #tapGo');
@@ -68,9 +68,9 @@ const floor=Number(process.env.FLOOR||2),tide=floor===3,prism=floor===4;
       const n=__game.npcs().find(n=>n.id===actor);
       Object.assign(__game.P,{x:n.x+16,y:n.y+15});
       __game.openTalk(n);
-    },prism?'sable':tide?'wren':'vara');
-    assert.deepEqual(await p.evaluate(()=>__game.cineS),{q:prism?'s31':tide?'s21':'s11',st:'offer'});
-    if(decline){await p.waitForTimeout(1350);await snap(prism?'Sable':tide?'Wren':'Vara')}
+    },garden?'ada':prism?'sable':tide?'wren':'vara');
+    assert.deepEqual(await p.evaluate(()=>__game.cineS),{q:garden?'s42':prism?'s31':tide?'s21':'s11',st:'offer'});
+    if(decline){await p.waitForTimeout(1350);await snap(garden?'Ada':prism?'Sable':tide?'Wren':'Vara')}
     await p.tap('#cineSkip');
     await p.tap('#talkBtns [data-talk='+(decline?'bye':'accept')+']');
     assert.equal((await state())[1],!decline);
@@ -78,8 +78,11 @@ const floor=Number(process.env.FLOOR||2),tide=floor===3,prism=floor===4;
    try{
     await p.goto((process.env.BASE||'http://localhost:8203')+'/play.html');await start();
     await p.waitForTimeout(1300);
-    const [gate,kiln,metrics]=await p.evaluate(()=>vTest.summary());
+    const [gate,kiln,metrics,pins,places]=await p.evaluate(()=>vTest.summary());
     assert.ok(gate&&kiln);
+    assert.ok(places.length>=8);
+    assert.doesNotMatch([...pins,...places].join(' '),/\b(?:Hotel|Police|Hospital|Metro|ATM|Gas station|Garage|Bus stop|car|truck|Aozora|Sakura)\b/i);
+    assert.doesNotMatch(await p.innerText('body'),/food truck|vending machine|car dealer|pickup truck|monorail|taxi rank/i);
     console.log(width,metrics.calls,'draw calls',metrics.triangles,'triangles');
     await snap('market');
     await talk(true);
@@ -94,14 +97,14 @@ const floor=Number(process.env.FLOOR||2),tide=floor===3,prism=floor===4;
       await p.waitForFunction(()=>vTest.inside());
       if(['guild','smith'].includes(k))await snap('room-'+k);
       if(k==='inn'||k==='hospital'){
-        const action='menu:'+(k==='hospital'?'water':prism?'star':tide?'heron':'kiln');
+        const action='menu:'+(k==='hospital'?'water':garden?'pear':prism?'star':tide?'heron':'kiln');
         assert.equal(await p.evaluate(d=>vTest.service(d),action),action);
         await p.waitForTimeout(440);await p.tap('#bUse');
         await p.waitForSelector('#roomSheet.open');
         const menu=await p.innerText('#roomSheet');
         assert.match(menu,/mon/);
         assert.doesNotMatch(menu,/[$]|wallet/);
-        if(k==='hospital')assert.match(menu,prism?/Shard Ward/i:tide?/Salt Ward/i:/Burn Ward/i);
+        if(k==='hospital')assert.match(menu,garden?/Balm Ward/i:prism?/Shard Ward/i:tide?/Salt Ward/i:/Burn Ward/i);
         await p.waitForTimeout(350);await snap(k+'-menu');
         assert.equal(await p.evaluate(()=>{
           const btn=document.querySelector('#roomSheet [data-r=buy]');
@@ -149,7 +152,7 @@ const floor=Number(process.env.FLOOR||2),tide=floor===3,prism=floor===4;
     await p.evaluate(()=>vTest.door('smith'));
     assert.deepEqual(await p.evaluate(()=>vTest.testRaid()),[true,true,true]);
     assert.deepEqual(errors,[]);
-    console.log(width,prism?'Glassreach':tide?'Tidewood':'Cinderfall','eight doors, the archive and interrupted writ passed');
+    console.log(width,garden?'The Spire Garden':prism?'Glassreach':tide?'Tidewood':'Cinderfall','eight doors, the archive and interrupted writ passed');
    }catch(e){await snap('error');console.log(await state(),errors);throw e}
    finally{await p.close()}
   }

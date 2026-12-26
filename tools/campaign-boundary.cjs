@@ -30,6 +30,15 @@ async function run(browser,kind){
             credits:nqProg(q),goal:q.goal,kaji:stock('kaji'),mei:stock('mei'),
             echoPin:!!markOf()?.echo,chat:availableApp('lobby'),classic:!G3.eclipseTerrain,board:!!$('#bBoard').getClientRects().length};
         },
+        mapHistory(){
+          const marks=P.stats.marks,old=marks[FLOOR];
+          const visible=(label,field=false)=>{
+            marks[FLOOR]={x:44,y:33,label,field};
+            return markOf()?.label||null;
+          };
+          try{return [visible('Hotel'),visible('Bus stop'),visible('Your car'),visible('Bram'),visible('Hotel',true)]}
+          finally{marks[FLOOR]=old}
+        },
         visit(shop){const n=npcs.find(n=>n.id==='kaji');P.x=n.x;P.y=n.y+16;openTalk(n,shop)},
         board(){openJobs({x:P.x,y:P.y})},
         chapter(){return [actHeading(10),actHeading(10,true),actHeading(50),questById.get('s50').sys]},
@@ -60,6 +69,9 @@ async function run(browser,kind){
     for(const name of systems)assert.equal(!!d.calls[name],classic,kind+' '+name);
     assert.equal(d.classic,classic);
     assert.equal(d.chat,classic);
+    assert.deepEqual(await p.evaluate(()=>boundary.mapHistory()),[
+      classic?'Hotel':null,classic?'Bus stop':null,classic?'Your car':null,'Bram','Hotel'
+    ]);
     assert.equal(d.kaji.includes('wep:pistol'),classic);
     assert.equal(d.weapon.cur==='pistol',classic);
     assert.ok(d.weapon.own.includes('pistol'));
