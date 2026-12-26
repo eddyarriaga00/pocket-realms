@@ -457,7 +457,9 @@ export function lastEvening(child) {
       ['step','Elias','“My oldest friend. She stood beside me when I opened the bridge.” He turns your hand palm up. “Flour on her hands, just like yours. She’d made dumplings for the queue.”'],
       tin
         ? ['step','Elias','“You asked about the tin.” He folds your fingers over a pinch of flour. “Seven years ago tonight, I heard that little bell through the trees.”']
-        : ['step','Elias','“You asked about the light. Seven years ago tonight I left a lamp in this window. Your mother could see it all the way from the crossing.”']
+        : ['step','Elias',child.said?.tin==='mother'
+          ? '“You asked about the light. Seven years ago tonight I left a lamp in this window. Your mother could see it all the way from the crossing.”'
+          : 'He brushes the flour from the sill. “Seven years ago tonight, I set a lamp here. Your mother could see it from the crossing.”']
     ],
     choices:[['hand','Hold his hand'],['light','Look down the road']],
     reply:{
@@ -468,17 +470,32 @@ export function lastEvening(child) {
   };
 }
 
+// Store one shot and its decision, never a frame clock. At the end of a
+// shot the caption and buttons can be restored without replaying the sound.
+function lessonShot(api,clip,first){
+  if(!api.progress)return {};
+  const same=api.stage?.clip===clip&&api.stage.first===first;
+  if(!same)api.progress({clip,first});
+  return {atEnd:same&&api.stage.ended===true,onEnd:()=>api.progress({clip,first,ended:true})};
+}
+
 // The choice of crossing survives both the first telling and the optional
 // age-twelve memory. A memory can be left without recording a false answer.
 function map(api,done){
-  const tell=(id,title,lines,next,opts={})=>insert(id,title,lines,next,{sound:api.sfx,...opts});
+  const stage=api.stage;
+  let bridge;
+  const tell=(id,title,lines,next,opts={})=>insert(id,title,lines,next,
+    {sound:api.sfx,...opts,...lessonShot(api,id,bridge)});
   const answers=[['The silver mine','mine'],['The house','home']];
   if(api.memory)answers.push(['Return']);
+  if(!api.memory&&(stage?.first==='mine'||stage?.first==='home'))return crossing(stage.first);
   tell('flour',api.memory?'Five years earlier · Aozora':'Elias · On the step',[
     api.memory?'Rain on the step. For a moment you’re seven again.':'“Your mother drew this river in flour. I’d spoil it with my sleeve and she’d make me start again.”',
     '“The mine up here. Our house down here. Which crossing shall I show you first?”'
-  ],first=>{
+  ],crossing,{answers,duration:8});
+  function crossing(first){
     if(!first)return done();
+    bridge=first;
     const mine='“The night shift knocked the dust off their boots on the planks. That was how we knew they were out.”';
     const home='“At dusk I put a lamp in that window. A girl sold dumplings on the bridge. She saved me the crooked ones.”';
     const detail=api.memory?'“The rope was still tied to the post.”':api.said?.shore==='ears'?'“That chain you heard today? I held it.”':
@@ -505,23 +522,26 @@ function map(api,done){
         '“Our own men burned the ferry. We thought the shades couldn’t follow us across water.”'
       ],toll,{exit:'“What about the people?”',duration:12});
     }
+    if(stage?.clip==='homeLight')return light();
+    if(stage?.clip==='toll')return toll();
+    if(stage?.clip==='ferry')return ferry();
     tell('crossing','The two crossings',first==='home'?[home,mine]:[mine,home],ferry,
       {houseFirst:first==='home',exit:'“What changed?”',duration:9});
-  },{answers,duration:8});
+  }
 }
 function anatomy(api,done){
   insert('splint','Elias · The practice arm',[
     '“Find the hinges. One at the elbow, one at the wrist.” Elias lays the splint across both.',
     '“Fold the linen. Hold it steady.” He waits with you until the cloth stays dry.',
     '“Loosen that last knot. I tied one too tight once. Your mother made me show her my hands after every knot.”'
-  ],()=>done(),{sound:api.sfx,duration:11,exit:'Put away the splint'});
+  ],()=>done(),{sound:api.sfx,...lessonShot(api,'splint'),duration:11,exit:'Put away the splint'});
 }
 function measure(api,done){
   insert('span','Elias · The south meadow',[
     '“Thumb to little finger. One span. Hold the knot while you draw out the next.”',
     '“Close your eyes.” You count the knots with your thumb. “Three.”',
     '“Good. Now you can measure in the dark.”'
-  ],()=>done(),{sound:api.sfx,duration:8,exit:'Coil the cord',cues:[[1,'cord'],[2,'cord'],[3,'cord']]});
+  ],()=>done(),{sound:api.sfx,...lessonShot(api,'span'),duration:8,exit:'Coil the cord',cues:[[1,'cord'],[2,'cord'],[3,'cord']]});
 }
 // Only the first chase starts after the handover and before reaching home.
 export function keeperPockets(beat){

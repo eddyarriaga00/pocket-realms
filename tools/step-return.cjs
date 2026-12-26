@@ -1,0 +1,150 @@
+// Childhood inserts on disposable v3 saves, with real navigation and reloads.
+// Run with WEBKIT, NODE_PATH, BASE and optionally SHOTS. Pass case names to filter.
+const {webkit}=require('playwright');
+const assert=require('node:assert/strict');
+const watch=require('./insert-helper.cjs');
+
+(async()=>{
+  const {CHILD}=await import('../js/eclipse/childhood.js');
+  const browser=await webkit.launch({executablePath:process.env.WEBKIT});
+  try{
+    for(const [test,game,wide] of [['mine','map',true],['house','map'],['arm','anatomy'],['spans','measure',true],
+      ['post','mark'],['notch','mark',true],['oldMap','map'],['oldPost','mark',true]]){
+      if(process.argv.length>2&&!process.argv.slice(2).includes(test))continue;
+      const beat=CHILD.findIndex(b=>(b.game||b.mid)===game),b=CHILD[beat];
+      const page=await browser.newPage({viewport:wide?{width:640,height:435}:{width:435,height:640},
+        isMobile:true,hasTouch:true,serviceWorkers:'block'});
+      const errors=[];
+      page.setDefaultTimeout(16000);
+      page.on('pageerror',e=>errors.push(e.message));
+      page.on('console',m=>{if(/frame failed|shader error|save could not/i.test(m.text()))errors.push(m.text())});
+      await page.route('https://**',r=>r.abort());
+      await page.addInitScript(({test,beat,age,to})=>{
+        const key='pocketrealms.save.v2';
+        if(localStorage.getItem(key))return;
+        const child={beat,v:6,intro:1,said:{cricket:'Pip'}};
+        if(test==='house')child.said.tin='mother';
+        if(test==='oldPost'){child.cut7=1;child.said.mark='why'}
+        if(test==='oldMap'){child.boardDone=1;Object.assign(child.said,{firstBridge:'mine',evening:'hand'})}
+        const lostForest={campaign:true,edition:1,age,step:0,mode:'standard',child};
+        localStorage.setItem(key,JSON.stringify({v:3,wv:3,name:'Iris',x:to[0]*16,y:to[1]*16,hp:100,maxHp:100,
+          inv:{wood:7,berry:3},food:90,warm:100,lvl:4,floor:1,t:.31,day:1,stats:{lostForest}}));
+      },{test,beat,age:b.age,to:b.to});
+      const load=async(initial=false)=>{
+        if(!initial)await page.reload();
+        await page.tap('#start.ready #tapGo');
+        await page.waitForSelector('#boot',{state:'hidden'});
+        await page.waitForFunction(()=>window.__game?.P.stats.lostForest?.child);
+      };
+      const snap=async tag=>{if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/'+test+'-'+tag+'.png'})};
+      const read=()=>page.evaluate(()=>__game.P.stats.lostForest.child);
+      const next=(i=0)=>page.locator('#forestScene[open] footer button').nth(i).tap();
+      const panel=page.locator('#storyInsert[open]');
+      const title=async re=>assert.match(await panel.locator('header').innerText({timeout:3500}),re);
+      const text=async re=>assert.match(await page.locator('#forestScene[open] p').innerText({timeout:3500}),re);
+      try{
+        await page.goto((process.env.BASE||'http://127.0.0.1:8203')+'/play.html');
+        await load(true);
+        if(test==='spans'){
+          const step=async()=>{
+            await page.keyboard.down('s');
+            try{await page.waitForTimeout(780)}finally{await page.keyboard.up('s')}
+          };
+          // Stage the long part of the walk, then cross the boundary on foot.
+          await step();
+          await page.evaluate(()=>Object.assign(__game.P,{x:437*16,y:272*16}));
+          await step();
+          await page.waitForFunction(()=>__game.P.stats.lostForest.away);
+          await load();
+          await page.evaluate(()=>{
+            const {P}=__game,{x,y}=P.stats.lostForest.storyPlace;
+            Object.assign(P,{x,y});
+          });
+          await page.locator('#bUse').filter({hasText:'Resume story'}).tap();
+          await page.waitForFunction(()=>!__game.P.stats.lostForest.away);
+          assert.equal((await read()).beat,beat);
+        }
+        if(!test.startsWith('old'))await page.locator('#bUse').filter({hasText:b.verb}).tap();
+        if(game==='map'){
+          if(test!=='oldMap'){
+            await watch(page,wide?0:1,/Which crossing/);
+            await title(/two crossings/i);
+            await load();
+            await title(/two crossings/i);
+            assert.equal(await page.evaluate(()=>__game.P.sit?.step),1);
+            assert.match(await panel.innerText(),wide?/night shift/:/dumplings/);
+            await snap('bridge');
+            await watch(page);
+            await title(/last ferry/i);
+            await watch(page);
+            await title(/Eleven winters/);
+            await panel.getByText('Skip',{exact:true}).tap();
+            await load();
+            await title(/Eleven winters/);
+            assert.equal(await panel.locator('button').innerText(),'Lift the bar');
+            await watch(page);
+            await title(/Every road/);
+            await watch(page);
+            await next();await next();
+            await text(wide?/flour from the sill/:/asked about the light/);
+            await next(wide?0:1);
+            await load();
+          }
+          const light=test==='house';
+          await text(light?/moth/:/only hold one finger/);
+          const c=await read();
+          assert.ok(c.boardDone);
+          assert.equal(c.said.firstBridge,light?'home':'mine');
+          assert.equal(c.said.evening,light?'light':'hand');
+          await next();await text(/father/);await next();
+        }else if(game==='mark'){
+          if(test!=='oldPost'){
+            if(test==='post'){
+              await page.waitForSelector('#forestScene[open]');
+              const intro=await page.innerText('#forestScene p');
+              await load();
+              assert.equal(await page.innerText('#forestScene p'),intro);
+            }
+            for(let i=0;i<5&&!await page.locator('#markStage').count();i++)await next();
+            await page.waitForSelector('#markHold:visible');
+            if(test==='post'){
+              await load();
+              await page.waitForSelector('#markHold:visible',{timeout:7000});
+            }
+            const box=await page.locator('#markHold').boundingBox();
+            await page.mouse.move(box.x+box.width/2,box.y+box.height/2);
+            await page.mouse.down();
+            try{await page.waitForFunction(()=>__game.P.stats.lostForest.child.cut7)}
+            finally{await page.mouse.up()}
+            await load();
+            await page.waitForSelector('#forestScene.choice',{timeout:15000});
+            await snap('notch');
+            await next(wide?1:0);await load();
+          }
+          await text(wide?/seven years ago/:/exactly as tall/);
+          assert.equal((await read()).said.mark,wide?'why':'tall');
+          await next();
+        }else{
+          if(game==='measure')await panel.getByText('Skip',{exact:true}).tap();
+          else await panel.waitFor();
+          await load();
+          await title(wide?/south meadow/:/practice arm/);
+          if(wide)assert.equal(await panel.locator('button').innerText(),'Coil the cord');
+          else await panel.getByText('Put away the splint',{exact:true}).waitFor({timeout:25000});
+          await snap('end');
+          await watch(page);
+        }
+        await page.waitForFunction(n=>__game.P.stats.lostForest.child.beat===n,beat+1);
+        await page.waitForSelector('#storyFade',{state:'detached'});
+        const c=await read();
+        assert.equal(c.practice,undefined);
+        assert.equal(c.said.cricket,'Pip');
+        assert.equal(c.ageNow,CHILD[beat+1].age);
+        assert.deepEqual(await page.evaluate(()=>[__game.P.name,__game.P.lvl,__game.P.inv.wood,!!__game.P.sit?.step]),['Iris',4,7,false]);
+        assert.deepEqual(errors,[]);
+        console.log(test,'passed');
+      }catch(e){console.error(test,await read(),errors,e);await snap('failed');process.exitCode=1}
+      finally{await page.close()}
+    }
+  }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

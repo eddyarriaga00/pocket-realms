@@ -63,6 +63,7 @@ export function insert(id,title,lines,finish,options={}){
       button(label,()=>{clear();finish(value)});
     }
     foot.firstChild.focus({preventScroll:true});
+    if(!options.atEnd)options.onEnd?.();
   }
   function tick(now){
     if(!d.open||!d.isConnected){clear();return}
@@ -80,5 +81,6 @@ export function insert(id,title,lines,finish,options={}){
   d.onclose=clear;
   button('Skip',end);
   d.showModal();
-  tick(last);
+  if(options.atEnd)end();
+  else tick(last);
 }

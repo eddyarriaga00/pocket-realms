@@ -137,6 +137,11 @@ for (const fps of [20,30,60,120]){
 }
 console.log('Elias followed all four legs, stopped and returned at 20–120 fps.');
 
+for(const said of [undefined,{tin:'unknown'}]){
+  const line=lastEvening({said}).lines.at(-1)[2];
+  assert.match(line,/mother could see it/);
+  assert.doesNotMatch(line,/You asked/);
+}
 for(const tin of ['tin','mother']){
   const scene=lastEvening({said:{tin}});
   assert.match(scene.lines.at(-1)[2],tin==='tin'?/bell/:/lamp/);

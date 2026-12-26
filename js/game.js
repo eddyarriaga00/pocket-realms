@@ -10075,15 +10075,18 @@ function save(forceMirror = false) {
     saveWarning = true;
   }
 }
-// A ward checkpoint can land on the edge of a solid fixture, especially
-// the well and Daniel's post. Keep the scene in reach on the same street.
-function recoverWardPosition(f){
-  if(FLOOR!==1||!inWard(f)||f.away)return false;
-  const [l,t,r]=wardBounds,x=P.x/T,y=P.y/T;
-  if(!(x>=l&&x<=r&&y>=t&&y<=208))return false;
+// A saved approach may touch a solid fixture, including the measuring
+// post. Try nearby footing before falling back to the gate.
+function recoverStoryPosition(f){
+  if(FLOOR!==1||!f?.campaign||f.away||f.done)return false;
+  const ward=inWard(f);
+  if(!ward&&(!f.child||f.child.done))return false;
+  const [l,t,r,b]=ward?wardBounds:frontier,x=P.x/T,y=P.y/T;
+  const bottom=ward?208:b;
+  if(!(x>=l&&x<=r&&y>=t&&y<=bottom))return false;
   for(let radius=.25;radius<=1.5;radius+=.25)for(let i=0;i<16;i++){
     const a=i*Math.PI/8,u=x+radius*Math.cos(a),v=y+radius*Math.sin(a);
-    if(u>=l&&u<=r&&v>=t&&v<=208&&!blocked(u*T,v*T,4)){
+    if(u>=l&&u<=r&&v>=t&&v<=bottom&&!blocked(u*T,v*T,4)){
       P.x=u*T;P.y=v*T;return true;
     }
   }
@@ -10156,7 +10159,7 @@ function load() {
     P.floors = s.floors || { 1: { fires: s.fires, walls: s.walls, bed: s.bed, grave: s.grave } };
     if (s.wv !== 3) { P.floors = {}; P.x = world.spawn.x; P.y = world.spawn.y + 48; if (P.stats.disc) P.stats.disc = {}; } // the island was redrawn round the city (v0.33): old camps and positions no longer fit, so start on the plaza with everything you carry
     restoreFloor(P.floors[FLOOR]);
-    if ((s.floor || 1) !== FLOOR || (blocked(P.x, P.y, 4) && !(s.wv===3&&recoverWardPosition(forest)))) { const g = world.objects.find(o => o.type === 'gate') || world.spawn; P.x = g.x; P.y = g.y + 16; }
+    if ((s.floor || 1) !== FLOOR || (blocked(P.x, P.y, 4) && !(s.wv===3&&recoverStoryPosition(forest)))) { const g = world.objects.find(o => o.type === 'gate') || world.spawn; P.x = g.x; P.y = g.y + 16; }
     return true;
   } catch (e) { saveSuspended=saveWarning=true;
     console.warn('Save could not load',e);
@@ -10706,7 +10709,7 @@ function childEnter(resuming = false, atLandmark = false){
   document.body.classList.toggle('quietHud',!!b&&c.beat<CH3_AT);document.body.classList.toggle('griefDawn',!!b?.graves); /* a child catching crickets and a man carrying a baby have no health to watch: chapters one and two keep the corner clear */
   if(!b){childFinish();return}
   CH.rideEnding=0;
-  const knownReply=resuming&&b.mid==='tea'&&Object.hasOwn(b.reply||{},c.said?.[b.key]);
+  const knownReply=resuming&&(b.mid==='tea'||b.mid==='mark')&&Object.hasOwn(b.reply||{},c.said?.[b.key]);
   const part=knownReply?'answerReply':resuming&&c.dialogue?.beat===c.beat&&c.dialogue.part;
   const practice=resuming&&c.practice?.beat===c.beat?c.practice.stage:null;
   // The door decision was already persisted by pagehide on older versions,
@@ -10754,7 +10757,9 @@ function childEnter(resuming = false, atLandmark = false){
   if(!b.eastBank||resuming)CH.hareReply=null;
   CH.waveHome=0;CH.t=0;CH.cd=0;CH.rung=0;CH.count=0;CH.sayI=b.tracking&&c.i?b.say.length:0;CH.leg=null;CH.soft=0;CH.fled=b.bugs&&resumeSteps?c.jumps||0:0;CH.alert=0;CH.look=null;CH.bugT=0;dropHunter();
   const start = b.hunter ? b.cps[marker] : b.at;
-  if(atBolt||inWalk){
+  if(resuming&&b.mid==='mark'&&(part||practice||c.cut7)){
+    forestPlace((b.to[0]-.5)*T,b.to[1]*T);
+  }else if(atBolt||inWalk){
     if(Math.hypot(P.x/T-b.to[0],P.y/T-b.to[1])>b.r)forestPlace(b.to[0]*T,b.to[1]*T);
   }else if(start && !(atLandmark && !b.hunter) && !(resumeSteps && c.i>0))forestPlace(start[0]*T,start[1]*T);
   CH.par=(b.cast||b.leave)?(b.cast||b.leave).map(([who,x,y,baby])=>({who,x,y,baby:!!baby,go:b.leave?1:0,x0:x})):null;
@@ -10803,9 +10808,15 @@ function childEnter(resuming = false, atLandmark = false){
   }else if(resuming&&b.mid==='tea'&&(part==='door'||part==='kitchen'||practice||c.threadAge===b.age)){
     // A completed answer is also evidence of a served supper on older slots.
     childConversation(b,c,part==='door'||part==='kitchen'?part:'pour');
+  }else if(resuming&&b.mid==='mark'&&(part==='post'||practice==='hold'||c.cut7)){
+    childConversation(b,c,practice==='hold'?'hold':'post');
+  }else if(resuming&&((b.game==='map'&&(c.boardDone||practice?.clip))||
+    (b.game==='anatomy'&&practice?.clip==='splint')||(b.game==='measure'&&practice?.clip==='span'))){
+    if(b.sit)seatForLesson(b,true);
+    else if(Math.hypot(P.x/T-b.to[0],P.y/T-b.to[1])>b.r)forestPlace(b.to[0]*T,b.to[1]*T);
+    startLesson(b,c,practice);
   }else if(dismounted)finishRideScene(b);
   else if(resumeRide&&b.shore&&c.i===b.shore.at&&(part==='shore'||part==='shoreReply'))shoreScene(b,c,part);
-  else if(resuming&&b.game==='map'&&c.boardDone&&c.dialogue?.beat===c.beat)eveningScene(c);
   else if(b.kind==='card'){
     document.body.classList.add('chapcard');CH.carded=false; /* childTick shows the card and ends it after 4.6 s of play, so loading never eats it */
   }else if(b.kind==='scene'){
@@ -10914,7 +10925,7 @@ const childVerb=()=>{const b=childBeat();return b?.tracking&&trackIndex(b,P.stat
 function eveningScene(c){
   const scene=lastEvening(c);
   const reply=answer=>childScene([scene.reply[answer],scene.last],null,childNext,7,'child','eveningReply');
-  if(c.dialogue?.part==='eveningReply'&&Object.hasOwn(scene.reply,c.said?.evening))return reply(c.said.evening);
+  if(Object.hasOwn(scene.reply,c.said?.evening))return reply(c.said.evening);
   childScene(scene.lines,scene.choices,answer=>{
     (c.said??={}).evening=answer;
     sfx(answer==='light'?'cricketFar':'rustle');
@@ -11067,32 +11078,56 @@ function childUse(){
   if(b.kind==='game'){
     if(b.sit&&CH.sat===1)return;
     if(b.sit&&!CH.sat){ /* sit down on the cottage step beside Elias before the lesson opens */
-      CH.sat=1;releaseControls();
-      Object.assign(P,{vx:0,vy:0,jz:0,jT:0,dashT:0,pk:null,stance:''});
-      sfx('rustle');CH.elVia=null;CH.elTo=null;
-      CH.el={x:b.sit[0]+.8,y:b.sit[1]};CH.elSit=1;
-      P.x=b.sit[0]*T;P.y=b.sit[1]*T;P.angle=Math.PI/2;P.face=faceAngle(P.angle);P.moving=false;P.sit={x:P.x,y:P.y,t:-1.6,step:1};
+      seatForLesson(b,false);
+      rememberPractice(c,{clip:b.game==='map'?'flour':'splint'});
       setTimeout(()=>{
         if(childBeat()!==b||CH.sat!==1)return;
         CH.sat=2;
         childUse();
       },SET.reduceMotion?250:1500);renderUsePrompt();return;
     }
-    releaseControls();if(b.game==='flint'&&flintStart(b.after))return;paused=true;sfx('page');CH.game=b.game;
-    if(b.game==='map' && c.boardDone){CH.game=null;eveningScene(c);return}
-    CHILD_GAMES[b.game]({sfx,said:c.said,gentle:SET.calm||SET.reduceMotion},firstBridge=>{
-      CH.game=null;
-      if(b.game==='map'){
-        (c.said??={}).firstBridge=firstBridge;
-        c.boardDone=true;
-        save();
-        eveningScene(c);
-        return;
-      }
-      if(b.game==='flint'){c.lit=true;flash=.25;sfx('bell');siteBanner('Lamp Lit','Every road must carry a stranger home','lit')}paused=overlayOpen();resetTiming();releaseControls();if(b.after){const say=b.after;b.game==='flint'?setTimeout(()=>chat('Elias',say),3800):chat('Elias',say)}sfx('quest');childNext()});
+    startLesson(b,c);
     return;
   }
   childConversation(b,c);
+}
+function seatForLesson(b,restored){
+  releaseControls();
+  CH.sat=restored?2:1;
+  Object.assign(P,{x:b.sit[0]*T,y:b.sit[1]*T,vx:0,vy:0,jz:0,jT:0,dashT:0,pk:null,stance:'',
+    angle:Math.PI/2,face:faceAngle(Math.PI/2),moving:false});
+  if(!restored)sfx('rustle');
+  CH.elVia=null;CH.elTo=null;
+  CH.el={x:b.sit[0]+.8,y:b.sit[1]};CH.elSit=1;
+  P.sit={x:P.x,y:P.y,t:restored?0:-1.6,step:1};
+}
+function startLesson(b,c,stage){
+  releaseControls();
+  if(b.game==='flint'&&flintStart(b.after))return;
+  paused=true;
+  if(b.game==='map'&&c.boardDone){CH.game=null;eveningScene(c);return}
+  if(!stage)sfx('page');
+  CH.game=b.game;
+  CHILD_GAMES[b.game]({sfx,said:c.said,gentle:SET.calm||SET.reduceMotion,
+    stage,progress:step=>rememberPractice(c,step)},firstBridge=>{
+    CH.game=null;
+    if(b.game==='map'){
+      (c.said??={}).firstBridge=firstBridge;
+      c.boardDone=true;
+      delete c.practice;
+      eveningScene(c);
+      return;
+    }
+    if(b.game==='flint'){
+      c.lit=true;flash=.25;sfx('bell');siteBanner('Lamp Lit','Every road must carry a stranger home','lit');
+    }
+    paused=overlayOpen();resetTiming();releaseControls();
+    if(b.after){
+      if(b.game==='flint')setTimeout(()=>chat('Elias',b.after),3800);
+      else chat('Elias',b.after);
+    }
+    sfx('quest');childNext();
+  });
 }
 function childConversation(b,c,part=''){
   if(!part&&b.snd&&b.mid!=='mark')sfx(b.snd);
@@ -11134,8 +11169,8 @@ function childConversation(b,c,part=''){
   }
   if(part==='question'||part==='walk')return tell();
   if(b.lines&&b.mid&&CHILD_GAMES[b.mid]){ /* a page, then something for the hands, then the rest */
-    P.x=b.to[0]*T;P.y=b.to[1]*T;P.angle=Math.PI*.75;P.face=faceAngle(P.angle);P.moving=false;
-    if(b.mid==='mark'&&c.cut7){
+    P.x=(b.to[0]-(b.mid==='mark'?.5:0))*T;P.y=b.to[1]*T;P.angle=Math.PI*.75;P.face=faceAngle(P.angle);P.moving=false;
+    if(b.mid==='mark'&&c.cut7&&part!=='hold'){
       const reply=b.reply?.[c.said?.mark];
       if(reply)answer();
       else tell();
@@ -11143,7 +11178,16 @@ function childConversation(b,c,part=''){
     }
     const hands=()=>{
       releaseControls();
-      if(b.mid==='mark'&&markStart(tell))return;
+      if(part==='hold'&&c.cut7){
+        // Resume after the knife came away. Do not play a second chop
+        // or require the player to keep a finger down across reloads.
+        if(!markStart(tell,2))tell();
+        return;
+      }
+      if(b.mid==='mark'&&markStart(tell,part==='hold'?1:0)){
+        if(part!=='hold')rememberPractice(c,'hold');
+        return;
+      }
       paused=true;CH.game=b.inside?b.mid:null;
       const stage=c.practice?.beat===c.beat?c.practice.stage:null;
       if(b.mid==='tea'&&!stage)rememberPractice(c,'pour');
@@ -11168,16 +11212,17 @@ function childConversation(b,c,part=''){
         paused=true;storyFade('',()=>kitchen(false));
       },b.age,'child','door');
     }else {
+      if(part==='hold')return hands();
       const greeting=b.mid==='mark'&&cricketGreeting(c);
       const pre=greeting?[greeting,...b.pre]:b.pre;
       if(greeting&&c.keptJar)pre.splice(1,0,['measure','Elias','“You took the long way.” He picks a burr off your sleeve. “I nearly came looking. Then I heard the two of you.”']);
-      childScene(pre,null,hands,b.age);
+      childScene(pre,null,hands,b.age,'child','post');
     }
   }else if(b.lines)tell();
   else childNext();
 }
 /* The seventh mark, played in the world: Elias walks over, the child holds still while the knife comes level, the notch is cut in the red post. */
-function markStart(done){
+function markStart(done,phase=0){
   if(CH.mark)return true;
   const mp=r3&&r3.markPost&&r3.markPost();if(!mp||!CH.el)return false;
   const sc=CHILD_SCALE[7]||1,a=Math.atan2(mp.fy,mp.fx),sx=-mp.fy,sy=mp.fx;
@@ -11187,7 +11232,12 @@ function markStart(done){
   holdAtPost(m,sfx,chat);
   P.vx=P.vy=P.dashT=P.lungeT=0;
   paused=false;resetTiming();document.body.classList.add('catching','marking');sfx('step');
-  chat('Elias','“Heels to the wood. Chin level. No standing on your toes this year.”');return true;
+  if(phase){
+    CH.el.x=m.ex;CH.el.y=m.ey;m.ph=phase;
+    if(phase===2)m.k=1;
+    else{btn.hidden=false;chat('Elias','“Chin level. Hold still.”')}
+  }else chat('Elias','“Heels to the wood. Chin level. No standing on your toes this year.”');
+  return true;
 }
 /* The wayside lamp, lit in the world: Elias steps in with his lantern, the child strikes steel on flint until the tinder takes, lifts the lit taper to the glass, and the road has a light. */
 function flintStart(after,hits=0){
