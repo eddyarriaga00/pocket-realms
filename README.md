@@ -2,8 +2,8 @@
 
 <img src="icons/icon-192.png" alt="" width="96" align="right">
 
-**An anime action RPG for your phone, played in portrait. Grow up in the Lost Forest, take the keeper's oath, earn a
-place at Aetheris, then step into an open city. Nothing is for sale.**
+**Grow up with Elias in the Lost Forest, ride to the eastern shore and earn a place at Aetheris.
+Pocket Realms is a 3D action RPG for mobile and desktop browsers.**
 
 **▶ Play:** https://eddyarriaga00.github.io/pocket-realms/play.html
 **Front page:** https://eddyarriaga00.github.io/pocket-realms/
@@ -17,8 +17,10 @@ A Pocket game, alongside [PocketSurvival](https://github.com/eddyarriaga00/pocke
 
 ## How to play
 
-Start a new character, pick one of six heroes, choose Standard or Hardcore, and follow the objective panel and the
-arrow. Tap the objective for its journal page; tap the minimap for the chart.
+Choose Age 7 for the full journey. The other seven starting points cover the storm at twelve
+and each year from thirteen through the exam at eighteen. Preview them in **How to play**.
+In the meadow, tap Listen, follow the glow, crouch and catch three crickets. Tap the objective
+for the journal or the minimap for the chart.
 
 | | Phone | Keyboard (rebind in Settings) |
 |---|---|---|
@@ -30,9 +32,14 @@ arrow. Tap the objective for its journal page; tap the minimap for the chart.
 | Action, talk, inspect | the labelled button that appears near things | E |
 | Burst | ⚡ when it glows | Q |
 | Red tonic | hotbar | H |
-| Backpack · Map · Phone | phone button, minimap | B · M · P |
+| Backpack · Map · Menu | pause or satchel button, minimap | B · M · P |
 
-During the opening the phone holds settings and the backpack; travel, building and the city apps unlock at Aetheris.
+During the journey, open **Pause → Field guide** for help with the current scene. If you wander
+off between quests, the guide can mark your return point on the first floor. Walk back on foot
+and choose **Resume story**. At Aetheris, open the satchel to check assignments and supplies.
+
+Saves stay on this device. **Journeys → Backup & restore** lets you keep a private copy of a
+Standard slot. Hardcore has one life and no backup transfers.
 
 ## Docs
 
@@ -41,7 +48,7 @@ During the opening the phone holds settings and the backpack; travel, building a
 | [ECLIPSE.md](docs/ECLIPSE.md) | The Eclipse screenplay: cast, continuity and all sixteen scenes |
 | [LOST-FOREST.md](docs/LOST-FOREST.md) | How Eclipse plays in 3D: chapters, map, saves, difficulty, how to test it |
 | [ANIMATION.md](docs/ANIMATION.md) | The character rig, clips, hand and sword posing, the pose lab and its checks |
-| [RELAY.md](docs/RELAY.md) · [LANTERN-COAST.md](docs/LANTERN-COAST.md) · [WEATHER-AND-WAYFINDING.md](docs/WEATHER-AND-WAYFINDING.md) · [THE-FOURTH-NOTE.md](docs/THE-FOURTH-NOTE.md) · [CITY-SIGNALS.md](docs/CITY-SIGNALS.md) | Release notes for the 2.12–2.16 city updates |
+| [RELAY.md](docs/RELAY.md) · [LANTERN-COAST.md](docs/LANTERN-COAST.md) · [WEATHER-AND-WAYFINDING.md](docs/WEATHER-AND-WAYFINDING.md) · [THE-FOURTH-NOTE.md](docs/THE-FOURTH-NOTE.md) · [CITY-SIGNALS.md](docs/CITY-SIGNALS.md) | Historical reference for pre-Eclipse saves only |
 | [ROADMAP.md](docs/ROADMAP.md) | Where the game is now, release history, how to test and roll back |
 | [STORY.md](docs/STORY.md) · [PLAN.md](docs/PLAN.md) · [RESEARCH.md](docs/RESEARCH.md) · [MISSING.md](docs/MISSING.md) | Earlier design papers. Each opens with a note on what still holds |
 

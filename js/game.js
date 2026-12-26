@@ -47,6 +47,7 @@ import {remember,tombstone,recordedSave} from './eclipse/memorial.js';
 import {sceneCue,createHunt,cedarHit,mareEarned,ROAD} from './eclipse/hunt.js';
 import {passage,awakening,restoreAwakening,memories,sealReady,SNARE,lampPaving} from './eclipse/passage.js';
 import {systemRecord,eclipseBonus} from './eclipse/private-system.js';
+import {fieldTip,saveAdvice} from './eclipse/field-guide.js';
 import {pauseMenu} from './eclipse/pause-menu.js';
 import {heroAge,heroIcon,ageLabel} from './eclipse/growth.js';
 import {stations as forestStations,available as winterAvailable,restoreWinter,winterGoal,winterNotes,winterSupplies,useWinterSupply,provisionAmount,advanceWinter,winterComplete} from './eclipse/winter.js';
@@ -3423,10 +3424,10 @@ function useAction() {
   }
   const chapter=P.stats.lostForest;
   if(!useSkip&&chapter?.campaign&&chapter.away&&!fieldEventActive(chapter)&&FLOOR===1&&!G3.indoor&&!P.car&&!P.riding&&!P.dead&&!P.pk&&!P.jz&&!P.swim&&!P.board&&!run&&!boss&&!trial&&!duel&&!traveling&&!RACE.on&&!WANTED.stars&&!WORK.status()){
-    const spot=chapter.storyPlace||{x:440.5*T,y:203*T};
+    const spot=storyAnchor();
     // A gate event elsewhere can last 150 seconds. Keep the combat lock
     // at the gate and near live attackers, not across the entire floor.
-    if(dist(P,spot)<2.6*T&&(!raid||(dist(P,raidAt())>=260&&!enemies.some(e=>e.raid&&!e.dead&&dist(P,e)<=120))))return {k:'Resume story',sub:spot.label||'Lost Forest',resumeChapter:true};
+    if(atStoryReturn(spot)&&(!raid||(dist(P,raidAt())>=260&&!enemies.some(e=>e.raid&&!e.dead&&dist(P,e)<=120))))return {k:'Resume story',sub:spot.label||'Lost Forest',resumeChapter:true};
   }
   if(P.pk?.rock)return {k:P.pk.top?'Descend':P.pk.auto?'Hold':'Climb',rock:true,sub:'Gull Rock'};
   if(!useSkip&&nearRock())return {k:P.riding?'Dismount':'Climb',rock:true,sub:'Gull Rock'};
@@ -6823,6 +6824,7 @@ function fieldRoute(o, label, kind) {
   closeJournal(); toggleBag(false); phoneBack = false;
   setMark({x:o.x/T, y:o.y/T, label, field:kind});
   toast('Marked · ' + label); sfx('ui');
+  return true;
 }
 function pinnedRecipe() {
   const r = fieldRecipes().find(r => r.id === P.stats.recipe);
@@ -7183,7 +7185,8 @@ ${inTale()?`<tr><td>Journal and pack</td><td>Pause under the minimap · P</td></
       <div class="binds">${BINDS.map(([k, n, d]) => { const c = (SET.binds || {})[k] || d; return `<button class="bind ${bindWait === k ? 'wait' : ''} ${c !== d ? 'custom' : ''}" data-bind="${k}"><span>${inTale()&&k==='phone'?'Pause menu':n}</span><kbd>${bindWait === k ? 'press a key…' : keyName(c)}</kbd></button>`; }).join('')}</div>${Object.keys(SET.binds || {}).length ? '<div class="titles" style="margin-top:6px"><button class="chip" data-bindreset>Reset keys</button></div>' : ''}
       <div class="sec">Field guide</div>
       <div class="guide">
-        ${inTale()?`<details><summary>The walk home</summary><p>The Story page remembers your next landmark. Between scenes you can walk away, take an errand and earn experience. Return to the marked place and choose Resume story.</p></details>
+        ${inTale()?`<details open><summary>On this journey</summary>${fieldAdvice()}</details>
+        <details><summary>The walk home</summary><p>The Story page remembers your next landmark. Between scenes you can walk away, take an errand and earn experience. Return to the marked place and choose Resume story.</p></details>
         <details><summary>Life along the road</summary><p>Open Tasks and mark a resident’s trail. Keep a promise and someone farther down the road will leave extra supplies for you. Check Stores I know to see what’s ready. You can collect once a day at each door.</p><p>Stop beside a traveler to hear news. Ask the people at the shrine about Elias. Their memories and your notes from the eight shore landmarks stay in Story.</p></details>
         <details><summary>Field recipes and camp</summary><p>While exploring, open Craft from the pause menu. Tap an ingredient to see where it comes from. Pin a recipe to keep its missing materials in Tasks. Packed shelters stay in Backpack → Kit until you place them.</p></details>
         <details><summary>Skills and supplies</summary><p>Making supplies earns crafting practice and character XP. Spend level points in Character and equip learned sword arts in Skills. A bandage from your kit restores up to 40 HP.</p></details>`:`        <details><summary>🔥 Staying alive</summary><p>Empty Food or Warmth drains HP after an 8-second warning outdoors. Safe zones and shelter protect you from this damage. Eat with the food button. Stand near a fire to warm up, and feed it wood before night. The cold bites twice as hard in a blizzard. If defeated, you wake at your bed or the shrine and can walk back to your grave for what you dropped.</p></details>
@@ -7194,7 +7197,7 @@ ${inTale()?`<tr><td>Journal and pack</td><td>Pause under the minimap · P</td></
         <details><summary>⚔ Fighting well</summary><p>Swings chain into a three-hit combo. Dash through attacks: you can't be hit mid-dash. Bosses flash before a big attack. Skills unlock as you level, and a path (Guardian, Reaver or Mender) opens at level 3. Fog makes creatures notice you later.</p></details>`}
 
       </div>
-      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">${VERSION_LINE}. Character models: CC0 VRoid samples by pixiv. City buildings, street lights and cars: CC0 City Kits and Car Kit by Kenney. Trees, plants, rocks, houses and town props: CC0 MegaKits by Quaternius. Recorded sounds: CC0 packs by Kenney and others via OpenGameArt. Surface textures: CC0 photos from Poly Haven, repainted. ${inTale()?'':'Online play is simulated for now: the other players are bots, and every open tab shares the world.'}</p>
+      <div class="sec">About</div><p style="font-size:12px;color:var(--mute);margin:0">${VERSION_LINE}. Character models: CC0 VRoid samples by pixiv. ${inTale()?'Additional CC0 assets by Kenney.':'City buildings, street lights and cars: CC0 City Kits and Car Kit by Kenney.'} Trees, plants, rocks, houses and town props: CC0 MegaKits by Quaternius. Recorded sounds: CC0 packs by Kenney and others via OpenGameArt. Surface textures: CC0 photos from Poly Haven, repainted. ${inTale()?'':'Online play is simulated for now: the other players are bots, and every open tab shares the world.'}</p>
     </div></div>`;
   },
 };
@@ -8903,10 +8906,16 @@ function storyReturn(f){
   if(!Number.isFinite(goal?.x)||!Number.isFinite(goal.y))return null;
   return {x:goal.x,y:goal.y,label:child?.bugs?'the cricket meadow':child?.landmark||goal.title||'the Lost Forest'};
 }
+function storyAnchor(){
+  return P.stats.lostForest.storyPlace||{x:440.5*T,y:203*T,label:'the cottage'};
+}
+function atStoryReturn(spot=storyAnchor()){
+  return FLOOR===1&&!G3.indoor&&dist(P,spot)<2.6*T;
+}
 function markStoryRoad(){
-  if(!exploringEclipse()||FLOOR!==1)return;
-  const spot=P.stats.lostForest.storyPlace||{x:440.5*T,y:203*T};
-  fieldRoute(spot,spot.label||'Lost Forest cottage','storyRoad');
+  if(!exploringEclipse()||FLOOR!==1||atStoryReturn())return;
+  const spot=storyAnchor();
+  return fieldRoute(spot,spot.label||'Lost Forest cottage','storyRoad');
 }
 const J_PAGES = {
   story() {
@@ -8918,7 +8927,7 @@ const J_PAGES = {
       const place=f.storyPlace?.label||'Lost Forest cottage';
       const atPost=f.child&&!f.child.done&&childBeat()?.mid==='mark';
       const hint=atPost?homeHint(goal.x/T,goal.y/T)||goal.hint:goal.hint;
-      const route=FLOOR===1?'<button class="recipeLink" data-story-road>Mark the way back ›</button>':'<p>Return to Floor 1 to pick up the trail.</p>';
+      const route=atStoryReturn()?'<p>You’re here. Choose Resume story on foot once the area is clear.</p>':FLOOR===1?'<button class="recipeLink" data-story-road>Mark the way back ›</button>':'<p>Return to Floor 1 to pick up the trail.</p>';
       return weatherNote()+'<article class="jnow"><small>Eclipse · '+jesc(ageLabel(f))+' · On hold</small><h3>'+jesc(goal.title)+'</h3>'+
         '<p>Choose Resume story at the return marker'+(place===goal.title?'':' · '+jesc(place))+'.</p>'+route+
         (hint?'<p class="jq">'+jesc(hint)+'</p>':'')+'</article>'+yearNote(f)+winterSupplies(f)+roadsidePages()+memories(f)+keeperNotes(f);
@@ -10542,6 +10551,14 @@ function privateRecord(){
   return systemRecord({hero:P.name,rank:standing(P)?.name,level,xp:Number(P.xp)||0,
     next:needXP(level),forest:P.stats.lostForest,escape:esc});
 }
+function fieldAdvice(){
+  const f=P.stats.lostForest,b=childActive()?childBeat():null;
+  const [heading,note]=fieldTip(f,{
+    bugs:b?.bugs,hunter:b?.hunter,repel:b?.repel,counters:CH.counters,testing:CH.testing,
+    riding:P.riding,floor:FLOOR,near:f.away&&atStoryReturn()
+  });
+  return '<strong>'+esc(heading)+'</strong><p>'+esc(note)+'</p>';
+}
 function openPause() {
   if (document.getElementById('ecPause')) { closePause(); return; }
   if (overlayOpen()) return;
@@ -10550,7 +10567,7 @@ function openPause() {
   const recipes=fieldRecipes(),ready=recipes.filter(canCraft).length, pin=pinnedRecipe();
   const ridingAction=exploringEclipse()&&FLOOR===1&&!G3.indoor&&!P.car&&!P.mount&&
     (P.riding||(!P.swim&&!P.pk?.rock&&canCallMare(P.stats.lostForest)&&P.stats.lostForest.line==null));
-  const rows = [['resume', 'Resume'], hasPrivateSystem()?['eclipse','System']:null, ['journal', 'Journal'], ['map', 'Map'], ['pack', 'Pack'], ridingAction?['ride',P.riding?'Dismount':'Ride Kasumi']:null, !childBeat()?.asElias?['pets','Pets']:null, !childActive()?['craft','Craft']:null,recipes.length?['armour','Armour']:null, exploringEclipse()?['arts','Skills']:null, cottageRevisit() ? ['home', 'The cottage'] : null, tires() ? ['beast', 'Bestiary'] : null, tires() ? ['med', 'Meditate'] : null, ['self', 'Character'], ['set', 'Settings']].filter(Boolean);
+  const rows = [['resume', 'Resume'], hasPrivateSystem()?['eclipse','System']:null, ['journal', 'Journal'], ['map', 'Map'], ['pack', 'Pack'], ridingAction?['ride',P.riding?'Dismount':'Ride Kasumi']:null, !childBeat()?.asElias?['pets','Pets']:null, !childActive()?['craft','Craft']:null,recipes.length?['armour','Armour']:null, exploringEclipse()?['arts','Skills']:null, cottageRevisit() ? ['home', 'The cottage'] : null, tires() ? ['beast', 'Bestiary'] : null, tires() ? ['med', 'Meditate'] : null, ['self', 'Character'], ['guide','Field guide'], ['set', 'Settings']].filter(Boolean);
   const f=P.stats.lostForest, elias=childBeat()?.asElias;
   d.innerHTML = pauseMenu({
     esc,rows,name:elias?'Elias':P.name,
@@ -10561,18 +10578,34 @@ function openPause() {
     pin:recipes.includes(pin)?{name:pin.name,progress:planProgress(pin)}:null,ready
   });
   d.addEventListener('click', e => { const k = e.target.closest('[data-p]')?.dataset.p; if (!k) { if (e.target === d) closePause(); return; }
-    if(k==='eclipse'&&hasPrivateSystem()){
+    if(k==='returnPin'){
+      if(markStoryRoad())closePause();
+      return;
+    }
+    if(k==='guide'||(k==='eclipse'&&hasPrivateSystem())){
+      const guide=k==='guide';
       const sheet=document.createElement('div');
-      sheet.className='veilSheet';
-      sheet.innerHTML='<button data-p="back">‹ Pause</button>'+privateRecord()+'<button data-p="resume">Resume</button>';
+      sheet.className=guide?'trailHelp':'veilSheet';
+      sheet.dataset.returnTo=k;
+      const page=guide?`<div><h2>Field guide</h2>
+        ${t?`<section><strong>${esc(t)}</strong><p>${esc(h)}</p></section>`:''}
+        <section>${fieldAdvice()}</section>
+        ${exploringEclipse()&&FLOOR===1&&!G3.indoor&&!atStoryReturn()&&markOf()?.field!=='storyRoad'?'<button data-p="returnPin">Mark return point</button>':''}
+        </div><div><details><summary>Finding your way</summary><p>Tap your objective to open the journal. Tap the minimap for a wider view. In free roam, look in Story for your next meeting.</p></details>
+        <details><summary>Movement and actions</summary><p>Move the stick a little to walk quietly. Drag on the opposite side to look around. A named action appears when you are close enough to use it.</p></details>
+        <details><summary>Keeping your save</summary><p>${esc(saveAdvice(f.mode==='hardcore'))}</p></details></div>`:privateRecord();
+      sheet.innerHTML='<button data-p="back">‹ Pause</button>'+page+'<button data-p="resume">Resume</button>';
       d.firstElementChild.hidden=true;
       d.append(sheet);
-      d.setAttribute('aria-label','Private System');
+      d.setAttribute('aria-label',guide?'Field guide':'Private System');
       d.scrollTop=0;sheet.querySelector('button').focus({preventScroll:true});sfx('ui');return;
     }
     if(k==='back'){
-      d.querySelector('.veilSheet')?.remove();d.firstElementChild.hidden=false;
-      d.setAttribute('aria-label','Paused');d.querySelector('[data-p=eclipse]').focus();sfx('ui');return;
+      const sheet=d.querySelector('[data-return-to]');
+      if(!sheet)return;
+      const opener=d.querySelector('[data-p="'+sheet.dataset.returnTo+'"]');
+      sheet.remove();d.firstElementChild.hidden=false;
+      d.setAttribute('aria-label','Paused');opener.focus();sfx('ui');return;
     }
     sfx('ui'); closePause();
     phoneBack = ['journal','map','pack','craft','armour','plan','arts','self','set'].includes(k);
@@ -14074,6 +14107,7 @@ document.addEventListener('webglcontextrestored', e => {
   resetTiming();
 }, true);
 window.render_game_to_text = () => JSON.stringify({ started, paused, lost, failures, restarts, floor: FLOOR,
+  fieldGuide:!!document.querySelector('#ecPause .trailHelp'),
   privateSystem:document.querySelector('.systemReveal[open]')?'awakening':document.querySelector('.veilSheet,#bag.open .veilBook[open]')?'record':null,
   forest:P.stats.lostForest,safeZone:warded(),cityTraffic:r3?.streetReport?.(),trafficStop:WATCH.stop,relay:RELAY.status(),travelMode: mobility(), weather: clock.front?.kind, rain:clock.intensity, phone:phoneOpen(), map:$('#map').classList.contains('open'), coordinates: 'world pixels, right and down positive', x: P.x, y: P.y, hp: P.hp, clock: clock.t, input,
   boxing:P.wep==='fist'&&!sceneHandsBusy()&&P.comboT>0?{form:fieldForm,guard:G3.fieldGuard,queued:P.buf>0,beat:handBeat}:null,

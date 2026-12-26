@@ -1,0 +1,85 @@
+# Pocket Realms · Eclipse development review
+
+26 December 2026 · Baseline `41fef69` · First change in v3.8.0
+
+## Where the game stands
+
+The long campaign begins in the south meadow at seven. The walk home, cottage routines and playable memories of Elias establish the people, signals and places that matter in the storm at twelve. The breach, the shore and the move to the Arlen household lead into repairs at thirteen, the well at fourteen, the family conversation at fifteen, school at sixteen, Leo’s fever at seventeen and the exam at eighteen. Aetheris and its assignments carry the player beyond the exam. The later starting ages are shortcuts into that story. Ages eight through eleven belong to the childhood route.
+
+You can leave a quest between scenes, earn experience and supplies, and come back to its landmark. That freedom makes three questions especially important. Where am I going? What did I decide? What will the game remember if I leave now?
+
+The campaign has five fantasy regions. Older Classic saves still have their own rules and dependencies. Any work to reduce that code has to keep the original save readable. The priorities below weigh how often the player encounters a problem, how much progress is at stake and how strong the evidence is. The first two were directly visible. The rest are design gaps or risks to investigate, with a test for each.
+
+## 1. Give the player a reliable starting point · completed
+
+The public page directed new players toward cars and repairs. The title and in-game help also needed to distinguish the first action of a new chapter from the current task of a returning player.
+
+The new front page uses real scenes. It and How to play share the eight chapter previews with character creation through [the opening list](../js/eclipse/starts.js). Previewing a year never selects an age or writes to the slot. The [field guide](../js/eclipse/field-guide.js) pairs the live goal with advice about the current mechanic. In free roam you can mark the return point, decline replacement of a personal mark, or resume on foot when you reach the spot. The guide separates Standard backups from Hardcore rules.
+
+[Valve’s store description guidance](https://partner.steamgames.com/doc/store/page/description?l=english) informed the short opening pitch. [Xbox’s objective clarity guidance](https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/109) informed the reminder after a break.
+
+**Checked** · Preview every age, keep the original save intact, decline a pin replacement, accept one, reload, approach the marker and resume cricket three. See [the WebKit test](../tools/field-guide.cjs) and [the advice tests](../tools/field-guide.mjs).
+
+## 2. Keep the next action readable · reproduced
+
+At 382 × 580 in mobile WebKit, the age-thirteen prompt ends at “Choose Mend to fix the…” and the age-seventeen prompt at “Check on Leo before taking the…”. The full text exists in the game. The [compact HUD](../css/eclipse.css) clamps it to two lines.
+
+Keep the verb and landmark together. A short first line such as “Mend the bucket with Daniel” and a second line such as “Red post east of home” would leave the camera clear. Tapping should reveal full directions, including what to do on arrival. [Xbox guideline 109](https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/109) supports making the current objective easy to retrieve.
+
+**Pass when** · All eight starts, long names, the next step after an interaction and restored quests show a complete action. Capture portrait, landscape and a short browser viewport with the minimap, distance and controls visible.
+
+## 3. Make the last safe checkpoint clear · risk
+
+[The save mirror](../js/vault.js) can defer a write for 15 seconds. [Startup](../js/launch.js) waits up to 2.5 seconds for backup discovery. Those timings serve different purposes. They warrant testing when the phone is suspended or storage is slow. No lost personal save was observed in this review.
+
+Show the last successful local checkpoint and distinguish a pending mirror from a failed write. Never replace newer progress with an older copy or resurrect a deleted slot. [MDN’s storage guide](https://developer.mozilla.org/en-US/docs/Web/API/Storage_API/Storage_quotas_and_eviction_criteria) distinguishes browser storage limits and eviction from application errors.
+
+**Pass when** · Simulate denied writes, a slow mirror, a closed tab immediately after a choice, a deleted slot and a Hardcore death. Reopen each twice. Check inventory, choice, reward count and save identity.
+
+## 4. Give characters memories that belong to this playthrough · design gap
+
+[Later starts](../js/eclipse/starts.js) seed earlier events, including a bucket repair and a chalk mark. [Conversations](../js/eclipse/conversations.js) combine character material with shared questions and replies. Counting combinations would overstate how much original dialogue each person has.
+
+Track which memories came from the starting age and which were played. Write different lines for Daniel when he remembers helping with the handle, watching the player work alone, or meeting a player who started later. Let the detail change what he offers to do next. [Ink’s choice and visit tracking](https://github.com/inkle/inky/blob/master/app/resources/Documentation/WritingWithInk.md) is a useful reference for keeping those paths separate.
+
+**Pass when** · Compare a continuous journey with direct starts, skip alternating lines, leave midway and reload. No character attributes an unseen choice to the player. Each earned consequence happens once.
+
+## 5. Make hits, blocks and misses easy to read · design gap
+
+[Boxing](../js/eclipse/boxing.js) separates six-beat movement sequences from the shorter damage cycle. A convincing swing depends on the defender’s reaction and the timing of contact. Use the [anticipation, action and reaction model in Game Developer](https://media.gdcvault.com/GD_Mag_Archives/GDM_JuneJuly_2010.pdf#page=19) to compare wind-up, impact and recovery frame by frame.
+
+**Pass when** · Record a stationary combo, a walking combo, a turn into a block and a sword miss at 30 and 60 frames per second. A miss never triggers an impact, a block looks distinct, queued input fires once and existing Hardcore damage and timing stay intact.
+
+## 6. Keep both people in the shot · risk
+
+[Camera clearance](../js/r3d/camera-clearance.js) checks obstacles. A collision-free camera can still frame a shelf instead of a face, or miss the hand and red thread at a critical moment. [Cinemachine’s collider](https://docs.unity3d.com/ja/Packages/com.unity.cinemachine%402.6/api/Cinemachine.CinemachineCollider.html) treats visibility as a measure of shot quality. [CD Projekt Red’s dialogue presentation](https://www.gdcvault.com/play/1022988/) also connects camera work with animation.
+
+**Pass when** · Review the height mark, cottage window, outside landing, thread pull and a foster-family exchange. Capture the frame before and after each cut, skip and reload, including reduced motion. The important face or object stays visible and the player regains the intended view.
+
+## 7. Measure demanding scenes on a phone · unverified on hardware
+
+Earlier Spire Garden snapshots recorded 175 draw calls and 855,713 triangles in portrait and 219 calls and 901,091 triangles in landscape. Those are scene counts, not a frame-rate result. Follow [MDN’s WebGL guidance](https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API/WebGL_best_practices) on batching repeated work.
+
+**Pass when** · Repeat the same walk with rain, moving actors and combat on the same device. Compare median and 95th-percentile frame times, long frames, draw calls and matched screenshots. Keep the same resolution, lighting, foliage and character detail. Reject changes that introduce visible popping or slower worst-case frames.
+
+## 8. Test thumbs in motion · coverage gap
+
+[The Duo layout checks](../tools/duo-controls.cjs) are a useful baseline. They cannot tell us whether a player can hold the stick, drag the camera and reach a changing action prompt comfortably. [Apple’s game controls guidance](https://developer.apple.com/design/human-interface-guidelines/game-controls?changes=__5_2) puts touch alongside other supported input methods.
+
+**Pass when** · Hold movement while turning, use an interaction, rotate the device and background the browser. Exercise both hands and both orientations with browser controls open and closed. No stuck input, double action, covered character or bottom gap.
+
+## 9. Make danger readable with sound off · design gap
+
+The cricket lesson tells the player to listen and watch for pink. The Hunter uses short windows to listen and strike. Add a distinct still shape for “freeze” and another for “act”, keeping the original sound and timing. [Game Accessibility Guidelines](https://gameaccessibilityguidelines.com/ensure-that-all-important-supplementary-information-eg-the-direction-you-are-being-shot-from-conveyed-by-audio-is-replicated-in-text-visuals/) recommends a visual equivalent for important audio cues.
+
+**Pass when** · Catch all three crickets and clear the carry, single-hand and double-hand runs muted, in grayscale and with reduced motion. The same input windows and Hardcore rules apply.
+
+## 10. Stop loading Classic systems on the campaign path · engineering opportunity
+
+[The main runtime](../js/game.js) still imports and initializes older systems such as skating, golf, Relay and pursuit. A hidden action can still cost startup work. Audit which helpers are shared first, then isolate one independent dependency behind a Classic entry point. [MDN’s JavaScript modules guide](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Modules) covers loading modules on demand.
+
+**Pass when** · Compare a cold campaign launch with a warm one, inspect requested modules, then switch between campaign and Classic slots. Restore historic inventories, locations and activities. No extra input listeners, lost items, or legacy prompts in Eclipse.
+
+## Verification limits
+
+The first pass used isolated browser profiles, synthetic saved states, targeted gameplay checks and the repository regression suite. Mobile WebKit emulates the requested viewport and input. Physical Duo behavior, thermal performance, every dialogue combination and uninterrupted full-length playthroughs remain unverified.

@@ -1,3 +1,4 @@
+import {openingGuide,saveAdvice} from './eclipse/field-guide.js';
 import {openings,wardStart} from './eclipse/starts.js';
 import {parseSlot,protectedSlot,usable} from './save-guard.js';
 import {roll,recordedSave,remember} from './eclipse/memorial.js';
@@ -229,7 +230,13 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
     $('#shuffle').onclick = () => select((avatar + Math.floor(Math.random()*5)) % 6 + 1);
     $('#pickBack').onclick = () => home(slot);
     input.onkeydown = e => { if (e.key === 'Enter') input.blur(); };
-    $('#bHelp').onclick = () => show('helpPop');
+    $('#bHelp').onclick = () => {
+      const f=saved?.stats?.lostForest;
+      const key=f?.child&&!f.child.done?'child':f?.age===12?'canon':f?'age'+f.age:opening.value;
+      openingGuide($('#helpPop .startGuide'),key);
+      $('#guideBackup').textContent=saveAdvice(f?.mode==='hardcore');
+      show('helpPop');
+    };
     for (const b of menu.querySelectorAll('[data-back]')) b.onclick = () => home(slot);
     const sound = () => { $('#bSnd').textContent = isMuted() ? '♪ Sound off' : '♪ Sound on'; };
     $('#bSnd').onclick = () => { setMuted(!isMuted()); sound(); };

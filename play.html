@@ -362,7 +362,14 @@ if (document.fonts && window.FontFace) {
   <section id="helpPop" hidden>
     <nav><button data-back>‹ Back</button><small>Field guide</small></nav>
     <h2>How to play</h2>
-      <p>The story begins in the Lost Forest when you are seven. Follow the objective at the top left, and use the action that appears beside the big round button.</p>
+      <div class="startGuide">
+        <label>First steps <select aria-label="Preview a starting age"></select></label>
+        <div aria-live="polite"><strong></strong><p></p></div>
+      </div>
+      <p>This preview leaves your save alone. For the full story, choose Age 7 when creating a hero in an empty slot.</p>
+      <details><summary>Leaving a quest</summary><p>During a quiet stretch, walk away from the story to explore. Open Story to check your return point. Go back on foot and choose Resume story.</p></details>
+      <details><summary>Journeys and saves</summary><p id="guideBackup"></p></details>
+      <details><summary>Controls and combat</summary>
       <table>
         <tr><td>Move</td><td>Drag at the bottom left. A light push walks softly, the rim runs. Left-handed mode moves the stick to the right.</td></tr>
         <tr><td>Look</td><td>Drag anywhere on the other side. Pinch to zoom, double-tap to look ahead.</td></tr>
@@ -371,10 +378,11 @@ if (document.fonts && window.FontFace) {
         <tr><td>Dodge</td><td>The button beside Strike. A dodge at the last moment slows the enemy. Every swing and dodge costs stamina.</td></tr>
         <tr><td>Read the enemy</td><td>Great foes show a wind-up before each blow. Step aside, then answer. Hitting back soon after you are hurt wins some of the health back.</td></tr>
         <tr><td>Sound</td><td>Some things hunt by ear. Walking softly, standing still and throwing your voice matter more than speed.</td></tr>
-        <tr><td>Pause</td><td>The pause button under the compass: journal, map, pack, bestiary, meditate and settings.</td></tr>
+        <tr><td>Pause</td><td>Open the menu beside the minimap. Choose Field guide during the journey for help with the current objective.</td></tr>
         <tr><td>Journal</td><td>Tap the objective to read where the story stands.</td></tr>
       </table>
       <p class="kb">Keyboard: WASD, Space strike, Shift (tap to dodge, hold to run), X jump, E act, B pack, M map. Click the world for mouse look. Left-handed layout, stick size and camera speed are in Settings.</p>
+      </details>
       <a href="./" class="back">About the game</a>
   </section>
 </div>

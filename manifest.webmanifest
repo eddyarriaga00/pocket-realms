@@ -1,7 +1,7 @@
 {
   "name": "PocketRealms",
   "short_name": "PocketRealms",
-  "description": "Explore the Lantern Coast in a portrait 3D RPG. Meet the people of Aozora, drive the island roads and climb the tower.",
+  "description": "Grow up with Elias in the Lost Forest, join the Arlen family and earn a place at Aetheris in this 3D adventure.",
   "start_url": "./play.html",
   "scope": "./",
   "display": "standalone",

@@ -3,77 +3,84 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0c1530">
-<meta name="description" content="Light the wayside lamp, awaken Eclipse and find a home beyond the Lost Forest. Play Pocket Realms in your phone browser.">
+<meta name="theme-color" content="#100e13">
+<meta name="description" content="Catch crickets in the meadow, find your way home through the storm and earn a place at Aetheris. Play Pocket Realms in your browser.">
 <meta property="og:title" content="Pocket Realms · Eclipse · The Lost Forest">
-<meta property="og:image" content="icons/icon-512.png">
+<meta property="og:image" content="icons/eclipse/cover.webp">
 <title>Pocket Realms · Eclipse · The Lost Forest</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="preload" as="image" href="icons/eclipse/cover.webp">
+<link rel="preload" as="font" href="fonts/cinzel-latin-500-normal.woff2" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/coast-home.css">
 </head>
 <body>
+<header>
+  <nav aria-label="Main">
+    <a class="brand" href="play.html"><svg viewBox="0 0 40 48" aria-hidden="true"><path d="M20 1 35 24 20 47 5 24Z M20 7 9 24 20 41 31 24Z M1 24H8 M32 24H39"/><path fill="currentColor" d="m20 14 2 8 5 2-5 2-2 8-2-8-5-2 5-2Z"/></svg>Eclipse</a>
+    <a href="#guide">Field guide</a><a href="#updates">Updates</a>
+  </nav>
+  <div class="opening">
+    <p class="label">The Lost Forest</p>
+    <h1 aria-label="Pocket Realms">Pocket<br><span>Realms</span></h1>
+    <p class="prose">At seven, bring a cricket home to Elias.<br>At twelve, find him in the storm.</p>
+    <a class="play" href="play.html">Play Pocket Realms <span aria-hidden="true">›</span></a>
+    <small>Play in your browser · Saves on this device</small>
+  </div>
+</header>
 <main>
-  <header>
-    <nav><a href="#guide">First steps</a><a href="#updates">Updates</a></nav>
-    <h1>Pocket<em>Realms</em></h1>
-    <p class="edition">Eclipse · The Lost Forest</p>
-    <div class="cast" aria-hidden="true"></div>
-    <div class="intro">
-      <p>Elias always leaves a light for you.<br>Tonight, the lamp is dark.</p>
-      <a class="play" href="play.html">Play Pocket Realms &nbsp; ›</a>
-      <small>Portrait mode · Saves on this device</small>
-    </div>
-  </header>
   <section id="guide">
-    <span class="label">The Lost Forest &nbsp; ✦ &nbsp; Age 12</span>
-    <h2>The road home</h2>
-    <details open><summary>Find the wayside lamp</summary><p>Choose a hero and tap Begin Eclipse. After the memory, drag on the left to move and on the right to look around. Follow the gold arrow and tap Light beside the lamp. Tap your objective to read the chapter journal.</p></details>
-    <details><summary>Leave the forest</summary><p>Follow Elias’s instructions. Practice three cuts at the red post. When you’re ready to let three winters pass, return to the cottage steps and choose Rest. The road to Aozora opens after you shelter the Arlens.</p></details>
-    <details><summary>Earn a place at Aetheris</summary><p>Carry linen and water for the infirmary, study wards with Amelia and take the scholarship exam. City travel and building unlock after college admission. Meet Ilsa for your first assignment.</p></details>
-    <details><summary>Get a car and explore the coast</summary><p>Open the phone under the minimap and choose Relay to request a car. Follow the mint arrows to your pin. Hold Gas to drive, then hold Brake to stop and reverse. Pull into a striped repair bay when you need a fix.</p></details>
-    <details><summary>Prepare for the wilds</summary><p>Roaming monsters stay outside the city. Before you head out, open Craft and pin a recipe. Tap an ingredient to see where it comes from. Gather six wood and three stone to make a campfire.</p></details>
-    <details><summary>Keep your journey safe</summary><p>Progress saves automatically on this device. Use Settings → Save for a manual checkpoint. For a portable copy, open Saves on the title screen and choose Backup &amp; restore. Keep the code somewhere private.</p></details>
+    <div>
+      <span class="label">Field guide</span>
+      <h2>Where to begin</h2>
+      <p>For the whole story, start at seven with Elias. You can also start a new journey in a later year. Preview your first task here, then choose your starting age when you create a hero.</p>
+      <div class="startGuide">
+        <label>First steps <select aria-label="Preview a starting age"><option>Age 7 · Cottage</option></select></label>
+        <div aria-live="polite"><strong>Three crickets</strong><p>Tap Listen in the meadow. Follow the glow and crouch close enough to catch a cricket.</p></div>
+      </div>
+    </div>
+    <div class="topics">
+      <details open><summary>Walking, looking and acting</summary><p>Drag the stick gently to walk or push it to the edge to run. Drag on the other side to turn the camera. Move close to someone or something and look for a named action.</p></details>
+      <details><summary>Taking the long way home</summary><p>During quiet stretches, walk away to explore, earn experience and gather supplies. Open the field guide from Pause to mark your way back. Return to the landmark on foot and choose Resume story.</p></details>
+      <details><summary>Life at Aetheris</summary><p>After the entrance exam, meet Ilsa at the college. Tap the objective to read your assignment. Take work from the people you meet, keep notes and return to the person who sent you.</p></details>
+      <details><summary>Saves and Hardcore</summary><p>Progress saves on this device. For a copy of a Standard journey, open Journeys on the title screen and choose Backup &amp; restore. Keep your code private. Hardcore has one life and no backup transfers.</p></details>
+    </div>
   </section>
-  <section>
-    <span class="label">Island life</span><h2>Beyond the agency</h2>
+  <section id="scenes">
+    <span class="label">From the game</span>
+    <h2>Along the road</h2>
     <div class="gallery">
-      <figure><img loading="lazy" src="shots/city-signals/driving.jpg" alt="Driving with a route across the city"><figcaption>On the road</figcaption></figure>
-      <figure><img loading="lazy" src="shots/city-signals/texts.jpg" alt="A conversation on the in-game phone"><figcaption>Messages</figcaption></figure>
-      <figure><img loading="lazy" src="shots/city-signals/socialize.jpg" alt="Getting to know a local"><figcaption>New friends</figcaption></figure>
+      <figure><img loading="lazy" width="435" height="640" src="shots/eclipse/red-post.jpg" alt="Elias takes a burr from the child's sleeve at the cottage"><figcaption>The red post</figcaption></figure>
+      <figure><img loading="lazy" width="435" height="640" src="shots/eclipse/kasumi.jpg" alt="Brushing salt from Kasumi’s coat after a ride to the sea"><figcaption>Home from the sea</figcaption></figure>
+      <figure><img loading="lazy" width="435" height="640" src="shots/eclipse/garden-bell.png" alt="The great bell in Ada’s garden beneath a rose sky"><figcaption>The Spire Garden</figcaption></figure>
     </div>
   </section>
   <section id="updates">
-    <span class="label">Release notes</span><h2>What’s new</h2>
-    <div id="releases"></div>
-    <a href="archive.html#updates">All releases and original concept art ›</a>
+    <div><span class="label">Release notes</span><h2>What’s new</h2></div>
+    <div class="topics" id="releases">See What’s new on the title screen for the latest changes.</div>
   </section>
-  <footer><a href="play.html">Play now</a><a href="archive.html">Archive</a><a href="https://github.com/eddyarriaga00/pocket-realms">GitHub</a></footer>
 </main>
+<footer><a href="play.html">Play Pocket Realms ›</a><a href="https://github.com/eddyarriaga00/pocket-realms">GitHub</a></footer>
 <script type="module">
+  import {openingGuide} from './js/eclipse/field-guide.js';
+  openingGuide(document.querySelector('.startGuide'));
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
+  const releases=document.querySelector('#releases');
   fetch('updates.json').then(r=>r.json()).then(rows=>{
-    for (const r of rows.slice(0,6)) {
-      const entry=document.createElement('details'), title=document.createElement('summary');
+    releases.replaceChildren(...rows.slice(0,4).map((r,i)=>{
+      const entry=document.createElement('details'),title=document.createElement('summary');
       title.textContent=r.name+' · v'+r.v;
       entry.append(title);
-      if(r.id==='2026-12-18a'){
-        const art=document.createElement('img');
-        art.src='icons/eclipse/thread-home.svg';
-        art.alt='';art.width=720;art.height=218;
-        art.style.cssText='width:100%;height:auto;max-width:720px;border-radius:12px';
-        entry.append(art);
-      }
-      entry.open=r===rows[0];
-      for (const [,line] of r.lines) {
+      entry.open=i===0;
+      for (const line of r.lines) {
         const p=document.createElement('p');
         p.textContent=Array.isArray(line)?line[1]:line;
         entry.append(p);
       }
-      document.querySelector('#releases').append(entry);
-    }
-  }).catch(()=>{document.querySelector('#releases').textContent='Release notes are unavailable offline.'});
+      return entry;
+    }));
+  }).catch(()=>{releases.textContent='Release notes are unavailable offline.'});
 </script>
 </body>
 </html>
