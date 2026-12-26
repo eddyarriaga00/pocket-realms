@@ -45,6 +45,19 @@ function lanes(w,pts,stationHit){
 }
 for(const [floor,f] of Object.entries(FLOORS)){
   const w=genWorld(f.seed,+floor);
+  if(+floor===1){
+    const {x,y}=w.spawn;
+    assert.equal(w.wards.at(x/T,y/T)?.name,'The Vigil');
+    assert.ok(!w.wards.at(x/T,(y+222)/T,5),'The south exit must clear the summoning radius');
+    for(const type of ['shrine','bell','gate','qboard']){
+      const props=w.objects.filter(o=>o.type===type&&!o.gone);
+      assert.equal(props.length,1,type);
+      const [o]=props;
+      assert.ok(w.grid[Math.floor(o.y/T)*N+Math.floor(o.x/T)].includes(o),type+' missing from Use grid');
+      assert.ok(w.wards.at(o.x/T,o.y/T));
+      assert.ok(!objectHit(o,x,y,6,T),'blocked arrival');
+    }
+  }
   for(const h of w.town.hamlets)sidewalks(w,h);
   const stations=w.town.hamlets.filter(h=>h.fuel).map(h=>({kind:'gas',...h.fuel}));
   assert.equal(stations.length, +floor === 1 && w.town.city ? 2 : 0);

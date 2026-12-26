@@ -77,7 +77,7 @@ export function restoreTerm(stats,quests){
   if(!q)return;
   const on=q.on??={},done=q.done??={};
   // Early builds kept a boolean acceptance flag for value-based goals.
-  if(on.s8&&!record(on.s8))on.s8={base:0};
+  for(const id of ['s8','s10'])if(on[id]&&!record(on[id]))on[id]={base:0};
   if(stats.riftEnc!=null)stats.riftEnc=countOf(stats.riftEnc)??0;
   // A torn ledger can lose more than one stamp. Walk backwards from
   // the last known story lesson, never an errand or an unknown save key.
@@ -138,8 +138,11 @@ export function termChapters(f){
       sys:'Three crosses lifted. Two remain.',
       beat:'Pell caught three names on the back of a receipt while I held the west gate.'
     },
+    s11:{
+      offer:'Mind the sill. See those little pits? Sparks land there all night. I smooth the ash every morning to look for footprints. Since I slipped past the Hollow, yours are the first. Help me put out the sprites before they burn the trail away.'
+    },
     s10:{
-      offer:'I’ve read these three names so often the paper’s warm. Two more, and we can sing the whole marching song. Ring the bell at the shrine. I’ll count the voices. If you’ve already faced the Hollow, tell me what you heard.',
+      offer:'I’ve read these three names so often the paper’s warm. Two more, and we can sing the whole marching song. Ring the bell at the shrine and head south beyond the ward. I’ll count the voices. If you’ve already faced the Hollow, tell me what you heard.',
       done:'Five voices in the echo. I sang the sixth part. Pell’s waving his book out the window like a flag. The way to Cinderfall is open.'
     },
     s1:{

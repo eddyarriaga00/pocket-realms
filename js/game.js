@@ -2540,11 +2540,18 @@ function botArt(b) { // simulated players fire a whirl of their own now and then
 
 /* ---------- the Hollow ---------- */
 let introT = 0;
+// Only a deliberate call survives dawn. Leaving the ward starts a fresh
+// encounter. Never restore an invisible attacker from a mid-fight save.
+function vigilEntry(){
+  const s=P.stats,f=s.lostForest;
+  return FLOOR===1&&f?.campaign&&f.done&&f.college&&!P.cleared[1]&&s.nq?.on?.s10;
+}
 function summonBoss(why) {
   if (boss) return;
   // The story bell stays by the shrine. Its fight starts on open ground.
   if (warded() || nearWard(P.x,P.y,5)) {
     clock.hollowAt=time+2;
+    if(vigilEntry())return;
     const gate=gateAt();
     if(gate && !markOf())setMark({x:gate.x/T,y:gate.y/T,label:'Beyond the ward',bell:true});
     toast('Bell answered. Head beyond the green boundary to start the fight.',3400);
@@ -2554,6 +2561,17 @@ function summonBoss(why) {
   const stag = FLOOR === 2, name = FLOORS[FLOOR].boss;
   const hp = stag ? 460 + P.stats.stags * 90 : FLOOR === 5 ? 1300 + (P.stats.lattice || 0) * 150 : FLOOR === 4 ? 900 + (P.stats.mirrors || 0) * 120 : FLOOR === 3 ? 640 + (P.stats.tides || 0) * 100 : 220 + P.bossKills * 60;
   let sx = P.x, sy = P.y - (stag ? 64 : 70);
+  const entry=vigilEntry();
+  if(entry){
+    delete entry.called;
+    // Spawn on the field side, never behind the player inside the ward.
+    const dir=Math.atan2(P.y-world.spawn.y,P.x-world.spawn.x);
+    for(let i=0;i<12;i++){
+      const a=dir+(i%2?-1:1)*Math.ceil(i/2)*Math.PI/6;
+      const x=P.x+70*Math.cos(a),y=P.y+70*Math.sin(a);
+      if(walkable(x,y)&&!nearWard(x,y,1)){sx=x;sy=y;break}
+    }
+  }
   if (stag) for (let i = 0; i < 12 && !walkable(sx, sy); i++) { const a = i / 12 * Math.PI * 2; sx = P.x + Math.cos(a) * 64; sy = P.y + Math.sin(a) * 50; }
   boss = { kind: stag ? 'stag' : 'hollow', x: sx, y: sy, hp, max: hp, t: 0, rise: 0, phase: 'rise', atkT: 3, step: 0, hit: 0, queue: [], charge: null, rage: false,
     face: 1, pose: 'stand', run: 0, heat: 0.6, dash: null, pant: 0, rear: 0 };
@@ -2562,7 +2580,11 @@ function summonBoss(why) {
   introT = 2.6;
   // One introduction before the first wind-up. Keep the specific bell
   // or night trigger instead of stacking three notices over the fight.
-  if(fieldCombat()&&P.stats.lostForest?.mode!=='hardcore'){
+  if(entry&&P.stats.lostForest.mode!=='hardcore'){
+    // The boss bar already carries the name. Don't queue a second title
+    // over the attack wind-up or announce a false nightfall at midday.
+    toast('Ilsa holds the last note. The earth opens.',1700);
+  }else if(fieldCombat()&&P.stats.lostForest?.mode!=='hardcore'){
     banner('FLOOR BOSS',name.toUpperCase(),why||(stag?'Lord of the burnt wood':'The ground stirs beneath you.'),'warn',1800);
   }else{
     document.body.classList.add('cine');
@@ -2594,10 +2616,10 @@ function hitBoss(n, bot = false, crit = false) {
   boss.hp -= n; const m = (boss.meter ||= { you: 0, them: 0, took: 0, t0: time }); m[bot ? 'them' : 'you'] += n;
   if (!bot) { impacts.push({ x: boss.x + rand(-8, 8), y: boss.y - rand(20, 44), life: 0.16, max: 0.16, big: crit }); boss.hit = 0.1; sfx(crit ? 'crit' : 'hit'); float(boss.x + rand(-10, 10), boss.y - 52, crit ? Math.ceil(n) + '!' : String(Math.ceil(n)), crit ? '#48f5d6' : n > 10 ? '#bfe6ff' : '#92f9e7', crit || n > 10); }
   if (!boss.rage && boss.hp < boss.max / 2 && (boss.hp>0||P.stats.lostForest?.mode==='hardcore')) {
-    boss.rage = true; sfx('roar'); shake(0.6); flash = 0.25; banner('HALF HEALTH', 'ENRAGED', 'It moves faster now. Watch the tells.', 'warn', 2000);
+    boss.rage = true; sfx('roar'); shake(0.6); flash = 0.25; banner('HALF HEALTH', 'ENRAGED', vigilEntry()?'It moves faster. Watch for shades.':'It moves faster now. Watch the tells.', 'warn', 2000);
     for (let i = 0; i < 3; i++) rings.push({ x: boss.x, y: boss.y - 10, r: 40 + i * 24, max: 0.5 + i * 0.15, life: 0.5 + i * 0.15, col: boss.kind === 'stag' ? '#ff8a3a' : '#7be08f' });
     const stag = boss.kind === 'stag';
-    toast(stag ? 'The Cinder Stag blazes! Its charges come in pairs now.' : 'The Hollow is enraged! It calls the shades.', 2600);
+    if(!vigilEntry()||P.stats.lostForest.mode==='hardcore')toast(stag ? 'The Cinder Stag blazes! Its charges come in pairs now.' : 'The Hollow is enraged! It calls the shades.', 2600);
     for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2; enemies.push(mkEnemy(stag ? 'ember' : 'shade', boss.x + Math.cos(a) * 40, boss.y + Math.sin(a) * 30, true)); }
   }
   if (boss.hp <= 0) {
@@ -3045,7 +3067,7 @@ function travel(f) {
     banner('FLOOR ' + f, FLOORS[f].name.toUpperCase(), FLOORS[f].sub, '', 3400); jlog(`Came to Floor ${f}, ${FLOORS[f].name}.`);
     const fresh = Object.values(ARTS).filter(a => a.floor === f && artOpen(a) && !P.feats['art_' + a.key]);
     for (const a of fresh) P.feats['art_' + a.key] = true;
-    if (fresh.length) banner('NEW SKILLS', fresh.map(a => a.name).join(' · '), 'Set them in Phone → Skills, or press 4 and 5', 'level', 3200);
+    if (fresh.length) banner('NEW SKILLS', fresh.map(a => a.name).join(' · '), inTale()?'Choose your skills in Pause → Skills.':'Set them in Phone → Skills, or press 4 and 5', 'level', 3200);
     chat('', `${P.name} reached Floor ${f}, ${FLOORS[f].name}.`, 'sys');
   }, () => enterFloor(f));
 }
@@ -3438,7 +3460,7 @@ function useAction() {
   const gate = nearest('gate', P.x, P.y, 28);
   if (gate && !boss) { const up = !!FLOORS[FLOOR + 1] && !!P.cleared[FLOOR]; { const _a = { k: FLOOR === 1 ? (up ? 'Ascend' : 'Sealed') : up ? 'Gate' : 'Descend', gate }; if (useOk(_a)) return _a; } }
   const bell = nearest('bell', P.x, P.y, 26);
-  if (bell && !boss) { const _a = { k: 'Ring', bell }; if (useOk(_a)) return _a; }
+  if (bell && !boss && !vigilEntry()?.called) { const _a = { k: 'Ring', bell }; if (useOk(_a)) return _a; }
   if (fishing) { const _a = { k: fishing.bite > 0 ? 'Reel!' : 'Wait…' }; if (useOk(_a)) return _a; }
   if(tale){
     const stop=roadStopNear();if(stop&&useOk(stop))return stop;
@@ -3865,6 +3887,18 @@ function use(a0) {
   if (a.k === 'Home') { if (WANTED.stars) { sfx('deny'); toast('Not with the police on you. Lose them first.'); return; } HOME.enter(a.hs, a.i); return; }
   if (a.k === 'Tour') { if (WANTED.stars) { sfx('deny'); toast('The realtor will not show a house to someone with sirens on them.'); return; } HOME.enter(a.hs, a.i); return; }
   if (a.k === 'Buy home') { HOME.buy(a.i); return; }
+  if(a.k==='Ring'&&vigilEntry()){
+    const entry=vigilEntry();
+    if(entry.called||boss||CUTS?.on)return;
+    entry.called=true;
+    clock.hollowAt=time+2;
+    a.bell.rangAt=time;
+    sfx('bell');
+    save();
+    const shrine=world.objects.find(o=>o.type==='shrine');
+    if(shrine)cutPlay('vigil',{gate:a.bell,shrine,after(){delete a.bell.rangAt}});
+    return;
+  }
   if (a.k === 'Ring') { a.bell.rangAt=time; sfx('bell'); summonBoss(FLOOR === 3 ? 'You rang the Tide Bell. The water draws back from the shore.' : FLOOR === 4 ? 'You rang the Glass Bell. Something wearing your face steps out of the light.' : FLOOR === 5 ? 'You rang the last bell. The Lattice stops counting, and turns to look at you.' : FLOOR === 2 ? 'You rang the Ember Bell. The ground cracks open.' : 'You rang the Hollow Bell. Something answers.'); return; }
   if (a.k === 'Reel!' || a.k === 'Wait…') { reel(); return; }
   if (a.k === 'Fish') { castLine(a.w); return; }
@@ -5879,7 +5913,7 @@ function requestWork(q, st) {
   return Math.max(0, Math.min(q.qty, value));
 }
 function requestHint(q) {
-  if(q.ch<=10&&P.stats.lostForest?.college&&nq().on[q.id]&&nqProg(q)<q.n)
+  if(q.ch<=13&&P.stats.lostForest?.college&&nq().on[q.id]&&nqProg(q)<q.n)
     return lessonTask(q).join(' · ');
   if (!q.ask) return q.goal;
   const st = nq().on[q.id];
@@ -5897,6 +5931,7 @@ function localEvent(key) {
 }
 function nqProg(q) {
   const st = nq().on[q.id]; if (!st) return 0;
+  if(q.id==='s10'&&P.stats.lostForest?.college&&P.cleared[1])return q.n;
   // Existing conversation-only chapters were already ready on older saves.
   if (q.ch && q.ask && !st.heard) return q.n;
   if (q.ask) return requestWork(q, st) + q.contacts.filter(id => st.heard?.[id]).length;
@@ -5931,7 +5966,7 @@ function cineStart(n, q, st) {
   if(!P.stats.lostForest?.college && st==='offer' && q.id==='s1' && P.stats.opening?.done && !P.stats.opening.skipped)
     speech="Zero. That’s what my reader says. See the three patches of static past the city lights? Break those slimes and let me scan you again. If that number changes, we’ll know you can grow without a licence.";
   if(!P.stats.lostForest?.college && st==='offer' && q.id==='s2' && bramMemory(P.stats.opening))speech=bramMemory(P.stats.opening)+' '+speech;
-  const register=!!P.stats.lostForest?.college&&q.ch<=10;
+  const register=!!P.stats.lostForest?.college&&q.ch<=13;
   document.body.classList.toggle('registerTalk',register);
   cine = { n, q, st, pages: cinePages(speech), i: 0, k: 0, margin: false, register };
   $('#cine').setAttribute('aria-hidden','false'); document.body.classList.add('scene'); paused = true; holdAtk = false; input.x = input.y = 0;
@@ -6028,7 +6063,7 @@ function renderTalk() {
   const actions = $('#talkBtns');
   actions.dataset.quest = q?.id || '';
   // A skipped last page must never force a turn-in or a permanent engraving.
-  if(st==='ready'&&P.stats.lostForest?.college&&q.ch>=1&&q.ch<=10)
+  if(st==='ready'&&P.stats.lostForest?.college&&q.ch>=1&&q.ch<=13)
     actions.insertAdjacentHTML('beforeend','<button data-talk="bye">Come back later</button>');
   if(P.stats.lostForest?.campaign)actions.insertAdjacentHTML('beforeend','<button data-talk="chat">Just talk</button>');
   if (other) actions.insertAdjacentHTML('beforeend', `<button data-talk="switch">${questState(other) === 'ready' ? '✓ ' : ''}${other.ch ? 'Main story' : 'Side quest'}</button>`);
@@ -7458,7 +7493,7 @@ function updateClock(dt) {
   clock.weatherDay=0;
   clock.t += dt / dayLength();
   if (clock.t >= 1) {
-    clock.t -= 1; clock.day++; duskWarned = false; clock.raidRoll = false; if (clock.hollowAt && !boss) { clock.hollowAt = 0; if(markOf()?.bell)setMark(null); chat('', 'The Hollow sank back at dawn.', 'sys'); }
+    clock.t -= 1; clock.day++; duskWarned = false; clock.raidRoll = false; if (clock.hollowAt && !boss && !vigilEntry()?.called) { clock.hollowAt = 0; if(markOf()?.bell)setMark(null); chat('', 'The Hollow sank back at dawn.', 'sys'); }
     if (!P.dead) { P.stats.nights++; localEvent('nights'); gainXP(20); checkQuest(); checkFeats(); }
     toast(`${seasonOf(clock.day)} · Day ${clock.day}`); chat('', `Day ${clock.day} begins.`, 'sys');
   }
@@ -7466,15 +7501,28 @@ function updateClock(dt) {
   if (!clock.raidRoll && clock.t > 0.36) { clock.raidRoll = true; if ((() => { const q = storyNow(); return q && (q.id === 's9' || q.raid) && nq().on[q.id]; })() ? true : clock.day >= 2 && Math.random() < 0.4) startRaid(); }
   if (!duskWarned && clock.t > sunset(clock.season)-.08 && clock.t < sunset(clock.season)) {
     duskWarned = true; sfx('slamWarn');
-    toast(clock.day % 3 === 0 ? 'Dusk. Something huge stirs in the north tonight...' : 'Dusk is coming. Feed your fire.', 3000);
+    toast(clock.day % 3 === 0 && !westAssignment() && !vigilEntry() ? 'Dusk. Something huge stirs in the north tonight...' : 'Dusk is coming. Feed your fire.', 3000);
   }
   const night=dark(clock.t,clock.season);
   if (night && !clock.night) {
     chat('', 'Night falls.', 'sys'); setTimeout(() => botSay(pick(bots), pick(FLOOR === 2 ? LINES.dusk2 : LINES.dusk)), 1500);
-    if (clock.day % 3 === 0 && !boss) clock.hollowAt = time + 45;
+    if (clock.day % 3 === 0 && !boss && !clock.hollowAt && !westAssignment() && !vigilEntry()) clock.hollowAt = time + 45;
   }
-  if (clock.hollowAt && time > clock.hollowAt && !boss) { if (warded() || nearWard(P.x,P.y,5)) clock.hollowAt = time + 3; else summonBoss(`Night ${clock.day}: the Hollow comes for the light.`); }
-  if (boss && warded() && boss.phase !== 'fade') { retireBossAttacks(); boss = null; $('#bossbar').classList.remove('on'); document.body.classList.remove('boss'); music(clock.night ? 'night' : 'day'); clock.hollowAt = time + 8; toast('The boss retreats. Leave the safe zone to resume the fight.', 3200); }
+  if(clock.hollowAt && time>clock.hollowAt && !boss){
+    if(warded()||nearWard(P.x,P.y,5))clock.hollowAt=time+3;
+    else summonBoss(night?`Night ${clock.day}: the Hollow comes for the light.`:
+      'Beyond the ward, something answers the bell.');
+  }
+  if(boss && warded() && boss.phase!=='fade'){
+    retireBossAttacks(); boss=null;
+    $('#bossbar').classList.remove('on');
+    document.body.classList.remove('boss');
+    music(night?'night':'day');
+    clock.hollowAt=time+8;
+    const call=vigilEntry();
+    if(call)call.called=true;
+    toast('The boss retreats. Leave the ward to face it again.',3200);
+  }
   clock.night = night;
   updateFront(dt);
   updateScore();
@@ -7803,7 +7851,7 @@ function collegeAssignment(){
   const f=P.stats.lostForest;
   if(!f?.campaign||!f.done||!f.college||run)return null;
   const q=storyNow();
-  return q?.ch<=10?q:null;
+  return q?.ch<=13?q:null;
 }
 const lessonOffers={
   s1:['Meet Ilsa at the register','Open your field book before you hunt slimes.'],
@@ -7815,7 +7863,10 @@ const lessonOffers={
   s7:['Find Nettle','Ask what she remembers about Corin.'],
   s8:['First term complete','Take Nettle’s rubbing to Ilsa at the register.'],
   s9:['Take the shield to Pell','Ask the stationer what changed in his ledger.'],
-  s10:['Bring Ilsa the receipt','Tell her which names came back.']
+  s10:['Bring Ilsa the receipt','Tell her which names came back.'],
+  s11:['Find Vara','Look for the keeper of the ash trail in Cinderfall.'],
+  s12:['Ask Vara about the cord','She keeps a knot for every memory.'],
+  s13:['Listen with Vara','Ask what she heard across the valley.']
 };
 function lessonTask(q){
   switch(q.id){
@@ -7830,7 +7881,13 @@ function lessonTask(q){
       if(choir)return ['Find the west gate','Choose Answer at the bell to face the Choir.'];
       return ['Defend the west gate',clock.t<.25?'Reach the bell. Choose Defend at noon or later.':'Choose Defend by the bell. Hold back three waves.'];
     }
-    case 's10':return ['Call the Hollow',clock.hollowAt?'Leave the green boundary.':boss?'Defeat the Hollow.':'Ring the shrine bell and go beyond the ward.'];
+    case 's10':
+      if(boss)return ['The Hollow','Keep clear of the circles. Strike between attacks.'];
+      if(clock.hollowAt)return ['Meet the Hollow',nearWard(P.x,P.y,5)?'Walk south past the ward into open ground.':'Hold your ground. Listen for the answer.'];
+      return ['Call the Hollow','Ring the bell beside the shrine.'];
+    case 's11':return ['Clear the ash trail','Hunt ember sprites outside the ward. Keep the motes.'];
+    case 's12':return ['Warm the cord','Bring Vara five ember motes from the sprites.'];
+    case 's13':return ['A count of three','Hunt char boars on the ash trails.'];
     case 's1':return ['Record slime readings','Defeat slimes beyond the safe streets.'];
     case 's2':return campTask();
     case 's3':return ['Gather slime gel','Hunt slimes for Pell’s ink. Keep four portions.'];
@@ -7867,13 +7924,14 @@ function campTask(){
   return ['Place a '+name,packed(id)?'Open Backpack → Kit and choose Place.':
     'Craft with '+(fire?'3 hide and 4 wood':'6 wood and 3 stone')+'. Place from Backpack → Kit.'];
 }
+const lessonFloor=q=>q.floor||cast.get(q.from)?.floor||1;
 function lessonJournal(q,giver){
   const state=questState(q);
   const pinned=P.stats.trackedQuest;
   const track=state!=='offer'&&pinned&&pinned!==q.id?'<button class="jbtn" data-jtrack="'+q.id+'">Follow this lesson</button>':'';
-  if(FLOOR!==1){
+  if(FLOOR!==lessonFloor(q)){
     const progress=state==='offer'?'':nqProg(q)+'/'+q.n+' · ';
-    return '<p class="jq">'+progress+'Take the Ascent Gate to Floor 1. '+
+    return '<p class="jq">'+progress+'Take the Ascent Gate to Floor '+lessonFloor(q)+'. '+
       (state==='busy'?requestHint(q):'Meet '+giver.name+' there.')+'</p>'+track;
   }
   if(state==='offer'){
@@ -7888,7 +7946,9 @@ function lessonJournal(q,giver){
 }
 function lessonStep(q){
   const active=nq().on[q.id],p=active?nqProg(q):0;
-  const [title,hint]=FLOOR!==1?['Return to Aetheris','Take the Ascent Gate to Floor 1. '+q.title+'.']:
+  const [title,hint]=FLOOR!==lessonFloor(q)?
+    (lessonFloor(q)===2?['Travel to Ashgrove','Take the Ascent Gate to Floor 2. Meet Vara in Cinderfall.']:
+      ['Return to Aetheris','Take the Ascent Gate to Floor 1. '+q.title+'.']):
     !active?lessonOffers[q.id]:p>=q.n?
     ['Return to '+cast.get(q.from).name,q.title+' · Report what you found.']:lessonTask(q);
   return {title,hint,active,p};
@@ -7904,7 +7964,7 @@ function termProfile(){
   const f=P.stats.lostForest;
   if(!f?.campaign||!f.done||!f.college)return '';
   const now=storyNow();
-  if(!now||now.ch>10)return '';
+  if(!now||now.ch>13)return '';
   const done=STORY.filter(q=>q.ch<=7&&nq().done[q.id]);
   const {title,hint}=lessonStep(now);
   return `<div class="sec" data-pane="quests">Aetheris · First term <em>${done.length} / 7 lessons</em></div>
@@ -7922,7 +7982,7 @@ function questTarget() {
   if(!lesson&&!exploringEclipse()&&P.stats.arriving&&FLOOR===1&&!nq().on.s1&&!nq().done.s1)return npcs.find(n=>n.id==='ilsa');
   if(P.stats.trackedQuest&&!nq().on[P.stats.trackedQuest])delete P.stats.trackedQuest;
   const pin=questById.has(P.stats.trackedQuest)?P.stats.trackedQuest:null;
-  if(lesson&&FLOOR!==1&&(!pin||pin===lesson.id))return world.objects.find(o=>o.type==='gate');
+  if(lesson&&FLOOR!==lessonFloor(lesson)&&(!pin||pin===lesson.id))return world.objects.find(o=>o.type==='gate');
   if(lesson&&!pin&&!nq().on[lesson.id])return npcs.find(n=>n.id===lesson.from);
   const id=pin||lesson?.id;
   if (id) {
@@ -7936,9 +7996,11 @@ function questTarget() {
       if (!n && x.t === 'boss') return world.objects.find(o => o.type === 'gate');
       if(x===lesson&&(id==='s8'||id==='s9'))return rift?.west?null:westSite();
       if (x.t === 'trial') return world.trial;
+      if(id==='s10'&&clock.hollowAt&&vigilEntry())
+        return nearWard(P.x,P.y,5)?{x:world.spawn.x,y:world.spawn.y+222}:null;
       if (x.t === 'boss') return boss || world.objects.find(o=>o.type==='bell');
-      if (x.t === 'hunt' || (x===lesson && id==='s3')) {
-        const kind=x.t==='hunt'?x.key:'slime';
+      if (x.t === 'hunt' || (x===lesson && (id==='s3'||id==='s12'))) {
+        const kind=id==='s12'?'ember':x.t==='hunt'?x.key:'slime';
         let target = null;
         for (const e of enemies) if (!e.dead && !e.dying && e.kind === kind && (!target || dist(e,P)<dist(target,P))) target=e;
         if (target) return target;
@@ -8287,7 +8349,7 @@ function draw() {
     ux.fillStyle = f.fuel > 30 ? '#ffb347' : '#ff5a3a'; ux.fillRect(x - w / 2, y - h, w * f.fuel / 100, h);
   }
   const ua = useAction();
-  if (ua.k === 'Ring') { const [x, y] = toS(ua.bell.x, ua.bell.y, 26); label(x, y, 'Ring the bell (Use)', '#7be08f', 10); }
+  if (ua.k === 'Ring' && !vigilEntry()) { const [x, y] = toS(ua.bell.x, ua.bell.y, 26); label(x, y, 'Ring the bell (Use)', '#7be08f', 10); }
   // Pack in projected space. Moving world Y alone can stack every number
   // on one pixel when the camera is behind the opponent.
   for(let i=texts.length-1,drawn=0;i>=0&&drawn<24;i--){
@@ -8334,7 +8396,7 @@ function draw() {
     }
   }
   if (trial) { const D = trialDef(), s = Math.floor(time - trial.start); label(ui.width / 2, ui.height * 0.345, `${D.name.toUpperCase()} · WAVE ${Math.min(D.waves.length + 1, Math.max(1, trial.wave))}/${D.waves.length + 1} · ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, FLOOR === 2 ? '#ffb347' : '#d9c2ff', 12); }
-  if (clock.hollowAt && !boss) { const s = Math.max(0, Math.ceil(clock.hollowAt - time)), wait = warded() || nearWard(P.x,P.y,5); label(ui.width / 2, ui.height * 0.3 + Math.sin(time * 5) * 3 * DPR, wait ? `▲ ${FLOORS[FLOOR].boss.toUpperCase()} WAITS OUTSIDE ▲` : `▲ ${FLOORS[FLOOR].boss.toUpperCase()} APPROACHES · ${s}s ▲`, FLOOR === 2 ? '#ffb347' : '#7be08f', 12); }
+  if (clock.hollowAt && !boss && !vigilEntry()) { const s = Math.max(0, Math.ceil(clock.hollowAt - time)), wait = warded() || nearWard(P.x,P.y,5); label(ui.width / 2, ui.height * 0.3 + Math.sin(time * 5) * 3 * DPR, wait ? `▲ ${FLOORS[FLOOR].boss.toUpperCase()} WAITS OUTSIDE ▲` : `▲ ${FLOORS[FLOOR].boss.toUpperCase()} APPROACHES · ${s}s ▲`, FLOOR === 2 ? '#ffb347' : '#7be08f', 12); }
 }
 // the corners the HUD owns on a phone: the status block top left, the minimap and party column down the right. World
 // labels and speech bubbles that would land there are skipped, so names never sit on top of the portraits.
@@ -10876,6 +10938,9 @@ function load() {
       restoreWinter(forest);
     }
     restoreTerm(P.stats,questById);
+    // A signed roster is proof of passage even in an incomplete export.
+    // Don't manufacture kills, replay rewards or touch a classic ledger.
+    if(forest?.campaign&&forest.done&&forest.college&&P.stats.nq?.done?.s10)P.cleared[1]=true;
     restoreLectures(P.stats);
     if(forest?.campaign&&forest.edition===1){
       // Older bow-only equipment lists can predate the buried sword.
@@ -10929,6 +10994,11 @@ function load() {
     if (s.wv !== 3) { P.floors = {}; P.x = world.spawn.x; P.y = world.spawn.y + 48; if (P.stats.disc) P.stats.disc = {}; } // the island was redrawn round the city (v0.33): old camps and positions no longer fit, so start on the plaza with everything you carry
     restoreFloor(P.floors[FLOOR]);
     if ((s.floor || 1) !== FLOOR || (blocked(P.x, P.y, 4) && !(s.wv===3&&recoverStoryPosition(forest)))) { const g = world.objects.find(o => o.type === 'gate') || world.spawn; P.x = g.x; P.y = g.y + 16; }
+    const call=vigilEntry();
+    if(call?.called){
+      if(nearWard(P.x,P.y,5))clock.hollowAt=time+2;
+      else delete call.called;
+    }
     return true;
   } catch (e) { saveSuspended=saveWarning=true;
     console.warn('Save could not load',e);

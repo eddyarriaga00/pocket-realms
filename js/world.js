@@ -724,6 +724,15 @@ function* worldSteps(seed,floor){
     town.houses=town.houses.filter(h=>!h.later); town.was=c;
     /* Old systems still ask where the city is. They are answered with a place that has no streets, no blocks and no extent, so they find nothing to do. */
     town.city=null;
+    // The plaza teardown also removed all four working shrine props.
+    // Append them after compaction so existing harvest and chest indices
+    // stay put. Leave the register, spawn and guest arrivals unobstructed.
+    town.vigil={x:spawn.x/T,y:spawn.y/T-1.5};
+    const shrine=(type,dx,dy,r)=>add({type,x:spawn.x+dx,y:spawn.y+dy,r,solid:true});
+    shrine('shrine',0,-86,8);
+    shrine('bell',48,-72,7);
+    shrine('gate',-54,-74,10);
+    shrine('qboard',103,-51,7);
   }
   const wards=settlements(town,coast,sites,N);
   const read=(arr,x,y)=>x<0||y<0||x>=N*T||y>=N*T?0:arr[Math.floor(y/T)*N+Math.floor(x/T)];

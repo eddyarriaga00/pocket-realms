@@ -54,6 +54,7 @@ import { coastLights } from './coast.js';
 // this module reads that state every frame and draws it as a third-person 3D scene with Three.js.
 // Game (x, y) in pixels becomes (x / 16, height, y / 16); 16 px (one tile) is one unit, and a person is about 1.7 units tall.
 import * as T from 'three';
+import {choirHollow} from './choir-hollow.js';
 import {makeWestGate,gateShot} from './west-gate.js';
 import {frameKeepsake} from './cottage-keepsakes.js';
 import { mergeGeometries as mergeGeo } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -5083,7 +5084,7 @@ export async function createR3D(G) {
       // projectile origin (34 world pixels above the feet).
       const storyScale=P.stats.lostForest?.campaign&&P.stats.lostForest.mode!=='hardcore';
       if (b.kind === 'stag') beast(b, () => stag({ coat: '#3a2a28', belly: '#5a4038', dark: '#1a1418', antler: '#ff8a3a', glow: true, eye: '#ffd23a' }), b.x, b.y, dt, t, { scale: (storyScale?1.12:1.85) * (0.3 + 0.7 * clamp(b.rise)), fade: fd, rear: b.rear || 0, low: b.dash ? 1 : 0, yaw: b.dash ? Math.atan2(Math.cos(b.dash.a ?? 0), Math.sin(b.dash.a ?? 0)) : yaw });
-      else beast(b, () => hollow(FL === 3 ? { cloak: '#1f6c68', glow: '#bfe6ff' } : FL === 4 ? { cloak: '#9aa6c4', dark: '#5a6688', glow: '#ffd23a' } : FL === 5 ? { cloak: '#4a3080', glow: '#ffd88a' } : {}), b.x, b.y, dt, t, { scale: storyScale ? .81 : 1.25, fade: fd, lift: (clamp(b.rise) - 1) * 6, yaw }); }
+      else beast(b, () => storyScale&&FL===1 ? choirHollow(G.gentle) : hollow(FL === 3 ? { cloak: '#1f6c68', glow: '#bfe6ff' } : FL === 4 ? { cloak: '#9aa6c4', dark: '#5a6688', glow: '#ffd23a' } : FL === 5 ? { cloak: '#4a3080', glow: '#ffd88a' } : {}), b.x, b.y, dt, t, { scale: storyScale ? .81 : 1.25, fade: fd, lift: (clamp(b.rise) - 1) * 6, yaw }); }
     const pet = G.pet;
     if(quietAnimals){
       if(pet)restAnimal(pet);
@@ -6544,7 +6545,18 @@ export async function createR3D(G) {
       }
     }else if(!G.cine)pageK=-1;
     const gateFilm=cutRequest?.cam?.startsWith('gate');
-    if(gateFilm){
+    const vigilFilm=cutRequest?.cam?.startsWith('vigil');
+    if(vigilFilm){
+      const {B:b,cam}=cutRequest,u=G.gentle?.5:cutRequest.u;
+      const bell=cam==='vigilBell',wide=cam==='vigilChoir';
+      const x=b.x/TS,z=b.y/TS,y=gy(b.x,b.y);
+      const dist=(bell?1.28:wide?2.08:1.22)*Math.max(1,.78/camera.aspect)/Math.tan(camera.fov*Math.PI/360);
+      const a=bell?-.53+.33*u:wide?.57-.25*u:-.5+.7*u;
+      camera.position.set(x+Math.sin(a)*dist,y+(bell?1.06:wide?1.7:4.7)+(wide?.66*u:0),z+Math.cos(a)*dist);
+      cutLook.set(x,y+(bell?1.35:wide?.95:.87),z);
+      cutHideE=P;
+      look=cutLook;
+    }else if(gateFilm){
       const b=cutRequest.B;
       gateShot(camera,cutLook,cutRequest,b.x/TS,gy(b.x,b.y-2*TS),b.y/TS-2);
       cutHideE=P;
@@ -7083,7 +7095,7 @@ export async function createR3D(G) {
     if(storyCamera||notebook?.root.visible||lace?.visible)shoreAction(storyCamera,chars.get(P)?.ch);
     if(!collegePerformance&&storyCamera?.performance)collegePerformance=collegeActions(scene);
     collegePerformance?.(storyCamera,chars.get(P)?.ch,chars.get(sen)?.ch,camera,gy,P,G.gentle);
-    groundPeople(woodland||handcart?.visible); creatures(dt, t,gateFilm);
+    groundPeople(woodland||handcart?.visible); creatures(dt, t,gateFilm||vigilFilm);
     // Keep the current sign sweep and TV image when motion is reduced.
     if (!G.gentle) CTIME.value += weatherDt;
     tickGlow(nightK, t);

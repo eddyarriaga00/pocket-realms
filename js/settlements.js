@@ -8,6 +8,7 @@ export function settlements(town,coast,sites,N) {
     for(let i=Math.max(0,Math.floor(y-ry)-6);i<=Math.min(N-1,Math.ceil(y+ry)+6);i++)rows[i].push(z);
   }
   const c=town.city;
+  if(town.vigil)add(town.vigil.x,town.vigil.y,8,8,'The Vigil','shrine');
   if(c)add(c.si+.5,c.sj+.5,c.EXT+2,c.EXT+2,'City','city');
   for(const h of town.hamlets)add(h.i+.5,h.j+.5,15,12,h.name,'town');
   for(const q of coast){

@@ -46,7 +46,8 @@ export async function installVigil(g,type,G){
   if(type==='bell'){
     const [,bell,clapper]=objects;
     u.tick=(t,o)=>{
-      const elapsed=t-(o?.rangAt??-10);
+      const shot=G.cut;
+      const elapsed=shot?.cam==='vigilBell'?shot.u*2.8:t-(o?.rangAt??-10);
       const swing=G.gentle||elapsed<0||elapsed>4?0:Math.exp(-elapsed*1.17);
       bell.rotation.x=.48*swing*Math.sin(elapsed*8);
       clapper.rotation.x=.68*swing*Math.sin(elapsed*8-1.23);
@@ -71,8 +72,16 @@ export async function installVigil(g,type,G){
     g.add(echoes);
     u.releaseVigil=()=>echoes.dispose();
     u.tick=t=>{
-      const elapsed=t-(bell?.rangAt??-10);
-      echoes.count=elapsed<0||elapsed>4?0:G.gentle?5:Math.min(5,Math.floor(elapsed*5));
+      const shot=G.cut;
+      // Three names on Pell's receipt, then two replies. Ilsa takes
+      // the last part. Keep the candles in step even on a long-text cut.
+      if(shot?.cam==='vigilBell')echoes.count=G.gentle?2:Math.min(2,Math.floor(shot.u*4));
+      else if(shot?.cam==='vigilFlames')echoes.count=G.gentle?4:2+Math.min(2,Math.floor(shot.u*5));
+      else if(shot?.cam==='vigilChoir')echoes.count=5;
+      else{
+        const elapsed=t-(bell?.rangAt??-10);
+        echoes.count=elapsed<0||elapsed>4?0:G.gentle?5:Math.min(5,Math.floor(elapsed*5));
+      }
       echoes.visible=echoes.count>0;
       stone.rotation.y=G.gentle?0:t*.39;
       stone.position.y=1.732+(G.gentle?0:.047*Math.sin(t*1.8));

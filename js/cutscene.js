@@ -23,6 +23,11 @@ export function initCuts(api) {
     return {cam,a:'hero',b:'gate',dur:2.8,line:{who,text,col:'#f1c4ce'},on:ring?()=>sfx('bell'):null};
   }
   const SCENES = {
+    vigil:()=>[
+      gateLine('vigilBell',heroName(),'Corin. Ansel. Rue.'),
+      {...gateLine('vigilFlames','Two more voices','Here. We’re still here.'),b:'shrine',on:()=>sfx('bellFar')},
+      {...gateLine('vigilChoir','Ilsa','Five. I’ve got the sixth. Draw it south!'),b:'shrine',on:()=>sfx('bellFar')}
+    ],
     rollCall:()=>[
       gateLine('gateWide','A voice beyond the stones','Ilsa?'),
       gateLine('gateBell',heroName(),'She sent me. Who’s taking the roll?'),

@@ -22,7 +22,19 @@ function signature(w){
 }
 for(const [id,digest] of Object.entries(expected)){
   const floor=Number(id),seed=FLOORS[floor].seed;
-  assert.equal(signature(genWorld(seed,floor)),digest);
+  const built=genWorld(seed,floor);
+  // Check the complete restored clearing, and independently compare every
+  // original object index and grid bucket with the pre-Vigil save fixture.
+  const full=floor===1?'2d895fee3270de31150a66818dab82891a0b6f828792006d49c848e3477c4317':digest;
+  assert.equal(signature(built),full);
+  if(floor===1){
+    const tail=built.objects.slice(-4);
+    assert.deepEqual(tail.map(o=>o.type),['shrine','bell','gate','qboard']);
+    const {vigil,...town}=built.town;
+    const wards={zones:built.wards.zones.filter(z=>z.kind!=='shrine')};
+    const grid=built.grid.map(cell=>cell.length?cell.filter(o=>!tail.includes(o)):cell);
+    assert.equal(signature({...built,town,wards,grid,objects:built.objects.slice(0,-4)}),digest);
+  }
   const stages=[];
   const w=await openingWorld(seed,floor,async stage=>{
     stages.push(stage);
@@ -30,6 +42,6 @@ for(const [id,digest] of Object.entries(expected)){
   });
   assert.deepEqual(stages,[...stages].sort((a,b)=>a-b));
   assert.ok(stages.every(x=>x>0&&x<20));
-  assert.equal(signature(w),digest);
+  assert.equal(signature(w),full);
   console.log('Floor',id,'matched across both builders,',stages.length,'startup yields');
 }
