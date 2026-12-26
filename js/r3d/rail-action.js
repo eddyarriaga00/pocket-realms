@@ -94,8 +94,10 @@ export function railAction(scene){
       }
       if(grains.visible)grains.instanceMatrix.needsUpdate=true;
     }
-    reach(ch,'R',wrist,1,pole.set(-.35,-1,.45));
-    fist(ch,'R',.72);
+    // He opens his fingers and drops the hand once the burr is free.
+    const release=pick?smooth(t,2.28,3.41):0;
+    reach(ch,'R',wrist,1-release,pole.set(-.35,-1,.45));
+    fist(ch,'R',.72*(1-release));
     const hand=ch.bones['DEF-handR'];
     if(!hand)return;
     hand.getWorldPosition(wrist);

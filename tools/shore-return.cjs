@@ -31,9 +31,39 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       const move=(x,y)=>p.evaluate(([x,y])=>{Object.assign(__game.P,{x:x*16,y:y*16,swim:false})},[x,y]);
       const use=label=>p.tap('#bUse:has-text("'+label+'")');
       const next=()=>p.tap('#forestScene footer button');
+      const frame=async(name,point,tag)=>{
+        await p.waitForSelector('#forestScene[open]');
+        const state=await p.evaluate(async ({name,point})=>{
+          for(let i=0;i<4;i++)await new Promise(requestAnimationFrame);
+          const {scene,T,camera}=__r3;
+          const subject=scene.getObjectByName(name);
+          if(!subject)throw Error('Missing '+name);
+          const v=subject.localToWorld(new T.Vector3(...point)).project(camera);
+          let shown=true;
+          for(let node=subject;node;node=node.parent)shown=shown&&node.visible;
+          const meshes=[];
+          scene.traverseVisible(obj=>{
+            if(/Burned ferry|Ferry landing|Retreating tide/.test(obj.name))
+              meshes.push([obj.name,obj.geometry.attributes.position.count/3]);
+          });
+          return {shown,ndc:v.toArray(),meshes};
+        },{name,point});
+        assert.ok(state.shown,name);
+        const [x,y,z]=state.ndc;
+        assert.ok(Math.abs(x)<.97&&y>-.45&&y<.9&&Math.abs(z)<=1,JSON.stringify(state));
+        if(tag==='steps'){
+          assert.equal(state.meshes.length,2,'only two static batches after reload');
+          console.log(id,state.meshes);
+        }
+        if(process.env.SHOTS){
+          await p.waitForTimeout(1200);
+          await p.screenshot({path:process.env.SHOTS+'/'+id+'-'+tag+'.jpg'});
+        }
+      };
       await p.goto((process.env.BASE||'http://127.0.0.1:8203')+'/play.html');
       await start();
       if(id==='rail'){
+        await frame('Kasumi muzzle',[0,.04,.1],'mare');
         await p.tap('#forestScene footer button:has-text("palm")');
         await p.waitForSelector('#quest:has-text("The deer path")');
         assert.equal((await read()).dawn.trust.Kasumi,2);
@@ -43,9 +73,13 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         await p.waitForSelector('#storyHint:has-text("then choose Track")');
         await p.tap('#bRide');
         await p.waitForFunction(()=>!__game.P.riding&&!__game.P.mount);
-        await use('Track');await next();
+        await use('Track');
+        await frame('Elena’s blue stitches',[0,-.26,0],'linen');
+        await next();
         await move(472.2,217.2);
-        await use('Survey');await next();
+        await use('Survey');
+        await frame('Burned ferry • broken frames',[0,.56,0],'hull');
+        await next();
       }
       if(id==='ferry'){
         assert.equal((await read()).storyPlace.label,'The burned ferry');
@@ -55,12 +89,14 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         await p.waitForSelector('#forestScene.choice');
         await p.reload();await start();
         assert.match(await p.innerText('#forestScene p'),/chisel/);
+        await frame('Ferry landing • five low steps',[.58,.16,.31],'steps');
         await p.tap('#forestScene footer button:has-text("'+(id==='rail'?'Amelia':'Daniel')+'")');
       }
       await p.waitForSelector('#quest:has-text("Bring Kasumi back")');
       assert.equal(await p.locator('#forestScene[open]').count(),0);
       await move(444.7,205.1);await use('Groom');
       await p.waitForSelector('#forestScene:has-text("salt dries")');
+      await frame('Kasumi muzzle',[0,.04,.1],'groom');
       await next();
       await p.waitForSelector('#quest:has-text("The road out")');
       await p.reload();await start();

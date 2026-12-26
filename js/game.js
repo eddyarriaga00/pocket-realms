@@ -12696,6 +12696,10 @@ const G3 = {
       shot.y=wide?.84:.51;
     }
     const part=page.scenePart,index=page.pageIndex;
+    if(shot.action==='stitches'||shot.action==='ferry'){
+      shot.elapsed=seconds;
+      shot.page=index;
+    }
     const f=P.stats.lostForest;
     const atGate=f?.publicExam&&f.step===21&&!f.hall&&!f.interlude&&f.line===0;
     const performanceId=atGate?'goodbye':sc.id==='inspect-starHall:shelf'?'book':

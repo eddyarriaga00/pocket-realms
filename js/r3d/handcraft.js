@@ -30,10 +30,10 @@ function workshop(){
   function turn(x,y,z,profile,color,n=16){
     place(new T.LatheGeometry(profile.map(([r,h])=>new T.Vector2(r,h)),n),color,x,y,z);
   }
-  function rod(a,b,r,color,end=r,n=6){
+  function rod(a,b,r,color,end=r,n=6,open=false){
     const from=new T.Vector3(...a),to=new T.Vector3(...b);
     const center=from.clone().lerp(to,.5);
-    const g=new T.CylinderGeometry(end,r,from.distanceTo(to),n);
+    const g=new T.CylinderGeometry(end,r,from.distanceTo(to),n,1,open);
     g.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),to.sub(from).normalize()));
     place(g,color,center.x,center.y,center.z);
   }
@@ -201,4 +201,146 @@ export function stableBrush(){
   rod([-.045,0,-.03],[-.045,0,.03],.011,0x533020);
   rod([-.045,0,.03],[-.01,0,.05],.011,0x533020);
   return finish('Grooming brush');
+}
+
+// The old ferry lies on its side. A single batch includes the broken frames,
+// clinker planks, wet gunwale, pegs and the far end of the mooring line.
+export function ferryBones(){
+  const {place,rod,finish}=workshop();
+  const hull=['#51413c','#433638','#604d42'];
+  function frame(i,side,t){
+    const z=i*.52-1.82, w=1-.21*z*z;
+    return [side*(.13+.68*Math.sin(t*1.43))*w,.1+(.74+.14*z*z)*t*t,z+.08*t*z];
+  }
+  rod([0,.11,-2.17],[0,.09,2.18],.105,hull[1],.08);
+  for(let i=0;i<8;i++){
+    for(const side of [-1,1]){
+      const broken=side<0?[1,4,6].includes(i):i===3;
+      const limit=broken?(i===4?2:3):5;
+      for(let j=0;j<limit;j++){
+        const p=frame(i,side,j/5),q=frame(i,side,(j+1)/5);
+        rod(p,q,.056,hull[i%3],j===limit-1&&broken ? .023 : .054,6,j<limit-1);
+      }
+      if(!broken){
+        const [x,y,z]=frame(i,side,1);
+        rod([x,y-.02,z],[x,y+.016,z],.048,'#977c59',.024);
+      }
+      if(i===7)continue;
+      for(let j=1;j<=4;j++){
+        if(side<0&&(j>1&&i>0&&i<6||j>2&&i>0)||side>0&&j>2&&i===3)continue;
+        const p=frame(i,side,j/5),q=frame(i+1,side,j/5);
+        p[0]+=side*.037;q[0]+=side*.037;
+        rod(p,q,.073,hull[(i+j)%3],.071,5,i<6&&j<3);
+      }
+    }
+  }
+  // Lift the bow above the water and break the stern down to splinters.
+  rod([0,.08,-1.81],[0,1.42,-2.36],.12,hull[2],.064,7);
+  for(const side of [-1,1]){
+    for(let j=1;j<=5;j++)rod(frame(0,side,j/5),[0,.07+.267*j,-1.82-j*.106],.067,hull[j%3],.048);
+    for(let j=1;j<5;j++)rod(frame(7,side,j/5),[0,.06+.248*j,1.91+j*.061],.07,hull[j%3],.037);
+  }
+  for(const i of [1,3,5]){
+    const a=frame(i,-1,.5),b=frame(i,1,.5);
+    rod(a,b,.063,hull[2],.053,4);
+  }
+  rod([0,.09,1.87],[.11,1.25,2.14],.091,hull[0],.052);
+  for(let i=0;i<4;i++)place(new T.TorusGeometry(.081,.018,5,12).rotateX(1.32),'#94755b',.081,.89+i*.033,2.05);
+  return finish('Burned ferry • broken frames');
+}
+
+// Each tread projects from a different face of the rock. Small pale chisel
+// strikes under the lip pick up the light even when the return is at night.
+export function ferryLanding(){
+  const {place,rod,finish}=workshop();
+  const shale=['#696574','#645f6c','#545465','#434756','#434857'];
+  for(let i=0;i<5;i++){
+    const x=i*.295,y=.34-i*.089,z=.044*Math.sin(i*2.3);
+    const step=new T.CylinderGeometry(.5,.64,.76,8).rotateY(.39).scale(.341,1,.89);
+    place(step,shale[i],x,y-.404,z);
+    place(new T.CylinderGeometry(.5,.53,.026,8).rotateY(.39).scale(.348,1,.916),['#92897f','#827e77','#7a756c','#6b6c67','#595e5c'][i],x,y-.013,z);
+    for(let j=0;j<4;j++){
+      const p=x-.079+.046*j+.01*Math.sin(i+j);
+      const end=z+.281+.037*Math.cos(j*3.45+i);
+      rod([p,y+.003,z+.365],[p+.019,y+.003,end],.009,'#383037',.004,4);
+      rod([p+.007,y+.005,z+.365],[p+.026,y+.005,end],.005,'#ecd2a9',.002,4);
+    }
+    for(const side of [-1,1]){
+      const stone=new T.IcosahedronGeometry(1).scale(.277,.273,.224).rotateX(i*.42);
+      place(stone,shale[(i+1)%5],x,y-.241,z+side*.575);
+    }
+  }
+  for(let i=0;i<39;i++){
+    const r=.017+.006*(i%5);
+    const z=i%2?.72:-.71;
+    place(new T.OctahedronGeometry(r).scale(1.1,.7,1),shale[i%5],(i*17%39)/39,.02-i%3*.017,z+.09*Math.sin(i*3.43));
+  }
+  // A broad sill at the normal water line gives the crouch a solid footing.
+  place(new T.CylinderGeometry(.48,.62,.19,8).scale(1.14,1,1.27),'#544f50',-.45,-.275,.38);
+  const post=[.29,-.08,-.65];
+  rod(post,[.26,1.01,-.71],.096,'#64493a',.082,10);
+  rod([.26,1.01,-.71],[.258,1.016,-.712],.081,'#a18058',.08,10);
+  for(let i=0;i<6;i++)place(new T.TorusGeometry(.101,.021,5,12).rotateX(1.51),i%2?'#c49c6d':'#9e784f',.269,.62+.038*i,-.696);
+  rod([.2,.8,-.62],[.16,.44,-.53],.02,'#af8655');
+  for(let i=0;i<5;i++)rod([.16,.44,-.53],[.117+i*.021,.367-.013*(i%2),-.51],.005,'#c19768',.003);
+  // The line dives under the tide before it reaches the remains.
+  const point=t=>[.31+1.88*t,.718-.55*t-.94*t*t,-.69-.16*t];
+  for(let i=0;i<9;i++){
+    rod(point(i/9),point((i+1)/9),.019,i<5?'#ad8359':'#594233');
+  }
+  return finish('Ferry landing • five low steps');
+}
+
+export function clinicMarker(){
+  const {place,rod,finish}=workshop();
+  rod([0,-.55,0],[.1,1.9,0],.134,'#584335',.082,8);
+  rod([.1,1.87,0],[.34,3.3,-.17],.083,'#69513e',.04);
+  rod([.067,1.16,.02],[-.35,1.4,.4],.06,'#63483b',.041);
+  rod([-.35,1.4,.4],[-1.2,1.37,.69],.042,'#84614b',.015);
+  for(let i=0;i<3;i++){
+    const y=i===0?1.38:1.69+.46*i;
+    const x=i===0?-.98:.1,z=i===0?.61:0;
+    const sign=i===2?1:-1;
+    rod([x,y,z],[x+.51*sign,y+.23,z],.029,'#694939',.009);
+    for(let j=0;j<13;j++){
+      const leaf=new T.OctahedronGeometry(1).scale(.102,.019,.048).rotateZ(.27+j*.14).rotateY(j*2.4);
+      place(leaf,['#688341','#427453','#ab8b46'][j%3],x+sign*(.24+.03*j),y+.13+j*.013,z+.09*Math.sin(j*2.4));
+    }
+  }
+  for(let i=0;i<4;i++)place(new T.TorusGeometry(.05,.019,5,12).rotateY(1.86),i===1?'#4270aa':'#eee2c8',-.687+i*.031,1.388,.497);
+  rod([-.96,1.39,.603],[-1.36,1.27,.705],.019,'#63483b',.002);
+  const tree=finish('Clinic linen • trail fork');
+  const tail=workshop();
+  for(let j=0;j<2;j++){
+    const edge=j?1:-1;
+    for(let i=0;i<(j?8:11);i++){
+      const x=edge*(.035+i*.012),y=-i*.053-.026,z=.025*Math.sin(i*.76+j);
+      tail.place(new T.BoxGeometry(.096,.059,.008).rotateZ(edge*.22).rotateX(.32*Math.cos(i*.76+j)),i%3?'#dccdae':'#cdbb9b',x,y,z);
+      tail.rod([x-.019,y+.016,z+.01],[x+.019,y-.016,z+.01],.006,'#275297');
+      tail.rod([x+.019,y+.016,z+.01],[x-.019,y-.016,z+.01],.006,'#275297');
+    }
+  }
+  for(let i=0;i<8;i++){
+    const x=-.19+.011*i;
+    tail.rod([x,-.546,.005],[x-.01,-.568-.012*Math.sin(i*5),.003],.003,'#dccdae',.001,4);
+  }
+  const strip=tail.finish('Elena’s blue stitches');
+  strip.position.set(-.64,1.38,.5);
+  tree.add(strip);
+  return {tree,strip};
+}
+
+// Lace at the edge of the last two steps. Only the discovery shot needs
+// this mesh. Move one batch over the existing water, without a second pass.
+export function tideLace(){
+  const {place,finish}=workshop();
+  for(let i=0;i<43;i++){
+    const a=i*.079-1.59;
+    const r=.84+.032*Math.sin(i*.46)+.018*Math.sin(i*1.83);
+    const flake=new T.OctahedronGeometry(1).scale(.022,.008,.025+.017*Math.cos(i*.67)).rotateY(-a);
+    place(flake,i%3?'#b3cfdb':'#edf2df',Math.cos(a)*r,0,Math.sin(a)*r);
+  }
+  const lace=finish('Retreating tide');
+  lace.castShadow=lace.receiveShadow=false;
+  return lace;
 }

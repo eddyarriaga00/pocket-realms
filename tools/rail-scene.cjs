@@ -1,7 +1,7 @@
 // Exercise the art changes without spending or changing a player's save.
 const {webkit}=require('playwright'),assert=require('node:assert/strict');
 (async()=>{
-  const b=await webkit.launch();
+  const b=await webkit.launch({executablePath:process.env.WEBKIT});
   try{
     const p=await b.newPage({viewport:{width:435,height:640},hasTouch:true,isMobile:true,serviceWorkers:'block'});
     const errors=[];
@@ -22,7 +22,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
           document.querySelector('#forestScene')?.remove();
           const seen={mareWater:true};
           if(action==='brush')Object.assign(seen,{mareCare:true,eastTrack:true,wreck:true});
-          Object.assign(f,{step:5,age:12,cuts:3,dawn:{},seen,interlude:true,line:0,edition:1});
+          Object.assign(f,{step:5,age:12,cuts:3,dialogueStop:action==='drink'?'mareCare':'railHome',dawn:{},seen,interlude:true,line:0,edition:1});
           Object.assign(P,{x:444*16,y:206*16});
           if(action==="graze")greet();else playRail();
           Object.defineProperty(document.querySelector('#forestScene'),'pageStart',{get:()=>performance.now()-offset*1000,set:()=>{}});
@@ -37,7 +37,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         return [viewShot().action,mesh.visible,point.toArray(),hand.toArray(),hand.distanceTo(point),viewShot().key];
       },[action,t]);
       console.log(state,errors);
-      await p.screenshot({path:'/tmp/'+action+t+'.jpg'});
+      if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/'+action+t+'.jpg'});
       assert.equal(state[0],action);
       if(action==='burr'&&t===4){
         assert.equal(state[5],'listen');

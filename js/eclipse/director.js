@@ -108,8 +108,15 @@ export function chapterShot(f, image, title, index, x, z, cast) {
     const mare=f.dawn?.mareAt||{x:444.7,y:205.1};
     return frame((mare.x+x)/2,(mare.y+z)/2,.88,4.25,.15,1.08);
   }
-  if (f.step===5 && image==='river' && x>465)
-    return frame(475.6,218.6,-1.96,index?4.2:6.3,index?.16:.36,.48);
+  if(f.step===5 && image==='bank' && f.dialogueStop==='eastTrack')
+    return {...frame(462.02,209.62,.13,2.16,.17,1.32),snap:true,action:'stitches'};
+  if(f.step===5 && image==='river' && (f.dialogueStop==='wreck'||x>465)){
+    // Establish the rope and hull, then cut along the treads from the
+    // water side. Both angles stay clear of the crouching player's head.
+    const shot=index?frame(473.67,217.71,-.34,2.82,.8,-.15):
+      frame(473.78,217.94,-1.07,4.81,.51,-.11);
+    return {...shot,snap:true,action:'ferry'};
+  }
   if (f.step===9 && f.seen?.shelter && image==='desk')
     return frame(411.9,200.8,1.36,4.7,.23,1);
   if (image === 'academy' && f.step >= 18) return frame(416.5,191.6,.15,6.3,.12,2);
@@ -157,10 +164,10 @@ export function springShot(index,seconds,mare,still){
 const railFrames={
   graze:[.64,-1.14,2.92,.14,.95],
   offer:[.93,-.63,1.95,.18,.64],
-  drink:[.58,-1.18,2.58,.24,.74],
-  burr:[.12,-.85,1.98,.14,.97],
-  listen:[.75,-.73,2.45,.12,1.23],
-  brush:[.72,-.89,2.12,.14,.97]
+  drink:[.48,-1.28,2.98,.21,.61],
+  burr:[.34,-1.13,2.79,.11,1.08],
+  listen:[.72,-.89,2.61,.1,1.27],
+  brush:[.83,-1.14,2.48,.19,.92]
 };
 export function railShot(part,index,seconds,mare,still=false){
   const action=part==='firstMare' ? (index===0?'graze':'offer') :
