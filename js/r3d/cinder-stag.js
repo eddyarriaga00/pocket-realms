@@ -1,35 +1,13 @@
 // The antlers grow like burnt branches. Bake by bone once. Only the hinges,
 // gait and heat change from frame to frame, including during the two inserts.
 import * as T from 'three';
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {sculptKit} from './sculpt.js';
 
 let parts;
 function sculpt(){
-  const geo={},chunks=[],up=new T.Vector3(0,1,0);
+  const {geo,add,bake,mass,bone}=sculptKit();
   const soot=0x231b28,fur=0x633433,rust=0x9b4c37,ash=0x493039,clay=0xd78a57,
     ivory=0xffdda0,black=0x120f1b,brass=0xd6964b,hot=0xff862b;
-  function add(g,col,x,y,z){
-    const tint=new T.Color(col),count=g.attributes.position.count;
-    if(!g.index)g.setIndex(Array.from({length:count},(_,i)=>i));
-    const colors=new Float32Array(count*3);
-    for(let i=0;i<count;i++)tint.toArray(colors,i*3);
-    g.setAttribute('color',new T.BufferAttribute(colors,3));
-    chunks.push(g.translate(x,y,z));
-  }
-  function bake(name){
-    geo[name]=mergeGeometries(chunks);
-    for(const g of chunks)g.dispose();
-    chunks.length=0;
-  }
-  function mass(col,x,y,z,w,h,d,pitch=0,roll=0){
-    add(new T.SphereGeometry(1,10,7).scale(w,h,d).rotateX(pitch).rotateZ(roll),col,x,y,z);
-  }
-  function bone(col,a,b,r,R=0){
-    const v=new T.Vector3(...b).sub(new T.Vector3(...a));
-    const g=new T.CylinderGeometry(R,r,v.length(),7);
-    g.applyQuaternion(new T.Quaternion().setFromUnitVectors(up,v.normalize()));
-    add(g,col,(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2);
-  }
   // Spine origin above the pelvis. Brisket and rump have different widths.
   mass(ash,0,.02,.55,.39,.41,1);
   mass(fur,0,.015,.04,.42,.46,.46);

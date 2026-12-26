@@ -32,6 +32,15 @@ export function initCuts(api) {
       gateLine('gateBell','The Lattice','Ten thousand and one.',true),
       gateLine('gateWide',heroName(),'That’s the number Pell wrote down for me.')
     ],
+    tideBell:()=>[
+      gateLine('vigilBell','Wren','Thirty-eight. Thirty-nine.'),
+      {...gateLine('vigilFlames','Ilsa','Wren, there’s a blank beside the last name.'),b:'shrine',on:()=>sfx('bellFar')},
+      {...gateLine('vigilChoir',heroName(),'Leave it open. I’m going out past the ward.'),b:'shrine'}
+    ],
+    fortyNames:()=>[
+      gateLine('tideCoat','Jun','That one. He fixed the strap on my bag.'),
+      gateLine('tideHelm',heroName(),'Bram. Your little girl’s waiting for you.')
+    ],
     emberBell:()=>[
       gateLine('vigilBell',heroName(),'Four hundred and twelve. Maren.'),
       {...gateLine('vigilFlames','A small voice','Is she still waiting?'),b:'shrine',on:()=>sfx('bellFar')},

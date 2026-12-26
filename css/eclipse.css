@@ -1978,8 +1978,8 @@ body.scene.r3d.registerTalk {
 
 /* The gate bell, west of Aetheris */
 body.westFilm #cutUI{background:linear-gradient(transparent 50%,rgba(8,6,13,.94) 94%)}
-body.westFilm #cutSub{bottom:calc(var(--sb,0px) + 13vh + 9px);gap:6px}
-body.westFilm #cutSub b{font:600 13px/1.25 var(--caps);letter-spacing:.16em}
+body.westFilm #cutSub{grid-template-columns:minmax(0,1fr);bottom:calc(var(--sb,0px) + 13vh + 9px);gap:6px}
+body.westFilm #cutSub b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 13px/1.25 var(--caps);letter-spacing:.16em}
 body.westFilm #cutSub span{font:500 clamp(18px,3.2vh,23px)/1.18 var(--book);color:var(--bone);background:none;text-shadow:0 1px 4px #000;min-height:2.36em;padding:0;max-width:28em}
 body.westFilm #cutSkip{font:500 13px var(--caps);min-height:44px;background:#0b0812bd;border:1px solid #e7d6b488;border-radius:2px;color:var(--bone)}
 /* A drop from the previous wave can still be fading on the first frame. */

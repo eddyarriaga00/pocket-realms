@@ -82,7 +82,7 @@ export function restoreTerm(stats,quests){
       Object.entries(ledger(pets)).filter(([,owned])=>owned).map(([id,v])=>typeof v==='string'?v:id);
     stats.pets=[...new Set([...ids,stats.pet].filter(id=>typeof id==='string'&&id))];
   }
-  for(const key of ['stags','trials','rares'])if(stats[key]!=null)stats[key]=countOf(stats[key])??0;
+  for(const key of ['stags','trials','rares','tides','walls'])if(stats[key]!=null)stats[key]=countOf(stats[key])??0;
   for(const key of ['trialBest','trialDay','bossBest']){
     if(stats[key]==null)continue;
     const scores=stats[key]=ledger(stats[key]);
@@ -96,14 +96,15 @@ export function restoreTerm(stats,quests){
   if(!q)return;
   const on=q.on??={},done=q.done??={};
   // Early builds kept a boolean acceptance flag for value-based goals.
-  for(const id of ['s8','s10','s16','s19','s22'])if(on[id]&&!record(on[id]))on[id]={base:0};
+  for(const id of ['s8','s10','s16','s19','s22','s27','s29'])if(on[id]&&!record(on[id]))on[id]={base:0};
   if(on.s20?.heard&&!record(on.s20.heard))on.s20.heard=ledger(on.s20.heard);
-  // The star can be earned on any floor. Use the saved tally rather
-  // than treating the previous lifetime's kills as new work.
-  if(on.s24){
-    if(!record(on.s24))on.s24={};
-    const base=countOf(on.s24.base),total=countOf(stats.rares)??0;
-    on.s24.base=base!=null&&base<=total?base:total;
+  // Stars and hall pieces count on every floor. A torn baseline must
+  // never turn a lifetime tally into instant credit for this lesson.
+  for(const [id,key] of [['s24','rares'],['s28','walls']]){
+    if(!on[id])continue;
+    if(!record(on[id]))on[id]={};
+    const base=countOf(on[id].base),total=stats[key]??0;
+    on[id].base=base!=null&&base<=total?base:total;
   }
   if(stats.riftEnc!=null)stats.riftEnc=countOf(stats.riftEnc)??0;
   // A torn ledger can lose more than one stamp. Walk backwards from
@@ -198,6 +199,37 @@ export function termChapters(f){
         offer:'Jun saw his own footprints coming up out of the water. Then a set of yours. Look for a creature with a star above it. See if you can break its hold on the trail.',
         wait:'Defeat a creature marked ★. I’ll watch the tracks here. You can hunt on any floor.',
         done:'The tracks stopped halfway up the beach. They’re filling with water now. Go back to Aetheris and tell Nettle we have three more mouths to feed. She’s been saving something for you.'
+      },
+      s25:{
+        offer:'Two grown people and one little boy? Six suppers, then. Nobody should have to ask for seconds. Bring the meat and I’ll tell you what was under these lids.',
+        wait:'Roast meat at a fire or buy cooked portions here. I need six to pack for the ferry.',
+        done:'There. In the steam, see the writing? “Feed the outpost. Wait for the late one.” I had forty days to wonder who that was. Then you fell asleep on my bench.'
+      },
+      s26:{
+        offer:'Nettle sent two suppers apiece. Jun put one by the roots for the boy in the water. Look what came back in its place. A bottle, wedged tight. Can you loosen it with a line?',
+        wait:'Cast from the bank here in Tidewood. Three catches should do it. I sell rods if you need one.',
+        done:'Give me the net. Easy. “I cut a door for one extra person. Someone has to hold it while the others pass.” Take this to Ilsa. She knows that hand.'
+      },
+      s27:{
+        offer:'That’s Corin’s writing. He used to sing the seventh part. Go down to the Sump in Tidewood and silence the guard. I’ll sing from this end of the gate. Let’s see if he answers.',
+        wait:'Take the gate to Floor 3. Clear the Sump trial, then bring word back to the register at Aetheris.',
+        done:'Did you hear him? I sang the last bar twice just to hear it again. My mark went up by one. Bram measured me three times. Go see him. He’s making room for everyone.'
+      },
+      s28:{
+        offer:'One low peg by the last bed. Just high enough to hang a schoolbag. I can see the bag, but whose was it? Help me lay out the hall. Thirty pieces should do it.',
+        wait:'You can build on any floor. Pack hall boards under Shelter, then place them from your kit. I’ll count each piece as you lay it.',
+        done:'My daughter’s. I tied that same knot yesterday, mending Jun’s strap. My hands remembered her before I did. When Wren calls the names, will you listen for mine?'
+      },
+      s29:{
+        offer:'Forty faces on its coat. I have forty names and half a pencil. Ring the Tide Bell, then draw the Keeper out beyond the ward. I’ll read the names. Ilsa will take the answers.',
+        wait:'Ring the bell by the shrine. Leave the ward to face the Keeper. Listen for the names.',
+        done:'Forty answers. Bram’s was the last. Look at this pencil, right down to the metal. Jun wants to keep it. Would you tell Pell he’ll have to count us again?'
+      },
+      s30:{
+        goal:'Earn Honoured standing · 160 local reputation',
+        offer:'I keep the returns under lock and key. You’d think they’d let me show you your own page. Honoured standing, they said. I’ll keep my finger in the book for you.',
+        wait:'Earn 160 standing from requests, trials and gate defence. Then come back to the counter.',
+        done:'More than half the book has crossed the line. Jun asked what I’ll sell when we get home. When. I wrote that down, too. Take the Ascent Gate to Glassreach. Ask for Sable.'
       },
       s20:{
         wait:'Find Ilsa at the Aetheris register. Ask her to sign A Column for Returns. Then come back here.',

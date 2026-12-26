@@ -531,3 +531,36 @@ for(const [entry,base] of [[true,7],[{base:'6'},6],[{base:45},7],[{base:'bad'},7
   assert.equal(saved.lostForest.signature,'moon');
 }
 console.log('Tidewood rare totals, partial records and restored progress passed');
+
+const tideBook=new Map(fieldBook);
+tideBook.set('s26',{ch:26,local:'fish',floor:3});
+for(const [i,entry,key,total,base] of [
+  [26,{base:'4'},'fish','6',4],[26,true,'fish','19',19],
+  [27,true,'trials','2',0],[28,true,'walls','35',35],
+  [28,{base:'8'},'walls','14',8],[28,{base:99},'walls','14',14],
+  [28,{base:-1},'walls','14',14],[29,true,'tides','1',0]
+]){
+  const id='s'+i;
+  const slot={lostForest:{campaign:true,done:true,college:true,signature:'moon'},
+    [key]:total,nq:{on:{[id]:entry,custom:{extra:'keep'}}},rep:'159'};
+  restoreTerm(slot,tideBook);
+  assert.equal(slot.nq.on[id].base,base);
+  assert.equal(slot[key],Number(total));
+  assert.equal(slot.nq.done['s'+(i-1)],1);
+  assert.equal(slot.nq.done[id],undefined);
+  assert.equal(slot.rep,159);
+  assert.equal(slot.nq.on.custom.extra,'keep');
+  if(i===27)slot.nq.on[id].kiln={round:1,elapsed:12.5,mask:15};
+  if(i===29)slot.nq.on[id].called=true;
+  const again=JSON.parse(JSON.stringify(slot));
+  restoreTerm(again,tideBook);
+  assert.deepEqual(again,slot);
+}
+const returns=termChapters({mode:'standard'});
+for(let i=25;i<=30;i++){
+  const q=returns['s'+i];
+  assert.ok(q.offer&&q.wait&&q.done);
+  assert.doesNotMatch(JSON.stringify(q),/Aozora|agency|phone/i);
+  assert.equal(termChapters({mode:'hardcore'})['s'+i],undefined);
+}
+console.log('Tidewood catches, trial saves, hall boards, bell and standings passed');
