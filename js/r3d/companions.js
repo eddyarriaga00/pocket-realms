@@ -1,3 +1,4 @@
+import {coatBuilder} from './coat.js';
 import * as T from 'three';
 
 // One vertex-painted surface per moving part. Share immutable geometry across
@@ -8,42 +9,7 @@ function sculpt(cat, hound, coat, bib, iris) {
   const dark = fur.clone().multiplyScalar(.29), mid = fur.clone().multiplyScalar(.63);
   const black = new T.Color(0x151315), leather = new T.Color(0x7e4941);
   const eye = new T.Color(iris), glint = new T.Color(0xfff2d9);
-  const parts = [];
-  let xyz=[], rgb=[], faces=[];
-  function finish(){
-    const g=new T.BufferGeometry();
-    g.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
-    g.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
-    g.setIndex(faces); g.computeVertexNormals();
-    parts.push(g); xyz=[]; rgb=[]; faces=[];
-  }
-  // Cross sections run either up the limb or forward along the spine.
-  // Each row gives station, centre, half-width, depth, pigment and lateral offset.
-  function loft(rows, forward=false, n=12){
-    for(let j=0;j<rows.length;j++){
-      const [p,c,w,h,color,x=0]=rows[j], start=xyz.length/3;
-      for(let i=0;i<n;i++){
-        const a=i*2*Math.PI/n, u=Math.cos(a), v=Math.sin(a);
-        if(forward)xyz.push(x+w*u,c+h*v,p);
-        else xyz.push(x+w*u,p,c+h*v);
-        const dye=typeof color==='function'?color(u,v,j):color;
-        rgb.push(dye.r,dye.g,dye.b);
-        if(j){
-          const l=start+i,r=start+(i+1)%n;
-          if(forward)faces.push(l-n,r-n,l,r-n,r,l);
-          else faces.push(l-n,l,r-n,r-n,l,r);
-        }
-      }
-    }
-  }
-  function oval(x,y,z,w,h,d,color,n=8,tilt=0){
-    const start=xyz.length;
-    loft([-1,-.72,0,.72,1].map(v=>{
-      const k=Math.sqrt(1-v*v);
-      return [z+v*d,y,w*k,h*k,color,x];
-    }),true,n);
-    if(tilt)for(let i=start;i<xyz.length;i+=3)xyz[i+1]+=tilt*(xyz[i]-x);
-  }
+  const coatMesh=coatBuilder(),{parts,finish,loft,oval}=coatMesh;
   const sides=[-1,1];
   const back=(u,v,j)=>v<-.65?light:v>.3?(cat?(j%3===0?dark:mid):hound?dark:mid):fur;
   const chest=(u,v)=>v<-.15?light:fur;
@@ -82,12 +48,12 @@ function sculpt(cat, hound, coat, bib, iris) {
       loft([[.12,.008,0,0,mid,s*.125],[.149,.009,.049,.009,leather,s*.127],
         [.266,-.034,0,0,mid,s*.17]]);
     }
-    const start=xyz.length/3;
+    const start=coatMesh.xyz.length/3;
     oval(s*.083,.018,.137,.046,.029,.026,dark,10,s*.27);
     oval(s*.083,.018,.149,.033,.021,.019,eye,10,s*.24);
     oval(s*.083,.018,.163,cat?.007:.016,.018,.007,black);
     oval(s*.076,.026,.17,.005,.005,.004,glint,6);
-    eyelids.push([start,xyz.length/3]);
+    eyelids.push([start,coatMesh.xyz.length/3]);
     oval(s*.09,.058,.129,.045,.014,.018,cat?dark:light,8,s*.25);
     if(cat){
       oval(s*.041,-.074,.185,.055,.036,.038,light);
@@ -137,8 +103,8 @@ function sculpt(cat, hound, coat, bib, iris) {
   loft(path.map(([y,z,r],i)=>[y,z,r,r,cat?(i%2||i>=6?dark:fur):i>=4?light:fur]),false,10);
   path.forEach(([y,z,r,a],i)=>{
     for(let j=i*30;j<(i+1)*30;j+=3){
-      const dz=xyz[j+2]-z;
-      xyz[j+1]=y-dz*Math.sin(a); xyz[j+2]=z+dz*Math.cos(a);
+      const dz=coatMesh.xyz[j+2]-z;
+      coatMesh.xyz[j+1]=y-dz*Math.sin(a); coatMesh.xyz[j+2]=z+dz*Math.cos(a);
     }
   });
   finish();

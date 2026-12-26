@@ -251,15 +251,22 @@ const railFrames={
   drink:[.48,-1.28,2.98,.21,.61],
   burr:[.34,-1.13,2.79,.11,1.08],
   listen:[.72,-.89,2.61,.1,1.27],
-  brush:[.83,-1.14,2.48,.19,.92]
+  brush:[.83,-1.14,2.48,.19,.92],
+  palm:[1,-1.28,1.79,.105,.91],
+  hum:[1.064,-1.15,2.04,.14,1.016],
+  hoof:[.473,-1.26,1.42,.12,.16]
 };
 export function railShot(part,index,seconds,mare,still=false){
-  const action=part==='firstMare' ? (index===0?'graze':'offer') :
+  const action=part==='marePalm'?'palm':part==='mareHum'?'hum':
+    part==='firstMare' ? (index===0?'graze':'offer') :
     part==='railHome' ? 'brush' : (index===0?'drink':'burr');
-  const key=action==='burr'&&!still&&seconds>2.55?'listen':action;
+  const hoof=action==='hum'&&!still&&seconds>=1.12&&seconds<2.62;
+  const key=hoof?'hoof':action==='burr'&&!still&&seconds>2.55?'listen':action;
   const [offset,yaw,dist,pitch,y]=railFrames[key];
+  const hold=action==='palm'||action==='hum';
+  const u=still||!hold||hoof?0:Math.min(1,seconds/3);
   return {action,key,elapsed:seconds,snap:true,rail:true,
-    at:{x:mare.x-.16,y:mare.y+offset},yaw,dist,pitch,y};
+    at:{x:mare.x-.16,y:mare.y+offset},yaw,dist:dist-.14*u*u*(3-2*u),pitch,y};
 }
 
 // A patch of cleared logging road, sheltered on the ford side of the wolf.

@@ -2,6 +2,47 @@ import * as T from 'three';
 import {reach,fist} from './pose.js';
 import {stableBrush,springPail} from './handcraft.js';
 
+// One soft patch of trampled earth under the rail close-ups. Bake the
+// straw, scuffs and contact beneath the standing feet into the same mesh.
+function railBed(){
+  const points=[],colors=[],faces=[];
+  const dye=new T.Color();
+  // Match the raised end of the bridleway without covering the hoof walls.
+  const height=z=>.046+.034*z;
+  function spot(x,z,w,d,color,strength,n=9,angle=0){
+    const first=points.length/3;
+    const c=Math.cos(angle),s=Math.sin(angle);
+    dye.set(color);
+    points.push(x,height(z),z);
+    colors.push(dye.r,dye.g,dye.b,strength);
+    for(let i=0;i<n;i++){
+      const a=2*Math.PI*i/n,u=w*Math.cos(a),v=d*Math.sin(a);
+      const dz=z+v*c+u*s;
+      points.push(x+u*c-v*s,height(dz),dz);
+      colors.push(dye.r,dye.g,dye.b,0);
+      faces.push(first,first+1+(i+1)%n,first+1+i);
+    }
+  }
+  spot(0,.05,1.08,1.68,0x523221,.89,20);
+  spot(-.15,.33,.91,1.13,0x8f5c30,.83,18);
+  spot(-.36,.44,.59,.84,0x735038,.88,16);
+  for(let i=0;i<72;i++){
+    const x=.58*Math.sin(i*9.46),z=.21+.79*Math.cos(i*2.19);
+    const straw=i%3;
+    spot(x,z,.025+.054*(i%7)/7,straw ? .008:.027,straw?0xd8aa68:0x311f1d,.76,4,i*2.27);
+  }
+  for(const z of [-.34,.35])for(const x of [-.11,.11])
+    spot(x,z,.146,.198,0x1d1119,.86);
+  const geo=new T.BufferGeometry();
+  geo.setIndex(faces);
+  geo.setAttribute('position',new T.Float32BufferAttribute(points,3));
+  geo.setAttribute('color',new T.Float32BufferAttribute(colors,4));
+  geo.computeVertexNormals();
+  const bed=new T.Mesh(geo,new T.MeshLambertMaterial({vertexColors:true,transparent:true,depthWrite:false}));
+  bed.name='Trampled straw';
+  return bed;
+}
+
 // Render-only blocking. The saved rider and horse positions stay untouched.
 export function railAction(scene){
   const wrist=new T.Vector3(),pole=new T.Vector3(-.3,-1,.4);
@@ -15,21 +56,49 @@ export function railAction(scene){
   const matrix=new T.Matrix4();
   const handle=new T.Mesh(new T.CylinderGeometry(.014,.018,1,8),new T.MeshLambertMaterial({color:0x784021}));
   const axis=new T.Vector3(0,1,0),delta=new T.Vector3();
-  const props=[brush,pail,burr,grains,handle];
+  const bed=railBed(),props=[brush,pail,burr,grains,handle,bed];
   for(const obj of props){
     obj.material.userData.keepOpaque=true;
     scene.add(obj);
   }
   return (shot,mare,ch,gentle)=>{
     for(const obj of props)obj.visible=false;
-    if(!ch||!mare?.root.visible||!shot)return;
+    if(!ch||!mare?.root.visible||!shot?.rail)return;
     const wash=shot.action==='brush',drink=shot.action==='drink',pick=shot.action==='burr';
     const offer=shot.action==='offer',graze=shot.action==='graze';
-    if(!wash&&!drink&&!pick&&!offer&&!graze)return;
+    const palm=shot.action==='palm',hum=shot.action==='hum';
+    if(!wash&&!drink&&!pick&&!offer&&!graze&&!palm&&!hum)return;
     const t=gentle?3.5:shot.elapsed;
+    // mareTick resets the world mark before each performance.
+    bed.position.copy(mare.root.position);
+    mare.root.position.y+=.038;
     const {x,y,z}=mare.root.position;
+    bed.visible=true;
     mare.root.rotation.y=0;
     const boy=ch.root;
+    if(palm||hum){
+      const settle=smooth(t,.32,1.68),breath=.018*Math.sin(3*t)*settle;
+      const beat=a=>Math.sin(Math.PI*smooth(t,a,a+.34));
+      const tap=hum?beat(1.25)+beat(2.01):0;
+      boy.position.set(x-(palm ? .281:.227),y,z+(palm ? .887:1.378));
+      boy.rotation.set(0,palm?1.13:2.77,0);
+      mare.legs[0].rotation.x-=.53*tap;
+      mare.lows[0].rotation.x+=.8*tap;
+      mare.neck.rotation.x=(palm?1.08+.175*settle:.835+.115*settle)+breath+.058*tap;
+      mare.head.rotation.x=1.27-mare.neck.rotation.x;
+      mare.head.rotation.y=-.12-.18*settle;
+      mare.ears[0].rotation.x+=.46*settle;
+      mare.ears[1].rotation.x+=.31*tap;
+      mare.eyes.scale.y*=1-.9*(smooth(t,1.56,1.9)-smooth(t,2.23,2.74));
+      if(palm){
+        mare.head.updateWorldMatrix(true,false);
+        wrist.set(-.086,-.072,.683).applyMatrix4(mare.head.matrixWorld);
+        wrist.y-=.04+.075*(1-settle);
+        reach(ch,'R',wrist,smooth(t,0,.66),pole.set(-.42,-1,.33));
+        fist(ch,'R',.06);
+      }
+      return;
+    }
     if(graze||offer){
       const meet=smooth(t,.25,1.75);
       boy.position.set(x-.225,y,z+.97);
@@ -75,9 +144,9 @@ export function railAction(scene){
     }else{
       brush.visible=true;
       const cycle=t*.83,stroke=.5-.5*Math.cos(cycle*2*Math.PI);
-      const height=.23+.37*lower+.29*stroke;
+      const height=.285+.313*lower+.245*stroke;
       mare.neck.updateWorldMatrix(true,false);
-      const coat=(v,h)=>v.set(-.52*(.32-.15*h),h,.1+(h-.45)*.67).applyMatrix4(mare.neck.matrixWorld);
+      const coat=(v,h)=>v.set(-(.332-.184*h),h,.02+(h-.3)*.51).applyMatrix4(mare.neck.matrixWorld);
       coat(brush.position,height);
       brush.position.x-=.037+.024*Math.max(0,-Math.sin(cycle*2*Math.PI));
       brush.rotation.x=mare.neck.rotation.x-1;

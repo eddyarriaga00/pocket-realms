@@ -12416,6 +12416,19 @@ function showForest(){
       (f.seen??={})[stop.id]=page.result||true;
       if(scene!==stop&&ROOM.inside)ROOM.leave();
       if(stop.id==='dispatch'){finishPage();return}
+      if(stop.id==='mareCare'&&waitingMare(f)&&['hum','palm'].includes(page.result)){
+        // Commit the answer and trust before the short reaction. An
+        // interrupted shot must never ask again or award trust twice.
+        releaseControls();refreshWinter();
+        const palm=page.result==='palm';
+        if(!palm)sfx('railHum');
+        forestScene({step:-1,line:0,age:12},()=>{
+          releaseControls();paused=overlayOpen();resetTiming();renderUsePrompt();
+        },()=>{},{id:palm?'marePalm':'mareHum',action:'Take the reins',seconds:4.6,
+          lines:[palm?['mare','Kasumi','You hold your hand still, the way Elias showed you. This time she comes to you.']:
+            ['mare','Lily’s song','You forget the last few notes. Kasumi keeps the beat for you.']]});
+        return;
+      }
       if(stop.id==='soundPost'||stop.id==='echo')sfx('answerCord');
       if(stop.id==='mareWater'||stop.id==='railHome')delete f.dawn.mareAt;
       if(stop.id==='safeRoad'){f.step=9;f.line=0;showForest();return}
@@ -13035,9 +13048,17 @@ const G3 = {
       if(page.scenePart==='firstMare'&&page.pageIndex<2){
         cs=railShot(page.scenePart,page.pageIndex,(performance.now()-page.pageStart)/1000,{x:MARE[0],y:MARE[1]});
       }
-      if(page.scenePart==='railHome'||page.scenePart==='mareCare'){
+      if(page.scenePart==='railHome'||page.scenePart==='mareCare'||page.scenePart==='marePalm'||page.scenePart==='mareHum'){
         const at=waitingMare(P.stats.lostForest);
         if(at)cs=railShot(page.scenePart,page.pageIndex,(performance.now()-page.pageStart)/1000,at,this.gentle);
+        if(cs?.action==='palm'&&cs.elapsed>=1.45&&!page.knocks){
+          page.knocks=1;
+          if(cs.elapsed<1.8)sfx('mareBreath');
+        }
+        if(cs?.action==='hum'&&!this.gentle){
+          const beat=cs.elapsed>2.35?2:cs.elapsed>1.59?1:0;
+          if(beat>page.knocks){page.knocks=beat;sfx('hoof')}
+        }
       }
       const mare=page.scenePart==='mareWater'&&waitingMare(P.stats.lostForest);
       if(mare){
@@ -13127,7 +13148,7 @@ const G3 = {
   ballBlocked:(x,y)=>blocked(x,y,1,false),
   get mareScene(){
     const part=document.getElementById('forestScene')?.scenePart;
-    return part==='firstMare'||part==='mareCare'||part==='mareWater'||part==='railHome';
+    return part==='firstMare'||part==='mareCare'||part==='mareWater'||part==='railHome'||part==='marePalm'||part==='mareHum';
   },
   get animalScene(){
     return !!(cine||talkNpc||CH.mark||CH.catch||CH.flint||CH.game||chronicleActive||

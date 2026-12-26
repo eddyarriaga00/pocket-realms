@@ -3511,8 +3511,10 @@ export async function createR3D(G) {
       const strike=shot.action==='knock'&&!G.gentle
         ? Math.sin(Math.PI*clamp((t% .48)/.31))*(t<.96?1:0) : 0;
       mare.legs[0].rotation.x-=strike*.86;
-      mare.neck.rotation.x-=mareHead*1.5+.07*strike;
-      mare.head.rotation.x-=mareHead*.45+.12;
+      // Listening interrupts grazing. Set the shot in absolute angles,
+      // independent of the pose the player approached from.
+      mare.neck.rotation.x=-.07*strike;
+      mare.head.rotation.x=.83;
     }
   }
   function mareTick(m,dt,t){

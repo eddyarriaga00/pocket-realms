@@ -128,6 +128,10 @@ for(const [part,actions] of [['firstMare',['graze','offer']],['mareCare',['drink
 }
 assert.equal(railShot('mareCare',1,4,mare).key,'listen');
 assert.equal(railShot('mareCare',1,4,mare,true).key,'burr');
+assert.equal(railShot('marePalm',0,2,mare).action,'palm');
+assert.deepEqual([.5,1.42,2.18,3].map(t=>railShot('mareHum',0,t,mare).key),['hum','hoof','hoof','hum']);
+const stillHum=railShot('mareHum',0,0,mare,true);
+assert.deepEqual(railShot('mareHum',0,2,mare,true),{...stillHum,elapsed:2});
 
 // Standing between Lily and the washhouse door used to put the lens inside the wall.
 for(const [name,v] of [['Lily',197.35],['Leo',195.6],['Daniel',195.8],['Elena',197.3]]){

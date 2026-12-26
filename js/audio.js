@@ -88,6 +88,31 @@ function archiveChime(right){
   }
 }
 const SFX = {
+  mareBreath:()=>{
+    noise({f:810,f2:235,dur:.76,a:.13,q:.78,vol:.105});
+    noise({f:312,f2:164,dur:.53,a:.098,q:1.8,vol:.116,at:.09});
+  },
+  // A child's closed-mouth hum. Two connected pitches with
+  // faint nasal overtones and a breath at the break.
+  railHum:()=>{
+    const t=ctx.currentTime;
+    for(const h of [1,2,3]){
+      const voice=ctx.createOscillator(),env=ctx.createGain(),peak=.105/(h*h);
+      voice.frequency.setValueAtTime(212*h,t);
+      voice.frequency.linearRampToValueAtTime(221*h,t+.11);
+      voice.frequency.linearRampToValueAtTime(218*h,t+.36);
+      voice.frequency.linearRampToValueAtTime(261*h,t+.45);
+      voice.frequency.linearRampToValueAtTime(256*h,t+.96);
+      env.gain.setValueAtTime(0,t);
+      env.gain.linearRampToValueAtTime(peak,t+.12);
+      env.gain.linearRampToValueAtTime(peak*.39,t+.37);
+      env.gain.linearRampToValueAtTime(peak*.9,t+.52);
+      env.gain.linearRampToValueAtTime(0,t+.96);
+      voice.connect(env).connect(sfxBus);
+      voice.start(t);voice.stop(t+.97);
+    }
+    noise({f:1280,f2:480,dur:.29,a:.07,q:1,vol:.025,at:.81});
+  },
   wolfBreath:()=>{
     noise({f:680,f2:148,dur:.34,vol:.09,q:2});
     tone({type:'triangle',f:96,f2:51,dur:.29,vol:.075});

@@ -709,6 +709,12 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
   d.oncancel=e=>e.preventDefault();
   d.onkeydown=e=>e.stopPropagation();
   document.body.append(d);draw();d.showModal();
+  // Silent single-shot replies play through or accept a fresh skip.
+  // Never advance a question or a different scene after an interruption.
+  if(part.seconds&&part.lines.length===1&&!part.choices){
+    const timer=setTimeout(()=>{if(active())advance()},part.seconds*1000);
+    d.addEventListener('close',()=>clearTimeout(timer),{once:true});
+  }
 }
 
 // Show only the part of the route the child knows. Derive each check from

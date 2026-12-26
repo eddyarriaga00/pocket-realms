@@ -4,7 +4,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
 (async()=>{
   const browser=await webkit.launch({executablePath:process.env.WEBKIT});
   try{
-    const scenarios=['rail','ferry','stale'];
+    const scenarios=['rail','hum','ferry','stale'];
     const selected=process.argv.slice(2);
     for(const id of selected)assert.ok(scenarios.includes(id),'Unknown scenario '+id+'. Set the server via BASE.');
     for(const id of selected.length?selected:scenarios){
@@ -18,7 +18,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       await p.addInitScript(id=>{
         const key='pocketrealms.save.v2';
         if(localStorage.getItem(key))return;
-        const rail=id==='rail',stale=id==='stale';
+        const rail=id==='rail'||id==='hum',stale=id==='stale';
         const lostForest={campaign:true,edition:1,age:12,step:5,mode:'standard',line:1,
           dialogueStop:rail?'mareCare':'wreck',interlude:!rail,away:id==='ferry',
           seen:stale?{wreck:'steps'}:{mareWater:true},dawn:{intro:1,road:1,trust:{Kasumi:'1'},firstBridge:'mine'}};
@@ -67,11 +67,39 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       };
       await p.goto((process.env.BASE||'http://127.0.0.1:8203')+'/play.html');
       await start();
-      if(id==='rail'){
+      if(id==='rail'||id==='hum'){
         await frame('Kasumi muzzle',[0,.04,.1],'mare');
-        await p.tap('#forestScene footer button:has-text("palm")');
+        const hum=id==='hum';
+        await p.tap('#forestScene footer button:has-text("'+(hum?'Hum':'palm')+'")');
+        await p.waitForSelector('#forestScene footer button:has-text("Take the reins")');
+        if(hum){
+          // The saved choice must survive an interruption before the last beat.
+          await p.reload();await start();
+        }else{
+          await p.waitForFunction(()=>performance.now()-document.querySelector('#forestScene')?.pageStart>1650);
+          const contact=await p.evaluate(()=>{
+            const {scene,T,chars,camera}=__r3;
+            const nose=scene.getObjectByName('Kasumi muzzle');
+            const wrist=chars.get(__game.P).ch.bones['DEF-handR'].getWorldPosition(new T.Vector3());
+            const target=nose.localToWorld(new T.Vector3(-.086,-.072,.683));
+            return [wrist.distanceTo(target),target.project(camera).y];
+          });
+          assert.ok(contact[0]<.075&&Math.abs(contact[1])<.4,'Palm under the nose '+contact);
+          if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/rail-palm.jpg'});
+          await next();
+        }
+        await p.waitForSelector('#forestScene',{state:'detached'});
         await p.waitForSelector('#quest:has-text("The deer path")');
-        assert.equal((await read()).dawn.trust.Kasumi,2);
+        const result=await read();
+        assert.equal(result.seen.mareCare,hum?'hum':'palm');
+        assert.equal(+result.dawn.trust.Kasumi,hum?1:2);
+        assert.equal(result.dawn.trust.Lily,hum?1:undefined);
+        assert.equal(result.dialogueStop,undefined);
+        if(hum){
+          assert.deepEqual(errors,[]);
+          console.log('hum interruption passed');
+          await p.close();continue;
+        }
         await p.tap('#bRide');
         await p.waitForFunction(()=>__game.P.riding&&!__game.P.mount);
         await move(461.6,210.2);
