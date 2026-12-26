@@ -1,7 +1,7 @@
 // Explicit list excludes asset builders and script generators. Run from repo root.
 import {spawnSync} from 'node:child_process';
 const suites = [
-  'echoes','reedbank','forest-secrets','trail-memory','camera-clearance','field-combat','contact','field-guide','objective-hud','save-status','workplaces','rivalries','armour','runtime','hold-input','checkpoint','calendar','atlas-weather','cellar','chapter-placement','childhood',
+  'echoes','reedbank','forest-secrets','trail-memory','camera-clearance','field-combat','field-guard','contact','field-guide','objective-hud','save-status','workplaces','rivalries','armour','runtime','hold-input','checkpoint','calendar','atlas-weather','cellar','chapter-placement','childhood',
   'cinderfall','coast','college','director','door-clearance','exam','first-night','held-progress','hunt-flow','conversations','footprints','frame-budget','game-viewport','hero-names',
   'map-index','meadow','outland-routes','maw','monorail','navigation-social','parkour','pounces','resource-timers',
   'standing','charters','ridge','seasons','settlement','settlements','spatial-queries','skate-physics','visits','arlen-bonds','world-startup','years'

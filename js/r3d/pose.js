@@ -416,6 +416,11 @@ export function cutPose(ch,dt,speed=0,air=false,art=null,phase,stroke){
     k.bow+=.19*dip;k.dy+=.10*dip;k.p.y-=.39*dip;
     k.b.y-=.48*dip;k.b.normalize();
   }
+  if(stroke?.brace){
+    const bind=Math.sin(Math.PI*stroke.brace/.16);
+    k.p.z-=.15*bind;k.p.y+=.08*bind;
+    k.tw-=.12*bind;k.bow+=.09*bind;
+  }
   if(stroke?.result==='miss'){
     // Momentum pulls the shoulders past the target without moving the
     // collision body. Recover before the next planted step.

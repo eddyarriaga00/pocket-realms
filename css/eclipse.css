@@ -1428,7 +1428,7 @@ body.r3d.eclipseRoam.sparring #hud #clock{
   width:fit-content;padding:5px 8px;background:linear-gradient(90deg,#130e14ee,#130e14a8);
   border-left:1px solid #efce90;letter-spacing:.06em;color:#ffe3ab;font-size:12px;
 }
-body.r3d.eclipseRoam #btns #bAtk.ringReady{
+body.r3d #btns #bAtk.ringReady{
   outline:2px solid #ffedb4;outline-offset:2px;background:#613e29ed;color:#fff5de;
 }
 body.eclipseRoam #journal #jBody .rivalBook summary{
@@ -1440,7 +1440,7 @@ body.eclipseRoam #journal #jBody .rivalBook article{
 body.eclipseRoam #bag .speedBook p b{color:#f2c8d9}
 body.eclipseRoam #bag .speedBook .uses{margin-bottom:10px}
 #bCrouch:not(.boxing) .parryIcon, #bCrouch.boxing svg:not(.parryIcon){display:none!important}
-body.eclipseRoam #bCrouch.boxing.parryReady{
+body #bCrouch.boxing.parryReady{
   outline:2px solid #b5ebe5;outline-offset:2px;color:#c9fff3;background:#173f42ed;
 }
 

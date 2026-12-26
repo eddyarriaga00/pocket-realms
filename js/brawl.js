@@ -17,7 +17,7 @@ const TY = {
 const TAUNT = ['This is Fang turf!', 'Wrong street, hero.', 'Get them!', 'You lost?', 'Pay the toll!'], OUCH = ['Ugh!', 'Gah!', 'Oof!', 'Hey!'];
 const RANKS = [[0, 'D', '#9aa4b8'], [5, 'C', '#8fd3ff'], [10, 'B', '#5fe0c8'], [18, 'A', '#c99aff'], [28, 'S', '#ff6ad5'], [42, 'SS', '#ff3fb4']];
 export function initBrawl(api) {
-  const { P, T, sfx, toast, float, burst, shake, stop, save, banner, gainXP, give, hurt, damage, move, dist, rings, slashes, enemies, city, floor, busy, power, stam, fx, feed, lvl } = api;
+  const { P, T, sfx, toast, float, burst, shake, stop, save, banner, gainXP, give, hurt, damage, move, dist, rings, slashes, enemies, city, floor, busy, power, stam, fx = {}, feed, lvl } = api;
   let gang = null, gangT = 70, tokens = 0, pulse = 0, style = { n: 0, pts: 0, t: 0, best: 0 }, hT = 0, charging = false, chK = 0, ko = [];
   /* ---------- the gang ---------- */
   function spots() { const C = city(); if (!C) return []; const S = C.streets, out = []; // mid-block sidewalks on every avenue and street
@@ -104,7 +104,7 @@ export function initBrawl(api) {
   const rankOf = s => { let r = RANKS[0]; for (const q of RANKS) if (s >= q[0]) r = q; return r; };
   /* ---------- counters and finishers (the attack button checks these first) ---------- */
   function threat() { let best = null, bd = 76;
-    for (const e of enemies()) { if (e.dead || !(e.gang && (e.state === 'wind' || (e.state === 'strike' && !e.didHit && e.st > 0.08)) || (e.kind === 'wolf' && e.state === 'crouch'))) continue; const d = dist(e, P); if (d < bd) { bd = d; best = e; } }
+    for (const e of enemies()) { if (e.dead || !(e.gang && (e.state === 'wind' || (e.state === 'strike' && !e.didHit && e.st > 0.08)) || (e.kind === 'wolf' && e.state === 'crouch' && !fx.fieldTiming?.()))) continue; const d = dist(e, P); if (d < bd) { bd = d; best = e; } }
     return best; }
   function counter() {
     if (P.car || P.swim || P.dead) return false; const e = threat(); if (!e) return false;
@@ -117,18 +117,45 @@ export function initBrawl(api) {
     if (!P.stats.counterTip) { P.stats.counterTip = 1; toast('COUNTER! Every “!” is a chance. Staggered foes can be FINISHED: tap attack next to them.', 3600); }
     return true;
   }
+  function openForFinish(q) {
+    return !q.dead && q.stag>0 && !q.wb && !q.wbPart && q.state!=='down';
+  }
+  function closeEnough(q){
+    return !q.shield&&!q.hunter&&!q.forestShade&&dist(q,P)<=(P.wep==='fist'?20:26)&&fx.fieldLine(q);
+  }
   function finisherTarget() {
     if (P.car || P.swim || P.dead) return null;
-    let e = null, bd = 46; for (const q of enemies()) { if (q.dead || !(q.stag > 0) || q.wb || q.wbPart || q.state === 'down') continue; const d = dist(q, P); if (d < bd) { bd = d; e = q; } }
+    const field=fx.fieldTiming?.();
+    let e=null,bd=46;
+    for(const q of enemies()){
+      if(!openForFinish(q)||field&&!closeEnough(q))continue;
+      const d=dist(q,P);
+      if(d<bd){bd=d;e=q}
+    }
     return e;
   }
+  function finishDamage(e){
+    const elite=e.elite||e.rare||e.warden||(e.gang&&e.ty==='boss');
+    return elite?Math.round(power()*6):Math.max(Math.round(power()*4),e.hp+1);
+  }
+  function resolveFinish(stroke){
+    const e=stroke.finish,a=stroke.angle;
+    if(!openForFinish(e)||!closeEnough(e)||!enemies().includes(e))return;
+    if((e.x-P.x)*Math.cos(a)+(e.y-P.y)*Math.sin(a)<0)return;
+    if(!fx.meleeDamage(e,finishDamage(e),a,{stroke,quiet:true,crit:true,fin:true,finisher:true,col:'#ffdf9f'}))return;
+    e.stag=0;
+    P.iT=Math.max(P.iT||0,.3);
+    P.stats.finishers=(P.stats.finishers||0)+1;
+    addStyle(5);sfx('bell');
+  }
   function finisher() {
+    if(fx.fieldTiming?.())return false;
     const e=finisherTarget();
     if (!e) return false; const a = Math.atan2(e.y - P.y, e.x - P.x); P.angle = a; P.face = fx.face(a); P.x = e.x - Math.cos(a) * 13; P.y = e.y - Math.sin(a) * 13;
     P.iT = Math.max(P.iT || 0, 0.9); P.atkT = 0.3; P.atkCd = 0.5; fx.slow(0.75); stop(0.16); fx.flash(0.3); shake(0.7, a, 4); fx.callout('FINISHER', '#ff3fb4'); sfx('slam'); sfx('crit');
     for (let i = 0; i < 3; i++) slashes().push({ x: P.x, y: P.y - 12, a: a + (i - 1) * 0.5, life: 0.26, max: 0.26, by: P, fin: true, col: i === 1 ? '#ffffff' : '#ff6ad5' });
     rings().push({ x: e.x, y: e.y - 6, life: 0.6, max: 0.6, r: 44, col: '#ff3fb4' }); rings().push({ x: e.x, y: e.y - 6, life: 0.4, max: 0.4, r: 24, col: '#ffffff' }); burst(e.x, e.y - 14, '#ff6ad5', 26, 120, 0.6, -10);
-    const elite = e.elite || e.rare || e.warden || (e.gang && e.ty === 'boss'), n = elite ? Math.round(power() * 6) : Math.max(Math.round(power() * 4), e.hp + 1);
+    const n=finishDamage(e);
     e.stag = 0; damage(e, n, a, { crit: true, fin: true, finisher: true, col: '#ff3fb4' }); addStyle(5); P.stats.finishers = (P.stats.finishers || 0) + 1; return true;
   }
   /* ---------- the charged attack ---------- */
@@ -195,6 +222,6 @@ export function initBrawl(api) {
   function pick(x, y, name, look, friends) { if (gang || floor() !== 1) return false; spawn({ x, y }, friends ? ['punk', 'bat'] : ['punk']); if (!gang) return false;
     const th = gangThugs(); if (th[0]) { th[0].gname = name; if (look) th[0].look = { hair: look.hair, style: look.style }; th[0].x = x; th[0].y = y; } aggro(); return true; }
   function ambush(x, y, name) { if (gang || floor() !== 1) return false; spawn({ x, y }, ['bat', 'knife', 'punk']); if (!gang) return false; gang.road = true; const th = gangThugs(); th.forEach((e, i) => { e.gname = i ? 'Road Bandit' : name || 'Bandit Chief'; }); return true; } // a crew waiting on a country road: they leave you alone until you get out
-  return { pick, bounties, zones, ambush, tick, ai, onHit, onDown, counter, finisher, finisherTarget, hold, resolveHeavy, cancelCharge, view, marks, threat, get charge() { return charging ? chK : 0; }, style: () => style.n ? { n: style.n, pts: style.pts, r: rankOf(style.pts), t: style.t } : null,
+  return { pick, bounties, zones, ambush, tick, ai, onHit, onDown, counter, finisher, finisherTarget, resolveFinish, hold, resolveHeavy, cancelCharge, view, marks, threat, get charge() { return charging ? chK : 0; }, style: () => style.n ? { n: style.n, pts: style.pts, r: rankOf(style.pts), t: style.t } : null,
     poi: () => gang && !gang.aggro ? [gang.x / T, gang.y / T] : null, get active() { return !!(gang && gang.aggro); }, spawnNow: () => { gang && clear(false); spawn(); return !!gang; }, get gang() { return gang; } };
 }

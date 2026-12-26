@@ -121,6 +121,35 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
             if(mode==='guard')e.gang=false;
             return observed;
           },
+          rush(id,kind){
+            this.stage(27,0,{kind,state:kind==='wolf'?'crouch':kind==='shade'?'stalk':'scrape',
+              frozen:0,st:.62,sw:.62,sa:Math.PI,la:Math.PI,lx:P.x,ly:P.y});
+            equip(id,true);
+            Object.assign(P,{atkCd:0,dashT:0,rollT:0,stam:100,comboT:0,buf:0,ward:6});
+            this.hp=P.hp;this.count=P.stats.counters||0;
+            clock.t=.92;clock.night=true;
+            hitStop=pdT=0;
+          },
+          read(){
+            return [this.foe.state,defence.ready,!!defence.cover,!!defence.answer(P),
+              P.hp-this.hp,Number(P.ward>0),(P.stats.counters||0)-this.count,this.foe.hp];
+          },
+          finish(id,mode){
+            this.stage(mode==='far'?42:16,0,{stag:1});
+            equip(id,true);
+            const e=this.foe,x=P.x,n=P.stats.finishers||0;
+            Object.assign(P,{dashT:0,rollT:0,atkCd:0,buf:0});
+            attack();
+            if(e.hp!==2000||x!==P.x||!activeStroke)throw Error('snapped or instant finish');
+            if(mode==='far')return !activeStroke.finish;
+            if(!activeStroke.finish)throw Error('missing finisher');
+            if(mode==='escape')e.x+=50;
+            if(mode==='recover')e.stag=0;
+            if(mode==='cancel')dash();
+            for(let i=0;i<40;i++)tickStroke(1/60);
+            return P.x===x&&(P.stats.finishers||0)===n+(mode==='hit'?1:0)&&
+              (mode==='hit'?e.hp<=0:e.hp===2000);
+          },
           contact(){wildHit(10,P.x+10,P.y);return pdT>0},
           state(){
             return {guard:duel?.hp,id:wepId(),hp:this.foe?.hp,health:P.hp,shots:P.stats.shots||0,fp:P.fp,stam:P.stam,
@@ -169,6 +198,48 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       try{
         await p.goto((process.env.BASE||'http://127.0.0.1:8203')+'/play.html');
         await start();
+        if(process.env.GUARD_ONLY){
+          await stage();
+          await p.evaluate(()=>__r3.zoom(4.2));
+          await p.waitForTimeout(800);
+          for(const id of ['fist','blade','twin']){
+            await p.evaluate(id=>arena.rush(id,id==='blade'?'wolf':id==='twin'?'shade':'boar'),id);
+            const verdict=()=>p.evaluate(()=>arena.read());
+            try{
+              await p.waitForFunction(()=>document.querySelector('#bCrouch.parryReady'),null,{timeout:3500});
+              await p.tap('#bCrouch');
+              await p.waitForFunction(()=>document.querySelector('#bAtk.ringReady'),null,{timeout:2000});
+              assert.deepEqual((await verdict()).slice(3),[true,0,1,0,2000]);
+              await shot('caught-'+id);
+              await attack();
+              await p.waitForFunction(()=>arena.foe.hp<2000,null,{timeout:2100});
+              const result=await verdict();
+              console.log(layout,id,'counter',result);
+              assert.deepEqual(result.slice(3,7),[false,0,1,1]);
+            }catch(err){console.log('failed',id,await verdict(),await state());await shot('failed');throw err}
+            await p.waitForTimeout(1150);
+          }
+          // Cover early for an ordinary block. A second, unattended
+          // charge must still consume the ward, with no lingering cover.
+          for(const block of [true,false]){
+            await p.evaluate(()=>arena.rush('blade','boar'));
+            if(block){
+              await p.waitForFunction(()=>document.querySelector('#bCrouch small').textContent==='Guard');
+              await p.tap('#bCrouch');
+            }
+            await p.waitForFunction(()=>arena.foe.state==='recover',null,{timeout:3000});
+            assert.deepEqual(await p.evaluate(()=>arena.read().slice(3)),[false,0,Number(block),0,2000]);
+            await p.waitForTimeout(900);
+          }
+          for(const id of ['fist','blade','twin']){
+            for(const mode of ['far','recover','escape','cancel','hit']){
+              assert.ok(await p.evaluate(args=>arena.finish(...args),[id,mode]),id+' '+mode);
+            }
+          }
+          assert.deepEqual(errors,[]);
+          console.log(layout,'guard, counters and finishers OK');
+          continue;
+        }
         if(process.env.CONTACT_ONLY){
           await stage();
           await p.evaluate(()=>__r3.zoom(4.2));
