@@ -436,6 +436,9 @@ body.marking #subs{bottom:calc(var(--sb,0px) + 27vh)!important;top:auto!importan
 #forestScene.cine:not(.choice) footer button{align-self:flex-end;width:auto;background:none!important;border:0!important;box-shadow:none!important;font:500 11px Cinzel,Georgia,serif!important;letter-spacing:.26em;color:#a8a29b!important;padding:10px 2px!important;animation:cinePulse 2.4s ease-in-out infinite}
 #forestScene.cine:not(.choice) footer button::after{content:"  \25B8"}
 #forestScene.cine.choice footer button{width:100%}#forestScene.cine:not(.choice) footer button:focus,#forestScene.cine:not(.choice) footer button:focus-visible{outline:none!important}
+/* Restored answers can be active immediately. Show the question with them. */
+#forestScene.cine.choice article,
+body.reduceMotion #forestScene.cine :is(article,footer button,img:not(.speaker)){animation:none!important}
 /* A transform here moves the fixed chapter header into the subtitles. */
 @keyframes cineIn{from{opacity:0}to{opacity:1}}
 @keyframes cinePulse{0%,100%{opacity:.55}50%{opacity:1}}

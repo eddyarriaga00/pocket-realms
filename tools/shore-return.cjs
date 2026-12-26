@@ -4,8 +4,10 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
 (async()=>{
   const browser=await webkit.launch({executablePath:process.env.WEBKIT});
   try{
-    for(const id of ['rail','ferry','stale']){
-      if(process.argv[2]&&!process.argv.slice(2).includes(id))continue;
+    const scenarios=['rail','ferry','stale'];
+    const selected=process.argv.slice(2);
+    for(const id of selected)assert.ok(scenarios.includes(id),'Unknown scenario '+id+'. Set the server via BASE.');
+    for(const id of selected.length?selected:scenarios){
       const p=await browser.newPage({viewport:id==='rail'?{width:435,height:640}:{width:640,height:435},
         hasTouch:true,isMobile:true,serviceWorkers:'block'});
       const errors=[];
@@ -24,7 +26,10 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
           hp:77,maxHp:100,food:90,warm:100,inv:{wood:7},lvl:6,floor:1,t:.31,day:2,stats:{lostForest}}));
       },id);
       const start=async()=>{
-        await p.tap('#start.ready #tapGo');
+        await p.waitForSelector('#start.ready #tapGo');
+        assert.equal(await p.getAttribute('#start','data-chapter'),'forest');
+        assert.match(await p.textContent('#contSub'),/Age 12/);
+        await p.tap('#tapGo');
         await p.waitForSelector('body.playing #boot.out',{state:'attached'});
       };
       const read=()=>p.evaluate(()=>__game.P.stats.lostForest);
@@ -89,6 +94,13 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         await p.waitForSelector('#forestScene.choice');
         await p.reload();await start();
         assert.match(await p.innerText('#forestScene p'),/chisel/);
+        // A top-layer dialogue shouldn't put active answers over loading art.
+        assert.deepEqual(await p.evaluate(()=>{
+          const boot=document.querySelector('#boot');
+          const question=document.querySelector('#forestScene article');
+          return [getComputedStyle(boot).backgroundImage,boot.querySelector('.journey').getClientRects().length,
+            getComputedStyle(question).opacity];
+        }),['none',0,'1']);
         await frame('Ferry landing • five low steps',[.58,.16,.31],'steps');
         await p.tap('#forestScene footer button:has-text("'+(id==='rail'?'Amelia':'Daniel')+'")');
       }

@@ -14,7 +14,7 @@ import {roadLine} from './settlement.js';
 import {aftershock,decisionHint,witnessFor,restoreBreach} from './cellar.js';
 import {practiceCut} from './precision.js';
 import { lampLines } from './prologue.js';
-import {heroIcon,ages} from './growth.js';
+import {heroIcon,ages,wardStage} from './growth.js';
 import {childGoal,CHILD,MARE,KUMO_RAIL} from './childhood.js';
 import {passage,awakening,schoolMark,sealReady,lampPaving} from './passage.js';
 import {stations,available,winterGoal} from './winter.js';
@@ -146,7 +146,7 @@ export function forestHit(x,y,r,city=false,chapter){
 const point=(x,y)=>({x:x*16,y:y*16});
 const wash=point(414.5,196.5), clinic=point(418.5,202.5), well=point(415,205.5),
       yard=point(418.2,196.5), gate=point(416.5,193);
-export const inWard=f=>f?.campaign && !f.done && f.step>=9 && !(f.step===9 && f.line!=null && !f.interlude);
+export const inWard=f=>f?.campaign && !f.done && wardStage(f);
 export const practice=f=>f?.campaign && !f.done && f.line==null &&
     ((f.step===5 && (f.cuts||0)<3)||(f.step===15 && (f.cuts||0)<2));
 export function objective(f){

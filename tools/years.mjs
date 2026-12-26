@@ -1,5 +1,5 @@
 import {wardStart,wardHistory,yearMemory,firstPlayedStep} from '../js/eclipse/starts.js';
-import {heroAge} from '../js/eclipse/growth.js';
+import {heroAge,ageLabel,chapterFor} from '../js/eclipse/growth.js';
 import assert from 'node:assert/strict';
 import {passage,memories} from '../js/eclipse/passage.js';
 import {settle,restoreSettlement,roadLine} from '../js/eclipse/settlement.js';
@@ -189,3 +189,21 @@ for(const [family,echo] of [['accept',/thumbprint/],['time',/drawer/],['elias',/
   assert.deepEqual(reload(f),before);
 }
 console.log('Age notes, shortcut history, storm handoff and supper callbacks passed');
+
+// A trip away from the objective doesn't turn Eclipse into the coast campaign.
+assert.equal(chapterFor(null),'forest');
+assert.equal(chapterFor({stats:{}}),'coast');
+for(const [f,chapter] of [
+  [{away:true},'coast'],[{done:true},'coast'],
+  [{campaign:true,step:5,away:true},'forest'],
+  [{campaign:true,step:9,line:1},'forest'],
+  [{campaign:true,step:9,line:1,interlude:true},'ward'],
+  [{campaign:true,step:9},'ward'],
+  [{campaign:true,step:13,away:true},'ward'],
+  [{campaign:true,step:21,done:true},'academy']
+]){
+  for(const floor of [1,2])assert.equal(chapterFor({floor,stats:{lostForest:Object.freeze(f)}}),chapter);
+}
+assert.equal(ageLabel({age:12,child:{beat:0}}),'Age 7');
+assert.equal(ageLabel({age:12,child:{beat:2,el:1}}),'Seven years earlier');
+assert.equal(ageLabel({age:12,child:{done:true,beat:0}}),'Age 12');

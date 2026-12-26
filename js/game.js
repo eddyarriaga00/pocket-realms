@@ -12977,7 +12977,8 @@ const G3 = {
 // the boot screen: holds until the world is drawn and your hero has arrived, so nothing pops in behind the title
 const BOOT = { t0: performance.now(), stage: 0, shown: 0, done: false, frames: 0 };
 { const scene = $('#boot').dataset.scene;
-  const tips = scene === 'forest' ? ['Drag on the right to look around the forest.', 'Double-tap the right side to look ahead.']
+  const tips = exploringEclipse() ? [FLOOR===1?'Open your journal to mark the way back to the story.':'Return to Floor 1 to pick up the story.']
+    : scene === 'forest' ? ['Drag on the right to look around the forest.', 'Double-tap the right side to look ahead.']
     : scene === 'ward' ? ['Your birthday can wait. Choose when to move on in the story.', 'Drag on the right to look around Arlen Ward.']
     : scene === 'academy' ? ['Look in your journal to follow your field assignments.', 'Green map borders protect you from roaming monsters.']
     : ['Green map borders protect you from roaming monsters.', 'Phone → Relay brings a free sedan to a road near you.', 'Stop inside a striped repair bay to fix your car.', 'Map → Coast shows eight new beacons. Look for a cache at each stop.', 'Pink dots on the map trace your footsteps.', 'Your phone shows the next two changes in weather.', 'Light a fire before dark: the cold bites at night.', 'Hold the sword button to keep swinging.', 'Locals with a ! over their heads have work for you.', 'Drag on the right side of the screen to look around.', 'Double-tap the right side to swing the view behind you.', 'Berries, fish and cooked meat keep your food up.', 'Ring the town bell when a storm is coming.'];
@@ -13005,7 +13006,15 @@ function bootTick() {
   }
   if (ready) {
     BOOT.done = true;
-    setTimeout(() => { el.classList.add('out'); beginJourney(); }, 260);
+    // Three warm frames are complete. Keep the current one under the
+    // opaque loading screen instead of redrawing it during the final beat.
+    BOOT.holding = !BOOT.skip;
+    el.classList.add('leaving');
+    setTimeout(() => {
+      BOOT.holding = false;
+      el.classList.add('out');
+      beginJourney();
+    }, 260);
     return;
   }
   requestAnimationFrame(bootTick);
@@ -13167,6 +13176,7 @@ function runFrame(now) {
     }
     if (!hudFocused && now >= miniAt) { drawMini(); miniAt = now + (SET.saver ? 65 : 32); }
   } else { time += frame; net.tick(frame); }
+  if (BOOT.holding && !qualityDirty) return;
   framePhase='scene';
   roadRing?.tick(frame);
   cineTick(frame); CUTS.tick(frame); if (started && paused && (phoneOpen() || cine)) riftQTick(frame);

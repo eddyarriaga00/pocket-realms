@@ -3,6 +3,23 @@
   --art:url('../icons/eclipse/cover.webp');
   background:linear-gradient(180deg,#09132112 22%,#07111fc4 36%,transparent 54%,#07101adb 88%,#050b12),var(--art) 52% center/cover #101821;
 }
+/* A restored choice opens in the top layer. Dip to ink during the existing
+   final hold so neither the loading artwork nor its text sits behind it. */
+#boot.leaving:not(.failed)::after{
+  content:"";position:absolute;inset:0;z-index:2;background:#08080d;
+  animation:bootInk .18s .08s ease-in both;
+}
+@keyframes bootInk{from{opacity:0}to{opacity:1}}
+#boot.leaving.out:not(.failed){
+  background:#08080d;pointer-events:auto;transition:opacity .22s ease-out,visibility 0s .22s;
+}
+#boot.leaving.out:not(.failed)::after,#boot.leaving.out:not(.failed)>*{display:none}
+body.reduceMotion #boot.leaving::after{display:none}
+body.reduceMotion #boot.leaving.out{transition:none}
+@media(prefers-reduced-motion:reduce){
+  #boot.leaving::after{display:none}
+  #boot.leaving.out:not(.failed){transition:none}
+}
 #boot[data-scene=ward]{--art:url('../icons/eclipse/supper.webp')}
 #boot[data-scene=ward] .bmid{top:calc(env(safe-area-inset-top) + 6%)}
 #boot[data-scene=academy]{--art:url('../icons/eclipse/academy.webp')}

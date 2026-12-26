@@ -1,7 +1,7 @@
 import {openings,wardStart} from './eclipse/starts.js';
 import {parseSlot,protectedSlot,usable} from './save-guard.js';
 import {roll,recordedSave,remember} from './eclipse/memorial.js';
-import {heroAge,heroIcon,ageLabel} from './eclipse/growth.js';
+import {heroAge,heroIcon,ageLabel,chapterFor} from './eclipse/growth.js';
 import { HEROES, journeyName } from './party.js';
 import { unlock, isMuted, setMuted, music, sfx } from './audio.js';
 
@@ -9,19 +9,25 @@ const $ = s => document.querySelector(s);
 const portrait = (id,save) => heroIcon(id,save?heroAge(save.stats?.lostForest):12);
 const slotLabel = i => 'Slot 0' + i;
 const places = {forest:'The Lost Forest', ward:'Arlen Ward', academy:'Aetheris', coast:'The Lantern Coast'};
-function chapterFor(save) {
-  if (!save) return 'forest';
-  const f = save.stats?.lostForest;
-  if (!f || f.away) return 'coast';
-  if (f.done) return f.campaign && (save.floor || 1) === 1 ? 'academy' : 'coast';
-  // The last forest conversation runs on step nine, before moving into the ward.
-  return f.step > 9 || (f.step === 9 && f.line == null) ? 'ward' : 'forest';
-}
 function stats(d) {
-  const scene = chapterFor(d);
-  if (scene === 'academy') return places.academy + ' · Age 18 · Lv ' + (+d.lvl || 1);
-  if (scene === 'ward' || scene === 'forest') return places[scene] + ' · ' + ageLabel(d.stats.lostForest);
-  return 'Lv ' + (+d.lvl || 1) + ' · Floor ' + (+d.floor || 1) + ' · Day ' + (+d.day || 1);
+  const scene = chapterFor(d), level = 'Lv ' + (+d.lvl || 1);
+  if (scene === 'coast') return level + ' · Floor ' + (+d.floor || 1) + ' · Day ' + (+d.day || 1);
+  const f = d.stats.lostForest;
+  const chapter = places[scene] + ' · ' + ageLabel(f, f.done ? 18 : undefined);
+  if (f.done) return chapter + ' · ' + level;
+  return f.away ? chapter + ' · Exploring' : chapter;
+}
+
+function continueDetails(save, blades) {
+  const f = save.stats?.lostForest;
+  if (!f?.campaign) return stats(save) + ' · ' + (f?.mode==='hardcore' ? 'Hardcore' : blades[save.blade] || blades[1]);
+  // The chapter already appears above the name. Don't advertise a weapon
+  // before Elias gives it to you or while you're playing as someone else.
+  const detail = [ageLabel(f, f.done ? 18 : undefined), 'Lv ' + (+save.lvl || 1)];
+  if (f.away && !f.done) detail.push('Exploring');
+  if (save.floor > 1 && (f.away || f.done)) detail.push('Floor ' + save.floor);
+  if (f.mode === 'hardcore') detail.push('Hardcore');
+  return detail.join(' · ');
 }
 
 function decodeSave(code) {
@@ -117,14 +123,14 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
       const chapter = eclipse ? places[scene] : floors[saved.floor || 1]?.name || 'The coast';
       $('#chapter').textContent = slotLabel(i) + '  ✦  ' + (saved ? chapter : 'Prologue');
       $('#contName').textContent = saved ? journeyName(hero(saved),saved) : 'The Lost Forest';
-      $('#contSub').textContent = saved ? stats(saved) + ' · ' + (blades[saved.blade] || blades[1]) : 'Chapter One · Why we leave a light';
+      $('#contSub').textContent = saved ? continueDetails(saved, blades) : 'Chapter One · Why we leave a light';
       $('#tapTxt').textContent = saved ? interrupted ? 'Resume last save' : 'Continue' : draft ? 'Review your hero' : 'Choose a hero';
       $('#editLook').hidden = !saved||!!saved.memorial;
       if(saved?.memorial){
         $('#chapter').textContent=slotLabel(i)+' ✦ In remembrance';
         $('#contSub').textContent='Hardcore · Age '+saved.memorial.age+' · '+saved.memorial.cause;
         $('#tapTxt').textContent='View journeys';
-      }else if(saved&&mode==='hardcore')$('#contSub').textContent=stats(saved)+' · Hardcore';
+      }
       if(lockedSlot(i)){
         $('#contName').textContent='Save protected';
         $('#contSub').textContent='This save is damaged or needs a newer version. Choose another slot or restore a backup.';
