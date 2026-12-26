@@ -13,7 +13,7 @@ import {fieldLeg} from '../eclipse/first-class.js';
 import {collegeActions} from './college-action.js';
 import {railAction} from './rail-action.js';
 import {ford,deckLift} from '../eclipse/ford.js';
-import {cartMemory,familyCart,familyFlask,cedarSeat,feverPack,fordSpray,stableYard,makeBucket,springPail,recipeTin,ferryBones,ferryLanding,clinicMarker,tideLace} from './handcraft.js';
+import {meadowBurr,cartMemory,familyCart,familyFlask,cedarSeat,feverPack,fordSpray,stableYard,makeBucket,springPail,recipeTin,ferryBones,ferryLanding,clinicMarker,tideLace} from './handcraft.js';
 import {solarTime} from '../eclipse/calendar.js';
 import {gullRock} from './gull-rock.js';
 import {headland,deerPath,crag} from '../eclipse/ridge.js';
@@ -3417,7 +3417,7 @@ export async function createR3D(G) {
     tie.visible=false;scene.add(tie);
     g.updateMatrixWorld(true);
     const lean=['DEF-spine001','DEF-spine002'].map(key=>({key,rest:new T.Quaternion()}));
-    return markRig={g,rule,notches,thread,knife,tie,lean,NY,v:[new T.Vector3(),new T.Vector3(),new T.Vector3()]}; }
+    return markRig={g,rule,notches,thread,knife,tie,lean,NY,v:[new T.Vector3(),new T.Vector3(),new T.Vector3(),new T.Vector3()]}; }
   let lampObj; api.lampPos=()=>{ if(lampObj===undefined){ lampObj=null; clearing.traverse(o=>{ if(!lampObj&&o.userData&&o.userData.flame)lampObj=o; }); } if(!lampObj)return null; const p=lampObj.getWorldPosition(new T.Vector3()); return {x:p.x,y:p.z,h:p.y+2.08}; };
   api.markPost=()=>{ const r=markSetup(); if(!r)return null; const f=r.v[0].set(0,0,1).applyQuaternion(r.g.quaternion); f.y=0; f.normalize(); return {x:r.g.position.x,y:r.g.position.z,fx:f.x,fy:f.z}; };
   /* Kasumi, the bay mare of the childhood: grazing by the rail, or where the boy last got down. She lifts her head when he comes near. */
@@ -3560,10 +3560,50 @@ export async function createR3D(G) {
     tie.rotateX(Math.PI/2);
     tie.visible=loop>0;tie.scale.setScalar(1.52-.52*loop);
   }
+  let burr;
   function postGesture(shot,child,keeper){
     if(!keeper)return;
     const {v,g,tie}=markRig,at=v[0],other=v[1],pole=v[2];
     const t=shot.elapsed,sm=T.MathUtils.smoothstep;
+    if(shot.action==='burr'){
+      const {offer,pick,pull,drop}=shot;
+      const {bones:b}=child;
+      // Carry the jar low and offer the sleeve. Both contact points follow
+      // the posed bones, even on the first frame after a skip or reload.
+      b['DEF-upper_armL'].getWorldPosition(at);
+      at.x-=.133;at.z-=.065;at.y-=.07;
+      reach(child,'L',at,offer,pole.set(.2,-1,.6));
+      b['DEF-forearmL'].getWorldPosition(at);
+      b['DEF-handL'].getWorldPosition(other);
+      at.lerp(other,.62);
+      at.y+=.026;
+      at.z+=.013;
+      if(!burr){burr=meadowBurr();scene.add(burr)}
+      burr.visible=drop<1;
+      burr.position.copy(at);
+      other.copy(at);
+      other.x-=.071+.107*pull;
+      other.z+=.009+.067*pull;
+      other.y+=.029+.052*pull;
+      reach(keeper,'R',other,pick,pole.set(-.6,-1,.58));
+      fist(keeper,'R',.35+.25*sm(t,.79,.98)*(1-drop));
+      const tip=keeper.bones['DEF-f_index03R']||keeper.bones['DEF-handR'];
+      if(pick>.7&&pull<1){
+        // Account for the glove beyond the wrist before lifting away.
+        tip.getWorldPosition(v[3]);
+        keeper.bones['DEF-handR'].getWorldPosition(other);
+        other.addScaledVector(at.sub(v[3]),(1-pull)*sm(pick,.7,1));
+        reach(keeper,'R',other,1,pole);
+      }
+      burr.rotation.x=1.14*pull+4.2*drop;
+      if(t>.9&&drop<1){
+        tip.getWorldPosition(other);
+        burr.position.lerp(other,sm(t,.90,1.03));
+        burr.position.y-=.59*drop*drop;
+        burr.position.z+=.075*drop;
+      }
+      return;
+    }
     if(shot.jarVisit){
       const lift=sm(t,.05,.65),pip=shot.jarVisit==='Pip';
       const touch=sm(t,.62,.92)*(1-sm(t,.94,1.2));
@@ -3970,7 +4010,17 @@ export async function createR3D(G) {
       kumoTick(c,dt,t);
       const thanks=c.tea?.ack&&!G.gentle?(performance.now()-c.tea.ack)*.001:2;
       if(c.elias&&!c.asElias&&(!G.indoor||c.indoors)){const x=c.elias.x*TS,y=c.elias.y*TS;
-        if(c.eliasMounted && kumo?.root.visible){
+        if(collegeShot?.action==='burr'){
+          const {pick,elapsed}=collegeShot;
+          const keeper=person(elias,elias.look,x-.019*TS,y-.013*TS,Math.atan2(P.x-x,P.y-y),dt,{
+            always:true,still:true,snap:40,height:elias.height,kneel:1,pitch:.04+.065*pick,
+            look:lookPoint.set(P.x/TS,gy(P.x,P.y)+.58-.19*pick,P.y/TS),
+            talk:elapsed<.86||elapsed>1.65&&elapsed<4.29
+          }).ch;
+          const knee=keeper.bones['DEF-shinR'];
+          knee.updateWorldMatrix(true,false);
+          keeper.root.position.y+=gy(x,y)+.056-knee.matrixWorld.elements[13];
+        }else if(c.eliasMounted && kumo?.root.visible){
           person(elias,elias.look,x,y,kumo.yaw,dt,{
             ride:true,aerial:'ride',lift:.88+kumo.spine.position.y*.56,
             snap:40,height:elias.height,still:true,always:true
@@ -4179,6 +4229,7 @@ export async function createR3D(G) {
       markRig.leaning=false;
     }
     const busy=G.sceneHandsBusy;
+    if(burr)burr.visible=false;
     chapterCast(P,dt,t,witness,busy);
     /* Elias's memory of the night the child arrived: the baby rides inside his coat, swaddled, with the brass bell tied on. */
     babyOn(chars.get(P), !!frameChild?.asElias && !frameChild.noBaby,frameChild?.rock,frameChild?.indoors);
@@ -4244,6 +4295,7 @@ export async function createR3D(G) {
     const cartOn=!!(P.car&&P.car.cart&&drv), seat=bikeOn&&drv&&(P.car.boat||cartOn)?(drv.m.userData.seat||0)*TS:0, helm=seat?drv.m.rotation.y:0;
     // Let the catch animation rise to the jar close-up even when the player
     // approached crouched. Keep their actual stance for the return to play.
+    const naming=shot?.action==='jarSong';
     const catchingJar=frameChild?.jar?.t>=0;
     const jarCrouch=catchingJar && frameChild.jar.t<2.02 && (P.stance||frameChild.jar.t>.1);
     if(api._jar?.userData.leaning){
@@ -4266,6 +4318,8 @@ export async function createR3D(G) {
         firstBlade?heroLook.set(P.x/TS,gy(P.x,P.y)+(firstBlade.work==='shadeGrip'?1.88:.44),P.y/TS-1.25):
         witness?heroLook.set(P.x/TS+.77,gy(P.x,P.y)+(witness.name==='Lily'?.72:.98),P.y/TS-.23):
         claw?heroLook.set(P.x/TS+(claw.t<3.82?.72:.13),gy(P.x,P.y)+(claw.t<4.59?.48:1.18),P.y/TS-.91):
+        shot?.action==='burr'&&frameChild?.elias?heroLook.set(frameChild.elias.x,gy(P.x,P.y)+.72-.29*shot.pick,frameChild.elias.y):
+        naming?heroLook.set(P.x/TS+Math.cos(P.angle)*.86,gy(P.x,P.y)+.14+.11*shot.listen,P.y/TS+Math.sin(P.angle)*.86):
         catchingJar?(frameChild.jar.t>2.7&&frameChild.jar.t<(frameChild.jar.dur||9)-.5&&api._jar?heroLook.set(P.x/TS+(api._jar.position.x-P.x/TS)*5,api._jar.position.y+.05,P.y/TS+(api._jar.position.z-P.y/TS)*5):null):facing&&!P.car&&!G.cine?heroLook.set(facing.x/TS,gy(facing.x,facing.y)+1.5*PS,facing.y/TS):!P.car&&!P.moving&&!G.cine&&!G.cut?passerby(F.x/TS,F.y/TS):null,
       aerial:P.dead?null:over12>.12?'climb':Mo&&mu>.14&&mu<=.72?'mount':(P.riding&&mu>.72)||(P.pk&&P.pk.mode==='fly'&&!P.pk.heli&&!P.pk.plane)?'ride':P.pk?.rock&&P.pk.top?null:P.pk?({glide:'hang',zip:'hang',plunge:'dive',climb:'climb'})[P.pk.mode]||null:null,
       boxing:wep==='fist'&&!busy&&!P.stance&&!(P.dashT>0)&&(G.roadRing?.joined&&!G.roadRing.done||G.fieldGuard),
@@ -4274,7 +4328,7 @@ export async function createR3D(G) {
       chore:firstBlade?firstBlade:witness?{work:'keepThread',beat:witness.t}:claw?{work:'breakGrip',beat:claw.t}:vault?{work:'sillBrace',beat:vault}:knock!=null?{work:'knock',beat:knock}:touch?{work:'petReach',beat:2.4-touch.response}:G.birchSignal?{work:'birchPull',beat:G.birchSignal.t}:frameChild?.asElias&&!frameChild.noBaby?{work:'cradle',beat:t,rock:frameChild.rock,sheltered:frameChild.indoors}:frameChild?.jar?{work:'jar',beat:t,wave:frameChild.waveHome>1.8}:firstToll?tollPose:practice?{work:'pullLine',beat:practice.pullAt==null?-1:practice.time-practice.pullAt}:carryPeel?{work:'carryPeel',beat:t}:null,
       air: !!vault || drop<1 || P.jT>0 && !P.dead && !P.car && !P.riding && !P.pk && !rideBoard && !G.onBus,
       jumpPhase: drop<1?.59+.41*drop:vault?.08+.59*vault:P.jT>0 && P.jD>0 ? clamp(1-P.jT/P.jD) : 0,
-      down: P.dead, lift: P.riding ? mLift : cartOn ? .86 : bikeOn ? (drv && drv.bikeY || 0.3) : P.sit ? 0 : (P.jz || 0) + over12 + (rideBoard ? .128+.075*rideBoard.manual : 0), crouch: ferry || !!touch || frameChild?.atStones || (!!Mo&&mu<=.14) || !!jarCrouch || bikeOn && !cartOn || !!(rideBoard && rideBoard.air) || !!(P.workout && P.workout.down) || (!catchingJar&&P.stance === 'crouch'), crawl: !ferry&&!stitches&&!catchingJar&&P.stance === 'crawl', pick: P.pickAt && !P.dead ? Math.min(1, (performance.now() - P.pickAt) / 800) : 0, pickAt: P.pickAt ? pickPt.set(P.pickX / TS, 0, P.pickY / TS) : null, jog: P.workout && P.workout.k === 'run' ? 1.5 + (P.workout.pace || 0) * 3.5 : 0, roll: bikeOn && drv ? drv.roll||0 : rideBoard ? -.24*rideBoard.manual : 0, pitch: vault ? -.33*Math.sin(vault*Math.PI) : bikeOn ? (cartOn ? 0 : 0.18) : rideBoard ? bank*.55 + rideBoard.settle*.08 : 0, alt: vault ? windowLift : drop<1 ? 1.26*(1-drop*drop) : P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.5 : 1.36) * PS : cartOn ? -.246 : P.sit ? (P.sit.step ? (frameChild?.stepLesson ? 0 : STEP_SIT) : -.2) : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: !!P.sit || !!P.car || !!G.onBus || P.riding || P.dead || !!rideBoard || !!(P.pk && P.pk.mode === 'fly'), snap: bikeOn ? 40 : rideBoard ? (rideBoard.trick && rideBoard.trick.k === 'spin' ? 1000 : 10) : 16, hide: (!!G.inspect && !firstToll) || !!G.watchman || blink || (!!P.car && !bikeOn) || !!G.onBus, dance: G.photoPose === 'dance' || !!G.dancing, talk: G.photoPose === 'talk' || !!P.cutTalk || !!(claw&&(claw.t<1.59||claw.t>4.33&&claw.t<5.24)), cast: (!!G.casting && !P.riding) || !!G.burstCine || G.photoPose === 'cast' || !!(P.pk && P.pk.mode === 'zip') });
+      down: P.dead, lift: P.riding ? mLift : cartOn ? .86 : bikeOn ? (drv && drv.bikeY || 0.3) : P.sit ? 0 : (P.jz || 0) + over12 + (rideBoard ? .128+.075*rideBoard.manual : 0), crouch: ferry || !!touch || frameChild?.atStones || (!!Mo&&mu<=.14) || !!jarCrouch || bikeOn && !cartOn || !!(rideBoard && rideBoard.air) || !!(P.workout && P.workout.down) || (!catchingJar&&!naming&&P.stance === 'crouch'), crawl: !ferry&&!stitches&&!catchingJar&&!naming&&P.stance === 'crawl', pick: P.pickAt && !P.dead ? Math.min(1, (performance.now() - P.pickAt) / 800) : 0, pickAt: P.pickAt ? pickPt.set(P.pickX / TS, 0, P.pickY / TS) : null, jog: P.workout && P.workout.k === 'run' ? 1.5 + (P.workout.pace || 0) * 3.5 : 0, roll: bikeOn && drv ? drv.roll||0 : rideBoard ? -.24*rideBoard.manual : 0, pitch: vault ? -.33*Math.sin(vault*Math.PI) : bikeOn ? (cartOn ? 0 : 0.18) : rideBoard ? bank*.55 + rideBoard.settle*.08 : 0, alt: vault ? windowLift : drop<1 ? 1.26*(1-drop*drop) : P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.5 : 1.36) * PS : cartOn ? -.246 : P.sit ? (P.sit.step ? (frameChild?.stepLesson ? 0 : STEP_SIT) : -.2) : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: !!P.sit || !!P.car || !!G.onBus || P.riding || P.dead || !!rideBoard || !!(P.pk && P.pk.mode === 'fly'), snap: bikeOn ? 40 : rideBoard ? (rideBoard.trick && rideBoard.trick.k === 'spin' ? 1000 : 10) : 16, hide: (!!G.inspect && !firstToll) || !!G.watchman || blink || (!!P.car && !bikeOn) || !!G.onBus, dance: G.photoPose === 'dance' || !!G.dancing, talk: G.photoPose === 'talk' || !!P.cutTalk || !!(claw&&(claw.t<1.59||claw.t>4.33&&claw.t<5.24)), cast: (!!G.casting && !P.riding) || !!G.burstCine || G.photoPose === 'cast' || !!(P.pk && P.pk.mode === 'zip') });
     if(lampEscort&&me){
       if(opening.seen.rest==='shoulder'){
         me.ch.bones['DEF-upper_armR'].localToWorld(fordWrist.set(0,-.035,0));
@@ -4475,6 +4529,17 @@ export async function createR3D(G) {
               U.wild.position.set(gx,gy(J.bug[0],J.bug[1])+.15+(ph<.12&&al<.35?Math.sin(ph/.12*Math.PI)*.018:0),gz); U.wild.rotation.set(0,al>.35?Math.atan2(P.x/TS-gx,P.y/TS-gz):gx*7+gz*3,0);
               { const far=Math.min(1,Math.max(0,(d/TS-1.6)/3)); U.wild.scale.setScalar(3+3.6*far); U.wild.position.y+=.12*far; { const h=U.wild.userData.halo, pu=ph<.25&&al<.35?1:0; h.visible=true; h.position.copy(U.wild.position); h.position.y+=.02; h.scale.setScalar((.16+.22*far)*(1+.5*pu)); h.material.opacity=al>.35?.25:.45+.4*pu; h.material.color.setHex(al>.35?0xffb0e0:0xffffff); } /* bigger from a distance so it can be spotted, true size as the jar comes near */ if(al<.35)lightAt(gx,U.wild.position.y+.05,gz,'#c8f0b0',.35+(ph<.2?.9:0),1.3); }
               U.wild.userData.pips.forEach((p,i)=>{ const on=al>(i+.5)/3.4; p.visible=d<5*TS; p.material.color.setHex(on?0xff6ad5:0xd8f0c8); p.material.opacity=on?1:.45; p.scale.setScalar(on?1.5+Math.sin(performance.now()*.02)*.25:1); }); for(const l of U.wild.userData.legs) l.rotation.x=ph<.3?Math.sin(ph*60)*.25:0; } }
+          if(naming){
+            // Bring the glass into the light. Keep the wrist relative to
+            // both shoulders, including on the frame a save first opens.
+            const at=B['DEF-upper_armL'].getWorldPosition(V[3]);
+            at.lerp(B['DEF-upper_armR'].getWorldPosition(V[4]),.5);
+            add(at,fwd,.197);add(at,left,.044+.033*shot.listen);
+            add(at,up,-.065+.057*shot.listen-.005*shot.tap);
+            grip=shot.lift;
+            reach(me.ch,'L',at,grip,barPole.set(.65,-1,-.34).applyQuaternion(q));
+            fist(me.ch,'L',.75);
+          }
           if(shot?.jarVisit){
             const lift=sm(.05,.65,shot.elapsed);
             grip=lift;
@@ -4489,6 +4554,23 @@ export async function createR3D(G) {
           U.jar.rotation.set(Math.PI*flip+tip+(1-grip)*U.sway*.6, 0, (1-grip)*U.sway+hold*Math.sin(k*52)*.03);
           U.jar.position.set(hold*Math.sin(k*47)*.006,0,0);
           j.updateMatrixWorld(true); const jq=U.jar.getWorldQuaternion(U.q[0]); U.mouth.set(0,.082,0).applyMatrix4(U.jar.matrixWorld);
+          if(naming&&shot.reach>0){
+            // The lid follows the solved left wrist. Aim beside the loop
+            // and correct for the length of this child's curled fingers.
+            const contact=V[6].copy(U.mouth),pole=barPole.set(-.76,-.74,-.25).applyQuaternion(q);
+            add(contact,left,-.029);add(contact,fwd,.018);
+            add(contact,up,.024+.059*(1-shot.tap));
+            const wrist=V[7].copy(contact);
+            add(wrist,left,-.058);add(wrist,fwd,-.027);
+            fist(me.ch,'R',.69,.52);
+            reach(me.ch,'R',wrist,shot.reach,pole);
+            const knuckle=B['DEF-f_index02R'];
+            if(knuckle&&shot.reach===1){
+              knuckle.getWorldPosition(V[8]);
+              handR.getWorldPosition(wrist).add(contact).sub(V[8]);
+              reach(me.ch,'R',wrist,1,pole);
+            }
+          }
           /* the lid rides the jar, or the right hand */
           if(capOff>0){ handR.updateWorldMatrix(true,false); const Rp=barHub.setFromMatrixPosition(handR.matrixWorld); Rp.y-=.02*s; U.cap.position.copy(U.mouth).lerp(Rp,capOff); U.cap.quaternion.copy(jq).slerp(U.q[1].setFromAxisAngle(up,me.yaw||0),capOff); }
           else { U.cap.position.copy(U.mouth); U.cap.quaternion.copy(jq); }
@@ -4537,6 +4619,14 @@ export async function createR3D(G) {
               }
             }
           }else U.released=U.perched=false;
+          if(naming&&U.kept.visible){
+            U.kept.position.y=floor+.039*shot.answer;
+            U.kept.rotation.y=1.9-.72*shot.answer;
+            U.light.visible=true;
+            U.light.position.copy(U.kept.position);
+            U.light.scale.setScalar(.13+.077*shot.answer);
+            U.light.material.opacity=.21+.41*shot.answer;
+          }
           if(U.caught.visible){
             const fr=k<1.9?1:k<2.6?.5:.12,wx=k<2.6?Math.sin(k*23)*.022*fr:0;
             const answer=J.rel?0:Math.max(0,1-Math.min(Math.abs(k-3.06),Math.abs(k-3.84))/.18);
@@ -6442,7 +6532,10 @@ export async function createR3D(G) {
     }else if(heroFill&&storyCamera?.post!=null){
       heroFill.position.copy(tgt).lerp(camera.position,.54);
       heroFill.position.y+=.37;
-      heroFill.intensity=storyCamera.post===2||storyCamera.post===3?.66:1.52;
+      heroFill.intensity=storyCamera.action==='burr'?2.1:storyCamera.post===2||storyCamera.post===3?.66:1.52;
+    }else if(heroFill&&storyCamera?.action==='jarSong'){
+      heroFill.position.copy(tgt).lerp(camera.position,.74);
+      heroFill.position.y+=.41;heroFill.intensity=1.25;
     }else if(heroFill&&storyCamera?.id==='catchB'){
       heroFill.position.copy(tgt).lerp(camera.position,.7);
       heroFill.position.y+=.6;heroFill.intensity=1.14;

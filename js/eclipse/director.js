@@ -132,6 +132,48 @@ export function chapterShot(f, image, title, index, x, z, cast) {
     frame(x,z,reverse*2.54,2.85,.14,f.age < 15 ? .92 : 1.17);
 }
 
+// One tap, one answer. Two taps, still just one voice. Audio and hand
+// contact use the same page clock, including after a suspended tab resumes.
+export const jarRhythm=[.72,1.10,1.88,2.14,2.61];
+export function jarSongShot(x,z,angle,seconds,wide,still){
+  const t=Math.max(0,seconds);
+  const rise=(a,b)=>{
+    const f=Math.max(0,Math.min(1,(t-a)/(b-a)));
+    return f*f*(3-2*f);
+  };
+  const pulse=(i,before,after)=>rise(jarRhythm[i]-before,jarRhythm[i])*
+    (1-rise(jarRhythm[i],jarRhythm[i]+after));
+  const tap=pulse(0,.15,.14)+pulse(2,.13,.13)+pulse(3,.13,.15);
+  const answer=pulse(1,.045,.34)+pulse(4,.045,.38);
+  const drift=still?1:rise(.08,2.96);
+  const forward=.092+.054*drift;
+  return {action:'jarSong',elapsed:t,snap:true,
+    at:{x:x+forward*Math.cos(angle),y:z+forward*Math.sin(angle)},
+    yaw:Math.PI/2-angle-.51+.14*drift,pitch:.15+.04*drift,
+    dist:(wide?1.06:1.17)-.26*drift,y:(wide?.64:.68)+.065*drift,
+    lift:still?1:rise(.02,.56),tap,answer,
+    reach:rise(.22,.56)*(1-rise(2.34,2.91)),
+    listen:rise(2.32,2.85)*(1-rise(3.55,4.33))};
+}
+
+// The camera follows the seed off the cuff and settles on the two faces.
+export function burrShot(x,z,keeper,seconds,wide,still){
+  const t=Math.max(0,seconds);
+  const ease=(a,b)=>{
+    const f=Math.max(0,Math.min(1,(t-a)/(b-a)));
+    return f*f*(3-2*f);
+  };
+  const drift=still?0:ease(0,1.1)-ease(1.48,3.4);
+  const angle=Math.atan2(x-keeper.x,z-keeper.y);
+  return {action:'burr',post:6,elapsed:t,snap:true,
+    at:{x:(x+keeper.x)/2,y:(z+keeper.y)/2},
+    yaw:angle-1.26+.14*drift,pitch:.12+.13*drift,
+    dist:(wide?1.35:1.46)-.29*drift,y:(wide?.806:.796)-.049*drift,
+    offer:ease(0,.55)*(1-ease(1.44,2.12)),
+    pick:ease(.26,.87)*(1-ease(1.65,2.31)),
+    pull:ease(.99,1.42),drop:ease(1.6,1.87)};
+}
+
 // Reusable live coverage for dialogue, including long reads and choices.
 // Ease into a composition, then hold it with bounded lateral movement.
 export function movingShot(shot,seconds,still=false,interior=false){

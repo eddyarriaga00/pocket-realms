@@ -47,6 +47,17 @@ function workshop(){
   return {place,turn,rod,finish};
 }
 
+export function meadowBurr(){
+  const {place,rod,finish}=workshop();
+  place(new T.IcosahedronGeometry(.014,0),0xa5662b,0,0,0);
+  for(let i=0;i<18;i++){
+    const y=(i+.5)/9-1,r=Math.sqrt(1-y*y),a=i*2.4;
+    const x=r*Math.cos(a),z=r*Math.sin(a);
+    rod([x*.01,y*.01,z*.01],[x*.023,y*.023,z*.023],.004,i%2?0xf3c47a:0xecd18b,.0006,4,true);
+  }
+  return finish('Meadow burr');
+}
+
 // The childhood pail is stitched hide. Daniel's wooden well bucket
 // belongs to the later household years.
 export function springPail(){

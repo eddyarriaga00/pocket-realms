@@ -16,7 +16,11 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       await p.route('https://**',r=>r.abort());
       await p.route('**/js/game.js*',async r=>{
         const response=await r.fetch();
-        await r.fulfill({response,body:await response.text()+`
+        // Freeze only the page clock for contact measurements on landscape.
+        const source=await response.text();
+        const game=wide?source.replaceAll('(performance.now()-page.pageStart)/1000',
+          '(window.poseTime??((performance.now()-page.pageStart)/1000))'):source;
+        await r.fulfill({response,body:game+`
           window.meadowTest={
             target(){
               const foe=mkEnemy('slime',P.x+16,P.y);
@@ -73,7 +77,19 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
           await boot(true);
         }
         await p.waitForSelector('#forestScene.choice');
-        await p.waitForTimeout(700);await snap('name');await choose();
+        if(wide){
+          await p.evaluate(()=>window.poseTime=.72);
+          await p.waitForFunction(()=>{
+            const cap=__r3._jar?.userData.cap;
+            const finger=__r3.chars.get(__game.P)?.ch.bones['DEF-f_index02R'];
+            if(!cap||!finger)return false;
+            const v=cap.worldToLocal(finger.getWorldPosition(cap.position.clone()));
+            return Math.hypot(v.x,v.z)<.054&&Math.abs(v.y-.015)<.015;
+          },null,{timeout:4500});
+        }else await p.waitForTimeout(700);
+        await snap('name');
+        if(wide)await p.evaluate(()=>window.poseTime=null);
+        await choose();
         await p.waitForFunction(()=>__game.P.stats.lostForest.child.beat===2);
         assert.equal((await saved()).stats.lostForest.child.said.cricket,name);
         await spot(441.3,219.2);await use('Listen');
@@ -93,7 +109,19 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         await p.waitForFunction(()=>document.querySelector('#forestScene')?.textContent.includes('long way'));
         await boot(true);
         await p.waitForFunction(()=>document.querySelector('#forestScene')?.textContent.includes('long way'));
+        if(wide){
+          await p.evaluate(()=>window.poseTime=.92);
+          await p.waitForFunction(()=>{
+            const seed=__r3.scene.getObjectByName('Meadow burr');
+            if(!seed?.visible)return false;
+            const elias=[...__r3.chars].find(([a])=>a.name==='Elias')?.[1].ch;
+            const tip=elias?.bones['DEF-f_index03R'];
+            return tip&&tip.getWorldPosition(seed.position.clone()).distanceTo(seed.position)<.05;
+          },null,{timeout:4500});
+        }else await p.waitForTimeout(950);
         await snap('post');
+        await p.tap('#forestScene footer button');
+        await p.waitForFunction(()=>!__r3.scene.getObjectByName('Meadow burr')?.visible);
         assert.deepEqual(errors,[]);
         console.log(layout,name,'bridge, banner, reload and second post page passed');
       }catch(e){

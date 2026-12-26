@@ -21,7 +21,7 @@ import {recipeBook} from './eclipse/recipe-book.js';
 import {slotWriter,protectedSlot} from './save-guard.js';
 import {frontier,outposts,outlandHit,outlandClutter} from './eclipse/outlands.js';
 import {groundPace,stanceGain,horseGait} from './locomotion.js';
-import {movingShot,springShot,railShot,gripShot,splintShot,steadyShot,westRoadShot} from './eclipse/director.js';
+import {movingShot,springShot,railShot,gripShot,splintShot,steadyShot,westRoadShot,jarRhythm,jarSongShot,burrShot} from './eclipse/director.js';
 import {waitingMare} from './eclipse/settlement.js';
 import {fixedSteps, arriveAtGate, keepLive, recordPosition} from './simulation.js';
 import { bindHold } from './hold-input.js';
@@ -11123,20 +11123,18 @@ function cineShot(k,who){
 }
 // Direct only existing dialogue pages. The page clock stops driving sound as
 // soon as the player advances, even when they skip a shot mid-phrase.
-const jarRhythm=[.26,.68,1.48,1.71,2.16];
 function firstEvening(page,k){
   const seconds=(performance.now()-page.pageStart)/1000;
+  if(page.scenePart==='jarSong'){
+    while(seconds>=jarRhythm[page.knocks]){
+      const i=page.knocks++;
+      if(seconds-jarRhythm[i]<.16)sfx(i===1||i===4?'jarReply':'jarLid');
+    }
+    return jarSongShot(P.x/T,P.y/T,P.angle,seconds,innerWidth>gameHeight,SET.calm||SET.reduceMotion);
+  }
   const u=SET.calm||SET.reduceMotion?0:clamp(seconds/3,0,1);
   const ease=u*u*(3-2*u);
   const base=page.coverage??=cineShot(k);
-  if(page.scenePart==='jarSong'){
-    const i=page.knocks;
-    if(seconds>=jarRhythm[i]){
-      if(seconds-jarRhythm[i]<.22)sfx(i===1||i===4?'jarReply':'jarLid');
-      page.knocks++;
-    }
-    if(base)return {...base,snap:true,orbit:0,dist:base.dist-.36*ease,yaw:base.yaw+.075*ease};
-  }
   if(!base||!CH.el||k!=='boots')return base;
   // Keep both speakers on the same side of the axis as the lamp.
   const x=P.x/T,z=P.y/T,dx=CH.el.x-x,dz=CH.el.y-z;
@@ -12688,7 +12686,7 @@ const G3 = {
     }
     const sc=this.directedView;
     const page=document.getElementById('forestScene');
-    if(sc?.memory||sc?.bolt||sc?.action==='cart'||sc?.action==='splint'||sc?.action==='steady')return sc;
+    if(sc?.memory||sc?.bolt||sc?.action==='jarSong'||sc?.action==='burr'||sc?.action==='cart'||sc?.action==='splint'||sc?.action==='steady')return sc;
     if(sc?.id==='cine-birches'||sc?.id==='last-seal'||sc?.id==='birch-return'||!sc||!page?.dataset.shot||STUDIO||globalThis.__camOverride)return sc;
     const seconds=sc.elapsed??(performance.now()-page.pageStart)/1000;
     if(sc.action==='crossing'){
@@ -12887,6 +12885,13 @@ const G3 = {
         if(mp){
           const ph=child.cut7?(k==='notches'?4:5):page.pageTitle==='Elias'?6:7;
           cs=postShot({mp,ph,t},gameHeight>innerWidth,this.gentle);
+          if(ph===6&&page.pageIndex===1&&child.said?.cricket&&child.keptJar){
+            cs=burrShot(P.x/T,P.y/T,CH.el,t,innerWidth>gameHeight,this.gentle);
+            if(!page.knocks&&t>=.99){
+              page.knocks=1;
+              if(t<1.21)sfx('rustle');
+            }
+          }
           if(ph===6&&page.pageIndex===0&&child.said?.cricket){
             cs.jarVisit=child.said.cricket;
             if(!page.knocks&&t>=.92){

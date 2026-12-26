@@ -1,7 +1,35 @@
 import assert from 'node:assert/strict';
 import {crossingShot,ford} from '../js/eclipse/ford.js';
 import {trail} from '../js/eclipse/forest.js';
-import {chapterShot,gripShot,splintShot,steadyShot,westRoadShot,movingShot,springShot,railShot} from '../js/eclipse/director.js';
+import {jarSongShot,jarRhythm,burrShot,chapterShot,gripShot,splintShot,steadyShot,westRoadShot,movingShot,springShot,railShot} from '../js/eclipse/director.js';
+
+// The hand and cricket trade places on the sound cues, even if the
+// intervening frames never ran. Both cameras hold during a long read.
+for(const wide of [false,true]){
+  const song=(t,still=false)=>jarSongShot(441,235,-1.7,t,wide,still);
+  const burr=(t,still=false)=>burrShot(441,206,{x:440.4,y:205.8},t,wide,still);
+  for(const [i,t] of jarRhythm.entries()){
+    const reply=i===1||i===4;
+    const frame=song(t);
+    assert.equal(frame.tap,reply?0:1);
+    assert.equal(frame.answer,reply?1:0);
+    assert.equal(frame.lift,1);
+    if(!reply)assert.equal(frame.reach,1);
+  }
+  assert.equal(song(5).reach,0);
+  assert.equal(burr(.93).offer,1);
+  assert.equal(burr(.93).pick,1);
+  assert.equal(burr(.93).pull,0);
+  assert.equal(burr(1.5).pull,1);
+  assert.equal(burr(1.5).drop,0);
+  assert.equal(burr(2.5).drop,1);
+  assert.equal(burr(2.5).pick,0);
+  for(const get of [song,burr]){
+    assert.deepEqual({...get(5),elapsed:90},get(90));
+    for(const field of ['dist','at','yaw','pitch','y'])
+      assert.deepEqual(get(0,true)[field],get(1.1,true)[field]);
+  }
+}
 
 for(const wide of [false,true]){
   const shot=t=>gripShot(440,214,1,t,wide);
