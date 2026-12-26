@@ -71,7 +71,7 @@ export function turn(h,delta){
 
 export function hallHint(h){
   const goal=hallStation(h);
-  if(goal==='shelf')return ['Aetheris · First roll','Read the roll on a north shelf. Side doors lead to classes. The dorm is southwest.'];
+  if(goal==='shelf')return ['Aetheris · First roll','Read the roll on either north shelf. Side doors to class. Dorm SW.'];
   if(goal==='study')return ['The missing bearing','Study at any desk. Compare your account with the other student’s sketch.'];
   if(goal==='orrery')return ['Three moving rings','Inspect the orrery in the middle of the hall. Use your notes to align the rings.'];
   if(goal==='altar')return ['The first oath','Read the inscription at the centre of the north wall. Tell Sen how you’ll test the reading.'];

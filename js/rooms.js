@@ -334,7 +334,7 @@ export function initRooms(api) {
     if(h?.escape)return windowPoint;
     if(!h)return mat;
     if(!h.alarm){
-      if(!houseTarget(cur,focus))return mat;
+      if(!houseTarget(cur,focus,(P.x-OX)/T,(P.y-OY)/T))return mat;
       focus.x=OX+focus.x*T;focus.y=OY+focus.y*T;
       return focus;
     }

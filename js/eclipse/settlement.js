@@ -39,19 +39,19 @@ const escort=stop('safeRoad',440.5,208.5,'Lead','The safe road',
     ['home','The fork','Lily and Leo have waited in the rain with a handcart. You ease Daniel onto the blankets. Amelia counts the children twice before she takes the other handle.']
   ],null,'Take the west road');
 const well=stop('boundary',415,205.5,'Listen','Inside the boundary',
-  'Find the settlement well. Listen for the note the stone makes inside the ward.',[
+  'At the settlement well, listen for the hum of the ward.',[
     ['river','A low note','You touch the well. A low note travels up your arm. Outside the gate it goes quiet. Elena shows you where the little ones must turn back.'],
     ['siblings','Leo','“If I forget, will you come get me?” His hand is already in yours.']
   ],[['promise','“I’ll come with you.”'],['teach','Teach him to hear the stone']]);
 const cord=stop('guyRope',418.2,196.5,'Untie','Salvage a line',
-  'Walk northeast to the red practice post. Untie the spare coil for the shelter.',[
+  'Go northeast. Untie the spare coil at the red practice post.',[
     ['measure','An old loop','A line hangs under the crosspiece, still knotted at a child’s height. Your hand remembers the twist Elias used to make. You keep the loop intact.']
   ],null,'Carry the line west');
 const yard=stop('shelter',413.8,200.8,'Build','A dry roof',
-  'Meet Daniel on the west side of the street. Help rig a shelter for the next family.',[
+  'Meet Daniel west of the street. Build a shelter together.',[
     ['table','Daniel','“I can tie a knot sitting down. You take the high end.” A gust lifts the cover. Rain runs down the rope toward the blankets.']
   ],[['drip','Tie a low loop for the rain'],['raise','Raise the blankets on crates']]);
-const assisted={...yard,hint:'Daniel has a spare line. Meet him at the west edge of the street to build the shelter.',lines:[
+const assisted={...yard,hint:'Daniel has a spare line. Build with him on the west side.',lines:[
   ['table','Daniel','“Kept that spare coil for you.” He hooks the loop over a pole. Rain runs down the rope toward the blankets. “What do you reckon?”']
 ]};
 const ride=[spring,rail,path,ferry,returnRoad,leave];

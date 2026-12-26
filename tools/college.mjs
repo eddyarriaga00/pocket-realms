@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {landmarkNote} from "../js/eclipse/atlas.js";
 import {restoreCollege,hallScene,hallHint,turn,dialText,hallStation,fieldLeg,fieldPaths,fieldStop,counterfoil} from '../js/eclipse/first-class.js';
 import {chapterLayout} from '../js/eclipse/interiors.js';
-import {populate,tickHouse,houseHint,interact} from '../js/eclipse/household.js';
+import {populate,tickHouse,houseHint,houseTarget,interact} from '../js/eclipse/household.js';
 import {passage,memories} from '../js/eclipse/passage.js';
 import {restoreTerm,termChapters} from '../js/eclipse/term.js';
 import {standing,attend,COURSES,restoreLectures,lessonsLeft,courseMarks} from '../js/eclipse/college.js';
@@ -14,6 +14,7 @@ for(const key of Object.keys(wings)){
   const notes=new Set(),after=new Set();
   for(const answer of ['help','listen']){
     const college={},room={x:0,y:0,L:{...campusLayout(key),house:{college,people:[{x:4,z:3}]}}};
+    assert.deepEqual(houseTarget(room.L,{},2,3.6),{x:7,y:4.7,label:'Bench'});
     const talk=()=>campusScene(room,true);
     const initial=talk();
     college[initial.id]=answer;
@@ -24,6 +25,7 @@ for(const key of Object.keys(wings)){
     assert.ok(note.includes(wings[key].student));
     notes.add(note);
     college[key]=true;
+    assert.equal(houseTarget(room.L,{}),undefined);
     const followup=talk().lines[0][2];
     after.add(followup);
     college[initial.id]=true;
@@ -51,6 +53,11 @@ for(const index of [0,1]){
     for(let j=0;j<400;j++)tickHouse(room,.05,7,9);
     assert.equal(room.house.people[0].name,'Sen');
     assert.deepEqual(houseHint(room),hallHint(f.hall));
+    for(const item of room.pieces.filter(o=>o[0]===key)){
+      const [,x,y]=item;
+      const label={shelf:'Roll',study:'Desk',orrery:'Rings',altar:'Oath'}[key];
+      assert.deepEqual(houseTarget(room,{},x,y+.65),{x,y,label});
+    }
     const act=room.pieces.find(o=>o[0]===key)[5].act;
     const lesson=hallScene(f.hall,act.find);
     if(key==='orrery'){
@@ -146,6 +153,7 @@ for(const order of [['washHome:wash','herbHall:brew'],['herbHall:brew','washHome
     const room=chapterLayout('starHall',f);
     populate(room,clone(f));
     assert.equal(houseHint(room)[0],stop.title);
+    assert.equal(houseTarget(room,{}),undefined);
     interact(room,f,{resident:'Sen'});
     assert.ok(houseHint(room)[1].endsWith(stop.hint));
     assert.deepEqual(fieldPaths[leg].at(-1),[stop.x/16,stop.y/16]);

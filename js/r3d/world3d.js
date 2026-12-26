@@ -4278,7 +4278,7 @@ export async function createR3D(G) {
   const bm = (color, add) => new T.MeshBasicMaterial({ color, transparent: true, depthWrite: false, side: T.DoubleSide, blending: add ? T.AdditiveBlending : T.NormalBlending, fog: !add });
   const flatG = g => { g.rotateX(-Math.PI / 2); return g; };
   let bossWide = 0, bossSide = 0, bossLift = 0;
-  let camLift = 0, followHeight = 0, followX = 0, followZ = 0;
+  let camLift = 0, followHeight = 0, followX = 0, followZ = 0, followChapter;
   const G_RING = flatG(new T.RingGeometry(0.93, 1, 48)), G_DISC = flatG(new T.CircleGeometry(1, 40)), G_PLANE = flatG(new T.PlaneGeometry(1, 1)), G_ARC = flatG(new T.RingGeometry(0.75, 1.55, 20, 1, -1.05, 2.1)), G_ARC2 = flatG(new T.RingGeometry(1.2, 1.5, 20, 1, -0.9, 1.8)), G_BAND = flatG(new T.RingGeometry(0.8, 1, 40));
   const pTele = pool(() => { const g = new T.Group(), a = new T.Mesh(G_RING, bm('#7be08f')), b = new T.Mesh(G_DISC, bm('#7be08f')); g.add(a, b); g.userData = { a, b }; return g; });
   const pLane = pool(() => new T.Mesh(G_PLANE, bm('#ff8a3a')));
@@ -5289,10 +5289,19 @@ export async function createR3D(G) {
     const F = foc(), px = F.x / TS, pz = F.y / TS, py = gy(F.x, F.y) + (P.riding ? 1.6 : 1.3 * PS) + (P.pk ? P.pk.alt : 0) + (monoY || 0);
     /* indoors the camera aims a little into the room when you stand near the open front, so the screen shows the room and not the dark outside it */
     const interior=G.started&&G.room;
-    const pzT=interior?pz-clamp(pz-(interior.y+(interior.L.chapter?6.38:7)),0,interior.L.chapter?2.82:1)*(interior.L.chapter==='keeperHome'?.4:1):pz;
+    // At the college mat the narrow landscape view used to cut the
+    // student off below the hotbar. Keep the lens inside the south wall.
+    const roomChapter=interior?.L?.chapter;
+    const aimLimit=interior?.L?.house?.college?(camera.aspect<1?7.32:7.68):roomChapter?6.38:7;
+    const pzT=interior?pz-clamp(pz-(interior.y+aimLimit),0,interior.L.chapter?2.82:1)*(interior.L.chapter==='keeperHome'?.4:1):pz;
     // Story framing adjusts tgt later in the frame. Keep that offset out of
     // the terrain follower or uneven frame times make a stationary lens bob.
-    if (first || Math.hypot(px - followX, pzT - followZ) > 12) {
+    // College wings reuse the same coordinates as the hall.
+    if (first || roomChapter!==followChapter || Math.hypot(px - followX, pzT - followZ) > 12) {
+      followChapter=roomChapter;
+      // A room transfer cuts the follow target. Release the old shot on
+      // the same frame or the indoor lens looks back across the world.
+      storyK=0;storyShot=null;storyId='';storyOff=0;
       followX=px;followZ=pzT;followHeight=py;first=false;
     } else {
       const k=-Math.expm1(-dt*12);

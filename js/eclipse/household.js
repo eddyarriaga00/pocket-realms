@@ -1,6 +1,6 @@
 import {signal} from './personal-history.js';
 import {replyStart,replyGap} from './thread.js';
-import {hallHint,fieldStop} from './first-class.js';
+import {hallHint,hallStation,fieldStop} from './first-class.js';
 import {stations, familyLines, chooseResponse, decisionHint, escapeLine} from './cellar.js';
 // Station coordinates are local to chapterLayout. Zero dwell points take
 // walkers around furniture. Only story memories are serialized.
@@ -267,9 +267,26 @@ function request(L){
 }
 // Give the compass the same errand as the room prompt. Resolve moving
 // residents from their live route and reuse the fixture's actual position.
-export function houseTarget(L,point){
+const hallLabels={shelf:'Roll',study:'Desk',orrery:'Rings',altar:'Oath'};
+export function houseTarget(L,point,x=7,z=9.2){
   const h=L.house,m=h.mem;
-  if(h.feverVisit||h.college||h.alarm||h.drill)return;
+  if(h.college){
+    const station=L.campus?(h.college[L.chapter]?'exit':'class'):hallStation(h.college);
+    if(h.fieldBrief||station==='exit')return;
+    // Either register and all four desks work. Match the nearest usable
+    // fixture, including the one bench that actually starts a wing lesson.
+    let best=Infinity;
+    for(const piece of L.pieces){
+      if(L.campus?piece[5].act?.course!==L.chapter:piece[0]!==station)continue;
+      const d=(piece[1]-x)**2+(piece[2]-z)**2;
+      if(d>=best)continue;
+      best=d;point.x=piece[1];point.y=piece[2];
+    }
+    if(best===Infinity)return;
+    point.label=L.campus?'Bench':hallLabels[station];
+    return point;
+  }
+  if(h.feverVisit||h.alarm||h.drill)return;
   const job=request(L);
   let name,fixture=job?.[1];
   if(h.supper&&!m.spoon)name='Lily';
@@ -292,7 +309,8 @@ export function houseHint(L,includeSpeech=true){
   const h=L.house;
   if(L.campus){
     const c=L.campus;
-    return [c.name,(h.college[L.chapter]?'✓ ':'')+c.course+' at the centre table. '+c.student+' is to the west. South to the hall.'];
+    if(h.college[L.chapter])return [c.name,'✓ '+c.course+' complete. Leave south or practise again at the centre table.'];
+    return [c.name,c.course+' at the centre table. '+c.student+' is to the west. South to the hall.'];
   }
   if(h.college)return includeSpeech&&h.text?[h.speaker,h.text]:h.fieldBrief||hallHint(h.college);
   if(h.choosing)return ['Your promise','“I’ll keep the lamp lit.”  /  “You gave me a home.”'];

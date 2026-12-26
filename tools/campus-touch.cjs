@@ -68,12 +68,15 @@ const assert=require('node:assert/strict');
       await p.tap('#jClose');
     };
     assert.equal(await p.evaluate(()=>__game.room.chapter),'starHall');
+    const compass=label=>p.waitForFunction(want=>document.querySelector('#quest .gps b')?.innerText===want,label,{timeout:4000});
+    await compass('Roll');
     await checkJournal(/First roll/i);
   if(!process.env.FIELD_RETURN)for(const [key,x,z] of [
     ['wardLab',1.47,5.91],['inkRoom',12.53,5.91],['nightRoom',4.54,8.8]
   ]){
     await local(x,z);await tap('Enter');
     assert.equal(await p.evaluate(()=>__game.room.chapter),key);
+    await compass('Bench');
     await checkJournal(/centre table/);
     await p.evaluate(()=>window.renderShot());
     await p.evaluate(()=>document.getElementById("mini").click());
@@ -113,12 +116,15 @@ const assert=require('node:assert/strict');
     await next();
     const h=await p.evaluate(()=>__game.P.stats.lostForest.hall);
     assert.equal(h['meet_'+key],answer);assert.equal(h[key],true);
+    await compass('Exit');
+    assert.match(await p.innerText('#quest'),/complete.*Leave south/);
     await local(7,9.28);await tap('Leave');
     assert.equal(await p.evaluate(()=>__game.room.chapter),'starHall');
   }
   if(process.env.FIELD_RETURN){
     await local(7,9.28);await tap('Leave');
-    for(const [flag,expected] of [['soundPost',/well/i],['wellTest',/Chalk lane/i],['echo',/Report/i],['archive',/Ilsa/i]]){
+    for(const [flag,expected] of [['soundPost',/well/i],['wellTest',/Chalk lane/i],['echo',/open the stair/i],
+      ['archive',/tell Sen what happened/i],['dispatch',/Ilsa/i]]){
       await p.evaluate(flag=>{
         const f=__game.P.stats.lostForest;
         Object.assign(f.hall,{register:'child',notes:true,aligned:true,oath:'people'});
@@ -126,12 +132,13 @@ const assert=require('node:assert/strict');
       },flag);
       await spot(416.5,193);
       await tap('Inside');
+      await compass('Exit');
       assert.match(await p.innerText('#quest'),expected);
       await checkJournal(expected);
       await local(7,9.28);await tap('Leave');
     }
     assert.deepEqual(errors,[]);
-    console.log('All four field returns passed');
+    console.log('All five field returns passed');
     return;
   }
   await local(2.4,2.24);await tap('Read');
