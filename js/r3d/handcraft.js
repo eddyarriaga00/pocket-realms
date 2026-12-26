@@ -395,3 +395,72 @@ export function cedarSeat(){
   }
   return finish('Roadside • cut cedar');
 }
+
+// Open footboard for the splinted leg. The folded cover, rails, wheels
+// and brass fasteners all travel in a single draw.
+export function familyCart(){
+  const {place,rod,finish}=workshop();
+  const oak=0x8f5129,iron=0x41383b,brass=0xe0aa55,teal=0x22605c,cream=0xd6ad76;
+  const plank=(w,h,d,c,x,y,z)=>place(new T.BoxGeometry(w,h,d),c,x,y,z);
+  rod([-.42,.245,-.07],[.42,.245,-.07],.037,iron);
+  for(let i=-2;i<=2;i++)plank(.112,.054,.91,i%2?oak:0x784628,.115*i,.319,-.19);
+  for(const s of [-1,1]){
+    const x=s*.346;
+    // Curved iron tyre, inset wooden felly and brass hub.
+    for(const [r,t,c] of [[.226,.021,iron],[.202,.017,oak]])
+      place(new T.TorusGeometry(r,t,5,24).rotateY(Math.PI/2),c,x,.245,-.07);
+    for(let i=0;i<5;i++){
+      const y=.202*Math.cos(i*Math.PI/5),z=.202*Math.sin(i*Math.PI/5);
+      rod([x,.245-y,-.07-z],[x,.245+y,-.07+z],.012,0xae6b3a,.012,5,true);
+    }
+    rod([x,.245,-.07],[x+s*.068,.245,-.07],.048,brass,.031,9);
+    plank(.042,.05,.927,oak,s*.233,.278,-.187);
+    rod([s*.233,.278,.267],[s*.233,.554,.818],.032,oak);
+    rod([s*.233,.554,.812],[s*.233,.554,1.04],.035,iron);
+    plank(.044,.45,.045,oak,s*.228,.225,.61);
+    for(const z of [-.615,.205]){
+      plank(.045,.26,.045,iron,s*.262,.433,z);
+      rod([s*.262,.566,z],[s*.262,.586,z],.031,brass,.017);
+    }
+    plank(.03,.103,.84,oak,s*.265,.452,-.205);
+    plank(.032,.013,.84,0xc48551,s*.265,.51,-.205);
+  }
+  for(let i=0;i<3;i++)plank(.51,.085,.035,oak,0,.41+i*.103,-.61);
+  plank(.477,.08,.81,teal,0,.388,-.164);
+  for(const x of [-.175,.175])plank(.025,.084,.815,cream,x,.388,-.164);
+  for(const [y,z,r] of [[.493,-.43,.074],[.616,-.48,.064]]){
+    rod([-.23,y,z],[.23,y,z],r,0x823644,r,12);
+    for(const s of [-1,1])rod([s*.145,y,z],[s*.167,y,z],r+.004,cream,r+.004,12,true);
+  }
+  return finish('Arlen handcart');
+}
+
+export function familyFlask(){
+  const {turn,rod,finish}=workshop();
+  turn(0,0,0,[[0,-.068],[.042,-.068],[.056,-.041],[.055,.022],[.027,.05],[.022,.079],[0,.079]],0x246b6a,12);
+  for(const y of [-.043,.014,.069])turn(0,y,0,[[y>.05?.025:.057,0],[y>.05?.025:.057,.01]],0xf1b957,12);
+  rod([0,.079,0],[0,.092,0],.019,0xb8783a,.022);
+  return finish('Arlen tea flask');
+}
+
+// The napkin and the offcut are alternatives from the last supper.
+export function cartMemory(cloth){
+  const {place,rod,finish}=workshop();
+  if(cloth){
+    for(let i=0;i<3;i++)
+      place(new T.BoxGeometry(.132,.012,.114).rotateY(.084*i),i===1?0xc79b69:0xe1bb83,0,i*.012,0);
+    for(const x of [-.021,.021])
+      place(new T.SphereGeometry(.019,7,4).scale(.86,.18,1.2),0xffefd7,x,.031,-.022);
+    rod([-.014,.033,.004],[.012,.033,.009],.004,0x96381c);
+    rod([.012,.033,.009],[0,.033,.028],.004,0x96381c);
+    for(const x of [-.051,.051])rod([x,.031,-.054],[x,.031,.054],.003,0x96381c);
+  }else{
+    const profile=new T.Shape();
+    profile.moveTo(0,0);profile.lineTo(.168,0);profile.lineTo(.168,.092);profile.closePath();
+    const wedge=new T.ExtrudeGeometry(profile,{depth:.116,bevelEnabled:false}).rotateY(-Math.PI/2);
+    place(wedge,0xb37744,.058,0,0);
+    for(const x of [-.03,.021])
+      rod([x,.016,.024],[x,.091,.16],.003,0x784725);
+  }
+  return finish(cloth?'Flour bird':'Wheel chock');
+}

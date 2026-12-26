@@ -215,3 +215,56 @@ export function steadyShot(seconds,still,wide){
     y:(wide?.94:.76)-.11*dip,pitch:.174+.064*lean,
     dip,reach,settle,breath,speaking:!still&&seconds>1.28&&seconds<2.19};
 }
+
+const roadCart={x:440.52,z:208.46},wardCart={x:416.5,z:206.76};
+const replies=['','daniel','child','elena'];
+// A preview only. The real position and collisions change on Continue.
+export const arrivingByCart=(f,index=f?.line)=>!!(f?.campaign&&f.dawn&&!f.done&&!f.away&&
+  f.age===12&&f.step===9&&f.seen?.safeRoad&&!f.interlude&&index>=1&&index<=4);
+// The journey uses the existing stop and page cursors. Loading straight
+// into a reply must not depend on a previous frame, prop or camera.
+export function westRoadShot(f,image,index,seconds,still,wide){
+  if(!f?.campaign||!f.dawn||f.age!==12||f.done||f.away)return;
+  let beat;
+  if(f.step===8&&f.interlude&&f.dialogueStop==='safeRoad'){
+    if(image==='lantern')beat='banner';
+    else if(image==='home'){
+      if(f.seen?.safeRoad)beat='ready';
+      else if(index===2)beat=f.child?.said?.lastSupper==='rag'?'cloth':'chock';
+      else beat='board';
+    }
+  }else if(f.step===9&&!f.interlude&&f.seen?.safeRoad){
+    if(index===0&&image==='tea')beat='tea';
+    if(image==='ticket')beat=replies[index];
+    if(index===4&&image==='city')beat='gate';
+  }
+  if(!beat)return;
+  const ease=(a,b)=>{
+    const x=Math.max(0,Math.min(1,(seconds-a)/(b-a)));
+    return still?1:x*x*(3-2*x);
+  };
+  const drift=ease(0,3.8);
+  const gate=beat==='gate',tea=beat==='tea';
+  const mark=arrivingByCart(f,index)?wardCart:roadCart;
+  const at={x:mark.x,y:mark.z};
+  let yaw=.48-.20*drift,dist=(wide?2.87:3.24)-.34*drift,pitch=.3,y=wide?.78:.82;
+  if(beat==='chock'){
+    yaw=1.56+.18*drift;dist=(wide?.85:.99)-.12*drift;
+    at.x+=.356;at.y+=.086;y=.14;pitch=.48;
+  }else if(tea||beat==='cloth'){
+    yaw=-.29+.24*drift;dist=(wide?1.87:1.94)-.36*drift;
+    at.x+=.28;at.y+=.095;y=1.22-.09*drift;pitch=.19;
+  }else if(beat==='daniel'||beat==='child'||beat==='elena'){
+    yaw=beat==='daniel'?.08:beat==='child'?-.66:-.42;
+    at.x+=beat==='daniel'?.1:.365;
+    at.y+=beat==='child'?.22:0;
+    y=beat==='child'?1.06:1.13;dist=(wide?1.46:1.78)-.24*drift;pitch=.18;
+  }else if(gate){
+    yaw=-.25+.14*drift;dist=(wide?3.47:3.95)+.42*drift;pitch=.32-.09*drift;y=.74+.24*drift;
+  }
+  return {id:'cine-road/'+beat,action:'cart',beat,mark,at,yaw,dist,pitch,y,
+    gnd:true,low:1,snap:true,settle:beat==='board'?ease(.2,1.46):1,
+    give:ease(.28,1.36),grip:ease(1.26,2.36),
+    startle:beat==='banner'?ease(.1,.85)-ease(1.07,1.72):0,
+    talk:!still&&seconds>.28&&seconds<2.9};
+}

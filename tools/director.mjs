@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {crossingShot,ford} from '../js/eclipse/ford.js';
 import {trail} from '../js/eclipse/forest.js';
-import {chapterShot,gripShot,splintShot,steadyShot,movingShot,springShot,railShot} from '../js/eclipse/director.js';
+import {chapterShot,gripShot,splintShot,steadyShot,westRoadShot,movingShot,springShot,railShot} from '../js/eclipse/director.js';
 
 for(const wide of [false,true]){
   const shot=t=>gripShot(440,214,1,t,wide);
@@ -109,4 +109,36 @@ for(const wide of [false,true]){
   assert.ok(shot(1.46).breath>shot(2.14).breath);
   assert.ok(shot(2.86).breath>shot(2.14).breath);
   assert.deepEqual(shot(4),shot(120));
+}
+
+// Boarding, both old supper memories and direct replies after a reload.
+for(const wide of [false,true]){
+  const f={campaign:true,step:8,age:12,dawn:{},seen:{rest:'song'},dialogueStop:'safeRoad',interlude:true};
+  const view=(image,index,t=0,still=false)=>westRoadShot(f,image,index,t,still,wide);
+  assert.equal(view('home',0).settle,0);
+  assert.equal(view('home',0,2).settle,1);
+  assert.equal(view('lantern',0).beat,'banner');
+  assert.equal(view('home',1).beat,'board');
+  for(const lastSupper of ['rag','stool']){
+    f.child={said:{lastSupper}};
+    assert.equal(view('home',2).beat,lastSupper==='rag'?'cloth':'chock');
+  }
+  f.seen.safeRoad=true;
+  assert.equal(view('home',0).beat,'ready');
+  f.step=9;
+  assert.equal(view('tea',0),undefined);
+  delete f.interlude;delete f.dialogueStop;
+  const before=JSON.stringify(f);
+  for(const [i,image] of ['tea','ticket','ticket','ticket','city'].entries()){
+    const shot=view(image,i);
+    assert.equal(shot.beat,['tea','daniel','child','elena','gate'][i]);
+    assert.equal(shot.mark.x<420,i>0);
+    assert.deepEqual(view(image,i,0,true),view(image,i,40,true));
+    assert.deepEqual(view(image,i,5),view(image,i,120));
+  }
+  assert.equal(JSON.stringify(f),before);
+  assert.equal(view('tea',0,1).grip,0);
+  assert.equal(view('tea',0,2.4).grip,1);
+  delete f.dawn;
+  assert.equal(view('tea',0),undefined);
 }

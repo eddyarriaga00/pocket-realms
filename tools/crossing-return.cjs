@@ -198,8 +198,34 @@ const assert=require('node:assert/strict');
           await page.tap('#bUse:has-text("Lead")');
           await next();
           assert.match(await page.innerText('#forestScene p'),name==='rush'?/Counting with you/:/steady|turn to give/);
-          for(let i=0;i<5;i++)await next();
+          if(name==='missing'){
+            // Reload on the handoff. The player has not entered the ward
+            // yet, even when a later page previews the arrival.
+            await page.reload();await start();
+            await page.waitForFunction(()=>performance.now()-document.querySelector('#forestScene').pageStart>2500);
+            const tea=await page.evaluate(()=>{
+              const p=__game.P,f=p.stats.lostForest;
+              const flask=__r3.scene.getObjectByName('Arlen tea flask');
+              const actors=new Map();
+              for(const [actor,{ch}] of __r3.chars)
+                if(ch.root.visible&&ch.root.parent)actors.set(actor===p?'hero':actor.name,ch);
+              const near=(name,hand)=>actors.get(name).bones['DEF-hand'+hand]
+                .getWorldPosition(flask.position.clone()).distanceTo(flask.position);
+              return [f.seen.rest,f.rescue,f.step,f.line,p.x/16>438,flask.visible,
+                ['hero','Lily','Leo','Amelia','Daniel','Elena'].every(a=>actors.has(a)),
+                near('hero','R'),near('Daniel','L')];
+            });
+            console.log('Cart handoff',tea);
+            assert.deepEqual(tea.slice(0,7),['shoulder',choice,9,0,true,true,true]);
+            assert.ok(tea[7]<.13&&tea[8]<.13);
+            for(let i=0;i<4;i++)await next();
+            await page.waitForFunction(()=>__r3.scene.getObjectByName('Arlen handcart')?.position.x<420);
+            assert.equal(await page.evaluate(()=>__game.P.x/16>438),true);
+            await next();
+          }else for(let i=0;i<5;i++)await next();
           await page.waitForSelector('#quest:has-text("Inside the boundary")');
+          await page.waitForFunction(()=>!__r3.scene.getObjectByName('Arlen handcart')?.visible);
+          assert.equal(await page.evaluate(()=>__game.P.x/16<420),true);
         }
       }else{
         assert.match(await page.innerText('#forestScene p'),rescue==='bridge'?/by the ford/:rescue==='straps'?/bridge held/:/fresh linen/);
