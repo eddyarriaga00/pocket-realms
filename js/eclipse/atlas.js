@@ -3,9 +3,14 @@
 import {landmarks,borough,inWard,objective,lastCart,onPractical} from './forest.js';
 import {fieldStop,hallHint,fieldPaths,fieldLeg} from './first-class.js';
 import {keepers,visitor} from './keepers.js';
+import {roadChart,roadSites,roadLabel,valley} from './valley-chart.js';
+import {inStream,crossingHint} from './ford.js';
 
-export const forestBounds=[430,195,451,222], wardBounds=[413,192.5,420,215];
+export const forestBounds=valley, wardBounds=[413,192.5,420,215];
 const names={
+ bridge:['Old bridge','Elias fitted a fresh plank here. Stop on the boards to hear the stream beneath your feet.'],
+ mile:['Mile stone','Look for a worn marker just west of the logging road. The moss has swallowed the number.'],
+ meadow:['South meadow','The road skirts the eastern edge of the long grass. Follow the ruts north to reach the bridge.'],
  cottage:['Elias’s cottage','The keeper leaves a lamp in the window for anyone fleeing the forest. The steps face south.'],
  still:['Copper still','The copper bowl holds heat long after the coals go dark. Here you can soften pitch and brew fever tea in winter.'],
  post:['Red post','The notches are a year apart. Elias tied a thread here on your twelfth birthday.'],
@@ -23,7 +28,7 @@ const names={
  quill:['Quill','A night courier waits on the west side of the street with an undelivered letter.']
 };
 const entrances={cottage:[440.5,201.9],college:[416.5,193],arlen:[414.5,196.5],infirmary:[418.5,202.5],font:[415,205.5]};
-const art={echo:'model',cottage:'home',still:'tea',post:'measure',loom:'knot',beacon:'lantern',spring:'river',resin:'roots',
+const art={bridge:'crossing',mile:'roots',meadow:'bird',echo:'model',cottage:'home',still:'tea',post:'measure',loom:'knot',beacon:'lantern',spring:'river',resin:'roots',
  oath:'crossing',chimes:'bell',college:'academy',arlen:'desk',infirmary:'splint',font:'lantern',iven:'bell',quill:'letter'};
 export function landmarkNote(id,f){
  if(id==='post'&&!inWard(f)&&!f.seen?.measure&&!(f.dawn&&f.step===1))
@@ -50,6 +55,8 @@ export function landmarkNote(id,f){
  }
  if(id==='resin'&&f.edition===1&&f.step<2&&!f.seen?.measure)
    return ['Split larch',f.seen?.larch==='pitch'?'Elias mends the roof with amber from the old tree.':'West of the red banners. Study the stump to draw it in your notebook.'];
+ if(id==='bridge'&&f.rescue==='bridge')return ['Slate steps','The old slates are visible beneath the broken span. Cross on foot. Carts must go round by the ford.'];
+ if(id==='bridge'&&f.rescue==='straps')return ['Old bridge','The river took the fever root. The cart road to the clinic is still open.'];
  if(id==='oath'&&(f.rescue==='bridge'||f.rescue==='straps'))return ['Red banners',f.rescue==='bridge'?
    'The middle of the bridge is gone. Daniel keeps looking back to make sure nobody tried to follow.' :
    'The bridge still stands. The water took the fever root before Elena could reach it.'];
@@ -73,10 +80,10 @@ export function landmarkNote(id,f){
  return names[id];
 }
 let sheet,area,owner,pin,chapter;
-function survey(city,broken,practical){
- if(sheet&&city===area&&sheet.broken===broken&&sheet.practical===practical)return sheet;
+function survey(city,broken,practical,road=false){
+ if(sheet&&sheet.road===road&&city===area&&sheet.broken===broken&&sheet.practical===practical)return sheet;
  area=city;
- const mid=city?416.5:440.5,top=city?186.5:193.5,scale=15;
+ const mid=city?416.5:440.5,top=city?186.5:road?192:193.5,scale=road?6:15;
  const X=x=>180+(x-mid)*scale,Y=z=>(z-top)*scale;
  const canvas=document.createElement('canvas');canvas.width=720;canvas.height=900;
  const c=canvas.getContext('2d');c.scale(2,2);
@@ -94,42 +101,47 @@ function survey(city,broken,practical){
    path('#f7c184',1,x-w*.29,y,x+w*.29,y);
    for(let i=4;i<w-3;i+=8)box(x-w/2+i,y+h/2+1,3,2,'#ffd58b');
  }
- box(0,0,360,450,city?'#273140':'#12383b');
- for(let i=0;i<900;i++){
-   const x=rand()*360,y=rand()*450;
+ if(road)roadChart(c,X,Y,broken,rand,path,box,roof);
+ else{
+   box(0,0,360,450,city?'#273140':'#12383b');
+   for(let i=0;i<900;i++){
+     const x=rand()*360,y=rand()*450;
+     if(city){
+       if(i<144&&Math.abs(x-180)>104)roof(x,y,17+rand()*32,13+rand()*14,i%3?'#855048':'#476283');
+     }else if(Math.abs(x-180)>62+12*Math.sin(y*.06)||y<47||y>413){
+       const r=3+rand()*7;
+       path('#09262d',0,x-r,y,x,y-2.7*r,x+r,y);
+       path(i%4?'#246059':'#488175',0,x-r*.8,y-2,x,y-2.7*r,x,y-3);
+     }
+   }
    if(city){
-     if(i<144&&Math.abs(x-180)>104)roof(x,y,17+rand()*32,13+rand()*14,i%3?'#855048':'#476283');
-   }else if(Math.abs(x-180)>62+12*Math.sin(y*.06)||y<47||y>413){
-     const r=3+rand()*7;
-     path('#09262d',0,x-r,y,x,y-2.7*r,x+r,y);
-     path(i%4?'#246059':'#488175',0,x-r*.8,y-2,x,y-2.7*r,x,y-3);
+     box(113,85,134,266,'#736253');
+     for(let j=0;j<29;j++)for(let i=0;i<9;i++)box(116+i*14+(j%2)*4,94+j*9,13,8,rand()>.5?'#8a7661':'#806c59');
+     for(const x of [84,276])for(let j=0;j<9;j++)roof(x,104+j*31,42,27,j%2?'#8c5147':'#415775');
+   }else{
+     const pathNorth=[180,80,180,144,176,205,184,252,180,310,179,405];
+     for(const [w,col] of [[24,'#79674d'],[20,'#ae9367'],[15,'#9e855c']])path(col,w,...pathNorth);
+     for(const [,x,z] of landmarks.slice(4))path('#a48c60',5,180,Y(z)+15,X(x),Y(z)+15,X(x),Y(z));
+     for(const [w,col] of [[28,'#142731'],[22,'#24728a'],[1,'#73c0bd']])path(col,w,0,422,90,429,180,438,260,424,360,418);
+     for(let i=0;i<7;i++)if(!broken||i<2||i>4)box(163,418+5*i,32,4,'#b48958');
+   }
+   if(city){
+     path('#917455',21,180,348,180,450);
+     for(const x of [143,217])for(let j=0;j<4;j++){
+       const y=393+16*j;
+       path('#346356',0,x-11,y,x,y-24,x+11,y);
+     }
+     for(const u of [119,241])roof(u,357,51,37,'#5e4662');
+     box(143,352,74,12,'#997b68');
+     for(let i=0;i<5;i++)box(146+i*15,348,8,6,'#c29b74');
    }
  }
- if(city){
-   box(113,85,134,266,'#736253');
-   for(let j=0;j<29;j++)for(let i=0;i<9;i++)box(116+i*14+(j%2)*4,94+j*9,13,8,rand()>.5?'#8a7661':'#806c59');
-   for(const x of [84,276])for(let j=0;j<9;j++)roof(x,104+j*31,42,27,j%2?'#8c5147':'#415775');
- }else{
-   const road=[180,80,180,144,176,205,184,252,180,310,179,405];
-   for(const [w,col] of [[24,'#79674d'],[20,'#ae9367'],[15,'#9e855c']])path(col,w,...road);
-   for(const [,x,z] of landmarks.slice(4))path('#a48c60',5,180,Y(z)+15,X(x),Y(z)+15,X(x),Y(z));
-   for(const [w,col] of [[28,'#142731'],[22,'#24728a'],[1,'#73c0bd']])path(col,w,0,422,90,429,180,438,260,424,360,418);
-   for(let i=0;i<7;i++)if(!broken||i<2||i>4)box(163,418+5*i,32,4,'#b48958');
- }
- if(city){
-   path('#917455',21,180,348,180,450);
-   for(const x of [143,217])for(let j=0;j<4;j++){
-     const y=393+16*j;
-     path('#346356',0,x-11,y,x,y-24,x+11,y);
-   }
-   for(const u of [119,241])roof(u,357,51,37,'#5e4662');
-   box(143,352,74,12,'#997b68');
-   for(let i=0;i<5;i++)box(146+i*15,348,8,6,'#c29b74');
- }
- const sites=city?borough:landmarks;
+ const sites=city?borough:road?[...landmarks,...roadSites]:landmarks;
  for(const [id,x,z,w,d] of sites){
    const u=X(x),v=Y(z);
-   if(w>2){
+   if(road){
+     if(id!=='cottage'&&id!=='bridge')dots(c,u,v,3.6,id==='spring'?'#79e4ee':'#efc77d');
+   }else if(w>2){
      roof(u,v,w*scale*2,d*scale*2,id==='arlen'?'#9d5443':'#42627d');
      if(id==='college')for(const s of [-1,1])roof(u+s*78,v,31,40,'#345575');
    }else if(id==='font'||id==='spring'){
@@ -150,10 +162,10 @@ function survey(city,broken,practical){
    box(x-1,y-14,2,28,'#efcea0');
  }
  for(let i=0;i<6500;i++)box(rand()*360,rand()*450,rand()*2,1,i%2?'#fff3c011':'#020e1b24');
- const [l,t,r,b]=city?wardBounds:forestBounds;
+ const [l,t,r,b]=city?wardBounds:road?valley:[430,195,451,222];
  c.setLineDash([3,4]);c.strokeStyle='#8de7e484';c.lineWidth=1.2;
  c.strokeRect(X(l),Y(t),X(r)-X(l),Y(b)-Y(t));c.setLineDash([]);
- return sheet={canvas,X,Y,sites,broken,practical};
+ return sheet={canvas,X,Y,sites,broken,practical,road,scale};
 }
 function point(p){return [p.x/16,p.y/16]}
 function active(f){
@@ -176,51 +188,85 @@ function trace(c,s,f,dx=0,dy=0){
  for(const [x,z] of fieldPaths[leg])dots(c,s.X(x),s.Y(z),3,'#fff1bf');
  c.restore();
 }
+// The minimap and the large survey use the same cached sheet. Include
+// the south road before leaving the clearing when the goal is downriver.
+function chart(p,target,chosen){
+ const f=p.stats.lostForest,city=inWard(f);
+ const road=!city&&(p.y>218*16||target?.y>221*16||chosen?.z>221||
+   (sheet?.road&&p.y>216*16));
+ return survey(city,f.rescue==='bridge',onPractical(f),road);
+}
 export function storyMini(c,w,p,target,mark,travel){
- const f=p.stats.lostForest,s=survey(inWard(f),f.rescue==='bridge',onPractical(f)),chosen=active(f);
- const x=s.X(p.x/16),y=s.Y(p.y/16),k=w/260;
+ const f=p.stats.lostForest,chosen=active(f),s=chart(p,target,chosen);
+ const x=s.X(p.x/16),y=s.Y(p.y/16),k=w/260*15/s.scale;
  c.save();c.clearRect(0,0,w,w);c.beginPath();c.arc(w/2,w/2,w/2,0,7);c.clip();
  c.fillStyle=area?'#273140':'#12383b';c.fillRect(0,0,w,w);c.translate(w/2,w/2);c.scale(k,k);
- c.drawImage(s.canvas,-x,-y,360,450);
+ const size=w/k;
+ c.drawImage(s.canvas,2*x-size,2*y-size,2*size,2*size,-size/2,-size/2,size,size);
  trace(c,s,f,x,y);
  function beacon(u,v,color){
-   const dx=s.X(u)-x,dy=s.Y(v)-y,q=Math.max(1,Math.hypot(dx,dy)/108);
-   dots(c,dx/q,dy/q,16,color);
+   const dx=s.X(u)-x,dy=s.Y(v)-y,q=Math.max(1,Math.hypot(dx,dy)/(108*s.scale/15));
+   dots(c,dx/q,dy/q,16*s.scale/15,color);
  }
  if(target)beacon(target.x/16,target.y/16,'#ff6ad5');
  if(travel)beacon(travel.x,travel.z,'#79fff6');
  if(chosen)beacon(chosen.x,chosen.z,'#79fff6');
- mark(c,0,0,2.35);c.restore();
+ mark(c,0,0,2.35*s.scale/15);c.restore();
 }
-// Flood the walkable half-tile cells only when the chart is opened. Some
-// goals sit inside solid scenery, so stop at the nearest accessible edge.
-function route(city,start,end,blocked){
- const [l,t,r,b]=city?wardBounds:forestBounds,W=(r-l)*2+1,H=(b-t)*2+1;
- if(start[0]<l||start[0]>r||start[1]<t||start[1]>b)return [];
+// Only the open chart needs routes. Sample unobstructed lines directly.
+// For cluttered paths, grow one half-tile flood from the player as each
+// pin is requested. Furniture targets stop at the closest reachable edge.
+export function chartRoutes(bounds,start,blocked){
+ const [l,t,r,b]=bounds,W=(r-l)*2+1,H=(b-t)*2+1;
+ if(start[0]<l||start[0]>r||start[1]<t||start[1]>b)return ()=>[];
  const from=Math.round((start[1]-t)*2)*W+Math.round((start[0]-l)*2);
- if(from<0||from>=W*H)return [];
- const seen=new Int32Array(W*H).fill(-1),queue=[from];
- const xy=i=>[l+i%W/2,t+Math.floor(i/W)/2];
- let best=from,dist=Infinity;
- seen[from]=from;
- for(let i=0;i<queue.length;i++){
-   const n=queue[i],[x,z]=xy(n),d=(x-end[0])**2+(z-end[1])**2;
-   if(d<dist){best=n;dist=d;if(d<.16)break}
-   for(const next of [n-1,n+1,n-W,n+W]){
-     if(seen[next]!==-1||Math.abs(n%W-next%W)>1)continue;
-     const [u,v]=xy(next);
-     if(blocked(u*16,v*16,4)){seen[next]=-2;continue}
-     seen[next]=n;queue.push(next);
-   }
+ const X=n=>l+(n%W)/2,Y=n=>t+Math.floor(n/W)/2;
+ // A broken span still has a passable strip of stones for walkers.
+ const solid=(x,z)=>(bounds===valley&&inStream(x,z,false))||blocked(x*16,z*16,4);
+ let seen,queue,head=0,tail=0;
+ function visit(i,n){
+   if(seen[i]!==-1)return;
+   if(solid(X(i),Y(i))){seen[i]=-2;return}
+   seen[i]=n;queue[tail++]=i;
  }
- const line=[];
- for(let i=best;i!==from;i=seen[i])line.push(xy(i));
- line.push(start);return line.reverse();
+ function clear([x,z]){
+   const dx=x-start[0],dz=z-start[1],steps=Math.ceil(Math.hypot(dx,dz)*4);
+   for(let i=1;i<=steps;i++)if(solid(start[0]+dx*i/steps,start[1]+dz*i/steps))return false;
+   return true;
+ }
+ return end=>{
+   const [x,z]=end;
+   if(x>=l&&x<=r&&z>=t&&z<=b&&clear(end))return [start,end];
+   if(!seen){
+     seen=new Int16Array(W*H).fill(-1);queue=new Uint16Array(W*H);
+     queue[tail++]=from;seen[from]=from;
+   }
+   let best=from,dist=Infinity;
+   for(let i=0;i<tail;i++){
+     const n=queue[i],d=(X(n)-x)**2+(Y(n)-z)**2;
+     if(d<dist){best=n;dist=d;if(d<.16)break}
+     if(i<head)continue;
+     head++;
+     if(n%W)visit(n-1,n);
+     if(n%W<W-1)visit(n+1,n);
+     if(n>=W)visit(n-W,n);
+     if(n<W*(H-1))visit(n+W,n);
+   }
+   const line=[];
+   for(let i=best;i!==from;i=seen[i])line.push([X(i),Y(i)]);
+   line.push(start);return line.reverse();
+ };
 }
 export function openSurvey(root,p,target,blocked,close,journal){
- const f=p.stats.lostForest,city=inWard(f),s=survey(city,f.rescue==='bridge',onPractical(f)),start=point(p);
+ const f=p.stats.lostForest,city=inWard(f),start=point(p);
  const goal=target?.type==='grave'?{title:'Recover your materials',hint:'Walk over the dropped bundle to retrieve it.'}:objective(f);
- const dest=point(target||goal);
+ let selected=active(f);
+ const dest=point(target||goal),s=chart(p,target||goal,selected);
+ const route=chartRoutes(city?wardBounds:forestBounds,start,blocked);
+ const gx=s.X(dest[0]),gy=s.Y(dest[1]);
+ const distant=!city&&(gx<0||gy<0||gx>360||gy>450);
+ const hint=distant?'Choose Region to see the destination beyond this chart.':
+   goal.id==='rest'&&crossingHint(f,...start,p.riding)||goal.hint;
 
  root.innerHTML='<header><div><small></small><h2></h2></div><button type="button" aria-label="Close map">✕</button></header><div class="surveyField"><canvas width="720" height="900" aria-label="North is up. The dotted boundary marks the ward."></canvas><b aria-hidden="true">N<br>↑</b></div><aside><span>● You</span><span>◆ Goal</span><span>● Pin</span><span>┄ Ward</span></aside><section aria-live="polite"><img alt="" hidden><small></small><h3></h3><p></p></section><footer><button>Journal</button><button></button></footer>';
  const field=root.querySelector('.surveyField'),card=root.querySelector('section'),action=root.querySelector('footer button:last-child');
@@ -228,6 +274,10 @@ export function openSurvey(root,p,target,blocked,close,journal){
  card.querySelector('img').onerror=e=>{e.currentTarget.hidden=true};
  exit.onclick=close;root.querySelector('footer button').onclick=journal;
  root.querySelector('header small').textContent='ECLIPSE   /   '+(f.child&&!f.child.done&&f.child.ageNow?(f.child.el?'SEVEN YEARS EARLIER':'AGE '+f.child.ageNow):'AGE '+f.age);
+ if(s.road){
+   root.querySelector('aside span:last-child').textContent='┄ Survey';
+   field.querySelector('canvas').setAttribute('aria-label','North is up. The dashed line marks the surveyed road.');
+ }
  if(f.hall?.oath){
    root.querySelector('header small').textContent='AETHERIS · FIELD BOOK';
    root.querySelector('aside span:last-child').textContent='━ Trace';
@@ -238,7 +288,6 @@ export function openSurvey(root,p,target,blocked,close,journal){
  if(id)places.push([id,keepers[id].x,keepers[id].z]);
  if(fieldLeg(f)>=2)places.push(['echo',416.6,199.7]);
  const buttons=[];
- let selected=active(f);
  function paint(){
    c.drawImage(s.canvas,0,0,360,450);
    trace(c,s,f);
@@ -265,16 +314,16 @@ export function openSurvey(root,p,target,blocked,close,journal){
      image.hidden=false;
    }else image.hidden=true;
    const end=selected?[selected.x,selected.z]:dest,col=selected?'#82f8ed':'#ffd166';
-   const line=route(city,start,end,blocked);
+   const line=distant&&!selected?[]:route(end);
    c.beginPath();for(const [x,z] of line)c.lineTo(s.X(x),s.Y(z));
    c.strokeStyle='#142334';c.lineWidth=6;c.stroke();c.setLineDash([4,3]);c.strokeStyle=col;c.lineWidth=3;c.stroke();c.setLineDash([]);
-   c.save();c.translate(s.X(dest[0]),s.Y(dest[1]));c.rotate(Math.PI/4);
-   c.fillStyle='#ffd166';c.fillRect(-9,-9,18,18);c.strokeStyle='#10202c';c.lineWidth=2;c.strokeRect(-9,-9,18,18);c.restore();
+   c.save();c.translate(Math.max(15,Math.min(345,gx)),Math.max(15,Math.min(435,gy)));c.rotate(Math.PI/4);
+   c.fillStyle=s.road?'#f174c3':'#ffd166';c.fillRect(-9,-9,18,18);c.strokeStyle='#10202c';c.lineWidth=2;c.strokeRect(-9,-9,18,18);c.restore();
    if(selected)dots(c,s.X(end[0]),s.Y(end[1]),9,col);
    dots(c,s.X(start[0]),s.Y(start[1]),7,'#ecffff');
    card.querySelector('small').textContent=(selected?'LANDMARK':'CURRENT OBJECTIVE')+'   /   '+Math.round(Math.hypot(end[0]-start[0],end[1]-start[1])*1.6)+' m';
    card.querySelector('h3').textContent=selected?selected.title:goal.title;
-   card.querySelector('p').textContent=selected?selected.text:goal.hint;
+   card.querySelector('p').textContent=selected?selected.text:hint;
    action.textContent=selected?(pin===selected?'Remove pin':'Pin on compass'):'Resume';
    action.onclick=()=>{
      if(!selected)return close();
@@ -288,8 +337,9 @@ export function openSurvey(root,p,target,blocked,close,journal){
    const site={id:key,x:entryX,z:entryZ,title,text};
    if(selected?.id===key)selected=pin=site;
    const b=document.createElement('button');
-   const u=key==='echo'?61:key==='college'||key==='cottage'?180:x<(city?416.5:440.5)||key==='oath'?61:299;
-   const v=key==='quill'&&f.hall?.oath?348:key==='echo'?218:key==='college'||key==='cottage'?31:city?s.Y(z):({oath:385,resin:331,loom:204,beacon:261,iven:236,post:181})[key]??s.Y(z);
+   const label=s.road&&roadLabel(key);
+   const [u,v]=label||[key==='echo'?61:key==='college'||key==='cottage'?180:x<(city?416.5:440.5)||key==='oath'?61:299,
+     key==='quill'&&f.hall?.oath?348:key==='echo'?218:key==='college'||key==='cottage'?31:city?s.Y(z):({oath:385,resin:331,loom:204,beacon:261,iven:236,post:181})[key]??s.Y(z)];
    const found=f.hall?.oath&&(key==='arlen'?f.hall.laundry:key==='infirmary'?f.hall.intake:null);
    b.textContent=(found?'• ':'')+title;b.style.left=u/3.6+'%';b.style.top=v/4.5+'%';
    b.onclick=()=>{selected=selected===site?null:site;paint()};

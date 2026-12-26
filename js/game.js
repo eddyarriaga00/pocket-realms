@@ -511,9 +511,6 @@ let siteHit, siteWorld;
 function blocked(x, y, r, hop) {
   if(FLOOR===1&&inClearing(P.stats?.lostForest)&&outlandHit(x/T,y/T,r/T))return true;
   if(FLOOR===1&&P.stats?.lostForest?.campaign&&rockHit(x/T,y/T,r/T))return true;
-  if(FLOOR===1&&P.stats?.lostForest?.campaign&&!P.stats.lostForest.done&&!P.stats.lostForest.away&&P.stats.lostForest.step<9&&
-     P.stats.lostForest.step!==3&&P.stats.lostForest.step!==7&&
-     Math.abs(x-keepers.iven.x*T)<r+5&&Math.abs(y-keepers.iven.z*T)<r+5)return true;
   if(FLOOR===1&&!HUNT?.climbing()&&cedarHit(P.stats?.lostForest,x/T,y/T,r/T))return true;
   if(FLOOR===1 && P.stats?.lostForest && Math.abs(x-429*T)<22*T && forestHit(x/T,y/T,r/T,inWard(P.stats.lostForest),P.stats.lostForest))return true;
   if (KON.inside) { const kb = KON.blocked(x, y, r); if (kb !== null) return kb; }
