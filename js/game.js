@@ -68,11 +68,9 @@ import { fieldKit, recoveryCount } from './field-kit.js';
 import { droppable, streetFinds, trailFinds, dropSpot } from './ground-items.js';
 import { objectHit, siteIndex } from './footprints.js';
 import {kitbag} from './kitbag.js';
-import { choice, VAULT, slotKey, BLADES, VERSION_LINE, SET, SET_DEF, saveSet, options } from './launch.js';
+import { choice, classicReady, VAULT, slotKey, BLADES, VERSION_LINE, SET, SET_DEF, saveSet, options } from './launch.js';
 import { openAccount, openLobby, accountLabel, refreshAccountLabels } from './pocket.js';
-import {cityWatch} from './watch.js';
 import {dashboard} from './dashboard.js';
-import {initRelay} from './relay.js';
 import { drawBlocks, Footprints, fitPath, drawWard, directions, streetLabels } from './atlas.js';
 import {restoredClock,civilTime,seasonOf,advanceStoryClock,solarTime,dark,sunrise,sunset} from './eclipse/calendar.js';
 import { currentFront, frontAt, forecastHTML } from './forecast.js';
@@ -86,16 +84,12 @@ import { clearOfProps, T, N, DEEP, WATER, GRASS, FOREST, SNOW, SHORE, STONE, FLO
 import { Net } from './net.js';
 import { initSocial } from './social.js';
 import { initWork } from './work.js';
-import { initRace } from './race.js';
 import { initTune, PAINT } from './tune.js';
-import { initWash } from './wash.js';
 import { initWaypoints, WP_COL } from './waypoints.js';
 import { initWish } from './wish.js';
 import { initRelics, restoreRelics } from './relics.js';
 import { initHeist, HEIST_COL } from './heist.js';
 import { initWorldBoss, WB_COL } from './worldboss.js';
-import { initPass } from './pass.js';
-import { initBeat } from './beat.js';
 import { initSpire } from './spire.js';
 import { initPuzzles } from './puzzles.js';
 import { initStunts, RAMP } from './stunts.js';
@@ -106,7 +100,6 @@ import { initBrawl } from './brawl.js';
 import { initCuts } from './cutscene.js';
 import { openingRecord, bramMemory } from './prologue.js';
 import { initSkills } from './skills.js';
-import { initSkate } from './skate.js';
 import { initBonds } from './bonds.js';
 import { initConvo } from './convo.js';
 import { initTexts } from './texts.js';
@@ -118,8 +111,6 @@ import { initMetro } from './metro.js';
 import { initKonbini, KITEM } from './konbini.js';
 import { initStocks } from './stocks.js';
 import { initMoney } from './money.js';
-import { initBus } from './bus.js';
-import { initTaxi, CAB_BASE, CAB_RATE } from './taxi.js';
 import { initFeed } from './feed.js';
 import { initSubway } from './subway.js';
 import { initHome } from './home.js';
@@ -135,19 +126,10 @@ import { initDaily } from './daily.js';
 import { initFauna } from './fauna.js';
 import { initCivic } from './civic.js';
 import {restoreLectures,standing as lectureStanding,lessonsLeft} from './eclipse/college.js';
-import { initWanted } from './wanted.js';
 import { initParkour } from './parkour.js';
 import { initEmpire } from './empire.js';
-import { initStyle } from './style.js';
-import { initHoops } from './hoops.js';
-import { initMono } from './mono.js';
-import { initGuide } from './guide.js';
 import { initWreck } from './wreck.js';
 import { initFest } from './fest.js';
-import { initRampage } from './rampage.js';
-import { initWheel } from './wheel.js';
-import { initGolf } from './golf.js';
-import { initBalloon } from './balloon.js';
 import { initStars } from './stars.js';
 import { createAtlas, mapObjects, createRoutePlanner, findRoute, routeLen, icon as mapIcon, paintFog } from './map.js';
 import { storyCue } from './eclipse/score.js';
@@ -277,6 +259,7 @@ resize();
 /* ---------- world and art ---------- */
 // the floor you are on comes from the save (or ?floor=2 for testing), and the world is rebuilt when you take the gate
 const journey = await choice;
+const classic = await classicReady;
 const SLOT = journey.slot, SAVE_KEY = slotKey(SLOT);
 const sessionKey = SAVE_KEY + '.active';
 const cleanExitKey = sessionKey + '.clean';
@@ -693,7 +676,7 @@ addEventListener('keydown', e => {
   // Menu activation and key repeats after blur are not new attack presses.
   if ((e.code==='Space'||e.code==='KeyJ') && (!started||paused||P.dead||e.repeat&&!keys[e.code])) return;
   keys[e.code] = true; unlock();
-  if (phView === 'beat' && phoneOpen() && BEAT.key(e)) { e.preventDefault(); return; }
+  if (phView === 'beat' && phoneOpen() && BEAT?.key(e)) { e.preventDefault(); return; }
   if (!started || P.dead) return;
   if (document.getElementById('ecPause')) { if (e.code === 'Escape' || e.code === 'KeyP') { closePause(); e.preventDefault(); } return; }
   if (photoOn) { if (e.code === 'Escape' || e.code === 'KeyP') photoMode(false); return; }
@@ -727,7 +710,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyX') jump();
   if (e.code === 'KeyP') { openPhone(); return; }
   if (e.code === 'Space' || e.code === 'KeyJ') { attack(); e.preventDefault(); }
-  if (e.code === 'KeyK'&&!inTale()) SKATE.toggle();
+  if (e.code === 'KeyK' && classic && !P.car) { SKATE.toggle(); return; }
   if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyK') dash();
   if (e.code === 'KeyQ') storm();
   if (e.code === 'KeyE') use();
@@ -1011,7 +994,7 @@ function fitTermBelt(hb){
   hb.addEventListener('touchend',finishSwipe,{passive:false});
   hb.addEventListener('touchcancel',finishSwipe);
   hb.addEventListener('click', e => { if (performance.now() - lastTouch < 600) return; pick(e); }); }
-tap('#bTonic', () => quaff()); tap('#bBoard', () => { if(!inTale()) SKATE.toggle(); }); tap('#bDash', () => dash()); tap('#bStorm', () => storm()); tap('#bUse', () => useDisplayed(lastUse));
+tap('#bTonic', () => quaff()); if(classic)tap('#bBoard', () => SKATE.toggle()); tap('#bDash', () => dash()); tap('#bStorm', () => storm()); tap('#bUse', () => useDisplayed(lastUse));
 let useMoreT = 0, useMoreK = '', useMoreL = [];
 // Let the action list scroll without the world swallowing its pan. A
 // cancelled gesture must never spend supplies or commit a dialogue choice.
@@ -1987,7 +1970,7 @@ function shoot() {
   if (!W.gun || P.reloadT > 0) return;
   if (!((s.mag[id] || 0) > 0)) { if (s.res[id] > 0) reload(true); else { sfx('gunEmpty'); float(P.x, P.y - 40, 'Empty · buy ammo at Aozora Arms', '#ff9aa8'); P.atkCd = 0.4; } return; }
   s.mag[id]--; P.atkCd = W.rate; P.buf = 0; P.aimT = 0.7; P.shotT = 0.06; P.stats.shots = (P.stats.shots || 0) + 1;
-  if (!enemies.some(e => !e.dead && dist(e, P) < 230)) WANTED.crime(id === 'smg' ? 0.09 : 0.16, 'Shots fired in the street! The police are on their way.'); // firing at nothing in public
+  if (!enemies.some(e => !e.dead && dist(e, P) < 230)) WANTED.crime?.(id === 'smg' ? 0.09 : 0.16, 'Shots fired in the street! The police are on their way.'); // firing at nothing in public
   const tgt = gunTarget(W.range); if (tgt) { P.angle = Math.atan2(tgt.y - P.y, tgt.x - P.x); P.face = faceAngle(P.angle); }
   const lvlK = (1 + P.lvl * 0.04 + (bonus('dmg') + RELIC.atk()) * 0.08) * (perk('aim') ? 1.15 : 1) * WISH.dmgK() * RELIC.atkK(), critP = 0.08 + (bonus('crit') + RELIC.cr()) / 100, mx = P.x + Math.cos(P.angle) * 12, my = P.y - 12 + Math.sin(P.angle) * 12;
   sfx('shot_' + id); shake(id === 'shotgun' ? 0.16 : id === 'rifle' ? 0.08 : 0.05, P.angle + Math.PI, id === 'shotgun' ? 2 : 0.7); buzz(id === 'smg' ? 4 : 9);
@@ -3804,7 +3787,7 @@ function useAction() {
     if(useOk(a))return a;
   }
   if(chapter?.campaign&&!useSkip){const chat=chatNeighbor();if(chat)return chat}
-  const roaming=exploringEclipse(), tale=inTale();
+  const roaming=exploringEclipse(), tale=G3.eclipseTerrain;
   if(!tale){ const cb = !boss && !P.car && CAB.nearCab(); if (cb) { const _a = { k: 'Get in', cb, sub: 'Your Aozora Cab' }; if (useOk(_a)) return _a; } }
   const gate = nearest('gate', P.x, P.y, 28);
   if (gate && !boss) {
@@ -3825,7 +3808,7 @@ function useAction() {
     if(!boss && FLOOR===1){ const a=RELAY.action(); if(a && useOk(a))return a; }
   }
   if (P.car && !P.car.loan && !P.car.bike && !P.car.cart && !P.car.boat && TUNE.near()) { const _a = { k: 'Tune' }; if (useOk(_a)) return _a; }
-  if (WASH.busy) { const _a = { k: 'Washing', sub: 'Sit tight' }; if (useOk(_a)) return _a; }
+  if (WASH?.busy) { const _a = { k: 'Washing', sub: 'Sit tight' }; if (useOk(_a)) return _a; }
   if (!tale && WASH.near()) { const _a = WANTED.stars ? { k: 'Respray', sub: `$${60 + WANTED.stars * 20} · lose the cops` } : { k: 'Wash', sub: '$12 · repair & shine' }; if (useOk(_a)) return _a; }
   { const wk = FLOOR === 1 && !boss && !P.pk && (P.swim || (P.car && P.car.boat)) && WRECK.near(); if (wk) { const _a = { k: 'Dive', wk, sub: 'Sunken treasure' }; if (useOk(_a)) return _a; } }
   if (WRECK.diving) return { k: 'Diving', sub: 'Hold on' };
@@ -5182,14 +5165,14 @@ function carjack(tc) {
   P.angle = Math.atan2(y - P.y, x - P.x); sfx('punch'); shake(0.25); burst(x, y - 10, '#e8eef8', 10, 40);
   float(x - 18, y - 34, pick(['Hey! That\'s my car!', 'Thief! THIEF!', 'Are you serious?!', 'My groceries are in there!']), '#ff9ab8', true);
   enterCar({ type: 'car', model: tc.model, hue: tc.hue, x, y, yaw: tc.yaw, r: 0 }); if (P.car) P.car.v = Math.min(80, (tc.v || 0) * T * 0.6);
-  P.stats.jacks = (P.stats.jacks || 0) + 1; WANTED.crime(tc.model === 'police' ? 2.2 : 1.05, tc.model === 'police' ? 'You stole a police cruiser. Every unit in Aozora is coming.' : 'Carjacking reported. The police are on their way.');
+  P.stats.jacks = (P.stats.jacks || 0) + 1; WANTED.crime?.(tc.model === 'police' ? 2.2 : 1.05, tc.model === 'police' ? 'You stole a police cruiser. Every unit in Aozora is coming.' : 'Carjacking reported. The police are on their way.');
   FEED.event('jack', CAR_NAME[tc.model] || 'car');
 }
 function enterCar(o) {
   if (P.dead || P.art || P.jT > 0) return; if (P.riding) ride(false);
   o.gone = true; nearObjects(o.x, o.y, 28, b => { if (b.type === 'block' && b.car && Math.hypot(b.x - o.x, b.y - o.y) < 20) b.gone = true; });
   P.car = { model: o.model, lootId:o.lootId, hue: o.hue || 0, a: o.yaw || 0, v: 0, steer: 0, max: CAR_MAX[o.model] || 270, crashT: 0, hp: o.hp ?? 100 }; TUNE.fit(P.car, o);
-  P.x = o.x; P.y = o.y; P.vx = P.vy = 0; RELAY.board(o); closeTalk(); sfx('door'); P.stats.drives = (P.stats.drives || 0) + 1;
+  P.x = o.x; P.y = o.y; P.vx = P.vy = 0; RELAY?.board(o); closeTalk(); sfx('door'); P.stats.drives = (P.stats.drives || 0) + 1;
   if (P.stats.drives===1) toast('Steer with the stick. Brake and hold to reverse.');
   else if (P.stats.drives===2) toast('Tap the speedometer to honk. Phone → Controls for more.');
   radioOn();
@@ -5269,7 +5252,7 @@ function exitCar() {
   if (c.boat) { fishing=null; let land = null; for (let r = 8; r <= 40 && !land; r += 4) for (let k = 0; k < 16 && !land; k++) { const a = k / 16 * Math.PI * 2, x = P.x + Math.cos(a) * r, y = P.y + Math.sin(a) * r; if (!blocked(x, y, 5)) land = { x, y }; }
     P.car = null; engine(false); radio(null); sfx('splash'); if (land) { P.x = land.x; P.y = land.y; toast(c.skiff?'Fishing skiff returned.':'Jet ski moored. Launch it again from the Garage app.'); } else toast('You slip into the water. Swim for the shore!'); return; }
   if (c.bike) { P.car = null; engine(false); radio(null); unstick(); sfx('door'); toast('Kaze 600 parked. Summon it again from the Garage app.'); return; } // the bike goes back to the garage
-  const fx = Math.sin(c.a), fy = Math.cos(c.a), o = { type: 'car', model: c.model, lootId:c.lootId, x: P.x, y: P.y, yaw: c.a, hue: c.hue, r: 0, solid: false, hp: c.hp }; TUNE.park(c, o); TUNE.leave(false); if(c.courtesy)RELAY.park(o);
+  const fx = Math.sin(c.a), fy = Math.cos(c.a), o = { type: 'car', model: c.model, lootId:c.lootId, x: P.x, y: P.y, yaw: c.a, hue: c.hue, r: 0, solid: false, hp: c.hp }; TUNE.park(c, o); TUNE.leave(false); if(c.courtesy)RELAY?.park(o);
   P.car = null; engine(false); radio(null); world.add(o); for (const s2 of [-0.75, 0.75]) world.add({ type: 'block', x: o.x + fx * s2 * T, y: o.y + fy * s2 * T, r: 9.5, solid: true, car: true });
   let out = false; for (const side of [1, -1]) { const x = o.x + fy * side * 18, y = o.y - fx * side * 18; if (!blocked(x, y, 5)) { P.x = x; P.y = y; out = true; break; } }
   /* wedged in after a crash: both doors blocked, so step out at the nearest clear ground instead of standing on the roof */
@@ -5301,10 +5284,10 @@ function drive(dt) {
   const sp = Math.abs(c.v), rate = (c.cart ? 3.1 : bk ? 2.7 : 2.2) * Math.min(1, sp / 38) * (1 - 0.5 * Math.min(1, sp / c.max)); // no turning on the spot; a calmer wheel at speed
   c.a -= c.steer * rate * dt * Math.sign(c.v || 1); const target0 = target;
   const fx = Math.sin(c.a), fy = Math.cos(c.a), dx = fx * c.v * dt, dy = fy * c.v * dt, x0 = P.x, y0 = P.y; c.crashT -= dt;
-  const r3hit = r3 && r3.trafficNear && r3.trafficNear((P.x + fx * Math.sign(c.v) * 20) / T, (P.y + fy * Math.sign(c.v) * 20) / T, 1.1) || RACE.hitAt(P.x + fx * Math.sign(c.v) * 20, P.y + fy * Math.sign(c.v) * 20, 17) || WANTED.hitAt(P.x + fx * Math.sign(c.v) * 20, P.y + fy * Math.sign(c.v) * 20, 17);
+  const r3hit = r3 && r3.trafficNear && r3.trafficNear((P.x + fx * Math.sign(c.v) * 20) / T, (P.y + fy * Math.sign(c.v) * 20) / T, 1.1) || RACE.hitAt?.(P.x + fx * Math.sign(c.v) * 20, P.y + fy * Math.sign(c.v) * 20, 17) || WANTED.hitAt?.(P.x + fx * Math.sign(c.v) * 20, P.y + fy * Math.sign(c.v) * 20, 17);
   if (!r3hit) move(P, dx, dy, bk ? 6 : 9);
   const got = Math.hypot(P.x - x0, P.y - y0), meant = Math.hypot(dx, dy);
-  if (meant > 0.5 && got < meant * 0.55) { if (Math.abs(c.v) > 70 && c.crashT <= 0) { shake(Math.min(1, Math.abs(c.v) / 260)); sfx('slam'); burst(P.x + fx * 16, P.y + fy * 16, '#e8e2d0', 10, 50); c.crashT = 0.4; P.stats.crashes = (P.stats.crashes || 0) + 1; carHurt(c, (Math.abs(c.v) - 60) / 5); if (Math.abs(c.v) > 190) WANTED.crime(0.3, 'Reckless driving! The police are on their way.'); if (Math.abs(c.v) > 200 && !bk) hurt(Math.round((Math.abs(c.v) - 200) / 12), P.x + fx * 20, P.y + fy * 20, 'Car collision'); if (bk && Math.abs(c.v) > 165) c.thrown = Math.abs(c.v); } c.v *= -0.25; }
+  if (meant > 0.5 && got < meant * 0.55) { if (Math.abs(c.v) > 70 && c.crashT <= 0) { shake(Math.min(1, Math.abs(c.v) / 260)); sfx('slam'); burst(P.x + fx * 16, P.y + fy * 16, '#e8e2d0', 10, 50); c.crashT = 0.4; P.stats.crashes = (P.stats.crashes || 0) + 1; carHurt(c, (Math.abs(c.v) - 60) / 5); if (Math.abs(c.v) > 190) WANTED.crime?.(0.3, 'Reckless driving! The police are on their way.'); if (Math.abs(c.v) > 200 && !bk) hurt(Math.round((Math.abs(c.v) - 200) / 12), P.x + fx * 20, P.y + fy * 20, 'Car collision'); if (bk && Math.abs(c.v) > 165) c.thrown = Math.abs(c.v); } c.v *= -0.25; }
   if (!bk) {
     if (r3hit || got < meant*.55) c.cruise=0;
     DASH.record(c,got);
@@ -9042,8 +9025,8 @@ function draw() {
     }
     ux.globalAlpha = 1;
   }
-  if(!inTale())for(const L of RELAY.signs){const [x,y]=toS(L.x,L.y,L.h);label(x,y,L.text,L.col,10);}
-  if(!inTale())for (const L of STREET.labels()) { const [x, y] = toS(L.x, L.y, L.h + Math.sin(time * 5) * 1.5); label(x, y, L.text, L.col, 10); }
+  if(classic)for(const L of RELAY.signs){const [x,y]=toS(L.x,L.y,L.h);label(x,y,L.text,L.col,10);}
+  if(classic)for (const L of STREET.labels()) { const [x, y] = toS(L.x, L.y, L.h + Math.sin(time * 5) * 1.5); label(x, y, L.text, L.col, 10); }
   if (callout && !P.dead) { // the sword art's name, called out over your head
     const u = 1 - callout.life / callout.max, [x, y] = toS(P.x, P.y, 30), sz = 13 * (u < 0.1 ? 1 + (0.1 - u) * 5 : 1);
     ux.globalAlpha = Math.min(1, callout.life * 3);
@@ -10178,8 +10161,8 @@ const SPIRE = initSpire({ P, T, sfx, toast, banner, burst, float, shake, save, r
   mkEnemy: (k, x, y) => mkEnemy(k, x, y, true), add: e => enemies.push(e), enemies: () => enemies, purge: keep => { enemies = enemies.filter(keep); }, shield: e => giveShield(e),
   tele: (x, y, r, t) => teles.push({ x, y, r, t, max: t, spire: true }), clearTeles: () => { teles = teles.filter(t => !t.spire); }, glass: n => earnGlass(n), relic: t => RELIC.drop(t, 'Hollow Spire'), coin: n => give('coin', n, P.x, P.y - 24),
   feats: () => checkFeats(), close: () => closePhone() });
-const BEAT = initBeat({ P, sfx, toast, save, skill: (k, n) => SK.gain(k, n), glass: n => earnGlass(n), start: (ev, lead) => beatStart(ev, lead), stop: () => beatStop(), clock: () => beatClock(), tap: l => beatTap(l), render: () => { if (phView === 'beat') renderPhoneApp(); } });
-const PASS = initPass({ P, sfx, toast, banner, save, cash, gainXP, renderInv, glass: n => earnGlass(n), relic: (t, w) => RELIC.drop(t, w), shine: n => { if (P.stats.relics) P.stats.relics.shine += n; },
+const BEAT = classic?.initBeat({ P, sfx, toast, save, skill: (k, n) => SK.gain(k, n), glass: n => earnGlass(n), start: (ev, lead) => beatStart(ev, lead), stop: () => beatStop(), clock: () => beatClock(), tap: l => beatTap(l), render: () => { if (phView === 'beat') renderPhoneApp(); } });
+const PASS = classic?.initPass({ P, sfx, toast, banner, save, cash, gainXP, renderInv, glass: n => earnGlass(n), relic: (t, w) => RELIC.drop(t, w), shine: n => { if (P.stats.relics) P.stats.relics.shine += n; },
   phoneBadge: (k, on) => phoneBadge(k, on) });
 const DAILY = initDaily({ glass: n => earnGlass(n), relic: (t, w) => RELIC.drop(t, w), P, sfx, toast, banner, gainXP, cash, save, renderInv, checkFeats, phoneBadge: (k, on) => phoneBadge(k, on) });
 // street races: the Race app puts you on a grid against three rivals
@@ -10236,7 +10219,7 @@ function sightTick(dt) {
 /* ---------- car damage: every hard knock dents the engine. Under half it smokes white, under a quarter black, and under a tenth it
    catches fire and burns down: get out, or ride it to the bang. The Tune Shop fixes it for nothing ---------- */
 const wrecks = [];
-function carHurt(c, n) { if (!c || c.loan || n <= 0) return; c.cruise=0; const was = c.hp ?? 100; c.hp = Math.max(0, was - n); RELAY.damage();
+function carHurt(c, n) { if (!c || c.loan || n <= 0) return; c.cruise=0; const was = c.hp ?? 100; c.hp = Math.max(0, was - n); RELAY?.damage();
   if (was >= 55 && c.hp < 55) toast('The engine is smoking. The Tune Shop on the east avenue fixes it free.', 2400);
   if (was >= 10 && c.hp < 10) { c.burn = 0; toast('Engine fire! Get out before it blows!', 2600); sfx('steam'); } }
 function carTick(dt) {
@@ -10385,10 +10368,10 @@ function motorsGo(k, v) {
 // the road from the city out to each town as a line of corners in pixels, for the rallies
 function rallyRoads() { if (FLOOR !== 1 || !world.town) return []; return (world.town.hamlets || []).filter(h => h.road && h.road.length > 20).map(h => { const px = k => ({ x: ((k % N) + 1) * T, y: (Math.floor(k / N) + 1) * T }), r = h.road, pts = [px(r[0])]; let last = 0;
   for (let i = 1; i < r.length - 1; i++) { const turn = r[i] - r[i - 1] !== r[i + 1] - r[i]; if (turn && i - last >= 6 && r.length - 1 - i >= 6) { pts.push(px(r[i])); last = i; } } pts.push(px(r[r.length - 1])); pts.push({ x: h.x, y: h.y + T * 0.5 }); return { name: h.name, len: r.length, pts }; }); }
-const RACE = initRace({ rally: () => rallyRoads(), P, T, sfx, toast, banner, chat, gainXP, cash, save, renderInv, checkFeats, city: () => FLOOR === 1 && world.town && world.town.city || null, inCar: () => !!P.car, lendCar,
-  trafficNear: (x, y, r) => !!(r3 && r3.trafficNear && r3.trafficNear(x / T, y / T, r / T)), aim: a => { P.angle = Math.atan2(Math.cos(a), Math.sin(a)); P.face = faceAngle(P.angle); if (r3 && r3.recentre) r3.recentre(); }, busy: () => boss || trial || duel || raid || P.dead ? 'Not now. Finish the fight first.' : WORK.status() ? 'Finish or quit your shift first.' : null });
+const RACE = classic?.initRace({ rally: () => rallyRoads(), P, T, sfx, toast, banner, chat, gainXP, cash, save, renderInv, checkFeats, city: () => FLOOR === 1 && world.town && world.town.city || null, inCar: () => !!P.car, lendCar,
+  trafficNear: (x, y, r) => !!(r3 && r3.trafficNear && r3.trafficNear(x / T, y / T, r / T)), aim: a => { P.angle = Math.atan2(Math.cos(a), Math.sin(a)); P.face = faceAngle(P.angle); if (r3 && r3.recentre) r3.recentre(); }, busy: () => boss || trial || duel || raid || P.dead ? 'Not now. Finish the fight first.' : WORK.status() ? 'Finish or quit your shift first.' : null }) ?? {on:false,held:false};
 const HEIST = initHeist({ P, T, sfx, toast, banner, burst, float, gainXP, save, shake, glass: n => earnGlass(n), relic: (t, w) => RELIC.drop(t, w), city: () => FLOOR === 1 && world.town && world.town.city || null,
-  crime: (n, w) => WANTED.crime(n, w), stars: () => WANTED.stars, setMark: m => setMark(m), clearMark: () => setMark(null), roadSpot: (a, b) => roadSpot(a, b),
+  crime: (n, w) => WANTED.crime?.(n, w), stars: () => WANTED.stars, setMark: m => setMark(m), clearMark: () => setMark(null), roadSpot: (a, b) => roadSpot(a, b),
   trafficNear: (x, y, r) => !!(r3 && r3.trafficNear && r3.trafficNear(x / T, y / T, r / T)),
   busy: () => boss || trial || duel || raid || P.dead ? 'Not now. Finish the fight first.' : WORK.status() ? 'Finish or quit your shift first.' : RACE.on ? 'Finish the race first.' : WANTED.stars > 0 ? 'Vex: “You are hot. Lose the police first.”' : null });
 const WB = initWorldBoss({ P, T, sfx, toast, banner, cut: cutPlay, burst, float, shake, gainXP, save, stop, glass: n => earnGlass(n), relic: (t, w) => RELIC.drop(t, w), coin: (n, x, y, k = 'coin') => give(k, n, x, y),
@@ -10404,40 +10387,42 @@ const CIVIC = initCivic({ kiln:()=>!!world.town?.timber, harbour:()=>!!world.tow
   heal: () => { P.hp = P.maxHp; burst(P.x, P.y - 10, '#7be08f', 14, 40); float(P.x, P.y - 30, 'Full HP', '#7be08f'); },
   alive: e => !!e && !e.dead && enemies.includes(e),
   spawnBoss: (kind, x, y, k, name) => { const e = mkEnemy(kind, x, y, true); e.fromBoss = true; e.rare = name; e.hp = e.max = Math.round(e.max * k + P.lvl * 3); enemies.push(e); return e; } });
-const WANTED = initWanted({ P, T, sfx, siren, rotor, indoor: () => indoor, ahead: () => r3 && r3.cam ? [-Math.sin(r3.cam.yaw), -Math.cos(r3.cam.yaw)] : [0, -1], toast, banner, burst, float, cash, save, hurt: (n,x,y) => hurt(n,x,y,'Police pursuit'), floor: () => FLOOR, spot: (lo, hi) => citySpot(lo, hi),
+const WANTED = classic?.initWanted({ P, T, sfx, siren, rotor, indoor: () => indoor, ahead: () => r3 && r3.cam ? [-Math.sin(r3.cam.yaw), -Math.cos(r3.cam.yaw)] : [0, -1], toast, banner, burst, float, cash, save, hurt: (n,x,y) => hurt(n,x,y,'Police pursuit'), floor: () => FLOOR, spot: (lo, hi) => citySpot(lo, hi),
 city: () => world.town && world.town.city, roadSpot: (lo, hi) => roadSpot(lo, hi), blocked: (x, y, r) => blocked(x, y, r), carHurt: (c, n) => carHurt(c, n), shake: k => shake(k), road: (x, y) => { const r = world.road && world.road[((y / T) | 0) * N + ((x / T) | 0)]; return r === 3 || r === 4; },   inCity: (x, y) => { const C = world.town && world.town.city; return !!C && Math.abs(x / T - C.si) < C.EXT + 3 && Math.abs(y / T - C.sj) < C.EXT + 3; },
   hq: () => { const h = world.town && world.town.houses.find(h => h.kind === 'police'); return h && h.door; },
-  teleport: (x, y) => { if (P.car) exitCar(); P.x = x; P.y = y; burst(x, y, '#7ad8ff', 14, 50); }, onBust: () => { P.stats.busts = (P.stats.busts || 0) + 1; FEED.event('busted'); if (HEIST.run) HEIST.fail('Busted. The cash went into evidence.'); } });
-const WATCH=cityWatch({
+  teleport: (x, y) => { if (P.car) exitCar(); P.x = x; P.y = y; burst(x, y, '#7ad8ff', 14, 50); }, onBust: () => { P.stats.busts = (P.stats.busts || 0) + 1; FEED.event('busted'); if (HEIST.run) HEIST.fail('Busted. The cash went into evidence.'); } }) ?? {stars:0};
+const WATCH=classic?.cityWatch({
   P,T,clock,wanted:WANTED,chat,sfx,save,esc,notice:$('#patrolNotice'),toast,time:gameTime,
   outdoors:()=>started && FLOOR===1 && !P.dead && !traveling && !G3.indoor,
   busy:()=>RACE.on || HEIST.run || boss || trial || duel || raid,
   city:()=>FLOOR===1 && world.town?.city,
   street:(x,y)=>WORK.street(x,y),report:()=>r3?.streetReport?.(),places:gpsPlaces,mark:setMark
 });
-const WASH = initWash({ P, T, N, sfx, toast, banner, float, burst, save, renderInv, world: () => world, carName: m => CAR_NAME[m] || 'Car', city: () => FLOOR === 1 && world.town && world.town.city || null, wanted: WANTED,
+const WASH = classic?.initWash({ P, T, N, sfx, toast, banner, float, burst, save, renderInv, world: () => world, carName: m => CAR_NAME[m] || 'Car', city: () => FLOOR === 1 && world.town && world.town.city || null, wanted: WANTED,
   feed: k => FEED.event(k), keep: c => { const m = { model: c.model, hue: c.hue, mods: { ...(c.mods || {}) } }; P.stats.myCar = m; ownedCar(m, true); },
   clear: sp => nearObjects(sp.x * T, sp.y * T, 4 * T, o => { if (o.type === 'car' && !o.mine && Math.abs(o.y - sp.y * T) < 3.6 * T) { o.gone = true; nearObjects(o.x, o.y, 28, b => { if (b.type === 'block' && b.car && Math.hypot(b.x - o.x, b.y - o.y) < 20) b.gone = true; }); } }) });
-const STYLE = initStyle({ P, sfx, toast, cash, save, gainXP, near: (x, y, r) => !!(r3 && r3.trafficNear && r3.trafficNear(x, y, r)), crashes: () => P.stats.crashes || 0 });
-const MONO = initMono({ busy:()=>BUS.riding || WHEEL.riding || CAB.riding || BALLOON.riding || G3.indoor || traveling || SKATE.on || fishing || P.sit || boss || P.jT>0, P, T, N, sfx, toast, cash, save, towns: () => (FLOOR === 1 && world.town && world.town.hamlets) || NOTOWNS, unstick: () => unstick() });
-const GUIDE = initGuide({ P, T, sfx, toast, banner, cash, save, esc: t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), setMark: m => setMark(m), towns: () => (FLOOR === 1 && world.town && world.town.hamlets) || NOTOWNS, roadside: () => WORK.roadside(), zones: () => BRAWL.zones(), stations: () => MONO.stations(), wrecks: () => WRECK.spots(), fest: () => LANF.view(), ramps: () => RMPG.spots(), wheel: () => WHEEL.view(), tee: () => GOLF.view(), balloon: () => BALLOON.view(), stars: () => STARS.list(), bizCount: () => Object.keys((P.stats.emp || {}).own || {}).length });
+const STYLE = classic?.initStyle({ P, sfx, toast, cash, save, gainXP, near: (x, y, r) => !!(r3 && r3.trafficNear && r3.trafficNear(x, y, r)), crashes: () => P.stats.crashes || 0 });
+// Shared movement checks read only the riding flag outside Classic.
+const grounded = Object.freeze({riding:false});
+const MONO = classic?.initMono({ busy:()=>BUS.riding || WHEEL.riding || CAB.riding || BALLOON.riding || G3.indoor || traveling || SKATE.on || fishing || P.sit || boss || P.jT>0, P, T, N, sfx, toast, cash, save, towns: () => (FLOOR === 1 && world.town && world.town.hamlets) || NOTOWNS, unstick: () => unstick() }) ?? grounded;
+const GUIDE = classic?.initGuide({ P, T, sfx, toast, banner, cash, save, esc: t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), setMark: m => setMark(m), towns: () => (FLOOR === 1 && world.town && world.town.hamlets) || NOTOWNS, roadside: () => WORK.roadside(), zones: () => BRAWL.zones(), stations: () => MONO.stations(), wrecks: () => WRECK.spots(), fest: () => LANF.view(), ramps: () => RMPG.spots(), wheel: () => WHEEL.view(), tee: () => GOLF.view(), balloon: () => BALLOON.view(), stars: () => STARS.list(), bizCount: () => Object.keys((P.stats.emp || {}).own || {}).length });
 const WRECK = initWreck({ P, T, N, sfx, toast, banner, cash, save, gainXP, day: () => clock.day, ok: () => FLOOR === 1 && !!(world.town && world.town.city), isWater: (i, j) => { if (i < 0 || j < 0 || i >= N || j >= N) return false; const t = world.tiles[j * N + i]; return t === DEEP || t === WATER; } });
 const LANF = initFest({ P, T, sfx, toast, banner, cash, save, gainXP, towns: () => (FLOOR === 1 && world.town && world.town.hamlets) || NOTOWNS, day: () => clock.day, night: () => !!clock.night, free: (x, y) => { for (const q of WORK.roadside()) if (Math.hypot(q.x - x, q.y - y) < 11) return false; for (const [a, b] of [[0, 0], [1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2]]) { const px = (x + a) * T, py = (y + b) * T; if (!walkable(px, py) || blocked(px, py, 6) || (world.road && world.road[Math.floor(y + b) * N + Math.floor(x + a)])) return false; } return true; } });
-const RMPG = initRampage({ P, T, sfx, toast, banner, cash, save, gainXP, spot: (lo, hi, from) => { const q = citySpot(lo, hi, from); return q && { x: Math.floor(q.x) + 0.5, y: Math.floor(q.y) + 0.5 }; }, clear: (x, y) => !ROOM.doorNear(roomBuildings(), x * T, y * T, 5 * T) && SITE.ok(x, y, 1), center: () => { const C = FLOOR === 1 && world.town && world.town.city; return C ? { x: C.si + 0.5, y: C.sj + 0.5 } : null; },
+const RMPG = classic?.initRampage({ P, T, sfx, toast, banner, cash, save, gainXP, spot: (lo, hi, from) => { const q = citySpot(lo, hi, from); return q && { x: Math.floor(q.x) + 0.5, y: Math.floor(q.y) + 0.5 }; }, clear: (x, y) => !ROOM.doorNear(roomBuildings(), x * T, y * T, 5 * T) && SITE.ok(x, y, 1), center: () => { const C = FLOOR === 1 && world.town && world.town.city; return C ? { x: C.si + 0.5, y: C.sj + 0.5 } : null; },
   spawn: (x, y, n) => { const out = []; for (let k = 0; k < n; k++) { const a = Math.random() * 6.28, d = 60 + Math.random() * 50; let ex = x + Math.cos(a) * d, ey = y + Math.sin(a) * d; if (!walkable(ex, ey) || blocked(ex, ey, 6)) { ex = x + Math.cos(a) * 20; ey = y + Math.sin(a) * 20; } const e = mkEnemy('slime', ex, ey, true); e.fromBoss = true; e.ramp = true; e.hp = e.max = Math.round(e.max * 2); enemies.push(e); out.push(e); burst(e.x, e.y, '#ff6ad5', 8, 40); } return out; },
-  alive: e => !e.dead && enemies.includes(e), busy: () => !!(boss || P.car || P.pk || P.riding || WORK.cur || HOOPS.on || EMPIRE.run) });
-const WHEEL = initWheel({ P, T, sfx, toast, banner, cash, save, gainXP, night: () => !!clock.night, site: () => { const C = FLOOR === 1 && world.town && world.town.city; if (!C) return null;
+  alive: e => !e.dead && enemies.includes(e), busy: () => !!(boss || P.car || P.pk || P.riding || WORK.cur || HOOPS.on || EMPIRE.run) }) ?? {on:false};
+const WHEEL = classic?.initWheel({ P, T, sfx, toast, banner, cash, save, gainXP, night: () => !!clock.night, site: () => { const C = FLOOR === 1 && world.town && world.town.city; if (!C) return null;
   const ok = (i, j, wood) => { for (let b = -2; b <= 3; b++) for (let a = -7; a <= 7; a++) { const x = i + a, y = j + b, t = world.tileAt((x + 0.5) * T, (y + 0.5) * T); if (x < 8 || y < 8 || x >= N - 8 || y >= N - 8 || (t !== GRASS && t !== SHORE && !(wood && (t === FOREST || t === SNOW))) || world.road[y * N + x] || blocked((x + 0.5) * T, (y + 0.5) * T, 3)) return false; } for (const q of WORK.roadside()) if (Math.hypot(q.x - i, q.y - j) < 14) return false; return true; };
-  for (const wood of [false, true]) for (let r = C.EXT + 6; r < C.EXT + (wood ? 90 : 60); r += 2) for (let k = 0; k < 72; k++) { const a = k / 72 * 6.283 + 0.9, i = Math.round(C.si + Math.cos(a) * r), j = Math.round(C.sj + Math.sin(a) * r); if (ok(i, j, wood)) return { x: i + 0.5, y: j + 0.5 }; } return null; } });
-const GOLF = initGolf({ P, T, sfx, toast, banner, cash, save, gainXP, site: () => { const w = WHEEL.view(); if (!w) return null;
+  for (const wood of [false, true]) for (let r = C.EXT + 6; r < C.EXT + (wood ? 90 : 60); r += 2) for (let k = 0; k < 72; k++) { const a = k / 72 * 6.283 + 0.9, i = Math.round(C.si + Math.cos(a) * r), j = Math.round(C.sj + Math.sin(a) * r); if (ok(i, j, wood)) return { x: i + 0.5, y: j + 0.5 }; } return null; } }) ?? grounded;
+const GOLF = classic?.initGolf({ P, T, sfx, toast, banner, cash, save, gainXP, site: () => { const w = WHEEL.view(); if (!w) return null;
   const ok = (i, j) => { for (let b = -1; b <= 2; b++) for (let a = -2; a <= 2; a++) { const x = i + a, y = j + b, t = world.tileAt((x + 0.5) * T, (y + 0.5) * T); if ((t !== GRASS && t !== SHORE) || world.road[y * N + x] || blocked((x + 0.5) * T, (y + 0.5) * T, 4)) return false; } for (let d = 3; d <= 12; d += 3) if (!walkable((i + 0.5) * T, (j - d + 0.5) * T)) return false; return true; };
-  for (let r = 13; r < 40; r += 2) for (let k = 0; k < 24; k++) { const a = k / 24 * 6.283 + 0.4, i = Math.round(w.x + Math.cos(a) * r), j = Math.round(w.y + Math.sin(a) * r * 0.6); if (Math.abs(i + 0.5 - w.x) > 11 && ok(i, j)) return { x: i + 0.5, y: j + 0.5 }; } return null; } });
-const BALLOON = initBalloon({ P, T, sfx, toast, banner, cash, save, gainXP, night: () => !!clock.night, city: () => { const C = FLOOR === 1 && world.town && world.town.city; return C ? { x: C.si + 0.5, y: C.sj + 0.5 } : null; }, site: () => { const w = WHEEL.view(), g = GOLF.view(); if (!w) return null;
+  for (let r = 13; r < 40; r += 2) for (let k = 0; k < 24; k++) { const a = k / 24 * 6.283 + 0.4, i = Math.round(w.x + Math.cos(a) * r), j = Math.round(w.y + Math.sin(a) * r * 0.6); if (Math.abs(i + 0.5 - w.x) > 11 && ok(i, j)) return { x: i + 0.5, y: j + 0.5 }; } return null; } }) ?? {on:false};
+const BALLOON = classic?.initBalloon({ P, T, sfx, toast, banner, cash, save, gainXP, night: () => !!clock.night, city: () => { const C = FLOOR === 1 && world.town && world.town.city; return C ? { x: C.si + 0.5, y: C.sj + 0.5 } : null; }, site: () => { const w = WHEEL.view(), g = GOLF.view(); if (!w) return null;
   const ok = (i, j) => { for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) { const x = i + a, y = j + b, t = world.tileAt((x + 0.5) * T, (y + 0.5) * T); if ((t !== GRASS && t !== SHORE) || world.road[y * N + x] || blocked((x + 0.5) * T, (y + 0.5) * T, 4)) return false; } return !(g && Math.hypot(g.x - i, g.y - j) < 9); };
-  for (let r = 14; r < 46; r += 2) for (let k = 0; k < 24; k++) { const a = k / 24 * 6.283 + 2.2, i = Math.round(w.x + Math.cos(a) * r), j = Math.round(w.y + Math.sin(a) * r); if (ok(i, j)) return { x: i + 0.5, y: j + 0.5 }; } return null; } });
+  for (let r = 14; r < 46; r += 2) for (let k = 0; k < 24; k++) { const a = k / 24 * 6.283 + 2.2, i = Math.round(w.x + Math.cos(a) * r), j = Math.round(w.y + Math.sin(a) * r); if (ok(i, j)) return { x: i + 0.5, y: j + 0.5 }; } return null; } }) ?? grounded;
 const STARS = initStars({ P, T, sfx, toast, banner, cash, save, gainXP, night: () => !!clock.night, ok: () => FLOOR === 1 && started && !HUNT?.onRoad() && !boss && !KON.inside && !SUB.inside && !HOME.inside && !ROOM.inside && !(world.town && world.town.city && inCityPx(P.x, P.y, -6)),
   land: (x, y) => { const px = x * T, py = y * T; return x > 6 && y > 6 && x < N - 6 && y < N - 6 && walkable(px, py) && !blocked(px, py, 6) && !(world.road && world.road[Math.floor(y) * N + Math.floor(x)]) && !inCityPx(px, py, 0); } });
-const HOOPS = initHoops({ P, T, sfx, banner, cash, save, gainXP, roadside: () => WORK.roadside() });
+const HOOPS = classic?.initHoops({ P, T, sfx, banner, cash, save, gainXP, roadside: () => WORK.roadside() });
 // skydiving: jump out of the helicopter and glide onto a drop zone's bullseye
 let skyD = null; const bDive = document.createElement('button'); bDive.id = 'bDive'; bDive.setAttribute('aria-label', 'Skydive from aircraft'); bDive.innerHTML = '<b>Skydive</b><small>Jump out</small>'; $('#btns').appendChild(bDive);
 bDive.addEventListener('click', e => { e.stopPropagation(); const alt = P.pk ? P.pk.alt : 0; if (!PK.bail()) return; const px = P.x / T, py = P.y / T, z = WORK.roadside().filter(q => q.kind === 'dz').map(q => [Math.hypot(q.x - px, q.y - py), q]).sort((a, b) => a[0] - b[0])[0];
@@ -10479,31 +10464,31 @@ const PUZ = initPuzzles({ P, T, sfx, banner, burst, float, toast, save, sites: (
   elName: e => PARTY.EL_NAME[e] || e, elCol: e => (EL[e] || { col: '#ffffff' }).col, onSolve: () => { gainXP(25); checkFeats(); } });
 const STREET = initStreet({ P, T, sfx, toast, burst, float, give, glass: n => earnGlass(n), save, move: (e, dx, dy, r) => move(e, dx, dy, r), spot: (lo, hi) => citySpot(lo, hi),
   busy: () => FLOOR !== 1 || !started || boss || trial || duel || raid || rift || SPIRE.active || HEIST.run || WANTED.stars || WORK.cur || P.dead || clock.hollowAt || indoor || phoneOpen(),
-  crime: (n, w) => WANTED.crime(n, w), inCity: (x, y) => { const C = world.town && world.town.city; return !!C && Math.abs(x / T - C.si) < C.EXT + 1 && Math.abs(y / T - C.sj) < C.EXT + 1; },
+  crime: (n, w) => WANTED.crime?.(n, w), inCity: (x, y) => { const C = world.town && world.town.city; return !!C && Math.abs(x / T - C.si) < C.EXT + 1 && Math.abs(y / T - C.sj) < C.EXT + 1; },
   mark: (x, y, label) => { const m = markOf(); if (x === null) { if (m && m.street) setMark(null); return; } if (!m || m.street) setMark({ x, y, label, street: true }); } });
 const METRO = initMetro({ P, T, N, world: () => world, floor: () => FLOOR, sfx, toast, save, onOpen: () => { closePhone(); closeTalk(); EATS.close(); },
   busy: () => !!(boss || trial || duel || raid || rift || SPIRE.active || HEIST.run || WANTED.stars || WORK.cur || P.dead || P.car),
   travel: (x, y) => { P.riding = false; P.pk = null; P.jz = 0; P.x = x; P.y = y; camRecentre(); } });
-const KON = initKonbini({ P, T, sfx, toast, float, burst, save, banner, gainXP, onIng: (k, n) => LIFE.pantry(k, n), onNrg: n => LIFE.nrg(n), crime: (n, w) => { WANTED.crime(n, w); FEED.event(n >= 2 ? 'rob' : 'shoplift'); }, onBuy: k => FEED.event('buy', k), armed: () => !!(curW() && curW().gun), day: () => clock.day,
+const KON = initKonbini({ P, T, sfx, toast, float, burst, save, banner, gainXP, onIng: (k, n) => LIFE.pantry(k, n), onNrg: n => LIFE.nrg(n), crime: (n, w) => { WANTED.crime?.(n, w); FEED.event(n >= 2 ? 'rob' : 'shoplift'); }, onBuy: k => FEED.event('buy', k), armed: () => !!(curW() && curW().gun), day: () => clock.day,
   door: () => { const h = world.town && world.town.houses.find(o => o.kind === 'store'); return h && h.door; }, onOpen: () => { closePhone(); closeTalk(); EATS.close(); }, recentre: () => camRecentre(),
   busy: () => !!(P.dead || boss || FLOOR !== 1 || raid || rift), onRob: () => STK.shock('MART', -0.14, 'Aozora Mart held up at gunpoint downtown. Mart Holdings slides.') });
 const MONEY = initMoney({ P, T, N, world: () => world, floor: () => FLOOR, sfx, toast, float, burst, save, inCity: (x, y) => inCityPx(x, y), day: () => clock.day,
   busy: () => !!(KON.inside || SUB.inside || HOME.inside || ROOM.inside || P.dead || boss || trial || duel || !started), bagBonus: () => KON.own().bag ? 0.1 : 0, onOpen: () => { closePhone(); closeTalk(); EATS.close(); KON.close(); } });
-const BUS = initBus({ P, T, N, world: () => world, floor: () => FLOOR, sfx, toast, save, busy: () => !!(P.dead || boss || raid || trial || duel || WANTED.stars >= 2 || P.car),
-  onBoard: () => { P.sit = null; P.target = null; P.riding = false; P.pk = null; closeTalk(); }, onLeave: q => { if (q) float(P.x, P.y - 34, `🚏 ${q.name}`, '#5fe0c8'); } });
+const BUS = classic?.initBus({ P, T, N, world: () => world, floor: () => FLOOR, sfx, toast, save, busy: () => !!(P.dead || boss || raid || trial || duel || WANTED.stars >= 2 || P.car),
+  onBoard: () => { P.sit = null; P.target = null; P.riding = false; P.pk = null; closeTalk(); }, onLeave: q => { if (q) float(P.x, P.y - 34, `🚏 ${q.name}`, '#5fe0c8'); } }) ?? grounded;
 const routePlanner = createRoutePlanner();
 const navigationProfile = mode => routePlanner(world, FLOOR, bridgeSet, wallSet, mode);
 // a route for a car between two tile points, keeping to the asphalt
 function carRoute(a, b) {
   const r = findRoute(navigationProfile('Drive'), a[0] | 0, a[1] | 0, b[0] | 0, b[1] | 0); if (r) { r[0] = [a[0], a[1]]; r[r.length - 1] = [b[0], b[1]]; } return r;
 }
-const CAB = initTaxi({ P, T, N, world: () => world, floor: () => FLOOR, sfx, toast, float, save, route: carRoute, crime: (n, w) => { WANTED.crime(n, w); FEED.event('cabrun'); },
+const CAB = classic?.initTaxi({ P, T, N, world: () => world, floor: () => FLOOR, sfx, toast, float, save, route: carRoute, crime: (n, w) => { WANTED.crime?.(n, w); FEED.event('cabrun'); },
   busy: () => !!(P.dead || boss || raid || trial || duel || P.car || KON.inside || SUB.inside || HOME.inside || ROOM.inside || BUS.riding || WANTED.stars >= 2), onRide: on => { if (on) { P.sit = null; P.target = null; P.riding = false; P.pk = null; } },
-  places: () => { const m = markOf(); return m ? [{ name: m.label || 'Your marker', x: m.x, y: m.y }] : []; } });
+  places: () => { const m = markOf(); return m ? [{ name: m.label || 'Your marker', x: m.x, y: m.y }] : []; } }) ?? grounded;
 const FEED = initFeed({ P, sfx, toast, save, badge: on => phoneBadge('feed', on), name: () => P.name, stars: () => WANTED.stars, onCash: n => { P.inv.coin = (P.inv.coin || 0) + n; },
   clock: () => ({ t: clock.t, day: clock.day, night: clock.night, rain: !!clock.rain }), rerender: () => { if (phView === 'feed' && phoneOpen()) { const y = $('#phBody').scrollTop; renderPhoneApp(); $('#phBody').scrollTop = y; } } });
 const SUB = initSubway({ P, T, sfx, toast, float, burst, save, gainXP, stations: () => METRO.all(), ride: (a, b, cb) => METRO.rideTo(a, b, cb), recentre: () => camRecentre(),
-  onOpen: () => { closePhone(); closeTalk(); }, crime: (n, w) => WANTED.crime(n, w), heal: n => { P.hp = Math.min(P.maxHp, P.hp + n); }, stars: () => WANTED.stars, onBoard: () => {}, onFare: () => FEED.event('fare'), onTip: d => FEED.event('busk', d) });
+  onOpen: () => { closePhone(); closeTalk(); }, crime: (n, w) => WANTED.crime?.(n, w), heal: n => { P.hp = Math.min(P.maxHp, P.hp + n); }, stars: () => WANTED.stars, onBoard: () => {}, onFare: () => FEED.event('fare'), onTip: d => FEED.event('busk', d) });
 const HOME = initHome({ P, T, sfx, toast, float, save, banner, cut: cutPlay, houses: () => (world.town ? world.town.houses.filter(h => h.kind === 'home') : []), life: () => LIFE, recentre: () => camRecentre(), onOpen: () => { closePhone(); closeTalk(); }, day: () => clock.day,
   laptop: () => KON.own().laptop || 0, openLaptop: () => { HOME.close(); openPhone(); phoneLaunch('lap'); }, COLS: { coat: COAT_COLS, hair: HAIR_COLS, scarf: SCARF_COLS },
   news: () => ((P.stats.chirp && P.stats.chirp.posts) || []).filter(p => ['news', 'hunt', 'police', 'exch', 'traffic', 'metro'].includes(p.who)).slice(0, 4),
@@ -10519,9 +10504,9 @@ TX = initTexts({ chatter: () => SET.chatter, P, T, sfx, toast, save, gainXP, day
   refresh: () => { if (phView === 'texts' && phoneOpen()) renderPhoneApp(); }, party: () => { if (HP.throwIt()) closePhone(); }, partyWhy: () => HP.why() });
 HP = initHouseParty({ P, T, sfx, toast, float, save, gainXP, ownsHome: () => HOME.owned >= 0, day: () => clock.day, home: () => HOME.view(), npcs: () => npcs, skill: (k, n) => SK.gain(k, n), life: () => LIFE,
   bump: (id, dv) => { const r = (P.stats.bonds || {})[id]; if (r) r.p = clamp(r.p + dv, -40, 100); }, feed: names => FEED.event('party', names) });
-SKATE = initSkate({ P, sfx, toast, float, burst,
+SKATE = classic?.initSkate({ P, sfx, toast, float, burst,
   blocked:(x,y,r,hop)=>blocked(x,y,r,hop) || bodyAt(x,y,r), moveIn, save, gainXP, skill: (k, n) => SK.gain(k, n), speedK: () => bonus('speed') + RELIC.spd(),
-  can: active => P.dead || traveling || P.sit || P.workout || (!active && (P.jT>0 || P.dashT>0)) ? 'Not now.' : P.car || P.riding || BUS.riding || CAB.riding || MONO.riding || WHEEL.riding || BALLOON.riding ? 'Not while riding.' : P.swim ? 'Not in the water.' : P.pk ? 'Not up here.' : buildOn ? 'Not while building.' : (KON.inside || SUB.inside || HOME.inside || ROOM.inside) ? 'Not indoors.' : '' });
+  can: active => P.dead || traveling || P.sit || P.workout || (!active && (P.jT>0 || P.dashT>0)) ? 'Not now.' : P.car || P.riding || BUS.riding || CAB.riding || MONO.riding || WHEEL.riding || BALLOON.riding ? 'Not while riding.' : P.swim ? 'Not in the water.' : P.pk ? 'Not up here.' : buildOn ? 'Not while building.' : (KON.inside || SUB.inside || HOME.inside || ROOM.inside) ? 'Not indoors.' : '' }) ?? {on:false};
 SHIFT = initShift({ P, sfx, toast, save, gainXP, life: () => LIFE, skill: (k, n) => SK.gain(k, n), day: () => clock.day, pay: n => { P.inv.coin = (P.inv.coin || 0) + n; renderInv(); },
   onOpen: () => { closeTalk(); closePhone(); }, onPromote: r => FEED.event('job', r) });
 SK = initSkills({ P, sfx, toast, float, save, gainXP, life: () => LIFE, day: () => clock.day, onOpen: () => { closePhone(); closeTalk(); LIFE.close(); ROOM.close(); } });
@@ -10565,7 +10550,7 @@ function roomBuildings(trail=false){
   }
   return trail?trailRooms:roomB;
 }
-const RELAY = initRelay({
+const RELAY = classic?.initRelay({
   P,T,N,world:()=>world,clock,toast,save,sfx,banner,mark:setMark,marker:()=>markOf(),blocked,move,
   cars:myCars,carName:m=>CAR_NAME[m]||'Car',time:gameTime,spot:citySpot,city:()=>inCityPx(P.x,P.y,0),
   outside:()=>FLOOR===1 && !G3.indoor && !P.dead && !traveling,
@@ -10575,7 +10560,7 @@ const RELAY = initRelay({
   deliver:(spot,loan)=>TUNE.deliver(spot,loan),remove:o=>TUNE.remove(o),tune:()=>garageGo('shop'),
   open:id=>{RELAY.focus(id);openPhone();phoneLaunch('relay');}
 });
-const ROOM = initRooms({ host:RELAY.host,arrive:RELAY.arrive,P, T, sfx, toast, float, save, gainXP, shift: () => SHIFT.open(), recentre: () => camRecentre(), onOpen: () => { closePhone(); closeTalk(); }, day: () => clock.day,
+const ROOM = initRooms({ host:RELAY?.host,arrive:RELAY?.arrive,P, T, sfx, toast, float, save, gainXP, shift: () => SHIFT.open(), recentre: () => camRecentre(), onOpen: () => { closePhone(); closeTalk(); }, day: () => clock.day,
   legacy: (k, hs) => use({ k, hs }), guild: () => { jobsOpen ? closeJobs() : (openJobs({ x: P.x, y: P.y, guild: true }), sfx('ui')); },
   wardrobe: () => HOME.wardrobe(), beat: () => { openPhone(); phoneLaunch('beat'); },
   rankLine: () => { const r = guildRank(), g = GUILD[r]; return `💠 You: Rank ${g[0]} · ${g[2]} · ${P.stats.gp || 0} pts${r < GUILD.length - 1 ? ` · ${GUILD[r + 1][1] - (P.stats.gp || 0)} to Rank ${GUILD[r + 1][0]}` : ' · top of the board'}`; },
@@ -11017,7 +11002,7 @@ function phoneStepBack(){
 function phoneView(v) {
   leaveLobby?.(); leaveLobby = null;
   clearTimeout(renderPhoneApp.t);
-  if (v !== 'beat') BEAT.halt();
+  if (v !== 'beat') BEAT?.halt();
   if (!v && phView) $('#phBody').replaceChildren();
   phView = v; $('#phHome').hidden = !!v; $('#phApp').hidden = !v; if (v) renderPhoneApp(); }
 let gpsList = [], cabList = [];
@@ -11076,8 +11061,8 @@ function renderPhoneApp() {
   if (phView === 'daily') { $('#phTitle').textContent = 'Daily'; $('#phBody').innerHTML = DAILY.view(); return; }
   if (phView === 'heroes') { $('#phTitle').textContent = 'Heroes'; $('#phBody').innerHTML = PARTY.view(); if (PARTY.missing) { clearTimeout(renderPhoneApp.t); renderPhoneApp.t = setTimeout(() => { if (phoneOpen() && phView === 'heroes') renderPhoneApp(); }, 1200); } return; }
   if (phView === 'cab') { $('#phTitle').textContent = 'Aozora Cabs'; const m = markOf(), L = gpsPlaces().slice(0, 7); cabList = (m ? [{ name: m.label || 'Your map marker', sub: 'The marker you set', ic: '📍', col: '#ff6ad5', x: m.x, y: m.y }] : []).concat(L);
-    const est = q => Math.round(CAB_BASE + Math.hypot(q.x - P.x / T, q.y - P.y / T) * 1.3 * CAB_RATE);
-    $('#phBody').innerHTML = `<div class="cabApp"><div class="cabHero"><i class="cabIc">${svgI('cab')}</i><div><b>Where to?</b><small>A sakura-pink cab to the kerb near you. $${CAB_BASE} + about 50¢ a block. Skip the ride for the full fare.</small></div></div>${CAB.busy ? '<div class="cabNote">Your cab is on its way. Watch the card at the top.</div>' : ''}
+    const est = q => Math.round(classic.CAB_BASE + Math.hypot(q.x - P.x / T, q.y - P.y / T) * 1.3 * classic.CAB_RATE);
+    $('#phBody').innerHTML = `<div class="cabApp"><div class="cabHero"><i class="cabIc">${svgI('cab')}</i><div><b>Where to?</b><small>A sakura-pink cab to the kerb near you. $${classic.CAB_BASE} + about 50¢ a block. Skip the ride for the full fare.</small></div></div>${CAB.busy ? '<div class="cabNote">Your cab is on its way. Watch the card at the top.</div>' : ''}
       ${cabList.map((q, i) => `<button class="cabTo" data-cabto="${i}" style="--c:${q.col || '#ff6ad5'}"><i>${q.ic || '📍'}</i><b>${esc(q.name)}<small>${esc(q.sub || '')}</small></b><em>~$${est(q)}</em></button>`).join('')}</div>`; return; }
   if (phView === 'lap') { $('#phTitle').textContent = 'Laptop'; $('#phBody').innerHTML = STK.view(); return; }
   if (phView === 'shop') { $('#phTitle').textContent = 'Aozora Online'; const sc = $('#phBody').scrollTop; $('#phBody').innerHTML = SHOP.view(); $('#phBody').scrollTop = sc; return; }
@@ -11249,7 +11234,7 @@ function mapPins() {
   return MAP.pins;
 }
 function collectPins() {
-  const trail=inTale();
+  const trail=G3.eclipseTerrain;
   const {landmarks, stalls, cars} = mapObjects(world);
   const out = [], tt = o => [o.x / T, o.y / T];
   for(const o of world.sites){
@@ -11276,7 +11261,7 @@ function collectPins() {
     out.push(['trial',g.x/T,g.y/T,FLOOR===4?'Glass gate':FLOOR===2?'Ash gate':'West gate',4,'#efd492']);
   }else if(!world.town?.timber||!vigilEntry()){ const g = gateAt(); if (g) out.push(['trial', g.x / T, g.y / T, raid ? 'Gate break!' : 'The Gate (Rift)', raid ? 5 : 3, '#c47cff']); }
   if (world.trial) out.push(['trial', ...tt(world.trial), trialDef().name, 3, '#c9a8ff']);
-  const prism = FLOOR === 1 && (!trail || P.stats.lostForest.done) && WB.site;
+  const prism = FLOOR === 1 && (!trail || P.stats.lostForest?.done) && WB.site;
   if (prism) out.push(['wboss', prism.x/T, prism.y/T, WB.ready ? 'World boss: Aether Prism' : 'Aether Prism (recharging)', 3, WB.ready ? WB_COL : '#7d8aa6']);
   if(trail){
     if(FLOOR===1){
@@ -11434,7 +11419,7 @@ function drawMini() {
   drawWard(x,world.wards.zones,toC,z,D,true);
   if (showTrail && historyTrail.floor === FLOOR) pathOn(x,historyTrail.points,toC,1.5*D,'#ffc3fd',[2*D,3*D]);
   pathOn(x, MAP.route, toC, 2.2 * D, MAP.guide?.quest ? '#ff6ad5' : '#8fe9dc', [4 * D, 3 * D], -time * 14 * D);
-  const rs = RACE.state(); if (rs) { // a race: the course line and the next ring, pinned to the rim when it's off the map
+  const rs = RACE.state?.(); if (rs) { // a race: the course line and the next ring, pinned to the rim when it's off the map
     pathOn(x, RACE.line().map(q => [q.x / T, q.y / T]), toC, 3 * D, rs.col, null, 0);
     if (rs.next) { let [X, Y] = toC(rs.next.x / T, rs.next.y / T); const dx = X - W / 2, dy = Y - W / 2, dd = Math.hypot(dx, dy), R = W / 2 - 8 * D; if (dd > R) { X = W / 2 + dx / dd * R; Y = W / 2 + dy / dd * R; }
       x.lineWidth = 2.5 * D; x.strokeStyle = '#fff'; x.fillStyle = rs.col; x.beginPath(); x.arc(X, Y, 5.5 * D, 0, 7); x.fill(); x.stroke(); } }
@@ -11899,6 +11884,14 @@ document.addEventListener('visibilitychange', () => { if(document.hidden&&!depar
 // Let the renderer prepare the first playable view without moving the player
 // or committing a draft before the game records the original return point.
 let HUNT; // Initial spawn collision checks run before the chase controller exists.
+// While the modules and terrain loaded another tab could have changed or
+// deleted this slot. Stop before constructing a writer for the wrong save.
+if(!journey.slotCurrent()){
+  saveSuspended=true;
+  markSession(false);
+  throw Object.assign(new Error('Journey changed during boot'),{code:'slot-changed'});
+}
+delete journey.slotCurrent;
 const had = load();
 const laterStart=!had&&wardStart(journey.opening);
 const openingStage=!had ? laterStart?.stage||{x:440.5,z:214.5,yaw:0,age:12} :
@@ -13875,7 +13868,7 @@ function beginJourney() {
 /* ---------- 3D: hand the live state to the renderer ---------- */
 const shakeNow = [0, 0];
 let redT = -Infinity; function redLight(cop,x,y) { const now = performance.now(); if (now - redT < 4000) return; redT = now; P.stats.reds = (P.stats.reds || 0) + 1;
-  if (WATCH.red(cop,x,y)) { FEED.event('red'); } else if (!cop) float(P.x, P.y - 30, 'Red light!', '#ff5a7a'); }
+  if (WATCH?.red(cop,x,y)) { FEED.event('red'); } else if (!cop) float(P.x, P.y - 30, 'Red light!', '#ff5a7a'); }
 const G3 = {
   playerOffice(){return childActive()&&childBeat()?.asElias?3:standing(P)?.rank||0},
   fearsHero(e){
@@ -14345,8 +14338,8 @@ const G3 = {
       document.getElementById('forestScene')?.open);
   },
   get streetPaused(){return paused || traveling || !started || P.dead;},
-  get footBeat(){return WATCH.officers;},
-  get trafficStop(){return !!WATCH.stop;},
+  get footBeat(){return WATCH?.officers;},
+  get trafficStop(){return !!WATCH?.stop;},
   get lightWeather(){return SET.lightWeather||SET.saver||SET.reduceMotion;}, get gentle(){return SET.calm || SET.reduceMotion;}, get hitStop(){return hitStop;},
   get quillFlight(){return quillFlight?.floor===FLOOR&&time-quillFlight.at<.85?quillFlight:null;},
   streetHorn:model=>sfx(model==='taxi'?'honk1':'honk0'),
@@ -14359,17 +14352,17 @@ const G3 = {
   get burstCine() { return !SET.reduceMotion && burstCine && { u: Math.min(1, burstCine.t / burstCine.dur), el: burstCine.el, col: burstCine.col }; },
   get puzzles() { return FLOOR === 1 ? PUZ.view() : null; },
   get wboss() { return FLOOR === 1 ? WB.view() : null; }, get wbOn() { return FLOOR === 1 && WB.fight; }, get heistVan() { return HEIST.van; }, get heistBags() { return HEIST.bags; }, get heistDrop() { return HEIST.drop; },
-  get heli() { return WANTED.heli; }, get tags() { return TAGS.all(); }, get delivery(){return RELAY.preview;}, get street() { const a=STREET.people();return RELAY.people.length?a.concat(RELAY.people):a; }, get metro() { return METRO.all(); }, get kon() { return KON.view(); }, get sub() { return SUB.view(); }, get home() { return HOME.view(); }, get room() { return ROOM.view(); }, get dancing() { return ROOM.dancing; }, get rescue() { return RESCUE.view(); }, get grapple() { const k = P.pk; if (k && k.mode === 'zip') return { x: k.ax / T, y: k.ay / T, h: k.anchorH, on: 1, u: Math.min(1, k.t / k.dur) }; const a = curUse; return a && a.k === 'Grapple' ? { x: a.gt.ax / T, y: a.gt.ay / T, h: a.gt.anchorH, on: 0 } : null; }, get atms() { return MONEY.list(() => METRO.all()); }, get roadside() { const R = WORK.roadside(), Z = BRAWL.zones(), K = WRECK.spots(), O = LANF.list(), RQ = RMPG.spots(), GQ = GOLF.list(); if (sideAll.r !== R || sideAll.z !== Z || sideAll.k !== K || sideAll.o !== O || sideAll.rq !== RQ || sideAll.gq !== GQ) { sideAll.gq = GQ; sideAll.r = R; sideAll.z = Z; sideAll.k = K; sideAll.o = O; sideAll.rq = RQ; sideAll.list = R.concat(Z.map(z => ({ id: 'flag' + z.i, kind: 'flag', x: z.x / T, y: z.y / T, yaw: 0, z })), K, O, RQ, GQ); } return sideAll.list; }, get buses() { return BUS.view(); }, get busStops() { return BUS.stops; }, get onBus() { return BUS.riding || CAB.riding || MONO.riding; }, get mono() { return FLOOR === 1 ? MONO.view() : null; }, get fest() { return FLOOR === 1 ? LANF.view() : null; }, get wheel() { return FLOOR === 1 ? WHEEL.view() : null; }, get balloon() { return FLOOR === 1 ? BALLOON.view() : null; }, get fallen() { return FLOOR === 1 ? STARS.view() : null; }, get cab() { return CAB.view(); }, get cash() { return MONEY.drops; }, get gear() { const o = KON.own(); return { ...(SHOP ? SHOP.gear() : {}), bag: o.bag || null, umbrella: !!(o.umbrella && clock.rain && !indoor && !KON.inside && !SUB.inside && !HOME.inside && !P.car && !P.riding && !P.pk && !P.swim) }; }, get west(){
+  get heli() { return WANTED.heli; }, get tags() { return TAGS.all(); }, get delivery(){return RELAY?.preview;}, get street() { const a=STREET.people();return RELAY?.people.length?a.concat(RELAY.people):a; }, get metro() { return METRO.all(); }, get kon() { return KON.view(); }, get sub() { return SUB.view(); }, get home() { return HOME.view(); }, get room() { return ROOM.view(); }, get dancing() { return ROOM.dancing; }, get rescue() { return RESCUE.view(); }, get grapple() { const k = P.pk; if (k && k.mode === 'zip') return { x: k.ax / T, y: k.ay / T, h: k.anchorH, on: 1, u: Math.min(1, k.t / k.dur) }; const a = curUse; return a && a.k === 'Grapple' ? { x: a.gt.ax / T, y: a.gt.ay / T, h: a.gt.anchorH, on: 0 } : null; }, get atms() { return MONEY.list(() => METRO.all()); }, get roadside() { if(!classic)return null; const R = WORK.roadside(), Z = BRAWL.zones(), K = WRECK.spots(), O = LANF.list(), RQ = RMPG.spots(), GQ = GOLF.list(); if (sideAll.r !== R || sideAll.z !== Z || sideAll.k !== K || sideAll.o !== O || sideAll.rq !== RQ || sideAll.gq !== GQ) { sideAll.gq = GQ; sideAll.r = R; sideAll.z = Z; sideAll.k = K; sideAll.o = O; sideAll.rq = RQ; sideAll.list = R.concat(Z.map(z => ({ id: 'flag' + z.i, kind: 'flag', x: z.x / T, y: z.y / T, yaw: 0, z })), K, O, RQ, GQ); } return sideAll.list; }, get buses() { return BUS.view?.(); }, get busStops() { return BUS.stops; }, get onBus() { return BUS.riding || CAB.riding || MONO.riding; }, get mono() { return FLOOR === 1 ? MONO.view?.() : null; }, get fest() { return FLOOR === 1 ? LANF.view() : null; }, get wheel() { return FLOOR === 1 ? WHEEL.view?.() : null; }, get balloon() { return FLOOR === 1 ? BALLOON.view?.() : null; }, get fallen() { return FLOOR === 1 ? STARS.view() : null; }, get cab() { return CAB.view?.(); }, get cash() { return MONEY.drops; }, get gear() { const o = KON.own(); return { ...(SHOP ? SHOP.gear() : {}), bag: o.bag || null, umbrella: !!(o.umbrella && clock.rain && !indoor && !KON.inside && !SUB.inside && !HOME.inside && !P.car && !P.riding && !P.pk && !P.swim) }; }, get west(){
     const id=westAssignment();
     if(!id)return null;
     const g=westSite();
     if(Math.abs(g.x-P.x)+Math.abs(g.y-P.y)>100*T)return null;
     return {x:g.x/T,z:g.y/T,ash:id==='s18',glass:id==='s38',active:!!rift?.west,shield:id!=='s18'&&(id==='s9'||P.stats.riftEnc>0),round:rift?.progress?.round};
   },
-  get gate() { if(world.town?.timber&&(westAssignment()||vigilEntry()))return null; const g = gateAt(); return g && { x: g.x / T, y: g.y / T, hot: !!raid || !!rift || !!(boss && cityFloor()) }; }, get cruisers() { return WANTED.cars; }, get pd() { return pdT > 0 ? Math.min(1, pdT / 0.2, (PD_LEN - pdT) / 0.12 + 0.3) : 0; }, get teles() { return teles; }, get orbs() { return orbs; }, get parts() { return parts; }, get slashes() { return slashes; }, get rings() { return rings; }, get waves() { return waves; }, get flames() { return flames; }, get bolts() { return bolts; }, get tracers() { return tracers; }, get arrows() { return arrows; }, get stuck() { return stuck; }, get casting() { return P.castT > 0; }, get tells() { return tells; }, get spikes() { return spikes; }, get bow() { return wepId() === 'bow' && (P.bowT > 0 || P.aimT > 0) ? { draw: P.bowT > 0 ? Math.min(1, P.bowT / (WEP.bow.draw + 0.5)) * 0.55 + (P.bowT > WEP.bow.draw ? Math.min(0.45, (P.bowT - WEP.bow.draw) * 0.7) : 0) : 0 } : null; }, get extras() { return WORK.extras; }, get fauna() { return FAUNA.list; }, get cops() { return WANTED.cops; }, get race() { return RACE.state(); }, get tuneShop() { return FLOOR === 1 ? TUNE.where() : null; }, get washSpot() { return FLOOR === 1 ? WASH.where() : null; }, get washJob() { return WASH.job; }, get tuning() { return TUNE.open; }, get sight() { return SIGHT.k > 0.01 ? SIGHT : null; }, get drafts() { return FLOOR === 1 ? SHARDS.drafts() : []; }, get waypoints() { return FLOOR === 1 ? WP.all() : []; }, get ramps() { return FLOOR === 1 ? STUNT.all() : []; }, get chests() { return FLOOR === 1 ? CHESTS.all(P.x / T, P.y / T, 64) : []; }, get seelies() { return FLOOR === 1 ? CHESTS.seelies() : []; }, get chestOpen() { return P.stats.chestOpen; }, get ttOrbs() { return TTR.orbs(); }, get ttSites() { return FLOOR === 1 ? TTR.all() : []; }, rampRise: (x, y) => STUNT.rise(x, y), get warp() { return warpAt && time - warpAt < 1.4 ? time - warpAt : -1; }, get carSmoke() { const out = []; { const v = HEIST.van; if (v && v.hp < 60) out.push({ x: v.x + Math.sin(v.a) * 0.95, y: v.y + Math.cos(v.a) * 0.95, k: clamp((60 - v.hp) / 50, 0, 1), fire: v.down }); } const c = P.car; if (c && !c.loan && (c.hp ?? 100) < 55) out.push({ x: P.x / T + Math.sin(c.a) * 0.95, y: P.y / T + Math.cos(c.a) * 0.95, k: clamp((55 - c.hp) / 40, 0, 1), fire: c.hp < 10 });
+  get gate() { if(world.town?.timber&&(westAssignment()||vigilEntry()))return null; const g = gateAt(); return g && { x: g.x / T, y: g.y / T, hot: !!raid || !!rift || !!(boss && cityFloor()) }; }, get cruisers() { return WANTED.cars; }, get pd() { return pdT > 0 ? Math.min(1, pdT / 0.2, (PD_LEN - pdT) / 0.12 + 0.3) : 0; }, get teles() { return teles; }, get orbs() { return orbs; }, get parts() { return parts; }, get slashes() { return slashes; }, get rings() { return rings; }, get waves() { return waves; }, get flames() { return flames; }, get bolts() { return bolts; }, get tracers() { return tracers; }, get arrows() { return arrows; }, get stuck() { return stuck; }, get casting() { return P.castT > 0; }, get tells() { return tells; }, get spikes() { return spikes; }, get bow() { return wepId() === 'bow' && (P.bowT > 0 || P.aimT > 0) ? { draw: P.bowT > 0 ? Math.min(1, P.bowT / (WEP.bow.draw + 0.5)) * 0.55 + (P.bowT > WEP.bow.draw ? Math.min(0.45, (P.bowT - WEP.bow.draw) * 0.7) : 0) : 0 } : null; }, get extras() { return WORK.extras; }, get fauna() { return FAUNA.list; }, get cops() { return WANTED.cops; }, get race() { return RACE.state?.(); }, get tuneShop() { return FLOOR === 1 ? TUNE.where() : null; }, get washSpot() { return FLOOR === 1 ? WASH?.where() : null; }, get washJob() { return WASH?.job; }, get tuning() { return TUNE.open; }, get sight() { return SIGHT.k > 0.01 ? SIGHT : null; }, get drafts() { return FLOOR === 1 ? SHARDS.drafts() : []; }, get waypoints() { return FLOOR === 1 ? WP.all() : []; }, get ramps() { return FLOOR === 1 ? STUNT.all() : []; }, get chests() { return FLOOR === 1 ? CHESTS.all(P.x / T, P.y / T, 64) : []; }, get seelies() { return FLOOR === 1 ? CHESTS.seelies() : []; }, get chestOpen() { return P.stats.chestOpen; }, get ttOrbs() { return TTR.orbs(); }, get ttSites() { return FLOOR === 1 ? TTR.all() : []; }, rampRise: (x, y) => STUNT.rise(x, y), get warp() { return warpAt && time - warpAt < 1.4 ? time - warpAt : -1; }, get carSmoke() { const out = []; { const v = HEIST.van; if (v && v.hp < 60) out.push({ x: v.x + Math.sin(v.a) * 0.95, y: v.y + Math.cos(v.a) * 0.95, k: clamp((60 - v.hp) / 50, 0, 1), fire: v.down }); } const c = P.car; if (c && !c.loan && (c.hp ?? 100) < 55) out.push({ x: P.x / T + Math.sin(c.a) * 0.95, y: P.y / T + Math.cos(c.a) * 0.95, k: clamp((55 - c.hp) / 40, 0, 1), fire: c.hp < 10 });
     for (const w of wrecks) if (w.t > 0) out.push({ x: w.x / T, y: w.y / T, k: 1, fire: w.t > 30, wreck: Math.min(1, w.t / 12) }); return out; }, get photoPose() { return photoOn ? phPose : (LIFE.cooking || LIFE.eating) ? 'talk' : ''; }, get swim() { return !!P.swim; }, get fireworks() { const C = FLOOR === 1 && world.town && world.town.city; if (!C || !clock.night || clock.rain || indoor || clock.t < 0.66) return null; const x = (C.si + 0.5) * T, y = (C.sj + 0.5) * T; return Math.hypot(P.x - x, P.y - y) < 140 * T ? { x, y } : null; },
   fwSound: (k, x, z) => { const d = Math.hypot(x * T - P.x, z * T - P.y) / T; setTimeout(() => sfx(k === 'boom' ? (d < 58 ? 'fwBoom' : 'fwFar') : 'fwLaunch'), Math.min(2500, d * 22)); if (k === 'boom' && !(P.stats.fwSeen === clock.day)) { P.stats.fwSeen = clock.day; P.stats.fireworks = (P.stats.fireworks || 0) + 1; toast('Fireworks over Aozora! Drag the view upward to watch.', 3400); } }, get ice() { return ice; }, shardsNear: (x, y, r) => SHARDS.visible(x, y, r), auraOf: e => ELEM.aura(e), shieldOf: e => e.shield ? { el: e.shield.el, k: e.shield.hp / e.shield.max, f: e.shield.flash || 0 } : null, get stars() { return WANTED.stars; }, get impacts() { return impacts; }, get critters() { return critters; },
-  eVar, get thugs() { return BRAWL.view(); }, get workout() { return P.workout; }, get glider() { return GLD.on; }, get fishing(){return fishing;}, get board() { return SKATE.view(); }, get cut() { return !SET.reduceMotion && CUTS && CUTS.view(); }, get cinePage() { return cine ? (cine.margin ? 9 : cine.i) : -1; }, get fightMarks() { return BRAWL.marks(); }, get ribbons() { return ribbons; }, get ghosts() { return ghosts; }, get rooms() { return rooms; },
+  eVar, get thugs() { return BRAWL.view(); }, get workout() { return P.workout; }, get glider() { return GLD.on; }, get fishing(){return fishing;}, get board() { return SKATE.view?.(); }, get cut() { return !SET.reduceMotion && CUTS && CUTS.view(); }, get cinePage() { return cine ? (cine.margin ? 9 : cine.i) : -1; }, get fightMarks() { return BRAWL.marks(); }, get ribbons() { return ribbons; }, get ghosts() { return ghosts; }, get rooms() { return rooms; },
   get brothPage(){return cine?.q?.id==='s40'&&cine.st==='witness'&&cine.i>0},
   get tagPage(){return cine?.n.id==='sable'&&cine.q?.id==='s31'&&cine.st==='ready'&&!cine.margin&&cine.i>0},
   get junPage(){return cine?.n.id==='wren'&&cine.st==='ready'&&!cine.margin&&cine.i>0&&
@@ -14547,7 +14540,7 @@ window.render_game_to_text = () => JSON.stringify({ started, paused, lost, failu
   objectiveHud:tracker.phase,
   fieldGuide:!!document.querySelector('#ecPause .trailHelp'),
   privateSystem:document.querySelector('.systemReveal[open]')?'awakening':document.querySelector('.veilSheet,#bag.open .veilBook[open]')?'record':null,
-  forest:P.stats.lostForest,safeZone:warded(),cityTraffic:r3?.streetReport?.(),trafficStop:WATCH.stop,relay:RELAY.status(),travelMode: mobility(), weather: clock.front?.kind, rain:clock.intensity, phone:phoneOpen(), map:$('#map').classList.contains('open'), coordinates: 'world pixels, right and down positive', x: P.x, y: P.y, hp: P.hp, clock: clock.t, input,
+  forest:P.stats.lostForest,safeZone:warded(),cityTraffic:r3?.streetReport?.(),trafficStop:WATCH?.stop,relay:RELAY?.status(),travelMode: mobility(), weather: clock.front?.kind, rain:clock.intensity, phone:phoneOpen(), map:$('#map').classList.contains('open'), coordinates: 'world pixels, right and down positive', x: P.x, y: P.y, hp: P.hp, clock: clock.t, input,
   guard:defence.foe||defence.cover||defence.opening?{
     attacker:defence.foe?.kind||defence.cover?.foe.kind,raised:!!defence.cover,
     parry:defence.precise&&canRaise()&&(P.stam??100)>=guardCost,counter:!!defence.answer(P)}:null,

@@ -103,11 +103,13 @@ Elias raises his guard against the open hand. The camera keeps both actors in vi
 
 With the local server and WebKit configured, run `QUIET=1 node tools/crickets.cjs`, repeat with `WIDE=1 PIP=1`, then run `QUIET=1 node tools/hush-run.cjs`. These use isolated saves, grayscale, mute and reduced motion. They stage proximity and use real inputs for catches, soothing, decoys and counters. The tests cover a missed hand, noisy and silent responses, a reload before the opposite hand, retry, and the Hardcore exception. Check thumb reach and sustained frame pacing on hardware.
 
-## 10. Stop loading Classic systems on the campaign path · engineering opportunity
+## 10. Stop loading Classic systems on the campaign path · v3.8.10 · physical device check pending
 
-[The main runtime](../js/game.js) still imports and initializes older systems such as skating, golf, Relay and pursuit. A hidden action can still cost startup work. Audit which helpers are shared first, then isolate one independent dependency behind a Classic entry point. [MDN’s JavaScript modules guide](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Modules) covers loading modules on demand.
+The journey picker now starts the [Classic modules](../js/classic.js) only when the selected save belongs to The Long Dive. The download runs alongside game and renderer startup. Eclipse skips setup and input binding for 18 activities, including skating, golf, Relay, pursuit and city transport. Shared world and room code remains in the main runtime. [MDN’s JavaScript modules guide](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Modules) covers loading modules on demand.
 
-**Pass when** · Compare a cold campaign launch with a warm one, inspect requested modules, then switch between campaign and Classic slots. Restore historic inventories, locations and activities. No extra input listeners, lost items, or legacy prompts in Eclipse.
+On a cold launch and warm reload of the same age-15 Eclipse save, mobile WebKit recorded 235 scripts each time, down from 253. The 18 omitted files contain 145,509 bytes of uncompressed JavaScript. Transfer size and startup time vary by device and cache. The save format is unchanged.
+
+With the local server and WebKit configured, run `node tools/edition-launch.cjs` to switch editions through Journeys, check inventory, position, activity records and controls, and exercise v1 recovery, a failed module download and another tab replacing the selected slot. Run `node tools/forest-boot.cjs http://127.0.0.1:8203` for a fresh start and resume. Check frame pacing separately with `node tools/duo-frames.cjs`.
 
 ## Verification limits
 

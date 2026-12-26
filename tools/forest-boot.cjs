@@ -8,6 +8,7 @@ const {webkit,chromium}=require('playwright'),assert=require('node:assert/strict
   try{
     const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,serviceWorkers:'block'});
     const errors=[],earlyProps=[];
+    page.on('console',m=>{if(/frame failed|checkpoint failed|shader error/i.test(m.text()))errors.push(m.text())});
     page.on('request',r=>{
       if(/\/(blanket-bell|waymark|winter-gifts|measure-post|forest-craft|keeper-heirlooms)\.glb/.test(r.url()))earlyProps.push(r.url());
     });
@@ -76,6 +77,7 @@ const {webkit,chromium}=require('playwright'),assert=require('node:assert/strict
       await page.tap('#start.ready #tapGo');
       if(fresh)await page.tap('#enter');
       await page.waitForFunction(()=>bootTrace.story&&__r3.scene.getObjectByName('BlanketBell'));
+      assert.deepEqual(errors,[]);
       const report=await page.evaluate(()=>{
         const {hero,...trace}=bootTrace;
         const {P}=__game,f=P.stats.lostForest;

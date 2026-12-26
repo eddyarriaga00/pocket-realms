@@ -53,12 +53,19 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
       if(vault.unrestored?.has(slotKey(i)))return true;
       try{return protectedSlot(localStorage.getItem(slotKey(i)))}catch{return false}
     }
-    function read(i) {
+    // Keep v1 distinct from an empty slot and respect explicit deletions.
+    function source(i){
+      try{
+        const key=slotKey(i),raw=localStorage.getItem(key);
+        const legacy=raw===null && i===1 && !localStorage.getItem('pocketrealms.gone.'+key);
+        return legacy?localStorage.getItem('pocketrealms.save.v1'):raw;
+      }catch{return null}
+    }
+    let selectedSource;
+    function read(i,raw=source(i)) {
       try {
-        const k = slotKey(i);
         if(lockedSlot(i))return null;
-        const legacy = i === 1 && !localStorage.getItem('pocketrealms.gone.' + k);
-        return recordedSave(JSON.parse(localStorage.getItem(k) || (legacy && localStorage.getItem('pocketrealms.save.v1')) || 'null'));
+        return recordedSave(JSON.parse(raw||'null'));
       } catch { return null; }
     }
     const hero = d => HEROES[+d?.look?.avatar] ? +d.look.avatar : 1;
@@ -98,7 +105,8 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
     };
     function home(i) {
       slot = i;
-      saved = read(i);
+      selectedSource=source(i);
+      saved=read(i,selectedSource);
       // A killed tab can return to the picker without auto-launching 3D again.
       draft = null;
       if (!saved) try {
@@ -204,6 +212,7 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
     function launch() {
       if (launching || checking(slot)) return;
       if (lockedSlot(slot)||read(slot)?.memorial){slots();return}
+      if(source(slot)!==selectedSource){home(slot);return}
       launching = true;
       try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
       try { unlock(); } catch {}
@@ -212,6 +221,11 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
       if (!saved) try {
         sessionStorage.setItem(slotKey(slot) + '.draft', JSON.stringify({ ...choice, time:Date.now() }));
       } catch {}
+      // Boot-only data stays out of draft and checkpoint storage.
+      choice.isClassic=!!saved&&!saved.stats?.lostForest?.campaign;
+      const snapshot=selectedSource;
+      selectedSource=null;
+      choice.slotCurrent=()=>source(choice.slot)===snapshot;
       input.blur();
       menu.classList.remove('on');
       const scene = wardStart(choice.opening)?'ward':chapterFor(saved), place = places[scene];

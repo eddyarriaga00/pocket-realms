@@ -440,7 +440,9 @@ if (window === top && matchMedia('(pointer: fine)').matches) {
       const boot = document.getElementById('boot');
       boot.style.display = '';
       boot.classList.add('failed');
-      message.textContent = failure;
+      message.textContent = error?.code==='slot-changed'
+        ? 'This save changed while loading. Reload to open the latest journey.'
+        : failure;
       document.getElementById('bootPct').textContent = '';
       retry.hidden = false;
       return null;
