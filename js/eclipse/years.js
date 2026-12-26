@@ -81,6 +81,12 @@ export function yearStop(f){
   if(s.id==='place')lines[0]=['knot','Lily',
     (f.seen.cuffs==='blue'?'The blue border has faded to grey. ':f.seen.cuffs==='green'?'Three green seams, worn almost white. ':'Lily turns back your cuff. ')+
     '“Last inch.” Lily lets out the cuff. “Three winters already. Mum’s been waiting for you to turn fifteen.”'];
+  // Keep the saved line indices intact, even if the player left mid-scene.
+  if(s.id==='handle'&&f.roadWatch?.iron?.cart){
+    const line=lines[1];
+    const memory=f.roadWatch.iron.cart.result==='held'?'“Bram says you held the road for the clinic cart.”':'“Bram told me you got the clinic cart under cover.”';
+    lines[1]=[line[0],line[1],memory+' '+line[2]];
+  }
   return {...s,lines,x:s.x*16,y:s.z*16};
 }
 

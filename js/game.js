@@ -7,6 +7,7 @@ import {wardStart,wardHistory,restoreOpening,yearMemory,firstPlayedStep} from '.
 import {viewportBounds} from './game-viewport.js';
 import {holdAtPost,postShot} from './eclipse/seventh-mark.js';
 import {posts,shift,workplace,station,workStep} from './eclipse/workplaces.js';
+import * as watch from './eclipse/road-watch.js';
 import * as charter from './eclipse/charters.js';
 import {honours,earned,standing,concession,officeRank,saluteLine,houses,reputation,opinion,remember as rememberHouse,recollection,rumor,hearsThreat} from './eclipse/standing.js';
 import {fieldGuard,guardCost} from './eclipse/field-guard.js';
@@ -2483,6 +2484,7 @@ function damage(e, n, a, o = {}) {
   n = Math.max(1, Math.round(n * BRAWL.onHit(e, n, o))); // poise, guard and stagger
   if (e.great && e.stag > 0) n = Math.round(n * 1.5); /* a staggered great enemy is open: every cut counts half again */
   if (!o.guarded && o.by !== 'bot' && P.rally > 0 && !P.dead && !o.dot) { const h = Math.min(P.rally, Math.max(2, Math.round(n * 0.7))); P.rally -= h; P.hp = Math.min(P.maxHp, P.hp + h); float(P.x, P.y - 46, '+' + h, '#ff6ad5'); }
+  if(e.watchSlot!=null&&raid?.watch&&o.by!=='bot'&&!o.dot&&!P.dead)raid.watch.hit=true;
   e.hp -= n;
   // Guard still takes chip and poise damage. Only a clean connection
   // gets the normal flinch, chain and full launch.
@@ -2505,6 +2507,7 @@ function damage(e, n, a, o = {}) {
     if(e.forestShade && inForestChapter())P.stats.lostForest.defeated=true;
     const initialLevel=P.lvl;
     e.dead = true; P.stats.kills++;
+    if(e.watchSlot!=null&&raid?.watch)raid.watch.down|=1<<e.watchSlot;
     if(inTale()&&P.stats.kills===10&&P.lvl>=5)toast('Title earned · Man-at-Arms',3400);
     petGain(); beastLearn(e); if (e.great) greatDown(e);
     if (o.by !== 'bot' && e.kind !== 'hare' && !e.ramp && !P.dead) {
@@ -3404,6 +3407,7 @@ function travel(f) {
 }
 function enterFloor(f) {
   interruptStroke();fieldLinks.reset();
+  if(raid?.watch)endRaid(false);
   if (trial) endTrial(false); if (rift) endRift(false);
   if (RESCUE.on) RESCUE.end();
   P.floors[FLOOR] = floorData();
@@ -3691,6 +3695,7 @@ function useAction() {
     const watch=westAction();
     if(watch)return watch;
   }
+  if(raid?.watch&&!useSkip){const alarm=roadAlarm();if(alarm)return alarm}
   if(!useSkip&&exploringEclipse()&&rivals.ring&&!talkNpc){
     const option=rivals.prompt(P);
     if(option)return option;
@@ -3903,6 +3908,16 @@ function use(a0) {
   if(HUNT?.held()||sillCue)return;
   if (CH.mark||CH.flint||CH.catch||CH.cutOn||P.dead) return;
   const a = a0 && a0.k ? a0 : useAction();
+  if(a.alarm){
+    if(roadAlarm()?.alarm!==a.alarm)return;
+    a.alarm.warned=true;
+    sfx('quest');
+    if(markOf()?.field==='roadWatch'){
+      applyMark({x:raid.at.x/T,y:raid.at.y/T,label:'Hold the road',field:'roadWatch'});
+    }
+    toast('Travelers safe. Fight beyond the ward or move on. Journal → Tasks',4300);
+    save(true);renderUsePrompt();return;
+  }
   if(a.west){openWestWatch(a.west);return}
   if(a.chatWith){if(chatNeighbor()?.chatWith===a.chatWith)chatWith(a.chatWith);return}
   if(a.bout){
@@ -4685,18 +4700,136 @@ const TRIALS = { 1: { name: 'The Barrow', boss: ['shade', 'The Barrow Keeper', 7
   2: { name: 'The Kiln', boss: ['boar', 'The Kiln Tyrant', 110], waves: [[['ember', 4]], [['boar', 2], ['ember', 2]], [['shade', 3], ['boar', 2]]] } };
 /* ---------- camp raids: now and then a pack comes for the camp at midday. Everyone nearby fights; everyone is paid ---------- */
 let raid = null;
-const RAIDS = { 5: [[['shade', 4]], [['wolf', 3], ['shade', 2]], [['boar', 2], ['shade', 4]]], 4: [[['shade', 4]], [['wolf', 3], ['slime', 2]], [['boar', 2], ['shade', 3]]], 3: [[['slime', 5]], [['wolf', 3], ['slime', 2]], [['boar', 2], ['shade', 3]]], 1: [[['slime', 4]], [['wolf', 3], ['slime', 2]], [['wolf', 3], ['shade', 2]]], 2: [[['ember', 4]], [['boar', 2], ['ember', 2]], [['boar', 3], ['shade', 2]]] };
-const raidAt = () => gateAt() || world.spawn;
+const RAIDS = { 5: [[['shade', 4]], [['wolf', 3], ['shade', 2]], [['boar', 2], ['shade', 4]]], 4: [[['shade', 4]], [['wolf', 3], ['slime', 2]], [['boar', 2], ['shade', 3]]], 3: [[['slime', 5]], [['wolf', 3], ['slime', 2]], [['boar', 2], ['shade', 3]]], 1: watch.waves, 2: [[['ember', 4]], [['boar', 2], ['ember', 2]], [['boar', 3], ['shade', 2]]] };
+const raidAt = () => raid?.at || gateAt() || world.spawn;
+function watchField(){
+  return FLOOR===1&&watch.eligible(P.stats.lostForest);
+}
+function watchReady(){
+  return watchField()&&watch.canWatch(P.stats.lostForest,clock.day)&&!raid&&!boss&&!trial&&!clock.hollowAt&&
+    !P.dead&&!traveling&&!run&&!duel&&!fieldEventActive(P.stats.lostForest);
+}
+// The shops sit inside coastal wards. Choose a ring of walkable ground
+// outside the actual ward, once per alarm. Combat must never enter shelter.
+function watchApproach(door){
+  for(let d=9;d<=27;d+=2)for(let i=0;i<16;i++){
+    const a=Math.PI*.5+Math.PI*i/8;
+    const x=door.x+T*d*Math.cos(a),y=door.y+T*d*Math.sin(a);
+    if(nearWard(x,y,4)||blocked(x,y,6))continue;
+    const slots=[];
+    for(let j=0;j<12;j++){
+      const angle=a+Math.PI*j/6,dx=Math.cos(angle)*T,dy=Math.sin(angle)*T;
+      if(blocked(x+dx,y+dy,6)||blocked(x+2*dx,y+2*dy,6)||blocked(x+3*dx,y+3*dy,6))continue;
+      slots.push({x:x+3*dx,y:y+3*dy});
+    }
+    if(slots.length>=8)return {x,y,slots};
+  }
+}
+function openRoadWatch(id,restoring=false){
+  const f=P.stats.lostForest;
+  const site=world.sites.find(o=>o.id===watch.post(id));
+  if(!site||!npcs.some(n=>n.id===id&&n.post?.site===site))return false;
+  const at=watchApproach(site.door);
+  if(!at)return false;
+  const o=restoring?f.roadWatch.open:watch.begin(f,clock.day,id,
+    charter.region(P.stats,watch.realm(id),clock.day).warrants.length>0);
+  if(!o)return false;
+  raid={watch:o,at,door:site.door,wave:o.wave,wait:o.wave?0:5,start:time-o.elapsed,kills:0};
+  clock.raidRoll=true;
+  MAP.pins=null;
+  if(o.wave&&dist(P,at)<=440&&!G3.indoor)roadWave(o);
+  else if(o.wave)raid.restoreWave=true;
+  const place=watch.location(id);
+  if(!restoring){
+    jlog(place+' · '+watch.warning(f,id),'q');
+    sfx('slamWarn');
+    save(true);
+  }
+  toast((restoring?'Watch resumed':'Pack sighted')+' · '+place+'\n'+(o.warned?'Travelers safe. Hold the road.':'Signal at the door or fight. Journal → Tasks'),5300);
+  return true;
+}
+// Stable slots keep a defeated monster out of the wave after a reload.
+// Look for dry, unoccupied ground on the approach, outside the shop.
+function roadWave(o){
+  const slots=raid.at.slots;
+  let slot=0;
+  // Start on the far side of the circle relative to the arriving player.
+  let first=0;
+  for(let i=1;i<slots.length;i++)if(dist(P,slots[i])>dist(P,slots[first]))first=i;
+  for(const [kind,count] of watch.waves[o.wave-1]){
+    for(let j=0;j<count;j++,slot++){
+      if(o.down&(1<<slot))continue;
+      const offset=slot%2?-Math.ceil(slot/2):slot/2;
+      const {x,y}=slots[(first+offset+slots.length)%slots.length];
+      const e=mkEnemy(kind,x,y,true);
+      e.raid=true;e.watchSlot=slot;e.fade=kind==='shade'?0:1;
+      enemies.push(e);
+    }
+  }
+}
+function roadAlarm(){
+  if(!raid?.watch||raid.watch.warned||P.dead||P.swim||P.pk||P.jz>0||G3.indoor||
+    (dist(P,raid.door)>T*3&&(raid.watch.aid!=='care'||dist(P,raid.at)>6*T)))return;
+  return {k:'Signal',sub:'Shelter',alarm:raid.watch};
+}
+function closeRoadWatch(o,won){
+  const last=watch.finish(P.stats.lostForest,o,won&&!P.dead&&dist(P,raid.at)<260);
+  if(P.target?.raid)P.target=null;
+  raid=null;MAP.pins=null;
+  if(markOf()?.field==='roadWatch')applyMark(null);
+  enemies=enemies.filter(e=>!e.raid);
+  if(!last)return;
+  const place=watch.location(o.id),key=watch.realm(o.id);
+  const held=last.result==='held',safe=watch.helped(last);
+  const msg=watch.news(last);
+  if(held){
+    P.stats.raids=(P.stats.raids||0)+1;localEvent('raids');addRep(15);
+    give('coin',25,P.x,P.y-24);give('tonic',1,P.x,P.y-34);gainXP(60);
+    sfx('level');checkFeats();
+  }else if(safe&&!P.dead){gainXP(20);sfx('quest')}
+  jlog(place+' · '+msg,safe?'ok':'q');
+  const invite=safe&&!P.stats.lostForest.roadWatch[key].vote&&!charter.region(P.stats,key,clock.day).warrants.length?' Speak to '+charter.witnessName(o.id)+' about relief.':'';
+  toast(msg+invite+(held?' +60 XP · 25 mon · tonic':safe&&!P.dead?' +20 XP':''),5800);
+  save(true);
+}
+function roadWatchPage(){
+  const f=P.stats.lostForest,book=f.roadWatch;
+  if(!book)return '';
+  let text='';
+  const o=raid?.watch;
+  if(o){
+    const m=charter.marches[watch.realm(o.id)];
+    text='<article class="jentry"><small>'+m.house+' · '+Math.ceil(watch.duration(o)-o.elapsed)+'s left</small><h3>'+watch.location(o.id)+'</h3><p>'+watch.warning(f,o.id)+'</p><p>'+
+      (o.warned?'Travelers sheltered. You can move on or fight beyond the ward.':'Signal at the door to get the travelers inside. Fight beyond the ward or leave them under cover.')+
+      (o.aid==='work'?' Barricades added 30 seconds.':o.aid==='care'&&!o.warned?' A lookout can also relay your signal at the fight.':'')+
+      ' Wave '+(o.wave||1)+' of 3.</p>'+(o.warned?'':'<button class="meet" data-watch-road="door">Mark shelter</button>')+
+      '<button class="meet" data-watch-road="fight">Mark fight</button></article>';
+  }
+  for(const key of Object.keys(charter.marches)){
+    const log=book[key],a=log?.last;
+    if(!watch.realm(a?.id))continue;
+    const next=charter.region(P.stats,key,clock.day).warrants.length?'Relief suspended pending restitution.':watch.benefit(log)||(log.aid?'Ask '+charter.witnessName(log.aid.id)+' about relief at '+watch.location(log.aid.id)+'.':'');
+    text+='<article class="jentry"><small>'+charter.marches[key].name+' · Day '+Number(a.day)+'</small><h3>'+watch.location(a.id)+'</h3><p>'+watch.news(a)+'</p>'+
+      (next?'<p>'+next+'</p>':'')+(log.aid&&!log.vote?'<button class="meet" data-meet="'+log.aid.id+'">Find '+charter.witnessName(log.aid.id)+'</button>':'')+'</article>';
+  }
+  return text?'<h4 class="jsec">Road watch</h4>'+text:'';
+}
+
 function raidSpawn(list) {
   const c = raidAt(), a0 = rand(0, 6.28); let i = 0;
   for (const [kind, k] of list) for (let j = 0; j < k; j++) { const a = a0 + (i++) * 0.35, d = rand(120, 150), x = c.x + Math.cos(a) * d, y = c.y + 20 + Math.sin(a) * d * 0.8; if (solidTile(world.tileAt(x, y)) || warded({x,y})) continue; const e = mkEnemy(kind, x, y, true); e.raid = true; e.fade = kind === 'shade' ? 0 : 1; enemies.push(e); burst(x, y - 6, '#ff6b7a', 8, 30, 0.5, -20); }
 }
 function startRaid() {
   if (raid || boss || trial || clock.hollowAt || !started || westAssignment() || world.town?.timber&&vigilEntry()) return;
+  if(watchField()){
+    if(watchReady())openRoadWatch(watch.pickPost(P.stats.lostForest,world.sites,P));
+    return;
+  }
   raid = { wave: 0, wait: 5, start: time, kills: 0 }; if (cityFloor()) { STK.shock('HOLO', 0.16, 'Gate break west of the city. Hollow Labs jumps on the news.'); FEED.event('gate'); } if (cityFloor()) banner('GATE BREAK', 'MONSTERS AT THE GATE', 'Hold them at the Gate west of the city before they reach the streets', 'warn', 3600); else banner('WORLD EVENT', 'GATE BREAK', 'Get to the Gate and hold the line', 'warn', 3600); sfx('slamWarn'); shake(0.3);
   chat('', cityFloor() ? 'A Gate break! Monsters are spilling out west of the city.' : 'A Gate break! A pack is spilling out into the wilds.', 'sys'); setTimeout(() => botSay(pick(bots), pick(['to the Gate!', 'they are coming, swords out', 'hold the fire!'])), 1200);
 }
 function endRaid(won) {
+  if(raid?.watch)return closeRoadWatch(raid.watch,won);
   raid = null; enemies = enemies.filter(e => !e.raid);
   if (!won) { chat('', 'The pack slips away into the wild.', 'sys'); toast('The gate break is over. The pack slipped away.'); return; }
   const here = dist(P, raidAt()) < 260 && !P.dead;
@@ -4709,10 +4842,33 @@ function endRaid(won) {
 function raidTick(dt) {
   if (!raid) return;
   if (boss || trial) { endRaid(false); return; }
-  if (time - raid.start > 150) { endRaid(false); return; }
-  if (raid.wait > 0) { raid.wait -= dt; if (raid.wait <= 0) { const W = RAIDS[FLOOR] || RAIDS[1]; raidSpawn(W[raid.wave]); raid.wave++; toast(`Gate break · wave ${raid.wave} of ${W.length}`); } return; }
+  if(raid.watch){
+    const o=raid.watch;
+    if(P.dead){endRaid(false);return}
+    const limit=watch.duration(o);
+    o.elapsed=Math.min(limit,o.elapsed+dt);
+    if(o.elapsed>=limit){endRaid(false);return}
+    if(dist(P,raid.at)>440||G3.indoor)return;
+    if(raid.restoreWave){raid.restoreWave=false;roadWave(o)}
+    if(raid.wait>0){
+      raid.wait-=dt;
+      if(raid.wait<=0){
+        o.wave=++raid.wave;o.down=0;roadWave(o);
+        toast(watch.location(o.id)+' · Wave '+o.wave+' of 3');
+      }
+      return;
+    }
+  }
+  if (!raid.watch && time - raid.start > 150) { endRaid(false); return; }
+  if (!raid.watch && raid.wait > 0) { raid.wait -= dt; if (raid.wait <= 0) { const W = RAIDS[FLOOR] || RAIDS[1]; raidSpawn(W[raid.wave]); raid.wave++; toast(`Gate break · wave ${raid.wave} of ${W.length}`); } return; }
   for (const e of enemies) if (e.raid && !e.dead && dist(e, P) > 120) { const rc = raidAt(), a = Math.atan2(rc.y + 20 - e.y, rc.x - e.x); if (dist(e, rc) > 60) move(e, Math.cos(a) * 26 * dt, Math.sin(a) * 26 * dt); } // they close on the camp
-  if (!enemies.some(e => e.raid && !e.dead)) { if (raid.wave >= (RAIDS[FLOOR] || RAIDS[1]).length) endRaid(true); else raid.wait = 3; }
+  if (!enemies.some(e => e.raid && !e.dead)) {
+    // Respawn and other interruptions can purge actors without a kill.
+    // Never turn a missing wave into credit for clearing the road.
+    if(raid.watch&&raid.watch.down!==watch.waveMask(raid.wave)){endRaid(false);return}
+    if(raid.wave >= (RAIDS[FLOOR] || RAIDS[1]).length)endRaid(true);
+    else raid.wait=3;
+  }
 }
 let trial = null;
 const trialDef = () => TRIALS[FLOOR] || TRIALS[1];
@@ -6552,7 +6708,15 @@ function renderTalk() {
       charter.witnessRecall(P.stats,n.id)?.line||recollection(P.stats,n.id,clock.day);
     const key=charter.realmOf(n.id);
     actions.insertAdjacentHTML('beforeend','<button data-talk="charter">'+charter.marches[key].house+' · '+charter.region(P.stats,key,clock.day).status+'</button>');
-    if(memory&&!cine)$('#talkText').textContent=memory+' '+$('#talkText').textContent;
+    const log=P.stats.lostForest.roadWatch?.[key];
+    const recent=state==='afraid'||state==='wary'||charter.witnessedThreat(P.stats,n.id)?memory:
+      raid?.watch?.id===n.id?(raid.watch.warned?'They’re inside. Watch the road!':'Signal here. I’ll get them under cover.'):
+      watch.response(P.stats.lostForest,n.id)||memory;
+    if(recent&&!cine)$('#talkText').textContent=recent+(log&&st==='none'?'':' '+$('#talkText').textContent);
+    if(watchField()&&(watchReady()||log||raid?.watch)){
+      const caption=log?.aid&&!log.vote?'Decide relief':'Road watch';
+      actions.insertAdjacentHTML('afterbegin','<button data-talk="road-watch">'+caption+'</button>');
+    }
     actions.insertAdjacentHTML('beforeend','<button data-talk="house">Speak privately</button>');
   }
   if(trader && roadMemory(n.id)){
@@ -6599,6 +6763,37 @@ function recordDeed(n,act){
     act==='take'?'No witnesses. The complaint reaches court tomorrow.':'No other witnesses.';
   if(act!=='order')jlog(n.name+' · '+note,'ok');
   return note;
+}
+function roadCouncil(n){
+  const key=watch.realm(n.id),m=charter.marches[key];
+  const local=charter.region(P.stats,key,clock.day),log=P.stats.lostForest.roadWatch?.[key];
+  const choice=log?.aid&&!log.vote&&!local.warrants.length;
+  const button=(k,name)=>'<button data-talk="'+k+'">'+name+'</button>';
+  let text=watch.response(P.stats.lostForest,n.id);
+  let note=watch.benefit(log);
+  let buttons='';
+  if(local.warrants.length){
+    text=charter.report(P.stats,key,clock.day);
+    note='Settle the complaint before speaking for the road.';
+  }else if(choice){
+    text+=' '+m.lord+(local.seal?' trusts your seal.':' has one relief wagon.')+' Where would you send '+(local.seal?'the relief wagon?':'it?');
+    note='One permanent vote. Bridgewrights bring supplies and buy 30 seconds. Hearthkeepers improve prices and relay signals from battle.';
+    buttons=button('relief-work','Supply the Bridgewrights')+button('relief-care','Supply the Hearthkeepers');
+  }else if(raid?.watch){
+    text=raid.watch.warned?'They’re under cover. Keep clear of the pack.':watch.warning(P.stats.lostForest,raid.watch.id);
+    note='Alarm at '+watch.location(raid.watch.id)+' · Journal → Tasks';
+  }else if(watchReady()){
+    text+=(text?' ':'')+'There are fresh tracks by '+watch.location(n.id)+'. Will you stand watch?';
+    note+=(note?' ':'')+'Stand watch for '+watch.duration({aid:log?.vote})+' seconds. Signal at the door to shelter travelers or defeat three waves. You can do both.';
+    buttons=button('stand-watch','Stand watch');
+  }else if(!note)note='One watch per day. Come back when the road is quiet.';
+  reply=true;
+  $('#talk').scrollTop=0;
+  $('#talkName small').textContent=m.house+' · '+local.status;
+  $('#talkText').textContent=text||'The road is quiet.';
+  $('#talkQuest').className='busy courtNote';
+  $('#talkQuest').innerHTML='<b>'+m.name+'</b><small>'+jesc(note)+'</small>';
+  $('#talkBtns').innerHTML=buttons+button('echoBack','Back')+button('bye','Goodbye');
 }
 function charterCourt(n,choice=''){
   const key=charter.realmOf(n.id),m=charter.marches[key],day=clock.day;
@@ -6754,6 +6949,19 @@ $('#talk').addEventListener('click', e => {
     sfx('ui'); return;
   }
   if(exploringEclipse()&&Object.hasOwn(houses,n.id)&&!shopOn&&!cine){
+    if(watchField()&&a==='road-watch'){roadCouncil(n);return}
+    if(watchField()&&reply&&(a==='stand-watch'||a==='relief-work'||a==='relief-care')){
+      const key=watch.realm(n.id);
+      if(!charter.region(P.stats,key,clock.day).warrants.length){
+        if(a==='stand-watch'){
+          if(watchReady()&&openRoadWatch(n.id)){closeTalk();return}
+        }else if(watch.back(P.stats.lostForest,key,a.slice(7))){
+          jlog(charter.marches[key].house+' · '+watch.benefit(P.stats.lostForest.roadWatch[key]),'ok');
+          MAP.pins=null;save(true);sfx('quest');
+        }
+      }
+      roadCouncil(n);return;
+    }
     if(a==='charter'||a==='oath'||a==='bid-work'||a==='bid-care'){
       charterCourt(n,a.replace('bid-',''));return;
     }
@@ -6899,12 +7107,17 @@ function assignRoadPosts(){
   }
 }
 function posting(n){
+  if(n?.post&&raid?.watch?.id===n.id)return raid.watch.warned?'Sheltering travelers':'Waiting for the signal';
   return n?.post?roadStops[n.post.site.id][0]+' · '+posts[n.id][shift(clock)]:'';
 }
 function npcMove(dt) { // a daily routine: by day each one potters about their own spot; at night they sit around the shrine fire
   npcs.forEach((n, i) => {
     if (n.party) { n.moving = false; return; } // at your house party
-    if(n.post){workStep(n,clock,dt,talkNpc===n||dist(n,P)<32,clearPost);return}
+    if(n.post){
+      const shelter=raid?.watch?.id===n.id&&raid.watch.warned;
+      workStep(n,clock,dt,talkNpc===n||(!shelter&&dist(n,P)<32),clearPost,shelter);
+      return;
+    }
     n.hx ??= n.x; n.hy ??= n.y; n.wt = (n.wt ?? rand(2, 6)) - dt;
     const near = dist(n, P) < 44 || talkNpc === n;
     if (near) { n.moving = false; return; }
@@ -7738,7 +7951,7 @@ function updateEnemies(dt) {
     if(e.dead&&e.west)continue;
     // The watch desk is in a separate room. Suspend a distant contract or
     // outpost wave until the player reaches the field outside the ward.
-    if((e.kilnWrit||e.raid&&world.town?.timber)&&dist(e,P)>440)continue;
+    if((e.kilnWrit||e.raid&&(world.town?.timber||raid?.watch))&&dist(e,P)>440)continue;
     e.t += dt; e.hit = Math.max(0, e.hit - dt); if (e.wb || e.wbPart) { e.kx = e.ky = 0; continue; } // the world boss runs itself
     if (e.kx || e.ky) { move(e, e.kx * dt, e.ky * dt, 3); e.kx *= Math.pow(0.002, dt); e.ky *= Math.pow(0.002, dt); if (Math.abs(e.kx) + Math.abs(e.ky) < 2) e.kx = e.ky = 0; }
     if (e.shield && e.shield.flash > 0) e.shield.flash -= dt;
@@ -7884,7 +8097,7 @@ function updateEnemies(dt) {
         if (!wallAt(nx, ny)) { e.x = nx; e.y = ny; }
       }
     }
-    if (!e.kilnWrit&&!(e.raid&&world.town?.timber)&&dist(e,P)>440)e.dead=true;
+    if (!e.kilnWrit&&!(e.raid&&(world.town?.timber||raid?.watch))&&dist(e,P)>440)e.dead=true;
   }
   enemies = enemies.filter(e => !e.dead);
   if (P.target && P.target.dead) P.target = null;
@@ -7991,6 +8204,13 @@ function updateClock(dt) {
     toast(`${seasonOf(clock.day)} · Day ${clock.day}`); chat('', `Day ${clock.day} begins.`, 'sys');
   }
   clock.lightSeason=clock.season=seasonOf(clock.day);
+  if(!raid&&started&&FLOOR===1&&P.stats.lostForest?.roadWatch?.open&&watchField()){
+    const book=P.stats.lostForest.roadWatch;
+    if(!watch.validOpen(book.open)||!openRoadWatch(book.open.id,true)){
+      delete book.open;
+      if(markOf()?.field==='roadWatch')applyMark(null);
+    }
+  }
   if (!clock.raidRoll && clock.t > 0.36) { clock.raidRoll = true; if ((() => { const q = storyNow(); return q && (q.id === 's9' || q.raid) && nq().on[q.id]; })() ? true : clock.day >= 2 && Math.random() < 0.4) startRaid(); }
   if (!duskWarned && clock.t > sunset(clock.season)-.08 && clock.t < sunset(clock.season)) {
     duskWarned = true; sfx('slamWarn');
@@ -9271,7 +9491,7 @@ const J_PAGES = {
     const tr = id => `<button class="jpin ${P.stats.trackedQuest === id ? 'on' : ''}" data-jtrack="${id}" aria-label="Follow with the arrow">➤</button>`;
     if(exploringEclipse()){
       const accepted=activeQuests();
-      let h=recipeCard();
+      let h=roadWatchPage()+recipeCard();
       if(grave)h+=`<button class="recipeLink" data-recover>Recover materials · ${mapMetres(dist(grave,P)/T)} m <b>Mark on map ›</b></button>`;
       h+='<h4 class="jsec">Promises to keep</h4>';
       for(const q of accepted){
@@ -9448,6 +9668,10 @@ $('#journal').addEventListener('click', e => { const t = e.target;
   }
   const tk = t.closest('[data-jtrack]'); if (tk) { trackRequest(tk.dataset.jtrack); renderJournal(); return; }
   if(t.closest('[data-story-road]')){markStoryRoad();return;}
+  if(t.closest('[data-watch-road]')&&raid?.watch){
+    const shelter=t.closest('[data-watch-road]').dataset.watchRoad==='door';
+    fieldRoute(shelter?raid.door:raid.at,shelter?watch.location(raid.watch.id):'Hold the road','roadWatch');return;
+  }
   const store=t.closest('[data-store-road]');
   if(store&&exploringEclipse()&&FLOOR===1){
     const o=world.sites.find(s=>s.id===Number(store.dataset.storeRoad));
@@ -9945,7 +10169,7 @@ const chapterIcons={
   'Sit down':'seat','Stand straight':'postMark',Measure:'spool',Inside:'door',Winter:'book',Stand:'seat'
 };
 function useLabel(a) {
-  if(a.west)return [a.k,a.sub,'bell'];
+  if(a.west||a.alarm)return [a.k,a.sub,'bell'];
   if(a.winter)return [a.k,a.sub,a.sub.startsWith('Ring')?'bell':'hand'];
   if(a.chatWith)return [a.k,a.sub,'talk'];
   if(a.bout)return [a.k,a.sub,'sword'];
@@ -10139,6 +10363,10 @@ function cityGuard() {
   if (!cityFloor()&&!world.town?.timber) return;
   for (const e of enemies) {
     if (e.dead || e.gang || e.kind === 'hare' || e.trial || e.ramp || e.spire || e.rift || e.wb || e.wbPart || !warded(e)) continue;
+    if(e.watchSlot!=null&&raid?.watch){
+      const point=raid.at.slots[e.watchSlot];
+      e.x=point.x;e.y=point.y;e.kx=e.ky=0;continue;
+    }
     if (e.raid && gateAt()) {
       const gate = gateAt();
       e.x = gate.x; e.y = gate.y; e.kx = e.ky = 0;
@@ -11244,6 +11472,7 @@ function collectPins() {
       out.push(['goal',...tt(o.door),stop[0]+' · '+note,2,o.tint]);
     }else if(!trail)out.push([o.shop==='smith'?'tune':'goal',...tt(o.door),o.name,2,o.tint]);
   }
+  if(raid?.watch)out.push(['trial',...tt(raid.at),'Defend '+watch.location(raid.watch.id),5,'#f39774']);
   const shrine=trail?world.town?.trailShrine:null;
   out.push(['shrine', ...tt(shrine||world.spawn), 'Shrine', 3]);
   for (const o of landmarks) { if (o.gone) continue;
@@ -13916,7 +14145,8 @@ const G3 = {
     const district=charter.districtFor(name);
     const report=turn%3===0?(charter.witnessRecall(P.stats,name)?.line||rumor(P.stats,name,clock.day)):
       turn%3===2&&district&&P.stats.charters?.[district]?charter.report(P.stats,district,clock.day):'';
-    const greeting=report||(title&&turn%3===0?saluteLine(title,name):turn%3===1&&news!==line?news:remembered||news);
+    const account=turn%3===0&&district&&watch.recollect(P.stats.lostForest?.roadWatch?.[district],name);
+    const greeting=report||account||(title&&turn%3===0?saluteLine(title,name):turn%3===1&&news!==line?news:remembered||news);
     chat(name,greeting,'passer');
     return true;
   },

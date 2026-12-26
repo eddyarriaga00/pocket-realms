@@ -6545,6 +6545,15 @@ export async function createR3D(G) {
         }
         if(city&&!chapter.away)for(const x of gatePiers)clearance.box(x,211,1.56,1.56,hRaw(x,211),8);
       }
+      // The roadside shops use coast geometry even when the Classic city
+      // grid is absent. Leave room below the projecting tiled eaves.
+      if(FL===1&&G.eclipseTerrain&&chapter?.away)for(const o of world.sites){
+        const x=o.x/TS,z=o.y/TS;
+        if(Math.abs(x-px)>reach+3.2||Math.abs(z-pz)>reach+2.7)continue;
+        const bottom=hRaw(x,z);
+        clearance.box(x,z,2.55,1.63,bottom,2.85);
+        clearance.box(x,z+.25,3.18,2.38,bottom+2.86,1.34);
+      }
       if(wild)for(const cell of cameraDistricts){
         if(Math.abs(cell.x-px)>reach+11||Math.abs(cell.z-pz)>reach+11)continue;
         for(const plot of cell.plots){

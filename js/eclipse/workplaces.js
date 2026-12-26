@@ -38,16 +38,18 @@ export function station(actor,post,clock){
   actor.face=post.side>0?'left':'right';
 }
 
-export function workStep(actor,clock,dt,near,clear){
+export function workStep(actor,clock,dt,near,clear,shelter=false){
   const {route,side}=actor.post;
-  const goal=route[shift(clock)%route.length];
+  // The last station is under the awning. All paths to it were checked
+  // when the post was placed. Resume the current shift after the all-clear.
+  const goal=route[shelter?route.length-1:shift(clock)%route.length];
   actor.moving=false;
   if(near)return;
   if(actor.post.retry>0){actor.post.retry-=dt;return}
   const dx=goal.x-actor.x,dy=goal.y-actor.y;
   const d=Math.hypot(dx,dy);
   if(d<1){actor.face=side>0?'left':'right';return}
-  const k=Math.min(1,dt*18/d),x=actor.x+dx*k,y=actor.y+dy*k;
+  const k=Math.min(1,dt*(shelter?36:18)/d),x=actor.x+dx*k,y=actor.y+dy*k;
   if(!clear(x,y)){actor.post.retry=1;return}
   actor.x=x;actor.y=y;actor.moving=true;actor.walk+=dt*7;
   actor.face=Math.abs(dx)>Math.abs(dy)?dx>0?'right':'left':dy>0?'down':'up';

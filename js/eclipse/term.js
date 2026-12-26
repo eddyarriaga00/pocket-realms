@@ -1,3 +1,4 @@
+import {letter} from './road-watch.js';
 import {bond} from './arlen-bonds.js';
 // One cast list for conversations, portraits and the people on the street.
 export const termCast = new Map([
@@ -334,7 +335,7 @@ export function termChapters(f){
     },
     s2:{
       title:'A Nail by the Door',
-      offer:'Your pin and Elias’s. I hammered both out of one bent nail. '+proof+' Last winter a student followed his own light into the woods. We found his bed still warm. Before you go out again, lay down a bed and light a fire. Now, try matching your pin to this print.',
+      offer:letter(f,'iron')+'Your pin and Elias’s. I hammered both out of one bent nail. '+proof+' Last winter a student followed his own light into the woods. We found his bed still warm. Before you go out again, lay down a bed and light a fire. Now, try matching your pin to this print.',
       wait:'I want to know you’ve got somewhere warm to sleep. A fire and a bed here on the first floor. If you’ve set one down, you only need the other.',
       done:'Elias used to hang a schoolbag on that nail. One morning he asked me to cut it in two. Said he needed a clasp for a coat small enough to fit a child. Ask Pell to turn your page over.',
       sys:'There is writing on the other side.',
@@ -342,7 +343,7 @@ export function termChapters(f){
     },
     s3:{
       title:'The Back of the Page',
-      offer:tally+warning+'Hold your field book up to the window. See those dents behind '+(record?'your account of '+record:'the first entry')+'? Someone wrote on this sheet before it was bound. Four measures of slime gel will lift the impression. First we need to find the hand.',
+      offer:letter(f,'lantern')+tally+warning+'Hold your field book up to the window. See those dents behind '+(record?'your account of '+record:'the first entry')+'? Someone wrote on this sheet before it was bound. Four measures of slime gel will lift the impression. First we need to find the hand.',
       wait:'Four portions of slime gel. Keep the book shut until I mix the ink.',
       done:'There. Read it before the ink dries. “'+reply+'” I didn’t put that violet line there. It’s moving. Nettle saw the same hand under a wax seal.',
       sys:reply,
@@ -350,7 +351,7 @@ export function termChapters(f){
     },
     s4:{
       title:'A Note in Wax',
-      offer:'See the three berries on my comb? I press them into the wax on every box I send out. This morning one came back with violet writing inside the seal. Pell calls it a hand. I call it the Margin. I need cold wax from a hidden cache on this floor. Here, try my stamp before you go.',
+      offer:letter(f,'tide')+'See the three berries on my comb? I press them into the wax on every box I send out. This morning one came back with violet writing inside the seal. Pell calls it a hand. I call it the Margin. I need cold wax from a hidden cache on this floor. Here, try my stamp before you go.',
       wait:'Look for a hidden cache on the first floor. If you already opened one, show me the wax.',
       done:'Hold it over the stove. There, under the third berry. A folded page. “When the bell rings, count the voices.” Ilsa keeps a list of the people who went to that shrine. Ask her how many came back.',
       sys:'First leaf recovered. Listen between the notes.',

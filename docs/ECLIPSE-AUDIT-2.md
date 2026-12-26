@@ -4,13 +4,25 @@
 
 **Start with the Gate break.** Imagine reaching the ford after giving up the bridge. A porter recognizes you. He has been taking the long road with the clinic cart. Now a pack is moving down that road. You can help, warn him, or keep walking. When you come back, his account of that evening depends on what he actually saw.
 
-That is a proposal for the next pass. The changes in this release are visual and the checks below use isolated saves. The ten priorities are ranked by their effect on the player, with a way to verify each one.
+The opening example was the original pitch. The first implementation is described below. Checks use isolated saves. The ten priorities are ranked by their effect on the player, with a way to verify each one.
 
 ## 1. Give a Gate break a place, a witness and a consequence
 
 [The raid code](../js/game.js) announces a pack in the wilds and rewards a nearby player after a win. Compare that with [The Split Pine](../js/eclipse/term.js), where a shield has a history and someone wants to see it. Put the nearest threatened landmark and a local voice in the warning. Let someone acknowledge a rescue, an attempted intervention or a road that had to close. Keep the event optional.
 
 **Check** · Walk away, help, arrive late and reload just after victory. The cart route must respect the saved bridge choice. No repeated payout, invented blame, collision with the Aetheris assignment or forced return to the main quest. Use [branching and rejoining](https://www.inklestudios.com/inklewriter/) to keep the next quest playable.
+
+### Delivered in 3.8.12 · Road watch
+
+In Standard free roam from age twelve on the first island, ask Bram, Kaji, Ilsa, Pell, Mei or Nettle to stand watch. A midday alarm can also find you. One watch per day. The Tasks page can mark shelter or the fight. A signal moves the keeper under cover. The travelers’ fate is conveyed through the keeper and journal. There is no physical cart escort in this pass.
+
+* Signal only and the travelers shelter while freight waits. A living player earns 20 base XP.
+* Fight beyond the ward and help finish all three waves nearby for 60 base XP, 25 mon and a tonic. The two rewards do not stack.
+* A failed defense and a missed alarm are recorded separately. Neither erases earlier aid. Local complaints still take precedence.
+* An assisted district gets one permanent relief vote, separate from its construction project. Bridgewrights add supplies and 30 seconds to future local watches. Hearthkeepers improve local trade terms and relay a signal from the fight. Both affect guild influence. Patronage, complaints and funding retain their existing rules.
+* Bram’s cart can come up with Daniel at thirteen. Bram, Pell and Nettle can refer to past aid in the first term. No missing choices are inferred for later starts.
+
+[Outcome tests](../tools/road-watch.mjs) exercise six posts, guild benefits, claims and story callbacks. [WebKit checks](../tools/road-watch.cjs) tap through the two relief paths, reload an unfinished wave, fast-forward the fight through the damage handler, and verify a new alarm the following day. Run with the same BASE, WEBKIT and NODE_PATH as the other mobile checks.
 
 ## 2. Smooth the last seconds before play
 

@@ -1,3 +1,4 @@
+import {benefit} from './road-watch.js';
 import {roadTraders,roadStops} from './road-trade.js';
 import {houses} from './standing.js';
 
@@ -104,6 +105,8 @@ export function region(stats,key,day){
       if(publicAct||day>entry.took){fear+=3;warrants.push(id)}
     }
   }
+  const watch=stats.lostForest?.roadWatch?.[key];
+  if(watch?.aid)respect+=watch.held?2:1;
   if(charter)respect+=2;
   const status=warrants.length?'Wanted':respect>=6?'Honoured':respect>=3?'Trusted':respect?'Known':'Stranger';
   return {respect,fear,warrants,orders,status,seal:!warrants.length&&stats.patron===key,project:charter?.guild};
@@ -113,6 +116,8 @@ export function loyalty(stats,side){
   for(const key of Object.keys(marches)){
     const pick=stats.charters?.[key]?.guild;
     if(pick)votes+=pick===side?1:-1;
+    const vote=stats.lostForest?.roadWatch?.[key]?.vote;
+    if(vote==='work'||vote==='care')votes+=vote===side?1:-1;
   }
   return votes;
 }
@@ -138,7 +143,7 @@ export function storeBonus(stats,id,day){
   if(!key)return 0;
   const local=region(stats,key,day);
   if(local.warrants.length)return 0;
-  return Number(!!local.project)+Number(local.seal);
+  return Number(!!local.project)+Number(local.seal)+Number(stats.lostForest?.roadWatch?.[key]?.vote==='work');
 }
 export function terms(stats,id,day,base){
   const key=realmOf(id);
@@ -147,7 +152,7 @@ export function terms(stats,id,day,base){
   if(local.warrants.length)return -1;
   const side=id==='kaji'?'work':id==='nettle'?'care':null;
   const guild=side?Math.sign(loyalty(stats,side)):0;
-  return Math.min(3,Math.max(base,Number(local.respect>=6))+Number(local.seal)+guild);
+  return Math.min(3,Math.max(base,Number(local.respect>=6))+Number(local.seal)+guild+Number(stats.lostForest?.roadWatch?.[key]?.vote==='care'));
 }
 export function report(stats,key,day){
   const local=region(stats,key,day),m=marches[key];
@@ -162,6 +167,8 @@ export function societyBook(stats,day){
   for(const [key,m] of Object.entries(marches)){
     const r=region(stats,key,day);
     text+='<details><summary>'+m.name+'<small>'+r.status+'</small></summary><p><b>'+m.house+'</b> · '+m.lord+(stats.patron===key?(r.seal?' · Your patron':' · Seal suspended'):'')+'</p><p>Respect '+r.respect+' · Fear '+r.fear+' · '+m.seats.map(witnessName).join(' &amp; ')+'</p><p>'+report(stats,key,day)+'</p>';
+    const relief=benefit(stats.lostForest?.roadWatch?.[key]);
+    if(relief)text+='<p>Relief vote · '+relief+(r.warrants.length?' Suspended until restitution.':'')+'</p>';
     if(r.project)text+='<p>'+guilds[r.project].name+' · '+m.sites.map(i=>roadStops[i][0]).join(', ')+'</p>';
     for(const id of m.seats){
       const book=stats.testimony?.[id];
