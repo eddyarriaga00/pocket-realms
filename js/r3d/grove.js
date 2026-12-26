@@ -1,8 +1,31 @@
 // Keep the resident trees and low plants across camera turns. A colour draw
 // uses the visible prefix, in the original order. Depth draws additionally
-// use the tail so even a tree behind the camera keeps its full shadow.
+// use offscreen instances whose shadows can reach the visible scene.
 import * as T from 'three';
 import {KitSet} from './kit.js';
+
+// Extrude the view towards the sun. Reuse the plane array across frames.
+export function buildShadowHull(viewFrustum,sunDir,shadowHull){
+  let hullCount=0;
+  const planes=viewFrustum.planes;
+  for(const a of planes){
+    const da=a.normal.dot(sunDir);
+    if(da<0)continue;
+    (shadowHull[hullCount++] ||= new T.Plane()).copy(a);
+    for(const b of planes){
+      const db=b.normal.dot(sunDir);
+      if(db>=0 || Math.abs(a.normal.dot(b.normal))>.99999)continue;
+      // Positive linear combination whose normal is perpendicular to the
+      // light ray. This is also valid for redundant pairs of clip planes.
+      const side=(shadowHull[hullCount++] ||= new T.Plane());
+      side.normal.copy(a.normal).multiplyScalar(-db).addScaledVector(b.normal,da);
+      if(side.normal.lengthSq()<1e-9){hullCount--;continue;}
+      side.constant=da*b.constant-db*a.constant;
+      side.normalize();
+    }
+  }
+  return hullCount;
+}
 
 const bounds=new T.Box3(), point=new T.Vector3();
 function grow(source,size){
@@ -22,7 +45,7 @@ export class Grove extends KitSet {
       bounds.union(geo.boundingBox);
       if(mesh.castShadow){
         this.casts=true;
-        mesh.onBeforeShadow=()=>{mesh.count=this.resident};
+        mesh.onBeforeShadow=()=>{mesh.count=this.uploaded};
         mesh.onAfterShadow=()=>{mesh.count=this.shown};
       }
     }
@@ -58,14 +81,14 @@ export class Grove extends KitSet {
     this.resident=count;
     this.dirty=true;
   }
-  select(view,shadows){
+  select(view,shadows,hull,planeCount=0){
     if(!this.parts.length)return null;
     const keep=shadows&&this.casts;
     let dirty=this.dirty||this.keep!==keep,n=0,b=0;
     this.keep=keep;
     this.dirty=false;
     const {front,back,spheres}=this;
-    for(let i=0;i<this.resident;i++){
+    instances: for(let i=0;i<this.resident;i++){
       const k=i*4,r=spheres[k+3];
       point.fromArray(spheres,k);
       let visible=true;
@@ -75,9 +98,17 @@ export class Grove extends KitSet {
       if(visible){
         if(front[n]!==i)dirty=true;
         front[n++]=i;
-      }else if(keep)back[b++]=i;
+      }else if(keep){
+        // Use the same safety margin as the individual mesh shadow test.
+        // A light change alone can replace a caster without changing b.
+        for(let j=0;j<planeCount;j++){
+          if(hull[j].distanceToPoint(point)<-r-.5)continue instances;
+        }
+        if(back[b]!==i)dirty=true;
+        back[b++]=i;
+      }
     }
-    if(!dirty&&this.shown===n)return null;
+    if(!dirty&&this.shown===n&&this.uploaded===n+b)return null;
     this.shown=n;
     const count=n+b;
     const matrices=this.instanceMatrix.array;

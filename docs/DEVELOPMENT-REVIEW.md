@@ -66,11 +66,24 @@ The seventh mark cuts to the wrist, then back to both faces. The cottage exterio
 
 For repeat checks, use `tools/duo-mark.cjs`, `tools/cellar-touch.cjs` and `tools/exam-interrupt.cjs meal boots` with isolated WebKit contexts. Set `GENTLE=1` for reduced motion. `tools/director.mjs` checks the trajectory and camera continuity. These runs don't establish physical phone performance.
 
-## 7. Measure demanding scenes on a phone · unverified on hardware
+## 7. Measure demanding scenes on a phone · v3.8.7 · device check pending
 
 Earlier Spire Garden snapshots recorded 175 draw calls and 855,713 triangles in portrait and 219 calls and 901,091 triangles in landscape. Those are scene counts, not a frame-rate result. Follow [MDN’s WebGL guidance](https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API/WebGL_best_practices) on batching repeated work.
 
 **Pass when** · Repeat the same walk with rain, moving actors and combat on the same device. Compare median and 95th-percentile frame times, long frames, draw calls and matched screenshots. Keep the same resolution, lighting, foliage and character detail. Reject changes that introduce visible popping or slower worst-case frames.
+
+[Duo frame probe](../tools/duo-frames.cjs) · Run with `BASE` pointing to the game server and `WEBKIT` to the WebKit executable. The probe loads an isolated age-15 save beside the cottage. Each layout records 120 rendered frames of rain, walking, moving actors and three sword inputs. Set `SHOTS` to an existing directory for screenshots. Arrays give median, p95 and maximum. Use `DETAIL=1` for a separate draw breakdown after timing.
+
+Mobile WebKit on Mac, DPR 1, tier 0. Two runs per build and layout, in old/new/new/old order against cecf051. Values below average the run medians. Weather and live actors can shift counts.
+
+| View | Submitted triangles before → after | Draw calls before → after | Median ms before → after | p95 ms before → after |
+| --- | --- | --- | --- | --- |
+| 435 × 640 | 682,722 → 611,029 | 227.5 → 197.5 | 17 → 17 | 19 → 19 |
+| 640 × 435 | 753,589 → 685,523 | 260.5 → 242.75 | 16.75 → 17 | 19 → 19 |
+
+No frames above 50 ms. Peak frames were 22 → 23 ms in portrait and 23 → 22 ms in landscape. This measures reduced geometry work. It does not demonstrate a frame rate increase or sustained device thermals. Repeat on a physical Duo before drawing hardware conclusions.
+
+`tools/grove-view.cjs` and `tools/meadow-view.cjs` compared 48 views against all resident instances with zero differing RGB pixels. The tests include moving light, wind, cached shadow coverage and interrupted grass uploads. Full caster coverage stays enabled when a shadow map spans multiple frames.
 
 ## 8. Test thumbs in motion · coverage gap
 

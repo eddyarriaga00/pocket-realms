@@ -80,7 +80,7 @@ import { buildRoom } from './rooms3d.js';
 import { buildBus, buildStop } from './bus3d.js';
 import { leafTex, surfPatch, DETAIL } from './surf.js';
 import { KIT, canopyFrost as frost } from './kit.js';
-import { Grove } from './grove.js';
+import { Grove, buildShadowHull } from './grove.js';
 import { VILLAGE, villageLoad } from './village.js';
 import { Chunks, CH, tileIndices } from './chunks.js';
 import { CITY, cityLoad, cityPiece, NIGHT, CTIME, WET } from './city.js';
@@ -2480,15 +2480,15 @@ export async function createR3D(G) {
   // prefix of each part, including both bark and leaves and their own tints.
   // Key by attribute so late-created colors and rebuilt floors are independent.
   const plantUploads = new WeakMap();
-  function uploadPlantAttribute(buffer, count) {
+  function uploadPlantAttribute(buffer, count, first=0) {
     let upload = plantUploads.get(buffer);
     if (!upload) {
       upload = liveUpload(buffer);
       plantUploads.set(buffer, upload);
     }
-    upload(count * buffer.itemSize);
+    upload(count * buffer.itemSize, first * buffer.itemSize);
   }
-  function showPlants(mesh, count) {
+  function showPlants(mesh, count, first=0) {
     if (!mesh || count === null) return;
     if (mesh instanceof Grove) {
       mesh.refresh(count);
@@ -2496,9 +2496,9 @@ export async function createR3D(G) {
     }
     mesh.visible = count > 0;
     mesh.count = count;
-    if (!count) return;
-    uploadPlantAttribute(mesh.instanceMatrix, count);
-    if (mesh.instanceColor) uploadPlantAttribute(mesh.instanceColor, count);
+    if (first>=count) return;
+    uploadPlantAttribute(mesh.instanceMatrix, count, first);
+    if (mesh.instanceColor) uploadPlantAttribute(mesh.instanceColor, count, first);
   }
   // Collect nearby live crowns in the existing visible-cell traversal.
   // x, z, scale, stable phase, crown height and distance fade.
@@ -2769,26 +2769,6 @@ export async function createR3D(G) {
     return true;
   };
   let hullCount=0;
-  function updateShadowHull(){
-    hullCount=0;
-    const planes=viewFrustum.planes;
-    for(const a of planes){
-      const da=a.normal.dot(sunDir);
-      if(da<0)continue;
-      (shadowHull[hullCount++] ||= new T.Plane()).copy(a);
-      for(const b of planes){
-        const db=b.normal.dot(sunDir);
-        if(db>=0 || Math.abs(a.normal.dot(b.normal))>.99999)continue;
-        // Positive linear combination whose normal is perpendicular to the
-        // light ray. This is also valid for redundant pairs of clip planes.
-        const side=(shadowHull[hullCount++] ||= new T.Plane());
-        side.normal.copy(a.normal).multiplyScalar(-db).addScaledVector(b.normal,da);
-        if(side.normal.lengthSq()<1e-9){hullCount--;continue;}
-        side.constant=da*b.constant-db*a.constant;
-        side.normalize();
-      }
-    }
-  }
   function inShot(x,y,height,radius,lift=0) {
     const X=x/TS,Z=y/TS,Y=gy(x,y),top=height+lift;
     const reach=shadowsLive ? top/Math.max(.12,sunDir.y) : 0;
@@ -5219,10 +5199,14 @@ export async function createR3D(G) {
   // and leave the inactive tail untouched on the CPU and GPU.
   function liveUpload(buffer) {
     const range = {start: 0, count: 0};
-    return count => {
+    return (count,start=0) => {
       if (!count) return;
+      // An interrupted render may not have consumed the previous change.
+      // Carry its earliest offset into the next upload of the visible suffix.
+      if(start&&buffer.updateRanges.length)start=Math.min(start,buffer.updateRanges[0].start);
       buffer.clearUpdateRanges();
-      range.count = count;
+      range.start = start;
+      range.count = count-start;
       buffer.updateRanges.push(range);
       buffer.needsUpdate = true;
     };
@@ -7004,7 +6988,7 @@ export async function createR3D(G) {
       const {x,y,z}=partingLight.position;
       lightAt(x,y,z,0xe6e2ff,partingLight.intensity,3.6);
     }
-    updateShadowHull();
+    hullCount=buildShadowHull(viewFrustum,sunDir,shadowHull);
     cityW?.selectVisible(viewFrustum,shadowsLive,shadowHull,hullCount);
     sigFx?.body.selectVisible(viewFrustum,shadowsLive,shadowHull,hullCount);
     // The horizon is scenery. Keep its original angular size and sea level
@@ -7027,14 +7011,15 @@ export async function createR3D(G) {
     if(preload.length)warmStructs();
     syncRoofs(dt); fillGrass();
     for(const group of groves){
-      const count=group.select(viewFrustum,shadowsLive);
+      // A reused shadow map must also cover subsequent camera positions.
+      const count=group.select(viewFrustum,shadowsLive,shadowHull,R.shadowMap.autoUpdate?hullCount:0);
       if(count){
         uploadPlantAttribute(group.instanceMatrix,count);
         for(const part of group.parts)uploadPlantAttribute(part.instanceColor,count);
       }
     }
-    showPlants(grass, tufts.select(viewFrustum, grass));
-    showPlants(flowers, flowerPatch.select(viewFrustum, flowers));
+    showPlants(grass, tufts.select(viewFrustum, grass),tufts.firstChange);
+    showPlants(flowers, flowerPatch.select(viewFrustum, flowers),flowerPatch.firstChange);
     if (chunkDbg && frame % 6 === 0) drawChunks();
     // Resolve fog and camera obstructions together, including newly streamed
     // props. No second scene scan or retained references to removed meshes.

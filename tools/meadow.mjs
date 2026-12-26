@@ -16,9 +16,13 @@ function check(left,right,rows){
   const expected=[];
   for(let j=0;j<rows;j++)for(let i=0;i<32;i++){
     const x=20+4*Math.floor(i/4);
-    if(x+5.3>=left && x-1.3<=right)expected.push(j*32+i);
+    if(x+4>=left && x-1<=right)expected.push(j*32+i);
   }
+  const previous=mesh.instanceColor.array.slice();
   const count=patch.select(view,mesh);
+  assert.ok(patch.firstChange<=count);
+  if(right===28&&left===0)assert.ok(patch.firstChange>0);
+  assert.deepEqual(mesh.instanceColor.array.slice(0,patch.firstChange*3),previous.slice(0,patch.firstChange*3));
   assert.equal(count,expected.length);
   assert.equal(patch.select(view,mesh),null);
   for(const [n,index] of expected.entries()){

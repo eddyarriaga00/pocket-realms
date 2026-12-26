@@ -9,7 +9,7 @@ export class Meadow {
     this.reset();
   }
   reset() {
-    this.count = this.used = 0;
+    this.count = this.used = this.firstChange = 0;
     this.dirty = true;
   }
   add(matrix, color) {
@@ -23,13 +23,18 @@ export class Meadow {
       strip.col = col;
       strip.row = row;
       strip.start = this.count;
-      // Allow for the widest bow, full wind and the player's push together.
-      // At the tallest ridge the tip is below .63 * .6 * 2.2 * 1.22.
+      // Bound the actual roots, including sparse verges. Maximum horizontal
+      // reach with gust and push combined is .6*(.49+4*.63²*(.22*.6+.46))
+      // for grass and 1.28*(.13+4*.38²*(.22*1.28+.46)) for flowers.
       const lo = strip.min, hi = strip.max;
-      lo.x = col*4 - 1.3; hi.x = col*4 + 5.3;
-      lo.z = row - 1.3; hi.z = row + 2.3;
+      lo.x = e[12]-1; hi.x = e[12]+1;
+      lo.z = e[14]-1; hi.z = e[14]+1;
       lo.y = e[13] - .02; hi.y = e[13] + 1.1;
     } else {
+      strip.min.x = Math.min(strip.min.x, e[12]-1);
+      strip.max.x = Math.max(strip.max.x, e[12]+1);
+      strip.min.z = Math.min(strip.min.z, e[14]-1);
+      strip.max.z = Math.max(strip.max.z, e[14]+1);
       strip.min.y = Math.min(strip.min.y, e[13] - .02);
       strip.max.y = Math.max(strip.max.y, e[13] + 1.1);
     }
@@ -39,10 +44,12 @@ export class Meadow {
   }
   select(view, mesh) {
     let dirty = this.dirty, n = 0;
+    this.firstChange=0;
     for (let i=0; i<this.used; i++) {
       const strip = this.strips[i];
       const visible = view.intersectsBox(strip);
       if (strip.visible !== visible) {
+        if(!dirty)this.firstChange=n;
         strip.visible = visible;
         dirty = true;
       }

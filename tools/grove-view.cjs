@@ -76,7 +76,9 @@ const assert=require('node:assert/strict');
           }
         }
       });
-      const result=await page.evaluate(()=>{
+      const result=await page.evaluate(async()=>{
+        const {buildShadowHull}=await import('./js/r3d/grove.js');
+        const hull=[],sun=new __r3.T.Vector3();
         const {renderer:r,T,camera}=__r3;
         const {groves,foliageTime,uploadPlantAttribute}=__r3.groveTest();
         const test=new T.Scene(),full=new T.Scene(),cam=camera.clone();
@@ -115,13 +117,13 @@ const assert=require('node:assert/strict');
           }
         }
         const time=foliageTime.value,prev=r.getRenderTarget(),shadow=r.shadowMap.enabled;
-        let changed=0,lit=0,submitted=0,all=0,casts=0,behind=0,skipped=0;
+        let changed=0,lit=0,submitted=0,all=0,casts=0,behind=0,culled=0,skipped=0;
         const render=r.renderBufferDirect;
         r.renderBufferDirect=function(camera,scene,geometry,material,object,group){
           const g=casters.get(object);
           if(g&&camera.isOrthographicCamera){
-            if(object.count!==g.resident)throw Error('Missing shadow instances');
-            casts++;behind+=g.resident-g.shown;
+            if(object.count!==g.uploaded)throw Error('Missing shadow instances');
+            casts++;behind+=g.uploaded-g.shown; culled+=g.resident-g.uploaded;
           }
           return render.apply(this,arguments);
         };
@@ -139,15 +141,25 @@ const assert=require('node:assert/strict');
             cam.lookAt(center);cam.updateMatrixWorld();
             view.setFromProjectionMatrix(vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
             r.shadowMap.enabled=i%3!==1;
+            // A disabled pass can keep sampling the last view's depth map.
+            // Match the game's zero shadow intensity on those frames.
+            sun.set(i%2?9:-9,i<6?16:7,i<6?5:-5);
+            for(const sc of [test,full])for(const o of sc.children){
+              if(!o.isDirectionalLight)continue;
+              o.position.copy(center).add(sun);
+              o.shadow.intensity=r.shadowMap.enabled?1:0;
+            }
+            const planes=i===0?0:buildShadowHull(view,sun.normalize(),hull);
             for(const g of groups){
-              const count=g.select(view,r.shadowMap.enabled);
+              const count=g.select(view,r.shadowMap.enabled,hull,planes);
+              if(!i&&g.casts&&g.uploaded!==g.resident)throw Error('Cached depth pass lost casters');
               if(count){
                 uploadPlantAttribute(g.instanceMatrix,count);
                 for(const part of g.parts)uploadPlantAttribute(part.instanceColor,count);
               }
-              if(g.select(view,r.shadowMap.enabled)!==null)throw Error('Unchanged view caused an upload');
+              if(g.select(view,r.shadowMap.enabled,hull,planes)!==null)throw Error('Unchanged view caused an upload');
               g.refresh(g.resident);
-              if(g.select(view,r.shadowMap.enabled)!==null)throw Error('Identical refill caused an upload');
+              if(g.select(view,r.shadowMap.enabled,hull,planes)!==null)throw Error('Identical refill caused an upload');
               skipped++;
               for(const part of g.parts){
                 const triangles=(part.geometry.index||part.geometry.attributes.position).count/3;
@@ -169,12 +181,12 @@ const assert=require('node:assert/strict');
           for(const mesh of refs)mesh.dispose();
           for(const sc of [test,full])for(const o of sc.children)if(o.isDirectionalLight)o.shadow.dispose();
         }
-        return {changed,lit,submitted,all,casts,behind,skipped};
+        return {changed,lit,submitted,all,casts,behind,culled,skipped};
       });
       console.log(viewport,result);
       assert.deepEqual(errors,[]);
       assert.ok(result.lit>5000&&result.submitted>0&&result.submitted<result.all*.85);
-      assert.ok(result.casts>0&&result.behind>0);
+      assert.ok(result.casts>0&&result.behind>0&&result.culled>0);
       assert.equal(result.changed,0);
       await page.close();
     }

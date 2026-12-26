@@ -30,6 +30,13 @@ const assert=require('node:assert/strict');
       const check=await page.evaluate(()=>{
         const {renderer:r,T,camera}=__r3;
         const {pairs,showPlants,draft}=__r3.meadowTest();
+        // Two camera changes before the renderer can consume either upload.
+        const sample=new T.InstancedMesh(new T.BufferGeometry(),new T.MeshBasicMaterial(),32);
+        showPlants(sample,20,5);
+        showPlants(sample,16,9);
+        const pending=sample.instanceMatrix.updateRanges[0];
+        if(pending.start!==80||pending.count!==176)throw Error('Lost pending grass update');
+        sample.dispose();sample.geometry.dispose();sample.material.dispose();
         const sc=new T.Scene(),full=new T.Scene(),cam=camera.clone(),view=new T.Frustum(),vp=new T.Matrix4();
         const w=innerWidth,h=innerHeight,rt=new T.WebGLRenderTarget(w,h);
         const a=new Uint8Array(w*h*4),b=new Uint8Array(a.length);
@@ -61,7 +68,7 @@ const assert=require('node:assert/strict');
             cam.lookAt(center);cam.updateMatrixWorld();
             view.setFromProjectionMatrix(vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
             for(const [p,m] of pairs){
-              showPlants(m,p.select(view,m));
+              showPlants(m,p.select(view,m),p.firstChange);
               shown+=m.count;total+=p.count;
               if(p.select(view,m)!==null)throw Error('Unchanged view requested another upload');
             }
