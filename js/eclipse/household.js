@@ -326,7 +326,8 @@ function cottageTalk(h,name){
 }
 export function houseActions(L,x,z,act){
   const out=[],job=request(L),h=L.house;
-  if(h.climb)return [];
+  // The rehearsal has its own latch. Never offer the breach actions here.
+  if(h.climb||h.windowLesson)return [];
   if(h.escape){
     if(byLatch(x,z))return [h.escape==='open'?
       {k:'Climb out',sub:'Birches',story:1}:{k:'Unlatch',sub:'Window',job:'latch'}];

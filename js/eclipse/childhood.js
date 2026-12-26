@@ -184,8 +184,8 @@ export const CHILD=[
     lines:[['bell','The brass bell','Elias hangs the bell from your blanket above the door. “It rings when the ground begins to open under this house.”'],
       ['bell','Elias','“If it ever rings, take the north window and run to the birches. Do not come back for me. Show me. I will count to six.”']]},
   {cue:'breach',kind:'run',drill:6,age:11,hour:.6,at:DOOR,elias:[439.7,203.4],to:LAMP,r:1.7,title:'Run to the birches',hint:'Run south to the lamp before Elias reaches six.'},
-  {cue:'hearth',kind:'scene',age:11,hour:.62,elias:[439.7,203.4],lines:[
-    ['measure','Eleven winters','Hunting, mending, sums, the old wars. Eleven marks on the red post. Halfway through supper, you catch yourself counting under your breath. Across the table, Elias mouths “six.”']]},
+  {cue:'hearth',kind:'scene',drillSupper:true,age:11,hour:.62,elias:[439.7,203.4],lines:[
+    ['kitchen','Eleven winters','That evening, you count under your breath between spoonfuls. “Three. Four. Five.” Across the table, Elias mouths “six.”']]},
   {cue:'hearth',kind:'seq',homeTrail:true,age:12,hour:.59,at:[439.2,232.3],
     who:'You',unit:'Landmark',verb:'Inspect',title:'The road you know by heart',r:1.7,
     hint:'Follow the old cart ruts north. The plank bridge and red banners mark the way home.',
@@ -333,10 +333,15 @@ function tableThread(s,api,done){
   const slow=api.practiced,delay=replyStart(slow);
   let live=true,pulls=0,elapsed=0,last,returned=0;
   const go=()=>{live=false;const served=globalThis.__tea;if(served)delete served.cord;globalThis.__tea=null;s.close();done(served)};
-  const button=s.btn('Tug the thread',()=>{
+  const button=s.btn('Tug the thread',()=>pull(false));
+  function pull(restoring){
+    if(!live||button.disabled)return;
     if(pulls===2){pulls=0;returned=0}
     pulls++;elapsed=0;last=performance.now();
-    api.sfx('cord');
+    if(!restoring){
+      api.sfx('cord');
+      api.progress(pulls===1?'tug':'listening');
+    }
     globalThis.__tea.cord=cord;
     cord.lit=0;
     if(pulls===1){
@@ -347,11 +352,21 @@ function tableThread(s,api,done){
       s.say(slow?'He sets the kettle down. The thread lies still.':'He takes the slack up around his finger.','');
     }
     if(!running){running=true;requestAnimationFrame(frame)}
-  });
+  }
   s.btn('Continue',go);
   s.d.querySelector('.cg-say').setAttribute('aria-live','polite');
   const cord={lit:0,flex:0};
   let running=false;
+  function answered(){
+    s.say(slow?'“You waited.” He nudges the warm cup across to you. “I knew you would.”':'“Two back means I heard you.” He keeps the thread looped round his finger while he drinks.');
+    button.textContent='Once more';button.disabled=false;
+  }
+  if(api.stage==='answered'){
+    globalThis.__tea.cord=cord;cord.lit=2;answered();
+  }else if(api.stage==='tug'||api.stage==='listening'){
+    if(api.stage==='listening')pulls=1;
+    pull(true);
+  }
   function frame(now){
     if(!live||!s.d.isConnected)return;
     elapsed+=Math.min(.1,(now-last)/1000);last=now;
@@ -361,8 +376,7 @@ function tableThread(s,api,done){
       cord.lit=++returned;
       if(returned===2){
         api.remember?.();
-        s.say(slow?'“You waited.” He nudges the warm cup across to you. “I knew you would.”':'“Two back means I heard you.” He keeps the thread looped round his finger while he drinks.');
-        button.textContent='Once more';button.disabled=false;
+        answered();
       }
     }
     if(!api.gentle){
@@ -397,8 +411,11 @@ function tea(api,done){
   const end=()=>{live=false;draw();s.clear();s.say(api.practiced?'He goes on kneading. Between turns of the dough he reaches for his cup, exactly where you set it.':spills+shorts?'He looks at the two cups a moment longer than tea deserves. “Level. Good. A wiped table is still a table.”':'He looks at the two cups a moment longer than tea deserves. “Level. First time.” It is the nearest he comes to boasting about you.');removeEventListener('pointerup',up);removeEventListener('pointercancel',up);tableThread(s,api,done)};
   const up=e=>{if(!held||!live||e.pointerId!==pouringId)return;held=false;const v=lv[i];
     if(v<.72){shorts++;s.say(['More. That is a cup for someone you want to leave.','Up to the line. The tea is not rationed.'][shorts%2])}
-    else{api.sfx('ui');if(i===0){i=1;s.say('Now yours. The same. Nobody at this table gets less.')}else end()}
+    else{api.sfx('ui');if(i===0){i=1;api.progress('second');s.say('Now yours. The same. Nobody at this table gets less.')}else{api.progress('served');end();return}}
     draw()};
+  if(['served','tug','listening','answered'].includes(api.stage)){
+    i=1;lv.fill(.8);end();return;
+  }
   const lastDraw=last;let wasPouring=false;
   (function loop(now){if(!live)return;const dt=Math.min(.05,(now-last)/1000);last=now;
     if(held){lv[i]+=dt/2.6;if(lv[i]>=.93){held=false;lv[i]=0;spills++;api.sfx('deny');s.say(['Over the rim. That cup belongs to the table now. Wipe, and again.','Watch the tea, not the pot.','Slower. You have all evening and so does the kettle.'][Math.min(2,spills-1)])}}
@@ -417,6 +434,10 @@ function tea(api,done){
     offer('Turn his cup','turnedCup',turned,'You saw the chip? I’ve been catching my lip on that since before you had teeth.');
     offer('Share the daikon','sharedDaikon',shared,'The last slice? Well, pass me the knife. Fair’s fair.');
   }else if(shared)s.say('That slice beside your cup is yours. I remember who gave me the last one. Now, tea.');
+  if(api.stage==='second'){
+    i=1;lv[0]=.8;draw();
+    s.say('Now yours. The same. Nobody at this table gets less.');
+  }
   let pouringId;
   const hold=s.btn('Hold to pour',()=>{});hold.className='mk-hold';
   hold.addEventListener('pointerdown',e=>{e.preventDefault();if(live&&!held){pouringId=e.pointerId;held=true;api.sfx('rustle')}});addEventListener('pointerup',up);addEventListener('pointercancel',up);

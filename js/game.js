@@ -3396,7 +3396,11 @@ function use(a0) {
     if(!CH.in||!childBeat()?.drill||ROOM.chapter!=='keeperHome')return;
     const house=ROOM.view().L.house;
     if(house.escape==='open'){house.climb=G3.gentle?1:.001;releaseControls()}
-    else{house.escape='open';sfx('latch');chat('Elias','There. Shoulder first. I’ll count when your boots touch the ground.')}
+    else{
+      house.escape='open';rememberPractice(P.stats.lostForest.child,'open');
+      sfx('latch');chat('Elias','There. Shoulder first. I’ll count when your boots touch the ground.');
+      renderQuest();
+    }
     renderUsePrompt();return;
   }
   if(a.rock){
@@ -7069,6 +7073,7 @@ function update(dt) {
   if(P.pk?.rock&&(P.dead||traveling||FLOOR!==1))P.pk=null;
   if(ROOM.escaping){
     const h=ROOM.view().L.house;
+    if(h.windowLesson&&!h.climb)return; // Stay at the sill until the practice vault.
     if(h.climb){
       // Visual vault only. Never feed the height to fall damage or save
       // the temporary indoor coordinates as the outdoor return point.
@@ -7088,7 +7093,8 @@ function update(dt) {
       if(!CH.in&&h.climb>.68&&!h.lastCount){h.lastCount=true;chat('Elias','To the lamp. Two pulls when you’re safe.')}
       if(h.climb>=(CH.in?1:.86)){
         if(CH.in&&childBeat()?.drill){
-          childIndoors(false);forestPlace(windowGround.x*T,windowGround.z*T);CH.count=0;CH.t=0;
+          childIndoors(false,{silent:true});forestPlace(windowGround.x*T,windowGround.z*T);CH.count=0;CH.t=0;
+          rememberPractice(P.stats.lostForest.child,'run');renderQuest();
           chat('Elias','Go.');releaseControls();renderUsePrompt();return;
         }
         const f=P.stats.lostForest;
@@ -10583,11 +10589,11 @@ globalThis.__chapterShot=(image,title,index)=>{
   if(!r3||!f?.dawn||childActive()||ROOM.inside||!onForestPath())return null;
   return r3.chapterShot(f,image,title,index);
 };
-function childIndoors(on,bolt=false){
+function childIndoors(on,{bolt=false,cutaway=false,silent=false}={}){
   CH.meal=null;
   if(on){
     if(ROOM.inside)return;CH.outEl=CH.el?{...CH.el}:null;CH.outTo=CH.elTo;
-    ROOM.enter({kind:'keeperHome',cutaway:bolt,o:{type:'chapter',door:{x:P.x,y:P.y}}});
+    ROOM.enter({kind:'keeperHome',cutaway:bolt||cutaway,o:{type:'chapter',door:{x:P.x,y:P.y}}});
     const v=ROOM.view();if(!v){CH.in=false;return}
     const H=v.L?.house;if(H){H.people=[];H.next=1e9} /* the room's own older Elias and his errands belong to another year */
     if(bolt){
@@ -10602,7 +10608,7 @@ function childIndoors(on,bolt=false){
     P.x=(v.x+4.05)*T;P.y=(v.y+6.3)*T;P.angle=-Math.PI/2;P.face=faceAngle(P.angle);P.moving=false;P.vx=P.vy=0;
     CH.el={x:v.x+4.4,y:v.y+3.85};CH.elTo=null;camRecentre&&camRecentre();
   }else{
-    CH.in=false;if(ROOM.inside)ROOM.leave(bolt);
+    CH.in=false;if(ROOM.inside)ROOM.leave(silent);
     if(CH.outEl){CH.el=CH.outEl;CH.elTo=CH.outTo||null}CH.outEl=null;
   }
 }
@@ -10687,6 +10693,12 @@ function prepareChild(c){
   if(b){c.ageNow=b.age||7;c.el=b.asElias?1:0}
   if(c.dialogue&&c.dialogue.beat===oldBeat)c.dialogue.beat=c.beat;
 }
+// Only save milestones, never an animation time or a held touch. Keep the
+// checkpoint scoped to this beat so the two suppers cannot share a cursor.
+function rememberPractice(c,stage){
+  c.practice={beat:c.beat,stage};
+  save();
+}
 function childEnter(resuming = false, atLandmark = false){
   const f=P.stats.lostForest,c=f.child;
   prepareChild(c);
@@ -10694,15 +10706,16 @@ function childEnter(resuming = false, atLandmark = false){
   document.body.classList.toggle('quietHud',!!b&&c.beat<CH3_AT);document.body.classList.toggle('griefDawn',!!b?.graves); /* a child catching crickets and a man carrying a baby have no health to watch: chapters one and two keep the corner clear */
   if(!b){childFinish();return}
   CH.rideEnding=0;
-  const part=resuming&&c.dialogue?.beat===c.beat&&c.dialogue.part;
+  const knownReply=resuming&&b.mid==='tea'&&Object.hasOwn(b.reply||{},c.said?.[b.key]);
+  const part=knownReply?'answerReply':resuming&&c.dialogue?.beat===c.beat&&c.dialogue.part;
+  const practice=resuming&&c.practice?.beat===c.beat?c.practice.stage:null;
   // The door decision was already persisted by pagehide on older versions,
   // even though the dialogue cursor wasn't. Never restart a finished chase.
   const atBolt=resuming&&b.hunter&&!b.repel&&(
     part==='bolt'||part==='boltReply'||c.said?.door==='river'||c.said?.door==='still');
   const inWalk=b.kind==='walk'&&!b.key&&part==='walk';
-  // Leave on the black frame of the cut to first light, before placing
-  // Elias on the east road. The outside entry is the only saved location.
-  if(b.graves&&CH.in)childIndoors(false,true);
+  // Leave the cutaway at black, before placing the next exterior scene.
+  if((b.graves||b.homeTrail)&&CH.in)childIndoors(false,{silent:true});
   const dismounted=resuming&&b.ride&&c.i===b.pts.length;
   // Only a fresh lesson starts at the rail. Saves already contain the rider's position.
   const resumeRide = b.ride && resuming === true && c.horse && Number.isInteger(c.i);
@@ -10767,24 +10780,41 @@ function childEnter(resuming = false, atLandmark = false){
     CH.el=resumeRide&&!dismounted?{x:P.x/T,y:P.y/T+(horseGround(P.x/T,P.y/T+1.35)?1.35:0)}:{x:KUMO_RAIL[0],y:KUMO_RAIL[1]};
   }
   paused=false;resetTiming();save();
-  if(atBolt)lastKnock(c);
+  if(resuming&&b.game==='flint'&&c.lit){
+    // Older builds could save the burning lamp before advancing the walk.
+    forestPlace(b.to[0]*T,b.to[1]*T);
+    chat('Elias',b.after);childNext();return;
+  }
+  if(b.game==='flint'&&Number.isInteger(practice)&&practice>=1&&practice<=3){
+    forestPlace(b.to[0]*T,(b.to[1]+.65)*T);
+    flintStart(b.after,practice);
+  }else if(atBolt)lastKnock(c);
   else if(inWalk)childConversation(b,c,part);
   else if(graveStep!==null)burialScene(b,c,graveStep);
   else if(b.tracking&&['firstTracks','firstTracksReply','hare','hareReply'].includes(part)){
     childTrack(b,c,part.startsWith('hare')?3:0,part);
   }else if(b.key&&(part==='question'||(part==='answerReply'&&Object.hasOwn(b.reply||{},c.said?.[b.key])))){
     if(b.inside){
-      CH.in=true;childIndoors(true);
+      CH.in=true;childIndoors(true,{cutaway:true});
       if(b.mid==='tea')CH.meal={i:1,lv:[.8,.8],held:false,served:true,older:b.age===12,
         turned:b.age===12||!!c.said?.turnedCup,shared:!!c.said?.sharedDaikon,ack:0};
     }
     childConversation(b,c,part);
+  }else if(resuming&&b.mid==='tea'&&(part==='door'||part==='kitchen'||practice||c.threadAge===b.age)){
+    // A completed answer is also evidence of a served supper on older slots.
+    childConversation(b,c,part==='door'||part==='kitchen'?part:'pour');
   }else if(dismounted)finishRideScene(b);
   else if(resumeRide&&b.shore&&c.i===b.shore.at&&(part==='shore'||part==='shoreReply'))shoreScene(b,c,part);
   else if(resuming&&b.game==='map'&&c.boardDone&&c.dialogue?.beat===c.beat)eveningScene(c);
   else if(b.kind==='card'){
     document.body.classList.add('chapcard');CH.carded=false; /* childTick shows the card and ends it after 4.6 s of play, so loading never eats it */
-  }else if(b.kind==='scene')childScene(homecoming(b,c),null,childNext,b.age,'child','scene');
+  }else if(b.kind==='scene'){
+    if(b.drillSupper){
+      CH.in=true;childIndoors(true,{cutaway:true});
+      CH.meal={i:1,lv:[.8,.8],served:true,turned:!!c.said?.turnedCup,shared:!!c.said?.sharedDaikon,ack:0};
+    }
+    childScene(homecoming(b,c),null,childNext,b.age,'child','scene');
+  }
   else if(b.hunter){
     import("./r3d/horrors.js").then(m=>m.prepareHunter()).catch(()=>{});
     {const L=[...(b.cps||[b.at]),b.to];for(let k=0;k<L.length-1;k++){const [ax,ay]=L[k],[bx,by]=L[k+1],n=Math.ceil(Math.hypot(bx-ax,by-ay));for(let q=0;q<=n;q++){const x=ax+(bx-ax)*q/n,y=ay+(by-ay)*q/n;nearObjects(x*T,y*T,2*T,o=>{if(o.type==='rock'&&!o.gone&&Math.hypot(o.x/T-x,o.y/T-y)<1.7){o.gone=true;o.solid=false}})}}} /* no stone to trip on in the dark along the straight line home */
@@ -10797,9 +10827,20 @@ function childEnter(resuming = false, atLandmark = false){
     else if(marker)chat('Elias',marker===1?'(low) Back at the meadow. North, little one.':'(low) The mile stone is ahead. Listen for the water.');
     else {chat('Your father','(running east, shouting) HERE! This way, you blind thing! HERE!');setTimeout(()=>{if(CH.hunter===e&&!CH.caught&&!paused&&CH.cpI===0)chat('','It hunts by ear. Slow down before it reaches you. It remembers where you stopped.','sys')},4200);}
   }else if(b.drill){
-    CH.in=true;childIndoors(true);
-    const room=ROOM.view();
-    if(room){room.L.house.windowLesson=true;P.x=(room.x+10)*T;P.y=(room.y+1.22)*T;CH.el={x:room.x+8.1,y:room.y+3.1};chat('Elias','Feel under the sill. Lift the latch.')}
+    if(practice==='run'){
+      forestPlace(windowGround.x*T,windowGround.z*T);
+      chat('Elias','To the lamp. Go.');
+    }else{
+      CH.in=true;childIndoors(true,{cutaway:true});
+      const room=ROOM.view();
+      if(room){
+        room.L.house.windowLesson=true;
+        room.L.house.escape=practice==='open'?'open':'latched';
+        P.x=(room.x+10)*T;P.y=(room.y+1.22)*T;
+        CH.el={x:room.x+8.1,y:room.y+3.1};
+        chat('Elias',practice==='open'?'Shoulder first. I’ll count when you land.':'Feel under the sill. Lift the latch.');
+      }
+    }
   }
   if(b.watcher){ /* something comes to the banners to look at the new light. It does nothing. That is the point. */
     const e=mkEnemy('shade',b.watcher[0]*T,b.watcher[1]*T,true);e.hunter=true;e.gname='';e.fade=1;e.stun=5;enemies.push(e);CH.watch=e;CH.watchT=0;
@@ -10837,8 +10878,9 @@ function storyFade(caption,fn){
 }
 function childNext(){
   const c=P.stats.lostForest.child,a=CHILD[c.beat],b=CHILD[c.beat+1];c.beat++;
-  delete c.i;delete c.dialogue;
-  if(a&&b&&(b.at||b.age!==a.age)){const n=b.age-a.age;storyFade(b.cap!=null?b.cap:b.kind==='card'?'':n===1?'A year later':n>1?['','','Two','Three','Four','Five'][n]+' years later':b.asElias&&!a.asElias?'Seven years earlier':'',childEnter)}
+  delete c.i;delete c.dialogue;delete c.practice;
+  if(b?.drillSupper)save();
+  if(a&&b&&(b.at||b.drillSupper||b.age!==a.age)){const n=b.age-a.age;storyFade(b.cap!=null?b.cap:b.kind==='card'?'':n===1?'A year later':n>1?['','','Two','Three','Four','Five'][n]+' years later':b.asElias&&!a.asElias?'Seven years earlier':'',childEnter)}
   else childEnter();
 }
 function childFinish(){
@@ -11099,11 +11141,33 @@ function childConversation(b,c,part=''){
       else tell();
       return;
     }
-    const hands=()=>{releaseControls();if(b.mid==='mark'&&markStart(tell))return;paused=true;CH.game=b.inside?b.mid:null;CHILD_GAMES[b.mid]({sfx,practiced:b.age===12,gentle:G3.gentle,
-      said:c.said,rememberMeal:key=>{(c.said??={})[key]=true;save(true)},
-      remember:()=>{if(c.threadAge!==b.age){c.threadAge=b.age;save(true)}}},served=>{if(b.mid==='mark'){c.cut7=1;save(true)}if(b.mid==='tea')CH.meal=served;CH.game=null;paused=overlayOpen();resetTiming();releaseControls();tell()})};
-    if(b.inside&&b.pre.length>1)childScene([b.pre[0]],null,()=>{paused=true;CH.in=true;storyFade('',()=>{childIndoors(true);childScene(b.pre.slice(1),null,hands,b.age)})},b.age); /* the door page outside, then in to the table */
-    else {
+    const hands=()=>{
+      releaseControls();
+      if(b.mid==='mark'&&markStart(tell))return;
+      paused=true;CH.game=b.inside?b.mid:null;
+      const stage=c.practice?.beat===c.beat?c.practice.stage:null;
+      if(b.mid==='tea'&&!stage)rememberPractice(c,'pour');
+      CHILD_GAMES[b.mid]({sfx,practiced:b.age===12,gentle:G3.gentle,
+        stage:c.threadAge===b.age?'answered':stage,progress:step=>rememberPractice(c,step),
+        said:c.said,rememberMeal:key=>{(c.said??={})[key]=true;save(true)},
+        remember:()=>{if(c.threadAge!==b.age){c.threadAge=b.age;save(true)}}
+      },served=>{
+        if(b.mid==='mark'){c.cut7=1;save(true)}
+        if(b.mid==='tea')CH.meal=served;
+        CH.game=null;paused=overlayOpen();resetTiming();releaseControls();tell();
+      });
+    };
+    if(b.inside&&b.pre.length>1){
+      const kitchen=restoring=>{
+        CH.in=true;childIndoors(true,{cutaway:restoring});
+        if(part==='pour')hands();
+        else childScene(b.pre.slice(1),null,hands,b.age,'child','kitchen');
+      };
+      if(part==='kitchen'||part==='pour')kitchen(true);
+      else childScene([b.pre[0]],null,()=>{
+        paused=true;storyFade('',()=>kitchen(false));
+      },b.age,'child','door');
+    }else {
       const greeting=b.mid==='mark'&&cricketGreeting(c);
       const pre=greeting?[greeting,...b.pre]:b.pre;
       if(greeting&&c.keptJar)pre.splice(1,0,['measure','Elias','“You took the long way.” He picks a burr off your sleeve. “I nearly came looking. Then I heard the two of you.”']);
@@ -11126,26 +11190,30 @@ function markStart(done){
   chat('Elias','“Heels to the wood. Chin level. No standing on your toes this year.”');return true;
 }
 /* The wayside lamp, lit in the world: Elias steps in with his lantern, the child strikes steel on flint until the tinder takes, lifts the lit taper to the glass, and the road has a light. */
-function flintStart(after){
+function flintStart(after,hits=0){
   const lp=r3&&r3.lampPos&&r3.lampPos();if(!lp||!CH.el)return false;
   let dx=P.x/T-lp.x,dy=P.y/T-lp.y;const d=Math.hypot(dx,dy)||1;dx/=d;dy/=d;
   let sx=dy,sy=-dx;if((CH.el.x-lp.x)*sx+(CH.el.y-lp.y)*sy<0){sx=-sx;sy=-sy}
   const hx=lp.x+dx*.6,hy=lp.y+dy*.6,a=Math.atan2(-dy,-dx);
   P.x=hx*T;P.y=hy*T;P.angle=a;P.face=faceAngle(a);P.moving=false;
   const btn=document.createElement('button');btn.id='flintStrike';btn.type='button';btn.innerHTML='<i></i><span>Strike</span>';btn.hidden=true;document.body.appendChild(btn);
-  const m=CH.flint={ph:0,t:0,hits:0,n:0,st:9,ok:0,rt:0,after,a,px:P.x,py:P.y,fx:-dx,fy:-dy,sx,sy,hx,hy,ex0:CH.el.x,ey0:CH.el.y,ex:hx+sx*.62+dx*.12,ey:hy+sy*.62+dy*.12,btn};
+  const m=CH.flint={ph:hits===3?2:hits?1:0,t:0,hits,n:hits,st:9,ok:0,rt:0,after,a,px:P.x,py:P.y,fx:-dx,fy:-dy,sx,sy,hx,hy,ex0:CH.el.x,ey0:CH.el.y,ex:hx+sx*.62+dx*.12,ey:hy+sy*.62+dy*.12,btn};
   btn.addEventListener('pointerdown',e=>{e.preventDefault();if(m.ph!==1||m.st<.4)return;const v=1-(m.rt%1.5)/1.5;m.n++;m.st=0;m.ok=v<.24?1:0;buzz(m.ok?18:6);
-    if(m.ok){m.hits++;sfx('equip');if(m.hits<3)chat('Elias',['A spark. Again.','It caught the edge. Once more.'][m.hits-1]);else{m.ph=2;m.t=0;btn.hidden=true;sfx('rustle');chat('You','The tinder takes. You touch the taper to it and lift the small flame up to the glass.')}}
+    if(m.ok){m.hits++;rememberPractice(P.stats.lostForest.child,m.hits);sfx('equip');if(m.hits<3)chat('Elias',['A spark. Again.','It caught the edge. Once more.'][m.hits-1]);else{m.ph=2;m.t=0;btn.hidden=true;sfx('rustle');chat('You','The tinder takes. You touch the taper to it and lift the small flame up to the glass.')}}
     else{sfx('deny');chat('Elias',v>.6?'Too early. Wait for the ring.':'Close. A breath later.')}});
   paused=false;resetTiming();document.body.classList.add('catching','marking');sfx('step');
-  chat('Elias','Hold the steel low. Strike down across the flint when the ring closes.');return true;
+  if(hits){
+    CH.el.x=m.ex;CH.el.y=m.ey;btn.hidden=hits===3;
+    chat('Elias',hits===3?'Lift it to the glass.':hits===2?'One more spark.':'Two more strikes. Watch the ring.');
+  }else chat('Elias','Hold the steel low. Strike down across the flint when the ring closes.');
+  return true;
 }
 function flintTick(dt){
   const m=CH.flint,c=P.stats.lostForest.child;m.t+=dt;m.st+=dt;
   P.x=m.px;P.y=m.py;P.moving=false;P.angle=m.a;P.face=faceAngle(m.a);
   if(m.ph===0){const u=Math.min(1,m.t/2),e=u*u*(3-2*u);CH.el.x=m.ex0+(m.ex-m.ex0)*e;CH.el.y=m.ey0+(m.ey-m.ey0)*e;if(m.t>=2.4){m.ph=1;m.t=0;m.btn.hidden=false}}
   else if(m.ph===1){m.rt+=dt*(1+m.hits*.22);m.btn.style.setProperty('--r',(1-(m.rt%1.5)/1.5).toFixed(3))}
-  else if(m.ph===2){if(m.t>=1.7&&!c.lit){c.lit=true;flash=.25;sfx('bell');buzz(30)}if(m.t>=3.2){m.ph=3;m.t=0;if(m.after)chat('Elias',m.after)}}
+  else if(m.ph===2){if(m.t>=1.7&&!c.lit){c.lit=true;save(true);flash=.25;sfx('bell');buzz(30)}if(m.t>=3.2){m.ph=3;m.t=0;if(m.after)chat('Elias',m.after)}}
   else if(m.t>=4.4){m.btn.remove();CH.flint=null;document.body.classList.remove('catching','marking');siteBanner('Lamp Lit','Every road must carry a stranger home','lit');paused=overlayOpen();resetTiming();releaseControls();sfx('quest');childNext()}
 }
 function markTick(dt){
@@ -11170,7 +11238,7 @@ function markTick(dt){
 }
 function lastKnock(c){
   dropHunter();CH.par=null;
-  CH.in=true;childIndoors(true,true);
+  CH.in=true;childIndoors(true,{bolt:true});
   const reply=answer=>{
     const river=answer==='river';
     sfx(river?'bellFar':'heart');
@@ -11488,7 +11556,7 @@ function childTick(dt){
     if(n>CH.count&&n<=b.drill){CH.count=n;chat('Elias',['One.','Two.','Three.','Four.','Five.','Six.'][n-1]||String(n))}
     const g=childGoalPx();
     if(dist(P,g)<g.r){sfx('quest');chat('Elias','Good. Again tomorrow. And the day after.');childNext();return}
-    if(CH.t>b.drill+.6){sfx('deny');toast('Too slow. Back to the door.',2200);forestPlace(b.at[0]*T,b.at[1]*T);CH.t=0;CH.count=0;chat('Elias','Again. Go.')}
+    if(CH.t>b.drill+.6){sfx('deny');toast('Back under the window. Try again.',2200);forestPlace(windowGround.x*T,windowGround.z*T);CH.t=0;CH.count=0;chat('Elias','Again. Go.')}
   }
 }
 let bellCd=0;
