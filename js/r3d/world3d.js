@@ -2973,9 +2973,16 @@ export async function createR3D(G) {
     }
     if (yaw === null) yaw = v > 0.4 ? Math.atan2(dx, dy) : st.idleYaw !== undefined ? st.idleYaw : c.yaw;
     // Approach the shortest turn by elapsed time, independent of frame rate.
+    const stroke=hero&&!st.unarmedScene&&!st.art&&!st.dash&&G.stroke;
     const turn=st.snap || 12;
     const yawWas=c.yaw ?? yaw ?? 0, spWas=c.spWas ?? c.sp;
-    c.yaw=lerpAng(c.yaw ?? yaw ?? 0, yaw ?? 0, warp || resume || turn>=40 ? 1 : -Math.expm1(-turn*dt));
+    if(stroke&&stroke.weapon===st.weapon){
+      // Turn through the shortest arc during preparation. A short jab
+      // still faces its target at impact after a dropped frame.
+      if(c.stroke!==stroke)c.attackFrom=yawWas;
+      const t=Math.min(1,stroke.age/(stroke.contact||.09));
+      c.yaw=lerpAng(c.attackFrom,Math.PI/2-stroke.angle,t*(2-t));
+    }else c.yaw=lerpAng(yawWas,yaw??0,warp||resume||turn>=40?1:-Math.expm1(-turn*dt));
     // Lean into a turn and into a start, and sit back on a stop. The rig pivots at the soles.
     { const free=!(warp||resume||reset||st.ride||st.down||st.swim||st.roll||st.pitch||st.seated||st.skating||G.gentle), step=Math.max(dt,.004);
       let turned=c.yaw-yawWas; turned-=Math.round(turned/(2*Math.PI))*2*Math.PI;
@@ -3006,8 +3013,20 @@ export async function createR3D(G) {
       c.ch.hookT=c.ch.boxW=0;
     }
     if(st.weapon)c.ch.setWep?.(st.weapon,st.weaponStep,st.unarmedScene);
+    // Timed field and practice swings share the attacker's simulation
+    // phase. Hold the exact frame of contact even during hit stop.
+    if(stroke&&stroke.weapon===st.weapon){
+      st.ring=stroke;
+      if(c.stroke!==stroke){
+        c.stroke=stroke;
+        c.ch.swingAtT=c.ch.t;
+        c.ch.swingT=c.ch.hookT=0;
+      }
+    }else if(c.stroke){
+      c.ch.swingT=c.ch.hookT=0;c.stroke=null;
+    }
     // Start before posing, so even short jabs get their first rendered frame.
-    if(hero && e.wep==='fist' && st.weapon==='fist' && !st.unarmedScene && !st.dash && e.atkT>0 &&
+    if(hero && !stroke && e.wep==='fist' && st.weapon==='fist' && !st.unarmedScene && !st.dash && e.atkT>0 &&
        (e.atkT>c.atk+.05 || c.handBeat!==G.handBeat)){
       const fresh=c.handBeat!==G.handBeat;
       punch(c.ch,e.combo|0,fresh?G.fieldForm:'',fresh?e.atkCd:0);
@@ -4870,7 +4889,7 @@ export async function createR3D(G) {
       const tip=barEnd.copy(grip).addScaledVector(cast,.62).add(barPole.set(0,.62+lift*2,0));
       (tackle??=makeTackle(scene)).draw(tip.x,tip.y,tip.z,f.x/TS,WL+.075,f.y/TS,f,grip);
     } else tackle?.hide();
-    if (!busy && wep!=='fist' && P.atkT > me.atk + 0.05) {
+    if (!busy && !G.stroke && wep!=='fist' && P.atkT > me.atk + 0.05) {
       if(G.fieldForm==='riposte')swing(me.ch,.25,1,3);
       else swing(me.ch, wep === 'bat' ? 0.36 : 0.3, P.combo % 2 ? 1 : -1, P.combo | 0); } me.atk = P.atkT;me.handBeat=G.handBeat;
     if (P.hurtFlash > (me.hurt || 0) + 0.05 && !P.dead) flinch(me.ch); me.hurt = P.hurtFlash;
@@ -4910,10 +4929,6 @@ export async function createR3D(G) {
       } else mount.tick(P, dt, t, mount.v); } else if (mount) { mount.root.visible=false; mount.lx=null; mount.v=0; }
     const ring=G.roadRing;
     if(ring?.joined&&me){
-      if(ring.deflect!==ring.shownDeflect){
-        ring.shownDeflect=ring.deflect;
-        if(ring.deflect)punch(me.ch,0,'parry');
-      }
       if(ring.recoil!==ring.shownRecoil){
         ring.shownRecoil=ring.recoil;
         if(ring.recoil){if(wep==='fist')punch(me.ch,0,'cover');flinch(me.ch)}
@@ -5163,11 +5178,16 @@ export async function createR3D(G) {
       leftTrail?.clear();
       return;
     }
-    const t=ch.swingD-ch.swingT,u=t/ch.swingD;
-    (rightTrail??=bladeTrail(fx)).draw(u>=.18&&u<.65?ch.gear.sword:null,ch.swingAtT,t,P.edgeColor,ch.swingCut===2,ch.swingCut===3);
+    const stroke=G.stroke;
+    // Keep trail ages in seconds as a blade rebounds through earlier poses.
+    const u=1-ch.swingT/ch.swingD,t=stroke?stroke.age:ch.swingD-ch.swingT;
+    if(stroke?.form==='parry'){rightTrail?.clear();leftTrail?.clear();return}
+    const tint=stroke?stroke.tint:P.edgeColor;
+    const cutting=stroke?.result!=='block';
+    (rightTrail??=bladeTrail(fx)).draw(cutting&&u>=.18&&u<.65?ch.gear.sword:null,ch.swingAtT,t,tint,ch.swingCut===2,ch.swingCut===3);
     if(ch.twin && ch.offBlade){
-      const delayed=u-(ch.swingCut===2?0:.17);
-      (leftTrail??=bladeTrail(fx)).draw(delayed>=.18&&delayed<.65?ch.offBlade:null,ch.swingAtT,t,P.edgeColor,false,false);
+      const delayed=stroke?.leftU??(u-(ch.swingCut===2?0:.17));
+      (leftTrail??=bladeTrail(fx)).draw(delayed>=.18&&delayed<.65?ch.offBlade:null,ch.swingAtT,t,tint,false,false);
     }else leftTrail?.clear();
   }
   const RIBN = 48, RIB_IDX = (() => { const a = []; for (let i = 0; i < RIBN - 1; i++) a.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); return a; })(), _c = new T.Color();

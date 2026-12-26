@@ -296,6 +296,13 @@ const SFX = {
   gunReady: () => { noise({ dur: 0.04, vol: 0.14, f: 2600, q: 5 }); noise({ dur: 0.05, vol: 0.14, f: 1500, q: 4, at: 0.07 }); },
   gunEmpty: () => noise({ dur: 0.03, vol: 0.14, f: 3200, q: 6 }),
   gunDraw: () => { noise({ dur: 0.05, vol: 0.1, f: 2200, q: 4 }); noise({ dur: 0.04, vol: 0.08, f: 3400, q: 5, at: 0.06 }); },
+  // Contact only. Swing air stays light enough to leave a miss empty.
+  gloveHit:()=>{noise({dur:.047,vol:.13,f:1040,f2:340,q:.86});tone({type:'sine',f:vary(174),f2:76,dur:.075,vol:.17})},
+  bodyBlow:()=>{noise({dur:.065,vol:.16,f:1380,f2:420,q:.77});tone({type:'triangle',f:138,f2:49,dur:.135,vol:.19})},
+  guardCatch:()=>noise({dur:.058,vol:.19,f:2200,f2:1260,q:1.9}),
+  bladeBind:()=>{noise({dur:.036,vol:.14,f:3680,q:1.7});tone({type:'sine',f:vary(1690),f2:1650,dur:.22,vol:.077})},
+  edgeBite:()=>{noise({dur:.088,vol:.17,f:vary(4100),f2:640,q:1.3});tone({type:'triangle',f:218,f2:88,dur:.066,vol:.11})},
+  edgeHeavy:()=>{noise({dur:.13,vol:.22,f:vary(3400),f2:360,q:1.1});tone({type:'triangle',f:164,f2:47,dur:.15,vol:.19})},
   punch: () => { noise({ dur: 0.07, vol: 0.14, f: vary(1600), f2: 500, q: 0.8 }); },
   swing3: () => { noise({ dur: 0.14, vol: 0.22, f: vary(3200), f2: 700, q: 0.7 }); tone({ type: 'triangle', f: 900, f2: 1600, dur: 0.08, vol: 0.05 }); },
   hit: () => { tone({ type: 'square', f: vary(220), f2: 70, dur: 0.09, vol: 0.18 }); noise({ dur: 0.05, vol: 0.2, f: 1800, q: 1.5 }); },

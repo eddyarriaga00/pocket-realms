@@ -291,7 +291,7 @@ export function dashPose(ch,w){
 }
 // Keep the off hand up. Travel from guard through load and contact and
 // retract along a tighter line so hooks don't unwind through the target.
-export function hookPose(ch,dt,guard=0,planted=0){
+export function hookPose(ch,dt,guard=0,planted=0,ring=null){
   const move=forms[ch.hookForm]||forms.jab;
   const [hand,dur,hit,lx,ly,lz,x,y,z,twist,dip,weave,flare]=move;
   ch.hookT=Math.max(0,(ch.hookT||0)-dt);
@@ -302,8 +302,13 @@ export function hookPose(ch,dt,guard=0,planted=0){
   const env=Math.max(guard,strike);
   if(env<=0)return;
   const side=hand==='L'?1:-1,B=ch.bones;
-  const turn=side*(.19*load-twist*push)*strike;
-  const lean=.09*guard+dip*(load+(ch.hookForm==='rise'?-.24:1)*push)*strike;
+  // Follow a low target with knees, spine and fist together. Reach
+  // stays limited by the rig even when the foe moves out of range.
+  const low=(ring?.low||0)*push*strike;
+  const whiff=ring?.result==='miss'?Math.sin(Math.PI*Math.max(0,(t-hit)/(1-hit))):0;
+  const brace=ring?.brace?Math.sin(Math.PI*ring.brace/.16):0;
+  const turn=side*(.19*load-twist*push-.22*whiff)*strike;
+  const lean=.09*guard+.33*low+dip*(load+(ch.hookForm==='rise'?-.24:1)*push)*strike;
   const roll=weave*side*(load+.6*push)*strike;
   ch.root.getWorldQuaternion(_root);
   // Shift the pelvis over a split stance without translating the player.
@@ -315,8 +320,8 @@ export function hookPose(ch,dt,guard=0,planted=0){
     left.getWorldQuaternion(_ql);right.getWorldQuaternion(_qr);
     _s.setFromMatrixPosition(hips.matrixWorld);
     const leg=_s.y-Math.min(_fl.y,_fr.y),k=weight*leg;
-    const sink=.055+.24*dip*load+(ch.hookForm==='rise'?-.032:.022)*push;
-    _t.set(side*(load*.04-push*.045),-sink,.08*push-.04*load).multiplyScalar(k).applyQuaternion(_root).add(_s);
+    const sink=.055+.20*low+.24*dip*load+(ch.hookForm==='rise'?-.032:.022)*push;
+    _t.set(side*(load*.04-push*.045),-sink,.08*push+.13*low-.04*load).multiplyScalar(k).applyQuaternion(_root).add(_s);
     hips.position.copy(hips.parent.worldToLocal(_t));
     hips.quaternion.multiply(_q.setFromAxisAngle(Y,turn*.28*weight));
     hips.updateWorldMatrix(false,false);
@@ -339,8 +344,10 @@ export function hookPose(ch,dt,guard=0,planted=0){
     _s.setFromMatrixPosition(up.matrixWorld);_e.setFromMatrixPosition(fo.matrixWorld);_h.setFromMatrixPosition(ha.matrixWorld);
     const length=_s.distanceTo(_e)+_e.distanceTo(_h),sign=s==='L'?1:-1;
     _pw.set(-sign*.12,.08,s==='L'?.46:.34);
+    if(brace){_pw.y+=.19*brace;_pw.x-=sign*.10*brace;_pw.z-=.09*brace}
     if(s===hand){
       _pw.multiplyScalar(1-load-push).addScaledVector(_a.set(lx,ly,lz),load).addScaledVector(_b.set(x,y,z),push);
+      _pw.y-=.61*low;
       const arc=4*load*push;
       if(flare>.5&&t<hit)_pw.x+=sign*.19*arc;
       if(ch.hookForm==='over')_pw.y+=.27*arc;
@@ -393,7 +400,7 @@ function artFrame(art,k){
 }
 // Lay one frame of a cut over the clip. Returns the blend weight used.
 const _fl=new T.Vector3(),_fr=new T.Vector3(),_ql=new T.Quaternion(),_qr=new T.Quaternion();
-export function cutPose(ch,dt,speed=0,air=false,art=null,phase){
+export function cutPose(ch,dt,speed=0,air=false,art=null,phase,stroke){
   const B=ch.bones,cut=CUTS[ch.swingCut||0],sw=ch.gear.sword;
   if(phase!=null)ch.swingT=1-phase;
   else if(!art)ch.swingT-=dt;
@@ -404,6 +411,18 @@ export function cutPose(ch,dt,speed=0,air=false,art=null,phase){
   const w=Math.min(1,Math.max(lead,u/.1),(1-u)/.3);
   const env=ease(Math.max(0,w));
   const k=art?artFrame(art,_k):sample(cut,u,_k);
+  if(stroke?.low){
+    const dip=stroke.low*ease(Math.max(0,1-Math.abs(u-stroke.target)/.36));
+    k.bow+=.19*dip;k.dy+=.10*dip;k.p.y-=.39*dip;
+    k.b.y-=.48*dip;k.b.normalize();
+  }
+  if(stroke?.result==='miss'){
+    // Momentum pulls the shoulders past the target without moving the
+    // collision body. Recover before the next planted step.
+    const reach=Math.sin(Math.PI*Math.max(0,(u-stroke.target)/(1-stroke.target)));
+    k.bow+=.13*reach;k.dz+=.055*reach;
+    k.tw+=(ch.swingCut===1?-.17:.17)*reach;
+  }
   // Carry the end of the last cut into this one so a chain never snaps.
   const from=ch.swingFrom;
   if(from&&u<.16){
@@ -483,15 +502,19 @@ export function cutPose(ch,dt,speed=0,air=false,art=null,phase){
        on the finisher both come down together. */
     const lu=B['DEF-upper_armL'],lf=B['DEF-forearmL'];
     if(lu&&lf){
-      const k2=sample(cut,Math.max(0,u-(cut.two?0:.17)),_k2);
+      const k2=sample(cut,stroke?.leftU??Math.max(0,u-(cut.two?0:.17)),_k2);
+      if(stroke?.low){
+        const dip=stroke.low*ease(Math.max(0,1-Math.abs(stroke.leftU-stroke.target)/.36));
+        k2.p.y-=.39*dip;k2.b.y-=.48*dip;k2.b.normalize();
+      }
       lu.updateWorldMatrix(true,true);
       _s.setFromMatrixPosition(lu.matrixWorld);
       _t.set(-k2.p.x,k2.p.y,k2.p.z).multiplyScalar(arm).applyQuaternion(_root).add(_s);
       _ew.set(.7,-.65,-.3).applyQuaternion(_root);
       reach(ch,'L',_t,env,_ew);
-      _a.set(-k2.b.x,k2.b.y,k2.b.z).applyQuaternion(_root);
+      _bw.set(-k2.b.x,k2.b.y,k2.b.z).applyQuaternion(_root);
       lf.updateWorldMatrix(true,false);
-      bladeLine(lf,_a.clone(),_hq);
+      bladeLine(lf,_bw,_hq);
       turnHand(ch,'L',_hq,env);
     }
     fist(ch,'L',1);
@@ -632,7 +655,8 @@ export function stancePose(ch,guard,wind,stag,t,ring){
     if(side==='R')_sp.set(-.34,.3,-.3);else _sp.set(-.08,.12,.62);
     const mix=wind/(guard+wind||1);
     if(steel&&side==='R'){
-      _sw.set(.13,-.37,.61);
+      const bind=ring.brace?Math.sin(Math.PI*ring.brace/.16):0;
+      _sw.set(.13-.25*bind,-.37+.59*bind,.61-.12*bind);
       _sp.set(-.09,.18,.62);
       _sw.y-=.36*(ring.beat||0);
     }

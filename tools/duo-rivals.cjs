@@ -29,13 +29,14 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     const {P}=__game;
     P.lvl=5;P.stats.kills=10;
   });
-  await p.evaluate(()=>{
+  const steel=process.env.STEEL==='1';
+  await p.evaluate(steel=>{
     const g=__game,{P}=g;
     Object.assign(P.stats.lostForest,{age:15,step:11,line:null,seen:{},defeated:true,away:true});
-    const n=g.npcs().find(q=>q.id==='ilsa');
+    const n=g.npcs().find(q=>q.id===(steel?'bram':'ilsa'));
     Object.assign(P,{x:n.x+4,y:n.y,iT:80});
-    rivalTest.equip('fist',true);
-  });
+    rivalTest.equip(steel?'blade':'fist',true);
+  },steel);
   await p.waitForFunction(()=>rivalTest.rivals.ring?.age>1);
   await p.evaluate(()=>{
     const {site}=rivalTest.rivals.ring;
@@ -54,6 +55,10 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     if(i===1){
       assert.equal(await p.innerText('#bCrouch small').then(t=>t.toLowerCase()),'parry');
       await p.tap('#bCrouch');
+      if(steel)await p.waitForFunction(()=>{
+        const c=__r3.chars.get(__game.P);
+        return c.stroke?.form==='parry'&&c.ch.swingCut===3&&c.ch.swingT>.75;
+      },null,{timeout:1400});
       await p.waitForFunction(()=>rivalTest.rivals.ring?.counter);
       await p.screenshot({path:'/tmp/counterwide.png'});
     }
@@ -64,6 +69,11 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
   }
   assert.equal(await p.evaluate(()=>__game.P.hp),hp);
   assert.equal(await p.evaluate(()=>__game.P.stats.footwork?.xp),3);
+  if(steel){
+    assert.deepEqual(errors,[]);
+    console.log('Sword parry, counter and three scored touches passed');
+    return;
+  }
   await p.evaluate(()=>{for(let i=0;i<15;i++)rivalTest.trainSpeed(1)});
   await p.tap('#bPhone');await p.tap('[data-p=arts]');await p.tap('.speedBook summary');
   await p.tap('[data-school=bolt]');

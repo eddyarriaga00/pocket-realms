@@ -1,3 +1,4 @@
+import {cutContact} from './contact.js';
 import {forms} from './boxing.js';
 // Traveling Aetheris students borrow a patch of clear road. Positions and
 // scores exist only for the demonstration. No combatants enter the enemy list.
@@ -32,7 +33,6 @@ export function practiceGround(n,p,tile,blocked){
 const ease=x=>x<=0?0:x>=1?1:x*x*(3-2*x);
 // Contact is the origin of the pose clock. Keep the striking arm extended
 // through one slow frame, then recover. No independent render timer or queue.
-const cutContact=[.46,.42,.505,.55];
 export function ringStroke(a,offset,form,cut,slow=1){
   const steel=a.weapon==='blade';
   const impact=steel?cutContact[cut]:forms[form][2];

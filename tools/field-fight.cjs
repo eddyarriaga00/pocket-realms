@@ -13,12 +13,13 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       p.on('pageerror',e=>{console.error(e.message);errors.push(e.message)});
       p.on('console',m=>{if(/frame failed|checkpoint failed|shader error/i.test(m.text()))errors.push(m.text())});
       p.setDefaultTimeout(12000);
-      await p.route('https://**',r=>r.abort());
+      await p.route('https://**',r=>r.request().url().startsWith(process.env.BASE+'/')?r.continue():r.abort());
       await p.route('**/js/game.js*',async r=>{
         const res=await r.fetch();
         await r.fulfill({response:res,body:await res.text()+`
         window.arena={
           stage(dx=18,dy=0,props={}){
+            interruptStroke();
             enemies=[];
             if(!this.origin){
               // Pick a dry, unobstructed lane. A tree between us is a legitimate miss.
@@ -79,6 +80,47 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
             duelStrike(b);
             return [blocked,!duel,P.hp>=Math.round(P.maxHp*.3),!!P.dead];
           },
+          impact(id,mode){
+            this.stage(id==='fist'?10:16);
+            const e=this.foe;
+            const heavy=mode.startsWith('heavy');
+            if(mode==='block')e.shield={el:'pyro',hp:500,max:500,tip:1};
+            Object.assign(e,{frozen:0,stun:99});
+            if(mode==='guard')Object.assign(e,{gang:true,ty:'bat',state:'guard',st:5});
+            equip(id,true);
+            Object.assign(P,{angle:0,atkCd:0,dashT:0,rollT:0,dashCd:0,charge:0,stam:100,comboT:0,buf:0});
+            hitStop=trauma=chain.n=0;
+            BRAWL.cancelCharge();
+            if(mode==='hit')__r3.chars.get(P).yaw=-Math.PI/2;
+            if(heavy)BRAWL.hold(1,true,true);
+            else attack();
+            if(!activeStroke||e.hp!==2000||hitStop||trauma)throw Error(id+' early impact '+mode);
+            if(mode.endsWith('miss'))e.x+=120;
+            if(mode==='dash')dash();
+            if(mode==='swap')equip('fist',true);
+            if(mode==='hurt')hurt(3,P.x-20,P.y);
+            for(let i=0;i<24&&activeStroke&&!activeStroke.result;i++)tickStroke(1/60);
+            const s=activeStroke;
+            const observed={result:s?.result||'cancel',hp:e.hp,stop:hitStop,kick:trauma,
+              chain:chain.n,charge:P.charge,shield:e.shield?.hp};
+            if(mode==='paired'){
+              const first=e.hp;
+              tickStroke(1/60);tickStroke(1/60);
+              if(e.hp!==first)throw Error('off hand arrived early');
+              tickStroke(1/60);
+              if(e.hp>=first||Math.abs(s.leftU-s.target)>.0001)throw Error('off hand missed its pose');
+              const second=e.hp;
+              tickStroke(.06);
+              if(e.hp!==second)throw Error('duplicate follow-up');
+            }
+            if(mode==='offhand'){
+              equip('fist',true);tickStroke(.2);twinTick(.2);
+              if(e.hp!==observed.hp)throw Error('late hit after swap');
+            }
+            if(s&&mode==='hit')hitStop=1;
+            if(mode==='guard')e.gang=false;
+            return observed;
+          },
           contact(){wildHit(10,P.x+10,P.y);return pdT>0},
           state(){
             return {guard:duel?.hp,id:wepId(),hp:this.foe?.hp,health:P.hp,shots:P.stats.shots||0,fp:P.fp,stam:P.stam,
@@ -127,6 +169,65 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       try{
         await p.goto((process.env.BASE||'http://127.0.0.1:8203')+'/play.html');
         await start();
+        if(process.env.CONTACT_ONLY){
+          await stage();
+          await p.evaluate(()=>__r3.zoom(4.2));
+          await p.waitForTimeout(650);
+          for(const id of ['blade','fist','twin']){
+            for(const mode of ['miss','block','guard','heavy-miss','heavy-hit','dash','hurt','hit']){
+              if(mode==='hit'){
+                await p.waitForTimeout(1200);
+              }
+              const r=await p.evaluate(([id,mode])=>arena.impact(id,mode),[id,mode]);
+              const result=mode==='dash'||mode==='hurt'?'cancel':mode==='guard'?'block':mode.replace('heavy-','');
+              assert.equal(r.result,result,id+' '+mode+' '+JSON.stringify(r));
+              if(result==='hit'){
+                assert.ok(r.stop>0&&r.kick>0&&r.hp<2000&&r.chain===1);
+              }else{
+                assert.equal(r.chain,0);
+                assert.equal(r.charge,0);
+                if(mode!=='guard')assert.equal(r.hp,2000);
+                if(mode==='block')assert.ok(r.shield<500);
+                if(mode!=='hurt'){
+                  assert.equal(r.kick,0);
+                  assert.equal(r.stop,result==='block'?.03:0);
+                }
+              }
+              if(mode==='hit'){
+                await p.waitForFunction(id=>{
+                  const c=__r3.chars.get(__game.P);
+                  if(c.stroke?.weapon!==id)return false;
+                  const t=id==='fist'?c.ch.hookT:c.ch.swingT;
+                  return Math.abs(1-t-c.stroke.target)<.001&&Math.cos(c.yaw+c.stroke.angle-Math.PI/2)>.999;
+                },id,{timeout:1500});
+                await shot(id+'-contact');
+              }
+            }
+            if(id==='twin'){
+              await p.evaluate(()=>arena.impact('twin','offhand'));
+              await p.evaluate(()=>arena.impact('twin','paired'));
+            }
+            else if(id==='blade')assert.equal((await p.evaluate(()=>arena.impact('blade','swap'))).hp,2000);
+            console.log(layout,id,'contact pose, empty air, guard, shield, charged release and interrupts passed');
+          }
+          // Mash through a long finishing cut. Only the next tap may survive.
+          await p.evaluate(()=>{
+            arena.stage(240);
+            const {P}=__game;
+            P.stats.wep.cur=P.wep='blade';P.combo=1;P.comboT=.5;
+            P.dashT=P.buf=P.atkCd=0;
+            const key=document.querySelector('#bAtk');
+            for(let n=0;n<6;n++)for(const type of ['pointerdown','pointerup']){
+              key.dispatchEvent(new PointerEvent(type,{pointerId:62,button:0,bubbles:true}));
+            }
+            if(P.combo!==2||P.buf<P.atkCd)throw Error('lost queued tap');
+          });
+          await p.waitForFunction(()=>__game.P.comboT<=0);
+          assert.equal(await p.evaluate(()=>__game.P.combo),0,'queued cut fires exactly once');
+          console.log(layout,'one follow-up after six taps through the third cut passed');
+          assert.deepEqual(errors,[]);
+          continue;
+        }
         await stage(68);
         await shot('arena');
         await swap('bow');
@@ -237,6 +338,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
           await ready();
           const hp=(await state()).hp;
           await attack();
+          await p.waitForFunction(h=>arena.foe.hp<h,hp,{timeout:1600});
           const hit=await state();
           assert.ok(hit.hp<hp,'missed '+form);
           assert.equal(hit.guardPose,true);
@@ -275,7 +377,8 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         await p.waitForFunction(()=>arena.state().guard<50);
         await p.evaluate(()=>arena.endSpar());
         await ready();await stage();
-        await attack();await ready();await attack();
+        await attack();await ready();const firstHp=(await state()).hp;await attack();
+        await p.waitForFunction(h=>arena.foe.hp<h,firstHp,{timeout:1600});
         // Resolve contact on the same frame as the dash, even under slow rendering.
         await p.evaluate(()=>{
           const {P}=__game;

@@ -44,11 +44,13 @@ A checked page appears in the Pause target for four seconds after the slot write
 
 **Check** · Run `node tools/arlen-bonds.mjs` for the ten paths and `node tools/arlen-memory.cjs` with mobile WebKit for interruptions, an old school slot, the red post with eight activities, and the rematch. Promises close at farewell supper. A later save can carry recorded memories forward without rewinding to play missed errands.
 
-## 5. Make hits, blocks and misses easy to read · design gap
+## 5. Make hits, blocks and misses easy to read · v3.8.4
 
-[Boxing](../js/eclipse/boxing.js) separates six-beat movement sequences from the shorter damage cycle. A convincing swing depends on the defender’s reaction and the timing of contact. Use the [anticipation, action and reaction model in Game Developer](https://media.gdcvault.com/GD_Mag_Archives/GDM_JuneJuly_2010.pdf#page=19) to compare wind-up, impact and recovery frame by frame.
+[Contact timing](../js/eclipse/contact.js) drives the attacking pose, damage check and recovery on one simulation clock. A glancing guard recoils, a missed swing carries through and a clean hit briefly holds the pose. The timing draws on [Game Developer’s animation breakdown](https://media.gdcvault.com/GD_Mag_Archives/GDM_JuneJuly_2010.pdf#page=19) and [Sakurai’s discussion of hit stop](https://sourcegaming.info/2015/11/11/thoughts-on-hitstop-sakurais-famitsu-column-vol-490-1/).
 
-**Pass when** · Record a stationary combo, a walking combo, a turn into a block and a sword miss at 30 and 60 frames per second. A miss never triggers an impact, a block looks distinct, queued input fires once and existing Hardcore damage and timing stay intact.
+In Standard field combat and the first term, a dodge or weapon switch can interrupt preparation. Paired swords share one action, so an interrupted follow-up cannot hit later. In practice bouts the tap determines whether the timing was right. The foe must still be in reach at contact. Classic, Hardcore and scripted lessons keep their own timing. No extra save fields are needed.
+
+**Check** · Run `node tools/contact.mjs` for 30 Hz, 60 Hz and uneven display intervals. With a local server at BASE, run `node tools/field-fight.cjs` for movement, six punches, arts and reload. Repeat with `CONTACT_ONLY=1` for the 180° pivot, contact, guard, shield, whiff, interruptions and a buffered sword finisher. For bouts run `node tools/duo-rivals.cjs "$BASE"` once normally and again with `STEEL=1`. These are isolated WebKit sessions. Display timing traces do not measure GPU performance on a phone.
 
 ## 6. Keep both people in the shot · risk
 

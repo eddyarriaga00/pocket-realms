@@ -84,14 +84,14 @@ export function initBrawl(api) {
     if (gang && e.gang && !gang.aggro) aggro();
     let k = 1; const D = e.gang && TY[e.ty];
     if (D && D.guard && e.state !== 'wind' && e.state !== 'strike' && !(e.stag > 0) && !o.heavy && !o.counter && !o.finisher && (e.state === 'guard' || Math.random() < D.guard)) {
-      if (e.state !== 'guard') { e.state = 'guard'; e.st = 0.9; } float(e.x, e.y - 40, 'BLOCK', '#c9d2e4'); sfx('clang'); k = 0.25; }
+      if (e.state !== 'guard') { e.state = 'guard'; e.st = 0.9; } float(e.x, e.y - 40, 'BLOCK', '#c9d2e4'); if(o.stroke)o.guarded=true;else sfx('clang'); k = 0.25; }
     if (e.poiseMax === undefined) { e.poiseMax = Math.round(e.max * 0.5 + 8); e.poise = e.poiseMax; }
     if (!(e.stag > 0)) { e.poise -= n * (o.fin ? 1.6 : 1) * (o.heavy ? 2.6 : 1) * (o.counter ? 3 : 1) * k;
       if (e.poise <= 0) { e.stag = e.big || (D && D.big) ? 2 : 2.6; e.poise = e.poiseMax; if (e.state === 'wind' || e.state === 'strike') tokens = Math.max(0, tokens - 1); if (e.gang) e.state = 'circle';
         float(e.x, e.y - 48, 'STAGGERED', '#ff6ad5', true); sfx('crit'); rings().push({ x: e.x, y: e.y - 6, life: 0.4, max: 0.4, r: 22, col: '#ff6ad5' }); addStyle(2); } }
     else k *= 1.3;
     if (e.gang && e.say <= 0 && Math.random() < 0.25) { e.say = 2; float(e.x + 6, e.y - 40, OUCH[(Math.random() * OUCH.length) | 0], '#ffd6ea'); }
-    addStyle(1, true); return k;
+    if(!o.guarded)addStyle(1, true); return k;
   }
   function onDown(e) { // a thug's HP hits zero: the boss gets back up once; the rest are out cold
     if (e.state === 'wind' || e.state === 'strike') tokens = Math.max(0, tokens - 1);
@@ -140,11 +140,32 @@ export function initBrawl(api) {
   }
   function heavy(k) {
     charging = false; chK = 0; fx.useStam(20); const R = 30 + k * 12, n = Math.round(power() * (1.8 + k * 1.2)); P.atkT = 0.32; P.atkCd = 0.5; P.combo = 2; P.comboT = 0.6;
-    sfx('swing3'); sfx('slam'); shake(0.35 + k * 0.2); stop(0.06); fx.callout(k >= 1 ? 'FULL CHARGE' : 'CHARGED', '#c99aff');
-    for (let i = 0; i < 6; i++) slashes().push({ x: P.x, y: P.y - 12, a: P.angle + i * Math.PI / 3, life: 0.24, max: 0.24, by: P, fin: true, col: k >= 1 ? '#ff6ad5' : '#c99aff' });
-    rings().push({ x: P.x, y: P.y, life: 0.5, max: 0.5, r: R, col: '#c99aff' }); rings().push({ x: P.x, y: P.y, life: 0.32, max: 0.32, r: R * 0.6, col: '#ffffff' }); burst(P.x, P.y - 6, '#c99aff', 18, 110, 0.5, -10);
-    let hit = 0; for (const e of enemies()) if (!e.dead && e.kind !== 'hare' && Math.hypot(e.x - P.x, e.y - P.y) < R + (e.rad || 0)) { const a = Math.atan2(e.y - P.y, e.x - P.x); damage(e, n, a, { fin: true, heavy: true, crit: k >= 1 && Math.random() < 0.5 }); e.kx = Math.cos(a) * 260; e.ky = Math.sin(a) * 260; if (e.state === 'guard') e.state = 'circle'; hit++; }
-    fx.bossHit && fx.bossHit(R, n); if (hit) addStyle(2); P.stats.charged = (P.stats.charged || 0) + 1;
+    fx.callout(k >= 1 ? 'FULL CHARGE' : 'CHARGED', '#c99aff');
+    if(fx.windHeavy?.(k,R,n))return;
+    sfx('swing3'); sfx('slam'); shake(0.35 + k * 0.2); stop(0.06);
+    resolveHeavy(k,R,n);
+  }
+  function resolveHeavy(k,R,n,stroke){
+    const angle=stroke?.angle??P.angle;
+    if(!stroke)for (let i = 0; i < 6; i++) slashes().push({ x: P.x, y: P.y - 12, a: angle + i * Math.PI / 3, life: 0.24, max: 0.24, by: P, fin: true, col: k >= 1 ? '#ff6ad5' : '#c99aff' });
+    // One ground ring marks the reach. Leave the hands visible.
+    rings().push({ x: P.x, y: P.y, life: 0.5, max: 0.5, r: R, col: '#c99aff' });
+    if(!stroke)rings().push({ x: P.x, y: P.y, life: 0.32, max: 0.32, r: R * 0.6, col: '#ffffff' });
+    if(!stroke)burst(P.x, P.y - 6, '#c99aff', 18, 110, 0.5, -10);
+    let hit=0;
+    for(const e of enemies()){
+      if(e.dead||e.kind==='hare'||Math.hypot(e.x-P.x,e.y-P.y)>=R+(e.rad||0))continue;
+      const a=Math.atan2(e.y-P.y,e.x-P.x);
+      const o={fin:true,heavy:true,crit:k>=1&&Math.random()<.5,stroke,quiet:!!stroke};
+      if(stroke){
+        if(!fx.meleeDamage(e,n,a,o))continue;
+      }else damage(e,n,a,o);
+      e.kx=Math.cos(a)*260;e.ky=Math.sin(a)*260;
+      if(e.state==='guard')e.state='circle';
+      hit++;
+    }
+    fx.bossHit?.(R,n,stroke);
+    if (hit) addStyle(2); P.stats.charged = (P.stats.charged || 0) + 1;
   }
   /* ---------- the clock ---------- */
   /* ---------- most wanted (v0.93): three named faces a day, one in the city and two hiding out in the island towns ---------- */
@@ -174,6 +195,6 @@ export function initBrawl(api) {
   function pick(x, y, name, look, friends) { if (gang || floor() !== 1) return false; spawn({ x, y }, friends ? ['punk', 'bat'] : ['punk']); if (!gang) return false;
     const th = gangThugs(); if (th[0]) { th[0].gname = name; if (look) th[0].look = { hair: look.hair, style: look.style }; th[0].x = x; th[0].y = y; } aggro(); return true; }
   function ambush(x, y, name) { if (gang || floor() !== 1) return false; spawn({ x, y }, ['bat', 'knife', 'punk']); if (!gang) return false; gang.road = true; const th = gangThugs(); th.forEach((e, i) => { e.gname = i ? 'Road Bandit' : name || 'Bandit Chief'; }); return true; } // a crew waiting on a country road: they leave you alone until you get out
-  return { pick, bounties, zones, ambush, tick, ai, onHit, onDown, counter, finisher, finisherTarget, hold, cancelCharge, view, marks, threat, get charge() { return charging ? chK : 0; }, style: () => style.n ? { n: style.n, pts: style.pts, r: rankOf(style.pts), t: style.t } : null,
+  return { pick, bounties, zones, ambush, tick, ai, onHit, onDown, counter, finisher, finisherTarget, hold, resolveHeavy, cancelCharge, view, marks, threat, get charge() { return charging ? chK : 0; }, style: () => style.n ? { n: style.n, pts: style.pts, r: rankOf(style.pts), t: style.t } : null,
     poi: () => gang && !gang.aggro ? [gang.x / T, gang.y / T] : null, get active() { return !!(gang && gang.aggro); }, spawnNow: () => { gang && clear(false); spawn(); return !!gang; }, get gang() { return gang; } };
 }

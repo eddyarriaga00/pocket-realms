@@ -9,6 +9,7 @@ import {holdAtPost,postShot} from './eclipse/seventh-mark.js';
 import {posts,shift,workplace,station,workStep} from './eclipse/workplaces.js';
 import * as charter from './eclipse/charters.js';
 import {honours,earned,standing,concession,officeRank,saluteLine,houses,reputation,opinion,remember as rememberHouse,recollection,rumor,hearsThreat} from './eclipse/standing.js';
+import {stroke,advanceStroke,registerContact,impact} from './eclipse/contact.js';
 import {trackIndex,walkBack,listenAgain,railHare} from './eclipse/echoes.js';
 import {bankAction,workBank,braid,bridgeMemory,cordHint} from './eclipse/reedbank.js';
 import {outsidePull} from './eclipse/thread.js';
@@ -808,9 +809,19 @@ function setStance(s = '') { if (s && stanceBlocked()) s = '';
   const b = $('#bCrouch'); if (b) { b.classList.toggle('on', !!s); b.classList.toggle('crawl', s === 'crawl'); b.setAttribute('aria-pressed', String(!!s)); b.querySelector('small').textContent = s === 'crawl' ? 'Crawl' : s ? 'Low' : 'Crouch'; }
   document.body.classList.toggle('crouched', !!s); }
 let stanceHold = 0, stanceLong = false;
-function boxingBout(){return rivals.fighting&&rivals.ring.foe.weapon==='fist'&&wepId()==='fist'}
+function parryBout(){
+  return rivals.fighting&&(rivals.ring.foe.weapon==='fist'&&wepId()==='fist'||
+    fieldTiming()&&rivals.ring.foe.weapon==='blade'&&(wepId()==='blade'||wepId()==='twin'));
+}
 function stanceDown() {
-  if(boxingBout()){cancelStance();stanceLong=true;rivals.parry(P);return}
+  if(parryBout()){
+    cancelStance();stanceLong=true;
+    const foe=rivals.ring.foe;
+    if(P.atkCd<=0&&P.dashT<=0){
+      P.angle=Math.atan2(foe.y-P.y,foe.x-P.x);P.face=faceAngle(P.angle);
+    }
+    rivals.parry(P);return;
+  }
   clearTimeout(stanceHold); stanceLong = false; stanceHold = setTimeout(() => { stanceLong = true; setStance(P.stance === 'crawl' ? 'crouch' : 'crawl'); buzz(10); }, 420); }
 function cancelStance() {
   clearTimeout(stanceHold);
@@ -1448,6 +1459,75 @@ const rivals=circuit({tile:T,blocked,say:text=>toast(text,3000),
 const fieldLinks=fieldChain();
 // Only the active shot owns this clock. Quest data never contains camera state.
 let shadeTake=null,shadeGraceUntil=-1;
+// One active physical strike and one queued input (P.buf). Neither is a
+// persistent item. Practice cuts, scripted duels and Hardcore retain their clocks.
+let activeStroke=null;
+function fieldTiming(){
+  return fieldCombat()&&P.stats.lostForest?.mode!=='hardcore'&&!P.riding&&!duel&&!P.car;
+}
+function interruptStroke(){
+  if(!activeStroke)return;
+  activeStroke=null;
+  P.atkT=P.buf=P.lungeT=0;
+}
+function windHeavy(k,radius,power){
+  const id=P.wep;
+  if(!fieldTiming()||G3.indoor||!['fist','blade','twin'].includes(id))return false;
+  if(id==='fist'){fieldForm='over';handBeat++}
+  else fieldForm='';
+  fieldLinks.reset();
+  activeStroke=stroke(P,id,fieldForm,2);
+  activeStroke.charged={k,radius,power};
+  P.buf=0;
+  sfx(id==='fist'?'punch':'swing3');
+  return true;
+}
+function contactFeedback(s){
+  const fx=impact(s);
+  if(!fx)return;
+  if(s.result!=='break'){
+    sfx(fx.sound);stop(fx.stop);
+    if(fx.kick)shake(fx.kick,s.angle,s.heavy?2:1);
+  }
+  buzz(fx.buzz);
+  if(s.result==='block'){
+    burst(P.x+Math.cos(s.angle)*10,P.y-11+Math.sin(s.angle)*10,s.weapon==='fist'?'#e7cdac':'#c3e4ff',6,50,.17);
+  }
+}
+function tickStroke(dt){
+  const s=activeStroke;
+  if(!s)return;
+  if(P.dead||P.art||P.wep!==s.weapon||P.dashT>0||P.swim||!fieldTiming()||
+     (s.ring?s.ring!==rivals.ring:rivals.fighting)||ROOM.quietHome||G3.indoor||HUNT.busy()||CH.cutOn)
+    return interruptStroke();
+  if(advanceStroke(s,dt)){
+    if(s.charged){
+      const {k,radius,power}=s.charged;
+      BRAWL.resolveHeavy(k,radius,power,s);
+    }else if(s.ring){
+      s.result=rivals.strike(P,clock.day,s.weapon,s.read);
+    }else{
+      // Recheck the arc at contact. Keep the authored reach, without
+      // adding a second lunge on top of the step already taken.
+      const offset=11-s.step;
+      resolveMelee(s.weapon,s.fin,s.angle,P.x+Math.cos(s.angle)*offset,P.y-9+Math.sin(s.angle)*offset,
+        s.reach,s.eclipse,s);
+    }
+    if(s.result==='miss'&&!s.ring&&!s.charged){
+      // Spend the last part of a missed swing recovering balance. Keep
+      // the queued tap and combo window through the extra recovery.
+      const delay=s.heavy?.065:.035;
+      P.atkCd+=delay;P.comboT+=delay;
+      if(P.buf>0)P.buf+=delay;
+    }
+    contactFeedback(s);
+  }
+  if(s.offhand&&s.age+1e-8>=s.secondAt){
+    twinContact(s.offhand);
+    s.offhand=null;
+  }
+  if(s.done)activeStroke=null;
+}
 let fieldForm='',handBeat=0,handIndex=0,replyUntil=0;
 const handIndexAfter={check:0,slip:1,return:1,body:3,rise:4,over:5};
 const WS = () => { const s = (P.stats.wep ||= { cur: 'blade', own: ['fist', 'blade'], mag: {}, res: {} }); s.mag ||= {}; s.res ||= {}; if (P.stats.lostForest?.campaign && !(s.own.includes('bow') && s.own.includes('twin') && s.own.includes('charm'))) { for (const k of ['bow', 'twin', 'charm']) if (!s.own.includes(k)) s.own.push(k); s.own.sort((a, b) => WEP_ORDER.indexOf(a) - WEP_ORDER.indexOf(b)); } if (!fitsStory(s.cur)) s.cur = 'fist'; if (!WEP[s.cur] || !s.own.includes(s.cur)) s.cur = 'fist'; return s; };
@@ -1474,7 +1554,7 @@ function equip(id, quiet = false) {
   if(id!=='fist'&&(childActive()||!fitsStory(id)))return;
   const s = WS(); if (!WEP[id] || !s.own.includes(id)) return;
   if (id === s.cur && id !== 'fist' && !quiet) id = 'fist'; // tap the slot you hold to put it away
-  if (id === s.cur) return; cancelStrike(); fieldLinks.reset();replyUntil=0;P.comboT=0; s.cur = id; P.wep = id; P.reloadT = 0; P.atkCd = Math.max(P.atkCd, 0.18); P.buf = 0;
+  if (id === s.cur) return; interruptStroke();cancelStrike(); fieldLinks.reset();replyUntil=0;P.comboT=0; s.cur = id; P.wep = id; P.reloadT = 0; P.atkCd = Math.max(P.atkCd, 0.18); P.buf = 0;
   if (!quiet) sfx(WEP[id].gun ? 'gunDraw' : 'ui');
   hotbar(true); save();
 }
@@ -1733,13 +1813,28 @@ function drawBow() {
 let echoes = [];
 function twinTick(dt) {
   if (!echoes.length) return;
-  for (const o of echoes) { o.t -= dt; if (o.t > 0) continue;
-    slashes.push({ x: P.x, y: P.y - 12, a: o.a + (o.fin ? 0 : 0.5), life: 0.14, max: 0.14, by: P, fin: o.fin, col: PARTY.el() ? EL[PARTY.el()].col : null }); sfx('swing');
-    let hit = false;
-    for (const e of enemies) if (!e.dead && Math.hypot(e.x - o.hx, e.y - 4 - o.hy) < o.reach + (e.rad || 0)) { const crit = Math.random() < o.critP; damage(e, Math.round(o.base * (crit ? 2 + RELIC.cdK() : 1)), o.a, { crit, fin: false }); P.charge = Math.min(100, P.charge + 5); hit = true; }
-    if (boss && boss.phase === 'fight' && Math.hypot(boss.x - o.hx, boss.y - 20 - o.hy) < o.reach + 26) { hitBoss(Math.round(o.base), false, false); hit = true; }
-    if (hit) buzz(6); }
-  echoes = echoes.filter(o => o.t > 0);
+  for(const o of echoes)if((o.t-=dt)<=0)twinContact(o);
+  echoes=echoes.filter(o=>o.t>0);
+}
+function twinContact(o){
+    if(!o.timed||!r3)slashes.push({ x: P.x, y: P.y - 12, a: o.a + (o.fin ? 0 : 0.5), life: 0.14, max: 0.14, by: P, fin: o.fin, col: PARTY.el() ? EL[PARTY.el()].col : null });
+    sfx('swing');
+    const follow=o.timed?{angle:o.a,weapon:'twin',result:'miss'}:null;
+    let hit=false;
+    for(const e of enemies){
+      if(e.dead||Math.hypot(e.x-o.hx,e.y-4-o.hy)>=o.reach+(e.rad||0))continue;
+      const crit=Math.random()<o.critP;
+      const options={crit,fin:false,quiet:o.timed,stroke:follow};
+      const landed=meleeDamage(e,Math.round(o.base*(crit?2+RELIC.cdK():1)),o.a,options);
+      if(follow&&!landed)continue;
+      P.charge=Math.min(100,P.charge+5);hit=true;
+    }
+    if(boss&&boss.phase==='fight'&&Math.hypot(boss.x-o.hx,boss.y-20-o.hy)<o.reach+26){
+      hitBoss(Math.round(o.base),false,false,!!follow);hit=true;
+      if(follow)registerContact(follow,'hit');
+    }
+    if(follow)contactFeedback(follow);
+    else if(hit)buzz(6);
 }
 // Test the full flight segment so fast shots still connect on a slow frame.
 function shotContact(x0,y0,dx,dy,x,y,r){
@@ -1863,7 +1958,13 @@ function attack() {
     P.atkT=.26;P.atkCd=.52;P.combo=P.comboT>0?(P.combo+1)%3:0;P.comboT=1.5;
     if(id==='fist')handBeat++;
     fieldForm=id==='fist'?(rivals.ring.counter?'return':rivals.ring.open>0?'slip':rivals.ring.score===2?'rise':rivals.ring.score===1?'body':'jab'):'';
-    sfx(id==='fist'?'punch':'swing');rivals.strike(P,clock.day,id);return;
+    sfx(id==='fist'?'punch':'swing');
+    if(fieldTiming()&&(id==='blade'||id==='twin'||id==='fist')){
+      rivals.ring.cover=null;
+      activeStroke=stroke(P,id,fieldForm,rivals.ring.counter?3:P.combo,rivals.ring);
+      activeStroke.read=rivals.read(P,id);
+    }else rivals.strike(P,clock.day,id);
+    return;
   }
   if (HUNT.press('cut')||HUNT.busy()) return;
   if (SKATE.on) SKATE.toggle(false); // step off the board to fight
@@ -1871,10 +1972,18 @@ function attack() {
   if (buildOn) { paint(true); return; }
   if (PK.plunge()) return; // gliding: attack turns into a plunge
   if (P.swim) return; // no swinging a blade while you swim
-  if (!P.car && curW().melee && (BRAWL.counter() || BRAWL.finisher())) { P.buf = 0; return; } // a pink "!" means counter; a reeling foe means finish it
+  if (!P.car && curW().melee && (BRAWL.counter() || BRAWL.finisher())) {
+    // Preserve the new reaction's attack timer while canceling a pending blow.
+    if(activeStroke){activeStroke=null;P.lungeT=0}
+    P.buf=0;return;
+  }
   // Keep just one follow-up through the long third beat, even on a slow frame.
   if (P.wep==='fist'&&!P.art&&(P.atkCd>0||P.dashT>0)) {
     P.buf=Math.min(.40,Math.max(.16,P.atkCd||0,P.dashT||0)+.06);
+    return;
+  }
+  if(fieldTiming()&&!P.art&&(P.wep==='blade'||P.wep==='twin')&&(P.atkCd>0||P.dashT>0)){
+    P.buf=Math.max(.16,P.atkCd||0,P.dashT||0)+.06;
     return;
   }
   if (P.atkCd > 0 || P.art) { P.buf = 0.28; return; } // buffered: a tap mid-swing (or mid-art) fires as soon as the swing allows
@@ -1906,7 +2015,7 @@ function doAttack() {
   if(eclipse&&(inReach||awakening(f))&&wepId()!=='blade')equip('blade',true);
   const W = curW(), wid = wepId(); if (W.bow) { drawBow(); return; }
   if (W.spell) { castCharm(); return; }
-  if(wid==='fist')P.buf=0; // A winded attempt consumes the tap, too.
+  if(wid==='fist'||fieldTiming())P.buf=0; // A winded attempt consumes the tap, too.
   if (!spend(wid === 'fist' ? 5 : W.twin ? 11 : P.comboT > 0 && (P.combo + 1) % 3 === 2 ? 14 : 9)) return;
   if (W.gun && !practice(P.stats.lostForest) && !winterGoal(P.stats.lostForest)?.cut) { shoot(); return; }
   P.buf = 0;
@@ -1931,6 +2040,13 @@ function doAttack() {
     handIndex=P.comboT>0?(handIndex+1)%6:0;
     if(boxing)fieldForm=punchForm(handIndex,P.moving);
   }
+  const timed=fieldTiming()&&!lesson&&!gripTarget&&!G3.indoor&&(boxing||wid==='blade'||W.twin);
+  let low=0;
+  if(timed&&tgt&&!tgt.rare&&!tgt.boss&&!tgt.great&&!(tgt.air>0)){
+    if(tgt.kind==='slime')low=1;
+    else if(tgt.kind==='wolf'||tgt.kind==='boar')low=.52;
+  }
+  if(boxing&&low)lunge=clamp(dist(tgt,P)-(15-4*low),0,10);
   P.atkT = fin ? 0.26 : 0.2; P.atkCd = (W.cd || [0.25, 0.3, 0.45])[P.combo]; P.comboT = P.atkCd + 0.45;
   // Footwork lives on the rig. Only close a real gap to an opponent.
   // Cut the strand in place. A normal closing step would put the
@@ -1939,7 +2055,7 @@ function doAttack() {
   P.lungeT = step ? .07 : 0;
   P.lvx = Math.cos(P.angle) * step / .07;
   P.lvy = Math.sin(P.angle) * step / .07;
-  sfx(wid === 'fist' ? 'punch' : fin ? 'swing3' : 'swing'); if(!boxing)shake(0.06);
+  sfx(wid === 'fist' ? 'punch' : fin ? 'swing3' : 'swing'); if(!boxing&&!timed)shake(0.06);
   const reach = (W.reach || 16) + (fin ? 4 : 0), hx = P.x + Math.cos(P.angle) * (11 + lunge), hy = P.y - 9 + Math.sin(P.angle) * (11 + lunge);
   if (FLOOR === 1) PUZ.strike(hx, hy + 9, reach, PARTY.el());
   if(gripTarget){
@@ -1975,10 +2091,42 @@ function doAttack() {
     sfx('bell');
     refreshWinter();
   }
+  if(timed){
+    const link=fieldLinks.start(time,wid,time<replyUntil);
+    replyUntil=0;
+    // A rush already in reach must be caught on the input frame. The
+    // follow-through plays from its contact pose, never from wind-up.
+    const turn=tgt&&intercept(tgt,P,wid);
+    fieldForm=turn?.form||link?.form||fieldForm;
+    activeStroke=stroke(P,wid,fieldForm,turn&&!boxing?3:P.combo);
+    activeStroke.tint=turn?.color||link?.color||(eclipse?'#ceb9ed':EL[PARTY.el()]?.col);
+    Object.assign(activeStroke,{reach,fin,eclipse,low,step:boxing?0:fin?4:2,link});
+    if(turn){
+      activeStroke.age=activeStroke.contact;
+      tickStroke(0);
+    }
+    return;
+  }
+  resolveMelee(wid,fin,P.angle,hx,hy,reach,eclipse,null);
+}
+// A cleave can touch several shields and bodies. Apply each target's
+// damage separately, but play just one response for the strongest contact.
+function meleeDamage(e,n,a,o){
+  const hp=e.hp,shield=e.shield;
+  damage(e,n,a,o);
+  if(!o.stroke)return true;
+  const result=shield?(e.shield?'block':'break'):e.hp<hp?(o.guarded?'block':'hit'):null;
+  if(result)registerContact(o.stroke,result,o.crit&&result==='hit');
+  return result==='hit'||result==='break';
+}
+function resolveMelee(wid,fin,angle,hx,hy,reach,eclipse,s){
+  const W=WEP[wid],f=P.stats.lostForest,boxing=wid==='fist'&&!P.riding;
+  // The 3D rig draws the trail at the real blade tip. Do not also
+  // stamp the old waist-high arc across a low target or a guard.
   if (!eclipse && (wid==='blade'||wid==='twin')) P.edgeColor=EL[PARTY.el()]?.col;
-  else if (wid !== 'fist') slashes.push({ eclipse, x: P.x, y: P.y - 12, a: P.angle, life: fin ? 0.2 : 0.16, max: fin ? 0.2 : 0.16, by: P, fin, bat: wid === 'bat', col: PARTY.el() ? EL[PARTY.el()].col : null });
+  else if (wid!=='fist'&&(!s||!r3)) slashes.push({ eclipse, x: P.x, y: P.y - 12, a: angle, life: fin ? 0.2 : 0.16, max: fin ? 0.2 : 0.16, by: P, fin, bat: wid === 'bat', col: PARTY.el() ? EL[PARTY.el()].col : null });
   const field=fieldCombat() && !P.riding && !duel;
-  const link=field?fieldLinks.start(time,wid,time<replyUntil):null;
+  const link=s?s.link:field?fieldLinks.start(time,wid,time<replyUntil):null;
   replyUntil=0;
   const dashStrike=link?.dashStrike;
   const speed=dashStrike?mastery(P.stats):0;
@@ -1992,17 +2140,23 @@ function doAttack() {
     const turn=eligible&&!counter&&intercept(e,P,wid);
     const special=turn||eligible&&link;
     if(Math.hypot(e.x-hx,e.y-4-hy)>=reach+(e.rad||0)+(special?special.reach:0))continue;
-    const crit = Math.random() < critP, before=e.hp;
-    damage(e, Math.round(base * (special?special.power:1) * (bolt&&special===link?1.25:1) * (crit ? 2 + RELIC.cdK() : 1)), P.angle, { fin: fin || (W.kb && Math.random() < 0.4), crit, el: fin ? PARTY.el() : null, col: special?special.color:fin && PARTY.el() && !crit ? EL[PARTY.el()].col : undefined });
+    const crit = Math.random() < critP, before=e.hp, shield=e.shield;
+    const options={stroke:s,quiet:!!s,fin:fin||!!(W.kb&&Math.random()<.4),crit,el:fin?PARTY.el():null,
+      col:special?special.color:fin&&PARTY.el()&&!crit?EL[PARTY.el()].col:undefined};
+    const landed=meleeDamage(e, Math.round(base * (special?special.power:1) * (bolt&&special===link?1.25:1) * (crit ? 2 + RELIC.cdK() : 1)), angle,options);
+    if(s&&!landed){
+      if(shield||options.guarded)hitSomething=true;
+      continue;
+    }
     hitSomething=true;
-    if(eligible && e.hp<before){
+    if(eligible && e.hp<before&&!options.guarded){
       linked=true;
       // The default third-hit impulse carries a foe beyond the next jab.
       // Keep a little recoil on the setup, then clear space on the sixth hit.
       if(boxing&&!turn&&!dashStrike&&!e.dead){
         const impulse=special?.finish?210:Math.min(fin?62:46,Math.hypot(e.kx,e.ky));
-        e.kx=Math.cos(P.angle)*impulse;
-        e.ky=Math.sin(P.angle)*impulse;
+        e.kx=Math.cos(angle)*impulse;
+        e.ky=Math.sin(angle)*impulse;
       }
       if(turn){
         counter=turn;
@@ -2030,23 +2184,28 @@ function doAttack() {
       if(boxing)handIndex=handIndexAfter[fieldForm]??handIndex;
       float(P.x,P.y-38,technique.name,technique.color,true);
       if(wid==='fist')burst(hx,hy,technique.color,6,46,.22);
-      else slashes.push({x:P.x,y:P.y-12,a:P.angle+.55,life:.21,max:.21,by:P,fin:true,col:technique.color});
+      else if(!s||!r3)slashes.push({x:P.x,y:P.y-12,a:angle+.55,life:.21,max:.21,by:P,fin:true,col:technique.color});
     }
   }else fieldLinks.reset();
   /* paired swords: the short sword follows the long one through the same line a moment later */
-  if (W.twin) echoes.push({ t: fin ? 0.13 : 0.1, hx, hy, reach, base, critP, a: P.angle, fin });
+  if(W.twin){
+    const echo={timed:!!s,hx,hy,reach,base,critP,a:angle,fin};
+    if(s)s.offhand=echo;
+    else {echo.t=fin?.13:.1;echoes.push(echo)}
+  }
   if (duel && duel.t <= 0 && Math.hypot(duel.bot.x - hx, duel.bot.y - 9 - hy) < reach + 3) {
     const b = duel.bot, crit = Math.random() < critP, n = Math.round(base * (crit ? 2 + RELIC.cdK() : 1)); duel.hp -= n; hitSomething = true; b.iT = 0.2;
-    float(b.x, b.y - 30, String(n), crit ? '#48f5d6' : '#ffffff', crit); burst(b.x, b.y - 12, '#e8f3ff', 5, 40, 0.3); sfx('hit'); stop(0.04); shake(0.15, P.angle, 2); move(b, Math.cos(P.angle) * (fin ? 9 : 4), Math.sin(P.angle) * (fin ? 9 : 4));
+    float(b.x, b.y - 30, String(n), crit ? '#48f5d6' : '#ffffff', crit); burst(b.x, b.y - 12, '#e8f3ff', 5, 40, 0.3); sfx('hit'); stop(0.04); shake(0.15, angle, 2); move(b, Math.cos(angle) * (fin ? 9 : 4), Math.sin(angle) * (fin ? 9 : 4));
     if (duel.hp <= 0) endDuel(true);
   }
   const bp = bossPoint();
   if (bp && bossDist(hx, hy) < reach + 12) {
-    const crit = Math.random() < critP; hitBoss(Math.round(base * (crit ? 2 : 1)), false, crit); hitSomething = true;
+    const crit = Math.random() < critP; hitBoss(Math.round(base * (crit ? 2 : 1)), false, crit, !!s); hitSomething = true;
+    if(s)registerContact(s,'hit',crit);
     P.charge = Math.min(100, P.charge + (P.cloak ? 13 : 9) * (P.rested ? 1.2 : 1));
-    stop(crit || fin ? 0.09 : 0.04); shake(fin ? 0.3 : 0.15, P.angle, fin ? 3 : 1.5);
+    if(!s){stop(crit || fin ? 0.09 : 0.04); shake(fin ? 0.3 : 0.15, angle, fin ? 3 : 1.5)}
   }
-  if (hitSomething && fin && path() === 'mender') {
+  if (hitSomething && s?.result!=='block' && fin && path() === 'mender') {
     P.hp = Math.min(P.maxHp, P.hp + 5); float(P.x, P.y - 34, '+5', '#7dffb0'); rings.push({ x: P.x, y: P.y - 6, life: 0.4, max: 0.4, r: 26, col: '#7dffb0' });
     for (const b of bots) if (b.party && dist(b, P) < 90) { b.hp = Math.min(b.max, b.hp + 5); float(b.x, b.y - 34, '+5', '#7dffb0'); }
   }
@@ -2201,7 +2360,7 @@ const SHIELD_WEAK = { pyro: 'hydro', hydro: 'cryo', cryo: 'pyro', electro: 'cryo
 function giveShield(e) { const el = ['pyro', 'hydro', 'cryo', 'electro'][(Math.random() * 4) | 0], hp = Math.round(e.max * 1.2 + 6); e.shield = { el, hp, max: hp }; e.elite = true; }
 function shieldHit(e, n, a, o) {
   const S = e.shield, k = o.el === SHIELD_WEAK[S.el] ? 3 : o.el === S.el ? 0.2 : o.el ? 1 : 0.5, d = Math.max(1, Math.round(n * k)), col = EL[S.el].col; S.hp -= d; e.hit = 0.08; S.flash = 0.25;
-  if (o.by !== 'bot') { float(e.x + rand(-6, 6), e.y - 22, k >= 3 ? 'WEAK ' + d : String(d), k >= 3 ? '#ffffff' : col, k >= 3); if (!o.quiet) { sfx(k >= 3 ? 'crit' : 'block'); stop(0.04); } buzz(6); }
+  if (o.by !== 'bot') { float(e.x + rand(-6, 6), e.y - 22, k >= 3 ? 'WEAK ' + d : String(d), k >= 3 ? '#ffffff' : col, k >= 3); if (!o.quiet) { sfx(k >= 3 ? 'crit' : 'block'); stop(0.04); } if(!o.stroke)buzz(6); }
   if (!S.tip && o.by !== 'bot') { S.tip = 1; if (!(P.stats.shieldTip > 2)) { P.stats.shieldTip = (P.stats.shieldTip || 0) + 1; toast(`${EL[S.el].name} shield: ${SHIELD_TIP[S.el]} breaks it fastest. Swap heroes!`, 3000); } }
   if (S.hp <= 0) { e.shield = null; e.stun = 2.2; e.kx = Math.cos(a) * 160; e.ky = Math.sin(a) * 160; burst(e.x, e.y - 10, col, 30, 130, 0.6, -10); rings.push({ x: e.x, y: e.y, life: 0.5, max: 0.5, r: 40, col });
     callout = { text: 'SHIELD BROKEN', col, life: 1, max: 1 }; sfx('shatter'); shake(0.3, a, 2); stop(0.1); P.stats.shields = (P.stats.shields || 0) + 1; P.charge = Math.min(100, P.charge + 12); }
@@ -2219,15 +2378,22 @@ function damage(e, n, a, o = {}) {
   if (!o.noEl) n = ELEM.apply(e, n, o.el || null, a); else if (e.shred > 0) n = Math.round(n * 1.4); // elements and their reactions
   n = Math.max(1, Math.round(n * BRAWL.onHit(e, n, o))); // poise, guard and stagger
   if (e.great && e.stag > 0) n = Math.round(n * 1.5); /* a staggered great enemy is open: every cut counts half again */
-  if (o.by !== 'bot' && P.rally > 0 && !P.dead && !o.dot) { const h = Math.min(P.rally, Math.max(2, Math.round(n * 0.7))); P.rally -= h; P.hp = Math.min(P.maxHp, P.hp + h); float(P.x, P.y - 46, '+' + h, '#ff6ad5'); }
-  e.hp -= n; e.hit = 0.12; const kb = e.kind === 'thug' ? (e.state === 'down' ? 0 : o.fin ? 170 : 70) : e.kind === 'boar' ? (e.state === 'charge' ? 0 : 50) : o.fin ? 210 : e.kind === 'wolf' ? 70 : 110; e.kx = Math.cos(a) * kb; e.ky = Math.sin(a) * kb;
+  if (!o.guarded && o.by !== 'bot' && P.rally > 0 && !P.dead && !o.dot) { const h = Math.min(P.rally, Math.max(2, Math.round(n * 0.7))); P.rally -= h; P.hp = Math.min(P.maxHp, P.hp + h); float(P.x, P.y - 46, '+' + h, '#ff6ad5'); }
+  e.hp -= n;
+  // Guard still takes chip and poise damage. Only a clean connection
+  // gets the normal flinch, chain and full launch.
+  if(o.guarded&&e.hp>0){
+    e.kx=Math.cos(a)*12;e.ky=Math.sin(a)*12;
+    return;
+  }
+  e.hit = 0.12; const kb = e.kind === 'thug' ? (e.state === 'down' ? 0 : o.fin ? 170 : 70) : e.kind === 'boar' ? (e.state === 'charge' ? 0 : 50) : o.fin ? 210 : e.kind === 'wolf' ? 70 : 110; e.kx = Math.cos(a) * kb; e.ky = Math.sin(a) * kb;
   if (e.kind === 'wolf' && e.state === 'crouch') { e.state = 'recover'; e.st = 0.5; } // a hit interrupts the lunge
   if (o.by !== 'bot') {
     chain.n++; chain.t = 2.6; chain.pop = 1;
     if (chain.n % 10 === 0) { P.charge = Math.min(100, P.charge + 8); float(P.x, P.y - 40, chain.n + ' HIT CHAIN', '#8fd3ff', true); }
     float(e.x + rand(-7, 7), e.y - 14 - rand(0, 5), o.crit ? 'CRIT ' + n : String(n), o.col || (o.crit ? '#48f5d6' : o.fin ? '#ffffff' : '#92f9e7'), o.crit || o.fin || !!o.col);
     if (!o.quiet) { sfx(o.crit ? 'crit' : 'hit'); stop(o.crit ? 0.09 : o.fin ? 0.1 : 0.045); shake(o.crit || o.fin ? 0.25 : 0.12, a, o.fin ? 3 : 1.5); }
-    buzz(o.crit ? 15 : 8);
+    if(!o.stroke)buzz(o.crit ? 15 : 8);
   }
   burst(e.x, e.y - 4, KIND[e.kind].col, 4, 40, 0.35); impacts.push({ x: e.x, y: e.y - 5, life: 0.14, max: 0.14, big: o.crit || o.fin });
   if (e.kind === 'thug' && e.hp <= 0 && !e.dead) { e.dead = true; if (!BRAWL.onDown(e)) { leaveLoot(e); P.stats.kills++; RELIC.onKill(); petGain(); checkQuest(); } return; }
@@ -2367,7 +2533,7 @@ function hurt(n, fx, fy, cause = 'Combat', yieldAt = null) {
     toast('Thrown from the saddle!');
   }
   if(n>0){
-    fieldLinks.reset();
+    interruptStroke();fieldLinks.reset();
     if(P.wep==='fist')handIndex=-1;
   }
   P.hp -= n; P.iT = P.breathIT ? 1.6 : 0.8; P.breathIT = 0; P.hurtFlash = 0.25; if (boss?.phase==='fight' && boss.meter) boss.meter.took += n; chain.n = 0; chain.t = 0; const a = Math.atan2(P.y - fy, P.x - fx);
@@ -2387,6 +2553,7 @@ function dash() {
   const [ix, iy] = moveIn(); // the way the stick points (relative to the camera), else the way you face
   P.dashA = Math.hypot(ix, iy) > 0.2 ? Math.atan2(iy, ix) : P.angle;
   const swift=fieldCombat()&&!P.riding&&!duel&&fieldLinks.dash(time,wepId());
+  interruptStroke();
   if(P.wep==='fist'){P.buf=0;P.atkT=0}
   P.dashT = 0.16; if (tires()) P.rollT = 0.3; RELIC.onDash(); P.dashCd = (PARTY.el() === 'electro' ? 0.45 : 0.7) * (P.stats.echoEnd === 'relay' ? 0.8 : 1); P.lungeT = 0; burst(P.x, P.y, '#dfe9f5', 6, 30, 0.3, 0); sfx('dash'); buzz(12);
   if(swift){
@@ -2647,12 +2814,12 @@ function retireBossAttacks(){
   // The brigade's fires have their own timer and remaining count.
   flames=flames.filter(f=>f.evt);
 }
-function hitBoss(n, bot = false, crit = false) {
+function hitBoss(n, bot = false, crit = false, quiet = false) {
   if (!boss || boss.phase !== 'fight') return;
   // Credit only remaining health, including fractional hits from helpers.
   n=Math.min(n,boss.hp);
   boss.hp -= n; const m = (boss.meter ||= { you: 0, them: 0, took: 0, t0: time }); m[bot ? 'them' : 'you'] += n;
-  if (!bot) { impacts.push({ x: boss.x + rand(-8, 8), y: boss.y - rand(20, 44), life: 0.16, max: 0.16, big: crit }); boss.hit = 0.1; sfx(crit ? 'crit' : 'hit'); float(boss.x + rand(-10, 10), boss.y - 52, crit ? Math.ceil(n) + '!' : String(Math.ceil(n)), crit ? '#48f5d6' : n > 10 ? '#bfe6ff' : '#92f9e7', crit || n > 10); }
+  if (!bot) { impacts.push({ x: boss.x + rand(-8, 8), y: boss.y - rand(20, 44), life: 0.16, max: 0.16, big: crit }); boss.hit = 0.1; if(!quiet)sfx(crit ? 'crit' : 'hit'); float(boss.x + rand(-10, 10), boss.y - 52, crit ? Math.ceil(n) + '!' : String(Math.ceil(n)), crit ? '#48f5d6' : n > 10 ? '#bfe6ff' : '#92f9e7', crit || n > 10); }
   if (!boss.rage && boss.hp < boss.max / 2 && (boss.hp>0||P.stats.lostForest?.mode==='hardcore')) {
     boss.rage = true; sfx('roar'); shake(0.6); flash = 0.25; banner('HALF HEALTH', 'ENRAGED', vigilEntry()?(boss.kind==='stag'?'Two charges now. Save a second dodge.':'It moves faster. Watch for shades.'):'It moves faster now. Watch the tells.', 'warn', 2000);
     for (let i = 0; i < 3; i++) rings.push({ x: boss.x, y: boss.y - 10, r: 40 + i * 24, max: 0.5 + i * 0.15, life: 0.5 + i * 0.15, col: boss.kind === 'stag' ? '#ff8a3a' : '#7be08f' });
@@ -3132,7 +3299,7 @@ function travel(f) {
   }, () => enterFloor(f));
 }
 function enterFloor(f) {
-  fieldLinks.reset();
+  interruptStroke();fieldLinks.reset();
   if (trial) endTrial(false); if (rift) endRift(false);
   if (RESCUE.on) RESCUE.end();
   P.floors[FLOOR] = floorData();
@@ -3638,7 +3805,7 @@ function use(a0) {
     if(!rivals.fighting&&!['blade','twin','fist'].includes(wepId())){
       toast('Choose fists or a blade in Skills first.');return;
     }
-    rivals.enter(P,a.bout);replyUntil=0;if(rivals.fighting)setStance('');fieldLinks.reset();P.buf=0;P.artBufT=0;renderUsePrompt();return;
+    interruptStroke();rivals.enter(P,a.bout);replyUntil=0;if(rivals.fighting)setStance('');fieldLinks.reset();P.buf=0;P.artBufT=0;renderUsePrompt();return;
   }
   if(birchSignal||windowLanding)return;
   if(a.bank){
@@ -7123,7 +7290,9 @@ const MENU = {
     const hands=fieldCombat()?'<div class="uses fieldWeapons" aria-label="Weapons">'+OF_THE_AGE.filter(k=>WS().own.includes(k)).map(k=>`<button data-stance="${k}" aria-pressed="${wepId()===k}">${wepName(k)}</button>`).join('')+'</div>':'';
     const guide=fieldCombat()?`<details class="fieldGuide"><summary>Field combat · Combos &amp; fear</summary>
       <p><b>Turn the Edge</b> · Meet a charging boar or lunging wolf with a sword strike just before contact. Bare hands stop the rush with a Shoulder Check. Both ready your dash sooner.</p>
-      <p><b>Fists</b> · Tap for a jab, cross and hook. Walk as you strike for a stepping jab, body cross and shovel hook. Land three hits, then keep tapping for Liver Hook, Rising Fist and Falling Hammer. The last blow drives your foe back. Dash between blows for a Slip Cross instead. After a perfect dodge, punch within 0.9s for a Rolling Counter. In fist bouts tap Parry (Ctrl) just before impact, then attack on Counter. An early parry leaves you exposed.</p>
+      <p><b>Fists</b> · Tap for a jab, cross and hook. Walk as you strike for a stepping jab, body cross and shovel hook. Land three hits, then keep tapping for Liver Hook, Rising Fist and Falling Hammer. The last blow drives your foe back. Dash between blows for a Slip Cross instead. After a perfect dodge, punch within 0.9s for a Rolling Counter.</p>
+      <p><b>Timing</b> · Step into reach before you swing. A miss takes longer to recover. Tap during recovery to queue one blow, or dash to cancel it. Hold to break a guard.</p>
+      <p><b>Sparring</b> · In fist and sword bouts match your opponent’s weapon. Tap Parry (Ctrl) just before impact, then attack on Counter. An early parry leaves you exposed.</p>
       <p><b>Quickstep</b> · Land two blows, then dash. You can dash again after 0.22 seconds. Each step costs stamina. Ask Ilsa or Bram to coach a practice bout.</p>
       <p><b>Briar Cross</b> · Land a melee hit, dash, then strike again within 0.65 seconds for a stronger cut.</p>
       <p><b>Reaping Arc</b> · Keep landing hits after your third swing. The fourth reaches farther and can catch a group.</p>
@@ -7752,6 +7921,8 @@ function updateScore(){
 
 /* ---------- update (fixed step) ---------- */
 function update(dt) {
+  if(activeStroke&&(P.dead||P.art||CH.cutOn||ROOM.quietHome||G3.indoor||HUNT.busy()||P.swim))
+    interruptStroke();
   if(started)assignRoadPosts();
   time += dt;
   if(windowLanding){
@@ -7865,7 +8036,7 @@ function update(dt) {
     const grief = childActive() && !!childBeat()?.graves; if (grief) { ix *= .62; iy *= .62; P.dashT = 0; P.dashBuf = 0; } /* nobody runs to a burial */
     P.moving = mag > 0.02 || P.dashT > 0; // the stick is already dead-zoned and curved, so any input at all is a step
     const boxing=P.wep==='fist'&&!P.riding&&P.comboT>0&&!rivals.fighting;
-    if (mag > 0.02 && (P.atkT <= 0 || (boxing&&!P.target&&!duel&&!boss))) { P.angle = Math.atan2(iy, ix); P.face = faceAngle(P.angle); }
+    if (mag > 0.02 && !rivals.ring?.parried && (P.atkT <= 0 || (boxing&&!P.target&&!duel&&!boss))) { P.angle = Math.atan2(iy, ix); P.face = faceAngle(P.angle); }
     const road = walls.some(w => w.piece === 'path' && !w.gone && Math.abs(w.x - P.x) < 8 && Math.abs(w.y - 4 - P.y) < 8); // paths are quick to walk
     // sprint (full tilt, or Shift / B held): a tenth faster, only out of a fight and never mid-swing or in the saddle
     const fight = !!boss || enemies.some(e => !e.dead && e.kind !== 'hare' && e !== HUNT.state.h && Math.abs(e.x - P.x) < 90 && Math.abs(e.y - P.y) < 90);
@@ -7875,7 +8046,7 @@ function update(dt) {
         !buildOn&&!kitPlan&&!P.art&&!roadRing&&!RACE.on&&!WANTED.stars;
       if(rivals.fighting&&(raid||fight))
         toast(raid?'Gate break. The bout is called off. No result recorded.':'Danger nearby. The bout is called off. No result recorded.');
-      rivals.tick(P,dt,clock.day,npcs,clear);
+      rivals.tick(P,dt,clock.day,npcs,clear,activeStroke?.read==='hit'&&!activeStroke.result);
     }
     if (P.stance && (stanceBlocked() || P.dashT > 0 || (P.jz || 0) > 0 || P.atkT > 0 || P.castT > 0)) setStance(''); /* a jump, roll, blow or mount stands him up */
     // Sample once even when blocked, so a previous full push cannot
@@ -7951,6 +8122,7 @@ function update(dt) {
         if (P.sprintK > 0.6) burst(P.x, P.y, '#e8e2d0', 2, 16, 0.3, 0);
       }
     }
+    if(activeStroke)tickStroke(dt);
     reloadTick(dt); bowTick(dt); twinTick(dt); greatTick(dt); duskTick(dt); sealTick(dt); P.aimT = (P.aimT || 0) - dt; P.shotT = (P.shotT || 0) - dt; for (const t of tracers) t.life -= dt; tracers = tracers.filter(t => t.life > 0);
     P.atkT -= dt; P.atkCd -= dt; P.dashCd -= dt; P.iT -= dt; if (P.rollT > 0) P.rollT -= dt; if (P.breathCd > 0) P.breathCd -= dt; if (P.rally > 0 && (P.rallyT -= dt) <= 0) P.rally = 0; P.hurtFlash -= dt; P.comboT -= dt; P.buf -= dt; P.dashBuf -= dt;
     if (buildOn) {
@@ -7961,7 +8133,7 @@ function update(dt) {
     }
     else if(rivals.fighting||P.swim||ROOM.quietHome||HUNT.busy())cancelStrike();
     else if (BRAWL.hold(dt, holdAtk || keys.Space || keys.KeyJ, curW().melee && !P.riding)) P.buf = 0; // holding: a charged attack builds
-    else if ((P.buf > 0 || holdAtk || keys.Space || keys.KeyJ) && P.atkCd <= 0 && !(P.wep==='fist'&&P.dashT>0)) doAttack();
+    else if ((P.buf > 0 || holdAtk || keys.Space || keys.KeyJ) && P.atkCd <= 0 && !((P.wep==='fist'||fieldTiming())&&P.dashT>0)) doAttack();
     if (P.dashBuf > 0 && P.dashCd <= 0) dash();
     updateSurvival(dt);
   } else if (revive) updateRevive(dt);
@@ -9461,7 +9633,7 @@ function hud(dt) {
       document.body.classList.toggle('sparring',ba._sparring);
     }
     ba.classList.toggle('ringReady',rivals.ready);
-    const parry=boxingBout();
+    const parry=parryBout();
     if(ba._parry!==parry){
       ba._parry=parry;
       const btn=hudNodes.bCrouch;
@@ -10199,7 +10371,13 @@ const BRAWL = initBrawl({ P, T, warded, sfx, toast, float, burst, shake, stop, s
   stam: () => P.stam ?? 100, power: () => { const W = curW(); return ((W.dmg && !W.gun ? W.dmg + Math.floor(P.lvl / 3) : BLADE_DMG[P.blade]) + bonus('dmg') + RELIC.atk()) * pathDmg() * WISH.dmgK() * RELIC.atkK(); },
   feed: k => FEED.event(k),
   fx: { face: a => faceAngle(a), slow: s => { slow = Math.max(slow, s); }, flash: f => { flash = Math.max(flash, f); }, callout: (text, col) => { callout = { text, col, life: 1.1, max: 1.1 }; }, useStam: n => { P.stam = Math.max(0, (P.stam ?? 100) - n); },
-    skill: (k, n) => SK.gain(k, n), bossHit: (R, n) => { if (boss && boss.phase === 'fight' && Math.hypot(boss.x - P.x, boss.y - P.y) < R + 24) hitBoss(n); }, cut: cutPlay } });
+    skill: (k, n) => SK.gain(k, n), windHeavy, meleeDamage,
+    bossHit(R,n,s){
+      if(boss&&boss.phase==='fight'&&Math.hypot(boss.x-P.x,boss.y-P.y)<R+24){
+        hitBoss(n,false,false,!!s);
+        if(s)registerContact(s,'hit');
+      }
+    },cut:cutPlay } });
 CV = initConvo({ P, T, sfx, toast, float, save, gainXP, bond: BOND, lvl: () => SK.lvl('charm'), mood: () => LIFE.mood(), day: () => clock.day, skill: (k, n) => SK.gain(k, n),
   inv: () => renderInv(), places: () => gpsPlaces(), place: s => gpsPlaces().find(p => p.name.includes(s)), mark: m => { setMark(m); mapRoute(1); },
   portrait: (cv, c) => face(cv, c.kind === 'npc' ? (c.who.look || {}) : c.w.look, c.kind === 'npc' ? { bust: 1, extra: npcX(c.who) } : { bust: 1 }),
@@ -11615,6 +11793,7 @@ function leaveFieldCombat(f){
   enemies=enemies.filter(e=>e.kind==='hare'||e.hunter||e.forestShade||e.gang||
     e.wb||e.wbPart||e.ramp||e.trial||e.rift||e.spire);
   P.target=null;
+  interruptStroke();
   P.lungeT=P.comboT=P.atkT=replyUntil=0;
   P.art=null;
   fieldLinks.reset();
@@ -13605,6 +13784,7 @@ const G3 = {
   get bracingBlade(){
     return !!shadeTake&&shadeTake.cut==null&&!paused&&!P.moving&&awakening(P.stats.lostForest);
   },
+  get stroke(){return activeStroke||rivals.ring?.cover},
   get handBeat(){return handBeat},
   get fieldGuard(){return P.comboT>0&&P.wep==='fist'&&!P.car&&!P.riding&&!P.swim&&!P.pk&&!P.jT&&!P.dead&&!P.art},
   get fieldForm(){return P.wep==='fist'||fieldCombat()?fieldForm:''},
@@ -14183,6 +14363,8 @@ window.render_game_to_text = () => JSON.stringify({ started, paused, lost, failu
   fieldGuide:!!document.querySelector('#ecPause .trailHelp'),
   privateSystem:document.querySelector('.systemReveal[open]')?'awakening':document.querySelector('.veilSheet,#bag.open .veilBook[open]')?'record':null,
   forest:P.stats.lostForest,safeZone:warded(),cityTraffic:r3?.streetReport?.(),trafficStop:WATCH.stop,relay:RELAY.status(),travelMode: mobility(), weather: clock.front?.kind, rain:clock.intensity, phone:phoneOpen(), map:$('#map').classList.contains('open'), coordinates: 'world pixels, right and down positive', x: P.x, y: P.y, hp: P.hp, clock: clock.t, input,
+  strike:activeStroke?{weapon:activeStroke.weapon,result:activeStroke.result||'windup',
+    progress:+activeStroke.u.toFixed(3),cut:activeStroke.cut,queued:P.buf>0}:null,
   boxing:P.wep==='fist'&&!sceneHandsBusy()&&P.comboT>0?{form:fieldForm,guard:G3.fieldGuard,queued:P.buf>0,beat:handBeat}:null,
   driving: P.car ? { speed:P.car.v, heading:P.car.a, cruise:P.car.cruise||0, proximity:P.car.proximity||0, trip:P.car.trip||0, steering:P.car.steer, pedals:drivePad } : null,
   guidance: MAP.guide ? { kind:MAP.guide.quest ? 'quest':'pin', metres:MAP.route ? mapMetres(routeLen(MAP.route)) : null } : null });

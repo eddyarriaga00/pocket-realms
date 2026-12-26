@@ -1589,7 +1589,7 @@ export function animate(ch, dt, st = {}) {
   const ring=st.ring;
   if(ring){
     const active=ring.u>0&&ring.u<1;
-    if(ring.weapon==='blade'){
+    if(ring.weapon==='blade'||ring.weapon==='twin'){
       if(active){
         if(!(ch.swingT>0)||ch.swingCut!==ring.cut)startCut(ch,1,ring.cut);
       }else ch.swingT=0;
@@ -1604,7 +1604,7 @@ export function animate(ch, dt, st = {}) {
   if (ch.swingT > 0) {
     if (sw) sw.userData.rest();
     if (melee) fist(ch, 'R', 1);
-    cutPose(ch, dt, sp, !!st.air, st.art,ring?.u);
+    cutPose(ch, dt, sp, !!st.air, st.art,ring?.u,ring);
   } else {
     if (sw && ch.swingT > -1) { sw.userData.rest(); ch.swingT = -1; }
     // Fingers close on whatever the hand holds and hang loose when it is empty.
@@ -1618,7 +1618,7 @@ export function animate(ch, dt, st = {}) {
       }else{
         ch.boxW=(ch.boxW||0)+((st.boxing?1:0)-(ch.boxW||0))*Math.min(1,dt*(st.boxing?18:12));
         if(!st.boxing&&ch.boxW<.015)ch.boxW=0;
-        hookPose(ch,ring?0:dt,ch.boxW,st.air||st.aerial?0:Math.max(0,1-sp/1.65));
+        hookPose(ch,ring?0:dt,ch.boxW,st.air||st.aerial?0:Math.max(0,1-sp/1.65),ring);
       }
     }
     const boxing=ch.hookT>0||ch.boxW>.25;

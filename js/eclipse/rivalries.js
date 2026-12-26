@@ -61,7 +61,7 @@ export function speedBook(stats){
   return `<details class="fieldGuide speedBook"><summary>Speedster · ${current[1]} · ${xp}/45${xp>=18?` · <span data-discipline>${disciplineName(stats)}</span>`:''}</summary>
     <p>Gain 1 mark for Quickstep, a rush counter or a perfect dodge in the wild. Each road pairing awards 3 marks for your first win of the day.</p>
     ${ranks.map(([at,name,tip])=>`<p><b>${xp>=at?'✦':at+' ·'} ${name}</b> · ${tip}</p>`).join('')}
-    ${xp>=18?`<div class="uses"><button data-school="wind" aria-pressed="${stats.footwork.school!=='bolt'}">Wind · cheaper dashes</button><button data-school="bolt" aria-pressed="${stats.footwork.school==='bolt'}">Bolt · stronger dash strikes</button></div><p>Wind saves 3 stamina per dash. Bolt adds 25% damage to dash strikes.</p>`:''}
+    ${xp>=18?`<div class="uses"><button data-school="wind" aria-pressed="${stats.footwork.school!=='bolt'}">Wind · cheaper dashes</button><button data-school="bolt" aria-pressed="${stats.footwork.school==='bolt'}">Bolt · stronger dash strikes</button></div><p>Wind saves 3 stamina per dash and speeds up moving strikes. Bolt adds 25% damage to dash strikes.</p>`:''}
   </details>`;
 }
 export function rivalryBook(stats,day){
@@ -166,10 +166,10 @@ export function circuit({tile,blocked,say,signal,sound,save,reward,random=Math.r
     }
     if(a.press>0)a.press=Math.max(0,a.press-dt*tile*1.8);
   }
-  function point(p,day,player){
+  function point(p,day,player,voiced=false){
     const b=ring,a=b.foe;
     if(player){a.hit++;a.u=0;b.score++}else a.points++;
-    sound('hit');signal(a,player?'Touch!':'Tagged');
+    if(!voiced)sound('hit');signal(a,player?'Touch!':'Tagged');
     if(!player)b.recoil++;
     b.counter=false;b.wind=0;b.rest=1.05;b.open=0;a.stance=player?'stag':'guard';a.dash=false;
     if(b.score===3||a.points===3)finish(p,day,player?-1:b.pair.indexOf(a));
@@ -177,6 +177,16 @@ export function circuit({tile,blocked,say,signal,sound,save,reward,random=Math.r
   function spar(p,dt,day){
     const b=ring,a=b.foe,d=distance(a,p);
     b.guardCd=Math.max(0,b.guardCd-dt);
+    if(b.cover){
+      const c=b.cover;
+      c.age+=dt;
+      const rise=clamp(c.age/.09),drop=clamp((c.age-c.hold)/.12);
+      c.u=(c.weapon==='fist'?.47:.205)*rise*(1-drop);
+      if(drop===1||p.dashT>0||p.wep!==c.weapon){
+        b.cover=null;b.parried=false;
+      }
+    }
+    if(a.brace>0)a.brace=Math.max(0,a.brace-dt);
     if(b.rest>0||b.open>0)followThrough(a,dt);
     if(b.rest>0){b.rest-=dt;return}
     if(b.open>0){b.open-=dt;if(b.open<=0)b.counter=false;a.stance='stag';return}
@@ -191,7 +201,7 @@ export function circuit({tile,blocked,say,signal,sound,save,reward,random=Math.r
         b.wind=0;a.attack++;a.stance=null;a.after=0;
         sound(a.weapon==='blade'?'swing':'punch');
         if(b.parried){
-          b.parried=false;b.counter=true;b.open=.94;signal(a,'Counter!');sound('punch');
+          b.parried=false;b.counter=true;b.open=.94;signal(a,'Counter!');sound(steel?'bladeBind':'guardCatch');
         }else if(d<(a.weapon==='blade'?25:19)&&!(p.dashT>0))point(p,day,false);
         else {b.open=1.05;signal(a,'Open!')}
       }
@@ -215,7 +225,7 @@ export function circuit({tile,blocked,say,signal,sound,save,reward,random=Math.r
     get ring(){return ring},
     get fighting(){return !!ring?.joined&&!ring.done},
     clear,
-    tick(p,dt,day,npcs,allowed){
+    tick(p,dt,day,npcs,allowed,committed=false){
       if(owner!==p.stats){owner=p.stats;clear()}
       if(!allowed){if(ring)clear();return}
       if(!ring){if((wait-=dt)<=0){wait=1;spawn(p,npcs)}return}
@@ -228,7 +238,9 @@ export function circuit({tile,blocked,say,signal,sound,save,reward,random=Math.r
       ring.age+=dt;
       if(ring.joined){
         if(ring.age>60){say('Time called · Draw');clear(20);return}
-        spar(p,dt,day);
+        // Honor a clean read made just before the end of the counter
+        // window. The foe can still be missed if the player moves away.
+        if(!committed)spar(p,dt,day);
       }else spectators(p,dt,day);
     },
     prompt(p){
@@ -253,17 +265,26 @@ export function circuit({tile,blocked,say,signal,sound,save,reward,random=Math.r
     },
     parry(p){
       const b=ring;
-      if(!this.fighting||b.foe.weapon!=='fist'||b.guardCd>0||b.rest>0||b.open>0||p.atkCd>0||p.dashT>0)return;
+      if(!this.fighting||b.guardCd>0||b.rest>0||b.open>0||p.atkCd>0||p.dashT>0)return;
       b.guardCd=.72;b.deflect++;
-      b.parried=b.wind>0&&b.wind<=.42&&distance(p,b.foe)<=20;
+      b.parried=b.wind>0&&b.wind<=.42&&distance(p,b.foe)<=(b.foe.weapon==='blade'?26:20);
+      if(p.wep)b.cover={weapon:p.wep,form:'parry',angle:p.angle,cut:3,
+        u:.001,age:0,hold:b.parried?b.wind+.075:.14};
       if(!b.parried)signal(p,'Too early');
     },
-    strike(p,day,id){
+    read(p,id){
+      if(!this.fighting||ring.rest>0||distance(ring.foe,p)>(id==='fist'?22:30))return 'miss';
+      return this.ready?'hit':'block';
+    },
+    strike(p,day,id,read){
       const b=ring;
-      if(!this.fighting||b.rest>0)return;
-      if(distance(b.foe,p)>(id==='fist'?22:30)){signal(p,'Closer');return}
-      if(this.ready)point(p,day,true);
-      else {signal(b.foe,'Guard');sound('swing')}
+      if(!this.fighting||b.rest>0)return 'miss';
+      if(read==='miss'||distance(b.foe,p)>(id==='fist'?22:30)){signal(p,'Closer');return 'miss'}
+      if(read?read==='hit':this.ready){point(p,day,true,!!read);return 'hit'}
+      signal(b.foe,'Guard');
+      b.foe.brace=.16;
+      if(!read)sound('block');
+      return 'block';
     },
     get ready(){
       const b=ring;
