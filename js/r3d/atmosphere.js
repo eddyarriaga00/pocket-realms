@@ -100,3 +100,52 @@ export function createSky(rnd) {
   }
   return {sky,uniforms:skyU,weather};
 }
+
+// One camera-facing ribbon, instanced once per falling drop. The CPU supplies
+// only the head position. The tail follows the same wind vector for all drops.
+export function createRain(count,noise) {
+  const geo=new T.InstancedBufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute([
+    -1,1,0, 1,1,0, -1,0,0, 1,0,0
+  ],3));
+  geo.setIndex([0,2,1,1,2,3]);
+  const heads=new T.InstancedBufferAttribute(new Float32Array(count*3),3);
+  const sizes=new T.InstancedBufferAttribute(new Float32Array(count),1);
+  for(let i=0;i<count;i++)sizes.setX(i,noise(i,9));
+  geo.setAttribute('dropPosition',heads.setUsage(T.DynamicDrawUsage));
+  geo.setAttribute('dropSize',sizes);
+  geo.instanceCount=0;
+  const uniforms={uOp:{value:0},uCol:{value:new T.Color('#cfe2f6')},tail:{value:new T.Vector3()}};
+  const mat=new T.ShaderMaterial({
+    uniforms,transparent:true,depthWrite:false,fog:false,
+    vertexShader:`
+      attribute vec3 dropPosition;
+      attribute float dropSize;
+      uniform vec3 tail;
+      varying vec2 streak;
+      void main(){
+        float end=position.y;
+        vec3 p=dropPosition+tail*end*(.68+.49*dropSize);
+        vec4 mv=modelViewMatrix*vec4(p,1.);
+        float depth=max(0.,-mv.z);
+        float width=(.0048+.00145*depth)*(.83+.32*dropSize);
+        mv.x+=position.x*width*(1.-.57*end);
+        streak=vec2(position.x,(1.-end)*(.55+.45*dropSize)*smoothstep(.75,2.3,depth));
+        gl_Position=projectionMatrix*mv;
+      }`,
+    fragmentShader:`
+      uniform float uOp;
+      uniform vec3 uCol;
+      varying vec2 streak;
+      void main(){
+        float edge=1.-streak.x*streak.x;
+        gl_FragColor=vec4(uCol,uOp*streak.y*edge);
+      }`
+  });
+  const mesh=new T.Mesh(geo,mat);
+  mesh.name='Windblown rain';
+  mesh.frustumCulled=false;
+  mesh.visible=false;
+  mesh.renderOrder=4;
+  return mesh;
+}

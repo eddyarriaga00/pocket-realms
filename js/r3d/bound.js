@@ -83,7 +83,7 @@ async function loadBeast(wolf){
     });
     const start=head.position.clone(),base=body.position.y;
     let phase=0,run=0,crouch=0,gape=0;
-    return {root,mats:[fur,eyes],tick(e,dt,t,speed=0){
+    return {root,mats:[fur,eyes],tick(e,dt,t,speed=0,options={}){
       // Follow combat's own timers so a hit cancels the anticipation pose.
       const wind=wolf?(e.state==='crouch'?1-e.st/.45:0):(e.sw>0?Math.max(0,1-e.sw/(e.swMax||.42)):0);
       const leap=wolf?(e.state==='lunge'?Math.sin(Math.PI*e.st/.36):0):(e.sd>0?Math.sin(Math.PI*e.sd/.26):0);
@@ -91,19 +91,23 @@ async function loadBeast(wolf){
       run+=(Math.min(1,speed*.38)-run)*ease;
       phase+=dt*(4+Math.min(12,speed*2.7));
       crouch+=(wind-crouch)*ease;
+      // The first strike breaks the tether. The jaw opens before the
+      // shoulders recoil. Normal lunges and the wolf use their usual poses.
+      const dtCut=options.gentle||e.severAt==null?1:t-e.severAt;
+      const recoil=dtCut<.75 ? Math.sin(Math.PI*Math.sqrt(Math.max(0,dtCut)/.75)) : 0;
       const recovery=wolf?e.state==='recover':e.sr>0;
       const target=leap>0?Math.max(0,1-leap*leap):recovery?.06:wind;
       gape+=(target-gape)*(1-Math.exp(-dt*(leap?36:16)));
-      jaw.rotation.x=.045+gape*(wolf?.56:.83)+.026*Math.sin(t*5);
+      jaw.rotation.x=.045+.48*recoil+gape*(wolf?.56:.83)+.026*Math.sin(t*5);
       const breath=.021*Math.sin(t*2.9);
       const flinch=Math.min(1,(e.hit||0)/.12);
       const dip=breath-.18*crouch+.044*run*Math.cos(2*phase);
       root.position.y=.146*leap;
       body.position.y=base+dip;
-      body.rotation.x=.129*crouch-.085*leap;
-      head.position.set(start.x,start.y+dip-.107*crouch,start.z-.13*flinch-.142*crouch+.085*leap);
-      head.rotation.x=-.23*flinch+.054*Math.sin(t*2.3)+.24*crouch-.175*leap;
-      head.rotation.z=(wolf?.08:.28)*crouch-.09*flinch;
+      body.rotation.x=.129*crouch-.085*leap-.09*recoil;
+      head.position.set(start.x,start.y+dip-.107*crouch+.145*recoil,start.z-.24*recoil-.13*flinch-.142*crouch+.085*leap);
+      head.rotation.x=-.36*recoil-.23*flinch+.054*Math.sin(t*2.3)+.24*crouch-.175*leap;
+      head.rotation.z=(wolf?.08:.28)*crouch-.09*flinch-.17*recoil;
       head.rotation.y=.058*Math.sin(t*2.08)*(1-run)*(1-crouch);
       if(wolf){
         tail.position.y=1.104+dip*.65;
@@ -111,7 +115,7 @@ async function loadBeast(wolf){
       }
       tail.rotation.y=.33*Math.sin(t*2.1+run);
       tail.rotation.x=.12*Math.sin(t*3.2)-.27*crouch;
-      eyes.emissiveIntensity=.33+2.45*wind;
+      eyes.emissiveIntensity=.33+2.45*wind+.95*recoil;
       for(const {hip,paw,sign,front} of legs){
         const stance=sign*Math.sin(phase)*run;
         const lift=Math.max(0,sign*Math.cos(phase))*run;

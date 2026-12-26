@@ -21,7 +21,7 @@ import {recipeBook} from './eclipse/recipe-book.js';
 import {slotWriter,protectedSlot} from './save-guard.js';
 import {frontier,outposts,outlandHit,outlandClutter} from './eclipse/outlands.js';
 import {groundPace,stanceGain,horseGait} from './locomotion.js';
-import {movingShot,springShot,railShot} from './eclipse/director.js';
+import {movingShot,springShot,railShot,gripShot} from './eclipse/director.js';
 import {waitingMare} from './eclipse/settlement.js';
 import {fixedSteps, arriveAtGate, keepLive, recordPosition} from './simulation.js';
 import { bindHold } from './hold-input.js';
@@ -1373,6 +1373,8 @@ const rivals=circuit({tile:T,blocked,say:text=>toast(text,3000),
   },
   sound:key=>sfx(key),save:()=>save(),reward:trainSpeed});
 const fieldLinks=fieldChain();
+// Only the active shot owns this clock. Quest data never contains camera state.
+let shadeTake=null,shadeGraceUntil=-1;
 let fieldForm='',handBeat=0,handIndex=0,replyUntil=0;
 const handIndexAfter={check:0,slip:1,return:1,body:3,rise:4,over:5};
 const WS = () => { const s = (P.stats.wep ||= { cur: 'blade', own: ['fist', 'blade'], mag: {}, res: {} }); s.mag ||= {}; s.res ||= {}; if (P.stats.lostForest?.campaign && !(s.own.includes('bow') && s.own.includes('twin') && s.own.includes('charm'))) { for (const k of ['bow', 'twin', 'charm']) if (!s.own.includes(k)) s.own.push(k); s.own.sort((a, b) => WEP_ORDER.indexOf(a) - WEP_ORDER.indexOf(b)); } if (!fitsStory(s.cur)) s.cur = 'fist'; if (!WEP[s.cur] || !s.own.includes(s.cur)) s.cur = 'fist'; return s; };
@@ -1836,7 +1838,10 @@ function doAttack() {
   const fin = P.combo === 2;
   // Resolve the practice target before the lunge. Otherwise the character
   // faces the post but steps and tests the hit along the old heading.
-  const tgt = inReach?null:aimTarget(); P.target = tgt && !tgt.boss && tgt!==duel?.bot ? tgt : null;
+  const gripTarget=eclipse&&awakening(f)&&enemies.find(e=>e.forestShade&&!e.dead&&dist(e,P)<2.65*T);
+  const cutInPlace=gripTarget&&f.mode!=='hardcore';
+  const tgt = inReach?null:cutInPlace?gripTarget:aimTarget();
+  P.target = tgt && !tgt.boss && tgt!==duel?.bot ? tgt : null;
   if(inReach){
     P.angle=Math.atan2(lesson.y-P.y,lesson.x-P.x);
     P.face=faceAngle(P.angle);
@@ -1852,24 +1857,28 @@ function doAttack() {
   }
   P.atkT = fin ? 0.26 : 0.2; P.atkCd = (W.cd || [0.25, 0.3, 0.45])[P.combo]; P.comboT = P.atkCd + 0.45;
   // Footwork lives on the rig. Only close a real gap to an opponent.
-  const step = boxing ? lunge : (fin ? 4 : 2) + lunge;
+  // Cut the strand in place. A normal closing step would put the
+  // child under the Shade's front feet before its head recoils.
+  const step = cutInPlace ? 0 : boxing ? lunge : (fin ? 4 : 2) + lunge;
   P.lungeT = step ? .07 : 0;
   P.lvx = Math.cos(P.angle) * step / .07;
   P.lvy = Math.sin(P.angle) * step / .07;
   sfx(wid === 'fist' ? 'punch' : fin ? 'swing3' : 'swing'); if(!boxing)shake(0.06);
   const reach = (W.reach || 16) + (fin ? 4 : 0), hx = P.x + Math.cos(P.angle) * (11 + lunge), hy = P.y - 9 + Math.sin(P.angle) * (11 + lunge);
   if (FLOOR === 1) PUZ.strike(hx, hy + 9, reach, PARTY.el());
-  if(eclipse&&awakening(f)){
-    const shade=enemies.find(e=>e.forestShade&&!e.dead);
-    if(shade&&dist(shade,P)<2.65*T){
-      f.awakened=true;
-      shade.sw=shade.sd=0;shade.sr=1.6;
-      P.iT=Math.max(P.iT,1.6);
-      burst(shade.x,shade.y-12,'#ffffff',20,84,.45);
-      slashes.push({eclipse:true,x:P.x,y:P.y-12,a:P.angle,life:.37,max:.37,by:P,fin:true});
-      sfx('dash');refreshWinter();
-      return;
-    }
+  if(gripTarget){
+    f.awakened=true;
+    gripTarget.sw=gripTarget.sd=0;gripTarget.sr=1.6;
+    gripTarget.severAt=time;
+    if(shadeTake)shadeTake.cut=time;
+    // This protection belongs to the reveal, not a hit. Don't alternate
+    // invisible frames while the player watches the sword cut the strand.
+    const grace=1.6;
+    P.iT=Math.max(P.iT,grace);
+    shadeGraceUntil=time+grace;
+    slashes.push({eclipse:true,x:P.x,y:P.y-12,a:P.angle,life:.37,max:.37,by:P,fin:true});
+    sfx('dash');refreshWinter();
+    return;
   }
   if(inReach&&drill?.cut){
     if(drill.site==='post')sfx('strawHit');
@@ -7989,6 +7998,9 @@ function draw() {
     if (e.dead || e.fade < 0.3 || dist(e, P) > 125 || e.wb || e.hunter) continue;
     const K = KIND[e.kind], r = Math.max(0, e.hp / e.max);
     if (e.kind === 'hare' && r >= 1 && e !== tg) continue;
+    // The pinned Shade is invulnerable. Its bar would sit on the attack
+    // controls until the camera opens up and actual damage becomes possible.
+    if(e.forestShade&&shadeTake&&r===1&&(shadeTake.cut==null||time-shadeTake.cut<.5))continue;
     const bob = e.kind === 'shade' ? Math.round(Math.sin(e.t * 3) * 2) : 0;
     let [x, y] = toS(e.x, e.y, K.top * (e.rare ? 1.4 : 1) + 3 - bob), w = (e.rare ? 36 : 24) * DPR, h = 3 * DPR;
     // Drop the readout below the creature when it would cover portrait controls.
@@ -12189,7 +12201,10 @@ function showForest(){
   // page turn and a cold resume on the second shot.
   function stageGrip(){
     if(!inForestChapter()||!awakening(f))return;
-    if(f.line===1)stageForestEnemy(f);
+    if(f.line===1){
+      stageForestEnemy(f);
+      shadeTake={start:performance.now(),x:P.x/T,z:P.y/T};
+    }
     else {P.angle=-Math.PI/2;P.face=faceAngle(P.angle)}
   }
   stageGrip();
@@ -12506,12 +12521,26 @@ const G3 = {
     return {work:page.bladeWork,
       beat:this.gentle?2:(performance.now()-page.pageStart)/1000};
   },
+  get shadeGrace(){return time<shadeGraceUntil},
+  get bracingBlade(){
+    return !!shadeTake&&shadeTake.cut==null&&!paused&&!P.moving&&awakening(P.stats.lostForest);
+  },
   get handBeat(){return handBeat},
   get fieldGuard(){return P.comboT>0&&P.wep==='fist'&&!P.car&&!P.riding&&!P.swim&&!P.pk&&!P.jT&&!P.dead&&!P.art},
   get fieldForm(){return P.wep==='fist'||fieldCombat()?fieldForm:''},
   get roadRing(){return roadRing||rivals.ring},
   get storyCam(){
     if(roadRing)return roadRing.camera;
+    if(shadeTake){
+      const f=P.stats.lostForest,hold=(performance.now()-shadeTake.start)*.001;
+      const cut=shadeTake.cut==null?-1:time-shadeTake.cut;
+      if(f?.step!==3||f.away||f.defeated||P.dead||(f.line==null&&P.moving)||ROOM.inside||
+         cut>=.91||r3?.cam.manualAt>shadeTake.start||globalThis.__camOverride||
+         (f.line==null&&this.gentle))shadeTake=null;
+      else if(!paused||this.bladeScene?.work==='shadeGrip'){
+        return gripShot(shadeTake.x,shadeTake.z,this.gentle?0:hold,cut,innerWidth>gameHeight);
+      }
+    }
     const visit=this.visitPanel;
     if(visit&&!this.watchman&&!STUDIO&&!globalThis.__camOverride){
       const station=visit.station||keepers[visit.dataset.visitor];

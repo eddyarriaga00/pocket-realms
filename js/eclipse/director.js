@@ -5,6 +5,19 @@ export function sceneVisit(f) {
   return f.dawn && f.line != null && !f.interlude && f.step >= 10 ? f.step - 1 : f.step;
 }
 
+// Keep the attack on the same side of the line as the approach. Open up
+// the frame for the impact, then dissolve back to the player's own camera.
+export function gripShot(x,z,hold,cut,wide=false) {
+  const closing=1-Math.exp(-Math.max(0,hold)*1.35);
+  const u=Math.max(0,Math.min(1,cut/.6));
+  const spring=u*u*(3-2*u);
+  const blend=Math.max(0,Math.min(1,(cut-.24)/.67));
+  return {id:'cine-bound',snap:true,gnd:true,at:{x,y:z-.72},
+    yaw:1.22-.115*closing-.1*spring,dist:(wide?4.98:4.53)-.47*closing+.49*spring,
+    y:(wide?1.02:1.16)+.11*closing,pitch:.16+.03*closing+.09*spring,
+    k:1-blend*blend*(3-2*blend)};
+}
+
 // Evaluated once on page entry. Distances are in world tiles.
 export function chapterShot(f, image, title, index, x, z, cast) {
   const key = [f.step, image, index, title].join('/');
@@ -15,7 +28,7 @@ export function chapterShot(f, image, title, index, x, z, cast) {
   });
   if(f.edition===1&&!f.interlude&&f.step===3){
     // Cut from the guard to the taut strand between the two actors.
-    return {...(index?frame(x,z-.725,1.23,4.85,.21,.93):frame(x,z,-2.56,2.75,.19,.79)),snap:true};
+    return index ? gripShot(x,z,0,-1) : {...frame(x,z-.12,-1.98,1.91,.135,.81),snap:true};
   }
   if(f.edition===1&&!f.interlude&&f.step===4){
     return {...(index?frame(x,z,2.6,2.32,.12,.85):frame(x,z-.24,1.14,3.4,.51,.59)),snap:true};

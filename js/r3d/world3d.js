@@ -38,7 +38,7 @@ import {shoreMask} from './shore-mask.js';
 import {groundItems} from './ground-items.js';
 import { createGuidance } from './guidance.js';
 import { streetBatch } from './street-batch.js';
-import { createSky, reflection } from './atmosphere.js';
+import { createSky, createRain, reflection } from './atmosphere.js';
 import {sports,accessories} from './kitbag.js';
 import {flow, safeCross, follow, sidewalk, trafficReport} from '../citylife.js';
 import {townWalk,townLoopLength} from '../town-walk.js';
@@ -3760,7 +3760,7 @@ export async function createR3D(G) {
     babyOn(chars.get(P), !!frameChild?.asElias && !frameChild.noBaby,frameChild?.rock,frameChild?.indoors);
     // Keep the rider attached through ward protection and a forced
     // dismount. The flinch and ward burst already show the impact.
-    const blink = !P.riding && !G.gentle && !G.streetPaused && !P.dead && !P.art && !G.burstCine && P.iT > 0 && Math.floor(t * 14) % 2;
+    const blink = !P.riding && !G.gentle && !G.streetPaused && !P.dead && !P.art && !G.burstCine && P.iT > 0 && !G.shadeGrace && Math.floor(t * 14) % 2;
     // Ordinary conversations have no cinematic camera. Turn only the idle
     // rig toward the speaker, leaving movement and aim direction untouched.
     const rideBoard=G.board, bank=rideBoard && !G.gentle ? rideBoard.lean*.22 : 0;
@@ -3810,7 +3810,7 @@ export async function createR3D(G) {
     const opening=P.stats.lostForest;
     const atBell=opening?.step===1&&opening.line!=null&&!opening.interlude;
     const busy=G.sceneHandsBusy;
-    const bladeShot=busy&&G.bladeScene;
+    const bladeShot=busy?G.bladeScene:G.bracingBlade?{work:'shadeGrip',beat:2}:null;
     const firstBlade=bladeShot?.work==='carry'?null:bladeShot;
     const wep=bladeShot?'blade':busy?'fist':P.wep||'blade';
     const gun={pistol:1,smg:2,shotgun:2,rifle:2}[wep]||0;
@@ -4392,19 +4392,15 @@ export async function createR3D(G) {
   const colCache = new Map(), colOf = s => { let c = colCache.get(s); if (!c) { c = new T.Color(); try { c.set(s); } catch { c.set('#ffffff'); } colCache.set(s, c); } return c; };
   const wx = Array.from({ length: 320 }, (_, i) => ({ x: h2(i, 1) * 34 - 17, y: h2(i, 2) * 14, z: h2(i, 3) * 34 - 17, p: h2(i, 4) * 6.28 }));
   // rain: thin streaks slanted by the wind, brighter at the foot than the head, and a ring and a few beads where each one lands
-  const RN = 760, RBOX = 8, rPos = new Float32Array(RN * 12), rAl = new Float32Array(RN * 4), rSd = new Float32Array(RN * 4), rIx = new Uint16Array(RN * 6), rG = new T.BufferGeometry();
-  for (let i = 0; i < RN; i++) { const a = 0.55 + h2(i, 9) * 0.45, v = i * 4; rAl.set([0, 0, a, a], v); rSd.set([-1, 1, -1, 1], v); rIx.set([v, v + 2, v + 1, v + 1, v + 2, v + 3], i * 6); }
-  rG.setAttribute('position', new T.BufferAttribute(rPos, 3)); rG.setAttribute('al', new T.BufferAttribute(rAl, 1)); rG.setAttribute('sd', new T.BufferAttribute(rSd, 1)); rG.setIndex(new T.BufferAttribute(rIx, 1));
-  const uploadRain = liveUpload(rG.attributes.position.setUsage(T.DynamicDrawUsage));
-  const rU = { uOp: { value: 0 }, uCol: { value: new T.Color('#cfe2f6') } };
-  const rMat = new T.ShaderMaterial({ uniforms: rU, transparent: true, depthWrite: false, fog: false,
-    // a ribbon that always faces the camera, a little wider far off so it never thins to nothing
-    vertexShader: 'attribute float al, sd; varying float vA, vS; void main(){ vA = al; vS = sd; vec4 mv = modelViewMatrix * vec4(position, 1.0); mv.x += sd * (0.006 + -mv.z * 0.0016); vA *= smoothstep(0.6, 2.2, -mv.z); gl_Position = projectionMatrix * mv; }',
-    fragmentShader: 'uniform float uOp; uniform vec3 uCol; varying float vA, vS; void main(){ gl_FragColor = vec4(uCol, vA * uOp * (1.0 - vS * vS * 0.6)); }' });
-  const rainL = new T.Mesh(rG, rMat); rainL.frustumCulled = false; rainL.visible = false; rainL.renderOrder = 4; fx.add(rainL);
+  const RN=760,RBOX=8,rainL=createRain(RN,h2),rU=rainL.material.uniforms;
+  const heads=rainL.geometry.attributes.dropPosition,rPos=heads.array;
+  const uploadRain=liveUpload(heads);
+  fx.add(rainL);
   const drops = Array.from({ length: RN }, () => ({ x: 0, y: -99, z: 0, g: 0, v: 0 })), RSPL = 96;
-  const splM = new T.InstancedMesh(new T.RingGeometry(0.55, 1, 14).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.55, blending: T.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false }), RSPL);
+  const splM = new T.InstancedMesh(new T.RingGeometry(0.79, 1, 14).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.55, blending: T.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false }), RSPL);
   splM.instanceColor = new T.InstancedBufferAttribute(new Float32Array(RSPL * 3), 3); splM.frustumCulled = false; splM.count = 0; fx.add(splM);
+  const uploadSplashes=liveUpload(splM.instanceMatrix.setUsage(T.DynamicDrawUsage));
+  const uploadSplashColor=liveUpload(splM.instanceColor.setUsage(T.DynamicDrawUsage));
   const spl = Array.from({ length: RSPL }, () => ({ x: 0, y: 0, z: 0, t: 1 })); let splI = 0, rainK = 0; const _sm = new T.Matrix4(), _rsc = new T.Color();
   // Ease the horizontal velocity just like the clouds. Blending vectors
   // lets opposing fronts pass through calm without a sudden half-turn.
@@ -4422,22 +4418,24 @@ export async function createR3D(G) {
     const gust = 1 + .25 * Math.sin(t * 1.7);
     const wx2 = streetWind.x * gust, wz2 = streetWind.y * gust, len = .33 + .43*rainK, sp = 14 + 10*rainK;
     const nl = Math.hypot(wx2, wz2, sp), lx = wx2 / nl * len, ly = sp / nl * len, lz = wz2 / nl * len;
-    for (let i = 0; i < live; i++) { const d = drops[i], o = i * 12;
+    rU.tail.value.set(-lx,ly,-lz);
+    for (let i = 0; i < live; i++) { const d = drops[i], o = i * 3;
       d.y -= d.v * dt; d.x += wx2 * dt; d.z += wz2 * dt;
       if (d.y < d.g || Math.abs(d.x - cx) > RBOX || Math.abs(d.z - cz) > RBOX) {
         if (d.y < d.g && d.v) { // a landing near the camera: a ring and a bead or two
-          const dc = Math.hypot(d.x - camera.position.x, d.z - camera.position.z); if (dc < 11 && (i & 1)) { const q = spl[splI]; splI = (splI + 1) % RSPL; q.x = d.x; q.y = d.g + 0.03; q.z = d.z; q.t = 0; } }
+          const dx=d.x-camera.position.x,dz=d.z-camera.position.z; if ((i & 1) && dx*dx+dz*dz<121) { const q = spl[splI]; splI = (splI + 1) % RSPL; q.x = d.x; q.y = d.g + 0.03; q.z = d.z; q.t = 0; } }
         d.x = cx + (Math.random() * 2 - 1) * RBOX; d.z = cz + (Math.random() * 2 - 1) * RBOX; d.g = gy(d.x * TS, d.z * TS);
         d.y = d.v ? top + Math.random() * 3 : d.g + Math.random() * (top - d.g + 3); d.v = sp * (0.85 + Math.random() * 0.3); }
-      rPos[o] = rPos[o + 3] = d.x - lx; rPos[o + 1] = rPos[o + 4] = d.y + ly; rPos[o + 2] = rPos[o + 5] = d.z - lz; rPos[o + 6] = rPos[o + 9] = d.x; rPos[o + 7] = rPos[o + 10] = d.y; rPos[o + 8] = rPos[o + 11] = d.z; }
-    rG.setDrawRange(0, live * 6);
-    uploadRain(live * 12);
+      rPos[o]=d.x;rPos[o+1]=d.y;rPos[o+2]=d.z;
+    }
+    rainL.geometry.instanceCount=live;
+    uploadRain(live*3);
     rU.uOp.value = 0.4 + rainK * 0.35 + NIGHT.value * 0.1;
     let n = 0; const bead = colOf('#e4f1ff');
     for (const q of spl) { if (q.t >= 1) continue; q.t += dt * 4.2; if (q.t >= 1) continue; const u = q.t, r = 0.02 + u * 0.09;
       _sm.makeScale(r, 1, r); _sm.setPosition(q.x, q.y, q.z); splM.setMatrixAt(n, _sm); _rsc.setRGB(0.75, 0.85, 1).multiplyScalar((1 - u) * (0.6 + rainK * 0.4)); splM.setColorAt(n++, _rsc);
       if (u < 0.45) { const hgt = Math.sin(u / 0.45 * Math.PI) * 0.09; put(q.x + u * 0.12, q.y + hgt, q.z, bead, 0.03); put(q.x - u * 0.1, q.y + hgt * 0.8, q.z + u * 0.06, bead, 0.026); } }
-    splM.count = n; splM.instanceMatrix.needsUpdate = true; if (splM.instanceColor) splM.instanceColor.needsUpdate = true;
+    splM.count=n;uploadSplashes(n*16);uploadSplashColor(n*3);
   }
   // Petals belong to the street, independent of the moving camera and
   // the snow/ember pool. Recycle only at the edge of the local field.

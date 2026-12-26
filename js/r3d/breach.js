@@ -18,7 +18,7 @@ export function breach(scene,ground){
     const obj=mesh(geometry,color),pos=geometry.attributes.position;
     pos.setUsage(T.DynamicDrawUsage);
     obj.frustumCulled=false;
-    return (x,z,u,v,h,k,width,t,drop,vertical=.5)=>{
+    const draw=(x,z,u,v,h,k,width,t,drop,vertical=.5)=>{
       const dx=u-x,dz=v-z,length=Math.max(.01,Math.hypot(dx,dz));
       for(let i=0;i<=40;i++){
         const f=i/40,s=Math.sin(f*Math.PI);
@@ -30,10 +30,47 @@ export function breach(scene,ground){
       }
       pos.needsUpdate=true;
       obj.visible=true;
-      return obj;
     };
+    draw.mesh=obj;
+    return draw;
   }
-  const silk=strip(0xffecca),lash=strip(0x090613);
+  const silk=strip(0xffecca);
+  // One spine carries the ink, its violet fold and the moonlit cutting edge.
+  // Repeat the seam vertices for a sharp boundary instead of a grey gradient.
+  const bands=new T.BufferGeometry(),steps=32,rows=5;
+  const pts=new T.BufferAttribute(new Float32Array((steps+1)*rows*3),3);
+  const colors=[],faces=[],swatch=new T.Color();
+  for(let i=0;i<=steps;i++){
+    for(const value of [0x0b0718,0x28133d,0x060414,0xc1e8ff,0xfffcf6]){
+      swatch.setHex(value);
+      colors.push(swatch.r,swatch.g,swatch.b);
+    }
+    if(!i)continue;
+    for(const band of [0,1,3]){
+      const a=(i-1)*rows+band,b=a+rows;
+      faces.push(a,b,a+1,b,b+1,a+1);
+    }
+  }
+  bands.setAttribute('position',pts.setUsage(T.DynamicDrawUsage));
+  bands.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  bands.setIndex(faces);
+  const cord=mesh(bands,0xffffff);
+  cord.material.vertexColors=true;cord.frustumCulled=false;cord.name='Shade tether';
+  const widths=[-1,-.4,.74,.74,1];
+  function bind(u,v,h,x,z,k,t,pull,cut){
+    const dx=x-u,dz=z-v,inv=1/Math.max(.01,Math.hypot(dx,dz));
+    const span=pull*(1-T.MathUtils.smoothstep(cut,.055,.46));
+    for(let i=0;i<=steps;i++){
+      const f=span*i/steps,a=Math.sin(f*Math.PI);
+      const bend=a*.051*Math.sin(13*f+t),w=.084*(1-.34*f+.16*Math.cos(12*f+t));
+      const y=h+f*(k-h)+a*(.08+.038*Math.cos(11*f+t));
+      for(let j=0;j<rows;j++){
+        const side=w*widths[j];
+        pts.setXYZ(i*rows+j,u+dx*f+(bend+side)*dz*inv,y+side*1.14,v+dz*f-(bend+side)*dx*inv);
+      }
+    }
+    pts.needsUpdate=true;cord.visible=true;
+  }
   const crack=new T.Group();root.add(crack);
   const center=ground(440.5*16,202*16);
   crack.position.set(440.5,center+.07,202);
@@ -67,7 +104,24 @@ export function breach(scene,ground){
   ash.frustumCulled=false;crack.add(ash);
   const beacon=mesh(shard,0xff6ad5);
   const loop=mesh(new T.TorusGeometry(.24,.014,5,32),0xff8fe0);
-  const threadStart=root.children.slice(0,2);
+  // The initial cut releases small pieces of the same white-edged shadow.
+  // Static per-instance colours and one dynamic matrix buffer for the burst.
+  const flecks=new T.InstancedMesh(shard,ash.material.clone(),22);
+  flecks.name='Broken strand';flecks.frustumCulled=false;
+  flecks.material.color.setHex(0xffffff);
+  flecks.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  for(let i=0;i<flecks.count;i++)flecks.setColorAt(i,swatch.setHex(i%3?0x211433:0xd8f4ff));
+  root.add(flecks);
+  function scatter(x,y,z,age){
+    for(let i=0;i<flecks.count;i++){
+      const spin=i*2.4,r=age*(.48+(i%7)*.18);
+      mote.position.set(x+r*Math.cos(spin),y+age*(.32+i%4*.59-2.85*age),z+r*Math.sin(spin));
+      mote.rotation.set(spin+age*4,i,spin-age*5);
+      mote.scale.set(.012,.046+.018*(i%4),.013).multiplyScalar(1-age/.63);
+      mote.updateMatrix();flecks.setMatrixAt(i,mote.matrix);
+    }
+    flecks.instanceMatrix.needsUpdate=true;flecks.visible=true;
+  }
   // A loop of copper is the first thing the player is asked to find.
   // Follow the black ice up the verge. The choice at the snare determines
   // whether the crystals remain visible on the walk to the lamp.
@@ -229,7 +283,7 @@ export function breach(scene,ground){
       loop.position.set(s.x/16,y+.05,s.y/16);
       loop.rotation.x=-Math.PI/2;
     }
-    for(const obj of threadStart)obj.visible=false;
+    silk.mesh.visible=cord.visible=flecks.visible=false;
     scar.visible=!!(f.dawn&&f.seen?.farewell&&Math.abs(x-440.5)<30&&Math.abs(z-202)<30);
     crack.visible=f.step===2&&!f.seen?.farewell||f.step===1&&!!f.seen?.measure;
     if(crack.visible){
@@ -249,18 +303,16 @@ export function breach(scene,ground){
       const y=ground(419*16,196.5*16)+.8;
       silk(416.6,196.5,419,196.5,y,y,.024,t,.15);
     }
-    if(awakening(f)){
+    if(f.step===3&&!f.defeated){
       const e=G.enemies.find(e=>e.forestShade&&!e.dead);
       if(!e)return;
+      const cut=e.severAt==null?-1:G.time-e.severAt;
+      if(!awakening(f)&&(cut<0||cut>=.63||G.gentle))return;
       const u=e.x/16,v=e.y/16,h=ground(e.x,e.y)+1.27,k=ground(P.x,P.y)+.56;
-      // The grip snaps shut while the quest clock is paused. Widen the
-      // vertical edge so the white seam stays legible in the side view.
       const beat=G.bladeScene?.beat??2;
       const reach=T.MathUtils.smoothstep(beat,0,.43);
-      const endX=u+(x-u)*reach,endZ=v+(z-v)*reach,endY=h+(k-h)*reach;
-      const phase=t*3+Math.min(beat,2)*4;
-      lash(u,v,endX,endZ,h,endY,.079,phase,-.09,1.14);
-      silk(u,v,endX,endZ,h+.112,endY+.111,.026,phase,-.09,1.1);
+      if(cut<.46)bind(u,v,h,x,z,k,t*3+Math.min(beat,2)*4,reach,cut);
+      if(cut>=0)scatter(x+(u-x)*.26,k+.18,z+(v-z)*.26,cut);
     }
   };
 }

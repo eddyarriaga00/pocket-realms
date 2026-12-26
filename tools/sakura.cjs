@@ -168,11 +168,11 @@ const assert=require('node:assert/strict');
  const shower=await p.evaluate(async()=>{
    let rain,points;
    __r3.scene.traverse(m=>{
-     if(m.geometry?.attributes.sd && m.geometry.attributes.al)rain=m;
+     if(m.name==='Windblown rain')rain=m;
      if(m.isPoints && m.geometry.attributes.spin)points=m;
    });
    const gl=__r3.renderer.getContext(),upload=gl.bufferSubData;
-   const pos=rain.geometry.attributes.position;
+   const pos=rain.geometry.attributes.dropPosition;
    let floats=0;
    gl.bufferSubData=function(target,offset,src,start,length){
      if(src===pos.array)floats=length||src.length;
@@ -183,7 +183,7 @@ const assert=require('node:assert/strict');
        await new Promise(requestAnimationFrame);
        const {k,vis}=__r3.rainDbg();
        if(check(k,vis))return {k,alpha:points.material.uniforms.petalOpacity.value,
-         indices:rain.geometry.drawRange.count,capacity:pos.count/4,floats};
+         indices:rain.geometry.instanceCount*rain.geometry.index.count,capacity:pos.count,floats};
      }
      throw Error('Weather transition timed out');
    };
@@ -194,7 +194,7 @@ const assert=require('node:assert/strict');
      const wet=await wait(k=>k>.36);
      // Reverse the forecast while rain is visible. Measure actual ribbon
      // tilt rather than the clock, which changes direction immediately.
-     const tilt=()=>pos.getX(2)-pos.getX(0);
+     const tilt=()=>-rain.material.uniforms.tail.value.x;
      const before=tilt(),direction=clock.front.direction;
      clock.front.direction=(direction+4)%8;
      await new Promise(requestAnimationFrame);
@@ -211,7 +211,7 @@ const assert=require('node:assert/strict');
  for(const state of [shower.onset,shower.wet,shower.clearing]){
    const live=Math.round(state.capacity*(state.k+.1));
    assert.equal(state.indices,live*6);
-   assert.equal(state.floats,live*12);
+   assert.equal(state.floats,live*3);
  }
  assert.ok(shower.onset.alpha>0 && shower.onset.alpha<1);
  assert.equal(shower.wet.alpha,0);

@@ -6,6 +6,8 @@ const assert=require('node:assert/strict');
  const cases={
    wrist:{step:2,seen:{farewell:'wrist'},household:{escape:'safe',response:'help'}},
    wick:{step:3,line:1,seen:{farewell:'wick'},household:{escape:'safe',response:'warn'}},
+   calm:{step:3,line:1,seen:{farewell:true}},
+   hardcore:{step:3,line:1,mode:'hardcore',runId:'isolated-grip',seen:{farewell:true}},
    bow:{step:3,seen:{farewell:true}},
    stale:{step:3,awakened:true,line:1},
    seal:{step:19,age:18,awakened:true,publicExam:true,seasons:true,seen:{escort:true,watch:'rope',snag:true}},
@@ -25,6 +27,7 @@ const assert=require('node:assert/strict');
    await p.addInitScript(({state,id})=>{
      const key='pocketrealms.save.v2';
      if(localStorage.getItem(key))return;
+     if(id==='calm')localStorage.setItem('pocketrealms.settings',JSON.stringify({reduceMotion:true}));
      const lostForest={campaign:true,edition:1,age:12,mode:'standard',seen:{},dawn:{intro:1,road:1},...state};
      const [x,y]=id==='seal'?[418.2,197.7]:state.step===5?[441.9,207.3]:state.step===2?[441.9,215.7]:[440.5,214.4];
      const wep={own:id==='bow'?['fist','bow']:['fist','blade','bow','twin','charm'],
@@ -92,21 +95,45 @@ const assert=require('node:assert/strict');
      assert.equal(await p.evaluate(()=>__game.G3.bladeScene?.work),'drawSteel');
      await p.waitForTimeout(580);await shot('sword');await next();await p.waitForTimeout(720);
     }
-    if(['wrist','wick'].includes(id)){
+    if(['wrist','wick','calm','hardcore'].includes(id)){
       await p.waitForSelector('#forestScene[open]');
       assert.equal(await p.evaluate(()=>__game.G3.bladeScene?.work),'shadeGrip');
       assert.equal(await p.evaluate(()=>__game.G3.enemies.filter(e=>e.forestShade&&!e.dead).length),1);
+      await p.waitForFunction(()=>__r3.scene.getObjectByName('Shade tether')?.visible);
+      assert.equal(await p.evaluate(()=>__game.G3.storyCam?.id),'cine-bound');
       await shot('threat');await next();
     }
     if(id!=='record'){
      await p.waitForFunction(()=>__game.G3.enemies.some(e=>e.forestShade&&!e.dead&&Math.hypot(e.x-__game.P.x,e.y-__game.P.y)<40),null,{timeout:6500});
+     if(id==='wrist'||id==='wick'){
+       await p.waitForFunction(()=>__game.G3.bracingBlade);
+       assert.equal(await p.evaluate(()=>__game.G3.storyCam?.id),'cine-bound');
+     }
+     if(id==='calm'){
+       await p.waitForFunction(()=>__game.G3.gentle&&!__game.G3.storyCam);
+     }
      await shot('bound');
      if(id!=='stale'){
        await p.tap('#bAtk');
        await p.waitForFunction(()=>__game.P.stats.lostForest.awakened,null,{timeout:3500});
        assert.equal(await p.locator('#sysWin').count(),0);
        assert.match(await p.innerText('#quest'),/Eclipse awakened/);
-       await p.waitForTimeout(330);await shot('cut');
+       if(id==='wrist'||id==='wick'){
+         const frames=await p.evaluate(async()=>{
+           let hidden=0,fragments=0;
+           for(let i=0;i<12;i++){
+             await new Promise(requestAnimationFrame);
+             if(!__game.G3.shadeGrace)break;
+             if(!__r3.chars.get(__game.P)?.ch.root.visible)hidden++;
+             if(__r3.scene.getObjectByName('Broken strand')?.visible)fragments++;
+           }
+           return {hidden,fragments};
+         });
+         assert.equal(frames.hidden,0);
+         assert.ok(frames.fragments>0);
+       }
+       await shot('cut');
+       await p.waitForFunction(()=>!__game.G3.storyCam && !__r3.scene.getObjectByName('Shade tether')?.visible);
        if(id==='wick')await reload();
      }
      const scene=p.locator('#forestScene[open]');
@@ -126,6 +153,7 @@ const assert=require('node:assert/strict');
     await p.waitForSelector('#forestScene[open]');
     const f=await read();
     assert.equal(f.awakened,true);
+    if(id==='hardcore')assert.equal(f.mode,'hardcore');
     assert.ok(f.awakeLevel>=7);
     assert.equal(await p.textContent('#forestScene.systemReveal .veilStats b'),String(f.awakeLevel));
     assert.equal(await p.locator('#forestScene .veilStats b').last().textContent(),'∞');

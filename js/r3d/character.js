@@ -1418,21 +1418,26 @@ export function animate(ch, dt, st = {}) {
         case 'drawSteel':
         case 'lowerSteel':{
           if(sign>0)continue;
-          const rise=T.MathUtils.smoothstep(t,.12,1.18);
-          const lift=k==='drawSteel'?rise:1-rise;
-          x=-.28;y=-.95;z=.12+.47*lift;
-          fx=.09+.26*lift;bend=-.8+1.15*lift;fz=.6;
+          const draw=k==='drawSteel';
+          // Pull against the buried blade, catch the weight, then roll the
+          // guard toward the eyes. On the return let the elbow fall first.
+          const lift=draw?T.MathUtils.smoothstep(t,.2,.81):1-T.MathUtils.smoothstep(t,.16,1.44);
+          const tug=draw?Math.sin(lift*Math.PI):0;
+          const examine=draw?T.MathUtils.smoothstep(t,.82,1.68):0;
+          x=-.28-.21*tug;y=-.95+.24*lift;z=.12+.47*lift-.37*tug;
+          fx=.08+.09*lift+.09*examine;bend=-.8+1.01*lift+.07*tug;fz=.75-.07*examine;
           break;
         }
         case 'shadeGrip':{
           // Free the sword arm while the other hand tries to loosen the strand.
           const brace=T.MathUtils.smoothstep(t,.02,.54);
+          const ready=T.MathUtils.smoothstep(t,.45,1.17);
           if(sign>0){
             x=.31;y=-.74;z=.4;
-            fx=-.62;bend=-.46+1.4*brace;fz=.55-.39*brace;
+            fx=-.62;bend=-.46+1.4*brace+.05*wave;fz=.55-.39*brace;
           }else{
             x=-.55;y=-.84;z=.14-.38*brace;
-            fx=-.24;bend=-.42+.14*wave;fz=.81;
+            fx=-.24+.16*ready;bend=-.42+.56*ready+.055*wave;fz=.81-.31*ready;
           }
           break;
         }

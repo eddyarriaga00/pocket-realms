@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict';
 import {trail} from '../js/eclipse/forest.js';
-import {chapterShot,movingShot,springShot,railShot} from '../js/eclipse/director.js';
+import {chapterShot,gripShot,movingShot,springShot,railShot} from '../js/eclipse/director.js';
 
+for(const wide of [false,true]){
+  const shot=t=>gripShot(440,214,1,t,wide);
+  assert.deepEqual(shot(-1),shot(0));
+  assert.equal(shot(.2).k,1);
+  assert.equal(shot(1).k,0);
+  assert.ok(shot(.4).dist>shot(0).dist);
+  for(let i=1;i<=90;i++)assert.ok(shot(i/100).k<=shot((i-1)/100).k);
+}
 let pages=0;
 trail.forEach((part,step)=>{
   if(!step)return;
