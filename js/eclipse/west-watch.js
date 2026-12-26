@@ -3,8 +3,10 @@
 const choir=[['shade','shade','shade','shade'],['shade','shade','shade','wolf','wolf'],['conductor']];
 const noon=[['slime','slime','slime','slime'],['wolf','wolf','wolf','slime','slime'],['wolf','wolf','wolf','shade','shade']];
 const ash=[['ember','ember','ember','ember'],['boar','boar','ember','ember'],['boar','boar','boar','shade','shade']];
+const first=[['wolf','shade','shade','wolf'],['boar','shade','boar'],['shade','wolf','wolf','shade']];
+const echo=[['shade','shade','shade'],['wolf','boar','boar','wolf'],['shade','boar','shade','boar','shade']];
 export function watchRoster(id,round){
-  return (id==='s8'?choir:id==='s18'?ash:noon)[round];
+  return (id==='s8'?choir:id==='s18'?ash:id==='s38'?first:id==='glassEcho'?echo:noon)[round];
 }
 export function restoreWatch(id,entry){
   const wave=entry?.watch;

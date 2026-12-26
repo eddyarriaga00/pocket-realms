@@ -469,7 +469,7 @@ for(const right of [false,true]){
 // defeated slot, a despawn or an invalid slot must never finish the wave.
 import {watchRoster,restoreWatch,recordDefeat} from '../js/eclipse/west-watch.js';
 assert.deepEqual(watchRoster('s18',2),['boar','boar','boar','shade','shade']);
-for(const id of ['s8','s9','s18']){
+for(const id of ['s8','s9','s18','s38','glassEcho']){
   for(let round=0;round<3;round++){
     const n=watchRoster(id,round).length,complete=(1<<n)-1;
     for(let mask=0;mask<complete;mask++){
@@ -589,3 +589,29 @@ assert.match(termChapters({signature:'moon'}).s32.done,/crescent/);
 assert.match(termChapters({signature:'name'}).s32.done,/first letter/);
 assert.doesNotMatch(returns.s32.done,/crescent|first letter/);
 console.log('Glassreach tags, dawn, torn skill ledgers, signatures and cache counts passed');
+
+for(const [ch,key,entry,total,base] of [
+  [36,'sentinels',{base:'9'},'15',9],[36,'sentinels',{base:17},12,12],
+  [37,'mirrors',true,'0',0],[38,'raids',true,'12',12],
+  [38,'raids',{base:'10',watch:{alarm:2,round:1,mask:5}},'11',10],
+  [38,'raids',{base:-1},8,8],[39,'mirrors',true,'1',0],
+  [40,'mirrors',true,1,0],[41,'mirrors',true,1,0]
+]){
+  const id='s'+ch;
+  const slot={lostForest:{campaign:true,done:true,college:true,signature:'moon'},
+    [key]:total,nq:{on:{[id]:entry,odd:{keep:true}}}};
+  restoreTerm(slot,fieldBook);
+  assert.equal(slot.nq.on[id].base,base);
+  assert.equal(slot[key],+total);
+  assert.equal(slot.nq.done[id],undefined);
+  assert.equal(slot.nq.done['s'+(ch-1)],1);
+  assert.equal(slot.nq.on.odd.keep,true);
+  if(ch===40)assert.equal(slot.nq.on.s40.heard,undefined);
+  if(ch===38&&base===10)assert.deepEqual(slot.nq.on.s38.watch,{alarm:2,round:1,mask:5});
+  const again=JSON.parse(JSON.stringify(slot));
+  restoreTerm(again,fieldBook);
+  assert.deepEqual(again,slot);
+  assert.ok(returns[id].offer&&returns[id].wait&&returns[id].done);
+  assert.equal(termChapters({mode:'hardcore'})[id],undefined);
+}
+console.log('Restored tag hunts, half-cleared alarms, bell and stair records passed');

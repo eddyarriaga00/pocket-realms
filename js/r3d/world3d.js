@@ -57,6 +57,8 @@ import { coastLights } from './coast.js';
 // Game (x, y) in pixels becomes (x / 16, height, y / 16); 16 px (one tile) is one unit, and a person is about 1.7 units tall.
 import * as T from 'three';
 import {choirHollow} from './choir-hollow.js';
+import {mountBowl,bowlShot} from './stair-bowl.js';
+import {silverDouble,mirrorShot} from './silver-double.js';
 import {tideKeeper,tideShot} from './tide-keeper.js';
 import {cinderStag,antlerShot} from './cinder-stag.js';
 import {makeWestGate,gateShot} from './west-gate.js';
@@ -5097,7 +5099,7 @@ export async function createR3D(G) {
       // projectile origin (34 world pixels above the feet).
       const storyScale=P.stats.lostForest?.campaign&&P.stats.lostForest.mode!=='hardcore';
       if (b.kind === 'stag') beast(b, () => storyScale?cinderStag(G.gentle):stag({ coat: '#3a2a28', belly: '#5a4038', dark: '#1a1418', antler: '#ff8a3a', glow: true, eye: '#ffd23a' }), b.x, b.y, dt, t, { scale: (storyScale?1.12:1.85) * (0.3 + 0.7 * clamp(b.rise)), fade: fd, rear: b.rear || 0, low: b.dash ? 1 : 0, yaw: b.dash ? Math.atan2(Math.cos(b.dash.a ?? 0), Math.sin(b.dash.a ?? 0)) : yaw });
-      else beast(b, () => storyScale&&FL===3 ? tideKeeper(G.gentle) : storyScale&&FL===1 ? choirHollow(G.gentle) : hollow(FL === 3 ? { cloak: '#1f6c68', glow: '#bfe6ff' } : FL === 4 ? { cloak: '#9aa6c4', dark: '#5a6688', glow: '#ffd23a' } : FL === 5 ? { cloak: '#4a3080', glow: '#ffd88a' } : {}), b.x, b.y, dt, t, { scale: storyScale ? .81 : 1.25, fade: fd, lift: (clamp(b.rise) - 1) * 6, yaw }); }
+      else beast(b, () => storyScale&&FL===4 ? silverDouble(G.gentle) : storyScale&&FL===3 ? tideKeeper(G.gentle) : storyScale&&FL===1 ? choirHollow(G.gentle) : hollow(FL === 3 ? { cloak: '#1f6c68', glow: '#bfe6ff' } : FL === 4 ? { cloak: '#9aa6c4', dark: '#5a6688', glow: '#ffd23a' } : FL === 5 ? { cloak: '#4a3080', glow: '#ffd88a' } : {}), b.x, b.y, dt, t, { scale: storyScale ? .81 : 1.25, fade: fd, lift: (clamp(b.rise) - 1) * 6, yaw }); }
     const pet = G.pet;
     if(quietAnimals){
       if(pet)restAnimal(pet);
@@ -5875,7 +5877,7 @@ export async function createR3D(G) {
   let boundFactory,boundPending=false,boundRetry=0;
   const clearing=new T.Group(),borough=new T.Group();
   scene.add(clearing,borough);
-  let register,kilnRoom,charts,lensStudio,measure,watchBackdrop;
+  let register,kilnRoom,charts,lensStudio,measure,bowl,watchBackdrop;
   // A neutral sweep behind the live rig. Draw it at the far plane on
   // the portrait layer so grass and navigation marks never cover the face.
   function watchStudio(){
@@ -6550,7 +6552,9 @@ export async function createR3D(G) {
         // A private room on its own render layer. Outdoor walls and traffic
         // cannot block this lens, even if the smith is beside a gate.
         registerShot(camera,cutLook,P,n,TS,gy(n.x,n.y),pg,pageT,G.measureScene,G.gentle);
-        if(G.tagPage){
+        if(G.brothPage){
+          bowlShot(camera,cutLook,n.x/TS,gy(n.x,n.y),n.y/TS,pageT,G.gentle);
+        }else if(G.tagPage){
           const x=n.x/TS,z=n.y/TS,ground=gy(n.x,n.y);
           const yaw=Math.atan2(camera.position.x-x,camera.position.z-z);
           const s=Math.sin(yaw),c=Math.cos(yaw),wide=camera.aspect>=1.15;
@@ -6582,9 +6586,10 @@ export async function createR3D(G) {
     const gateFilm=cutRequest?.cam?.startsWith('gate');
     const vigilFilm=cutRequest?.cam?.startsWith('vigil');
     const tideFilm=cutRequest?.cam?.startsWith('tide');
-    if((tideFilm||cutRequest?.cam?.startsWith('stag'))&&G.boss){
+    const mirrorFilm=cutRequest?.cam?.startsWith('mirror');
+    if((mirrorFilm||tideFilm||cutRequest?.cam?.startsWith('stag'))&&G.boss){
       const b=G.boss;
-      const insert=tideFilm?tideShot:antlerShot;
+      const insert=mirrorFilm?mirrorShot:tideFilm?tideShot:antlerShot;
       insert(camera,cutLook,cutRequest,b.x/TS,gy(b.x,b.y),b.y/TS,
         beasts.get(b)?.yaw??Math.atan2(P.x-b.x,P.y-b.y),G.gentle);
       cutHideE=P;
@@ -7138,7 +7143,7 @@ export async function createR3D(G) {
     if(storyCamera||notebook?.root.visible||lace?.visible)shoreAction(storyCamera,chars.get(P)?.ch);
     if(!collegePerformance&&storyCamera?.performance)collegePerformance=collegeActions(scene);
     collegePerformance?.(storyCamera,chars.get(P)?.ch,chars.get(sen)?.ch,camera,gy,P,G.gentle);
-    groundPeople(woodland||handcart?.visible); creatures(dt, t,gateFilm||vigilFilm||tideFilm);
+    groundPeople(woodland||handcart?.visible); creatures(dt, t,gateFilm||vigilFilm||tideFilm||mirrorFilm);
     // Keep the current sign sweep and TV image when motion is reduced.
     if (!G.gentle) CTIME.value += weatherDt;
     tickGlow(nightK, t);
@@ -7157,12 +7162,12 @@ export async function createR3D(G) {
     effects(dt, t, nightK);
     guidance.draw(t, G.started && !G.birchSignal && !(chapter?.household?.slack&&chapter.household.escape==='outside'&&!chapter.away) && !inspect && !G.indoor && !G.studio && G.route ? G.route() : null, G.P, H);
     applyLights(px,py,pz);
-    if(tideFilm&&G.boss){
+    if((tideFilm||mirrorFilm)&&G.boss){
       // Borrow a harbour light to rake across the scales as Jun points.
       const key=lamps[0];
       key.position.copy(camera.position);
       key.position.x-=1.2;key.position.y+=.87;
-      key.color.set(0xffdfb9);key.intensity=4.4;key.distance=6;
+      key.color.set(mirrorFilm?0xbddfff:0xffdfb9);key.intensity=mirrorFilm?3.3:4.4;key.distance=6;
     }
     if(storyCamera?.action==='ferry'){
       const key=lamps[0];
@@ -7228,6 +7233,8 @@ export async function createR3D(G) {
           !!done?.s23||G.junPage&&!!done?.s22);
       }
       rim.color.set(glass?0x87deff:port?0x76ffe4:firing?0xff8536:0x85aaff);rim.intensity=firing?3.8:2.55;rim.distance=5;
+      if(G.brothPage&&!bowl)bowl=mountBowl(register);
+      if(bowl)bowl(G.brothPage,pageT,G.gentle);
       if(G.measureScene&&!measure)measure=mountMeasure(register);
       measure?.(G.measureScene,b.position,camera.position,G.gentle?1:dt,P.stats.lostForest?.signature,P.name);
       interior.visible=true;

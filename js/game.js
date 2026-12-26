@@ -2570,6 +2570,7 @@ function vigilEntry(){
   const s=P.stats,f=s.lostForest;
   if(!f?.campaign||!f.done||!f.college||P.cleared[FLOOR])return;
   if(FLOOR===1)return s.nq?.on?.s10;
+  if(world.town?.prism&&!s.mirrors)return s.nq?.on?.s39;
   if(world.town?.harbour&&!s.tides)return s.nq?.on?.s29;
   if(world.town?.kiln&&!s.stags)return s.nq?.on?.s19;
 }
@@ -2613,7 +2614,7 @@ function summonBoss(why) {
   if(entry&&P.stats.lostForest.mode!=='hardcore'){
     // The boss bar already carries the name. Don't queue a second title
     // over the attack wind-up or announce a false nightfall at midday.
-    toast(FLOOR===3?'Watch its hands. Dodge through the wave.':stag?'The Stag lowers its crown. Dodge sideways.':'Ilsa holds the last note. The earth opens.',1700);
+    toast(FLOOR===4?'Watch the raised hand. Move when the glass flashes.':FLOOR===3?'Watch its hands. Dodge through the wave.':stag?'The Stag lowers its crown. Dodge sideways.':'Ilsa holds the last note. The earth opens.',1700);
   }else if(fieldCombat()&&P.stats.lostForest?.mode!=='hardcore'){
     banner('FLOOR BOSS',name.toUpperCase(),why||(stag?'Lord of the burnt wood':'The ground stirs beneath you.'),'warn',1800);
   }else{
@@ -2649,7 +2650,7 @@ function hitBoss(n, bot = false, crit = false) {
     boss.rage = true; sfx('roar'); shake(0.6); flash = 0.25; banner('HALF HEALTH', 'ENRAGED', vigilEntry()?(boss.kind==='stag'?'Two charges now. Save a second dodge.':'It moves faster. Watch for shades.'):'It moves faster now. Watch the tells.', 'warn', 2000);
     for (let i = 0; i < 3; i++) rings.push({ x: boss.x, y: boss.y - 10, r: 40 + i * 24, max: 0.5 + i * 0.15, life: 0.5 + i * 0.15, col: boss.kind === 'stag' ? '#ff8a3a' : '#7be08f' });
     const stag = boss.kind === 'stag';
-    if(!vigilEntry()||P.stats.lostForest.mode==='hardcore')toast(stag ? 'The Cinder Stag blazes! Its charges come in pairs now.' : 'The Hollow is enraged! It calls the shades.', 2600);
+    if(!vigilEntry()||P.stats.lostForest.mode==='hardcore')toast(stag ? 'The Cinder Stag blazes! Its charges come in pairs now.' : world.town?.timber?FLOORS[FLOOR].boss+' calls the shades.':'The Hollow is enraged! It calls the shades.', 2600);
     for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2; enemies.push(mkEnemy(stag ? 'ember' : 'shade', boss.x + Math.cos(a) * 40, boss.y + Math.sin(a) * 30, true)); }
   }
   if (boss.hp <= 0) {
@@ -2679,11 +2680,12 @@ function updateBoss(dt) {
     b.rise = Math.min(1, b.t / 2.2);
     if (b.rise >= 1) {
       const entry=vigilEntry();
-      if(FLOOR===3&&entry&&!entry.heardJun&&!P.dead){
-        if(cutPlay('fortyNames',{gate:b,after(){
+      if((FLOOR===3||FLOOR===4)&&entry&&!P.dead){
+        const flag=FLOOR===4?'heardMirror':'heardJun';
+        if(!entry[flag]&&cutPlay(FLOOR===4?'secondSelf':'fortyNames',{gate:b,after(){
           if(SET.autocam&&!SET.reduceMotion&&!ptrLocked())r3?.recentre();
         }})){
-          entry.heardJun=true;
+          entry[flag]=true;
           return;
         }
       }
@@ -2731,7 +2733,7 @@ function updateBoss(dt) {
       } else if (FLOOR === 4) {
         P.stats.mirrors = (P.stats.mirrors || 0) + 1; dropTrinket(P.x, P.y, 3);
         shatter(b.x, b.y - 36, ['#ffffff', '#c4ccec', '#ffd23a', '#9aa6c4', '#e8f3ff', '#5484c4'], 100, true); flash = 0.7; shake(0.5);
-        banner('FLOOR BOSS DEFEATED', 'VICTORY', `+420 XP · $90${first ? ' · Floor 4 is cleared' : ''}`, 'clear', 4200);
+        banner('FLOOR BOSS DEFEATED', world.town?.prism?'THE MIRROR BREAKS':'VICTORY', `+420 XP · ${world.town?.prism?'90 mon':'$90'}${first ? ' · Floor 4 is cleared' : ''}`, 'clear', 4200);
         give('essence', 24, b.x, b.y - 40); give('coin', 90, b.x, b.y - 52); give('iron', 10, b.x, b.y - 30); gainXP(420);
         chat('', 'The Mirror cracked from edge to edge.', 'sys');
       } else if (FLOOR === 3) {
@@ -3961,7 +3963,7 @@ function use(a0) {
     sfx('bell');
     save();
     const shrine=world.objects.find(o=>o.type==='shrine');
-    if(shrine)cutPlay(world.town?.harbour?'tideBell':world.town?.kiln?'emberBell':'vigil',{gate:a.bell,shrine,after(){delete a.bell.rangAt}});
+    if(shrine)cutPlay(world.town?.prism?'glassBell':world.town?.harbour?'tideBell':world.town?.kiln?'emberBell':'vigil',{gate:a.bell,shrine,after(){delete a.bell.rangAt}});
     return;
   }
   if (a.k === 'Ring') { a.bell.rangAt=time; sfx('bell'); summonBoss(FLOOR === 3 ? 'You rang the Tide Bell. The water draws back from the shore.' : FLOOR === 4 ? 'You rang the Glass Bell. Something wearing your face steps out of the light.' : FLOOR === 5 ? 'You rang the last bell. The Lattice stops counting, and turns to look at you.' : FLOOR === 2 ? 'You rang the Ember Bell. The ground cracks open.' : 'You rang the Hollow Bell. Something answers.'); return; }
@@ -4519,9 +4521,15 @@ let rift = null, riftQ = null;
 const riftAt = () => { const g = gateAt(); if (g) return g; const f = world.objects.find(o => o.fountain); return f ? { x: f.x, y: f.y } : world.trial || { x: world.spawn.x, y: world.spawn.y + 36 }; }; // the fountain in Sakura Park, else the ring of stones
 // Nettle's rubbing opens a field assignment at the west gate. Classic
 // parties still use the full three-encounter Rift and its weekly loot.
+const watchScenes={
+  s8:['rollCall','splitPine'],s9:['noonBell','threeCrosses'],s18:['ashWatch','numberCalled'],
+  s38:['firstAlarm','firstReply'],glassEcho:['secondAlarm','glassReply']
+};
+const watchEndings=new Set(Object.values(watchScenes).map(pair=>pair[1]));
 function westAssignment(){
   const s=P.stats,f=s.lostForest,q=s.nq;
   if(!f?.campaign||!f.done||!f.college||!q?.done?.s7)return null;
+  if(world.town?.prism&&q.done.s37&&!q.done.s38)return 's38';
   if(world.town?.kiln&&q.done.s17&&!q.done.s18)return 's18';
   if(FLOOR!==1||q.done.s9)return null;
   return q.done.s8?'s9':'s8';
@@ -4530,31 +4538,46 @@ function westAction(){
   const id=westAssignment(),entry=id&&P.stats.nq.on?.[id];
   if(!entry||rift||riftQ||P.dead||run||G3.indoor||P.jz||P.pk||P.swim||P.riding||P.car||traveling||CUTS?.on)return;
   const site=westSite();
-  if(dist(P,site)>46||nqProg(questById.get(id)))return;
+  const q=questById.get(id);
+  if(dist(P,site)>46||nqProg(q)>=q.n)return;
+  if(id==='s38'){
+    const second=nqProg(q)===1;
+    const resume=entry.watch?.alarm===(second?2:1);
+    return {west:id,k:resume?'Resume':'Defend',sub:second?'Second alarm':'First alarm'};
+  }
   const wait=id!=='s8'&&!entry.watch&&clock.t<.25;
   return {west:id,k:wait?'Listen':entry.watch?'Resume':id==='s8'?'Answer':'Defend',sub:id==='s8'?'Roll call':id==='s18'?'Ash gate':'West gate'};
 }
 function openWestWatch(id){
   if(westAction()?.west!==id)return;
   const entry=nq().on[id];
-  if(id!=='s8'&&!entry.watch&&clock.t<.25){
+  if(id!=='s8'&&id!=='s38'&&!entry.watch&&clock.t<.25){
     toast('The gate is quiet. Come back at noon or later.');return;
   }
   if(boss||duel||trial||raid||clock.hollowAt||SPIRE.active||WB.fight){
     toast('Finish the other fight before answering the gate.');return;
   }
+  // Old saves can have one gate break already. Count the original
+  // tally, but never carry a half-cleared wave into the other alarm.
+  const alarm=id==='s38'?1+nqProg(questById.get(id)):0;
+  if(alarm&&entry.watch?.alarm!==alarm)delete entry.watch;
+  const roster=alarm===2?'glassEcho':id;
   const resume=!!entry.watch;
-  entry.watch=restoreWatch(id,entry);
+  entry.watch=restoreWatch(roster,entry);
+  if(alarm)entry.watch.alarm=alarm;
   const site=westSite();
-  rift={west:id,site,progress:entry.watch,i:0,d:0,wait:1.45,mt:3};
+  rift={west:id,site,roster,progress:entry.watch,i:0,d:0,wait:1.45,mt:3};
   document.body.classList.add('rift');
   qtT=0;save();
   music('boss');sfx('bell');
-  if(!resume)cutPlay(id==='s8'?'rollCall':id==='s18'?'ashWatch':'noonBell',{gate:site});
-  else toast((id==='s18'?'Ash gate':'West gate')+' · wave '+(entry.watch.round+1)+' of 3');
+  if(!resume){
+    const intro=watchScenes[roster][0];
+    cutPlay(intro,{gate:site});
+  }
+  else toast((alarm?'Glass gate':id==='s18'?'Ash gate':'West gate')+' · wave '+(entry.watch.round+1)+' of 3');
 }
 function closeWestWatch(won){
-  const {west:id,site}=rift;
+  const {west:id,site,roster}=rift;
   rift=null;
   document.body.classList.remove('rift');
   // Mark first. Combat can still be iterating the original array.
@@ -4575,18 +4598,18 @@ function closeWestWatch(won){
     give('coin',id==='s18'?35:25,P.x,P.y-24);give('tonic',1,P.x,P.y-34);gainXP(60);
   }
   checkFeats();save(true);
-  cutPlay(id==='s8'?'splitPine':id==='s18'?'numberCalled':'threeCrosses',{gate:site,after(){
+  cutPlay(watchScenes[roster][1],{gate:site,after(){
     const show=gateNotice;
     gateNotice=null;
     show?.();
   }});
 }
 function westDefeat(e){
-  const {west,progress}=rift;
-  if(recordDefeat(west,progress,e.slot)){
+  const {roster,progress}=rift;
+  if(recordDefeat(roster,progress,e.slot)){
     if(progress.round===3){closeWestWatch(true);return}
     rift.wait=2.3;
-    if(west==='s8')P.hp=Math.min(P.maxHp,P.hp+P.maxHp*.1);
+    if(roster==='s8')P.hp=Math.min(P.maxHp,P.hp+P.maxHp*.1);
     sfx('cord');
   }
   // A single area attack can clear a wave. Commit one snapshot after
@@ -4607,7 +4630,7 @@ function westWatchTick(dt){
   }
   if(rift.wait>0){
     if((rift.wait-=dt)>0)return;
-    const roster=watchRoster(west,progress.round);
+    const roster=watchRoster(rift.roster,progress.round);
     // Raise the line on the far half of the clearing so the first lunge
     // is readable even if the player answered from the opposite side.
     const facing=Math.atan2(site.y-P.y,site.x-P.x);
@@ -6075,6 +6098,7 @@ function localEvent(key) {
 }
 function nqProg(q) {
   const st = nq().on[q.id]; if (!st) return 0;
+  if(q.id==='s39'&&P.stats.lostForest?.college&&P.stats.lostForest.mode!=='hardcore'&&P.cleared[4])return q.n;
   if(q.id==='s29'&&P.stats.lostForest?.college&&P.stats.lostForest.mode!=='hardcore'&&P.cleared[3])return q.n;
   if(q.id==='s22'&&guidedLesson(q)&&P.stats.lostForest?.college){
     const {bed,chest,fire}=lessonCamp(3);
@@ -6111,8 +6135,10 @@ function cinePages(t) { // sentences, two or three to a page
   for (const x of ss) { if (cur && (cur + x).length > 150) { out.push(cur.trim()); cur = ''; } cur += x; } if (cur.trim()) out.push(cur.trim()); return out;
 }
 function cineStart(n, q, st) {
-  if (!r3 || !q || !q.ch) return false; if (st !== 'offer' && st !== 'ready') return false;
-  let speech=st==='offer'?q.offer:q.done;
+  if (!r3 || !q || !q.ch) return false;
+  const witness=st==='witness'&&!!q.ask?.[n.id];
+  if (!witness&&st!=='offer'&&st!=='ready')return false;
+  let speech=witness?q.ask[n.id]:st==='offer'?q.offer:q.done;
   if(!P.stats.lostForest?.college && st==='offer' && q.id==='s1' && P.stats.opening?.done && !P.stats.opening.skipped)
     speech="Zero. That’s what my reader says. See the three patches of static past the city lights? Break those slimes and let me scan you again. If that number changes, we’ll know you can grow without a licence.";
   if(!P.stats.lostForest?.college && st==='offer' && q.id==='s2' && bramMemory(P.stats.opening))speech=bramMemory(P.stats.opening)+' '+speech;
@@ -6424,6 +6450,7 @@ $('#talk').addEventListener('click', e => {
       $('#talkQuest').className = 'busy';
       $('#talkQuest').innerHTML = `<b>${x.title}</b><span>${requestHint(x)}</span>`;
       $('#talkBtns').innerHTML = '<button data-talk="back">Back</button><button data-talk="bye" class="go">Goodbye</button>';
+      if(x.id==='s40'&&P.stats.lostForest?.college&&guidedLesson(x)&&cineStart(n,x,'witness'))cineShow();
       jlog(x.title + ' · ' + n.name + ' — ' + x.ask[n.id], 'q');
       qtT = 0; renderQuest(); save();
     } else renderTalk();
@@ -8011,7 +8038,7 @@ function trackRequest(id) {
 // A resumed student may have no arrival flag. The next incomplete lesson
 // is the default route, never a saved pin that would replace a player's errand.
 function guidedLesson(q){
-  return q?.ch<=13||(q?.ch<=35&&P.stats.lostForest?.mode!=='hardcore');
+  return q?.ch<=13||(q?.ch<=41&&P.stats.lostForest?.mode!=='hardcore');
 }
 function collegeAssignment(){
   const f=P.stats.lostForest;
@@ -8054,7 +8081,13 @@ const lessonOffers={
   s32:['The second copy','Ask Sable what happens at dawn.'],
   s33:['Hands that learn','Meet Sable in the square.'],
   s34:['Supper for three','Find Vara at the kiln.'],
-  s35:['Steam and ink','Take Vara’s number to Nettle.']
+  s35:['Steam and ink','Take Vara’s number to Nettle.'],
+  s36:['The first plan','Tell Sable what you read in the steam.'],
+  s37:['Tag ink','Find Pell at the Aetheris register.'],
+  s38:['Two alarms','Ask Sable why the watch is ringing.'],
+  s39:['The Glass Bell','Meet Sable at the brass star.'],
+  s40:['An order gone cold','Nettle has a message from Ada.'],
+  s41:['Ada’s stair','Take Nettle’s bowl to Sable.']
 };
 function lessonTask(q){
   switch(q.id){
@@ -8116,6 +8149,21 @@ function lessonTask(q){
       if(boss)return ['Tide Keeper',boss.rage?'Spirals follow the ring. Keep moving.':'Watch its hands. Dodge through the ring.'];
       if(clock.hollowAt)return ['Draw out the Keeper',nearWard(P.x,P.y,5)?'Leave the landing. Cross the ward into open land.':'Listen for Wren.'];
       return ['Forty voices','Ring the Tide Bell at the shrine.'];
+    case 's36':return ['The blank tags','Defeat ten sentinel shades in Glassreach. Keep the essence for Pell.'];
+    case 's37':return ['Tag ink','Hunt sentinel shades outside the ward. Bring ten essence to Pell on Floor 1.'];
+    case 's38':{
+      const entry=nq().on.s38,second=nqProg(q)===1;
+      const label=second?'Second alarm':'First alarm';
+      if(rift?.west==='s38')return [label,'Wave '+(rift.progress.round+1)+' of 3. Hold the stones or withdraw to rest.'];
+      if(entry.watch?.alarm===(second?2:1))return ['Return to the glass gate','Choose Resume. Defeated foes stay down.'];
+      return [label,second?'Answer the echo. Choose Defend at the same gate.':'Choose Defend at the glass gate. You can answer at any hour.'];
+    }
+    case 's39':
+      if(boss)return ['The Mirror','Watch the arms. Dodge through the ring and leave the marked ground.'];
+      if(clock.hollowAt)return ['Beyond the glass',nearWard(P.x,P.y,5)?'Leave the ward. Look for your reflection.':'Wait for the answering bell.'];
+      return ['Call the Mirror','Ring the Glass Bell at the shrine.'];
+    case 's41':return ['Climb Ada’s stair','Take the gate to Floor 5.'];
+    case 's40':return ['A missing step','Show Bram the mark on Nettle’s bowl.'];
     case 's31':return ['White tags','Hunt sentinel shades beyond the ward. More appear after dark.'];
     case 's32':return ['Keep watch · '+gameTime(),clock.night&&homeBed()&&!clock.hollowAt?
       'Sleep at your bed or wait in Glassreach until 06:00.':'Stay in Glassreach until 06:00. You can explore while you wait.'];
@@ -8194,6 +8242,8 @@ function lessonFloor(q){
   // is in Tidewood only while the seal on the letter is still intact.
   if(q.id==='s27')return nq().on.s27&&!nqProg(q)?3:1;
   if(['s28','s33','s35'].includes(q.id)&&nq().on[q.id]&&nqProg(q)<q.n)return FLOOR;
+  if(q.id==='s41'&&nq().on.s41&&nqProg(q)<q.n)return 5;
+  if(q.id==='s37'&&nq().on.s37&&nqProg(q)<q.n)return 4;
   if(q.id==='s34'&&nq().on.s34&&nqProg(q)<q.n)
     return (P.inv.fish||0)+(P.inv.cfish||0)>=q.n?FLOOR:3;
   // Wren accepts a rare on any shore. Only send the hunter home once
@@ -8223,7 +8273,9 @@ function lessonJournal(q,giver){
 function lessonStep(q){
   const active=nq().on[q.id],p=active?nqProg(q):0;
   const [title,hint]=FLOOR!==lessonFloor(q)?
-    (lessonFloor(q)===4?['Travel to Glassreach','Take the Ascent Gate to Floor 4. Find Sable at the brass star.']:
+    (lessonFloor(q)===5?['Ada’s stair','Take the Ascent Gate to Floor 5. Return to Sable with a petal.']:
+     q.id==='s37'&&lessonFloor(q)===4?['Find essence','Hunt sentinel shades in Glassreach on Floor 4.']:
+     lessonFloor(q)===4?['Travel to Glassreach','Take the Ascent Gate to Floor 4. Find Sable at the brass star.']:
      q.id==='s34'&&lessonFloor(q)===3?['Supper for three','Take the gate to Floor 3. Trade with Wren or catch your own fish.']:
      q.id==='s27'&&lessonFloor(q)===3?['Travel to the Sump','Take the Ascent Gate to Floor 3. Find the trial altar.']:
      lessonFloor(q)===3?['Tidewood landing','Take the Ascent Gate to Floor 3. Find Wren by the lanterns.']:
@@ -8281,7 +8333,7 @@ function questTarget() {
       }
       if(x===lesson&&(id==='s15'||id==='s25'))return n;
       if(x===lesson&&id==='s26')return P.inv.rod?(fishing?null:tideBank()):n;
-      if(x===lesson&&id==='s29'&&clock.hollowAt&&vigilEntry())
+      if(x===lesson&&(id==='s29'||id==='s39')&&clock.hollowAt&&vigilEntry())
         return nearWard(P.x,P.y,5)?westSite():null;
       if(x===lesson&&(id==='s21'||id==='s32'))return clock.night&&!clock.hollowAt?homeBed():null;
       if(x===lesson&&id==='s23'&&!clock.night)return null;
@@ -8289,7 +8341,7 @@ function questTarget() {
         const live=enemies.find(e=>e.rare&&!e.dead&&!e.warden&&!e.dying);
         return live||(nearWard(P.x,P.y,6)?huntGround('slime'):null);
       }
-      if(x===lesson&&(id==='s8'||id==='s9'||id==='s18'))return rift?.west?null:westSite();
+      if(x===lesson&&(id==='s8'||id==='s9'||id==='s18'||id==='s38'))return rift?.west?null:westSite();
       if (x.t === 'trial') return world.trial;
       if(id==='s19'&&clock.hollowAt&&vigilEntry())
         return nearWard(P.x,P.y,5)?westSite():null;
@@ -8298,14 +8350,14 @@ function questTarget() {
       if (x.t === 'boss') return boss || world.objects.find(o=>o.type==='bell');
       const plate=x===lesson&&id==='s17'?plateTask().need:null;
       if(plate==='trade')return n;
-      if (x.t === 'hunt' || plate==='hide' || (x===lesson && (id==='s3'||id==='s12'))) {
-        const kind=plate?'boar':id==='s12'?'ember':x.t==='hunt'?x.key:'slime';
+      if (x.t === 'hunt' || plate==='hide' || (x===lesson && (id==='s3'||id==='s12'||id==='s37'))) {
+        const kind=plate?'boar':id==='s37'?'shade':id==='s12'?'ember':x.t==='hunt'?x.key:'slime';
         let target = null;
         for (const e of enemies) if (!e.dead && !e.dying && e.kind === kind && (!target || dist(e,P)<dist(target,P))) target=e;
         if (target) return target;
         // Don't chase an endlessly receding waypoint at noon or once the
         // student has reached the search area. A live pack takes priority.
-        if(x===lesson&&(id==='s23'||id==='s31')&&!nearWard(P.x,P.y,6))return null;
+        if(x===lesson&&(id==='s23'||id==='s31'||id==='s36'||id==='s37')&&!nearWard(P.x,P.y,6))return null;
         if (kind==='wolf' && FLOOR===1 && (x===lesson || id==='i2')) {
           if (!rimeHours()) return null;
           const safeR=world.town?world.town.r+24:100;
@@ -9590,7 +9642,7 @@ function heroArtOf(id) { const key=heroAge(P.stats.lostForest)+"/"+id; if (wishA
 let gateNotice=null;
 const RELIC=initRelics({P,sfx,save,toast,float,heroArt:id=>heroArtOf(id),
   deferNotice(show){
-    if(CUTS?.id!=='splitPine'&&CUTS?.id!=='threeCrosses'&&CUTS?.id!=='numberCalled')return false;
+    if(!watchEndings.has(CUTS?.id))return false;
     gateNotice=show;
     return true;
   }
@@ -10751,7 +10803,7 @@ function collectPins() {
     else if (o.type === 'cache' && cacheOpen(o)) out.push(['chest', ...tt(o), 'Cache (found)', 0, '#9aa6bd']); }
   if(westAssignment()){
     const g=westSite();
-    out.push(['trial',g.x/T,g.y/T,FLOOR===2?'Ash gate':'West gate',4,'#efd492']);
+    out.push(['trial',g.x/T,g.y/T,FLOOR===4?'Glass gate':FLOOR===2?'Ash gate':'West gate',4,'#efd492']);
   }else if(!world.town?.timber||!vigilEntry()){ const g = gateAt(); if (g) out.push(['trial', g.x / T, g.y / T, raid ? 'Gate break!' : 'The Gate (Rift)', raid ? 5 : 3, '#c47cff']); }
   if (world.trial) out.push(['trial', ...tt(world.trial), trialDef().name, 3, '#c9a8ff']);
   const prism = FLOOR === 1 && (!trail || P.stats.lostForest.done) && WB.site;
@@ -11254,6 +11306,7 @@ function load() {
     // Don't manufacture kills, replay rewards or touch a classic ledger.
     if(forest?.campaign&&forest.done&&forest.college){
       if(P.stats.nq?.done?.s10)P.cleared[1]=true;
+      if(forest.mode!=='hardcore'&&(P.stats.nq?.done?.s39||P.stats.mirrors>0))P.cleared[4]=true;
       if(forest.mode!=='hardcore'&&(P.stats.nq?.done?.s29||P.stats.tides>0))P.cleared[3]=true;
       if(P.stats.nq?.done?.s19||P.stats.stags>0)P.cleared[2]=true;
     }
@@ -13784,12 +13837,13 @@ const G3 = {
     if(!id)return null;
     const g=westSite();
     if(Math.abs(g.x-P.x)+Math.abs(g.y-P.y)>100*T)return null;
-    return {x:g.x/T,z:g.y/T,ash:id==='s18',active:!!rift?.west,shield:id!=='s18'&&(id==='s9'||P.stats.riftEnc>0),round:rift?.progress?.round};
+    return {x:g.x/T,z:g.y/T,ash:id==='s18',glass:id==='s38',active:!!rift?.west,shield:id!=='s18'&&(id==='s9'||P.stats.riftEnc>0),round:rift?.progress?.round};
   },
   get gate() { if(world.town?.timber&&(westAssignment()||vigilEntry()))return null; const g = gateAt(); return g && { x: g.x / T, y: g.y / T, hot: !!raid || !!rift || !!(boss && cityFloor()) }; }, get cruisers() { return WANTED.cars; }, get pd() { return pdT > 0 ? Math.min(1, pdT / 0.2, (PD_LEN - pdT) / 0.12 + 0.3) : 0; }, get teles() { return teles; }, get orbs() { return orbs; }, get parts() { return parts; }, get slashes() { return slashes; }, get rings() { return rings; }, get waves() { return waves; }, get flames() { return flames; }, get bolts() { return bolts; }, get tracers() { return tracers; }, get arrows() { return arrows; }, get stuck() { return stuck; }, get casting() { return P.castT > 0; }, get tells() { return tells; }, get spikes() { return spikes; }, get bow() { return wepId() === 'bow' && (P.bowT > 0 || P.aimT > 0) ? { draw: P.bowT > 0 ? Math.min(1, P.bowT / (WEP.bow.draw + 0.5)) * 0.55 + (P.bowT > WEP.bow.draw ? Math.min(0.45, (P.bowT - WEP.bow.draw) * 0.7) : 0) : 0 } : null; }, get extras() { return WORK.extras; }, get fauna() { return FAUNA.list; }, get cops() { return WANTED.cops; }, get race() { return RACE.state(); }, get tuneShop() { return FLOOR === 1 ? TUNE.where() : null; }, get washSpot() { return FLOOR === 1 ? WASH.where() : null; }, get washJob() { return WASH.job; }, get tuning() { return TUNE.open; }, get sight() { return SIGHT.k > 0.01 ? SIGHT : null; }, get drafts() { return FLOOR === 1 ? SHARDS.drafts() : []; }, get waypoints() { return FLOOR === 1 ? WP.all() : []; }, get ramps() { return FLOOR === 1 ? STUNT.all() : []; }, get chests() { return FLOOR === 1 ? CHESTS.all(P.x / T, P.y / T, 64) : []; }, get seelies() { return FLOOR === 1 ? CHESTS.seelies() : []; }, get chestOpen() { return P.stats.chestOpen; }, get ttOrbs() { return TTR.orbs(); }, get ttSites() { return FLOOR === 1 ? TTR.all() : []; }, rampRise: (x, y) => STUNT.rise(x, y), get warp() { return warpAt && time - warpAt < 1.4 ? time - warpAt : -1; }, get carSmoke() { const out = []; { const v = HEIST.van; if (v && v.hp < 60) out.push({ x: v.x + Math.sin(v.a) * 0.95, y: v.y + Math.cos(v.a) * 0.95, k: clamp((60 - v.hp) / 50, 0, 1), fire: v.down }); } const c = P.car; if (c && !c.loan && (c.hp ?? 100) < 55) out.push({ x: P.x / T + Math.sin(c.a) * 0.95, y: P.y / T + Math.cos(c.a) * 0.95, k: clamp((55 - c.hp) / 40, 0, 1), fire: c.hp < 10 });
     for (const w of wrecks) if (w.t > 0) out.push({ x: w.x / T, y: w.y / T, k: 1, fire: w.t > 30, wreck: Math.min(1, w.t / 12) }); return out; }, get photoPose() { return photoOn ? phPose : (LIFE.cooking || LIFE.eating) ? 'talk' : ''; }, get swim() { return !!P.swim; }, get fireworks() { const C = FLOOR === 1 && world.town && world.town.city; if (!C || !clock.night || clock.rain || indoor || clock.t < 0.66) return null; const x = (C.si + 0.5) * T, y = (C.sj + 0.5) * T; return Math.hypot(P.x - x, P.y - y) < 140 * T ? { x, y } : null; },
   fwSound: (k, x, z) => { const d = Math.hypot(x * T - P.x, z * T - P.y) / T; setTimeout(() => sfx(k === 'boom' ? (d < 58 ? 'fwBoom' : 'fwFar') : 'fwLaunch'), Math.min(2500, d * 22)); if (k === 'boom' && !(P.stats.fwSeen === clock.day)) { P.stats.fwSeen = clock.day; P.stats.fireworks = (P.stats.fireworks || 0) + 1; toast('Fireworks over Aozora! Drag the view upward to watch.', 3400); } }, get ice() { return ice; }, shardsNear: (x, y, r) => SHARDS.visible(x, y, r), auraOf: e => ELEM.aura(e), shieldOf: e => e.shield ? { el: e.shield.el, k: e.shield.hp / e.shield.max, f: e.shield.flash || 0 } : null, get stars() { return WANTED.stars; }, get impacts() { return impacts; }, get critters() { return critters; },
   eVar, get thugs() { return BRAWL.view(); }, get workout() { return P.workout; }, get glider() { return GLD.on; }, get fishing(){return fishing;}, get board() { return SKATE.view(); }, get cut() { return !SET.reduceMotion && CUTS && CUTS.view(); }, get cinePage() { return cine ? (cine.margin ? 9 : cine.i) : -1; }, get fightMarks() { return BRAWL.marks(); }, get ribbons() { return ribbons; }, get ghosts() { return ghosts; }, get rooms() { return rooms; },
+  get brothPage(){return cine?.q?.id==='s40'&&cine.st==='witness'&&cine.i>0},
   get tagPage(){return cine?.n.id==='sable'&&cine.q?.id==='s31'&&cine.st==='ready'&&!cine.margin&&cine.i>0},
   get junPage(){return cine?.n.id==='wren'&&cine.st==='ready'&&!cine.margin&&cine.i>0&&
     (cine.q.id==='s22'||cine.q.id==='s23')},

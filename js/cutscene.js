@@ -23,6 +23,32 @@ export function initCuts(api) {
     return {cam,a:'hero',b:'gate',dur:2.8,line:{who,text,col:'#f1c4ce'},on:ring?()=>sfx('bell'):null};
   }
   const SCENES = {
+    firstAlarm:()=>[
+      gateLine('gateWide',heroName(),'I’ve got the rope, Sable. Tell me when.'),
+      gateLine('gateBell','Sable','Now. Let go before the pull comes back.',true)
+    ],
+    firstReply:()=>[
+      gateLine('gateBell',heroName(),'That was my hand on the other side.'),
+      gateLine('gateWide','Sable','Step back. It’s winding the rope again.',true)
+    ],
+    secondAlarm:()=>[
+      gateLine('gateBell','A familiar voice','Heels against the post.',true),
+      gateLine('gateWide',heroName(),'You’ve got his voice. You forgot he told me to keep moving.')
+    ],
+    glassReply:()=>[
+      gateLine('gateWide','Sable','Nothing left on the road. Why is it still ringing?'),
+      gateLine('gateBell',heroName(),'Two tugs. Wait. There’s the answer.',true)
+    ],
+    glassBell:()=>[
+      gateLine('vigilBell','Sable','It’s counting the space between the knocks.'),
+      {...gateLine('vigilFlames','The other side','Two to say I’m safe. Two to bring me home.'),b:'shrine',on:()=>sfx('bellFar')},
+      {...gateLine('vigilChoir',heroName(),'Leave the gate open, Sable. I’ll draw it past the ward.'),b:'shrine'}
+    ],
+    secondSelf:()=>[
+      gateLine('mirrorWrist',heroName(),'Look at its wrist. It even copied the knot.'),
+      gateLine('mirrorFace','The Mirror','I waited for him, too.'),
+      gateLine('mirrorCrown',heroName(),'Then you know he never pulled back.')
+    ],
     ashWatch:()=>[
       gateLine('gateWide',heroName(),'Vara? There’s a strip of paper in the bell.'),
       gateLine('gateBell','In Vara’s voice','Cancel both beds.',true),

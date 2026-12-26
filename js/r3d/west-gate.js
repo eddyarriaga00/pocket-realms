@@ -109,7 +109,23 @@ export function makeWestGate(){
   const note=batch('Forged order');
   bell.add(note);
   note.position.set(.087,-.8,.502);
+  // Five pieces of silvered glass repeat the star in Sable's window.
+  // Attach them to the lip so the answering ring moves the entire set.
+  for(let j=-2;j<=2;j++){
+    const x=j*.164,drop=.19+.086*(2-Math.abs(j));
+    box(brass,x,-drop*.5,0,.009,drop,.011);
+    add(new T.OctahedronGeometry(.1).scale(.62,1.31,.47),j%2?0x85abf5:0xc1fbff,x,-drop,0);
+    box(brass,x,-drop,.054,.033,.033,.011,.785);
+  }
+  const chimes=batch('Silvered chimes');
+  bell.add(chimes);
+  chimes.position.set(0,-.856,.439);
   gate.userData.pose=(v,t,gentle)=>{
+    chimes.visible=!!v.glass;
+    if(v.glass){
+      chimes.rotation.z=gentle?0:.15*Math.sin(t*3.7-1.5);
+      chimes.material.emissive.setHex(v.active?0x214b80:0x102848);
+    }
     note.visible=!!v.ash;
     if(v.ash){
       note.rotation.x=gentle?0:-.14-.1*Math.sin(t*4);
@@ -118,7 +134,7 @@ export function makeWestGate(){
     const swing=gentle?0:v.active?.26:.038;
     bell.rotation.z=swing*Math.sin(t*3.7);
     rope.rotation.z=swing*.67*Math.sin(t*3.7-1.7);
-    shield.visible=!v.ash&&(!!v.shield||v.round===2);
+    shield.visible=!v.glass&&!v.ash&&(!!v.shield||v.round===2);
     bell.material.emissive.setHex(v.active?0x492557:0x24110a);
   };
   return gate;

@@ -82,7 +82,7 @@ export function restoreTerm(stats,quests){
       Object.entries(ledger(pets)).filter(([,owned])=>owned).map(([id,v])=>typeof v==='string'?v:id);
     stats.pets=[...new Set([...ids,stats.pet].filter(id=>typeof id==='string'&&id))];
   }
-  for(const key of ['stags','trials','rares','tides','walls'])if(stats[key]!=null)stats[key]=countOf(stats[key])??0;
+  for(const key of ['stags','trials','rares','tides','walls','sentinels','mirrors'])if(stats[key]!=null)stats[key]=countOf(stats[key])??0;
   for(const key of ['trialBest','trialDay','bossBest']){
     if(stats[key]==null)continue;
     const scores=stats[key]=ledger(stats[key]);
@@ -100,11 +100,11 @@ export function restoreTerm(stats,quests){
   if(!q)return;
   const on=q.on??={},done=q.done??={};
   // Early builds kept a boolean acceptance flag for value-based goals.
-  for(const id of ['s8','s10','s16','s19','s22','s27','s29','s33','s34','s35'])if(on[id]&&!record(on[id]))on[id]={base:0};
-  if(on.s20?.heard&&!record(on.s20.heard))on.s20.heard=ledger(on.s20.heard);
+  for(const id of ['s8','s10','s16','s19','s22','s27','s29','s33','s34','s35','s37','s39','s40','s41'])if(on[id]&&!record(on[id]))on[id]={base:0};
+  for(const id of ['s20','s40'])if(on[id]?.heard&&!record(on[id].heard))on[id].heard=ledger(on[id].heard);
   // Stars and hall pieces count on every floor. A torn baseline must
   // never turn a lifetime tally into instant credit for this lesson.
-  for(const [id,key] of [['s24','rares'],['s28','walls']]){
+  for(const [id,key] of [['s24','rares'],['s28','walls'],['s36','sentinels'],['s38','raids']]){
     if(!on[id])continue;
     if(!record(on[id]))on[id]={};
     const base=countOf(on[id].base),total=stats[key]??0;
@@ -234,6 +234,40 @@ export function termChapters(f){
         offer:'I keep the returns under lock and key. You’d think they’d let me show you your own page. Honoured standing, they said. I’ll keep my finger in the book for you.',
         wait:'Earn 160 standing from requests, trials and gate defence. Then come back to the counter.',
         done:'More than half the book has crossed the line. Jun asked what I’ll sell when we get home. When. I wrote that down, too. Take the Ascent Gate to Glassreach. Ask for Sable.'
+      },
+      s36:{
+        offer:'This one was blank when I picked it up. Put it to your wrist. Feel that? Bring me ten from the shades outside. Keep the essence. Pell will need it.',
+        wait:'Ten new tags from the sentinels beyond the ward here in Glassreach.',
+        done:'Ten little pulses. I laid them on Ada’s plan. Every one settled over a different bed. Pell might know how to bring the names back.'
+      },
+      s37:{
+        offer:'One drop of essence per tag. Have you got ten? If we hurry, we might get the ink to dry before they wake.',
+        wait:'Ten essence. The sentinel shades in Glassreach leave a drop or two apiece.',
+        done:'That man by the gate came straight to me about the ink on his collar. I knew his name. I knew where to send the bill. Then all ten of them turned to look up at Glassreach. Can you hear it?'
+      },
+      s38:{
+        goal:'Hold two alarms at the glass gate',
+        offer:'The watch rang once. The sound came back twice. The second time, the rope in my hand pulled up. Can you take the next two alarms at the glass gate?',
+        wait:'Ring when you’re ready. The gate will wait for you. Come back here when you’ve heard both answers.',
+        done:'Two knocks, a pause, two more. Just like the thread on your wrist. Whoever’s behind the Glass Bell knows how to call you home.',
+        beat:'The second alarm rang from the far side of the glass. Two tugs. Two back.'
+      },
+      s39:{
+        offer:'It knows how you’d answer. It might know how you fight. Ring the bell at the shrine and lead it away from the houses. If you’ve faced it already, tell me what you saw.',
+        wait:'Ring the Glass Bell at the shrine. Go beyond the ward. Watch the hand before the wave.',
+        done:'You cut through the glass. Look in the biggest piece. There’s a stair going up behind us. And there, in the bottom corner… that’s Nettle’s kitchen.'
+      },
+      s41:{
+        offer:'She left a path through the glass. Watch the rim of the bowl. When it catches the light, take the fifth landing. Bring me back a petal if the garden’s still there.',
+        wait:'Go to the Spire on Floor 5. Then come back to Glassreach and tell me what you saw.',
+        done:'A petal. Oh, it’s soft. The ones here break between your fingers. Go on up again. Ada’s got the table set and you’ve brought her bowl.'
+      },
+      s40:{
+        ask:{bram:'Put the bowl down here. When I took my first job, I used to notch a little stair into the underside of every tread. See how those lines meet? Turn it towards the light. That gap means there’s a step missing. Tell Nettle to read straight across it.'},
+        offer:'Cold broth. I keep skimming it and Ada keeps writing in the fat. Here, tip the bowl. Take that mark to Bram and ask what it means.',
+        wait:'Ask Bram about An Order Gone Cold. Tell me what he says.',
+        done:'A missing step. Now it reads, “From the fourth landing to the roof. Mind the gap.” Take the bowl to Sable. Bring it back when you come home.',
+        beat:'Bram found the missing step in Ada’s directions. Sable will know the way up from Glassreach.'
       },
       s31:{
         offer:'You came through alone. Why did five shadows follow you? Out past the ward, look at the white tags on the sentinels. I need all five laid side by side.',
