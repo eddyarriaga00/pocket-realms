@@ -3,7 +3,7 @@ import {glassTips} from './eclipse/glassreach.js';
 import {harbourTips} from './eclipse/tidewood.js';
 import {outpostDesk,houses as kilnNames,fitKilnRoom,kilnTips} from './eclipse/kiln-rooms.js';
 import {populate,tickHouse,houseActions,houseHint,houseTarget,interact} from './eclipse/household.js';
-import {chapterLayout} from './eclipse/interiors.js';
+import {chapterLayout,pillowPending} from './eclipse/interiors.js';
 import {buildingDoor} from './footprints.js';
 import { N } from './world.js';
 // Every building downtown opens its doors. The Agency, the Hotel, the Workshop, the Academy, the Library, the Hospital,
@@ -253,6 +253,7 @@ export function initRooms(api) {
     const choice = nearbyFixture();
     if (cur?.chapter !== 'keeperHome' || !choice?.act) return choice;
     const f = P.stats.lostForest, act = choice.act;
+    if (act.find==='keeperHome:quilt' && quietHome() && pillowPending(f)) return {...choice,k:'Resume'};
     if (act.find && f.roomNotes?.[act.find]) {
       // A return to the empty house is a chance to look again. Leave
       // quest fixtures and the family's recovery visit at their old priority.
@@ -277,10 +278,20 @@ export function initRooms(api) {
     if (d === 'sit') {
       if (cur.chapter === 'keeperHome') {
         if (action()?.act !== act) return false;
+        const hp=Math.round(P.hp),warm=Math.round(P.warm||0);
+        if(hp>=Math.round(P.maxHp)&&warm>=100){
+          toast('You’re warm and well rested. Come back when you need to.',2200);
+          return true;
+        }
         (P.stats.lostForest.cottageRest ||= {})[act.k] = true;
+        P.hp=Math.min(P.maxHp,P.hp+Math.round(P.maxHp*.12));
+        P.warm=Math.min(100,(P.warm||0)+20);
+        const healed=Math.round(P.hp)-hp,heat=Math.round(P.warm)-warm;
+        const gains=[healed>0&&'+'+healed+' HP',heat>0&&'+'+heat+' warmth'].filter(Boolean);
+        save(true);sfx('rest');float(P.x,P.y-26,gains.join(' · '),'#8fd3ff');
+        return true;
       }
       P.hp = Math.min(P.maxHp, P.hp + Math.round(P.maxHp * 0.12)); P.warm = Math.min(100, (P.warm || 0) + 20);
-      if (cur.chapter === 'keeperHome') save(true);
       sfx('rest'); float(P.x, P.y - 26, '♨ a breather · +12% HP', '#8fd3ff'); return true; }
     if (d === 'read') { const tips=cur.garden?gardenTips:cur.prism?glassTips:cur.tide?harbourTips:cur.kiln?kilnTips:TIPS; if (st.read === day()) { toast(`📖 "${tips[(Math.random() * tips.length) | 0]}"`, 3000); sfx('page'); return true; } st.read = day(); gainXP(15 + P.lvl * 2); skill && skill('mind', 18); toast(`📚 You lose an hour in the stacks. +${15 + P.lvl * 2} XP. "${tips[(Math.random() * tips.length) | 0]}"`, 3600); sfx('page'); save(); return true; }
     if (d === 'bed') { if (P.hp >= P.maxHp) { toast(cur.kiln?'You’re well enough to travel. Rest if you need to.':'Dr. Kuro: "You are fine. Go home."'); sfx('deny'); return true; } if ((P.inv.coin || 0) < 20) { toast('Full treatment is '+price(20)+'.'); sfx('deny'); return true; } P.inv.coin -= 20; P.hp = P.maxHp; P.warm = 100; sfx('rest'); float(P.x, P.y - 26, '✚ Fully treated', '#ff9ab8'); save(); return true; }

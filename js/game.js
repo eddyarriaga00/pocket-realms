@@ -42,7 +42,7 @@ import {campusScene} from './eclipse/campus.js';
 import {counterfoil,hallScene,restoreCollege} from './eclipse/first-class.js';
 import {cartOutside,entranceGrade,examResult,restoreExam} from './eclipse/exam.js';
 import {settle,afterMealPage,restoreSettlement} from './eclipse/settlement.js';
-import {chapterDoor,findScene,roomNotes,cottageView,cottageHint} from './eclipse/interiors.js';
+import {chapterDoor,findScene,roomNotes,cottageView,cottageHint,pillowPending} from './eclipse/interiors.js';
 import {archive} from './eclipse/archive.js';
 import {tutorial} from './eclipse/tutorials.js';
 import {termChapters,termCast,restoreTerm,prepareFieldRequests} from './eclipse/term.js';
@@ -4174,7 +4174,8 @@ function use(a0) {
           yaw:Math.atan2(P.x/T-x,P.y/T-y)+.52,dist:3.55,pitch:.56,y:1.05,snap:true};
       }
     }
-    const page={step:-1,line:0,age:f.age,hall:f.hall};
+    const pillow=ROOM.quietHome&&a.act.find==='keeperHome:quilt';
+    const page={step:-1,line:pillow&&pillowPending(f)?1:0,age:f.age,hall:f.hall};
     forestScene(page,()=>{
       if(lesson)f.hall[lesson.id]=page.result||true;
       if(lead){
@@ -4183,9 +4184,13 @@ function use(a0) {
       }
       if(!f.roomNotes||typeof f.roomNotes!=='object'||Array.isArray(f.roomNotes))f.roomNotes={};
       f.roomNotes[a.act.find]=true;
+      if(pillow){delete f.cottagePage;f.pillowRead=true}
       keeperOpen=false;releaseControls();paused=overlayOpen();resetTiming();
       save(true);renderJournal();renderQuest();renderUsePrompt();
-    },()=>{if(lesson)save()},reading,P.look.avatar);
+    },()=>{
+      if(pillow&&page.line===1){f.cottagePage='moon';save(true)}
+      else if(lesson)save();
+    },reading,P.look.avatar);
     return;
   }
   if(a.listenBug){
@@ -10313,6 +10318,10 @@ function useLabel(a) {
   if(a.forest&&a.k==='Touch'&&P.stats.lostForest?.supperWalk==='going')return ['Touch','Skip meal','postMark'];
   if(a.chapterRoom||a.act?.wing)return [a.k,a.sub,'door'];
   if(a.act?.course)return [a.k,a.sub,'book'];
+  if(a.act&&ROOM.chapter==='keeperHome'){
+    if(a.act.do==='sit')return [a.k,a.sub,a.k==='Warm'?'flame':'bed'];
+    if(a.act.find)return [a.k,a.sub,'book'];
+  }
   if(a.forest||a.job||a.resident||a.story){
     const icon=a.resident?'talk':chapterIcons[a.k];
     if(icon)return [a.k,a.sub||'',icon];

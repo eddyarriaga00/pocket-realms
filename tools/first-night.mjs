@@ -1,7 +1,7 @@
 // The route is reconstructed from existing save fields. A player can enter
 // the cottage early, leave during an errand, or skip the room by knocking.
 import assert from 'node:assert/strict';
-import {firstNight,objective} from '../js/eclipse/forest.js';
+import {firstNight,objective,restoreStoryCursor} from '../js/eclipse/forest.js';
 import {storyCue} from '../js/eclipse/score.js';
 const f={edition:1,step:0,seen:{},household:{}};
 import {passage,memories} from '../js/eclipse/passage.js';
@@ -185,6 +185,34 @@ import {landmarkNote} from '../js/eclipse/atlas.js';
     assert.doesNotMatch(firstNight({...storm,household:{response}}),/Remember Elias/);
   storm.dawn.firstBridge='home';
   assert.doesNotMatch(firstNight(storm),/Remember Elias/);
+}
+
+// The second shot is optional. A bookmark never advances the quest or
+// claims a memory the player hasn't filed in the notebook yet.
+{
+  const {pillowPending,cottageHint}=await import('../js/eclipse/interiors.js');
+  const bed='keeperHome:quilt',desk='keeperHome:study';
+  const f={campaign:true,edition:1,dawn:{road:1},step:5,age:12,cuts:1,cottagePage:'moon',
+    roomNotes:{[bed]:true,[desk]:true},household:{tug:true}};
+  const copy=JSON.parse(JSON.stringify(f));
+  restoreStoryCursor(copy);
+  assert.equal(pillowPending(copy),true);
+  assert.match(cottageHint(copy)[1],/Resume/);
+  assert.match(objective(copy).title,/1 \/ 3/);
+  assert.doesNotMatch(roomNotes(copy),/watching over me|two back/);
+  for(const step of [0,1,8])assert.equal(pillowPending({...copy,step}),false);
+  assert.doesNotMatch(findScene({find:desk},copy).lines[0][2],/second pull|answer should/);
+  copy.household={escape:'safe'};
+  assert.match(findScene({find:desk},copy).lines[0][2],/answer should/);
+  assert.match(roomNotes(copy),/two back/);
+  delete copy.cottagePage;
+  copy.pillowRead=true;
+  assert.match(roomNotes(copy),/watching over me/);
+  assert.doesNotMatch(cottageHint(copy)[1],/Resume/);
+  copy.roomNotes=[];copy.cottageRest='invalid';
+  restoreStoryCursor(copy);
+  assert.deepEqual(copy.roomNotes,{});
+  assert.equal(copy.cottageRest,undefined);
 }
 
 // Optional readings use the saved visit, never the player's current bed

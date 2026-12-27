@@ -113,9 +113,9 @@ export function findScene(act,f){
   if(act.find==='keeperHome:brew'&&f?.household?.peel===3)
     text='Bitter root and water. He left the orange peel out of the recipe. I know how much now. One curl.';
   if(act.find==='keeperHome:study'){
-    text=f?.step>=2&&f.household?.slack?'Two strokes by the lamp. I sent those. Where his answer should have been, I’ve rubbed the paper thin.':
+    text=f?.step>=2&&(f.household?.slack||f.household?.escape==='safe')?'Two strokes by the lamp. I sent those. Where his answer should have been, I’ve rubbed the paper thin.':
       f?.step>=2&&!f.household?.tug?'Two short strokes where the line ends. The ink is brown now. I rub it with my thumb until the paper is warm.':
-      f?.step>=2?'I put my finger on the marks by the window. I can still feel how long it took that second pull to reach my hand.':
+      f?.step>=2?'I traced these marks with Elias. I remember the cord going tight when I pulled it at the lamp.':
       f?.step===1&&f.seen?.measure?'Three arrows from the window to the lamp. Two marks by the birches. You count them again. Pull twice.':
       f?.household?.practiced?'Two marks beside the lamp. Two beside the window. Each time I pull twice, Elias answers twice.':
       'Three arrows lead from the north window to the birches. Two marks at each end of the line. “Come practice by the window,” Elias calls. “Right of the fire.”';
@@ -135,7 +135,13 @@ export function cottageView(find,page,after){
   if(find==='keeperHome:quilt')return page?(after?'moon':'dawn'):'boots';
   return {'keeperHome:shelf':'guide','keeperHome:study':'thread','keeperHome:supper':'bowl','keeperHome:brew':'root'}[find];
 }
+// This is a bookmark, never the outdoor quest's dialogue cursor. The player
+// can walk past the house or finish a different memory before returning.
+export function pillowPending(f){
+  return f?.cottagePage==='moon'&&f.step>=4&&f.step!==8;
+}
 export function cottageHint(f){
+  if(pillowPending(f))return ['From his pillow','Resume by Elias’s bed on the right. Exit south.'];
   const unvisited=[
     ['shelf','Elias kept a field guide on the west shelf.'],
     ['study','His field notes lie open on the south desk.'],
@@ -148,7 +154,8 @@ export function cottageHint(f){
 }
 function noteFor(id,f,fallback){
   const m=f.household||{};
-  if(id==='keeperHome:study'&&m.slack)return 'Two pulls by the birches. I waited for two back.';
+  if(id==='keeperHome:study'&&(m.slack||m.escape==='safe'))return 'Two pulls by the birches. I waited for two back.';
+  if(id==='keeperHome:quilt'&&f.pillowRead===true)return 'From his pillow I could see my bed under the moon. He was watching over me.';
   if(id==='keeperHome:supper'&&m.goodBowl)return 'I gave him the good bowl. He turned the chip on mine away from me.';
   if(id==='washHome:supper'&&f.step===9&&m.spoon!==3)return 'Lily counted six bowls. One place still needs a spoon.';
   return fallback;

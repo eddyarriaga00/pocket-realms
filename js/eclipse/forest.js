@@ -327,7 +327,7 @@ export function restoreStoryCursor(f){
   if(typeof f.line==='string'&&/^\d+$/.test(f.line))f.line=Number(f.line);
   // Arrays discard named answers on the next save. Retain recorded values
   // without guessing dialogue choices or granting extra trust.
-  for(const key of ['seen','household','hall','winter']){
+  for(const key of ['seen','household','hall','winter','roomNotes','cottageRest']){
     const record=f[key];
     if(record==null)continue;
     if(Array.isArray(record))f[key]={...record};

@@ -20,7 +20,7 @@ const { webkit } = require('playwright'),
       if (/frame failed|shader error|checkpoint failed/i.test(m.text())) errors.push(m.text());
     });
     p.setDefaultTimeout(16000);
-    await p.route('https://**', (r) => r.abort());
+    await p.route('https://**', r=>r.request().url().startsWith(process.env.BASE+'/')?r.continue():r.abort());
     await p.addInitScript(() => {
       const key = 'pocketrealms.save.v2';
       if (localStorage.getItem(key)) return;
@@ -86,6 +86,49 @@ const { webkit } = require('playwright'),
     await p.goto((process.env.BASE || 'http://127.0.0.1:8203') + '/play.html');
     await enter();
     const next = () => p.tap('#forestScene footer button');
+    const saved = () => p.evaluate(()=>JSON.parse(localStorage.getItem('pocketrealms.save.v2')).stats.lostForest);
+    // A full bar shouldn't consume the one use of the bed. An interrupted
+    // second page must remain separate from the outdoor winter quest.
+    await spot(1.3,4.12);
+    await p.evaluate(()=>{const {P}=__game;P.hp=P.maxHp;P.warm=100});
+    await tap('Rest');
+    assert.equal(await p.evaluate(()=>__game.P.stats.lostForest.cottageRest?.Rest),undefined);
+    await p.evaluate(()=>Object.assign(__game.P,{hp:60,warm:53}));
+    await tap('Rest');
+    assert.equal((await saved()).cottageRest.Rest,true);
+    assert.ok(await p.evaluate(()=>__game.P.hp>=72&&__game.P.warm>=73));
+    await spot(7,2.18);
+    await p.evaluate(()=>{const {P}=__game;P.hp=P.maxHp;P.warm=100});
+    await tap('Warm');
+    assert.equal(await p.evaluate(()=>__game.P.stats.lostForest.cottageRest.Warm),undefined);
+    await p.evaluate(()=>{__game.P.warm=68});
+    await tap('Warm');
+    assert.equal((await saved()).cottageRest.Warm,true);
+    assert.ok(await p.evaluate(()=>__game.P.warm>=88));
+    await spot(11.98,4.29);
+    await tap('Elias’s bed');await next();
+    const bookmark=await saved();
+    assert.equal(bookmark.cottagePage,'moon');
+    assert.equal(bookmark.roomNotes?.['keeperHome:quilt'],undefined);
+    assert.equal(bookmark.line,undefined);
+    await p.reload();
+    await p.setViewportSize({width:640,height:435});
+    await enter();
+    await p.waitForSelector('#quest:has-text("From his pillow")');
+    await spot(1.3,4.12);
+    assert.equal(await p.evaluate(()=>__game.ROOM.action()?.k),undefined);
+    await spot(11.98,4.29);await snap('resume-bed');
+    await tap('Resume');
+    await p.waitForSelector('#forestScene:has-text("watching me")');
+    await snap('resumed-pillow');
+    await next();
+    const kept=await saved();
+    assert.equal(kept.cottagePage,undefined);
+    assert.equal(kept.pillowRead,true);
+    assert.equal(kept.roomNotes['keeperHome:quilt'],true);
+    assert.deepEqual(kept.winter,bookmark.winter);
+    await p.setViewportSize({width:435,height:640});
+    console.log('Rest, interruption, return, notebook and winter task passed');
     for (const mode of ['tall', 'wide']) {
       if (mode === 'wide') {
         await p.setViewportSize({ width: 640, height: 435 });
@@ -154,7 +197,7 @@ const { webkit } = require('playwright'),
         if (id === 'supper') assert.match(await dialog.innerText(), /traded bowls/);
         assert.match(
           await dialog.locator('footer button').innerText(),
-          mode === 'wide' ? /close notebook/i : /keep in notebook/i,
+          mode === 'wide'||id==='quilt' ? /close notebook/i : /keep in notebook/i,
         );
         assert.ok(
           await dialog.evaluate((d) => {
