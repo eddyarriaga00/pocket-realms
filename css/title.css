@@ -57,7 +57,7 @@ body.r3d #start.on[data-page=landing] {
 #start [data-element=electro] {--tone:#c798ff}
 #start [data-element=anemo] {--tone:#67edc5}
 #start [data-hero][aria-pressed=true] {border-color:var(--mint);box-shadow:0 0 0 2px var(--mint)}
-#start [aria-pressed=true]:after {content:'✓';position:absolute;right:4px;top:4px;color:#11213c;background:var(--mint);border-radius:50%;width:22px;line-height:22px}
+#start [data-hero][aria-pressed=true]:after {content:'✓';position:absolute;right:4px;top:4px;color:#11213c;background:var(--mint);border-radius:50%;width:22px;line-height:22px}
 #optAvatar img {position:absolute;width:100%;height:calc(100% - 34px);top:0;object-fit:cover;object-position:50% 22%;mask-image:linear-gradient(black 75%,transparent)}
 #optAvatar b {position:relative;font:600 clamp(15px,4.4vw,23px) Georgia}
 #optAvatar span {color:var(--tone);font-size:10px;letter-spacing:.12em;text-transform:uppercase}

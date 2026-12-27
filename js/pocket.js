@@ -72,7 +72,7 @@ const dirty = s => {
   return PHRASE.test(t) || t.split(/\s+/).some(badTok);
 };
 
-let ready;
+let ready,temporarySession=false;
 function connect() {
   return ready ||= libs('fb').then(async () => {
     const fb = window.firebase;
@@ -91,6 +91,17 @@ function connect() {
       const off = auth.onAuthStateChanged(() => { clearTimeout(timer); off(); resolve(); },
         error => { clearTimeout(timer); reject(error); });
     });
+    // A prior tab-only login can otherwise carry its persistence into the
+    // next sign-in. Finish the upgrade before enabling a provider button,
+    // so Safari still opens the popup directly on the user's tap.
+    try{
+      await auth.setPersistence(fb.auth.Auth.Persistence.LOCAL);
+      temporarySession=false;
+    }catch{
+      // Keep a working in-memory login when browser storage is restricted.
+      temporarySession=true;
+    }
+    sessionChanged(auth.currentUser);
     auth.onAuthStateChanged(sessionChanged);
     return auth;
   }).catch(e => { ready = null; throw e; });
@@ -130,8 +141,9 @@ const blocked = s => dirty(s) || /https?:|www\.|@\S+\.|\b\S+\.(com|net|org|gg|io
 // Only Firebase decides who is signed in. This hint lets returning players
 // restore a session without loading the SDK on every new player's first paint.
 let signedIn=false;
+let checking=read('sessionUsed',false)===true;
 let providerLabel='';
-export function accountLabel(){return signedIn?'Signed in'+(providerLabel?' · '+providerLabel:''):'Account';}
+export function accountLabel(){return checking?'Checking account…':signedIn?'Signed in'+(providerLabel?' · '+providerLabel:''):'Account';}
 export function refreshAccountLabels(){
   for(const button of document.querySelectorAll('#pocketLogin,[data-app="account"],[data-pocket-account],.pocket.lobby .login')){
     const label=button.matches('[data-app]')?button.querySelector('span'):button;
@@ -141,34 +153,50 @@ export function refreshAccountLabels(){
   }
 }
 function sessionChanged(user){
+  checking=false;
   signedIn=!!user?.uid && !user.isAnonymous;
   const providers=user?.providerData||[];
   providerLabel=['google.com','github.com'].filter(id=>providers.some(p=>p.providerId===id))
     .map(id=>id==='google.com'?'Google':'GitHub').join(' + ');
-  write('sessionUsed',true);
+  write('sessionUsed',signedIn);
   refreshAccountLabels();
 }
 async function restorePocket(){
   if(ready)return;
-  let restore=read('sessionUsed',false);
+  const used=read('sessionUsed',null);
+  let restore=used===true;
   try{
-    // Shared Pocket logins can predate the first visit to Realms.
-    if(!restore && indexedDB.databases)restore=(await indexedDB.databases()).some(db=>db.name==='firebaseLocalStorageDb');
+    // Older sessions may predate the hint. Only look for storage names.
+    if(used===null)restore=Object.keys(localStorage).some(k=>k.startsWith('firebase:authUser:'+FIREBASE.apiKey+':'));
   }catch{}
-  if(restore)connect().catch(()=>{}); // A failed check never blocks local play.
+  try{
+    if(used===null&&!restore&&indexedDB.databases)restore=(await indexedDB.databases()).some(db=>db.name==='firebaseLocalStorageDb');
+  }catch{}
+  if(!restore||ready)return;
+  checking=true;refreshAccountLabels();
+  try{await connect()}
+  catch{
+    // Offline launch must not discard the hint or block a local journey.
+    checking=false;refreshAccountLabels();
+  }
 }
 async function resumeAccount(){
   if(!ready)return restorePocket();
   try{const auth=await ready;sessionChanged(auth.currentUser);}
   catch{ /* The Account button offers another connection attempt. */ }
 }
+window.addEventListener('online',()=>{
+  if(!ready&&account.open)openAccount();
+  else resumeAccount();
+});
 window.addEventListener('pageshow',resumeAccount);
 window.addEventListener('focus',resumeAccount);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)resumeAccount()});
 window.addEventListener('storage',e=>{
   if(e.key==='pocketrealms.sessionUsed' && !ready)restorePocket();
 });
-if(document.readyState==='complete')restorePocket();
+// The title is usable before window.load, especially on a slow connection.
+restorePocket();
 
 const account = document.createElement('dialog');
 account.className='pocket';
@@ -178,6 +206,7 @@ account.innerHTML=`
   <button class="dismiss" aria-label="Close account" autofocus>×</button>
   <small>✦ &nbsp; POCKET REALMS</small><h2 id="pocketHeading">Your account</h2>
   <div role="status" aria-live="polite"></div>
+  <p class="storageWarning" hidden>Storage is restricted. You may need to sign in again after closing the game.</p>
   <form class="travelerProfile" hidden>
     <div class="profileHeading"><img width="54" height="64" alt=""><label>Traveler name<input name="traveler" maxlength="24" required autocomplete="off"></label></div>
     <label>Portrait<select name="portrait"></select></label>
@@ -219,7 +248,7 @@ help.className='loginHelp';
 help.innerHTML='<summary>Sign-in help</summary>'+
   '<p>Close the failed window. Copy the game link, paste it into a regular Safari or Chrome tab, then start sign-in there. Stay in that browser until the game confirms sign-in.</p>'+
   '<button type="button">Copy game link</button><input hidden readonly aria-label="Game link">'+
-  '<p>Keep this game installed. Saves stay in the original browser or app. Do not clear website data.</p>';
+  '<p>Always reopen the game in the same app or browser you used to sign in. Keep this game installed. Saves stay in the original browser or app. Do not clear website data.</p>';
 account.querySelector('.providers').after(help);
 const link=help.querySelector('input'),copy=help.querySelector('button');
 link.value=new URL('play.html?account=1',location.href).href;
@@ -274,6 +303,7 @@ export async function openAccount(){
   try{
     const auth=await connect();
     if(!active())return;
+    account.querySelector('.storageWarning').hidden=!temporarySession;
     const show=user=>{
       if(!active())return;
       ++attempt;clearTimeout(timer);busy(false);

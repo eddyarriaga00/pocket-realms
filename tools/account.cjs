@@ -3,8 +3,9 @@
 const {webkit,chromium}=require('playwright');
 const assert=require('node:assert/strict');
 (async()=>{
- const browser=process.env.CHROMIUM?await chromium.launch({executablePath:process.env.CHROMIUM}):await webkit.launch();
+ const browser=process.env.CHROMIUM?await chromium.launch({executablePath:process.env.CHROMIUM}):await webkit.launch({executablePath:process.env.WEBKIT});
  try{
+ const base=process.env.BASE||'http://127.0.0.1:8175';
  const p=await browser.newPage({isMobile:true,hasTouch:true,viewport:{width:320,height:568},serviceWorkers:'block'});
  const errors=[];
  p.on('pageerror',e=>{console.error(e.message);errors.push(e.message)});
@@ -20,6 +21,7 @@ const assert=require('node:assert/strict');
      const listeners=new Set();
      const auth=window.testAuth={
        currentUser:null,
+       async setPersistence(mode){this.mode=mode;},
        change(id){
          this.currentUser=id?{
            displayName:'Test <player>',uid:'test',providerData:[{providerId:id}],
@@ -45,9 +47,10 @@ const assert=require('node:assert/strict');
    `);
    await r.fulfill({response,body});
  });
- await p.goto('http://127.0.0.1:8175/play.html?nodive&account=1');
+ await p.goto(base+'/play.html?nodive&account=1');
  await p.waitForSelector('#pocketAccount .main:enabled');
  assert.equal(await p.locator('.travelerProfile').isVisible(),false);
+ assert.equal(await p.evaluate(()=>testAuth.mode),'local');
  assert.ok(!p.url().includes('account='));
  await p.evaluate(()=>{
    const original=Storage.prototype.setItem;
@@ -60,7 +63,7 @@ const assert=require('node:assert/strict');
  await p.tap('#pocketAccount .main');
  assert.match(await p.textContent('#pocketAccount [role=status]'),/storage is unavailable/);
  assert.equal(await p.evaluate(()=>testAuth.method),undefined);
- assert.equal(await p.inputValue('.loginHelp input'),'http://127.0.0.1:8175/play.html?account=1');
+ assert.equal(await p.inputValue('.loginHelp input'),base+'/play.html?account=1');
  await p.evaluate(()=>restoreTestStorage());
  await p.tap('#pocketAccount .dismiss');
  const waitSigned=()=>p.waitForFunction(()=>['#pocketLogin'].every(s=>document.querySelector(s)?.textContent.startsWith('Signed in · ')));

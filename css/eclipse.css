@@ -2451,3 +2451,50 @@ body.hudFocus #roadRing[open] {
   & p {margin:8px auto auto;width:min(98%,490px);background:var(--voice-ink);text-wrap:balance}
   & nav {width:min(100%,470px)}
 }
+
+/* The Duo's floating status strip can cover the first 72 CSS px on the
+   right even with a zero safe-area inset. Keep the entire scrolling column
+   clear, including the first save's Delete button and expanded news items.
+   Scope the estimate to compact touch displays with the Duo's proportions. */
+@media (pointer:coarse) and (max-width:720px) and (min-aspect-ratio: 61/100) and (max-aspect-ratio: 4/5),
+       (pointer:coarse) and (max-height:720px) and (min-aspect-ratio: 5/4) and (max-aspect-ratio: 17/10) {
+  :root { --menu-edge:max(var(--sr),min(84px,max(72px,17vmin))) }
+  #start.eclipse #landing header {
+    --sr:calc(var(--menu-edge) - 12px);
+    padding-right:var(--sr);
+  }
+  #start.eclipse #landing footer :is(#contName,#contSub,#chapter) {
+    max-width:calc(100% - var(--menu-edge));
+  }
+  #start.eclipse #landing #pocketLogin {
+    min-width:0;white-space:normal;line-height:1.25!important;
+    letter-spacing:.095em!important;overflow-wrap:anywhere;
+  }
+  #start :is(#helpPop,#saves,#creator) {
+    padding-left:max(14px,var(--sl));
+    padding-right:calc(var(--menu-edge) + 6px);
+    scroll-padding-block:12px;
+  }
+  #start #creator :is(nav,h2,.portraitTools){padding-right:0}
+  #start #creator .portraitTools{gap:4px}
+  #start #creator .portraitTools button{min-width:0;padding-inline:6px}
+  #start #creator #optAvatar b{font-size:clamp(11px,3.1vmin,15px);letter-spacing:.035em}
+  #start #creator #optAvatar span{letter-spacing:.12em}
+  #start .saveEntry button{gap:7px;padding:9px 7px}
+  #start #saves .saveEntry button+button {min-height:44px}
+  #start #helpPop .startGuide {padding-inline:12px}
+  #start #helpPop .startGuide label {column-gap:4px}
+  #options,#pocketAccount {
+    left:calc(var(--sl) / var(--uiz,1));
+    right:calc(var(--menu-edge) / var(--uiz,1));
+    margin-inline:auto;
+    max-width:calc((100vw - var(--menu-edge) - var(--sl) - 20px) / var(--uiz,1));
+  }
+  #options header{padding-right:12px}
+  #options h2{overflow-wrap:anywhere}
+  #options fieldset {min-width:0}
+  #options article{padding-inline:12px;overflow-wrap:anywhere}
+  #pocketAccount {padding:18px 15px;overscroll-behavior:contain;touch-action:pan-y}
+  #pocketAccount h2{font-size:clamp(20px,5.5vmin,26px)}
+  #pocketAccount .dismiss{margin-left:8px}
+}
