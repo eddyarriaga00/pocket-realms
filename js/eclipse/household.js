@@ -137,6 +137,90 @@ function cellarCue(h){
   return 'Stay off the split boards! Come here, quickly.';
 }
 
+const clear=(L,x,z)=>L.pieces.every(([,u,v,w,d,o])=>o.walk||o.wall||
+  Math.hypot(Math.max(0,Math.abs(u-x)-w/2),Math.max(0,Math.abs(v-z)-d/2))>=.3);
+function crowds(a,x,z,u,v,r){
+  const next=(u-x)**2+(v-z)**2;
+  return next<r*r&&next<(u-a.x)**2+(v-a.z)**2;
+}
+function blockingGuest(h,a,x,z){
+  for(const b of h.people)if(b!==a&&crowds(a,x,z,b.x,b.z,.68))return b;
+}
+const turns=[0,.55,1.1,1.57,-.55,-1.1,-1.57];
+// Bend a departing step around anyone standing in it. A boxed-in walker
+// eventually squeezes past, so nobody is stranded in the cottage.
+function stepPast(L,a,vx,vz,len,x,z,dt){
+  const heading=Math.atan2(vx,vz);
+  // If progress along the aisle stalls, wait briefly, then squeeze by.
+  // Do not reverse the sidestep on alternate frames in a narrow gap.
+  const progress=a.inAisle?a.z:-Math.abs(vx);
+  if(a.progress==null||progress>a.progress+.09){
+    a.progress=progress;a.stuck=0;
+  }else a.stuck+=dt;
+  if(a.stuck>1.5)a.squeezeUntil=L.house.time+.65;
+  const nx=a.x+Math.sin(heading)*.1,nz=a.z+Math.cos(heading)*.1;
+  const guest=blockingGuest(L.house,a,nx,nz);
+  if(!a.detour&&(guest||crowds(a,nx,nz,x,z,.6))){
+    a.side=vx*((guest?.z??z)-a.z)-vz*((guest?.x??x)-a.x)>0?1:-1;
+  }
+  // Leave room on the furniture side before turning the corner.
+  if(a.inAisle&&a.z<6.3&&a.x<6.35)a.side=1;
+  if(a.inAisle&&a.z<8.5&&a.x>8.26)a.side=-1;
+  for(const turn of turns){
+    const yaw=heading+turn*(a.side||1),nx=a.x+Math.sin(yaw)*len,nz=a.z+Math.cos(yaw)*len;
+    // Squeezing past a person never means walking through furniture.
+    if(turn&&a.detour&&Math.cos(yaw-a.yaw)<-.25&&L.house.time<a.turnAfter)continue;
+    if(!clear(L,nx,nz))continue;
+    if(L.house.time>=(a.squeezeUntil??0)&&(crowds(a,nx,nz,x,z,a.stuck>.75?.5:.6)||blockingGuest(L.house,a,nx,nz)))continue;
+    if(turn<0)a.side=-(a.side||1);
+    if(turn)a.turnAfter=L.house.time+.4;
+    a.detour=!!turn;
+    a.x=nx;a.z=nz;a.yaw=yaw;return;
+  }
+}
+// The person who answered stays long enough to turn to the child and offer
+// their help. Only room time: another line or walking off releases them.
+function acknowledge(h,L,dt,x,z){
+  const {person:a}=h.ack;
+  const d=Math.hypot(x-a.x,z-a.z);
+  h.ack.range=Math.min(h.ack.range??Infinity,Math.max(2.4,d+1.15));
+  if(h.speaker!==a.name||!h.text||h.text!==h.offerLine||d>h.ack.range){
+    h.ack=null;a.goAt=h.time;a.talking=false;return;
+  }
+  a.facing=true;a.talking=true;
+  if(h.ack.at==null){
+    // A touch can land while we occupy the same spot. Back into
+    // the aisle first, even when the two positions coincide exactly.
+    // Elena can hear a warning given to either child across the supper
+    // table. Use the open end of the table before crossing to the hearth.
+    let u=x,v=z;
+    if(a.name==='Elena'&&d>1.16&&z<6.1){
+      if(a.x<6.38&&a.z>=6.12){u=6.5;v=6.34}
+      else if(a.z>3.78&&x<6.18){u=6.45;v=3.55}
+      else if(a.z>3.78&&x>8.68&&z<4.25){u=8.33;v=3.54}
+    }
+    if(a.name==='Daniel'&&d>1.16&&a.x<6.2&&z>3.9&&x>6.2){u=6.36;v=3.57}
+    const direct=u===x&&v===z;
+    const distance=direct?d:Math.hypot(u-a.x,v-a.z);
+    const gap=direct?d-1.15:distance;
+    const speed=a.name==='Elena'&&d>2?2.42:1.6;
+    const len=Math.sign(gap)*Math.min(Math.abs(gap),dt*speed);
+    const nx=a.x+(distance>.001?(u-a.x)/distance:-.96)*len;
+    const nz=a.z+(distance>.001?(v-a.z)/distance:.28)*len;
+    if(Math.abs(len)>.001&&h.time-h.ack.from<4.1&&clear(L,nx,nz)){
+      if(!blockingGuest(h,a,nx,nz)){
+        a.x=nx;a.z=nz;a.facing=direct;a.yaw=Math.atan2(u-a.x,v-a.z);return;
+      }
+      h.ack.blocked=(h.ack.blocked||0)+dt;
+      if(h.ack.blocked<1.35)return;
+    }
+    h.ack.at=h.time;a.work='handOver';
+  }
+  a.yaw=Math.atan2(x-a.x,z-a.z);
+  a.beat=h.time-h.ack.at;
+  if(a.beat>=2.6){h.ack=null;a.goAt=h.time;a.talking=false}
+}
+
 export function tickHouse(L,dt,x,z){
   const h=L.house;
   h.time+=dt;
@@ -165,6 +249,7 @@ export function tickHouse(L,dt,x,z){
   h.close+=(Number(!!h.focus&&!crossing)-h.close)*(1-Math.exp(-dt*5));
   if(h.focus){h.cx=h.focus.x;h.cz=h.focus.z}
   if(!h.choosing&&h.time>=h.until)h.text=null;
+  if(h.ack)acknowledge(h,L,dt,x,z);
   if(h.departure){
     // Everyone moves to a clear aisle first, then through the south door.
     for(let i=h.people.length-1;i>0;i--){
@@ -174,15 +259,21 @@ export function tickHouse(L,dt,x,z){
       // Avoid the supper table, the desk and the person bracing the seal.
       const right=a.name==='Leo'||a.name==='Amelia';
       const across=right?8.33:6.26;
-      const lane=right?7.48:6.56;
+      // Give Lily space to count with the child on the mat.
+      const lane=h.ack?.person.name==='Lily'&&a.name==='Daniel'?7.94:right?7.48:6.56;
       const turning=!a.inAisle&&Math.abs(across-a.x)>.08;
       if(!turning)a.inAisle=true;
       const vx=turning||a.z<6.2?across-a.x:lane-a.x;
       const vz=turning?0:9.95-a.z;
       const dist=Math.hypot(vx,vz);
-      if(dist<.08){h.people.splice(i,1);continue}
-      const speed=Math.min(1,dt*2.5/dist);
-      a.x+=vx*speed;a.z+=vz*speed;a.yaw=Math.atan2(vx,vz);
+      if(dist<.08||h.evacuation&&(a.z>9.7&&Math.abs(a.x-7)<1.4||a.z>9.4&&Math.hypot(x-lane,z-9.95)<.8)){
+        h.people.splice(i,1);continue;
+      }
+      if(h.evacuation)stepPast(L,a,vx,vz,Math.min(dist,dt*2.5),x,z,dt);
+      else{
+        const speed=Math.min(1,dt*2.5/dist);
+        a.x+=vx*speed;a.z+=vz*speed;a.yaw=Math.atan2(vx,vz);
+      }
     }
     if(h.people.length===1)h.departure=false;
   }
@@ -215,7 +306,7 @@ export function tickHouse(L,dt,x,z){
     const step=Math.min(d,dt*(a.name==='Daniel'?.68:a.name==='Leo'?1.39:1.08));
     const nx=a.x+dx*step/(d||1),nz=a.z+dz*step/(d||1);
     const near=Math.hypot(nx-x,nz-z);
-    if(!h.departure&&near<.65&&near<Math.hypot(a.x-x,a.z-z)){a.facing=true;continue}
+    if((!h.departure||h.evacuation)&&near<.65&&near<Math.hypot(a.x-x,a.z-z)){a.facing=true;continue}
     a.x=nx;a.z=nz;
     if(d>step){a.yaw=Math.atan2(dx,dz);continue}
     a.yaw=yaw;a.wait=wait;a.work=work;
@@ -434,12 +525,18 @@ export function interact(L,f,action){
     if(!reply)return;
     line(...reply);
     h.departure=true;h.next=h.until+.35;
+    h.evacuation=f.edition===1&&f.mode!=='hardcore';
     // Move Elias back to the east edge of the split before Daniel crosses.
     const keeper=h.people[0];
     keeper.index=0;keeper.wait=0;keeper.work=null;
     for(let i=1;i<h.people.length;i++){
       const a=h.people[i];
       a.goAt=h.time+({Elena:.1,Daniel:1.1,Lily:.65,Leo:1.4,Amelia:.3})[a.name];
+      if(!h.evacuation)continue;
+      a.talking=a.facing=false;a.stuck=0;
+      if(a.name!==reply[0])continue;
+      a.goAt=Infinity;a.talking=a.facing=true;a.work=null;a.gift=m.escapeItem;
+      h.offerLine=h.text;h.ack={person:a,from:h.time};
     }
     return;
   }

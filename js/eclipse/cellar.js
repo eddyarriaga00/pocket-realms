@@ -16,10 +16,10 @@ export const familyLines = {
 };
 
 const responses = {
-  help:['Daniel','Take my wedge. Elias needs the red thread from the desk. I’ll get the others out.','wedge'],
+  help:['Daniel','Take my wedge. Red thread’s on the desk.','wedge'],
   warn:['Elena','Lily, take Leo. Daniel, the south door. Here, tie my scarf round that knee.','scarf'],
-  search:['Amelia','The brass pin under the ledger fits the window latch. Keep it. I’ll find the others.','pin'],
-  freeze:['Lily','I can’t move either. Count with me. One, two. Now one foot. You can have my mitten.','mitten']
+  search:['Amelia','Under the ledger! This brass pin fits the cellar hinge.','pin'],
+  freeze:['Lily','Take my mitten. Step with me. One, two.','mitten']
 };
 
 export const decisionHint = 'Help Elias, warn someone, search the desk or stand still by the door.';

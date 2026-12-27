@@ -849,6 +849,41 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
   batch(round,shapes.cylinder(1,1,1,12),new T.MeshLambertMaterial());
   const lamps=batch(lit,shapes.box(1,1,1),new T.MeshBasicMaterial());
   if(L.house?.family&&L.house.alarm){
+    // A single small batch per visit. Follow the posed palm in room
+    // space, including on late model loads and reduced-motion holds.
+    let gift;
+    const other=new T.Vector3(),axis=new T.Vector3(1,0,0);
+    g.userData.offerTick=(a,ch,gentle)=>{
+      if(gift)gift.visible=false;
+      if(!ch?.root.visible||a.work!=='handOver'||ch.task!=='handOver')return;
+      const hand=ch.bones[a.gift==='pin'?'DEF-handL':'DEF-handR'];
+      const left=ch.bones['DEF-handL'];
+      if(!hand||!left)return;
+      if(!gift){
+        const parts={
+          pin:[[0,.08,0,.034,.32,.036,brass],[0,.24,0,.084,.084,.08,ivory,.78]],
+          wedge:[[0,.066,0,.125,.28,.08,honey],[0,.073,.046,.118,.22,.045,oak,.03],[0,.16,0,.13,.065,.14,honey]],
+          scarf:[[0,.03,0,1,.116,.14,0x337674],[0,.101,0,.98,.038,.138,0x69a69e],
+            [-.42,.03,0,.045,.142,.146,ivory],[.42,.03,0,.045,.142,.146,ivory],
+            [0,.033,0,1.01,.018,.151,brass],[.48,-.065,0,.072,.203,.135,0x397c76],
+            [.48,-.13,0,.075,.023,.143,ivory]],
+          mitten:[[0,.09,0,.153,.21,.093,0xab273c],[0,.204,0,.109,.032,.082,0xc84350],
+            [.092,.08,0,.063,.127,.074,0xab273c,-.49],[0,-.014,0,.168,.066,.108,ivory]]
+        };
+        gift=batch(parts[a.gift],shapes.box(1,1,1),new T.MeshLambertMaterial({emissive:0x321c11}));
+        gift.name='Offering '+a.gift;
+      }
+      const smooth=T.MathUtils.smoothstep;
+      gift.visible=true;
+      gift.scale.setScalar(gentle?1:smooth(a.beat,0,.26)*(1-smooth(a.beat,2.23,2.56)));
+      palmWorld(hand,gift.position).sub(g.position);
+      if(a.gift==='scarf'){
+        palmWorld(left,other).sub(g.position).sub(gift.position);
+        gift.position.addScaledVector(other,.5);
+        gift.scale.x*=other.length()+.12;
+        gift.quaternion.setFromUnitVectors(axis,other.normalize());
+      }else hand.getWorldQuaternion(gift.quaternion);
+    };
     const spoon=batch([
       [0,0,0,.31,.025,.034,honey],[.17,0,0,.09,.04,.082,brass]
     ],shapes.box(1,1,1),new T.MeshLambertMaterial());

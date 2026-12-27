@@ -5004,7 +5004,7 @@ export async function createR3D(G) {
       heroLook.y+=.05+.46*wait;
       heroLook.z-=1.7*wait;
     }
-    const speaker=practice?practice.people[0]:room?.L?.house?.focus;
+    const speaker=practice?practice.people[0]:room?.L?.house?.focus??room?.L?.house?.ack?.person;
     const facing = G.cine || (listening && G.talkNpc) || (speaker&&!P.moving&&{
       x:(room.x+speaker.x)*TS,y:(room.y+speaker.z)*TS
     });
@@ -5523,6 +5523,8 @@ export async function createR3D(G) {
     }else if(api._flint?.g.visible)api._flint.hide();
     if(room?.L?.house){
       const keeper=chars.get(elias)?.ch;
+      const helper=room.L.house.ack?.person;
+      roomFx?.g.userData.offerTick?.(helper,helper&&chars.get(houseCast[helper.name])?.ch,G.gentle);
       roomFx?.g.userData.rindTick?.(carryPeel&&me?.ch.bones['DEF-handL']);
       roomFx?.g.userData.stirTick?.(dt,keeper,G.gentle);
       roomFx?.g.userData.vialTick?.(dt,keeper,room.L.house.people[0]);
@@ -6400,6 +6402,7 @@ export async function createR3D(G) {
   // never jitters, a flick on the touch screen keeps turning a moment after the thumb lifts, sensitivity and invert-Y come from Settings,
   // and the follow-cam waits a while after you look around yourself, so the two never fight.
   let tuneYaw = 0.7, tuneView = 0; const ZMIN = 3, ZMAX = 22, zSave = () => { clearTimeout(zSave.t); zSave.t = setTimeout(() => { try { localStorage.setItem('pr.zoom', cam.distT.toFixed(2)); } catch {} }, 400); }, Z0 = (() => { try { const v = +localStorage.getItem('pr.zoom'); return v >= 3 && v <= 22 ? v : 9; } catch { return 9; } })();
+  let offerMix=0,offerDX=0,offerDZ=0;
   const cam = { yaw: 0, pitch: 0.46, dist: Z0, distT: Z0, drag: null, tid: null, moved: 0, pY: 0, pP: 0, spin: 0, vY: 0, lt: 0, manualAt: 0, follow: 0, pitchTo: null };
   const CAM_PMIN = 0.1, CAM_PMAX = 1.32, sens = () => (G.camSens ? G.camSens() : 1), invY = () => (G.invY && G.invY() ? -1 : 1);
   const freeTarget = e => e.target === cv, locked = () => document.pointerLockElement === cv;
@@ -7123,6 +7126,29 @@ export async function createR3D(G) {
     }
     // A conversation stays in the room. Walking away releases the shot.
     const family=interior?.L?.house;
+    // Give the speaker room beside the subtitle. Do not write to the
+    // player's camera. Ease back to their own framing when they move.
+    if(!family?.evacuation||G.gentle)offerMix=0;
+    else if(family.ack||offerMix){
+      const helper=family.ack?.person;
+      const follow=helper&&Math.hypot(interior.x+helper.x-px,interior.y+helper.z-pz)<3.4&&!P.moving&&!cam.drag&&cam.tid==null&&now-cam.manualAt>1500;
+      const ease=1-Math.exp(-dt*5);
+      if(follow){
+        const dx=interior.x+helper.x-px,dz=interior.y+helper.z-pz;
+        offerDX+=(dx-offerDX)*(offerMix?ease:1);
+        offerDZ+=(dz-offerDZ)*(offerMix?ease:1);
+      }
+      offerMix+=((follow?1:0)-offerMix)*ease;
+      if(offerMix<.001)offerMix=0;
+      const w=offerMix*offerMix*(3-2*offerMix);
+      const shift=(camera.aspect>1?.56:.19)*(G.lefty()?-1:1);
+      tgt.x+=(px+.57*offerDX-shift-tgt.x)*w;
+      tgt.z+=(pz+.46*offerDZ-tgt.z)*w;
+      tgt.y+=(gy(P.x,P.y)+1.11-tgt.y)*w;
+      dist+=(3.92+.42*Math.hypot(offerDX,offerDZ)-dist)*w;
+      pitch+=(.23-pitch)*w;
+      yaw=lerpAng(yaw,.36*clamp(offerDZ,-1,1),w);
+    }
     // Keep both ends of the practice line visible whichever of his three
     // workstations Elias reached. Release the frame by walking away.
     if(family?.frameLine&&!G.gentle){

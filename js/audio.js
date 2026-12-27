@@ -116,6 +116,34 @@ function makePour(){
   for(let i=0;i<a.length;i++)a[i]*=Math.sin(i*Math.PI/a.length);
   return buf;
 }
+// Hear the same object twice, first in the helper’s hand and later under
+// pressure against the cellar door. Both cues share the normal effects bus.
+function cellarItem(item,braced){
+  switch(item){
+    case 'pin':
+      catchMetal(3290,.048);glass(1875,.018,.021,.21);
+      if(braced)catchMetal(2050,.07,.083);
+      break;
+    case 'wedge':
+      noise({f:990,f2:370,dur:.145,vol:.079,q:1.15});
+      wood(243,.057,.057);
+      if(braced)wood(136,.068,.15);
+      break;
+    case 'scarf':
+      paper(1210,3370,.18,.066);
+      paper(2730,630,.23,.073,.107);
+      break;
+    case 'mitten':
+      paper(1370,445,.17,.072);
+      wood(158,.028,.048);wood(158,.026,.245);
+      break;
+    default:return;
+  }
+  if(braced){
+    noise({at:.09,f:360,f2:96,q:2.1,dur:.35,vol:.16});
+    tone({at:.11,type:'sine',f:119,f2:73,a:.028,dur:.42,vol:.094});
+  }
+}
 const SFX = {
   teaPour:level=>{
     const take=Math.floor(level*18)%3;
@@ -621,6 +649,7 @@ export function sfx(name, detail, soft) {
   const b = BANK[name], got = b && BUF[b[0]] && BUF[b[0]].length ? BUF[b[0]] : null;
   if (b) warmEffect?.(b);
   if(name==='step' && detail)return contactStep(detail,soft,got);
+  if(name==='offerItem'||name==='braceItem')return cellarItem(detail,name==='braceItem');
   if(name==='teaPour')return SFX.teaPour(detail||0);
   // The victory burst follows the fall. Queue its samples during the fade
   // so the reward checkpoint can be reloaded without racing a new fetch.

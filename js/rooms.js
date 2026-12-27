@@ -351,6 +351,12 @@ export function initRooms(api) {
       const h=cur.house;
       const count=h.answered;
       tickHouse(cur,dt,lx,ly);
+      // Only a live hand gesture makes a sound. The room clock stops in
+      // menus and a skipped or superseded offer has no delayed callback.
+      const offer=h.ack;
+      if(offer&&offer.at!=null&&!offer.heard&&h.time-offer.at>=.52){
+        offer.heard=true;sfx('offerItem',h.mem.escapeItem);
+      }
       if(h.drill===3&&count!==h.answered)sfx(h.answered===1?'threadReply':'threadEcho');
       if(h.family&&h.alarm&&!h.mem.response&&!h.mem.thread&&h.time>=(h.nextEcho??2)){
         sfx('underfloor');h.nextEcho=h.time+15;
@@ -390,7 +396,11 @@ export function initRooms(api) {
     if(!household().some(b=>b.k===a.k&&b.sub===a.sub))return;
     interact(cur,P.stats.lostForest,a);
     const sound={respond:'bellFar',hold:'cord',peel:cur.house.mem.peel===2?'rind':'season',goodBowl:'crockery',tea:'crockery',spoon:'crockery',thread:'cord',latch:'latch',practice:'cord',firstPull:'cord',repeatPull:'cord',replyPull:'cord'};
-    sfx(sound[a.job]||(a.job?'page':'ui'));save(true);
+    if(a.job==='hold'&&cur.house.mem.escapeItem&&P.stats.lostForest.mode!=='hardcore')
+      sfx('braceItem',cur.house.mem.escapeItem);
+    else if(a.job!=='respond'||!cur.house.ack)
+      sfx(sound[a.job]||(a.job?'page':'ui'));
+    save(true);
   }
   const mat=px(RDOOR,RH),windowPoint=px(10,.55);
   // During the breach, pointing at the south mat sends players away from

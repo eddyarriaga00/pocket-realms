@@ -9520,7 +9520,9 @@ function watchTrailControls(){
   const buttons=$('#btns');
   // The quest moves to the right on mirrored landscape layouts. Never
   // lift a tag over it into the clock, minimap or focus controls.
-  const status=document.querySelectorAll('#quest,#clock,#pframe,.miniwrap,.hudTools');
+  // The speech panel may move out of the quest stack when focus mode
+  // changes. Observe the element itself, even while it is detached.
+  const status=[...document.querySelectorAll('#quest,#clock,#pframe,.miniwrap,.hudTools'),hearthVoice];
   trailObserver=new ResizeObserver(()=>{
     trailControls.length=trailStatus.length=0;
     for(const el of status){
@@ -9587,6 +9589,9 @@ function drawPeople(){
   const nearby=r3.nearPeople;
   const house=ROOM.house;
   if(!nearby?.length||house?.alarm&&(house.close>.1||house.climb))return;
+  // The subtitle already identifies the speaker. Keep the other runners'
+  // labels out of the exchange as they pass between the camera and the child.
+  if(house?.departure&&house.text&&earlyTrail(P.stats.lostForest))return;
   const tale=inTale();
   const W=ui.width,H=ui.height,D=DPR;
   nearby.sort((a,b)=>a.range-b.range);
@@ -10262,6 +10267,7 @@ function renderHearthVoice(house){
   }
   const slot=hudFocused?hudRoot:questCard.parentElement;
   if(slot!==hearthVoice.parentNode)slot.appendChild(hearthVoice);
+  hearthVoice.classList.toggle('offering',voice.text===voice.offerLine);
   hudText(hearthName,voice.speaker);
   hudText(hearthLine,voice.text);
 }

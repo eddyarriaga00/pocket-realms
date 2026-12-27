@@ -2469,6 +2469,10 @@ body.r3d.forestPath #hud #quest:has(.fieldSignal) {
   padding:6px 10px 8px;border-inline-start:1px solid #dfa869;box-sizing:border-box;
 }
 #hearthVoice b {display:block;color:#ffd89f;font:700 12px/1.5 var(--caps);letter-spacing:.12em}
+/* In short rooms keep Lily's face below the line, even with the camera still. */
+@media (orientation:landscape) and (max-height:500px){
+  #hud .tl #hearthVoice.offering b {display:inline;margin-inline-end:.55em}
+}
 #hud > #hearthVoice {
   position:absolute;top:calc(var(--st) + 14px);left:50%;transform:translateX(-50%);
   width:min(84%,470px);text-align:center;text-wrap:balance;

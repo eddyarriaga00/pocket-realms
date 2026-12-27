@@ -1334,6 +1334,7 @@ export function animate(ch, dt, st = {}) {
     if(active){
       ch.task=st.chore.work;ch.workTime=st.chore.beat;
       if(ch.task==='petReach')ch.standingPat=st.chore.standingPat;
+      if(ch.task==='handOver')ch.gift=st.chore.gift;
     }
     if(!active&&ch.workBlend<.001)ch.workBlend=0;
     if(active&&ch.task==='inspectVial'){
@@ -1399,6 +1400,18 @@ export function animate(ch, dt, st = {}) {
           const lift=Math.min(1,t*3,(1.5-t)*2.5);
           x=.18;y=-1;z=.48;
           fx=-.78*lift;bend=-1+1.88*lift;fz=.21;
+          break;
+        }
+        case 'handOver':{
+          // Match the offering hand to the prop. Reduced motion holds it still.
+          const gift=ch.gift,both=gift==='scarf';
+          if(!both&&(sign>0)!==(gift==='pin'))continue;
+          const ease=T.MathUtils.smoothstep;
+          const lift=amp?ease(t,.1,.6)*(1-ease(t,2.1,2.55)):1;
+          const count=gift==='mitten'&&amp?ease(t,.3,.55)-ease(t,.6,.85)+ease(t,.95,1.2)-ease(t,1.25,1.5):0;
+          x=sign*(both?.22:.14);y=-1+.22*lift;z=.15+.45*lift;
+          fx=-sign*(both?.04:.12)*lift;fz=.25+.75*lift;
+          bend=-1+(gift==='pin'?1.45:gift==='wedge'?.95:1.12)*lift+.55*count;
           break;
         }
         case 'greet':
