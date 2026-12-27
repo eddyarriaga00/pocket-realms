@@ -3722,9 +3722,15 @@ function useMore(first) {
   if(CH.cottageWalk||first.entry)return [];
   const out=nearbyActions(first);
   if((first.meadow||first.woods)&&out.length>=2)return out.slice(0,2);
+  if(first.care&&out.length>=2&&out.some(a=>a.woods))return out.slice(0,2);
   if(first.listenBug||first.sequence||USE_SOLO.has(first.k))return out;
   const other=first.care?!ROOM.chapter&&chatNeighbor():petAction();
   if(other&&!out.some(a=>useKey(a)===useKey(other)||other.animal&&a.animal))out.push(other);
+  // A passing traveler cannot displace the toll, slate or stores mid-tap.
+  if(first.woods&&out.length<2){
+    const chat=chatNeighbor();
+    if(chat)out.push(chat);
+  }
   return out;
 }
 function nearbyActions(first) {
@@ -4097,10 +4103,10 @@ function useAction() {
     const a=animalAction();
     if(useOk(a))return a;
   }
-  if(chapter?.campaign&&!useSkip){const chat=chatNeighbor();if(chat)return chat}
   { const stop=woodOffers().find(useOk);
     // Crouched beside your own companion, Care keeps the main button.
     if(stop){const friend=P.stance&&petAction();return useOk(friend)?friend:stop} }
+  if(chapter?.campaign&&!useSkip){const chat=chatNeighbor();if(chat)return chat}
   const roaming=exploringEclipse(), tale=G3.eclipseTerrain;
   if(!tale){ const cb = !boss && !P.car && CAB.nearCab(); if (cb) { const _a = { k: 'Get in', cb, sub: 'Your Aozora Cab' }; if (useOk(_a)) return _a; } }
   const gate = nearest('gate', P.x, P.y, 28);

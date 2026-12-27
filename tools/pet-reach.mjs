@@ -1,3 +1,4 @@
+import {woodActions} from '../js/eclipse/woodland.js';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
@@ -215,3 +216,29 @@ for(const kind of ['dog','cat']){
   assert.ok(!log.splice(0).includes('care '+kind));
 }
 console.log('Save load, follow, Elias, free roam, cottage and stale prompts passed for hound and cat');
+
+// The cutter's patrol passes Corvin on the north bank. Talk stays in
+// reach without replacing the action the player came here to use.
+{
+  const {env,stats,useAction,useMore}=session('dog');
+  Object.assign(stats.lostForest,{away:true,mode:'standard'});
+  Object.assign(env.P,{x:436,y:220,inv:{berry:3}});
+  Object.assign(env,{woodActions,childActive:()=>false,onForestPath:()=>false,
+    exploringEclipse:()=>true,HUNT:{busy:()=>false,held:()=>false,onRoad:()=>false}});
+  env.r3.trailSpeaker='Reed cutter';
+  assert.equal(useAction().woods,'demand');
+  assert.equal(labels(useMore(useAction())),'Chat');
+  stats.lostForest.woods={demanded:true};
+  assert.equal(useAction().k,'Inspect');
+  assert.equal(labels(useMore(useAction())),'Pay 2 berries,Chat');
+  env.r3.nearbyPets.dog={owner:stats.trailBonds,friendly:true,route:['','dog'],pose:{x:436,z:220}};
+  assert.equal(labels(useMore(useAction())),'Pay 2 berries,Care');
+  env.P.stance='crouch';
+  assert.equal(useAction().k,'Care');
+  assert.equal(labels(useMore(useAction())),'Inspect,Pay 2 berries');
+  env.r3.trailFriend=env.r3.nearbyPets.dog;
+  assert.equal(labels(useMore(useAction())),'Inspect,Pay 2 berries');
+  env.r3.trailFriend=null;
+  stats.lostForest.woods={corvinFled:true};
+  assert.equal(useAction().k,'Chat');
+}
