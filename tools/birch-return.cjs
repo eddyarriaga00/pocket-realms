@@ -72,7 +72,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       if(name!=='tea'){
         f.household={response:'freeze',escapeItem:'mitten',peel:3};
         f.promise=name==='captions'?'light':'home';
-        f.child={done:true,said:{turnedCup:true,lastSupper:'rag',lamp:name==='west'?'why':'far'}};
+        f.child={done:true,said:{turnedCup:true,lastSupper:name==='captions'?'stool':'rag',lamp:name==='west'?'why':'far'}};
       }
     }
     else if(name==='daniel')Object.assign(f,{step:8,awakened:true,rescue:'bridge',seen:{...seen,measure:true,farewell:'wick',railHome:true}});
@@ -194,6 +194,8 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         assert.ok(bounds[0]>=gutter&&bounds[1]>24&&bounds[2]>=0,id+' margins '+bounds);
       };
       await frame('cups',false);
+      assert.match(await page.innerText('#forestScene p'),/folded paper still steadies/);
+      assert.ok(await page.evaluate(()=>__r3.scene.getObjectByName('Folded paper wedge')?.visible));
       assert.match(await page.innerText('#forestScene p'),/thread on your wrist.*I kept the lamp lit/);
       await page.setViewportSize({width:568,height:320});await frame('short',false);
       await page.setViewportSize({width:640,height:435});await frame('wide',false);

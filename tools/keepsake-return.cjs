@@ -4,7 +4,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
 (async()=>{
  const browser=await webkit.launch({executablePath:process.env.WEBKIT});
  try{
- for(const route of ['old','wrist','wick']){
+ for(const [route,kind] of [['old','thread'],['wrist','thread'],['wick','thread'],['wrist','book'],['wick','bell']]){
   if(process.argv.length>2&&!process.argv.includes(route))continue;
   const wide=route==='wrist';
   const p=await browser.newPage({viewport:wide?{width:640,height:435}:{width:435,height:640},hasTouch:true,isMobile:true,serviceWorkers:'block'});
@@ -34,7 +34,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
   };
   const snap=async label=>{
     await p.waitForTimeout(450);
-    if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/'+route+'-'+label+'.jpg'});
+    if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/'+route+'-'+kind+'-'+label+'.jpg'});
   };
   const saved=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('pocketrealms.save.v2')).stats.lostForest);
   await p.goto((process.env.BASE||'http://127.0.0.1:8239')+'/play.html');await start();
@@ -71,14 +71,30 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
   await frame();
   await p.setViewportSize({width:568,height:320});await snap('short');await frame();
   const buttons=p.locator('#forestScene footer button');
-  await buttons.nth(1).tap();
+  const grip=async()=>{
+    const contact=await p.evaluate(()=>{
+      const {T,chars,scene}=__r3,ch=chars.get(__game.P).ch;
+      const prop=scene.getObjectByName('The last bundle');
+      if(!prop?.visible)return;
+      return [prop.userData.kind,...['L','R'].map(side=>prop.worldToLocal(
+        ch.bones['DEF-hand'+side].localToWorld(new T.Vector3(0,.09,.02))).toArray())];
+    });
+    assert.equal(contact?.[0],kind);
+    const keepsake=kind==='book'?/thumbprint/:kind==='bell'?/single note/:route==='wick'?/left in the lamp/:route==='wrist'?/curve of your wrist/:/between your palms/;
+    assert.match(await p.innerText('#forestScene p'),keepsake);
+    for(const i of [1,2]){
+      const [x,y,z]=contact[i],width={book:.079,thread:.045,bell:.051}[kind];
+      assert.ok(Math.hypot(x-(i===1?width:-width),y+(kind==='book'?.036:.015),z)<.032,'hand contact '+contact);
+    }
+  };
+  await buttons.nth(['bell','thread','book'].indexOf(kind)).tap();
   await p.waitForSelector('#forestScene:has-text("Pack for the settlement")');
-  await snap('kept');await frame();
-  assert.equal((await saved()).keepsake,'thread');
+  await snap('kept');await frame();await grip();
+  assert.equal((await saved()).keepsake,kind);
   await p.setViewportSize(wide?{width:435,height:640}:{width:640,height:435});
   await p.reload();await start();
   await p.waitForSelector('#forestScene:has-text("Pack for the settlement")');
-  await snap('after');await atDoor();await frame();
+  await snap('after');await atDoor();await frame();await grip();
   await buttons.first().tap();
   await p.waitForSelector('#journal.open');
   const body=p.locator('#jBody');
@@ -88,17 +104,17 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     await snap(name.split(' ')[0]);
   }
   const notes=await body.innerText();
-  assert.match(notes,route==='old'?/kept Elias’s measuring spool/:route==='wick'?/kept the spare spool/:/thread from my wrist/);
+  assert.match(notes,kind==='book'?/kept the anatomy book/:kind==='bell'?/kept the brass bell/:route==='old'?/kept Elias’s measuring spool/:route==='wick'?/kept the spare spool/:/thread from my wrist/);
   assert.match(notes,route==='old'?/pull of the cord/:/Two pulls by the birches/);
   const f=await saved();
-  assert.equal(f.keepsake,'thread');
+  assert.equal(f.keepsake,kind);
   assert.equal(f.line,undefined);
   assert.equal(f.seen.farewell,route==='old'?undefined:route);
   assert.equal(f.winter.tea,1);
   assert.equal(f.cuts,3);
   assert.equal(f.step,5);
   assert.deepEqual(errors,[]);
-  console.log(route,'passed');
+  console.log(route,kind,'passed');
   await p.close();
  }
  }finally{await browser.close()}

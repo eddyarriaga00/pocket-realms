@@ -49,6 +49,18 @@ for(const assisted of [true,false]){
   resolve('railHome');
   assert.equal(f.dawn.trust.Kasumi,2);
   assert.equal(passage(f).id,'winterChoice');
+  for(const [keepsake,farewell,expected] of [['thread','wick',/spare spool/],['thread','wrist',/curve of your wrist/],
+    ['thread',undefined,/between your palms/],['book',undefined,/thumbprint/],['bell','wrist',/single note/]]){
+    for(const index of [2,10]){
+      const slot={...f,seen:{...f.seen,farewell},winter:{index},keepsake};
+      const baseline=passage({...slot,keepsake:undefined});
+      const page=passage(slot);
+      assert.match(page.lines[0][2],expected);
+      assert.deepEqual(page.choices,baseline.choices);
+      assert.equal(page.hint,baseline.hint);
+      assert.doesNotMatch(passage({...slot,mode:'hardcore'}).lines[0][2],expected);
+    }
+  }
   f.step=8;
   assert.equal(waitingMare(f),null);
   resolve('rest','song');

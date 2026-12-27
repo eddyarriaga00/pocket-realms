@@ -13869,6 +13869,7 @@ function childConversation(b,c,part=''){
   // Only checkpoint after any hands-on activity. A saved answer belongs to
   // this beat's reply, never to a fresh visit to the interaction.
   const tale=()=>{
+    if(part==='nightTale'&&b.key==='lastSupper'&&c.said?.lastSupper==='stool'&&CH.meal&&earlyTrail(P.stats.lostForest))CH.meal.wedge='finished';
     const pages=b.key==='lastSupper'?nightTale(P.stats.lostForest):[];
     if(!pages.length)return fin();
     childScene(pages,null,()=>{c.said.toldNight=true;fin()},b.age,'nightTale','nightTale');
@@ -13877,8 +13878,10 @@ function childConversation(b,c,part=''){
     const choice=c.said[b.key];
     const owl=b.key==='lastSupper'&&choice==='rag'&&!!CH.meal;
     if(owl)CH.meal.bird=part==='answerReply'?'finished':'draw';
+    const wedge=b.key==='lastSupper'&&choice==='stool'&&!!CH.meal&&earlyTrail(P.stats.lostForest);
+    if(wedge)CH.meal.wedge=part==='answerReply'?'finished':'pass';
     childScene([b.reply[choice]],null,tale,b.age,
-      owl?'flourBird':b.key==='lamp'?'lampReply':b.key==='mare'?'firstMare':'child','answerReply');
+      owl?'flourBird':wedge?'stoolWedge':b.key==='lamp'?'lampReply':b.key==='mare'?'firstMare':'child','answerReply');
   };
   const tell=()=>childScene(b.mid==='tea'?supperPages(pages,b.age,c.said):pages,b.choices,r=>{
     if(b.key&&r)(c.said??={})[b.key]=r;
@@ -14442,7 +14445,7 @@ function morningTea(){
   // The saucers, steam and hand all use these same two marks.
   const places=earlyTrail(f)?[[4.43,5.725],[4.36,5.28]]:null;
   room.L.morningTea={i:1,lv:[places ? .75 : .70,.75],turned:!!said?.turnedCup,served:true,older:true,shared:false,
-    places,cloth:said?.lastSupper==='rag'};
+    places,cloth:said?.lastSupper==='rag',stool:earlyTrail(f)&&said?.lastSupper==='stool'};
   P.vx=P.vy=0;P.moving=false;
   P.x=(room.x+(places?4.29:4.3))*T;P.y=(room.y+(places?5.99:6.24))*T;
   P.angle=-Math.PI/2;P.face=faceAngle(P.angle);
@@ -15370,7 +15373,20 @@ const G3 = {
           yaw:P.x/T<440 ? .35 : -.32,pitch:.17,snap:true};
         cs.dist=close?(wide?2.15:1.97):(wide?3.36:2.85);
         cs.y=hudFocused?1.04+.17*short:.56-.05*short;
-        if(!close){
+        const keep=family.keepsake;
+        if(page.scenePart==='winterChoice'&&(keep==='thread'||keep==='book'||keep==='bell')){
+          cs.bundle=keep;
+          const seconds=trailSeconds(page);
+          cs.elapsed=this.gentle?3.2:seconds;
+          if(!page.knocks&&seconds>=.82){
+            page.knocks=1;
+            if(seconds<1.02&&!document.hidden)sfx(keep==='bell'?'bell':keep==='book'?'book':'rustle');
+          }
+          const u=clamp(cs.elapsed/3.2,0,1);
+          cs.dist=(wide?1.87:1.56)-.15*u*u*(3-2*u);
+          cs.pitch=.12;
+          cs.y=hudFocused ? .984+.187*short : .603+.007*short;
+        }else if(!close){
           // Open out to the cottage for the decision, but keep the
           // child's head between the captions and buttons after rotation.
           cs.pitch=.24;
@@ -15440,6 +15456,21 @@ const G3 = {
         return {id:'cine-flourBird',action:'flourBird',elapsed,snap:1,
           at:{x:v.x+4.74,y:v.y+4.39},yaw:.27,pitch:.96,dist:wide?1.01:.93,fitAspect:.6,
           y:hudFocused?1.49:1.11};
+      }
+      if(page.scenePart==='stoolWedge'&&CH.el&&CH.meal?.wedge&&ROOM.inside){
+        // Held answers resume with the leg wedged. Reduced motion holds the handover.
+        const v=ROOM.view();
+        const elapsed=CH.meal.wedge==='finished'?3.6:this.gentle?1.25:Math.min(3.6,sceneSeconds(page)*.72);
+        if(!page.knocks&&elapsed>.15){
+          page.knocks=1;
+          if(elapsed<.35&&!document.hidden)sfx('rustle');
+        }
+        // Cut on the turn, then hold the paper, the foot and the child's hand in frame.
+        const low=elapsed>1.68,wide=innerWidth>gameHeight;
+        return {id:low?'cine-shortLeg':'cine-stoolWedge',action:'stoolWedge',elapsed,snap:1,
+          at:{x:v.x+(low?6.32:5.81),y:v.y+(low?5.06:4.38)},yaw:low?2.18:2.42,
+          pitch:low?.32:.36,dist:low?(wide?2.12:1.85):2.38,fitAspect:.66,
+          y:low?(hudFocused ? .855 : (wide?.39:.34)):(hudFocused?1.86:(wide?1.32:1.27))};
       }
       if(page.scenePart==='jarSong'||page.scenePart==='firstLamp')cs=firstEvening(page,k);
       if(page.scenePart==='lampReply')cs=firstEvening(page,'boots');

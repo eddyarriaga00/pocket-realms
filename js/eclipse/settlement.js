@@ -128,6 +128,17 @@ export function restoreSettlement(f){
     m.safeRoad=true;
 }
 
+function packingMemory(f){
+  if(!f.campaign||f.edition!==1||f.mode==='hardcore'||f.age!==12)return;
+  switch(f.keepsake){
+    case 'book':return 'You find Elias’s thumbprint beside a drawing of a heart.';
+    case 'bell':return 'A single note rings out. You hold the bell still until the sound fades.';
+    case 'thread':
+      if(f.seen?.farewell==='wick')return 'You turn the spare spool. Outside, the thread you left in the lamp still burns white.';
+      if(f.seen?.farewell==='wrist')return 'One loop of thread still fits the curve of your wrist.';
+      return 'You roll the spool between your palms.';
+  }
+}
 export function settlementStop(f){
   if(!f.dawn)return null;
   if(f.step===13)return yearStop(f);
@@ -161,11 +172,17 @@ export function settlementStop(f){
       if(stage===spring&&f.seen?.farewell==='wick')return {...spring,lines:[spring.lines[0],
         ['bank','You','Two knocks. You look up at the white flame in the lamp. Then Kasumi snorts and rattles the rail again. “Coming.”']
       ]};
-      if(stage===leave&&winterComplete(f))return {...leave,
-        hint:'The winter errands are done. Choose Pack at the cottage when you’re ready to leave.',
-        lines:[['study','The last bundle','You cross the last name off the list. For once, nobody on the forest road needs you. The Arlens are gathering medicine by the logging bridge. You can stay a little longer, or take Elias’s notes and go.']],
-        choices:[['stay','Stay in the forest'],leave.choices[1]]
-      };
+      if(stage===leave){
+        const done=winterComplete(f),memory=packingMemory(f);
+        const offer=done?{...leave,
+          hint:'The winter errands are done. Choose Pack at the cottage when you’re ready to leave.',
+          lines:[['study','The last bundle','You cross the last name off the list. For once, nobody on the forest road needs you. The Arlens are gathering medicine by the logging bridge. You can stay a little longer, or take Elias’s notes and go.']],
+          choices:[['stay','Stay in the forest'],leave.choices[1]]
+        }:leave;
+        if(!memory)return offer;
+        const road=(done?' Your work here is done.':'')+' The Arlens are gathering medicine at the logging bridge.';
+        return {...offer,lines:[['study','The last bundle',memory+road]]};
+      }
       return stage;
     }
   if(f.step===8&&f.age===12&&f.seen?.safeRoad)return {...escort,
@@ -235,7 +252,9 @@ export function roadLine(f){
   const witness=witnessFor(h.response);
   switch(f.step){
     case 5:return [
-      ['tea','Two cups','You fill two cups to the blue line. '+(f.child?.said?.turnedCup?
+      ['tea','Two cups','You fill two cups to the blue line. '+(f.child?.said?.lastSupper==='stool'&&f.campaign&&f.edition===1&&f.mode!=='hardcore'?
+        (f.child.said.turnedCup?'You turn the chipped rim away. ':'')+'His folded paper still steadies the stool.':
+        f.child?.said?.turnedCup?
         'You turn the chipped rim away from him, just as you did at seven. You wait.':
         'You wait for Elias to ask for his. The kettle goes quiet.')+
         (m.farewell==='wick'?' Outside, the lamp burns with a white flame.':

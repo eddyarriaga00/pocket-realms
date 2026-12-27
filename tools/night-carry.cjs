@@ -71,6 +71,18 @@ const assert=require('node:assert/strict');
       const stool=said.carry==='quiet';
       await page.locator('#forestScene.choice footer button').nth(stool?1:0).tap();
       await text(page,stool?'Under the short leg':'two floury thumbprints');
+      if(stool){
+        await page.waitForFunction(()=>__r3.scene.getObjectByName('Folded paper wedge')?.visible);
+        // Interrupt the handoff. A held answer should already be at rest on reload.
+        await page.reload();await enter(page);
+        await text(page,'Under the short leg');
+        await page.waitForFunction(()=>{
+          const {scene}=__r3,p=scene.getObjectByName('Folded paper wedge');
+          return p?.visible&&p.position.y<.001&&scene.getObjectByName('Rocking supper stool')?.visible;
+        });
+        assert.equal((await forest(page)).child.said.lastSupper,'stool');
+        if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/wedged.jpg'});
+      }
       await page.tap('#forestScene footer button');
       if(told){
         await text(page,'You won’t remember');

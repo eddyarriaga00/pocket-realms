@@ -221,7 +221,7 @@ export const CHILD=[
     lines:[['kitchen','At the table','He takes a drink without looking up. You turned the chipped rim away from him before you poured.']],
     key:'lastSupper',choices:[['rag','Leave the folded cloth by his cup'],['stool','Show him how your stool rocks']],
     reply:{rag:['kitchen','Elias','He wipes his hands and leaves two floury thumbprints on the cloth. “Look at those. An owl.” He adds a beak with his little finger.'],
-      stool:['kitchen','Elias','“I know that sound.” He folds a scrap of paper and passes it across the table. “Under the short leg. Now try.” You rock from heel to toe. For once the stool keeps quiet.']}}
+      stool:['kitchen','Elias','“I know that sound.” He folds a scrap of paper. “Under the short leg. Now try.” You press one corner, then the other. For once, the stool keeps quiet.']}}
 
 ];
 // Resolve the supper choice on the same step seven years after the flight.
