@@ -3644,6 +3644,13 @@ async function chatWith(name,greeting){
   }catch(error){console.warn('Conversation unavailable',error);end();toast('Couldn’t start a conversation. Try again.')}
 }
 function useMore(first) {
+  const out=nearbyActions(first);
+  if(first.listenBug||first.sequence||USE_SOLO.has(first.k))return out;
+  const other=first.care?!ROOM.chapter&&chatNeighbor():petAction();
+  if(other&&!out.some(a=>useKey(a)===useKey(other)||other.animal&&a.animal))out.push(other);
+  return out;
+}
+function nearbyActions(first) {
   if(first.chatWith)return [];
   if(first.bout&&rivals.fighting)return [];
   if(first.rock)return [];
@@ -3655,7 +3662,10 @@ function useMore(first) {
       return fixture?.act?[fixture]:[];
     }
     const extra=ROOM.household().filter(a=>useKey(a)!==useKey(first)).slice(0,2);
-    const chat=extra.length<2&&chatNeighbor();
+    // Crouched Care takes the main button, so keep the prompt it replaced.
+    const fixture=first.care&&ROOM.action();
+    if(fixture?.act)extra.unshift(fixture);
+    const chat=(first.care||extra.length<2)&&chatNeighbor();
     if(chat)extra.push(chat);
     return extra;
   }
@@ -3826,13 +3836,24 @@ function carvingAction(){
   if(!bird)return;
   return {k:brokenRoad(f)?'Mend':'Turn',sub:bird.name,bird};
 }
-function nearestCottagePet(){
-  let best=null,dist=1.55;
+// Your own companion answers standing or crouched. Callers decide its priority.
+function petAction(only){
+  const pets=r3?.nearbyPets;
+  if(!pets?.dog&&!pets?.cat)return;
+  if(paused||traveling||P.dead||P.riding||P.car||P.pk||P.jz>0||P.swim||P.board||P.moving||fishing||boss||run||raid||trial||duel||rivals.fighting||
+     CH.fade||CH.hunter||CH.sat||HUNT?.held()||sceneHandsBusy())return;
+  if(ROOM.chapter){
+    const h=ROOM.chapter==='keeperHome'&&ROOM.view().L.house;
+    if(!h||h.alarm||h.escape||h.drill||h.choosing)return;
+  }else if(G3.indoor)return;
+  const bonds=P.stats.trailBonds;
+  let best,dist=ROOM.chapter?1.55:2.2;
   for(const kind of petKinds){
-    const e=r3?.nearbyPets?.[kind];
-    if(!e||!e.task||e.owner!==P.stats.trailBonds)continue;
+    const e=pets[kind];
+    // Indoors, only a cottage guest counts, never a leftover trail entry.
+    if(only&&kind!==only||!bonds?.[kind]?.adopted||e?.owner!==bonds||ROOM.chapter&&!e.task)continue;
     const d=Math.hypot(e.pose.x-P.x/T,e.pose.z-P.y/T);
-    if(d<dist){dist=d;best={animal:kind,k:'Care',sub:e.owner[kind].name||kind,care:true}}
+    if(d<dist){dist=d;best={animal:kind,k:'Care',sub:bonds[kind].name||(kind==='cat'?'Cat':'Hound'),care:true}}
   }
   return best;
 }
@@ -3842,7 +3863,8 @@ function animalAction(){
   const kind=pet.route[1], record=P.stats.trailBonds[kind];
   if(!record?.level||Math.hypot(P.x/T-pet.pose.x,P.y/T-pet.pose.z)>=2.2)return;
   const low=!!P.stance;
-  if(record.adopted||pet.greeted)return {k:record.adopted?'Care':'Befriend',sub:record.name||(kind==='cat'?'Cat':'Hound'),animal:kind,care:true};
+  if(record.adopted)return petAction(kind);
+  if(pet.greeted)return {k:'Befriend',sub:record.name||(kind==='cat'?'Cat':'Hound'),animal:kind,care:true};
   const key=record.signal||(kind==='cat'?(low?'palm':'blink'):(low?'hand':'tap'));
   if(signals[key])return {k:signals[key][0],sub:kind==='cat'?'Cat':'Hound',animal:kind,low};
 }
@@ -3897,11 +3919,11 @@ function useAction() {
     const urgent=nearby.find(a=>a.job==='respond'||a.job==='hold');
     const primary=ROOM.action();
     if(!urgent&&P.stance&&!P.moving&&ROOM.chapter==='keeperHome'&&!primary?.room){
-      const friend=nearestCottagePet();
+      const friend=petAction();
       if(friend)return friend;
     }
     if(primary?.room)return primary;
-    return urgent||primary||nearby[0]||chatNeighbor()||{k:'Eat'};
+    return urgent||primary||nearby[0]||chatNeighbor()||petAction()||{k:'Eat'};
   }
   if(!useSkip && P.stats.lostForest?.winter?.active){
     const action=winterActions()[0];
@@ -4072,6 +4094,7 @@ function useAction() {
   }
   if (P.inv.rod > 0 && !boss && !P.moving) { const w = fishSpot(); if (w) { const _a = { k: 'Fish', w }; if (useOk(_a)) return _a; } }
   { const a=groundAction(true); if(a)return a; }
+  { const a=petAction(); if(useOk(a))return a; }
   { const gt = grappleOk() && !P.pk && PK.grappleTarget(P.angle); if (gt) { const _a = { k: 'Grapple', gt, sub: `Rooftop · ${Math.round(gt.d * 2)} m` }; if (useOk(_a)) return _a; } } // nothing else to do here: the grapple line is ready
   return { k: 'Eat' };
 }
@@ -4148,7 +4171,7 @@ function use(a0) {
     save();renderUsePrompt();return;
   }
   if(a.animal){
-    const now=ROOM.chapter==='keeperHome'?nearestCottagePet():animalAction();
+    const now=a.k==='Care'?petAction(a.animal):animalAction();
     if(now?.animal!==a.animal||now.k!==a.k)return;
     const f=P.stats.lostForest,c=f.child;
     if(now.care)return openTrailPets(now.animal);
@@ -10604,7 +10627,8 @@ function useLabel(a) {
   if(a.bout)return [a.k,a.sub,'sword'];
   if(a.bank)return [a.k,a.sub,'bag'];
   if(a.bird||a.plank)return [a.k,a.sub,'book'];
-  if(a.animal||a.waveHome)return [a.k,a.sub,'hush'];
+  if(a.animal)return [a.k,a.sub,'paw'];
+  if(a.waveHome)return [a.k,a.sub,'hush'];
   if(a.roadStop)return [a.k,a.sub,"bag"];
   if(a.resumeChapter||a.roadBoard)return [a.k,a.sub,'book'];
   if(a.roadTrick)return [a.k,a.sub,a.roadTrick==='bell'?'bell':'hush'];
@@ -11523,7 +11547,7 @@ function openTrailPets(kind='dog',origin=null){
       !owned?(!here||!pet?.signal?`Find the ${cat?'cat':'hound'} ${place}. Stand still nearby for three seconds, then use the greeting.`:
       'You know each other now. Invite your new friend along or leave them on their usual path.'):
       guest?(here?'Care for them here, or let them curl up by the fire.':'Walk closer for care. Outdoor orders are kept for the way back.') :
-      !here?(P.stats.lostForest?.done?'Only one companion follows you. Call them to your side here on Floor 1.':'One companion follows on the trail. Both come inside the cottage unless you ask them to wait.'):"Crouch for care. Each activity builds affection once a day. "+lesson;
+      !here?(P.stats.lostForest?.done?'Only one companion follows you. Call them to your side here on Floor 1.':'One companion follows on the trail. Both come inside the cottage unless you ask them to wait.'):"Each kind of care builds affection once a day. "+lesson;
     d.innerHTML=`<section class="petBook"><header><small>Forest companions</small>${btn('close','Done')}</header>
       <div class="petPair">${['dog','cat'].map(k=>`<button data-act="${k}" aria-pressed="${k===kind}">${esc(label(k))}</button>`).join('')}</div>
       <article><small>${cat?'Cat':'Hound'} · ${status}</small>
@@ -11568,7 +11592,7 @@ function openTrailPets(kind='dog',origin=null){
       if(reply){closePause();toast(reply,3700);save(true);renderUsePrompt()}
       return;
     }
-    const lines={trick:cat?'raises a paw to meet your hand.':'offers his paw.',find:'leads you to ripe frostberries.',adopt:'is coming with you. Crouch nearby for care.',stay:'will wait here.',follow:'will follow you outdoors.',
+    const lines={trick:cat?'raises a paw to meet your hand.':'offers his paw.',find:'leads you to ripe frostberries.',adopt:'is coming with you. Choose Care when nearby.',stay:'will wait here.',follow:'will follow you outdoors.',
       home:cat?'returns to the boathouse.':'returns to the cottage road.',feed:'finishes every bite.',
       pet:cat?'leans into your palm.':'tilts his head for another scratch.',brush:'settles under the brush.',play:cat?'darts around your boots.':'races around you.'};
     if(petCare(pet,action,P.inv,clock.day)){

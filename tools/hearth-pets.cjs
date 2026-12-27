@@ -36,6 +36,11 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
   await p.screenshot({path:'/tmp/sleep.png'});
   await p.evaluate(()=>spot(6.3,4.01));
   await p.waitForTimeout(650);
+  // The hearth can be primary. Care must also work without crouching.
+  const care=p.locator('#bUse:visible,#useMore button:visible').filter({hasText:/Care/i});
+  await care.tap();
+  assert.equal(await p.inputValue('.petBook input'),'Rowan');
+  await p.tap('.petBook [data-act=close]');
   await p.tap('#bCrouch');
   await p.locator('#bUse').filter({hasText:'Care'}).tap();
   await p.waitForTimeout(350);
