@@ -22,6 +22,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         const lostForest={campaign:true,edition:1,age:12,step:5,mode:'standard',line:1,
           dialogueStop:rail?'mareCare':'wreck',interlude:!rail,away:id==='ferry',
           seen:stale?{wreck:'steps'}:{mareWater:true},dawn:{intro:1,road:1,trust:{Kasumi:'1'},firstBridge:'mine'}};
+        if(stale)lostForest.dawn.mareAt={x:472.2,y:217.2};
         if(id==='bucket'){
           delete lostForest.line;delete lostForest.dialogueStop;
           Object.assign(lostForest,{interlude:false,cuts:3});
@@ -243,8 +244,31 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       await p.waitForSelector('#quest:has-text("Bring Kasumi back")');
       assert.equal(await p.locator('#forestScene[open]').count(),0);
       await p.waitForFunction(()=>!__r3.scene.getObjectByName('Shore notebook')?.visible);
-      await move(444.7,205.1);await use('Groom');
-      await p.waitForSelector('#forestScene:has-text("salt dries")');
+      await move(444.15,206.1);
+      if(id==='ferry'){
+        await use('Groom');
+      }else{
+        await use('Call');
+        await p.waitForFunction(()=>__game.G3.storyCam?.action==='comeHome');
+        const calling=await read();
+        assert.equal(calling.dawn.mareAt,undefined);
+        assert.equal(calling.seen.railHome,undefined);
+        if(id==='stale'){
+          await p.setViewportSize({width:435,height:640});
+          await p.reload();await start();
+          await p.waitForSelector('#forestScene:has-text("salt dries")');
+        }else{
+          await p.waitForFunction(()=>{
+            const shot=__game.G3.storyCam;
+            if(shot?.action!=='comeHome'||shot.elapsed<2.3)return false;
+            const {scene,T,chars}=__r3;
+            const nose=scene.getObjectByName('Kasumi muzzle').localToWorld(new T.Vector3(-.056,-.07,.68));
+            const hand=chars.get(__game.P).ch.bones['DEF-handR'].getWorldPosition(new T.Vector3());
+            return hand.distanceTo(nose)<.1;
+          });
+        }
+      }
+      await p.waitForFunction(()=>__game.G3.storyCam?.action==='brush');
       await frame('Kasumi muzzle',[0,.04,.1],'groom');
       await next();
       await p.waitForSelector('#quest:has-text("The road out")');

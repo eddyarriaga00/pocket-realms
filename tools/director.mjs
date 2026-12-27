@@ -172,6 +172,13 @@ for(const [part,actions] of [['firstMare',['graze','offer']],['mareCare',['drink
 }
 assert.equal(railShot('mareCare',1,4,mare).key,'listen');
 assert.equal(railShot('mareCare',1,4,mare,true).key,'burr');
+const callAt=t=>railShot('railHome',0,t,mare,false,true);
+assert.equal(callAt(.3).action,'comeHome');
+assert.ok(callAt(.3).x>callAt(1).x&&callAt(1).x>callAt(2.4).x);
+assert.ok(callAt(1).speed>0);
+assert.equal(callAt(2.4).speed,0);
+assert.deepEqual(callAt(2.66),railShot('railHome',0,0,mare));
+assert.deepEqual(railShot('railHome',0,.3,mare,true,true),railShot('railHome',0,.3,mare,true));
 assert.equal(railShot('marePalm',0,2,mare).action,'palm');
 assert.deepEqual([.5,1.42,2.18,3].map(t=>railShot('mareHum',0,t,mare).key),['hum','hoof','hoof','hum']);
 const stillHum=railShot('mareHum',0,0,mare,true);

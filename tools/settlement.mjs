@@ -6,6 +6,20 @@ import {winterGoal,advanceWinter,winterNotes,restoreWinter,winterSupplies,useWin
 import {chapterDoor} from '../js/eclipse/interiors.js';
 
 const start=()=>({campaign:true,edition:1,age:12,step:5,cuts:3,seen:{},dawn:{}});
+{
+  const f=start();
+  f.seen.wreck='steps';
+  f.dawn.mareAt={x:444.25,y:206};
+  assert.equal(passage(f).verb,'Groom');
+  f.dawn.mareAt={x:472.2,y:217.2};
+  assert.equal(passage(f).verb,'Call');
+  assert.equal(waitingMare(f).x,472.2);
+  Object.assign(f,{dialogueStop:'railHome',line:0,interlude:true});
+  restoreSettlement(f);
+  assert.equal(passage(f).verb,'Groom');
+  assert.equal(waitingMare(f).x,444.7);
+  assert.equal(f.seen.railHome,undefined);
+}
 for(const assisted of [true,false]){
   let f=start();
   f.winter={active:true,index:0,step:0,beat:0};

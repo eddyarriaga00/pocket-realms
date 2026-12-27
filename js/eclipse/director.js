@@ -267,7 +267,19 @@ const railFrames={
   hum:[1.064,-1.15,2.04,.14,1.016],
   hoof:[.473,-1.26,1.42,.12,.16]
 };
-export function railShot(part,index,seconds,mare,still=false){
+export function railShot(part,index,seconds,mare,still=false,call=false){
+  if(part==='railHome'&&call&&!still){
+    // Follow the last strides from the road. Keep the trough behind the
+    // approach, then cut to the normal grooming angle on the exhale.
+    if(seconds<2.66){
+      const u=Math.min(1,seconds/2.06),travel=u*u*(3-2*u);
+      return {action:'comeHome',key:'comeHome',elapsed:seconds,snap:true,rail:true,
+        at:{x:mare.x+.83-.47*travel,y:mare.y+.52},yaw:-.33,dist:4.78-1.18*travel,pitch:.18,y:.87,
+        x:mare.x+2.86-2.12*travel,z:mare.y+.99-.49*travel,
+        yawMare:-1.81+.31*travel,speed:6*u*(1-u)};
+    }
+    seconds-=2.66;
+  }
   const action=part==='marePalm'?'palm':part==='mareHum'?'hum':
     part==='firstMare' ? (index===0?'graze':'offer') :
     part==='railHome' ? 'brush' : (index===0?'drink':'burr');

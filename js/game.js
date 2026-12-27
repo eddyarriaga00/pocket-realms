@@ -4281,7 +4281,7 @@ function use(a0) {
       const destination=passage(f);
       if(destination){
         if(destination.id==='lastMeal')forestPlace(414.55*T,196.5*T);
-        if(f.dawn && ['railHome','mareCare','mareWater'].includes(destination.id)) delete f.dawn.mareAt;
+        if(f.dawn && ['mareCare','mareWater'].includes(destination.id)) delete f.dawn.mareAt;
         if(f.step===1)delete f.supperWalk;
         f.interlude=true;f.line=0;showForest();return;
       }
@@ -9917,6 +9917,7 @@ function storyHint(goal){
   if(goal.id==='mareWater')return 'Choose Fill to bring Kasumi fresh water.';
   if(goal.id==='mareCare')return 'Choose Tend to give Kasumi the water.';
   if(goal.id==='eastTrack')return 'Choose Track to find the shore path.';
+  if(goal.callMare)return 'Choose Call to bring Kasumi to the rail and brush her down.';
   if(goal.id==='railHome')return 'Choose Groom to brush the salt from Kasumi’s coat.';
   if(goal.id==='shadowMark')return 'Choose Trace to follow the ward marks with Amelia.';
   if(goal.id==='marks')return 'Choose Submit to hand in your last paper.';
@@ -14045,6 +14046,9 @@ function showForest(){
   if(stop){
     if(f.dialogueStop&&f.dialogueStop!==stop.id)f.line=0;
     f.dialogueStop=stop.id;
+    // Capture the distant approach in this shot only. Resume at the brush
+    // if the app closes mid-call, without crediting the grooming twice.
+    if(stop.id==='railHome')delete f.dawn.mareAt;
   }
   save();
   if(stop?.id==='dispatch'&&!f.seen.archive&&!f.line){
@@ -14810,7 +14814,11 @@ const G3 = {
       }
       if(page.scenePart==='railHome'||page.scenePart==='mareCare'||page.scenePart==='marePalm'||page.scenePart==='mareHum'){
         const at=waitingMare(P.stats.lostForest);
-        if(at)cs=railShot(page.scenePart,page.pageIndex,(performance.now()-page.pageStart)/1000,at,this.gentle);
+        if(at)cs=railShot(page.scenePart,page.pageIndex,(performance.now()-page.pageStart)/1000,at,this.gentle,page.callMare);
+        if(cs?.action==='comeHome'){
+          const beat=cs.elapsed>2.04?4:cs.elapsed>1.36?3:cs.elapsed>.82?2:cs.elapsed>.31?1:0;
+          if(beat>page.knocks){page.knocks=beat;sfx(beat===4?'mareBreath':'hoof')}
+        }
         if(cs?.action==='palm'&&cs.elapsed>=1.45&&!page.knocks){
           page.knocks=1;
           if(cs.elapsed<1.8)sfx('mareBreath');

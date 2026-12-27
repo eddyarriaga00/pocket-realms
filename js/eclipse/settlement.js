@@ -30,6 +30,11 @@ const returnRoad=stop('railHome',444.7,205.1,'Groom','Bring Kasumi back',
   'Ride back west. Get down at the rail and brush the salt from her coat.',[
     ['mare','Home from the sea','The salt dries white on her neck. You brush it out a handful at a time. She lowers her head so you can reach behind her ears.']
   ],null,'Hang up the brush');
+// Returning on foot is valid. Keep the real dismount position until the
+// player calls at the rail. A single tap still completes the same stop.
+const callHome={...returnRoad,verb:'Call',callMare:true,
+  hint:'Ride west to the cottage or walk back and call Kasumi at the rail.',
+  lines:[['mare','Home from the sea','“Kasumi!” Hooves answer from the road. You brush the salt from her neck. She tips her head so you can reach behind her ears.']]};
 const leave=stop('winterChoice',440.5,201.9,'Pack','The road out',
   'Go to the cottage steps. Finish any winter errands before you take the settlement road.',[
     ['study','The last bundle','The Arlens are collecting medicine at the logging bridge. You have time to finish work along the road or pack Elias’s books and follow them.']
@@ -130,6 +135,10 @@ export function settlementStop(f){
       const pending=f.interlude&&f.dialogueStop&&ride.find(s=>s.id===f.dialogueStop);
       const stage=pending||nextMilestone(ride,f.seen);
       if(!stage)return null;
+      if(stage===returnRoad&&f.dawn.mareAt){
+        const {x,y}=f.dawn.mareAt;
+        if(Math.hypot(x-hitch.x,y-hitch.y)>2.25)return callHome;
+      }
       if(stage===ferry&&f.dawn.firstBridge){
         const clue=f.dawn.firstBridge==='mine'?'You run a fingernail along a chisel mark. These are the steps Elias drew in the flour.':'You walk two fingers down the steps, just as Elias did on his map. Each step fits a child’s stride.';
         return {...ferry,lines:[

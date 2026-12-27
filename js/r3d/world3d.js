@@ -3673,7 +3673,15 @@ export async function createR3D(G) {
     const x=m.x,z=m.y,d=Math.hypot(G.P.x/TS-x,G.P.y/TS-z),want=d<4?Math.atan2(G.P.x/TS-x,G.P.y/TS-z)+.9:mare.yaw;
     mare.yaw+=Math.atan2(Math.sin(want-mare.yaw),Math.cos(want-mare.yaw))*Math.min(1,dt*.8);
     mareHead+=((d<3.5?0:.55+.45*Math.sin(t*.35))-mareHead)*Math.min(1,dt*2);
-    mare.root.visible=true;mare.root.position.set(x,gy(x*TS,z*TS),z);mare.root.rotation.y=mare.yaw;mare.tick(null,dt,t,0,{low:mareHead});
+    mare.root.visible=true;
+    if(collegeShot?.action==='comeHome'){
+      const shot=collegeShot;
+      mare.root.position.set(shot.x,gy(shot.x*TS,shot.z*TS),shot.z);
+      mare.root.rotation.y=shot.yawMare;
+      mare.tick(null,dt,t,shot.speed,{listen:true,low:.38*T.MathUtils.smoothstep(shot.elapsed,1.36,2.42)});
+      return;
+    }
+    mare.root.position.set(x,gy(x*TS,z*TS),z);mare.root.rotation.y=mare.yaw;mare.tick(null,dt,t,0,{low:mareHead});
   }
   function markTick(c){ const on=!!c&&!c.asElias&&!G.indoor, r=on?markSetup():markRig; if(!r)return;
     if(!on&&!r.g.visible){r.tie.visible=false;return}
@@ -4643,7 +4651,10 @@ export async function createR3D(G) {
     const stitches=collegeShot?.action==='stitches';
     const bandaging=collegeShot?.action==='splint';
     const cartScene=collegeShot?.action==='cart';
-    const me = shot?.action==='wash'?person(P,pl,442.42*TS,213.2*TS,Math.PI/2,dt,{
+    const me = shot?.action==='comeHome'?person(P,pl,444.25*TS,205.56*TS,Math.PI/2,dt,{
+      snap:40,still:true,unarmedScene:true,weapon:'fist',
+      look:heroLook.set(shot.x-.74,gy(shot.x*TS,shot.z*TS)+1.14,shot.z)
+    }):shot?.action==='wash'?person(P,pl,442.42*TS,213.2*TS,Math.PI/2,dt,{
       snap:40,still:true,unarmedScene:true,weapon:'fist',pitch:.18,
       look:heroLook.set(443.18,gy(443.4*TS,213.2*TS)+.37,213.31)
     }):speaking?person(P,pl,P.x,P.y,Math.atan2(collegeShot.side*.96,-.16),dt,{

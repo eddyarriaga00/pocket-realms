@@ -64,6 +64,22 @@ export function railAction(scene){
   return (shot,mare,ch,gentle)=>{
     for(const obj of props)obj.visible=false;
     if(!ch||!mare?.root.visible||!shot?.rail)return;
+    if(shot.action==='comeHome'){
+      // Cup a hand to call, then open it under her nose as she stops.
+      const t=shot.elapsed,meet=smooth(t,1.49,2.36);
+      wrist.copy(ch.root.position);
+      wrist.x+=.155;wrist.y+=.744;wrist.z+=.093;
+      if(meet){
+        mare.head.updateWorldMatrix(true,false);
+        delta.set(-.056,-.07,.68).applyMatrix4(mare.head.matrixWorld);
+        delta.y-=.04;
+        wrist.lerp(delta,meet);
+      }
+      const call=smooth(t,0,.27)-smooth(t,.56,1.04);
+      reach(ch,'R',wrist,call+meet,pole.set(-.22,-1,.49));
+      fist(ch,'R',.16*call);
+      return;
+    }
     const wash=shot.action==='brush',drink=shot.action==='drink',pick=shot.action==='burr';
     const offer=shot.action==='offer',graze=shot.action==='graze';
     const palm=shot.action==='palm',hum=shot.action==='hum';

@@ -1,4 +1,5 @@
 [
+  {"id":"2026-12-27-back-from-the-sea","v":"3.8.46","date":"2026-12-27","name":"Hooves on the road","lines":["If you walk back from the ferry, choose Call at the empty rail. Kasumi comes to your hand before you brush the salt from her coat."]},
   {"id":"2026-12-27-pail","v":"3.8.45","date":"2026-12-27","name":"Water before the ride","lines":["Kasumi waits beside the cottage while you bring her water. If you head out to explore, you can still ride. Resume the errand and she’ll be back at the rail."]},
   {"id":"2026-12-27-spring","v":"3.8.44","date":"2026-12-27","name":"Two knocks in the frost","lines":["Fill the pail from the edge of the spring. Kasumi turns toward the sound, even if you close the game and return between knocks."]},
   {"id":"2026-12-27-rail","v":"3.8.43","date":"2026-12-27","name":"At the hitching rail","lines":["Resume Kasumi’s scene at the rail even if an older save recorded her last stop elsewhere. She still waits where you dismount on the trail."]},

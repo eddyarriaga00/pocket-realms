@@ -624,6 +624,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
     if(d.witness&&!part.gentle)d.classList.add('lampDawn');
     d.coverage=null;d.knocks=0;
     d.scenePart=part.id;
+    d.callMare=part.callMare;
     d.memory=part.memory;
     d.afterBreach=part.after;
     d.classList.toggle('keepsake',!!part.memory);
