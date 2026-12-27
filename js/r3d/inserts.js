@@ -2,7 +2,7 @@
 // context, render target, shadow maps, downloads or permanent world actors.
 import * as T from 'three';
 import {makeCharacter,animate} from './character.js';
-import {reach,fist} from './pose.js';
+import {reach,fist,gripFrame,holdAt} from './pose.js';
 import {stage,disposeStage} from './chronicle.js';
 import {flourMap} from './flour-map.js';
 import {insertView} from '../eclipse/insert.js';
@@ -38,6 +38,65 @@ function history(shot){
   }};
 }
 
+// Ink on two loose leaves. Both sheets use one small texture and travel with
+// the leather cover when the book is set aside for the last pear.
+function notebook(keep){
+  const sheet=document.createElement('canvas');
+  sheet.width=512;sheet.height=320;
+  const c=sheet.getContext('2d'),brown='#57362b',red='#9a382c';
+  const paper=c.createLinearGradient(0,0,512,0);
+  for(const [x,color] of [[0,'#c39b65'],[.12,'#f9dfaf'],[.48,'#ebca8d'],[.5,'#946439'],[.53,'#ebca8d'],[.84,'#f8dea9'],[1,'#c89d64']])
+    paper.addColorStop(x,color);
+  c.fillStyle=paper;c.fillRect(0,0,512,320);
+  c.lineCap=c.lineJoin='round';
+  const stroke=(color,w,...coords)=>{
+    c.strokeStyle=color;c.lineWidth=w;c.beginPath();
+    for(let i=0;i<coords.length;i+=2)c.lineTo(coords[i],coords[i+1]);
+    c.stroke();
+  };
+  for(const x of [13,273]){
+    c.strokeStyle='#ab7646';c.strokeRect(x,12,226,296);
+    for(const y of [35,47,59,250,262,274,286]){
+      for(let i=0;i<37;i++){
+        const a=x+14+5*i,b=y+Math.sin(i*y)*1.8;
+        if(i%7!==4)stroke(brown,1.7,a,b,a+2,b-3,a+2,b,a+5,b-1);
+      }
+    }
+  }
+  // Span, keystone and cart tracks.
+  stroke(brown,5,27,147,224,147);
+  for(let i=0;i<2;i++){
+    c.strokeStyle=brown;c.lineWidth=3;c.beginPath();c.arc(126,215,59+i*10,Math.PI,2*Math.PI);c.stroke();
+    const x=29+165*i;
+    stroke(brown,4,x,149,x,211,x+26,211,x+26,149);
+  }
+  for(let i=0;i<=12;i++){
+    const a=i*Math.PI/12;
+    stroke(brown,2,126+59*Math.cos(a),215-59*Math.sin(a),126+69*Math.cos(a),215-69*Math.sin(a));
+  }
+  for(let i=0;i<6;i++){
+    const x=48+29*i,y=106+(i%3)*2;
+    c.fillStyle=red;c.beginPath();c.arc(x,y-5,4,0,2*Math.PI);c.fill();
+    stroke(red,4,x,y,x-3,125,x-9,141);
+    stroke(red,3,x-3,125,x+5,141,x-2,141);
+    stroke(red,3,x-2,116,x+7,120,x+11,113);
+    stroke(brown,2,x+6,105,x+15,138);
+    stroke(brown,6,x+14,134,x+15,140);
+  }
+  for(let i=0;i<3;i++){
+    const y=217+i*7;
+    for(let x=37;x<207;x+=28)stroke('#4c6771',2,x,y,x+8,y-2,x+18,y);
+  }
+  // Open palm and the paths to the fingertips.
+  stroke(brown,4,356,231,354,209,324,167,309,139,316,133,349,158,340,95,348,91,369,143,
+    366,79,375,76,389,140,396,76,405,80,405,143,428,99,436,106,427,168,401,210,404,231);
+  for(const [x,y] of [[322,147],[351,108],[374,91],[400,88],[429,114]]){
+    stroke(red,3,377,230,379,199,(x+379)*.5,172,x,y);
+  }
+  const map=keep(new T.CanvasTexture(sheet));map.colorSpace=T.SRGBColorSpace;
+  return keep(new T.MeshPhongMaterial({map,shininess:3}));
+}
+
 function build(shot,look){
   const {id,options:opt}=shot;
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(36,1,.03,50);
@@ -70,6 +129,7 @@ function build(shot,look){
   const map=['flour','crossing','ferry','toll','homeLight'].includes(id);
   const outdoor=map||['tinder','notch','watch','snag','brace','escort','soundPost','wellTest','cairn','echo','knot','span'].includes(id);
   const props=group(scene);
+  const packing=id==='pear'&&!!shot.prelude;
   let elevation=outdoor?.38:.74,span=3.12;
   scene.background=new T.Color(outdoor?0x243147:0x180e19);
   scene.fog=new T.FogExp2(outdoor?0x35405b:0x24131e,.068);
@@ -109,7 +169,7 @@ function build(shot,look){
       stem.updateMatrix();grass.setMatrixAt(i,stem.matrix);
     }
     scene.add(keep(grass));
-  }else for(let i=-6;i<=4;i++)box(scene,'grain',0,-.09,i*.63,10,.18,.622);
+  }else for(let i=packing?-1:-6;i<=4;i++)box(scene,'grain',0,-.09,i*.63,10,.18,.622);
   for(let k=0;k<18;k++){
     const x=(k%9-4)*.96,z=-2.3-(k*13%10)*.29;
     cyl(scene,outdoor?0x192033:oak,x,1,z,.06+k%4*.046,6);
@@ -149,8 +209,8 @@ function build(shot,look){
   const motes=new T.InstancedMesh(ball,mats.get(light)||keep(new T.MeshBasicMaterial({color:light})),36);
   scene.add(keep(motes));motes.frustumCulled=false;
   const matrix=new T.Matrix4();
-  function slash(x,y,z){
-    const a=group(props,x,y,z);
+  function slash(x,y,z,parent=props){
+    const a=group(parent,x,y,z);
     for(const [c,r] of [[0x090713,.048],[ice,.017]]){
       const edge=line(a,c,[[-.24,1.12,0],[0,.38,0],[.015,-.43,0],[-.2,-1.1,0]],r);
       if(c===ice)edge.position.x=.044;
@@ -247,22 +307,78 @@ function build(shot,look){
     box(props,'grain',0,.067,0,2.29,.115,1.28);
     box(props,0xdda86b,0,.137,0,2.27,.036,1.26);
     for(let i=0;i<11;i++)box(props,0xb57844,-.71+.12*i,.156,-.39+.069*i,.27,.002,.006).rotation.y=.14*Math.sin(i);
+    let bench=props;
+    if(packing){
+      const book=group(props,0,.16,0);
+      box(book,0x492432,0,.029,0,1.94,.058,1.18);
+      box(book,paper,0,.092,0,1.88,.082,1.12);
+      const leaves=put(new T.Mesh(plane,notebook(keep)),book,0,.137,0);
+      leaves.rotation.x=-pi/2;leaves.scale.set(1.88,1.12,1);
+      for(const side of [-1,1])for(const end of [-1,1])
+        box(book,brass,.929*side,.048,.556*end,.088,.084,.074);
+      box(book,red,-.045,.14,.465,.043,.009,.51);
+      const chart=group(book,.05,.15,.04);
+      box(chart,paper,0,.003,0,.64,.01,.91);
+      for(let i=0;i<5;i++){
+        box(chart,ink,-.085,.01,i*.142-.28,.31,.004,.016);
+        if(i!==3)box(chart,red,.17,.01,i*.142-.28,.035+i*.033,.004,.026);
+      }
+      mesh(chart,new T.TorusGeometry(.058,.009,7,32,pi*1.71),red,.17,.013,.145).rotation.x=pi/2;
+      const fruitSet=group(props,0,.099,0);
+      fruitSet.scale.setScalar(.38);
+      const shadeRing=group(fruitSet,0,.157,0);
+      shade(shadeRing,0,0,1.3,1.1);
+      // The first cut left two halves and a nick in the board.
+      for(const sign of [-1,1]){
+        const half=group(fruitSet,1.48+sign*.31,.31,.18);
+        shade(shadeRing,half.position.x,.18,.94,1.19);
+        half.rotation.y=sign*.24;
+        bulb(half,0xbd6b24,0,0,0,.28,.15,.45);
+        bulb(half,0xf9e4a1,0,.091,0,.255,.076,.396);
+        bulb(half,ink,0,.172,.09,.027,.013,.062);
+      }
+      act((t,g)=>{
+        const page=shot.prelude,read=page&&page!=='ready';
+        const u=g?1:step(shot.t,0,1.25);
+        book.visible=!!read;fruitSet.visible=!read;
+        chart.visible=page==='limits';chart.position.z=-.17+u*.22;chart.rotation.y=.32-u*.2;
+        book.rotation.y=page==='healing'?-.065:.06;
+      });
+      bench=fruitSet;
+    }
     const fruit=id==='pear';
     if(fruit){
       const profile=[[0,0],[.23,.015],[.4,.11],[.46,.29],[.435,.46],[.33,.624],[.25,.76],[.218,.97],[.17,1.035],[0,1.07]];
       const shape=new T.LatheGeometry(profile.map(v=>new T.Vector2(...v)),40);
-      shape.computeVertexNormals();
-      mesh(props,shape,0xdba932,0,.16,0);
-      line(props,wood,[[0,1.18,0],[.04,1.31,0],[.012,1.45,0]],.027);
-      bulb(props,0x728335,-.128,1.34,0,.19,.041,.075).rotation.z=.33;
-      const flesh=bulb(props,0xffebac,.077,.51,.435,.103,.15,.01);
+      if(!packing)shape.computeVertexNormals();
+      const skin=mesh(bench,shape,0xdba932,0,.16,0);
+      if(packing){
+        // A freckled blush on the lit side. Keep the lathe's seam normals.
+        const colors=[],pos=shape.attributes.position;
+        for(let i=0;i<pos.count;i++){
+          const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
+          const blush=step(-x+.27*z,-.1,.49);
+          const fleck=.94+.06*Math.sin(x*56+y*71+z*91);
+          colors.push(fleck,1-blush*.76,.9-blush*.7);
+        }
+        shape.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+        skin.material.vertexColors=true;
+      }
+      line(bench,wood,[[0,1.18,0],[.04,1.31,0],[.012,1.45,0]],.027);
+      bulb(bench,0x728335,-.128,1.34,0,.19,.041,.075).rotation.z=.33;
+      const flesh=bulb(bench,0xffebac,.077,.51,.435,.103,.15,.01);
+      if(packing){
+        flesh.position.set(.071,.50,.443);
+        flesh.rotation.set(.14,.15,.29);
+        flesh.scale.set(.065,.158,.024);
+      }
       act(t=>flesh.visible=t>2.44);
     }else{
-      box(props,oak,0,.34,.04,1.93,.39,.65);
-      box(props,paper,0,.34,.05,.47,.4,.65);
-      for(const x of [-.86,.86])cyl(props,brass,x,.54,.06,.036,.016);
+      box(bench,oak,0,.34,.04,1.93,.39,.65);
+      box(bench,paper,0,.34,.05,.47,.4,.65);
+      for(const x of [-.86,.86])cyl(bench,brass,x,.54,.06,.036,.016);
     }
-    const peel=group(props);
+    const peel=group(bench);
     const path=Array.from({length:32},(_,i)=>[i*.012-.17,.11*Math.sin(i*.29),.1*Math.cos(i*.29)]);
     line(peel,fruit?0xffc432:paper,path,.037);
     act(t=>{
@@ -271,7 +387,7 @@ function build(shot,look){
       peel.position.set(.11+.48*u,(fruit?.59:.61)-.32*u+.22*Math.sin(pi*u),fruit?.48:.31+.18*u);
       peel.rotation.z=(1-u)*1.34+u*2*pi;peel.scale.x=.46+u;
     });
-    slash(.08,.58,.61);
+    slash(.08,.58,packing?.445:.61,bench);
   }else if(id==='knot'||id==='span'||id==='splint'){
     elevation=.46;
     const splint=id==='splint',measure=id==='span';
@@ -656,6 +772,8 @@ function build(shot,look){
   const actor=look&&!['tinder','notch','bolt','watch','escort','wellTest','cairn','soundPost'].includes(id)
     ?makeCharacter({...look,sword:false,unarmedScene:true},false,true):null;
   const aim=new T.Vector3(),poleDir=new T.Vector3(-1,-.38,-.18);
+  const pageGrip=packing&&gripFrame(.18,-.09,1,0,-1,0);
+  const boardGrip=packing&&gripFrame(-.12,-.09,1,0,-1,0);
   let prevTime=0;
   if(actor){
     keep(actor);
@@ -664,10 +782,13 @@ function build(shot,look){
     scene.add(actor.root);
     actor.root.updateMatrixWorld(true);
     const shoulder=actor.bones['DEF-upper_armR'];
-    if(shoulder)actor.root.position.y+=1.21-shoulder.getWorldPosition(aim).y;
+    if(shoulder)actor.root.position.y+=(packing?1.02:1.21)-shoulder.getWorldPosition(aim).y;
   }
   function draw(aspect,gentle){
-    const t=shot.t,u=t/shot.duration;
+    const page=shot.prelude,reading=page&&page!=='ready';
+    const t=page?0:shot.t,u=t/shot.duration;
+    const drift=gentle?1:step(shot.t,0,3.35);
+    const side=page==='bridge'?-1:page==='healing'?1:0;
     for(const fn of actions)fn(t,gentle);
     // Reframe at the point of contact and hold the result for the reply.
     const detail=gentle?0:step(t,1.55,2.38)-step(t,3.56,5.5);
@@ -681,9 +802,9 @@ function build(shot,look){
     // Start on the eyes, then cut down to the hands and ease back on the reply.
     const closeAtStart=!['shaving','seal','register','notes','inkRoom','span'].includes(id);
     const holdOnProp=['pear','wardStrand','snag','board','knot','vigil','aligned','dispatch','pin','signature','register'].includes(id);
-    const face=actor&&!gentle&&((closeAtStart&&t<1.18)||(!holdOnProp&&t>shot.duration-1.21));
+    const face=!page&&actor&&!gentle&&((closeAtStart&&t<1.18)||(!holdOnProp&&t>shot.duration-1.21));
     if(actor){
-      const dt=Math.min(.06,t-prevTime);prevTime=t;
+      const dt=Math.max(0,Math.min(.06,shot.t-prevTime));prevTime=shot.t;
       actor.root.rotation.y=.08;
       animate(actor,dt,{speed:0,look:aim.set(0,.45,.1),gentle,still:true});
       actor.root.updateMatrixWorld(true);
@@ -691,11 +812,23 @@ function build(shot,look){
       const cross=step(t,2.21,2.84);
       const hx=casting?-.71+.48*stroke+.46*stroke*cross:-.83+.39*stroke;
       const hy=casting?.88+stroke*(.68-.57*cross):.57+.17*stroke;
-      reach(actor,'R',aim.set(hx,hy,-.25+.39*stroke),1,poleDir);
-      fist(actor,'R',casting?.23:.51);
-      const margin=id==='signature'||id==='register'||id==='pin';
-      reach(actor,'L',aim.set(margin?1.11:.91,.53,margin?-.32:-.16),1,poleDir.set(1,-.42,-.33));
-      fist(actor,'L',.39);poleDir.set(-1,-.38,-.18);
+      if(reading){
+        holdAt(actor,'R',aim.set(-.78+(side<0?.24:.04)*drift,.33,-.42+.10*drift),pageGrip,poleDir,1,.12);
+      }else{
+        if(packing)aim.set(hx*.68,.22+hy*.54,-.2+.33*stroke);
+        else aim.set(hx,hy,-.25+.39*stroke);
+        reach(actor,'R',aim,1,poleDir);
+        fist(actor,'R',casting?.23:.51);
+      }
+      poleDir.set(1,-.42,-.33);
+      if(packing){
+        holdAt(actor,'L',aim.set(.74,reading?.33:.205,-.43),boardGrip,poleDir,1,.13);
+      }else{
+        const margin=id==='signature'||id==='register'||id==='pin';
+        reach(actor,'L',aim.set(margin?1.11:.91,.53,margin?-.32:-.16),1,poleDir);
+        fist(actor,'L',.39);
+      }
+      poleDir.set(-1,-.38,-.18);
     }
     const y=id==='escort' ? .93 : id==='watch' ? .72 : .62;
     camera.position.set(Math.sin(yaw)*dist*Math.cos(pitch),y+dist*Math.sin(pitch),Math.cos(yaw)*dist*Math.cos(pitch));
@@ -707,7 +840,22 @@ function build(shot,look){
       camera.position.set(aim.x+(t<1.18?.84:-.64),aim.y+.13,aim.z+d-.16*u);
       camera.lookAt(aim.x,aim.y+.09,aim.z);
     }
-    camera.setViewOffset(aspect*1000,1000,0,135,aspect*1000,1000);
+    let offset=135;
+    if(packing&&!face){
+      const focus=document.body.classList.contains('hudFocus')&&page;
+      const wide=aspect>1.15;
+      // Frame the page that was saved. Drift in to the nick as the peel falls.
+      const x=reading?side*(.31+.105*drift):page?.18:.05;
+      const h=reading?.30:.36;
+      const width=reading?(side?1.95:2.56):page?1.66-.16*drift:1.28-detail*.37;
+      const distance=width/(.65*Math.min(reading?1.03:1.12,aspect));
+      const tilt=reading?1.05:.41+.22*detail;
+      const pan=reading?-.1*side-.12+.08*drift:page?.34-.14*drift:yaw;
+      camera.position.set(x+Math.sin(pan)*distance*Math.cos(tilt),h+distance*Math.sin(tilt),Math.cos(pan)*distance*Math.cos(tilt));
+      camera.lookAt(x,h,0);
+      offset=focus?(page==='choice'?-66:wide?-106:-120):page?(wide?125:95):88;
+    }
+    camera.setViewOffset(aspect*1000,1000,0,offset,aspect*1000,1000);
     fire.intensity=gentle?6:6+.44*Math.sin(7*t);
     rim.intensity=3+Math.sin(u*pi)*2;
     for(let i=0;i<36;i++){

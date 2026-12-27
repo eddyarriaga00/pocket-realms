@@ -88,6 +88,15 @@ export function restoreWinter(f){
   if(f.age==null&&f.dawn?.road)f.age=12;
   if(f.age!==12)return;
   const packing=f.packing||f.dialogueStop==='winterChoice';
+  if(packing&&f.dawn&&f.mode!=='hardcore'){
+    // A damaged stage used to select bridges and then save an unknown
+    // subject. Ask for the missing answer, preserving any intact choice.
+    if(!['thread','bell','book'].includes(f.keepsake))delete f.keepsake;
+    if(f.packing&&!['study','bridge','healing'].includes(f.packing)){
+      f.packing='study';
+      f.line=1;
+    }
+  }
   if(packing){
     if(f.dawn)(f.seen??={}).railHome??=true;
     // Keep the named scene while roaming. Resume uses it to interpret line 1.

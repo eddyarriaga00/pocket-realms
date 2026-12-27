@@ -6,6 +6,12 @@ let active=null,memory=null;
 export function openingMemory(dialog,page,clock){
   memory=page<3?{dialog,clock,index:[0,1,5][page],t:0}:null;
 }
+// A single tabletop lasts through the study choice, the reply and the cut.
+// The underlying dialogue owns all saves until the final Continue.
+export function packingView(dialog,page,clock){
+  if(memory?.id!=='pear')memory={id:'pear',options:{},duration:6};
+  Object.assign(memory,{dialog,clock,prelude:page,t:0});
+}
 export function insertView(){
   const shot=currentInsert();
   if(shot)return shot;
@@ -32,7 +38,9 @@ export function insert(id,title,lines,finish,options={}){
   d.querySelector('header').textContent=title;
   const foot=d.querySelector('footer'),caption=d.querySelector('p');
   const duration=options.duration||6;
-  const shot=active={id,dialog:d,t:0,duration,options};
+  const staged=id==='pear'&&memory?.prelude==='ready'&&memory.dialog.open;
+  const shot=active=Object.assign(staged?memory:{},{id,dialog:d,t:0,duration,options,prelude:null});
+  if(staged)memory=null;
   let last=performance.now(),index=-1,over=false,pressed=false;
   const sound=options.sound||globalThis.__lessonSound;
   const cues=options.cues||[[.36,'rustle'],[2.65,'cord'],[4.28,'bell']];

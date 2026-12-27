@@ -6475,7 +6475,12 @@ export async function createR3D(G) {
     scene.add(marks);
     return marks;
   }
-  const insertFrame=insertCamera(R,id=>id==='watch'||id==='escort'?traveler.look:chars.get(G.P)?.ch.look);
+  const insertFrame=insertCamera(R,id=>{
+    if(id==='watch'||id==='escort')return traveler.look;
+    // A cold resume at the workbench can precede the first outdoor frame.
+    const P=G.P;
+    return chars.get(P)?.ch.look??(id==='pear'?look3(P.look,{age:12}):null);
+  });
   function loadDistrict(forestGroup,city){
     if(forestGroup.userData.loading||performance.now()<=(forestGroup.userData.retry||0))return;
     forestGroup.userData.loading=true;

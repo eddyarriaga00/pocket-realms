@@ -291,6 +291,17 @@ for(const active of [false,0,'0','false']){
   assert.equal(f.winter.active,false);
   assert.equal(roadLine(f)[1],'Lily');
 }
+for(const stage of ['bad',{},1]){
+  const f={...start(),packing:stage,keepsake:'thread',line:0};
+  restoreWinter(f);
+  assert.deepEqual([f.packing,f.line,f.keepsake],['study',1,'thread']);
+}
+for(const mode of ['standard','hardcore']){
+  const f={...start(),mode,packing:'healing',keepsake:'unknown',line:1};
+  restoreWinter(f);
+  assert.equal(f.keepsake,mode==='hardcore'?'unknown':undefined);
+  assert.equal(f.packing,'healing');
+}
 for(const packing of ['study','bridge','healing']){
   const held={...start(),packing,away:true,line:1,keepsake:'bell',cuts:'bad'};
   restoreWinter(held);restoreSettlement(held);

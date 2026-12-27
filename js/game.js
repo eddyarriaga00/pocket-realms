@@ -12918,9 +12918,11 @@ function packingScene(f){
   const page={step:-1,line:f.line===1?1:0,age:f.age};
   const checkpointPage=()=>{f.line=page.line;save(true)};
   let stop=f.keepsake?STUDY:KEEPSAKE;
-  if(f.dawn&&stop.id==='study')stop={...stop,lines:[
+  const table=f.dawn&&earlyTrail(f);
+  if(f.dawn&&stop.id==='study')stop={...stop,packingTable:table&&['limits','choice'],lines:[
     ['study','Between the pages','You shake the ash from Elias’s anatomy book. A chart slips out. Every power on it has a limit. Beside Eclipse he drew an open circle.'],
-    ['home','One dry pocket','The strap on your satchel gives way. You can carry one set of loose notes inside your coat. Which do you save?']
+    ['home','One dry pocket',table?'The satchel strap snaps. Only one set of notes will fit inside your coat. Which do you take?':
+      'The strap on your satchel gives way. You can carry one set of loose notes inside your coat. Which do you save?']
   ]};
   if(f.dawn&&stop.id==='keepsake'){
     const spool=f.seen?.farewell==='wrist'?'The rest of the thread from your wrist, wound on a spool.':
@@ -12947,7 +12949,10 @@ function packingScene(f){
       ['slash','The first winter','You teach yourself to stop a cut at a chosen depth. Your first success is a pear, sliced through the skin without spilling a drop of juice.']]};
     if(f.dawn){
       after.action='Try the cut';
-      if(f.packing==='bridge')after.lines[0][2]='In the margin Elias has drawn six men with shovels. “You counted the snow. Did you count the men who’ll clear it?” You fold the drawing along the span.';
+      if(table)after.packingTable=[f.packing,'ready'];
+      if(f.packing==='bridge')after.lines[0][2]=table?
+        'Elias drew six men with shovels on the bridge. Underneath he wrote, “You counted the snow. Did you count the men who’ll clear it?”':
+        'In the margin Elias has drawn six men with shovels. “You counted the snow. Did you count the men who’ll clear it?” You fold the drawing along the span.';
       after.lines[1][1]='Before you leave';
       after.lines[1][2]='You set a pear on the board. The first stroke goes through the fruit and into the bench. One pear left. This time, cut only the skin.';
     }
