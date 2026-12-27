@@ -56,7 +56,7 @@ import {objectiveHud} from './eclipse/objective-hud.js';
 import {fieldTip,saveAdvice,guideMemory} from './eclipse/field-guide.js';
 import {pauseMenu} from './eclipse/pause-menu.js';
 import {heroAge,heroIcon,ageLabel} from './eclipse/growth.js';
-import {stations as forestStations,available as winterAvailable,restoreWinter,winterGoal,winterNotes,winterSupplies,useWinterSupply,provisionAmount,advanceWinter,winterComplete} from './eclipse/winter.js';
+import {stations as forestStations,available as winterAvailable,restoreWinter,winterGoal,winterNotes,winterSupplies,useWinterSupply,supplyHealth,updateProvisionCard,basketPending,provisionAmount,advanceWinter,winterComplete} from './eclipse/winter.js';
 import {keepers,nearKeeper,meetKeeper,keeperNotes,guardReady,courier} from './eclipse/keepers.js';
 import {openIntro} from './eclipse/intro.js';
 import {fieldSignal,timeLeft} from './eclipse/signals.js';
@@ -3685,7 +3685,7 @@ function completeWinter(input){
 }
 function nearBasket(){
   const f=P.stats.lostForest;
-  return winterAvailable(f)&&f.winter?.index===8&&!f.winter.gift&&inForestChapter()&&
+  return winterAvailable(f)&&basketPending(f.winter)&&inForestChapter()&&
     !G3.indoor&&!P.dead&&!P.car&&!P.riding&&!P.pk&&!traveling&&!run&&P.jz<=0&&
     Math.hypot(P.x/T-439.5,P.y/T-210.5)<2.05;
 }
@@ -3702,7 +3702,7 @@ function inspectWinterGift(coat){
       f.winter.gift=state.result;
       f.winter.bread=state.result==='share'?1:2;
       refreshWinter();sfx('ui');
-      toast('Eat a honey roll from your story journal to recover 15 HP.');
+      toast('Honey rolls in your story journal restore up to '+supplyHealth(f,'bread')+' HP each.');
     }
     renderUsePrompt();
   },()=>{},repair?{
@@ -9786,7 +9786,19 @@ const J_PAGES = {
       ${log.map(e => `<div class="jlog ${e.k}"><b>Day ${e.d}${e.f > 1 ? ' · F' + e.f : ''}</b><span>${e.k === 'me' ? '✎ ' : ''}${jesc(e.t)}</span></div>`).join('') || '<p class="jempty">The diary fills in as things happen to you.</p>'}`;
   },
 };
-function renderJournal() { if (!$('#journal').classList.contains('open')) return; const b = $('#jBody'), y = b.scrollTop; b.innerHTML = J_PAGES[jTab](); b.scrollTop = jNew ? 0 : y; b.dataset.page = jTab; for (const t of document.querySelectorAll('#jTabs button')) t.classList.toggle('on', t.dataset.j === jTab); $('#jTitle').textContent = { story: 'Story', tasks: 'Tasks', notes: 'Notes & Diary' }[jTab]; }
+function renderJournal() {
+  if (!$('#journal').classList.contains('open')) return;
+  const b = $('#jBody'), y = b.scrollTop;
+  b.innerHTML = J_PAGES[jTab]();
+  if(jTab==='story'&&earlyTrail(P.stats.lostForest)){
+    const card=b.querySelector('.winterSupplies');
+    if(card)updateProvisionCard(card,P);
+  }
+  b.scrollTop = jNew ? 0 : y;
+  b.dataset.page = jTab;
+  for (const t of document.querySelectorAll('#jTabs button')) t.classList.toggle('on', t.dataset.j === jTab);
+  $('#jTitle').textContent = { story: 'Story', tasks: 'Tasks', notes: 'Notes & Diary' }[jTab];
+}
 function showFieldPlate(selector){
   const page=$('#jBody').querySelector(selector);
   if(!page)return;
@@ -9824,8 +9836,13 @@ $('#journal').addEventListener('click', e => { const t = e.target;
     if(provision==='tea'||provision==='bread'){
       if(!f.winter?.[provision])return;
       if(P.hp>=P.maxHp){toast('Already at full health.');return;}
+      const before=P.hp;
       if(!useWinterSupply(P,provision))return;
-      save(true);renderJournal();sfx('ui');return;
+      save(true);
+      const card=earlyTrail(f)&&winterButton.closest('.winterSupplies');
+      if(card)updateProvisionCard(card,P,before);
+      else renderJournal();
+      sfx('ui');return;
     }
     if(!winterAvailable(f))return;
     const w=f.winter??={index:0,step:0,beat:0};

@@ -1882,6 +1882,9 @@ main.previewSystem{
 }
 #journal .winterSupplies .jbtn{display:block;width:100%;min-height:44px;margin-top:6px}
 
+body.r3d #journal .winterSupplies .jbtn:disabled{opacity:.76;box-shadow:none;cursor:default}
+#journal .winterSupplies [role=status]{color:#e8c69a;font-variant-numeric:tabular-nums}
+
 /* Quiet visits to the empty cottage. Leave food, medicine, movement,
    pet care and the door accessible without drawing a combat wheel. */
 body.quietCottage #hud :is(#hbW,.hbsep,#bAtk,#bStorm,.art,#bSeal,#bBeast,#bRide){display:none!important}

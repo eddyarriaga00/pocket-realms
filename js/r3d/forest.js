@@ -8,7 +8,7 @@ import {district} from './district.js';
 import {swatch,hearthGlass,arlenCloth,finishSurface,landmarkSurfaces} from './masonry.js';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {stations} from '../eclipse/winter.js';
+import {stations,basketPending} from '../eclipse/winter.js';
 import {landmarks,borough,trailX,approach,workLane,forestHit,underCart} from '../eclipse/forest.js';
 
 // Share the small Blender kit between the two districts. The original box
@@ -1487,16 +1487,16 @@ export async function forestSet(terrain,city=false,glowTex,frost={value:0},patch
           }
         }
         if(rolls){
-          const exchange=f.step===5&&winter?.index===8;
+          const exchange=f.step===5&&winter?.index===8, unopened=exchange&&basketPending(winter);
           if(!gifts&&coat&&(coat.visible||exchange)){
             gifts=true;
             dressPeg(coat,rolls);
           }
           // One loaf can stay by the road even after the journal's portion is eaten.
-          rolls.visible=exchange&&(!winter.gift||!!coat?.userData.tailored);
+          rolls.visible=exchange&&(unopened||!!coat?.userData.tailored);
           if(rolls.visible&&coat?.userData.tailored){
-            rolls.children[0].visible=!winter.gift;
-            rolls.children[1].visible=winter.gift!=='both';
+            rolls.children[0].visible=unopened;
+            rolls.children[1].visible=unopened||winter.gift==='share';
           }
         }
         if(glass){

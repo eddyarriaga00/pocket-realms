@@ -78,6 +78,7 @@ function restoreWinterSupplies(w){
     }
   }
 }
+export const basketPending=w=>w?.index===8&&!w.gift&&!w.basketOpened;
 export function restoreWinter(f){
   const w=f.winter;
   restoreWinterSupplies(w);
@@ -97,6 +98,9 @@ export function restoreWinter(f){
   if(!w||typeof w!=='object')return;
   const cursor=(n,length)=>Number.isInteger(+n)&&+n>=0&&+n<length?+n:0;
   w.index=w.index>=quests.length?quests.length:cursor(w.index,quests.length);
+  // A carried roll proves the basket was opened, but not which choice was made.
+  // Retain that evidence after the last roll is eaten on an incomplete save.
+  if(f.mode!=='hardcore'&&basketPending(w)&&w.bread>0)w.basketOpened=true;
   const steps=quests[w.index]?.[2];
   w.active=!!steps&&!packing&&[true,1,'1','true'].includes(w.active);
   w.step=cursor(w.step,steps?.length);
@@ -123,7 +127,7 @@ const supplies={tea:['Drink fever tea',25],bread:['Eat a honey roll',15]};
 export function provisionAmount(f,base,trained=false){
   return base>0?Math.round(base*(trained?130:100)*(f?.keepsake==='book'?115:100)/10000):base;
 }
-const supplyHealth=(f,key)=>provisionAmount(f,supplies[key][1]);
+export const supplyHealth=(f,key)=>provisionAmount(f,supplies[key][1]);
 export function useWinterSupply(player,key){
   const w=player.stats.lostForest?.winter;
   if(!w||!Object.hasOwn(supplies,key)||!(w[key]>0)||player.dead)return false;
@@ -131,6 +135,30 @@ export function useWinterSupply(player,key){
   player.hp=Math.min(player.maxHp,player.hp+supplyHealth(player.stats.lostForest,key));
   w[key]--;
   return true;
+}
+// The journal pauses play. Refresh just these rows so an empty stack cannot
+// move a quest control under a second tap or collapse an open memory.
+export function updateProvisionCard(panel,player,before=player.hp){
+  const f=player.stats.lostForest, full=player.hp>=player.maxHp;
+  let status=panel.querySelector('[role=status]');
+  if(!status){
+    status=document.createElement('p');
+    status.setAttribute('role','status');
+    panel.querySelector('h3').after(status);
+  }
+  const hp=Math.ceil(player.hp),gain=hp-Math.ceil(before);
+  status.textContent=hp+' / '+player.maxHp+' HP'+(gain?' · +'+gain+' HP':'')+(full?' · Full health':'');
+  for(const row of panel.querySelectorAll('[data-winter]')){
+    const key=row.dataset.winter,count=f.winter[key];
+    row.disabled=full||!count;
+    if(!count){
+      row.removeAttribute('data-winter');
+      row.textContent=key==='tea'?'No fever tea left':'No honey rolls left';
+      continue;
+    }
+    const amount=Math.min(supplyHealth(f,key),player.maxHp-hp);
+    row.textContent=supplies[key][0]+(full?'':' · +'+(amount||'<1')+' HP')+' ('+count+')';
+  }
 }
 // Show only the carried items on a detour or after leaving the forest.
 // Starting or resuming an errand still requires the actual winter chapter.
@@ -146,7 +174,7 @@ export function winterNotes(f){
   if(!available(f)&&!w.index)return food;
   const entries=quests.slice(0,w.index).reverse().map(([name,,,result])=>'<h3>✓ '+name+'</h3><p>'+result+'</p>').join('');
   return food+'<article class="jentry"><h3>First winter · '+w.index+' / '+quests.length+'</h3>'+
-    (w.index===8&&!w.gift&&available(f)?'<p>There’s a covered basket at the wayside lamp. Unwrap it before you finish The black edge.</p>':'')+
+    (basketPending(w)&&available(f)?'<p>There’s a covered basket at the wayside lamp. Unwrap it before you finish The black edge.</p>':'')+
     (w.gift?'<p>'+(w.gift==='share'?'You left a roll under the cloth for the next traveller.':'You packed both rolls for the road.')+'</p>':'')+
     (available(f)&&q?'<h3>'+q[0]+'</h3><p>'+q[1]+'</p>'+(q[2][w.step]?'<p>'+winterHint(q[2][w.step],w)+'</p>':'')+button('toggle',w.active?'Pause this task':w.step||w.beat?'Resume this task':'Begin this task')+
     (f.dawn?'<p>Pause anytime. Pack at the cottage after bringing Kasumi home. Leaving ends unfinished errands.</p>':

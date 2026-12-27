@@ -204,6 +204,26 @@ for(const [index,step,answer] of [[1,2,[0,1,2]],[2,1,[1,0,1]]]){
   if(index===1)assert.equal(f.winter.tea,2);
   else assert.equal(winterGoal(f).site,'lamp');
 }
+// Carrying a roll proves the basket was collected. A single roll cannot tell
+// us whether the other was eaten or left for someone, even after another load.
+for(const away of [true,false]){
+  const f={...start(),away,winter:{index:8,step:1,bread:'1',active:true}};
+  const p={stats:{lostForest:f},hp:50,maxHp:100};
+  restoreWinter(f);
+  assert.equal(useWinterSupply(p,'bread'),true);
+  const reload=JSON.parse(JSON.stringify(f));
+  reload.away=false;
+  restoreWinter(reload);
+  assert.equal(reload.winter.gift,undefined);
+  assert.equal(reload.winter.bread,0);
+  assert.doesNotMatch(winterNotes(reload),/covered basket|packed both|left a roll/);
+  assert.equal(winterGoal(reload).site,'post');
+}
+for(const gift of [undefined,'share','both']){
+  const f={...start(),winter:{index:8,gift}};
+  restoreWinter(f);
+  assert.match(winterNotes(f),gift==='share'?/left a roll/:gift==='both'?/packed both/:/covered basket/);
+}
 // A provision belongs to the character after the errand, even away from
 // the trail. Loading a partial save may repair a count but never refill it.
 for(const later of [{away:true},{age:16,step:14},{age:18,step:21,done:true,college:true}]){
