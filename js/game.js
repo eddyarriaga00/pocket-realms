@@ -4,6 +4,7 @@ import {watchRoster,restoreWatch,recordDefeat} from './eclipse/west-watch.js';
 import {currentInsert} from './eclipse/insert.js';
 import {personalTerms} from './eclipse/personal-history.js';
 import {teaRoute,teaShot} from './eclipse/tea-walk.js';
+import {springLip,springStep,springRoute,springWalkShot} from './eclipse/spring-walk.js';
 import {farewellShot} from './eclipse/sill-shot.js';
 import {wardStart,wardHistory,restoreOpening,yearMemory,firstPlayedStep,sillPrompt} from './eclipse/starts.js';
 import {viewportBounds} from './game-viewport.js';
@@ -33,7 +34,7 @@ import {frontier,outposts,outlandHit,outlandClutter} from './eclipse/outlands.js
 import {groundPace,stanceGain,horseGait} from './locomotion.js';
 import {yearReply} from './eclipse/years.js';
 import {MORNING_WALK,morningEntrance,morningFraming} from './eclipse/household.js';
-import {echoCounter,dropShot,windowImpact,windowRelease,signalShot,supperBeat,lastSealShot,movingShot,charcoalProgress,springShot,railShot,gripShot,splintShot,steadyShot,westRoadShot,wardArrivalShot,laundryShot,arlenShot,jarRhythm,jarSongShot,burrShot} from './eclipse/director.js';
+import {echoCounter,dropShot,windowImpact,windowRelease,signalShot,supperBeat,lastSealShot,movingShot,charcoalProgress,springShot,springFace,railShot,gripShot,splintShot,steadyShot,westRoadShot,wardArrivalShot,laundryShot,arlenShot,jarRhythm,jarSongShot,burrShot} from './eclipse/director.js';
 import {waitingMare,carryingPail} from './eclipse/settlement.js';
 import {fixedSteps, arriveAtGate, keepLive, recordPosition} from './simulation.js';
 import { bindHold } from './hold-input.js';
@@ -887,7 +888,7 @@ if(touchUI)matchMedia('(orientation:landscape)').addEventListener?.('change',({m
 });
 let keeperOpen=false;
 // Only completed pulls belong to the save. Reopening during the reply resumes at the lamp.
-let teaWalk=null,birchSignal=null,sillCue=null,windowLanding=null;
+let teaWalk=null,springWalk=null,birchSignal=null,sillCue=null,windowLanding=null;
 // Ground coordinates below the right-hand window, clear of its flower box.
 // Only this point, never interpolated room coordinates, can reach a save.
 const windowGround={x:442.15,z:202.94};
@@ -898,7 +899,8 @@ function storyPageActive(){
   const f=P.stats.lostForest;
   return f?.line!=null&&!f.away;
 }
-const overlayOpen = () => !!roadRing || keeperOpen || !!document.getElementById('ecPause') || storyPageActive() || CUTS?.id==='opening' || $('#bag').classList.contains('open') || $('#map').classList.contains('open') || $('#journal').classList.contains('open') || $('#phone').classList.contains('open') || !!document.querySelector('#findBox[open], #eats.open, #metro.open, #metroRide.on, #kon.open, #atm.open, #subSheet.open, #homeSheet.open, #roomSheet.open, #gymSheet.open, #bondSheet.open, #cvSheet.open, #shiftSheet.open');
+// The spring walk reserves the dialogue cursor for reloads, but still needs fixed updates.
+const overlayOpen = () => !!roadRing || keeperOpen || !!document.getElementById('ecPause') || (!springWalk && storyPageActive()) || CUTS?.id==='opening' || $('#bag').classList.contains('open') || $('#map').classList.contains('open') || $('#journal').classList.contains('open') || $('#phone').classList.contains('open') || !!document.querySelector('#findBox[open], #eats.open, #metro.open, #metroRide.on, #kon.open, #atm.open, #subSheet.open, #homeSheet.open, #roomSheet.open, #gymSheet.open, #bondSheet.open, #cvSheet.open, #shiftSheet.open');
 // Reserve only the lower movement corner. The renderer shares this boundary.
 const moveSide = (x,y) => y >= gameHeight*.46 && (SET.lefty ? x > innerWidth*.5 : x < innerWidth*.5);
 const edgeZone = x => SET.lefty ? x > innerWidth - 20 : x < 20; // leave the screen edge to the system's back swipe
@@ -1759,7 +1761,7 @@ function beforeSword(){
 // Leave WS().cur intact across chained scenes, saves and skipped pages.
 function sceneHandsBusy(){
   return !!(talkNpc || cine || CUTS?.on || BOND?.focus || CV?.isOpen() || keeperOpen ||
-    roadRing || burstCine || currentInsert() || teaWalk || windowLanding || birchSignal || sillCue || HUNT?.busy() ||
+    roadRing || burstCine || currentInsert() || teaWalk || springWalk || windowLanding || birchSignal || sillCue || HUNT?.busy() ||
     CH.catch || CH.mark || CH.flint || CH.fade || CH.cutOn || CH.game || document.getElementById('chapCard') ||
     document.getElementById('forestScene')?.open || document.getElementById('archiveRun')?.open ||
     document.getElementById('childGame'));
@@ -4175,7 +4177,7 @@ function use(a0) {
     }
     interruptStroke();rivals.enter(P,a.bout);replyUntil=0;if(rivals.fighting)setStance('');fieldLinks.reset();P.buf=0;P.artBufT=0;renderUsePrompt();return;
   }
-  if(teaWalk||birchSignal||windowLanding)return;
+  if(teaWalk||springWalk||birchSignal||windowLanding)return;
   if(a.bank){
     if(carvingAction()?.bank!==a.bank)return;
     const result=workBank(P.stats.lostForest,P.x/T,P.y/T,clock.day,a.bank);
@@ -8573,6 +8575,7 @@ function update(dt) {
   if(started)assignRoadPosts();
   time += dt;
   if(teaWalk){stepToLamp(teaWalk,dt);return}
+  if(springWalk){stepToSpring(springWalk,dt);return}
   if(CH.cottageWalk){cottageStep(CH.cottageWalk,dt);return}
   if(windowLanding){
     const land=windowLanding;
@@ -14759,6 +14762,68 @@ function stepToLamp(w,dt){
   P.angle+=clamp(Math.atan2(Math.sin(turn),Math.cos(turn)),-7*dt,7*dt);
   P.face=faceAngle(P.angle);
 }
+function placeAtSpring(){
+  if(!blocked(springLip.x*T,springLip.z*T,4)){P.x=springLip.x*T;P.y=springLip.z*T}
+  P.angle=0;P.face=faceAngle(0);P.vx=P.vy=0;P.moving=false;
+}
+function springPath(){
+  return springRoute(P.x/T,P.y/T,(x,z)=>!blocked(x*T,z*T,4)&&hoofDry(x,z));
+}
+// True while the child is still on the way. Later pages, reduced motion and
+// unreachable starts go straight to the lip.
+function walkToSpring(f){
+  // showForest has already paused for a dialogue. Let the walk keep running.
+  if(springWalk?.f===f){paused=overlayOpen();resetTiming();return true}
+  setStance('');P.riding=false;P.mount=null;
+  const there=Math.hypot(P.x/T-springLip.x,P.y/T-springLip.z)<.02;
+  const path=!there&&!f.line&&!G3.gentle&&!P.swim&&springPath();
+  if(!path){placeAtSpring();return false}
+  P.vx=P.vy=0;
+  const w=springWalk={f,path,foot:0,speed:0,replans:0,raise:0};
+  document.body.classList.add('birchSignal');
+  w.skip=sceneCue('Skip',()=>endSpringWalk(w),()=>springWalk===w&&!paused&&!document.hidden&&!lost&&!failures,'flightSkip');
+  paused=overlayOpen();resetTiming();save(true);
+  return true;
+}
+function endSpringWalk(w){
+  if(springWalk!==w)return;
+  w.skip.close();springWalk=null;
+  document.body.classList.remove('birchSignal');
+  P.moving=false;releaseControls();
+  if(P.stats.lostForest!==w.f||P.dead||!w.f.interlude||w.f.dialogueStop!=='mareWater')return;
+  placeAtSpring();showForest();
+}
+function stepToSpring(w,dt){
+  const p=w.path[0];
+  if(P.stats.lostForest!==w.f||P.dead){endSpringWalk(w);return}
+  if(!p){
+    // Plant both feet, turn to the water and raise the empty bucket over the stone.
+    P.moving=false;
+    const turn=Math.atan2(-Math.sin(P.angle),Math.cos(P.angle));
+    P.angle+=clamp(turn,-6*dt,6*dt);P.face=faceAngle(P.angle);
+    if(Math.abs(turn)<.45)w.raise+=dt;
+    if(w.raise>=.54)endSpringWalk(w);
+    return;
+  }
+  const dx=p.x-P.x/T,dz=p.z-P.y/T,left=Math.hypot(dx,dz);
+  w.speed=Math.min(1.75,w.speed+dt*6,w.path.length>1?1.75:Math.max(.5,Math.sqrt(left*9)));
+  const step=Math.min(left,w.speed*dt),k=left?step/left:1;
+  const x=P.x+dx*k*T,y=P.y+dz*k*T;
+  if(blocked(x,y,4)){
+    // Something new is in the way. Find another way round from here.
+    const path=w.replans++<2&&springPath();
+    if(path){w.path=path;w.speed=0;P.moving=false}
+    else endSpringWalk(w);
+    return;
+  }
+  P.x=x;P.y=y;P.moving=true;
+  if(step>=left)w.path.shift();
+  w.foot+=step;
+  if(w.foot>.58){w.foot-=.58;sfx('step')}
+  const turn=Math.atan2(dz,dx)-P.angle;
+  P.angle+=clamp(Math.atan2(Math.sin(turn),Math.cos(turn)),-7*dt,7*dt);
+  P.face=faceAngle(P.angle);
+}
 function morningTea(){
   if(ROOM.inside)return;
   ROOM.enter({kind:'keeperHome',cutaway:true,morning:true,o:{type:'chapter',door:{x:P.x,y:P.y}}});
@@ -14875,6 +14940,7 @@ function showForest(){
     // if the app closes mid-call, without crediting the grooming twice.
     if(stop.id==='railHome')delete f.dawn.mareAt;
   }
+  if(stop?.id==='mareWater'&&springStep(f)&&walkToSpring(f))return;
   save();
   if(stop?.id==='dispatch'&&!f.seen.archive&&!f.line){
     archive(f,{sound:sfx,calm:SET.calm||SET.reduceMotion,
@@ -14961,6 +15027,9 @@ function showForest(){
         return;
       }
       if(stop.id==='soundPost'||stop.id==='echo')sfx('answerCord');
+      if(stop.id==='mareWater'&&springStep(f)){
+        P.angle=Math.PI/2-springFace(f.seen?.farewell);P.face=faceAngle(P.angle);
+      }
       if(stop.id==='mareWater'||stop.id==='railHome')delete f.dawn.mareAt;
       if(stop.id==='safeRoad'){f.step=9;f.line=0;showForest();return}
       if(f.dawn&&stop.id==='reach'){
@@ -15373,7 +15442,9 @@ const G3 = {
   get fieldForm(){return P.wep==='fist'||fieldCombat()?fieldForm:''},
   get roadRing(){return roadRing||rivals.ring},
   get teaWalk(){return teaWalk},
+  get springWalk(){return !!springWalk},
   get storyCam(){
+    if(springWalk)return springWalkShot(P.x/T,P.y/T,innerWidth>gameHeight,springWalk.raise);
     if(teaWalk)return teaShot(teaWalk,P.x/T,P.y/T,innerWidth>gameHeight);
     if(CH.cottageWalk&&CH.in){
       if(CH.cottageWalk.sill)return {id:'windowWalk',at:{x:P.x/T+.16,y:P.y/T-.64},
@@ -15866,8 +15937,10 @@ const G3 = {
       }
       const mare=page.scenePart==='mareWater'&&waitingMare(P.stats.lostForest);
       if(mare){
-        cs=springShot(page.pageIndex,sceneSeconds(page),mare,SET.calm||SET.reduceMotion);
+        cs=springShot(page.pageIndex,sceneSeconds(page),mare,SET.calm||SET.reduceMotion,
+          springStep(family)?{x:P.x/T,y:P.y/T,farewell:family.seen?.farewell}:null);
         if(earlyTrail(family)&&family.age===12){
+          cs.springReturn=true;
           // Leave the glove and Kasumi’s ears below the top subtitles.
           const high=hudFocused&&innerWidth>gameHeight;
           if(cs.action==='wash'){
@@ -15875,7 +15948,11 @@ const G3 = {
             cs.firstFrost=true;
             cs.still=this.gentle;
             if(high)cs.y=.74;
-          }else if(high)cs.y+=.34;
+          }else if(high)cs.y+=cs.action==='answer' ? .25 : .34;
+          if(cs.action==='answer'){
+            cs.still=this.gentle;
+            if(innerWidth>gameHeight)cs.dist=2.28;
+          }
         }
         if(cs.action==='knock'){
           const beat=cs.elapsed>.79?2:cs.elapsed>.31?1:0;

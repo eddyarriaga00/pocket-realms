@@ -4,7 +4,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
 (async()=>{
   const browser=await webkit.launch({executablePath:process.env.WEBKIT});
   try{
-    const scenarios=['spring','fill','quiet','bucket','cottage','saddle','rail','hum','ferry','stale','fork','beach','brush'];
+    const scenarios=['spring','fill','wrist','bank','quiet','bucket','cottage','saddle','rail','hum','ferry','stale','fork','beach','brush'];
     const selected=process.argv.slice(2);
     for(const id of selected)assert.ok(scenarios.includes(id),'Unknown scenario '+id+'. Set the server via BASE.');
     for(const id of selected.length?selected:scenarios){
@@ -28,9 +28,9 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
           Object.assign(lostForest,{interlude:false,cuts:3});
           lostForest.dawn.mareAt={x:453.8,y:207.5};
         }
-        if(id==='spring'||id==='fill'||id==='quiet'){
+        if(['spring','fill','wrist','bank','quiet'].includes(id)){
           delete lostForest.line;delete lostForest.dialogueStop;
-          Object.assign(lostForest,{interlude:false,cuts:3,seen:id==='fill'?{farewell:'wick'}:{}});
+          Object.assign(lostForest,{interlude:false,cuts:3,seen:id==='fill'?{farewell:'wick'}:id==='wrist'?{farewell:'wrist'}:{}});
           lostForest.dawn.mareAt={x:472.2,y:217.2};
           if(id==='quiet'){
             Object.assign(lostForest,{interlude:true,dialogueStop:'mareWater',line:'0',seen:{farewell:'wrist'}});
@@ -410,11 +410,48 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         assert.equal((await read()).dawn.mareAt,undefined);
         assert.deepEqual(errors,[]);await p.close();console.log('bucket passed');continue;
       }
-      if(id==='spring'||id==='fill'||id==='quiet'){
+      if(['spring','fill','wrist','bank','quiet'].includes(id)){
         const quiet=id==='quiet';
         if(!quiet){
-          await move(443.4,213.2);
+          // These are legal approaches on different sides of the spring.
+          const east=id==='fill'||id==='bank';
+          await move(...(east?[444.78,213.2]:[443.26,214.55]));
+          await p.waitForSelector('#bUse:has-text("Fill")');
+          await p.waitForTimeout(250);
           await use('Fill');
+          await p.waitForSelector('#sceneCue');
+          if(id==='spring')await p.tap('#sceneCue');
+          else if(id==='bank'){
+            await p.waitForTimeout(460);
+            await p.evaluate(()=>{
+              Object.defineProperty(document,'hidden',{value:true,configurable:true});
+              document.dispatchEvent(new Event('visibilitychange'));
+            });
+            await p.reload();await start();
+            await p.waitForSelector('#sceneCue');
+            assert.equal((await read()).seen.mareWater,undefined,'no credit on approach');
+          }else{
+            const route=await p.evaluate(async()=>{
+              const {P}=__game,pts=[];
+              for(let n=0;n<600&&document.querySelector('#sceneCue');n++){
+                const {T,scene,chars}=__r3,pail=scene.getObjectByName('Leather pail');
+                if(n>3){
+                  if(!pail?.visible||pail.geometry.drawRange.count>=pail.geometry.attributes.position.count)
+                    throw Error('carry an empty pail to the lip');
+                  const hand=chars.get(P).ch.bones['DEF-handR'].localToWorld(new T.Vector3(0,.09,.02));
+                  if(hand.distanceTo(pail.localToWorld(new T.Vector3(0,.542,0)))>.04)throw Error('lost the handle on approach');
+                }
+                pts.push([P.x/16,P.y/16]);
+                await new Promise(requestAnimationFrame);
+              }
+              return pts;
+            });
+            assert.ok(route.length>6,'approach missing');
+            for(const [i,[x,z]] of route.entries()){
+              assert.ok(Math.max(Math.abs(x-443.4),Math.abs(z-213.2))>=1.209||(x<=442.43&&Math.abs(z-213.2)<=.301),'walk through stone at '+[x,z]);
+              if(i)assert.ok(Math.hypot(x-route[i-1][0],z-route[i-1][1])<.27,'jump by the spring');
+            }
+          }
         }
         await p.waitForSelector('#forestScene:has-text("first frost")');
         assert.equal((await read()).dawn.mareAt,undefined);
@@ -488,12 +525,41 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         assert.equal(await p.evaluate(()=>__r3.scene.getObjectByName('First frost')?.visible),false);
         assert.equal(await p.evaluate(()=>document.querySelector('#forestScene').knocks),0);
         assert.equal(await p.evaluate(()=>!!__r3.scene.getObjectByName('Leather pail')?.visible),false);
+        if(watch||id==='wrist'){
+          await p.waitForFunction(()=>document.querySelector('#forestScene').visibleTime>=3.6);
+          await p.evaluate(()=>{
+            const {scene,T,chars,camera}=__r3,ch=chars.get(__game.P).ch;
+            const head=ch.bones['DEF-head'].getWorldPosition(new T.Vector3()).project(camera);
+            if(Math.abs(head.x)>.84||head.y<-.38||head.y>.86||Math.abs(head.z)>1)throw Error('Hidden face '+JSON.stringify(head));
+            const bucket=scene.getObjectByName('Leather pail');
+            const hand=ch.bones['DEF-handR'].localToWorld(new T.Vector3(0,.09,.02));
+            if(!bucket?.visible||hand.distanceTo(bucket.localToWorld(new T.Vector3(0,.542,0)))>.04)throw Error('Handle out of hand');
+            if(bucket.geometry.drawRange.count<bucket.geometry.attributes.position.count)throw Error('Pail still empty');
+            if(__game.P.stats.lostForest.seen.farewell==='wrist'){
+              const thread=ch.gear.keepsake;
+              const left=ch.bones['DEF-handL'].getWorldPosition(new T.Vector3());
+              if(!thread?.visible||left.distanceTo(thread.getWorldPosition(new T.Vector3()))>.1)throw Error('Missed the thread');
+            }
+          });
+          if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/'+id+'-answer.jpg'});
+        }
         await p.setViewportSize(watch?{width:640,height:435}:{width:435,height:640});
         await p.reload();await start();
         await mareFrame('resumed');
-        assert.match(await p.innerText('#forestScene p'),watch?/white flame/:quiet?/thread on your wrist/:/back at the birches/);
-        assert.equal((await read()).seen.farewell,watch?'wick':quiet?'wrist':undefined);
+        assert.match(await p.innerText('#forestScene p'),watch?/white flame/:quiet||id==='wrist'?/thread on your wrist/:/back at the birches/);
+        assert.equal((await read()).seen.farewell,watch?'wick':quiet||id==='wrist'?'wrist':undefined);
         await next();
+        const framing=await p.evaluate(async()=>{
+          const {camera,T,chars}=__r3,ch=chars.get(__game.P).ch,head=new T.Vector3();
+          let bad=0;
+          for(let i=0;i<30;i++){
+            await new Promise(requestAnimationFrame);
+            ch.bones['DEF-head'].getWorldPosition(head).project(camera);
+            if(Math.abs(head.x)>1||Math.abs(head.y)>1||Math.abs(head.z)>1)bad++;
+          }
+          return bad;
+        });
+        assert.ok(framing<=2,'lost the player leaving the spring for '+framing+' frames');
         await p.waitForSelector('#quest:has-text("near side")');
         assert.equal((await read()).seen.mareWater,true);
         if(quiet)await footing(443.4,213.2,1.52);

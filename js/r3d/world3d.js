@@ -3826,26 +3826,56 @@ export async function createR3D(G) {
     rinsePail.visible=true;
     rinsePail.userData.fillAt(level);
   }
-  function walkPail(ch){
+  function walkPail(ch,empty=false,draw=0,raise=0){
     if(!ch.root.visible||!ch.bones['DEF-handR']||!ch.bones['DEF-upper_armR'])return;
-    showPail();
+    showPail(empty?null:0);
     // Keep the load upright on turns. Aim outside the knee, then hang
     // the handle from the solved palm even at the end of a long stride.
     const sway=G.gentle?0:Math.sin((ch.stridePhase||0)*Math.PI*2);
-    rinsePail.rotation.set(0,ch.root.rotation.y,0);
+    rinsePail.rotation.set(0,ch.root.rotation.y,0,'XYZ');
     const rot=rinsePail.quaternion;
     ch.bones['DEF-upper_armR'].getWorldPosition(pailHand);
-    carryPole.set(-.185,-.127,.071+sway*.038).applyQuaternion(rot);
+    carryPole.set(-.185+.29*draw,-.127+.075*draw,.071+sway*.038+.202*draw).applyQuaternion(rot);
     pailHand.add(carryPole);
     // On the bank toward the shore the uphill hand can be a full
     // bucket higher than the player's feet. Bend the elbow to clear it.
     const ground=gy(pailHand.x*TS,pailHand.z*TS);
     pailHand.y+=clamp(ground+.542*rinsePail.scale.y+.085-pailHand.y,0,.245);
     carryPole.set(-.4,-.8,-.65).applyQuaternion(rot);
-    holdAt(ch,'R',pailHand,carryWrist.multiplyQuaternions(rot,carryGrip),carryPole,1,.8);
-    palmWorld(ch.bones['DEF-handR'],rinsePail.position);
-    rinsePail.position.y-=.542*rinsePail.scale.y;
+    carryWrist.multiplyQuaternions(rot,carryGrip);
     rinsePail.rotateY(Math.PI/2);
+    if(raise){
+      pailHand.lerp(answerAt.set(442.718,gy(443.4*TS,213.2*TS)+.87,213.3),raise);
+      pailHand.y+=.095*Math.sin(Math.PI*raise);
+      carryPole.lerp(pailPole,raise);
+      carryWrist.slerp(pailGrip,raise);
+      // The hoop has half-turn symmetry about the vertical axis.
+      rinsePail.rotation.set(0,Math.PI,.045*raise,'ZXY');
+    }
+    holdAt(ch,'R',pailHand,carryWrist,carryPole,1,.8);
+    palmWorld(ch.bones['DEF-handR'],pailHand);
+    rinsePail.position.set(0,-.542*rinsePail.scale.y,0).applyQuaternion(rinsePail.quaternion).add(pailHand);
+  }
+  const answerAt=new T.Vector3(),answerPole=new T.Vector3();
+  function answerSpring(shot){
+    const ch=chars.get(G.P)?.ch;
+    if(!ch)return;
+    // Draw the handle in so the free hand can touch the original keepsake.
+    walkPail(ch,false,shot.draw);
+    const right=ch.bones['DEF-handR'];
+    if(shot.touch&&right&&ch.gear.keepsake?.visible){
+      right.localToWorld(answerAt.set(.01,-.04,.06));
+      reach(ch,'L',answerAt,shot.touch,answerPole.set(.55,-1,-.1).applyQuaternion(ch.root.quaternion));
+    }
+  }
+  function showSpringIce(split){
+    if(!iceSkin){
+      iceSkin=springIce();
+      iceSkin.position.set(443.4,gy(443.4*TS,213.2*TS)+.36,213.2);
+      scene.add(iceSkin);
+    }
+    iceSkin.visible=true;
+    iceSkin.userData.open(split);
   }
   function springAction(shot){
     const recipe=shot?.action==='recipe';
@@ -3868,30 +3898,28 @@ export async function createR3D(G) {
       tin.rotateY(.45*(1-lift)+.1*Math.sin(t*.72));
     }
     if(iceSkin)iceSkin.visible=false;
+    if(shot?.action==='springWalk'){
+      const ch=chars.get(G.P)?.ch;
+      if(ch)walkPail(ch,true,0,shot.raise);
+      showSpringIce(0);
+    }
+    if(shot?.action==='answer')answerSpring(shot);
     if(shot?.action==='wash'){
       const dip=shot.dip??1; // A cached director may only supply elapsed time.
       const angle=.045+.975*dip;
       const dry=shot.firstFrost&&!shot.still&&shot.elapsed<1.31;
       showPail(shot.firstFrost?(dry?null:angle):0);
-      // Stage beside the stone rim independently of which side targeted Fill.
-      // Leave the player's actual position untouched for skips and restores.
       const ch=chars.get(G.P)?.ch,y=gy(443.4*TS,213.2*TS);
       if(shot.firstFrost){
-        if(!iceSkin){
-          iceSkin=springIce();
-          iceSkin.position.set(443.4,y+.36,213.2);
-          scene.add(iceSkin);
-        }
-        iceSkin.visible=true;
         // The leading seam meets the surface at 0.66 s. Keep the gap
         // open through the lift, even if the page is paused mid-dip.
         const open=shot.still?1:clamp((shot.elapsed-.66)/.58);
-        iceSkin.userData.open(1-(1-open)**3);
+        showSpringIce(1-(1-open)**3);
       }
       // Tip over the curb before lowering the lip through the surface.
       const reach=shot.firstFrost?442.718+.024*dip:442.69+.07*dip;
       pailHand.set(reach,y+.87-.315*dip*dip,213.3);
-      rinsePail.rotation.set(0,0,angle);
+      rinsePail.rotation.set(0,0,angle,'XYZ');
       if(ch){
         holdAt(ch,'R',pailHand,pailGrip,pailPole,1,.78);
         if(shot.firstFrost){
@@ -4951,7 +4979,7 @@ export async function createR3D(G) {
       !G.photoPose&&!G.talkNpc&&!G.stroke&&!(P.atkT>0||P.dashT>0||P.aimT>0||P.jT>0);
     // Leave the selected weapon alone. Only clear the hand meshes while
     // resting, inspecting the cottage or reaching down to a companion.
-    const atHearth=!!G.teaWalk||home?.quietRug||shot?.id==='wayside-offering';
+    const atHearth=!!G.teaWalk||G.springWalk||home?.quietRug||shot?.id==='wayside-offering';
     const stow=knocking||atHearth||carryingWater||speaking||!!lampEscort||P.workout||rideBoard||G.swim||P.dead||(P.car&&!gun)||(P.pk&&P.pk.mode!=='roof')||
       (P.riding&&!(P.stats.mounts||[]).includes('horse'))||P.sit||G.fishing;
     const firstToll=atBell&&opening.line===2;
@@ -5000,7 +5028,11 @@ export async function createR3D(G) {
     }):shot?.action==='comeHome'?person(P,pl,444.25*TS,205.56*TS,Math.PI/2,dt,{
       snap:40,still:true,unarmedScene:true,weapon:'fist',
       look:heroLook.set(shot.x-.74,gy(shot.x*TS,shot.z*TS)+1.14,shot.z)
-    }):shot?.action==='wash'?person(P,pl,442.42*TS,213.2*TS,Math.PI/2,dt,{
+    }):shot?.action==='answer'?person(P,pl,P.x,P.y,shot.face,dt,{
+      snap:40,still:true,unarmedScene:true,weapon:'fist',talk:!shot.still&&shot.elapsed<1.6,
+      look:shot.gaze==='wrist'?heroLook.set(P.x/TS-.19,gy(P.x,P.y)+.76,P.y/TS+.19):
+        heroLook.set(439.5,gy(439.5*TS,210.5*TS)+3.2,210.5)
+    }):shot?.action==='wash'?person(P,pl,shot.firstFrost?P.x:442.42*TS,shot.firstFrost?P.y:213.2*TS,Math.PI/2,dt,{
       snap:40,still:true,unarmedScene:true,weapon:'fist',pitch:.18,
       look:heroLook.set(443.18,gy(443.4*TS,213.2*TS)+.37,213.31)
     }):speaking?person(P,pl,P.x,P.y,Math.atan2(collegeShot.side*.96,-.16),dt,{
@@ -5015,7 +5047,7 @@ export async function createR3D(G) {
       collegeShot?.action==='arrival'?wardArrival.play(collegeShot,P,pl,dt):
       cartScene?walkWest(P,pl,dt,collegeShot):
       collegeShot?.action==='steady'?steadyDaniel(P,pl,dt,collegeShot):bandaging?tendDaniel(P,pl,dt,collegeShot):person(P, pl, ferry?472.722*TS:stitches?461.936*TS:heroX+Math.sin(helm)*seat, ferry?218.045*TS:stitches?209.894*TS:heroY+Math.cos(helm)*seat, counter&&!P.moving?counter.face:lampEscort&&!P.moving?Math.PI:ferry?1.91:stitches?2.35:art?Math.PI/2-art.a:firstBlade?Math.PI:Mo&&mu<.95?rideYaw-Math.PI/2*Math.min(1,Math.max(0,(.92-mu)/.24)):witness?Math.PI-.95*turnHome:waitingAtLamp?Math.atan2(440.5-P.x/TS,202.1-P.y/TS):knocking||vault||cedar||brace?Math.PI:G.started ? (touch?Math.atan2(touch.pose.x-P.x/TS,touch.pose.z-P.y/TS):facing && !P.car ? Math.atan2(facing.x - F.x, facing.y - F.y) : rideBoard ? Math.PI + .72 - rideBoard.head + (rideBoard.trick && rideBoard.trick.k === 'spin' ? rideBoard.trick.u * Math.PI * 3 : 0) : Math.PI / 2 - P.angle) : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, {
-      look:G.teaWalk?heroLook.set(439.5,gy(P.x,P.y)+.69,210.98):knocking?heroLook.set(room.x+sill.x,WL+.04+sill.top,room.y):shot?.action==='welcomeHome'&&frameChild?.elias?
+      look:G.teaWalk?heroLook.set(439.5,gy(P.x,P.y)+.69,210.98):G.springWalk?heroLook.set(443.18,gy(P.x,P.y)+.3,213.2):knocking?heroLook.set(room.x+sill.x,WL+.04+sill.top,room.y):shot?.action==='welcomeHome'&&frameChild?.elias?
         heroLook.set(frameChild.elias.x,gy(P.x,P.y)+1.36,frameChild.elias.y):
         shot?.action==='nightTale'&&frameChild?.elias?
         heroLook.set(frameChild.elias.x,gy(P.x,P.y)+.74+1.03*T.MathUtils.smoothstep(shot.lift,0,1),frameChild.elias.y):
@@ -7050,7 +7082,7 @@ export async function createR3D(G) {
     }
     if(storyCamera?.action==='supper')frameSupper(storyCamera,G.room,camera.aspect,G.gentle);
     if(storyCamera?.action==='winterCare')frameCare(storyCamera,G.room,camera.aspect,G.gentle);
-    if((storyShot?.action==='ferry'||storyShot?.action==='morningTea'||storyShot?.action==='firstMeal'||storyShot?.action==='admission'||storyShot?.action==='supper'||storyShot?.action==='winterCare'||storyShot?.action==='arrival'||storyShot?.action==='cart'||storyShot?.action==='crossing'||storyShot?.action==='splint'||storyShot?.action==='steady')&&!storyCamera){
+    if((storyShot?.springReturn||storyShot?.action==='ferry'||storyShot?.action==='morningTea'||storyShot?.action==='firstMeal'||storyShot?.action==='admission'||storyShot?.action==='supper'||storyShot?.action==='winterCare'||storyShot?.action==='arrival'||storyShot?.action==='cart'||storyShot?.action==='crossing'||storyShot?.action==='splint'||storyShot?.action==='steady')&&!storyCamera){
       // Cut back from staged positions. A blend from the page or ridge can lose the player.
       storyK=0;storyShot=null;storyId='';storyOff=0;
     }

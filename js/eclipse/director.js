@@ -1,3 +1,4 @@
+import {springLip} from './spring-walk.js';
 import {signal} from './personal-history.js';
 import {termMath} from './seasons.js';
 import {cartOutside,atThorns,resultsStage,schoolGrade} from './exam.js';
@@ -247,8 +248,25 @@ export function charcoalProgress(seconds,still){
   return still?2:(seconds-.23)/2.7;
 }
 
-export function springShot(index,seconds,mare,still){
-  const cut=index===0&&!still&&seconds>=3.2;
+export const springFace=farewell=>farewell==="wrist"?-.48:-1.8;
+export function springShot(index,seconds,mare,still,child){
+  // Hold the mare's reply for two seconds, then answer from the child's side.
+  if(index===1&&child&&seconds>=2){
+    const elapsed=seconds-2,wrist=child.farewell==='wrist';
+    const rise=(delay,duration)=>{
+      const t=Math.min(1,Math.max(0,(elapsed-delay)/duration));
+      return t*t*(3-2*t);
+    };
+    return {
+      key:'spring-answer',action:'answer',at:{x:child.x,y:child.y},dist:2.44,yaw:wrist?-.78:-1.87,pitch:.22,y:.79,
+      snap:true,elapsed,gaze:wrist?'wrist':'birches',face:springFace(child.farewell),
+      draw:wrist?(still?1:rise(0,.62)):0,touch:wrist?(still?1:rise(.31,.55)):0,
+      mareYaw:Math.atan2(443.4-mare.x,213.2-mare.y)
+    };
+  }
+  // No dip from a child who could not be placed at the lip. Stay on the mare.
+  const away=index===0&&!!child&&Math.hypot(child.x-springLip.x,child.y-springLip.z)>.05;
+  const cut=away||index===0&&!still&&seconds>=3.2;
   if(index===0&&!cut)return {
     key:'wash',at:{x:442.82,y:213.2},dist:2.65,yaw:.18,pitch:.31,y:.53,
     snap:true,action:'wash',elapsed:seconds,
@@ -257,7 +275,7 @@ export function springShot(index,seconds,mare,still){
   return {key:cut?'rail-knocks':'rail-answer',at:{x:mare.x,y:mare.y},
     dist:cut?4.4:3.75,yaw:cut?-.84:.65,pitch:cut?.24:.15,y:cut?.86:1.02,
     mareYaw:Math.atan2(443.4-mare.x,213.2-mare.y),
-    snap:true,action:cut?'knock':'listen',elapsed:cut?seconds-3.2:seconds};
+    snap:true,action:cut?'knock':'listen',elapsed:cut&&!away?seconds-3.2:seconds};
 }
 
 // Forward offset, yaw, distance, pitch and target height at the rail.

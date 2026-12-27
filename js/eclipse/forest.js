@@ -2,6 +2,7 @@ import {revealSystem} from './private-system.js';
 import {currentInsert,openingMemory,packingView,storyKeydown} from './insert.js';
 import {signal} from './personal-history.js';
 import {deerPath,rockHit,crag} from './ridge.js';
+import {springStep,onSpringStep} from './spring-walk.js';
 import {inStream} from './ford.js';
 import {actions,fieldwork} from './fieldwork.js';
 import {onRoad} from './hunt.js';
@@ -139,6 +140,7 @@ export function forestHit(x,y,r,city=false,chapter){
     Math.abs(y-schoolBench.z)<schoolBench.d+r)return true;
   if(city&&onPractical(chapter)&&underCart(x,y,r))return true;
   for(const [name,u,v,w,h] of city?borough:landmarks){
+    if(name==='spring'&&springStep(chapter)&&onSpringStep(x,y))continue;
     if(Math.abs(x-(name==='oath'?u+2.75:u))<w+r && Math.abs(y-v)<h+r)return true; /* the sword stone stands beside the road, east of the banner posts; the road between the posts is clear */
     if(name==='oath'&&Math.abs(Math.abs(x-u)-1.3)<.07+r&&Math.abs(y-v)<.07+r)return true;
   }
