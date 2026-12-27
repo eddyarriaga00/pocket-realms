@@ -1,4 +1,4 @@
-import {bindTouchLook} from './touch-look.js';
+import {bindTouchLook,makeStickFollow} from './touch-look.js';
 import {sillFall,sillWeight} from '../eclipse/director.js';
 import {roseCourt} from './cinderfall.js';
 import {meridian,lensRoom} from './meridian.js';
@@ -6476,14 +6476,25 @@ export async function createR3D(G) {
   api.zoomBy = f => { cam.distT = clamp(cam.distT * f, ZMIN, ZMAX); zSave(); return api.zoomLevel(); }; // the + / − buttons: eased, kept between visits
   api.zoomLevel = () => (Math.log(cam.distT / ZMIN) / Math.log(ZMAX / ZMIN));
   api.recentre = () => { const a = G.P.angle; cam.yawTo = Math.atan2(-Math.cos(a), -Math.sin(a)); cam.pitchTo = 0.46; cam.spin = 0; cam.pY = cam.pP = 0; cam.follow = 0; }; // swing round behind the hero, at the usual height
+  const stickFollow = makeStickFollow();
+  api.resetHeading = stickFollow.reset;
   function camInput(dt) {
-    const now = performance.now(), lk = G.padLook ? G.padLook() : null;
+    const now = performance.now(), lk = G.padLook ? G.padLook() : null, yaw0 = cam.yaw;
     if (lk) { cam.yaw -= lk[0] * dt * 2.8 * sens(); cam.pitch = clamp(cam.pitch + lk[1] * dt * 1.7 * sens() * invY(), CAM_PMIN, CAM_PMAX); cam.manualAt = now; cam.follow = 0; cam.yawTo = cam.pitchTo = null; }
     if (cam.kq || cam.ke) { cam.yaw += ((cam.kq || 0) - (cam.ke || 0)) * dt * 2 * sens(); cam.manualAt = now; cam.follow = 0; cam.yawTo = null; }
     { const f = 1 - Math.exp(-dt * 30), ay = cam.pY * f, ap = cam.pP * f; cam.pY -= ay; cam.pP -= ap; cam.yaw += ay; cam.pitch = clamp(cam.pitch + ap, CAM_PMIN, CAM_PMAX); } // ~35 ms of easing
     if (cam.spin && !cam.drag) { cam.yaw += cam.spin * dt; cam.spin *= Math.exp(-dt * 6); if (Math.abs(cam.spin) < 0.05) cam.spin = 0; cam.manualAt = now; }
-    // follow-cam: while you run, the view eases round behind you, gently at first; never while you walk toward it, and not for a while after you look yourself
-    if (G.started && !cam.drag && !cam.pinch && cam.tid === null && cam.yawTo == null && G.autoCam()) { const mv = G.moveRaw(), m = Math.min(1, Math.hypot(mv[0], mv[1]));
+    const manual = cam.yaw - yaw0, foot = G.started ? G.touchFollow() : null;
+    if (!foot && stickFollow.heading !== null) stickFollow.reset();
+    if (foot) {
+      // The meadow walking shot sets pitch and distance. Only a directed
+      // yaw owns the horizontal view. Reuse the last shot without evaluating it twice.
+      const directed = storyShot?.yaw != null && storyK > .15;
+      const turn = foot.turn && !directed && !cam.drag && !cam.pinch && cam.tid === null &&
+        cam.yawTo == null && now - cam.manualAt > 1300;
+      const {x,y} = G.input;
+      cam.yaw = stickFollow.step({dt, touch:foot.touch, x, y, yaw:cam.yaw, aim:cam.yawTo, manual, turn});
+    } else if (G.started && !cam.drag && !cam.pinch && cam.tid === null && cam.yawTo == null && G.autoCam()) { const mv = G.moveRaw(), m = Math.min(1, Math.hypot(mv[0], mv[1]));
       if (m > 0.2 && now - cam.manualAt > 1300) { cam.follow = Math.min(1, cam.follow + dt * 1.4); const rel = Math.atan2(mv[0], -mv[1]), w = clamp((2.3 - Math.abs(rel)) / 0.7); cam.yaw -= Math.sin(rel) * w * m * cam.follow * dt * 1.3; }
       else if (m <= 0.2) cam.follow = Math.max(0, cam.follow - dt * 3); }
     if (cam.yawTo != null) { cam.yaw = lerpAng(cam.yaw, cam.yawTo, Math.min(1, dt * 9)); if (Math.abs(Math.atan2(Math.sin(cam.yawTo - cam.yaw), Math.cos(cam.yawTo - cam.yaw))) < 0.02) cam.yawTo = null; }
@@ -7050,6 +7061,7 @@ export async function createR3D(G) {
       // A room transfer cuts the follow target. Release the old shot on
       // the same frame or the indoor lens looks back across the world.
       storyK=0;storyShot=null;storyId='';storyOff=0;
+      stickFollow.reset(); // a warp or a doorway takes a new bearing
       followX=px;followZ=pzT;followHeight=py;first=false;
     } else {
       // A thrust covers four tiles in .18s. Keep the shoulder in frame even
@@ -7234,9 +7246,35 @@ export async function createR3D(G) {
     { const ci = (P.x / TS) | 0, cj = (P.y / TS) | 0, inC = caveLid && ci >= 0 && cj >= 0 && ci < N && cj < N && caveLid[cj * N + ci] ? 1 : 0; caveK += (inC - caveK) * Math.min(1, dt * 5); api.inCave = inC === 1;
       if (lidTop) { const o = 1 - caveK; lidTop.visible = lidUnder.visible = o > 0.03; lidTop.material.opacity = lidUnder.material.opacity = o; lidTop.material.depthWrite = lidUnder.material.depthWrite = o > 0.9; }
       if (post) post.U.tint.value.setRGB(1 - caveK * 0.42, 1 - caveK * 0.36, 1 - caveK * 0.2); }
-    // keep the hero in sight: if a slope stands between the camera and them, rise over it
-    if (!show && !ind) { let need = 0; const cx = camera.position.x, cz = camera.position.z, cy = camera.position.y; for (let q = 3; q <= 16; q++) { const f = q / 16, hh = hRaw(tgt.x + (cx - tgt.x) * f, tgt.z + (cz - tgt.z) * f) + (storyShot && storyShot.low && storyK > .5 ? .14 : 0.55), ry = tgt.y + (cy - tgt.y) * f; if (hh > ry) need = Math.max(need, (hh - ry) / f); }
-      need = Math.min(need, dist * 1.4); camLift += (need - camLift) * (-Math.expm1(-dt*(need>camLift?9:2.5))); camera.position.y += camLift; } else camLift = 0;
+    // At a crest the first half-tile can hide a child even while the
+    // sightline to the damped camera target clears the slope above their head.
+    if (!show && !ind) {
+      const child=frameChild && !frameChild.asElias && !P.riding && !P.pk &&
+        !G.cine && !G.cut && !G.studio && !api.dbgCam &&
+        (!storyShot || storyShot.id==='walk' || storyShot.id==='seq');
+      const {x:cx,y:cy,z:cz}=camera.position;
+      const pad=storyShot?.low && storyK>.5 ? .14 : .55;
+      let need=0;
+      for(let q=child?1:3;q<=16;q++){
+        const f=q/16,close=child && q<=5;
+        const x=close?px:tgt.x,z=close?pz:tgt.z,y=close?py-1.3*PS+.29:tgt.y;
+        const sx=x+(cx-x)*f,sz=z+(cz-z)*f;
+        let ground=hRaw(sx,sz);
+        if(close && sx>=0 && sz>=0 && sx<N && sz<N){
+          // Match the alternating triangle diagonals used by tileIndices.
+          // Bilinear heights alone can miss sharp ridges along that seam.
+          const i=sx|0,j=sz|0,u=sx-i,v=sz-j,n=N+1,a=j*n+i;
+          const twist=H[a]+H[a+n+1]-H[a+1]-H[a+n];
+          const uv=(i+j)&1?Math.max(0,u+v-1):Math.min(u,v);
+          ground+=Math.max(0,twist*(uv-u*v));
+        }
+        const rise=ground+(close?.16:pad)-(y+(cy-y)*f);
+        if(rise>0)need=Math.max(need,rise/f);
+      }
+      need=Math.min(need,dist*1.4);
+      camLift+=(need-camLift)*(-Math.expm1(-dt*(need>camLift?9:2.5)));
+      camera.position.y+=camLift;
+    } else camLift=0;
     // and in the city, never inside a building: pull in to just short of the first wall between the hero and the lens
     if (!show && !ind && CITY.ready && liveCity()) { if (bHw !== world) { bH = null; bHw = world; } if (!bH) { bH = new Float32Array(N * N); for (const o of world.objects) {
         if(o.type==='relay'){
@@ -8224,7 +8262,7 @@ export async function createR3D(G) {
     const dz = -V.z; V.applyMatrix4(camera.projectionMatrix); return [(V.x * 0.5 + 0.5) * W, (0.5 - V.y * 0.5) * Hh, dz];
   }
   function inView(x, y, m = 40) { if (Math.hypot(x / TS - tgt.x, y / TS - tgt.z) > 22) return false; const s = toS(x, y, 16), W = innerWidth * G.DPR, Hh = G.viewportHeight * G.DPR; return s[0] > -m * 2 && s[0] < W + m * 2 && s[1] > -m * 2 && s[1] < Hh + m * 4; }
-  const rot = (ix, iy) => { const a = roomHeading ?? cam.yaw, c = Math.cos(a), s = Math.sin(a); return [ix * c + iy * s, -ix * s + iy * c]; }; // stick or keys, turned to follow the camera
+  const rot = (ix, iy) => { const a = stickFollow.heading ?? roomHeading ?? cam.yaw, c = Math.cos(a), s = Math.sin(a); return [ix * c + iy * s, -ix * s + iy * c]; }; // stick or keys, turned to follow the camera
   function pick(cx, cy) { // the ground under a point on the screen, in world pixels
     V.set(cx / innerWidth * 2 - 1, 1 - cy / G.viewportHeight * 2, 0.5).unproject(camera).sub(camera.position).normalize(); let y0 = gy(G.P.x, G.P.y), hx = 0, hz = 0;
     for (let k = 0; k < 3; k++) { if (V.y > -0.01) return [G.P.x, G.P.y]; const u = (y0 - camera.position.y) / V.y; hx = camera.position.x + V.x * u; hz = camera.position.z + V.z * u; y0 = Math.max(hRaw(hx, hz), WL); }

@@ -974,6 +974,7 @@ const endTouch = e => {
   for (const t of e.changedTouches) if (t.identifier === stick.id) {
     if (e.type === 'touchend' && buildOn && stick.mv < 9 && performance.now() - stick.t0 < 320 && worldPt(t)) { selectGround(t.clientX,t.clientY); } // a quick tap on the stick side places too
     if(e.type==='touchcancel')setSprint(false);
+    r3?.resetHeading?.();
     stick.id = null; sprintHold = stick.tilt = input.x = input.y = 0; pad.classList.remove('on', 'dir', 'run'); padKey = ''; } };
 addEventListener('touchend', endTouch,{passive:false}); addEventListener('touchcancel', endTouch);
 // action buttons fire on touch-down (no 300 ms wait) and light up while held, since a prevented touch never gets :active
@@ -7954,7 +7955,7 @@ const MENU = {
       ${tg('chatter',SET.chatter,inTale()?'Trail greetings':'City conversations',inTale()?'Travelers speak when you stop beside them. Tap nearby companions to talk.':'Extra chatter and more frequent texts')}
       ${ch('sens', 'Camera speed', 'How fast a drag, the mouse or the right stick turns the view', [[60, 'Slow'], [100, 'Normal'], [140, 'Fast'], [190, 'Max']])}
       ${tg('invY', SET.invY, 'Invert look up and down', 'Drag up to look down')}
-      ${r3 ? tg('autocam', SET.autocam, 'Camera follows you', 'The view eases round behind you as you run, and waits while you look around yourself. Double-tap the look side (or V) to snap it behind you') : ''}
+      ${r3 ? tg('autocam', SET.autocam, 'Camera follows you', 'Hold the joystick to face the way you walk. Drag to look around. Double-tap the look side or press V to face forward.') : ''}
       ${tg('aim', SET.aim !== false, 'Aim assist', 'Swings turn to the nearest foe in front of you and step in to reach it')}
       ${tg('sprint', SET.sprint !== false, 'Sprint at full tilt', 'Push the stick to the rim to run faster when no foe is near. Shift or B held also sprints')}
       ${tg('vib', SET.vib !== false, 'Vibration', 'A buzz on hits, dashes, pickups and level-ups, on phones that can')}
@@ -13592,6 +13593,7 @@ function childEnter(resuming = false, atLandmark = false){
       CH.stepView=true;
       CH.stepStart=performance.now();
       if(r3?.cam)Object.assign(r3.cam,{yaw:-.12,yawTo:null,spin:0,pY:0,pP:0});
+      r3?.resetHeading?.();
     }
   }
   CH.rideTrail=[];
@@ -15231,6 +15233,7 @@ function stageForestEnemy(f){
      cam&&!P.moving&&!cam.drag&&cam.manualAt<startAt&&dist(P,e)>T){
     P.angle=Math.atan2(e.y-P.y,e.x-P.x);P.face=faceAngle(P.angle);
     cam.yaw=Math.atan2(P.x-e.x,P.y-e.y);cam.yawTo=null;
+    r3.resetHeading?.();
   }
   const trick=roadTrick(f);
   if(trick)chat('You',trickCue[trick]);
@@ -16191,6 +16194,14 @@ const G3 = {
   interrupted:interrupted&&!(had&&cleanReload), redLight, route: () => (MAP.guide ? { mark: MAP.guide, pts: MAP.route } : null), P, bots, fires, walls, clock, input, net, KIND, ambient, gateOpen, cacheOpen, FEST, shake: () => shakeNow, padLook: () => padLook, moveRaw: () => { const [kx, ky] = readKeys(); return [input.x + kx, input.y + ky]; },
   get frameBoss(){return SET.autocam&&P.stats.lostForest?.mode!=='hardcore'&&fieldCombat()&&!ptrLocked()},
   autoCam: () => SET.autocam && (stick.id !== null || padTilt > 0) && !ptrLocked(), // the camera follows a thumb or a controller, never a mouse
+  // a thumb alone on the stick, on foot and outdoors; null leaves movement and the follow-cam as they were
+  touchFollow: () => {
+    if (stick.id === null || !SET.autocam || ptrLocked() || readKeys().some(Boolean) ||
+      G3.indoor || P.car || P.riding || P.pk || P.swim || SKATE.on || BUS.riding || CAB.riding || MONO.riding || WHEEL.riding || BALLOON.riding) return null;
+    const turn = !(SET.reduceMotion || paused || photoOn || STUDIO || G3.tuning || G3.cut || sceneHandsBusy() || busyUi() || CH.cottageWalk || CH.stepWalk || CH.glance > 0 || CH.caught > 0 ||
+      boss || duel || rivals.ring || P.target || P.art || P.atkT > 0 || P.dead || P.sit || P.mount || buildOn || traveling);
+    return { turn, touch: stick.id };
+  },
   get saver() { return !!SET.saver; }, camSens: () => (SET.sens || 100) / 100, viewDist: () => SET.view || 46, invY: () => !!SET.invY, lefty: () => !!SET.lefty, moveSide,
   plock: () => SET.plock !== false && !touchUI && started && !P.dead && !buildOn && !busyUi() && performance.now() - lastTouch > 900, look: () => P.look, cropStage: o => { const g = o.g || 0; return g < 0.05 ? 0 : g < 0.35 ? 1 : g < 1 ? 2 : 3; },
   get world() { return world; }, get FLOOR() { return FLOOR; }, get npcs() { return npcs; }, get enemies() { return enemies; }, get boss() { return boss; }, get pet() { return pet; }, get time() { return time; }, get started() { return started; }, get DPR() { return DPR; },
