@@ -4,11 +4,11 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
 (async()=>{
   const browser=await webkit.launch({executablePath:process.env.WEBKIT});
   try{
-    const scenarios=['spring','fill','quiet','bucket','cottage','saddle','rail','hum','ferry','stale'];
+    const scenarios=['spring','fill','quiet','bucket','cottage','saddle','rail','hum','ferry','stale','fork','beach','brush'];
     const selected=process.argv.slice(2);
     for(const id of selected)assert.ok(scenarios.includes(id),'Unknown scenario '+id+'. Set the server via BASE.');
     for(const id of selected.length?selected:scenarios){
-      const p=await browser.newPage({viewport:id==='rail'||id==='fill'?{width:435,height:640}:{width:640,height:435},
+      const p=await browser.newPage({viewport:id==='rail'||id==='fill'||id==='beach'?{width:435,height:640}:{width:640,height:435},
         hasTouch:true,isMobile:true,serviceWorkers:'block'});
       const errors=[];
       p.setDefaultTimeout(20000);
@@ -39,7 +39,15 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
           }
         }
         if(rail)lostForest.dawn.mareAt=id==='hum'?[444.7,205.1]:{x:472.2,y:217.2};
-        localStorage.setItem(key,JSON.stringify({v:3,wv:3,name:'Aster',x:(rail?444.7:472.2)*16,y:(rail?205.1:217.2)*16,
+        // Old pages may be saved with the last stop's coordinates. Retain
+        // valid approaches, the free-roam position and completed answers.
+        const pending={fork:'eastTrack',beach:'wreck',brush:'railHome'}[id];
+        if(pending){
+          Object.assign(lostForest,{dialogueStop:pending,line:id==='beach'?'1':'0',interlude:true});
+          if(id==='brush')lostForest.seen.wreck='steps';
+        }
+        const [x,y]=id==='ferry'||id==='beach'?[442.05,213.48]:id==='rail'?[444.15,206.1]:[472.2,217.2];
+        localStorage.setItem(key,JSON.stringify({v:3,wv:3,name:'Aster',x:x*16,y:y*16,
           hp:77,maxHp:100,food:90,warm:100,inv:{wood:7},lvl:6,floor:1,t:.31,day:2,stats:{lostForest}}));
       },id);
       const start=async()=>{
@@ -129,6 +137,39 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       };
       await p.goto((process.env.BASE||'http://127.0.0.1:8203')+'/play.html');
       await start();
+      const footing=async(x,y,r=.01)=>{
+        const pos=await p.evaluate(()=>[__game.P.x/16,__game.P.y/16]);
+        assert.ok(Math.hypot(pos[0]-x,pos[1]-y)<r,id+' resumed at '+pos+' instead of '+[x,y]);
+      };
+      if(id==='quiet')await footing(443.4,213.2,1.52);
+      if(id==='hum'||id==='brush')await footing(444.7,205.1,1.52);
+      if(id==='rail')await footing(444.15,206.1);
+      if(id==='stale')await footing(472.2,217.2);
+      if(id==='fork'){
+        await footing(461.6,210.2,1.52);
+        await frame('Elena’s blue stitches',[0,-.26,0],'stitches');
+        await next();
+        await p.waitForSelector('#quest:has-text("The burned ferry")');
+        await p.reload();await start();
+        await footing(461.6,210.2,1.52);
+        const state=await read();
+        assert.equal(state.seen.eastTrack,true);
+        assert.equal(state.seen.mareCare,undefined);
+        assert.equal(state.dialogueStop,undefined);
+        assert.equal(+state.dawn.trust.Kasumi,1);
+        assert.deepEqual(errors,[]);await p.close();console.log('fork passed');continue;
+      }
+      if(id==='brush'){
+        await frame('Kasumi muzzle',[0,.04,.1],'groom');
+        await next();
+        await p.waitForSelector('#quest:has-text("The road out")');
+        await p.reload();await start();
+        await footing(444.7,205.1,1.52);
+        const state=await read();
+        assert.deepEqual([state.seen.wreck,state.seen.railHome,state.dawn.trust.Kasumi],['steps',true,2]);
+        assert.equal(state.seen.mareCare,undefined);
+        assert.deepEqual(errors,[]);await p.close();console.log('brush passed');continue;
+      }
       if(id==='cottage'){
         const spot=async(x,y)=>{
           const r=await p.evaluate(()=>{const {x,y}=__game.ROOM.view();return {x,y}});
@@ -423,6 +464,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         await next();
         await p.waitForSelector('#quest:has-text("near side")');
         assert.equal((await read()).seen.mareWater,true);
+        if(quiet)await footing(443.4,213.2,1.52);
         await carrying(true);
         assert.equal(await p.isVisible('#bRide'),false);
         assert.deepEqual(errors,[]);
@@ -457,6 +499,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         await p.waitForSelector('#forestScene',{state:'detached'});
         await p.waitForSelector('#quest:has-text("The deer path")');
         await p.waitForSelector('#bRide');
+        await footing(444.7,205.1,1.52);
         const result=await read();
         assert.equal(result.seen.mareCare,hum?'hum':'palm');
         assert.equal(+result.dawn.trust.Kasumi,hum?1:2);
@@ -483,10 +526,13 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       }
       if(id==='ferry'){
         assert.equal((await read()).storyPlace.label,'The burned ferry');
+        await footing(442.05,213.48);
+        await move(472.2,217.2);
         await use('Resume story');
       }
       if(id!=='stale'){
         await p.waitForSelector('#forestScene.choice');
+        await footing(472.2,217.2,1.52);
         await p.reload();await start();
         assert.match(await p.innerText('#forestScene p'),/chisel/);
         // A top-layer dialogue shouldn't put active answers over loading art.
@@ -514,7 +560,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       assert.equal(await p.locator('#forestScene[open]').count(),0);
       await p.waitForFunction(()=>!__r3.scene.getObjectByName('Shore notebook')?.visible);
       await move(444.15,206.1);
-      if(id==='ferry'){
+      if(id==='ferry'||id==='beach'){
         await use('Groom');
       }else{
         await use('Call');
@@ -544,9 +590,9 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       await p.reload();await start();
       const f=await read();
       assert.deepEqual([f.seen.wreck,f.seen.railHome,f.dawn.trust.Kasumi,f.dialogueStop],
-        [id==='ferry'?'tide':'steps',true,id==='rail'?3:2,undefined]);
+        [id==='ferry'||id==='beach'?'tide':'steps',true,id==='rail'?3:2,undefined]);
       if(id!=='rail')assert.equal(f.seen.mareCare,undefined);
-      assert.equal(f.dawn.trust.Daniel,id==='ferry'?1:undefined);
+      assert.equal(f.dawn.trust.Daniel,id==='ferry'||id==='beach'?1:undefined);
       assert.equal(f.dawn.trust.Amelia,id==='rail'?1:undefined);
       assert.equal(await p.evaluate(()=>__game.P.inv.wood),7);
       assert.deepEqual(errors,[]);

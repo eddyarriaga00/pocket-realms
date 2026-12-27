@@ -19,9 +19,12 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       household:{tug:true},roomNotes:{'keeperHome:study':true},line:'1',dialogueStop:'winterChoice',winter:{index:3,tea:1}};
     if(route!=='old'){f.seen.farewell=route;f.household.escape='safe'}
     if(route==='wick')f.away=true;
-    if(route==='wrist')localStorage.setItem('pocketrealms.focusHud','1');
+    if(route==='wrist'){
+      f.line='0';
+      localStorage.setItem('pocketrealms.focusHud','1');
+    }
     localStorage.setItem('pocketrealms.settings',JSON.stringify({largeText:true,contrast:true}));
-    localStorage.setItem(key,JSON.stringify({v:3,wv:3,floor:1,name:'Ren',x:(route==='old'?439.5:440.5)*16,y:202.6*16,hp:91,maxHp:100,
+    localStorage.setItem(key,JSON.stringify({v:3,wv:3,floor:1,name:'Ren',x:(route==='old'?472.2:route==='wrist'?439.5:440.5)*16,y:(route==='old'?217.2:202.6)*16,hp:91,maxHp:100,
       food:78,warm:88,lvl:5,xp:13,day:2,t:.3,inv:{wood:7},stats:{lostForest:f}}));
   },route);
   const start=async()=>{
@@ -36,6 +39,17 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
   const saved=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('pocketrealms.save.v2')).stats.lostForest);
   await p.goto((process.env.BASE||'http://127.0.0.1:8239')+'/play.html');await start();
   if(route==='wick')await p.tap('#bUse:has-text("Resume story")');
+  const atDoor=async()=>assert.ok(await p.evaluate(()=>{
+    const {x,y}=__game.P;
+    return Math.hypot(x/16-440.5,y/16-201.9)<1.52;
+  }),'Interrupted keepsake should reopen on the step');
+  await atDoor();
+  if(route==='wrist'){
+    await p.waitForSelector('#forestScene:has-text("salvage")');
+    assert.equal(await p.evaluate(()=>__game.P.x/16),439.5,'Keep the original west approach');
+    await snap('step');
+    await p.tap('#forestScene footer button');
+  }
   await p.waitForSelector('#forestScene.choice');
   await snap('choice');
   const text=await p.innerText('#forestScene p');
@@ -59,12 +73,12 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
   const buttons=p.locator('#forestScene footer button');
   await buttons.nth(1).tap();
   await p.waitForSelector('#forestScene:has-text("Pack for the settlement")');
-  await snap('kept');
+  await snap('kept');await frame();
   assert.equal((await saved()).keepsake,'thread');
   await p.setViewportSize(wide?{width:435,height:640}:{width:640,height:435});
   await p.reload();await start();
   await p.waitForSelector('#forestScene:has-text("Pack for the settlement")');
-  await snap('after');
+  await snap('after');await atDoor();await frame();
   await buttons.first().tap();
   await p.waitForSelector('#journal.open');
   const body=p.locator('#jBody');

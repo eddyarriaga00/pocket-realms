@@ -12376,16 +12376,35 @@ function save(forceMirror = false) {
     refreshSaveLabel();
   }
 }
-// The old lamp marker was at the centre of its solid post. Some slots
-// were then saved at the cottage fallback while the lamp scene was open.
-// Only an active page proves the player was there. A traveller walking
-// back with the flask can still be anywhere on the road.
-function restoreLampScene(f){
+// A cut can outlive its saved coordinates. Restore the approach only
+// when the active page identifies the set. Walking, free roam, and
+// completed answers must keep their own position.
+function restoreTrailScene(f){
   if(FLOOR!==1||!earlyTrail(f)||f.away||f.line==null||(f.child&&!f.child.done))return;
   const farewell=f.step===2&&f.dialogueStop==='farewell';
-  if((farewell||pendingTea(f))&&dist(P,lampPaving)>2.6*T&&!blocked(lampPaving.x,lampPaving.y,4)){
-    P.x=lampPaving.x;P.y=lampPaving.y;
+  if(farewell||pendingTea(f)){
+    // The old lamp marker was at the centre of its solid post.
+    if(dist(P,lampPaving)>2.6*T&&!blocked(lampPaving.x,lampPaving.y,4)){
+      P.x=lampPaving.x;P.y=lampPaving.y;
+    }
+    return;
   }
+  if(f.step!==5||f.age!==12||!f.dawn||!f.interlude)return;
+  const stop=passage(f);
+  // Early packing checkpoints can predate the name of the departure scene.
+  const id=f.packing?'winterChoice':f.dialogueStop;
+  if(!stop||stop.id!==id||dist(P,stop)<=2.6*T)return;
+  // The spring and the rail are solid. Approach from the path. The fork
+  // and beach markers themselves are walkable. Never place inside a prop.
+  let {x,y}=stop;
+  switch(stop.id){
+    case 'mareWater':x-=1.35*T;y+=.28*T;break;
+    case 'mareCare':case 'railHome':x-=.55*T;y+=T;break;
+    case 'winterChoice':y+=.7*T;break;
+    case 'eastTrack':case 'wreck':break;
+    default:return;
+  }
+  if(!blocked(x,y,4)&&hoofDry(x/T,y/T)){P.x=x;P.y=y}
 }
 // A saved approach may touch a solid fixture, including the measuring
 // post. Try nearby footing before falling back to the gate.
@@ -12504,7 +12523,7 @@ function load() {
     if (s.wv !== 3) { P.floors = {}; P.x = world.spawn.x; P.y = world.spawn.y + 48; if (P.stats.disc) P.stats.disc = {}; } // the island was redrawn round the city (v0.33): old camps and positions no longer fit, so start on the plaza with everything you carry
     restoreFloor(P.floors[FLOOR]);
     if ((s.floor || 1) !== FLOOR || (blocked(P.x, P.y, 4) && !(s.wv===3&&recoverStoryPosition(forest)))) { const g = world.objects.find(o => o.type === 'gate') || world.spawn; P.x = g.x; P.y = g.y + 16; }
-    restoreLampScene(forest);
+    restoreTrailScene(forest);
     const call=vigilEntry();
     if(call?.called){
       if(nearWard(P.x,P.y,5)||world.town?.timber)clock.hollowAt=time+2;
@@ -15232,13 +15251,20 @@ const G3 = {
       }
       // Stay on the doorstep side of the cut. The generic reverse shot
       // put the child's head behind the keepsake choices on small screens.
-      if(page.scenePart==='keepsake'&&page.pageIndex===1&&earlyTrail(family)&&family.dawn){
+      if((page.scenePart==='keepsake'||page.scenePart==='winterChoice')&&earlyTrail(family)&&family.dawn){
+        const close=page.scenePart==='keepsake'&&page.pageIndex===1;
         const wide=innerWidth>gameHeight;
         const short=wide?clamp((410-gameHeight)/90,0,1):0;
         cs=page.coverage??={key:'keepsake',action:'keepsakeChoice',at:{x:P.x/T,y:P.y/T},
           yaw:P.x/T<440 ? .35 : -.32,pitch:.17,snap:true};
-        cs.dist=wide?2.15:1.97;
+        cs.dist=close?(wide?2.15:1.97):(wide?3.36:2.85);
         cs.y=hudFocused?1.04+.17*short:.56-.05*short;
+        if(!close){
+          // Open out to the cottage for the decision, but keep the
+          // child's head between the captions and buttons after rotation.
+          cs.pitch=.24;
+          cs.y+=hudFocused?.08:-.14;
+        }
       }
       if(cs?.key==='hollow'&&cs.portrait&&gameHeight>innerWidth)cs=cs.portrait;
       if(page.scenePart==='seventhMark'&&CH.el){
