@@ -187,6 +187,13 @@ const SFX = {
     tone({f:198,f2:293.66,a:.045,dur:.39,vol:.07});
     bell(587.33,.07,.038,.73);
   },
+  pailDown:()=>{
+    noise({f:380,f2:105,dur:.086,vol:.095});
+    tone({type:'triangle',f:155,f2:89,dur:.115,vol:.048});
+    tone({type:'sine',f:1142,f2:1088,at:.061,dur:.09,vol:.013});
+  },
+  raspWood:()=>noise({f:910,f2:2460,q:.73,a:.038,dur:.223,vol:.062}),
+  chalkLine:()=>noise({f:1740,f2:3700,q:2.7,a:.071,dur:.48,vol:.043}),
   wardStone:()=>{
     noise({f:520,f2:173,dur:.11,vol:.024});
     tone({type:'sine',f:146,f2:147,a:.12,dur:1.45,vol:.064});

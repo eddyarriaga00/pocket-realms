@@ -589,6 +589,8 @@ export function walkHome(f,x,z,dt,walk){
 // complete pose and prop timeline so Continue can cut straight to any beat.
 export function arlenShot(f,part,index,t,still,wide,focus){
   if(!f?.campaign||!f.dawn||f.done||f.away)return;
+  if(f.step===13&&(part==='handle'||part==='shadowMark'||part==='handleReply'||part==='shadowMarkReply'))
+    return wellYearsShot(f,part,index,t,still,wide,focus);
   let beat;
   if(f.step===13&&f.interlude&&part===f.dialogueStop){
     if(part==='cuffs'&&f.age===12)beat=['fit','seam'][index];
@@ -621,4 +623,40 @@ export function arlenShot(f,part,index,t,still,wide,focus){
     thread:ease(1.33,2.08)-ease(2.43,3.32),brush:ease(1.17,1.91)-ease(2.12,2.92),press:ease(.65,1.53)-ease(2.23,3.26),
     sign:ease(1.01,2.08),draw:ease(2.06,2.74),second:ease(2.83,3.44),
     listen:ease(2.39,3.85),cue:table?.92:1.31,voice:table?'page':'rustle'};
+}
+
+// Frame the old grip first, then follow it to the well a summer later.
+// Sample the full pose from the current page, including direct resumes.
+function wellYearsShot(f,part,index,t,still,wide,focus){
+  const bench=part==='handle'||part==='handleReply',reply=part.endsWith('Reply');
+  const age=bench?13:14;
+  if(reply){
+    if(f.interlude||f.age!==age+1||index!==0)return;
+  }else if(!f.interlude||part!==f.dialogueStop||f.age!==age)return;
+  const beat=reply?(bench?f.seen.handle:f.seen.shadowMark):
+    (bench?['split','rasp']:['cross','trace'])[index];
+  if(!beat)return;
+  const ease=(a,b)=>{
+    if(still)return 1;
+    const u=Math.max(0,Math.min(1,(t-a)/(b-a)));
+    return u*u*(3-2*u);
+  };
+  const pan=ease(.06,3.8),close=bench?ease(.33,2.04)-ease(3.09,4.45):0;
+  const x=bench?418.03:415.32,z=bench?197.54:206.49;
+  const call=beat==='leo';
+  const reach=ease(.13,1.02),turn=ease(1.21,2.18),finish=ease(2.25,3.3);
+  const rush=ease(.68,1.98),retreat=reply?ease(1.77,3.26):0;
+  return {id:'cine-years/'+beat,action:'arrival',yearAge:age,beat,x,z,snap:true,gnd:true,low:1,
+    at:{x:x+(call?.33:-.06+.10*pan),y:z+(call?-.062:bench?0:.035)},
+    yaw:bench?.29-.44*pan:call?-1.05-.32*pan:.165-.34*pan,
+    pitch:bench?.19+.29*close:call?.32-.08*pan:beat==='cross'?.42+.49*rush:.78-.22*finish,
+    y:(bench?.793:call?.951:.512)+(focus?(wide?.192:.078):index===1?(wide?-.065:-.144):wide?.012:-.052),
+    dist:bench?(wide?2.27:2.24)-.27*close:call?1.96-.24*pan:2.59-.24*pan,
+    reach,turn,finish,pan,still,cuff:f.seen?.cuffs,handle:f.seen?.handle,
+    wave:beat==='cross'?ease(1.51,2.76):0,
+    reachShadow:(beat==='cross'?rush:1)*(1-retreat),
+    fall:ease(1.46,1.87),draw:ease(.93,2.02),
+    stroke:still?0:Math.sin(12*t)*(ease(.15,.49)-ease(1.44,1.82)),
+    talk:!still&&t>.16&&t<3.12,cue:bench?(beat==='split'?1.01:.38):beat==='trace'?null:beat==='chalk'?1.07:1.74,
+    voice:bench?(beat==='split'?'pailDown':beat==='wrap'?'rustle':'raspWood'):beat==='chalk'?'chalkLine':'wardStone'};
 }

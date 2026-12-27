@@ -376,3 +376,24 @@ for(const age of [12,15]){
   for(let i=0;i<20;i++)walkHome(f,x,z,i%2?1/120:1/24,w);
   assert.ok(Math.abs(w.yaw-facing)<.01,'Stand still while waiting');
 }
+
+// The two middle years keep their old page indices. A committed answer
+// changes the age in the save before the final shot leaves the screen.
+for(const [age,id,a,b] of [[13,'handle','pair','wrap'],[14,'shadowMark','chalk','leo']]){
+  const stop={campaign:true,dawn:{},step:13,age,interlude:true,dialogueStop:id,seen:{}};
+  const shot=(f,part,i,t,still=false)=>arlenShot(f,part,i,t,still,false,true);
+  for(const i of [0,1]){
+    assert.equal(shot(stop,id,i,0).yearAge,age);
+    assert.deepEqual(shot(stop,id,i,0,true),shot(stop,id,i,9,true));
+    assert.equal(shot({...stop,away:true},id,i,1),undefined);
+  }
+  assert.equal(shot(stop,id,2,0),undefined);
+  for(const choice of [a,b]){
+    const after={campaign:true,dawn:{},step:13,age:age+1,seen:{[id]:choice}};
+    const reply=id+'Reply';
+    assert.equal(shot(after,id,1,0),undefined);
+    assert.equal(shot(after,reply,0,1).beat,choice);
+    assert.equal(shot(after,reply,0,1).yearAge,age);
+    assert.deepEqual(shot(after,reply,0,1,true),shot(after,reply,0,8,true));
+  }
+}

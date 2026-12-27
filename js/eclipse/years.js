@@ -13,8 +13,8 @@ const years = [
     id:'handle', age:13, x:418.2, z:196.5, verb:'Mend', title:'A handle for two',
     hint:'Meet Daniel at the red post east of home. Choose Mend to fix the bucket handle.',
     lines:[
-      ['desk','The next winter','The handle snaps on the way up from the well. You set the bucket on Daniel’s bench. Last year he had to lift it for you.'],
-      ['desk','Daniel','“Try my rasp.” Daniel turns the wood over. Your fingers spill out of the grooves you wore last winter. Leo’s fit perfectly.']
+      ['desk','The next winter','The grip splits on the way home. You lift the pail onto Daniel’s bench. Last winter you had to ask him to do it.'],
+      ['desk','Daniel','“Try my rasp. See those grooves? Your fingers wore them into the wood.” Leo lays his hand in them. A perfect fit.']
     ],
     choices:[['pair','Carve a second grip for Leo'],['wrap','Wrap the split wood with Daniel']]
   },
@@ -23,7 +23,7 @@ const years = [
     hint:'Go south to the well. Choose Trace beside Amelia to follow the ward marks.',
     lines:[
       ['river','The following summer','You cross the paving in eight strides. It used to take ten. Your scar prickles as the bucket passes the last stone.'],
-      ['model','Amelia','“Wait. Your shadow crossed the circle before you did.” She rubs out her sums with her sleeve. “Can you show me where it stopped?”']
+      ['model','Amelia','“Stand still. Your shadow crossed the ward. Your feet haven’t moved.” Amelia reaches for her chalk. “Where did it stop?”']
     ],
     choices:[['chalk','Chalk the edge with Amelia'],['leo','Call Leo back from the edge']]
   },
@@ -38,6 +38,18 @@ const years = [
     action:'Walk home'
   }
 ];
+
+// Shown after committing the choice. These are not new saved page indices.
+export function yearReply(id,answer){
+  if(id==='handle'){
+    if(answer==='pair')return ['desk','Leo','“This side’s mine.” He lifts his end. “When I’m as big as you, whose hand goes here?”'];
+    if(answer==='wrap')return ['desk','Daniel','“Now pull against me. There.” He lets go first. The binding holds. “I’ll take this one to work tomorrow.”'];
+  }
+  if(id==='shadowMark'){
+    if(answer==='chalk')return ['river','Amelia','“It stopped here.” The chalk stays white as the shadow draws back. “I’ll check the mark again at dawn.”'];
+    if(answer==='leo')return ['river','Leo','“I’m here.” He takes your hand. A second voice in the well whispers his name.'];
+  }
+}
 
 // These sequences run in order. An older save may have retained a later
 // milestone without recording the early answers. Never invent those answers.
@@ -74,7 +86,7 @@ export function yearStop(f){
   if(!s)return;
   const lines=s.lines.slice();
   if(s.id==='handle'&&f.seen.cuffs==='blue')lines[0]=['desk','The next winter',
-    'The bucket handle snaps. Daniel rolls up your sleeve before you reach for the rasp. “Lily will have my hide if you catch that blue stitching.”'];
+    'The grip splits. Daniel catches your sleeve as you set the pail down. “Mind that blue stitching. Lily will have my hide.”'];
   if(s.id==='shadowMark')lines[0]=['river','Summer at fourteen',
     (f.seen.handle==='pair'?'Leo takes his grip. ':f.seen.handle==='wrap'?'The wrapping you put on with Daniel holds. ':'Leo steadies the bucket. ')+
     'Eight strides to the well. It used to take ten. At the last stone your scar prickles. Amelia drops her slate.'];

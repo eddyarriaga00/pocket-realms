@@ -28,6 +28,7 @@ import {saveLabel} from './save-status.js';
 import {slotWriter,protectedSlot} from './save-guard.js';
 import {frontier,outposts,outlandHit,outlandClutter} from './eclipse/outlands.js';
 import {groundPace,stanceGain,horseGait} from './locomotion.js';
+import {yearReply} from './eclipse/years.js';
 import {echoCounter,dropShot,signalShot,supperBeat,lastSealShot,movingShot,charcoalProgress,springShot,railShot,gripShot,splintShot,steadyShot,westRoadShot,wardArrivalShot,laundryShot,arlenShot,jarRhythm,jarSongShot,burrShot} from './eclipse/director.js';
 import {waitingMare} from './eclipse/settlement.js';
 import {fixedSteps, arriveAtGate, keepLive, recordPosition} from './simulation.js';
@@ -13858,6 +13859,18 @@ function showForest(){
       (f.seen??={})[stop.id]=page.result||true;
       if(scene!==stop&&ROOM.inside)ROOM.leave();
       if(stop.id==='dispatch'){finishPage();return}
+      const reply=yearReply(stop.id,page.result);
+      if(reply){
+        // Save the real birthday and trust before the reaction. Keep the
+        // on-screen cast at this winter's height until control returns.
+        releaseControls();refreshWinter();
+        forestScene({step:-1,line:0,age:priorAge},()=>{
+          releaseControls();paused=overlayOpen();resetTiming();renderUsePrompt();
+          const next=passage(f);
+          if(next)banner('ARLEN WARD','AGE '+f.age,next.title,'level',2400);
+        },()=>{},{id:stop.id+'Reply',lines:[reply],action:stop.id==='handle'?'Next summer':'The following winter'});
+        return;
+      }
       const railReply=stop.id==='mareCare'&&waitingMare(f)&&['hum','palm'].includes(page.result);
       const draw=stop.id==='wreck'&&['steps','tide'].includes(page.result);
       if(railReply||draw){

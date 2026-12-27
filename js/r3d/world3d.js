@@ -3053,7 +3053,7 @@ export async function createR3D(G) {
       let side=off+(c.back?Math.PI:0); side-=Math.round(side/(2*Math.PI))*2*Math.PI; c.twist=free&&v>.4?clamp(side,-1.05,1.05):0; }
     const childhood=hero && e.stats.lostForest?.campaign && !e.stats.lostForest.done;
     // Interpolate growth between the two available coat meshes.
-    const age=childhood&&e.stats.lostForest.seen?.safeRoad ? e.stats.lostForest.age : look.age;
+    const age=collegeShot?.yearAge??(childhood&&e.stats.lostForest.seen?.safeRoad ? e.stats.lostForest.age : look.age);
     const height=childhood?(1-(18-age)*.019)*(frameChild?.scale||1):(st.height||1);
     const trail=clearing.visible&&!G.indoor&&!st.ride&&!st.swim&&clearing.userData.soleHeight;
     const sole=trail?trail(x/TS,y/TS):0;
@@ -4515,7 +4515,7 @@ export async function createR3D(G) {
     }
   }
   function people(dt, t, shot) {
-    const P = G.P, pl = frameChild?.asElias ? elias.look : look3(P.look, { age:G.openingStage?.age??heroAge(P.stats.lostForest), arms: (frameChild && !frameChild.asElias) || G.studio?.hero?.age < 12 ? 0 : 1, cape: schoolWinter(P.stats.lostForest) ? '#54778a' : P.cloak ? (COAT_COLS[P.look.coat] || COAT_COLS.night)[1] : null, blade: ['#c9d2de', '#dfe9f5', '#bfe2ff', '#ffe08a', '#d9b6ff'][Math.min(4, P.blade | 0)] });
+    const P = G.P, pl = frameChild?.asElias ? elias.look : look3(P.look, { age:collegeShot?.yearAge?12:G.openingStage?.age??heroAge(P.stats.lostForest), arms: (frameChild && !frameChild.asElias) || G.studio?.hero?.age < 12 ? 0 : 1, cape: schoolWinter(P.stats.lostForest) ? '#54778a' : P.cloak ? (COAT_COLS[P.look.coat] || COAT_COLS.night)[1] : null, blade: ['#c9d2de', '#dfe9f5', '#bfe2ff', '#ffe08a', '#d9b6ff'][Math.min(4, P.blade | 0)] });
     const family=P.stats.lostForest;
     if(family?.seen?.cuffs&&!family.done&&!family.away&&family.step<=21){
       pl.stitch=family.seen.cuffs;
@@ -6996,7 +6996,7 @@ export async function createR3D(G) {
         (P.pk?.rock||!behind||Math.abs(camera.position.x-crag.x)>3.4||Math.abs(px-crag.x)>4);
     }
     collegeShot=storyCamera;
-    if(bucket&&storyCamera?.performance==='well')bucket.visible=false;
+    if(bucket&&(storyCamera?.performance==='well'||storyCamera?.yearAge))bucket.visible=false;
     if(storyCamera?.performance){
       const {performance:act,elapsed,page}=storyCamera;
       const t=G.gentle?4:elapsed;

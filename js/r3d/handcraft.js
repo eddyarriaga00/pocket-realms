@@ -983,3 +983,70 @@ export function arlenProp(kind){
   rod([-.214,.62,-.246],[-.214,.786,-.246],.022,linen);
   return finish('Washhouse supper');
 }
+
+// The winter bench and the well use the same pail as the playable lane.
+export function yearProp(id){
+  if(id==='split'||id==='pair'||id==='wrap'||id==='plain')return makeBucket(id==='split'?null:id);
+  const {place,rod,finish}=workshop();
+  const box=(w,h,d,c,x,y,z)=>place(new T.BoxGeometry(w,h,d),c,x,y,z);
+  const brass=0xe0ac61,oak=0x75452d,iron=0x494048,ivory=0xffefc5;
+  if(id==='bench'){
+    for(let i=-2;i<=2;i++){
+      box(.436,.049,.07,i%2?0x885333:0xa16a43,0,.222,i*.073);
+      for(const a of [-1,1])box(.012,.006,.012,brass,a*.287,.247,i*.073);
+    }
+    for(const a of [-1,1]){
+      box(.057,.055,.34,oak,a*.17,.176,0);
+      for(const b of [-1,1])rod([a*.17,.072,b*.119],[a*.17,.183,b*.119],.038,oak,.049,8);
+    }
+    for(let i=0;i<7;i++)place(new T.TorusGeometry(.014,.0035,5,10,4.3).rotateY(.92*i),0xe2b270,.18-.019*i,.258,.145+.024*Math.sin(i*5));
+    for(let i=0;i<4;i++)place(new T.TorusGeometry(.054,.006,4,16).rotateX(1.57),0xdca766,-.157,.253+.011*i,.121);
+  }else if(id==='rasp'){
+    rod([-.063,0,0],[.057,0,0],.022,oak,.016,9);
+    rod([.048,0,0],[.067,0,0],.019,brass);
+    box(.183,.015,.034,iron,.153,0,0);
+    for(let i=0;i<13;i++)box(.005,.002,.033,0x99918a,.077+.013*i,.008,0);
+  }else if(id==='slate'){
+    box(.236,.014,.16,oak,0,0,0);
+    box(.213,.005,.136,0x20232e,0,.008,0);
+    for(let i=0;i<5;i++)box(.06+.03*(i%3),.002,.003,ivory,-.017,.011,.018*i-.039);
+  }else if(id==='chalk'){
+    rod([0,0,0],[.008,.055,0],.009,ivory,.014,7);
+    rod([.008,.05,0],[.035,.216,0],.016,oak,.012,8);
+    for(const h of [.062,.189,.203])rod([.16*h,h,0],[.16*h,h+.009,0],.017,brass);
+  }else if(id==='ward'){
+    // Only the near arc of the existing well is in the lane.
+    const a=1.532;
+    for(let i=-12;i<=12;i++){
+      const t=.85+.057*i,u=Math.sin(t),v=Math.cos(t);
+      for(const r of [a,a+.055]){
+        place(new T.BoxGeometry(.089,.005,.009).rotateY(t),0xe6bf76,r*u,.002,r*v);
+      }
+      if(!(i%3))place(new T.BoxGeometry(.028,.006,.028).rotateY(t+.785),ivory,(a+.027)*u,.003,(a+.027)*v);
+    }
+  }else if(id==='pulse'){
+    const ripple=new T.Mesh(new T.RingGeometry(.946,1,36).rotateX(-Math.PI/2),
+      new T.MeshBasicMaterial({color:0x96eeff,transparent:true,depthWrite:false}));
+    ripple.name='Stone vibration';
+    return ripple;
+  }else if(id==='shade'){
+    // A single flat, unlit silhouette, rooted at the hero's boots.
+    const disk=(x,z,w,d)=>place(new T.CircleGeometry(1,16).rotateX(-Math.PI/2).scale(w,1,d),0xffffff,x,0,z);
+    disk(.25,0,.275,.066);disk(.59,0,.253,.139);disk(.88,0,.117,.087);
+    for(const k of [-1,1]){
+      disk(.21,k*.064,.23,.041);
+      place(new T.PlaneGeometry(.31,.053).rotateX(-Math.PI/2).rotateY(-k*.51),0xffffff,.68,0,k*.137);
+      disk(.813,k*.207,.068,.036);
+    }
+    const shape=finish('Shadow beyond the ward');
+    shape.material.dispose();
+    shape.material=new T.MeshBasicMaterial({color:0x1b1428,transparent:true,opacity:.84,depthWrite:false});
+    shape.castShadow=shape.receiveShadow=false;
+    return shape;
+  }else if(id==='line'){
+    for(let i=0;i<3;i++)box(.006,.004,.18-i*.016,ivory,.004*i,0,.006*i);
+  }else if(id==='cord'||id==='cordLeft'){
+    rod([0,0,0],[1,0,0],.005,0xdba366);
+  }
+  return finish('Arlen '+id);
+}

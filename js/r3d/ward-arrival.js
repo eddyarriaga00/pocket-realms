@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {gripFrame,holdAt} from './pose.js';
 import {palmWorld} from './grip.js';
+import {makeWardYears} from './ward-years.js';
 import {makeArlen} from './arlen.js';
 import {makeLaundry} from './laundry.js';
 import {woodwork} from './shelter.js';
@@ -183,7 +184,7 @@ export function makeWardArrival(scene,person,{Leo,Elena,Daniel,Amelia,Patient,Li
     }
     return me;
   }
-  let laundry,home;
+  let laundry,home,years;
   root.play=(s,P,pl,dt)=>{
     root.visible=true;
     ring.visible=false;
@@ -191,6 +192,11 @@ export function makeWardArrival(scene,person,{Leo,Elena,Daniel,Amelia,Patient,Li
     if(roof)roof.visible=false;
     if(laundry)laundry.visible=false;
     if(home)home.visible=false;
+    if(years)years.visible=false;
+    if(s.yearAge){
+      years??=makeWardYears(root,person,{Daniel,Leo,Amelia},ground,TS);
+      return years.play(s,P,pl,dt);
+    }
     if(s.arlen){
       home??=makeArlen(root,person,{Elena,Daniel,Lily},ground,TS);
       return home.play(s,P,pl,dt);
