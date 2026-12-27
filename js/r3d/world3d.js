@@ -55,6 +55,7 @@ import {groundItems} from './ground-items.js';
 import { createGuidance } from './guidance.js';
 import { streetBatch } from './street-batch.js';
 import { createSky, createRain, reflection } from './atmosphere.js';
+import {storyMood} from './story-mood.js';
 import {sports,accessories} from './kitbag.js';
 import {flow, safeCross, follow, sidewalk, trafficReport} from '../citylife.js';
 import {townWalk,townLoopLength} from '../town-walk.js';
@@ -2472,8 +2473,10 @@ export async function createR3D(G) {
     for (let i = pdGhosts.length - 1; i >= 0; i--) { const q = pdGhosts[i]; q.t += dt; q.mat.opacity = 0.55 * Math.max(0, 1 - q.t / 0.7); q.g.scale.multiplyScalar(1 + dt * 0.06);
       if (q.t > 0.7) { scene.remove(q.g); q.mat.dispose(); pdGhosts.splice(i, 1); } }
   }
+  const forestLight={},forestTint=new T.Color();
+  let graded = false;
   function sightDraw(t) {
-    const S = G.sight, k = S ? S.k : 0; if (post) { const pd = G.pd || 0; post.U.sat.value = k; post.U.pd.value = pd; post.U.grim.value += ((G.P.stats.lostForest?.campaign ? 0.8 : 0) - post.U.grim.value) * 0.05; post.U.vig.value = 0.3 + pd * 0.4; } sightScene.visible = k > 0.01; if (!sightScene.visible) return; if (!sightFx) sightFx = mkSight();
+    const S = G.sight, k = S ? S.k : 0; if (post) { const pd = G.pd || 0; post.U.sat.value = k; post.U.pd.value = pd; post.U.grim.value += ((G.P.stats.lostForest?.campaign ? 0.8 : 0) - post.U.grim.value) * (graded ? 0.05 : 1); graded = true; /* no bright first frames */ post.U.vig.value = 0.3 + pd * 0.4; } sightScene.visible = k > 0.01; if (!sightScene.visible) return; if (!sightFx) sightFx = mkSight();
     const F = foc(), px = F.x / TS, pz = F.y / TS, y0 = gy(F.x, F.y), w = S.wave, rk = Math.max(0, 1 - w / 100) * k; sightFx.veil.material.uniforms.a.value = post && post.on ? 0 : 0.5 * k;
     for (const [r, s2] of [[sightFx.ring, 1], [sightFx.ring2, 0.97]]) { r.position.set(px, y0 + 0.08, pz); r.scale.setScalar(Math.max(0.01, w * s2)); r.material.opacity = (r === sightFx.ring ? 0.9 : 0.3) * rk; }
     let n = 0; for (const q of S.list) { if (n >= sightFx.pool.length) break; const d = Math.hypot(q.x - px, q.y - pz), rev = clamp((w - d) / 5) * clamp((d - 2) / 3) * clamp((Math.hypot(q.x - camera.position.x, q.y - camera.position.z) - 2.5) / 4); if (rev <= 0) continue; // not what you stand on, nor what is at the lens
@@ -5315,7 +5318,7 @@ export async function createR3D(G) {
         ]),leaf.material);
         const perch=new T.Group();perch.add(reed);perch.visible=false;scene.add(perch);
         const leanBones=['DEF-spine002','DEF-spine003'].map(name=>({name,q:new T.Quaternion()}));
-        j.userData={jar,cap,kept,caught,wild,light,leanBones,perch,reed,anchor:new T.Vector3(),exit:new T.Vector3(),landing:new T.Vector3(),sway:0,v:[0,1,2,3,4,5,6,7,8,9].map(()=>new T.Vector3()),q:[new T.Quaternion(),new T.Quaternion()],mouth:new T.Vector3()}; }
+        j.userData={jar,cap,kept,caught,wild,light,glass,leanBones,perch,reed,anchor:new T.Vector3(),exit:new T.Vector3(),landing:new T.Vector3(),sway:0,v:[0,1,2,3,4,5,6,7,8,9].map(()=>new T.Vector3()),q:[new T.Quaternion(),new T.Quaternion()],mouth:new T.Vector3()}; }
       // Hide once on departure. Later chapters shouldn't run jar updates.
       if(j&&(J||j.visible)){
         const U=j.userData, on=!!(J&&me&&me.ch.root.visible);
@@ -5450,6 +5453,7 @@ export async function createR3D(G) {
           // moving wrist behind. The second cricket needs a perch to climb.
           const out=J.rel?sm(4.07,4.41,k):0;
           U.caught.visible=k>=1.05&&out<1;U.light.visible=false;
+          U.glass.emissive.setHex(k<0 && U.kept.visible && !naming ? 0x9c5420 : 0);
           if(J.rel&&k>=2.38){
             if(k<4.41||!U.released){
               U.exit.copy(U.mouth).addScaledVector(fwd,.012*s).addScaledVector(left,.014*s);
@@ -7778,6 +7782,12 @@ export async function createR3D(G) {
     const clearWood=FL===1&&chapter?.campaign&&!ind&&!stormLight&&!crossingNight&&!G.boss&&
       !frameChild?.dawn&&!frameChild?.murk&&!cl.blizzard;
     canopyLight.value=clearWood?daylight*(1-(cl.intensity||0))*(1-frost.value):0;
+    // Read the saved chapter, not G.child, so the title frame matches play.
+    const mood=G.boss || crossingNight || cl.blizzard ? null : storyMood({
+      chapter,frame:frameChild,floor:FL,indoor:ind,studio:G.studio,
+      storm:stormLight,time:solar,rain:cl.intensity||0,frost:frost.value
+    },forestLight);
+    if(mood)canopyLight.value*=1-.85*mood.k;
     if(woodland&&!crossingNight){
       // Dusk at the snare, moonrise at the bell, first light on the run back.
       const dawn=chapter.step===2,blue=chapter.step===1;
@@ -7842,6 +7852,13 @@ export async function createR3D(G) {
       sun.color.set(0xb3d2ff);sun.intensity=.74;
     }else if(stormLight){cTop.lerp(colOf('#05060d'),.86);cHor.lerp(colOf('#191a31'),.84);} /* the night of the crossing: no afterglow on any horizon */
     if(frameChild&&frameChild.dawn){cTop.lerp(colOf('#59606e'),.85);cHor.lerp(colOf('#a3a7b0'),.88);} /* the morning after: a low grey sky with no colour in it */
+    if(mood){
+      const k=mood.k;
+      sun.color.lerp(forestTint.setHex(mood.sun),k);sun.intensity+=(mood.sunPower-sun.intensity)*k;
+      hemi.color.lerp(forestTint.setHex(mood.sky),k);hemi.groundColor.lerp(forestTint.setHex(mood.ground),k);
+      hemi.intensity+=(mood.fill-hemi.intensity)*k;
+      cTop.lerp(forestTint.setHex(mood.zenith),k);cHor.lerp(forestTint.setHex(mood.horizon),k);
+    }
     skyU.uTop.value.copy(cTop); skyU.uHor.value.copy(cHor); skyU.uSunDir.value.copy(sunDir); skyU.uSun.value.set(day ? '#fff4d0' : '#cfe0ff');
     scene.fog.color.copy(cHor); scene.fog.near = cl.blizzard ? 5 : FL === 3 ? 18 : 30-21*frost.value; scene.fog.far = cl.blizzard ? 26 : FL === 3 ? 54 : 80;
     if(woodland&&!cl.blizzard){
@@ -7849,6 +7866,11 @@ export async function createR3D(G) {
       if(frameChild&&chapter.step===0)scene.fog.color.lerp(colOf('#d19890'),canopyLight.value*.34);
       scene.fog.near=6.2;
       scene.fog.far=44;
+    }
+    if(mood){
+      scene.fog.color.lerp(forestTint.setHex(mood.fog),mood.k);
+      scene.fog.near+=(mood.near-scene.fog.near)*mood.k;
+      scene.fog.far+=(mood.far-scene.fog.far)*mood.k;
     }
     if(cl.mist&&!ind&&!cl.blizzard){
       scene.fog.color.lerp(colOf(day?'#c2cfda':'#515475'),.46*cl.mist);
@@ -7863,15 +7885,16 @@ export async function createR3D(G) {
     skyU.uCl.value.copy(cloudCol).multiplyScalar(1.06).lerp(colOf('#5a6a9a'), nk * 0.75);
     skyU.uCs.value.copy(cTop).lerp(colOf('#c9b8e8'), 0.55).multiply(cA).lerp(cloudShade.copy(cTop).multiplyScalar(.7), nk*.85);
     const weatherDt = G.streetPaused ? 0 : dt;
-    weather(cl, FL, day, nightK, weatherDt, G.gentle, daylight, disk);
+    weather(cl, FL, day, nightK, weatherDt, G.gentle, daylight, disk, mood);
     updateStreetWind(cl, weatherDt);
     // Forecast speed ranges from .7 on still mornings to 5 in storms.
     const gust=G.gentle?0:(.84+.16*Math.sin(foliageTime.value*1.7))/5;
     draft.value.set(streetWind.x*gust,streetWind.y*gust,foliageTime.value);
     if (post) { const sp = post.U.sp.value; _sv.copy(sunDir).multiplyScalar(300).add(camera.position).project(camera); // where the sun is on screen, for the glare
       const on = day && _sv.z < 1 && Math.abs(_sv.x) < 1.15 && Math.abs(_sv.y) < 1.15 ? (1 - nightK) * (1 - caveK) * clamp((1.15 - Math.max(Math.abs(_sv.x), Math.abs(_sv.y))) * 5) : 0;
-      sp.set(_sv.x * 0.5 + 0.5, _sv.y * 0.5 + 0.5, on * disk * (cl.blizzard ? 0 : 1 - (cl.intensity || 0)*.95)); }
+      sp.set(_sv.x * 0.5 + 0.5, _sv.y * 0.5 + 0.5, on * (1 - .9 * (mood?.k || 0)) * disk * (cl.blizzard ? 0 : 1 - (cl.intensity || 0)*.95)); }
     if (waterU) waterU.uAmb.value.setRGB(FL === 2 ? 1 : 0.35 + lum * 0.7, FL === 2 ? 1 : 0.4 + lum * 0.65, FL === 2 ? 1 : 0.5 + lum * 0.55);
+    if (waterU && mood) waterU.uAmb.value.multiplyScalar(1 - .35 * mood.k);
     // the world
     // chunks: which 16 x 16 squares are in view this frame. When that changes (you turn or walk on), refill at once so nothing pops in late
     viewFrustum.setFromProjectionMatrix(viewMatrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
@@ -7982,6 +8005,10 @@ export async function createR3D(G) {
         if(obj.userData.firelight){
           const warmth=G.gentle?1:1+.033*Math.sin(t*3.2);
           lightAt(obj.position.x,obj.position.y+2.23,obj.position.z+2.92,'#ffc178',warmth*(woodland?7.3:2.4+nightK*4.1),5.8);
+          // The little lamp at the red post catches Elias's face. Borrow a
+          // nearby slot from the fixed light pool only within sight of home.
+          if(mood && chapter.step===0 && chapter.child && !chapter.child.done)
+            lightAt(obj.position.x+1.25,obj.position.y+2.05,obj.position.z+7.3,'#ffd3a0',warmth*6.4,4.3);
         }
         if(obj.userData.blade){
           obj.userData.blade.visible=chapter.step<3;

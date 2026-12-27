@@ -413,6 +413,34 @@ body.r3d #hud #quest.adaptive {
 /* 2.77.0 from screenshots on a real iPhone Duo (installed app reports about 669x951 / 951x669) */
 /* the title picture fills the whole screen instead of the 540px column the menu sits in */
 body.r3d #start.eclipse.on[data-page=landing]{background:linear-gradient(180deg,#07111c 0%,#07121fdd 14%,#07121f00 34%,transparent 52%,#07121dd9 71%,#080f15 86%),var(--title-art,url('../icons/eclipse/home.webp')) center 42% / cover no-repeat #080f15}
+/* Keep the windows warm against the blue hour. Only the forest artwork
+   receives the soft light, leaving type, saved portraits and controls alone. */
+body.r3d #start.eclipse.on[data-page=landing][data-chapter=forest],
+#boot[data-scene=forest]:not(.out) {
+  --evening:linear-gradient(#122248,#243959 45%,#242439);
+  background-blend-mode:normal,normal,soft-light,normal;
+}
+body.r3d #start.eclipse.on[data-page=landing][data-chapter=forest] {
+  background-image:linear-gradient(#070c18,#080f1dde 13%,#10172a1f 33%,#0a132837 46%,#080f15eb 71%,#080f15 86%),
+    radial-gradient(ellipse 72% 25% at 12% 58%,#050915d9,transparent),
+    var(--evening),var(--title-art,url('../icons/eclipse/home.webp'));
+  background-size:cover;
+  background-position:left 42%;
+}
+#boot[data-scene=forest]:not(.out) {
+  background-image:linear-gradient(#070f21aa,#0b122855 21%,#081123cf 36%,#11193724 57%,#080f1be6 85%,#050b12),
+    radial-gradient(ellipse at 49% 51%,transparent 24%,#060a1a9c 90%),
+    var(--evening),var(--art);
+  background-size:cover;
+  background-position:52% center;
+}
+@media(orientation:landscape) {
+  #boot[data-scene=forest]:not(.out) {
+    background-image:linear-gradient(#080f20d9,#0a142882 23%,#0d172a26 48%,#080f1bc4 74%,#050b12),
+      radial-gradient(ellipse at 45% 55%,transparent 25%,#070919b8),
+      var(--evening),var(--art);
+  }
+}
 #start.eclipse #landing{background:none}
 #start #titleGate{position:fixed}
 /* iOS can report a stale height after a rotation or unfold; never leave a strip of page showing under the menu or the game */

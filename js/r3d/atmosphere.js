@@ -65,8 +65,9 @@ export function createSky(rnd) {
   sky.renderOrder = 1000;
   const stormTint = new T.Color('#7587af');
   const blush = new T.Color('#ffb08a');
+  const moodTint = new T.Color();
   const wind = new T.Vector2();
-  function weather(clock, floor, day, night, dt, gentle, daylight = day ? 1 : 0, disk = 1) {
+  function weather(clock, floor, day, night, dt, gentle, daylight = day ? 1 : 0, disk = 1, mood = null) {
     const rain = clock.blizzard ? 1 : (clock.intensity || 0);
     const cover = floor === 2 ? .25 : floor === 5 ? .35 : clock.fog ? .77 : .5;
     skyU.uCov.value = cover + (1-cover)*rain;
@@ -93,7 +94,17 @@ export function createSky(rnd) {
       skyU.uCl.value.multiplyScalar(1-.55*dusk);
       skyU.uCs.value.multiplyScalar(1-.5*dusk);
     }
-    reflection.uHorizon.value.copy(skyU.uHor.value).lerp(blush,sunset*.24);
+    if (mood) {
+      // Overcast: close the gaps, veil the disk and drop the sunset blush.
+      const k = mood.k;
+      skyU.uCov.value += Math.max(0, mood.cover - skyU.uCov.value)*k;
+      skyU.uStars.value *= 1-.6*k;
+      skyU.uSun.value.multiplyScalar(1-.75*k);
+      skyU.uHor.value.lerp(moodTint.set(mood.horizon),k);
+      skyU.uCl.value.lerp(moodTint.set(mood.cloud),k);
+      skyU.uCs.value.lerp(moodTint.set(mood.cloudShade),k);
+    }
+    reflection.uHorizon.value.copy(skyU.uHor.value).lerp(blush,sunset*.24*(1-(mood?.k||0)));
     reflection.uZenith.value.copy(skyU.uTop.value);
     reflection.uSolar.value.copy(skyU.uSunDir.value);
     reflection.uRadiance.value.copy(skyU.uSun.value).multiplyScalar(day ? .85 : .16);
