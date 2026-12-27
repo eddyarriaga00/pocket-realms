@@ -68,6 +68,7 @@ import {silverDouble,mirrorShot} from './silver-double.js';
 import {tideKeeper,tideShot} from './tide-keeper.js';
 import {cinderStag,antlerShot} from './cinder-stag.js';
 import {makeWestGate,gateShot} from './west-gate.js';
+import {winterCottage} from '../eclipse/interiors.js';
 import {frameKeepsake} from './cottage-keepsakes.js';
 import { mergeGeometries as mergeGeo } from 'three/addons/utils/BufferGeometryUtils.js';
 import {armoryPose} from "./knight.js";
@@ -1617,6 +1618,10 @@ export async function createR3D(G) {
   // every other building downtown: the room is built when you walk in and thrown away when you walk into a different one
   let roomFx = null, roomKey = ''; const roomMen = new Map();
   const keepsakeOrigin=new T.Vector3();
+  function winterPlace(){
+    const f=G.P.stats.lostForest;
+    return winterCottage(f) ? f : null;
+  }
   function roomDraw(dt, t) {
     const v = G.room; if (!v) { if (roomFx) roomFx.g.visible = false; return; }
     const key=v.key+(v.L.kiln?'|kiln':'')+'|'+(v.title||'')+(v.L.morningTea?(v.L.morningTea.cloth?'|morningCloth':'|morningTea')+(v.L.morningTea.places?'|rim':''):v.L.firstMeal?'|firstMeal':v.L.sendoff?'|sendoff':v.L.house?.family&&v.L.house.alarm?'|breach':v.L.house?.recovery?'|guests':v.L.alone?'|winter':'');
@@ -1767,7 +1772,7 @@ export async function createR3D(G) {
     }
     if(F.g.userData.fire)F.g.userData.fire.value=G.gentle?0:t*4.2;
     if(L.chapter==='keeperHome'){
-      F.g.userData.readKeepsake?.(collegeShot,G.gentle);
+      F.g.userData.readKeepsake?.(collegeShot,G.gentle,winterPlace());
       F.g.userData.air?.(t,G.gentle);
       const pulse=G.gentle?1:1+.048*Math.sin(t*7.2)+.031*Math.sin(t*4.1);
       /* a cottage at night: the fire does the lighting, the windows only a little moon */
@@ -7283,7 +7288,7 @@ export async function createR3D(G) {
     const keepsake=storyCamera?.memory&&G.room?.L.chapter==='keeperHome';
     if(keepsake){
       const room=G.room;
-      look=frameKeepsake(camera,talkAim,keepsakeOrigin.set(room.x,WL+.04,room.y),storyCamera,G.gentle);
+      look=frameKeepsake(camera,talkAim,keepsakeOrigin.set(room.x,WL+.04,room.y),storyCamera,G.gentle,winterPlace());
     }
     camera.lookAt(look); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
     // The shore, stable and ford share the same reflected sky. Set the

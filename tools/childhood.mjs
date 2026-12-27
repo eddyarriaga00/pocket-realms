@@ -1,3 +1,4 @@
+import {objective} from '../js/eclipse/forest.js';
 import * as charter from '../js/eclipse/charters.js';
 import {honours,earned,standing,reputation,houses} from '../js/eclipse/standing.js';
 import {signals} from '../js/eclipse/trail-life.js';
@@ -182,6 +183,47 @@ for(const [i,call,dir] of [[0,'One chirp','northeast'],[1,'Two chirps','west'],[
   const clue=cricketCall(i,x-px,y-py);
   assert.ok(clue.includes(call)&&clue.includes(dir),clue);
   assert.ok(childGoal({child:{beat:meadow,i}}).title.includes((i+1)+' of 3'));
+}
+// Exercise the return marker and resume path without rendering the scene.
+// Stop at the next beat's entry so the walk itself needs no world or HUD.
+const gameFunction=name=>{
+  const start=game.indexOf('function '+name+'(');
+  assert.ok(start>=0,name);
+  return game.slice(start,game.indexOf('\n}',start)+2);
+};
+for(const cricket of [undefined,'Pip','Thimble']){
+  const child={v:'6',beat:String(meadow),i:'3',keptJar:true,said:{cricket}};
+  prepareChild(child);
+  const held={child,away:true};
+  const marker=runInNewContext(gameFunction('storyReturn')+';storyReturn(held)',{held,CHILD,objective});
+  const goal=objective(held);
+  assert.deepEqual(goal,objective({...held,away:false})); // Journal preview
+  const [x,y]=CHILD[meadow].pts[2];
+  assert.deepEqual([marker.x,marker.y,marker.title],[16*x,16*y,goal.title]);
+  assert.equal(goal.verb,cricket?'Continue':'Name');
+  assert.match(goal.hint,cricket?/meadow/:/name/);
+  assert.equal(child.said.cricket,cricket);
+
+  const P={stats:{lostForest:{...held,away:false}}};
+  let scene,entered=0;
+  const childNext=runInNewContext(gameFunction('childNext')+';childNext',{
+    P,CHILD,childEnter(){entered++}
+  });
+  runInNewContext(gameFunction('nameCricket')+'\n'+gameFunction('childEnter')+';childEnter(true,true)',{
+    P,CHILD,prepareChild,childNext,CH:{},CH3_AT:CHILD.findIndex(b=>b.n===3),
+    document:{body:{classList:{toggle(){}}}},sfx(){},
+    childScene(lines,choices,choose){scene={lines,choices,choose}}
+  });
+  if(cricket)assert.equal(scene,undefined);
+  else{
+    assert.equal(child.beat,meadow);
+    assert.equal(scene.lines[0][1],goal.title);
+    assert.deepEqual(Array.from(scene.choices,choice=>choice[0]),['Pip','Thimble']);
+    scene.choose('Thimble');
+  }
+  assert.equal(entered,1);
+  assert.equal(CHILD[child.beat].mid,'mark');
+  assert.equal(child.said.cricket,cricket??'Thimble');
 }
 // A paused objective must agree with the same beat after rejoining. Preserve
 // the last completed step while its choice or dismount scene is still open.

@@ -387,6 +387,13 @@ export function childGoal(f){
   if(!b)return null;
   const p=b.kind==='seq'?(c.o||b.pts[Math.min(c.i||0,b.pts.length-1)]):b.to||b.at||DOOR;
   if(b.bugs){
+    // Resume opens the naming choice, or continues straight to the walk.
+    if(c.i===b.pts.length){
+      const named=c.said?.cricket;
+      return {x:p[0]*16,y:p[1]*16,title:'One voice left',r:b.r,
+        hint:named?'Pick up the walk home at the meadow marker.':'Choose a name for the cricket in your jar.',
+        verb:named?'Continue':'Name'};
+    }
     const i=Math.min(c.i||0,b.pts.length-1);
     const hint=c.o?'It jumped! Listen, then creep closer.':b.steps[i];
     return {x:p[0]*16,y:p[1]*16,title:'Cricket '+(i+1)+' of 3',hint,verb:b.verb,r:b.r};

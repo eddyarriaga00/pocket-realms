@@ -253,6 +253,23 @@ import {landmarkNote} from '../js/eclipse/atlas.js';
       assert.equal(findScene({find:bed},stable).action,'Close notebook');
     }
   }
+  // A supper entry from age seven is not proof the bowl was turned at twelve.
+  for(const step of [4,5])for(const goodBowl of [false,true]){
+    const supper={find:'keeperHome:supper'};
+    const home={...copy,step,household:{goodBowl},roomNotes:priorNotes};
+    const scene=findScene(supper,home);
+    assert.equal(scene.action,'Update notebook');
+    assert.match(scene.lines[0][2],goodBowl?/traded bowls/:/second spoon/);
+    for(const older of [{step:1},{mode:'hardcore'},{edition:0}])
+      assert.equal(findScene(supper,{...home,...older}).action,'Close notebook');
+    const kept=JSON.parse(JSON.stringify({...home,bowlTurned:true}));
+    restoreStoryCursor(kept);
+    assert.equal(findScene(supper,kept).action,'Close notebook');
+    assert.match(findScene(supper,kept).lines[0][2],/facing his chair/);
+    assert.match(roomNotes(kept),goodBowl?/did it myself/:/second spoon/);
+    assert.equal(roomNotes({...kept,step:6}),roomNotes(kept));
+    assert.equal(Object.keys(kept.roomNotes).length,5);
+  }
   copy.roomNotes=[];copy.cottageRest='invalid';
   restoreStoryCursor(copy);
   assert.deepEqual(copy.roomNotes,{});
@@ -358,4 +375,18 @@ import {landmarkNote} from '../js/eclipse/atlas.js';
     assert.equal(note.includes('left a roll'),gift==='share');
     assert.deepEqual(held,before);
   }
+}
+
+// Staying to help after Kasumi is home must not ask for her return again.
+{
+  const {winterNotes}=await import('../js/eclipse/winter.js');
+  const home={campaign:true,edition:1,mode:'standard',dawn:{},age:12,step:5,cuts:3,
+    seen:{railHome:true},winter:{index:0,step:0,active:false}};
+  const before=structuredClone(home);
+  assert.match(winterNotes(home),/Pack at the cottage when you’re ready\. Leaving ends/);
+  assert.doesNotMatch(winterNotes(home),/bringing Kasumi home/);
+  assert.deepEqual(home,before);
+  for(const extra of [{seen:{}},{mode:'hardcore'}])
+    assert.match(winterNotes({...home,...extra}),/after bringing Kasumi home/);
+  assert.match(winterNotes({...home,dawn:undefined}),/Rest at the cottage to leave childhood/);
 }

@@ -99,6 +99,7 @@ const finds={
 };
 export function findScene(act,f){
   const [image,title]=finds[act.find];
+  const winterBowl=act.find==='keeperHome:supper'&&winterCottage(f);
   let text=act.text;
   if(act.find==='washHome:supper'&&f){
     const spoon=f.household?.spoon;
@@ -110,6 +111,14 @@ export function findScene(act,f){
     text=f.step<2?'You gave Elias the good bowl. The cracked one is still warm.':
       'My thumb finds the chip. The night we traded bowls, he turned it away from me. I still do it.';
   }
+  // The supper note can predate the breach. It doesn't tell us whether
+  // the child has turned the bowl at the empty table yet.
+  if(winterBowl){
+    if(f.bowlTurned===true)text=f.household?.goodBowl
+      ?'The chip is still facing his chair. When we traded bowls, he reached across and turned it for me.'
+      :'I left the chip facing his chair. The ring on the wood is just the size of his bowl.';
+    else if(!f.household?.goodBowl)text='I turn the chip away like he taught me. I reach for a second spoon. There’s only a pale ring where his bowl used to sit.';
+  }
   if(act.find==='keeperHome:brew'&&f?.household?.peel===3)
     text='Bitter root and water. He left the orange peel out of the recipe. I know how much now. One curl.';
   if(act.find==='keeperHome:study'){
@@ -120,14 +129,17 @@ export function findScene(act,f){
       f?.household?.practiced?'Two marks beside the lamp. Two beside the window. Each time I pull twice, Elias answers twice.':
       'Three arrows lead from the north window to the birches. Two marks at each end of the line. “Come practice by the window,” Elias calls. “Right of the fire.”';
   }
-  const lines=[[image,title,text]];
+  const emptyPlace=winterBowl&&!f.household?.goodBowl;
+  const lines=[[image,emptyPlace?'His place':title,text]];
   if(act.find==='keeperHome:quilt'){
     const memory=f?.step>=2?
       'From his pillow I can see the moon above my bed. All those nights I thought he was watching the door. He was watching me.':
       '“Why did I get the dark one?” you asked when he hung the prints. “Look across the room,” he said. From your pillow, the sun is coming up over the bridge.';
     lines.push(['crossing',f?.step>=2?'From his pillow':'From my pillow',memory]);
   }
-  if(act.find==='keeperHome:quilt'&&pillowUpdate(f))return {action:'Update notebook',lines};
+  if((act.find==='keeperHome:quilt'&&pillowUpdate(f))||
+     (winterBowl&&f.roomNotes?.[act.find]&&f.bowlTurned!==true))
+    return {action:'Update notebook',lines};
   return {action:act.find.startsWith('keeperHome:')&&f?.roomNotes?.[act.find]?'Close notebook':'Keep in notebook',lines};
 }
 // The two prints face south. The second shot looks across to the other
@@ -144,8 +156,11 @@ export function pillowPending(f){
 // The earlier view from the child's bed and the new view from Elias's
 // pillow share a single notebook entry. Only the second marks pillowRead.
 function pillowUpdate(f){
+  return winterCottage(f)&&f.roomNotes?.['keeperHome:quilt']&&f.pillowRead!==true;
+}
+export function winterCottage(f){
   return f?.campaign&&f.edition===1&&!f.done&&f.mode!=='hardcore'&&f.dawn&&
-    (f.step===4||f.step===5)&&f.roomNotes?.['keeperHome:quilt']&&f.pillowRead!==true;
+    (f.step===4||f.step===5);
 }
 export function cottageHint(f){
   if(pillowPending(f))return ['From his pillow','Resume by Elias’s bed on the right. Exit south.'];
@@ -167,6 +182,9 @@ function noteFor(id,f,fallback){
   if(id==='keeperHome:study'&&f.campaign&&f.edition===1&&f.mode!=='hardcore'&&f.dawn&&f.step>=4)
     return m.tug?'I remember the pull of the cord in my hand under the birches.':'Elias drew a line from the window to the lamp. The ink has turned brown.';
   if(id==='keeperHome:quilt'&&f.pillowRead===true)return 'From his pillow I could see my bed under the moon. He was watching over me.';
+  if(id==='keeperHome:supper'&&f.bowlTurned===true&&f.edition===1&&f.mode!=='hardcore')return m.goodBowl
+    ?'I gave him the good bowl. He turned the chip on mine away from me. After he was gone, I did it myself.'
+    :'I reached for a second spoon. His bowl left a pale ring across the table.';
   if(id==='keeperHome:supper'&&m.goodBowl)return 'I gave him the good bowl. He turned the chip on mine away from me.';
   if(id==='washHome:supper'&&f.step===9&&m.spoon!==3)return 'Lily counted six bowls. One place still needs a spoon.';
   return fallback;

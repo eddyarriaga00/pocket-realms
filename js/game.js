@@ -42,7 +42,7 @@ import {campusScene} from './eclipse/campus.js';
 import {counterfoil,hallScene,restoreCollege} from './eclipse/first-class.js';
 import {cartOutside,entranceGrade,examResult,restoreExam} from './eclipse/exam.js';
 import {settle,afterMealPage,restoreSettlement} from './eclipse/settlement.js';
-import {chapterDoor,findScene,roomNotes,cottageView,cottageHint,pillowPending} from './eclipse/interiors.js';
+import {chapterDoor,findScene,roomNotes,cottageView,cottageHint,pillowPending,winterCottage} from './eclipse/interiors.js';
 import {archive} from './eclipse/archive.js';
 import {tutorial} from './eclipse/tutorials.js';
 import {termChapters,termCast,restoreTerm,prepareFieldRequests} from './eclipse/term.js';
@@ -4283,6 +4283,7 @@ function use(a0) {
       }
       if(!f.roomNotes||typeof f.roomNotes!=='object'||Array.isArray(f.roomNotes))f.roomNotes={};
       f.roomNotes[a.act.find]=true;
+      if(a.act.find==='keeperHome:supper'&&winterCottage(f))f.bowlTurned=true;
       if(pillow){delete f.cottagePage;f.pillowRead=true}
       keeperOpen=false;releaseControls();paused=overlayOpen();resetTiming();
       save(true);renderJournal();renderQuest();renderUsePrompt();
@@ -15128,7 +15129,14 @@ const G3 = {
     }
     if(page?.memory&&ROOM.chapter==='keeperHome'){
       const frame=cottageView(page.memory,page.pageIndex,page.afterBreach);
-      if(frame)return {id:'cottage-'+frame,memory:frame,returning:page.afterBreach,elapsed:sceneSeconds(page)};
+      if(frame){
+        const elapsed=sceneSeconds(page);
+        if(frame==='bowl'&&!page.knocks&&elapsed>=2.2&&winterCottage(P.stats.lostForest)&&P.stats.lostForest.bowlTurned!==true){
+          page.knocks=1;
+          if(elapsed<2.45&&!document.hidden&&!this.gentle)sfx('crockery');
+        }
+        return {id:'cottage-'+frame,memory:frame,returning:page.afterBreach,elapsed};
+      }
     }
     if(page?.roomShot&&ROOM.chapter){
       const shot=page.roomShot;

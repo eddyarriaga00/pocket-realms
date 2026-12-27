@@ -3,7 +3,7 @@
 import * as T from 'three';
 
 const ease=T.MathUtils.smoothstep;
-export function frameKeepsake(camera,aim,room,shot,still){
+export function frameKeepsake(camera,aim,room,shot,still,winter){
   const wide=camera.aspect>1;
   const u=still?1:ease(shot.elapsed,0,3.8);
   // Keep the subject in the space above the captions, even after rotation.
@@ -30,7 +30,13 @@ export function frameKeepsake(camera,aim,room,shot,still){
       view(moon?2.02:11.98,1.66+.08*u,.53,side*(.78-.32*u),-.06+.08*u,5.72-1.47*u);
       break;
     }
-    case 'bowl':view(4.02,.91,5.35,.5-.35*u,.61+.10*u,2.8-.65*u);break;
+    case 'bowl':{
+      // Follow the gaze to the empty place. On short screens the far
+      // edge of the ring used to disappear behind the chapter rule.
+      const across=winter ? (winter.household?.goodBowl ? .12 : .36)*u : 0;
+      view(4.02,.91,5.35-across,.5-.35*u,.61+.10*u,2.8-(winter&&wide ? .16 : .65)*u);
+      break;
+    }
     case 'root':view(10.22,1.06,4.97,-.6+.42*u,.48+.1*u,3.1-.49*u);break;
   }
   return aim;
@@ -95,11 +101,18 @@ function fieldGuide(canvasTex){
 }
 
 export function bindKeepsakes(g,canvasTex){
-  let book,cord;
-  g.userData.readKeepsake=(shot,still)=>{
+  let book,cord,wasWinter=false;
+  g.userData.readKeepsake=(shot,still,winter)=>{
     const frame=shot?.memory;
     const bowl=g.userData.chippedBowl;
-    if(bowl&&frame==='bowl')bowl.rotation.y=2.38*(still?1:ease(shot.elapsed,.7,2.25));
+    if(bowl){
+      // Filing the note finishes the turn, even on an early tap. The
+      // same room can be reused when changing saves, so reset unread tables.
+      if(winter?.bowlTurned===true)bowl.rotation.y=2.38;
+      else if(frame==='bowl')bowl.rotation.y=2.38*(still?1:ease(shot.elapsed,.7,2.25));
+      else if(winter||wasWinter)bowl.rotation.y=0;
+      wasWinter=!!winter;
+    }
     if(book)book.visible=frame==='guide';
     if(cord)cord.visible=frame==='thread';
     if(frame==='guide'){

@@ -21,7 +21,9 @@ const { webkit } = require('playwright'),
     });
     p.setDefaultTimeout(16000);
     await p.route('https://**', r=>r.request().url().startsWith(process.env.BASE+'/')?r.continue():r.abort());
-    await p.addInitScript(() => {
+    const bowlTest=process.argv.includes('--bowl');
+    const traded=!process.argv.includes('--plain');
+    await p.addInitScript(({bowlTest,traded}) => {
       const key = 'pocketrealms.save.v2';
       if (localStorage.getItem(key)) return;
       const lostForest = {
@@ -35,6 +37,10 @@ const { webkit } = require('playwright'),
         household: { slack: true, tug: true, goodBowl: true },
         winter: { index: 8, step: 1, beat: 0, active: true },
       };
+      if(bowlTest){
+        lostForest.household.goodBowl=traded;
+        lostForest.roomNotes={'keeperHome:supper':true};
+      }
       localStorage.setItem(
         key,
         JSON.stringify({
@@ -60,7 +66,7 @@ const { webkit } = require('playwright'),
           } },
         }),
       );
-    });
+    },{bowlTest,traded});
     const snap = async (id) => {
       if (!process.env.SHOTS) return;
       await p.waitForTimeout(500);
@@ -116,6 +122,41 @@ const { webkit } = require('playwright'),
     await enter();
     const next = () => p.tap('#forestScene footer button');
     const saved = () => p.evaluate(()=>JSON.parse(localStorage.getItem('pocketrealms.save.v2')).stats.lostForest);
+    if(bowlTest){
+      // This slot already looked at supper at seven. The winter animation
+      // must survive an interruption without consuming that earlier entry.
+      const inspect=async()=>{
+        await spot(4,6.27);
+        await tap('Supper');
+        await p.waitForSelector('#forestScene[open]');
+      };
+      const angle=()=>p.evaluate(()=>__r3.scene.getObjectByName('One setting • the chipped bowl').rotation.y);
+      await inspect();
+      await p.waitForFunction(()=>document.querySelector('#forestScene')?.visibleTime>1);
+      assert.ok(await angle()>0);
+      assert.match(await p.innerText('#forestScene'),/update notebook/i);
+      assert.equal((await saved()).bowlTurned,undefined);
+      await p.reload();await enter();
+      assert.equal(await angle(),0);
+      await inspect();
+      assert.match(await p.innerText('#forestScene'),traded?/traded bowls/:/second spoon/);
+      await next();
+      await p.waitForSelector('#forestScene',{state:'detached'});
+      await p.waitForFunction(()=>__r3.scene.getObjectByName('One setting • the chipped bowl').rotation.y===2.38);
+      const f=await saved();
+      assert.equal(f.bowlTurned,true);
+      assert.equal(f.winter.index,8);
+      assert.deepEqual(Object.keys(f.roomNotes),['keeperHome:supper']);
+      await p.setViewportSize(traded?{width:640,height:435}:{width:435,height:640});
+      await p.reload();await enter();await inspect();
+      await snap('bowl-return-'+traded);
+      assert.equal(await angle(),2.38);
+      assert.match(await p.innerText('#forestScene'),/facing his chair/);
+      await next();
+      console.log('Saved bowl, interrupted inspection and early skip passed',traded);
+      assert.deepEqual(errors,[]);
+      return;
+    }
     // A full bar shouldn't consume the one use of the bed. An interrupted
     // second page must remain separate from the outdoor winter quest.
     await spot(1.3,4.12);
@@ -276,6 +317,7 @@ const { webkit } = require('playwright'),
     assert.deepEqual(kept.winter,bookmark.winter);
     await p.setViewportSize({width:435,height:640});
     console.log('Rest, interruption, return, notebook and winter task passed');
+    const bowlAngle=()=>p.evaluate(()=>__r3.scene.getObjectByName('One setting • the chipped bowl').rotation.y);
     for (const mode of ['tall', 'wide']) {
       if (mode === 'wide') {
         await p.setViewportSize({ width: 640, height: 435 });
@@ -302,6 +344,7 @@ const { webkit } = require('playwright'),
         ['brew', 10.21, 5.96, /Apothecary|root/i],
       ]) {
         await spot(x, z);
+        if(id==='supper')assert.equal(await bowlAngle(),mode==='wide'?2.38:0);
         console.log(mode, id, await p.locator('#bUse,#useMore').allTextContents());
         await tap(label);
         await p.waitForSelector('#forestScene[open]');
@@ -343,7 +386,10 @@ const { webkit } = require('playwright'),
           await p.waitForFunction(
             () => __r3.scene.getObjectByName('One setting • the chipped bowl')?.rotation.y > 1.7,
           );
-        if (id === 'supper') assert.match(await dialog.innerText(), /traded bowls/);
+        if (id === 'supper'){
+          assert.match(await dialog.innerText(), /traded bowls/);
+          if(mode==='wide')assert.equal(await bowlAngle(),2.38,'reading again must not replay the turn');
+        }
         assert.match(
           await dialog.locator('footer button').innerText(),
           mode === 'wide'||id==='quilt' ? /close notebook/i : /keep in notebook/i,
@@ -367,6 +413,10 @@ const { webkit } = require('playwright'),
         }
         await next();
         await p.waitForSelector('#forestScene', { state: 'detached' });
+        if(id==='supper'){
+          assert.equal((await saved()).bowlTurned,true);
+          assert.equal(await bowlAngle(),2.38);
+        }
         assert.ok(await p.evaluate((id) => __game.P.stats.lostForest.roomNotes['keeperHome:' + id], id));
       }
       await spot(7, 9.23);
