@@ -1710,6 +1710,7 @@ export async function createR3D(G) {
     const f=G.P.stats.lostForest;
     return winterCottage(f) ? f : null;
   }
+  const unfilledTea={i:0,lv:[0,0],turned:true,older:true};
   function roomDraw(dt, t) {
     const v = G.room; if (!v) { if (roomFx) roomFx.g.visible = false; return; }
     const key=v.key+(v.L.kiln?'|kiln':'')+'|'+(v.title||'')+(v.L.morningTea?(v.L.morningTea.cloth?'|morningCloth':'|morningTea')+(v.L.morningTea.places?'|rim':''):v.L.firstMeal?'|firstMeal'+(v.L.studySketch?v.L.deskGift||'notes':''):v.L.sendoff?'|sendoff':v.L.house?.family&&v.L.house.alarm?'|breach':v.L.house?.recovery?'|guests':v.L.alone?'|winter':'');
@@ -1730,7 +1731,7 @@ export async function createR3D(G) {
       }
     }
     { /* supper at seven: the kettle and the two cups the boy pours, on the bench between them */
-      const tea=L.morningTea||frameChild?.tea;
+      const tea=L.morningTea||frameChild?.tea||(collegeShot?.action==='dough'?unfilledTea:null);
       if(tea&&!F.teaSet){
         const g=new T.Group(),lam=c=>new T.MeshLambertMaterial({color:c}),cups=[];
         // Leave room for the spoon on the turntable. At dawn the cups
@@ -4557,6 +4558,11 @@ export async function createR3D(G) {
             always:true,still:true,seated:true,height:elias.height,snap:40,alt:STEP_SIT,
             look:lookPoint.set(P.x/TS,gy(P.x,P.y)+.67,P.y/TS+.14)
           });
+        }else if(collegeShot?.action==='dough'){
+          person(elias,elias.look,x,y,Math.atan2(P.x-x,P.y-y),dt,{
+            still:true,house:true,snap:6,height:elias.height,always:true,
+            chore:{work:'dough',beat:collegeShot.elapsed}
+          });
         }else if(collegeShot?.action==='flourBird'&&roomFx?.teaSet?.cloth){
           const {elapsed}=collegeShot,cloth=roomFx.teaSet.cloth;
           const keeper=person(elias,elias.look,x+.15*TS,y+.14*TS,.04,dt,{
@@ -6988,7 +6994,10 @@ export async function createR3D(G) {
         yaw += Math.atan2(Math.sin(cineYaw - yaw), Math.cos(cineYaw - yaw)) * e; } }
     if (G.tuning && !show) { tuneYaw += dt * 0.28; yaw = (P.car ? P.car.a : 0) + tuneYaw; pitch = 0.3; dist = 7 * PS; tgt.y = hRaw(tgt.x, tgt.z) + 0.6; } else tuneYaw = 0.7;
     { const tv = G.tuning && !show && G.viewportHeight > innerWidth ? 1 : 0; if (tv !== tuneView) { tuneView = tv; if (tv) camera.setViewOffset(innerWidth, G.viewportHeight, 0, G.viewportHeight * 0.2, innerWidth, G.viewportHeight); else if (!showing) camera.clearViewOffset(); } } // lift the car clear of the shop's sheet
-    const storyCamera=!show&&G.storyCam;
+    // The door dialogue closes half a second before the room swap. Keep
+    // its last lens position until black, including any push already made.
+    const holdDoor=storyShot?.id==='cine-door/0'&&G.enteringSupper;
+    const storyCamera=!show&&(holdDoor?storyShot:G.storyCam);
     if(!G.gentle&&(!G.streetPaused||storyCamera||cr))waterTime.value+=dt;
     if(storyCamera?.action==='admission'){
       admission??=makeAdmission(scene,person,houseCast,relation('Porter',3,1.03),gy,TS);

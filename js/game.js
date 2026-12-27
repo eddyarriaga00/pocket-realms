@@ -13120,6 +13120,9 @@ function cineShot(k,who){
     /* the room has no ceiling, so every shot looks down a little: wall and hearth fill the top of the frame, never the sky */
     /* a phone held upright sees a narrow slice, so the two of them sit across the bench from each other and every shot looks along that line: the boy's back low in the frame, Elias and the hearth above him */
     if(k==='kitchen'&&!CH.meal&&childBeat()?.mid==='tea'){
+      // Directed shots hide pets. Keep Elias and the board in view, even
+      // with a companion following into the cottage.
+      if(childBeat().age===12)return {at:{x:X+4.27,y:Y+4.31},pitch:.22,hold:true,action:'dough'};
       const bonds=P.stats.trailBonds;
       if(petKinds.some(kind=>bonds?.[kind]?.adopted&&bonds[kind].order!=='stay'))
         return {at:{x:X+5.08,y:Y+3.68},yaw:1.14,dist:innerWidth>innerHeight?4.35:3.7,pitch:.36,y:innerWidth>innerHeight?.59:.29,push:.025,orbit:-.006};
@@ -15166,7 +15169,16 @@ const G3 = {
       }
       return {...sc,...take};
     }
-    const shot=movingShot(sc,seconds,SET.calm||SET.reduceMotion,ROOM.inside);
+    const shot=sc.hold?sc:movingShot(sc,seconds,SET.calm||SET.reduceMotion,ROOM.inside);
+    if(shot.action==='dough'){
+      // One short push, then a locked frame for as long as the line stays open.
+      const wide=innerWidth>gameHeight;
+      shot.elapsed=this.gentle?2.5:seconds;
+      const n=clamp(shot.elapsed/2.5,0,1);
+      shot.yaw=wide?.30:.14;
+      shot.dist=(wide?2.68:2.72)-.12*n*n*(3-2*n);
+      shot.y=hudFocused?1.98:1.41;
+    }
     if(page.classList.contains('systemReveal')){
       // Leave room in the gaze direction. Reframe on rotation without
       // advancing the dialogue, moving the player or restarting the sound.
@@ -15214,6 +15226,7 @@ const G3 = {
     const beat=paused&&document.getElementById('forestScene')?.farewellBeat;
     return beat&&!beat.seal?beat:null;
   },
+  get enteringSupper(){return CH.fade&&!CH.in&&childBeat()?.mid==='tea'},
   get windowLanding(){return windowLanding},
   get birchSignal(){return birchSignal},
   get waitingAtLamp(){
