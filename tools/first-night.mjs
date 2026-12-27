@@ -50,6 +50,13 @@ for(const road of [false,true]){
   for(const sillReply of [false,true]){
     old.dawn.sillReply=sillReply;
     assert.match(memories(old),sillReply?/There you are/:/never finished/);
+    if(!sillReply){
+      for(const [n,line] of [[0,/stayed quiet/],[1,/knocked once/],['1',/never finished/]]){
+        old.dawn.sillKnocks=n;
+        assert.match(memories(old),line);
+      }
+      delete old.dawn.sillKnocks;
+    }
   }
 }
 const bypass=firstNight({edition:1,step:0,dawn:{road:true},seen:{waking:true,lantern:true,tags:true,berries:true,trunk:'passed'}});

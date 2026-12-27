@@ -1,7 +1,7 @@
 import {forms,sequence} from '../eclipse/boxing.js';
 import {replyGap} from '../eclipse/thread.js';
 import {palmLocal} from './grip.js';
-import {reach,plant,foldLeg,fist,cutPose,startCut,carryPose,support,shoulderGun,dashPose,hookPose,swimPose,downPose,stancePose,bracePose,twistHips,aerialPose,HILT,hiltLocal,bowPose,BOW_GRIP,HILT_L} from './pose.js';
+import {reach,plant,foldLeg,fist,cutPose,startCut,carryPose,support,shoulderGun,dashPose,hookPose,swimPose,downPose,stancePose,bracePose,landingPose,twistHips,aerialPose,HILT,hiltLocal,bowPose,BOW_GRIP,HILT_L} from './pose.js';
 import {registrarHat,bramCap,pellFrames,nettleComb} from './registrar.js';
 import {oathBlade} from './oath.js';
 import {loadKnight,knightMaterial} from './knight.js';
@@ -1152,7 +1152,7 @@ export function animate(ch, dt, st = {}) {
   const r = ch.poseReady ? 1-Math.exp(-dt*rate) : 1;
   ch.poseReady=true;
   // A landing or a flinch plays once over the pose and hands back to it.
-  if (ch.wasAir && !st.air && ch.airT > .24 && !st.crouch && !st.seated && !st.skating) react(ch, 'Jump_Land', .36, Math.min(.8, ch.airT * 1.5) * (sp > 2.5 ? .45 : 1));
+  if (ch.wasAir && !st.air && ch.airT > .24 && st.brace?.absorb==null && !st.crouch && !st.seated && !st.skating) react(ch, 'Jump_Land', .36, Math.min(.8, ch.airT * 1.5) * (sp > 2.5 ? .45 : 1));
   /* the push off the ground, for a real jump from standing or a walk */
   if (st.air && !ch.wasAir && ch.poseReady && (st.jumpPhase ?? 1) < .15 && sp < 3 && !st.crouch && !st.skating) react(ch, 'Jump_Start', .16, .7);
   ch.airT = st.air ? (ch.airT || 0) + dt : 0; ch.wasAir = !!st.air;
@@ -1699,7 +1699,8 @@ export function animate(ch, dt, st = {}) {
   ch.swimW = (ch.swimW || 0) + ((st.swim ? 1 : 0) - (ch.swimW || 0)) * Math.min(1, dt * 6);
   if (ch.swimW > .02) { ch.swimGo = (ch.swimGo ?? 0) + ((sp > .4 ? 1 : 0) - (ch.swimGo ?? 0)) * Math.min(1, dt * 3.5); swimPose(ch, dt, ch.swimGo, ch.swimW); }
   if (st.aerial || ch.aerialW > .02) { if (st.aerial) ch.aerialKind = st.aerial; ch.aerialW = (ch.aerialW || 0) + ((st.aerial ? 1 : 0) - (ch.aerialW || 0)) * Math.min(1, dt * 9); aerialPose(ch, ch.aerialKind, dt, ch.aerialW); }
-  if (st.brace) bracePose(ch, st.brace.kneel, st.brace.jolt, st.brace.ground);
+  if (st.brace?.absorb!=null) landingPose(ch,st.brace.absorb,st.brace.ground);
+  else if (st.brace) bracePose(ch, st.brace.kneel, st.brace.jolt, st.brace.ground);
   if (st.down > 0) downPose(ch, Math.min(1, +st.down));
   else if (st.stance || ch.stanceOn) { const k = Math.min(1, dt * 11), busy = ch.swingT > 0 || ch.hookT > 0;
     ch.guardW = (ch.guardW || 0) + ((st.stance === 'guard' && !busy ? 1 : 0) - (ch.guardW || 0)) * k;

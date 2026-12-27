@@ -1,4 +1,5 @@
 import {laundryProp,supperCloth,sharedDesk} from './handcraft.js';
+import {ledge} from './sill-farewell.js';
 import {makeSupper} from './shelter.js';
 import {bindKeepsakes,winterTable} from './cottage-keepsakes.js';
 import {replyGap} from '../eclipse/thread.js';
@@ -243,7 +244,8 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
       box(x+a*.803,1.27,.32,.25,.078,.19,brass);
       if(!cottage)box(x,1.54,.28,.056,1.03,.063,brass,a*.775);
     }
-    box(x,.776,.31,1.9,.12,.47,honey);
+    if(cottage&&side>0)box(ledge.x,ledge.y,ledge.z,ledge.w,ledge.h,ledge.d,honey);
+    else box(x,.776,.31,1.9,.12,.47,honey);
     for(let j=1;j<=4;j++)box(7+side*6.88,1.28,j*2,.23,2.56,.17,oak);
   }
   // Relieve the blank back wall above the work surfaces. Each trade has
@@ -1162,10 +1164,19 @@ function escapeWindow(g,canvasTex){
       const pull=t=>t>0&&t<.32?Math.sin(t*9.817):0;
       sag*=1-.92*(pull(age)+(h.drill===3?pull(replyAge)+pull(replyAge-replyGap):0));
     }
+    // Keep the knot on the bound wrist. Give the thread a little slack
+    // around the right elbow and cape as the child turns through the sash.
+    const sash=h.farewellTime!=null;
     prev.copy(start);
     for(let i=1;i<=cord.count;i++){
       const t=i/cord.count;
       next.lerpVectors(start,end,t);next.y-=4*t*(1-t)*sag;
+      if(sash){
+        const u=Math.min(1,i/6),slack=u*(2-u)*(1-t);
+        next.x+=.81*slack;
+        next.z+=.16*slack;
+        next.y-=.24*slack;
+      }
       dir.subVectors(next,prev);
       // Send light along the cord, then return two pulses from his hand.
       // Under reduced motion keep a pair of gold knots in fixed positions.
@@ -1179,7 +1190,7 @@ function escapeWindow(g,canvasTex){
         }
       }
       cord.setColorAt(i-1,tint.copy(red).lerp(amber,shine));
-      const width=1+shine*1.85;
+      const width=sash?.68:1+shine*1.85;
       o.position.lerpVectors(prev,next,.5);o.scale.set(width,dir.length()+.002,width);
       o.quaternion.setFromUnitVectors(up,dir.normalize());o.updateMatrix();cord.setMatrixAt(i-1,o.matrix);
       prev.copy(next);

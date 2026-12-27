@@ -757,6 +757,31 @@ export function downPose(ch,w){
 // weight back off the blow. Both are 0..1 and may run at once. `ground` gives
 // the terrain's height above the root at a world point.
 const _kl=new T.Vector3(),_kr=new T.Vector3(),_fwd=new T.Vector3(),_side=new T.Vector3();
+// Two-foot drop from the window. Take the load through the knees while
+// preserving each ankle orientation. The free arm balances the bound wrist.
+export function landingPose(ch,load,ground){
+  if(!(load>0))return;
+  const B=ch.bones,hips=B['DEF-hips'],left=B['DEF-footL'],right=B['DEF-footR'];
+  const thigh=B['DEF-thighL'],shin=B['DEF-shinL'];
+  if(!hips||!left||!right||!thigh||!shin||!B['DEF-thighR']||!B['DEF-shinR'])return;
+  hips.updateWorldMatrix(true,true);
+  ch.root.getWorldQuaternion(_root);
+  _fwd.set(0,0,1).applyQuaternion(_root);
+  _fl.setFromMatrixPosition(left.matrixWorld);_fr.setFromMatrixPosition(right.matrixWorld);
+  left.getWorldQuaternion(_ql);right.getWorldQuaternion(_qr);
+  const length=_s.setFromMatrixPosition(thigh.matrixWorld).distanceTo(_e.setFromMatrixPosition(shin.matrixWorld));
+  _t.setFromMatrixPosition(hips.matrixWorld).addScaledVector(_fwd,-.28*length*load);
+  _t.y-=.58*length*load;
+  hips.position.copy(hips.parent.worldToLocal(_t));hips.updateWorldMatrix(false,true);
+  _fl.y+=ground(_fl.x,_fl.z)*load;_fr.y+=ground(_fr.x,_fr.z)*load;
+  plant(ch,'L',_fl,1,_fwd);plant(ch,'R',_fr,1,_fwd);
+  left.parent.getWorldQuaternion(left.quaternion).invert().multiply(_ql);
+  right.parent.getWorldQuaternion(right.quaternion).invert().multiply(_qr);
+  const turn=(name,axis,angle)=>B[name]?.quaternion.multiply(_q.setFromAxisAngle(axis,angle*load));
+  turn('DEF-spine001',X,.16);turn('DEF-spine002',X,.26);
+  turn('DEF-neck',X,-.13);turn('DEF-head',X,-.15);
+  turn('DEF-upper_armL',Z,.36);turn('DEF-upper_armR',Z,-.21);
+}
 export function bracePose(ch,kneel,jolt,ground){
   if(kneel<=0&&jolt<=0)return;
   const B=ch.bones,hips=B['DEF-hips'];

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {crossingShot,ford} from '../js/eclipse/ford.js';
 import {trail} from '../js/eclipse/forest.js';
 import {postShot} from '../js/eclipse/seventh-mark.js';
-import {arlenShot,walkHome,echoCounter,sillFall,dropShot,signalShot,charcoalProgress,lastSealShot,jarSongShot,jarRhythm,burrShot,chapterShot,gripShot,splintShot,steadyShot,laundryShot,wardArrivalShot,westRoadShot,movingShot,springShot,railShot} from '../js/eclipse/director.js';
+import {arlenShot,walkHome,echoCounter,sillFall,sillWeight,windowImpact,windowRelease,dropShot,signalShot,charcoalProgress,lastSealShot,jarSongShot,jarRhythm,burrShot,chapterShot,gripShot,splintShot,steadyShot,laundryShot,wardArrivalShot,westRoadShot,movingShot,springShot,railShot} from '../js/eclipse/director.js';
 
 // The wrist stays in place between taps (including a restored first pull).
 for(const wide of [false,true]){
@@ -12,6 +12,16 @@ for(const wide of [false,true]){
   assert.equal(sillFall(-.1),0);
   assert.equal(sillFall(.47),1);
   assert.equal(feet.lift,0);
+  assert.equal(sillWeight(windowImpact),0);
+  assert.equal(sillWeight(.7),1);
+  assert.equal(sillWeight(windowRelease),0);
+  for(const fps of [20,30,60,120]){
+    for(let i=1;i<=windowRelease*fps;i++){
+      const t=i/fps,last=t-1/fps;
+      assert.ok(Math.abs(sillWeight(t)-sillWeight(last))<=7.2/fps);
+      assert.ok(Math.abs(falling(t).y-falling(last).y)<=6.1/fps);
+    }
+  }
   assert.equal(feet.at.y,ground.z);
   assert.equal(falling(1.24).lift,0);
   assert.ok(falling(1.24).dist>feet.dist);

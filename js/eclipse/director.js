@@ -512,15 +512,23 @@ export function westRoadShot(f,image,index,seconds,still,wide,focus=false){
 
 // Follow the actual arc of the feet. Keep the saved position on solid ground
 // throughout, even if the player backgrounds the game halfway down.
-export function sillFall(seconds){return Math.min(1,Math.max(0,seconds/.47))}
+export function sillFall(seconds){return Math.min(1,Math.max(0,seconds/windowImpact))}
+// One clock for boot contact, sound and the lens. Ease the camera out
+// of the fall over the last few inches instead of stopping it on a frame.
+export const windowImpact=.47, windowRelease=1.64;
+export function sillWeight(t){
+  const rise=(a,b)=>{const u=Math.min(1,Math.max(0,(t-a)/(b-a)));return u*u*(3-2*u)};
+  return rise(windowImpact,windowImpact+.21)-rise(.81,1.52);
+}
 export function dropShot(ground,t,wide){
   const drop=sillFall(t),height=1.26*(1-drop*drop);
-  const v=Math.max(0,Math.min(1,(t-.47)/.77)),out=v*v*(3-2*v);
+  const v=Math.max(0,Math.min(1,(t-windowImpact)/(windowRelease-windowImpact))),out=v*v*(3-2*v);
+  const follow=drop*drop*(3-2*drop);
   return {id:'window-drop',snap:true,gnd:true,
     at:{x:ground.x,y:ground.z-.96*(1-drop)+.16*out},
-    yaw:.78-.11*drop-.32*out,dist:(wide?2.72:2.44)+1.77*out,
-    pitch:.12+.09*drop+.145*out,y:.93+height/.64-.12*out,
-    lift:height,rim:1.64-.76*out};
+    yaw:.86-.14*follow-.34*out,dist:(wide?2.83:2.59)+1.92*out,
+    pitch:.13+.075*follow+.145*out,y:1+1.18*(1-follow)/.64-.18*sillWeight(t)-.13*out,
+    lift:height,rim:4.7-3.6*out};
 }
 
 // The first pull holds on the glove. Keep the camera on the same side of

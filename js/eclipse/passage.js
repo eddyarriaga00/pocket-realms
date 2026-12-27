@@ -133,6 +133,8 @@ export function memories(f){
     m.measure&&'Elias measured twelve winters on the red post.',
     typeof f.dawn?.sillReply==='boolean'&&(f.dawn.sillReply?
       'I knocked twice on the sill. Elias said, “There you are.”':
+      f.dawn.sillKnocks===1?'I knocked once on the sill. Elias was waiting for two.':
+      f.dawn.sillKnocks===0?'Elias asked for two knocks on the sill. I stayed quiet.':
       'Elias asked for two knocks on the sill. I never finished the signal.'),
     m.farewell==='wrist'&&'I wear the length of thread that held us together.',
     m.farewell==='wick'&&'The last thread between us burns in the lamp.',

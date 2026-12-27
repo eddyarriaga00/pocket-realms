@@ -551,7 +551,9 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
     if(part.id==='farewell'&&!state.response&&state.slack&&state.line===2)
       line='The ground closes. Dawn catches on a single strand of red wool across your palm.';
     if(part.id==='farewell'&&state.response){
-      if(state.line===0)line=state.dawn?.sillReply?'Two knocks on the sill. He heard me then.':'Elias? I’m at the lamp.';
+      if(state.line===0)line=state.dawn?.sillReply===true?'Two knocks on the sill. He heard me then.':
+        state.dawn?.sillReply===false&&state.dawn.sillKnocks===1?'I only knocked once, Elias. Did you feel both pulls?':
+        state.dawn?.sillReply===false&&state.dawn.sillKnocks===0?'I couldn’t answer at the window. I’m here, Elias.':'Elias? I’m at the lamp.';
       if(state.line===1)line=state.dawn?.sillReply?'There you are.':'Two pulls. You made it.';
       if(state.line===2){
         d.witness=witnessFor(state.response);

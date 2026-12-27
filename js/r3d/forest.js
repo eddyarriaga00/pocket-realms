@@ -431,7 +431,7 @@ function understory(border,cottage,terrain,frost,path,glowTex){
     // lamp's plinth or Iven's feet with a ring of identical plants.
     const ferns=[],roots=[],stars=[];
     for(const [dx,z,a,s] of [
-      [-1.14,202.35,2.3,.86],[1.24,202.75,.3,1.1],[-1.47,204.08,-1.1,1.17],
+      [-1.14,202.35,2.3,.86],[2.22,203.24,.3,1.1],[-1.47,204.08,-1.1,1.17],
       [1.2,204.82,-.3,.9],[-1.26,206.81,2,1],[-1.45,208.75,.7,1.26],
       [1.28,209.84,-1.3,.94],[-1.27,211.43,2.9,.94],[1.17,212.21,.15,.81],
       [-1.3,213.15,.4,1.22],[1.42,214.19,.16,1.08],[-1.13,215.22,2.3,.81]
@@ -1155,8 +1155,9 @@ function measuringRule(scene){
 // The measuring thread pays out from the right cottage window. After
 // the first tug its slack vanishes and a pulse runs back to Elias.
 function escapeLine(path,terrain){
-  const x=442.15,z=201.48;
-  const anchor=new T.Vector3(x,terrain(440.5*16,199.5*16)+1.29,z);
+  // The cord runs over the outer lip of the window box.
+  const x=442.15,z=201.58;
+  const anchor=new T.Vector3(x,terrain(440.5*16,199.5*16)+1.23,z);
   const lamp=new T.Vector3(439.72,terrain(439.5*16,210.5*16)+.42,210.5);
   const hand=new T.Vector3(),last=new T.Vector3(),v=new T.Vector3(),axis=new T.Vector3(0,1,0);
   const o=new T.Object3D(),color=new T.Color();
@@ -1189,6 +1190,8 @@ function escapeLine(path,terrain){
       // the meadow when the player steps out of the farewell scene.
       if(released)hand.lerp(lamp,T.MathUtils.smoothstep(Math.hypot(hand.x-440.4,hand.z-210.5),1.8,3.1));
     }
+    // Only a short length has paid out while the child clears the box.
+    const sag=measuring||released?1:.15+.85*T.MathUtils.smoothstep(hand.distanceToSquared(anchor),.3,8);
     last.copy(hand);
     for(let i=1;i<=thread.count;i++){
       const u=i/thread.count,bend=4*u*(1-u);
@@ -1202,7 +1205,7 @@ function escapeLine(path,terrain){
         v.x-=.76*bendAway;
         v.y+=.193*bendAway;
       }
-      v.y-=bend*(slack+.095-.09*pulse);
+      v.y-=bend*sag*(slack+.095-.09*pulse);
       o.position.lerpVectors(last,v,.5);
       last.subVectors(v,last);
       const width=(measuring ? (tug?1.28:.82) : released?.58:1)*(1+pulse);
@@ -1733,7 +1736,7 @@ function lanternBank(ground){
   // Flower spikes and arching blades use the same bank mesh as the ferns.
   // Build them once, including the folded petals and their paler undersides.
   for(let i=0;i<32;i++){
-    const side=i%2?-1:1,z=203.19+i*.354,x=440.51+side*(1.47+.38*Math.sin(13*i)**2);
+    const side=i%2?-1:1,z=203.19+i*.354,x=440.51+side*(i===0?2.32:1.47+.38*Math.sin(13*i)**2);
     if(side<0&&Math.abs(z-210.5)<.63||side>0&&Math.abs(z-206)<.58)continue;
     const y=ground(x*16,z*16),h=.29+.36*Math.cos(i*3.7)**2;
     const at=(t,u=0,v=0)=>[x+u-.12*side*t*t,y+t*h,z+v+.08*t];

@@ -10,16 +10,18 @@ const assert=require('node:assert/strict'),{webkit}=require('playwright');
  p.setDefaultTimeout(20000);
  const base=process.env.BASE||'http://127.0.0.1:8203';
  await p.route('https://**',r=>r.request().url().startsWith(base+'/')?r.continue():r.abort());
- await p.addInitScript(()=>{
+ const knocks=Number(process.env.SILL_KNOCKS??2);
+ assert.ok([0,1,2].includes(knocks));
+ await p.addInitScript(knocks=>{
    const key='pocketrealms.save.v2';
    if(localStorage.getItem(key))return;
    const f={campaign:true,edition:1,step:2,age:12,mode:'standard',promise:'light',
      seen:{waking:true,reach:true,banners:true,measure:true},
-     dawn:{intro:1,road:1,bridgeReply:false,sillReply:true,trust:{Amelia:1}},
+     dawn:{intro:1,road:1,bridgeReply:false,sillReply:knocks===2,...(knocks===2?{}:{sillKnocks:knocks}),trust:{Amelia:1}},
      household:{response:'search',thread:3,held:true,escapeItem:'pin',escape:'outside',tug:true}};
    localStorage.setItem(key,JSON.stringify({v:3,wv:3,floor:1,x:440.45*16,y:210.5*16,hp:118,maxHp:118,
      warm:98,food:95,day:3,t:.25,name:'Ash',inv:{wood:7},lvl:5,xp:4,stats:{lostForest:f}}));
- });
+ },knocks);
  const load=async size=>{
    if(size){await p.setViewportSize(size);await p.reload({waitUntil:'domcontentloaded'})}
    else await p.goto(base+'/play.html',{waitUntil:'domcontentloaded'});
@@ -45,7 +47,7 @@ const assert=require('node:assert/strict'),{webkit}=require('playwright');
    await p.tap('#forestScene p');
    assert.equal((await read()).line,0);
    await load(portrait);await p.waitForSelector('#forestScene.atBirches');
-   assert.match(await p.innerText('#forestScene p'),/Two knocks/);
+   assert.match(await p.innerText('#forestScene p'),[/couldn’t answer/,/only knocked once/,/Two knocks/][knocks]);
    await menu.first().tap();
    await p.waitForFunction(()=>__game.room.house?.lastSeal);
    assert.equal((await read()).line,1);
@@ -70,7 +72,8 @@ const assert=require('node:assert/strict'),{webkit}=require('playwright');
    assert.equal(saved.promise,'light');assert.equal(saved.seen.farewell,'wick');
    assert.equal(saved.household.response,'search');assert.equal(saved.household.escapeItem,'pin');
    assert.equal(saved.dawn.trust.Amelia,1);
-   assert.equal(saved.dawn.sillReply,true);assert.equal(saved.dawn.bridgeReply,false);
+   if(knocks<2)assert.equal(saved.dawn.sillKnocks,knocks);
+   assert.equal(saved.dawn.sillReply,knocks===2);assert.equal(saved.dawn.bridgeReply,false);
    assert.equal(await p.locator('#forestScene,#sceneCue,#recovery[open]').count(),0);
    assert.deepEqual(errors,[]);
    console.log('Interrupted tugs, claw, seal, witness, promise and wick passed');

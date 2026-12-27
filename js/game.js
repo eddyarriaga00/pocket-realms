@@ -3,6 +3,7 @@ import {settleOutpost} from './eclipse/cinderfall.js';
 import {watchRoster,restoreWatch,recordDefeat} from './eclipse/west-watch.js';
 import {currentInsert} from './eclipse/insert.js';
 import {personalTerms} from './eclipse/personal-history.js';
+import {farewellShot} from './eclipse/sill-shot.js';
 import {wardStart,wardHistory,restoreOpening,yearMemory,firstPlayedStep,sillPrompt} from './eclipse/starts.js';
 import {viewportBounds} from './game-viewport.js';
 import {holdAtPost,postShot} from './eclipse/seventh-mark.js';
@@ -29,7 +30,7 @@ import {slotWriter,protectedSlot} from './save-guard.js';
 import {frontier,outposts,outlandHit,outlandClutter} from './eclipse/outlands.js';
 import {groundPace,stanceGain,horseGait} from './locomotion.js';
 import {yearReply} from './eclipse/years.js';
-import {echoCounter,dropShot,signalShot,supperBeat,lastSealShot,movingShot,charcoalProgress,springShot,railShot,gripShot,splintShot,steadyShot,westRoadShot,wardArrivalShot,laundryShot,arlenShot,jarRhythm,jarSongShot,burrShot} from './eclipse/director.js';
+import {echoCounter,dropShot,windowImpact,windowRelease,signalShot,supperBeat,lastSealShot,movingShot,charcoalProgress,springShot,railShot,gripShot,splintShot,steadyShot,westRoadShot,wardArrivalShot,laundryShot,arlenShot,jarRhythm,jarSongShot,burrShot} from './eclipse/director.js';
 import {waitingMare,carryingPail} from './eclipse/settlement.js';
 import {fixedSteps, arriveAtGate, keepLive, recordPosition} from './simulation.js';
 import { bindHold } from './hold-input.js';
@@ -4263,8 +4264,9 @@ function use(a0) {
       // A completed signal survives an interruption on the sill. The player
       // still climbs out manually and the outside checkpoint waits for landing.
       const resolved=typeof f.dawn?.sillReply==='boolean';
-      const replyTime=G3.gentle?1.15:.72;
-      house.farewellTime=resolved ? replyTime : 1.9;
+      const replyTime=G3.gentle?1.15:.72,answerTime=G3.gentle?2.65:2.35;
+      if(f.dawn?.sillReply===true)house.replySpan=answerTime;
+      house.farewellTime=house.replySpan??(resolved ? replyTime : 1.9);
       if(f.dawn?.sillReply===true)chat('Elias','There you are. Now go.','sillCall');
       document.body.classList.add('breachFarewell');
       if(f.dawn&&!resolved){
@@ -4279,8 +4281,8 @@ function use(a0) {
           // Even the last valid knock gets the whole reply.
           // Carry his current reach into the reply. The new clock starts
           // on the second knock, so the child's wrist never has negative time.
-          house.reachScale=house.farewellTime/replyTime;
-          house.knockAt=house.farewellTime=replyTime;
+          house.reachScale=house.farewellTime/answerTime;
+          house.knockAt=house.farewellTime=house.replySpan=answerTime;
         },()=>!paused&&!lost&&!document.hidden&&!failures&&house.farewellTime>0);
       }
       useMoreT=0;renderUsePrompt();return;
@@ -8525,11 +8527,11 @@ function update(dt) {
   if(windowLanding){
     const land=windowLanding;
     land.t+=dt;
-    if(land.t>=.47&&!land.hit){
+    if(land.t>=windowImpact&&!land.hit){
       land.hit=true;sfx('step');buzz(12);
       burst(P.x,P.y,'#b4c7d7',9,24,.27);
     }
-    if(land.t>=1.24||land.forest!==P.stats.lostForest||P.dead){
+    if(land.t>=windowRelease||land.forest!==P.stats.lostForest||P.dead){
       windowLanding=null;document.body.classList.remove('breachFarewell');
       releaseControls();qtCache=forestGoal();useMoreT=0;renderQuest();renderUsePrompt();
     }
@@ -8560,7 +8562,11 @@ function update(dt) {
         h.farewellTime=Math.max(0,h.farewellTime-dt*rate);
         sillCue?.progress(1-h.farewellTime/1.9);
         if(!h.farewellTime){
-          if(waiting){P.stats.lostForest.dawn.sillReply=false;save(true)}
+          if(waiting){
+            const dawn=P.stats.lostForest.dawn;
+            dawn.sillKnocks=h.knockAt==null?0:1;
+            dawn.sillReply=false;save(true);
+          }
           sillCue?.close();sillCue=null;
           // Hold one composed sill pose in reduced motion. Jumping straight
           // to the landing used to skip the window and overwrite his reply.
@@ -15469,8 +15475,7 @@ const G3 = {
         const house=room.L.house;
         if(house.farewellTime>0){
           const keeper=house.people.find(a=>a.name==='Elias');
-          if(keeper)return {id:'elias-last-look',at:{x:room.x+keeper.x,y:room.y+keeper.z},
-            yaw:keeper.yaw,dist:2.15,pitch:.05,y:hudFocused?1.64:1.35,snap:true};
+          return farewellShot(room,keeper,house,hudFocused);
         }
         // Stay on the bed side of the open sash. A reverse angle would
         // push the lens through the north wall and trigger roomCam's fallback.
