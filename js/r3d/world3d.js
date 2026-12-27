@@ -3395,9 +3395,12 @@ export async function createR3D(G) {
       if(room?.L.chapter==='keeperHome')indoorPets(P,room,dt,t);
     }
     if(!G.started||FL!==1||!P.stats.lostForest?.campaign||G.indoor||G.studio||
-       G.cut||G.cine||G.hunt?.held||P.dead||frameChild?.asElias||collegeShot?.action==='cart'||collegeShot?.action==='arrival')return;
+       G.cut||G.cine||P.dead||frameChild?.asElias||collegeShot?.action==='cart'||collegeShot?.action==='arrival')return;
     const f=P.stats.lostForest;
-    if(!f.away&&!f.done&&(f.step===2&&f.household?.escape&&!f.seen?.farewell||
+    // The road stays empty through the lamp and the sprint to the door.
+    // Dropping the chase camera at the banners must not spawn a bystander.
+    if(!f.away&&!f.done&&(f.dawn?.road&&f.step<=1||
+        f.step===2&&f.household?.escape&&!f.seen?.farewell||
         f.step===3||f.step===4&&f.line!=null))return;
     const px=P.x/TS,pz=P.y/TS;
     const still=Math.hypot(px-lastTrailX,pz-lastTrailZ)<.15*dt;

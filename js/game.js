@@ -9864,6 +9864,8 @@ function storyHint(goal){
   if(goal?.site&&!goal.cut&&P.riding&&dist(P,goal)<=2.05*T)
     return 'Tap Horse to dismount. '+goal.hint;
   if(!goal?.id)return goal?.hint;
+  if(goal.id==='banners'&&P.y<=ROAD.bridge[1]*T)
+    return 'Run between the banners. Don’t look back.';
   if(goal.id==='rest'){
     const path=crossingHint(P.stats.lostForest,P.x/T,P.y/T,P.riding);
     if(path)return path;
@@ -14078,7 +14080,12 @@ HUNT=createHunt({P,T,sfx,shake,buzz,available:()=>!paused&&!document.hidden&&!lo
   makeHunter(x,y){const e=mkEnemy('shade',x,y,true);e.hunter=true;e.stun=1;enemies.push(e);return e},
   removeEnemy(e){enemies=enemies.filter(o=>o!==e)},
   release:releaseControls,dread:dreadSet,gentle:()=>!!(SET.calm||SET.reduceMotion),
-  say:(who,text)=>chat(who,text,'sys'),save:()=>save(true),place:(x,y)=>forestPlace(x*T,y*T),
+  say(who,text){
+    // A previous command must not linger under the next objective.
+    document.querySelector('#subs .huntLine')?.remove();
+    chat(who,text,'sys huntLine');
+  },
+  save:()=>save(true),place:(x,y)=>forestPlace(x*T,y*T),
   refresh(){qtCache=forestGoal();qtT=0;useMoreT=0;renderUsePrompt();renderQuest()},
   camera(){camRecentre()},lie:on=>setStance(on?'crawl':''),pick(){P.pickAt=performance.now()},
   farStep(v){sfx('step');rings.push({x:HUNT.state.h?.x??P.x,y:HUNT.state.h?.y??P.y,life:.5,max:.5,r:9,col:'#8fb0d0'})},

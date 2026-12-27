@@ -1,10 +1,10 @@
 // The long way home: the age-twelve opening, played. The child wakes deep in
 // the south forest and walks the old logging road to the lamp while something
 // walks behind. It moves only while they move. Coordinates are in tiles.
-// Saves keep f.dawn.road (this route was opted into on creation) and the
-// ordinary f.seen flags. Everything else here belongs to the running page.
+// Only store earned beats and retry assistance in dawn, never a running
+// timer, animation pose, or a reference to a live Hunter.
 export const ROAD={wake:[444.6,284.4],lantern:[442.6,275.4],berries:[442.4,265.2],tags:[441.2,254.4],
-  trunk:[441.6,245.9],reach:[440.9,237.4],again:[440.8,232.6],banners:[440.5,216.3],line:218.6};
+  trunk:[441.6,245.9],reach:[440.9,237.4],again:[440.8,232.6],bridge:[440.5,225.8],banners:[440.5,216.3],line:218.6};
 /* The old logging road, south to north. Trees are kept off it. */
 export const PATH=[[444.9,286.4],ROAD.wake,ROAD.lantern,[441.6,270.4],ROAD.berries,[442,260],ROAD.tags,[441.6,250],ROAD.trunk,[441.4,241.5],ROAD.reach,ROAD.again,[440.5,227.6]];
 // Only project onto segments whose padded bounds contain the sample.
@@ -40,7 +40,7 @@ export function longRoad(stop){
     {...at(stop,'tags','tags','Listen','The prayer cord','Paper is moving in the rain ahead. Follow the road north to it.'),quick:1},
     {...at(stop,'trunk','trunk','Climb','A fallen cedar','A cedar has come down across the road. Climb over it.'),quick:1},
     {...at(stop,'reach','reach','Wait','The footsteps have stopped','Keep to the road. The bridge is ahead, and then the red banners.'),quick:1,auto:1},
-    {...at(stop,'banners','banners','Run','Run for the red banners','Do not stop. Hold sprint. Over the bridge, up to the two red banners.'),quick:1,auto:1}
+    {...at(stop,'banners','banners','Run','Run for the red banners','Cross the wooden bridge. Keep running north between the red banners.'),quick:1,auto:1}
   ];
 }
 export const huntStop=(f,list)=>list.find(s=>!f.seen?.[s.id])||null;
@@ -94,6 +94,10 @@ export function sceneCue(label,answer,enabled){
   function key(e){
     if(e.code==='KeyE'&&enabled()){if(e.repeat){e.preventDefault();e.stopPropagation()}else press(e)}
   }
+  // Holding Enter on the focused button is one knock, never two.
+  button.onkeydown=e=>{
+    if(e.key==='Enter'||e.key===' '){e.stopPropagation();if(e.repeat)e.preventDefault()}
+  };
   button.onclick=press;
   document.addEventListener('keydown',key,true);
   document.body.append(button);
@@ -126,9 +130,26 @@ export function createHunt(g){
     ui=document.createElement('button');ui.id='huntCue';ui.type='button';ui.dataset.kind=kind;
     ui.innerHTML='<i></i><b>'+(kind==='roll'?'Roll':'Cut')+'</b>';
     ui.setAttribute('aria-label',kind==='roll'?'Roll when the ring closes':'Cut when the ring closes');
-    const go=e=>{e.preventDefault();e.stopPropagation();press(kind)};
+    const go=e=>{
+      e.preventDefault();e.stopPropagation();
+      if(ui===e.currentTarget&&S.ph===kind)press(kind);
+    };
     ui.addEventListener('pointerdown',go);
+    // Keyboard and assistive activation have no preceding pointerdown.
+    ui.onclick=e=>{if(e.detail===0)go(e)};
+    ui.onkeydown=e=>{
+      if(e.key==='Enter'||e.key===' '){e.stopPropagation();if(e.repeat)e.preventDefault()}
+    };
     document.body.append(ui);
+  }
+  function ring(){
+    const k=S.t/windup();
+    if(ui){
+      ui.style.setProperty('--k',Math.min(1,k));
+      if(!S.answered&&judge(k,S.miss,g.gentle())==='good'&&!ui.hasAttribute('data-ready'))
+        ui.setAttribute('data-ready','');
+    }
+    return k;
   }
   function hide(){ui?.remove();ui=null}
   function phase(ph){S.ph=ph;S.t=0;document.body.classList.toggle('huntCine',['rise','roll','cut','sever','glance','down','bridge'].includes(ph))}
@@ -157,8 +178,22 @@ export function createHunt(g){
       S.evadeX=P.x/T;S.evadeY=P.y/T;
       S.lock=null;g.roll(S.evadeX>ROAD.reach[0]?-1:1);
       S.rolled=.75;hide();
-    }else sever();
+      f().dawn.huntBeat='cut';
+    }else{
+      f().dawn.huntBeat='sever';
+      delete f().dawn.huntMiss;
+      sever();
+    }
+    g.save();
     return true;
+  }
+  function cutReady(){
+    S.arm=null;phase('cut');S.answered='';S.rolledOnce=1;lock();
+    const h=S.h;
+    h.x=P.x;h.y=P.y-3.7*T;h.listen=0;
+    P.angle=-Math.PI/2;P.face='up';
+    prompt('cut');g.sfx('roar');
+    queue=[];say([['','Your heel is against a root. There is nowhere left to go.']],0);
   }
   function sever(){
     hide();phase('sever');S.miss=0;
@@ -168,28 +203,46 @@ export function createHunt(g){
   }
   function hurt(text){
     hide();S.miss++;S.arm=null;
+    f().dawn.huntMiss=S.miss;
     P.hp=Math.max(P.maxHp*.25,P.hp-P.maxHp*.12);
     g.hit();phase('down');queue=[];
     say([['',text]],0);
   }
   function rise(){
-    phase('rise');S.miss=0;
+    const {huntBeat,huntMiss}=f().dawn;
+    phase('rise');
+    S.miss=Number.isSafeInteger(huntMiss)&&huntMiss>0?Math.min(8,huntMiss):0;
+    S.rolledOnce=huntBeat==='cut';
     /* wherever they left the road, it happens on the road */
     P.x=Math.max(439.4*T,Math.min(442.4*T,P.x));lock();
     /* it is already in front of them */
     const h=S.h||spawn(P.x/T,P.y/T-4.4);
     h.x=P.x;h.y=P.y-4.4*T;h.near=0;h.listen=1;h.fade=0;
     P.angle=-Math.PI/2;P.face='up';
-    queue=[];say([['','The footsteps behind you have stopped.']],0);
+    queue=[];
+    if(huntBeat==='sever'){
+      // Return on the impact shot with the joint already cut. No second
+      // timing test and no attack on a new enemy or award of combat XP.
+      h.fade=1;h.y=P.y-3.7*T;extend(P.x/T,P.y/T,1);sever();return;
+    }
+    say([['',S.rolledOnce?'You rolled clear. Watch its hand.':'The footsteps behind you have stopped.']],0);
     g.sfx('rustle');
   }
   function startRun(){
     phase('run');S.lock=null;S.arm=null;
+    const dawn=f().dawn;
+    const atBridge=dawn.huntBeat==='bridge'&&typeof dawn.bridgeReply==='boolean';
+    if(!atBridge)delete dawn.huntBeat;
+    delete dawn.huntMiss;
     seen().reach=true;g.save();g.refresh();
     const h=S.h||spawn(P.x/T,P.y/T+6);
     h.x=P.x;h.y=P.y+5.6*T;h.fade=0;h.near=0;h.listen=0;S.grace=1.5;S.lx=P.x;S.ly=P.y;S.spd=4;
+    if(atBridge){
+      S.bridge=1;
+      S.grace=dawn.bridgeReply?3:1.6;
+    }
     g.camera(-Math.PI/2);
-    queue=[];say([['','The Hunter’s right behind you. Run!']],0);
+    queue=[];say([['',atBridge?'Run north to the red banners!':'The Hunter’s right behind you. Run!']],0);
   }
 
   function use(stop){
@@ -253,7 +306,7 @@ export function createHunt(g){
     bridgeCue=sceneCue('Knock',()=>{
       S.knockAt=S.t;g.sfx('cord');g.buzz(14);
       if(!S.firstKnock){S.firstKnock=true;return 'Again'}
-      f().dawn.bridgeReply=true;g.save();
+      f().dawn.bridgeReply=true;f().dawn.huntBeat='bridge';g.save();
       S.answeredAt=S.t;S.end=S.t+1.65;
       S.h.echoYaw=Math.PI*.64;
       g.say('Elias','I hear you! Run past the red banners!');
@@ -269,7 +322,7 @@ export function createHunt(g){
     S.lock=null;S.grace=answered?3:1.6;
     phase('run');g.camera(-Math.PI/2);
     if(!answered){
-      f().dawn.bridgeReply=false;g.save();
+      f().dawn.bridgeReply=false;f().dawn.huntBeat='bridge';g.save();
       g.say('','The bell rings again. Run for the red banners.');
     }
   }
@@ -291,9 +344,11 @@ export function createHunt(g){
       queue=[];say([['','Get up. Get up. Run.']],0);return;
     }
     if(P.y<ROAD.banners[1]*T+8){
+      delete f().dawn.huntBeat;
       seen().banners=true;phase('watch');h.near=0;h.x=Math.max(438.8*T,Math.min(442.2*T,h.x));h.y=Math.max(h.y,ROAD.line*T);
       g.dread(null);g.sfx('rustle');S.runMiss=0;
-      queue=[];say([['','The Hunter stops at the red banners as if it’s hit a wall.'],['','It does not leave. It stands in the rain and waits for you to come back out.']],3.2);
+      g.say('','The Hunter stops at the red banners.');
+      queue=[{who:'',text:'It stands in the rain, waiting for you to come back out.',at:S.clock+3.2}];
       g.save();g.refresh();
     }
   }
@@ -304,13 +359,30 @@ export function createHunt(g){
     if(!S.on){
       S.on=true;document.body.classList.add('huntRoad');S.lx=P.x;S.ly=P.y;
       const s=seen();
+      // A later checkpoint proves the route, not which optional clues
+      // were collected. Never wake up under the cedars after the chase.
+      if(s.reach||s.banners){
+        const incomplete=!s.waking||!s.lantern||!s.berries||!s.tags||!s.trunk||!s.reach;
+        if(incomplete){
+          s.waking=true;
+          for(const id of ['lantern','berries','tags','trunk'])s[id]||='passed';
+          s.reach=true;g.refresh();
+        }
+      }
       // Older saves recorded the climb from the approach side of the solid log.
       if(s.trunk===true&&!s.reach&&!s.banners&&P.y>=ROAD.trunk[1]*T&&Math.abs(P.x/T-ROAD.trunk[0])<4.7){
         delete s.trunk;g.refresh();
       }
       if(!s.waking){S.lying=1;g.lie(true)}
       else if(s.banners){const h=spawn(440.4,ROAD.line+.3);h.fade=1;phase('watch')}
-      else if(s.reach){g.place(...ROAD.again);phase('')}
+      else if(s.reach){
+        // Resume on the bridge only after a completed signal. A single
+        // knock may be retried. The old approach remains the fallback.
+        if(F.dawn.huntBeat==='bridge'&&typeof F.dawn.bridgeReply==='boolean')
+          g.place(...ROAD.bridge);
+        else g.place(...ROAD.again);
+        phase('');
+      }
     }
     S.clock+=dt;S.t+=dt;
     while(queue.length&&queue[0].at<=S.clock){const q=queue.shift();g.say(q.who,q.text)}
@@ -361,19 +433,21 @@ export function createHunt(g){
     const h=S.h;if(h){h.stun=1;h.hp=h.maxHp}
     if(S.ph==='rise'){
       h.fade=Math.min(1,S.t/1.1);h.near=Math.max(0,(S.t-1.2)*1.2);g.dread(Math.min(.8,S.t*.4));
-      if(S.t>2.1){phase('roll');S.answered='';prompt('roll');g.sfx('roar')}
+      if(S.t>2.1){
+        if(S.rolledOnce)cutReady();
+        else {phase('roll');S.answered='';prompt('roll');g.sfx('roar')}
+      }
     }else if(S.ph==='roll'){
-      const w=windup(),k=S.t/w;ui?.style.setProperty('--k',Math.min(1,k));
+      const k=ring();
       h.near=Math.min(1,.35+k);h.listen=0;
       if(S.answered==='good'){
         const u=Math.min(1,(.75-S.rolled)/.4);extend(S.evadeX,S.evadeY,u);
-        if(S.rolled<=0){S.arm=null;phase('cut');S.answered='';lock();h.x=P.x;h.y=P.y-3.7*T;P.angle=-Math.PI/2;prompt('cut');g.sfx('roar');
-          queue=[];say([['','Your heel is against a root. There is nowhere left to go.']],0)}
+        if(S.rolled<=0)cutReady();
       }else{
         if(k>1.02||S.answered==='miss'&&k>.9)hurt('Its hand blocks the road. Roll under it when the ring closes.');
       }
     }else if(S.ph==='cut'){
-      const w=windup(),k=S.t/w;ui?.style.setProperty('--k',Math.min(1,k));
+      const k=ring();
       h.near=1;extend(P.x/T,P.y/T,Math.min(1,.12+k*.88));g.dread(1);
       if(k>1.02||S.answered==='miss'&&k>.9)hurt('It’s got your ankle! Cut at the white joint.');
     }else if(S.ph==='down'){
@@ -391,7 +465,6 @@ export function createHunt(g){
     else if(S.ph==='watch'){
       h.near=0;h.listen=1;h.face='up';h.y+=(ROAD.line*T-h.y)*Math.min(1,dt*2);
     }
-    if(S.ph==='cut')S.rolledOnce=1;
     if(S.ph==='run')S.rolledOnce=0;
   }
 

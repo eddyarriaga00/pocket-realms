@@ -82,6 +82,9 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     assert.doesNotMatch((await state())[9],/inspect/i);
     await wait('bridge',.44);await shot('bridge');if(!wide){await page.tap('#sceneCue');await page.tap('#sceneCue');await wait('bridge',.92);await shot('listen')}
     await wait('run');await page.keyboard.down('w');await wait('watch');await page.keyboard.up('w');
+    await page.waitForFunction(()=>document.querySelector('#subs .huntLine.in')?.textContent.includes('Hunter stops'));
+    assert.equal(await page.locator('#subs .huntLine').count(),1);
+    await wait('watch',.45);
     console.log(name,'watch',await state());await shot('watch');
     assert.equal((await state())[6],chase[6],'The approach forced an extra retry');
     assert.equal(await page.evaluate(()=>__game.hunt.held()),false);

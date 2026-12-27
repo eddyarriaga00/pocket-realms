@@ -89,3 +89,27 @@ for(const hz of [20,30,60,120])for(const gap of [-.25,0,.8,1.5]){
   assert.equal(spawns,1,'Hidden Hunter rebuilt while the player was standing still');
 }
 console.log('16 cedar approaches, crest clearance and idle spawn checks passed');
+
+// Incomplete old journals must never send the player south to redo a clue.
+// Only saves that recorded a completed bridge signal start on the bridge.
+for(const banners of [true,false])for(const bridgeReply of [true,false,undefined]){
+  const f={step:0,dawn:{road:1,huntBeat:'bridge',bridgeReply},seen:{berries:true,tags:'passed'}};
+  if(banners)f.seen.banners=true;
+  else f.seen.reach=true;
+  const P={stats:{lostForest:f},x:440,y:215},noop=()=>{};
+  const hunt=createHunt({P,T:1,makeHunter:()=>({}),place(x,y){Object.assign(P,{x,y})},
+    refresh:noop,save:noop,camera:noop,say:noop,lie(){assert.fail('Replayed the opening after the Hunter')}});
+  hunt.tick(.02);
+  assert.equal(hunt.state.ph,banners?'watch':'run');
+  assert.equal(huntStop(f,stops)?.id,banners?undefined:'banners');
+  assert.equal(f.seen.lantern,'passed');
+  assert.equal(f.seen.trunk,'passed');
+  assert.equal(f.seen.berries,true);
+  assert.equal(f.seen.tags,'passed');
+  if(!banners){
+    assert.equal(P.y,bridgeReply===undefined?ROAD.again[1]:ROAD.bridge[1]);
+    assert.equal(!!hunt.state.bridge,bridgeReply!==undefined);
+    assert.equal(f.dawn.bridgeReply,bridgeReply);
+  }
+}
+console.log('6 sparse journal and bridge recovery cases passed');
