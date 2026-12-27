@@ -752,6 +752,56 @@ export function downPose(ch,w){
   }
 }
 
+// Caught mid-flight: the hips give, the left boot stays ahead and the right
+// knee takes the ground with a hand braced on the left one. `jolt` throws the
+// weight back off the blow. Both are 0..1 and may run at once. `ground` gives
+// the terrain's height above the root at a world point.
+const _kl=new T.Vector3(),_kr=new T.Vector3(),_fwd=new T.Vector3(),_side=new T.Vector3();
+export function bracePose(ch,kneel,jolt,ground){
+  if(kneel<=0&&jolt<=0)return;
+  const B=ch.bones,hips=B['DEF-hips'];
+  const thigh=B['DEF-thighL'],shin=B['DEF-shinL'],foot=B['DEF-footL'];
+  const other=B['DEF-thighR'],rear=B['DEF-footR'];
+  if(!hips||!thigh||!shin||!foot||!other||!B['DEF-shinR']||!rear)return;
+  ch.root.updateWorldMatrix(true,false);hips.updateWorldMatrix(true,true);
+  ch.root.getWorldQuaternion(_root);
+  _fwd.set(0,0,1).applyQuaternion(_root);_side.set(1,0,0).applyQuaternion(_root);
+  _fl.setFromMatrixPosition(foot.matrixWorld);_fr.setFromMatrixPosition(rear.matrixWorld);
+  foot.getWorldQuaternion(_ql);rear.getWorldQuaternion(_qr);
+  _s.setFromMatrixPosition(thigh.matrixWorld);_e.setFromMatrixPosition(shin.matrixWorld);
+  const l1=_s.distanceTo(_e),l2=_e.distanceTo(_h.setFromMatrixPosition(foot.matrixWorld));
+  const floor=v=>ground?ground(v.x,v.z):0;
+  const root=ch.root.getWorldPosition(_h);
+  const ankle=Math.min(_fl.y,_fr.y)-floor(root),under=v=>ankle+floor(v);
+  // One boot travels at a time, so the other always carries the weight.
+  const front=T.MathUtils.smoothstep(kneel,0,.5),back=T.MathUtils.smoothstep(kneel,.5,1);
+  _s.setFromMatrixPosition(thigh.matrixWorld);
+  const drop=Math.max(0,_s.y-under(_s)-l1*.94)*kneel+.07*l1*jolt;
+  _t.setFromMatrixPosition(hips.matrixWorld).addScaledVector(_fwd,-.16*l1*jolt).addScaledVector(_side,-.07*l1*jolt);
+  _t.y-=drop;
+  hips.position.copy(hips.parent.worldToLocal(_t));hips.updateWorldMatrix(false,true);
+  _s.setFromMatrixPosition(thigh.matrixWorld);
+  _kl.copy(_s).addScaledVector(_fwd,l1*.86).lerp(_fl,1-front);
+  _kl.y=under(_kl)+Math.sin(Math.PI*front)*.12*l2;
+  _s.setFromMatrixPosition(other.matrixWorld);
+  _kr.copy(_s).addScaledVector(_fwd,-l2*.94).lerp(_fr,1-back);
+  // Lift the heel as the rear boot rolls onto its toe.
+  _kr.y=under(_kr)+(.12*Math.sin(Math.PI*back)+.13*back)*l2;
+  _ew.copy(_fwd);_ew.y+=.6;plant(ch,'L',_kl,1,_ew);
+  _ew.copy(_fwd);_ew.y-=.8;plant(ch,'R',_kr,1,_ew);
+  _w.copy(_ql);foot.parent.getWorldQuaternion(foot.quaternion).invert().multiply(_w);
+  _w.setFromAxisAngle(_side,1.15*back).multiply(_qr);rear.parent.getWorldQuaternion(rear.quaternion).invert().multiply(_w);
+  const rot=(n,ax,a)=>B[n]?.quaternion.multiply(_q.setFromAxisAngle(ax,a));
+  const lean=.2*kneel-.2*jolt;
+  rot('DEF-spine001',X,lean*.6);rot('DEF-spine002',X,lean);rot('DEF-spine003',Z,.12*jolt);
+  rot('DEF-neck',X,-.12*kneel);rot('DEF-head',X,-.16*kneel+.1*jolt);
+  if(kneel<=0)return;
+  B['DEF-spine001']?.updateWorldMatrix(true,true);shin.updateWorldMatrix(true,false);
+  _pw.setFromMatrixPosition(shin.matrixWorld);_pw.y+=.14*l1;
+  _ew.copy(_side).addScaledVector(_fwd,-.5);
+  reach(ch,'L',_pw,kneel,_ew);
+}
+
 // Fight stances for street enemies. `guard`: both fists up in front of the
 // chin, chest hunched. `wind`: the striking hand drawn back past the ear with
 // the chest turned away, the other hand out in front. `stag`: dazed, swaying

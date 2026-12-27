@@ -13663,7 +13663,7 @@ function childFinish(){
   // The Chronicle and flour map have already played on the cottage route.
   f.child.done=true;
   f.age=12;
-  f.dawn={intro:1,road:1,firstBridge:f.child.said?.firstBridge};
+  f.dawn={intro:1,road:1,flight:1,firstBridge:f.child.said?.firstBridge};
   P.food=34;P.warm=46;
   delete f.line;
   const waking=passage(f);
@@ -13671,7 +13671,7 @@ function childFinish(){
   releaseControls();paused=overlayOpen();resetTiming();
   qtCache=forestGoal();qtT=0;
   updateScore();renderQuest();renderUsePrompt();save(true);
-  banner('THE NEXT EVENING','AGE TWELVE','The storm · South of the cottage','level',3000);
+  if(SET.calm||SET.reduceMotion)banner('THE NEXT EVENING','AGE TWELVE','The storm · South of the cottage','level',3000);
 }
 const openingAt=[SNARE[0]+.2,SNARE[1]+2.4];
 function childGoalPx(){const f=P.stats.lostForest,b=childBeat();if(!b)return null;const p=b.kind==='seq'?(f.child.o||b.pts[Math.min(f.child.i||0,b.pts.length-1)]):b.to||b.at;return p&&{x:p[0]*T,y:p[1]*T,r:(b.r||1.7)*T}}
@@ -14974,7 +14974,7 @@ HUNT=createHunt({P,T,sfx,shake,buzz,available:()=>!paused&&!document.hidden&&!lo
   },
   save:()=>save(true),place:(x,y)=>forestPlace(x*T,y*T),
   refresh(){qtCache=forestGoal();qtT=0;useMoreT=0;renderUsePrompt();renderQuest()},
-  camera(){camRecentre()},lie:on=>setStance(on?'crawl':''),pick(){P.pickAt=performance.now()},
+  camera(){camRecentre()},lie:on=>setStance(on?'crawl':''),buckle:()=>setStance('crouch'),pick(){P.pickAt=performance.now()},
   farStep(v){sfx('step');rings.push({x:HUNT.state.h?.x??P.x,y:HUNT.state.h?.y??P.y,life:.5,max:.5,r:9,col:'#8fb0d0'})},
   roll(side){setStance('');P.dashA=side>0?0:Math.PI;P.dashT=.2;P.rollT=.34;P.dashCd=.5;releaseControls();sfx('dash');buzz(14);burst(P.x,P.y,'#a9b6c8',10,60,.4,0)},
   cut(){slashes.push({eclipse:true,x:P.x,y:P.y-14,a:-Math.PI/2,life:.5,max:.5,by:P,fin:true});P.atkT=.26;P.combo=2;flash=.55;shake(.6);hitStop=Math.max(hitStop,.16);slow=Math.max(slow,.35);sfx('artRelease');sfx('shatter');buzz(60);

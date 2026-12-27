@@ -113,3 +113,54 @@ for(const banners of [true,false])for(const bridgeReply of [true,false,undefined
   }
 }
 console.log('6 sparse journal and bridge recovery cases passed');
+
+// Only a freshly finished supper may start the run. Old storm saves and
+// players using reduced motion must keep their position and wake normally.
+{
+  const noop=()=>{};
+  Object.assign(document,{createElement:()=>({append:noop,remove:noop}),querySelector:()=>null,
+    addEventListener:noop,removeEventListener:noop});
+  let cue;
+  document.body.append=b=>{cue=b};
+  const tap=()=>cue.onclick({preventDefault:noop,stopPropagation:noop});
+  for(const hz of [15,30,60,120])for(const route of ['supper','old','calm','reading',1.1,4.12,5.4]){
+    let saves=0;
+    cue=null;
+    const f={step:0,child:{done:true},dawn:{road:true},seen:{}};
+    if(route!=='old')f.dawn.flight=1;
+    if(route==='reading')f.line=1;
+    const P={x:ROAD.wake[0],y:ROAD.wake[1],stats:{lostForest:f}};
+    const poses=[],captions=[];
+    const h=createHunt({P,T:1,save:()=>saves++,available:()=>true,release:noop,sfx:noop,buzz:noop,refresh:noop,
+      gentle:()=>route==='calm',lie:on=>poses.push(on?'ground':'run'),
+      buckle:()=>poses.push('knee'),say:(_,line)=>captions.push(line)});
+    h.tick(1/hz);
+    if(typeof route==='number'){
+      tap(); // The tap that closed supper cannot also dismiss the fall.
+      assert.ok(h.busy());
+      for(let i=0;i<Math.ceil(hz*route);i++)h.tick(1/hz);
+      tap();tap();
+      assert.equal(saves,1);
+      assert.equal(poses.filter(p=>p==='ground').length,1);
+      assert.ok(!h.busy());
+    }else if(route==='supper'){
+      assert.ok(h.busy());
+      for(let i=0;h.busy();i++){
+        const y=P.y;
+        assert.ok(i<hz*8);
+        h.tick(1/hz);
+        assert.ok(P.y>=y-1e-6&&P.y-y<=2.1/hz,'cedar stride reversed or skipped');
+      }
+      assert.deepEqual(poses,['run','knee','ground']);
+      assert.equal(captions.length,3);
+      assert.equal(saves,1);
+    }else{
+      assert.equal(cue,null);
+      assert.deepEqual(poses,['ground']);
+      assert.ok(!h.busy());
+    }
+    assert.deepEqual([P.x,P.y],ROAD.wake);
+    assert.ok(!f.dawn.flight&&!f.seen.waking);
+  }
+}
+console.log('28 supper runs, skip timings, older storm saves, paused pages and reduced motion cases passed');

@@ -135,6 +135,11 @@ export function chapterShot(f, image, title, index, x, z, cast) {
   if (image === 'academy' && f.step >= 18) return frame(416.5,191.6,.15,6.3,.12,2);
   if (image === 'breach' && f.step === 2) return frame(440.5,202,.25,5.7,.28,1.25);
   if (image === 'measure' && f.step === 1) return frame(441.9,206,-.35,3,.13,1);
+  if(f.step===0&&f.dawn?.road&&f.dialogueStop==='waking'){
+    // Stay down at the child's eye line between the fall and getting up.
+    const shot=image==='bank'?frame(x,z,.54,2.37,.21,.29):frame(x,z,.98,1.74,.26,.27);
+    return {...shot,rim:2.8};
+  }
   if (image === 'bank' && f.step === 0) return frame(x,z,.25,4.2,.95,.48);
   if (image === 'breach' && f.step === 0) return frame(x,z,2.58,2.25,.16,.51);
   if (image === 'knot' || image === 'slash') return frame(x,z,-2.35,2.1,.22,.82);

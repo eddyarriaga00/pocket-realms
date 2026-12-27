@@ -63,6 +63,14 @@ export function judge(k,misses=0,gentle=false){
   return k<open?'early':k<=1.02?'good':'late';
 }
 
+/* A missed roll or cut: the reach lands, they give onto one knee, then push up. */
+export const MISS={strike:.3,held:.45,let:.9,end:2.3};
+const ease=(a,b,t)=>{const u=Math.max(0,Math.min(1,(t-a)/(b-a)));return u*u*(3-2*u)};
+export const missPose=(t,gentle=false)=>({
+  kneel:ease(.36,1.1,t)*(1-ease(1.45,2.2,t)),
+  jolt:gentle?0:Math.sin(Math.PI*Math.max(0,Math.min(1,(t-MISS.strike)/.6))),
+});
+
 const LINES={
   lantern:[['','A travelling lantern, trodden flat. The glass is still warm.'],
     ['','Two sets of footprints lead away from it. You recognize your own. The other tracks have toes but no heels.']],
@@ -73,9 +81,10 @@ const LINES={
 };
 
 // Optional responses use simulation time. Pausing or hiding the tab never eats a cue.
-export function sceneCue(label,answer,enabled){
+export function sceneCue(label,answer,enabled,kind){
   const button=document.createElement('button');
   button.type='button';button.id='sceneCue';
+  if(kind)button.className=kind;
   const text=document.createElement('b');
   text.textContent=label;
   button.append(text);
@@ -110,7 +119,7 @@ export function sceneCue(label,answer,enabled){
 export function createHunt(g){
   const {P,T}=g,S={ph:'',t:0,miss:0,still:0,echo:0,h:null,arm:null,spd:0,lx:0,ly:0,glance:0,seenIt:false,lock:null,beat:0};
   const f=()=>P.stats.lostForest,seen=()=>(f().seen??={});
-  let ui=null,queue=[];
+  let ui=null,flightCue=null,queue=[];
   const say=(list,gap=2.6)=>list.forEach(([who,text],i)=>queue.push({at:S.clock+i*gap+.15,who,text}));
   S.clock=0;
   // Reuse one reach description while the fingers close, including during hit stop.
@@ -152,8 +161,9 @@ export function createHunt(g){
     return k;
   }
   function hide(){ui?.remove();ui=null}
-  function phase(ph){S.ph=ph;S.t=0;document.body.classList.toggle('huntCine',['rise','roll','cut','sever','glance','down','bridge'].includes(ph))}
+  function phase(ph){S.ph=ph;S.t=0;document.body.classList.toggle('huntCine',['rise','roll','cut','sever','glance','down','bridge','flight'].includes(ph))}
   function reset(){
+    flightCue?.close();flightCue=null;
     bridgeCue?.close();bridgeCue=null;S.firstKnock=false;S.bridge=0;
     hide();drop();g.dread(null);S.arm=null;S.lock=null;queue=[];S.ph='';S.miss=0;
     S.glanceAt=0;S.climb=null;S.lift=S.vault=0;
@@ -202,11 +212,17 @@ export function createHunt(g){
     say([['','Your hands are empty. A blade of shadow made the cut.']],0);
   }
   function hurt(text){
-    hide();S.miss++;S.arm=null;
+    hide();S.miss++;S.struck=0;
+    S.reachFrom=S.arm?S.arm.k:.12;extend(P.x/T,P.y/T,S.reachFrom);lock();
     f().dawn.huntMiss=S.miss;
-    P.hp=Math.max(P.maxHp*.25,P.hp-P.maxHp*.12);
-    g.hit();phase('down');queue=[];
+    phase('down');queue=[];
+    // A hand already on them lands now; skip the reach in the recovery clock.
+    S.lead=S.reachFrom>.9?MISS.strike:0;
+    if(S.lead)strike();
     say([['',text]],0);
+  }
+  function strike(){
+    S.struck=1;P.hp=Math.max(P.maxHp*.25,P.hp-P.maxHp*.12);g.hit();
   }
   function rise(){
     const {huntBeat,huntMiss}=f().dawn;
@@ -227,6 +243,46 @@ export function createHunt(g){
     }
     say([['',S.rolledOnce?'You rolled clear. Watch its hand.':'The footsteps behind you have stopped.']],0);
     g.sfx('rustle');
+  }
+  // Come out of the previous evening's supper already running down the
+  // logging road. The storm bookmark owns the whole shot, never a pose.
+  const flightLength=6.9;
+  function arrive(){
+    flightCue?.close();flightCue=null;queue=[];
+    document.querySelector('#subs .huntLine')?.remove();
+    const [x,y]=ROAD.wake;
+    P.x=x*T;P.y=y*T;P.moving=false;P.vx=P.vy=0;
+    S.lx=P.x;S.ly=P.y;S.spd=0;
+    phase('');g.release();
+    if(!S.lying){S.lying=1;g.lie(true)}
+    delete f().dawn.flight;
+    g.save();g.refresh();
+  }
+  function startFlight(){
+    g.release();g.lie(false);phase('flight');
+    P.angle=Math.atan2(ROAD.wake[1]-ROAD.lantern[1],ROAD.wake[0]-ROAD.lantern[0]);
+    P.face='down';P.dashT=P.rollT=P.jT=P.jz=P.vx=P.vy=0;
+    S.foot=0;S.buckled=false;S.landed=false;S.lying=0;
+    flightCue=sceneCue('Skip',()=>{arrive()},()=>S.ph==='flight'&&S.t>.65&&g.available(),'flightSkip');
+    queue=[
+      {at:S.clock+.72,who:'',text:'The next evening · South of the cottage'},
+      {at:S.clock+2.3,who:'',text:'Behind you, Elias calls. “Come home!”'},
+      {at:S.clock+3.86,who:'',text:'Ahead, the same voice. “Come home!”'},
+    ];
+  }
+  function flight(){
+    const t=S.t,tail=Math.min(1,Math.max(0,(t-4.1)/.74));
+    // Brake over one last stride. Plant the hands before the body settles.
+    const u=(Math.min(t,4.1)+.74*tail*(1-.5*tail))/4.47;
+    const [x,y]=ROAD.lantern;
+    P.x=(x+(ROAD.wake[0]-x)*u)*T;
+    P.y=(y+(ROAD.wake[1]-y)*u)*T;
+    P.moving=tail<1;
+    if(t<4.25&&t>=S.foot){S.foot=t+.34;g.sfx('step')}
+    if(!S.buckled&&t>=3.98){S.buckled=true;g.buckle()}
+    if(!S.lying&&t>=4.34){S.lying=1;g.lie(true)}
+    if(!S.landed&&t>=4.56){S.landed=true;g.sfx('rustle');g.buzz(15)}
+    if(t>=flightLength)arrive();
   }
   function startRun(){
     phase('run');S.lock=null;S.arm=null;
@@ -373,7 +429,8 @@ export function createHunt(g){
       if(s.trunk===true&&!s.reach&&!s.banners&&P.y>=ROAD.trunk[1]*T&&Math.abs(P.x/T-ROAD.trunk[0])<4.7){
         delete s.trunk;g.refresh();
       }
-      if(!s.waking){S.lying=1;g.lie(true)}
+      if(!s.waking&&F.child?.done&&F.dawn.flight===1&&F.line==null&&!g.gentle())startFlight();
+      else if(!s.waking){delete F.dawn.flight;S.lying=1;g.lie(true)}
       else if(s.banners){const h=spawn(440.4,ROAD.line+.3);h.fade=1;phase('watch')}
       else if(s.reach){
         // Resume on the bridge only after a completed signal. A single
@@ -386,6 +443,7 @@ export function createHunt(g){
     }
     S.clock+=dt;S.t+=dt;
     while(queue.length&&queue[0].at<=S.clock){const q=queue.shift();g.say(q.who,q.text)}
+    if(S.ph==='flight'){flight();return}
     const inst=Math.min(9,Math.hypot(P.x-S.lx,P.y-S.ly)/Math.max(dt,1e-3)/T);S.lx=P.x;S.ly=P.y;
     S.spd+=(inst-S.spd)*Math.min(1,dt*5);
     if(S.rolled>0)S.rolled-=dt;
@@ -451,8 +509,12 @@ export function createHunt(g){
       h.near=1;extend(P.x/T,P.y/T,Math.min(1,.12+k*.88));g.dread(1);
       if(k>1.02||S.answered==='miss'&&k>.9)hurt('It’s got your ankle! Cut at the white joint.');
     }else if(S.ph==='down'){
-      h.near=.4;
-      if(S.t>1.25){
+      const t=S.t+S.lead,out=Math.min(1,t/MISS.strike);
+      h.near=t<MISS.held?1:Math.max(.4,1-(t-MISS.held));
+      if(!S.struck&&t>=MISS.strike)strike();
+      if(t<MISS.let)extend(P.x/T,P.y/T,t<MISS.held?S.reachFrom+(1-S.reachFrom)*out*out:1-ease(MISS.held,MISS.let,t));
+      else S.arm=null;
+      if(t>MISS.end){
         phase(S.rolledOnce?'cut':'roll');S.answered='';h.x=P.x;h.y=P.y-(S.rolledOnce?3.7:4.4)*T;prompt(S.ph);g.sfx('roar');
       }
     }else if(S.ph==='sever'){
@@ -471,18 +533,31 @@ export function createHunt(g){
   function cam(){
     if(!S.on)return null;
     const h=S.h,px=P.x/T,py=P.y/T;
+    if(S.ph==='flight'){
+      const u=Math.min(1,Math.max(0,(S.t-3.98)/1.68)),settle=u*u*(3-2*u);
+      return {id:'wake',at:{x:px,y:py},yaw:.5+.4*(1-settle),dist:4.1-settle,
+        pitch:.13+.17*settle,y:1.06-.71*settle,low:1,rim:2.8,snap:1};
+    }
     if(S.climb){
       if(g.gentle())return {id:'climb',at:{x:px,y:py},yaw:.95,dist:4.1,pitch:.16,y:1.39,low:1};
       const u=S.vault;
       return {id:'climb',at:{x:px,y:py*.68+(ROAD.trunk[1]-1.15)*.32},snap:1,
         yaw:1.28+.39*u,dist:3.45-.4*u,pitch:.22,y:.89+.88*S.lift,low:1,rim:4.5,lift:S.lift};
     }
-    if(!seen().waking&&!document.getElementById('forestScene'))return {id:'wake',at:{x:px,y:py},yaw:.5,orbit:.03,dist:3.1,pitch:.3,y:.35,low:1};
+    if(!seen().waking&&!document.getElementById('forestScene'))return {id:'wake',at:{x:px,y:py},yaw:.5,orbit:.03,dist:3.1,pitch:.3,y:.35,low:1,rim:2.8};
     if(!h)return null;
     if(S.ph==='glance')return {id:'huntGlance',at:{x:(px*.55+h.x/T*.45),y:(py*.55+h.y/T*.45)},yaw:Math.PI+.28,dist:5.2,pitch:.06,y:1.4,low:1};
     if(S.ph==='rise')return {id:'huntRise',at:{x:h.x/T,y:h.y/T+1.4},yaw:.22,dist:6.35-Math.min(1,S.t*.5),pitch:-.04,y:1.8,low:1,gnd:1,rim:2.7};
-    if(S.ph==='roll'||S.ph==='down')return {id:'huntRoll',at:{x:px+.1,y:py-1.3},yaw:.3,dist:5.5,pitch:.07,y:1.55,low:1,rim:1.85};
-    if(S.ph==='cut')return {id:'huntCut',at:{x:px+.15,y:py-.75},yaw:.42,dist:5.25,pitch:.04,y:1.49,low:1,rim:3.8};
+    // Move in with the falling shoulder, then return before the next ring.
+    if(S.ph==='down'&&!g.gentle()){
+      const t=S.t+S.lead,w=ease(MISS.strike,1.14,t)*(1-ease(1.52,MISS.end,t));
+      const cut=S.rolledOnce;
+      return {id:cut?'huntCut':'huntRoll',at:{x:px+(cut ? .15:.1)*(1-w),y:py-(cut ? .75:1.3)*(1-w)},
+        yaw:(cut ? .42:.3)+.7*w,dist:(cut?5.25:5.5)-2.46*w,pitch:(cut ? .04:.07)+.09*w,
+        y:(cut?1.49:1.55)-.93*w,low:1,rim:(cut?3.8:1.85)+3.6*w,snap:1};
+    }
+    if(S.ph==='roll'||S.ph==='down'&&!S.rolledOnce)return {id:'huntRoll',at:{x:px+.1,y:py-1.3},yaw:.3,dist:5.5,pitch:.07,y:1.55,low:1,rim:1.85};
+    if(S.ph==='cut'||S.ph==='down')return {id:'huntCut',at:{x:px+.15,y:py-.75},yaw:.42,dist:5.25,pitch:.04,y:1.49,low:1,rim:3.8};
     if(S.ph==='sever'&&!g.gentle()){
       // Cut only after the player's strike lands. Return to the chase on its existing beat.
       // Stay on the child's side of the axis. Frame the struck joint in
@@ -508,7 +583,7 @@ export function createHunt(g){
     climbing:()=>!!S.climb,
     /* the knee: they limp until there is something to run from */
     pace:()=>S.on&&!S.ph?.7:1,
-    view(){const F=f();return onLongRoad(F)?{held:held(),seen:F.seen||{},arm:S.arm,lift:S.lift||0,vault:S.vault||0,ph:S.ph,t:S.t}:null}};
+    view(){const F=f();return onLongRoad(F)?{held:held(),seen:F.seen||{},arm:S.arm,cutNext:!!S.rolledOnce,miss:S.ph==='down'?missPose(S.t+S.lead,g.gentle()):null,lift:S.lift||0,vault:S.vault||0,ph:S.ph,t:S.ph==='down'?S.t+S.lead:S.t}:null}};
 }
 
 /* The fallen cedar is solid for good. The gap past its crown is not. */

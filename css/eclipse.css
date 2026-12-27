@@ -1546,6 +1546,10 @@ body #bCrouch.boxing.parryReady{
 #sceneCue b{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background:#17121c;font:600 15px Cinzel,Georgia,serif;letter-spacing:.05em}
 #sceneCue:active b{background:#604051}
 @media (max-height:480px){#sceneCue{width:88px;height:88px}}
+#sceneCue.flightSkip{top:auto;bottom:calc(var(--sb,0px) + 64px);right:calc(var(--sr) + 12px);transform:none;
+  width:62px;height:44px;padding:0;border-radius:3px;background:#120e19b8}
+#sceneCue.flightSkip b{background:none;font-size:13px}
+#sceneCue.flightSkip:active{background:#604051}
 
 /* Keep the book distinct from the action that advances tonight's story. */
 body.r3d.forestPath.beforeSword #hud #btns #bSeal{display:none!important}

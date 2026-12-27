@@ -27,19 +27,36 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
   const {seen,dawn}=JSON.parse(localStorage.getItem('pocketrealms.save.v2')).stats.lostForest;
   return {ph,t,miss,bridge,x:P.x/16,y:P.y/16,hp:P.hp,xp:P.xp,wood:P.inv.wood,seen,beat:dawn.huntBeat,reply:dawn.bridgeReply};
  });
+ const contact=async()=>p.evaluate(()=>{
+  const {T,chars,gy}=__r3,rig=chars.get(__game.P).ch;
+  const joint=name=>rig.bones['DEF-'+name].getWorldPosition(new T.Vector3());
+  const above=b=>b.y-gy(b.x*16,b.z*16);
+  const palm=joint('handL'),knee=joint('shinL');
+  return {left:above(joint('footL')),right:above(joint('footR')),knee:above(joint('shinR')),
+    gap:palm.distanceTo(knee),hip:above(joint('hips'))};
+ });
+ const checkBrace=async()=>{
+  const {left,right,knee,gap,hip}=await contact();
+  assert.ok([left,right,knee].every(y=>y>0&&y<.115),'boots or knee off the road');
+  assert.ok(gap<.06&&hip<.32,'hand missed the knee or hips stayed upright');
+ };
  const approach=async y=>p.evaluate(y=>{Object.assign(__game.P,{x:440.5*16,y:y*16})},y);
  try{
   await load(null,'rise');
   const before=await read();
-  await wait('roll',1.08);await p.tap('#huntCue');
+  await wait('roll',1);await wait('down',1.25);await checkBrace();await shot('portrait-brace');
+  const rolled=await read();
+  assert.equal(rolled.miss,1);
+  assert.ok(rolled.hp<before.hp);
+  await wait('roll',1.25);await p.tap('#huntCue');
   assert.equal((await read()).beat,'cut');
   await load(wide,'rise');await wait('cut',.94);await p.waitForSelector('#huntCue[data-ready]');await shot('wide-cut');
-  await wait('down');
-  const hit=await read();assert.ok(hit.hp<before.hp);
+  await wait('down',.97);await checkBrace();await shot('wide-brace');
+  const hit=await read();assert.ok(hit.hp<rolled.hp);
   await load(portrait,'rise');await wait('cut',.48);
-  const retry=await read();assert.equal(retry.miss,1);assert.ok(Math.abs(retry.hp-hit.hp)<1);
+  const retry=await read();assert.equal(retry.miss,2);assert.ok(Math.abs(retry.hp-hit.hp)<1);
   await shot('portrait-cut');
-  await wait('cut',1.06);await p.tap('#huntCue');await wait('sever');
+  await wait('cut',1.21);await p.tap('#huntCue');await wait('sever');
   assert.equal((await read()).beat,'sever');
   await load(wide,'sever');await wait('sever',1.12);await shot('wide-sever');await wait('run');
   const run=await read();assert.equal(run.seen.reach,true);assert.equal(run.beat,undefined);

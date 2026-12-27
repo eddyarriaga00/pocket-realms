@@ -78,9 +78,12 @@ export function passage(f){
   if(f.dawn&&f.step===0){
     const road=!!f.dawn.road,stop=road?huntStop(f,roadStops):rainStops.find(s=>!f.seen?.[s.id]);
     if(stop?.id==='waking'&&f.child?.done){
+      const supper=f.child.said?.lastSupper;
+      const memory=supper==='rag'?'Last night Elias turned two floury thumbprints into an owl. You listen for his laugh.':
+        supper==='stool'?'You remember how he fixed your stool last night. “Now try.” You put a little weight on your knee.':'';
       return {...stop,lines:[
         ['bank','Under the cedars','Yesterday you were having tea with Elias. At dusk today you heard his voice calling from both ends of the trail. You ran until your knee gave out. '+(road?'There are no birches here, and no lamp. Only cedars, and an old road.':'Beyond the birches, the lamp is dark.')],
-        stop.lines[1]
+        memory&&road?['knot','A little wooden fish','You feel the chipped fin of the little wooden fish in your fist. '+memory]:stop.lines[1]
       ]};
     }
     return stop||null;
