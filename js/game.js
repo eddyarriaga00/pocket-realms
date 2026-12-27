@@ -845,7 +845,20 @@ function jump() {
   P.jx0 = P.x; P.jy0 = P.y; P.jx1 = P.x + Math.cos(a) * d; P.jy1 = P.y + Math.sin(a) * d; P.jD = P.jT = 0.44; P.jH = 1.1; P.stuck = 0; sfx('jump'); buzz(8);
 }
 // eat the best food you carry (the quick slot); the action button still eats when there is nothing else to do
-function eatBest() { if (P.dead || P.art) return; if (LIFE.eatBento() || KON.eatSnack()) { renderInv(); return; } if (!EAT_ORDER.some(eatItem)) { toast(FLOOR === 2 ? 'Nothing to eat. Hit ember bushes for emberberries or hunt boars.' : 'Nothing to eat. Hit bushes for frostberries or hunt hares.'); sfx('deny'); } renderInv(); }
+function eatBest() {
+  if(P.dead||P.art)return;
+  if(LIFE.eatBento()||KON.eatSnack()){renderInv();return}
+  eatCarriedFood();
+}
+function eatCarriedFood(){
+  const food=EAT_ORDER.find(k=>P.inv[k]>0);
+  if(food){
+    if(eatItem(food)&&earlyTrail(P.stats.lostForest))save();
+    return;
+  }
+  toast(FLOOR===2?'Nothing to eat. Hit ember bushes for emberberries or hunt boars.':'Nothing to eat. Hit bushes for frostberries or hunt hares.');
+  sfx('deny');renderInv();
+}
 // floating joystick on the move side (left, or right in the left-handed layout): it appears under your thumb, uses the same
 // curve as a controller, and its base follows a thumb that runs past 1.3x the radius. At rest a faint ring shows where it lives.
 const pad = $('#pad'), knob = $('#knob'), stick = { id: null, ox: 0, oy: 0, tilt: 0 }; let R = 50, padKey = '', paintId = null, bTap = null; const taps = new Map();
@@ -1190,7 +1203,7 @@ function renderHist() {
   const els = box.querySelectorAll('.hrows .line'); rows.forEach((l, i) => { if (l.name) els[i].querySelector('b').textContent = l.name; els[i].querySelector('span').textContent = l.msg; });
   const r = box.querySelector('.hrows'); r.scrollTop = r.scrollHeight;
 }
-const bannerQ = []; let bannerOn = false;
+const bannerQ = []; let bannerOn = false, bannerTimer;
 function banner(small, big, sub = '', cls = '', ms = 3000) { // the system message across the middle of the screen; they queue, never overwrite
   bannerQ.push([small, big, sub, cls, ms]); if (!bannerOn) nextBanner();
 }
@@ -1199,7 +1212,31 @@ function nextBanner() {
   const [small, big, sub, cls, ms] = b; bannerOn = true; el.className = ''; void el.offsetWidth;
   el.querySelector('small').textContent = small; el.querySelector('b').textContent = big; el.querySelector('span').textContent = sub;
   el.className = 'on ' + cls;
-  setTimeout(() => { el.classList.remove('on'); setTimeout(nextBanner, 450); }, bannerQ.length ? Math.min(ms, 2200) : ms);
+  bannerTimer = setTimeout(() => { el.classList.remove('on'); setTimeout(nextBanner, 450); }, bannerQ.length ? Math.min(ms, 2200) : ms);
+}
+// A detour has a different forecast and map from the opening chapters.
+// Mark only notices that expire at the story boundary. Never clear the
+// whole stack: a level, watch outcome or save warning may already follow.
+let trailNotice;
+function earlyTrail(f){
+  return f?.campaign&&f.edition===1&&!f.done&&f.step<=5&&f.mode!=='hardcore';
+}
+function earlyDetour(){
+  const f=P.stats.lostForest;
+  return f?.away&&earlyTrail(f);
+}
+function endTrailNotices(){
+  if(trailNotice===toastT)$('#toast').classList.remove('on');
+  trailNotice=undefined;
+  for(let i=bannerQ.length-1;i>=0;i--){
+    if(bannerQ[i][3]==='trailDiscovery')bannerQ.splice(i,1);
+  }
+  const banner=$('#banner');
+  if(banner.matches('.on.trailDiscovery')){
+    clearTimeout(bannerTimer);
+    banner.classList.remove('on');
+    nextBanner();
+  }
 }
 // polygon shatter: the body breaks into glowing shards that spin out and fade
 function shatter(x, y, cols, n = 22, big = false) {
@@ -2464,6 +2501,7 @@ function biomeTick(dt) {
   biomeT = 0;
   if (biomeCd <= 0 && started && !P.dead && !onForestPath()) {
     toast(`◈ ${FLOOR===1?BIOME_NAMES[b]:FLOORS[FLOOR].tiles[b]}`, 1900);
+    if(earlyDetour())trailNotice=toastT;
     biomeCd = 14;
   }
 }
@@ -4068,8 +4106,7 @@ function use(a0) {
     // before saving so the same approach cannot immediately pause it again.
     releaseControls();
     P.moving=false;P.dashT=P.vx=P.vy=0;
-    leaveFieldCombat(f);
-    f.away=false;trailOwner=null;
+    rejoinTrail(f);trailOwner=null;
     keepToForest(true);
     if(markOf()?.field==='storyRoad')setMark(null);
     document.body.classList.add('forestPath');
@@ -4445,9 +4482,7 @@ function use(a0) {
     P.inv.wood--; const was = a.fire.fuel; a.fire.fuel = Math.min(100, a.fire.fuel + 25); P.stats.fed++; sfx('build');
     burst(a.fire.x, a.fire.y - 4, '#ffb347', 10, 35, 0.5, -40); float(a.fire.x, a.fire.y - 14, was ? 'Fire fed' : 'Relit!', '#ffb347'); renderInv(); checkFeats(); save(); return;
   }
-  if (EAT_ORDER.some(eatItem)) return;
-  { toast(FLOOR === 2 ? 'Nothing to eat. Hit ember bushes for emberberries or hunt boars.' : 'Nothing to eat. Hit bushes for frostberries or hunt hares.'); sfx('deny'); }
-  renderInv();
+  eatCarriedFood();
 }
 
 // what each food does: [food, hp, colour, warmth]; the use button eats the best one you have
@@ -4471,13 +4506,24 @@ function foodEffect(k){
     Math.min(100-P.warm,warm)
   ];
 }
+function foodLabel(delta){
+  return delta.map((d,i)=>d?(d>0?'+':'')+Math.sign(d)*Math.ceil(Math.abs(d))+' '+['food','HP','warmth'][i]:'').filter(Boolean).join(' · ');
+}
+function canEat(k,delta){
+  if(k==='tonic')return delta[1]>0;
+  return !earlyTrail(P.stats.lostForest)||delta.some(gain=>gain>0);
+}
 function eatItem(k) {
   if (!FOOD[k] || !(P.inv[k] > 0) || P.dead) return false;
-  const [food,hp,warm]=foodEffect(k);
-  if(k==='tonic'&&hp<=0)return false;
+  const delta=foodEffect(k);
+  const [food,hp,warm]=delta;
+  if(!canEat(k,delta)){
+    toast('Save it for later. This won’t help you right now.');
+    sfx('deny');return false;
+  }
   P.inv[k]--;
   P.food+=food; P.hp+=hp; P.warm+=warm;
-  const label=k==='tonic'?'+'+Math.ceil(hp)+' HP':
+  const label=earlyTrail(P.stats.lostForest)?foodLabel(delta):k==='tonic'?'+'+Math.ceil(hp)+' HP':
     (k==='meat'||k==='fish'?'raw... ':'')+'+'+Math.ceil(food)+' food'+(warm?' · warm':'');
   float(P.x,P.y-20,label,FOOD[k][2]);sfx('eat');
   if(k==='tonic')burst(P.x,P.y-12,'#ff8a8a',12,40,0.6,-30);
@@ -7678,8 +7724,8 @@ const MENU = {
       const [d, w] = ITEM_INFO[itemSel] || ['', ''], n = P.inv[itemSel] || 0, food = FOOD[itemSel];
       const uses = fieldRecipes().filter(r=>r.cost[itemSel] && !r.once?.());
       const delta=food&&foodEffect(itemSel);
-      const effect=food&&delta.map((d,i)=>d?(d>0?'+':'')+Math.sign(d)*Math.ceil(Math.abs(d))+' '+['food','HP','warmth'][i]:'').filter(Boolean).join(' · ');
-      const usable=n&&(itemSel!=='tonic'||delta[1]>0);
+      const effect=food&&foodLabel(delta);
+      const usable=n&&food&&canEat(itemSel,delta);
       det = `<div class="idet box">${img(itemSel)}<div><b>${ITEM_NAMES[itemSel]} <span style="color:var(--mute)">×${n}</span></b><p>${d}</p><small>${w}</small>${food ? `<strong class="effect">${effect || "Already full"}</strong>` : ""}</div>${food ? `<button class="btn" data-eat="${itemSel}" ${usable ? '' : 'disabled'}>${itemSel==='tonic'?'Drink':'Eat'}</button>` : ''}</div>
       <div class="uses">${n && droppable.has(itemSel)?`<button class="placeItem" data-placeitem="${itemSel}">Drop one</button><button data-field="star/${itemSel}" aria-pressed="${!!P.stats.fieldNotes?.stars?.[itemSel]}">${P.stats.fieldNotes?.stars?.[itemSel]?'★ Starred':'☆ Star'}</button>`:''}${gatherTypes.includes(itemSel)?`<button data-findmat="${itemSel}">⌖ Find nearby</button>`:''}${uses.map(r=>`<button data-recipe="${r.id}">${r.name} ›</button>`).join('')}</div>`;
     }
@@ -8278,8 +8324,12 @@ function updateFront(dt) {
       const line = ({Snow:'Snow is falling.',Mist:'Mist settles in. Creatures notice you later.', Thunderstorm:'Thunderstorm approaching. Watch for purple rings outside the ward.',
         Rain:'Steady rain. Crops grow faster and fish bite sooner.', Showers:'Showers rolling in. Good time to fish.',
         Clear:'The sky clears.', Breezy:'A fresh breeze picks up.', Blizzard:'Blizzard rolling in. Find warmth.'})[next.kind];
-      if(!childActive())chat('', line, 'sys');
-      if (clock.storm || clock.blizzard) toast(line,3200);
+      const detour=earlyDetour();
+      if(!childActive())chat('',line,detour?'sys fieldWarning':'sys');
+      if(clock.storm||clock.blizzard){
+        toast(line,3200);
+        if(detour)trailNotice=toastT;
+      }
     }
   }
   const f = clock.front, k = Math.min(1, dt * .65);
@@ -9141,7 +9191,7 @@ function checkRegion(dt) {
   list.push(k); const all = regions().length;
   if (list.length === 1) return; // the land you arrive in is found for free
   gainXP(20 + FLOOR * 10); sfx('quest');
-  banner(`DISCOVERED · ${list.length} / ${all}`, r.name.toUpperCase(), list.length === all ? `Every land on ${FLOORS[FLOOR].name} is on your map.` : `+${20 + FLOOR * 10} XP`, '', 2400);
+  banner(`DISCOVERED · ${list.length} / ${all}`, r.name.toUpperCase(), list.length === all ? `Every land on ${FLOORS[FLOOR].name} is on your map.` : `+${20 + FLOOR * 10} XP`, earlyDetour()?'trailDiscovery':'', 2400);
   checkFeats(); save(); /* the banner announces it; no second line in the chat feed */
 }
 
@@ -9756,8 +9806,7 @@ $('#journal').addEventListener('click', e => { const t = e.target;
       forestPlace(440.5*T,203*T);showForest();return;
     }
     if(f.away){
-      leaveFieldCombat(f);
-      f.home={x:P.x,y:P.y};f.away=false;
+      f.home={x:P.x,y:P.y};rejoinTrail(f);
       const at=f.storyPlace||{x:440.5*T,y:214.5*T};
       forestPlace(at.x,at.y);
       if(f.campaign){
@@ -12370,6 +12419,22 @@ function fieldCombat(){
 function fieldEventActive(f){
   return f?.away&&f.mode!=='hardcore'&&(rift||SPIRE.active||WB.fight||RMPG.on||rivals.fighting);
 }
+// A held page pauses the world before the next clock tick. Both a
+// cold load and an on-foot return need the story sky before that page.
+function restoreTrailSky(f){
+  advanceStoryClock(clock,f,childActive()?childBeat():null,chapterHours[f.step],0,STUDIO);
+  updateFront(0);
+  clock.intensity=clock.front.rain;
+  clock.mist=clock.fog?1:0;
+  if(!clock.rain)r3?.stopRain?.();
+}
+function rejoinTrail(f){
+  leaveFieldCombat(f);
+  f.away=false;
+  if(!earlyTrail(f))return;
+  endTrailNotices();
+  restoreTrailSky(f);
+}
 // A return is not a kill. Retire roaming foes without triggering drops,
 // hunt credit or site cooldowns. Scripted actors have their own lifecycles.
 function leaveFieldCombat(f){
@@ -14387,6 +14452,7 @@ function beginJourney() {
       $('#bPhone').setAttribute('aria-label','Journal and pack');
     }
     if(onForestPath()){
+      if(had&&earlyTrail(P.stats.lostForest))restoreTrailSky(P.stats.lostForest);
       document.body.classList.add('forestPath');
       if(childActive())setTimeout(childResume,0);
       $('#bPhone').setAttribute('aria-label','Settings and backpack');

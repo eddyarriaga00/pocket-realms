@@ -6080,6 +6080,11 @@ export async function createR3D(G) {
   api.selfie = on => { const pc = chars.get(G.P), a = G.P.angle; cam.yawTo = pc ? pc.yaw + (on ? 0 : Math.PI) : Math.atan2(-Math.cos(a), -Math.sin(a)) + (on ? Math.PI : 0); cam.pitchTo = on ? 0.2 : 0.46; cam.spin = 0; cam.pY = cam.pP = 0; cam.follow = 0; cam.manualAt = performance.now(); };
   let postForce = false; api.postOn = () => { if (post) post.on = true; postForce = true; };
   api.pdGhosts = () => pdGhosts.length;
+  // Stop a departed storm at a story cut. Wet ground dries normally.
+  api.stopRain=()=>{
+    rainK=0;rainL.visible=false;splM.count=0;
+    for(const q of spl)q.t=1;
+  };
   api.rainDbg = () => ({ post: !!post, sat: post && post.U.sat.value, pdu: post && post.U.pd.value, gpd: G.pd, vis: rainL.visible, k: rainK, wet: WET.value, op: rU.uOp.value, d0: drops[0], spl: splM.count, ind: G.indoor, rain: G.clock.rain });
   api.wbDbg = () => { if (!wbFx) return null; let n = 0; const names = []; wbFx.g.traverseVisible(o => { if (o.isMesh || o.isLine || o.isSprite) { n++; names.push(o.type); } }); return { n, near: wbFx.near, d: Math.hypot(G.wboss.x - tgt.x, G.wboss.y - tgt.z), names: names.join(',') }; };
   api.scene = scene; api.camera = camera; api.T = T; api.R = R; api.hRaw = hRaw;

@@ -57,12 +57,22 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         if(ferry)assert.equal(held.line,1);
         else assert.equal(held.child.seen['2.0'],1);
         await p.evaluate(({x,y})=>{Object.assign(__game.P,{x,y,swim:false})},pin);
+        if(ferry){
+          await p.evaluate(()=>Object.assign(__game.clock,{day:2,t:.53,raidRoll:true}));
+          await p.waitForFunction(()=>__game.clock.storm&&__r3.rainDbg().vis);
+        }
         await p.tap('#bUse:has-text("Resume story")');
         for(const size of [null,portrait]){
           if(size)await start(size);
           await p.waitForFunction(s=>document.querySelector('#forestScene[open] p')?.innerText.includes(s),expected);
           const f=await read();
           assert.ok(!f.away&&!f.storyPlace);
+          if(ferry){
+            assert.deepEqual(await p.evaluate(()=>{
+              const c=__game.clock;
+              return [c.season,c.front?.kind,c.storm,__r3.rainDbg().vis];
+            }),['Winter','Snow',false,false],'Keep the first frost during the interrupted ferry choice');
+          }
           if(!ferry){
             assert.equal(f.child.beat,beat);
             assert.equal(f.child.said[id],answer);

@@ -180,15 +180,39 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         assert.equal(district(440,250).name,'The South Meadow');
         assert.equal(district(444,205).name,'The Lost Forest');
         assert.equal(district(470,209).name,'The Eastern Shore');
+        // Move the isolated free-roam clock from clear to storm while
+        // discovering the shore. The story is already in the first snow.
+        await p.evaluate(()=>Object.assign(__game.clock,{day:2,t:.4,raidRoll:true}));
+        await p.waitForFunction(()=>__game.clock.front.kind==='Clear');
         await move(442,209.1);await whistle('Ride Kasumi');
         await p.waitForFunction(()=>__game.P.riding&&!__game.P.mount);
-        await move(453.8,207.5);await whistle('Dismount');
+        await move(453.8,207.5);
+        await p.waitForFunction(()=>document.querySelector('#banner.on b')?.innerText.toLowerCase().includes('eastern shore'));
+        await whistle('Dismount');
         await p.waitForFunction(()=>!__game.P.riding&&!__game.P.mount);
         await p.setViewportSize({width:435,height:640});
-        await move(444.15,206.1);await use('Resume story');
+        await move(444.15,206.1);
+        await p.evaluate(()=>{__game.clock.t=.53});
+        await p.waitForSelector('#subs .line:has-text("Thunderstorm approaching")');
+        await p.waitForFunction(()=>__r3.rainDbg().vis&&__game.clock.storm);
+        const progress=()=>p.evaluate(()=>{
+          const {P}=__game;
+          return [P.lvl,P.xp,P.stats.disc[1].slice()];
+        });
+        const discovery=await progress();
+        await use('Resume story');
         await p.waitForSelector('#bUse:has-text("Tend")');
         await p.waitForSelector('#bRide',{state:'hidden'});
         await carrying(true);
+        await p.waitForFunction(()=>__game.clock.front.kind==='Snow');
+        assert.deepEqual(await p.evaluate(()=>{
+          const {vis,spl}=__r3.rainDbg();
+          return [vis,spl,__game.clock.storm,__game.clock.intensity];
+        }),[false,0,false,0],'No thunderstorm under the first snow');
+        assert.deepEqual(await progress(),discovery,'Keep the shore and its XP');
+        assert.doesNotMatch(await p.innerText('#subs'),/Thunderstorm/);
+        assert.equal(await p.locator('#banner.on:has-text("Eastern Shore")').count(),0);
+        assert.equal(await p.locator('#toast.on:has-text("Thunderstorm")').count(),0);
         await profileDelivery();
         if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/bucket-resume.jpg'});
         await use('Tend');

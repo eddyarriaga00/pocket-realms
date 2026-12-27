@@ -91,6 +91,15 @@ const { webkit } = require('playwright'),
     // second page must remain separate from the outdoor winter quest.
     await spot(1.3,4.12);
     await p.evaluate(()=>{const {P}=__game;P.hp=P.maxHp;P.warm=100});
+    await p.evaluate(()=>{__game.P.food=100});
+    await p.tap('#bEat');
+    assert.equal(await p.evaluate(()=>__game.P.inv.berry),3,'Keep food when nothing can improve');
+    await p.evaluate(()=>{__game.P.food=54});
+    await p.tap('#bEat');
+    assert.deepEqual(await p.evaluate(()=>{
+      const slot=JSON.parse(localStorage.getItem('pocketrealms.save.v2'));
+      return [__game.P.inv.berry,slot.inv.berry,slot.food];
+    }),[2,2,68],'Checkpoint one useful bite before leaving the cottage');
     await tap('Rest');
     assert.equal(await p.evaluate(()=>__game.P.stats.lostForest.cottageRest?.Rest),undefined);
     await p.evaluate(()=>Object.assign(__game.P,{hp:60,warm:53}));
@@ -114,6 +123,7 @@ const { webkit } = require('playwright'),
     await p.reload();
     await p.setViewportSize({width:640,height:435});
     await enter();
+    assert.equal(await p.evaluate(()=>__game.P.inv.berry),2);
     await p.waitForSelector('#quest:has-text("From his pillow")');
     await spot(1.3,4.12);
     assert.equal(await p.evaluate(()=>__game.ROOM.action()?.k),undefined);
