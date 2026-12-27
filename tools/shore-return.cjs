@@ -4,7 +4,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
 (async()=>{
   const browser=await webkit.launch({executablePath:process.env.WEBKIT});
   try{
-    const scenarios=['rail','hum','ferry','stale'];
+    const scenarios=['spring','rail','hum','ferry','stale'];
     const selected=process.argv.slice(2);
     for(const id of selected)assert.ok(scenarios.includes(id),'Unknown scenario '+id+'. Set the server via BASE.');
     for(const id of selected.length?selected:scenarios){
@@ -14,7 +14,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       p.setDefaultTimeout(20000);
       p.on('pageerror',e=>errors.push(e.message));
       p.on('console',m=>{if(/frame failed|save could not|shader error/i.test(m.text()))errors.push(m.text())});
-      await p.route('https://**',r=>r.abort());
+      await p.route('https://**',r=>r.request().url().startsWith(process.env.BASE+'/')?r.continue():r.abort());
       await p.addInitScript(id=>{
         const key='pocketrealms.save.v2';
         if(localStorage.getItem(key))return;
@@ -22,6 +22,12 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         const lostForest={campaign:true,edition:1,age:12,step:5,mode:'standard',line:1,
           dialogueStop:rail?'mareCare':'wreck',interlude:!rail,away:id==='ferry',
           seen:stale?{wreck:'steps'}:{mareWater:true},dawn:{intro:1,road:1,trust:{Kasumi:'1'},firstBridge:'mine'}};
+        if(id==='spring'){
+          delete lostForest.line;delete lostForest.dialogueStop;
+          Object.assign(lostForest,{interlude:false,cuts:3,seen:{farewell:'wick'}});
+          lostForest.dawn.mareAt={x:472.2,y:217.2};
+        }
+        if(rail)lostForest.dawn.mareAt=id==='hum'?[444.7,205.1]:{x:472.2,y:217.2};
         localStorage.setItem(key,JSON.stringify({v:3,wv:3,name:'Aster',x:(rail?444.7:472.2)*16,y:(rail?205.1:217.2)*16,
           hp:77,maxHp:100,food:90,warm:100,inv:{wood:7},lvl:6,floor:1,t:.31,day:2,stats:{lostForest}}));
       },id);
@@ -67,7 +73,25 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       };
       await p.goto((process.env.BASE||'http://127.0.0.1:8203')+'/play.html');
       await start();
+      if(id==='spring'){
+        await move(443.4,213.2);
+        await use('Fill');
+        await p.waitForSelector('#forestScene:has-text("first frost")');
+        assert.equal((await read()).dawn.mareAt,undefined);
+        await next();
+        await frame('Kasumi muzzle',[0,.04,.1],'reply');
+        await p.setViewportSize({width:435,height:640});
+        await p.reload();await start();
+        await frame('Kasumi muzzle',[0,.04,.1],'resumed');
+        assert.match(await p.innerText('#forestScene p'),/white flame/);
+        await next();
+        await p.waitForSelector('#quest:has-text("near side")');
+        assert.equal((await read()).seen.mareWater,true);
+        assert.deepEqual(errors,[]);
+        console.log('spring passed');await p.close();continue;
+      }
       if(id==='rail'||id==='hum'){
+        assert.equal((await read()).dawn.mareAt,undefined);
         await frame('Kasumi muzzle',[0,.04,.1],'mare');
         const hum=id==='hum';
         await p.tap('#forestScene footer button:has-text("'+(hum?'Hum':'palm')+'")');

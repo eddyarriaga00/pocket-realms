@@ -239,3 +239,25 @@ import {landmarkNote} from '../js/eclipse/atlas.js';
   assert.match(findScene({find:bed},f).lines[1][1],/his pillow/);
   assert.match(findScene({find:'keeperHome:brew'},f).lines[0][2],/One curl/);
 }
+
+// The two Kasumi cameras consume different save shapes. Preserve an actual
+// dismount on the eastern trail until a specific shot takes over at the rail.
+{
+  const {restoreSettlement,waitingMare}=await import('../js/eclipse/settlement.js');
+  for(const mareAt of [[461.6,210.2],{x:'461.6',y:'210.2'}]){
+    const f={edition:1,step:5,age:12,dawn:{road:1,mareAt},seen:{mareCare:'hum'},child:{mareAt}};
+    restoreStoryCursor(f,498);
+    restoreSettlement(f);
+    assert.deepEqual(waitingMare(f),{x:461.6,y:210.2});
+    assert.deepEqual(f.child.mareAt,[461.6,210.2]);
+    f.dialogueStop='mareCare';
+    restoreSettlement(f);
+    assert.equal(waitingMare(f).x,461.6);
+  }
+  for(const mareAt of [{},{x:null,y:205},['',203],['bad',200],[472],[-1,220],[498,230]]){
+    const f={edition:1,step:5,dawn:{mareAt},child:{mareAt}};
+    restoreStoryCursor(f,498);
+    assert.equal(f.child.mareAt,undefined);
+    assert.equal(waitingMare(f).x,444.7);
+  }
+}

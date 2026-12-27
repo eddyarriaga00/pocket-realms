@@ -306,9 +306,27 @@ export const trail=[
   ]}
 
 ];
+// Childhood stores tile pairs, the later road stores named coordinates.
+// Repair the save once before either the camera or the horse reads it.
+function restoreMare(record,pair,size){
+  const pos=record?.mareAt;
+  if(pos==null)return;
+  const coord=v=>typeof v==='string'&&v.trim()?Number(v):v;
+  const x=coord(Array.isArray(pos)?pos[0]:pos.x);
+  const y=coord(Array.isArray(pos)?pos[1]:pos.y);
+  if(!Number.isFinite(x)||!Number.isFinite(y)||x<0||y<0||x>=size||y>=size){
+    delete record.mareAt;
+    return;
+  }
+  record.mareAt=pair?[x,y]:{x,y};
+}
 // Run before per-chapter recovery. Saves allow a cursor one past the last
 // scene, but the last scene also owns the college hall and field report.
-export function restoreStoryCursor(f){
+export function restoreStoryCursor(f,size=Infinity){
+  if(!f.done&&f.edition===1){
+    if(f.child&&!f.child.done)restoreMare(f.child,true,size);
+    if(f.step===5)restoreMare(f.dawn,false,size);
+  }
   if(f.college&&f.step>=trail.length-1){
     // Admission is written just before the chapter closes. A stale dialogue
     // page here blocks keyboard input and keeps menus paused after closing.

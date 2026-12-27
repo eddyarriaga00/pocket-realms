@@ -4281,7 +4281,7 @@ function use(a0) {
       const destination=passage(f);
       if(destination){
         if(destination.id==='lastMeal')forestPlace(414.55*T,196.5*T);
-        if(f.dawn && ['railHome','mareCare'].includes(destination.id)) delete f.dawn.mareAt;
+        if(f.dawn && ['railHome','mareCare','mareWater'].includes(destination.id)) delete f.dawn.mareAt;
         if(f.step===1)delete f.supperWalk;
         f.interlude=true;f.line=0;showForest();return;
       }
@@ -12156,7 +12156,7 @@ function load() {
     // Earlier childhood saves can carry the bridge choice only on the child.
     const forest=P.stats.lostForest, bridge=forest?.child?.said?.firstBridge;
     if(forest?.campaign){
-      restoreStoryCursor(forest);
+      restoreStoryCursor(forest,N);
       const h=forest.household;
       resumeCellarQuestion=s.cellarQuestion===true&&forest.edition===1&&forest.step===1&&
         !forest.away&&!forest.done&&forest.seen?.measure&&h?.thread===3&&!h.escape&&

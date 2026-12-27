@@ -81,6 +81,9 @@ function restoreRoadPage(f){
     delete f.line;delete f.interlude;delete f.dialogueStop;
     return;
   }
+  // Match the live approach. A pending rail shot must not frame the last
+  // dismount point. Completed choices have already returned above.
+  if(id==='mareCare'||id==='railHome'||id==='mareWater')delete f.dawn.mareAt;
   if(f.step===5&&f.winter?.active)f.winter.active=false;
   f.interlude=true;
   f.line=Number.isInteger(+f.line)&&+f.line>=0?+f.line:0;
