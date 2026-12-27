@@ -528,7 +528,10 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
       line='The porter lays a brass key across a sealed envelope. “First lesson. Open it without leaving a mark on the key.”';
     if(part.id==='measure'&&state.line===part.lines.length-1)d.dataset.inspect='notch';
     if(part.id==='waymark')d.dataset.inspect=state.line?'waymarkBack':'waymark';
-    if(state.step===0&&part===trail[0])openingMemory(d,state.line);
+    if(state.step===0&&part===trail[0]){
+      const visibleClock=state.campaign&&state.edition===1&&state.mode!=='hardcore';
+      openingMemory(d,state.line,visibleClock?sceneSeconds:null);
+    }
     if(part.id==='farewell'&&!state.response&&state.signalled&&state.line===0)
       line=state.slack?(state.tableAge===12?'You give him time to put the kettle down. Across the clearing, the kitchen light sinks below the sill.':
         state.tableAge===7||state.practiced?'You keep a little loop round your finger, the way he does. The kitchen light sinks below the sill.':

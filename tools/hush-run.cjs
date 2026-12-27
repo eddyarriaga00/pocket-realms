@@ -12,7 +12,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       const errors=[];
       p.on('pageerror',e=>{console.error(e.message);errors.push(e.message)});
       p.on('console',m=>{if(/frame failed|checkpoint failed|shader error/i.test(m.text()))errors.push(m.text())});
-      await p.route('https://**',r=>r.abort());
+      await p.route('https://**',r=>r.request().url().startsWith(process.env.BASE+'/')?r.continue():r.abort());
       await p.route('**/js/game.js*',async r=>{
         const response=await r.fetch();
         await r.fulfill({response,body:await response.text()+`
@@ -104,6 +104,22 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         assert.ok(hold.L[0]<0&&hold.R[0]>0&&hold.L[1]>hold.R[1]);
         assert.ok(hold.L[2]>.045&&hold.R[2]>.045);
         await snap('hold');
+        // Suspend between the first word and the end of the rock. Even a
+        // throttled tab can run timers before WebKit gives it another frame.
+        const suspend=hidden=>p.evaluate(hidden=>{
+          if(hidden)Object.defineProperty(document,'hidden',{value:true,configurable:true});
+          else delete document.hidden;
+          document.dispatchEvent(new Event('visibilitychange'));
+          return [carryTest.ch.hush,document.querySelector('#subs .in:last-child')?.innerText];
+        },hidden);
+        const before=await suspend(true);
+        assert.match(before[1],/Hush/i);
+        await p.waitForTimeout(5200);
+        const after=await suspend(false);
+        console.log(layout,'cradle visibility',before,after);
+        await snap('foreground');
+        assert.deepEqual(after,before,'The line of dialogue should pause with the cradle');
+        if(process.env.CRADLE_ONLY){assert.deepEqual(errors,[]);continue}
         await p.waitForFunction(()=>carryTest.ch.hush<=0);
         assert.equal(await p.evaluate(()=>carryTest.ch.replyT),0);
         if(wide)assert.equal((await read()).stance,'crouch');
@@ -213,7 +229,13 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
           await use('Strike echo');
           assert.equal(await p.evaluate(()=>carryTest.ch.counters),2);
         }else await p.evaluate(()=>carryTest.atGate());
+        await p.waitForFunction(()=>!carryTest.ch.hunter&&carryTest.ch.fade);
+        await suspend(true);
+        await p.waitForTimeout(900);
+        assert.equal(await p.evaluate(()=>carryTest.ch.fade),true,'The next morning started in the background');
+        await suspend(false);
         await p.waitForFunction(()=>!carryTest.ch.hunter&&!carryTest.ch.fade);
+        await p.waitForSelector('#storyFade',{state:'detached'});
         assert.ok(await p.evaluate(()=>!carryTest.ch.cutOn&&!__game.P.stats.lostForest.child.echo));
         console.log(layout,'crossing completed after',needed,'strikes');
         assert.deepEqual(errors,[]);

@@ -18,7 +18,7 @@ const watch=require('./insert-helper.cjs');
       page.setDefaultTimeout(16000);
       page.on('pageerror',e=>errors.push(e.message));
       page.on('console',m=>{if(/frame failed|shader error|save could not/i.test(m.text()))errors.push(m.text())});
-      await page.route('https://**',r=>r.abort());
+      await page.route('https://**',r=>r.request().url().startsWith(process.env.BASE+'/')?r.continue():r.abort());
       await page.addInitScript(({test,beat,age,to})=>{
         const key='pocketrealms.save.v2';
         if(localStorage.getItem(key))return;
@@ -65,6 +65,21 @@ const watch=require('./insert-helper.cjs');
           assert.equal((await read()).beat,beat);
         }
         if(!test.startsWith('old'))await page.locator('#bUse').filter({hasText:b.verb}).tap();
+        if(b.sit&&!test.startsWith('old')){
+          await page.waitForFunction(()=>__game.P.sit?.step);
+          await page.evaluate(()=>{
+            Object.defineProperty(document,'hidden',{value:true,configurable:true});
+            document.dispatchEvent(new Event('visibilitychange'));
+          });
+          await page.waitForTimeout(1900);
+          assert.equal(await panel.count(),0,'The lesson opened while the phone was asleep');
+          await page.evaluate(()=>{
+            delete document.hidden;
+            document.dispatchEvent(new Event('visibilitychange'));
+          });
+          await panel.waitFor();
+          await snap('returned');
+        }
         if(game==='map'){
           if(test!=='oldMap'){
             await watch(page,wide?0:1,/Which bridge/);

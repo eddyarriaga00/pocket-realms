@@ -1169,6 +1169,22 @@ function toast(msg, ms = 2800, winterNotice = false) {
   clearTimeout(toastT);
   toastT = setTimeout(() => t.classList.remove('on'), ms * (SET.longMessages ? 2 : 1));
 }
+// The phone may run timers while rendering is suspended. Give these lines
+// and fades visible screen time, including frames inside a paused story page.
+const trailDelays=[];
+function afterTrailDelay(fn,ms){
+  if(!earlyTrail(P.stats.lostForest)){setTimeout(fn,ms);return}
+  trailDelays.push({fn,ms});
+}
+function advanceTrailDelays(ms){
+  // A callback can start the next fade. Its first frame is the next one.
+  for(let i=0,end=trailDelays.length;i<end;){
+    const job=trailDelays[i];
+    if((job.ms-=ms)>0){i++;continue}
+    trailDelays.splice(i,1);end--;
+    job.fn();
+  }
+}
 function chat(name, msg, cls = '') {
   // College already displays these in the field book, margin and notice
   // stack. Keep speech and warnings legible while rewards are arriving.
@@ -1190,7 +1206,12 @@ function chat(name, msg, cls = '') {
     row.dataset.k = name + '|' + msg; subs.appendChild(row); while (subs.children.length > 2) subs.firstChild.remove();
     subs.style.bottom = talk && talk.classList.contains('open') && !document.body.classList.contains('scene') ? Math.round((gameHeight - talk.getBoundingClientRect().top) / UIZ + 10) + 'px' : '';
     requestAnimationFrame(() => row.classList.add('in'));
-    setTimeout(() => { row.classList.remove('in'); setTimeout(() => row.remove(), 450); }, hold); }
+    afterTrailDelay(() => {
+      if(!row.isConnected)return;
+      row.classList.remove('in');
+      setTimeout(() => row.remove(), 450);
+    }, hold);
+  }
   chatLog.push({ name, msg, cls }); if (chatLog.length > 80) chatLog.shift(); if ($('#chatbar').classList.contains('open')) renderHist();
 }
 // chat history, shown above the input while you type; filter by channel
@@ -13316,7 +13337,14 @@ function childEnter(resuming = false, atLandmark = false){
     else if(b.repel)chat('Elias',marker?'The bridge. I know where to stand.':
       b.repel===2&&c.said?.drewHunter?'Yesterday it caught a fistful of leaves. Tonight I can choose which bank it hears.':b.call);
     else if(marker)chat('Elias',marker===1?'(low) Back at the meadow. North, little one.':'(low) Back at the mile stone. Listen for the water.');
-    else {chat('Your father','(running east, shouting) HERE! This way, you blind thing! HERE!');setTimeout(()=>{if(CH.hunter===e&&!CH.caught&&!paused&&CH.cpI===0)chat('','It hunts by ear. Slow down before it reaches you. It remembers where you stopped.','sys')},4200);}
+    else {
+      chat('Your father','(running east, shouting) HERE! This way, you blind thing! HERE!');
+      afterTrailDelay(()=>{
+        if(CH.hunter!==e||CH.caught||paused||CH.cpI!==0)return;
+        if(earlyTrail(P.stats.lostForest)&&(CH.hush>0||CH.cry||CH.warned||CH.glance>0))return;
+        chat('','It hunts by ear. Slow down before it reaches you. It remembers where you stopped.','sys');
+      },4200);
+    }
   }else if(b.drill){
     if(practice==='run'){
       forestPlace(windowGround.x*T,windowGround.z*T);
@@ -13356,10 +13384,11 @@ function storyFade(caption,fn){
   // Continuing quickly can start another fade before the previous one clears.
   const owner=d.fadeOwner={};
   requestAnimationFrame(()=>{if(d.fadeOwner===owner)d.classList.add('in')});
-  setTimeout(()=>{
+  afterTrailDelay(()=>{
+    if(d.fadeOwner!==owner)return;
     CH.fade=false;
     try{fn()}finally{
-      setTimeout(()=>{
+      afterTrailDelay(()=>{
         if(d.fadeOwner!==owner)return;
         d.classList.remove('in');
         setTimeout(()=>{if(d.fadeOwner===owner)d.remove()},600);
@@ -13575,7 +13604,9 @@ function childUse(){
     if(b.sit&&!CH.sat){ /* sit down on the cottage step beside Elias before the lesson opens */
       seatForLesson(b,false);
       rememberPractice(c,{clip:b.game==='map'?'flour':'splint'});
-      setTimeout(()=>{
+      // Only begin the shot once the seated animation has actually played.
+      if(earlyTrail(P.stats.lostForest))CH.seatTime=SET.reduceMotion?.25:1.5;
+      else setTimeout(()=>{
         if(childBeat()!==b||CH.sat!==1)return;
         CH.sat=2;
         childUse();
@@ -13588,7 +13619,7 @@ function childUse(){
 }
 function seatForLesson(b,restored){
   releaseControls();
-  CH.sat=restored?2:1;
+  CH.sat=restored?2:1;CH.seatTime=0;
   Object.assign(P,{x:b.sit[0]*T,y:b.sit[1]*T,vx:0,vy:0,jz:0,jT:0,dashT:0,pk:null,stance:'',
     angle:Math.PI/2,face:faceAngle(Math.PI/2),moving:false});
   if(!restored)sfx('rustle');
@@ -13879,6 +13910,10 @@ function childTick(dt){
   }
   if(CH.sat&&b.sit){
     P.x=b.sit[0]*T;P.y=b.sit[1]*T;P.moving=false;P.vx=P.vy=0;
+    if(CH.sat===1&&CH.seatTime>0&&(CH.seatTime-=dt)<=0){
+      CH.sat=2;
+      childUse();
+    }
     return;
   }
   if(CH.mark){markTick(dt);return}
@@ -14094,7 +14129,8 @@ function childTick(dt){
     if(crying&&(CH.cryLag-=dt)<=0){CH.decoy=null;h.echoYaw=null}
     if(cover && !CH.byWater){
       sfx('brook');
-      if(!crying)chat('Elias','(low) Let the water cover our steps. Softly now.');
+      // On the return nights Elias is alone and has a separate bridge line.
+      if(!crying&&(!b.noBaby||!earlyTrail(P.stats.lostForest)))chat('Elias','(low) Let the water cover our steps. Softly now.');
     }
     CH.byWater=cover;
     if(CH.replyT>0){
@@ -15534,6 +15570,7 @@ function runFrame(now) {
   if (started && !keeperOpen && !storyPageActive()) pollPad();
   if (ptrLocked() && (!started || P.dead || buildOn || busyUi())) document.exitPointerLock(); // a menu (which pauses the game) needs the cursor back
   const frame = clamp((now - last) / 1000, 0, 0.25); last = now;
+  if(trailDelays.length)advanceTrailDelays(frame*1000);
   if (burstCine && started && !paused) { burstTick(frame); time += frame * 0.05; }
   else if (started && !paused && !traveling) {
     const elapsed = slow > 0 ? Math.min(frame, slow) : 0;

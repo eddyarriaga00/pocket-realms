@@ -3,15 +3,15 @@
 let active=null,memory=null;
 // Old age-twelve saves have three memories before the playable trail.
 // Keep the original pagination and save cursor, including a resume mid-memory.
-export function openingMemory(dialog,page){
-  memory=page<3?{dialog,index:[0,1,5][page],t:0}:null;
+export function openingMemory(dialog,page,clock){
+  memory=page<3?{dialog,clock,index:[0,1,5][page],t:0}:null;
 }
 export function insertView(){
   const shot=currentInsert();
   if(shot)return shot;
   if(!memory)return null;
   if(!memory.dialog.open||!memory.dialog.isConnected)return memory=null;
-  memory.t=(performance.now()-memory.dialog.pageStart)/1000;
+  memory.t=memory.clock ? memory.clock(memory.dialog) : (performance.now()-memory.dialog.pageStart)/1000;
   return memory;
 }
 export function currentInsert(){
