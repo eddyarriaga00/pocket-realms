@@ -639,7 +639,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
     const birthday=state.step===14&&!state.seasons&&state.line===2?16:state.step===16&&state.line>=1?17:state.step===17&&state.line===1?18:null;
     let when='Age '+(birthday||state.age||12);
     if(state.when)when=state.when;
-    if(d.roomShot?.action==='morningTea')when=state.line?'A little later · Cottage':'At dawn · Cottage';
+    if(d.roomShot?.action==='morningTea')when=state.line?'Before you left · Cottage':'Earlier · At dawn';
     if(state.step===10&&state.dawn&&state.age===12&&state.line===2)when='First morning · Arlen Ward';
     if(part===trail[13]&&state.dawn&&state.age===12)
       when=state.line?'That evening · Infirmary':'Age 12 · Infirmary';

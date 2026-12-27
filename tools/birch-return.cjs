@@ -89,7 +89,10 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         assert.ok(Math.abs(snapshot[5]/16-440)<4&&Math.abs(snapshot[6]/16-210)<4,JSON.stringify(snapshot));
         assert.match(await page.innerText('#forestScene p'),index?(name==='west'?/counted in the cellar/:/medicine/):/two cups/);
         if(!index&&name==='west')assert.match(await page.innerText('#forestScene p'),/chipped rim.*white flame.*got home.*orange peel/);
-        assert.equal(await page.evaluate(()=>__game.room.view().L.morningTea.cloth),name==='west');
+        const tea=await page.evaluate(()=>__game.room.view().L.morningTea);
+        assert.equal(tea.cloth,name==='west');
+        assert.equal(tea.turned,name==='west','only repeat the childhood quarter turn if remembered');
+        if(index)assert.match(await page.innerText('#forestScene p'),/tea.*lamp.*red post/i);
         await page.waitForTimeout(450);
         assert.ok(await page.locator('#forestScene footer button').first().evaluate(b=>{
           const r=b.getBoundingClientRect();
@@ -97,7 +100,24 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         }));
         await shot(index?'lily':'cup');
       };
+      const visibleCups=async()=>page.waitForFunction(width=>{
+        const {scene,camera,T}=__r3;
+        if(Math.abs(camera.aspect-width/innerHeight)>.02)return false;
+        return ['Elias’s cup','Your cup'].every(name=>{
+          const cup=scene.getObjectByName(name);
+          if(!cup?.visible)return false;
+          const bounds=new T.Box3().setFromObject(cup).applyMatrix4(camera.projectionMatrix.clone().multiply(camera.matrixWorldInverse));
+          return bounds.min.x>-.99&&bounds.max.x<.99&&bounds.min.y>-.2&&bounds.max.y<.8;
+        });
+      },page.viewportSize().width,{timeout:3000});
       await table(0);
+      await visibleCups();
+      if(wide){
+        await page.setViewportSize({width:390,height:844});
+        await visibleCups();
+        await shot('tall');
+        await page.setViewportSize({width:640,height:435});
+      }
       if(wide){await reload();await table(0)}
       await next();await table(1);
       if(!wide){await reload();await table(1)}

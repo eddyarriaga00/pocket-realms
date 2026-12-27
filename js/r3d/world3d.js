@@ -1657,6 +1657,12 @@ export async function createR3D(G) {
         const spout=new T.Mesh(new T.CylinderGeometry(.014,.026,.17,8),iron);spout.position.set(.15,.03,0);spout.rotation.z=-1.05;
         const handle=new T.Mesh(new T.TorusGeometry(.085,.011,6,14,Math.PI),lam(0x5a4632));handle.position.y=.09;
         pot.add(body,lid,spout,handle);
+        // Show the handle and spout in profile from the end of the table.
+        if(L.morningTea){
+          pot.rotation.y=1.12;
+          cups[0].wall.name='Elias’s cup';
+          cups[1].wall.name='Your cup';
+        }
         const stream=new T.Mesh(new T.CylinderGeometry(.007,.009,1,6).translate(0,-.5,0),new T.MeshBasicMaterial({color:0x9bb06c,transparent:true,opacity:.85}));
         // Both cups share one translucent mesh. Reveal the second wisp only
         // when that cup has tea. No texture, particle system or frame allocations.
@@ -1665,9 +1671,12 @@ export async function createR3D(G) {
           for(let i=0;i<10;i++){
             for(const corner of [0,1,2,2,1,3]){
               const h=(i+(corner>>1))*.1;
-              const x=cup.cx+.022*Math.sin(h*7)+((corner&1)-.5)*(.012+.02*h);
-              verts.push(x,.96+h*.19,cup.cz);
-              colors.push(1,.92,.8,.16*(1-h));
+              const offset=.022*Math.sin(h*7)+((corner&1)-.5)*(.012+.02*h);
+              // The morning shot looks down the length of the table.
+              // Face the wisps across it so they don't disappear edge-on.
+              if(L.morningTea)verts.push(cup.cx,.96+h*.22,cup.cz+offset);
+              else verts.push(cup.cx+offset,.96+h*.19,cup.cz);
+              colors.push(1,.92,.8,(L.morningTea ? .28 : .16)*(1-h));
             }
           }
         }
@@ -6680,7 +6689,12 @@ export async function createR3D(G) {
       if (storyShot && storyK > 0.002) { const s = storyShot, e = storyK * storyK * (3 - 2 * storyK) * (s.k ?? 1);
         if (s.at) { tgt.x += (s.at.x - tgt.x) * e; tgt.z += (s.at.y - tgt.z) * e; }
         if (s.y != null) tgt.y += (((G.studio || s.gnd) && s.at ? gy(s.at.x * TS, s.at.y * TS) : gy(P.x, P.y)) + s.y * PS - tgt.y) * e;
-        if (s.dist != null) dist += (s.dist - dist) * e; if (s.pitch != null) pitch += (s.pitch - pitch) * e;
+        if (s.dist != null) {
+          // Preserve both place settings when rotating into a narrow portrait.
+          const reach=s.fitAspect>camera.aspect?Math.min(1.65,s.fitAspect/camera.aspect):1;
+          dist += (s.dist*reach - dist) * e;
+        }
+        if (s.pitch != null) pitch += (s.pitch - pitch) * e;
         if (s.yaw != null) { if (s.orbit) storyYaw += s.orbit * dt; const want = s.orbit ? storyYaw : s.yaw + (s.seek ? storyOff : 0); yaw += Math.atan2(Math.sin(want - yaw), Math.cos(want - yaw)) * e; } } }
     // The cottage faces south. Keep the lens on the path side of the
     // doorstep so the wall occlusion test never cuts away the whole house.

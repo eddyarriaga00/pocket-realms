@@ -59,6 +59,12 @@ const assert=require('node:assert/strict');
       await p.waitForFunction(()=>__game.P.stats.lostForest.cuts===2);
       await p.reload();await start();
       assert.match((await read()).goal,/2 *\/ *3/);
+      await p.evaluate(()=>__game.openJournal('story'));
+      const note=await p.innerText('#jBody .jnow');
+      assert.match(note,/2 *\/ *3/);
+      assert.match(note,/between the lamp and the cottage steps/);
+      assert.doesNotMatch(note,/drifting lights/);
+      await p.tap('#jClose');
       await p.setViewportSize({width:640,height:435});
       await p.tap('#bAtk');
     }

@@ -12408,6 +12408,8 @@ function forestJournal(){
   const room=ROOM.chapter&&chapterHint(f,false);
   const current=room?{title:jesc(room[0]),hint:jesc(room[1])}:objective(f);
   const direction=room||f.hall||winterGoal(f)||current?.id?'':inWard(f)?'The washhouse is west, the infirmary east and Aetheris north.':
+    f.dawn&&f.step===4?'The lamp stands by the birches, south of the cottage.':
+    f.dawn&&f.step===5?(practice(f)?'The red post stands between the lamp and the cottage steps.':''):
     f.dawn&&f.step===6?'The logging bridge is south of the birches.':
     f.dawn&&f.step===7?'Keep the wolf away from Daniel and Elena.':
     f.dawn&&f.step===8?'The cottage is unsafe. Stay on the road and keep Daniel steady.':
@@ -13981,8 +13983,9 @@ function morningTea(){
   if(ROOM.chapter!=='keeperHome')return;
   const room=ROOM.view(),shot={action:'morningTea',snap:true,at:{}};
   const lily=room.L.house.people[0];
-  room.L.morningTea={i:1,lv:[.70,.75],turned:true,served:true,older:true,shared:false,
-    cloth:P.stats.lostForest.child?.said?.lastSupper==='rag'};
+  const said=P.stats.lostForest.child?.said;
+  room.L.morningTea={i:1,lv:[.70,.75],turned:!!said?.turnedCup,served:true,older:true,shared:false,
+    cloth:said?.lastSupper==='rag'};
   P.vx=P.vy=0;P.moving=false;
   P.x=(room.x+4.3)*T;P.y=(room.y+6.24)*T;
   P.angle=-Math.PI/2;P.face=faceAngle(P.angle);
@@ -13990,9 +13993,9 @@ function morningTea(){
     // Start with an empty place. A cold resume on Lily's reply bypasses the first shot.
     room.L.house.people=index?[lily]:[];
     lily.talking=index===1;
-    shot.at.x=room.x+4.4;shot.at.y=room.y+(index?3.96:5.58);
-    Object.assign(shot,{id:'morning-tea-'+index,y:index?1.05:1.24,yaw:index ? .53 : 1.82,
-      pitch:index ? .23 : .29,dist:index?1.44:2.81});
+    shot.at.x=room.x+4.4;shot.at.y=room.y+(index?3.92:5.48);
+    Object.assign(shot,{id:'morning-tea-'+index,y:index?1.12:1.24,yaw:index ? .42 : 1.97,
+      pitch:index ? .39 : .32,dist:index?1.08:2.48,fitAspect:index?0:.66});
   }};
 }
 // Both the short Supper route and the playable spoon task lead here.
