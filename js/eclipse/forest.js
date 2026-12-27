@@ -456,6 +456,11 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
     b.onclick=e=>{
       e.stopPropagation();
       if(!active()||!d.contains(b)||currentInsert())return;
+      // Answers and deeds are heard. Turning a page of dialogue is not.
+      const cue=el('footer').childElementCount>1?'choiceSeal':
+        label==='Take the bell'?'bellLift':
+        ['Continue','Skip','Listen'].includes(label)?null:'storyStep';
+      if(cue)globalThis.__lessonSound?.(cue);
       fn();
     };
     el('footer').append(b);

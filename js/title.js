@@ -210,12 +210,13 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
       show('creator');
     }
     function launch() {
-      if (launching || checking(slot)) return;
-      if (lockedSlot(slot)||read(slot)?.memorial){slots();return}
-      if(source(slot)!==selectedSource){home(slot);return}
+      if (launching) return;
+      if (checking(slot)){sfx('menuWarn');return}
+      if (lockedSlot(slot)||read(slot)?.memorial){sfx('menuWarn');slots();return}
+      if(source(slot)!==selectedSource){sfx('menuWarn');home(slot);return}
       launching = true;
       try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
-      try { unlock(); } catch {}
+      try { unlock(); sfx('menuConfirm'); } catch {}
       try { localStorage.setItem('pocketrealms.slot', slot); } catch {}
       const choice = { slot, avatar, mode, opening: opening.hidden ? undefined : opening.value, name: journeyName(avatar,saved), interrupted };
       if (!saved) try {
@@ -242,13 +243,25 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
       $('#tapGo').after(list); }
     /* Touch to begin: the first touch wakes the sound, the title theme comes in, and the menu rises. */
     const q = new URLSearchParams(location.search);
-    const begin = () => { try { unlock(); music('title'); } catch {} menu.classList.remove('gated'); menu.classList.add('risen'); $('#titleGate')?.remove(); removeEventListener('keydown', begin); };
+    const begin = () => { try { const woke = unlock(); music('title'); Promise.resolve(woke).then(() => sfx('menuWake')); } catch {} menu.classList.remove('gated'); menu.classList.add('risen'); $('#titleGate')?.remove(); removeEventListener('keydown', begin); };
     if (q.has('gate') || !(navigator.webdriver || q.has('nogate'))) {
       const gate = document.createElement('button'); gate.id = 'titleGate'; gate.type = 'button';
       gate.innerHTML = '<span>Every road must carry a stranger home</span><b>Touch to begin</b>';
       menu.append(gate); menu.classList.add('gated'); gate.onclick = begin; addEventListener('keydown', begin);
     } else menu.addEventListener('pointerdown', () => { try { unlock(); music('title'); } catch {} }, { once: true });
-    menu.addEventListener('click', e => { if (e.target.closest('button') && !e.target.closest('#titleGate')) try { sfx('ui'); } catch {} });
+    // Capture: name the button before its own handler changes the page under it.
+    menu.addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if(e.target.closest('summary')){sfx('menuTab');return}
+      // Opening a journey speaks for itself once launch() accepts it.
+      if (!b || b.id === 'titleGate' || b.id === 'bSnd' || b.hasAttribute('data-options') || b.id === 'enter' || (b.id === 'tapGo' && saved && !lockedSlot(slot))) return;
+      const cue = b.matches('[data-back],#pickBack') ? 'menuBack'
+        : b.matches('#tapGo,#editLook,#bSaves,#bHelp,#pocketLogin') ? 'menuOpen'
+        : b.matches('#pickFaces,#pickOutfits') ? 'menuTab'
+        : b.closest('#journeys') ? (/^(Delete|Archive)$/.test(b.textContent) ? 'menuWarn' : 'menuSlot')
+        : 'menuTap';
+      try { sfx(cue); } catch {}
+    }, true);
     $('#tapGo').onclick = () => lockedSlot(slot)?slots():saved ? launch() : edit();
     $('#editLook').onclick = edit;
     $('#enter').onclick = launch;
@@ -264,7 +277,7 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
     };
     for (const b of menu.querySelectorAll('[data-back]')) b.onclick = () => home(slot);
     const sound = () => { $('#bSnd').textContent = isMuted() ? '♪ Sound off' : '♪ Sound on'; };
-    $('#bSnd').onclick = () => { setMuted(!isMuted()); sound(); };
+    $('#bSnd').onclick = () => { setMuted(!isMuted()); sound(); sfx('menuConfirm'); };
     sound();
 
     const target = $('#targetSlot'), code = $('#saveCode'), status = $('#codeStatus');

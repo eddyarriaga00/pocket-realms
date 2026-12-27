@@ -23,7 +23,7 @@ const fields = [
   ]]
 ];
 
-export function installOptions(settings, version, persist) {
+export function installOptions(settings, version, persist, sound) {
   const dialog = document.querySelector('#options');
   const content = dialog.querySelector('article');
   const title = dialog.querySelector('h2');
@@ -56,6 +56,7 @@ export function installOptions(settings, version, persist) {
     form.onchange = e => {
       const input = e.target;
       settings[input.name] = input.checked;
+      sound?.('menuTap');
       apply();
       form.querySelector('[role=status]').textContent = persist() ? 'Saved for all slots on this device.' : 'Applied for this session. Storage is unavailable.';
       onChange?.(input.name);
@@ -126,12 +127,16 @@ export function installOptions(settings, version, persist) {
     const updates = button.dataset.options === 'news';
     title.textContent = updates ? 'What’s new' : 'Accessibility';
     dialog.showModal();
+    sound?.('menuOpen');
     if (updates) news(); else access();
     content.scrollTop = 0;
     dialog.querySelector('button').focus({preventScroll:true});
   });
   dialog.querySelector('button').onclick = () => dialog.close();
-  dialog.addEventListener('close',()=>{ if (!dialog.open) content.replaceChildren(); });
+  dialog.addEventListener('click',e=>{
+    if(e.target.closest('summary')||content.contains(e.target.closest('button')))sound?.('menuTab');
+  });
+  dialog.addEventListener('close',()=>{ if (!dialog.open) {content.replaceChildren();sound?.('menuBack')} });
   // Keep native Escape, Space and tab navigation out of gameplay key bindings.
   for (const event of ['keydown','keyup']) window.addEventListener(event,e=>{
     if (dialog.open) e.stopImmediatePropagation();

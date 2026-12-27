@@ -86,7 +86,12 @@ export function insert(id,title,lines,finish,options={}){
     caption.textContent=lines.at(-1);
     foot.replaceChildren();
     for(const [label,value] of options.answers||[[options.exit||'Continue']]){
-      button(label,()=>{clear();finish(value)});
+      button(label,()=>{
+        const exit=options.exit;
+        if(options.answers)sound?.('choiceSeal');
+        else if(exit&&exit!=='Continue')sound?.(/^(Back|Leave)\b/.test(exit)?'menuBack':'storyStep');
+        clear();finish(value);
+      });
     }
     foot.firstChild.focus({preventScroll:true});
     if(!options.atEnd)options.onEnd?.();

@@ -72,6 +72,7 @@ async function verify(engine){
     assert.equal(await p.evaluate(()=>{const before=tones;mix.sfx('answerCord');return tones-before}),0);
     for(let i=0;i<4;i++)await p.tap('#forestScene button');
     await p.tap('#bPhone');
+    await p.tap('#ecPause [data-p="set"]');
     const score=p.locator('[data-set=storyScore]');
     assert.equal(await score.getAttribute('aria-checked'),'true');
     await score.tap();

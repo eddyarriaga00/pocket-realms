@@ -41,7 +41,7 @@ import { bindHold } from './hold-input.js';
 import { checkpoint, encodeFloor, decodeFloor, restoreProgress, restoreSupplies, restoreFieldGear } from './checkpoint.js';
 import {hillPace,crag,climbStep,onApron,rockHit} from './eclipse/ridge.js';
 import {stepMaw} from './maw.js';
-import {inStream,crossingShot,crossingHint} from './eclipse/ford.js';
+import {ford,inStream,crossingShot,crossingHint} from './eclipse/ford.js';
 import {nearbyVisits,visitNotes,visit} from './eclipse/evenings.js';
 import {campusScene} from './eclipse/campus.js';
 import {counterfoil,hallScene,restoreCollege} from './eclipse/first-class.js';
@@ -143,7 +143,7 @@ import { initFest } from './fest.js';
 import { initStars } from './stars.js';
 import { createAtlas, mapObjects, createRoutePlanner, findRoute, joinRoute, routeLen, icon as mapIcon, paintFog } from './map.js';
 import { storyCue } from './eclipse/score.js';
-import { unlock, sfx, music, setMuted, isMuted, setVolume, getVolume, babble, ambience, muffle, space, tension, engine, siren, rotor, beatStart, beatStop, beatClock, beatTap, radio, RADIO, radioNow } from './audio.js';
+import { unlock, sfx, music, setMuted, isMuted, setVolume, getVolume, babble, ambience, rainfall, muffle, space, tension, engine, siren, rotor, beatStart, beatStop, beatClock, beatTap, radio, RADIO, radioNow } from './audio.js';
 
 const $ = s => document.querySelector(s);
 ITEM_NAMES.coin = 'Coin';
@@ -596,11 +596,18 @@ function walk(dx, dy, dt) {
   if (P.pk && PK.walk(dx, dy, dt, 64)) return;
   swimPass = SWIM_FLOORS.has(FLOOR) && !P.car && !P.riding; try { const sk = P.swim ? 0.6 : SIGHT.on ? 0.55 : 1; walkIn(dx * sk, dy * sk, dt); } finally { swimPass = false; }
 }
+function playerStep(){
+  const f=P.stats.lostForest;
+  if(FLOOR!==1||!earlyTrail(f))return sfx('step');
+  const dx=Math.abs(P.x/T-ford.x), dz=Math.abs(P.y/T-ford.z);
+  const planks=G3.indoor || (dx<=1.2 && dz<2.4 && (f.rescue!=='bridge'||dz>1.06)) || bridgeSet.has(tkey(P.x,P.y));
+  sfx('step',planks?'board':clock.snow||clock.blizzard?'snow':clock.intensity>.15?'wet':'grass',!!P.stance);
+}
 function stepInterval() { return 0.28 / (1 + 0.1 * (P.sprintK || 0)) * (P.stance === 'crawl' ? 1.9 : P.stance ? 1.5 : 1); }
 function walkIn(dx, dy, dt) {
   if (P.jT > 0) { // mid-hop: carried along a set arc, so you always land on clear ground
     P.jT -= dt; const u = clamp(1 - P.jT / P.jD, 0, 1); P.x = P.jx0 + (P.jx1 - P.jx0) * u; P.y = P.jy0 + (P.jy1 - P.jy0) * u; P.jz = Math.sin(u * Math.PI) * P.jH;
-    if (P.jT <= 0) { P.jz = 0; P.jT = 0; stepT = stepInterval(); if(!P.board){sfx('step'); burst(P.x, P.y, '#e8e2d0', 4, 30);} } return; }
+    if (P.jT <= 0) { P.jz = 0; P.jT = 0; stepT = stepInterval(); if(!P.board){playerStep(); burst(P.x, P.y, '#e8e2d0', 4, 30);} } return; }
   P.jz = 0; const len = Math.hypot(dx, dy); if (len < 1e-4) { P.stuck = 0; return; }
   if (unstick()) return;
   const x0 = P.x, y0 = P.y; pMove = true; try { move(P, dx, dy); } finally { pMove = false; }
@@ -696,7 +703,7 @@ addEventListener('keydown', e => {
   keys[e.code] = true; unlock();
   if (phView === 'beat' && phoneOpen() && BEAT?.key(e)) { e.preventDefault(); return; }
   if (!started || P.dead) return;
-  if (document.getElementById('ecPause')) { if (e.code === 'Escape' || e.code === 'KeyP') { closePause(); e.preventDefault(); } return; }
+  if (document.getElementById('ecPause')) { if (e.code === 'Escape' || e.code === 'KeyP') { sfx('menuBack'); closePause(); e.preventDefault(); } return; }
   if (photoOn) { if (e.code === 'Escape' || e.code === 'KeyP') photoMode(false); return; }
   if (phoneOpen()) { if (e.code === 'Escape' && phView) { if (!e.repeat) phoneStepBack(); e.preventDefault(); } else if (e.code === 'Escape' || e.code === 'KeyP' || e.code === 'Tab') { closePhone(); e.preventDefault(); } else if (e.code === 'KeyM') phoneLaunch('map'); else if (e.code === 'KeyB') phoneLaunch('bag'); return; }
   if ($('#bag').classList.contains('open')) { // menu keys: tabs with arrows / Q E / 1-6, close with Esc, B or Tab
@@ -704,12 +711,12 @@ addEventListener('keydown', e => {
     if (e.code === 'ArrowRight' || e.code === 'KeyE') setTab(TABS[(i + 1) % TABS.length]);
     else if (e.code === 'ArrowLeft' || e.code === 'KeyQ') setTab(TABS[(i + TABS.length - 1) % TABS.length]);
     else if (/^Digit[1-6]$/.test(e.code)) setTab(TABS[+e.code.slice(5) - 1]);
-    else if (e.code === 'Escape' || e.code === 'KeyB' || e.code === 'KeyC' || e.code === 'Tab') { toggleBag(false); e.preventDefault(); if (e.code === 'Escape') backToPhone(); else phoneBack = false; }
+    else if (e.code === 'Escape' || e.code === 'KeyB' || e.code === 'KeyC' || e.code === 'Tab') { sfx('menuBack'); toggleBag(false); e.preventDefault(); if (e.code === 'Escape') backToPhone(); else phoneBack = false; }
     else if (e.code === 'KeyM') { toggleBag(false); toggleMap(true); }
     return;
   }
   if ($('#map').classList.contains('open')) {
-    if (e.code === 'Escape' || e.code === 'KeyM') { toggleMap(false); if (e.code === 'Escape') backToPhone(); else phoneBack = false; } else if (e.code === 'KeyB') { toggleMap(false); toggleBag(true); } return; }
+    if (e.code === 'Escape' || e.code === 'KeyM') { sfx('menuBack'); toggleMap(false); if (e.code === 'Escape') backToPhone(); else phoneBack = false; } else if (e.code === 'KeyB') { toggleMap(false); toggleBag(true); } return; }
   if (e.repeat) return;
   if (DASH.auto() && !paused && !buildOn) {
     if (e.code==='KeyH') { DASH.honk(); return; }
@@ -742,9 +749,9 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyF') { if(exploringEclipse()&&!buildOn)toggleBag(true,'craft');else toggleBuild(); }
   if (e.code === 'KeyV') camRecentre();
   if (e.code === 'KeyM') toggleMap();
-  if (e.code === 'KeyL' || e.code === 'KeyN') { if ($('#journal').classList.contains('open')) { closeJournal(); phoneBack = false; } else openJournal(); }
+  if (e.code === 'KeyL' || e.code === 'KeyN') { if ($('#journal').classList.contains('open')) { sfx('menuBack'); closeJournal(); phoneBack = false; } else openJournal(); }
   if (e.code === 'KeyC' || e.code === 'KeyB' || e.code === 'Tab') { toggleBag(); e.preventDefault(); }
-  if (e.code === 'Escape') { const jo = $('#journal').classList.contains('open'); closeJournal(); if (jo) backToPhone(); toggleBag(false); toggleMap(false); closeSocial(); closeTalk(); closeJobs(); }
+  if (e.code === 'Escape') { const jo = $('#journal').classList.contains('open'); closeJournal(); if (jo) { sfx('menuBack'); backToPhone(); } toggleBag(false); toggleMap(false); closeSocial(); closeTalk(); closeJobs(); }
   if (e.code === 'Enter' && started && !onForestPath()) { openChat(); e.preventDefault(); }
   if (e.code === 'KeyH') quaff();
   if (e.code === 'KeyG' && started && !sceneHandsBusy()) { const o = WS().own.filter(fitsStory); equip(o[(o.indexOf(wepId()) + 1) % o.length], true); sfx('ui'); }
@@ -1092,8 +1099,8 @@ tap('#bBeast', () => openBestiary()); tap('#bMed', () => meditate()); tap('#bJum
 } }
 tap('#bSprint', () => { setSprint(); sfx('ui'); }); tap('#bEat', () => eatBest());
 tap('#bA1', () => useArt(P.slots[0])); tap('#bA2', () => useArt(P.slots[1])); tap('#bA3', () => useArt(P.slots[2]));
-$('#bagClose').addEventListener('click', () => { sfx('ui'); toggleBag(false); backToPhone(); });
-$('#bag').addEventListener('click', e => { if (e.target === $('#bag')) toggleBag(false); });
+$('#bagClose').addEventListener('click', () => { sfx('menuBack'); toggleBag(false); backToPhone(); });
+$('#bag').addEventListener('click', e => { if (e.target === $('#bag')) { sfx('menuBack'); toggleBag(false); } });
 $('#mini').addEventListener('click', e => { if (SIGHT.swallow) { SIGHT.swallow = false; e.stopImmediatePropagation(); return; } toggleMap(); });
 // press and hold the minimap for Elemental Sight (V on a keyboard); a plain tap still opens the map
 {
@@ -1109,8 +1116,9 @@ $('#mini').addEventListener('click', e => { if (SIGHT.swallow) { SIGHT.swallow =
     cancel() { endSight(); SIGHT.swallow = false; }
   });
 }
-$('#mapClose').addEventListener('click', () => { toggleMap(false); backToPhone(); });
-$('#map').addEventListener('click', e => { if (e.target === $('#map')) toggleMap(false); });
+function dismissMap(){sfx('menuBack');toggleMap(false);backToPhone()}
+$('#mapClose').addEventListener('click',dismissMap);
+$('#map').addEventListener('click', e => { if (e.target === $('#map')) { sfx('menuBack'); toggleMap(false); } });
 // tap the sword for one swing, hold it to keep swinging; a tap mid-swing is buffered and lands as soon as the swing allows
 let holdAtk = false, mouseAtk = false;
 function cancelStrike(){
@@ -7704,7 +7712,7 @@ function toggleBag(open,tab) {
   const b = $('#bag'), on = open ?? !b.classList.contains('open');
   if (on && $('#map').classList.contains('open')) toggleMap(false);
   b.classList.toggle('open', on); paused = on || $('#map').classList.contains('open'); document.body.classList.toggle('menu-open', paused);
-  if (on) { pauseForMenu(); fieldPanel.reset(); itemSel = null; wipeArm = 0; if(tab)setTab(tab);else renderBag(); sfx('open'); }
+  if (on) { pauseForMenu(); fieldPanel.reset(); itemSel = null; wipeArm = 0; if(tab)setTab(tab,true);else renderBag(); sfx('menuPack'); }
 }
 function openRecipe(id) {
   closeJournal(); craftFilter = 'all'; craftSel = id;
@@ -7712,9 +7720,9 @@ function openRecipe(id) {
   else setTab('craft');
   $('#tabbody .bookRecipe[aria-expanded="true"]')?.scrollIntoView({block:'nearest'});
 }
-function setTab(t) {
+function setTab(t, quiet) {
   if (!TABS.includes(t)) return;
-  if (t !== menuTab) sfx('ui');
+  if (t !== menuTab && !quiet) sfx('menuTab');
   menuTab = t; try { localStorage.setItem('pocketrealms.tab', t); } catch {} $('#tabbody').scrollTop = 0; renderBag();
 }
 document.querySelector('#bag .tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) setTab(b.dataset.tab); });
@@ -8800,7 +8808,7 @@ function update(dt) {
       stepT-=stride;
       if (stride>0 && stepT <= 0 && !P.swim && !P.board && !P.riding) {
         stepT = stepInterval();
-        sfx('step');
+        playerStep();
         if (P.sprintK > 0.6) burst(P.x, P.y, '#e8e2d0', 2, 16, 0.3, 0);
       }
     }
@@ -10134,7 +10142,7 @@ $('#journal').addEventListener('click', e => { const t = e.target;
     CIVIC.show('school',()=>openJournal('story'));
     return;
   }
-  if (t.closest('#jClose') || t === $('#journal')) { closeJournal(); sfx('ui'); backToPhone(); return; }
+  if (t.closest('#jClose') || t === $('#journal')) { closeJournal(); sfx('menuBack'); backToPhone(); return; }
   const tb = t.closest('[data-j]'); if (tb) {
     jTab = tb.dataset.j; jNew = null; jNoteOpen = null; sfx('page'); renderJournal();
     $('#jBody').scrollTop = 0;
@@ -10164,7 +10172,7 @@ $('#journal').addEventListener('click', e => { const t = e.target;
   if (t.closest('[data-jadd]')) { const v = $('#jLine').value.trim(); if (v) { jlog(v, 'me'); phoneBadge('msg', false); sfx('page'); renderJournal(); save(); } return; }
 });
 $('#journal').addEventListener('input', e => { const t = e.target; if (t.id === 'jNotes') P.stats.notes = t.value; else if (t.dataset.jn) { (P.stats.jn ||= {})[t.dataset.jn] = t.value; if (!t.value) delete P.stats.jn[t.dataset.jn]; } });
-$('#journal').addEventListener('keydown', e => { if (e.code === 'Enter' && e.target.id === 'jLine') $('#journal [data-jadd]').click(); if (e.code === 'Escape') { closeJournal(); backToPhone(); } e.stopPropagation(); });
+$('#journal').addEventListener('keydown', e => { if (e.code === 'Enter' && e.target.id === 'jLine') $('#journal [data-jadd]').click(); if (e.code === 'Escape') { sfx('menuBack'); closeJournal(); backToPhone(); } e.stopPropagation(); });
 const questCard=$('#quest'), tracker=objectiveHud(questCard);
 const subtitles=$('#subs');
 questCard.addEventListener('click', () => {
@@ -10507,6 +10515,12 @@ function paintSurvivalBar(bar,value){
   bar._tenths=tenths;
   bar.style.width=tenths/10+'%';
 }
+// Room entry can pause on a line before the next HUD tick.
+function mixForestRain(){
+  const rain=FLOOR===1&&earlyTrail(P.stats.lostForest)&&!clock.snow&&!clock.blizzard;
+  rainfall(rain ? clock.intensity||0 : 0,G3.indoor);
+  return rain;
+}
 function hud(dt) {
   const compactProgress=exploringEclipse()||!!P.stats.lostForest?.college;
   const city = !G3.eclipseTerrain;
@@ -10668,7 +10682,9 @@ function hud(dt) {
     muffle(slow > 0.08 && !paused); space(SUB.inside ? 0.34 : indoor ? 0.2 : 0.05);
     const home=ROOM.chapter==='keeperHome'||ROOM.chapter==='washHome'?ROOM.view():null;
     const fire=home?1/(1+.085*((P.x/T-home.x-7)**2+(P.y/T-home.y-.89)**2)):0;
-    const inside = indoor||home ? 0.12 : 1; ambience(Math.min(1, wet / 9 + (clock.intensity || 0) * .48) * inside, (FLOOR === 2 ? 0.25 : 0.24 + (clock.wind || 1)*.14 + (clock.blizzard ? 0.55 : 0) + (clock.night ? 0.1 : 0)) * inside,fire); }
+    const patter=mixForestRain();
+    const inside = indoor||home ? 0.12 : 1;
+    ambience(Math.min(1, wet / 9 + (patter?0:(clock.intensity || 0) * .48)) * inside, (FLOOR === 2 ? 0.25 : 0.24 + (clock.wind || 1)*.14 + (clock.blizzard ? 0.55 : 0) + (clock.night ? 0.1 : 0)) * inside,fire); }
   const remaining=sunset(clock.lightSeason)-clock.t, toNight=remaining*dayLength();
   const zone = warded() && !RMPG.on ? '<strong style="color:#6bffca">◆ SAFE</strong>' : 'F' + FLOOR;
   hudMarkup($('#clock'),exploringEclipse()?(rivals.label()||ageLabel(P.stats.lostForest)+' · Day '+clock.day):onForestPath()?(childActive()&&childBeat()?.asElias?'':(inWard(P.stats.lostForest)?'Aozora':'Lost Forest')+' · ')+(childActive()?(childBeat()?.asElias?'Elias · Seven years earlier'+(childBeat().chapterDay?' · Day '+childBeat().chapterDay:''):'Age '+(childBeat()?.age||7)):'Age '+P.stats.lostForest.age):remaining>0&&remaining<.14 ? `<b class="warn">☾ Night in ${Math.ceil(toNight)}s</b><span>${zone}</span>` : `<b>${gameTime()}</b><span>${clock.night ? '☾' : '☀'} Day ${clock.day}</span><span>${zone}</span>`);
@@ -11353,7 +11369,7 @@ const RELAY = classic?.initRelay({
   deliver:(spot,loan)=>TUNE.deliver(spot,loan),remove:o=>TUNE.remove(o),tune:()=>garageGo('shop'),
   open:id=>{RELAY.focus(id);openPhone();phoneLaunch('relay');}
 });
-const ROOM = initRooms({ focusHud:()=>hudFocused,host:RELAY?.host,arrive:RELAY?.arrive,P, T, sfx, toast, float, save, gainXP, shift: () => SHIFT.open(), recentre: () => camRecentre(), onOpen: () => { closePhone(); closeTalk(); }, day: () => clock.day,
+const ROOM = initRooms({ focusHud:()=>hudFocused,host:RELAY?.host,arrive:RELAY?.arrive,P, T, sfx, toast, float, save, gainXP, shift: () => SHIFT.open(), recentre: () => {camRecentre();mixForestRain()}, onOpen: () => { closePhone(); closeTalk(); }, day: () => clock.day,
   legacy: (k, hs) => use({ k, hs }), guild: () => { jobsOpen ? closeJobs() : (openJobs({ x: P.x, y: P.y, guild: true }), sfx('ui')); },
   wardrobe: () => HOME.wardrobe(), beat: () => { openPhone(); phoneLaunch('beat'); },
   rankLine: () => { const r = guildRank(), g = GUILD[r]; return `💠 You: Rank ${g[0]} · ${g[2]} · ${P.stats.gp || 0} pts${r < GUILD.length - 1 ? ` · ${GUILD[r + 1][1] - (P.stats.gp || 0)} to Rank ${GUILD[r + 1][0]}` : ' · top of the board'}`; },
@@ -11727,7 +11743,7 @@ function fieldAdvice(){
   return '<strong>'+esc(heading)+'</strong><p>'+esc(note)+'</p>';
 }
 function openPause() {
-  if (document.getElementById('ecPause')) { closePause(); return; }
+  if (document.getElementById('ecPause')) { sfx('menuBack'); closePause(); return; }
   if (overlayOpen()) return;
   pauseForMenu(); const q = $('#quest'), t = currentObjectiveTitle(), h = q.querySelector('small')?.textContent || '';
   const d = document.createElement('div'); d.id = 'ecPause'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', 'Paused');
@@ -11746,7 +11762,7 @@ function openPause() {
     title:t,hint:h,armour:recipes.length?armourSummary():'',
     pin:recipes.includes(pin)?{name:pin.name,progress:planProgress(pin)}:null,ready
   });
-  d.addEventListener('click', e => { const k = e.target.closest('[data-p]')?.dataset.p; if (!k) { if (e.target === d) closePause(); return; }
+  d.addEventListener('click', e => { const k = e.target.closest('[data-p]')?.dataset.p; if (!k) { if (e.target === d) { sfx('menuBack'); closePause(); } return; }
     if(k==='returnPin'){
       if(markStoryRoad())closePause();
       return;
@@ -11767,16 +11783,18 @@ function openPause() {
       d.firstElementChild.hidden=true;
       d.append(sheet);
       d.setAttribute('aria-label',guide?'Field guide':'Private System');
-      d.scrollTop=0;sheet.querySelector('button').focus({preventScroll:true});sfx('ui');return;
+      d.scrollTop=0;sheet.querySelector('button').focus({preventScroll:true});sfx('menuTab');return;
     }
     if(k==='back'){
       const sheet=d.querySelector('[data-return-to]');
       if(!sheet)return;
       const opener=d.querySelector('[data-p="'+sheet.dataset.returnTo+'"]');
       sheet.remove();d.firstElementChild.hidden=false;
-      d.setAttribute('aria-label','Paused');opener.focus();sfx('ui');return;
+      d.setAttribute('aria-label','Paused');opener.focus();sfx('menuBack');return;
     }
-    sfx('ui'); closePause();
+    // Pages that open with their own sound stay quiet here.
+    if(k==='resume')sfx('menuBack');else if(!['journal','map','pack','craft','armour','plan','arts','self','set','ride'].includes(k))sfx('menuTap');
+    closePause();
     phoneBack = ['journal','map','pack','craft','armour','plan','arts','self','set'].includes(k);
     if(k==='ride')return ride();
     if(k==='pets')return openTrailPets(activeTrailPet(),'pause');
@@ -11788,7 +11806,7 @@ function openPause() {
       if(plan)$('#tabbody .bookRecipe[aria-expanded="true"]')?.scrollIntoView({block:'nearest'});
     }else if(k==='arts')toggleBag(true,'arts');
     else if (k === 'pack') toggleBag(true,'items'); else if (k === 'beast') openBestiary(); else if (k === 'med') meditate(); else if (k === 'self') toggleBag(true,'status'); else if (k === 'set') toggleBag(true,'system'); });
-  document.body.appendChild(d); refreshSaveLabel(); paused = true; document.body.classList.add('menu-open'); sfx('open');
+  document.body.appendChild(d); refreshSaveLabel(); paused = true; document.body.classList.add('menu-open'); sfx('menuOpen');
 }
 function openPhone() {
   if (!started || P.dead || traveling || phoneOpen()) return;
@@ -12269,6 +12287,7 @@ function toggleMap(open) {
     if (phoneOpen()) { closePhone(); phoneBack = true; }
     pauseForMenu();
   }
+  if (on && !m.classList.contains('open')) sfx('menuOpen');
   m.classList.toggle('open', on); paused = on || $('#bag').classList.contains('open'); document.body.classList.toggle('menu-open', paused);
   m.classList.toggle('surveyOpen',!!survey);
   if(!survey)$('#survey').replaceChildren();
@@ -12281,19 +12300,19 @@ function toggleMap(open) {
   }
   if (on) {
     if(survey&&ROOM.inside&&(ROOM.chapter==='starHall'||ROOM.view().L.campus)&&P.stats.lostForest.hall){
-      openHallPlan($('#survey'),P,ROOM.view(),()=>{toggleMap(false);backToPhone()},()=>openJournal('story'));
-      sfx('ui');return;
+      openHallPlan($('#survey'),P,ROOM.view(),dismissMap,()=>openJournal('story'));
+      return;
     }
-    if(survey&&!onStorySheet()){openRegion($('#survey'));sfx('ui');return}
+    if(survey&&!onStorySheet()){openRegion($('#survey'));return}
     if(survey){
-      openSurvey($('#survey'),P,forestGoal(),blocked,()=>{toggleMap(false);backToPhone()},()=>openJournal('story'),surveyRoute);
+      openSurvey($('#survey'),P,forestGoal(),blocked,dismissMap,()=>openJournal('story'),surveyRoute);
       if(inClearing(P.stats.lostForest)){
         const region=document.createElement('button');
         region.textContent='Region';
         region.onclick=()=>openRegion($('#survey'));
         $('#survey footer button').after(region);
       }
-      sfx('ui');return;
+      return;
     }
     MAP.pins=null; MAP.vis=null;
     $('#mapFloor').textContent = inTale()?ageLabel(P.stats.lostForest)+' · '+clock.season+' · Day '+clock.day:mobility() + ' · F' + FLOOR + ' · '+clock.season+' · DAY ' + clock.day + ' · ' + (clock.front?.kind || 'Clear');
@@ -12303,7 +12322,7 @@ function toggleMap(open) {
       const c=$('#bigmap');
       MAP.view=fitPath(world.coast.map(q=>[q.i,q.j]),c.clientWidth,c.clientHeight);
     }
-    MAP.sel = null; mapCard(); if (MAP.paintCats) MAP.paintCats(); sfx('ui'); drawBigMap(); mapAt = performance.now() + 125; }
+    MAP.sel = null; mapCard(); if (MAP.paintCats) MAP.paintCats(); drawBigMap(); mapAt = performance.now() + 125; }
 }
 
 function mapZoomLimits(c) { const r = c.getBoundingClientRect(); return [Math.min(r.width, r.height) / N * 0.92, 30]; }
@@ -13078,8 +13097,8 @@ function openRegion(root){
   root.querySelector('section small').textContent=g?mapMetres(dist(P,g)/T)+' m to the goal':'No goal set';
   root.querySelector('h3').textContent=o.title||'The Eastern Forest';
   root.querySelector('p').textContent='Tap a name or number to pin it on your compass. Tap again to clear.';
-  const shut=()=>{toggleMap(false);backToPhone()};
-  root.querySelector('header button').onclick=shut;root.querySelector('footer button').onclick=shut;
+  root.querySelector('header button').onclick=dismissMap;
+  root.querySelector('footer button').onclick=dismissMap;
 }
 function inForestChapter(){
   return FLOOR===1 && P.stats.lostForest && !P.stats.lostForest.away && !P.stats.lostForest.done;

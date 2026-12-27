@@ -2,13 +2,14 @@ import {createVault, recovery} from './vault.js';
 import {rollKey} from './eclipse/memorial.js';
 // Shared by the title and game. Restore slots and install preferences exactly
 // once, even when the game module arrives long after a save was selected.
+import { sfx } from './audio.js';
 import { installOptions } from './options.js';
 import { chooseJourney } from './title.js';
 import { openAccount } from './pocket.js';
 import { FLOORS } from './floors.js';
 
 const $ = s => document.querySelector(s);
-const VERSION_LINE = 'PocketRealms v3.8.113';
+const VERSION_LINE = 'PocketRealms v3.8.114';
 const initialSlot = (() => { try { return Math.min(3, Math.max(1, Math.floor(+localStorage.getItem('pocketrealms.slot')) || 1)); } catch { return 1; } })(), slotKey = i => 'pocketrealms.save.v2' + (i === 1 ? '' : '.s' + i);
 const VAULT = createVault();
 VAULT.unrestored = new Set();
@@ -63,7 +64,7 @@ function saveSet() {
   try { localStorage.setItem('pocketrealms.settings', JSON.stringify(SET)); return true; }
   catch { return false; }
 }
-const options = installOptions(SET, VERSION_LINE, saveSet);
+const options = installOptions(SET, VERSION_LINE, saveSet, sfx);
 $('#pocketLogin').onclick = openAccount;
 const choice = chooseJourney(initialSlot, slotKey, VAULT, VERSION_LINE, FLOORS, BLADES);
 

@@ -14,6 +14,7 @@ const vol = (() => { try { return { sfx: 1, music: 1, ...JSON.parse(localStorage
 const last = {};
 
 export function unlock() {
+  let woke;
   if (!ctx) {
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     ctx = new AC();
@@ -36,9 +37,10 @@ export function unlock() {
     // iOS: a silent buffer started inside the gesture wakes the context
     const s = ctx.createBufferSource(); s.buffer = ctx.createBuffer(1, 1, 22050); s.connect(ctx.destination); s.start(0);
   }
-  if (ctx.state === 'suspended'||ctx.state==='interrupted') ctx.resume().catch(()=>{});
+  if (ctx.state === 'suspended'||ctx.state==='interrupted') woke=ctx.resume().catch(()=>{});
   if(mood && !timer)timer=setInterval(schedule,60);
   loadBank();
+  return woke;
 }
 export function setMuted(m) { muted = m; syncScore(); if(!m&&ctx&&!document.hidden)ctx.resume().catch(()=>{}); try { localStorage.setItem('pocketrealms.muted', m ? '1' : '0'); } catch {} if (master) master.gain.setTargetAtTime(m ? 0 : 0.9, ctx.currentTime, 0.05); }
 export const isMuted = () => muted;
@@ -91,7 +93,49 @@ function lilyNote(f){
   for(const [h,vol] of [[1,.1],[2,.024],[3,.01]])
     tone({type:'sine',f:f*h*.985,f2:f*h,vol,a:.012,dur:.5});
 }
+// Menu and story touches: wood, parchment, latch, buckle and a little glass.
+const wood=(f=210,vol=.04,at=0)=>{noise({at,f:f*4.2,f2:f*2.4,q:3,dur:.045,vol:vol*1.7});tone({at,type:'triangle',f,f2:f*.7,dur:.065,vol})};
+const paper=(f,f2,dur,vol,at=0)=>noise({at,f,f2,dur,vol,q:.65,a:dur*.25});
+const catchMetal=(f=2900,vol=.035,at=0)=>noise({at,f,f2:f*.72,q:7,dur:.035,vol,a:.001});
+const glass=(f,at=0,vol=.018,dur=.5)=>{tone({type:'sine',f,dur,vol,a:.008,at});tone({type:'sine',f:f*2.76,dur:dur*.45,vol:vol*.22,a:.004,at})};
+// Overlap tiny pours as the cup fills. The air above the tea resonates
+// higher as it fills. No timers or sustained voice to strand on cancel.
+const pours=[];
+function makePour(){
+  const rate=16000,buf=ctx.createBuffer(1,4800,rate);
+  const a=buf.getChannelData(0),n=noiseBuf.getChannelData(0);
+  for(let i=0;i<a.length;i++)a[i]=n[i]*.065;
+  for(let i=0;i<a.length-640;i+=44+Math.floor(Math.random()*168)){
+    const w=(520+Math.random()*1450)*2*Math.PI/rate;
+    let amp=.065+Math.random()*.21;
+    for(let j=0;j<640;j++){
+      a[i+j]+=amp*Math.sin(w*j*(1+.00028*j));
+      amp*=.991;
+    }
+  }
+  for(let i=0;i<a.length;i++)a[i]*=Math.sin(i*Math.PI/a.length);
+  return buf;
+}
 const SFX = {
+  teaPour:level=>{
+    const take=Math.floor(level*18)%3;
+    play(pours[take]??=makePour(),.136,vary(.89+.36*level,.06));
+  },
+  cupDown:()=>{wood(204,.034);glass(1420,.009,.019,.22)},
+  cupTurn:()=>{paper(840,460,.21,.059);glass(1740,.15,.011,.14)},
+  teaSpill:()=>{noise({f:590,f2:2700,q:.48,vol:.123,a:.035,dur:.28});wood(126,.035,.074)},
+  menuTap:()=>wood(),
+  menuBack:()=>{paper(2400,850,.11,.04);wood(150,.032,.045)},
+  menuTab:()=>{paper(1900,3300,.075,.045);catchMetal(2300,.014,.05)},
+  menuOpen:()=>{paper(1100,3000,.2,.05);wood(175,.032);glass(1174.66,.08,.009,.42)},
+  menuPack:()=>{noise({f:430,f2:230,q:1.4,a:.02,dur:.13,vol:.07});catchMetal(2900,.045,.09);catchMetal(2200,.03,.13)},
+  menuSlot:()=>{wood(128,.045);paper(1500,700,.1,.03,.035)},
+  menuConfirm:()=>{catchMetal(3100,.05);wood(165,.05,.055);glass(587.33,.09,.026,.62);glass(880,.13,.013,.48)},
+  menuWarn:()=>{wood(108,.052);wood(96,.042,.13)},
+  menuWake:()=>{paper(600,1900,.5,.028);glass(196,.04,.035,1.3);glass(293.66,.2,.022,1.15)},
+  choiceSeal:()=>{noise({f:520,f2:190,q:1,dur:.09,vol:.06});wood(132,.04,.012);glass(392,.07,.028,.8);glass(587.33,.11,.014,.65)},
+  storyStep:()=>{catchMetal(2500,.03);wood(146,.042,.05)},
+  bellLift:()=>{catchMetal(3400,.02);glass(783.99,.025,.038,.95);glass(1244.5,.05,.012,.6)},
   mareBreath:()=>{
     noise({f:810,f2:235,dur:.76,a:.13,q:.78,vol:.105});
     noise({f:312,f2:164,dur:.53,a:.098,q:1.8,vol:.116,at:.09});
@@ -371,9 +415,21 @@ const SFX = {
     tone({type:'sine',f:1740,dur:.095,vol:.019});
   },
   jarReply: () => tone({type:'sine',f:4320,f2:4550,dur:.076,vol:.034,a:.006}),
-  cricketFar: () => { const f = 3600 + Math.random() * 1700, n = 2 + (Math.random() * 3 | 0), v = 0.006 + Math.random() * 0.011; for (let i = 0; i < n; i++) setTimeout(() => tone({ type: 'sine', f, dur: 0.04, vol: v, a: 0.004 }), i * (55 + Math.random() * 12)); },
-  owl: () => { tone({ type: 'sine', f: 392, f2: 370, dur: 0.32, vol: 0.022, a: 0.05 }); setTimeout(() => tone({ type: 'sine', f: 349, f2: 330, dur: 0.5, vol: 0.02, a: 0.06 }), 430); },
-  cricket: () => { for (let i = 0; i < 3; i++) setTimeout(() => tone({ type: 'sine', f: 4300 + Math.random() * 300, dur: 0.045, vol: 0.035, a: 0.004 }), i * 62); },
+  // Keep the replies on the audio clock. A busy frame cannot bunch the
+  // chirps together or release a backlog of timer callbacks on resume.
+  cricketFar: () => {
+    const f=vary(4450,.38), n=2+(Math.random()*3|0), v=.006+Math.random()*.011;
+    for(let i=0;i<n;i++)tone({type:'sine',f,f2:f*.978,dur:.04,vol:v,a:.004,at:i*(.055+Math.random()*.012)});
+  },
+  owl: () => {
+    const f=vary(392,.07);
+    tone({type:'sine',f,f2:f*.94,dur:.32,vol:.022,a:.05});
+    noise({f:690,f2:410,q:2,vol:.012,a:.09,dur:.24});
+    tone({type:'sine',f:f*.89,f2:f*.84,dur:.5,vol:.02,a:.06,at:.43});
+  },
+  cricket: () => {
+    for(let i=0;i<3;i++)tone({type:'sine',f:4300+Math.random()*300,dur:.045,vol:.035,a:.004,at:i*.062});
+  },
   bell: () => { for (const [f, v] of [[392, 0.2], [784, 0.08], [1176, 0.05]]) tone({ type: 'sine', f, dur: 2.2, vol: v, a: 0.005 }); },
   blanketStir: () => {
     noise({f:1650,f2:740,q:.6,a:.05,dur:.35,vol:.048});
@@ -423,7 +479,7 @@ const SFX = {
   },
   step: () => noise({ dur: 0.03, vol: 0.035, f: vary(900, 0.2), q: 2 }),
   hoof: () => { tone({ type: 'sine', f: vary(120, 0.12), f2: 60, dur: 0.07, vol: 0.09, a: 0.002 }); noise({ dur: 0.045, vol: 0.05, f: vary(520, 0.2), q: 1.4, type: 'lowpass' }); }, /* a hoof on packed earth: a low thump and a little grit */
-  ui: () => { tone({ type: 'sine', f: 880, f2: 1100, dur: 0.05, vol: 0.06 }); tone({ type: 'triangle', f: 1760, dur: 0.03, vol: 0.02 }); },
+  ui: () => wood(),
   deny: () => tone({ type: 'square', f: 180, dur: 0.1, vol: 0.07 }),
   artCharge: () => { tone({ type: 'sine', f: 300, f2: 1400, dur: 0.32, vol: 0.07, a: 0.02 }); noise({ dur: 0.3, vol: 0.06, f: 3000, f2: 7000, q: 4, a: 0.05 }); },
   artRelease: () => { noise({ dur: 0.22, vol: 0.24, f: 5000, f2: 900, q: 1.2 }); tone({ type: 'square', f: 1320, f2: 660, dur: 0.12, vol: 0.06 }); tone({ type: 'triangle', f: 1980, dur: 0.18, vol: 0.05, at: 0.04 }); },
@@ -445,6 +501,9 @@ const BANK = {
   book: ['book', 1, 0.45, 'rep'], build: ['build', 4, 0.48, 'rep'], craft: ['craft', 3, 0.38, 'mix'], ui: ['ui', 3, 0.2, 'rep'], deny: ['deny', 2, 0.28, 'rep'],
   slime: ['slime', 4, 0.3, 'rep'], roar: ['roar', 2, 0.55, 'mix'], howl: ['howl', 1, 0.45, 'rep'], bell: ['bell', 2, 0.5, 'rep'], shatter: ['shatter', 3, 0.4, 'mix'],
   slam: ['slam', 3, 0.6, 'mix'], step: ['step', 10, 0.18, 'rep'], hurt: ['hurt', 3, 0.42, 'mix'], dash: ['dash', 2, 0.35, 'mix'], storm: ['storm', 1, 0.55, 'mix'],
+  // Quiet takes under the menu cues. All three sets already load with the first touch.
+  menuTap: ['ui', 3, 0.055, 'mix'], menuTab: ['page', 3, 0.09, 'mix'], menuOpen: ['page', 3, 0.125, 'mix'],
+  menuBack: ['page', 3, 0.075, 'mix'], menuSlot: ['book', 1, 0.13, 'mix'],
   artCharge: ['draw', 3, 0.32, 'mix'], artRelease: ['spell', 2, 0.3, 'mix'], bossDie: ['die', 1, 0.6, 'mix'],
 };
 const BUF = {}, LOOP = {}; let loading = false;
@@ -523,11 +582,46 @@ function play(buf, vol, rate = 1, at = 0) {
   const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf; s.playbackRate.value = rate; g.gain.value = vol;
   s.connect(g).connect(sfxBus); s.start(ctx.currentTime + at);
 }
-export function sfx(name) {
-  if (!ctx || muted || ctx.state !== 'running') return;
-  const now = performance.now(); if (now - (last[name] || 0) < 35) return; last[name] = now;
+// One touch, one sound: rapid taps and doubled handlers share a short gap.
+// A light tap never swallows a confirmation, an answer or a deed.
+const TAPS=new Set(['ui','menuTap','menuBack','menuTab','menuOpen','menuPack','menuSlot','menuWarn','menuWake']);
+const DEEDS=new Set(['menuConfirm','choiceSeal','storyStep','bellLift']);
+let touched=-1e3,done=-1e3;
+// A single recorded sole, with a short contact layer. Only the player's
+// travelling stride supplies a surface. Cinematic and enemy steps keep
+// their own mix, and a crouch damps both the sole and the ground.
+function contactStep(surface,soft,got){
+  const k=soft?.42:1;
+  if(got)play(got[Math.floor(Math.random()*got.length)],vary(.074*k,.1),vary(soft?.83:.92,.04));
+  else noise({dur:.052,vol:.052*k,f:vary(790),q:1.4});
+  switch(surface){
+    case 'board':
+      tone({type:'sine',f:vary(174,.14),f2:118,dur:.14,vol:.053*k});
+      noise({at:.015,f:740,f2:400,q:4,dur:.093,vol:.068*k});
+      break;
+    case 'snow':
+      noise({dur:.155,a:.019,f:3600,f2:1400,q:.65,vol:.115*k});
+      noise({at:.042,dur:.068,f:1090,f2:810,q:1.4,vol:.09*k});
+      break;
+    case 'wet':
+      noise({dur:.09,f:500,f2:1400,vol:.13*k,q:.75});
+      noise({at:.026,dur:.095,f:3800,f2:1900,vol:.071*k,q:1.1});
+      break;
+    case 'grass':
+      noise({dur:.135,a:.019,f:vary(2850),f2:1190,q:.65,vol:.106*k});
+      break;
+  }
+}
+export function sfx(name, detail, soft) {
+  if (!ctx || muted || !vol.sfx || document.hidden || ctx.state !== 'running') return;
+  const now = performance.now(); if (now - (last[name] ?? -Infinity) < 35) return;
+  if(TAPS.has(name)){if(now-touched<90)return;touched=now}
+  if(DEEDS.has(name)){if(now-done<90)return;done=touched=now}
+  last[name] = now;
   const b = BANK[name], got = b && BUF[b[0]] && BUF[b[0]].length ? BUF[b[0]] : null;
   if (b) warmEffect?.(b);
+  if(name==='step' && detail)return contactStep(detail,soft,got);
+  if(name==='teaPour')return SFX.teaPour(detail||0);
   // The victory burst follows the fall. Queue its samples during the fade
   // so the reward checkpoint can be reloaded without racing a new fetch.
   if (name==='bossDie') warmEffect?.(BANK.shatter);
@@ -539,6 +633,56 @@ function startLoop(k, buf) {
   const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf; s.loop = true; s.loopStart = 0.06; s.loopEnd = buf.duration - 0.06;
   g.gain.value = 0; s.connect(g).connect(sfxBus); s.start(0, Math.random() * buf.duration * 0.8); LOOP[k] = g;
 }
+// A single rain bed. Reuse the unlocked noise, with short irregular splashes
+// and a lower wooden knock that survives the low pass under a roof. No audio
+// download, timers or per-drop nodes. Keep this out of the dry opening.
+let patter, shower;
+function rainBuffer(){
+  const rate=16000, buf=ctx.createBuffer(1,rate*5,rate);
+  const d=buf.getChannelData(0), n=noiseBuf.getChannelData(0);
+  for(let i=0;i<d.length;i++)d[i]=n[i%n.length]*.062;
+  // Use a separate part of the noise for density, pitch and impact strength.
+  // Wrap the tails across the seam so the drops never all pause together.
+  for(let i=0,j=0;i<d.length;i+=85+Math.floor((1+n[j++])*168)){
+    const pitch=(830+510*n[j++])*2*Math.PI/rate;
+    const amp=.039+.032*n[j++];
+    let env=amp;
+    for(let k=0;k<640;k++){
+      d[(i+k)%d.length]+=env*(Math.sin(pitch*k)*.53+n[k+j]*(k<100?2.8:1.3));
+      env*=.989;
+    }
+  }
+  return buf;
+}
+export function rainfall(intensity,roof){
+  if(!ctx)return;
+  const level=muted||!vol.sfx||document.hidden ? 0 : Math.round(Math.min(1,intensity)*40)/40;
+  const t=ctx.currentTime;
+  if(!level){
+    if(shower){
+      shower.gain.gain.setTargetAtTime(0,t,.095);
+      shower.source.stop(t+.55);
+      shower=null;
+    }
+    return;
+  }
+  if(!shower){
+    const source=ctx.createBufferSource(), filter=ctx.createBiquadFilter(), gain=ctx.createGain();
+    source.buffer=patter??=rainBuffer();
+    source.loop=true;
+    filter.type='lowpass';filter.Q.value=.1;
+    filter.frequency.value=roof?1250:6400;
+    gain.gain.value=0;
+    source.connect(filter).connect(gain).connect(sfxBus);
+    source.start(t,t%patter.duration);
+    shower={source,filter,gain,roof,level:0};
+  }
+  if(shower.level===level && shower.roof===roof)return;
+  if(shower.roof!==roof)shower.filter.frequency.setTargetAtTime(roof?1250:6400,t,.14);
+  shower.gain.gain.setTargetAtTime(level*(roof?.16:.205),t,shower.roof===roof?.32:.16);
+  shower.roof=roof;shower.level=level;
+}
+
 let embersPending=false;
 export function ambience(water = 0, wind = 0, fire = 0) {
   if (!ctx) return; const t = ctx.currentTime;

@@ -513,7 +513,7 @@ function tea(api,done){
   const up=e=>{if(!held||!live||e.pointerId!==pouringId)return;held=false;const v=lv[i];
     if(ready){ready=false;hold.textContent='Hold to pour'}
     if(v<line){shorts++;s.say(['A little more. I wasn’t planning on leaving just yet.','Up to the line. The tea is not rationed.'][shorts%2])}
-    else{api.sfx('ui');if(i===0){i=1;api.progress('second');s.say('Now yours. The same. Nobody at this table gets less.')}else{api.progress('served');end();return}}
+    else{api.sfx('cupDown');if(i===0){i=1;api.progress('second');s.say('Now yours. The same. Nobody at this table gets less.')}else{api.progress('served');end();return}}
     draw()};
   // A system gesture can take the finger away without a pointerup.
   // Stop the stream at the current level, without accepting or spilling a cup.
@@ -544,7 +544,11 @@ function tea(api,done){
       thanks.beat+=Math.max(0,dt);
       if(thanks.beat>=1.5){thanks=null;draw()}
     }
-    if(held&&!ready){lv[i]+=dt/2.6;if(lv[i]>=brim){held=false;lv[i]=0;spills++;api.sfx('deny');s.say(['You’ve poured the table a cup too. Wipe it up and try again.','Watch the tea, not the pot.','Slower. You have all evening and so does the kettle.'][Math.min(2,spills-1)])}}
+    if(held&&!ready){
+      const before=lv[i];
+      lv[i]+=dt/2.6;
+      if(lv[i]<brim && Math.floor(before*18)!==Math.floor(lv[i]*18))api.sfx('teaPour',lv[i]);
+      if(lv[i]>=brim){held=false;lv[i]=0;spills++;api.sfx('teaSpill');s.say(['You’ve poured the table a cup too. Wipe it up and try again.','Watch the tea, not the pot.','Slower. You have all evening and so does the kettle.'][Math.min(2,spills-1)])}}
     const pouring=held&&!ready;
     if(pouring||now===lastDraw||wasPouring)draw();
     wasPouring=pouring;
@@ -559,7 +563,7 @@ function tea(api,done){
         api.rememberMeal(key);
         if(api.showThanks)thanks={beat:0};
         else ack=performance.now();
-        draw();api.sfx('ui');s.say(reply);
+        draw();api.sfx(key==='turnedCup'?'cupTurn':'rustle');s.say(reply);
       });
       button.disabled=complete;
     };
@@ -577,7 +581,7 @@ function tea(api,done){
     if(!live||held)return;
     pouringId=e.pointerId;held=true;
     if(thanks){thanks=null;draw()}
-    api.sfx('rustle');
+    if(!ready)api.sfx('rustle');
   });
   addEventListener('pointerup',up);
   addEventListener('pointercancel',cancel);
