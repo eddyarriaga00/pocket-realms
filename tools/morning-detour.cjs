@@ -4,18 +4,23 @@ const assert=require('node:assert/strict');
 (async()=>{
  const browser=await webkit.launch({executablePath:process.env.WEBKIT});
  try{
- for(const scenario of ['post','winter','tea','water','lamp']){
-  if(process.argv.length>2&&!process.argv.includes(scenario))continue;
+ for(const route of ['post','winter','signal','tea','water','lamp']){
+  if(process.argv.length>2&&!process.argv.includes(route))continue;
+  const scenario=route==='signal'?'winter':route;
   const p=await browser.newPage({viewport:{width:435,height:640},hasTouch:true,isMobile:true,serviceWorkers:'block'});
   const errors=[];
   p.on('pageerror',e=>errors.push(e.message));
   p.on('console',m=>{if(/Game frame failed|save could not|shader error/i.test(m.text()))errors.push(m.text())});
   p.setDefaultTimeout(16000);
   await p.route('https://**',r=>r.request().url().startsWith(process.env.BASE+'/')?r.continue():r.abort());
-  await p.addInitScript(scenario=>{
+  await p.addInitScript(({scenario,route})=>{
     const key='pocketrealms.save.v2';if(localStorage.getItem(key))return;
     const lostForest={campaign:true,edition:1,mode:'standard',age:12,away:true,dawn:{intro:1,road:1},step:5,seen:{farewell:'wick'}};
     if(scenario==='winter'){
+      // An interrupted watch on the way back must settle once, without
+      // hiding any of the three notes behind the report on a short screen.
+      lostForest.roadWatch={day:2,last:'bram',open:{id:'bram',day:2,elapsed:8,wave:1,down:0,hit:false,warned:route==='signal'}};
+      if(route==='signal')localStorage.setItem('pocketrealms.settings',JSON.stringify({largeText:true,contrast:true,longMessages:true}));
       lostForest.cuts=3;
       lostForest.winter={index:2,active:true,step:1,beat:1,tea:'2'};
     }
@@ -28,13 +33,13 @@ const assert=require('node:assert/strict');
     if(scenario==='lamp')lostForest.step=4;
     localStorage.setItem(key,JSON.stringify({v:3,wv:3,name:'Ren',x:441*16,y:227*16,hp:82,maxHp:100,
       food:88,warm:93,lvl:4,xp:10,floor:1,t:.4,day:2,inv:{wood:7},stats:{lostForest,marks:{1:{label:'My camp',x:402,y:243}}}}));
-  },scenario);
+  },{scenario,route});
   const start=async()=>{
    await p.tap('#start.ready #tapGo');
    await p.waitForSelector('body.playing.eclipseRoam #boot.out',{state:'attached'});
    await p.waitForTimeout(600);
   };
-  const snap=async label=>{await p.waitForTimeout(380);if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/'+scenario+'-'+label+'.jpg'})};
+  const snap=async label=>{await p.waitForTimeout(380);if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/'+route+'-'+label+'.jpg'})};
   const read=()=>p.evaluate(()=>[__game.P.stats.marks?.[1],__game.P.stats.lostForest.storyPlace]);
   let accept=false;const prompts=[];
   p.on('dialog',d=>{prompts.push(d.message());return accept?d.accept():d.dismiss()});
@@ -83,7 +88,15 @@ const assert=require('node:assert/strict');
   assert.doesNotMatch(await p.innerText('.trailHelp'),/Return on foot to “/);
   await snap('guide');
   await p.tap('.trailHelp [data-p=resume]');
-  await p.evaluate(()=>{const {P}=__game;Object.assign(P,{x:P.stats.lostForest.storyPlace.x,y:P.stats.lostForest.storyPlace.y+6,swim:false})});
+  await p.evaluate(winter=>{
+    const {P}=__game,point=P.stats.lostForest.storyPlace;
+    Object.assign(P,{x:point.x,y:point.y+(winter?25:6),swim:false});
+  },scenario==='winter');
+  await p.waitForSelector('#bUse:has-text("Resume story")');
+  // The bell is across a region boundary. Let the separate discovery
+  // award land before measuring XP for the watch.
+  if(scenario==='winter')await p.waitForFunction(()=>__game.P.stats.disc?.[1]?.length===2);
+  const before=await p.evaluate(()=>__game.P.xp);
   await p.tap('#bUse:has-text("Resume story")');await snap('resumed');
   if(scenario==='tea'){
    await p.waitForSelector('#forestScene.morningTea');
@@ -99,7 +112,45 @@ const assert=require('node:assert/strict');
   if(scenario==='post')assert.equal(f.cuts,2);
   if(scenario==='winter')assert.deepEqual([f.winter.active,f.winter.tea,f.winter.beat],[true,1,1]);
   assert.deepEqual(errors,[]);
-  console.log(scenario,'passed');
+  if(scenario==='winter'){
+   const book=f.roadWatch,helped=route==='signal';
+   assert.equal(book.open,undefined);
+   assert.equal(book.iron.last.result,helped?'warned':'missed');
+   assert.match(actual.stats.log.at(-1).t,helped?/reached shelter/:/long way round/);
+   const notice=(await p.innerText('#toast')).replace(/\s+/g,' ');
+   if(helped){
+    assert.match(actual.stats.log.at(-1).t,/Speak to Old Bram/);
+    assert.ok(actual.xp>before);
+    assert.ok(notice.includes('+'+(actual.xp-before)+' XP'),JSON.stringify({notice,before,after:actual.xp}));
+   }else assert.equal(actual.xp,before);
+   for(const [width,height] of [[640,435],[435,640],[568,320]]){
+     await p.setViewportSize({width,height});await snap('watch-'+width);
+     assert.ok(await p.isVisible('#toast.on'));
+     assert.deepEqual(await p.evaluate(()=>{
+       const t=document.querySelector('#toast').getBoundingClientRect();
+       return [...document.querySelectorAll('.pframe,#quest,#bFocus,#bPhone,#bUse,#useMore button')].filter(el=>{
+         const r=el.getBoundingClientRect();
+         return Math.min(r.right,t.right)>Math.max(r.left,t.left)&&Math.min(r.bottom,t.bottom)>Math.max(r.top,t.top);
+       }).map(el=>el.id||el.innerText);
+     }),[],'Watch report overlaps a control at '+width);
+   }
+   await p.tap('#bUse:has-text("Amber")');
+   await p.waitForSelector('#quest:has-text("Next: Ice (3/3)")');
+   await p.reload();await p.tap('#start.ready #tapGo');
+   await p.waitForSelector('body.forestPath #quest:has-text("Next: Ice (3/3)")');
+   assert.deepEqual(await p.evaluate(()=>[__game.P.xp,__game.P.stats.lostForest.roadWatch]),[actual.xp,book]);
+   await p.tap('#useMore button:has-text("Ice")');
+   await p.waitForSelector('#quest:has-text("Wait by the lamp")');
+   await snap('welcome');
+   await p.tap('#quest');
+   await p.tap('#jTabs [data-j=notes]');
+   const report=body.locator('.jlog').filter({hasText:helped?'reached shelter':'long way round'});
+   assert.equal(await report.count(),1);
+   if(helped)assert.match(await report.innerText(),/Old Bram/);
+   await report.scrollIntoViewIfNeeded();await snap('report');
+   assert.deepEqual(errors,[]);
+  }
+  console.log(route,'passed');
   await p.close();
  }
  }finally{await browser.close()}

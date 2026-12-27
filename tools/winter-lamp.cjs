@@ -82,6 +82,11 @@ const assert=require('node:assert/strict');
         assert.equal((await saved()).winter.gift,undefined);
         const both=stage==='rolls';
         await finish(+both);
+        const notice=(await p.innerText('#toast')).replace(/\s+/g,' ');
+        assert.equal(notice,both?'2 rolls packed. Eat from Journal for up to 17 HP each.':'1 roll packed. Eat from Journal for up to 17 HP.');
+        await p.waitForTimeout(300);
+        await p.waitForSelector('#toast.on');
+        if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/'+stage+'-packed.jpg'});
         const checkBasket=async()=>assert.deepEqual(await p.evaluate(()=>{
           const tray=__r3.scene.getObjectByName('WarmRolls');
           return [tray.visible,...tray.children.map(m=>m.visible)];

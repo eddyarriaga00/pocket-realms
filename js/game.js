@@ -3723,18 +3723,22 @@ function inspectWinterGift(coat){
       f.winter.gift=state.result;
       f.winter.bread=state.result==='share'?1:2;
       refreshWinter();sfx('ui');
-      toast('Honey rolls in your story journal restore up to '+supplyHealth(f,'bread')+' HP each.');
+      const hp=supplyHealth(f,'bread');
+      if(earlyTrail(f)&&touchUI){
+        const one=state.result==='share';
+        toast((one?'1 roll':'2 rolls')+' packed. Eat from Journal for up to '+hp+'\u00a0HP'+(one?'.':' each.'),4200,true);
+      }else toast('Honey rolls in your story journal restore up to '+hp+' HP each.');
     }
     renderUsePrompt();
   },()=>{},repair?{
     id:'repair',action:'Leave the coat on the peg',
-    lines:[['bell','Five passes','Over, under. The torn edges hold. You slip a finger beneath the cuff to check for a rough stitch, the way Elias used to do for you.']]
+    lines:[['bell','Five passes','You run a finger under the cuff, the way Elias used to check yours. The last two stitches lie flat. Nothing to catch on a little wrist.']]
   }:coat?{
     id:'coat',action:'Tuck it under your cloak',
     lines:[['bell','The short sleeve','Someone has gathered the sleeve around a copper pin. The seam below it has split. You can mend that without moving the pin.']]
   }:{
     id:'rolls',choices:[['share','Leave one for the next traveller'],['both','Pack both rolls']],
-    lines:[['bell','Still warm','The peg is empty. Beneath it, two honey rolls are wrapped in a checked cloth. A single copper pin holds the corner down.']]
+    lines:[['bell','Still warm','The coat is gone. Two honey rolls sit on a folded cloth beneath the peg. You know the copper pin holding down the corner.']]
   });
 }
 function nearWaymark(){
@@ -4132,7 +4136,7 @@ function use(a0) {
   }
   if(a.resumeChapter){
     if(!useAction()?.resumeChapter)return;
-    if(raid)endRaid(false); // Return without a raid clear or its rewards.
+    if(raid)endRaid(false,touchUI&&earlyDetour()); // Return without a raid clear or its rewards.
     const f=P.stats.lostForest;
     // Resume is reachable from outside a narrow ward. Settle the player
     // before saving so the same approach cannot immediately pause it again.
@@ -4939,7 +4943,7 @@ function roadAlarm(){
     (dist(P,raid.door)>T*3&&(raid.watch.aid!=='care'||dist(P,raid.at)>6*T)))return;
   return {k:'Signal',sub:'Shelter',alarm:raid.watch};
 }
-function closeRoadWatch(o,won){
+function closeRoadWatch(o,won,trailReturn){
   const last=watch.finish(P.stats.lostForest,o,won&&!P.dead&&dist(P,raid.at)<260);
   if(P.target?.raid)P.target=null;
   raid=null;MAP.pins=null;
@@ -4949,14 +4953,20 @@ function closeRoadWatch(o,won){
   const place=watch.location(o.id),key=watch.realm(o.id);
   const held=last.result==='held',safe=watch.helped(last);
   const msg=watch.news(last);
+  let shelterXP=0;
   if(held){
     P.stats.raids=(P.stats.raids||0)+1;localEvent('raids');addRep(15);
     give('coin',25,P.x,P.y-24);give('tonic',1,P.x,P.y-34);gainXP(60);
     sfx('level');checkFeats();
-  }else if(safe&&!P.dead){gainXP(20);sfx('quest')}
-  jlog(place+' · '+msg,safe?'ok':'q');
+  }else if(safe&&!P.dead){shelterXP=gainXP(20);sfx('quest')}
   const invite=safe&&!P.stats.lostForest.roadWatch[key].vote&&!charter.region(P.stats,key,clock.day).warrants.length?' Speak to '+charter.witnessName(o.id)+' about relief.':'';
-  toast(msg+invite+(held?' +60 XP · 25 mon · tonic':safe&&!P.dead?' +20 XP':''),5800);
+  // A watch can end on the same frame as the three chime choices.
+  // Keep the full account in the log. Use the bell feedback slot on return.
+  jlog(place+' · '+msg+(trailReturn?invite:''),safe?'ok':'q');
+  if(trailReturn){
+    const brief=safe?'Travelers safe':last.result==='tried'?'Pack held the road':'Travelers took a detour';
+    toast(brief+(shelterXP?' · +'+shelterXP+'\u00a0XP':'.'),5800,true);
+  }else toast(msg+invite+(held?' +60 XP · 25 mon · tonic':safe&&!P.dead?' +20 XP':''),5800);
   save(true);
 }
 function roadWatchPage(){
@@ -4995,8 +5005,8 @@ function startRaid() {
   raid = { wave: 0, wait: 5, start: time, kills: 0 }; if (cityFloor()) { STK.shock('HOLO', 0.16, 'Gate break west of the city. Hollow Labs jumps on the news.'); FEED.event('gate'); } if (cityFloor()) banner('GATE BREAK', 'MONSTERS AT THE GATE', 'Hold them at the Gate west of the city before they reach the streets', 'warn', 3600); else banner('WORLD EVENT', 'GATE BREAK', 'Get to the Gate and hold the line', 'warn', 3600); sfx('slamWarn'); shake(0.3);
   chat('', cityFloor() ? 'A Gate break! Monsters are spilling out west of the city.' : 'A Gate break! A pack is spilling out into the wilds.', 'sys'); setTimeout(() => botSay(pick(bots), pick(['to the Gate!', 'they are coming, swords out', 'hold the fire!'])), 1200);
 }
-function endRaid(won) {
-  if(raid?.watch)return closeRoadWatch(raid.watch,won);
+function endRaid(won,trailReturn=false) {
+  if(raid?.watch)return closeRoadWatch(raid.watch,won,trailReturn);
   raid = null; enemies = enemies.filter(e => !e.raid);
   if (!won) { chat('', 'The pack slips away into the wild.', 'sys'); toast('The gate break is over. The pack slipped away.'); return; }
   const here = dist(P, raidAt()) < 260 && !P.dead;
