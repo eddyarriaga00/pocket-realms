@@ -87,7 +87,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         });
         assert.deepEqual(snapshot.slice(0,5),['keeperHome',index,index?[['Lily',true]]:[],true,index]);
         assert.ok(Math.abs(snapshot[5]/16-440)<4&&Math.abs(snapshot[6]/16-210)<4,JSON.stringify(snapshot));
-        assert.match(await page.innerText('#forestScene p'),index?(name==='west'?/counted in the cellar/:/medicine/):/two cups/);
+        assert.match(await page.innerText('#forestScene p'),index?(name==='west'?/counted in the cellar/:/medicine/):/two cups to the blue line/);
         if(!index&&name==='west')assert.match(await page.innerText('#forestScene p'),/chipped rim.*white flame.*got home.*orange peel/);
         const tea=await page.evaluate(()=>__game.room.view().L.morningTea);
         assert.equal(tea.cloth,name==='west');

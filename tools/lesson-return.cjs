@@ -187,6 +187,18 @@ const assert=require('node:assert/strict');
               if(b.age===7){await tap('Turn his cup');await tap('Share the daikon')}
               const pour=async i=>{
                 await p.locator('.teaLive .mk-hold').dispatchEvent('pointerdown',{pointerId:42});
+                await p.waitForFunction(i=>__tea.lv[i]>.35,i);
+                const error=await p.evaluate(i=>{
+                  const {T,scene}=__r3,kettle=scene.getObjectByName('Tea kettle');
+                  const stream=scene.getObjectByName('Tea stream');
+                  const cup=scene.getObjectByName(i?'Your cup':'Elias’s cup');
+                  if(!stream.visible)return null;
+                  const mouth=kettle.children[2].localToWorld(new T.Vector3(0,.085,0));
+                  const source=stream.getWorldPosition(new T.Vector3());
+                  const center=cup.getWorldPosition(new T.Vector3());
+                  return [mouth.distanceTo(source),Math.hypot(center.x-source.x,center.z-source.z)];
+                },i);
+                assert.ok(error&&error[0]<.003&&error[1]<.05,'pour from spout into active cup: '+error);
                 await p.waitForFunction(i=>__tea.lv[i]>.76,i);
                 await p.evaluate(()=>window.dispatchEvent(new PointerEvent('pointerup',{pointerId:42})));
               };
@@ -200,11 +212,21 @@ const assert=require('node:assert/strict');
                 assert.deepEqual(await p.evaluate(()=>[__tea.i,__tea.held,__tea.lv[0]]),[0,false,level]);
                 await background(false);
                 await hold.dispatchEvent('pointerdown',{pointerId:39});
-                await p.waitForFunction(()=>__tea.lv[0]>.73);
+                await p.waitForFunction(()=>__tea.lv[0]>.86);
                 await hold.dispatchEvent('pointercancel',{pointerId:39});
                 assert.deepEqual(await p.evaluate(()=>[__tea.i,__tea.held]),[0,false]);
               }
-              await pour(0);
+              if(test==='tea7'){
+                // Interrupted right at the line. The next hold should confirm
+                // that cup on release, without a race against the spill timer.
+                const hold=p.locator('.teaLive .mk-hold');
+                const level=await p.evaluate(()=>__tea.lv[0]);
+                assert.equal(await hold.innerText().then(t=>t.toLowerCase()),'set cup down');
+                await hold.dispatchEvent('pointerdown',{pointerId:40});
+                await p.waitForTimeout(480);
+                assert.equal(await p.evaluate(()=>__tea.lv[0]),level);
+                await hold.dispatchEvent('pointerup',{pointerId:40});
+              }else await pour(0);
               await load();
               await p.waitForSelector('.teaLive .mk-hold');
               assert.equal(await p.evaluate(()=>__tea.i),1);

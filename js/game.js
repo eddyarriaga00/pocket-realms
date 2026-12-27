@@ -14901,8 +14901,12 @@ const G3 = {
           return {id:'teaCord',at:{x:v.x+4.22,y:v.y+(top?4.58:4.48)},yaw:top ? .41 : .38,
             dist:top?2.18:2.05,pitch:top ? .20 : .32,y:top?2.08:1.6,fitAspect:.57,snap:1};
         }
-        return {id:'teaPour',at:{x:v.x+4.15,y:v.y+5.02},yaw:.62,dist:1.7,pitch:.5,
-          y:innerWidth>innerHeight?1.42:1.56,snap:1};
+        // Frame the pour as a tabletop insert. Keep the spout and both cups
+        // clear of the lower controls and optional upper subtitles.
+        const wide=innerWidth>gameHeight;
+        const dist=wide?(hudFocused?(gameHeight<370?2.14:1.94):1.82):1.61;
+        return {id:'teaPour',at:{x:v.x+4.19,y:v.y+5.02},yaw:.29,dist,pitch:.96,
+          y:hudFocused?(wide?1.58:1.5):1.25,fitAspect:.6,snap:1};
       }
       const cs=cineShot('tea');
       if(cs)return {id:'teaIn',at:cs.at,yaw:cs.yaw,dist:cs.dist,pitch:cs.pitch,y:cs.y,low:1,snap:1};

@@ -223,10 +223,10 @@ export function roadLine(f){
   const witness=witnessFor(h.response);
   switch(f.step){
     case 5:return [
-      ['tea','Two cups','You pour two cups out of habit. '+(f.child?.said?.turnedCup?
-        'You turn the chipped rim away from him, just as you did at seven. His place stays empty.':
+      ['tea','Two cups','You fill two cups to the blue line. '+(f.child?.said?.turnedCup?
+        'You turn the chipped rim away from him, just as you did at seven. His tea goes cold.':
         'You wait for Elias to ask for his. The kettle goes quiet.')+
-        (m.farewell==='wick'?' The lamp’s white flame holds steady.':'')+
+        (m.farewell==='wick'?' Outside, the lamp burns with a white flame.':'')+
         (f.promise==='home'?' “I got home, Elias,” you whisper.':'')+
         (f.household?.peel===3?' Your fingers still smell of orange peel.':'')],
       ['home','Lily',(witness?witness==='Lily':h.escapeItem==='mitten')?'“You kept my mitten. Remember how we counted in the cellar? Take his tea to the lamp. Then try three cuts at the red post. I’ll watch the gate.”':'“Mum and Dad went south for medicine. I’ll watch the gate. Take his tea to the lamp. Practice three cuts at the red post before you find Kasumi.”']

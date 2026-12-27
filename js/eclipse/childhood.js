@@ -493,13 +493,17 @@ function tea(api,done){
   const s=sheet('Two cups','Elias');const lv=[0,0];let i=0,held=false,live=true,last=performance.now(),spills=0,shorts=0;
   s.stage.innerHTML='<div class="cg-pips mk-bar"><u></u></div>';
   const bar=s.stage.querySelector('.mk-bar u');
-  s.say(api.practiced?'I left the cups where you like them. Mind my sleeve, I’ve got flour everywhere.':'Pour mine first. See that line inside the cup? Less says you want your guest to leave. More says you weren’t paying attention.');
+  const line=.72,brim=.93;
+  let ready=false;
+  bar.parentNode.style.background='linear-gradient(to right,#e9e3d82a '+line*100+'%,#81b9df '+line*100+'% '+brim*100+'%,#b65555 '+brim*100+'%)';
+  s.say(api.practiced?'Up to the blue line, as always. Mind my sleeve, I’ve got flour everywhere.':'Mine first. Stop at the blue line. Any less and the guest thinks you want him gone.');
   s.d.classList.add('teaLive');
-  const draw=()=>{globalThis.__tea=live||lv[1]>0?{i,lv:[lv[0],lv[1]],held,served:!live,turned:turned||api.practiced,shared,older:api.practiced,ack}:null;
+  const draw=()=>{globalThis.__tea=live||lv[1]>0?{i,lv:[lv[0],lv[1]],held:held&&!ready,served:!live,turned:turned||api.practiced,shared,older:api.practiced,ack}:null;
     bar.style.cssText='display:block;width:'+Math.round(Math.min(1,lv[i]||0)*100)+'%;height:3px;background:#e9e3d8'};
   const end=()=>{live=false;draw();s.clear();s.say(api.practiced?'He goes on kneading. Between turns of the dough he reaches for his cup, exactly where you set it.':spills+shorts?'He studies both cups. “Right to the line. Good.” He hands you the cloth. “A little tea won’t hurt the table.”':'He looks at the two cups a moment longer than tea deserves. “Level. First time.” It is the nearest he comes to boasting about you.');stopListening();tableThread(s,api,done)};
   const up=e=>{if(!held||!live||e.pointerId!==pouringId)return;held=false;const v=lv[i];
-    if(v<.72){shorts++;s.say(['A little more. I wasn’t planning on leaving just yet.','Up to the line. The tea is not rationed.'][shorts%2])}
+    if(ready){ready=false;hold.textContent='Hold to pour'}
+    if(v<line){shorts++;s.say(['A little more. I wasn’t planning on leaving just yet.','Up to the line. The tea is not rationed.'][shorts%2])}
     else{api.sfx('ui');if(i===0){i=1;api.progress('second');s.say('Now yours. The same. Nobody at this table gets less.')}else{api.progress('served');end();return}}
     draw()};
   // A system gesture can take the finger away without a pointerup.
@@ -507,7 +511,11 @@ function tea(api,done){
   function cancel(e){
     if(!held||!live||(e.type==='pointercancel'&&e.pointerId!==pouringId))return;
     if(e.type==='visibilitychange'&&!document.hidden)return;
-    held=false;draw();
+    held=false;
+    // A nearly full cup may have less than one frame left before spilling.
+    // Let the player set it down deliberately on the next press and release.
+    if(lv[i]>=line){ready=true;hold.textContent='Set cup down'}
+    draw();
   }
   function stopListening(){
     removeEventListener('pointerup',up);
@@ -522,8 +530,12 @@ function tea(api,done){
   (function loop(now){if(!live)return;
     if(!s.d.isConnected){stopListening();return}
     const dt=Math.min(.05,(now-last)/1000);last=now;
-    if(held){lv[i]+=dt/2.6;if(lv[i]>=.93){held=false;lv[i]=0;spills++;api.sfx('deny');s.say(['You’ve poured the table a cup too. Wipe it up and try again.','Watch the tea, not the pot.','Slower. You have all evening and so does the kettle.'][Math.min(2,spills-1)])}}
-    if(held||now===lastDraw||wasPouring)draw();wasPouring=held;requestAnimationFrame(loop)})(last);
+    if(held&&!ready){lv[i]+=dt/2.6;if(lv[i]>=brim){held=false;lv[i]=0;spills++;api.sfx('deny');s.say(['You’ve poured the table a cup too. Wipe it up and try again.','Watch the tea, not the pot.','Slower. You have all evening and so does the kettle.'][Math.min(2,spills-1)])}}
+    const pouring=held&&!ready;
+    if(pouring||now===lastDraw||wasPouring)draw();
+    wasPouring=pouring;
+    requestAnimationFrame(loop);
+  })(last);
   if(!api.practiced){
     const offer=(label,key,complete,reply)=>{
       const button=s.btn(label,()=>{
@@ -537,7 +549,7 @@ function tea(api,done){
     };
     offer('Turn his cup','turnedCup',turned,'You saw the chip? I’ve been catching my lip on that since before you had teeth.');
     offer('Share the daikon','sharedDaikon',shared,'The last slice? Well, pass me the knife. Fair’s fair.');
-  }else if(shared)s.say('That slice beside your cup is yours. I remember who gave me the last one. Now, tea.');
+  }else if(shared)s.say('That slice beside your cup is yours. I remember who gave me the last one. Tea to the blue line, please.');
   if(api.stage==='second'){
     i=1;lv[0]=.8;draw();
     s.say('Now yours. The same. Nobody at this table gets less.');

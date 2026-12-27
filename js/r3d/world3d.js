@@ -1639,16 +1639,28 @@ export async function createR3D(G) {
       const tea=L.morningTea||frameChild?.tea;
       if(tea&&!F.teaSet){
         const g=new T.Group(),lam=c=>new T.MeshLambertMaterial({color:c}),cups=[];
-        for(const [cx,cz] of [[4.36,4.84],[4.43,5.19]]){
-          const wall=new T.Mesh(new T.CylinderGeometry(.085,.062,.13,16,1,true),new T.MeshLambertMaterial({color:0xe9e3d8,side:T.DoubleSide}));wall.position.set(cx,.895,cz);
+        // Leave room for the spoon on the turntable. At dawn the cups
+        // belong on their original saucers on the bare table.
+        for(const [cx,cz] of [[4.36,4.84],L.morningTea?[4.43,5.19]:[4.32,5.14]]){
+          // Paint the fill line into the glaze, with no overlay or extra draw.
+          const porcelain=new T.CylinderGeometry(.085,.062,.13,16,4,true);
+          const rim=porcelain.attributes.position,glaze=[],blue=new T.Color(0x285979);
+          const rows=[.065,.038,.032,.024,-.065];
+          for(let row=0;row<=4;row++){
+            const y=rows[row];
+            for(let j=0;j<=16;j++){
+              const n=row*17+j,r=.062+.023*(y+.065)/.13,a=j*Math.PI/8;
+              const lip=!cups.length&&(j===0||j===16);
+              rim.setXYZ(n,r*Math.sin(a),lip&&row===0 ? .044 : y,r*Math.cos(a));
+              if(row===2)glaze.push(blue.r,blue.g,blue.b);else glaze.push(1,1,1);
+            }
+          }
+          porcelain.setAttribute('color',new T.Float32BufferAttribute(glaze,3));
+          porcelain.computeVertexNormals();
+          const wall=new T.Mesh(porcelain,new T.MeshLambertMaterial({color:0xe9e3d8,vertexColors:true,side:T.DoubleSide}));
+          wall.name=cups.length?'Your cup':'Elias’s cup';wall.position.set(cx,.895,cz);
           const foot=new T.Mesh(new T.CylinderGeometry(.062,.062,.012,16),lam(0xcfc8bc));foot.position.set(cx,.836,cz);
           const liq=new T.Mesh(new T.CylinderGeometry(.08,.08,.004,16),new T.MeshLambertMaterial({color:0x6f8450,emissive:0x1c2412}));liq.position.set(cx,.84,cz);
-          if(!cups.length){
-            // A missing sliver of porcelain. The tea stays level as the cup turns.
-            const rim=wall.geometry.attributes.position;
-            for(const j of [0,16])rim.setY(j,.033);
-            wall.geometry.computeVertexNormals();
-          }
           g.add(wall,foot,liq);cups.push({cx,cz,liq,wall});
         }
         const pot=new T.Group(),iron=lam(0x2b2832);
@@ -1658,11 +1670,10 @@ export async function createR3D(G) {
         const handle=new T.Mesh(new T.TorusGeometry(.085,.011,6,14,Math.PI),lam(0x5a4632));handle.position.y=.09;
         pot.add(body,lid,spout,handle);
         // Show the handle and spout in profile from the end of the table.
-        if(L.morningTea){
-          pot.rotation.y=1.12;
-          cups[0].wall.name='Elias’s cup';
-          cups[1].wall.name='Your cup';
-        }
+        if(L.morningTea)pot.rotation.y=1.12;
+        pot.name='Tea kettle';
+        // Point on the mouth in the unrotated kettle's local coordinates.
+        const mouth=new T.Vector3(0,.085,0).applyQuaternion(spout.quaternion).add(spout.position);
         const stream=new T.Mesh(new T.CylinderGeometry(.007,.009,1,6).translate(0,-.5,0),new T.MeshBasicMaterial({color:0x9bb06c,transparent:true,opacity:.85}));
         // Both cups share one translucent mesh. Reveal the second wisp only
         // when that cup has tea. No texture, particle system or frame allocations.
@@ -1689,7 +1700,8 @@ export async function createR3D(G) {
         const saucer=new T.Mesh(new T.CylinderGeometry(.103,.074,.024,16),lam(0x774031));
         const slice=new T.Mesh(new T.CylinderGeometry(.067,.066,.026,14),lam(0xffdfa0));
         slice.position.y=.024;dish.add(saucer,slice);
-        g.add(dish,pot,stream);g.position.y=L.morningTea ? .002 : .079; /* saucers at .832 or childhood board at .909 */F.g.add(g);F.teaSet={g,cups,pot,stream,dish,steam,settle:0,tilt:0,x:4.2,z:4.7};
+        stream.name='Tea stream';
+        g.add(dish,pot,stream);g.position.y=L.morningTea ? .002 : .079; /* saucers at .832 or childhood board at .909 */F.g.add(g);F.teaSet={g,cups,pot,mouth,stream,dish,steam,lift:0,tilt:0};
       }
       if(F.teaSet){
         const S=F.teaSet;S.g.visible=!!tea;if(!tea)S.active=false;
@@ -1710,13 +1722,26 @@ export async function createR3D(G) {
           S.dish.position.x=4.62;S.dish.position.y=.843;
           S.dish.visible=!tea.older||tea.shared;
           if(S.wool&&!tea.cord)S.wool.strands.visible=S.wool.knots[0].visible=S.wool.knots[1].visible=false;
-          const rest=tea.served;
-          S.x+=((rest?3.81:c.cx-.27)-S.x)*k;S.z+=((rest?5.03:c.cz)-S.z)*k;
-          S.tilt+=((rest ? 0 : tea.held ? .78 : .08)-S.tilt)*k;
-          S.settle+=(Number(!!rest)-S.settle)*k;
-          S.pot.position.set(S.x,1.2-S.tilt*.06-.275*S.settle,S.z);S.pot.rotation.z=-S.tilt;
-          const top=S.pot.position.y-.02-S.tilt*.1,bot=.842+.112*Math.min(1,tea.lv[tea.i?1:0]||0);
-          S.stream.visible=tea.held&&S.tilt>.5;S.stream.position.set(c.cx-.03,top,c.cz);S.stream.scale.set(1+.3*Math.sin(t*23),Math.max(.02,top-bot),1);
+          // Lift from a clear spot on the board only while pouring. Follow
+          // the rotated spout, even during a quick release or a second pour.
+          const pouring=tea.held&&!tea.served;
+          const speed=G.gentle?1:Math.min(1,dt*14);
+          S.lift+=((pouring?1:0)-S.lift)*speed;
+          if(S.lift<.001)S.lift=0;
+          if(pouring)S.target=c;
+          const target=S.target||c;
+          S.tilt=.84*T.MathUtils.smoothstep(S.lift,.42,1);
+          const slide=T.MathUtils.smoothstep(S.lift,.22,.9);
+          S.pot.position.set(3.81+(target.cx-.224-3.81)*slide,.925+.25*S.lift,5.03+(target.cz-5.03)*slide);
+          S.pot.rotation.z=-S.tilt;
+          S.stream.visible=pouring&&S.lift>.87;
+          if(S.stream.visible){
+            const cos=Math.cos(S.tilt),sin=Math.sin(S.tilt);
+            const dx=S.mouth.x*cos+S.mouth.y*sin,dy=S.mouth.y*cos-S.mouth.x*sin;
+            const top=S.pot.position.y+dy,bot=c.liq.position.y;
+            S.stream.position.set(S.pot.position.x+dx,top,S.pot.position.z);
+            S.stream.scale.set(1+.3*Math.sin(t*23),Math.max(.02,top-bot),1);
+          }
         }
       }
     }
@@ -7143,7 +7168,7 @@ export async function createR3D(G) {
       heroFill.intensity += ((on ? (frameChild?.frost && storyCamera ? .48 : frameChild?.indoors ? 1.9 : cotFill ? 1.4 : String(storyCamera?.id || '').startsWith('cine-') ? 6.5 : 3.2) * (nearMare ? .3 : 1) : 0) - heroFill.intensity) * Math.min(1, dt * 4); heroFill.position.copy(tgt).lerp(camera.position, 0.22); heroFill.position.y = tgt.y + (frameChild?.indoors ? 1.9 : 0.85); }
     if ((cfScanT -= dt) <= 0) { cfScanT = 1.5; const base = T.Material.prototype.onBeforeCompile; /* set-pieces loaded from files join the see-through window too */ scene.traverse(o => { const ms = o.isMesh && !o.isSkinnedMesh && o.material; if (!ms) return; for (const m of Array.isArray(ms) ? ms : [ms]) { if (m.__cf || m.userData.keepOpaque) continue; m.__cf = 1; if (m.onBeforeCompile !== base || m.transparent || !m.depthWrite || !(m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshToonMaterial)) continue; m.onBeforeCompile = patchFade; m.customProgramCacheKey = () => 'cf'; m.needsUpdate = true; } }); }
     { const cinePg = !show && !cu && String(storyCamera?.id || '').startsWith('cine-'); /* a story page keeps its subject clear: anything nearer the lens than the people is thinned out */
-    { const hr = !cinePg && chars.get(P)?.ch?.root; if (hr && hr.visible) CAMHERO.value.set(hr.position.x, hr.position.y + 0.42, hr.position.z); else CAMHERO.value.set(cinePg ? tgt.x : px, tgt.y, cinePg ? tgt.z : pz); CAMHERO.value.applyMatrix4(camera.matrixWorldInverse); } { const off = keepsake || storyCamera?.action==='morningTea' || storyCamera?.action==='firstMeal' || storyCamera?.action==='supper' || storyCamera?.bolt || show || (api.dbgCam && !api.dbgCam.fade) || cu, D = CAMHERO.value.length(); CAMFADE.value = off ? 0 : clamp(D - (cinePg ? 1.3 : 0.22), 0, cinePg ? 3.2 : 6); CAMFADE_B.value = off ? 0 : clamp(D - (cinePg ? 1.3 : 0.85), 0, cinePg ? 3.2 : 6); } } // fade what sits between the lens and the hero
+    { const hr = !cinePg && chars.get(P)?.ch?.root; if (hr && hr.visible) CAMHERO.value.set(hr.position.x, hr.position.y + 0.42, hr.position.z); else CAMHERO.value.set(cinePg ? tgt.x : px, tgt.y, cinePg ? tgt.z : pz); CAMHERO.value.applyMatrix4(camera.matrixWorldInverse); } { const off = keepsake || storyCamera?.id==='teaPour' || storyCamera?.id==='teaCord' || storyCamera?.action==='morningTea' || storyCamera?.action==='firstMeal' || storyCamera?.action==='supper' || storyCamera?.bolt || show || (api.dbgCam && !api.dbgCam.fade) || cu, D = CAMHERO.value.length(); CAMFADE.value = off ? 0 : clamp(D - (cinePg ? 1.3 : 0.22), 0, cinePg ? 3.2 : 6); CAMFADE_B.value = off ? 0 : clamp(D - (cinePg ? 1.3 : 0.85), 0, cinePg ? 3.2 : 6); } } // fade what sits between the lens and the hero
     // Cutaways can face a speaker or a landmark far from the player.
     const focus = TREE_FOCUS.value;
     if (show || (api.dbgCam && !api.dbgCam.fade)) focus.set(0, 0, 0);
