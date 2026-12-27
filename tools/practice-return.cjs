@@ -7,6 +7,8 @@ const assert=require('node:assert/strict');
   for(const [id,story,weapon,x,z] of [
     ['school',{age:16,step:15,seasons:true,cuts:'1',seen:{homework:'seven'}},'bow',419,196.5],
     ['term',{age:18,step:21,done:true,college:true,awakeLevel:4},'bow',416.5,201.5],
+    ['stride',{age:12,step:5},'blade',441.9,206+15/16],
+    ['corner',{age:12,step:5},'blade',440.5,206.15],
     ['first',{age:12,step:5,seen:{farewell:'wrist'}},'charm',441.9,206],
     ['morning',{age:12,step:5,line:'1',cuts:'1',seen:{farewell:'wick'}},'bow',441.9,206],
     ['mounted',{age:12,step:5,cuts:3,seen:{mareWater:true,mareCare:'hum',eastTrack:'yes',wreck:'tide',railHome:true},
@@ -14,7 +16,7 @@ const assert=require('node:assert/strict');
     ['winter',{age:12,step:5,cuts:3,winter:{index:8,step:1,beat:0,active:true}},'charm',441.9,206],
   ]){
     if(process.argv.length>2&&!process.argv.includes(id))continue;
-    const p=await browser.newPage({viewport:id==='winter'||id==='mounted'?{width:640,height:435}:{width:435,height:640},isMobile:true,hasTouch:true,serviceWorkers:'block'});
+    const p=await browser.newPage({viewport:id==='stride'||id==='winter'||id==='mounted'?{width:640,height:435}:{width:435,height:640},isMobile:true,hasTouch:true,serviceWorkers:'block'});
     const errors=[];
     p.setDefaultTimeout(20000);
     p.on('pageerror',e=>errors.push(e.message));
@@ -45,6 +47,59 @@ const assert=require('node:assert/strict');
     await p.goto((process.env.BASE||'http://127.0.0.1:8203')+'/play.html');
     const hasTea=()=>p.evaluate(()=>__r3.scene.getObjectByName('Wayside tea')?.visible===true);
     await start();await snap('start');
+    if(id==='stride'||id==='corner'){
+      // Start from the road, near the outside edge of the interact radius.
+      // Watch the actual blade and dummy in the renderer, including turns.
+      await p.evaluate(()=>{
+        const {P,G3}=__game,{scene,T,chars}=__r3;
+        const post=scene.getObjectByName('Twelve winters').parent.getWorldPosition(new T.Vector3());
+        const f=P.stats.lostForest,hits=window.__practiceHits=[];
+        let last=0;
+        requestAnimationFrame(function sample(){
+          const s=G3.stroke;
+          if(f.cuts>last){
+            last=f.cuts;
+            const ch=chars.get(P).ch,sword=ch.gear.sword;
+            const grip=sword.getWorldPosition(new T.Vector3());
+            const tip=sword.localToWorld(new T.Vector3(0,1,0));
+            const dx=tip.x-grip.x,dz=tip.z-grip.z;
+            const k=((post.x-grip.x)*dx+(post.z-grip.z)*dz)/(dx*dx+dz*dz||1);
+            const edge=grip.lerp(tip,Math.min(1,Math.max(0,k)));
+            hits.push({cut:s?.cut,phase:s?.result,distance:Math.hypot(post.x-edge.x,post.z-edge.z),
+              height:edge.y-post.y,count:f.cuts});
+          }
+          if(last<3)requestAnimationFrame(sample);
+        });
+      });
+      await p.waitForSelector('#quest .gps b:has-text("Cut")');
+      if(id==='stride'){
+        // Holding at the post must never finish the lesson by itself.
+        const r=await p.locator('#bAtk').boundingBox();
+        await p.mouse.move(r.x+r.width/2,r.y+r.height/2);
+        await p.mouse.down();await p.waitForTimeout(950);await p.mouse.up();
+        assert.equal((await read()).cuts,1);
+        await snap('held');
+      }else{
+        await p.tap('#bAtk');
+        await p.waitForTimeout(220);
+      }
+      await p.tap('#bAtk');await p.waitForTimeout(240);await p.tap('#bAtk');
+      await p.waitForTimeout(950);
+      const hits=await p.evaluate(()=>__practiceHits);
+      console.log(id,hits);
+      assert.deepEqual(hits.map(h=>[h.cut,h.phase,h.count]),[[0,'hit',1],[1,'hit',2],[2,'hit',3]]);
+      for(const h of hits){
+        assert.ok(h.distance<.31&&h.height>.45&&h.height<1.42,JSON.stringify(h));
+      }
+      await snap('done');
+      await p.reload();await start();
+      const after=await read();
+      assert.deepEqual([after.xp,after.wood,after.cuts],[26,7,3]);
+      assert.match(after.goal,/Fill Kasumi/);
+      assert.deepEqual(errors,[]);
+      console.log(id,'passed');
+      await p.close();continue;
+    }
     if(id==='mounted'){
       // Interrupt the post combo, then finish on horseback under the east pennant.
       const move=async z=>{

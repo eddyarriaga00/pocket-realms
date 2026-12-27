@@ -14,6 +14,7 @@ import * as charter from './eclipse/charters.js';
 import {honours,earned,standing,concession,officeRank,saluteLine,houses,reputation,opinion,remember as rememberHouse,recollection,rumor,hearsThreat} from './eclipse/standing.js';
 import {fieldGuard,guardCost} from './eclipse/field-guard.js';
 import {stroke,advanceStroke,registerContact,impact} from './eclipse/contact.js';
+import {morningPractice,postStroke,canStrike,strikePost,humNotes} from './eclipse/red-post.js';
 import {trackIndex,walkBack,listenAgain,railHare,hareClock} from './eclipse/echoes.js';
 import {bankAction,workBank,braid,bridgeMemory,cordHint} from './eclipse/reedbank.js';
 import {outsidePull} from './eclipse/thread.js';
@@ -1684,7 +1685,7 @@ function contactFeedback(s){
 function tickStroke(dt){
   const s=activeStroke;
   if(!s)return;
-  if(P.dead||P.art||P.wep!==s.weapon||P.dashT>0||P.swim||!fieldTiming()||
+  if(P.dead||P.art||P.wep!==s.weapon||P.dashT>0||P.swim||(s.practice?P.riding||s.practice!==P.stats.lostForest:!fieldTiming())||
      (s.ring?s.ring!==rivals.ring:rivals.fighting)||ROOM.quietHome||G3.indoor||HUNT.busy()||CH.cutOn)
     return interruptStroke();
   if(advanceStroke(s,dt)){
@@ -1695,6 +1696,8 @@ function tickStroke(dt){
       BRAWL.resolveHeavy(k,radius,power,s);
     }else if(s.ring){
       s.result=rivals.strike(P,clock.day,s.weapon,s.read);
+    }else if(s.practice){
+      resolvePost(s);
     }else{
       // Recheck the arc at contact. Keep the authored reach, without
       // adding a second lunge on top of the step already taken.
@@ -1709,13 +1712,37 @@ function tickStroke(dt){
       P.atkCd+=delay;P.comboT+=delay;
       if(P.buf>0)P.buf+=delay;
     }
-    contactFeedback(s);
+    if(!s.practice)contactFeedback(s);
   }
   if(s.offhand&&s.age+1e-8>=s.secondAt){
     twinContact(s.offhand);
     s.offhand=null;
   }
   if(s.done)activeStroke=null;
+}
+// The morning cuts land with the blade: straw, post and one of Lily's notes.
+function resolvePost(s){
+  const f=P.stats.lostForest;
+  if(!canStrike(s,P,f))return;
+  resolveMelee(s.weapon,s.fin,s.angle,P.x-s.dx+Math.cos(s.angle)*11,P.y-s.dy-9+Math.sin(s.angle)*11,
+    s.reach,s.eclipse,s);
+  const note=strikePost(s,P,f);
+  if(!note)return;
+  const fx=impact(s);
+  sfx('postBite');sfx(humNotes[note-1]);
+  stop(fx.stop);shake(fx.kick,s.angle,s.heavy?2:1);buzz(fx.buzz);
+  burst(s.post.x,s.post.y-18,'#e8c98a',s.heavy?12:8,s.heavy?52:40,.32);
+  burst(s.post.x,s.post.y-18,'#cdfbff',4,30,.24);
+  qtCache=forestGoal();qtT=0;renderQuest();save();
+}
+// A press begun here belongs to one cut through release, even if that
+// cut completes the lesson. Holding it must not charge a second attack.
+let postPress=null;
+function morningPostInReach(){
+  const f=P.stats.lostForest;
+  if(!morningPractice(f)||P.riding||P.car||G3.indoor||!inForestChapter())return null;
+  const post=objective(f);
+  return dist(post,P)<2.25*T?post:null;
 }
 let fieldForm='',handBeat=0,handIndex=0,replyUntil=0;
 const handIndexAfter={check:0,slip:1,return:1,body:3,rise:4,over:5};
@@ -2165,6 +2192,7 @@ function hotbar(force = false) {
 }
 function attack() {
   if (!started||paused||CH.cottageWalk||CH.stepWalk||CH.cutOn||P.dead||ROOM.quietHome) return;
+  postPress=morningPostInReach();
   if(rivals.fighting){
     if(P.atkCd>0||P.dashT>0||rivals.ring.parried)return;
     const id=wepId(),a=rivals.ring.foe;
@@ -2242,6 +2270,9 @@ function doAttack() {
   const gripTarget=eclipse&&awakening(f)&&enemies.find(e=>e.forestShade&&!e.dead&&dist(e,P)<2.65*T);
   const cutInPlace=gripTarget&&f.mode!=='hardcore';
   const boxing=wid==='fist'&&!P.riding;
+  const morning=inReach&&!!post&&morningPractice(f);
+  // Not field combat: the first morning is played at home, on foot.
+  const struck=morning&&wid==='blade'&&!P.riding&&!G3.indoor;
   const timed=fieldTiming()&&!lesson&&!gripTarget&&!G3.indoor&&(boxing||wid==='blade'||W.twin);
   const mark=defence.answer(P);
   const finish=timed&&!mark&&BRAWL.finisherTarget();
@@ -2269,13 +2300,20 @@ function doAttack() {
   // Footwork lives on the rig. Only close a real gap to an opponent.
   // Cut the strand in place. A normal closing step would put the
   // child under the Shade's front feet before its head recoils.
-  const step = cutInPlace||finish ? 0 : boxing ? lunge : (fin ? 4 : 2) + lunge;
-  P.lungeT = step ? .07 : 0;
-  P.lvx = Math.cos(P.angle) * step / .07;
-  P.lvy = Math.sin(P.angle) * step / .07;
-  sfx(wid === 'fist' ? 'punch' : fin||finish ? 'swing3' : 'swing'); if(!boxing&&!timed)shake(0.06);
+  const cut = struck ? postStroke(P,f,post) : null;
+  const step = cut ? cut.step : cutInPlace||finish ? 0 : boxing ? lunge : (fin ? 4 : 2) + lunge;
+  const glide = cut ? cut.contact : .07;
+  P.lungeT = step ? glide : 0;
+  P.lvx = (cut ? cut.dx : Math.cos(P.angle) * step) / glide;
+  P.lvy = (cut ? cut.dy : Math.sin(P.angle) * step) / glide;
+  sfx(wid === 'fist' ? 'punch' : fin||finish ? 'swing3' : 'swing'); if(!boxing&&!timed&&!cut)shake(0.06);
   const reach = (W.reach || 16) + (fin ? 4 : 0), hx = P.x + Math.cos(P.angle) * (11 + lunge), hy = P.y - 9 + Math.sin(P.angle) * (11 + lunge);
   if (FLOOR === 1) PUZ.strike(hx, hy + 9, reach, PARTY.el());
+  if(cut){
+    P.angle=cut.angle;P.face=faceAngle(P.angle);
+    activeStroke=Object.assign(cut,{reach,fin,eclipse,tint:'#ceb9ed'});
+    return;
+  }
   if(gripTarget){
     f.awakened=true;
     gripTarget.sw=gripTarget.sd=0;gripTarget.sr=1.6;
@@ -2299,7 +2337,7 @@ function doAttack() {
     f.cuts=(f.cuts||0)+1;
     sfx('strawHit');
     burst(post.x,post.y-18,'#cdfbff',9,46,.32);
-    float(post.x,post.y-30,practice(f)?'✦ '+f.cuts:'Clean cut','#fff2bb');
+    if(!morning)float(post.x,post.y-30,practice(f)?'✦ '+f.cuts:'Clean cut','#fff2bb');
     qtCache=forestGoal();qtT=0;renderQuest();save();
   }
   if(inReach&&seal){
@@ -8711,6 +8749,12 @@ function update(dt) {
     if (P.dashT > 0) { P.vx = ix; P.vy = iy; }
     else { const k = Math.min(1, dt * (ix * ix + iy * iy > (P.vx || 0) ** 2 + (P.vy || 0) ** 2 ? 16 : 22)); P.vx = (P.vx || 0) + (ix - (P.vx || 0)) * k; P.vy = (P.vy || 0) + (iy - (P.vy || 0)) * k; if (Math.hypot(P.vx, P.vy) < 0.015) P.vx = P.vy = 0; ix = P.vx; iy = P.vy; }
     if (P.lungeT > 0) { const k = Math.min(dt, P.lungeT); P.lungeT -= dt; move(P, P.lvx * k, P.lvy * k); }
+    // The plant already includes the closing step. Running into the post
+    // must not add a second stride. Retreating or rolling still breaks away.
+    if(activeStroke?.practice&&!activeStroke.result&&P.dashT<=0&&
+       ix*Math.cos(activeStroke.angle)+iy*Math.sin(activeStroke.angle)>-.2){
+      ix=iy=0;
+    }
     // Trim only the forward component near contact. Keep lateral movement,
     // retreats and rolls free so a moving string can't run through its target.
     if(boxing&&P.atkCd>0&&P.dashT<=0&&P.target&&!P.target.dead&&wildFoe(P.target)){
@@ -8758,8 +8802,8 @@ function update(dt) {
       }
     }
     else if(rivals.fighting||P.swim||ROOM.quietHome||HUNT.busy())cancelStrike();
-    else if (BRAWL.hold(dt, holdAtk || keys.Space || keys.KeyJ, curW().melee && !P.riding)) P.buf = 0; // holding: a charged attack builds
-    else if ((P.buf > 0 || holdAtk || keys.Space || keys.KeyJ) && P.atkCd <= 0 && !((P.wep==='fist'||fieldTiming())&&P.dashT>0)) doAttack();
+    else if (BRAWL.hold(dt, holdAtk || keys.Space || keys.KeyJ, !postPress && curW().melee && !P.riding)) P.buf = 0; // holding: a charged attack builds
+    else if ((P.buf > 0 || !postPress && (holdAtk || keys.Space || keys.KeyJ)) && P.atkCd <= 0 && !((P.wep==='fist'||fieldTiming())&&P.dashT>0)) doAttack();
     if (P.dashBuf > 0 && P.dashCd <= 0) dash();
     updateSurvival(dt);
   } else if (revive) updateRevive(dt);
@@ -9588,9 +9632,11 @@ function draw() {
   for (const [, p] of net.peers) { if (!(p.sayT>0) || !inView(p.rx, p.ry)) continue; const [x, y] = toS(p.rx, p.ry, 22); bubble(x, y - 13 * DPR, p.say); }
   if (!P.dead) { const [x, y] = toS(P.x, P.y, 22); if (!r3) label(x, y, (P.name || 'You') + (P.stats.title ? ' · ' + P.stats.title : ''), '#92f9e7', 10); // in 3D you are the one in the middle: no name tag needed
     if (P.sayT > 0) bubble(x, y - 13 * DPR, P.say);
-    if (P.fp !== undefined && P.fp < 99.5) { const [sx3, sy3] = toS(P.x, P.y, 4), cx3 = sx3 + 30 * DPR, cy3 = sy3 - 26 * DPR; /* focus: a blue ring inside the stamina ring */
+    // Keep the rings below the blade and both hands during the lesson.
+    const gaugeY=postPress&&dist(P,postPress)<2.5*T?16:-26;
+    if (P.fp !== undefined && P.fp < 99.5) { const [sx3, sy3] = toS(P.x, P.y, 4), cx3 = sx3 + 30 * DPR, cy3 = sy3 + gaugeY * DPR; /* focus: a blue ring inside the stamina ring */
       ux.lineWidth = 2.4 * DPR; ux.lineCap = 'round'; ux.strokeStyle = 'rgba(10,14,28,.5)'; ux.beginPath(); ux.arc(cx3, cy3, 5 * DPR, 0, 7); ux.stroke(); ux.strokeStyle = '#7ab8ff'; ux.beginPath(); ux.arc(cx3, cy3, 5 * DPR, -Math.PI / 2, -Math.PI / 2 + Math.max(0, P.fp / 100) * Math.PI * 2); ux.stroke(); ux.lineCap = 'butt'; }
-    if (P.stam !== undefined && P.stam < 99.5) { const [sx2, sy2] = toS(P.x, P.y, 4), R = 9 * DPR, cx = sx2 + 30 * DPR, cy = sy2 - 26 * DPR, k = Math.max(0, P.stam / 100); // the stamina ring, Genshin style
+    if (P.stam !== undefined && P.stam < 99.5) { const [sx2, sy2] = toS(P.x, P.y, 4), R = 9 * DPR, cx = sx2 + 30 * DPR, cy = sy2 + gaugeY * DPR, k = Math.max(0, P.stam / 100); // the stamina ring, Genshin style
       ux.lineWidth = 3.2 * DPR; ux.lineCap = 'round'; ux.strokeStyle = 'rgba(10,14,28,.55)'; ux.beginPath(); ux.arc(cx, cy, R, 0, 7); ux.stroke();
       ux.strokeStyle = k < 0.25 ? (Math.sin(time * 16) > 0 ? '#ff5a7a' : '#ff9aae') : '#5fe0c8'; ux.beginPath(); ux.arc(cx, cy, R, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); ux.stroke(); ux.lineCap = 'butt'; } }
   for (const w of [P, ...bots, ...net.peers.values()]) if (w.emoT > 0) { const q = whoPos(w), [x, y] = toS(q.x, q.y, 24), k = 1 - w.emoT / 2.4; ux.font = `${20 * DPR}px serif`; ux.globalAlpha = Math.min(1, w.emoT * 2.5); ux.fillStyle = '#fff'; ux.fillText(EMOTES[w.emo] || '', x + Math.sin(k * 9) * 3 * DPR, y - (14 + k * 16 + (w.sayT > 0 ? 18 : 0)) * DPR); ux.globalAlpha = 1; } // emotes float up over heads
@@ -10379,7 +10425,8 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
   const m=mapMetres(turn?turn.length:Math.hypot(dx,dy));
   const fa = r3 && r3.camera ? Math.atan2(-r3.camera.matrixWorld.elements[10], -r3.camera.matrixWorld.elements[8]) : -Math.PI / 2;
   let rel = Math.atan2(dy, dx) - fa; rel = Math.atan2(Math.sin(rel), Math.cos(rel));
-  hudText(g.querySelector('b'), exit ? (exit.label||(ROOM.escaping?'Sill':'Exit')) : m < 1000 ? m + ' m' : (m / 1000).toFixed(1) + ' km');
+  const ready=t.redPost&&dist(t,P)<2.25*T;
+  hudText(g.querySelector('b'), ready ? 'Cut' : exit ? (exit.label||(ROOM.escaping?'Sill':'Exit')) : m < 1000 ? m + ' m' : (m / 1000).toFixed(1) + ' km');
   const arrow=g.querySelector('i'),angle=rel.toFixed(3);
   if(arrow._angle!==angle){arrow._angle=angle;arrow.style.transform=`rotate(${angle}rad)`;}
 }
@@ -13045,6 +13092,7 @@ function forestGoal(){
 // lead back to the keeper when he stops to wait for the child.
 function guidedObjective(f){
   const goal=objective(f);
+  if(morningPractice(f))goal.redPost=true;
   if(!goal||!CH.live||!CH.el||!childActive()||!childBeat()?.lantern||!CH.elTo)return goal;
   if(CH.wait){
     goal.x=CH.el.x*T;goal.y=CH.el.y*T;
@@ -15576,6 +15624,11 @@ const G3 = {
           Object.assign(shot.lily,step,{talking:step.arrived});
           morningFraming(shot,step,t,shot.room,wide);
           shot.elapsed=clamp(t-MORNING_WALK,0,2);
+          // A live offer only. Use the same notes the blade answers at the post.
+          const note=Math.floor((shot.elapsed-.08)/.46);
+          if(note>=0&&note<3&&shot.hummed!==note&&!document.hidden){
+            shot.hummed=note;sfx(humNotes[note]);
+          }
         }else if(shot.elapsed<2)shot.elapsed=Math.min(2,sceneSeconds(page));
       }
       if(shot.action==='winterCare'||shot.action==='supper'){

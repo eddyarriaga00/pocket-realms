@@ -87,6 +87,10 @@ function archiveChime(right){
     tone({type:'triangle',f:f*2.01,vol:.034,dur:.24,at,bus});
   }
 }
+function lilyNote(f){
+  for(const [h,vol] of [[1,.1],[2,.024],[3,.01]])
+    tone({type:'sine',f:f*h*.985,f2:f*h,vol,a:.012,dur:.5});
+}
 const SFX = {
   mareBreath:()=>{
     noise({f:810,f2:235,dur:.76,a:.13,q:.78,vol:.105});
@@ -153,6 +157,16 @@ const SFX = {
     noise({at:.082,f:3700,f2:770,dur:.112,vol:.067});
     tone({at:.096,f:vary(194),f2:85,dur:.13,vol:.085});
     noise({at:.126,f:530,f2:310,dur:.116,vol:.055});
+  },
+  // Lily's three notes, one for each morning cut.
+  lilyNote1:()=>lilyNote(218),
+  lilyNote2:()=>lilyNote(256),
+  lilyNote3:()=>lilyNote(294),
+  // strawHit without its swing lead: this one starts on the contact frame.
+  postBite:()=>{
+    noise({f:3700,f2:770,dur:.112,vol:.067});
+    tone({at:.012,f:vary(194),f2:85,dur:.13,vol:.085});
+    noise({at:.04,f:530,f2:310,dur:.116,vol:.055});
   },
   brassTurn:()=>{
     noise({f:1900,f2:720,dur:.18,vol:.037});

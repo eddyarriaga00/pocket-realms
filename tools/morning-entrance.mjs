@@ -1,6 +1,7 @@
 // Lily's first-morning walk: clear path, steady pace, settled mark and framing.
 import assert from 'node:assert/strict';
 import {MORNING_WALK,morningEntrance,morningFraming} from '../js/eclipse/household.js';
+import {humNotes} from '../js/eclipse/red-post.js';
 import {chapterLayout} from '../js/eclipse/interiors.js';
 const settled={x:4.45,z:4.104,yaw:-.37};
 const layout=chapterLayout('keeperHome',{step:5,campaign:true,edition:1});
@@ -76,14 +77,15 @@ function scene({line=0,gentle=false,choices={},early=true}={}){
   const lily={name:'Lily'},room={x:10,y:20,L:{house:{people:[lily]}}};
   const P={x:440,y:202,stats:{lostForest:{line,step:5,child:{said:choices}}}};
   const G3={gentle},clock={t:0};
-  const env={ROOM:{inside:false,chapter:'keeperHome',enter(){},view:()=>room},P,T:1,G3,SET:{},hudFocused:false,document:{hidden:false},sfx(){},
+  const notes=[];
+  const env={humNotes,ROOM:{inside:false,chapter:'keeperHome',enter(){},view:()=>room},P,T:1,G3,SET:{},hudFocused:false,document:{hidden:false},sfx(id){if(humNotes.includes(id))notes.push(id)},
     innerWidth:390,gameHeight:844,earlyTrail:()=>early,faceAngle:()=>'up',sceneSeconds:()=>clock.t,
     clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),MORNING_WALK,morningEntrance,morningFraming};
   const make=(body,...args)=>new Function(...Object.keys(env),...args,body).bind(null,...Object.values(env));
   const meal=make(between(game,'function morningTea(){','// Both the short Supper route')+'return morningTea()')();
   const frame=make(between(game,"if(shot.action==='morningTea'){","if(shot.action==='winterCare'"),'shot','page');
   const shot=meal.roomShot;
-  return {P,G3,room,lily,shot,meal,at(t){clock.t=t;frame(shot,{});return gesture(G3,shot)}};
+  return {P,G3,room,lily,shot,meal,notes,at(t){clock.t=t;frame(shot,{});return gesture(G3,shot)}};
 }
 const onMark=a=>{for(const k in settled)assert.ok(Math.abs(a[k]-settled[k])<1e-9,k)};
 {
@@ -92,6 +94,11 @@ const onMark=a=>{for(const k in settled)assert.ok(Math.abs(a[k]-settled[k])<1e-9
   s.meal.onPage(1);
   assert.ok(s.shot.walk&&s.lily.z>9&&!s.lily.talking);
   assert.equal(s.at(0),0);assert.equal(s.at(MORNING_WALK),0);onMark(s.lily);assert.ok(s.lily.talking);
+  for(let i=0;i<125;i++){
+    s.at(MORNING_WALK+i/60);
+    s.at(MORNING_WALK+i/60);
+  }
+  assert.deepEqual(s.notes,humNotes);
   assert.equal(s.at(MORNING_WALK+9),2);
   assert.deepEqual(s.P.stats,before.stats,'walk touched the save');
 }
@@ -99,6 +106,7 @@ for(const options of [{line:1},{line:1,gentle:true}]){
   const s=scene(options);s.meal.onPage(1);
   assert.ok(!s.shot.walk&&s.lily.talking);onMark(s.lily);
   for(const t of [0,.3,5])assert.equal(s.at(t),2,'cold page 2 replays the slide');
+  assert.deepEqual(s.notes,[]);
 }
 {
   const s=scene({gentle:true});s.meal.onPage(0);s.meal.onPage(1);onMark(s.lily);
