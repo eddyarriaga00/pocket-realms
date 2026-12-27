@@ -389,7 +389,7 @@ const voices=new Map([
   ['Amelia’s diagram','amelia'],['Leo','leo'],['Lily','lily'],
   ['Aetheris · Examiner Sen','sen'],['Examiner Sen','sen']
 ]);
-export function forestScene(state,finish,save,part=trail[state.step],avatar,gentle=false){
+export function forestScene(state,finish,save,part=trail[state.step],avatar,gentle=false,direction=part){
   const d=document.createElement('dialog');
   d.id='forestScene';
   // A saved page belongs to this dialogue only. Older scripts sometimes
@@ -488,7 +488,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
     d.close();d.remove();finish();
   }
   function draw(){
-    part.onPage?.(state.line);
+    direction.onPage?.(state.line);
     let [image,title,line]=part.lines[state.line];
     if(state.dawn && state.step===21 && state.line===3)
       line='The porter lays a brass key across a sealed envelope. “First lesson. Open it without leaving a mark on the key.”';
@@ -519,6 +519,9 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
     if(part===trail[state.step]&&state.household){
       const m=state.household;
       if(state.step===9&&state.line===0&&m.tea===3)line='For the third morning in a row you set three cups on the table. Daniel has fixed the window latch from his seat by the fire.';
+      if(state.step===10&&state.line===0&&m.spoon===1){
+        title='Leo';line='“Lily sent you, didn’t she?” Leo fishes a bent spoon out of his pocket. “Here. I keep a spare for getting the last bit out of the bowl.”';
+      }
       if(state.step===10&&state.line===0&&m.spoon===2){
         title='Lily';line='“Here, beside me.” You put Leo’s bent spoon down where she points. Lily counts the places one last time. “Six.”';
       }
@@ -606,8 +609,8 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
     d.memory=part.memory;
     d.afterBreach=part.after;
     d.classList.toggle('keepsake',!!part.memory);
-    d.roomShot=part.roomShot;
-    d.storyShot=cine&&!part.indoor&&!part.roomShot&&!part.memory
+    d.roomShot=direction.roomShot;
+    d.storyShot=cine&&!part.indoor&&!d.roomShot&&!part.memory
       ?globalThis.__chapterShot?.(image,title,state.line):null;
     if(part.indoor)d.dataset.hall=part.id;
     d.dataset.shot=cine?image:'';

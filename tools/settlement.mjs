@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {restoreSettlement,settle,waitingMare,roadLine,afterMealPage} from '../js/eclipse/settlement.js';
+import {fieldTip} from '../js/eclipse/field-guide.js';
 import {passage} from '../js/eclipse/passage.js';
 import {winterGoal,advanceWinter,winterNotes,restoreWinter,winterSupplies,useWinterSupply,provisionAmount} from '../js/eclipse/winter.js';
 import {chapterDoor} from '../js/eclipse/interiors.js';
@@ -341,4 +342,32 @@ for(const [seen,pattern] of [[{},/candle/],[{linen:'bridge'},/bridge/],[{linen:'
   assert.match(read('study'),pattern);
   assert.match(read('quilt'),/drawer/);
   assert.doesNotMatch(roomNotes(f),/said yes/);
+}
+
+// Interrupted main pages and completed stops sometimes share a save.
+for(const [step,seen,household,line,expected] of [
+  [5,{}, {},1,undefined],[8,{rest:'song'},{},2,undefined],
+  [8,{safeRoad:true},{},1,undefined],[8,{farewell:true},{},2,2],
+  [9,{safeRoad:true},{},0,0],[9,{boundary:'teach'},{},1,undefined],
+  [9,{}, {spoon:'1'},2,undefined],[9,{shelter:'raise'},{},4,undefined],
+  [10,{shelter:'drip'},{spoon:3,linen:1},1,1],[10,{linen:'trade'},{},1,undefined],
+  [13,{safeRoad:true},{},1,1],[13,{cuffs:'blue'},{},1,undefined]
+]){
+  const f={...start(),age:undefined,dawn:{road:1,trust:{Daniel:2}},step,seen,household,line};
+  restoreSettlement(f);
+  assert.equal(f.line,expected);
+  assert.deepEqual(f.dawn.trust,{Daniel:2});
+  if(step===8&&seen.safeRoad)assert.equal(fieldTip(f)[0],'The handcart');
+  const again=structuredClone(f);
+  restoreSettlement(again);
+  assert.deepEqual(again,f);
+}
+for(const farewell of [true,undefined,'wick','wrist']){
+  const f={...start(),step:8,line:2,seen:{farewell}};
+  const text=roadLine(f)[2];
+  assert.equal(text.includes('wick'),farewell==='wick');
+  assert.equal(text.includes('wrist'),farewell==='wrist');
+}
+for(const [step,escapeItem,wrong] of [[5,'mitten',/mitten/],[8,'scarf',/scarf/]]){
+  assert.doesNotMatch(roadLine({...start(),step,line:1,household:{response:'help',escapeItem}})[2],wrong);
 }

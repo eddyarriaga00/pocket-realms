@@ -1,4 +1,4 @@
-import {gainTrust} from './cellar.js';
+import {gainTrust,witnessFor} from './cellar.js';
 import {restoreSchool} from './seasons.js';
 import {winterComplete} from './winter.js';
 import {yearStop,finishYear,nextMilestone,restoreFamily,restoreYears} from './years.js';
@@ -88,6 +88,7 @@ function restoreRoadPage(f){
 // Later checkpoints prove the cart reached the ward. Recover the route,
 // never the answers or trust earned along it.
 export function restoreSettlement(f){
+  if(f.age==null&&f.dawn?.road&&f.step>=5&&f.step<=13)f.age=12;
   restoreYears(f);
   restoreSchool(f);
   restoreFamily(f);
@@ -102,8 +103,19 @@ export function restoreSettlement(f){
       else delete h[key];
     }
   }
-  if(!f.dawn||f.step<9||f.step>13)return;
-  const m=f.seen??={};
+  if(!f.dawn||f.step<5||f.step>13)return;
+  const m=f.seen||{};
+  // A completed errand can outlive the page that introduced it. Never
+  // rewind the cart or replay supper on Resume. Named stops own their
+  // own line numbers, including the same pages as the main scene.
+  if(f.line!=null&&!f.interlude&&!f.dialogueStop&&!f.packing){
+    const laterStop=stopOrder[f.step]?.some(id=>m[id]);
+    const startedWork=(f.step===5&&f.cuts>0)||(f.step===9&&h?.spoon);
+    const laterYear=f.step===13&&(m.cuffs||m.handle||m.shadowMark||m.place);
+    if(laterYear||(f.age===12&&(laterStop||startedWork)))delete f.line;
+  }
+  if(f.step<9)return;
+  f.seen??=m;
   if(f.age===12||(f.step===13&&(f.age===13||f.age===14))||m.boundary||m.guyRope||m.shelter||m.cuffs||m.handle||m.shadowMark||m.place)
     m.safeRoad=true;
 }
@@ -189,13 +201,14 @@ export function afterMealPage(f){
 export function roadLine(f){
   if(!f.dawn||f.age!==12)return;
   const m=f.seen||{},h=f.household||{};
+  const witness=witnessFor(h.response);
   switch(f.step){
     case 5:return [
       ['tea','Two cups','You start to pour Elias’s tea. Then you remember. Lily takes the second cup and sits with you in silence.'+
         (m.farewell==='wick'?' Through the steam you see a thread of white flame at the birches.':'')+
         (f.promise==='home'?' “I got home, Elias,” you whisper.':'')+
         (f.household?.peel===3?' Your fingers still smell of orange peel.':'')],
-      ['home','Lily',(h.escapeItem==='mitten'||h.response==='freeze')?'“You kept my mitten. Keep this too.” She puts a little bread in your pocket. “Practise three cuts at the red post. Then find Kasumi.”':'“Mum and Dad went south for medicine. I’ll watch the gate. Try three cuts at the red post before you go near Kasumi.”']
+      ['home','Lily',(witness?witness==='Lily':h.escapeItem==='mitten')?'“You kept my mitten. Keep this too.” She puts a little bread in your pocket. “Practise three cuts at the red post. Then find Kasumi.”':'“Mum and Dad went south for medicine. I’ll watch the gate. Try three cuts at the red post before you go near Kasumi.”']
     ][f.line];
     case 6:return [
       ['study','The road south','You tuck '+(f.study==='healing'?'the anatomy notes':f.study==='bridge'?'the bridge drawings':'Elias’s notes')+' inside your coat. On the board lies a single curl of pear skin.'],
@@ -204,18 +217,18 @@ export function roadLine(f){
     case 7:if(!f.line)return ['rescue','At the crossing','Daniel leans on Elena as they cross the bridge. A beast called a glassback steps onto the planks behind them. Between you and the bridge, a wolf blocks the road.'];break;
     case 8:return [
       ['splint','After the fight','You cut a splint for Daniel. He watches you turn the smooth side against the skin, the way Elias taught you.'],
-      ['splint','Elena',(h.escapeItem==='scarf'||h.response==='warn')?'“The scarf. Remember how you tied it round your knee? Same knot. Leave room for the swelling.”':'“Two fingers under the bandage. Good. Can you get him as far as the lamp?”'],
-      ['home','You','“Lily knows the signal.” '+(m.farewell==='wrist'?'You touch the thread round your wrist. There’s nobody on the other end.':'You reach for the thread, then remember weaving it into the lamp wick.')+' “I’ll call her.”']
+      ['splint','Elena',(witness?witness==='Elena':h.escapeItem==='scarf')?'“The scarf. Remember how you tied it round your knee? Same knot. Leave room for the swelling.”':'“Two fingers under the bandage. Good. Can you get him as far as the lamp?”'],
+      ['home','You','“Lily knows the signal.” '+(m.farewell==='wrist'?'You touch the thread round your wrist. There’s nobody on the other end.':m.farewell==='wick'?'You reach for the thread, then remember weaving it into the lamp wick.':'You cup your hands around your mouth and turn toward the birches.')+' “I’ll call her.”']
     ][f.line];
     case 9:if(m.safeRoad)return [
       ['tea','Six in the rain','Elena passes the flask down the line. You hold it until the tea goes cold. '+(m.rest==='song'?'“I was still counting when they lifted me in,” Daniel says. “Counting with you helped.”':m.rest==='shoulder'?'Daniel steadies the flask for you. “My turn to give you a hand.”':'Daniel closes your fingers around the flask. “Drink some yourself.”')],
-      ['ticket','Daniel',m.wreck==='tide'?'“That tide mark you drew saved us a whole morning. The west road is dry now.”':m.wreck==='steps'?'“Amelia showed me your drawing. Steps small enough for a child. We could build some like that at the well.”':'“See the well up ahead? Once we’re past it, you can let go of the cart. I can manage the last few steps.”'],
+      ['ticket','Daniel',m.wreck==='tide'?'“Amelia showed me your tide mark. I used to wait half a day for the water to drop that far.”':m.wreck==='steps'?'“Amelia showed me your drawing. Steps small enough for a child. We could build some like that at the well.”':'“See the well up ahead? Once we’re past it, you can let go of the cart. I can manage the last few steps.”'],
       ['ticket','You','“Where do I sleep?” The question comes out small. You try again. “I can take the floor.”'],
       ['ticket','Elena',(f.rescue==='straps'?'“Don’t worry about the medicine we lost. I can work nights to pay for it.” She squeezes your hand. ':'')+'“You take the bed by the window. Leo kicks. If he tells you otherwise, ask his sister.”'],
       ['city','The settlement','The washhouse stands just inside the protective spell around the town. Through an open window you hear a kettle begin to sing.']
     ][f.line];break;
     case 10:
-      if(f.line===2)return ['stairs','Amelia','“You take that handle. I’ll take this one. First stop, the infirmary.”'];
+      if(f.line===2)return ['stairs','Amelia','“Clean sheets for the infirmary. Take that side of the basket. I’ll take this one.”'];
       if(f.line!==1||!shelterMemory(f))break;
       if(m.shelter!=='drip'&&m.shelter!=='raise')return ['desk','Amelia',h.desk?
         'She sets the candle back in the middle of your shared desk. “The family under the shelter asked who built it. I told them your name.”':

@@ -15,7 +15,7 @@ export function visiting(f){
 // what their parents told them. Road users see only the state of the route.
 const accounts={
   Elena:['I had Daniel by the coat. You waited for his heel to clear the boards before you cut the rope.',
-    'I felt the pack lift off my shoulders when you cut the straps. Suddenly I had both hands for Daniel.',
+    'When you cut the straps, the pack went over the edge. I got both arms around Daniel before he could follow it.',
     'For weeks I woke up with my fingers still curled round his collar.'],
   Daniel:['I remember the sound of the bridge going. Then you kneeling in the mud, looking for a straight branch for my leg.',
     'I watched the pack go over. Two months’ rent. You were already down on one knee, setting my leg.',

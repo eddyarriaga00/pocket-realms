@@ -43,7 +43,7 @@ export function fieldTip(f,{bugs=false,hunter=false,repel=0,counters=0,testing=f
   if(riding)return ['From the saddle','Slow down near the marker. Tap Horse to dismount before speaking to someone or examining a clue.'];
   if(f.child&&!f.child.done)return ['Along the trail','Move the stick gently to walk. Let go beside a landmark and look for a named action. Tap the objective to check what you last did.'];
   if(f.step===8&&f.dawn&&f.age===12){
-    if(f.seen?.rest)return ['The handcart','Lily and Leo are waiting at the bend with a cart for Daniel.'];
+    if(f.seen?.rest||f.seen?.safeRoad||f.dialogueStop==='safeRoad')return ['The handcart','Lily and Leo are waiting at the bend with a cart for Daniel.'];
     return ['Walking with Daniel',f.rescue==='bridge'?'Look for pale stones in the gap. Elena will help Daniel across.':
       f.rescue==='straps'?'The bridge held. The red banners mark the road back to the lamp.':
       'Elena is helping Daniel walk. The lamp marks a place to rest.'];

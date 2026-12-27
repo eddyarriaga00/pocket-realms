@@ -7,6 +7,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       ['shadow',{step:13,dialogueStop:'shadowMark',line:1},415,205.5],
       ['stale',{step:13,dialogueStop:'cuffs',line:1,interlude:true,seen:{safeRoad:true,cuffs:'blue'}},414.5,196.5],
       ['linen',{step:10,dialogueStop:'linen',line:0,seen:{safeRoad:true,shelter:'raise'}},416.6,199.7],
+      ['spare',{step:10,line:0,household:{spoon:'1'},seen:{safeRoad:true,shelter:'raise'}},414.5,196.5],
       ['meal',{step:9,household:{spoon:'2',desk:true},seen:{safeRoad:true,shelter:'raise'}},414.5,196.5],
       ['spoons',{step:9,household:{},seen:{safeRoad:true,shelter:'drip',boundary:'listen'}},414.5,196.5]
     ]){
@@ -61,6 +62,15 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
           await p.reload();await start();
           assert.equal((await read()).seen.linen,'trade');
           await quest('Deliver the linen');
+        }else if(id==='spare'){
+          await p.waitForSelector('#forestScene[open]');
+          assert.equal(await p.textContent('#forestScene h2'),'Leo');
+          assert.match(await p.innerText('#forestScene p'),/Lily sent you/);
+          await p.tap('#forestScene footer button');
+          assert.match(await p.innerText('#forestScene p'),/crates worked/);
+          await p.tap('#forestScene footer button');
+          await p.tap('#forestScene footer button');
+          await quest('Sort the linen with Amelia');
         }else{
           await inside();
           if(id==='spoons'){
@@ -79,7 +89,11 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
           await p.waitForSelector('#forestScene p');
           const text=await p.innerText('#forestScene p');
           assert.match(text,id==='meal'?/shared desk.*crates worked/:/loop you tied/);
-          for(let i=0;i<2;i++)await p.tap('#forestScene footer button');
+          assert.equal(await p.evaluate(()=>__game.room.chapter),'washHome');
+          await p.tap('#forestScene footer button');
+          await p.waitForFunction(()=>__r3.scene.getObjectByName('washHome')?.getObjectByName('Washhouse basket'));
+          await p.tap('#forestScene footer button');
+          assert.equal(await p.evaluate(()=>__game.room.inside),false);
           await quest('Sort the linen with Amelia');
         }
         assert.equal(await p.evaluate(()=>__game.P.inv.wood),7);

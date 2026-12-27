@@ -7,6 +7,11 @@ const assert=require('node:assert/strict');
     const cases=[
       ['post',{step:0,child:{v:2,beat:1,said:{firstBridge:'home'}}},'Home from the meadow',441.5,206.7],
       ['rescue',{step:1,household:{response:'help',thread:1}},'Get to Elias',440.5,203],
+      ['splint',{step:8,line:2,seen:{rest:'song'},rescue:'straps'},'The safe road',440.5,208.5],
+      ['rope',{step:9,line:1,seen:{boundary:'promise'}},'Salvage a line',418.2,196.5],
+      ['roof',{step:9,line:3,seen:{boundary:'teach'},dawn:{intro:1,road:1,trust:{Daniel:1}}},'A dry roof',413.8,200.8],
+      ['sheet',{step:10,line:2,seen:{linen:'trade'}},'Deliver the linen',418.5,202.5],
+      ['cuffs',{step:13,line:1,seen:{cuffs:'green'}},'A handle for two',418.2,196.5],
       ['cart',{step:8,seen:{safeRoad:true,rest:'shoulder'}},'The safe road',440.5,208.5],
       ['ward',{step:9,seen:{boundary:'teach'}},'Salvage a line',418.2,196.5],
       ['bucket',{step:13,age:13,seen:{}},'A handle for two',418.2,196.5],
@@ -80,6 +85,10 @@ const assert=require('node:assert/strict');
       });
       console.log(id,result[5]);
       assert.deepEqual(result.slice(0,3),[state.step,null,null]);
+      if(state.line!=null){
+        assert.equal(await page.locator('#forestScene[open]').count(),0);
+        assert.deepEqual(await page.evaluate(()=>__game.P.stats.lostForest.dawn.trust||{}),state.dawn?.trust||{});
+      }
       if(state.child)assert.deepEqual(result[3],state.child.said);
       assert.equal(result[4],state.household?.response);
       assert.ok(result[5].includes(title),result[5]);

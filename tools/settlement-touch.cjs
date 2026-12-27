@@ -262,7 +262,7 @@ const assert=require('node:assert/strict');
       assert.match(await p.innerText('#forestScene p'),helped?/spare coil/:/sitting down/);
       await next(helped?0:1);
       await spot(414.5,196.5);await tap('Supper');
-      assert.match(await p.innerText('#forestScene p'),helped?/put Leo’s bent spoon/:/counts the spoons/);
+      assert.match(await p.innerText('#forestScene p'),helped?/put Leo’s bent spoon/:/Five spoons/);
       await next();
       assert.match(await p.innerText('#forestScene p'),helped?/loop you tied/:/crates worked/);
       await next();await next();

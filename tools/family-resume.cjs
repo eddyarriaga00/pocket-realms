@@ -5,10 +5,10 @@ const assert=require('node:assert/strict');
   const browser=await webkit.launch({executablePath:process.env.WEBKIT});
   try{
     for(const [family,phrase,line=1,seasons=true] of [
-      ['time','form away',0],['elias','enough cloth',1,false],['time','form away'],
-      ['accept','ink spatters'],['elias','enough cloth'],[null,'form away',1,false]
+      [null,'form away',2],['accept','ink spatters',99],['time','form away',0],['elias','write Elias’s name',1,false],['time','form away'],
+      ['accept','ink spatters'],['elias','write Elias’s name'],[null,'form away',1,false]
     ]){
-      const page=await browser.newPage({viewport:{width:435,height:640},isMobile:true,hasTouch:true,serviceWorkers:'block'});
+      const page=await browser.newPage({viewport:line===2||line===99?{width:640,height:435}:{width:435,height:640},isMobile:true,hasTouch:true,serviceWorkers:'block'});
       const errors=[];
       page.on('pageerror',e=>errors.push(e.message));
       await page.route('https://**',r=>r.abort());
@@ -54,7 +54,22 @@ const assert=require('node:assert/strict');
         assert.deepEqual(held,['time',15,'Summer · The first load',7]);
         await page.tap('#bUse:has-text("Resume story")');
         await page.tap('#bUse:has-text("Test")');
-        assert.match(await page.innerText('#forestScene p'),/bent branch/);
+        assert.match(await page.innerText('#forestScene p'),/branch springs back/);
+        await page.tap('#forestScene footer button');
+        assert.match(await page.innerText('#forestScene p'),/vise/);
+        await page.tap('#forestScene footer button');
+        await page.tap('#forestScene p');
+        assert.equal(await page.locator('#forestScene footer button').count(),2);
+        const ask=line===2;
+        await page.locator('#forestScene footer button').nth(ask?1:0).tap();
+        await page.waitForSelector('#quest:has-text("A splint for the bench")');
+        await page.reload();
+        await page.tap('#start.ready #tapGo');
+        await page.waitForSelector('#quest:has-text("A splint for the bench")');
+        assert.deepEqual(await page.evaluate(()=>{
+          const f=__game.P.stats.lostForest;
+          return [f.family,f.seen.bench,f.dawn.trust,__game.P.inv.wood];
+        }),['time',ask?'ask':'rest',ask?{Daniel:1}:{Lily:1},7]);
       }
       assert.deepEqual(errors,[]);
       console.log('Restored',family);

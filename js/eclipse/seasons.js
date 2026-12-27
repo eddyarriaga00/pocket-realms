@@ -80,6 +80,10 @@ export function restoreSchool(f){
       f.line=Number.isInteger(line)&&line>=0?line:0;
     }
   }
+  // Work at the bench or a completed school errand proves the opening
+  // conversation is over. Keep an active lesson's own cursor intact.
+  if(f.dawn&&f.line!=null&&!f.interlude&&!id&&
+    (list.some(s=>m[s.id])||(final&&m[final])))delete f.line;
   // The birthday title is partway through the main dialogue. Wait until
   // that scene ends before raising the age on saves from its first page.
   if(f.line!=null&&!f.interlude)return;

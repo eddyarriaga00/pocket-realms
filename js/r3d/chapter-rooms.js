@@ -1,3 +1,4 @@
+import {laundryProp} from './handcraft.js';
 import {makeSupper} from './shelter.js';
 import {bindKeepsakes,winterTable} from './cottage-keepsakes.js';
 import {replyGap} from '../eclipse/thread.js';
@@ -560,10 +561,16 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
       };
       orbit.add(sun);glows.push([x,2.64,z,'#869de1']);
     }else if(id==='wash'){
+      if(L.firstMeal){
+        const basket=laundryProp('basket');
+        basket.scale.setScalar(1.89);
+        basket.position.set(x+.52,1.137,z);
+        g.add(basket);
+      }
       for(const s of [-1,1]){
         const u=x+s*.52;
         rod(u,.384,z,.514,.766,oak);rod(u,.74,z,.522,.072,brass);rod(u,.786,z,.445,.02,0x75b7bb);
-        for(let j=0;j<3;j++)box(u,.8+j*.06,z+.277,.53,.066,.409,j===1?accent:ivory);
+        if(!L.firstMeal||s<0)for(let j=0;j<3;j++)box(u,.8+j*.06,z+.277,.53,.066,.409,j===1?accent:ivory);
       }
     }else{
       const h=id==='altar'?1.04:.82;
@@ -648,6 +655,12 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
             const u=x+a*.97,v=z+s*.49;
             rod(u,h+.05,v,.233,.095,ivory);rod(u,h+.103,v,.18,.022,0xcb662c);
             rod(u+.318,h+.116,v,.074,.225,brass);
+            if(L.firstMeal){
+              const bent=a===0&&s===1;
+              rod(u-.301,h+.022,v,.058,.026,brass);
+              box(u-.301,h+.024,v+s*.09,.032,.024,.14,honey);
+              wood.push([u-.301+(bent?.026:0),h+.024,v+s*.224,.033,.024,.145,honey,0,bent?.38:0]);
+            }
             if(cottage){
               rod(u-.284,h+.024,v,.062,.027,bronze);
               box(u-.438,h+.022,v,.246,.025,.034,honey);

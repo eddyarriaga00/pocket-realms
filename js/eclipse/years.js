@@ -140,9 +140,10 @@ export function restoreFamily(f){
   if(f.step!==14||!f.dawn)return;
   const answered=Object.hasOwn(answers,f.family);
   const legacy=f.family==='both'||f.family==='arlen';
-  if(!f.interlude){
-    if((answered||legacy)&&f.line===0)f.line=1;
-    if(!legacy&&!answered&&f.seen?.place&&f.line===1)f.line=0;
+  if(!f.interlude&&f.line!=null&&!f.dialogueStop){
+    if(answered||legacy){
+      if(f.line!==2)f.line=1;
+    }else if(f.seen?.place&&f.age===15)f.line=0;
   }
   // Only the new three-way question leads to the summer at Daniel’s bench.
   // Already in school? Keep the saved birthday and the current assignment.

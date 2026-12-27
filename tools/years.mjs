@@ -95,10 +95,10 @@ for(const [age,id] of [[13,'handle'],[14,'shadowMark'],[15,'place']]){
 // school errand that uses the same step and page numbers.
 for(const family of ['accept','time','elias','both','arlen']){
   const current=['accept','time','elias'].includes(family);
-  for(const line of [0,1,2,undefined]){
+  for(const line of [0,1,2,99,undefined]){
     const saved=reload({...start,step:14,age:15,family,line});
     restoreSettlement(saved);
-    assert.equal(saved.line,line===0?1:line);
+    assert.equal(saved.line,line===0||line===99?1:line);
     assert.equal(!!saved.seasons,current);
     assert.equal(saved.family,family);
     if(line===undefined)assert.equal(passage(saved).id,current?'bench':'homework');
@@ -114,8 +114,8 @@ for(const line of [0,1]){
   assert.deepEqual(errand,before);
   assert.equal(passage(errand).id,'shaving');
 }
-{
-  const partial=reload({...start,step:14,age:15,line:1,seen:{place:true}});
+for(const line of [1,2,99]){
+  const partial=reload({...start,step:14,age:15,line,seen:{place:true}});
   restoreSettlement(partial);
   assert.equal(partial.line,0);
   assert.equal(partial.family,undefined);
@@ -207,3 +207,11 @@ for(const [f,chapter] of [
 assert.equal(ageLabel({age:12,child:{beat:0}}),'Age 7');
 assert.equal(ageLabel({age:12,child:{beat:2,el:1}}),'Seven years earlier');
 assert.equal(ageLabel({age:12,child:{done:true,beat:0}}),'Age 12');
+
+for(const family of ['time','accept','elias',undefined]){
+  const f=reload({...start,step:14,age:15,family,line:2,seen:{place:true,bench:'ask'}});
+  restoreSettlement(f);
+  assert.equal(f.line,undefined);
+  assert.equal(f.family,family);
+  assert.equal(passage(f).id,'brace');
+}

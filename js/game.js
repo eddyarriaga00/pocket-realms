@@ -4118,7 +4118,9 @@ function use(a0) {
       }
       useMoreT=0;renderUsePrompt();return;
     }
-    ROOM.leave();
+    // Share meal immediately stages the washhouse again. Do not play
+    // two door sounds or checkpoint the old task between the two views.
+    ROOM.leave(a.story===9&&f.edition===1&&!!f.dawn&&f.age===12);
     f.line=a.story===9?afterMealPage(f):1;
     f.step++;showForest();return;
   }
@@ -13884,6 +13886,37 @@ function forestPlace(x,y){
 }
 // The cutaway borrows the real room. Checkpoints keep ROOM.out so reopening
 // on any page reconstructs the same shot from the original doorway.
+// Both the short Supper route and the playable spoon task lead here.
+// Rebuild each page independently, including a cold start at Amelia's desk.
+function firstMeal(){
+  if(ROOM.inside)return;
+  ROOM.enter({kind:'washHome',cutaway:true,o:{type:'chapter',door:{x:P.x,y:P.y}}});
+  if(ROOM.chapter!=='washHome')return;
+  const room=ROOM.view(),shot={action:'firstMeal',snap:true,at:{}};
+  room.L.firstMeal=true;
+  const actors=room.L.house.people;
+  const sister=actors.find(a=>a.name==='Amelia');
+  const spoon=P.stats.lostForest.household?.spoon;
+  const speaker=actors.find(a=>a.name===(spoon===1||spoon===3?'Leo':'Lily'));
+  // Put both speakers across the table, in the same frame as Leo's spoon.
+  Object.assign(actors.find(a=>a.name==='Daniel'),{x:8.97,z:5.04,yaw:-1.57});
+  Object.assign(actors.find(a=>a.name==='Lily'),{x:6.25,z:3.79,yaw:.3});
+  P.vx=P.vy=0;P.moving=false;
+  return {roomShot:shot,onPage(index){
+    // Hero, Amelia and camera positions in the room's local coordinates.
+    const [x,z,ax,az,cx,cz,y,yaw,pitch,dist]=[
+      [7.2,6.42,8.24,6.43,7.02,4.62,1.29,.09,.48,3.35],
+      [9.39,6.51,10.63,6.48,10.1,6.88,1.23,-.1,.34,2.81],
+      [4.43,7.68,3.59,6.73,3.78,7.44,1.26,.48,.4,2.73]
+    ][index];
+    P.x=(room.x+x)*T;P.y=(room.y+z)*T;
+    P.angle=index?Math.atan2(az-z,ax-x):-Math.PI/2;P.face=faceAngle(P.angle);
+    Object.assign(sister,{x:ax,z:az,talking:index!==0,facing:index!==0});
+    speaker.talking=index===0;
+    shot.at.x=room.x+cx;shot.at.y=room.y+cz;
+    Object.assign(shot,{id:'first-meal-'+index,y,yaw,pitch,dist});
+  }};
+}
 function arlenScene(stop){
   const clinic=stop.id==='remedy',sendoff=stop.id==='lastMeal';
   if(ROOM.inside||(!sendoff&&!clinic&&stop.id!=='fever'&&stop.id!=='vigil'))return stop;
@@ -14052,12 +14085,14 @@ function showForest(){
     else {P.angle=-Math.PI/2;P.face=faceAngle(P.angle)}
   }
   stageGrip();
+  const meal=f.edition===1&&f.dawn&&f.step===10&&f.age===12?firstMeal():undefined;
   forestScene(f,finishPage,()=>{
     stageGrip();
     if(f.edition===1&&f.step===1&&f.line===2)sfx('bell');
     save();
-  },undefined,P.look.avatar,SET.calm||SET.reduceMotion);
+  },undefined,P.look.avatar,SET.calm||SET.reduceMotion,meal);
   function finishPage(){
+    if(meal)ROOM.leave(true);
     if(f.campaign&&grave&&(f.step===9||f.step===21)){
       returnMaterials();
       toast('The Arlens brought your bag.',3000);
@@ -14430,6 +14465,7 @@ const G3 = {
     }
     const sc=this.directedView;
     const page=document.getElementById('forestScene');
+    if(sc?.action==='firstMeal')return sc;
     if(sc?.memory||sc?.bolt||sc?.action==='supper'||sc?.action==='jarSong'||sc?.action==='burr'||sc?.action==='arrival'||sc?.action==='cart'||sc?.action==='splint'||sc?.action==='steady')return sc;
     if(sc?.id==='cine-birches'||sc?.id==='last-seal'||sc?.id==='birch-return'||!sc||!page?.dataset.shot||STUDIO||globalThis.__camOverride)return sc;
     const seconds=sc.elapsed??(performance.now()-page.pageStart)/1000;
