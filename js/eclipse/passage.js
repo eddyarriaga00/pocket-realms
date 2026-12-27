@@ -70,7 +70,7 @@ const rest={...stops[8],...lampPaving,hint:'Walk north to the lamp by the birche
 // Keep the measuring cord and the supper detour, without revealing the child's origins.
 const rainPost={...stops[1],morning:true,lines:[
   ...stops[1].lines.slice(3,5),
-  ['knot','Now · The red post','The thread goes tight. “Stay outside!” Elias shouts from the cottage. A board cracks. You hear him hit the floor. “Elias?” Only rain answers. You run for the door.']
+  ['knot','Now · The red post','“Stay outside!” Elias calls. A board cracks. Something heavy hits the floor. “Elias?” No answer. The thread pulls tight against your fingers. You follow it to the door.']
 ]};
 export function passage(f){
   if(f?.edition!==1||f.done||f.away||(f.line!=null&&!f.interlude))return null;

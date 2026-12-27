@@ -75,6 +75,18 @@ const base=process.env.BASE||'http://127.0.0.1:8203';
    await tap('Hold');await check('hold');
    await p.waitForFunction(()=>!__game.room.house.people.some(a=>a.goAt!=null&&a.z<6.7));
    await tap('Answer');await p.waitForTimeout(380);await check('promise');
+   // Leave with both answers on screen. Loading must not choose one, send
+   // the player outside, or replay the rescue that earned Daniel's trust.
+   const trust=await p.evaluate(()=>__game.P.stats.lostForest.dawn.trust.Daniel);
+   await p.reload({waitUntil:'domcontentloaded'});
+   await p.tap('#start.ready #tapGo',{timeout:30000});
+   await p.waitForSelector('body.playing #hearthVoice');
+   await p.waitForSelector('#boot',{state:'hidden'});
+   await check('question-resumed');
+   assert.match(await p.innerText('#hearthVoice'),/leave a light/);
+   assert.equal(await p.locator('#bUse,#useMore button').filter({hasText:/Thank him|Keep lit/}).count(),2);
+   assert.equal(await p.evaluate(()=>__game.P.stats.lostForest.dawn.trust.Daniel),trust);
+   assert.ok(!await p.evaluate(()=>__game.P.stats.lostForest.promise));
    await p.tap('#bFocus');await check('portrait');
    await spot(9,6);
    assert.equal(await p.locator('#hearthVoice').count(),0);
@@ -87,7 +99,13 @@ const base=process.env.BASE||'http://127.0.0.1:8203';
    assert.equal(await p.evaluate(()=>__game.P.stats.lostForest.promise),'home');
    await spot(10,1.3);await tap('Unlatch');await check('latch');
    if(process.env.FOCUS)await p.tap('#bFocus');
-   await tap('Climb out');await check('knock');await p.tap('#sceneCue');await p.tap('#sceneCue');
+   await tap('Climb out');await check('knock');await p.tap('#sceneCue');
+   await p.waitForFunction(()=>__game.room.house.farewellTime<.34);
+   await p.tap('#sceneCue');
+   assert.ok(await p.evaluate(()=>{
+     const h=__game.room.house;
+     return h.knockAt>=h.farewellTime&&h.reachScale*h.farewellTime<.34;
+   }));
    await check('reply');await p.waitForFunction(()=>__game.P.stats.lostForest.step===2);await check('landing');
    assert.deepEqual(errors,[]);
  }catch(e){console.log(errors,await p.locator('#quest,#bUse,#useMore').allTextContents());await shot('error');throw e}

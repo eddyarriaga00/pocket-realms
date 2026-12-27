@@ -94,6 +94,75 @@ for(const college of [false,true]){
   assert.deepEqual(replay,slot);
 }
 
+// Keep the optional red-post memory separate from the bell on the same step.
+for(const [cursor,line,interlude] of [
+  [{line:0,bell:'read'},1,undefined],
+  [{line:'2',bell:'remember'},2,undefined],
+  [{line:'1'},0,undefined],
+  [{line:0,dialogueStop:'measure',bell:'read'},0,true],
+  [{line:'2',dialogueStop:'measure',seen:{measure:true}},undefined,undefined]
+]){
+  const f={...state(1,{}),...cursor};
+  for(let i=0;i<2;i++){
+    restoreStoryCursor(f);
+    assert.equal(f.line,line);
+    assert.equal(f.interlude,interlude);
+    assert.equal(f.bell,cursor.bell);
+    if(interlude)assert.equal(passage(f).id,'measure');
+  }
+}
+
+// Rebuild a missing latch, but never fabricate a choice or grant trust.
+for(const promise of ['light','home']){
+  const f={...state(1,{}),supperWalk:'going',promise,household:{response:'warn',thread:'3'}};
+  for(let i=0;i<2;i++){
+    restoreStoryCursor(f);
+    assert.equal(f.seen.measure,true);
+    assert.equal(f.household.escape,'latched');
+    assert.equal(f.household.held,true);
+    assert.equal(f.household.escapeItem,'scarf');
+    assert.equal(f.promise,promise);
+    assert.equal(f.dawn.trust,undefined);
+    assert.equal(f.supperWalk,undefined);
+  }
+  f.household.escape='open';
+  restoreStoryCursor(f);
+  assert.equal(f.household.escape,'open');
+}
+{
+  const f={...state(1,{}),household:{escape:'corrupt',thread:1}};
+  f.dawn.sillReply='false';
+  restoreStoryCursor(f);
+  assert.equal(f.household.escape,undefined);
+  assert.equal(f.dawn.sillReply,undefined);
+  assert.equal(f.household.thread,1);
+  assert.equal(f.promise,undefined);
+}
+for(const first of ['mine','home','invalid']){
+  const f=state(1,{measure:true});
+  const shot={clip:'ferry',first,ended:true};
+  f.dawn.mapStage=shot;
+  restoreStoryCursor(f);
+  assert.deepEqual(f.dawn.mapStage,first==='invalid'?undefined:shot);
+  assert.equal(f.dawn.firstBridge,undefined);
+  f.household={thread:1};
+  restoreStoryCursor(f);
+  assert.equal(f.dawn.mapStage,undefined);
+}
+{
+  const f={...state(2,{measure:true}),household:{response:'freeze',escape:'outside',tug:true},
+    dialogueStop:'farewell',line:'1'};
+  for(let i=0;i<2;i++){
+    restoreStoryCursor(f);
+    assert.equal(f.household.escape,'safe');
+    assert.equal(f.household.slack,true);
+    assert.equal(f.household.escapeItem,'mitten');
+    assert.equal(f.line,1);
+    assert.equal(f.interlude,true);
+    assert.equal(f.seen.farewell,undefined);
+  }
+}
+
 // The second pull, the cutaway and the witness are different checkpoints.
 // Restoring repeatedly must not convert any one into another or choose a reply.
 for(const [household,cursor,expected] of [

@@ -4325,7 +4325,7 @@ export async function createR3D(G) {
         const yaw=greet?Math.atan2(keeperPet.pose.x*TS-x,keeperPet.pose.z*TS-y):a.facing&&!a.seated?Math.atan2(P.x-x,P.y-y):a.yaw;
         person(actor,actor.look,x,y,yaw,dt,{always:true,house:true,height:actor.height,snap:5,seated:a.seated,splint:a.seated&&actor===daniel,alt:a.seated?(actor===leo ? .21 : -.342):0,
           talk:!G.gentle&&a.talking,listening:a.facing&&!a.talking,
-          chore:a.name==='Elias'&&h.farewellTime>0?{work:'lastReach',beat:1-h.farewellTime/1.9}:
+          chore:a.name==='Elias'&&h.farewellTime>0?{work:'lastReach',beat:1-h.farewellTime*(h.reachScale??1)/1.9}:
             h.drill?{work:'answerLine',beat:h.drill===3?h.time-h.pullAt-h.replyAt:-1}:
             greet?{work:'petWelcome',beat:t}:a.work&&(h.alarm||(!a.talking&&!a.facing))?a:null});
       }

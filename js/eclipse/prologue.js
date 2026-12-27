@@ -23,5 +23,5 @@ export function rainTrail(stop) {
 export const lampLines = [
   ['bell','A familiar sound','The wick catches. Inside the lamp hangs the brass bell from your cottage door. How did it get here? Behind you, a thin black crack edged in white splits the air.'],
   ['measure','The drill','“If the bell rings, climb out the north window,” Elias taught you. “What if I’m already outside?” you asked. “Then you’re quicker than I am.”'],
-  ['home','The first toll','The bell rings once. You tuck the fish inside your coat. Through the cottage window you see a light moving down the cellar steps.']
+  ['home','The first toll','The bell rings once. You tuck the wooden fish inside your coat. A light sinks below the cottage window. Then you see it. The red thread on your measuring post is twitching.']
 ];

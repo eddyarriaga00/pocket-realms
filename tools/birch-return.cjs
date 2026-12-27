@@ -4,9 +4,9 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
 (async()=>{
  const browser=await webkit.launch({executablePath:process.env.WEBKIT});
  try{
-  for(const name of ['hunt','home','daniel','legacy','seal','witness','tea','west','held']){
+  for(const name of ['hunt','engraving','home','daniel','legacy','seal','witness','tea','west','held']){
    if(process.argv.length>2&&!process.argv.slice(2).includes(name))continue;
-   const wide=['home','daniel','witness'].includes(name);
+   const wide=['home','daniel','witness','engraving'].includes(name);
    const page=await browser.newPage({isMobile:true,hasTouch:true,serviceWorkers:'block',viewport:wide?{width:640,height:435}:{width:435,height:640}});
    const errors=[];
    page.on('pageerror',err=>errors.push(err.message));
@@ -20,7 +20,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     const f={campaign:true,edition:1,step:0,age:12,mode:'standard',dawn:{intro:1,road:1,bridgeReply:true},seen};
     if(name==='tea'||name==='west')Object.assign(f,{step:4,awakened:true,defeated:true,seen:{...seen,measure:true,farewell:'wick'}});
     else if(name==='daniel')Object.assign(f,{step:8,awakened:true,rescue:'bridge',seen:{...seen,measure:true,farewell:'wick',railHome:true}});
-    else if(name!=='hunt'){
+    else if(name!=='hunt'&&name!=='engraving'){
       seen.measure=true;
       f.step=2;
       f.household={escape:'outside',thread:3,held:true,response:'warn',escapeItem:'scarf'};
@@ -30,7 +30,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       if(name==='witness')Object.assign(f,{line:'2',dialogueStop:'farewell',household:{...f.household,tug:true,slack:true,escape:'safe'}});
     }
     const trailBonds={dog:{name:'Rowan',adopted:true,order:'follow',level:2,signal:'tap'}};
-    const approach=['hunt','daniel','tea'].includes(name);
+    const approach=['hunt','engraving','daniel','tea'].includes(name);
     const y=approach?215.7:name==='home'?206.8:210.5;
     localStorage.setItem(key,JSON.stringify({v:3,wv:3,floor:1,x:(approach?441.18:name==='west'?438.25:440.45)*16,y:y*16,hp:118,maxHp:118,food:95,warm:98,
       day:name==='held'?1:3,t:.25,name:'Ash',inv:{wood:7},lvl:5,xp:4,stats:{lostForest:f,trailBonds}}));
@@ -73,8 +73,8 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       assert.equal((await read()).step,5);
       await next();await next();
       assert.match(await page.innerText('#quest'),/Practice Eclipse/i);
-    }else if(name==='hunt'||name==='daniel'){
-      const verb=name==='hunt'?'Light':'Steady';
+    }else if(name==='hunt'||name==='engraving'||name==='daniel'){
+      const verb=name==='daniel'?'Steady':'Light';
       await walk('w',verb.toLowerCase());
       await use(verb);await page.waitForSelector('#forestScene p');
       console.log(await state());await shot('page');
@@ -85,9 +85,16 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         assert.match(await page.innerText('#quest'),/safe road/i);
       }else{
         assert.match(await page.innerText('#forestScene p'),/brass bell from your cottage door/i);
-        await next();await reload();
-        assert.match(await page.innerText('#forestScene p'),/north window/i);
-        await next();await next();
+        const engraving=name==='engraving';
+        await page.locator('#forestScene footer button').nth(engraving?1:0).tap();
+        await reload();
+        assert.equal((await read()).bell,engraving?'read':'remember');
+        assert.match(await page.innerText('#forestScene p'),engraving?/wait by the lamp/i:/north window/i);
+        await next();
+        assert.match(await page.innerText('#forestScene p'),/red thread/i);
+        assert.match(await page.innerText('#forestScene footer'),/red post/i);
+        await shot('post');
+        await next();
         assert.match(await page.innerText('#quest'),/notch|red post/i);
       }
     }else if(name==='home'){
@@ -140,7 +147,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     if(name==='legacy'){
       await use('Look back');await next();await next();
     }
-    if(!['hunt','daniel','tea','west'].includes(name)){
+    if(!['hunt','engraving','daniel','tea','west'].includes(name)){
       console.log('decision',await state());await shot('decision');
       assert.equal(await page.locator('#forestScene h2').textContent({timeout:3500}),'Elena');
       if(name==='seal'||name==='witness'){

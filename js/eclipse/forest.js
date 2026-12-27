@@ -361,6 +361,24 @@ export function restoreStoryCursor(f){
       else delete f.dawn.trust[name];
     }
     if(f.edition===1&&!f.done)restoreBreach(f);
+    // The lamp and the red post both use step 1. A missing interlude
+    // flag must not turn a morning memory into another bell choice.
+    if(f.edition===1&&!f.done&&f.step===1&&f.line!=null){
+      if(f.dialogueStop==='measure'||f.seen?.measure){
+        if(f.seen?.measure){
+          delete f.line;delete f.interlude;delete f.dialogueStop;
+        }else f.interlude=true;
+      }else if(!f.interlude){
+        if(f.bell==='read'||f.bell==='remember'){
+          if(f.line!==2)f.line=1;
+        }else if(f.line===1)f.line=0;
+      }
+    }
+    const shot=f.dawn.mapStage;
+    if(shot&&(!canRememberElias(f)||f.edition!==1||f.done||f.line!=null||
+      !(shot.clip==='flour'?shot.first===undefined:
+        ['crossing','ferry','toll','homeLight'].includes(shot.clip)&&['mine','home'].includes(shot.first))))
+      delete f.dawn.mapStage;
   }
 }
 // Explicit speaker credits keep narration and player choices separate.
@@ -544,7 +562,8 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
     if(state.step===9&&state.line===3&&state.rescue==='straps')line='“We lost the harvest, but I can work nights. There’s still a place for you at our table.”';
     if(state.step===1&&state.line===1&&state.bell==='read'){
       image='notches';title='Inside the rim';
-      line='Your name in your mother’s hand. Below it, fresh scratches in the brass. “I moved it so you’d hear it before you reached the house. Run for the birches. E.”';
+      line=state.dawn?'Your mother scratched your name into the brass. Under it, in Elias’s hand, a fresh warning. “I moved the bell to keep you clear of the house. Wait by the lamp. E.”':
+        'Your name in your mother’s hand. Below it, fresh scratches in the brass. “I moved it so you’d hear it before you reached the house. Run for the birches. E.”';
     }
 
     if(state.step===5&&state.line===1&&state.promise==='home')line='You carry the flask to the lamp. “I got home, Elias.” Somewhere down the road a tired voice asks if there’s enough for two.';
@@ -687,7 +706,8 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
       }
     }else{
       const action=state.edition===1&&state.step===2?'Run to the birches':state.edition===1&&state.step===3?'Raise the blade':state.edition===1&&state.step===0?'Check the snares':state.step===5&&!state.campaign?'Return to the coast':part.action;
-      const prompt=reveal?'Return to the lamp':state.publicExam&&state.step===18?'Assign the guard':
+      const prompt=state.dawn&&state.step===1?'Go to the red post':
+        reveal?'Return to the lamp':state.publicExam&&state.step===18?'Assign the guard':
         state.publicExam&&state.step===20?'Go home':
         state.seasons&&state.step===14?'Meet Daniel':
         state.seasons&&state.step===16?'Check on Leo':

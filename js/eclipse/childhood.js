@@ -543,7 +543,7 @@ function map(api,done){
     {sound:api.sfx,...opts,...lessonShot(api,id,bridge)});
   const answers=[['The silver mine','mine'],['The house','home']];
   if(api.memory)answers.push(['Return']);
-  if(!api.memory&&(stage?.first==='mine'||stage?.first==='home'))return crossing(stage.first);
+  if(stage?.first==='mine'||stage?.first==='home')return crossing(stage.first);
   tell('flour',api.memory?'Five years earlier · Aozora':'Elias · On the step',[
     api.memory?'Rain on the step. For a moment you’re seven again.':'“Your mother drew this river in flour. I’d spoil it with my sleeve and she’d make me start again.”',
     '“Here’s the mine, upriver. Here’s our house. Which bridge do you want to hear about first?”'

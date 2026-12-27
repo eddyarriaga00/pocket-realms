@@ -63,6 +63,7 @@ export const witnessFor=choice=>Object.hasOwn(responses,choice)?responses[choice
 export function restoreBreach(f){
   const h=f.household;
   if(!h||(f.step!==1&&f.step!==2))return;
+  if(f.dawn&&typeof f.dawn.sillReply!=='boolean')delete f.dawn.sillReply;
   if(witnessFor(h.response))h.escapeItem=responses[h.response][2];
   else delete h.response;
   if(Object.hasOwn(h,'thread')){
@@ -71,7 +72,12 @@ export function restoreBreach(f){
     else delete h.thread;
   }
   if(f.step===1){
-    if(h.held||h.escape==='open'||h.escape==='latched')h.thread=3;
+    // A promise can survive a partial save without the latch. Rebuild
+    // that next action only after the binding, never from a preview.
+    if(h.escape!=='open'&&h.escape!=='latched')delete h.escape;
+    if(h.held||h.escape)h.thread=3;
+    if(h.thread===3&&(f.promise==='light'||f.promise==='home'))h.escape??='latched';
+    if(h.escape&&h.response)h.held=true;
     if(h.thread||h.response){
       (f.seen??={}).measure=true;
       delete f.supperWalk;
@@ -79,8 +85,11 @@ export function restoreBreach(f){
     }
     return;
   }
+  // A saved farewell page follows both tugs. Some older slots stored
+  // its page but lost the handoff from the outside to the cutaway.
+  if(h.escape==='outside'&&(f.seen?.farewell||f.dialogueStop==='farewell'&&f.line!=null))h.escape='safe';
+  if(h.escape==='safe')h.tug=h.slack=true;
   if(f.seen?.farewell){
-    if(h.escape==='outside')h.escape='safe';
     delete f.line;delete f.interlude;delete f.dialogueStop;
     return;
   }
@@ -92,7 +101,7 @@ export function restoreBreach(f){
   }else{
     // An interrupted pull has no dialogue page. Let the player finish the
     // signal or look back again instead of replaying the cellar collapse.
-    if(h.escape==='safe'){h.escape='outside';h.tug=h.slack=true}
+    if(h.escape==='safe')h.escape='outside';
     delete f.line;delete f.interlude;delete f.dialogueStop;
   }
 }

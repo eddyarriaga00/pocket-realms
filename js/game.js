@@ -3485,6 +3485,23 @@ function flourMemoryAvailable(door){
   const f=P.stats.lostForest;
   return door?.chapterRoom==='keeperHome'&&canRememberElias(f);
 }
+// The storm memory shares the childhood shots, but does not advance
+// the childhood lesson or grant the ferry clue until the last page.
+function rememberCrossings(f){
+  const stage=f.dawn.mapStage;
+  releaseControls();keeperOpen=true;paused=true;
+  if(!stage)sfx('page');
+  CHILD_GAMES.map({sfx,memory:true,stage,progress:shot=>{
+    f.dawn.mapStage=shot;
+    save();
+  }},first=>{
+    delete f.dawn.mapStage;
+    if(first)f.dawn.firstBridge=first;
+    keeperOpen=false;releaseControls();paused=overlayOpen();resetTiming();
+    useMoreT=0;renderUsePrompt();renderQuest();renderJournal();
+    save(true);
+  });
+}
 function visitAction(){
   if(!inForestChapter()||G3.indoor||P.riding||P.dead||P.car)return;
   const list=nearbyVisits(P.stats.lostForest,P.x/T,P.y/T);
@@ -4079,7 +4096,9 @@ function use(a0) {
       // A completed signal survives an interruption on the sill. The player
       // still climbs out manually and the outside checkpoint waits for landing.
       const resolved=typeof f.dawn?.sillReply==='boolean';
-      house.farewellTime=resolved ? .72 : 1.9;
+      const replyTime=G3.gentle?1.15:.72;
+      house.farewellTime=resolved ? replyTime : 1.9;
+      if(f.dawn?.sillReply===true)chat('Elias','There you are. Now go.','sillCall');
       document.body.classList.add('breachFarewell');
       if(f.dawn&&!resolved){
         chat('Elias',f.dawn.bridgeReply?'Just like the bridge. Two knocks.':'Twice on the sill. So I know you’re there.','sillCall');
@@ -4090,7 +4109,11 @@ function use(a0) {
           f.dawn.sillReply=true;save(true);
           chat('Elias','There you are. Now go.','sillCall');
           sfx('answerCord');
-          house.farewellTime=Math.min(.72,house.farewellTime);
+          // Even the last valid knock gets the whole reply.
+          // Carry his current reach into the reply. The new clock starts
+          // on the second knock, so the child's wrist never has negative time.
+          house.reachScale=house.farewellTime/replyTime;
+          house.knockAt=house.farewellTime=replyTime;
         },()=>!paused&&!lost&&!document.hidden&&!failures&&house.farewellTime>0);
       }
       useMoreT=0;renderUsePrompt();return;
@@ -4165,15 +4188,7 @@ function use(a0) {
     return;
   }
   if(a.flourMemory){
-    if(keeperOpen||!flourMemoryAvailable(nearbyChapterDoor()))return;
-    const f=P.stats.lostForest;
-    releaseControls();keeperOpen=true;paused=true;sfx('page');
-    CHILD_GAMES.map({sfx,memory:true},first=>{
-      if(first)f.dawn.firstBridge=first;
-      keeperOpen=false;releaseControls();paused=overlayOpen();resetTiming();
-      useMoreT=0;renderUsePrompt();renderQuest();renderJournal();
-      if(first)save(true);
-    });
+    if(!keeperOpen&&flourMemoryAvailable(nearbyChapterDoor()))rememberCrossings(P.stats.lostForest);
     return;
   }
   if(a.supper){
@@ -8322,7 +8337,7 @@ function update(dt) {
       beat.t+=dt;
       // Allow the tilt to settle on his face before returning control.
       if(beat.t<(beat.second ? 1.14:.55))return;
-      if(beat.second){f.household.slack=true;save(true)}
+      if(beat.second)f.household.slack=true;
     }
     document.body.classList.remove('birchSignal');birchSignal=null;releaseControls();
     qtCache=null;qtT=0;renderQuest();
@@ -8343,11 +8358,18 @@ function update(dt) {
         if(!h.farewellTime){
           if(waiting){P.stats.lostForest.dawn.sillReply=false;save(true)}
           sillCue?.close();sillCue=null;
-          if(G3.gentle)h.climb=1;
+          // Hold one composed sill pose in reduced motion. Jumping straight
+          // to the landing used to skip the window and overwrite his reply.
+          if(G3.gentle&&!CH.in){h.climb=.5;h.sillStill=.8}
+          else if(G3.gentle)h.climb=1;
         }
         return;
       }
-      h.climb+=dt/1.42;
+      if(h.sillStill>0){
+        h.sillStill-=dt;
+        if(h.sillStill>0)return;
+        h.climb=1;
+      }else h.climb+=dt/1.42;
       if(!CH.in&&h.climb>.68&&!h.lastCount){h.lastCount=true;chat('Elias','To the lamp. Two pulls when you’re safe.','lampCall')}
       if(h.climb>=(CH.in?1:.86)){
         if(CH.in&&childBeat()?.drill){
@@ -12038,6 +12060,12 @@ function save(forceMirror = false) {
     }
     if(trial?.record)trial.record.elapsed=time-trial.start;
     const snapshot = checkpoint(P, clock, FLOOR, floorData(), [KON, SUB, HOME, ROOM]);
+    // Save the accepted pull immediately, even if WebKit suspends during
+    // the close-up. Keep the live thread taut until the animation releases it.
+    if(birchSignal?.second&&birchSignal.forest===f&&f.household?.escape==='outside'){
+      snapshot.stats={...snapshot.stats,lostForest:{...f,household:{...f.household,slack:true}}};
+    }
+    if(ROOM.house?.alarm&&ROOM.house.choosing)snapshot.cellarQuestion=true;
     // pagehide may save halfway over the solid cedar. Resume from solid ground.
     const climb=HUNT?.state.climb;
     if(climb&&f?.dawn?.road&&f.step===0&&!f.away){
@@ -12085,6 +12113,7 @@ function recoverStoryPosition(f){
   }
   return false;
 }
+let resumeCellarQuestion=false;
 function load() {
   try {
     const raw=localStorage.getItem(SAVE_KEY);
@@ -12110,6 +12139,10 @@ function load() {
     const forest=P.stats.lostForest, bridge=forest?.child?.said?.firstBridge;
     if(forest?.campaign){
       restoreStoryCursor(forest);
+      const h=forest.household;
+      resumeCellarQuestion=s.cellarQuestion===true&&forest.edition===1&&forest.step===1&&
+        !forest.away&&!forest.done&&forest.seen?.measure&&h?.thread===3&&!h.escape&&
+        (!h.response||h.held===true)&&!forest.promise;
       restoreWinter(forest);
     }
     restoreTerm(P.stats,questById);
@@ -14204,8 +14237,12 @@ function beginJourney() {
       if(saved.dawn&&!saved.dawn.intro&&saved.step===0&&saved.line==null&&!saved.seen?.waking){
         qtCache=forestGoal();qtT=0;renderQuest();readChronicle();return;
       }
-      if(saved.step===1&&saved.line==null&&['open','latched'].includes(saved.household?.escape)){
-        ROOM.enter({kind:'keeperHome',o:{type:'chapter',door:{x:P.x,y:P.y}}});
+      if(saved.dawn?.mapStage&&saved.line==null&&flourMemoryAvailable(nearbyChapterDoor())){
+        rememberCrossings(saved);return;
+      }
+      if(saved.step===1&&saved.line==null&&(resumeCellarQuestion||['open','latched'].includes(saved.household?.escape))){
+        ROOM.enter({kind:'keeperHome',resumeQuestion:resumeCellarQuestion,cutaway:true,o:{type:'chapter',door:{x:P.x,y:P.y}}});
+        resumeCellarQuestion=false;
         renderQuest();renderUsePrompt();return;
       }
       if(P.stats.lostForest.line!=null)showForest();

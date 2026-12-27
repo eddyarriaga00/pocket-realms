@@ -113,7 +113,7 @@ async function breach(p,style){
     await spot(440.5,201.9);
   }
   if((process.argv.includes('--memory')||style==='full')&&!await p.evaluate(()=>__game.P.stats.lostForest.dawn.firstBridge)){
-    const board=p.locator('.flourBoard');
+    const board=p.locator('#storyInsert[open]');
     assert.match(await p.innerText('#bUse'),/Enter cottage/i);
     assert.equal(await p.locator('#bSeal').isVisible(),false);
     assert.match(await p.innerText('#useMore .storyMemory'),/Five years earlier/i);
@@ -128,22 +128,34 @@ async function breach(p,style){
       }
     }
     await tap('Remember Elias');
-    await p.tap('.fm-back');
+    const press=label=>board.getByText(label,{exact:true}).tap({timeout:5000});
+    const choice=process.env.HOUSE_FIRST?'home':'mine';
+    await press('Skip');
+    await press('Return');
     await wait(350);
-    assert.equal(await p.evaluate(()=>__game.P.stats.lostForest.dawn.firstBridge),undefined);
+    const read=()=>p.evaluate(()=>__game.P.stats.lostForest.dawn);
+    assert.equal((await read()).firstBridge,undefined);
+    assert.equal((await read()).mapStage,undefined);
     await tap('Remember Elias');
-    const next=()=>board.locator('.cg-foot button').tap({timeout:5000});
-    await next();
-    for(const key of ['mine','home'])await p.tap('.fm-b[data-b='+key+']');
-    await next();await p.tap('.fm-b[data-b=mine]');
-    for(let i=0;i<8;i++){
-      const fit=await board.locator('.cg-card').evaluate(el=>el.scrollHeight<=el.clientHeight+1);
-      assert.ok(fit,'memory card overflow '+i);
-      await next();
-    }
+    await press('Skip');
+    await press(choice==='mine'?'The silver mine':'The house');
+    assert.match(await board.innerText(),choice==='mine'?/miners knocking/:/dumplings/);
+    await press('Skip');await press('“What changed?”');
+    await press('Skip');
+    await restore();
+    await board.waitFor({timeout:5000});
+    assert.match(await board.innerText(),/ferry/i);
+    assert.equal((await read()).firstBridge,undefined);
+    assert.equal((await read()).mapStage.first,choice);
+    await press('“What about the people?”');
+    await press('Skip');await press('Lift the bar');
+    await press('Skip');await press('Back to the storm');
     await wait(500);
-    assert.equal(await p.evaluate(()=>__game.P.stats.lostForest.dawn.firstBridge),'mine');
-    assert.ok(await p.evaluate(()=>Object.values(localStorage).some(v=>v.includes('"firstBridge":"mine"'))));
+    assert.equal((await read()).firstBridge,choice);
+    assert.equal((await read()).mapStage,undefined);
+    await restore();
+    assert.equal((await read()).firstBridge,choice);
+    assert.equal(await board.count(),0);
     assert.equal(await p.locator('#useMore button').filter({hasText:'Remember Elias'}).count(),0);
   }
   if(!process.env.LOGIC_ONLY){
@@ -194,6 +206,7 @@ async function breach(p,style){
     assert.equal(await p.evaluate(()=>__game.room.chapter),'keeperHome');
     await tap('Climb out');
     assert.equal(await p.locator('#sceneCue').count(),0);
+    assert.equal(await p.locator('#subs .sillCall').count(),Number(replied));
     console.log('Sill restored',replied);
   }
   if(shots){

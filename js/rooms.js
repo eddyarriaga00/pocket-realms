@@ -213,7 +213,13 @@ export function initRooms(api) {
     }
     const d = doorOf(b); out = { x: d.x, y: d.y }; inside = true; said = new Set(); say = null;
     const s = px(RDOOR, RH - 0.8); P.x = s.x; P.y = s.y; P.angle = -Math.PI / 2; P.face = 'up'; P.riding = false; P.pk = null; P.jz = 0; P.swim = false; P.sit = null; P.target = null; P.trail = [];
-    if(cur.house?.escape){
+    if(room.resumeQuestion&&cur.house?.alarm&&!cur.house.escape){
+      // Rebuild the conversation on clear floor by Elias. Never deserialize
+      // indoor coordinates, a camera transform or the proposed answer.
+      const spot=px(7,4.7);
+      P.x=spot.x;P.y=spot.y;
+      interact(cur,P.stats.lostForest,{job:'answer'});
+    }else if(cur.house?.escape){
       const spot=cur.house.escape==='open'?px(10,1.22):px(8.12,3.13);
       P.x=spot.x;P.y=spot.y;
     }
