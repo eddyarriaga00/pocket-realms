@@ -31,7 +31,7 @@ export function practiceBands(post){
   };
 }
 
-function craft(kind){
+export function schoolProp(kind){
   const {place,turn,rod,finish}=workshop();
   const oak=0x774330,brass=0xd69b42,bone=0xffe8b2,blue=0x264658;
   const box=(x,y,z,w,h,d,c)=>place(new T.BoxGeometry(w,h,d),c,x,y,z);
@@ -124,7 +124,7 @@ export function makeSchool(parent,person,Amelia,ground,TS){
   function prop(id,u,h,v){
     let m=props.get(id);
     if(!m){
-      m=id==='roll'?register():id==='chalk'?yearProp(id):craft(id);
+      m=id==='roll'?register():id==='chalk'?yearProp(id):schoolProp(id);
       group.add(m);props.set(id,m);
     }
     m.visible=true;m.position.set(u,h,v);

@@ -1,5 +1,6 @@
 import {signal} from './personal-history.js';
-import {cartOutside,atThorns,resultsStage} from './exam.js';
+import {termMath} from './seasons.js';
+import {cartOutside,atThorns,resultsStage,schoolGrade} from './exam.js';
 
 // Derive the shot from the saved dialogue, even if the optional visit
 // added a page between Leo's line and the final choice.
@@ -589,6 +590,7 @@ export function walkHome(f,x,z,dt,walk){
 // complete pose and prop timeline so Continue can cut straight to any beat.
 export function arlenShot(f,part,index,t,still,wide,focus){
   if(!f?.campaign||!f.dawn||f.done||f.away)return;
+  if(f.seasons&&((f.step===15&&part)||f.step===16))return autumnShot(f,part,index,t,still,wide,focus);
   if((f.step===14&&part)||f.step===15)return schoolShot(f,part,index,t,still,wide,focus);
   if(f.step===13&&(part==='handle'||part==='shadowMark'||part==='handleReply'||part==='shadowMarkReply'))
     return wellYearsShot(f,part,index,t,still,wide,focus);
@@ -692,4 +694,39 @@ function schoolShot(f,part,index,t,still,wide,focus){
     reach,draw,lift,still,pan,wave:still?0:ease(.67,1.72)-ease(1.72,2.21),
     talk:!still&&t>.24&&t<3.46,cue:well?(roll?.4:.72):yard?.86:task?.97:1.91,
     voice:well?(roll?'page':'splash'):yard?'cord':task?'chalkLine':'pailDown'};
+}
+
+// The answer is already durable during a reaction. Never infer a reaction
+// from proximity, or from the mere presence of an old completion flag.
+function autumnShot(f,part,index,t,still,wide,focus){
+  const m=f.seen||{};
+  let beat;
+  if(f.step===15&&index===0){
+    if(f.interlude&&part===f.dialogueStop&&(part==='span'||part==='correction'||part==='marks'))beat=part;
+    if(!f.interlude&&part==='spanReply')beat=m.span==='28'?'exact':m.span==='32'?'long':null;
+    if(!f.interlude&&part==='correctionReply'&&(m.correction==='seven'||m.correction==='rope'))beat=m.correction;
+  }else if(f.step===16&&!part&&!f.interlude&&index===f.line)beat=['register','report','invite'][index];
+  if(!beat)return;
+  const leo=beat==='correction'||beat==='seven'||beat==='rope';
+  const field=leo||beat==='span'||beat==='exact'||beat==='long';
+  const choice=beat==='span'||beat==='correction',invite=beat==='invite',letter=beat==='report';
+  const ease=(a,b)=>{
+    if(still)return 1;
+    const u=Math.min(1,Math.max(0,(t-a)/(b-a)));
+    return u*u*(3-2*u);
+  };
+  const reach=ease(.14,1.05),draw=ease(.85,2.54),lift=ease(2.35,3.56),pan=ease(.1,4.5);
+  const close=still?(letter||beat==='register'?1:0):ease(.31,1.96)-ease(3.41,4.94);
+  const x=field?416.09:beat==='marks'?418:416.04,z=field?204.69:197.53;
+  const zoom=invite?(still?0:1-ease(.69,2.96)):close;
+  return {id:'cine-autumn/'+beat,action:'arrival',autumn:true,beat,field,leo,x,z,snap:true,gnd:true,low:1,
+    resultAge:f.step===16?(index===0?16:17):undefined,
+    math:termMath(f),grade:schoolGrade(f),answer:m.correction==='seven'||m.correction==='rope'?m.correction:m.span==='28'?'exact':'',
+    at:{x:x+(field?-.081:0),y:z+(field?-.32*pan:invite?.41*(1-zoom):0)},
+    yaw:field?(leo?.38-.18*pan:.285+.081*pan):invite?-.24*(1-zoom):.13*(1-zoom),
+    pitch:field?.29+.19*pan:invite?.17+1.13*zoom:.52+.78*zoom,
+    y:(field?.85:invite?.883-.113*zoom:.77)+(focus?(wide?.117+(invite?.072*(1-zoom):0):.068):choice?(wide?-.096:-.145):-.042),
+    dist:field?(wide?3.23:3.04)-.18*pan:invite?1.76-(wide?.64:.78)*zoom:2.12-(wide?1.08:1.20)*zoom,
+    reach,draw,lift,pan,still,talk:!still&&(field||invite)&&t>.22&&t<3.51,
+    cue:field?.91:.51,voice:field?'cord':'page'};
 }

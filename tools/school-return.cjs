@@ -95,7 +95,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
           const f=await read();
           assert.deepEqual([f.family,f.seen.homework,f.seen.bench],['time','seven',undefined]);
         }else if(id==='correction'){
-          await next('lengths of cord');await quest('The last paper');
+          await next('lengths of cord');await next();await quest('The last paper');
           await p.reload();await start();
           const f=await read();
           assert.deepEqual([f.cuts,f.seen.correction,f.seen.span,f.dawn.trust.Leo],[2,'rope',undefined,1]);

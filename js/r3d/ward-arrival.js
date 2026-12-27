@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {gripFrame,holdAt} from './pose.js';
 import {palmWorld} from './grip.js';
+import {makeAutumn} from './autumn.js';
 import {makeSchool} from './school.js';
 import {makeWardYears} from './ward-years.js';
 import {makeArlen} from './arlen.js';
@@ -185,7 +186,7 @@ export function makeWardArrival(scene,person,{Leo,Elena,Daniel,Amelia,Patient,Li
     }
     return me;
   }
-  let laundry,home,years,school;
+  let laundry,home,years,school,autumn;
   root.play=(s,P,pl,dt)=>{
     root.visible=true;
     ring.visible=false;
@@ -195,6 +196,11 @@ export function makeWardArrival(scene,person,{Leo,Elena,Daniel,Amelia,Patient,Li
     if(home)home.visible=false;
     if(years)years.visible=false;
     if(school)school.visible=false;
+    if(autumn)autumn.visible=false;
+    if(s.autumn){
+      autumn??=makeAutumn(root,person,{Amelia,Leo,Lily},ground,TS);
+      return autumn.play(s,P,pl,dt);
+    }
     if(s.school){
       school??=makeSchool(root,person,Amelia,ground,TS);
       return school.play(s,P,pl,dt);

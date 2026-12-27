@@ -41,6 +41,14 @@ const years = [
 
 // Shown after committing the choice. These are not new saved page indices.
 export function yearReply(id,answer){
+  if(id==='span'){
+    if(answer==='28')return ['model','Amelia','“Twenty-eight. Look where the last knot falls.” Amelia pulls the ribbon tight. “Right on the post.”'];
+    if(answer==='32')return ['model','Amelia','“Thirty-two would put the last post in somebody’s kitchen.” She grins. “Go down to the well. Leo’s been dying to teach this bit.”'];
+  }
+  if(id==='correction'){
+    if(answer==='seven')return ['model','Leo','“Seven gaps. Four paces each. Twenty-eight!” He looks down at his boots. “Did I make a good post?”'];
+    if(answer==='rope')return ['model','Leo','“Pull it tight. There!” Seven lengths, twenty-eight paces. “Leave the wrong answer in. Otherwise how will they know I helped?”'];
+  }
   if(id==='handle'){
     if(answer==='pair')return ['desk','Leo','“This side’s mine.” He lifts his end. “When I’m as big as you, whose hand goes here?”'];
     if(answer==='wrap')return ['desk','Daniel','“Now pull against me. There.” He lets go first. The binding holds. “I’ll take this one to work tomorrow.”'];

@@ -26,7 +26,7 @@ const thaw=beat('thaw',415,205.5,'Rinse','Winter · A steady hand',
     ['river','Amelia','You rinse off the pine dust. “Lily finished your coat,” Amelia says. “Check the pocket. She hid something in there.”'],
     ['study','The school roll','Your name sits beside Amelia’s on the school roll. “First lesson on your sixteenth birthday. I’ve been saving you half my desk.”']
   ],null,'Begin spring term · Age 16');
-const span=beat('span',416.6,199.7,'Lay out','Autumn · The missing post',
+const span=beat('span',416.6,199.7,'Lay out','Autumn · The ward survey',
   'Choose Lay out in the lane. Use the ribbons to count gaps in the ward.',[
     ['model','Amelia','“Eight posts this time. Four paces between neighbours. I’ll stand at the first. How far away is the last?”']
   ],[['28','Twenty-eight paces'],['32','Thirty-two paces']]);
@@ -36,7 +36,7 @@ const correction=beat('correction',415,205.5,'Pace','Walk the line',
   ],[['seven','Count seven gaps'],['rope','Measure seven lengths of cord']]);
 const marks=beat('marks',418.2,196.5,'Submit','The last paper',
   'Return to the school post and submit your work for the year.',[
-    ['study','Your exercise book','On the first page, the ink shakes so badly you can barely read your name. On the last, every line ends where you meant it to.']
+    ['study','Your exercise book','You slide the last paper across to Amelia. Two names on the page, just like the first day of school.']
   ],null,'Close the term');
 const fever=beat('fever',414.5,196.5,'Check','Winter · Leo’s fever',
   'Meet Lily at the washhouse door. Check on Leo before taking the night shift.',[
@@ -127,6 +127,7 @@ export function schoolWinter(f){
   return !!(f?.seasons&&!f.done&&!f.away&&
     ((f.step===14&&f.dialogueStop!=='homework'&&(f.seen?.brace||f.seen?.shaving||f.dialogueStop==='thaw')&&!f.seen?.thaw&&!f.seen?.homework)||f.step===16));
 }
+export const termMath=f=>f.seen?.homework==='six'?97:100;
 export function seasonLine(f){
   if(!f.seasons)return;
   const m=f.seen||{};
@@ -140,11 +141,17 @@ export function seasonLine(f){
       m.shaving&&!(f.beganAt>=16)?'Same as the join you repaired. Stop at the seam.':'Two cuts. Stop at the knot.';
     return ['binding','Amelia',lead+'She pulls the thread taut. “'+tip+' Red comes off. Blue stays.”'];
   }
-  if(f.step===16)return [
-    ['study','The autumn register',m.correction?'Your corrected diagram is pinned beside the first one. Leo has drawn a face on post one.':m.span==='28'?'Amelia holds the ribbon across your diagram. The last post lands exactly on the mark.':'Amelia rolls up the ribbon. Lily is waiting outside with a letter from the school.'],
-    ['letter','A year later · First in the district','A year of lessons fits on one slip. Mathematics '+(m.homework==='six'?97:100)+'. History 98. Practical wards 99. A second sheet bears the seal of Aetheris.'],
-    ['ticket','Lily','“The scholarship exam. Next spring, when you turn eighteen.” Lily tries to smile. “I wanted to bake a cake. Can you come home? Leo’s burning up.”']
-  ][f.line];
+  if(f.step===16){
+    const note=m.correction==='rope'?'You leave the old answer in. Beneath it Leo has written, “I held the string.”':
+      m.correction==='seven'?'Beside the seven gaps you draw a pair of boots on the first post. Leo adds a very serious face.':
+      m.span==='28'?'“See that last dot?” Amelia smiles. “Come spring, when we set the real posts, I want you on the far end.”':
+      'Amelia opens the school register to your last paper. Outside, snow settles on the posts.';
+    return [
+      ['study','First snow in Arlen',note],
+      ['letter','A year later · First in the district','Mathematics '+termMath(f)+'. History 98. Practical wards 99. Tucked behind your marks is an invitation to sit the Aetheris scholarship exam.'],
+      ['ticket','Lily','“One place, all paid. They have that register Elias wanted.” She takes your hand. “The exam’s next spring. Come home now. Leo’s burning up.”']
+    ][f.line];
+  }
   if(f.step===17&&f.line===0)return ['kitchen','The thaw',m.fever==='watch'?'Leo waits up for you on your last shift. “Your turn to sleep. I’ll sit here.”':m.fever==='cover'?'Lily has taken your morning chores. She brings dry socks to the infirmary just as your last shift ends.':'As the last kettle empties, Amelia takes your apron off its hook. “I’ll wash both of ours. Go and get some sleep.”'];
   if(f.step===17&&f.line===1)return ['boots','Your eighteenth birthday','Elena closes the wage book. “Enough for the exam, down to the last copper. Daniel’s keeping it safe at the washhouse.” She unties your apron. “Happy birthday.”'];
 }

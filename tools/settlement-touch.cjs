@@ -382,7 +382,7 @@ const assert=require('node:assert/strict');
         assert.equal(await p.evaluate(()=>__game.room.chapter),'washHome');
       }
       await next(last);
-      if(label==='Study'&&where==='lane')await next();
+      if((label==='Study'&&where==='lane')||label==='Lay out'||label==='Pace')await next();
       if(bedside)assert.ok(await p.evaluate(()=>!__game.room.inside&&
         Math.hypot(__game.P.x/16-414.5,__game.P.y/16-196.5)<.2));
     };

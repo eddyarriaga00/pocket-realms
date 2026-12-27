@@ -67,7 +67,7 @@ const assert=require('node:assert/strict');
     if(id==='school'){
       assert.equal(result.cuts,2);
       assert.equal(result.first,undefined);
-      assert.match(result.goal,/missing post/);
+      assert.match(result.goal,/ward survey/);
     }
     if(id==='winter'){
       assert.equal(result.winter.step,2);

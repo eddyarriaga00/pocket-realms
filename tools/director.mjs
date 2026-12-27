@@ -415,3 +415,27 @@ for(const homework of ['six','seven',true]){
   const f={campaign:true,dawn:{},step:14,age:16,seen:{homework}};
   assert.equal(arlenShot(f,'homeworkReply',0,1)?.beat,homework===true?undefined:homework);
 }
+
+// Autumn has two transient replies. Completed, unknown and older saves
+// must never start one unless the corresponding dialogue is playing.
+{
+  const f={campaign:true,seasons:true,dawn:{},step:15,cuts:2,age:16};
+  for(const [id,answer,beat] of [['span','28','exact'],['span','32','long'],['correction','seven','seven'],['correction','rope','rope']]){
+    const state={...f,seen:{[id]:answer}};
+    assert.equal(arlenShot(state,id+'Reply',0,2).beat,beat);
+    assert.equal(arlenShot({...state,seen:{[id]:true}},id+'Reply',0,2),undefined);
+    const active={...f,dialogueStop:id,interlude:true,line:0};
+    assert.equal(arlenShot(active,id,0,1).beat,id);
+    assert.equal(arlenShot({...active,away:true},id,0,1),undefined);
+    assert.equal(arlenShot(active,id+'Reply',0,1),undefined);
+  }
+  for(const [line,beat] of ['register','report','invite'].entries()){
+    const state={...f,step:16,line,seen:{homework:'six',correction:true}};
+    const shot=arlenShot(state,null,line,0,true,true,true);
+    assert.deepEqual([shot.beat,shot.resultAge,shot.math,shot.grade,shot.answer],[beat,line?17:16,97,98,'']);
+    assert.deepEqual(shot,arlenShot(state,null,line,10,true,true,true));
+    assert.equal(arlenShot({...state,interlude:true},'fever',line,0),undefined);
+    assert.equal(arlenShot({...state,seasons:false},null,line,1),undefined);
+    assert.equal(arlenShot({...state,line:line+1},null,line,1),undefined);
+  }
+}
