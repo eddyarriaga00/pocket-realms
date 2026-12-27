@@ -14,7 +14,15 @@ const assert=require('node:assert/strict');
       p.on('pageerror',e=>errors.push(e.message));
       p.on('console',m=>{if(/frame failed|shader error|checkpoint failed|save could not/i.test(m.text()))errors.push(m.text())});
       await p.route('https://**',r=>r.request().url().startsWith(base+'/')?r.continue():r.abort());
+      let releaseGift;
       if(process.env.GIFT_OFFLINE)await p.route('**/winter-gifts.glb',r=>r.abort());
+      else if(process.env.GIFT_SLOW){
+        const held=new Promise(resolve=>{releaseGift=resolve});
+        await p.route('**/winter-gifts.glb',async r=>{
+          await held;
+          await r.continue().catch(()=>{});
+        });
+      }
       await p.addInitScript(stage=>{
         const key='pocketrealms.save.v2';
         if(localStorage.getItem(key))return;
@@ -47,7 +55,7 @@ const assert=require('node:assert/strict');
         const verb={coat:'Take',repair:'Hang',rolls:'Unwrap'}[kind];
         await p.locator('#bUse,#useMore button').filter({hasText:verb}).first().tap();
         await p.waitForSelector('#forestScene.inWorld[open]');
-        if(!process.env.GIFT_OFFLINE)await p.waitForFunction(()=>__r3.scene.getObjectByName('PinnedCoat').userData.tailored);
+        if(!process.env.GIFT_OFFLINE&&!releaseGift)await p.waitForFunction(()=>__r3.scene.getObjectByName('PinnedCoat').userData.tailored);
       };
       const finish=async index=>{
         await p.locator('#forestScene footer button').nth(index).tap();
@@ -74,10 +82,19 @@ const assert=require('node:assert/strict');
         assert.equal((await saved()).winter.gift,undefined);
         const both=stage==='rolls';
         await finish(+both);
-        if(!process.env.GIFT_OFFLINE)assert.deepEqual(await p.evaluate(()=>
-          __r3.scene.getObjectByName('WarmRolls').children.map(m=>m.visible)),[false,!both]);
+        const checkBasket=async()=>assert.deepEqual(await p.evaluate(()=>{
+          const tray=__r3.scene.getObjectByName('WarmRolls');
+          return [tray.visible,...tray.children.map(m=>m.visible)];
+        }),[true,false,!both],'only the portion left for a traveller should be on the cloth');
+        await checkBasket();
+        if(releaseGift){
+          releaseGift();
+          await p.waitForFunction(()=>__r3.scene.getObjectByName('PinnedCoat').userData.tailored);
+          await checkBasket();
+        }
         await p.reload();await start();
         const f=await p.evaluate(()=>__game.P.stats.lostForest);
+        await checkBasket();
         assert.deepEqual([f.cottagePage,f.winter.tea,f.winter.gift,f.winter.bread],['moon',2,both?'both':'share',both?2:1]);
         assert.equal(await p.locator('#bUse,#useMore button').filter({hasText:'Unwrap'}).count(),0);
       }

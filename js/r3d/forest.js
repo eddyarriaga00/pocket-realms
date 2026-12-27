@@ -939,34 +939,69 @@ function rimLettering(name,warning){
 }
 
 // Load the winter exchange only as the child reaches the coat errand.
-// Keep the beacon's original low-cost silhouettes if the download fails.
 let winterKit;
-async function dressPeg(coat,rolls){
-  const kit=await (winterKit??=new GLTFLoader().loadAsync(new URL('../../models/eclipse/winter-gifts.glb',import.meta.url).href)
+function winterGifts(){
+  return winterKit??=new GLTFLoader().loadAsync(new URL('../../models/eclipse/winter-gifts.glb',import.meta.url).href)
     .then(({scene})=>{
       const parts=['RainWool','Willow','LoafLeft','LoafRight','LooseEnds','StarDarn'].map(k=>scene.getObjectByName(k)?.geometry);
       if(parts.some(g=>!g?.attributes.color))throw Error('Missing gift');
       return parts;
-    }).catch(()=>{winterKit=null;return null}));
-  if(!kit)return;
-  const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
-  coat.geometry.dispose();rolls.geometry.dispose();
-  coat.geometry=kit[0];rolls.geometry=kit[1];
-  coat.material=rolls.material=mat;
-  for(let i=0;i<2;i++){
-    const bread=new T.Mesh(kit[2+i],mat);
-    bread.name=i?'Road roll':'Child’s roll';
-    rolls.add(bread);
-  }
-  const tear=new T.Mesh(kit[4],mat),patch=new T.Mesh(kit[5],mat);
-  tear.name='Split cuff';
-  patch.name='Star stitch';
-  coat.add(tear,patch);
-  coat.userData.tailored=true;
+    }).catch(()=>{winterKit=null;return null});
 }
 
-// Keep the inexpensive built-in beacon until the child has freed the
-// hare. A missing detail file must never delay lighting the lamp.
+// The baked beacon has both rolls fused to the board. Give each its own
+// mesh so a traveller's portion stays behind even without the detail file.
+function simpleGifts(){
+  const {cast,finish}=foundry();
+  cast(new T.BoxGeometry(.37,.02,.222),0x8f542e,0,.35,.31);
+  cast(new T.BoxGeometry(.35,.008,.21),0xf2dbac,0,.364,.31);
+  for(let i=-3;i<=3;i++)cast(new T.BoxGeometry(.012,.002,.21),0x993c43,i*.05,.369,.31);
+  for(let i=-2;i<=2;i++)cast(new T.BoxGeometry(.35,.002,.011),0x993c43,0,.37,.31+i*.045);
+  cast(new T.SphereGeometry(.012,8,5),0xe9965d,.067,.372,.407);
+  const tray=finish();
+  const loaves=[-.085,.085].map(x=>{
+    cast(new T.SphereGeometry(1,12,8).scale(.082,.063,.097),0xc47736,x,.416,.31);
+    for(const s of [-1,1])cast(new T.SphereGeometry(1,8,4).scale(.047,.007,.008).rotateY(-.25),0xffdc92,x,.473,.31+s*.022);
+    return finish();
+  });
+  for(const s of [-1,1])cast(new T.BoxGeometry(.004,.05,.004).rotateZ(s*.14),0x662b2a,.59+s*.01,1.124,.151);
+  const tear=finish();
+  cast(new T.BoxGeometry(.048,.048,.005).rotateZ(.785),0x873b34,.59,1.124,.151);
+  for(let i=0;i<4;i++)cast(new T.BoxGeometry(.004,.043,.003).rotateZ(i*.785),0xffdf91,.59,1.124,.155);
+  return [null,tray,...loaves,tear,finish()];
+}
+
+function dressPeg(coat,rolls,kit){
+  if(!rolls.children.length){
+    coat.material=rolls.material=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
+  }
+  function fit(parent,index,geometry,name){
+    const part=parent.children[index];
+    if(part){
+      // Only the single-use, locally built geometries are replaced.
+      part.geometry.dispose();
+      part.geometry=geometry;
+    }else{
+      const mesh=new T.Mesh(geometry,parent.material);
+      mesh.name=name;
+      parent.add(mesh);
+    }
+  }
+  fit(rolls,0,kit[2],'Child’s roll');
+  fit(rolls,1,kit[3],'Road roll');
+  fit(coat,0,kit[4],'Split cuff');
+  fit(coat,1,kit[5],'Star stitch');
+  if(kit[0]){
+    coat.geometry.dispose();
+    coat.geometry=kit[0];
+    coat.userData.tailored=true;
+  }
+  rolls.geometry.dispose();
+  rolls.geometry=kit[1];
+}
+
+// Stream the detail on the final approach from the hare or the red banners.
+// The player can light the lamp even if the download never finishes.
 let brass;
 function bellKit(){
   return brass??=new GLTFLoader().loadAsync(new URL('../../models/eclipse/blanket-bell.glb',import.meta.url).href)
@@ -1452,28 +1487,38 @@ export async function forestSet(terrain,city=false,glowTex,frost={value:0},patch
       const rolls=scene.getObjectByName('WarmRolls');
       const glass=scene.userData.lamp;
       const amber=glass?.color.clone(),ember=glass?.emissive.clone();
-      let gifts=false,shell,tongue,pending=false,timeout,toll,inscription,turnAt,wasReading=false;
+      let gifts=false,giftDetail,shell,tongue,pending=false,detail,toll,inscription;
+      let turnAt,turnFrom=0,tilt=0,wasReading=false;
       scene.userData.wayside=(f,t,gentle,name,hero,repair)=>{
         const winter=f.winter;
         if(bell){
           bell.visible=!(f.child&&!f.child.done)&&(f.step===0||(f.step===1&&f.line!=null&&!f.interlude)); /* the bell stays in its tin until Elias hangs it */
-          if(!shell&&!pending&&bell.visible&&(f.seen?.snare||f.step===1)){
-            pending=true;timeout=performance.now()+600;
-            bellKit().then(kit=>{
-              if(!kit){timeout=0;return}
-              if(shell)return;
-              shell=mountBell(bell,kit);
-              tongue=shell.getObjectByName('Bell tongue');
-            });
+          if(!pending&&bell.visible&&(f.seen?.snare||f.seen?.banners||f.step===1)){
+            pending=true;
+            bellKit().then(kit=>{detail=kit});
           }
           const reading=f.step===1&&f.line===1&&f.bell==='read';
           const ringing=bell.visible&&f.step===1&&f.line===2;
-          if((reading||ringing)&&!shell&&performance.now()>=timeout)shell=blanketBell(bell);
+          if(bell.visible&&detail){
+            // Swap at a frame boundary, before applying the current grip and tilt.
+            // Only the procedural shell owns its geometry and shared tie material.
+            if(shell){
+              bell.remove(shell);
+              shell.geometry.dispose();
+              shell.material.dispose();
+            }
+            shell=mountBell(bell,detail);
+            detail=null;
+            tongue=shell.getObjectByName('Bell tongue');
+            if(inscription)shell.add(inscription);
+          }else if(bell.visible&&f.step===1&&!shell){
+            shell=blanketBell(bell);
+          }
           if(reading&&shell&&!inscription)shell.add(inscription=rimLettering(name||'Wanderer',bellWarning(f)));
-          if(reading!==wasReading){turnAt=performance.now();wasReading=reading}
+          if(reading!==wasReading){turnFrom=tilt;turnAt=performance.now();wasReading=reading}
           if(shell&&bell.visible){
             const progress=gentle||turnAt==null?1:T.MathUtils.smoothstep(performance.now()-turnAt,0,330);
-            const tilt=reading?progress:1-progress;
+            tilt=T.MathUtils.lerp(turnFrom,reading?1:0,progress);
             if(inscription)inscription.visible=reading;
             shell.rotation.x=-1.42*tilt;
             // The inspection enlargement ends as the child lifts the real keepsake.
@@ -1494,22 +1539,26 @@ export async function forestSet(terrain,city=false,glowTex,frost={value:0},patch
             -.35*Math.sin(elapsed*10-.28)*Math.exp(-1.36*elapsed):-.022*Math.sin(t*2-.15);
           bell.rotation.z=gentle||reading?0:ringing?.64*Math.sin(10*elapsed)*Math.exp(-1.35*elapsed):.043*Math.sin(2*t);
         }
-        if(coat){
+        if(coat&&rolls){
+          const exchange=f.step===5&&winter?.index===8;
           coat.visible=f.step===5&&winter?.index===7&&(!winter.step||repair);
-          if(coat.visible&&coat.userData.tailored){
+          rolls.visible=exchange;
+          if(!gifts&&(coat.visible||exchange)){
+            gifts=true;
+            winterGifts().then(kit=>{giftDetail=kit});
+          }
+          if(giftDetail){
+            dressPeg(coat,rolls,giftDetail);
+            giftDetail=null;
+          }else if((exchange||coat.visible)&&!rolls.children.length){
+            dressPeg(coat,rolls,simpleGifts());
+          }
+          if(coat.visible&&coat.children.length){
             coat.children[0].visible=!repair;
             coat.children[1].visible=!!repair;
           }
-        }
-        if(rolls){
-          const exchange=f.step===5&&winter?.index===8, unopened=exchange&&basketPending(winter);
-          if(!gifts&&coat&&(coat.visible||exchange)){
-            gifts=true;
-            dressPeg(coat,rolls);
-          }
-          // One loaf can stay by the road even after the journal's portion is eaten.
-          rolls.visible=exchange&&(unopened||!!coat?.userData.tailored);
-          if(rolls.visible&&coat?.userData.tailored){
+          if(exchange){
+            const unopened=basketPending(winter);
             rolls.children[0].visible=unopened;
             rolls.children[1].visible=unopened||winter.gift==='share';
           }

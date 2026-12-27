@@ -14,6 +14,15 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
    page.on('console',m=>{if(/Game frame failed|checkpoint failed|shader error/i.test(m.text()))errors.push(m.text())});
    page.setDefaultTimeout(22000);
    await page.route('https://**',r=>r.request().url().startsWith(process.env.BASE+'/')?r.continue():r.abort());
+   let releaseBell;
+   if(process.env.BELL_OFFLINE||process.env.BELL_SLOW){
+     const held=new Promise(resolve=>{releaseBell=resolve});
+     await page.route('**/blanket-bell.glb',async r=>{
+       if(process.env.BELL_OFFLINE)return r.abort();
+       await held;
+       await r.continue().catch(()=>{}); // a previous page may already have reloaded
+     });
+   }
    await page.addInitScript(name=>{
     // Check the compiled view before input unlocks. Don't benchmark against
     // a wall clock here, since the test can run on software WebGL.
@@ -388,6 +397,21 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         assert.match(await page.innerText('#quest'),/safe road/i);
       }else{
         assert.match(await page.innerText('#forestScene p'),/brass bell from your cottage door/i);
+        const checkBell=async inHand=>{
+          await page.waitForFunction(()=>!!__r3.scene.getObjectByName('Keeper sun • chased brass'),null,{timeout:2500});
+          const state=await page.evaluate(()=>{
+            const {scene,chars,T}=__r3;
+            const bell=scene.getObjectByName('BlanketBell');
+            const wrist=chars.get(__game.P).ch.bones['DEF-handR'];
+            return [bell.children.filter(c=>c.name==='Keeper sun • chased brass').length,
+              bell.visible,!!bell.getObjectByName('Bell tongue'),
+              bell.getWorldPosition(new T.Vector3()).distanceTo(wrist.localToWorld(new T.Vector3(0,.09,.02)))];
+          });
+          assert.deepEqual(state.slice(0,2),[1,true]);
+          if(process.env.BELL_OFFLINE)assert.equal(state[2],false);
+          if(inHand)assert.ok(state[3]<.003,'lost the bell at the first toll '+state);
+        };
+        await checkBell(false);
         const engraving=name==='engraving';
         await page.locator('#forestScene footer button').nth(engraving?1:0).tap();
         await reload();
@@ -395,6 +419,11 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         assert.match(await page.innerText('#forestScene p'),engraving?/wait by the lamp/i:/north window/i);
         if(engraving){
           await page.waitForFunction(()=>__r3.scene.getObjectByName('Elias • warning inside rim')?.visible);
+          if(process.env.BELL_SLOW&&!process.env.BELL_OFFLINE){
+            // Swap while reading in landscape. In portrait the detail arrives mid-lift.
+            releaseBell();
+            await page.waitForFunction(()=>!!__r3.scene.getObjectByName('Bell tongue'));
+          }
           await page.waitForTimeout(420);
           const edge=await page.evaluate(async()=>{
             const {CAMFADE}=await import('./js/r3d/character.js');
@@ -416,6 +445,14 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         await next();
         assert.match(await page.innerText('#forestScene p'),/red thread/i);
         assert.match(await page.innerText('#forestScene footer'),/red post/i);
+        await page.waitForFunction(()=>__r3.chars.get(__game.P).ch.task==='firstToll');
+        await checkBell(true);
+        if(!engraving&&process.env.BELL_SLOW&&!process.env.BELL_OFFLINE){
+          await shot('before-detail');
+          releaseBell();
+          await page.waitForFunction(()=>!!__r3.scene.getObjectByName('Bell tongue'));
+          await checkBell(true);
+        }
         await shot('post');
         await next();
         assert.match(await page.innerText('#quest'),/notch|red post/i);

@@ -7564,7 +7564,6 @@ export async function createR3D(G) {
           obj.userData.drill(chapter,dt,G.gentle,storyCamera);
         }
         if(obj.userData.flame){
-          obj.userData.wayside?.(chapter,t,G.gentle,G.P.name,chars.get(G.P)?.ch,inspect==='repair');
           if(gift)lightAt(obj.position.x+.46,obj.position.y+1.4,obj.position.z+.81,0xffdab1,1.3,2.6);
           if(inspect==='lamp'&&chapter.step===1&&chapter.line===2)lightAt(camera.position.x,camera.position.y+.22,camera.position.z,0xffc78b,1.5,3);
           const winter=G.P.stats.lostForest.winter;
@@ -7620,6 +7619,8 @@ export async function createR3D(G) {
     quietAnimals=!!(G.animalScene||cu||G.burstCine||G.studio||
       (storyCamera&&storyCamera.id!=='walk'&&storyCamera.id!=='seq'));
     people(dt,t,storyCamera);
+    // During the lift, last frame's wrist can be a whole hand away from the bell.
+    waysidePost?.userData.wayside(chapter,t,G.gentle,P.name,chars.get(P)?.ch,inspect==='repair');
     springAction(storyCamera);
     if(!railPerformance&&storyCamera?.rail)railPerformance=railAction(scene);
     railPerformance?.(storyCamera,mare,chars.get(P)?.ch,G.gentle);
