@@ -59,16 +59,64 @@ export function meadowBurr(){
   return finish('Meadow burr');
 }
 
+// A skim of first ice at the sheltered edge of the spring. Bake the
+// broken and unbroken positions once, then move one small batch on contact.
+export function springIce(){
+  const base=[],travel=[],colors=[];
+  const tint=new T.Color();
+  function shard(a,b,c,i){
+    const x=(a[0]+b[0]+c[0])/3,z=(a[1]+b[1]+c[1])/3;
+    const dz=z-.1,dx=x+.5;
+    const push=Math.max(0,1-Math.hypot(dx,dz)*2);
+    const vx=push*(dx<0?.06:.26),vz=push*(dz<0?-.28:.28);
+    const level=base.length*.000002;
+    function corner(p,size,color){
+      const u=(p[0]-x)*size,v=(p[1]-z)*size;
+      base.push(x+u,level,z+v);
+      travel.push(vx-u*push*.57,push*(.01+v*.1),vz-v*push*.57);
+      tint.setHex(color);
+      colors.push(tint.r,tint.g,tint.b);
+    }
+    const blue=[0x659bb4,0x7babbd,0x6f9ebc,0x78b3cd][i%4];
+    for(const [l,r] of [[a,b],[b,c],[c,a]]){
+      corner(l,.97,0xceeff0);corner(r,.97,blue);corner(a,0,0x477893);
+    }
+  }
+  let prev;
+  for(let i=0;i<=6;i++){
+    const z=-.43+i*.15;
+    const row=[[-Math.sqrt(.658**2-z*z),z],[-.436+.044*Math.sin(i*4),z+.054*Math.cos(i*3)],
+      [-.23+.043*Math.cos(i*2),z+.03*Math.sin(i*4)]];
+    if(prev)for(let j=0;j<2;j++){
+      shard(prev[j],row[j],row[j+1],i+j);
+      shard(prev[j],row[j+1],prev[j+1],i+j+2);
+    }
+    prev=row;
+  }
+  const g=new T.BufferGeometry(),pos=new T.Float32BufferAttribute(base,3);
+  g.setAttribute('position',pos.setUsage(T.DynamicDrawUsage));
+  g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  const ice=new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true}));
+  ice.name='First frost';
+  ice.userData.chapterProp=true;
+  ice.userData.open=amount=>{
+    if(ice.userData.split===amount)return;
+    ice.userData.split=amount;
+    for(let i=0;i<base.length;i++)pos.array[i]=base[i]+travel[i]*amount;
+    pos.needsUpdate=true;
+  };
+  return ice;
+}
+
 // The childhood pail is stitched hide. Daniel's wooden well bucket
 // belongs to the later household years.
 export function springPail(folded=false){
-  const {turn,rod,finish}=workshop();
+  const {turn,rod,place,finish}=workshop();
   turn(0,0,0,[[0,0],[.16,0],[.204,.32],[.196,.34],[.18,.32],[.15,.015]],0x763a22);
   for(const y of [.04,.29]){
     const r=.165+y*.135;
     turn(0,y,0,[[r,0],[r+.006,.022]],0x44251c);
   }
-  turn(0,.267,0,[[.175,0],[0,0]],0x538a91);
   for(let i=0;i<9;i++){
     const h=.062+i*.023;
     rod([.053,h,.152+h*.14],[.067,h+.01,.148+h*.14],.0035,0xd0ac76);
@@ -84,7 +132,37 @@ export function springPail(folded=false){
     rod([s*.187,.302,0],[s*.211,.302,0],.022,0x754328);
     rod([s*.21,.302,0],[s*.216,.302,0],.012,0xe9b971);
   }
+  // The inside floor is visible before the first scoop.
+  if(!folded)turn(0,.015,0,[[.15,0],[0,0]],0x482a22);
+  const water=new T.LatheGeometry([new T.Vector2(.175,0),new T.Vector2(0,0)],16).toNonIndexed();
+  place(water,0x538a91,0,.267,0);
   const pail=finish('Leather pail');
+  // Keep the liquid horizontal as the leather tilts. Intersect a level
+  // plane with the tapered lining, clipping at the floor on the deep dip.
+  if(!folded){
+    const pos=pail.geometry.attributes.position,disc=water.attributes.position;
+    const offset=pos.count-disc.count;
+    const range={start:offset*3,count:disc.count*3};
+    let last=0;
+    pail.userData.fillAt=angle=>{
+      if(last===angle)return;
+      last=angle;
+      pail.geometry.setDrawRange(0,angle==null?offset:Infinity);
+      if(angle==null)return;
+      const s=Math.sin(angle),c=Math.cos(angle);
+      const level=Math.max(.019, .267*c-.145*s);
+      for(let i=0;i<disc.count;i++){
+        const u=disc.getX(i)/.175,v=disc.getZ(i)/.175;
+        const h=(level-.148*u*s)/(c+.097*u*s);
+        const radius=angle===0?.175:.148+.097*h;
+        if(h<.016)pos.setXYZ(i+offset,(level-.016*c)/s,.016,v*.149);
+        else pos.setXYZ(i+offset,u*radius,h,v*radius);
+      }
+      pos.clearUpdateRanges();
+      pos.updateRanges.push(range);
+      pos.needsUpdate=true;
+    };
+  }
   pail.scale.setScalar(.82);
   return pail;
 }

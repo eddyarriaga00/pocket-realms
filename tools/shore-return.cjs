@@ -4,7 +4,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
 (async()=>{
   const browser=await webkit.launch({executablePath:process.env.WEBKIT});
   try{
-    const scenarios=['spring','fill','bucket','cottage','saddle','rail','hum','ferry','stale'];
+    const scenarios=['spring','fill','quiet','bucket','cottage','saddle','rail','hum','ferry','stale'];
     const selected=process.argv.slice(2);
     for(const id of selected)assert.ok(scenarios.includes(id),'Unknown scenario '+id+'. Set the server via BASE.');
     for(const id of selected.length?selected:scenarios){
@@ -28,10 +28,15 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
           Object.assign(lostForest,{interlude:false,cuts:3});
           lostForest.dawn.mareAt={x:453.8,y:207.5};
         }
-        if(id==='spring'||id==='fill'){
+        if(id==='spring'||id==='fill'||id==='quiet'){
           delete lostForest.line;delete lostForest.dialogueStop;
           Object.assign(lostForest,{interlude:false,cuts:3,seen:id==='fill'?{farewell:'wick'}:{}});
           lostForest.dawn.mareAt={x:472.2,y:217.2};
+          if(id==='quiet'){
+            Object.assign(lostForest,{interlude:true,dialogueStop:'mareWater',line:'0',seen:{farewell:'wrist'}});
+            localStorage.setItem('pocketrealms.settings',JSON.stringify({reduceMotion:true,largeText:true}));
+            localStorage.setItem('pocketrealms.focusHud','1');
+          }
         }
         if(rail)lostForest.dawn.mareAt=id==='hum'?[444.7,205.1]:{x:472.2,y:217.2};
         localStorage.setItem(key,JSON.stringify({v:3,wv:3,name:'Aster',x:(rail?444.7:472.2)*16,y:(rail?205.1:217.2)*16,
@@ -332,9 +337,12 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         assert.equal((await read()).dawn.mareAt,undefined);
         assert.deepEqual(errors,[]);await p.close();console.log('bucket passed');continue;
       }
-      if(id==='spring'||id==='fill'){
-        await move(443.4,213.2);
-        await use('Fill');
+      if(id==='spring'||id==='fill'||id==='quiet'){
+        const quiet=id==='quiet';
+        if(!quiet){
+          await move(443.4,213.2);
+          await use('Fill');
+        }
         await p.waitForSelector('#forestScene:has-text("first frost")');
         assert.equal((await read()).dawn.mareAt,undefined);
         // Rush straight to the reply, or watch the dip and both knocks.
@@ -344,8 +352,44 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
           assert.ok(state.ndc[1]<.7,'Head clear of the page count');
           assert.ok(Math.abs(state.yaw-Math.atan2(-1.3,8.1))<.001,'Face the spring through both cuts');
         };
-        if(watch){
-          await p.waitForFunction(()=>performance.now()-document.querySelector('#forestScene').pageStart>=1360);
+        await p.waitForFunction(()=>__r3.scene.getObjectByName('First frost')?.visible);
+        const scoop=()=>p.evaluate(()=>{
+          const {scene,T,camera}=__r3,ice=scene.getObjectByName('First frost');
+          const pail=scene.getObjectByName('Leather pail'),g=pail.geometry;
+          const v=new T.Vector3(),pos=g.attributes.position;
+          let low=Infinity,high=-Infinity;
+          for(let i=pos.count-96;i<pos.count;i++){
+            pail.localToWorld(v.fromBufferAttribute(pos,i));
+            low=Math.min(low,v.y);high=Math.max(high,v.y);
+          }
+          return {split:ice.userData.split,tilt:pail.rotation.z,full:g.drawRange.count>=pos.count,
+            slope:high-low,camera:camera.matrixWorld.toArray()};
+        });
+        if(!quiet){
+          const start=await scoop();
+          assert.equal(start.split,0);
+          assert.equal(start.full,false);
+        }
+        if(watch||quiet){
+          if(watch){
+            await p.waitForFunction(()=>__r3.scene.getObjectByName('First frost').userData.split>.25);
+            await p.evaluate(()=>{
+              Object.defineProperty(document,'hidden',{value:true,configurable:true});
+              document.dispatchEvent(new Event('visibilitychange'));
+            });
+            const paused=await scoop();
+            assert.ok(paused.split>0&&paused.split<1);
+            await p.waitForTimeout(650);
+            assert.deepEqual(await scoop(),paused,'Freeze the broken edge and pail during interruption');
+            await p.evaluate(()=>{
+              delete document.hidden;
+              document.dispatchEvent(new Event('visibilitychange'));
+            });
+            await p.waitForFunction(()=>document.querySelector('#forestScene').visibleTime>=1.49);
+          }
+          const dip=await scoop();
+          assert.equal(dip.split,1);
+          assert.ok(dip.full&&dip.slope<.0001,'Water should stay level through the scoop '+JSON.stringify(dip));
           const grip=await p.evaluate(()=>{
             const {scene,T,chars}=__r3;
             const pail=scene.getObjectByName('Leather pail');
@@ -354,18 +398,28 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
             return [pail.visible,palm.distanceTo(pail.localToWorld(new T.Vector3(0,.542,0))),hero.root.position.x];
           });
           assert.ok(grip[0]&&grip[1]<.04&&grip[2]<442.5,'Hand on handle, feet outside basin '+grip);
-          if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/fill-dip.jpg'});
-          await p.waitForFunction(()=>document.querySelector('#forestScene').knocks===2);
-          await mareFrame('knock');
+          if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/'+id+'-dip.jpg'});
+          if(watch){
+            await p.waitForFunction(()=>document.querySelector('#forestScene').visibleTime>=2.43);
+            const lift=await scoop();
+            assert.ok(lift.split===1&&lift.full&&lift.slope<.0001);
+            await p.waitForFunction(()=>document.querySelector('#forestScene').knocks===2);
+            await mareFrame('knock');
+          }else{
+            await p.waitForTimeout(700);
+            assert.deepEqual(await scoop(),dip,'Reduced motion holds on the dip');
+          }
         }
         await next();
         await mareFrame('reply');
+        assert.equal(await p.evaluate(()=>__r3.scene.getObjectByName('First frost')?.visible),false);
+        assert.equal(await p.evaluate(()=>document.querySelector('#forestScene').knocks),0);
         assert.equal(await p.evaluate(()=>!!__r3.scene.getObjectByName('Leather pail')?.visible),false);
         await p.setViewportSize(watch?{width:640,height:435}:{width:435,height:640});
         await p.reload();await start();
         await mareFrame('resumed');
-        assert.match(await p.innerText('#forestScene p'),watch?/white flame/:/back at the birches/);
-        assert.equal((await read()).seen.farewell,watch?'wick':undefined);
+        assert.match(await p.innerText('#forestScene p'),watch?/white flame/:quiet?/thread on your wrist/:/back at the birches/);
+        assert.equal((await read()).seen.farewell,watch?'wick':quiet?'wrist':undefined);
         await next();
         await p.waitForSelector('#quest:has-text("near side")');
         assert.equal((await read()).seen.mareWater,true);

@@ -15308,6 +15308,16 @@ const G3 = {
       const mare=page.scenePart==='mareWater'&&waitingMare(P.stats.lostForest);
       if(mare){
         cs=springShot(page.pageIndex,sceneSeconds(page),mare,SET.calm||SET.reduceMotion);
+        if(earlyTrail(family)&&family.age===12){
+          // Leave the glove and Kasumi’s ears below the top subtitles.
+          const high=hudFocused&&innerWidth>gameHeight;
+          if(cs.action==='wash'){
+            cs.yaw=-.49;
+            cs.firstFrost=true;
+            cs.still=this.gentle;
+            if(high)cs.y=.74;
+          }else if(high)cs.y+=.34;
+        }
         if(cs.action==='knock'){
           const beat=cs.elapsed>.79?2:cs.elapsed>.31?1:0;
           if(beat>(page.knocks||0)){page.knocks=beat;sfx('hoof')}

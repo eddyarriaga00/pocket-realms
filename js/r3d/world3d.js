@@ -24,7 +24,7 @@ import {makeWardArrival} from './ward-arrival.js';
 import {frameAdmission,makeAdmission} from './admission.js';
 import {frameSupper,performSupper} from './supper.js';
 import {frameCare,performCare} from './winter-care.js';
-import {meadowBurr,cartMemory,supperCloth,familyCart,familyFlask,cedarSeat,feverPack,packHandle,fordSpray,stableYard,makeBucket,springPail,recipeTin,ferryBones,ferryLanding,ferryNotebook,clinicMarker,tideLace} from './handcraft.js';
+import {meadowBurr,cartMemory,supperCloth,familyCart,familyFlask,cedarSeat,feverPack,packHandle,fordSpray,stableYard,makeBucket,springPail,springIce,recipeTin,ferryBones,ferryLanding,ferryNotebook,clinicMarker,tideLace} from './handcraft.js';
 import {solarTime} from '../eclipse/calendar.js';
 import {gullRock} from './gull-rock.js';
 import {headland,deerPath,crag} from '../eclipse/ridge.js';
@@ -3698,17 +3698,18 @@ export async function createR3D(G) {
     kumo.tick(null,dt,t,kumo.speed,{low:c.eliasMounted?0:.45+.25*Math.sin(t*.6)});
     horseGrade(kumo,x,y,kumo.yaw,dt);
   }
-  let admission, collegePerformance, collegeShot, railPerformance, mare=null,mareHead=0,rinsePail,tin;
+  let admission, collegePerformance, collegeShot, railPerformance, mare=null,mareHead=0,rinsePail,iceSkin,tin;
   const pailGrip=gripFrame(.91,-.42,0,-.42,-.91,0),pailHand=new T.Vector3(),pailPole=new T.Vector3(-.28,-1,.42);
   const carryGrip=gripFrame(-.6,-.8,0,.8,-.6,0),carryWrist=new T.Quaternion();
   const carryPole=new T.Vector3();
-  function showPail(){
+  function showPail(level=0){
     if(!rinsePail){
       rinsePail=springPail();
       rinsePail.material.userData.keepOpaque=true;
       scene.add(rinsePail);
     }
     rinsePail.visible=true;
+    rinsePail.userData.fillAt(level);
   }
   function walkPail(ch){
     if(!ch.root.visible||!ch.bones['DEF-handR']||!ch.bones['DEF-upper_armR'])return;
@@ -3751,17 +3752,39 @@ export async function createR3D(G) {
       tin.rotateX(.34);
       tin.rotateY(.45*(1-lift)+.1*Math.sin(t*.72));
     }
+    if(iceSkin)iceSkin.visible=false;
     if(shot?.action==='wash'){
-      showPail();
       const dip=shot.dip??1; // A cached director may only supply elapsed time.
+      const angle=.045+.975*dip;
+      const dry=shot.firstFrost&&!shot.still&&shot.elapsed<1.31;
+      showPail(shot.firstFrost?(dry?null:angle):0);
       // Stage beside the stone rim independently of which side targeted Fill.
       // Leave the player's actual position untouched for skips and restores.
       const ch=chars.get(G.P)?.ch,y=gy(443.4*TS,213.2*TS);
+      if(shot.firstFrost){
+        if(!iceSkin){
+          iceSkin=springIce();
+          iceSkin.position.set(443.4,y+.36,213.2);
+          scene.add(iceSkin);
+        }
+        iceSkin.visible=true;
+        // The leading seam meets the surface at 0.66 s. Keep the gap
+        // open through the lift, even if the page is paused mid-dip.
+        const open=shot.still?1:clamp((shot.elapsed-.66)/.58);
+        iceSkin.userData.open(1-(1-open)**3);
+      }
       // Tip over the curb before lowering the lip through the surface.
-      pailHand.set(442.69+.07*dip,y+.87-.315*dip*dip,213.3);
-      rinsePail.rotation.set(0,0,.045+.975*dip);
+      const reach=shot.firstFrost?442.718+.024*dip:442.69+.07*dip;
+      pailHand.set(reach,y+.87-.315*dip*dip,213.3);
+      rinsePail.rotation.set(0,0,angle);
+      if(ch){
+        holdAt(ch,'R',pailHand,pailGrip,pailPole,1,.78);
+        if(shot.firstFrost){
+          // Anchor to the solved glove even at the limit of a short arm.
+          palmWorld(ch.bones['DEF-handR'],pailHand);
+        }
+      }
       rinsePail.position.set(0,-.542*rinsePail.scale.y,0).applyQuaternion(rinsePail.quaternion).add(pailHand);
-      if(ch)holdAt(ch,'R',pailHand,pailGrip,pailPole,1,.78);
     }
     if(mare?.root.visible&&shot?.mareYaw!=null){
       const t=shot.elapsed;
@@ -7604,7 +7627,8 @@ export async function createR3D(G) {
           if(obj.visible&&obj.userData.blade.visible)lightAt(obj.position.x+(obj.userData.stoneDx||0),obj.position.y+1.93,obj.position.z+.58,'#9be3ff',1.06*nightK,4);
         }
         if(obj.visible && obj.userData.ripple){
-          const phase=G.gentle?.48:(t*.49)%1;
+          const wash=storyCamera?.firstFrost&&storyCamera.action==='wash';
+          const phase=G.gentle?.48:((wash?storyCamera.elapsed:t)*.49)%1;
           obj.userData.ripple.scale.setScalar(.12+.58*phase);
           obj.userData.ripple.material.opacity=.67*(1-phase);
         }

@@ -146,11 +146,18 @@ export function settlementStop(f){
           ['river','At low tide',clue+' The children crossed on foot. You pick up a charred splinter.']
         ]};
       }
-      // Older slots may have reached the spring before the farewell choice existed.
-      if(stage===spring&&f.campaign&&f.edition===1&&f.mode!=='hardcore'&&f.age===12&&
-          f.seen?.farewell!=='wick'&&f.seen?.farewell!=='wrist')return {...spring,lines:[spring.lines[0],
-        ['bank','You','Two knocks. For a moment you’re back at the birches, waiting for an answer. Kasumi snorts. “I hear you. I’m coming.”']
-      ]};
+      if(stage===spring&&f.campaign&&f.edition===1&&f.mode!=='hardcore'&&f.age===12){
+        // Older slots may have reached the spring before the farewell choice existed.
+        const reply=f.seen?.farewell==='wrist'
+          ? 'Your fingers close around the thread on your wrist. For a moment you almost tug back. Kasumi snorts. “I hear you. I’m coming.”'
+          : f.seen?.farewell==='wick'
+            ? 'Two taps. You look up at the lamp. The white flame is still burning. Kasumi snorts. “Coming.”'
+            : 'Two taps. For a moment you’re back at the birches, waiting for an answer. Kasumi snorts. “I hear you. I’m coming.”';
+        return {...spring,lines:[
+          ['river','A place to stand','By the first frost, you know every nick in the practice post. You break the thin ice to fill Kasumi’s bucket. She stamps twice by the rail.'],
+          ['bank','You',reply]
+        ]};
+      }
       if(stage===spring&&f.seen?.farewell==='wick')return {...spring,lines:[spring.lines[0],
         ['bank','You','Two knocks. You look up at the white flame in the lamp. Then Kasumi snorts and rattles the rail again. “Coming.”']
       ]};
