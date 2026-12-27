@@ -13,7 +13,7 @@ import {familyLine,replies} from './years.js';
 import {roadLine} from './settlement.js';
 import {aftershock,decisionHint,witnessFor,restoreBreach} from './cellar.js';
 import {practiceCut} from './precision.js';
-import { lampLines } from './prologue.js';
+import { bellWarning, lampLines } from './prologue.js';
 import {heroIcon,ages,wardStage} from './growth.js';
 import {childGoal,CHILD,MARE,KUMO_RAIL} from './childhood.js';
 import {passage,awakening,schoolMark,sealReady,lampPaving} from './passage.js';
@@ -593,8 +593,8 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
     if(state.step===9&&state.line===3&&state.rescue==='straps')line='“We lost the harvest, but I can work nights. There’s still a place for you at our table.”';
     if(state.step===1&&state.line===1&&state.bell==='read'){
       image='notches';title='Inside the rim';
-      line=state.dawn?'Your mother scratched your name into the brass. Under it, in Elias’s hand, a fresh warning. “I moved the bell to keep you clear of the house. Wait by the lamp. E.”':
-        'Your name in your mother’s hand. Below it, fresh scratches in the brass. “I moved it so you’d hear it before you reached the house. Run for the birches. E.”';
+      line=state.dawn?`Your mother scratched your name into the brass. Below it, a fresh warning in Elias’s hand. “I moved the bell to keep you clear of the house. ${bellWarning(state)} until it rings. E.”`:
+        `Your name in your mother’s hand. Below it, fresh scratches in the brass. “I moved it so you’d hear it before you reached the house. ${bellWarning(state)}. E.”`;
     }
 
     if(state.step===5&&state.line===1&&state.promise==='home')line='You carry the flask to the lamp. “I got home, Elias.” Somewhere down the road a tired voice asks if there’s enough for two.';

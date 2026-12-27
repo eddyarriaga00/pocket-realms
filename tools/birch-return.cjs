@@ -393,6 +393,26 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         await reload();
         assert.equal((await read()).bell,engraving?'read':'remember');
         assert.match(await page.innerText('#forestScene p'),engraving?/wait by the lamp/i:/north window/i);
+        if(engraving){
+          await page.waitForFunction(()=>__r3.scene.getObjectByName('Elias • warning inside rim')?.visible);
+          await page.waitForTimeout(420);
+          const edge=await page.evaluate(async()=>{
+            const {CAMFADE}=await import('./js/r3d/character.js');
+            const {scene,T,camera}=__r3;
+            const rim=scene.getObjectByName('Elias • warning inside rim');
+            const vertices=rim.geometry.attributes.position;
+            const pt=new T.Vector3();
+            let min=Infinity,max=-Infinity;
+            for(let i=0;i<vertices.count;i++){
+              pt.fromBufferAttribute(vertices,i).applyMatrix4(rim.matrixWorld).project(camera);
+              const y=(1-pt.y)*innerHeight/2;
+              min=Math.min(min,y);max=Math.max(max,y);
+            }
+            return [CAMFADE.value,min,document.querySelector('#forestScene h2').getBoundingClientRect().top-max];
+          });
+          assert.ok(edge[0]===0&&edge[1]>0&&edge[2]>0,'visible engraving after reload '+edge);
+          await shot('engraving');
+        }
         await next();
         assert.match(await page.innerText('#forestScene p'),/red thread/i);
         assert.match(await page.innerText('#forestScene footer'),/red post/i);

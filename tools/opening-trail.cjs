@@ -30,6 +30,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       await p.waitForTimeout(450);
       assert.equal(await p.locator('#hud').isVisible(),false);
       assert.ok(await p.locator('#forestScene').evaluate(d=>d.scrollHeight<=d.clientHeight+2));
+      assert.equal(await p.evaluate(async()=>(await import('./js/r3d/character.js')).CAMFADE.value),0,name+' faded');
       await snap(name);
     };
     if(process.env.POST_OFFLINE)await p.route('**/measure-post.glb',r=>r.abort());
@@ -110,7 +111,16 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       await p.tap('#forestScene button');
       assert.ok(await p.evaluate(()=>__game.P.stats.lostForest.seen.waymark&&!__game.paused));
     }
-    await walk('Light');await snap('tracks');
+    // The snare is now out east. Approach the lamp from the open road.
+    await p.evaluate(()=>{__r3.cam.yaw=0});
+    await p.keyboard.down('s');
+    try{await p.waitForFunction(()=>__game.P.y/16>210.5,null,{timeout:6500})}
+    finally{await p.keyboard.up('s')}
+    await p.keyboard.down('a');
+    try{await p.waitForFunction(()=>document.querySelector('#bUse').textContent.includes('Light'),null,{timeout:8500})}
+    finally{await p.keyboard.up('a')}
+    await p.evaluate(()=>{__r3.cam.yaw=1.1});
+    await p.waitForTimeout(680);await snap('tracks');
     assert.ok(await p.evaluate(()=>__r3.scene.getObjectByName('Tracks home').count>0));
     assert.ok(await p.evaluate(()=>{
       const tracks=__r3.scene.getObjectByName('Tracks home');
@@ -125,7 +135,8 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       return tracks.count>0;
     }),'Bootprint scale differs from the child rig');
     const bounds=()=>p.evaluate(()=>__r3.scene.getObjectByName('Hare bounds')?.count);
-    assert.equal(await bounds(),4);
+    const outward=await bounds();
+    assert.equal(outward,18); // the longer trail from the eastern snare
     await prop(440.19,210.23,5);
     await p.waitForSelector('#jBody .harePlate',{timeout:2500});
     assert.match(await p.innerText('#jBody .harePlate'),/long prints/);
@@ -160,7 +171,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     }),'The bell should hang from the child’s palm');
     await p.tap('#forestScene button');
     await p.waitForFunction(()=>__r3.scene.getObjectByName('Wayside hare').position.z<206.5);
-    assert.equal(await bounds(),9);
+    assert.equal(await bounds(),outward+5);
     assert.equal(await p.evaluate(()=>__game.P.stats.lostForest.bell),'read');
     await p.waitForFunction(()=>__r3.scene.getObjectByName('Twelfth notch')&&__r3.scene.getObjectByName('Signal to Elias')?.visible);
     if(process.env.EARLY){
@@ -216,7 +227,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     }else await walk('Touch');
     await prop(441.6,206,9);
     await p.waitForSelector('#forestScene[open]:not(.inWorld)');
-    assert.match(await p.innerText('#forestScene h2'),/born/);
+    assert.match(await p.innerText('#forestScene h2'),/born/i);
     assert.ok(await p.evaluate(()=>__r3.scene.getObjectByName('Wayside hare').position.z<206.5));
     for(let i=0;i<5;i++)await p.tap('#forestScene button');
     await view('tally');

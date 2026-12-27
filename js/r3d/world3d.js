@@ -7111,6 +7111,7 @@ export async function createR3D(G) {
       for(const ring of roomFx.spin)if(ring.userData.bearings)ring.visible=clear;
     }
     const inspect=G.inspect;
+    const gift=inspect==='coat'||inspect==='rolls'||inspect==='repair';
     if(G.watchman){
       const {x,z}=roadside.iven,y=gy(x*TS,z*TS);
       const full=G.watchman==='full';
@@ -7125,7 +7126,6 @@ export async function createR3D(G) {
     if(inspect){
       const snare=inspect==='snare',tag=inspect==='waymark'||inspect==='waymarkBack';
       const tally=inspect==='notch'?clearing.getObjectByName('Twelve winters'):null;
-      const gift=inspect==='coat'||inspect==='rolls'||inspect==='repair';
       const taking=!snare&&!tag&&chapter?.step===1&&chapter.line===2 ? chars.get(G.P)?.ch : null;
       const dialogue=document.getElementById('forestScene');
       if(!dialogue.classList.contains('inWorld')){
@@ -7150,7 +7150,7 @@ export async function createR3D(G) {
         look=talkAim.set(x,y+(compact ? .198 : .285),z+.364);
       }else if(tag){
         const h=gy(SNARE[0]*TS,SNARE[1]*TS)+.239;
-        camera.position.set(SNARE[0]+.635,h+.093,SNARE[1]+.674);
+        camera.position.set(SNARE[0]+.437,h+.212,SNARE[1]+.651);
         look=talkAim.set(SNARE[0]+.652,h-(compact?.082:.059),SNARE[1]+.21);
       }else if(snare){
         camera.position.set(x-.88,y+.87,z+1.31);
@@ -7161,8 +7161,8 @@ export async function createR3D(G) {
       }else{
         const reading=chapter?.bell==='read'&&chapter.line===1;
         // Aim below the bell so its rim stays clear of the choices.
-        const drop=compact ? (reading ? .126 : .17) : .095;
-        camera.position.set(x+(reading ? 0 : .115),y+(reading ? 1.99 : 2.13),z+1.07);
+        const drop=compact ? (reading ? .088 : .17) : .095;
+        camera.position.set(x+(reading ? 0 : .115),y+(reading ? 1.99 : 2.13),z+(reading&&camera.aspect>1 ? 1.12 : 1.07));
         look=talkAim.set(x,y+(reading ? 2.06 : 2.035)-drop,z+(reading ? .45 : .34));
       }
     }
@@ -7279,8 +7279,10 @@ export async function createR3D(G) {
       cfScanT=1.5;
       scene.traverse(prepareFade);
     }
+    // Fixed inspection shots deliberately fill the lens with the subject.
+    // The hidden hero is no longer a useful reference for occlusion.
     { const cinePg = !show && !cu && String(storyCamera?.id || '').startsWith('cine-'); /* a story page keeps its subject clear: anything nearer the lens than the people is thinned out */
-    { const hr = !cinePg && chars.get(P)?.ch?.root; if (hr && hr.visible) CAMHERO.value.set(hr.position.x, hr.position.y + 0.42, hr.position.z); else CAMHERO.value.set(cinePg ? tgt.x : px, tgt.y, cinePg ? tgt.z : pz); CAMHERO.value.applyMatrix4(camera.matrixWorldInverse); } { const off = keepsake || storyCamera?.action==='flourBird' || storyCamera?.id==='teaPour' || storyCamera?.id==='teaCord' || storyCamera?.action==='morningTea' || storyCamera?.action==='firstMeal' || storyCamera?.action==='supper' || storyCamera?.bolt || show || (api.dbgCam && !api.dbgCam.fade) || cu, D = CAMHERO.value.length(); CAMFADE.value = off ? 0 : clamp(D - (cinePg ? 1.3 : 0.22), 0, cinePg ? 3.2 : 6); CAMFADE_B.value = off ? 0 : clamp(D - (cinePg ? 1.3 : 0.85), 0, cinePg ? 3.2 : 6); } } // fade what sits between the lens and the hero
+    { const hr = !cinePg && chars.get(P)?.ch?.root; if (hr && hr.visible) CAMHERO.value.set(hr.position.x, hr.position.y + 0.42, hr.position.z); else CAMHERO.value.set(cinePg ? tgt.x : px, tgt.y, cinePg ? tgt.z : pz); CAMHERO.value.applyMatrix4(camera.matrixWorldInverse); } { const off = inspect || keepsake || storyCamera?.action==='flourBird' || storyCamera?.id==='teaPour' || storyCamera?.id==='teaCord' || storyCamera?.action==='morningTea' || storyCamera?.action==='firstMeal' || storyCamera?.action==='supper' || storyCamera?.bolt || show || (api.dbgCam && !api.dbgCam.fade) || cu, D = CAMHERO.value.length(); CAMFADE.value = off ? 0 : clamp(D - (cinePg ? 1.3 : 0.22), 0, cinePg ? 3.2 : 6); CAMFADE_B.value = off ? 0 : clamp(D - (cinePg ? 1.3 : 0.85), 0, cinePg ? 3.2 : 6); } } // fade what sits between the lens and the hero
     // Cutaways can face a speaker or a landmark far from the player.
     const focus = TREE_FOCUS.value;
     if (show || (api.dbgCam && !api.dbgCam.fade)) focus.set(0, 0, 0);
@@ -7533,7 +7535,7 @@ export async function createR3D(G) {
         }
         if(obj.userData.wayside){
           waysidePost=obj;
-          if(inspect==='lamp'||inspect==='coat'||inspect==='rolls'||inspect==='repair'||frameChild?.flint)obj.visible=true; /* the lamp never fades out of its own scene */
+          if(inspect==='lamp'||gift||frameChild?.flint)obj.visible=true; /* the lamp never fades out of its own scene */
           else if(chapter.step===2&&chapter.household?.escape&&
             Math.hypot(obj.position.x-px,obj.position.z-pz)<.54)obj.visible=false;
         }
@@ -7563,7 +7565,7 @@ export async function createR3D(G) {
         }
         if(obj.userData.flame){
           obj.userData.wayside?.(chapter,t,G.gentle,G.P.name,chars.get(G.P)?.ch,inspect==='repair');
-          if(inspect==='coat'||inspect==='rolls'||inspect==='repair')lightAt(obj.position.x+.46,obj.position.y+1.4,obj.position.z+.81,0xffdab1,1.3,2.6);
+          if(gift)lightAt(obj.position.x+.46,obj.position.y+1.4,obj.position.z+.81,0xffdab1,1.3,2.6);
           if(inspect==='lamp'&&chapter.step===1&&chapter.line===2)lightAt(camera.position.x,camera.position.y+.22,camera.position.z,0xffc78b,1.5,3);
           const winter=G.P.stats.lostForest.winter;
           obj.userData.suns.visible=winter?.index>=6;

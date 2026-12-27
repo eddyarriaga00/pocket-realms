@@ -8,6 +8,7 @@ import {district} from './district.js';
 import {swatch,hearthGlass,arlenCloth,finishSurface,landmarkSurfaces} from './masonry.js';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {bellWarning} from '../eclipse/prologue.js';
 import {stations,basketPending} from '../eclipse/winter.js';
 import {landmarks,borough,trailX,approach,workLane,forestHit,underCart} from '../eclipse/forest.js';
 
@@ -881,12 +882,24 @@ function dressPennants(scene,draft){
 }
 
 // A curved decal follows the inner wall. Paint once, only on the read branch.
-function rimLettering(name){
+function rimLettering(name,warning){
   const plate=document.createElement('canvas');
   plate.width=plate.height=512;
   const ctx=plate.getContext('2d');
   ctx.translate(256,256);
-  ctx.font='italic bold 46px Georgia,serif';
+  // A recessed band keeps the lamp reflection off the name. Bake it
+  // into the same decal so the reading needs no extra light or mesh.
+  const band=ctx.createRadialGradient(0,0,150,0,0,238);
+  band.addColorStop(0,'rgba(39,17,13,0)');
+  band.addColorStop(.15,'#3d2019');
+  band.addColorStop(.53,'#241519');
+  band.addColorStop(.86,'#482819');
+  band.addColorStop(1,'rgba(46,19,9,0)');
+  ctx.fillStyle=band;ctx.fillRect(-256,-256,512,512);
+  ctx.strokeStyle='#b88550';ctx.lineWidth=3;
+  for(const r of [158,229]){
+    ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.stroke();
+  }
   ctx.textAlign='center';
   function scratch(words,radius,step,base){
     ctx.save();
@@ -903,9 +916,9 @@ function rimLettering(name){
   const glyphs=Intl.Segmenter?Array.from(new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(name),s=>s.segment):Array.from(name);
   const step=Math.min(.202,2.52/Math.max(1,glyphs.length));
   ctx.font='italic bold '+Math.min(47,Math.floor(step*236))+'px Georgia,serif';
-  scratch(glyphs,166,step,0);
+  scratch(glyphs,174,step,0);
   ctx.font='italic bold 38px Georgia,serif';
-  scratch('Run for the birches · E',-199,-.112,0);
+  scratch(warning+' · E',-204,-.12,0);
   for(const side of [-1,1]){
     ctx.fillStyle='#f5bb59';
     ctx.beginPath();ctx.moveTo(181*side,-19);ctx.lineTo(192*side,0);
@@ -1456,7 +1469,7 @@ export async function forestSet(terrain,city=false,glowTex,frost={value:0},patch
           const reading=f.step===1&&f.line===1&&f.bell==='read';
           const ringing=bell.visible&&f.step===1&&f.line===2;
           if((reading||ringing)&&!shell&&performance.now()>=timeout)shell=blanketBell(bell);
-          if(reading&&shell&&!inscription)shell.add(inscription=rimLettering(name||'Wanderer'));
+          if(reading&&shell&&!inscription)shell.add(inscription=rimLettering(name||'Wanderer',bellWarning(f)));
           if(reading!==wasReading){turnAt=performance.now();wasReading=reading}
           if(shell&&bell.visible){
             const progress=gentle||turnAt==null?1:T.MathUtils.smoothstep(performance.now()-turnAt,0,330);

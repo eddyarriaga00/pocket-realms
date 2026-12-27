@@ -20,8 +20,11 @@ export function rainTrail(stop) {
   ];
 }
 
+// Both the 3D inscription and its transcript follow the route in the save.
+export const bellWarning = story => story.dawn ? 'Wait by the lamp' : 'Run for the birches';
+
 export const lampLines = [
   ['bell','A familiar sound','The wick catches. Inside the lamp hangs the brass bell from your cottage door. How did it get here? Behind you, a thin black crack edged in white splits the air.'],
   ['measure','The drill','“If the bell rings, climb out the north window,” Elias taught you. “What if I’m already outside?” you asked. “Then you’re quicker than I am.”'],
-  ['home','The first toll','The bell rings once. You tuck the wooden fish inside your coat. A light sinks below the cottage window. Then you see it. The red thread on your measuring post is twitching.']
+  ['home','The first toll','You wait. The bell rings once in your hand. You tuck the wooden fish into your coat. The red thread on your measuring post jerks toward the cottage.']
 ];
