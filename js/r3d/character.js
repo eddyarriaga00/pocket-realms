@@ -1328,7 +1328,10 @@ export function animate(ch, dt, st = {}) {
     const active=st.chore&&(sp<.25||st.chore.work==='cedar'||st.chore.work==='hunterGuard'||st.chore.work==='echoCounter'||st.chore.work==='sillBrace'||st.chore.work==='pullCart'||st.chore.work==='firstToll'||st.chore.work==='rainshade'||st.chore.work==='lantern'||st.chore.work==='carryPeel'||st.chore.work==='cradle'||st.chore.work==='jar');
     ch.workBlend=(ch.workBlend||0)+((active?1:0)-(ch.workBlend||0))*(1-Math.exp(-10*dt));
     if(st.chore?.hearth)ch.workBlend=1; // Already carrying the baby on the first indoor frame.
-    if(active){ch.task=st.chore.work;ch.workTime=st.chore.beat}
+    if(active){
+      ch.task=st.chore.work;ch.workTime=st.chore.beat;
+      if(ch.task==='petReach')ch.standingPat=st.chore.standingPat;
+    }
     if(!active&&ch.workBlend<.001)ch.workBlend=0;
     if(active&&ch.task==='inspectVial'){
       const remaining=st.chore.wait;
@@ -1357,8 +1360,8 @@ export function animate(ch, dt, st = {}) {
           break;
         case 'petReach':
           if(sign>0)continue;
-          x=-.22;y=-.72;z=.96;
-          fx=.18;bend=-.24+.15*wave;fz=1;
+          x=-.22;y=ch.standingPat?-.19:-.72;z=.96;
+          fx=.18;bend=(ch.standingPat ? .17 : -.24)+.15*wave;fz=1;
           break;
         case 'sendSound':
         case 'stillBreath':{

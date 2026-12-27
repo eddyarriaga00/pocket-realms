@@ -209,6 +209,20 @@ export async function createR3D(G) {
   }
   const api = { suspendEffects, chronicle }, farMat = new T.MeshBasicMaterial({ vertexColors: true, fog: false });
   let lookout=null;
+  // Melt the feet of the range into the same haze as the open sea, with a
+  // ragged upper edge and one painted-rock sample. The mist colour is shared.
+  farMat.onBeforeCompile = s => {
+    s.uniforms.uMist={value:scene.fog.color}; s.uniforms.uDB=DETAIL.B;
+    s.vertexShader='varying vec3 vFar;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vFar=vec3(position.x - '+(N/2).toFixed(1)+',position.y,position.z - '+(N/2).toFixed(1)+');');
+    s.fragmentShader='varying vec3 vFar; uniform vec3 uMist; uniform sampler2D uDB;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+      float range=length(vFar.xz);
+      float rock=1.-smoothstep(270.,315.,range);
+      float grain=texture2D(uDB,vec2(dot(vFar.xz,vec2(.024,.041)),vFar.y*.045+vFar.z*.019)).g;
+      outgoingLight*=1.+rock*(grain-.72)*.88;
+      float mist=smoothstep(-1.,1.+range*.025+grain*2.,vFar.y);
+      outgoingLight=mix(uMist,outgoingLight,mist);
+      #include <opaque_fragment>`);
+  };
   let farMesh = null; // the distant low-detail land; hidden inside a home, shop or room, whose pocket of the map it would otherwise cover
   let terrain = null, chunks = null, water = null, waterU = null, tileCol = null;
   const land = new T.Group(); scene.add(land);
@@ -280,6 +294,7 @@ export async function createR3D(G) {
     // and material belong to this floor alone, including lava floors.
     if (water) {
       waterU.uMask.value.dispose();
+      waterU.uSkyline?.value.dispose();
       water.material.dispose();
       water = waterU = null;
     }
@@ -526,42 +541,75 @@ export async function createR3D(G) {
       // painted mountains: each massif a ridged heightfield with the light baked in: sunny and shadowed faces, a snow line
       // broken by the ridges, green lower slopes and haze settling round the foot
       const ridged = (x, y) => { let a = 0, f = 1, w = 0.55; for (let o = 0; o < 5; o++) { const n = 1 - Math.abs(vn(x * f, y * f) * 2 - 1); a += n * n * w; f *= 2.1; w *= 0.5; } return a; };
-      for (let k = 0; k < 13; k++) { const an = k / 13 * 6.283 + r() * 0.3, d = 165 + r() * 80, R = 42 + r() * 34, Hm = 40 + r() * 57, G = 34, sx = r() * 50, sz = r() * 50, rotA = r() * 6.28, ca = Math.cos(rotA), sa = Math.sin(rotA);
+      const stone = new T.Color(FL === 2 ? '#4c3438' : FL === 3 ? '#585a7c' : '#756f7c');
+      for (let k = 0; k < 13; k++) { const an = k / 13 * 6.283 + r() * 0.3, d = 165 + r() * 80, R = 42 + r() * 34, Hm = 31 + r() * 44, G = 38, sx = r() * 50, sz = r() * 50, rotA = r() * 6.28, ca = Math.cos(rotA), sa = Math.sin(rotA);
         const cx = N / 2 + Math.cos(an) * d, cz = N / 2 + Math.sin(an) * d, hs = new Float32Array((G + 1) * (G + 1));
-        for (let j = 0; j <= G; j++) for (let i = 0; i <= G; i++) { const u = i / G * 2 - 1, v = j / G * 2 - 1, rr = Math.hypot(u, v * 1.25);
-          // A fractured saddle beside the main summit, with valleys between spurs.
-          const spur=Math.hypot((u-.31)*1.22,(v+.09*Math.sin(u*12+sx))*1.88);
-          const fall=Math.max(0,1-rr,.78-spur); hs[j * (G + 1) + i] = fall > 0 ? Hm * Math.pow(fall, 1.15) * (0.44 + 0.71 * ridged(u * 2.4 + sx, v * 2.4 + sz)) - 4 : -6; }
+        for (let j = 0; j <= G; j++) for (let i = 0; i <= G; i++) { const u = i / G * 2 - 1, v = j / G * 2 - 1;
+          // Warp the footprint so spurs and saddles break the cone, then cut
+          // two shoulders of different heights beside an off-centre summit.
+          const wu=u+(vn(u*3.1+sx,v*3.1+sz)-.5)*.42, wv=v+(vn(u*3.4+sz,v*3.4+sx)-.5)*.42;
+          const main=1-Math.hypot(wu+.08,wv*1.34), east=.74-Math.hypot((wu-.43)*1.3,(wv+.13)*1.75), west=.59-Math.hypot((wu+.52)*1.4,(wv-.16)*1.8);
+          const fall=Math.max(0,main,east,west)*sm(1-Math.max(Math.abs(u),Math.abs(v)),0,.16);
+          const crag=ridged(wu*2.2+sx,wv*2.2+sz), tooth=1-Math.abs(vn(wu*6+sz,wv*6+sx)*2-1);
+          hs[j * (G + 1) + i] = fall > 0 ? Hm * Math.pow(fall, 1.08) * (0.41 + 0.62 * crag + 0.19 * tooth * tooth) - 4 : -6; }
         const pos = [], col = [], idx = [], H = (i, j) => hs[Math.min(G, Math.max(0, j)) * (G + 1) + Math.min(G, Math.max(0, i))], cell = R * 2 / G;
         for (let j = 0; j <= G; j++) for (let i = 0; i <= G; i++) { const u = (i / G * 2 - 1) * R, v = (j / G * 2 - 1) * R, h = H(i, j); pos.push(cx + u * ca - v * sa, h, cz + u * sa + v * ca);
           const nx = (H(i - 1, j) - H(i + 1, j)) / (2 * cell), nz = (H(i, j - 1) - H(i, j + 1)) / (2 * cell), nl = Math.hypot(nx, 1, nz), wx = (nx * ca - nz * sa) / nl, wy = 1 / nl, wz = (nx * sa + nz * ca) / nl;
-          const lit = Math.max(0, wx * sun.x + wy * sun.y + wz * sun.z), band = .09+.91*sm(lit,.12,.82), t = Math.max(0, h) / Hm, snowLine = 0.42 + (vn(i * 0.3 + sx, j * 0.3) - 0.5) * 0.26;
+          const lit = Math.max(0, wx * sun.x + wy * sun.y + wz * sun.z), band = .09+.91*sm(lit,.12,.82), t = Math.max(0, h) / Hm, snowLine = 0.36 + (vn(i * 0.3 + sx, j * 0.3) - 0.5) * 0.26;
+          // 0 in gullies, .5 on even slopes, 1 on crests.
+          const crest=clamp((h-(H(i-1,j)+H(i+1,j)+H(i,j-1)+H(i,j+1))/4)/(cell*.55)+.5);
+          const strata=vn(h*.34+vn(i*.21+sz,j*.21)*3,sx);
           cA.copy(shC).lerp(litC, band * 0.85 + lit * 0.15);
-          if (t < 0.32 && FL !== 4) cA.lerp(cB.copy(grC).lerp(litC, band * 0.4), (0.32 - t) / 0.32 * 0.8);
-          if (SNOWY || FL === 3 || Hm > 70) {
-            const snow=sm(t,snowLine-.065,snowLine+.055)*sm(wy,.26,.68);
+          cA.lerp(stone,sm(strata,.45,.8)*.55*(1-wy*.5)).multiplyScalar(.72+.56*crest);
+          if (t < 0.36 && FL !== 4) cA.lerp(cB.copy(grC).lerp(shC, .55-band * 0.5), sm(.36-t+(strata-.5)*.16,0,.2) * 0.8);
+          if (SNOWY || FL === 3 || Hm > 43) {
+            // Snow rests on ledges and runs down the gullies, leaving bare ribs.
+            const snow=sm(t+(.5-crest)*.34,snowLine-.04,snowLine+.07)*sm(wy,.19,.58);
             cA.lerp(cB.copy(snS).lerp(snC,band),snow);
           }
-          cA.lerp(haze, Math.min(1, Math.pow(1 - Math.min(1, t * 1.6), 2) * 0.75 + 0.18)); col.push(cA.r, cA.g, cA.b); }
+          cA.lerp(haze, Math.min(.82, Math.pow(1 - Math.min(1, t * 1.6), 2) * 0.45 + 0.1 + (d - 165) * .0032)); col.push(cA.r, cA.g, cA.b); }
         for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) { const a0 = j * (G + 1) + i, b0 = a0 + 1, c0 = a0 + G + 1, d0 = c0 + 1; if (hs[a0] < -5 && hs[b0] < -5 && hs[c0] < -5 && hs[d0] < -5) continue; idx.push(a0, c0, b0, b0, c0, d0); }
         const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setIndex(idx); parts.push(g); }
-      // Two folded silhouettes beyond the peaks. The lower rows meet in mist.
+      // Two folded silhouettes beyond the peaks and broken foothills before
+      // them, all in one mesh. The lower rows meet in mist.
       const ridgePos=[],ridgeCol=[],ridgeIdx=[];
-      for(let layer=0;layer<2;layer++){
-        const radius=layer?315:391,base=ridgePos.length/3;
-        for(let j=0;j<=288;j++){
-          const a=j*Math.PI/144,x=Math.cos(a),z=Math.sin(a);
-          const height=(layer?19:39)+vn(22+x*7,36+z*7+layer*9)*31+ridged(x*4+7,z*4+layer)*15;
+      for(let layer=0;layer<3;layer++){
+        const radius=[391,315,142][layer],base=ridgePos.length/3;
+        const segments=layer===2?512:384;
+        for(let j=0;j<=segments;j++){
+          const a=j*Math.PI*2/segments,x=Math.cos(a),z=Math.sin(a);
+          const height=layer===2
+            ?Math.max(1,(vn(61+x*8,17+z*8)-.21)*23+ridged(x*17+3,z*17+9)*6)
+            :(layer?11:27)+vn(22+x*7,36+z*7+layer*9)*29+ridged(x*11+7,z*11+layer)*19;
           for(let row=0;row<3;row++){
             const h=row===0?-7:row===1?height*.48:height;
             ridgePos.push(N/2+x*radius,h,N/2+z*radius);
-            cA.copy(shC).lerp(haze,(layer?.26:.49)+[.4,.18,0][row]+.07*x);
+            cA.copy(shC);
+            if(layer===2&&FL!==4)cA.lerp(grC,.45);
+            cA.lerp(haze,[.49,.26,.12][layer]+[.3,.12,0][row]+.07*x);
             ridgeCol.push(cA.r,cA.g,cA.b);
             if(j&&row){
               const b=base+3*j+row;
               ridgeIdx.push(b-4,b-1,b,b-4,b,b-3);
             }
           }
+        }
+      }
+      // Ragged pine crowns on the closest headlands. A single serrated
+      // strip shares the ridge material and the same visibility test.
+      if(coastalRise){
+        const base=ridgePos.length/3,steps=1536;
+        for(let j=0;j<=steps;j++){
+          const a=j*Math.PI*2/steps,x=Math.cos(a),z=Math.sin(a);
+          const fold=vn(x*5+51,z*5+32),pine=vn(x*197+9,z*197+14);
+          const h=(fold-.34)*13+vn(x*31,z*31)*2.3+pine*pine*1.65;
+          const radius=100+14*fold;
+          for(let r=0;r<2;r++){
+            ridgePos.push(N/2+x*radius,r?h:-2,N/2+z*radius);
+            cA.copy(shC).lerp(grC,.48).multiplyScalar(.58+pine*.24);
+            ridgeCol.push(cA.r,cA.g,cA.b);
+          }
+          if(j){const n=base+j*2;ridgeIdx.push(n-2,n,n+1,n-2,n+1,n-1)}
         }
       }
       const ranges=new T.BufferGeometry();
@@ -613,14 +661,34 @@ export async function createR3D(G) {
     const mt = new T.DataTexture(mask, MN, MN, T.RedFormat); mt.magFilter = mt.minFilter = T.LinearFilter; mt.needsUpdate = true;
     const tc = tileColors(FL), lava = FL === 2;
     waterU = { uT: lava?UT:waterTime, uHorizon:{value:scene.fog.color}, uChop:WET, uMask: { value: mt }, uDeep: { value: new T.Color(tc[DEEP][0]).lerp(new T.Color(tc[WATER][0]), lava ? 0.3 : 0.5) }, uShal: { value: new T.Color(tc[WATER][1]).lerp(new T.Color(lava ? '#ffd23a' : '#8fe0ff'), lava ? 0.1 : 0.42) }, uAmb: { value: new T.Color(1, 1, 1) }, uFoam: { value: new T.Color(lava ? '#2a1c1c' : '#ffffff') } };
+    if(coastalRise){
+      // Bake the real angular silhouettes once. A 512-byte texture replaces
+      // a mirrored scene render. Diamond coordinates avoid atan in the shader.
+      const levels=new Uint8Array(512);
+      for(const peak of farMesh.children){
+        const v=peak.geometry.attributes.position.array;
+        for(let i=0;i<v.length;i+=3){
+          if(v[i+1]<=0)continue;
+          const x=v[i]-N/2,z=v[i+2]-N/2,u=x/(Math.abs(x)+Math.abs(z));
+          const k=Math.floor((z<0?3-u:1+u)*128)&511;
+          levels[k]=Math.max(levels[k],Math.min(255,v[i+1]*640/Math.sqrt(x*x+z*z)));
+        }
+      }
+      const data=levels.map((v,i)=>Math.max(v,levels[(i+511)&511],levels[(i+1)&511]));
+      const skyline=new T.DataTexture(data,512,1,T.RedFormat);
+      skyline.wrapS=T.RepeatWrapping;skyline.magFilter=skyline.minFilter=T.LinearFilter;skyline.needsUpdate=true;
+      waterU.uSkyline={value:skyline};
+      waterU.uWave=DETAIL.B;
+    }
     const wm = new T.MeshBasicMaterial({ transparent: !lava, opacity: 1 });
+    wm.customProgramCacheKey=()=>coastalRise?'coast':lava?'lava':'water';
     wm.onBeforeCompile = s => { Object.assign(s.uniforms, waterU); s.vertexShader = 'varying vec3 vWp;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWp = (modelMatrix * vec4(position, 1.0)).xyz;');
       s.fragmentShader = 'varying vec3 vWp; uniform float uT; uniform sampler2D uMask; uniform vec3 uDeep, uShal, uAmb, uFoam, uHorizon; uniform float uChop;\n' + s.fragmentShader.replace('#include <color_fragment>', `
         float ld = texture2D(uMask, vWp.xz / ${N}.0).r;
         float w1 = sin(vWp.x * 1.1 + uT * 0.9 + sin(vWp.z * 0.8 + uT * 0.4) * 1.6), w2 = sin(vWp.z * 1.3 - uT * 0.7 + sin(vWp.x * 0.6 - uT * 0.3) * 1.6);
         float rip = smoothstep(0.80, 0.9, w1 * w2 * 0.5 + 0.5);
         vec3 wc = mix(uDeep, uShal, smoothstep(0.0, 0.5, ld)) + rip * 0.1;
-        ${lava ? '' : `
+        ${coastalRise ? 'float swell=w1*.62+w2*.38;' : lava ? '' : `
         // Reuse the two moving swells and bank mask for broken sky reflections.
         float swell=w1*.62+w2*.38;
         float sky=smoothstep(.32,.96,swell);
@@ -634,13 +702,30 @@ export async function createR3D(G) {
         // uniform tide lines into lobes without a second scene or depth pass.
         vec3 eye=normalize(cameraPosition-vWp);
         float angle=1.-clamp(eye.y,0.,1.);
-        float crest=sin(vWp.z*12.6+vWp.x*3.1+w1*3.2-uT*1.46+w2);
-        float glint=smoothstep(.65,.99,crest)*smoothstep(.25,.91,swell);
-        float reflection=angle*angle*(.41+.16*crest);
-        wc=mix(wc,uHorizon,reflection)+vec3(.093,.137,.15)*glint*(1.-uChop*.58);
+        vec2 dir=-eye.xz/max(.001,abs(eye.x)+abs(eye.z));
+        float u=(dir.y<0.?3.-dir.x:1.+dir.x)*.25;
+        float ridge=.398*texture2D(uSkyline,vec2(u+.003*swell,.5)).r;
+        // Break up the reflection with mip-filtered detail from the rock atlas.
+        vec2 current=vWp.xz*vec2(.057,.139)+vec2(w1,w2)*.013+vec2(.018,-.011)*uT;
+        vec3 chop=texture2D(uWave,current).rgb;
+        float crest=clamp((chop.g-.69)*2.15+(.5-chop.r)*.5,-1.,1.);
+        float glint=smoothstep(.16,.5,crest)*smoothstep(.06,.77,swell);
+        float skyView=smoothstep(-.10,.12,eye.y-ridge+.024*swell+.12*crest);
+        vec3 reflected=mix(uHorizon*vec3(.37,.52,.78),uHorizon*1.18,skyView);
+        wc=mix(uDeep,uShal,smoothstep(.0,.53,ld))*(.97+.04*swell+.13*crest);
+        wc=mix(wc,reflected,angle*angle*.68)+vec3(.25,.22,.20)*glint*(1.-uChop*.58);
         fo*=.4+.6*smoothstep(-.72,.69,w1*.6+w2*.45+crest*.29);
         ` : ''}
-        diffuseColor.rgb = mix(wc, uFoam, fo * 0.8) * uAmb; diffuseColor.a = ${lava ? '1.0' : 'mix(0.93, 0.74, smoothstep(0.15, 0.5, ld))'};`); };
+        diffuseColor.rgb = mix(wc, uFoam, fo * 0.8) * uAmb; diffuseColor.a = ${lava ? '1.0' : 'mix(0.93, 0.74, smoothstep(0.15, 0.5, ld))'};`);
+      if(coastalRise){
+        s.fragmentShader='uniform sampler2D uSkyline, uWave;\n'+s.fragmentShader.replace('#include <fog_fragment>',`
+          #ifdef USE_FOG
+            float shoreMist=smoothstep(fogNear,fogFar,vFogDepth);
+            float farMist=smoothstep(fogFar*.76,fogFar*2.,vFogDepth);
+            gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,shoreMist*mix(.46,1.,max(farMist,uChop)));
+          #endif`);
+      }
+    };
     water = new T.Mesh(new T.PlaneGeometry(N + 700, N + 700), wm); water.rotation.x = -Math.PI / 2; water.position.set(N / 2, WL, N / 2); land.add(water);
     yield .91;
     makeNature();
@@ -3484,7 +3569,7 @@ export async function createR3D(G) {
         nearbyPets[kind]=e;
         if(e.response>0&&!P.moving&&distance<1.15)touchingPet=e;
       }
-      beast(actor,trailAnimals[kind],x*TS,z*TS,step,t,{yaw:e.yaw,scale:kind==='dog'?.66:.53,room:true});
+      beast(actor,trailAnimals[kind],x*TS,z*TS,step,t,{yaw:e.yaw,scale:kind==='dog'?.508:.53,room:true});
       if(!child&&distance<6&&beasts.get(actor)?.outer.visible)petTags[kind]=e;
     }
   }
@@ -3584,7 +3669,7 @@ export async function createR3D(G) {
         entry.graze+=((grazing?2+.14*Math.sin(t*2.5):0)-entry.graze)*Math.min(1,dt*4);
         actor.z=((actor.z||0)+((kind==='pigeon'&&frightened?.8:0)-(actor.z||0))*Math.min(1,dt*5));
         beast(actor,trailAnimals[kind],pose.x*TS,pose.z*TS,dt,t,{
-          yaw,scale:kind==='deer'?.74:kind==='dog'?.58:.45,
+          yaw,scale:kind==='deer'?.74:kind==='dog'?.447:.45,
           low:entry.graze,lift:actor.z,cull:18
         });
         if(order?.adopted&&distance<5&&beasts.get(actor)?.outer.visible)petTags[kind]=entry;
@@ -4858,6 +4943,8 @@ export async function createR3D(G) {
       U.leaning=false;
     } /* take last frame's lean off the spine before the clip is laid over it */
     const touch=touchingPet&&!facing&&!G.cut&&!G.cine&&!P.sit&&P.stance!=='crawl'?touchingPet:null;
+    // Young children can reach a seated hound without kneeling below its muzzle.
+    const standingPat=touch?.reaction==='pet'&&touch===nearbyPets.dog&&opening?.age<=11&&P.stance!=='crouch';
     // A restored pull still has the cord, but no saved heading. Face
     // the window only while holding the wrist shot between pulls.
     const waitingAtLamp=!G.birchSignal&&G.waitingAtLamp;
@@ -4916,10 +5003,10 @@ export async function createR3D(G) {
       boxing:wep==='fist'&&!busy&&!P.stance&&!(P.dashT>0)&&(G.roadRing?.joined&&!G.roadRing.done||G.fieldGuard),
       art, weapon:stow?'fist':wep,weaponStep:atBell?0:opening?.step,unarmedScene:atHearth||carryingWater||busy&&!bladeShot,
       listening:listening||!!speaker, skating:rideBoard, rainshade:equipped.umbrella, dash:P.dashT>0&&!P.car&&!P.riding&&!rideBoard, grip:!!(P.car&&(P.car.bike||P.car.cart||P.car.boat&&!P.car.skiff)), seated:cartOn||!!P.sit,
-      chore:shot?.action==='welcomeHome'&&!shot.reply?{work:'invite',beat:shot.elapsed}:counter&&!P.moving?{work:'echoCounter',beat:counter.counterTime,arm:counter.arm}:cedar?{work:'cedar',beat:cedar}:brace?{work:'hunterGuard',beat:danger==='rise'?cl01((hunt.t-1.4)*1.45):danger==='down'?stagger12:danger==='cut'?1:-recoil}:firstBlade?firstBlade:witness?{work:'keepThread',beat:witness.t}:claw?{work:'breakGrip',beat:claw.t}:vault?{work:'sillBrace',beat:vault}:knock!=null?{work:'knock',beat:knock}:touch?{work:'petReach',beat:2.4-touch.response}:(G.birchSignal||waitingAtLamp)?{work:'birchPull',beat:G.birchSignal?.t??.55}:frameChild?.asElias&&!frameChild.noBaby?{work:'cradle',beat:frameChild.hearth?.visibleTime??t,hearth:frameChild.hearth,rock:frameChild.rock,sheltered:frameChild.indoors}:frameChild?.jar?{work:'jar',beat:t,wave:frameChild.waveHome>1.8}:firstToll?tollPose:practice?{work:'pullLine',beat:practice.pullAt==null?-1:practice.time-practice.pullAt}:carryPeel?{work:'carryPeel',beat:t}:null,
+      chore:shot?.action==='welcomeHome'&&!shot.reply?{work:'invite',beat:shot.elapsed}:counter&&!P.moving?{work:'echoCounter',beat:counter.counterTime,arm:counter.arm}:cedar?{work:'cedar',beat:cedar}:brace?{work:'hunterGuard',beat:danger==='rise'?cl01((hunt.t-1.4)*1.45):danger==='down'?stagger12:danger==='cut'?1:-recoil}:firstBlade?firstBlade:witness?{work:'keepThread',beat:witness.t}:claw?{work:'breakGrip',beat:claw.t}:vault?{work:'sillBrace',beat:vault}:knock!=null?{work:'knock',beat:knock}:touch?{work:'petReach',beat:2.4-touch.response,standingPat}:(G.birchSignal||waitingAtLamp)?{work:'birchPull',beat:G.birchSignal?.t??.55}:frameChild?.asElias&&!frameChild.noBaby?{work:'cradle',beat:frameChild.hearth?.visibleTime??t,hearth:frameChild.hearth,rock:frameChild.rock,sheltered:frameChild.indoors}:frameChild?.jar?{work:'jar',beat:t,wave:frameChild.waveHome>1.8}:firstToll?tollPose:practice?{work:'pullLine',beat:practice.pullAt==null?-1:practice.time-practice.pullAt}:carryPeel?{work:'carryPeel',beat:t}:null,
       air: cedar>.24||!!vault || drop<1 || P.jT>0 && !P.dead && !P.car && !P.riding && !P.pk && !rideBoard && !G.onBus,
       jumpPhase: cedar?cl01((cedar-.24)/.76):drop<1?.59+.41*drop:vault?.08+.59*vault:P.jT>0 && P.jD>0 ? clamp(1-P.jT/P.jD) : 0,
-      down: P.dead, lift: ferry?.075:P.riding ? mLift : cartOn ? .86 : bikeOn ? (drv && drv.bikeY || 0.3) : P.sit ? 0 : (cedar?hunt.lift/PS:P.jz||0) + (rideBoard ? .128+.075*rideBoard.manual : 0), crouch: ferry || !!touch || frameChild?.atStones || (!!Mo&&mu<=.14) || !!jarCrouch || bikeOn && !cartOn || !!(rideBoard && rideBoard.air) || !!(P.workout && P.workout.down) || (allowStance&&P.stance === 'crouch'), crawl: !ferry&&!stitches&&allowStance&&P.stance === 'crawl', pick: P.pickAt && !P.dead ? Math.min(1, (performance.now() - P.pickAt) / 800) : 0, pickAt: P.pickAt ? pickPt.set(P.pickX / TS, 0, P.pickY / TS) : null, jog: P.workout && P.workout.k === 'run' ? 1.5 + (P.workout.pace || 0) * 3.5 : 0, roll: bikeOn && drv ? drv.roll||0 : rideBoard ? -.24*rideBoard.manual : 0, pitch: cedar?.27*Math.sin(cedar*Math.PI):brace?.28*stagger12-.12*recoil:vault ? -.33*Math.sin(vault*Math.PI) : bikeOn ? (cartOn ? 0 : 0.18) : rideBoard ? bank*.55 + rideBoard.settle*.08 : 0, alt: vault ? windowLift : drop<1 ? 1.26*(1-drop*drop) : P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.5 : 1.36) * PS : cartOn ? -.246 : P.sit ? (P.sit.step ? (frameChild?.stepLesson ? 0 : STEP_SIT) : -.2) : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: !!P.sit || !!P.car || !!G.onBus || P.riding || P.dead || !!rideBoard || !!(P.pk && P.pk.mode === 'fly'), snap: counter?1000:bikeOn || witness || claw ? 40 : rideBoard ? (rideBoard.trick && rideBoard.trick.k === 'spin' ? 1000 : 10) : 16, hide: (!!G.inspect && !firstToll) || !!G.watchman || blink || (!!P.car && !bikeOn) || !!G.onBus, dance: G.photoPose === 'dance' || !!G.dancing, talk: G.photoPose === 'talk' || !!P.cutTalk || !!(claw&&(claw.t<1.59||claw.t>4.33&&claw.t<5.24)), cast: (!!G.casting && !P.riding) || !!G.burstCine || G.photoPose === 'cast' || !!(P.pk && P.pk.mode === 'zip') });
+      down: P.dead, lift: ferry?.075:P.riding ? mLift : cartOn ? .86 : bikeOn ? (drv && drv.bikeY || 0.3) : P.sit ? 0 : (cedar?hunt.lift/PS:P.jz||0) + (rideBoard ? .128+.075*rideBoard.manual : 0), crouch: ferry || (!!touch&&!standingPat) || frameChild?.atStones || (!!Mo&&mu<=.14) || !!jarCrouch || bikeOn && !cartOn || !!(rideBoard && rideBoard.air) || !!(P.workout && P.workout.down) || (allowStance&&P.stance === 'crouch'), crawl: !ferry&&!stitches&&allowStance&&P.stance === 'crawl', pick: P.pickAt && !P.dead ? Math.min(1, (performance.now() - P.pickAt) / 800) : 0, pickAt: P.pickAt ? pickPt.set(P.pickX / TS, 0, P.pickY / TS) : null, jog: P.workout && P.workout.k === 'run' ? 1.5 + (P.workout.pace || 0) * 3.5 : 0, roll: bikeOn && drv ? drv.roll||0 : rideBoard ? -.24*rideBoard.manual : 0, pitch: cedar?.27*Math.sin(cedar*Math.PI):brace?.28*stagger12-.12*recoil:vault ? -.33*Math.sin(vault*Math.PI) : bikeOn ? (cartOn ? 0 : 0.18) : rideBoard ? bank*.55 + rideBoard.settle*.08 : 0, alt: vault ? windowLift : drop<1 ? 1.26*(1-drop*drop) : P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.5 : 1.36) * PS : cartOn ? -.246 : P.sit ? (P.sit.step ? (frameChild?.stepLesson ? 0 : STEP_SIT) : -.2) : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: !!P.sit || !!P.car || !!G.onBus || P.riding || P.dead || !!rideBoard || !!(P.pk && P.pk.mode === 'fly'), snap: counter?1000:bikeOn || witness || claw ? 40 : rideBoard ? (rideBoard.trick && rideBoard.trick.k === 'spin' ? 1000 : 10) : 16, hide: (!!G.inspect && !firstToll) || !!G.watchman || blink || (!!P.car && !bikeOn) || !!G.onBus, dance: G.photoPose === 'dance' || !!G.dancing, talk: G.photoPose === 'talk' || !!P.cutTalk || !!(claw&&(claw.t<1.59||claw.t>4.33&&claw.t<5.24)), cast: (!!G.casting && !P.riding) || !!G.burstCine || G.photoPose === 'cast' || !!(P.pk && P.pk.mode === 'zip') });
     if(shot?.bundle&&me)(api._bundle??=carryBundle(scene)).show(me.ch,shot.bundle,shot.elapsed);
     else api._bundle?.hide();
     if(frameChild?.tea?.cord&&frameChild.indoors&&roomFx?.teaSet&&me){

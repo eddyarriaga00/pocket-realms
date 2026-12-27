@@ -9525,7 +9525,7 @@ function draw() {
     for(const kind of petKinds){
       const e=r3.petTags[kind],pet=P.stats.trailBonds?.[kind];
       if(!e||!pet?.adopted||pet.hideTag)continue;
-      const [x,y,depth]=toS(e.pose.x*T,e.pose.z*T,e.sleep?8:kind==='dog'?13:9);
+      const [x,y,depth]=toS(e.pose.x*T,e.pose.z*T,kind==='dog'?(e.sleep?6:10):e.sleep?8:9);
       if(!depth||depth>11||x<28*DPR||x>ui.width-28*DPR||y>ui.height-26*DPR)continue;
       const name=pet.name||(kind==='cat'?'Cat':'Hound');
       const width=Math.min(110*DPR,2*Math.min(x,ui.width-x)-8*DPR);

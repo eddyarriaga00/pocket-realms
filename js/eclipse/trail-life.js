@@ -321,7 +321,8 @@ function travelPet(e,pet,px,pz,dt,still,corner){
   e.patience=!corner&&still&&d<2.2?e.patience+dt:0;
   const play=e.reaction==='play'&&e.response>.55&&d<3.2;
   const meet=!play&&e.response>0&&e.sideAngle!=null&&still;
-  const arm=cat?.56:.68;
+  // Bring the smaller hound within reach of a child.
+  const arm=.56;
   const turn=play?(2.4-e.response)*3.4:0;
   const dx=(corner?.x??px)-p.x+(play?1.65*Math.sin(turn):meet?arm*Math.sin(e.sideAngle):0),dz=(corner?.z??pz)-p.z+(play?1.65*Math.cos(turn):meet?arm*Math.cos(e.sideAngle):0);
   const gap=Math.hypot(dx,dz);
@@ -393,7 +394,7 @@ export function cottagePets(h,bonds,dt,child,px,pz){
       // if they walk away during a scratch, and stay in the clear aisle.
       if(care&&e.reaction){
         if(e.sideAngle!=null){
-          const reach=feline?.63:.74;
+          const reach=.63;
           const dx=Math.sin(e.sideAngle)*reach,dz=Math.cos(e.sideAngle)*reach;
           const sign=px+dx<6||px+dx>8.84||pz+dz<2.1||pz+dz>8.82?-1:1;
           e.meetX=Math.min(8.72,Math.max(6.12,px+dx*sign));

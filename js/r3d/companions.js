@@ -148,7 +148,11 @@ export function companionModel(kind,coat,bib,iris='#ae7037'){
     sleep+=((e.sleep?1:0)-sleep)*(-Math.expm1(-dt*4));
     const stride=(1-seated)*Math.min(.54,speed*.32), idle=t+(e.seed||0);
     phase=(phase+dt*(5+Math.min(4,speed)*2.4))%(Math.PI*2);
-    const lean=seated*(cat?.49:.57);
+    // Lean into a scratch around the planted front paws. A seated hound
+    // used to pull his muzzle away just as the hand arrived.
+    const scratch=!cat&&e.reaction==='pet'&&e.response>0?Math.sin(Math.PI*e.response/2.4):0;
+    const sitWeight=seated*(1-.81*scratch);
+    const lean=sitWeight*(cat?.49:.57);
     spine.rotation.x=-lean;
     spine.position.set(0,height*(1-Math.cos(lean))-.26*Math.sin(lean)+.005*Math.sin(idle*3),
       .26*(1-Math.cos(lean))+height*Math.sin(lean));
@@ -165,7 +169,7 @@ export function companionModel(kind,coat,bib,iris='#ae7037'){
       head.rotation.z+=weight*(cat?-.17:.32);
       head.rotation.y*=1-weight;
       if(e.reaction==='feed'||e.reaction==='find')head.rotation.x+=weight*(.72+.14*Math.sin(u*28));
-      if(e.reaction==='pet')head.rotation.x-=weight*.58;
+      if(e.reaction==='pet')head.rotation.x-=weight*(cat?.58:.04);
       if(e.reaction==='brush')head.rotation.z+=weight*.27*Math.sin(u*14);
     }
     tail.rotation.y=Math.sin(idle*(cat?1.65:e.wag?12:3))*(cat?.55:e.wag?.72:.17);
@@ -176,7 +180,7 @@ export function companionModel(kind,coat,bib,iris='#ae7037'){
       joint.rotation.x=swing-(rear?0:1.22*sleep);
       if(i===0&&e.reaction==='trick'&&e.response>0)
         joint.rotation.x-=(cat?1.48:1.31)*Math.min(1,e.response/.65,(2.4-e.response)/.85);
-      if(rear)joint.children[0].morphTargetInfluences[0]=Math.min(1,seated+sleep);
+      if(rear)joint.children[0].morphTargetInfluences[0]=Math.min(1,sitWeight+sleep);
       joint.position.y=height*(Math.cos(swing)-(rear?0:.647*sleep)); // Paw tricks pivot at the shoulder, above the ground.
       joint.position.z=rear?-.35+.61*(1-Math.cos(lean)):.26;
     }
