@@ -652,7 +652,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
     d.pageStart=performance.now();
     d.visibleTime=0;d.lastFrame=null;
     d.pageIndex=state.line;d.pageTitle=title;
-    if(part.packingTable)packingView(d,part.packingTable[state.line],sceneSeconds);
+    if(part.packingTable)packingView(d,part.packingTable[state.line],sceneSeconds,state.ferrySketch);
     // Only the current shot can call for steel. A memory may open at
     // the same quest step, and a reload can start on any page.
     d.bladeWork=part===trail[state.step]&&state.edition===1 ? part.lines[state.line][3]||null : null;

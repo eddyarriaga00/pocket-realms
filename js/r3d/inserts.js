@@ -5,6 +5,7 @@ import {makeCharacter,animate} from './character.js';
 import {reach,fist,gripFrame,holdAt} from './pose.js';
 import {stage,disposeStage} from './chronicle.js';
 import {flourMap} from './flour-map.js';
+import {packingAction,PACK_END,SPOT} from './packing-action.js';
 import {insertView} from '../eclipse/insert.js';
 
 const pi=Math.PI,step=T.MathUtils.smoothstep;
@@ -40,7 +41,7 @@ function history(shot){
 
 // Ink on two loose leaves. Both sheets use one small texture and travel with
 // the leather cover when the book is set aside for the last pear.
-function notebook(keep){
+function notebook(keep,sketch){
   const sheet=document.createElement('canvas');
   sheet.width=512;sheet.height=320;
   const c=sheet.getContext('2d'),brown='#57362b',red='#9a382c';
@@ -57,11 +58,31 @@ function notebook(keep){
   for(const x of [13,273]){
     c.strokeStyle='#ab7646';c.strokeRect(x,12,226,296);
     for(const y of [35,47,59,250,262,274,286]){
+      if(sketch&&x===13&&y>=250)continue;
       for(let i=0;i<37;i++){
         const a=x+14+5*i,b=y+Math.sin(i*y)*1.8;
         if(i%7!==4)stroke(brown,1.7,a,b,a+2,b-3,a+2,b,a+5,b-1);
       }
     }
+  }
+  // The charcoal slip tucked under the bridge study shares the page texture.
+  if(sketch){
+    c.save();c.translate(22,251);c.rotate(-.025);
+    c.fillStyle='#ae784c';c.fillRect(2,3,207,50);
+    c.fillStyle='#ffebbc';c.fillRect(0,0,207,50);
+    if(sketch==='steps'){
+      stroke('#332839',4,12,8,37,8,37,15,62,15,62,22,87,22,87,29,112,29,112,36,137,36);
+      stroke(red,4,165,39,178,10,189,40);stroke(red,3,170,28,186,28);
+    }else{
+      stroke('#332839',5,53,41,51,7,69,6,71,41);
+      stroke(red,5,40,24,85,22);
+      stroke(red,4,168,39,168,10,177,11,187,17,189,27,182,36,168,39);
+    }
+    for(let x=sketch==='steps'?93:8;x<140;x+=22){
+      const y=sketch==='steps'?42:29;
+      stroke('#325563',3,x,y,x+9,y-3,x+18,y);
+    }
+    c.restore();
   }
   // Span, keystone and cart tracks.
   stroke(brown,5,27,147,224,147);
@@ -129,8 +150,8 @@ function build(shot,look){
   const map=['flour','crossing','ferry','toll','homeLight'].includes(id);
   const outdoor=map||['tinder','notch','watch','snag','brace','escort','soundPost','wellTest','cairn','echo','knot','span'].includes(id);
   const props=group(scene);
-  const packing=id==='pear'&&!!shot.prelude;
-  let elevation=outdoor?.38:.74,span=3.12;
+  const packing=id==='pear'&&shot.benchLeft!=null;
+  let elevation=outdoor?.38:.74,span=3.12,pack;
   scene.background=new T.Color(outdoor?0x243147:0x180e19);
   scene.fog=new T.FogExp2(outdoor?0x35405b:0x24131e,.068);
   scene.add(new T.HemisphereLight(0xffefdb,0x9980ad,1.15));
@@ -186,6 +207,7 @@ function build(shot,look){
   const plane=keep(new T.PlaneGeometry());
   function shade(p,x,z,w,d){
     const m=scale(mesh(p,plane,'shade',x,.006,z),w,d,1);m.rotation.x=-pi/2;
+    return m;
   }
   shade(scene,0,0,3.1,1.7);
   function candle(p,x,z,h){
@@ -209,22 +231,22 @@ function build(shot,look){
   const motes=new T.InstancedMesh(ball,mats.get(light)||keep(new T.MeshBasicMaterial({color:light})),36);
   scene.add(keep(motes));motes.frustumCulled=false;
   const matrix=new T.Matrix4();
-  function slash(x,y,z,parent=props){
+  function slash(x,y,z,parent=props,clock=t=>t){
     const a=group(parent,x,y,z);
     for(const [c,r] of [[0x090713,.048],[ice,.017]]){
       const edge=line(a,c,[[-.24,1.12,0],[0,.38,0],[.015,-.43,0],[-.2,-1.1,0]],r);
       if(c===ice)edge.position.x=.044;
     }
     act((t,g)=>{
-      const u=step(t,2.23,2.91);
+      const u=step(clock(t),2.23,2.91);
       a.visible=u>0&&u<1;
       a.rotation.z=-.52+.45*u;
       a.position.set(x+(u-.5)*.91,y+.61-u*1.18,z);
       a.scale.setScalar(Math.sin(pi*u)*(g?.38:1));
     });
-    const chips=new T.InstancedMesh(ball,mats.get(ice),14);props.add(keep(chips));chips.frustumCulled=false;
+    const chips=new T.InstancedMesh(ball,mats.get(ice),14);parent.add(keep(chips));chips.frustumCulled=false;
     act((t,g)=>{
-      const u=step(t,2.5,3.56);chips.visible=!g&&u>0&&u<1;
+      const u=step(clock(t),2.5,3.56);chips.visible=!g&&u>0&&u<1;
       if(!chips.visible)return;
       for(let i=0;i<14;i++)chips.setMatrixAt(i,matrix.makeScale(.012,.044*(1-u),.01).setPosition(
         x+Math.cos(i*31)*u*.72,y+Math.sin(i*17)*u*.56+.34*u-.5*u*u,z+.34*u*Math.cos(i)));
@@ -309,10 +331,11 @@ function build(shot,look){
     for(let i=0;i<11;i++)box(props,0xb57844,-.71+.12*i,.156,-.39+.069*i,.27,.002,.006).rotation.y=.14*Math.sin(i);
     let bench=props;
     if(packing){
+      pack={at:0,rest:.06};
       const book=group(props,0,.16,0);
       box(book,0x492432,0,.029,0,1.94,.058,1.18);
       box(book,paper,0,.092,0,1.88,.082,1.12);
-      const leaves=put(new T.Mesh(plane,notebook(keep)),book,0,.137,0);
+      const leaves=put(new T.Mesh(plane,notebook(keep,shot.sketch)),book,0,.137,0);
       leaves.rotation.x=-pi/2;leaves.scale.set(1.88,1.12,1);
       for(const side of [-1,1])for(const end of [-1,1])
         box(book,brass,.929*side,.048,.556*end,.088,.084,.074);
@@ -327,22 +350,30 @@ function build(shot,look){
       const fruitSet=group(props,0,.099,0);
       fruitSet.scale.setScalar(.38);
       const shadeRing=group(fruitSet,0,.157,0);
-      shade(shadeRing,0,0,1.3,1.1);
-      // The first cut left two halves and a nick in the board.
-      for(const sign of [-1,1]){
-        const half=group(fruitSet,1.48+sign*.31,.31,.18);
-        shade(shadeRing,half.position.x,.18,.94,1.19);
-        half.rotation.y=sign*.24;
-        bulb(half,0xbd6b24,0,0,0,.28,.15,.45);
-        bulb(half,0xf9e4a1,0,.091,0,.255,.076,.396);
-        bulb(half,ink,0,.172,.09,.027,.013,.062);
-      }
+      Object.assign(pack,{book,fruitSet,shadeRing});
+      let turned=false,splitSound=false;
+      // The two pears wait on a low tray behind the board.
+      const tray=box(props,oak,.74,.13,-.76,.78,.26,.36);
       act((t,g)=>{
         const page=shot.prelude,read=page&&page!=='ready';
         const u=g?1:step(shot.t,0,1.25);
-        book.visible=!!read;fruitSet.visible=!read;
+        if(page)shot.benchLeft=read?PACK_END:g?0:Math.max(0,PACK_END-shot.t);
+        const at=PACK_END-shot.benchLeft;
+        if(read)pack.rest=page==='healing'?-.065:.06;
+        if(!pack.now||pack.at!==at)pack.now=packingAction(at);
+        pack.at=at;
+        const k=pack.now;
+        if(k.cleave&&shot.onSplit){
+          shot.onSplit();shot.onSplit=null;
+        }
+        if(!document.hidden&&!g&&(page||!shot.t)){
+          if(!turned&&at>.16){turned=true;globalThis.__lessonSound?.('page')}
+          if(!splitSound&&k.cleave){splitSound=true;globalThis.__lessonSound?.('pearSplit')}
+        }
+        fruitSet.visible=tray.visible=!read;
         chart.visible=page==='limits';chart.position.z=-.17+u*.22;chart.rotation.y=.32-u*.2;
-        book.rotation.y=page==='healing'?-.065:.06;
+        book.position.set(-1.12*k.book,.16,.1*k.book);
+        book.rotation.y=pack.rest+(-1.75-pack.rest)*k.book;
       });
       bench=fruitSet;
     }
@@ -351,7 +382,8 @@ function build(shot,look){
       const profile=[[0,0],[.23,.015],[.4,.11],[.46,.29],[.435,.46],[.33,.624],[.25,.76],[.218,.97],[.17,1.035],[0,1.07]];
       const shape=new T.LatheGeometry(profile.map(v=>new T.Vector2(...v)),40);
       if(!packing)shape.computeVertexNormals();
-      const skin=mesh(bench,shape,0xdba932,0,.16,0);
+      const home=packing?group(bench):bench;
+      const skin=mesh(home,shape,0xdba932,0,.16,0);
       if(packing){
         // A freckled blush on the lit side. Keep the lathe's seam normals.
         const colors=[],pos=shape.attributes.position;
@@ -364,8 +396,11 @@ function build(shot,look){
         shape.setAttribute('color',new T.Float32BufferAttribute(colors,3));
         skin.material.vertexColors=true;
       }
-      line(bench,wood,[[0,1.18,0],[.04,1.31,0],[.012,1.45,0]],.027);
-      bulb(bench,0x728335,-.128,1.34,0,.19,.041,.075).rotation.z=.33;
+      const crown=p=>{
+        line(p,wood,[[0,1.18,0],[.04,1.31,0],[.012,1.45,0]],.027);
+        bulb(p,0x728335,-.128,1.34,0,.19,.041,.075).rotation.z=.33;
+      };
+      crown(home);
       const flesh=bulb(bench,0xffebac,.077,.51,.435,.103,.15,.01);
       if(packing){
         flesh.position.set(.071,.50,.443);
@@ -373,6 +408,53 @@ function build(shot,look){
         flesh.scale.set(.065,.158,.024);
       }
       act(t=>flesh.visible=t>2.44);
+      if(packing){
+        // The first pear: whole until the cut, then two halves laid face up.
+        const {fruitSet,shadeRing}=pack;
+        const units=(v,out)=>out.set(v[0]/.38,(v[1]-fruitSet.position.y)/.38,v[2]/.38);
+        const outline=profile.map(v=>new T.Vector2(...v));
+        const face=new T.ShapeGeometry(new T.Shape([...outline,
+          ...outline.slice(1,-1).reverse().map(v=>new T.Vector2(-v.x,v.y))]));
+        face.rotateY(pi/2);
+        const first=group(fruitSet),centre=new T.Vector3(SPOT[0]/.38,0,SPOT[2]/.38);
+        const halves=[1,-1].map(sign=>{
+          const half=group(first,0,.59,0),inner=group(half,0,-.43,0);
+          const geo=new T.LatheGeometry(outline,20,sign>0?0:pi,pi);
+          const pos=geo.attributes.position,colors=[];
+          for(let i=0;i<pos.count;i++){
+            const x=pos.getX(i),z=pos.getZ(i),blush=step(-x+.27*z,-.1,.49);
+            colors.push(1,1-blush*.76,.9-blush*.7);
+          }
+          geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+          put(new T.Mesh(keep(geo),skin.material),inner,0,0,0);
+          const cut=mesh(inner,face.clone(),0xf9e4a1,0,0,0);
+          if(sign>0)cut.rotation.y=pi;
+          if(sign>0)crown(inner);
+          bulb(inner,ink,-sign*.012,.36,0,.012,.062,.027);
+          const lie=new T.Quaternion().setFromEuler(new T.Euler(0,sign*(pi/2-.24),-sign*pi/2,'YXZ'));
+          return {sign,half,cut,lie,shadow:shade(shadeRing,centre.x,centre.z,.8,.9)};
+        });
+        face.dispose();
+        const nick=box(fruitSet,ink,centre.x,.153,centre.z,.035,.008,.78);
+        const lastShade=shade(shadeRing,0,0,1.3,1.1);
+        act(()=>{
+          const k=pack.now,split=k.part;
+          units(k.first,first.position);first.position.y-=.16;
+          units(k.last,home.position);home.position.y-=.16;
+          lastShade.position.set(home.position.x,lastShade.position.y,home.position.z);
+          lastShade.visible=k.last[2]>-.55&&k.last[1]<.33;
+          for(const {sign,half,cut,lie,shadow} of halves){
+            cut.visible=k.cleave;
+            shadow.visible=k.first[2]>-.55&&k.first[1]<.33;
+            half.position.set(sign*.48*split,.59+.02*split+.16*Math.sin(pi*split),0);
+            half.quaternion.identity().slerp(lie,split);
+            shadow.position.x=first.position.x+sign*.48*split;
+            shadow.position.z=first.position.z;
+          }
+          nick.visible=k.cleave;
+        });
+        slash(centre.x,.62,centre.z+.48,fruitSet,()=>pack.at+.68);
+      }
     }else{
       box(bench,oak,0,.34,.04,1.93,.39,.65);
       box(bench,paper,0,.34,.05,.47,.4,.65);
@@ -774,6 +856,8 @@ function build(shot,look){
   const aim=new T.Vector3(),poleDir=new T.Vector3(-1,-.38,-.18);
   const pageGrip=packing&&gripFrame(.18,-.09,1,0,-1,0);
   const boardGrip=packing&&gripFrame(-.12,-.09,1,0,-1,0);
+  const pearGrip=packing&&gripFrame(-.2,-.25,1,-1,0,0),grip=new T.Quaternion();
+  const bookPoint=new T.Vector3(),turn=new T.Quaternion(),up=new T.Vector3(0,1,0);
   let prevTime=0;
   if(actor){
     keep(actor);
@@ -802,26 +886,49 @@ function build(shot,look){
     // Start on the eyes, then cut down to the hands and ease back on the reply.
     const closeAtStart=!['shaving','seal','register','notes','inkRoom','span'].includes(id);
     const holdOnProp=['pear','wardStrand','snag','board','knot','vigil','aligned','dispatch','pin','signature','register'].includes(id);
-    const face=!page&&actor&&!gentle&&((closeAtStart&&t<1.18)||(!holdOnProp&&t>shot.duration-1.21));
+    // Coming straight from the bench, stay on the hands.
+    const face=!page&&!packing&&actor&&!gentle&&((closeAtStart&&t<1.18)||(!holdOnProp&&t>shot.duration-1.21));
     if(actor){
       const dt=Math.max(0,Math.min(.06,shot.t-prevTime));prevTime=shot.t;
       actor.root.rotation.y=.08;
+      if(packing)actor.root.position.z=-1.03+.136*pack.now.lean;
       animate(actor,dt,{speed:0,look:aim.set(0,.45,.1),gentle,still:true});
       actor.root.updateMatrixWorld(true);
       const stroke=id==='register'?0:step(t,1.48,2.55)-step(t,2.96,4.2);
       const cross=step(t,2.21,2.84);
       const hx=casting?-.71+.48*stroke+.46*stroke*cross:-.83+.39*stroke;
       const hy=casting?.88+stroke*(.68-.57*cross):.57+.17*stroke;
+      const bench=packing&&(page||pack.at<PACK_END)?pack.now:null;
       if(reading){
-        holdAt(actor,'R',aim.set(-.78+(side<0?.24:.04)*drift,.33,-.42+.10*drift),pageGrip,poleDir,1,.12);
+        pack.readPalm??=new T.Vector3();
+        pack.readPalm.set(-.78+(side<0?.24:.04)*drift,.33,-.42+.10*drift);
+        holdAt(actor,'R',pack.readPalm,pageGrip,poleDir,1,.12);
       }else{
         if(packing)aim.set(hx*.68,.22+hy*.54,-.2+.33*stroke);
         else aim.set(hx,hy,-.25+.39*stroke);
+        const k=bench;
+        if(k){
+          const toward=(x,y,z,w)=>aim.lerp(bookPoint.set(x,y,z),w);
+          aim.set(-.6,.62,-.4);
+          toward(-.62,1.02,-.3,k.raise);toward(-.2,.68,-.05,k.flick);toward(-.483,.695,-.2,k.settle);
+        }
         reach(actor,'R',aim,1,poleDir);
         fist(actor,'R',casting?.23:.51);
+        if(k&&k.bookHeld>0){
+          // The palm rides the same spot on the cover from start to finish.
+          const {book,rest}=pack;
+          bookPoint.set(-.5,.17,-.45).applyAxisAngle(up,book.rotation.y).add(book.position);
+          if(pack.readPalm)bookPoint.lerp(pack.readPalm,1-step(pack.at,0,.23));
+          grip.copy(turn.setFromAxisAngle(up,(book.rotation.y-rest)*.3)).multiply(pageGrip);
+          holdAt(actor,'R',bookPoint,grip,poleDir,k.bookHeld,.12);
+        }
       }
       poleDir.set(1,-.42,-.33);
-      if(packing){
+      if(bench&&!reading){
+        const k=bench;
+        grip.copy(boardGrip).slerp(pearGrip,k.grip);
+        holdAt(actor,'L',aim.fromArray(k.left),grip,poleDir,1,.13+.17*k.grip);
+      }else if(packing){
         holdAt(actor,'L',aim.set(.74,reading?.33:.205,-.43),boardGrip,poleDir,1,.13);
       }else{
         const margin=id==='signature'||id==='register'||id==='pin';
@@ -841,19 +948,32 @@ function build(shot,look){
       camera.lookAt(aim.x,aim.y+.09,aim.z);
     }
     let offset=135;
-    if(packing&&!face){
-      const focus=document.body.classList.contains('hudFocus')&&page;
+    if(packing){
+      const focus=document.body.classList.contains('hudFocus');
       const wide=aspect>1.15;
-      // Frame the page that was saved. Drift in to the nick as the peel falls.
-      const x=reading?side*(.31+.105*drift):page?.18:.05;
-      const h=reading?.30:.36;
-      const width=reading?(side?1.95:2.56):page?1.66-.16*drift:1.28-detail*.37;
-      const distance=width/(.65*Math.min(reading?1.03:1.12,aspect));
-      const tilt=reading?1.05:.41+.22*detail;
-      const pan=reading?-.1*side-.12+.08*drift:page?.34-.14*drift:yaw;
+      // Frame the page that was saved. The bench holds still while it plays.
+      let x=reading?side*(.31+.105*drift):.05,h=reading?.30:.36;
+      let width=reading?(side?1.95:2.56):page?1.9:1.28-detail*.37;
+      let tilt=reading?1.05:.41+.22*detail;
+      let pan=reading?-.1*side-.12+.08*drift:page?.12:yaw;
+      offset=focus?(page==='choice'?-66:wide?-106:-120):wide?125:95;
+      const fit=Math.min(reading?1.03:1.12,aspect);
+      if(!reading){
+        // Keep both pears in view until the second one is on the board.
+        const k=page?0:gentle?1:step(shot.t,0,1.18);
+        const wideShot=gentle?0:1-step(pack.at,2.6,PACK_END);
+        x+=(.10+.1*wideShot)*(1-k);
+        const start=1.96+.20*wideShot;
+        h-=.09*wideShot*(1-k);
+        tilt+=.09*wideShot*(1-k);
+        width=start+(width-start)*k;pan=.12+(pan-.12)*k;
+        // Keep the age rule clear of the face in tall portrait layouts.
+        if(!focus)offset+=78*(1-step(aspect,.54,.68));
+        if(!page)offset+=((focus?(wide?22:-48):88)-offset)*k;
+      }
+      const distance=width/(.65*fit);
       camera.position.set(x+Math.sin(pan)*distance*Math.cos(tilt),h+distance*Math.sin(tilt),Math.cos(pan)*distance*Math.cos(tilt));
       camera.lookAt(x,h,0);
-      offset=focus?(page==='choice'?-66:wide?-106:-120):page?(wide?125:95):88;
     }
     camera.setViewOffset(aspect*1000,1000,0,offset,aspect*1000,1000);
     fire.intensity=gentle?6:6+.44*Math.sin(7*t);

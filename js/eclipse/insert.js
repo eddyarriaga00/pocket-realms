@@ -1,3 +1,5 @@
+import {PACK_END} from '../r3d/packing-action.js';
+
 // Short prop shots share the world's WebGL context. The campaign cursor stays
 // on the preceding line until the player leaves the shot or chooses a reply.
 let active=null,memory=null;
@@ -8,9 +10,13 @@ export function openingMemory(dialog,page,clock){
 }
 // A single tabletop lasts through the study choice, the reply and the cut.
 // The underlying dialogue owns all saves until the final Continue.
-export function packingView(dialog,page,clock){
+export function packingView(dialog,page,clock,sketch){
   if(memory?.id!=='pear')memory={id:'pear',options:{},duration:6};
-  Object.assign(memory,{dialog,clock,prelude:page,t:0});
+  Object.assign(memory,{dialog,clock,sketch,prelude:page,t:0,benchLeft:PACK_END});
+  memory.onSplit=page==='ready'?()=>{
+    const text=dialog.querySelector('p');
+    if(dialog.open&&text)text.textContent='The cut bites into the board. One pear left. Breathe.';
+  }:null;
 }
 export function insertView(){
   const shot=currentInsert();
@@ -45,6 +51,11 @@ export function insert(id,title,lines,finish,options={}){
   const sound=options.sound||globalThis.__lessonSound;
   const cues=options.cues||[[.36,'rustle'],[2.65,'cord'],[4.28,'bell']];
   const host=document.querySelector('dialog[open]#forestScene,dialog[open]#betweenBells');
+  if(staged&&shot.benchLeft>0){
+    const first=host?.querySelector('p'),split=shot.onSplit;
+    if(first)caption.textContent=first.textContent;
+    if(first&&split)shot.onSplit=()=>{split();caption.textContent=first.textContent};
+  }
   host?.classList.add('underInsert');
   document.body.append(d);
   document.body.classList.add('inInsert');
@@ -70,6 +81,7 @@ export function insert(id,title,lines,finish,options={}){
   }
   function end(){
     if(over||active!==shot)return;
+    if(staged){shot.benchLeft=0;shot.onSplit=null}
     over=true;shot.t=duration;pressed=false;
     caption.textContent=lines.at(-1);
     foot.replaceChildren();
@@ -83,9 +95,18 @@ export function insert(id,title,lines,finish,options={}){
     if(!d.open||!d.isConnected){clear();return}
     if(over||active!==shot)return;
     const prev=shot.t;
-    if(!document.hidden)shot.t+=Math.min(.1,Math.max(0,(now-last)/1000));
+    // Try immediately still plays the first stroke at full length. Skip
+    // ends both actions. No extra time is added if the player watched it.
+    let dt=document.hidden?0:Math.min(.1,Math.max(0,(now-last)/1000));
+    if(staged&&shot.benchLeft>0){
+      const used=Math.min(dt,shot.benchLeft);
+      shot.benchLeft-=used;dt-=used;
+    }
+    shot.t+=dt;
     last=now;
     for(const [at,key] of cues)if(prev<at&&shot.t>=at)sound?.(key);
+    // Keep describing the first pear until it is safely out of the way.
+    if(staged&&shot.benchLeft>0)return requestAnimationFrame(tick);
     const n=Math.min(lines.length-1,Math.floor(shot.t*lines.length/duration));
     if(index!==n){index=n;caption.textContent=lines[n]}
     if(shot.t>=duration)end();else requestAnimationFrame(tick);

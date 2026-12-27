@@ -13137,9 +13137,13 @@ function packingScene(f){
   const checkpointPage=()=>{f.line=page.line;save(true)};
   let stop=f.keepsake?STUDY:KEEPSAKE;
   const table=f.dawn&&earlyTrail(f);
+  const sketch=table&&f.seen?.wreck;
+  if(sketch==='steps'||sketch==='tide')page.ferrySketch=sketch;
+  const pocket=sketch==='steps'?'Your sketch of the steps for Amelia is safe.':
+    sketch==='tide'?'You’ve marked low tide for Daniel.':'The satchel strap snaps.';
   if(f.dawn&&stop.id==='study')stop={...stop,packingTable:table&&['limits','choice'],lines:[
     ['study','Between the pages','You shake the ash from Elias’s anatomy book. A chart slips out. Every power on it has a limit. Beside Eclipse he drew an open circle.'],
-    ['home','One dry pocket',table?'The satchel strap snaps. Only one set of notes will fit inside your coat. Which do you take?':
+    ['home','One dry pocket',table?pocket+' One set of notes will fit inside your coat. Which do you take?':
       'The strap on your satchel gives way. You can carry one set of loose notes inside your coat. Which do you save?']
   ]};
   if(f.dawn&&stop.id==='keepsake'){
@@ -13172,8 +13176,9 @@ function packingScene(f){
       if(f.packing==='bridge')after.lines[0][2]=table?
         'Elias drew six men with shovels on the bridge. Underneath he wrote, “You counted the snow. Did you count the men who’ll clear it?”':
         'In the margin Elias has drawn six men with shovels. “You counted the snow. Did you count the men who’ll clear it?” You fold the drawing along the span.';
-      after.lines[1][1]='Before you leave';
-      after.lines[1][2]='You set a pear on the board. The first stroke goes through the fruit and into the bench. One pear left. This time, cut only the skin.';
+      if(table&&f.packing==='healing')after.lines[0][2]='Elias wrote a reminder beside the drawing. “Ask them to move their fingers. If they’ve gone numb, loosen the bandage.”';
+      after.lines[1][1]=table?'The first pear':'Before you leave';
+      after.lines[1][2]=table?'Two pears from the winter store. Can you cut just the skin without spilling a drop?':'You set a pear on the board. The first stroke goes through the fruit and into the bench. One pear left. This time, cut only the skin.';
     }
     page.dawn=f.dawn;
     forestScene(page,()=>{

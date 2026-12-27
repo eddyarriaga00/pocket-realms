@@ -218,6 +218,11 @@ const SFX = {
     noise({f:720,f2:110,a:.036,dur:.52,vol:.12});
     tone({type:'sine',f:106,f2:47,dur:.62,vol:.105});
   },
+  pearSplit:()=>{
+    noise({f:4800,f2:760,dur:.105,vol:.10});
+    tone({at:.04,type:'triangle',f:236,f2:94,dur:.135,vol:.083});
+    noise({at:.046,f:740,f2:135,dur:.13,vol:.09});
+  },
   threadCut:()=>{
     noise({f:900,f2:5100,a:.014,dur:.14,vol:.15});
     noise({at:.095,f:2200,f2:170,dur:.52,vol:.12});
