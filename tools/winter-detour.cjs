@@ -41,6 +41,12 @@ const assert=require('node:assert/strict');
         console.log('Free-roam Glassback present');
       }
       await open();
+      if(!term){
+        const note=await p.innerText('#jBody .jnow');
+        assert.match(note,/Weather glass/i);
+        assert.equal((note.match(/Resume story/gi)||[]).length,1,note);
+        assert.doesNotMatch(note,/Lost Forest cottage/i);
+      }
       const key=term?'bread':'tea';
       const hp=()=>p.evaluate(()=>__game.P.hp);
       const before=await hp();

@@ -3268,16 +3268,16 @@ export async function createR3D(G) {
   // checks also handle the family. No portrait download per encounter.
   // Draw the supper signal from the keeper's animated wrist across the cups.
   // Local to the room, with one batch for the wool and two answering knots.
-  function teaCord(set,keeper,cord){
+  function teaCord(set,keeper,child,cord){
     if(!set.wool){
       const strands=new T.InstancedMesh(new T.CylinderGeometry(.008,.008,1,6),new T.MeshLambertMaterial({color:0xe33238,emissive:0x620b13}),16);
       strands.name='Supper thread';
       strands.frustumCulled=false;
       const knots=[0,1].map(()=>new T.Mesh(new T.SphereGeometry(.021,10,6),new T.MeshBasicMaterial()));
       set.g.add(strands,...knots);
-      set.wool={strands,knots,m:new T.Object3D(),a:new T.Vector3(),b:new T.Vector3(),start:new T.Vector3(),up:new T.Vector3(0,1,0)};
+      set.wool={strands,knots,m:new T.Object3D(),a:new T.Vector3(),b:new T.Vector3(),start:new T.Vector3(),end:new T.Vector3(),up:new T.Vector3(0,1,0)};
     }
-    const {strands,knots,m,a,b,start,up}=set.wool;
+    const {strands,knots,m,a,b,start,end,up}=set.wool;
     strands.visible=knots[0].visible=knots[1].visible=true;
     const flex=cord.flex;
     set.g.localToWorld(start.set(4.09,1.21+.065*flex,4.28-.092*flex));
@@ -3286,10 +3286,19 @@ export async function createR3D(G) {
     const hand=keeper.bones['DEF-handR'];
     hand.updateWorldMatrix(true,false);
     set.g.worldToLocal(start.set(.0,.044,0).applyMatrix4(hand.matrixWorld));
+    // Keep the near end in the child's palm, even on the shorter age-seven rig.
+    set.g.localToWorld(end.set(4.23,1.02,6.02+.06*flex));
+    reach(child,'R',end,1,barPole.set(.6,-.45,0));
+    fist(child,'R',.67);
+    const grip=child.bones['DEF-handR'];
+    grip.updateWorldMatrix(true,false);
+    set.g.worldToLocal(end.set(0,.044,0).applyMatrix4(grip.matrixWorld));
     a.copy(start);
     for(let i=1;i<=16;i++){
       const u=i/16;
-      b.set(start.x+(4.23-start.x)*u,start.y+(1.24-start.y)*u-.119*(1-flex)*Math.sin(Math.PI*u),start.z+(5.95-start.z)*u);
+      b.lerpVectors(start,end,u);
+      // Keep the two signal knots above the bowls before dipping over the near edge.
+      b.y+=(1.24-end.y)*u*(1-T.MathUtils.smoothstep(u,.68,1))-.119*(1-flex)*Math.sin(Math.PI*u);
       m.position.lerpVectors(a,b,.5);
       m.scale.y=a.distanceTo(b)+.002;
       m.quaternion.setFromUnitVectors(up,a.subVectors(b,a).normalize());
@@ -4334,10 +4343,6 @@ export async function createR3D(G) {
       }
       if(c.cast&&!G.indoor)for(const a of c.cast){const A=kin(a.who,c.kin||1),x=a.x*TS,y=a.y*TS;
         person(A,A.look,x,y,null,dt,{always:true,idleYaw:Math.atan2(P.x-x,P.y-y),snap:5,height:A.height,chore:a.baby?{work:'cradle',beat:t}:null});babyOn(chars.get(A),!!a.baby);}
-      if(c.tea?.cord&&c.indoors&&roomFx?.teaSet){
-        const keeper=chars.get(elias)?.ch;
-        if(keeper)teaCord(roomFx.teaSet,keeper,c.tea.cord);
-      }
       gravesTick(c.graves||0,c.searching);
       mareTick(c.mare,dt,t);
       return;
@@ -4694,6 +4699,10 @@ export async function createR3D(G) {
       air: cedar>.24||!!vault || drop<1 || P.jT>0 && !P.dead && !P.car && !P.riding && !P.pk && !rideBoard && !G.onBus,
       jumpPhase: cedar?cl01((cedar-.24)/.76):drop<1?.59+.41*drop:vault?.08+.59*vault:P.jT>0 && P.jD>0 ? clamp(1-P.jT/P.jD) : 0,
       down: P.dead, lift: ferry?.075:P.riding ? mLift : cartOn ? .86 : bikeOn ? (drv && drv.bikeY || 0.3) : P.sit ? 0 : (cedar?hunt.lift/PS:P.jz||0) + (rideBoard ? .128+.075*rideBoard.manual : 0), crouch: ferry || !!touch || frameChild?.atStones || (!!Mo&&mu<=.14) || !!jarCrouch || bikeOn && !cartOn || !!(rideBoard && rideBoard.air) || !!(P.workout && P.workout.down) || (allowStance&&P.stance === 'crouch'), crawl: !ferry&&!stitches&&allowStance&&P.stance === 'crawl', pick: P.pickAt && !P.dead ? Math.min(1, (performance.now() - P.pickAt) / 800) : 0, pickAt: P.pickAt ? pickPt.set(P.pickX / TS, 0, P.pickY / TS) : null, jog: P.workout && P.workout.k === 'run' ? 1.5 + (P.workout.pace || 0) * 3.5 : 0, roll: bikeOn && drv ? drv.roll||0 : rideBoard ? -.24*rideBoard.manual : 0, pitch: cedar?.27*Math.sin(cedar*Math.PI):brace?.28*stagger12-.12*recoil:vault ? -.33*Math.sin(vault*Math.PI) : bikeOn ? (cartOn ? 0 : 0.18) : rideBoard ? bank*.55 + rideBoard.settle*.08 : 0, alt: vault ? windowLift : drop<1 ? 1.26*(1-drop*drop) : P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.5 : 1.36) * PS : cartOn ? -.246 : P.sit ? (P.sit.step ? (frameChild?.stepLesson ? 0 : STEP_SIT) : -.2) : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: !!P.sit || !!P.car || !!G.onBus || P.riding || P.dead || !!rideBoard || !!(P.pk && P.pk.mode === 'fly'), snap: counter?1000:bikeOn || witness || claw ? 40 : rideBoard ? (rideBoard.trick && rideBoard.trick.k === 'spin' ? 1000 : 10) : 16, hide: (!!G.inspect && !firstToll) || !!G.watchman || blink || (!!P.car && !bikeOn) || !!G.onBus, dance: G.photoPose === 'dance' || !!G.dancing, talk: G.photoPose === 'talk' || !!P.cutTalk || !!(claw&&(claw.t<1.59||claw.t>4.33&&claw.t<5.24)), cast: (!!G.casting && !P.riding) || !!G.burstCine || G.photoPose === 'cast' || !!(P.pk && P.pk.mode === 'zip') });
+    if(frameChild?.tea?.cord&&frameChild.indoors&&roomFx?.teaSet&&me){
+      const keeper=chars.get(elias)?.ch;
+      if(keeper)teaCord(roomFx.teaSet,keeper,me.ch,frameChild.tea.cord);
+    }
     if(rocking&&me?.ch.gear.baby?.visible){
       // The bundle rides the chest bone. Follow its changing angle even
       // on a slope, supporting the neck and feet from opposite sides.

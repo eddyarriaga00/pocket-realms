@@ -9547,9 +9547,10 @@ const J_PAGES = {
       const place=f.storyPlace?.label||'Lost Forest cottage';
       const atPost=f.child&&!f.child.done&&childBeat()?.mid==='mark';
       const hint=atPost?homeHint(goal.x/T,goal.y/T)||goal.hint:goal.hint;
-      const route=atStoryReturn()?'<p>You’re here. Choose Resume story on foot once the area is clear.</p>':FLOOR===1?'<button class="recipeLink" data-story-road>Mark the way back ›</button>':'<p>Return to Floor 1 to pick up the trail.</p>';
+      const here=atStoryReturn();
+      const route=here?'<p>You’re here. Choose Resume story on foot once the area is clear.</p>':FLOOR===1?'<button class="recipeLink" data-story-road>Mark the way back ›</button>':'<p>Return to Floor 1 to pick up the trail.</p>';
       return weatherNote()+'<article class="jnow"><small>Eclipse · '+jesc(ageLabel(f))+' · On hold</small><h3>'+jesc(goal.title)+'</h3>'+
-        '<p>Choose Resume story at the return marker'+(place===goal.title?'':' · '+jesc(place))+'.</p>'+route+
+        (here&&f.step<=5?'':'<p>Choose Resume story at the return marker'+(place===goal.title?'':' · '+jesc(place))+'.</p>')+route+
         (hint?'<p class="jq">'+jesc(hint)+'</p>':'')+'</article>'+yearNote(f)+winterSupplies(f)+roadsidePages()+memories(f)+keeperNotes(f);
     }
     const now = storyNow(), done = STORY.filter(q => nq().done[q.id]);
@@ -14891,7 +14892,21 @@ const G3 = {
     }
     if(CH.game&&P.sit&&CH.elSit){const mx=(P.sit.x/T+CH.el.x)/2,my=P.sit.y/T,g=globalThis.__sc||[]; /* the two of them on the step, held in the upper half above the board */
       return {id:'stepTalk',at:{x:mx+(g[4]??0),y:my+(g[5]??0)},yaw:g[0]??.6,dist:g[1]??2.1,pitch:g[2]??.12,y:g[3]??.25,low:1}}
-    if(CH.in&&document.getElementById('childGame')){const v=CH.game==='tea'&&ROOM.view();if(v)return {id:'teaPour',at:{x:v.x+4.15,y:v.y+5.02},yaw:.62,dist:1.7,pitch:.5,y:innerWidth>innerHeight?1.42:1.56,snap:1}; /* the pour is played on the bench itself: close on the two cups */const cs=cineShot('tea');if(cs)return {id:'teaIn',at:cs.at,yaw:cs.yaw,dist:cs.dist,pitch:cs.pitch,y:cs.y,low:1,snap:1}} /* the bench and the two of them, held in the upper half above the cups */
+    if(CH.in&&document.getElementById('childGame')){
+      const v=CH.game==='tea'&&ROOM.view();
+      if(v){
+        // Look up from the cups on the first tug. Restored replies already have the cord.
+        if(globalThis.__tea?.cord){
+          const top=hudFocused&&innerWidth>gameHeight;
+          return {id:'teaCord',at:{x:v.x+4.22,y:v.y+(top?4.58:4.48)},yaw:top ? .41 : .38,
+            dist:top?2.18:2.05,pitch:top ? .20 : .32,y:top?2.08:1.6,fitAspect:.57,snap:1};
+        }
+        return {id:'teaPour',at:{x:v.x+4.15,y:v.y+5.02},yaw:.62,dist:1.7,pitch:.5,
+          y:innerWidth>innerHeight?1.42:1.56,snap:1};
+      }
+      const cs=cineShot('tea');
+      if(cs)return {id:'teaIn',at:cs.at,yaw:cs.yaw,dist:cs.dist,pitch:cs.pitch,y:cs.y,low:1,snap:1};
+    }
     if(CH.el&&document.getElementById('childGame')){ /* a low two-shot of the child and Elias above the table sheet */
       const ex=CH.el.x,ey=CH.el.y,hx=P.x/T,hy=P.y/T;let px=-(ey-hy),pz=ex-hx;if(pz<0){px=-px;pz=-pz}
       return {id:'two',at:{x:(hx+ex)/2,y:(hy+ey)/2},yaw:Math.atan2(px,pz),dist:Math.hypot(ex-hx,ey-hy)*.9+3.9,pitch:.16,y:-.75};

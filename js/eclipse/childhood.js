@@ -419,7 +419,7 @@ function tableThread(s,api,done){
   s.stage.replaceChildren();
   const slow=api.practiced,delay=replyStart(slow);
   let live=true,pulls=0,elapsed=0,last,returned=0;
-  const go=()=>{live=false;const served=globalThis.__tea;if(served)delete served.cord;globalThis.__tea=null;s.close();done(served)};
+  const go=()=>{if(!live)return;live=false;const served=globalThis.__tea;if(served)delete served.cord;globalThis.__tea=null;s.close();done(served)};
   const button=s.btn('Tug the thread',()=>pull(false));
   function pull(restoring){
     if(!live||button.disabled)return;
@@ -456,6 +456,8 @@ function tableThread(s,api,done){
   }
   function frame(now){
     if(!live||!s.d.isConnected)return;
+    // Neither the reply nor the memory of hearing it may advance offscreen.
+    if(document.hidden){last=now;requestAnimationFrame(frame);return}
     elapsed+=Math.min(.1,(now-last)/1000);last=now;
     const age=elapsed-delay;
     if(pulls===2&&returned<2&&age>=returned*replyGap){
@@ -495,16 +497,31 @@ function tea(api,done){
   s.d.classList.add('teaLive');
   const draw=()=>{globalThis.__tea=live||lv[1]>0?{i,lv:[lv[0],lv[1]],held,served:!live,turned:turned||api.practiced,shared,older:api.practiced,ack}:null;
     bar.style.cssText='display:block;width:'+Math.round(Math.min(1,lv[i]||0)*100)+'%;height:3px;background:#e9e3d8'};
-  const end=()=>{live=false;draw();s.clear();s.say(api.practiced?'He goes on kneading. Between turns of the dough he reaches for his cup, exactly where you set it.':spills+shorts?'He studies both cups. “Right to the line. Good.” He hands you the cloth. “A little tea won’t hurt the table.”':'He looks at the two cups a moment longer than tea deserves. “Level. First time.” It is the nearest he comes to boasting about you.');removeEventListener('pointerup',up);removeEventListener('pointercancel',up);tableThread(s,api,done)};
+  const end=()=>{live=false;draw();s.clear();s.say(api.practiced?'He goes on kneading. Between turns of the dough he reaches for his cup, exactly where you set it.':spills+shorts?'He studies both cups. “Right to the line. Good.” He hands you the cloth. “A little tea won’t hurt the table.”':'He looks at the two cups a moment longer than tea deserves. “Level. First time.” It is the nearest he comes to boasting about you.');stopListening();tableThread(s,api,done)};
   const up=e=>{if(!held||!live||e.pointerId!==pouringId)return;held=false;const v=lv[i];
     if(v<.72){shorts++;s.say(['A little more. I wasn’t planning on leaving just yet.','Up to the line. The tea is not rationed.'][shorts%2])}
     else{api.sfx('ui');if(i===0){i=1;api.progress('second');s.say('Now yours. The same. Nobody at this table gets less.')}else{api.progress('served');end();return}}
     draw()};
+  // A system gesture can take the finger away without a pointerup.
+  // Stop the stream at the current level, without accepting or spilling a cup.
+  function cancel(e){
+    if(!held||!live||(e.type==='pointercancel'&&e.pointerId!==pouringId))return;
+    if(e.type==='visibilitychange'&&!document.hidden)return;
+    held=false;draw();
+  }
+  function stopListening(){
+    removeEventListener('pointerup',up);
+    removeEventListener('pointercancel',cancel);
+    removeEventListener('pagehide',cancel);
+    document.removeEventListener('visibilitychange',cancel);
+  }
   if(['served','tug','listening','answered'].includes(api.stage)){
     i=1;lv.fill(.8);end();return;
   }
   const lastDraw=last;let wasPouring=false;
-  (function loop(now){if(!live)return;const dt=Math.min(.05,(now-last)/1000);last=now;
+  (function loop(now){if(!live)return;
+    if(!s.d.isConnected){stopListening();return}
+    const dt=Math.min(.05,(now-last)/1000);last=now;
     if(held){lv[i]+=dt/2.6;if(lv[i]>=.93){held=false;lv[i]=0;spills++;api.sfx('deny');s.say(['You’ve poured the table a cup too. Wipe it up and try again.','Watch the tea, not the pot.','Slower. You have all evening and so does the kettle.'][Math.min(2,spills-1)])}}
     if(held||now===lastDraw||wasPouring)draw();wasPouring=held;requestAnimationFrame(loop)})(last);
   if(!api.practiced){
@@ -527,7 +544,11 @@ function tea(api,done){
   }
   let pouringId;
   const hold=s.btn('Hold to pour',()=>{});hold.className='mk-hold';
-  hold.addEventListener('pointerdown',e=>{e.preventDefault();if(live&&!held){pouringId=e.pointerId;held=true;api.sfx('rustle')}});addEventListener('pointerup',up);addEventListener('pointercancel',up);
+  hold.addEventListener('pointerdown',e=>{e.preventDefault();if(live&&!held){pouringId=e.pointerId;held=true;api.sfx('rustle')}});
+  addEventListener('pointerup',up);
+  addEventListener('pointercancel',cancel);
+  addEventListener('pagehide',cancel);
+  document.addEventListener('visibilitychange',cancel);
 }
 function flint(api,done){
   insert('tinder','Elias · The wayside lamp',[

@@ -25,7 +25,10 @@ const assert=require('node:assert/strict');
         const child={v:6,beat,intro:1,horse:1,said:{cricket:'Pip'}};
         if(test==='oldLamp')child.lit=true;
         if(age===12)Object.assign(child.said,{turnedCup:true,sharedDaikon:true});
-        if(test==='oldTea')child.threadAge=12;
+        if(test==='oldTea'){
+          child.threadAge=12;
+          localStorage.setItem('pocketrealms.focusHud','1');
+        }
         if(test==='oldAnswer')child.said.lastSupper='stool';
         const lostForest={campaign:true,edition:1,step:0,age,mode:'standard',child};
         localStorage.setItem(key,JSON.stringify({v:3,wv:3,name:'Aster',x:at[0]*16,y:at[1]*16,
@@ -44,6 +47,34 @@ const assert=require('node:assert/strict');
       const stage=()=>p.evaluate(()=>[document.querySelector('#quest')?.innerText,document.querySelector('#bUse')?.innerText,
         __game.room.chapter,__game.P.x/16,__game.P.y/16,__game.P.stats.rooms?.visits,__game.P.stats.lostForest.child]);
       const tap=text=>p.locator('.teaLive button').filter({hasText:text}).tap();
+      const background=hidden=>p.evaluate(hidden=>{
+        if(hidden)Object.defineProperty(document,'hidden',{value:true,configurable:true});
+        else delete document.hidden;
+        document.dispatchEvent(new Event('visibilitychange'));
+      },hidden);
+      const checkThread=async()=>{
+        await p.waitForFunction(()=>__r3.scene.getObjectByName('Supper thread')?.visible);
+        await p.waitForTimeout(350);
+        const {head,grips,clear}=await p.evaluate(()=>{
+          const {chars,camera,scene,T}=__r3;
+          const wool=scene.getObjectByName('Supper thread');
+          function gap(ch,i,side){
+            const m=new T.Matrix4();
+            wool.getMatrixAt(i,m);
+            const end=wool.localToWorld(new T.Vector3(0,side*.5,0).applyMatrix4(m));
+            return end.distanceTo(ch.bones['DEF-handR'].getWorldPosition(new T.Vector3()));
+          }
+          const keeper=[...chars].find(([actor,o])=>actor.name==='Elias'&&o.ch?.root.visible)?.[1].ch;
+          const point=keeper.bones['DEF-head'].getWorldPosition(keeper.root.position.clone()).project(camera);
+          const y=(1-point.y)*innerHeight/2,caption=document.querySelector('.cg-say').getBoundingClientRect();
+          return {head:point.toArray(),grips:[gap(keeper,0,-1),gap(chars.get(__game.P).ch,15,1)],
+            clear:y-36>caption.bottom||y+24<caption.top};
+        });
+        assert.ok(grips.every(gap=>gap<.065),'thread ends must follow both hands: '+grips);
+        assert.ok(clear,'Elias should be clear of the caption');
+        assert.ok(Math.abs(head[0])<.8&&head[1]>0&&head[1]<.77&&Math.abs(head[2])<1,
+          'Elias should stay inside the shot: '+head);
+      };
       try{
         await p.goto((process.env.BASE||'http://127.0.0.1:8203')+'/play.html');
         await load(false);
@@ -159,6 +190,20 @@ const assert=require('node:assert/strict');
                 await p.waitForFunction(i=>__tea.lv[i]>.76,i);
                 await p.evaluate(()=>window.dispatchEvent(new PointerEvent('pointerup',{pointerId:42})));
               };
+              if(test==='tea7'){
+                const hold=p.locator('.teaLive .mk-hold');
+                await hold.dispatchEvent('pointerdown',{pointerId:38});
+                await p.waitForFunction(()=>__tea.lv[0]>.18);
+                await background(true);
+                const level=await p.evaluate(()=>__tea.lv[0]);
+                await p.waitForTimeout(300);
+                assert.deepEqual(await p.evaluate(()=>[__tea.i,__tea.held,__tea.lv[0]]),[0,false,level]);
+                await background(false);
+                await hold.dispatchEvent('pointerdown',{pointerId:39});
+                await p.waitForFunction(()=>__tea.lv[0]>.73);
+                await hold.dispatchEvent('pointercancel',{pointerId:39});
+                assert.deepEqual(await p.evaluate(()=>[__tea.i,__tea.held]),[0,false]);
+              }
               await pour(0);
               await load();
               await p.waitForSelector('.teaLive .mk-hold');
@@ -166,11 +211,28 @@ const assert=require('node:assert/strict');
               await pour(1);
               if(test!=='detour'){
                 await tap('Tug the thread');
+                await checkThread();
                 await load();
                 await tap('Tug again');
+                if(test==='tea7'){
+                  await background(true);
+                  await p.waitForTimeout(1200);
+                  assert.equal((await state()).threadAge,undefined);
+                  await background(false);
+                }
                 if(wide)await load(); // the slower answer is still pending
                 await p.waitForFunction(()=>__game.P.stats.lostForest.child.threadAge===__game.P.stats.lostForest.child.ageNow);
                 await load();
+              }
+            }
+            if(test!=='detour'){
+              await checkThread();
+              if(test==='oldTea'){
+                for(const [width,height] of [[390,844],[640,435],[568,320],[435,640]]){
+                  await p.setViewportSize({width,height});
+                  await checkThread();
+                  await shot('thread-'+width);
+                }
               }
             }
             await shot('reply');
