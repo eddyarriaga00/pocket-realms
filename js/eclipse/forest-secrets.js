@@ -1,5 +1,6 @@
 import {bankNote} from './reedbank.js';
 import {meadowNote} from './meadow-stops.js';
+import {woodNote} from './woodland.js';
 // Each carving has a permanent key. The order is only the suggested walk.
 export const birds=[
   {id:'wren',name:'Pine wren',x:438.35,z:234.6,
@@ -36,6 +37,8 @@ export function birdNotes(f){
   if(f.cutterCrossed)notes.push(['Wet boots','The reed cutter took the repaired crossing to the south bank.']);
   const meadow=meadowNote(f);
   if(meadow)notes.push(['The meadow bees',meadow]);
+  const woods=woodNote(f);
+  if(woods)notes.push(['The false toll',woods]);
   if(!f.birds)return notes;
 
   let hint;

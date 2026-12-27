@@ -211,6 +211,8 @@ const nose=[null,[293,302],[301,309],[301,310],[814,818],[809,819],[803,817]].ma
 // Story cast share the knight rigs and face maps but own their dyes.
 const keeperId={Elias:1,Daniel:2,Elena:3,Sen:4,Ilsa:5,Bram:6,Pell:7,Nettle:8,Vara:9,Wren:10,Sable:11,Ada:12,Leo:-1,Lily:-2,Amelia:-3};
 const household={
+  'Corvin Rusk':['#6f2425','#302327','#be9059','#e4763a','#b67552','#80794a'],
+  'Dessa Pike':['#22534b','#732f1c','#d6ad6a','#ffa65e','#cc896b','#799274'],
   Ada:['#375847','#392734','#f1cb82','#faaeb5','#d69e82','#b3b198'],
   Sable:['#761d3a','#211c2d','#ddb76a','#78f2ff','#e5b498','#6590ac'],
   Wren:['#195456','#b4d2cf','#deb882','#73ffe2','#ba805e','#5db4ae'],

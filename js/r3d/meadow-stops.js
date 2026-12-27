@@ -9,7 +9,7 @@ const slate=[0x405457,0x41605a,0x354451,0x527274,0x465962];
 const lichen=[0x7d903b,0x547541,0x657942,0x8c9b4e];
 const ash=[0x695d58,0x8d7865,0x958373,0x55515a,0x726b6b];
 
-function workshop(){
+export function workshop(){
   const surfaces=new T.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:.92});
   const cube=new T.BoxGeometry(),rock=new T.DodecahedronGeometry(.5),bud=new T.OctahedronGeometry(.5);
   const log=new T.CylinderGeometry(.46,.5,1,8),straw=new T.CylinderGeometry(.46,.5,1,16);

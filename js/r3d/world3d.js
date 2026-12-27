@@ -31,6 +31,8 @@ import {solarTime} from '../eclipse/calendar.js';
 import {gullRock} from './gull-rock.js';
 import {headland,deerPath,crag} from '../eclipse/ridge.js';
 import {roadside as buildRoadside} from './roadside.js';
+import {woodBounds,woodClutter,woodPath} from '../eclipse/woodland-layout.js';
+import {woodSites,woodPeople,woodWorld} from '../eclipse/woodland.js';
 import {meadowClutter,meadowFootprints,meadowLane} from '../eclipse/meadow-layout.js';
 import {Meadow,forestBed,bedAt} from './meadow.js';
 import {FrameBudget,worldRatio} from './frame-budget.js';
@@ -2732,6 +2734,7 @@ export async function createR3D(G) {
     const FAR = viewD(), P = foc(), pcx = P.x / TS, pcz = P.y / TS, i0 = Math.max(0, (pcx - FAR) | 0), i1 = Math.min(N - 1, (pcx + FAR) | 0), j0 = Math.max(0, (pcz - FAR) | 0), j1 = Math.min(N - 1, (pcz + FAR) | 0);
     const wardStreet=FL===1&&inWard(G.P.stats.lostForest);
     const glade=FL===1&&G.P.stats.lostForest?.campaign&&!G.P.stats.lostForest.done&&!wardStreet;
+    const wood=glade&&woodWorld(G.P.stats.lostForest);
     const forestRoad=FL===1&&inClearing(G.P.stats.lostForest);
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       // Skip an entire hidden chunk row without touching its grid cells.
@@ -2739,7 +2742,7 @@ export async function createR3D(G) {
       if (chunks && !chunks.flag(i,j)) { i += CH - 1 - i % CH; continue; }
       const cell = world.grid[j * N + i]; if (!cell.length || (i - pcx) ** 2 + (j - pcz) ** 2 > FAR * FAR) continue; // only squares the camera can see
       for (const o of cell) {
-        if (o.gone||(glade&&meadowClutter(o))||(wardStreet&&wardClutter(o))||(forestRoad&&(clearingClutter(o)||outlandClutter(o)))) continue; let key, tree = false, s = 1;
+        if (o.gone||(wood&&woodClutter(o))||(glade&&meadowClutter(o))||(wardStreet&&wardClutter(o))||(forestRoad&&(clearingClutter(o)||outlandClutter(o)))) continue; let key, tree = false, s = 1;
         if (o.type === 'tree') { if (o.down) key = 'stump'; else { tree = true; key = o.charred ? 'charred' : o.kind === 'willow' ? 'willow' : o.kind === 'maple' || o.kind === 'blossom' || o.kind === 'birch' ? o.kind + (o.v % 2) : o.oak ? 'oak' + (o.v % 2) : (o.snowy ? 'pineS' : 'pine') + (o.v % 2);
           /* one pine in twelve stands dead: bare trunks thicken a forest without closing its roof */
           if (FL === 1 && !o.oak && !o.kind && !o.charred && !o.snowy && (h2(o.y + 31, o.x + 7) < .085)) key = 'charred'; } }
@@ -2775,6 +2778,7 @@ export async function createR3D(G) {
   function fillGrass() {
     const P = foc(), pcx = P.x / TS, pcz = P.y / TS; if (Math.hypot(pcx - lastGrass.x, pcz - lastGrass.z) < grassStep && built === lastGrass.y) return; lastGrass.set(pcx, built, pcz);
     const forestRoad=FL===1 && G.P.stats.lostForest, townRoad=inWard(forestRoad);
+    const wood=!townRoad&&woodWorld(forestRoad);
     tufts.reset(); flowerPatch.reset();
     const RG = grassRadius, tiles = world.tiles, bio = world.biome; let nf = 0, nr = 0, ns = 0, ps = 0, nb = 0, nb2 = 0, np = 0, nc = 0; const WHITE = CC2.set(1, 1, 1);
     for (let j = Math.max(1, (pcz - RG) | 0); j <= Math.min(N - 2, (pcz + RG) | 0); j++) for (let i = Math.max(1, (pcx - RG) | 0); i <= Math.min(N - 2, (pcx + RG) | 0); i++) {
@@ -2797,7 +2801,7 @@ export async function createR3D(G) {
       const b = bio ? bio[j * N + i] : 0, dens = b === 11 ? 4 : t === GRASS ? (lean ? 8 : 12) : t === FOREST ? (lean ? 4 : 6) : 1, gc = bcol(j * N + i, t);
       { // undergrowth by biome
         const hq = h2(i * 7.3, j * 3.1), x = i + 0.5 + (h2(i, j * 9) - 0.5) * 0.6, z = j + 0.5 + (h2(i * 9, j) - 0.5) * 0.6, d = Math.hypot(x - pcx, z - pcz), fade = clamp((RG - d) / 4), y = hRaw(x, z);
-        if (fade > 0 && y > 0.02 && FL !== 2 && !(storySite&&nearSite(x,z,.61)) && !(dressed&&keepOpen(x,z,townRoad,.36)) && !(forestRoad?.dawn?.road && Math.hypot(x-441,z-236)<6) && !(forestRoad&&!townRoad&&z>201.8&&z<219.3&&Math.abs(x-440.57)<1.17)) { const putD = (m, k, sc) => { D.position.set(x, y - 0.02, z); D.rotation.set(0, hq * 6.283, 0); D.scale.setScalar(sc * fade); D.updateMatrix(); m.setMatrixAt(k, D.matrix); m.setColorAt(k, WHITE); };
+        if (fade > 0 && y > 0.02 && FL !== 2 && !(wood&&storySite&&woodPath(x,z)) && !(storySite&&nearSite(x,z,.61)) && !(dressed&&keepOpen(x,z,townRoad,.36)) && !(forestRoad?.dawn?.road && Math.hypot(x-441,z-236)<6) && !(forestRoad&&!townRoad&&z>201.8&&z<219.3&&Math.abs(x-440.57)<1.17)) { const putD = (m, k, sc) => { D.position.set(x, y - 0.02, z); D.rotation.set(0, hq * 6.283, 0); D.scale.setScalar(sc * fade); D.updateMatrix(); m.setMatrixAt(k, D.matrix); m.setColorAt(k, WHITE); };
           if ((b === 4 || b === 9 || b === 5) && hq > 0.8 && nf < 500) putD(ferns, nf++, 0.4 + hq * 0.3); else if (b === 7 && hq > 0.35 && nr < 500) putD(reeds, nr++, 0.6 + hq * 0.4); else if (blooms && t === GRASS && hq > 0.5 && hq < 0.53 && nb < 260) putD(blooms, nb++, 0.5 + hq * 0.5); else if (blooms2 && t === GRASS && hq > 0.6 && hq < 0.62 && nb2 < 200) putD(blooms2, nb2++, 0.45 + hq * 0.4); else if (plants && t === FOREST && hq > 0.3 && hq < 0.37 && np < 200) putD(plants, np++, 0.6 + hq * 0.6); else if (clover && t === GRASS && hq > 0.7 && hq < 0.725 && nc < 300) putD(clover, nc++, 0.6 + hq * 0.5); else if ((b === 5 || b === 4) && hq < 0.12 && ns < 260) putD(shrooms, ns++, 0.45 + hq * 1.6); } }
       // Keep flower-bearing tufts and the first half of each patch at full
       // range. Shorten the rest gradually before skipping their terrain work.
@@ -2812,6 +2816,7 @@ export async function createR3D(G) {
         const range=mobileSurface&&k>=3&&k>=dens*.5 ? 13+(k%3) : RG;
         const fade=clamp((range-d)/4);
         if(fade<=0||tufts.count>=GRASSN||(storySite&&nearSite(x,z,.31))||(dressed&&keepOpen(x,z,townRoad,.14)))continue;
+        if(wood&&storySite&&j<=236&&woodPath(x,z))continue;
         if(meadow&&forestRoad.campaign&&!forestRoad.done&&meadowLane(x,z,.32+.12*h2(x,z)))continue;
         if(cart&&onRoad(x,z,.98+.22*h2(i*2.7+k,j*5.1)))continue;
         if(forestRoad&&!townRoad&&z>201.8&&z<219.3&&Math.abs(x-440.57)<1.04)continue;
@@ -3532,6 +3537,51 @@ export async function createR3D(G) {
     pigeon:()=>FAUNA.pigeon('#95897b')
   };
   const petClear=(x,z)=>animalFooting(x,z)&&G.trailStepClear(x,z);
+  // Roadside thieves use the same culled rigs as travelers. Only their
+  // departure is transient. A reloaded save always uses the settled scene.
+  const thieves=['bend','camp'].map(id=>{
+    const gate=id==='bend',actor=relation(woodPeople[id],gate?6:3,gate?1.04:.98);
+    actor.woodRole=gate?'Toll collector':'Lookout';
+    return {actor,gate,site:woodSites[id],here:false,clock:0,run:0,
+      gesture:{work:gate?'firstToll':'greet',beat:0}};
+  });
+  function woodTraffic(f,px,pz,dt){
+    if(G.streetPaused)dt=0;
+    for(const a of thieves){
+      const {site,actor,gate}=a,dx=px-site.x,dz=pz-site.z,d2=dx*dx+dz*dz;
+      if(d2>10*10&&!a.run){a.here=false;continue}
+      const gone=(gate?f.woods?.corvinFled:f.woods?.dessaFled)===true;
+      let yaw;
+      if(gone){
+        if(!a.here)continue;
+        a.run+=dt;
+        if(a.run>2.55){a.here=false;a.run=0;continue}
+        // Back away from the accusation, then turn down the verge.
+        const dash=Math.max(0,a.run-.32);
+        const across=Math.min(.32,a.run)*.83+dash*3.54;
+        // Both run west before turning north, clear of the water and fire.
+        const turn=Math.max(0,across-a.from-(gate?3.65:2.28));
+        a.x=a.from-across+turn;
+        a.z=a.startZ+Math.min(.2,a.run)*(gate?.72:1.75)-turn;
+        yaw=a.run<.24?0:turn>0?Math.PI:-1.57;
+      }else{
+        const watch=d2<3.5**2;
+        a.clock+=dt;
+        const target=watch?(dx>.36?-.74:.74):.83*Math.sin(a.clock*.88);
+        if(!a.here)a.x=target;
+        const step=Math.max(-dt,Math.min(dt,target-a.x));
+        a.x+=step;
+        a.z=(gate?.51:.78)+.045*Math.cos(a.clock*.85);
+        a.here=true;a.from=a.x;a.startZ=a.z;a.run=0;
+        yaw=watch?Math.atan2(dx-a.x,dz-a.z):Math.atan2(step,.23*dt);
+      }
+      actor.x=(site.x+a.x)*TS;actor.y=(site.z+a.z)*TS;
+      a.gesture.beat=a.clock;
+      const near=!gone&&d2<3.5**2;
+      person(actor,actor.look,actor.x,actor.y,yaw,dt,{height:actor.height,listening:near,
+        chore:near&&(gate||a.clock%5<1.4)?a.gesture:null});
+    }
+  }
   const passers=trailLife.map((route,i)=>({
     route,clear:petClear,pose:{},time:i*2.9,ox:0,oz:0,alarm:0,dwell:0,line:0,greeted:false,graze:0,
     actor:route[1]==='person'?relation(route[0],route[8]):{name:route[0],seed:i}
@@ -3626,6 +3676,7 @@ export async function createR3D(G) {
         f.step===2&&(f.household?.escape||f.dialogueStop==='farewell')&&!f.seen?.farewell||
         f.step===3||f.step===4&&f.line!=null))return;
     const px=P.x/TS,pz=P.y/TS;
+    if(f.away&&woodWorld(f)&&!inWard(f))woodTraffic(f,px,pz,dt);
     const still=Math.hypot(px-lastTrailX,pz-lastTrailZ)<.15*dt;
     lastTrailX=px;lastTrailZ=pz;
     for(const entry of passers){
@@ -7340,6 +7391,12 @@ export async function createR3D(G) {
           if(Math.abs(x-px)>reach+site[3]||Math.abs(z-pz)>reach+site[4])continue;
           clearance.box(x,z,site[3],site[4],hRaw(x,z),obstacleHeight[name]);
         }
+        if(!city&&woodWorld(chapter)&&pz>190&&pz<250){
+          for(const p of woodBounds){
+            if(p.rail&&chapter.woods?.corvinFled===true)continue;
+            if(Math.abs(px-p.x)<reach+p.w&&Math.abs(pz-p.z)<reach+p.d)clearance.box(p.x,p.z,p.w,p.d,hRaw(p.x,p.z),p.h);
+          }
+        }
         if(!city&&chapter.campaign&&!chapter.done&&pz>235&&pz<266){
           for(const p of meadowFootprints)clearance.box(p.x,p.z,p.w,p.d,hRaw(p.x,p.z),p.h);
         }
@@ -7377,7 +7434,7 @@ export async function createR3D(G) {
         const objects=world.grid[id];
         for(let n=0;n<objects.length;n++){
           const o=objects[n],tree=o.type==='tree';
-          if((!tree&&o.type!=='rock')||o.gone||o.down||(!city&&chapter?.campaign&&!chapter.done&&meadowClutter(o))||city&&wardClutter(o)||wild&&(clearingClutter(o)||outlandClutter(o)))continue;
+          if((!tree&&o.type!=='rock')||o.gone||o.down||(!city&&woodWorld(chapter)&&woodClutter(o))||(!city&&chapter?.campaign&&!chapter.done&&meadowClutter(o))||city&&wardClutter(o)||wild&&(clearingClutter(o)||outlandClutter(o)))continue;
           const x=o.x/TS,z=o.y/TS,r=tree?.145:Math.max(.25,o.r/TS||0);
           clearance.box(x,z,r,r,hRaw(x,z),tree?2.9:r*2);
         }
@@ -8007,7 +8064,7 @@ export async function createR3D(G) {
           }
           continue;
         }
-        if(obj.userData.tracks)obj.userData.tracks(G.P,chapter,t,G.gentle,chars.get(G.P)?.ch,G.clock.day);
+        if(obj.userData.tracks)obj.userData.tracks(G.P,chapter,t,G.gentle,chars.get(G.P)?.ch,G.clock.day,dt);
         // Story props already selected their visible state before traversal.
         if(obj.userData.path||obj.userData.chapterProp)continue;
         const dx=obj.position.x-lensX,dz=obj.position.z-lensZ;

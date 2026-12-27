@@ -18,6 +18,8 @@ import {fieldGuard,guardCost} from './eclipse/field-guard.js';
 import {stroke,advanceStroke,registerContact,impact} from './eclipse/contact.js';
 import {morningPractice,postStroke,canStrike,strikePost,humNotes} from './eclipse/red-post.js';
 import {trackIndex,walkBack,listenAgain,railHare,hareClock} from './eclipse/echoes.js';
+import {woodSolid,woodClutter,quietVerge} from './eclipse/woodland-layout.js';
+import {woodWorld,underRack,woodActions,workWoods} from './eclipse/woodland.js';
 import {meadowClutter,meadowSolid} from './eclipse/meadow-layout.js';
 import {bankAction,workBank,braid,bridgeMemory,cordHint} from './eclipse/reedbank.js';
 import {meadowActions,workMeadow,quietMeadow,underMeadowEaves} from './eclipse/meadow-stops.js';
@@ -511,11 +513,12 @@ function nearObjects(x, y, rad, fn) {
   const i0 = Math.max(0, Math.floor((x - rad) / T)), i1 = Math.min(N - 1, Math.floor((x + rad) / T));
   const j0 = Math.max(0, Math.floor((y - rad) / T)), j1 = Math.min(N - 1, Math.floor((y + rad) / T));
   const wild=FLOOR===1&&i1>=370&&inClearing(P.stats.lostForest);
+  const woods=FLOOR===1&&j1>=202&&j0<=236&&i1>=432&&i0<=450&&woodWorld(P.stats.lostForest)&&!inWard(P.stats.lostForest);
   const glade=FLOOR===1&&j1>=245&&j0<=259&&i1>=429&&i0<=451&&P.stats.lostForest?.campaign&&!P.stats.lostForest.done&&!inWard(P.stats.lostForest);
   const clearing=FLOOR===1&&forestQuery(i0,i1,j0,j1)&&inClearing(P.stats.lostForest);
   const ward=FLOOR===1&&i1>=409&&i0<=424&&inWard(P.stats.lostForest);
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) for (const o of world.grid[j * N + i]) {
-    if(!(glade&&meadowClutter(o))&&!(wild&&outlandClutter(o))&&!(ward&&wardClutter(o))&&!(clearing&&clearingClutter(o)))fn(o);
+    if(!(woods&&woodClutter(o))&&!(glade&&meadowClutter(o))&&!(wild&&outlandClutter(o))&&!(ward&&wardClutter(o))&&!(clearing&&clearingClutter(o)))fn(o);
   }
 }
 let swimPass = false; const SWIM_FLOORS = new Set([1, 3]); // the hero (and only the hero) may swim on these floors
@@ -537,6 +540,7 @@ let siteHit, siteWorld;
 function blocked(x, y, r, hop) {
   if(FLOOR===1&&y>245*T&&y<258*T&&P.stats?.lostForest?.campaign&&!P.stats.lostForest.done&&
      meadowSolid(x/T,y/T,r/T)&&!inWard(P.stats.lostForest))return true;
+  if(FLOOR===1&&y>202*T&&y<236*T&&woodSolid(x/T,y/T,r/T,P.stats?.lostForest?.woods?.corvinFled===true)&&woodWorld(P.stats?.lostForest)&&!inWard(P.stats.lostForest))return true;
   if(FLOOR===1&&inClearing(P.stats?.lostForest)&&outlandHit(x/T,y/T,r/T))return true;
   if(FLOOR===1&&P.stats?.lostForest?.campaign&&rockHit(x/T,y/T,r/T))return true;
   if(FLOOR===1&&!HUNT?.climbing()&&cedarHit(P.stats?.lostForest,x/T,y/T,r/T))return true;
@@ -3417,7 +3421,7 @@ function updateSurvival(dt) {
   else dw = cold ? -0.6 : 1.4;
   // Dry wool at the wayside stops exposure and takes the chill off.
   // This isn't a campfire and grants neither the fire heal nor the rested buff.
-  if(!fire&&FLOOR===1&&!G3.indoor&&underMeadowEaves(P.stats.lostForest,P.x/T,P.y/T))
+  if(!fire&&FLOOR===1&&!G3.indoor&&(underMeadowEaves(P.stats.lostForest,P.x/T,P.y/T)||underRack(P.stats.lostForest,P.x/T,P.y/T)))
     dw=Math.max(dw,P.warm<65?2:0);
   if(dw<0)dw*=exposure;
   if (dw < 0 && trait==='hardy') dw *= .75;
@@ -3717,7 +3721,7 @@ async function chatWith(name,greeting){
 function useMore(first) {
   if(CH.cottageWalk||first.entry)return [];
   const out=nearbyActions(first);
-  if(first.meadow&&out.length>=2)return out.slice(0,2);
+  if((first.meadow||first.woods)&&out.length>=2)return out.slice(0,2);
   if(first.listenBug||first.sequence||USE_SOLO.has(first.k))return out;
   const other=first.care?!ROOM.chapter&&chatNeighbor():petAction();
   if(other&&!out.some(a=>useKey(a)===useKey(other)||other.animal&&a.animal))out.push(other);
@@ -3910,6 +3914,12 @@ function meadowOffers(){
   if(P.x<430*T||P.x>450*T||P.y<246*T||P.y>255*T||!roadsideHands()||HUNT?.onRoad())return noStops;
   return meadowActions(P.stats.lostForest,P.x/T,P.y/T,clock.day);
 }
+function woodOffers(){
+  if(P.x<433*T||P.x>450*T||P.y<202*T||P.y>237*T)return noStops;
+  const f=P.stats.lostForest;
+  if(!exploringEclipse()||!roadsideHands()||HUNT?.onRoad()||rivals.fighting||fieldEventActive(f))return noStops;
+  return woodActions(f,P.x/T,P.y/T,clock.day,P.inv.berry||0);
+}
 function carvingAction(){
   const f=P.stats.lostForest;
   if(!roadsideHands())return;
@@ -4088,6 +4098,9 @@ function useAction() {
     if(useOk(a))return a;
   }
   if(chapter?.campaign&&!useSkip){const chat=chatNeighbor();if(chat)return chat}
+  { const stop=woodOffers().find(useOk);
+    // Crouched beside your own companion, Care keeps the main button.
+    if(stop){const friend=P.stance&&petAction();return useOk(friend)?friend:stop} }
   const roaming=exploringEclipse(), tale=G3.eclipseTerrain;
   if(!tale){ const cb = !boss && !P.car && CAB.nearCab(); if (cb) { const _a = { k: 'Get in', cb, sub: 'Your Aozora Cab' }; if (useOk(_a)) return _a; } }
   const gate = nearest('gate', P.x, P.y, 28);
@@ -4296,6 +4309,19 @@ function use(a0) {
     if(result.berries)give('berry',result.berries,P.x,P.y-14);
     else sfx(a.meadow==='eat'?'pickup':'rustle');
     toast(result.line,6000);save();renderUsePrompt();return;
+  }
+  if(a.woods){
+    if(!woodOffers().some(o=>o.woods===a.woods))return;
+    const result=workWoods(P.stats.lostForest,P.x/T,P.y/T,clock.day,a.woods,P.inv.berry||0);
+    if(!result)return;
+    if(result.xp)gainXP(result.xp);
+    if(result.cost){P.inv.berry-=result.cost;renderInv()}
+    if(result.berries)give('berry',result.berries,P.x,P.y-14);
+    else if(result.cost)sfx('pickup');
+    else if(a.woods==='bluff')sfx('chop');
+    else if(a.woods==='thanks'||a.woods==='slate')sfx('page');
+    else sfx('rustle');
+    toast(result.line,6000);save();useMoreT=0;renderUsePrompt();return;
   }
   if(a.plank){
     if(carvingAction()?.plank!==a.plank)return;
@@ -7923,7 +7949,7 @@ function kidProfile() {
       ['Measures', 'The south meadow, by cord and by step.', n < CH3_AT + 5], ['The bell above the door', n===CH3_AT+6?'Elias wants me to help him hang the bell.':'It rings when the ground starts to open.', n < CH3_AT + 6], ['The northern window', 'Where you go when it rings.', n < CH3_AT + 7]];
   }
   if(!E&&P.stats.trailBonds?.deer?.known)rows.push(['Forest stag','If I keep low, he lets me get a little closer before he runs.']);
-  if(!E&&(f.birds||f.boardSeen||f.trapSeen||f.meadow))rows.push(...birdNotes(f));
+  if(!E&&(f.birds||f.boardSeen||f.trapSeen||f.meadow||f.woods))rows.push(...birdNotes(f));
   if(!E&&c.threadAge)rows.push(['Two back',c.threadAge===12?'I waited for him to put the kettle down. He still had the thread round his finger.':'One pull for wait. Two for safe. Two back for “I heard you.”']);
   if(!E&&c.waved)rows.push(['On the road','I raised my free hand. Elias waved back from the post.']);
   if(!E)for(const kind of ['dog','cat']){
@@ -8315,14 +8341,14 @@ function spawnEnemies(dt) {
   const hostile = enemies.filter(e => e.kind !== 'hare' && dist(e, P) < 340).length, cap = (clock.night ? 9 : 6) + Math.min(3, FLOOR - 1), safeR = world.town ? world.town.r + 24 : 100; let made = 0;
   spawnT = hostile < cap / 3 ? 0.9 : clock.night ? 1.4 : 2.2; if (Math.hypot(P.x - world.spawn.x, P.y - world.spawn.y) < safeR - 60) spawnT = 3;
   const near = k => enemies.filter(e => e.kind === k && dist(e, P) < 320).length;
-  const quiet=FLOOR===1&&quietMeadow(P.stats.lostForest,P.x/T,P.y/T);
+  const quiet=FLOOR===1&&(quietMeadow(P.stats.lostForest,P.x/T,P.y/T)||quietVerge(P.stats.lostForest,P.x/T,P.y/T));
   const tryAt = (kind, pack = 1) => {
     if(quiet&&kind!=='hare')return;
     if (kind === 'wolf' && !clock.night && !daylightPack()) return;
     if (kind !== 'hare' && hostile + made >= cap) return;
     for (let i = 0; i < 8; i++) {
       const a = rand(0, 7), d = rand(150, 230), x = P.x + Math.cos(a) * d, y = P.y + Math.sin(a) * d;
-      if(kind!=='hare'&&FLOOR===1&&quietMeadow(P.stats.lostForest,x/T,y/T))continue;
+      if(kind!=='hare'&&FLOOR===1&&(quietMeadow(P.stats.lostForest,x/T,y/T)||quietVerge(P.stats.lostForest,x/T,y/T)))continue;
       const t = world.tileAt(x, y);
       if (!walkable(x, y) || Math.hypot(x - world.spawn.x, y - world.spawn.y) < safeR || nearWard(x,y,4) || nearFire(x, y, 30) || inRoom(x, y) || wallAt(x, y, 10) || SITE.roadNear(x / T, y / T, kind === 'hare' ? 1 : 3)) continue; /* the roads between towns stay clear */
       if (kind === 'hare' && t !== GRASS && t !== SNOW) continue;
@@ -9544,6 +9570,7 @@ function updateCritters(dt) {
 // Titles belong to local roles. Never infer authority from a peer's display name.
 const householdTitles=new Map([['Elias','Forest Keeper'],['Sen','Examiner'],['Elena','Healer']]);
 function localRole(e){
+  if(e.woodRole)return e.woodRole;
   if(e.npc){
     const office=P.stats.lostForest?.college&&termCast.get(e.id)?.role;
     return (exploringEclipse()&&roadTraders[e.id]?.role)||(office&&office.split(' · ').pop())||
@@ -10847,6 +10874,10 @@ function useLabel(a) {
   if(a.winter)return [a.k,a.sub,a.sub.startsWith('Ring')?'bell':'hand'];
   if(a.chatWith)return [a.k,a.sub,'talk'];
   if(a.bout)return [a.k,a.sub,'sword'];
+  if(a.woods){
+    const icon=a.k==='Read'||a.k==='Inspect'?'book':a.k==='Listen'||a.k==='Call bluff'||a.k==='Confront'?'talk':'bag';
+    return [a.k,a.sub,icon];
+  }
   if(a.bank||a.meadow)return [a.k,a.sub,'bag'];
   if(a.bird||a.plank)return [a.k,a.sub,'book'];
   if(a.animal)return [a.k,a.sub,'paw'];
@@ -11388,8 +11419,9 @@ const BUS = classic?.initBus({ P, T, N, world: () => world, floor: () => FLOOR, 
 const routePlanner = createRoutePlanner();
 function navigationProfile(mode) {
   const f=P.stats.lostForest, clear=!!inClearing(f), sites=siteWorld===world&&siteHit;
-  const trails=FLOOR===1?forestTrails(mode,f,{chased:HUNT?.onRoad(),version:[clear,sites],
-    extra:(x,z,r)=>clear&&outlandHit(x,z,r)||!!sites&&sites(x,z,r)}):null;
+  const woodland=woodWorld(f)&&!inWard(f),open=woodland&&f.woods?.corvinFled===true;
+  const trails=FLOOR===1?forestTrails(mode,f,{chased:HUNT?.onRoad(),version:[clear,sites,woodland,open],
+    extra:(x,z,r)=>woodland&&woodSolid(x,z,r,open)||clear&&outlandHit(x,z,r)||!!sites&&sites(x,z,r)}):null;
   return routePlanner(world, FLOOR, bridgeSet, wallSet, mode, trails);
 }
 // The field book draws the same trail-first way as the GPS.
@@ -12733,6 +12765,7 @@ function restoreTrailScene(f){
 function recoverStoryPosition(f){
   // Older saves can sit under newly built scenery, even on a detour.
   if(FLOOR===1&&f?.campaign&&!f.done&&!inWard(f)&&meadowSolid(P.x/T,P.y/T,4/T))return unstick();
+  if(FLOOR===1&&woodWorld(f)&&!inWard(f)&&woodSolid(P.x/T,P.y/T,4/T,f.woods?.corvinFled===true))return unstick();
   if(FLOOR!==1||!f?.campaign||f.away||f.done)return false;
   const ward=inWard(f),child=f.child&&!f.child.done;
   if(!ward&&!child&&!earlyTrail(f))return false;
