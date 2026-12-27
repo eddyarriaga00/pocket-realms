@@ -18,6 +18,7 @@ import {fieldLeg} from '../eclipse/first-class.js';
 import {collegeActions} from './college-action.js';
 import {railAction} from './rail-action.js';
 import {ford,deckLift} from '../eclipse/ford.js';
+import {waysideTea} from './wayside-tea.js';
 import {walkingPitcher} from './laundry.js';
 import {makeWardArrival} from './ward-arrival.js';
 import {frameAdmission,makeAdmission} from './admission.js';
@@ -3931,7 +3932,7 @@ export async function createR3D(G) {
   let pineRoad,roadLamp;
   const echoTrails=[];
   const benches=[];
-  let wardArrival,wardWater;
+  let wardArrival,wardWater,teaGift,waysidePost;
   let refuge=null, bucket=null;
   // Only build the shore pieces on approach. The wreck and landing each
   // use a single geometry, even when viewed from the headland above.
@@ -4721,7 +4722,9 @@ export async function createR3D(G) {
     if(wardWater)wardWater.jug.visible=false;
     if(rinsePail)rinsePail.visible=false;
     const toRail=opening?.step===5&&carryingPail(opening)&&!P.mount&&!shot?.rail;
-    const carryingWater=opening?.dawn&&opening.campaign&&(opening.step===12||toRail)&&opening.age===12&&
+    if(teaGift)teaGift.flask.visible=false;
+    const toLamp=opening?.step===4&&opening.edition===1&&!P.mount;
+    const carryingWater=opening?.dawn&&opening.campaign&&(opening.step===12||toRail||toLamp)&&opening.age===12&&
       !opening.done&&!opening.away&&!opening.interlude&&opening.line==null&&!busy&&
       !G.indoor&&!P.dead&&!P.stance&&!P.car&&!P.sit&&!P.riding&&!P.workout&&!P.art&&!P.pk&&
       !rideBoard&&!touchingPet&&!G.fieldGuard&&!G.roadRing?.joined&&!G.fishing&&!G.casting&&!G.swim&&
@@ -4805,10 +4808,22 @@ export async function createR3D(G) {
       reach(me.ch,'R',fordWrist.set(x+.17,y-.03,z+.1),press*(1-T.MathUtils.smoothstep(cedar,.41,.6)),fordPole.set(.55,.3,.3));
       reach(me.ch,'L',fordWrist.set(x-.18,y,z+.075),press*(1-T.MathUtils.smoothstep(cedar,.49,.67)),fordPole.set(-.55,.3,.3));
     }
-    if(carryingWater&&me&&toRail)walkPail(me.ch);
+    if(carryingWater&&me&&toLamp){
+      teaGift??=waysideTea(scene);
+      teaGift.walk(me.ch,G.gentle);
+    }else if(carryingWater&&me&&toRail)walkPail(me.ch);
     else if(carryingWater&&me){
       wardWater??=walkingPitcher(scene);
       wardWater.carry(me.ch,G.gentle);
+    }
+    if(room?.L?.morningTea){
+      teaGift??=waysideTea(scene);
+      const giver=room.L.house.people.length?chars.get(lily)?.ch:null;
+      teaGift.table(roomFx.g.position,giver,G.gentle?2:shot?.elapsed||0);
+    }else if(waysidePost?.visible&&!G.indoor&&opening?.step===5&&opening.age===12&&opening.campaign&&
+        opening.edition===1&&opening.dawn&&!opening.done&&opening.line==null&&(opening.cuts||0)<3&&!opening.winter?.active&&!opening.seen?.mareWater){
+      teaGift??=waysideTea(scene);
+      teaGift.leave(waysidePost);
     }
     if(lampEscort&&me){
       if(opening.seen.rest==='shoulder'){
@@ -7438,6 +7453,7 @@ export async function createR3D(G) {
       keepersLoading=true;
       import('./keepers.js').then(m=>{keepersDraw=m.cast(scene,gy,glowTex)}).catch(e=>console.warn('Keeper render unavailable',e));
     }
+    waysidePost=null;
     if(forestGroup.visible){
       for(const obj of forestGroup.children){
         if(obj.userData.district){
@@ -7483,6 +7499,7 @@ export async function createR3D(G) {
           if(sightY>obj.position.y+1.56)obj.visible=true;
         }
         if(obj.userData.wayside){
+          waysidePost=obj;
           if(inspect==='lamp'||inspect==='coat'||inspect==='rolls'||inspect==='repair'||frameChild?.flint)obj.visible=true; /* the lamp never fades out of its own scene */
           else if(chapter.step===2&&chapter.household?.escape&&
             Math.hypot(obj.position.x-px,obj.position.z-pz)<.54)obj.visible=false;

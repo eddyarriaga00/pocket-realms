@@ -40,7 +40,9 @@ const assert=require('node:assert/strict');
       if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/'+id+'-'+name+'.jpg'});
     };
     await p.goto((process.env.BASE||'http://127.0.0.1:8203')+'/play.html');
+    const hasTea=()=>p.evaluate(()=>__r3.scene.getObjectByName('Wayside tea')?.visible===true);
     await start();await snap('start');
+    if(id==='morning'||id==='winter')assert.equal(await hasTea(),id==='morning');
     if(id!=='term'){
       assert.deepEqual(await p.evaluate(()=>{
         const buttons=['bCrouch','bAtk','bEat','bTonic'];
@@ -58,6 +60,7 @@ const assert=require('node:assert/strict');
     if(id==='morning'){
       await p.waitForFunction(()=>__game.P.stats.lostForest.cuts===2);
       await p.reload();await start();
+      assert.ok(await hasTea());
       assert.match((await read()).goal,/2 *\/ *3/);
       await p.evaluate(()=>__game.openJournal('story'));
       const note=await p.innerText('#jBody .jnow');
@@ -73,7 +76,9 @@ const assert=require('node:assert/strict');
       await p.waitForTimeout(320);await p.tap('#bAtk');
     }
     await p.waitForTimeout(750);await snap('hit');
+    if(id==='morning')assert.equal(await hasTea(),false);
     await p.reload();await start();await snap('return');
+    if(id==='morning')assert.equal(await hasTea(),false);
     const result=await read();
     assert.equal(result.awake,true);
     assert.equal(result.xp,26);

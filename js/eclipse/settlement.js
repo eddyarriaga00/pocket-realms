@@ -229,7 +229,7 @@ export function roadLine(f){
         (m.farewell==='wick'?' Outside, the lamp burns with a white flame.':'')+
         (f.promise==='home'?' “I got home, Elias,” you whisper.':'')+
         (f.household?.peel===3?' Your fingers still smell of orange peel.':'')],
-      ['home','Lily',(witness?witness==='Lily':h.escapeItem==='mitten')?'“You kept my mitten. Remember how we counted in the cellar? Take his tea to the lamp. Then try three cuts at the red post. I’ll watch the gate.”':'“Mum and Dad went south for medicine. I’ll watch the gate. Take his tea to the lamp. Practice three cuts at the red post before you find Kasumi.”']
+      ['home','Lily',(witness?witness==='Lily':h.escapeItem==='mitten')?'“You kept my mitten. Remember how we counted in the cellar? Leave this flask of tea at the lamp for the next traveller. I’ll watch the gate while you try three cuts at the red post.”':'“Mum and Dad went south for medicine. Leave this flask of tea at the lamp for the next traveller. I’ll watch the gate while you try three cuts at the red post.”']
     ][f.line];
     case 6:return [
       ['study','The road south','You tuck '+(f.study==='healing'?'the anatomy notes':f.study==='bridge'?'the bridge drawings':'Elias’s notes')+' inside your coat. On the board lies a single curl of pear skin.'],

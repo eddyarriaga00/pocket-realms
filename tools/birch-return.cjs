@@ -75,6 +75,39 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     console.log(name,'start',await state());
     if(name==='tea'||name==='west'){
       if(name==='tea')await walk('w','leave tea');
+      const flask=async where=>{
+        const state=await page.evaluate(async()=>{
+          for(let i=0;i<5;i++)await new Promise(requestAnimationFrame);
+          const {scene,T,camera,chars}=__r3;
+          const meshes=[];
+          scene.traverseVisible(o=>{if(o.name==='Wayside tea')meshes.push(o)});
+          if(meshes.length!==1)return {count:meshes.length};
+          const tea=meshes[0],pos=tea.getWorldPosition(new T.Vector3());
+          const hand=chars.get(__game.P).ch.bones['DEF-handR'];
+          const grip=hand.localToWorld(new T.Vector3(0,.09,.02));
+          const loop=tea.localToWorld(new T.Vector3(0,.192,0));
+          const top=loop.clone().project(camera),centre=pos.clone().project(camera);
+          const lily=[...chars].find(([a])=>a.name==='Lily')?.[1].ch;
+          const palm=lily?.bones['DEF-handR'].localToWorld(new T.Vector3(0,.09,.02));
+          const contact=pos.clone().add(new T.Vector3(-.028,-.013,-.073));
+          const depth=pos.z-(__game.room.view()?.y||0);
+          return {where:tea.userData.place,depth,reach:palm?.distanceTo(contact),gap:grip.distanceTo(loop),x:pos.x,z:pos.z,
+            screen:[centre.x,centre.y,top.y],wep:__game.P.wep};
+        });
+        assert.equal(state.where,where==='offer'?'table':where,JSON.stringify(state));
+        if(where==='offer'){
+          assert.ok(Math.abs(state.depth-4.395)<.006,'Lily slides the flask forward '+JSON.stringify(state));
+          assert.ok(state.reach<.045,'Lily touches the flask '+JSON.stringify(state));
+          assert.ok(Math.abs(state.screen[0])<.88&&state.screen[2]<.9);
+        }
+        if(where==='hand'){
+          assert.ok(state.gap<.018,'Hand on the loop '+JSON.stringify(state));
+          assert.equal(state.wep,'blade');
+        }
+        if(where==='lamp')assert.ok(Math.hypot(state.x-439.5,state.z-210.5)<.5);
+      };
+      await flask('hand');await shot('carrying');
+      assert.doesNotMatch(await page.innerText('#subs'),/Reed cutter|Hired Hand/i);
       await use('Leave tea');
       await page.waitForSelector('#forestScene p');
       assert.equal((await read()).step,5);
@@ -105,6 +138,8 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
           });
           assert.equal(owl,name==='west','only bring back the flour owl after the cloth choice');
         }
+        if(index)await page.waitForTimeout(1200);
+        await flask(index?'offer':'table');
         await shot(index?'lily':'cup');
       };
       const visibleCups=async()=>page.waitForFunction(width=>{
@@ -131,6 +166,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       await next();
       assert.equal(await page.evaluate(()=>__game.room.inside),false);
       assert.match(await page.innerText('#quest'),/Practice Eclipse/i);
+      await flask('lamp');await shot('left');
       if(!wide){
         // Carry a partial lesson through an optional memory, a reload
         // indoors, a second reload off the trail, and the change of season.

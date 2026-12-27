@@ -13998,8 +13998,9 @@ function morningTea(){
   if(ROOM.inside)return;
   ROOM.enter({kind:'keeperHome',cutaway:true,morning:true,o:{type:'chapter',door:{x:P.x,y:P.y}}});
   if(ROOM.chapter!=='keeperHome')return;
-  const room=ROOM.view(),shot={action:'morningTea',snap:true,at:{}};
+  const room=ROOM.view(),shot={action:'morningTea',snap:true,at:{},elapsed:P.stats.lostForest.line===1?2:0};
   const lily=room.L.house.people[0];
+  lily.z=4.08;
   const said=P.stats.lostForest.child?.said;
   room.L.morningTea={i:1,lv:[.70,.75],turned:!!said?.turnedCup,served:true,older:true,shared:false,
     cloth:said?.lastSupper==='rag'};
@@ -14010,9 +14011,9 @@ function morningTea(){
     // Start with an empty place. A cold resume on Lily's reply bypasses the first shot.
     room.L.house.people=index?[lily]:[];
     lily.talking=index===1;
-    shot.at.x=room.x+4.4;shot.at.y=room.y+(index?3.92:5.48);
-    Object.assign(shot,{id:'morning-tea-'+index,y:index?1.12:1.24,yaw:index ? .42 : 1.97,
-      pitch:index ? .39 : .32,dist:index?1.08:2.48,fitAspect:index?0:.66});
+    shot.at.x=room.x+4.4;shot.at.y=room.y+(index?4.20:5.48);
+    Object.assign(shot,{id:'morning-tea-'+index,y:index?1.12:1.24,yaw:index ? .67 : 1.97,
+      pitch:index ? .34 : .32,dist:index?1.28:2.48,fitAspect:index?0:.66});
   }};
 }
 // Both the short Supper route and the playable spoon task lead here.
@@ -14502,12 +14503,12 @@ const G3 = {
   greetTraveler(name,line,turn=0){
     if(paused||talkNpc||cine||!SET.chatter||$('#toast').classList.contains('on')||
        $('#subs').childElementCount||document.getElementById('siteBanner')||document.getElementById('chapCard'))return false;
-    // Leave the signal, rescue and alarm audible. Explicit Chat and
+    // Leave the signal, morning walk, rescue and alarm audible. Explicit Chat and
     // greetings on a detour still work.
     const f=P.stats.lostForest;
     if(inForestChapter()&&f.dawn&&!childActive()&&(
       (f.step===0&&f.dawn.road)||(f.step===1&&!f.supperWalk)||
-      f.step===2||(f.step===8&&!f.seen?.rest)
+      f.step===2||(f.age===12&&f.edition===1&&f.campaign&&f.step===4)||(f.step===8&&!f.seen?.rest)
     ))return false;
     const title=standing(P);
     const remembered=familiarGreeting(name,P.stats,turn);
@@ -14749,6 +14750,13 @@ const G3 = {
     }
     if(page?.roomShot&&ROOM.chapter){
       const shot=page.roomShot;
+      // Simulation time is stopped on dialogue pages. Hold Lily's hand in
+      // place through an interruption and resume a saved reply at rest.
+      if(shot.action==='morningTea'&&shot.id==='morning-tea-1'&&shot.elapsed<2){
+        const now=performance.now();
+        if(!document.hidden)shot.elapsed+=Math.min(.08,(now-(shot.last??now))*.001);
+        shot.last=now;
+      }
       if(shot.action==='winterCare'||shot.action==='supper'){
         shot.elapsed=Math.max(0,(performance.now()-page.pageStart)*.001);
         if(shot.cue!=null&&shot.elapsed>=shot.cue){
