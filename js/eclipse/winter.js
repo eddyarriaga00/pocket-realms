@@ -194,6 +194,7 @@ export function winterNotes(f){
   return food+'<article class="jentry"><h3>First winter · '+w.index+' / '+quests.length+'</h3>'+
     (basketPending(w)&&available(f)?'<p>There’s a covered basket at the wayside lamp. Unwrap it before you finish The black edge.</p>':'')+
     gift+
+    (f.campaign&&f.edition===1&&f.mode!=='hardcore'&&(w.index||w.step||w.active)?'<p>What you learn this winter may come back to you.</p>':'')+
     (available(f)&&q?'<h3>'+q[0]+'</h3><p>'+q[1]+'</p>'+(q[2][w.step]?'<p>'+winterHint(q[2][w.step],w)+'</p>':'')+button('toggle',w.active?'Pause this task':w.step||w.beat?'Resume this task':'Begin this task')+
     (f.dawn?'<p>Pause anytime. Pack at the cottage '+(f.seen?.railHome&&f.mode!=='hardcore'?'when you’re ready':'after bringing Kasumi home')+'. Leaving ends unfinished errands.</p>':
     '<p>Pause anytime. Rest at the cottage to leave childhood and end unfinished tasks.</p>'):'')+entries+'</article>';

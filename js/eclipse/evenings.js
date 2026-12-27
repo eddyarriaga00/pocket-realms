@@ -2,6 +2,7 @@ import {parcelOffer,deliver} from './ward-memory.js';
 import {addBonds,helpFrom,finishBond,invitation} from './arlen-bonds.js';
 import {gainTrust} from './cellar.js';
 import {insert} from './insert.js';
+import {brothTip} from './winter-memories.js';
 import {practiceCut} from './precision.js';
 
 // Optional visits never advance the main story cursor. Promises also persist between stops.
@@ -228,7 +229,8 @@ export function visit(f,list,sound,exit,checkpoint){
       '“I washed the herbs for you. Bruise the leaves and stir them in off the heat.”'):
       race?'“A tie at the post. Three harder questions to settle it. Ready?”':
       school&&help==='study'?'“I’ll give you a clue for each sum. Three clean answers for the extra mark.”':
-      id==='mend'&&help==='teach'?'Leo sets his rasp beside yours. “Let me see how. Head first, then the wedge, then test it?”':tip+v.hint;
+      id==='mend'&&help==='teach'?'Leo sets his rasp beside yours. “Let me see how. Head first, then the wedge, then test it?”':
+      (id==='broth'&&brothTip(f))||tip+v.hint;
     page(person,title,hint);
     const status=document.createElement('strong');
     el('p').after(status);

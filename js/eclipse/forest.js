@@ -18,6 +18,7 @@ import {heroIcon,ages,wardStage} from './growth.js';
 import {childGoal,CHILD,MARE,KUMO_RAIL} from './childhood.js';
 import {passage,awakening,schoolMark,sealReady,lampPaving} from './passage.js';
 import {stations,available,winterGoal} from './winter.js';
+import {winterLine} from './winter-memories.js';
 // The clearing is part of the seeded Floor 1 terrain. Coordinates are in tiles.
 export const landmarks=[
   ['cottage',440.5,199.5,2.6,1.86],
@@ -442,7 +443,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
   }
   let finished=false;
   const active=()=>!finished&&d.open&&d.isConnected;
-  const closeup=part.id==='repair'||part.id==='coat'||part.id==='rolls'||part.id==='waymark'||part.id==='snare'||(state.edition===1&&state.step===1&&part===trail[1]);
+  const closeup=part.id==='winterEcho'||part.id==='repair'||part.id==='coat'||part.id==='rolls'||part.id==='waymark'||part.id==='snare'||(state.edition===1&&state.step===1&&part===trail[1]);
   if(closeup)d.dataset.inspect=part.id||'lamp';
   d.setAttribute('aria-label',state.step>=17?'Aetheris':state.step>=10?'The Arlen years':'Eclipse · The Lost Forest');
   d.innerHTML='<img alt=""><article aria-live="polite" aria-atomic="true"><header><small></small><span></span></header><h2></h2><img class="speaker" hidden alt=""><p></p><aside hidden></aside></article><footer></footer>';
@@ -635,6 +636,10 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
     }
     const revision=part===trail[state.step]&&(examLine(state)||seasonLine(state)||familyLine(state)||roadLine(state));
     if(revision)[image,title,line]=revision;
+    // The road and family scenes can replace both the speaker and their line.
+    // Interludes have a separate page cursor and read the original slot here.
+    const memoryId=part===trail[8]?'rescueHome':part===trail[10]?'supper':part.id;
+    line=winterLine(state.winterStory||state,memoryId,title,line);
     if(part.id==='farewell'&&state.line===2&&signal(state))
       line+=signal(state)==='rope'?' You leave room for the second pull until your fingers hurt.':' For a heartbeat the lamp rises above the sill. High as he could.';
     const cine=!closeup;
@@ -692,7 +697,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
       title='Daniel';
     }
     el('small').textContent=when;
-    el('header span').textContent=part.id==='child' && part.lines.length===1
+    el('header span').textContent=(part.id==='child'||part.id==='winterEcho') && part.lines.length===1
       ? '' : (state.line+1)+' / '+part.lines.length;
     const speaker=voices.get(title);
     const player=title==='You'&&Number.isInteger(avatar)&&avatar>=1&&avatar<=6;

@@ -1186,3 +1186,50 @@ export function yearProp(id){
   }
   return finish('Arlen '+id);
 }
+
+// At the first supper the open book is foreground, close enough to see
+// Amelia working out a bridge span. Page marks and bread share one draw.
+export function sharedDesk(gift){
+  const {place,rod,finish}=workshop();
+  const ink=0x422c35,red=0x8d3036;
+  const stroke=(x,z,u,v,color=ink,r=.004)=>rod([x,.144,z],[u,.144,v],r,color,r,4);
+  for(const side of [-1,1]){
+    stroke(.07*side,.25,.43*side,.25,red);
+    for(let i=0;i<3;i++)stroke(side*(.087+i*.035),.206,side*(.107+i*.035),.206);
+  }
+  // An arch, a ruled baseline, and the seven posts at the ends of six spans.
+  stroke(.068,.08,.44,.08);
+  for(let i=0;i<=6;i++){
+    const x=.08+i*.058;
+    stroke(x,.106,x,.02);
+    if(i)stroke(x-.058,.009-.135*Math.sin((i-1)*Math.PI/6),x,.009-.135*Math.sin(i*Math.PI/6),red,.006);
+  }
+  for(let j=0;j<5;j++){
+    const z=.113-j*.066;
+    for(let i=0;i<3;i++){
+      const x=-.42+i*.108;
+      stroke(x,z,x+.043+.012*Math.sin(i*8+j),z);
+      stroke(x+.014,z-.011,x+.028,z+.009);
+    }
+  }
+  stroke(-.13,-.19,-.09,-.16,red);
+  stroke(-.09,-.16,-.06,-.227,red);
+  place(new T.BoxGeometry(.086,.012,.159),red,-.126,.087,.41);
+  if(gift){
+    const share=gift==='share';
+    for(const side of [-1,1]){
+      const x=share?side*.627:-.82+side*.153,z=share?-.108:.016;
+      const yaw=share?(side<0?Math.PI-.8:.8):side*.25;
+      const bread=new T.SphereGeometry(1,share?8:14,8,Math.PI/2,share?Math.PI:2*Math.PI);
+      place(bread.scale(.145,.093,.128).rotateY(yaw),0xeb963b,x,.064,z);
+      if(share)place(new T.CircleGeometry(1,12).scale(.116,.078,1).rotateY(yaw-Math.PI/2),0xffdf95,x,.063,z);
+      for(let i=-1;i<=1;i++){
+        const dx=share?.068:i*.051,dz=share?i*.045:0;
+        place(new T.SphereGeometry(1,6,4).scale(.009,.005,.034).rotateY(yaw+.37),
+          0xffda86,x+dx*Math.cos(yaw)+dz*Math.sin(yaw),.156-(share?.01:0)-i*i*.006,z+dz*Math.cos(yaw)-dx*Math.sin(yaw));
+      }
+      for(let i=0;i<4;i++)place(new T.IcosahedronGeometry(.009+i*.001),0xf6be76,x-.056+i*.029,.01,z+.175+.033*Math.cos(i*4));
+    }
+  }
+  return finish('Amelia’s bridge · '+(gift||'notes'));
+}

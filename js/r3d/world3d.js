@@ -1624,7 +1624,7 @@ export async function createR3D(G) {
   }
   function roomDraw(dt, t) {
     const v = G.room; if (!v) { if (roomFx) roomFx.g.visible = false; return; }
-    const key=v.key+(v.L.kiln?'|kiln':'')+'|'+(v.title||'')+(v.L.morningTea?(v.L.morningTea.cloth?'|morningCloth':'|morningTea')+(v.L.morningTea.places?'|rim':''):v.L.firstMeal?'|firstMeal':v.L.sendoff?'|sendoff':v.L.house?.family&&v.L.house.alarm?'|breach':v.L.house?.recovery?'|guests':v.L.alone?'|winter':'');
+    const key=v.key+(v.L.kiln?'|kiln':'')+'|'+(v.title||'')+(v.L.morningTea?(v.L.morningTea.cloth?'|morningCloth':'|morningTea')+(v.L.morningTea.places?'|rim':''):v.L.firstMeal?'|firstMeal'+(v.L.studySketch?v.L.deskGift||'notes':''):v.L.sendoff?'|sendoff':v.L.house?.family&&v.L.house.alarm?'|breach':v.L.house?.recovery?'|guests':v.L.alone?'|winter':'');
     if(roomKey!==key){
       if(roomFx){scene.remove(roomFx.g);roomFx.dispose();}
       roomFx=buildRoom(v.L,tm,glowTex,v.title);
@@ -3981,6 +3981,9 @@ export async function createR3D(G) {
   const echoTrails=[];
   const benches=[];
   let wardArrival,wardWater,teaGift,waysidePost;
+  const bellAnswer=[[1.04,'iceChime'],[1.66,'amberChime'],[2.28,'iceChime']];
+  const paintAnswer=[[.51,'rustle'],[2.13,'step']];
+  const tracksAnswer=[[.26,'torch'],[2.06,'step'],[2.47,'step'],[3.16,'step'],[3.59,'step']];
   let refuge=null, bucket=null;
   // Only build the shore pieces on approach. The wreck and landing each
   // use a single geometry, even when viewed from the headland above.
@@ -7191,7 +7194,10 @@ export async function createR3D(G) {
       for(const ring of roomFx.spin)if(ring.userData.bearings)ring.visible=clear;
     }
     const inspect=G.inspect;
-    const gift=inspect==='coat'||inspect==='rolls'||inspect==='repair';
+    const echo=inspect==='winterEcho'?chapter.winter.index:0;
+    const gift=inspect==='coat'||inspect==='rolls'||inspect==='repair'||!!echo;
+    const echoTime=echo?G.inspectSeconds:0;
+    const rekindle=echo===10&&!G.gentle?T.MathUtils.smoothstep(echoTime,.25,.83):1;
     if(G.watchman){
       const {x,z}=roadside.iven,y=gy(x*TS,z*TS);
       const full=G.watchman==='full';
@@ -7209,7 +7215,7 @@ export async function createR3D(G) {
       const taking=!snare&&!tag&&chapter?.step===1&&chapter.line===2 ? chars.get(G.P)?.ch : null;
       const dialogue=document.getElementById('forestScene');
       if(!dialogue.classList.contains('inWorld')){
-        const subject=inspect==='notch'?tally:gift?clearing.getObjectByName(inspect==='rolls'?'WarmRolls':'PinnedCoat'):tag?scene.getObjectByName('HearthToken'):snare?scene.getObjectByName('Wayside hare'):
+        const subject=echo?clearing:inspect==='notch'?tally:gift?clearing.getObjectByName(inspect==='rolls'?'WarmRolls':'PinnedCoat'):tag?scene.getObjectByName('HearthToken'):snare?scene.getObjectByName('Wayside hare'):
           taking?clearing.getObjectByName('Keeper sun • chased brass'):
           clearing.getObjectByName(chapter?.bell==='read'&&chapter.line===1?'Elias • warning inside rim':'BlanketBell');
         if(subject)dialogue.classList.add('inWorld');
@@ -7219,6 +7225,27 @@ export async function createR3D(G) {
       if(tally){
         tally.localToWorld(camera.position.set(-.16,1.347,1.08));
         look=tally.localToWorld(talkAim.set(.039,compact ? 1.033 : 1.13,.068));
+      }else if(echo){
+        // Sightlines along the north path, with an unhurried cut from
+        // the lit wick to the footsteps it brought home.
+        const ease=T.MathUtils.smoothstep,still=G.gentle,wide=camera.aspect>1;
+        const u=still?1:ease(echoTime,0,5.6);
+        if(echo===10&&(still||echoTime>=1.75)){
+          const walk=still?.36:ease(echoTime,1.75,6.6);
+          const roadX=440.5,roadZ=210.1-walk*3.7;
+          const bed=gy(roadX*TS,roadZ*TS);
+          camera.position.set(roadX+.35-.51*walk,bed+(wide?1.43:1.24),roadZ+1.33);
+          const home=still?0:ease(echoTime,4.7,6.65);
+          look=talkAim.set(roadX,bed-.14+1.13*home,roadZ+.27-.37*walk-.83*home);
+        }else if(echo===6){
+          // Begin on the larger sun. Pull back until both fit above the caption.
+          const reveal=still?1:ease(echoTime,.85,3.65);
+          camera.position.set(x+.155-.24*u,y+1.312-.15*u,z+.59+(wide?.66:.48)*reveal);
+          look=talkAim.set(x,y+1.182-(wide?.274:.204)*reveal,z+.16);
+        }else{
+          camera.position.set(x+.82-.48*u,y+2.04+.23*u,z+2.05+.34*u);
+          look=talkAim.set(x+.25+.24*u,y+(wide?1.7:1.79),z+.02);
+        }
       }else if(inspect==='repair'){
         camera.position.set(x+.67,y+1.23,z+.651);
         look=talkAim.set(x+.606,y+(compact?1.037:1.083),z+.161);
@@ -7246,7 +7273,7 @@ export async function createR3D(G) {
         look=talkAim.set(x,y+(reading ? 2.06 : 2.035)-drop,z+(reading ? .45 : .34));
       }
     }
-    if(inspect&&!G.gentle){
+    if(inspect&&!echo&&!G.gentle){
       const age=G.inspectSeconds;
       camera.position.lerp(look,.062*(1-Math.exp(-age/3))+.012*Math.sin(age*.68));
     }
@@ -7650,13 +7677,23 @@ export async function createR3D(G) {
           if(inspect==='lamp'&&chapter.step===1&&chapter.line===2)lightAt(camera.position.x,camera.position.y+.22,camera.position.z,0xffc78b,1.5,3);
           const winter=G.P.stats.lostForest.winter;
           obj.userData.suns.visible=winter?.index>=6;
-          obj.userData.pool.material.opacity=winter?.index>=10?.23:.16;
+          obj.userData.suns.position.y=chapter.campaign&&chapter.edition===1&&chapter.dawn&&chapter.mode!=='hardcore'?-.068:0;
+          if(echo){
+            const page=document.getElementById('forestScene');
+            const events=echo===3?bellAnswer:echo===6?paintAnswer:tracksAnswer;
+            while(page.knocks<events.length&&echoTime>=events[page.knocks][0]){
+              const [at,sound]=events[page.knocks++];
+              if(!document.hidden&&echoTime-at<.4)G.sfx(sound);
+            }
+          }
+          obj.userData.pool.material.opacity=(winter?.index>=10?.23:.16)*rekindle;
           const kf=G.P.stats.lostForest,lit=kf.child&&!kf.child.done?!!kf.child.lit:kf.step>0;
           const {flame,pool}=obj.userData;
-          if(lit)lightAt(obj.position.x,obj.position.y+2.08,obj.position.z,chapter.seen?.farewell==='wick'?'#d5e6ff':'#ffbd79',2.6+nightK*1.9,5.65);
+          if(lit)lightAt(obj.position.x,obj.position.y+2.08,obj.position.z,chapter.seen?.farewell==='wick'?'#d5e6ff':'#ffbd79',(2.6+nightK*1.9)*rekindle,5.65);
           flame.visible=pool.visible=lit;
           const glow=chapter.seen?.farewell==='wick' ? .21 : .32;
-          flame.material.opacity=inspect==='lamp' ? .12 : glow+(G.gentle ? 0 : .018*Math.sin(t*4.3));
+          const lift=echo===3&&!G.gentle?Math.max(0,1-Math.abs(echoTime-1.04)*4,1-Math.abs(echoTime-1.66)*4,1-Math.abs(echoTime-2.28)*4):0;
+          flame.material.opacity=inspect==='lamp' ? .12 : (glow+(G.gentle ? 0 : .018*Math.sin(t*4.3))+.23*lift)*rekindle;
         }
       }
     }
@@ -7702,7 +7739,7 @@ export async function createR3D(G) {
       (storyCamera&&storyCamera.id!=='walk'&&storyCamera.id!=='seq'));
     people(dt,t,storyCamera);
     // During the lift, last frame's wrist can be a whole hand away from the bell.
-    waysidePost?.userData.wayside(chapter,t,G.gentle,P.name,chars.get(P)?.ch,inspect==='repair');
+    waysidePost?.userData.wayside(chapter,t,G.gentle,P.name,chars.get(P)?.ch,inspect==='repair',rekindle);
     springAction(storyCamera);
     if(!railPerformance&&storyCamera?.rail)railPerformance=railAction(scene);
     railPerformance?.(storyCamera,mare,chars.get(P)?.ch,G.gentle);

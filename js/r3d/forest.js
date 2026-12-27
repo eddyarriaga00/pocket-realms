@@ -137,9 +137,15 @@ function bootprints(terrain,frost){
       else scale.set(.37,.4,.4);
       if(paired)for(let i=0;i<memory;i++){
         const child=i<24,j=child?i:i-24,side=j%2?1:-1;
-        const v=j/(child?23:19);
-        soleStamp(i,440.5+(child?.34:-.34)+side*.085+.11*Math.sin(v*5),
-          210.15-v*7.94,side*.1,child?1:1.26);
+        const u=j/(child?23:19);
+        if(f.campaign&&f.edition===1&&f.dawn&&f.mode!=='hardcore'){
+          // The adult slows and crosses in to walk beside the child.
+          const v=child?u:u+.064*Math.sin(u*Math.PI);
+          const path=.11*Math.sin(v*5),sideStep=child?.29:-.34+.21*T.MathUtils.smoothstep(v,.12,.6);
+          soleStamp(i,440.5+sideStep+side*(child?.057:.079)+path,
+            210.15-v*7.94+.024*Math.sin(j*2.1),side*.105-.066*Math.cos(v*5),child?.83:1.26);
+        }else soleStamp(i,440.5+(child?.34:-.34)+side*.085+.11*Math.sin(u*5),
+          210.15-u*7.94,side*.1,child?1:1.26);
       }
     }
     if(!mesh.visible)return;
@@ -1291,6 +1297,8 @@ async function forestCraft(sites){
     if(IceSong)IceSong.visible=f.step===5&&n===6&&!step;
     if(SunTokens){
       sites.beacon.userData.suns.children.forEach(o=>o.visible=false);
+      // Mount below the upper iron band so it does not cross the rays.
+      SunTokens.position.y=f.campaign&&f.edition===1&&f.dawn&&f.mode!=='hardcore'?-.068:0;
       SunTokens.visible=n>=6;
     }
   };
@@ -1494,7 +1502,7 @@ export async function forestSet(terrain,city=false,glowTex,frost={value:0},patch
       const amber=glass?.color.clone(),ember=glass?.emissive.clone();
       let gifts=false,giftDetail,shell,tongue,pending=false,detail,toll,inscription;
       let turnAt,turnFrom=0,tilt=0,wasReading=false;
-      scene.userData.wayside=(f,t,gentle,name,hero,repair)=>{
+      scene.userData.wayside=(f,t,gentle,name,hero,repair,rekindle=1)=>{
         const winter=f.winter;
         if(bell){
           bell.visible=!(f.child&&!f.child.done)&&(f.step===0||(f.step===1&&f.line!=null&&!f.interlude)); /* the bell stays in its tin until Elias hangs it */
@@ -1579,7 +1587,7 @@ export async function forestSet(terrain,city=false,glowTex,frost={value:0},patch
           else if(lit)glass.color.copy(amber);
           else glass.color.setHex(0x254656);
           // The pane also receives the point light and additive flame.
-          glass.emissiveIntensity=!lit ? 0 : !kid&&f.step===1&&f.line!=null ? .44 : white ? .52 : .85;
+          glass.emissiveIntensity=!lit ? 0 : !kid&&f.step===1&&f.line!=null ? .44 : (white ? .52 : .85)*rekindle;
         }
       };
       // Two little brass suns mark the child's reply in Ash on the sill.

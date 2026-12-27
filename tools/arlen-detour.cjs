@@ -12,15 +12,18 @@ const portrait={width:435,height:640},landscape={width:640,height:435};
   p.on('pageerror',e=>errors.push(e.message));
   p.on('console',m=>{if(/frame failed|checkpoint failed|shader error/i.test(m.text()))errors.push(m.text())});
   await p.route('https://**',r=>r.request().url().startsWith(base+'/')?r.continue():r.abort());
-  await p.addInitScript(()=>{
+  const winter=process.argv.includes('--both')?'both':process.argv.includes('--winter')?'share':null;
+  const bread=winter==='share'?/Crumbs stay/:/Two honey rolls/;
+  await p.addInitScript(winter=>{
     const key='pocketrealms.save.v2';
     if(localStorage.getItem(key))return;
     const lostForest={campaign:true,edition:1,age:12,mode:'standard',step:8,line:2,
+      ...(winter&&{winter:{index:10,gift:winter},household:{response:'help'}}),
       seen:{farewell:true,railHome:true},rescue:'straps',dawn:{intro:1,road:1,trust:{Daniel:1}},
       cuts:3,awakened:true,defeated:true};
     localStorage.setItem(key,JSON.stringify({v:3,wv:3,name:'Aster',x:440.4*16,y:210.5*16,hp:100,maxHp:100,
       warm:90,food:90,day:2,floor:1,t:.3,lvl:5,inv:{wood:7},stats:{lostForest}}));
-  });
+  },winter);
   const start=async()=>{
     await p.tap('#start.ready #tapGo',{timeout:90000});
     await p.waitForSelector('body.playing');
@@ -55,6 +58,7 @@ const portrait={width:435,height:640},landscape={width:640,height:435};
     await at(440.5,208.5);
     await use('Lead');
     await line(/handcart/);
+    if(winter)await line(/saw a lamp/);
     await next();
     await line(/Counting with you/);
     await p.setViewportSize(landscape);
@@ -70,6 +74,11 @@ const portrait={width:435,height:640},landscape={width:640,height:435};
     await at(415,205.5);
     await use('Listen');
     await next();
+    if(winter){
+      await line(/Ice, amber, ice/);
+      await p.reload();await start();await line(/Ice, amber, ice/);
+      await shot('leo');
+    }
     await choice(/Teach/);
     await p.waitForSelector('#quest:has-text("A dry roof")');
     const before=await checkpoint();
@@ -88,6 +97,7 @@ const portrait={width:435,height:640},landscape={width:640,height:435};
     await use('Resume story');
     await use('Build');
     await line(/spare coil/);
+    if(winter)await line(/child’s coat/);
     await shot('shelter');
     await choice(/crates/);
     await p.waitForSelector('#quest:has-text("washhouse")');
@@ -97,7 +107,9 @@ const portrait={width:435,height:640},landscape={width:640,height:435};
     assert.equal(await p.evaluate(()=>__game.room.chapter),'washHome');
     await shot('spoons');
     await next();await line(/crate/i);
+    if(winter)await line(bread);
     await p.setViewportSize(landscape);
+    assert.ok(await p.evaluate(g=>!!__r3.scene.getObjectByName('Amelia’s bridge · '+g),winter||'notes'));
     await shot('wide-desk');
     await p.setViewportSize(portrait);
     await p.reload();await start();
@@ -105,7 +117,9 @@ const portrait={width:435,height:640},landscape={width:640,height:435};
     assert.equal(await p.evaluate(()=>__game.room.chapter),'washHome');
     await shot('desk');
     assert.deepEqual(await checkpoint(),['song','teach','raise','straps',{Daniel:1,Elena:1,Lily:1},7,0]);
+    if(winter)await line(bread);
     await next();await line(/infirmary/);
+    assert.doesNotMatch(await p.innerText('#forestScene p'),bread);
     await shot('linen');
     assert.ok(await p.evaluate(()=>!!__r3.scene.getObjectByName('Washhouse basket')));
     await next();

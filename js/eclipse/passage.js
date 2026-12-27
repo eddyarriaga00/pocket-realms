@@ -1,3 +1,4 @@
+import {winterMemories} from './winter-memories.js';
 import {bondNotes} from './arlen-bonds.js';
 import {livedHistory,spoolMemory} from './starts.js';
 import {fieldStop} from './first-class.js';
@@ -118,6 +119,7 @@ export function memories(f){
   const m=f.seen;
   if(!m)return '';
   const notes=[
+    ...winterMemories(f),
     ...bondNotes(f),
     m.larch&&(m.larch==='pitch'?'Elias showed me where the larch keeps its spare glue.':'I made a rubbing of the split larch.'),
     m.waymark&&'Two stars on the back of our last marker. I made the crooked one when I was seven.',

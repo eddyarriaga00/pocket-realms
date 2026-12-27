@@ -1,4 +1,4 @@
-import {laundryProp,supperCloth} from './handcraft.js';
+import {laundryProp,supperCloth,sharedDesk} from './handcraft.js';
 import {makeSupper} from './shelter.js';
 import {bindKeepsakes,winterTable} from './cottage-keepsakes.js';
 import {replyGap} from '../eclipse/thread.js';
@@ -687,7 +687,12 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
         for(const s of [-1,1]){
           box(x+.269*s,h+.053,z,.54,.079,.716,0x582139);
           box(x+.252*s,h+.114,z,.477,.051,.661,ivory);
-          for(let j=0;j<5;j++)box(x+.252*s,h+.146,z-.21+j*.083,.321,.009,.016,edge);
+          if(!L.studySketch||id!=='study')for(let j=0;j<5;j++)box(x+.252*s,h+.146,z-.21+j*.083,.321,.009,.016,edge);
+        }
+        if(L.studySketch&&id==='study'){
+          const notes=sharedDesk(L.deskGift);
+          notes.position.set(x,h,z);
+          g.add(notes);
         }
         rod(x+.79,h+.1,z,.097,.2,0x213052);
         box(x+.85,h+.365,z,.044,.418,.041,ivory,-.37);

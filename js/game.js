@@ -56,6 +56,7 @@ import {objectiveHud} from './eclipse/objective-hud.js';
 import {fieldTip,saveAdvice,guideMemory,morningLandmark} from './eclipse/field-guide.js';
 import {pauseMenu} from './eclipse/pause-menu.js';
 import {heroAge,heroIcon,ageLabel} from './eclipse/growth.js';
+import {deskGift,winterReply} from './eclipse/winter-memories.js';
 import {stations as forestStations,available as winterAvailable,restoreWinter,winterGoal,winterNotes,winterSupplies,useWinterSupply,supplyHealth,updateProvisionCard,basketPending,provisionAmount,advanceWinter,winterComplete} from './eclipse/winter.js';
 import {keepers,nearKeeper,meetKeeper,keeperNotes,guardReady,courier} from './eclipse/keepers.js';
 import {openIntro} from './eclipse/intro.js';
@@ -3689,6 +3690,17 @@ function winterActions(){
 function refreshWinter(){
   useMoreT=0;qtCache=forestGoal();qtT=0;renderQuest();save(true);
 }
+// These cutaways are consequences, never additional quest stages. Commit
+// the errand first so a skip, double tap or reload cannot pay twice.
+function showWinterReply([title,words]){
+  releaseControls();paused=true;
+  forestScene({step:-1,age:12,line:0},()=>{
+    releaseControls();paused=overlayOpen();resetTiming();renderUsePrompt();
+  },()=>{},{
+    id:'winterEcho',action:'Continue',seconds:SET.longMessages?0:7,
+    lines:[['bell',title,words]]
+  },P.look.avatar);
+}
 function completeWinter(input){
   const f=P.stats.lostForest,a=winterGoal(f);
   if(!a)return;
@@ -3698,11 +3710,14 @@ function completeWinter(input){
   const finished=!f.winter.active;
   if(finished)gainXP(18);
   burst(a.x,a.y-13,'#ffe496',12,32,.34);
+  const reply=finished&&a.site==='lamp'&&earlyTrail(f)&&f.dawn&&r3&&
+    !document.getElementById('forestScene')&&winterReply(f);
   if(a.site==='chimes')sfx(['amberChime','iceChime','violetChime'][input]);
-  else sfx(finished?'quest':'ui');
+  else if(!reply)sfx(finished?'quest':'ui');
   document.getElementById('siteBanner')?.remove();
-  toast(message,finished?4200:2200,true);
+  if(!reply)toast(message,finished?4200:2200,true);
   refreshWinter();
+  if(reply)showWinterReply(reply);
 }
 function nearBasket(){
   const f=P.stats.lostForest;
@@ -14395,6 +14410,8 @@ function firstMeal(){
   if(ROOM.chapter!=='washHome')return;
   const room=ROOM.view(),shot={action:'firstMeal',snap:true,at:{}};
   room.L.firstMeal=true;
+  room.L.deskGift=deskGift(P.stats.lostForest);
+  room.L.studySketch=P.stats.lostForest.mode!=='hardcore';
   const actors=room.L.house.people;
   const sister=actors.find(a=>a.name==='Amelia');
   const spoon=P.stats.lostForest.household?.spoon;
@@ -14407,7 +14424,7 @@ function firstMeal(){
     // Hero, Amelia and camera positions in the room's local coordinates.
     const [x,z,ax,az,cx,cz,y,yaw,pitch,dist]=[
       [7.2,6.42,8.24,6.43,7.02,4.62,1.29,.09,.48,3.35],
-      [9.39,6.51,10.63,6.48,10.1,6.88,1.23,-.1,.34,2.81],
+      [9.39,6.51,10.63,6.48,room.L.deskGift?10.31:10.1,6.88,1.23,-.1,.34,2.81],
       [4.43,7.68,3.59,6.73,3.78,7.44,1.26,.48,.4,2.73]
     ][index];
     P.x=(room.x+x)*T;P.y=(room.y+z)*T;
@@ -14415,7 +14432,7 @@ function firstMeal(){
     Object.assign(sister,{x:ax,z:az,talking:index!==0,facing:index!==0});
     speaker.talking=index===0;
     shot.at.x=room.x+cx;shot.at.y=room.y+cz;
-    Object.assign(shot,{id:'first-meal-'+index,y,yaw,pitch,dist});
+    Object.assign(shot,{id:'first-meal-'+index,y,yaw,pitch,dist,fitAspect:index===1&&room.L.deskGift ? .81 : 0});
   }};
 }
 function arlenScene(stop){
@@ -14486,7 +14503,7 @@ function showForest(){
   }
   if(stop){
     // Use a separate page cursor so a stop never triggers a chapter transition.
-    const page={step:-1,line:f.line,age:f.age,dawn:f.dawn,conversations:f.conversations,response:f.household?.response,signalled:f.household?.escape==='safe',practiced:f.household?.practiced,tableAge:f.child?.threadAge,slack:f.household?.slack};
+    const page={step:-1,line:f.line,age:f.age,winterStory:f,dawn:f.dawn,conversations:f.conversations,response:f.household?.response,signalled:f.household?.escape==='safe',practiced:f.household?.practiced,tableAge:f.child?.threadAge,slack:f.household?.slack};
     const scene=stop.id==='farewell'&&page.response?{...stop,gentle:G3.gentle,onPage(index){
       if(index===0){
         P.angle=-Math.PI/2;P.face=faceAngle(P.angle);
@@ -14842,6 +14859,7 @@ const shakeNow = [0, 0];
 let redT = -Infinity; function redLight(cop,x,y) { const now = performance.now(); if (now - redT < 4000) return; redT = now; P.stats.reds = (P.stats.reds || 0) + 1;
   if (WATCH?.red(cop,x,y)) { FEED.event('red'); } else if (!cop) float(P.x, P.y - 30, 'Red light!', '#ff5a7a'); }
 const G3 = {
+  sfx,
   playerOffice(){return childActive()&&childBeat()?.asElias?3:standing(P)?.rank||0},
   fearsHero(e){
     if(!exploringEclipse()||!P.stats.houseWord)return false;
@@ -14914,7 +14932,7 @@ const G3 = {
     const f=P.stats.lostForest;
     if(started&&paused&&f?.step===5){
       const gift=document.getElementById('forestScene')?.dataset.inspect;
-      return gift==='coat'||gift==='rolls'||gift==='repair'?gift:null;
+      return gift==='coat'||gift==='rolls'||gift==='repair'||gift==='winterEcho'?gift:null;
     }
     if(!started||f?.edition!==1||f.step>1)return null;
     if(f.line==null&&!paused)return null;
