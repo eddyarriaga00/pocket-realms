@@ -54,7 +54,10 @@ const { webkit } = require('playwright'),
           floor: 1,
           t: 0.31,
           day: 2,
-          stats: { lostForest },
+          stats: { lostForest, trailBonds: {
+            dog: { adopted: true, name: 'Rowan', order: 'follow', level: 3, signal: 'tap' },
+            cat: { adopted: true, name: 'Moss', order: 'home', level: 3, signal: 'blink' },
+          } },
         }),
       );
     });
@@ -106,7 +109,16 @@ const { webkit } = require('playwright'),
     await tap('Rest');
     assert.equal((await saved()).cottageRest.Rest,true);
     assert.ok(await p.evaluate(()=>__game.P.hp>=72&&__game.P.warm>=73));
-    await spot(7,2.18);
+    await p.evaluate(()=>{__game.P.inv.cooked=2});
+    // Crouch between the companions, then use both actions at the fire.
+    await spot(7,3.5);
+    await p.waitForFunction(()=>__game.ROOM.house.pets.time>6.5);
+    await snap('hearth');
+    await p.tap('#bCrouch');
+    await spot(6.78,2.27);
+    await p.waitForSelector('#bUse:has-text("Care")');
+    await p.waitForSelector('#useMore button:has-text("Warm")');
+    await snap('care-and-warm');
     await p.evaluate(()=>{const {P}=__game;P.hp=P.maxHp;P.warm=100});
     await tap('Warm');
     assert.equal(await p.evaluate(()=>__game.P.stats.lostForest.cottageRest.Warm),undefined);
@@ -114,6 +126,14 @@ const { webkit } = require('playwright'),
     await tap('Warm');
     assert.equal((await saved()).cottageRest.Warm,true);
     assert.ok(await p.evaluate(()=>__game.P.warm>=88));
+    const care=async action=>p.tap('.petBook [data-act="'+action+'"]');
+    await tap('Care');await care('dog');await care('feed');
+    await p.waitForFunction(()=>__game.P.inv.cooked===1);
+    await p.waitForFunction(()=>__game.ROOM.house.pets.dog.response<1.3);
+    await snap('fed');
+    const weapon=()=>p.evaluate(()=>[__game.P.wep,__r3.chars.get(__game.P).ch.wep]);
+    assert.deepEqual(await weapon(),['blade','fist'],'Keep the sword away from the hound');
+    await p.tap('#bCrouch');
     await spot(11.98,4.29);
     await tap('Elias’s bed');await next();
     const bookmark=await saved();
@@ -125,6 +145,18 @@ const { webkit } = require('playwright'),
     await enter();
     assert.equal(await p.evaluate(()=>__game.P.inv.berry),2);
     await p.waitForSelector('#quest:has-text("From his pillow")');
+    await spot(7,3.5);
+    await p.waitForFunction(()=>__game.ROOM.house.pets.time>6.5);
+    if(!await p.evaluate(()=>!!__game.P.stance))await p.tap('#bCrouch');
+    await tap('Care');await care('dog');
+    assert.equal(await p.isDisabled('.petBook [data-act="feed"]'),true);
+    await snap('fed-after-reload');
+    await care('close');
+    assert.deepEqual(await p.evaluate(()=>{
+      const {inv,stats:{trailBonds:b}}=__game.P;
+      return [inv.cooked,b.dog.affection,b.dog.order,b.cat.order];
+    }),[1,1,'follow','home']);
+    await p.tap('#bCrouch');
     await spot(1.3,4.12);
     assert.equal(await p.evaluate(()=>__game.ROOM.action()?.k),undefined);
     await spot(11.98,4.29);await snap('resume-bed');
@@ -146,6 +178,7 @@ const { webkit } = require('playwright'),
     assert.equal(held,pausedAt);
     await p.waitForFunction(t=>__game.G3.storyCam.elapsed>t+.1,held);
     await snap('resumed-pillow');
+    assert.ok(await p.evaluate(()=>!__r3.petTags.dog&&!__r3.petTags.cat&&!__r3.nearbyPets.dog&&!__r3.nearbyPets.cat));
     await next();
     const kept=await saved();
     assert.equal(kept.cottagePage,undefined);
@@ -258,6 +291,8 @@ const { webkit } = require('playwright'),
         origin,
       );
       assert.equal(await p.evaluate(() => Object.keys(__game.P.stats.lostForest.roomNotes).length), 5);
+      await p.waitForFunction(()=>__r3.chars.get(__game.P)?.ch.wep==='blade');
+      assert.deepEqual(await weapon(),['blade','blade']);
       console.log(mode, 'five memories, controls, exit and winter checkpoint passed');
     }
     // Re-stage the earlier chapter in memory. Reading must not consume

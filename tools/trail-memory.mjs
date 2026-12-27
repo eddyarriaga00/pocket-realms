@@ -141,6 +141,39 @@ console.log('Hearth greeting, companionship, naps, outdoor stay and alarm isolat
   assert.equal(cottagePets({people:[],windowLesson:true},bonds,1/60,true,7,4),null);
 }
 
+// Return to an empty house after the breach. Both pets can join you,
+// even if you stand where they usually meet.
+for(const step of [4,5])for(const fps of [20,60,120]){
+  const L={chapter:'keeperHome'},bonds={dog:{adopted:true,order:'follow'},cat:{adopted:true,order:'home'}};
+  const f={campaign:true,edition:1,mode:'standard',step,seen:{farewell:'wick'}};
+  populate(L,f);
+  const frame=(x,z)=>cottagePets(L.house,bonds,1/fps,false,x,z);
+  for(let i=0;i<7*fps;i++)frame(7,3.5);
+  const {dog,cat}=L.house.pets;
+  for(const e of [dog,cat]){
+    assert.ok(Math.hypot(e.x-7,e.z-3.5)>.6);
+    assert.ok(!e.nuzzle);
+  }
+  for(let i=0;i<fps;i++)frame(6.78,2.27);
+  assert.ok(dog.nuzzle&&cat.nuzzle,'rejoin when the rug is clear');
+  Object.assign(dog,{reaction:'pet',response:2.4,sideAngle:-Math.PI/2});
+  for(let i=0;i<1.5*fps;i++){
+    const x=dog.x,z=dog.z;
+    frame(6.78,2.27);
+    assert.ok(Math.hypot(dog.x-x,dog.z-z)<=1.31/fps+1e-6);
+    assert.ok(dog.x>6&&dog.x<9&&dog.z>2);
+  }
+  assert.ok(Math.abs(dog.x-6.78)>.6&&Math.abs(dog.z-2.27)<.05);
+  for(let i=0;i<fps/2;i++)frame(4,7);
+  assert.ok(dog.x>6&&dog.z<3,'keep the reach on the rug');
+  for(const mode of [{edition:0},{mode:'hardcore'},{step:8}]){
+    const other={chapter:'keeperHome'};
+    populate(other,{...f,...mode});
+    assert.ok(!other.house.quietRug);
+  }
+}
+console.log('Morning rug clearance, care and room isolation passed');
+
 // Patrols, flight, trust and returns must share the same physical boundaries.
 for(const [x,z] of [[441.5,206.7],[439.9,209.2],[440.5,201.9],[443.9,205.6]])
   assert.equal(animalFooting(x,z),false);

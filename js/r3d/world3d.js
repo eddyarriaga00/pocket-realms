@@ -3417,7 +3417,8 @@ export async function createR3D(G) {
   let touchingPet=null;
   api.carePose=(entry,action)=>{
     const dx=entry.pose.x-G.P.x/TS,dz=entry.pose.z-G.P.y/TS;
-    entry.sideAngle=action==='play'?null:cam.yaw+(dx*Math.cos(cam.yaw)-dz*Math.sin(cam.yaw)>0?1:-1)*Math.PI/2;
+    const heading=entry.task&&G.room?.L.house?.quietRug?(roomHeading??cam.yaw):cam.yaw;
+    entry.sideAngle=action==='play'?null:heading+(dx*Math.cos(heading)-dz*Math.sin(heading)>0?1:-1)*Math.PI/2;
     entry.reaction=action;entry.response=2.4;
   };
   const petTags=api.petTags={};
@@ -4729,7 +4730,10 @@ export async function createR3D(G) {
       !G.indoor&&!P.dead&&!P.stance&&!P.car&&!P.sit&&!P.riding&&!P.workout&&!P.art&&!P.pk&&
       !rideBoard&&!touchingPet&&!G.fieldGuard&&!G.roadRing?.joined&&!G.fishing&&!G.casting&&!G.swim&&
       !G.photoPose&&!G.talkNpc&&!G.stroke&&!(P.atkT>0||P.dashT>0||P.aimT>0||P.jT>0);
-    const stow=carryingWater||speaking||!!lampEscort||P.workout||rideBoard||G.swim||P.dead||(P.car&&!gun)||(P.pk&&P.pk.mode!=='roof')||
+    // Leave the selected weapon alone. Only clear the hand meshes while
+    // resting, inspecting the cottage or reaching down to a companion.
+    const atHearth=home?.quietRug;
+    const stow=atHearth||carryingWater||speaking||!!lampEscort||P.workout||rideBoard||G.swim||P.dead||(P.car&&!gun)||(P.pk&&P.pk.mode!=='roof')||
       (P.riding&&!(P.stats.mounts||[]).includes('horse'))||P.sit||G.fishing;
     const firstToll=atBell&&opening.line===2;
     /* the helm sits back on the seat, not on the bow */
@@ -4784,7 +4788,7 @@ export async function createR3D(G) {
         catchingJar?(frameChild.jar.t>2.7&&frameChild.jar.t<(frameChild.jar.dur||9)-.5&&api._jar?heroLook.set(P.x/TS+(api._jar.position.x-P.x/TS)*5,api._jar.position.y+.05,P.y/TS+(api._jar.position.z-P.y/TS)*5):null):facing&&!P.car&&!G.cine?heroLook.set(facing.x/TS,gy(facing.x,facing.y)+1.5*PS,facing.y/TS):!P.car&&!P.moving&&!G.cine&&!G.cut?passerby(F.x/TS,F.y/TS):null,
       aerial:P.dead?null:Mo&&mu>.14&&mu<=.72?'mount':(P.riding&&mu>.72)||(P.pk&&P.pk.mode==='fly'&&!P.pk.heli&&!P.pk.plane)?'ride':P.pk?.rock&&P.pk.top?null:P.pk?({glide:'hang',zip:'hang',plunge:'dive',climb:'climb'})[P.pk.mode]||null:null,
       boxing:wep==='fist'&&!busy&&!P.stance&&!(P.dashT>0)&&(G.roadRing?.joined&&!G.roadRing.done||G.fieldGuard),
-      art, weapon:stow?'fist':wep,weaponStep:atBell?0:opening?.step,unarmedScene:carryingWater||busy&&!bladeShot,
+      art, weapon:stow?'fist':wep,weaponStep:atBell?0:opening?.step,unarmedScene:atHearth||carryingWater||busy&&!bladeShot,
       listening:listening||!!speaker, skating:rideBoard, rainshade:equipped.umbrella, dash:P.dashT>0&&!P.car&&!P.riding&&!rideBoard, grip:!!(P.car&&(P.car.bike||P.car.cart||P.car.boat&&!P.car.skiff)), seated:cartOn||!!P.sit,
       chore:counter&&!P.moving?{work:'echoCounter',beat:counter.counterTime,arm:counter.arm}:cedar?{work:'cedar',beat:cedar}:brace?{work:'hunterGuard',beat:danger==='rise'?cl01((hunt.t-1.4)*1.45):danger==='down'?stagger12:danger==='cut'?1:-recoil}:firstBlade?firstBlade:witness?{work:'keepThread',beat:witness.t}:claw?{work:'breakGrip',beat:claw.t}:vault?{work:'sillBrace',beat:vault}:knock!=null?{work:'knock',beat:knock}:touch?{work:'petReach',beat:2.4-touch.response}:(G.birchSignal||G.waitingAtLamp)?{work:'birchPull',beat:G.birchSignal?.t??.55}:frameChild?.asElias&&!frameChild.noBaby?{work:'cradle',beat:t,rock:frameChild.rock,sheltered:frameChild.indoors}:frameChild?.jar?{work:'jar',beat:t,wave:frameChild.waveHome>1.8}:firstToll?tollPose:practice?{work:'pullLine',beat:practice.pullAt==null?-1:practice.time-practice.pullAt}:carryPeel?{work:'carryPeel',beat:t}:null,
       air: cedar>.24||!!vault || drop<1 || P.jT>0 && !P.dead && !P.car && !P.riding && !P.pk && !rideBoard && !G.onBus,

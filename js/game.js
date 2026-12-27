@@ -3625,6 +3625,11 @@ function useMore(first) {
   if(first.rock)return [];
   if(first.visits)return [];
   if(ROOM.chapter){
+    // Crouching for a companion shouldn't take the hearth or a memory away.
+    if(first.care&&ROOM.quietHome&&earlyTrail(P.stats.lostForest)){
+      const fixture=ROOM.action();
+      return fixture?.act?[fixture]:[];
+    }
     const extra=ROOM.household().filter(a=>useKey(a)!==useKey(first)).slice(0,2);
     const chat=extra.length<2&&chatNeighbor();
     if(chat)extra.push(chat);

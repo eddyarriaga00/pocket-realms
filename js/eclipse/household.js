@@ -39,6 +39,7 @@ export function populate(L,f,lastSeal=false,morning=false){
       h.alarm=true;h.lastSeal=true;h.mem={thread:3};
       return;
     }
+    if(f.campaign&&f.edition===1&&!f.done&&f.mode!=='hardcore'&&(f.step===4||f.step===5))h.quietRug=true;
     if(f.child?.done&&f.child.waved){h.oldWave=true;f.household=h.mem}
     h.alarm=f.step===1&&f.edition===1&&!!f.seen?.measure;
     if(f.step<2&&!f.seen?.farewell)add('Elias',h.alarm?'breach':'Elias');

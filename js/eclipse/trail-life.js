@@ -355,6 +355,9 @@ export function cottagePets(h,bonds,dt,child,px,pz){
   const room=h.pets??={time:0};
   room.time+=Math.min(.08,dt);
   const phase=room.time%54;
+  // After the breach the player can pause right between the two pets.
+  // Keep their greeting on hold until the middle of the rug is clear.
+  const sharedRug=h.quietRug&&Math.abs(px-7.17)<1&&Math.abs(pz-3.66)<.78;
   const keeper=h.people[0];
   const warm=!child&&keeper?.name==='Elias'&&keeper.work==='warm'&&(!keeper.talking||room.lineUntil>h.time)&&!h.drill&&!h.focus;
   room.greeting=null;
@@ -368,7 +371,7 @@ export function cottagePets(h,bonds,dt,child,px,pz){
     let x=bed,z=h.recovery?3.53:2.92,yaw=feline?-1.2:1.2,task='By the fire';
     const waiting=room.time<5&&!child;
     const partner=room[feline?'dog':'cat'];
-    const pair=dog&&cat&&!partner?.rest&&!(partner?.response>0)&&phase>=5&&phase<10;
+    const pair=dog&&cat&&!sharedRug&&!partner?.rest&&!(partner?.response>0)&&phase>=5&&phase<10;
     const visit=child&&phase<5&&(dog?!feline:feline);
     const care=e.response>0;
     if(care){
@@ -384,6 +387,29 @@ export function cottagePets(h,bonds,dt,child,px,pz){
     }else if(!e.rest&&phase>=40&&phase<51){
       x=feline?8.65:6.1;z=feline?3.56:4.23;yaw=feline?1.38:-1.36;
       task=feline?'Watching the window':'Sniffing for crumbs';
+    }
+    if(h.quietRug){
+      // Pick the open side once. Don't chase the player around the room
+      // if they walk away during a scratch, and stay in the clear aisle.
+      if(care&&e.reaction){
+        if(e.sideAngle!=null){
+          const reach=feline?.63:.74;
+          const dx=Math.sin(e.sideAngle)*reach,dz=Math.cos(e.sideAngle)*reach;
+          const sign=px+dx<6||px+dx>8.84||pz+dz<2.1||pz+dz>8.82?-1:1;
+          e.meetX=Math.min(8.72,Math.max(6.12,px+dx*sign));
+          e.meetZ=Math.min(8.7,Math.max(2.22,pz+dz*sign));
+          e.sideAngle=null;
+        }
+        x=e.meetX??x;z=e.meetZ??z;
+      }
+      if((x-px)**2+(z-pz)**2<.58**2){
+        // Step to the outside of the player, or down the aisle if the
+        // table or the apothecary blocks that side. Never move the player.
+        const side=px+(feline?.73:-.78);
+        x=side>6.1&&side<8.7?side:lane;
+        if(Math.abs(x-px)<.64)z=pz+(pz<4?.76:-.76);
+        yaw=Math.atan2(px-x,pz-z);
+      }
     }
     if(e.z>3.8&&x<6){x=lane;z=3.6}
     const dx=x-e.x,dz=z-e.z,d=Math.hypot(dx,dz);
