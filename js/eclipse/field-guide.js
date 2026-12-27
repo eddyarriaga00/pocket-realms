@@ -49,7 +49,7 @@ export function morningLandmark(f,goal){
 
 // This is advice about the active mechanic, never an instruction to repeat
 // an opening quest. The live objective is supplied independently by the HUD.
-export function fieldTip(f,{bugs=false,hunter=false,repel=0,counters=0,testing=false,quietHome=false,returnGoal,riding=false,near=false,floor=1}={}){
+export function fieldTip(f,{bugs=false,hunter=false,repel=0,counters=0,testing=false,ridingLesson=false,quietHome=false,returnGoal,riding=false,near=false,floor=1}={}){
   if(f.done||f.college)return ['The register','Tap your objective for the assignment. If you marked another task, look in Story for your next meeting. Speak to the person who gave you the work to turn it in.'];
   if(f.away){
     if(near&&riding&&f.campaign&&f.edition===1&&f.mode!=='hardcore'&&f.step<=5)
@@ -65,6 +65,9 @@ export function fieldTip(f,{bugs=false,hunter=false,repel=0,counters=0,testing=f
   if(hunter&&repel)return ['Wait for the hand','Draw the Hunter close. When its hand opens, tap Strike echo. If it listens for you, hold still.'];
   if(hunter)return ['Keep him quiet','Tap Soothe when the baby stirs and Hush if he cries. Throw your voice to draw the Hunter away, then move.'];
   if(bugs)return ['Three crickets','Tap Listen to find the glow. When you’re close, crouch and tap Catch. Wait at the raised palm, then tap Catch again when the jar appears.'];
+  if(ridingLesson)return ['Riding with Elias',riding?
+    'Stay on Kasumi. At each marker, tap Rein in to hear Elias. He’ll tell you when to get down.':
+    'Tap Horse on dry ground to mount Kasumi. Ride to the marker, then tap Rein in.'];
   if(riding)return ['From the saddle','Slow down near the marker. Tap Horse to dismount before speaking to someone or examining a clue.'];
   if(f.child&&!f.child.done)return ['Along the trail','Move the stick gently to walk. Let go beside a landmark and look for a named action. Tap the objective to check what you last did.'];
   if(f.campaign&&f.edition===1&&f.mode!=='hardcore'&&f.dawn&&f.age===12&&(f.step===4||f.step===5)){

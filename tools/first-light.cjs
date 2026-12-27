@@ -9,6 +9,7 @@ const watch=require('./insert-helper.cjs');
   const browser=await webkit.launch({executablePath:process.env.WEBKIT});
   try{
     for(const [mode,beat,wide] of [['still',run,false],['river',run,true],['legacy',run,false],
+      ['railReturn',CHILD.findIndex(b=>b.ride),true],['oldRide',CHILD.findIndex(b=>b.ride),false],
       ['home',CHILD.findIndex(b=>b.returnHome),false],['mother',CHILD.findIndex(b=>b.returnHome),true],
       ['oldCairn',run+1,true],['crossing',run-1,true],['burial',run+1,false],['shore',CHILD.findIndex(b=>b.ride),true],['listen',CHILD.findIndex(b=>b.ride),false],
       ['detour',CHILD.findIndex(b=>b.eastBank),false]]){
@@ -39,6 +40,12 @@ const watch=require('./insert-helper.cjs');
         }
         if(mode==='detour')said.hare='wide';
         const child={beat,v:6,intro:1,cut7:1,horse:1,said,i:(mode==='shore'||mode==='listen')?2:mode==='oldCairn'?3:0,chase:2};
+        if(mode==='oldRide'){
+          child.dialogue={beat,part:'shoreReply',line:'0'};
+          child.said.shore='ears';child.mareAt=[444.7,205.1];
+          localStorage.setItem('pocketrealms.focusHud','1');
+        }
+        if(mode==='railReturn')child.i=2;
         const lostForest={campaign:true,edition:1,step:0,age,mode:'standard',child};
         localStorage.setItem(key,JSON.stringify({v:3,wv:3,name:'Aster',x:at[0]*16,y:at[1]*16,
           hp:88,maxHp:100,food:90,warm:100,inv:{wood:7},lvl:4,floor:1,t:.31,day:1,stats:{lostForest}}));
@@ -190,6 +197,68 @@ const watch=require('./insert-helper.cjs');
             await watch(p);await resume('says their names');await next();
           }
         }
+      }else if(mode==='railReturn'||mode==='oldRide'){
+        const hidden=mode==='oldRide';
+        if(hidden){
+          await scene.waitFor();
+          assert.match(await scene.innerText(),/chain under the water/);
+          assert.equal(await p.evaluate(()=>__game.P.riding),true);
+          assert.equal((await read()).mareAt,undefined);
+          await next();
+        }else{
+          const guide=async expected=>{
+            await p.tap('#bPhone');
+            await p.tap('#ecPause [data-p=guide]');
+            const text=await p.innerText('.trailHelp');
+            assert.match(text,expected);
+            assert.doesNotMatch(text,/Tap Horse to dismount/);
+            await p.tap('.trailHelp [data-p=resume]');
+          };
+          await move(b.pts[2]);await p.waitForSelector('#storyHint:has-text("Stay on Kasumi")');
+          await guide(/Stay on Kasumi.*Rein in/);
+          await p.tap('#bRide');
+          await p.waitForFunction(()=>!__game.P.mount&&!__game.P.riding);
+          await p.waitForSelector('#storyHint:has-text("Tap Horse")');
+          await guide(/Tap Horse on dry ground/);
+          await p.reload();await start();
+          assert.equal(await p.evaluate(()=>!!__game.P.riding),false);
+          await p.tap('#bRide');
+          await p.waitForFunction(()=>__game.P.riding&&!__game.P.mount);
+          await use(b.pts[2],b.verb);
+          await p.locator('#forestScene.choice footer button').first().tap();
+          await next();
+        }
+        assert.equal((await read()).i,3);
+        await use(b.pts[3],b.verb);
+        if(hidden){
+          // Last waypoint was saved but the swing down hasn't finished.
+          await p.reload();await start();
+        }else{
+          await p.waitForFunction(()=>!__game.P.riding&&!__game.P.mount);
+          await p.waitForSelector('#bRide',{state:'hidden'});
+          await p.keyboard.press('r');
+          await p.keyboard.down('s');
+          try{await scene.waitFor()}finally{await p.keyboard.up('s')}
+        }
+        await resume('Try a whistle');
+        await p.waitForTimeout(550);
+        const marks=await p.evaluate(()=>{
+          const {scene,camera,T,chars}=__r3,{P}=__game;
+          const cast=[P,[...chars.keys()].find(a=>a.name==='Elias')];
+          const inView=node=>{
+            const v=node.getWorldPosition(new T.Vector3()).project(camera);
+            for(let a=node;a;a=a.parent)if(!a.visible)return false;
+            return Math.abs(v.x)<.96&&Math.abs(v.y)<.88&&Math.abs(v.z)<1;
+          };
+          return [!!P.riding,!!P.mount,inView(scene.getObjectByName('Kasumi muzzle')),
+            inView(scene.getObjectByName('Kumo')),...cast.map(a=>inView(chars.get(a).ch.bones['DEF-head']))];
+        });
+        assert.deepEqual(marks,[false,false,true,true,true,true]);
+        await p.setViewportSize(wide?{width:435,height:640}:{width:640,height:435});
+        await next();await resume('Whistle when you need her');
+        await next();
+        await p.waitForFunction(()=>__r3.scene.getObjectByName('Elias • road lantern')?.visible);
+        assert.equal((await read()).said.shore,hidden?'ears':'boat');
       }else if(mode==='shore'||mode==='listen'){
         await use(b.pts[2],b.verb);await resume('Salt');
         const listen=mode==='listen';

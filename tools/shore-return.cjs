@@ -4,7 +4,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
 (async()=>{
   const browser=await webkit.launch({executablePath:process.env.WEBKIT});
   try{
-    const scenarios=['spring','fill','bucket','saddle','rail','hum','ferry','stale'];
+    const scenarios=['spring','fill','bucket','cottage','saddle','rail','hum','ferry','stale'];
     const selected=process.argv.slice(2);
     for(const id of selected)assert.ok(scenarios.includes(id),'Unknown scenario '+id+'. Set the server via BASE.');
     for(const id of selected.length?selected:scenarios){
@@ -23,7 +23,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
           dialogueStop:rail?'mareCare':'wreck',interlude:!rail,away:id==='ferry',
           seen:stale?{wreck:'steps'}:{mareWater:true},dawn:{intro:1,road:1,trust:{Kasumi:'1'},firstBridge:'mine'}};
         if(stale)lostForest.dawn.mareAt={x:472.2,y:217.2};
-        if(id==='saddle'||id==='bucket'){
+        if(id==='saddle'||id==='bucket'||id==='cottage'){
           delete lostForest.line;delete lostForest.dialogueStop;
           Object.assign(lostForest,{interlude:false,cuts:3});
           lostForest.dawn.mareAt={x:453.8,y:207.5};
@@ -124,6 +124,45 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       };
       await p.goto((process.env.BASE||'http://127.0.0.1:8203')+'/play.html');
       await start();
+      if(id==='cottage'){
+        const spot=async(x,y)=>{
+          const r=await p.evaluate(()=>{const {x,y}=__game.ROOM.view();return {x,y}});
+          await move(r.x+x,r.y+y);
+          await p.waitForTimeout(540);
+        };
+        const tap=async text=>p.locator('#bUse,#useMore button').filter({hasText:text}).first().tap();
+        for(const [w,h] of [[435,640],[640,435]]){
+          await p.setViewportSize({width:w,height:h});
+          await move(440.5,201.9);
+          await p.waitForTimeout(720);await carrying(true);
+          await tap('Inside');await p.waitForFunction(()=>__game.ROOM.chapter==='keeperHome');
+          await p.waitForTimeout(900);await carrying(false);
+          await spot(11.98,4.29);
+          assert.match(await p.innerText('#quest'),w===435?/Memories/:/From his pillow/);
+          await tap(w===435?'Elias’s bed':'Resume');
+          if(w===435)await next();
+          await p.waitForSelector('#forestScene:has-text("watching me")');
+          await p.waitForTimeout(750);
+          if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/memory-'+w+'.jpg'});
+          if(w===435){await p.reload();await start();continue}
+          await next();
+          await spot(7,9.23);
+          await tap('Leave');await p.waitForFunction(()=>!__game.ROOM.inside);
+          await p.waitForTimeout(1000);
+          if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/outside.jpg'});
+          assert.match(await p.innerText('#quest'),/Carry the water/);
+          const f=await read();
+          assert.equal(f.cottagePage,undefined);
+          assert.equal(f.pillowRead,true);
+          assert.equal(f.seen.mareWater,true);
+          assert.equal(f.seen.mareCare,undefined);
+          assert.equal(f.cuts,3);
+          await carrying(true);
+        }
+        await move(444.15,206.1);
+        await use('Tend');await frame('Kasumi muzzle',[0,.04,.1],'drink');
+        await carrying(false);assert.deepEqual(errors,[]);await p.close();console.log('cottage passed');continue;
+      }
       if(id==='saddle'){
         // Put a roof repair on hold from horseback before tending Kasumi.
         // The paused task, inventory and pail must also survive a cold return.

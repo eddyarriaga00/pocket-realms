@@ -5455,7 +5455,7 @@ function stable() {
   return m;
 }
 /* after Elias's lesson the boy may call Kasumi on the roads of the childhood, but never as Elias, in a run, at a grave, indoors or inside a page */
-function childRideOk() { const c = P.stats.lostForest?.child, b = childBeat(); return !!(c?.horse && b && !b.asElias && !b.hunter && !b.graves && (b.kind === 'walk' || b.kind === 'seq') && !b.bugs && !CH.in && !CH.game && !CH.mark && !CH.flint && !document.getElementById('forestScene') && !document.getElementById('childGame')); }
+function childRideOk() { const c = P.stats.lostForest?.child, b = childBeat(); return !!(c?.horse && !CH.cutOn && b && !b.asElias && !b.hunter && !b.graves && (b.kind === 'walk' || b.kind === 'seq') && !b.bugs && !CH.in && !CH.game && !CH.mark && !CH.flint && !document.getElementById('forestScene') && !document.getElementById('childGame')); }
 function ride(on = !P.riding) {
   if(P.pk?.rock)return;
   if(on&&carryingPail(P.stats.lostForest)){toast('Take the water to Kasumi at the rail first.');return}
@@ -10135,6 +10135,11 @@ function storyHint(goal){
     if(CH.cry)return CH.heardCry?'Tap Hush to quiet the bell.':'Tap Hush before the bell rings.';
     if(CH.warned)return 'He stirs. Tap Soothe to keep him asleep.';
   }
+  if(goal&&childActive()&&childBeat()?.ride&&earlyTrail(P.stats.lostForest)){
+    if(CH.rideEnding)return 'Listen to Elias at the rail.';
+    if(!P.riding)return 'Tap Horse to get back on Kasumi. Stay in the saddle for this ride.';
+    if(dist(P,goal)<goal.r*T)return 'Stay on Kasumi and tap Rein in.';
+  }
   if(goal?.site&&!goal.cut&&P.riding&&dist(P,goal)<=2.05*T)
     return 'Tap Horse to dismount. '+goal.hint;
   if(!goal?.id)return goal?.hint;
@@ -11527,7 +11532,7 @@ function guideRecap(f){
 function fieldAdvice(){
   const f=P.stats.lostForest,b=childActive()?childBeat():null;
   const [heading,note]=fieldTip(f,{
-    bugs:b?.bugs,hunter:b?.hunter,repel:b?.repel,counters:CH.counters,testing:CH.testing,
+    ridingLesson:b?.ride&&earlyTrail(f),bugs:b?.bugs,hunter:b?.hunter,repel:b?.repel,counters:CH.counters,testing:CH.testing,
     returnGoal:f.away&&earlyTrail(f)?objective({...f,away:false}):null,
     quietHome:ROOM.quietHome,riding:P.riding,floor:FLOOR,near:f.away&&atStoryReturn()
   });
@@ -13185,7 +13190,20 @@ function playShoreReply(b,c){
 function finishRideScene(b){
   CH.rideEnding=0;
   document.querySelector('#subs .rideHome')?.remove();
-  childScene(b.lines,null,childNext,b.age,'child','rideEnd');
+  const lesson=earlyTrail(P.stats.lostForest);
+  if(lesson){
+    hunterCut(false);
+    // Cut to the rail after the swing down. A saved last stop can predate
+    // the dismount, or have a stale horse position from a second whistle.
+    const c=P.stats.lostForest.child;
+    c.mareAt=[...MARE];
+    CH.el={x:KUMO_RAIL[0],y:KUMO_RAIL[1]};
+    P.riding=false;P.mount=null;
+    forestPlace((MARE[0]-1.12)*T,(MARE[1]+1.16)*T);
+    P.angle=Math.atan2(CH.el.y-P.y/T,CH.el.x-P.x/T);
+    P.face=faceAngle(P.angle);
+  }
+  childScene(b.lines,null,childNext,b.age,lesson?'rideEnd':'child','rideEnd');
 }
 // The jar stays in the child's hand on the walk to the post.
 const carriedJar={n:1,t:-1,bug:null,rel:false};
@@ -13231,7 +13249,13 @@ function childEnter(resuming = false, atLandmark = false){
     stable();
     if (resumeRide) {
       if(dismounted){P.riding=false;P.mount=null}
-      else{c.i=clamp(c.i,0,b.pts.length-1);P.riding=!c.mareAt}
+      else{
+        // The ferry conversation can only start in the saddle. Some
+        // interrupted slots still have the previous hitching position.
+        if(earlyTrail(f)&&c.i===b.shore?.at&&(part==='shore'||part==='shoreReply'||Object.hasOwn(b.shore.reply,c.said?.shore)))
+          delete c.mareAt;
+        c.i=clamp(c.i,0,b.pts.length-1);P.riding=!c.mareAt;
+      }
     } else {
       P.x = MARE[0] * T;
       P.y = MARE[1] * T;
@@ -13529,7 +13553,7 @@ function childTrack(b,c,index,part){
 function childUse(){
   if(CH.fade||CH.rideEnding||CH.mark||CH.flint||CH.catch||document.getElementById("forestScene"))return;
   const f=P.stats.lostForest,c=f.child,b=childBeat();if(!b)return;
-  if((b.hunter||b.key==='lamp')&&!childReady())return;
+  if((b.hunter||b.key==='lamp'||(b.ride&&earlyTrail(f)))&&!childReady())return;
   if(b.repel&&CH.wind>0&&CH.hunter){
     CH.wind=0;CH.counterRest=3;CH.counters++;CH.decoy=null;CH.lastSound=null;
     CH.testing=CH.counters<b.repel&&f.mode!=='hardcore';
@@ -13630,7 +13654,11 @@ function childUse(){
     c.i=index+1;delete c.o;CH.fled=0;CH.alert=0;
     if(c.i>=b.pts.length){
       sfx('quest');
-      if(b.ride&&b.lines){CH.rideEnding=2.6;save(true);renderUsePrompt()}
+      if(b.ride&&b.lines){
+        CH.rideEnding=2.6;
+        if(earlyTrail(f)){releaseControls();hunterCut(true)}
+        save(true);renderUsePrompt();
+      }
       else if(b.lines)childScene(b.lines,null,childNext,b.age);
       else childNext();
     }else{save();renderQuest();renderUsePrompt()}
@@ -15131,6 +15159,15 @@ const G3 = {
         return splintShot(page.pageIndex,(performance.now()-page.pageStart)/1000,this.gentle,innerWidth>gameHeight);
       }
       let cs=page.storyShot;
+      if(page.scenePart==='rideEnd'){
+        const wide=innerWidth>gameHeight;
+        const u=this.gentle?1:clamp(trailSeconds(page)/3,0,1);
+        cs=page.coverage??={action:'rideEnd',snap:true,
+          at:{x:MARE[0],y:MARE[1]+1.05},yaw:page.pageIndex?-.44:-.25,pitch:.19};
+        cs.attention=page.pageIndex?1:clamp((u-.23)*2.7,0,1);
+        cs.y=hudFocused?2.06:1.18;
+        cs.dist=(wide?4.85+.46*clamp((410-gameHeight)/90,0,1):5.85)-.19*u*u*(3-2*u);
+      }
       if(page.scenePart==='homecoming'&&P.sit?.step&&CH.elSit){
         // Keep the reverse angles on the path side. Reserve headroom for
         // top captions as the device rotates, without restarting the push.
@@ -15328,7 +15365,7 @@ const G3 = {
   ballBlocked:(x,y)=>blocked(x,y,1,false),
   get mareScene(){
     const part=document.getElementById('forestScene')?.scenePart;
-    return part==='firstMare'||part==='mareCare'||part==='mareWater'||part==='railHome'||part==='marePalm'||part==='mareHum';
+    return part==='firstMare'||part==='rideEnd'||part==='mareCare'||part==='mareWater'||part==='railHome'||part==='marePalm'||part==='mareHum';
   },
   get animalScene(){
     return !!(cine||talkNpc||CH.mark||CH.catch||CH.flint||CH.game||chronicleActive||

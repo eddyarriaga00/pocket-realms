@@ -3678,7 +3678,9 @@ export async function createR3D(G) {
     const dx=x-(kumo.x??x),dy=y-(kumo.y??y),step=Math.hypot(dx,dy);
     const speed=c.eliasMounted && dt>0 && step<2?step/dt:0;
     kumo.speed+=(speed-kumo.speed)*Math.min(1,dt*8);
-    if(speed>.15)kumo.yaw=lerpAng(kumo.yaw,Math.atan2(dx,dy),Math.min(1,dt*8));
+    if(collegeShot?.action==='rideEnd'){
+      kumo.yaw=-1.24;kumo.speed=0;
+    }else if(speed>.15)kumo.yaw=lerpAng(kumo.yaw,Math.atan2(dx,dy),Math.min(1,dt*8));
     else if(!c.eliasMounted)kumo.yaw=lerpAng(kumo.yaw,1.25,Math.min(1,dt*3));
     kumo.x=x;kumo.y=y;
     kumo.root.visible=true;
@@ -3772,6 +3774,14 @@ export async function createR3D(G) {
     mare.yaw+=Math.atan2(Math.sin(want-mare.yaw),Math.cos(want-mare.yaw))*Math.min(1,dt*.8);
     mareHead+=((d<3.5?0:.55+.45*Math.sin(t*.35))-mareHead)*Math.min(1,dt*2);
     mare.root.visible=true;
+    if(collegeShot?.action==='rideEnd'){
+      mare.yaw=-1.08;
+      mare.root.position.set(x,gy(x*TS,z*TS),z);
+      mare.root.rotation.y=mare.yaw;
+      const a=collegeShot.attention;
+      mare.tick(null,dt,t,0,{listen:a>.3,low:.47-.41*a*a*(3-2*a)});
+      return;
+    }
     if(collegeShot?.action==='comeHome'){
       const shot=collegeShot;
       mare.root.position.set(shot.x,gy(shot.x*TS,shot.z*TS),shot.z);
@@ -4426,6 +4436,7 @@ export async function createR3D(G) {
         }else if(c.eliasMounted && kumo?.root.visible){
           person(elias,elias.look,x,y,kumo.yaw,dt,{
             ride:true,aerial:'ride',lift:.88+kumo.spine.position.y*.56,
+            look:collegeShot?.action==='rideEnd'?lookPoint.set(P.x/TS,gy(P.x,P.y)+.86,P.y/TS):null,
             snap:40,height:elias.height,still:true,always:true
           });
         }else person(elias,elias.look,x,y,c.eliasSit?0:null,dt,{idleYaw:keeperPet&&thanks>=1.5?Math.atan2(keeperPet.pose.x*TS-x,keeperPet.pose.z*TS-y):Math.atan2(P.x-x,P.y-y),snap:6,height:elias.height,seated:!!c.eliasSit,still:!!c.eliasSit,alt:c.eliasSit?STEP_SIT:0,always:true,house:!!c.indoors,chore:thanks<1.5?{work:'thanks',beat:thanks}:keeperPet?{work:'petWelcome',beat:t}:c.waveHome>0&&c.waveHome<=1.8?{work:'greet',beat:1.8-c.waveHome}:c.lantern&&!c.eliasSit?{work:'lantern',beat:t}:null});
@@ -4770,7 +4781,10 @@ export async function createR3D(G) {
     const cartScene=collegeShot?.action==='cart';
     // Shorter legs need the front edge of the step. Keep the saved
     // landmark fixed and move only the seated rig toward the lip.
-    const me = collegeShot?.action==='homecoming'?person(P,pl,P.x,P.y+.14*TS,.42,dt,{
+    const me = collegeShot?.action==='rideEnd'?person(P,pl,P.x,P.y,1.43,dt,{
+      snap:40,still:true,unarmedScene:true,weapon:'fist',
+      look:heroLook.set(P.x/TS+1.8,gy(P.x,P.y)+2.26,P.y/TS+.48)
+    }):collegeShot?.action==='homecoming'?person(P,pl,P.x,P.y+.14*TS,.42,dt,{
       snap:40,still:true,seated:true,unarmedScene:true,weapon:'fist',
       look:heroLook.set(P.x/TS+.8,gy(P.x,P.y)+.85,P.y/TS+.07)
     }):shot?.action==='comeHome'?person(P,pl,444.25*TS,205.56*TS,Math.PI/2,dt,{
@@ -7674,7 +7688,11 @@ export async function createR3D(G) {
       key.position.set(472.76,1.29,218.53);
       key.color.set(0xffe6c9);key.intensity=.86;key.distance=3.6;
     }
-    if(storyCamera?.rail){
+    if(storyCamera?.action==='rideEnd'){
+      const key=lamps[0];
+      key.position.set(px+.39,gy(P.x,P.y)+1.48,pz+.86);
+      key.color.set(0xffdeb8);key.intensity=1.75;key.distance=3.65;
+    }else if(storyCamera?.rail){
       const key=lamps[0];
       key.position.copy(tgt);key.position.x-=1.26;key.position.y+=1.13;key.position.z+=1.2;
       key.color.set(0xffe1bf);key.intensity=3.1;key.distance=4.8;
