@@ -1,6 +1,35 @@
 // Resume isolated saves at the question, choose, then reload during Elias's answer.
 const {webkit}=require('playwright');
 const assert=require('node:assert/strict');
+async function interruptHare(page,tag,value){
+  const position=()=>page.evaluate(()=>{
+    const hare=__r3.scene.getObjectByName('FrostHare');
+    return [hare.visible,...hare.position.toArray()];
+  });
+  const hide=hidden=>page.evaluate(hidden=>{
+    if(hidden)Object.defineProperty(document,'hidden',{value:true,configurable:true});
+    else delete document.hidden;
+    document.dispatchEvent(new Event('visibilitychange'));
+  },hidden);
+  await page.waitForFunction(()=>__r3.scene.getObjectByName('FrostHare')?.visible);
+  await hide(true);
+  const start=await position();
+  await page.waitForTimeout(4500);
+  await hide(false);
+  await page.evaluate(async()=>{for(let i=0;i<3;i++)await new Promise(requestAnimationFrame)});
+  const end=await position();
+  console.log(tag,value,start,end);
+  if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/'+tag+'-'+value+'.jpg'});
+  assert.ok(end[0]&&Math.hypot(end[1]-start[1],end[3]-start[3])<.5,'A suspended tab skipped the hare’s departure');
+  await page.waitForFunction(()=>{
+    const hare=__r3.scene.getObjectByName('FrostHare');
+    if(!hare.visible)return true;
+    const {x,z}=hare.position;
+    if(__game.blk(x,z))throw Error('Hare crossed an obstacle at '+x+', '+z);
+    return false;
+  },null,{timeout:7000});
+}
+
 (async()=>{
   const {CHILD}=await import('../js/eclipse/childhood.js');
   const browser=await webkit.launch({executablePath:process.env.WEBKIT});
@@ -15,7 +44,8 @@ const assert=require('node:assert/strict');
       const errors=[];
       page.setDefaultTimeout(30000);
       page.on('pageerror',e=>errors.push(e.message));
-      await page.route('https://**',r=>r.abort());
+      page.on('console',m=>{if(/frame failed|save could not|shader error/i.test(m.text()))errors.push(m.text())});
+      await page.route('https://**',r=>r.request().url().startsWith(process.env.BASE+'/')?r.continue():r.abort());
       await page.addInitScript(({beat,age,to,line,part})=>{
         const key='pocketrealms.save.v2';
         if(localStorage.getItem(key))return;
@@ -32,6 +62,7 @@ const assert=require('node:assert/strict');
         await page.waitForFunction(text=>document.querySelector('#forestScene')?.textContent.includes(text),b.reply?b.reply[value][2].slice(4,24):fragment);
         await page.waitForSelector('#boot',{state:'hidden'});
         if(b.key==='hare')assert.equal(await page.evaluate(()=>__game.P.stats.lostForest.child.i),3);
+        if(!n&&b.key==='hare')await interruptHare(page,'hollow',value);
         if(n&&process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/'+b.key+'-'+side+'.png'});
         assert.deepEqual(await page.evaluate(k=>{
           const {P,room}=__game,c=P.stats.lostForest.child;
@@ -43,6 +74,24 @@ const assert=require('node:assert/strict');
         await page.waitForFunction(()=>__game.P.stats.lostForest.child.i===1);
         assert.equal(await page.evaluate(()=>__game.P.stats.lostForest.child.beat),beat);
       }else await page.waitForFunction(i=>__game.P.stats.lostForest.child.beat===i,beat+1);
+      if(b.key==='hare'){
+        // Rush the shore conversation, then interrupt the returning animal
+        // on its first bound. Both versions of Elias’s callback must agree.
+        const move=async([x,z])=>page.evaluate(([x,z])=>{Object.assign(__game.P,{x:x*16,y:z*16,vx:0,vy:0})},[x,z]);
+        await move(CHILD[beat+1].to);
+        await page.tap('#bUse:has-text("Look out")');
+        assert.match(await page.innerText('#forestScene p'),side?/round the hollow/:/neither of us sneezed/);
+        for(let i=0;i<4;i++)await page.tap('#forestScene footer button');
+        await page.waitForFunction(n=>__game.P.stats.lostForest.child.beat===n,beat+2);
+        await move([448.3,207.8]);
+        await page.waitForSelector('#subs .line:has-text("by the rail")');
+        assert.match(await page.innerText('#subs'),side?/round again/:/waited for us/);
+        await page.waitForFunction(()=>__r3.scene.getObjectByName('FrostHare')?.position.x<450);
+        await move([448.3,side?206.3:204.6]);
+        await page.waitForFunction(()=>__r3.scene.getObjectByName('FrostHare').position.z<203.38);
+        await interruptHare(page,'rail',value);
+        assert.equal(await page.evaluate(()=>__game.P.stats.lostForest.child.said.hare),value);
+      }
       assert.deepEqual(errors,[]);
       console.log('Resumed',b.key,value);
       await page.close();

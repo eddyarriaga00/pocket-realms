@@ -6,7 +6,7 @@ import {firingRoom,kilnPaving,tideLanding,chartHouse} from './cinderfall.js';
 import {bladeTrail} from './blade-trails.js';
 import {insertCamera} from './inserts.js';
 import {noticeSuperior} from '../eclipse/standing.js';
-import {railHare} from '../eclipse/echoes.js';
+import {railHare,hareClock} from '../eclipse/echoes.js';
 import {cutterStep,catchReady} from '../eclipse/reedbank.js';
 import {wornArmour} from '../eclipse/armour.js';
 import {animalFooting,cottagePets,trailLife,patrol,greetings,shyAnimal,observeStag,kilnShift,companion} from '../eclipse/trail-life.js';
@@ -6350,19 +6350,20 @@ export async function createR3D(G) {
   const drawOutlands=streamOutlands(scene,(x,z)=>gy(x*TS,z*TS));
   let frameChild=null, harePrints=null;
   // One draw for the entire animal. Animate local parts even while dialogue pauses simulation.
-  let frostHare,hareFlight=0;
+  let frostHare,hareFlight=null;
   function poseHare(child){
     const home=child?.hareHome;
     const reply=child?.hareReply;
     const hx=home?railHare.x:468.85,hz=home?railHare.z:206.75;
     const near=(G.P.x/TS-hx)**2+(G.P.y/TS-hz)**2;
-    const t=reply?(performance.now()-reply.start)/1000:0;
+    const now=hareClock(G.P.stats.lostForest,G.time);
+    const t=reply?Math.max(0,now-reply.start):0;
     const wait=(home||reply?.answer)==='wait';
     let hops=Math.max(0,(t-(wait?1.35:.85))/(wait?.55:.34));
-    if(!home)hareFlight=0;
+    if(!home)hareFlight=null;
     else{
-      if(!hareFlight&&near<(wait?2.25:12.25))hareFlight=performance.now();
-      if(hareFlight)hops=(performance.now()-hareFlight)/380;
+      if(hareFlight===null&&near<(wait?2.25:12.25))hareFlight=now;
+      if(hareFlight!==null)hops=Math.max(0,now-hareFlight)/.38;
     }
     if((!child?.hareTrail&&!reply&&!home)||hops>=5||near>169){
       if(frostHare)frostHare.visible=false;
@@ -6379,10 +6380,13 @@ export async function createR3D(G) {
     mesh.visible=true;
     const phase=hops%1, lift=Math.sin(phase*Math.PI);
     const run=Math.floor(hops)+phase*phase*(3-2*phase);
-    const x=hx+run*(wait?.26:-.85),z=hz-run*(wait?.85:.58);
+    // At home the slow route from the hollow would hit the trunk just
+    // north of the rail on the first bound. Leave along its eastern side.
+    const east=home&&wait&&G.P.stats.lostForest?.mode!=='hardcore';
+    const x=hx+run*(east?.82:wait?.26:-.85),z=hz-run*(east?.36:wait?.85:.58);
     mesh.position.set(x,gy(x*TS,z*TS)+.02+lift*.21,z);
-    mesh.rotation.y=-1.1+Math.min(1,hops*2)*(wait?-2.34:-1.07);
-    const clock=performance.now()*.003;
+    mesh.rotation.y=-1.1+Math.min(1,hops*2)*(east?3.084:wait?-2.34:-1.07);
+    const clock=now*3;
     const rise=(wait?Math.sin(Math.min(1,t/1.35)*Math.PI)*.09:0)+.006*Math.sin(clock);
     const wash=home&&wait&&!hops?Math.max(0,Math.sin(clock*1.8)):0;
     const paw=!home&&!reply?1:0;
@@ -6484,7 +6488,7 @@ export async function createR3D(G) {
       first=true;
     }
     frameChild=G.child;
-    if(frameChild?.hareHome||frameChild?.hareTrail||frameChild?.hareReply||hareFlight||frostHare?.visible)poseHare(frameChild);
+    if(frameChild?.hareHome||frameChild?.hareTrail||frameChild?.hareReply||hareFlight!==null||frostHare?.visible)poseHare(frameChild);
     if(frameChild?.hareTrail&&!harePrints)harePrints=layHareTrail(frameChild.hareTrail);
     if(harePrints)harePrints.visible=!!frameChild?.hareTrail;
     // The crossing begins south of the clearing's streaming boundary (z=280).

@@ -7,6 +7,11 @@ export function trackIndex(b,c,x,z){
   }
   return -1;
 }
+// The game clock advances under dialogue, but stops when WebKit is hidden.
+// Keep both sightings and the idle pose on one timeline, in seconds.
+export function hareClock(f,time){
+  return f?.campaign&&f.edition===1&&f.mode!=='hardcore'?time:performance.now()*.001;
+}
 export const railHare={x:448.3,z:203.4};
 export function walkBack(s){
   if(s?.hare==='wide')return 'Two ears by the rail. Lead me round again.';

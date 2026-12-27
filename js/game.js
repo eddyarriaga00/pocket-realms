@@ -12,7 +12,7 @@ import * as charter from './eclipse/charters.js';
 import {honours,earned,standing,concession,officeRank,saluteLine,houses,reputation,opinion,remember as rememberHouse,recollection,rumor,hearsThreat} from './eclipse/standing.js';
 import {fieldGuard,guardCost} from './eclipse/field-guard.js';
 import {stroke,advanceStroke,registerContact,impact} from './eclipse/contact.js';
-import {trackIndex,walkBack,listenAgain,railHare} from './eclipse/echoes.js';
+import {trackIndex,walkBack,listenAgain,railHare,hareClock} from './eclipse/echoes.js';
 import {bankAction,workBank,braid,bridgeMemory,cordHint} from './eclipse/reedbank.js';
 import {outsidePull} from './eclipse/thread.js';
 import {plankAction,plankNote,birdAt,turnBird,birdNotes,brokenRoad} from './eclipse/forest-secrets.js';
@@ -10113,6 +10113,10 @@ function storyHint(goal){
   if(goal?.site&&!goal.cut&&P.riding&&dist(P,goal)<=2.05*T)
     return 'Tap Horse to dismount. '+goal.hint;
   if(!goal?.id)return goal?.hint;
+  // A winter job can be put aside from the saddle. The pail only
+  // returns to your hand once you are back on foot.
+  if(goal.id==='mareCare'&&P.riding&&earlyTrail(P.stats.lostForest))
+    return 'Dismount, then carry the water to the rail east of the cottage and choose Tend.';
   if(goal.id==='banners'&&P.y<=ROAD.bridge[1]*T)
     return 'Run between the banners. Don’t look back.';
   if(goal.id==='rest'){
@@ -11509,7 +11513,8 @@ function openPause() {
   pauseForMenu(); const q = $('#quest'), t = currentObjectiveTitle(), h = q.querySelector('small')?.textContent || '';
   const d = document.createElement('div'); d.id = 'ecPause'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', 'Paused');
   const recipes=fieldRecipes(),ready=recipes.filter(canCraft).length, pin=pinnedRecipe();
-  const ridingAction=exploringEclipse()&&FLOOR===1&&!G3.indoor&&!P.car&&!P.mount&&
+  const winterRide=P.riding&&inForestChapter()&&earlyTrail(P.stats.lostForest)&&winterAvailable(P.stats.lostForest);
+  const ridingAction=(exploringEclipse()||winterRide)&&FLOOR===1&&!G3.indoor&&!P.car&&!P.mount&&
     (P.riding||(!P.swim&&!P.pk?.rock&&canCallMare(P.stats.lostForest)&&!storyPageActive()));
   const rows = [['resume', 'Resume'], hasPrivateSystem()?['eclipse','System']:null, ['journal', 'Journal'], ['map', 'Map'], ['pack', 'Pack'], ridingAction?['ride',P.riding?'Dismount':'Ride Kasumi']:null, !childBeat()?.asElias?['pets','Pets']:null, !childActive()?['craft','Craft']:null,recipes.length?['armour','Armour']:null, exploringEclipse()?['arts','Skills']:null, cottageRevisit() ? ['home', 'The cottage'] : null, tires() ? ['beast', 'Bestiary'] : null, tires() ? ['med', 'Meditate'] : null, ['self', 'Character'], ['guide','Field guide'], ['set', 'Settings']].filter(Boolean);
   const f=P.stats.lostForest, elias=childBeat()?.asElias;
@@ -13476,7 +13481,7 @@ function childTrack(b,c,index,part){
   const respond=answer=>{
     (c.said??={})[key]=answer;
     if(!first){
-      CH.hareReply={answer,start:performance.now()};
+      CH.hareReply={answer,start:hareClock(P.stats.lostForest,time)};
       sfx(answer==='wait'?'cricketFar':'rustle');
     }
     const reply=first?

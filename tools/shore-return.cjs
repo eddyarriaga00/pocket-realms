@@ -4,7 +4,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
 (async()=>{
   const browser=await webkit.launch({executablePath:process.env.WEBKIT});
   try{
-    const scenarios=['spring','fill','bucket','rail','hum','ferry','stale'];
+    const scenarios=['spring','fill','bucket','saddle','rail','hum','ferry','stale'];
     const selected=process.argv.slice(2);
     for(const id of selected)assert.ok(scenarios.includes(id),'Unknown scenario '+id+'. Set the server via BASE.');
     for(const id of selected.length?selected:scenarios){
@@ -23,7 +23,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
           dialogueStop:rail?'mareCare':'wreck',interlude:!rail,away:id==='ferry',
           seen:stale?{wreck:'steps'}:{mareWater:true},dawn:{intro:1,road:1,trust:{Kasumi:'1'},firstBridge:'mine'}};
         if(stale)lostForest.dawn.mareAt={x:472.2,y:217.2};
-        if(id==='bucket'){
+        if(id==='saddle'||id==='bucket'){
           delete lostForest.line;delete lostForest.dialogueStop;
           Object.assign(lostForest,{interlude:false,cuts:3});
           lostForest.dawn.mareAt={x:453.8,y:207.5};
@@ -124,6 +124,54 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       };
       await p.goto((process.env.BASE||'http://127.0.0.1:8203')+'/play.html');
       await start();
+      if(id==='saddle'){
+        // Put a roof repair on hold from horseback before tending Kasumi.
+        // The paused task, inventory and pail must also survive a cold return.
+        const toggle=async()=>{
+          await p.tap('#quest');
+          await p.tap('[data-winter=toggle]');
+          await p.waitForSelector('#journal.open',{state:'detached'});
+        };
+        const nearRail=async()=>{
+          await move(444.15,206.1);
+          await p.waitForSelector('#bUse:has-text("Tend")');
+          await carrying(true);
+          assert.equal(await p.isVisible('#bRide'),false);
+        };
+        await nearRail();
+        await toggle();
+        await p.tap('#bRide');
+        await p.waitForFunction(()=>__game.P.riding&&!__game.P.mount);
+        await carrying(false);
+        await move(440.4,211.8);
+        await toggle();
+        await p.waitForSelector('#storyHint:has-text("dismount")');
+        await carrying(false);
+        await p.tap('#bPhone');
+        const down=p.locator('#ecPause [data-p=ride]');
+        for(const [width,height] of [[640,435],[435,640]]){
+          await p.setViewportSize({width,height});
+          await down.waitFor();
+          await p.waitForTimeout(500);
+          assert.match(await down.innerText(),/dismount/i);
+          const rect=await down.boundingBox();
+          assert.ok(rect.x>=0&&rect.y>=0&&rect.x+rect.width<=width+1&&rect.y+rect.height<=height+1);
+          if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/dismount-'+width+'.jpg'});
+        }
+        await down.tap();
+        await p.waitForFunction(()=>!__game.P.riding&&!__game.P.mount);
+        await carrying(true);
+        await p.reload();await start();
+        await nearRail();
+        const state=await read();
+        assert.equal(state.winter.active,false);
+        assert.equal(state.seen.mareWater,true);
+        assert.equal(state.seen.mareCare,undefined);
+        await use('Tend');
+        await frame('Kasumi muzzle',[0,.04,.1],'drink');
+        await carrying(false);
+        assert.deepEqual(errors,[]);await p.close();console.log('saddle passed');continue;
+      }
       if(id==='bucket'){
         // Older players could mount with the full bucket, leaving an empty
         // rail and a Tend prompt aimed at thin air after dismounting.
