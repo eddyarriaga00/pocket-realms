@@ -19,6 +19,8 @@ const assert=require('node:assert/strict');
       ['family',{step:13,age:14,seen:{safeRoad:true,handle:'pair'}},'A line in the stone',415,205.5],
       ['spring',{step:14,age:15,seasons:true,family:'time',seen:{thaw:true,linen:true,mareCare:true}},'Measure the school ward',416.6,199.7],
       ['school',{step:14,age:15,seasons:true,seen:{shaving:true}},'Winter · A steady hand',415,205.5],
+      ['cups',{step:5,line:'0',seen:{farewell:'wick'}},'Tea at the birches',440.4,210.5],
+      ['lily',{step:5,line:'1',seen:{farewell:'wrist'},household:{response:'freeze'}},'Tea at the birches',440.4,210.5],
       ['bell',{step:5,winter:{index:2,step:1,beat:1,active:true},seen:{railHome:true}},'A bell for the living · 2/3',443.1,218.6],
       ['packed',{step:5,winter:{active:true,index:10},seen:{railHome:true}},'The road out',440.5,201.9],
       ['ferry',{step:5,seen:{wreck:'steps'}},'Bring Kasumi back',444.7,205.1],
@@ -31,7 +33,7 @@ const assert=require('node:assert/strict');
     ];
     for(const [id,state,title,x,z] of cases){
       if(process.argv[2]&&!process.argv.slice(2).includes(id))continue;
-      const page=await browser.newPage({viewport:id==='post'||id==='exam'?{width:640,height:435}:{width:435,height:640},isMobile:true,hasTouch:true,serviceWorkers:'block'});
+      const page=await browser.newPage({viewport:id==='post'||id==='exam'||id==='lily'?{width:640,height:435}:{width:435,height:640},isMobile:true,hasTouch:true,serviceWorkers:'block'});
       page.setDefaultTimeout(18000);
       const errors=[];
       page.on('console',msg=>{
@@ -40,7 +42,7 @@ const assert=require('node:assert/strict');
         }
       });
       page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
-      await page.route('https://**',r=>r.abort());
+      await page.route('https://**',r=>r.request().url().startsWith(process.env.BASE+'/')?r.continue():r.abort());
       await page.addInitScript(({id,state})=>{
         const key='pocketrealms.save.v2';
         if(localStorage.getItem(key))return;
@@ -55,6 +57,7 @@ const assert=require('node:assert/strict');
         await page.waitForSelector('body.playing.eclipseRoam');
         await page.waitForSelector('#quest .returnGoal .gps');
         assert.equal(await page.locator('#quest .obj > b').textContent(),title);
+        assert.doesNotMatch(await page.innerText('#quest'),/turn fifteen|turn 15/i);
         assert.equal(await page.isVisible('#gps'),false);
         await page.tap('#quest');
         await page.waitForSelector('#journal.open .jnow');
@@ -65,6 +68,7 @@ const assert=require('node:assert/strict');
         console.log(id,held[5],held[3]);
         assert.deepEqual(held.slice(0,3),['Aster',4,7]);
         assert.equal(held[5],title);
+        if(id==='cups'||id==='lily')assert.match(await page.innerText('#jBody .jnow'),/lamp/i);
         assert.ok(Math.hypot(held[3].x/16-x,held[3].y/16-z)<1.5);
         assert.deepEqual([held[4].x,held[4].y],[held[3].x/16,held[3].y/16]);
         await page.evaluate(()=>__game.closeJournal());
@@ -85,6 +89,36 @@ const assert=require('node:assert/strict');
       });
       console.log(id,result[5]);
       assert.deepEqual(result.slice(0,3),[state.step,null,null]);
+      if(id==='cups'||id==='lily'){
+        const checkPage=async()=>{
+          await page.waitForSelector('#forestScene[open] p');
+          assert.match(await page.innerText('#forestScene p'),id==='cups'?/two cups.*white flame/:/counted in the cellar/);
+          const {line,x,y,trust}=await page.evaluate(()=>{
+            const slot=JSON.parse(localStorage.getItem('pocketrealms.save.v2'));
+            const f=slot.stats.lostForest;
+            return {line:f.line,x:slot.x/16,y:slot.y/16,trust:f.dawn.trust};
+          });
+          assert.equal(line,Number(state.line));
+          assert.ok(Math.hypot(x-440.4,y-210.5)<2.6,'Keep the return point at the lamp');
+          assert.deepEqual(trust||{},{});
+        };
+        await checkPage();
+        await page.reload();
+        await page.tap('#start.ready #tapGo');
+        await page.waitForSelector('body.playing #boot.out',{state:'attached'});
+        await checkPage();
+        if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/'+id+'-held.jpg'});
+        if(id==='cups')await page.tap('#forestScene footer button');
+        await page.tap('#forestScene footer button:has-text("Back to the lamp")');
+        await page.waitForSelector('#quest:has-text("Practice Eclipse")');
+        assert.deepEqual(await page.evaluate(()=>{
+          const {P,room}=__game,f=P.stats.lostForest;
+          return [room.inside,Math.hypot(P.x/16-440.4,P.y/16-210.5)<2.6,f.seen.farewell,f.cuts,P.inv.wood];
+        }),[false,true,state.seen.farewell,0,7]);
+        assert.deepEqual(errors,[]);
+        console.log(id,'held page passed');
+        await page.close();continue;
+      }
       if(state.line!=null){
         assert.equal(await page.locator('#forestScene[open]').count(),0);
         assert.deepEqual(await page.evaluate(()=>__game.P.stats.lostForest.dawn.trust||{}),state.dawn?.trust||{});

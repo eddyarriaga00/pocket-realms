@@ -13,13 +13,10 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       const errors=[];
       p.on('pageerror',e=>{console.error(e.message);errors.push(e.message)});
       p.on('console',m=>{if(/frame failed|checkpoint failed|shader error/i.test(m.text()))errors.push(m.text())});
-      await p.route('https://**',r=>r.abort());
+      await p.route('https://**',r=>r.request().url().startsWith(process.env.BASE+'/')?r.continue():r.abort());
       await p.route('**/js/game.js*',async r=>{
         const response=await r.fetch();
-        // Freeze only the page clock for contact measurements on landscape.
-        const source=await response.text();
-        const game=wide?source.replaceAll('(performance.now()-page.pageStart)/1000',
-          '(window.poseTime??((performance.now()-page.pageStart)/1000))'):source;
+        const game=await response.text();
         await r.fulfill({response,body:game+`
           window.meadowTest={
             target(){
@@ -77,8 +74,31 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
           await boot(true);
         }
         await p.waitForSelector('#forestScene.choice');
+        const hold=async action=>{
+          await p.waitForFunction(a=>__game.G3.storyCam?.action===a,action);
+          const clock=()=>p.evaluate(()=>{const d=document.getElementById('forestScene'),s=__game.G3.storyCam;
+            return [s.action,s.elapsed,s.yaw,s.dist,d.knocks,d.pageIndex]});
+          const toggle=hidden=>p.evaluate(hidden=>{
+            Object.defineProperty(document,'hidden',{value:hidden,configurable:true});
+            document.dispatchEvent(new Event('visibilitychange'));
+          },hidden);
+          await toggle(true);const frozen=await clock();
+          await p.waitForTimeout(950);const after=await clock();
+          await toggle(false);
+          const resumed=await clock();
+          console.log(layout,action,JSON.stringify([frozen,after,resumed]));
+          assert.deepEqual(after,frozen,'camera, gesture and sound must wait while hidden');
+          assert.ok(resumed[1]>=after[1]&&resumed[1]-after[1]<.25,'skip on resume');
+          await p.waitForFunction(t=>__game.G3.storyCam.elapsed>t+.12,after[1]);
+        };
+        // Pin only the rendered page for the two landscape grip checks.
+        const pose=t=>p.evaluate(t=>{
+          const page=document.getElementById('forestScene');
+          Object.defineProperty(page,'visibleTime',{get:()=>t,set(){},configurable:true});
+        },t);
+        await hold('jarSong');
         if(wide){
-          await p.evaluate(()=>window.poseTime=.72);
+          await pose(.72);
           await p.waitForFunction(()=>{
             const cap=__r3._jar?.userData.cap;
             const finger=__r3.chars.get(__game.P)?.ch.bones['DEF-f_index02R'];
@@ -88,7 +108,6 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
           },null,{timeout:4500});
         }else await p.waitForTimeout(700);
         await snap('name');
-        if(wide)await p.evaluate(()=>window.poseTime=null);
         await choose();
         await p.waitForFunction(()=>__game.P.stats.lostForest.child.beat===2);
         assert.equal((await saved()).stats.lostForest.child.said.cricket,name);
@@ -109,8 +128,9 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         await p.waitForFunction(()=>document.querySelector('#forestScene')?.textContent.includes('long way'));
         await boot(true);
         await p.waitForFunction(()=>document.querySelector('#forestScene')?.textContent.includes('long way'));
+        await hold('burr');
         if(wide){
-          await p.evaluate(()=>window.poseTime=.92);
+          await pose(.92);
           await p.waitForFunction(()=>{
             const seed=__r3.scene.getObjectByName('Meadow burr');
             if(!seed?.visible)return false;

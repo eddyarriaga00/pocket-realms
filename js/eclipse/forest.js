@@ -149,6 +149,10 @@ const wash=point(414.5,196.5), clinic=point(418.5,202.5), well=point(415,205.5),
 export const inWard=f=>f?.campaign && !f.done && wardStage(f);
 export const practice=f=>f?.campaign && !f.done && f.line==null &&
     ((f.step===5 && (f.cuts||0)<3)||(f.step===15 && (f.cuts||0)<2));
+// The first morning is a flashback played at the lamp. Its saved page
+// predates the red post, the ride and every winter errand.
+export const pendingTea=f=>f?.campaign&&f.edition===1&&f.mode!=='hardcore'&&!f.done&&
+  f.step===5&&f.age===12&&f.dawn&&f.line!=null&&!f.interlude&&!f.dialogueStop&&!f.packing&&!f.cuts;
 export function objective(f){
   if(f?.child&&!f.child.done){const g=childGoal(f);if(g)return g}
   const stop=passage(f);
@@ -180,6 +184,8 @@ export function objective(f){
   if(f.dawn&&f.step===1)return {...trail[1],title:'Get to Elias',
     hint:f.household?.thread||f.household?.response?'Go back inside. Elias needs you at the split boards.':'Elias has gone quiet. Follow the red thread and choose Enter cottage.'};
   if(f.dawn&&f.step===0)return {...trail[0],...lampPaving,title:'Reach the lamp',hint:'Follow the road to the birches. Choose Light beside the lamp.'};
+  if(pendingTea(f))return {...lampPaving,title:'Tea at the birches',
+    hint:'Return to the lamp south of the cottage to finish the memory of that morning.'};
   if(f.dawn&&f.step===4)return {...trail[4],...lampPaving,hint:'Leave Elias’s tea by the lamp for the next traveller.'};
   if(f.edition===1&&f.step===0&&f.seen?.snare)return {...trail[0],title:'Light the wayside lamp',
     hint:f.seen.snare==='free'?'The hare bolted west, for home. Follow it down the hunting path to the dark lamp.':'Follow the frozen tracks west along the hunting path to the lamp. Tap Light.'};

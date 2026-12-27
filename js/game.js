@@ -63,7 +63,7 @@ import {fieldSignal,timeLeft} from './eclipse/signals.js';
 import {keeperPockets,supperPages,homeHint,postCall,bannerChoices,bannerMemory,cricketCall,cricketGreeting,lastEvening,KUMO_RAIL,followRide,lanternStart,lanternPace,underBridgeCover,chaseMarker,prepareChild,childGoal,homecoming,blanketPace,hunterPace,echoSeconds,CHILD,CHILD_BOUNDS,SCALE as CHILD_SCALE,GAMES as CHILD_GAMES,MARE} from './eclipse/childhood.js';
 /* chapter boundaries by name, so a new beat never shifts them */
 const CH2_AT=CHILD.findIndex(b=>b.kind==='card'&&b.n===2),CH3_AT=CHILD.findIndex(b=>b.kind==='card'&&b.n===3),GRAVES_AT=CHILD.findIndex(b=>b.graves);
-import {trail,restoreStoryCursor,firstNight,canRememberElias,forestScene,sceneSeconds,forestHit,forestQuery,wardClutter,clearingClutter,inClearing,objective,practice,inWard,chapterHours} from './eclipse/forest.js';
+import {trail,restoreStoryCursor,pendingTea,firstNight,canRememberElias,forestScene,sceneSeconds,forestHit,forestQuery,wardClutter,clearingClutter,inClearing,objective,practice,inWard,chapterHours} from './eclipse/forest.js';
 import { drawInterior } from './indoor-map.js';
 import { storage } from './containers.js';
 import { fieldKit, recoveryCount } from './field-kit.js';
@@ -12322,8 +12322,7 @@ function save(forceMirror = false) {
 function restoreLampScene(f){
   if(FLOOR!==1||!earlyTrail(f)||f.away||f.line==null||(f.child&&!f.child.done))return;
   const farewell=f.step===2&&f.dialogueStop==='farewell';
-  const tea=f.step===5&&f.age===12&&f.dawn&&!f.interlude&&!f.dialogueStop&&!f.packing&&!f.cuts;
-  if((farewell||tea)&&dist(P,lampPaving)>2.6*T&&!blocked(lampPaving.x,lampPaving.y,4)){
+  if((farewell||pendingTea(f))&&dist(P,lampPaving)>2.6*T&&!blocked(lampPaving.x,lampPaving.y,4)){
     P.x=lampPaving.x;P.y=lampPaving.y;
   }
 }
@@ -12967,10 +12966,16 @@ function cineShot(k,who){
   if(!s||Math.hypot(s.at.x-hx,s.at.y-hy)>46)return null;
   return s;
 }
+// A hidden tab can keep painting or stop receiving frames altogether.
+// Use the same visible page time for the camera, hand contact and sound.
+function trailSeconds(page){
+  return page.visibleTime!=null&&earlyTrail(P.stats.lostForest)
+    ? sceneSeconds(page) : (performance.now()-page.pageStart)/1000;
+}
 // Direct only existing dialogue pages. The page clock stops driving sound as
 // soon as the player advances, even when they skip a shot mid-phrase.
 function firstEvening(page,k){
-  const seconds=(performance.now()-page.pageStart)/1000;
+  const seconds=trailSeconds(page);
   if(page.scenePart==='jarSong'){
     while(seconds>=jarRhythm[page.knocks]){
       const i=page.knocks++;
@@ -14729,6 +14734,10 @@ const G3 = {
   get watchman(){
     return keeperOpen && r3?.scene.userData.watchReady && document.getElementById('keeperBook')?.dataset.watch;
   },
+  get inspectSeconds(){
+    const page=document.getElementById('forestScene');
+    return page?trailSeconds(page):0;
+  },
   get inspect(){
     const f=P.stats.lostForest;
     if(started&&paused&&f?.step===5){
@@ -14749,7 +14758,7 @@ const G3 = {
     const page=document.getElementById('forestScene');
     if(!page?.open||!page.bladeWork||currentInsert())return null;
     return {work:page.bladeWork,
-      beat:this.gentle?2:(performance.now()-page.pageStart)/1000};
+      beat:this.gentle?2:trailSeconds(page)};
   },
   get shadeGrace(){return time<shadeGraceUntil},
   get bracingBlade(){
@@ -14798,7 +14807,7 @@ const G3 = {
     if(sc?.memory||sc?.bolt||sc?.action==='supper'||sc?.action==='jarSong'||sc?.action==='burr'||sc?.action==='arrival'||sc?.action==='cart'||sc?.action==='splint'||sc?.action==='steady')return sc;
     if(sc?.id==='cine-birches'||sc?.id==='last-seal'||sc?.id==='birch-return'||!sc||!page?.dataset.shot||STUDIO||globalThis.__camOverride)return sc;
     const seconds=sc.elapsed??(sc.action==='ferry'||sc.action==='stitches'
-      ? sceneSeconds(page) : (performance.now()-page.pageStart)/1000);
+      ? sceneSeconds(page) : trailSeconds(page));
     if(sc.action==='admission'){
       if(!page.knocks&&sc.cue!=null&&seconds>=sc.cue){
         page.knocks=1;
@@ -14881,7 +14890,7 @@ const G3 = {
     // Hold the child in frame until the cut to dawn reaches black.
     if(CH.in&&(page||CH.fade)&&childBeat()?.asElias&&ROOM.chapter==='keeperHome'){
       const shot=page?.dataset.shot||'handover',wide=innerWidth>gameHeight;
-      const u=this.gentle||!page?1:clamp((performance.now()-page.pageStart)/3700,0,1);
+      const u=this.gentle||!page?1:clamp(trailSeconds(page)/3.7,0,1);
       const ease=u*u*(3-2*u);
       const at={x:P.x/T-.08,y:P.y/T-.05};
       if(shot==='handover')return {id:'bolt-child',at,snap:true,bolt:true,
@@ -14958,11 +14967,7 @@ const G3 = {
           else if(SET.largeText)shot.y+=reply ? .13 : .31;
           else shot.y+=.07;
         }
-        if(reply&&shot.elapsed<2){
-          const now=performance.now();
-          if(!document.hidden)shot.elapsed+=Math.min(.08,(now-(shot.last??now))*.001);
-          shot.last=now;
-        }
+        if(reply&&shot.elapsed<2)shot.elapsed=Math.min(2,sceneSeconds(page));
       }
       if(shot.action==='winterCare'||shot.action==='supper'){
         shot.elapsed=Math.max(0,(performance.now()-page.pageStart)*.001);
@@ -15045,7 +15050,7 @@ const G3 = {
       if(cs?.key==='hollow'&&cs.portrait&&gameHeight>innerWidth)cs=cs.portrait;
       if(page.scenePart==='seventhMark'&&CH.el){
         const child=P.stats.lostForest.child,mp=r3?.markPost?.();
-        const t=(performance.now()-page.pageStart)/1000;
+        const t=trailSeconds(page);
         if(mp){
           const ph=child.cut7?(k==='notches'?4:5):page.pageTitle==='Elias'?6:7;
           cs=postShot({mp,ph,t},gameHeight>innerWidth,this.gentle);
@@ -15089,7 +15094,7 @@ const G3 = {
       if(page.scenePart==='jarSong'||page.scenePart==='firstLamp')cs=firstEvening(page,k);
       if(page.scenePart==='lampReply')cs=firstEvening(page,'boots');
       if(page.scenePart==='firstMare'&&page.pageIndex<2){
-        cs=railShot(page.scenePart,page.pageIndex,(performance.now()-page.pageStart)/1000,{x:MARE[0],y:MARE[1]});
+        cs=railShot(page.scenePart,page.pageIndex,trailSeconds(page),{x:MARE[0],y:MARE[1]});
       }
       if(page.scenePart==='railHome'||page.scenePart==='mareCare'||page.scenePart==='marePalm'||page.scenePart==='mareHum'){
         const at=waitingMare(P.stats.lostForest);
@@ -15382,7 +15387,12 @@ function resumeFrames(){
 addEventListener('pageshow',event=>{if(event.persisted)resumeFrames()});
 document.addEventListener('visibilitychange', () => {
   if(document.hidden){releaseControls();resetTiming()}
-  else resumeFrames();
+  else {
+    // Don't charge even the capped first frame to a fully suspended page.
+    const page=document.getElementById('forestScene');
+    if(page?.visibleTime!=null&&started&&earlyTrail(P.stats.lostForest))page.lastFrame=performance.now();
+    resumeFrames();
+  }
 });
 const recovery = document.createElement('dialog');
 recovery.id = 'recovery';

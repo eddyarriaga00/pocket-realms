@@ -7167,7 +7167,7 @@ export async function createR3D(G) {
       }
     }
     if(inspect&&!G.gentle){
-      const age=(performance.now()-document.getElementById('forestScene').pageStart)/1000;
+      const age=G.inspectSeconds;
       camera.position.lerp(look,.062*(1-Math.exp(-age/3))+.012*Math.sin(age*.68));
     }
     if(P.pk?.rock){

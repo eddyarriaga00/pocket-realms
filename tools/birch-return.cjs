@@ -347,7 +347,29 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         await page.setViewportSize({width:640,height:435});
       }
       if(wide){await reload();await table(0)}
-      await next();await table(1);
+      await next();
+      // Leave the app mid-offer. Check the flask in the world as well as
+      // the page clock, then let the gesture finish and reload Lily's reply.
+      if(!process.env.REDUCE_MOTION){
+        await page.waitForFunction(()=>__game.G3.storyCam?.elapsed>.54);
+        const offer=hidden=>page.evaluate(hidden=>{
+          if(hidden!=null){
+            Object.defineProperty(document,'hidden',{value:hidden,configurable:true});
+            document.dispatchEvent(new Event('visibilitychange'));
+          }
+          const v=__game.room.view(),f=__game.P.stats.lostForest;
+          return [__game.G3.storyCam.elapsed,__r3.scene.getObjectByName('Wayside tea').position.z-v.y,
+            f.line,JSON.parse(localStorage.getItem('pocketrealms.save.v2')).stats.lostForest.line];
+        },hidden);
+        const paused=await offer(true);
+        assert.deepEqual(paused.slice(2),[1,1]);
+        assert.ok(paused[0]<1.43&&paused[1]>4.317&&paused[1]<4.395,'interrupt while sliding '+paused);
+        await page.waitForTimeout(940);
+        assert.deepEqual(await offer(null),paused,'the flask moved in the background');
+        await shot('paused');
+        await offer(false);
+      }
+      await table(1);
       if(!wide){await reload();await table(1)}
       await next();
       assert.equal(await page.evaluate(()=>__game.room.inside),false);
