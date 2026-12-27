@@ -652,6 +652,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
     d.callMare=part.callMare;
     d.memory=part.memory;
     d.afterBreach=part.after;
+    d.classList.toggle('childStory',!!state.childStory);
     d.classList.toggle('keepsake',!!part.memory);
     d.roomShot=direction.roomShot;
     d.classList.toggle('morningTea',d.roomShot?.action==='morningTea');

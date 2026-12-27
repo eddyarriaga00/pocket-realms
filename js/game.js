@@ -13090,7 +13090,7 @@ function childScene(lines,choices,done,age,id='child',checkpoint=''){
   const line=checkpoint&&saved?.beat===beat&&saved.part===checkpoint?saved.line:0;
   // Don't let a roadside exchange reappear after an early skip.
   document.querySelector('#subs .passer')?.remove();
-  const page={step:-1,line,age:age||7};
+  const page={step:-1,line,age:age||7,childStory:earlyTrail(P.stats.lostForest)};
   if(childBeat()?.asElias)page.when='Seven years earlier';
   function rememberPage(){
     if(!checkpoint)return;
@@ -13754,6 +13754,7 @@ function childConversation(b,c,part=''){
       const stage=c.practice?.beat===c.beat?c.practice.stage:null;
       if(b.mid==='tea'&&!stage)rememberPractice(c,'pour');
       CHILD_GAMES[b.mid]({sfx,practiced:b.age===12,gentle:G3.gentle,
+        showThanks:earlyTrail(P.stats.lostForest)&&!G3.gentle,
         stage:c.threadAge===b.age?'answered':stage,progress:step=>rememberPractice(c,step),
         said:c.said,rememberMeal:key=>{(c.said??={})[key]=true;save(true)},
         remember:()=>{if(c.threadAge!==b.age){c.threadAge=b.age;save(true)}}
@@ -15200,9 +15201,13 @@ const G3 = {
           return {id:'teaCord',at:{x:v.x+4.22,y:v.y+(top?4.58:4.48)},yaw:top ? .41 : .38,
             dist:top?2.18:2.05,pitch:top ? .20 : .32,y:top?2.08:1.6,fitAspect:.57,snap:1};
         }
-        // Frame the pour as a tabletop insert. Keep the spout and both cups
-        // clear of the lower controls and optional upper subtitles.
         const wide=innerWidth>gameHeight;
+        // See the rim turn or the slice slide first. Cut as his hand rises.
+        if(globalThis.__tea?.thanks?.beat>=.28&&!this.gentle){
+          return {id:'teaThanks',at:{x:v.x+4.4,y:v.y+3.9},yaw:.25,dist:1.7,pitch:.17,
+            y:hudFocused?(wide?2.04:1.72):(wide?1.67:1.44),fitAspect:.57,snap:1};
+        }
+        // Keep the spout and both cups clear of the controls and subtitles.
         const dist=wide?(hudFocused?(gameHeight<370?2.14:1.94):1.82):1.61;
         return {id:'teaPour',at:{x:v.x+4.19,y:v.y+5.02},yaw:.29,dist,pitch:.96,
           y:hudFocused?(wide?1.58:1.5):1.25,fitAspect:.6,snap:1};

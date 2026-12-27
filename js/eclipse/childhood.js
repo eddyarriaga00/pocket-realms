@@ -488,7 +488,7 @@ export function supperPages(pages,age,said){
 }
 function tea(api,done){
   document.getElementById('siteBanner')?.remove();
-  let turned=!!api.said?.turnedCup,shared=!!api.said?.sharedDaikon,ack=0;
+  let turned=!!api.said?.turnedCup,shared=!!api.said?.sharedDaikon,ack=0,thanks=null;
 
   const s=sheet('Two cups','Elias');const lv=[0,0];let i=0,held=false,live=true,last=performance.now(),spills=0,shorts=0;
   s.stage.innerHTML='<div class="cg-pips mk-bar"><u></u></div>';
@@ -498,7 +498,7 @@ function tea(api,done){
   bar.parentNode.style.background='linear-gradient(to right,#e9e3d82a '+line*100+'%,#81b9df '+line*100+'% '+brim*100+'%,#b65555 '+brim*100+'%)';
   s.say(api.practiced?'Up to the blue line, as always. Mind my sleeve, I’ve got flour everywhere.':'Mine first. Stop at the blue line. Any less and the guest thinks you want him gone.');
   s.d.classList.add('teaLive');
-  const draw=()=>{globalThis.__tea=live||lv[1]>0?{i,lv:[lv[0],lv[1]],held:held&&!ready,served:!live,turned:turned||api.practiced,shared,older:api.practiced,ack}:null;
+  const draw=()=>{globalThis.__tea=live||lv[1]>0?{i,lv:[lv[0],lv[1]],held:held&&!ready,served:!live,turned:turned||api.practiced,shared,older:api.practiced,ack,thanks}:null;
     bar.style.cssText='display:block;width:'+Math.round(Math.min(1,lv[i]||0)*100)+'%;height:3px;background:#e9e3d8'};
   const end=()=>{live=false;draw();s.clear();s.say(api.practiced?'He goes on kneading. Between turns of the dough he reaches for his cup, exactly where you set it.':spills+shorts?'He studies both cups. “Right to the line. Good.” He hands you the cloth. “A little tea won’t hurt the table.”':'He looks at the two cups a moment longer than tea deserves. “Level. First time.” It is the nearest he comes to boasting about you.');stopListening();tableThread(s,api,done)};
   const up=e=>{if(!held||!live||e.pointerId!==pouringId)return;held=false;const v=lv[i];
@@ -530,6 +530,11 @@ function tea(api,done){
   (function loop(now){if(!live)return;
     if(!s.d.isConnected){stopListening();return}
     const dt=Math.min(.05,(now-last)/1000);last=now;
+    // The gesture and its camera cut share visible time, even on app resume.
+    if(thanks&&!document.hidden){
+      thanks.beat+=Math.max(0,dt);
+      if(thanks.beat>=1.5){thanks=null;draw()}
+    }
     if(held&&!ready){lv[i]+=dt/2.6;if(lv[i]>=brim){held=false;lv[i]=0;spills++;api.sfx('deny');s.say(['You’ve poured the table a cup too. Wipe it up and try again.','Watch the tea, not the pot.','Slower. You have all evening and so does the kettle.'][Math.min(2,spills-1)])}}
     const pouring=held&&!ready;
     if(pouring||now===lastDraw||wasPouring)draw();
@@ -543,7 +548,9 @@ function tea(api,done){
         button.disabled=true;
         if(key==='turnedCup')turned=true;else shared=true;
         api.rememberMeal(key);
-        ack=performance.now();draw();api.sfx('ui');s.say(reply);
+        if(api.showThanks)thanks={beat:0};
+        else ack=performance.now();
+        draw();api.sfx('ui');s.say(reply);
       });
       button.disabled=complete;
     };
@@ -556,7 +563,13 @@ function tea(api,done){
   }
   let pouringId;
   const hold=s.btn('Hold to pour',()=>{});hold.className='mk-hold';
-  hold.addEventListener('pointerdown',e=>{e.preventDefault();if(live&&!held){pouringId=e.pointerId;held=true;api.sfx('rustle')}});
+  hold.addEventListener('pointerdown',e=>{
+    e.preventDefault();
+    if(!live||held)return;
+    pouringId=e.pointerId;held=true;
+    if(thanks){thanks=null;draw()}
+    api.sfx('rustle');
+  });
   addEventListener('pointerup',up);
   addEventListener('pointercancel',cancel);
   addEventListener('pagehide',cancel);

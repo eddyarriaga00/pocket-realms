@@ -18,7 +18,7 @@ const assert=require('node:assert/strict');
       p.on('pageerror',e=>{errors.push(e.message);console.log(e.message)});
       p.on('console',m=>{if(/frame failed|shader error|save could not/i.test(m.text()))errors.push(m.text())});
       p.setDefaultTimeout(16000);
-      await p.route('https://**',r=>r.abort());
+      await p.route('https://**',r=>r.request().url().startsWith(process.env.BASE+'/')?r.continue():r.abort());
       await p.addInitScript(({beat,age,at,test})=>{
         const key='pocketrealms.save.v2';
         if(localStorage.getItem(key))return;
@@ -184,7 +184,39 @@ const assert=require('node:assert/strict');
               await load();
               assert.match(await p.locator('#forestScene').innerText({timeout:2000}),b.age===12?/sticky/:/daikon/);
               await next();
-              if(b.age===7){await tap('Turn his cup');await tap('Share the daikon')}
+              if(b.age===7){
+                const gesture=()=>p.evaluate(()=>{
+                  const {chars,camera,T}=__r3;
+                  const keeper=[...chars].find(([actor,o])=>actor.name==='Elias'&&o.ch?.root.visible)[1].ch;
+                  const point=name=>keeper.bones[name].getWorldPosition(new T.Vector3());
+                  const hand=point('DEF-handL'),height=hand.y;
+                  const caption=document.querySelector('.cg-say').getBoundingClientRect();
+                  const framed=[point('DEF-head'),hand].every(v=>{
+                    v.project(camera);
+                    const y=(1-v.y)*innerHeight/2;
+                    return Math.abs(v.x)<.85&&Math.abs(v.z)<1&&y>42&&y<innerHeight-50&&
+                      (y-38>caption.bottom||y+24<caption.top);
+                  });
+                  return {framed,height,beat:__tea.thanks?.beat};
+                });
+                await tap('Turn his cup');
+                await p.waitForFunction(()=>__tea.thanks?.beat>.4);
+                await background(true);
+                const held=await gesture();
+                assert.ok(held.framed&&held.height>1,JSON.stringify(held));
+                await shot('thanks');
+                await p.waitForTimeout(1600);
+                assert.equal((await gesture()).beat,held.beat);
+                await background(false);
+                await p.waitForTimeout(125);
+                assert.ok(Math.abs((await gesture()).height-held.height)<.05,'Hold the raised hand through resume');
+                await p.waitForFunction(()=>!__tea.thanks);
+                await p.setViewportSize({width:640,height:435});
+                await tap('Share the daikon');
+                await p.waitForFunction(()=>__tea.thanks?.beat>.4);
+                assert.ok((await gesture()).framed,'Keep the second gesture in frame in landscape');
+                await shot('share');
+              }
               const pour=async i=>{
                 await p.locator('.teaLive .mk-hold').dispatchEvent('pointerdown',{pointerId:42});
                 await p.waitForFunction(i=>__tea.lv[i]>.35,i);
@@ -206,6 +238,7 @@ const assert=require('node:assert/strict');
                 const hold=p.locator('.teaLive .mk-hold');
                 await hold.dispatchEvent('pointerdown',{pointerId:38});
                 await p.waitForFunction(()=>__tea.lv[0]>.18);
+                assert.ok(await p.evaluate(()=>!__tea.thanks),'Pouring takes priority over the reply');
                 await background(true);
                 const level=await p.evaluate(()=>__tea.lv[0]);
                 await p.waitForTimeout(300);
@@ -226,6 +259,7 @@ const assert=require('node:assert/strict');
                 await p.waitForTimeout(480);
                 assert.equal(await p.evaluate(()=>__tea.lv[0]),level);
                 await hold.dispatchEvent('pointerup',{pointerId:40});
+                await p.setViewportSize({width:435,height:640});
               }else await pour(0);
               await load();
               await p.waitForSelector('.teaLive .mk-hold');

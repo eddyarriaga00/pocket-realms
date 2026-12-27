@@ -113,6 +113,8 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
             }
           }
           if(id==='lastSupper'){
+            const edge=await p.locator('#forestScene header span').evaluate(el=>innerWidth-el.getBoundingClientRect().right);
+            assert.ok(edge>=72,'Keep the page count clear of the Duo clock: '+edge);
             // Both the interrupted reply and its cold restore must bring
             // back the finished drawing without requiring another choice.
             const bird=await p.evaluate(()=>{
