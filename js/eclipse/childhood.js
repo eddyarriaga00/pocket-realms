@@ -91,7 +91,7 @@ export const CHILD=[
     look:[[445.2,203.6,'The hitching rail','A pole worn smooth in two places: one where the rope goes, one where Elias leans. Kasumi has chewed the end of it to a point.']],
     lines:[['mare','Kasumi','The mare lifts her head. She’s older than you, with one white foot. A carter gave her to Elias one winter when he couldn’t afford to feed her. Elias could. Just.'],
       ['mare','Elias','“Hold your hand flat. Let her smell you first. That’s how a horse learns your name.” Kasumi breathes warm hay into your palm and lets you stroke her nose.'],
-      ['mare','Elias','“The trough’s dry. Take her east down the deer path. She can drink from the stream by the sea.” He lifts you onto her back. “Kumo and I will follow. Heels down. Hold the mane.”']],
+      ['mare','Elias','“The trough’s dry. Take her east down the deer path. She can drink from the stream by the sea. Kumo and I will follow. When you get up there, keep your heels down and hold the mane.”']],
     choices:[['fast','“Can she go fast?”'],['mine','“Is she mine?”']],key:'mare',
     reply:{fast:['mare','Elias','“Faster than anything on this road. Which is exactly why you will walk her down to the sea. Coming home, we will see.”'],
       mine:['mare','Elias','“She is nobody’s. But she comes when you whistle, which is better.”']}},
@@ -126,8 +126,8 @@ export const CHILD=[
       ['boots','You','From up here you can see the grey crown of his head. “You bolt the door every night,” you say. “Two bolts. Then you leave a light out here where anything can see it.”'],
       ['boots','Elias','“The lock is for the monsters. The lamp is for anyone running from them.”']],
     choices:[['far','“Nobody ever comes this far.”'],['why','“What if the monsters see the light too?”']],key:'lamp',
-    reply:{far:['lantern','Elias','“Someone did. Once.” He pulls the knot tight and does not look up. “Your mother.”'],
-      why:['lantern','Elias','“They do. That’s why I stay out here till you’re in.” He pulls the knot tight. “Your mother saw this light seven years ago tonight. I’d have lit every lamp in the forest for her.”']}},
+    reply:{far:['lantern','Elias','“Someone did. Seven years ago tonight. Your mother.”'],
+      why:['lantern','Elias','“They do. That’s why I stay out here till you’re in. Your mother saw this light seven years ago tonight. I’d have lit every lamp in the forest for her.”']}},
   {cue:'lamp',kind:'game',game:'flint',age:7,hour:.655,elias:[439.4,209.7],lantern:1,to:LAMP,r:1.8,verb:'Light',title:'Light the wayside lamp',landmark:'the wayside lamp',hint:'Elias holds out the flint and steel. Strike when the ring closes on the wick.',after:'There. Now a stranger can find the cottage. You lit the lamp tonight. If someone knocks, you’ll help me welcome them.'},
   {cue:'lamp',kind:'walk',age:7,hour:.675,elias:[439.4,209.7],eliasTo:[439.7,203.4],lantern:1,watcher:[440.5,217.6],to:DOOR,r:1.7,verb:'Go in',snd:'door',inside:1,title:'Walk home with Elias',landmark:'the cottage door',hint:'Follow his lantern back up the path to the cottage.',
     look:[[440.3,211.6,'Behind you','The lamplight barely reaches the red banners. Someone as tall as Elias stands between them, watching you. Elias puts a hand on your shoulder and turns you toward home. He keeps it there all the way to the door.','far'],[...ROADSIDE.herbs,'The herb bed','Mugwort, shiso and something bitter Elias won’t name. When you had a fever, he stayed up four nights brewing tea. The whole house smelled like this garden.']],
@@ -225,24 +225,28 @@ export const CHILD=[
 
 ];
 // Resolve the supper choice on the same step seven years after the flight.
-// Older saves without a choice keep the original ending.
+// Older saves may have a remembered stop without the supper question.
 export function homecoming(beat, child) {
-  const question = child.said?.tin;
-  if (!beat.returnHome || !['tin','mother'].includes(question)) return beat.lines;
-  const answer = question === 'tin'
-    ? ['bell','Elias','He opens the tin on his knee. Inside the bell, a twist of faded cloth holds the tongue still. “A piece of my sleeve. I tore it off with my teeth. I had you in both hands.”']
-    : ['home','Elias','“You asked if she saw the lamp.” He shifts along the step until your shoulders touch. “See that little sliver of light between the trees? That’s what she could see from the crossing.”'];
-  const pages = [beat.lines[0], answer];
-  if(child.said.door==='still')pages.push(['home','You','“Is that why you put two bolts on?” He turns his hand over. Even now there’s a pale line across his palm.']);
-  if(child.said.door==='river')pages.push(['bell','Elias','“But the bell stayed here?” He nods. “For a year, every time the river rose, I went down to listen. I was afraid something out there had learned to ring it back.”']);
-  if(child.said.firstBridge==='mine')pages.push(['home','You','The burnt match comes away black on your thumb. You draw a little door on the mountain. “So they can get out,” you tell him. Elias draws a road from it.']);
-  if(child.said.firstBridge==='home')pages.push(['home','Elias','You put the match from the lower bridge across the gap between his knee and yours. He walks two fingers over it and leaves them there.']);
-  if(child.said.shore==='boat')pages.push(['home','You','“Did she draw people on the ferry?” He dips a finger in the flour and puts two dots on the deck. “There. That’s us.”']);
-  if(child.said.shore==='ears')pages.push(['home','Elias','“What did you hear on the beach?” “The chain.” “I heard you laugh. For a second I thought it was her.”']);
+  if (!beat.returnHome) return beat.lines;
+  const said=child.said||{},question=said.tin;
+  const pages=[beat.lines[0]];
+  if(['tin','mother'].includes(question)){
+    const answer = question === 'tin'
+      ? ['bell','Elias','He opens the tin on his knee. Inside the bell, a twist of faded cloth holds the tongue still. “A piece of my sleeve. I tore it off with my teeth. I had you in both hands.”']
+      : ['home','Elias','“You asked if she saw the lamp.” He shifts along the step until your shoulders touch. “See that little sliver of light between the trees? That’s what she could see from the crossing.”'];
+    pages.push(answer);
+  }
+  if(said.door==='still')pages.push(['home','You','“Is that why you put two bolts on?” He turns his hand over. Even now there’s a pale line across his palm.']);
+  if(said.door==='river')pages.push(['bell','Elias','“But the bell stayed here?” He nods. “For a year, every time the river rose, I went down to listen. I was afraid something out there had learned to ring it back.”']);
+  if(said.firstBridge==='mine')pages.push(['home','You','The burnt match comes away black on your thumb. You draw a little door on the mountain. “So they can get out,” you tell him. Elias draws a road from it.']);
+  if(said.firstBridge==='home')pages.push(['home','Elias','You put the match from the lower bridge across the gap between his knee and yours. He walks two fingers over it and leaves them there.']);
+  if(said.shore==='boat')pages.push(['home','You','“Did she draw people on the ferry?” He dips a finger in the flour and puts two dots on the deck. “There. That’s us.”']);
+  if(said.shore==='ears')pages.push(['home','Elias','“What did you hear on the beach?” “The chain.” “I heard you laugh. For a second I thought it was her.”']);
   if(child.seen?.[CHILD.findIndex(b=>b.mid==='mark')+'.0'])pages.push(['home','You','You press a thumb into the flour. “There was red brick in the wheel track.” Elias draws a little square at the end of your line. “The kiln. When the porter comes back empty, you can hear the loose boards knock.”']);
   if (child.heardStream) pages.push(['home','You','“I tried it today. On the bridge. I tapped my heel and the cricket kept singing.” Elias smiles into his sleeve. “You used to sleep through that water too.”']);
-  if(child.said.evening==='hand')pages.push(['home','You','You uncurl your hand. His little finger is still hooked round yours.']);
-  if(child.said.evening==='light')pages.push(['lantern','You','The moth has gone. The light is still there.']);
+  if(said.evening==='hand')pages.push(['home','You','You uncurl your hand. His little finger is still hooked round yours.']);
+  if(said.evening==='light')pages.push(['lantern','You','The moth has gone. The light is still there.']);
+  if(pages.length===1)return beat.lines;
   return [...pages, ...beat.lines.slice(1)];
 }
 
@@ -309,7 +313,7 @@ export function bannerMemory(c,fallback){
 }
 
 export function cricketGreeting(c){
-  if(!c.said?.cricket)return null;
+  if(!['Pip','Thimble'].includes(c.said?.cricket))return null;
   return ['measure','Elias',c.said.cricket==='Pip'?
     '“Pip?” Elias taps the glass once. A chirp. “Good. Someone in this house answers when I call.”':
     '“Thimble?” He holds his thumb beside the jar. “About right. Leave the lid loose tonight. He’ll want to go home too.”'];
@@ -335,15 +339,43 @@ export function prepareChild(c){
   }
   if(!Number.isSafeInteger(c.beat)||c.beat<0)c.beat=0;
   const oldBeat=c.beat;
-  if(!c.v){if(c.beat>=5)c.beat++;c.v=2} /* chapter 1 gained a beat in 2.48 */
-  if(c.v<3){if(c.beat>=1)c.beat++;c.v=3} /* and the crickets in 2.65 */
-  if(c.v<4){if(c.beat>=11)c.beat++;c.v=4} /* chapter 2 gained the burial at first light in 2.90 */
-  if(c.v<5){if(c.beat>=3){c.beat+=2;c.horse=1}c.v=5} /* and Kasumi, the mare, in 3.5: a save already past her has met her */
-  if((c.v||0)<6){const inserted=CHILD.findIndex(b=>b.graves)+1,ending=CHILD.findIndex(b=>b.returnHome&&b.age===7&&b.cue==='ashes');if(c.beat>=inserted)c.beat+=ending-inserted;c.v=6}
+  if(!c.v||c.v<6){
+    // Landmarks use the beat number too. Remap from the original keys in
+    // one pass so two adjacent visits cannot overwrite one another.
+    const v=c.v||0;
+    const inserted=CHILD.findIndex(b=>b.graves)+1;
+    const ending=CHILD.findIndex(b=>b.returnHome&&b.age===7&&b.cue==='ashes');
+    const migrate=n=>{
+      if(!v&&n>=5)n++;       // original cottage route
+      if(v<3&&n>=1)n++;      // cricket meadow
+      if(v<4&&n>=11)n++;     // burial
+      if(v<5&&n>=3)n+=2;     // meeting and riding Kasumi
+      if(n>=inserted)n+=ending-inserted; // remaining days of the pursuit
+      return n;
+    };
+    c.beat=migrate(oldBeat);
+    if(v<5&&c.beat>=5)c.horse=1;
+    if(c.seen)c.seen=Object.fromEntries(Object.entries(c.seen).map(([key,value])=>
+      [key.replace(/^(\d+)(?=\.\d+$)/,n=>migrate(+n)),value]));
+    for(const key of ['dialogue','practice']){
+      if(c[key]?.beat===oldBeat)c[key].beat=c.beat;
+      else delete c[key];
+    }
+    c.v=6;
+  }
   const b=CHILD[c.beat];
   if(b){c.ageNow=b.age||7;c.el=b.asElias?1:0}
-  for(const cursor of [c.dialogue,c.practice]){
-    if(cursor?.beat===oldBeat)cursor.beat=c.beat;
+  if(b?.ride&&c.dialogue?.beat===c.beat){
+    const part=c.dialogue.part;
+    if(part==='shore'||part==='shoreReply')c.i=b.shore.at;
+    if(part==='rideEnd')c.i=b.pts.length;
+  }
+  // The last track can be reached by a shortcut. An interrupted exchange
+  // takes precedence over the previous footprint on a held journey.
+  if(b?.tracking){
+    const part=c.dialogue?.beat===c.beat&&c.dialogue.part;
+    if(part==='hare'||part==='hareReply'||['wide','wait'].includes(c.said?.hare))c.i=3;
+    else if(part==='firstTracks'||part==='firstTracksReply')c.i=0;
   }
   if(c.i!=null&&(!Number.isSafeInteger(c.i)||c.i<0||c.i>b?.pts?.length))c.i=0;
   if(!b?.bugs||!Number.isInteger(c.i)||c.i===b.pts.length||!Array.isArray(c.o)||

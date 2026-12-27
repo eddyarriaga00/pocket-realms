@@ -9,7 +9,7 @@ const watch=require('./insert-helper.cjs');
   const browser=await webkit.launch({executablePath:process.env.WEBKIT});
   try{
     for(const [mode,beat,wide] of [['still',run,false],['river',run,true],['legacy',run,false],
-      ['home',CHILD.findIndex(b=>b.returnHome),false],['oldCairn',run+1,true],['crossing',run-1,true],['burial',run+1,false],['shore',CHILD.findIndex(b=>b.ride),true],
+      ['home',CHILD.findIndex(b=>b.returnHome),false],['oldCairn',run+1,true],['crossing',run-1,true],['burial',run+1,false],['shore',CHILD.findIndex(b=>b.ride),true],['listen',CHILD.findIndex(b=>b.ride),false],
       ['detour',CHILD.findIndex(b=>b.eastBank),false]]){
       if(process.argv.length>2&&!process.argv.slice(2).includes(mode))continue;
       const p=await browser.newPage({viewport:wide?{width:640,height:435}:{width:435,height:640},
@@ -32,7 +32,7 @@ const watch=require('./insert-helper.cjs');
         if(mode==='legacy'||mode==='burial'||mode==='oldCairn')said.door='still';
         if(mode==='home'){said.door='river';said.tin='tin'}
         if(mode==='detour')said.hare='wide';
-        const child={beat,v:6,intro:1,cut7:1,horse:1,said,i:mode==='shore'?2:mode==='oldCairn'?3:0,chase:2};
+        const child={beat,v:6,intro:1,cut7:1,horse:1,said,i:(mode==='shore'||mode==='listen')?2:mode==='oldCairn'?3:0,chase:2};
         const lostForest={campaign:true,edition:1,step:0,age,mode:'standard',child};
         localStorage.setItem(key,JSON.stringify({v:3,wv:3,name:'Aster',x:at[0]*16,y:at[1]*16,
           hp:88,maxHp:100,food:90,warm:100,inv:{wood:7},lvl:4,floor:1,t:.31,day:1,stats:{lostForest}}));
@@ -63,7 +63,15 @@ const watch=require('./insert-helper.cjs');
         assert.equal(actual,text,mode+' '+JSON.stringify(await read()));
         assert.equal(await p.locator('#forestScene[open]').count(),1);
         if(beat===run)await inside();
+        if(mode==='shore'||mode==='listen'){
+          const gap=await p.evaluate(()=>{
+            const {P,G3}=__game,m=G3.child.kumo;
+            return P.riding&&m?Math.hypot(P.x/16-m.x,P.y/16-m.y):0;
+          });
+          assert.ok(gap>=1.17&&gap<=4.01,'Separate riders at the ferry after reload, gap '+gap);
+        }
         if(process.env.SHOTS){
+          if(b.ride)await p.waitForTimeout(500);
           const d=(await read()).dialogue;
           await p.screenshot({path:process.env.SHOTS+'/'+mode+'-'+d.part+'-'+d.line+'.png'});
         }
@@ -120,7 +128,7 @@ const watch=require('./insert-helper.cjs');
         await next();await resume('bell stayed here');
         await next();await next();await next();
       }else if(mode==='oldCairn'){
-        assert.match(await scene.textContent(),/stones in pairs/);
+        assert.equal(await scene.textContent(),b.pts.at(-1)[2]);
         await next();await watch(p);await next();
       }else if(mode==='burial'){
         for(const [i,pt] of b.pts.entries()){
@@ -131,12 +139,13 @@ const watch=require('./insert-helper.cjs');
             await watch(p);await resume('says their names');await next();
           }
         }
-      }else if(mode==='shore'){
+      }else if(mode==='shore'||mode==='listen'){
         await use(b.pts[2],b.verb);await resume('Salt');
-        await p.locator('#forestScene.choice footer button').first().tap();
-        await resume('Our own men');await next();
+        const listen=mode==='listen';
+        await p.locator('#forestScene.choice footer button').nth(listen?1:0).tap();
+        await resume(listen?'The chain':'Our own men');await next();
         assert.equal((await read()).i,3);
-        assert.equal((await read()).said.shore,'boat');
+        assert.equal((await read()).said.shore,listen?'ears':'boat');
       }else{
         if(mode==='detour'){
           // Establish the nearest distance, then continue walking at the far end of the trail.
@@ -157,7 +166,7 @@ const watch=require('./insert-helper.cjs');
         await next();await next();await next();
         await resume(b.lines.at(-1)[2].slice(0,16));await next();
       }
-      if(mode!=='shore')await p.waitForFunction(n=>__game.P.stats.lostForest.child.beat===n,beat+1);
+      if(mode!=='shore'&&mode!=='listen')await p.waitForFunction(n=>__game.P.stats.lostForest.child.beat===n,beat+1);
       const c=await read();
       assert.equal(c.dialogue,undefined);
       assert.equal(c.said.cricket,'Pip');

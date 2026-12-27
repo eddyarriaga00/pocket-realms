@@ -298,3 +298,54 @@ for(const age of [7,12]){
     assert.equal(JSON.stringify(lines),original);
   }
 }
+
+// A landmark belongs to the old beat's number, even after leaving the chapter.
+for(const [v,before,after] of [[0,5,9],[2,1,2],[3,11,19],[4,3,5],[5,13,18],[5,17,22]]){
+  const c={v,beat:String(before),dialogue:{beat:String(before),part:'question'},
+    practice:{beat:after,stage:2},seen:{[before+'.0']:1,[before+'.3']:2,unrelated:true}};
+  prepareChild(c);
+  assert.equal(c.beat,after);
+  assert.equal(c.dialogue.beat,after);
+  assert.equal(c.practice,undefined);
+  assert.deepEqual(c.seen,{[after+'.0']:1,[after+'.3']:2,unrelated:true});
+  const snapshot=JSON.stringify(c);
+  prepareChild(c);
+  assert.equal(JSON.stringify(c),snapshot);
+}
+const sparse={v:2,beat:11,seen:{'1.0':1,'2.0':2},said:{firstBridge:'home',cricket:true}};
+prepareChild(sparse);
+assert.deepEqual(sparse.seen,{'2.0':1,'5.0':2});
+assert.equal(cricketGreeting(sparse),null);
+const remembered=homecoming(ending,sparse).flat().join(' ');
+assert.match(remembered,/red brick/);
+assert.match(remembered,/lower bridge/);
+assert.doesNotMatch(remembered,/a piece of my sleeve|you asked if she/i);
+const frost=CHILD.findIndex(b=>b.tracking);
+for(const [part,answer,i,expect] of [['hare',null,0,3],['hareReply','wait',1,3],
+  [undefined,'wide',0,3],['firstTracks',null,2,0],[undefined,null,2,2]]){
+  const child={v:6,beat:frost,dialogue:{beat:frost,part},i,said:{hare:answer,firstTracks:'away'}};
+  prepareChild(child);
+  const goal=childGoal({child});
+  assert.deepEqual([goal.x,goal.y],CHILD[frost].pts[expect].slice(0,2).map(n=>n*16));
+}
+console.log('Legacy stops, partial homecoming memories and hare shortcuts passed.');
+
+for(const [part,index] of [['shore',2],['shoreReply',2],['rideEnd',CHILD[ride].pts.length]]){
+  const c={v:6,beat:ride,dialogue:{beat:ride,part,line:0}};
+  prepareChild(c);
+  assert.equal(c.i,index);
+  const goal=childGoal({child:c});
+  assert.deepEqual([goal.x,goal.y],CHILD[ride].pts[Math.min(index,CHILD[ride].pts.length-1)].slice(0,2).map(x=>x*16));
+}
+child.beat=CHILD.findIndex(b=>b.key==='mark');
+child.said={cricket:true};
+assert.match(kidPockets(),/One cricket sings/);
+child.beat=frost+1;
+for(const [hare,text] of [['wide',/around the hollow/],['wait',/sat still/]]){
+  child.said={hare};
+  assert.match(kidProfile(),text);
+}
+child.beat=CHILD.findIndex(b=>b.age===11);
+assert.doesNotMatch(kidPockets(),/Hung above the door/);
+child.beat++;
+assert.match(kidPockets(),/Hung above the door/);

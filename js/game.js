@@ -681,7 +681,7 @@ for (const type of ['keydown', 'keyup']) addEventListener(type, e => {
   e.preventDefault(); e.stopImmediatePropagation(); dispatchEvent(new KeyboardEvent(type, { code: to, repeat: e.repeat }));
 }, true);
 addEventListener('keydown', e => {
-  if (document.body.classList.contains('civic-on') || CH.mark || chronicleActive || keeperOpen || document.getElementById('findBox')?.open || P.stats.lostForest?.line!=null) return;
+  if (document.body.classList.contains('civic-on') || CH.mark || chronicleActive || keeperOpen || document.getElementById('findBox')?.open || storyPageActive()) return;
   if (editingControl(e.target)) return;
   // Menu activation and key repeats after blur are not new attack presses.
   if ((e.code==='Space'||e.code==='KeyJ') && (!started||paused||P.dead||e.repeat&&!keys[e.code])) return;
@@ -857,7 +857,13 @@ let birchSignal=null,sillCue=null,windowLanding=null;
 // Only this point, never interpolated room coordinates, can reach a save.
 const windowGround={x:442.15,z:202.94};
 let roadRing=null;
-const overlayOpen = () => !!roadRing || keeperOpen || !!document.getElementById('ecPause') || P.stats.lostForest?.line!=null || CUTS?.id==='opening' || $('#bag').classList.contains('open') || $('#map').classList.contains('open') || $('#journal').classList.contains('open') || $('#phone').classList.contains('open') || !!document.querySelector('#findBox[open], #eats.open, #metro.open, #metroRide.on, #kon.open, #atm.open, #subSheet.open, #homeSheet.open, #roomSheet.open, #gymSheet.open, #bondSheet.open, #cvSheet.open, #shiftSheet.open');
+// A held journey can retain an unfinished page without displaying it.
+// Keep the cursor for Resume story, but let the player reach and use it.
+function storyPageActive(){
+  const f=P.stats.lostForest;
+  return f?.line!=null&&!f.away;
+}
+const overlayOpen = () => !!roadRing || keeperOpen || !!document.getElementById('ecPause') || storyPageActive() || CUTS?.id==='opening' || $('#bag').classList.contains('open') || $('#map').classList.contains('open') || $('#journal').classList.contains('open') || $('#phone').classList.contains('open') || !!document.querySelector('#findBox[open], #eats.open, #metro.open, #metroRide.on, #kon.open, #atm.open, #subSheet.open, #homeSheet.open, #roomSheet.open, #gymSheet.open, #bondSheet.open, #cvSheet.open, #shiftSheet.open');
 // Reserve only the lower movement corner. The renderer shares this boundary.
 const moveSide = (x,y) => y >= gameHeight*.46 && (SET.lefty ? x > innerWidth*.5 : x < innerWidth*.5);
 const edgeZone = x => SET.lefty ? x > innerWidth - 20 : x < 20; // leave the screen edge to the system's back swipe
@@ -3509,7 +3515,7 @@ function visitAction(){
 }
 function chatNeighbor(){
   const f=P.stats.lostForest;
-  if(!f?.campaign||f.line!=null||P.dead||P.riding||P.car||P.pk||P.jz>0||paused||keeperOpen||
+  if(!f?.campaign||storyPageActive()||P.dead||P.riding||P.car||P.pk||P.jz>0||paused||keeperOpen||
      CH.fade||CH.mark||CH.catch||CH.flint||CH.game||CH.hunter||CH.sat||birchSignal||sillCue||HUNT?.held())return;
   let name;
   if(ROOM.chapter){
@@ -3652,7 +3658,7 @@ function nearRock(){
   const f=P.stats.lostForest;
   return FLOOR===1&&f?.campaign&&onApron(P.x/T,P.y/T)&&r3?.gy&&!G3.indoor&&
     !P.dead&&!P.car&&!P.mount&&!P.pk&&!P.swim&&!P.jT&&!(P.dashT>0)&&!P.art&&!P.sit&&
-    !traveling&&!boss&&!HUNT.busy()&&f.line==null&&
+    !traveling&&!boss&&!HUNT.busy()&&!storyPageActive()&&
     (!inForestChapter()||childRideOk()||(!childActive()&&f.step===1&&!f.winter?.active));
 }
 function rockTick(dt){
@@ -5335,7 +5341,7 @@ function ride(on = !P.riding) {
   if(P.pk?.rock)return;
   const m = stable(); if (!(m.includes('elk') || m.includes('horse'))) return;
   if (on && onHorse() && !canCallMare(P.stats.lostForest)) { sfx('deny'); return; }
-  if (on && (G3.indoor || P.swim || P.car || (childActive() && !childRideOk()) || P.stats.lostForest?.line != null)) { sfx('deny'); return; }
+  if (on && (G3.indoor || P.swim || P.car || (childActive() && !childRideOk()) || storyPageActive())) { sfx('deny'); return; }
   if (on && (boss || trial || duel || P.dead) && !onHorse()) { toast('Not now. The elk will not go near a fight.'); sfx('deny'); return; }
   if (P.mount) return; /* already swinging up or down */
   if(on&&!horseGround(P.x/T,P.y/T)){toast('Find dry ground before mounting.');sfx('deny');return}
@@ -7560,8 +7566,9 @@ function kidProfile() {
       ['The map on the step', 'Rice flour on a board. Where the roads go, and why the lamp stays lit.', !said.firstBridge]];
   } else {
     who = (P.name || 'Shibu'); lead = 'The years in the house on stilts. Elias teaches whatever the day puts in front of you.';
-    rows = [['Tracking', 'Reading the hare’s trail.', n < CH3_AT + 1], ['The eastern shore', 'As far as the land goes.', n < CH3_AT + 2], ['Anatomy', 'What is under the skin, and where it is weakest.', n < CH3_AT + 4],
-      ['Measures', 'The south meadow, by cord and by step.', n < CH3_AT + 5], ['The bell above the door', 'It rings when something comes through that should not.', n < CH3_AT + 6], ['The northern window', 'Where you go when it rings.', n < CH3_AT + 7]];
+    rows = [['Tracking', said.hare==='wide'?'We walked around the hollow so she could get out.':
+      said.hare==='wait'?'I sat still until she put her paw down and hopped away.':'Reading the hare’s trail.', n < CH3_AT + 1], ['The eastern shore', 'As far as the land goes.', n < CH3_AT + 2], ['Anatomy', 'What is under the skin, and where it is weakest.', n < CH3_AT + 4],
+      ['Measures', 'The south meadow, by cord and by step.', n < CH3_AT + 5], ['The bell above the door', n===CH3_AT+6?'Elias wants me to help him hang the bell.':'It rings when the ground starts to open.', n < CH3_AT + 6], ['The northern window', 'Where you go when it rings.', n < CH3_AT + 7]];
   }
   if(!E&&P.stats.trailBonds?.deer?.known)rows.push(['Forest stag','If I keep low, he lets me get a little closer before he runs.']);
   if(!E&&(f.birds||f.boardSeen||f.trapSeen))rows.push(...birdNotes(f));
@@ -7580,9 +7587,9 @@ function kidPockets() {
   let rows;
   if (b.graves) rows = [['A flat stone', 'The only thing to dig with. You left the spade at home.', 0]];
   else if (b.asElias) rows = keeperPockets(b);
-  else if (n < CH3_AT) rows = [['Cricket jar', n > 1 ? (said.cricket||'One cricket')+' sings under a lid punched full of holes.' : (c.i?'One cricket.':'Empty.')+' Holes punched in the lid with a nail.', 0],
+  else if (n < CH3_AT) rows = [['Cricket jar', n > 1 ? (['Pip','Thimble'].includes(said.cricket)?said.cricket:'One cricket')+' sings under a lid punched full of holes.' : (c.i?'One cricket.':'Empty.')+' Holes punched in the lid with a nail.', 0],
     ['Flint and steel', 'His, not yours. He let you carry it home.', !c.lit], ['The tin', said.tin === 'tin' ? 'You asked what was in it. He told you some of it.' : 'On the shelf by the door. Not yours to open.', n < 8]];
-  else rows = [['Cricket jar', 'Empty now. You let them go every morning.', 0], ['Anatomy book', 'His drawings, your thumbprints.', n < CH3_AT + 4], ['Measuring cord', 'Knotted at every pace.', n < CH3_AT + 5], ['Brass bell', 'Hung above the door. It was on your blanket the night you came.', n < CH3_AT + 6]];
+  else rows = [['Cricket jar', 'Empty now. You let them go every morning.', 0], ['Anatomy book', 'His drawings, your thumbprints.', n < CH3_AT + 4], ['Measuring cord', 'Knotted at every pace.', n < CH3_AT + 5], ['Brass bell', n===CH3_AT+6?'From the blanket Elias carried you in.':'Hung above the door. It was on your blanket the night you came.', n < CH3_AT + 6]];
   if(!b.asElias&&wornArmour(P.stats))rows.push(['Field armour',armourSummary()+' while exploring.',false]);
   rows = rows.filter(r => !r[2]);
   return `<div class="kidPage">${P.stats.lostForest.trapSeen?cordCard():''}<div class="sec">${b.asElias ? 'What Elias carries' : 'In your pockets'}</div><ul class="kidList">${rows.map(r => kidCard(r[0], r[1])).join('')}</ul><p class="kidNote">${b.asElias ? '' : 'A boy’s pockets. The pack comes later.'}</p></div>`;
@@ -11270,7 +11277,7 @@ function openPause() {
   const d = document.createElement('div'); d.id = 'ecPause'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', 'Paused');
   const recipes=fieldRecipes(),ready=recipes.filter(canCraft).length, pin=pinnedRecipe();
   const ridingAction=exploringEclipse()&&FLOOR===1&&!G3.indoor&&!P.car&&!P.mount&&
-    (P.riding||(!P.swim&&!P.pk?.rock&&canCallMare(P.stats.lostForest)&&P.stats.lostForest.line==null));
+    (P.riding||(!P.swim&&!P.pk?.rock&&canCallMare(P.stats.lostForest)&&!storyPageActive()));
   const rows = [['resume', 'Resume'], hasPrivateSystem()?['eclipse','System']:null, ['journal', 'Journal'], ['map', 'Map'], ['pack', 'Pack'], ridingAction?['ride',P.riding?'Dismount':'Ride Kasumi']:null, !childBeat()?.asElias?['pets','Pets']:null, !childActive()?['craft','Craft']:null,recipes.length?['armour','Armour']:null, exploringEclipse()?['arts','Skills']:null, cottageRevisit() ? ['home', 'The cottage'] : null, tires() ? ['beast', 'Bestiary'] : null, tires() ? ['med', 'Meditate'] : null, ['self', 'Character'], ['guide','Field guide'], ['set', 'Settings']].filter(Boolean);
   const f=P.stats.lostForest, elias=childBeat()?.asElias;
   d.innerHTML = pauseMenu({
@@ -12696,7 +12703,8 @@ function cineShot(k,who){
   else if(k==='handover'&&CH.par){const a=CH.par[0],dx=a.x-hx,dy=a.y-hy,dd=Math.hypot(dx,dy)||1;s={at:{x:hx+dx*.12,y:hy+dy*.12},yaw:Math.atan2(dx,dy)+.36,dist:dd+.7,pitch:.04,y:.98,push:.025,orbit:.006}} /* over her shoulder, onto his face */
   else if(k==='mare' && P.riding && childBeat()?.ride){
     const portrait=gameHeight>innerWidth;
-    s={at:{x:hx,y:hy},yaw:-1.06,dist:portrait?4.5:3.6,pitch:.13,y:.68,push:.012,orbit:.006};
+    const dx=CH.el?CH.el.x-hx:0,dz=CH.el?CH.el.y-hy:0;
+    s={at:{x:hx+.42*dx,y:hy+.42*dz},yaw:-1.06,dist:portrait?5.7:5.1,pitch:.24,y:1.78,push:.012,orbit:.006,snap:true};
   }
   else if(k==='mare'){const c0=P.stats.lostForest.child,m=P.riding?[hx,hy]:(c0?.mareAt||MARE);s={at:{x:m[0],y:m[1]},yaw:Math.atan2(hx-m[0],hy-m[1])+.7,dist:3.4,pitch:.1,y:1.2,push:.03,orbit:.01}}
   else if(k==='graves' && P.stats.lostForest.child?.i===1)s={at:{x:448.9,y:295.3},yaw:1.3,dist:2.75,pitch:.36,y:.35,push:.015,orbit:.01};
@@ -12749,7 +12757,14 @@ globalThis.__chapterShot=(image,title,index)=>{
   if(beat?.leadHome&&image==='doorstep')return {at:{x:P.x/T+.6,y:P.y/T},yaw:-.2,pitch:.31,dist:3.65,y:1,snap:true};
   if(beat?.leadHome)return {at:{x:P.x/T,y:P.y/T},yaw:.52,pitch:.27,dist:3.3,y:1};
   if(image==='hare'&&beat?.tracking){
-    if(P.stats.lostForest.child.i===3)return {key:'hollow',at:{x:468.85,y:206.75},yaw:-.48,dist:2.14,pitch:.45,y:.26,snap:true};
+    if(P.stats.lostForest.child.i===3){
+      // Keep the hare and the crouching child together for a side approach.
+      // Store both compositions on this page so a rotation needs no reset.
+      const dx=P.x/T-468.85,dz=P.y/T-206.75;
+      const wide={key:'hollow',at:{x:468.85,y:206.75},yaw:-.48,dist:2.14,pitch:.45,y:.26,snap:true};
+      return {...wide,portrait:{...wide,at:{x:468.85+dx*.42,y:206.75+dz*.42},
+        dist:2.36+Math.hypot(dx,dz)*.54,y:.35}};
+    }
     const point=childGoalPx();
     return {at:{x:point.x/T,y:point.y/T},yaw:-.7,dist:2.25,pitch:.82,y:.13,push:.018,orbit:.009};
   }
@@ -12819,11 +12834,26 @@ function burialScene(b,c,step){
     else{save();renderQuest();renderUsePrompt()}
   },b.age,step===2?'cairn':'child','burial');
 }
+// Find a dry second mark once on load or at the cut. The usual offset
+// can land in the inlet, and the follow tick is paused during dialogue.
+function rideCompanion(x,y){
+  for(const [dx,dy] of [[0,1.45],[-.55,-1.45],[0,-1.45],[-1.45,-.45],[1.45,.45],[-1.45,1],[1.45,-1]]){
+    const u=x+dx,v=y+dy;
+    if(horseGround(u,v)&&!blocked(u*T,v*T,4))return {x:u,y:v};
+  }
+  for(let r=1.75;r<=4;r+=.5)for(let k=0;k<12;k++){
+    const u=x+r*Math.sin(k*Math.PI/6),v=y+r*Math.cos(k*Math.PI/6);
+    if(horseGround(u,v)&&!blocked(u*T,v*T,4))return {x:u,y:v};
+  }
+  return null;
+}
 function shoreScene(b,c,part){
   const shore=b.shore;
+  const gap=CH.el?Math.hypot(CH.el.x-P.x/T,CH.el.y-P.y/T):0;
+  if(gap<1.18||gap>3)CH.el=rideCompanion(P.x/T,P.y/T)||CH.el;
   P.angle=.82;P.face=faceAngle(P.angle);
   P.moving=false;P.vx=P.vy=P.gallopK=0;
-  if(part==='shoreReply'&&Object.hasOwn(shore.reply,c.said?.shore))return playShoreReply(b,c);
+  if(Object.hasOwn(shore.reply,c.said?.shore))return playShoreReply(b,c);
   if(!part)sfx('splash');
   childScene(shore.lines,shore.choices,answer=>{
     (c.said??={}).shore=answer;
@@ -12865,8 +12895,12 @@ function childEnter(resuming = false, atLandmark = false){
   document.body.classList.toggle('quietHud',!!b&&c.beat<CH3_AT);document.body.classList.toggle('griefDawn',!!b?.graves); /* a child catching crickets and a man carrying a baby have no health to watch: chapters one and two keep the corner clear */
   if(!b){childFinish();return}
   CH.rideEnding=0;
-  const knownReply=resuming&&(b.mid==='tea'||b.mid==='mark')&&Object.hasOwn(b.reply||{},c.said?.[b.key]);
-  const part=knownReply?'answerReply':resuming&&c.dialogue?.beat===c.beat&&c.dialogue.part;
+  const knownReply=resuming&&b.key&&Object.hasOwn(b.reply||{},c.said?.[b.key]);
+  let part=knownReply?'answerReply':resuming&&c.dialogue?.beat===c.beat&&c.dialogue.part;
+  if(resuming&&b.tracking){
+    if(['wide','wait'].includes(c.said?.hare))part='hareReply';
+    else if(!c.i&&['away','door'].includes(c.said?.firstTracks))part='firstTracksReply';
+  }
   const practice=resuming&&c.practice?.beat===c.beat?c.practice.stage:null;
   // The door decision was already persisted by pagehide on older versions,
   // even though the dialogue cursor wasn't. Never restart a finished chase.
@@ -12877,7 +12911,7 @@ function childEnter(resuming = false, atLandmark = false){
   if((b.graves||b.homeTrail)&&CH.in)childIndoors(false,{silent:true});
   const dismounted=resuming&&b.ride&&c.i===b.pts.length;
   // Only a fresh lesson starts at the rail. Saves already contain the rider's position.
-  const resumeRide = b.ride && resuming === true && c.horse && Number.isInteger(c.i);
+  const resumeRide = b.ride && resuming === true && Number.isInteger(c.i) && (c.horse || c.i>0);
   if (b.ride) {
     c.horse = 1;
     stable();
@@ -12915,7 +12949,7 @@ function childEnter(resuming = false, atLandmark = false){
   const start = b.hunter ? b.cps[marker] : b.at;
   if(resuming&&b.mid==='mark'&&(part||practice||c.cut7)){
     forestPlace((b.to[0]-.5)*T,b.to[1]*T);
-  }else if(atBolt||inWalk){
+  }else if(atBolt||inWalk||(b.key&&!b.inside&&(part==='question'||knownReply))){
     if(Math.hypot(P.x/T-b.to[0],P.y/T-b.to[1])>b.r)forestPlace(b.to[0]*T,b.to[1]*T);
   }else if(start && !(atLandmark && !b.hunter) && !(resumeSteps && c.i>0))forestPlace(start[0]*T,start[1]*T);
   CH.par=(b.cast||b.leave)?(b.cast||b.leave).map(([who,x,y,baby])=>({who,x,y,baby:!!baby,go:b.leave?1:0,x0:x})):null;
@@ -12959,7 +12993,7 @@ function childEnter(resuming = false, atLandmark = false){
   CH.rideTrail=[];
   if(b.ride){
     CH.elVia=null;
-    CH.el=resumeRide&&!dismounted?{x:P.x/T,y:P.y/T+(horseGround(P.x/T,P.y/T+1.35)?1.35:0)}:{x:KUMO_RAIL[0],y:KUMO_RAIL[1]};
+    CH.el=resumeRide&&!dismounted?(rideCompanion(P.x/T,P.y/T)||CH.el):{x:KUMO_RAIL[0],y:KUMO_RAIL[1]};
   }
   paused=false;resetTiming();save();
   if(resuming&&b.game==='flint'&&c.lit){
@@ -12993,7 +13027,8 @@ function childEnter(resuming = false, atLandmark = false){
     else if(Math.hypot(P.x/T-b.to[0],P.y/T-b.to[1])>b.r)forestPlace(b.to[0]*T,b.to[1]*T);
     startLesson(b,c,practice);
   }else if(dismounted)finishRideScene(b);
-  else if(resumeRide&&b.shore&&c.i===b.shore.at&&(part==='shore'||part==='shoreReply'))shoreScene(b,c,part);
+  else if(resumeRide&&b.shore&&c.i===b.shore.at&&(part==='shore'||part==='shoreReply'||
+    Object.hasOwn(b.shore.reply,c.said?.shore)))shoreScene(b,c,part);
   else if(b.kind==='card'){
     document.body.classList.add('chapcard');CH.carded=false; /* childTick shows the card and ends it after 4.6 s of play, so loading never eats it */
   }else if(b.kind==='scene'){
@@ -13333,6 +13368,14 @@ function childConversation(b,c,part=''){
   if(!part&&b.snd&&b.mid!=='mark')sfx(b.snd);
   if(CH.par&&CH.par[0]){const q=CH.par[0];P.angle=Math.atan2(q.y*T-P.y,q.x*T-P.x);P.face=faceAngle(P.angle);P.moving=false}
   const fin=b.inside?()=>{if(!CH.in){childNext();return}paused=true;storyFade('',()=>{childIndoors(false);paused=overlayOpen();resetTiming();childNext()})}:childNext; /* supper over: back out to the step */
+  if(b.mare&&CH.el){
+    // If the child beat Elias to the rail, or loaded the conversation
+    // directly, his walking start would block the camera beside Kasumi.
+    CH.el.x=b.eliasTo[0];CH.el.y=b.eliasTo[1];
+    CH.elTo=CH.elVia=null;CH.elV=0;
+    P.moving=false;P.vx=P.vy=0;
+    P.angle=Math.atan2(MARE[1]-P.y/T,MARE[0]-P.x/T);P.face=faceAngle(P.angle);
+  }
   if(b.eastBank||b.leadHome){
     P.moving=false;P.vx=P.vy=0;
     P.angle=b.eastBank?0:-Math.PI/2;P.face=faceAngle(P.angle);
@@ -13343,7 +13386,7 @@ function childConversation(b,c,part=''){
     }
     sfx(b.eastBank?'brook':'rustle');
   }
-  const shoreReply=b.eastBank&&c.said?.hare;
+  const shoreReply=b.eastBank&&['wait','wide'].includes(c.said?.hare)&&c.said.hare;
   const memory=b.age===7&&b.mid==='tea'&&supperMemory(c,P.stats.trailBonds);
   let pages=memory?[...b.lines,['kitchen','Elias',memory]]:shoreReply?[['river','Elias',shoreReply==='wide'?'“You took us round the hollow without leaving the trail. Let’s see if you can take us home.”':'“All that waiting and neither of us sneezed.” He hands you his handkerchief just in case.'],...b.lines]:b.lines;
   if(b.chapterDay===4&&c.said?.stillHand)
@@ -13355,7 +13398,8 @@ function childConversation(b,c,part=''){
   }
   // Only checkpoint after any hands-on activity. A saved answer belongs to
   // this beat's reply, never to a fresh visit to the interaction.
-  const answer=()=>childScene([b.reply[c.said[b.key]]],null,fin,b.age,'child','answerReply');
+  const answer=()=>childScene([b.reply[c.said[b.key]]],null,fin,b.age,
+    b.key==='lamp'?'lampReply':b.key==='mare'?'firstMare':'child','answerReply');
   const tell=()=>childScene(b.mid==='tea'?supperPages(pages,b.age,c.said):pages,b.choices,r=>{
     if(b.key&&r)(c.said??={})[b.key]=r;
     if(b.key&&r&&Object.hasOwn(b.reply||{},r))answer();
@@ -14694,6 +14738,7 @@ const G3 = {
         return splintShot(page.pageIndex,(performance.now()-page.pageStart)/1000,this.gentle,innerWidth>gameHeight);
       }
       let cs=page.storyShot;
+      if(cs?.key==='hollow'&&cs.portrait&&gameHeight>innerWidth)cs=cs.portrait;
       if(page.scenePart==='seventhMark'&&CH.el){
         const child=P.stats.lostForest.child,mp=r3?.markPost?.();
         const t=(performance.now()-page.pageStart)/1000;
@@ -14721,6 +14766,7 @@ const G3 = {
         }
       }
       if(page.scenePart==='jarSong'||page.scenePart==='firstLamp')cs=firstEvening(page,k);
+      if(page.scenePart==='lampReply')cs=firstEvening(page,'boots');
       if(page.scenePart==='firstMare'&&page.pageIndex<2){
         cs=railShot(page.scenePart,page.pageIndex,(performance.now()-page.pageStart)/1000,{x:MARE[0],y:MARE[1]});
       }
@@ -15130,7 +15176,7 @@ function runFrame(now) {
   }
   const frameStart = performance.now();
   if ((paused || P.dead || !P.car) && pedalPointers.size) resetPedals();
-  if (started && !keeperOpen && P.stats.lostForest?.line==null) pollPad();
+  if (started && !keeperOpen && !storyPageActive()) pollPad();
   if (ptrLocked() && (!started || P.dead || buildOn || busyUi())) document.exitPointerLock(); // a menu (which pauses the game) needs the cursor back
   const frame = clamp((now - last) / 1000, 0, 0.25); last = now;
   if (burstCine && started && !paused) { burstTick(frame); time += frame * 0.05; }

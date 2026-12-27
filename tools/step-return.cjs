@@ -138,7 +138,7 @@ const watch=require('./insert-helper.cjs');
             await snap('notch');
             await next(wide?1:0);await load();
           }
-          await text(wide?/seven years ago/:/exactly as tall/);
+          assert.equal(await page.innerText('#forestScene p'),b.reply[wide?'why':'tall'][2]);
           assert.equal((await read()).said.mark,wide?'why':'tall');
           await next();
         }else{
