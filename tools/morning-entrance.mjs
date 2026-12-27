@@ -1,0 +1,153 @@
+// Lily's first-morning walk: clear path, steady pace, settled mark and framing.
+import assert from 'node:assert/strict';
+import {MORNING_WALK,morningEntrance,morningFraming} from '../js/eclipse/household.js';
+import {chapterLayout} from '../js/eclipse/interiors.js';
+const settled={x:4.45,z:4.104,yaw:-.37};
+const layout=chapterLayout('keeperHome',{step:5,campaign:true,edition:1});
+for(const t of [MORNING_WALK,MORNING_WALK+9,Infinity]){
+  const w=morningEntrance(t);
+  for(const k in settled)assert.ok(Math.abs(w[k]-settled[k])<1e-9,k);
+  assert.equal(w.pace,0);assert.ok(w.arrived);
+}
+assert.ok(morningEntrance(0).z>9&&Math.abs(morningEntrance(0).x-7)<1e-9,'starts on the door mat');
+assert.ok(MORNING_WALK>4&&MORNING_WALK<7,'walk length '+MORNING_WALK);
+for(const hz of [20,30,60,120]){
+  let last=morningEntrance(0);
+  for(let i=1;i/hz<MORNING_WALK+.2;i++){
+    const w=morningEntrance(i/hz);
+    const step=Math.hypot(w.x-last.x,w.z-last.z);
+    assert.ok(step<=1.35/hz+1e-6,'jump at '+i/hz);
+    assert.ok(Math.abs(step*hz-(w.pace+last.pace)/2)<.12,'feet out of step with travel at '+i/hz);
+    const turn=Math.abs(Math.atan2(Math.sin(w.yaw-last.yaw),Math.cos(w.yaw-last.yaw)));
+    assert.ok(turn*hz<6.5,'turn snaps at '+i/hz);
+    for(const [id,x,z,width,depth] of layout.pieces){
+      const gap=Math.hypot(Math.max(Math.abs(w.x-x)-width/2,0),Math.max(Math.abs(w.z-z)-depth/2,0));
+      // She finishes close to the table's far edge, ready to reach across it.
+      assert.ok(gap>(id==='supper'?.1:.2),id+' clipped at '+i/hz);
+    }
+    last=w;
+  }
+}
+console.log('entrance path, pace and settled mark passed');
+
+// Project heads and cups through the same orbit and lens as the renderer.
+const sub=(a,b)=>a.map((v,i)=>v-b[i]),dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);
+const unit=a=>a.map(v=>v/Math.hypot(...a));
+function screen(shot,aspect,p){
+  const tgt=[shot.at.x,shot.y,shot.at.y];
+  const back=[Math.sin(shot.yaw)*Math.cos(shot.pitch),Math.sin(shot.pitch),Math.cos(shot.yaw)*Math.cos(shot.pitch)];
+  const eye=tgt.map((v,i)=>v+back[i]*shot.dist);
+  const right=unit([back[2],0,-back[0]]);
+  const up=[back[1]*right[2]-back[2]*right[1],back[2]*right[0]-back[0]*right[2],back[0]*right[1]-back[1]*right[0]];
+  const d=sub(p,eye),depth=-dot(d,back),half=Math.tan((aspect<1?60:48)*Math.PI/360);
+  return {x:dot(d,right)/depth/half/aspect,y:dot(d,up)/depth/half,depth,eye};
+}
+for(const aspect of [390/844,844/390,4/3]){
+  for(let t=0;t<=MORNING_WALK+2;t+=1/30){
+    const w=morningEntrance(t),shot={at:{},y:1.12,fitAspect:0};
+    morningFraming(shot,w,t,{x:0,y:0},aspect>1);
+    const {eye}=screen(shot,aspect,[0,0,0]);
+    assert.ok(eye[0]>.2&&eye[0]<13.8&&eye[2]>.2&&eye[2]<9.8,'lens left the room at '+t);
+    // The child and cups hold until the push-in. The close-up is Lily and the flask.
+    const wideShot=t<=MORNING_WALK-.3;
+    for(const [name,p] of [['Lily',[w.x,1.05,w.z]],...(t>MORNING_WALK-1.5?[['flask',[4.326,.95,4.37]]]:[]),
+      ...(wideShot?[['child',[4.3,1.15,5.99]],['cup',[4.43,.9,5.725]],['cup',[4.36,.9,5.28]]]:[])]){
+      const s=screen(shot,aspect,p);
+      assert.ok(s.depth>0&&Math.abs(s.x)<.95&&Math.abs(s.y)<.95,
+        name+' left the frame at '+t.toFixed(2)+' aspect '+aspect.toFixed(2)+' '+s.x.toFixed(2)+','+s.y.toFixed(2));
+    }
+  }
+  const end={at:{},y:1.12};
+  morningFraming(end,morningEntrance(Infinity),MORNING_WALK+2,{x:10,y:20},aspect>1);
+  assert.deepEqual([end.at.x,end.at.y,end.yaw,end.pitch,end.dist,end.y].map(v=>+v.toFixed(6)),[14.4,24.25,-1.35,.38,1.43,1.12]);
+}
+console.log('walk framing passed');
+
+// Run the shipped scene and per-frame blocks from game.js against stubs.
+const {readFileSync}=await import('node:fs');
+const read=path=>readFileSync(new URL(path,import.meta.url),'utf8');
+const game=read('../js/game.js'),world=read('../js/r3d/world3d.js'),rig=read('../js/r3d/character.js');
+function between(text,from,to){
+  const a=text.indexOf(from),b=text.indexOf(to,a);
+  assert.ok(a>=0&&b>a,'missing '+from);return text.slice(a,b);
+}
+const gesture=new Function('G','shot','return '+between(world,'G.gentle?2:shot?.elapsed','); /*').replace(/\);[\s\S]*/,''));
+function scene({line=0,gentle=false,choices={},early=true}={}){
+  const lily={name:'Lily'},room={x:10,y:20,L:{house:{people:[lily]}}};
+  const P={x:440,y:202,stats:{lostForest:{line,step:5,child:{said:choices}}}};
+  const G3={gentle},clock={t:0};
+  const env={ROOM:{inside:false,chapter:'keeperHome',enter(){},view:()=>room},P,T:1,G3,SET:{},hudFocused:false,document:{hidden:false},sfx(){},
+    innerWidth:390,gameHeight:844,earlyTrail:()=>early,faceAngle:()=>'up',sceneSeconds:()=>clock.t,
+    clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),MORNING_WALK,morningEntrance,morningFraming};
+  const make=(body,...args)=>new Function(...Object.keys(env),...args,body).bind(null,...Object.values(env));
+  const meal=make(between(game,'function morningTea(){','// Both the short Supper route')+'return morningTea()')();
+  const frame=make(between(game,"if(shot.action==='morningTea'){","if(shot.action==='winterCare'"),'shot','page');
+  const shot=meal.roomShot;
+  return {P,G3,room,lily,shot,meal,at(t){clock.t=t;frame(shot,{});return gesture(G3,shot)}};
+}
+const onMark=a=>{for(const k in settled)assert.ok(Math.abs(a[k]-settled[k])<1e-9,k)};
+{
+  const s=scene(),before=structuredClone(s.P);
+  s.meal.onPage(0);s.at(3);assert.deepEqual(s.room.L.house.people,[]);
+  s.meal.onPage(1);
+  assert.ok(s.shot.walk&&s.lily.z>9&&!s.lily.talking);
+  assert.equal(s.at(0),0);assert.equal(s.at(MORNING_WALK),0);onMark(s.lily);assert.ok(s.lily.talking);
+  assert.equal(s.at(MORNING_WALK+9),2);
+  assert.deepEqual(s.P.stats,before.stats,'walk touched the save');
+}
+for(const options of [{line:1},{line:1,gentle:true}]){
+  const s=scene(options);s.meal.onPage(1);
+  assert.ok(!s.shot.walk&&s.lily.talking);onMark(s.lily);
+  for(const t of [0,.3,5])assert.equal(s.at(t),2,'cold page 2 replays the slide');
+}
+{
+  const s=scene({gentle:true});s.meal.onPage(0);s.meal.onPage(1);onMark(s.lily);
+  for(const t of [0,.3,5])assert.equal(s.at(t),2,'reduced motion replays the slide');
+}
+{
+  const s=scene();s.meal.onPage(0);s.meal.onPage(1);s.at(1);s.G3.gentle=true;
+  assert.equal(s.at(1.1),2);onMark(s.lily);
+}
+for(const [choices,early,key,want] of [[{turnedCup:true},true,'turned',true],[{lastSupper:'rag'},true,'cloth',true],
+  [{lastSupper:'stool'},true,'stool',true],[{},false,'places',null]]){
+  const s=scene({choices,early});s.meal.onPage(0);s.meal.onPage(1);s.at(MORNING_WALK+2);
+  assert.equal(s.room.L.morningTea[key],want,key);onMark(s.lily);
+}
+console.log('live, cold, reduced motion and earlier-choice scene paths passed');
+
+// Stride: the rig's gait mix must cover the same floor as the path does.
+const number=(text,pattern)=>Number(text.match(pattern)[1]);
+const scale=number(world,/\?([\d.]+):1\)\); r\.position/),PS=number(world,/const PS = ([\d.]+)/);
+assert.equal(scale,number(world,/a\.pace\/PS\*\.8\/actor\.height\/([\d.]+)/),'stride ignores the rig scale');
+const walk=number(rig,/Walk_Loop:([\d.]+),Jog/),jog=number(rig,/Jog_Fwd_Loop:([\d.]+),Sprint/);
+const height=number(world,/lily=relation\('Lily',4,([\d.]+)/);
+const full=morningEntrance(MORNING_WALK/2).pace,sp=full/PS*.8/height/scale;
+const mix=Math.max(0,Math.min(1,(sp-1.5)/2.1)),cadence=sp/(walk+(jog-walk)*mix);
+assert.ok(cadence>.72&&cadence<1.5,'cadence clamps, feet would slide: '+cadence);
+assert.ok(mix<.1,'walk turns into a jog: '+mix);
+console.log('stride scaling passed');
+
+// Walk the available approach from both the old west marker and the
+// current paving. The player uses a radius of 4px on a 16px tile.
+const {teaRoute,teaShot}=await import('../js/eclipse/tea-walk.js');
+let tested=0;
+for(let i=-16;i<=26;i++)for(let j=-16;j<=16;j++){
+  let x=439.5+i/10,z=210.5+j/10;
+  if(Math.max(Math.abs(i),Math.abs(j))<=7||
+    Math.min(Math.hypot(i,j),Math.hypot(i-9,j))>16.25)continue;
+  for(const point of teaRoute(x,z)){
+    const dx=point.x-x,dz=point.z-z;
+    for(let k=0;k<=50;k++){
+      const gap=Math.max(Math.abs(x+dx*k/50-439.5),Math.abs(z+dz*k/50-210.5));
+      assert.ok(gap>=.7-1e-8,'crossed the lamp from '+[i,j]);
+    }
+    x=point.x;z=point.z;
+  }
+  assert.ok(Math.hypot(x-439.43,z-211.21)<.002);
+  for(const wide of [true,false]){
+    const camera=teaShot({reach:1},x,z,wide);
+    assert.ok(camera.dist>1.5&&Number.isFinite(camera.at.y));
+  }
+  tested++;
+}
+console.log(tested+' clear approaches to the flask peg');

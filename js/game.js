@@ -3,6 +3,7 @@ import {settleOutpost} from './eclipse/cinderfall.js';
 import {watchRoster,restoreWatch,recordDefeat} from './eclipse/west-watch.js';
 import {currentInsert} from './eclipse/insert.js';
 import {personalTerms} from './eclipse/personal-history.js';
+import {teaRoute,teaShot} from './eclipse/tea-walk.js';
 import {farewellShot} from './eclipse/sill-shot.js';
 import {wardStart,wardHistory,restoreOpening,yearMemory,firstPlayedStep,sillPrompt} from './eclipse/starts.js';
 import {viewportBounds} from './game-viewport.js';
@@ -30,6 +31,7 @@ import {slotWriter,protectedSlot} from './save-guard.js';
 import {frontier,outposts,outlandHit,outlandClutter} from './eclipse/outlands.js';
 import {groundPace,stanceGain,horseGait} from './locomotion.js';
 import {yearReply} from './eclipse/years.js';
+import {MORNING_WALK,morningEntrance,morningFraming} from './eclipse/household.js';
 import {echoCounter,dropShot,windowImpact,windowRelease,signalShot,supperBeat,lastSealShot,movingShot,charcoalProgress,springShot,railShot,gripShot,splintShot,steadyShot,westRoadShot,wardArrivalShot,laundryShot,arlenShot,jarRhythm,jarSongShot,burrShot} from './eclipse/director.js';
 import {waitingMare,carryingPail} from './eclipse/settlement.js';
 import {fixedSteps, arriveAtGate, keepLive, recordPosition} from './simulation.js';
@@ -884,7 +886,7 @@ if(touchUI)matchMedia('(orientation:landscape)').addEventListener?.('change',({m
 });
 let keeperOpen=false;
 // Only completed pulls belong to the save. Reopening during the reply resumes at the lamp.
-let birchSignal=null,sillCue=null,windowLanding=null;
+let teaWalk=null,birchSignal=null,sillCue=null,windowLanding=null;
 // Ground coordinates below the right-hand window, clear of its flower box.
 // Only this point, never interpolated room coordinates, can reach a save.
 const windowGround={x:442.15,z:202.94};
@@ -1730,7 +1732,7 @@ function beforeSword(){
 // Leave WS().cur intact across chained scenes, saves and skipped pages.
 function sceneHandsBusy(){
   return !!(talkNpc || cine || CUTS?.on || BOND?.focus || CV?.isOpen() || keeperOpen ||
-    roadRing || burstCine || currentInsert() || windowLanding || birchSignal || sillCue || HUNT?.busy() ||
+    roadRing || burstCine || currentInsert() || teaWalk || windowLanding || birchSignal || sillCue || HUNT?.busy() ||
     CH.catch || CH.mark || CH.flint || CH.fade || CH.cutOn || CH.game || document.getElementById('chapCard') ||
     document.getElementById('forestScene')?.open || document.getElementById('archiveRun')?.open ||
     document.getElementById('childGame'));
@@ -4135,7 +4137,7 @@ function use(a0) {
     }
     interruptStroke();rivals.enter(P,a.bout);replyUntil=0;if(rivals.fighting)setStance('');fieldLinks.reset();P.buf=0;P.artBufT=0;renderUsePrompt();return;
   }
-  if(birchSignal||windowLanding)return;
+  if(teaWalk||birchSignal||windowLanding)return;
   if(a.bank){
     if(carvingAction()?.bank!==a.bank)return;
     const result=workBank(P.stats.lostForest,P.x/T,P.y/T,clock.day,a.bank);
@@ -4455,6 +4457,15 @@ function use(a0) {
       if(f.step===13&&f.seen?.safeRoad)f.age=15;
       if(f.step===14)f.cuts=0;
       f.step++;f.line=0;
+      if(pendingTea(f)&&!G3.gentle&&!P.mount&&!P.sit&&!P.swim){
+        // The gift is committed before the motion. A cold return starts
+        // at the two cups, never halfway between the road and the post.
+        releaseControls();setStance('');P.moving=false;P.vx=P.vy=0;
+        const w=teaWalk={f,path:teaRoute(P.x/T,P.y/T),foot:0,reach:0,speed:0};
+        document.body.classList.add('birchSignal');
+        w.skip=sceneCue('Skip',()=>endTeaWalk(w),()=>teaWalk===w&&!paused&&!document.hidden&&!lost&&!failures,'flightSkip');
+        save(true);return;
+      }
       if(f.campaign&&f.step===3){
         document.body.classList.remove('beforeSword');
         equip('blade',true);
@@ -8523,6 +8534,7 @@ function update(dt) {
     interruptStroke();
   if(started)assignRoadPosts();
   time += dt;
+  if(teaWalk){stepToLamp(teaWalk,dt);return}
   if(CH.cottageWalk){cottageStep(CH.cottageWalk,dt);return}
   if(windowLanding){
     const land=windowLanding;
@@ -14667,6 +14679,38 @@ function forestPlace(x,y){
 }
 // The cutaway borrows the real room. Checkpoints keep ROOM.out so reopening
 // on any page reconstructs the same shot from the original doorway.
+function endTeaWalk(w){
+  if(teaWalk!==w)return;
+  w.skip.close();teaWalk=null;
+  document.body.classList.remove('birchSignal');
+  P.moving=false;releaseControls();
+  if(P.stats.lostForest===w.f&&pendingTea(w.f)&&!P.dead)showForest();
+}
+function stepToLamp(w,dt){
+  if(P.stats.lostForest!==w.f||!pendingTea(w.f)||P.dead){endTeaWalk(w);return}
+  let yaw=-Math.PI/2;
+  const p=w.path[0];
+  P.moving=false;
+  if(p){
+    const dx=p.x-P.x/T,dz=p.z-P.y/T,left=Math.hypot(dx,dz);
+    yaw=Math.atan2(dz,dx);
+    w.speed=Math.min(1.75,w.speed+dt*6,w.path.length>1?1.75:Math.sqrt(left*9));
+    const step=Math.min(left,w.speed*dt),k=left?step/left:1;
+    const x=P.x+dx*k*T,y=P.y+dz*k*T;
+    if(blocked(x,y,4)){endTeaWalk(w);return}
+    P.x=x;P.y=y;P.moving=true;
+    if(step>=left)w.path.shift();
+    w.foot+=step;
+    if(w.foot>.58){w.foot-=.58;sfx('step')}
+  }else{
+    w.reach+=dt;
+    if(w.reach>=1.14&&!w.hung){w.hung=true;sfx('cord');buzz(9)}
+    if(w.reach>=2.12){endTeaWalk(w);return}
+  }
+  const turn=yaw-P.angle;
+  P.angle+=clamp(Math.atan2(Math.sin(turn),Math.cos(turn)),-7*dt,7*dt);
+  P.face=faceAngle(P.angle);
+}
 function morningTea(){
   if(ROOM.inside)return;
   ROOM.enter({kind:'keeperHome',cutaway:true,morning:true,o:{type:'chapter',door:{x:P.x,y:P.y}}});
@@ -14688,10 +14732,15 @@ function morningTea(){
   return {roomShot:shot,onPage(index){
     // Start with an empty place. A cold resume on Lily's reply bypasses the first shot.
     room.L.house.people=index?[lily]:[];
-    lily.talking=index===1;
+    // She walks in only when the reply follows that shot. Otherwise she is at the table.
+    shot.walk=!!places&&index===1&&shot.id==='morning-tea-0'&&!G3.gentle;
+    shot.lily=lily;shot.room=room;
+    if(index&&!shot.walk)shot.elapsed=2;
+    Object.assign(lily,shot.walk?morningEntrance(0):{x:4.45,z:4.104,yaw:-.37,pace:0});
+    lily.talking=index===1&&!shot.walk;
     shot.at.x=room.x+4.4;shot.at.y=room.y+(index?4.25:5.48);
-    Object.assign(shot,{id:'morning-tea-'+index,yaw:index ? -1.20 : 1.97,
-      pitch:index ? .38 : .32,dist:index?1.16:2.48,fitAspect:index?0:.66});
+    Object.assign(shot,{id:'morning-tea-'+index,yaw:index ? -1.35 : 1.97,
+      pitch:index ? .38 : .32,dist:index?1.43:2.48,fitAspect:index?0:.66});
   }};
 }
 // Both the short Supper route and the playable spoon task lead here.
@@ -14910,11 +14959,14 @@ function showForest(){
     if(meal?.roomShot.action==='morningTea'&&earlyTrail(f)){
       // Match the flask in Lily's hand to its peg outside. The cutaway
       // is cosmetic. It never owns the controls, the quest or the save.
+      // ROOM.leave normally faces down the road. Here we are still
+      // looking at the flask we just hung, even on a restored page.
+      P.angle=Math.atan2(210.98-P.y/T,439.5-P.x/T);P.face=faceAngle(P.angle);
       const question=f.child?.said?.lamp;
       if(question==='why'||question==='far'){
         chat('You',question==='why'?
           'You watched the trees for me, Elias. I’ll watch them now.':
-          'I told you nobody came this far. I’ll leave the tea where they can see it.','roadMemory');
+          'I told you nobody came this far. I left the tea where they can see it.','roadMemory');
         if(!G3.gentle)teaReturn={pageStart:performance.now(),visibleTime:0};
       }
     }
@@ -15272,7 +15324,9 @@ const G3 = {
   get fieldGuard(){return P.comboT>0&&P.wep==='fist'&&!P.car&&!P.riding&&!P.swim&&!P.pk&&!P.jT&&!P.dead&&!P.art},
   get fieldForm(){return P.wep==='fist'||fieldCombat()?fieldForm:''},
   get roadRing(){return roadRing||rivals.ring},
+  get teaWalk(){return teaWalk},
   get storyCam(){
+    if(teaWalk)return teaShot(teaWalk,P.x/T,P.y/T,innerWidth>gameHeight);
     if(CH.cottageWalk&&CH.in){
       if(CH.cottageWalk.sill)return {id:'windowWalk',at:{x:P.x/T+.16,y:P.y/T-.64},
         yaw:-.12,dist:3.55,pitch:.31,y:1.05,low:1,snap:1};
@@ -15286,8 +15340,8 @@ const G3 = {
          r3?.cam.manualAt>teaReturn.pageStart||globalThis.__camOverride)teaReturn=null;
       else{
         const u=t/2.62,e=u*u*(3-2*u);
-        return {id:'wayside-offering',at:{x:439.5,y:210.817},dist:1.26+e*.27,
-          y:1.34,yaw:.51-.19*e,pitch:.06,gnd:1,low:1,snap:1};
+        return {id:'wayside-offering',at:{x:439.5,y:210.983},dist:1.82+e*.41,
+          y:.99,yaw:1.65-.18*e,pitch:.06,gnd:1,low:1,snap:1};
       }
     }
     if(roadRing)return roadRing.camera;
@@ -15513,7 +15567,16 @@ const G3 = {
           else shot.y+=.07;
         }else if(!reply)shot.y-=.17*short;
         if(!reply)shot.cupTime=sceneSeconds(page);
-        else if(shot.elapsed<2)shot.elapsed=Math.min(2,sceneSeconds(page));
+        else if(shot.walk){
+          const t=G3.gentle?MORNING_WALK+2:sceneSeconds(page),step=morningEntrance(t);
+          if(t>=MORNING_WALK+2)shot.walk=false;
+          if(step.pace>.22&&!document.hidden&&t>=(shot.footAt??.35)){
+            sfx('step');shot.footAt=t+.44;
+          }
+          Object.assign(shot.lily,step,{talking:step.arrived});
+          morningFraming(shot,step,t,shot.room,wide);
+          shot.elapsed=clamp(t-MORNING_WALK,0,2);
+        }else if(shot.elapsed<2)shot.elapsed=Math.min(2,sceneSeconds(page));
       }
       if(shot.action==='winterCare'||shot.action==='supper'){
         shot.elapsed=Math.max(0,(performance.now()-page.pageStart)*.001);

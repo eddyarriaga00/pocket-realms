@@ -27,13 +27,17 @@ export function waysideTea(scene){
   rod([-.031,.192,0],[.031,.192,0],.009,hide);
   // Append the peg to the same batch. Only expose it on the lamp.
   const peg=workshop();
-  peg.rod([0,.173,-.166],[0,.176,.036],.013,0x553528);
+  peg.rod([0,.173,-.344],[0,.176,.036],.013,0x553528);
   peg.rod([0,.176,.033],[0,.205,.04],.014,brass);
-  const hook=peg.finish('').geometry;
+  // A separate draw only during the approach, while the flask moves.
+  const bare=peg.finish('Empty tea hook');
+  bare.visible=false;scene.add(bare);
+  const hook=bare.geometry;
   const flask=finish('Wayside tea',hook);
   const heldCount=flask.geometry.attributes.position.count-hook.attributes.position.count;
   flask.material.userData.keepOpaque=true;
   scene.add(flask);
+  const hookOffset=new T.Vector3(0,.36,.489);
   const target=new T.Vector3(),pole=new T.Vector3(),rot=new T.Quaternion();
   const grip=gripFrame(-.55,-.835,0,.835,-.55,0);
   const push=gripFrame(.18,.36,1,.8,-.62,0);
@@ -45,7 +49,11 @@ export function waysideTea(scene){
     flask.geometry.setDrawRange(0,where==='lamp'?Infinity:heldCount);
   }
   return {
-    flask,
+    flask,peg:bare,
+    showPeg(post){
+      bare.visible=true;
+      bare.position.copy(hookOffset).add(post.position);
+    },
     walk(ch,still){
       if(!ch.root.visible||!ch.bones['DEF-handR']||!ch.bones['DEF-upper_armR'])return;
       place('hand');
@@ -77,19 +85,46 @@ export function waysideTea(scene){
     },
     table(origin,lily,t){
       place('table');
-      const offer=T.MathUtils.smoothstep(lily?t:0,.34,1.43);
+      const at=lily?t:0,smooth=T.MathUtils.smoothstep;
+      const offer=smooth(at,.75,1.55);
       flask.rotation.set(0,.16,0);
       flask.position.set(4.326,.923,4.34+.055*offer).add(origin);
       if(!lily)return;
-      // Press the lower blue band, with the elbow below the wrist.
-      target.set(-.033,-.048,-.073).add(flask.position);
+      // Lift over the table edge first, then press the lower blue band
+      // with the elbow below the wrist.
+      const lift=1-smooth(at,.35,.75);
+      target.set(-.033,-.048+.08*lift,-.073-.1*lift).add(flask.position);
       pole.set(-.5,-.8,-.34);
-      holdAt(lily,'R',target,push,pole,1,.25);
+      holdAt(lily,'R',target,push,pole,smooth(at,.05,.55),.25);
+    },
+    // Take the loop up over the brass tip, lower it, then let the
+    // fingers uncurl. Keep the hook out of the moving mesh until contact.
+    hang(ch,post,t){
+      const smooth=T.MathUtils.smoothstep;
+      const lift=smooth(t,.24,1.14),letGo=smooth(t,1.2,1.93);
+      // Bend at the waist without tipping the boots off the trail.
+      const lean=.34*(smooth(t,.24,.78)-smooth(t,1.3,1.96));
+      ch.bones['DEF-spine001']?.rotateX(lean);
+      if(t>=1.14)this.leave(post);
+      else{
+        this.walk(ch,true);
+        target.copy(post.position).add(hookOffset);
+        flask.position.lerp(target,lift);
+        flask.position.y+=.079*Math.sin(lift*Math.PI);
+        flask.position.z+=.052*Math.sin(lift*Math.PI);
+        flask.rotation.set(0,-Math.PI/2*(1-lift),0);
+      }
+      if(letGo===1)return;
+      target.copy(flask.position);
+      target.y+=.192+.052*Math.sin(Math.PI*letGo);
+      target.z+=.14*letGo;
+      rot.setFromAxisAngle(up,Math.PI).multiply(grip);
+      holdAt(ch,'R',target,rot,pole.set(.41,-.8,.61),1-letGo,.81);
     },
     leave(post){
-      place('lamp');
+      bare.visible=false;place('lamp');
       flask.rotation.set(0,0,0);
-      flask.position.set(0,.837,.317).add(post.position);
+      flask.position.copy(hookOffset).add(post.position);
     }
   };
 }

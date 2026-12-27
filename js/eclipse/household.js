@@ -632,3 +632,48 @@ export function interact(L,f,action){
     text='Your wages are safe. Meet me at the front step with your boots. I’ve something to show you.';
   h.focus=a;line(name,text);
 }
+
+// Lily's first-morning entrance: door mat, round the east end of the table,
+// then onto the flask mark. Page time only, so nothing here is saved.
+const morningPath=(()=>{
+  const marks=[[7,9.2],[6.35,6.4],[6.35,3.82],[4.45,4.104]],points=[marks[0]];
+  for(let i=1;i<marks.length-1;i++){
+    const corner=marks[i];
+    const [from,to]=[marks[i-1],marks[i+1]].map(m=>{
+      const k=.45/Math.hypot(m[0]-corner[0],m[1]-corner[1]);
+      return [corner[0]+(m[0]-corner[0])*k,corner[1]+(m[1]-corner[1])*k];
+    });
+    for(let j=0;j<=8;j++){
+      const u=j/8,v=1-u;
+      points.push([0,1].map(n=>v*v*from[n]+2*u*v*corner[n]+u*u*to[n]));
+    }
+  }
+  points.push(marks.at(-1));
+  let length=0;
+  return points.map(([x,z],i)=>({x,z,d:i?length+=Math.hypot(x-points[i-1][0],z-points[i-1][1]):0}));
+})();
+const PACE=1.35,RAMP=.4,ease=u=>{u=Math.max(0,Math.min(1,u));return u*u*(3-2*u)};
+export const MORNING_WALK=morningPath.at(-1).d/PACE+RAMP;
+function along(d){
+  let i=1;
+  while(i<morningPath.length-1&&morningPath[i].d<d)i++;
+  const a=morningPath[i-1],b=morningPath[i],u=Math.max(0,Math.min(1,(d-a.d)/(b.d-a.d)));
+  return {x:a.x+(b.x-a.x)*u,z:a.z+(b.z-a.z)*u};
+}
+export function morningEntrance(t){
+  const s=Math.max(0,Math.min(MORNING_WALK,t)),left=MORNING_WALK-s;
+  const length=morningPath.at(-1).d;
+  const d=s<RAMP?PACE*s*s/(2*RAMP):left<RAMP?length-PACE*left*left/(2*RAMP):PACE*(s-RAMP/2);
+  // Read the heading over a short span so a corner turns evenly.
+  const from=along(d-.3),to=along(d+.3);
+  const heading=Math.atan2(to.x-from.x,to.z-from.z),turn=ease(1-(length-d)/.6);
+  return {...along(d),
+    yaw:heading+Math.atan2(Math.sin(-.37-heading),Math.cos(-.37-heading))*turn,
+    pace:PACE*Math.min(1,s/RAMP,left/RAMP),arrived:left===0};
+}
+// Hold both the walker and the cups, then ease into the authored close-up.
+export function morningFraming(shot,walker,t,room,wide){
+  const u=ease((t-MORNING_WALK+.78)/1.54),mix=(a,b)=>a+(b-a)*u;
+  Object.assign(shot.at,{x:room.x+mix(walker.x*.4+4.4*.6,4.4),y:room.y+mix(walker.z*.4+5.4*.6,4.25)});
+  Object.assign(shot,{yaw:mix(wide?-1.8:-2.2,-1.35),pitch:mix(.52,.38),dist:mix(wide?4.6:6.2,1.43),y:mix(.62,shot.y)});
+}

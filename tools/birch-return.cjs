@@ -210,13 +210,33 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     }else if(name==='flask'||name==='cup'){
       if(name==='flask'){
         await atPaving();await use('Leave tea');
+        // Closing the tab on the approach should restore the cup memory,
+        // with no replay of the walk and no second gift.
+        if(!process.env.REDUCE_MOTION){
+          await page.waitForSelector('#sceneCue.flightSkip');
+          if(process.env.SKIP_HOOK)await page.tap('#sceneCue.flightSkip');
+          else await reload();
+        }
+        assert.equal(await page.locator('#sceneCue').count(),0);
         await page.waitForSelector('#forestScene:has-text("Two cups")');
         await next();
       }
       await page.waitForSelector('#forestScene h2:has-text("Lily")');
       await page.waitForTimeout(1500);
-      await shot('offer');await next();await atPaving();
-      await reload();await atPaving();
+      await shot('offer');
+      const outside=await page.evaluate(()=>{
+        const s=JSON.parse(localStorage.getItem('pocketrealms.save.v2'));
+        return [s.x/16,s.y/16];
+      });
+      const back=async()=>{
+        if(name==='cup')return atPaving();
+        // An interruption can save any real step around the pole.
+        const [x,y]=await state();
+        assert.ok(Math.hypot(x-outside[0],y-outside[1])<.01,'outside checkpoint moved');
+        assert.ok(Math.hypot(x-439.5,y-210.5)<1.6&&Math.max(Math.abs(x-439.5),Math.abs(y-210.5))>=.7);
+      };
+      await next();await back();
+      await reload();await back();
       assert.equal((await read()).seen.farewell,'wick');
       assert.equal((await read()).line,undefined);
       assert.equal(await page.evaluate(()=>__game.P.inv.wood),7);
@@ -309,6 +329,22 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       await flask('hand');await shot('carrying');
       assert.doesNotMatch(await page.innerText('#subs'),/Reed cutter|Hired Hand/i);
       await use('Leave tea');
+      if(!process.env.REDUCE_MOTION){
+        await page.waitForFunction(()=>__game.G3.teaWalk?.reach>.61);
+        const hook=async()=>page.evaluate(()=>{
+          const {chars,T,scene}=__r3,{P,G3}=__game;
+          const tea=scene.getObjectByName('Wayside tea');
+          const hand=chars.get(P).ch.bones['DEF-handR'].localToWorld(new T.Vector3(0,.09,.02));
+          return [G3.teaWalk?.reach,tea.userData.place,tea.localToWorld(new T.Vector3(0,.192,0)).distanceTo(hand),
+            !!scene.getObjectByName('Empty tea hook')?.visible,Math.hypot(P.x/16-439.43,P.y/16-211.21)];
+        });
+        const rise=await hook();
+        assert.ok(rise[1]==='hand'&&rise[2]<.018&&rise[3]&&rise[4]<.005,'loop lifted at clear stand '+rise);
+        await page.waitForFunction(()=>__game.G3.teaWalk?.hung);
+        const placed=await hook();
+        assert.ok(placed[1]==='lamp'&&placed[2]<.022&&!placed[3],'loop on hook '+placed);
+        await shot('hung');
+      }
       await page.waitForSelector('#forestScene p');
       assert.equal((await read()).step,5);
       const table=async index=>{
@@ -395,7 +431,19 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       // Leave the app mid-offer. Check the flask in the world as well as
       // the page clock, then let the gesture finish and reload Lily's reply.
       if(!process.env.REDUCE_MOTION){
-        await page.waitForFunction(()=>__game.G3.storyCam?.elapsed>.54);
+        await page.waitForFunction(()=>__game.room.view().L.house.people[0]?.pace>1);
+        const walker=()=>page.evaluate(()=>{
+          const a=__game.room.view().L.house.people[0];
+          return [a.x,a.z,a.talking,__game.G3.storyCam.elapsed];
+        });
+        const entry=await walker();
+        assert.ok(entry[1]>7&&!entry[2]&&!entry[3],'Lily starts near the door '+entry);
+        await shot('entrance');
+        await page.waitForFunction(()=>__game.room.view().L.house.people[0].z<4);
+        const side=await walker();
+        assert.ok(side[0]>5&&!side[2]&&!side[3],'walk clear of the table '+side);
+        await shot('turn');
+        await page.waitForFunction(()=>__game.G3.storyCam?.elapsed>.94);
         const offer=hidden=>page.evaluate(hidden=>{
           if(hidden!=null){
             Object.defineProperty(document,'hidden',{value:hidden,configurable:true});
