@@ -9,7 +9,8 @@ const watch=require('./insert-helper.cjs');
   const browser=await webkit.launch({executablePath:process.env.WEBKIT});
   try{
     for(const [mode,beat,wide] of [['still',run,false],['river',run,true],['legacy',run,false],
-      ['home',CHILD.findIndex(b=>b.returnHome),false],['oldCairn',run+1,true],['crossing',run-1,true],['burial',run+1,false],['shore',CHILD.findIndex(b=>b.ride),true],['listen',CHILD.findIndex(b=>b.ride),false],
+      ['home',CHILD.findIndex(b=>b.returnHome),false],['mother',CHILD.findIndex(b=>b.returnHome),true],
+      ['oldCairn',run+1,true],['crossing',run-1,true],['burial',run+1,false],['shore',CHILD.findIndex(b=>b.ride),true],['listen',CHILD.findIndex(b=>b.ride),false],
       ['detour',CHILD.findIndex(b=>b.eastBank),false]]){
       if(process.argv.length>2&&!process.argv.slice(2).includes(mode))continue;
       const p=await browser.newPage({viewport:wide?{width:640,height:435}:{width:435,height:640},
@@ -23,7 +24,7 @@ const watch=require('./insert-helper.cjs');
         localStorage.setItem('pocketrealms.settings',JSON.stringify({reduceMotion:true}));
         addEventListener('DOMContentLoaded',()=>document.documentElement.style.filter='grayscale(1)');
       });
-      await p.route('https://**',r=>r.abort());
+      await p.route('https://**',r=>r.request().url().startsWith(process.env.BASE+'/')?r.continue():r.abort());
       const b=CHILD[beat];
       await p.addInitScript(({mode,beat,age,at})=>{
         const key='pocketrealms.save.v2';
@@ -31,6 +32,11 @@ const watch=require('./insert-helper.cjs');
         const said={cricket:'Pip',firstBridge:'mine'};
         if(mode==='legacy'||mode==='burial'||mode==='oldCairn')said.door='still';
         if(mode==='home'){said.door='river';said.tin='tin'}
+        if(mode==='mother'){
+          Object.assign(said,{door:'still',tin:'mother',firstBridge:'home',shore:'ears'});
+          localStorage.setItem('pocketrealms.focusHud','1');
+          localStorage.setItem('pocketrealms.settings',JSON.stringify({largeText:true,contrast:true}));
+        }
         if(mode==='detour')said.hare='wide';
         const child={beat,v:6,intro:1,cut7:1,horse:1,said,i:(mode==='shore'||mode==='listen')?2:mode==='oldCairn'?3:0,chase:2};
         const lostForest={campaign:true,edition:1,step:0,age,mode:'standard',child};
@@ -122,11 +128,56 @@ const watch=require('./insert-helper.cjs');
           assert.equal(await p.evaluate(()=>__game.ROOM.inside),false);
         }
         assert.equal((await read()).said.door,mode==='river'?'river':'still');
-      }else if(mode==='home'){
+      }else if(b.returnHome){
+        const checkStep=async label=>{
+          await p.waitForTimeout(520);
+          const pose=await p.evaluate(()=>{
+            const {scene,chars,T,camera}=__r3;
+            const step=scene.getObjectByName('Cottage lesson step');
+            const box=document.querySelector('#forestScene p').getBoundingClientRect();
+            const keeper=[...chars.keys()].find(a=>a.name==='Elias');
+            const actors=[__game.P,keeper].map(actor=>{
+              const {bones}=chars.get(actor).ch;
+              const pos=id=>bones['DEF-'+id].getWorldPosition(new T.Vector3());
+              const head=pos('head').project(camera);
+              const x=(head.x+1)*innerWidth/2,y=(1-head.y)*innerHeight/2;
+              return {clear:x>42&&x<innerWidth-72&&(y>box.bottom+38||y<box.top-48),
+                knees:Math.min(pos('shinL').z,pos('shinR').z)-step.position.z};
+            });
+            return {visible:step.visible,seated:!!__game.P.sit?.step,actors};
+          });
+          assert.ok(pose.visible&&pose.seated&&pose.actors.every(a=>a.clear&&a.knees>.21),JSON.stringify(pose));
+          if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/'+mode+'-'+label+'.jpg'});
+        };
         await next();
-        assert.match(await scene.textContent(),/Inside the bell/);
-        await next();await resume('bell stayed here');
-        await next();await next();await next();
+        assert.match(await scene.textContent(),wide?/your mother saw the lamp/:/Inside the bell/);
+        await next();await resume(wide?'two bolts':'bell stayed here');
+        assert.equal(await p.innerText('#forestScene h2').then(t=>t.toLowerCase()),wide?'you':'elias');
+        await checkStep('reply');
+        const freeze=hidden=>p.evaluate(hidden=>{
+          if(hidden)Object.defineProperty(document,'hidden',{value:true,configurable:true});
+          else delete document.hidden;
+          document.dispatchEvent(new Event('visibilitychange'));
+          return document.querySelector('#forestScene').visibleTime;
+        },hidden);
+        const elapsed=await freeze(true);
+        await p.waitForTimeout(480);
+        assert.equal(await freeze(false),elapsed);
+        await p.setViewportSize(wide?{width:435,height:640}:{width:640,height:435});
+        await next();
+        assert.match(await scene.textContent(),wide?/lower bridge/:/black on your thumb/);
+        await checkStep('bridge');
+        if(wide){
+          await p.setViewportSize({width:568,height:320});
+          await next();await checkStep('shore');
+          assert.match(await scene.textContent(),/chain on the beach/);
+        }
+        await next();
+        assert.match(await scene.textContent(),/came to raise you/);
+        await checkStep('last');
+        await next();
+        await p.waitForFunction(()=>!__game.P.sit&&!__r3.scene.getObjectByName('Cottage lesson step')?.visible);
+        assert.equal((await read()).said.door,wide?'still':'river');
       }else if(mode==='oldCairn'){
         assert.equal(await scene.textContent(),b.pts.at(-1)[2]);
         await next();await watch(p);await next();

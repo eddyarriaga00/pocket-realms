@@ -177,7 +177,7 @@ export const CHILD=[
     verb:'Open the latch',title:'The fourth morning · One real voice',hint:'Walk back from the post. Listen at the cottage door.',
     lines:[['door','The fourth morning','A small, indignant cry behind the door. Elias waits for the woods to repeat it. Nothing. He opens the latch.'],
       ['home','Elias','“Yes. Breakfast. I heard you the first time.” He is halfway through saying it before he realizes he can speak aloud again.']]},
-  {cue:'ashes',kind:'scene',age:7,hour:.7,cap:'The cottage step, tonight',returnHome:true,at:DOOR,elias:[439.7,203.4],lines:[
+  {cue:'ashes',kind:'scene',age:7,hour:.7,cap:'The cottage step, tonight',returnHome:true,sit:STEP,at:DOOR,elias:[439.7,203.4],lines:[
     ['register','Elsewhere','The gods look for your name in the book that lists every newborn. The space where your name should be is blank.'],
     ['home','Elias','“That’s how I came to raise you. I wish you’d known your mother. She once left a light on for me. That’s why I do it for other people.”']]},
   {cue:'hearth',kind:'card',n:3,title:'The house on stilts',sub:'One year later · Age eight',age:8,hour:.3,at:DOOR,elias:[439.7,204.4]},
@@ -232,17 +232,17 @@ export function homecoming(beat, child) {
   const pages=[beat.lines[0]];
   if(['tin','mother'].includes(question)){
     const answer = question === 'tin'
-      ? ['bell','Elias','He opens the tin on his knee. Inside the bell, a twist of faded cloth holds the tongue still. “A piece of my sleeve. I tore it off with my teeth. I had you in both hands.”']
-      : ['home','Elias','“You asked if she saw the lamp.” He shifts along the step until your shoulders touch. “See that little sliver of light between the trees? That’s what she could see from the crossing.”'];
+      ? ['bell','Elias','“Inside the bell there’s a scrap of my sleeve. It keeps the tongue still. I tore it off with my teeth. I had you in both hands.”']
+      : ['home','Elias','“You asked if your mother saw the lamp. See that sliver of light between the trees? That’s how it looked to her from the crossing.”'];
     pages.push(answer);
   }
   if(said.door==='still')pages.push(['home','You','“Is that why you put two bolts on?” He turns his hand over. Even now there’s a pale line across his palm.']);
-  if(said.door==='river')pages.push(['bell','Elias','“But the bell stayed here?” He nods. “For a year, every time the river rose, I went down to listen. I was afraid something out there had learned to ring it back.”']);
-  if(said.firstBridge==='mine')pages.push(['home','You','The burnt match comes away black on your thumb. You draw a little door on the mountain. “So they can get out,” you tell him. Elias draws a road from it.']);
-  if(said.firstBridge==='home')pages.push(['home','Elias','You put the match from the lower bridge across the gap between his knee and yours. He walks two fingers over it and leaves them there.']);
-  if(said.shore==='boat')pages.push(['home','You','“Did she draw people on the ferry?” He dips a finger in the flour and puts two dots on the deck. “There. That’s us.”']);
-  if(said.shore==='ears')pages.push(['home','Elias','“What did you hear on the beach?” “The chain.” “I heard you laugh. For a second I thought it was her.”']);
-  if(child.seen?.[CHILD.findIndex(b=>b.mid==='mark')+'.0'])pages.push(['home','You','You press a thumb into the flour. “There was red brick in the wheel track.” Elias draws a little square at the end of your line. “The kiln. When the porter comes back empty, you can hear the loose boards knock.”']);
+  if(said.door==='river')pages.push(['bell','Elias','“The bell stayed here. For a year, every time the river rose, I went down to listen. What if something had learned to ring it back?”']);
+  if(said.firstBridge==='mine')pages.push(['home','You','The burnt match left a streak of black on your thumb. “I drew a door so they could get out. You gave them a road.”']);
+  if(said.firstBridge==='home')pages.push(['home','Elias','“Think the lower bridge will hold us?” Elias walks two fingers across the match you laid in the flour. “There. We’re home.”']);
+  if(said.shore==='boat')pages.push(['home','You','“Did she draw people on the ferry?” Elias makes two dots in the flour. “There,” he says. “That’s us.”']);
+  if(said.shore==='ears')pages.push(['home','Elias','“You heard the chain on the beach. I heard you laugh. For a second I thought it was your mother.”']);
+  if(child.seen?.[CHILD.findIndex(b=>b.mid==='mark')+'.0'])pages.push(['home','You','“There was red brick in the wheel track.” Elias nods. “The kiln cart. You’ll hear the boards knock when it comes back empty.”']);
   if (child.heardStream) pages.push(['home','You','“I tried it today. On the bridge. I tapped my heel and the cricket kept singing.” Elias smiles into his sleeve. “You used to sleep through that water too.”']);
   if(said.evening==='hand')pages.push(['home','You','You uncurl your hand. His little finger is still hooked round yours.']);
   if(said.evening==='light')pages.push(['lantern','You','The moth has gone. The light is still there.']);

@@ -4400,7 +4400,12 @@ export async function createR3D(G) {
       kumoTick(c,dt,t);
       const thanks=G.gentle?2:c.tea?.thanks?.beat??(c.tea?.ack?(performance.now()-c.tea.ack)*.001:2);
       if(c.elias&&!c.asElias&&(!G.indoor||c.indoors)){const x=c.elias.x*TS,y=c.elias.y*TS;
-        if(collegeShot?.action==='flourBird'&&roomFx?.teaSet?.cloth){
+        if(collegeShot?.action==='homecoming'){
+          person(elias,elias.look,x,y+.07*TS,-.45,dt,{
+            always:true,still:true,seated:true,height:elias.height,snap:40,alt:STEP_SIT,
+            look:lookPoint.set(P.x/TS,gy(P.x,P.y)+.67,P.y/TS+.14)
+          });
+        }else if(collegeShot?.action==='flourBird'&&roomFx?.teaSet?.cloth){
           const {elapsed}=collegeShot,cloth=roomFx.teaSet.cloth;
           const keeper=person(elias,elias.look,x+.15*TS,y+.14*TS,.04,dt,{
             still:true,always:true,height:elias.height,snap:40,house:true,
@@ -4763,7 +4768,12 @@ export async function createR3D(G) {
     const stitches=collegeShot?.action==='stitches';
     const bandaging=collegeShot?.action==='splint';
     const cartScene=collegeShot?.action==='cart';
-    const me = shot?.action==='comeHome'?person(P,pl,444.25*TS,205.56*TS,Math.PI/2,dt,{
+    // Shorter legs need the front edge of the step. Keep the saved
+    // landmark fixed and move only the seated rig toward the lip.
+    const me = collegeShot?.action==='homecoming'?person(P,pl,P.x,P.y+.14*TS,.42,dt,{
+      snap:40,still:true,seated:true,unarmedScene:true,weapon:'fist',
+      look:heroLook.set(P.x/TS+.8,gy(P.x,P.y)+.85,P.y/TS+.07)
+    }):shot?.action==='comeHome'?person(P,pl,444.25*TS,205.56*TS,Math.PI/2,dt,{
       snap:40,still:true,unarmedScene:true,weapon:'fist',
       look:heroLook.set(shot.x-.74,gy(shot.x*TS,shot.z*TS)+1.14,shot.z)
     }):shot?.action==='wash'?person(P,pl,442.42*TS,213.2*TS,Math.PI/2,dt,{
@@ -7225,7 +7235,7 @@ export async function createR3D(G) {
     // Bring the existing fill down to eye level for the last exchange.
     // A light directly above the brow leaves both faces in shadow.
     const parting=storyCamera?.id==='last-seal'||storyCamera?.id==='cine-birches'||storyCamera?.id==='birch-return';
-    if(heroFill&&(keepsake||storyCamera?.bolt)){
+    if(heroFill&&(keepsake||storyCamera?.bolt||storyCamera?.action==='homecoming')){
       heroFill.intensity=0;
     }else if(storyCamera?.action==='winterCare'||storyCamera?.action==='supper'||storyCamera?.action==='admission'){
       partingLight.position.copy(tgt).lerp(camera.position,.58);
@@ -7668,6 +7678,16 @@ export async function createR3D(G) {
       const key=lamps[0];
       key.position.copy(tgt);key.position.x-=1.26;key.position.y+=1.13;key.position.z+=1.2;
       key.color.set(0xffe1bf);key.intensity=3.1;key.distance=4.8;
+    }
+    if(storyCamera?.action==='homecoming'){
+      // Rake the existing porch light across the step instead of washing
+      // out the flour board and Elias's hair with the light above the door.
+      const key=lamps[0],rim=lamps[1];
+      const ground=gy(P.x,P.y);
+      key.position.set(px+.43,ground+1.09,pz+.88);
+      key.color.set(0xffddbb);key.intensity=3.6;key.distance=3.6;
+      rim.position.set(px+1.26,ground+1.39,pz-.53);
+      rim.color.set(0xffbe85);rim.intensity=1.28;rim.distance=2.7;
     }
     if(storyCamera?.bolt){
       // Borrow the room lights for the hearth and a thin strip of moonlight.
