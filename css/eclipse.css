@@ -467,7 +467,7 @@ body.marking #subs{bottom:calc(var(--sb,0px) + 27vh)!important;top:auto!importan
 @keyframes cineKB3{from{transform:scale(1.22) translate(-2%,-2%)}to{transform:scale(1.1) translate(1.5%,2%)}}
 #forestScene.cine::before{content:"";position:absolute;left:0;right:0;top:0;height:calc(var(--st,0px) + 7vh);background:#050508;z-index:2}
 #forestScene.cine header{position:fixed;z-index:3;top:calc(var(--st,0px) + 7vh + 12px);left:7vw;right:7vw;margin:0;text-shadow:0 1px 4px #000}
-#forestScene.cine.morningTea header{right:max(7vw,var(--menu-edge,0px))}
+#forestScene.cine:is(.morningTea,.keepsake) header{right:max(7vw,var(--menu-edge,0px))}
 #forestScene.cine header small,#forestScene.cine header span{
   color:#fff3db;text-shadow:0 1px 3px #050508,0 0 6px #050508;
 }
@@ -2602,6 +2602,43 @@ body.hudFocus #roadRing[open] {
 @media (pointer:coarse) and (max-width:720px) and (min-aspect-ratio: 61/100) and (max-aspect-ratio: 4/5),
        (pointer:coarse) and (max-height:720px) and (min-aspect-ratio: 5/4) and (max-aspect-ratio: 17/10) {
   :root { --menu-edge:max(var(--sr),min(84px,max(72px,17vmin))) }
+  /* The clock covers the upper right of the road and cottage. Leave the
+     bottom thumb controls in their original positions. */
+  body.r3d.forestPath:not(.hudFocus) #hud.birchTrail > .tr {
+    right:max(calc(var(--sr) + 10px),var(--menu-edge));
+  }
+  @media (orientation:portrait) {
+    body.r3d.forestPath:not(.hudFocus) #hud.birchTrail > .tl {
+      max-width:calc(100vw - var(--sl) - var(--menu-edge) - 111px);
+    }
+    /* Indoors these two rows can use the space left by the skill buttons. */
+    body.r3d.forestPath.quietCottage #hud.birchTrail #btns {--prompt-row:138px}
+    body.r3d.forestPath.canSeal #hud.birchTrail #btns:not(.notchChoice) {--prompt-row:190px}
+  }
+  @media (orientation:landscape) {
+    @media (max-height:350px) {
+      /* Recover the extra six pixels above the home inset for the stacked tools. */
+      body.r3d.forestPath.lefty.hudFocus #hud.birchTrail > .tr {bottom:var(--sb)}
+    }
+    body.r3d.forestPath.lefty:not(.hudFocus) #hud.birchTrail > .tl {
+      right:max(calc(var(--sr) + 8px),var(--menu-edge));
+    }
+    body.r3d.forestPath:not(.lefty) #hud.birchTrail #btns:not(.notchChoice) {
+      --edge-offset:max(6px,calc(var(--menu-edge) - var(--sr) - 10px));
+      & #bUse {--x:var(--edge-offset)}
+      & #useMore {right:var(--edge-offset)}
+      @media (max-height:500px) {
+        & #bRide {--x:calc(var(--edge-offset) + 146px)}
+        &:is(.canRide #btns) #bUse {max-width:140px}
+      }
+    }
+    @media (max-height:420px) {
+      body.r3d.forestPath.quietCottage #hud.birchTrail #btns {
+        --prompt-row:86px;
+        & #useMore {max-height:calc(100dvh - 238px - var(--st) - var(--sb))}
+      }
+    }
+  }
   #start.eclipse #landing header {
     --sr:calc(var(--menu-edge) - 12px);
     padding-right:var(--sr);

@@ -10132,6 +10132,8 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
   }
   const quiet=ROOM.quietHome;
   document.body.classList.toggle('quietCottage',quiet);
+  const trailStage=P.stats.lostForest;
+  hudRoot.classList.toggle('birchTrail',earlyTrail(trailStage)&&trailStage.age===12&&trailStage.step>=2);
   const local=ROOM.kilnHint;
   if(local){
     h='<div class="obj"><b>'+jesc(local.speaker||local.name)+'</b>'+gps+'</div><small id="storyHint">'+jesc(local.text||local.sub)+'</small>';

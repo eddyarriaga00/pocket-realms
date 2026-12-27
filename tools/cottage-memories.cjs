@@ -66,6 +66,29 @@ const { webkit } = require('playwright'),
       await p.waitForTimeout(500);
       await p.screenshot({ path: process.env.SHOTS + '/' + id + '.png' });
     };
+    // The Duo can report no insets even while its clock covers the right
+    // edge. Check actual hit targets with the door or hearth in reach.
+    const checkEdges = async () => {
+      const errors = await p.evaluate(() => {
+        const bad = [];
+        const edge = innerWidth - Math.max(72, Math.min(84, .17 * Math.min(innerWidth,innerHeight)));
+        const visible = [];
+        for (const el of document.querySelectorAll('#quest,.miniwrap,#bFocus,#bPhone,#bUse.hot,#useMore.on button')) {
+          const r = el.getBoundingClientRect();
+          if (!r.width || getComputedStyle(el).visibility === 'hidden') continue;
+          const label = el.id || el.className;
+          if (r.top < 225 && r.right > edge + 1) bad.push(label + ' under clock');
+          if (!el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))) bad.push(label + ' blocked');
+          for (const other of visible) {
+            if (r.left < other.right && r.right > other.left && r.top < other.bottom && r.bottom > other.top)
+              bad.push(label + ' overlaps');
+          }
+          visible.push(r);
+        }
+        return bad;
+      });
+      assert.deepEqual(errors,[],JSON.stringify(p.viewportSize()));
+    };
     const tap = async (text) =>
       p.locator('#bUse,#useMore button').filter({ hasText: text }).first().tap();
     const enter = async () => {
@@ -119,6 +142,15 @@ const { webkit } = require('playwright'),
     await p.waitForSelector('#bUse:has-text("Care")');
     await p.waitForSelector('#useMore button:has-text("Warm")');
     await snap('care-and-warm');
+    for (const [width,height] of [[382,580],[594,368],[640,435],[435,640]]) {
+      await p.setViewportSize({width,height});
+      await p.waitForTimeout(230);
+      await checkEdges();
+      await p.evaluate(()=>document.body.classList.add('lefty'));
+      await checkEdges();
+      await p.evaluate(()=>document.body.classList.remove('lefty'));
+    }
+    await p.waitForTimeout(250);
     await p.evaluate(()=>{const {P}=__game;P.hp=P.maxHp;P.warm=100});
     await tap('Warm');
     assert.equal(await p.evaluate(()=>__game.P.stats.lostForest.cottageRest.Warm),undefined);
@@ -160,6 +192,7 @@ const { webkit } = require('playwright'),
     await spot(1.3,4.12);
     assert.equal(await p.evaluate(()=>__game.ROOM.action()?.k),undefined);
     await spot(11.98,4.29);await snap('resume-bed');
+    await checkEdges();
     await tap('Resume');
     await p.waitForSelector('#forestScene:has-text("watching me")');
     // The cut across the room should wait for the reader on a suspended phone.
@@ -220,6 +253,8 @@ const { webkit } = require('playwright'),
         assert.equal(await p.evaluate(() => __r3.chars.get(__game.P).ch.wep), 'fist');
         await snap(mode + '-' + id);
         const dialog = p.locator('#forestScene');
+        assert.ok(await dialog.locator('header span').evaluate(el=>
+          el.getBoundingClientRect().right<=innerWidth-72),'memory page count clear of Duo clock');
         assert.ok(
           await dialog.evaluate(
             (d) => d.classList.contains('keepsake') && !d.querySelector('img').getClientRects().length,
