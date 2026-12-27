@@ -184,6 +184,9 @@ for(const first of ['mine','home','invalid']){
 // Restoring repeatedly must not convert any one into another or choose a reply.
 for(const [household,cursor,expected] of [
   [{escape:'outside',tug:true},{line:1},'Tug once more'],
+  [{tug:true},{line:1},'Tug once more'],
+  [{slack:true},{},'At the birches'],
+  [{slack:true},{line:'2',dialogueStop:'farewell'},'witness'],
   [{escape:'safe'},{},'At the birches'],
   [{escape:'outside',slack:true},{},'At the birches'],
   [{escape:'safe',slack:true},{line:'2',dialogueStop:'farewell'},'witness'],
@@ -203,6 +206,20 @@ for(const [household,cursor,expected] of [
       assert.equal(f.line,undefined);
       assert.equal(objective(f).title,expected);
     }
+  }
+}
+// Losing the household record does not erase a named checkpoint or
+// authorize assigning a witness, a promise or a thread choice.
+for(const line of [0,1,2]){
+  const f={...state(2,{measure:true}),dialogueStop:'farewell',line};
+  for(let i=0;i<2;i++){
+    restoreStoryCursor(f);
+    assert.equal(passage(f).id,'farewell');
+    assert.equal(f.line,line);
+    assert.equal(f.household,undefined);
+    assert.equal(f.promise,undefined);
+    assert.equal(f.seen.farewell,undefined);
+    assert.equal(f.dawn.trust,undefined);
   }
 }
 for(const farewell of ['wick','wrist']){

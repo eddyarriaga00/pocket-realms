@@ -764,7 +764,22 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
     el('article').scrollTop=0;
     el('footer').scrollTop=0;
     d.scrollTop=0;
-    el('footer button').focus({preventScroll:true});
+    const first=el('footer button');
+    if(part.id==='farewell'&&state.response&&d.classList.contains('choice')){
+      // Skip occupies the same spot as the wick. Wait for the lamp to come
+      // into view before accepting a new press, even across a suspended tab.
+      const choices=el('footer').querySelectorAll('button');
+      for(const b of choices)b.disabled=true;
+      const fade=d.classList.contains('lampDawn')&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+      function enableReplies(){
+        if(!active()||!d.contains(first))return;
+        if(sceneSeconds(d)<(fade ? .42 : .18))return requestAnimationFrame(enableReplies);
+        pressedHere=false;
+        for(const b of choices)b.disabled=false;
+        first.focus({preventScroll:true});
+      }
+      requestAnimationFrame(enableReplies);
+    }else first.focus({preventScroll:true});
   }
   // A secondary interaction opens on pointerdown. Mobile WebKit can deliver
   // that same tap's click to the newly opened dialogue, skipping its first

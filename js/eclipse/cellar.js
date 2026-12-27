@@ -61,8 +61,10 @@ export const witnessFor=choice=>Object.hasOwn(responses,choice)?responses[choice
 // Only repair progress backed by a later action. Never infer a promise,
 // a witness, or how the player chose to keep the thread.
 export function restoreBreach(f){
-  const h=f.household;
-  if(!h||(f.step!==1&&f.step!==2))return;
+  if(f.step!==1&&f.step!==2)return;
+  // Old slots can have a named farewell but no interactive escape.
+  // Recover the page without writing a memory of pulling the thread.
+  const h=f.household??{};
   if(f.dawn&&typeof f.dawn.sillReply!=='boolean')delete f.dawn.sillReply;
   if(witnessFor(h.response))h.escapeItem=responses[h.response][2];
   else delete h.response;
@@ -85,20 +87,20 @@ export function restoreBreach(f){
     }
     return;
   }
-  // A saved farewell page follows both tugs. Some older slots stored
-  // its page but lost the handoff from the outside to the cutaway.
-  if(h.escape==='outside'&&(f.seen?.farewell||f.dialogueStop==='farewell'&&f.line!=null))h.escape='safe';
+  // The same page number in the main scene is a promise to Elias.
+  // A saved pull establishes the outdoor checkpoint even without its flag.
+  if(h.escape==null&&(h.tug===true||h.slack===true))h.escape='outside';
+  if(h.escape==='outside'&&(f.seen?.farewell||f.dialogueStop==='farewell'))h.escape='safe';
   if(h.escape==='safe')h.tug=h.slack=true;
   if(f.seen?.farewell){
     delete f.line;delete f.interlude;delete f.dialogueStop;
     return;
   }
-  if(h.escape!=='outside'&&h.escape!=='safe')return;
-  if(h.slack)h.tug=true;
-  if(h.escape==='safe'&&(f.line!=null||f.dialogueStop==='farewell')){
+  if(f.dialogueStop==='farewell'||(h.escape==='safe'&&f.line!=null)){
     f.interlude=true;f.dialogueStop='farewell';
     f.line=Number.isInteger(f.line)&&f.line>=0&&f.line<=2?f.line:0;
-  }else{
+  }else if(h.escape==='outside'||h.escape==='safe'){
+    if(h.slack)h.tug=true;
     // An interrupted pull has no dialogue page. Let the player finish the
     // signal or look back again instead of replaying the cellar collapse.
     if(h.escape==='safe')h.escape='outside';

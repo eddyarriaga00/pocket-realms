@@ -14801,7 +14801,7 @@ const G3 = {
     if(!paused)return null;
     const page=document.getElementById('forestScene');
     if(!page?.witness)return null;
-    return {name:page.witness,t:this.gentle?6:Math.min(6,(performance.now()-page.pageStart)/1000)};
+    return {name:page.witness,t:this.gentle?6:Math.min(6,sceneSeconds(page))};
   },
   get clawBeat(){
     const beat=paused&&document.getElementById('forestScene')?.farewellBeat;
@@ -14855,7 +14855,7 @@ const G3 = {
     }
     if(page?.scenePart==='farewell'&&page.pageIndex===2&&!ROOM.inside){
       if(page.witness){
-        const u=this.gentle?1:clamp((performance.now()-page.pageStart)/3300,0,1);
+        const u=this.gentle?1:clamp(sceneSeconds(page)/3.3,0,1);
         const wide=gameHeight<innerWidth;
         return {id:'birch-return',at:{x:P.x/T+.41,y:P.y/T-.05},yaw:3.12-.15*u,
           dist:(wide?2.08:2.56)-.17*u,pitch:.13,y:wide?.79:.85,gnd:true,snap:true};

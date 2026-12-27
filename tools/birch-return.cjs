@@ -8,6 +8,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
    if(process.argv.length>2&&!process.argv.slice(2).includes(name))continue;
    const wide=['west','home','daniel','witness','engraving'].includes(name);
    const page=await browser.newPage({isMobile:true,hasTouch:true,serviceWorkers:'block',viewport:wide?{width:640,height:435}:{width:435,height:640}});
+   if(process.env.REDUCE_MOTION)await page.emulateMedia({reducedMotion:'reduce'});
    const errors=[];
    page.on('pageerror',err=>errors.push(err.message));
    page.on('console',m=>{if(/Game frame failed|checkpoint failed|shader error/i.test(m.text()))errors.push(m.text())});
@@ -32,9 +33,16 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       f.step=2;
       f.household={escape:'outside',thread:3,held:true,response:'warn',escapeItem:'scarf'};
       f.promise='home';f.dawn.trust={Elena:1};
-      if(name==='held')Object.assign(f.household,{tug:true});
+      if(name==='held'){
+        f.household.tug=true;
+        delete f.household.escape;
+      }
       if(name==='legacy'||name==='seal')Object.assign(f.household,{tug:true,slack:true,escape:'safe'});
-      if(name==='witness')Object.assign(f,{line:'2',dialogueStop:'farewell',household:{...f.household,tug:true,slack:true,escape:'safe'}});
+      if(name==='witness'){
+        // This checkpoint lost the escape flag but still owns the farewell page.
+        Object.assign(f,{line:'2',dialogueStop:'farewell'});
+        delete f.household.escape;
+      }
     }
     const trailBonds={dog:{name:'Rowan',adopted:true,order:'follow',level:2,signal:'tap'}};
     const approach=['hunt','engraving','daniel','tea'].includes(name);
@@ -70,6 +78,33 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
    };
    const use=async text=>page.locator('#bUse').filter({hasText:text}).tap({timeout:3500});
    const next=async()=>page.locator('#forestScene footer button').first().tap();
+   const skipFarewell=async()=>{
+    await use('Look back');await next();
+    const skip=page.locator('#forestScene footer button:has-text("Skip")');
+    const box=await skip.boundingBox();
+    await skip.tap();
+    // On portrait phones the second answer appears exactly under Skip.
+    await page.touchscreen.tap(box.x+box.width/2,box.y+box.height/2);
+    assert.equal((await read()).seen.farewell,undefined,'an extra Skip tap chose the thread');
+    assert.equal(await page.locator('#forestScene footer button:disabled').count(),2);
+    if(name==='held'){
+      const view=()=>page.evaluate(()=>[__game.G3.lampWitness.t,__game.G3.directedView.yaw]);
+      await page.evaluate(()=>{
+        Object.defineProperty(document,'hidden',{value:true,configurable:true});
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      const paused=await view();
+      await page.waitForTimeout(700);
+      assert.deepEqual(await view(),paused,'the witness and camera should wait while hidden');
+      assert.equal(await page.locator('#forestScene footer button:disabled').count(),2);
+      await page.evaluate(()=>{
+        delete document.hidden;
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+    }
+    const save=await page.evaluate(()=>JSON.parse(localStorage.getItem('pocketrealms.save.v2')).stats.lostForest);
+    assert.equal(save.line,2);assert.equal(save.seen.farewell,undefined);
+   };
    try{
     await page.goto((process.env.BASE||'http://127.0.0.1:8203')+'/play.html');await start();
     console.log(name,'start',await state());
@@ -295,7 +330,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       await walk('w','resume story');await use('Resume story');
       await use('Tug');
       await page.waitForFunction(()=>__game.P.stats.lostForest.household.slack);
-      await use('Look back');await next();await next();
+      await skipFarewell();
     }
     if(name==='seal'){
       await use('Look back');await next();
@@ -322,9 +357,15 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       assert.ok(Math.hypot(x-440.45,z-210.5)<.15);
     }
     if(name==='legacy'){
-      await use('Look back');await next();await next();
+      await skipFarewell();
     }
     if(!['hunt','engraving','daniel','tea','west'].includes(name)){
+      await page.waitForSelector('#forestScene.choice footer button:enabled',{timeout:3500});
+      await page.waitForFunction(()=>{
+        const scene=document.getElementById('forestScene');
+        const veil=getComputedStyle(scene,'::after');
+        return veil.content==='none'||Number(veil.opacity)<.03;
+      },null,{timeout:2500});
       console.log('decision',await state());await shot('decision');
       assert.equal(await page.locator('#forestScene h2').textContent({timeout:3500}),'Elena');
       if(name==='seal'||name==='witness'){
@@ -352,7 +393,15 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       await page.locator('#forestScene footer button').nth(wick?1:0).tap();
       const f=await read();
       assert.equal(f.seen.farewell,wick?'wick':'wrist');
+      assert.equal(f.promise,'home');
       assert.equal(f.dawn.trust.Elena,1);
+      if(name==='held'||name==='legacy'){
+        await reload();
+        const restored=await read();
+        assert.equal(restored.seen.farewell,f.seen.farewell);
+        assert.equal(restored.dawn.trust.Elena,1);
+        assert.equal(await page.locator('#forestScene').count(),0);
+      }
     }
     assert.deepEqual(errors,[]);console.log(name,'passed');
    }catch(e){console.error(e.message,errors,await state());await shot('failure');process.exitCode=1}
