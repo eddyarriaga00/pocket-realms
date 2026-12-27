@@ -13,7 +13,7 @@ const spring=stop('mareWater',443.4,213.2,'Fill','First frost',
     ['bank','You','You almost tug the thread to answer the two knocks. Then the mare snorts. “Coming, Kasumi.”']
   ],null,'Carry the water');
 const rail=stop('mareCare',444.7,205.1,'Tend','Kasumi · The near side',
-  'Take the bucket to the rail east of the cottage. Choose Tend on foot beside Kasumi.',[
+  'Carry the water to the rail east of the cottage. Choose Tend before you ride.',[
     ['mare','The old rail','She drinks in long pulls. When you reach for the saddle she shifts her weight off one hoof. A burr is caught under the strap.'],
     ['mare','A little patience','You pick the burr free. Her ears turn toward the sea. How will you settle her before the ride?']
   ],[['hum','Hum the song Lily knows'],['palm','Let her lean into your palm']]);
@@ -187,9 +187,16 @@ export function settle(f,id,answer){
 }
 
 const hitch={x:444.7,y:205.1};
+// Keep the mount earned on older saves and available on detours. During
+// this one delivery the player needs Kasumi at the rail, burr still in place.
+export function carryingPail(f){
+  if(f?.step!==5||!f.dawn||f.done||f.away||f.winter?.active)return false;
+  const m=f.seen;
+  return !!m?.mareWater&&!m.mareCare&&!m.eastTrack&&!m.wreck&&!m.railHome;
+}
 export function waitingMare(f){
   if(!f?.dawn||f.step!==5||f.done||f.away)return null;
-  return f.dawn.mareAt||hitch;
+  return carryingPail(f)?hitch:f.dawn.mareAt||hitch;
 }
 
 // Preserve the existing line counts so a reload can resume any dialogue page.

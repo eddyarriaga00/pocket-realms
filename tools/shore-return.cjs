@@ -4,7 +4,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
 (async()=>{
   const browser=await webkit.launch({executablePath:process.env.WEBKIT});
   try{
-    const scenarios=['spring','fill','rail','hum','ferry','stale'];
+    const scenarios=['spring','fill','bucket','rail','hum','ferry','stale'];
     const selected=process.argv.slice(2);
     for(const id of selected)assert.ok(scenarios.includes(id),'Unknown scenario '+id+'. Set the server via BASE.');
     for(const id of selected.length?selected:scenarios){
@@ -22,6 +22,11 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         const lostForest={campaign:true,edition:1,age:12,step:5,mode:'standard',line:1,
           dialogueStop:rail?'mareCare':'wreck',interlude:!rail,away:id==='ferry',
           seen:stale?{wreck:'steps'}:{mareWater:true},dawn:{intro:1,road:1,trust:{Kasumi:'1'},firstBridge:'mine'}};
+        if(id==='bucket'){
+          delete lostForest.line;delete lostForest.dialogueStop;
+          Object.assign(lostForest,{interlude:false,cuts:3});
+          lostForest.dawn.mareAt={x:453.8,y:207.5};
+        }
         if(id==='spring'||id==='fill'){
           delete lostForest.line;delete lostForest.dialogueStop;
           Object.assign(lostForest,{interlude:false,cuts:3,seen:{farewell:'wick'}});
@@ -76,6 +81,47 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       };
       await p.goto((process.env.BASE||'http://127.0.0.1:8203')+'/play.html');
       await start();
+      if(id==='bucket'){
+        // Older players could mount with the full bucket, leaving an empty
+        // rail and a Tend prompt aimed at thin air after dismounting.
+        await move(444.15,206.1);
+        await p.waitForSelector('#bUse:has-text("Tend")');
+        assert.equal(await p.isVisible('#bRide'),false);
+        const distance=await p.evaluate(()=>{
+          const {scene,T}=__r3;
+          const nose=scene.getObjectByName('Kasumi muzzle');
+          const at=nose.getWorldPosition(new T.Vector3());
+          for(let node=nose;node;node=node.parent)if(!node.visible)return Infinity;
+          return Math.hypot(at.x-444.7,at.z-205.1);
+        });
+        assert.ok(distance<1.6,'Kasumi should be at the rail before tapping Tend: '+distance);
+        if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/bucket-rail.jpg'});
+        // Step away with the bucket and use the previously unlocked
+        // whistle. Only the active delivery should reserve the mare.
+        await move(440.5,224.5);
+        await p.keyboard.down('s');
+        try{await p.waitForFunction(()=>__game.P.stats.lostForest.away,null,{timeout:6000})}
+        finally{await p.keyboard.up('s')}
+        await p.reload();await start();
+        assert.equal((await read()).away,true);
+        const whistle=async label=>{
+          await p.tap('#bPhone');
+          await p.tap('#ecPause [data-p=ride]:has-text("'+label+'")');
+        };
+        await move(442,209.1);await whistle('Ride Kasumi');
+        await p.waitForFunction(()=>__game.P.riding&&!__game.P.mount);
+        await move(453.8,207.5);await whistle('Dismount');
+        await p.waitForFunction(()=>!__game.P.riding&&!__game.P.mount);
+        await p.setViewportSize({width:435,height:640});
+        await move(444.15,206.1);await use('Resume story');
+        await p.waitForSelector('#bUse:has-text("Tend")');
+        await p.waitForSelector('#bRide',{state:'hidden'});
+        if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/bucket-resume.jpg'});
+        await use('Tend');
+        await frame('Kasumi muzzle',[0,.04,.1],'drink');
+        assert.equal((await read()).dawn.mareAt,undefined);
+        assert.deepEqual(errors,[]);await p.close();console.log('bucket passed');continue;
+      }
       if(id==='spring'||id==='fill'){
         await move(443.4,213.2);
         await use('Fill');
@@ -112,6 +158,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         await next();
         await p.waitForSelector('#quest:has-text("near side")');
         assert.equal((await read()).seen.mareWater,true);
+        assert.equal(await p.isVisible('#bRide'),false);
         assert.deepEqual(errors,[]);
         console.log(id,'passed');await p.close();continue;
       }
@@ -139,6 +186,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         }
         await p.waitForSelector('#forestScene',{state:'detached'});
         await p.waitForSelector('#quest:has-text("The deer path")');
+        await p.waitForSelector('#bRide');
         const result=await read();
         assert.equal(result.seen.mareCare,hum?'hum':'palm');
         assert.equal(+result.dawn.trust.Kasumi,hum?1:2);

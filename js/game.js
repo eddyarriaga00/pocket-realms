@@ -30,7 +30,7 @@ import {frontier,outposts,outlandHit,outlandClutter} from './eclipse/outlands.js
 import {groundPace,stanceGain,horseGait} from './locomotion.js';
 import {yearReply} from './eclipse/years.js';
 import {echoCounter,dropShot,signalShot,supperBeat,lastSealShot,movingShot,charcoalProgress,springShot,railShot,gripShot,splintShot,steadyShot,westRoadShot,wardArrivalShot,laundryShot,arlenShot,jarRhythm,jarSongShot,burrShot} from './eclipse/director.js';
-import {waitingMare} from './eclipse/settlement.js';
+import {waitingMare,carryingPail} from './eclipse/settlement.js';
 import {fixedSteps, arriveAtGate, keepLive, recordPosition} from './simulation.js';
 import { bindHold } from './hold-input.js';
 import { checkpoint, encodeFloor, decodeFloor, restoreProgress, restoreSupplies, restoreFieldGear } from './checkpoint.js';
@@ -5333,7 +5333,7 @@ function skyDragon() { if (PK.flying) { PK.fly(false); return; } if (boss || tri
 /* The story is set on the old roads of Japan: once the childhood is over, a horse answers your whistle. */
 const onHorse = () => (P.stats.mounts || []).includes('horse');
 function canCallMare(f){
-  return mareEarned(f)&&(!f?.child||f.child.done||f.child.horse||f.done);
+  return mareEarned(f)&&!carryingPail(f)&&(!f?.child||f.child.done||f.child.horse||f.done);
 }
 function stable() {
   const m=P.stats.mounts ||= [], f=P.stats.lostForest;
@@ -5344,6 +5344,7 @@ function stable() {
 function childRideOk() { const c = P.stats.lostForest?.child, b = childBeat(); return !!(c?.horse && b && !b.asElias && !b.hunter && !b.graves && (b.kind === 'walk' || b.kind === 'seq') && !b.bugs && !CH.in && !CH.game && !CH.mark && !CH.flint && !document.getElementById('forestScene') && !document.getElementById('childGame')); }
 function ride(on = !P.riding) {
   if(P.pk?.rock)return;
+  if(on&&carryingPail(P.stats.lostForest)){toast('Take the water to Kasumi at the rail first.');return}
   const m = stable(); if (!(m.includes('elk') || m.includes('horse'))) return;
   if (on && onHorse() && !canCallMare(P.stats.lostForest)) { sfx('deny'); return; }
   if (on && (G3.indoor || P.swim || P.car || (childActive() && !childRideOk()) || storyPageActive())) { sfx('deny'); return; }
@@ -10993,7 +10994,14 @@ function gpsPlaces() {
 let gpsT = 0, gpsKey = '';
 let boardMode='', lineKey='', lineTime=-1, rideShown=null;
 function mountHud(){
-  { const can = started && FLOOR === 1 && !G3.indoor && (!childActive() || childRideOk()) && mareEarned(P.stats.lostForest) && stable().length > 0 && !P.car; if (can !== rideShown) { rideShown = can; document.body.classList.toggle('canRide', can); } $('#bRide').classList.toggle('on', !!P.riding); }
+  const f=P.stats.lostForest;
+  const can=started&&FLOOR===1&&!G3.indoor&&(!childActive()||childRideOk())&&
+    (P.riding||!carryingPail(f))&&mareEarned(f)&&stable().length>0&&!P.car;
+  if(can!==rideShown){
+    rideShown=can;
+    document.body.classList.toggle('canRide',can);
+  }
+  $('#bRide').classList.toggle('on',!!P.riding);
 }
 function skateHud(){
   const mode=!SKATE.on?'walk':P.jT>0?'flip':'manual';

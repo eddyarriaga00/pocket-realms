@@ -104,6 +104,65 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       await next();
       assert.equal(await page.evaluate(()=>__game.room.inside),false);
       assert.match(await page.innerText('#quest'),/Practice Eclipse/i);
+      if(!wide){
+        // Carry a partial lesson through an optional memory, a reload
+        // indoors, a second reload off the trail, and the change of season.
+        const move=async(x,y,inside=false)=>{
+          await page.evaluate(([x,y,inside])=>{
+            const {P,room}=__game,r=inside?room.view():{x:0,y:0};
+            Object.assign(P,{x:(r.x+x)*16,y:(r.y+y)*16,vx:0,vy:0});
+          },[x,y,inside]);
+          await page.waitForTimeout(500);
+        };
+        const tap=text=>page.locator('#bUse,#useMore button').filter({hasText:text}).first().tap();
+        const cottage=async()=>{
+          await move(440.5,201.9);await tap('Inside');
+          await page.waitForSelector('body.quietCottage');
+          await page.waitForTimeout(950);
+          await move(11.98,4.29,true);
+        };
+        const cut=async n=>{
+          await move(441.9,207.3);
+          await page.tap('#bAtk');
+          await page.waitForFunction(n=>__game.P.stats.lostForest.cuts===n,n,{timeout:3500});
+          await page.waitForTimeout(700);
+        };
+        await cut(1);
+        await cottage();await tap('Elias’s bed');await next();
+        await page.setViewportSize({width:640,height:435});
+        await reload();
+        assert.equal((await read()).cuts,1);
+        assert.equal((await read()).cottagePage,'moon');
+        await cottage();await tap('Resume');
+        await page.waitForSelector('#forestScene:has-text("watching me")');
+        await page.waitForTimeout(1350);await shot('pillow');await next();
+        await move(10.21,5.96,true);await tap('Apothecary');await next();
+        await move(7,9.23,true);await tap('Leave');
+        await page.waitForFunction(()=>!__game.room.inside);
+        await page.waitForTimeout(600);
+        await cut(2);
+        await move(440.5,222.6);
+        await page.keyboard.down('s');
+        try{await page.waitForFunction(()=>__game.P.stats.lostForest.away,null,{timeout:6000})}
+        finally{await page.keyboard.up('s')}
+        await page.waitForTimeout(700);await reload();
+        const goal=(await read()).storyPlace;
+        assert.match(goal.label,/2 \/ 3/);
+        await move(goal.x/16,goal.y/16+1);await tap('Resume story');
+        await cut(3);await reload();
+        const result=await read();
+        assert.equal(result.cuts,3);
+        assert.equal(result.roomNotes['keeperHome:quilt'],true);
+        assert.equal(result.roomNotes['keeperHome:brew'],true);
+        assert.equal(result.cottagePage,undefined);
+        assert.equal(await page.evaluate(()=>__game.P.inv.wood),7);
+        await move(443.4,213.2);
+        await use('Fill');
+        await page.waitForSelector('#forestScene:has-text("first frost")');
+        await next();await next();
+        await page.waitForSelector('#quest:has-text("near side")');
+        assert.equal((await read()).seen.mareWater,true);
+      }
     }else if(name==='hunt'||name==='engraving'||name==='daniel'){
       const verb=name==='daniel'?'Steady':'Light';
       await walk('w',verb.toLowerCase());

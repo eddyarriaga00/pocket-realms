@@ -3,6 +3,7 @@ import {spawnSync} from 'node:child_process';
 import {objective,restoreStoryCursor,trail} from '../js/eclipse/forest.js';
 import {passage,memories,sealReady,restoreAwakening} from '../js/eclipse/passage.js';
 import {cartOutside} from '../js/eclipse/exam.js';
+import {carryingPail,waitingMare} from '../js/eclipse/settlement.js';
 import {mareEarned} from '../js/eclipse/hunt.js';
 
 // Check the entry points too. Pure story tests don't import the DOM or WebGL renderer.
@@ -13,6 +14,22 @@ for(const file of ['js/game.js','js/r3d/world3d.js']){
 function state(step,seen){
   return {step,seen,campaign:true,edition:1,dawn:{intro:1,road:1},cuts:3,
     age:step<13?12:step<17?16:18,seasons:step>=14,publicExam:step>=18};
+}
+// A live water delivery needs the horse at the hitch. A detour or
+// a later milestone must preserve whistle access and any real trail stop.
+{
+  const f=state(5,{mareWater:true});
+  const trailStop=f.dawn.mareAt={x:453.8,y:207.5};
+  assert.ok(carryingPail(f)&&mareEarned(f));
+  assert.deepEqual(waitingMare(f),{x:444.7,y:205.1});
+  assert.equal(carryingPail({...f,away:true}),false);
+  assert.equal(carryingPail({...f,dawn:undefined}),false);
+  assert.equal(carryingPail({...f,winter:{active:true}}),false);
+  for(const id of ['mareCare','eastTrack','wreck','railHome']){
+    const later={...f,seen:{mareWater:true,[id]:true}};
+    assert.equal(carryingPail(later),false);
+    assert.equal(waitingMare(later),trailStop);
+  }
 }
 for(const step of [3,4,5]){
   const f={...state(step,{farewell:true}),cuts:'2',defeated:true,line:1};
