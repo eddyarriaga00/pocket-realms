@@ -196,6 +196,10 @@ export function familiarGreeting(name,stats,turn){
   if(name==='Net mender'&&cat?.signal)
     return cat.returns?'There she goes. I used to think it was the fish she came down for.':
       cat.signal==='blink'?'Been trading sleepy looks with my best mouser, have you?':'She’ll put her head in your hand, but mind the belly.';
+  // The porter knows what was on the shelf, but never saw who left it.
+  const honey=stats.lostForest?.meadow;
+  if(name==='Kiln porter'&&honey?.comb==='left'&&honey.paid&&turn%3===1)
+    return 'Was that your honey under the slate roof? Got me up the hill on an empty stomach. Hope you found the berries.';
   if(name==='Kiln porter'&&stats.lostForest?.cutterCrossed&&stats.lostForest.rescue!=='bridge')
     return 'The reed cutter came in with dry boots. First time all spring. Who taught you that knot?';
   if(name==='Kiln porter'&&stats.lostForest?.child?.brickTrack&&!stats.lostForest.boardBound)

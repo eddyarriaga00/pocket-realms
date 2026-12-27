@@ -16,7 +16,7 @@ function world(){
   const near=(x,z,task='With you')=>({owner:bonds,pose:{x,z},task});
   const c={
     T:1,paused:false,traveling:false,fishing:null,boss:null,run:null,raid:null,trial:null,duel:null,HUNT:null,busy:false,
-    rivals:{fighting:false},
+    rivals:{fighting:false},enemies:[],raidAt:()=>c.raid.at,dist:(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),
     P:{x:0,y:0,stats:{trailBonds:bonds,lostForest:{}}},CH:{},ROOM:{chapter:null},G3:{indoor:false},
     r3:{nearbyPets:{dog:near(1,0)}},petKinds:['dog','cat'],near,house:{},
     sceneHandsBusy:()=>c.busy,
@@ -25,12 +25,20 @@ function world(){
   };
   c.ROOM.view=()=>({L:{house:c.house}});
   vm.createContext(c);
-  vm.runInContext(take('petAction')+'\n'+take('useMore'),c);
+  vm.runInContext(take('raidInReach')+'\n'+take('petAction')+'\n'+take('useMore'),c);
   return c;
 }
 
 {
   const c=world();
+  c.raid={at:{x:261,y:0}};
+  assert.equal(c.petAction().animal,'dog','a distant raid cannot hide Care');
+  c.enemies.push({raid:true,x:80,y:5});
+  assert.equal(c.petAction(),undefined,'a nearby attacker blocks Care');
+  c.enemies.length=0;
+  c.raid.at.x=25;
+  assert.equal(c.petAction(),undefined,'no Care at a contested gate');
+  c.raid=null;
   // Standing beside an adopted follower is enough.
   assert.equal(c.petAction().animal,'dog');
   assert.equal(c.petAction().sub,'Hound');
@@ -90,8 +98,8 @@ const line=start=>{
   return source.slice(at,source.indexOf('\n',at));
 };
 const code=[
-  line('let useSkip'),line('const USE_SOLO'),line('const petKinds'),
-  ...['sceneHandsBusy','petAction','animalAction','chatNeighbor','useAction','useMore','nearbyActions','useLabel','useDisplayed','use'].map(take)
+  line('let useSkip'),line('const USE_SOLO'),line('const petKinds'),line('const noStops'),
+  ...['raidInReach','roadsideHands','meadowOffers','sceneHandsBusy','petAction','animalAction','chatNeighbor','useAction','useMore','nearbyActions','useLabel','useDisplayed','use'].map(take)
 ].join('\n');
 // Every other game system reads as out of reach: its calls return nothing.
 function game(env){

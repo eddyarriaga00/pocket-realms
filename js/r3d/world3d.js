@@ -31,6 +31,7 @@ import {solarTime} from '../eclipse/calendar.js';
 import {gullRock} from './gull-rock.js';
 import {headland,deerPath,crag} from '../eclipse/ridge.js';
 import {roadside as buildRoadside} from './roadside.js';
+import {meadowClutter,meadowFootprints,meadowLane} from '../eclipse/meadow-layout.js';
 import {Meadow,forestBed,bedAt} from './meadow.js';
 import {FrameBudget,worldRatio} from './frame-budget.js';
 import {cartOutside,resultsStage,countingAgain,atThorns} from '../eclipse/exam.js';
@@ -2730,6 +2731,7 @@ export async function createR3D(G) {
     for (const k in NAT) { const A = NAT[k]; if (A.kit) A.n[0] = A.n[1] = 0; else A.n = 0; }
     const FAR = viewD(), P = foc(), pcx = P.x / TS, pcz = P.y / TS, i0 = Math.max(0, (pcx - FAR) | 0), i1 = Math.min(N - 1, (pcx + FAR) | 0), j0 = Math.max(0, (pcz - FAR) | 0), j1 = Math.min(N - 1, (pcz + FAR) | 0);
     const wardStreet=FL===1&&inWard(G.P.stats.lostForest);
+    const glade=FL===1&&G.P.stats.lostForest?.campaign&&!G.P.stats.lostForest.done&&!wardStreet;
     const forestRoad=FL===1&&inClearing(G.P.stats.lostForest);
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       // Skip an entire hidden chunk row without touching its grid cells.
@@ -2737,7 +2739,7 @@ export async function createR3D(G) {
       if (chunks && !chunks.flag(i,j)) { i += CH - 1 - i % CH; continue; }
       const cell = world.grid[j * N + i]; if (!cell.length || (i - pcx) ** 2 + (j - pcz) ** 2 > FAR * FAR) continue; // only squares the camera can see
       for (const o of cell) {
-        if (o.gone||(wardStreet&&wardClutter(o))||(forestRoad&&(clearingClutter(o)||outlandClutter(o)))) continue; let key, tree = false, s = 1;
+        if (o.gone||(glade&&meadowClutter(o))||(wardStreet&&wardClutter(o))||(forestRoad&&(clearingClutter(o)||outlandClutter(o)))) continue; let key, tree = false, s = 1;
         if (o.type === 'tree') { if (o.down) key = 'stump'; else { tree = true; key = o.charred ? 'charred' : o.kind === 'willow' ? 'willow' : o.kind === 'maple' || o.kind === 'blossom' || o.kind === 'birch' ? o.kind + (o.v % 2) : o.oak ? 'oak' + (o.v % 2) : (o.snowy ? 'pineS' : 'pine') + (o.v % 2);
           /* one pine in twelve stands dead: bare trunks thicken a forest without closing its roof */
           if (FL === 1 && !o.oak && !o.kind && !o.charred && !o.snowy && (h2(o.y + 31, o.x + 7) < .085)) key = 'charred'; } }
@@ -2810,6 +2812,7 @@ export async function createR3D(G) {
         const range=mobileSurface&&k>=3&&k>=dens*.5 ? 13+(k%3) : RG;
         const fade=clamp((range-d)/4);
         if(fade<=0||tufts.count>=GRASSN||(storySite&&nearSite(x,z,.31))||(dressed&&keepOpen(x,z,townRoad,.14)))continue;
+        if(meadow&&forestRoad.campaign&&!forestRoad.done&&meadowLane(x,z,.32+.12*h2(x,z)))continue;
         if(cart&&onRoad(x,z,.98+.22*h2(i*2.7+k,j*5.1)))continue;
         if(forestRoad&&!townRoad&&z>201.8&&z<219.3&&Math.abs(x-440.57)<1.04)continue;
         const offset=ridge?Math.abs(z-deerPath(x)):99;
@@ -7337,6 +7340,9 @@ export async function createR3D(G) {
           if(Math.abs(x-px)>reach+site[3]||Math.abs(z-pz)>reach+site[4])continue;
           clearance.box(x,z,site[3],site[4],hRaw(x,z),obstacleHeight[name]);
         }
+        if(!city&&chapter.campaign&&!chapter.done&&pz>235&&pz<266){
+          for(const p of meadowFootprints)clearance.box(p.x,p.z,p.w,p.d,hRaw(p.x,p.z),p.h);
+        }
         if(city&&!chapter.away)for(const x of gatePiers)clearance.box(x,211,1.56,1.56,hRaw(x,211),8);
       }
       // The roadside shops use coast geometry even when the Classic city
@@ -7371,7 +7377,7 @@ export async function createR3D(G) {
         const objects=world.grid[id];
         for(let n=0;n<objects.length;n++){
           const o=objects[n],tree=o.type==='tree';
-          if((!tree&&o.type!=='rock')||o.gone||o.down||city&&wardClutter(o)||wild&&(clearingClutter(o)||outlandClutter(o)))continue;
+          if((!tree&&o.type!=='rock')||o.gone||o.down||(!city&&chapter?.campaign&&!chapter.done&&meadowClutter(o))||city&&wardClutter(o)||wild&&(clearingClutter(o)||outlandClutter(o)))continue;
           const x=o.x/TS,z=o.y/TS,r=tree?.145:Math.max(.25,o.r/TS||0);
           clearance.box(x,z,r,r,hRaw(x,z),tree?2.9:r*2);
         }
@@ -8001,7 +8007,7 @@ export async function createR3D(G) {
           }
           continue;
         }
-        if(obj.userData.tracks)obj.userData.tracks(G.P,chapter,t,G.gentle,chars.get(G.P)?.ch);
+        if(obj.userData.tracks)obj.userData.tracks(G.P,chapter,t,G.gentle,chars.get(G.P)?.ch,G.clock.day);
         // Story props already selected their visible state before traversal.
         if(obj.userData.path||obj.userData.chapterProp)continue;
         const dx=obj.position.x-lensX,dz=obj.position.z-lensZ;
