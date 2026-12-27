@@ -54,6 +54,21 @@ const assert=require('node:assert/strict'),{webkit}=require('playwright');
    await load(wide);
    await p.waitForFunction(()=>__game.room.house?.lastSeal);
    await p.waitForTimeout(850);await shot('seal-resume');
+   // A visual cut takes us outside before the saved witness page. A
+   // reload here must reconstruct Elias, not choose a reply on our behalf.
+   if(process.env.ROOF){
+     await p.waitForFunction(()=>__game.G3.directedView?.id==='falling-house');
+     await p.setViewportSize(portrait);
+     await p.waitForFunction(()=>__game.G3.directedView?.roofAge>=2.11);
+     assert.equal(await p.evaluate(()=>__game.room.inside),false);
+     assert.equal((await read()).line,1);
+     await shot('roof');
+     await load(wide);
+     await p.waitForFunction(()=>__game.room.house?.lastSeal);
+     await p.waitForFunction(()=>__game.G3.directedView?.quietCord!=null);
+     assert.equal((await read()).line,1);
+     await shot('waiting');
+   }
    await menu.first().tap();
    assert.equal(await p.evaluate(()=>__game.room.inside),false);
    await load(portrait);

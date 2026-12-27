@@ -1,3 +1,4 @@
+import {outsideAt,houseFallEnd} from './house-fall.js';
 import {revealSystem} from './private-system.js';
 import {currentInsert,openingMemory,packingView,storyKeydown} from './insert.js';
 import {signal} from './personal-history.js';
@@ -480,10 +481,16 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
   }
   // The claw is part of the live birch shot. Only the next page is a
   // checkpoint, so a reload midway always reconstructs both hands together.
+  let throughDark=false;
   function farewellShot(){
     const seal=state.line===1;
+    const collapse=!!(seal&&part.onRoof);
+    const duration=!seal?6.18:collapse?houseFallEnd:6.25;
     const beat=d.farewellBeat={t:0,seal};
     d.classList.add('atBirches');
+    // Carry the dark across the map change on a full viewing. A direct
+    // reload or an early Skip already starts inside, with no incoming fade.
+    if(collapse&&throughDark)d.classList.add('lampDawn');
     let prev=performance.now();
     function end(){
       if(!active()||d.farewellBeat!==beat)return;
@@ -491,7 +498,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
       // over a choice. Require a fresh press in the next shot.
       pressedHere=false;
       d.farewellBeat=null;
-      d.classList.remove('atBirches','lastLight');
+      d.classList.remove('atBirches','lastLight','lampDawn');
       nextPage();
     }
     function tick(now){
@@ -501,17 +508,37 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
       prev=now;
       const crossed=at=>old<at&&beat.t>=at;
       if(seal){
-        if(crossed(1.38))globalThis.__lessonSound?.('step');
+        if(crossed(.72))d.classList.remove('lampDawn');
+        if(crossed(1.38))globalThis.__lessonSound?.(collapse?'kneeFall':'step');
         if(crossed(2.47)){
           el('p').textContent='Go on. I’ve got the door.';
           globalThis.__lessonSound?.('lastBreath');
         }
         if(crossed(4.67))el('p').textContent='';
-        if(!part.gentle&&crossed(5.36))d.classList.add('lastLight');
+        if(collapse){
+          if(crossed(.32))globalThis.__lessonSound?.('beamStrain');
+          if(crossed(4.46))globalThis.__lessonSound?.('sealThud');
+          if(crossed(outsideAt)){
+            beat.outside=true;
+            part.onRoof();
+          }
+          if(beat.outside){
+            beat.elapsed=beat.t-outsideAt;
+            if(crossed(outsideAt+.16))globalThis.__lessonSound?.('beamStrain');
+            if(crossed(outsideAt+.91))globalThis.__lessonSound?.('paneBreak');
+            if(crossed(outsideAt+1.71))globalThis.__lessonSound?.('roofShear');
+            if(crossed(outsideAt+2.38))globalThis.__lessonSound?.('roofLand');
+            if(crossed(outsideAt+3.31))globalThis.__lessonSound?.('slateRoll');
+          }
+        }
+        if(!part.gentle&&crossed(duration-.89))d.classList.add('lastLight');
       }else{
         if(crossed(1.86)){
           el('p').textContent='';
           globalThis.__lessonSound?.('cord');
+        }
+        if(part.onRoof&&!part.gentle&&crossed(duration-.89)){
+          throughDark=true;d.classList.add('lastLight');
         }
         if(crossed(2.12))globalThis.__lessonSound?.('shadowGrip');
         if(crossed(3.14))globalThis.__lessonSound?.('threadCut');
@@ -520,7 +547,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
           globalThis.__lessonSound?.('threadEcho');
         }
       }
-      if(beat.t>=(seal?6.25:6.18))return end();
+      if(beat.t>=duration)return end();
       requestAnimationFrame(tick);
     }
     button('Skip',end);

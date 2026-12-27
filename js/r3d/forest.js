@@ -2,6 +2,8 @@ import {patchFade} from './character.js';
 import {practiceBands} from './school.js';
 import {slackDrop} from '../eclipse/thread.js';
 import {birds,brokenRoad} from '../eclipse/forest-secrets.js';
+import {cottageFall,rockStill} from './house-fall.js';
+import {collapsedHome,fallEase} from '../eclipse/house-fall.js';
 import {dressEaves} from './eaves.js';
 import {deerPath} from '../eclipse/ridge.js';
 import {palmWorld} from './grip.js';
@@ -791,8 +793,8 @@ function doorWard(scene){
   const seal=plane(marks,0xffdd87,1.921);
   seal.name='Keeper’s sun';
   const high=new T.Color(0xffeba1),low=new T.Color(0xb96937);
-  return (f,t,calm)=>{
-    const active=f.step===1&&!!f.seen?.measure||f.step===2&&!f.seen?.farewell;
+  return (f,t,calm,fall)=>{
+    const active=f.step===1&&!!f.seen?.measure||f.step===2&&!f.seen?.farewell&&!collapsedHome(f)&&(fall==null||fall<1.72);
     const scar=f.step>=2&&f.step<5;
     root.visible=active||scar;
     if(!root.visible)return;
@@ -800,6 +802,7 @@ function doorWard(scene){
     if(active){
       const strength=calm ? .78 : .65+.23*Math.sin(3*t)+.08*Math.sin(7*t);
       seal.material.color.copy(low).lerp(high,strength);
+      if(fall!=null&&!calm)seal.material.color.multiplyScalar(1+3*fallEase(fall,.1,.85));
       seam.material.color.copy(seal.material.color);
     }
   };
@@ -824,7 +827,9 @@ function dressHearth(scene,glowTex){
     scene.add(hinge);
   }
   const amber=fire?.color.clone();
-  scene.userData.story=(f,t,calm)=>{
+  const destroy=cottageFall(scene,glowTex);
+  scene.userData.story=(f,t,calm,fall)=>{
+    destroy(f,fall,calm);
     const n=f.winter?.index||0;
     if(sash){
       const c=f.child;
@@ -839,10 +844,17 @@ function dressHearth(scene,glowTex){
     if(brace)brace.visible=f.step===5&&n>=7;
     scene.userData.firelight=f.step<2||f.step>=5;
     smoke(scene.userData.firelight,t,calm);
-    ward(f,t,calm);
+    ward(f,t,calm,fall);
     if(fire){
       // After the breach the fire stays out until the child comes home.
       const cold=f.step>=2&&f.step<5;
+      if(fall!=null){
+        const flash=calm?.42:fallEase(fall,0,.85);
+        const power=1-fallEase(fall,.93,calm?2.86:1.75);
+        fire.color.setHex(0x19304b).lerp(amber,power*flash);
+        fire.emissiveIntensity=.035+power*flash*1.56;
+        return;
+      }
       if(cold)fire.color.setHex(0x19304b);
       else fire.color.copy(amber);
       fire.emissiveIntensity=cold ? .035 : calm ? .85 : .85+.044*Math.sin(t*3.2)+.027*Math.sin(t*7);
@@ -1225,6 +1237,7 @@ function escapeLine(path,terrain){
 // without separated meshes still receives the normal game interactions.
 function dressWorkshop(scene,name){
   scene.name='Workshop '+name;
+  if(name==='still')scene.userData.story=rockStill(scene);
   if(name==='chimes'){
     const bells=[0,1,2].map(i=>scene.getObjectByName('Chime'+i));
     if(bells.some(b=>!b))return;

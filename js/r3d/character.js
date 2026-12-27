@@ -1201,7 +1201,16 @@ export function animate(ch, dt, st = {}) {
     ch.stridePhase=(phase+dt*rate*way+1)%1;
   }
   if(low)ch.acts.Crouch_Fwd_Loop.timeScale=way*Math.max(.55,Math.min(2.6,sp/CROUCH_PACE));
-  sampleClip(ch,dt);
+  if(st.vigil){
+    // seal-vigil.js owns this body. Hold one idle sample so nothing
+    // breathes, sways or ripples on its own after he is still.
+    const idle=action(ch,'Idle_Loop');
+    for(const n of POSES)if(ch.w[n]||n==='Idle_Loop'){
+      ch.w[n]=n==='Idle_Loop'?1:0;action(ch,n)?.setEffectiveWeight(ch.w[n]);
+    }
+    idle.time=0;ch.t=Math.min(st.vigil.t,4.96);ch.shotT=0;ch.restWeight=0;
+  }
+  sampleClip(ch,st.vigil?0:dt);
   const head=ch.bones['DEF-head'],spine=ch.bones['DEF-spine002'];
   const twist=ch.twist||0;
   ch.twist=twist+((st.twist||0)-twist)*-Math.expm1(-10*dt);
@@ -1213,11 +1222,6 @@ export function animate(ch, dt, st = {}) {
     spine.rotateX(.16*caught+.27*strike+.14*(step(t,4.05,4.44)-step(t,4.69,5.5)));
     spine.rotateY(.31*caught-.5*strike);
     spine.rotateZ(.13*caught-.11*strike);
-  }else if(st.chore?.work==='sealKneel'){
-    const {impact,breath,bow,gather}=st.chore.pose;
-    spine.rotateX(.125*impact-.061*breath+.37*bow);
-    spine.rotateY(.11*gather-.16*bow);
-    spine.rotateZ(.117*bow);
   }else if(st.splint){
     // Bend from the waist so both soles stay on the walk cycle. Favour
     // the uninjured side on contact and keep the gaze on the path.
@@ -1227,8 +1231,7 @@ export function animate(ch, dt, st = {}) {
   }
   crawlPose(ch,dt,sp,st);pickPose(ch,dt,sp,st);crouchLife(ch,dt,sp,st);
   if(head) {
-    const vigil=st.chore?.work==='sealKneel'?st.chore.pose:null;
-    const idle=!vigil && !st.gentle && !st.air && !st.aim && !st.cast && !st.dance && !st.crouch && !(ch.swingT>0 || ch.hookT>0);
+    const idle=!st.vigil && !st.gentle && !st.air && !st.aim && !st.cast && !st.dance && !st.crouch && !(ch.swingT>0 || ch.hookT>0);
     // Let a line start or end mid-reach without snapping the head or eyes.
     let voice=st.talk?1:0;
     if(voice||ch.lineVoice){
@@ -1273,10 +1276,6 @@ export function animate(ch, dt, st = {}) {
       head.rotateX(.33+.09*jump);
       spine.rotateZ(.04*heel);
       spine.rotateX(-.046*jump);
-    }
-    if(vigil){
-      head.rotateY(.22+.19*vigil.breath-.45*vigil.bow);
-      head.rotateX(.16*vigil.impact-.28*vigil.breath+.23*vigil.bow);
     }
     // The deck runs across the stance. Look along the leading shoulder.
     const studying=st.chore?.work==='firstToll';
@@ -1587,11 +1586,6 @@ export function animate(ch, dt, st = {}) {
           x=sign*.37;y=-.14-.77*push;z=1.05-.65*push;
           bend=-.22-.3*push;break;
         }
-        case 'sealKneel':{
-          const close=st.gentle?1:T.MathUtils.smoothstep(t,.52,2.03);
-          x=sign*(.42-.28*close);y=-.52-.5*close;z=1.12-.68*close;
-          bend=.55-.72*close;break;
-        }
         case 'lastReach':{
           // One hand stays planted while the other reaches, hesitates and returns.
           const reach=sign>0?Math.sin(Math.PI*Math.min(1,t))**2:0;
@@ -1786,8 +1780,8 @@ export function animate(ch, dt, st = {}) {
       }
     }
   }
-  if(st.chore?.work==='sealKneel'){
-    const shut=st.chore.pose.shut;
+  if(st.vigil){
+    const shut=st.vigil.shut;
     if(ch.mantle)ch.mantle.z=shut;
     else ch.setEyes(shut>.5);
     ch.vigilEyes=true;

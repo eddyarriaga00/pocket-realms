@@ -276,7 +276,7 @@ async function breach(p,style){
     await wait(2000);await capture('kneel');
     if(process.env.AUTO_SEAL){await wait(2120);await capture('still')}
   }
-  if(process.env.AUTO_SEAL)await p.waitForFunction(()=>!__game.room.inside,null,{timeout:15000});
+  if(process.env.AUTO_SEAL)await p.waitForFunction(()=>__game.G3.lampWitness&&!__game.room.inside,null,{timeout:20000});
   else await p.tap('#forestScene footer button');
   assert.equal(await p.evaluate(()=>__game.room.inside),false);
   await capture('return');

@@ -300,6 +300,46 @@ const SFX = {
     noise({at:.095,f:2200,f2:170,dur:.52,vol:.12});
     tone({at:.084,f:184,f2:42,dur:.35,vol:.11});
   },
+  // Timber under load, then its release. Short tails stay on the normal
+  // effects bus so mute and skip never leave a second sound track running.
+  beamStrain:()=>{
+    noise({f:173,f2:336,q:3,a:.21,dur:.91,vol:.087});
+    noise({at:.21,f:620,f2:340,q:8,a:.14,dur:.51,vol:.044});
+    wood(251,.039,.28);wood(168,.031,.358);wood(158,.039,.52);
+  },
+  kneeFall:()=>{
+    noise({f:520,f2:145,dur:.29,vol:.14});
+    tone({type:'sine',f:132,f2:61,dur:.28,vol:.084});
+    catchMetal(3180,.049,.038);catchMetal(2040,.035,.112);
+  },
+  sealThud:()=>{
+    tone({type:'sine',f:179,f2:49,dur:.69,vol:.115});
+    noise({f:510,f2:150,q:.63,dur:.35,vol:.11});
+    wood(129,.045,.09);
+  },
+  paneBreak:()=>{
+    noise({f:3700,f2:1280,q:.73,dur:.35,vol:.113});
+    glass(1979,.021,.031,.38);glass(2518,.056,.023,.27);
+    for(const at of [.19,.254,.28,.43,.53])catchMetal(5100-at*3640,.062-at*.057,at);
+  },
+  roofShear:()=>{
+    noise({f:1160,f2:203,q:.66,dur:.49,vol:.16});
+    wood(308,.082);wood(220,.073,.051);wood(142,.084,.16);
+    noise({at:.09,f:180,f2:77,q:2,a:.13,dur:.74,vol:.105});
+  },
+  roofLand:()=>{
+    tone({type:'sine',f:124,f2:38,dur:.93,vol:.155});
+    noise({f:397,f2:86,q:.61,dur:1.3,vol:.217});
+    noise({at:.126,f:1900,f2:216,a:.096,dur:1.13,vol:.13});
+    wood(174,.067,.11);wood(139,.05,.29);
+  },
+  slateRoll:()=>{
+    noise({f:860,f2:173,dur:.57,vol:.073});
+    for(const at of [0,.043,.181,.257,.509]){
+      catchMetal(1670-at*753,.055-at*.065,at);
+      wood(210-at*145,.032-at*.045,at);
+    }
+  },
   lastBreath:()=>{
     noise({f:1040,f2:165,a:.24,dur:1.45,vol:.083});
     noise({at:1.24,f:410,f2:80,dur:.34,vol:.12});

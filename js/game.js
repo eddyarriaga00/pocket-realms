@@ -35,6 +35,7 @@ import {frontier,outposts,outlandHit,outlandClutter} from './eclipse/outlands.js
 import {groundPace,stanceGain,horseGait} from './locomotion.js';
 import {yearReply} from './eclipse/years.js';
 import {MORNING_WALK,morningEntrance,morningFraming} from './eclipse/household.js';
+import {fallingHouseShot,listenAt,noReply} from './eclipse/house-fall.js';
 import {echoCounter,dropShot,windowImpact,windowRelease,signalShot,supperBeat,lastSealShot,movingShot,charcoalProgress,springShot,springFace,railShot,frameDrink,gripShot,splintShot,steadyShot,westRoadShot,wardArrivalShot,laundryShot,arlenShot,jarRhythm,jarSongShot,burrShot} from './eclipse/director.js';
 import {waitingMare,carryingPail,railMemory} from './eclipse/settlement.js';
 import {fixedSteps, arriveAtGate, keepLive, recordPosition} from './simulation.js';
@@ -15067,7 +15068,12 @@ function showForest(pickup){
   if(stop){
     // Use a separate page cursor so a stop never triggers a chapter transition.
     const page={step:-1,line:f.line,age:f.age,pickup,winterStory:f,dawn:f.dawn,conversations:f.conversations,response:f.household?.response,signalled:f.household?.escape==='safe',practiced:f.household?.practiced,tableAge:f.child?.threadAge,slack:f.household?.slack};
-    const scene=stop.id==='farewell'&&page.response?{...stop,gentle:G3.gentle,onPage(index){
+    const scene=stop.id==='farewell'&&page.response?{...stop,gentle:G3.gentle,
+      onRoof:f.edition===1&&f.mode!=='hardcore'?()=>{
+        if(ROOM.view()?.L.house?.lastSeal)ROOM.leave(true);
+        P.angle=-Math.PI/2;P.face=faceAngle(P.angle);
+      }:null,
+      onPage(index){
       if(index===0){
         P.angle=-Math.PI/2;P.face=faceAngle(P.angle);
         P.vx=P.vy=0;P.moving=false;
@@ -15635,7 +15641,7 @@ const G3 = {
     const page=document.getElementById('forestScene');
     if(sc?.action==='firstMeal')return sc;
     if(sc?.memory||sc?.bolt||sc?.action==='supper'||sc?.action==='jarSong'||sc?.action==='burr'||sc?.action==='arrival'||sc?.action==='cart'||sc?.action==='splint'||sc?.action==='steady')return sc;
-    if(sc?.id==='cine-birches'||sc?.id==='last-seal'||sc?.id==='birch-return'||!sc||!page?.dataset.shot||STUDIO||globalThis.__camOverride)return sc;
+    if(sc?.id==='falling-house'||sc?.id==='cine-birches'||sc?.id==='last-seal'||sc?.id==='birch-return'||!sc||!page?.dataset.shot||STUDIO||globalThis.__camOverride)return sc;
     const seconds=sc.elapsed??(sc.action==='ferry'||sc.action==='stitches'
       ? sceneSeconds(page) : trailSeconds(page));
     if(sc.action==='admission'){
@@ -15776,6 +15782,11 @@ const G3 = {
       return {id:'cine-birches',at:{x:P.x/T+(tight?.38:.18),y:P.y/T-.19},
         gnd:true,snap:true,yaw:tight?2.92-.29*u:2.48,dist:tight?1.76-.17*u:2.37,
         pitch:tight?.28:.11,y:tight?.9:1.02};
+    }
+    if(page?.farewellBeat?.outside){
+      const t=page.farewellBeat.elapsed;
+      return t<listenAt?fallingHouseShot(t,innerWidth/gameHeight,this.gentle)
+        :noReply(t,innerWidth/gameHeight,this.gentle,P.x/T,P.y/T);
     }
     if(page?.scenePart==='farewell'&&page.pageIndex===1&&ROOM.view()?.L.house?.lastSeal){
       const r=ROOM.view(),h=r.L.house;

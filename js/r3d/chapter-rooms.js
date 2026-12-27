@@ -1,5 +1,7 @@
+import {breakingRoom} from './house-fall.js';
 import {laundryProp,supperCloth,sharedDesk} from './handcraft.js';
 import {ledge} from './sill-farewell.js';
+import {sealWindow} from './seal-vigil.js';
 import {makeSupper} from './shelter.js';
 import {bindKeepsakes,winterTable} from './cottage-keepsakes.js';
 import {replyGap} from '../eclipse/thread.js';
@@ -369,6 +371,7 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
       }));
       fire.position.set(x,.794,z+.734);g.add(fire);
       g.userData.fire=fire.material.uniforms.phase;
+      if(cottage)g.userData.flame=fire;
       for(const side of [-1,1]){
         box(x,.328,z+.84,1.78,.13,.15,edge,side*.117);
         candle(x+side*1.24,1.75,z+.64);
@@ -848,7 +851,7 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
   batch(wood,shapes.box(1,1,1),new T.MeshLambertMaterial({map:grain}));
   batch(round,shapes.cylinder(1,1,1,12),new T.MeshLambertMaterial());
   const lamps=batch(lit,shapes.box(1,1,1),new T.MeshBasicMaterial());
-  if(L.house?.family&&L.house.alarm){
+  if(L.house?.lastSeal||L.house?.family&&L.house.alarm){
     // A single small batch per visit. Follow the posed palm in room
     // space, including on late model loads and reduced-motion holds.
     let gift;
@@ -915,10 +918,23 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
     grad.addColorStop(0,'#17091ac9');grad.addColorStop(.7,'#180d1e69');grad.addColorStop(1,'#180d1e00');
     c.fillStyle=grad;c.fillRect(0,0,64,64);
   });
-  // Contact on the rug at the keeper's final kneel, batched with the room.
-  if(L.house?.lastSeal){
-    shade.push([6.94,.055,4.29,.94,1,.84,0xffffff]);
-    for(const x of [6.83,7.072])shade.push([x,.056,4.41,.37,1,.41,0xffffff]);
+  // Reuse the furnished alarm room for the cut back inside. The contact
+  // shadows and loose beams stay hidden until the kneel actually starts.
+  if(L.house?.lastSeal||L.house?.family&&L.house.alarm){
+    g.userData.stageSeal=()=>{
+      const contact=[];
+      contact.push([6.79,.055,4.12,.94,1,.84,0xffffff]);
+      for(const [x,z] of [[6.71,4.13],[6.93,4.02]])contact.push([x,.056,z,.37,1,.41,0xffffff]);
+      const group=new T.Group();
+      const shadow=batch(contact,new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),
+        new T.MeshBasicMaterial({map:falloff,transparent:true,depthWrite:false}));
+      group.add(shadow);g.add(group);
+      const tick=breakingRoom(group);
+      return (h,gentle)=>{
+        group.visible=!!h.lastSeal;
+        if(group.visible)tick(h.time,gentle);
+      };
+    };
   }
   batch(shade,new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),
     new T.MeshBasicMaterial({map:falloff,transparent:true,depthWrite:false}));
@@ -1158,7 +1174,7 @@ function keeperWard(g,canvasTex){
 function escapeWindow(g,canvasTex){
   const pane=new T.Mesh(new T.BoxGeometry(1.46,1.46,.045),
     new T.MeshBasicMaterial({color:0x85aed2,transparent:true,opacity:.24}));
-  pane.geometry.translate(.73,0,0);pane.position.set(9.27,1.56,.38);g.add(pane);
+  pane.geometry.translate(.73,0,0);pane.position.set(sealWindow[0]-.73,sealWindow[1],sealWindow[2]);g.add(pane);
   const bars=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial({color:0x583427}),6);
   const o=new T.Object3D();
   [[.03,0,.06,1.46],[.73,0,.057,1.46],[1.43,0,.06,1.46],[.73,-.7,1.46,.06],[.73,.7,1.46,.06],[.73,0,1.46,.06]].forEach(([x,y,w,h],i)=>{
@@ -1174,7 +1190,7 @@ function escapeWindow(g,canvasTex){
   const red=new T.Color(0xff4550),amber=new T.Color(0xffec95),tint=new T.Color();
   let ward;
   g.userData.escapeTick=(dt,h,hero,keeper,right,gentle)=>{
-    if(h)g.userData.omenTick?.(h.time,gentle);
+    if(h)g.userData.omenTick?.(h.lastSeal?8:h.time,gentle);
     if(h?.alarm&&!ward)ward=keeperWard(g,canvasTex);
     ward?.(h,hero,keeper,right,gentle);
     pane.visible=true;

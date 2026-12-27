@@ -164,9 +164,14 @@ export function lastSealShot(x,z,t,wide,still){
   const breath=rise(1.67,2.54)-rise(2.67,4.12);
   const gather=rise(1.62,2.48);
   const bow=rise(3.88,5.29);
-  const pose={sink,impact,breath,gather,bow,
-    release:rise(3.66,4.71),shut:rise(4.08,4.53),
-    close:rise(2.63,4.51),still};
+  const pose={t:still?0:t,sink,impact,breath,gather,bow,
+    // A shudder under the pull, spent before the glance.
+    shiver:still?0:rise(.05,.3)-rise(1.72,2.3),
+    brace:still?1:rise(.92,1.5),
+    glance:rise(1.9,2.52)-rise(2.96,3.55),
+    draw:rise(2.98,3.62),lay:rise(3.72,4.5),
+    settle:rise(3.52,4.6),shut:rise(4.5,4.96),
+    close:rise(2.98,4.51),still};
   if(t<1.83&&!still){
     // Keep the face below the top matte even in landscape.
     const focus=rise(0,1.83);
@@ -174,14 +179,19 @@ export function lastSealShot(x,z,t,wide,still){
       yaw:.96-.39*focus,dist:(wide?2.57:2.22)+.16*sink,pitch:.24,
       y:(wide?1.31:1.18)-.47*sink-.035*impact};
   }
-  // Let his eyes rise to the window before following the bound hand down.
-  const push=still?0:rise(1.83,4.04);
-  const fall=still?0:rise(4.16,5.52);
+  // Cross to his other shoulder as he turns toward the window. On the
+  // last word come back to the floor, where he sets down the red thread.
+  if(t<3.43&&!still){
+    const look=rise(1.83,3.43);
+    return {id:'last-seal',pose,snap:true,at:{x:x+6.88,y:z+4.4},
+      yaw:-.74+.09*look,pitch:.087,dist:2.02-.18*look,y:.86+.04*breath};
+  }
+  const fall=still?0:rise(3.43,5.49);
   return {id:'last-seal',pose,snap:true,
-    at:{x:x+7.04+.035*push,y:z+4.58+.21*fall},
-    yaw:-.39+.23*push+.07*fall,pitch:.084+.074*fall,
-    dist:(wide?1.73:1.56)-.26*push+.39*fall,
-    y:still?.99:(wide?1.077:1.013)+.032*breath-.258*fall};
+    at:{x:x+6.9,y:z+4.28},
+    yaw:still?-.24:-.18+.13*fall,pitch:.17+.14*fall,
+    dist:still?1.99:(wide?1.81:1.64)-.23*fall,
+    y:still?.8:.73-.17*fall};
 }
 
 // One tap, one answer. Two taps, still just one voice. Audio and hand
