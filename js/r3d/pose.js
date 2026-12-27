@@ -103,7 +103,7 @@ export function holdAt(ch,side,contact,frame,pole,weight,curl){
   _m.copy(up.matrixWorld).invert();
   _b.copy(palmOffset).applyMatrix4(_m).sub(fo.position).normalize();
   aimJoint(fo,_b,weight);
-  turnHand(ch,side,frame,weight);
+  turnHand(ch,side,frame,weight,true);
   fist(ch,side,.24+(curl-.24)*weight,.5+(curl-.5)*weight);
 }
 // The same for a leg: put an ankle on a world point, knee toward `pole`.
@@ -135,12 +135,23 @@ function solve(up,fo,ha,target,w,pole){
   return far-d;
 }
 
+// The child's arm scales shear the wrist matrix. Decomposing that matrix
+// directly can jump as the arm rotates. Transform the finger and palm axes
+// into forearm space, then build a proper orthonormal grip before twisting.
+function localGrip(fo,world){
+  _m.copy(fo.matrixWorld).invert();
+  _b.copy(Y).applyQuaternion(world).transformDirection(_m);
+  _c.copy(Z).applyQuaternion(world).transformDirection(_m);
+  _a.crossVectors(_b,_c).normalize();
+  _c.crossVectors(_a,_b);
+  _r.setFromRotationMatrix(_m.makeBasis(_a,_b,_c));
+}
 // Give a hand a world orientation, and let the forearm take most of the
 // roll so the wrist does not wring.
-export function turnHand(ch,side,world,w=1){
+export function turnHand(ch,side,world,w=1,contact=false){
   const B=ch.bones,fo=B['DEF-forearm'+side],ha=B['DEF-hand'+side];
   if(!fo||!ha||w<=0)return;
-  fo.getWorldQuaternion(_r).invert().multiply(world);
+  if(contact)localGrip(fo,world);else fo.getWorldQuaternion(_r).invert().multiply(world);
   // Swing-twist about the bone's length.
   const n=Math.hypot(_r.y,_r.w);
   if(n>1e-5){
@@ -148,7 +159,7 @@ export function turnHand(ch,side,world,w=1){
     _w.identity().slerp(_q,.62*w);
     fo.quaternion.multiply(_w);
     fo.updateWorldMatrix(false,false);
-    fo.getWorldQuaternion(_r).invert().multiply(world);
+    if(contact)localGrip(fo,world);else fo.getWorldQuaternion(_r).invert().multiply(world);
   }
   if(w>=1)ha.quaternion.copy(_r);else ha.quaternion.slerp(_r,w);
   ha.updateWorldMatrix(false,false);

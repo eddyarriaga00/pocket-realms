@@ -354,7 +354,25 @@ for(const hz of [24,30,60,120]){
   for(let frame=0;frame<2.1*hz;frame++){
     const shift=Math.max(0,frame/hz-.8)*3;
     const x=418.5-shift,z=201.57-shift;
+    const yaw=walk?.yaw;
     walk=walkHome(f,x,z,1/hz,walk);
+    if(frame)assert.ok(Math.abs(yaw-walk.yaw)<=4.201/hz,'No frame-sized spins on the way home');
     assert.ok(Math.hypot(walk.x-x,walk.z-z)>.44,'Give the diagonal shortcut room at '+hz+' fps');
   }
+}
+
+for(const age of [12,15]){
+  const f={age,step:13,seen:{safeRoad:true,place:age===15}};
+  const x=age===12?418.5:416.6,z=age===12?202.5:199.35;
+  let w=walkHome(f,x,z,1/60);
+  for(let i=0;i<180;i++){
+    const yaw=w.yaw;
+    w=walkHome(f,x,z,1/60,w);
+    assert.ok(Math.abs(yaw-w.yaw)<.071);
+    if(i<24)assert.ok(Math.cos(w.yaw)<0,'Keep facing home during a brief pause');
+  }
+  assert.ok(Math.cos(Math.atan2(x-w.x,z-w.z)-w.yaw)>.99,'Turn to wait after stopping');
+  const facing=w.yaw;
+  for(let i=0;i<20;i++)walkHome(f,x,z,i%2?1/120:1/24,w);
+  assert.ok(Math.abs(w.yaw-facing)<.01,'Stand still while waiting');
 }

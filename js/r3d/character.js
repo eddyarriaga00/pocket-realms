@@ -1105,7 +1105,7 @@ export function animate(ch, dt, st = {}) {
      and crawlPose below takes the limbs onto hands and knees */
   else if (st.crouch || st.crawl || (st.pick > .02 && st.pick < .6 && sp < 1.2)) { base='Crouch_Idle_Loop'; if (sp > .15 && !st.crawl) { next='Crouch_Fwd_Loop'; blend=Math.min(1,sp/.6); } }
   else if (st.dance) base='Dance_Loop';
-  else if (sp < .25) { if (st.talk&&!st.testimony) base='Idle_Talking_Loop'; }
+  else if (sp < .25) { if (st.talk&&!st.testimony&&!st.directed) base='Idle_Talking_Loop'; }
   /* Each gait covers the ground at its own pace (GAIT, below). Below a full walk the idle pose shortens the step,
      and between gaits the two strides are mixed, so a planted foot always travels at the speed of the ground. */
   else if (sp < 1.5) { next='Walk_Loop'; blend=Math.min(1,sp/GAIT.Walk_Loop); }
@@ -1223,12 +1223,19 @@ export function animate(ch, dt, st = {}) {
     (ch.neutralHead ||= new T.Quaternion()).copy(head.quaternion);
     const vigil=st.chore?.work==='sealKneel'?st.chore.pose:null;
     const idle=!vigil && !st.gentle && !st.air && !st.aim && !st.cast && !st.dance && !st.crouch && !(ch.swingT>0 || ch.hookT>0);
+    // The family already has authored hand and shoulder motion. Blend only
+    // the speaking nod and glance, so each line can start and stop mid-reach.
+    let voice=st.talk?1:0;
+    if(st.directed){
+      const prev=ch.lineVoice||0;
+      voice=ch.lineVoice=prev+(voice-prev)*(-Math.expm1(-7*dt));
+    }else if(ch.lineVoice)ch.lineVoice=0;
     if(ch.gaze){
       if(!idle||st.skating||st.listening||sp>=1.3)ch.gaze.set(0,0);
       else{
         const phase=ch.t%8.3;
         const left=fixation(phase,1.25,.52),down=fixation(phase,3.73,.34),right=fixation(phase,6.55,.69);
-        const weight=(1-sp/1.3)*(st.talk ? .6 : 1);
+        const weight=(1-sp/1.3)*(1-.4*voice);
         ch.gaze.set(weight*(3.5*right-3*left-1.2*down),weight*(1.65*down-.7*left));
       }
     }
@@ -1243,8 +1250,12 @@ export function animate(ch, dt, st = {}) {
       if (ch.listenWeight<.001 && !target) ch.listenWeight=0;
     }
     const t=ch.t;
-    let nod=st.talk ? .06*Math.sin(5*t)*(.5+.5*Math.cos(2*t)):.018*Math.sin(2*t);
-    let glance=st.talk ? .035*Math.sin(t):.17*Math.sin(.72*t)*Math.pow(.5+.5*Math.sin(1.14*t),3);
+    let nod=voice<1?(1-voice)*.018*Math.sin(2*t):0;
+    let glance=voice<1?(1-voice)*.17*Math.sin(.72*t)*Math.pow(.5+.5*Math.sin(1.14*t),3):0;
+    if(voice){
+      nod+=voice*.06*Math.sin(5*t)*(.5+.5*Math.cos(2*t));
+      glance+=voice*.035*Math.sin(t);
+    }
     if (ch.listenWeight) {
       const beat=Math.max(0,Math.sin(t*2.6));
       nod+=(.095*beat*beat*beat*beat-nod)*ch.listenWeight;

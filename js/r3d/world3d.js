@@ -2997,7 +2997,7 @@ export async function createR3D(G) {
     if(c.superior&&(dP>=4*TS||warp||G.time-c.noticedAt>.65))c.superior=null;
     const elapsed=G.time-c.saluteAt;
     const salute=c.superior&&elapsed>=0&&elapsed<1.45&&dP<4*TS&&c.sp<.35&&
-      !st.look&&!st.chore&&!st.talk&&!st.still&&!st.down&&!st.cast&&!st.aim&&!st.ride&&
+      !st.directed&&!st.look&&!st.chore&&!st.talk&&!st.still&&!st.down&&!st.cast&&!st.aim&&!st.ride&&
       !G.cut&&!G.cine&&!G.talkNpc&&!G.P.dead&&!G.P.car&&!G.gentle&&
       (c.superior==='hero'||c.superior.ch.root.visible&&c.superior.ch.root.parent);
     if(salute){
@@ -3073,7 +3073,7 @@ export async function createR3D(G) {
       if(e.hit&&c.ringHit!=null&&!resume)flinch(c.ch);
       c.ringHit=e.hit;
     }
-    animate(c.ch, G.hitStop > 0 ? dt * .12 : dt, { testimony:st.testimony, measure:st.measure, art:st.art, ring:st.ring, look:gazeAt, back:c.back, twist:c.twist, aerial:st.aerial, stance:st.stance, boxing:st.boxing, swim:!!st.swim, down:st.down?c.fall:0, keepsake:hero&&(e.stats.lostForest?.seen?.farewell==='wrist'||st.chore?.work==='keepThread'||st.chore?.work==='breakGrip'), chore:st.crawl?null:st.chore||(st.rainshade?rainPose:null), /* on hands and knees the hands are on the ground, not on the jar */ kneel:st.kneel, seated:st.seated, splint:st.splint, skating:st.skating, gentle:G.gentle, listening:st.listening, bow:st.bow, air:st.air, dash:st.dash, grip:st.grip, jumpPhase:st.jumpPhase, speed: st.jog ? st.jog : st.still ? 0 : c.sp / PS * 0.8 / Math.max(.6, height), crouch: st.crouch, crawl: st.crawl, pick: st.pick, pickAt: st.pickAt, talk: st.talk, dance: st.dance, cast: st.cast, aim: c.ch.aimNow, recoil: c.ch.recoil });
+    animate(c.ch, G.hitStop > 0 ? dt * .12 : dt, { directed:collegeShot?.arlen||st.directed, testimony:st.testimony, measure:st.measure, art:st.art, ring:st.ring, look:gazeAt, back:c.back, twist:c.twist, aerial:st.aerial, stance:st.stance, boxing:st.boxing, swim:!!st.swim, down:st.down?c.fall:0, keepsake:hero&&(e.stats.lostForest?.seen?.farewell==='wrist'||st.chore?.work==='keepThread'||st.chore?.work==='breakGrip'), chore:st.crawl?null:st.chore||(st.rainshade?rainPose:null), /* on hands and knees the hands are on the ground, not on the jar */ kneel:st.kneel, seated:st.seated, splint:st.splint, skating:st.skating, gentle:G.gentle, listening:st.listening, bow:st.bow, air:st.air, dash:st.dash, grip:st.grip, jumpPhase:st.jumpPhase, speed: st.jog ? st.jog : st.still ? 0 : c.sp / PS * 0.8 / Math.max(.6, height), crouch: st.crouch, crawl: st.crawl, pick: st.pick, pickAt: st.pickAt, talk: st.talk, dance: st.dance, cast: st.cast, aim: c.ch.aimNow, recoil: c.ch.recoil });
     /* Footing. On a slope each foot finds its own ground: the hips settle to the lower foot and the knee of the
        higher one bends, so nobody floats over a dip or sinks a boot into a bank. Near people only. */
     { const F=c.foot||(c.foot={L:0,R:0,off:0}); if(hero)globalThis.__foot=F; const ok=(hero||dP<9*TS)&&!G.indoor&&!st.air&&!st.swim&&!st.down&&!st.ride&&!st.seated&&!st.skating&&!st.aerial&&!st.lift&&!st.alt&&!st.roll&&!st.pitch&&!st.crouch&&!st.crawl;
@@ -4325,8 +4325,8 @@ export async function createR3D(G) {
     if(cast)for(const [actor,u,v] of cast){
       if(actor===elena&&homeWalk){
         const x=homeWalk.x*TS,y=homeWalk.z*TS;
-        person(elena,elena.look,x,y,null,dt,{height:elena.height,idleYaw:Math.atan2(P.x-x,P.y-y),
-          snap:9,talk:!G.gentle&&homeWalk.voice>0});
+        person(elena,elena.look,x,y,homeWalk.yaw,dt,{height:elena.height,
+          snap:40,directed:true,talk:!G.gentle&&homeWalk.voice>0});
         homeWalk.voice=Math.max(0,(homeWalk.speak&&homeWalk.said?2.35:homeWalk.voice||0)-dt);
         continue;
       }

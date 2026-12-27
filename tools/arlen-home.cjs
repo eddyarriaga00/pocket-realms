@@ -40,6 +40,28 @@ async function test(browser,route){
     const shot=id=>process.env.SHOTS&&page.screenshot({path:process.env.SHOTS+'/'+route+'-'+id+'.jpg',quality:92});
     const move=(x,z)=>page.evaluate(([x,z])=>Object.assign(__game.P,{x:x*16,y:z*16}),[x,z]);
     const story=()=>page.evaluate(()=>__game.P.stats.lostForest);
+    // A good contact at the end can still hide a wrist flip on the way in.
+    async function motion(){
+      const peak=await page.evaluate(async()=>{
+        const d=document.querySelector('#forestScene'),last=new Map();
+        let t=0,peak=0;
+        Object.defineProperty(d,'pageStart',{configurable:true,get:()=>performance.now()-t});
+        for(let i=0;i<90;i++){
+          t=i*20;
+          await new Promise(requestAnimationFrame);
+          for(const {ch} of __r3.chars.values()){
+            if(!ch.root.visible)continue;
+            for(const side of ['L','R'])for(const part of ['upper_arm','forearm','hand']){
+              const b=ch.bones['DEF-'+part+side],q=b.quaternion;
+              if(last.has(b))peak=Math.max(peak,last.get(b).angleTo(q));
+              last.set(b,q.clone().normalize());
+            }
+          }
+        }
+        return peak*180/Math.PI;
+      });
+      assert.ok(peak<16,route+' arm snapped by '+peak+' degrees');
+    }
     async function check(id,name,seconds){
       const result=await page.evaluate(async({id,seconds})=>{
         const d=document.querySelector('#forestScene');
@@ -89,7 +111,7 @@ async function test(browser,route){
     await page.goto(base+'/play.html');await start();
     if(stage==='road'||stage==='place'){
       if(stage==='place'){
-        await check('seam','Lily',2.25);await next();
+        await motion();await check('seam','Lily',2.25);await next();
         await check('offer','Elena',2);await next();
         await check('squeeze','Elena',1.85);
         await rotate();await check('squeeze','Elena',3.6);
@@ -101,10 +123,23 @@ async function test(browser,route){
       const a=await pos();await page.waitForTimeout(430);const b=await pos();
       assert.ok(b[2]<a[2]&&b[2]>195.9);
       await shot('lane');
+      // Catch competing greetings as Elena slows down and turns to wait.
+      const spin=await page.evaluate(async()=>{
+        const c=[...__r3.chars].find(([a])=>a.name==='Elena')[1];
+        let peak=0,last=c.yaw;
+        for(let i=0;i<55;i++){
+          await new Promise(requestAnimationFrame);
+          const delta=c.yaw-last;
+          peak=Math.max(peak,Math.abs(Math.atan2(Math.sin(delta),Math.cos(delta))));
+          last=c.yaw;
+        }
+        return peak;
+      });
+      assert.ok(spin<=.211,route+' turn jumped '+spin+' radians');
       await move(414.5,196.5);
       await page.tap(':is(#bUse,#useMore button):has-text("'+(stage==='road'?'Fit':'Talk')+'")');
       if(stage==='road'){
-        await check('fit','Elena',1.6);await next();await check('seam','Lily',2.1);
+        await motion();await check('fit','Elena',1.6);await next();await check('seam','Lily',2.1);
         await rotate();await check('seam','Lily',3.7);
         await next(1);
         assert.equal((await story()).seen.cuffs,'blue');
@@ -113,7 +148,7 @@ async function test(browser,route){
     }else{
       if(mode!=='skip'&&!calm)await check('ask','Elena',1.45);
       await next(['accept','time','elias'].indexOf(stage));
-      if(stage==='accept'&&!calm&&mode!=='skip')await check('sign','Daniel',1.58);
+      if(stage==='accept'&&!calm&&mode!=='skip'){await motion();await check('sign','Daniel',1.58);}
       if(mode!=='skip'){
         await check(stage,stage==='time'?'Elena':'Daniel',stage==='elias'?1.55:3.7);
         await page.reload();await start();

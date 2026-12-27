@@ -550,6 +550,7 @@ export function walkHome(f,x,z,dt,walk){
   const d=walk.d;
   // Cross the centre of the lane before turning toward the lit door.
   // Leave the step and Lily's place at the door clear.
+  const lastX=walk.x,lastZ=walk.z;
   const lane=Math.max(415.56,417.78-.21*d-.033*d*d);
   const dx=x-lane,dz=z-(202.5-d);
   // A diagonal shortcut can cross both her mark and her sidestep.
@@ -560,6 +561,26 @@ export function walkHome(f,x,z,dt,walk){
   walk.lead=(walk.lead||0)+(.62*yieldBy-(walk.lead||0))*(-Math.expm1(-12*dt));
   walk.x=Math.max(415.45,lane+walk.offset);
   walk.z=Math.min(walk.z??202.5,Math.max(196.1,202.5-d-walk.lead));
+  // A short step or a sidestep shouldn't spin her back toward the player.
+  // Track the lane until she has planted both feet, then turn to wait.
+  const slope=Math.atan(.21+.066*d),laneYaw=slope-Math.PI;
+  if(lastX==null)walk.yaw=laneYaw;
+  else if(dt>0){
+    const vx=(walk.x-lastX)/dt,vz=(walk.z-lastZ)/dt;
+    const speed=Math.hypot(vx,vz);
+    if(speed>.55)walk.rest=0;
+    else if(speed<.21)walk.rest=(walk.rest||0)+dt;
+    let target=walk.yaw;
+    if(walk.rest>.42){
+      if(Math.hypot(x-walk.x,z-walk.z)>.42)target=Math.atan2(x-walk.x,z-walk.z);
+    }else if(speed>.42){
+      // Face along the path through lateral avoidance, even at the step.
+      target=laneYaw+Math.max(-.45,Math.min(.45,Math.atan2(-vx,-vz)-slope));
+    }
+    const delta=Math.atan2(Math.sin(target-walk.yaw),Math.cos(target-walk.yaw));
+    const maxTurn=4.2*Math.min(dt,.05);
+    walk.yaw+=Math.max(-maxTurn,Math.min(maxTurn,delta*(-Math.expm1(-9*dt))));
+  }
   walk.speak=!walk.said&&near&&d>start+1.05&&d<6.22&&Math.hypot(dx,dz)<2.4;
   return walk;
 }
