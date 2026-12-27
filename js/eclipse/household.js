@@ -592,6 +592,8 @@ export function interact(L,f,action){
       'I went back to check those crates. Dry blankets, wet boots. We’ll need another one for the boots.':
       f.seen.shelter!=='drip'?'I passed the shelter on my way home. Six pairs of boots lined up outside. Six, just like us.':
       'I kept the first bit of rope we used on that shelter. When the rain comes I still go out and check your knot.';
+    if(name==='Daniel'&&f.seen?.wreck==='tide'&&(!f.seen.shelter||a.lines%4===0))
+      text='See that stripe on the rain barrel? I got the idea from your ferry drawing. When the water falls below it, Leo knows it’s his turn at the well.';
     if(name==='Amelia'&&f.seen?.wreck==='steps')text='I tried your steps on paper. If I make each one a little wider, Dad could use them with his bad leg.';
     if(name==='Leo'&&f.seen?.boundary&&(!h.supper||m.spoon===3))text='I know where the note stops now. Tomorrow, will you come to the well with me anyway?';
   }

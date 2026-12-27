@@ -4,11 +4,11 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
 (async()=>{
   const browser=await webkit.launch({executablePath:process.env.WEBKIT});
   try{
-    const scenarios=['spring','fill','wrist','bank','quiet','bucket','cottage','saddle','rail','hum','ferry','stale','fork','beach','brush','stroke','rhythm','pour','rush','still','chain','burn','sheltered','sidetrack'];
+    const scenarios=['spring','fill','wrist','bank','quiet','bucket','cottage','saddle','rail','hum','ferry','stale','fork','beach','brush','stroke','rhythm','pour','rush','still','chain','burn','sheltered','sidetrack','treads','retreat','ebb'];
     const selected=process.argv.slice(2);
     for(const id of selected)assert.ok(scenarios.includes(id),'Unknown scenario '+id+'. Set the server via BASE.');
     for(const id of selected.length?selected:scenarios){
-      const p=await browser.newPage({viewport:id==='chain'||id==='sidetrack'||id==='pour'||id==='stroke'||id==='rail'||id==='fill'||id==='beach'?{width:435,height:640}:{width:640,height:435},
+      const p=await browser.newPage({viewport:id==='treads'||id==='chain'||id==='sidetrack'||id==='pour'||id==='stroke'||id==='rail'||id==='fill'||id==='beach'?{width:435,height:640}:{width:640,height:435},
         hasTouch:true,isMobile:true,serviceWorkers:'block'});
       const errors=[];
       p.setDefaultTimeout(20000);
@@ -64,7 +64,15 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
           if(id==='burn'||id==='sheltered')localStorage.setItem('pocketrealms.focusHud','1');
           if(id==='sheltered')localStorage.setItem('pocketrealms.settings',JSON.stringify({reduceMotion:true,largeText:true}));
         }
-        const at=branch&&id!=='sidetrack'?[460.44,210.52]:[x,y];
+        const landing=['treads','retreat','ebb'].includes(id);
+        if(landing){
+          delete lostForest.line;delete lostForest.dialogueStop;
+          Object.assign(lostForest,{cuts:3,interlude:false,seen:{mareWater:true,mareCare:'palm',eastTrack:true}});
+          lostForest.dawn.mareAt={x:470.37,y:216.1};
+          if(id!=='treads')localStorage.setItem('pocketrealms.focusHud','1');
+          if(id==='ebb')localStorage.setItem('pocketrealms.settings',JSON.stringify({reduceMotion:true,largeText:true}));
+        }
+        const at=landing?[471.01,217.29]:branch&&id!=='sidetrack'?[460.44,210.52]:[x,y];
         localStorage.setItem(key,JSON.stringify({v:3,wv:3,name:'Aster',x:at[0]*16,y:at[1]*16,
           hp:77,maxHp:100,food:90,warm:100,inv:{wood:7},lvl:6,floor:1,t:.31,day:2,stats:{lostForest}}));
       },id);
@@ -159,6 +167,78 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         const pos=await p.evaluate(()=>[__game.P.x/16,__game.P.y/16]);
         assert.ok(Math.hypot(pos[0]-x,pos[1]-y)<r,id+' resumed at '+pos+' instead of '+[x,y]);
       };
+      if(['treads','retreat','ebb'].includes(id)){
+        const slow=id==='treads',fast=id==='retreat';
+        const until=t=>p.waitForFunction(t=>document.querySelector('#forestScene[open]')?.visibleTime>=t,t);
+        const sample=()=>p.evaluate(()=>{
+          const {chars,scene,T}=__r3,P=__game.P,ch=chars.get(P).ch;
+          const finger=name=>ch.bones[name].getWorldPosition(new T.Vector3());
+          const wash=scene.getObjectByName('Retreating tide'),stick=scene.getObjectByName('Charred splinter');
+          return {x:P.x/16,z:P.y/16,lift:finger('DEF-hips').y,wet:!!P.swim,
+            tip:finger('DEF-f_index03R').toArray(),weapon:ch.wep,
+            water:wash?.visible?wash.position.y:null,
+            grip:stick?.visible?stick.localToWorld(new T.Vector3(0,.088/.142,0)).distanceTo(finger('DEF-f_middle01R')):null,
+            offset:Math.hypot(P.x/16-ch.root.position.x,P.y/16-ch.root.position.z)};
+        });
+        await use('Survey');
+        if(slow){
+          await p.waitForSelector('#sceneCue');
+          await p.waitForFunction(()=>__game.P.x/16>471.25);
+          const mid=await sample();
+          assert.ok(mid.x<472.6&&!mid.wet&&mid.offset<.081,'walk with the player '+JSON.stringify(mid));
+          await p.evaluate(()=>{
+            Object.defineProperty(document,'hidden',{value:true,configurable:true});
+            document.dispatchEvent(new Event('visibilitychange'));
+          });
+          const paused=await sample();
+          await p.waitForTimeout(220);
+          assert.equal((await sample()).x,paused.x);
+          await p.reload();await start();
+          assert.equal((await read()).seen.wreck,undefined);
+        }
+        if(fast)await p.tap('#sceneCue');
+        await until(.22);
+        await footing(472.722,217.6);
+        const early=await sample();
+        assert.ok(!early.wet&&early.offset<.01&&early.weapon==='fist',JSON.stringify(early));
+        if(slow){
+          await until(2.45);
+          const low=await sample();
+          assert.ok(early.water>0&&low.water<0&&early.lift>low.lift+.015,'falling tide and crouch '+JSON.stringify([early,low]));
+        }else if(!fast)assert.equal(early.water,null);
+        await next();
+        await p.waitForSelector('#forestScene.choice');
+        if(slow){
+          await until(1.72);
+          const {tip}=await sample();
+          assert.ok(Math.hypot(tip[0]-473.063,tip[1]-.145,tip[2]-217.655)<.027,'touch the mark '+tip);
+          await until(3.96);
+          const grip=(await sample()).grip;
+          assert.ok(grip!=null&&grip<.005,'held charcoal '+grip);
+        }
+        if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/'+id+'-step.jpg'});
+        const recipient=slow?'Amelia':'Daniel';
+        await p.tap('#forestScene footer button:has-text("'+recipient+'")');
+        await p.waitForSelector('#forestScene footer button:has-text("Fold the page")');
+        if(slow)await until(5);
+        const down=await sample();
+        assert.equal(down.grip,null);
+        await next();
+        await p.waitForSelector('#quest:has-text("Bring Kasumi back")');
+        if(!fast){
+          await p.waitForTimeout(1050);
+          const up=await sample();
+          assert.ok(up.lift>down.lift+.16&&up.offset<.01&&!up.wet,JSON.stringify([down,up]));
+        }
+        await footing(472.722,217.6);
+        await p.reload();await start();
+        await p.waitForSelector('#quest:has-text("Bring Kasumi back")');
+        await footing(472.722,217.6);
+        const state=await read();
+        assert.deepEqual(state.dawn.mareAt,{x:470.37,y:216.1});
+        assert.deepEqual([state.seen.wreck,state.dawn.trust[recipient],state.dialogueStop],[slow?'steps':'tide',1,undefined]);
+        assert.deepEqual(errors,[]);await p.close();console.log(id+' passed');continue;
+      }
       if(id==='quiet')await footing(443.4,213.2,1.52);
       if(id==='hum'||id==='brush')await footing(444.7,205.1,1.52);
       if(id==='rail')await footing(444.15,206.1);

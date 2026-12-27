@@ -205,6 +205,20 @@ for(const [response,escapeItem] of [['warn','scarf'],['freeze','mitten'],['searc
 }
 import {populate,houseHint,houseTarget,houseActions,interact} from '../js/eclipse/household.js';
 import {chapterLayout,findScene,roomNotes} from '../js/eclipse/interiors.js';
+// The drawing matters even after the player has finished the yard.
+for(const wreck of [true,undefined,'steps','tide']){
+  for(const name of ['Daniel','Amelia']){
+    const f={...start(),step:9,dawn:{trust:{Daniel:1,Amelia:1}},seen:{shelter:'raise',wreck},household:{desk:true,spoon:3}};
+    const L=chapterLayout('washHome',f);
+    populate(L,f);
+    for(let i=0;i<4;i++){
+      interact(L,f,{resident:name});
+      if(i===1&&name==='Daniel')assert.match(L.house.text,/crates/);
+    }
+    assert.equal(/rain barrel/.test(L.house.text),name==='Daniel'&&wreck==='tide');
+    assert.equal(/steps on paper/.test(L.house.text),name==='Amelia'&&wreck==='steps');
+  }
+}
 for(const desk of [true,false]){
   for(const shelter of ['drip','raise']){
     const f={...start(),step:9,dawn:{trust:{Daniel:1}},seen:{shelter},household:{desk,spoon:3}};

@@ -458,13 +458,19 @@ export function ferryLanding(){
     }
   }
   ledge(-.467,-.132,.351,.55,.66,19,0x554e4e);
+  ledge(.29,-.008,-.679,.27,.226,21,0x564d46);
+  for(let i=0;i<8;i++){
+    const a=i*.79;
+    ledge(.284+.206*Math.cos(a),.013+.018*Math.sin(2*a),-.68+.154*Math.sin(a),
+      .076,.073,24+i,shale[i%5]);
+  }
   const stone=new T.BufferGeometry();
   stone.setAttribute('position',new T.Float32BufferAttribute(rock,3));
   stone.setAttribute('color',new T.Float32BufferAttribute(tint,3));
   stone.computeVertexNormals();
   // The rope is frayed where it meets the tide. Keep its fibres and
   // circling wet line distinct from the fresh charcoal on the page.
-  const post=[.29,-.08,-.65];
+  const post=[.29,-.37,-.65];
   // The dark water stain and pale salt line are the mark copied for Daniel.
   const wet=[.28,.28,-.67],salt=[.279,.3,-.671];
   rod(post,wet,.096,'#3d3031',.092,10,true);
@@ -475,9 +481,26 @@ export function ferryLanding(){
   rod([.2,.8,-.62],[.16,.44,-.53],.02,'#af8655');
   for(let i=0;i<5;i++)rod([.16,.44,-.53],[.117+i*.021,.367-.013*(i%2),-.51],.005,'#c19768',.003);
   // The line dives under the tide before it reaches the remains.
-  const point=t=>[.31+1.88*t,.718-.55*t-.94*t*t,-.69-.16*t];
+  const point=t=>[.31+1.88*t,.718-.55*t-.94*t*t,-.69+.59*t];
   for(let i=0;i<9;i++){
     rod(point(i/9),point((i+1)/9),.019,i<5?'#ad8359':'#594233',.019,6,true);
+  }
+  // Drag marks in the shale, with burnt chips from the wreck.
+  for(let i=0;i<9;i++){
+    const u=-.049+.022*i,v=.106+.036*Math.sin(1.56*i);
+    rod([u,.144,v],[u+.013,.146,v+.013],.004,i%3?0x32252a:0x68443a,.002,4);
+  }
+  // A rusted staple beside the last wrap. The surviving chain hangs
+  // slack from it, with the last links resting on the bottom.
+  rod([.25,.494,-.675],[.407,.494,-.607],.027,0x47352d,.023,6);
+  const anchor=new T.Vector3(.39,.49,-.61),linkUp=new T.Vector3(0,1,0);
+  for(let i=0;i<15;i++){
+    const t=i/14,a=1.33-.97*t;
+    const along=new T.Vector3(Math.cos(a),-Math.sin(a),-.1).normalize();
+    const link=new T.TorusGeometry(.035,.009,4,10).scale(.86,1.64,1)
+      .rotateY(i%2?.37:1.94).applyQuaternion(new T.Quaternion().setFromUnitVectors(linkUp,along));
+    place(link,i<3?0x98725b:i%3?0x5e4c43:0x776055,anchor.x,anchor.y,anchor.z);
+    anchor.addScaledVector(along,.089);
   }
   return finish('Ferry landing • five low steps',stone);
 }
@@ -540,19 +563,45 @@ export function clinicMarker(){
   return {tree,strip};
 }
 
-// Lace at the edge of the last two steps. Only the discovery shot needs
-// this mesh. Move one batch over the existing water, without a second pass.
+// A shallow wave runs off the stone treads. One sheet, fading away
+// into the sea at three edges. The broken lip follows the wet line.
 export function tideLace(){
-  const {place,finish}=workshop();
-  for(let i=0;i<43;i++){
-    const a=i*.079-1.59;
-    const r=.84+.032*Math.sin(i*.46)+.018*Math.sin(i*1.83);
-    const flake=new T.OctahedronGeometry(1).scale(.022,.008,.025+.017*Math.cos(i*.67)).rotateY(-a);
-    place(flake,i%3?'#b3cfdb':'#edf2df',Math.cos(a)*r,0,Math.sin(a)*r);
+  const vertices=[],colors=[],rgb=new T.Color();
+  function vertex(v){
+    vertices.push(v[0],v[1],v[2]);
+    rgb.set(v[3]);
+    colors.push(rgb.r,rgb.g,rgb.b,v[4]);
   }
-  const lace=finish('Retreating tide');
-  lace.castShadow=lace.receiveShadow=false;
-  return lace;
+  let prev;
+  for(let i=0;i<=60;i++){
+    const z=(i-30)*.045,k=Math.min(1,(1.35-Math.abs(z))*2.3);
+    const ripple=.019*Math.cos(i*1.72)+.03*Math.sin(i*.55);
+    const x=.16*z*z+ripple,h=-.066*z*z;
+    const foam=.39+.23*Math.cos(i*.72)+.14*Math.sin(i*3.73);
+    const row=[
+      [x-.024,h,z,0x98bac8,0],
+      [x,h+.004,z,0xf7fcff,k*foam],
+      [x+.019+foam*.03,h,z,0xa0cddd,k*.67],
+      [x+.083-ripple,h-.006,z,0x395775,k*.72],
+      [x+.23,h-.022,z,0x34516f,k*.77],
+      [x+.279+ripple,h-.028,z,0x7eaabb,k*(.21+foam*.38)],
+      [x+.32,h-.035,z,0x2f4768,k*.69],
+      [x+.89,h-.101,z,0x253f61,k*.75],
+      [x+1.55,h-.26,z,0x2a4665,k*.62],
+      [x+2.18,-.423,z,0x344961,0]
+    ];
+    if(prev)for(let j=1;j<row.length;j++){
+      vertex(prev[j-1]);vertex(row[j-1]);vertex(prev[j]);
+      vertex(row[j-1]);vertex(row[j]);vertex(prev[j]);
+    }
+    prev=row;
+  }
+  const geom=new T.BufferGeometry();
+  geom.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+  geom.setAttribute('color',new T.Float32BufferAttribute(colors,4));
+  const wash=new T.Mesh(geom,new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false}));
+  wash.name='Retreating tide';
+  return wash;
 }
 
 // The Arlens' harvest. The pack, bindings and cut ends share one draw.

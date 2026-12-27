@@ -4,7 +4,7 @@ import {watchRoster,restoreWatch,recordDefeat} from './eclipse/west-watch.js';
 import {currentInsert} from './eclipse/insert.js';
 import {personalTerms,shoreQuestion} from './eclipse/personal-history.js';
 import {teaRoute,teaShot} from './eclipse/tea-walk.js';
-import {springLip,springStep,springRoute,springWalkShot,branchMark,branchFace,shoreFace,branchFrame,branchWalkShot} from './eclipse/spring-walk.js';
+import {springLip,springStep,springRoute,springWalkShot,branchMark,branchFace,shoreFace,branchFrame,branchWalkShot,shoreMark,shoreYaw,shoreWalkShot} from './eclipse/spring-walk.js';
 import {farewellShot} from './eclipse/sill-shot.js';
 import {wardStart,wardHistory,restoreOpening,yearMemory,firstPlayedStep,sillPrompt} from './eclipse/starts.js';
 import {viewportBounds} from './game-viewport.js';
@@ -1646,7 +1646,7 @@ function incomingRush(e,n,contact){
   return true;
 }
 // Only the active shot owns this clock. Quest data never contains camera state.
-let shadeTake=null,shadeGraceUntil=-1,teaReturn=null;
+let shadeTake=null,shadeGraceUntil=-1,teaReturn=null,shoreReturn=null;
 // One active physical strike and one queued input (P.buf). Neither is a
 // persistent item. Practice cuts, scripted duels and Hardcore retain their clocks.
 let activeStroke=null;
@@ -14763,14 +14763,16 @@ function stepToLamp(w,dt){
   P.angle+=clamp(Math.atan2(Math.sin(turn),Math.cos(turn)),-7*dt,7*dt);
   P.face=faceAngle(P.angle);
 }
-// The same walk serves the spring lip and the low branch at the fork.
+// The same walk serves the spring lip, the low branch and the ferry landing.
 const storyWalks={
   mareWater:{goal:springLip,face:0,pace:1.75,stride:.58,rest:.54},
-  eastTrack:{goal:branchMark,face:branchFace,pace:1.15,stride:.5,rest:.6}
+  eastTrack:{goal:branchMark,face:branchFace,pace:1.15,stride:.5,rest:.6},
+  // The ferry shot is fixed on the landing, so even a failed distant walk ends there.
+  wreck:{goal:shoreMark,face:Math.PI/2-shoreYaw,pace:1.15,stride:.5,rest:.45,reach:Infinity}
 };
 function placeForStory(id){
-  const {goal,face}=storyWalks[id];
-  if(Math.hypot(P.x/T-goal.x,P.y/T-goal.z)<5&&!blocked(goal.x*T,goal.z*T,4)){P.x=goal.x*T;P.y=goal.z*T}
+  const {goal,face,reach=5}=storyWalks[id];
+  if(Math.hypot(P.x/T-goal.x,P.y/T-goal.z)<reach&&!blocked(goal.x*T,goal.z*T,4)&&hoofDry(goal.x,goal.z)){P.x=goal.x*T;P.y=goal.z*T}
   P.angle=face;P.face=faceAngle(face);P.vx=P.vy=0;P.moving=false;
 }
 function storyPath(id){
@@ -14783,7 +14785,7 @@ function walkForStory(f,id){
   if(springWalk?.f===f){paused=overlayOpen();resetTiming();return true}
   const {goal}=storyWalks[id];
   // A rider steps down where they are, and Kasumi waits there.
-  if(id==='eastTrack'&&P.riding)f.dawn.mareAt={x:P.x/T,y:P.y/T};
+  if(id!=='mareWater'&&P.riding)f.dawn.mareAt={x:P.x/T,y:P.y/T};
   setStance('');P.riding=false;P.mount=null;
   const there=Math.hypot(P.x/T-goal.x,P.y/T-goal.z)<.02;
   const path=!there&&!f.line&&!G3.gentle&&!P.swim&&storyPath(id);
@@ -15031,9 +15033,11 @@ function showForest(){
           lines:[palm?['mare','Kasumi','You hold your hand still, the way Elias showed you. This time she comes to you.']:
             ['mare','Lily’s song','You hum the first two notes. The third catches in your throat. Kasumi keeps the beat for you.']]
         };
+        const atLanding=draw&&springStep(f);
         forestScene({step:-1,line:0,age:12},()=>{
+          if(atLanding&&!G3.gentle)shoreReturn={f,pageStart:performance.now(),visibleTime:0};
           releaseControls();paused=overlayOpen();resetTiming();renderUsePrompt();
-        },()=>{},{...reaction,seconds:4.6});
+        },()=>{},atLanding?reaction:{...reaction,seconds:4.6});
         return;
       }
       if(stop.id==='soundPost'||stop.id==='echo')sfx('answerCord');
@@ -15455,7 +15459,10 @@ const G3 = {
   get teaWalk(){return teaWalk},
   get springWalk(){return !!springWalk},
   get branchWalk(){return springWalk?.id==='eastTrack'},
+  get shoreSurvey(){return springStep(P.stats.lostForest)},
+  get shoreWalk(){return springWalk?.id==='wreck'},
   get storyCam(){
+    if(springWalk?.id==='wreck')return shoreWalkShot(P.x/T,P.y/T,innerWidth>gameHeight);
     if(springWalk?.id==='eastTrack')return branchWalkShot(P.x/T,P.y/T,innerWidth>gameHeight,hudFocused);
     if(springWalk)return springWalkShot(P.x/T,P.y/T,innerWidth>gameHeight,springWalk.raise);
     if(teaWalk)return teaShot(teaWalk,P.x/T,P.y/T,innerWidth>gameHeight);
@@ -15464,6 +15471,21 @@ const G3 = {
         yaw:-.12,dist:3.55,pitch:.31,y:1.05,low:1,snap:1};
       return {id:'cottageWalk',at:{x:P.x/T-.55,y:P.y/T-.82},yaw:.55,dist:3.8,
         pitch:.31,y:1.04,low:1,snap:1};
+    }
+    // Fold the notebook on the player's tap. Back away as the knees
+    // straighten, yielding the camera immediately to movement or a drag.
+    if(shoreReturn){
+      const f=P.stats.lostForest,t=sceneSeconds(shoreReturn);
+      if(t>=1.88||f!==shoreReturn.f||!springStep(f)||f.away||f.line!=null||P.moving||
+         P.dead||P.atkT>0||P.dashT>0||P.jz>0||ROOM.inside||paused||this.gentle||
+         r3?.cam.manualAt>shoreReturn.pageStart||globalThis.__camOverride)shoreReturn=null;
+      else{
+        const u=t/1.88,lift=1-Math.exp(-t*3.5);
+        const back=clamp((t-.78)/1.1,0,1);
+        return {id:'shore-rise',at:{x:shoreMark.x+.2,y:shoreMark.z},dist:2.44+1.45*u,
+          y:.43+.29*lift,yaw:-.62-.29*u,pitch:.32-.07*lift,gnd:1,low:1,snap:1,
+          k:1-back*back*(3-2*back)};
+      }
     }
     if(teaReturn){
       const f=P.stats.lostForest,t=sceneSeconds(teaReturn);

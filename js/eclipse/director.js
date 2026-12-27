@@ -1,4 +1,4 @@
-import {springLip,springStep} from './spring-walk.js';
+import {springLip,springStep,shoreView} from './spring-walk.js';
 import {signal} from './personal-history.js';
 import {termMath} from './seasons.js';
 import {cartOutside,atThorns,resultsStage,schoolGrade} from './exam.js';
@@ -124,13 +124,13 @@ export function chapterShot(f, image, title, index, x, z, cast) {
     return {...frame(462.02,209.62,.13,2.16,.17,1.32),snap:!springStep(f),action:'stitches',
       gesture:springStep(f)};
   if(f.step===5 && image==='shoreNote')
-    return {...frame(473.12,218.075,.35,.69,1.02,.45),snap:true,action:'ferry',fitAspect:.61,note:f.seen?.wreck};
+    return {...frame(473.12,217.63,.35,.69,1.02,.45),snap:true,action:'ferry',fitAspect:.61,note:f.seen?.wreck};
   if(f.step===5 && image==='river' && (f.dialogueStop==='wreck'||x>465)){
     // Establish the rope and hull, then cut along the treads from the
     // water side. Both angles stay clear of the crouching player's head.
-    const shot=index?frame(473.54,217.90,-.34,2.82,.76,-.24):
-      frame(473.78,217.94,-1.07,4.81,.51,-.11);
-    return {...shot,snap:true,action:'ferry',fitAspect:index?.85:.68};
+    const shot=index?frame(473.54,217.455,-.34,2.82,.76,-.24):
+      frame(shoreView.x,shoreView.z,shoreView.yaw,shoreView.dist,shoreView.pitch,shoreView.y);
+    return {...shot,snap:true,action:'ferry',fitAspect:index?.85:shoreView.fitAspect};
   }
   if (f.step===9 && f.seen?.shelter && image==='desk')
     return frame(411.9,200.8,1.36,4.7,.23,1);

@@ -1,14 +1,14 @@
 // The walk to the spring lip and the reply shot after Kasumi.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {springLip,springStep,springRoute,springWalkShot,branchMark,branchFace} from '../js/eclipse/spring-walk.js';
+import {springLip,springStep,springRoute,springWalkShot,branchMark,branchFace,shoreMark,shoreYaw,shoreLift,shoreWalkShot} from '../js/eclipse/spring-walk.js';
 import {forestHit} from '../js/eclipse/forest.js';
-import {springShot} from '../js/eclipse/director.js';
-import {restoreSettlement,settlementStop} from '../js/eclipse/settlement.js';
+import {springShot,chapterShot,movingShot} from '../js/eclipse/director.js';
+import {restoreSettlement,settlementStop,settle} from '../js/eclipse/settlement.js';
 import {inStream} from '../js/eclipse/ford.js';
-import {genWorld,solidTile} from '../js/world.js';
+import {genWorld,solidTile,FLOORS} from '../js/world.js';
 
-const T=16,world=genWorld(1,1);
+const T=16,world=genWorld(FLOORS[1].seed,1);
 const chapter={campaign:true,edition:1,mode:'standard',dawn:{},step:5,age:12};
 const blockedFor=f=>(x,y,r)=>forestHit(x/T,y/T,r/T,false,f)||
   [[-r,0],[r,0],[0,-r*.6],[0,r*.6]].some(([a,b])=>solidTile(world.tileAt(x+a,y+b)));
@@ -93,7 +93,7 @@ function game(x,z,{line=0,gentle=false,saved,solid=blocked,stop='mareWater',ridi
   const f=saved?.f??{...chapter,dawn:{},line,interlude:true,dialogueStop:stop};
   const P={x:saved?.x??x*T,y:saved?.y??z*T,angle:2,riding,stats:{lostForest:f}},log={scene:0,saves:0};
   const env={P,T,FLOOR:1,world,solidTile,inStream,bridgeSet:new Set(),tkey:()=>'',
-    springLip,springRoute,branchMark,branchFace,G3:{gentle},blocked:solid,faceAngle:a=>a,
+    springLip,springRoute,branchMark,branchFace,shoreMark,shoreYaw,G3:{gentle},blocked:solid,faceAngle:a=>a,
     setStance(){},releaseControls(){},resetTiming(){},sfx(){},
     roadRing:null,keeperOpen:false,CUTS:null,$:()=>({classList:{contains:()=>false}}),
     save:()=>{log.saves++;log.saved=JSON.stringify({f,x:P.x,y:P.y})},showForest:()=>log.scene++,
@@ -102,7 +102,7 @@ function game(x,z,{line=0,gentle=false,saved,solid=blocked,stop='mareWater',ridi
     document:{hidden:false,getElementById:()=>null,querySelector:()=>null,body:{classList:{add(){},remove(){}}}}};
   const api=new Function(...Object.keys(env),
     'let springWalk=null,paused=false,lost=false,failures=0;'+code+
-    'return {walkToSpring:f=>walkForStory(f,"mareWater"),walkToBranch:f=>walkForStory(f,"eastTrack"),stepToSpring,walk:()=>springWalk,paused:()=>paused,pause:v=>{paused=v}}')(...Object.values(env));
+    'return {walkToSpring:f=>walkForStory(f,"mareWater"),walkToBranch:f=>walkForStory(f,"eastTrack"),walkToShore:f=>walkForStory(f,"wreck"),stepToSpring,walk:()=>springWalk,paused:()=>paused,pause:v=>{paused=v}}')(...Object.values(env));
   return {...api,f,P,log,document:env.document};
 }
 const atLip=g=>{
@@ -235,6 +235,100 @@ assert.equal(again.walkToBranch(again.f),true);
 assert.deepEqual([again.P.x,again.P.y],[kept.x,kept.y]);
 while(again.walk())again.stepToSpring(again.walk(),1/60);
 atBranch(again);
+
+// The ferry survey walks from anywhere in Survey range to a dry landing.
+assert.ok(solidTile(world.tileAt(472.722*T,218.045*T)),'old mark must reproduce wet-tile bug');
+for(const wide of [true,false]){
+  const {x,z}=shoreMark,end=shoreWalkShot(x,z,wide);
+  const start=movingShot(chapterShot({...chapter,dialogueStop:'wreck'},'river','',0,x,z),0);
+  for(const key of ['at','pitch','yaw','dist','fitAspect','y'])assert.deepEqual(start[key],end[key]);
+  assert.equal(end.retreat,0);
+  assert.equal(shoreWalkShot(x-2,z,wide).retreat,1);
+}
+const onLanding=g=>{
+  assert.deepEqual([g.P.x,g.P.y,g.P.angle],[shoreMark.x*T,shoreMark.z*T,Math.PI/2-shoreYaw]);
+  assert.equal(blocked(g.P.x,g.P.y,4),false);
+  assert.ok(!solidTile(world.tileAt(g.P.x,g.P.y)),'in the water');
+};
+let approaches=0;
+for(let a=0;a<16;a++)for(const r of [1,2.5,3.9]){
+  const x=472.2+r*Math.cos(a*Math.PI/8),z=217.2+r*Math.sin(a*Math.PI/8);
+  if(!clear(x,z)||solidTile(world.tileAt(x*T,z*T)))continue;
+  const g=game(x,z,{stop:'wreck'});
+  assert.equal(g.walkToShore(g.f),true,'no walk from '+[x,z]);
+  assert.deepEqual([g.P.x,g.P.y],[x*T,z*T]);
+  let frames=0;
+  while(g.walk()){
+    const before=[g.P.x,g.P.y];
+    g.stepToSpring(g.walk(),1/60);
+    assert.ok(Math.hypot(g.P.x-before[0],g.P.y-before[1])<=1.15*T/60+1e-6,'jumped');
+    assert.ok(!solidTile(world.tileAt(g.P.x,g.P.y)),'waded in');
+    assert.ok(++frames<900);
+  }
+  onLanding(g);
+  assert.equal(g.log.scene,1);
+  approaches++;
+}
+assert.ok(approaches>10,'only '+approaches);
+const rider=game(470,216,{stop:'wreck',riding:true});
+rider.walkToShore(rider.f);rider.log.skip();
+onLanding(rider);
+assert.deepEqual([rider.P.riding,rider.f.dawn.mareAt],[false,{x:470,y:216}]);
+for(const options of [{gentle:true},{line:1}]){
+  const g=game(471,216.5,{stop:'wreck',...options});
+  assert.equal(g.walkToShore(g.f),false);
+  assert.equal(g.walk(),null);
+  onLanding(g);
+}
+// A failed route from far off still ends where the ferry shot draws the child.
+const far=game(442.05,213.48,{stop:'wreck'});
+assert.equal(far.walkToShore(far.f),false);
+onLanding(far);
+// Every saved memory keeps two pages: the tide, then the chisel mark.
+for(const firstBridge of [undefined,'mine','home'])for(const shore of [undefined,'ears','boat']){
+  const f={...chapter,cuts:3,dawn:{firstBridge},seen:{mareWater:true,mareCare:'hum',eastTrack:true},
+    child:{said:{shore}}};
+  const stop=settlementStop(f);
+  assert.deepEqual([stop.id,stop.lines.length],['wreck',2]);
+}
+// Real Survey dispatch: walk, page, choice, notebook, then a reload of the save.
+const dispatch=slice('const storyWalks','function morningTea')+slice('function arlenScene','function stageGrip')+'}';
+for(const [answer,person] of [['steps','Amelia'],['tide','Daniel']]){
+  const f={...chapter,cuts:3,interlude:true,dialogueStop:'wreck',dawn:{},
+    seen:{mareWater:true,mareCare:'hum',eastTrack:true}};
+  const P={x:470*T,y:216*T,angle:0,riding:true,look:{},stats:{lostForest:f}},scenes=[];
+  const env={P,T,world,solidTile,inStream,FLOOR:1,bridgeSet:new Set(),tkey:()=>'',
+    springLip,springRoute,springStep,branchMark,branchFace,shoreMark,shoreYaw,shoreFace:0,
+    G3:{gentle:false},blocked,faceAngle:a=>a,clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),
+    setStance(){},releaseControls(){},resetTiming(){},refreshWinter(){},renderUsePrompt(){},updateScore(){},sfx(){},save(){},
+    childActive:()=>false,overlayOpen:()=>false,passage:settlementStop,settle,waitingMare:()=>null,yearReply:()=>null,
+    ROOM:{inside:false},sceneCue:()=>({close(){}}),
+    forestScene:(page,finish,store,scene)=>scenes.push({page,finish,scene}),
+    document:{querySelector:()=>null,body:{classList:{add(){},remove(){}}}}};
+  const api=new Function(...Object.keys(env),'let springWalk=null,paused=false;'+
+    slice('function hoofDry','function horseGround')+dispatch+
+    'return {showForest,stepToSpring,walk:()=>springWalk}')(...Object.values(env));
+  api.showForest();
+  assert.ok(api.walk(),'Survey must walk');
+  assert.equal(scenes.length,0,'no page before arrival');
+  while(api.walk())api.stepToSpring(api.walk(),1/60);
+  assert.deepEqual([scenes.length,scenes[0].scene.id],[1,'wreck']);
+  scenes[0].page.result=answer;
+  scenes[0].finish();
+  assert.deepEqual([f.seen.wreck,f.dawn.trust[person],f.interlude],[answer,1,undefined]);
+  assert.equal(scenes[1].scene.id,'ferryNote');
+  scenes[1].finish();
+  assert.deepEqual([P.x,P.y],[shoreMark.x*T,shoreMark.z*T],'moved after the notebook');
+  const kept=JSON.parse(JSON.stringify(f));
+  restoreSettlement(kept);
+  assert.notEqual(settlementStop(kept)?.id,'wreck','asked twice');
+  assert.equal(kept.dawn.trust[person],1);
+}
+
+assert.equal(shoreLift(shoreMark.x,shoreMark.z),.075);
+assert.equal(shoreLift(shoreMark.x-.6,shoreMark.z),0);
+for(let d=0;d<.6;d+=.02)
+  assert.ok(Math.abs(shoreLift(shoreMark.x-d,shoreMark.z)-shoreLift(shoreMark.x-d-.02,shoreMark.z))<.01,'lift pops');
 
 console.log('slowest route '+slowest.toFixed(1)+' ms');
 console.log(routes+' clear approaches, walk, skip, pause, reload, detour and reply shots passed');

@@ -1148,7 +1148,10 @@ export function animate(ch, dt, st = {}) {
     const u=Math.min(1,(1-phase)*4);
     jumpWeight=u*u*(3-2*u);
   }
-  const rate=st.ring?.plant?23:jumping || ch.w.Jump_Loop>.001 ? 25 : sp>.25 ? 11 : 8;
+  // A settled crouch goes down and comes back up slowly. Walking off ends it.
+  if(st.settle)ch.settling=true;
+  else if(ch.settling&&(sp>.25||st.cutToMark||(ch.w.Crouch_Idle_Loop||0)<.02))ch.settling=false;
+  const rate=st.ring?.plant?23:jumping || ch.w.Jump_Loop>.001 ? 25 : sp>.25 ? 11 : ch.settling?3.2 : 8;
   const r = ch.poseReady ? 1-Math.exp(-dt*rate) : 1;
   ch.poseReady=true;
   // A landing or a flinch plays once over the pose and hands back to it.

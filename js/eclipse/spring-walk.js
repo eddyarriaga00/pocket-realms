@@ -1,4 +1,4 @@
-// Short story walks to the spring and the fork on the age-twelve shore road.
+// Short story walks to the spring, fork and landing on the age-twelve shore road.
 export const springLip={x:442.42,z:213.2};
 export const springStep=f=>!!(f?.campaign&&f.edition===1&&f.mode!=='hardcore'&&!f.done&&
   f.dawn&&f.step===5&&f.age===12);
@@ -79,6 +79,26 @@ export function branchWalkShot(x,z,wide,top=false){
   return {...end,id:'branch-walk',action:'branchWalk',
     at:{x:end.at.x+((x+462.23)/2-end.at.x)*k,y:end.at.y+((z+209.64)/2-end.at.y)*k},
     dist:end.dist+far*(wide?.5:.65)};
+}
+// Keep both feet on the dry side of the water tile at z=218, including
+// when a cold load checks the player's full collision radius.
+export const shoreMark={x:472.722,z:217.60};
+export const shoreYaw=1.91;
+// The top tread stands proud of the sand. Ease onto it instead of popping up.
+export function shoreLift(x,z){
+  const u=Math.max(0,Math.min(1,(.5-Math.hypot(x-shoreMark.x,z-shoreMark.z))/.35));
+  return .075*u*u*(3-2*u);
+}
+// Both sides of the first subtitle share the same lens and target.
+export const shoreView={x:473.78,z:217.495,yaw:-1.07,dist:4.81,pitch:.51,y:-.11,fitAspect:.68};
+export function shoreWalkShot(x,z,wide){
+  const far=Math.hypot(x-shoreMark.x,z-shoreMark.z);
+  const t=Math.min(1,far/1.65),k=t*t*(3-2*t),v=shoreView;
+  return {id:'shore-walk',action:'shoreWalk',retreat:k,
+    at:{x:v.x+((x+473.14)/2-v.x)*k,y:v.z+((z+217.405)/2-v.z)*k},
+    dist:v.dist+((wide?3.4:3.9)+far*(wide?.55:.7)-v.dist)*k,
+    y:v.y+(.4-v.y)*k,yaw:v.yaw,pitch:v.pitch+(.46-v.pitch)*k,
+    fitAspect:v.fitAspect,low:1,snap:1};
 }
 // Settle, take the cloth, let it go, then turn to the shore. Visible seconds.
 export function branchGesture(seconds,still=false){
