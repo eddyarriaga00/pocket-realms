@@ -71,10 +71,10 @@ export function turn(h,delta){
 
 export function hallHint(h){
   const goal=hallStation(h);
-  if(goal==='shelf')return ['Aetheris · First roll','Read the roll on either north shelf. Side doors to class. Dorm SW.'];
-  if(goal==='study')return ['The missing bearing','Study at any desk. Compare your account with the other student’s sketch.'];
-  if(goal==='orrery')return ['Three moving rings','Inspect the orrery in the middle of the hall. Use your notes to align the rings.'];
-  if(goal==='altar')return ['The first oath','Read the inscription at the centre of the north wall. Tell Sen how you’ll test the reading.'];
+  if(goal==='shelf')return ['Aetheris · First roll','Read the class list on either shelf along the north wall.'];
+  if(goal==='study')return ['The missing bearing','Use Study at a desk to compare what you saw with another student’s sketch.'];
+  if(goal==='orrery')return ['Three moving rings','Inspect the orrery, the brass sun in the center of the hall. Use your notes to line up the rings.'];
+  if(goal==='altar')return ['The first oath','Read the inscription on the north wall. Tell Sen how you’ll check what the brass sun showed you.'];
   return ['A field test','Leave by the south mat. Take a reading at the school post east of the washhouse.'];
 }
 
@@ -87,22 +87,22 @@ export function hallScene(h,key,seen={}){
       seen.lastMeal==='name'?'Your name looks strange here without the other five. You turn the key beside it. In the drawer is a sketch of the south gate on exam night.':
       'You slide the key into the slot beside your name. A drawer clicks open. Inside is a sketch of the south gate, dated the night of your exam.'],
     ['study','Examiner Sen',seen.watch==='lamp'?
-      '“The child carried your lamp through the gate. My report just says ‘rescued’. Where would you begin?”':
-      seen.watch==='rope'?'“I wrote ‘rescued’. The driver wrote ‘held the rope’. Yours is the third account. Where does it begin?”':
-      '“You can call me Sen now. Your first paper is about the south road. Where does your account begin?”']
+      '“My report says I saw a child get rescued. It leaves out the part where that child held the lamp for the driver. Where would you start the story?”':
+      seen.watch==='rope'?'“I wrote that the child was rescued. The driver remembers the child holding the rope. You were there too. Where would you start?”':
+      '“You can call me Sen now. For your first paper, tell me what happened at the south gate on exam night. Where would you start?”']
   ],[['child','With the child’s voice'],['guard','With the empty guard post']]);
   if(key==='starHall:study'&&h.register&&!h.notes)return scene('notes',[
     ['model','A second account',h.register==='child'?'“I drew that.” The student beside you taps two dots on the sketch. “I heard both knocks three minutes before you got there.”':
       h.register==='guard'?'“I drew that.” The student beside you points to the empty post. “I watched its shadow walk all the way to the well.”':
       '“I drew that.” The student beside you flattens the sketch. “This corner was still burning when I found it.”'],
-    ['desk','The margin','“Hold my page flat.” Beneath the scorch mark you can read three bearings. “Copper east, silver west, gold south. Your turn at the sun.”']
+    ['desk','The margin','“Hold the page flat.” Under the scorch mark you find instructions for the brass sun. “Point the copper ring east, silver west and gold south. Give it a try.”']
   ],null,'Copy the bearings');
   if(key==='starHall:orrery'&&h.notes&&!h.aligned)return scene('aligned',[
     ['exam','The brass sun',dialText(h)]
   ],null,'Record the reading');
   if(key==='starHall:altar'&&h.aligned&&!h.oath)return scene('oath',[
     ['crossing','The first oath','“A keeper counts the last traveller twice. Once at the crossing and once at home.” There are two empty sockets beneath the words.'],
-    ['study','Examiner Sen','“I watched the last cart come in. The sun says one person is still outside.” Sen returns your key. “Start at the red post. What would you trust?”']
+    ['study','Examiner Sen','“I saw the last cart come in. The brass sun says we left someone outside.” Sen hands back your key. “Check the red post. What will you look for first?”']
   ],[['people','Count everyone again'],['glass','Test the instrument']]);
 }
 
@@ -115,7 +115,7 @@ export function fieldStop(f){
   // A surviving report with no city handoff needs only Sen's receipt.
   if(m.dispatch)return field('receipt',416.5,193,'Collect','A letter for Ilsa',
     'Choose Collect at the north arch. Take Sen’s letter to Ilsa.',[
-      ['letter','Examiner Sen','“I sent your report ahead.” Sen presses her seal into the wax. “Take this to Ilsa at the city register. Make sure the handwriting matches mine.”']
+      ['letter','Examiner Sen','“I sent your report ahead.” Sen seals the letter. “Give this to Ilsa, the city registrar. Ask her to compare my handwriting with the copy she received.”']
     ],null,'Take the letter');
   const leg=fieldLeg(f);
   if(leg===0)return field('soundPost',418.2,196.5,'Sound','The silent post',
@@ -126,15 +126,15 @@ export function fieldStop(f){
   if(leg===1)return field('wellTest',415.4,205.5,'Compare','The seventh shadow',
     'Choose Compare at the ward well south of the post. Watch the bucket’s shadow.',[
       ['river','At the well','The bucket hangs motionless. Two shadows lie across the water. '+(h.wardLab?'You grip the handle. There it is again. The tug from Hana’s end of the wire.':'You take the handle.')],
-      ['river','You','The counting cord is taut. A nick in the rim catches your thumb where Leo once held the handle. What will you try?']
+      ['river','You','The cord pulls tight. Your thumb finds the nick Leo left in the handle. How will you tell which shadow belongs to the bucket?']
     ],[['slack','Let the rope go slack'],['shade','Cover the reflected sun']]);
   if(leg===2)return field('echo',416.6,199.7,'Mark','A mark in the lane',
     'Choose Mark in Chalk lane north of the well. '+(h.record?'Keep the rubbing for Sen.':
       h.laundry?'Optional · Check the infirmary book for a matching slip.':
       h.intake?'Optional · Check the washhouse linen for a matching stitch.':
       'Optional · Compare the infirmary book with the washhouse linen.'),[
-      ['model','Under the paving',m.wellTest==='slack'?'The rope went slack. The line on the stones stayed tight. You take a stick of chalk from your pocket.':m.wellTest==='shade'?'The reflection vanished. The white line underneath it stayed. You follow it back up the lane.':'A white line runs from the well to the middle of the lane. You kneel to take a rubbing.'],
-      ['study','The second mark','Two knocks run up the teeth of the key. The chalk creeps north. Under the College arch, a brass plate shows through the paving. Someone knocks again.']
+      ['model','Under the paving',m.wellTest==='slack'?'The rope went slack, but the white line on the stones didn’t move. You reach for your chalk.':m.wellTest==='shade'?'The reflection vanished. The white line underneath it stayed. You follow it back up the lane.':'A white line runs from the well to the middle of the lane. You kneel to take a rubbing.'],
+      ['study','The second mark','You feel two knocks through the key. The chalk line spreads north and stops at a brass plate beneath the college arch. Another knock comes from below.']
     ],null,'Keep the rubbing');
   const report=field('dispatch',416.5,193,'Report','Your first field report',
     m.archive?'Choose Report at the north arch to tell Sen what happened.':
@@ -142,10 +142,10 @@ export function fieldStop(f){
       f.archiveCheckpoint?.stage==='shelf'?'Choose Report at the north arch to resume at the fourth shelf.':
       'Choose Report at the brass plate under the north arch to open the stair.',[
       ['letter','Examiner Sen',m.archive==='paper'?'“You lost the rubbing?” Sen opens the register. A wet copy is drying between the pages. “You’ve been downstairs less than a minute.”':
-        m.archive==='cuff'?'Sen catches your bare wrist. “I heard you calling from below.” A scrap of your cuff slides under the door. “You were already standing here.”':h.register==='child'?'“You took the child’s word for it.” Sen lays your rubbing beside the first account. “Two knocks. Now we have them in your hand, too.”':h.register==='guard'?'Sen folds your rubbing along the line of the empty post. “Look where the shadow ends.” The two marks meet under the school.':'Sen spreads the rubbing across her desk. “Show me where you heard it.”'],
+        m.archive==='cuff'?'Sen catches your bare wrist. “I heard you calling from below.” A scrap of your cuff slides under the door. “You were already standing here.”':h.register==='child'?'“You believed the child about the knocks.” Sen sets your rubbing beside the first sketch. “Look. The same two marks on both.”':h.register==='guard'?'Sen folds your rubbing along the line of the empty post. “Look where the shadow ends.” The two marks meet under the school.':'Sen spreads the rubbing across her desk. “Show me where you heard it.”'],
       ['letter','Examiner Sen',h.register==='child'?
-        '“You began with the child’s voice. Now it knows yours.” Sen seals a page for Ilsa, the city registrar. “What should she listen for when she opens this?”':
-        h.register==='guard'?'“An empty post. A shadow at the well. Tell Ilsa what you can swear to.” Sen holds her pen above the report for the city register.':
+        '“You started with the child’s voice. Now whatever’s down there knows yours, too.” Sen seals a letter for Ilsa, the city registrar. “What should I warn her about?”':
+        h.register==='guard'?'“You found an empty guard post and a shadow at the well.” Sen uncaps her pen. “What did you see for yourself? That’s what Ilsa needs to know.”':
         '“Start with what you saw for yourself.” Sen holds her pen above the report. “What should I write to Ilsa?”']
     ],[['sound','Two knocks beneath the school'],['line','A shadow without a body']]);
   if(m.archive==='paper'||m.archive==='cuff'){
@@ -156,7 +156,7 @@ export function fieldStop(f){
       : '“Ask me something it couldn’t know.” You ask what she did when the child called. She takes out her watch. It’s still stopped at the minute she ended the exam.']);
   }
   if(h.record==='seal')report.lines.at(-1)[2]='Sen locks the two slips in her desk. “Daniel was with me at the gate when that seventh strip was signed. I’ll take his statement. What should Ilsa check at the city register?”';
-  if(h.record==='copy')report.lines.at(-1)[2]='“You left out the children’s names. Good. We know what it does with a name.” Sen copies the single stitch for Ilsa. “What else should she look for?”';
+  if(h.record==='copy')report.lines.at(-1)[2]='“Good. You kept the children’s names out of the report. The ink can’t copy what it can’t see.” Sen sketches the single stitch. “What else should Ilsa check?”';
   return report;
 }
 
@@ -189,11 +189,11 @@ export function counterfoil(f,key){
   const other=linen?h.intake:h.laundry;
   const lines=[linen?
     ['knot','The clean edge','Inside the fold is Elena’s laundry tally for the night of the exam. Six bundles out. Six back. Each strip has two blue stitches.']:
-    ['study','The last column','Six children sent home. Daniel signed for every one. A seventh strip sticks to the binding. '+(h.inkRoom?'You hold it over the first slip, as Kei taught you. Daniel’s signature runs backwards.':'His name is on that one too, backwards.')]];
+    ['study','The last column','The book lists six children who went home. Daniel signed for all six. A seventh slip is stuck to the binding. '+(h.inkRoom?'You hold it over the first slip, as Kei taught you. Daniel’s signature runs backwards.':'His name is on that one too, backwards.')]];
   if(h.record){
     lines.push(['letter','Your copy',h.record==='seal'?'The originals are safe. Even through the paper you can feel the stitches.':h.record==='copy'?'You left the names out. A single blue stitch marks the place in your book.':'You have already compared both slips for Sen.']);
   }else if(other){
-    lines.push(['letter','The seventh strip','Hold the slips to the light. The seventh has one stitch. Somebody copied the front without ever seeing how Elena finishes a hem. What will you take to Sen?']);
+    lines.push(['letter','The seventh strip','You hold the slips to the light. The seventh has one blue stitch. Elena always sews two, but you can only see the second from the back. Someone copied the front. What will you take to Sen?']);
   }else{
     lines.push(linen?
       ['study','A torn counterfoil','Each strip has a matching half in the intake book. The infirmary is across the lane, east of the well.']:

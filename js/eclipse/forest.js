@@ -210,7 +210,7 @@ export const trail=[
     ['spoon','The first toll','The bell rings in your hand. It only rings when the ground begins to open. You tie it to your belt. Up the path, every dish in the cottage breaks at once.']
   ]},
   {...point(441.9,216.5),title:'Find the buried sword',hint:'Go back past the lamp to the red banners.',action:'Search for the sword',lines:[
-    ['breach','Beneath the cottage','The floor has opened. Elias stands knee-deep in darkness, holding the two edges of the breach together. One strand of it reaches for your shadow.'],
+    ['breach','Beneath the cottage','The floor has split open. Elias stands waist-deep in the breach, trying to pull it shut. Something reaches out of the dark for your shadow.'],
     ['knot','Elias','“It’s come for you. Run for the red banners. My sword is buried there. If anything follows, cut the part that touches the ground.”'],
     ['escape','A promise to Elias','His hands are shaking. You have time to say one thing.'],
     ['cairn','Daybreak','He pulls the darkness off your heels and falls with it. By dawn the breach has sealed from below. Elias gave his life to close it.']
@@ -221,7 +221,7 @@ export const trail=[
   ]},
   {...point(439.5,210.5),title:'Return to the lamp',hint:'Take the safe road back to the light.',action:'Carry the flame',lines:[
     ['slash','Eclipse','You remember his words. Cut where it touches the ground. The last stroke leaves a black line edged in white. The shade comes apart. The grass beneath it stands uncut.','lowerSteel'],
-    ['bank','A record only you can see','Affinity · Eclipse. Growth limit · ∞. You close your eyes. The writing is still there.']
+    ['bank','A record only you can see','Only you can see the words. “Your magic is called Eclipse. It has no known limit.” Even with your eyes shut, you can read them.']
   ]},
   {...point(440.5,201.9),title:'Prepare for winter',hint:'Go to the cottage steps. Rest when you’re ready to turn fifteen.',action:'Walk back to the cottage',lines:[
     ['tea','Two places at the table','You set out two cups before you remember. You pour his tea into a flask and carry it to the road.'],
@@ -232,27 +232,27 @@ export const trail=[
     ['ravine','The old logging road','A woman shouts for help far down the logging road, toward the south meadow. You know how far away she is. You’ve paced that road in the dark a hundred times.']
   ]},
   {...point(439.5,243),title:'Protect the Arlens',hint:'Dodge the wolf’s lunge, then strike back.',action:'Intercept the wolf',lines:[
-    ['rescue','At the crossing','A couple struggle across the bridge. A glassback is closing on them. On your side of the ravine a wolf has caught the scent of blood.'],
-    ['rescue','Elena','“Daniel, let go of the pack. I can carry you or I can carry the roots.”'],
-    ['rescue','Daniel','“That’s two months of rent.”'],
-    ['rescue','One clean cut','Both travelers have cleared the last plank. Drop the span behind them and the clinic loses its winter road. Cut the pack loose and the beast will follow the medicine over the edge.','carry'],
+    ['rescue','At the crossing','Two travelers are struggling across the bridge. A beast called a glassback is chasing them. On your side, a wolf has picked up the scent of blood.'],
+    ['rescue','Elena','“Daniel, drop the pack! I can carry you or the medicine. I can’t carry both.”'],
+    ['rescue','Daniel','“Elena, those roots would pay our rent for two months.”'],
+    ['rescue','One clean cut','They’re across! Cut the bridge and the clinic loses its winter road. Cut Daniel’s pack loose and the glassback will chase the medicine into the river.','carry'],
     ['broken','The crossing','The bridge gives way behind the couple. The river takes the glassback. The fever root is safe. You can cross on the old stones, but the clinic cart must go a day out of its way.','carry']
   ]},
   {...point(440.5,201.9),title:'Bring them to shelter',hint:'It is a long walk back up the logging road. Follow the lamp home. Choose Inside to warm the Arlens, or Shelter to continue.',action:'Lead the way home',lines:[
     ['splint','After the fight','The wolf falls. You cut a straight branch and lay it alongside Daniel’s leg. He grips your sleeve to steady himself.'],
     ['splint','Elena Arlen','“I’m a healer. Who taught you to splint a leg like that?”'],
-    ['home','You','“He used to live up there. If you can get him to the lamp, I can get us the rest of the way.”']
+    ['home','You','“Elias taught me. He lived in that cottage. Help Daniel to the lamp and I’ll get us the rest of the way home.”']
   ]},
   {...wash,verb:'Supper',title:'Find the Arlen washhouse',hint:'Find the west clothesline. Choose Inside and speak to Lily, or Supper to continue.',action:'Travel to Aozora',lines:[
     ['tea','The third morning','You set out three cups without thinking. Outside, Daniel has fixed the latch on the north window. He had to do it sitting down.'],
     ['ticket','Daniel','“Elena and I have three children. We share two rooms over a washhouse in Aozora. I’ve been trying to work out how to ask you to come home with us.”'],
-    ['ticket','You','“Have you counted the meals?”'],
-    ['ticket','Elena','“Yes. It’ll be tight. You’re allowed to come anyway.”'],
+    ['ticket','You','“Do you have enough to feed one more?”'],
+    ['ticket','Elena','“It’ll be tight. We’ve talked it over. We want you with us.”'],
     ['city','The road to Aozora','You lock the cottage and put the key in your pocket. The Arlens wait beside the lamp until you’re ready. Beyond the city gates, Ilsa keeps the register of new arrivals.']
   ]},
   {...clinic,verb:'Deliver',title:'Deliver the linen',hint:'Walk south to the white cross. Elena needs fresh sheets.',action:'Take the basket',lines:[
-    ['supper','Lily','“Five.” Lily counts the spoons again. “Oh. We need six.” Leo slides his bent spoon over to you. “Keep it. It gets the corners.”'],
-    ['desk','Amelia','“Mum. You gave away my desk.” You offer to work on the floor. She moves her books to one side. “Now I sound awful. Sit down.”'],
+    ['supper','Lily','“Five spoons,” Lily says. “Oh! We need six.” Leo slides his bent spoon over to you. “You can have mine. It gets the last bit out of the bowl.”'],
+    ['desk','Amelia','“Mum, that’s my desk!” You offer to work on the floor. Amelia looks down at her books. “Oh. I didn’t mean that.” She clears a space. “Here, sit by me.”'],
     ['stairs','Your first morning','Amelia sets a basket by your boots. “Clean linen to the infirmary. You carry one handle. I’ll take the other.”']
   ]},
   {...well,verb:'Draw',title:'Draw clean water',hint:'Find the blue-roofed well southwest of the infirmary.',action:'Go to the well',lines:[
@@ -261,32 +261,32 @@ export const trail=[
   ]},
   {...clinic,verb:'Pour',title:'Bring water back to the ward',hint:'Return to the infirmary with Leo.',action:'Carry the pitcher',lines:[
     ['river','A pair of hands','You press down on the handle. Leo throws his whole weight on the other end. Water spatters both your boots.'],
-    ['siblings','Leo','“Do you have to go back when Dad can walk?” You tell him you don’t know. He takes the heavy side of the pitcher.']
+    ['siblings','Leo','“When Dad can walk again, do you have to go back to the forest?” You tell Leo you don’t know. He takes the heavy side of the pitcher.']
   ]},
   {...wash,verb:'Sign',title:'A place at the table',hint:'Meet the registrar at home. Choose what to put on the form.',action:'Go home together',lines:[
     ['tea','The last cup','The boy drinks. Elena sits beside you until the fever breaks. She never once asks whether you can pay for supper.'],
     ['form','Elena','“The registrar is at our house. We asked about fostering you. If you’re ready, she’ll need to hear it from you.”']
   ]},
   {...yard,verb:'Study',title:'Study with Amelia',hint:'Choose Study at the red post across from home. Amelia has the practice ribbons.',action:'Begin school · Age 16',lines:[
-    ['form','The registrar','“You keep your own name. No one here can take it. Tell me what you want written under family.”'],
+    ['form','The registrar','“You’ll keep your name whatever you decide. What would you like me to write here, under ‘Family’?”'],
     ['table','Daniel','“Then that’s what goes down.” He passes the pen to you first.'],
     ['study','Your sixteenth birthday','Amelia has ruled a line down the middle of the desk. On your half lies a diagram of the ward posts. “Show me where the spell ends.”']
   ]},
   {...wash,verb:'Report',title:'Bring your marks home',hint:'Return to the washhouse for results day.',action:'Try the ward',lines:[
-    ['model','The school yard','Amelia winds two red ribbons around the practice post. “One for the road. One for the people behind you.”'],
+    ['model','The school yard','Amelia ties two red ribbons to the post. “Imagine the road lies between these two marks. The blue knot is someone you’re trying to protect.”'],
     ['binding','Amelia','“Two cuts. Stop at the blue knot. We can’t afford a third ribbon.”']
   ]},
   {...clinic,verb:'Help',title:'Earn the examination fee',hint:'Take a winter shift at the infirmary before you turn eighteen.',action:'Take the winter shift · Age 17',lines:[
     ['desk','A year of shared evenings','You work mornings downstairs. At night Amelia quizzes you on the road wars. The loser folds the sheets.'],
     ['letter','First in the district','Mathematics 100. History 98. Practical wards 99. “You lost two marks arguing with a dead general,” Amelia says. “Worth it.”'],
-    ['tuition','Aetheris College of Magic','An enclosure lists the archive holdings. Your finger stops at “Crossing register, original copy.” Elias never knew who wrote the last entry. At Aetheris you could ask to see it. The invitation is for next spring. There is one place with tuition, lodging and books paid in full.']
+    ['tuition','Aetheris College of Magic','The invitation lists a prize for one student. Aetheris will pay for lessons, a room and books. Then you spot a familiar title in the archive list. The original crossing register. You could finally find out who wrote that last entry.']
   ]},
   {...gate,verb:'Exam',title:'Sit the scholarship exam',hint:'Follow the street north to the twin spires of Aetheris.',action:'Go to Aetheris · Age 18',lines:[
     ['kitchen','The night shift','You change dressings, carry water and scrub the stone floor. Elena ties your last wages into a handkerchief.'],
     ['boots','Your eighteenth birthday','Inside are the exact coins for the examination fee and Elias’s old pencil. Daniel has sharpened it with his pocketknife. “Don’t chew the good end.”']
   ]},
   {...well,verb:'Signal',title:'Signal the last cart',hint:'Return to the well first. Leave a light for those who follow.',action:'Take the practical',lines:[
-    ['academy','Aetheris · Examiner Sen','“The written paper is over. You have twelve minutes to bring everyone inside a failing ward.”'],
+    ['academy','Aetheris · Examiner Sen','“Pens down. The protective spell around the town is failing. You have twelve minutes to get everyone inside.”'],
     ['model','The logging bridge','The model on the table is the crossing where you met the Arlens. “Five hundred residents. One in five awakens. How many mages can you put on the wall?”'],
     ['exam','Examiner Sen','“Seven trained wardens. Two are ill. The rest must hold the road.”'],
     ['model','Your practical','“Leave a signal for the last cart at the well. Then close the ward at the school post. Seal it too early and the people outside are stranded.”']
@@ -481,12 +481,12 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
       line=state.slack?(state.tableAge===12?'You give him time to put the kettle down. Across the clearing, the kitchen light sinks below the sill.':
         state.tableAge===7||state.practiced?'You keep a little loop round your finger, the way he does. The kitchen light sinks below the sill.':
         'The loose end rests in your palm. Across the clearing, the light sinks below the sill.'):
-        state.practiced?'Your fingers stay curled around the thread. At the kitchen table he had made you practise until you could feel it with your eyes shut. “That’s me saying I heard you.”':
+        state.practiced?'You hold the thread and remember practising at the kitchen table, eyes shut. You can almost hear Elias. “That’s me saying I heard you.”':
         'You keep your hand still in case there’s more. Across the clearing, the light in the cottage window drops below the sill.';
     if(part.id==='farewell'&&!state.response&&state.signalled&&state.line===0&&state.dawn?.sillReply)
-      line='Two knocks on the sill. “There you are.” You wait for him to say it again. The thread lies still across your fingers.';
+      line='At the window, you knocked twice and Elias said, “There you are.” You wait to hear it again. The thread lies still across your fingers.';
     if(part.id==='farewell'&&!state.response&&state.signalled&&state.line===1)
-      line='Through the window you see the gold seal buckle. A black strand has caught your shadow. Elias winds it round his hands and steps down into the breach.';
+      line='Through the window you see the golden seal give way. Something black has caught your shadow. Elias wraps it around his hands and steps down into the breach.';
     if(part.id==='farewell'&&!state.response&&state.slack&&state.line===2)
       line='The ground closes. Dawn catches on a single strand of red wool across your palm.';
     if(part.id==='farewell'&&state.response){
@@ -511,11 +511,11 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
       if(state.step===5&&state.line===0&&m.peel===3)line+=' The smell of orange peel still clings to your fingers.';
     }
     if(state.edition===1){
-      if(state.step===0&&state.line===0)line='The kings dug until they broke through to another world. They fought together against what climbed out. Then they fought each other for the last bridge home.';
-      if(state.step===0&&state.line===1)line='For sixty winters the keepers had sworn to turn no one away. At the bridge your mother wrapped you in blue wool and put you in the arms of a keeper named Elias.';
+      if(state.step===0&&state.line===0)line='Miners broke through to another world. The kings joined forces to fight the creatures that came out. Then they fought each other over the last bridge home.';
+      if(state.step===0&&state.line===1)line='When the wars ended, the road keepers swore to turn no one away. At the bridge your mother wrapped you in blue wool and handed you to a keeper named Elias.';
       if(state.step===0&&state.line===2)line='“Why leave the lamp on?” you asked. “Your parents died drawing a monster away from that bridge,” Elias said. “The lock is for monsters. The lamp is for anyone running from them.”';
       if(state.step===0&&state.line===3)line='You’re twelve now. In all the years Elias Veyr, the exiled magician, has raised you, he’s never let that flame go out. Tonight you’re late back from the snares. The lamp is dark.';
-      if(state.step===2&&state.line===1)line='“It’s come for you. I have to close the fold from underneath. My sword is buried by the red banners. If it follows you, cut the part that touches the ground.”';
+      if(state.step===2&&state.line===1)line='“It’s after you. I have to seal the breach from below. My sword’s buried by the red banners. If it follows you, cut where its shadow meets the ground.”';
       if(state.step===4&&state.line===1)title='Eclipse';
       const m=state.seen||{};
       if(state.dawn&&state.step===1)[image,title,line]=lampLines[state.line];
@@ -541,7 +541,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
     if(state.step===7&&state.line===4&&state.rescue==='straps'){
       image='roots';line='The straps part. The glassback plunges after the pack. The clinic still has its road. Daniel watches two months of rent disappear into the rapids.';
     }
-    if(state.step===9&&state.line===3&&state.rescue==='straps')line='“We lost the harvest. I can take night shifts. You’re allowed to come anyway.”';
+    if(state.step===9&&state.line===3&&state.rescue==='straps')line='“We lost the harvest, but I can work nights. There’s still a place for you at our table.”';
     if(state.step===1&&state.line===1&&state.bell==='read'){
       image='notches';title='Inside the rim';
       line='Your name in your mother’s hand. Below it, fresh scratches in the brass. “I moved it so you’d hear it before you reached the house. Run for the birches. E.”';

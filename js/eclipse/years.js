@@ -4,8 +4,8 @@ const years = [
     id:'cuffs', age:12, x:414.5, z:196.5, verb:'Fit', title:'Room to grow',
     hint:'Choose Fit outside the washhouse. Lily is letting out the cuffs of your old coat.',
     lines:[
-      ['stairs','Elena','“Hold your arms out. Look here. Three rows of green, and he never used the same thread twice.”'],
-      ['knot','Lily','“Elias left you three inches.” She smiles. “I could let one out now. Want me to hide the old holes?”']
+      ['stairs','Elena','“Hold out your arms. See these three rows of stitches? Elias picked a different green for each one.”'],
+      ['knot','Lily','“He left three inches of cloth folded inside.” Lily turns the cuff over. “Shall I keep his stitches showing or cover them with blue?”']
     ],
     choices:[['green','Keep the green stitches'],['blue','Sew a blue border']]
   },
@@ -14,7 +14,7 @@ const years = [
     hint:'Meet Daniel at the red post east of home. Choose Mend to fix the bucket handle.',
     lines:[
       ['desk','The next winter','The grip splits on the way home. You lift the pail onto Daniel’s bench. Last winter you had to ask him to do it.'],
-      ['desk','Daniel','“Try my rasp. See those grooves? Your fingers wore them into the wood.” Leo lays his hand in them. A perfect fit.']
+      ['desk','Daniel','“See those grooves? You wore them into the handle.” Leo tries the grip. His fingers fit perfectly. Daniel offers you his rasp.']
     ],
     choices:[['pair','Carve a second grip for Leo'],['wrap','Wrap the split wood with Daniel']]
   },
@@ -23,7 +23,7 @@ const years = [
     hint:'Go south to the well. Choose Trace beside Amelia to follow the ward marks.',
     lines:[
       ['river','The following summer','You cross the paving in eight strides. It used to take ten. Your scar prickles as the bucket passes the last stone.'],
-      ['model','Amelia','“Stand still. Your shadow crossed the ward. Your feet haven’t moved.” Amelia reaches for her chalk. “Where did it stop?”']
+      ['model','Amelia','“Look at your feet. You’re standing still, but your shadow just crossed the ward line.” Amelia grabs her chalk. “Where did it stop?”']
     ],
     choices:[['chalk','Chalk the edge with Amelia'],['leo','Call Leo back from the edge']]
   },
@@ -32,8 +32,8 @@ const years = [
     hint:'Meet Lily in the lane north of the well. Choose Unfold to let out the last inch of your cuff.',
     lines:[
       ['knot','Lily','“Last inch.” She lets out the cuff. “We’ll have to make you a new coat next year.”'],
-      ['table','Elena','“When you came here, I promised you could choose at fifteen. Daniel and I would like to be your foster parents.”'],
-      ['table','Elena','“The registrar’s at the washhouse. Come home when you’re ready.” She squeezes your hand. “Whatever you decide, it’s your turn to peel the potatoes.”']
+      ['table','Elena','“You’re fifteen now. Remember what we talked about when you moved in? Daniel and I would love to be your foster parents. You get to decide.”'],
+      ['table','Elena','“The registrar’s waiting at the washhouse. Take your time.” She squeezes your hand. “Whatever you decide, it’s still your turn to peel the potatoes.”']
     ],
     action:'Walk home'
   }
@@ -42,23 +42,23 @@ const years = [
 // Shown after committing the choice. These are not new saved page indices.
 export function yearReply(id,answer){
   if(id==='span'){
-    if(answer==='28')return ['model','Amelia','“Twenty-eight. Look where the last knot falls.” Amelia pulls the ribbon tight. “Right on the post.”'];
-    if(answer==='32')return ['model','Amelia','“Thirty-two would put the last post in somebody’s kitchen.” She grins. “Go down to the well. Leo’s been dying to teach this bit.”'];
+    if(answer==='28')return ['model','Amelia','“Twenty-eight paces. Seven gaps of four.” Amelia stretches the ribbon out. “Look where the last knot lands. Right on the eighth post.”'];
+    if(answer==='32')return ['model','Amelia','“Thirty-two? That puts the last post in somebody’s kitchen.” Amelia grins. “Go see Leo at the well. He’ll show you where those extra four paces came from.”'];
   }
   if(id==='correction'){
-    if(answer==='seven')return ['model','Leo','“Seven gaps. Four paces each. Twenty-eight!” He looks down at his boots. “Did I make a good post?”'];
-    if(answer==='rope')return ['model','Leo','“Pull it tight. There!” Seven lengths, twenty-eight paces. “Leave the wrong answer in. Otherwise how will they know I helped?”'];
+    if(answer==='seven')return ['model','Leo','“Seven gaps times four paces. Twenty-eight!” Leo looks down at his boots. “Did I make a good post?”'];
+    if(answer==='rope')return ['model','Leo','“Pull it tight. There! Seven lengths of four paces. That’s twenty-eight.” Leo grins. “Leave your first answer in. How else will they know I helped?”'];
   }
   if(id==='handle'){
     if(answer==='pair')return ['desk','Leo','“This side’s mine.” He lifts his end. “When I’m as big as you, whose hand goes here?”'];
     if(answer==='wrap')return ['desk','Daniel','“Now pull against me. There.” He lets go first. The binding holds. “I’ll take this one to work tomorrow.”'];
   }
   if(id==='homework'){
-    if(answer==='six')return ['ward-plan','Amelia','“Six gets us here.” You fit a spare peg at your end. “I forgot the one under my feet too. Come on. Let’s try it at the red post.”'];
-    if(answer==='seven')return ['ward-plan','Amelia','“Seven.” She fits the last peg. “I only had six until you counted yours. Bring the thread. We’ll try it at the red post.”'];
+    if(answer==='six')return ['ward-plan','Amelia','“Six is the number of gaps. What about the post we started from?” You add a seventh peg. Amelia smiles. “I missed that one too. Let’s try it in the yard.”'];
+    if(answer==='seven')return ['ward-plan','Amelia','“Seven! One to start, then six more.” Amelia fits the last peg. “I almost forgot the one we’re standing by. Bring the thread to the red post.”'];
   }
   if(id==='shadowMark'){
-    if(answer==='chalk')return ['river','Amelia','“It stopped here.” The chalk stays white as the shadow draws back. “I’ll check the mark again at dawn.”'];
+    if(answer==='chalk')return ['river','Amelia','“Here. Right here.” Amelia marks the stone with chalk. Your shadow shrinks back from the line. “I’ll check again at dawn.”'];
     if(answer==='leo')return ['river','Leo','“I’m here.” He takes your hand. A second voice in the well whispers his name.'];
   }
 }
@@ -104,7 +104,7 @@ export function yearStop(f){
     'Eight strides to the well. It used to take ten. At the last stone your scar prickles. Amelia drops her slate.'];
   if(s.id==='place')lines[0]=['knot','Lily',
     (f.seen.cuffs==='blue'?'The blue border has faded to grey. ':f.seen.cuffs==='green'?'Three green seams, worn almost white. ':'Lily turns back your cuff. ')+
-    '“Last inch.” Lily lets out the cuff. “Three winters already. Mum’s been waiting for you to turn fifteen.”'];
+    '“That’s the last inch.” Lily unfolds the cuff. “Three winters with us already. Mum wants to talk to you about the papers.”'];
   // Keep the saved line indices intact, even if the player left mid-scene.
   if(s.id==='handle'&&f.roadWatch?.iron?.cart){
     const line=lines[1];
@@ -126,8 +126,8 @@ export const replies=[
 ];
 export const answers={
   accept:['Daniel','“Good.” He signs so fast the ink spatters. “Oh, damn.” You press your thumb into the blot. He presses his beside it.'],
-  time:['Elena','“Of course.” She puts the form away. “I’ll let you bring it up next.” Daniel slides you a bowl of soup.'],
-  elias:['Daniel','“I wish I could ask him.” He touches your cuff. “I know he left enough cloth for you to grow up in.” You ask him to write Elias’s name beside theirs.']
+  time:['Elena','“Of course.” Elena puts the form away. “If you ever want to talk about it, just ask.” Daniel slides you a bowl of soup.'],
+  elias:['Daniel','“I wish we could ask Elias, too.” Daniel touches your cuff. “He made sure you’d have room to grow.” You ask Daniel to write Elias’s name beside theirs.']
 };
 export const familyMemory={
   accept:'Two thumbprints in the ink. Daniel’s and mine.',
@@ -154,15 +154,15 @@ export function familyLine(f){
   if(f.step===14&&f.line===1&&Object.hasOwn(answers,f.family))return ['table',...answers[f.family]];
   if(!f.seen?.place)return;
   if(f.step===14){
-    if(f.line===0)return ['table','Elena','Elena sets the pen between you. “Your name stays yours. May we put ours beside it as your foster parents?”'];
-    if(f.line===1&&!['both','arlen'].includes(f.family))return ['table','Elena','“The chair is yours either way.” She nudges the sixth bowl across the table.'];
+    if(f.line===0)return ['table','Elena','Elena sets the pen between you. “You’ll keep your own name. Would you like Daniel and me to sign here as your foster parents?”'];
+    if(f.line===1&&!['both','arlen'].includes(f.family))return ['table','Elena','“You’ll always have a place here.” She slides the sixth bowl across the table.'];
     if(f.line===2)return ['study','Your sixteenth birthday',
       (f.family==='time'?'The form is still in the drawer. Your coat hangs beside Leo’s. ':f.family==='elias'?'Three names inside your new coat. ':f.family==='accept'?'Daniel still has ink on his thumb most mornings. ':'Elena puts a parcel by your bowl. ')+
-      'Amelia slides a ward diagram across the desk. “Show me where the spell ends.”'];
+      'Amelia slides a drawing of the ward posts across the desk. “Trace the spell with your finger. Where does it end?”'];
   }
-  if(f.step===15&&f.line===0&&!['chalk','leo'].includes(f.seen.shadowMark))return ['model','Amelia','She knots the ribbons to the post. “Watch my hands. The red ribbon moves in the wind. The blue knot stays put.”'];
+  if(f.step===15&&f.line===0&&!['chalk','leo'].includes(f.seen.shadowMark))return ['model','Amelia','“Watch my hands.” Amelia ties two red ribbons to the post. “See the blue knot between them? That’s how far your blade can go.”'];
   if(f.step===15&&f.line===0)return ['model','Amelia',f.seen.shadowMark==='chalk'?
-    '“Remember the chalk at the well? Your shadow stopped right here.” She ties a blue knot between two red ribbons.':
-    '“Remember how Leo stopped when you called out at the well? Let’s see if we can stop the blade that close.” She ties two ribbons to the post.'];
+    '“Remember the chalk line at the well? Your shadow stopped exactly there.” Amelia ties a blue knot between the red ribbons. “Let’s see if your blade can do the same.”':
+    '“Remember how Leo stopped at the edge of the well when you called out? Let’s see if you can stop your blade that quickly.” Amelia ties two ribbons to the post.'];
   if(f.step===18&&f.line===1)return ['model','The logging bridge','You recognize the crossing where Daniel fell. “Five hundred residents. One in five awakens. How many mages can you put on the wall?”'];
 }

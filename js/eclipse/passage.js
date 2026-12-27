@@ -19,32 +19,32 @@ export const SNARE=[461,204];
 const rainStops=rainTrail(stop), roadStops=longRoad(stop);
 const stops={
   0:stop('snare',SNARE[0],SNARE[1],'Inspect','Check the last snare','The last snare is set on the east hunting path, a long way from home. Tap the hare, or use Inspect.',[
-    ['bank','A loop of copper','The wire tightens when the hare moves. Black ice crawls up the road. Do you untwist the loop here, or lift it clear and follow the tracks?']
+    ['bank','A loop of copper','The wire cuts into the hare’s leg. Black ice spreads along the path. Will you take time to undo the snare or lift the wire and follow the trail?']
   ],null,[['free','Open the loop'],['track','Lift the wire and follow the frost']]),
   1:stop('measure',441.6,206,'Touch','Find the twelfth notch','Touch the red post halfway between the lamp and the cottage.',[
     ['crossing','The night you were born','You know this sound. Your father once pressed the bell into Elias’s hand. “They follow the ringing. If anyone can teach a bell to lie, it’s you.”'],
-    ['bell','A hundred bells','Elias made it ring in a hundred places at once. He carried you away through the shallows. Your parents took the only road that still had a bell of its own.'],
+    ['bell','A hundred bells','Elias made the bell ring in a hundred places at once. He carried you through the shallows while your parents ran east to draw the Hunter away.'],
     ['boots','Age seven · At the window','“You could have told me they were coming back.” Elias set your boots by the fire. “Then you’d have sat by that window every night.”'],
     ['measure','This morning · Elias','He stretched a piece of thread from the ground to the top of your head. “Twelve,” he said. “One more winter and we’ll need a taller post.”'],
     ['river','The walk','“When you were small, I used to put you inside my coat and walk the length of the river.” You asked if you cried that much. “No. I liked the walk.”'],
     ['knot','Now · The red post','His measuring thread is still here. It runs from the newest notch to the cottage. As you touch it, the line pulls tight.']
   ],'Follow the thread'),
   2:stop('farewell',439.5,210.5,'Turn','Escape to the birches','Run back to the lamp. Look back when the thread goes slack.',[
-    ['escape','The length of the clearing','You pass the post. The thread burns across your palm. At the birches you feel him give it two little tugs. The old signal for safe.'],
-    ['breach','Elias Veyr','You turn. The thing beneath the house has your shadow in its teeth. Elias lets go of the doorframe with his last free hand and pulls the thing down with him.'],
-    ['cairn','Dawn','The ground closes. For a long time you stand with the loose end in your hand. You tug twice. Nothing comes back.']
+    ['escape','The length of the clearing','The thread burns across your palm as you run. At the birches you feel two gentle pulls. Elias is telling you he’s safe.'],
+    ['breach','Elias Veyr','You turn back. The creature under the cottage has your shadow in its teeth. Elias lets go of the doorframe and drags it down into the breach with him.'],
+    ['cairn','Dawn','The ground closes over Elias. You tug twice and wait. The thread hangs loose in your hand.']
   ],null,[['wrist','Tie the thread to your wrist'],['wick','Weave it into the lamp wick']]),
   8:stop('rest',439.5,210.5,'Steady','Rest Daniel at the lamp','Guide the Arlens north to the wayside lamp.',[
     ['splint','At the wayside lamp','Daniel’s good knee buckles. You catch him. “How far now?” Behind him Elena has started counting the seconds between his breaths.']
   ],null,[['song','Count the steps with him'],['shoulder','Put his arm around you']]),
   10:stop('linen',416.6,199.7,'Sort','Sort the linen with Amelia','Take the basket to the middle of the street.',[
-    ['stairs','Amelia','“Two blue crosses for the fever beds. One for the kitchen. I’d rather be building bridges. Don’t tell Dad.”']
+    ['stairs','Amelia','“Sew two blue crosses on the sheets for fever patients. One on the kitchen cloths.” Amelia sighs. “I’d rather build bridges. Don’t tell Dad.”']
   ],null,[['bridge','Ask her to draw you a bridge'],['trade','Trade sewing for help with maths']]),
   14:stop('homework',416.6,199.7,'Study','Measure the school ward','Meet Amelia north of the well. Count the posts for your first school assignment.',[
-    ['ward-plan','Amelia','“Happy sixteenth.” Amelia makes room for you. “Our first ward runs thirty paces. A post at each end and one every five paces. How many do we need?”']
+    ['ward-plan','Amelia','“Happy sixteenth! We need posts to hold up a protective spell called a ward. The line’s thirty paces long. A post at each end and one every five paces. How many posts?”']
   ],null,[['six','Six posts'],['seven','Seven posts']]),
   16:stop('shift',415.4,205.5,'Fill','Start the night shift','Fill the copper kettle at the well before reporting to Elena.',[
-    ['kitchen','The winter rota','You count the nights on Elena’s rota. If you take every shift until spring, you can afford the exam. Someone has added a second name under yours in familiar, spidery writing.'],
+    ['kitchen','The winter rota','You’ll need every night shift until spring to pay the exam fee. Someone has signed up beside you. You’d know Amelia’s crooked handwriting anywhere.'],
     ['desk','Amelia','“Of course I’m coming. If you get in, I get the whole desk.” She takes the other handle, just as she did on your first morning here.']
   ],'Carry the kettle'),
   17:stop('fee',414.5,196.5,'Collect','Collect the exam fee','Collect your wages from Daniel at the washhouse before the exam.',[
@@ -53,14 +53,14 @@ const stops={
     ['ticket','Daniel','He tips your wages into your palm. “You earned every one. Count them anyway. Last night Leo paid the baker with a button.” You tuck the exam coins into the pocket and lace your boot.']
   ],'Head to the exam'),
   19:stop('cart',416.6,199.7,'Check','Check the last cart','Meet the driver halfway up the street before sealing the ward.',[
-    ['lantern','A second light','The driver rings once. In the mirror on the cart you see a second light far down the road. It has stopped moving. The examiner lifts her watch.']
+    ['lantern','A second light','The cart driver rings his bell once. In his mirror you spot another light by the well. Someone’s still out there. The examiner checks her watch.']
   ],null,[['wait','Leave the gate open and signal again'],['scout','Run back to the well to check']])
 };
 const scout=stop('straggler',415.4,205.5,'Guide','Bring the last traveler in','Return to the well. Someone is still outside.',[
   ['boots','A small pair of boots','A child is sitting under the well roof with a broken sandal. You kneel to tie it. By the time you stand, the driver has turned his cart around to meet you.']
 ],'Walk him through');
 const winterChoice=stop('winterChoice',440.5,201.9,'Rest','Your first winter','Choose when to leave the forest.',[
-  ['study','The empty chair','Elias’s desk is yours now. You can spend this winter helping the people who use the road. Once you turn fifteen, the first winter will be over.']
+  ['study','The empty chair','You can stay twelve and help travelers through the winter. If you skip ahead to fifteen, these winter errands will end.']
 ],null,[['stay','Stay at 12 · Open winter quests'],['grow','Three winters later · Age 15']]);
 // Stand on the paving beside the lamp. The old pole centre remains
 // inside the interaction radius for saves made before this change.
@@ -78,7 +78,7 @@ export function passage(f){
     const road=!!f.dawn.road,stop=road?huntStop(f,roadStops):rainStops.find(s=>!f.seen?.[s.id]);
     if(stop?.id==='waking'&&f.child?.done){
       return {...stop,lines:[
-        ['bank','Under the cedars','Five. Six. Yesterday, tea with Elias. At dusk today, his voice calling from both ends of the trail. You ran until your knee gave out. '+(road?'There are no birches here, and no lamp. Only cedars, and an old road.':'Beyond the birches, the lamp is dark.')],
+        ['bank','Under the cedars','Yesterday you were having tea with Elias. At dusk today you heard his voice calling from both ends of the trail. You ran until your knee gave out. '+(road?'There are no birches here, and no lamp. Only cedars, and an old road.':'Beyond the birches, the lamp is dark.')],
         stop.lines[1]
       ]};
     }
@@ -133,10 +133,10 @@ export function memories(f){
       'Elias asked for two knocks on the sill. I never finished the signal.'),
     m.farewell==='wrist'&&'I wear the length of thread that held us together.',
     m.farewell==='wick'&&'The last thread between us burns in the lamp.',
-    f.awakened&&'I cut through the shade’s attack. Eclipse has no ceiling.',
+    f.awakened&&'I cut through the shade’s attack. There’s no limit to how strong Eclipse can grow.',
     f.keepsake&&({bell:'I kept the brass bell from my blanket. It stirs when something hunts nearby.',thread:f.dawn?'I kept Elias’s measuring spool.':'I kept Elias’s measuring thread. One knot, one span.',book:'I kept the anatomy book. The spine has been mended twice.'})[f.keepsake],
     f.dawn&&f.study&&(f.study==='healing'?'I took the anatomy notes.':'I packed the bridge drawings.'),
-    !f.dawn&&f.study&&(f.study==='healing'?'Three winters of anatomy. Get blood to the fingers first.':'Three winters of loads and bridges. Count the men as well as the snow.'),
+    !f.dawn&&f.study&&(f.study==='healing'?'Three winters studying how to set a broken arm. Always check the fingers.':'Three winters learning how much weight a bridge can bear. Count the people on it, too.'),
     f.study&&'A pear, cut through the skin without spilling a drop.',
     f.promise&&(f.promise==='light'?'I promised Elias I would keep the lamp lit.':'I told Elias he gave me a home.'),
     m.mareCare&&(m.mareCare==='hum'?'Kasumi settled when I hummed Lily’s song.':m.mareCare==='palm'?'Kasumi leaned her whole weight into my palm.':'I picked a burr out from under Kasumi’s strap.'),

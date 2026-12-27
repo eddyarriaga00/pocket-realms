@@ -113,12 +113,12 @@ const PAGES=[
    '<g class="L3">'+grass(r,350,80,'#0b0a0f',22)+child+flies+'</g>'];}}
 ];
 export const INTRO_LINES=[
- 'Japan, in the last years of the shoguns. The lamps are oil, the roads are walked, and magic is a trade like carpentry. The northern lords wanted silver, and their miners dug until the mountain rang hollow.',
- 'Then the deepest shaft broke through into another world. What climbed out had no shadow of its own, so it took ours. People call the wound a breach. Nobody has found a way to close one for good.',
- 'The clans fought the shades together. Then they fought each other for the last bridge south. Both wars were lost. The road was all that was left, and the people who walked it.',
- 'The road keepers swore an oath: no stranger turned from the door. A lamp at every crossing. A lock on every gate. The lock is for the monsters. The lamp is for anyone running from them.',
- 'Elias Veyr was a court magician until he broke with the court. In exile he kept the lamp at the forest crossing. One night two travellers came to him with a baby. By morning he had a cradle beside his bed.',
- 'You are the baby. Seven years old now, in a house on stilts at the edge of the wood. Elias always brings you home before dark. Tonight you want to catch three crickets first. The crickets are loud tonight, and the light is going.'
+ 'Japan, in the last years of the shoguns. A village is as likely to have a magician as a carpenter. In the north, the lords sent miners deep into the mountains to dig for silver.',
+ 'One day a pick broke through into another world. Creatures slipped out of the opening. They had no shadows of their own, so they stole ours. We call them shades. The opening is a breach.',
+ 'At first the clans fought the shades together. When only one bridge south was left, the clans turned on each other. Whoever held that bridge could decide which families got across.',
+ 'After the wars, the road keepers made a promise. No one asking for shelter would be turned away. A lamp at every crossing. A lock on every gate. The lock is for the monsters. The lamp is for anyone running from them.',
+ 'Elias Veyr used to serve the shogun as a magician. After his exile, he tended the lamp at the forest crossing. One night two travelers brought him a baby. By morning there was a cradle beside his bed.',
+ 'That baby was you. You’re seven now. You live with Elias in a cottage on stilts at the edge of the forest. He likes you home before dark. You want to catch three crickets first. The sun is already setting.'
 ];
 
 export function openIntro(done,{sfx=()=>{},replay=false,canon=false,project}={}){

@@ -32,10 +32,10 @@ const at=(stop,k,id,verb,title,hint,lines,action,choices)=>stop(id,ROAD[k][0],RO
 export function longRoad(stop){
   return [
     {...at(stop,'wake','waking','Look','Under the cedars','Look at what you’re holding.',[
-      ['bank','Under the cedars','Elias raised you in the cottage north of here. At dusk you heard him call from both ends of the trail. You ran until your legs gave out. Someone is still running.'],
-      ['knot','A little wooden fish','Your fingers have gone white around a carved fish. One fin is chipped. You know exactly where the chip is, even in the dark. Whose is it?']
+      ['bank','Under the cedars','Elias raised you in the cottage up the road. At dusk you heard his voice calling from both ends of the trail at once. You’ve stopped running. The footsteps haven’t.'],
+      ['knot','A little wooden fish','You open your fist. A little wooden fish. Even in the dark, your thumb finds the chip in its fin.']
     ],'Get up')},
-    {...at(stop,'lantern','lantern','Look','Find the old road','North, uphill, out of the trees. There is something pale by the road.'),quick:1},
+    {...at(stop,'lantern','lantern','Look','Find the old road','Follow the road north. Look for something pale beside the trail.'),quick:1},
     {...at(stop,'berries','berries','Pick','Something to eat','You have not eaten since yesterday. Look for red berries beside the road.'),quick:1},
     {...at(stop,'tags','tags','Listen','The prayer cord','Paper is moving in the rain ahead. Follow the road north to it.'),quick:1},
     {...at(stop,'trunk','trunk','Climb','A fallen cedar','A cedar has come down across the road. Climb over it.'),quick:1},
@@ -65,10 +65,10 @@ export function judge(k,misses=0,gentle=false){
 
 const LINES={
   lantern:[['','A travelling lantern, trodden flat. The glass is still warm.'],
-    ['','Beside it, two sets of prints. The small ones are yours. The others have no heel.']],
+    ['','Two sets of footprints lead away from it. You recognize your own. The other tracks have toes but no heels.']],
   berries:[['','Sour enough to close one eye. You eat every one of them.'],['','You stop chewing. Behind you, one more footstep. Then nothing.']],
   tags:[['','Old prayer slips on a cord. Someone has mended the knots, and not long ago.'],
-    ['','A bell, a long way north. You know that bell. Home is under it.']],
+    ['','A bell rings far up the road. You’d know that sound anywhere. It hangs over your front door.']],
   trunk:[['','Your knee opens again on the bark. You do not make a sound.']],
 };
 
@@ -164,7 +164,7 @@ export function createHunt(g){
     hide();phase('sever');S.miss=0;
     if(S.arm){S.arm.cut=.001;S.arm.k=1}
     g.cut();
-    say([['','You did not swing anything. The dark did.']],0);
+    say([['','Your hands are empty. A blade of shadow made the cut.']],0);
   }
   function hurt(text){
     hide();S.miss++;S.arm=null;
@@ -180,7 +180,7 @@ export function createHunt(g){
     const h=S.h||spawn(P.x/T,P.y/T-4.4);
     h.x=P.x;h.y=P.y-4.4*T;h.near=0;h.listen=1;h.fade=0;
     P.angle=-Math.PI/2;P.face='up';
-    queue=[];say([['','It is not behind you any more.']],0);
+    queue=[];say([['','The footsteps behind you have stopped.']],0);
     g.sfx('rustle');
   }
   function startRun(){
@@ -189,7 +189,7 @@ export function createHunt(g){
     const h=S.h||spawn(P.x/T,P.y/T+6);
     h.x=P.x;h.y=P.y+5.6*T;h.fade=0;h.near=0;h.listen=0;S.grace=1.5;S.lx=P.x;S.ly=P.y;S.spd=4;
     g.camera(-Math.PI/2);
-    queue=[];say([['','It is behind you again. Run.']],0);
+    queue=[];say([['','The Hunter’s right behind you. Run!']],0);
   }
 
   function use(stop){
@@ -256,7 +256,7 @@ export function createHunt(g){
       f().dawn.bridgeReply=true;g.save();
       S.answeredAt=S.t;S.end=S.t+1.65;
       S.h.echoYaw=Math.PI*.64;
-      g.say('Elias','I hear you! Past the red posts!');
+      g.say('Elias','I hear you! Run past the red banners!');
       g.sfx('bellFar');
     },()=>S.ph==='bridge'&&g.available());
   }
@@ -293,7 +293,7 @@ export function createHunt(g){
     if(P.y<ROAD.banners[1]*T+8){
       seen().banners=true;phase('watch');h.near=0;h.x=Math.max(438.8*T,Math.min(442.2*T,h.x));h.y=Math.max(h.y,ROAD.line*T);
       g.dread(null);g.sfx('rustle');S.runMiss=0;
-      queue=[];say([['','It stops at the red banners, as if there were a wall there.'],['','It does not leave. It stands in the rain and waits for you to come back out.']],3.2);
+      queue=[];say([['','The Hunter stops at the red banners as if it’s hit a wall.'],['','It does not leave. It stands in the rain and waits for you to come back out.']],3.2);
       g.save();g.refresh();
     }
   }
@@ -350,7 +350,7 @@ export function createHunt(g){
     }
     if(!S.ph&&S.glanceAt&&S.h&&S.clock>S.glanceAt+(P.moving?2.5:0)){
       S.glanceAt=0;const h=S.h;h.x=P.x+.5*T;h.y=P.y+6.6*T;h.fade=1;phase('glance');lock();g.sfx('rustle');g.sfx('heart');
-      queue=[];say([['','Do not run. It has not decided yet.']],0);return;
+      queue=[];say([['','Stay still. The Hunter’s listening.']],0);return;
     }
     if(!S.ph){
       if(s.reach&&!s.banners){startRun();return}
@@ -370,12 +370,12 @@ export function createHunt(g){
         if(S.rolled<=0){S.arm=null;phase('cut');S.answered='';lock();h.x=P.x;h.y=P.y-3.7*T;P.angle=-Math.PI/2;prompt('cut');g.sfx('roar');
           queue=[];say([['','Your heel is against a root. There is nowhere left to go.']],0)}
       }else{
-        if(k>1.02||S.answered==='miss'&&k>.9)hurt('Its hand goes over you like a gate. Roll when the ring closes.');
+        if(k>1.02||S.answered==='miss'&&k>.9)hurt('Its hand blocks the road. Roll under it when the ring closes.');
       }
     }else if(S.ph==='cut'){
       const w=windup(),k=S.t/w;ui?.style.setProperty('--k',Math.min(1,k));
       h.near=1;extend(P.x/T,P.y/T,Math.min(1,.12+k*.88));g.dread(1);
-      if(k>1.02||S.answered==='miss'&&k>.9)hurt('It has your ankle. The white joint. Cut there.');
+      if(k>1.02||S.answered==='miss'&&k>.9)hurt('It’s got your ankle! Cut at the white joint.');
     }else if(S.ph==='down'){
       h.near=.4;
       if(S.t>1.25){

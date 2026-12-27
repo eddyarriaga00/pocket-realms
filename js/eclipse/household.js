@@ -117,16 +117,16 @@ const byLatch=(x,z)=>Math.hypot(x-10,z-.52)<1.48;
 // or dialogue cursors go into the save, including on a return to the sill.
 function cellarCue(h){
   const m=h.mem;
-  if(h.escape==='open')return 'Feet first. I’ve got this end. Run to the lamp by the birches.';
-  if(h.escape)return 'Right of the fire. Lift the latch. I’ll feel you through the thread.';
+  if(h.escape==='open')return 'Feet first. I’ve got the thread. Run for the lamp by the birches.';
+  if(h.escape)return 'The window’s to the right of the fire. Lift the latch. I’ll feel it when you tug.';
   if(m.thread===3){
     if(m.response&&!m.held)return 'Put your weight here. Hold the cellar door with me!';
     return m.practiced?'Can you feel that? Just like we practised. Look at me a moment.':
       'There. I can hold it now. Let me see your face.';
   }
-  if(m.thread===2)return 'Here. Round my wrist, then yours. Leave enough to reach the trees.';
-  if(m.thread===1)return 'The red thread. On my writing desk, to your right.';
-  if(h.family&&!m.response)return 'Listen. We stopped walking. Those feet below us didn’t.';
+  if(m.thread===2)return 'Tie one end around my wrist and one around yours. Leave enough to reach the trees.';
+  if(m.thread===1)return 'Bring me the red thread from the desk on your right.';
+  if(h.family&&!m.response)return 'Hear those feet below us? We stopped walking. They didn’t.';
   return 'Stay off the split boards! Come here, quickly.';
 }
 
@@ -449,11 +449,11 @@ export function interact(L,f,action){
   if(action.job==='practice'){
     h.repeat=false;
     h.drill=1;h.pullAt=null;
-    line('Elias','Pretend the river’s up and I can’t hear you. Take your end. Give it a tug.');return;
+    line('Elias','Say the river’s too loud for us to hear each other. How do we talk? Here, tug your end of the thread.');return;
   }
   if(action.job==='firstPull'){
     h.drill=2;h.pullAt=h.time;
-    line('Elias','One means wait. I stay put. Now give me another.');return;
+    line('Elias','One pull means “wait.” Two means “I’m safe.” Give it one more tug.');return;
   }
   if(action.job==='replyPull'){
     h.drill=3;h.pullAt=h.time;m.practiced=true;
@@ -468,23 +468,23 @@ export function interact(L,f,action){
     h.choosing=false;f.promise=action.job;
     h.escape=m.escape='latched';
     h.focus=h.people[0];h.focus.askAt=null;
-    line('Elias',(f.promise==='light'?'Then I’ll know the way.':'You gave me a home, too.')+' Right of the fire. Out the window. Two pulls at the birches so I know you’re safe.');
+    line('Elias',(f.promise==='light'?'Then I’ll know the way.':'You gave me a home, too.')+' Climb out the window to the right of the fire. At the birches, tug twice so I know you’re safe.');
     return;
   }
   if(action.job==='latch'){
     h.escape=m.escape='open';
     const plan=signal(f);
     if(plan){
-      line('Elias',plan==='rope'?'Leave slack for the second pull. You picked the signal. I remember. Run, and don’t turn back for my voice.':'Look up. High as I can, just like you asked. Follow the light out. Don’t turn back for my voice.');
+      line('Elias',plan==='rope'?'Keep the thread loose enough to tug twice. I remember our signal. If you hear me calling, keep running.':'See the light? I held it high like you asked. Follow it out. Even if you hear me calling, keep running.');
       return;
     }
     line('Elias',f.dawn?'If the forest calls your name, keep moving. Even if it sounds like me.':m.practiced?'Just like we practiced. I’ll answer you. Go.':'Go. I’ll hold it until you reach the trees.');return;
   }
   if(action.job==='thread'){
-    if(++m.thread===2)line('Elias','Bring the thread here. I need both hands to keep the floor shut.');
+    if(++m.thread===2)line('Elias','Bring the thread over here. I need both hands to hold the breach shut.');
     else{
       h.focus=h.people[0];
-      line('Elias','My sword is under the red banners. If it follows you, cut where it touches the ground.');
+      line('Elias','My sword’s under the red banners. If that thing follows you, cut where its shadow meets the ground.');
       h.next=h.until+.45;
     }
     return;
@@ -524,8 +524,8 @@ export function interact(L,f,action){
     case 'Elias':
       if(h.alarm){
         m.thread||=1;
-        text=['','It’s reaching for your shadow. Get the red thread from my desk. I have to close this from underneath.',
-          'Tie it to my wrist. I can hold the edges a little longer.',
+        text=['','It’s after your shadow. Get the red thread from my desk. I can only seal the breach from below.',
+          'Tie the thread around my wrist. I can hold the breach shut a little longer.',
           'The sword is under the red banners. Whatever you hear, keep running.'][m.thread];break;
       }
       if(f.seen?.larch==='pitch'&&!m.peel){

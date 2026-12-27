@@ -75,14 +75,20 @@ const assert = require('node:assert/strict');
           }
         }
         show([['exam','The brass sun',dialText({pins:1,dial:2,miss:true})]],[[0,'Left'],[1,'Lock'],[2,'Right']]);
-        const {yearStop,replies,answers}=window.years;
+        const {yearStop,replies,familyLine,yearReply}=window.years;
         const years={edition:1,step:13,dawn:{},seen:{safeRoad:true}};
         for(let stop; (stop=yearStop(years));){
           show(stop.lines,stop.choices);
           years.seen[stop.id]=true;
         }
-        show([['table','Elena','“Would you like us to make it official?” Daniel has set six bowls out already.']],replies);
-        for(const answer of Object.values(answers))show([['table',...answer]]);
+        // Exercise the actual family question and both pages after each answer.
+        const familyPage=(line,family)=>familyLine({...years,step:14,line,family});
+        show([familyPage(0)],replies);
+        for(const [family] of replies)show([familyPage(1,family),familyPage(2,family)]);
+        for(const [id,answers] of Object.entries({homework:['six','seven'],span:['28','32'],
+          correction:['seven','rope'],handle:['pair','wrap'],shadowMark:['chalk','leo']})){
+          for(const answer of answers)show([yearReply(id,answer)]);
+        }
         for(const index of [0,1]){
           const exam={edition:1,publicExam:true,score:index?96:100,seen:{},dawn:{}};
           for(const step of [18,19,20]){

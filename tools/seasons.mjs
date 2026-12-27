@@ -37,7 +37,7 @@ for(const choice of [0,1]){
   for(const pear of [undefined,1,2]){
     const line=seasonLine({...f,step:15,line:1,dawn:{lessons:{pear}}})[2];
     assert.match(line,pear===1?/pear skin/:pear===2?/Ease the edge/:/join you repaired/);
-    assert.match(line,/Red comes off. Blue stays/);
+    assert.match(line,/Cut both red ribbons\. Leave the blue knot intact\./);
   }
   assert.equal(passage(f),null);
   f.step=15;f.cuts=1;

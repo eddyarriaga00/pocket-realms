@@ -55,23 +55,23 @@ export const CHILD=[
       [438.4,238.4,'Three notes. I lift the lid and he springs over my thumb. A single chirp answers from the jar.']]},
   /* The evening of the seventh mark. It is also the night the child arrived, which is why Elias finally tells the story. */
   {cue:'hearth',kind:'walk',age:7,hour:.6,elias:[442.5,206.6],to:[441.5,206.7],r:1.8,verb:'Stand straight',snd:'chop',title:'Home from the meadow',landmark:'the red measuring post',hint:'Go north to the red post. Stop on the bridge to listen if you like.',
-    say:[[7,'The light is going! Home, and heels against the post!']],
-    look:[[440.9,240.6,'The cart ruts','Grass fills the old wheel ruts. In one rut a wheel has pressed the grass flat again. A chip of red brick sits in the fold.'],
-      [...ROADSIDE.stone,'The mile stone','A stone as tall as your knee, with a number cut in it that the moss has eaten. Somebody once cared how far it was to somewhere.'],
+    say:[[7,'It’s getting dark! Come to the red post. Let’s see how much you’ve grown.']],
+    look:[[440.9,240.6,'The cart ruts','A fresh wheel track cuts through the grass on the old road. There’s a chip of red brick in it.'],
+      [...ROADSIDE.stone,'The mile stone','Moss covers the number on an old milestone. I wonder how far we are from the next house.'],
       [...BRIDGE,'The bridge','You tap the new plank with your heel. The stream swallows the sound. Even the cricket in your jar keeps singing.',null,'listen'],
-      [440.5,216.5,'The red banners','Two red banners on tall poles, one each side of the path. He sews them again every autumn. “So that a stranger knows a house is near before he sees it,” he says. No stranger has come.',null,'banner']],
-    pre:[['measure','The red post','Every year, on the same evening, Elias stands you against the red post by the road and cuts a notch level with the top of your head. There are six notches. Tonight makes seven.']],mid:'mark',
+      [440.5,216.5,'The red banners','Elias mends the red banners every autumn. “A stranger can see them long before they see the cottage,” he says. I’ve never seen a stranger here.',null,'banner']],
+    pre:[['measure','The red post','Every year on this night, Elias cuts a notch in the red post to mark your height. You count six marks below his knife. Tonight makes seven.']],mid:'mark',
     lines:[['notches','The seventh mark','“Three of my fingers,” you say. “Only two of yours.” Elias tries it both ways. “Then we’ll use yours.” He ties the white thread around your wrist, leaving room for you to grow.']],
     choices:[['tall','“Am I tall for seven?”'],['why','“Why is it always tonight?”']],key:'mark',
-    reply:{tall:['measure','Elias','“You are exactly as tall as you are. Everything that grows has a mark it will not pass. Trees. Men. Magic. I have not found yours yet.” He folds the knife. “Now Kasumi. The trough has sprung a seam and run dry. She has had nothing since noon.”'],
-      why:['measure','Elias','“Because seven years ago tonight you came up that road. I never knew the hour you were born, so we keep the night you arrived.” He folds the knife. “Kasumi first. Then the lamp.”']}},
+    reply:{tall:['measure','Elias','“Tall enough to reach my best biscuits. Even magic has a limit, but I haven’t found yours yet.” He folds the knife. “Come on. Kasumi’s trough has a leak. She hasn’t had a drink since noon.”'],
+      why:['measure','Elias','“You came up this road seven years ago tonight. I never knew the hour you were born, so this is when we celebrate.” He folds the knife. “Let’s get Kasumi a drink. Then we’ll light the lamp.”']}},
   /* Before the lamp, the mare. Elias teaches the boy to meet a horse, then lets him ride her down the path and back: from here on the horse answers him. */
   {cue:'hearth',kind:'walk',mare:1,age:7,hour:.612,elias:[442.5,206.6],eliasTo:[445.6,206.1],to:[443.9,205.6],r:1.7,verb:'Hold out your hand',snd:'rustle',title:'Kasumi',landmark:'the hitching rail',hint:'Meet Elias at the rail east of the cottage. Kasumi needs water. Approach her from the side.',
     say:[[2,'From the side, where she can see you. Never from behind. She kicks for a living.']],
     look:[[445.2,203.6,'The hitching rail','A pole worn smooth in two places: one where the rope goes, one where Elias leans. Kasumi has chewed the end of it to a point.']],
-    lines:[['mare','Kasumi','The bay mare lifts her head out of the grass. She is older than you and has a white sock on one foot. She came from a carter who could not feed her through a winter. Elias could, just.'],
-      ['mare','Elias','“Flat hand. Let her breathe on you first. That is how a horse learns your name.” Her breath is warm and smells of hay. She decides you are allowed.'],
-      ['mare','Elias','“The trough is dry, so she drinks where the stream meets the sea. East, straight down the deer path. You lead. Kumo and I will follow.” He lifts you onto her back as if you weigh nothing. “Heels down. Hold the mane.”']],
+    lines:[['mare','Kasumi','The mare lifts her head. She’s older than you, with one white foot. A carter gave her to Elias one winter when he couldn’t afford to feed her. Elias could. Just.'],
+      ['mare','Elias','“Hold your hand flat. Let her smell you first. That’s how a horse learns your name.” Kasumi breathes warm hay into your palm and lets you stroke her nose.'],
+      ['mare','Elias','“The trough’s dry. Take her east down the deer path. She can drink from the stream by the sea.” He lifts you onto her back. “Kumo and I will follow. Heels down. Hold the mane.”']],
     choices:[['fast','“Can she go fast?”'],['mine','“Is she mine?”']],key:'mare',
     reply:{fast:['mare','Elias','“Faster than anything on this road. Which is exactly why you will walk her down to the sea. Coming home, we will see.”'],
       mine:['mare','Elias','“She is nobody’s. But she comes when you whistle, which is better.”']}},
@@ -79,26 +79,26 @@ export const CHILD=[
   {cue:'hearth',kind:'seq',ride:1,follow:1,who:'Elias',unit:'Ride',age:7,hour:.615,elias:[445.6,206.1],verb:'Rein in',snd:'rustle',title:'Kasumi · Water at the sea',faceAt:{2:[475.6,218.6]},hint:'Push the stick gently to walk Kasumi east along the deer path to the sea. The horse button gets you on and off. Coming home, hold sprint to let her gallop.',r:1.7,
     shore:{
       at:2,
-      lines:[['mare','Elias','Kasumi noses the foam, then sneezes down your boot. “Salt,” Elias says. “She tries it every spring.” He points to the black ribs in the shallows. “That was the ferry.”']],
+      lines:[['mare','Elias','Kasumi tastes the sea and sneezes down your boot. “Salt,” Elias says. “She tries it every spring.” He points to the charred timbers in the shallows. “That was the ferry.”']],
       choices:[['boat','“Who burned it?”'],['ears','“What’s she listening for?”']],
       reply:{
-        boat:['mare','Elias','“Our own men. I’ll show you why on the flour board.” He rubs a flake of tar between his fingers. “Your mother drew that boat on every map she made.”'],
+        boat:['mare','Elias','“Our own men burned it. When we get home, I’ll draw you a map and show you why.” He rubs a flake of tar between his fingers. “Your mother always drew the ferry first.”'],
         ears:['mare','Elias','“The chain under the water. Wait for the wave to pull back.” A little iron knock. Kasumi turns one ear. “There. You heard it together.”']
       }
     },
     legs:[
-      ['Walk east to the first bend. Ease the stick forward.', 'Gently. Feel her ears turn when you breathe? She’s listening.'],
+      ['Walk east to the first bend. Ease the stick forward.', 'Easy now. See how her ears turn when you breathe? She’s listening.'],
       ['Climb east along the deer path to the ridge.', 'Lean a little forward on the climb. Let her pick her footing.'],
       ['Turn southeast to the water. Rein in by the wreck.', 'Hear that? The sea. She smelled it long before we did.'],
       ['Ride west to the rail. Hold sprint to gallop.', 'Which way is home? Look at her ears. She can hear the gate knocking in the wind.']
     ],
-    pts:[[451.6,208.6,'Good. Now feel her walk roll under you, left, right. Breathe with it. That is all riding is.'],
+    pts:[[451.6,208.6,'Feel how she rocks you from side to side? Breathe in time with her. There. You’re riding.'],
       [461.6,210.2,'There. The wind changes at the crest. Sit back a little now. Let her take the descent slowly.'],
       [472.2,217.2,'The ferry lies just offshore.'],
       [444.0,205.6,'Let her stop on her own. Pull, and she will only argue with you.']],
     lines:[['mare','Elias','Kumo comes up beside Kasumi. Elias leans down from the gray’s saddle. “Down you get. Now try this.” He shows you the whistle, two fingers, until you can do it. Kasumi lifts her head every time, even the bad ones.'],
-      ['mare','Elias','“Whenever you need her, call. Not indoors, and not when it is dark under the trees. She is braver than me, but she is not stupid.” He looks west, where the sun has gone. “Now. The lamp is late.”']]},
-  {cue:'hearth',kind:'walk',age:7,hour:.64,elias:[442.5,206.6],eliasTo:[439.4,209.7],lantern:1,to:[439.9,209.2],r:1.9,verb:'Catch up',title:'Follow Elias to the lamp',landmark:'the wayside lamp',hint:'The sun is down and the lamp is late. Follow Elias south to the wayside lamp where the path meets the old road.',
+      ['mare','Elias','“Whistle when you need her. Out here, mind you. And before dark. She’s brave, but she’s no fool.” He looks west. “Oh, we should’ve lit the lamp by now.”']]},
+  {cue:'hearth',kind:'walk',age:7,hour:.64,elias:[442.5,206.6],eliasTo:[439.4,209.7],lantern:1,to:[439.9,209.2],r:1.9,verb:'Catch up',title:'Follow Elias to the lamp',landmark:'the wayside lamp',hint:'Follow Elias south to the lamp where the cottage path meets the old road.',
     say:[[2,'I have lit that lamp every dusk since before you could walk. Rain, snow, the winter I could barely stand.'],[9,'Mind your feet. You have a lace trailing. Again.']],
     look:[[...ROADSIDE.logs,'The woodpile','Split and stacked to the height of his shoulder, bark side up so the rain runs off. He does one row every morning before you wake. You have never once heard the axe.']],
     lines:[['lantern','The wayside lamp','The lamp stands where the cottage path meets the old road. From here the last wheel ruts disappear into the trees. Elias cups a hand behind the glass and rubs a thumb over the soot until the road shows through.'],
@@ -108,11 +108,11 @@ export const CHILD=[
     choices:[['far','“Nobody ever comes this far.”'],['why','“What if the monsters see the light too?”']],key:'lamp',
     reply:{far:['lantern','Elias','“Someone did. Once.” He pulls the knot tight and does not look up. “Your mother.”'],
       why:['lantern','Elias','“They do. That’s why I stay out here till you’re in.” He pulls the knot tight. “Your mother saw this light seven years ago tonight. I’d have lit every lamp in the forest for her.”']}},
-  {cue:'lamp',kind:'game',game:'flint',age:7,hour:.655,elias:[439.4,209.7],lantern:1,to:LAMP,r:1.8,verb:'Light',title:'Light the wayside lamp',landmark:'the wayside lamp',hint:'Elias holds out the flint and steel. Strike when the ring closes on the wick.',after:'There. Now anyone on the road knows which way is home. You lit it, so tonight it is yours to answer for.'},
+  {cue:'lamp',kind:'game',game:'flint',age:7,hour:.655,elias:[439.4,209.7],lantern:1,to:LAMP,r:1.8,verb:'Light',title:'Light the wayside lamp',landmark:'the wayside lamp',hint:'Elias holds out the flint and steel. Strike when the ring closes on the wick.',after:'There. Now a stranger can find the cottage. You lit the lamp tonight. If someone knocks, you’ll help me welcome them.'},
   {cue:'lamp',kind:'walk',age:7,hour:.675,elias:[439.4,209.7],eliasTo:[439.7,203.4],lantern:1,watcher:[440.5,217.6],to:DOOR,r:1.7,verb:'Go in',snd:'door',inside:1,title:'Walk home with Elias',landmark:'the cottage door',hint:'Follow his lantern back up the path to the cottage.',
-    look:[[440.3,211.6,'Behind you','Past the lamp the road runs down to the red banners, and at the banners the light stops. Something is standing there. It is as tall as Elias, and it has not moved since you lit the wick. It is not looking at the lamp. Then Elias’s hand is on your shoulder, turning you toward home, and he does not take it away until the door.','far'],[...ROADSIDE.herbs,'The herb bed','Mugwort, shiso, and a row of something bitter he will not name. When you had the fever he sat up four nights and the whole house smelled of this bed.']],
+    look:[[440.3,211.6,'Behind you','The lamplight barely reaches the red banners. Someone as tall as Elias stands between them, watching you. Elias puts a hand on your shoulder and turns you toward home. He keeps it there all the way to the door.','far'],[...ROADSIDE.herbs,'The herb bed','Mugwort, shiso and something bitter Elias won’t name. When you had a fever, he stayed up four nights brewing tea. The whole house smelled like this garden.']],
     say:[[2,'Your mother could light that lamp from the far side of a river. I needed flint even then.'],[7,'Do not look behind you. Something has come down to the banners to see the light. Something always does.'],[14,'Soup is on. Wash your hands before you touch the anatomy book. I mean it this time.']],
-    pre:[['door','The cottage door','Two bolts, top and bottom. Elias lets you slide the lower one home. Above the lintel there is only a bent nail, waiting for something.'],
+    pre:[['door','The cottage door','You slide the bottom bolt shut. Elias takes the top one. Above the door you notice a single bent nail. What used to hang there?'],
       ['kitchen','Supper','Miso soup with daikon, and rice from the iron pot. One paper lantern. On the high shelf, beside the anatomy book, sits a dented tin that Elias has never once opened in front of you. “Hands.” You show him both sides. He nods at the kettle. “You are seven. Tonight you pour.”']],mid:'tea',
     lines:[['kitchen','Elias','He turns his cup a quarter turn so the chip faces away from him, the way he does every night, and only then picks up his chopsticks. Two cups on the table. There have always been two.']],
     choices:[['tin','“What’s in the tin?”'],['mother','“You said my mother saw the lamp.”']],key:'tin',
@@ -121,29 +121,29 @@ export const CHILD=[
   {cue:'wars',kind:'game',game:'map',age:7,hour:.69,elias:[439.7,203.4],to:DOOR,r:2.4,sit:STEP,verb:'Sit down',title:'The map on the step',landmark:'the cottage step',hint:'Sit beside Elias on the cottage step. He’s brought the flour board.'},
   {cue:'forest',kind:'card',n:2,chapterDay:1,title:'The night you arrived',sub:'First night · Seven years earlier',age:7,hour:.93,asElias:1,at:EDGE},
   /* The crossing, played. Elias walks out to the edge of the wood and the two of them are waiting without a light. */
-  {cue:'forest',kind:'walk',age:7,hour:.93,asElias:1,noBaby:1,chapterDay:1,at:[446.5,285.6],to:[447.9,292.1],r:1.6,verb:'Take him',snd:'rustle',title:'Elias: the crossing',hint:'Seven years earlier. You walk in Elias’s boots. Two people are waiting where the forest ends, and one of them is carrying you.',
+  {cue:'forest',kind:'walk',age:7,hour:.93,asElias:1,noBaby:1,chapterDay:1,at:[446.5,285.6],to:[447.9,292.1],r:1.6,verb:'Take him',snd:'rustle',title:'Elias: the crossing',hint:'Seven years earlier. As Elias, meet your parents at the forest crossing. The baby they’re carrying is you.',
     cast:[['mother',447.55,293.6,1],['father',448.4,293.4]],
-    say:[[1.5,'No lantern at the boundary stone. She always carries a lantern.'],[6.5,'Elias. Here. Bring no light.','Your father']],
-    look:[[...ROADSIDE.lantern,'The lantern in the leaves','A travelling lantern on its side in the leaf mould, the glass still warm. They put their own light out. Whatever is following them does not need one.']],
-    lines:[['mum','Your mother','She has run a long way and is not out of breath, which frightens him more than if she were. “You kept the lamp lit,” she says. “I told him you would.”'],
-      ['dad','Your father','He presses a small brass bell into Elias’s hand. It is tied to your blanket. “They follow the ringing. If anyone can teach a bell to lie, it’s you.”'],
-      ['handover','Your mother','She puts you inside his coat herself and does up the top button with fingers that do not shake. You are not yet a day old. “Take the river road north. We’ll go east and make enough noise for both of us.”'],
-      ['mum','Elias Veyr','“And after?” She looks at him the way she did when they were both nine and he asked a question he already knew the answer to. “Leave the light on,” she says.']]},
-  {cue:'breach',kind:'run',hunter:1,chapterDay:1,age:7,hour:.93,asElias:1,at:HAND,leave:[['mother',447.55,293.6],['father',448.4,293.4]],cps:[HAND,[443,266],[441,236]],to:DOOR,r:1.9,verb:'Throw voice',title:'Elias: bring the baby home',hint:'Creep north. Throw your voice to draw it off the road.'},
+    say:[[1.5,'Where’s her lantern? She always brings it to the boundary stone.'],[6.5,'Elias. Here. Bring no light.','Your father']],
+    look:[[...ROADSIDE.lantern,'The lantern in the leaves','A lantern lies on its side in the leaves. The glass is still warm. They put it out, but whatever’s following them can hunt in the dark.']],
+    lines:[['mum','Your mother','Your mother has run all this way without stopping. She isn’t even breathing hard. “You kept the lamp lit,” she says to Elias. “I told him you would.”'],
+      ['dad','Your father','Your father slips the little brass bell off your blanket and hands it to Elias. “They follow the ringing. If anyone can teach a bell to lie, it’s you.”'],
+      ['handover','Your mother','Your mother buttons you inside Elias’s coat. You’re less than a day old. “Take the baby north along the river. We’ll make sure they follow us east.”'],
+      ['mum','Elias Veyr','“And when will I see you again?” Elias asks. For a moment she looks at him like they’re both nine again. “Leave the light on,” she says.']]},
+  {cue:'breach',kind:'run',hunter:1,chapterDay:1,age:7,hour:.93,asElias:1,at:HAND,leave:[['mother',447.55,293.6],['father',448.4,293.4]],cps:[HAND,[443,266],[441,236]],to:DOOR,r:1.9,verb:'Throw voice',title:'Elias: bring the baby home',hint:'Carry the baby north. Throw your voice to lure the Hunter off the road.'},
   /* First light, played. He goes back alone and does the one thing left to do for them. */
   {cue:'ashes',kind:'seq',age:7,hour:.21,asElias:1,noBaby:1,graves:1,chapterDay:2,steps:['Follow the east road to the red scarf caught on a thorn.','Turn back north from the scarf. Find the flat grey stone beside the road and dig.','Step east to the riverbank. Build two cairns beside the road.'],cap:'Second morning · First light',at:[446,293.4],who:0,unit:'Step',verb:'Look',snd:'rustle',title:'Elias: first light',hint:'Follow the east road from the crossing. Look for the scarf.',r:1.6,pts:[
     [448.9,295.3,'Her scarf is on a thorn beside the east road, as if she had hung it there to dry. They were loud about it, as promised. The noise ended here.','Look'],
-    [450.2,292.6,'He finds them a little way off the road, side by side. It took nothing from them that he can see. He digs with his hands and a flat stone, because he did not think to bring a spade.','Dig'],
-    [450.9,292.7,'He brings up stones in pairs. He used to hear them arguing from across the river. He would give anything to hear it now.','Set stones']],
+    [450.2,292.6,'Elias finds your parents a few steps off the road. Both are dead, side by side. He has no spade. He starts digging with his hands and a flat stone.','Dig'],
+    [450.9,292.7,'He carries the stones two at a time, one for each grave. He used to hear your parents arguing from across the river. He’d give anything to hear them now.','Set stones']],
     lines:[['graves','First light','He says their names. Then yours. On the walk back he practises saying all three without stopping in the middle.']]},
   {cue:'ashes',kind:'seq',chapterDay:2,age:7,asElias:1,noBaby:1,hour:.43,who:0,unit:'Trace',verb:'Inspect',r:1.8,
     title:'The second day · A road that answers',steps:['Check the fallen lantern on the east road.','Follow the sound north to the mossy mile stone.'],
-    pts:[[...ROADSIDE.lantern,'The glass is cold. Something inside repeats the last sound the lantern heard: the father drawing breath.'],
-      [...ROADSIDE.stone,'Another breath answers from under the number in the stone. Elias sets his brass striker against it. The answering breath stops.']]},
+    pts:[[...ROADSIDE.lantern,'The lantern is cold. From inside the glass comes the last sound it heard. Your father drawing breath.'],
+      [...ROADSIDE.stone,'The same breath comes from the milestone. Elias presses his brass striker against the carved number. The sound stops.']]},
   {cue:'breach',kind:'run',hunter:1,repel:1,chapterDay:2,age:7,asElias:1,noBaby:1,hour:.65,at:ROADSIDE.stone,
     cps:[ROADSIDE.stone,BRIDGE],to:LAMP,r:1.8,verb:'Throw voice',title:'The second dusk · Break the echo',
-    hint:'Draw the Hunter north to the birches. When it raises its hand, strike the echo before it closes.',
-    call:'It has found the crossing again. Get it away from the cairns.',markers:['The mile stone','The bridge']},
+    hint:'Lead the Hunter north to the birches. When its hand opens, tap Strike echo.',
+    call:'The Hunter’s back at the crossing. Lead it away from the graves.',markers:['The mile stone','The bridge']},
   {cue:'lamp',kind:'seq',chapterDay:3,age:7,asElias:1,noBaby:1,hour:.28,at:DOOR,cap:'Third morning · The cottage',who:0,unit:'Repair',verb:'Mend',r:1.8,
     title:'The third morning · Keep the house quiet',steps:['Lift the loose latch at the red post.','Secure the iron hook at the lamp.','Test the repaired plank on the bridge.'],
     pts:[[...POST,'Elias wraps the loose latch in cloth. Behind him the baby sleeps on in the cottage.'],
@@ -151,23 +151,23 @@ export const CHILD=[
       [...BRIDGE,'The plank gives a single knock. From the dry meadow below come three more. They are getting closer.']]},
   {cue:'breach',kind:'run',hunter:1,repel:2,chapterDay:3,age:7,asElias:1,noBaby:1,hour:.74,at:[440.8,241],cap:'Third night · Below the bridge',
     cps:[[440.8,241],BRIDGE],to:POST,r:1.8,verb:'Throw voice',title:'The third night · Hold the crossing',
-    hint:'Lead it past the bridge. Face either bank and throw your voice to draw it off the path. Strike both reaches before the red post.',
-    call:'Three knocks below the bridge. This time it answers before I strike.',markers:['The lower trail','The bridge']},
+    hint:'Throw your voice toward either bank. Tap Strike echo each time the Hunter opens its hand. Stop both attacks before the red post.',
+    call:'I heard three knocks under the bridge. This time it answered before I even touched the plank.',markers:['The lower trail','The bridge']},
   {cue:'hearth',kind:'walk',chapterDay:4,age:7,asElias:1,noBaby:1,hour:.25,at:POST,cap:'Fourth morning · First light',to:DOOR,r:1.6,
     verb:'Open the latch',title:'The fourth morning · One real voice',hint:'Walk back from the post. Listen at the cottage door.',
     lines:[['door','The fourth morning','A small, indignant cry behind the door. Elias waits for the woods to repeat it. Nothing. He opens the latch.'],
       ['home','Elias','“Yes. Breakfast. I heard you the first time.” He is halfway through saying it before he realizes he can speak aloud again.']]},
   {cue:'ashes',kind:'scene',age:7,hour:.7,cap:'The cottage step, tonight',returnHome:true,at:DOOR,elias:[439.7,203.4],lines:[
-    ['register','Elsewhere','The gods open their register to write the child’s name. For the first time, the page has nothing to say. You are not in it.'],
-    ['home','Elias','“That is the whole of it. Neither of them came back. She left a light on for me once. So we leave one.”']]},
+    ['register','Elsewhere','The gods look for your name in the book that lists every newborn. The space where your name should be is blank.'],
+    ['home','Elias','“That’s how I came to raise you. I wish you’d known your mother. She once left a light on for me. That’s why I do it for other people.”']]},
   {cue:'hearth',kind:'card',n:3,title:'The house on stilts',sub:'One year later · Age eight',age:8,hour:.3,at:DOOR,elias:[439.7,204.4]},
   {cue:'forest',kind:'seq',age:8,hour:.3,elias:[439.7,204.4],follow:1,verb:'Read tracks',tracking:true,landmark:'the hare prints',title:'The first frost',
     steps:['Look east of the cottage for two long prints beside two small ones.','Follow the long prints northeast to the flattened grass.','Turn southeast. Look for the gap in the tracks.','Walk east toward the shore. Find where the trail ends.'],
     say:[[1,'Eight years old and you still put your boots on the wrong feet.'],[5,'I swapped them. You were taking too long.','You'],[10,'Then you can tell me which way our visitor went.']],hint:'Elias has found prints in the frost. Read the marks or find her by the shore.',r:1.5,pts:[
-    [447,200.5,'Two long prints, two small. The long ones land ahead. That tells you which way it ran.'],
+    [447,200.5,'See how the long prints land in front of the little ones? The hare went that way.'],
     [456,197,'It stopped here. See how the grass is pressed flat? It was listening.'],
     [463,203,'A strand of flax caught on the thorn. Someone set a snare. Look east, toward the water.'],
-    [468,207,'There. You never had to chase it. You only had to read where it meant to go.']]},
+    [468,207,'There she is. You found her without chasing her once. That’s what the tracks can tell you.']]},
   {cue:'forest',kind:'walk',age:8,hour:.36,elias:[467,206],follow:1,eastBank:true,to:SHORE,r:2.2,verb:'Look out',title:'The eastern shore',hint:'The trees thin out ahead. Walk on to the edge of the water.',
     lines:[['river','The eastern shore','The water pulls back through the stones. On Kasumi’s back in the dark I thought it was breathing. I can see the white edges of the waves now.'],
       ['crossing','Elias','“Turn west. See that thin line of smoke past the river? Aozora. Beyond it, the last bridge.” He draws a road across my palm. “Every road must carry a stranger home.”'],
@@ -178,8 +178,8 @@ export const CHILD=[
     lines:[['doorstep','You','I lift the latch and stand aside. “In you go, stranger.”'],
       ['doorstep','Elias','“Much obliged. I was beginning to worry I’d have to sleep outside.”']],
     title:'Lead Elias home',hint:'Find the way back to the cottage from the shore. He will follow you.'},
-  {cue:'hearth',kind:'game',game:'anatomy',age:9,hour:.42,elias:[439.7,203.4],to:DOOR,r:2.2,sit:STEP,verb:'Sit down',title:'Anatomy · The broken arm',hint:'Elias has the anatomy book open on the step. Sit with him.',after:'Good. A healer gets blood to the fingers. Closing the wound is only half of it.'},
-  {cue:'hearth',kind:'game',game:'measure',age:10,hour:.5,elias:[436.2,249.2],to:MEADOW,r:2,verb:'Measure',title:'Measures · The south meadow',hint:'Elias is pacing out the south meadow, a long walk down the road. Walk beside him as he counts the spans.',after:'Ten winters. We will cut the mark on the post when we get home.'},
+  {cue:'hearth',kind:'game',game:'anatomy',age:9,hour:.42,elias:[439.7,203.4],to:DOOR,r:2.2,sit:STEP,verb:'Sit down',title:'Anatomy · The broken arm',hint:'Elias has the anatomy book open on the step. Sit with him.',after:'Good. The splint holds the arm still. Now make sure the fingers can still move.'},
+  {cue:'hearth',kind:'game',game:'measure',age:10,hour:.5,elias:[436.2,249.2],to:MEADOW,r:2,verb:'Measure',title:'Measures · The south meadow',hint:'Find Elias in the south meadow. Walk with him and count the lengths of his measuring cord.',after:'Ten years old today. Let’s mark your height on the post when we get home.'},
   {cue:'lamp',kind:'walk',age:11,hour:.6,elias:[439.7,203.4],to:DOOR,r:1.8,verb:'Hang the bell',title:'The bell above the door',hint:'Carry the brass bell to the cottage door.',
     lines:[['bell','The brass bell','Elias hangs the bell from your blanket above the door. “It rings when the ground begins to open under this house.”'],
       ['bell','Elias','“If it ever rings, take the north window and run to the birches. Do not come back for me. Show me. I will count to six.”']]},
@@ -439,13 +439,13 @@ function tea(api,done){
   const s=sheet('Two cups','Elias');const lv=[0,0];let i=0,held=false,live=true,last=performance.now(),spills=0,shorts=0;
   s.stage.innerHTML='<div class="cg-pips mk-bar"><u></u></div>';
   const bar=s.stage.querySelector('.mk-bar u');
-  s.say(api.practiced?'I left the cups where you like them. Mind my sleeve, I’ve got flour everywhere.':'To the line. His first. A cup poured short tells a guest he is not welcome; a cup poured over tells him you were not watching.');
+  s.say(api.practiced?'I left the cups where you like them. Mind my sleeve, I’ve got flour everywhere.':'Pour mine first. See that line inside the cup? Less says you want your guest to leave. More says you weren’t paying attention.');
   s.d.classList.add('teaLive');
   const draw=()=>{globalThis.__tea=live||lv[1]>0?{i,lv:[lv[0],lv[1]],held,served:!live,turned:turned||api.practiced,shared,older:api.practiced,ack}:null;
     bar.style.cssText='display:block;width:'+Math.round(Math.min(1,lv[i]||0)*100)+'%;height:3px;background:#e9e3d8'};
-  const end=()=>{live=false;draw();s.clear();s.say(api.practiced?'He goes on kneading. Between turns of the dough he reaches for his cup, exactly where you set it.':spills+shorts?'He looks at the two cups a moment longer than tea deserves. “Level. Good. A wiped table is still a table.”':'He looks at the two cups a moment longer than tea deserves. “Level. First time.” It is the nearest he comes to boasting about you.');removeEventListener('pointerup',up);removeEventListener('pointercancel',up);tableThread(s,api,done)};
+  const end=()=>{live=false;draw();s.clear();s.say(api.practiced?'He goes on kneading. Between turns of the dough he reaches for his cup, exactly where you set it.':spills+shorts?'He studies both cups. “Right to the line. Good.” He hands you the cloth. “A little tea won’t hurt the table.”':'He looks at the two cups a moment longer than tea deserves. “Level. First time.” It is the nearest he comes to boasting about you.');removeEventListener('pointerup',up);removeEventListener('pointercancel',up);tableThread(s,api,done)};
   const up=e=>{if(!held||!live||e.pointerId!==pouringId)return;held=false;const v=lv[i];
-    if(v<.72){shorts++;s.say(['More. That is a cup for someone you want to leave.','Up to the line. The tea is not rationed.'][shorts%2])}
+    if(v<.72){shorts++;s.say(['A little more. I wasn’t planning on leaving just yet.','Up to the line. The tea is not rationed.'][shorts%2])}
     else{api.sfx('ui');if(i===0){i=1;api.progress('second');s.say('Now yours. The same. Nobody at this table gets less.')}else{api.progress('served');end();return}}
     draw()};
   if(['served','tug','listening','answered'].includes(api.stage)){
@@ -453,7 +453,7 @@ function tea(api,done){
   }
   const lastDraw=last;let wasPouring=false;
   (function loop(now){if(!live)return;const dt=Math.min(.05,(now-last)/1000);last=now;
-    if(held){lv[i]+=dt/2.6;if(lv[i]>=.93){held=false;lv[i]=0;spills++;api.sfx('deny');s.say(['Over the rim. That cup belongs to the table now. Wipe, and again.','Watch the tea, not the pot.','Slower. You have all evening and so does the kettle.'][Math.min(2,spills-1)])}}
+    if(held){lv[i]+=dt/2.6;if(lv[i]>=.93){held=false;lv[i]=0;spills++;api.sfx('deny');s.say(['You’ve poured the table a cup too. Wipe it up and try again.','Watch the tea, not the pot.','Slower. You have all evening and so does the kettle.'][Math.min(2,spills-1)])}}
     if(held||now===lastDraw||wasPouring)draw();wasPouring=held;requestAnimationFrame(loop)})(last);
   if(!api.practiced){
     const offer=(label,key,complete,reply)=>{
@@ -526,34 +526,34 @@ function map(api,done){
   if(!api.memory&&(stage?.first==='mine'||stage?.first==='home'))return crossing(stage.first);
   tell('flour',api.memory?'Five years earlier · Aozora':'Elias · On the step',[
     api.memory?'Rain on the step. For a moment you’re seven again.':'“Your mother drew this river in flour. I’d spoil it with my sleeve and she’d make me start again.”',
-    '“The mine up here. Our house down here. Which crossing shall I show you first?”'
+    '“Here’s the mine, upriver. Here’s our house. Which bridge do you want to hear about first?”'
   ],crossing,{answers,duration:8});
   function crossing(first){
     if(!first)return done();
     bridge=first;
-    const mine='“The night shift knocked the dust off their boots on the planks. That was how we knew they were out.”';
+    const mine='“We could hear the miners knocking dust off their boots on this bridge. That’s how we knew they’d made it out.”';
     const home='“At dusk I put a lamp in that window. A girl sold dumplings on the bridge. She saved me the crooked ones.”';
-    const detail=api.memory?'“The rope was still tied to the post.”':api.said?.shore==='ears'?'“That chain you heard today? I held it.”':
-      api.said?.shore==='boat'?'“You asked who burned her. I was there.”':'“That black hull we saw today was the last ferry.”';
-    const law='“The shogun called it treason. After the war we carved a law into both ends of that bridge.”';
-    const hint=first==='mine'?'“What can you cut with a chisel?” He draws a stair in the flour.':'“Think of the little one. How high can a child step?”';
+    const detail=api.memory?'“The rope was still tied to the post.”':api.said?.shore==='ears'?'“That chain you heard today? I used to pull the ferry in with it.”':
+      api.said?.shore==='boat'?'“You asked who burned the ferry. I was there.”':'“That black hull we saw today was the last ferry.”';
+    const law='“I lifted the bar and let everyone cross for free. The shogun called it treason. After the war, we carved a new law into the bridge.”';
+    const hint=first==='mine'?'“Look for chisel marks by the water.” He draws a little staircase in the flour.':'“Think of the little one. How high can a child step?”';
     function light(){
       tell('homeLight','Every road',api.memory?[
-        '“Two people came too late for the bridge. How did they get home?”',hint,'Thunder brings you back to the step. The red thread is still tight.'
+        '“Two children missed the last crossing. Can you work out how they got up the bank?”',hint,'Thunder brings you back to the step. The red thread is still tight.'
       ]:['“Your mother stood in the window with my lamp. I could see her laughing.”',law,'You know the words. “Every road must carry a stranger home.”'],
         ()=>done(first),{duration:10,exit:api.memory?'Back to the storm':'Look up at Elias'});
     }
     function toll(){
       tell('toll','Eleven winters',[
-        '“Sixty winters the lords fought over this bridge. A coin a head to cross.”',
-        '“I came here on a trading ship. Became the shogun’s archmage. For eleven winters I stood here taking the money.”',
-        '“A mother. Two children. One coin. She put it in my hand and asked which child it would buy.”'
+        '“Only this bridge was left. The lords fought over it for sixty winters. Each traveler had to pay a coin.”',
+        '“I came here on a trading ship and became the shogun’s chief magician. For eleven winters he had me collect the toll.”',
+        '“One day a mother came with two children and one coin. She put it in my hand and asked me which child she could take across.”'
       ],light,{exit:'Lift the bar',duration:13});
     }
     function ferry(){
       tell('ferry','The last ferry',[
-        '“Then the knocks came from underneath. The miners had dug into another world. Shades came up behind them.”',
-        '“We burned the upper bridge.” '+detail,
+        '“One night we heard knocking under the bridge. The miners had broken through to another world. Creatures called shades followed them out.”',
+        '“We burned the bridge by the mine to stop them.”'+detail,
         '“Our own men burned the ferry. We thought the shades couldn’t follow us across water.”'
       ],toll,{exit:'“What about the people?”',duration:12});
     }
@@ -566,14 +566,14 @@ function map(api,done){
 }
 function anatomy(api,done){
   insert('splint','Elias · The practice arm',[
-    '“Find the hinges. One at the elbow, one at the wrist.” Elias lays the splint across both.',
+    '“Feel where the arm bends? The elbow and the wrist. The splint has to keep both still.” Elias shows you where it goes.',
     '“Fold the linen. Hold it steady.” He waits with you until the cloth stays dry.',
     '“Loosen that last knot. I tied one too tight once. Your mother made me show her my hands after every knot.”'
   ],()=>done(),{sound:api.sfx,...lessonShot(api,'splint'),duration:11,exit:'Put away the splint'});
 }
 function measure(api,done){
   insert('span','Elias · The south meadow',[
-    '“Thumb to little finger. One span. Hold the knot while you draw out the next.”',
+    '“Spread your hand. From your thumb to your little finger is one span. Tie a knot there, then measure again.”',
     '“Close your eyes.” You count the knots with your thumb. “Three.”',
     '“Good. Now you can measure in the dark.”'
   ],()=>done(),{sound:api.sfx,...lessonShot(api,'span'),duration:8,exit:'Coil the cord',cues:[[1,'cord'],[2,'cord'],[3,'cord']]});

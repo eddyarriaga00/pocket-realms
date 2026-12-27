@@ -132,16 +132,16 @@ export function restoreTerm(stats,quests){
 // rewards. Save the first account and the signature on Corin’s post.
 export function termChapters(f){
   const lamp=f.entry==='lamp',well=f.entry==='well';
-  const evidence=f.seen?.archive==='cuff'?'Your cuff came through the return slot before you did. It was still warm. ':f.seen?.archive==='paper'?'I’ve had two copies of this report. The first one was signed in my own hand. ':'';
+  const evidence=f.seen?.archive==='cuff'?'Your cuff came through the return slot before you did. It was still warm. ':f.seen?.archive==='paper'?'I’ve received two copies of your report. The first has my signature. I never signed it. ':'';
   const tally=f.hall?.record==='copy'?'Sen sent the stitch. No names. Good. The ink can only copy what it sees. ':
     f.hall?.record==='seal'?'Sen kept the originals under seal. This morning a third slip arrived, signed backwards. ':'';
-  const warning=f.seen?.archive==='paper'?'Sen sent word about the upside-down sun. Never sign a page like that. ':
+  const warning=f.seen?.archive==='paper'?'Sen told me the brass sun was upside down on the page. If you see that again, don’t sign your name. ':
     f.seen?.archive==='cuff'?'Sen sent me the black thread. It left a line of ink on my scissors. ':'';
   const record=lamp?'the forest lamp':well?'the ward well':null;
   const proof=lamp
     ? (f.seen?.farewell==='wick'?'You put your measuring thread in the wick. The fibres left a double twist in the wax.':f.seen?.farewell==='wrist'?'The thread at your wrist has two knots. I taught Elias the second one.':'I made the hook that held that lamp. Elias wore through two of them.')
     : well
-      ? (f.seen?.escort?'My neighbour’s little one came home with every stitch intact. Asked me if wood can talk.':f.seen?.straggler?'You stopped to tie a sandal with an examiner counting the seconds. That child is my neighbour.':
+      ? (f.seen?.escort?'The child you rescued lives next door to me. Every stitch in that coat was still in place. Do you know what the little one asked me? “Can wood talk?”':f.seen?.straggler?'You stopped to tie a sandal with an examiner counting the seconds. That child is my neighbour.':
         f.seen?.cart==='wait'?'You kept the gate open for the last light. My neighbour and his little boy came through together.':
         'I made the handle on that well. My neighbour’s little boy used to lean over the rim and shout down at his echo.')
       : 'Elias would turn the clasp in his fingers while he waited for you to come home.';
@@ -164,7 +164,7 @@ export function termChapters(f){
     s8:{
       title:'The Split Pine',goal:'Answer the bell at the west gate. Defeat the Choir.',
       offer:(named?'Nettle sent the rubbing. I can read your whole name now. ':f.signature==='moon'?'I held your crescent up to the light. There’s a pine tree inside it. ':'I held Nettle’s rubbing up to the light. Look at the watermark. ')+
-        'Listen. The bell west of the ward is calling the roll of my old company. Last night it called my name and waited. Will you answer it for me? Take someone you trust if you can.',
+        'The bell west of the ward calls out the names of the soldiers I served with. Last night it called mine and waited. Will you answer it for me? Take someone you trust if you can.',
       wait:'Go west past the ward. Choose Answer by the hanging bell. If you need to leave, come back to the stones and choose Resume.',
       done:'I know that shield. Corin held it while I painted the pine. He made me laugh and my brush slipped. See how the left branch bends? Take it to Pell. He crossed Corin off the roll himself.',
       sys:'One voice identified. Corin, alto.',
@@ -172,21 +172,21 @@ export function termChapters(f){
     },
     s9:{
       title:'The Noon Receipt',goal:'Defend the west gate at noon or later. Hold for three waves.',
-      offer:'The moment you put that shield down, the cross beside Corin’s name vanished. Yesterday at noon I heard the gate bell strike twelve twice. The second time it rang, the cross came back. Go to the west gate at noon or later. Hold them there. I’ll watch the ink.',
+      offer:'When you put down Corin’s shield, the cross beside his name vanished. At noon the west gate bell rang twelve times. Then twelve more. The cross came back. Defend the gate from noon onward. I’ll watch the ink.',
       wait:'Choose Defend at the west gate from noon onward. If you left the fight, you can resume it any time.',
-      done:'Three waves. Three white gaps. Look where I pressed this receipt against the page. The names are on the back. Don’t fold it. Take it straight to Ilsa.',
+      done:'After each attack, a name vanished from the page. I pressed this receipt against the wet ink. All three names are on the back. Take it straight to Ilsa. Don’t fold it.',
       sys:'Three crosses lifted. Two remain.',
       beat:'Pell caught three names on the back of a receipt while I held the west gate.'
     },
     ...(f.mode==='hardcore'?{}:{
       s16:{
-        offer:'Do you hear that tiny tick between the hammer blows? We wore tin tags on the ferry. Maren used to knock hers on the rail. See what the Tyrant has hidden in the Kiln.',
+        offer:'Hear that tapping between the hammer blows? My sister Maren used to knock her tin ferry tag against the rail just like that. Find out what the Tyrant hid in the Kiln.',
         done:'Zero four one two. See the little window she scratched in the corner? She used to look through it on the ferry. The tag was in the Kiln. Her voice is still up there in the antlers.',
         beat:'Vara recognized her sister’s ferry tag. Maren’s voice was caught in the antlers of the Stag.'
       },
       s18:{
         goal:'Hold the ash gate against three waves from noon onward.',
-        offer:'I pinned my note to Bram above the bench. This morning somebody had written “Cancel both beds” underneath. In my hand. The ink was still wet when the ash gate rang noon. Will you go and listen?',
+        offer:'Someone added “Cancel both beds” to my note for Bram. It’s my handwriting, but I didn’t write it. The ink was still wet when the ash gate rang noon. Will you stand watch there?',
         wait:'Choose Defend at the ash gate at noon or later. Return to the stones to resume a broken watch.'
       },
       s19:{
@@ -194,7 +194,7 @@ export function termChapters(f){
         done:'“You walk too fast.” All those years and I still knew that voice. Hand me the cord. A new knot, here, beside mine. Will you tell Pell to put her name back in the book?'
       },
       s21:{
-        offer:'Still got Pell’s pencil. Look at the point. I keep sharpening it and then the names go out with the tide. Stay in Tidewood until six tomorrow morning. You listen. I’ll write.',
+        offer:'I’m still using Pell’s pencil. Every time the tide goes out, the names I’ve written disappear. Stay here in Tidewood until six tomorrow morning. You listen for the names. I’ll write.',
         wait:'Be on this shore when the watch changes at six. If you have a bed here, you can sleep through the night.',
         done:'You heard them too. Here, put your thumb on that corner before the wind takes it. That’s how many people are waiting for a boat.'
       },
@@ -239,12 +239,12 @@ export function termChapters(f){
       },
       s30:{
         goal:'Earn Honoured standing · 160 local reputation',
-        offer:'I keep the returns under lock and key. You’d think they’d let me show you your own page. Honoured standing, they said. I’ll keep my finger in the book for you.',
+        offer:'The records of everyone who came back are locked away. You need Honoured standing before I can even show you your own page. I’ll keep your place.',
         wait:'Earn 160 standing from requests, trials and gate defence. Then come back to the counter.',
         done:'More than half the book has crossed the line. Jun asked what I’ll sell when we get home. When. I wrote that down, too. Take the Ascent Gate to Glassreach. Ask for Sable.'
       },
       s36:{
-        offer:'This one was blank when I picked it up. Put it to your wrist. Feel that? Bring me ten from the shades outside. Keep the essence. Pell will need it.',
+        offer:'This tag was blank when I found it. Hold it against your wrist. Feel that? Bring me ten more from the sentinels outside. Keep the essence for Pell.',
         wait:'Ten new tags from the sentinels beyond the ward here in Glassreach.',
         done:'Ten little pulses. I laid them on Ada’s plan. Every one settled over a different bed. Pell might know how to bring the names back.'
       },
@@ -323,51 +323,51 @@ export function termChapters(f){
       title:'A Name in the Register',goal:'Defeat 3 slimes outside the gate',
       offer:f.seen?.dispatch?
         evidence+(f.seen.dispatch==='sound'?'Two knocks below the school? I heard them under this counter.':f.seen.dispatch==='line'?'Your shadow crossed the square a minute before you did.':'Sen’s report arrived ahead of you.')+
-        ' I’m Ilsa. Sen says the ink moved when you touched it. Take three slime readings outside the gate. If it moves again, come straight back. First, unlock your book. Where did you learn to keep someone safe?':
+        ' I’m Ilsa. Sen says the ink moved when you touched it. Defeat three slimes outside the gate so we can measure your magic. First, open your field book. Where did you learn to keep someone safe?':
         (f.dawn?.lessons?.seal
         ? (f.dawn.lessons.seal===1?'A clean fold. The porter owes me a bowl of noodles.':'You stopped when you felt the brass. The last student cut the key in half.')
         : f.rescue==='bridge'?'Elena’s fever root saw us through the winter. The masons still owe us a bridge.':f.rescue==='straps'?'The old crossing held. Elena still walks it every week.':'Elena sent word that you’d be here.')+
-        ' I’m Ilsa. That brass key opens your field book. Aetheris wants three readings from the slimes outside the gate. Before you go, write down the first place you learned to keep someone safe. The lamp by the cottage, or the well at the exam?',
-      wait:'Keep the key against the page. Take three readings by defeating slimes beyond the safe streets, then come back to me.',
-      done:(record?'You wrote about '+record+'.':'Your first page is still here.')+' Look what happened under it. Three readings. Each one higher than the last. There’s no upper mark. Take this pin to Bram. He made its twin for Elias.',
+        ' I’m Ilsa. Use your brass key to open the field book. Defeat three slimes outside the gate and the book will measure your magic. First, where did you learn to keep someone safe? At the cottage lamp or the well?',
+      wait:'Defeat three slimes outside the gate. Your field book will record each reading. Bring it back to me.',
+      done:(record?'You wrote about '+record+'.':'Your first page is still here.')+' Look below it. Your magic grew stronger with every reading. The book can’t find your limit. Take this pin to Bram. He made one just like it for Elias.',
       sys:'Eclipse · No upper limit recorded.',
       beat:'I opened my field book with the brass key'+(record?' and wrote about '+record:'')+'. Ilsa sent me to the man who made Elias’s pin.'
     },
     s2:{
       title:'A Nail by the Door',
-      offer:letter(f,'iron')+'Your pin and Elias’s. I hammered both out of one bent nail. '+proof+' Last winter a student followed his own light into the woods. We found his bed still warm. Before you go out again, lay down a bed and light a fire. Now, try matching your pin to this print.',
+      offer:letter(f,'iron')+'I made your pin and Elias’s from the same bent nail. '+proof+' Last winter a student followed a strange light into the forest and never came back. Set up a bed and a fire before you go out again. Here, see if your pin fits this print.',
       wait:'I want to know you’ve got somewhere warm to sleep. A fire and a bed here on the first floor. If you’ve set one down, you only need the other.',
-      done:'Elias used to hang a schoolbag on that nail. One morning he asked me to cut it in two. Said he needed a clasp for a coat small enough to fit a child. Ask Pell to turn your page over.',
+      done:'Elias used to hang his schoolbag on that nail. One morning he asked me for a second clasp, small enough for a child’s coat. Now take your book to Pell. Show him the back of that page.',
       sys:'There is writing on the other side.',
       beat:'Bram recognised the pin. He made a pair of clasps for Elias and a child. One of them is in my hand.'
     },
     s3:{
       title:'The Back of the Page',
-      offer:letter(f,'lantern')+tally+warning+'Hold your field book up to the window. See those dents behind '+(record?'your account of '+record:'the first entry')+'? Someone wrote on this sheet before it was bound. Four measures of slime gel will lift the impression. First we need to find the hand.',
+      offer:letter(f,'lantern')+tally+warning+'Hold your field book up to the window. See those dents behind '+(record?'your account of '+record:'the first entry')+'? Somebody wrote on the paper before the book was bound. Bring me four measures of slime gel and I can make the old writing show up. Let’s see whose handwriting it is.',
       wait:'Four portions of slime gel. Keep the book shut until I mix the ink.',
-      done:'There. Read it before the ink dries. “'+reply+'” I didn’t put that violet line there. It’s moving. Nettle saw the same hand under a wax seal.',
+      done:'There. Read it before the ink dries. “'+reply+'” That violet line is moving. Nettle found the same handwriting inside a wax seal.',
       sys:reply,
       beat:'Pell lifted a message from the back of my first page. “'+reply+'” The letters moved as I read.'
     },
     s4:{
       title:'A Note in Wax',
-      offer:letter(f,'tide')+'See the three berries on my comb? I press them into the wax on every box I send out. This morning one came back with violet writing inside the seal. Pell calls it a hand. I call it the Margin. I need cold wax from a hidden cache on this floor. Here, try my stamp before you go.',
+      offer:letter(f,'tide')+'I stamp three berries into the wax on every box I send out. This morning one came back with violet writing inside the seal. I call it the Margin. Bring me cold wax from a hidden cache on this floor. Try my stamp first.',
       wait:'Look for a hidden cache on the first floor. If you already opened one, show me the wax.',
-      done:'Hold it over the stove. There, under the third berry. A folded page. “When the bell rings, count the voices.” Ilsa keeps a list of the people who went to that shrine. Ask her how many came back.',
+      done:'Warm the wax over the stove. See the folded page under the third berry? “When the bell rings, count the voices.” Ilsa knows who went to that shrine. Ask her how many came back.',
       sys:'First leaf recovered. Listen between the notes.',
       beat:'Nettle recognised the violet script. A page inside the seal asked us to count voices in the shrine bell.'
     },
     s5:{
       title:'Five Sets of Tracks',goal:'Hunt 3 rime wolves beyond the ward',
-      offer:'I know that handwriting. Corin wrote the names on our bags the night we left Vigil Square. I carried every bag home alone. From the second night on, rime wolves walk our old route. Hunt three beyond the green boundary and see where they stop. Before you go, listen to this.',
+      offer:'I know Corin’s handwriting. He labeled our bags the night we left Vigil Square. I was the only one who came back. From the second night on, rime wolves follow our old route. Hunt three beyond the green boundary. Mark where they stop.',
       wait:'On the second night or later, hunt three rime wolves beyond the green boundary. Leave the bell alone unless you’re ready to face the Hollow.',
-      done:'Let me see your map. All three trails stop here, on the very same stone. That was the finish of our practice yard. Corin made us run that circuit blind. He used to tap his ring on the post at the finish so we could find it by sound. Bram still has that post. Ask him why the marks stop.',
+      done:'All three trails end on the same stone. That was the finish line in our old practice yard. We ran it blind, following the sound of Corin tapping his ring on a post. Bram kept that post. Ask him about the marks on it.',
       sys:'One route replaying. Five runners missing.',
       beat:'Five candles answered the bell. Three rime wolves followed the old practice route to Corin’s post. Bram kept it.'
     },
     s6:{
       title:'The Mark Above the Line',
-      offer:'Ilsa sent you? She made me promise to burn this post when the yard closed. I tried. The next morning it was standing in the ashes. Each morning he held his sword flat against this wood. Twenty mornings, twenty cuts. After that the blade fell into the same groove, every time. Bring an Iron Blade and we’ll see where yours lands. First, help me measure his last cut.',
+      offer:'Ilsa asked me to burn Corin’s practice post. Next morning, there it stood in the ashes. Corin left twenty cuts in the wood. After that, every swing landed in the same groove. Bring an Iron Blade and we’ll try it. First, measure his last cut with me.',
       wait:'The crags have veins of orange iron. Forge an Iron Blade in Backpack → Craft. If you’ve already made a stronger blade, bring that.',
       done:afterKnock+'Keep the edge level. Easy. There. See the white slash above the red line? Corin tried for years to do that. His name used to be here too. The wood has forgotten it. What shall I cut above your mark? Your name, or a crescent moon?',
       sys:named?'Bram carves your name. A violet shadow slips out of the letters.':f.signature==='moon'?'Bram cuts a crescent. A second curve begins beneath the grain.':'A second line appears beneath the grain.',
@@ -375,7 +375,7 @@ export function termChapters(f){
     },
     s7:{
       title:'Someone to Remember',
-      offer:witness+' When Corin disappeared, his sister forgot his face. I could still tell her which foot he led with. We used to spar. Form a party and win a friendly duel with a wanderer. Ask what they saw. First, let’s see what you remember.',
+      offer:witness+' When Corin vanished, his sister forgot his face. I still knew which foot he led with. We used to spar. Try it yourself. Form a party, win a friendly duel with a wanderer, then ask what they remember about you.',
       wait:'Tap a nearby wanderer. Choose Invite to party and win a Duel. Either order is fine. I’ll keep the rubbing by the stove.',
       done:'Your partner says you shift your weight just before you turn. I’ve seen that turn. Elias wore a hollow in the kitchen floor teaching it to Corin. Here, take the rubbing. '+(named?'Read your name. Every letter is back.':f.signature==='moon'?'One crescent. Just the one you chose.':'Every line is back.'),
       sys:'Witness present. Both records retained.'+home,

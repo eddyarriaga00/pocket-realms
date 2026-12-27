@@ -6,19 +6,19 @@ const beat=(id,x,z,verb,title,hint,lines,choices,action)=>({
   id,x:x*16,y:z*16,verb,title,hint,lines,choices,action
 });
 const bench=beat('bench',418.2,196.5,'Test','Summer · The first load',
-  'Join Daniel at the red post. Try Eclipse on a binding under tension.',[
-    ['desk','Daniel','“A pear sits still. This cord’s holding a bent branch. Stand to one side.” He steps back. You draw the edge.'],
-    ['slash','The recoil','The branch springs up. Your hand follows it. The edge runs through the bench. Daniel catches the vise before it lands on your foot.'],
+  'Meet Daniel at the red post. Use Eclipse to cut a cord holding down a bent branch.',[
+    ['desk','Daniel','“Cut a pear and it sits there. Cut this cord and the branch springs back. Stand to one side.” You draw your blade.'],
+    ['slash','The recoil','The branch snaps up. Your hand jerks with it and your blade slices through the workbench. Daniel catches the vise just above your foot.'],
     ['desk','You','Your scar burns all the way to your elbow. Daniel sets the vise down. “Can you open your hand?” It takes two tries.']
   ],[['rest','Show him the tremor'],['ask','Ask how to brace the wood']]);
 const brace=beat('brace',414.5,196.5,'Brace','A splint for the bench',
   'Choose Brace at the washhouse door. Lily will hold the board steady.',[
     ['knot','Lily','“You’re allowed to stop.” She winds cloth around your palm. “I’m going to count to five. Try letting go before I get there.”'],
-    ['desk','Five mornings later','Your hand stays steady. Lily holds two strips of pine together while you turn the clamp.']
+    ['desk','Five mornings later','Your hand is steady again. Lily holds the pine strips together while you tighten the clamp.']
   ],null,'Carry the splint');
 const shaving=beat('shaving',418.2,196.5,'Shave','One curl of pine',
   'Return to the post. Trim the overhang without cutting the oak underneath.',[
-    ['desk','Daniel','“Stop where the pale wood turns dark.” He rests a thumb on the split. “If it opens, I’ll feel it.”'],
+    ['desk','Daniel','“Cut through the pale pine. Stop when you reach the dark oak.” Daniel puts his thumb on the crack. “I’ll feel it if the split opens.”'],
     ['slash','The join','You ask him to move his hand. He smiles and does. This time the wood is clamped.']
   ],null,'Trim the pine');
 const thaw=beat('thaw',415,205.5,'Rinse','Winter · A steady hand',
@@ -27,12 +27,12 @@ const thaw=beat('thaw',415,205.5,'Rinse','Winter · A steady hand',
     ['study','The school roll','Your name sits beside Amelia’s on the school roll. “First lesson on your sixteenth birthday. I’ve been saving you half my desk.”']
   ],null,'Begin spring term · Age 16');
 const span=beat('span',416.6,199.7,'Lay out','Autumn · The ward survey',
-  'Choose Lay out in the lane. Use the ribbons to count gaps in the ward.',[
-    ['model','Amelia','“Eight posts this time. Four paces between neighbours. I’ll stand at the first. How far away is the last?”']
+  'Choose Lay out in the lane. Measure the distance between the first and last ward posts.',[
+    ['model','Amelia','“We’ve got eight posts, four paces apart. If I start at the first post, how many paces do I walk to reach the last one?”']
   ],[['28','Twenty-eight paces'],['32','Thirty-two paces']]);
 const correction=beat('correction',415,205.5,'Pace','Walk the line',
   'Walk south to Leo at the well. Count the gaps between eight posts.',[
-    ['model','Leo','“I’m post one. You don’t walk four paces to get to me. You’re already here.” He plants his boots and puts on his best fence face.']
+    ['model','Leo','Leo plants his boots. “I’m the first post. You’re standing beside me, so you’ve walked zero paces. Now count the gaps on the way to the last post.”']
   ],[['seven','Count seven gaps'],['rope','Measure seven lengths of cord']]);
 const marks=beat('marks',418.2,196.5,'Submit','The last paper',
   'Return to the school post and submit your work for the year.',[
@@ -40,12 +40,12 @@ const marks=beat('marks',418.2,196.5,'Submit','The last paper',
   ],null,'Close the term');
 const fever=beat('fever',414.5,196.5,'Check','Winter · Leo’s fever',
   'Meet Lily at the washhouse door. Check on Leo before taking the night shift.',[
-    ['tea','Lily','“He’s told me the same joke four times. Usually he waits for me to laugh.” Lily presses a cool cloth to her brother’s forehead.'],
+    ['tea','Lily','“That’s the fourth time he’s told me that joke. He usually waits for me to laugh.” Lily lays a cool cloth on Leo’s forehead.'],
     ['siblings','Leo','“I’m getting out of tomorrow’s sums, though.” His voice catches halfway through. “Don’t tell Amelia. She’ll bring them here.”']
   ],[['watch','Stay until he sleeps'],['cover','Take Lily’s chores']]);
 const remedy=beat('remedy',418.5,202.5,'Fetch','A measured dose',
   'Fetch Leo’s medicine from Elena at the infirmary.',[
-    ['ticket','Elena','“One spoon at the first bell. Two more bells before the next spoon. Tell me when you’ll give it.”']
+    ['ticket','Elena','“Leo gets one spoonful at the first bell. Wait for two more bells before you give him another. Which bell will that be?”']
   ],[['third','At the third bell'],['second','At the second bell']]);
 const vigil=beat('vigil',414.5,196.5,'Sit','The third bell',
   'Sit with Leo at the washhouse until the bell.',[
@@ -105,21 +105,21 @@ export function seasonStop(f){
   const m=f.seen||{};
   const lines=s.lines.slice();
   if(s===bench){
-    if(m.handle==='pair')lines[0]=['desk','Daniel','“You gave Leo a place for his hands. Think where yours will go when this cord lets go.” He bends the branch. “Stand to one side.”'];
+    if(m.handle==='pair')lines[0]=['desk','Daniel','“You carved Leo a safe place for his hands. Where will yours go when the branch springs back? Stand to one side.”'];
     if(m.handle==='wrap')lines[0]=['desk','Daniel','“Same knot we used on the pail. This time there’s a bent branch pulling against it. Stand to one side when you cut.”'];
   }
-  if(s===shaving&&m.bench==='rest')lines[0]=['desk','Daniel','“You showed me when it shook. I’ll wait for you to tell me when it’s steady.” He rests a thumb on the split. “Stop where the pale wood turns dark.”'];
+  if(s===shaving&&m.bench==='rest')lines[0]=['desk','Daniel','“You told me when your hand shook. Tell me when you’re ready.” He rests his thumb on the split. “Cut the pale pine. Stop at the dark oak.”'];
   if(s===span){
     const amelia=helpFrom(f,'Amelia');
-    if(amelia==='study')lines[0]=['model','Amelia','She slides the first bead along your string. “One bead per gap, remember? Eight posts, four paces apart. How far to the last?”'];
-    if(amelia==='race')lines[0]=['model','Amelia','She folds her answer out of sight. “No ties this time. Eight posts, four paces apart. First to last. How far?”'];
+    if(amelia==='study')lines[0]=['model','Amelia','She slides a bead along your string. “One bead for each gap, remember? Eight posts, four paces apart. How far from the first post to the last?”'];
+    if(amelia==='race')lines[0]=['model','Amelia','Amelia covers her answer. “No ties this time. Eight posts, four paces apart. How far from the first to the last?”'];
   }
   if(s===brace&&m.bench==='ask')lines[0]=['knot','Lily','“Daniel sent the clamp. He said to tell you the wood should be doing the shaking.” She wraps your palm before handing it over.'];
   if(s===thaw&&f.dawn.lessons?.shaving>1)lines[0]=['river','Amelia','“I saw the bench. Can’t even feel the join.” Amelia waits while you rinse off the dust. “Lily left something in your coat pocket.”'];
   if(s===vigil){
     const first=m.fever==='cover'?'“Thanks for changing the sheets.”':m.fever==='watch'?'Leo wakes at the sound of your boots.':'Lily makes room on the edge of the bed.';
-    const second=m.remedy==='second'?'At the second bell Lily stops you. “Two more after the first. One to go.”':'At the second bell you both wait.';
-    lines[0]=['tea','Lily',first+' Leo took the first spoon at the first bell. '+second+' At the third he takes the next spoon. “That one was worse.”'];
+    const second=m.remedy==='second'?'At the second bell Lily stops you. “That’s only one bell since his first dose. Wait for one more.”':'At the second bell you both wait.';
+    lines[0]=['tea','Lily',first+' Leo took the first spoon at the first bell. '+second+' At the third bell Leo swallows another spoonful. “That one was worse.”'];
   }
   return {...s,lines};
 }
@@ -133,25 +133,25 @@ export function seasonLine(f){
   const m=f.seen||{};
   if(f.step===14&&f.line===2)return ['desk','After supper',
     (f.family==='time'?'Elena leaves the form in the drawer. ':f.family==='elias'?'Three names dry on the page. ':f.family==='accept'?'Two thumbprints dry side by side. ':'Elena stacks the bowls. ')+
-    'A branch creaks outside. “Hear that? Come and see what I’ve rigged for you.”'];
+    'A branch creaks outside. Daniel looks up. “Hear that? Come see what I’ve set up for you in the yard.”'];
   if(f.step===15&&f.line===1){
     const lead=m.homework==='six'?'“See how close the first knot is?” ':m.homework==='seven'?'“Both ends, just like you said.” ':'';
     const tip=f.dawn?.lessons?.pear===1?'Remember that curl of pear skin? Do it again.':
       f.dawn?.lessons?.pear>1?'Like the pear. Ease the edge back before it bites.':
-      m.shaving&&!(f.beganAt>=16)?'Same as the join you repaired. Stop at the seam.':'Two cuts. Stop at the knot.';
-    return ['binding','Amelia',lead+'She pulls the thread taut. “'+tip+' Red comes off. Blue stays.”'];
+      m.shaving&&!(f.beganAt>=16)?'Same as the join you repaired. Stop at the seam.':'Make two cuts. Stop at the knot.';
+    return ['binding','Amelia',lead+'She pulls the thread taut. “'+tip+' Cut both red ribbons. Leave the blue knot intact.”'];
   }
   if(f.step===16){
-    const note=m.correction==='rope'?'You leave the old answer in. Beneath it Leo has written, “I held the string.”':
-      m.correction==='seven'?'Beside the seven gaps you draw a pair of boots on the first post. Leo adds a very serious face.':
-      m.span==='28'?'“See that last dot?” Amelia smiles. “Come spring, when we set the real posts, I want you on the far end.”':
+    const note=m.correction==='rope'?'You can still see your first answer under the correction. Leo has added a footnote in big letters. “I held the string.”':
+      m.correction==='seven'?'You draw Leo’s boots under the first of the eight posts. He gives the post a very serious face.':
+      m.span==='28'?'Amelia taps the last dot on your drawing. “When we put the real posts in this spring, I want you measuring the far end.”':
       'Amelia opens the school register to your last paper. Outside, snow settles on the posts.';
     return [
       ['study','First snow in Arlen',note],
-      ['letter','A year later · First in the district','Mathematics '+termMath(f)+'. History 98. Practical wards 99. Tucked behind your marks is an invitation to sit the Aetheris scholarship exam.'],
-      ['ticket','Lily','“One place, all paid. They have that register Elias wanted.” She takes your hand. “The exam’s next spring. Come home now. Leo’s burning up.”']
+      ['letter','A year later · First in the district','Mathematics '+termMath(f)+'. History 98. Practical wards 99. Behind your marks is an invitation to take the Aetheris scholarship exam next spring.'],
+      ['ticket','Lily','“Win this and they’ll pay for your schooling. Their library has the old bridge records Elias wanted.” Lily takes your hand. “Come home. Leo’s burning up.”']
     ][f.line];
   }
   if(f.step===17&&f.line===0)return ['kitchen','The thaw',m.fever==='watch'?'Leo waits up for you on your last shift. “Your turn to sleep. I’ll sit here.”':m.fever==='cover'?'Lily has taken your morning chores. She brings dry socks to the infirmary just as your last shift ends.':'As the last kettle empties, Amelia takes your apron off its hook. “I’ll wash both of ours. Go and get some sleep.”'];
-  if(f.step===17&&f.line===1)return ['boots','Your eighteenth birthday','Elena closes the wage book. “Enough for the exam, down to the last copper. Daniel’s keeping it safe at the washhouse.” She unties your apron. “Happy birthday.”'];
+  if(f.step===17&&f.line===1)return ['boots','Your eighteenth birthday','Elena closes the wage book. “You’ve earned enough for the exam fee. Daniel’s got your pay at the washhouse.” She unties your apron. “Happy birthday.”'];
 }
