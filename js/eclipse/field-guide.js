@@ -28,7 +28,7 @@ export function openingGuide(root,initial='child'){
 
 // This is advice about the active mechanic, never an instruction to repeat
 // an opening quest. The live objective is supplied independently by the HUD.
-export function fieldTip(f,{bugs=false,hunter=false,repel=0,counters=0,testing=false,riding=false,near=false,floor=1}={}){
+export function fieldTip(f,{bugs=false,hunter=false,repel=0,counters=0,testing=false,quietHome=false,riding=false,near=false,floor=1}={}){
   if(f.done||f.college)return ['The register','Tap your objective for the assignment. If you marked another task, look in Story for your next meeting. Speak to the person who gave you the work to turn it in.'];
   if(f.away){
     if(near)return ['Back on the trail',(riding?'Tap Horse to dismount. ':'')+'You’re at the return point. Once the area is clear, choose Resume story beside the controls.'];
@@ -42,6 +42,13 @@ export function fieldTip(f,{bugs=false,hunter=false,repel=0,counters=0,testing=f
   if(bugs)return ['Three crickets','Tap Listen to find the glow. When you’re close, crouch and tap Catch. Wait at the raised palm, then tap Catch again when the jar appears.'];
   if(riding)return ['From the saddle','Slow down near the marker. Tap Horse to dismount before speaking to someone or examining a clue.'];
   if(f.child&&!f.child.done)return ['Along the trail','Move the stick gently to walk. Let go beside a landmark and look for a named action. Tap the objective to check what you last did.'];
+  if(f.campaign&&f.edition===1&&f.mode!=='hardcore'&&f.dawn&&f.age===12&&(f.step===4||f.step===5)){
+    if(quietHome)return f.cottagePage==='moon'?
+      ['An unfinished memory','The second page is marked. You can look around or leave without losing your place.']:
+      ['Inside the cottage','Keep a memory to add it to Found indoors in your journal. Leave by the south mat.'];
+    if(f.step===4)return ['The birches','The lamp is south of the cottage. Choose Leave tea there to set down the flask.'];
+    if(f.line==null&&(f.cuts||0)<3)return ['At the post','The red post is between the lamp and the cottage. Tap Attack beside it to draw your blade.'];
+  }
   if(f.step===8&&f.dawn&&f.age===12){
     if(f.seen?.rest||f.seen?.safeRoad||f.dialogueStop==='safeRoad')return ['The handcart','Lily and Leo are waiting at the bend with a cart for Daniel.'];
     return ['Walking with Daniel',f.rescue==='bridge'?'Look for pale stones in the gap. Elena will help Daniel across.':

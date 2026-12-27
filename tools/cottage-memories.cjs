@@ -177,6 +177,13 @@ const { webkit } = require('playwright'),
     await enter();
     assert.equal(await p.evaluate(()=>__game.P.inv.berry),2);
     await p.waitForSelector('#quest:has-text("From his pillow")');
+    await p.tap('#bPhone');
+    await p.tap('#ecPause [data-p=guide]');
+    assert.match(await p.innerText('.trailHelp'),/Resume by Elias’s bed/);
+    assert.match(await p.innerText('.trailHelp'),/second page is marked/);
+    await snap('guide-bookmark');
+    await p.tap('.trailHelp [data-p=resume]');
+    assert.equal((await saved()).cottagePage,'moon');
     await spot(7,3.5);
     await p.waitForFunction(()=>__game.ROOM.house.pets.time>6.5);
     if(!await p.evaluate(()=>!!__game.P.stance))await p.tap('#bCrouch');

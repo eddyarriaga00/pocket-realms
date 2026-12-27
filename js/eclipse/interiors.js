@@ -155,6 +155,8 @@ export function cottageHint(f){
 function noteFor(id,f,fallback){
   const m=f.household||{};
   if(id==='keeperHome:study'&&(m.slack||m.escape==='safe'))return 'Two pulls by the birches. I waited for two back.';
+  if(id==='keeperHome:study'&&f.campaign&&f.edition===1&&f.mode!=='hardcore'&&f.dawn&&(f.step===4||f.step===5))
+    return m.tug?'I remember the pull of the cord in my hand under the birches.':'Elias drew a line from the window to the lamp. The ink has turned brown.';
   if(id==='keeperHome:quilt'&&f.pillowRead===true)return 'From his pillow I could see my bed under the moon. He was watching over me.';
   if(id==='keeperHome:supper'&&m.goodBowl)return 'I gave him the good bowl. He turned the chip on mine away from me.';
   if(id==='washHome:supper'&&f.step===9&&m.spoon!==3)return 'Lily counted six bowls. One place still needs a spoon.';

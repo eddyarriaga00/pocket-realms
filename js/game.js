@@ -9841,9 +9841,11 @@ const J_PAGES = {
 };
 function renderJournal() {
   if (!$('#journal').classList.contains('open')) return;
+  const early=!!earlyTrail(P.stats.lostForest);
+  $('#journal').classList.toggle('earlyTrail',early);
   const b = $('#jBody'), y = b.scrollTop;
   b.innerHTML = J_PAGES[jTab]();
-  if(jTab==='story'&&earlyTrail(P.stats.lostForest)){
+  if(jTab==='story'&&early){
     const card=b.querySelector('.winterSupplies');
     if(card)updateProvisionCard(card,P);
   }
@@ -11503,7 +11505,7 @@ function fieldAdvice(){
   const f=P.stats.lostForest,b=childActive()?childBeat():null;
   const [heading,note]=fieldTip(f,{
     bugs:b?.bugs,hunter:b?.hunter,repel:b?.repel,counters:CH.counters,testing:CH.testing,
-    riding:P.riding,floor:FLOOR,near:f.away&&atStoryReturn()
+    quietHome:ROOM.quietHome,riding:P.riding,floor:FLOOR,near:f.away&&atStoryReturn()
   });
   return '<strong>'+esc(heading)+'</strong><p>'+esc(note)+'</p>';
 }
@@ -11518,6 +11520,7 @@ function openPause() {
     (P.riding||(!P.swim&&!P.pk?.rock&&canCallMare(P.stats.lostForest)&&!storyPageActive()));
   const rows = [['resume', 'Resume'], hasPrivateSystem()?['eclipse','System']:null, ['journal', 'Journal'], ['map', 'Map'], ['pack', 'Pack'], ridingAction?['ride',P.riding?'Dismount':'Ride Kasumi']:null, !childBeat()?.asElias?['pets','Pets']:null, !childActive()?['craft','Craft']:null,recipes.length?['armour','Armour']:null, exploringEclipse()?['arts','Skills']:null, cottageRevisit() ? ['home', 'The cottage'] : null, tires() ? ['beast', 'Bestiary'] : null, tires() ? ['med', 'Meditate'] : null, ['self', 'Character'], ['guide','Field guide'], ['set', 'Settings']].filter(Boolean);
   const f=P.stats.lostForest, elias=childBeat()?.asElias;
+  d.classList.toggle('earlyTrail',!!earlyTrail(f));
   d.innerHTML = pauseMenu({
     esc,rows,name:elias?'Elias':P.name,
     portrait:elias?'icons/eclipse/speaker-elias.webp':heroIcon(P.look.avatar,heroAge(f),true),

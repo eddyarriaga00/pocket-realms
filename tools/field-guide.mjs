@@ -5,6 +5,14 @@ import {fieldTip,saveAdvice,guideMemory} from '../js/eclipse/field-guide.js';
 const child={age:12,child:{beat:1,i:2}};
 const tip=(args,f=child)=>fieldTip(f,args)[1];
 assert.match(tip({bugs:true}),/Listen/);
+const morning={campaign:true,edition:1,step:5,age:12,dawn:{intro:1},cuts:1};
+assert.match(tip({},morning),/red post/);
+assert.match(tip({},{...morning,step:4}),/Leave tea/);
+assert.match(tip({quietHome:true},{...morning,cottagePage:'moon'}),/second page is marked/);
+assert.match(tip({quietHome:true},morning),/Found indoors/);
+for(const state of [{cuts:3},{away:true},{mode:'hardcore'},{edition:0},{line:1}]){
+  assert.doesNotMatch(tip({},{...morning,...state}),/red post/);
+}
 const away={...child,away:true,storyPlace:{label:'the meadow'}};
 assert.match(tip({bugs:true,floor:2},away),/first floor.*meadow/);
 assert.match(tip({near:true,riding:true},away),/dismount.*Resume story/);

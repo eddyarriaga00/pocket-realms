@@ -2603,6 +2603,19 @@ body.hudFocus #roadRing[open] {
 @media (pointer:coarse) and (max-width:720px) and (min-aspect-ratio: 61/100) and (max-aspect-ratio: 4/5),
        (pointer:coarse) and (max-height:720px) and (min-aspect-ratio: 5/4) and (max-aspect-ratio: 17/10) {
   :root { --menu-edge:max(var(--sr),min(84px,max(72px,17vmin))) }
+  /* Keep the status rail clear as the player rotates or scrolls from
+     practice into a memory, the Field Guide or the private record. */
+  #ecPause.earlyTrail:has(.epIn),#journal.earlyTrail {
+    padding-right:calc(var(--menu-edge) + 6px);
+  }
+  @media (orientation:portrait) {
+    #ecPause.earlyTrail .trailHelp h2{margin:6px 0 10px}
+    #ecPause.earlyTrail .trailHelp p{margin-bottom:11px}
+    #ecPause.earlyTrail .veilRecord .umbra{height:clamp(80px,13vh,155px)}
+  }
+  @media (orientation:landscape) {
+    #ecPause.earlyTrail .veilLabel{gap:6px;letter-spacing:.16em}
+  }
   /* The clock covers the upper right of the road and cottage. Leave the
      bottom thumb controls in their original positions. */
   body.r3d.forestPath:not(.hudFocus) #hud.birchTrail > .tr {

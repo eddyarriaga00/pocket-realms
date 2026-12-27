@@ -16,7 +16,7 @@ const assert=require('node:assert/strict');
     p.setDefaultTimeout(20000);
     p.on('pageerror',e=>errors.push(e.message));
     p.on('console',m=>{if(/frame failed|shader error|save could not/i.test(m.text()))errors.push(m.text())});
-    await p.route('https://**',r=>r.abort());
+    await p.route('https://**',r=>r.request().url().startsWith(process.env.BASE+'/')?r.continue():r.abort());
     await p.addInitScript(({story,weapon,x,z})=>{
       const key='pocketrealms.save.v2';
       if(localStorage.getItem(key))return;
@@ -67,8 +67,20 @@ const assert=require('node:assert/strict');
       assert.match(note,/2 *\/ *3/);
       assert.match(note,/between the lamp and the cottage steps/);
       assert.doesNotMatch(note,/drifting lights/);
+      const clear=async sel=>assert.ok(await p.locator(sel).evaluate(el=>innerWidth-el.getBoundingClientRect().right>=72),'Duo status strip overlaps '+sel);
+      await clear('#journal .jbook');
       await p.tap('#jClose');
+      await p.tap('#bPhone');
+      await clear('#ecPause .epIn');
+      await p.tap('#ecPause [data-p=guide]');
+      await p.tap('.trailHelp .guideRecall summary');
+      assert.match(await p.innerText('.trailHelp'),/red post.*Attack/);
+      await clear('.trailHelp');
       await p.setViewportSize({width:640,height:435});
+      await p.waitForTimeout(300);
+      await clear('.trailHelp');
+      await snap('guide');
+      await p.tap('.trailHelp [data-p=resume]');
       await p.tap('#bAtk');
     }
     if(id==='winter'){
