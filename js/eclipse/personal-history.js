@@ -6,6 +6,12 @@ export function personalTerms(f,name,base){
   const a=advice(f,name);
   return base<0||!a?.favor?base:base+1;
 }
+// The question asked on the first ride, not the later flour-map choice.
+export function shoreQuestion(f){
+  if(!f?.campaign||f.edition!==1||f.mode==='hardcore'||f.done||!f.dawn||f.step!==5||f.age!==12)return;
+  const answer=f.child?.said?.shore;
+  if(answer==='ears'||answer==='boat')return answer;
+}
 export function signal(f){
   const a=advice(f,'Elias');
   return a?.choice===0?'rope':a?.choice===1?'lamp':null;

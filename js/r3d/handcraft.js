@@ -502,20 +502,39 @@ export function clinicMarker(){
   rod([-.96,1.39,.603],[-1.36,1.27,.705],.019,'#63483b',.002);
   const tree=finish('Clinic linen • trail fork');
   const tail=workshop();
-  for(let j=0;j<2;j++){
-    const edge=j?1:-1;
-    for(let i=0;i<(j?8:11);i++){
-      const x=edge*(.035+i*.012),y=-i*.053-.026,z=.025*Math.sin(i*.76+j);
-      tail.place(new T.BoxGeometry(.096,.059,.008).rotateZ(edge*.22).rotateX(.32*Math.cos(i*.76+j)),i%3?'#dccdae':'#cdbb9b',x,y,z);
-      tail.rod([x-.019,y+.016,z+.01],[x+.019,y-.016,z+.01],.006,'#275297');
-      tail.rod([x+.019,y+.016,z+.01],[x-.019,y-.016,z+.01],.006,'#275297');
+  // Both tails share the same knot. A continuous rippled surface keeps
+  // light out of the seams. The two crosses are the clinic's laundry mark.
+  for(const side of [-1,1]){
+    const length=side<0?.648:.437;
+    const point=(u,v,front=0)=>[
+      side*(.035+v*.19)+u,
+      -v+side*u*.19,
+      .018*Math.sin(13*v)+.006*Math.cos(54*u+v*6)+front
+    ];
+    const cloth=new T.PlaneGeometry(1,1,6,20),pos=cloth.attributes.position;
+    for(let i=0;i<pos.count;i++){
+      const u=pos.getX(i)*.107,v=(.5-pos.getY(i))*length;
+      pos.setXYZ(i,...point(u,v));
+    }
+    cloth.computeVertexNormals();
+    tail.place(cloth,side<0?'#e2d1b4':'#cdbb9b',0,0,0);
+    for(const u of [-.044,.044]){
+      for(let v=.016;v<length-.03;v+=.039){
+        tail.rod(point(u,v,.002),point(u,v+.026,.002),.0025,'#94694a',.0025,4,true);
+      }
+    }
+    if(side<0)for(const v of [.486,.58]){
+      for(const d of [-1,1]){
+        tail.rod(point(d*.023,v-.023,.006),point(-d*.023,v+.023,.006),.007,'#16478b');
+      }
+    }
+    for(let i=0;i<11;i++){
+      const u=-.047+i*.0094;
+      tail.rod(point(u,length),point(u-.004,length+.013+.007*Math.sin(5*i)),.002,'#dccdae',.0008,3,true);
     }
   }
-  for(let i=0;i<8;i++){
-    const x=-.19+.011*i;
-    tail.rod([x,-.546,.005],[x-.01,-.568-.012*Math.sin(i*5),.003],.003,'#dccdae',.001,4);
-  }
   const strip=tail.finish('Elena’s blue stitches');
+  strip.material.side=T.DoubleSide;
   strip.position.set(-.64,1.38,.5);
   tree.add(strip);
   return {tree,strip};

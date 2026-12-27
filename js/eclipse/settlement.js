@@ -1,3 +1,4 @@
+import {shoreQuestion} from './personal-history.js';
 import {gainTrust,witnessFor} from './cellar.js';
 import {restoreSchool} from './seasons.js';
 import {winterComplete} from './winter.js';
@@ -167,12 +168,28 @@ export function settlementStop(f){
         if(at&&Math.hypot(at.x-hitch.x,at.y-hitch.y)>2.25)return calledBack[memory]||callHome;
         return atHitch[memory]||returnRoad;
       }
+      if(stage===path&&f.campaign&&f.edition===1&&f.mode!=='hardcore'&&!f.done&&f.age===12){
+        const old=shoreQuestion(f);
+        const detail=old==='ears'?'You stop to listen. Last time, Kasumi heard the ferry chain before you did.':
+          old==='boat'?'You asked Elias who burned the ferry. You can still hear his answer. “Our own men.”':
+          'From here the trail bends southeast, down to the burned ferry.';
+        return {...path,lines:[['bank','Blue stitches','Two blue crosses. Elena tied a strip of clinic linen here to mark the way. '+detail]],action:'Follow the southeast trail'};
+      }
       if(stage===ferry&&(f.dawn.firstBridge==='mine'||f.dawn.firstBridge==='home')){
         const clue=f.dawn.firstBridge==='mine'?'You run a fingernail along a chisel mark. These are the steps Elias drew in the flour.':'You walk two fingers down the steps, just as Elias did on his map. Each step fits a child’s stride.';
+        const old=shoreQuestion(f);
+        const sound=old==='ears'?'The wave draws back. There it is. One knock of iron beneath the water.':
+          old==='boat'?'The ferry burned, but the steps below the post are still here.':
+          'As the tide goes out, you spot a path below the ferry post.';
         return {...ferry,lines:[
-          ['river','Two grains of rice','As the tide goes out, you spot a path below the ferry post. On his flour map, Elias put two grains of rice here. One for each child.'],
+          ['river','Two grains of rice',sound+' On his flour map, Elias put two grains of rice here. One for each child.'],
           ['river','At low tide',clue+' The children crossed on foot. You pick up a charred splinter.']
         ]};
+      }
+      if(stage===ferry&&shoreQuestion(f)){
+        const detail=shoreQuestion(f)==='ears'?'A wave pulls back. The chain knocks once under the water. This time you hear it on your own.':
+          'You remember the tar on Elias’s fingers. “Your mother always drew the ferry first.”';
+        return {...ferry,lines:[['river','The far bank',detail+' Below the post, the tide uncovers a stone step. Then another.'],ferry.lines[1]]};
       }
       if(stage===spring&&f.campaign&&f.edition===1&&f.mode!=='hardcore'&&f.age===12){
         // Older slots may have reached the spring before the farewell choice existed.

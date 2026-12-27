@@ -1,7 +1,7 @@
 // The walk to the spring lip and the reply shot after Kasumi.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {springLip,springStep,springRoute,springWalkShot} from '../js/eclipse/spring-walk.js';
+import {springLip,springStep,springRoute,springWalkShot,branchMark,branchFace} from '../js/eclipse/spring-walk.js';
 import {forestHit} from '../js/eclipse/forest.js';
 import {springShot} from '../js/eclipse/director.js';
 import {restoreSettlement,settlementStop} from '../js/eclipse/settlement.js';
@@ -88,12 +88,12 @@ for(const [farewell,words,gaze] of [['wick',/white flame/,'birches'],['wrist',/t
 const source=readFileSync(new URL('../js/game.js',import.meta.url),'utf8');
 const slice=(from,to)=>source.slice(source.indexOf(from),source.indexOf(to));
 const code=slice('function storyPageActive','// Reserve only the lower movement corner')+
-  slice('function hoofDry','function horseGround')+slice('function placeAtSpring','function morningTea');
-function game(x,z,{line=0,gentle=false,saved,solid=blocked}={}){
-  const f=saved?.f??{...chapter,line,interlude:true,dialogueStop:'mareWater'};
-  const P={x:saved?.x??x*T,y:saved?.y??z*T,angle:2,stats:{lostForest:f}},log={scene:0,saves:0};
+  slice('function hoofDry','function horseGround')+slice('const storyWalks','function morningTea');
+function game(x,z,{line=0,gentle=false,saved,solid=blocked,stop='mareWater',riding=false}={}){
+  const f=saved?.f??{...chapter,dawn:{},line,interlude:true,dialogueStop:stop};
+  const P={x:saved?.x??x*T,y:saved?.y??z*T,angle:2,riding,stats:{lostForest:f}},log={scene:0,saves:0};
   const env={P,T,FLOOR:1,world,solidTile,inStream,bridgeSet:new Set(),tkey:()=>'',
-    springLip,springRoute,G3:{gentle},blocked:solid,faceAngle:a=>a,
+    springLip,springRoute,branchMark,branchFace,G3:{gentle},blocked:solid,faceAngle:a=>a,
     setStance(){},releaseControls(){},resetTiming(){},sfx(){},
     roadRing:null,keeperOpen:false,CUTS:null,$:()=>({classList:{contains:()=>false}}),
     save:()=>{log.saves++;log.saved=JSON.stringify({f,x:P.x,y:P.y})},showForest:()=>log.scene++,
@@ -102,7 +102,7 @@ function game(x,z,{line=0,gentle=false,saved,solid=blocked}={}){
     document:{hidden:false,getElementById:()=>null,querySelector:()=>null,body:{classList:{add(){},remove(){}}}}};
   const api=new Function(...Object.keys(env),
     'let springWalk=null,paused=false,lost=false,failures=0;'+code+
-    'return {walkToSpring,stepToSpring,walk:()=>springWalk,paused:()=>paused,pause:v=>{paused=v}}')(...Object.values(env));
+    'return {walkToSpring:f=>walkForStory(f,"mareWater"),walkToBranch:f=>walkForStory(f,"eastTrack"),stepToSpring,walk:()=>springWalk,paused:()=>paused,pause:v=>{paused=v}}')(...Object.values(env));
   return {...api,f,P,log,document:env.document};
 }
 const atLip=g=>{
@@ -180,6 +180,61 @@ atLip(detour);
 const sealed=game(441,213.2,{solid:()=>true});
 assert.equal(sealed.walkToSpring(sealed.f),false);
 assert.deepEqual([sealed.P.x/T,sealed.P.y/T],[441,213.2]);
+
+// The fork uses the same walk, slower. A rider steps down and the mare stays there.
+const atBranch=g=>assert.deepEqual([g.P.x,g.P.y,g.P.angle],[branchMark.x*T,branchMark.z*T,branchFace]);
+for(const [x,z] of [[460.4,210.2],[462.9,210.9],[461.6,210.2]]){
+  const g=game(x,z,{stop:'eastTrack',riding:true});
+  assert.equal(g.walkToBranch(g.f),true);
+  assert.deepEqual([g.P.x,g.P.y,g.P.riding],[x*T,z*T,false]);
+  assert.deepEqual(g.f.dawn.mareAt,{x,y:z});
+  let frames=0;
+  while(g.walk()){
+    const before=[g.P.x,g.P.y];
+    g.stepToSpring(g.walk(),1/60);
+    assert.ok(Math.hypot(g.P.x-before[0],g.P.y-before[1])<=1.15*T/60+1e-6,'jumped');
+    assert.ok(++frames<900);
+  }
+  atBranch(g);
+  assert.equal(g.log.scene,1);
+}
+const quit=game(460.4,210.2,{stop:'eastTrack'});
+quit.walkToBranch(quit.f);quit.log.skip();quit.log.skip();
+atBranch(quit);
+assert.equal(quit.log.scene,1);
+assert.equal(quit.f.dawn.mareAt,undefined,'on foot, the mare is not moved');
+for(const options of [{gentle:true},{line:1}]){
+  const g=game(460.4,210.2,{stop:'eastTrack',...options});
+  assert.equal(g.walkToBranch(g.f),false);
+  atBranch(g);
+}
+
+// Load recovery pulls a distant save to the stop, so the walk never draws the child elsewhere.
+const restore=new Function('FLOOR','T','P','earlyTrail','passage','pendingTea','lampPaving','dist','blocked','hoofDry',
+  slice('function restoreTrailScene','// A saved approach may touch')+'return restoreTrailScene');
+for(const options of [{},{gentle:true},{line:1}]){
+  const g=game(450,200,{stop:'eastTrack',...options});
+  restoreSettlement(g.f);
+  restore(1,T,g.P,()=>true,settlementStop,()=>false,{x:0,y:0},(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),blocked,()=>true)(g.f);
+  assert.deepEqual([g.P.x/T,g.P.y/T],[461.6,210.2]);
+  g.walkToBranch(g.f);
+  while(g.walk())g.stepToSpring(g.walk(),1/60);
+  atBranch(g);
+}
+// No route from inside the Track radius still ends on the mark.
+const boxed=game(461.6,210.2,{stop:'eastTrack',solid:(x,y)=>Math.hypot(x/T-branchMark.x,y/T-branchMark.z)>.05});
+assert.equal(boxed.walkToBranch(boxed.f),false);
+atBranch(boxed);
+// Close mid-walk and reload: it continues from the saved spot.
+const half=game(460.4,210.2,{stop:'eastTrack'});
+half.walkToBranch(half.f);
+for(let i=0;i<30;i++)half.stepToSpring(half.walk(),1/60);
+const kept=JSON.parse(JSON.stringify({f:half.f,x:half.P.x,y:half.P.y}));
+const again=game(0,0,{saved:kept,stop:'eastTrack'});
+assert.equal(again.walkToBranch(again.f),true);
+assert.deepEqual([again.P.x,again.P.y],[kept.x,kept.y]);
+while(again.walk())again.stepToSpring(again.walk(),1/60);
+atBranch(again);
 
 console.log('slowest route '+slowest.toFixed(1)+' ms');
 console.log(routes+' clear approaches, walk, skip, pause, reload, detour and reply shots passed');

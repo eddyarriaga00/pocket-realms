@@ -112,6 +112,12 @@ recall({child:{done:true,said:{lastSupper:'rag'}}},/cloth/);
 recall({step:1,seen:{farewell:'wick'},household:{response:'warn'}},/alarm/);
 recall({step:2,household:{response:'help',escape:'outside'},promise:'home'},/gave me a home/);
 recall({step:3,promise:'home',seen:{farewell:'wick'}},/wick/);
+for(const shore of ['ears','boat','older',true,undefined]){
+  const f={mode:'standard',step:5,child:{done:true,said:{shore}},seen:{mareCare:'hum',eastTrack:true}};
+  recall(f,shore==='ears'?/listen for the ferry chain/:shore==='boat'?/Our own men/:/hummed/);
+  recall({...f,mode:'hardcore'},/hummed/);
+  recall({...f,seen:{...f.seen,wreck:'steps'}},/copied the ferry steps/);
+}
 recall({step:5,seen:{mareCare:'palm',wreck:'tide'}},/waterline/);
 recall({step:6,study:'bridge',keepsake:'bell'},/drawings/);
 for(const [rescue,expected,route] of [['bridge',/long way/,/pale stones/],['straps',/still cross/,/red banners/]]){

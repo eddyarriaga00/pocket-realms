@@ -20,6 +20,23 @@ const start=()=>({campaign:true,edition:1,age:12,step:5,cuts:3,seen:{},dawn:{}})
   assert.equal(waitingMare(f).x,444.7);
   assert.equal(f.seen.railHome,undefined);
 }
+// The shore question belongs to the first ride. Neither the flour map nor
+// riding from the age-twelve start supplies a missing childhood answer.
+for(const shore of ['ears','boat',null,true])for(const firstBridge of ['mine','home',null]){
+  const f={...start(),child:{done:true,said:{shore}},seen:{mareCare:'hum'},dawn:{firstBridge}};
+  const fork=passage(f);
+  assert.equal(fork.id,'eastTrack');
+  assert.equal(fork.lines.length,1);
+  assert.match(fork.lines[0][2],shore==='ears'?/Kasumi heard/:shore==='boat'?/Our own men/:/trail bends/);
+  assert.doesNotMatch(passage({...f,mode:'hardcore'}).lines[0][2],/Kasumi heard|Our own men/);
+  f.seen.eastTrack=true;
+  const ferry=passage(JSON.parse(JSON.stringify(f)));
+  assert.equal(ferry.lines.length,2);
+  assert.deepEqual(ferry.choices.map(r=>r[0]),['steps','tide']);
+  assert.equal(/knock/.test(ferry.lines[0][2]),shore==='ears');
+  assert.equal(/two grains/i.test(ferry.lines[0][2]),!!firstBridge);
+  assert.match(ferry.lines[1][2],firstBridge==='mine'?/chisel/:firstBridge==='home'?/two fingers/:/Five steps/);
+}
 // Re-read the choice at the rail after loading, both on foot and mounted.
 for(const care of ['palm','hum',true,undefined,'other']){
   const f=start();

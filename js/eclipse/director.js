@@ -1,4 +1,4 @@
-import {springLip} from './spring-walk.js';
+import {springLip,springStep} from './spring-walk.js';
 import {signal} from './personal-history.js';
 import {termMath} from './seasons.js';
 import {cartOutside,atThorns,resultsStage,schoolGrade} from './exam.js';
@@ -121,7 +121,8 @@ export function chapterShot(f, image, title, index, x, z, cast) {
     return frame((mare.x+x)/2,(mare.y+z)/2,.88,4.25,.15,1.08);
   }
   if(f.step===5 && image==='bank' && f.dialogueStop==='eastTrack')
-    return {...frame(462.02,209.62,.13,2.16,.17,1.32),snap:true,action:'stitches'};
+    return {...frame(462.02,209.62,.13,2.16,.17,1.32),snap:!springStep(f),action:'stitches',
+      gesture:springStep(f)};
   if(f.step===5 && image==='shoreNote')
     return {...frame(473.12,218.075,.35,.69,1.02,.45),snap:true,action:'ferry',fitAspect:.61,note:f.seen?.wreck};
   if(f.step===5 && image==='river' && (f.dialogueStop==='wreck'||x>465)){

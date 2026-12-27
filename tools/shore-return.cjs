@@ -4,11 +4,11 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
 (async()=>{
   const browser=await webkit.launch({executablePath:process.env.WEBKIT});
   try{
-    const scenarios=['spring','fill','wrist','bank','quiet','bucket','cottage','saddle','rail','hum','ferry','stale','fork','beach','brush','stroke','rhythm','pour','rush','still'];
+    const scenarios=['spring','fill','wrist','bank','quiet','bucket','cottage','saddle','rail','hum','ferry','stale','fork','beach','brush','stroke','rhythm','pour','rush','still','chain','burn','sheltered','sidetrack'];
     const selected=process.argv.slice(2);
     for(const id of selected)assert.ok(scenarios.includes(id),'Unknown scenario '+id+'. Set the server via BASE.');
     for(const id of selected.length?selected:scenarios){
-      const p=await browser.newPage({viewport:id==='pour'||id==='stroke'||id==='rail'||id==='fill'||id==='beach'?{width:435,height:640}:{width:640,height:435},
+      const p=await browser.newPage({viewport:id==='chain'||id==='sidetrack'||id==='pour'||id==='stroke'||id==='rail'||id==='fill'||id==='beach'?{width:435,height:640}:{width:640,height:435},
         hasTouch:true,isMobile:true,serviceWorkers:'block'});
       const errors=[];
       p.setDefaultTimeout(20000);
@@ -54,7 +54,18 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
           if(id==='stroke'||id==='rhythm')lostForest.seen.mareCare=id==='stroke'?'palm':'hum';
         }
         const [x,y]=id==='ferry'||id==='beach'?[442.05,213.48]:['rail','pour','rush','still'].includes(id)?[444.15,206.1]:[472.2,217.2];
-        localStorage.setItem(key,JSON.stringify({v:3,wv:3,name:'Aster',x:x*16,y:y*16,
+        const branch=['chain','burn','sheltered','sidetrack'].includes(id);
+        if(branch){
+          delete lostForest.line;delete lostForest.dialogueStop;
+          const shore=id==='chain'?'ears':id==='burn'?'boat':undefined;
+          Object.assign(lostForest,{cuts:3,interlude:false,away:id==='sidetrack',
+            child:{done:true,said:{shore}},seen:{mareWater:true,mareCare:'hum'}});
+          lostForest.dawn.mareAt={x:459.7,y:210.5};
+          if(id==='burn'||id==='sheltered')localStorage.setItem('pocketrealms.focusHud','1');
+          if(id==='sheltered')localStorage.setItem('pocketrealms.settings',JSON.stringify({reduceMotion:true,largeText:true}));
+        }
+        const at=branch&&id!=='sidetrack'?[460.44,210.52]:[x,y];
+        localStorage.setItem(key,JSON.stringify({v:3,wv:3,name:'Aster',x:at[0]*16,y:at[1]*16,
           hp:77,maxHp:100,food:90,warm:100,inv:{wood:7},lvl:6,floor:1,t:.31,day:2,stats:{lostForest}}));
       },id);
       const start=async()=>{
@@ -152,6 +163,85 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       if(id==='hum'||id==='brush')await footing(444.7,205.1,1.52);
       if(id==='rail')await footing(444.15,206.1);
       if(id==='stale')await footing(472.2,217.2);
+      if(['chain','burn','sheltered','sidetrack'].includes(id)){
+        const still=id==='sheltered',flame=id==='burn',listen=id==='chain';
+        const mare={x:459.7,y:210.5};
+        if(id==='sidetrack'){
+          assert.equal((await read()).storyPlace.label,'The deer path');
+          await p.reload();await start();
+          assert.equal((await read()).away,true);
+          await move(460.44,210.52);await use('Resume story');
+        }
+        await use('Track');
+        if(!still){
+          await p.waitForSelector('#sceneCue');
+          if(flame)await p.tap('#sceneCue');
+          if(listen){
+            await p.waitForFunction(()=>__game.P.x/16>460.72);
+            await p.evaluate(()=>{
+              Object.defineProperty(document,'hidden',{value:true,configurable:true});
+              document.dispatchEvent(new Event('visibilitychange'));
+            });
+            const x=await p.evaluate(()=>__game.P.x/16);
+            assert.ok(x<461.65);
+            await p.waitForTimeout(300);
+            assert.equal(await p.evaluate(()=>__game.P.x/16),x);
+            const slot=await p.evaluate(()=>JSON.parse(localStorage.getItem('pocketrealms.save.v2')));
+            assert.ok(Math.abs(slot.x/16-x)<.01,'Store the paused position');
+            await p.reload();await start();await p.waitForSelector('#sceneCue');
+            const after=await p.evaluate(()=>__game.P.x/16);
+            assert.ok(after>=x-.01&&after<461.936,'Resume within the approach');
+            assert.equal((await read()).seen.eastTrack,undefined);
+          }
+        }
+        const until=t=>p.waitForFunction(t=>document.querySelector('#forestScene[open]')?.visibleTime>=t,t);
+        await until(.2);
+        await footing(461.936,209.894);
+        assert.equal(await p.locator('#sceneCue').count(),0);
+        const text=await p.innerText('#forestScene p');
+        assert.match(text,listen?/Kasumi heard/:flame?/Our own men/:/trail bends southeast/);
+        if(!flame){
+          await until(1.6);
+          const sample=()=>p.evaluate(()=>{
+            const {scene,chars,T,camera}=__r3,ch=chars.get(__game.P).ch;
+            const strip=scene.getObjectByName('Elena’s blue stitches');
+            const finger=ch.bones['DEF-f_middle01R'].getWorldPosition(new T.Vector3());
+            const stitch=strip.localToWorld(new T.Vector3(-.145,-.58,.018));
+            return {gap:finger.distanceTo(stitch),stretch:strip.scale.y,ndc:stitch.project(camera).toArray(),
+              facing:ch.root.rotation.y,armed:ch.wep,feet:['L','R'].map(s=>ch.bones['DEF-foot'+s].getWorldPosition(new T.Vector3()).y-ch.root.position.y)};
+          });
+          const held=await sample();
+          assert.ok(held.gap<.003&&Math.abs(held.stretch-1)<.14&&Math.abs(held.ndc[0])<.8&&Math.abs(held.ndc[1])<.5,JSON.stringify(held));
+          await until(2.52);
+          assert.ok((await sample()).gap<.003);
+          if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/'+id+'-cloth.jpg'});
+          await until(5.1);
+          const left=await sample();
+          assert.equal(held.armed,'fist');
+          assert.ok([...held.feet,...left.feet].every(y=>y>0&&y<.16),'Boots stay on the slope');
+          console.log(id,'stitch gap',held.gap,'stretch',held.stretch);
+          if(still)assert.ok(left.gap<.003&&Math.abs(left.facing-held.facing)<.02);
+          else assert.ok(left.gap>.35&&left.stretch===1&&Math.abs(left.facing-Math.PI/4)<.025);
+        }
+        if(id==='sidetrack'){
+          await p.reload();await start();await until(.2);
+          await footing(461.936,209.894);
+          assert.equal((await read()).seen.eastTrack,undefined);
+        }
+        await next();await p.waitForSelector('#quest:has-text("The burned ferry")');
+        await p.reload();await start();
+        await p.waitForSelector('#quest:has-text("The burned ferry")');
+        const state=await read();
+        assert.deepEqual(state.dawn.mareAt,mare);
+        assert.deepEqual([state.seen.eastTrack,state.seen.mareCare,+state.dawn.trust.Kasumi,state.seen.wreck,state.dialogueStop],[true,'hum',1,undefined,undefined]);
+        if(listen||flame){
+          await move(472.2,217.2);await use('Survey');await until(2.2);
+          assert.match(await p.innerText('#forestScene p'),listen?/knock of iron/:/ferry burned/);
+          await next();await p.waitForSelector('#forestScene.choice');
+          assert.match(await p.innerText('#forestScene p'),/chisel/);
+        }
+        assert.deepEqual(errors,[]);await p.close();console.log(id+' passed');continue;
+      }
       if(id==='fork'){
         await footing(461.6,210.2,1.52);
         await frame('Elena’s blue stitches',[0,-.26,0],'stitches');

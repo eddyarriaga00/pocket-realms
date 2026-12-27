@@ -2,9 +2,9 @@ import {outpostDesk} from './eclipse/kiln-rooms.js';
 import {settleOutpost} from './eclipse/cinderfall.js';
 import {watchRoster,restoreWatch,recordDefeat} from './eclipse/west-watch.js';
 import {currentInsert} from './eclipse/insert.js';
-import {personalTerms} from './eclipse/personal-history.js';
+import {personalTerms,shoreQuestion} from './eclipse/personal-history.js';
 import {teaRoute,teaShot} from './eclipse/tea-walk.js';
-import {springLip,springStep,springRoute,springWalkShot} from './eclipse/spring-walk.js';
+import {springLip,springStep,springRoute,springWalkShot,branchMark,branchFace,shoreFace,branchFrame,branchWalkShot} from './eclipse/spring-walk.js';
 import {farewellShot} from './eclipse/sill-shot.js';
 import {wardStart,wardHistory,restoreOpening,yearMemory,firstPlayedStep,sillPrompt} from './eclipse/starts.js';
 import {viewportBounds} from './game-viewport.js';
@@ -10303,7 +10303,8 @@ function storyHint(goal){
   if(goal.id==='receipt')return 'Choose Collect to take Sen’s letter.';
   if(goal.id==='mareWater')return 'Choose Fill to bring Kasumi fresh water.';
   if(goal.id==='mareCare')return 'Choose Tend to give Kasumi the water.';
-  if(goal.id==='eastTrack')return 'Choose Track to find the shore path.';
+  if(goal.id==='eastTrack')return springStep(P.stats.lostForest)?
+    'Choose Track to check the blue stitches on the low branch.':'Choose Track to find the shore path.';
   if(goal.callMare)return 'Choose Call to bring Kasumi to the rail and brush her down.';
   if(goal.id==='railHome')return 'Choose Groom to brush the salt from Kasumi’s coat.';
   if(goal.id==='shadowMark')return 'Choose Trace to follow the ward marks with Amelia.';
@@ -14762,24 +14763,33 @@ function stepToLamp(w,dt){
   P.angle+=clamp(Math.atan2(Math.sin(turn),Math.cos(turn)),-7*dt,7*dt);
   P.face=faceAngle(P.angle);
 }
-function placeAtSpring(){
-  if(!blocked(springLip.x*T,springLip.z*T,4)){P.x=springLip.x*T;P.y=springLip.z*T}
-  P.angle=0;P.face=faceAngle(0);P.vx=P.vy=0;P.moving=false;
+// The same walk serves the spring lip and the low branch at the fork.
+const storyWalks={
+  mareWater:{goal:springLip,face:0,pace:1.75,stride:.58,rest:.54},
+  eastTrack:{goal:branchMark,face:branchFace,pace:1.15,stride:.5,rest:.6}
+};
+function placeForStory(id){
+  const {goal,face}=storyWalks[id];
+  if(Math.hypot(P.x/T-goal.x,P.y/T-goal.z)<5&&!blocked(goal.x*T,goal.z*T,4)){P.x=goal.x*T;P.y=goal.z*T}
+  P.angle=face;P.face=faceAngle(face);P.vx=P.vy=0;P.moving=false;
 }
-function springPath(){
-  return springRoute(P.x/T,P.y/T,(x,z)=>!blocked(x*T,z*T,4)&&hoofDry(x,z));
+function storyPath(id){
+  return springRoute(P.x/T,P.y/T,(x,z)=>!blocked(x*T,z*T,4)&&hoofDry(x,z),storyWalks[id].goal);
 }
 // True while the child is still on the way. Later pages, reduced motion and
-// unreachable starts go straight to the lip.
-function walkToSpring(f){
+// unreachable starts go straight to the mark.
+function walkForStory(f,id){
   // showForest has already paused for a dialogue. Let the walk keep running.
   if(springWalk?.f===f){paused=overlayOpen();resetTiming();return true}
+  const {goal}=storyWalks[id];
+  // A rider steps down where they are, and Kasumi waits there.
+  if(id==='eastTrack'&&P.riding)f.dawn.mareAt={x:P.x/T,y:P.y/T};
   setStance('');P.riding=false;P.mount=null;
-  const there=Math.hypot(P.x/T-springLip.x,P.y/T-springLip.z)<.02;
-  const path=!there&&!f.line&&!G3.gentle&&!P.swim&&springPath();
-  if(!path){placeAtSpring();return false}
+  const there=Math.hypot(P.x/T-goal.x,P.y/T-goal.z)<.02;
+  const path=!there&&!f.line&&!G3.gentle&&!P.swim&&storyPath(id);
+  if(!path){placeForStory(id);return false}
   P.vx=P.vy=0;
-  const w=springWalk={f,path,foot:0,speed:0,replans:0,raise:0};
+  const w=springWalk={f,id,path,foot:0,speed:0,replans:0,raise:0};
   document.body.classList.add('birchSignal');
   w.skip=sceneCue('Skip',()=>endSpringWalk(w),()=>springWalk===w&&!paused&&!document.hidden&&!lost&&!failures,'flightSkip');
   paused=overlayOpen();resetTiming();save(true);
@@ -14790,28 +14800,28 @@ function endSpringWalk(w){
   w.skip.close();springWalk=null;
   document.body.classList.remove('birchSignal');
   P.moving=false;releaseControls();
-  if(P.stats.lostForest!==w.f||P.dead||!w.f.interlude||w.f.dialogueStop!=='mareWater')return;
-  placeAtSpring();showForest();
+  if(P.stats.lostForest!==w.f||P.dead||!w.f.interlude||w.f.dialogueStop!==w.id)return;
+  placeForStory(w.id);showForest();
 }
 function stepToSpring(w,dt){
-  const p=w.path[0];
+  const p=w.path[0],{face,pace,stride,rest}=storyWalks[w.id];
   if(P.stats.lostForest!==w.f||P.dead){endSpringWalk(w);return}
   if(!p){
-    // Plant both feet, turn to the water and raise the empty bucket over the stone.
+    // Plant both feet and turn. At the spring, raise the empty bucket over the stone.
     P.moving=false;
-    const turn=Math.atan2(-Math.sin(P.angle),Math.cos(P.angle));
+    const turn=Math.atan2(Math.sin(face-P.angle),Math.cos(face-P.angle));
     P.angle+=clamp(turn,-6*dt,6*dt);P.face=faceAngle(P.angle);
     if(Math.abs(turn)<.45)w.raise+=dt;
-    if(w.raise>=.54)endSpringWalk(w);
+    if(w.raise>=rest)endSpringWalk(w);
     return;
   }
   const dx=p.x-P.x/T,dz=p.z-P.y/T,left=Math.hypot(dx,dz);
-  w.speed=Math.min(1.75,w.speed+dt*6,w.path.length>1?1.75:Math.max(.5,Math.sqrt(left*9)));
+  w.speed=Math.min(pace,w.speed+dt*6,w.path.length>1?pace:Math.max(.5,Math.sqrt(left*9)));
   const step=Math.min(left,w.speed*dt),k=left?step/left:1;
   const x=P.x+dx*k*T,y=P.y+dz*k*T;
   if(blocked(x,y,4)){
     // Something new is in the way. Find another way round from here.
-    const path=w.replans++<2&&springPath();
+    const path=w.replans++<2&&storyPath(w.id);
     if(path){w.path=path;w.speed=0;P.moving=false}
     else endSpringWalk(w);
     return;
@@ -14819,7 +14829,7 @@ function stepToSpring(w,dt){
   P.x=x;P.y=y;P.moving=true;
   if(step>=left)w.path.shift();
   w.foot+=step;
-  if(w.foot>.58){w.foot-=.58;sfx('step')}
+  if(w.foot>stride){w.foot-=stride;sfx('step')}
   const turn=Math.atan2(dz,dx)-P.angle;
   P.angle+=clamp(Math.atan2(Math.sin(turn),Math.cos(turn)),-7*dt,7*dt);
   P.face=faceAngle(P.angle);
@@ -14940,7 +14950,7 @@ function showForest(){
     // if the app closes mid-call, without crediting the grooming twice.
     if(stop.id==='railHome')delete f.dawn.mareAt;
   }
-  if(stop?.id==='mareWater'&&springStep(f)&&walkToSpring(f))return;
+  if(storyWalks[stop?.id]&&springStep(f)&&walkForStory(f,stop.id))return;
   save();
   if(stop?.id==='dispatch'&&!f.seen.archive&&!f.line){
     archive(f,{sound:sfx,calm:SET.calm||SET.reduceMotion,
@@ -15030,6 +15040,7 @@ function showForest(){
       if(stop.id==='mareWater'&&springStep(f)){
         P.angle=Math.PI/2-springFace(f.seen?.farewell);P.face=faceAngle(P.angle);
       }
+      if(stop.id==='eastTrack'&&springStep(f)){P.angle=shoreFace;P.face=faceAngle(P.angle)}
       if(stop.id==='mareWater'||stop.id==='railHome')delete f.dawn.mareAt;
       if(stop.id==='safeRoad'){f.step=9;f.line=0;showForest();return}
       if(f.dawn&&stop.id==='reach'){
@@ -15443,7 +15454,9 @@ const G3 = {
   get roadRing(){return roadRing||rivals.ring},
   get teaWalk(){return teaWalk},
   get springWalk(){return !!springWalk},
+  get branchWalk(){return springWalk?.id==='eastTrack'},
   get storyCam(){
+    if(springWalk?.id==='eastTrack')return branchWalkShot(P.x/T,P.y/T,innerWidth>gameHeight,hudFocused);
     if(springWalk)return springWalkShot(P.x/T,P.y/T,innerWidth>gameHeight,springWalk.raise);
     if(teaWalk)return teaShot(teaWalk,P.x/T,P.y/T,innerWidth>gameHeight);
     if(CH.cottageWalk&&CH.in){
@@ -15543,9 +15556,29 @@ const G3 = {
       shot.y=wide?.84:.51;
     }
     const part=page.scenePart,index=page.pageIndex;
+    if(shot.gesture){
+      const end=branchFrame(innerWidth>gameHeight,hudFocused);
+      // A slow pan leaves room in front of the child on the way out.
+      const u=this.gentle?0:clamp((seconds-3.27)/2.26,0,1),pan=u*u*(3-2*u);
+      Object.assign(shot,end);
+      shot.yaw-=1.12*pan;
+      shot.dist+=.24*pan;
+      shot.at.x+=.16*pan;
+      shot.at.y+=.25*pan;
+      if(!this.gentle&&seconds>=1.5&&!page.knocks){
+        page.knocks=1;
+        if(seconds<2.2&&!document.hidden)sfx('rustle');
+      }
+    }
     if(shot.action==='stitches'||shot.action==='ferry'){
       shot.elapsed=seconds;
       shot.page=index;
+      // Repeat the sound the player and Kasumi heard on the first ride.
+      if(shot.action==='ferry'&&!shot.note&&index===0&&!page.knocks&&seconds>=1.66&&
+        shoreQuestion(P.stats.lostForest)==='ears'){
+        page.knocks=1;
+        if(!document.hidden&&seconds<2.35)sfx('latch');
+      }
       if(shot.note)shot.ink=charcoalProgress(seconds,this.gentle);
       if(shot.note&&shot.ink>=0&&shot.ink<1){
         const stroke=Math.floor(shot.ink*10)+1;
