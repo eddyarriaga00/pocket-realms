@@ -1264,6 +1264,13 @@ export function animate(ch, dt, st = {}) {
       glance*=1-ch.listenWeight;
     }
     if(st.bow&&idle)nod+=st.bow;
+    if(st.chore?.hearth){
+      const {heel,jump}=st.chore.hearth;
+      glance=0;
+      head.rotateX(.33+.09*jump);
+      spine.rotateZ(.04*heel);
+      spine.rotateX(-.046*jump);
+    }
     if(vigil){
       head.rotateY(.22+.19*vigil.breath-.45*vigil.bow);
       head.rotateX(.16*vigil.impact-.28*vigil.breath+.23*vigil.bow);
@@ -1320,6 +1327,7 @@ export function animate(ch, dt, st = {}) {
   if(st.chore||ch.workBlend){
     const active=st.chore&&(sp<.25||st.chore.work==='cedar'||st.chore.work==='hunterGuard'||st.chore.work==='echoCounter'||st.chore.work==='sillBrace'||st.chore.work==='pullCart'||st.chore.work==='firstToll'||st.chore.work==='rainshade'||st.chore.work==='lantern'||st.chore.work==='carryPeel'||st.chore.work==='cradle'||st.chore.work==='jar');
     ch.workBlend=(ch.workBlend||0)+((active?1:0)-(ch.workBlend||0))*(1-Math.exp(-10*dt));
+    if(st.chore?.hearth)ch.workBlend=1; // Already carrying the baby on the first indoor frame.
     if(active){ch.task=st.chore.work;ch.workTime=st.chore.beat}
     if(!active&&ch.workBlend<.001)ch.workBlend=0;
     if(active&&ch.task==='inspectVial'){

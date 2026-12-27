@@ -151,17 +151,69 @@ const watch=require('./insert-helper.cjs');
           document.dispatchEvent(new Event('visibilitychange'));
         });
         await resume('Breakfast');await inside();
-        await p.waitForTimeout(3850);
-        if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/'+mode+'-hearth.jpg'});
         if(wide){
-          await next();await resume('baby startles');await inside();
-        }
+          // A quick tap changes the line, not the camera mark. Even if
+          // WebKit goes idle mid-push, only visible time counts.
+          const framing=()=>p.evaluate(()=>{
+            const {yaw,dist}=__game.G3.storyCam;
+            return [yaw,dist];
+          });
+          const before=await framing();
+          await next();
+          await p.waitForSelector('#forestScene:has-text("baby startles")');
+          await p.waitForTimeout(100);
+          const after=await framing();
+          assert.ok(Math.abs(before[0]-after[0])<.04&&Math.abs(before[1]-after[1])<.07,
+            'Camera jumped on Continue: '+JSON.stringify({before,after}));
+          await p.evaluate(()=>{
+            Object.defineProperty(document,'hidden',{value:true,configurable:true});
+            document.dispatchEvent(new Event('visibilitychange'));
+          });
+          const held=await framing();
+          const pose=()=>p.evaluate(()=>{
+            const {rock,hearth}=__game.G3.child;
+            return [rock,hearth.heel,hearth.jump,hearth.taps];
+          });
+          const frozen=await pose();
+          await p.waitForTimeout(320);
+          assert.deepEqual(await framing(),held);
+          assert.deepEqual(await pose(),frozen);
+          await p.evaluate(()=>{
+            delete document.hidden;
+            document.dispatchEvent(new Event('visibilitychange'));
+          });
+          const motion=await p.evaluate(async()=>{
+            const {hearth}=__game.G3.child,{bones,gear}=__r3.chars.get(__game.P).ch;
+            const pos=new __r3.T.Vector3();
+            let low=Infinity,high=-Infinity,jump=0;
+            const limit=performance.now()+7000;
+            while(hearth.visibleTime-hearth.tapAt<2.22){
+              if(performance.now()>limit)throw Error('Stalled breakfast clock');
+              await new Promise(requestAnimationFrame);
+              const y=bones['DEF-footR'].getWorldPosition(pos).y;
+              low=Math.min(y,low);high=Math.max(y,high);
+              jump=Math.max(hearth.jump,jump);
+              if(!gear.baby.visible)throw Error('Lost the newborn');
+            }
+            return {rise:high-low,jump,taps:hearth.taps};
+          });
+          console.log('Hearth',motion);
+          assert.equal(motion.taps,2);
+          if(process.env.QUIET)assert.equal(motion.jump,0);
+          else assert.ok(motion.rise>.045&&motion.rise<.13&&motion.jump>.75,JSON.stringify(motion));
+          const moving=await framing();
+          assert.ok(moving[1]<=held[1]&&held[1]-moving[1]<.22);
+          await resume('baby startles');await inside();
+          assert.ok(Math.abs((await framing())[1]-2.10)<.01);
+        }else await p.waitForTimeout(3850);
+        if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/'+mode+'-hearth.jpg'});
         const last=await p.locator('#forestScene footer button').first().elementHandle();
         await next();await last.evaluate(btn=>btn.click());
         await scene.waitFor();
         assert.match(await scene.textContent(),/every newborn/);
         assert.deepEqual(await p.evaluate(()=>[!!__game.ROOM.chapter,__game.G3.child.asElias,
-          !!__game.P.sit?.step,!!__r3.chars.get(__game.P)?.ch.gear.baby?.visible]),[false,false,true,false]);
+          !!__game.P.sit?.step,!!__r3.chars.get(__game.P)?.ch.gear.baby?.visible,
+          !!__game.G3.child.hearth]),[false,false,true,false,false]);
         await next();assert.match(await scene.textContent(),/gave them a road/);
         await next();assert.match(await scene.textContent(),/came to raise you/);
         await next();
