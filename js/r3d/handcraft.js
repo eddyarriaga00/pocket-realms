@@ -549,6 +549,51 @@ export function familyFlask(){
   return finish('Arlen tea flask');
 }
 
+// Close-up of the linen later carried to Daniel. The folded edges and
+// the drawing share one batch. Record the end of each stroke so a cold
+// restore can show the finished owl without replaying the hand motion.
+export function supperCloth(){
+  const {place,finish}=workshop(),strokes=[];
+  let end=0;
+  function add(shape,color,x,y,z){
+    end+=shape.index?.count??shape.attributes.position.count;
+    place(shape,color,x,y,z);
+  }
+  for(let i=0;i<3;i++)
+    add(new T.BoxGeometry(.132,.012,.114).rotateY((i-2)*.072),[0xb37b58,0xe1b384,0xb9815c][i],0,i*.012,0);
+  const patch=(x,z,w,d,c,y,angle=0)=>add(new T.PlaneGeometry(w,d).rotateX(-Math.PI/2).rotateY(angle),c,x,y,z);
+  for(const side of [-1,1]){
+    patch(side*.053,0,.005,.114,0x703328,.0304);
+    patch(side*.046,0,.0016,.114,0x77352c,.0304);
+    for(let i=-6;i<=6;i++)patch(side*.053,i*.008,.0012,.004,0xffdeac,.0308,.17);
+    for(let i=-5;i<=5;i++)patch(i*.0076,side*.049,.004,.0014,0xefd1a2,.0304);
+  }
+  strokes.push(end);
+  // Uneven flour ridges and a few loose grains around each impression.
+  for(const side of [-1,1]){
+    const x=side*.021,z=-.014+side*.002;
+    for(let i=0;i<4;i++){
+      const r=.016-i*.0036;
+      const arc=new T.RingGeometry(r-.0028,r,19,1,.46*i,Math.PI*(i===2?1.76:1.98));
+      arc.rotateX(-Math.PI/2).scale(1,1,1.21).rotateY(-side*.26);
+      add(arc,i%2?0xfff0d2:0xf6ddb3,x,.031,z);
+    }
+    for(let i=0;i<17;i++){
+      const a=i*2.4,r=.017+.001*(i%6);
+      patch(x+Math.sin(a)*r,z+Math.cos(a)*r*1.12,.001+(i%3)*.0006,.0015,0xffefd7,.0314,a);
+    }
+    strokes.push(end);
+  }
+  for(const side of [-1,1]){
+    patch(.006*side,.016,.005,.024,0x732d1e,.0315,-side*.55);
+    patch(.006*side+.002,.016,.0016,.021,0xffe8bf,.0319,-side*.55);
+    strokes.push(end);
+  }
+  const mesh=finish('Flour bird');
+  mesh.userData.strokes=strokes;
+  return mesh;
+}
+
 // The napkin and the offcut are alternatives from the last supper.
 export function cartMemory(cloth){
   const {place,rod,finish}=workshop();

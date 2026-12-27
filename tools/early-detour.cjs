@@ -80,6 +80,22 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
             });
           });
           assert.ok(layout,'Keep captions above the controls and inside the viewport');
+          if(id==='lastSupper'){
+            // Both the interrupted reply and its cold restore must bring
+            // back the finished drawing without requiring another choice.
+            const bird=await p.evaluate(()=>{
+              const {scene,camera,T}=__r3;
+              const cloth=scene.getObjectByName('Flour bird');
+              if(!cloth?.visible)return null;
+              const rect=new T.Box3().setFromObject(cloth)
+                .applyMatrix4(camera.projectionMatrix.clone().multiply(camera.matrixWorldInverse));
+              const y=document.querySelector('#forestScene p').getBoundingClientRect().top;
+              return {done:cloth.geometry.drawRange.count>=cloth.geometry.attributes.position.count,
+                inside:rect.min.x>-.98&&rect.max.x<.98&&rect.max.y<.86&&(1-rect.min.y)*innerHeight*.5<y,
+                width:(rect.max.x-rect.min.x)*innerWidth*.5};
+            });
+            assert.ok(bird?.done&&bird.inside&&bird.width>80,'Visible flour owl: '+JSON.stringify(bird));
+          }
           if(process.env.PROFILE)console.log(id,size?'portrait':'wide',await p.evaluate(async()=>{
             const frames=[],info=__r3.renderer.info;
             const before={...info.memory};

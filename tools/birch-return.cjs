@@ -98,6 +98,13 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
           const r=b.getBoundingClientRect();
           return r.bottom<=innerHeight&&r.right<=innerWidth&&r.top>=document.querySelector('#forestScene p').getBoundingClientRect().bottom;
         }));
+        if(!index){
+          const owl=await page.evaluate(()=>{
+            const cloth=__r3.scene.getObjectByName('Flour bird');
+            return !!cloth?.visible&&cloth.geometry.drawRange.count>=cloth.geometry.attributes.position.count;
+          });
+          assert.equal(owl,name==='west','only bring back the flour owl after the cloth choice');
+        }
         await shot(index?'lily':'cup');
       };
       const visibleCups=async()=>page.waitForFunction(width=>{

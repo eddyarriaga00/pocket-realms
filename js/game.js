@@ -13446,8 +13446,13 @@ function childConversation(b,c,part=''){
   }
   // Only checkpoint after any hands-on activity. A saved answer belongs to
   // this beat's reply, never to a fresh visit to the interaction.
-  const answer=()=>childScene([b.reply[c.said[b.key]]],null,fin,b.age,
-    b.key==='lamp'?'lampReply':b.key==='mare'?'firstMare':'child','answerReply');
+  const answer=()=>{
+    const choice=c.said[b.key];
+    const owl=b.key==='lastSupper'&&choice==='rag'&&!!CH.meal;
+    if(owl)CH.meal.bird=part==='answerReply'?'finished':'draw';
+    childScene([b.reply[choice]],null,fin,b.age,
+      owl?'flourBird':b.key==='lamp'?'lampReply':b.key==='mare'?'firstMare':'child','answerReply');
+  };
   const tell=()=>childScene(b.mid==='tea'?supperPages(pages,b.age,c.said):pages,b.choices,r=>{
     if(b.key&&r)(c.said??={})[b.key]=r;
     if(b.key&&r&&Object.hasOwn(b.reply||{},r))answer();
@@ -14837,6 +14842,23 @@ const G3 = {
             }
           }
         }
+      }
+      if(page.scenePart==='flourBird'&&CH.meal?.bird&&ROOM.inside){
+        // A held answer resumes on the completed drawing. The prop has
+        // no separate save cursor or timed callback after a skip.
+        const v=ROOM.view(),wide=innerWidth>gameHeight;
+        // Keep a suspended WebKit tab from jumping over the second print.
+        const now=performance.now(),dt=Math.min(.1,(now-(page.birdFrame??now))*.001);
+        page.birdFrame=now;
+        const elapsed=page.birdTime=this.gentle||CH.meal.bird==='finished'?3:
+          Math.min(3,(page.birdTime||0)+(document.hidden?0:dt));
+        if(!page.knocks&&elapsed>.45){
+          page.knocks=1;
+          if(elapsed<.65&&!document.hidden)sfx('rustle');
+        }
+        return {id:'cine-flourBird',action:'flourBird',elapsed,snap:1,
+          at:{x:v.x+4.74,y:v.y+4.39},yaw:.27,pitch:.96,dist:wide?1.01:.93,fitAspect:.6,
+          y:hudFocused?1.49:1.11};
       }
       if(page.scenePart==='jarSong'||page.scenePart==='firstLamp')cs=firstEvening(page,k);
       if(page.scenePart==='lampReply')cs=firstEvening(page,'boots');

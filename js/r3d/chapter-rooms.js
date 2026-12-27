@@ -1,4 +1,4 @@
-import {laundryProp} from './handcraft.js';
+import {laundryProp,supperCloth} from './handcraft.js';
 import {makeSupper} from './shelter.js';
 import {bindKeepsakes,winterTable} from './cottage-keepsakes.js';
 import {replyGap} from '../eclipse/thread.js';
@@ -647,9 +647,11 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
         if(L.morningTea){
           if(L.morningTea.cloth){
             // The cloth left beside his cup at the last supper.
-            box(x+.66,h+.012,z-.2,.31,.024,.38,0xcbb8a3);
-            box(x+.65,h+.034,z-.18,.29,.02,.34,0xe4d4c3);
-            for(const u of [.728,.757])box(x+u,h+.045,z-.18,.012,.003,.34,0x883c42);
+            const linen=supperCloth();
+            linen.position.set(x+.66,h+.009,z-.18);
+            linen.rotation.y=1.57;
+            linen.scale.set(2.3,1.25,2.3);
+            g.add(linen);
           }
           // The kettle and both filled cups come from the childhood tea service.
           for(const side of [-1,1]){

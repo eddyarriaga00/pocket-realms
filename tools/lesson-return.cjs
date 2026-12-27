@@ -265,7 +265,34 @@ const assert=require('node:assert/strict');
             while(!await p.locator('#forestScene.choice').count())await next();
             await p.locator('#forestScene footer button').nth(wide?1:0).tap();
             await p.waitForFunction(()=>__game.P.stats.lostForest.child.dialogue?.part==='answerReply');
+            if(test==='oldTea'){
+              // Watch the first print, switch away, then let Elias finish.
+              await p.waitForFunction(()=>{
+                const bird=__r3.scene.getObjectByName('Flour bird');
+                return bird?.visible&&bird.geometry.drawRange.count===bird.userData.strokes[1];
+              },null,{timeout:3000});
+              await background(true);
+              await p.waitForTimeout(850);
+              assert.ok(await p.evaluate(()=>{
+                const bird=__r3.scene.getObjectByName('Flour bird');
+                return bird.geometry.drawRange.count===bird.userData.strokes[1];
+              }),'do not draw through a background interruption');
+              await background(false);
+              await p.waitForFunction(()=>{
+                const bird=__r3.scene.getObjectByName('Flour bird');
+                return bird.geometry.drawRange.count===bird.geometry.attributes.position.count;
+              },null,{timeout:4000});
+              await p.waitForTimeout(700);
+              await shot('owl');
+            }
             await load();
+            if(b.key==='lastSupper'){
+              const cloth=await p.evaluate(()=>{
+                const bird=__r3.scene.getObjectByName('Flour bird');
+                return !!bird?.visible&&bird.geometry.drawRange.count>=bird.geometry.attributes.position.count;
+              });
+              assert.equal(cloth,!wide,'cold reply keeps the chosen prop, including a skip mid-motion');
+            }
             assert.equal((await state()).said[b.key],b.choices[wide?1:0][0]);
             await next();
             await p.waitForFunction(()=>!__game.room.inside);

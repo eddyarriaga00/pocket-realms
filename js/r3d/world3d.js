@@ -23,7 +23,7 @@ import {makeWardArrival} from './ward-arrival.js';
 import {frameAdmission,makeAdmission} from './admission.js';
 import {frameSupper,performSupper} from './supper.js';
 import {frameCare,performCare} from './winter-care.js';
-import {meadowBurr,cartMemory,familyCart,familyFlask,cedarSeat,feverPack,packHandle,fordSpray,stableYard,makeBucket,springPail,recipeTin,ferryBones,ferryLanding,ferryNotebook,clinicMarker,tideLace} from './handcraft.js';
+import {meadowBurr,cartMemory,supperCloth,familyCart,familyFlask,cedarSeat,feverPack,packHandle,fordSpray,stableYard,makeBucket,springPail,recipeTin,ferryBones,ferryLanding,ferryNotebook,clinicMarker,tideLace} from './handcraft.js';
 import {solarTime} from '../eclipse/calendar.js';
 import {gullRock} from './gull-rock.js';
 import {headland,deerPath,crag} from '../eclipse/ridge.js';
@@ -1704,7 +1704,8 @@ export async function createR3D(G) {
         g.add(dish,pot,stream);g.position.y=L.morningTea ? .002 : .079; /* saucers at .832 or childhood board at .909 */F.g.add(g);F.teaSet={g,cups,pot,mouth,stream,dish,steam,lift:0,tilt:0};
       }
       if(F.teaSet){
-        const S=F.teaSet;S.g.visible=!!tea;if(!tea)S.active=false;
+        const S=F.teaSet;S.g.visible=!!tea;
+        if(!tea){S.active=false;if(S.cloth)S.cloth.visible=false}
         if(tea){
           const c=S.cups[tea.i?1:0],k=L.morningTea?1:Math.min(1,dt*6);lightAt(v.x+4.5,y0+2.05,v.y+(L.morningTea?4.7:5.5),'#ffe2cf',2.6,4.2);
           S.cups.forEach((q,n)=>{const v=Math.min(1,tea.lv[n]||0);q.liq.visible=v>.01;q.liq.position.y=.842+.112*v;q.liq.scale.setScalar(.8+.2*v)});
@@ -1722,6 +1723,13 @@ export async function createR3D(G) {
           S.dish.position.x=4.62;S.dish.position.y=.843;
           S.dish.visible=!tea.older||tea.shared;
           if(S.wool&&!tea.cord)S.wool.strands.visible=S.wool.knots[0].visible=S.wool.knots[1].visible=false;
+          if(tea.bird&&!S.cloth){
+            const linen=S.cloth=supperCloth();
+            linen.position.set(4.77,.829,4.4);
+            linen.scale.set(2.3,1.25,2.3);
+            F.g.add(linen);
+          }
+          if(S.cloth)S.cloth.visible=!!tea.bird;
           // Lift from a clear spot on the board only while pouring. Follow
           // the rotated spout, even during a quick release or a second pour.
           const pouring=tea.held&&!tea.served;
@@ -3291,6 +3299,27 @@ export async function createR3D(G) {
   }
   // Keep one identity per speaker so the existing rig cache and visibility
   // checks also handle the family. No portrait download per encounter.
+  const flourPalm=gripFrame(.08,-.14,1,0,-1,0);
+  const flourTip=gripFrame(.1,-.84,.55,.4,.9,.1);
+  const flourTarget=new T.Vector3(),flourPole=new T.Vector3(1,-.35,0),flourGrip=new T.Quaternion();
+  function drawOwl(ch,cloth,t){
+    // Keep a restored or reduced-motion frame fully drawn.
+    const stage=t<.42?0:t<.91?1:t<1.58?2:t<1.89?3:4;
+    cloth.geometry.setDrawRange(0,cloth.userData.strokes[stage]);
+    if(t>=2.45)return;
+    const smooth=T.MathUtils.smoothstep;
+    const print=smooth(t,0,.4)*(1-smooth(t,.46,.67))+smooth(t,.67,.9)*(1-smooth(t,.96,1.22));
+    const stroke=smooth(t,1.25,1.45)*(1-smooth(t,1.98,2.38));
+    const tip=smooth(t,1.03,1.37);
+    const a=smooth(t,1.44,1.64),b=smooth(t,1.72,1.92);
+    const x=-.044+.042*smooth(t,.52,.88),z=-.014+.004*smooth(t,.52,.88);
+    flourTarget.set(x+tip*(.009+.012*(a+b)-x),
+      .069+.016*tip+.094*(1-print-stroke),z+tip*(-.002+.021*(a-b)-z));
+    cloth.localToWorld(flourTarget);
+    const weight=smooth(t,0,.24)*(1-smooth(t,2.13,2.45));
+    flourGrip.slerpQuaternions(flourPalm,flourTip,tip);
+    holdAt(ch,'L',flourTarget,flourGrip,flourPole,weight,.08+.17*tip);
+  }
   // Draw the supper signal from the keeper's animated wrist across the cups.
   // Local to the room, with one batch for the wool and two answering knots.
   function teaCord(set,keeper,child,cord){
@@ -4345,7 +4374,15 @@ export async function createR3D(G) {
       kumoTick(c,dt,t);
       const thanks=c.tea?.ack&&!G.gentle?(performance.now()-c.tea.ack)*.001:2;
       if(c.elias&&!c.asElias&&(!G.indoor||c.indoors)){const x=c.elias.x*TS,y=c.elias.y*TS;
-        if(collegeShot?.action==='burr'){
+        if(collegeShot?.action==='flourBird'&&roomFx?.teaSet?.cloth){
+          const {elapsed}=collegeShot,cloth=roomFx.teaSet.cloth;
+          const keeper=person(elias,elias.look,x+.15*TS,y+.14*TS,.04,dt,{
+            still:true,always:true,height:elias.height,snap:40,house:true,
+            pitch:.24,look:lookPoint.set(x/TS+.37,gy(x,y)+.88,y/TS+.55),
+            talk:elapsed>.7&&elapsed<1.8
+          }).ch;
+          drawOwl(keeper,cloth,elapsed);
+        }else if(collegeShot?.action==='burr'){
           const {pick,elapsed}=collegeShot;
           const keeper=person(elias,elias.look,x-.019*TS,y-.013*TS,Math.atan2(P.x-x,P.y-y),dt,{
             always:true,still:true,snap:40,height:elias.height,kneel:1,pitch:.04+.065*pick,
@@ -7168,7 +7205,7 @@ export async function createR3D(G) {
       heroFill.intensity += ((on ? (frameChild?.frost && storyCamera ? .48 : frameChild?.indoors ? 1.9 : cotFill ? 1.4 : String(storyCamera?.id || '').startsWith('cine-') ? 6.5 : 3.2) * (nearMare ? .3 : 1) : 0) - heroFill.intensity) * Math.min(1, dt * 4); heroFill.position.copy(tgt).lerp(camera.position, 0.22); heroFill.position.y = tgt.y + (frameChild?.indoors ? 1.9 : 0.85); }
     if ((cfScanT -= dt) <= 0) { cfScanT = 1.5; const base = T.Material.prototype.onBeforeCompile; /* set-pieces loaded from files join the see-through window too */ scene.traverse(o => { const ms = o.isMesh && !o.isSkinnedMesh && o.material; if (!ms) return; for (const m of Array.isArray(ms) ? ms : [ms]) { if (m.__cf || m.userData.keepOpaque) continue; m.__cf = 1; if (m.onBeforeCompile !== base || m.transparent || !m.depthWrite || !(m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshToonMaterial)) continue; m.onBeforeCompile = patchFade; m.customProgramCacheKey = () => 'cf'; m.needsUpdate = true; } }); }
     { const cinePg = !show && !cu && String(storyCamera?.id || '').startsWith('cine-'); /* a story page keeps its subject clear: anything nearer the lens than the people is thinned out */
-    { const hr = !cinePg && chars.get(P)?.ch?.root; if (hr && hr.visible) CAMHERO.value.set(hr.position.x, hr.position.y + 0.42, hr.position.z); else CAMHERO.value.set(cinePg ? tgt.x : px, tgt.y, cinePg ? tgt.z : pz); CAMHERO.value.applyMatrix4(camera.matrixWorldInverse); } { const off = keepsake || storyCamera?.id==='teaPour' || storyCamera?.id==='teaCord' || storyCamera?.action==='morningTea' || storyCamera?.action==='firstMeal' || storyCamera?.action==='supper' || storyCamera?.bolt || show || (api.dbgCam && !api.dbgCam.fade) || cu, D = CAMHERO.value.length(); CAMFADE.value = off ? 0 : clamp(D - (cinePg ? 1.3 : 0.22), 0, cinePg ? 3.2 : 6); CAMFADE_B.value = off ? 0 : clamp(D - (cinePg ? 1.3 : 0.85), 0, cinePg ? 3.2 : 6); } } // fade what sits between the lens and the hero
+    { const hr = !cinePg && chars.get(P)?.ch?.root; if (hr && hr.visible) CAMHERO.value.set(hr.position.x, hr.position.y + 0.42, hr.position.z); else CAMHERO.value.set(cinePg ? tgt.x : px, tgt.y, cinePg ? tgt.z : pz); CAMHERO.value.applyMatrix4(camera.matrixWorldInverse); } { const off = keepsake || storyCamera?.action==='flourBird' || storyCamera?.id==='teaPour' || storyCamera?.id==='teaCord' || storyCamera?.action==='morningTea' || storyCamera?.action==='firstMeal' || storyCamera?.action==='supper' || storyCamera?.bolt || show || (api.dbgCam && !api.dbgCam.fade) || cu, D = CAMHERO.value.length(); CAMFADE.value = off ? 0 : clamp(D - (cinePg ? 1.3 : 0.22), 0, cinePg ? 3.2 : 6); CAMFADE_B.value = off ? 0 : clamp(D - (cinePg ? 1.3 : 0.85), 0, cinePg ? 3.2 : 6); } } // fade what sits between the lens and the hero
     // Cutaways can face a speaker or a landmark far from the player.
     const focus = TREE_FOCUS.value;
     if (show || (api.dbgCam && !api.dbgCam.fade)) focus.set(0, 0, 0);
