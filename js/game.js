@@ -9264,21 +9264,30 @@ const occupiedTags=[];
 // The skill row moves when the phone turns or a weapon unlocks. Read its
 // actual layout after resize, never inside the per-character draw loop.
 const trailControls=[];
-let trailObserver,tagLeft,tagScale;
+let trailObserver,tagLeft,tagScale,tagFocus;
+const trailStatus=[];
 function watchTrailControls(){
   const active=touchUI&&earlyTrail(P.stats.lostForest);
-  if(trailObserver&&(!active||tagLeft!==SET.lefty||tagScale!==SET.ui)){
+  if(trailObserver&&(!active||tagLeft!==SET.lefty||tagScale!==SET.ui||tagFocus!==hudFocused)){
     trailObserver.disconnect();
     trailObserver=null;
-    trailControls.length=0;
+    trailControls.length=trailStatus.length=0;
   }
   if(!active||trailObserver||!window.ResizeObserver)return;
   tagLeft=SET.lefty;
   tagScale=SET.ui;
+  tagFocus=hudFocused;
   const controls=document.querySelectorAll('#btns > button,#useMore,#hotbar');
   const buttons=$('#btns');
+  // The quest moves to the right on mirrored landscape layouts. Never
+  // lift a tag over it into the clock, minimap or focus controls.
+  const status=document.querySelectorAll('#quest,#clock,#pframe,.miniwrap,.hudTools');
   trailObserver=new ResizeObserver(()=>{
-    trailControls.length=0;
+    trailControls.length=trailStatus.length=0;
+    for(const el of status){
+      const r=el.getBoundingClientRect();
+      if(r.width&&r.height)trailStatus.push((r.left-4)*DPR,(r.right+4)*DPR,(r.top-4)*DPR,(r.bottom+4)*DPR);
+    }
     const scale=buttons.getBoundingClientRect().width/buttons.offsetWidth||1;
     for(const el of controls){
       const rect=el.getBoundingClientRect();
@@ -9292,12 +9301,14 @@ function watchTrailControls(){
     }
   });
   for(const el of controls)trailObserver.observe(el);
+  for(const el of status)trailObserver.observe(el);
   trailObserver.observe(ui);
 }
 function tagBlocked(l,r,top,y){
   if(l<3*DPR||r>ui.width-3*DPR||top<22*DPR||y>ui.height-30*DPR||
     hudZone(l,top)||hudZone(r,top))return true;
   const W=ui.width,H=ui.height;
+  if(trailStatus.length&&overlapsTag(l,r,top,y,trailStatus))return true;
   if(trailControls.length){
     if(y>H-164*DPR&&(tagLeft?r>W-132*DPR:l<132*DPR))return true;
     if(overlapsTag(l,r,top,y,trailControls))return true;
@@ -9310,6 +9321,28 @@ function overlapsTag(l,r,top,y,boxes=occupiedTags){
     if(l<boxes[i+1]&&r>boxes[i]&&top<boxes[i+3]&&y>boxes[i+2])return true;
   }
   return false;
+}
+function petTagBlocked(x,y,half){
+  // Both a lifted name and the fallback at the paws can cross the hero's face.
+  if(trailControls.length&&Math.abs(x-ui.width/2)<half+14*DPR&&Math.abs(y-ui.height/2)<24*DPR)return true;
+  return tagBlocked(x-half,x+half,y-17*DPR,y);
+}
+// A name can straddle both the skill row and the interaction prompt.
+// Follow the actual tops of those rows rather than guessing the button height.
+function aboveTrailControls(x,y,half){
+  const left=x-half,right=x+half;
+  let line=y;
+  for(let row=0;row<3;row++){
+    let next=line;
+    for(let i=0;i<trailControls.length;i+=4){
+      if(left<trailControls[i+1]&&right>trailControls[i]&&line-17*DPR<trailControls[i+3]&&line>trailControls[i+2])
+        next=Math.min(next,trailControls[i+2]-3*DPR);
+    }
+    if(next===line||y-next>96*DPR)break;
+    line=next;
+    if(!petTagBlocked(x,line,half))return line;
+  }
+  return 0;
 }
 function drawPeople(){
   const nearby=r3.nearPeople;
@@ -9411,12 +9444,11 @@ function draw() {
       }
       const half=Math.min(width,e.tagWidth)/2+6*DPR;
       let line=y;
-      if(tagBlocked(x-half,x+half,line-17*DPR,line)){
-        // Lift the name above the skill row before trying the paws.
-        if(trailControls.length)line-=19*DPR;
-        if(!trailControls.length||tagBlocked(x-half,x+half,line-17*DPR,line)){
+      if(petTagBlocked(x,line,half)){
+        line=trailControls.length&&aboveTrailControls(x,y,half);
+        if(!line){
           line=toS(e.pose.x*T,e.pose.z*T,0)[1]+17*DPR;
-          if(tagBlocked(x-half,x+half,line-17*DPR,line))continue;
+          if(petTagBlocked(x,line,half))continue;
         }
       }
       ux.lineWidth=3*DPR;ux.strokeStyle='#1c1518';ux.fillStyle='#ffebc9';

@@ -8,6 +8,9 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
    if(process.argv.length>2&&!process.argv.slice(2).includes(name))continue;
    const wide=['pole','cup','west','home','daniel','witness','engraving'].includes(name);
    const page=await browser.newPage({isMobile:true,hasTouch:true,serviceWorkers:'block',viewport:wide?{width:640,height:435}:{width:435,height:640}});
+   if(name==='west'&&process.env.TAG_SIDE){
+     await page.addInitScript(lefty=>localStorage.setItem('pocketrealms.settings',JSON.stringify({lefty,ui:lefty?110:100})),process.env.TAG_SIDE==='left');
+   }
    if(process.env.REDUCE_MOTION)await page.emulateMedia({reducedMotion:'reduce'});
    const errors=[];
    page.on('pageerror',err=>errors.push(err.message));
@@ -212,7 +215,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       if(name==='tea')await walk('w','leave tea');
       // The adopted hound follows with the tea. Sample its actual canvas
       // label once the camera settles and compare with the live touch layout.
-      const label=await page.evaluate(async()=>{
+      const readTag=()=>page.evaluate(async()=>{
         const ctx=document.querySelector('#ui').getContext('2d'),draw=ctx.fillText;
         let tag;
         ctx.fillText=function(text,x,y,...args){
@@ -226,14 +229,38 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         finally{ctx.fillText=draw}
         if(!tag)return null;
         const {x,y,half}=tag;
-        const controls=document.querySelectorAll('#btns > button:not(.idle),#useMore.on,#hotbar');
+        const controls=document.querySelectorAll('#btns > button:not(.idle),#useMore.on,#hotbar,#quest,#clock,.miniwrap,.hudTools,#pframe');
         const hits=[...controls].filter(el=>{
           const r=el.getBoundingClientRect();
           return r.width&&r.height&&x+half>r.left&&x-half<r.right&&y>r.top&&y-14<r.bottom;
         });
         return {...tag,overlap:hits.map(el=>el.id)};
       });
-      assert.ok(label&&!label.overlap.length,name+' pet label '+JSON.stringify(label));
+      const checkTag=async()=>{
+        const label=await readTag();
+        assert.ok(label&&!label.overlap.length,name+' pet label '+JSON.stringify(label));
+      };
+      if(name==='west'&&process.env.TAG_SIDE){
+        // Reproduce a companion just behind Leave tea. A following dog
+        // may settle on either side between frames on a cold load.
+        const left=process.env.TAG_SIDE==='left';
+        assert.equal(await page.evaluate(()=>document.body.classList.contains('lefty')),left);
+        const samples=[[640,435,left?-1.26:1.26,211.62],[435,640,left?-1.26:.63,211.62]];
+        if(left)samples.unshift([640,435,1.89,208.85]); // behind the mirrored quest
+        for(const [width,height,offset,z] of samples){
+          await page.setViewportSize({width,height});
+          await page.evaluate(([dx,z])=>{
+            const dog=__game.P.stats.trailBonds.dog;
+            dog.order='stay';dog.waitAt=[438.25+dx,z];
+          },[offset,z]);
+          await page.waitForTimeout(650);
+          await checkTag();await shot(z<210?'quest':'dog-'+width);
+        }
+        assert.deepEqual(errors,[]);
+        console.log(name,process.env.TAG_SIDE,'labels passed');
+        continue;
+      }
+      await checkTag();
       const flask=async where=>{
         const state=await page.evaluate(async()=>{
           for(let i=0;i<5;i++)await new Promise(requestAnimationFrame);
