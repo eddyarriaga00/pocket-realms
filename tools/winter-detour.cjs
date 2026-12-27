@@ -77,7 +77,7 @@ const assert=require('node:assert/strict');
         assert.equal((await winter()).beat,0);
         // Capturing a screenshot can itself fix a stale WebKit media query.
         // Hit-test the rendered buttons before the first capture after each turn.
-        for(const [width,height] of [[435,640],[640,435],[435,640],[568,320]]){
+        for(const [width,height] of [[435,640],[640,435],[594,368],[535,336],[435,640],[568,320]]){
           await p.setViewportSize({width,height});
           await p.waitForTimeout(350);
           const buttons=await p.evaluate(()=>[...document.querySelectorAll('#useMore button,#bUse')].map(b=>{

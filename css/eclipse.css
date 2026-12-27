@@ -2616,6 +2616,19 @@ body.hudFocus #roadRing[open] {
     body.r3d.forestPath.canSeal #hud.birchTrail #btns:not(.notchChoice) {--prompt-row:190px}
   }
   @media (orientation:landscape) {
+    @media (max-height:450px) and (max-width:690px) {
+      /* After moving the map, stop the bells and discoveries before Focus. */
+      body.r3d.forestPath:not(.hudFocus) #hud.birchTrail {
+        --tool-space:calc(var(--menu-edge) + 186px);
+        --feedback-width:max(104px,calc(100vw - var(--tool-space) - 240px));
+        & .pframe {max-width:calc(100vw - var(--tool-space) - var(--feedback-width) - var(--sl) - 14px)}
+        & #noticeStack > #toast.winterNotice {
+          left:calc(100% - var(--tool-space));transform:translateX(-100%);
+          max-width:var(--feedback-width);
+        }
+        & #siteBanner {left:calc(100% - var(--tool-space) - var(--feedback-width));right:var(--tool-space)}
+      }
+    }
     @media (max-height:350px) {
       /* Recover the extra six pixels above the home inset for the stacked tools. */
       body.r3d.forestPath.lefty.hudFocus #hud.birchTrail > .tr {bottom:var(--sb)}
