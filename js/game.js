@@ -657,7 +657,7 @@ function readChronicle(replay = false) {
       }
       save();
     }
-  }, { sfx, replay, canon: !!f.dawn&&!f.child?.intro, project:r3?.chronicle });
+  }, { sfx, replay, avatar: Number(P.look?.avatar), canon: !!f.dawn&&!f.child?.intro, project:r3?.chronicle });
 }
 const input = { x: 0, y: 0 }, keys = {};
 // key rebinding: a rebound key is translated to the default one before the game sees it, so the defaults keep working too

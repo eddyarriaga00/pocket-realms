@@ -1,9 +1,13 @@
 import { chronicle } from './prologue.js';
-// The opening chronicle: six ink-wash pages read before Chapter One, so a new
-// player knows the world before they are put down in a meadow. Each page is a
-// still in layers (sky, far, mid, near) that the camera drifts across while
-// the narration is written in underneath, a line at a time.
-// Played once per campaign (f.child.intro); it can be read again from the journal.
+// The childhood chronicle uses stills staged with the game's cast and scenery.
+// Keep the ink plates for offline visits and the storm's 3D fallback.
+function photograph(name){
+  const image=new Image();
+  image.alt='';
+  image.decoding='async';
+  image.src=new URL('../../textures/eclipse/chronicle/'+name+'.webp',import.meta.url).href;
+  return image;
+}
 
 const rnd=seed=>()=>(seed=(seed*16807)%2147483647)/2147483647;
 const f1=n=>n.toFixed(1);
@@ -121,14 +125,14 @@ export const INTRO_LINES=[
  'That baby was you. You’re seven now. You live with Elias in a cottage on stilts at the edge of the forest. He likes you home before dark. You want to catch three crickets first. The sun is already setting.'
 ];
 
-export function openIntro(done,{sfx=()=>{},replay=false,canon=false,project}={}){
+export function openIntro(done,{sfx=()=>{},replay=false,canon=false,avatar=1,project}={}){
   const pages=canon ? chronicle.map(([plate,title,when])=>({art:PAGES[plate].art,title,when})) : PAGES;
   const lines=canon ? chronicle.map(row=>row[3]) : INTRO_LINES;
   if(canon&&!replay){sfx('bellFar');sfx('rainBreath')}
   const current=document.getElementById('chronicle');
   if(current)return current;
   const heading=canon?'Before the storm':'Before Chapter One';
-  const d=document.createElement('div');d.id='chronicle';d.setAttribute('role','dialog');d.setAttribute('aria-label',heading);
+  const d=document.createElement('div');d.id='chronicle';if(!canon)d.className='childhood';d.setAttribute('role','dialog');d.setAttribute('aria-label',heading);
   d.setAttribute('aria-modal','true');
   d.innerHTML='<div class="ch-art"></div><div class="ch-bars"><i></i><i></i></div><header><small></small><span class="ch-dots"></span></header>'+
     '<section aria-live="polite"><small class="ch-when"></small><h2></h2><p></p></section><footer><button class="ch-skip">'+(replay?'Close':'Skip')+'</button><button class="ch-back" hidden>Back</button><button class="ch-next">Continue</button></footer>';
@@ -159,24 +163,51 @@ export function openIntro(done,{sfx=()=>{},replay=false,canon=false,project}={})
     const pause=/[.!?]$/.test(text)?320:/[,:]$/.test(text)?170:76;
     timer=setTimeout(reveal,pause);
   }
-  function page(reread=false){
-    clearTimeout(timer);
-    heard=false;
-    if(!i && document.activeElement===back)d.focus({preventScroll:true});
-    back.hidden=i===0;
-    const P=pages[i];d.classList.remove('read');
-    // Animate independent surfaces so the browser can reuse the painted artwork.
+  function ink(P,i){
     const layers=P.art();
     const plate=(depth,content)=>{
       const prefix='ink'+i+'d'+depth;
       const drawing=(DEFS+content).replaceAll('id="in','id="'+prefix).replaceAll('url(#in','url(#'+prefix);
       return '<div class="ink-plane depth'+depth+'"><svg viewBox="0 0 600 400" preserveAspectRatio="xMidYMid slice">'+drawing+'</svg></div>';
     };
-    const svg='<div class="ch-svg k'+(i%3)+'" aria-hidden="true">'+
-      plate(1,sky+layers[0])+plate(2,layers[1])+plate(3,layers[2])+
-      '<svg viewBox="0 0 600 400" preserveAspectRatio="xMidYMid slice">'+seal(['I','II','III','IV','V','VI'][i])+'</svg></div>';
-    art.querySelectorAll('.out').forEach(node => node.remove());
-    const old=art.querySelector('.ch-svg');art.insertAdjacentHTML('beforeend',svg);
+    return plate(1,sky+layers[0])+plate(2,layers[1])+plate(3,layers[2])+
+      '<svg viewBox="0 0 600 400" preserveAspectRatio="xMidYMid slice">'+seal(['I','II','III','IV','V','VI'][i])+'</svg>';
+  }
+  // Warm just the next page. A late download must never replace a newer
+  // page after Back, Skip or a rapid tap through the narration.
+  const home=Number.isInteger(avatar)&&avatar>=2&&avatar<=6?'home-'+avatar:'home';
+  const shots=['silver','breach','crossing','oath','elias',home];
+  let ahead;
+  function showShot(frame,P,index){
+    const image=ahead?.index===index?ahead.image:photograph(shots[index]);
+    ahead=null;
+    const current=()=>!closing&&frame===art.lastElementChild;
+    const fallback=()=>{
+      if(current()&&!frame.hasChildNodes())frame.innerHTML=ink(P,index);
+    };
+    const slow=setTimeout(fallback,1300);
+    const decoded=image.decode ? image.decode() : new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=reject});
+    decoded.then(()=>{
+      clearTimeout(slow);
+      if(!current())return;
+      frame.replaceChildren(image);
+      if(index+1<shots.length)ahead={index:index+1,image:photograph(shots[index+1])};
+    },()=>{clearTimeout(slow);fallback()});
+  }
+  function page(reread=false){
+    clearTimeout(timer);
+    heard=false;
+    if(!i && document.activeElement===back)d.focus({preventScroll:true});
+    back.hidden=i===0;
+    const P=pages[i];d.classList.remove('read');
+    art.querySelector('.out')?.remove();
+    const old=art.querySelector('.ch-svg');
+    const frame=document.createElement('div');
+    frame.className='ch-svg k'+(i%3);
+    frame.setAttribute('aria-hidden','true');
+    art.append(frame);
+    if(canon)frame.innerHTML=ink(P,i);
+    else showShot(frame,P,i);
     stage?.page(i);
     if(old){old.classList.add('out');setTimeout(()=>old.remove(),520)}
     d.querySelector('header small').textContent=heading+' · '+(i+1)+' / '+pages.length;
