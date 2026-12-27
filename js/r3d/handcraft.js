@@ -61,7 +61,7 @@ export function meadowBurr(){
 
 // The childhood pail is stitched hide. Daniel's wooden well bucket
 // belongs to the later household years.
-export function springPail(){
+export function springPail(folded=false){
   const {turn,rod,finish}=workshop();
   turn(0,0,0,[[0,0],[.16,0],[.204,.32],[.196,.34],[.18,.32],[.15,.015]],0x763a22);
   for(const y of [.04,.29]){
@@ -74,10 +74,19 @@ export function springPail(){
     rod([.053,h,.152+h*.14],[.067,h+.01,.148+h*.14],.0035,0xd0ac76);
   }
   for(let i=0;i<12;i++){
-    const point=a=>[.2*Math.cos(a),.302+.24*Math.sin(a),0];
+    // The leather loop falls against the outside of the rim when set
+    // down. An upright loop would run straight through the mare's nose.
+    const point=a=>folded?[.205*Math.cos(a),.302-.102*Math.sin(a),.213*Math.sin(a)]:
+      [.205*Math.cos(a),.302+.24*Math.sin(a),0];
     rod(point(i*Math.PI/12),point((i+1)*Math.PI/12),.013,0x9b6843);
   }
-  return finish('Leather pail');
+  for(const s of [-1,1]){
+    rod([s*.187,.302,0],[s*.211,.302,0],.022,0x754328);
+    rod([s*.21,.302,0],[s*.216,.302,0],.012,0xe9b971);
+  }
+  const pail=finish('Leather pail');
+  pail.scale.setScalar(.82);
+  return pail;
 }
 
 export function makeBucket(repair){

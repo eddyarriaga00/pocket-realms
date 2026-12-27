@@ -47,7 +47,7 @@ function railBed(){
 export function railAction(scene){
   const wrist=new T.Vector3(),pole=new T.Vector3(-.3,-1,.4);
   const smooth=(t,a,b)=>T.MathUtils.smoothstep(t,a,b);
-  const brush=stableBrush(),pail=springPail();
+  const brush=stableBrush(),pail=springPail(true);
   pail.name='Drinking pail';
   const burr=new T.Mesh(new T.IcosahedronGeometry(.031,0),new T.MeshLambertMaterial({color:0xb18b39}));
   burr.name='Burr';
@@ -132,14 +132,16 @@ export function railAction(scene){
       return;
     }
     const lower=smooth(t,1.1,3.2),pull=smooth(t,.7,1.6);
-    mare.neck.rotation.x=drink?1.83+.045*Math.sin(5*t):pick ? .67:1.37+.49*lower;
+    mare.neck.rotation.x=drink?1.93+.042*Math.sin(5*t):pick ? .67:1.37+.49*lower;
     mare.head.rotation.x=(drink?1.55:1.14)-mare.neck.rotation.x;
     mare.head.rotation.y=pick ? .34*pull:-.09;
     boy.position.set(x-(pick||drink ? .49 : .31),y,z+(pick||drink ? -.07 : .65));
     boy.rotation.set(0,Math.PI/2,0);
     if(drink){
       pail.visible=true;
-      pail.position.set(x,y,z+.81);
+      // Same bucket as the spring. Rest the base on the raised straw
+      // and line up the lip of the muzzle with the water during each sip.
+      pail.position.set(x-.032,y+.028,z+.79);
       const shift=smooth(t,1.6,2.2);
       mare.legs[0].rotation.x=-.3*shift;
       burr.visible=true;

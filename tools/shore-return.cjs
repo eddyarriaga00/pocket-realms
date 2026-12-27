@@ -80,6 +80,48 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         }
         return state;
       };
+      // Check the actual rendered hand after each restore, independent
+      // of whether this session ever played the spring close-up.
+      const carrying=async expected=>{
+        const state=await p.evaluate(async()=>{
+          for(let i=0;i<5;i++)await new Promise(requestAnimationFrame);
+          const {scene,T,chars}=__r3;
+          const hero=chars.get(__game.P).ch,pail=scene.getObjectByName('Leather pail');
+          const visible=!!pail?.visible;
+          if(!visible)return {visible};
+          const hand=hero.bones['DEF-handR'].localToWorld(new T.Vector3(0,.09,.02));
+          return {visible,error:hand.distanceTo(pail.localToWorld(new T.Vector3(0,.542,0))),
+            height:pail.position.y-hero.root.position.y,weapon:hero.wep,selected:__game.P.wep};
+        });
+        assert.equal(state.visible,expected,'Pail on foot only during the delivery '+JSON.stringify(state));
+        if(expected){
+          assert.ok(state.error<.015&&state.height>.03&&state.height<.27,'Pail off the ground in hand '+JSON.stringify(state));
+          assert.deepEqual([state.weapon,state.selected],['fist','blade'],'Keep the actual weapon selection');
+        }
+      };
+      const profileDelivery=async()=>{
+        if(!process.env.PROFILE)return;
+        const profile=await p.evaluate(async()=>{
+          const {scene,T,chars,renderer,gy}=__r3;
+          const hero=chars.get(__game.P).ch,pail=scene.getObjectByName('Leather pail');
+          const offset=new T.Vector3(),point=new T.Vector3(),times=[];
+          const frame=()=>new Promise(requestAnimationFrame);
+          for(let i=0;i<15;i++)await frame();
+          const initial={...renderer.info.memory};
+          let maxGap=0,low=1,last=await frame();
+          for(let i=0;i<100;i++){
+            const now=await frame();times.push(now-last);last=now;
+            if(!pail.visible)throw Error('Pail disappeared');
+            const hand=hero.bones['DEF-handR'].localToWorld(offset.set(0,.09,.02));
+            maxGap=Math.max(maxGap,hand.distanceTo(pail.localToWorld(point.set(0,.542,0))));
+            low=Math.min(low,pail.position.y-gy(pail.position.x*16,pail.position.z*16));
+          }
+          times.sort((a,b)=>a-b);
+          return {viewport:[innerWidth,innerHeight],median:times[50],p95:times[94],maxGap,low,initial,end:{...renderer.info.memory}};
+        });
+        console.log('delivery',profile);
+        assert.ok(profile.maxGap<.015);
+      };
       await p.goto((process.env.BASE||'http://127.0.0.1:8203')+'/play.html');
       await start();
       if(id==='bucket'){
@@ -96,7 +138,29 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
           return Math.hypot(at.x-444.7,at.z-205.1);
         });
         assert.ok(distance<1.6,'Kasumi should be at the rail before tapping Tend: '+distance);
+        await carrying(true);
+        await profileDelivery();
         if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/bucket-rail.jpg'});
+        // Turn mid-stride. Combat owns the hand until recovery, without
+        // consuming the water or changing the player's selected weapon.
+        await move(443.5,209.4);
+        for(const key of ['w','d']){
+          await p.keyboard.down(key);
+          try{
+            await p.waitForTimeout(225);
+            await carrying(true);
+            await profileDelivery();
+            if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/bucket-'+key+'.jpg'});
+          }finally{await p.keyboard.up(key)}
+        }
+        await p.tap('#bAtk');
+        await p.waitForFunction(()=>{
+          const {scene,chars}=__r3;
+          return !scene.getObjectByName('Leather pail').visible&&chars.get(__game.P).ch.wep==='blade';
+        },null,{timeout:2500});
+        await p.waitForFunction(()=>__r3.scene.getObjectByName('Leather pail').visible,null,{timeout:3500});
+        await carrying(true);
+        assert.equal((await read()).seen.mareWater,true);
         // Step away with the bucket and use the previously unlocked
         // whistle. Only the active delivery should reserve the mare.
         await move(440.5,224.5);
@@ -105,10 +169,17 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         finally{await p.keyboard.up('s')}
         await p.reload();await start();
         assert.equal((await read()).away,true);
+        await carrying(false);
         const whistle=async label=>{
           await p.tap('#bPhone');
           await p.tap('#ecPause [data-p=ride]:has-text("'+label+'")');
         };
+        await p.waitForFunction(()=>__game.world._forestRegions?.length);
+        const atlas=await p.evaluate(()=>__game.world._forestRegions);
+        const district=(x,y)=>atlas.find(r=>r.cx===Math.floor(x/32)&&r.cy===Math.floor(y/32));
+        assert.equal(district(440,250).name,'The South Meadow');
+        assert.equal(district(444,205).name,'The Lost Forest');
+        assert.equal(district(470,209).name,'The Eastern Shore');
         await move(442,209.1);await whistle('Ride Kasumi');
         await p.waitForFunction(()=>__game.P.riding&&!__game.P.mount);
         await move(453.8,207.5);await whistle('Dismount');
@@ -117,9 +188,21 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         await move(444.15,206.1);await use('Resume story');
         await p.waitForSelector('#bUse:has-text("Tend")');
         await p.waitForSelector('#bRide',{state:'hidden'});
+        await carrying(true);
+        await profileDelivery();
         if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/bucket-resume.jpg'});
         await use('Tend');
         await frame('Kasumi muzzle',[0,.04,.1],'drink');
+        await carrying(false);
+        const sip=await p.evaluate(()=>{
+          const {scene,T}=__r3;
+          const nose=scene.getObjectByName('Kasumi muzzle'),pail=scene.getObjectByName('Drinking pail');
+          const lip=pail.worldToLocal(nose.localToWorld(new T.Vector3(0,-.045,.722)));
+          pail.geometry.computeBoundingBox();
+          return [pail.visible,pail.scale.y,pail.geometry.boundingBox.max.y,Math.hypot(lip.x,lip.z),lip.y];
+        });
+        assert.ok(sip[0]&&sip[1]===.82&&sip[2]<.36&&sip[3]<.055&&Math.abs(sip[4]-.267)<.034,
+          'Same bucket with the handle down and muzzle at water level '+sip);
         assert.equal((await read()).dawn.mareAt,undefined);
         assert.deepEqual(errors,[]);await p.close();console.log('bucket passed');continue;
       }
@@ -159,6 +242,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         await next();
         await p.waitForSelector('#quest:has-text("near side")');
         assert.equal((await read()).seen.mareWater,true);
+        await carrying(true);
         assert.equal(await p.isVisible('#bRide'),false);
         assert.deepEqual(errors,[]);
         console.log(id,'passed');await p.close();continue;

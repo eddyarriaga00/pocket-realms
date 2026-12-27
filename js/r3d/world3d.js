@@ -33,7 +33,7 @@ import {FrameBudget,worldRatio} from './frame-budget.js';
 import {cartOutside,resultsStage,countingAgain,atThorns} from '../eclipse/exam.js';
 import {schoolWinter,schoolBeat} from '../eclipse/seasons.js';
 import {makeShelter,makeBench,makePineRoad,makeEchoTrail} from './shelter.js';
-import {waitingMare} from '../eclipse/settlement.js';
+import {waitingMare,carryingPail} from '../eclipse/settlement.js';
 import {makeLongRoad} from './long-road.js';
 import {onRoad,ROAD} from '../eclipse/hunt.js';
 import {walkHome,arrivingByCart,chapterShot,sceneVisit,lampCatch,roadside as restMark} from '../eclipse/director.js';
@@ -3687,6 +3687,37 @@ export async function createR3D(G) {
   }
   let admission, collegePerformance, collegeShot, railPerformance, mare=null,mareHead=0,rinsePail,tin;
   const pailGrip=gripFrame(.91,-.42,0,-.42,-.91,0),pailHand=new T.Vector3(),pailPole=new T.Vector3(-.28,-1,.42);
+  const carryGrip=gripFrame(-.6,-.8,0,.8,-.6,0),carryWrist=new T.Quaternion();
+  const carryPole=new T.Vector3();
+  function showPail(){
+    if(!rinsePail){
+      rinsePail=springPail();
+      rinsePail.material.userData.keepOpaque=true;
+      scene.add(rinsePail);
+    }
+    rinsePail.visible=true;
+  }
+  function walkPail(ch){
+    if(!ch.root.visible||!ch.bones['DEF-handR']||!ch.bones['DEF-upper_armR'])return;
+    showPail();
+    // Keep the load upright on turns. Aim outside the knee, then hang
+    // the handle from the solved palm even at the end of a long stride.
+    const sway=G.gentle?0:Math.sin((ch.stridePhase||0)*Math.PI*2);
+    rinsePail.rotation.set(0,ch.root.rotation.y,0);
+    const rot=rinsePail.quaternion;
+    ch.bones['DEF-upper_armR'].getWorldPosition(pailHand);
+    carryPole.set(-.185,-.127,.071+sway*.038).applyQuaternion(rot);
+    pailHand.add(carryPole);
+    // On the bank toward the shore the uphill hand can be a full
+    // bucket higher than the player's feet. Bend the elbow to clear it.
+    const ground=gy(pailHand.x*TS,pailHand.z*TS);
+    pailHand.y+=clamp(ground+.542*rinsePail.scale.y+.085-pailHand.y,0,.245);
+    carryPole.set(-.4,-.8,-.65).applyQuaternion(rot);
+    holdAt(ch,'R',pailHand,carryWrist.multiplyQuaternions(rot,carryGrip),carryPole,1,.8);
+    palmWorld(ch.bones['DEF-handR'],rinsePail.position);
+    rinsePail.position.y-=.542*rinsePail.scale.y;
+    rinsePail.rotateY(Math.PI/2);
+  }
   function springAction(shot){
     const recipe=shot?.action==='recipe';
     if(recipe&&!tin){
@@ -3707,23 +3738,16 @@ export async function createR3D(G) {
       tin.rotateX(.34);
       tin.rotateY(.45*(1-lift)+.1*Math.sin(t*.72));
     }
-    const wash=shot?.action==='wash';
-    if(wash&&!rinsePail){
-      rinsePail=springPail();
-      rinsePail.material.userData.keepOpaque=true;
-      rinsePail.scale.setScalar(.82);
-      scene.add(rinsePail);
-    }
-    if(rinsePail)rinsePail.visible=wash;
-    if(wash){
+    if(shot?.action==='wash'){
+      showPail();
       const dip=shot.dip??1; // A cached director may only supply elapsed time.
       // Stage beside the stone rim independently of which side targeted Fill.
       // Leave the player's actual position untouched for skips and restores.
       const ch=chars.get(G.P)?.ch,y=gy(443.4*TS,213.2*TS);
       // Tip over the curb before lowering the lip through the surface.
       pailHand.set(442.69+.07*dip,y+.87-.315*dip*dip,213.3);
-      rinsePail.rotation.z=.045+.975*dip;
-      rinsePail.position.set(0,-.542*.82,0).applyQuaternion(rinsePail.quaternion).add(pailHand);
+      rinsePail.rotation.set(0,0,.045+.975*dip);
+      rinsePail.position.set(0,-.542*rinsePail.scale.y,0).applyQuaternion(rinsePail.quaternion).add(pailHand);
       if(ch)holdAt(ch,'R',pailHand,pailGrip,pailPole,1,.78);
     }
     if(mare?.root.visible&&shot?.mareYaw!=null){
@@ -4695,7 +4719,9 @@ export async function createR3D(G) {
     const gun={pistol:1,smg:2,shotgun:2,rifle:2}[wep]||0;
     const speaking=collegeShot?.action==='wardVisit';
     if(wardWater)wardWater.jug.visible=false;
-    const carryingWater=opening?.dawn&&opening.campaign&&opening.step===12&&opening.age===12&&
+    if(rinsePail)rinsePail.visible=false;
+    const toRail=opening?.step===5&&carryingPail(opening)&&!P.mount&&!shot?.rail;
+    const carryingWater=opening?.dawn&&opening.campaign&&(opening.step===12||toRail)&&opening.age===12&&
       !opening.done&&!opening.away&&!opening.interlude&&opening.line==null&&!busy&&
       !G.indoor&&!P.dead&&!P.stance&&!P.car&&!P.sit&&!P.riding&&!P.workout&&!P.art&&!P.pk&&
       !rideBoard&&!touchingPet&&!G.fieldGuard&&!G.roadRing?.joined&&!G.fishing&&!G.casting&&!G.swim&&
@@ -4779,7 +4805,8 @@ export async function createR3D(G) {
       reach(me.ch,'R',fordWrist.set(x+.17,y-.03,z+.1),press*(1-T.MathUtils.smoothstep(cedar,.41,.6)),fordPole.set(.55,.3,.3));
       reach(me.ch,'L',fordWrist.set(x-.18,y,z+.075),press*(1-T.MathUtils.smoothstep(cedar,.49,.67)),fordPole.set(-.55,.3,.3));
     }
-    if(carryingWater&&me){
+    if(carryingWater&&me&&toRail)walkPail(me.ch);
+    else if(carryingWater&&me){
       wardWater??=walkingPitcher(scene);
       wardWater.carry(me.ch,G.gentle);
     }

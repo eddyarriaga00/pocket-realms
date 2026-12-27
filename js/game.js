@@ -9106,6 +9106,17 @@ function regions() {
     let tries = 0; do { h = (h * 1103515245 + 12345) >>> 0; name = W[0][(h >>> 8) % 8] + W[1][(h >>> 16) % 8]; if (++tries > 24) name = ['North ', 'East ', 'South ', 'West ', 'Far ', 'Upper ', 'Lower ', 'Old '][(h >>> 24) % 8] + name; } while (used.has(name) && tries < 400); used.add(name); // a bigger island has more squares than word pairs: the later ones take a compass word
     out.push({ k: cx + cy * M, cx, cy, name: name[0] + name.slice(1) });
   }
+  // Apply the names learned with Elias after generation so a detour
+  // never rerolls another land or changes an existing discovery key.
+  if(FLOOR===1&&inTale()){
+    for(const [site,x,z] of SITES){
+      const name=site==='The House on Stilts'?'The Lost Forest':site;
+      if(name!=='The Lost Forest'&&name!=='The Eastern Shore'&&name!=='The South Meadow')continue;
+      const k=Math.floor(x/RG)+Math.floor(z/RG)*M;
+      const land=out.find(r=>r.k===k);
+      if(land)land.name=name;
+    }
+  }
   return (world[cache] = out);
 }
 const discList = () => { P.stats.coastAtlas=true; return ((P.stats.disc ||= {})[FLOOR] ||= []); };
