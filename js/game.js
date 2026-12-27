@@ -12918,10 +12918,11 @@ function packingScene(f){
     ['home','One dry pocket','The strap on your satchel gives way. You can carry one set of loose notes inside your coat. Which do you save?']
   ]};
   if(f.dawn&&stop.id==='keepsake'){
-    const wrist=f.seen?.farewell==='wrist';
+    const spool=f.seen?.farewell==='wrist'?'The rest of the thread from your wrist, wound on a spool.':
+      !earlyTrail(f)||f.seen?.farewell==='wick'?'A spare spool of measuring thread, still wound tight.':'A spool of white measuring thread.';
     stop={...stop,lines:[
       ['tea','One dry pocket','On the step you lay out what you could salvage. There’s room for one keepsake in the pouch on your belt.'],
-      ['study','What stays with you','The brass bell you took down from the lamp. '+(wrist?'The rest of the thread from your wrist, wound on a spool.':'A spare spool of measuring thread, still wound tight.')+' Elias’s anatomy book, mended twice.']
+      ['study','What stays with you','The brass bell you took down from the lamp. '+spool+' Elias’s anatomy book, mended twice.']
     ],choices:stop.choices.map(c=>c[0]==='thread'?['thread','The measuring spool']:c)};
   }
   releaseControls();paused=true;
@@ -15126,6 +15127,16 @@ const G3 = {
         return splintShot(page.pageIndex,(performance.now()-page.pageStart)/1000,this.gentle,innerWidth>gameHeight);
       }
       let cs=page.storyShot;
+      // Stay on the doorstep side of the cut. The generic reverse shot
+      // put the child's head behind the keepsake choices on small screens.
+      if(page.scenePart==='keepsake'&&page.pageIndex===1&&earlyTrail(family)&&family.dawn){
+        const wide=innerWidth>gameHeight;
+        const short=wide?clamp((410-gameHeight)/90,0,1):0;
+        cs=page.coverage??={key:'keepsake',action:'keepsakeChoice',at:{x:P.x/T,y:P.y/T},
+          yaw:P.x/T<440 ? .35 : -.32,pitch:.17,snap:true};
+        cs.dist=wide?2.15:1.97;
+        cs.y=hudFocused?1.04+.17*short:.56-.05*short;
+      }
       if(cs?.key==='hollow'&&cs.portrait&&gameHeight>innerWidth)cs=cs.portrait;
       if(page.scenePart==='seventhMark'&&CH.el){
         const child=P.stats.lostForest.child,mp=r3?.markPost?.();

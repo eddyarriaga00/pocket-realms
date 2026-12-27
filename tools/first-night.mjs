@@ -16,6 +16,8 @@ for(const [farewell,expected] of [['wick',/spare spool/],['wrist',/rest of the t
   const held={...JSON.parse(JSON.stringify(saved)),away:true};
   assert.equal(guideMemory(held),note);
   assert.ok(memories(held).includes(note));
+  // Taking the cottage notes along must not erase which spool this was.
+  assert.ok(memories({...held,step:6,study:'bridge'}).includes(note));
   assert.match(guideMemory({...saved,mode:'hardcore'}),/used to measure me/);
   assert.match(guideMemory({...saved,study:'bridge'}),/drawings/);
 }
@@ -220,6 +222,16 @@ import {landmarkNote} from '../js/eclipse/atlas.js';
   assert.match(roomNotes(copy),/pull of the cord/);
   assert.match(roomNotes({...copy,household:{}}),/ink has turned brown/);
   assert.doesNotMatch(roomNotes(copy),/make for the birches/);
+  // Once filed, the drawing remains a memory on the way out of the
+  // forest. A partial slot doesn't prove the second pull.
+  for(const household of [{},{tug:true},{slack:true},{escape:'safe'}]){
+    const atDawn=roomNotes({...copy,household});
+    const packed=JSON.parse(JSON.stringify({...copy,step:6,household}));
+    restoreStoryCursor(packed);
+    assert.equal(roomNotes(packed),atDawn);
+  }
+  for(const prior of [{step:1},{mode:'hardcore'},{edition:0},{dawn:null}])
+    assert.match(roomNotes({...copy,...prior}),/make for the birches/);
   copy.household={escape:'safe'};
   assert.match(findScene({find:desk},copy).lines[0][2],/answer should/);
   assert.match(roomNotes(copy),/two back/);

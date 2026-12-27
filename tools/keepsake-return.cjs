@@ -1,0 +1,91 @@
+// Pick a keepsake from an interrupted cottage visit. Stay on the forest road
+// and check both the saved answer and notebook after a cold return.
+const {webkit}=require('playwright'),assert=require('node:assert/strict');
+(async()=>{
+ const browser=await webkit.launch({executablePath:process.env.WEBKIT});
+ try{
+ for(const route of ['old','wrist','wick']){
+  if(process.argv.length>2&&!process.argv.includes(route))continue;
+  const wide=route==='wrist';
+  const p=await browser.newPage({viewport:wide?{width:640,height:435}:{width:435,height:640},hasTouch:true,isMobile:true,serviceWorkers:'block'});
+  const errors=[];
+  p.on('pageerror',e=>errors.push(e.message));
+  p.on('console',m=>{if(/Game frame failed|save could not|shader error/i.test(m.text()))errors.push(m.text())});
+  p.setDefaultTimeout(18000);
+  await p.route('https://**',r=>r.request().url().startsWith(process.env.BASE+'/')?r.continue():r.abort());
+  await p.addInitScript(route=>{
+    const key='pocketrealms.save.v2';if(localStorage.getItem(key))return;
+    const f={campaign:true,edition:1,age:12,step:5,mode:'standard',dawn:{intro:1,road:1},seen:{railHome:true},
+      household:{tug:true},roomNotes:{'keeperHome:study':true},line:'1',dialogueStop:'winterChoice',winter:{index:3,tea:1}};
+    if(route!=='old'){f.seen.farewell=route;f.household.escape='safe'}
+    if(route==='wick')f.away=true;
+    if(route==='wrist')localStorage.setItem('pocketrealms.focusHud','1');
+    localStorage.setItem('pocketrealms.settings',JSON.stringify({largeText:true,contrast:true}));
+    localStorage.setItem(key,JSON.stringify({v:3,wv:3,floor:1,name:'Ren',x:(route==='old'?439.5:440.5)*16,y:202.6*16,hp:91,maxHp:100,
+      food:78,warm:88,lvl:5,xp:13,day:2,t:.3,inv:{wood:7},stats:{lostForest:f}}));
+  },route);
+  const start=async()=>{
+    await p.tap('#start.ready #tapGo');
+    await p.waitForSelector('body.playing #boot.out',{state:'attached'});
+    await p.waitForSelector('#boot',{state:'hidden'});
+  };
+  const snap=async label=>{
+    await p.waitForTimeout(450);
+    if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/'+route+'-'+label+'.jpg'});
+  };
+  const saved=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('pocketrealms.save.v2')).stats.lostForest);
+  await p.goto((process.env.BASE||'http://127.0.0.1:8239')+'/play.html');await start();
+  if(route==='wick')await p.tap('#bUse:has-text("Resume story")');
+  await p.waitForSelector('#forestScene.choice');
+  await snap('choice');
+  const text=await p.innerText('#forestScene p');
+  assert.match(text,route==='old'?/white measuring thread/:route==='wick'?/spare spool/:/from your wrist/);
+  if(route==='old')assert.doesNotMatch(text,/spare|wrist/);
+  await p.tap('#forestScene p');
+  assert.equal((await saved()).keepsake,undefined);
+  const frame=async()=>{
+    const clearance=await p.evaluate(()=>{
+      const {chars,T,camera}=__r3;
+      const head=chars.get(__game.P).ch.bones['DEF-head'].getWorldPosition(new T.Vector3()).project(camera);
+      const y=innerHeight*(1-head.y)/2;
+      const article=document.querySelector('#forestScene article').getBoundingClientRect();
+      const footer=document.querySelector('#forestScene footer').getBoundingClientRect();
+      return [Math.max(article.top-y,y-article.bottom),footer.top-y,y,head.x];
+    });
+    assert.ok(clearance[0]>15&&clearance[1]>25&&clearance[2]>40&&Math.abs(clearance[3])<.78,'Face clear of captions '+clearance);
+  };
+  await frame();
+  await p.setViewportSize({width:568,height:320});await snap('short');await frame();
+  const buttons=p.locator('#forestScene footer button');
+  await buttons.nth(1).tap();
+  await p.waitForSelector('#forestScene:has-text("Pack for the settlement")');
+  await snap('kept');
+  assert.equal((await saved()).keepsake,'thread');
+  await p.setViewportSize(wide?{width:435,height:640}:{width:640,height:435});
+  await p.reload();await start();
+  await p.waitForSelector('#forestScene:has-text("Pack for the settlement")');
+  await snap('after');
+  await buttons.first().tap();
+  await p.waitForSelector('#journal.open');
+  const body=p.locator('#jBody');
+  for(const name of ['My notebook','Found indoors']){
+    await body.locator('summary').filter({hasText:name}).tap();
+    await body.locator('details[open]').filter({hasText:name}).scrollIntoViewIfNeeded();
+    await snap(name.split(' ')[0]);
+  }
+  const notes=await body.innerText();
+  assert.match(notes,route==='old'?/kept Elias’s measuring spool/:route==='wick'?/kept the spare spool/:/thread from my wrist/);
+  assert.match(notes,route==='old'?/pull of the cord/:/Two pulls by the birches/);
+  const f=await saved();
+  assert.equal(f.keepsake,'thread');
+  assert.equal(f.line,undefined);
+  assert.equal(f.seen.farewell,route==='old'?undefined:route);
+  assert.equal(f.winter.tea,1);
+  assert.equal(f.cuts,3);
+  assert.equal(f.step,5);
+  assert.deepEqual(errors,[]);
+  console.log(route,'passed');
+  await p.close();
+ }
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

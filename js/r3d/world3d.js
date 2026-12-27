@@ -7217,7 +7217,8 @@ export async function createR3D(G) {
     camera.lookAt(look); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
     // The shore, stable and ford share the same reflected sky. Set the
     // near light by shot, without changing the mobile light count.
-    const outdoorFill=storyCamera?.id==='cine-road-ring'?1.14:storyCamera?.rail?2.8:
+    const outdoorFill=storyCamera?.action==='keepsakeChoice'?1.48:
+      storyCamera?.id==='cine-road-ring'?1.14:storyCamera?.rail?2.8:
       storyCamera?.mareYaw!=null?1.72:storyCamera?.action==='wash'?1.6:
       storyCamera?.action==='arrival'?1.37:storyCamera?.action==='cart'?1.82:storyCamera?.action==='steady'?2.05:storyCamera?.action==='crossing'?1.87:storyCamera?.action==='splint'?1.54:
       (storyCamera?.action==='stitches'||storyCamera?.action==='ferry') ? .76 : 0;
