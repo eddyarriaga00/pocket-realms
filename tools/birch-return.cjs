@@ -84,7 +84,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         await reload();assert.equal((await read()).seen.rest,'shoulder');
         assert.match(await page.innerText('#quest'),/safe road/i);
       }else{
-        assert.match(await page.innerText('#forestScene p'),/spark/);
+        assert.match(await page.innerText('#forestScene p'),/brass bell from your cottage door/i);
         await next();await reload();
         assert.match(await page.innerText('#forestScene p'),/north window/i);
         await next();await next();
