@@ -626,6 +626,8 @@ export function sfx(name, detail, soft) {
   // so the reward checkpoint can be reloaded without racing a new fetch.
   if (name==='bossDie') warmEffect?.(BANK.shatter);
   if (got) play(got[(Math.random() * got.length) | 0], b[2] * (0.85 + Math.random() * 0.3), 0.94 + Math.random() * 0.12);
+  // Keep the recorded timber, replacing the two bright bells during the breach.
+  if(name==='door'&&detail==='storm')return SFX.latch();
   if (!got || b[3] === 'mix') (SFX[name] || SFX[name === 'book' ? 'page' : ''])?.();
 }
 // ambience: running water near the shore, wind on open ground; the game sets how much of each, each frame or so

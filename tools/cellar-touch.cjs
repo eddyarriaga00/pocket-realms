@@ -163,6 +163,8 @@ async function breach(p,style){
     assert.equal(await p.evaluate(()=>[...__r3.chars].some(([a,c])=>a.name==='Elias'&&c.ch.root.visible)),false);
   }
   await tap('Enter cottage');
+  // The story now walks to the latch and across the mat before handing back control.
+  await p.waitForFunction(()=>__game.room.chapter==='keeperHome'&&!__game.P.moving&&!document.querySelector('#bUse').textContent.includes('Entering'),null,{timeout:5000});
   assert.ok(await p.evaluate(()=>__game.room.view().L.house.people.some(a=>a.name==='Elias')));
   assert.equal(await p.evaluate(()=>__game.room.view().L.house.people.length),6);
   if(!process.env.LOGIC_ONLY){

@@ -4,6 +4,7 @@ import {watchRoster,restoreWatch,recordDefeat} from './eclipse/west-watch.js';
 import {currentInsert} from './eclipse/insert.js';
 import {personalTerms,shoreQuestion} from './eclipse/personal-history.js';
 import {teaRoute,teaShot} from './eclipse/tea-walk.js';
+import {stormEntry,doorRoute,newEntry,yields,stepEntry,doorShot,matStride} from './eclipse/door-entry.js';
 import {springLip,springStep,springRoute,springWalkShot,branchMark,branchFace,shoreFace,branchFrame,branchWalkShot,shoreMark,shoreYaw,shoreWalkShot,packMark,packWalkShot,besideBench} from './eclipse/spring-walk.js';
 import {farewellShot} from './eclipse/sill-shot.js';
 import {wardStart,wardHistory,restoreOpening,yearMemory,firstPlayedStep,sillPrompt} from './eclipse/starts.js';
@@ -896,6 +897,7 @@ if(touchUI)matchMedia('(orientation:landscape)').addEventListener?.('change',({m
 let keeperOpen=false;
 // Only completed pulls belong to the save. Reopening during the reply resumes at the lamp.
 let teaWalk=null,springWalk=null,birchSignal=null,sillCue=null,windowLanding=null;
+let doorEntry=null,doorTapGuard=0;
 // Ground coordinates below the right-hand window, clear of its flower box.
 // Only this point, never interpolated room coordinates, can reach a save.
 const windowGround={x:442.15,z:202.94};
@@ -1770,7 +1772,7 @@ function beforeSword(){
 // Leave WS().cur intact across chained scenes, saves and skipped pages.
 function sceneHandsBusy(){
   return !!(talkNpc || cine || CUTS?.on || BOND?.focus || CV?.isOpen() || keeperOpen ||
-    roadRing || burstCine || currentInsert() || teaWalk || springWalk || windowLanding || birchSignal || sillCue || HUNT?.busy() ||
+    roadRing || burstCine || currentInsert() || doorEntry || teaWalk || springWalk || windowLanding || birchSignal || sillCue || HUNT?.busy() ||
     CH.catch || CH.mark || CH.flint || CH.fade || CH.cutOn || CH.game || document.getElementById('chapCard') ||
     document.getElementById('forestScene')?.open || document.getElementById('archiveRun')?.open ||
     document.getElementById('childGame'));
@@ -3696,7 +3698,7 @@ async function chatWith(name,greeting){
   }catch(error){console.warn('Conversation unavailable',error);end();toast('Couldn’t start a conversation. Try again.')}
 }
 function useMore(first) {
-  if(CH.cottageWalk)return [];
+  if(CH.cottageWalk||first.entry)return [];
   const out=nearbyActions(first);
   if(first.listenBug||first.sequence||USE_SOLO.has(first.k))return out;
   const other=first.care?!ROOM.chapter&&chatNeighbor():petAction();
@@ -3936,6 +3938,7 @@ const storyTargets={
   walk:'With Amelia',soundPost:'Red post',wellTest:'Shadows',echo:'Chalk lane',dispatch:'To Sen',receipt:'From Sen'
 };
 function useAction() {
+  if(doorEntry)return {k:'Wait…',entry:true};
   if(CH.cottageWalk)return CH.in&&!CH.cottageWalk.auto?{k:'Walk',sub:CH.cottageWalk.sill?'To window':'To Elias',aisle:true}:{k:'Eat'};
   // The wet plank, fish trap and bridge clues can be inspected on the
   // return walk. Do not offer them underneath the live escape prompt.
@@ -4160,7 +4163,55 @@ function openKeeper(id,inPerson=false){
     save(true);useMoreT=0;renderUsePrompt();renderQuest();renderJournal();
   },inPerson);
 }
+function enterChapterRoom(kind,door){
+  const f=P.stats.lostForest;
+  if(kind==='keeperHome'&&passage(f)?.id==='measure')f.supperWalk='back';
+  ROOM.enter({kind,o:{type:'chapter',door}});
+  useMoreT=0;renderQuest();
+}
+function startDoorEntry(){
+  const path=doorRoute(P.x/T,P.y/T,(x,z)=>blocked(x*T,z*T,4));
+  if(!path){enterDoorway();return}
+  releaseControls();
+  P.stance='';P.vx=P.vy=P.dashT=P.dashBuf=P.buf=P.sprintK=P.lungeT=0;
+  doorEntry={...newEntry(path),f:P.stats.lostForest};
+  useMoreT=0;renderUsePrompt();
+}
+function endDoorEntry(arrived){
+  if(doorEntry?.inside)doorTapGuard=arrived?performance.now()+400:0;
+  doorEntry=null;P.moving=false;useMoreT=0;renderUsePrompt();
+}
+function enterDoorway(){
+  const f=P.stats.lostForest,armed=!!doorEntry?.armed;
+  doorEntry=null;P.moving=false;
+  enterChapterRoom('keeperHome',{x:P.x,y:P.y});
+  if(!ROOM.inside)return;
+  doorTapGuard=performance.now()+400;
+  // A resumed escape places the child elsewhere; only the mat gets a stride.
+  if(!G3.gentle&&!ROOM.house.escape){
+    const mat={x:P.x/T,z:P.y/T};
+    P.y+=matStride*T;
+    doorEntry={...newEntry([mat],true),f,armed};
+  }
+  renderUsePrompt();
+}
+function doorEntryTick(dt){
+  const w=doorEntry;
+  if(P.stats.lostForest!==w.f||!stormEntry(w.f)||P.dead||traveling||ROOM.inside!==w.inside||
+     P.atkT>0||P.dashT>0||P.jz>0||yields(w,Math.hypot(...moveIn())>.15)){endDoorEntry();return false}
+  const s=stepEntry(w,P.x/T,P.y/T,dt,P.angle);
+  P.x=s.x*T;P.y=s.z*T;P.moving=s.moving;
+  const turn=s.yaw-P.angle;
+  P.angle+=clamp(Math.atan2(Math.sin(turn),Math.cos(turn)),-9*dt,9*dt);
+  P.face=faceAngle(P.angle);
+  if(s.footfall)playerStep();
+  if(s.done){if(w.inside)endDoorEntry(true);else enterDoorway()}
+  return true;
+}
 function use(a0) {
+  // A second Enter tap occupies the same spot as Leave. A deliberate
+  // touch on a separate response, such as Freeze, is safe immediately.
+  if(doorEntry||ROOM.inside&&performance.now()<doorTapGuard&&!a0?.job)return;
   if(CH.cottageWalk){
     if(!paused&&CH.in&&!CH.cottageWalk.auto){CH.cottageWalk.auto=true;renderUsePrompt()}
     return;
@@ -4426,10 +4477,8 @@ function use(a0) {
   }
   if(a.chapterRoom){
     if(nearbyChapterDoor()?.chapterRoom===a.chapterRoom){
-      const f=P.stats.lostForest;
-      if(a.chapterRoom==='keeperHome'&&passage(f)?.id==='measure')f.supperWalk='back';
-      ROOM.enter({kind:a.chapterRoom,o:{type:'chapter',door:{x:P.x,y:P.y}}});
-      useMoreT=0;renderQuest();
+      if(a.chapterRoom==='keeperHome'&&stormEntry(P.stats.lostForest))startDoorEntry();
+      else enterChapterRoom(a.chapterRoom,{x:P.x,y:P.y});
     }
     return;
   }
@@ -8592,6 +8641,7 @@ function update(dt) {
   if(started)assignRoadPosts();
   time += dt;
   if(teaWalk){stepToLamp(teaWalk,dt);return}
+  if(doorEntry&&doorEntryTick(dt))return;
   if(springWalk){stepToSpring(springWalk,dt);return}
   if(CH.cottageWalk){cottageStep(CH.cottageWalk,dt);return}
   if(windowLanding){
@@ -8887,11 +8937,13 @@ function update(dt) {
   for(let i=remains.length-1;i>=0;i--)if((remains[i].life-=dt)<=0)remains.splice(i,1);
   keepLive(decals,dt);
   world.resources.tick(dt, P);
-  // weather
-  const cold = world.tileAt(P.x, P.y) === SNOW;
-  const wet = clock.rain && !cold;
-  if (wet) {
-    if (Math.random() < 0.5) { const x = cam.x + rand(-VW / 2, VW / 2), y = cam.y + rand(-VH / 2, VH / 2); if (!indoor) rings.push({ x, y, life: 0.3, max: 0.3, r: solidTile(world.tileAt(x, y)) ? 5 : 3, col: '#bcd8f0' }); } }
+  // The prologue skips the town shelter check. Its old precipitation
+  // overlay was still scattering blue ripples across the cottage floor.
+  if(clock.rain&&!indoor&&!(ROOM.chapter==='keeperHome'&&earlyTrail(P.stats.lostForest))&&
+      world.tileAt(P.x,P.y)!==SNOW&&Math.random()<.5){
+    const x=cam.x+rand(-VW/2,VW/2),y=cam.y+rand(-VH/2,VH/2);
+    rings.push({x,y,life:.3,max:.3,r:solidTile(world.tileAt(x,y))?5:3,col:'#bcd8f0'});
+  }
 
   trauma = Math.max(0, trauma - dt * 1.8); const kd = Math.exp(-dt * 18); kick.x *= kd; kick.y *= kd;
   flash = Math.max(0, flash - dt * 2.5);
@@ -10750,6 +10802,7 @@ function useLabel(a) {
   if(a.forest&&(a.k==='Hush'||a.k==='Soothe'))return [a.k,a.k==='Hush'?'Hold still':'Before he cries','hush'];
   if(a.visits)return [a.k,a.sub,'book'];
   if(a.listenBug)return ['Listen','Cricket','bell'];
+  if(a.entry)return ['Entering','Cottage','door'];
   if(a.flourMemory)return [a.k,a.sub,'book'];
   if(a.supper)return [a.k,a.sub,'stew'];
   if(a.chapterRoom==='keeperHome'&&P.stats.lostForest?.dawn&&P.stats.lostForest.step===1){
@@ -15500,6 +15553,7 @@ const G3 = {
   get shoreSurvey(){return springStep(P.stats.lostForest)},
   get shoreWalk(){return springWalk?.id==='wreck'},
   get storyCam(){
+    if(doorEntry&&!this.gentle)return doorShot(doorEntry,P.x/T,P.y/T);
     if(springWalk?.id==='winterChoice')return packWalkShot(P.x/T,P.y/T,innerWidth>gameHeight,hudFocused,springWalk.bench);
     if(springWalk?.id==='wreck')return shoreWalkShot(P.x/T,P.y/T,innerWidth>gameHeight);
     if(springWalk?.id==='eastTrack')return branchWalkShot(P.x/T,P.y/T,innerWidth>gameHeight,hudFocused);

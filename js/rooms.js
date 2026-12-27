@@ -199,6 +199,10 @@ export function initRooms(api) {
     for (const p of cur.pieces) { if (p[5].walk || p[5].wall || p[0] === 'stool') continue; const [x0, y0, x1, y1] = rectOf(p); if (lx > x0 - rr && lx < x1 + rr && ly > y0 - rr && ly < y1 + rr) return true; }
     return false;
   }
+  function soundDoor(resume=false){
+    if(!cur.house?.alarm||P.stats.lostForest.mode==='hardcore')sfx('door');
+    else if(!resume)sfx('door','storm');
+  }
   function enter(room) {
     if (busy && busy()) { sfx('deny'); toast('Not now.'); return; }
     dancing = false; danceT = 0; b = room.o; key = room.kind; cur = L[key];
@@ -223,7 +227,9 @@ export function initRooms(api) {
       const spot=cur.house.escape==='open'?px(10,1.22):px(8.12,3.13);
       P.x=spot.x;P.y=spot.y;
     }
-    if(!room.lastSeal)sfx('door'); recentre && recentre(); if(!room.cutaway){const v = R().visits; v[key] = (v[key] || 0) + 1;} if(!cur.chapter&&!cur.kiln)toast(`🚪 ${nameOf(b, key)} · ${cur.sub}`, 1800);
+    // The storm door has a heavy latch. Resuming an indoor decision is silent.
+    if(!room.lastSeal)soundDoor(room.resumeQuestion);
+    recentre && recentre(); if(!room.cutaway){const v = R().visits; v[key] = (v[key] || 0) + 1;} if(!cur.chapter&&!cur.kiln)toast(`🚪 ${nameOf(b, key)} · ${cur.sub}`, 1800);
   }
   function leave(silent=false) {
     if (!inside) return;
@@ -235,7 +241,8 @@ export function initRooms(api) {
       }
       return;
     }
-    close(); dancing = false; inside = false; P.x = out.x; P.y = out.y; P.angle = Math.PI / 2; P.face = 'down'; P.swim = false; if(silent!==true)sfx('door'); recentre && recentre(); if(silent!==true)save(); }
+    close(); dancing = false; inside = false; P.x = out.x; P.y = out.y; P.angle = Math.PI / 2; P.face = 'down'; P.swim = false; if(silent!==true)soundDoor();
+    recentre && recentre(); if(silent!==true)save(); }
   const rectD = (lx, ly, [x0, y0, x1, y1]) => Math.hypot(Math.max(x0 - lx, 0, lx - x1), Math.max(y0 - ly, 0, ly - y1));
   // Story errands still need the nearest fixture after its inspection is complete.
   function nearbyFixture() {

@@ -6,7 +6,7 @@ const assert=require('node:assert/strict');
   const browser=await webkit.launch({executablePath:process.env.WEBKIT});
   try{
     for(const partial of [false,true]){
-      const page=await browser.newPage({viewport:{width:435,height:640},isMobile:true,hasTouch:true,serviceWorkers:'block'});
+      const page=await browser.newPage({viewport:partial?{width:640,height:435}:{width:435,height:640},isMobile:true,hasTouch:true,serviceWorkers:'block'});
       const errors=[];
       page.setDefaultTimeout(30000);
       page.on('pageerror',e=>errors.push(e.message));
@@ -31,8 +31,22 @@ const assert=require('node:assert/strict');
         }),['Aster',7,4,'home',true,1,12]);
         assert.equal(await page.locator('#useMore .storyMemory').count(),0);
         assert.equal(await page.isVisible('#bSeal'),false);
+        await page.waitForSelector('#boot',{state:'hidden'});
         await page.tap('#bUse');
+        if(!attempt){
+          await page.waitForFunction(()=>!__game.room.inside&&__game.P.moving&&__game.P.y/16<202.85);
+          // Tap again on the approach, then interrupt the inside stride with a reload.
+          await page.evaluate(()=>document.querySelector('#bUse').click());
+        }
         await page.waitForFunction(()=>__game.room.chapter==='keeperHome');
+        if(attempt){
+          await page.waitForFunction(()=>!__game.P.moving&&__game.room.inside);
+          await page.waitForTimeout(650);
+          assert.ok(await page.evaluate(()=>!__r3.rainDbg().vis&&
+            !__game.G3.rings.some(r=>r.col==='#bcd8f0')),'no rain or puddles on the mat');
+          if(!partial)await page.waitForSelector('#useMore button:has-text("Freeze")');
+        }
+        assert.equal(await page.evaluate(()=>__game.room.house.mem.response),partial?'help':undefined);
         if(partial)await page.waitForSelector('#quest:has-text("writing desk")');
         assert.equal(await page.evaluate(()=>__game.room.view().L.house.alarm),true);
       }
