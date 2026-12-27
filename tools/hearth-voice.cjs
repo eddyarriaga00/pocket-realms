@@ -54,10 +54,15 @@ const base=process.env.BASE||'http://127.0.0.1:8203';
    await p.tap('#start.ready #tapGo');await p.tap('#enter');
    await p.waitForSelector('#chronicle.in',{timeout:70000});await p.tap('.ch-skip');
    await p.waitForSelector('#chronicle',{state:'detached'});
-   await p.evaluate(()=>{
-     Object.assign(__game.P.stats.lostForest,{step:1,seen:{measure:true,waking:true,reach:true}});
+   await p.evaluate(door=>{
+     const f=__game.P.stats.lostForest;
+     Object.assign(f,{step:1,seen:{measure:true,waking:true,reach:true}});
+     if(door){
+       f.child={...f.child,done:true,said:{...f.child?.said,door}};
+       f.conversations={Elias:{advice:{choice:door==='river'?0:1}}};
+     }
      Object.assign(__game.P,{x:440.5*16,y:201.9*16});
-   });
+   },process.env.DOOR);
    await tap('Enter cottage');
    await p.waitForFunction(()=>__game.room.view()?.L.house?.alarm);
    await p.waitForTimeout(3100);await check('arrival');
@@ -98,6 +103,8 @@ const base=process.env.BASE||'http://127.0.0.1:8203';
    await tap('Thank him');await check('thanks');
    assert.equal(await p.evaluate(()=>__game.P.stats.lostForest.promise),'home');
    await spot(10,1.3);await tap('Unlatch');await check('latch');
+   if(process.env.DOOR)assert.match(await p.innerText('#hearthVoice'),process.env.DOOR==='river'?
+     /Two tugs.*fooled it with a bell/:/Follow the light.*father’s voice/);
    if(process.env.FOCUS)await p.tap('#bFocus');
    await tap('Climb out');await check('knock');await p.tap('#sceneCue');
    await p.waitForFunction(()=>__game.room.house.farewellTime<.34);

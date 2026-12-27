@@ -1,6 +1,7 @@
 // The public guide and How to play use the same starting chapters as the
 // creator. Browsing a year here never touches the draft or the selected save.
 import {openings,firstPlayedStep,spoolMemory} from './starts.js';
+import {rememberedTrick} from './night-carry.js';
 
 const firstSteps={
   child:['Three crickets','Tap Listen in the south meadow. Follow the glow, crouch in the grass and tap Catch. Stop at the raised palm. Tap Catch when the jar appears.'],
@@ -146,6 +147,11 @@ function flourMap(first){
 
 function forestMemory(f,m){
   const step=f.step,h=f.household||{};
+  if(step===7&&!f.defeated&&!f.rescue){
+    const lesson=rememberedTrick(f);
+    if(lesson==='bell')return 'At supper Elias taught me to throw my voice into the trees. The wolf might follow the sound.';
+    if(lesson==='quiet')return 'Elias kept the bell quiet on the run home. Go still. Take a breath while the wolf searches.';
+  }
   if(step>=7)return line(f.rescue,{
     bridge:'I dropped the bridge to save the fever root, so the clinic cart has to go the long way.',
     straps:'I cut the pack loose and lost the fever root, but the clinic cart can still cross.'

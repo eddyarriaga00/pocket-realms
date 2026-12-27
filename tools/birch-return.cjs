@@ -72,7 +72,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       if(name!=='tea'){
         f.household={response:'freeze',escapeItem:'mitten',peel:3};
         f.promise=name==='captions'?'light':'home';
-        f.child={done:true,said:{turnedCup:true,lastSupper:'rag'}};
+        f.child={done:true,said:{turnedCup:true,lastSupper:'rag',lamp:name==='west'?'why':'far'}};
       }
     }
     else if(name==='daniel')Object.assign(f,{step:8,awakened:true,rescue:'bridge',seen:{...seen,measure:true,farewell:'wick',railHome:true}});
@@ -202,6 +202,9 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       await page.setViewportSize({width:435,height:640});await reload();await frame('reply',true);
       await next();
       assert.match(await page.innerText('#quest'),/Practice Eclipse/i);
+      assert.match(await page.innerText('#subs'),/nobody came this far/);
+      assert.notEqual(await page.evaluate(()=>__game.G3.storyCam?.id),'wayside-offering');
+      await shot('returned');
     }else if(name==='flask'||name==='cup'){
       if(name==='flask'){
         await atPaving();await use('Leave tea');
@@ -422,6 +425,12 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       assert.equal(await page.evaluate(()=>__game.room.inside),false);
       assert.match(await page.innerText('#quest'),/Practice Eclipse/i);
       await flask('lamp');await shot('left');
+      if(name==='west'){
+        assert.match(await page.innerText('#subs'),/watched the trees/);
+        assert.equal(await page.evaluate(()=>__game.G3.storyCam?.id==='wayside-offering'),!process.env.REDUCE_MOTION);
+      }else{
+        assert.doesNotMatch(await page.innerText('#subs'),/watched the trees|nobody came this far/);
+      }
       if(!wide){
         // Carry a partial lesson through an optional memory, a reload
         // indoors, a second reload off the trail, and the change of season.

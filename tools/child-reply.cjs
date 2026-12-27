@@ -91,6 +91,21 @@ async function interruptHare(page,tag,value){
         await page.waitForFunction(()=>__r3.scene.getObjectByName('FrostHare').position.z<203.38);
         await interruptHare(page,'rail',value);
         assert.equal(await page.evaluate(()=>__game.P.stats.lostForest.child.said.hare),value);
+        await move(CHILD[beat+2].to);
+        await page.tap('#bUse:has-text("Home")');
+        const pose=async (name,label)=>{
+          await page.waitForFunction(id=>__game.G3.storyCam?.id===id,name);
+          await page.waitForTimeout(820);
+          if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/'+label+'-'+value+'.jpg'});
+        };
+        await pose('welcome-door','doorstep');
+        await page.tap('#forestScene footer button');
+        await pose('welcome-bow','bow');
+        await page.reload();await page.tap('#start.ready #tapGo');
+        await page.waitForSelector('#boot',{state:'hidden'});
+        assert.match(await page.innerText('#forestScene p'),side?/a way out/:/boots off/);
+        await page.tap('#forestScene footer button');
+        await page.waitForFunction(n=>__game.P.stats.lostForest.child.beat===n,beat+3);
       }
       assert.deepEqual(errors,[]);
       console.log('Resumed',b.key,value);

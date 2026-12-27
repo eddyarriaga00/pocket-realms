@@ -1360,6 +1360,26 @@ export function animate(ch, dt, st = {}) {
           x=-.22;y=-.72;z=.96;
           fx=.18;bend=-.24+.15*wave;fz=1;
           break;
+        case 'sendSound':
+        case 'stillBreath':{
+          if(sign<0)continue;
+          // Both memories begin close to the chest. The sound leaves his
+          // fingers. In the quiet version his hand stays on his heart.
+          const ease=T.MathUtils.smoothstep;
+          const release=k==='sendSound'?ease(t,.9,1.66):0;
+          const lift=ease(t,.06,.68)*(1-ease(t,2.37,3.46));
+          const reach=release*lift;
+          x=.2+.28*reach;y=-1+.53*reach;z=.31+.29*reach;
+          fx=(-.78+1.08*release)*lift;bend=-.82+1.72*lift-.62*reach;fz=.31+.58*reach;
+          break;
+        }
+        case 'invite':{
+          if(sign<0)continue;
+          const offer=T.MathUtils.smoothstep(t,.05,.76);
+          x=.15+.37*offer;y=-1+.49*offer;z=.32+.3*offer;
+          fx=.14+.4*offer;bend=-.8+.99*offer;fz=.78;
+          break;
+        }
         case 'thanks':{
           if(sign<0)continue;
           // A brief hand over the heart, then lower it beside the table.

@@ -112,6 +112,22 @@ async function loadBeast(wolf){
       if(wolf){
         tail.position.y=1.104+dip*.65;
         head.rotation.x-=.12*crouch;
+        if(e.listenUntil>e.t){
+          const left=e.listenUntil-e.t;
+          const listen=Math.min(1,(2.6-left)*5,left*3);
+          head.position.y+=.11*listen;
+          head.rotation.x-=.21*listen;
+          head.rotation.z+=.19*listen;
+          if(!options.gentle)head.rotation.y+=.27*listen*Math.sin(left*3.6);
+        }else if(e.scentUntil>e.t&&e.state==='stalk'){
+          // Losing the scent. Drop the muzzle, sweep the grass twice,
+          // and pick up the player again before the next wind-up.
+          const left=e.scentUntil-e.t;
+          const search=Math.max(0,Math.min(1,(4-left)*2.4,left*1.8));
+          head.position.y-=.23*search;
+          head.rotation.x+=.37*search;
+          if(!options.gentle)head.rotation.y+=.41*search*Math.sin(left*3.28);
+        }
       }
       tail.rotation.y=.33*Math.sin(t*2.1+run);
       tail.rotation.x=.12*Math.sin(t*3.2)-.27*crouch;

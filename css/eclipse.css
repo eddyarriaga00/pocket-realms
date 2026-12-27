@@ -2714,3 +2714,12 @@ body.hudFocus #roadRing[open] {
   #pocketAccount h2{font-size:clamp(20px,5.5vmin,26px)}
   #pocketAccount .dismiss{margin-left:8px}
 }
+
+/* A spoken memory on the road stays below the objective and clear of Pause. */
+@media (orientation:landscape) and (max-height:480px){
+  body.r3d.forestPath:not(.hudFocus) #subs:has(.roadMemory:last-child) {
+    left:30%!important;top:54%!important;bottom:auto!important;
+    width:min(34vw,300px);
+  }
+  body.r3d.forestPath.lefty:not(.hudFocus) #subs:has(.roadMemory:last-child) {left:70%!important}
+}

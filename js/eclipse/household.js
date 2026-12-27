@@ -3,6 +3,7 @@ import {signal} from './personal-history.js';
 import {replyStart,replyGap} from './thread.js';
 import {hallHint,hallStation,fieldStop} from './first-class.js';
 import {stations, familyLines, chooseResponse, decisionHint, escapeLine} from './cellar.js';
+import {breachWarning} from './night-carry.js';
 // Station coordinates are local to chapterLayout. Zero dwell points take
 // walkers around furniture. Only story memories are serialized.
 const routes={
@@ -479,7 +480,12 @@ export function interact(L,f,action){
   }
   if(action.job==='latch'){
     h.escape=m.escape='open';
-    const plan=signal(f);
+    const plan=signal(f),warning=breachWarning(f);
+    if(warning){
+      const cue=plan==='rope'?'Two tugs at the birches. ':plan==='lamp'?'Follow the light I held up for you. ':'';
+      line('Elias',cue+warning);
+      return;
+    }
     if(plan){
       line('Elias',plan==='rope'?'Keep the thread loose enough to tug twice. I remember our signal. If you hear me calling, keep running.':'See the light? I held it high like you asked. Follow it out. Even if you hear me calling, keep running.');
       return;

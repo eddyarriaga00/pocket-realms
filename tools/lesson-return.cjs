@@ -139,6 +139,23 @@ const assert=require('node:assert/strict');
           if(test==='flint'){
             await use('Light');
             await p.waitForSelector('#flintStrike:visible');
+            const grip=async lifting=>{
+              const result=await p.evaluate(async lifting=>{
+                const {palmWorld}=await import('./js/r3d/grip.js');
+                const {T,chars,_flint:k}=__r3;
+                const {bones}=chars.get(__game.P).ch;
+                const at=side=>palmWorld(bones['DEF-hand'+side],new T.Vector3());
+                return lifting?[k.tip.visible&&k.taper.visible,at('R').distanceTo(k.taper.position),
+                  Math.abs(k.tip.position.distanceTo(k.taper.position)-1.22)]:
+                  [k.steel.visible&&k.stone.visible,at('R').distanceTo(k.steel.position),at('L').distanceTo(k.stone.position)];
+              },lifting);
+              assert.ok(result[0]&&result[1]<.001&&result[2]<.001,JSON.stringify(result));
+            };
+            await grip(false);
+            // An early tap animates a miss but must not light any tinder.
+            await p.tap('#flintStrike');
+            await p.waitForTimeout(560);
+            assert.ok(!(await state()).practice);
             const strike=async()=>{
               await p.waitForFunction(()=>Number(document.querySelector('#flintStrike').style.getPropertyValue('--r')||1)<.23);
               await p.tap('#flintStrike');
@@ -147,8 +164,13 @@ const assert=require('node:assert/strict');
             await strike();
             await load();
             await p.waitForSelector('#flintStrike:visible',{timeout:3500});
+            assert.equal((await state()).practice.stage,1);
+            await grip(false);
+            assert.equal(await p.evaluate(()=>__r3._flint.pts.visible),false);
             await strike();await strike();
             await p.waitForFunction(()=>__game.P.stats.lostForest.child.lit);
+            await grip(true);
+            await shot('wick');
             await load();
           }
           assert.equal((await state()).beat,beat+1);

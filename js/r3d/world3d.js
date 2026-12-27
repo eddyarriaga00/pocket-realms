@@ -72,6 +72,7 @@ import {winterCottage} from '../eclipse/interiors.js';
 import {frameKeepsake} from './cottage-keepsakes.js';
 import { mergeGeometries as mergeGeo } from 'three/addons/utils/BufferGeometryUtils.js';
 import {armoryPose} from "./knight.js";
+import {flintKit} from './flint.js';
 import {palmWorld} from './grip.js';
 import { reach, fist, plant, stepOnto, turnHand, gripFrame, holdAt } from './pose.js';
 import { loadCharacters, makeCharacter, nonPlayerLook, weaponModel, animate, swing, punch, flinch, GRAD, patchAnime, patchValleyTrees, patchFade, CAMFADE, CAMFADE_B, CAMHERO, TREE_FOCUS, HAIR_T } from './character.js';
@@ -3115,6 +3116,16 @@ export async function createR3D(G) {
     r.rotation.set(st.down ? -Math.PI / 2 * (tip - settle) : c.lean + (st.pitch || 0) + c.tilt, c.yaw-spin, (st.roll || 0) + c.bank, 'YXZ'); if (st.down) r.position.y += 0.18 * PS * tip;
     // People turn their heads to the hero when close and at rest; the hero looks at whoever they face.
     let gazeAt=st.look||null;
+    const lesson=frameChild?.flint;
+    if(lesson&&(hero||e===elias)){
+      const high=lesson.ph===2?T.MathUtils.smoothstep(lesson.t,.35,1.5):lesson.ph===3?1-T.MathUtils.smoothstep(lesson.t,.08,1.12):0;
+      const lamp=lesson.lamp;
+      gazeAt=lookPoint.set(lamp.x+.3,lamp.h-1.52+1.4*high,lamp.y-.08);
+      if(lesson.ph===3){
+        if(!hero)gazeAt.set(G.P.x/TS,lamp.h-1.2,G.P.y/TS);
+        else gazeAt.set(lamp.x+.456,lamp.h-.98,lamp.y-.83);
+      }
+    }
     if(!gazeAt&&!hero&&c.sp<.35&&!st.still&&!st.chore&&!st.down&&!G.cut&&!G.cine&&G.P&&!G.P.dead&&!G.P.car){const hx=G.P.x/TS,hz=G.P.y/TS,away=Math.hypot(hx-x/TS,hz-y/TS);if(away>.5&&away<4.2)gazeAt=lookPoint.set(hx,gy(G.P.x,G.P.y)+1.5*PS+(G.P.jz||0)*PS,hz)}
     /* a landed blow holds every pose for the same beat the fight itself pauses */
     if(hero&&e.pk?.rock)c.ch.airClock=e.pk.u*14*Math.PI/3.4-dt;
@@ -4479,8 +4490,30 @@ export async function createR3D(G) {
             look:collegeShot?.action==='rideEnd'?lookPoint.set(P.x/TS,gy(P.x,P.y)+.86,P.y/TS):null,
             snap:40,height:elias.height,still:true,always:true
           });
+        }else if(collegeShot?.action==='welcomeHome'){
+          const t=collegeShot.reply?collegeShot.elapsed:0;
+          const bow=T.MathUtils.smoothstep(t,.18,.73)-T.MathUtils.smoothstep(t,.91,1.64);
+          person(elias,elias.look,x,y,Math.atan2(P.x-x,P.y-y),dt,{
+            always:true,height:elias.height,still:true,snap:6,pitch:.22*bow,
+            look:lookPoint.set(P.x/TS,gy(x,y)+.81-.32*bow,P.y/TS),
+            chore:collegeShot.reply?{work:'thanks',beat:Math.min(t,1.5)}:null
+          });
+        }else if(collegeShot?.action==='nightTale'){
+          person(elias,elias.look,x,y,Math.atan2(P.x-x,P.y-y),dt,{
+            house:true,always:true,height:elias.height,still:true,snap:6,talk:true,
+            chore:collegeShot.lesson==='bell'||collegeShot.lesson==='quiet'?
+              {work:collegeShot.lesson==='bell'?'sendSound':'stillBreath',beat:collegeShot.elapsed}:null,
+            look:lookPoint.set(P.x/TS,gy(x,y)+1.17,P.y/TS)
+          });
+        }else if(c.flint?.ph===3){
+          // Come down to the child's eye line after the wick takes.
+          const u=T.MathUtils.smoothstep(c.flint.t,.14,1.36)*(1-T.MathUtils.smoothstep(c.flint.t,3.38,4.35));
+          person(elias,elias.look,x,y,Math.atan2(P.x-x,P.y-y),dt,{
+            height:elias.height,always:true,still:true,snap:6,kneel:u,
+            pitch:.11*u,alt:-.29*u,talk:true,chore:{work:'lantern',beat:t}
+          });
         }else person(elias,elias.look,x,y,c.eliasSit?0:null,dt,{idleYaw:keeperPet&&thanks>=1.5?Math.atan2(keeperPet.pose.x*TS-x,keeperPet.pose.z*TS-y):Math.atan2(P.x-x,P.y-y),snap:6,height:elias.height,seated:!!c.eliasSit,still:!!c.eliasSit,alt:c.eliasSit?STEP_SIT:0,always:true,house:!!c.indoors,chore:thanks<1.5?{work:'thanks',beat:thanks}:keeperPet?{work:'petWelcome',beat:t}:c.waveHome>0&&c.waveHome<=1.8?{work:'greet',beat:1.8-c.waveHome}:c.lantern&&!c.eliasSit?{work:'lantern',beat:t}:null});
-        if(c.lantern&&!c.eliasSit&&!c.flint&&!c.indoors){
+        if(c.lantern&&!c.eliasSit&&!c.indoors){
           const keeper=chars.get(elias)?.ch;
           if(keeper?.root.visible)lampHand=keeper.bones['DEF-handL'];
         }
@@ -4797,7 +4830,7 @@ export async function createR3D(G) {
       !G.photoPose&&!G.talkNpc&&!G.stroke&&!(P.atkT>0||P.dashT>0||P.aimT>0||P.jT>0);
     // Leave the selected weapon alone. Only clear the hand meshes while
     // resting, inspecting the cottage or reaching down to a companion.
-    const atHearth=home?.quietRug;
+    const atHearth=home?.quietRug||shot?.id==='wayside-offering';
     const stow=atHearth||carryingWater||speaking||!!lampEscort||P.workout||rideBoard||G.swim||P.dead||(P.car&&!gun)||(P.pk&&P.pk.mode!=='roof')||
       (P.riding&&!(P.stats.mounts||[]).includes('horse'))||P.sit||G.fishing;
     const firstToll=atBell&&opening.line===2;
@@ -4854,7 +4887,11 @@ export async function createR3D(G) {
       collegeShot?.action==='arrival'?wardArrival.play(collegeShot,P,pl,dt):
       cartScene?walkWest(P,pl,dt,collegeShot):
       collegeShot?.action==='steady'?steadyDaniel(P,pl,dt,collegeShot):bandaging?tendDaniel(P,pl,dt,collegeShot):person(P, pl, ferry?472.722*TS:stitches?461.936*TS:heroX+Math.sin(helm)*seat, ferry?218.045*TS:stitches?209.894*TS:heroY+Math.cos(helm)*seat, counter&&!P.moving?counter.face:lampEscort&&!P.moving?Math.PI:ferry?1.91:stitches?2.35:art?Math.PI/2-art.a:firstBlade?Math.PI:Mo&&mu<.95?rideYaw-Math.PI/2*Math.min(1,Math.max(0,(.92-mu)/.24)):witness?Math.PI-.95*turnHome:waitingAtLamp?Math.atan2(440.5-P.x/TS,202.1-P.y/TS):vault||cedar||brace?Math.PI:G.started ? (touch?Math.atan2(touch.pose.x-P.x/TS,touch.pose.z-P.y/TS):facing && !P.car ? Math.atan2(facing.x - F.x, facing.y - F.y) : rideBoard ? Math.PI + .72 - rideBoard.head + (rideBoard.trick && rideBoard.trick.k === 'spin' ? rideBoard.trick.u * Math.PI * 3 : 0) : Math.PI / 2 - P.angle) : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, {
-      look:dawnCup?heroLook:counter?heroLook.set(P.x/TS+1.5*Math.sin(counter.face),gy(P.x,P.y)+1.92,P.y/TS+1.5*Math.cos(counter.face)):rocking?heroLook.set(P.x/TS+.32*Math.cos(P.angle),gy(P.x,P.y)+.5,P.y/TS+.32*Math.sin(P.angle)):ferry?heroLook.set(473.28,.29,217.76):stitches?heroLook.set(462.23,marker?.tree.position.y+1.12,209.64):frameChild?.indoors&&frameChild.asElias?heroLook.set(P.x/TS-.35,gy(P.x,P.y)+.68,P.y/TS-.08):
+      look:shot?.action==='welcomeHome'&&frameChild?.elias?
+        heroLook.set(frameChild.elias.x,gy(P.x,P.y)+1.36,frameChild.elias.y):
+        shot?.action==='nightTale'&&frameChild?.elias?
+        heroLook.set(frameChild.elias.x,gy(P.x,P.y)+.74+1.03*T.MathUtils.smoothstep(shot.lift,0,1),frameChild.elias.y):
+        dawnCup?heroLook:counter?heroLook.set(P.x/TS+1.5*Math.sin(counter.face),gy(P.x,P.y)+1.92,P.y/TS+1.5*Math.cos(counter.face)):rocking?heroLook.set(P.x/TS+.32*Math.cos(P.angle),gy(P.x,P.y)+.5,P.y/TS+.32*Math.sin(P.angle)):ferry?heroLook.set(473.28,.29,217.76):stitches?heroLook.set(462.23,marker?.tree.position.y+1.12,209.64):frameChild?.indoors&&frameChild.asElias?heroLook.set(P.x/TS-.35,gy(P.x,P.y)+.68,P.y/TS-.08):
         brace?heroLook.set(P.x/TS,gy(P.x,P.y)+(danger==='rise'?2.8:danger==='cut'?1.68-.96*cl01(hunt.t):.35),P.y/TS-1.65):
         firstBlade?heroLook.set(P.x/TS,gy(P.x,P.y)+(firstBlade.work==='shadeGrip'?1.88:.44),P.y/TS-1.25):
         witness?heroLook.set(P.x/TS+.77,gy(P.x,P.y)+(witness.name==='Lily'?.72:.98),P.y/TS-.23):
@@ -4866,7 +4903,7 @@ export async function createR3D(G) {
       boxing:wep==='fist'&&!busy&&!P.stance&&!(P.dashT>0)&&(G.roadRing?.joined&&!G.roadRing.done||G.fieldGuard),
       art, weapon:stow?'fist':wep,weaponStep:atBell?0:opening?.step,unarmedScene:atHearth||carryingWater||busy&&!bladeShot,
       listening:listening||!!speaker, skating:rideBoard, rainshade:equipped.umbrella, dash:P.dashT>0&&!P.car&&!P.riding&&!rideBoard, grip:!!(P.car&&(P.car.bike||P.car.cart||P.car.boat&&!P.car.skiff)), seated:cartOn||!!P.sit,
-      chore:counter&&!P.moving?{work:'echoCounter',beat:counter.counterTime,arm:counter.arm}:cedar?{work:'cedar',beat:cedar}:brace?{work:'hunterGuard',beat:danger==='rise'?cl01((hunt.t-1.4)*1.45):danger==='down'?stagger12:danger==='cut'?1:-recoil}:firstBlade?firstBlade:witness?{work:'keepThread',beat:witness.t}:claw?{work:'breakGrip',beat:claw.t}:vault?{work:'sillBrace',beat:vault}:knock!=null?{work:'knock',beat:knock}:touch?{work:'petReach',beat:2.4-touch.response}:(G.birchSignal||waitingAtLamp)?{work:'birchPull',beat:G.birchSignal?.t??.55}:frameChild?.asElias&&!frameChild.noBaby?{work:'cradle',beat:frameChild.hearth?.visibleTime??t,hearth:frameChild.hearth,rock:frameChild.rock,sheltered:frameChild.indoors}:frameChild?.jar?{work:'jar',beat:t,wave:frameChild.waveHome>1.8}:firstToll?tollPose:practice?{work:'pullLine',beat:practice.pullAt==null?-1:practice.time-practice.pullAt}:carryPeel?{work:'carryPeel',beat:t}:null,
+      chore:shot?.action==='welcomeHome'&&!shot.reply?{work:'invite',beat:shot.elapsed}:counter&&!P.moving?{work:'echoCounter',beat:counter.counterTime,arm:counter.arm}:cedar?{work:'cedar',beat:cedar}:brace?{work:'hunterGuard',beat:danger==='rise'?cl01((hunt.t-1.4)*1.45):danger==='down'?stagger12:danger==='cut'?1:-recoil}:firstBlade?firstBlade:witness?{work:'keepThread',beat:witness.t}:claw?{work:'breakGrip',beat:claw.t}:vault?{work:'sillBrace',beat:vault}:knock!=null?{work:'knock',beat:knock}:touch?{work:'petReach',beat:2.4-touch.response}:(G.birchSignal||waitingAtLamp)?{work:'birchPull',beat:G.birchSignal?.t??.55}:frameChild?.asElias&&!frameChild.noBaby?{work:'cradle',beat:frameChild.hearth?.visibleTime??t,hearth:frameChild.hearth,rock:frameChild.rock,sheltered:frameChild.indoors}:frameChild?.jar?{work:'jar',beat:t,wave:frameChild.waveHome>1.8}:firstToll?tollPose:practice?{work:'pullLine',beat:practice.pullAt==null?-1:practice.time-practice.pullAt}:carryPeel?{work:'carryPeel',beat:t}:null,
       air: cedar>.24||!!vault || drop<1 || P.jT>0 && !P.dead && !P.car && !P.riding && !P.pk && !rideBoard && !G.onBus,
       jumpPhase: cedar?cl01((cedar-.24)/.76):drop<1?.59+.41*drop:vault?.08+.59*vault:P.jT>0 && P.jD>0 ? clamp(1-P.jT/P.jD) : 0,
       down: P.dead, lift: ferry?.075:P.riding ? mLift : cartOn ? .86 : bikeOn ? (drv && drv.bikeY || 0.3) : P.sit ? 0 : (cedar?hunt.lift/PS:P.jz||0) + (rideBoard ? .128+.075*rideBoard.manual : 0), crouch: ferry || !!touch || frameChild?.atStones || (!!Mo&&mu<=.14) || !!jarCrouch || bikeOn && !cartOn || !!(rideBoard && rideBoard.air) || !!(P.workout && P.workout.down) || (allowStance&&P.stance === 'crouch'), crawl: !ferry&&!stitches&&allowStance&&P.stance === 'crawl', pick: P.pickAt && !P.dead ? Math.min(1, (performance.now() - P.pickAt) / 800) : 0, pickAt: P.pickAt ? pickPt.set(P.pickX / TS, 0, P.pickY / TS) : null, jog: P.workout && P.workout.k === 'run' ? 1.5 + (P.workout.pace || 0) * 3.5 : 0, roll: bikeOn && drv ? drv.roll||0 : rideBoard ? -.24*rideBoard.manual : 0, pitch: cedar?.27*Math.sin(cedar*Math.PI):brace?.28*stagger12-.12*recoil:vault ? -.33*Math.sin(vault*Math.PI) : bikeOn ? (cartOn ? 0 : 0.18) : rideBoard ? bank*.55 + rideBoard.settle*.08 : 0, alt: vault ? windowLift : drop<1 ? 1.26*(1-drop*drop) : P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.5 : 1.36) * PS : cartOn ? -.246 : P.sit ? (P.sit.step ? (frameChild?.stepLesson ? 0 : STEP_SIT) : -.2) : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: !!P.sit || !!P.car || !!G.onBus || P.riding || P.dead || !!rideBoard || !!(P.pk && P.pk.mode === 'fly'), snap: counter?1000:bikeOn || witness || claw ? 40 : rideBoard ? (rideBoard.trick && rideBoard.trick.k === 'spin' ? 1000 : 10) : 16, hide: (!!G.inspect && !firstToll) || !!G.watchman || blink || (!!P.car && !bikeOn) || !!G.onBus, dance: G.photoPose === 'dance' || !!G.dancing, talk: G.photoPose === 'talk' || !!P.cutTalk || !!(claw&&(claw.t<1.59||claw.t>4.33&&claw.t<5.24)), cast: (!!G.casting && !P.riding) || !!G.burstCine || G.photoPose === 'cast' || !!(P.pk && P.pk.mode === 'zip') });
@@ -5222,31 +5259,11 @@ export async function createR3D(G) {
         }
       }
     }
-    { /* flint and steel at the wayside lamp: the left hand holds the stone over the tinder, the right strikes down across it; then the lit taper goes up to the glass */
-      const Fl=frameChild?.flint; let fr=api._flint;
-      if(Fl&&me&&!fr){ const g=new T.Group(), mk=(geo,col,basic)=>{ const m=new T.Mesh(geo,basic?new T.MeshBasicMaterial({color:col}):new T.MeshLambertMaterial({color:col})); g.add(m); return m; };
-        const steel=mk(new T.BoxGeometry(.016,.022,.085),0x8d949c), stone=mk(new T.DodecahedronGeometry(.02,0),0x4a4c52), taper=mk(new T.CylinderGeometry(.006,.008,1,5).translate(0,.5,0),0x6b4a2e), tip=mk(new T.SphereGeometry(.022,8,6),0xff9a4a,1), ember=mk(new T.SphereGeometry(.009,6,5),0xff7a3a,1);
-        const N=22, pos=new Float32Array(N*3), geo=new T.BufferGeometry(); geo.setAttribute('position',new T.BufferAttribute(pos,3)); const pts=new T.Points(geo,new T.PointsMaterial({color:0xffb98a,size:.028,transparent:true,depthWrite:false,blending:T.AdditiveBlending})); pts.frustumCulled=false; g.add(pts);
-        scene.add(g); fr=api._flint={g,steel,stone,taper,tip,ember,pts,pos,N,sp:[],n:0,last:performance.now(),v:[new T.Vector3(),new T.Vector3(),new T.Vector3(),new T.Vector3(),new T.Vector3()]}; }
-      if(fr){ fr.g.visible=!!(Fl&&me); if(Fl&&me){ const now=performance.now(), fdt=Math.min(.05,(now-fr.last)/1000); fr.last=now;
-        const sm=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)}, S=1.15*(frameChild.scale||1), L=api.lampPos();
-        me.ch.root.updateWorldMatrix(true,true); const q=me.ch.root.getWorldQuaternion(barTurn), base=me.ch.root.getWorldPosition(fr.v[0]), fw=fr.v[1].set(0,0,1).applyQuaternion(q), lf=fr.v[2].set(1,0,0).applyQuaternion(q);
-        const ph=Fl.ph, wIn=ph===0?sm(.7,1.6,Fl.t):1, wL=ph<=1?wIn:ph===2?1-sm(.1,.8,Fl.t):0, up=ph===2?sm(.25,1.4,Fl.t):ph===3?1-sm(.6,1.8,Fl.t):0;
-        const lh=barEnd.copy(base).addScaledVector(fw,.27*S).addScaledVector(lf,.05*S); lh.y+=.56*S;
-        const st=Fl.st, sy=ph===1||ph===0?(st<.14?.8-.34*(st/.14)**2:.46+.34*sm(.3,1,st)):.8, rh=barHub.copy(base).addScaledVector(fw,(.25-(st<.14?.04*st/.14:0))*S).addScaledVector(lf,(-.09+(st<.5?.1*(1-sm(.14,.5,st))*Math.min(1,st/.14):0))*S); rh.y+=(sy+up*.42)*S; rh.addScaledVector(fw,up*.12*S);
-        reach(me.ch,'L',lh,wL,barPole.set(.6,-.5,-.3).applyQuaternion(q)); fist(me.ch,'L',.8);
-        reach(me.ch,'R',rh,ph===3?Math.max(up,.0):wIn,barPole.set(-.6,-.5,-.3).applyQuaternion(q)); fist(me.ch,'R',.9);
-        const hL=me.ch.bones['DEF-handL'], hR=me.ch.bones['DEF-handR']; hL.updateWorldMatrix(true,false); hR.updateWorldMatrix(true,false); const pL=fr.v[3].setFromMatrixPosition(hL.matrixWorld), pR=fr.v[4].setFromMatrixPosition(hR.matrixWorld);
-        fr.steel.visible=fr.stone.visible=ph<=1&&wIn>.5; fr.steel.position.copy(pR); fr.steel.quaternion.copy(q); fr.steel.rotateX(.9); fr.stone.position.copy(pL); fr.stone.position.y+=.02;
-        fr.ember.visible=ph===1&&Fl.hits>0; fr.ember.position.copy(pL); fr.ember.position.y-=.03; fr.ember.scale.setScalar(.6+Fl.hits*.35+Math.sin(now*.02)*.1); if(fr.ember.visible)lightAt(pL.x,pL.y,pL.z,'#ff8a4a',.5*Fl.hits,1.4);
-        fr.taper.visible=fr.tip.visible=ph>=2;
-        if(ph>=2&&L){ const end=barAxis.set(L.x,L.h-.1,L.y), a=barEnd.copy(pR).addScaledVector(fw,.25*S); a.y+=.75*S; a.lerp(end,up); const len=a.distanceTo(pR); a.sub(pR).normalize();
-          fr.taper.position.copy(pR); fr.taper.quaternion.setFromUnitVectors(T.Object3D.DEFAULT_UP,a); fr.taper.scale.set(1,Math.min(len,.5+up*2),1); fr.tip.position.copy(pR).addScaledVector(a,fr.taper.scale.y); fr.tip.scale.setScalar(1+Math.sin(now*.03)*.15);
-          lightAt(fr.tip.position.x,fr.tip.position.y,fr.tip.position.z,'#ffa35a',1.1,2.2); }
-        if(Fl.n!==fr.n){ fr.n=Fl.n; const k=Fl.ok?18:7; for(let i=0;i<k;i++)fr.sp.push({x:pL.x,y:pL.y+.02,z:pL.z,vx:(Math.random()-.5)*.9+fw.x*.3,vy:Math.random()*.9+.1,vz:(Math.random()-.5)*.9+fw.z*.3,l:(Fl.ok?.55:.25)*(.5+Math.random()*.5)}); if(fr.sp.length>fr.N)fr.sp.splice(0,fr.sp.length-fr.N); }
-        let n=0; for(let i=fr.sp.length-1;i>=0;i--){ const p=fr.sp[i]; p.l-=fdt; if(p.l<=0){ fr.sp.splice(i,1); continue; } p.vy-=3.2*fdt; p.x+=p.vx*fdt; p.y+=p.vy*fdt; p.z+=p.vz*fdt; fr.pos[n*3]=p.x; fr.pos[n*3+1]=p.y; fr.pos[n*3+2]=p.z; n++; }
-        fr.pts.geometry.setDrawRange(0,n); fr.pts.geometry.attributes.position.needsUpdate=true; } }
-    }
+    if(frameChild?.flint&&me?.ch.bones['DEF-handR']&&me.ch.bones['DEF-handL']){
+      const kit=api._flint??=flintKit(scene);
+      kit.g.visible=true;
+      kit.draw(me.ch,frameChild.flint,frameChild.flint.lamp,G.gentle,lightAt);
+    }else if(api._flint?.g.visible)api._flint.hide();
     if(room?.L?.house){
       const keeper=chars.get(elias)?.ch;
       roomFx?.g.userData.rindTick?.(carryPeel&&me?.ch.bones['DEF-handL']);
@@ -5496,6 +5513,7 @@ export async function createR3D(G) {
         e.hunter&&e.openArm?Math.atan2(G.P.x-e.x,G.P.y-e.y):
         e.hunter&&e.echoYaw!=null?e.echoYaw:
         e.hunter&&e.seize?Math.atan2(G.P.x-e.x,G.P.y-e.y):
+        wolf&&e.listenUntil>e.t?e.listenYaw:
         e.kind==='wolf'&&e.state==='crouch'?Math.atan2(e.lx-e.x,e.ly-e.y):
         e.kind==='boar'&&e.state==='scrape'?Math.PI/2-e.la:
         e.kind==='shade'&&(e.sw>0||e.sd>0)?Math.PI/2-e.sa:
@@ -7390,7 +7408,7 @@ export async function createR3D(G) {
     // Fixed inspection shots deliberately fill the lens with the subject.
     // The hidden hero is no longer a useful reference for occlusion.
     { const cinePg = !show && !cu && String(storyCamera?.id || '').startsWith('cine-'); /* a story page keeps its subject clear: anything nearer the lens than the people is thinned out */
-    { const hr = !cinePg && chars.get(P)?.ch?.root; if (hr && hr.visible) CAMHERO.value.set(hr.position.x, hr.position.y + 0.42, hr.position.z); else CAMHERO.value.set(cinePg ? tgt.x : px, tgt.y, cinePg ? tgt.z : pz); CAMHERO.value.applyMatrix4(camera.matrixWorldInverse); } { const off = inspect || keepsake || storyCamera?.action==='flourBird' || storyCamera?.id==='teaThanks' || storyCamera?.id==='teaPour' || storyCamera?.id==='teaCord' || storyCamera?.action==='morningTea' || storyCamera?.action==='firstMeal' || storyCamera?.action==='supper' || storyCamera?.bolt || show || (api.dbgCam && !api.dbgCam.fade) || cu, D = CAMHERO.value.length(); CAMFADE.value = off ? 0 : clamp(D - (cinePg ? 1.3 : 0.22), 0, cinePg ? 3.2 : 6); CAMFADE_B.value = off ? 0 : clamp(D - (cinePg ? 1.3 : 0.85), 0, cinePg ? 3.2 : 6); } } // fade what sits between the lens and the hero
+    { const hr = !cinePg && chars.get(P)?.ch?.root; if (hr && hr.visible) CAMHERO.value.set(hr.position.x, hr.position.y + 0.42, hr.position.z); else CAMHERO.value.set(cinePg ? tgt.x : px, tgt.y, cinePg ? tgt.z : pz); CAMHERO.value.applyMatrix4(camera.matrixWorldInverse); } { const off = storyCamera?.action==='nightTale' || storyCamera?.id==='wayside-offering' || frameChild?.flint || inspect || keepsake || storyCamera?.action==='flourBird' || storyCamera?.id==='teaThanks' || storyCamera?.id==='teaPour' || storyCamera?.id==='teaCord' || storyCamera?.action==='morningTea' || storyCamera?.action==='firstMeal' || storyCamera?.action==='supper' || storyCamera?.bolt || show || (api.dbgCam && !api.dbgCam.fade) || cu, D = CAMHERO.value.length(); CAMFADE.value = off ? 0 : clamp(D - (cinePg ? 1.3 : 0.22), 0, cinePg ? 3.2 : 6); CAMFADE_B.value = off ? 0 : clamp(D - (cinePg ? 1.3 : 0.85), 0, cinePg ? 3.2 : 6); } } // fade what sits between the lens and the hero
     // Cutaways can face a speaker or a landmark far from the player.
     const focus = TREE_FOCUS.value;
     if (show || (api.dbgCam && !api.dbgCam.fade)) focus.set(0, 0, 0);

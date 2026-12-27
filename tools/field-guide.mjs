@@ -83,6 +83,11 @@ function recall(state,expected){
   assert.deepEqual(f,old);
 }
 assert.equal(guideMemory({step:7,rescue:'bridge'}),'');
+for(const carry of ['bell','quiet']){
+  const told={mode:'standard',step:7,child:{done:true,said:{carry,toldNight:true}}};
+  recall(told,carry==='bell'?/throw my voice/:/wolf searches/);
+  assert.doesNotMatch(guideMemory({...journey,...told,mode:'hardcore'}),/throw my voice|wolf circle/);
+}
 assert.equal(guideMemory({...journey,step:NaN}),'');
 recall({},/raised me/);
 recall({child:{ageNow:7,said:{cricket:'Pip'}},rescue:'bridge'},/Pip/);
