@@ -467,6 +467,7 @@ body.marking #subs{bottom:calc(var(--sb,0px) + 27vh)!important;top:auto!importan
 @keyframes cineKB3{from{transform:scale(1.22) translate(-2%,-2%)}to{transform:scale(1.1) translate(1.5%,2%)}}
 #forestScene.cine::before{content:"";position:absolute;left:0;right:0;top:0;height:calc(var(--st,0px) + 7vh);background:#050508;z-index:2}
 #forestScene.cine header{position:fixed;z-index:3;top:calc(var(--st,0px) + 7vh + 12px);left:7vw;right:7vw;margin:0;text-shadow:0 1px 4px #000}
+#forestScene.cine.morningTea header{right:max(7vw,var(--menu-edge,0px))}
 #forestScene.cine header small,#forestScene.cine header span{
   color:#fff3db;text-shadow:0 1px 3px #050508,0 0 6px #050508;
 }
@@ -2561,6 +2562,9 @@ body.hudFocus #forestScene.cine.live[open]:not(.practical,.systemReveal,.keepsak
     flex:0 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;
     padding:calc(var(--st) + 8px) max(6vw,var(--voice-edge)) 16px!important;
     background:linear-gradient(#08060bf2,#0d080cc9 78%,transparent);text-wrap:balance;
+  }
+  &.morningTea article {
+    padding-right:max(6vw,var(--voice-edge),var(--menu-edge,0px))!important;
   }
   & header {position:static;zoom:1;margin:0 auto 5px;max-width:46rem}
   & h2 {color:var(--voice-gold);letter-spacing:.12em;margin-bottom:4px!important}

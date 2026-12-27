@@ -1105,9 +1105,11 @@ function escapeLine(path,terrain){
   return (wrist,t,gentle,active,tug,measuring,signalBeat,released,tension=0)=>{
     thread.visible=!!(active&&wrist);
     if(!thread.visible){pull=undefined;return}
-    if(tug)pull??=t;
+    // The measuring peg starts its own pulse. At the birches only a
+    // live pull sends a signal. Restoring a taut cord is silent.
+    if(measuring&&tug)pull??=t;
     else pull=undefined;
-    const phase=signalBeat?.t??(t-(pull??t));
+    const phase=signalBeat?.t??(pull==null?1:t-pull);
     const drop=released?1:signalBeat?.second?(gentle?1:slackDrop(phase)):0;
     const slack=drop?drop*(.86-.64*tension):tug?(gentle?0:.44*Math.exp(-phase*6)):.44;
     const wave=gentle||drop?0:.045*Math.sin(t*4);

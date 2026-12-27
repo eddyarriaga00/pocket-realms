@@ -4,7 +4,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
 (async()=>{
  const browser=await webkit.launch({executablePath:process.env.WEBKIT});
  try{
-  for(const name of ['hunt','engraving','home','daniel','legacy','seal','witness','tea','west','held','pole','door','flask','cup']){
+  for(const name of ['hunt','engraving','home','daniel','legacy','seal','witness','tea','west','held','pole','door','flask','cup','captions']){
    if(process.argv.length>2&&!process.argv.slice(2).includes(name))continue;
    const wide=['pole','cup','west','home','daniel','witness','engraving'].includes(name);
    const page=await browser.newPage({isMobile:true,hasTouch:true,serviceWorkers:'block',viewport:wide?{width:640,height:435}:{width:435,height:640}});
@@ -17,12 +17,24 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
    await page.addInitScript(name=>{
     // Check the compiled view before input unlocks. Don't benchmark against
     // a wall clock here, since the test can run on software WebGL.
-    if(['tea','west','witness'].includes(name))document.addEventListener('DOMContentLoaded',()=>{
+    if(['tea','west','witness','home','held'].includes(name))document.addEventListener('DOMContentLoaded',()=>{
       const boot=document.getElementById('boot');
       const watch=new MutationObserver(()=>{
         if(!boot.classList.contains('leaving'))return;
         watch.disconnect();
-        const {renderer,camera}=window.__r3;
+        const {renderer,camera,scene,chars}=window.__r3;
+        if(name==='home'||name==='held'){
+          const {P,G3}=__game;
+          if(G3.waitingAtLamp){
+            const cord=scene.getObjectByName('Signal to Elias');
+            const colors=cord.instanceColor.array;
+            window.openingPull={
+              facing:Math.cos(chars.get(P).yaw-Math.atan2(440.5-P.x/16,202.1-P.y/16)),
+              pulse:colors.some((value,i)=>i%3===1&&value>colors[1]+.01)
+            };
+          }
+          return;
+        }
         window.openingView={
           fade:renderer.info.programs.some(p=>p.cacheKey.endsWith(',cf')),
           facing:camera.getWorldDirection(new window.__r3.T.Vector3()).z
@@ -38,9 +50,14 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       Object.assign(f,{step:name==='cup'?5:4,awakened:true,defeated:true,seen:{...seen,measure:true,farewell:'wick'}});
       if(name==='cup')f.line='1';
     }
-    else if(name==='tea'||name==='west'){
+    else if(name==='tea'||name==='west'||name==='captions'){
       Object.assign(f,{step:4,awakened:true,defeated:true,seen:{...seen,measure:true,farewell:'wick'}});
-      if(name==='west'){
+      if(name==='captions'){
+        f.step=5;f.line='0';
+        localStorage.setItem('pocketrealms.settings',JSON.stringify({largeText:true,reduceMotion:true,contrast:true}));
+        localStorage.setItem('pocketrealms.focusHud','1');
+      }
+      if(name!=='tea'){
         f.household={response:'freeze',escapeItem:'mitten',peel:3};
         f.promise='home';
         f.child={done:true,said:{turnedCup:true,lastSupper:'rag'}};
@@ -137,12 +154,38 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       assert.ok(view?.fade,'camera fade should be linked under the loading screen');
       assert.ok(name==='witness'?view.facing>.8:view.facing<-.8,'warm the correct side of the road');
     }
+    const checkPull=async()=>{
+      const pull=await page.evaluate(()=>window.openingPull);
+      assert.ok(pull?.facing>.98,'Face the window as soon as the loading screen lifts');
+      assert.equal(pull.pulse,false,'Restoring the first pull should not send a second pulse');
+    };
+    if(name==='held')await checkPull();
     const atPaving=async()=>{
       const [x,y]=await state();
       assert.ok(Math.hypot(x-440.4,y-210.5)<.01,'the page belongs beside the lamp');
       assert.equal(await page.evaluate(()=>__game.blk(440.4,210.5)),false);
     };
-    if(name==='flask'||name==='cup'){
+    if(name==='captions'){
+      const frame=async (id,reply)=>{
+        await page.waitForTimeout(420);
+        await shot(id);
+        const bounds=await page.evaluate(reply=>{
+          const {chars,camera,T}=__r3;
+          const actor=reply?[...chars.keys()].find(a=>a.name==='Lily'):__game.P;
+          const head=chars.get(actor).ch.bones['DEF-head'].getWorldPosition(new T.Vector3()).project(camera);
+          const caption=document.querySelector('#forestScene p').getBoundingClientRect();
+          const button=document.querySelector('#forestScene footer button').getBoundingClientRect();
+          return [innerWidth-caption.right,innerHeight*(1-head.y)/2-caption.bottom,innerHeight-button.bottom];
+        },reply);
+        assert.ok(bounds[0]>=71&&bounds[1]>24&&bounds[2]>=0,id+' margins '+bounds);
+      };
+      await frame('cups',false);
+      await page.setViewportSize({width:640,height:435});await frame('wide',false);
+      await next();await frame('offer',true);
+      await page.setViewportSize({width:435,height:640});await reload();await frame('reply',true);
+      await next();
+      assert.match(await page.innerText('#quest'),/Practice Eclipse/i);
+    }else if(name==='flask'||name==='cup'){
       if(name==='flask'){
         await atPaving();await use('Leave tea');
         await page.waitForSelector('#forestScene:has-text("Two cups")');
@@ -360,6 +403,8 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     }else if(name==='home'){
       await walk('s','tug');await use('Tug');await reload();
       assert.equal((await read()).household.tug,true);
+      await shot('resumed');
+      await checkPull();
       await use('Tug');
       await page.waitForFunction(()=>__game.P.stats.lostForest.household.slack);
       await reload();await use('Look back');
@@ -407,7 +452,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     if(name==='legacy'){
       await skipFarewell();
     }
-    if(!['hunt','engraving','daniel','tea','west','flask','cup'].includes(name)){
+    if(!['hunt','engraving','daniel','tea','west','flask','cup','captions'].includes(name)){
       await page.waitForSelector('#forestScene.choice footer button:enabled',{timeout:3500});
       await page.waitForFunction(()=>{
         const scene=document.getElementById('forestScene');

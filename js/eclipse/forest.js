@@ -153,10 +153,10 @@ export function objective(f){
   if(f?.child&&!f.child.done){const g=childGoal(f);if(g)return g}
   const stop=passage(f);
   if(stop?.id==='farewell'&&f.household?.slack&&f.household.escape==='outside')
-    return {...stop,title:'At the birches',hint:'Look back at the cottage when you’re ready.'};
+    return {...stop,title:'At the birches',hint:'By the birch lamp, choose Look back when you’re ready.'};
   if(stop?.id==='farewell'&&f.household?.escape==='outside')return {...stop,
     title:f.household.tug?'Tug once more':'Signal Elias',
-    hint:f.household.tug?'One pull reached the window. Tap Tug again to tell Elias you’re safe.':'Run to the lamp by the birches. Pull twice on the red thread.'};
+    hint:f.household.tug?'At the birch lamp, pull once more to tell Elias you’re safe.':'Run to the lamp by the birches. Pull twice on the red thread.'};
   if(stop?.id==='measure'&&f.dawn){
     if(f.supperWalk==='going')return {...point(440.5,201.9),title:'Yesterday · Supper',
       hint:'Follow Elias home and choose Recall supper at the door. Touch the post to return to tonight.'};
@@ -640,6 +640,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
     d.afterBreach=part.after;
     d.classList.toggle('keepsake',!!part.memory);
     d.roomShot=direction.roomShot;
+    d.classList.toggle('morningTea',d.roomShot?.action==='morningTea');
     d.storyShot=cine&&!part.indoor&&!d.roomShot&&!part.memory
       ?globalThis.__chapterShot?.(image,title,state.line):null;
     if(part.indoor)d.dataset.hall=part.id;

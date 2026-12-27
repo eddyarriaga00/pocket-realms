@@ -14172,7 +14172,7 @@ function morningTea(){
     room.L.house.people=index?[lily]:[];
     lily.talking=index===1;
     shot.at.x=room.x+4.4;shot.at.y=room.y+(index?4.20:5.48);
-    Object.assign(shot,{id:'morning-tea-'+index,y:index?1.12:1.24,yaw:index ? .67 : 1.97,
+    Object.assign(shot,{id:'morning-tea-'+index,yaw:index ? .67 : 1.97,
       pitch:index ? .34 : .32,dist:index?1.28:2.48,fitAspect:index?0:.66});
   }};
 }
@@ -14914,10 +14914,21 @@ const G3 = {
       const shot=page.roomShot;
       // Simulation time is stopped on dialogue pages. Hold Lily's hand in
       // place through an interruption and resume a saved reply at rest.
-      if(shot.action==='morningTea'&&shot.id==='morning-tea-1'&&shot.elapsed<2){
-        const now=performance.now();
-        if(!document.hidden)shot.elapsed+=Math.min(.08,(now-(shot.last??now))*.001);
-        shot.last=now;
+      if(shot.action==='morningTea'){
+        // Leave space over each face when captions move to the top.
+        // Recompose on rotation without measuring the DOM or moving the actors.
+        const reply=shot.id==='morning-tea-1',wide=innerWidth>gameHeight;
+        shot.y=reply?1.12:1.24;
+        if(hudFocused){
+          if(wide)shot.y+=reply ? .21 : .49;
+          else if(SET.largeText)shot.y+=reply ? .13 : .31;
+          else shot.y+=.07;
+        }
+        if(reply&&shot.elapsed<2){
+          const now=performance.now();
+          if(!document.hidden)shot.elapsed+=Math.min(.08,(now-(shot.last??now))*.001);
+          shot.last=now;
+        }
       }
       if(shot.action==='winterCare'||shot.action==='supper'){
         shot.elapsed=Math.max(0,(performance.now()-page.pageStart)*.001);
