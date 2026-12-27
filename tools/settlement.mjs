@@ -220,7 +220,35 @@ for(const later of [{away:true},{age:16,step:14},{age:18,step:21,done:true,colle
   assert.equal(winterGoal(f).site,'home');
   assert.equal(f.winter.index,6);
 }
+// A partial road export can be resumed from a detour without replaying
+// the breakfast or consuming the player's last provision a second time.
+for(const active of [1,'1','true',true]){
+  const f={...start(),age:undefined,dawn:{road:1},cuts:'bad',away:true,line:1,
+    winter:{active,index:'6',step:'1',beat:'1',tea:'1'}};
+  restoreWinter(f);restoreSettlement(f);
+  assert.equal(f.age,12);
+  assert.equal(f.cuts,3);
+  assert.equal(f.line,undefined);
+  assert.equal(winterGoal(f),null);
+  f.away=false;
+  assert.match(winterGoal(f).hint,/^Next: Ice/);
+  assert.equal(f.winter.tea,1);
+}
+for(const active of [false,0,'0','false']){
+  const f={...start(),line:1,cuts:0,winter:{active,index:0,step:0}};
+  restoreWinter(f);restoreSettlement(f);
+  assert.equal(f.cuts,0);
+  assert.equal(f.winter.active,false);
+  assert.equal(roadLine(f)[1],'Lily');
+}
 for(const packing of ['study','bridge','healing']){
+  const held={...start(),packing,away:true,line:1,keepsake:'bell',cuts:'bad'};
+  restoreWinter(held);restoreSettlement(held);
+  assert.equal(passage(held),null);
+  held.away=false;
+  assert.equal(passage(held).id,'winterChoice');
+  assert.equal(held.line,1);
+  assert.equal(held.keepsake,'bell');
   const f={...start(),cuts:0,packing,keepsake:'bell',winter:{active:true,index:2,step:1,beat:2}};
   restoreWinter(f);
   assert.equal(passage(f).id,'winterChoice');

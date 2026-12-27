@@ -180,7 +180,7 @@ export function objective(f){
   if(f.dawn&&f.step===1)return {...trail[1],title:'Get to Elias',
     hint:f.household?.thread||f.household?.response?'Go back inside. Elias needs you at the split boards.':'Elias has gone quiet. Follow the red thread and choose Enter cottage.'};
   if(f.dawn&&f.step===0)return {...trail[0],...lampPaving,title:'Reach the lamp',hint:'Follow the road to the birches. Choose Light beside the lamp.'};
-  if(f.dawn&&f.step===4)return {...trail[4],...lampPaving,hint:'Walk back to the birches. Choose Leave tea beside the lamp.'};
+  if(f.dawn&&f.step===4)return {...trail[4],...lampPaving,hint:'Leave Elias’s tea by the lamp for the next traveller.'};
   if(f.edition===1&&f.step===0&&f.seen?.snare)return {...trail[0],title:'Light the wayside lamp',
     hint:f.seen.snare==='free'?'The hare bolted west, for home. Follow it down the hunting path to the dark lamp.':'Follow the frozen tracks west along the hunting path to the lamp. Tap Light.'};
   if(f.step===19&&f.sealed)return {...trail[19],title:'The ward holds',hint:'Choose Seal at the red school post to finish the practical with Sen.'};
@@ -620,6 +620,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
     const birthday=state.step===14&&!state.seasons&&state.line===2?16:state.step===16&&state.line>=1?17:state.step===17&&state.line===1?18:null;
     let when='Age '+(birthday||state.age||12);
     if(state.when)when=state.when;
+    if(d.roomShot?.action==='morningTea')when=state.line?'A little later · Cottage':'At dawn · Cottage';
     if(state.step===10&&state.dawn&&state.age===12&&state.line===2)when='First morning · Arlen Ward';
     if(part===trail[13]&&state.dawn&&state.age===12)
       when=state.line?'That evening · Infirmary':'Age 12 · Infirmary';
@@ -715,6 +716,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
         state.seasons&&state.step===14?'Meet Daniel':
         state.seasons&&state.step===16?'Check on Leo':
         state.edition===1&&state.step===17&&!state.seen?.fee?'Go home for your wages':
+        d.roomShot?.action==='morningTea'?'Back to the lamp':
         state.dawn&&state.age===12&&state.step===5?'Go to the post':
         state.dawn&&state.age===12&&state.step===8?'Guide Daniel':
         state.dawn&&state.age===12&&state.step===9?'Enter the settlement':

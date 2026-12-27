@@ -1618,7 +1618,7 @@ export async function createR3D(G) {
   const keepsakeOrigin=new T.Vector3();
   function roomDraw(dt, t) {
     const v = G.room; if (!v) { if (roomFx) roomFx.g.visible = false; return; }
-    const key=v.key+(v.L.kiln?'|kiln':'')+'|'+(v.title||'')+(v.L.firstMeal?'|firstMeal':v.L.sendoff?'|sendoff':v.L.house?.family&&v.L.house.alarm?'|breach':v.L.house?.recovery?'|guests':v.L.alone?'|winter':'');
+    const key=v.key+(v.L.kiln?'|kiln':'')+'|'+(v.title||'')+(v.L.morningTea?(v.L.morningTea.cloth?'|morningCloth':'|morningTea'):v.L.firstMeal?'|firstMeal':v.L.sendoff?'|sendoff':v.L.house?.family&&v.L.house.alarm?'|breach':v.L.house?.recovery?'|guests':v.L.alone?'|winter':'');
     if(roomKey!==key){
       if(roomFx){scene.remove(roomFx.g);roomFx.dispose();}
       roomFx=buildRoom(v.L,tm,glowTex,v.title);
@@ -1636,7 +1636,7 @@ export async function createR3D(G) {
       }
     }
     { /* supper at seven: the kettle and the two cups the boy pours, on the bench between them */
-      const tea=frameChild&&frameChild.tea;
+      const tea=L.morningTea||frameChild?.tea;
       if(tea&&!F.teaSet){
         const g=new T.Group(),lam=c=>new T.MeshLambertMaterial({color:c}),cups=[];
         for(const [cx,cz] of [[4.36,4.84],[4.43,5.19]]){
@@ -1680,12 +1680,12 @@ export async function createR3D(G) {
         const saucer=new T.Mesh(new T.CylinderGeometry(.103,.074,.024,16),lam(0x774031));
         const slice=new T.Mesh(new T.CylinderGeometry(.067,.066,.026,14),lam(0xffdfa0));
         slice.position.y=.024;dish.add(saucer,slice);
-        g.add(dish,pot,stream);g.position.y=.079; /* bench .82 + board .089 - cup foot .83 */F.g.add(g);F.teaSet={g,cups,pot,stream,dish,steam,settle:0,tilt:0,x:4.2,z:4.7};
+        g.add(dish,pot,stream);g.position.y=L.morningTea ? .002 : .079; /* saucers at .832 or childhood board at .909 */F.g.add(g);F.teaSet={g,cups,pot,stream,dish,steam,settle:0,tilt:0,x:4.2,z:4.7};
       }
       if(F.teaSet){
         const S=F.teaSet;S.g.visible=!!tea;if(!tea)S.active=false;
         if(tea){
-          const c=S.cups[tea.i?1:0],k=Math.min(1,dt*6);lightAt(v.x+4.5,y0+2.05,v.y+5.5,'#ffe2cf',2.6,4.2);
+          const c=S.cups[tea.i?1:0],k=L.morningTea?1:Math.min(1,dt*6);lightAt(v.x+4.5,y0+2.05,v.y+(L.morningTea?4.7:5.5),'#ffe2cf',2.6,4.2);
           S.cups.forEach((q,n)=>{const v=Math.min(1,tea.lv[n]||0);q.liq.visible=v>.01;q.liq.position.y=.842+.112*v;q.liq.scale.setScalar(.8+.2*v)});
           S.steam.visible=tea.lv[0]>.15;
           if(S.steam.visible){
@@ -6621,7 +6621,7 @@ export async function createR3D(G) {
     }
     if(storyCamera?.action==='supper')frameSupper(storyCamera,G.room,camera.aspect,G.gentle);
     if(storyCamera?.action==='winterCare')frameCare(storyCamera,G.room,camera.aspect,G.gentle);
-    if((storyShot?.action==='firstMeal'||storyShot?.action==='admission'||storyShot?.action==='supper'||storyShot?.action==='winterCare'||storyShot?.action==='arrival'||storyShot?.action==='cart'||storyShot?.action==='crossing'||storyShot?.action==='splint'||storyShot?.action==='steady')&&!storyCamera){
+    if((storyShot?.action==='morningTea'||storyShot?.action==='firstMeal'||storyShot?.action==='admission'||storyShot?.action==='supper'||storyShot?.action==='winterCare'||storyShot?.action==='arrival'||storyShot?.action==='cart'||storyShot?.action==='crossing'||storyShot?.action==='splint'||storyShot?.action==='steady')&&!storyCamera){
       // The combat camera is back on the ridge. A blend would fly through the trees.
       storyK=0;storyShot=null;storyId='';storyOff=0;
     }
@@ -7095,7 +7095,7 @@ export async function createR3D(G) {
       heroFill.intensity += ((on ? (frameChild?.frost && storyCamera ? .48 : frameChild?.indoors ? 1.9 : cotFill ? 1.4 : String(storyCamera?.id || '').startsWith('cine-') ? 6.5 : 3.2) * (nearMare ? .3 : 1) : 0) - heroFill.intensity) * Math.min(1, dt * 4); heroFill.position.copy(tgt).lerp(camera.position, 0.22); heroFill.position.y = tgt.y + (frameChild?.indoors ? 1.9 : 0.85); }
     if ((cfScanT -= dt) <= 0) { cfScanT = 1.5; const base = T.Material.prototype.onBeforeCompile; /* set-pieces loaded from files join the see-through window too */ scene.traverse(o => { const ms = o.isMesh && !o.isSkinnedMesh && o.material; if (!ms) return; for (const m of Array.isArray(ms) ? ms : [ms]) { if (m.__cf || m.userData.keepOpaque) continue; m.__cf = 1; if (m.onBeforeCompile !== base || m.transparent || !m.depthWrite || !(m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshToonMaterial)) continue; m.onBeforeCompile = patchFade; m.customProgramCacheKey = () => 'cf'; m.needsUpdate = true; } }); }
     { const cinePg = !show && !cu && String(storyCamera?.id || '').startsWith('cine-'); /* a story page keeps its subject clear: anything nearer the lens than the people is thinned out */
-    { const hr = !cinePg && chars.get(P)?.ch?.root; if (hr && hr.visible) CAMHERO.value.set(hr.position.x, hr.position.y + 0.42, hr.position.z); else CAMHERO.value.set(cinePg ? tgt.x : px, tgt.y, cinePg ? tgt.z : pz); CAMHERO.value.applyMatrix4(camera.matrixWorldInverse); } { const off = keepsake || storyCamera?.action==='firstMeal' || storyCamera?.action==='supper' || storyCamera?.bolt || show || (api.dbgCam && !api.dbgCam.fade) || cu, D = CAMHERO.value.length(); CAMFADE.value = off ? 0 : clamp(D - (cinePg ? 1.3 : 0.22), 0, cinePg ? 3.2 : 6); CAMFADE_B.value = off ? 0 : clamp(D - (cinePg ? 1.3 : 0.85), 0, cinePg ? 3.2 : 6); } } // fade what sits between the lens and the hero
+    { const hr = !cinePg && chars.get(P)?.ch?.root; if (hr && hr.visible) CAMHERO.value.set(hr.position.x, hr.position.y + 0.42, hr.position.z); else CAMHERO.value.set(cinePg ? tgt.x : px, tgt.y, cinePg ? tgt.z : pz); CAMHERO.value.applyMatrix4(camera.matrixWorldInverse); } { const off = keepsake || storyCamera?.action==='morningTea' || storyCamera?.action==='firstMeal' || storyCamera?.action==='supper' || storyCamera?.bolt || show || (api.dbgCam && !api.dbgCam.fade) || cu, D = CAMHERO.value.length(); CAMFADE.value = off ? 0 : clamp(D - (cinePg ? 1.3 : 0.22), 0, cinePg ? 3.2 : 6); CAMFADE_B.value = off ? 0 : clamp(D - (cinePg ? 1.3 : 0.85), 0, cinePg ? 3.2 : 6); } } // fade what sits between the lens and the hero
     // Cutaways can face a speaker or a landmark far from the player.
     const focus = TREE_FOCUS.value;
     if (show || (api.dbgCam && !api.dbgCam.fade)) focus.set(0, 0, 0);

@@ -7,9 +7,9 @@ import {yearStop,finishYear,nextMilestone,restoreFamily,restoreYears} from './ye
 const stop=(id,x,z,verb,title,hint,lines,choices,action='Continue')=>({
   id,x:x*16,y:z*16,verb,title,hint,lines,choices,action
 });
-const spring=stop('mareWater',443.4,213.2,'Fill','A place to stand',
+const spring=stop('mareWater',443.4,213.2,'Fill','First frost',
   'Fill Kasumi’s bucket at the spring east of the lamp.',[
-    ['river','A place to stand','You wash the ash out of the bucket. The water reflects the trees again. Across the clearing a mare knocks twice against her rail.'],
+    ['river','A place to stand','By the first frost, you know every nick in the practice post. Today you break the thin ice at the spring and fill Kasumi’s bucket. Across the clearing a mare knocks twice against her rail.'],
     ['bank','You','You almost tug the thread to answer the two knocks. Then the mare snorts. “Coming, Kasumi.”']
   ],null,'Carry the water');
 const rail=stop('mareCare',444.7,205.1,'Tend','Kasumi · The near side',
@@ -204,11 +204,13 @@ export function roadLine(f){
   const witness=witnessFor(h.response);
   switch(f.step){
     case 5:return [
-      ['tea','Two cups','You start to pour Elias’s tea. Then you remember. Lily takes the second cup and sits with you in silence.'+
-        (m.farewell==='wick'?' Through the steam you see a thread of white flame at the birches.':'')+
+      ['tea','Two cups','You pour two cups out of habit. '+(f.child?.said?.turnedCup?
+        'You turn the chipped rim away from him, just as you did at seven. His place stays empty.':
+        'You wait for Elias to ask for his. The kettle goes quiet.')+
+        (m.farewell==='wick'?' The lamp’s white flame holds steady.':'')+
         (f.promise==='home'?' “I got home, Elias,” you whisper.':'')+
         (f.household?.peel===3?' Your fingers still smell of orange peel.':'')],
-      ['home','Lily',(witness?witness==='Lily':h.escapeItem==='mitten')?'“You kept my mitten. Keep this too.” She puts a little bread in your pocket. “Practise three cuts at the red post. Then find Kasumi.”':'“Mum and Dad went south for medicine. I’ll watch the gate. Try three cuts at the red post before you go near Kasumi.”']
+      ['home','Lily',(witness?witness==='Lily':h.escapeItem==='mitten')?'“You kept my mitten. Remember how we counted in the cellar? Try three cuts at the red post. I’ll watch the gate. Then go find Kasumi.”':'“Mum and Dad went south for medicine. I’ll watch the gate. Try three cuts at the red post before you go near Kasumi.”']
     ][f.line];
     case 6:return [
       ['study','The road south','You tuck '+(f.study==='healing'?'the anatomy notes':f.study==='bridge'?'the bridge drawings':'Elias’s notes')+' inside your coat. On the board lies a single curl of pear skin.'],

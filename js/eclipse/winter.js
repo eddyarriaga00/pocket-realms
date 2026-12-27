@@ -82,23 +82,26 @@ export function restoreWinter(f){
   const w=f.winter;
   restoreWinterSupplies(w);
   // Repair only the cursor. Never replay a reward or infer a player’s choices.
-  if(f.done||f.edition!==1||f.step!==5||f.age!==12)return;
+  if(f.done||f.edition!==1||f.step!==5)return;
+  // Older road saves can omit the age. Repair it before reading task progress.
+  if(f.age==null&&f.dawn?.road)f.age=12;
+  if(f.age!==12)return;
   const packing=f.packing||f.dialogueStop==='winterChoice';
   if(packing){
     if(f.dawn)(f.seen??={}).railHome??=true;
-    if(!f.away){
-      f.interlude=f.dawn?true:'winter';
-      f.line??=0;
-    }
+    // Keep the named scene while roaming. Resume uses it to interpret line 1.
+    f.interlude=f.dawn?true:'winter';
+    f.line??=0;
+    f.cuts=3;
   }
-  if(packing||w?.active||w?.index>0||w?.step>0)f.cuts=Math.max(3,f.cuts||0);
   if(!w||typeof w!=='object')return;
   const cursor=(n,length)=>Number.isInteger(+n)&&+n>=0&&+n<length?+n:0;
   w.index=w.index>=quests.length?quests.length:cursor(w.index,quests.length);
   const steps=quests[w.index]?.[2];
-  if(!steps||packing)w.active=false;
+  w.active=!!steps&&!packing&&[true,1,'1','true'].includes(w.active);
   w.step=cursor(w.step,steps?.length);
   w.beat=cursor(w.beat,steps?.[w.step]?.answer?.length);
+  if(w.active||w.index>0||w.step>0||w.beat>0)f.cuts=3;
 }
 function winterHint(a,w){
   if(!a.answer||!w.beat)return a.hint;

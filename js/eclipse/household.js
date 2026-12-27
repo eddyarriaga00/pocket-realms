@@ -21,13 +21,18 @@ const routes={
   latch:[[6.25,2.67,0,8,'sort'],[6.25,2.67,0,5,'warm']],
   tea:[[6.52,5.12,-1.57,6,'stir'],[8.56,5,1.57,6,'sort']]
 };
-export function populate(L,f,lastSeal=false){
+export function populate(L,f,lastSeal=false,morning=false){
   const h=L.house={people:[],close:0,time:0,until:0,next:3,mem:f.household||{}};
   function add(name,key=name){
     const route=key==='guest'?stations[name]:routes[key], [x,z,yaw,wait,work]=route[0];
     h.people.push({name,route,x,z,yaw,wait,work,index:0,beat:h.people.length*1.79,lines:0});
   }
   if(L.chapter==='keeperHome'){
+    if(morning){
+      add('Lily');
+      Object.assign(h.people[0],{x:4.45,z:3.83,yaw:0,work:null,facing:true});
+      return;
+    }
     if(lastSeal){
       add('Elias','breach');
       Object.assign(h.people[0],{x:6.94,z:4.26,yaw:.14});

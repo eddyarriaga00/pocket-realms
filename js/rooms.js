@@ -204,7 +204,7 @@ export function initRooms(api) {
     dancing = false; danceT = 0; b = room.o; key = room.kind; cur = L[key];
     roomLine=null;
     if(b.kiln&&kilnNames[key])cur=fitKilnRoom(cur,key,b.tide,b.prism,b.garden);
-    if(b.type==='chapter'){cur=chapterLayout(key,P.stats.lostForest);populate(cur,P.stats.lostForest,room.lastSeal);}
+    if(b.type==='chapter'){cur=chapterLayout(key,P.stats.lostForest);populate(cur,P.stats.lostForest,room.lastSeal,room.morning);}
     if (b.type==='relay') {
       const host=api.host(b);
       cur={...cur,name:b.name,acc:b.tint,people:cur.people.map((a,i)=>i?a:[host.name,...a.slice(1,6),host.lines]),

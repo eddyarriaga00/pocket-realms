@@ -13930,6 +13930,26 @@ function forestPlace(x,y){
 }
 // The cutaway borrows the real room. Checkpoints keep ROOM.out so reopening
 // on any page reconstructs the same shot from the original doorway.
+function morningTea(){
+  if(ROOM.inside)return;
+  ROOM.enter({kind:'keeperHome',cutaway:true,morning:true,o:{type:'chapter',door:{x:P.x,y:P.y}}});
+  if(ROOM.chapter!=='keeperHome')return;
+  const room=ROOM.view(),shot={action:'morningTea',snap:true,at:{}};
+  const lily=room.L.house.people[0];
+  room.L.morningTea={i:1,lv:[.70,.75],turned:true,served:true,older:true,shared:false,
+    cloth:P.stats.lostForest.child?.said?.lastSupper==='rag'};
+  P.vx=P.vy=0;P.moving=false;
+  P.x=(room.x+4.3)*T;P.y=(room.y+6.24)*T;
+  P.angle=-Math.PI/2;P.face=faceAngle(P.angle);
+  return {roomShot:shot,onPage(index){
+    // Start with an empty place. A cold resume on Lily's reply bypasses the first shot.
+    room.L.house.people=index?[lily]:[];
+    lily.talking=index===1;
+    shot.at.x=room.x+4.4;shot.at.y=room.y+(index?3.96:5.58);
+    Object.assign(shot,{id:'morning-tea-'+index,y:index?1.05:1.24,yaw:index ? .53 : 1.82,
+      pitch:index ? .23 : .29,dist:index?1.44:2.81});
+  }};
+}
 // Both the short Supper route and the playable spoon task lead here.
 // Rebuild each page independently, including a cold start at Amelia's desk.
 function firstMeal(){
@@ -14129,7 +14149,8 @@ function showForest(){
     else {P.angle=-Math.PI/2;P.face=faceAngle(P.angle)}
   }
   stageGrip();
-  const meal=f.edition===1&&f.dawn&&f.step===10&&f.age===12?firstMeal():undefined;
+  const meal=f.edition===1&&f.dawn&&f.age===12?
+    (f.step===10?firstMeal():f.campaign&&f.step===5?morningTea():undefined):undefined;
   forestScene(f,finishPage,()=>{
     stageGrip();
     if(f.edition===1&&f.step===1&&f.line===2)sfx('bell');

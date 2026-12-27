@@ -7,6 +7,7 @@ const assert=require('node:assert/strict');
   for(const [id,story,weapon,x,z] of [
     ['school',{age:16,step:15,seasons:true,cuts:'1',seen:{homework:'seven'}},'bow',419,196.5],
     ['term',{age:18,step:21,done:true,college:true,awakeLevel:4},'bow',416.5,201.5],
+    ['morning',{age:12,step:5,line:'1',cuts:'1',seen:{farewell:'wick'}},'bow',441.9,206],
     ['winter',{age:12,step:5,cuts:3,winter:{index:8,step:1,beat:0,active:true}},'charm',441.9,206],
   ]){
     if(process.argv.length>2&&!process.argv.includes(id))continue;
@@ -54,6 +55,13 @@ const assert=require('node:assert/strict');
       }),[]);
       await p.tap('#bAtk');
     }
+    if(id==='morning'){
+      await p.waitForFunction(()=>__game.P.stats.lostForest.cuts===2);
+      await p.reload();await start();
+      assert.match((await read()).goal,/2 *\/ *3/);
+      await p.setViewportSize({width:640,height:435});
+      await p.tap('#bAtk');
+    }
     if(id==='winter'){
       await p.waitForTimeout(300);await p.tap('#bAtk');
       await p.waitForTimeout(320);await p.tap('#bAtk');
@@ -64,6 +72,10 @@ const assert=require('node:assert/strict');
     assert.equal(result.awake,true);
     assert.equal(result.xp,26);
     assert.equal(result.wood,7);
+    if(id==='morning'){
+      assert.equal(result.cuts,3);
+      assert.match(result.goal,/Fill Kasumi/);
+    }
     if(id==='school'){
       assert.equal(result.cuts,2);
       assert.equal(result.first,undefined);

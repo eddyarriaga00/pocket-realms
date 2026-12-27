@@ -644,7 +644,18 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
           keeperKit(g,'supper',x,h,z);
           cookpot(x+1.655,h+.016,z+.09);
         }
-        if(cottage&&!L.alone)setSupper(x,h,z);
+        if(L.morningTea){
+          if(L.morningTea.cloth){
+            // The cloth left beside his cup at the last supper.
+            box(x+.66,h+.012,z-.2,.31,.024,.38,0xcbb8a3);
+            box(x+.65,h+.034,z-.18,.29,.02,.34,0xe4d4c3);
+            for(const u of [.728,.757])box(x+u,h+.045,z-.18,.012,.003,.34,0x883c42);
+          }
+          // The kettle and both filled cups come from the childhood tea service.
+          for(const side of [-1,1]){
+            rod(x+.295+side*.035,h+.006,z+side*.175,.119,.012,ivory);
+          }
+        }else if(cottage&&!L.alone)setSupper(x,h,z);
         else if(cottage&&!L.house?.recovery){
           winterTable(g,x,h,z);
           rod(x-.315,h+.026,z+.46,.062,.02,bronze);

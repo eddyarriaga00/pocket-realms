@@ -6,19 +6,26 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
  try{
   for(const name of ['hunt','engraving','home','daniel','legacy','seal','witness','tea','west','held']){
    if(process.argv.length>2&&!process.argv.slice(2).includes(name))continue;
-   const wide=['home','daniel','witness','engraving'].includes(name);
+   const wide=['west','home','daniel','witness','engraving'].includes(name);
    const page=await browser.newPage({isMobile:true,hasTouch:true,serviceWorkers:'block',viewport:wide?{width:640,height:435}:{width:435,height:640}});
    const errors=[];
    page.on('pageerror',err=>errors.push(err.message));
    page.on('console',m=>{if(/Game frame failed|checkpoint failed|shader error/i.test(m.text()))errors.push(m.text())});
    page.setDefaultTimeout(22000);
-   await page.route('https://**',r=>r.abort());
+   await page.route('https://**',r=>r.request().url().startsWith(process.env.BASE+'/')?r.continue():r.abort());
    await page.addInitScript(name=>{
     const key='pocketrealms.save.v2';
     if(localStorage.getItem(key))return;
     const seen={waking:true,lantern:'passed',berries:true,tags:'passed',trunk:true,reach:true,banners:true};
     const f={campaign:true,edition:1,step:0,age:12,mode:'standard',dawn:{intro:1,road:1,bridgeReply:true},seen};
-    if(name==='tea'||name==='west')Object.assign(f,{step:4,awakened:true,defeated:true,seen:{...seen,measure:true,farewell:'wick'}});
+    if(name==='tea'||name==='west'){
+      Object.assign(f,{step:4,awakened:true,defeated:true,seen:{...seen,measure:true,farewell:'wick'}});
+      if(name==='west'){
+        f.household={response:'freeze',escapeItem:'mitten',peel:3};
+        f.promise='home';
+        f.child={done:true,said:{turnedCup:true,lastSupper:'rag'}};
+      }
+    }
     else if(name==='daniel')Object.assign(f,{step:8,awakened:true,rescue:'bridge',seen:{...seen,measure:true,farewell:'wick',railHome:true}});
     else if(name!=='hunt'&&name!=='engraving'){
       seen.measure=true;
@@ -71,7 +78,31 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       await use('Leave tea');
       await page.waitForSelector('#forestScene p');
       assert.equal((await read()).step,5);
-      await next();await next();
+      const table=async index=>{
+        const snapshot=await page.evaluate(()=>{
+          const {P,room}=__game,v=room.view(),f=P.stats.lostForest;
+          const slot=JSON.parse(localStorage.getItem('pocketrealms.save.v2'));
+          return [room.chapter,f.line,v?.L.house.people.map(a=>[a.name,a.talking]),
+            v?.L.morningTea?.served,slot.stats.lostForest.line,slot.x,slot.y];
+        });
+        assert.deepEqual(snapshot.slice(0,5),['keeperHome',index,index?[['Lily',true]]:[],true,index]);
+        assert.ok(Math.abs(snapshot[5]/16-440)<4&&Math.abs(snapshot[6]/16-210)<4,JSON.stringify(snapshot));
+        assert.match(await page.innerText('#forestScene p'),index?(name==='west'?/counted in the cellar/:/medicine/):/two cups/);
+        if(!index&&name==='west')assert.match(await page.innerText('#forestScene p'),/chipped rim.*white flame.*got home.*orange peel/);
+        assert.equal(await page.evaluate(()=>__game.room.view().L.morningTea.cloth),name==='west');
+        await page.waitForTimeout(450);
+        assert.ok(await page.locator('#forestScene footer button').first().evaluate(b=>{
+          const r=b.getBoundingClientRect();
+          return r.bottom<=innerHeight&&r.right<=innerWidth&&r.top>=document.querySelector('#forestScene p').getBoundingClientRect().bottom;
+        }));
+        await shot(index?'lily':'cup');
+      };
+      await table(0);
+      if(wide){await reload();await table(0)}
+      await next();await table(1);
+      if(!wide){await reload();await table(1)}
+      await next();
+      assert.equal(await page.evaluate(()=>__game.room.inside),false);
       assert.match(await page.innerText('#quest'),/Practice Eclipse/i);
     }else if(name==='hunt'||name==='engraving'||name==='daniel'){
       const verb=name==='daniel'?'Steady':'Light';
