@@ -75,6 +75,30 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     console.log(name,'start',await state());
     if(name==='tea'||name==='west'){
       if(name==='tea')await walk('w','leave tea');
+      // The adopted hound follows with the tea. Sample its actual canvas
+      // label once the camera settles and compare with the live touch layout.
+      const label=await page.evaluate(async()=>{
+        const ctx=document.querySelector('#ui').getContext('2d'),draw=ctx.fillText;
+        let tag;
+        ctx.fillText=function(text,x,y,...args){
+          if(text==='Rowan'){
+            const scale=innerWidth/ctx.canvas.width;
+            tag={x:x*scale,y:y*scale,half:ctx.measureText(text).width*scale/2};
+          }
+          return draw.call(this,text,x,y,...args);
+        };
+        try{for(let i=0;i<12;i++)await new Promise(requestAnimationFrame)}
+        finally{ctx.fillText=draw}
+        if(!tag)return null;
+        const {x,y,half}=tag;
+        const controls=document.querySelectorAll('#btns > button:not(.idle),#useMore.on,#hotbar');
+        const hits=[...controls].filter(el=>{
+          const r=el.getBoundingClientRect();
+          return r.width&&r.height&&x+half>r.left&&x-half<r.right&&y>r.top&&y-14<r.bottom;
+        });
+        return {...tag,overlap:hits.map(el=>el.id)};
+      });
+      assert.ok(label&&!label.overlap.length,name+' pet label '+JSON.stringify(label));
       const flask=async where=>{
         const state=await page.evaluate(async()=>{
           for(let i=0;i<5;i++)await new Promise(requestAnimationFrame);

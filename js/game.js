@@ -1164,6 +1164,7 @@ function toast(msg, ms = 2800, winterNotice = false) {
   const t = $('#toast');
   t.textContent = msg;
   t.classList.toggle('winterNotice',winterNotice===true);
+  t.classList.toggle('trailNotice',touchUI&&earlyTrail(P.stats.lostForest));
   t.classList.add('on');
   clearTimeout(toastT);
   toastT = setTimeout(() => t.classList.remove('on'), ms * (SET.longMessages ? 2 : 1));
@@ -1876,7 +1877,12 @@ function siteBanner(title, sub, cls) {
   document.getElementById('siteBanner')?.remove();
   const d = document.createElement('div'); d.id = 'siteBanner'; if (cls) d.className = cls;
   d.innerHTML = '<i></i><b></b><span></span><i></i>'; d.querySelector('b').textContent = title; d.querySelector('span').textContent = sub || '';
-  const h = document.getElementById('hud'); h.parentNode.insertBefore(d, h); setTimeout(() => d.remove(), 5200);
+  const h = document.getElementById('hud');
+  // Let discoveries follow the objective and short notices as they wrap.
+  // Leave the scripted lamp-lighting title in its own cinematic layer.
+  if(!cls&&touchUI&&earlyTrail(P.stats.lostForest))$('#noticeStack').after(d);
+  else h.parentNode.insertBefore(d, h);
+  setTimeout(() => d.remove(), 5200);
 }
 function siteTick(dt) {
   siteT -= dt; if (siteT > 0) return; siteT = 0.5;
@@ -1885,7 +1891,7 @@ function siteTick(dt) {
   const b = childActive() ? childBeat() : null; if (b && (b.asElias || b.kind === 'card' || b.hunter)) return;
   // The stream bridge shares its discovery radius with the chimes. Wait
   // until the player has finished so its bell cannot interrupt the tune.
-  if(curUse?.sequence||$('#toast').matches('.winterNotice.on'))return;
+  if(curUse?.sequence||$('#toast').matches(touchUI&&earlyTrail(f)?'.on':'.winterNotice.on'))return;
   const seen = f.sites ??= {};
   for (let i = 0; i < SITES.length; i++) { const S = SITES[i]; if (seen[i] || Math.hypot(P.x / T - S[1], P.y / T - S[2]) > S[3]) continue; seen[i] = 1; siteBanner(S[0], S[4]); sfx('bell'); break; }
 }
@@ -9250,17 +9256,53 @@ function localRole(e){
   return !inTale()?e.who?.role:'';
 }
 const occupiedTags=[];
+// The skill row moves when the phone turns or a weapon unlocks. Read its
+// actual layout after resize, never inside the per-character draw loop.
+const trailControls=[];
+let trailObserver,tagLeft,tagScale;
+function watchTrailControls(){
+  const active=touchUI&&earlyTrail(P.stats.lostForest);
+  if(trailObserver&&(!active||tagLeft!==SET.lefty||tagScale!==SET.ui)){
+    trailObserver.disconnect();
+    trailObserver=null;
+    trailControls.length=0;
+  }
+  if(!active||trailObserver||!window.ResizeObserver)return;
+  tagLeft=SET.lefty;
+  tagScale=SET.ui;
+  const controls=document.querySelectorAll('#btns > button,#useMore,#hotbar');
+  const buttons=$('#btns');
+  trailObserver=new ResizeObserver(()=>{
+    trailControls.length=0;
+    const scale=buttons.getBoundingClientRect().width/buttons.offsetWidth||1;
+    for(const el of controls){
+      const rect=el.getBoundingClientRect();
+      if(!rect.width||!rect.height)continue;
+      // Use pops in from 70% scale. Reserve its final width from the start.
+      const prompt=el.id==='bUse';
+      const dx=prompt?Math.max(0,el.offsetWidth*scale-rect.width)/2+7:4;
+      const dy=prompt?Math.max(0,el.offsetHeight*scale-rect.height)/2+7:4;
+      trailControls.push((rect.left-dx)*DPR,(rect.right+dx)*DPR,
+        (rect.top-dy)*DPR,(rect.bottom+dy)*DPR);
+    }
+  });
+  for(const el of controls)trailObserver.observe(el);
+  trailObserver.observe(ui);
+}
 function tagBlocked(l,r,top,y){
   if(l<3*DPR||r>ui.width-3*DPR||top<22*DPR||y>ui.height-30*DPR||
     hudZone(l,top)||hudZone(r,top))return true;
   const W=ui.width,H=ui.height;
-  if(r>W-124*DPR&&y>H-224*DPR||l<132*DPR&&y>H-164*DPR||
+  if(trailControls.length){
+    if(y>H-164*DPR&&(tagLeft?r>W-132*DPR:l<132*DPR))return true;
+    if(overlapsTag(l,r,top,y,trailControls))return true;
+  }else if(r>W-124*DPR&&y>H-224*DPR||l<132*DPR&&y>H-164*DPR||
      r>W-214*DPR&&y>H-104*DPR)return true;
   return overlapsTag(l,r,top,y);
 }
-function overlapsTag(l,r,top,y){
-  for(let i=0;i<occupiedTags.length;i+=4){
-    if(l<occupiedTags[i+1]&&r>occupiedTags[i]&&top<occupiedTags[i+3]&&y>occupiedTags[i+2])return true;
+function overlapsTag(l,r,top,y,boxes=occupiedTags){
+  for(let i=0;i<boxes.length;i+=4){
+    if(l<boxes[i+1]&&r>boxes[i]&&top<boxes[i+3]&&y>boxes[i+2])return true;
   }
   return false;
 }
@@ -9338,6 +9380,7 @@ function draw() {
   ux.textAlign = 'center'; ux.textBaseline = 'bottom'; ux.lineJoin = 'round';
   const label = (x, y, txt, col, size = 11, stroke = '#0b1020') => { if (hudZone(x, y)) return; ux.font = `800 ${size * DPR}px ui-rounded, "SF Pro Rounded", Nunito, system-ui, sans-serif`; ux.lineWidth = 3 * DPR; ux.strokeStyle = stroke; ux.strokeText(txt, x, y); ux.fillStyle = col; ux.fillText(txt, x, y); };
   occupiedTags.length=0;
+  if(touchUI||trailObserver)watchTrailControls();
   if (run) { // the gates: the next one bright and pulsing, the rest faint, numbered
     for (let i = run.gates.length - 1; i >= run.i; i--) { const g = run.gates[i], [x, y] = toS(g.x, g.y), nx = i === run.i, pu = nx ? 1 + Math.sin(time * 8) * 0.08 : 1;
       ux.globalAlpha = nx ? 1 : 0.4; ux.lineWidth = (nx ? 3 : 2) * DPR; ux.strokeStyle = nx ? '#48f5d6' : '#cfe0f2';
@@ -9363,9 +9406,14 @@ function draw() {
       }
       const half=Math.min(width,e.tagWidth)/2+6*DPR;
       let line=y;
-      if(tagBlocked(x-half,x+half,line-17*DPR,line))
-        line=toS(e.pose.x*T,e.pose.z*T,0)[1]+17*DPR;
-      if(tagBlocked(x-half,x+half,line-17*DPR,line))continue;
+      if(tagBlocked(x-half,x+half,line-17*DPR,line)){
+        // Lift the name above the skill row before trying the paws.
+        if(trailControls.length)line-=19*DPR;
+        if(!trailControls.length||tagBlocked(x-half,x+half,line-17*DPR,line)){
+          line=toS(e.pose.x*T,e.pose.z*T,0)[1]+17*DPR;
+          if(tagBlocked(x-half,x+half,line-17*DPR,line))continue;
+        }
+      }
       ux.lineWidth=3*DPR;ux.strokeStyle='#1c1518';ux.fillStyle='#ffebc9';
       ux.strokeText(tag,x,line,width);ux.fillText(tag,x,line,width);
       occupiedTags.push(x-half,x+half,line-17*DPR,line+3*DPR);
