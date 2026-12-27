@@ -504,6 +504,25 @@ const SFX = {
     tone({type:'sine',f:480,f2:625,dur:.28,vol:.05,a:.09});
     tone({type:'sine',f:605,f2:395,dur:.48,vol:.04,a:.14,at:.28});
   },
+  // Immediate attacks on a cold load or offline. No timers or extra context.
+  hunterStalk: () => {
+    noise({f:510,f2:2140,q:1.42,dur:1.6,a:.82,vol:.16});
+    for(const at of [.13,.219,.344])noise({at,dur:.081,f:2200,f2:490,vol:.11});
+    tone({type:'triangle',f:271,f2:61,a:.36,dur:1.87,vol:.069});
+  },
+  hunterWind: () => {
+    noise({f:390,f2:2780,q:.84,a:.68,dur:.88,vol:.19});
+    tone({type:'triangle',f:54,f2:143,a:.67,dur:.91,vol:.109});
+  },
+  hunterLunge: () => {
+    noise({f:1760,f2:184,q:1.25,dur:.91,vol:.27,a:.08});
+    tone({type:'triangle',f:191,f2:51,dur:.82,vol:.146,a:.035});
+  },
+  hunterMiss: () => noise({f:3950,f2:290,q:.81,dur:.56,a:.126,vol:.19}),
+  hunterRetreat: () => {
+    noise({f:1930,f2:550,q:1.4,a:.17,dur:1.16,vol:.132});
+    tone({type:'triangle',f:324,f2:69,a:.21,dur:1.47,vol:.083});
+  },
   hunterReply: () => {
     // The baby's rising two notes, returned an octave low and falling apart.
     for(const detune of [0,7]){
@@ -646,6 +665,52 @@ function loadBank() {
   }
 
 }
+// One mono recording, separated by 120 ms of silence between takes. Seconds
+// are independent of the device sample rate. The voice and feet can overlap.
+const hunterTakes = {
+  hunterStalk:   [0,    2.18, .41],
+  hunterWind:    [2.30,  .98, .41],
+  hunterLunge:   [3.40, 1.23, .46],
+  hunterMiss:    [4.75,  .78, .39],
+  hunterRetreat: [5.65, 2.04, .32],
+  hunterListen:  [7.81, 1.57, .36],
+  hunterReply:   [9.50, 1.85, .36],
+  hunterBite:    [11.47, .97, .42],
+  hunterStride:  [12.56, .49, .37],
+};
+let hunterBuffer, hunterLoad, hunterVoice, hunterRetry = 0;
+export function prepareHunterAudio(){
+  if(!ctx || muted || !vol.sfx || hunterBuffer || hunterLoad || performance.now()<hunterRetry)return;
+  hunterLoad = fetch(SND('eclipse/hunter0.mp3'), {priority:'low',signal:AbortSignal.timeout?.(10000)})
+    .then(r=>{if(!r.ok)throw Error();return r.arrayBuffer()}).then(decode)
+    .then(buffer=>{hunterBuffer=buffer})
+    .catch(()=>{hunterRetry=performance.now()+30000})
+    .finally(()=>{hunterLoad=null});
+}
+function hunterSound(name, [offset,duration,level]){
+  // Never replay a late request over the next dodge, cut or line of dialogue.
+  if(!hunterBuffer){
+    prepareHunterAudio();
+    return (SFX[name] || SFX.hunterInhale)();
+  }
+  const now=ctx.currentTime, step=name==='hunterStride';
+  if(!step && hunterVoice){
+    // A catch can interrupt an inhale. A bite can interrupt the catch.
+    const {source,amp}=hunterVoice;
+    amp.gain.setTargetAtTime(0,now,.012);
+    source.stop(now+.06);
+  }
+  const source=ctx.createBufferSource(), amp=ctx.createGain();
+  source.buffer=hunterBuffer;
+  source.playbackRate.value=vary(1,step ? .13 : .046);
+  amp.gain.value=level;
+  source.connect(amp).connect(sfxBus);
+  if(!step){
+    hunterVoice={source,amp};
+    source.onended=()=>{if(hunterVoice?.source===source)hunterVoice=null};
+  }
+  source.start(now,offset,duration);
+}
 function play(buf, vol, rate = 1, at = 0) {
   const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf; s.playbackRate.value = rate; g.gain.value = vol;
   s.connect(g).connect(sfxBus); s.start(ctx.currentTime + at);
@@ -686,6 +751,7 @@ export function sfx(name, detail, soft) {
   if(TAPS.has(name)){if(now-touched<90)return;touched=now}
   if(DEEDS.has(name)){if(now-done<90)return;done=touched=now}
   last[name] = now;
+  if(Object.hasOwn(hunterTakes,name))return hunterSound(name,hunterTakes[name]);
   const b = BANK[name], got = b && BUF[b[0]] && BUF[b[0]].length ? BUF[b[0]] : null;
   if (b) warmEffect?.(b);
   if(name==='step' && detail)return contactStep(detail,soft,got);

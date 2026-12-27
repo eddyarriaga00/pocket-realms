@@ -145,7 +145,7 @@ import { initFest } from './fest.js';
 import { initStars } from './stars.js';
 import { createAtlas, mapObjects, createRoutePlanner, findRoute, joinRoute, routeLen, icon as mapIcon, paintFog } from './map.js';
 import { storyCue } from './eclipse/score.js';
-import { unlock, sfx, music, setMuted, isMuted, setVolume, getVolume, babble, ambience, rainfall, muffle, space, tension, engine, siren, rotor, beatStart, beatStop, beatClock, beatTap, radio, RADIO, radioNow } from './audio.js';
+import { prepareHunterAudio, unlock, sfx, music, setMuted, isMuted, setVolume, getVolume, babble, ambience, rainfall, muffle, space, tension, engine, siren, rotor, beatStart, beatStop, beatClock, beatTap, radio, RADIO, radioNow } from './audio.js';
 
 const $ = s => document.querySelector(s);
 ITEM_NAMES.coin = 'Coin';
@@ -13722,6 +13722,7 @@ function childEnter(resuming = false, atLandmark = false){
     childScene(homecoming(b,c),null,childNext,b.age,b.returnHome&&CH.elSit?'homecoming':'child','scene');
   }
   else if(b.hunter){
+    prepareHunterAudio();
     import("./r3d/horrors.js").then(m=>m.prepareHunter()).catch(()=>{});
     {const L=[...(b.cps||[b.at]),b.to];for(let k=0;k<L.length-1;k++){const [ax,ay]=L[k],[bx,by]=L[k+1],n=Math.ceil(Math.hypot(bx-ax,by-ay));for(let q=0;q<=n;q++){const x=ax+(bx-ax)*q/n,y=ay+(by-ay)*q/n;nearObjects(x*T,y*T,2*T,o=>{if(o.type==='rock'&&!o.gone&&Math.hypot(o.x/T-x,o.y/T-y)<1.7){o.gone=true;o.solid=false}})}}} /* no stone to trip on in the dark along the straight line home */
     if(marker)CH.par=null;
@@ -13927,7 +13928,7 @@ function childUse(){
     h.counterTime=0;
     h.returnOffset=2.2*T;
     h.y+=h.returnOffset;CH.grace=1;h.seize=0;CH.glance=.7;CH.glanceH=1;hunterCut(true);
-    sfx('bellFar');buzz(16);chat('Elias',CH.testing?'Wait. It’s listening.':CH.counters<b.repel?'One more. Watch the other hand.':'Now. Through the gap.');renderUsePrompt();return;
+    sfx('hunterRetreat');sfx('bellFar');buzz(16);chat('Elias',CH.testing?'Wait. It’s listening.':CH.counters<b.repel?'One more. Watch the other hand.':'Now. Through the gap.');renderUsePrompt();return;
   }
   if(b.hunter&&!b.noBaby&&(CH.cry||CH.warned)){ /* one arm is full: stop, and quiet him before the bell brings it */
     if(CH.hush>0)return;
@@ -13951,7 +13952,7 @@ function childUse(){
       CH.listenHold=f.mode==='hardcore'||b.noBaby?0:.55;
       h.listen=1;h.testing=CH.testing=false;
     }
-    CH.cd=7.5;sfx('bell');if(h&&CH.rung<=2&&dist(h,P)<16*T){CH.glance=1.25;CH.glanceH=1;h.listen=1;hunterCut(true);sfx('hunterInhale')}
+    CH.cd=7.5;sfx('bell');if(h&&CH.rung<=2&&dist(h,P)<16*T){CH.glance=1.25;CH.glanceH=1;h.listen=1;hunterCut(true);sfx('hunterListen')}
     rings.push({x:ax*T,y:ay*T,life:.9,max:.9,r:46,col:'#e8f6ff'});float(ax*T,ay*T-20,'♪','#e8f6ff',true);
     for(let k=0;k<5;k++){const a=Math.random()*6.283,d=40+Math.random()*120;rings.push({x:ax*T+Math.cos(a)*d,y:ay*T+Math.sin(a)*d,life:.5+Math.random()*.6,max:1.1,r:14,col:'#bcd7ff'})}
     renderUsePrompt();return;
@@ -14440,7 +14441,7 @@ function lastKnock(c){
     ],null,childNext,7,'child','boltReply');
   };
   if(c.said?.door==='river'||c.said?.door==='still')return reply(c.said.door);
-  sfx('hunterInhale');
+  sfx('hunterListen');
   childScene([
     ['home','The second bolt','The door shuts. A hundred bells fall silent. The lower bolt slides open by itself. Elias catches it a finger’s width from the end.'],
     ['bell','At the door','“Open up, Elias. It’s me.” It sounds like the boy’s father. You hiccup in his arms. Outside, in exactly the same pitch, something hiccups back.']
@@ -14638,7 +14639,7 @@ function childTick(dt){
     else CH.elV=0;
   }
   if(CH.watch){const w=CH.watch;w.stun=1;w.hp=w.maxHp;w.x=b.watcher[0]*T;w.y=b.watcher[1]*T;w.face=faceAngle(Math.atan2(P.y-w.y,P.x-w.x));CH.watchT+=dt;
-    if(dist(w,P)<3.6*T){burst(w.x,w.y-10,'#1a1622',16,90,.7,-30);sfx('rustle');enemies=enemies.filter(e=>e!==w);CH.watch=null;CH.barkT=9;
+    if(dist(w,P)<3.6*T){burst(w.x,w.y-10,'#1a1622',16,90,.7,-30);sfx('hunterRetreat');enemies=enemies.filter(e=>e!==w);CH.watch=null;CH.barkT=9;
       chat('Elias','It cannot cross the banners. It can stand at them all night, and it will. Come away from there.')}}
   if(b.hunter&&CH.hunter){
     const h=CH.hunter;h.stun=1;h.hp=h.maxHp;
@@ -14675,14 +14676,14 @@ function childTick(dt){
       CH.counterRest=Math.max(0,CH.counterRest-dt);
       if(CH.wind>0){
         CH.wind=Math.max(0,CH.wind-dt);h.listen=0;h.seize=.3;
-        if(!CH.wind){h.openArm=0;h.seize=0;CH.counterRest=2;renderQuest();renderUsePrompt()}
+        if(!CH.wind){sfx('hunterMiss');h.openArm=0;h.seize=0;CH.counterRest=2;renderQuest();renderUsePrompt()}
         return;
       }
       if(CH.counters<b.repel&&!CH.counterRest&&CH.grace<=0&&hd<3.4*T){
         h.counterYaw=Math.atan2(h.x-P.x,h.y-P.y);
         h.openArm=CH.counters?-1:1;
         h.counterY=h.y+1.1*T; // Fixed centre of the recoil for reduced motion.
-        CH.wind=1.25;sfx('hunterInhale');renderQuest();renderUsePrompt();return;
+        CH.wind=1.25;sfx('hunterWind');renderQuest();renderUsePrompt();return;
       }
     }
     if(CH.grace>0){CH.grace=Math.max(0,CH.grace-dt);h.listen=1;return} /* a breath before it comes */
@@ -14741,7 +14742,7 @@ function childTick(dt){
     if(trail)hv=2.1;
     if(h.testing||CH.listenHold>0&&CH.decoy)hv=0;
     if(hd<4*T&&!CH.closeCall&&!CH.decoy){
-      CH.closeCall=true;sfx('hunterInhale');
+      CH.closeCall=true;sfx('hunterListen');
       if(!CH.cry)chat('','Something behind you breathes in when you do.','sys');
     }else if(hd>7*T)CH.closeCall=false;
     h.listen=CH.decoy||hv===0?1:0;
@@ -14759,9 +14760,9 @@ function childTick(dt){
       sfx('hunterStride');
     }
     if(d>4){h.x+=dx/d*Math.min(d,sp);h.y+=dy/d*Math.min(d,sp);h.face=faceAngle(Math.atan2(dy,dx))}
-    if(!CH.seenIt&&!CH.warned&&!CH.cry&&!CH.decoy&&hd<6.5*T&&hd>2.6*T){CH.seenIt=1;CH.glance=2;CH.glanceH=0;sfx('hunterInhale');chat('Elias','(low) Do not look at it. It has no eyes to look back with.')}
+    if(!CH.seenIt&&!CH.warned&&!CH.cry&&!CH.decoy&&hd<6.5*T&&hd>2.6*T){CH.seenIt=1;CH.glance=2;CH.glanceH=0;sfx('hunterStalk');chat('Elias','(low) Do not look at it. It has no eyes to look back with.')}
     if(dist(h,P)<1.25*T){
-      h.seize=.01;CH.caught=1.45;CH.glance=0;CH.decoy=null;sfx('hunterInhale');buzz(60);releaseControls();return;
+      h.seize=.01;CH.caught=1.45;CH.glance=0;CH.decoy=null;sfx('hunterLunge');buzz(60);releaseControls();return;
     }
     // Keep the furthest crossing even if Elias doubles back to throw the bell.
     const next=b.cps[CH.cpI+1];
@@ -15255,7 +15256,7 @@ function showForest(pickup){
   }
 }
 /* The long way home: the age-twelve opening on foot. See eclipse/hunt.js. */
-HUNT=createHunt({P,T,sfx,shake,buzz,available:()=>!paused&&!document.hidden&&!lost&&!failures,
+HUNT=createHunt({P,T,sfx,prepareHunterAudio,shake,buzz,available:()=>!paused&&!document.hidden&&!lost&&!failures,
   makeHunter(x,y){const e=mkEnemy('shade',x,y,true);e.hunter=true;e.stun=1;enemies.push(e);return e},
   removeEnemy(e){enemies=enemies.filter(o=>o!==e)},
   release:releaseControls,dread:dreadSet,gentle:()=>!!(SET.calm||SET.reduceMotion),
@@ -16356,6 +16357,11 @@ function bootTick() {
   }
   if (ready) {
     BOOT.done = true;
+    // A road checkpoint can resume on the first frame of the ambush.
+    // Warm its one take during the loading fade. Never hold up the player.
+    const forest=P.stats.lostForest;
+    if((had ? forest?.dawn?.road && forest.step===0 && !forest.away : stormStart) ||
+       (forest?.child && !forest.child.done && (childBeat()?.hunter || childBeat()?.watcher)))prepareHunterAudio();
     // Three warm frames are complete. Keep the current one under the
     // opaque loading screen instead of redrawing it during the final beat.
     BOOT.holding = !BOOT.skip;

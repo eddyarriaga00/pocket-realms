@@ -15,3 +15,7 @@ Original music for Pocket Realms. A rising fourth opens the keeper’s theme. At
 The score uses individual instrument recordings from [Versilian Studios Chamber Orchestra Community Edition](https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e) under [CC0](https://creativecommons.org/publicdomain/zero/1.0/). The independent embers.mp3 ambience uses filtered noise and short impulses. Music and effects follow separate controls.
 
 Run `python3 tools/eclipse-score.py` with NumPy, SciPy, imageio-ffmpeg and curl installed to reproduce the audio. The script downloads the selected takes to the user's cache and writes seven MP3s here. Name cues on the command line to render only those. When replacing a deployed track, change its filename and runtime reference to prevent a stale heavy-asset cache hit.
+
+## Hunter effects
+
+`hunter0.mp3` is an original mono effects reel for the early chases. It layers a Sound creature take with synthesized throat pulses, breath, jaw clicks and ground impacts. Offsets in `js/audio.js` are in seconds with 120 ms of padding between effects. Keep the silence when encoding. The score and effects have separate volume controls.

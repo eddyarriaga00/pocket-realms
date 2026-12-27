@@ -189,7 +189,7 @@ export function createHunt(g){
     S.answered='good';ui?.classList.add('good');
     if(S.ph==='roll'){
       S.evadeX=P.x/T;S.evadeY=P.y/T;
-      S.lock=null;g.roll(S.evadeX>ROAD.reach[0]?-1:1);
+      S.lock=null;g.roll(S.evadeX>ROAD.reach[0]?-1:1);g.sfx('hunterMiss');
       S.rolled=.75;hide();
       f().dawn.huntBeat='cut';
     }else{
@@ -205,7 +205,7 @@ export function createHunt(g){
     const h=S.h;
     h.x=P.x;h.y=P.y-3.7*T;h.listen=0;
     P.angle=-Math.PI/2;P.face='up';
-    prompt('cut');g.sfx('roar');
+    prompt('cut');g.sfx('hunterWind');
     queue=[];say([['','Your heel is against a root. There is nowhere left to go.']],0);
   }
   function sever(){
@@ -216,7 +216,7 @@ export function createHunt(g){
   }
   function hurt(text){
     hide();S.miss++;S.struck=0;
-    S.reachFrom=S.arm?S.arm.k:.12;extend(P.x/T,P.y/T,S.reachFrom);lock();
+    S.reachFrom=S.arm?S.arm.k:.12;extend(P.x/T,P.y/T,S.reachFrom);lock();g.sfx('hunterLunge');
     f().dawn.huntMiss=S.miss;
     phase('down');queue=[];
     // A hand already on them lands now; skip the reach in the recovery clock.
@@ -245,7 +245,7 @@ export function createHunt(g){
       h.fade=1;h.y=P.y-3.7*T;extend(P.x/T,P.y/T,1);sever();return;
     }
     say([['',S.rolledOnce?'You rolled clear. Watch its hand.':'The footsteps behind you have stopped.']],0);
-    g.sfx('rustle');
+    g.sfx('hunterStalk');
   }
   // Come out of the previous evening's supper already running down the
   // logging road. The storm bookmark owns the whole shot, never a pose.
@@ -395,7 +395,7 @@ export function createHunt(g){
     g.lie(false);S.lock=[P.x,P.y];P.moving=false;P.dashT=P.dashBuf=P.rollT=P.vx=P.vy=0;
     // Swing round to the south while still close, then back straight away.
     S.recoil={a,turn:Math.atan2(Math.cos(a),Math.sin(a)),r:Math.hypot(dx,dy)};
-    phase('caught');h.listen=0;h.near=1;h.openArm=1;extend(P.x/T,P.y/T,1);recoil();
+    g.sfx('hunterLunge');phase('caught');h.listen=0;h.near=1;h.openArm=1;extend(P.x/T,P.y/T,1);recoil();
     queue=[];g.say('','Get up. Get up. Run.');
   }
   function recoil(){
@@ -434,7 +434,7 @@ export function createHunt(g){
     if(P.y<ROAD.banners[1]*T+8){
       delete f().dawn.huntBeat;
       seen().banners=true;phase('watch');h.near=0;delete h.echoYaw;h.x=Math.max(438.8*T,Math.min(442.2*T,h.x));h.y=Math.max(h.y,ROAD.line*T);
-      g.dread(null);g.sfx('rustle');S.runMiss=0;
+      g.dread(null);g.sfx('hunterRetreat');S.runMiss=0;
       g.say('','The Hunter stops at the red banners.');
       queue=[{who:'',text:'It stands in the rain, waiting for you to come back out.',at:S.clock+3.2}];
       g.save();g.refresh();
@@ -445,6 +445,7 @@ export function createHunt(g){
     const F=f();
     if(!onLongRoad(F)){if(S.on)reset();return}
     if(!S.on){
+      g.prepareHunterAudio?.();
       S.on=true;document.body.classList.add('huntRoad');S.lx=P.x;S.ly=P.y;
       const s=seen();
       // A later checkpoint proves the route, not which optional clues
@@ -511,7 +512,7 @@ export function createHunt(g){
       return;
     }
     if(!S.ph&&S.glanceAt&&S.h&&S.clock>S.glanceAt+(P.moving?2.5:0)){
-      S.glanceAt=0;const h=S.h;h.x=P.x+.5*T;h.y=P.y+6.6*T;h.fade=1;phase('glance');lock();g.sfx('rustle');g.sfx('heart');
+      S.glanceAt=0;const h=S.h;h.x=P.x+.5*T;h.y=P.y+6.6*T;h.fade=1;phase('glance');lock();g.sfx('hunterStalk');g.sfx('heart');
       queue=[];say([['','Stay still. The Hunter’s listening.']],0);return;
     }
     if(!S.ph){
@@ -525,7 +526,7 @@ export function createHunt(g){
       h.fade=Math.min(1,S.t/1.1);h.near=Math.max(0,(S.t-1.2)*1.2);g.dread(Math.min(.8,S.t*.4));
       if(S.t>2.1){
         if(S.rolledOnce)cutReady();
-        else {phase('roll');S.answered='';prompt('roll');g.sfx('roar')}
+        else {phase('roll');S.answered='';prompt('roll');g.sfx('hunterWind')}
       }
     }else if(S.ph==='roll'){
       const k=ring();
@@ -547,12 +548,12 @@ export function createHunt(g){
       if(t<MISS.let)extend(P.x/T,P.y/T,t<MISS.held?S.reachFrom+(1-S.reachFrom)*out*out:1-ease(MISS.held,MISS.let,t));
       else S.arm=null;
       if(t>MISS.end){
-        phase(S.rolledOnce?'cut':'roll');S.answered='';h.x=P.x;h.y=P.y-(S.rolledOnce?3.7:4.4)*T;prompt(S.ph);g.sfx('roar');
+        phase(S.rolledOnce?'cut':'roll');S.answered='';h.x=P.x;h.y=P.y-(S.rolledOnce?3.7:4.4)*T;prompt(S.ph);g.sfx('hunterWind');
       }
     }else if(S.ph==='sever'){
       if(S.arm)S.arm.cut=S.t;
       h.near=Math.max(0,1-S.t);h.listen=S.t>.5?1:0;h.y-=Math.max(0,1.2-S.t)*1.6*T*dt;h.fade=Math.max(0,1-Math.max(0,S.t-1.5));
-      if(S.t>.9&&!S.cry){S.cry=1;g.sfx('roar');g.shake(.4)}
+      if(S.t>.9&&!S.cry){S.cry=1;g.sfx('hunterRetreat');g.shake(.4)}
       if(S.t>2.9){S.cry=0;startRun()}
     }else if(S.ph==='bridge')bridgeTick();
     else if(S.ph==='caught')recoil();
