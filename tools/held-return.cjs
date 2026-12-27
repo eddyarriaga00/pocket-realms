@@ -48,9 +48,13 @@ const assert=require('node:assert/strict');
       const start=async()=>{
         await page.tap('#start.ready #tapGo');
         await page.waitForSelector('body.playing.eclipseRoam');
+        await page.waitForSelector('#quest .returnGoal .gps');
+        assert.equal(await page.locator('#quest .obj > b').textContent(),title);
+        assert.equal(await page.isVisible('#gps'),false);
+        await page.tap('#quest');
+        await page.waitForSelector('#journal.open .jnow');
         const held=await page.evaluate(()=>{
-          const {P,openJournal}=__game;
-          openJournal('story');
+          const {P}=__game;
           return [P.name,P.lvl,P.inv.wood,P.stats.lostForest.storyPlace,P.stats.marks[1],document.querySelector('#jBody .jnow h3')?.textContent];
         });
         console.log(id,held[5],held[3]);

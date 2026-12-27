@@ -9443,7 +9443,7 @@ function storyReturn(f){
   const child=f.child&&!f.child.done&&CHILD[f.child.beat];
   const goal=objective(f.away?{...f,away:false}:f);
   if(!Number.isFinite(goal?.x)||!Number.isFinite(goal.y))return null;
-  return {x:goal.x,y:goal.y,label:child?.bugs?'the cricket meadow':child?.landmark||goal.title||'the Lost Forest'};
+  return {x:goal.x,y:goal.y,title:goal.title,label:child?.bugs?'the cricket meadow':child?.landmark||goal.title||'the Lost Forest'};
 }
 function storyAnchor(){
   return P.stats.lostForest.storyPlace||{x:440.5*T,y:203*T,label:'the cottage'};
@@ -9729,7 +9729,7 @@ questCard.addEventListener('click', () => {
   tracker.replay();
   const lesson=collegeAssignment(),pin=P.stats.trackedQuest;
   const showLesson=lesson&&(!nq().on[pin]||!questById.has(pin)||pin===lesson.id);
-  openJournal(onForestPath()||showLesson?'story':'tasks');
+  openJournal(onForestPath()||showLesson||questCard.querySelector('.returnGoal')?'story':'tasks');
   if(showLesson)$('#jBody').scrollTop=0;
 });
 const focusButton=$('#bFocus');
@@ -9905,7 +9905,16 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
   }
   document.body.classList.toggle('eclipseRoam',exploring);
   document.body.classList.toggle('termHud',!!P.stats.lostForest?.college&&!exploring&&!onForestPath());
-  if(exploring&&!tracked&&!run)h='';
+  // Keep the paused chapter on the HUD without activating a route, replacing
+  // a personal map pin or waking encounters while the player is away.
+  const held=exploring&&!tracked&&!run?storyAnchor():null;
+  if(held){
+    const title=held.title||'Resume story';
+    const hint=FLOOR!==1?'Return to Floor 1 to resume the story.':
+      atStoryReturn(held)?'Choose Resume story on foot when the area is clear.':
+      held.label&&held.label!==title?'Resume at '+held.label+'.':'Return to the story marker.';
+    h='<div class="obj trailGoal returnGoal"><b>'+jesc(title)+'</b>'+gps+'</div><small id="storyHint">'+jesc(hint)+'</small>';
+  }
   const quiet=ROOM.quietHome;
   document.body.classList.toggle('quietCottage',quiet);
   const local=ROOM.kilnHint;
@@ -9946,7 +9955,8 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
   const g = questCard.querySelector('.gps'); if (!g) return;
   const exit=ROOM.inside?ROOM.guidance():HOME.inside?HOME.exitPoint:null;
   if(ROOM.inside&&!exit){if(!g.hidden)g.hidden=true;return}
-  const t = exit || (!P.dead && qtCache && !(qtCache.dead || qtCache.gone || qtCache.down) && Number.isFinite(qtCache.x - P.x) && Number.isFinite(qtCache.y - P.y) ? qtCache : null);
+  const target=held?(FLOOR===1?held:null):qtCache;
+  const t = exit || (!P.dead && target && !(target.dead || target.gone || target.down) && Number.isFinite(target.x - P.x) && Number.isFinite(target.y - P.y) ? target : null);
   if(g.hidden!==!t)g.hidden=!t;
   if(!t)return;
   const dx = t.x - P.x, dy = t.y - P.y, m = mapMetres(Math.hypot(dx, dy) / T), fa = r3 && r3.camera ? Math.atan2(-r3.camera.matrixWorld.elements[10], -r3.camera.matrixWorld.elements[8]) : -Math.PI / 2;
@@ -10957,8 +10967,14 @@ function skateHud(){
 function mobility() { return travelMode(P,SKATE.on,BUS.riding || MONO.riding || CAB.riding); }
 function gpsTick(dt) {
   if ((gpsT -= dt) > 0) return; gpsT = P.car ? 0.1 : 0.2; const el = $('#gps'), m = markOf(), R = MAP.route, st = inTale()?null:WORK.status();
-  if (!m || !started || G3.indoor) { if (!el.hidden) { el.hidden = true; gpsKey = ''; } return; }
-  if(m.field==='grave'&&grave&&dist(P,grave)<6*T){
+  const nearBag=m?.field==='grave'&&grave&&dist(P,grave)<6*T;
+  // Turn-by-turn directions belong to classic play. Keep the separate
+  // last-steps material recovery prompt for players returning to a bag.
+  if (!m || !started || G3.indoor || (inTale()&&!nearBag)) {
+    if (!el.hidden) { el.hidden=true; gpsKey=''; }
+    return;
+  }
+  if(nearBag){
     // The last few steps are straight to the bag, not a turn on the road grid.
     const metres=mapMetres(dist(P,grave)/T);
     const key='bag'+metres;

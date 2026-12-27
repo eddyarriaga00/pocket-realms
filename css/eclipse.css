@@ -2366,6 +2366,14 @@ body.hudFocus {
     &.lefty {--voice-left:calc(var(--sl) + 184px)}
   }
 }
+/* On a wide Duo the mirrored action stack reaches up under the vitals.
+   Fold the date and extra hint while keeping the return bearing tappable. */
+@media (orientation:landscape) and (min-height:501px) and (max-height:675px) and (pointer:coarse) {
+  body.r3d.eclipseRoam.lefty:has(#useMore.on) {
+    &:not(.hudFocus) #hud .tl :is(#clock,#quest.adaptive #storyHint) {display:none}
+    &.hudFocus {--voice-left:calc(var(--sl) + 184px)}
+  }
+}
 body.hudFocus.largeText {--voice-size:20px}
 /* Share the top edge with the live objective. Fold only its extra prose
    during speech and give full conversations the whole stage. */
