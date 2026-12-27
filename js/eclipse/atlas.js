@@ -28,8 +28,7 @@ const names={
  quill:['Quill','A night courier waits on the west side of the street with an undelivered letter.']
 };
 const entrances={cottage:[440.5,201.9],college:[416.5,193],arlen:[414.5,196.5],infirmary:[418.5,202.5],font:[415,205.5]};
-const art={bridge:'crossing',mile:'roots',meadow:'bird',echo:'model',cottage:'home',still:'tea',post:'measure',loom:'knot',beacon:'lantern',spring:'river',resin:'roots',
- oath:'crossing',chimes:'bell',college:'academy',arlen:'desk',infirmary:'splint',font:'lantern',iven:'bell',quill:'letter'};
+// Each pin has its own photograph. The two red posts are in different districts.
 export function landmarkNote(id,f){
  if(id==='post'&&!inWard(f)&&!f.seen?.measure&&!(f.dawn&&f.step===1))
    return ['Red post','Elias cuts a notch here each birthday. You stand with your heels against the wood.'];
@@ -309,7 +308,7 @@ export function openSurvey(root,p,target,blocked,close,journal){
    if(id)dots(c,s.X(keepers[id].x),s.Y(keepers[id].z),5,'#e0baff');
    const image=card.querySelector('img');
    if(selected){
-     const src='icons/eclipse/'+(city&&selected.id==='post'?'study':art[selected.id])+'.webp';
+     const src='textures/eclipse/atlas/'+(city&&selected.id==='post'?'yard':selected.id)+'.webp';
      if(image.getAttribute('src')!==src)image.src=src;
      image.hidden=false;
    }else image.hidden=true;

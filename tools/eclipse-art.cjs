@@ -1,7 +1,7 @@
 const {webkit}=require('playwright');
 const assert=require('node:assert/strict');
 (async()=>{
-  const b=await webkit.launch();
+  const b=await webkit.launch({executablePath:process.env.WEBKIT?.startsWith('/')?process.env.WEBKIT:undefined});
   try{
     const p=await b.newPage({viewport:{width:440,height:956},deviceScaleFactor:3,isMobile:true,hasTouch:true,serviceWorkers:'block'});
     const errors=[],requests=[];
@@ -23,6 +23,14 @@ const assert=require('node:assert/strict');
       if(await p.evaluate(()=>document.querySelector('main').dataset.page==='end'))break;
       await p.evaluate(()=>document.querySelector('#actions button').click());
     }
+    // The other rescue choice spends the pack instead of the bridge.
+    assert.ok(seen.has('broken'));
+    await p.evaluate(async()=>{
+      const {gallery,sceneArt}=await import('./js/eclipse/gallery.js');
+      gallery(document.querySelector('canvas'))(sceneArt(7,7,{rescue:'straps'}),'home');
+    });
+    await p.waitForSelector('canvas[data-picture="roots"]');
+    seen.add('roots');
     assert.equal(seen.size,46);
     console.log('Unique illustrations',seen.size);
     await p.route('**/icons/eclipse/cover.webp*',r=>r.abort());

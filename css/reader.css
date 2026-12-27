@@ -1,0 +1,69 @@
+/* The standalone illustrated story uses a square canvas. Keep the entire
+   gesture surface in frame, with independent space for long choices. */
+*{box-sizing:border-box}
+:root{--sr:env(safe-area-inset-right,0px)}
+[hidden]{display:none!important}
+body{margin:0;background:#0b0a0f;color:#f1e8db;font:18px/1.32 var(--book)}
+button,a,summary{cursor:pointer;touch-action:manipulation}
+button,a,summary,footer,#time{font:500 12px/1.4 var(--caps);letter-spacing:.055em;color:#edcca5}
+button,a,summary{display:flex;align-items:center;justify-content:center;min-height:44px;text-decoration:none}
+button{background:transparent;border:1px solid #dfb28352;padding:8px 12px}
+button:hover,summary:hover{background:#ffce9610}
+:focus-visible{outline:2px solid #ffdcac;outline-offset:-3px}
+main:not(.previewSystem){
+  height:100vh;height:100dvh;display:grid;
+  grid-template-rows:auto minmax(0,1fr) auto;
+  background:radial-gradient(ellipse at 50% 0,#271d24,transparent 70%),#0b0a0f;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+header{display:flex;align-items:center;justify-content:space-between;padding:0 14px;font:500 11px var(--caps);letter-spacing:.15em;color:#e2aabd}
+header button{border:none;padding:0}
+main:not(.previewSystem) #view{
+  display:grid;place-items:center;min-height:0;min-width:0;container-type:size;
+}
+main:not(.previewSystem) canvas{
+  width:min(100cqw,100cqh);height:min(100cqw,100cqh);display:block;
+  mask-image:linear-gradient(transparent,#000 6% 88%,transparent);
+}
+main:not(.previewSystem) section{
+  margin-inline:auto;width:min(100%,540px);max-height:59dvh;
+  overflow:auto;overscroll-behavior:contain;padding:0 20px 12px;scrollbar-width:thin;
+}
+#recap:not([hidden]){display:flex;width:100%;border:none;padding:0;justify-content:flex-end;color:#c8ac9e;min-height:36px;font-size:11px}
+#progress{height:1px;background:linear-gradient(90deg,#e8ad85 var(--pct),#b085693b var(--pct))}
+#time{margin-top:12px;color:#d7b8af;font-size:11px}
+h1{font:500 clamp(22px,6vw,34px)/1.1 var(--caps);margin:5px 0 12px;letter-spacing:.035em;text-wrap:balance}
+strong{color:#edb4c8;font:700 13px/1.4 var(--caps);letter-spacing:.09em}
+p{margin:4px 0 14px;text-wrap:pretty}
+#actions{display:grid;gap:7px}
+#actions button{width:100%}
+#actions .primary{background:linear-gradient(110deg,#e1b3712e,#a9705212);border-color:#d9b27b;color:#fff4de}
+#actions .danger{color:#ffb3ac;border-color:#bb635b91}
+footer{margin-top:12px;text-align:center;font-size:10px;color:#b5a7a1}
+details button+button{margin-top:6px}
+dialog{background:#171218;color:inherit;width:min(94vw,540px);max-height:85dvh;overscroll-behavior:contain;border:1px solid #a88160}
+dialog::backdrop{background:#06040ad9}
+dialog form{display:flex;justify-content:space-between;align-items:center}
+dialog summary{justify-content:start}
+dialog strong{display:block}
+@media (orientation:landscape),(min-width:840px){
+  main:not(.previewSystem){grid-template-columns:1fr 1fr;grid-template-rows:auto minmax(0,1fr)}
+  header{grid-column:1/-1}
+  main:not(.previewSystem) section{align-self:center;max-height:100%;padding:0 18px 10px}
+  main:not(.previewSystem) canvas{mask-image:radial-gradient(ellipse,#000 56%,transparent 80%)}
+  h1{font-size:clamp(21px,3.4vw,34px)}
+}
+@media (max-height:520px){
+  body{font-size:16px}
+  #time{margin-top:7px}
+  h1{margin-bottom:6px}
+  #actions{gap:4px}
+}
+/* Share the game's Duo status rail. The picture can extend behind it,
+   but keep controls, captions and the history drawer accessible. */
+main:not(.previewSystem),main.previewSystem{padding-right:max(var(--menu-edge,0px),env(safe-area-inset-right))}
+@media (max-width:460px){
+  header{font-size:9px;padding:0 10px}
+  header button,header a{font-size:11px}
+}
+dialog{max-width:calc(96vw - var(--menu-edge,0px));inset-inline:0 var(--menu-edge,0px);margin-inline:auto}

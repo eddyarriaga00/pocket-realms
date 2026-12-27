@@ -80,6 +80,7 @@ function show(kind,location,stamp,title,speaker,words,progress=0){
   const article=$('article');
   article.classList.remove('fresh');
   requestAnimationFrame(()=>article.classList.add('fresh'));
+  $('section').scrollTop=0;
   window.scrollTo(0,0);
 }
 function cover(){

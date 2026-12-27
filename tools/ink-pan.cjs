@@ -72,6 +72,39 @@ const assert=require('node:assert/strict');
     assert.equal(await layers.count(),3);
     await page.tap('.ch-back');
     await frame('elias');
+    await page.tap('.ch-skip');
+    await page.waitForSelector('#chronicle',{state:'detached'});
+    // The storm can also be read without a running world renderer.
+    await page.evaluate(async()=>{
+      const {openIntro}=await import('./js/eclipse/intro.js');
+      openIntro(()=>{},{replay:true,canon:true});
+    });
+    await frame('incense');
+    for(const name of ['ferry','wards','scar','fish','footsteps']){
+      await page.tap('.ch-next');
+      await frame(name);
+    }
+    await page.tap('.ch-back');
+    await frame('fish');
+    await page.tap('.ch-skip');
+    await page.waitForSelector('#chronicle',{state:'detached'});
+    // A synchronous projection failure must replace the new frame, not
+    // the outgoing one, even if the canvas was the last child.
+    await page.evaluate(async()=>{
+      const {openIntro}=await import('./js/eclipse/intro.js');
+      openIntro(()=>{},{replay:true,canon:true,project:(_,art)=>({
+        page(i){
+          if(!i){art.classList.add('projecting');art.append(document.createElement('canvas'))}
+          else{art.classList.remove('projecting');art.dispatchEvent(new Event('projectionfailed'))}
+        },
+        close(){}
+      })});
+    });
+    await page.waitForSelector('.ch-art.projecting',{state:'attached'});
+    await page.tap('.ch-next');
+    await frame('ferry');
+    await page.tap('.ch-next');
+    await frame('wards');
     console.log('Chronicle photos, back, skip, replay, hero and offline recovery passed');
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

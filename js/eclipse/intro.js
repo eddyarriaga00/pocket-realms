@@ -1,6 +1,6 @@
 import { chronicle } from './prologue.js';
 // The childhood chronicle uses stills staged with the game's cast and scenery.
-// Keep the ink plates for offline visits and the storm's 3D fallback.
+// Storm uses live sets first, then captures of those sets. Ink works offline.
 function photograph(name){
   const image=new Image();
   image.alt='';
@@ -132,7 +132,7 @@ export function openIntro(done,{sfx=()=>{},replay=false,canon=false,avatar=1,pro
   const current=document.getElementById('chronicle');
   if(current)return current;
   const heading=canon?'Before the storm':'Before Chapter One';
-  const d=document.createElement('div');d.id='chronicle';if(!canon)d.className='childhood';d.setAttribute('role','dialog');d.setAttribute('aria-label',heading);
+  const d=document.createElement('div');d.id='chronicle';d.className=canon?'illustrated storm':'illustrated childhood';d.setAttribute('role','dialog');d.setAttribute('aria-label',heading);
   d.setAttribute('aria-modal','true');
   d.innerHTML='<div class="ch-art"></div><div class="ch-bars"><i></i><i></i></div><header><small></small><span class="ch-dots"></span></header>'+
     '<section aria-live="polite"><small class="ch-when"></small><h2></h2><p></p></section><footer><button class="ch-skip">'+(replay?'Close':'Skip')+'</button><button class="ch-back" hidden>Back</button><button class="ch-next">Continue</button></footer>';
@@ -176,12 +176,13 @@ export function openIntro(done,{sfx=()=>{},replay=false,canon=false,avatar=1,pro
   // Warm just the next page. A late download must never replace a newer
   // page after Back, Skip or a rapid tap through the narration.
   const home=Number.isInteger(avatar)&&avatar>=2&&avatar<=6?'home-'+avatar:'home';
-  const shots=['silver','breach','crossing','oath','elias',home];
+  const shots=canon?['incense','ferry','wards','scar','fish','footsteps']:
+    ['silver','breach','crossing','oath','elias',home];
   let ahead;
   function showShot(frame,P,index){
     const image=ahead?.index===index?ahead.image:photograph(shots[index]);
     ahead=null;
-    const current=()=>!closing&&frame===art.lastElementChild;
+    const current=()=>!closing&&frame.isConnected&&!frame.classList.contains('out')&&!art.classList.contains('projecting');
     const fallback=()=>{
       if(current()&&!frame.hasChildNodes())frame.innerHTML=ink(P,index);
     };
@@ -191,7 +192,7 @@ export function openIntro(done,{sfx=()=>{},replay=false,canon=false,avatar=1,pro
       clearTimeout(slow);
       if(!current())return;
       frame.replaceChildren(image);
-      if(index+1<shots.length)ahead={index:index+1,image:photograph(shots[index+1])};
+      if((!canon||!project)&&index+1<shots.length)ahead={index:index+1,image:photograph(shots[index+1])};
     },()=>{clearTimeout(slow);fallback()});
   }
   function page(reread=false){
@@ -206,10 +207,9 @@ export function openIntro(done,{sfx=()=>{},replay=false,canon=false,avatar=1,pro
     frame.className='ch-svg k'+(i%3);
     frame.setAttribute('aria-hidden','true');
     art.append(frame);
-    if(canon)frame.innerHTML=ink(P,i);
-    else showShot(frame,P,i);
-    stage?.page(i);
     if(old){old.classList.add('out');setTimeout(()=>old.remove(),520)}
+    if(stage)stage.page(i);
+    else showShot(frame,P,i);
     d.querySelector('header small').textContent=heading+' · '+(i+1)+' / '+pages.length;
     [...dots.children].forEach((e,k)=>e.className=k<i?'past':k===i?'on':'');
     d.querySelector('.ch-when').textContent=P.when;d.querySelector('h2').textContent=P.title;
@@ -259,11 +259,22 @@ export function openIntro(done,{sfx=()=>{},replay=false,canon=false,avatar=1,pro
   d.tabIndex=-1;
   requestAnimationFrame(()=>{d.classList.add('in');d.focus({preventScroll:true})});
   let stage;
+  // On a renderer failure the canvas is returned to the game. Resume
+  // this exact page without replaying any dialogue or advancing the save.
+  art.addEventListener('projectionfailed',()=>{
+    stage=null;
+    const frame=art.querySelector('.ch-svg:not(.out)');
+    if(!closing&&frame)showShot(frame,pages[i],i);
+  });
   page();
   if(canon&&project)import('../r3d/chronicle.js').then(({projectChronicle})=>{
     if(closing||!d.isConnected)return;
     stage=project(projectChronicle,art,reduced.matches);
     stage.page(i);
-  }).catch(error=>console.warn('Using Chronicle ink plates',error));
+    ahead=null;
+  }).catch(error=>{
+    stage=null;
+    console.warn('Using Chronicle photographs',error);
+  });
   return d;
 }
