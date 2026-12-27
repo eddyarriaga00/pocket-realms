@@ -4,11 +4,11 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
 (async()=>{
   const browser=await webkit.launch({executablePath:process.env.WEBKIT});
   try{
-    const scenarios=['spring','rail','hum','ferry','stale'];
+    const scenarios=['spring','fill','rail','hum','ferry','stale'];
     const selected=process.argv.slice(2);
     for(const id of selected)assert.ok(scenarios.includes(id),'Unknown scenario '+id+'. Set the server via BASE.');
     for(const id of selected.length?selected:scenarios){
-      const p=await browser.newPage({viewport:id==='rail'?{width:435,height:640}:{width:640,height:435},
+      const p=await browser.newPage({viewport:id==='rail'||id==='fill'?{width:435,height:640}:{width:640,height:435},
         hasTouch:true,isMobile:true,serviceWorkers:'block'});
       const errors=[];
       p.setDefaultTimeout(20000);
@@ -22,7 +22,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         const lostForest={campaign:true,edition:1,age:12,step:5,mode:'standard',line:1,
           dialogueStop:rail?'mareCare':'wreck',interlude:!rail,away:id==='ferry',
           seen:stale?{wreck:'steps'}:{mareWater:true},dawn:{intro:1,road:1,trust:{Kasumi:'1'},firstBridge:'mine'}};
-        if(id==='spring'){
+        if(id==='spring'||id==='fill'){
           delete lostForest.line;delete lostForest.dialogueStop;
           Object.assign(lostForest,{interlude:false,cuts:3,seen:{farewell:'wick'}});
           lostForest.dawn.mareAt={x:472.2,y:217.2};
@@ -57,7 +57,9 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
             if(/Burned ferry|Ferry landing|Retreating tide/.test(obj.name))
               meshes.push([obj.name,obj.geometry.attributes.position.count/3]);
           });
-          return {shown,ndc:v.toArray(),meshes};
+          let root=subject;
+          while(root.parent&&root.parent!==scene)root=root.parent;
+          return {shown,ndc:v.toArray(),meshes,yaw:root.rotation.y};
         },{name,point});
         assert.ok(state.shown,name);
         const [x,y,z]=state.ndc;
@@ -70,25 +72,48 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
           await p.waitForTimeout(1200);
           await p.screenshot({path:process.env.SHOTS+'/'+id+'-'+tag+'.jpg'});
         }
+        return state;
       };
       await p.goto((process.env.BASE||'http://127.0.0.1:8203')+'/play.html');
       await start();
-      if(id==='spring'){
+      if(id==='spring'||id==='fill'){
         await move(443.4,213.2);
         await use('Fill');
         await p.waitForSelector('#forestScene:has-text("first frost")');
         assert.equal((await read()).dawn.mareAt,undefined);
+        // Rush straight to the reply, or watch the dip and both knocks.
+        const watch=id==='fill';
+        const mareFrame=async tag=>{
+          const state=await frame('Kasumi muzzle',[0,.04,.1],tag);
+          assert.ok(state.ndc[1]<.7,'Head clear of the page count');
+          assert.ok(Math.abs(state.yaw-Math.atan2(-1.3,8.1))<.001,'Face the spring through both cuts');
+        };
+        if(watch){
+          await p.waitForFunction(()=>performance.now()-document.querySelector('#forestScene').pageStart>=1360);
+          const grip=await p.evaluate(()=>{
+            const {scene,T,chars}=__r3;
+            const pail=scene.getObjectByName('Leather pail');
+            const hero=chars.get(__game.P).ch;
+            const palm=hero.bones['DEF-handR'].localToWorld(new T.Vector3(0,.09,.02));
+            return [pail.visible,palm.distanceTo(pail.localToWorld(new T.Vector3(0,.542,0))),hero.root.position.x];
+          });
+          assert.ok(grip[0]&&grip[1]<.04&&grip[2]<442.5,'Hand on handle, feet outside basin '+grip);
+          if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/fill-dip.jpg'});
+          await p.waitForFunction(()=>document.querySelector('#forestScene').knocks===2);
+          await mareFrame('knock');
+        }
         await next();
-        await frame('Kasumi muzzle',[0,.04,.1],'reply');
-        await p.setViewportSize({width:435,height:640});
+        await mareFrame('reply');
+        assert.equal(await p.evaluate(()=>!!__r3.scene.getObjectByName('Leather pail')?.visible),false);
+        await p.setViewportSize(watch?{width:640,height:435}:{width:435,height:640});
         await p.reload();await start();
-        await frame('Kasumi muzzle',[0,.04,.1],'resumed');
+        await mareFrame('resumed');
         assert.match(await p.innerText('#forestScene p'),/white flame/);
         await next();
         await p.waitForSelector('#quest:has-text("near side")');
         assert.equal((await read()).seen.mareWater,true);
         assert.deepEqual(errors,[]);
-        console.log('spring passed');await p.close();continue;
+        console.log(id,'passed');await p.close();continue;
       }
       if(id==='rail'||id==='hum'){
         assert.equal((await read()).dawn.mareAt,undefined);

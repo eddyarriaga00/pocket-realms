@@ -245,11 +245,13 @@ export function charcoalProgress(seconds,still){
 export function springShot(index,seconds,mare,still){
   const cut=index===0&&!still&&seconds>=3.2;
   if(index===0&&!cut)return {
-    key:'wash',at:{x:443.4,y:213.2},dist:3.05,yaw:.46,pitch:.51,y:.34,
-    snap:true,action:'wash',elapsed:seconds
+    key:'wash',at:{x:442.82,y:213.2},dist:2.65,yaw:.18,pitch:.31,y:.53,
+    snap:true,action:'wash',elapsed:seconds,
+    dip:still?1:Math.sin(Math.PI*Math.min(1,seconds/3))**2
   };
   return {key:cut?'rail-knocks':'rail-answer',at:{x:mare.x,y:mare.y},
-    dist:cut?4.4:3.35,yaw:cut?-.69:.6,pitch:cut?.24:.15,y:.78,
+    dist:cut?4.4:3.75,yaw:cut?-.84:.65,pitch:cut?.24:.15,y:cut?.86:1.02,
+    mareYaw:Math.atan2(443.4-mare.x,213.2-mare.y),
     snap:true,action:cut?'knock':'listen',elapsed:cut?seconds-3.2:seconds};
 }
 

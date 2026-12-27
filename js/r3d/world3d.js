@@ -3614,6 +3614,7 @@ export async function createR3D(G) {
     horseGrade(kumo,x,y,kumo.yaw,dt);
   }
   let admission, collegePerformance, collegeShot, railPerformance, mare=null,mareHead=0,rinsePail,tin;
+  const pailGrip=gripFrame(.91,-.42,0,-.42,-.91,0),pailHand=new T.Vector3(),pailPole=new T.Vector3(-.28,-1,.42);
   function springAction(shot){
     const recipe=shot?.action==='recipe';
     if(recipe&&!tin){
@@ -3637,22 +3638,31 @@ export async function createR3D(G) {
     const wash=shot?.action==='wash';
     if(wash&&!rinsePail){
       rinsePail=springPail();
+      rinsePail.material.userData.keepOpaque=true;
+      rinsePail.scale.setScalar(.82);
       scene.add(rinsePail);
     }
     if(rinsePail)rinsePail.visible=wash;
     if(wash){
-      const t=G.gentle?1:Math.min(1,shot.elapsed/3);
-      const dip=Math.sin(Math.PI*t);
-      rinsePail.position.set(443.64-.18*dip,gy(443.4*TS,213.2*TS)+.44-.22*dip,213.42);
-      rinsePail.rotation.z=.13+dip*.69;
+      const dip=shot.dip??1; // A cached director may only supply elapsed time.
+      // Stage beside the stone rim independently of which side targeted Fill.
+      // Leave the player's actual position untouched for skips and restores.
+      const ch=chars.get(G.P)?.ch,y=gy(443.4*TS,213.2*TS);
+      // Tip over the curb before lowering the lip through the surface.
+      pailHand.set(442.69+.07*dip,y+.87-.315*dip*dip,213.3);
+      rinsePail.rotation.z=.045+.975*dip;
+      rinsePail.position.set(0,-.542*.82,0).applyQuaternion(rinsePail.quaternion).add(pailHand);
+      if(ch)holdAt(ch,'R',pailHand,pailGrip,pailPole,1,.78);
     }
-    if(mare?.root.visible&&(shot?.action==='knock'||shot?.action==='listen')){
+    if(mare?.root.visible&&shot?.mareYaw!=null){
       const t=shot.elapsed;
       const strike=shot.action==='knock'&&!G.gentle
         ? Math.sin(Math.PI*clamp((t% .48)/.31))*(t<.96?1:0) : 0;
       mare.legs[0].rotation.x-=strike*.86;
       // Listening interrupts grazing. Set the shot in absolute angles,
       // independent of the pose the player approached from.
+      mare.root.rotation.y=mare.yaw=shot.mareYaw;
+      mareHead=0;
       mare.neck.rotation.x=-.07*strike;
       mare.head.rotation.x=.83;
     }
@@ -4633,7 +4643,10 @@ export async function createR3D(G) {
     const stitches=collegeShot?.action==='stitches';
     const bandaging=collegeShot?.action==='splint';
     const cartScene=collegeShot?.action==='cart';
-    const me = speaking?person(P,pl,P.x,P.y,Math.atan2(collegeShot.side*.96,-.16),dt,{
+    const me = shot?.action==='wash'?person(P,pl,442.42*TS,213.2*TS,Math.PI/2,dt,{
+      snap:40,still:true,unarmedScene:true,weapon:'fist',pitch:.18,
+      look:heroLook.set(443.18,gy(443.4*TS,213.2*TS)+.37,213.31)
+    }):speaking?person(P,pl,P.x,P.y,Math.atan2(collegeShot.side*.96,-.16),dt,{
       snap:40,still:true,listening:true,unarmedScene:true,weapon:'fist',
       look:heroLook.set(P.x/TS+collegeShot.side*.96,gy(P.x,P.y)+houseCast[collegeShot.speaker].height,P.y/TS-.16)
     }):collegeShot?.action==='admission'?
@@ -7034,6 +7047,7 @@ export async function createR3D(G) {
     // The shore, stable and ford share the same reflected sky. Set the
     // near light by shot, without changing the mobile light count.
     const outdoorFill=storyCamera?.id==='cine-road-ring'?1.14:storyCamera?.rail?2.8:
+      storyCamera?.mareYaw!=null?1.72:storyCamera?.action==='wash'?1.6:
       storyCamera?.action==='arrival'?1.37:storyCamera?.action==='cart'?1.82:storyCamera?.action==='steady'?2.05:storyCamera?.action==='crossing'?1.87:storyCamera?.action==='splint'?1.54:
       (storyCamera?.action==='stitches'||storyCamera?.action==='ferry') ? .76 : 0;
     // Bring the existing fill down to eye level for the last exchange.

@@ -157,6 +157,10 @@ assert.equal(springShot(0,1,mare,false).action,'wash');
 assert.equal(springShot(0,4,mare,false).action,'knock');
 assert.equal(springShot(0,4,mare,true).action,'wash');
 assert.equal(springShot(1,0,mare,false).action,'listen');
+assert.equal(springShot(0,0,mare,false).dip,0);
+assert.equal(springShot(0,1.5,mare,false).dip,1);
+assert.equal(springShot(0,4,mare,true).dip,1);
+assert.equal(springShot(1,0,mare,true).mareYaw,springShot(0,4,mare,false).mareYaw);
 console.log(pages,'trail pages and spring cuts passed');
 for(const [part,actions] of [['firstMare',['graze','offer']],['mareCare',['drink','burr']],['railHome',['brush']]]){
   actions.forEach((action,index)=>{
