@@ -131,6 +131,7 @@ const assert=require('node:assert/strict');
         await page.reload();
         await page.tap('#start.ready #tapGo');
         await page.tap('#forestScene.choice footer button:has-text("Leo")');
+        await page.tap('#forestScene footer button:has-text("The following winter")');
         await page.waitForSelector('#forestScene',{state:'detached'});
         // Start one step from the south edge and walk out under normal controls.
         await page.evaluate(()=>Object.assign(__game.P,{x:416.5*16,y:207.98*16}));

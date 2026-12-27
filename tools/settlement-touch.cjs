@@ -450,6 +450,7 @@ const assert=require('node:assert/strict');
       await p.evaluate(()=>window.renderShot());
       await next();await next();
       if(label==='Unfold')await next();
+      if(label==='Mend'||label==='Trace')await next();
       assert.equal(await p.evaluate(()=>__game.P.stats.lostForest.age),age);
     }
     await spot(414.5,196.5);

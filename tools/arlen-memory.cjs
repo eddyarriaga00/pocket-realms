@@ -50,6 +50,7 @@ const base=process.env.BASE||'http://127.0.0.1:8203';
       await p.locator('#forestScene footer button').first().tap();
       await p.locator('#forestScene footer button').filter({hasText:/Carve/}).tap();
       await p.waitForFunction(()=>__game.P.stats.lostForest.age===14);
+      await p.locator('#forestScene footer button').filter({hasText:/Next summer/i}).tap();
     }
     const before=await read(),trust=Number(before.dawn.trust?.[name]||0);
     assert.equal(before.seen.handle,school?true:'pair');
