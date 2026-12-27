@@ -104,8 +104,9 @@ export function restoreWinter(f){
   if(w.active||w.index>0||w.step>0||w.beat>0)f.cuts=3;
 }
 function winterHint(a,w){
-  if(!a.answer||!w.beat)return a.hint;
-  return 'Next: '+a.choices[a.answer[w.beat]]+' ('+(w.beat+1)+'/'+a.answer.length+'). '+a.hint;
+  if(!a.answer)return a.hint;
+  const beat=w.beat??0;
+  return 'Next: '+a.choices[a.answer[beat]]+' ('+(beat+1)+'/'+a.answer.length+'). '+a.hint;
 }
 export function winterGoal(f){
   const w=f?.winter;
@@ -157,13 +158,19 @@ export function advanceWinter(f,input){
   if(a.answer){
     if(input!==a.answer[w.beat]){
       w.beat=0;
-      return a.site==='still'?'The tea boils over. Start with the root.':a.site==='loom'?'A slipped thread. Start the row again.':'A sour note. Play the call from the start.';
+      const first=a.choices[a.answer[0]];
+      if(a.site==='still')return 'The tea boils over. Start with the root.';
+      return (a.site==='loom'?'A slipped thread.':'A sour note.')+' Start again with '+first+'.';
     }
     if(++w.beat<a.answer.length)return a.choices[input]+' · '+w.beat+' / '+a.answer.length;
   }
   w.beat=0;
   const q=quests[w.index];
-  if(++w.step<q[2].length)return q[2][w.step].hint;
+  if(++w.step<q[2].length){
+    if(a.site==='chimes')return w.index===6?'The warning carries across the ford.':'The last note fades into the trees.';
+    if(a.site==='loom')return a.verb==='Twist'?'The wick holds its shape.':'The stitches hold.';
+    return q[2][w.step].hint;
+  }
   w.index++;
   w.active=false;
   w.step=0;

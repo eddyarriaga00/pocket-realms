@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 (async()=>{
   const browser=await webkit.launch({executablePath:process.env.WEBKIT});
   try{
-    for(const term of [false,true]){
+    for(const term of process.argv.includes('--winter')?[false]:[false,true]){
       const p=await browser.newPage({viewport:term?{width:435,height:640}:{width:640,height:435},
         isMobile:true,hasTouch:true,serviceWorkers:'block'});
       p.setDefaultTimeout(25000);
@@ -55,16 +55,31 @@ const assert=require('node:assert/strict');
         await p.waitForSelector('body.forestPath #quest:has-text("Next: Ice")');
         await p.waitForFunction(()=>!__game.G3.enemies.some(e=>e.great));
         const tap=label=>p.tap(':is(#bUse,#useMore button):has-text("'+label+'")');
+        const checkNotice=async text=>{
+          await p.waitForSelector('#toast.on:has-text("'+text+'")');
+          assert.deepEqual(await p.evaluate(()=>{
+            const t=document.querySelector('#toast').getBoundingClientRect();
+            const controls='.pframe,#quest,#bFocus,#bPhone,#bRide,#bUse,#useMore button,#siteBanner';
+            return [...document.querySelectorAll(controls)].filter(el=>{
+              const b=el.getBoundingClientRect();
+              return Math.min(t.right,b.right)>Math.max(t.left,b.left)&&
+                Math.min(t.bottom,b.bottom)>Math.max(t.top,b.top);
+            }).map(el=>el.id||el.className||el.innerText);
+          }),[],'Winter feedback must leave the objective and controls clear');
+        };
         await tap('Amber'); // wrong, restart the tune only
         assert.equal((await winter()).beat,0);
         await p.setViewportSize({width:568,height:320});
         await p.waitForTimeout(450);
+        await checkNotice('sour note');
+        await p.waitForSelector('#storyHint:has-text("Next: Violet (1/4)")');
         await shot('compact-chimes');
         assert.ok(await p.evaluate(()=>[...document.querySelectorAll('#useMore button,#bUse')].every(b=>{
           const r=b.getBoundingClientRect();return b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
         })));
         await tap('Violet');await tap('Ice');
         assert.equal((await winter()).beat,2);
+        await checkNotice('Ice');
         await p.setViewportSize({width:435,height:640});
       }
       await p.reload();await start();

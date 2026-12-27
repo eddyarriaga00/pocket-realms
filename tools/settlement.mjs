@@ -189,7 +189,7 @@ for(const [index,step,answer] of [[1,2,[0,1,2]],[2,1,[1,0,1]]]){
   assert.equal(f.cuts,3);
   for(const [beat,input] of answer.entries()){
     assert.equal(f.winter.beat,beat);
-    if(beat)assert.ok(winterNotes(f).includes('Next: '+winterGoal(f).choices[input]));
+    assert.ok(winterNotes(f).includes('Next: '+winterGoal(f).choices[input]));
     advanceWinter(f,input);
     f.winter=JSON.parse(JSON.stringify(f.winter));
     restoreWinter(f);
@@ -225,8 +225,9 @@ for(const later of [{away:true},{age:16,step:14},{age:18,step:21,done:true,colle
   restoreWinter(f);
   assert.equal(winterSupplies(f),'');
   assert.match(winterGoal(f).hint,/^Next: Ice/);
-  advanceWinter(f,0);
+  assert.match(advanceWinter(f,0),/Start again with Violet/);
   assert.equal(f.winter.beat,0);
+  assert.match(winterGoal(f).hint,/^Next: Violet/);
   for(const choice of [2,1,2,0]){
     advanceWinter(f,choice);
     restoreWinter(f);

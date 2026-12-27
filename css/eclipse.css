@@ -1847,6 +1847,15 @@ main.previewSystem{
     & :is(b,small) {grid-column:1}
   }
 }
+/* Give winter feedback the space between the life bars and camera tools.
+   Keep it there through the final tap, when the station controls disappear. */
+@media (orientation:landscape) and (max-height:450px) and (max-width:690px) {
+  body.r3d.forestPath #hud #noticeStack > #toast.winterNotice {
+    box-sizing:border-box;left:53%;top:calc(var(--st,0px) + 5px);
+    width:max-content;max-width:25vw;padding:5px 4px;transform:translateX(-50%);
+    line-height:1.2;background:#0a090ee8;overflow-wrap:anywhere
+  }
+}
 #journal .winterSupplies .jbtn{display:block;width:100%;min-height:44px;margin-top:6px}
 
 /* Quiet visits to the empty cottage. Leave food, medicine, movement,

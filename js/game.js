@@ -1132,7 +1132,14 @@ applyUi();
 function shake(a, dirA = null, k = 0) { if (SET.steady || SET.reduceMotion) return; if (!SET.shake) { a *= 0.25; k *= 0.25; } trauma = Math.min(1, trauma + a); if (dirA !== null) { kick.x += Math.cos(dirA) * k; kick.y += Math.sin(dirA) * k; } }
 function stop(s) { hitStop = Math.max(hitStop, s); }
 let toastT = 0;
-function toast(msg, ms = 2800) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms * (SET.longMessages ? 2 : 1)); }
+function toast(msg, ms = 2800, winterNotice = false) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.toggle('winterNotice',winterNotice===true);
+  t.classList.add('on');
+  clearTimeout(toastT);
+  toastT = setTimeout(() => t.classList.remove('on'), ms * (SET.longMessages ? 2 : 1));
+}
 function chat(name, msg, cls = '') {
   // College already displays these in the field book, margin and notice
   // stack. Keep speech and warnings legible while rewards are arriving.
@@ -1824,6 +1831,9 @@ function siteTick(dt) {
   const f = P.stats.lostForest; if (!f || f.line != null || overlayOpen() || document.getElementById('chapCard') || document.getElementById('forestScene') || document.getElementById('childGame') || document.getElementById('siteBanner') || document.querySelector('#subs .line')) return;
   if (G3.storm||windowLanding||f.step===2&&f.household?.escape) return; /* nobody reads a signpost while they are being followed */
   const b = childActive() ? childBeat() : null; if (b && (b.asElias || b.kind === 'card' || b.hunter)) return;
+  // The stream bridge shares its discovery radius with the chimes. Wait
+  // until the player has finished so its bell cannot interrupt the tune.
+  if(curUse?.sequence||$('#toast').matches('.winterNotice.on'))return;
   const seen = f.sites ??= {};
   for (let i = 0; i < SITES.length; i++) { const S = SITES[i]; if (seen[i] || Math.hypot(P.x / T - S[1], P.y / T - S[2]) > S[3]) continue; seen[i] = 1; siteBanner(S[0], S[4]); sfx('bell'); break; }
 }
@@ -3605,7 +3615,8 @@ function completeWinter(input){
   burst(a.x,a.y-13,'#ffe496',12,32,.34);
   if(a.site==='chimes')sfx(['amberChime','iceChime','violetChime'][input]);
   else sfx(finished?'quest':'ui');
-  toast(message,finished?4200:2200);
+  document.getElementById('siteBanner')?.remove();
+  toast(message,finished?4200:2200,true);
   refreshWinter();
 }
 function nearBasket(){
@@ -10044,6 +10055,7 @@ function renderUsePrompt(){
   // (eating has its own quick slot, so the action button only shows when there is something in reach: an icon, a verb and what it acts on)
   { const a = useAction(); curUse = a; const idle = a.k === 'Eat', L = useLabel(a), key = a.k + '|' + L.join('|'); if (key !== lastUse) { useMoreT=0; const b = $('#bUse'), was = !b.classList.contains('idle'); lastUse = key;
     document.body.classList.toggle('threadWait',a.k==='Look back'&&!!a.forest&&!!P.stats.lostForest?.household?.slack);
+    if(a.sequence&&!b.classList.contains('winterSequence'))tracker.replay();
     b.classList.toggle('winterSequence',!!a.sequence);
     b.classList.toggle('storyMemory',!!optionalMemory(a));
     b.classList.toggle('cottageEntry',a.chapterRoom==='keeperHome'&&!!P.stats.lostForest?.seen?.measure);
@@ -10237,7 +10249,7 @@ function hud(dt) {
   else if (WB.fight) { hudNodes.bossHp.style.width = WB.hpK * 100 + '%'; const S = WB.shieldInfo, ph = WB.phase, sub = S ? `${EL[S.el].name.toUpperCase()} SHELL · ${EL[SHIELD_WEAK[S.el]].name} breaks it` : ph === 'rise' ? 'SMASH THE PYLONS' : 'CORE EXPOSED'; const sm = $('#bossbar small'); if (sm.textContent !== sub) { sm.textContent = sub; sm.style.color = S ? EL[S.el].col : ''; } }
   questElapsed+=dt;
   if ((hudT -= dt) > 0) return; hudT = 0.25; jobsTick(); npcTick();
-  if(tracker.phase&&tracker.phase!=='compact'){
+  if(tracker.phase&&tracker.phase!=='compact'&&!curUse?.sequence){
     tracker.tick(questElapsed,SET.longMessages,paused||(hudFocused&&subtitles.childElementCount>0)||!!hearthVoice.parentNode||P.dead||document.hidden||
       document.body.matches('.scene,.cut,.catching,.cinePage,.huntCine,.chapcard,.breachFarewell,.birchSignal,.inInsert,.threadWait,.boss,.menu-open,.photo'));
   }
