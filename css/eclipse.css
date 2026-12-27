@@ -609,7 +609,7 @@ body.r3d #journal .jnow{background:linear-gradient(180deg,rgba(217,138,184,.1),r
 body.r3d #journal .jnow small,body.r3d #journal :is(.jact,.jsec,.jlog b,.jtask em){color:#d98ab8;font-family:Cinzel,Georgia,serif;letter-spacing:.14em}
 body.r3d #journal .jnow h3{font:400 15px/1.5 'EB Garamond',Georgia,serif;color:#a8a29b}
 body.r3d #journal .jnow h3 em{font:600 21px/1.2 Cinzel,Georgia,serif;letter-spacing:.04em;color:#e9e3d8}
-body.r3d #journal #jBody :is(p,.jq,.jtask small,.jby,.jempty,.jlog span){font-family:'EB Garamond',Georgia,serif;font-size:16px;color:#cfc8bd}
+body.r3d #journal #jBody :is(p,.jq,.jtask small,.jby,.jempty,.jlog span):not(:where(.harePlate p,.larchPlate p)){font-family:'EB Garamond',Georgia,serif;font-size:16px;color:#cfc8bd}
 body.r3d #journal #jBody :is(.jtask b,.jentry h3){font-family:'EB Garamond',Georgia,serif;color:#e9e3d8}
 body.r3d #journal .jentry>summary{color:#d98ab8;font:600 14px/1.4 Cinzel,Georgia,serif;letter-spacing:.06em}
 body.r3d #journal :is(.jtask i,.jpin,.meet,.jbtn){background:rgba(233,227,216,.06);color:#e9e3d8;border:1px solid rgba(233,227,216,.34);border-radius:0}

@@ -188,7 +188,7 @@ export function objective(f){
     hint:'Return to the lamp south of the cottage to finish the memory of that morning.'};
   if(f.dawn&&f.step===4)return {...trail[4],...lampPaving,hint:'Leave Elias’s tea by the lamp for the next traveller.'};
   if(f.edition===1&&f.step===0&&f.seen?.snare)return {...trail[0],title:'Light the wayside lamp',
-    hint:f.seen.snare==='free'?'The hare bolted west, for home. Follow it down the hunting path to the dark lamp.':'Follow the frozen tracks west along the hunting path to the lamp. Tap Light.'};
+    hint:f.seen.snare==='free'?'The hare bolted west, for home. Follow it down the hunting path to the dark lamp.':f.seen.snare==='track'?'Follow the frozen tracks west along the hunting path to the lamp. Tap Light.':'Take the hunting path west to the lamp. Choose Light.'};
   if(f.step===19&&f.sealed)return {...trail[19],title:'The ward holds',hint:'Choose Seal at the red school post to finish the practical with Sen.'};
   if(sealReady(f))return {...yard,title:'Cut the last thread',hint:'Return to the red school post. Tap Attack or press J to seal the ward.'};
   if(awakening(f))return {...trail[3],title:'Cut the shadow · Attack',hint:'Tap Attack or press J to break free. There is no time limit.'};

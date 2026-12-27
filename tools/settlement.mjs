@@ -440,3 +440,20 @@ for(const farewell of [true,undefined,'wick','wrist']){
 for(const [step,escapeItem,wrong] of [[5,'mitten',/mitten/],[8,'scarf',/scarf/]]){
   assert.doesNotMatch(roadLine({...start(),step,line:1,household:{response:'help',escapeItem}})[2],wrong);
 }
+
+// An old completion flag is not an answer. Echo only a recorded promise
+// while the player waits with Elias's second cup.
+for(const farewell of ['wick','wrist',true])for(const promise of ['light','home',true]){
+  const f={...start(),cuts:0,line:0,seen:{farewell},promise};
+  const text=roadLine(f)[2];
+  assert.equal(text.includes('white flame'),farewell==='wick');
+  assert.equal(text.includes('wrist'),farewell==='wrist');
+  assert.equal(text.includes('got home'),promise==='home');
+  assert.equal(text.includes('I kept the lamp lit'),promise==='light');
+}
+{
+  const f={...start(),dawn:{firstBridge:true},seen:{eastTrack:true},study:true,winter:{index:8,gift:true}};
+  assert.doesNotMatch(memories(f),/bridge drawings|anatomy notes|short steps|chisel marks/);
+  assert.doesNotMatch(passage(f).lines.flat().join(' '),/rice|flour|chisel/);
+  assert.doesNotMatch(winterNotes(f),/covered basket|packed both|left a roll/);
+}

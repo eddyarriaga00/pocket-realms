@@ -9841,10 +9841,12 @@ function studySample(e){
   const sample=e.target.closest('[data-larch]');
   if(sample){
     const seen=P.stats.lostForest?.seen,plate=sample.closest('.larchPlate');
-    if(!plate||seen?.larch!=='sketch')return;
+    // A partial notebook can have the rubbing without a named answer.
+    if(!plate||!seen?.larch||seen.larch==='pitch')return;
     const reply=plate.querySelector('[role=status]');
     if(sample.dataset.larch==='bracket'){
       reply.textContent='The shelf crumbles between my fingers. I need something that will stick.';
+      reply.scrollIntoView({block:'nearest',behavior:'instant'});
       sfx('page');return;
     }
     seen.larch='pitch';save(true);sfx('rind');

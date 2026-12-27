@@ -121,12 +121,12 @@ export function memories(f){
     ...bondNotes(f),
     m.larch&&(m.larch==='pitch'?'Elias showed me where the larch keeps its spare glue.':'I made a rubbing of the split larch.'),
     m.waymark&&'Two stars on the back of our last marker. I made the crooked one when I was seven.',
-    m.snare&&(m.snare==='free'?'I opened the loop and let the hare go.':'I lifted the wire without breaking the trail.'),
+    m.snare&&(m.snare==='free'?'I opened the loop and let the hare go.':m.snare==='track'?'I lifted the wire without breaking the trail.':'I found a hare in the last snare.'),
     typeof f.dawn?.bridgeReply==='boolean'&&(f.dawn.bridgeReply?
       'I knocked twice on the bridge. Elias heard me over the rain. So did the Hunter.':
       'Elias called for two knocks on the bridge. The bell rang before I could give him both.'),
-    f.bell&&(f.bell==='read'?'Elias moved my bell. He scratched a warning inside the rim.':'If the bell rings, take the north window. Run to the birches.'),
-    f.dawn?.firstBridge&&!m.wreck&&!m.railHome&&f.step<=5&&(f.dawn.firstBridge==='mine'?'Elias drew stairs beside the burned ferry. Look for chisel marks.':'Two children made it home without a boat. Look for short steps by the water.'),
+    (f.bell==='remember'||f.bell==='read')&&(f.bell==='read'?'Elias moved my bell. He scratched a warning inside the rim.':'If the bell rings, take the north window. Run to the birches.'),
+    (f.dawn?.firstBridge==='mine'||f.dawn?.firstBridge==='home')&&!m.wreck&&!m.railHome&&f.step<=5&&(f.dawn.firstBridge==='mine'?'Elias drew stairs beside the burned ferry. Look for chisel marks.':'Two children made it home without a boat. Look for short steps by the water.'),
     m.measure&&'Elias measured twelve winters on the red post.',
     typeof f.dawn?.sillReply==='boolean'&&(f.dawn.sillReply?
       'I knocked twice on the sill. Elias said, “There you are.”':
@@ -135,10 +135,10 @@ export function memories(f){
     m.farewell==='wick'&&'The last thread between us burns in the lamp.',
     f.awakened&&'I cut through the shade’s attack. There’s no limit to how strong Eclipse can grow.',
     f.keepsake&&({bell:'I kept the brass bell from my blanket. It stirs when something hunts nearby.',thread:f.dawn?'I kept Elias’s measuring spool.':'I kept Elias’s measuring thread. One knot, one span.',book:'I kept the anatomy book. The spine has been mended twice.'})[f.keepsake],
-    f.dawn&&f.study&&(f.study==='healing'?'I took the anatomy notes.':'I packed the bridge drawings.'),
+    f.dawn&&(f.study==='bridge'||f.study==='healing')&&(f.study==='healing'?'I took the anatomy notes.':'I packed the bridge drawings.'),
     !f.dawn&&f.study&&(f.study==='healing'?'Three winters studying how to set a broken arm. Always check the fingers.':'Three winters learning how much weight a bridge can bear. Count the people on it, too.'),
     f.study&&'A pear, cut through the skin without spilling a drop.',
-    f.promise&&(f.promise==='light'?'I promised Elias I would keep the lamp lit.':'I told Elias he gave me a home.'),
+    (f.promise==='home'||f.promise==='light')&&(f.promise==='light'?'I promised Elias I would keep the lamp lit.':'I told Elias he gave me a home.'),
     m.mareCare&&(m.mareCare==='hum'?'Kasumi settled when I hummed Lily’s song.':m.mareCare==='palm'?'Kasumi leaned her whole weight into my palm.':'I picked a burr out from under Kasumi’s strap.'),
     m.wreck&&(m.wreck==='steps'?'I copied the ferry steps for Amelia.':m.wreck==='tide'?'I marked the tide for Daniel.':'I saw the old ferry at low tide.'),
     m.safeRoad&&'We took the west road together. Six of us.',
@@ -185,12 +185,15 @@ export function memories(f){
     m.dispatch&&(m.dispatch==='sound'?'I reported two knocks beneath the school.':m.dispatch==='line'?'I reported a shadow without a body.':'Sen sent my field report to the city register.'),
     f.college&&'Aetheris paid my tuition, lodging and books. The school sent me to Ilsa.'
   ].filter(Boolean);
-  return '<details class="jentry"><summary>My notebook · '+notes.length+'</summary>'+(m.snare?harePlate(m.snare==='track'):'')+(m.larch?larchPlate(m.larch==='pitch'):'')+notes.reverse().map(n=>'<p>'+n+'</p>').join('')+'</details>';
+  return '<details class="jentry"><summary>My notebook · '+notes.length+'</summary>'+(m.snare?harePlate(m.snare):'')+(m.larch?larchPlate(m.larch==='pitch'):'')+notes.reverse().map(n=>'<p>'+n+'</p>').join('')+'</details>';
 }
 
 // A pocket field guide in two inks. Its plate records the route chosen at
 // the snare, so returning readers see the same evidence without a new flag.
-function harePlate(tracked){
+function harePlate(choice){
+  // Some old markers mean only that the stop was completed. Keep the
+  // field sketch available without assigning either path to the player.
+  const tracked=choice==='track',known=tracked||choice==='free';
   const bounds=(x,y,r)=>`<g transform="translate(${x} ${y}) rotate(${r})" fill="currentColor">
     <ellipse cx="-5" cy="-3" rx="2.2" ry="5"/><ellipse cx="5" cy="-3" rx="2.2" ry="5"/>
     <ellipse cx="-2" cy="6" rx="1.7" ry="2.3"/><ellipse cx="2" cy="10" rx="1.7" ry="2.3"/>
@@ -215,8 +218,8 @@ function harePlate(tracked){
           `<path d="M175 103l-8-22 11 13 4-29 3 27 14-13-11 24m-7-49 3-11 2 14 5-8" stroke="#57472d" fill="none"/>`}
       </g>
     </svg>
-    <figcaption>Snow hare · ${tracked?'By the lamp':'East verge'}</figcaption>
-    <p>${tracked?'Two long prints, two small ones. The long ones land ahead. I followed them to the lamp. Only my boots left black ice.':'It made for the grass. Its ears turned back toward the cottage before I heard a thing.'}</p>
+    <figcaption>Snow hare · ${!known?'Last snare':tracked?'By the lamp':'East verge'}</figcaption>
+    <p>${!known?'Two long prints, two small ones. The long ones land ahead.':tracked?'Two long prints, two small ones. The long ones land ahead. I followed them to the lamp. Only my boots left black ice.':'It made for the grass. Its ears turned back toward the cottage before I heard a thing.'}</p>
     <p class="keeperHand">“If you lose the trail, look where it was listening.” — Elias</p>
   </figure>`;
 }

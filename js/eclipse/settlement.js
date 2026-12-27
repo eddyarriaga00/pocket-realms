@@ -139,7 +139,7 @@ export function settlementStop(f){
         const {x,y}=f.dawn.mareAt;
         if(Math.hypot(x-hitch.x,y-hitch.y)>2.25)return callHome;
       }
-      if(stage===ferry&&f.dawn.firstBridge){
+      if(stage===ferry&&(f.dawn.firstBridge==='mine'||f.dawn.firstBridge==='home')){
         const clue=f.dawn.firstBridge==='mine'?'You run a fingernail along a chisel mark. These are the steps Elias drew in the flour.':'You walk two fingers down the steps, just as Elias did on his map. Each step fits a child’s stride.';
         return {...ferry,lines:[
           ['river','Two grains of rice','As the tide goes out, you spot a path below the ferry post. On his flour map, Elias put two grains of rice here. One for each child.'],
@@ -224,10 +224,12 @@ export function roadLine(f){
   switch(f.step){
     case 5:return [
       ['tea','Two cups','You fill two cups to the blue line. '+(f.child?.said?.turnedCup?
-        'You turn the chipped rim away from him, just as you did at seven. His tea goes cold.':
+        'You turn the chipped rim away from him, just as you did at seven. You wait.':
         'You wait for Elias to ask for his. The kettle goes quiet.')+
-        (m.farewell==='wick'?' Outside, the lamp burns with a white flame.':'')+
-        (f.promise==='home'?' “I got home, Elias,” you whisper.':'')+
+        (m.farewell==='wick'?' Outside, the lamp burns with a white flame.':
+          m.farewell==='wrist'?' You feel the thread on your wrist.':'')+
+        (f.promise==='home'?' “I got home, Elias,” you whisper.':
+          f.promise==='light'?' “I kept the lamp lit, Elias.”':'')+
         (f.household?.peel===3?' Your fingers still smell of orange peel.':'')],
       ['home','Lily',((witness?witness==='Lily':h.escapeItem==='mitten')?
         '“You kept my mitten. Remember how we counted in the cellar?':'“Mum and Dad went south for medicine.')+

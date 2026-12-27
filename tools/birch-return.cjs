@@ -65,13 +65,13 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     else if(name==='tea'||name==='west'||name==='captions'){
       Object.assign(f,{step:4,awakened:true,defeated:true,seen:{...seen,measure:true,farewell:'wick'}});
       if(name==='captions'){
-        f.step=5;f.line='0';
+        f.step=5;f.line='0';f.seen.farewell='wrist';
         localStorage.setItem('pocketrealms.settings',JSON.stringify({largeText:true,reduceMotion:true,contrast:true}));
         localStorage.setItem('pocketrealms.focusHud','1');
       }
       if(name!=='tea'){
         f.household={response:'freeze',escapeItem:'mitten',peel:3};
-        f.promise='home';
+        f.promise=name==='captions'?'light':'home';
         f.child={done:true,said:{turnedCup:true,lastSupper:'rag'}};
       }
     }
@@ -192,6 +192,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         assert.ok(bounds[0]>=71&&bounds[1]>24&&bounds[2]>=0,id+' margins '+bounds);
       };
       await frame('cups',false);
+      assert.match(await page.innerText('#forestScene p'),/thread on your wrist.*I kept the lamp lit/);
       await page.setViewportSize({width:640,height:435});await frame('wide',false);
       await next();await frame('offer',true);
       await page.setViewportSize({width:435,height:640});await reload();await frame('reply',true);

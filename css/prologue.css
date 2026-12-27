@@ -340,8 +340,8 @@ body:has(#keeperBook[data-watch][open]) :is(#hud,#ui){visibility:hidden}
 }
 :is(.harePlate,.larchPlate) {
   margin:10px 0 14px;padding:5px 9px 10px;border-radius:4px;color:#502c1c;
-  background:linear-gradient(113deg,#c77fad,#efbddd 22%,#e9afd4 65%,#d388b7);
-  box-shadow:inset 0 0 16px #7c2e5f40,0 2px 5px #0003;
+  background:linear-gradient(113deg,#cfaa7c,#f3dfbb 22%,#efd5a8 65%,#debb8d);
+  box-shadow:inset 0 0 16px #70432440,0 2px 5px #0003;
 }
 :is(.harePlate,.larchPlate) svg {display:block;width:100%;max-width:340px;margin:auto}
 :is(.harePlate,.larchPlate) figcaption {font:700 11px/1.5 Georgia,serif;letter-spacing:.11em;text-transform:uppercase;text-align:center}
@@ -446,10 +446,14 @@ body.r3d.forestPath #btns :is(#bUse.hot,#useMore button):focus-visible{outline:2
   body.r3d.forestPath.lefty #btns.notchChoice #useMore{left:137px}
 }
 
+.larchPlate [role=status] {scroll-margin-block:10px}
+@media (orientation:landscape) and (max-height:480px) {
+  #journal .larchPlate svg {max-height:30vh}
+}
 .larchPlate .samples {display:flex;gap:6px;margin:10px 2px 4px;flex-wrap:wrap}
 .larchPlate .samples button {
   flex:1 1 88px;min-height:44px;padding:7px 4px;border:1px solid #401f12;
-  border-radius:5px;background:#512c1d;color:#faceea;font:600 15px/1.25 Georgia,serif
+  border-radius:5px;background:#512c1d;color:#ffecd1;font:600 15px/1.25 Georgia,serif
 }
 body.largeText .larchPlate .samples button {font-size:18px}
 .larchPlate button:focus-visible {outline:3px solid #006575;outline-offset:2px}
