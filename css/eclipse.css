@@ -1225,6 +1225,10 @@ html, body.r3d { background-color: #0b0a0f; }
   }
 }
 
+/* The touch HUD can check for a stale WebKit layout on rotation. */
+@media (orientation:landscape) {
+  #btns {--trail-landscape:1}
+}
 /* Keep the thumb controls at the outside edge, including when skills unlock.
    The notch lesson, vehicles and climbing have their own control layouts. */
 @media (pointer:coarse) {

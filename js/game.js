@@ -850,6 +850,21 @@ function eatBest() { if (P.dead || P.art) return; if (LIFE.eatBento() || KON.eat
 // curve as a controller, and its base follows a thumb that runs past 1.3x the radius. At rest a faint ring shows where it lives.
 const pad = $('#pad'), knob = $('#knob'), stick = { id: null, ox: 0, oy: 0, tilt: 0 }; let R = 50, padKey = '', paintId = null, bTap = null; const taps = new Map();
 const touchUI = matchMedia('(pointer: coarse)').matches;
+// On some WebKit rotations the screen has turned but CSS still puts
+// the second row of touch actions under the map. Invalidate the stale
+// media rules once, before the next paint, without resizing the renderer.
+if(touchUI)matchMedia('(orientation:landscape)').addEventListener?.('change',({matches})=>{
+  const f=started&&P.stats.lostForest;
+  if(!f?.campaign||f.done||f.step>5)return;
+  const buttons=getComputedStyle(document.getElementById('btns'));
+  if(!!buttons.getPropertyValue('--trail-landscape')===matches)return;
+  const refresh=document.createElement('style');
+  refresh.textContent='#btns{}';
+  document.head.append(refresh);
+  // Read the live computed style so WebKit applies the sheet before removal.
+  buttons.getPropertyValue('--trail-landscape');
+  refresh.remove();
+});
 let keeperOpen=false;
 // Only completed pulls belong to the save. Reopening during the reply resumes at the lamp.
 let birchSignal=null,sillCue=null,windowLanding=null;

@@ -69,14 +69,22 @@ const assert=require('node:assert/strict');
         };
         await tap('Amber'); // wrong, restart the tune only
         assert.equal((await winter()).beat,0);
-        await p.setViewportSize({width:568,height:320});
-        await p.waitForTimeout(450);
-        await checkNotice('sour note');
-        await p.waitForSelector('#storyHint:has-text("Next: Violet (1/4)")');
-        await shot('compact-chimes');
-        assert.ok(await p.evaluate(()=>[...document.querySelectorAll('#useMore button,#bUse')].every(b=>{
-          const r=b.getBoundingClientRect();return b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
-        })));
+        // Capturing a screenshot can itself fix a stale WebKit media query.
+        // Hit-test the rendered buttons before the first capture after each turn.
+        for(const [width,height] of [[435,640],[640,435],[435,640],[568,320]]){
+          await p.setViewportSize({width,height});
+          await p.waitForTimeout(350);
+          const buttons=await p.evaluate(()=>[...document.querySelectorAll('#useMore button,#bUse')].map(b=>{
+            const r=b.getBoundingClientRect();
+            const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+            return b.contains(hit)?'ok':b.innerText+' blocked by '+(hit?.id||hit?.tagName||'screen edge');
+          }));
+          assert.deepEqual(buttons,['ok','ok','ok'],'chime keys after rotation to '+width+'×'+height);
+          await tap('Amber');
+          await checkNotice('sour note');
+          await p.waitForSelector('#storyHint:has-text("Next: Violet (1/4)")');
+          await shot('chimes-'+width);
+        }
         await tap('Violet');await tap('Ice');
         assert.equal((await winter()).beat,2);
         await checkNotice('Ice');
