@@ -3474,7 +3474,7 @@ export async function createR3D(G) {
     // The road stays empty through the lamp and the sprint to the door.
     // Dropping the chase camera at the banners must not spawn a bystander.
     if(!f.away&&!f.done&&(f.dawn?.road&&f.step<=1||
-        f.step===2&&f.household?.escape&&!f.seen?.farewell||
+        f.step===2&&(f.household?.escape||f.dialogueStop==='farewell')&&!f.seen?.farewell||
         f.step===3||f.step===4&&f.line!=null))return;
     const px=P.x/TS,pz=P.y/TS;
     const still=Math.hypot(px-lastTrailX,pz-lastTrailZ)<.15*dt;

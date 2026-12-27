@@ -4,9 +4,9 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
 (async()=>{
  const browser=await webkit.launch({executablePath:process.env.WEBKIT});
  try{
-  for(const name of ['hunt','engraving','home','daniel','legacy','seal','witness','tea','west','held']){
+  for(const name of ['hunt','engraving','home','daniel','legacy','seal','witness','tea','west','held','pole','door','flask','cup']){
    if(process.argv.length>2&&!process.argv.slice(2).includes(name))continue;
-   const wide=['west','home','daniel','witness','engraving'].includes(name);
+   const wide=['pole','cup','west','home','daniel','witness','engraving'].includes(name);
    const page=await browser.newPage({isMobile:true,hasTouch:true,serviceWorkers:'block',viewport:wide?{width:640,height:435}:{width:435,height:640}});
    if(process.env.REDUCE_MOTION)await page.emulateMedia({reducedMotion:'reduce'});
    const errors=[];
@@ -34,7 +34,11 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     if(localStorage.getItem(key))return;
     const seen={waking:true,lantern:'passed',berries:true,tags:'passed',trunk:true,reach:true,banners:true};
     const f={campaign:true,edition:1,step:0,age:12,mode:'standard',dawn:{intro:1,road:1,bridgeReply:true},seen};
-    if(name==='tea'||name==='west'){
+    if(name==='flask'||name==='cup'){
+      Object.assign(f,{step:name==='cup'?5:4,awakened:true,defeated:true,seen:{...seen,measure:true,farewell:'wick'}});
+      if(name==='cup')f.line='1';
+    }
+    else if(name==='tea'||name==='west'){
       Object.assign(f,{step:4,awakened:true,defeated:true,seen:{...seen,measure:true,farewell:'wick'}});
       if(name==='west'){
         f.household={response:'freeze',escapeItem:'mitten',peel:3};
@@ -53,7 +57,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         delete f.household.escape;
       }
       if(name==='legacy'||name==='seal')Object.assign(f.household,{tug:true,slack:true,escape:'safe'});
-      if(name==='witness'){
+      if(['witness','pole','door'].includes(name)){
         // This checkpoint lost the escape flag but still owns the farewell page.
         Object.assign(f,{line:'2',dialogueStop:'farewell'});
         delete f.household.escape;
@@ -61,8 +65,12 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     }
     const trailBonds={dog:{name:'Rowan',adopted:true,order:'follow',level:2,signal:'tap'}};
     const approach=['hunt','engraving','daniel','tea'].includes(name);
-    const y=approach?215.7:name==='home'?206.8:210.5;
-    localStorage.setItem(key,JSON.stringify({v:3,wv:3,floor:1,x:(approach?441.18:name==='west'?438.25:440.45)*16,y:y*16,hp:118,maxHp:118,food:95,warm:98,
+    // The old marker is now solid. Some older builds saved the player
+    // at the cottage instead while the very same page was still open.
+    const [x,y]=name==='pole'||name==='flask'?[439.5,210.5]:
+      name==='door'||name==='cup'?[440.5,203]:
+      approach?[441.18,215.7]:[name==='west'?438.25:440.45,name==='home'?206.8:210.5];
+    localStorage.setItem(key,JSON.stringify({v:3,wv:3,floor:1,x:x*16,y:y*16,hp:118,maxHp:118,food:95,warm:98,
       day:name==='held'?1:3,t:.25,name:'Ash',inv:{wood:7},lvl:5,xp:4,stats:{lostForest:f,trailBonds}}));
    },name);
    const state=()=>page.evaluate(()=>{
@@ -129,7 +137,26 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       assert.ok(view?.fade,'camera fade should be linked under the loading screen');
       assert.ok(name==='witness'?view.facing>.8:view.facing<-.8,'warm the correct side of the road');
     }
-    if(name==='tea'||name==='west'){
+    const atPaving=async()=>{
+      const [x,y]=await state();
+      assert.ok(Math.hypot(x-440.4,y-210.5)<.01,'the page belongs beside the lamp');
+      assert.equal(await page.evaluate(()=>__game.blk(440.4,210.5)),false);
+    };
+    if(name==='flask'||name==='cup'){
+      if(name==='flask'){
+        await atPaving();await use('Leave tea');
+        await page.waitForSelector('#forestScene:has-text("Two cups")');
+        await next();
+      }
+      await page.waitForSelector('#forestScene h2:has-text("Lily")');
+      await page.waitForTimeout(1500);
+      await shot('offer');await next();await atPaving();
+      await reload();await atPaving();
+      assert.equal((await read()).seen.farewell,'wick');
+      assert.equal((await read()).line,undefined);
+      assert.equal(await page.evaluate(()=>__game.P.inv.wood),7);
+      assert.match(await page.innerText('#quest'),/Practice Eclipse/i);
+    }else if(name==='tea'||name==='west'){
       if(name==='tea')await walk('w','leave tea');
       // The adopted hound follows with the tea. Sample its actual canvas
       // label once the camera settles and compare with the live touch layout.
@@ -380,13 +407,17 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     if(name==='legacy'){
       await skipFarewell();
     }
-    if(!['hunt','engraving','daniel','tea','west'].includes(name)){
+    if(!['hunt','engraving','daniel','tea','west','flask','cup'].includes(name)){
       await page.waitForSelector('#forestScene.choice footer button:enabled',{timeout:3500});
       await page.waitForFunction(()=>{
         const scene=document.getElementById('forestScene');
         const veil=getComputedStyle(scene,'::after');
         return veil.content==='none'||Number(veil.opacity)<.03;
       },null,{timeout:2500});
+      if(name==='pole'||name==='door')await atPaving();
+      if(name==='witness')assert.deepEqual((await state()).slice(0,2),[440.45,210.5]);
+      assert.deepEqual(await page.evaluate(()=>__r3.witnesses().map(a=>a.name)),[],'the road stays clear during the farewell');
+      assert.equal(await page.evaluate(()=>__r3.scene.getObjectByName('Escape guide')?.visible),false);
       console.log('decision',await state());await shot('decision');
       assert.equal(await page.locator('#forestScene h2').textContent({timeout:3500}),'Elena');
       if(name==='seal'||name==='witness'){
@@ -410,14 +441,15 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         assert.ok(lift>.03&&lift<.23);
         await shot('stance');
       }
-      const wick=name==='held';
+      const wick=name==='held'||name==='pole';
       await page.locator('#forestScene footer button').nth(wick?1:0).tap();
       const f=await read();
       assert.equal(f.seen.farewell,wick?'wick':'wrist');
       assert.equal(f.promise,'home');
       assert.equal(f.dawn.trust.Elena,1);
-      if(name==='held'||name==='legacy'){
+      if(['held','legacy','pole','door'].includes(name)){
         await reload();
+        if(name==='pole'||name==='door')await atPaving();
         const restored=await read();
         assert.equal(restored.seen.farewell,f.seen.farewell);
         assert.equal(restored.dawn.trust.Elena,1);

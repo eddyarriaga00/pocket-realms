@@ -12281,12 +12281,28 @@ function save(forceMirror = false) {
     refreshSaveLabel();
   }
 }
+// The old lamp marker was at the centre of its solid post. Some slots
+// were then saved at the cottage fallback while the lamp scene was open.
+// Only an active page proves the player was there. A traveller walking
+// back with the flask can still be anywhere on the road.
+function restoreLampScene(f){
+  if(FLOOR!==1||!earlyTrail(f)||f.away||f.line==null||(f.child&&!f.child.done))return;
+  const farewell=f.step===2&&f.dialogueStop==='farewell';
+  const tea=f.step===5&&f.age===12&&f.dawn&&!f.interlude&&!f.dialogueStop&&!f.packing&&!f.cuts;
+  if((farewell||tea)&&dist(P,lampPaving)>2.6*T&&!blocked(lampPaving.x,lampPaving.y,4)){
+    P.x=lampPaving.x;P.y=lampPaving.y;
+  }
+}
 // A saved approach may touch a solid fixture, including the measuring
 // post. Try nearby footing before falling back to the gate.
 function recoverStoryPosition(f){
   if(FLOOR!==1||!f?.campaign||f.away||f.done)return false;
-  const ward=inWard(f);
-  if(!ward&&(!f.child||f.child.done))return false;
+  const ward=inWard(f),child=f.child&&!f.child.done;
+  if(!ward&&!child&&!earlyTrail(f))return false;
+  if(!ward&&!child&&dist(P,lampPaving)<2*T&&!blocked(lampPaving.x,lampPaving.y,4)){
+    P.x=lampPaving.x;P.y=lampPaving.y;
+    return true;
+  }
   const [l,t,r,b]=ward?wardBounds:frontier,x=P.x/T,y=P.y/T;
   const bottom=ward?208:b;
   if(!(x>=l&&x<=r&&y>=t&&y<=bottom))return false;
@@ -12394,6 +12410,7 @@ function load() {
     if (s.wv !== 3) { P.floors = {}; P.x = world.spawn.x; P.y = world.spawn.y + 48; if (P.stats.disc) P.stats.disc = {}; } // the island was redrawn round the city (v0.33): old camps and positions no longer fit, so start on the plaza with everything you carry
     restoreFloor(P.floors[FLOOR]);
     if ((s.floor || 1) !== FLOOR || (blocked(P.x, P.y, 4) && !(s.wv===3&&recoverStoryPosition(forest)))) { const g = world.objects.find(o => o.type === 'gate') || world.spawn; P.x = g.x; P.y = g.y + 16; }
+    restoreLampScene(forest);
     const call=vigilEntry();
     if(call?.called){
       if(nearWard(P.x,P.y,5)||world.town?.timber)clock.hollowAt=time+2;

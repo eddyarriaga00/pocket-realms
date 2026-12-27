@@ -35,6 +35,7 @@ export function breach(scene,ground){
     return draw;
   }
   const silk=strip(0xffecca);
+  silk.mesh.name='Escape guide';
   // One spine carries the ink, its violet fold and the moonlit cutting edge.
   // Repeat the seam vertices for a sharp boundary instead of a grey gradient.
   const bands=new T.BufferGeometry(),steps=32,rows=5;
@@ -299,7 +300,7 @@ export function breach(scene,ground){
       }
       ash.instanceMatrix.needsUpdate=true;
       // The post already carries a red cord to the window. Reserve pale silk for the escape.
-      if(f.step===2&&!f.household?.escape)silk(439.8,202.2,x,z,center+.65,ground(P.x,P.y)+.45,.016,t*3,.18);
+      if(f.step===2&&!f.household?.escape&&f.dialogueStop!=='farewell')silk(439.8,202.2,x,z,center+.65,ground(P.x,P.y)+.45,.016,t*3,.18);
     }
     if(sealReady(f)){
       const y=ground(419*16,196.5*16)+.8;
