@@ -34,8 +34,8 @@ import {frontier,outposts,outlandHit,outlandClutter} from './eclipse/outlands.js
 import {groundPace,stanceGain,horseGait} from './locomotion.js';
 import {yearReply} from './eclipse/years.js';
 import {MORNING_WALK,morningEntrance,morningFraming} from './eclipse/household.js';
-import {echoCounter,dropShot,windowImpact,windowRelease,signalShot,supperBeat,lastSealShot,movingShot,charcoalProgress,springShot,springFace,railShot,gripShot,splintShot,steadyShot,westRoadShot,wardArrivalShot,laundryShot,arlenShot,jarRhythm,jarSongShot,burrShot} from './eclipse/director.js';
-import {waitingMare,carryingPail} from './eclipse/settlement.js';
+import {echoCounter,dropShot,windowImpact,windowRelease,signalShot,supperBeat,lastSealShot,movingShot,charcoalProgress,springShot,springFace,railShot,frameDrink,gripShot,splintShot,steadyShot,westRoadShot,wardArrivalShot,laundryShot,arlenShot,jarRhythm,jarSongShot,burrShot} from './eclipse/director.js';
+import {waitingMare,carryingPail,railMemory} from './eclipse/settlement.js';
 import {fixedSteps, arriveAtGate, keepLive, recordPosition} from './simulation.js';
 import { bindHold } from './hold-input.js';
 import { checkpoint, encodeFloor, decodeFloor, restoreProgress, restoreSupplies, restoreFieldGear } from './checkpoint.js';
@@ -15918,8 +15918,30 @@ const G3 = {
       if(page.scenePart==='railHome'||page.scenePart==='mareCare'||page.scenePart==='marePalm'||page.scenePart==='mareHum'){
         const at=waitingMare(P.stats.lostForest);
         if(at)cs=railShot(page.scenePart,page.pageIndex,sceneSeconds(page),at,this.gentle,page.callMare);
+        if(cs?.action==='drink'&&earlyTrail(family)&&family.age===12){
+          frameDrink(cs,at,this.gentle,innerWidth>gameHeight&&hudFocused);
+          const t=cs.elapsed;
+          if(!this.gentle&&!document.hidden){
+            const beat=t>=6.65?3:t>=3.86?2:t>=1.75?1:0;
+            if(beat>page.knocks){
+              page.knocks=beat;
+              sfx(beat===1?'pailDown':beat===2?'mareBreath':'hoof');
+            }
+          }
+        }
+        if(cs?.action==='burr'&&earlyTrail(family)&&family.age===12)cs.atStrap=true;
         if(cs?.action==='brush'&&earlyTrail(family)&&family.age===12){
           cs.seaSalt=true;
+          cs.familiar=railMemory(family);
+          if(cs.familiar&&!this.gentle&&!document.hidden){
+            // A call on foot uses its own hoof beats before the brush shot.
+            const song=cs.familiar==='hum',t=cs.elapsed;
+            const beat=song?(t>=2.35?3:t>=1.59?2:t>=.12?1:0):(t>=.93?1:0);
+            if(beat>(page.groomBeat||0)){
+              page.groomBeat=beat;
+              sfx(song?(beat===1?'railHum':'hoof'):'mareBreath');
+            }
+          }
           if(innerWidth>gameHeight)cs.y+=hudFocused ? .14 : -.09;
         }
         if(cs?.action==='comeHome'){

@@ -4,11 +4,11 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
 (async()=>{
   const browser=await webkit.launch({executablePath:process.env.WEBKIT});
   try{
-    const scenarios=['spring','fill','wrist','bank','quiet','bucket','cottage','saddle','rail','hum','ferry','stale','fork','beach','brush'];
+    const scenarios=['spring','fill','wrist','bank','quiet','bucket','cottage','saddle','rail','hum','ferry','stale','fork','beach','brush','stroke','rhythm','pour','rush','still'];
     const selected=process.argv.slice(2);
     for(const id of selected)assert.ok(scenarios.includes(id),'Unknown scenario '+id+'. Set the server via BASE.');
     for(const id of selected.length?selected:scenarios){
-      const p=await browser.newPage({viewport:id==='rail'||id==='fill'||id==='beach'?{width:435,height:640}:{width:640,height:435},
+      const p=await browser.newPage({viewport:id==='pour'||id==='stroke'||id==='rail'||id==='fill'||id==='beach'?{width:435,height:640}:{width:640,height:435},
         hasTouch:true,isMobile:true,serviceWorkers:'block'});
       const errors=[];
       p.setDefaultTimeout(20000);
@@ -38,15 +38,22 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
             localStorage.setItem('pocketrealms.focusHud','1');
           }
         }
+        if(['pour','rush','still'].includes(id)){
+          delete lostForest.line;delete lostForest.dialogueStop;
+          Object.assign(lostForest,{interlude:false,cuts:3});
+          if(id==='still')localStorage.setItem('pocketrealms.settings',JSON.stringify({reduceMotion:true,largeText:true}));
+          if(id!=='pour')localStorage.setItem('pocketrealms.focusHud','1');
+        }
         if(rail)lostForest.dawn.mareAt=id==='hum'?[444.7,205.1]:{x:472.2,y:217.2};
         // Old pages may be saved with the last stop's coordinates. Retain
         // valid approaches, the free-roam position and completed answers.
-        const pending={fork:'eastTrack',beach:'wreck',brush:'railHome'}[id];
+        const pending={fork:'eastTrack',beach:'wreck',stroke:'railHome',rhythm:'railHome',brush:'railHome'}[id];
         if(pending){
           Object.assign(lostForest,{dialogueStop:pending,line:id==='beach'?'1':'0',interlude:true});
-          if(id==='brush')lostForest.seen.wreck='steps';
+          if(pending==='railHome')lostForest.seen.wreck='steps';
+          if(id==='stroke'||id==='rhythm')lostForest.seen.mareCare=id==='stroke'?'palm':'hum';
         }
-        const [x,y]=id==='ferry'||id==='beach'?[442.05,213.48]:id==='rail'?[444.15,206.1]:[472.2,217.2];
+        const [x,y]=id==='ferry'||id==='beach'?[442.05,213.48]:['rail','pour','rush','still'].includes(id)?[444.15,206.1]:[472.2,217.2];
         localStorage.setItem(key,JSON.stringify({v:3,wv:3,name:'Aster',x:x*16,y:y*16,
           hp:77,maxHp:100,food:90,warm:100,inv:{wood:7},lvl:6,floor:1,t:.31,day:2,stats:{lostForest}}));
       },id);
@@ -158,6 +165,102 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         assert.equal(state.dialogueStop,undefined);
         assert.equal(+state.dawn.trust.Kasumi,1);
         assert.deepEqual(errors,[]);await p.close();console.log('fork passed');continue;
+      }
+      if(['pour','rush','still'].includes(id)){
+        const until=t=>p.waitForFunction(t=>document.querySelector('#forestScene[open]')?.visibleTime>=t,t);
+        const measure=()=>p.evaluate(()=>{
+          const {scene,T,chars}=__r3,hero=chars.get(__game.P).ch;
+          const bucket=scene.getObjectByName('Drinking pail'),handle=bucket.getObjectByName('Pail handle');
+          const palm=hero.bones['DEF-handR'].localToWorld(new T.Vector3(0,.09,.02));
+          const top=handle.localToWorld(new T.Vector3(0,.24,0));
+          const lip=bucket.worldToLocal(scene.getObjectByName('Kasumi muzzle').localToWorld(new T.Vector3(0,-.045,.722)));
+          return {visible:bucket.visible,t:document.querySelector('#forestScene').visibleTime,
+            grip:palm.distanceTo(top),fold:handle.rotation.x,at:hero.root.position.toArray(),
+            sip:Math.hypot(lip.x,lip.z),level:lip.y,burr:scene.getObjectByName('Burr').visible};
+        });
+        await carrying(true);await use('Tend');await until(.4);
+        if(id==='pour'){
+          await p.evaluate(()=>{
+            Object.defineProperty(document,'hidden',{value:true,configurable:true});
+            document.dispatchEvent(new Event('visibilitychange'));
+          });
+          const held=await measure();
+          assert.ok(held.visible&&held.grip<.02&&!held.fold&&!held.burr,JSON.stringify(held));
+          await p.waitForTimeout(400);
+          assert.deepEqual(await measure(),held,'Hold the full pail while backgrounded');
+          await p.evaluate(()=>{delete document.hidden;document.dispatchEvent(new Event('visibilitychange'))});
+          await until(.8);
+          await p.reload();await start();await until(.35);
+          assert.ok((await measure()).grip<.02);
+          assert.equal((await read()).seen.mareCare,undefined);
+          await until(4.15);
+          const sip=await measure();
+          assert.ok(sip.visible&&sip.sip<.055&&Math.abs(sip.level-.267)<.035&&sip.fold>1.9&&!sip.burr,JSON.stringify(sip));
+          if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/pour.jpg'});
+          await until(6.95);
+          assert.equal((await measure()).burr,true);
+        }
+        if(id==='still'){
+          const fixed=await measure();
+          assert.ok(fixed.burr&&fixed.fold>1.9,JSON.stringify(fixed));
+          await until(1.4);
+          assert.deepEqual((await measure()).at,fixed.at);
+          if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/still.jpg'});
+        }
+        await next();await p.waitForSelector('#forestScene footer button:has-text("Hum")');
+        await until(.2);
+        const settled=await measure();
+        assert.ok(settled.visible&&settled.fold>1.9,JSON.stringify(settled));
+        await p.reload();await start();await until(.2);
+        assert.ok((await measure()).fold>1.9);
+        const hum=id==='rush';
+        await p.tap('#forestScene footer button:has-text("'+(hum?'Hum':'palm')+'")');
+        await p.waitForSelector('#forestScene footer button:has-text("Take the reins")');
+        await next();await p.waitForSelector('#quest:has-text("The deer path")');
+        await p.reload();await start();
+        await p.waitForSelector('#quest:has-text("The deer path")');
+        const result=await read();
+        assert.equal(result.seen.mareCare,hum?'hum':'palm');
+        assert.equal(+result.dawn.trust.Kasumi,hum?1:2);
+        assert.equal(result.dawn.trust.Lily,hum?1:undefined);
+        assert.equal(result.dialogueStop,undefined);
+        await carrying(false);
+        assert.deepEqual(errors,[]);await p.close();console.log(id+' passed');continue;
+      }
+      if(id==='stroke'||id==='rhythm'){
+        const hum=id==='rhythm';
+        await p.waitForSelector('#forestScene[open]');
+        assert.match(await p.innerText('#forestScene p'),hum?/hoof taps twice/:/leans into your hand/);
+        const motion=await p.evaluate(async()=>{
+          const {scene,T,chars}=__r3,nose=scene.getObjectByName('Kasumi muzzle'),neck=nose.parent;
+          const hero=chars.get(__game.P).ch,arm=hero.bones['DEF-handL'];
+          const brush=scene.getObjectByName('Grooming brush'),page=document.querySelector('#forestScene');
+          const leg=neck.parent.parent.children.find(o=>o.position.x<0&&o.position.z>0);
+          let taps=0,up=false,lean=0,gap=0,brushGap=0;
+          for(let frame=0;frame<500&&page.visibleTime<2.6;frame++){
+            await new Promise(requestAnimationFrame);
+            if(leg.rotation.x<-.28&&!up){up=true;taps++}
+            if(leg.rotation.x>-.1)up=false;
+            lean=Math.max(lean,neck.rotation.z);
+            if(lean>.08&&page.visibleTime>1.44){
+              const palm=arm.localToWorld(new T.Vector3(0,.09,.02));
+              const cast=new T.Raycaster(palm,new T.Vector3(1,0,0));
+              gap=Math.max(gap,cast.intersectObject(neck.parent.parent,true)[0]?.distance??1);
+            }
+            const h=hero.bones['DEF-handR'].localToWorld(new T.Vector3(0,.09,.02));
+            brushGap=Math.max(brushGap,h.distanceTo(brush.localToWorld(new T.Vector3(-.045,0,0))));
+          }
+          return {taps,lean,gap,brushGap};
+        });
+        console.log(id,motion);
+        if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/'+id+'.jpg'});
+        assert.equal(motion.taps,hum?2:0);
+        assert.ok(motion.brushGap<.006&&(hum?motion.lean===0:motion.lean>.08&&motion.gap<.03));
+        await next();await p.waitForSelector('#quest:has-text("The road out")');
+        await p.reload();await start();
+        const f=await read();
+        assert.deepEqual([f.seen.mareCare,f.seen.railHome,+f.dawn.trust.Kasumi],[hum?'hum':'palm',true,2]);
+        assert.deepEqual(errors,[]);await p.close();console.log(id,'passed');continue;
       }
       if(id==='brush'){
         // Cold start mid-groom. Check the centre of the carved handle,
@@ -398,6 +501,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         await use('Tend');
         await frame('Kasumi muzzle',[0,.04,.1],'drink');
         await carrying(false);
+        await p.waitForFunction(()=>document.querySelector('#forestScene').visibleTime>=4.15);
         const sip=await p.evaluate(()=>{
           const {scene,T}=__r3;
           const nose=scene.getObjectByName('Kasumi muzzle'),pail=scene.getObjectByName('Drinking pail');

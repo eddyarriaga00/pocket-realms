@@ -290,6 +290,17 @@ const railFrames={
   hum:[1.064,-1.15,2.04,.14,1.016],
   hoof:[.473,-1.26,1.42,.12,.16]
 };
+// Stay on the open side of the handle, then pan with the child to the strap.
+export function frameDrink(shot,at,still,wideCaptions){
+  const u=still?1:Math.max(0,Math.min(1,(shot.elapsed-2.96)/2.56)),out=u*u*(3-2*u);
+  shot.drinkAt={x:at.x,z:at.y};
+  shot.yaw=-.38-.9*out;
+  shot.at.y+=.32*(1-out);
+  shot.at.x-=.11*(1-out);
+  shot.dist-=(wideCaptions ? .12 : .36)*(1-out);
+  shot.pitch=.28-.07*out;
+  if(wideCaptions)shot.y+=.3;
+}
 export function railShot(part,index,seconds,mare,still=false,call=false){
   if(part==='railHome'&&call&&!still){
     // Follow the last strides from the road. Keep the trough behind the

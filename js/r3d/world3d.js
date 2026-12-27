@@ -16,7 +16,7 @@ import {landmarks,borough as wardSites,gatePiers} from '../eclipse/forest.js';
 import {districts as cameraDistricts,outposts,outlandClutter} from '../eclipse/outlands.js';
 import {fieldLeg} from '../eclipse/first-class.js';
 import {collegeActions} from './college-action.js';
-import {railAction} from './rail-action.js';
+import {railAction,drinkBeat} from './rail-action.js';
 import {ford,deckLift} from '../eclipse/ford.js';
 import {waysideTea} from './wayside-tea.js';
 import {walkingPitcher} from './laundry.js';
@@ -3966,6 +3966,17 @@ export async function createR3D(G) {
     }
     mare.root.position.set(x,gy(x*TS,z*TS),z);mare.root.rotation.y=mare.yaw;mare.tick(null,dt,t,0,{low:mareHead});
   }
+  // The walk clip takes its cadence from the same beat as the rail props.
+  function walkDrink(P,pl,dt,shot){
+    const beat=shot.drinkPose=drinkBeat(shot.elapsed,G.gentle),{x,z}=shot.drinkAt;
+    const height=1-(18-P.stats.lostForest.age)*.019;
+    const [lx,ly,lz]=beat.look;
+    heroLook.set(x+lx,gy(x*TS,z*TS)+.038+ly,z+lz);
+    return person(P,pl,(x+beat.x)*TS,(z+beat.z)*TS,beat.yaw,dt,{
+      snap:40,still:true,unarmedScene:true,weapon:'fist',look:heroLook,
+      jog:beat.speed/PS*.8/height
+    });
+  }
   function markTick(c){ const on=!!c&&!c.asElias&&!G.indoor, r=on?markSetup():markRig; if(!r)return;
     if(!on&&!r.g.visible){r.tie.visible=false;return}
     if(!on)r.count=null;
@@ -5028,7 +5039,7 @@ export async function createR3D(G) {
     }):shot?.action==='comeHome'?person(P,pl,444.25*TS,205.56*TS,Math.PI/2,dt,{
       snap:40,still:true,unarmedScene:true,weapon:'fist',
       look:heroLook.set(shot.x-.74,gy(shot.x*TS,shot.z*TS)+1.14,shot.z)
-    }):shot?.action==='answer'?person(P,pl,P.x,P.y,shot.face,dt,{
+    }):shot?.drinkAt?walkDrink(P,pl,dt,shot):shot?.action==='answer'?person(P,pl,P.x,P.y,shot.face,dt,{
       snap:40,still:true,unarmedScene:true,weapon:'fist',talk:!shot.still&&shot.elapsed<1.6,
       look:shot.gaze==='wrist'?heroLook.set(P.x/TS-.19,gy(P.x,P.y)+.76,P.y/TS+.19):
         heroLook.set(439.5,gy(439.5*TS,210.5*TS)+3.2,210.5)

@@ -35,6 +35,22 @@ const returnRoad=stop('railHome',444.7,205.1,'Groom','Bring Kasumi back',
 const callHome={...returnRoad,verb:'Call',callMare:true,
   hint:'Ride west to the cottage or walk back and call Kasumi at the rail.',
   lines:[['mare','Home from the sea','“Kasumi!” Hooves answer from the road. You brush the salt from her neck. She tips her head so you can reach behind her ears.']]};
+// These variants keep the same single page and reward. Unknown/old saves
+// get the ordinary groom, without inventing a lesson at the rail.
+export function railMemory(f){
+  if(!f?.campaign||f.done||f.edition!==1||f.mode==='hardcore'||f.step!==5||f.age!==12)return;
+  const care=f.seen?.mareCare;
+  if(care==='hum'||care==='palm')return care;
+}
+function familiarGroom(base){
+  const first=base.callMare?'“Kasumi!” Hooves answer from the road. ':'The salt dries white on her neck. ';
+  const variant=line=>({...base,lines:[['mare','Home from the sea',first+line]]});
+  return {
+    palm:variant('You hold your palm just shy of her neck. She leans into your hand. You brush the salt from behind her ears.'),
+    hum:variant('You hum the first two notes as you brush her coat. Before you can try the third, a hoof taps twice in the straw.')
+  };
+}
+const atHitch=familiarGroom(returnRoad),calledBack=familiarGroom(callHome);
 const leave=stop('winterChoice',440.5,201.9,'Pack','The road out',
   'Go to the cottage steps. Finish any winter errands before you take the settlement road.',[
     ['study','The last bundle','The Arlens are collecting medicine at the logging bridge. You have time to finish work along the road or pack Elias’s books and follow them.']
@@ -146,9 +162,10 @@ export function settlementStop(f){
       const pending=f.interlude&&f.dialogueStop&&ride.find(s=>s.id===f.dialogueStop);
       const stage=pending||nextMilestone(ride,f.seen);
       if(!stage)return null;
-      if(stage===returnRoad&&f.dawn.mareAt){
-        const {x,y}=f.dawn.mareAt;
-        if(Math.hypot(x-hitch.x,y-hitch.y)>2.25)return callHome;
+      if(stage===returnRoad){
+        const memory=railMemory(f),at=f.dawn.mareAt;
+        if(at&&Math.hypot(at.x-hitch.x,at.y-hitch.y)>2.25)return calledBack[memory]||callHome;
+        return atHitch[memory]||returnRoad;
       }
       if(stage===ferry&&(f.dawn.firstBridge==='mine'||f.dawn.firstBridge==='home')){
         const clue=f.dawn.firstBridge==='mine'?'You run a fingernail along a chisel mark. These are the steps Elias drew in the flour.':'You walk two fingers down the steps, just as Elias did on his map. Each step fits a child’s stride.';

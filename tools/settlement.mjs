@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {restoreSettlement,settle,waitingMare,roadLine,afterMealPage} from '../js/eclipse/settlement.js';
+import {railMemory,restoreSettlement,settle,waitingMare,roadLine,afterMealPage} from '../js/eclipse/settlement.js';
 import {fieldTip} from '../js/eclipse/field-guide.js';
 import {passage} from '../js/eclipse/passage.js';
 import {winterGoal,advanceWinter,winterNotes,restoreWinter,winterSupplies,useWinterSupply,provisionAmount} from '../js/eclipse/winter.js';
@@ -19,6 +19,26 @@ const start=()=>({campaign:true,edition:1,age:12,step:5,cuts:3,seen:{},dawn:{}})
   assert.equal(passage(f).verb,'Groom');
   assert.equal(waitingMare(f).x,444.7);
   assert.equal(f.seen.railHome,undefined);
+}
+// Re-read the choice at the rail after loading, both on foot and mounted.
+for(const care of ['palm','hum',true,undefined,'other']){
+  const f=start();
+  Object.assign(f.seen,{wreck:'steps',mareCare:care});
+  const known=care==='palm'||care==='hum';
+  assert.equal(railMemory(f),known?care:undefined);
+  for(const changed of [{age:13},{step:6},{edition:0},{mode:'hardcore'},{campaign:false},{done:true}])
+    assert.equal(railMemory({...f,...changed}),undefined);
+  for(const call of [true,false]){
+    f.dawn.mareAt=call?{x:472.2,y:217.2}:undefined;
+    const restored=JSON.parse(JSON.stringify(f));
+    restoreSettlement(restored);
+    const stop=passage(restored);
+    assert.equal(stop.verb,call?'Call':'Groom');
+    assert.equal(stop.lines.length,1);
+    assert.equal(stop.lines[0][2].includes('leans into your hand'),care==='palm');
+    assert.equal(stop.lines[0][2].includes('hoof taps twice'),care==='hum');
+    assert.equal(restored.seen.mareCare,care);
+  }
 }
 for(const assisted of [true,false]){
   let f=start();

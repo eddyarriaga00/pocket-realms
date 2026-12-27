@@ -1,7 +1,39 @@
 import * as T from 'three';
-import {reach,fist,gripFrame,holdAt} from './pose.js';
+import {reach,fist,gripFrame,holdAt,plant} from './pose.js';
 import {palmWorld} from './grip.js';
-import {stableBrush,springPail} from './handcraft.js';
+import {stableBrush,springPail,pailBail,BAIL} from './handcraft.js';
+
+const ease=(t,a,b)=>T.MathUtils.smoothstep(t,a,b);
+const mix=(a,b,u)=>a+(b-a)*u;
+// Offsets from Kasumi's mark: beside her muzzle, the set-down, the saddle.
+const FROM={x:-.62,z:1.22},SET={x:-.325,z:.73},SADDLE={x:-.49,z:-.07};
+const PAIL={x:-.032,y:.028,z:.79};
+
+// The child's first bucket for Kasumi, in visible seconds. The world poses the
+// walk clip from this beat and the rail props follow the same clock.
+export function drinkBeat(elapsed,gentle=false){
+  const t=gentle?8:elapsed,face=Math.PI/2;
+  const inU=ease(t,0,.9),outU=ease(t,3.7,5.3);
+  // Slope of the smoothstep in elapsed time, so the stride matches the ground.
+  const pace=(a,b,d)=>{const p=T.MathUtils.clamp((t-a)/(b-a),0,1);return 6*p*(1-p)*Math.hypot(d.x,d.z)/(b-a)};
+  const first={x:SET.x-FROM.x,z:SET.z-FROM.z},then={x:SADDLE.x-SET.x,z:SADDLE.z-SET.z};
+  const inward=Math.atan2(first.x,first.z),back=Math.atan2(then.x,then.z)+2*Math.PI;
+  return {t,
+    x:mix(mix(FROM.x,SET.x,inU),SADDLE.x,outU),
+    z:mix(mix(FROM.z,SET.z,inU),SADDLE.z,outU),
+    yaw:mix(inward,face,ease(t,.65,1.05))+(back-face)*(ease(t,3.35,3.8)-ease(t,5.15,5.6)),
+    speed:pace(0,.9,first)+pace(3.7,5.3,then),
+    // Watch the pail, then the saddle, and drop to the burr as she shifts.
+    look:t<5.45?[PAIL.x,.25,PAIL.z]:[-.27,1.02-.15*ease(t,6.2,6.6),.04],
+    bend:ease(t,.94,1.69)-ease(t,1.96,2.96),
+    lower:ease(t,.95,1.75),
+    fold:ease(t,1.88,2.42),
+    hold:1-ease(t,1.77,2.19),
+    sip:.45*ease(t,1.3,2.6)+.55*ease(t,3.05,3.8),
+    saddle:ease(t,5.45,6.15),
+    shift:ease(t,6.2,6.8)
+  };
+}
 
 // One soft patch of trampled earth under the rail close-ups. Bake the
 // straw, scuffs and contact beneath the standing feet into the same mesh.
@@ -48,8 +80,75 @@ function railBed(){
 export function railAction(scene){
   const wrist=new T.Vector3(),pole=new T.Vector3(-.3,-1,.4);
   const smooth=(t,a,b)=>T.MathUtils.smoothstep(t,a,b);
-  const brush=stableBrush(),pail=springPail(true);
+  const brush=stableBrush(),pail=springPail(true,true),bail=pailBail();
   pail.name='Drinking pail';
+  bail.rotation.x=BAIL.fold;
+  bail.material.userData.keepOpaque=true;
+  pail.add(bail);
+  const carryGrip=gripFrame(-.6,-.8,0,.8,-.6,0),turn=new T.Quaternion();
+  const rest=new T.Vector3(),grasp=new T.Vector3(),offset=new T.Vector3(),elbow=new T.Vector3();
+  const soles=[new T.Vector3(),new T.Vector3()],shoes=[new T.Quaternion(),new T.Quaternion()];
+  const loop=(out,fold)=>out.set(0,BAIL.y+BAIL.r*Math.cos(fold),BAIL.r*Math.sin(fold)).multiply(pail.scale);
+  // Sink the hips over planted feet, then bow from the waist.
+  function stoop(ch,depth){
+    const B=ch.bones,hips=B['DEF-hips'],feet=[B['DEF-footL'],B['DEF-footR']];
+    if(depth<=0||!hips||!feet[0]||!feet[1])return;
+    ch.root.updateWorldMatrix(true,true);
+    feet.forEach((foot,i)=>{foot.getWorldPosition(soles[i]);foot.getWorldQuaternion(shoes[i])});
+    hips.getWorldPosition(offset);
+    offset.y-=.18*depth;
+    offset.addScaledVector(elbow.set(0,0,.01).applyQuaternion(ch.root.quaternion),depth);
+    hips.position.copy(hips.parent.worldToLocal(offset));
+    hips.updateWorldMatrix(false,true);
+    feet.forEach((foot,i)=>{
+      plant(ch,i?'R':'L',soles[i],1,elbow.set(i?-.2:.2,0,1).applyQuaternion(ch.root.quaternion));
+      foot.parent.getWorldQuaternion(turn).invert().multiply(shoes[i]);
+      foot.quaternion.copy(turn).normalize();
+    });
+    for(const name of ['DEF-spine001','DEF-spine002','DEF-spine003'])B[name]?.rotateX(.29*depth);
+    B['DEF-head']?.rotateX(-.22*depth);
+    ch.root.updateWorldMatrix(false,true);
+  }
+  function carryDrink(shot,mare,ch,gentle,x,y,z){
+    const beat=shot.drinkPose||drinkBeat(shot.elapsed,gentle),{t}=beat,boy=ch.root,hand=ch.bones['DEF-handR'];
+    boy.position.set(x+beat.x,y,z+beat.z);
+    boy.rotation.set(0,beat.yaw,0);
+    pail.visible=true;
+    bail.rotation.x=BAIL.fold*beat.fold;
+    rest.set(x+PAIL.x,y+PAIL.y,z+PAIL.z);
+    // The loop runs fore and aft in the hand and is square on once set down.
+    pail.rotation.set(0,mix(beat.yaw-Math.PI/2,0,beat.lower),0);
+    stoop(ch,beat.bend);
+    mare.neck.rotation.x=mix(1.12,1.93,beat.sip)+(gentle?0:.042*Math.sin(5*t)*ease(t,3.75,4.1));
+    mare.head.rotation.x=1.55-mare.neck.rotation.x;
+    mare.head.rotation.y=-.09;
+    mare.legs[0].rotation.x=-.3*beat.shift;
+    pail.position.copy(rest);
+    if(hand&&beat.hold>0){
+      boy.updateWorldMatrix(true,true);
+      turn.setFromAxisAngle(axis,beat.yaw);
+      grasp.set(-.17,.53,.08).applyQuaternion(turn).add(boy.position);
+      loop(offset,bail.rotation.x).applyQuaternion(pail.quaternion).add(rest);
+      grasp.lerp(offset,beat.lower);
+      wrist.copy(grasp);
+      frame.multiplyQuaternions(turn,carryGrip);
+      holdAt(ch,'R',wrist,frame,elbow.set(-.4,-.8,-.65).applyQuaternion(turn),beat.hold,.8);
+      // Hang the pail from the solved palm until the straw takes its weight.
+      if(beat.lower<1){
+        palmWorld(hand,grasp);
+        loop(offset,bail.rotation.x).applyQuaternion(pail.quaternion);
+        pail.position.copy(grasp).sub(offset).lerp(rest,ease(beat.lower,.9,1));
+      }
+    }else if(!beat.saddle)fist(ch,'R',.24);
+    if(beat.saddle){
+      wrist.set(x-.33,y+.76+.11*beat.shift,z+.04);
+      reach(ch,'R',wrist,beat.saddle,pole.set(-.35,-1,.45));
+      fist(ch,'R',.24);
+    }
+    // She only notices it once the strap moves.
+    burr.visible=beat.shift>0;
+    burr.position.set(x-.27,y+.87,z+.04);
+  }
   const burr=new T.Mesh(new T.IcosahedronGeometry(.031,0),new T.MeshLambertMaterial({color:0xb18b39}));
   burr.name='Burr';
   const grains=new T.InstancedMesh(new T.IcosahedronGeometry(.012,0),new T.MeshLambertMaterial({color:0xfff7de}),24);
@@ -65,8 +164,11 @@ export function railAction(scene){
     obj.material.userData.keepOpaque=true;
     scene.add(obj);
   }
+  let leaned;
   return (shot,mare,ch,gentle)=>{
     for(const obj of props)obj.visible=false;
+    // The idle horse owns pitch and yaw, so clear the shoulder lean here.
+    if(leaned){leaned.rotation.z=0;leaned=null}
     if(!ch||!mare?.root.visible||!shot?.rail)return;
     if(shot.action==='comeHome'){
       // Cup a hand to call, then open it under her nose as she stops.
@@ -96,6 +198,17 @@ export function railAction(scene){
     bed.visible=true;
     mare.root.rotation.y=0;
     const boy=ch.root;
+    bail.rotation.x=BAIL.fold;
+    pail.rotation.set(0,0,0);
+    if(drink&&shot.drinkAt){
+      carryDrink(shot,mare,ch,gentle,x,y,z);
+      return;
+    }
+    // The water stays on the straw as we turn to the strap.
+    if(pick&&shot.atStrap){
+      pail.visible=true;
+      pail.position.set(x+PAIL.x,y+PAIL.y,z+PAIL.z);
+    }
     if(palm||hum){
       const settle=smooth(t,.32,1.68),breath=.018*Math.sin(3*t)*settle;
       const beat=a=>Math.sin(Math.PI*smooth(t,a,a+.34));
@@ -176,9 +289,29 @@ export function railAction(scene){
         mare.ears[0].rotation.x+=.39*rest;
         mare.eyes.scale.y*=1-.78*rest;
       }
+      if(groom&&shot.familiar==='hum'&&!gentle){
+        // Match the two stamps she learned before the ride.
+        const tap=Math.sin(Math.PI*smooth(t,1.25,1.59))+Math.sin(Math.PI*smooth(t,2.01,2.35));
+        mare.legs[0].rotation.x-=.52*tap;
+        mare.lows[0].rotation.x+=.8*tap;
+        mare.ears[1].rotation.x+=.38*tap;
+      }
+      const lean=groom&&shot.familiar==='palm'?(gentle?1:smooth(t,.18,1.28)):0;
+      if(lean){
+        leaned=mare.neck;
+        leaned.rotation.z=.097*lean;
+        mare.head.rotation.y-=.18*lean;
+        mare.eyes.scale.y*=1-.76*(lean-smooth(t,1.56,2.36));
+      }
       const height=(groom ? .36+.238*lower : .285+.313*lower)+.245*stroke;
       mare.neck.updateWorldMatrix(true,false);
       const coat=(v,h)=>v.set(-(.332-.184*h),h,.02+(h-.3)*.51).applyMatrix4(mare.neck.matrixWorld);
+      if(lean){
+        // Rest the free hand at the shoulder, below the strokes on her mane.
+        wrist.set(x-.17-.04*(1-lean),y+.884,z+.48);
+        holdAt(ch,'L',wrist,grip,pole.set(-.45,-1,-.5),gentle?1:smooth(t,.18,.88),0);
+        fist(ch,'L',0);
+      }
       coat(brush.position,height);
       brush.position.x-=.037+.024*Math.max(0,-Math.sin(cycle*2*Math.PI));
       brush.rotation.x=mare.neck.rotation.x-1;

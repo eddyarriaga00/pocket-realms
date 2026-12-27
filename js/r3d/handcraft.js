@@ -110,7 +110,19 @@ export function springIce(){
 
 // The childhood pail is stitched hide. Daniel's wooden well bucket
 // belongs to the later household years.
-export function springPail(folded=false){
+// The leather bail pivots on its two rim pegs. FOLD lays it outside the rim.
+export const BAIL={y:.302,r:.24,fold:2.018};
+export function pailBail(){
+  const {rod,finish}=workshop();
+  for(let i=0;i<12;i++){
+    const point=a=>[.205*Math.cos(a),BAIL.r*Math.sin(a),0];
+    rod(point(i*Math.PI/12),point((i+1)*Math.PI/12),.013,0x9b6843);
+  }
+  const bail=finish('Pail handle');
+  bail.position.y=BAIL.y;
+  return bail;
+}
+export function springPail(folded=false,bare=false){
   const {turn,rod,place,finish}=workshop();
   turn(0,0,0,[[0,0],[.16,0],[.204,.32],[.196,.34],[.18,.32],[.15,.015]],0x763a22);
   for(const y of [.04,.29]){
@@ -121,7 +133,7 @@ export function springPail(folded=false){
     const h=.062+i*.023;
     rod([.053,h,.152+h*.14],[.067,h+.01,.148+h*.14],.0035,0xd0ac76);
   }
-  for(let i=0;i<12;i++){
+  for(let i=0;i<12&&!bare;i++){
     // The leather loop falls against the outside of the rim when set
     // down. An upright loop would run straight through the mare's nose.
     const point=a=>folded?[.205*Math.cos(a),.302-.102*Math.sin(a),.213*Math.sin(a)]:
