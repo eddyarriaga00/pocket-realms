@@ -14,6 +14,12 @@ for(const state of [{cuts:3},{away:true},{mode:'hardcore'},{edition:0},{line:1}]
   assert.doesNotMatch(tip({},{...morning,...state}),/red post/);
 }
 assert.match(tip({near:true,riding:true},{...morning,away:true}),/Pause.*Dismount.*Resume story/);
+const heldMorning={...morning,away:true};
+assert.match(tip({returnGoal:{}},heldMorning),/red post between the lamp and the cottage/);
+assert.match(tip({returnGoal:{id:'mareCare'}},heldMorning),/rail east/);
+assert.match(tip({returnGoal:{site:'chimes'}},heldMorning),/chimes/);
+assert.match(tip({returnGoal:{}},{...heldMorning,line:1,cuts:0}),/lamp by the birches/);
+assert.doesNotMatch(tip({returnGoal:{}},{...heldMorning,mode:'hardcore'}),/red post/);
 const away={...child,away:true,storyPlace:{label:'the meadow'}};
 assert.match(tip({bugs:true,floor:2},away),/first floor.*meadow/);
 assert.match(tip({near:true,riding:true},away),/dismount.*Resume story/);

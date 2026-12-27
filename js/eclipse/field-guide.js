@@ -26,14 +26,37 @@ export function openingGuide(root,initial='child'){
   read();
 }
 
+// Quest titles can be progress counters. Give a returning player a
+// physical landmark without renaming the saved pin or starting a task.
+const winterSites={
+  home:'the cottage steps',lamp:'the lamp by the birches',sword:'the red banners',
+  post:'the red post',spring:'the spring east of the lamp',resin:'the split stump',
+  still:'the copper still',chimes:'the chimes',loom:'the loom'
+};
+const morningStops={
+  mareWater:winterSites.spring,mareCare:'the rail east of the cottage',eastTrack:'the fork in the deer path',
+  wreck:'the burned ferry',railHome:'the rail east of the cottage',winterChoice:winterSites.home
+};
+export function morningLandmark(f,goal){
+  if(!goal||!f.away||!f.campaign||f.done||f.edition!==1||f.mode==='hardcore'||!f.dawn||f.age!==12)return '';
+  if(f.step===4)return winterSites.lamp;
+  if(f.step!==5)return '';
+  if(goal?.site)return winterSites[goal.site]||'';
+  if(goal?.id)return morningStops[goal.id]||'';
+  if(f.line!=null&&!f.interlude&&!f.dialogueStop&&!f.cuts)return winterSites.lamp;
+  return f.line==null&&(f.cuts||0)<3?'the red post between the lamp and the cottage':'';
+}
+
 // This is advice about the active mechanic, never an instruction to repeat
 // an opening quest. The live objective is supplied independently by the HUD.
-export function fieldTip(f,{bugs=false,hunter=false,repel=0,counters=0,testing=false,quietHome=false,riding=false,near=false,floor=1}={}){
+export function fieldTip(f,{bugs=false,hunter=false,repel=0,counters=0,testing=false,quietHome=false,returnGoal,riding=false,near=false,floor=1}={}){
   if(f.done||f.college)return ['The register','Tap your objective for the assignment. If you marked another task, look in Story for your next meeting. Speak to the person who gave you the work to turn it in.'];
   if(f.away){
     if(near&&riding&&f.campaign&&f.edition===1&&f.mode!=='hardcore'&&f.step<=5)
       return ['Back on the trail','Go back to Pause and choose Dismount. Once the area is clear, choose Resume story beside the controls.'];
     if(near)return ['Back on the trail',(riding?'Tap Horse to dismount. ':'')+'You’re at the return point. Once the area is clear, choose Resume story beside the controls.'];
+    const landmark=morningLandmark(f,returnGoal);
+    if(landmark&&floor===1)return ['Pick up the trail','Return to '+landmark+'. Once you’re on foot and the area is clear, choose Resume story.'];
     const place=f.storyPlace?.label||'the cottage';
     return ['Pick up the trail',(floor===1?'':'Return to the first floor. ')+'Return on foot to “'+place+'”. Once the fighting stops, choose Resume story. Your level and supplies come with you.'];
   }

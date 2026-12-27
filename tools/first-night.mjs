@@ -316,3 +316,20 @@ import {landmarkNote} from '../js/eclipse/atlas.js';
     assert.equal(copy.age,extra.age);
   }
 }
+
+// A detour can show completed errands and rolls without starting a task.
+{
+  const {winterNotes}=await import('../js/eclipse/winter.js');
+  for(const gift of ['both','share',undefined]){
+    const held={campaign:true,edition:1,age:12,step:5,away:true,cuts:3,
+      winter:{index:8,active:true,step:1,beat:1,bread:1,gift}};
+    const before=structuredClone(held);
+    const note=winterNotes(held);
+    assert.match(note,/First winter · 8/);
+    assert.equal(note.match(/data-winter="bread"/g)?.length,1);
+    assert.doesNotMatch(note,/data-winter="toggle"|covered basket/);
+    assert.equal(note.includes('packed both rolls'),gift==='both');
+    assert.equal(note.includes('left a roll'),gift==='share');
+    assert.deepEqual(held,before);
+  }
+}

@@ -1882,6 +1882,7 @@ main.previewSystem{
     line-height:1.2;background:#0a090ee8;overflow-wrap:anywhere
   }
 }
+#journal.earlyTrail [data-story-road]{min-height:44px;font:500 15px/1.25 var(--caps);box-shadow:none}
 #journal .winterSupplies .jbtn{display:block;width:100%;min-height:44px;margin-top:6px}
 
 body.r3d #journal .winterSupplies .jbtn:disabled{opacity:.76;box-shadow:none;cursor:default}

@@ -53,7 +53,7 @@ import {sceneCue,createHunt,cedarHit,mareEarned,ROAD} from './eclipse/hunt.js';
 import {passage,awakening,restoreAwakening,memories,sealReady,SNARE,lampPaving} from './eclipse/passage.js';
 import {systemRecord,eclipseBonus} from './eclipse/private-system.js';
 import {objectiveHud} from './eclipse/objective-hud.js';
-import {fieldTip,saveAdvice,guideMemory} from './eclipse/field-guide.js';
+import {fieldTip,saveAdvice,guideMemory,morningLandmark} from './eclipse/field-guide.js';
 import {pauseMenu} from './eclipse/pause-menu.js';
 import {heroAge,heroIcon,ageLabel} from './eclipse/growth.js';
 import {stations as forestStations,available as winterAvailable,restoreWinter,winterGoal,winterNotes,winterSupplies,useWinterSupply,supplyHealth,updateProvisionCard,basketPending,provisionAmount,advanceWinter,winterComplete} from './eclipse/winter.js';
@@ -9713,13 +9713,25 @@ const J_PAGES = {
       const f=P.stats.lostForest, goal=objective({...f,away:false});
       const place=f.storyPlace?.label||'Lost Forest cottage';
       const atPost=f.child&&!f.child.done&&childBeat()?.mid==='mark';
-      const hint=atPost?homeHint(goal.x/T,goal.y/T)||goal.hint:goal.hint;
-      const here=atStoryReturn();
-      const route=here&&P.riding&&earlyTrail(f)?'<p>Open Pause and choose Dismount. Once the area is clear, choose Resume story.</p>':
-        here?'<p>You’re here. Choose Resume story on foot once the area is clear.</p>':FLOOR===1?'<button class="recipeLink" data-story-road>Mark the way back ›</button>':'<p>Return to Floor 1 to pick up the trail.</p>';
-      return weatherNote()+'<article class="jnow"><small>Eclipse · '+jesc(ageLabel(f))+' · On hold</small><h3>'+jesc(goal.title)+'</h3>'+
-        (here&&f.step<=5?'':'<p>Choose Resume story at the return marker'+(place===goal.title?'':' · '+jesc(place))+'.</p>')+route+
-        (hint?'<p class="jq">'+jesc(hint)+'</p>':'')+'</article>'+yearNote(f)+winterSupplies(f)+roadsidePages()+memories(f)+keeperNotes(f);
+      const here=atStoryReturn(), early=earlyTrail(f);
+      const landmark=morningLandmark(f,goal);
+      const marked=early&&FLOOR===1&&markOf()?.field==='storyRoad';
+      const hint=atPost?homeHint(goal.x/T,goal.y/T)||goal.hint:
+        landmark&&pendingTea(f)?(f.line===1?'Pick up where Lily left off.':'Remember the two cups on the table at dawn.'):
+        landmark&&goal.id==='mareCare'?'Your bucket will be back in your hand. Choose Tend to give Kasumi the water.':goal.hint;
+      const direction=here&&f.step<=5?'':landmark?'<p>Return to '+landmark+'. Choose Resume story.</p>':
+        '<p>Choose Resume story at the return marker'+(place===goal.title?'':' · '+jesc(place))+'.</p>';
+      let route;
+      if(here)route=early&&P.riding?'<p>Open Pause and choose Dismount. Once the area is clear, choose Resume story.</p>':
+        '<p>You’re here. Choose Resume story on foot once the area is clear.</p>';
+      else if(FLOOR!==1)route='<p>Return to Floor 1 to pick up the trail.</p>';
+      else if(marked)route='<p>The way back is marked on your map.</p>';
+      else route='<button class="'+(early?'jbtn':'recipeLink')+'" data-story-road>Mark the way back ›</button>';
+      const title=early?'<em>'+jesc(goal.title)+'</em>':jesc(goal.title);
+      return weatherNote()+'<article class="jnow"><small>Eclipse · '+jesc(ageLabel(f))+' · On hold</small><h3>'+title+'</h3>'+
+        direction+route+(hint?'<p class="jq">'+jesc(hint)+'</p>':'')+'</article>'+yearNote(f)+
+        (early&&f.step===5&&f.age===12?winterNotes(f):winterSupplies(f))+
+        roadsidePages()+memories(f)+(early?roomNotes(f):'')+keeperNotes(f);
     }
     const now = storyNow(), done = STORY.filter(q => nq().done[q.id]);
     const lesson=collegeAssignment();
@@ -11506,6 +11518,7 @@ function fieldAdvice(){
   const f=P.stats.lostForest,b=childActive()?childBeat():null;
   const [heading,note]=fieldTip(f,{
     bugs:b?.bugs,hunter:b?.hunter,repel:b?.repel,counters:CH.counters,testing:CH.testing,
+    returnGoal:f.away&&earlyTrail(f)?objective({...f,away:false}):null,
     quietHome:ROOM.quietHome,riding:P.riding,floor:FLOOR,near:f.away&&atStoryReturn()
   });
   return '<strong>'+esc(heading)+'</strong><p>'+esc(note)+'</p>';

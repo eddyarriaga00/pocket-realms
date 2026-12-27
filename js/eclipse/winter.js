@@ -172,10 +172,19 @@ export function winterSupplies(f){
 export function winterNotes(f){
   const w=f.winter||{index:0}, q=quests[w.index],food=winterSupplies(f);
   if(!available(f)&&!w.index)return food;
-  const entries=quests.slice(0,w.index).reverse().map(([name,,,result])=>'<h3>✓ '+name+'</h3><p>'+result+'</p>').join('');
+  const entries=quests.slice(0,w.index).map(([name,,,result],i)=>{
+    // The completion prompt names the original reward, not today's supplies.
+    const note=i===1&&f.edition===1&&f.mode!=='hardcore'?'You brewed two doses of fever tea from Elias’s recipe.':result;
+    return '<h3>✓ '+name+'</h3><p>'+note+'</p>';
+  }).reverse().join('');
+  const gift=w.gift==='both'||w.gift==='share'?'<p>'+(w.gift==='share'?'You left a roll under the cloth for the next traveller.':'You packed both rolls for the road.')+'</p>':'';
+  // Keep finished entries readable on a detour without activating the
+  // unfinished errand or burying the cottage pages under the entire winter.
+  if(f.away&&f.edition===1&&f.mode!=='hardcore')return food+
+    '<details class="jentry"><summary>First winter · '+w.index+' / '+quests.length+'</summary>'+gift+entries+'</details>';
   return food+'<article class="jentry"><h3>First winter · '+w.index+' / '+quests.length+'</h3>'+
     (basketPending(w)&&available(f)?'<p>There’s a covered basket at the wayside lamp. Unwrap it before you finish The black edge.</p>':'')+
-    (w.gift==='both'||w.gift==='share'?'<p>'+(w.gift==='share'?'You left a roll under the cloth for the next traveller.':'You packed both rolls for the road.')+'</p>':'')+
+    gift+
     (available(f)&&q?'<h3>'+q[0]+'</h3><p>'+q[1]+'</p>'+(q[2][w.step]?'<p>'+winterHint(q[2][w.step],w)+'</p>':'')+button('toggle',w.active?'Pause this task':w.step||w.beat?'Resume this task':'Begin this task')+
     (f.dawn?'<p>Pause anytime. Pack at the cottage after bringing Kasumi home. Leaving ends unfinished errands.</p>':
     '<p>Pause anytime. Rest at the cottage to leave childhood and end unfinished tasks.</p>'):'')+entries+'</article>';
