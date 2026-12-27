@@ -467,6 +467,7 @@ body.marking #subs{bottom:calc(var(--sb,0px) + 27vh)!important;top:auto!importan
 @keyframes cineKB3{from{transform:scale(1.22) translate(-2%,-2%)}to{transform:scale(1.1) translate(1.5%,2%)}}
 #forestScene.cine::before{content:"";position:absolute;left:0;right:0;top:0;height:calc(var(--st,0px) + 7vh);background:#050508;z-index:2}
 #forestScene.cine header{position:fixed;z-index:3;top:calc(var(--st,0px) + 7vh + 12px);left:7vw;right:7vw;margin:0;text-shadow:0 1px 4px #000}
+#hud.birchTrail ~ #forestScene.cine header,
 #forestScene.cine:is(.morningTea,.keepsake) header{right:max(7vw,var(--menu-edge,0px))}
 #forestScene.cine header small,#forestScene.cine header span{
   color:#fff3db;text-shadow:0 1px 3px #050508,0 0 6px #050508;

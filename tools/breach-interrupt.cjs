@@ -58,6 +58,12 @@ const assert=require('node:assert/strict'),{webkit}=require('playwright');
    await p.waitForFunction(()=>__game.G3.lampWitness?.name==='Amelia');
    await p.waitForTimeout(950);await shot('witness-resume');
    assert.equal(await menu.count(),2);
+   for(const viewport of [portrait,wide,portrait]){
+     await p.setViewportSize(viewport);
+     const margin=await p.locator('#forestScene header span').evaluate(el=>
+       innerWidth-el.getBoundingClientRect().right);
+     assert.ok(margin>=72,'Keep the witness page count clear of the Duo clock');
+   }
    await menu.last().tap();
    await load(wide);
    const saved=await read();

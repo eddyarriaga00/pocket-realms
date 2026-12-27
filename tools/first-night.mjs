@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {firstNight,objective,restoreStoryCursor} from '../js/eclipse/forest.js';
 import {storyCue} from '../js/eclipse/score.js';
 const f={edition:1,step:0,seen:{},household:{}};
-import {passage,memories} from '../js/eclipse/passage.js';
+import {passage,memories,restoreAwakening} from '../js/eclipse/passage.js';
 for(const firstBridge of [undefined,'mine']){
   const night={edition:1,age:12,step:1,dawn:{road:1,firstBridge},seen:{}};
   const post=passage(night);
@@ -260,5 +260,42 @@ import {landmarkNote} from '../js/eclipse/atlas.js';
     restoreStoryCursor(f,498);
     assert.equal(f.child.mareAt,undefined);
     assert.equal(waitingMare(f).x,444.7);
+  }
+}
+
+// Partial dawn saves from before the logging road must not replay the
+// old stranger scene, suggest turning fifteen or reset the practice post.
+{
+  const {restoreSettlement,roadLine}=await import('../js/eclipse/settlement.js');
+  const {restoreWinter}=await import('../js/eclipse/winter.js');
+  const base={campaign:true,edition:1,dawn:{intro:1},step:5,line:'1',seen:{farewell:'wick'}};
+  for(const extra of [{},{cuts:'1'},{winter:{index:'6',step:1,active:true,beat:'1',tea:'1'}}]){
+    const copy=structuredClone({...base,...extra});
+    restoreStoryCursor(copy);
+    restoreWinter(copy);
+    restoreAwakening(copy,4);
+    restoreSettlement(copy);
+    assert.equal(copy.age,12);
+    assert.equal(copy.dawn.road,undefined);
+    if(copy.cuts){
+      assert.equal(copy.line,undefined);
+      if(copy.winter){
+        assert.match(objective(copy).hint,/Next: Ice/);
+        assert.equal(copy.winter.tea,1);
+      }else assert.match(objective(copy).title,/1 \/ 3/);
+    }else{
+      assert.equal(roadLine(copy)[1],'Lily');
+      assert.equal(objective(copy).title,'Tea at the birches');
+    }
+  }
+  for(const step of [0,1,2,3,4]){
+    const copy=structuredClone({...base,step,child:{done:true}});
+    restoreStoryCursor(copy);
+    assert.equal(copy.age,12);
+  }
+  for(const extra of [{mode:'hardcore'},{age:15},{dawn:null},{done:true},{edition:0},{step:6},{child:{beat:1}}]){
+    const copy=structuredClone({...base,...extra});
+    restoreStoryCursor(copy);
+    assert.equal(copy.age,extra.age);
   }
 }

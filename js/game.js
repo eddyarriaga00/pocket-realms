@@ -14455,7 +14455,7 @@ function showForest(){
     if(!inForestChapter()||!awakening(f))return;
     if(f.line===1){
       stageForestEnemy(f);
-      shadeTake={start:performance.now(),x:P.x/T,z:P.y/T};
+      shadeTake={pageStart:performance.now(),visibleTime:0,x:P.x/T,z:P.y/T};
     }
     else {P.angle=-Math.PI/2;P.face=faceAngle(P.angle)}
   }
@@ -14815,10 +14815,13 @@ const G3 = {
   get storyCam(){
     if(roadRing)return roadRing.camera;
     if(shadeTake){
-      const f=P.stats.lostForest,hold=(performance.now()-shadeTake.start)*.001;
+      const f=P.stats.lostForest;
+      // The camera keeps moving after the dialogue until the player cuts the tether.
+      // Give it a visible clock that survives removal of the dialogue page.
+      const hold=earlyTrail(f)?sceneSeconds(shadeTake):(performance.now()-shadeTake.pageStart)*.001;
       const cut=shadeTake.cut==null?-1:time-shadeTake.cut;
       if(f?.step!==3||f.away||f.defeated||P.dead||(f.line==null&&P.moving)||ROOM.inside||
-         cut>=.91||r3?.cam.manualAt>shadeTake.start||globalThis.__camOverride||
+         cut>=.91||r3?.cam.manualAt>shadeTake.pageStart||globalThis.__camOverride||
          (f.line==null&&this.gentle))shadeTake=null;
       else if(!paused||this.bladeScene?.work==='shadeGrip'){
         return gripShot(shadeTake.x,shadeTake.z,this.gentle?0:hold,cut,innerWidth>gameHeight);

@@ -23,7 +23,7 @@ const assert=require('node:assert/strict');
    p.on('pageerror',e=>errors.push(e.message));
    p.on('console',m=>{if(/shader error|Game frame failed|Save could not/i.test(m.text()))errors.push(m.text())});
    p.setDefaultTimeout(17000);
-   await p.route('https://**',r=>r.abort());
+   await p.route('https://**',r=>r.request().url().startsWith(process.env.BASE+'/')?r.continue():r.abort());
    await p.addInitScript(({state,id})=>{
      const key='pocketrealms.save.v2';
      if(localStorage.getItem(key))return;
@@ -101,6 +101,29 @@ const assert=require('node:assert/strict');
       assert.equal(await p.evaluate(()=>__game.G3.enemies.filter(e=>e.forestShade&&!e.dead).length),1);
       await p.waitForFunction(()=>__r3.scene.getObjectByName('Shade tether')?.visible);
       assert.equal(await p.evaluate(()=>__game.G3.storyCam?.id),'cine-bound');
+      if(id==='wrist'||id==='wick'){
+        const right=await p.locator('#forestScene header span').evaluate(el=>
+          innerWidth-el.getBoundingClientRect().right);
+        assert.ok(right>=72,'Duo clock covers the page number at '+right+'px from the edge');
+        const framing=()=>p.evaluate(()=>{
+          const {storyCam,bladeScene}=__game.G3;
+          return [storyCam.dist,storyCam.yaw,bladeScene.beat];
+        });
+        await p.evaluate(()=>{
+          Object.defineProperty(document,'hidden',{value:true,configurable:true});
+          document.dispatchEvent(new Event('visibilitychange'));
+        });
+        const held=await framing();
+        await p.waitForTimeout(1100);
+        assert.deepEqual(await framing(),held,'the camera must wait with the blade while hidden');
+        await p.evaluate(()=>{
+          delete document.hidden;
+          document.dispatchEvent(new Event('visibilitychange'));
+        });
+        await p.waitForFunction(t=>__game.G3.bladeScene.beat>t+.12,held[2]);
+        const resumed=await framing();
+        assert.ok(resumed[0]<held[0]&&resumed[1]<held[1],'resume the push in');
+      }
       await shot('threat');await next();
     }
     if(id!=='record'){

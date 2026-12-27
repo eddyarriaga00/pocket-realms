@@ -384,6 +384,11 @@ export function restoreStoryCursor(f,size=Infinity){
       if(Number.isSafeInteger(n)&&n>0)f.dawn.trust[name]=n;
       else delete f.dawn.trust[name];
     }
+    // Older dawn saves predate the logging road flag. From the storm
+    // through the first winter the child is twelve on either approach.
+    // Recover this before the tea scene, practice or winter task is chosen.
+    if(f.age==null&&f.campaign&&f.edition===1&&!f.done&&f.mode!=='hardcore'&&
+       f.step>=0&&f.step<=5&&(!f.child||f.child.done))f.age=12;
     if(f.edition===1&&!f.done)restoreBreach(f);
     // The lamp and the red post both use step 1. A missing interlude
     // flag must not turn a morning memory into another bell choice.
