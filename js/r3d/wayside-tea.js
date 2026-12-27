@@ -63,10 +63,11 @@ export function waysideTea(scene){
       place('table');
       const offer=T.MathUtils.smoothstep(lily?t:0,.34,1.43);
       flask.rotation.set(0,.16,0);
-      flask.position.set(4.326,.923,4.317+.078*offer).add(origin);
+      flask.position.set(4.326,.923,4.34+.055*offer).add(origin);
       if(!lily)return;
-      target.set(-.028,-.013,-.073).add(flask.position);
-      pole.set(-.8,-.1,-.34);
+      // Press the lower blue band, with the elbow below the wrist.
+      target.set(-.033,-.048,-.073).add(flask.position);
+      pole.set(-.5,-.8,-.34);
       holdAt(lily,'R',target,push,pole,1,.25);
     },
     leave(post){

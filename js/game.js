@@ -14270,7 +14270,9 @@ function morningTea(){
   if(ROOM.chapter!=='keeperHome')return;
   const room=ROOM.view(),shot={action:'morningTea',snap:true,at:{},elapsed:P.stats.lostForest.line===1?2:0};
   const lily=room.L.house.people[0];
-  lily.z=4.08;
+  // Stand close enough to push the flask without straightening her arm
+  // across her face. Use the same mark on a cold return to her reply.
+  Object.assign(lily,{z:4.104,yaw:-.37,facing:false});
   const said=P.stats.lostForest.child?.said;
   room.L.morningTea={i:1,lv:[.70,.75],turned:!!said?.turnedCup,served:true,older:true,shared:false,
     cloth:said?.lastSupper==='rag'};
@@ -14281,9 +14283,9 @@ function morningTea(){
     // Start with an empty place. A cold resume on Lily's reply bypasses the first shot.
     room.L.house.people=index?[lily]:[];
     lily.talking=index===1;
-    shot.at.x=room.x+4.4;shot.at.y=room.y+(index?4.20:5.48);
-    Object.assign(shot,{id:'morning-tea-'+index,yaw:index ? .67 : 1.97,
-      pitch:index ? .34 : .32,dist:index?1.28:2.48,fitAspect:index?0:.66});
+    shot.at.x=room.x+4.4;shot.at.y=room.y+(index?4.25:5.48);
+    Object.assign(shot,{id:'morning-tea-'+index,yaw:index ? -1.20 : 1.97,
+      pitch:index ? .38 : .32,dist:index?1.16:2.48,fitAspect:index?0:.66});
   }};
 }
 // Both the short Supper route and the playable spoon task lead here.
@@ -15035,12 +15037,15 @@ const G3 = {
         // Leave space over each face when captions move to the top.
         // Recompose on rotation without measuring the DOM or moving the actors.
         const reply=shot.id==='morning-tea-1',wide=innerWidth>gameHeight;
+        // In a short browser window the extra line of dialogue otherwise
+        // lands over the child's eyes (top) or the two cups (bottom).
+        const short=wide?clamp((428-gameHeight)/90,0,1):0;
         shot.y=reply?1.12:1.24;
         if(hudFocused){
-          if(wide)shot.y+=reply ? .21 : .49;
+          if(wide)shot.y+=reply ? .26+.24*short : .49+.31*short;
           else if(SET.largeText)shot.y+=reply ? .13 : .31;
           else shot.y+=.07;
-        }
+        }else if(!reply)shot.y-=.17*short;
         if(reply&&shot.elapsed<2)shot.elapsed=Math.min(2,sceneSeconds(page));
       }
       if(shot.action==='winterCare'||shot.action==='supper'){

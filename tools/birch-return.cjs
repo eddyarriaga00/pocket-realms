@@ -189,12 +189,16 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
           const button=document.querySelector('#forestScene footer button').getBoundingClientRect();
           return [innerWidth-caption.right,innerHeight*(1-head.y)/2-caption.bottom,innerHeight-button.bottom];
         },reply);
-        assert.ok(bounds[0]>=71&&bounds[1]>24&&bounds[2]>=0,id+' margins '+bounds);
+        // The narrow browser has a 6vw gutter. Keep the full Duo clock inset on both Duo layouts.
+        const gutter=page.viewportSize().width===568 ? 34 : 71;
+        assert.ok(bounds[0]>=gutter&&bounds[1]>24&&bounds[2]>=0,id+' margins '+bounds);
       };
       await frame('cups',false);
       assert.match(await page.innerText('#forestScene p'),/thread on your wrist.*I kept the lamp lit/);
+      await page.setViewportSize({width:568,height:320});await frame('short',false);
       await page.setViewportSize({width:640,height:435});await frame('wide',false);
       await next();await frame('offer',true);
+      await page.setViewportSize({width:568,height:320});await frame('short-offer',true);
       await page.setViewportSize({width:435,height:640});await reload();await frame('reply',true);
       await next();
       assert.match(await page.innerText('#quest'),/Practice Eclipse/i);
@@ -276,15 +280,19 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
           const top=loop.clone().project(camera),centre=pos.clone().project(camera);
           const lily=[...chars].find(([a])=>a.name==='Lily')?.[1].ch;
           const palm=lily?.bones['DEF-handR'].localToWorld(new T.Vector3(0,.09,.02));
-          const contact=pos.clone().add(new T.Vector3(-.028,-.013,-.073));
+          const contact=pos.clone().add(new T.Vector3(-.033,-.048,-.073));
+          // Contact can be perfect and still be invisible behind the flask.
+          const reach=palm?.distanceTo(contact);
+          const handGap=palm&&(centre.x-palm.project(camera).x)*innerWidth/2;
           const depth=pos.z-(__game.room.view()?.y||0);
-          return {where:tea.userData.place,depth,reach:palm?.distanceTo(contact),gap:grip.distanceTo(loop),x:pos.x,z:pos.z,
+          return {where:tea.userData.place,depth,reach,handGap,gap:grip.distanceTo(loop),x:pos.x,z:pos.z,
             screen:[centre.x,centre.y,top.y],wep:__game.P.wep};
         });
         assert.equal(state.where,where==='offer'?'table':where,JSON.stringify(state));
         if(where==='offer'){
           assert.ok(Math.abs(state.depth-4.395)<.006,'Lily slides the flask forward '+JSON.stringify(state));
-          assert.ok(state.reach<.045,'Lily touches the flask '+JSON.stringify(state));
+          assert.ok(state.reach<.025,'Lily touches the lower band '+JSON.stringify(state));
+          assert.ok(state.handGap>25,'The flask hides the offering hand '+JSON.stringify(state));
           assert.ok(Math.abs(state.screen[0])<.88&&state.screen[2]<.9);
         }
         if(where==='hand'){
@@ -359,12 +367,20 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
             document.dispatchEvent(new Event('visibilitychange'));
           }
           const v=__game.room.view(),f=__game.P.stats.lostForest;
-          return [__game.G3.storyCam.elapsed,__r3.scene.getObjectByName('Wayside tea').position.z-v.y,
-            f.line,JSON.parse(localStorage.getItem('pocketrealms.save.v2')).stats.lostForest.line];
+          const {chars,T,camera,scene}=__r3;
+          const lily=[...chars].find(([actor])=>actor.name==='Lily')[1].ch;
+          const flask=scene.getObjectByName('Wayside tea').position;
+          const hand=lily.bones['DEF-handR'].localToWorld(new T.Vector3(0,.09,.02));
+          const target=flask.clone().add(new T.Vector3(-.033,-.048,-.073));
+          const gap=target.distanceTo(hand);
+          const separation=(flask.clone().project(camera).x-hand.project(camera).x)*innerWidth/2;
+          return [__game.G3.storyCam.elapsed,flask.z-v.y,f.line,
+            JSON.parse(localStorage.getItem('pocketrealms.save.v2')).stats.lostForest.line,gap,separation];
         },hidden);
         const paused=await offer(true);
-        assert.deepEqual(paused.slice(2),[1,1]);
-        assert.ok(paused[0]<1.43&&paused[1]>4.317&&paused[1]<4.395,'interrupt while sliding '+paused);
+        assert.deepEqual(paused.slice(2,4),[1,1]);
+        assert.ok(paused[4]<.025&&paused[5]>25,'Visible contact mid-slide '+paused);
+        assert.ok(paused[0]<1.43&&paused[1]>4.34&&paused[1]<4.395,'interrupt while sliding '+paused);
         await page.waitForTimeout(940);
         assert.deepEqual(await offer(null),paused,'the flask moved in the background');
         await shot('paused');
