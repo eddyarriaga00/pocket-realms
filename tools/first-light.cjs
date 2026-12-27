@@ -10,6 +10,7 @@ const watch=require('./insert-helper.cjs');
   try{
     for(const [mode,beat,wide] of [['still',run,false],['river',run,true],['legacy',run,false],
       ['railReturn',CHILD.findIndex(b=>b.ride),true],['oldRide',CHILD.findIndex(b=>b.ride),false],
+      ['fourth',CHILD.findIndex(b=>b.chapterDay===4),false],['daywide',CHILD.findIndex(b=>b.chapterDay===4),true],
       ['home',CHILD.findIndex(b=>b.returnHome),false],['mother',CHILD.findIndex(b=>b.returnHome),true],
       ['oldCairn',run+1,true],['crossing',run-1,true],['burial',run+1,false],['shore',CHILD.findIndex(b=>b.ride),true],['listen',CHILD.findIndex(b=>b.ride),false],
       ['detour',CHILD.findIndex(b=>b.eastBank),false]]){
@@ -37,6 +38,10 @@ const watch=require('./insert-helper.cjs');
           Object.assign(said,{door:'still',tin:'mother',firstBridge:'home',shore:'ears'});
           localStorage.setItem('pocketrealms.focusHud','1');
           localStorage.setItem('pocketrealms.settings',JSON.stringify({largeText:true,contrast:true}));
+        }
+        if(mode==='daywide'){
+          localStorage.setItem('pocketrealms.focusHud','1');
+          said.stillHand=true;
         }
         if(mode==='detour')said.hare='wide';
         const child={beat,v:6,intro:1,cut7:1,horse:1,said,i:(mode==='shore'||mode==='listen')?2:mode==='oldCairn'?3:0,chase:2};
@@ -135,6 +140,31 @@ const watch=require('./insert-helper.cjs');
           assert.equal(await p.evaluate(()=>__game.ROOM.inside),false);
         }
         assert.equal((await read()).said.door,mode==='river'?'river':'still');
+      }else if(b.chapterDay===4){
+        await use(b.to,b.verb);await scene.waitFor();
+        assert.match(await scene.textContent(),/behind the door/);
+        assert.equal(await p.evaluate(()=>!!__game.ROOM.chapter),false);
+        await next();await inside();
+        assert.equal(await p.evaluate(()=>__game.G3.storyCam.id),'first-breakfast');
+        await p.evaluate(()=>{
+          Object.defineProperty(document,'hidden',{value:true,configurable:true});
+          document.dispatchEvent(new Event('visibilitychange'));
+        });
+        await resume('Breakfast');await inside();
+        await p.waitForTimeout(3850);
+        if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/'+mode+'-hearth.jpg'});
+        if(wide){
+          await next();await resume('baby startles');await inside();
+        }
+        const last=await p.locator('#forestScene footer button').first().elementHandle();
+        await next();await last.evaluate(btn=>btn.click());
+        await scene.waitFor();
+        assert.match(await scene.textContent(),/every newborn/);
+        assert.deepEqual(await p.evaluate(()=>[!!__game.ROOM.chapter,__game.G3.child.asElias,
+          !!__game.P.sit?.step,!!__r3.chars.get(__game.P)?.ch.gear.baby?.visible]),[false,false,true,false]);
+        await next();assert.match(await scene.textContent(),/gave them a road/);
+        await next();assert.match(await scene.textContent(),/came to raise you/);
+        await next();
       }else if(b.returnHome){
         const checkStep=async label=>{
           await p.waitForTimeout(520);
@@ -286,7 +316,7 @@ const watch=require('./insert-helper.cjs');
         await next();await next();await next();
         await resume(b.lines.at(-1)[2].slice(0,16));await next();
       }
-      if(mode!=='shore'&&mode!=='listen')await p.waitForFunction(n=>__game.P.stats.lostForest.child.beat===n,beat+1);
+      if(mode!=='shore'&&mode!=='listen')await p.waitForFunction(n=>__game.P.stats.lostForest.child.beat===n,beat+(b.chapterDay===4?2:1));
       const c=await read();
       assert.equal(c.dialogue,undefined);
       assert.equal(c.said.cricket,'Pip');

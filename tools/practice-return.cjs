@@ -9,10 +9,12 @@ const assert=require('node:assert/strict');
     ['term',{age:18,step:21,done:true,college:true,awakeLevel:4},'bow',416.5,201.5],
     ['first',{age:12,step:5,seen:{farewell:'wrist'}},'charm',441.9,206],
     ['morning',{age:12,step:5,line:'1',cuts:'1',seen:{farewell:'wick'}},'bow',441.9,206],
+    ['mounted',{age:12,step:5,cuts:3,seen:{mareWater:true,mareCare:'hum',eastTrack:'yes',wreck:'tide',railHome:true},
+      winter:{tea:1,bread:1,index:8,step:1,beat:0,active:true}},'charm',441.9,206],
     ['winter',{age:12,step:5,cuts:3,winter:{index:8,step:1,beat:0,active:true}},'charm',441.9,206],
   ]){
     if(process.argv.length>2&&!process.argv.includes(id))continue;
-    const p=await browser.newPage({viewport:id==='winter'?{width:640,height:435}:{width:435,height:640},isMobile:true,hasTouch:true,serviceWorkers:'block'});
+    const p=await browser.newPage({viewport:id==='winter'||id==='mounted'?{width:640,height:435}:{width:435,height:640},isMobile:true,hasTouch:true,serviceWorkers:'block'});
     const errors=[];
     p.setDefaultTimeout(20000);
     p.on('pageerror',e=>errors.push(e.message));
@@ -43,6 +45,44 @@ const assert=require('node:assert/strict');
     await p.goto((process.env.BASE||'http://127.0.0.1:8203')+'/play.html');
     const hasTea=()=>p.evaluate(()=>__r3.scene.getObjectByName('Wayside tea')?.visible===true);
     await start();await snap('start');
+    if(id==='mounted'){
+      // Interrupt the post combo, then finish on horseback under the east pennant.
+      const move=async z=>{
+        await p.evaluate(z=>Object.assign(__game.P,{x:441.9*16,y:z*16,vx:0,vy:0}),z);
+        await p.waitForTimeout(420);
+      };
+      const ride=async()=>{
+        if(!await p.evaluate(()=>__game.P.riding))await p.tap('#bRide');
+        await p.waitForFunction(()=>__game.P.riding&&!__game.P.mount);
+      };
+      const swing=async()=>{await p.tap('#bAtk');await p.waitForTimeout(310)};
+      await ride();await move(207.2);await swing();
+      await p.evaluate(()=>{
+        Object.defineProperty(document,'hidden',{value:true,configurable:true});
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      await p.reload();await start();
+      const back=await read();
+      assert.deepEqual([back.weapon,back.winter.step,back.xp],['blade',1,26]);
+      await move(207.2);await ride();
+      await swing();await swing();await swing();
+      assert.equal((await read()).winter.step,2);
+      await p.setViewportSize({width:435,height:640});
+      await move(215.4);await p.waitForTimeout(550);await snap('banner');
+      assert.ok(await p.evaluate(()=>__r3.scene.getObjectByName('EastPennant').visible&&__game.P.riding));
+      for(let i=0;i<12;i++)await p.tap('#bAtk');
+      await p.waitForTimeout(900);await snap('finish');
+      const result=await read();
+      assert.ok(result.xp>=44&&result.xp<62);
+      await p.reload();await start();
+      for(const state of [result,await read()]){
+        const w=state.winter;
+        assert.deepEqual([w.index,w.active,w.tea,w.bread,state.wood,state.xp],[9,false,1,1,7,result.xp]);
+      }
+      assert.deepEqual(errors,[]);
+      console.log(id,'passed');
+      await p.close();continue;
+    }
     const morning=id==='morning'||id==='first';
     if(morning||id==='winter')assert.equal(await hasTea(),morning);
     if(id!=='term'){

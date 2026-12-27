@@ -206,6 +206,8 @@ export function advanceWinter(f,input){
   if(++w.step<q[2].length){
     if(a.site==='chimes')return w.index===6?'The warning carries across the ford.':'The last note fades into the trees.';
     if(a.site==='loom')return a.verb==='Twist'?'The wick holds its shape.':'The stitches hold.';
+    // The tracker already gives the next target and button sequence.
+    if(w.index===8)return a.site==='spring'?'The water clears. Your shadow runs up the road.':'Three cuts in the post. A fourth rings out behind you.';
     return q[2][w.step].hint;
   }
   w.index++;

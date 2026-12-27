@@ -13091,7 +13091,7 @@ globalThis.__chapterShot=(image,title,index)=>{
   if(!r3||!f?.dawn||childActive()||ROOM.inside||!onForestPath())return null;
   return r3.chapterShot(f,image,title,index);
 };
-function childIndoors(on,{bolt=false,cutaway=false,silent=false}={}){
+function childIndoors(on,{bolt=false,breakfast=false,cutaway=false,silent=false}={}){
   CH.meal=null;
   if(on){
     if(ROOM.inside)return;CH.outEl=CH.el?{...CH.el}:null;CH.outTo=CH.elTo;
@@ -13102,7 +13102,11 @@ function childIndoors(on,{bolt=false,cutaway=false,silent=false}={}){
       // In the memory Elias is the player. Keep his back against the south
       // door and his free shoulder beside the catch, away from the mat edge.
       CH.el=CH.elTo=null;
-      Object.assign(P,{x:(v.x+6.54)*T,y:(v.y+9.49)*T,angle:-2.83,moving:false,
+      // The fourth morning cuts from the latch to the fire. Hold the
+      // newborn through the fade even after the next beat is committed.
+      if(breakfast)CH.breakfast=childBeat();
+      Object.assign(P,{x:(v.x+(breakfast?7.15:6.54))*T,y:(v.y+(breakfast?3.52:9.49))*T,
+        angle:breakfast?1.38:-2.83,moving:false,
         vx:0,vy:0,stance:'',dashT:0,jT:0});
       P.face=faceAngle(P.angle);
       return;
@@ -13110,7 +13114,7 @@ function childIndoors(on,{bolt=false,cutaway=false,silent=false}={}){
     P.x=(v.x+4.05)*T;P.y=(v.y+6.3)*T;P.angle=-Math.PI/2;P.face=faceAngle(P.angle);P.moving=false;P.vx=P.vy=0;
     CH.el={x:v.x+4.4,y:v.y+3.85};CH.elTo=null;camRecentre&&camRecentre();
   }else{
-    CH.in=false;if(ROOM.inside)ROOM.leave(silent);
+    CH.breakfast=null;CH.in=false;if(ROOM.inside)ROOM.leave(silent);
     if(CH.outEl){CH.el=CH.outEl;CH.elTo=CH.outTo||null}CH.outEl=null;
   }
 }
@@ -13134,7 +13138,11 @@ function childScene(lines,choices,done,age,id='child',checkpoint=''){
     if(!childActive()||P.stats.lostForest.child!==c||c.beat!==beat)return;
     delete c.dialogue;
     paused=overlayOpen();resetTiming();releaseControls();done(page.result);
-  },rememberPage,{id,lines,choices,action:'Continue'},P.look.avatar);
+  },rememberPage,{id,lines,choices,action:'Continue',onPage:id==='breakfast'?index=>{
+    if(!index||CH.in)return;
+    CH.in=true;childIndoors(true,{bolt:true,breakfast:true});
+    if(!line)sfx('latch');
+  }:undefined},P.look.avatar);
   if(checkpoint)rememberPage();
 }
 function burialScene(b,c,step){
@@ -13240,7 +13248,7 @@ function childEnter(resuming = false, atLandmark = false){
     part==='bolt'||part==='boltReply'||c.said?.door==='river'||c.said?.door==='still');
   const inWalk=b.kind==='walk'&&!b.key&&part==='walk';
   // Leave the cutaway at black, before placing the next exterior scene.
-  if((b.graves||b.homeTrail)&&CH.in)childIndoors(false,{silent:true});
+  if((b.graves||b.homeTrail||b.returnHome)&&CH.in)childIndoors(false,{silent:true});
   const dismounted=resuming&&b.ride&&c.i===b.pts.length;
   // Only a fresh lesson starts at the rail. Saves already contain the rider's position.
   const resumeRide = b.ride && resuming === true && Number.isInteger(c.i) && (c.horse || c.i>0);
@@ -13765,7 +13773,8 @@ function childConversation(b,c,part=''){
     if(b.key&&r)(c.said??={})[b.key]=r;
     if(b.key&&r&&Object.hasOwn(b.reply||{},r))answer();
     else fin();
-  },b.age,b.key==='mare'?'firstMare':b.key==='lamp'?'firstLamp':'child',b.key?'question':'walk');
+  },b.age,b.key==='mare'?'firstMare':b.key==='lamp'?'firstLamp':
+    b.chapterDay===4&&earlyTrail(P.stats.lostForest)?'breakfast':'child',b.key?'question':'walk');
   const post=b.mid==='mark'&&CH.el&&r3?.markPost?.();
   if(post){
     // Keep both speakers on the road side of the lantern. On reload use
@@ -14997,10 +15006,12 @@ const G3 = {
     const page=document.getElementById('forestScene');
     if(windowLanding)return dropShot(windowGround,windowLanding.t,innerWidth>gameHeight);
     // Hold the child in frame until the cut to dawn reaches black.
-    if(CH.in&&(page||CH.fade)&&childBeat()?.asElias&&ROOM.chapter==='keeperHome'){
+    if(CH.in&&(page||CH.fade)&&(CH.breakfast||childBeat()?.asElias)&&ROOM.chapter==='keeperHome'){
       const shot=page?.dataset.shot||'handover',wide=innerWidth>gameHeight;
-      const u=this.gentle||!page?1:clamp(trailSeconds(page)/3.7,0,1);
+      const u=this.gentle||!page||(CH.breakfast&&page.pageIndex>1)?1:clamp(trailSeconds(page)/3.7,0,1);
       const ease=u*u*(3-2*u);
+      if(CH.breakfast)return {id:'first-breakfast',at:{x:P.x/T,y:P.y/T+.16},snap:true,bolt:true,
+        yaw:.41-.14*ease,pitch:.13,y:hudFocused?1.83:1.38,dist:(wide?2.34:1.98)-.24*ease};
       const at={x:P.x/T-.08,y:P.y/T-.05};
       if(shot==='handover')return {id:'bolt-child',at,snap:true,bolt:true,
         yaw:-1.90-.12*ease,pitch:.19,y:wide?1.83:1.62,dist:(wide?1.62:1.49)-.1*ease};
@@ -15168,7 +15179,9 @@ const G3 = {
         cs.y=hudFocused?2.06:1.18;
         cs.dist=(wide?4.85+.46*clamp((410-gameHeight)/90,0,1):5.85)-.19*u*u*(3-2*u);
       }
-      if(page.scenePart==='homecoming'&&P.sit?.step&&CH.elSit){
+      if(page.scenePart==='homecoming'&&k==='register'){
+        cs=page.coverage??={...cineShot(k),snap:true};
+      }else if(page.scenePart==='homecoming'&&P.sit?.step&&CH.elSit){
         // Keep the reverse angles on the path side. Reserve headroom for
         // top captions as the device rotates, without restarting the push.
         const wide=innerWidth>gameHeight,child=page.pageTitle==='You';
@@ -15357,7 +15370,7 @@ const G3 = {
   get hunt(){return started?HUNT.view():null},
   /* the storm of the first night, from the cedars to the cottage door */
   get storm(){const f=P.stats.lostForest;return !!(started&&f?.dawn?.road&&f.step<2&&!f.done&&onForestPath())},
-  get child(){if(!started||!childActive())return null;const b=childBeat()||{};const c0=P.stats.lostForest.child,mp=(b.mare||c0.horse)&&!P.riding&&!b.asElias&&!CH.in?(c0.mareAt||MARE):null;return {wristThread:b.age===7&&!!c0.cut7&&!b.asElias&&!CH.mark,atRail:!!b.mare,frost:b.tracking||b.eastBank||b.leadHome,hareReply:CH.hareReply,hareHome:b.leadHome&&c0.said?.hare,hareTrail:b.tracking?b.pts:null,mare:mp?{x:mp[0],y:mp[1]}:null,kumo:b.ride?CH.el:!b.asElias&&!CH.in&&(b.mare||c0.horse)?{x:KUMO_RAIL[0],y:KUMO_RAIL[1]}:null,eliasMounted:!!b.ride,elias:CH.el,waveHome:b.mid==='mark'&&!CH.mark?CH.waveHome:0,eliasSit:!!CH.elSit,stepLesson:b.returnHome?'map':b.sit?b.game:null,asElias:!!b.asElias,rock:CH.in&&b.asElias ? (this.gentle?.87:.87+.07*Math.sin(performance.now()*.0026)) : b.hunter&&!b.noBaby&&CH.hush>0?Math.sin(Math.PI*Math.min(1,CH.hush/(CH.earlyHush?.8:1.5))):0,kin:P.look.avatar,noBaby:!!b.noBaby&&!(CH.in&&b.asElias)&&!(b.cast&&CH.given===P.stats.lostForest.child.beat),tea:CH.in?(CH.game==='tea'?globalThis.__tea:CH.meal):null,dawn:!!b.graves,murk:!!b.asElias&&!b.graves,cast:CH.par?CH.par.filter(q=>!q.gone).map(q=>q.baby&&CH.given===P.stats.lostForest.child.beat?{...q,baby:0}:q):null,atStones:(b.graves||b.tracking)&&CH.atStones,shoreListen:CH.shoreListen,searching:!!b.graves,graves:b.graves?(P.stats.lostForest.child.i||0):P.stats.lostForest.child.beat>GRAVES_AT?3:0,scale:b.asElias?1.04:(CHILD_SCALE[b.age]||1),lantern:!!b.lantern&&!CH.in,indoors:!!CH.in,notches:b.asElias?0:P.stats.lostForest.child.beat<2?6:P.stats.lostForest.child.beat===2?(P.stats.lostForest.child.cut7?7:6):Math.min(12,b.age||7),flint:CH.flint?{ph:CH.flint.ph,t:CH.flint.t,hits:CH.flint.hits,n:CH.flint.n,st:CH.flint.st,ok:CH.flint.ok}:null,mark:CH.mark?{ph:CH.mark.ph,t:CH.mark.t,k:CH.mark.k,held:CH.mark.held}:null,jar:b.bugs?{n:CH.catch?CH.catch.keep:Math.min(1,P.stats.lostForest.child.i||0),rel:!!CH.catch?.rel,injured:CH.catch?CH.catch.injured:c0.i===1,dur:CH.catch?.dur||0,bug:CH.catch?[CH.catch.x,CH.catch.y]:c0.i>=b.pts.length?null:(g=>g&&[g.x,g.y])(childGoalPx()),t:CH.catch?CH.catch.t:-1,listen:CH.listen||0,sing:CH.bugT||0,alert:CH.alert||0}:b.mid==='mark'&&!CH.mark&&!c0.cut7?carriedJar:null}},
+  get child(){if(!started||!childActive())return null;const b=CH.breakfast||childBeat()||{};const c0=P.stats.lostForest.child,mp=(b.mare||c0.horse)&&!P.riding&&!b.asElias&&!CH.in?(c0.mareAt||MARE):null;return {wristThread:b.age===7&&!!c0.cut7&&!b.asElias&&!CH.mark,atRail:!!b.mare,frost:b.tracking||b.eastBank||b.leadHome,hareReply:CH.hareReply,hareHome:b.leadHome&&c0.said?.hare,hareTrail:b.tracking?b.pts:null,mare:mp?{x:mp[0],y:mp[1]}:null,kumo:b.ride?CH.el:!b.asElias&&!CH.in&&(b.mare||c0.horse)?{x:KUMO_RAIL[0],y:KUMO_RAIL[1]}:null,eliasMounted:!!b.ride,elias:CH.el,waveHome:b.mid==='mark'&&!CH.mark?CH.waveHome:0,eliasSit:!!CH.elSit,stepLesson:b.returnHome?'map':b.sit?b.game:null,asElias:!!b.asElias,rock:CH.in&&b.asElias ? (this.gentle?.87:.87+.07*Math.sin(performance.now()*.0026)) : b.hunter&&!b.noBaby&&CH.hush>0?Math.sin(Math.PI*Math.min(1,CH.hush/(CH.earlyHush?.8:1.5))):0,kin:P.look.avatar,noBaby:!!b.noBaby&&!(CH.in&&b.asElias)&&!(b.cast&&CH.given===P.stats.lostForest.child.beat),tea:CH.in?(CH.game==='tea'?globalThis.__tea:CH.meal):null,dawn:!!b.graves,murk:!!b.asElias&&!b.graves,cast:CH.par?CH.par.filter(q=>!q.gone).map(q=>q.baby&&CH.given===P.stats.lostForest.child.beat?{...q,baby:0}:q):null,atStones:(b.graves||b.tracking)&&CH.atStones,shoreListen:CH.shoreListen,searching:!!b.graves,graves:b.graves?(P.stats.lostForest.child.i||0):P.stats.lostForest.child.beat>GRAVES_AT?3:0,scale:b.asElias?1.04:(CHILD_SCALE[b.age]||1),lantern:!!b.lantern&&!CH.in,indoors:!!CH.in,notches:b.asElias?0:P.stats.lostForest.child.beat<2?6:P.stats.lostForest.child.beat===2?(P.stats.lostForest.child.cut7?7:6):Math.min(12,b.age||7),flint:CH.flint?{ph:CH.flint.ph,t:CH.flint.t,hits:CH.flint.hits,n:CH.flint.n,st:CH.flint.st,ok:CH.flint.ok}:null,mark:CH.mark?{ph:CH.mark.ph,t:CH.mark.t,k:CH.mark.k,held:CH.mark.held}:null,jar:b.bugs?{n:CH.catch?CH.catch.keep:Math.min(1,P.stats.lostForest.child.i||0),rel:!!CH.catch?.rel,injured:CH.catch?CH.catch.injured:c0.i===1,dur:CH.catch?.dur||0,bug:CH.catch?[CH.catch.x,CH.catch.y]:c0.i>=b.pts.length?null:(g=>g&&[g.x,g.y])(childGoalPx()),t:CH.catch?CH.catch.t:-1,listen:CH.listen||0,sing:CH.bugT||0,alert:CH.alert||0}:b.mid==='mark'&&!CH.mark&&!c0.cut7?carriedJar:null}},
   terrainProgress(value){BOOT.stage=value},
   get eclipseTerrain(){return !had||!!P.stats.lostForest?.campaign},
   storageLoot,

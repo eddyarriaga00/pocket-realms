@@ -1,3 +1,4 @@
+import {patchFade} from './character.js';
 import {practiceBands} from './school.js';
 import {slackDrop} from '../eclipse/thread.js';
 import {birds,brokenRoad} from '../eclipse/forest-secrets.js';
@@ -861,6 +862,10 @@ function dressPennants(scene,draft){
       transformed.xz+=hem*hem*uBreeze.xy*(.24+.13*sin(beat));
       transformed.z+=hem*.055*sin(beat*.64)*length(uBreeze.xy);`);
   };
+  // The wind shader skips the default prop fade. Keep its shadow whole,
+  // but clear the sightline through the cloth when fighting under the rail.
+  const breeze=fabric.onBeforeCompile;
+  fabric.onBeforeCompile=shader=>{breeze(shader);patchFade(shader)};
   for(const flag of [west,east,torn]){
     flag.material=fabric;
     flag.customDepthMaterial=shadow;

@@ -7710,9 +7710,10 @@ export async function createR3D(G) {
     if(storyCamera?.bolt){
       // Borrow the room lights for the hearth and a thin strip of moonlight.
       const key=lamps[0],rim=lamps[1];
-      key.position.set(px-1.03,py+1.03,pz-.78);
+      const morning=storyCamera.id==='first-breakfast';
+      key.position.set(px-1.03,py+1.03,pz+(morning?.84:-.78));
       key.color.set(0xffdbb8);key.intensity=4.2;key.distance=5;
-      rim.position.set(px+.73,py+.95,pz+.27);
+      rim.position.set(px+.73,py+.95,pz+(morning?-.47:.27));
       rim.color.set(0x94c6ff);rim.intensity=3.1;rim.distance=3.4;
     }
     if(keepsake){
