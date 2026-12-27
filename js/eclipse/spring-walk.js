@@ -1,4 +1,4 @@
-// Short story walks to the spring, fork and landing on the age-twelve shore road.
+// Short story walks to the spring, fork, landing and cottage on the age-twelve shore road.
 export const springLip={x:442.42,z:213.2};
 export const springStep=f=>!!(f?.campaign&&f.edition===1&&f.mode!=='hardcore'&&!f.done&&
   f.dawn&&f.step===5&&f.age===12);
@@ -108,4 +108,15 @@ export function branchGesture(seconds,still=false){
     return u*u*(3-2*u);
   };
   return {hold:rise(.6,1.5)*(1-rise(2.8,3.55)),draw:rise(1.7,2.35),turn:rise(3.55,4.65)};
+}
+
+// Come around the packing bench to the cottage side of it. When a player
+// starts on the bench footprint itself, lay out the cloth on the next shot.
+export const packMark={x:440.5,z:202.6};
+export const besideBench=(x,z)=>Math.abs(x-packMark.x)>.444||Math.abs(z-packMark.z-.224)>.203;
+export function packWalkShot(x,z,wide,top,bench){
+  const dx=x-packMark.x,dz=z-packMark.z;
+  return {id:'pack-walk',action:'packWalk',bench,at:{x:packMark.x+dx*.5,y:packMark.z+dz*.5},
+    dist:(wide?3.36:2.85)+Math.hypot(dx,dz)*.7,
+    y:top?1.12:.42,yaw:-.32,pitch:.24,gnd:1,low:1,snap:1};
 }

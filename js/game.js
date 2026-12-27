@@ -4,7 +4,7 @@ import {watchRoster,restoreWatch,recordDefeat} from './eclipse/west-watch.js';
 import {currentInsert} from './eclipse/insert.js';
 import {personalTerms,shoreQuestion} from './eclipse/personal-history.js';
 import {teaRoute,teaShot} from './eclipse/tea-walk.js';
-import {springLip,springStep,springRoute,springWalkShot,branchMark,branchFace,shoreFace,branchFrame,branchWalkShot,shoreMark,shoreYaw,shoreWalkShot} from './eclipse/spring-walk.js';
+import {springLip,springStep,springRoute,springWalkShot,branchMark,branchFace,shoreFace,branchFrame,branchWalkShot,shoreMark,shoreYaw,shoreWalkShot,packMark,packWalkShot,besideBench} from './eclipse/spring-walk.js';
 import {farewellShot} from './eclipse/sill-shot.js';
 import {wardStart,wardHistory,restoreOpening,yearMemory,firstPlayedStep,sillPrompt} from './eclipse/starts.js';
 import {viewportBounds} from './game-viewport.js';
@@ -4489,7 +4489,15 @@ function use(a0) {
         if(destination.id==='lastMeal')forestPlace(414.55*T,196.5*T);
         if(f.dawn && ['mareCare','mareWater'].includes(destination.id)) delete f.dawn.mareAt;
         if(f.step===1)delete f.supperWalk;
-        f.interlude=true;f.line=0;showForest();return;
+        f.interlude=true;f.line=0;
+        // A fresh Pack walks to the step. Old dialogue pages may be staged
+        // on either side of the door, so never relocate them on restoration.
+        if(destination.id==='winterChoice'&&springStep(f)&&!f.keepsake&&!f.packing){
+          f.dialogueStop=destination.id;
+          releaseControls();
+          if(walkForStory(f,destination.id))return;
+        }
+        showForest();return;
       }
       if(f.step===0&&f.edition===1)sfx('ui');else if(f.step===0||f.step===18)sfx('bell');
       if(f.step===5&&!f.dawn)f.age=15;
@@ -13135,10 +13143,11 @@ function packingScene(f){
       'The strap on your satchel gives way. You can carry one set of loose notes inside your coat. Which do you save?']
   ]};
   if(f.dawn&&stop.id==='keepsake'){
+    if(table)page.pickup={};
     const spool=f.seen?.farewell==='wrist'?'The rest of the thread from your wrist, wound on a spool.':
       !earlyTrail(f)||f.seen?.farewell==='wick'?'A spare spool of measuring thread, still wound tight.':'A spool of white measuring thread.';
     stop={...stop,lines:[
-      ['tea','One dry pocket','On the step you lay out what you could salvage. There’s room for one keepsake in the pouch on your belt.'],
+      ['tea','One dry pocket','Three things you salvaged from the cottage. You undo the pouch on your belt. Only one will fit.'],
       ['study','What stays with you','The brass bell you took down from the lamp. '+spool+' Elias’s anatomy book, mended twice.']
     ],choices:stop.choices.map(c=>c[0]==='thread'?['thread','The measuring spool']:c)};
   }
@@ -13150,7 +13159,7 @@ function packingScene(f){
       f.line=0;
       save(true);
       toast(KEEPSAKE_NOTE[f.keepsake],3600);
-      showForest();
+      showForest(page.pickup);
     },checkpointPage,stop,P.look.avatar);
   }else{
     /* the pear: the first cut that stopped where it was told to */
@@ -14763,8 +14772,9 @@ function stepToLamp(w,dt){
   P.angle+=clamp(Math.atan2(Math.sin(turn),Math.cos(turn)),-7*dt,7*dt);
   P.face=faceAngle(P.angle);
 }
-// The same walk serves the spring lip, the low branch and the ferry landing.
+// The spring, fork, ferry and packing bench share skippable approach walks.
 const storyWalks={
+  winterChoice:{goal:packMark,face:Math.PI/2,pace:1.05,stride:.46,rest:.44},
   mareWater:{goal:springLip,face:0,pace:1.75,stride:.58,rest:.54},
   eastTrack:{goal:branchMark,face:branchFace,pace:1.15,stride:.5,rest:.6},
   // The ferry shot is fixed on the landing, so even a failed distant walk ends there.
@@ -14775,8 +14785,8 @@ function placeForStory(id){
   if(Math.hypot(P.x/T-goal.x,P.y/T-goal.z)<reach&&!blocked(goal.x*T,goal.z*T,4)&&hoofDry(goal.x,goal.z)){P.x=goal.x*T;P.y=goal.z*T}
   P.angle=face;P.face=faceAngle(face);P.vx=P.vy=0;P.moving=false;
 }
-function storyPath(id){
-  return springRoute(P.x/T,P.y/T,(x,z)=>!blocked(x*T,z*T,4)&&hoofDry(x,z),storyWalks[id].goal);
+function storyPath(id,bench){
+  return springRoute(P.x/T,P.y/T,(x,z)=>(!bench||besideBench(x,z))&&!blocked(x*T,z*T,4)&&hoofDry(x,z),storyWalks[id].goal);
 }
 // True while the child is still on the way. Later pages, reduced motion and
 // unreachable starts go straight to the mark.
@@ -14788,10 +14798,11 @@ function walkForStory(f,id){
   if(id!=='mareWater'&&P.riding)f.dawn.mareAt={x:P.x/T,y:P.y/T};
   setStance('');P.riding=false;P.mount=null;
   const there=Math.hypot(P.x/T-goal.x,P.y/T-goal.z)<.02;
-  const path=!there&&!f.line&&!G3.gentle&&!P.swim&&storyPath(id);
+  const bench=id==='winterChoice'&&besideBench(P.x/T,P.y/T);
+  const path=!there&&!f.line&&!G3.gentle&&!P.swim&&storyPath(id,bench);
   if(!path){placeForStory(id);return false}
   P.vx=P.vy=0;
-  const w=springWalk={f,id,path,foot:0,speed:0,replans:0,raise:0};
+  const w=springWalk={f,id,path,bench,foot:0,speed:0,replans:0,raise:0};
   document.body.classList.add('birchSignal');
   w.skip=sceneCue('Skip',()=>endSpringWalk(w),()=>springWalk===w&&!paused&&!document.hidden&&!lost&&!failures,'flightSkip');
   paused=overlayOpen();resetTiming();save(true);
@@ -14823,7 +14834,7 @@ function stepToSpring(w,dt){
   const x=P.x+dx*k*T,y=P.y+dz*k*T;
   if(blocked(x,y,4)){
     // Something new is in the way. Find another way round from here.
-    const path=w.replans++<2&&storyPath(w.id);
+    const path=w.replans++<2&&storyPath(w.id,w.bench);
     if(path){w.path=path;w.speed=0;P.moving=false}
     else endSpringWalk(w);
     return;
@@ -14932,7 +14943,7 @@ function arlenScene(stop){
     P.angle=-2.70;P.face=faceAngle(P.angle);
   }};
 }
-function showForest(){
+function showForest(pickup){
   document.querySelector('#subs .homeCall')?.remove();
   if(document.querySelector('#forestScene[open]'))return;
   if(childActive()){childResume();return}
@@ -14952,7 +14963,7 @@ function showForest(){
     // if the app closes mid-call, without crediting the grooming twice.
     if(stop.id==='railHome')delete f.dawn.mareAt;
   }
-  if(storyWalks[stop?.id]&&springStep(f)&&walkForStory(f,stop.id))return;
+  if(stop?.id!=='winterChoice'&&storyWalks[stop?.id]&&springStep(f)&&walkForStory(f,stop.id))return;
   save();
   if(stop?.id==='dispatch'&&!f.seen.archive&&!f.line){
     archive(f,{sound:sfx,calm:SET.calm||SET.reduceMotion,
@@ -14970,7 +14981,7 @@ function showForest(){
   }
   if(stop){
     // Use a separate page cursor so a stop never triggers a chapter transition.
-    const page={step:-1,line:f.line,age:f.age,winterStory:f,dawn:f.dawn,conversations:f.conversations,response:f.household?.response,signalled:f.household?.escape==='safe',practiced:f.household?.practiced,tableAge:f.child?.threadAge,slack:f.household?.slack};
+    const page={step:-1,line:f.line,age:f.age,pickup,winterStory:f,dawn:f.dawn,conversations:f.conversations,response:f.household?.response,signalled:f.household?.escape==='safe',practiced:f.household?.practiced,tableAge:f.child?.threadAge,slack:f.household?.slack};
     const scene=stop.id==='farewell'&&page.response?{...stop,gentle:G3.gentle,onPage(index){
       if(index===0){
         P.angle=-Math.PI/2;P.face=faceAngle(P.angle);
@@ -15462,6 +15473,7 @@ const G3 = {
   get shoreSurvey(){return springStep(P.stats.lostForest)},
   get shoreWalk(){return springWalk?.id==='wreck'},
   get storyCam(){
+    if(springWalk?.id==='winterChoice')return packWalkShot(P.x/T,P.y/T,innerWidth>gameHeight,hudFocused,springWalk.bench);
     if(springWalk?.id==='wreck')return shoreWalkShot(P.x/T,P.y/T,innerWidth>gameHeight);
     if(springWalk?.id==='eastTrack')return branchWalkShot(P.x/T,P.y/T,innerWidth>gameHeight,hudFocused);
     if(springWalk)return springWalkShot(P.x/T,P.y/T,innerWidth>gameHeight,springWalk.raise);
@@ -15867,18 +15879,25 @@ const G3 = {
         cs.dist=close?(wide?2.15:1.97):(wide?3.36:2.85);
         cs.y=hudFocused?1.04+.17*short:.56-.05*short;
         const keep=family.keepsake;
+        // All three wait on the cloth; he weighs them on the second page.
+        cs.spread=true;
+        cs.consider=page.scenePart==='keepsake'&&page.pageIndex===1&&!this.gentle?trailSeconds(page):undefined;
+        if(page.scenePart==='keepsake'&&page.pickup)page.pickup.from=cs.consider;
+        else cs.from=page.pickup?.from;
         if(page.scenePart==='winterChoice'&&(keep==='thread'||keep==='book'||keep==='bell')){
           cs.bundle=keep;
           const seconds=trailSeconds(page);
-          cs.elapsed=this.gentle?3.2:seconds;
-          if(!page.knocks&&seconds>=.82){
+          // A saved answer or a return after Stay opens with the item
+          // already held. Only a fresh selection makes a sound.
+          cs.elapsed=this.gentle||!page.pickup?3.55:seconds;
+          if(page.pickup&&!page.knocks&&seconds>=.82){
             page.knocks=1;
             if(seconds<1.02&&!document.hidden)sfx(keep==='bell'?'bell':keep==='book'?'book':'rustle');
           }
           const u=clamp(cs.elapsed/3.2,0,1);
           cs.dist=(wide?1.87:1.56)-.15*u*u*(3-2*u);
           cs.pitch=.12;
-          cs.y=hudFocused ? .984+.187*short : .603+.007*short;
+          cs.y=hudFocused ? .984+.187*short : .635+.007*short;
         }else if(!close){
           // Open out to the cottage for the decision, but keep the
           // child's head between the captions and buttons after rotation.

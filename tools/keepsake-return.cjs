@@ -4,9 +4,9 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
 (async()=>{
  const browser=await webkit.launch({executablePath:process.env.WEBKIT});
  try{
- for(const [route,kind] of [['old','thread'],['wrist','thread'],['wick','thread'],['wrist','book'],['wick','bell']]){
+ for(const [route,kind] of [['walk','book'],['skip','thread'],['calm','bell'],['old','thread'],['wrist','thread'],['wick','thread'],['wrist','book'],['wick','bell']]){
   if(process.argv.length>2&&!process.argv.includes(route))continue;
-  const wide=route==='wrist';
+  const wide=route==='wrist'||route==='skip',fresh=['walk','skip','calm'].includes(route);
   const p=await browser.newPage({viewport:wide?{width:640,height:435}:{width:435,height:640},hasTouch:true,isMobile:true,serviceWorkers:'block'});
   const errors=[];
   p.on('pageerror',e=>errors.push(e.message));
@@ -17,14 +17,16 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     const key='pocketrealms.save.v2';if(localStorage.getItem(key))return;
     const f={campaign:true,edition:1,age:12,step:5,mode:'standard',dawn:{intro:1,road:1},seen:{railHome:true},
       household:{tug:true},roomNotes:{'keeperHome:study':true},line:'1',dialogueStop:'winterChoice',winter:{index:3,tea:1}};
-    if(route!=='old'){f.seen.farewell=route;f.household.escape='safe'}
+    if(['walk','skip','calm'].includes(route)){
+      delete f.dialogueStop;delete f.line;f.cuts=3;f.seen.wreck='steps';f.seen.farewell='wick';f.household.escape='safe';
+    }else if(route!=='old'){f.seen.farewell=route;f.household.escape='safe'}
     if(route==='wick')f.away=true;
     if(route==='wrist'){
       f.line='0';
       localStorage.setItem('pocketrealms.focusHud','1');
     }
-    localStorage.setItem('pocketrealms.settings',JSON.stringify({largeText:true,contrast:true}));
-    localStorage.setItem(key,JSON.stringify({v:3,wv:3,floor:1,name:'Ren',x:(route==='old'?472.2:route==='wrist'?439.5:440.5)*16,y:(route==='old'?217.2:202.6)*16,hp:91,maxHp:100,
+    localStorage.setItem('pocketrealms.settings',JSON.stringify({largeText:true,contrast:true,reduceMotion:route==='calm'}));
+    localStorage.setItem(key,JSON.stringify({v:3,wv:3,floor:1,name:'Ren',x:(route==='old'?472.2:route==='wrist'?439.5:440.5)*16,y:(route==='old'?217.2:!f.dialogueStop?203.22:202.6)*16,hp:91,maxHp:100,
       food:78,warm:88,lvl:5,xp:13,day:2,t:.3,inv:{wood:7},stats:{lostForest:f}}));
   },route);
   const start=async()=>{
@@ -43,6 +45,19 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     const {x,y}=__game.P;
     return Math.hypot(x/16-440.5,y/16-201.9)<1.52;
   }),'Interrupted keepsake should reopen on the step');
+  if(fresh){
+    await p.locator('#bUse,#useMore button').filter({hasText:'Pack'}).first().tap();
+    if(route!=='calm'){
+      await p.waitForSelector('#sceneCue');
+      await p.waitForFunction(()=>__game.P.moving&&Math.abs(__game.P.x/16-440.5)>.13);
+      if(route==='skip')await p.tap('#sceneCue');
+      else await snap('approach');
+    }
+    await p.waitForSelector('#forestScene:has-text("salvage")');
+    assert.equal(await p.locator('#sceneCue:visible').count(),0);
+    assert.deepEqual(await p.evaluate(()=>[__game.P.x/16,__game.P.y/16]),[440.5,202.6]);
+    await p.tap('#forestScene footer button');
+  }
   await atDoor();
   if(route==='wrist'){
     await p.waitForSelector('#forestScene:has-text("salvage")');
@@ -52,8 +67,12 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
   }
   await p.waitForSelector('#forestScene.choice');
   await snap('choice');
+  const layout=()=>p.evaluate(()=>__r3.scene.children.filter(o=>o.visible&&o.name==='The last bundle')
+    .map(o=>[o.userData.kind,...o.position.toArray()]));
+  const initial=await layout();
+  assert.deepEqual(initial.map(row=>row[0]),['bell','thread','book']);
   const text=await p.innerText('#forestScene p');
-  assert.match(text,route==='old'?/white measuring thread/:route==='wick'?/spare spool/:/from your wrist/);
+  assert.match(text,route==='old'?/white measuring thread/:(fresh||route==='wick')?/spare spool/:/from your wrist/);
   if(route==='old')assert.doesNotMatch(text,/spare|wrist/);
   await p.tap('#forestScene p');
   assert.equal((await saved()).keepsake,undefined);
@@ -69,18 +88,18 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     assert.ok(clearance[0]>15&&clearance[1]>25&&clearance[2]>40&&Math.abs(clearance[3])<.78,'Face clear of captions '+clearance);
   };
   await frame();
-  await p.setViewportSize({width:568,height:320});await snap('short');await frame();
+  if(!fresh){await p.setViewportSize({width:568,height:320});await snap('short');await frame()}
   const buttons=p.locator('#forestScene footer button');
   const grip=async()=>{
-    const contact=await p.evaluate(()=>{
+    const contact=await p.evaluate(kind=>{
       const {T,chars,scene}=__r3,ch=chars.get(__game.P).ch;
-      const prop=scene.getObjectByName('The last bundle');
+      const prop=scene.children.find(o=>o.name==='The last bundle'&&o.userData.kind===kind);
       if(!prop?.visible)return;
       return [prop.userData.kind,...['L','R'].map(side=>prop.worldToLocal(
         ch.bones['DEF-hand'+side].localToWorld(new T.Vector3(0,.09,.02))).toArray())];
-    });
+    },kind);
     assert.equal(contact?.[0],kind);
-    const keepsake=kind==='book'?/thumbprint/:kind==='bell'?/single note/:route==='wick'?/left in the lamp/:route==='wrist'?/curve of your wrist/:/between your palms/;
+    const keepsake=kind==='book'?/thumbprint/:kind==='bell'?/single note/:(fresh||route==='wick')?/left in the lamp/:route==='wrist'?/curve of your wrist/:/between your palms/;
     assert.match(await p.innerText('#forestScene p'),keepsake);
     for(const i of [1,2]){
       const [x,y,z]=contact[i],width={book:.079,thread:.045,bell:.051}[kind];
@@ -89,7 +108,18 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
   };
   await buttons.nth(['bell','thread','book'].indexOf(kind)).tap();
   await p.waitForSelector('#forestScene:has-text("Pack for the settlement")');
+  if(route!=='calm'){
+    await p.waitForFunction(([kind,start])=>__r3.scene.children.some(o=>o.visible&&o.userData.kind===kind&&o.position.y>start+.04),[kind,initial.find(row=>row[0]===kind)[2]]);
+    await p.waitForFunction(()=>document.getElementById('forestScene').coverage.elapsed>1.7);
+  }
   await snap('kept');await frame();await grip();
+  const held=await layout();
+  assert.equal(held.length,3);
+  held.forEach(([item,x,y,z],i)=>{
+    const [,ax,ay,az]=initial[i];
+    if(item===kind)assert.ok(y>ay+.08,'only chosen object should rise');
+    else assert.ok(Math.hypot(x-ax,y-ay,z-az)<.001,'unchosen object moved');
+  });
   assert.equal((await saved()).keepsake,kind);
   await p.setViewportSize(wide?{width:435,height:640}:{width:640,height:435});
   await p.reload();await start();
@@ -104,15 +134,18 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     await snap(name.split(' ')[0]);
   }
   const notes=await body.innerText();
-  assert.match(notes,kind==='book'?/kept the anatomy book/:kind==='bell'?/kept the brass bell/:route==='old'?/kept Elias’s measuring spool/:route==='wick'?/kept the spare spool/:/thread from my wrist/);
+  assert.match(notes,kind==='book'?/kept the anatomy book/:kind==='bell'?/kept the brass bell/:route==='old'?/kept Elias’s measuring spool/:(fresh||route==='wick')?/kept the spare spool/:/thread from my wrist/);
   assert.match(notes,route==='old'?/pull of the cord/:/Two pulls by the birches/);
   const f=await saved();
   assert.equal(f.keepsake,kind);
   assert.equal(f.line,undefined);
-  assert.equal(f.seen.farewell,route==='old'?undefined:route);
+  assert.equal(f.seen.farewell,route==='old'?undefined:fresh?'wick':route);
   assert.equal(f.winter.tea,1);
   assert.equal(f.cuts,3);
   assert.equal(f.step,5);
+  // Drawing stops under the journal. Check the first return to the world.
+  await p.tap('#jClose');
+  await p.waitForFunction(()=>!__r3.scene.children.some(o=>o.visible&&['The last bundle','Keepsake cloth'].includes(o.name)));
   assert.deepEqual(errors,[]);
   console.log(route,kind,'passed');
   await p.close();

@@ -26,7 +26,7 @@ import {frameSupper,performSupper} from './supper.js';
 import {frameCare,performCare} from './winter-care.js';
 import {restWedge,performWedge} from './supper-wedge.js';
 import {meadowBurr,cartMemory,supperCloth,familyCart,familyFlask,cedarSeat,feverPack,packHandle,fordSpray,stableYard,makeBucket,springPail,springIce,recipeTin,ferryBones,ferryLanding,ferryNotebook,clinicMarker,tideLace} from './handcraft.js';
-import {branchMark,branchFace,branchGesture,shoreFace,shoreMark,shoreYaw,shoreLift} from '../eclipse/spring-walk.js';
+import {packMark,branchMark,branchFace,branchGesture,shoreFace,shoreMark,shoreYaw,shoreLift} from '../eclipse/spring-walk.js';
 import {solarTime} from '../eclipse/calendar.js';
 import {gullRock} from './gull-rock.js';
 import {headland,deerPath,crag} from '../eclipse/ridge.js';
@@ -75,6 +75,7 @@ import {frameKeepsake} from './cottage-keepsakes.js';
 import { mergeGeometries as mergeGeo } from 'three/addons/utils/BufferGeometryUtils.js';
 import {armoryPose} from "./knight.js";
 import {carryBundle} from './last-bundle.js';
+import {bundleLook} from './bundle-layout.js';
 import {flintKit} from './flint.js';
 import {palmWorld} from './grip.js';
 import {sill,sillHands,keeperReply,keeperHands} from './sill-farewell.js';
@@ -5090,15 +5091,16 @@ export async function createR3D(G) {
       clothLook=heroLook.set(branchMark.x+Math.cos(bearing)*.55,
         (marker?.tree.position.y??gy(P.x,P.y))+.93+.13*glance,branchMark.z+Math.sin(bearing)*.55);
     }
+    const bundleAim=shot?.spread&&bundleLook(shot);
     const bandaging=collegeShot?.action==='splint';
     const cartScene=collegeShot?.action==='cart';
     // Shorter legs need the front edge of the step. Keep the saved
     // landmark fixed and move only the seated rig toward the lip.
     const me = collegeShot?.action==='stoolWedge'&&roomFx?
       performWedge(collegeShot,roomFx,person,P,pl,elias,dt,TS):
-      shot?.bundle?person(P,pl,P.x,P.y,0,dt,{
+      shot?.spread?person(P,pl,P.x,P.y,0,dt,{
       snap:40,still:true,unarmedScene:true,weapon:'fist',weaponStep:shot.bundle==='bell'?0:3,
-      look:heroLook.set(P.x/TS,gy(P.x,P.y)+.48+.73*T.MathUtils.smoothstep(shot.elapsed,2.1,3.55),P.y/TS+.54)
+      look:heroLook.set(P.x/TS+bundleAim.x,gy(P.x,P.y)+bundleAim.y,P.y/TS+bundleAim.z)
     }):collegeShot?.action==='rideEnd'?person(P,pl,P.x,P.y,1.43,dt,{
       snap:40,still:true,unarmedScene:true,weapon:'fist',
       look:heroLook.set(P.x/TS+1.8,gy(P.x,P.y)+2.26,P.y/TS+.48)
@@ -5127,7 +5129,7 @@ export async function createR3D(G) {
       collegeShot?.action==='arrival'?wardArrival.play(collegeShot,P,pl,dt):
       cartScene?walkWest(P,pl,dt,collegeShot):
       collegeShot?.action==='steady'?steadyDaniel(P,pl,dt,collegeShot):bandaging?tendDaniel(P,pl,dt,collegeShot):person(P, pl, ferry?shoreMark.x*TS:stitches?branchMark.x*TS:heroX+Math.sin(helm)*seat, ferry?shoreMark.z*TS:stitches?branchMark.z*TS:heroY+Math.cos(helm)*seat, counter&&!P.moving?counter.face:lampEscort&&!P.moving?Math.PI:ferry?shoreYaw:stitches?(collegeShot.gesture?T.MathUtils.lerp(Math.PI/2-branchFace,Math.PI/2-shoreFace,collegeShot.clothBeat.turn):2.35):art?Math.PI/2-art.a:firstBlade?Math.PI:Mo&&mu<.95?rideYaw-Math.PI/2*Math.min(1,Math.max(0,(.92-mu)/.24)):witness?Math.PI-.95*turnHome:waitingAtLamp?Math.atan2(440.5-P.x/TS,202.1-P.y/TS):knocking||vault||cedar||brace?Math.PI:G.started ? (touch?Math.atan2(touch.pose.x-P.x/TS,touch.pose.z-P.y/TS):facing && !P.car ? Math.atan2(facing.x - F.x, facing.y - F.y) : rideBoard ? Math.PI + .72 - rideBoard.head + (rideBoard.trick && rideBoard.trick.k === 'spin' ? rideBoard.trick.u * Math.PI * 3 : 0) : Math.PI / 2 - P.angle) : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, {
-      look:G.teaWalk?heroLook.set(439.5,gy(P.x,P.y)+.69,210.98):G.branchWalk?heroLook.set(462.23,(marker?.tree.position.y??gy(P.x,P.y))+1.12,209.64):G.shoreWalk?heroLook.set(473.14,gy(P.x,P.y)+.1,217.335):G.springWalk?heroLook.set(443.18,gy(P.x,P.y)+.3,213.2):knocking?heroLook.set(room.x+sill.x,WL+.04+sill.top,room.y):shot?.action==='welcomeHome'&&frameChild?.elias?
+      look:G.teaWalk?heroLook.set(439.5,gy(P.x,P.y)+.69,210.98):G.branchWalk?heroLook.set(462.23,(marker?.tree.position.y??gy(P.x,P.y))+1.12,209.64):G.shoreWalk?heroLook.set(473.14,gy(P.x,P.y)+.1,217.335):collegeShot?.action==='packWalk'?null:G.springWalk?heroLook.set(443.18,gy(P.x,P.y)+.3,213.2):knocking?heroLook.set(room.x+sill.x,WL+.04+sill.top,room.y):shot?.action==='welcomeHome'&&frameChild?.elias?
         heroLook.set(frameChild.elias.x,gy(P.x,P.y)+1.36,frameChild.elias.y):
         shot?.action==='nightTale'&&frameChild?.elias?
         heroLook.set(frameChild.elias.x,gy(P.x,P.y)+.74+1.03*T.MathUtils.smoothstep(shot.lift,0,1),frameChild.elias.y):
@@ -5148,8 +5150,10 @@ export async function createR3D(G) {
       jumpPhase: cedar?cl01((cedar-.24)/.76):drop<1?.59+.41*drop:vault?.08+.59*vault:P.jT>0 && P.jD>0 ? clamp(1-P.jT/P.jD) : 0,
       down: P.dead, settle: ferry&&!G.gentle&&G.shoreSurvey, lift: ferry?.075:P.riding ? mLift : cartOn ? .86 : bikeOn ? (drv && drv.bikeY || 0.3) : P.sit ? 0 : (cedar?hunt.lift/PS:P.jz||0) + (rideBoard ? .128+.075*rideBoard.manual : 0)+(wreck?.visible&&!G.indoor&&G.shoreSurvey?shoreLift(P.x/TS,P.y/TS):0), crouch: ferry || (!!touch&&!standingPat) || frameChild?.atStones || (!!Mo&&mu<=.14) || !!jarCrouch || bikeOn && !cartOn || !!(rideBoard && rideBoard.air) || !!(P.workout && P.workout.down) || (!knocking&&allowStance&&P.stance === 'crouch'), crawl: !knocking&&!ferry&&!stitches&&allowStance&&P.stance === 'crawl', pick: P.pickAt && !P.dead ? Math.min(1, (performance.now() - P.pickAt) / 800) : 0, pickAt: P.pickAt ? pickPt.set(P.pickX / TS, 0, P.pickY / TS) : null, jog: P.workout && P.workout.k === 'run' ? 1.5 + (P.workout.pace || 0) * 3.5 : 0, roll: bikeOn && drv ? drv.roll||0 : rideBoard ? -.24*rideBoard.manual : 0, pitch: cedar?.27*Math.sin(cedar*Math.PI):brace?-.12*recoil:vault ? -.33*Math.sin(vault*Math.PI) : bikeOn ? (cartOn ? 0 : 0.18) : rideBoard ? bank*.55 + rideBoard.settle*.08 : 0, alt: vault ? windowLift : drop<1 ? 1.26*(1-drop*drop) : P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.5 : 1.36) * PS : cartOn ? -.246 : P.sit ? (P.sit.step ? (frameChild?.stepLesson ? 0 : STEP_SIT) : -.2) : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: holdingCloth || !!G.teaWalk?.reach || !!room?.L?.morningTea || shot?.id==="wayside-offering" || knocking || !!landing || !!P.sit || !!P.car || !!G.onBus || P.riding || P.dead || !!rideBoard || !!(P.pk && P.pk.mode === 'fly'), snap: counter?1000:holdingCloth || knocking || bikeOn || witness || claw ? 40 : rideBoard ? (rideBoard.trick && rideBoard.trick.k === 'spin' ? 1000 : 10) : 16, hide: (!!G.inspect && !firstToll) || !!G.watchman || blink || (!!P.car && !bikeOn) || !!G.onBus, dance: G.photoPose === 'dance' || !!G.dancing, talk: G.photoPose === 'talk' || !!P.cutTalk || !!(claw&&(claw.t<1.59||claw.t>4.33&&claw.t<5.24)), cast: (!!G.casting && !P.riding) || !!G.burstCine || G.photoPose === 'cast' || !!(P.pk && P.pk.mode === 'zip') });
     if(knocking&&me)sillHands(me.ch,{x:room.x,y:WL+.04,z:room.y},home.knockAt==null?null:home.knockAt-home.farewellTime,G.gentle,home.replySpan!=null);
-    if(shot?.bundle&&me)(api._bundle??=carryBundle(scene)).show(me.ch,shot.bundle,shot.elapsed);
-    else api._bundle?.hide();
+    if(shot?.spread&&me)(api._bundle??=carryBundle(scene)).show(me.ch,shot);
+    else if(collegeShot?.action==='packWalk'&&collegeShot.bench){
+      (api._bundle??=carryBundle(scene)).layOut(heroLook.set(packMark.x,gy(packMark.x*TS,packMark.z*TS),packMark.z));
+    }else api._bundle?.hide();
     if(frameChild?.tea?.cord&&frameChild.indoors&&roomFx?.teaSet&&me){
       const keeper=chars.get(elias)?.ch;
       if(keeper)teaCord(roomFx.teaSet,keeper,me.ch,frameChild.tea.cord);
@@ -7603,7 +7607,7 @@ export async function createR3D(G) {
     camera.lookAt(look); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
     // The shore, stable and ford share the same reflected sky. Set the
     // near light by shot, without changing the mobile light count.
-    const outdoorFill=storyCamera?.action==='keepsakeChoice'?1.48:
+    const outdoorFill=storyCamera?.action==='keepsakeChoice'?1.92:
       storyCamera?.id==='cine-road-ring'?1.14:storyCamera?.rail?2.8:
       storyCamera?.mareYaw!=null?1.72:storyCamera?.action==='wash'?1.6:
       storyCamera?.action==='arrival'?1.37:storyCamera?.action==='cart'?1.82:storyCamera?.action==='steady'?2.05:storyCamera?.action==='crossing'?1.87:storyCamera?.action==='splint'?1.54:
@@ -7665,7 +7669,7 @@ export async function createR3D(G) {
     }else if(heroFill&&outdoorFill){
       // A near-camera lantern would sit inside the linen on the approach.
       heroFill.position.copy(tgt).lerp(camera.position,.54);
-      heroFill.position.y+=1.18;
+      heroFill.position.y+=storyCamera?.action==='keepsakeChoice'?.62:1.18;
       heroFill.intensity=outdoorFill;
     }else if (heroFill) { const cotFill = G.indoor && G.room?.L?.chapter === 'keeperHome', on = !show && (!G.indoor || frameChild?.indoors || cotFill) && !P.car; const nearMare = G.P.riding || (frameChild?.mare && Math.hypot(frameChild.mare.x - G.P.x / TS, frameChild.mare.y - G.P.y / TS) < 4.5); /* a horse's head sits right in the fill light: keep it from burning white */
       heroFill.intensity += ((on ? (frameChild?.frost && storyCamera ? .48 : frameChild?.indoors ? 1.9 : cotFill ? 1.4 : String(storyCamera?.id || '').startsWith('cine-') ? 6.5 : 3.2) * (nearMare ? .3 : 1) : 0) - heroFill.intensity) * Math.min(1, dt * 4); heroFill.position.copy(tgt).lerp(camera.position, 0.22); heroFill.position.y = tgt.y + (frameChild?.indoors ? 1.9 : 0.85); }

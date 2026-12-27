@@ -1,7 +1,7 @@
 // The walk to the spring lip and the reply shot after Kasumi.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {springLip,springStep,springRoute,springWalkShot,branchMark,branchFace,shoreMark,shoreYaw,shoreLift,shoreWalkShot} from '../js/eclipse/spring-walk.js';
+import {besideBench,packMark,packWalkShot,springLip,springStep,springRoute,springWalkShot,branchMark,branchFace,shoreMark,shoreYaw,shoreLift,shoreWalkShot} from '../js/eclipse/spring-walk.js';
 import {forestHit} from '../js/eclipse/forest.js';
 import {springShot,chapterShot,movingShot} from '../js/eclipse/director.js';
 import {restoreSettlement,settlementStop,settle} from '../js/eclipse/settlement.js';
@@ -93,7 +93,7 @@ function game(x,z,{line=0,gentle=false,saved,solid=blocked,stop='mareWater',ridi
   const f=saved?.f??{...chapter,dawn:{},line,interlude:true,dialogueStop:stop};
   const P={x:saved?.x??x*T,y:saved?.y??z*T,angle:2,riding,stats:{lostForest:f}},log={scene:0,saves:0};
   const env={P,T,FLOOR:1,world,solidTile,inStream,bridgeSet:new Set(),tkey:()=>'',
-    springLip,springRoute,branchMark,branchFace,shoreMark,shoreYaw,G3:{gentle},blocked:solid,faceAngle:a=>a,
+    besideBench,packMark,springLip,springRoute,branchMark,branchFace,shoreMark,shoreYaw,G3:{gentle},blocked:solid,faceAngle:a=>a,
     setStance(){},releaseControls(){},resetTiming(){},sfx(){},
     roadRing:null,keeperOpen:false,CUTS:null,$:()=>({classList:{contains:()=>false}}),
     save:()=>{log.saves++;log.saved=JSON.stringify({f,x:P.x,y:P.y})},showForest:()=>log.scene++,
@@ -298,7 +298,7 @@ for(const [answer,person] of [['steps','Amelia'],['tide','Daniel']]){
     seen:{mareWater:true,mareCare:'hum',eastTrack:true}};
   const P={x:470*T,y:216*T,angle:0,riding:true,look:{},stats:{lostForest:f}},scenes=[];
   const env={P,T,world,solidTile,inStream,FLOOR:1,bridgeSet:new Set(),tkey:()=>'',
-    springLip,springRoute,springStep,branchMark,branchFace,shoreMark,shoreYaw,shoreFace:0,
+    besideBench,packMark,springLip,springRoute,springStep,branchMark,branchFace,shoreMark,shoreYaw,shoreFace:0,
     G3:{gentle:false},blocked,faceAngle:a=>a,clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),
     setStance(){},releaseControls(){},resetTiming(){},refreshWinter(){},renderUsePrompt(){},updateScore(){},sfx(){},save(){},
     childActive:()=>false,overlayOpen:()=>false,passage:settlementStop,settle,waitingMare:()=>null,yearReply:()=>null,
@@ -332,3 +332,24 @@ for(let d=0;d<.6;d+=.02)
 
 console.log('slowest route '+slowest.toFixed(1)+' ms');
 console.log(routes+' clear approaches, walk, skip, pause, reload, detour and reply shots passed');
+
+// A direct line from the snowy path would walk through the cloth.
+for(const [x,z] of [[440.5,203.22],[439.5,202.6],[441.26,202.85],[440.6,204.1]]){
+  const free=(x,z)=>besideBench(x,z)&&clear(x,z)&&!inStream(x,z);
+  assert.ok(free(x,z));
+  const path=springRoute(x,z,free,packMark);
+  assert.ok(path?.length);
+  let prev={x,z};
+  for(const p of path){
+    for(let i=1;i<=50;i++)assert.ok(free(prev.x+(p.x-prev.x)*i/50,prev.z+(p.z-prev.z)*i/50));
+    prev=p;
+  }
+  assert.deepEqual(prev,packMark);
+}
+assert.equal(besideBench(440.5,202.81),false);
+for(const wide of [false,true])for(const top of [false,true]){
+  const shot=packWalkShot(packMark.x,packMark.z,wide,top,true);
+  assert.equal(shot.dist,wide?3.36:2.85);
+  assert.deepEqual(shot.at,{x:packMark.x,y:packMark.z});
+}
+console.log('Packing bench walk and turn framing passed');
