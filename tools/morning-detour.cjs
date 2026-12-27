@@ -49,6 +49,7 @@ const assert=require('node:assert/strict');
    const text=await body.innerText();
    assert.ok(await body.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
    assert.match(text,({tea:/lamp by the birches/,lamp:/lamp by the birches/,post:/between the lamp/,water:/rail east/,winter:/chimes/})[scenario]);
+   assert.match(text,/After you resume the story.*Choose Resume by Elias’s bed/);
    assert.match(text,/Found indoors · 2/i);
    assert.match(text,/At home · 1/i);
    assert.equal(await body.locator('[data-winter=toggle]').count(),0);

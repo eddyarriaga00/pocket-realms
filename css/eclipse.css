@@ -2608,9 +2608,15 @@ body.hudFocus #roadRing[open] {
   :root { --menu-edge:max(var(--sr),min(84px,max(72px,17vmin))) }
   /* Keep the status rail clear as the player rotates or scrolls from
      practice into a memory, the Field Guide or the private record. */
-  #ecPause.earlyTrail:has(.epIn),#journal.earlyTrail {
+  #ecPause.earlyTrail:has(.epIn),#ecPause.earlyTrail.trailPets,#journal.earlyTrail {
     padding-right:calc(var(--menu-edge) + 6px);
   }
+  /* The intrinsic width of the rename field would otherwise widen the
+     entire grid and squeeze care actions down to single letters. */
+  #ecPause.earlyTrail.trailPets { grid-template-columns:minmax(0,1fr) }
+  .earlyTrail .petBook input { width:0 }
+  .earlyTrail .petBook header button { flex:none }
+  .earlyTrail .petBook .petPair:first-of-type button { padding-inline:5px;text-wrap:balance }
   @media (orientation:portrait) {
     #ecPause.earlyTrail .trailHelp h2{margin:6px 0 10px}
     #ecPause.earlyTrail .trailHelp p{margin-bottom:11px}

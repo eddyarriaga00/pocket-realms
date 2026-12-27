@@ -239,6 +239,20 @@ import {landmarkNote} from '../js/eclipse/atlas.js';
   copy.pillowRead=true;
   assert.match(roomNotes(copy),/watching over me/);
   assert.doesNotMatch(cottageHint(copy)[1],/Resume/);
+  // A reader who found everything before the breach still has a new
+  // sightline at dawn. Update the original page without a sixth collectible.
+  const priorNotes=Object.fromEntries(['quilt','shelf','study','supper','brew'].map(id=>['keeperHome:'+id,true]));
+  for(const step of [4,5]){
+    const full={...copy,step,roomNotes:priorNotes,pillowRead:undefined};
+    assert.match(cottageHint(full)[1],/Revisit Elias’s bed/);
+    assert.equal(findScene({find:bed},full).action,'Update notebook');
+    assert.match(cottageHint({...full,cottagePage:'moon'})[1],/Resume/);
+    for(const done of [{pillowRead:true},{mode:'hardcore'},{edition:0}]){
+      const stable={...full,...done};
+      assert.match(cottageHint(stable)[1],/Five memories/);
+      assert.equal(findScene({find:bed},stable).action,'Close notebook');
+    }
+  }
   copy.roomNotes=[];copy.cottageRest='invalid';
   restoreStoryCursor(copy);
   assert.deepEqual(copy.roomNotes,{});

@@ -94,6 +94,9 @@ const { webkit } = require('playwright'),
     const enter = async () => {
       await p.tap('#start.ready #tapGo');
       await p.waitForSelector('body.playing #boot.out', { state: 'attached' });
+      await inside();
+    };
+    const inside = async () => {
       await p.evaluate(() => Object.assign(__game.P, { x: 440.5 * 16, y: 201.9 * 16, vx: 0, vy: 0 }));
       await tap('Inside');
       await p.waitForFunction(() => __game.ROOM.chapter === 'keeperHome');
@@ -159,7 +162,43 @@ const { webkit } = require('playwright'),
     assert.equal((await saved()).cottageRest.Warm,true);
     assert.ok(await p.evaluate(()=>__game.P.warm>=88));
     const care=async action=>p.tap('.petBook [data-act="'+action+'"]');
-    await tap('Care');await care('dog');await care('feed');
+    // Both names fill the limit. Typing movement and pause keys in the
+    // field must leave Care open and the outdoor quest alone.
+    const names={dog:'Pepper Mint Winter',cat:'WillowWillowWillow'};
+    const xpBeforeCare=await p.evaluate(()=>__game.P.xp);
+    await tap('Care');
+    for(const [kind,name] of Object.entries(names)){
+      await care(kind);
+      const field=p.locator('.petBook input');
+      await field.fill('');
+      await field.pressSequentially(name);
+      await field.press('Enter');
+      assert.equal(await p.textContent('.petBook [data-act="'+kind+'"]'),name);
+    }
+    await care('dog');
+    const checkBook=async()=>{
+      const issues=await p.evaluate(()=>{
+        const d=document.getElementById('ecPause');
+        const edge=innerWidth-Math.max(72,Math.min(84,.17*Math.min(innerWidth,innerHeight)));
+        const bad=[];
+        if(d.scrollWidth>d.clientWidth)bad.push('horizontal scroll');
+        for(const el of d.querySelectorAll('button,input')){
+          const r=el.getBoundingClientRect();
+          if(r.left<0||r.right>edge+1||r.width<44||r.height<44)
+            bad.push(el.innerText||el.value);
+          if(el.dataset.act==='close'&&r.height>46)bad.push('Done wraps');
+        }
+        return bad;
+      });
+      assert.deepEqual(issues,[],JSON.stringify(p.viewportSize()));
+    };
+    for(const [width,height] of [[320,480],[480,320],[594,368],[382,580],[640,435],[435,640]]){
+      await p.setViewportSize({width,height});
+      await p.waitForTimeout(250);
+      await checkBook();
+    }
+    await snap('rename');
+    await care('feed');
     await p.waitForFunction(()=>__game.P.inv.cooked===1);
     await p.waitForFunction(()=>__game.ROOM.house.pets.dog.response<1.3);
     await snap('fed');
@@ -174,7 +213,13 @@ const { webkit } = require('playwright'),
     assert.equal(bookmark.line,undefined);
     await p.reload();
     await p.setViewportSize({width:640,height:435});
-    await enter();
+    await p.tap('#start.ready #tapGo');
+    await p.waitForSelector('body.playing #boot.out', { state: 'attached' });
+    await p.tap('#quest');
+    await p.waitForSelector('#journal.open');
+    assert.match(await p.innerText('#jBody'),/Choose Resume by Elias’s bed/);
+    await p.tap('#jClose');
+    await inside();
     assert.equal(await p.evaluate(()=>__game.P.inv.berry),2);
     await p.waitForSelector('#quest:has-text("From his pillow")');
     await p.tap('#bPhone');
@@ -189,6 +234,10 @@ const { webkit } = require('playwright'),
     if(!await p.evaluate(()=>!!__game.P.stance))await p.tap('#bCrouch');
     await tap('Care');await care('dog');
     assert.equal(await p.isDisabled('.petBook [data-act="feed"]'),true);
+    for(const [kind,name] of Object.entries(names))
+      assert.equal(await p.textContent('.petBook [data-act="'+kind+'"]'),name);
+    assert.equal(await p.evaluate(()=>__game.P.xp),xpBeforeCare);
+    await checkBook();
     await snap('fed-after-reload');
     await care('close');
     assert.deepEqual(await p.evaluate(()=>{

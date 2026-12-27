@@ -127,6 +127,7 @@ export function findScene(act,f){
       '“Why did I get the dark one?” you asked when he hung the prints. “Look across the room,” he said. From your pillow, the sun is coming up over the bridge.';
     lines.push(['crossing',f?.step>=2?'From his pillow':'From my pillow',memory]);
   }
+  if(act.find==='keeperHome:quilt'&&pillowUpdate(f))return {action:'Update notebook',lines};
   return {action:act.find.startsWith('keeperHome:')&&f?.roomNotes?.[act.find]?'Close notebook':'Keep in notebook',lines};
 }
 // The two prints face south. The second shot looks across to the other
@@ -140,6 +141,12 @@ export function cottageView(find,page,after){
 export function pillowPending(f){
   return f?.cottagePage==='moon'&&f.step>=4&&f.step!==8;
 }
+// The earlier view from the child's bed and the new view from Elias's
+// pillow share a single notebook entry. Only the second marks pillowRead.
+function pillowUpdate(f){
+  return f?.campaign&&f.edition===1&&!f.done&&f.mode!=='hardcore'&&f.dawn&&
+    (f.step===4||f.step===5)&&f.roomNotes?.['keeperHome:quilt']&&f.pillowRead!==true;
+}
 export function cottageHint(f){
   if(pillowPending(f))return ['From his pillow','Resume by Elias’s bed on the right. Exit south.'];
   const unvisited=[
@@ -149,6 +156,8 @@ export function cottageHint(f){
     ['supper','One bowl is still on the supper table.'],
     ['brew','The jars by his bed still smell of orange peel.']
   ].filter(([id])=>!f.roomNotes?.['keeperHome:'+id]);
+  if(!unvisited.length&&pillowUpdate(f))
+    return ['A second look','Revisit Elias’s bed on the right. Look across the room. Exit south.'];
   return unvisited.length?['Memories · '+(5-unvisited.length)+'/5',unvisited[0][1]+' Exit south.']:
     ['Home','Five memories in your notebook. Leave by the south mat.'];
 }

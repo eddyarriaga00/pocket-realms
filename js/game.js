@@ -9741,7 +9741,7 @@ const J_PAGES = {
       return weatherNote()+'<article class="jnow"><small>Eclipse · '+jesc(ageLabel(f))+' · On hold</small><h3>'+title+'</h3>'+
         direction+route+(hint?'<p class="jq">'+jesc(hint)+'</p>':'')+'</article>'+yearNote(f)+
         (early&&f.step===5&&f.age===12?winterNotes(f):winterSupplies(f))+
-        roadsidePages()+memories(f)+(early?roomNotes(f):'')+keeperNotes(f);
+        cottageBookmark(f)+roadsidePages()+memories(f)+(early?roomNotes(f):'')+keeperNotes(f);
     }
     const now = storyNow(), done = STORY.filter(q => nq().done[q.id]);
     const lesson=collegeAssignment();
@@ -11434,6 +11434,7 @@ function openTrailPets(kind='dog',origin=null){
   pauseForMenu();paused=true;document.body.classList.add('menu-open');
   const d=document.createElement('div');
   d.id='ecPause';d.className='trailPets';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-label','Pets');
+  if(earlyTrail(P.stats.lostForest))d.classList.add('earlyTrail');
   const bonds=P.stats.trailBonds??={};
   const cottage=ROOM.chapter==='keeperHome'&&ROOM.view().L.house;
   const nearby=()=>{
@@ -12667,6 +12668,13 @@ function yearNote(f){
   const start=firstPlayedStep(f)&&f.age===f.beganAt?'Started at '+f.beganAt+' · Earlier years skipped':'My journal';
   return '<article class="jentry"><h3>'+start+'</h3><p>'+jesc(text)+'</p></article>';
 }
+// A reload puts the player outside. Keep the unfinished reading visible
+// in Story without assigning it a map pin or replacing the practice count.
+function cottageBookmark(f){
+  if(!earlyTrail(f)||!pillowPending(f)||ROOM.chapter)return '';
+  const step=f.away?'After you resume the story, go back to the cottage.':'Go back inside the cottage.';
+  return '<article class="jentry"><h3>A page left open</h3><p>'+step+' Choose Resume by Elias’s bed on the right.</p></article>';
+}
 function forestJournal(){
   const f=P.stats.lostForest;
   // Keep the actionable room instruction even while the HUD is quoting a resident.
@@ -12691,7 +12699,7 @@ function forestJournal(){
   const mode=f.mode==='hardcore'?' · Hardcore':'';
   const power=f.awakened?'<p>Eclipse · Level '+P.lvl+' · +'+Math.floor(P.lvl/3)+' blade damage · No level cap</p>':'';
   return '<article class="jnow"><small>Eclipse · '+ageLabel(f)+mode+'</small><h3>'+(f.hall?'The College of Magic':inWard(f)?'The Arlen Years':'The Lost Forest')+'<br><em>'+current.title+'</em></h3><p class="jq">'+storyHint(current)+'</p>'+(childActive()||!direction?'':'<p>'+direction+'</p>')+'</article>'+
-    yearNote(f)+visitNotes(f)+power+memories(f)+roomNotes(f)+winterNotes(f)+keeperNotes(f)+(!firstPlayedStep(f)&&(f.rescue==='bridge'||f.rescue==='straps')?'<p class="jentry">'+(f.rescue==='bridge'?'I dropped the bridge behind the Arlens. We saved the fever root.':'I cut the pack loose. The river took the fever root, but the bridge held.')+'</p>':'')+past;
+    cottageBookmark(f)+yearNote(f)+visitNotes(f)+power+memories(f)+roomNotes(f)+winterNotes(f)+keeperNotes(f)+(!firstPlayedStep(f)&&(f.rescue==='bridge'||f.rescue==='straps')?'<p class="jentry">'+(f.rescue==='bridge'?'I dropped the bridge behind the Arlens. We saved the fever root.':'I cut the pack loose. The river took the fever root, but the bridge held.')+'</p>':'')+past;
 }
 let wardNotice=0;
 let trailCheck=0,trailOwner=null,trailKey='',nearestQuest=Infinity;
