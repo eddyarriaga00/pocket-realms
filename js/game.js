@@ -3,7 +3,7 @@ import {settleOutpost} from './eclipse/cinderfall.js';
 import {watchRoster,restoreWatch,recordDefeat} from './eclipse/west-watch.js';
 import {currentInsert} from './eclipse/insert.js';
 import {personalTerms} from './eclipse/personal-history.js';
-import {wardStart,wardHistory,restoreOpening,yearMemory,firstPlayedStep} from './eclipse/starts.js';
+import {wardStart,wardHistory,restoreOpening,yearMemory,firstPlayedStep,sillPrompt} from './eclipse/starts.js';
 import {viewportBounds} from './game-viewport.js';
 import {holdAtPost,postShot} from './eclipse/seventh-mark.js';
 import {posts,shift,workplace,station,workStep} from './eclipse/workplaces.js';
@@ -4268,7 +4268,7 @@ function use(a0) {
       if(f.dawn?.sillReply===true)chat('Elias','There you are. Now go.','sillCall');
       document.body.classList.add('breachFarewell');
       if(f.dawn&&!resolved){
-        chat('Elias',f.dawn.bridgeReply?'Just like the bridge. Two knocks.':'Twice on the sill. So I know you’re there.','sillCall');
+        chat('Elias',sillPrompt(f.dawn),'sillCall');
         let once=false;
         sillCue=sceneCue('Knock',()=>{
           house.knockAt=house.farewellTime;sfx('cord');buzz(12);

@@ -1,6 +1,6 @@
 // The public guide and How to play use the same starting chapters as the
 // creator. Browsing a year here never touches the draft or the selected save.
-import {openings,firstPlayedStep,spoolMemory} from './starts.js';
+import {openings,firstPlayedStep,spoolMemory,bridgeMemory} from './starts.js';
 import {rememberedTrick} from './night-carry.js';
 
 const firstSteps={
@@ -182,8 +182,7 @@ function forestMemory(f,m){
       ||line(f.bell,{read:'I read the warning Elias scratched inside the bell.',remember:'I remembered the way out Elias taught me, through the north window to the birches.'});
     if(home)return home;
   }
-  if(f.dawn?.bridgeReply===true)return 'I knocked twice on the bridge, loud enough for Elias to hear over the rain.';
-  return line(m.snare,{free:'I opened the snare and let the hare go.',track:'I lifted the wire to follow the frost.'})
+  return bridgeMemory(f.dawn)||line(m.snare,{free:'I opened the snare and let the hare go.',track:'I lifted the wire to follow the frost.'})
     ||supperMemory(f.child?.said?.lastSupper)
     ||(step===0?'Elias raised me in the cottage beyond the birches.':step===1?'The lamp marks the way home to Elias.':'The thread runs from the cottage to the birches.');
 }

@@ -5595,6 +5595,19 @@ export async function createR3D(G) {
       rimeRetry=performance.now()+10000;
     }).finally(()=>{rimePending=false});
   }
+  // The tall cloak can fill the entire view when the camera pulls back at
+  // the banners. Fade it only across the line from the lens to the child.
+  // Looking back still shows the Hunter waiting there. Never dim its close-ups.
+  function pursuitFade(e){
+    const phase=G.hunt?.ph;
+    if(phase!=='run'&&phase!=='watch')return e.fade;
+    const x=G.P.x/TS,z=G.P.y/TS,dx=camera.position.x-x,dz=camera.position.z-z;
+    const hx=e.x/TS-x,hz=e.y/TS-z;
+    const along=(hx*dx+hz*dz)/Math.max(.001,dx*dx+dz*dz);
+    if(along<=0)return e.fade;
+    const t=Math.min(1,along),a=hx-dx*t,b=hz-dz*t;
+    return (e.fade??1)*T.MathUtils.smoothstep(a*a+b*b,.72,2.25);
+  }
   function creatures(dt, t, gateFilm) {
     const tint = TINT[FL] || {}; sigN = iceN = shN = 0;
     for (const e of G.enemies) {
@@ -5628,7 +5641,7 @@ export async function createR3D(G) {
         e.kind==='boar'&&e.state==='scrape'?Math.PI/2-e.la:
         e.kind==='shade'&&(e.sw>0||e.sd>0)?Math.PI/2-e.sa:
         choir?Math.atan2(G.P.x-e.x,G.P.y-e.y):undefined;
-      const actor=beast(e,()=>mk(v?v.c:tint[e.kind]),e.x,e.y-(e.returnOffset||0),dt,t,{gentle:G.gentle,scale:e.hunter ? .94 : scale,fade:e.fade,yaw:e.great&&e.state!=='idle'?Math.PI/2-e.la:aim,lift:e.great?(e.air||0)*1.7:0});
+      const actor=beast(e,()=>mk(v?v.c:tint[e.kind]),e.x,e.y-(e.returnOffset||0),dt,t,{gentle:G.gentle,scale:e.hunter ? .94 : scale,fade:e.hunter?pursuitFade(e):e.fade,yaw:e.great&&e.state!=='idle'?Math.PI/2-e.la:aim,lift:e.great?(e.air||0)*1.7:0});
       if(actor?.outer.visible&&!G.indoor&&contacts.count<contacts.instanceMatrix.count&&e.kind!=='drone'&&e.kind!=='ember'&&
          !(e.fade<.5)&&Math.hypot(e.x-G.P.x,e.y-G.P.y)<15*TS){
         const pos=actor.outer.position;

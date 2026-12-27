@@ -1,5 +1,7 @@
 // Isolated story slot. Use the real touch actions and renderer at each station.
 const {webkit}=require('playwright'),assert=require('node:assert/strict');
+const bridge=process.env.BRIDGE_KNOCKS;
+const call=[/couldn’t hear/,/heard one/,/Just like the bridge/][bridge]||/Twice/;
 const base=process.env.BASE||'http://127.0.0.1:8203';
 (async()=>{
  const browser=await webkit.launch({executablePath:process.env.WEBKIT});
@@ -41,7 +43,7 @@ const base=process.env.BASE||'http://127.0.0.1:8203';
        const r=await p.locator('#subs .sillCall,#subs .lampCall').boundingBox();
        assert.ok(r&&r.y>=0&&r.y<90&&r.x>=0&&r.x+r.width<=640,id+' not at the top');
      }
-     assert.match(result.line,{knock:/Twice/,reply:/There you are/,landing:/Two pulls/}[id]);
+     assert.match(result.line,{knock:call,reply:/There you are/,landing:/Two pulls/}[id]);
    }else{
      assert.equal(result.visible,true,id+' clipped, missing or obstructed');
      assert.equal(result.speaker,({help:'Daniel',hold:'At the cellar'})[id]||'Elias');
@@ -54,15 +56,19 @@ const base=process.env.BASE||'http://127.0.0.1:8203';
    await p.tap('#start.ready #tapGo');await p.tap('#enter');
    await p.waitForSelector('#chronicle.in',{timeout:70000});await p.tap('.ch-skip');
    await p.waitForSelector('#chronicle',{state:'detached'});
-   await p.evaluate(door=>{
+   await p.evaluate(({door,bridge})=>{
      const f=__game.P.stats.lostForest;
      Object.assign(f,{step:1,seen:{measure:true,waking:true,reach:true}});
+     if(bridge!=null){
+       f.dawn.bridgeReply=bridge==='2';
+       if(!f.dawn.bridgeReply)f.dawn.bridgeKnocks=Number(bridge);
+     }
      if(door){
        f.child={...f.child,done:true,said:{...f.child?.said,door}};
        f.conversations={Elias:{advice:{choice:door==='river'?0:1}}};
      }
      Object.assign(__game.P,{x:440.5*16,y:201.9*16});
-   },process.env.DOOR);
+   },{door:process.env.DOOR,bridge});
    await tap('Enter cottage');
    await p.waitForFunction(()=>__game.room.view()?.L.house?.alarm);
    await p.waitForTimeout(3100);await check('arrival');

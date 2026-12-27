@@ -50,6 +50,25 @@ export function restoreOpening(f){
   if(f.beganAt>=16&&f.family==='elias')delete f.family;
 }
 
+// A false reply in older journeys does not tell us how many knocks
+// the child made. Keep that uncertainty in the notebook and at the sill.
+export function bridgeMemory(dawn){
+  if(dawn?.bridgeReply===true)return 'I knocked twice on the bridge. Elias heard me over the rain. So did the Hunter.';
+  if(dawn?.bridgeReply!==false)return '';
+  if(dawn.bridgeKnocks===1)return 'I knocked once on the bridge. The bell rang before I could knock again.';
+  if(dawn.bridgeKnocks===0)return 'Elias called for two knocks on the bridge. The bell rang without an answer from me.';
+  return 'Elias called for two knocks on the bridge. The bell rang before I could give him both.';
+}
+
+export function sillPrompt(dawn){
+  if(dawn?.bridgeReply===true)return 'Just like the bridge. Two knocks.';
+  if(dawn?.bridgeReply===false){
+    if(dawn.bridgeKnocks===1)return 'I heard one on the bridge. Give me two now.';
+    if(dawn.bridgeKnocks===0)return 'I couldn’t hear you out there. Knock twice for me.';
+  }
+  return 'Twice on the sill. So I know you’re there.';
+}
+
 // At the cottage, the wrist and wick choices leave different thread to pack.
 // A partial slot proves the spool was kept, but may not say which one it was.
 export function spoolMemory(f){

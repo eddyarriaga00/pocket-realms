@@ -71,6 +71,9 @@ export const missPose=(t,gentle=false)=>({
   jolt:gentle?0:Math.sin(Math.PI*Math.max(0,Math.min(1,(t-MISS.strike)/.6))),
 });
 
+/* Caught on the run: the touch lands at once, then it gives the road back. */
+export const CATCH={end:MISS.end-MISS.strike,gap:6.4};
+
 const LINES={
   lantern:[['','A travelling lantern, trodden flat. The glass is still warm.'],
     ['','Two sets of footprints lead away from it. You recognize your own. The other tracks have toes but no heels.']],
@@ -161,12 +164,12 @@ export function createHunt(g){
     return k;
   }
   function hide(){ui?.remove();ui=null}
-  function phase(ph){S.ph=ph;S.t=0;document.body.classList.toggle('huntCine',['rise','roll','cut','sever','glance','down','bridge','flight'].includes(ph))}
+  function phase(ph){S.ph=ph;S.t=0;document.body.classList.toggle('huntCine',['rise','roll','cut','sever','glance','down','bridge','flight','caught'].includes(ph))}
   function reset(){
     flightCue?.close();flightCue=null;
     bridgeCue?.close();bridgeCue=null;S.firstKnock=false;S.bridge=0;
     hide();drop();g.dread(null);S.arm=null;S.lock=null;queue=[];S.ph='';S.miss=0;
-    S.glanceAt=0;S.climb=null;S.lift=S.vault=0;
+    S.glanceAt=0;S.climb=null;S.recoil=null;S.lift=S.vault=0;
     S.rolledOnce=S.rolled=S.cry=S.runMiss=S.echo=S.still=0;S.answered='';
     if(S.lying){S.lying=0;g.lie(false)}
     document.body.classList.remove('huntCine','huntRoad');S.on=false;
@@ -378,30 +381,59 @@ export function createHunt(g){
     S.lock=null;S.grace=answered?3:1.6;
     phase('run');g.camera(-Math.PI/2);
     if(!answered){
+      // Save a partial signal only when the bell closes the window.
+      // Before then a reload can still retry both knocks.
+      f().dawn.bridgeKnocks=S.firstKnock?1:0;
       f().dawn.bridgeReply=false;f().dawn.huntBeat='bridge';g.save();
-      g.say('','The bell rings again. Run for the red banners.');
+      g.say('',S.firstKnock?'One knock, then the bell. Run for the red banners!':'The bell rings again. Run for the red banners.');
     }
   }
+  function caught(){
+    const h=S.h,dx=h.x-P.x,dy=h.y-P.y,a=Math.atan2(dy,dx);
+    S.runMiss=(S.runMiss||0)+1;P.hp=Math.max(P.maxHp*.25,P.hp-P.maxHp*.1);g.hit();
+    // No release: a held stick or key carries straight on after the rise.
+    g.lie(false);S.lock=[P.x,P.y];P.moving=false;P.dashT=P.dashBuf=P.rollT=P.vx=P.vy=0;
+    // Swing round to the south while still close, then back straight away.
+    S.recoil={a,turn:Math.atan2(Math.cos(a),Math.sin(a)),r:Math.hypot(dx,dy)};
+    phase('caught');h.listen=0;h.near=1;h.openArm=1;extend(P.x/T,P.y/T,1);recoil();
+    queue=[];g.say('','Get up. Get up. Run.');
+  }
+  function recoil(){
+    const h=S.h,{a,turn,r}=S.recoil,angle=a+turn*ease(.15,.5,S.t),d=r+(CATCH.gap*T-r)*ease(.5,1.6,S.t);
+    P.jT=P.jz=0; // a jump pressed mid-catch must not carry them off
+    h.x=P.x+Math.cos(angle)*d;h.y=P.y+Math.sin(angle)*d;h.near=1-ease(.3,1.2,S.t);
+    const yaw=Math.atan2(P.x-h.x,P.y-h.y);h.echoYaw=yaw;
+    h.face=Math.abs(h.x-P.x)>Math.abs(h.y-P.y)?(h.x<P.x?'right':'left'):(h.y<P.y?'down':'up');
+    // The rig's struck-arm flinch: fingers open on the touch, then jerk away.
+    if(S.t<1.1){h.counterTime=S.t<.3?S.t/1.2:.25+.75*Math.min(1,(S.t-.3)/.8);h.counterYaw=yaw-Math.PI}
+    else unflinch(h);
+    if(S.t<.6)extend(P.x/T,P.y/T,1-ease(.25,.6,S.t));else S.arm=null;
+    g.dread(Math.max(.25,1-d/T/8));
+    if(S.t<CATCH.end)return;
+    unflinch(h);S.lock=null;S.recoil=null;S.grace=1.6;S.lx=P.x;S.ly=P.y;S.spd=4;
+    phase('run');g.camera(-Math.PI/2);
+  }
+  function unflinch(h){delete h.openArm;delete h.counterTime;delete h.counterYaw}
   function run(dt){
     const h=S.h;if(!h){startRun();return}
     h.stun=1;h.hp=h.maxHp;h.fade=Math.min(1,h.fade+dt*1.4);
-    if(S.grace>0){S.grace-=dt;h.near=.5;return}
-    if(h.echoYaw!=null){delete h.echoYaw;h.listen=0}
+    // Grace holds the Hunter, never the bridge call or the banners.
+    const grace=S.grace>0;
+    if(grace){S.grace-=dt;h.near=.5}
+    else if(h.echoYaw!=null){delete h.echoYaw;h.listen=0}
     const dx=P.x-h.x,dy=P.y-h.y,d=Math.hypot(dx,dy)||1,gap=d/T;
-    const v=chasePace(gap,S.spd,S.runMiss||0),step=Math.min(d,v*T*dt);
-    h.x+=dx/d*step;h.y+=dy/d*step;h.near=Math.max(0,Math.min(1,1-(gap-1.4)/3));
-    h.face=Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up');
-    g.dread(Math.max(.25,1-gap/8));
-    if((S.beat-=dt)<=0){S.beat=Math.max(.34,gap*.12);g.sfx('heart');if(gap<3)g.buzz(12)}
-    if(!S.bridge&&P.y<226*T&&gap>=1.2){bridge();if(S.ph==='bridge')return}
-    if(gap<1.2){
-      S.runMiss=(S.runMiss||0)+1;P.hp=Math.max(P.maxHp*.25,P.hp-P.maxHp*.1);g.hit();
-      g.place(...ROAD.again);h.x=P.x;h.y=P.y+6.4*T;S.grace=1.6;S.bridge=0;S.lx=P.x;S.ly=P.y;S.spd=4;
-      queue=[];say([['','Get up. Get up. Run.']],0);return;
+    if(!grace){
+      const v=chasePace(gap,S.spd,S.runMiss||0),step=Math.min(d,v*T*dt);
+      h.x+=dx/d*step;h.y+=dy/d*step;h.near=Math.max(0,Math.min(1,1-(gap-1.4)/3));
+      h.face=Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up');
+      g.dread(Math.max(.25,1-gap/8));
+      if((S.beat-=dt)<=0){S.beat=Math.max(.34,gap*.12);g.sfx('heart');if(gap<3)g.buzz(12)}
     }
+    if(!S.bridge&&P.y<226*T&&(grace||gap>=1.2)){bridge();if(S.ph==='bridge')return}
+    if(!grace&&gap<1.2&&!(P.jT>0)){caught();return} // a hop may be over something solid
     if(P.y<ROAD.banners[1]*T+8){
       delete f().dawn.huntBeat;
-      seen().banners=true;phase('watch');h.near=0;h.x=Math.max(438.8*T,Math.min(442.2*T,h.x));h.y=Math.max(h.y,ROAD.line*T);
+      seen().banners=true;phase('watch');h.near=0;delete h.echoYaw;h.x=Math.max(438.8*T,Math.min(442.2*T,h.x));h.y=Math.max(h.y,ROAD.line*T);
       g.dread(null);g.sfx('rustle');S.runMiss=0;
       g.say('','The Hunter stops at the red banners.');
       queue=[{who:'',text:'It stands in the rain, waiting for you to come back out.',at:S.clock+3.2}];
@@ -523,6 +555,7 @@ export function createHunt(g){
       if(S.t>.9&&!S.cry){S.cry=1;g.sfx('roar');g.shake(.4)}
       if(S.t>2.9){S.cry=0;startRun()}
     }else if(S.ph==='bridge')bridgeTick();
+    else if(S.ph==='caught')recoil();
     else if(S.ph==='run')run(dt);
     else if(S.ph==='watch'){
       h.near=0;h.listen=1;h.face='up';h.y+=(ROAD.line*T-h.y)*Math.min(1,dt*2);
@@ -573,7 +606,15 @@ export function createHunt(g){
       return reply?{id:'hunterHears',at:{x:h.x/T,y:h.y/T},yaw:Math.PI-.54,dist:5.35,pitch:.09,y:1.87,low:1}:
         {id:'bridgeCall',at:{x:px,y:py},yaw:Math.PI+.45,dist:3.1,pitch:.13,y:.92,low:1,rim:2.25};
     }
-    if(S.ph==='run')return {id:'huntRun',dist:3.6,pitch:.2,y:1.05,k:.8};
+    // Look back down the road. Hold the child in the foreground and
+    // let the Hunter recede in depth, clear of the side rails on phones.
+    if(S.ph==='caught'&&!g.gentle()){
+      const u=ease(.28,1.37,S.t),dx=h.x/T-px,dy=h.y/T-py;
+      const wide=globalThis.innerWidth>globalThis.innerHeight;
+      return {id:'huntCaught',at:{x:px+dx*.17,y:py+dy*.17},yaw:2.54+.17*u,
+        dist:(wide?5.44:4.45)-.75*u,pitch:(wide?.016:.09)+.04*u,y:1.74-.4*u,low:1,rim:4.4,snap:1};
+    }
+    if(S.ph==='run'||S.ph==='caught')return {id:'huntRun',dist:3.6,pitch:.2,y:1.05,k:.8};
     return null;
   }
   const held=()=>!!(S.on&&(S.climb||S.ph&&S.ph!=='watch'));
@@ -583,7 +624,7 @@ export function createHunt(g){
     climbing:()=>!!S.climb,
     /* the knee: they limp until there is something to run from */
     pace:()=>S.on&&!S.ph?.7:1,
-    view(){const F=f();return onLongRoad(F)?{held:held(),seen:F.seen||{},arm:S.arm,cutNext:!!S.rolledOnce,miss:S.ph==='down'?missPose(S.t+S.lead,g.gentle()):null,lift:S.lift||0,vault:S.vault||0,ph:S.ph,t:S.ph==='down'?S.t+S.lead:S.t}:null}};
+    view(){const F=f();return onLongRoad(F)?{held:held(),seen:F.seen||{},arm:S.arm,cutNext:!!S.rolledOnce,miss:S.ph==='down'?missPose(S.t+S.lead,g.gentle()):S.ph==='caught'?missPose(S.t+MISS.strike,g.gentle()):null,lift:S.lift||0,vault:S.vault||0,ph:S.ph,t:S.ph==='down'?S.t+S.lead:S.t}:null}};
 }
 
 /* The fallen cedar is solid for good. The gap past its crown is not. */

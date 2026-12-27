@@ -1,4 +1,4 @@
-import {wardHistory,restoreOpening} from '../js/eclipse/starts.js';
+import {wardHistory,restoreOpening,sillPrompt} from '../js/eclipse/starts.js';
 import {fieldSignal,timeLeft} from '../js/eclipse/signals.js';
 import assert from 'node:assert/strict';
 import {fieldTip,saveAdvice,guideMemory} from '../js/eclipse/field-guide.js';
@@ -90,6 +90,19 @@ for(const carry of ['bell','quiet']){
 }
 assert.equal(guideMemory({...journey,step:NaN}),'');
 recall({},/raised me/);
+for(const [reply,knocks,entry,call] of [
+  [true,undefined,/knocked twice/,/Just like the bridge/],
+  [false,0,/without an answer/,/couldn’t hear/],
+  [false,1,/knocked once/,/heard one/],
+  [false,undefined,/give him both/,/Twice on the sill/],
+  [false,'1',/give him both/,/Twice on the sill/],
+  ['true',1,/raised me/,/Twice on the sill/],
+  [undefined,0,/raised me/,/Twice on the sill/]
+]){
+  const dawn={road:1,bridgeReply:reply,bridgeKnocks:knocks};
+  recall({dawn},entry);
+  assert.match(sillPrompt(dawn),call);
+}
 recall({child:{ageNow:7,said:{cricket:'Pip'}},rescue:'bridge'},/Pip/);
 recall({child:{el:1,said:{door:'still',lamp:'why'}}},/held the bolt/);
 for(const [hare,expect] of [['wait',/sat still/],['wide',/led Elias/]]){
