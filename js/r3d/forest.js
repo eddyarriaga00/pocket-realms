@@ -826,7 +826,13 @@ function dressHearth(scene,glowTex){
   const amber=fire?.color.clone();
   scene.userData.story=(f,t,calm)=>{
     const n=f.winter?.index||0;
-    if(sash)sash.parent.rotation.y=f.step>=2&&f.step<5?-1.42:0;
+    if(sash){
+      const c=f.child;
+      const drill=c&&!c.done&&(
+        c.practice?.beat===c.beat&&(c.practice?.stage==='open'||c.practice?.stage==='run')||
+        c.dialogue?.beat===c.beat&&c.dialogue?.part==='return');
+      sash.parent.rotation.y=drill||f.step>=2&&f.step<5?-1.42:0;
+    }
     if(bell)bell.visible=f.step>=5;
     if(patch)patch.visible=n>=1;
     if(soot)soot.visible=f.step===5&&n===5;

@@ -35,6 +35,8 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
   await p.evaluate(age=>supper(age),age);
   await p.locator('#bUse').filter({hasText:age===7?'Go in':'Come in'}).tap();
   for(let i=0;i<2;i++){
+    if(i)await p.locator('#bUse').filter({hasText:'Walk'}).tap();
+    await p.waitForSelector('#forestScene[open]');
     await p.waitForTimeout(900);
     if(i===1&&process.env.PETS){
       await p.waitForTimeout(1300);

@@ -79,6 +79,12 @@ const assert=require('node:assert/strict');
         await p.goto((process.env.BASE||'http://127.0.0.1:8203')+'/play.html');
         await load(false);
         if(test==='bell'){
+          await p.waitForTimeout(800);
+          await shot('entry');
+          await use('Walk');
+          await p.waitForFunction(()=>__game.P.stats.lostForest.child.dialogue?.distance>.49);
+          await shot('cross');
+          await p.locator('#bUse').filter({hasText:'Lift latch'}).waitFor();
           await shot('latch');
           assert.match(await p.innerText('#quest'),/latch/i);
           assert.equal(await p.locator('#useMore button:visible').count(),0);
@@ -88,7 +94,10 @@ const assert=require('node:assert/strict');
           assert.match(await p.innerText('#bUse'),/Climb out/i);
           assert.equal(await p.locator('#useMore button:visible').count(),0);
           await use('Climb out');
-          await p.waitForFunction(()=>!__game.room.inside);
+          await p.waitForFunction(()=>__game.G3.windowLanding?.t>.08);
+          await shot('drop');
+          await p.waitForFunction(()=>__r3.scene.getObjectByName('East window hinge')?.rotation.y < -1);
+          await p.waitForFunction(()=>!__game.room.inside&&!__game.G3.windowLanding);
           await load();
           assert.equal(await p.evaluate(()=>__game.room.inside),false);
           await shot('outside');
@@ -97,8 +106,18 @@ const assert=require('node:assert/strict');
           try{
             await p.waitForFunction(()=>__game.P.x/16<440.65,null,{timeout:6000});
             await p.keyboard.up('a');
-            await p.waitForSelector('#forestScene[open]',{timeout:9500});
+            await p.waitForFunction(()=>__game.P.stats.lostForest.child.dialogue?.part==='return',null,{timeout:9500});
           }finally{await p.keyboard.up('a');await p.keyboard.up('s')}
+          assert.equal(await p.evaluate(()=>__game.room.inside),false);
+          await load();
+          assert.equal((await state()).dialogue.part,'return');
+          await shot('return');
+          await p.keyboard.down('w');
+          try{await p.locator('#bUse').filter({hasText:'Go in'}).waitFor({timeout:9000})}
+          finally{await p.keyboard.up('w')}
+          await use('Go in');
+          await use('Walk');
+          await p.waitForSelector('#forestScene[open]');
           assert.match(await p.innerText('#forestScene'),/Eleven winters/i);
           await load();
           await p.waitForSelector('#forestScene[open]');
@@ -202,6 +221,7 @@ const assert=require('node:assert/strict');
             if(test!=='oldTea'){
               await use(b.verb);
               await next();
+              await use('Walk');
               await p.waitForSelector('#forestScene[open] p:has-text("'+(b.age===12?'sticky':'daikon')+'")');
               await load();
               assert.match(await p.locator('#forestScene').innerText({timeout:2000}),b.age===12?/sticky/:/daikon/);

@@ -29,7 +29,7 @@ const watch=require('./insert-helper.cjs');
         const lostForest={campaign:true,edition:1,age,step:0,mode:'standard',child};
         localStorage.setItem(key,JSON.stringify({v:3,wv:3,name:'Iris',x:to[0]*16,y:to[1]*16,hp:100,maxHp:100,
           inv:{wood:7,berry:3},food:90,warm:100,lvl:4,floor:1,t:.31,day:1,stats:{lostForest}}));
-      },{test,beat,age:b.age,to:b.to});
+      },{test,beat,age:b.age,to:b.sit&&!test.startsWith('old')?[b.sit[0]-.28,b.sit[1]+1.55]:b.to});
       const load=async(initial=false)=>{
         if(!initial)await page.reload();
         await page.tap('#start.ready #tapGo');
@@ -66,7 +66,14 @@ const watch=require('./insert-helper.cjs');
         }
         if(!test.startsWith('old'))await page.locator('#bUse').filter({hasText:b.verb}).tap();
         if(b.sit&&!test.startsWith('old')){
-          await page.waitForFunction(()=>__game.P.sit?.step);
+          // Keep the stick pressed while walking up. The turn must finish
+          // before the child lowers onto the plank, without skipping poses.
+          await page.keyboard.down('w');
+          await page.waitForFunction(()=>__game.P.sit?.settle>.08&&__game.P.sit.settle<.92);
+          await page.keyboard.up('w');
+          assert.ok(await page.evaluate(()=>Math.abs(__game.P.angle-Math.PI/2)<.01));
+          assert.equal(await panel.count(),0);
+          await snap('settle');
           await page.evaluate(()=>{
             Object.defineProperty(document,'hidden',{value:true,configurable:true});
             document.dispatchEvent(new Event('visibilitychange'));

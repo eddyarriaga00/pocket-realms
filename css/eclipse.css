@@ -2723,3 +2723,9 @@ body.hudFocus #roadRing[open] {
   }
   body.r3d.forestPath.lefty:not(.hudFocus) #subs:has(.roadMemory:last-child) {left:70%!important}
 }
+
+/* Keep the stick, the accessible Walk action and pause on the way to the sill or supper. */
+body.cottageFade :is(#hud,#ui),
+body.r3d.cottageWalk :is(#btns > :not(#bUse),#bUse.idle,#hotbar,.miniwrap,#zoomPill,#hud .tl > :not(#quest)){
+  visibility:hidden!important;pointer-events:none!important;
+}

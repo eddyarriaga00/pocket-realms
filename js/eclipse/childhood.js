@@ -204,7 +204,9 @@ export const CHILD=[
     lines:[['bell','The brass bell','Elias hangs the bell from your blanket above the door. “It rings when the ground begins to open under this house.”'],
       ['bell','Elias','“If it ever rings, take the north window and run to the birches. Do not come back for me. Show me. I will count to six.”']]},
   {cue:'breach',kind:'run',drill:6,age:11,hour:.6,at:DOOR,elias:[439.7,203.4],to:LAMP,r:1.7,title:'Run to the birches',hint:'Run south to the lamp before Elias reaches six.'},
-  {cue:'hearth',kind:'scene',drillSupper:true,age:11,hour:.62,elias:[439.7,203.4],lines:[
+  {cue:'hearth',kind:'walk',drillSupper:true,age:11,hour:.62,to:DOOR,r:1.7,
+    title:'Home for supper',verb:'Go in',hint:'Follow the path north from the lamp. Elias is keeping supper warm.',
+    landmark:'the cottage door',lines:[
     ['kitchen','Eleven winters','That evening, you count under your breath between spoonfuls. “Three. Four. Five.” Across the table, Elias mouths “six.”']]},
   {cue:'hearth',kind:'seq',homeTrail:true,age:12,hour:.59,at:[439.2,232.3],
     who:'You',unit:'Landmark',verb:'Inspect',title:'The road you know by heart',r:1.7,

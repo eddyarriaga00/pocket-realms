@@ -38,18 +38,49 @@ const assert=require('node:assert/strict');
       await p.evaluate(()=>{
         const {camera}=__r3;
         let last=camera.position.clone();
-        window.track={max:0,frames:0};
+        window.track={max:0,frames:0,flash:false};
         function capture(){
           if(__game.G3.indoor)return;
+          if(document.body.classList.contains('cottageFade')&&getComputedStyle(document.querySelector('#hud')).visibility!=='hidden')track.flash=true;
           track.max=Math.max(track.max,last.distanceTo(camera.position));
           last.copy(camera.position);track.frames++;
           requestAnimationFrame(capture);
         }
         capture();
       });
-      await next();await kitchen();
+      await next();
+      const walk=p.locator('#bUse').filter({hasText:'Walk'});
+      await walk.waitFor();
+      await p.waitForTimeout(1300);
+      const shot=async tag=>{
+        if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/'+(wide?'wide':'tall')+'-'+tag+'.png'});
+      };
+      await shot('mat');
+      const progress=()=>p.evaluate(()=>__game.P.stats.lostForest.child.dialogue?.distance);
+      assert.equal(await progress(),0);
+      const drag=(type,y)=>p.evaluate(([type,y])=>{
+        const target=__r3.canvas;
+        const point={target,identifier:23,clientX:innerWidth*.21,clientY:innerHeight*y};
+        target.dispatchEvent(Object.assign(new Event('touch'+type,{bubbles:true,cancelable:true}),
+          {touches:type==='end'?[]:[point],changedTouches:[point]}));
+      },[type,y]);
+      await drag('start',.74);await drag('move',.42);
+      await p.waitForFunction(()=>__game.P.stats.lostForest.child.dialogue?.distance>.24);
+      await drag('end',.42);
+      await p.waitForTimeout(620);
+      const stopped=await progress();
+      await shot('rug');
+      assert.ok(stopped>.24&&stopped<.8);
+      await p.waitForTimeout(250);
+      assert.equal(await progress(),stopped);
       const fade=await p.evaluate(()=>track);
-      assert.ok(fade.frames>1&&fade.max<.18,JSON.stringify(fade));
+      // Simulate the phone closing the page while the child is still on the rug.
+      await p.evaluate(()=>window.dispatchEvent(new Event('pagehide')));
+      await p.reload();await start();
+      await walk.waitFor();
+      assert.equal(await progress(),stopped);
+      await walk.tap();await kitchen();
+      assert.ok(fade.frames>1&&fade.max<.18&&!fade.flash,JSON.stringify(fade));
       const sample=async()=>{
         await p.waitForFunction(()=>__r3.scene.getObjectByName('Tea kettle')?.visible);
         return p.evaluate(async()=>{

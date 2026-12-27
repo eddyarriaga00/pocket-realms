@@ -552,7 +552,7 @@ function blocked(x, y, r, hop) {
   return hit;
 }
 function move(e, dx, dy, r = 4) {
-  if(e===P && P.sit?.step && CH.sat)return false;
+  if(e===P && CH.sat && (P.sit?.step || CH.stepWalk))return false;
   // Sample long steps along the path, retaining the usual wall slide.
   if (e === P && Math.max(Math.abs(dx),Math.abs(dy)) > r) {
     const steps = Math.ceil(Math.max(Math.abs(dx),Math.abs(dy)) / r);
@@ -837,7 +837,7 @@ function stanceUp() { clearTimeout(stanceHold); stanceHold = 0; if (!stanceLong)
 function setSprint(on = !sprintLock) { sprintLock = on; sprintIdle = 0; $('#bSprint').classList.toggle('on', on); $('#bSprint').setAttribute('aria-pressed', on); }
 // jump: a hop on the spot, or forward along the stick; it lands only on clear ground and clears low things like rocks and fences
 function jump() {
-  if(CH.cutOn)return;
+  if(CH.cutOn||CH.cottageWalk||CH.stepWalk)return;
   if(P.pk?.rock||nearRock()){use({rock:true,k:"Climb"});return}
   if (P.car || (BUS.riding || CAB.riding || MONO.riding || WHEEL.riding || BALLOON.riding)) return;
   if (SKATE.on) { SKATE.ollie(); return; } // on the board: an ollie
@@ -2161,7 +2161,7 @@ function hotbar(force = false) {
     n.classList.remove('on'); void n.offsetWidth; n.classList.add('on'); clearTimeout(hbNameT); hbNameT = setTimeout(() => n.classList.remove('on'), 1500); }
 }
 function attack() {
-  if (!started||paused||CH.cutOn||P.dead||ROOM.quietHome) return;
+  if (!started||paused||CH.cottageWalk||CH.stepWalk||CH.cutOn||P.dead||ROOM.quietHome) return;
   if(rivals.fighting){
     if(P.atkCd>0||P.dashT>0||rivals.ring.parried)return;
     const id=wepId(),a=rivals.ring.foe;
@@ -2780,7 +2780,7 @@ function hurt(n, fx, fy, cause = 'Combat', yieldAt = null) {
   if (P.hp <= 0) die(cause);
 }
 function dash() {
-  if (!started||paused||CH.cutOn||HUNT.press('roll')||HUNT.busy()) return;
+  if (!started||paused||CH.cottageWalk||CH.stepWalk||CH.cutOn||HUNT.press('roll')||HUNT.busy()) return;
   if (SKATE.on) { SKATE.trick(); return; } // on the board, in the air: a flip trick
   if (P.car || (BUS.riding || CAB.riding || MONO.riding || WHEEL.riding || BALLOON.riding)) return;
   if (P.pk) { if (P.pk.mode === 'glide' || P.pk.mode === 'fly') { P.pk.v = 1.7; sfx('dash'); } return; } // a burst of speed in the air
@@ -3644,6 +3644,7 @@ async function chatWith(name,greeting){
   }catch(error){console.warn('Conversation unavailable',error);end();toast('Couldn’t start a conversation. Try again.')}
 }
 function useMore(first) {
+  if(CH.cottageWalk)return [];
   const out=nearbyActions(first);
   if(first.listenBug||first.sequence||USE_SOLO.has(first.k))return out;
   const other=first.care?!ROOM.chapter&&chatNeighbor():petAction();
@@ -3883,6 +3884,7 @@ const storyTargets={
   walk:'With Amelia',soundPost:'Red post',wellTest:'Shadows',echo:'Chalk lane',dispatch:'To Sen',receipt:'From Sen'
 };
 function useAction() {
+  if(CH.cottageWalk)return CH.in&&!CH.cottageWalk.auto?{k:'Walk',sub:CH.cottageWalk.sill?'To window':'To Elias',aisle:true}:{k:'Eat'};
   // The wet plank, fish trap and bridge clues can be inspected on the
   // return walk. Do not offer them underneath the live escape prompt.
   if(HUNT?.held())return {k:'Eat'};
@@ -4107,6 +4109,10 @@ function openKeeper(id,inPerson=false){
   },inPerson);
 }
 function use(a0) {
+  if(CH.cottageWalk){
+    if(!paused&&CH.in&&!CH.cottageWalk.auto){CH.cottageWalk.auto=true;renderUsePrompt()}
+    return;
+  }
   if(HUNT?.held()||sillCue)return;
   if (CH.mark||CH.flint||CH.catch||CH.cutOn||P.dead) return;
   const a = a0 && a0.k ? a0 : useAction();
@@ -4209,7 +4215,10 @@ function use(a0) {
   if(a.practiceWindow){
     if(!CH.in||!childBeat()?.drill||ROOM.chapter!=='keeperHome')return;
     const house=ROOM.view().L.house;
-    if(house.escape==='open'){house.climb=G3.gentle?1:.001;releaseControls()}
+    if(house.escape==='open'){
+      house.climb=G3.gentle?1:.001;releaseControls();
+      if(!G3.gentle)document.body.classList.add('breachFarewell');
+    }
     else{
       house.escape='open';rememberPractice(P.stats.lostForest.child,'open');
       sfx('latch');chat('Elias','There. Shoulder first. I’ll count when your boots touch the ground.');
@@ -8512,6 +8521,7 @@ function update(dt) {
     interruptStroke();
   if(started)assignRoadPosts();
   time += dt;
+  if(CH.cottageWalk){cottageStep(CH.cottageWalk,dt);return}
   if(windowLanding){
     const land=windowLanding;
     land.t+=dt;
@@ -8565,11 +8575,14 @@ function update(dt) {
         h.climb=1;
       }else h.climb+=dt/1.42;
       if(!CH.in&&h.climb>.68&&!h.lastCount){h.lastCount=true;chat('Elias','To the lamp. Two pulls when you’re safe.','lampCall')}
-      if(h.climb>=(CH.in?1:.86)){
+      if(h.climb>=.86){
         if(CH.in&&childBeat()?.drill){
           childIndoors(false,{silent:true});forestPlace(windowGround.x*T,windowGround.z*T);CH.count=0;CH.t=0;
+          P.angle=1.85;P.face=faceAngle(P.angle);P.moving=false;
+          if(!G3.gentle)windowLanding={forest:P.stats.lostForest,t:0};
+          else document.body.classList.remove('breachFarewell');
           rememberPractice(P.stats.lostForest.child,'run');renderQuest();
-          chat('Elias','Go.');releaseControls();renderUsePrompt();return;
+          releaseControls();renderUsePrompt();return;
         }
         const f=P.stats.lostForest;
         ROOM.leave(true);f.step=2;f.household.escape='outside';
@@ -8623,7 +8636,7 @@ function update(dt) {
   else if (!P.dead) {
     if (P.artBufT > 0) { P.artBufT = 0; useArt(P.artBuf); }
     mountTick(dt);
-    const staged=CH.catch||CH.mark||CH.flint||CH.cutOn||CH.glance>0||CH.caught>0;
+    const staged=CH.stepWalk||CH.catch||CH.mark||CH.flint||CH.cutOn||CH.glance>0||CH.caught>0;
     let [ix, iy] = staged || P.mount || HUNT.busy() ? [0, 0] : moveIn();
     if(staged)P.dashT=P.sprintK=P.buf=P.dashBuf=0;
     const mag = Math.hypot(ix, iy);
@@ -10300,6 +10313,9 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
   const local=ROOM.kilnHint;
   if(local){
     h='<div class="obj"><b>'+jesc(local.speaker||local.name)+'</b>'+gps+'</div><small id="storyHint">'+jesc(local.text||local.sub)+'</small>';
+  }else if(CH.cottageWalk&&CH.in){
+    h=CH.cottageWalk.sill?'<div class="obj hearthGoal"><b>North window</b></div><small id="storyHint">Walk past Elias to the window beside his bed.</small>':
+      '<div class="obj hearthGoal"><b>Join Elias at the table</b></div><small id="storyHint">Walk up to the two cups.</small>';
   }else if(ROOM.chapter){
     const [name,hint]=chapterHint(P.stats.lostForest,!house?.alarm);
     h='<div class="obj hearthGoal"><b>'+name+'</b>'+(quiet?'':gps)+'</div><small id="storyHint">'+hint+'</small>';
@@ -10621,6 +10637,7 @@ const chapterIcons={
   'Sit down':'seat','Stand straight':'postMark',Measure:'spool',Inside:'door',Winter:'book',Stand:'seat'
 };
 function useLabel(a) {
+  if(a.aisle)return [a.k,a.sub,'door'];
   if(a.west||a.alarm)return [a.k,a.sub,'bell'];
   if(a.winter)return [a.k,a.sub,a.sub.startsWith('Ring')?'bell':'hand'];
   if(a.chatWith)return [a.k,a.sub,'talk'];
@@ -13455,7 +13472,7 @@ function childEnter(resuming = false, atLandmark = false){
   /* Elias is never put down in a new spot while you watch: if he is already near, he walks to where this beat needs him */
   { const was=CH.el, near=was&&b.elias&&!b.at&&CH.elAge===b.age&&Math.hypot(was.x-b.elias[0],was.y-b.elias[1])<14;
     CH.el=b.elias?(near?was:{x:b.elias[0],y:b.elias[1]}):null;CH.elVia=near?{x:b.elias[0],y:b.elias[1]}:null;CH.elAge=b.age;CH.elV=near?CH.elV||0:0;
-    CH.elTo=b.eliasTo?{x:b.eliasTo[0],y:b.eliasTo[1]}:null; CH.sat=0; CH.elSit=0; CH.wait=0; CH.barkT=6; if(CH.dark){CH.dark=0;lanternDark(0)} if(P.sit&&P.sit.step)P.sit=null; }
+    CH.elTo=b.eliasTo?{x:b.eliasTo[0],y:b.eliasTo[1]}:null; CH.sat=0; CH.stepWalk=null; CH.elSit=0; CH.wait=0; CH.barkT=6; if(CH.dark){CH.dark=0;lanternDark(0)} if(P.sit&&P.sit.step)P.sit=null; }
   if(b.lantern&&b.eliasTo){
     // Never inherit the mounted escort's last position or walk back to
     // the rail after a reload. Face the guide once, then leave orbit free.
@@ -13519,9 +13536,9 @@ function childEnter(resuming = false, atLandmark = false){
         turned:b.age===12||!!c.said?.turnedCup,shared:!!c.said?.sharedDaikon,ack:0};
     }
     childConversation(b,c,part);
-  }else if(resuming&&b.mid==='tea'&&(part==='door'||part==='kitchen'||practice||c.threadAge===b.age)){
+  }else if(resuming&&b.mid==='tea'&&(part==='door'||part==='entry'||part==='kitchen'||practice||c.threadAge===b.age)){
     // A completed answer is also evidence of a served supper on older slots.
-    childConversation(b,c,part==='door'||part==='kitchen'?part:'pour');
+    childConversation(b,c,part==='door'||part==='entry'||part==='kitchen'?part:'pour');
   }else if(resuming&&b.mid==='mark'&&(part==='post'||practice==='hold'||c.cut7)){
     childConversation(b,c,practice==='hold'?'hold':'post');
   }else if(resuming&&((b.game==='map'&&(c.boardDone||practice?.clip))||
@@ -13534,11 +13551,9 @@ function childEnter(resuming = false, atLandmark = false){
     Object.hasOwn(b.shore.reply,c.said?.shore)))shoreScene(b,c,part);
   else if(b.kind==='card'){
     document.body.classList.add('chapcard');CH.carded=false; /* childTick shows the card and ends it after 4.6 s of play, so loading never eats it */
+  }else if(b.drillSupper&&resuming&&part!=='return'){
+    countAtSupper(b,c,part!=='entry');
   }else if(b.kind==='scene'){
-    if(b.drillSupper){
-      CH.in=true;childIndoors(true,{cutaway:true});
-      CH.meal={i:1,lv:[.8,.8],served:true,turned:!!c.said?.turnedCup,shared:!!c.said?.sharedDaikon,ack:0};
-    }
     childScene(homecoming(b,c),null,childNext,b.age,b.returnHome&&CH.elSit?'homecoming':'child','scene');
   }
   else if(b.hunter){
@@ -13578,9 +13593,16 @@ function childEnter(resuming = false, atLandmark = false){
       if(room){
         room.L.house.windowLesson=true;
         room.L.house.escape=practice==='open'?'open':'latched';
-        P.x=(room.x+10)*T;P.y=(room.y+1.22)*T;
         CH.el={x:room.x+8.1,y:room.y+3.1};
-        chat('Elias',practice==='open'?'Shoulder first. I’ll count when you land.':'Feel under the sill. Lift the latch.');
+        const atSill=()=>{
+          delete c.dialogue;
+          P.x=(room.x+10)*T;P.y=(room.y+1.22)*T;
+          if(!practice)rememberPractice(c,'latch');
+          chat('Elias',practice==='open'?'Shoulder first. I’ll count when you land.':'Feel under the sill. Lift the latch.');
+          renderQuest();renderUsePrompt();
+        };
+        if(practice==='open'||practice==='latch')atSill();
+        else cottageWalk(b,c,atSill);
       }
     }
   }
@@ -13606,11 +13628,16 @@ function storyFade(caption,fn){
   d.querySelector('span').textContent=caption||'';CH.fade=true;
   // Continuing quickly can start another fade before the previous one clears.
   const owner=d.fadeOwner={};
+  // Dialogue has just closed. Keep the exterior controls out of the
+  // outgoing shot until the mat and its own prompts are ready at black.
+  const beat=childActive()&&childBeat();
+  document.body.classList.toggle('cottageFade',!!(beat?.drillSupper||beat?.drill||beat?.mid==='tea'));
   requestAnimationFrame(()=>{if(d.fadeOwner===owner)d.classList.add('in')});
   afterTrailDelay(()=>{
     if(d.fadeOwner!==owner)return;
     CH.fade=false;
     try{fn()}finally{
+      if(d.fadeOwner===owner)document.body.classList.remove('cottageFade');
       afterTrailDelay(()=>{
         if(d.fadeOwner!==owner)return;
         d.classList.remove('in');
@@ -13622,8 +13649,13 @@ function storyFade(caption,fn){
 function childNext(){
   const c=P.stats.lostForest.child,a=CHILD[c.beat],b=CHILD[c.beat+1];c.beat++;
   delete c.i;delete c.dialogue;delete c.practice;delete c.echo;delete c.chase;
-  if(b?.drillSupper)save();
-  if(a&&b&&(b.at||b.drillSupper||b.age!==a.age)){const n=b.age-a.age;storyFade(b.cap!=null?b.cap:b.kind==='card'?'':n===1?'A year later':n>1?['','','Two','Three','Four','Five'][n]+' years later':b.asElias&&!a.asElias?'Seven years earlier':'',childEnter)}
+  if(b?.drillSupper){
+    // Keep the same beat numbers and let earlier saves already at the
+    // table reopen there. Only a fresh finish starts the walk home.
+    c.dialogue={beat:c.beat,part:'return',line:0};
+    releaseControls();P.moving=false;P.dashT=P.vx=P.vy=0;
+  }
+  if(a&&b&&(b.at||b.age!==a.age)){const n=b.age-a.age;storyFade(b.cap!=null?b.cap:b.kind==='card'?'':n===1?'A year later':n>1?['','','Two','Three','Four','Five'][n]+' years later':b.asElias&&!a.asElias?'Seven years earlier':'',childEnter)}
   else childEnter();
 }
 function childFinish(){
@@ -13713,7 +13745,7 @@ function childTrack(b,c,index,part){
   childScene([question],choices,respond,b.age,'child',key);
 }
 function childUse(){
-  if(CH.fade||CH.rideEnding||CH.mark||CH.flint||CH.catch||document.getElementById("forestScene"))return;
+  if(CH.cottageWalk||CH.fade||CH.rideEnding||CH.mark||CH.flint||CH.catch||document.getElementById("forestScene"))return;
   const f=P.stats.lostForest,c=f.child,b=childBeat();if(!b)return;
   if((b.hunter||b.key==='lamp'||(b.ride&&earlyTrail(f)))&&!childReady())return;
   if(b.repel&&CH.wind>0&&CH.hunter){
@@ -13832,28 +13864,85 @@ function childUse(){
     if(b.sit&&!CH.sat){ /* sit down on the cottage step beside Elias before the lesson opens */
       seatForLesson(b,false);
       rememberPractice(c,{clip:b.game==='map'?'flour':'splint'});
-      // Only begin the shot once the seated animation has actually played.
-      if(earlyTrail(P.stats.lostForest))CH.seatTime=SET.reduceMotion?.25:1.5;
-      else setTimeout(()=>{
-        if(childBeat()!==b||CH.sat!==1)return;
-        CH.sat=2;
-        childUse();
-      },SET.reduceMotion?250:1500);renderUsePrompt();return;
+      renderUsePrompt();return;
     }
     startLesson(b,c);
+    return;
+  }
+  if(b.drillSupper||b.mid==='tea'&&b.inside){
+    const open=()=>{
+      if(!b.drillSupper)return childConversation(b,c);
+      paused=true;
+      storyFade('',()=>countAtSupper(b,c,false));
+    };
+    if(Math.hypot(P.x/T-b.to[0],P.y/T-b.to[1])>.08)cottageWalk(b,c,open);
+    else open();
     return;
   }
   childConversation(b,c);
 }
 function seatForLesson(b,restored){
   releaseControls();
-  CH.sat=restored?2:1;CH.seatTime=0;
-  Object.assign(P,{x:b.sit[0]*T,y:b.sit[1]*T,vx:0,vy:0,jz:0,jT:0,dashT:0,pk:null,stance:'',
-    angle:Math.PI/2,face:faceAngle(Math.PI/2),moving:false});
+  CH.sat=restored?2:1;CH.seatTime=0;CH.stepWalk=null;
+  Object.assign(P,{vx:0,vy:0,jz:0,jT:0,dashT:0,pk:null,stance:'',moving:false});
   if(!restored)sfx('rustle');
   CH.elVia=null;CH.elTo=null;
   CH.el={x:b.sit[0]+.8,y:b.sit[1]};CH.elSit=1;
-  P.sit={x:P.x,y:P.y,t:restored?0:-1.6,step:1};
+  if(restored||SET.reduceMotion){
+    faceStep(Math.PI/2);
+    P.x=b.sit[0]*T;P.y=b.sit[1]*T;
+    P.sit={x:P.x,y:P.y,t:restored?0:-1.6,step:1};
+    if(!restored)CH.seatTime=.25;
+    return;
+  }
+  // Walk to just in front of the plank, turn around, then lower back onto it.
+  P.sit=null;
+  CH.stepWalk={path:stepPath(P.x/T,P.y/T,...b.sit),turn:0,settle:0,from:null,angle:P.angle};
+}
+function stepPath(x,y,sx,sy){
+  const front=[sx,sy+.36];
+  // Behind or west of the bench, go round its open west end.
+  if(y<sy-.45&&x<sx+1.75||y<sy+.2&&x<sx-.9){
+    const west=Math.min(x,sx-1.25);
+    return [[west,y],[west,front[1]],front];
+  }
+  // From Elias's side, pass in front of his knees.
+  if(x>sx+.4&&y<sy+.8&&(y>=sy||x>sx+1)){
+    const east=y<sy?Math.max(x,sx+1.25):x;
+    return [[east,y],[east,sy+.8],front];
+  }
+  return [front];
+}
+function faceStep(angle){P.angle=angle;P.face=faceAngle(angle)}
+function stepWalkTick(b,dt){
+  const w=CH.stepWalk;
+  Object.assign(P,{vx:0,vy:0,jz:0,jT:0,dashT:0,moving:false});
+  if(w.path.length){
+    const [x,y]=w.path[0],dx=x*T-P.x,dy=y*T-P.y,left=Math.hypot(dx,dy),step=1.7*T*dt;
+    // Keep the last heading through the final, sub-pixel step.
+    if(left>1){
+      const arc=Math.atan2(dy,dx)-w.angle;
+      w.angle+=clamp(Math.atan2(Math.sin(arc),Math.cos(arc)),-9*dt,9*dt);
+    }
+    faceStep(w.angle);
+    if(left<=step){P.x=x*T;P.y=y*T;w.path.shift()}
+    else{P.x+=dx/left*step;P.y+=dy/left*step}
+    return;
+  }
+  if(w.turn<1){
+    w.from??=w.angle;
+    w.turn=Math.min(1,w.turn+dt/.35);
+    const arc=Math.PI/2-w.from;
+    faceStep(w.turn<1?w.from+Math.atan2(Math.sin(arc),Math.cos(arc))*w.turn*w.turn*(3-2*w.turn):Math.PI/2);
+    return;
+  }
+  faceStep(Math.PI/2);
+  w.settle=Math.min(1,w.settle+dt/.7);
+  const u=w.settle*w.settle*(3-2*w.settle);
+  P.x=b.sit[0]*T;P.y=(b.sit[1]+.36*(1-u))*T;
+  P.sit??={x:P.x,y:P.y,t:-1.6,step:1};
+  Object.assign(P.sit,{x:P.x,y:P.y,settle:u});
+  if(w.settle===1){delete P.sit.settle;CH.stepWalk=null;CH.seatTime=.9}
 }
 function startLesson(b,c,stage){
   releaseControls();
@@ -13882,6 +13971,72 @@ function startLesson(b,c,stage){
     }
     sfx('quest');childNext();
   });
+}
+function countAtSupper(b,c,seated){
+  CH.in=true;childIndoors(true,{cutaway:true});
+  CH.meal={i:1,lv:[.8,.8],served:true,turned:!!c.said?.turnedCup,shared:!!c.said?.sharedDaikon,ack:0};
+  const count=()=>childScene(b.lines,null,childNext,b.age,'child','scene');
+  if(seated||!ROOM.inside)count();
+  else cottageWalk(b,c,count);
+}
+// The door action carries the last stride to the latch. Inside, the player
+// walks the diagonal between the rug and the bench, or taps Walk to follow it.
+// Persist distance along the aisle, never the room's temporary coordinates.
+function cottageWalk(b,c,done){
+  releaseControls();
+  P.stance='';P.vx=P.vy=P.dashT=P.dashBuf=P.buf=P.sprintK=P.lungeT=P.jT=P.jz=0;
+  P.moving=false;
+  const v=CH.in&&ROOM.view();
+  const x=v?v.x+6.95:P.x/T,y=v?v.y+9.26:P.y/T;
+  const sill=!!v&&!!b.drill;
+  const dx=(v?v.x+(sill?10:4.05):b.to[0])-x,dy=(v?v.y+(sill?1.22:6.3):b.to[1])-y;
+  const saved=v&&c.dialogue?.part==='entry'?c.dialogue.distance:0;
+  const walk=CH.cottageWalk={sill,c,done,x,y,dx,dy,length:Math.hypot(dx,dy),
+    t:Number.isFinite(saved)?clamp(saved,0,1):0,auto:!v,speed:0,foot:0};
+  if(v){
+    c.dialogue={beat:c.beat,part:'entry',line:0,distance:walk.t};
+    cottagePlace(walk);
+    P.angle=Math.atan2(dy,dx);P.face=faceAngle(P.angle);
+    save();
+  }
+  document.body.classList.add('cottageWalk');
+  paused=overlayOpen();resetTiming();renderQuest();renderUsePrompt();
+}
+function cottagePlace(w){
+  // Round the bench end, arriving facing the cups.
+  const u=w.t;
+  // Pass between the medicine table and Elias before turning toward the sill.
+  const turn=clamp((u-.32)/.58,0,1);
+  const side=w.sill?turn*turn*(3-2*turn):CH.in?u+u*u*(1-u):u;
+  P.x=(w.x+w.dx*side)*T;
+  P.y=(w.y+w.dy*u)*T;
+}
+function cottageStep(w,dt){
+  const [kx,ky]=readKeys();
+  const stick=clamp((kx+input.x)*(w.sill ? .45 : -.55)-(ky+input.y),-1,1);
+  const pace=w.auto?1:Math.abs(stick)>.08?stick:0;
+  const left=(pace<0?w.t:1-w.t)*w.length;
+  const target=pace*Math.min(CH.in&&!w.sill?1.42:1.85,Math.sqrt(7*left));
+  w.speed+=clamp(target-w.speed,-5*dt,5*dt);
+  const x=P.x,y=P.y;
+  w.t=clamp(w.t+w.speed*dt/w.length,0,1);
+  cottagePlace(w);
+  if(CH.in&&w.c.dialogue?.part==='entry')w.c.dialogue.distance=w.t;
+  const step=Math.hypot(P.x-x,P.y-y)/T;
+  P.moving=step>.0001;
+  if(P.moving){
+    const delta=Math.atan2(P.y-y,P.x-x)-P.angle;
+    P.angle+=clamp(Math.atan2(Math.sin(delta),Math.cos(delta)),-8*dt,8*dt);
+    P.face=faceAngle(P.angle);
+    w.foot+=step;
+    if(w.foot>.61){w.foot-=.61;sfx('step')}
+  }
+  if(w.t<1)return;
+  P.moving=false;
+  CH.cottageWalk=null;
+  document.body.classList.remove('cottageWalk');
+  releaseControls();
+  w.done();
 }
 function childConversation(b,c,part=''){
   if(!part&&b.snd&&b.mid!=='mark')sfx(b.snd);
@@ -14013,9 +14168,13 @@ function childConversation(b,c,part=''){
       const kitchen=restoring=>{
         CH.in=true;childIndoors(true,{cutaway:restoring});
         if(part==='pour')hands();
-        else childScene(b.pre.slice(1),null,hands,b.age,'child','kitchen');
+        else{
+          const greet=()=>childScene(b.pre.slice(1),null,hands,b.age,'child','kitchen');
+          if(part==='kitchen'||!ROOM.inside)greet();
+          else cottageWalk(b,c,greet);
+        }
       };
-      if(part==='kitchen'||part==='pour')kitchen(true);
+      if(part==='entry'||part==='kitchen'||part==='pour')kitchen(true);
       else childScene([b.pre[0]],null,()=>{
         paused=true;storyFade('',()=>kitchen(false));
       },b.age,'child','door');
@@ -14160,7 +14319,7 @@ function lostAtNight(){
 }
 
 function childTick(dt){
-  if(CH.in)return; /* indoors the supper is all pages and hands: nothing out in the trees moves */
+  if(CH.in||CH.cottageWalk||windowLanding)return; // Exterior routines wait until we leave the cottage.
   if(!childActive()||!CH.live||paused||CH.fade)return;
   const b=childBeat();if(!b)return;
   if(CH.rideEnding&&b.ride){
@@ -14169,6 +14328,7 @@ function childTick(dt){
     return;
   }
   if(CH.sat&&b.sit){
+    if(CH.stepWalk){stepWalkTick(b,dt);return}
     P.x=b.sit[0]*T;P.y=b.sit[1]*T;P.moving=false;P.vx=P.vy=0;
     if(CH.sat===1&&CH.seatTime>0&&(CH.seatTime-=dt)<=0){
       CH.sat=2;
@@ -14474,8 +14634,17 @@ function childTick(dt){
     CH.t+=dt;const n=Math.floor(CH.t)+1;
     if(n>CH.count&&n<=b.drill){CH.count=n;chat('Elias',['One.','Two.','Three.','Four.','Five.','Six.'][n-1]||String(n))}
     const g=childGoalPx();
-    if(dist(P,g)<g.r){sfx('quest');chat('Elias','Good. Again tomorrow. And the day after.');childNext();return}
-    if(CH.t>b.drill+.6){sfx('deny');toast('Back under the window. Try again.',2200);forestPlace(windowGround.x*T,windowGround.z*T);CH.t=0;CH.count=0;chat('Elias','Again. Go.')}
+    if(dist(P,g)<g.r){sfx('quest');chat('Elias','You beat me to six! Come back in. Your soup’s getting cold.');childNext();return}
+    if(CH.t>b.drill+.6){
+      // Reset out of sight and give the player a beat to get their bearings.
+      releaseControls();paused=true;
+      storyFade('',()=>{
+        forestPlace(windowGround.x*T,windowGround.z*T);
+        CH.t=-.8;CH.count=0;
+        P.moving=false;P.vx=P.vy=P.dashT=0;
+        paused=overlayOpen();resetTiming();chat('Elias','Again. Straight to the lamp this time.');
+      });
+    }
   }
 }
 let bellCd=0;
@@ -15098,6 +15267,12 @@ const G3 = {
   get fieldForm(){return P.wep==='fist'||fieldCombat()?fieldForm:''},
   get roadRing(){return roadRing||rivals.ring},
   get storyCam(){
+    if(CH.cottageWalk&&CH.in){
+      if(CH.cottageWalk.sill)return {id:'windowWalk',at:{x:P.x/T+.16,y:P.y/T-.64},
+        yaw:-.12,dist:3.55,pitch:.31,y:1.05,low:1,snap:1};
+      return {id:'cottageWalk',at:{x:P.x/T-.55,y:P.y/T-.82},yaw:.55,dist:3.8,
+        pitch:.31,y:1.04,low:1,snap:1};
+    }
     if(teaReturn){
       const f=P.stats.lostForest,t=sceneSeconds(teaReturn);
       if(t>2.62||!earlyTrail(f)||f.step!==5||f.away||f.line!=null||P.moving||
