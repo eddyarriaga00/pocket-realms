@@ -28,7 +28,7 @@ import {saveLabel} from './save-status.js';
 import {slotWriter,protectedSlot} from './save-guard.js';
 import {frontier,outposts,outlandHit,outlandClutter} from './eclipse/outlands.js';
 import {groundPace,stanceGain,horseGait} from './locomotion.js';
-import {echoCounter,dropShot,signalShot,supperBeat,lastSealShot,movingShot,charcoalProgress,springShot,railShot,gripShot,splintShot,steadyShot,westRoadShot,wardArrivalShot,laundryShot,jarRhythm,jarSongShot,burrShot} from './eclipse/director.js';
+import {echoCounter,dropShot,signalShot,supperBeat,lastSealShot,movingShot,charcoalProgress,springShot,railShot,gripShot,splintShot,steadyShot,westRoadShot,wardArrivalShot,laundryShot,arlenShot,jarRhythm,jarSongShot,burrShot} from './eclipse/director.js';
 import {waitingMare} from './eclipse/settlement.js';
 import {fixedSteps, arriveAtGate, keepLive, recordPosition} from './simulation.js';
 import { bindHold } from './hold-input.js';
@@ -13796,6 +13796,7 @@ function arlenScene(stop){
   }};
 }
 function showForest(){
+  document.querySelector('#subs .homeCall')?.remove();
   if(document.querySelector('#forestScene[open]'))return;
   if(childActive()){childResume();return}
   updateScore();
@@ -14207,6 +14208,11 @@ const G3 = {
     chat(name,greeting,'passer');
     return true;
   },
+  homeCall(age){
+    if(paused||cine||talkNpc||$('#subs').childElementCount||document.getElementById('siteBanner'))return false;
+    chat('Elena',age===12?'See that light? Lily’s waiting up for us.':'We can take the long way if you like.','homeCall');
+    return true;
+  },
   get visitPanel(){
     if(!keeperOpen)return null;
     const book=document.getElementById('keeperBook');
@@ -14462,9 +14468,10 @@ const G3 = {
         return {id:'cine-ford/'+page.pageIndex,action:'crossing',snap:true,gnd:true,low:1};
       }
       const family=P.stats.lostForest;
-      if(!G3.indoor&&family?.step>=10&&family.step<=13){
+      if(!G3.indoor&&family?.step>=10&&family.step<=14){
         const t=(performance.now()-page.pageStart)/1000;
-        const shot=laundryShot(family,page.scenePart,k,page.pageIndex,t,this.gentle,innerWidth>gameHeight,hudFocused);
+        const shot=arlenShot(family,page.scenePart,page.pageIndex,t,this.gentle,innerWidth>gameHeight,hudFocused)||
+          laundryShot(family,page.scenePart,k,page.pageIndex,t,this.gentle,innerWidth>gameHeight,hudFocused);
         if(shot){
           if(shot.cue!=null&&!page.knocks&&t>=shot.cue){
             page.knocks=1;

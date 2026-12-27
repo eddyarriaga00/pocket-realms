@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {crossingShot,ford} from '../js/eclipse/ford.js';
 import {trail} from '../js/eclipse/forest.js';
 import {postShot} from '../js/eclipse/seventh-mark.js';
-import {echoCounter,sillFall,dropShot,signalShot,charcoalProgress,lastSealShot,jarSongShot,jarRhythm,burrShot,chapterShot,gripShot,splintShot,steadyShot,laundryShot,wardArrivalShot,westRoadShot,movingShot,springShot,railShot} from '../js/eclipse/director.js';
+import {arlenShot,walkHome,echoCounter,sillFall,dropShot,signalShot,charcoalProgress,lastSealShot,jarSongShot,jarRhythm,burrShot,chapterShot,gripShot,splintShot,steadyShot,laundryShot,wardArrivalShot,westRoadShot,movingShot,springShot,railShot} from '../js/eclipse/director.js';
 
 // The wrist stays in place between taps (including a restored first pull).
 for(const wide of [false,true]){
@@ -315,4 +315,46 @@ for(const wide of [true,false]){
   assert.equal(frame(0,0).assisted,true);
   f.seen.guyRope=true;
   assert.equal(frame(0,0).assisted,false);
+}
+
+// No new story flags are required by the two walks or the family responses.
+for(const age of [12,15]){
+  const f={step:13,campaign:true,age,dawn:{},seen:{safeRoad:true,place:age===15}};
+  const before=JSON.stringify(f);
+  const z=age===12?202.5:199.7;
+  let walk=walkHome(f,416.6,z,1/60);
+  const first=walk.z;
+  for(let i=0;i<75;i++)walkHome(f,416.6,z-1,1/60,walk);
+  assert.ok(walk.z<first-1);
+  for(let i=0;i<90;i++)walkHome(f,420,196,1/60,walk);
+  assert.ok(walk.z>196.5);
+  assert.equal(walkHome({...f,away:true},416,198,1/60,walk),undefined);
+  assert.equal(JSON.stringify(f),before);
+  const part=age===12?'cuffs':'place';
+  const stop={...f,interlude:true,dialogueStop:part};
+  assert.equal(arlenShot(stop,part,0,0,false,false,false).beat,age===12?'fit':'lastInch');
+  assert.equal(arlenShot(stop,'handle',0,0,false,true,true),undefined);
+}
+for(const family of ['accept','time','elias']){
+  const f={campaign:true,dawn:{},step:14,age:15,seen:{place:true},seasons:true,family};
+  for(const wide of [true,false]){
+    const answer=arlenShot(f,null,1,0,true,wide,true);
+    assert.equal(answer.beat,family);
+    assert.equal(answer.talk,false);
+    assert.equal(answer.second,1);
+    assert.deepEqual(answer,arlenShot(f,null,1,8,true,wide,true));
+    assert.equal(arlenShot(f,null,2,1,false,wide,false).beat,'call');
+    assert.equal(arlenShot({...f,interlude:true},'brace',1,1,false,wide,false),undefined);
+    assert.equal(arlenShot({...f,family:'both'},null,1,0,false,wide,false),undefined);
+  }
+}
+for(const hz of [24,30,60,120]){
+  const f={campaign:true,dawn:{},step:13,age:12,seen:{safeRoad:true}};
+  let walk;
+  for(let frame=0;frame<2.1*hz;frame++){
+    const shift=Math.max(0,frame/hz-.8)*3;
+    const x=418.5-shift,z=201.57-shift;
+    walk=walkHome(f,x,z,1/hz,walk);
+    assert.ok(Math.hypot(walk.x-x,walk.z-z)>.44,'Give the diagonal shortcut room at '+hz+' fps');
+  }
 }

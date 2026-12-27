@@ -533,3 +533,71 @@ export function echoCounter(hunter,player,unit,wide,gentle){
     dist:(wide?4.82:5.14)+Math.hypot(dx,dz)*.31,
     pitch:-.07,y:wide?2.72:2.4,rim:5.3+1.45*(1-follow),low:1,gnd:1,snap:1};
 }
+
+// Both walks end at the washhouse. Project onto the paved lane instead of
+// chasing the player's heading. A detour leaves Elena waiting at the bend.
+export function walkHome(f,x,z,dt,walk){
+  if(f.step!==13||!f.seen?.safeRoad||f.away||f.line!=null||f.interlude||
+    !(f.age===12&&!f.seen.cuffs||f.age===15&&f.seen.place))return;
+  const start=f.age===12?0:3.15;
+  const progress=Math.max(start,Math.min(6.4,202.5-z));
+  if(!walk||walk.owner!==f||walk.age!==f.age)
+    walk={owner:f,age:f.age,d:Math.min(6.4,progress+.42),pace:0,said:false};
+  const ahead=progress-walk.d,near=Math.abs(x-(418.3-.56*progress))<2.6;
+  const desired=near?Math.max(0,Math.min(4.5,(ahead+.84)*4.6)):0;
+  walk.pace+=(desired-walk.pace)*(-Math.expm1(-10*dt));
+  walk.d=Math.min(6.4,walk.d+walk.pace*dt);
+  const d=walk.d;
+  // Cross the centre of the lane before turning toward the lit door.
+  // Leave the step and Lily's place at the door clear.
+  const lane=Math.max(415.56,417.78-.21*d-.033*d*d);
+  const dx=x-lane,dz=z-(202.5-d);
+  // A diagonal shortcut can cross both her mark and her sidestep.
+  // Ease ahead before the crossing, then let the player catch up.
+  const yieldBy=Math.max(0,1-Math.hypot(dx,dz)/.94);
+  if(!walk.side||yieldBy===0)walk.side=dx>0?-1:1;
+  walk.offset=(walk.offset||0)+(walk.side*.68*yieldBy-(walk.offset||0))*(-Math.expm1(-13*dt));
+  walk.lead=(walk.lead||0)+(.62*yieldBy-(walk.lead||0))*(-Math.expm1(-12*dt));
+  walk.x=Math.max(415.45,lane+walk.offset);
+  walk.z=Math.min(walk.z??202.5,Math.max(196.1,202.5-d-walk.lead));
+  walk.speak=!walk.said&&near&&d>start+1.05&&d<6.22&&Math.hypot(dx,dz)<2.4;
+  return walk;
+}
+
+// The same cuff is let out twice, three winters apart. Each page is a
+// complete pose and prop timeline so Continue can cut straight to any beat.
+export function arlenShot(f,part,index,t,still,wide,focus){
+  if(!f?.campaign||!f.dawn||f.done||f.away)return;
+  let beat;
+  if(f.step===13&&f.interlude&&part===f.dialogueStop){
+    if(part==='cuffs'&&f.age===12)beat=['fit','seam'][index];
+    if(part==='place'&&f.age===15)beat=['lastInch','offer','squeeze'][index];
+  }else if(f.step===14&&f.age===15&&!part&&!f.interlude){
+    if(index===0&&f.seen?.place)beat='ask';
+    if(index===1&&['accept','time','elias'].includes(f.family))beat=f.family;
+    if(index===2&&f.seasons)beat='call';
+  }
+  if(!beat)return;
+  const ease=(a,b)=>{
+    if(still)return 1;
+    const u=Math.max(0,Math.min(1,(t-a)/(b-a)));
+    return u*u*(3-2*u);
+  };
+  const track=ease(.1,3.9),table=f.step===14,call=beat==='call';
+  const detail=beat==='accept'||beat==='elias'||beat==='time';
+  const inset=detail?(ease(.58,2.46)-ease(4.04,5.32))*(beat==='time'?.4:1):0;
+  const fit=beat==='fit'||beat==='lastInch'||beat==='seam';
+  const x=table?416.04:416.65,z=part==='place'?199.78:197.47;
+  return {id:'cine-arlen/'+beat,action:'arrival',arlen:true,beat,x,z,table,fit,
+    at:{x:x+(call?.18:table?.035:.052)*track,y:z+(table?-.038:.052)},
+    yaw:call?-.21-.16*track:table?-.24+.38*track:.26-.45*track,
+    y:(call?.949:table?.962-.142*inset:fit?.874-.043*track:.965)+(focus?(wide?.229:.11):beat==='ask'?-.1:-.038),
+    pitch:call?.17:table?.25+.34*inset:fit?.22+.096*track:.125,
+    dist:(call?1.63:table?(wide?1.93:2.18):(wide?1.64:1.68))-.18*track-.22*inset,
+    snap:true,gnd:true,low:1,cuff:f.seen?.cuffs,answer:f.family,flicker:still?0:.13*Math.sin(11*t)+.078*Math.sin(19*t),
+    talk:!still&&t>.22&&t<(beat==='accept'?1.76:3.68),
+    raise:beat==='fit'?ease(.14,1.12):1,reach:ease(.29,1.24),turn:ease(1.18,2.4),
+    thread:ease(1.33,2.08)-ease(2.43,3.32),brush:ease(1.17,1.91)-ease(2.12,2.92),press:ease(.65,1.53)-ease(2.23,3.26),
+    sign:ease(1.01,2.08),draw:ease(2.06,2.74),second:ease(2.83,3.44),
+    listen:ease(2.39,3.85),cue:table?.92:1.31,voice:table?'page':'rustle'};
+}

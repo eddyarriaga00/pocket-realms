@@ -897,3 +897,89 @@ export function bedsideProp(kind){
   }
   return finish('Fever cot');
 }
+
+// The register and thread are small enough to show in close-up. Bake the
+// room, chairs and crockery together, leaving only handled pieces separate.
+export function arlenProp(kind){
+  const {turn,rod,place,finish}=workshop();
+  const box=(w,h,d,c,x,y,z)=>place(new T.BoxGeometry(w,h,d),c,x,y,z);
+  const oak=0x593328,trim=0x835237,brass=0xe0a756,linen=0xf6dfb5,ink=0x241f33;
+  if(kind==='blue'||kind==='green'){
+    const colors=kind==='blue'?[0x6887ae,0x9bcbd9,0x587796]:[0x54997a,0x96ca88,0x49795b];
+    for(let i=0;i<3;i++)place(new T.TorusGeometry(.041,.004,5,16).rotateY(Math.PI/2),colors[i],(i-1)*.013,0,0);
+    return finish('Let-out stitches');
+  }
+  if(kind==='bowl'){
+    turn(0,0,0,[[0,0],[.038,0],[.08,.038],[.081,.061],[.073,.062],[0,.011]],0x466b74);
+    turn(0,.052,0,[[0,0],[.071,0],[0,.002]],0xbf5929);
+    return finish('Sixth bowl');
+  }
+  if(kind==='cover'){
+    box(.289,.006,.205,0x643527,0,0,.103);
+    for(const k of [-1,1])box(.009,.01,.198,brass,k*.126,0,.102);
+    box(.054,.01,.054,brass,0,0,.102);
+    return finish('Register cover');
+  }
+  if(kind==='form'){
+    box(.285,.008,.206,0x915638,0,0,0);
+    box(.269,.003,.194,0xcfa679,0,.006,0);
+    for(const k of [-1,1]){
+      box(.249,.001,.002,trim,0,.008,.084*k);
+      box(.002,.001,.168,trim,.124*k,.008,0);
+    }
+    for(let j=0;j<4;j++)box(.13-.018*(j%2),.001,.003,trim,-.029,.008,-.057+.013*j);
+    turn(.088,.008,-.046,[[0,0],[.021,0],[.019,.004],[0,.005]],0x983423);
+    return finish('Foster register');
+  }
+  if(kind==='pen'){
+    rod([0,-.036,0],[0,.116,0],.0035,brass,.007);
+    rod([0,.013,0],[0,.094,0],.006,ink);
+    place(new T.SphereGeometry(1,10,6).scale(.015,.068,.006),0x78acbc,0,.147,0);
+    return finish('Blue quill');
+  }
+  if(kind==='ink'){
+    for(let i=0;i<18;i++)rod([i*.006,0,.004*Math.sin(i*2)],[.006*(i+1),0,.004*Math.sin((i+1)*2)],.0016,ink);
+    return finish('Signed line');
+  }
+  if(kind==='print'){
+    place(new T.SphereGeometry(1,12,5).scale(.012,.001,.016),ink,0,0,0);
+    return finish('Thumbprint');
+  }
+  if(kind==='seat'){
+    box(.33,.045,.32,trim,0,.319,0);
+    box(.305,.033,.31,0x80343a,0,.353,0);
+    for(const x of [-.13,.13])for(const z of [-.12,.12])box(.03,.31,.03,oak,x,.153,z);
+    return finish('Supper stool');
+  }
+  // Wood-panelled corner, moonlit panes, shelf with six mismatched bowls.
+  box(5,3,.06,0x925e48,0,1.38,-1.09);
+  for(let j=-3;j<=5;j++)box(5,.03,.316,j%2?0x664232:oak,0,.005,j*.318);
+  for(let i=-9;i<=9;i++)box(.252,2.7,.034,i%2?0x88533a:0x7b4839,.258*i,1.33,-1.042);
+  for(const x of [-1.36,-.58,.58,1.36])box(.08,3,.115,oak,x,1.45,-1);
+  for(const side of [-1,1]){
+    box(.07,3,2.2,oak,side*1.387,1.38,.012);
+    for(const h of [.32,1.64])box(.094,.08,2.2,trim,side*1.372,h,.012);
+  }
+  for(const y of [.32,1.64])box(4,.075,.09,oak,0,y,-.973);
+  for(const x of [-.97,.97]){
+    box(.684,.85,.038,0x364f72,x,1.098,-.994);
+    box(.035,.85,.032,oak,x,1.098,-.958);
+    box(.69,.034,.032,oak,x,1.098,-.958);
+    box(.82,.04,.17,trim,x,.662,-.922);
+    for(const sign of [-1,1])rod([x-.34,1.1,-.961],[x,1.1+sign*.412,-.961],.009,oak);
+  }
+  box(1.23,.038,.181,trim,0,1.275,-.934);
+  for(let i=0;i<6;i++){
+    const x=(i-2.5)*.176;
+    turn(x,1.296,-.916,[[.034,0],[.07,.045],[.073,.061],[.067,.068],[0,.015]],[0x42777a,linen,0xb55842][i%3]);
+  }
+  for(let j=-2;j<=2;j++)box(.59,.061,.141,0x945a39,0,.514,j*.144);
+  for(const x of [-.24,.24])for(const z of [-.3,.3])box(.05,.54,.05,oak,x,.276,z);
+  box(.585,.06,.042,oak,0,.465,.319);
+  box(.365,.004,.716,0x712637,0,.547,0);
+  for(const x of [-.17,.17])box(.009,.001,.714,brass,x,.55,0);
+  turn(.19,.548,-.241,[[0,0],[.036,0],[.041,.052],[.024,.065],[.027,.081],[0,.082]],ink);
+  turn(-.214,.548,-.246,[[0,0],[.065,0],[.061,.018],[.026,.034],[.023,.071],[0,.082]],brass);
+  rod([-.214,.62,-.246],[-.214,.786,-.246],.022,linen);
+  return finish('Washhouse supper');
+}

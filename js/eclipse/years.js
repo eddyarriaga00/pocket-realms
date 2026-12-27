@@ -4,7 +4,7 @@ const years = [
     id:'cuffs', age:12, x:414.5, z:196.5, verb:'Fit', title:'Room to grow',
     hint:'Choose Fit outside the washhouse. Lily is letting out the cuffs of your old coat.',
     lines:[
-      ['stairs','Elena','“Hold your arms out.” She turns back the cuff. Three rows of stitches lie inside, each a different shade of green.'],
+      ['stairs','Elena','“Hold your arms out. Look here. Three rows of green, and he never used the same thread twice.”'],
       ['knot','Lily','“Elias left you three inches.” She smiles. “I could let one out now. Want me to hide the old holes?”']
     ],
     choices:[['green','Keep the green stitches'],['blue','Sew a blue border']]
@@ -102,7 +102,7 @@ export const replies=[
 ];
 export const answers={
   accept:['Daniel','“Good.” He signs so fast the ink spatters. “Oh, damn.” You press your thumb into the blot. He presses his beside it.'],
-  time:['Elena','“Of course.” She puts the form away. “I’ll let you bring it up next.” Daniel pulls out your chair. “Soup’s getting cold.”'],
+  time:['Elena','“Of course.” She puts the form away. “I’ll let you bring it up next.” Daniel slides you a bowl of soup.'],
   elias:['Daniel','“I wish I could ask him.” He touches your cuff. “I know he left enough cloth for you to grow up in.” You ask him to write Elias’s name beside theirs.']
 };
 export const familyMemory={

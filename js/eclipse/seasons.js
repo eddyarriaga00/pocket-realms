@@ -131,8 +131,8 @@ export function seasonLine(f){
   if(!f.seasons)return;
   const m=f.seen||{};
   if(f.step===14&&f.line===2)return ['desk','After supper',
-    (f.family==='time'?'Elena leaves the form in the drawer. ':f.family==='elias'?'Three names dry on the page. ':f.family==='accept'?'Daniel washes the ink off his thumb. ':'Elena stacks the bowls. ')+
-    'Outside, a branch creaks under tension. “Come and see,” Daniel calls. “I’ve rigged something for you.”'];
+    (f.family==='time'?'Elena leaves the form in the drawer. ':f.family==='elias'?'Three names dry on the page. ':f.family==='accept'?'Two thumbprints dry side by side. ':'Elena stacks the bowls. ')+
+    'A branch creaks outside. “Hear that? Come and see what I’ve rigged for you.”'];
   if(f.step===15&&f.line===1)return ['binding','Amelia',
     (m.homework==='six'?'“Six gaps. Seven posts. Count the one under your feet.” ':m.homework==='seven'?'“Seven. You remembered both ends.” ':'“Thirty paces. Six gaps, seven posts.” ')+
     (f.dawn?.lessons?.pear===1?'“Remember that curl of pear skin? Do it again. Red comes off. Blue stays.”':

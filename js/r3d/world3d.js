@@ -36,7 +36,7 @@ import {makeShelter,makeBench,makePineRoad,makeEchoTrail} from './shelter.js';
 import {waitingMare} from '../eclipse/settlement.js';
 import {makeLongRoad} from './long-road.js';
 import {onRoad,ROAD} from '../eclipse/hunt.js';
-import {arrivingByCart,chapterShot,sceneVisit,lampCatch,roadside as restMark} from '../eclipse/director.js';
+import {walkHome,arrivingByCart,chapterShot,sceneVisit,lampCatch,roadside as restMark} from '../eclipse/director.js';
 import {rainshade,holdShade} from './raincraft.js';
 import {paving,bunting,tintPosts} from './causeway.js';
 import {streetLight} from './lanework.js';
@@ -3904,7 +3904,7 @@ export async function createR3D(G) {
       if(active)lessonStep.position.set(440.55,gy(440.55*TS,203.42*TS),203.42);
     }
   }
-  let keeperZ=202.2,walkingChapter,lampHand,longRoad=null;
+  let keeperZ=202.2,homeWalk,walkingChapter,lampHand,longRoad=null;
   // The animal in the shot never enters the enemy list. Skipping, restoring
   // or finishing a choice leaves the one real wolf to the encounter script.
   const crossingBeast={kind:'glassback',state:'idle',walk:0};
@@ -4311,6 +4311,9 @@ export async function createR3D(G) {
     }
     const visit=sceneVisit(f);
     const cast=sceneCast(f);
+    homeWalk=walkHome(f,P.x/TS,P.y/TS,dt,homeWalk);
+    if(homeWalk?.speak)homeWalk.said=G.homeCall(f.age);
+
     const directed=f.dawn&&f.line!=null?document.getElementById('forestScene')?.storyShot?.speaker:null;
     if(walkingChapter!==f){walkingChapter=f;keeperZ=202.2}
     // Give the closest family member the floor while the others listen.
@@ -4320,6 +4323,13 @@ export async function createR3D(G) {
       if(directed ? actor.name===directed : d<nearest){nearest=d;speaker=actor;}
     }
     if(cast)for(const [actor,u,v] of cast){
+      if(actor===elena&&homeWalk){
+        const x=homeWalk.x*TS,y=homeWalk.z*TS;
+        person(elena,elena.look,x,y,null,dt,{height:elena.height,idleYaw:Math.atan2(P.x-x,P.y-y),
+          snap:9,talk:!G.gentle&&homeWalk.voice>0});
+        homeWalk.voice=Math.max(0,(homeWalk.speak&&homeWalk.said?2.35:homeWalk.voice||0)-dt);
+        continue;
+      }
       // A player who climbed out left Elias behind at the seal.
       if(actor===elias&&(!f.edition||f.seen?.farewell||f.household?.escape))continue;
       const ready=actor===elias&&f.edition===1&&f.step===1&&!f.seen?.measure&&!f.interlude;
