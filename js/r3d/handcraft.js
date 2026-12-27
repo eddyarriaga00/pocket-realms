@@ -2,7 +2,7 @@ import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Small static pieces share one vertex-coloured draw per movable prop.
-function workshop(){
+export function workshop(){
   const parts=[];
   function place(shape,color,x,y,z){
     const g=shape.index?shape.toNonIndexed():shape;

@@ -589,6 +589,7 @@ export function walkHome(f,x,z,dt,walk){
 // complete pose and prop timeline so Continue can cut straight to any beat.
 export function arlenShot(f,part,index,t,still,wide,focus){
   if(!f?.campaign||!f.dawn||f.done||f.away)return;
+  if((f.step===14&&part)||f.step===15)return schoolShot(f,part,index,t,still,wide,focus);
   if(f.step===13&&(part==='handle'||part==='shadowMark'||part==='handleReply'||part==='shadowMarkReply'))
     return wellYearsShot(f,part,index,t,still,wide,focus);
   let beat;
@@ -659,4 +660,36 @@ function wellYearsShot(f,part,index,t,still,wide,focus){
     stroke:still?0:Math.sin(12*t)*(ease(.15,.49)-ease(1.44,1.82)),
     talk:!still&&t>.16&&t<3.12,cue:bench?(beat==='split'?1.01:.38):beat==='trace'?null:beat==='chalk'?1.07:1.74,
     voice:bench?(beat==='split'?'pailDown':beat==='wrap'?'rustle':'raspWood'):beat==='chalk'?'chalkLine':'wardStone'};
+}
+
+// The spring term uses two different Study prompts. The saved page, never
+// the distance from the post, decides which lesson to stage on a reload.
+function schoolShot(f,part,index,t,still,wide,focus){
+  let beat;
+  if(f.step===14){
+    if(f.interlude&&part===f.dialogueStop){
+      if(part==='thaw')beat=['rinse','roll'][index];
+      if(part==='homework'&&index===0)beat='measure';
+    }else if(!f.interlude&&part==='homeworkReply'&&index===0&&['six','seven'].includes(f.seen?.homework))beat=f.seen.homework;
+  }else if(f.step===15&&!part&&!f.interlude&&f.line===index)beat=['tie','lesson'][index];
+  if(!beat)return;
+  const well=beat==='rinse'||beat==='roll',yard=beat==='tie'||beat==='lesson';
+  const ease=(a,b)=>{
+    if(still)return 1;
+    const u=Math.min(1,Math.max(0,(t-a)/(b-a)));
+    return u*u*(3-2*u);
+  };
+  const reach=ease(.16,1.03),draw=ease(.94,2.18),lift=ease(2.19,3.18),pan=ease(.12,4.14);
+  const roll=beat==='roll',task=beat==='measure';
+  const close=still?0:ease(.42,1.88)-ease(3.01,4.45);
+  const x=yard?419:well?415.32:416.62,z=yard?196.5:well?206.49:199.78;
+  return {id:'cine-school/'+beat,action:'arrival',school:true,beat,x,z,snap:true,gnd:true,low:1,
+    at:{x:x+(yard?.026:well?-.048:.028),y:z+(yard?.354:0)},
+    yaw:yard?(beat==='tie'?.24:-.25)+.16*pan:roll?-.06:.23-.41*pan,
+    pitch:yard?.124+.09*pan:roll?.58+.45*close:well?.33+.15*close:.52+.38*close,
+    y:(yard?1.016:well&&!roll?.85:.786)+(focus?(wide?.183:.084):task?(wide?-.079:-.13):-.042),
+    dist:(yard?2.31:roll?1.88:well?2.32:2.08)-(yard?.41*pan:roll?.58*close:well?.22*close:.38*close),
+    reach,draw,lift,still,pan,wave:still?0:ease(.67,1.72)-ease(1.72,2.21),
+    talk:!still&&t>.24&&t<3.46,cue:well?(roll?.4:.72):yard?.86:task?.97:1.91,
+    voice:well?(roll?'page':'splash'):yard?'cord':task?'chalkLine':'pailDown'};
 }

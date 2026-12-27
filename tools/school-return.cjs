@@ -91,7 +91,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
           assert.deepEqual(f.dawn.trust,watch?{Leo:1,Elena:1}:{Lily:1});
           assert.equal(await p.evaluate(()=>!!__game.room.chapter),false);
         }else if(id==='spring'){
-          await next('Seven posts');await quest('Study with Amelia');
+          await next('Seven posts');await next('Meet at the red post');await quest('Study with Amelia');
           const f=await read();
           assert.deepEqual([f.family,f.seen.homework,f.seen.bench],['time','seven',undefined]);
         }else if(id==='correction'){

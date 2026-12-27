@@ -1,3 +1,4 @@
+import {practiceBands} from './school.js';
 import {slackDrop} from '../eclipse/thread.js';
 import {birds,brokenRoad} from '../eclipse/forest-secrets.js';
 import {dressEaves} from './eaves.js';
@@ -1345,7 +1346,12 @@ export async function forestSet(terrain,city=false,glowTex,frost={value:0},patch
       const edge=new T.MeshBasicMaterial({vertexColors:true});
       for(const mark of marks)if(mark)mark.material=edge;
       let previous,impact=0,carving=false;
-      scene.userData.drill=(f,dt,calm)=>{
+      let bands;
+      scene.userData.drill=(f,dt,calm,shot)=>{
+        if(city&&target&&f.dawn&&f.step===15){
+          bands??=practiceBands(target);
+          bands(f.cuts||0,shot);
+        }else if(bands)bands(-1);
         // The ward reuses f.cuts. Forest practice must not pre-mark the
         // second target while the family is still settling in.
         const count=city?(f.sealed?3:f.step>=15?Math.min(2,f.cuts||0):0):Math.min(3,f.cuts||0);

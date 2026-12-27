@@ -45,6 +45,10 @@ export function yearReply(id,answer){
     if(answer==='pair')return ['desk','Leo','“This side’s mine.” He lifts his end. “When I’m as big as you, whose hand goes here?”'];
     if(answer==='wrap')return ['desk','Daniel','“Now pull against me. There.” He lets go first. The binding holds. “I’ll take this one to work tomorrow.”'];
   }
+  if(id==='homework'){
+    if(answer==='six')return ['ward-plan','Amelia','“Six gets us here.” You fit a spare peg at your end. “I forgot the one under my feet too. Come on. Let’s try it at the red post.”'];
+    if(answer==='seven')return ['ward-plan','Amelia','“Seven.” She fits the last peg. “I only had six until you counted yours. Bring the thread. We’ll try it at the red post.”'];
+  }
   if(id==='shadowMark'){
     if(answer==='chalk')return ['river','Amelia','“It stopped here.” The chalk stays white as the shadow draws back. “I’ll check the mark again at dawn.”'];
     if(answer==='leo')return ['river','Leo','“I’m here.” He takes your hand. A second voice in the well whispers his name.'];

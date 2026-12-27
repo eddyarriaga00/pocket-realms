@@ -343,8 +343,14 @@ const assert=require('node:assert/strict');
       await tap(label);
       const bedside=label==='Check'||label==='Sit';
       if(bedside){
-        assert.ok(await p.evaluate(()=>__game.room.chapter==='washHome'&&
-          __game.room.view().L.house.people.some(a=>a.name==='Leo'&&a.seated)));
+        // The bedside shot stages its own rig instead of seating a roaming actor.
+        await p.evaluate(()=>window.renderShot());
+        assert.ok(await p.evaluate(()=>{
+          const room=__game.room.view(),shot=document.querySelector('#forestScene').roomShot;
+          return __game.room.chapter==='washHome'&&shot.action==='winterCare'&&
+            [...__r3.chars].some(([a,{ch}])=>a.name==='Leo'&&ch.root.visible&&
+              Math.hypot(ch.root.position.x-room.x-2.84,ch.root.position.z-room.y-2.35)<.1);
+        }));
       }
       if(bedside||['Test','Shave','Rinse','Report'].includes(label)){
         await p.evaluate(()=>window.renderShot());
@@ -376,6 +382,7 @@ const assert=require('node:assert/strict');
         assert.equal(await p.evaluate(()=>__game.room.chapter),'washHome');
       }
       await next(last);
+      if(label==='Study'&&where==='lane')await next();
       if(bedside)assert.ok(await p.evaluate(()=>!__game.room.inside&&
         Math.hypot(__game.P.x/16-414.5,__game.P.y/16-196.5)<.2));
     };

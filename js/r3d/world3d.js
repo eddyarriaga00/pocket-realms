@@ -6996,7 +6996,7 @@ export async function createR3D(G) {
         (P.pk?.rock||!behind||Math.abs(camera.position.x-crag.x)>3.4||Math.abs(px-crag.x)>4);
     }
     collegeShot=storyCamera;
-    if(bucket&&(storyCamera?.performance==='well'||storyCamera?.yearAge))bucket.visible=false;
+    if(bucket&&(storyCamera?.performance==='well'||storyCamera?.yearAge||storyCamera?.school))bucket.visible=false;
     if(storyCamera?.performance){
       const {performance:act,elapsed,page}=storyCamera;
       const t=G.gentle?4:elapsed;
@@ -7363,7 +7363,8 @@ export async function createR3D(G) {
             obj.visible=true;
             lightAt(camera.position.x,camera.position.y+.21,camera.position.z,0xffda9d,2.05,2.6);
           }
-          obj.userData.drill(chapter,dt,G.gentle);
+          if(storyCamera?.school&&chapter.step===15)obj.visible=true;
+          obj.userData.drill(chapter,dt,G.gentle,storyCamera);
         }
         if(obj.userData.flame){
           obj.userData.wayside?.(chapter,t,G.gentle,G.P.name,chars.get(G.P)?.ch,inspect==='repair');

@@ -397,3 +397,21 @@ for(const [age,id,a,b] of [[13,'handle','pair','wrap'],[14,'shadowMark','chalk',
     assert.deepEqual(shot(after,reply,0,1,true),shot(after,reply,0,8,true));
   }
 }
+
+// The first assignment and the practice post both say Study. Do not
+// mistake a detour, a stale page, or an open autumn errand for the lesson.
+for(const [step,id,beats] of [[14,'thaw',['rinse','roll']],[14,'homework',['measure']],[15,undefined,['tie','lesson']]]){
+  for(const [line,beat] of beats.entries()){
+    const f={campaign:true,dawn:{},step,age:id==='thaw'?15:16,line,interlude:!!id,dialogueStop:id};
+    const shot=(state,t,still)=>arlenShot(state,id,line,t,still,true,true);
+    assert.equal(shot(f,0).beat,beat);
+    assert.deepEqual(shot(f,0,true),shot(f,7,true));
+    assert.equal(shot({...f,away:true},0),undefined);
+    assert.equal(shot({...f,interlude:!id},0),undefined);
+    assert.equal(shot({...f,done:true},0),undefined);
+  }
+}
+for(const homework of ['six','seven',true]){
+  const f={campaign:true,dawn:{},step:14,age:16,seen:{homework}};
+  assert.equal(arlenShot(f,'homeworkReply',0,1)?.beat,homework===true?undefined:homework);
+}

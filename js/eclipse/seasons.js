@@ -23,8 +23,8 @@ const shaving=beat('shaving',418.2,196.5,'Shave','One curl of pine',
   ],null,'Trim the pine');
 const thaw=beat('thaw',415,205.5,'Rinse','Winter · A steady hand',
   'Rinse your hands at the well to start the spring term.',[
-    ['river','Amelia','“It held.” She hands you a wool coat with one sleeve longer than the other. “Lily says you keep growing while she’s measuring you.”'],
-    ['study','The school roll','Amelia turns the school roll so you can see your name beside hers. “First lesson on your sixteenth birthday. I’ll save you a seat.”']
+    ['river','Amelia','You rinse off the pine dust. “Lily finished your coat,” Amelia says. “Check the pocket. She hid something in there.”'],
+    ['study','The school roll','Your name sits beside Amelia’s on the school roll. “First lesson on your sixteenth birthday. I’ve been saving you half my desk.”']
   ],null,'Begin spring term · Age 16');
 const span=beat('span',416.6,199.7,'Lay out','Autumn · The missing post',
   'Choose Lay out in the lane. Use the ribbons to count gaps in the ward.',[
@@ -115,7 +115,7 @@ export function seasonStop(f){
     if(amelia==='race')lines[0]=['model','Amelia','She folds her answer out of sight. “No ties this time. Eight posts, four paces apart. First to last. How far?”'];
   }
   if(s===brace&&m.bench==='ask')lines[0]=['knot','Lily','“Daniel sent the clamp. He said to tell you the wood should be doing the shaking.” She wraps your palm before handing it over.'];
-  if(s===thaw&&f.dawn.lessons?.shaving>1)lines[0]=['river','Amelia','“I counted the shavings. You kept going till the join was flush.” She drapes a wool coat across your shoulders.'];
+  if(s===thaw&&f.dawn.lessons?.shaving>1)lines[0]=['river','Amelia','“I saw the bench. Can’t even feel the join.” Amelia waits while you rinse off the dust. “Lily left something in your coat pocket.”'];
   if(s===vigil){
     const first=m.fever==='cover'?'“Thanks for changing the sheets.”':m.fever==='watch'?'Leo wakes at the sound of your boots.':'Lily makes room on the edge of the bed.';
     const second=m.remedy==='second'?'At the second bell Lily stops you. “Two more after the first. One to go.”':'At the second bell you both wait.';
@@ -133,11 +133,13 @@ export function seasonLine(f){
   if(f.step===14&&f.line===2)return ['desk','After supper',
     (f.family==='time'?'Elena leaves the form in the drawer. ':f.family==='elias'?'Three names dry on the page. ':f.family==='accept'?'Two thumbprints dry side by side. ':'Elena stacks the bowls. ')+
     'A branch creaks outside. “Hear that? Come and see what I’ve rigged for you.”'];
-  if(f.step===15&&f.line===1)return ['binding','Amelia',
-    (m.homework==='six'?'“Six gaps. Seven posts. Count the one under your feet.” ':m.homework==='seven'?'“Seven. You remembered both ends.” ':'“Thirty paces. Six gaps, seven posts.” ')+
-    (f.dawn?.lessons?.pear===1?'“Remember that curl of pear skin? Do it again. Red comes off. Blue stays.”':
-     f.dawn?.lessons?.pear>1?'“Like the pear. Ease the edge back before it bites. Red comes off. Blue stays.”':
-     m.shaving&&!(f.beganAt>=16)?'She taps the join you repaired. “Red comes off. Blue stays.”':'She points to the ribbons. “Red comes off. Blue stays.”')];
+  if(f.step===15&&f.line===1){
+    const lead=m.homework==='six'?'“See how close the first knot is?” ':m.homework==='seven'?'“Both ends, just like you said.” ':'';
+    const tip=f.dawn?.lessons?.pear===1?'Remember that curl of pear skin? Do it again.':
+      f.dawn?.lessons?.pear>1?'Like the pear. Ease the edge back before it bites.':
+      m.shaving&&!(f.beganAt>=16)?'Same as the join you repaired. Stop at the seam.':'Two cuts. Stop at the knot.';
+    return ['binding','Amelia',lead+'She pulls the thread taut. “'+tip+' Red comes off. Blue stays.”'];
+  }
   if(f.step===16)return [
     ['study','The autumn register',m.correction?'Your corrected diagram is pinned beside the first one. Leo has drawn a face on post one.':m.span==='28'?'Amelia holds the ribbon across your diagram. The last post lands exactly on the mark.':'Amelia rolls up the ribbon. Lily is waiting outside with a letter from the school.'],
     ['letter','A year later · First in the district','A year of lessons fits on one slip. Mathematics '+(m.homework==='six'?97:100)+'. History 98. Practical wards 99. A second sheet bears the seal of Aetheris.'],

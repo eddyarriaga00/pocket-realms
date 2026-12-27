@@ -192,7 +192,7 @@ export function objective(f){
   const first=f.step===5;
   return {...(first?point(441.9,206):point(419,196.5)),
     title:'Practice Eclipse · '+(f.cuts||0)+' / '+(first?3:2),
-    hint:'By the red post, tap Attack once per cut.'};
+    hint:!first&&f.dawn?'Tap Attack beside the post to cut '+(f.cuts?'the last red ribbon.':'both red ribbons, one at a time.'):'By the red post, tap Attack once per cut.'};
 }
 // Fraction of a game day. Act breaks set the light, so taking longer to
 // explore the road never skips the night of the breach.
@@ -267,7 +267,7 @@ export const trail=[
     ['tea','The last cup','The boy drinks. Elena sits beside you until the fever breaks. She never once asks whether you can pay for supper.'],
     ['form','Elena','“The registrar is at our house. We asked about fostering you. If you’re ready, she’ll need to hear it from you.”']
   ]},
-  {...yard,verb:'Study',title:'Study with Amelia',hint:'Meet her beside the red training post across from home.',action:'Begin school · Age 16',lines:[
+  {...yard,verb:'Study',title:'Study with Amelia',hint:'Choose Study at the red post across from home. Amelia has the practice ribbons.',action:'Begin school · Age 16',lines:[
     ['form','The registrar','“You keep your own name. No one here can take it. Tell me what you want written under family.”'],
     ['table','Daniel','“Then that’s what goes down.” He passes the pen to you first.'],
     ['study','Your sixteenth birthday','Amelia has ruled a line down the middle of the desk. On your half lies a diagram of the ward posts. “Show me where the spell ends.”']

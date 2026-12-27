@@ -97,6 +97,7 @@ const assert=require('node:assert/strict');
         assert.equal(await page.evaluate(()=>__game.P.stats.lostForest.age),16);
         await page.tap('#bUse:has-text("Study")');
         await page.tap('#forestScene footer button:has-text("Six posts")');
+        await page.tap('#forestScene footer button:has-text("Meet at the red post")');
         await page.waitForSelector('#quest:has-text("Study with Amelia")');
         const f=await page.evaluate(()=>__game.P.stats.lostForest);
         assert.deepEqual([f.family,f.age,f.seen.homework,f.dawn.trust],['time',16,'six',undefined]);

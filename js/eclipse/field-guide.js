@@ -161,7 +161,7 @@ function schoolMemory(f,m){
   const desk='Amelia and I share a desk while we learn how the ward protects our street.';
   const school=f.age>=16||step===15;
   if(school){
-    const work=line(m.homework,{six:'I ordered six posts for six gaps in the ward.',seven:'I counted both ends and ordered seven posts for the ward.'});
+    const work=line(m.homework,{six:'I counted six gaps. Amelia helped me find the seventh post.',seven:'I counted both ends. Seven posts for six gaps in the ward.'});
     if(work)return work;
     if(f.beganAt>=16)return desk;
   }

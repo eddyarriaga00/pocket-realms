@@ -41,7 +41,7 @@ const stops={
     ['stairs','Amelia','“Two blue crosses for the fever beds. One for the kitchen. I’d rather be building bridges. Don’t tell Dad.”']
   ],null,[['bridge','Ask her to draw you a bridge'],['trade','Trade sewing for help with maths']]),
   14:stop('homework',416.6,199.7,'Study','Measure the school ward','Meet Amelia north of the well. Count the posts for your first school assignment.',[
-    ['ward-plan','Amelia’s diagram','“First day of school and they’ve given us the whole street.” Amelia draws a line. “Thirty paces. A post at each end and one every five paces. How many do we order?”']
+    ['ward-plan','Amelia','“Happy sixteenth.” Amelia makes room for you. “Our first ward runs thirty paces. A post at each end and one every five paces. How many do we need?”']
   ],null,[['six','Six posts'],['seven','Seven posts']]),
   16:stop('shift',415.4,205.5,'Fill','Start the night shift','Fill the copper kettle at the well before reporting to Elena.',[
     ['kitchen','The winter rota','You count the nights on Elena’s rota. If you take every shift until spring, you can afford the exam. Someone has added a second name under yours in familiar, spidery writing.'],
@@ -156,7 +156,7 @@ export function memories(f){
       m.span==='32'&&!m.marks&&f.step===15?'I wrote thirty-two paces. Leo wants me to check the gaps at the well.':'Eight posts span twenty-eight paces.'),
     m.fever&&(m.fever==='watch'?'I stayed with Leo until he fell asleep.':m.fever==='cover'?'I took over Lily’s chores so she could stay with Leo.':'Leo fell ill the day the school letter came.'),
     m.vigil&&'Leo threw a crust at me. His fever finally broke.',
-    m.homework&&(m.homework==='six'&&f.step===14?'I ordered six posts for the school ward. Amelia wants to check the ends.':'Six spans. Seven posts. Count both ends.'),
+    m.homework&&(m.homework==='six'&&f.step===14?'I counted six gaps. Amelia showed me the seventh post at my end.':'Six spans. Seven posts. Count both ends.'),
     m.shift&&(f.step===16?'Amelia put her name beside mine on the rota. We filled the kettle at the well.':'Amelia worked the night shift with me.'),
     m.fee&&'My exam money fits in my boot.',
     m.escort&&(f.step===19?'We counted everyone through the south arch. The child came through with the last cart.':'The child came through the south arch. “I only tapped once each time. Something kept knocking back.”'),

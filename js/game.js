@@ -13866,9 +13866,9 @@ function showForest(){
         releaseControls();refreshWinter();
         forestScene({step:-1,line:0,age:priorAge},()=>{
           releaseControls();paused=overlayOpen();resetTiming();renderUsePrompt();
-          const next=passage(f);
+          const next=f.age>priorAge&&passage(f);
           if(next)banner('ARLEN WARD','AGE '+f.age,next.title,'level',2400);
-        },()=>{},{id:stop.id+'Reply',lines:[reply],action:stop.id==='handle'?'Next summer':'The following winter'});
+        },()=>{},{id:stop.id+'Reply',lines:[reply],action:stop.id==='homework'?'Meet at the red post':stop.id==='handle'?'Next summer':'The following winter'});
         return;
       }
       const railReply=stop.id==='mareCare'&&waitingMare(f)&&['hum','palm'].includes(page.result);
@@ -14481,7 +14481,7 @@ const G3 = {
         return {id:'cine-ford/'+page.pageIndex,action:'crossing',snap:true,gnd:true,low:1};
       }
       const family=P.stats.lostForest;
-      if(!G3.indoor&&family?.step>=10&&family.step<=14){
+      if(!G3.indoor&&family?.step>=10&&family.step<=15){
         const t=(performance.now()-page.pageStart)/1000;
         const shot=arlenShot(family,page.scenePart,page.pageIndex,t,this.gentle,innerWidth>gameHeight,hudFocused)||
           laundryShot(family,page.scenePart,k,page.pageIndex,t,this.gentle,innerWidth>gameHeight,hudFocused);
