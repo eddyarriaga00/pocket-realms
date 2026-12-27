@@ -125,7 +125,7 @@ export const INTRO_LINES=[
  'That baby was you. You’re seven now. You live with Elias in a cottage on stilts at the edge of the forest. He likes you home before dark. You want to catch three crickets first. The sun is already setting.'
 ];
 
-export function openIntro(done,{sfx=()=>{},replay=false,canon=false,avatar=1,project}={}){
+export function openIntro(done,{onDismiss,sfx=()=>{},replay=false,canon=false,avatar=1,project}={}){
   const pages=canon ? chronicle.map(([plate,title,when])=>({art:PAGES[plate].art,title,when})) : PAGES;
   const lines=canon ? chronicle.map(row=>row[3]) : INTRO_LINES;
   if(canon&&!replay){sfx('bellFar');sfx('rainBreath')}
@@ -221,7 +221,13 @@ export function openIntro(done,{sfx=()=>{},replay=false,canon=false,avatar=1,pro
     d.querySelector('.ch-next').textContent=i===pages.length-1?(replay?'Close':'Begin'):'Continue';
   }
   function close(){if(closing)return;closing=true;clearTimeout(timer);d.classList.add('gone');document.body.classList.remove('chronicleOpen');
-    setTimeout(()=>{stage?.close();d.remove();done&&done()},reduced.matches?0:700)}
+    setTimeout(()=>{
+      try{stage?.close()}
+      catch(error){console.warn('Chronicle cleanup failed',error)}
+      finally{d.remove();done?.()}
+    },reduced.matches?0:700);
+    onDismiss?.();
+  }
   function next(){
     if (closing) return;
     if(shown<words.length)return finishLine();

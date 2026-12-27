@@ -102,3 +102,34 @@ for(const [name,c] of confidences){
     }
   }
 }
+
+// An incomplete older record must not manufacture an answer, discard
+// unrelated memories, or strand a player in an empty reply menu.
+for(const [name,v] of voices){
+  const saved={conversations:{[name]:{tales:{0:{reply:2}},pending:{topic:91},
+    advice:{choice:22},heard:{from:'Missing speaker',topic:1}}}};
+  const home=conversation(saved,name);
+  const m=saved.conversations[name];
+  assert.equal(m.tales[0].reply,2);
+  assert(!home().options.some(o=>/Go on|About my advice|Missing speaker/.test(o.label)));
+  m.pending={topic:0,ask:2,reply:45,share:1};
+  const chat=conversation(saved,name);
+  choose(chat,'Go on');
+  assert(chat().text.includes(v.stories[0][2]));
+  assert.deepEqual(m.pending,{topic:0,ask:2});
+  pick(chat,0);
+  assert.equal(chat().options[0].label,'Keep it private');
+  delete m.pending;
+  m.advice={resolved:true,favor:true};
+  const legacy=conversation(saved,name);
+  assert(!legacy().options.some(o=>o.label==='Remember our talk?'));
+  assert.equal(m.advice.favor,true);
+}
+
+const byFire=conversation({},'Elias',null,{family:true});
+assert.match(byFire().text,/warm your hands/);
+const fever=conversation({},'Leo',null,{ill:true});
+assert.match(fever().text,/asleep/);
+choose(fever,'How are you?');assert.match(fever().text,/throat/);
+const resumed=conversation({conversations:{Leo:{pending:{topic:1}}}},'Leo',null,{ill:true});
+assert.match(resumed().text,/pick up there/);

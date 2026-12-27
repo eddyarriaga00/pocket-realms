@@ -32,14 +32,16 @@ export function protectedSlot(raw){
 // before committing, including after a background tab resumes.
 export function slotWriter(storage,key,initial){
   let expected=initial;
-  return snapshot=>{
+  function write(snapshot){
     if(!usable(snapshot))throw Error('Invalid checkpoint');
     const raw=JSON.stringify(snapshot,(k,v)=>{
       if(forbidden.has(k)||typeof v==='number'&&!Number.isFinite(v))throw Error('Invalid checkpoint data');
       return v;
     });
-    if(storage.getItem(key)!==expected)throw Error('Slot changed in another tab');
+    if(!write.current())throw Error('Slot changed in another tab');
     storage.setItem(key,raw);
     expected=raw;
-  };
+  }
+  write.current=()=>storage.getItem(key)===expected;
+  return write;
 }

@@ -16,10 +16,13 @@ export function projectChronicle(renderer,art,calm,saver,restore){
   }
   function close(){
     if(closed)return;
-    closed=true;clear();observer.disconnect();
-    restore();
+    closed=true;
+    observer.disconnect();
+    document.removeEventListener('visibilitychange',redrawStill);
+    canvas.removeEventListener('webglcontextrestored',redrawStill);
     art.classList.remove('projecting');
     if(canvas.parentNode===art)parent.insertBefore(canvas,next?.parentNode===parent?next:null);
+    try{clear()}finally{restore()}
   }
   function failed(error){
     close();
@@ -55,9 +58,21 @@ export function projectChronicle(renderer,art,calm,saver,restore){
       if(!calm)frame=requestAnimationFrame(draw);
     }catch(error){failed(error)}
   }
-  const observer=new ResizeObserver(()=>{
-    if(calm){last=-Infinity;draw(performance.now())}
-  });
+  // A still has no animation frame waiting after a hidden page turn
+  // or GPU reset. Redraw it once when the panel is usable again.
+  function redrawStill(){
+    if(!calm||closed||document.hidden)return;
+    // Changing the canvas size inside ResizeObserver can trigger a
+    // second layout in WebKit. Coalesce the notifications into one frame.
+    cancelAnimationFrame(frame);
+    last=-Infinity;
+    frame=requestAnimationFrame(draw);
+  }
+  if(calm){
+    document.addEventListener('visibilitychange',redrawStill);
+    canvas.addEventListener('webglcontextrestored',redrawStill);
+  }
+  const observer=new ResizeObserver(redrawStill);
   observer.observe(art);
   return {close,page(index){
     if(closed)return;

@@ -83,7 +83,11 @@ body.forestPath #storyFade span{font:500 15px/1.4 var(--caps);letter-spacing:.3e
 /* ---- pause ---- */
 #ecPause{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 40%,rgba(11,10,15,.82),rgba(5,4,8,.96));backdrop-filter:blur(3px) saturate(.5);-webkit-backdrop-filter:blur(3px) saturate(.5);animation:ecIn .22s ease-out;padding:calc(var(--st,0px) + 18px) 22px calc(var(--sb,0px) + 18px)}
 @keyframes ecIn{from{opacity:0}}
+/* On rotation WebKit can still match portrait media queries after the
+   overlay has become landscape. Fit the grid to its usable content box. */
 #ecPause:has(.epIn){
+  container:pause-panel / size;
+  grid-template-columns:minmax(0,1fr);
   background:radial-gradient(ellipse at 45% 28%,#1e191edf,#0b090ef7 78%);
   backdrop-filter:none;-webkit-backdrop-filter:none;
   padding:calc(var(--st,0px) + 10px) calc(var(--sr,0px) + 16px) calc(var(--sb,0px) + 10px) calc(var(--sl,0px) + 16px)
@@ -117,12 +121,12 @@ body:has(#ecPause) :is(#hud,#ui,#subs,#siteBanner,#toast){visibility:hidden}
 .epIn [data-p=resume],.epIn nav button:last-child:nth-child(even){grid-column:1/-1}
 .epCount{display:block;font:italic 13px/1.1 var(--book);letter-spacing:0;color:#c2ddbb}
 #ecPause .epIn button:is(:active,:focus-visible){outline:1px solid #ffdb9f;outline-offset:1px;background:#493436}
-@media(orientation:landscape) and (min-width:530px){
+@container pause-panel (orientation:landscape) and (min-width:450px){
   #ecPause .epIn{width:min(100%,810px);grid-template-columns:minmax(0,.92fr) minmax(0,1.18fr);gap:clamp(16px,4vw,40px);align-items:center}
   #ecPause .epIn nav button{grid-column:auto}
   #ecPause .epIn nav button:last-child:nth-child(odd){grid-column:1/-1}
 }
-@media(max-height:620px),(max-width:355px){
+@container pause-panel (max-height:600px) or (max-width:323px){
   #ecPause .epIn button{min-height:44px;padding:5px 6px;gap:6px;font-size:12px}
   .epIn nav{gap:4px}
   .epIn svg{width:16px;height:16px}
@@ -131,7 +135,7 @@ body:has(#ecPause) :is(#hud,#ui,#subs,#siteBanner,#toast){visibility:hidden}
   .epObj{padding-top:8px}
   .epObj span{font-size:15px}
 }
-@media(min-width:650px) and (min-height:650px){
+@container pause-panel (min-width:610px) and (min-height:730px){
   #ecPause .epIn button{font-size:16px;min-height:54px;padding-left:16px}
   .epIn nav{gap:9px}
   .epIn h2{font-size:30px}
@@ -2332,7 +2336,7 @@ body.largeText :is(#start #helpPop,#ecPause .trailHelp) :is(p,summary,td){font-s
 #ecPause #epSave.saveError,#tabbody #saveState.saveError {color:#ffc4c4}
 
 /* Keep the save line and the later chapters' longer action list together. */
-@media (orientation:portrait) and (min-width:370px) and (max-height:780px) {
+@container pause-panel (orientation:portrait) and (min-width:330px) and (max-height:685px) {
   #ecPause .epIn {gap:10px}
   #ecPause .epIn nav {display:flex;flex-wrap:wrap;gap:4px}
   #ecPause .epIn nav button {
@@ -2344,8 +2348,15 @@ body.largeText :is(#start #helpPop,#ecPause .trailHelp) :is(p,summary,td){font-s
   .epIn header {margin:7px 0}
   .epObj {padding-top:7px}
 }
-@media (orientation:landscape) and (max-height:380px) {
+@container pause-panel (orientation:landscape) and (max-height:350px) {
   #ecPause .epIn nav {row-gap:3px}
+}
+
+@supports not (container-type:size) {
+  @media (orientation:landscape) and (min-width:530px) {
+    #ecPause .epIn {width:min(100%,810px);grid-template-columns:minmax(0,.92fr) minmax(0,1.18fr);align-items:center}
+    #ecPause .epIn nav button {grid-column:auto;font-size:12px;padding:5px;min-height:44px}
+  }
 }
 
 /* Keep urgent cues in the objective's existing footprint, even after it folds. */

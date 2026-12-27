@@ -39,24 +39,58 @@ function watchReply(f,name){
   return log?.last?.id===id||log?.vote&&log.aid?.id===id?response(f,id):'';
 }
 const cap=s=>s[0].toUpperCase()+s.slice(1);
-export function conversation(f,name,greeting){
+const validIndex=(n,length)=>Number.isInteger(n)&&n>=0&&n<length;
+const record=m=>m&&typeof m==='object'&&!Array.isArray(m);
+function validTopic(news){
+  return validIndex(news?.topic,voices.get(news?.from)?.stories.length);
+}
+// Keep the longest coherent part of an interrupted story. Stale choices
+// from a later question must not silently answer an earlier one.
+function resumeTopic(m,stories){
+  const d=m.pending;
+  if(!d)return;
+  if(!validIndex(d.topic,stories.length)){delete m.pending;return}
+  if(!validIndex(d.ask,ask.length))delete d.ask;
+  if(d.ask==null||!validIndex(d.reply,reply.length))delete d.reply;
+  if(d.reply==null||!validIndex(d.share,2))delete d.share;
+}
+// Only replace generic greetings. A pending story, advice or a promise
+// must still take priority when you meet again in another room.
+function roomLines(name,house){
+  if(house?.ill){
+    if(name==='Leo')return ['Stay here a minute. Lily thinks I’m asleep.','My throat hurts. Would you do the talking?'];
+    if(name==='Lily')return ['Mind the floorboard. I just got him to close his eyes.','He kept a little water down. I’m counting that.'];
+    if(name==='Daniel')return ['We can talk here. I want to hear if he calls.','I’ve checked the latch three times. I need something to do.'];
+    if(name==='Amelia')return ['Talk softly. Leo wakes up if he thinks we’re doing sums.','I keep starting the same sentence.'];
+  }
+  if(house?.family&&name==='Elias')return ['Come warm your hands. You can tell me while the pot’s on.','My hands are warm again. How about yours?'];
+  if(house?.recovery&&name==='Elena')return ['Hold the cup with both hands. It’s still hot.','I’ll rest when that leg stops hurting him.'];
+}
+export function conversation(f,name,greeting,house){
   const v=voices.get(name);
   if(!v)throw Error('Unknown speaker');
-  const all=f.conversations??={}, m=all[name]??={tales:[]};
+  if(!record(f.conversations))f.conversations={};
+  const all=f.conversations;
+  const m=record(all[name])?all[name]:(all[name]={tales:[]});
+  resumeTopic(m,v.stories);
   // Early advice records can lack a tale array. Preserve any indexed
   // stories and leave empty slots in place for the interrupted topic.
   if(!Array.isArray(m.tales))m.tales=v.stories.map((_,i)=>m.tales?.[i]??null);
+  const room=roomLines(name,house);
   const personal=confidences.get(name);
   // Advice given in this chat pays off at the next meeting.
+  const outcome=validIndex(m.advice?.choice,personal.choices.length)?personal.choices[m.advice.choice]:null;
+  // Older resolved friendships may have a trust result but no branch.
+  // Retain the relationship without inventing a private reply.
+  if(!outcome&&!m.advice?.resolved)delete m.advice;
   const prior=m.advice;
-  const outcome=prior&&personal.choices[prior.choice];
   let page=m.pending?'resume':'home',line='',intro=greeting;
   const menu=()=>{page='home';intro=''};
   const choice=(label,select)=>({label,select});
   function view(){
     const d=m.pending, subject=v.stories[d?.topic]?.[0];
-    const count=m.tales.filter(Boolean).length;
-    const understood=m.tales.some(t=>t?.reply===personal.value);
+    const count=v.stories.reduce((n,_,i)=>n+(m.tales[i]?1:0),0);
+    const understood=v.stories.some((_,i)=>m.tales[i]?.reply===personal.value);
     const rank=['In conversation','One story told','Familiar','In confidence','In confidence','Confidants'][count];
     let text=line, options=[];
     const run=page==='home'||page==='clinic'?parcelOffer(f,name):null;
@@ -104,10 +138,10 @@ export function conversation(f,name,greeting){
       text='We were talking about '+subject+'. Shall we pick up there?';
       options=[choice('Go on',()=>page='story'),choice('Something else',()=>{delete m.pending;menu()})];
     }else if(page==='home'){
-      text=intro||(count&&personal.callbacks[m.last])||v.hello;
+      text=intro||(count&&personal.callbacks[m.last])||room?.[0]||v.hello;
       options=v.stories.map(([s],topic)=>choice((m.tales[topic]?'↻ ':'')+cap(s),()=>{m.pending={topic};page='story'}));
       options.unshift(choice('How are you?',()=>{
-        line=confidence(f,name)||watchReply(f,name)||(name==='Old Bram'&&f.rescue==='bridge'?'Still standing. Can’t say the same for the old span.':v.day);
+        line=confidence(f,name)||watchReply(f,name)||room?.[1]||(name==='Old Bram'&&f.rescue==='bridge'?'Still standing. Can’t say the same for the old span.':v.day);
         page='small';
       }));
       if(!m.advice)options.push(choice(personal.title,()=>page='advice'));
@@ -116,11 +150,11 @@ export function conversation(f,name,greeting){
         options.unshift(choice('About my advice',()=>page='result'));
       }else if(prior?.resolved){
         if(prior.favor){
-          options.push(choice('Remember our talk?',()=>{line=outcome.secret;page='follow'}));
+          if(outcome)options.push(choice('Remember our talk?',()=>{line=outcome.secret;page='follow'}));
         }else{
           text=personal.boundary;
           if(count>prior.distance||count===5||understood)options.push(choice('I owe you an apology.',()=>{
-            prior.favor=true;line=outcome.secret;page='follow';
+            prior.favor=true;line=outcome?.secret||v.again;page='follow';
           }));
           else options.push(choice('Can we start over?',()=>{line='Hear me out on something new first.';page='follow'}));
         }
@@ -133,7 +167,7 @@ export function conversation(f,name,greeting){
         if(offer)options.unshift(choice(offer.title,()=>page='promise'));
       }
       const news=f.sharedTale;
-      const story=voices.get(news?.from)?.stories[news?.topic];
+      const story=validTopic(news)&&voices.get(news.from).stories[news.topic];
       const delivery=story&&all[news.from]?.tales?.[news.topic]?.end;
       if(m.returned){
         const {listener}=m.returned;
@@ -141,7 +175,7 @@ export function conversation(f,name,greeting){
           line=m.returned.answer;page='follow';delete m.returned;
         }));
       }
-      if(delivery>=4&&news.from!==name&&(delivery!==5||!prior?.resolved&&count>=2||prior?.favor||familiar)){
+      if(validIndex(delivery,endings.length)&&delivery>=4&&news.from!==name&&(delivery!==5||!prior?.resolved&&count>=2||prior?.favor||familiar)){
         options.unshift(choice('Tell '+name+' about '+story[0],()=>{
           const pair=ties.find(([a,b])=>a===news.from&&b===name||b===news.from&&a===name);
           line=pair&&news.topic===(pair[0]==='Pell'?4:3)?pair[pair[0]===name?3:2]:
@@ -155,7 +189,7 @@ export function conversation(f,name,greeting){
           ][delivery-4]};
           m.heard=news;delete f.sharedTale;page='heard';
         }));
-      }else if(m.heard)options.unshift(choice('Remember '+m.heard.from+'?',()=>{line='I do. We talked about '+voices.get(m.heard.from).stories[m.heard.topic][0]+'.';page='heard'}));
+      }else if(validTopic(m.heard))options.unshift(choice('Remember '+m.heard.from+'?',()=>{line='I do. We talked about '+voices.get(m.heard.from).stories[m.heard.topic][0]+'.';page='heard'}));
     }else if(page==='small'||page==='heard'){
       const topic=page==='heard'?m.heard.topic:count%5;
       options=[choice('Ask about '+v.stories[topic][0],()=>{m.pending={topic};page='story'}),choice('Change subject',menu)];
@@ -200,8 +234,8 @@ export function conversation(f,name,greeting){
   return view;
 }
 
-export function openConversation(f,name,greeting,done,checkpoint){
-  const view=conversation(f,name,greeting);
+export function openConversation(f,name,greeting,done,checkpoint,house){
+  const view=conversation(f,name,greeting,house);
   const d=document.createElement('dialog');
   d.id='fireside';d.setAttribute('aria-labelledby','firesideName');
   d.innerHTML=`<style>
@@ -237,12 +271,14 @@ export function openConversation(f,name,greeting,done,checkpoint){
         if(!d.open||!d.contains(b))return;
         const m=f.conversations[name],prior=m.advice,favor=prior?.favor;
         const before=f.dawn?.bonds?.[name],parcel=f.dawn?.parcel;
-        const disclosed=m.crossing,shared=f.sharedTale,pending=m.pending;
+        const disclosed=m.crossing,shared=f.sharedTale,pending=m.pending,returned=m.returned;
+        const question=pending?.ask,response=pending?.reply,sharing=pending?.share;
         o.select();
         // Commit before painting the reply. Reading, backing out of a
         // request and scrolling don’t trigger synchronous storage writes.
         if(parcel!==f.dawn?.parcel||before!==f.dawn?.bonds?.[name]||prior!==m.advice||favor!==m.advice?.favor||
-           disclosed!==m.crossing||shared!==f.sharedTale||pending&&!m.pending)checkpoint?.();
+           disclosed!==m.crossing||shared!==f.sharedTale||returned!==m.returned||
+           pending&&(!m.pending||question!==pending.ask||response!==pending.reply||sharing!==pending.share))checkpoint?.();
         draw();
       };
       return b;

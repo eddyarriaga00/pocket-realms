@@ -8,7 +8,7 @@ import { openAccount } from './pocket.js';
 import { FLOORS } from './floors.js';
 
 const $ = s => document.querySelector(s);
-const VERSION_LINE = 'PocketRealms v3.8.35';
+const VERSION_LINE = 'PocketRealms v3.8.36';
 const initialSlot = (() => { try { return Math.min(3, Math.max(1, Math.floor(+localStorage.getItem('pocketrealms.slot')) || 1)); } catch { return 1; } })(), slotKey = i => 'pocketrealms.save.v2' + (i === 1 ? '' : '.s' + i);
 const VAULT = createVault();
 VAULT.unrestored = new Set();
@@ -20,11 +20,13 @@ async function discover() {
   if (!backups) return;
   for (const k of keys) {
     try {
-      if (localStorage.getItem('pocketrealms.gone.' + k)) {
-        VAULT.del(k);
-        continue;
-      }
       const primary = localStorage.getItem(k);
+      const marker='pocketrealms.gone.'+k;
+      if (localStorage.getItem(marker)) {
+        if(primary===null){VAULT.del(k);continue}
+        // A new primary was committed before the old marker was cleared.
+        localStorage.removeItem(marker);
+      }
       const action = recovery(primary, backups[k], k === rollKey);
       const replacement = action==='restore'?backups[k]:
         k!==rollKey&&recovery(primary,backups[k+'.previous'])==='restore'?backups[k+'.previous']:null;

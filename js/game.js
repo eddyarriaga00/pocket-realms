@@ -649,15 +649,19 @@ function readChronicle(replay = false) {
     meadowFrames=0;
     releaseControls();
     resetTiming();
-    if (!replay) {
-      (f.dawn || f.child).intro = 1;
-      if (f.dawn) {
-        paused = overlayOpen();
-        renderUsePrompt();
-      }
-      save();
+    if (!replay && f.dawn) {
+      paused = overlayOpen();
+      renderUsePrompt();
     }
-  }, { sfx, replay, avatar: Number(P.look?.avatar), canon: !!f.dawn&&!f.child?.intro, project:r3?.chronicle });
+  }, { sfx, replay,
+    // Commit before the fade. A phone can go to sleep or reload while
+    // the stage still owns the canvas. Replays never advance a journey.
+    onDismiss(){
+      if(replay)return;
+      (f.dawn || f.child).intro = 1;
+      save(true);
+    },
+    avatar: Number(P.look?.avatar), canon: !!f.dawn&&!f.child?.intro, project:r3?.chronicle });
 }
 const input = { x: 0, y: 0 }, keys = {};
 // key rebinding: a rebound key is translated to the default one before the game sees it, so the defaults keep working too
@@ -3518,7 +3522,9 @@ async function chatWith(name,greeting){
   };
   try{
     const mod=await import('./eclipse/conversations.js');
-    mod.openConversation(f,name,greeting,end,()=>save(true));
+    if(saveSuspended||!keeperOpen)return;
+    const house=ROOM.chapter&&ROOM.view()?.L.house;
+    mod.openConversation(f,name,greeting,end,()=>save(true),house);
   }catch(error){console.warn('Conversation unavailable',error);end();toast('Couldn’t start a conversation. Try again.')}
 }
 function useMore(first) {
@@ -7889,7 +7895,19 @@ $('#tabbody').addEventListener('click', e => {
     if (ac.dataset.act === 'title') { save(true); if (saveWarning) { renderBag(); return; } markSession(false); location.reload(); }
     if (ac.dataset.act === 'wipe') {
       if (!wipeArm) { wipeArm = 1; sfx('deny'); renderBag(); setTimeout(() => { if (wipeArm) { wipeArm = 0; renderBag(); } }, 3000); return; }
-      started = false; localStorage.removeItem(SAVE_KEY); VAULT.forget(SAVE_KEY); location.href = location.pathname;
+      wipeArm=0;
+      if(saveSuspended||failures>0)return;
+      try{
+        if(!writeSlot.current())return slotChanged();
+        VAULT.removeSlot(SAVE_KEY);
+      }catch{
+        renderBag();
+        toast('Could not delete this journey. Check browser storage.',5000);
+        return;
+      }
+      started=false;
+      markSession(false);
+      location.href=location.pathname;
     }
   }
 });
@@ -12039,10 +12057,9 @@ function save(forceMirror = false) {
     return true;
   } catch (error) {
     saveConflict = error?.message === 'Slot changed in another tab';
-    if (!saveWarning) {
-      console.warn('Checkpoint failed', error);
-      toast(saveConflict?'Slot changed in another tab. Saving stopped.':'Could not save. Check browser storage before leaving.', 6500);
-    }
+    if(!saveWarning)console.warn('Checkpoint failed',error);
+    if(saveConflict)return slotChanged();
+    if(!saveWarning)toast('Could not save. Check browser storage before leaving.',6500);
     saveWarning = true;
     pulseSave(false);
   } finally {
@@ -14885,7 +14902,9 @@ addEventListener('orientationchange',()=>{if(touchUI&&started)releaseControls()}
 // WebKit can discard a scheduled frame when a page is frozen. Replace it
 // on return instead of waiting for the watchdog. Resume events may overlap.
 function resumeFrames(){
-  if(document.hidden||failures>=3)return;
+  if(document.hidden||failures>=3||saveSuspended)return;
+  checkActiveSlot();
+  if(saveSuspended)return;
   resetTiming();
   lastCallback=last;
   cancelAnimationFrame(animationId);
@@ -14896,12 +14915,25 @@ document.addEventListener('visibilitychange', () => {
   if(document.hidden){releaseControls();resetTiming()}
   else resumeFrames();
 });
-const recovery = document.createElement('div');
+const recovery = document.createElement('dialog');
 recovery.id = 'recovery';
 recovery.hidden = true;
 recovery.innerHTML = '<span role="status"></span><small></small><button type="button" hidden id="retryFrame">Retry scene</button><button type="button">Reload game</button>';
 recovery.lastChild.onclick = () => location.reload();
 document.body.append(recovery);
+// A z-index cannot cover a native story dialog. Put recovery above it
+// without closing the conversation or committing the highlighted choice.
+recovery.setAttribute('aria-label','Game recovery');
+recovery.addEventListener('cancel',event=>event.preventDefault());
+recovery.addEventListener('keydown',event=>event.stopPropagation());
+function showRecovery(){
+  recovery.hidden=false;
+  if(!recovery.open)recovery.showModal();
+}
+function hideRecovery(){
+  recovery.hidden=true;
+  recovery.close();
+}
 const retryFrame=recovery.querySelector('#retryFrame'),frameCode=recovery.querySelector('small');
 let framePhase='start', redrawOnly=false;
 // Show only the source location. Raw exception messages can contain player data.
@@ -14914,7 +14946,7 @@ function retryDrawing(){
   if(!redrawOnly||failures<3||saveSuspended||lost||document.hidden)return;
   // Never tick combat, quests or autosave while probing a failed render.
   try{draw()}catch(error){frameFault(error);recovery.firstChild.textContent='Still unable to draw this scene. Your last save is protected.';return}
-  failures=0;redrawOnly=false;recovery.hidden=true;
+  failures=0;redrawOnly=false;hideRecovery();
   retryFrame.hidden=true;frameCode.textContent='';
   cancelAnimationFrame(animationId);
   resetTiming();lastCallback=performance.now();
@@ -14925,13 +14957,25 @@ retryFrame.onclick=retryDrawing;
 function suspendSaves(message){
   retryFrame.hidden=true;frameCode.textContent="";
   saveSuspended=saveWarning=true;
+  paused=true;
+  releaseControls();
   recovery.firstChild.textContent=message;
-  recovery.hidden=false;
+  showRecovery();
 }
 if(saveSuspended)suspendSaves('Could not read your save. Saving is paused to protect your progress.');
+function slotChanged(){
+  saveConflict=true;
+  suspendSaves('This slot changed in another tab. Reload before continuing.');
+}
+function checkActiveSlot(){
+  if(!started||saveSuspended||!writeSlot)return;
+  // Storage events may have queued before loading this checkpoint, or
+  // been missed while the browser froze the page. Compare the live slot.
+  try{if(!writeSlot.current())slotChanged()}
+  catch{ /* A storage access failure isn't proof of a competing writer. */ }
+}
 window.addEventListener('storage',event=>{
-  if(event.storageArea===localStorage&&(event.key===SAVE_KEY||event.key===null))
-    suspendSaves('This slot changed in another tab. Reload before continuing.');
+  if(event.storageArea===localStorage&&(event.key===SAVE_KEY||event.key===null))checkActiveSlot();
 });
 document.addEventListener('webglcontextlost', e => {
   if (e.target.id !== 'gl') return;
@@ -14940,14 +14984,14 @@ document.addEventListener('webglcontextlost', e => {
   releaseControls();
   save(true);
   if(!saveSuspended&&failures<3)recovery.firstChild.textContent = 'Restoring graphics…';
-  recovery.hidden = false;
+  showRecovery();
 }, true);
 document.addEventListener('webglcontextrestored', e => {
   if (e.target.id !== 'gl') return;
   lost = false;
   qualityDirty = true;
   if(failures>=3)retryDrawing();
-  else if(!saveSuspended)recovery.hidden=true;
+  else if(!saveSuspended)hideRecovery();
   resetTiming();
 }, true);
 window.render_game_to_text = () => JSON.stringify({ started, paused, lost, failures, restarts, floor: FLOOR, fieldSignal:signal?.text,
@@ -14967,7 +15011,7 @@ window.render_game_to_text = () => JSON.stringify({ started, paused, lost, failu
   guidance: MAP.guide ? { kind:MAP.guide.quest ? 'quest':'pin', metres:MAP.route ? mapMetres(routeLen(MAP.route)) : null } : null });
 let animationId, lastCallback = performance.now(), restarts = 0;
 function loop(now) {
-  if (failures >= 3) return;
+  if (failures >= 3 || saveSuspended) return;
   lastCallback = performance.now();
   animationId = requestAnimationFrame(loop);
   // The GPU can stop responding before the browser delivers webglcontextlost.
@@ -14988,7 +15032,7 @@ function loop(now) {
       retryFrame.hidden=!redrawOnly;
       recovery.firstChild.textContent=redrawOnly?'Scene interrupted. Retry here or reload your last save.':'Game interrupted. Reload to return to your last save.';
       frameFault(error);
-      recovery.hidden=false;
+      showRecovery();
     }
   }
 }
@@ -15076,7 +15120,7 @@ animationId = requestAnimationFrame(loop);
 // Recover a dropped animation callback without reloading the document,
 // duplicating the simulation or replaying several seconds of held throttle.
 setInterval(() => {
-  if (document.hidden || lost || failures >= 3 || performance.now()-lastCallback < 2500) return;
+  if (document.hidden || lost || saveSuspended || failures >= 3 || performance.now()-lastCallback < 2500) return;
   cancelAnimationFrame(animationId);
   releaseControls();
   resetTiming();

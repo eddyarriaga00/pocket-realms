@@ -1,5 +1,5 @@
 import {revealSystem} from './private-system.js';
-import {currentInsert,openingMemory} from './insert.js';
+import {currentInsert,openingMemory,storyKeydown} from './insert.js';
 import {signal} from './personal-history.js';
 import {deerPath,rockHit,crag} from './ridge.js';
 import {inStream} from './ford.js';
@@ -724,7 +724,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
   },true);
   d.addEventListener('click',e=>{if(active()&&!d.farewellBeat&&!currentInsert()&&part.id!=='seventhMark'&&!d.classList.contains('practical')&&d.classList.contains('cine')&&!d.classList.contains('choice')&&!e.target.closest('button,input,select,textarea,a,summary,[role=button]'))el('footer button')?.click()}); /* tap anywhere to go on */
   d.oncancel=e=>e.preventDefault();
-  d.onkeydown=e=>e.stopPropagation();
+  d.onkeydown=storyKeydown;
   document.body.append(d);draw();d.showModal();
   // Silent single-shot replies play through or accept a fresh skip.
   // Never advance a question or a different scene after an interruption.

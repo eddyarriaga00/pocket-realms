@@ -54,12 +54,12 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
       try{return protectedSlot(localStorage.getItem(slotKey(i)))}catch{return false}
     }
     // Keep v1 distinct from an empty slot and respect explicit deletions.
-    function source(i){
+    function source(i,strict=false){
       try{
         const key=slotKey(i),raw=localStorage.getItem(key);
         const legacy=raw===null && i===1 && !localStorage.getItem('pocketrealms.gone.'+key);
         return legacy?localStorage.getItem('pocketrealms.save.v1'):raw;
-      }catch{return null}
+      }catch(error){if(strict)throw error;return null}
     }
     let selectedSource;
     function read(i,raw=source(i)) {
@@ -268,10 +268,28 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
     sound();
 
     const target = $('#targetSlot'), code = $('#saveCode'), status = $('#codeStatus');
+    // The title may be an old Safari tab. Bind actions to the exact
+    // checkpoint displayed, including a legacy slot and an empty slot.
+    const displayed=new Map(), notice=document.createElement('p');
+    notice.setAttribute('role','status');
+    $('#journeys').before(notice);
+    function unchanged(i,expected=displayed.get(i),message=notice){
+      try {
+        if(source(i,true)===expected)return true;
+        slotRows();
+        message.textContent='Slot '+i+' changed. Review the updated journey and try again.';
+      }catch{message.textContent='Could not check this slot. Check browser storage.'}
+      message.hidden=false;
+      return false;
+    }
     function slotRows() {
+      notice.hidden=true;
+      notice.textContent='';
       $('#journeys').replaceChildren();
       for (const i of [1,2,3]) {
-        const d = read(i), row = document.createElement('div');
+        const snapshot=source(i);
+        displayed.set(i,snapshot);
+        const d = read(i,snapshot), row = document.createElement('div');
         row.className = 'saveEntry';
         if(i===slot)row.dataset.selected='true';
         const b = document.createElement('button');
@@ -292,19 +310,25 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
           b.disabled=true;
           b.querySelector('span').lastChild.textContent='Fallen · Age '+d.memorial.age+' · Hardcore';
         }else if(d?.stats?.lostForest?.mode==='hardcore')b.querySelector('small').textContent+=' · Hardcore';
-        b.onclick = () => { home(i); if (!d) edit(); };
+        b.onclick = () => { if(!unchanged(i,snapshot))return; home(i); if (!d) edit(); };
         row.append(b);
         if (d) {
           const del = document.createElement('button');
           del.textContent = d.memorial?'Archive':'Delete';
           del.setAttribute('aria-label',del.textContent+' '+slotLabel(i));
           del.onclick = () => {
-            if(d.memorial){
-              if(!confirm('Keep the memorial and free this slot for another character?'))return;
-              remember(d.memorial,vault);
-            }else if (!confirm('Delete ' + journeyName(hero(d),d) + ' from slot ' + i + ' permanently?')) return;
-            localStorage.removeItem(slotKey(i));
-            vault.forget(slotKey(i));
+            if(!unchanged(i,snapshot))return;
+            const prompt=d.memorial?'Keep the memorial and free this slot for another character?':
+              'Delete ' + journeyName(hero(d),d) + ' from slot ' + i + ' permanently?';
+            if(!confirm(prompt)||!unchanged(i,snapshot))return;
+            try{
+              if(d.memorial)remember(d.memorial,vault);
+              vault.removeSlot(slotKey(i));
+            }catch{
+              notice.hidden=false;
+              notice.textContent='Could not free this slot. Check browser storage.';
+              return;
+            }
             try { sessionStorage.removeItem(slotKey(i) + '.draft'); } catch {}
             slots();
           };
@@ -330,7 +354,9 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
     $('#bSaves').onclick = slots;
     target.onchange = () => { code.value = status.textContent = ''; };
     $('#copyCode').onclick = async () => {
-      const d = read(+target.value);
+      const i=+target.value;
+      if(!unchanged(i,displayed.get(i),status))return;
+      const d = read(i);
       if (!d) { status.textContent = 'This slot is empty.'; return; }
       if(d.stats?.lostForest?.mode==='hardcore'){status.textContent='Hardcore journeys stay on this device.';return}
       code.value = 'PR1:' + btoa(unescape(encodeURIComponent(JSON.stringify(d))));
@@ -346,9 +372,10 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
       if(checking(i)||vault.unrestored?.has(k)){status.textContent='Finish recovering this slot first.';return}
       previous.disabled=true;
       try{
-        const before=localStorage.getItem(k);
+        const before=displayed.get(i);
+        if(!unchanged(i,before,status))return;
         const backups=await vault.all();
-        if(i!==+target.value)return;
+        if(i!==+target.value||menu.dataset.page!=='saves'||!unchanged(i,before,status))return;
         const raw=backups[k+'.previous'];
         const current=read(i);
         if(!raw||raw===before||protectedSlot(raw)||localStorage.getItem('pocketrealms.gone.'+k)||
@@ -360,7 +387,7 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
           status.textContent='Hardcore journeys cannot be rewound.';return;
         }
         if(!confirm('Replace slot '+i+' with its previous checkpoint? '+stats(old)))return;
-        if(localStorage.getItem(k)!==before){status.textContent='Slot changed. Reopen Journeys.';return}
+        if(!unchanged(i,before,status))return;
         localStorage.setItem(k,raw);
         vault.mirror(k,true);
         vault.restored??=new Set();
@@ -376,8 +403,11 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
       const i = +target.value, k = slotKey(i);
       if(checking(i)){status.textContent='Checking backups. Try again in a moment.';return}
       if(vault.unrestored?.has(k)){status.textContent='Free up space and reload first.';return}
+      const before=displayed.get(i);
+      if(!unchanged(i,before,status))return;
       if(read(i)?.memorial){status.textContent='Archive the memorial before reusing this slot.';return}
       if ((read(i)||lockedSlot(i)) && !confirm('Replace the save in slot ' + i + '?')) return;
+      if(!unchanged(i,before,status))return;
       try {
         localStorage.setItem(k, raw);
         vault.restored?.delete(k);

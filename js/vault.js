@@ -111,7 +111,24 @@ export function createVault() {
     queue.cancel(key);
     latest.delete(key);
     states.delete(key);
-    change(store => {store.delete(key);store.delete(key+'.previous')});
+    // A replacement may already have been mirrored by another tab while
+    // this connection was opening. Never delete that journey's backups.
+    let primary;
+    try{primary=localStorage.getItem(key)}catch{return}
+    change(store => {
+      if(localStorage.getItem(key)!==primary||!localStorage.getItem('pocketrealms.gone.'+key))return;
+      store.delete(key);
+      store.delete(key+'.previous');
+    });
+  }
+  function removeSlot(key){
+    // If storage is full, leave the primary intact instead of letting
+    // the next launch silently resurrect a deleted journey from backup.
+    const marker='pocketrealms.gone.'+key;
+    localStorage.setItem(marker,'1');
+    try{localStorage.removeItem(key)}
+    catch(error){localStorage.removeItem(marker);throw error}
+    del(key);
   }
   function forget(key) {
     try { localStorage.setItem('pocketrealms.gone.' + key, '1'); } catch {}
@@ -133,7 +150,7 @@ export function createVault() {
       };
     });
   }
-  const vault = {mirror, forget, del, all, status:key => states.get(key)};
+  const vault = {mirror, removeSlot, forget, del, all, status:key => states.get(key)};
   return vault;
 }
 

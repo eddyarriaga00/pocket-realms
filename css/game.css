@@ -956,6 +956,7 @@ body.r3d #map.open { display: block; animation: mapIn .22s ease-out; }
 .attr small { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.25; }
 
 #recovery:not([hidden]) {
+  margin:0; border:0; width:100%; max-width:none; max-height:none;
   position: fixed; inset: 0 0 auto; height: var(--app-h); z-index: 2147483647; background: #10172eee;
   overflow-y:auto; touch-action:pan-y;
   display: grid; place-content: center; justify-items: center; gap: 18px;

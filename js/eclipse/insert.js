@@ -17,6 +17,12 @@ export function insertView(){
 export function currentInsert(){
   return active?.dialog.isConnected&&active.dialog.open?active:null;
 }
+// Both kinds of scene focus the next button. Holding Continue must
+// never accept an answer, start a practical, or skip the following shot.
+export function storyKeydown(event){
+  event.stopPropagation();
+  if(event.repeat&&(event.key==='Enter'||event.key===' '))event.preventDefault();
+}
 export function insert(id,title,lines,finish,options={}){
   if(currentInsert())return;
   const d=document.createElement('dialog');
@@ -77,7 +83,7 @@ export function insert(id,title,lines,finish,options={}){
     if(shot.t>=duration)end();else requestAnimationFrame(tick);
   }
   d.oncancel=e=>e.preventDefault();
-  d.onkeydown=e=>e.stopPropagation();
+  d.onkeydown=storyKeydown;
   d.onclose=clear;
   button('Skip',end);
   d.showModal();
