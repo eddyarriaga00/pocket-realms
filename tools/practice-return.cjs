@@ -7,6 +7,7 @@ const assert=require('node:assert/strict');
   for(const [id,story,weapon,x,z] of [
     ['school',{age:16,step:15,seasons:true,cuts:'1',seen:{homework:'seven'}},'bow',419,196.5],
     ['term',{age:18,step:21,done:true,college:true,awakeLevel:4},'bow',416.5,201.5],
+    ['first',{age:12,step:5,seen:{farewell:'wrist'}},'charm',441.9,206],
     ['morning',{age:12,step:5,line:'1',cuts:'1',seen:{farewell:'wick'}},'bow',441.9,206],
     ['winter',{age:12,step:5,cuts:3,winter:{index:8,step:1,beat:0,active:true}},'charm',441.9,206],
   ]){
@@ -42,7 +43,8 @@ const assert=require('node:assert/strict');
     await p.goto((process.env.BASE||'http://127.0.0.1:8203')+'/play.html');
     const hasTea=()=>p.evaluate(()=>__r3.scene.getObjectByName('Wayside tea')?.visible===true);
     await start();await snap('start');
-    if(id==='morning'||id==='winter')assert.equal(await hasTea(),id==='morning');
+    const morning=id==='morning'||id==='first';
+    if(morning||id==='winter')assert.equal(await hasTea(),morning);
     if(id!=='term'){
       assert.deepEqual(await p.evaluate(()=>{
         const buttons=['bCrouch','bAtk','bEat','bTonic'];
@@ -57,7 +59,19 @@ const assert=require('node:assert/strict');
       }),[]);
       await p.tap('#bAtk');
     }
-    if(id==='morning'){
+    if(id==='first'){
+      // No blade drawn yet. Interrupt the first stroke before the follow-through.
+      await p.waitForFunction(()=>__game.P.stats.lostForest.cuts===1);
+      await p.evaluate(()=>{
+        Object.defineProperty(document,'hidden',{value:true,configurable:true});
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      await p.reload();await start();await snap('one');
+      assert.equal((await read()).weapon,'blade');
+      assert.match((await read()).goal,/1 *\/ *3/);
+      await p.tap('#bAtk');
+    }
+    if(morning){
       await p.waitForFunction(()=>__game.P.stats.lostForest.cuts===2);
       await p.reload();await start();
       assert.ok(await hasTea());
@@ -74,7 +88,7 @@ const assert=require('node:assert/strict');
       await clear('#ecPause .epIn');
       await p.tap('#ecPause [data-p=guide]');
       await p.tap('.trailHelp .guideRecall summary');
-      assert.match(await p.innerText('.trailHelp'),/red post.*Attack/);
+      assert.match(await p.innerText('.trailHelp'),/red post.*One cut left.*Tap Attack once/);
       await clear('.trailHelp');
       await p.setViewportSize({width:640,height:435});
       await p.waitForTimeout(300);
@@ -88,14 +102,14 @@ const assert=require('node:assert/strict');
       await p.waitForTimeout(320);await p.tap('#bAtk');
     }
     await p.waitForTimeout(750);await snap('hit');
-    if(id==='morning')assert.equal(await hasTea(),false);
+    if(morning)assert.equal(await hasTea(),false);
     await p.reload();await start();await snap('return');
-    if(id==='morning')assert.equal(await hasTea(),false);
+    if(morning)assert.equal(await hasTea(),false);
     const result=await read();
     assert.equal(result.awake,true);
     assert.equal(result.xp,26);
     assert.equal(result.wood,7);
-    if(id==='morning'){
+    if(morning){
       assert.equal(result.cuts,3);
       assert.match(result.goal,/Fill Kasumi/);
     }

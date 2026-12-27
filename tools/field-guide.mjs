@@ -6,7 +6,12 @@ const child={age:12,child:{beat:1,i:2}};
 const tip=(args,f=child)=>fieldTip(f,args)[1];
 assert.match(tip({bugs:true}),/Listen/);
 const morning={campaign:true,edition:1,step:5,age:12,dawn:{intro:1},cuts:1};
-assert.match(tip({},morning),/red post/);
+for(const [cuts,count] of [[undefined,'Three cuts'],[0,'Three cuts'],[1,'Two cuts left'],['2','One cut left']]){
+  const text=tip({},{...morning,cuts});
+  assert.match(text,/red post.*Tap Attack/);
+  assert.ok(text.includes(count));
+  assert.doesNotMatch(text,/draw your blade/);
+}
 assert.match(tip({},{...morning,step:4}),/Leave tea/);
 assert.match(tip({quietHome:true},{...morning,cottagePage:'moon'}),/second page is marked/);
 assert.match(tip({quietHome:true},morning),/Found indoors/);

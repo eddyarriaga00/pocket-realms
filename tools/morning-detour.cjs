@@ -34,9 +34,9 @@ const assert=require('node:assert/strict');
     localStorage.setItem(key,JSON.stringify({v:3,wv:3,name:'Ren',x:441*16,y:227*16,hp:82,maxHp:100,
       food:88,warm:93,lvl:4,xp:10,floor:1,t:.4,day:2,inv:{wood:7},stats:{lostForest,marks:{1:{label:'My camp',x:402,y:243}}}}));
   },{scenario,route});
-  const start=async()=>{
+  const start=async(away=true)=>{
    await p.tap('#start.ready #tapGo');
-   await p.waitForSelector('body.playing.eclipseRoam #boot.out',{state:'attached'});
+   await p.waitForSelector(away?'body.playing.eclipseRoam #boot.out':'body.playing:not(.eclipseRoam) #boot.out',{state:'attached'});
    await p.waitForTimeout(600);
   };
   const snap=async label=>{await p.waitForTimeout(380);if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/'+route+'-'+label+'.jpg'})};
@@ -88,10 +88,10 @@ const assert=require('node:assert/strict');
   assert.doesNotMatch(await p.innerText('.trailHelp'),/Return on foot to “/);
   await snap('guide');
   await p.tap('.trailHelp [data-p=resume]');
-  await p.evaluate(winter=>{
+  await p.evaluate(scenario=>{
     const {P}=__game,point=P.stats.lostForest.storyPlace;
-    Object.assign(P,{x:point.x,y:point.y+(winter?25:6),swim:false});
-  },scenario==='winter');
+    Object.assign(P,{x:point.x,y:point.y+(scenario==='winter'?25:scenario==='post'?20:6),swim:false});
+  },scenario);
   await p.waitForSelector('#bUse:has-text("Resume story")');
   // The bell is across a region boundary. Let the separate discovery
   // award land before measuring XP for the watch.
@@ -109,7 +109,16 @@ const assert=require('node:assert/strict');
   assert.ok(!actual.stats.marks[1]);
   assert.equal(f.cottagePage,'moon');
   assert.equal(actual.inv.wood,7);
-  if(scenario==='post')assert.equal(f.cuts,2);
+  if(scenario==='post'){
+   assert.equal(f.cuts,2);
+   await p.tap('#bAtk');
+   await p.waitForFunction(()=>__game.P.stats.lostForest.cuts===3);
+   await p.reload();await start(false);await snap('finished');
+   const after=await p.evaluate(()=>__game.P.stats.lostForest);
+   assert.equal(after.cuts,3);
+   assert.equal(after.cottagePage,'moon');
+   assert.match(await p.innerText('#quest'),/Fill Kasumi/);
+  }
   if(scenario==='winter')assert.deepEqual([f.winter.active,f.winter.tea,f.winter.beat],[true,1,1]);
   assert.deepEqual(errors,[]);
   if(scenario==='winter'){

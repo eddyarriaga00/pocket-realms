@@ -14449,7 +14449,7 @@ function showForest(){
         }:{
           id:palm?'marePalm':'mareHum',action:'Take the reins',
           lines:[palm?['mare','Kasumi','You hold your hand still, the way Elias showed you. This time she comes to you.']:
-            ['mare','Lily’s song','You forget the last few notes. Kasumi keeps the beat for you.']]
+            ['mare','Lily’s song','You hum the first two notes. The third catches in your throat. Kasumi keeps the beat for you.']]
         };
         forestScene({step:-1,line:0,age:12},()=>{
           releaseControls();paused=overlayOpen();resetTiming();renderUsePrompt();

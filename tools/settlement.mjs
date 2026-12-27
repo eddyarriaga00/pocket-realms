@@ -88,6 +88,14 @@ for(const [firstBridge,clue] of [['mine',/chisel/],['home',/stride/],[undefined,
 }
 
 import {memories} from '../js/eclipse/passage.js';
+for(const farewell of [undefined,true,'wick','wrist']){
+  const f=start();
+  if(farewell!==undefined)f.seen.farewell=farewell;
+  const reply=passage(f).lines[1][2];
+  assert.equal(reply.includes('thread'),farewell==='wrist');
+  assert.equal(reply.includes('white flame'),farewell==='wick');
+  assert.equal(reply.includes('birches'),typeof farewell!=='string');
+}
 for(const farewell of ['wick','wrist'])for(const rest of ['song','shoulder'])for(const study of ['healing','bridge']){
   const f={...start(),seen:{farewell},study,promise:'home',household:{peel:3},line:0};
   const cups=roadLine(f)[2];
@@ -141,6 +149,7 @@ for(const [response,escapeItem] of [['warn','scarf'],['freeze','mitten'],['searc
   for(const household of [{response},{escapeItem}]){
     const f={...start(),line:1,household,dawn:{trust:{Elena:2,Lily:2}}};
     assert.equal(roadLine(f)[2].includes('mitten'),response==='freeze');
+    assert.match(roadLine(f)[2],/Lily hums three notes.*three cuts at the red post/);
     f.step=8;
     assert.equal(roadLine(f)[2].includes('scarf'),response==='warn');
   }

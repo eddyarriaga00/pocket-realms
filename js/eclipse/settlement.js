@@ -16,7 +16,7 @@ const rail=stop('mareCare',444.7,205.1,'Tend','Kasumi · The near side',
   'Carry the water to the rail east of the cottage. Choose Tend before you ride.',[
     ['mare','The old rail','She drinks in long pulls. When you reach for the saddle she shifts her weight off one hoof. A burr is caught under the strap.'],
     ['mare','A little patience','You pick the burr free. Her ears turn toward the sea. How will you settle her before the ride?']
-  ],[['hum','Hum the song Lily knows'],['palm','Let her lean into your palm']]);
+  ],[['hum','Hum Lily’s three notes'],['palm','Let her lean into your palm']]);
 const path=stop('eastTrack',461.6,210.2,'Track','The deer path',
   'Use Horse to mount. Follow the trail east through the pines. Dismount at the fork to read the tracks.',[
     ['bank','Blue stitches','A strip of clinic linen hangs from the lowest branch. Elena has marked the route for you. The shore road turns southeast.']
@@ -146,6 +146,11 @@ export function settlementStop(f){
           ['river','At low tide',clue+' The children crossed on foot. You pick up a charred splinter.']
         ]};
       }
+      // Older slots may have reached the spring before the farewell choice existed.
+      if(stage===spring&&f.campaign&&f.edition===1&&f.mode!=='hardcore'&&f.age===12&&
+          f.seen?.farewell!=='wick'&&f.seen?.farewell!=='wrist')return {...spring,lines:[spring.lines[0],
+        ['bank','You','Two knocks. For a moment you’re back at the birches, waiting for an answer. Kasumi snorts. “I hear you. I’m coming.”']
+      ]};
       if(stage===spring&&f.seen?.farewell==='wick')return {...spring,lines:[spring.lines[0],
         ['bank','You','Two knocks. You look up at the white flame in the lamp. Then Kasumi snorts and rattles the rail again. “Coming.”']
       ]};
@@ -233,7 +238,7 @@ export function roadLine(f){
         (f.household?.peel===3?' Your fingers still smell of orange peel.':'')],
       ['home','Lily',((witness?witness==='Lily':h.escapeItem==='mitten')?
         '“You kept my mitten. Remember how we counted in the cellar?':'“Mum and Dad went south for medicine.')+
-        ' I’m heading home. Leave his tea at the lamp for the next traveller. Then try three cuts at the red post. One for each beat of our song.”']
+        ' I’m heading home. Leave his tea at the lamp for the next traveller.” Lily hums three notes. “Try three cuts at the red post. One for each note.”']
     ][f.line];
     case 6:return [
       ['study','The road south','You tuck '+(f.study==='healing'?'the anatomy notes':f.study==='bridge'?'the bridge drawings':'Elias’s notes')+' inside your coat. On the board lies a single curl of pear skin.'],

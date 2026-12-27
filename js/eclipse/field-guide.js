@@ -72,7 +72,12 @@ export function fieldTip(f,{bugs=false,hunter=false,repel=0,counters=0,testing=f
       ['An unfinished memory','The second page is marked. You can look around or leave without losing your place.']:
       ['Inside the cottage','Keep a memory to add it to Found indoors in your journal. Leave by the south mat.'];
     if(f.step===4)return ['The birches','The lamp is south of the cottage. Choose Leave tea there to set down the flask.'];
-    if(f.line==null&&(f.cuts||0)<3)return ['At the post','The red post is between the lamp and the cottage. Tap Attack beside it to draw your blade.'];
+    if(f.line==null&&(f.cuts||0)<3){
+      const left=3-(f.cuts||0);
+      return ['At the post','The red post is between the lamp and the cottage. '+
+        (left===1?'One cut left. Tap Attack once beside it.':
+          (left===2?'Two cuts left. ':'Three cuts. ')+'Tap Attack beside it once per cut.')];
+    }
   }
   if(f.step===8&&f.dawn&&f.age===12){
     if(f.seen?.rest||f.seen?.safeRoad||f.dialogueStop==='safeRoad')return ['The handcart','Lily and Leo are waiting at the bend with a cart for Daniel.'];

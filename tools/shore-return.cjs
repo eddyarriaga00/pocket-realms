@@ -30,7 +30,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         }
         if(id==='spring'||id==='fill'){
           delete lostForest.line;delete lostForest.dialogueStop;
-          Object.assign(lostForest,{interlude:false,cuts:3,seen:{farewell:'wick'}});
+          Object.assign(lostForest,{interlude:false,cuts:3,seen:id==='fill'?{farewell:'wick'}:{}});
           lostForest.dawn.mareAt={x:472.2,y:217.2};
         }
         if(rail)lostForest.dawn.mareAt=id==='hum'?[444.7,205.1]:{x:472.2,y:217.2};
@@ -325,7 +325,8 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         await p.setViewportSize(watch?{width:640,height:435}:{width:435,height:640});
         await p.reload();await start();
         await mareFrame('resumed');
-        assert.match(await p.innerText('#forestScene p'),/white flame/);
+        assert.match(await p.innerText('#forestScene p'),watch?/white flame/:/back at the birches/);
+        assert.equal((await read()).seen.farewell,watch?'wick':undefined);
         await next();
         await p.waitForSelector('#quest:has-text("near side")');
         assert.equal((await read()).seen.mareWater,true);
@@ -338,9 +339,13 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         assert.equal((await read()).dawn.mareAt,undefined);
         await frame('Kasumi muzzle',[0,.04,.1],'mare');
         const hum=id==='hum';
+        assert.match(await p.innerText('#forestScene footer'),/Hum Lily’s three notes/);
         await p.tap('#forestScene footer button:has-text("'+(hum?'Hum':'palm')+'")');
         await p.waitForSelector('#forestScene footer button:has-text("Take the reins")');
         if(hum){
+          await p.waitForTimeout(650);
+          assert.match(await p.innerText('#forestScene p'),/first two notes.*third catches/);
+          if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/rail-hum.jpg'});
           // The saved choice must survive an interruption before the last beat.
           await p.reload();await start();
         }else{
