@@ -12439,8 +12439,16 @@ const had = load();
 const laterStart=!had&&wardStart(journey.opening);
 const stormStart=journey.opening==='canon'||(!journey.opening&&QS.has('canon'));
 const meadowStart=!had&&!laterStart&&!stormStart&&!QS.has('nochild');
+// The witness looks back down the road. Warm that reverse angle under
+// the loading screen without turning the player's saved camera.
+const birchWitnessYaw=3.12;
+function resumeStage(f){
+  const early=earlyTrail(f);
+  const witness=early&&!f.away&&f.step===2&&f.dialogueStop==='farewell'&&f.line===2&&f.household?.response;
+  return {x:P.x/T,z:P.y/T,yaw:witness?birchWitnessYaw:0,warmFade:early};
+}
 const openingStage=!had ? laterStart?.stage||{x:440.5,z:214.5,yaw:0,age:12} :
-  FLOOR===1&&(onForestPath()||exploringEclipse()) ? {x:P.x/T,z:P.y/T,yaw:0} : null;
+  FLOOR===1&&(onForestPath()||exploringEclipse()) ? resumeStage(P.stats.lostForest) : null;
 // Stage the renderer at the first playable landmark. Leave the saved
 // home coordinates and childEnter's placement under story control.
 const previewStage=meadowStart ? {x:CHILD[0].at[0],z:CHILD[0].at[1],yaw:0,age:12} : openingStage;
@@ -14857,7 +14865,7 @@ const G3 = {
       if(page.witness){
         const u=this.gentle?1:clamp(sceneSeconds(page)/3.3,0,1);
         const wide=gameHeight<innerWidth;
-        return {id:'birch-return',at:{x:P.x/T+.41,y:P.y/T-.05},yaw:3.12-.15*u,
+        return {id:'birch-return',at:{x:P.x/T+.41,y:P.y/T-.05},yaw:birchWitnessYaw-.15*u,
           dist:(wide?2.08:2.56)-.17*u,pitch:.13,y:wide?.79:.85,gnd:true,snap:true};
       }
       // Cut back to the same wrist at the lamp, never fly from the room map.

@@ -15,6 +15,21 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
    page.setDefaultTimeout(22000);
    await page.route('https://**',r=>r.request().url().startsWith(process.env.BASE+'/')?r.continue():r.abort());
    await page.addInitScript(name=>{
+    // Check the compiled view before input unlocks. Don't benchmark against
+    // a wall clock here, since the test can run on software WebGL.
+    if(['tea','west','witness'].includes(name))document.addEventListener('DOMContentLoaded',()=>{
+      const boot=document.getElementById('boot');
+      const watch=new MutationObserver(()=>{
+        if(!boot.classList.contains('leaving'))return;
+        watch.disconnect();
+        const {renderer,camera}=window.__r3;
+        window.openingView={
+          fade:renderer.info.programs.some(p=>p.cacheKey.endsWith(',cf')),
+          facing:camera.getWorldDirection(new window.__r3.T.Vector3()).z
+        };
+      });
+      watch.observe(boot,{attributes:true,attributeFilter:['class']});
+    });
     const key='pocketrealms.save.v2';
     if(localStorage.getItem(key))return;
     const seen={waking:true,lantern:'passed',berries:true,tags:'passed',trunk:true,reach:true,banners:true};
@@ -108,6 +123,12 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
    try{
     await page.goto((process.env.BASE||'http://127.0.0.1:8203')+'/play.html');await start();
     console.log(name,'start',await state());
+    if(['tea','west','witness'].includes(name)){
+      const view=await page.evaluate(()=>window.openingView);
+      console.log('opening view',view);
+      assert.ok(view?.fade,'camera fade should be linked under the loading screen');
+      assert.ok(name==='witness'?view.facing>.8:view.facing<-.8,'warm the correct side of the road');
+    }
     if(name==='tea'||name==='west'){
       if(name==='tea')await walk('w','leave tea');
       // The adopted hound follows with the tea. Sample its actual canvas

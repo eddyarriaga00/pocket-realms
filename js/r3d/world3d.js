@@ -5939,10 +5939,27 @@ export async function createR3D(G) {
       console.warn('Skipping early texture uploads',error);
     }
   }
+  function fadeMaterial(m){
+    if(!m||m.__cf||m.userData.keepOpaque)return;
+    m.__cf=1;
+    if(m.onBeforeCompile!==T.Material.prototype.onBeforeCompile||m.transparent||!m.depthWrite||
+      !(m.isMeshStandardMaterial||m.isMeshLambertMaterial||m.isMeshPhongMaterial||m.isMeshToonMaterial))return;
+    m.onBeforeCompile=patchFade;
+    m.customProgramCacheKey=()=>'cf';
+    m.needsUpdate=true;
+  }
+  function prepareFade(o){
+    if(!o.isMesh||o.isSkinnedMesh)return;
+    if(Array.isArray(o.material))o.material.forEach(fadeMaterial);
+    else fadeMaterial(o.material);
+  }
   function warmOpening(subject=scene){
     if(!R.compile||!R.properties?.get){preparedForest=true;return}
     const previous=R.getRenderTarget();
     try{
+      // Link the same material variants the first camera sweep will use.
+      // A late clearing gets its own pass without rescanning the whole scene.
+      if(G.openingStage?.warmFade)subject.traverse(prepareFade);
       scene.updateMatrixWorld();
       camera.updateMatrixWorld();
       const volume=new T.Frustum().setFromProjectionMatrix(
@@ -7254,7 +7271,11 @@ export async function createR3D(G) {
       heroFill.intensity=outdoorFill;
     }else if (heroFill) { const cotFill = G.indoor && G.room?.L?.chapter === 'keeperHome', on = !show && (!G.indoor || frameChild?.indoors || cotFill) && !P.car; const nearMare = G.P.riding || (frameChild?.mare && Math.hypot(frameChild.mare.x - G.P.x / TS, frameChild.mare.y - G.P.y / TS) < 4.5); /* a horse's head sits right in the fill light: keep it from burning white */
       heroFill.intensity += ((on ? (frameChild?.frost && storyCamera ? .48 : frameChild?.indoors ? 1.9 : cotFill ? 1.4 : String(storyCamera?.id || '').startsWith('cine-') ? 6.5 : 3.2) * (nearMare ? .3 : 1) : 0) - heroFill.intensity) * Math.min(1, dt * 4); heroFill.position.copy(tgt).lerp(camera.position, 0.22); heroFill.position.y = tgt.y + (frameChild?.indoors ? 1.9 : 0.85); }
-    if ((cfScanT -= dt) <= 0) { cfScanT = 1.5; const base = T.Material.prototype.onBeforeCompile; /* set-pieces loaded from files join the see-through window too */ scene.traverse(o => { const ms = o.isMesh && !o.isSkinnedMesh && o.material; if (!ms) return; for (const m of Array.isArray(ms) ? ms : [ms]) { if (m.__cf || m.userData.keepOpaque) continue; m.__cf = 1; if (m.onBeforeCompile !== base || m.transparent || !m.depthWrite || !(m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshToonMaterial)) continue; m.onBeforeCompile = patchFade; m.customProgramCacheKey = () => 'cf'; m.needsUpdate = true; } }); }
+    // Set pieces streamed in later join the same camera window.
+    if((cfScanT-=dt)<=0){
+      cfScanT=1.5;
+      scene.traverse(prepareFade);
+    }
     { const cinePg = !show && !cu && String(storyCamera?.id || '').startsWith('cine-'); /* a story page keeps its subject clear: anything nearer the lens than the people is thinned out */
     { const hr = !cinePg && chars.get(P)?.ch?.root; if (hr && hr.visible) CAMHERO.value.set(hr.position.x, hr.position.y + 0.42, hr.position.z); else CAMHERO.value.set(cinePg ? tgt.x : px, tgt.y, cinePg ? tgt.z : pz); CAMHERO.value.applyMatrix4(camera.matrixWorldInverse); } { const off = keepsake || storyCamera?.action==='flourBird' || storyCamera?.id==='teaPour' || storyCamera?.id==='teaCord' || storyCamera?.action==='morningTea' || storyCamera?.action==='firstMeal' || storyCamera?.action==='supper' || storyCamera?.bolt || show || (api.dbgCam && !api.dbgCam.fade) || cu, D = CAMHERO.value.length(); CAMFADE.value = off ? 0 : clamp(D - (cinePg ? 1.3 : 0.22), 0, cinePg ? 3.2 : 6); CAMFADE_B.value = off ? 0 : clamp(D - (cinePg ? 1.3 : 0.85), 0, cinePg ? 3.2 : 6); } } // fade what sits between the lens and the hero
     // Cutaways can face a speaker or a landmark far from the player.
