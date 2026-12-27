@@ -31,6 +31,8 @@ export function openingGuide(root,initial='child'){
 export function fieldTip(f,{bugs=false,hunter=false,repel=0,counters=0,testing=false,quietHome=false,riding=false,near=false,floor=1}={}){
   if(f.done||f.college)return ['The register','Tap your objective for the assignment. If you marked another task, look in Story for your next meeting. Speak to the person who gave you the work to turn it in.'];
   if(f.away){
+    if(near&&riding&&f.campaign&&f.edition===1&&f.mode!=='hardcore'&&f.step<=5)
+      return ['Back on the trail','Go back to Pause and choose Dismount. Once the area is clear, choose Resume story beside the controls.'];
     if(near)return ['Back on the trail',(riding?'Tap Horse to dismount. ':'')+'You’re at the return point. Once the area is clear, choose Resume story beside the controls.'];
     const place=f.storyPlace?.label||'the cottage';
     return ['Pick up the trail',(floor===1?'':'Return to the first floor. ')+'Return on foot to “'+place+'”. Once the fighting stops, choose Resume story. Your level and supplies come with you.'];

@@ -236,7 +236,22 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         await p.waitForFunction(()=>__game.P.riding&&!__game.P.mount);
         await move(453.8,207.5);
         await p.waitForFunction(()=>document.querySelector('#banner.on b')?.innerText.toLowerCase().includes('eastern shore'));
-        await whistle('Dismount');
+        // Free roam hides the Horse shortcut. The paused chapter must
+        // point to the actual dismount action on the way back.
+        const marker=(await read()).storyPlace;
+        await move(marker.x/16,marker.y/16);
+        await p.waitForSelector('#storyHint:has-text("Dismount")');
+        assert.equal(await p.isVisible('#bRide'),false);
+        await p.tap('#quest');
+        assert.match(await p.innerText('#jBody .jnow'),/Pause.*Dismount/);
+        await p.tap('#jClose');
+        await p.tap('#bPhone');
+        await p.tap('#ecPause [data-p=guide]');
+        assert.doesNotMatch(await p.innerText('.trailHelp'),/Tap Horse/);
+        assert.match(await p.innerText('.trailHelp'),/Dismount.*Resume story/);
+        if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/mounted-guide.jpg'});
+        await p.tap('.trailHelp [data-p=back]');
+        await p.tap('#ecPause [data-p=ride]:has-text("Dismount")');
         await p.waitForFunction(()=>!__game.P.riding&&!__game.P.mount);
         await p.setViewportSize({width:435,height:640});
         await move(444.15,206.1);

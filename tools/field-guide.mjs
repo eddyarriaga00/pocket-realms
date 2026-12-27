@@ -13,6 +13,7 @@ assert.match(tip({quietHome:true},morning),/Found indoors/);
 for(const state of [{cuts:3},{away:true},{mode:'hardcore'},{edition:0},{line:1}]){
   assert.doesNotMatch(tip({},{...morning,...state}),/red post/);
 }
+assert.match(tip({near:true,riding:true},{...morning,away:true}),/Pause.*Dismount.*Resume story/);
 const away={...child,away:true,storyPlace:{label:'the meadow'}};
 assert.match(tip({bugs:true,floor:2},away),/first floor.*meadow/);
 assert.match(tip({near:true,riding:true},away),/dismount.*Resume story/);

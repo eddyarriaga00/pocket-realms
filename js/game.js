@@ -9715,7 +9715,8 @@ const J_PAGES = {
       const atPost=f.child&&!f.child.done&&childBeat()?.mid==='mark';
       const hint=atPost?homeHint(goal.x/T,goal.y/T)||goal.hint:goal.hint;
       const here=atStoryReturn();
-      const route=here?'<p>You’re here. Choose Resume story on foot once the area is clear.</p>':FLOOR===1?'<button class="recipeLink" data-story-road>Mark the way back ›</button>':'<p>Return to Floor 1 to pick up the trail.</p>';
+      const route=here&&P.riding&&earlyTrail(f)?'<p>Open Pause and choose Dismount. Once the area is clear, choose Resume story.</p>':
+        here?'<p>You’re here. Choose Resume story on foot once the area is clear.</p>':FLOOR===1?'<button class="recipeLink" data-story-road>Mark the way back ›</button>':'<p>Return to Floor 1 to pick up the trail.</p>';
       return weatherNote()+'<article class="jnow"><small>Eclipse · '+jesc(ageLabel(f))+' · On hold</small><h3>'+jesc(goal.title)+'</h3>'+
         (here&&f.step<=5?'':'<p>Choose Resume story at the return marker'+(place===goal.title?'':' · '+jesc(place))+'.</p>')+route+
         (hint?'<p class="jq">'+jesc(hint)+'</p>':'')+'</article>'+yearNote(f)+winterSupplies(f)+roadsidePages()+memories(f)+keeperNotes(f);
@@ -10187,7 +10188,7 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
   if(held){
     const title=held.title||'Resume story';
     const hint=FLOOR!==1?'Return to Floor 1 to resume the story.':
-      atStoryReturn(held)?'Choose Resume story on foot when the area is clear.':
+      atStoryReturn(held)?(P.riding&&earlyTrail(P.stats.lostForest)?'Open Pause and choose Dismount.':'Choose Resume story on foot when the area is clear.'):
       held.label&&held.label!==title?'Resume at '+held.label+'.':'Return to the story marker.';
     h='<div class="obj trailGoal returnGoal"><b>'+jesc(title)+'</b>'+gps+'</div><small id="storyHint">'+jesc(hint)+'</small>';
   }
