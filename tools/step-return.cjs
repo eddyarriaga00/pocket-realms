@@ -67,15 +67,32 @@ const watch=require('./insert-helper.cjs');
         if(!test.startsWith('old'))await page.locator('#bUse').filter({hasText:b.verb}).tap();
         if(game==='map'){
           if(test!=='oldMap'){
-            await watch(page,wide?0:1,/Which crossing/);
+            await watch(page,wide?0:1,/Which bridge/);
             await title(/two crossings/i);
             await load();
             await title(/two crossings/i);
             assert.equal(await page.evaluate(()=>__game.P.sit?.step),1);
-            assert.match(await panel.innerText(),wide?/night shift/:/dumplings/);
+            assert.match(await panel.innerText(),wide?/miners knocking/:/dumplings/);
             await snap('bridge');
             await watch(page);
             await title(/last ferry/i);
+            if(wide){
+              // Reopen the burning bridge mid-shot, then restore the
+              // completed ferry directly on the reply without a replay.
+              await page.evaluate(async()=>{
+                window.lesson=(await import('./js/eclipse/insert.js')).currentInsert;
+              });
+              await page.waitForFunction(()=>window.lesson()?.id==='ferry'&&window.lesson().t>6);
+              assert.match(await panel.innerText(),/mine bridge/i);
+              await snap('fire');
+              await load();
+              await title(/last ferry/i);
+              await panel.getByText('Skip',{exact:true}).tap();
+              await load();
+              await title(/last ferry/i);
+              assert.match(await panel.locator('button').innerText(),/What about the people/i);
+              assert.equal((await read()).practice.stage.first,'mine');
+            }
             await watch(page);
             await title(/Eleven winters/);
             await panel.getByText('Skip',{exact:true}).tap();

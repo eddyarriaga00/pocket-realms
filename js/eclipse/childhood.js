@@ -553,29 +553,36 @@ function map(api,done){
     bridge=first;
     const mine='“We could hear the miners knocking dust off their boots on this bridge. That’s how we knew they’d made it out.”';
     const home='“At dusk I put a lamp in that window. A girl sold dumplings on the bridge. She saved me the crooked ones.”';
-    const detail=api.memory?'“The rope was still tied to the post.”':api.said?.shore==='ears'?'“That chain you heard today? I used to pull the ferry in with it.”':
-      api.said?.shore==='boat'?'“You asked who burned the ferry. I was there.”':'“That black hull we saw today was the last ferry.”';
+    const detail=api.memory?'The rope was still tied to the post.':api.said?.shore==='ears'?'That chain you heard today? I used to pull the ferry in with it.':
+      api.said?.shore==='boat'?'You asked who burned the ferry. I was there.':'That black hull we saw today was the last ferry.';
     const law='“I lifted the bar and let everyone cross for free. The shogun called it treason. After the war, we carved a new law into the bridge.”';
     const hint=first==='mine'?'“Look for chisel marks by the water.” He draws a little staircase in the flour.':'“Think of the little one. How high can a child step?”';
+    const clue=first==='mine'
+      ?'By the ferry, Elias draws five steps and sets down two grains of rice. “Two children found their own way home.”'
+      :'Elias sets two grains of rice by the ferry. “Two children.” He walks two fingers down five little steps.';
     function light(){
       tell('homeLight','Every road',api.memory?[
-        '“Two children missed the last crossing. Can you work out how they got up the bank?”',hint,'Thunder brings you back to the step. The red thread is still tight.'
-      ]:['“Your mother stood in the window with my lamp. I could see her laughing.”',law,'You know the words. “Every road must carry a stranger home.”'],
-        ()=>done(first),{duration:10,exit:api.memory?'Back to the storm':'Look up at Elias'});
+        'Elias sets two grains of rice by the ferry. “These two missed the boat. How did they get up the bank?”',hint,'Thunder brings you back to the step. The red thread is still tight.'
+      ]:['“Your mother stood in the window with my lamp. I could see her laughing.”',law,clue,
+          'You know the words. “Every road must carry a stranger home.”'],
+        ()=>done(first),{memory:api.memory,duration:api.memory?13:20,
+          cues:api.memory?[[.38,'rustle'],[8.7,'thunder']]:[[.38,'cord'],[1.71,'step'],[2.61,'step'],[3.31,'step'],[10,'rustle'],[15,'bellFar']],exit:api.memory?'Back to the storm':'Look up at Elias'});
     }
     function toll(){
       tell('toll','Eleven winters',[
         '“Only this bridge was left. The lords fought over it for sixty winters. Each traveler had to pay a coin.”',
         '“I came here on a trading ship and became the shogun’s chief magician. For eleven winters he had me collect the toll.”',
         '“One day a mother came with two children and one coin. She put it in my hand and asked me which child she could take across.”'
-      ],light,{exit:'Lift the bar',duration:13});
+      ],light,{exit:'Lift the bar',duration:15,cues:[[.7,'bellFar'],[6,'page'],[10.6,'coin']]});
     }
     function ferry(){
       tell('ferry','The last ferry',[
-        '“One night we heard knocking under the bridge. The miners had broken through to another world. Creatures called shades followed them out.”',
-        '“We burned the bridge by the mine to stop them.”'+detail,
-        '“Our own men burned the ferry. We thought the shades couldn’t follow us across water.”'
-      ],toll,{exit:'“What about the people?”',duration:12});
+        '“One night we heard knocking underground. The miners had dug into another world. The shades followed them out.”',
+        '“We burned the mine bridge to stop them. '+detail+'”',
+        '“Then we set fire to our own ferry. We thought the shades couldn’t cross water.”'
+      ],toll,{exit:'“What about the people?”',duration:15,
+        cues:[[.65,'crack2'],[1.12,'crack2'],[2.05,'shadowGrip'],[5,'torch'],[6.36,'crack'],[7.26,'splash'],
+          [10,'torch'],[11.86,'crack2'],[13.38,'splash'],[14.26,'bellFar']]});
     }
     if(stage?.clip==='homeLight')return light();
     if(stage?.clip==='toll')return toll();

@@ -4,6 +4,7 @@ import * as T from 'three';
 import {makeCharacter,animate} from './character.js';
 import {reach,fist} from './pose.js';
 import {stage,disposeStage} from './chronicle.js';
+import {flourMap} from './flour-map.js';
 import {insertView} from '../eclipse/insert.js';
 
 const pi=Math.PI,step=T.MathUtils.smoothstep;
@@ -66,7 +67,8 @@ function build(shot,look){
     return mesh(p,new T.TubeGeometry(path,Math.max(8,pts.length*5),w,7),c,0,0,0);
   }
   const act=fn=>actions.push(fn);
-  const outdoor=['tinder','notch','watch','snag','brace','escort','soundPost','wellTest','cairn','echo','knot','span','flour','crossing','ferry'].includes(id);
+  const map=['flour','crossing','ferry','toll','homeLight'].includes(id);
+  const outdoor=map||['tinder','notch','watch','snag','brace','escort','soundPost','wellTest','cairn','echo','knot','span'].includes(id);
   const props=group(scene);
   let elevation=outdoor?.38:.74,span=3.12;
   scene.background=new T.Color(outdoor?0x243147:0x180e19);
@@ -75,6 +77,16 @@ function build(shot,look){
   put(new T.DirectionalLight(0x99cfff,1.56),scene,2,3,-3);
   const fire=put(new T.PointLight(0xffb765,8,6,1.65),scene,-1.34,1.75,.84);
   const rim=put(new T.PointLight(0xff713d,3,5,2),scene,1,.7,-1.65);
+  if(map){
+    // A dedicated miniature set avoids building the full forest backdrop,
+    // motes and character rig for every chapter of the telling.
+    scene.background.setHex(0x16101b);
+    box(scene,0x372127,0,-.065,0,14,.13,12);
+    const frame=flourMap({shot,props,keep,fire,rim,camera});
+    return {shot,scene,camera,draw(aspect,gentle){
+      frame(shot.t,aspect,gentle,document.body.classList.contains('hudFocus'));
+    },dispose(){for(const obj of resources)obj.dispose()}};
+  }
   // Fine end-grain, cut marks and old stain along the edges of each board.
   const pad=document.createElement('canvas');pad.width=512;pad.height=128;
   const ctx=pad.getContext('2d');
@@ -410,75 +422,32 @@ function build(shot,look){
         if(lamp||rope)hand.getWorldPosition((lamp||rope).position);
       });
     }
-  }else if(['board','flour','crossing','ferry','toll','homeLight'].includes(id)){
+  }else if(id==='board'){
     elevation=.66;span=3.4;
-    const wall=id==='board',ferry=id==='ferry';
     box(props,oak,0,.09,0,2.93,.18,1.89);
-    box(props,wall?0x5d5146:0xb99775,0,.19,0,2.88,.049,1.83);
-    box(props,wall?0x85614b:0x337895,0,.23,0,.61,.04,1.79);
-    if(!wall)for(let i=0;i<13;i++)for(const s of [-1,1]){
-      const x=s*(.86+.47*Math.cos(i*4.9)),z=-.75+.42*Math.sin(i*7);
-      mesh(props,new T.ConeGeometry(.12,.32+i%3*.09,7),0x264039,x,.39,z);
-    }
-    if(wall){
-      // Keep all seven counters readable while the player decides.
-      box(props,iron,0,.35,-.76,2.78,.28,.17);
-      for(let i=-5;i<=5;i++)box(props,iron,i*.25,.52,-.76,.13,.12,.17);
-    }
-    if(!wall)for(let i=0;i<2;i++){
-      const bridge=group(props,0,.297,i?.4:-.38);
-      for(let j=-4;j<=4;j++)box(bridge,wood,j*.109,0,0,.105,.078,.28);
-      if(id==='flour'||id==='crossing'){
-        const first=Number(opt.houseFirst)===i;
-        act(t=>{bridge.position.y=.297+.8*(1-step(t,first?0:1.6,first?1.51:3.35))});
-      }
-      if(!i&&ferry)act(t=>{bridge.rotation.z=-1.12*step(t,1,2);bridge.position.y=.29-step(t,1,2)});
-    }
-    const cottage=group(props,.99,.22,.39);
-    cottage.visible=!wall;
-    box(cottage,oak,0,.18,0,.47,.36,.44);
-    mesh(cottage,new T.ConeGeometry(.442,.31,4),red,0,.51,0).rotation.y=pi/4;
-    const window=box(cottage,light,0,.197,.226,.11,.15,.02);
-    act(t=>window.visible=t>2.3);
-    if(ferry){
-      const boat=group(props,0,.28,.23);
-      bulb(boat,oak,0,0,0,.145,.086,.26);cyl(boat,ink,0,.2,0,.014,.4);
-      box(boat,paper,.061,.25,0,.129,.19,.01);
-      act(t=>{const u=step(t,2.4,4.1);boat.rotation.z=1.52*u;boat.position.y=.28-.22*u});
-    }
-    if(id==='toll'||id==='homeLight'){
-      const bar=group(props,.36,.43,.56);
-      cyl(bar,brass,0,0,0,.044,.33);
-      box(bar,red,0,.13,-.16,.049,.04,.37);
-      const coin=cyl(props,brass,-.49,.34,.65,.086,.045);
-      ring(coin,gold,0,.024,0,.064,.008);
-      const opens=id==='homeLight';
-      act(t=>bar.rotation.x=opens?step(t,.25,1.84)*1.56:0);
-      for(let i=0;i<3;i++){
-        const grain=bulb(props,paper,0,.4,.39,.047,i===0?.085:.057,.035);
-        act(t=>grain.position.x=-.61-i*.17+(opens?1.32*step(t,.74+i,3.72+i):0));
-      }
-    }
-    if(wall){
-      const n=7;
-      for(let i=0;i<n;i++){
-        const a=group(props,-1.11+.353*i,.24,.61);
-        cyl(a,i>=5?iron:brass,0,.045,0,.104,.09);
-        mesh(a,new T.ConeGeometry(.09,.28,12),i>=5?iron:red,0,.18,0);
-        bulb(a,gold,0,.301,0,.066);
-        act(t=>{
-          const at=i>=5?.41+(i-5)*.61:1.93+i*.43;
-          const u=step(t,at,at+1.07);
-          a.position.y=.25+.11*Math.sin(pi*u);
-          if(i>=5){
-            a.position.y+=.08*u;
-            a.rotation.x=-pi*.5*u;
-          }else if(i<3){
-            a.position.x=-1.11+.353*i+.34*u;
-            a.position.z=.61-.85*u;
-          }
-        });
-      }
+    box(props,0x5d5146,0,.19,0,2.88,.049,1.83);
+    box(props,0x85614b,0,.23,0,.61,.04,1.79);
+    // Keep all seven counters readable while the player decides.
+    box(props,iron,0,.35,-.76,2.78,.28,.17);
+    for(let i=-5;i<=5;i++)box(props,iron,i*.25,.52,-.76,.13,.12,.17);
+    const n=7;
+    for(let i=0;i<n;i++){
+      const a=group(props,-1.11+.353*i,.24,.61);
+      cyl(a,i>=5?iron:brass,0,.045,0,.104,.09);
+      mesh(a,new T.ConeGeometry(.09,.28,12),i>=5?iron:red,0,.18,0);
+      bulb(a,gold,0,.301,0,.066);
+      act(t=>{
+        const at=i>=5?.41+(i-5)*.61:1.93+i*.43;
+        const u=step(t,at,at+1.07);
+        a.position.y=.25+.11*Math.sin(pi*u);
+        if(i>=5){
+          a.position.y+=.08*u;
+          a.rotation.x=-pi*.5*u;
+        }else if(i<3){
+          a.position.x=-1.11+.353*i+.34*u;
+          a.position.z=.61-.85*u;
+        }
+      });
     }
   }else if(id==='cairn'){
     const stones=[];
@@ -684,7 +653,7 @@ function build(shot,look){
   // Use a private rig with the saved hero's face, age and outfit. Never
   // reparent or pose the actor who must resume from the campaign checkpoint.
   const casting=['shaving','pear','knot','snag','seal','wardStrand'].includes(id);
-  const actor=look&&!['tinder','notch','bolt','watch','escort','wellTest','cairn','ferry','soundPost'].includes(id)
+  const actor=look&&!['tinder','notch','bolt','watch','escort','wellTest','cairn','soundPost'].includes(id)
     ?makeCharacter({...look,sword:false,unarmedScene:true},false,true):null;
   const aim=new T.Vector3(),poleDir=new T.Vector3(-1,-.38,-.18);
   let prevTime=0;
@@ -702,7 +671,7 @@ function build(shot,look){
     for(const fn of actions)fn(t,gentle);
     // Reframe at the point of contact and hold the result for the reply.
     const detail=gentle?0:step(t,1.55,2.38)-step(t,3.56,5.5);
-    const reverse=['shaving','seal','snag','wardLab','toll','notes','splint'].includes(id);
+    const reverse=['shaving','seal','snag','wardLab','notes','splint'].includes(id);
     const yaw=gentle?.09:(reverse?-1:1)*(-.29+.48*u+.15*detail);
     const pitch=elevation+(gentle?0:.09*u+.091*detail);
     // Keep the child's head below the title during the walk, including the
@@ -710,8 +679,8 @@ function build(shot,look){
     const maxAspect=id==='escort' ? .85 : id==='watch' ? .82 : 1.34;
     const dist=span*(1-.136*detail)/(.65*Math.min(maxAspect,aspect));
     // Start on the eyes, then cut down to the hands and ease back on the reply.
-    const closeAtStart=!['shaving','seal','register','notes','inkRoom','toll','crossing','span'].includes(id);
-    const holdOnProp=['pear','wardStrand','snag','flour','homeLight','toll','board','knot','vigil','aligned','dispatch','pin','signature','register'].includes(id);
+    const closeAtStart=!['shaving','seal','register','notes','inkRoom','span'].includes(id);
+    const holdOnProp=['pear','wardStrand','snag','board','knot','vigil','aligned','dispatch','pin','signature','register'].includes(id);
     const face=actor&&!gentle&&((closeAtStart&&t<1.18)||(!holdOnProp&&t>shot.duration-1.21));
     if(actor){
       const dt=Math.min(.06,t-prevTime);prevTime=t;
