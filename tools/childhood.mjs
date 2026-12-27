@@ -5,9 +5,26 @@ import {wornArmour} from '../js/eclipse/armour.js';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
-import {keeperPockets,supperPages,homeHint,postCall,bannerMemory,cricketGreeting,cricketCall,lastEvening,followRide,KUMO_RAIL,MARE,BRIDGE, underBridgeCover, chaseMarker, CHILD, prepareChild, childGoal, homecoming, hunterPace, echoSeconds} from '../js/eclipse/childhood.js';
+import {keeperPockets,supperPages,homeHint,postCall,bannerMemory,cricketGreeting,cricketCall,lastEvening,lanternStart,lanternPace,followRide,KUMO_RAIL,MARE,BRIDGE, underBridgeCover, chaseMarker, CHILD, prepareChild, childGoal, homecoming, hunterPace, echoSeconds} from '../js/eclipse/childhood.js';
 
 const ride = CHILD.findIndex(b => b.ride);
+// The keeper must not wait behind a player who beat him to either
+// end of the lantern walk, even with an old save or a stale wait flag.
+for(const b of CHILD.filter(b=>b.lantern&&b.eliasTo)){
+  const [x,y]=b.to,[u,v]=b.eliasTo;
+  const start=lanternStart(b,...b.elias);
+  assert.equal(lanternPace(b,start,x,y,true),'catch');
+  assert.equal(lanternPace(b,start,...b.elias,true),'walk');
+  assert.equal(lanternPace(b,start,460,220,false),'wait');
+  const restored=lanternStart(b,x,y);
+  assert.deepEqual(restored,{x:u,y:v});
+  assert.equal(lanternPace(b,restored,x,y,true),'there');
+  for(let i=0;i<16;i++){
+    const a=i*Math.PI/8,px=x+.99*b.r*Math.cos(a),py=y+.99*b.r*Math.sin(a);
+    assert.equal(lanternPace(b,start,px,py,true),'catch');
+    assert.deepEqual(lanternStart(b,px,py),restored);
+  }
+}
 const hints = CHILD[ride].pts.map(([x,y], i) => {
   const g = childGoal({child:{beat:ride,i}});
   assert.deepEqual([g.x,g.y], [16*x,16*y]);

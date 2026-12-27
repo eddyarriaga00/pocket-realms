@@ -361,11 +361,31 @@ const assert = require('node:assert/strict');
         const d=document.querySelector('#forestScene'),old=d.querySelector('footer button');
         d.querySelector('p').click();old.click();
       });
-      assert.match(await scene.innerText(),/Whenever you need her/);
+      assert.match(await scene.innerText(),/Whistle when you need her/);
       await reload();
-      assert.match(await scene.innerText(),/Whenever you need her/);
+      assert.match(await scene.innerText(),/Whistle when you need her/);
       await scene.locator('footer button').tap();
       assert.equal(await page.evaluate(()=>testRide.state()[0]),beat+1);
+      await page.waitForFunction(()=>__r3.scene.getObjectByName('Elias • road lantern')?.visible);
+      // Outrun the guide while he's waiting at the rail. He must come
+      // to the child before the story can offer the lamp conversation.
+      await page.waitForTimeout(1400);
+      const ready=await page.evaluate(()=>{
+        const {P,childDbg}=__game;
+        const {goal}=childDbg();
+        Object.assign(P,{x:goal.x,y:goal.y});
+        return childDbg().ready;
+      });
+      assert.equal(ready,false);
+      await page.waitForFunction(()=>__game.childDbg().ready);
+      const gap=await page.evaluate(()=>{
+        const {el,goal}=__game.childDbg();
+        return Math.hypot(el.x-goal.x/16,el.y-goal.y/16);
+      });
+      assert.ok(gap<1.4);
+      await page.locator('#bUse').filter({hasText:'Catch up'}).tap();
+      await scene.waitFor();
+      assert.match(await scene.innerText(),/soot/);
       assert.deepEqual(errors,[]);
       console.log('Skipped intro, shore choice, stale taps and both ride reloads passed');
       return;

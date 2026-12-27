@@ -60,7 +60,7 @@ import {stations as forestStations,available as winterAvailable,restoreWinter,wi
 import {keepers,nearKeeper,meetKeeper,keeperNotes,guardReady,courier} from './eclipse/keepers.js';
 import {openIntro} from './eclipse/intro.js';
 import {fieldSignal,timeLeft} from './eclipse/signals.js';
-import {keeperPockets,supperPages,homeHint,postCall,bannerChoices,bannerMemory,cricketCall,cricketGreeting,lastEvening,KUMO_RAIL,followRide,underBridgeCover,chaseMarker,prepareChild,childGoal,homecoming,blanketPace,hunterPace,echoSeconds,CHILD,CHILD_BOUNDS,SCALE as CHILD_SCALE,GAMES as CHILD_GAMES,MARE} from './eclipse/childhood.js';
+import {keeperPockets,supperPages,homeHint,postCall,bannerChoices,bannerMemory,cricketCall,cricketGreeting,lastEvening,KUMO_RAIL,followRide,lanternStart,lanternPace,underBridgeCover,chaseMarker,prepareChild,childGoal,homecoming,blanketPace,hunterPace,echoSeconds,CHILD,CHILD_BOUNDS,SCALE as CHILD_SCALE,GAMES as CHILD_GAMES,MARE} from './eclipse/childhood.js';
 /* chapter boundaries by name, so a new beat never shifts them */
 const CH2_AT=CHILD.findIndex(b=>b.kind==='card'&&b.n===2),CH3_AT=CHILD.findIndex(b=>b.kind==='card'&&b.n===3),GRAVES_AT=CHILD.findIndex(b=>b.graves);
 import {trail,restoreStoryCursor,firstNight,canRememberElias,forestScene,forestHit,forestQuery,wardClutter,clearingClutter,inClearing,objective,practice,inWard,chapterHours} from './eclipse/forest.js';
@@ -9156,6 +9156,9 @@ function drawPeople(){
     let x=ax,y=ay-4*D;
     ux.globalAlpha=Math.min(1,(4-c.range)/.85);
     if(tagBlocked(x-c.half,x+c.half,y-h,y)){
+      // A sideways tag at the rail labels the horse beside Elias.
+      // Wait for headroom instead while he is leading the lantern walk.
+      if(e.name==='Elias'&&childActive()&&childBeat()?.lantern)continue;
       // The quest card can cover the space above a seated speaker.
       const side=ax<W/2?1:-1;
       x+=side*(c.half+23*D);y+=h+18*D;
@@ -9886,7 +9889,7 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
   }
   if(inForestChapter()&&!run){
     const recovering=chapterBag();
-    const qf=recovering?{title:'Recover materials',hint:'Walk over your marker to collect your bag.'}:objective(P.stats.lostForest);
+    const qf=recovering?{title:'Recover materials',hint:'Walk over your marker to collect your bag.'}:guidedObjective(P.stats.lostForest);
     if(qf&&childActive()&&childBeat()?.mid==='mark'&&!recovering)
       qf.hint=homeHint(P.x/T,P.y/T)||qf.hint;
     if(qf&&childActive()&&childBeat()?.tracking&&!recovering){
@@ -12489,7 +12492,25 @@ function forestGoal(){
   const f=P.stats.lostForest;
   if(chapterBag())return grave;
   if(f.step===3||f.step===7)return enemies.find(e=>e.forestShade&&!e.dead)||trail[f.step];
-  return objective(f);
+  return guidedObjective(f);
+}
+// Keep the saved quest landmark fixed. Only the live compass and path
+// lead back to the keeper when he stops to wait for the child.
+function guidedObjective(f){
+  const goal=objective(f);
+  if(!goal||!CH.live||!CH.el||!childActive()||!childBeat()?.lantern||!CH.elTo)return goal;
+  if(CH.wait){
+    goal.x=CH.el.x*T;goal.y=CH.el.y*T;
+    goal.hint='Elias is waiting. Walk toward his lantern.';
+  }else if(childBeat().key==='lamp'&&dist(P,goal)<goal.r*T){
+    const coming=lampApproach();
+    goal.title=coming?'Wait for Elias':'Catch up with Elias';
+    goal.hint=coming?'Stay by the lamp. Elias is on his way.':'Tap Catch up to speak to Elias beside the lamp.';
+  }
+  return goal;
+}
+function lampApproach(){
+  return childBeat()?.key==='lamp'&&CH.el&&CH.elTo&&Math.hypot(CH.el.x-CH.elTo.x,CH.el.y-CH.elTo.y)>.65;
 }
 // Chapter 5 and 7 choices from the screenplay: one thing of Elias's to
 // keep, and what the empty chair was asked every evening.
@@ -12749,6 +12770,7 @@ function playShoreReply(b,c){
 }
 function finishRideScene(b){
   CH.rideEnding=0;
+  document.querySelector('#subs .rideHome')?.remove();
   childScene(b.lines,null,childNext,b.age,'child','rideEnd');
 }
 // The jar stays in the child's hand on the walk to the post.
@@ -12831,6 +12853,21 @@ function childEnter(resuming = false, atLandmark = false){
   { const was=CH.el, near=was&&b.elias&&!b.at&&CH.elAge===b.age&&Math.hypot(was.x-b.elias[0],was.y-b.elias[1])<14;
     CH.el=b.elias?(near?was:{x:b.elias[0],y:b.elias[1]}):null;CH.elVia=near?{x:b.elias[0],y:b.elias[1]}:null;CH.elAge=b.age;CH.elV=near?CH.elV||0:0;
     CH.elTo=b.eliasTo?{x:b.eliasTo[0],y:b.eliasTo[1]}:null; CH.sat=0; CH.elSit=0; CH.wait=0; CH.barkT=6; if(CH.dark){CH.dark=0;lanternDark(0)} if(P.sit&&P.sit.step)P.sit=null; }
+  if(b.lantern&&b.eliasTo){
+    // Never inherit the mounted escort's last position or walk back to
+    // the rail after a reload. Face the guide once, then leave orbit free.
+    CH.el=lanternStart(b,P.x/T,P.y/T);
+    CH.elVia=null;CH.elV=0;
+    // The dismount leaves Kasumi on the child's shoulder. Tie her back
+    // at the rail during the cut, never on a later whistle or a detour.
+    if(!resuming&&b.key==='lamp'&&c.mareAt&&Math.hypot(P.x/T-MARE[0],P.y/T-MARE[1])>.9)
+      delete c.mareAt;
+    if(!part){
+      P.angle=Math.atan2(CH.elTo.y*T-P.y,CH.elTo.x*T-P.x);
+      P.face=faceAngle(P.angle);
+      camRecentre();
+    }
+  }
   // Step round the measuring post instead of crossing the child and lantern
   // on the straight line to Kasumi. Leave a restored walk at its saved stop.
   if(b.mare&&b.eliasTo&&CH.elVia&&c.cut7&&!resuming){
@@ -12997,7 +13034,7 @@ function childReady(){
   if(b.kind==='card'||b.kind==='scene'||b.drill)return false;
   if(b.ride&&(!P.riding||P.mount))return false;
   if(b.tracking)return trackIndex(b,P.stats.lostForest.child,P.x/T,P.y/T)>=0;
-  const g=childGoalPx();if(g&&dist(P,g)<g.r){CH.atGoal=1;return true}CH.atGoal=0;return CH.look!=null;
+  const g=childGoalPx();if(g&&dist(P,g)<g.r){CH.atGoal=1;return !lampApproach()}CH.atGoal=0;return CH.look!=null;
 }
 const childVerb=()=>{const b=childBeat();return b?.tracking&&trackIndex(b,P.stats.lostForest.child,P.x/T,P.y/T)===3?'Watch hare':b?.repel&&CH.wind>0?'Strike echo':b?.hunter&&CH.cry?'Hush':b?.hunter&&CH.warned?'Soothe':CH.look!=null&&!CH.atGoal?(b.look?.[CH.look]?.[5]==='listen'?'Listen':'Look'):b?.kind==='seq'&&b.pts[P.stats.lostForest.child.i||0]?.[3]||b?.verb||'Look'};
 function eveningScene(c){
@@ -13061,7 +13098,7 @@ function childTrack(b,c,index,part){
 function childUse(){
   if(CH.fade||CH.rideEnding||CH.mark||CH.flint||CH.catch||document.getElementById("forestScene"))return;
   const f=P.stats.lostForest,c=f.child,b=childBeat();if(!b)return;
-  if(b.hunter&&!childReady())return;
+  if((b.hunter||b.key==='lamp')&&!childReady())return;
   if(b.repel&&CH.wind>0&&CH.hunter){
     CH.wind=0;CH.counterRest=3;CH.counters++;CH.decoy=null;CH.lastSound=null;
     CH.testing=CH.counters<b.repel&&f.mode!=='hardcore';
@@ -13152,7 +13189,14 @@ function childUse(){
     }
     if(b.shore&&c.i===b.shore.at)return shoreScene(b,c);
     if(b.graves)return burialScene(b,c,c.i||0);
-    const p=b.pts[c.i||0];sfx(b.snd||'ui');if(b.ride&&(c.i||0)+1>=b.pts.length)ride(false); /* he gets down himself this time */chat(b.who===0?'':b.who||'Elias',b.homeTrail&&c.i===1?bridgeMemory(P.stats.lostForest,p[2]):b.homeTrail&&c.i===2?bannerMemory(c,p[2]):p[2],b.who==='You'?'me':b.who===0?'sys':'');{const fa=b.faceAt&&b.faceAt[c.i||0];if(fa){P.angle=Math.atan2(fa[1]*T-P.y,fa[0]*T-P.x);P.face=faceAngle(P.angle);camRecentre()}} /* turn to what he is pointing at */c.i=(c.i||0)+1;delete c.o;CH.fled=0;CH.alert=0;
+    const index=c.i||0,p=b.pts[index],home=b.ride&&index+1===b.pts.length;
+    sfx(b.snd||'ui');
+    if(home)ride(false);
+    const words=b.homeTrail&&index===1?bridgeMemory(f,p[2]):b.homeTrail&&index===2?bannerMemory(c,p[2]):p[2];
+    chat(b.who===0?'':b.who||'Elias',words,home?'rideHome':b.who==='You'?'me':b.who===0?'sys':'');
+    const fa=b.faceAt?.[index];
+    if(fa){P.angle=Math.atan2(fa[1]*T-P.y,fa[0]*T-P.x);P.face=faceAngle(P.angle);camRecentre()}
+    c.i=index+1;delete c.o;CH.fled=0;CH.alert=0;
     if(c.i>=b.pts.length){
       sfx('quest');
       if(b.ride&&b.lines){CH.rideEnding=2.6;save(true);renderUsePrompt()}
@@ -13567,17 +13611,19 @@ function childTick(dt){
   }
   if(CH.par)for(const q of CH.par)if(q.go){q.x+=dt*(q.who==='father'?3.1:2.9);q.y+=dt*.12;if(q.x>q.x0+24)q.gone=1} /* they take the east road, and they are loud about it */ /* what Elias says on the way */
   /* the lantern walk: he will not leave the child in the dark, and says so */
-  let elHold=false;
+  let elHold=false,catchingUp=false;
   if(b.lantern&&CH.el&&CH.elTo&&!CH.sat){
     const gap=Math.hypot(P.x/T-CH.el.x,P.y/T-CH.el.y),left=Math.hypot(CH.elTo.x-CH.el.x,CH.elTo.y-CH.el.y);
-    CH.wait=CH.wait?gap>2.4:gap>3.4; elHold=!!CH.wait&&left>.3;
+    const pace=lanternPace(b,CH.el,P.x/T,P.y/T,CH.wait);
+    CH.wait=elHold=pace==='wait';
+    catchingUp=pace==='catch';
     CH.barkT=(CH.barkT||0)-dt;
     const ahead=left>1.5&&Math.hypot(CH.elTo.x-P.x/T,CH.elTo.y-P.y/T)<left-2.4;
-    if(CH.barkT<=0){
+    if(CH.barkT<=0&&pace!=='there'&&Math.hypot(P.x/T-b.to[0],P.y/T-b.to[1])>=b.r){
       if(CH.wait){const L=gap>11?LANTERN_FAR:LANTERN_WAIT;chat('Elias',L[(CH.barkI=(CH.barkI||0)+1)%L.length]);CH.barkT=gap>11?8:11}
       else if(ahead){chat('Elias',LANTERN_AHEAD[(CH.barkI=(CH.barkI||0)+1)%LANTERN_AHEAD.length]);CH.barkT=14}
     }
-    const dark=Math.max(0,Math.min(1,(gap-4)/7));
+    const dark=elHold?Math.max(0,Math.min(1,(gap-4)/7)):0;
     if(Math.abs(dark-(CH.dark||0))>.04||(!dark&&CH.dark)){CH.dark=dark;lanternDark(dark)}
   }else if(CH.dark){CH.dark=0;lanternDark(0)}
   /* Elias walks to a mark, or keeps a pace behind the child */
@@ -13587,7 +13633,7 @@ function childTick(dt){
     const to=CH.elVia||(b.leadHome?{x:P.x/T+1.3,y:P.y/T+.45}:b.follow?{x:P.x/T-1.3,y:P.y/T-.9}:CH.elTo);
     if(to){const dx=to.x-CH.el.x,dy=to.y-CH.el.y,d=Math.hypot(dx,dy),stop=CH.elVia?.25:b.follow?.9:.08;
       /* he walks. Only when the child has got well ahead does he lengthen his stride, and he eases in and out of every step */
-      const want=d<=stop||elHold?0:Math.min(b.follow?(d>12?3.6:d>5?2.2:1.5):1.5,.35+d*1.6);
+      const want=d<=stop||elHold?0:Math.min(b.follow?(d>12?3.6:d>5?2.2:1.5):catchingUp?2.65:1.5,.35+d*1.6);
       CH.elV=(CH.elV||0)+(want-(CH.elV||0))*Math.min(1,dt*(want>(CH.elV||0)?2.2:5));
       if(d>stop){const s=Math.min(d,CH.elV*dt);CH.el.x+=dx/d*s;CH.el.y+=dy/d*s}else if(CH.elVia)CH.elVia=null}
     else CH.elV=0;
@@ -14653,7 +14699,7 @@ const G3 = {
         dist:(wide?.81:.68)+(this.gentle?0:(1-lift)*.18)+release*.29,
         y:.73+lift*.12-release*(k.injured?.27:.14)}}
     if(b.kind==='seq')return {id:'seq',dist:3.5,pitch:.46,y:.6,k:.6};
-    if(b.kind==='walk'||b.kind==='game')return {id:'walk',dist:3.9,pitch:.2,y:.85,k:.6};
+    if(b.kind==='walk'||b.kind==='game')return {id:'walk',dist:3.9,pitch:b.key==='lamp'?.36:.2,y:.85,k:.6};
     return null;
   },
   get hunt(){return started?HUNT.view():null},

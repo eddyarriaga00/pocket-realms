@@ -8,6 +8,26 @@ const DOOR=[440.5,203.3], LAMP=[440.3,210.2], POST=[441.6,206.6]; const STEP=[44
 // The childhood roams the whole eastern forest, not only the clearing.
 export const CHILD_BOUNDS=[428,132,481,312];
 export const MARE=[444.7,205.1]; /* the hitching rail east of the cottage, where Kasumi grazes */
+// A ride can end anywhere within reach of the rail, with Kumo still on
+// the trail. Pick up the walk on the path side of the horses. Reconstruct
+// progress from the child's position on old saves and landmark returns.
+export function lanternStart(beat,x,y){
+  const [a,b]=beat.elias,[u,v]=beat.eliasTo;
+  if(Math.hypot(x-beat.to[0],y-beat.to[1])<beat.r)return {x:u,y:v};
+  const dx=u-a,dy=v-b,length=Math.hypot(dx,dy);
+  const along=((x-a)*dx+(y-b)*dy)/length;
+  const t=Math.max(0,Math.min(1,(along+.95)/length));
+  return {x:a+t*dx,y:b+t*dy};
+}
+// Only wait for someone who is actually behind. A child who ran past
+// Elias or reached the interaction circle needs him to catch up instead.
+export function lanternPace(beat,el,x,y,waiting){
+  const [u,v]=beat.eliasTo;
+  const left=Math.hypot(u-el.x,v-el.y);
+  if(left<.3)return 'there';
+  if(Math.hypot(x-beat.to[0],y-beat.to[1])<beat.r||Math.hypot(u-x,v-y)<left)return 'catch';
+  return Math.hypot(x-el.x,y-el.y)>(waiting?2.4:3.4)?'wait':'walk';
+}
 // Kumo follows Kasumi's track with room to pass on the return trip.
 export const KUMO_RAIL = [445.6, 206.8];
 export function followRide(elias, trail, x, y, dt, dry) {
@@ -98,7 +118,7 @@ export const CHILD=[
       [444.0,205.6,'Let her stop on her own. Pull, and she will only argue with you.']],
     lines:[['mare','Elias','Kumo comes up beside Kasumi. Elias leans down from the gray’s saddle. “Down you get. Now try this.” He shows you the whistle, two fingers, until you can do it. Kasumi lifts her head every time, even the bad ones.'],
       ['mare','Elias','“Whistle when you need her. Out here, mind you. And before dark. She’s brave, but she’s no fool.” He looks west. “Oh, we should’ve lit the lamp by now.”']]},
-  {cue:'hearth',kind:'walk',age:7,hour:.64,elias:[442.5,206.6],eliasTo:[439.4,209.7],lantern:1,to:[439.9,209.2],r:1.9,verb:'Catch up',title:'Follow Elias to the lamp',landmark:'the wayside lamp',hint:'Follow Elias south to the lamp where the cottage path meets the old road.',
+  {cue:'hearth',kind:'walk',age:7,hour:.64,elias:[442.5,206.6],eliasTo:[439.4,209.7],lantern:1,to:[439.9,209.2],r:1.9,verb:'Catch up',title:'Follow Elias to the lamp',landmark:'the wayside lamp',hint:'Follow his lantern past the woodpile. At the wayside lamp, tap Catch up.',
     say:[[2,'I have lit that lamp every dusk since before you could walk. Rain, snow, the winter I could barely stand.'],[9,'Mind your feet. You have a lace trailing. Again.']],
     look:[[...ROADSIDE.logs,'The woodpile','Split and stacked to the height of his shoulder, bark side up so the rain runs off. He does one row every morning before you wake. You have never once heard the axe.']],
     lines:[['lantern','The wayside lamp','The lamp stands where the cottage path meets the old road. From here the last wheel ruts disappear into the trees. Elias cups a hand behind the glass and rubs a thumb over the soot until the road shows through.'],

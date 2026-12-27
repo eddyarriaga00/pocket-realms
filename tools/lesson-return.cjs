@@ -6,10 +6,10 @@ const assert=require('node:assert/strict');
   const {CHILD}=await import('../js/eclipse/childhood.js');
   const browser=await webkit.launch({executablePath:process.env.WEBKIT});
   try{
-    for(const test of ['bell','flint','tea7','tea12','oldLamp','oldTea','oldAnswer','detour']){
+    for(const test of ['bell','lamp','lampWide','flint','tea7','tea12','oldLamp','oldTea','oldAnswer','detour']){
       if(process.argv.length>2&&!process.argv.slice(2).includes(test))continue;
-      const wide=['tea12','oldLamp','bell'].includes(test);
-      const beat=CHILD.findIndex(b=>test==='bell'?b.drill:test==='flint'||test==='oldLamp'?b.game==='flint':
+      const wide=['tea12','oldLamp','bell','lampWide'].includes(test);
+      const beat=CHILD.findIndex(b=>test.startsWith('lamp')?b.key==='lamp':test==='bell'?b.drill:test==='flint'||test==='oldLamp'?b.game==='flint':
         b.mid==='tea'&&b.age===(test==='tea7'?7:12));
       const b=CHILD[beat];
       const p=await browser.newPage({viewport:wide?{width:640,height:435}:{width:435,height:640},
@@ -78,6 +78,32 @@ const assert=require('node:assert/strict');
           await next();
           await p.waitForFunction(n=>!__game.room.inside&&__game.P.stats.lostForest.child.beat===n,beat+2);
           assert.equal((await state()).ageNow,12);
+        }else if(b.key==='lamp'){
+          // A reload at the destination used to leave Elias up by the
+          // horses despite an active interaction and a zero-metre goal.
+          await p.waitForFunction(()=>window.__r3?.scene.getObjectByName('Elias • road lantern')?.visible);
+          await p.waitForTimeout(750);
+          const view=await p.evaluate(()=>{
+            const {el}=__game.childDbg();
+            const keeper=__r3.nearPeople.find(c=>c.actor.name==='Elias');
+            return [el.x,el.y,!!keeper&&__r3.projectHead(keeper)];
+          });
+          assert.deepEqual(view,[...b.eliasTo,true]);
+          await shot('arrival');
+          await use('Catch up');
+          await next();
+          await load();
+          await p.waitForSelector('#forestScene[open]');
+          assert.match(await p.innerText('#forestScene'),/lace/);
+          while(!await p.locator('#forestScene.choice').count())await next();
+          await p.locator('#forestScene footer button').nth(wide?1:0).tap();
+          await p.waitForFunction(()=>__game.P.stats.lostForest.child.dialogue?.part==='answerReply');
+          await load();
+          assert.equal((await state()).said.lamp,wide?'why':'far');
+          await next();
+          await p.waitForFunction(n=>__game.P.stats.lostForest.child.beat===n,beat+1);
+          await p.waitForSelector('#bUse.hot');
+          assert.match(await p.innerText('#bUse'),/Light/);
         }else if(b.game==='flint'){
           if(test==='flint'){
             await use('Light');

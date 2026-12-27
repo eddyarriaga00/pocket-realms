@@ -4296,7 +4296,12 @@ export async function createR3D(G) {
             ride:true,aerial:'ride',lift:.88+kumo.spine.position.y*.56,
             snap:40,height:elias.height,still:true,always:true
           });
-        }else person(elias,elias.look,x,y,c.eliasSit?0:null,dt,{idleYaw:keeperPet&&thanks>=1.5?Math.atan2(keeperPet.pose.x*TS-x,keeperPet.pose.z*TS-y):Math.atan2(P.x-x,P.y-y),snap:6,height:elias.height,seated:!!c.eliasSit,still:!!c.eliasSit,alt:c.eliasSit?STEP_SIT:0,always:true,house:!!c.indoors,chore:thanks<1.5?{work:'thanks',beat:thanks}:keeperPet?{work:'petWelcome',beat:t}:c.waveHome>0&&c.waveHome<=1.8?{work:'greet',beat:1.8-c.waveHome}:c.lantern&&!c.eliasSit?{work:'lantern',beat:t}:null});}
+        }else person(elias,elias.look,x,y,c.eliasSit?0:null,dt,{idleYaw:keeperPet&&thanks>=1.5?Math.atan2(keeperPet.pose.x*TS-x,keeperPet.pose.z*TS-y):Math.atan2(P.x-x,P.y-y),snap:6,height:elias.height,seated:!!c.eliasSit,still:!!c.eliasSit,alt:c.eliasSit?STEP_SIT:0,always:true,house:!!c.indoors,chore:thanks<1.5?{work:'thanks',beat:thanks}:keeperPet?{work:'petWelcome',beat:t}:c.waveHome>0&&c.waveHome<=1.8?{work:'greet',beat:1.8-c.waveHome}:c.lantern&&!c.eliasSit?{work:'lantern',beat:t}:null});
+        if(c.lantern&&!c.eliasSit&&!c.flint&&!c.indoors){
+          const keeper=chars.get(elias)?.ch;
+          if(keeper?.root.visible)lampHand=keeper.bones['DEF-handL'];
+        }
+      }
       if(c.cast&&!G.indoor)for(const a of c.cast){const A=kin(a.who,c.kin||1),x=a.x*TS,y=a.y*TS;
         person(A,A.look,x,y,null,dt,{always:true,idleYaw:Math.atan2(P.x-x,P.y-y),snap:5,height:A.height,chore:a.baby?{work:'cradle',beat:t}:null});babyOn(chars.get(A),!!a.baby);}
       if(c.tea?.cord&&c.indoors&&roomFx?.teaSet){
