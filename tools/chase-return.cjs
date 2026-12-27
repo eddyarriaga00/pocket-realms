@@ -66,7 +66,11 @@ const base=process.env.BASE||'http://127.0.0.1:8247';
     assert.equal(resume.wood,7);assert.equal(resume.berries,'passed');
     assert.equal(resume.xp,old.xp);
     await p.keyboard.down('w');
-    await wait('watch');await p.keyboard.up('w');await p.waitForTimeout(450);await shot('safe');
+    await wait('watch');await p.keyboard.up('w');
+    // A two-knock head start can leave the Hunter *behind the camera*
+    // for the first second. Check only once it has reached the banners.
+    await p.waitForFunction(()=>__game.hunt.state.h.y/16<218.9);
+    await shot('safe');
     assert.equal((await read()).banners,true);
     // The Hunter must leave the view clear, but still be there if we turn.
     const cloak=()=>p.evaluate(()=>{
