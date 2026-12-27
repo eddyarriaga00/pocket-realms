@@ -63,7 +63,7 @@ import {fieldSignal,timeLeft} from './eclipse/signals.js';
 import {keeperPockets,supperPages,homeHint,postCall,bannerChoices,bannerMemory,cricketCall,cricketGreeting,lastEvening,KUMO_RAIL,followRide,lanternStart,lanternPace,underBridgeCover,chaseMarker,prepareChild,childGoal,homecoming,blanketPace,hunterPace,echoSeconds,CHILD,CHILD_BOUNDS,SCALE as CHILD_SCALE,GAMES as CHILD_GAMES,MARE} from './eclipse/childhood.js';
 /* chapter boundaries by name, so a new beat never shifts them */
 const CH2_AT=CHILD.findIndex(b=>b.kind==='card'&&b.n===2),CH3_AT=CHILD.findIndex(b=>b.kind==='card'&&b.n===3),GRAVES_AT=CHILD.findIndex(b=>b.graves);
-import {trail,restoreStoryCursor,firstNight,canRememberElias,forestScene,forestHit,forestQuery,wardClutter,clearingClutter,inClearing,objective,practice,inWard,chapterHours} from './eclipse/forest.js';
+import {trail,restoreStoryCursor,firstNight,canRememberElias,forestScene,sceneSeconds,forestHit,forestQuery,wardClutter,clearingClutter,inClearing,objective,practice,inWard,chapterHours} from './eclipse/forest.js';
 import { drawInterior } from './indoor-map.js';
 import { storage } from './containers.js';
 import { fieldKit, recoveryCount } from './field-kit.js';
@@ -14237,7 +14237,7 @@ function showForest(){
           id:'ferryNote',action:'Fold the page',
           lines:[page.result==='steps'?
             ['shoreNote','For Amelia','Five steps. You copy each one in charcoal. Even the smallest child could climb them alone.']:
-            ['shoreNote','For Daniel','You draw the post and the tide mark. When the water drops below that line, the children can cross.']]
+            ['shoreNote','For Daniel','You sketch the ferry post for Daniel. When the water drops below that pale line, all five steps are clear.']]
         }:{
           id:palm?'marePalm':'mareHum',action:'Take the reins',
           lines:[palm?['mare','Kasumi','You hold your hand still, the way Elias showed you. This time she comes to you.']:
@@ -14668,7 +14668,8 @@ const G3 = {
     if(sc?.action==='firstMeal')return sc;
     if(sc?.memory||sc?.bolt||sc?.action==='supper'||sc?.action==='jarSong'||sc?.action==='burr'||sc?.action==='arrival'||sc?.action==='cart'||sc?.action==='splint'||sc?.action==='steady')return sc;
     if(sc?.id==='cine-birches'||sc?.id==='last-seal'||sc?.id==='birch-return'||!sc||!page?.dataset.shot||STUDIO||globalThis.__camOverride)return sc;
-    const seconds=sc.elapsed??(performance.now()-page.pageStart)/1000;
+    const seconds=sc.elapsed??(sc.action==='ferry'||sc.action==='stitches'
+      ? sceneSeconds(page) : (performance.now()-page.pageStart)/1000);
     if(sc.action==='admission'){
       if(!page.knocks&&sc.cue!=null&&seconds>=sc.cue){
         page.knocks=1;
@@ -14812,7 +14813,7 @@ const G3 = {
     }
     if(page?.memory&&ROOM.chapter==='keeperHome'){
       const frame=cottageView(page.memory,page.pageIndex,page.afterBreach);
-      if(frame)return {id:'cottage-'+frame,memory:frame,returning:page.afterBreach,elapsed:(performance.now()-page.pageStart)/1000};
+      if(frame)return {id:'cottage-'+frame,memory:frame,returning:page.afterBreach,elapsed:sceneSeconds(page)};
     }
     if(page?.roomShot&&ROOM.chapter){
       const shot=page.roomShot;
@@ -14952,7 +14953,7 @@ const G3 = {
       }
       if(page.scenePart==='railHome'||page.scenePart==='mareCare'||page.scenePart==='marePalm'||page.scenePart==='mareHum'){
         const at=waitingMare(P.stats.lostForest);
-        if(at)cs=railShot(page.scenePart,page.pageIndex,(performance.now()-page.pageStart)/1000,at,this.gentle,page.callMare);
+        if(at)cs=railShot(page.scenePart,page.pageIndex,sceneSeconds(page),at,this.gentle,page.callMare);
         if(cs?.action==='comeHome'){
           const beat=cs.elapsed>2.04?4:cs.elapsed>1.36?3:cs.elapsed>.82?2:cs.elapsed>.31?1:0;
           if(beat>page.knocks){page.knocks=beat;sfx(beat===4?'mareBreath':'hoof')}
@@ -14968,7 +14969,7 @@ const G3 = {
       }
       const mare=page.scenePart==='mareWater'&&waitingMare(P.stats.lostForest);
       if(mare){
-        cs=springShot(page.pageIndex,(performance.now()-page.pageStart)/1000,mare,SET.calm||SET.reduceMotion);
+        cs=springShot(page.pageIndex,sceneSeconds(page),mare,SET.calm||SET.reduceMotion);
         if(cs.action==='knock'){
           const beat=cs.elapsed>.79?2:cs.elapsed>.31?1:0;
           if(beat>(page.knocks||0)){page.knocks=beat;sfx('hoof')}

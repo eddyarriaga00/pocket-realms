@@ -342,10 +342,10 @@ export function ferryLanding(){
     for(let j=0;j<6;j++){
       const u=x-.102+.039*j+.006*Math.sin(i+j);
       const v=z+.305+.024*Math.cos(j*2+i);
-      const dx=.017+.018*Math.sin(i*5+j);
-      const a=[u-.009,y+.002,v],b=[u+.007,y+.002,v+.005];
-      const end=[u+dx,y+.002,v-.071-.038*Math.cos(j*2.1+i)];
-      face(a,b,end,0x312c2b,1);
+      const dx=.012+.009*Math.sin(i*5+j);
+      const a=[u-.006,y+.002,v],b=[u+.005,y+.002,v+.004];
+      const end=[u+dx,y+.002,v-.049-.017*Math.cos(j*2.1+i)];
+      face(a,b,end,0x4e443e,1);
       face(b,[u+.012,y+.002,v],end,0xceb998,.9);
     }
     for(let j=0;j<19;j++){
@@ -375,8 +375,12 @@ export function ferryLanding(){
   // The rope is frayed where it meets the tide. Keep its fibres and
   // circling wet line distinct from the fresh charcoal on the page.
   const post=[.29,-.08,-.65];
-  rod(post,[.26,1.01,-.71],.096,'#64493a',.082,10);
-  rod([.26,1.01,-.71],[.258,1.016,-.712],.081,'#a18058',.08,10);
+  // The dark water stain and pale salt line are the mark copied for Daniel.
+  const wet=[.28,.28,-.67],salt=[.279,.3,-.671];
+  rod(post,wet,.096,'#3d3031',.092,10,true);
+  rod(wet,salt,.092,'#c4ac84',.092,10,true);
+  rod(salt,[.26,1.01,-.71],.092,'#64493a',.082,10,true);
+  rod([.26,1.01,-.71],[.2598,1.016,-.7103],.082,'#a18058',.08,10);
   for(let i=0;i<6;i++)place(new T.TorusGeometry(.101,.021,4,10).rotateX(1.51),i%2?'#c49c6d':'#9e784f',.269,.62+.038*i,-.696);
   rod([.2,.8,-.62],[.16,.44,-.53],.02,'#af8655');
   for(let i=0;i<5;i++)rod([.16,.44,-.53],[.117+i*.021,.367-.013*(i%2),-.51],.005,'#c19768',.003);
@@ -779,7 +783,7 @@ export function ferryNotebook(){
   }
   const stair=stroke(steps);
   const tide=stroke([[-.086,.081],[-.082,-.067],[-.053,-.075],[-.042,-.064],[-.045,.078],
-    [-.061,.078],[-.062,.013],[-.086,.01],[-.046,.009],[-.022,-.001],[0,.014],
+    [-.086,.081],[-.086,.01],[-.046,.009],[-.022,-.001],[0,.014],
     [.022,-.004],[.043,.012],[.067,-.006],[.092,.011]]);
   const stick=new T.Mesh(new T.CylinderGeometry(.009,.004,1,6).translate(0,.5,0),
     new T.MeshLambertMaterial({color:0x332829}));

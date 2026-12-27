@@ -78,6 +78,12 @@ for(const [firstBridge,clue] of [['mine',/chisel/],['home',/stride/],[undefined,
   assert.equal(stop.id,'wreck');
   assert.equal(stop.lines.length,2);
   assert.match(stop.lines[1][2],clue);
+  if(firstBridge)assert.match(stop.lines[0][2],/two grains of rice/);
+  else{
+    // A storm shortcut can reach the wreck without ever seeing the flour map.
+    assert.doesNotMatch(stop.lines.flat().join(' '),/Elias|the children|his map/);
+    assert.match(stop.lines[1][2],/cross on foot/);
+  }
   assert.deepEqual(stop.choices.map(c=>c[0]),['steps','tide']);
 }
 

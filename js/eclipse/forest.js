@@ -407,6 +407,16 @@ const voices=new Map([
   ['Amelia’s diagram','amelia'],['Leo','leo'],['Lily','lily'],
   ['Aetheris · Examiner Sen','sen'],['Examiner Sen','sen']
 ]);
+// Use the same visible time for the gesture, sound and automatic cut.
+// A suspended WebKit tab can resume without a single background frame.
+export function sceneSeconds(page){
+  const now=performance.now();
+  const dt=(now-(page.lastFrame??page.pageStart))*.001;
+  page.lastFrame=now;
+  if(!document.hidden)page.visibleTime+=Math.max(0,Math.min(.1,dt));
+  return page.visibleTime;
+}
+
 export function forestScene(state,finish,save,part=trail[state.step],avatar,gentle=false,direction=part){
   const d=document.createElement('dialog');
   d.id='forestScene';
@@ -617,6 +627,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
     d.classList.toggle('cine',cine);
     d.classList.toggle('live',cine);
     d.pageStart=performance.now();
+    d.visibleTime=0;d.lastFrame=null;
     d.pageIndex=state.line;d.pageTitle=title;
     // Only the current shot can call for steel. A memory may open at
     // the same quest step, and a reload can start on any page.
@@ -773,8 +784,12 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
   // Silent single-shot replies play through or accept a fresh skip.
   // Never advance a question or a different scene after an interruption.
   if(part.seconds&&part.lines.length===1&&!part.choices){
-    const timer=setTimeout(()=>{if(active())advance()},part.seconds*1000);
-    d.addEventListener('close',()=>clearTimeout(timer),{once:true});
+    function tick(){
+      if(!active())return;
+      if(sceneSeconds(d)>=part.seconds&&!document.hidden)advance();
+      else requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
   }
 }
 

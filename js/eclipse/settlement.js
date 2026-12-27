@@ -23,8 +23,8 @@ const path=stop('eastTrack',461.6,210.2,'Track','The deer path',
   ],null,'Follow the cloth');
 const ferry=stop('wreck',472.2,217.2,'Survey','The burned ferry',
   'Follow the southeast trail to the beach. Leave Kasumi on the sand. The wreck is visible from shore.',[
-    ['river','The far bank','The ferry’s burnt rope is still tied to the post. It never made the crossing. As the tide goes out, a row of little steps appears in the rock.'],
-    ['river','At low tide','Five steps, each low enough for a child to climb. The children must have walked across at low tide. You take a piece of charcoal from the wreck.']
+    ['river','The far bank','The burnt rope still hangs from the ferry post. As the tide falls, a ledge appears beneath it. Then another.'],
+    ['river','At low tide','Five steps cut into the bank, each low enough for a child. Even after the ferry burned, people could cross on foot at low tide. You take some charcoal from the wreck.']
   ],[['steps','Copy the steps for Amelia'],['tide','Mark the tide for Daniel']]);
 const returnRoad=stop('railHome',444.7,205.1,'Groom','Bring Kasumi back',
   'Ride back west. Get down at the rail and brush the salt from her coat.',[

@@ -90,6 +90,28 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
             });
           });
           assert.ok(layout,'Keep captions above the controls and inside the viewport');
+          if(ferry){
+            // The fifth step and the crouching reader share the frame.
+            const checkLanding=async()=>{
+              const points=await p.evaluate(async()=>{
+                for(let i=0;i<5;i++)await new Promise(requestAnimationFrame);
+                const {T,chars,camera,scene}=__r3;
+                const hero=chars.get(__game.P).ch.bones;
+                const last=scene.getObjectByName('Ferry landing • five low steps');
+                return [hero['DEF-head'].getWorldPosition(new T.Vector3()),
+                  hero['DEF-hips'].getWorldPosition(new T.Vector3()),
+                  last.localToWorld(new T.Vector3(1.3,-.13,.35))].map(v=>v.project(camera).toArray());
+              });
+              assert.ok(points.every(([x,y,z])=>Math.abs(x)<.9&&y>-.22&&y<.78&&Math.abs(z)<1),JSON.stringify(points));
+            };
+            await checkLanding();
+            if(size){
+              await p.setViewportSize({width:390,height:844});
+              await checkLanding();
+              await p.setViewportSize(size);
+              await checkLanding();
+            }
+          }
           if(id==='lastSupper'){
             // Both the interrupted reply and its cold restore must bring
             // back the finished drawing without requiring another choice.
@@ -121,8 +143,32 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
           if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/held-'+id+'-'+(size?'portrait':'wide')+'.png'});
         }
         await p.locator('#forestScene footer button').nth(ferry?1:0).tap();
-        if(ferry)await p.waitForFunction(()=>__game.P.stats.lostForest.seen.wreck==='tide');
-        else await p.waitForFunction(n=>__game.P.stats.lostForest.child.beat===n,beat+1);
+        if(ferry){
+          await p.waitForFunction(()=>__game.P.stats.lostForest.seen.wreck==='tide'&&__game.G3.storyCam?.ink>0);
+          const drawing=await p.evaluate(()=>{
+            Object.defineProperty(document,'hidden',{value:true,configurable:true});
+            document.dispatchEvent(new Event('visibilitychange'));
+            return __game.G3.storyCam.ink;
+          });
+          // Longer than the entire reaction. Keep the tip on its last stroke.
+          await p.waitForTimeout(4750);
+          assert.equal(await p.evaluate(()=>{
+            const ink=__game.G3.storyCam?.ink;
+            delete document.hidden;
+            document.dispatchEvent(new Event('visibilitychange'));
+            return ink;
+          }),drawing);
+          await p.waitForFunction(()=>__game.G3.storyCam?.ink>=1);
+          await p.waitForSelector('#forestScene',{state:'detached'});
+          const head=await p.evaluate(async()=>{
+            await new Promise(requestAnimationFrame);
+            const {chars,T,camera}=__r3;
+            return chars.get(__game.P).ch.bones['DEF-head'].getWorldPosition(new T.Vector3()).project(camera).toArray();
+          });
+          assert.ok(Math.abs(head[0])<.5&&Math.abs(head[1])<.5,'Return to the player after the sketch '+head);
+          await p.waitForSelector('#quest:has-text("Bring Kasumi back")');
+          assert.equal((await read()).dawn.trust.Daniel,1);
+        }else await p.waitForFunction(n=>__game.P.stats.lostForest.child.beat===n,beat+1);
         assert.deepEqual(await p.evaluate(()=>[__game.P.lvl,__game.P.inv.wood,JSON.parse(render_game_to_text()).failures]),[5,7,0]);
         assert.deepEqual(errors,[]);
         console.log(id,'detour, rotation, reply and continuation passed');

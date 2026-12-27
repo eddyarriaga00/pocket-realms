@@ -130,6 +130,21 @@ const { webkit } = require('playwright'),
     await spot(11.98,4.29);await snap('resume-bed');
     await tap('Resume');
     await p.waitForSelector('#forestScene:has-text("watching me")');
+    // The cut across the room should wait for the reader on a suspended phone.
+    const pausedAt=await p.evaluate(()=>{
+      Object.defineProperty(document,'hidden',{value:true,configurable:true});
+      document.dispatchEvent(new Event('visibilitychange'));
+      return __game.G3.storyCam.elapsed;
+    });
+    await p.waitForTimeout(450);
+    const held=await p.evaluate(()=>{
+      const elapsed=__game.G3.storyCam.elapsed;
+      delete document.hidden;
+      document.dispatchEvent(new Event('visibilitychange'));
+      return elapsed;
+    });
+    assert.equal(held,pausedAt);
+    await p.waitForFunction(t=>__game.G3.storyCam.elapsed>t+.1,held);
     await snap('resumed-pillow');
     await next();
     const kept=await saved();
