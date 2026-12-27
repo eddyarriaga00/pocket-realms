@@ -48,6 +48,8 @@ const { webkit } = require('playwright');
     if(focus) await p.tap('#bFocus');
     async function audit(stage) {
       for (const [width, height] of [
+        [435, 640],
+        [640, 435],
         [669, 951],
         [951, 669],
         [669, 867],
@@ -65,7 +67,7 @@ const { webkit } = require('playwright');
         await p.waitForTimeout(450);
         await p.screenshot();
         await p.waitForTimeout(250);
-        const data = await p.evaluate(() => {
+        const data = await p.evaluate(async () => {
           const use = document.querySelector('#bUse');
           use.classList.remove('idle');
           use.classList.add('hot');
@@ -90,7 +92,8 @@ const { webkit } = require('playwright');
           more.innerHTML = '<button>Remember</button><button>Talk</button>';
           if (!document.querySelector('#subs .line'))
             document.getElementById('subs').innerHTML =
-              '<div class="line">Elias: Cross the bridge and follow the lanterns. I will meet you at the gate.</div>';
+              '<div class="line in"><b>Elias</b> Cross the bridge and follow the lanterns. I will meet you at the gate.</div>';
+          await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())));
           const block = [];
           for (const x of [0.48, 0.5, 0.52])
             for (const y of [0.42, 0.5, 0.55]) {
@@ -151,7 +154,16 @@ const { webkit } = require('playwright');
             });
           const clashes = block;
           if (document.body.classList.contains('hudFocus')) {
-            for(const id of ['mini','quest','pframe','clock','bossbar','inv'])
+            const quest=document.getElementById('quest'), rect=quest.getBoundingClientRect();
+            if(document.body.classList.contains('forestPath') || quest.textContent.trim()){
+              if(!pack.some(([id])=>id==='quest') || rect.left>64 || rect.top>64 ||
+                quest.scrollWidth>quest.clientWidth+1 ||
+                document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2)?.closest('#quest')!==quest)
+                clashes.push('objective hidden, misplaced or blocked');
+              if(document.body.classList.contains('forestPath') &&
+                !quest.querySelector('.gps')?.getClientRects().length) clashes.push('missing bearing');
+            }else if(rect.height) clashes.push('empty quest');
+            for(const id of ['mini','pframe','clock','bossbar','inv'])
               if(document.getElementById(id).getClientRects().length) clashes.push(id+' still visible');
             for(const id of ['bFocus','bPhone','bAtk']) {
               const el=document.getElementById(id),r=el.getBoundingClientRect();
@@ -269,7 +281,7 @@ const { webkit } = require('playwright');
     assert.deepEqual(err, []);
     if (failures.length) console.log(JSON.stringify(failures));
     assert.equal(failures.length, 0);
-    console.log('32 WebKit layouts passed, story and free roam, both hands',focus?'focus':'full HUD');
+    console.log('40 WebKit layouts passed, story and free roam, both hands',focus?'focus':'full HUD');
   } finally {
     await b.close();
   }

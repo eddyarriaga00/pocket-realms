@@ -159,8 +159,9 @@ const { webkit } = require('playwright'),
         await p.evaluate((left) => setHand(left), left);
         for (const focus of [false, true]) {
           await p.waitForTimeout(270);
-          const result = await p.evaluate(() => {
+          const result = await p.evaluate(async () => {
             document.querySelector('#subs').innerHTML='<div class="line in"><b>Bram</b> The register is full. Find me at the shop first.</div>';
+            await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())));
             const elems = [
               ...document.querySelectorAll(
                 '#btns>button:not(.idle),#useMore.on,#zoomPill,#bPhone,#bFocus,#bEat,#bTonic,#bBoard,#hbW,#quest,#mini,#pframe,#clock,#subs',

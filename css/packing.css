@@ -5,9 +5,16 @@
 }
 
 body.phone-on #bFocus { visibility:hidden }
-/* Focus keeps the world, dialogue and input live. Move the two utility
-   buttons below the resting stick so the entire skyline is clear. */
-body.hudFocus #hud > :is(.tl,#bossbar,#inv,#zoomPill,#hbName),
+/* Keep the real journal target and its live bearing in the same corner
+   for either hand. Story beats still control when the quest is available. */
+body.hudFocus #hud > .tl {
+  left:calc(var(--sl) + 8px);right:auto;top:calc(var(--st) + 8px);
+  width:min(60vw,240px);
+}
+body.hudFocus #hud > .tl > :not(#quest),
+body.hudFocus #hud #quest:empty,
+body.hudFocus #hud #quest .nq:not(:first-child),
+body.hudFocus #hud > :is(#bossbar,#inv,#zoomPill,#hbName),
 body.hudFocus #hud > .tr > :not(.hudTools),
 body.hudFocus :is(#combo,#styleBox,#siteBanner,#bPhone .dot) {display:none!important}
 body.hudFocus #hud > .tr {

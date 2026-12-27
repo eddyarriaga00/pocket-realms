@@ -1687,7 +1687,7 @@ main.previewSystem{
 /* Keep the middle of the camera clear when an interaction appears. Anchor
    the bestiary and meditation to the map instead of the moving prompt. */
 @media (pointer:coarse) {
-  body.termHud #hotbar #hbW {
+  body:is(.termHud,.forestPath:where(.hudFocus)) #hotbar #hbW {
     min-width:0;overflow-x:auto;scrollbar-width:none;
     padding:10px 3px 4px;margin:-10px -3px -4px;
     overscroll-behavior:contain;touch-action:pan-x;
@@ -1704,7 +1704,7 @@ main.previewSystem{
   }
   /* Focus used to put both escape buttons underneath the weapon scroller.
      Reserve the outer column on the movement side for all four utilities. */
-  body.r3d.termHud.hudFocus {
+  body.r3d:is(.termHud,.forestPath:where(:not(.beforeSword))).hudFocus {
     & #hud .hudTools{flex-direction:column}
     & #hotbar{
       --reserve:8px;
@@ -1713,6 +1713,8 @@ main.previewSystem{
       margin-inline:auto;transform:none;
     }
     &.lefty #hotbar{left:calc(var(--sl) + var(--reserve));right:calc(var(--sr) + 64px)}
+  }
+  body.r3d.termHud.hudFocus {
     &:not(.driving,.gullRock,.building) #btns :is(#bMed,#bBeast) {
       inset:auto auto calc(var(--sb) + 104px) calc(var(--sl) + 13px);
     }
@@ -1723,7 +1725,7 @@ main.previewSystem{
   }
 }
 @media (pointer:coarse) and (min-width:560px),(pointer:coarse) and (orientation:landscape){
-  body.r3d.termHud.hudFocus #hotbar{--reserve:214px}
+  body.r3d:is(.termHud,.forestPath).hudFocus #hotbar{--reserve:214px}
 }
 @media (pointer:coarse) and (orientation:portrait) and (max-height:675px){
   body.r3d.termHud:not(.hudFocus,.driving,.gullRock,.building) #hud #btns:not(.notchChoice) {
@@ -1740,8 +1742,8 @@ main.previewSystem{
   body.r3d.termHud.lefty #zoomPill{left:calc(var(--sl) + min(56vw,212px) + 12px);right:auto;top:calc(var(--st) + 8px);transform:none}
 }
 @media (pointer:coarse) and (orientation:landscape) and (max-height:500px){
-  body.r3d.termHud.hudFocus #hotbar{--reserve:306px}
-  body.r3d.termHud.hudFocus #hotbar .hbi{width:38px}
+  body.r3d:is(.termHud,.forestPath).hudFocus #hotbar{--reserve:306px}
+  body.r3d:is(.termHud,.forestPath).hudFocus #hotbar .hbi{width:38px}
 }
 @media (pointer:coarse) and (orientation:landscape) {
   body.r3d.termHud:not(.hudFocus) {
@@ -1917,27 +1919,27 @@ body.r3d.termHud:not(.contrast) #hud {
 /* Count only whole weapons in the space left after food, tonic and safe
    areas. Selection lifts the slot without shifting the other touch targets. */
 @media (pointer:coarse){
-  body.termHud #hotbar #hbW:not(:empty) {
+  body:is(.termHud,.forestPath:where(.hudFocus)) #hotbar #hbW:not(:empty) {
     container:gear / inline-size;
     position:relative;box-sizing:border-box;width:calc(var(--gear-count,4)*46px + 2px);
     scroll-padding-inline:3px;
     &:not(.sliding){scroll-snap-type:x mandatory}
   }
-  body.termHud #hotbar #hbW:is(.moreLeft,.moreRight) + .hbsep {
+  body:is(.termHud,.forestPath:where(.hudFocus)) #hotbar #hbW:is(.moreLeft,.moreRight) + .hbsep {
     &::before,&::after{position:absolute;bottom:12px;font:700 20px/1 var(--book);text-shadow:0 1px 3px black;color:#ffdfa7;pointer-events:none}
   }
-  body.termHud #hotbar #hbW.moreLeft + .hbsep::before {content:'‹';left:-9px}
-  body.termHud #hotbar #hbW.moreRight + .hbsep::after {content:'›';margin-left:-4px}
-  body.termHud #hotbar #hbW .hbs {
+  body:is(.termHud,.forestPath:where(.hudFocus)) #hotbar #hbW.moreLeft + .hbsep::before {content:'‹';left:-9px}
+  body:is(.termHud,.forestPath:where(.hudFocus)) #hotbar #hbW.moreRight + .hbsep::after {content:'›';margin-left:-4px}
+  body:is(.termHud,.forestPath:where(.hudFocus)) #hotbar #hbW .hbs {
     --slots:min(6,var(--gear-count,4));
     width:calc((100% + 4px) / var(--slots) - 4px);height:42px;
     scroll-snap-align:start;transition-property:transform,box-shadow,filter;
   }
-  @container gear (width < 248px){body.termHud #hotbar #hbW .hbs{--slots:min(5,var(--gear-count,4))}}
-  @container gear (width < 206px){body.termHud #hotbar #hbW .hbs{--slots:min(4,var(--gear-count,4))}}
-  @container gear (width < 164px){body.termHud #hotbar #hbW .hbs{--slots:min(3,var(--gear-count,4))}}
-  @container gear (width < 122px){body.termHud #hotbar #hbW .hbs{--slots:min(2,var(--gear-count,4))}}
-  @container gear (width < 80px){body.termHud #hotbar #hbW .hbs{--slots:1}}
+  @container gear (width < 248px){body:is(.termHud,.forestPath:where(.hudFocus)) #hotbar #hbW .hbs{--slots:min(5,var(--gear-count,4))}}
+  @container gear (width < 206px){body:is(.termHud,.forestPath:where(.hudFocus)) #hotbar #hbW .hbs{--slots:min(4,var(--gear-count,4))}}
+  @container gear (width < 164px){body:is(.termHud,.forestPath:where(.hudFocus)) #hotbar #hbW .hbs{--slots:min(3,var(--gear-count,4))}}
+  @container gear (width < 122px){body:is(.termHud,.forestPath:where(.hudFocus)) #hotbar #hbW .hbs{--slots:min(2,var(--gear-count,4))}}
+  @container gear (width < 80px){body:is(.termHud,.forestPath:where(.hudFocus)) #hotbar #hbW .hbs{--slots:1}}
 }
 
 /* The register. Keep the last line of testimony with the player's reply. */
@@ -2323,7 +2325,7 @@ body.r3d.forestPath #hud #quest:has(.fieldSignal) {
   }
 }
 
-/* Spoken lines stay legible even when the player hides the map and tracker. */
+/* Spoken lines stay legible even when the player hides the map. */
 #hud #hearthVoice {
   color:#fff4de;font:500 16px/1.22 var(--book);text-shadow:0 1px 3px #000;
   pointer-events:none;text-wrap:pretty;background:linear-gradient(100deg,#0e090bec,#130c10bf);
@@ -2345,13 +2347,42 @@ body.hudFocus {
   --voice-ink:linear-gradient(90deg,transparent,#0c070be6 12% 88%,transparent);
   --voice-size:clamp(16px,4vmin,18px);
   --voice-edge:max(16px,var(--sl,0px),var(--sr,0px));
+  --voice-left:var(--voice-edge);
+  --voice-right:max(var(--voice-edge),var(--menu-edge,0px));
+  --voice-center:calc(50% + (var(--voice-left) - var(--voice-right)) / 2);
+  --voice-width:calc(100% - var(--voice-left) - var(--voice-right));
+}
+/* Stacked actions can reach the subtitle row in short windows. */
+@media (orientation:portrait) and (max-height:675px) and (pointer:coarse) {
+  body.termHud.hudFocus:has(#useMore.on) {
+    &:not(.lefty) {--voice-right:calc(var(--sr) + 172px)}
+    &.lefty {--voice-left:calc(var(--sl) + 172px)}
+    & #subs .line {padding-inline:6px}
+  }
+}
+@media (orientation:landscape) and (max-height:500px) and (pointer:coarse) {
+  body.hudFocus:has(#useMore.on) {
+    &:not(.lefty) {--voice-right:calc(var(--sr) + 184px)}
+    &.lefty {--voice-left:calc(var(--sl) + 184px)}
+  }
 }
 body.hudFocus.largeText {--voice-size:20px}
+/* Share the top edge with the live objective. Fold only its extra prose
+   during speech and give full conversations the whole stage. */
+body.hudFocus:has(#subs .line,#hearthVoice) #hud #quest #storyHint:not(.fieldSignal),
+body.hudFocus:is(.threadWait,.breachFarewell,.birchSignal) #hud > .tl,
+body.hudFocus:has(#fireside[open],#talk.open,#betweenBells[open],#keeperBook[open],#roadRing[open],#childGame) #hud > .tl {
+  display:none!important;
+}
+body.hudFocus #hud > #hearthVoice {
+  top:calc(var(--st) + 12px + var(--status-height,0px));
+  left:var(--voice-center);max-width:var(--voice-width);
+}
 body.r3d.hudFocus #subs {
-  top:calc(var(--st) + 12px)!important;bottom:auto!important;
-  left:50%!important;right:auto!important;
+  top:calc(var(--st) + 12px + var(--status-height,0px) * var(--ui,1))!important;bottom:auto!important;
+  left:var(--voice-center)!important;right:auto!important;
   width:min(86%,490px)!important;
-  max-width:calc(100% - 2 * var(--voice-edge))!important;
+  max-width:var(--voice-width)!important;
   & .line:not(:last-child) {display:none}
   & .line {
     padding:6px min(7%,32px) 9px;box-sizing:border-box;width:100%;

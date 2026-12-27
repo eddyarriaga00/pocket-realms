@@ -955,8 +955,11 @@ function beltEdges(hb){
   hb.classList.toggle('moreLeft',x>1);
   hb.classList.toggle('moreRight',max-x>1);
 }
-function fitTermBelt(hb){
-  if(!document.body.classList.contains('termHud')||!hb.clientWidth)return;
+function usesFittedBelt(){
+  return document.body.matches('.termHud,.forestPath.hudFocus');
+}
+function fitBelt(hb){
+  if(!usesFittedBelt()||!hb.clientWidth)return;
   const slot=hb.querySelector('.cur');
   if(slot && hb.scrollWidth>hb.clientWidth){
     const left=slot.offsetLeft-3, right=slot.offsetLeft+slot.offsetWidth+3-hb.clientWidth;
@@ -965,8 +968,8 @@ function fitTermBelt(hb){
   beltEdges(hb);
 }
 { const hb = $('#hbW'), pick = e => { const w = e.target.closest('[data-wep]'); if (!w) return; e.preventDefault(); e.stopPropagation(); if(sceneHandsBusy())return; unlock(); if (w.classList.contains('cur') && WEP[w.dataset.wep].gun && P.reloadT <= 0 && e.type !== 'click' && (performance.now() - (w._t || 0)) < 300) { reload(); return; } w._t = performance.now(); equip(w.dataset.wep); };
-  if(typeof ResizeObserver!=='undefined')new ResizeObserver(()=>fitTermBelt(hb)).observe(hb);
-  hb.addEventListener('scroll',()=>{if(document.body.classList.contains('termHud'))beltEdges(hb);},{passive:true});
+  if(typeof ResizeObserver!=='undefined')new ResizeObserver(()=>fitBelt(hb)).observe(hb);
+  hb.addEventListener('scroll',()=>{if(usesFittedBelt())beltEdges(hb);},{passive:true});
   let swipe;
   function clearSwipe(){
     if(swipe)hb.classList.remove('sliding');
@@ -2046,8 +2049,8 @@ function hotbar(force = false) {
   box.innerHTML = s.own.filter(beltSlot).map(k => { const g = WEP[k].gun, dry = g && !(s.mag[k] > 0) && !(s.res[k] > 0), R = WRAR[wepRar(k)];
     return `<button data-wep="${k}" class="hbs ${k === id ? 'cur' : ''} ${dry ? 'dry' : ''} ${g ? 'g' : ''}" style="--c1:${R[1]};--c2:${R[2]};--gl:${R[3]}" aria-label="${wepName(k)}">${wepArt(k)}${g ? `<em><b>${s.mag[k] || 0}</b>${s.res[k] || 0}</em>` : ''}${k === id && P.reloadT > 0 ? '<i class="rl"></i>' : ''}</button>`; }).join('');
   box.style.setProperty('--gear-count',Math.max(1,box.childElementCount));
-  if(document.body.classList.contains('termHud')){
-    fitTermBelt(box);
+  if(usesFittedBelt()){
+    fitBelt(box);
   }else if(s.own.length>4 && box.scrollWidth>box.clientWidth){
     const slot=box.querySelector('.cur');
     if(slot)box.scrollLeft=slot.offsetLeft-box.offsetLeft-(box.clientWidth-slot.offsetWidth)/2;
@@ -9719,13 +9722,6 @@ $('#journal').addEventListener('input', e => { const t = e.target; if (t.id === 
 $('#journal').addEventListener('keydown', e => { if (e.code === 'Enter' && e.target.id === 'jLine') $('#journal [data-jadd]').click(); if (e.code === 'Escape') { closeJournal(); backToPhone(); } e.stopPropagation(); });
 const questCard=$('#quest'), tracker=objectiveHud(questCard);
 const subtitles=$('#subs');
-// Follow the actual status stack on folded screens. ResizeObserver supplies
-// post-layout dimensions, so the frame loop never needs a geometry read.
-if(typeof ResizeObserver!=='undefined'){
-  new ResizeObserver(([entry])=>{
-    subtitles.style.setProperty('--status-height',Math.ceil(entry.contentRect.height)+'px');
-  }).observe(questCard.parentElement);
-}
 questCard.addEventListener('click', () => {
   tracker.replay();
   const lesson=collegeAssignment(),pin=P.stats.trackedQuest;
@@ -9744,6 +9740,15 @@ hearthVoice.setAttribute('aria-atomic','true');
 const hearthName=document.createElement('b'),hearthLine=document.createElement('span');
 hearthVoice.append(hearthName,hearthLine);
 const hudRoot=$('#hud');
+// Follow the actual status stack on folded screens. ResizeObserver supplies
+// post-layout dimensions, so the frame loop never needs a geometry read.
+if(typeof ResizeObserver!=='undefined'){
+  new ResizeObserver(([entry])=>{
+    const height=Math.ceil(entry.contentRect.height)+'px';
+    subtitles.style.setProperty('--status-height',height);
+    hearthVoice.style.setProperty('--status-height',height);
+  }).observe(questCard.parentElement);
+}
 function renderHearthVoice(house){
   const voice=house?.text?house:ROOM.roomSpeech;
   if(!voice?.text||voice.lastSeal||voice.climb||(!voice.alarm&&!hudFocused)){
@@ -9767,7 +9772,7 @@ focusButton.addEventListener('click',()=>{
   const active=!hudFocused;
   focusHud(active);renderHearthVoice(ROOM.house);
   try{localStorage.setItem('pocketrealms.focusHud',active?'1':'0');}catch{}
-  if(!active)tracker.replay();
+  tracker.replay();
   if(!active&&!inTale())toast('Full HUD');
 });
 $('#bPhone').addEventListener('click', () => { phoneOpen() ? closePhone() : openPhone(); });
@@ -10162,7 +10167,7 @@ function hud(dt) {
   questElapsed+=dt;
   if ((hudT -= dt) > 0) return; hudT = 0.25; jobsTick(); npcTick();
   if(tracker.phase&&tracker.phase!=='compact'){
-    tracker.tick(questElapsed,SET.longMessages,paused||hudFocused||!!hearthVoice.parentNode||P.dead||document.hidden||
+    tracker.tick(questElapsed,SET.longMessages,paused||(hudFocused&&subtitles.childElementCount>0)||!!hearthVoice.parentNode||P.dead||document.hidden||
       document.body.matches('.scene,.cut,.catching,.cinePage,.huntCine,.chapcard,.breachFarewell,.birchSignal,.inInsert,.threadWait,.boss,.menu-open,.photo'));
   }
   questElapsed=0;
