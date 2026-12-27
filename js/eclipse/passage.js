@@ -1,5 +1,5 @@
 import {bondNotes} from './arlen-bonds.js';
-import {livedHistory} from './starts.js';
+import {livedHistory,spoolMemory} from './starts.js';
 import {fieldStop} from './first-class.js';
 import {cartOutside,examStop,schoolGrade,examResult} from './exam.js';
 import {seasonStop} from './seasons.js';
@@ -134,7 +134,7 @@ export function memories(f){
     m.farewell==='wrist'&&'I wear the length of thread that held us together.',
     m.farewell==='wick'&&'The last thread between us burns in the lamp.',
     f.awakened&&'I cut through the shade’s attack. There’s no limit to how strong Eclipse can grow.',
-    f.keepsake&&({bell:'I kept the brass bell from my blanket. It stirs when something hunts nearby.',thread:f.dawn?'I kept Elias’s measuring spool.':'I kept Elias’s measuring thread. One knot, one span.',book:'I kept the anatomy book. The spine has been mended twice.'})[f.keepsake],
+    spoolMemory(f)||f.keepsake&&({bell:'I kept the brass bell from my blanket. It stirs when something hunts nearby.',thread:f.dawn?'I kept Elias’s measuring spool.':'I kept Elias’s measuring thread. One knot, one span.',book:'I kept the anatomy book. The spine has been mended twice.'})[f.keepsake],
     f.dawn&&(f.study==='bridge'||f.study==='healing')&&(f.study==='healing'?'I took the anatomy notes.':'I packed the bridge drawings.'),
     !f.dawn&&f.study&&(f.study==='healing'?'Three winters studying how to set a broken arm. Always check the fingers.':'Three winters learning how much weight a bridge can bear. Count the people on it, too.'),
     f.study&&'A pear, cut through the skin without spilling a drop.',

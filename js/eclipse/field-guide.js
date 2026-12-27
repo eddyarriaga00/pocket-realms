@@ -1,6 +1,6 @@
 // The public guide and How to play use the same starting chapters as the
 // creator. Browsing a year here never touches the draft or the selected save.
-import {openings,firstPlayedStep} from './starts.js';
+import {openings,firstPlayedStep,spoolMemory} from './starts.js';
 
 const firstSteps={
   child:['Three crickets','Tap Listen in the south meadow. Follow the glow, crouch in the grass and tap Catch. Stop at the raised palm. Tap Catch when the jar appears.'],
@@ -112,7 +112,7 @@ function forestMemory(f,m){
   })||(step>=9?'The Arlens have made room for me at the washhouse.':'Daniel was hurt at the crossing, and Elena needs help getting him home.');
   if(step>=5){
     const packed=line(f.study,{bridge:'I packed Elias’s bridge drawings.',healing:'I took Elias’s anatomy notes.'})
-      ||line(f.keepsake,{thread:'I kept the thread Elias used to measure me.',bell:'I kept the brass bell from my blanket.',book:'I kept the anatomy book with its twice-mended spine.'});
+      ||spoolMemory(f)||line(f.keepsake,{thread:'I kept the thread Elias used to measure me.',bell:'I kept the brass bell from my blanket.',book:'I kept the anatomy book with its twice-mended spine.'});
     if(packed)return packed;
     const shore=line(m.wreck,{steps:'I copied the ferry steps for Amelia, down to the smallest one.',tide:'I marked the waterline so Daniel could tell when the children could cross.'})
       ||line(m.mareCare,{hum:'I hummed Lily’s song and Kasumi kept the beat.',palm:'I let Kasumi come to my open hand.'});

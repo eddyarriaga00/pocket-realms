@@ -50,6 +50,15 @@ export function restoreOpening(f){
   if(f.beganAt>=16&&f.family==='elias')delete f.family;
 }
 
+// At the cottage, the wrist and wick choices leave different thread to pack.
+// A partial slot proves the spool was kept, but may not say which one it was.
+export function spoolMemory(f){
+  if(!f.campaign||f.edition!==1||!f.dawn||f.step!==5||f.mode==='hardcore'||f.keepsake!=='thread')return '';
+  if(f.seen?.farewell==='wick')return 'I kept the spare spool. The thread that joined us is in the lamp wick.';
+  if(f.seen?.farewell==='wrist')return 'I kept the rest of the thread from my wrist, wound on Elias’s spool.';
+  return 'I kept Elias’s measuring spool.';
+}
+
 // Background events still determine the map and starting equipment. They
 // aren't entries in the player's notebook. Only build a copy on journal open.
 export function livedHistory(f){

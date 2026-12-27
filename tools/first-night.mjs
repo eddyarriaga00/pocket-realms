@@ -2,9 +2,23 @@
 // the cottage early, leave during an errand, or skip the room by knocking.
 import assert from 'node:assert/strict';
 import {firstNight,objective,restoreStoryCursor} from '../js/eclipse/forest.js';
+import {guideMemory} from '../js/eclipse/field-guide.js';
 import {storyCue} from '../js/eclipse/score.js';
 const f={edition:1,step:0,seen:{},household:{}};
 import {passage,memories,restoreAwakening} from '../js/eclipse/passage.js';
+// The guide and notebook must agree after packing, including on a held save.
+for(const [farewell,expected] of [['wick',/spare spool/],['wrist',/rest of the thread from my wrist/],[undefined,/measuring spool/]]){
+  const saved={campaign:true,edition:1,mode:'standard',step:5,dawn:{},age:12,cuts:3,
+    seen:{railHome:true,farewell},keepsake:'thread'};
+  const note=guideMemory(saved);
+  assert.match(note,expected);
+  assert.ok(memories(saved).includes(note));
+  const held={...JSON.parse(JSON.stringify(saved)),away:true};
+  assert.equal(guideMemory(held),note);
+  assert.ok(memories(held).includes(note));
+  assert.match(guideMemory({...saved,mode:'hardcore'}),/used to measure me/);
+  assert.match(guideMemory({...saved,study:'bridge'}),/drawings/);
+}
 for(const firstBridge of [undefined,'mine']){
   const night={edition:1,age:12,step:1,dawn:{road:1,firstBridge},seen:{}};
   const post=passage(night);
