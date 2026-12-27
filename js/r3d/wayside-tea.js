@@ -37,6 +37,7 @@ export function waysideTea(scene){
   const target=new T.Vector3(),pole=new T.Vector3(),rot=new T.Quaternion();
   const grip=gripFrame(-.55,-.835,0,.835,-.55,0);
   const push=gripFrame(.18,.36,1,.8,-.62,0);
+  const rimGrip=gripFrame(.2,-.3,-1,-.8,-.4,0),up=new T.Vector3(0,1,0);
   function place(where){
     flask.visible=true;
     if(flask.userData.place===where)return;
@@ -58,6 +59,21 @@ export function waysideTea(scene){
       palmWorld(ch.bones['DEF-handR'],flask.position);
       flask.position.y-=.192;
       flask.rotateY(Math.PI/2);
+    },
+    // A remembered quarter turn, or a pause with the hand on his cup.
+    // Keep the glove clear of the table throughout the reach and release.
+    rim(origin,ch,cup,turned,t){
+      const smooth=T.MathUtils.smoothstep;
+      const reach=smooth(t,.14,.84)-smooth(t,2.02,2.93);
+      const turn=turned?smooth(t,.89,1.70):0;
+      cup.rotation.y=Math.PI-turn*Math.PI/2;
+      // Approach along an arc. A straight line would cross the ceramic.
+      const contact=turned?cup.rotation.y-Math.PI/2-.24:.76;
+      const angle=-.61+(contact+.61)*reach,radius=.153-.065*reach;
+      target.set(cup.position.x+radius*Math.sin(angle),.868+.032*reach+.18*reach*(1-reach),
+        cup.position.z+radius*Math.cos(angle)).add(origin);
+      rot.setFromAxisAngle(up,(angle-.76)*.65*reach).multiply(rimGrip);
+      holdAt(ch,'R',target,rot,pole.set(.92,-.8,.1),1,.18+.32*reach);
     },
     table(origin,lily,t){
       place('table');

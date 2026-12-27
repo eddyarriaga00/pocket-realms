@@ -347,7 +347,37 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
           return bounds.min.x>-.99&&bounds.max.x<.99&&bounds.min.y>-.2&&bounds.max.y<.8;
         });
       },page.viewportSize().width,{timeout:3000});
+      // Watch the real glove, not just the saved answer. Only a player
+      // who turned Elias’s cup at seven repeats the turn after the breach.
+      const readCup=()=>page.evaluate(()=>{
+        const {scene,chars,T}=__r3;
+        const cup=scene.getObjectByName('Elias’s cup');
+        const hand=chars.get(__game.P).ch.bones['DEF-handR'];
+        const delta=hand.localToWorld(new T.Vector3(0,.09,.02)).sub(cup.getWorldPosition(new T.Vector3()));
+        return {angle:cup.rotation.y,radius:Math.hypot(delta.x,delta.z),height:delta.y};
+      });
+      if(!process.env.REDUCE_MOTION){
+        await page.waitForFunction(()=>document.querySelector('#forestScene').roomShot?.cupTime>=1.12);
+        await page.evaluate(()=>{
+          Object.defineProperty(document,'hidden',{value:true,configurable:true});
+          document.dispatchEvent(new Event('visibilitychange'));
+        });
+        const contact=await readCup();
+        assert.ok(contact.radius>.075&&contact.radius<.11&&Math.abs(contact.height)<.025,JSON.stringify(contact));
+        if(wide)assert.ok(contact.angle>Math.PI/2&&contact.angle<Math.PI,JSON.stringify(contact));
+        else assert.equal(contact.angle,Math.PI);
+        await shot('rim');
+        await page.waitForTimeout(350);
+        assert.deepEqual(await readCup(),contact,'cup and glove waited together');
+        await page.evaluate(()=>{
+          delete document.hidden;
+          document.dispatchEvent(new Event('visibilitychange'));
+        });
+        await page.waitForFunction(()=>document.querySelector('#forestScene').roomShot.cupTime>=3);
+        assert.ok((await readCup()).radius>.13,'The child lets go');
+      }
       await table(0);
+      assert.equal((await readCup()).angle,wide?Math.PI/2:Math.PI);
       await visibleCups();
       if(wide){
         await page.setViewportSize({width:390,height:844});

@@ -654,8 +654,10 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
             g.add(linen);
           }
           // The kettle and both filled cups come from the childhood tea service.
-          for(const side of [-1,1]){
-            rod(x+.295+side*.035,h+.006,z+side*.175,.119,.012,0x714438);
+          if(L.morningTea.places){
+            for(const [cx,cz] of L.morningTea.places)rod(cx,h+.006,cz,.119,.012,0x714438);
+          }else{
+            for(const side of [-1,1])rod(x+.295+side*.035,h+.006,z+side*.175,.119,.012,0x714438);
           }
         }else if(cottage&&!L.alone)setSupper(x,h,z);
         else if(cottage&&!L.house?.recovery){

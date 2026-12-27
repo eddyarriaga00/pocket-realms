@@ -1619,7 +1619,7 @@ export async function createR3D(G) {
   const keepsakeOrigin=new T.Vector3();
   function roomDraw(dt, t) {
     const v = G.room; if (!v) { if (roomFx) roomFx.g.visible = false; return; }
-    const key=v.key+(v.L.kiln?'|kiln':'')+'|'+(v.title||'')+(v.L.morningTea?(v.L.morningTea.cloth?'|morningCloth':'|morningTea'):v.L.firstMeal?'|firstMeal':v.L.sendoff?'|sendoff':v.L.house?.family&&v.L.house.alarm?'|breach':v.L.house?.recovery?'|guests':v.L.alone?'|winter':'');
+    const key=v.key+(v.L.kiln?'|kiln':'')+'|'+(v.title||'')+(v.L.morningTea?(v.L.morningTea.cloth?'|morningCloth':'|morningTea')+(v.L.morningTea.places?'|rim':''):v.L.firstMeal?'|firstMeal':v.L.sendoff?'|sendoff':v.L.house?.family&&v.L.house.alarm?'|breach':v.L.house?.recovery?'|guests':v.L.alone?'|winter':'');
     if(roomKey!==key){
       if(roomFx){scene.remove(roomFx.g);roomFx.dispose();}
       roomFx=buildRoom(v.L,tm,glowTex,v.title);
@@ -1642,7 +1642,7 @@ export async function createR3D(G) {
         const g=new T.Group(),lam=c=>new T.MeshLambertMaterial({color:c}),cups=[];
         // Leave room for the spoon on the turntable. At dawn the cups
         // belong on their original saucers on the bare table.
-        for(const [cx,cz] of [[4.36,4.84],L.morningTea?[4.43,5.19]:[4.32,5.14]]){
+        for(const [cx,cz] of tea.places||[[4.36,4.84],L.morningTea?[4.43,5.19]:[4.32,5.14]]){
           // Paint the fill line into the glaze, with no overlay or extra draw.
           const porcelain=new T.CylinderGeometry(.085,.062,.13,16,4,true);
           const rim=porcelain.attributes.position,glaze=[],blue=new T.Color(0x285979);
@@ -1719,7 +1719,8 @@ export async function createR3D(G) {
           const ease=G.gentle||!S.active?1:k;
           S.active=true;
           const cup=S.cups[0].wall;
-          cup.rotation.y+=((tea.turned?Math.PI/2:Math.PI)-cup.rotation.y)*ease;
+          // The child's hand owns the angle until the cut to Lily.
+          if(!tea.places||L.house.people.length)cup.rotation.y+=((tea.turned?Math.PI/2:Math.PI)-cup.rotation.y)*ease;
           S.dish.position.z+=((tea.older||!tea.shared?5.12:4.87)-S.dish.position.z)*ease;
           S.dish.position.x=4.62;S.dish.position.y=.843;
           S.dish.visible=!tea.older||tea.shared;
@@ -4712,6 +4713,15 @@ export async function createR3D(G) {
     if (classicWorld) smokeDraw(dt, t);
     windDraw(t); iceDraw(t); shardDraw(P, t); fireworks(dt, t);
     const room=G.indoor&&G.room,practice=room?.L?.house?.drill?room.L.house:null;
+    const dawnCup=room?.L?.morningTea?.places&&!room.L.house.people.length&&roomFx.teaSet?.cups[0].wall;
+    const cupTime=dawnCup?(G.gentle?1.74:shot?.cupTime||0):0;
+    if(dawnCup){
+      // Wait for an answer across the table after letting the cup go.
+      const wait=T.MathUtils.smoothstep(cupTime,2.04,3.15);
+      heroLook.copy(dawnCup.position).add(roomFx.g.position);
+      heroLook.y+=.05+.46*wait;
+      heroLook.z-=1.7*wait;
+    }
     const speaker=practice?practice.people[0]:room?.L?.house?.focus;
     const facing = G.cine || (listening && G.talkNpc) || (speaker&&!P.moving&&{
       x:(room.x+speaker.x)*TS,y:(room.y+speaker.z)*TS
@@ -4813,7 +4823,7 @@ export async function createR3D(G) {
       collegeShot?.action==='arrival'?wardArrival.play(collegeShot,P,pl,dt):
       cartScene?walkWest(P,pl,dt,collegeShot):
       collegeShot?.action==='steady'?steadyDaniel(P,pl,dt,collegeShot):bandaging?tendDaniel(P,pl,dt,collegeShot):person(P, pl, ferry?472.722*TS:stitches?461.936*TS:heroX+Math.sin(helm)*seat, ferry?218.045*TS:stitches?209.894*TS:heroY+Math.cos(helm)*seat, counter&&!P.moving?counter.face:lampEscort&&!P.moving?Math.PI:ferry?1.91:stitches?2.35:art?Math.PI/2-art.a:firstBlade?Math.PI:Mo&&mu<.95?rideYaw-Math.PI/2*Math.min(1,Math.max(0,(.92-mu)/.24)):witness?Math.PI-.95*turnHome:waitingAtLamp?Math.atan2(440.5-P.x/TS,202.1-P.y/TS):vault||cedar||brace?Math.PI:G.started ? (touch?Math.atan2(touch.pose.x-P.x/TS,touch.pose.z-P.y/TS):facing && !P.car ? Math.atan2(facing.x - F.x, facing.y - F.y) : rideBoard ? Math.PI + .72 - rideBoard.head + (rideBoard.trick && rideBoard.trick.k === 'spin' ? rideBoard.trick.u * Math.PI * 3 : 0) : Math.PI / 2 - P.angle) : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, {
-      look:counter?heroLook.set(P.x/TS+1.5*Math.sin(counter.face),gy(P.x,P.y)+1.92,P.y/TS+1.5*Math.cos(counter.face)):rocking?heroLook.set(P.x/TS+.32*Math.cos(P.angle),gy(P.x,P.y)+.5,P.y/TS+.32*Math.sin(P.angle)):ferry?heroLook.set(473.28,.29,217.76):stitches?heroLook.set(462.23,marker?.tree.position.y+1.12,209.64):frameChild?.indoors&&frameChild.asElias?heroLook.set(P.x/TS-.35,gy(P.x,P.y)+.68,P.y/TS-.08):
+      look:dawnCup?heroLook:counter?heroLook.set(P.x/TS+1.5*Math.sin(counter.face),gy(P.x,P.y)+1.92,P.y/TS+1.5*Math.cos(counter.face)):rocking?heroLook.set(P.x/TS+.32*Math.cos(P.angle),gy(P.x,P.y)+.5,P.y/TS+.32*Math.sin(P.angle)):ferry?heroLook.set(473.28,.29,217.76):stitches?heroLook.set(462.23,marker?.tree.position.y+1.12,209.64):frameChild?.indoors&&frameChild.asElias?heroLook.set(P.x/TS-.35,gy(P.x,P.y)+.68,P.y/TS-.08):
         brace?heroLook.set(P.x/TS,gy(P.x,P.y)+(danger==='rise'?2.8:danger==='cut'?1.68-.96*cl01(hunt.t):.35),P.y/TS-1.65):
         firstBlade?heroLook.set(P.x/TS,gy(P.x,P.y)+(firstBlade.work==='shadeGrip'?1.88:.44),P.y/TS-1.25):
         witness?heroLook.set(P.x/TS+.77,gy(P.x,P.y)+(witness.name==='Lily'?.72:.98),P.y/TS-.23):
@@ -4859,6 +4869,7 @@ export async function createR3D(G) {
       teaGift??=waysideTea(scene);
       const giver=room.L.house.people.length?chars.get(lily)?.ch:null;
       teaGift.table(roomFx.g.position,giver,G.gentle?2:shot?.elapsed||0);
+      if(me&&dawnCup)teaGift.rim(roomFx.g.position,me.ch,dawnCup,room.L.morningTea.turned,cupTime);
     }else if(waysidePost?.visible&&!G.indoor&&opening?.step===5&&opening.age===12&&opening.campaign&&
         opening.edition===1&&opening.dawn&&!opening.done&&opening.line==null&&(opening.cuts||0)<3&&!opening.winter?.active&&!opening.seen?.mareWater){
       teaGift??=waysideTea(scene);

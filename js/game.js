@@ -14349,11 +14349,14 @@ function morningTea(){
   // Stand close enough to push the flask without straightening her arm
   // across her face. Use the same mark on a cold return to her reply.
   Object.assign(lily,{z:4.104,yaw:-.37,facing:false});
-  const said=P.stats.lostForest.child?.said;
-  room.L.morningTea={i:1,lv:[.70,.75],turned:!!said?.turnedCup,served:true,older:true,shared:false,
-    cloth:said?.lastSupper==='rag'};
+  const f=P.stats.lostForest,said=f.child?.said;
+  // The chipped cup starts at the near edge, within the child's reach.
+  // The saucers, steam and hand all use these same two marks.
+  const places=earlyTrail(f)?[[4.43,5.725],[4.36,5.28]]:null;
+  room.L.morningTea={i:1,lv:[places ? .75 : .70,.75],turned:!!said?.turnedCup,served:true,older:true,shared:false,
+    places,cloth:said?.lastSupper==='rag'};
   P.vx=P.vy=0;P.moving=false;
-  P.x=(room.x+4.3)*T;P.y=(room.y+6.24)*T;
+  P.x=(room.x+(places?4.29:4.3))*T;P.y=(room.y+(places?5.99:6.24))*T;
   P.angle=-Math.PI/2;P.face=faceAngle(P.angle);
   return {roomShot:shot,onPage(index){
     // Start with an empty place. A cold resume on Lily's reply bypasses the first shot.
@@ -15125,7 +15128,8 @@ const G3 = {
           else if(SET.largeText)shot.y+=reply ? .13 : .31;
           else shot.y+=.07;
         }else if(!reply)shot.y-=.17*short;
-        if(reply&&shot.elapsed<2)shot.elapsed=Math.min(2,sceneSeconds(page));
+        if(!reply)shot.cupTime=sceneSeconds(page);
+        else if(shot.elapsed<2)shot.elapsed=Math.min(2,sceneSeconds(page));
       }
       if(shot.action==='winterCare'||shot.action==='supper'){
         shot.elapsed=Math.max(0,(performance.now()-page.pageStart)*.001);
