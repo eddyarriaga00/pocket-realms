@@ -71,7 +71,7 @@ import {frameKeepsake} from './cottage-keepsakes.js';
 import { mergeGeometries as mergeGeo } from 'three/addons/utils/BufferGeometryUtils.js';
 import {armoryPose} from "./knight.js";
 import {palmWorld} from './grip.js';
-import { reach, fist, plant, turnHand, gripFrame, holdAt } from './pose.js';
+import { reach, fist, plant, stepOnto, turnHand, gripFrame, holdAt } from './pose.js';
 import { loadCharacters, makeCharacter, nonPlayerLook, weaponModel, animate, swing, punch, flinch, GRAD, patchAnime, patchValleyTrees, patchFade, CAMFADE, CAMFADE_B, CAMHERO, TREE_FOCUS, HAIR_T } from './character.js';
 import { clone as skClone2 } from 'three/addons/utils/SkeletonUtils.js';
 import './horrors.js';
@@ -3009,7 +3009,14 @@ export async function createR3D(G) {
       st.listening=!c.alarmed;
       st.bow=beat*(c.alarmed?-.15:.21);
     }
-    if (yaw === null) yaw = v > 0.4 ? Math.atan2(dx, dy) : st.idleYaw !== undefined ? st.idleYaw : c.yaw;
+    // An escort can pause between two simulation ticks. Hold its heading
+    // through that pause instead of swapping between travel and eye contact.
+    if(yaw===null){
+      if(reset||resume)c.coast=0;
+      else if(v>.46)c.coast=.16;
+      else c.coast=Math.max(0,(c.coast||0)-dt);
+      yaw=v>.4?Math.atan2(dx,dy):c.coast?c.yaw:st.idleYaw??c.yaw;
+    }else c.coast=0;
     // Approach the shortest turn by elapsed time, independent of frame rate.
     const stroke=hero&&!st.unarmedScene&&!st.art&&!st.dash&&G.stroke;
     const turn=st.snap || 12;
@@ -3020,12 +3027,27 @@ export async function createR3D(G) {
       if(c.stroke!==stroke)c.attackFrom=yawWas;
       const t=Math.min(1,stroke.age/(stroke.contact||.09));
       c.yaw=lerpAng(c.attackFrom,Math.PI/2-stroke.angle,t*(2-t));
-    }else c.yaw=lerpAng(yawWas,yaw??0,warp||resume||turn>=40?1:-Math.expm1(-turn*dt));
+    }else if(warp||resume||turn>=40){
+      c.yaw=lerpAng(yawWas,yaw??yawWas,1);
+    }else{
+      const target=lerpAng(yawWas,yaw??yawWas,-Math.expm1(-turn*dt));
+      // Limit free turns only. A cut, strike or target lock owns its facing.
+      const freeTurn=!st.still&&!st.air&&!st.ride&&!st.dash&&!st.roll&&!st.art&&!st.aim&&!st.cast&&
+        !st.ring&&!st.stance&&!st.boxing&&!st.chore&&!st.unarmedScene&&!G.cut&&!G.cine&&
+        !(c.ch.swingT>0||c.ch.hookT>0||e.atkT>0);
+      const limit=(hero?(st.crouch||st.crawl?9:12):6.5)*Math.min(.04,dt);
+      c.yaw=freeTurn?yawWas+clamp(target-yawWas,-limit,limit):target;
+    }
     // Lean into a turn and into a start, and sit back on a stop. The rig pivots at the soles.
     { const free=!(warp||resume||reset||st.ride||st.down||st.swim||st.roll||st.pitch||st.seated||st.skating||G.gentle), step=Math.max(dt,.004);
       let turned=c.yaw-yawWas; turned-=Math.round(turned/(2*Math.PI))*2*Math.PI;
       const bank=free?clamp(-turned/step*.03*Math.min(1,c.sp/4.5),-.2,.2):0, tilt=free?clamp((c.sp-spWas)/step*.009,-.07,.11)+(c.sp>5.4?.035:0):0, ease=-Math.expm1(-7*dt);
-      c.bank=(c.bank||0)+(bank-(c.bank||0))*ease; c.tilt=(c.tilt||0)+(tilt-(c.tilt||0))*ease; c.spWas=c.sp;
+      if(reset||resume)c.bank=c.tilt=0;
+      else{
+        c.bank=(c.bank||0)+(bank-(c.bank||0))*ease;
+        c.tilt=(c.tilt||0)+(tilt-(c.tilt||0))*ease;
+      }
+      c.spWas=c.sp;
       /* moving against the way they face: hysteresis keeps a sideways step from flickering */
       const off=v>.4?Math.atan2(dx,dy)-c.yaw:0, along=Math.cos(off); c.back=free&&(c.back?along<-.15:along<-.5);
       let side=off+(c.back?Math.PI:0); side-=Math.round(side/(2*Math.PI))*2*Math.PI; c.twist=free&&v>.4?clamp(side,-1.05,1.05):0; }
@@ -3033,7 +3055,8 @@ export async function createR3D(G) {
     // Interpolate growth between the two available coat meshes.
     const age=childhood&&e.stats.lostForest.seen?.safeRoad ? e.stats.lostForest.age : look.age;
     const height=childhood?(1-(18-age)*.019)*(frameChild?.scale||1):(st.height||1);
-    const sole=clearing.visible&&!G.indoor&&!st.ride&&!st.swim?clearing.userData.soleHeight?.(x/TS,y/TS)||0:0;
+    const trail=clearing.visible&&!G.indoor&&!st.ride&&!st.swim&&clearing.userData.soleHeight;
+    const sole=trail?trail(x/TS,y/TS):0;
     const r = c.ch.root; r.scale.setScalar(PS*height*((hero||st.house)&&G.room?.L?.chapter?1.39:1)); r.position.set(x / TS, gy(x, y) + sole + (st.lift || 0) * (st.ride ? 1 : PS) + (st.swim ? (c.alt = (c.alt ?? st.alt) + (st.alt - (c.alt ?? st.alt)) * Math.min(1, dt * 5)) : (c.alt = undefined, st.alt || 0)), y / TS); c.lean = (c.lean || 0) + ((st.swim ? (c.sp > 0.4 ? 1.16 : 0.1) : 0) - (c.lean || 0)) * Math.min(1, dt * 6); /* a fall takes time: the knees go first, then the body tips back and settles with one small bounce */
     c.fall = st.down ? Math.min(1, (c.fall ?? (c.fresh ? 1 : 0)) + dt / .52) : 0; c.fresh = false;
     const tip = c.fall * c.fall * (3 - 2 * c.fall), settle = c.fall > .78 ? Math.sin((c.fall - .78) / .22 * Math.PI) * .06 : 0;
@@ -3073,22 +3096,39 @@ export async function createR3D(G) {
       if(e.hit&&c.ringHit!=null&&!resume)flinch(c.ch);
       c.ringHit=e.hit;
     }
-    animate(c.ch, G.hitStop > 0 ? dt * .12 : dt, { directed:collegeShot?.arlen||st.directed, testimony:st.testimony, measure:st.measure, art:st.art, ring:st.ring, look:gazeAt, back:c.back, twist:c.twist, aerial:st.aerial, stance:st.stance, boxing:st.boxing, swim:!!st.swim, down:st.down?c.fall:0, keepsake:hero&&(e.stats.lostForest?.seen?.farewell==='wrist'||st.chore?.work==='keepThread'||st.chore?.work==='breakGrip'), chore:st.crawl?null:st.chore||(st.rainshade?rainPose:null), /* on hands and knees the hands are on the ground, not on the jar */ kneel:st.kneel, seated:st.seated, splint:st.splint, skating:st.skating, gentle:G.gentle, listening:st.listening, bow:st.bow, air:st.air, dash:st.dash, grip:st.grip, jumpPhase:st.jumpPhase, speed: st.jog ? st.jog : st.still ? 0 : c.sp / PS * 0.8 / Math.max(.6, height), crouch: st.crouch, crawl: st.crawl, pick: st.pick, pickAt: st.pickAt, talk: st.talk, dance: st.dance, cast: st.cast, aim: c.ch.aimNow, recoil: c.ch.recoil });
+    const staged=!!(st.still&&st.snap>=40||collegeShot?.action==='crossing');
+    const cutToMark=staged&&(!c.staged||warp);
+    c.staged=staged;
+    animate(c.ch, G.hitStop > 0 ? dt * .12 : dt, {
+      directed:st.directed||staged,cutToMark, testimony:st.testimony, measure:st.measure, art:st.art, ring:st.ring, look:gazeAt, back:c.back, twist:c.twist, aerial:st.aerial, stance:st.stance, boxing:st.boxing, swim:!!st.swim, down:st.down?c.fall:0, keepsake:hero&&(e.stats.lostForest?.seen?.farewell==='wrist'||st.chore?.work==='keepThread'||st.chore?.work==='breakGrip'), chore:st.crawl?null:st.chore||(st.rainshade?rainPose:null), /* on hands and knees the hands are on the ground, not on the jar */ kneel:st.kneel, seated:st.seated, splint:st.splint, skating:st.skating, gentle:G.gentle, listening:st.listening, bow:st.bow, air:st.air, dash:st.dash, grip:st.grip, jumpPhase:st.jumpPhase, speed: st.jog ? st.jog : st.still ? 0 : c.sp / PS * 0.8 / Math.max(.6, height), crouch: st.crouch, crawl: st.crawl, pick: st.pick, pickAt: st.pickAt, talk: st.talk, dance: st.dance, cast: st.cast, aim: c.ch.aimNow, recoil: c.ch.recoil });
     /* Footing. On a slope each foot finds its own ground: the hips settle to the lower foot and the knee of the
        higher one bends, so nobody floats over a dip or sinks a boot into a bank. Near people only. */
-    { const F=c.foot||(c.foot={L:0,R:0,off:0}); if(hero)globalThis.__foot=F; const ok=(hero||dP<9*TS)&&!G.indoor&&!st.air&&!st.swim&&!st.down&&!st.ride&&!st.seated&&!st.skating&&!st.aerial&&!st.lift&&!st.alt&&!st.roll&&!st.pitch&&!st.crouch&&!st.crawl;
-      if(ok||F.off||F.L||F.R){
-        const B=c.ch.bones, base=r.position.y, ease=-Math.expm1(-14*dt), reach=.2*PS*height/.64;
-        let lo=0;
-        for(const s of 'LR'){ let d=0; if(ok){ const b=B['DEF-foot'+s]; b.updateWorldMatrix(true,false); _fp[s].setFromMatrixPosition(b.matrixWorld);
-            d=clamp(gy(_fp[s].x*TS,_fp[s].z*TS)+(sole?clearing.userData.soleHeight(_fp[s].x,_fp[s].z)||0:0)-base,-reach,reach); }
-          F[s]+=(d-F[s])*ease; if(Math.abs(F[s])<.0015&&!d)F[s]=0; }
-        lo=Math.min(F.L,F.R); F.off=lo;
-        if(ok&&(Math.abs(F.L)>.003||Math.abs(F.R)>.003)){
-          r.position.y=base+lo; _fk.set(Math.sin(c.yaw),.35,Math.cos(c.yaw));
-          for(const s of 'LR'){ const up=F[s]-lo; if(up>.004){ _fp[s].y+=lo+up; plant(c.ch,s,_fp[s],1,_fk); } }
-        }
-      } }
+    const F=c.foot??={L:0,R:0,off:0};
+    if(hero)globalThis.__foot=F;
+    const groundPose=(hero||dP<9*TS)&&!G.indoor&&!st.air&&!st.swim&&!st.down&&!st.ride&&!st.seated&&
+      !st.skating&&!st.aerial&&!st.lift&&!st.alt&&!st.roll&&!st.pitch&&!st.crawl&&!st.kneel;
+    if(!groundPose||resume||warp)F.L=F.R=F.off=0;
+    if(groundPose){
+      const B=c.ch.bones,base=r.position.y,ease=-Math.expm1(-14*dt),reach=.2*PS*height/.64;
+      for(const s of 'LR'){
+        const b=B['DEF-foot'+s],foot=_fp[s];
+        b.updateWorldMatrix(true,false);
+        foot.setFromMatrixPosition(b.matrixWorld);
+        const d=clamp(gy(foot.x*TS,foot.z*TS)+(trail?trail(foot.x,foot.z):0)-base,-reach,reach);
+        F[s]+=(d-F[s])*ease;
+        if(Math.abs(F[s])<.0001&&!d)F[s]=0;
+      }
+      // Both feet share the lower level. Ease into the higher contact
+      // instead of snapping the knee to a new solution at a height cutoff.
+      const lo=F.off=Math.min(F.L,F.R);
+      r.position.y=base+lo;
+      const side=F.L>F.R?'L':'R',rise=F[side]-lo;
+      if(rise>.0001){
+        _fk.set(Math.sin(c.yaw),.35,Math.cos(c.yaw));
+        _fp[side].y+=F[side];
+        stepOnto(c.ch,side,_fp[side],_fk,rise);
+      }
+    }
     // Anchor both skeletons to the plank, independent of age and terrain.
     if(st.seated && lessonStep?.visible && (hero || e===elias)){
       const hip=c.ch.bones['DEF-thighL'];

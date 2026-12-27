@@ -84,12 +84,33 @@ export function holdAt(ch,side,contact,frame,pole,weight,curl){
   hand.getWorldScale(palmScale);
   palmLocal(palmOffset).multiply(palmScale).applyQuaternion(frame);
   palmOffset.subVectors(contact,palmOffset);
+  // Aiming from a half-raised elbow can reverse a wrist mid-reach.
+  // Solve the contact first, then blend the three joints together.
+  if(weight<1)saveLimb(up,fo,hand);
+  if(!alignLimb(up,fo,hand,palmOffset,pole,.008))return;
+  turnHand(ch,side,frame,1,true);
+  if(weight<1)blendLimb(up,fo,hand,weight);
+  fist(ch,side,.24+(curl-.24)*weight,.5+(curl-.5)*weight);
+}
+const upperRest=new T.Quaternion(),lowerRest=new T.Quaternion(),tipRest=new T.Quaternion();
+function saveLimb(up,fo,tip){
+  upperRest.copy(up.quaternion);lowerRest.copy(fo.quaternion);tipRest.copy(tip.quaternion);
+}
+function blendLimb(up,fo,tip,w){
+  up.quaternion.slerp(upperRest,1-w);
+  fo.quaternion.slerp(lowerRest,1-w);
+  tip.quaternion.slerp(tipRest,1-w);
+  up.updateWorldMatrix(false,false);
+  fo.updateWorldMatrix(false,false);
+  tip.updateWorldMatrix(false,false);
+}
+function alignLimb(up,fo,hand,target,pole,margin){
   _m.copy(up.parent.matrixWorld).invert();
-  _t.copy(palmOffset).applyMatrix4(_m).sub(up.position);
+  _t.copy(target).applyMatrix4(_m).sub(up.position);
   const arm=fo.position.y*up.scale.y,fore=hand.position.y*fo.scale.y;
   const axial=fore*up.scale.y,radial=fore*up.scale.x;
   if(arm<=0||fore<=0||_t.lengthSq()<1e-10)return;
-  const d=T.MathUtils.clamp(_t.length(),Math.abs(arm-axial)+.008,arm+axial-.008);
+  const d=T.MathUtils.clamp(_t.length(),Math.abs(arm-axial)+margin,arm+axial-margin);
   // d² = (arm + axial*cos)² + radial²*sin². This form of the
   // quadratic also works when axial and radial are identical.
   const k=arm*axial,c=arm*arm+radial*radial-d*d;
@@ -97,14 +118,55 @@ export function holdAt(ch,side,contact,frame,pole,weight,curl){
   const along=T.MathUtils.clamp((arm+axial*bend)/d,-1,1);
   _t.normalize();
   _p.copy(pole).transformDirection(_m);
-  _p.addScaledVector(_t,-_p.dot(_t)).normalize();
+  _p.addScaledVector(_t,-_p.dot(_t));
+  if(_p.lengthSq()<1e-8){
+    _p.copy(Math.abs(_t.y)<.9?Y:Z);
+    _p.addScaledVector(_t,-_p.dot(_t));
+  }
+  _p.normalize();
   _b.copy(_t).multiplyScalar(along).addScaledVector(_p,Math.sqrt(1-along*along)).normalize();
-  aimJoint(up,_b,weight);
+  aimJoint(up,_b,1);
   _m.copy(up.matrixWorld).invert();
-  _b.copy(palmOffset).applyMatrix4(_m).sub(fo.position).normalize();
-  aimJoint(fo,_b,weight);
-  turnHand(ch,side,frame,weight,true);
-  fist(ch,side,.24+(curl-.24)*weight,.5+(curl-.5)*weight);
+  _b.copy(target).applyMatrix4(_m).sub(fo.position).normalize();
+  aimJoint(fo,_b,1);
+  return true;
+}
+
+// Follow the rise under each foot without rolling the boot when the knee
+// bends. Preserve the clip's ankle pitch, including toe-off during a step.
+const shoe=new T.Quaternion();
+function restoreShoe(thigh,shin,foot){
+  _q.multiplyQuaternions(thigh.quaternion,shin.quaternion);
+  foot.quaternion.copy(_q.invert().multiply(shoe)).normalize();
+}
+export function stepOnto(ch,side,target,pole,rise){
+  const B=ch.bones,thigh=B['DEF-thigh'+side],shin=B['DEF-shin'+side],foot=B['DEF-foot'+side];
+  const w=T.MathUtils.smoothstep(rise,0,.027*ch.root.scale.y);
+  if(!w)return;
+  if(w<1)saveLimb(thigh,shin,foot);
+  shoe.copy(thigh.quaternion).multiply(shin.quaternion).multiply(foot.quaternion);
+  thigh.parent.updateWorldMatrix(true,false);
+  if(!alignLimb(thigh,shin,foot,target,pole,.001))return;
+  restoreShoe(thigh,shin,foot);
+  if(w<1)blendLimb(thigh,shin,foot,w);
+}
+// A knee held still must not turn as a scaled parent crosses a matrix
+// decomposition branch. Aim in each joint's local space. Keep the boot's
+// original orientation relative to the hips through the whole bend.
+export function foldLeg(ch,side,facing,kneel,weight){
+  const B=ch.bones,thigh=B['DEF-thigh'+side],shin=B['DEF-shin'+side],foot=B['DEF-foot'+side];
+  const left=side==='L';
+  shoe.copy(thigh.quaternion).multiply(shin.quaternion).multiply(foot.quaternion);
+  thigh.parent.updateWorldMatrix(true,false);
+  if(kneel)_b.set(left?.12:-.12,-1,.19);
+  else _b.set(left?.17:-.17,-.15,1);
+  _b.applyQuaternion(facing).transformDirection(_m.copy(thigh.parent.matrixWorld).invert());
+  aimJoint(thigh,_b,weight);
+  if(kneel)_b.set(0,-.06,-1);
+  else _b.set(0,-1,left?.66:.08);
+  _b.applyQuaternion(facing).transformDirection(_m.copy(thigh.matrixWorld).invert());
+  aimJoint(shin,_b,weight);
+  restoreShoe(thigh,shin,foot);
 }
 // The same for a leg: put an ankle on a world point, knee toward `pole`.
 export function plant(ch,side,target,w=1,pole=null){
@@ -748,19 +810,10 @@ function yawWorld(bone,angle,up){
 export function twistHips(ch,angle){
   const hips=ch.bones['DEF-hips'],spine=ch.bones['DEF-spine001'];
   if(!hips||!spine)return;
-  /* a clip does not always key these two, so last frame's turn may still be on the bone: take it off first */
-  const keep=ch.twistKeep??=[hips,spine].map(bone=>({bone,was:new T.Quaternion(),now:new T.Quaternion(),on:false}));
-  for(const k of keep){
-    if(k.on&&k.bone.quaternion.equals(k.now))k.bone.quaternion.copy(k.was);
-    k.was.copy(k.bone.quaternion);
-  }
-  if(angle){
-    ch.root.updateWorldMatrix(true,false);
-    _ty.set(0,1,0).applyQuaternion(ch.root.getWorldQuaternion(_root));
-    yawWorld(hips,angle,_ty);
-    yawWorld(spine,-angle,_ty);
-  }
-  for(const k of keep){k.now.copy(k.bone.quaternion);k.on=true}
+  ch.root.updateWorldMatrix(true,false);
+  _ty.set(0,1,0).applyQuaternion(ch.root.getWorldQuaternion(_root));
+  yawWorld(hips,angle,_ty);
+  yawWorld(spine,-angle,_ty);
 }
 
 // Off the ground on purpose. `hang`: under a glider or on a zip line, both

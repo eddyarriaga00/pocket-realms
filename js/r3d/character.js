@@ -1,7 +1,7 @@
 import {forms,sequence} from '../eclipse/boxing.js';
 import {replyGap} from '../eclipse/thread.js';
 import {palmLocal} from './grip.js';
-import {reach,plant,fist,cutPose,startCut,carryPose,support,shoulderGun,dashPose,hookPose,swimPose,downPose,stancePose,twistHips,aerialPose,HILT,hiltLocal,bowPose,BOW_GRIP,HILT_L} from './pose.js';
+import {reach,plant,foldLeg,fist,cutPose,startCut,carryPose,support,shoulderGun,dashPose,hookPose,swimPose,downPose,stancePose,twistHips,aerialPose,HILT,hiltLocal,bowPose,BOW_GRIP,HILT_L} from './pose.js';
 import {registrarHat,bramCap,pellFrames,nettleComb} from './registrar.js';
 import {oathBlade} from './oath.js';
 import {loadKnight,knightMaterial} from './knight.js';
@@ -1020,17 +1020,29 @@ function aimAt(bone,child,to,w){
   if(w>=1)bone.quaternion.copy(_ap);else bone.quaternion.slerp(_ap,w);
   bone.updateWorldMatrix(false,true);
 }
-/* Some clips carry no track for the hips or spine, so the mixer leaves last frame's value in place. Before the body
-   layers (crawl, pickup) run, anything still holding what they wrote is put back, or their bends would pile up. */
-const LAYER_BONES=['DEF-hips','DEF-spine002','DEF-spine003','DEF-neck','DEF-head'];
-function layerRestore(ch){
-  const M=ch.layerMem;if(!M)return;
-  for(const n of LAYER_BONES){const b=ch.bones[n],m=M[n];if(!b||!m)continue;if(b.quaternion.equals(m.wq))b.quaternion.copy(m.q);if(b.position.equals(m.wp))b.position.copy(m.p);}
-}
-function layerKeep(ch,phase){
-  const M=ch.layerMem||(ch.layerMem={});
-  for(const n of LAYER_BONES){const b=ch.bones[n];if(!b)continue;const m=M[n]||(M[n]={q:new T.Quaternion(),wq:new T.Quaternion(),p:new T.Vector3(),wp:new T.Vector3()});
-    if(phase)(m.wq.copy(b.quaternion),m.wp.copy(b.position));else(m.q.copy(b.quaternion),m.p.copy(b.position));}
+// A mixer can skip a bone when two samples have the same keys. Restore the
+// clean sample before advancing it. Otherwise a previous reach, flinch or
+// glance can become the input of the next pose. Fingers belong to fist().
+const layeredJoints=['hips','spine001','spine002','spine003','neck','head',
+  'upper_armL','forearmL','handL','upper_armR','forearmR','handR',
+  'thighL','shinL','footL','thighR','shinR','footR'];
+function sampleClip(ch,dt){
+  const hips=ch.bones['DEF-hips'].position;
+  let pose=ch.clipPose;
+  if(!pose){
+    const joints=layeredJoints.map(name=>ch.bones['DEF-'+name].quaternion);
+    pose=ch.clipPose={hips:hips.clone(),joints,rotations:joints.map(q=>q.clone())};
+  }else{
+    if(!hips.equals(pose.hips))hips.copy(pose.hips);
+    for(let i=0;i<pose.joints.length;i++){
+      const q=pose.joints[i],clean=pose.rotations[i];
+      if(!q.equals(clean))q.copy(clean);
+    }
+  }
+  ch.mixer.update(dt);
+  pose.hips.copy(hips);
+  for(let i=0;i<pose.joints.length;i++)pose.rotations[i].copy(pose.joints[i]);
+  ch.t+=dt;
 }
 /* Picking something up: animate drops into the crouch clip for the squat; here the back tips forward and the left hand
    (the free one: the right keeps the sword) goes down to the find and back. st.pick runs 0..1 over the move; st.pickAt is the world point, or the ground ahead if absent. */
@@ -1068,6 +1080,16 @@ function pickPose(ch,dt,sp,st){
    second). Measured from the clips by tools/footing.cjs: the speed of a foot as it passes under the hips. */
 const GAIT={Walk_Loop:1.07,Jog_Fwd_Loop:3.9,Sprint_Loop:6.8},CROUCH_PACE=.41; /* crouch-walk measured the same way, crouch:true */
 export function animate(ch, dt, st = {}) {
+  // A staged cut can interrupt a jump, crouch, dash or conversation.
+  // Discard only render-time overlays. The simulation owns combat and saves.
+  if(st.cutToMark){
+    if(ch.shotT>0)ch.acts[ch.shot]?.setEffectiveWeight(0);
+    ch.shotT=ch.airT=ch.dashW=ch.twist=ch.crawlW=ch.crouchStill=ch.pickW=0;
+    ch.wasAir=ch.poseReady=ch.stanceOn=false;
+    ch.travelSign=null;
+    ch.lookYaw=ch.lookPitch=ch.lookW=ch.listenWeight=ch.workBlend=ch.aerialW=ch.swimW=0;
+    ch.guardW=ch.stagW=ch.windW=ch.aimW=ch.boxW=0;
+  }
   // At most two ground clips contribute to a pose. Keep the blend local
   // without allocating a differently shaped target object for every actor.
   // Only the escort uses the dressing. A cached rig can reappear later
@@ -1105,12 +1127,17 @@ export function animate(ch, dt, st = {}) {
      and crawlPose below takes the limbs onto hands and knees */
   else if (st.crouch || st.crawl || (st.pick > .02 && st.pick < .6 && sp < 1.2)) { base='Crouch_Idle_Loop'; if (sp > .15 && !st.crawl) { next='Crouch_Fwd_Loop'; blend=Math.min(1,sp/.6); } }
   else if (st.dance) base='Dance_Loop';
-  else if (sp < .25) { if (st.talk&&!st.testimony&&!st.directed) base='Idle_Talking_Loop'; }
+  else if (sp < .08 || (sp < .25 && st.talk)) {
+    if (st.talk&&!st.testimony&&!st.directed&&!st.chore&&!st.seated&&!st.kneel) base='Idle_Talking_Loop';
+  }
   /* Each gait covers the ground at its own pace (GAIT, below). Below a full walk the idle pose shortens the step,
      and between gaits the two strides are mixed, so a planted foot always travels at the speed of the ground. */
-  else if (sp < 1.5) { next='Walk_Loop'; blend=Math.min(1,sp/GAIT.Walk_Loop); }
-  else if (sp < 5.2) { base='Walk_Loop'; next='Jog_Fwd_Loop'; blend=Math.min(1,(sp-1.5)/2.1); }
-  else { base='Jog_Fwd_Loop'; next='Sprint_Loop'; blend=Math.min(1,(sp-5.2)/1.6); }
+  else if (sp < 1.5) { next='Walk_Loop'; blend=Math.min(1,(sp-.08)/(GAIT.Walk_Loop-.08)); }
+  else if (sp < GAIT.Jog_Fwd_Loop) { base='Walk_Loop'; next='Jog_Fwd_Loop'; blend=Math.min(1,(sp-1.5)/2.1); }
+  else {
+    base='Jog_Fwd_Loop';next='Sprint_Loop';
+    blend=Math.min(1,(sp-GAIT.Jog_Fwd_Loop)/(GAIT.Sprint_Loop-GAIT.Jog_Fwd_Loop));
+  }
   // Sample the airborne pose against the actual jump arc. The simulation
   // owns height and landing, including short automatic obstacle hops.
   const jumping=st.air && !st.cast && !st.crouch && !st.dance && action(ch, 'Jump_Loop');
@@ -1150,6 +1177,13 @@ export function animate(ch, dt, st = {}) {
   const walk=ch.acts.Walk_Loop, jog=ch.acts.Jog_Fwd_Loop, sprint=ch.acts.Sprint_Loop;
   const walkW=ch.w.Walk_Loop || 0, jogW=ch.w.Jog_Fwd_Loop || 0, sprintW=ch.w.Sprint_Loop || 0;
   const moving=walkW+jogW+sprintW;
+  // Walk and crouch share the same direction change. A reversal slows
+  // through zero instead of instantly playing the feet backwards.
+  const low=(ch.w.Crouch_Fwd_Loop||0)>.001;
+  const direction=st.back?-1:1;
+  const way=ch.travelSign=moving>.001||low
+    ? (ch.travelSign==null?direction:ch.travelSign+T.MathUtils.clamp(direction-ch.travelSign,-dt*23,dt*23))
+    : null;
   if (moving>.001) {
     const wd=TPL.clips.Walk_Loop?.duration || 1, jd=TPL.clips.Jog_Fwd_Loop?.duration || 1,
           sd=TPL.clips.Sprint_Loop?.duration || 1;
@@ -1158,43 +1192,18 @@ export function animate(ch, dt, st = {}) {
     const quick=Math.max(.72,Math.min(1.5,sp/Math.max(.05,pace)));
     const rate=quick*(walkW/wd+jogW/jd+sprintW/sd)/moving;
     const phase=ch.stridePhase ?? (ch.t%1);
-    /* backing away from what you face runs the same stride in reverse */
-    const way=st.back ? -1 : 1;
     if (walk) { walk.time=phase*wd; walk.timeScale=rate*wd*way; }
     if (jog) { jog.time=phase*jd; jog.timeScale=rate*jd*way; }
     if (sprint) { sprint.time=phase*sd; sprint.timeScale=rate*sd*way; }
     ch.stridePhase=(phase+dt*rate*way+1)%1;
   }
-  { const cw=ch.acts.Crouch_Fwd_Loop; if (cw && (ch.w.Crouch_Fwd_Loop||0) > .001) cw.timeScale=(st.back?-1:1)*Math.max(.55,Math.min(2.6,sp/CROUCH_PACE)); }
-  // Remove our last additive pose before the mixer runs, even for unkeyed bones.
-  const head=ch.bones['DEF-head'];
-  if(ch.neutralHead) head.quaternion.copy(ch.neutralHead);
-  // Undo gaze before crouch/lean, in reverse application order. A steady
-  // animation track may not write its quaternion again until its value changes.
-  if(ch.gazeApplied){
-    if(ch.gazeNeck)ch.bones['DEF-neck'].quaternion.copy(ch.gazeNeck);
-    if(ch.gazeChest)ch.bones['DEF-spine003'].quaternion.copy(ch.gazeChest);
-    ch.gazeApplied=false;
-  }
-  if(ch.layerActive)layerRestore(ch);
-  const spine=ch.bones['DEF-spine002'];
-  if(ch.beforeBrace)spine.quaternion.copy(ch.beforeBrace);
-  // The mixer skips writes for constant keys. Never let a slope correction,
-  // kneel or planted strike become the starting point of the next frame.
-  const legs=ch.clipLegs??=['thighL','shinL','footL','thighR','shinR','footR'].map(name=>{
-    const joint=ch.bones['DEF-'+name].quaternion;
-    return {joint,clip:joint.clone()};
-  });
-  for(let i=0;i<legs.length;i++){
-    const {joint,clip}=legs[i];
-    if(!joint.equals(clip))joint.copy(clip);
-  }
-  ch.mixer.update(dt); ch.t += dt;
-  for(let i=0;i<legs.length;i++)legs[i].clip.copy(legs[i].joint);
-  /* a sidestep turns the legs under a chest that keeps facing forward */
-  ch.twist = (ch.twist || 0) + ((st.twist || 0) - (ch.twist || 0)) * Math.min(1, dt * 9); if (Math.abs(ch.twist) > .02 || ch.twistKeep) twistHips(ch, Math.abs(ch.twist) > .02 ? ch.twist : 0);
+  if(low)ch.acts.Crouch_Fwd_Loop.timeScale=way*Math.max(.55,Math.min(2.6,sp/CROUCH_PACE));
+  sampleClip(ch,dt);
+  const head=ch.bones['DEF-head'],spine=ch.bones['DEF-spine002'];
+  const twist=ch.twist||0;
+  ch.twist=twist+((st.twist||0)-twist)*-Math.expm1(-10*dt);
+  if(Math.abs(ch.twist)>.001)twistHips(ch,ch.twist);
   if(st.chore?.work==='breakGrip'&&!st.gentle){
-    (ch.beforeBrace ||= new T.Quaternion()).copy(spine.quaternion);
     const t=st.chore.beat,step=T.MathUtils.smoothstep;
     const caught=step(t,1.89,2.23)-step(t,2.65,3.14);
     const strike=step(t,2.88,3.31)-step(t,3.51,4.41);
@@ -1202,7 +1211,6 @@ export function animate(ch, dt, st = {}) {
     spine.rotateY(.31*caught-.5*strike);
     spine.rotateZ(.13*caught-.11*strike);
   }else if(st.chore?.work==='sealKneel'){
-    (ch.beforeBrace ||= new T.Quaternion()).copy(spine.quaternion);
     const {impact,breath,bow,gather}=st.chore.pose;
     spine.rotateX(.125*impact-.061*breath+.37*bow);
     spine.rotateY(.11*gather-.16*bow);
@@ -1210,34 +1218,28 @@ export function animate(ch, dt, st = {}) {
   }else if(st.splint){
     // Bend from the waist so both soles stay on the walk cycle. Favour
     // the uninjured side on contact and keep the gaze on the path.
-    (ch.beforeBrace ||= new T.Quaternion()).copy(spine.quaternion);
     const shift=st.gentle?0:moving*Math.cos(2*Math.PI*(ch.stridePhase||0));
     spine.rotateX(.17+.025*shift);
     spine.rotateZ(.072+.043*shift);
-  }else if(ch.beforeBrace)ch.beforeBrace=null;
-  ch.layerActive=!!(st.crawl||st.pick||st.crouch||ch.crawlW||ch.pickW||ch.crouchStill);
-  if(ch.layerActive)layerKeep(ch,0);
+  }
   crawlPose(ch,dt,sp,st);pickPose(ch,dt,sp,st);crouchLife(ch,dt,sp,st);
-  if(ch.layerActive)layerKeep(ch,1);
   if(head) {
-    (ch.neutralHead ||= new T.Quaternion()).copy(head.quaternion);
     const vigil=st.chore?.work==='sealKneel'?st.chore.pose:null;
     const idle=!vigil && !st.gentle && !st.air && !st.aim && !st.cast && !st.dance && !st.crouch && !(ch.swingT>0 || ch.hookT>0);
-    // The family already has authored hand and shoulder motion. Blend only
-    // the speaking nod and glance, so each line can start and stop mid-reach.
+    // Let a line start or end mid-reach without snapping the head or eyes.
     let voice=st.talk?1:0;
-    if(st.directed){
+    if(voice||ch.lineVoice){
       const prev=ch.lineVoice||0;
       voice=ch.lineVoice=prev+(voice-prev)*(-Math.expm1(-7*dt));
-    }else if(ch.lineVoice)ch.lineVoice=0;
-    if(ch.gaze){
-      if(!idle||st.skating||st.listening||sp>=1.3)ch.gaze.set(0,0);
-      else{
-        const phase=ch.t%8.3;
-        const left=fixation(phase,1.25,.52),down=fixation(phase,3.73,.34),right=fixation(phase,6.55,.69);
-        const weight=(1-sp/1.3)*(1-.4*voice);
-        ch.gaze.set(weight*(3.5*right-3*left-1.2*down),weight*(1.65*down-.7*left));
-      }
+      if(!st.talk&&voice<.001)voice=ch.lineVoice=0;
+    }
+    let eyeX=0,eyeY=0;
+    if(ch.gaze&&idle&&!st.skating&&!st.listening&&sp<1.3){
+      const phase=ch.t%8.3;
+      const left=fixation(phase,1.25,.52),down=fixation(phase,3.73,.34),right=fixation(phase,6.55,.69);
+      const weight=(1-sp/1.3)*(1-.4*voice);
+      eyeX=weight*(3.5*right-3*left-1.2*down);
+      eyeY=weight*(1.65*down-.7*left);
     }
     const rest=(idle?Math.max(0,1-sp/1.3):0);
     ch.restWeight=(ch.restWeight||0)+(rest-(ch.restWeight||0))*r;
@@ -1268,7 +1270,9 @@ export function animate(ch, dt, st = {}) {
     }
     // The deck runs across the stance. Look along the leading shoulder.
     const studying=st.chore?.work==='firstToll';
-    const gaze=studying ? -.25 : st.skating ? -1.02 + (st.gentle?0:st.skating.lean*.16) : glance*ch.restWeight;
+    // A specific target takes priority over idle glances. Relax the gaze
+    // between speakers rather than looking away from a prop mid-gesture.
+    const gaze=studying ? -.25 : st.skating ? -1.02 + (st.gentle?0:st.skating.lean*.16) : glance*ch.restWeight*(1-(ch.lookW||0));
     head.quaternion.multiply(_q1.setFromAxisAngle(_up,gaze));
     head.quaternion.multiply(_q1.setFromAxisAngle(_d.set(1,0,0),studying ? .32 : nod*ch.restWeight));
     // Turn to whoever is near: chest a little, neck more, head most. Nobody cranes to look behind.
@@ -1278,8 +1282,14 @@ export function animate(ch, dt, st = {}) {
         ch.root.updateWorldMatrix(true,false);
         head.getWorldPosition(_d).sub(st.look).negate().applyQuaternion(ch.root.getWorldQuaternion(_q1).invert());
         yaw=Math.atan2(_d.x,_d.z);pitch=Math.atan2(_d.y,Math.hypot(_d.x,_d.z));
-        if(Math.abs(yaw)<1.75){on=1;yaw=Math.max(-1.05,Math.min(1.05,yaw));pitch=Math.max(-.4,Math.min(.45,pitch))}
+        if(Math.abs(yaw)<1.85){on=1-T.MathUtils.smoothstep(Math.abs(yaw),1.36,1.85);yaw=Math.max(-1.05,Math.min(1.05,yaw));pitch=Math.max(-.4,Math.min(.45,pitch))}
         else yaw=pitch=0;
+      }
+      // Eyes find the speaker or prop just ahead of the head. Ease the
+      // iris back as the neck catches up. The face atlas has Y down.
+      if(ch.gaze&&on){
+        eyeX+=(T.MathUtils.clamp(4*yaw-3*(ch.lookYaw||0)*(ch.lookW||0),-3,3)-eyeX)*on;
+        eyeY+=(T.MathUtils.clamp(-5*pitch+2*(ch.lookPitch||0)*(ch.lookW||0),-1.8,1.8)-eyeY)*on;
       }
       const f=1-Math.exp(-dt*5.5);
       ch.lookW=(ch.lookW||0)+(on-(ch.lookW||0))*f;
@@ -1287,35 +1297,23 @@ export function animate(ch, dt, st = {}) {
       if(ch.lookW<.004&&!on)ch.lookW=0;
       const y=(ch.lookYaw||0)*ch.lookW,p=(ch.lookPitch||0)*ch.lookW;
       const chest=ch.bones['DEF-spine003'],neck=ch.bones['DEF-neck'];
-      ch.gazeApplied=true;
-      if(chest)(ch.gazeChest??=new T.Quaternion()).copy(chest.quaternion);
-      if(neck)(ch.gazeNeck??=new T.Quaternion()).copy(neck.quaternion);
       if(chest)chest.quaternion.multiply(_q1.setFromAxisAngle(_up,y*.18));
       if(neck)neck.quaternion.multiply(_q1.setFromAxisAngle(_up,y*.3));
       head.quaternion.multiply(_q1.setFromAxisAngle(_up,y*.5)).multiply(_q1.setFromAxisAngle(_d.set(1,0,0),-p*.7));
+    }
+    if(ch.gaze){
+      const seek=st.gentle?1:-Math.expm1(-dt*28);
+      ch.gaze.x+=(eyeX-ch.gaze.x)*seek;
+      ch.gaze.y+=(eyeY-ch.gaze.y)*seek;
     }
   }
   if(st.seated||st.kneel){
     // Preserve the foot orientation from the idle clip as the knees bend.
     // Extend the splinted leg farther, keeping the other foot under the knee.
     const q=ch.root.getWorldQuaternion(_q3);
-    for(const side of ['R','L']){
-      const thigh=ch.bones['DEF-thigh'+side],shin=ch.bones['DEF-shin'+side],foot=ch.bones['DEF-foot'+side];
-      const sole=foot.getWorldQuaternion(ch.solePose??=new T.Quaternion());
-      for(const bone of [thigh,shin]){
-        const left=side==='L';
-        if(st.kneel){
-          if(bone===thigh)_d.set(left?.12:-.12,-1,.19);
-          else _d.set(0,-.06,-1);
-        }else if(bone===thigh)_d.set(left?.17:-.17,-.15,1);
-        else _d.set(0,-1,left?.66:.08);
-        _d.normalize().applyQuaternion(q);
-        _q2.setFromUnitVectors(_up,_d);
-        bone.parent.getWorldQuaternion(_q1).invert().multiply(_q2);
-        bone.quaternion.slerp(_q1,st.kneel||Number(st.seated));
-      }
-      foot.quaternion.copy(shin.getWorldQuaternion(_q1).invert().multiply(sole));
-    }
+    const weight=Number(st.kneel||st.seated);
+    foldLeg(ch,'R',q,st.kneel,weight);
+    foldLeg(ch,'L',q,st.kneel,weight);
   }
   // Blend work over the same locomotion skeleton. Aim in actor space so
   // hands reach the table even when a station faces the opposite wall.

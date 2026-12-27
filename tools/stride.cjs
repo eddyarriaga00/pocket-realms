@@ -15,9 +15,12 @@ const assert=require('node:assert/strict');
       for(const state of [{talk:true},{dance:true},{crouch:true},{air:true,jumpPhase:.5},{cast:true}]){
         animate(lazy,1/60,state);
       }
+      lazy.setWep?.('fist');
       punch(lazy);
+      const duration=lazy.hookT;
       animate(lazy,1/60,{});
-      for(const key of ['Idle_Talking_Loop','Dance_Loop','Crouch_Idle_Loop','Jump_Loop','Spell_Simple_Shoot','Punch_Jab']){
+      if(!(lazy.hookT>0&&lazy.hookT<duration&&lazy.hookForm))throw Error('Jab failed to advance');
+      for(const key of ['Idle_Talking_Loop','Dance_Loop','Crouch_Idle_Loop','Jump_Loop','Spell_Simple_Shoot']){
         if(!lazy.acts[key]?.isScheduled())throw Error('Missing animation '+key);
       }
       lazy.dispose();

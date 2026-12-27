@@ -29,22 +29,9 @@ export function makeArlen(root,person,{Elena,Daniel,Lily},ground,TS){
     m.position.set(x+u,y+h,z+v);m.visible=true;
     return m;
   }
-  const shoulder=new T.Quaternion(),elbow=new T.Quaternion(),wrist=new T.Quaternion();
   function hand(ch,side,u,h,v,frame,w=1,curl=.22){
-    if(w<=0)return;
-    // Solve the whole arm at contact before blending. Solving from a
-    // half-raised elbow can send the wrist around the other way mid-lift.
-    const upper=ch.bones['DEF-upper_arm'+side].quaternion;
-    const lower=ch.bones['DEF-forearm'+side].quaternion;
-    const palm=ch.bones['DEF-hand'+side].quaternion;
-    if(w<1){shoulder.copy(upper);elbow.copy(lower);wrist.copy(palm);}
     const sign=ch.root.position.x<x?-1:1;
-    holdAt(ch,side,target.set(x+u,y+h,z+v),frame,pole.set(sign*.5,-1,side==='R'?-sign:sign),1,.24+(curl-.24)*w);
-    if(w<1){
-      upper.slerp(shoulder,1-w);
-      lower.slerp(elbow,1-w);
-      palm.slerp(wrist,1-w);
-    }
+    holdAt(ch,side,target.set(x+u,y+h,z+v),frame,pole.set(sign*.5,-1,side==='R'?-sign:sign),w,curl);
   }
   function sleeves(s,P,pl,dt){
     const {fit,beat,raise,turn,reach,brush,press}=s;
