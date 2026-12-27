@@ -80,7 +80,7 @@ export function paintBase(w, FL, heightAt) {
 
 // One backing canvas. Populate the blocks touched by the minimap or viewport,
 // with a border for filtering. Reuse every painted block until the floor changes.
-export function createAtlas(w, FL, heightAt) {
+export function createAtlas(w, FL, heightAt, tracks) {
   const W = N * S, cv = document.createElement('canvas'); cv.width = cv.height = W; const x = cv.getContext('2d');
   const tiles = w.tiles, tc = tileColors(FL), cols = tc.map(c => hex(c[0])), n1 = N + 1;
   // Only one horizontal strip is rasterized at a time. Reuse bounded
@@ -229,6 +229,16 @@ export function createAtlas(w, FL, heightAt) {
     const top=Math.max(0,y0/S-MARGIN), bottom=Math.min(N,(y0+height)/S+MARGIN);
     const near=o=>o.x>=left*T && o.x<=right*T && o.y>=top*T && o.y<=bottom*T;
 
+    // Bake the same narrow earth paths into the cached forest tiles.
+    if(tracks&&right>=426&&left<=479&&bottom>=196&&top<=289){
+      x.save();x.lineCap='round';x.lineJoin='round';x.beginPath();
+      for(const line of tracks){
+        x.moveTo(line[0][0]*S,line[0][1]*S);
+        for(let i=1;i<line.length;i++)x.lineTo(line[i][0]*S,line[i][1]*S);
+      }
+      x.strokeStyle='#624b36';x.lineWidth=S*1.45;x.stroke();
+      x.strokeStyle='#c09d6b';x.lineWidth=S*1.05;x.stroke();x.restore();
+    }
     // roads: a dark edge then the packed earth, drawn as joined strokes so they read as paths, not tiles
     const road = w.road, isR = (i, j, v) => i >= 0 && j >= 0 && i < N && j < N && road && road[j * N + i] === v;
     if (road) { x.lineCap = 'round'; x.lineJoin = 'round';
@@ -310,8 +320,8 @@ function sameTiles(a, b) {
 // The GPS and dispatch share one driving grid. Retain just one additional
 // travel mode so getting in and out can reuse the walking rows.
 export function createRoutePlanner() {
-  let terrain, floor, bridges, walls, base, driving, other, otherMode;
-  return function profile(world, level, spans, blocked, mode) {
+  let terrain, floor, bridges, walls, base, driving, other, otherMode, paths;
+  return function profile(world, level, spans, blocked, mode, trails=null) {
     if (world !== terrain || level !== floor ||
         !sameTiles(bridges, spans) || !sameTiles(walls, blocked)) {
       base = costGrid(world, spans, blocked);
@@ -322,18 +332,32 @@ export function createRoutePlanner() {
     bridges = spans;
     walls = blocked;
     if (mode === 'Drive') return driving ||= routeProfile(base, world, mode, N);
-    if (!other || otherMode !== mode) {
+    if (!other || otherMode !== mode || paths !== trails) {
       other = routeProfile(base, world, mode, N);
+      if (trails) other = trailProfile(other, trails);
       otherMode = mode;
+      paths = trails;
     }
     return other;
   };
 }
 
+// Price one trail district over a mode's own costs, still a row at a time.
+export function trailProfile(grid, trails) {
+  const {cost, ensure} = grid, [left, top, right, bottom] = trails.box, done = new Uint8Array(N);
+  return {cost, trails, ensure(y) {
+    if (y < 0 || y >= N || done[y]) return;
+    ensure?.(y);
+    done[y] = 1;
+    if (y >= top && y <= bottom)
+      for (let x = left; x <= right; x++) cost[y * N + x] = trails.cost(x, y, cost[y * N + x]);
+  }};
+}
+
 // A* from tile (si, sj) to (ti, tj); returns tile centres in tile units, smoothed, or null
 // Synchronous searches share the same workspace. Only the result escapes.
 let workspace;
-export function findRoute(grid, si, sj, ti, tj) {
+export function findRoute(grid, si, sj, ti, tj, wide=false) {
   const cost=grid.cost || grid, ensure=grid.ensure;
   // Endpoints can snap up to seven tiles onto nearby passable ground.
   // Prepare those rows only when the endpoint itself is blocked.
@@ -350,6 +374,14 @@ export function findRoute(grid, si, sj, ti, tj) {
     return best;
   };
   const s = near(si, sj), t = near(ti, tj); if (!s || !t) return null;
+  // A trip within the trail district needs the true cheapest way, or the
+  // eager estimate cuts through the woods. A padded window bounds that work
+  // and still allows a short way out of the district and back.
+  const trails=grid.trails, box=trails?.box;
+  const local=!wide&&!!box&&[s,t].every(([x,y])=>x>=box[0]&&x<=box[2]&&y>=box[1]&&y<=box[3]);
+  const west=local?Math.max(0,box[0]-32):0, north=local?Math.max(0,box[1]-32):0;
+  const east=local?Math.min(N-1,box[2]+32):N-1, south=local?Math.min(N-1,box[3]+32):N-1;
+  const estimate=local?trails.weight:.83;
   // Indexed priority queue. Each tile has at most one live entry, including
   // when a cheaper path is found. Negative indices distinguish closed nodes.
   const {G,from,pos,heap,score} = workspace ||= {
@@ -364,7 +396,7 @@ export function findRoute(grid, si, sj, ti, tj) {
     let i=pos[k]<0?size++:pos[k];
     const x=Math.abs(col-t[0]), y=Math.abs(row-t[1]);
     // Weighted octile distance favours forward progress on long coastal routes.
-    score[k]=G[k]+(Math.max(x,y)+.4142*Math.min(x,y))*.83;
+    score[k]=G[k]+(Math.max(x,y)+.4142*Math.min(x,y))*estimate;
     while(i>0){
       const p=(i-1)>>1, other=heap[p];
       if(score[other]<=score[k])break;
@@ -400,8 +432,8 @@ export function findRoute(grid, si, sj, ti, tj) {
       if(y===low && low>0)ensure(--low);
       if(y===high && high<N-1)ensure(++high);
     }
-    const left=x===0?0:-1,right=x===N-1?0:1,bottom=y===N-1?0:1;
-    for(let b=y===0?0:-1;b<=bottom;b++)for(let a=left;a<=right;a++){
+    const left=x<=west?0:-1,right=x>=east?0:1,bottom=y>=south?0:1;
+    for(let b=y<=north?0:-1;b<=bottom;b++)for(let a=left;a<=right;a++){
       const m=k+b*N+a;
       if(pos[m]===-2 || !(cost[m]>0))continue;
       if(a && b && (!cost[k+a] || !cost[k+b*N])) continue;
@@ -412,7 +444,7 @@ export function findRoute(grid, si, sj, ti, tj) {
   const found=pos[tk]===-2;
   for(let i=0;i<size;i++)pos[heap[i]]=-1;
   for(let i=closed;i<heap.length;i++)pos[heap[i]]=-1;
-  if (!found) return null;
+  if (!found) return local ? findRoute(grid,si,sj,ti,tj,true) : null;
   const pts = []; for (let k = tk; k >= 0; k = from[k]) { pts.push([k % N + 0.5, ((k / N) | 0) + 0.5]); if (k === sk) break; } pts.reverse();
   // A* only permits diagonal steps if both side tiles are open. Keep
   // each smoothed point inside its original tile so the segment between
@@ -420,11 +452,54 @@ export function findRoute(grid, si, sj, ti, tj) {
   // (4 of 16 pixels) at the edges and reuse the output pairs in place.
   for(let pass=0;pass<3;pass++)for(let i=1;i<pts.length-1;i++){
     const prev=pts[i-1], point=pts[i], next=pts[i+1];
+    if(trails?.point(point[0]|0,point[1]|0))continue;
     for(let axis=0;axis<2;axis++){
       const v=point[axis], tile=Math.floor(v);
       point[axis]=clamp((prev[axis]+2*v+next[axis])*.25,tile+.25,tile+.75);
     }
   }
+  // Smoothing never pulls a trail step off its painted centre line.
+  if(trails)for(let i=0;i<pts.length;i++){
+    const line=trails.point(pts[i][0]|0,pts[i][1]|0);
+    if(line){pts[i][0]=line[0];pts[i][1]=line[1];}
+  }
+  // A step the walker cannot fit through returns to its tile centres.
+  // Long trips may leave the forest. Outside those bounds the ordinary
+  // radius-clamped smoothing already applies and there is no trail to snap.
+  if(trails)for(let moved=true;moved;){
+    moved=false;
+    for(let i=1;i<pts.length;i++){
+      const [x,y]=pts[i];
+      if(x<box[0]-2||x>box[2]+2||y<box[1]-2||y>box[3]+2||clearWalk(grid,pts[i-1],pts[i]))continue;
+      for(const p of [pts[i-1],pts[i]])for(let axis=0;axis<2;axis++){
+        const centre=Math.floor(p[axis])+.5;
+        if(p[axis]!==centre){p[axis]=centre;moved=true;}
+      }
+    }
+  }
+  return pts;
+}
+// The walker's footprint along one step: its four tile probes and the scenery.
+function clearWalk({cost,ensure,trails},[ax,ay],[bx,by]) {
+  const n=Math.ceil(Math.hypot(bx-ax,by-ay)*8)||1;
+  const open=(x,y)=>{ensure?.(y|0);return cost[(y|0)*N+(x|0)]>0;};
+  for(let k=0;k<=n;k++){
+    const x=ax+(bx-ax)*k/n, y=ay+(by-ay)*k/n;
+    if(!open(x-.25,y)||!open(x+.25,y)||!open(x,y-.15)||!open(x,y+.15)||trails.hit(x,y,.25))return false;
+  }
+  return true;
+}
+// Tie a tile route to where the walker stands and the mark they chose. On
+// trails, keep the tile step whenever the exact point cannot be reached directly.
+export function joinRoute(pts, from, to, grid) {
+  const trails=grid.trails;
+  if(pts.length===1)pts.push(trails?[...pts[0]]:to);
+  if(!trails||clearWalk(grid,from,pts[1]))pts[0]=from;
+  else pts.unshift(from);
+  grid.ensure?.(to[1]|0);
+  if(!grid.cost[(to[1]|0)*N+(to[0]|0)]||trails?.hit(to[0],to[1],.25))return pts;
+  if(!trails||clearWalk(grid,pts.at(-2),to))pts[pts.length-1]=to;
+  else if(clearWalk(grid,pts.at(-1),to))pts.push(to);
   return pts;
 }
 export const routeLen = pts => { let d = 0; for (let i = 1; i < pts.length; i++) d += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return d; };

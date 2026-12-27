@@ -105,3 +105,43 @@ function fillCosts(c,base,world,mode,start,end) {
     else c[k]=rd===4?.7:rd===3?1.3:rd ? .79:base[k];
   }
 }
+
+// The quest compass aims a few strides down the route, even between GPS ticks.
+// advanceRoute only trims the front. Cache distances from the end so long walks
+// cost the same per frame as short ones, without allocating on each update.
+export function makeTrailCompass(){
+  let cached=null,tail=new Float32Array(0);
+  const bearing={dx:0,dy:0,length:0};
+  return function heading(path,x,y){
+    if(!path||path.length<2)return null;
+    const last=path.length-1;
+    if(path!==cached){
+      cached=path;
+      if(tail.length<=last)tail=new Float32Array(Math.max(64,last+1));
+      for(let j=1;j<=last;j++){
+        const a=path[last-j],b=path[last-j+1];
+        tail[j]=tail[j-1]+Math.hypot(b[0]-a[0],b[1]-a[1]);
+      }
+    }
+    // Project onto the first few segments so a waypoint just crossed can't
+    // point the player back, or skip to the far side of a switchback.
+    let closest=Infinity,at=0,px=x,py=y;
+    for(let i=0;i<Math.min(last,4);i++){
+      const a=path[i],b=path[i+1],vx=b[0]-a[0],vy=b[1]-a[1];
+      const u=Math.max(0,Math.min(1,((x-a[0])*vx+(y-a[1])*vy)/(vx*vx+vy*vy||1)));
+      const ax=a[0]+u*vx,ay=a[1]+u*vy,d=(x-ax)**2+(y-ay)**2;
+      if(d<closest){closest=d;at=i;px=ax;py=ay}
+    }
+    if(closest>6.25)return null; // Teleport or detour. Wait for the new route.
+    const next=path[at+1];
+    bearing.length=Math.sqrt(closest)+Math.hypot(next[0]-px,next[1]-py)+tail[last-at-1];
+    let ahead=Math.max(.45,2.35-Math.sqrt(closest));
+    for(let i=at+1;i<=last;i++){
+      const p=path[i],vx=p[0]-px,vy=p[1]-py,d=Math.hypot(vx,vy);
+      if(d>=ahead){px+=vx*ahead/d;py+=vy*ahead/d;break}
+      px=p[0];py=p[1];ahead-=d;
+    }
+    bearing.dx=px-x;bearing.dy=py-y;
+    return bearing;
+  };
+}

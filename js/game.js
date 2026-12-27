@@ -79,7 +79,8 @@ import { drawBlocks, Footprints, fitPath, drawWard, directions, streetLabels } f
 import {restoredClock,civilTime,seasonOf,advanceStoryClock,solarTime,dark,sunrise,sunset} from './eclipse/calendar.js';
 import { currentFront, frontAt, forecastHTML } from './forecast.js';
 import { initEcho, drawThoughts, echoReply } from './echo.js';
-import { travelMode, directMode, routeTolerance, etaSeconds, driveInput, advanceRoute, nextTurn } from './navigation.js';
+import { forestTrails, trails as forestTracks } from './eclipse/trails.js';
+import { makeTrailCompass, travelMode, directMode, routeTolerance, etaSeconds, driveInput, advanceRoute, nextTurn } from './navigation.js';
 /* PocketRealms v0.4 "Ashgrove": Floor 1, Frostmere, and Floor 2, Ashgrove, joined by the Ascent Gate.
    Gather, craft, keep your fire fed, survive the night, chain sword arts, fight the Hollow. Design numbers come from docs/RESEARCH.md. */
 import { sprite, HAIR_COLS, COAT_COLS, SCARF_COLS, HARE, HARE_PAL, EMBER, EMBER_PAL,
@@ -135,7 +136,7 @@ import { initEmpire } from './empire.js';
 import { initWreck } from './wreck.js';
 import { initFest } from './fest.js';
 import { initStars } from './stars.js';
-import { createAtlas, mapObjects, createRoutePlanner, findRoute, routeLen, icon as mapIcon, paintFog } from './map.js';
+import { createAtlas, mapObjects, createRoutePlanner, findRoute, joinRoute, routeLen, icon as mapIcon, paintFog } from './map.js';
 import { storyCue } from './eclipse/score.js';
 import { unlock, sfx, music, setMuted, isMuted, setVolume, getVolume, babble, ambience, muffle, space, tension, engine, siren, rotor, beatStart, beatStop, beatClock, beatTap, radio, RADIO, radioNow } from './audio.js';
 
@@ -10207,6 +10208,19 @@ function storyHint(goal){
   if(goal.id==='watch')return 'Choose Listen. The driver is waiting under the banners.';
   return goal.hint;
 }
+const trailCompass=makeTrailCompass();
+function remainingRoute(){
+  const turn=MAP.profile?.trails&&trailCompass(MAP.route,P.x/T,P.y/T);
+  return turn?turn.length:routeLen(MAP.route);
+}
+// A manual pin, indoor exit or previous objective must never steer the quest arrow.
+function storyRouteTo(target){
+  const goal=MAP.goal;
+  if(!target||!MAP.profile?.trails||!goal||goal.floor!==FLOOR||!MAP.guide||
+    !(goal.quest||MAP.guide.field==='storyRoad')||
+    Math.hypot(goal.x-target.x/T,goal.y-target.y/T)>.35)return null;
+  return MAP.route;
+}
 function renderQuest() { // the objective chip: what to do now, how far, and which way; then up to two quests from the locals
   const house=ROOM.house;
   renderHearthVoice(house);
@@ -10302,7 +10316,11 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
   const t = exit || (!P.dead && target && !(target.dead || target.gone || target.down) && Number.isFinite(target.x - P.x) && Number.isFinite(target.y - P.y) ? target : null);
   if(g.hidden!==!t)g.hidden=!t;
   if(!t)return;
-  const dx = t.x - P.x, dy = t.y - P.y, m = mapMetres(Math.hypot(dx, dy) / T), fa = r3 && r3.camera ? Math.atan2(-r3.camera.matrixWorld.elements[10], -r3.camera.matrixWorld.elements[8]) : -Math.PI / 2;
+  const path=!exit&&storyRouteTo(t);
+  const turn=path&&trailCompass(path,P.x/T,P.y/T);
+  const dx=turn?turn.dx:(t.x-P.x)/T,dy=turn?turn.dy:(t.y-P.y)/T;
+  const m=mapMetres(turn?turn.length:Math.hypot(dx,dy));
+  const fa = r3 && r3.camera ? Math.atan2(-r3.camera.matrixWorld.elements[10], -r3.camera.matrixWorld.elements[8]) : -Math.PI / 2;
   let rel = Math.atan2(dy, dx) - fa; rel = Math.atan2(Math.sin(rel), Math.cos(rel));
   hudText(g.querySelector('b'), exit ? (exit.label||(ROOM.escaping?'Sill':'Exit')) : m < 1000 ? m + ' m' : (m / 1000).toFixed(1) + ' km');
   const arrow=g.querySelector('i'),angle=rel.toFixed(3);
@@ -10656,7 +10674,7 @@ const EMPIRE = initEmpire({ gainXP: n => gainXP(n), busy: () => !!(boss || WORK.
 const WORK = initWork({ hospital: () => { const h = FLOOR === 1 && world.town && (world.town.houses || []).find(h => h.kind === 'hospital'); return h ? { x: h.door.x / T, y: h.door.y / T + 1.5 } : null; }, owns: id => EMPIRE.owns(id), P, $, esc: t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), sfx, toast, chat, give, banner, gainXP, addGp, save, cash, T, SOC, phoneBadge: (k, on) => phoneBadge(k, on),
   city: () => FLOOR === 1 && world.town && world.town.city || null,
   spot: (lo, hi, from) => citySpot(lo, hi, from), bounties: () => BRAWL.bounties(), flying: () => PK.flying, heliUp: () => !P.car && !boss && !P.dead && PK.fly(true, true), padFree: (x, y) => { for (const [a, b] of [[0, 0], [2.4, 0], [-2.4, 0], [0, 2.4], [0, -2.4], [1.7, 1.7], [-1.7, -1.7], [1.7, -1.7], [-1.7, 1.7]]) { const px = (x + a) * T, py = (y + b) * T, k = Math.floor(y + b) * N + Math.floor(x + a); if (!walkable(px, py) || world.tileAt(px, py) === STONE || (world.road && world.road[k]) || blocked(px, py, 6)) return false; } return true; }, ambush: (x, y) => !BRAWL.gang && BRAWL.ambush(x, y), dropCash: (x, y, v, wal) => MONEY.drop(x, y, v, wal), N, towns: () => (FLOOR === 1 && world.town && world.town.hamlets) || NOTOWNS, day: () => clock.day, carInfo: () => P.car, takeCar: () => { P.car = null; engine(false); radio(null); unstick(); },
-  setMark: m => setMark(m), markOf: () => markOf(), routeInfo: () => MAP.route ? { m: mapMetres(routeLen(MAP.route)) } : null,
+  setMark: m => setMark(m), markOf: () => markOf(), routeInfo: () => MAP.route ? { m: mapMetres(remainingRoute()) } : null,
   inCar: () => !!P.car, carSpeed: () => P.car ? Math.abs(P.car.v) : 0, crashes: () => P.stats.crashes || 0,
   npcAt: id => npcs.find(n => n.id === id) });
 function citySpot(lo, hi, from) { // a random stretch of pavement in the city, between lo and hi tiles from you (or from a point)
@@ -11121,7 +11139,19 @@ const MONEY = initMoney({ P, T, N, world: () => world, floor: () => FLOOR, sfx, 
 const BUS = classic?.initBus({ P, T, N, world: () => world, floor: () => FLOOR, sfx, toast, save, busy: () => !!(P.dead || boss || raid || trial || duel || WANTED.stars >= 2 || P.car),
   onBoard: () => { P.sit = null; P.target = null; P.riding = false; P.pk = null; closeTalk(); }, onLeave: q => { if (q) float(P.x, P.y - 34, `🚏 ${q.name}`, '#5fe0c8'); } }) ?? grounded;
 const routePlanner = createRoutePlanner();
-const navigationProfile = mode => routePlanner(world, FLOOR, bridgeSet, wallSet, mode);
+function navigationProfile(mode) {
+  const f=P.stats.lostForest, clear=!!inClearing(f), sites=siteWorld===world&&siteHit;
+  const trails=FLOOR===1?forestTrails(mode,f,{chased:HUNT?.onRoad(),version:[clear,sites],
+    extra:(x,z,r)=>clear&&outlandHit(x,z,r)||!!sites&&sites(x,z,r)}):null;
+  return routePlanner(world, FLOOR, bridgeSet, wallSet, mode, trails);
+}
+// The field book draws the same trail-first way as the GPS.
+function surveyRoute(a, b) {
+  const grid=navigationProfile(mobility()), box=grid.trails?.box;
+  if(!box||![a,b].every(([x,y])=>x>=box[0]&&x<=box[2]&&y>=box[1]&&y<=box[3]))return null;
+  const r=findRoute(grid,a[0]|0,a[1]|0,b[0]|0,b[1]|0);
+  return r?joinRoute(r,a,b,grid):[];
+}
 // a route for a car between two tile points, keeping to the asphalt
 function carRoute(a, b) {
   const r = findRoute(navigationProfile('Drive'), a[0] | 0, a[1] | 0, b[0] | 0, b[1] | 0); if (r) { r[0] = [a[0], a[1]]; r[r.length - 1] = [b[0], b[1]]; } return r;
@@ -11847,7 +11877,8 @@ function setMark(m) { applyMark(m); save(); }
 function applyMark(m) { MAP.returnPath=null; MAP.pins=null; (P.stats.marks ||= {})[FLOOR] = m; MAP.route = MAP.guide = null; MAP.routeAt = null; MAP.routeT = gpsT = 0; }
 function mapBase(...view) {
   const has3 = !!(r3 && r3.gy);
-  if (MAP.baseW !== world || (has3 && !MAP.base3)) { MAP.base?.release(); MAP.base = createAtlas(world, FLOOR, has3 ? (i, j) => r3.gy(i * T, j * T) : null); MAP.baseW = world; MAP.base3 = has3; MAP.fogKey = ''; }
+  const tracks=FLOOR===1&&P.stats.lostForest?.campaign?forestTracks:null;
+  if (MAP.baseW !== world || MAP.tracks!==tracks || (has3 && !MAP.base3)) { MAP.base?.release(); MAP.tracks=tracks; MAP.base = createAtlas(world, FLOOR, has3 ? (i, j) => r3.gy(i * T, j * T) : null, tracks); MAP.baseW = world; MAP.base3 = has3; MAP.fogKey = ''; }
   return MAP.base(...view);
 }
 function releaseFog() {
@@ -12025,7 +12056,7 @@ function mapRoute(dt) {
     return;
   }
   const changed = !MAP.goal || MAP.goal.floor !== FLOOR || !!MAP.goal.quest !== !!m.quest ||
-    Math.hypot(m.x-MAP.goal.x, m.y-MAP.goal.y) > 1.5;
+    Math.hypot(m.x-MAP.goal.x, m.y-MAP.goal.y) > (MAP.profile?.trails&&m.quest ? .35 : 1.5);
   if (changed && (!m.quest || !MAP.goal?.quest)) MAP.routeT = 0;
 
   if (G3.indoor) return;
@@ -12052,7 +12083,7 @@ function mapRoute(dt) {
   MAP.profile = profile;
   const r = findRoute(MAP.profile,px|0,py|0,m.x|0,m.y|0); MAP.routeAt=[px,py];
   if (!r) MAP.routeT = 1.5;
-  if (r) { if (r.length === 1) r.push([m.x,m.y]); r[0] = [px, py]; if (MAP.profile.cost[(m.y|0)*N+(m.x|0)]) r[r.length - 1] = [m.x, m.y]; } MAP.route = r;
+  MAP.route = r && joinRoute(r, [px,py], [m.x,m.y], MAP.profile);
 }
 const mapMetres = t => Math.round(t * 1.6); // a tile is about a stride and a half
 function pathOn(x, pts, toC, w, col, dash, off = 0) { if (!pts || pts.length < 2) return; x.lineCap = 'round'; x.lineJoin = 'round'; x.beginPath(); pts.forEach((p, i) => { const [X, Y] = toC(p[0], p[1]); if (i) x.lineTo(X, Y); else x.moveTo(X, Y); }); x.lineWidth = w + 3 * (w / 3); x.strokeStyle = 'rgba(12,20,48,.55)'; x.setLineDash([]); x.stroke(); x.lineWidth = w; x.strokeStyle = col; if (dash) { x.setLineDash(dash); x.lineDashOffset = off; } x.stroke(); x.setLineDash([]); }
@@ -12064,7 +12095,10 @@ function playerMark(x, X, Y, k) { // you: the camera's view as a soft cone, an a
 /* the minimap: the painted map around you, north up, with your route and the nearest marks */
 function drawMini() {
   const D = Math.min(2, devicePixelRatio || 1), W = Math.round((miniWidth || mini.clientWidth) * D) || 172; if (mini.width !== W) { mini.width = mini.height = W; }
-  if(!ROOM.inside&&onForestPath()&&inForestChapter()&&onStorySheet())return storyMini(mx,W,P,forestGoal(),playerMark,inClearing(P.stats.lostForest)&&outlandPin);
+  if(!ROOM.inside&&onForestPath()&&inForestChapter()&&onStorySheet()){
+    const goal=forestGoal();
+    return storyMini(mx,W,P,goal,playerMark,inClearing(P.stats.lostForest)&&outlandPin,storyRouteTo(goal));
+  }
   if(ROOM.inside || HOME.inside){
     const view=ROOM.inside?ROOM.view():HOME.view();
     drawInterior(mx,W,P,T,view,HOME.inside,storageLoot,playerMark);
@@ -12133,7 +12167,7 @@ function toggleMap(open) {
     }
     if(survey&&!onStorySheet()){openRegion($('#survey'));sfx('ui');return}
     if(survey){
-      openSurvey($('#survey'),P,forestGoal(),blocked,()=>{toggleMap(false);backToPhone()},()=>openJournal('story'));
+      openSurvey($('#survey'),P,forestGoal(),blocked,()=>{toggleMap(false);backToPhone()},()=>openJournal('story'),surveyRoute);
       if(inClearing(P.stats.lostForest)){
         const region=document.createElement('button');
         region.textContent='Region';
@@ -12229,7 +12263,7 @@ function mapCard(pin) {
   }
   if (pin && pin[0] === 'wp') { const d = Math.hypot(pin[1] - P.x / T, pin[2] - P.y / T), on = WP.attuned(pin[6]); el.innerHTML = `<div class="mci">${on ? esc(pin[3]) : 'Waypoint'}<small>${on ? 'Waypoint · ' + mapMetres(d) + ' m' : 'Walk up to it to attune · ' + mapMetres(d) + ' m'}</small></div>${on ? `<button class="mcb warp" data-warp="${pin[6]}">Teleport</button>` : `<button class="mcb" data-mark="${pin[1].toFixed(2)},${pin[2].toFixed(2)}">Track</button>`}`; el.hidden = false; return; }
   if (pin && pin[0] !== 'mark') { const d = Math.hypot(pin[1] - P.x / T, pin[2] - P.y / T); el.innerHTML = `<div class="mci">${esc(pin[3] || 'Here')}<small>${mapMetres(d)} m from you${coastHint(pin[3])}</small></div><button class="mcb" data-mark="${pin[1].toFixed(2)},${pin[2].toFixed(2)}">Track</button>`; el.hidden = false; return; }
-  if (m) { const len = MAP.route ? routeLen(MAP.route) : Math.hypot(m.x - P.x / T, m.y - P.y / T);
+  if (m) { const len = MAP.route ? remainingRoute() : Math.hypot(m.x - P.x / T, m.y - P.y / T);
     const secs = etaSeconds(mobility(),len);
     const eta = secs < 60 ? secs + ' sec' : Math.ceil(secs/60) + ' min';
     el.innerHTML = `<div class="mci">${esc(m.label || 'Marker')}<small>${mapMetres(len)} m · ${MAP.route ? mobility() + ' ~' + eta : 'Straight line only'}</small></div><button class="mcb ghost" data-unmark>Remove</button>`; el.hidden = false; return; }
@@ -15899,7 +15933,7 @@ window.render_game_to_text = () => JSON.stringify({ started, paused, lost, failu
     progress:+activeStroke.u.toFixed(3),cut:activeStroke.cut,queued:P.buf>0}:null,
   boxing:P.wep==='fist'&&!sceneHandsBusy()&&P.comboT>0?{form:fieldForm,guard:G3.fieldGuard,queued:P.buf>0,beat:handBeat}:null,
   driving: P.car ? { speed:P.car.v, heading:P.car.a, cruise:P.car.cruise||0, proximity:P.car.proximity||0, trip:P.car.trip||0, steering:P.car.steer, pedals:drivePad } : null,
-  guidance: MAP.guide ? { kind:MAP.guide.quest ? 'quest':'pin', metres:MAP.route ? mapMetres(routeLen(MAP.route)) : null } : null });
+  guidance: MAP.guide ? { kind:MAP.guide.quest ? 'quest':'pin', metres:MAP.route ? mapMetres(remainingRoute()) : null } : null });
 let animationId, lastCallback = performance.now(), restarts = 0;
 function loop(now) {
   if (failures >= 3 || saveSuspended) return;

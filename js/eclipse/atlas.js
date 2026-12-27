@@ -1,3 +1,5 @@
+import {bridleway} from './trails.js';
+import {routeLen} from '../map.js';
 // A north-up survey of the playable wards. Distances are in world tiles.
 // The illustrated layer is shared by the journal-sized chart and the HUD.
 import {landmarks,borough,inWard,objective,lastCart,onPractical} from './forest.js';
@@ -135,6 +137,12 @@ function survey(city,broken,practical,road=false){
      for(let i=0;i<5;i++)box(146+i*15,348,8,6,'#c29b74');
    }
  }
+ if(!city){
+   const points=bridleway.flatMap(([x,z])=>[X(x),Y(z)]);
+   c.save();c.lineJoin='round';c.lineCap='round';
+   for(const [w,col] of [[1.55,'#51402e'],[1.22,'#a1865b'],[.65,'#c1a074']])path(col,w*scale,...points);
+   c.restore();
+ }
  const sites=city?borough:road?[...landmarks,...roadSites]:landmarks;
  for(const [id,x,z,w,d] of sites){
    const u=X(x),v=Y(z);
@@ -189,19 +197,37 @@ function trace(c,s,f,dx=0,dy=0){
 }
 // The minimap and the large survey use the same cached sheet. Include
 // the south road before leaving the clearing when the goal is downriver.
-function chart(p,target,chosen){
+function chart(p,target,chosen,mini=false){
  const f=p.stats.lostForest,city=inWard(f);
- const road=!city&&(p.y>218*16||target?.y>221*16||chosen?.z>221||
+ // The circular view reaches almost nine tiles either side of the player.
+ // Use the wider sheet near its edges so the trail does not vanish mid-bend.
+ const across=Math.abs(p.x/16-440.5);
+ const edge=mini&&across>(sheet?.road?2.4:3.3);
+ const road=!city&&(edge||p.y>218*16||target?.y>221*16||chosen?.z>221||
    (sheet?.road&&p.y>216*16));
  return survey(city,f.rescue==='bridge',onPractical(f),road);
 }
-export function storyMini(c,w,p,target,mark,travel){
- const f=p.stats.lostForest,chosen=active(f),s=chart(p,target,chosen);
+export function storyMini(c,w,p,target,mark,travel,route){
+ const f=p.stats.lostForest,chosen=active(f),s=chart(p,target,chosen,true);
  const x=s.X(p.x/16),y=s.Y(p.y/16),k=w/260*15/s.scale;
  c.save();c.clearRect(0,0,w,w);c.beginPath();c.arc(w/2,w/2,w/2,0,7);c.clip();
  c.fillStyle=area?'#273140':'#12383b';c.fillRect(0,0,w,w);c.translate(w/2,w/2);c.scale(k,k);
  const size=w/k;
  c.drawImage(s.canvas,2*x-size,2*y-size,2*size,2*size,-size/2,-size/2,size,size);
+ // Stop just past the rim. The larger map and world motes use these same points.
+ if(route?.length>1&&!fieldLeg(f)){
+   c.save();c.beginPath();c.moveTo(0,0);
+   for(let i=1;i<route.length;i++){
+     const point=route[i],u=s.X(point[0])-x,v=s.Y(point[1])-y;
+     c.lineTo(u,v);
+     if(u*u+v*v>size*size*.35)break;
+   }
+   const unit=s.scale/15;
+   c.lineCap='round';c.lineJoin='round';
+   c.lineWidth=8*unit;c.strokeStyle='#161021b0';c.stroke();
+   c.setLineDash([6*unit,7*unit]);c.lineWidth=4*unit;c.strokeStyle='#ffacd9';c.stroke();
+   c.restore();
+ }
  trace(c,s,f,x,y);
  function beacon(u,v,color){
    const dx=s.X(u)-x,dy=s.Y(v)-y,q=Math.max(1,Math.hypot(dx,dy)/(108*s.scale/15));
@@ -256,7 +282,7 @@ export function chartRoutes(bounds,start,blocked){
    line.push(start);return line.reverse();
  };
 }
-export function openSurvey(root,p,target,blocked,close,journal){
+export function openSurvey(root,p,target,blocked,close,journal,plan){
  const f=p.stats.lostForest,city=inWard(f),start=point(p);
  const goal=target?.type==='grave'?{title:'Recover your materials',hint:'Walk over the dropped bundle to retrieve it.'}:objective(f);
  let selected=active(f);
@@ -313,14 +339,16 @@ export function openSurvey(root,p,target,blocked,close,journal){
      image.hidden=false;
    }else image.hidden=true;
    const end=selected?[selected.x,selected.z]:dest,col=selected?'#82f8ed':'#ffd166';
-   const line=distant&&!selected?[]:route(end);
+   const planned=distant&&!selected?[]:plan?.(start,end);
+   const line=planned||route(end);
+   const distance=planned?.length>1?routeLen(planned):Math.hypot(end[0]-start[0],end[1]-start[1]);
    c.beginPath();for(const [x,z] of line)c.lineTo(s.X(x),s.Y(z));
    c.strokeStyle='#142334';c.lineWidth=6;c.stroke();c.setLineDash([4,3]);c.strokeStyle=col;c.lineWidth=3;c.stroke();c.setLineDash([]);
    c.save();c.translate(Math.max(15,Math.min(345,gx)),Math.max(15,Math.min(435,gy)));c.rotate(Math.PI/4);
    c.fillStyle=s.road?'#f174c3':'#ffd166';c.fillRect(-9,-9,18,18);c.strokeStyle='#10202c';c.lineWidth=2;c.strokeRect(-9,-9,18,18);c.restore();
    if(selected)dots(c,s.X(end[0]),s.Y(end[1]),9,col);
    dots(c,s.X(start[0]),s.Y(start[1]),7,'#ecffff');
-   card.querySelector('small').textContent=(selected?'LANDMARK':'CURRENT OBJECTIVE')+'   /   '+Math.round(Math.hypot(end[0]-start[0],end[1]-start[1])*1.6)+' m';
+   card.querySelector('small').textContent=(selected?'LANDMARK':'CURRENT OBJECTIVE')+'   /   '+Math.round(distance*1.6)+' m';
    card.querySelector('h3').textContent=selected?selected.title:goal.title;
    card.querySelector('p').textContent=selected?selected.text:hint;
    action.textContent=selected?(pin===selected?'Remove pin':'Pin on compass'):'Resume';
