@@ -160,9 +160,41 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         assert.deepEqual(errors,[]);await p.close();console.log('fork passed');continue;
       }
       if(id==='brush'){
+        // Cold start mid-groom. Check the centre of the carved handle,
+        // not just the distance from the wrist to the back of the brush.
+        const contact=()=>p.evaluate(()=>{
+          const {scene,T,chars}=__r3;
+          const brush=scene.getObjectByName('Grooming brush');
+          const hand=chars.get(__game.P).ch.bones['DEF-handR'];
+          const palm=hand.localToWorld(new T.Vector3(0,.09,.02));
+          const handle=brush.localToWorld(new T.Vector3(-.045,0,0));
+          return {visible:brush.visible,salt:scene.getObjectByName('Sea salt').visible,
+            gap:handle.distanceTo(palm),at:handle.toArray()};
+        });
+        await p.waitForFunction(()=>__game.G3.storyCam?.action==='brush'&&__game.G3.storyCam.elapsed>.48);
+        await p.evaluate(()=>{
+          Object.defineProperty(document,'hidden',{value:true,configurable:true});
+          document.dispatchEvent(new Event('visibilitychange'));
+        });
+        const raised=await contact();
+        assert.ok(raised.visible&&raised.salt&&raised.gap<.005,JSON.stringify(raised));
+        await p.waitForTimeout(320);
+        assert.deepEqual(await contact(),raised,'Hold the stroke while backgrounded');
+        await p.evaluate(()=>{
+          delete document.hidden;
+          document.dispatchEvent(new Event('visibilitychange'));
+        });
         await frame('Kasumi muzzle',[0,.04,.1],'groom');
+        await p.waitForFunction(()=>__game.G3.storyCam?.elapsed>4.45);
+        const end=await contact();
+        assert.ok(end.visible&&!end.salt&&end.gap<.005&&end.at[1]<raised.at[1]-.1,JSON.stringify(end));
+        await p.waitForTimeout(560);
+        const rest=await contact();
+        assert.ok(rest.visible&&!rest.salt&&rest.gap<.005&&rest.at.every((v,i)=>Math.abs(v-end.at[i])<.001),
+          'Rest behind the ear once the salt is gone');
         await next();
         await p.waitForSelector('#quest:has-text("The road out")');
+        assert.equal((await contact()).visible,false);
         await p.reload();await start();
         await footing(444.7,205.1,1.52);
         const state=await read();

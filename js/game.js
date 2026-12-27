@@ -15318,6 +15318,10 @@ const G3 = {
       if(page.scenePart==='railHome'||page.scenePart==='mareCare'||page.scenePart==='marePalm'||page.scenePart==='mareHum'){
         const at=waitingMare(P.stats.lostForest);
         if(at)cs=railShot(page.scenePart,page.pageIndex,sceneSeconds(page),at,this.gentle,page.callMare);
+        if(cs?.action==='brush'&&earlyTrail(family)&&family.age===12){
+          cs.seaSalt=true;
+          if(innerWidth>gameHeight)cs.y+=hudFocused ? .14 : -.09;
+        }
         if(cs?.action==='comeHome'){
           const beat=cs.elapsed>2.04?4:cs.elapsed>1.36?3:cs.elapsed>.82?2:cs.elapsed>.31?1:0;
           if(beat>page.knocks){page.knocks=beat;sfx(beat===4?'mareBreath':'hoof')}

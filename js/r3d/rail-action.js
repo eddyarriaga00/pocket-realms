@@ -1,5 +1,6 @@
 import * as T from 'three';
-import {reach,fist} from './pose.js';
+import {reach,fist,gripFrame,holdAt} from './pose.js';
+import {palmWorld} from './grip.js';
 import {stableBrush,springPail} from './handcraft.js';
 
 // One soft patch of trampled earth under the rail close-ups. Bake the
@@ -54,6 +55,9 @@ export function railAction(scene){
   const grains=new T.InstancedMesh(new T.IcosahedronGeometry(.012,0),new T.MeshLambertMaterial({color:0xfff7de}),24);
   grains.name='Sea salt';
   const matrix=new T.Matrix4();
+  // Seconds to first contact, from the shoulder up to the poll.
+  const sweep=[.04,.09,.19,.32,.46,1.72,2.82,2.96];
+  const grip=gripFrame(.25,1,0,1,0,0),frame=new T.Quaternion();
   const handle=new T.Mesh(new T.CylinderGeometry(.014,.018,1,8),new T.MeshLambertMaterial({color:0x784021}));
   const axis=new T.Vector3(0,1,0),delta=new T.Vector3();
   const bed=railBed(),props=[brush,pail,burr,grains,handle,bed];
@@ -131,11 +135,14 @@ export function railAction(scene){
       }
       return;
     }
+    const groom=wash&&shot.seaSalt;
     const lower=smooth(t,1.1,3.2),pull=smooth(t,.7,1.6);
-    mare.neck.rotation.x=drink?1.93+.042*Math.sin(5*t):pick ? .67:1.37+.49*lower;
+    // Start a little lower for the child's reach at the shoulder.
+    const incline=groom ? 1.605+.255*lower : 1.37+.49*lower;
+    mare.neck.rotation.x=drink?1.93+.042*Math.sin(5*t):pick ? .67:incline;
     mare.head.rotation.x=(drink?1.55:1.14)-mare.neck.rotation.x;
     mare.head.rotation.y=pick ? .34*pull:-.09;
-    boy.position.set(x-(pick||drink ? .49 : .31),y,z+(pick||drink ? -.07 : .65));
+    boy.position.set(x-(pick||drink ? .49 : .31),y,z+(pick||drink ? -.07 : groom ? .575 : .65));
     boy.rotation.set(0,Math.PI/2,0);
     if(drink){
       pail.visible=true;
@@ -161,18 +168,25 @@ export function railAction(scene){
       burr.visible=t<2.5;
     }else{
       brush.visible=true;
-      const cycle=t*.83,stroke=.5-.5*Math.cos(cycle*2*Math.PI);
-      const height=.285+.313*lower+.245*stroke;
+      // Finish the last stroke just behind her ear, then let her lean in.
+      const cycle=groom?(gentle?3.5:Math.min(t*.83,3.5)):t*.83;
+      const stroke=.5-.5*Math.cos(cycle*2*Math.PI);
+      if(groom){
+        const rest=gentle?1:smooth(t,4.22,5.25);
+        mare.ears[0].rotation.x+=.39*rest;
+        mare.eyes.scale.y*=1-.78*rest;
+      }
+      const height=(groom ? .36+.238*lower : .285+.313*lower)+.245*stroke;
       mare.neck.updateWorldMatrix(true,false);
       const coat=(v,h)=>v.set(-(.332-.184*h),h,.02+(h-.3)*.51).applyMatrix4(mare.neck.matrixWorld);
       coat(brush.position,height);
       brush.position.x-=.037+.024*Math.max(0,-Math.sin(cycle*2*Math.PI));
       brush.rotation.x=mare.neck.rotation.x-1;
-      wrist.copy(brush.position);wrist.x-=.082;
-      grains.visible=t<4.6;
+      grains.visible=groom ? !gentle&&t<3.79 : t<4.6;
       for(let i=0;i<grains.count&&grains.visible;i++){
         const h=.27+.61*(i%8)/8;
-        const fall=gentle?1:smooth(t,.25+i*.15,.95+i*.15);
+        const start=groom ? sweep[i%8]+.06*Math.floor(i/8) : .25+i*.15;
+        const fall=gentle?1:smooth(t,start,start+.7);
         const point=coat(pole,h);
         point.z+=(Math.floor(i/8)-1)*.031;
         point.x-=.038+.09*fall;point.y-=.32*fall;
@@ -180,6 +194,17 @@ export function railAction(scene){
         grains.setMatrixAt(i,matrix);
       }
       if(grains.visible)grains.instanceMatrix.needsUpdate=true;
+      if(groom&&ch.bones['DEF-handR']){
+        // The carved handle is 45 mm behind the brush back along X.
+        // Follow the solved palm even at the limit of a short arm.
+        frame.multiplyQuaternions(brush.quaternion,grip);
+        wrist.copy(brush.position);wrist.x-=.045;
+        holdAt(ch,'R',wrist,frame,pole.set(-.35,-1,.45),1,.77);
+        palmWorld(ch.bones['DEF-handR'],delta);
+        brush.position.copy(delta);brush.position.x+=.045;
+        return;
+      }
+      wrist.copy(brush.position);wrist.x-=.082;
     }
     // He opens his fingers and drops the hand once the burr is free.
     const release=pick?smooth(t,2.28,3.41):0;
