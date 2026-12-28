@@ -844,7 +844,7 @@ let sprintLock = false, sprintIdle = 0;
 function stanceBlocked() { return P.car || P.riding || P.pk || SKATE.on || P.swim || P.dead || BUS.riding || CAB.riding || MONO.riding; }
 function setStance(s = '') { if (s && stanceBlocked()) s = '';
   if (s === 'crawl' && childActive()) { const b = childBeat() || {}; if (b.asElias && !b.noBaby) s = 'crouch'; } /* with the baby in his coat, Elias keeps low but stays on his feet */ if ((P.stance || '') === s) return; P.stance = s; if (s && sprintLock) setSprint(false);
-  const b = $('#bCrouch'); if (b) { b.classList.toggle('on', !!s); b.classList.toggle('crawl', s === 'crawl'); b.setAttribute('aria-pressed', String(!!s)); b.querySelector('small').textContent = s === 'crawl' ? 'Crawl' : s ? 'Low' : 'Crouch'; }
+  const b = $('#bCrouch'); if (b) { b.classList.toggle('on', !!s); b.classList.toggle('crawl', s === 'crawl'); b.setAttribute('aria-pressed', String(!!s)); if (!b._parry) b.querySelector('small').textContent = s === 'crawl' ? 'Crawl' : s ? 'Low' : 'Crouch'; }
   document.body.classList.toggle('crouched', !!s); }
 let stanceHold = 0, stanceLong = false;
 function parryBout(){
@@ -907,8 +907,8 @@ const touchUI = matchMedia('(pointer: coarse)').matches;
 // media rules once, before the next paint, without resizing the renderer.
 if(touchUI)matchMedia('(orientation:landscape)').addEventListener?.('change',({matches})=>{
   const f=started&&P.stats.lostForest;
-  // Ward saves can rotate with a portrait action row still covering the quest.
-  if(!f?.campaign||f.done||(f.step>5&&!duoColumn(f)))return;
+  // Ward saves and sparring bouts can rotate with a portrait action row still covering the quest.
+  if(!f?.campaign||f.done||(f.step>5&&!duoColumn(f)&&!rivals.fighting))return;
   const buttons=getComputedStyle(document.getElementById('btns'));
   if(!!buttons.getPropertyValue('--trail-landscape')===matches)return;
   const refresh=document.createElement('style');
@@ -4422,7 +4422,10 @@ function use(a0) {
     if(!rivals.fighting&&!['blade','twin','fist'].includes(wepId())){
       toast('Choose fists or a blade in Skills first.');return;
     }
-    interruptStroke();rivals.enter(P,a.bout);replyUntil=0;if(rivals.fighting)setStance('');fieldLinks.reset();P.buf=0;P.artBufT=0;renderUsePrompt();return;
+    interruptStroke();rivals.enter(P,a.bout);replyUntil=0;
+    // A held crouch must not turn into a crawl after the button becomes Parry.
+    if(rivals.fighting){cancelStance();setStance('');}
+    fieldLinks.reset();P.buf=0;P.artBufT=0;renderUsePrompt();return;
   }
   if(teaWalk||springWalk||birchSignal||windowLanding)return;
   if(a.bank){
@@ -10875,15 +10878,18 @@ function paintSurvivalBar(bar,value){
 // Focus hides #pframe. Its paint caches stay stale until reveal calls this.
 function paintVitals(){
   const hr = Math.max(0, P.hp / P.maxHp), hb = hudNodes.hpBar;
-  if(hb._health!==hr){hb._health=hr;hb.style.width=hr*100+'%';} { const rv = P.rally > 0 ? Math.round(Math.min(100, (P.hp + P.rally) / P.maxHp * 100)) : 0; if (rv !== hb._rv) { hb._rv = rv; hb.parentElement.style.setProperty('--rally', rv + '%'); } } hudNodes.pframe.classList.toggle('mid', hr <= 0.5 && hr >= 0.25);
+  if(hb._health!==hr){hb._health=hr;hb.style.width=hr*100+'%';} { const rv = P.rally > 0 ? Math.round(Math.min(100, (P.hp + P.rally) / P.maxHp * 100)) : 0; if (rv !== hb._rv) { hb._rv = rv; hb.parentElement.style.setProperty('--rally', rv + '%'); } }
+  const pf=hudNodes.pframe, mid = hr <= 0.5 && hr >= 0.25, low = hr < 0.25;
+  if(pf._mid!==mid){pf._mid=mid;pf.classList.toggle('mid',mid);}
   const health=hudNodes.hpNum, hpText=Math.ceil(Math.max(0,P.hp))+'/'+P.maxHp;
   if(health.textContent!==hpText)health.textContent=hpText;
-  hudNodes.pframe.classList.toggle('low', hr < 0.25);
+  if(pf._low!==low){pf._low=low;pf.classList.toggle('low',low);}
   { const f = Math.round(Math.max(0, Math.min(100, P.fp === undefined ? 100 : P.fp))), s = Math.round(Math.max(0, Math.min(100, P.stam === undefined ? 100 : P.stam))); if (f !== hudFp) { hudFp = f; hudNodes.fpBar.style.width = f + '%'; } if (s !== hudSt) { hudSt = s; const e = hudNodes.stBar; e.style.width = s + '%'; e.parentNode.classList.toggle('out', s < 25); } }
   paintSurvivalBar(hudNodes.foodBar,P.food);
   paintSurvivalBar(hudNodes.warmBar,P.warm);
-  hudNodes.foodShell.classList.toggle('low', P.food < 20);
-  hudNodes.warmShell.classList.toggle('low', P.warm < 20);
+  const food=hudNodes.foodShell, hungry=P.food < 20, warm=hudNodes.warmShell, cold=P.warm < 20;
+  if(food._low!==hungry){food._low=hungry;food.classList.toggle('low',hungry);}
+  if(warm._low!==cold){warm._low=cold;warm.classList.toggle('low',cold);}
 }
 // Room entry can pause on a line before the next HUD tick.
 function mixForestRain(){
@@ -10923,7 +10929,8 @@ function hud(dt) {
       ba._sparring=rivals.fighting;
       document.body.classList.toggle('sparring',ba._sparring);
     }
-    ba.classList.toggle('ringReady',rivals.ready||!!defence.answer(P));
+    const ring=!!(rivals.ready||defence.answer(P));
+    if(ba._ring!==ring){ba._ring=ring;ba.classList.toggle('ringReady',ring);}
     const spar=parryBout(),field=canRaise()||!!defence.cover;
     const precise=field&&defence.precise&&(P.stam??100)>=guardCost;
     const parry=spar||precise?'Parry':field?'Guard':'';
@@ -10931,14 +10938,20 @@ function hud(dt) {
       ba._parry=parry;
       const btn=hudNodes.bCrouch;
       if(btn){
+        btn._parry=parry;
         btn.querySelector('small').textContent=parry|| (P.stance==='crawl'?'Crawl':P.stance?'Low':'Crouch');
         btn.setAttribute('aria-label',parry?parry+' (Ctrl)':'Crouch (Ctrl). Hold to crawl');
         if(!btn.querySelector('.parryIcon'))btn.insertAdjacentHTML('afterbegin','<svg class="ic parryIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 3 6v5q0 6 9 11 9-5 9-11V6Z M12 6v12 M7 10h10"/></svg>');
         btn.classList.toggle('boxing',!!parry);
       }
     }
-    hudNodes.bCrouch?.classList.toggle('parryReady',precise||spar&&rivals.ready&&rivals.ring.wind>0&&rivals.ring.guardCd<=0&&P.atkCd<=0&&P.dashT<=0);
-    ba.classList.toggle('ctr', ctr); ba.classList.toggle('fin', fin); if(ba._charge!==BRAWL.charge){ba._charge=BRAWL.charge;ba.style.setProperty('--chg',ba._charge.toFixed(3));} ba.classList.toggle('chg', BRAWL.charge > 0);
+    const crouch=hudNodes.bCrouch,answer=!!(precise||spar&&rivals.ready&&rivals.ring.wind>0&&rivals.ring.guardCd<=0&&P.atkCd<=0&&P.dashT<=0);
+    if(crouch&&crouch._answer!==answer){crouch._answer=answer;crouch.classList.toggle('parryReady',answer);}
+    if(ba._ctr!==ctr){ba._ctr=ctr;ba.classList.toggle('ctr',ctr);}
+    if(ba._fin!==fin){ba._fin=fin;ba.classList.toggle('fin',fin);}
+    if(ba._charge!==BRAWL.charge){ba._charge=BRAWL.charge;ba.style.setProperty('--chg',ba._charge.toFixed(3));}
+    const chg=BRAWL.charge > 0;
+    if(ba._chg!==chg){ba._chg=chg;ba.classList.toggle('chg',chg);}
     mountHud();
     if(city) skateHud();
     const st = BRAWL.style(), sb = hudNodes.styleBox;

@@ -17,13 +17,13 @@ assert.doesNotMatch(outside,new RegExp(`hudNodes\\.(${ids.join('|')})\\b`),'anot
 // A fresh page with the given saved Focus value, run in source order so that
 // touching a HUD binding during load throws instead of being swallowed.
 function load(saved){
-  let writes=0;
+  let writes=0,toggles=0;
   const node=()=>{
     const classes=new Set();
     let text='';
     const n={
       style:new Proxy({setProperty(k,v){writes++;this[k]=v;}},{set(t,k,v){writes++;t[k]=v;return true;}}),
-      classList:{toggle(k,on){writes++;on?classes.add(k):classes.delete(k);},contains:k=>classes.has(k)},
+      classList:{toggle(k,on){writes++;toggles++;assert.equal(typeof on,'boolean',k);on?classes.add(k):classes.delete(k);},contains:k=>classes.has(k)},
       get textContent(){return text;},set textContent(v){writes++;text=v;},
       setAttribute(){},addEventListener(_,fn){n.click=fn;},
     };
@@ -52,6 +52,7 @@ function load(saved){
     tick:()=>vm.runInContext('{'+gate+hurt+'}',env),
     click:()=>nodes.focus.click(),
     writes:()=>writes,
+    toggles:()=>toggles,
   };
 }
 const shows=(h,v)=>{
@@ -94,4 +95,97 @@ for(const [state,shown] of [[hurt,hurtShown],[hale,haleShown],[hurt,hurtShown]])
 h.P.food=15.06;h.P.hp=40;h.tick();
 assert.equal(h.foodBar.style.width,'15.1%');
 assert(h.pframe.classList.contains('mid')&&!h.pframe.classList.contains('low'));
+// Classes are written on first paint, then only when their own threshold is crossed.
+const edge=load('0'),booted=edge.toggles();
+edge.tick();
+assert.equal(edge.toggles()-booted,5,'first paint sets mid, low, out, food and warm');
+const paint=(state,flips,flags)=>{
+  const before=edge.toggles();
+  Object.assign(edge.P,state);
+  edge.tick();
+  assert.equal(edge.toggles()-before,flips,JSON.stringify(state));
+  assert.deepEqual([edge.pframe.classList.contains('mid'),edge.pframe.classList.contains('low'),
+    edge.foodShell.classList.contains('low'),edge.warmShell.classList.contains('low')],flags,JSON.stringify(state));
+  for(let i=0;i<60;i++)edge.tick();
+  assert.equal(edge.toggles()-before,flips,'no repeat writes');
+};
+paint({},0,[false,false,false,false]);
+paint({food:20.01,warm:20.01},0,[false,false,false,false]);
+paint({food:19.99,warm:19.99},2,[false,false,true,true]);
+assert.equal(edge.foodBar.style.width,'20%');
+paint({food:20.01,warm:20.01},2,[false,false,false,false]);
+assert.equal(edge.foodBar.style.width,'20%','same width either side of the warning');
+paint({hp:50},1,[true,false,false,false]);
+paint({hp:25},0,[true,false,false,false]);
+paint({hp:24.99},2,[false,true,false,false]);
+paint({hp:25},2,[true,false,false,false]);
+paint({hp:50.01},1,[false,false,false,false]);
+
+// The caches mirror the DOM, so nothing else may clear or set these classes.
+for(const name of ['ringReady','parryReady','ctr','fin','chg'])
+  assert.equal(src.split(`'${name}'`).length,2,name+' has one writer');
+assert.doesNotMatch(src,/(#|hudNodes\.)(pframe|bAtk|bCrouch)\b[^;\n]{0,4}\.(className\s*=|classList\.replace)/);
+
+// Attack and Guard classes, with loosely typed combat answers. Every change shows on its first tick.
+const combat=take('  { const ba = hudNodes.bAtk','    mountHud();')+'}';
+const calls={},button=()=>{
+  const on=new Set(),label={textContent:''};
+  return {on,label,style:{setProperty(k,v){this[k]=v;}},setAttribute(){},insertAdjacentHTML(){},querySelector:()=>label,
+    classList:{toggle(k,v){assert.equal(typeof v,'boolean',k);calls[k]=(calls[k]||0)+1;v?on.add(k):on.delete(k);},
+      contains:k=>on.has(k)}};
+};
+const bAtk=button(),bCrouch=button(),flags={};
+let held=null;
+const world=vm.createContext({hudNodes:{bAtk,bCrouch},$:()=>bCrouch,document:{body:button()},
+  P:{stance:'',stam:100,atkCd:0,dashT:0},BRAWL:{charge:0,threat:()=>flags.threat,finisherTarget:()=>flags.finisher},
+  rivals:{fighting:false,ready:false,ring:{foe:{weapon:'fist'},wind:0,guardCd:0}},
+  defence:{answer:()=>flags.answer,get cover(){return flags.cover},get precise(){return flags.precise}},
+  curW:()=>({melee:true}),wepId:()=>'fist',fieldTiming:()=>true,canRaise:()=>flags.raise,guardCost:10,
+  setTimeout:fn=>(held=fn,1),clearTimeout:()=>{held=null;},buzz(){},
+  SKATE:{},BUS:{},CAB:{},MONO:{},sprintLock:false,childActive:()=>false});
+vm.runInContext(take('function stanceBlocked()','function stanceUp()'),world);
+const fight=()=>vm.runInContext(combat,world);
+const expect=(want,why)=>{
+  fight();
+  assert.deepEqual([...['ringReady','ctr','fin','chg'].map(k=>bAtk.on.has(k)),bCrouch.on.has('parryReady')],
+    want.map(Boolean),why);
+};
+expect([0,0,0,0,0],'first paint');
+for(const k of ['ringReady','ctr','fin','chg','parryReady'])assert.equal(calls[k],1,k+' first paint');
+Object.assign(flags,{answer:{},finisher:{},raise:true,precise:1});world.BRAWL.charge=.5;
+expect([1,0,1,1,1],'ready');
+flags.threat={};expect([1,1,0,1,1],'counter appears');
+flags.threat=null;expect([1,0,1,1,1],'counter removed');
+world.BRAWL.charge=0;expect([1,0,1,0,1],'charge released');
+assert.equal(bAtk.style['--chg'],'0.000');
+flags.answer=null;expect([0,0,1,0,1],'answer lost');
+flags.finisher=null;expect([0,0,0,0,1],'finisher lost');
+assert.equal(bCrouch.label.textContent,'Parry');
+flags.precise=0;expect([0,0,0,0,0],'parry readiness lost');
+assert.equal(bCrouch.label.textContent,'Guard');
+flags.raise=false;fight();
+assert.equal(bCrouch.label.textContent,'Crouch');
+const before=JSON.stringify(calls);
+for(let i=0;i<60;i++)fight();
+assert.equal(JSON.stringify(calls),before,'no repeat writes');
+
+// A pending hold belongs to exploration. Joining cancels it before Parry takes over.
+world.stanceDown();
+world.rivals.fighting=true;
+Object.assign(world.rivals,{ready:true});world.rivals.ring.wind=.3;
+expect([1,0,0,0,1],'bout');
+assert.equal(bCrouch.label.textContent,'Parry');
+assert.equal(typeof held,'function');
+vm.runInContext(take('if(rivals.fighting){cancelStance();', '    fieldLinks.reset();'),world);
+assert.equal(held,null);
+assert.equal(world.P.stance,'');
+// A scripted pose change must not replace the live combat label either.
+world.setStance('crawl');
+fight();
+assert.equal(bCrouch.label.textContent,'Parry');
+world.rivals.ready=false;expect([0,0,0,0,0],'bout readiness lost');
+world.rivals.fighting=false;fight();
+assert.equal(bCrouch.label.textContent,'Crawl');
+world.setStance('');
+assert.equal(bCrouch.label.textContent,'Crouch');
 console.log('hud vitals: ok');

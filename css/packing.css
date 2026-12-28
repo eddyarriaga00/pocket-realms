@@ -11,7 +11,8 @@ body.hudFocus #hud > .tl {
   left:calc(var(--sl) + 8px);right:auto;top:calc(var(--st) + 8px);
   width:min(60vw,240px);
 }
-body.hudFocus #hud > .tl > :not(#quest,#noticeStack,#patrolNotice,#gps,#race,#siteBanner),
+/* During a bout the clock carries the score and the timed strike cue. */
+body.hudFocus #hud > .tl > :not(#quest,#noticeStack,#patrolNotice,#gps,#race,#siteBanner,:where(.eclipseRoam.sparring) #clock),
 body.hudFocus #hud #quest:empty,
 body.hudFocus #hud > #inv,
 body.hudFocus #hud #zoomPill > :not(#bSight),
