@@ -57,6 +57,8 @@ export function followRide(elias, trail, x, y, dt, dry) {
     else {elias.x=oldX;elias.y=oldY}
   }
 }
+// Stand on the road beside the milestone. The stone itself is the investigation target.
+const echoStart=[440.6,229.65];
 export const BRIDGE=[441.3,219.2];
 const EDGE=[445,296], HAND=[447.9,292.3], MEADOW=[437,250], SHORE=[470.5,209.5];
 export const SCALE={7:.8,8:.84,9:.88,10:.92,11:.96};
@@ -161,11 +163,11 @@ export const CHILD=[
     steps:['Inspect the lantern in the leaves by the east road.','Follow the breathing north to the mossy stone by the bridge.'],
     pts:[[...ROADSIDE.lantern,'The lantern is cold. From inside the glass comes the last sound it heard. Your father drawing breath.'],
       [...ROADSIDE.stone,'The same breath comes from the milestone. Elias presses his brass striker against the carved number. The sound stops.']]},
-  {cue:'breach',kind:'run',hunter:1,repel:1,chapterDay:2,age:7,asElias:1,noBaby:1,hour:.65,at:ROADSIDE.stone,
-    cps:[ROADSIDE.stone,BRIDGE],to:LAMP,r:1.8,verb:'Throw voice',title:'The second dusk · Break the echo',
+  {cue:'breach',kind:'run',hunter:1,repel:1,chapterDay:2,age:7,asElias:1,noBaby:1,hour:.65,at:echoStart,
+    cps:[echoStart,BRIDGE],to:LAMP,r:1.8,verb:'Throw voice',title:'The second dusk · Break the echo',
     hint:'Lead the Hunter north to the birches. When its hand opens, tap Strike echo.',
     call:'The Hunter’s back at the crossing. Lead it away from the graves.',markers:['The mile stone','The bridge']},
-  {cue:'lamp',kind:'seq',chapterDay:3,age:7,asElias:1,noBaby:1,hour:.28,at:DOOR,cap:'Third morning · The cottage',who:0,unit:'Repair',verb:'Mend',r:1.8,
+  {cue:'lamp',kind:'seq',chapterDay:3,age:7,asElias:1,noBaby:1,hour:.28,at:[440.5,204.85],cap:'Third morning · The cottage',who:0,unit:'Repair',verb:'Mend',r:1.8,
     title:'The third morning · Keep the house quiet',objectives:['Mend the latch','Secure the hook','Test the bridge plank'],
     steps:['Lift the loose latch at the red post.','Secure the iron hook at the lamp.','Test the repaired plank on the bridge.'],
     pts:[[...POST,'Elias wraps the loose latch in cloth. Behind him the baby sleeps on in the cottage.'],
@@ -175,7 +177,7 @@ export const CHILD=[
     cps:[[440.8,241],BRIDGE],to:POST,r:1.8,verb:'Throw voice',title:'The third night · Hold the crossing',
     hint:'Throw your voice toward either bank. Tap Strike echo each time the Hunter opens its hand. Stop both attacks before the red post.',
     call:'I heard three knocks under the bridge. This time it answered before I even touched the plank.',markers:['The lower trail','The bridge']},
-  {cue:'hearth',kind:'walk',chapterDay:4,age:7,asElias:1,noBaby:1,hour:.25,at:POST,cap:'Fourth morning · First light',to:DOOR,r:1.6,
+  {cue:'hearth',kind:'walk',chapterDay:4,age:7,asElias:1,noBaby:1,hour:.25,at:[440.55,207.15],cap:'Fourth morning · First light',to:DOOR,r:1.6,
     verb:'Open the latch',title:'The fourth morning · One real voice',hint:'Walk back from the post. Listen at the cottage door.',
     lines:[['door','The fourth morning','A small, indignant cry behind the door. Elias waits for the woods to repeat it. Nothing. He opens the latch.'],
       ['home','Elias','“Yes. Breakfast. I heard you the first time.” He is halfway through saying it before he realizes he can speak aloud again.']]},
@@ -210,7 +212,7 @@ export const CHILD=[
     title:'Home for supper',verb:'Go in',hint:'Follow the path north from the lamp. Elias is keeping supper warm.',
     landmark:'the cottage door',lines:[
     ['kitchen','Eleven winters','That evening, you count under your breath between spoonfuls. “Three. Four. Five.” Across the table, Elias mouths “six.”']]},
-  {cue:'hearth',kind:'seq',homeTrail:true,age:12,hour:.59,at:[439.2,232.3],
+  {cue:'hearth',kind:'seq',homeTrail:true,age:12,hour:.59,at:[440.56,232.65],
     who:'You',unit:'Landmark',verb:'Inspect',title:'The road you know by heart',r:1.7,
     hint:'Follow the old cart ruts north. The plank bridge and red banners mark the way home.',
     steps:['Find the mossy mile stone beside the cart ruts.','Follow the stream to the plank bridge.','Look for the pair of red banners beyond the bridge.'],

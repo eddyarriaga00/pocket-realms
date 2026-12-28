@@ -13,6 +13,9 @@ for(const o of hidden){
   assert.ok(forestQuery(x,x,z,z),'Unfiltered collision at '+[x,z]);
 }
 for(const beat of CHILD){
+  for(const [x,z] of [...(beat.cps||[]),...(beat.at?[beat.at]:[])]){
+    assert.ok(!forestHit(x,z,.25,false),'Blocked start at '+[x,z]+' for '+beat.title);
+  }
   for(const [x,z] of [...(beat.pts||[]),...(beat.look||[]),...(beat.to?[beat.to]:[])]){
     for(const type of ['tree','rock','bush'])assert.ok(clearingClutter({x:x*16,y:z*16,type}),beat.title);
   }

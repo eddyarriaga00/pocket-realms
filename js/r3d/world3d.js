@@ -7163,11 +7163,14 @@ export async function createR3D(G) {
     // Clear queued swipes too, so a flick cannot spin through the facade.
     const space=interior?.key ?? (home?'property':shop?'mart':null);
     const transfer=space!==followSpace;
+    const leavingWindow=!space&&G.leavingWindow;
     if(transfer){
       followSpace=space;
       cam.yaw=cam.pY=cam.pP=cam.spin=cam.vY=cam.follow=0;
       cam.yawTo=cam.pitchTo=null;
       cam.pitch=building ? .34 : .31;
+      // A climb leaves with the hero's heading, even without a landing shot.
+      if(leavingWindow)api.stage(P.angle,true,.31);
       camLift=cineK=0;cineN=null;
       clearance.reset();
     }
@@ -7363,7 +7366,9 @@ export async function createR3D(G) {
         if (s.yaw != null) { if (s.orbit) storyYaw += s.orbit * dt; const want = s.orbit ? storyYaw : s.yaw + (s.seek ? storyOff : 0); yaw += Math.atan2(Math.sin(want - yaw), Math.cos(want - yaw)) * e; } } }
     // The cottage faces south. Keep the lens on the path side of the
     // doorstep so the wall occlusion test never cuts away the whole house.
-    if(clearing.visible && !show && !ind && !storyCamera && !G.cine && !G.cut && !G.studio && !P.pk){
+    // At the window the way out is south. Leave the view behind the runner
+    // and use normal wall clearance instead of forcing a view of the door.
+    if(clearing.visible && !leavingWindow && !show && !ind && !storyCamera && !G.cine && !G.cut && !G.studio && !P.pk){
       const dx=Math.abs(px-440.5);
       const edge=Math.max(dx-2.65,pz-203.55,201-pz);
       if(edge<1.2 && pz>=200.9){
@@ -7430,7 +7435,7 @@ export async function createR3D(G) {
     }
     // Walking, tracking and chase presets adjust pitch and distance but leave
     // the player in control. Only authored framing may cut scenery away.
-    const framed=storyShot&&(storyShot.at||storyShot.yaw!=null||storyShot.orbit);
+    const framed=storyShot&&!(storyShot.id==='window-drop'&&!storyCamera)&&(storyShot.at||storyShot.yaw!=null||storyShot.orbit);
     const orbit=!show&&!ind&&!framed&&!G.cine&&!G.cut&&!api.dbgCam&&!G.studio&&!P.car?.air&&!G.burstCine;
     const buildingOrbit=building&&!storyShot&&!G.cine&&!G.cut&&!api.dbgCam&&!G.studio;
     const roomOrbit=buildingOrbit&&interior;

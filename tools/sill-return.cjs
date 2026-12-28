@@ -54,6 +54,11 @@ const base=process.env.BASE||'http://127.0.0.1:8248';
     }
     await p.waitForFunction(()=>!__game.G3.windowLanding);
     await p.waitForTimeout(450);await shot('outside');
+    // The room transfer used to overwrite the landing yaw in the renderer.
+    await p.waitForFunction(()=>{
+     const {P,blocked}=__game,{camera,T}=__r3,d=camera.getWorldDirection(new T.Vector3());
+     return !blocked(P.x,P.y,4)&&d.z>.55&&Math.abs(d.y)<.75&&d.x*Math.cos(P.angle)+d.z*Math.sin(P.angle)>.72;
+    },null,{timeout:3000});
     const out=await saved(),f=out.stats.lostForest;
     if(n<2)assert.equal(f.dawn.sillKnocks,n);
     assert.equal(f.step,2);assert.equal(f.household.escape,'outside');

@@ -9,6 +9,8 @@ export function makeStaging(){
   }
   return {
     arm,
+    // Once a page or card has shown the new place, turn there instead of cutting.
+    cover(){if(pending)pending.placed=false},
     // The first key belongs to the journey being resumed, so it turns nothing.
     observe(next){
       if(next==null||next===key)return;

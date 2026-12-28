@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {makeStaging,headingFor,validView} from '../js/eclipse/staging.js';
+import {makeStickFollow} from '../js/r3d/touch-look.js';
 
 // The first leg of the path wins over the straight line, however short it is.
 const open=()=>true,goal={x:10,y:0};
@@ -25,6 +26,7 @@ function journey(extra={}){
     lesson:null,done:{},on:{},prog:0,turns:[],...extra
   };
   const api=new Function('world','makeStaging','headingFor',`
+    const document={querySelector:()=>world.shown||null};
     const {P,CH,G3,ROOM,HOME,stick,input}=world,T=16,run=null,padTilt=0,padLook=null,teaReturn=null,shoreReturn=null,shadeTake=null;
     const r3={cam:world.cam,stage:(angle,cut)=>world.turns.push({angle,cut})},staging=makeStaging();
     let stageCheck=0,stageHeld=false,stageSwung=false,stageManual=0;
@@ -35,7 +37,7 @@ function journey(extra={}){
     const storyRouteTo=()=>null,markOf=()=>world.pin;
     const navigationProfile=()=>0,mobility=()=>0,findRoute=()=>world.path,joinRoute=p=>p,blocked=(x,y)=>world.walls(x/T,y/T),faceAngle=()=>'';
     ${wiring}
-    return {tick:stagingTick,place:()=>staging.arm(),release(){stageHeld=false;world.stick.id=null}};
+    return {tick:stagingTick,cover:stageCover,place:()=>staging.arm(),release(){stageHeld=false;world.stick.id=null}};
   `)(world,makeStaging,headingFor);
   const tick=(n=1)=>{for(let i=0;i<n;i++)api.tick(1/60)};
   return {world,...api,tick,turns:world.turns};
@@ -44,6 +46,54 @@ function journey(extra={}){
 // Storm and later starts: cut on the first frame, once.
 let j=journey();j.place();j.tick();
 assert.deepEqual(j.turns,[{angle:0,cut:true}]);j.tick(300);assert.equal(j.turns.length,1);
+
+// A page or card over a resumed spot: nothing ticks under it, then ease, never cut.
+j=journey();j.place();j.world.shown={};j.cover();j.world.shown=null;j.tick(30);
+assert.deepEqual(j.turns,[{angle:0,cut:false}]);
+// A later relocation, such as under the next fade, may still cut.
+j.place();j.tick();assert.deepEqual(j.turns.at(-1),{angle:0,cut:true});
+assert.match(game,/\n  stageCover\(\);\n  if \(burstCine/,'runs while paused');
+// Opened during the simulation and skipped before the next frame's check.
+j=journey();j.place();j.world.shown={};j.world.busy=true;j.tick();
+j.world.shown=null;j.world.busy=false;j.tick(30);
+assert.deepEqual(j.turns,[{angle:0,cut:false}]);
+assert.equal(game.match(/P\.angle=1\.85;P\.face=faceAngle\(P\.angle\);P\.moving=false;camRecentre\(\);/g).length,2,'both window landings');
+
+// The shipped camera input: north recentre from the placement, then the landing's.
+const world3d=readFileSync(new URL('../js/r3d/world3d.js',import.meta.url),'utf8');
+const cut=(from,to)=>{const a=world3d.indexOf(from),b=world3d.indexOf(to,a);assert.ok(a>0&&b>a,from);return world3d.slice(a,b)};
+function camera(){
+  const G={P:{angle:0},input:{x:0,y:0},started:true,held:null,touchFollow:()=>G.held,autoCam:()=>false};
+  const cam={yaw:0,pitch:.34,dist:9,distT:9,pY:0,pP:0,spin:0,manualAt:-1e4,follow:0,pitchTo:null,tid:null};
+  const api=new Function('G','cam','makeStickFollow',`
+    const clamp=(v,a,b)=>Math.min(b,Math.max(a,v)),CAM_PMIN=.1,CAM_PMAX=1.32,sens=()=>1,invY=()=>1,storyShot=null,storyK=0;
+    const lerpAng=(a,b,t)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*t,api={},stickFollow=makeStickFollow();let stagedYaw=null;
+    ${cut('  function look(dx','  addEventListener(')}
+    ${cut('  api.recentre =','  const stickFollow')}
+    ${cut('  function camInput(dt)','  let nextBillboard')}
+    return {recentre:api.recentre,look,step:camInput};
+  `)(G,cam,makeStickFollow);
+  const land=()=>{for(const a of [-Math.PI/2,1.85]){G.P.angle=a;api.recentre()}};
+  const run=()=>{for(let i=0;i<120;i++)api.step(1/60)};
+  return {G,cam,land,run,...api};
+}
+const off=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
+const behind=Math.atan2(-Math.cos(1.85),-Math.sin(1.85));
+for(const stick of [false,true]){
+  const c=camera();
+  if(stick){c.G.held={touch:1,turn:true};c.G.input={x:0,y:-1}}
+  c.land();c.run();
+  assert.ok(off(c.cam.yaw,behind)<(stick?.05:.021),'behind the hero, stick '+stick);
+}
+const look=camera();look.land();look.step(1/60);look.look(100,0,.0075,true);
+const chosen=look.cam.yaw;look.run();
+assert.ok(off(look.cam.yaw,chosen)<1e-9,'a drag after landing wins');
+
+
+// A detour back onto the path must not face away from a reachable practice post.
+j=journey({goal:{x:0,y:-20,redPost:true},path:[[0,0],[-2,0],[-3,0]]});
+j.place();j.tick();assert.equal(j.turns[0].angle,-Math.PI/2);
+j.world.goal.y=-64;j.place();j.tick();assert.equal(j.turns[1].angle,Math.PI);
 
 // Resume, then a new stop: nothing, then one eased turn.
 j=journey();j.tick(120);assert.equal(j.turns.length,0);

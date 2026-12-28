@@ -920,6 +920,8 @@ let doorEntry=null,doorTapGuard=0;
 // Ground coordinates below the right-hand window, clear of its flower box.
 // Only this point, never interpolated room coordinates, can reach a save.
 const windowGround={x:442.15,z:202.94};
+// The flint close-up borrows the lamp's footprint. Return to the open path.
+const lampExit={x:440.63*T,y:209.97*T};
 let roadRing=null;
 // A held journey can retain an unfinished page without displaying it.
 // Keep the cursor for Resume story, but let the player reach and use it.
@@ -8905,7 +8907,7 @@ function update(dt) {
       if(h.climb>=.86){
         if(CH.in&&childBeat()?.drill){
           childIndoors(false,{silent:true});forestPlace(windowGround.x*T,windowGround.z*T);CH.count=0;CH.t=0;
-          P.angle=1.85;P.face=faceAngle(P.angle);P.moving=false;
+          P.angle=1.85;P.face=faceAngle(P.angle);P.moving=false;camRecentre();
           if(!G3.gentle)windowLanding={forest:P.stats.lostForest,t:0};
           else document.body.classList.remove('breachFarewell');
           rememberPractice(P.stats.lostForest.child,'run');renderQuest();
@@ -8914,7 +8916,8 @@ function update(dt) {
         const f=P.stats.lostForest;
         ROOM.leave(true);f.step=2;f.household.escape='outside';
         releaseControls();forestPlace(windowGround.x*T,windowGround.z*T);
-        P.angle=1.85;P.face=faceAngle(P.angle);P.moving=false;
+        // Follow the landing toward the lamp, even if a held stick skips staging.
+        P.angle=1.85;P.face=faceAngle(P.angle);P.moving=false;camRecentre();
         if(!G3.gentle)windowLanding={forest:f,t:0};
         else document.body.classList.remove('breachFarewell');
         qtCache=forestGoal();useMoreT=0;renderUsePrompt();renderQuest();save(true);
@@ -10724,13 +10727,13 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
   const t = exit || (!P.dead && target && !(target.dead || target.gone || target.down) && Number.isFinite(target.x - P.x) && Number.isFinite(target.y - P.y) ? target : null);
   if(g.hidden!==!t)g.hidden=!t;
   if(!t)return;
-  const path=!exit&&storyRouteTo(t);
+  const ready=t.redPost&&dist(t,P)<2.25*T;
+  const path=!exit&&!ready&&storyRouteTo(t);
   const turn=path&&trailCompass(path,P.x/T,P.y/T);
   const dx=turn?turn.dx:(t.x-P.x)/T,dy=turn?turn.dy:(t.y-P.y)/T;
   const m=mapMetres(turn?turn.length:Math.hypot(dx,dy));
   const fa = r3 && r3.camera ? Math.atan2(-r3.camera.matrixWorld.elements[10], -r3.camera.matrixWorld.elements[8]) : -Math.PI / 2;
   let rel = Math.atan2(dy, dx) - fa; rel = Math.atan2(Math.sin(rel), Math.cos(rel));
-  const ready=t.redPost&&dist(t,P)<2.25*T;
   const arrow=g.querySelector('i'),angle=rel.toFixed(3);
   // There is no direction at zero distance (the wooden fish, for example).
   const here=!exit&&inForestChapter()&&m===0&&!ready;
@@ -12993,6 +12996,10 @@ function recoverStoryPosition(f){
   if(FLOOR!==1||!f?.campaign||f.away||f.done)return false;
   const ward=inWard(f),child=f.child&&!f.child.done;
   if(!ward&&!child&&!earlyTrail(f))return false;
+  if(child&&CHILD[f.child.beat]?.watcher&&dist(P,lampExit)<T&&!blocked(lampExit.x,lampExit.y,4)){
+    P.x=lampExit.x;P.y=lampExit.y;
+    return true;
+  }
   if(!ward&&!child&&dist(P,lampPaving)<2*T&&!blocked(lampPaving.x,lampPaving.y,4)){
     P.x=lampPaving.x;P.y=lampPaving.y;
     return true;
@@ -14032,7 +14039,7 @@ function childEnter(resuming = false, atLandmark = false){
   paused=false;resetTiming();save();
   if(resuming&&b.game==='flint'&&c.lit){
     // Older builds could save the burning lamp before advancing the walk.
-    forestPlace(b.to[0]*T,b.to[1]*T);
+    forestPlace(lampExit.x,lampExit.y);
     chat('Elias',b.after);childNext();return;
   }
   if(b.game==='flint'&&Number.isInteger(practice)&&practice>=1&&practice<=3){
@@ -14772,6 +14779,12 @@ function flintTick(dt){
   const m=CH.flint,c=P.stats.lostForest.child;m.t+=dt;m.st+=dt;
   if(m.contact&&m.st>=.12){m.contact=false;buzz(m.ok?18:6);sfx(m.ok?'equip':'deny')}
   P.x=m.px;P.y=m.py;P.moving=false;
+  if(m.ph===3&&m.t>2.94){
+    // Once the taper is down, take one step away from the solid post.
+    const t=Math.min(1,(m.t-2.94)/.82),u=t*t*(3-2*t);
+    P.x+=(lampExit.x-m.px)*u;P.y+=(lampExit.y-m.py)*u;
+    P.moving=t<1;
+  }
   const turn=m.ph===3&&earlyTrail(P.stats.lostForest)?Math.min(1,Math.max(0,(m.t-.7)/.7)):0;
   P.angle=m.a+1.76*turn*turn*(3-2*turn);P.face=faceAngle(P.angle);
   if(m.ph===0){const u=Math.min(1,m.t/2),e=u*u*(3-2*u);CH.el.x=m.ex0+(m.ex-m.ex0)*e;CH.el.y=m.ey0+(m.ey-m.ey0)*e;if(m.t>=2.4){m.ph=1;m.t=0;m.btn.hidden=false}}
@@ -14780,7 +14793,7 @@ function flintTick(dt){
     if(m.after)chat('Elias',earlyTrail(P.stats.lostForest)?(c.said?.lamp==='why'?
       'I’ll watch the trees. You watch the road. If someone comes, we’ll welcome them together.':
       'From the bend, they’ll see our light. And tonight, you’re the one who lit it.'):m.after)}}
-  else if(m.t>=4.4){m.btn.remove();CH.flint=null;document.body.classList.remove('catching','marking');siteBanner('Lamp Lit','Every road must carry a stranger home','lit');paused=overlayOpen();resetTiming();releaseControls();sfx('quest');childNext()}
+  else if(m.t>=4.4){m.btn.remove();CH.flint=null;document.body.classList.remove('catching','marking');if(!m.after)siteBanner('Lamp Lit','Every road must carry a stranger home','lit');paused=overlayOpen();resetTiming();releaseControls();sfx('quest');childNext()}
 }
 function markTick(dt){
   const m=CH.mark,c=P.stats.lostForest.child;m.t+=dt;
@@ -15232,9 +15245,14 @@ function stageGoal(){
   if(child&&CH.el&&(!goal||dist(P,goal)<T))goal={x:CH.el.x*T,y:CH.el.y*T};
   return goal;
 }
+// Separate from stagingTick: open pages pause the simulation.
+function stageCover(){
+  if(staging.pending&&document.querySelector('#forestScene[open],#chapCard'))staging.cover();
+}
 function stagingTick(dt){
   // Story journeys only. Classic keeps its own camera.
   if(!P.stats.lostForest?.campaign)return;
+  stageCover(); // a page or card may have opened during this frame's simulation
   const [kx,ky]=readKeys(),view=r3?.cam;
   const held=stick.id!==null||!!(kx||ky)||Math.hypot(input.x,input.y)>.02||padTilt>0||!!padLook||!!(view?.drag||view?.pinch);
   const moved=!!view&&view.manualAt!==stageManual,swinging=P.atkT>0||P.dashT>0;
@@ -15256,8 +15274,10 @@ function stagingTick(dt){
   const x=P.x/T,y=P.y/T,mark={x:goal.x/T,y:goal.y/T};
   // Reuse the guide the player sees. Only plan once if the map is off,
   // stale, or has no path for this new destination yet.
-  let route=storyRouteTo(goal);
-  if(!route?.length||Math.hypot(route[0][0]-x,route[0][1]-y)>1.5){
+  // From striking distance the target is the post itself, not the path around it.
+  const ready=goal.redPost&&dist(goal,P)<2.25*T;
+  let route=ready?null:storyRouteTo(goal);
+  if(!ready&&(!route?.length||Math.hypot(route[0][0]-x,route[0][1]-y)>1.5)){
     const grid=navigationProfile(mobility()),path=findRoute(grid,x|0,y|0,mark.x|0,mark.y|0);
     route=path&&joinRoute(path,[x,y],[mark.x,mark.y],grid);
   }
@@ -16200,6 +16220,12 @@ const G3 = {
     return beat&&!beat.seal?beat:null;
   },
   get enteringSupper(){return CH.fade&&!CH.in&&childBeat()?.mid==='tea'},
+  get leavingWindow(){
+    const f=P.stats.lostForest;
+    return !!(f?.campaign&&!f.away&&!f.done&&(
+      f.step===2&&f.household?.escape==='outside'||
+      f.child?.practice?.stage==='run'&&f.child.practice.beat===f.child.beat&&childBeat()?.drill));
+  },
   get windowLanding(){return windowLanding},
   get birchSignal(){return birchSignal},
   get waitingAtLamp(){
@@ -17062,6 +17088,7 @@ function runFrame(now) {
   if (ptrLocked() && (!started || P.dead || buildOn || busyUi())) document.exitPointerLock(); // a menu (which pauses the game) needs the cursor back
   const frame = clamp((now - last) / 1000, 0, 0.25); last = now;
   if(trailDelays.length)advanceTrailDelays(frame*1000);
+  stageCover();
   if (burstCine && started && !paused) { burstTick(frame); time += frame * 0.05; }
   else if (started && !paused && !traveling) {
     const elapsed = slow > 0 ? Math.min(frame, slow) : 0;
