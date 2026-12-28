@@ -70,6 +70,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         console.log(layout,'fed hound, hit foe and resumed');
         if(!wide){
           await use('Catch');
+          await p.tap('#handSkip');
           await p.waitForFunction(()=>__game.P.stats.lostForest.child.i===3);
           await boot(true);
         }

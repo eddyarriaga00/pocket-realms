@@ -3,6 +3,7 @@
 import * as T from 'three';
 import {reach,fist} from './pose.js';
 import {palmWorld} from './grip.js';
+import {makeStoryHands} from './story-hands.js';
 import {deedPose,atLintel} from '../eclipse/deeds.js';
 
 const ease=(t,a,b)=>T.MathUtils.smoothstep(t,a,b);
@@ -45,7 +46,8 @@ export function makeDeeds(scene){
   const breath=[0,1,2].map(()=>mesh(new T.SphereGeometry(.05,8,6),mist));
   const tip=new T.Vector3(),rest=new T.Vector3(),sag=new T.Vector3();
   const props=[bell,bundle,flat,rock,cloth,wire,loop,line,hook,latch,nail,tail,tailEnd,eye,striker,...breath];
-  const hide=()=>{for(const p of props)p.visible=false};
+  const story=makeStoryHands(root);
+  const hide=()=>{for(const p of props)p.visible=false;story.hide()};
   hide();
 
   const bone=(ch,name,out)=>ch.bones['DEF-'+name].getWorldPosition(out);
@@ -153,6 +155,8 @@ export function makeDeeds(scene){
     const {hero,elias,mother,father,at,ground}=cast;
     if(!hero)return;
     if(deed.work)return work(deed,cast,gentle);
+    if(deed.id==='palm')return story.palm(deed,cast,gentle);
+    if(deed.id==='invite')return story.invite(deed,cast,gentle);
     const u=deedPose(deed,gentle),id=deed.id;
     const away=1-ease(u,.86,1);
     if(id==='stamp'){
@@ -307,5 +311,5 @@ export function makeDeeds(scene){
       else holding(elias,'R',bell.position);
     }
   }
-  return {root,apply,bell,bundle,rock,flat,loop,line,cloth,wire,tail,tailEnd,eye,striker,breath};
+  return {root,apply,story,bell,bundle,rock,flat,loop,line,cloth,wire,tail,tailEnd,eye,striker,breath};
 }

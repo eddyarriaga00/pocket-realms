@@ -1,3 +1,4 @@
+import {shoreDeeds} from '../js/eclipse/deeds.js';
 // The stool answer and its echo: selection, reloads, stillness and framing.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -25,7 +26,7 @@ const conversation=slice('function childConversation(','\n  const post=b.mid')+'
 const supper=CHILD.find(b=>b.key==='lastSupper');
 function talk(said,part,choice,active=true){
   const pages=[],CH={meal:{}},c={said:said&&{lastSupper:said}};
-  runInNewContext(conversation+';childConversation(b,c,part)',{b:supper,c,part,CH,
+  runInNewContext(conversation+';childConversation(b,c,part)',{shoreDeeds,b:supper,c,part,CH,
     P:{stats:{lostForest:{}},look:{}},T:16,earlyTrail:()=>active,sfx(){},childNext(){},
     supperMemory:()=>'',supperPages:p=>p,nightTale:()=>[['home','Elias','night']],
     childScene(lines,choices,done,age,id){pages.push(id);if(choices)done(choice);else done()}});

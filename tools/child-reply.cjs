@@ -81,7 +81,23 @@ async function interruptHare(page,tag,value){
         await move(CHILD[beat+1].to);
         await page.tap('#bUse:has-text("Look out")');
         assert.match(await page.innerText('#forestScene p'),side?/round the hollow/:/neither of us sneezed/);
-        for(let i=0;i<4;i++)await page.tap('#forestScene footer button');
+        // Touch plays one branch, the keyboard the other, each from a reload.
+        const act=async label=>{
+          if(value==='wait')await page.tap('#forestScene footer button:has-text("'+label+'")');
+          else await page.press('#forestScene footer button:has-text("'+label+'")','Enter');
+        };
+        const perform=async (label,id,seconds)=>{
+          await act(label);
+          await page.waitForFunction(k=>__game.G3.deed?.id===k&&__game.G3.deed.t>.5,id);
+          await page.reload();await page.tap('#start.ready #tapGo');
+          await page.waitForSelector('#boot',{state:'hidden'});
+          await page.waitForFunction(()=>__r3.chars.get(__game.P));
+          await act(label);
+          await page.waitForFunction(([k,s])=>__game.G3.deed?.id===k&&__game.G3.deed.t>=s,[id,seconds]);
+        };
+        for(let i=0;i<2;i++)await act('Continue');
+        await perform('Hold out your hand','palm',5.6);
+        for(let i=0;i<2;i++)await act('Continue');
         await page.waitForFunction(n=>__game.P.stats.lostForest.child.beat===n,beat+2);
         await move([448.3,207.8]);
         await page.waitForSelector('#subs .line:has-text("by the rail")');
@@ -99,7 +115,9 @@ async function interruptHare(page,tag,value){
           if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/'+label+'-'+value+'.jpg'});
         };
         await pose('welcome-door','doorstep');
-        await page.tap('#forestScene footer button');
+        await perform('Step aside','invite',4);
+        await pose('door-invite','invite');
+        await act('Continue');
         await pose('welcome-bow','bow');
         await page.reload();await page.tap('#start.ready #tapGo');
         await page.waitForSelector('#boot',{state:'hidden'});

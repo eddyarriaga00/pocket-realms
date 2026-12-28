@@ -1379,13 +1379,6 @@ export function animate(ch, dt, st = {}) {
           fx=(-.78+1.08*release)*lift;bend=-.82+1.72*lift-.62*reach;fz=.31+.58*reach;
           break;
         }
-        case 'invite':{
-          if(sign<0)continue;
-          const offer=T.MathUtils.smoothstep(t,.05,.76);
-          x=.15+.37*offer;y=-1+.49*offer;z=.32+.3*offer;
-          fx=.14+.4*offer;bend=-.8+.99*offer;fz=.78;
-          break;
-        }
         case 'dough':{
           // Raise both sticky hands once, then hold them clear of the board.
           const lift=T.MathUtils.smoothstep(t,sign>0?.31:.23,sign>0?1.19:1.04);

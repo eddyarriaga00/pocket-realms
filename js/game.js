@@ -7,7 +7,8 @@ import {currentInsert} from './eclipse/insert.js';
 import {personalTerms,shoreQuestion} from './eclipse/personal-history.js';
 import {teaRoute,teaShot} from './eclipse/tea-walk.js';
 import {makeStaging,headingFor,validView} from './eclipse/staging.js';
-import {DEEDS,graveState,atLintel} from './eclipse/deeds.js';
+import {DEEDS,graveState,atLintel,deedPose,inviteWalk,DOORSTEP,shoreDeeds} from './eclipse/deeds.js';
+import {jarMark,jarLine,jarStep,jarPrompt} from './eclipse/cricket-jar.js';
 import {startWork,workStep as handStep,workPress,workRelease,workTick,workControls,swing} from './eclipse/handwork.js';
 import {stormEntry,doorRoute,newEntry,yields,stepEntry,doorShot,matStride} from './eclipse/door-entry.js';
 import {springLip,springStep,springRoute,springWalkShot,branchMark,branchFace,shoreFace,branchFrame,branchWalkShot,shoreMark,shoreYaw,shoreWalkShot,packMark,packWalkShot,besideBench} from './eclipse/spring-walk.js';
@@ -10408,7 +10409,7 @@ $('#journal').addEventListener('click', e => { const t = e.target;
       }
     }else{
       f.storyPlace={x:P.x,y:P.y};f.away=true;
-      CH.live=false;CH.deed=CH.heel=null;workDrop();dropHunter();lanternDark(0);setStance('');
+      CH.live=false;CH.deed=CH.heel=null;dropJar();workDrop();dropHunter();lanternDark(0);setStance('');
       document.body.classList.remove('forestPath','beforeSword','quietHud','meadowHunt','griefDawn');
       enemies=enemies.filter(e=>!e.forestShade);
       const dest=forestReturnPoint(f);
@@ -13352,7 +13353,7 @@ function keepToForest(resuming=false){
      f.line==null&&f.step!==3&&f.step!==7&&(leftMeadow||P.x!==x||P.y!==y||(!meadow&&walkingOffQuest(f)))){
     if(meadow&&f.child.i>0)f.child.keptJar=true;
     f.storyPlace=storyReturn(f)||{x,y,label:'the Lost Forest'};
-    f.away=true;trailOwner=null;CH.live=false;CH.deed=CH.heel=null;workDrop();dropHunter();lanternDark(0);
+    f.away=true;trailOwner=null;CH.live=false;CH.deed=CH.heel=null;dropJar();workDrop();dropHunter();lanternDark(0);
     document.body.classList.remove('forestPath','beforeSword','quietHud','meadowHunt','griefDawn');
     enemies=enemies.filter(e=>!e.forestShade);qtCache=null;qtT=0;
     if(meadow)toast('The chirping fades behind you. Your jar is still in your pocket.');
@@ -13755,6 +13756,11 @@ globalThis.__chapterShot=(image,title,index)=>{
   }
   if(beat?.eastBank){
     const at={x:P.x/T,y:P.y/T-.58};
+    if(earlyTrail(P.stats.lostForest)){
+      const close=image==='crossing'||image==='home',wide=innerWidth>gameHeight;
+      return {at:{x:P.x/T,y:P.y/T+.26},yaw:close?-1.46:-1.12,pitch:.09,
+        dist:close?(wide?1.96:2.18):3.33,y:close?.71:.79,snap:true};
+    }
     if(image==='crossing')return {at,yaw:1.32,pitch:.32,dist:3.8,y:1.18,snap:true};
     if(image==='home')return {at,yaw:.39,pitch:.31,dist:3.4,y:1};
     return {at,yaw:-1.78,pitch:.37,dist:index?4.7:3.8,y:1.1,snap:true};
@@ -13812,8 +13818,8 @@ function breakfastSeconds(page,gentle){
   const time=sceneSeconds(h);
   if(h.tapAt==null)return time;
   const elapsed=time-h.tapAt;
-  if(h.taps<2&&elapsed>=.4+1.24*h.taps){h.taps++;sfx('step')}
-  const t=elapsed>=1.24?elapsed-1.24:elapsed;
+  if(!h.struck&&elapsed>=.4){h.struck=true;h.taps++;sfx('step');buzz(9)}
+  const t=elapsed;
   const lift=clamp(Math.min(t/.29,(.4-t)/.11),0,1);
   h.heel=gentle?0:lift*lift*(3-2*lift);
   h.jump=gentle?0:Math.sin(Math.PI*clamp((t-.43)/.44,0,1))**2;
@@ -13845,7 +13851,7 @@ function childScene(lines,choices,done,age,id='child',checkpoint='',deeds=null){
     // From here he carries the child, even if Continue cuts the motion short.
     if(deed==='child')CH.given=beat;
     // Turn to whoever takes the other end of it.
-    const partner=deed==='bell'?CH.par?.[1]:deed==='child'?CH.par?.[0]:deed==='hang'?CH.el:null;
+    const partner=deed==='bell'?CH.par?.[1]:deed==='child'?CH.par?.[0]:deed==='hang'||deed==='palm'?CH.el:null;
     if(partner){P.angle=Math.atan2(partner.y*T-P.y,partner.x*T-P.x);P.face=faceAngle(P.angle)}
   },
   onPage:deeds&&Object.values(deeds).includes('child')?index=>{
@@ -13860,8 +13866,12 @@ function childScene(lines,choices,done,age,id='child',checkpoint='',deeds=null){
       CH.in=true;childIndoors(true,{bolt:true,breakfast:true});
       if(!line)sfx('latch');
     }
-    if(index===2)CH.hearthPush.tapAt=CH.hearthPush.visibleTime;
-  }:undefined},P.look.avatar);
+  }:undefined,
+  tapHeel:()=>{
+    const h=CH.hearthPush;
+    h.tapAt=h.visibleTime;h.struck=false;
+    return h;
+  }},P.look.avatar,!!deeds&&(SET.calm||SET.reduceMotion));
   if(checkpoint)rememberPage();
 }
 function burialScene(b,c,step){
@@ -13936,6 +13946,32 @@ function finishRideScene(b){
   }
   childScene(b.lines,null,childNext,b.age,lesson?'rideEnd':'child','rideEnd');
 }
+function beginJar(c,g,a,tx,ty,resume=false){
+  const rel=(c.i||0)>=1;
+  const k=CH.catch={t:0,dur:rel?5.1:4.4,rel,injured:c.i===1,keep:rel?1:0,
+    x:g.x,y:g.y,px:P.x,py:P.y,tx,ty,a,hit:resume,up:resume,s:resume?(rel?3:4):0,
+    gentle:SET.calm||SET.reduceMotion,interactive:earlyTrail(P.stats.lostForest)};
+  k.answered=!k.interactive;
+  if(resume)k.t=jarMark(k);
+  P.angle=a;P.face=faceAngle(a);P.moving=false;
+  document.body.classList.add('catching');
+}
+function askJar(k,c){
+  const live=()=>CH.catch===k&&!paused&&!k.answered;
+  k.ui=workControls({
+    live,press:()=>{k.pressed=true},release:()=>{if(k.injured&&!k.gentle)k.pressed=false},
+    skip:()=>{k.skip=true}
+  });
+  document.body.classList.add('jarMoment');
+  k.ui.label(k.gentle&&k.injured?'Tip the jar':jarPrompt(k),false);
+  chat('You',jarLine(k),'me');
+  if(c.jarReady!==(c.i||0)+1){c.jarReady=(c.i||0)+1;save()}
+}
+function dropJar(){
+  if(!CH.catch)return;
+  CH.catch.ui?.off();CH.catch=null;
+  document.body.classList.remove('catching','jarMoment');
+}
 // The jar stays in the child's hand on the walk to the post.
 const carriedJar={n:1,t:-1,bug:null,rel:false};
 function nameCricket(c){
@@ -13953,6 +13989,7 @@ function rememberPractice(c,stage){
 }
 function childEnter(resuming = false, atLandmark = false){
   const f=P.stats.lostForest,c=f.child;
+  if(CH.catch)dropJar();
   prepareChild(c);
   const b=CHILD[c.beat];
   document.body.classList.toggle('quietHud',!!b&&c.beat<CH3_AT);document.body.classList.toggle('griefDawn',!!b?.graves); /* a child catching crickets and a man carrying a baby have no health to watch: chapters one and two keep the corner clear */
@@ -14165,6 +14202,14 @@ function childEnter(resuming = false, atLandmark = false){
       }
     }
   }
+  // A closed jar survives a cold start, but a held button never does.
+  if(b.bugs&&resumeSteps&&earlyTrail(f)&&c.jarReady===c.i+1){
+    const g=childGoalPx();
+    if(g){
+      const a=Math.atan2(g.y-P.y,g.x-P.x);
+      beginJar(c,g,a,P.x,P.y,true);
+    }
+  }else delete c.jarReady;
   // The first roadside look is the figure at the banners. Its existing
   // seen key survives both a reload during the shot and a return from roaming.
   if(b.watcher&&!c.seen?.[c.beat+'.0']){ /* something comes to the banners to look at the new light. It does nothing. That is the point. */
@@ -14393,12 +14438,12 @@ function childUse(handsDone){
     }
     P.stats.looked=(P.stats.looked||0)+1;save();renderUsePrompt();return;
   }
-  if(b.kind==='seq'&&b.bugs){ /* the jar comes down: a short cutscene, and the count moves when the jar is lifted */
+  if(b.kind==='seq'&&b.bugs){ /* the jar comes down: a short cutscene, and count the knock or the release once it happens */
     if(CH.catch||c.i>=b.pts.length)return;
     const g=childGoalPx();if(!g||dist(P,g)>=g.r)return;
     const a=Math.atan2(g.y-P.y,g.x-P.x),gap=.23*T*(CHILD_SCALE[b.age]||1);
-    const rel=(c.i||0)>=1;CH.catch={t:0,dur:rel?5.1:4.4,rel,injured:c.i===1,keep:rel?1:0,x:g.x,y:g.y,px:P.x,py:P.y,tx:g.x-Math.cos(a)*gap-Math.sin(a)*gap*.45,ty:g.y-Math.sin(a)*gap+Math.cos(a)*gap*.45,a,hit:0,up:0,s:0};
-    P.angle=a;P.face=faceAngle(a);P.moving=false;document.body.classList.add('catching');sfx('ui');renderUsePrompt();return;
+    beginJar(c,g,a,g.x-Math.cos(a)*gap-Math.sin(a)*gap*.45,g.y-Math.sin(a)*gap+Math.cos(a)*gap*.45);
+    sfx('ui');renderUsePrompt();return;
   }
   if(b.kind==='seq'){
     if((c.i||0)>=b.pts.length)return;
@@ -14722,6 +14767,10 @@ function childConversation(b,c,part=''){
     P.angle=Math.atan2(MARE[1]-P.y/T,MARE[0]-P.x/T);P.face=faceAngle(P.angle);
   }
   if(b.mare&&!part){workStart('kasumi',()=>childConversation(b,c,'met'));return}
+  const bank=b.eastBank&&earlyTrail(P.stats.lostForest);
+  // The flat line above the water runs north to south. Across the slope
+  // the uphill foot would be at knee height during the whole lesson.
+  if(bank)forestPlace(471.75*T,208.7*T);
   const welcome=b.leadHome&&earlyTrail(P.stats.lostForest);
   if(welcome){
     // Use the same side of the latch on a cold return as on arrival.
@@ -14729,17 +14778,17 @@ function childConversation(b,c,part=''){
   }
   if(b.eastBank||b.leadHome){
     P.moving=false;P.vx=P.vy=0;
-    P.angle=b.eastBank?0:welcome?.08:-Math.PI/2;P.face=faceAngle(P.angle);
+    P.angle=bank?Math.PI/2:b.eastBank?0:welcome?.08:-Math.PI/2;P.face=faceAngle(P.angle);
     if(CH.el){
-      CH.el.x=P.x/T+(b.eastBank?-.25:1.25);
-      CH.el.y=P.y/T+(b.eastBank?-1.25:.18);
+      CH.el.x=P.x/T+(bank?0:b.eastBank?-.25:1.25);
+      CH.el.y=P.y/T+(bank?.47:b.eastBank?-1.25:.18);
       CH.elV=0;CH.elVia=null;
     }
     sfx(b.eastBank?'brook':'rustle');
   }
   const shoreReply=b.eastBank&&['wait','wide'].includes(c.said?.hare)&&c.said.hare;
   const memory=b.age===7&&b.mid==='tea'&&supperMemory(c,P.stats.trailBonds);
-  let pages=memory?[...b.lines,['kitchen','Elias',memory]]:shoreReply?[['river','Elias',shoreReply==='wide'?'“You took us round the hollow without leaving the trail. Let’s see if you can take us home.”':'“All that waiting and neither of us sneezed.” He hands you his handkerchief just in case.'],...b.lines]:b.lines;
+  let pages=memory?[...b.lines,['kitchen','Elias',memory]]:shoreReply?[['river','Elias',shoreReply==='wide'?'“You took us round the hollow without leaving the trail. Let’s see if you can take us home.”':'“All that waiting and neither of us sneezed.”'],...b.lines]:b.lines;
   if(welcome){
     const known=['wide','wait'].includes(c.said?.hare);
     pages=[['doorstep','You','I step aside and hold out my hand. “In you go, stranger.”'],known?
@@ -14754,6 +14803,15 @@ function childConversation(b,c,part=''){
   }else if(b.age===7&&b.mid==='tea'&&P.stats.lostForest.birds){
     pages=[...pages,['kitchen','Elias','“You found my birds?” He turns his spoon on the table until the handle points at you. “Used to get lost coming back in the fog. Then one winter I had somebody waiting for me.”']];
   }
+  // Offered on the line that describes it, wherever added pages have put that line.
+  const deeds=earlyTrail(P.stats.lostForest)?shoreDeeds(b,pages):b.deeds;
+  const told=()=>{
+    if(welcome){
+      CH.el={x:DOORSTEP.threshold[0],y:DOORSTEP.threshold[1]};CH.elV=0;
+      P.x=DOORSTEP.aside[0]*T;P.y=DOORSTEP.aside[1]*T;
+    }
+    fin();
+  };
   // Only checkpoint after any hands-on activity. A saved answer belongs to
   // this beat's reply, never to a fresh visit to the interaction.
   const tale=()=>{
@@ -14774,9 +14832,9 @@ function childConversation(b,c,part=''){
   const tell=()=>childScene(b.mid==='tea'?supperPages(pages,b.age,c.said):pages,b.choices,r=>{
     if(b.key&&r)(c.said??={})[b.key]=r;
     if(b.key&&r&&Object.hasOwn(b.reply||{},r))answer();
-    else fin();
+    else told();
   },b.age,b.key==='mare'?'firstMare':b.key==='lamp'?'firstLamp':welcome?'welcomeHome':
-    b.chapterDay===4&&earlyTrail(P.stats.lostForest)?'breakfast':'child',b.key?'question':'walk',b.deeds);
+    b.chapterDay===4&&earlyTrail(P.stats.lostForest)?'breakfast':'child',b.key?'question':'walk',deeds);
   const post=b.mid==='mark'&&CH.el&&r3?.markPost?.();
   if(post){
     // Keep both speakers on the road side of the lantern. On reload use
@@ -15113,14 +15171,26 @@ function childTick(dt){
   }
   if(b.bugs){ /* a cricket in the grass: it sings, and it jumps if you come at it fast */
     const c=P.stats.lostForest.child,g=childGoalPx();CH.bugT=(CH.bugT||0)+dt;
-    if(CH.catch){const k=CH.catch;k.t+=dt;if(window.__catchHold!=null)k.t=Math.min(k.t,window.__catchHold);const u=Math.min(1,k.t/.45),e=u*u*(3-2*u);
+    if(CH.catch){const k=CH.catch;
+      const moment=jarStep(k,dt);
+      if(moment==='ask')askJar(k,c);
+      if(moment==='play'){k.ui.off();k.ui=null}
+      if(window.__catchHold!=null)k.t=Math.min(k.t,window.__catchHold);const u=Math.min(1,k.t/.45),e=u*u*(3-2*u);
       P.x=k.px+(k.tx-k.px)*e;P.y=k.py+(k.ty-k.py)*e;P.angle=k.a;P.face=faceAngle(k.a);P.moving=false;
       const cue=(n,at,fn)=>{if(k.s<n&&k.t>=at){k.s=n;fn()}};
       cue(1,.27,()=>sfx('latch'));cue(2,.9,()=>sfx('swing'));
       if(!k.hit&&k.t>=1.05){k.hit=1;sfx('rustle');sfx('crockery');buzz(15)}
       if(k.hit&&k.t<1.9&&(k.rt=(k.rt||0)+dt)>.16){k.rt=0;sfx('tick')}
       cue(3,2.15,()=>sfx('latch'));
-      if(!k.up&&k.t>=2.75){k.up=1;sfx('cricket');const p=b.pts[c.i||0];chat('You',p[2],'me');c.i=(c.i||0)+1;delete c.o;delete c.jumps;CH.fled=CH.alert=CH.hush=CH.listen=CH.notes=CH.bugT=0;save()}
+      if(!k.up&&k.t>=2.75){k.up=true;sfx('cricket')}
+      if(!k.counted&&k.answered&&k.t>=(!k.interactive?2.75:k.rel?4.41:3.46)){
+        k.counted=true;
+        const i=c.i||0;
+        chat('You',b.pts[i][2],'me');
+        c.i=i+1;delete c.jarReady;delete c.o;delete c.jumps;
+        CH.fled=CH.alert=CH.hush=CH.listen=CH.notes=CH.bugT=0;
+        save();
+      }
       // Two answers against the glass. Later catches follow their own release.
       if(!k.rel){
         cue(4,3.06,()=>sfx('jarReply'));
@@ -15131,7 +15201,7 @@ function childTick(dt){
         cue(5,4.35,()=>sfx('rustle'));
         if(!k.injured)cue(6,4.75,()=>sfx('cricket'));
       }
-      if(k.t>=k.dur){CH.catch=null;document.body.classList.remove('catching');if(c.i>=b.pts.length){sfx('quest');nameCricket(c)}else{renderQuest();renderUsePrompt()}}
+      if(k.t>=k.dur){dropJar();if(c.i>=b.pts.length){sfx('quest');nameCricket(c)}else{renderQuest();renderUsePrompt()}}
     }else
     if(g){
       const d=dist(P,g);
@@ -16465,6 +16535,18 @@ const G3 = {
         y:z+(h.id==='banner'?.18:.12),snap:true};
     }
     const page=document.getElementById('forestScene');
+    if(page?.deed?.id==='palm'&&CH.el){
+      // Side on and close: both faces, both hands and the finger between them.
+      const x=P.x/T,y=P.y/T,dx=CH.el.x-x,dy=CH.el.y-y,gap=Math.hypot(dx,dy)||1,wide=innerWidth>gameHeight;
+      const t=this.gentle?1:clamp(sceneSeconds(page.deed)/2.1,0,1);
+      const push=t*t*(3-2*t);
+      return {id:'palm-road',at:{x:x+.235*dx/gap,y:y+.235*dy/gap},yaw:Math.atan2(dx,dy)-1.46+.09*push,
+        pitch:.07,dist:wide?1.89-.65*push:1.95-.47*push,y:wide?.735-.075*push:.67-.085*push,low:1,snap:1};
+    }
+    if(page?.deed?.id==='invite'&&CH.el&&!page.pageIndex){
+      const wide=innerWidth>gameHeight;
+      return {id:'door-invite',at:{x:440.35,y:203},yaw:.5,pitch:.3,dist:wide?3.1:3.7,y:wide?.6:.4,low:1,snap:1};
+    }
     if(page?.deed?.id==='hang'&&atLintel(this.deed,this.gentle)){
       return {id:'door-bell',at:{x:440.24,y:201.69},yaw:-.74,dist:1.63,
         pitch:.035,y:2.84,snap:1};
@@ -16759,8 +16841,9 @@ const G3 = {
       if(page.scenePart==='welcomeHome'&&CH.el){
         const reply=page.pageIndex>0,wide=innerWidth>gameHeight;
         const t=this.gentle?.94:sceneSeconds(page);
+        const invited=page.deed?.id==='invite';
         return {id:reply?'welcome-bow':'welcome-door',action:'welcomeHome',reply,elapsed:t,
-          at:{x:P.x/T+(reply?.67:.61),y:P.y/T+.08},yaw:reply?-.31:.27,
+          at:invited?{x:440.2,y:202.95}:{x:P.x/T+(reply?.67:.61),y:P.y/T+.08},yaw:reply?-.31:.27,
           pitch:reply?.09:.13,y:(reply?1.04:.88)+(hudFocused?.28:0),
           dist:wide?(reply?2.49:2.72):(reply?3.02:3.14),low:1,snap:1};
       }
@@ -17008,7 +17091,7 @@ const G3 = {
     const w=childActive()&&CH.deed;
     return w&&!w.walking?{id:w.id,t:w.t,at:{x:w.at[0],y:w.at[1],h:{latch:.72,hook:.86,plank:.05}[w.id]}}:null;
   },
-  get child(){if(!started||!childActive())return null;const b=CH.breakfast||childBeat()||{};const c0=P.stats.lostForest.child,mp=(b.mare||c0.horse)&&!P.riding&&!b.asElias&&!CH.in?(c0.mareAt||MARE):null;return {hearth:CH.hearthPush,wristThread:b.age===7&&!!c0.cut7&&!b.asElias&&!CH.mark,atRail:!!b.mare,lace:b.age===7&&(b.key==='lamp'||b.game==='flint')?(CH.lace??=lacePlace()):null,frost:b.tracking||b.eastBank||b.leadHome,hareReply:CH.hareReply,hareHome:b.leadHome&&c0.said?.hare,hareTrail:b.tracking?b.pts:null,mare:mp?{x:mp[0],y:mp[1]}:null,kumo:b.ride?CH.el:!b.asElias&&!CH.in&&(b.mare||c0.horse)?{x:KUMO_RAIL[0],y:KUMO_RAIL[1]}:null,eliasMounted:!!b.ride,elias:CH.el,waveHome:b.mid==='mark'&&!CH.mark?CH.waveHome:0,eliasSit:!!CH.elSit,porch:porchPage(),stepLesson:b.returnHome?'map':b.sit?b.game:null,asElias:!!b.asElias,rock:CH.in&&b.asElias ? (this.gentle?.87:.87+.07*Math.sin((CH.hearthPush?.visibleTime??performance.now()*.001)*2.6)) : b.hunter&&!b.noBaby&&CH.hush>0?Math.sin(Math.PI*Math.min(1,CH.hush/(CH.earlyHush?.8:1.5))):0,kin:P.look.avatar,noBaby:!!b.noBaby&&!(CH.in&&b.asElias)&&!(b.cast&&CH.given===P.stats.lostForest.child.beat),tea:CH.in?(CH.game==='tea'?globalThis.__tea:CH.meal):null,dawn:!!b.graves,murk:crossingNight(b),cast:CH.par?CH.par.filter(q=>!q.gone).map(q=>q.baby&&CH.given===P.stats.lostForest.child.beat?{...q,baby:0}:q):null,atStones:(b.graves||b.tracking)&&CH.atStones,shoreListen:CH.shoreListen,searching:!!b.graves,...(b.graves?graveState(P.stats.lostForest.child.i||0,this.deed,this.gentle):{graves:P.stats.lostForest.child.beat>GRAVES_AT?3:0,cairn:1}),scale:b.asElias?1.04:(CHILD_SCALE[b.age]||1),lantern:!!b.lantern&&!CH.in,indoors:!!CH.in,notches:b.asElias?0:P.stats.lostForest.child.beat<2?6:P.stats.lostForest.child.beat===2?(P.stats.lostForest.child.cut7?7:6):Math.min(12,b.age||7),flint:CH.flint?{lamp:CH.flint.lamp,ph:CH.flint.ph,t:CH.flint.t,hits:CH.flint.hits,n:CH.flint.n,st:CH.flint.st,ok:CH.flint.ok}:null,mark:CH.mark?{ph:CH.mark.ph,t:CH.mark.t,k:CH.mark.k,held:CH.mark.held}:null,jar:b.bugs?{n:CH.catch?CH.catch.keep:Math.min(1,P.stats.lostForest.child.i||0),rel:!!CH.catch?.rel,injured:CH.catch?CH.catch.injured:c0.i===1,dur:CH.catch?.dur||0,bug:CH.catch?[CH.catch.x,CH.catch.y]:c0.i>=b.pts.length?null:(g=>g&&[g.x,g.y])(childGoalPx()),t:CH.catch?CH.catch.t:-1,listen:CH.listen||0,sing:CH.bugT||0,alert:CH.alert||0}:b.mid==='mark'&&!CH.mark&&!c0.cut7?carriedJar:null}},
+  get child(){if(!started||!childActive())return null;const b=CH.breakfast||childBeat()||{};const c0=P.stats.lostForest.child,mp=(b.mare||c0.horse)&&!P.riding&&!b.asElias&&!CH.in?(c0.mareAt||MARE):null;return {hearth:CH.hearthPush,wristThread:b.age===7&&!!c0.cut7&&!b.asElias&&!CH.mark,atRail:!!b.mare,lace:b.age===7&&(b.key==='lamp'||b.game==='flint')?(CH.lace??=lacePlace()):null,frost:b.tracking||b.eastBank||b.leadHome,hareReply:CH.hareReply,hareHome:b.leadHome&&c0.said?.hare,hareTrail:b.tracking?b.pts:null,mare:mp?{x:mp[0],y:mp[1]}:null,kumo:b.ride?CH.el:!b.asElias&&!CH.in&&(b.mare||c0.horse)?{x:KUMO_RAIL[0],y:KUMO_RAIL[1]}:null,eliasMounted:!!b.ride,elias:b.leadHome&&CH.el&&this.deed?.id==='invite'?inviteWalk(CH.el,deedPose(this.deed,this.gentle)):CH.el,waveHome:b.mid==='mark'&&!CH.mark?CH.waveHome:0,eliasSit:!!CH.elSit,porch:porchPage(),stepLesson:b.returnHome?'map':b.sit?b.game:null,asElias:!!b.asElias,rock:CH.in&&b.asElias ? (this.gentle?.87:.87+.07*Math.sin((CH.hearthPush?.visibleTime??performance.now()*.001)*2.6)) : b.hunter&&!b.noBaby&&CH.hush>0?Math.sin(Math.PI*Math.min(1,CH.hush/(CH.earlyHush?.8:1.5))):0,kin:P.look.avatar,noBaby:!!b.noBaby&&!(CH.in&&b.asElias)&&!(b.cast&&CH.given===P.stats.lostForest.child.beat),tea:CH.in?(CH.game==='tea'?globalThis.__tea:CH.meal):null,dawn:!!b.graves,murk:crossingNight(b),cast:CH.par?CH.par.filter(q=>!q.gone).map(q=>q.baby&&CH.given===P.stats.lostForest.child.beat?{...q,baby:0}:q):null,atStones:(b.graves||b.tracking)&&CH.atStones,shoreListen:CH.shoreListen,searching:!!b.graves,...(b.graves?graveState(P.stats.lostForest.child.i||0,this.deed,this.gentle):{graves:P.stats.lostForest.child.beat>GRAVES_AT?3:0,cairn:1}),scale:b.asElias?1.04:(CHILD_SCALE[b.age]||1),lantern:!!b.lantern&&!CH.in,indoors:!!CH.in,notches:b.asElias?0:P.stats.lostForest.child.beat<2?6:P.stats.lostForest.child.beat===2?(P.stats.lostForest.child.cut7?7:6):Math.min(12,b.age||7),flint:CH.flint?{lamp:CH.flint.lamp,ph:CH.flint.ph,t:CH.flint.t,hits:CH.flint.hits,n:CH.flint.n,st:CH.flint.st,ok:CH.flint.ok}:null,mark:CH.mark?{ph:CH.mark.ph,t:CH.mark.t,k:CH.mark.k,held:CH.mark.held}:null,jar:b.bugs?{n:CH.catch?CH.catch.keep:Math.min(1,P.stats.lostForest.child.i||0),rel:!!CH.catch?.rel,injured:CH.catch?CH.catch.injured:c0.i===1,dur:CH.catch?.dur||0,bug:CH.catch?[CH.catch.x,CH.catch.y]:c0.i>=b.pts.length?null:(g=>g&&[g.x,g.y])(childGoalPx()),t:CH.catch?CH.catch.t:-1,listen:CH.listen||0,sing:CH.bugT||0,alert:CH.alert||0}:b.mid==='mark'&&!CH.mark&&!c0.cut7?carriedJar:null}},
   terrainProgress(value){BOOT.stage=value},
   get eclipseTerrain(){return !had||!!P.stats.lostForest?.campaign},
   storageLoot,

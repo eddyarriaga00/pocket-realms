@@ -160,7 +160,8 @@ const watch=require('./insert-helper.cjs');
           });
           const before=await framing();
           await next();
-          await p.waitForSelector('#forestScene:has-text("baby startles")');
+          await p.waitForSelector('#forestScene:has-text("toe of your boot")');
+          assert.equal(await p.evaluate(()=>__game.G3.child.hearth.taps),0);
           await p.waitForTimeout(100);
           const after=await framing();
           assert.ok(Math.abs(before[0]-after[0])<.04&&Math.abs(before[1]-after[1])<.07,
@@ -182,6 +183,12 @@ const watch=require('./insert-helper.cjs');
             delete document.hidden;
             document.dispatchEvent(new Event('visibilitychange'));
           });
+          await p.tap('#forestScene button:has-text("Tap your heel")');
+          await p.waitForSelector('#forestScene:has-text("baby startles")');
+          assert.equal(await p.evaluate(()=>__game.G3.child.hearth.taps),1);
+          const between=await framing();
+          assert.ok(between[1]<=held[1]&&held[1]-between[1]<.22);
+          await p.tap('#forestScene button:has-text("Tap again")');
           const motion=await p.evaluate(async()=>{
             const {hearth}=__game.G3.child,{bones,gear}=__r3.chars.get(__game.P).ch;
             const pos=new __r3.T.Vector3();
@@ -202,13 +209,17 @@ const watch=require('./insert-helper.cjs');
           if(process.env.QUIET)assert.equal(motion.jump,0);
           else assert.ok(motion.rise>.045&&motion.rise<.13&&motion.jump>.75,JSON.stringify(motion));
           const moving=await framing();
-          assert.ok(moving[1]<=held[1]&&held[1]-moving[1]<.22);
-          await resume('baby startles');await inside();
+          assert.ok(moving[1]<=between[1]&&between[1]-moving[1]<.22&&moving[1]>=2.10-1e-6);
+          assert.match(await scene.textContent(),/laughs again/);
+          await p.reload();await start();await inside();
+          await p.waitForSelector('#forestScene:has-text("toe of your boot")');
+          assert.equal(await p.evaluate(()=>__game.G3.child.hearth.taps),0);
           assert.ok(Math.abs((await framing())[1]-2.10)<.01);
         }else await p.waitForTimeout(3850);
         if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/'+mode+'-hearth.jpg'});
         const last=await p.locator('#forestScene footer button').first().elementHandle();
-        await next();await last.evaluate(btn=>btn.click());
+        if(wide)await p.tap('#forestScene button:has-text("Skip")');else await next();
+        await last.evaluate(btn=>btn.click());
         await scene.waitFor();
         assert.match(await scene.textContent(),/every newborn/);
         assert.deepEqual(await p.evaluate(()=>[!!__game.ROOM.chapter,__game.G3.child.asElias,
@@ -365,7 +376,11 @@ const watch=require('./insert-helper.cjs');
         }
         await use(b.to,b.verb);
         if(mode==='detour')assert.match(await scene.textContent(),/round the hollow/);
-        await next();await next();await next();
+        await next();await next();
+        await p.tap('#forestScene button:has-text("Hold out your hand")');
+        await p.waitForFunction(()=>__game.G3.deed?.t>1.65);
+        await p.reload();await start();
+        await p.tap('#forestScene button:has-text("Skip")');
         await resume(b.lines.at(-1)[2].slice(0,16));await next();
       }
       if(mode!=='shore'&&mode!=='listen')await p.waitForFunction(n=>__game.P.stats.lostForest.child.beat===n,beat+(b.chapterDay===4?2:1));

@@ -560,6 +560,19 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
   function startDeed(id){
     d.pending=null;
     d.deed={id,visibleTime:0,lastFrame:null,pageStart:performance.now()};
+    if(id==='invite')el('p').textContent='“In you go, stranger.”';
+    if(id==='palm'){
+      const action=d.deed;
+      el('p').textContent='“Here’s the river. Follow this bend to the last bridge.”';
+      // Use the hands’ playhead. A skipped page must never overwrite the next line.
+      const finishRoad=()=>{
+        if(d.deed!==action||!d.open)return;
+        if(!gentle&&sceneSeconds(action)<3.25)return requestAnimationFrame(finishRoad);
+        el('p').textContent='“Every road must carry a stranger home.”';
+      };
+      if(!gentle)requestAnimationFrame(finishRoad);
+      else el('p').textContent='“The river, then the bridge. Every road must carry a stranger home.”';
+    }
     part.onDeed?.(id);
     el('footer').replaceChildren();d.classList.remove('choice');
     button(state.line===part.lines.length-1&&part.action||'Continue',advance);
@@ -832,7 +845,34 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
       // The storm uses its own two-sided prop and preserves the lamp choice.
     }else if(part.deeds?.[state.line]){
       const id=d.pending=part.deeds[state.line];
+      if(id==='palm')el('p').textContent='“Turn west. See that smoke across the river? That’s Aozora. Give me your hand.”';
+      if(id==='invite')el('p').textContent='Elias waits by the step. I remember what he said about bringing a stranger home.';
       button(DEEDS[id].label,()=>startDeed(id));
+      button('Skip',advance);
+    }else if(part.id==='breakfast'&&state.line===2&&part.tapHeel){
+      // Wait for the baby's response before offering the second tap. Only
+      // the dialogue page is saved, never a half-played step or its sound.
+      el('p').textContent='The baby has gone quiet. His eyes follow the toe of your boot.';
+      const tap=again=>{
+        const h=part.tapHeel();
+        el('p').textContent=again?'“You like that, do you?”':'“Watch this.”';
+        el('footer').replaceChildren();
+        button(again?'Continue':'Skip',advance);
+        el('footer button').focus({preventScroll:true});
+        const answer=()=>{
+          if(!active()||state.line!==2)return;
+          if(h.visibleTime-h.tapAt<.84)return requestAnimationFrame(answer);
+          el('p').textContent=again?'He laughs again. This time, so do you.':'The baby startles, then laughs. He looks down at your boot again.';
+          if(!again){
+            el('footer').replaceChildren();
+            button('Tap again',()=>tap(true));
+            button('Continue',advance);
+            el('footer button').focus({preventScroll:true});
+          }
+        };
+        requestAnimationFrame(answer);
+      };
+      button('Tap your heel',()=>tap(false));
       button('Skip',advance);
     }else if(part.id==='farewell'&&state.response&&state.line<2){
       farewellShot();

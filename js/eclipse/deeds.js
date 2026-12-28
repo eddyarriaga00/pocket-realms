@@ -12,11 +12,28 @@ export const DEEDS={
   latch:{seconds:2.2,sound:'latch'},
   hook:{seconds:2.2,sound:'cord'},
   stamp:{seconds:.62},
-  plank:{seconds:2.2,sound:'step'}
+  plank:{seconds:2.2,sound:'step'},
+  // `still` is the pose reduced motion holds: a finger down, or Elias arrived.
+  palm:{label:'Hold out your hand',seconds:5.6,sound:'rustle',still:.84},
+  invite:{label:'Step aside',seconds:4,sound:'latch',still:1,lasts:true}
 };
 
 const ease=(t,a,b)=>{const u=Math.min(1,Math.max(0,(t-a)/(b-a)));return u*u*(3-2*u)};
 export const deedProgress=(deed)=>deed.pending?0:Math.min(1,Math.max(0,deed.t/DEEDS[deed.id].seconds));
+export function shoreDeeds(beat,pages){
+  if(beat.leadHome)return {0:'invite'};
+  if(!beat.eastBank)return beat.deeds;
+  const line=pages.indexOf(beat.lines[1]);
+  return line>=0?{[line]:'palm'}:beat.deeds;
+}
+// Where the homecoming leaves them: the child off the path, Elias short of the door.
+export const DOORSTEP={aside:[439.95,203.63],threshold:[440.4,202.3]};
+export function inviteWalk(from,u){
+  const k=ease(u,.24,.96),[x,y]=DOORSTEP.threshold;
+  return {x:from.x+(x-from.x)*k,y:from.y+(y-from.y)*k};
+}
+// Elias goes down on one knee before either hand is taken.
+export const palmKneel=(deed,gentle)=>deed?.id!=='palm'||deed.pending?0:gentle?1:ease(deedProgress(deed),0,.15);
 // Reduced motion holds one readable pose from the press, with the result in place.
 export const deedPose=(deed,gentle)=>deed.pending?0:gentle?DEEDS[deed.id].still||.62:deedProgress(deed);
 // Cut on the transfer, keeping the bell in the same hand across shots.

@@ -83,6 +83,7 @@ const assert = require('node:assert/strict');
         await shot('ready'+i);
       }
       await action('Catch');
+      await page.tap('#handSkip');
       await page.waitForFunction(n=>meadow.state()[2]===n&&!meadow.state()[1],i+1);
       console.log('Caught',i+1);
     }

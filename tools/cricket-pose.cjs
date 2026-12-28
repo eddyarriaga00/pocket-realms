@@ -61,6 +61,19 @@ const assert=require('node:assert/strict');
  for(let i=0;i<Number(process.env.CATCHES||3);i++){
    await p.evaluate(i=>{samples.length=0;measureCricket.spot(i)},i);
    await p.locator('#bUse').filter({hasText:'Catch'}).tap();
+   await p.waitForSelector('#handWork');
+   await p.waitForTimeout(180);
+   assert.equal(await p.evaluate(()=>measureCricket.count||0),i);
+   if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/jar-'+avatar+'-'+i+'-prompt.jpg'});
+   if(i===1){
+     await p.keyboard.down('Space');
+     await p.waitForFunction(()=>measureCricket.time>3.83);
+     await p.keyboard.up('Space');
+     await p.waitForFunction(()=>measureCricket.time<3.57);
+     await p.keyboard.down('Space');
+     await p.waitForSelector('#workStage',{state:'detached'});
+     await p.keyboard.up('Space');
+   }else await p.tap('#handWork');
    await p.waitForFunction(t=>measureCricket.time>=t,i===0?3.43:i===1?4.7:4.61);
    await p.screenshot({path:prefix+i+'.png'});
    await p.waitForFunction(i=>measureCricket.count===i+1&&measureCricket.time==null,i);

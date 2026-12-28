@@ -88,7 +88,7 @@ import {palmWorld} from './grip.js';
 import {sill,sillHands,keeperReply,keeperHands} from './sill-farewell.js';
 import {makePorch} from './porch.js';
 import {makeDeeds} from './deeds.js';
-import {deedKneel} from '../eclipse/deeds.js';
+import {deedKneel,palmKneel,DOORSTEP} from '../eclipse/deeds.js';
 import {sealVigil,sealFacing,sealWindow} from './seal-vigil.js';
 import { reach, fist, plant, stepOnto, turnHand, gripFrame, holdAt } from './pose.js';
 import { loadCharacters, makeCharacter, nonPlayerLook, weaponModel, animate, swing, punch, flinch, GRAD, patchAnime, patchValleyTrees, patchFade, CAMFADE, CAMFADE_B, CAMHERO, TREE_FOCUS, HAIR_T } from './character.js';
@@ -3319,7 +3319,10 @@ export async function createR3D(G) {
       _fk.set(Math.sin(c.yaw),.35,Math.cos(c.yaw));
       stepOnto(c.ch,'R',_fp.R,_fk,rise);
     }
-    const groundPose=(hero||dP<9*TS)&&!G.indoor&&!st.air&&!st.swim&&!st.down&&!st.ride&&!st.seated&&
+    // The lesson uses the level strip beside the water. Sampling individual
+    // tufts here put the stationary pair into a permanent climbing pose.
+    const shorePose=(hero||e===elias)&&frameChild?.frost&&G.deed?.id==='palm';
+    const groundPose=!shorePose&&(hero||dP<9*TS)&&!G.indoor&&!st.air&&!st.swim&&!st.down&&!st.ride&&!st.seated&&
       !st.skating&&!st.aerial&&!st.lift&&!st.alt&&!st.roll&&!st.pitch&&!st.crawl&&!st.kneel&&!st.brace;
     if(!groundPose||resume||warp)F.L=F.R=F.off=0;
     if(groundPose){
@@ -4758,6 +4761,7 @@ export async function createR3D(G) {
       kumoTick(c,dt,t);
       const thanks=G.gentle?2:c.tea?.thanks?.beat??(c.tea?.ack?(performance.now()-c.tea.ack)*.001:2);
       if(c.elias&&!c.asElias&&(!G.indoor||c.indoors)){const x=c.elias.x*TS,y=c.elias.y*TS;
+        const lesson=c.frost?G.deed:null;
         if(collegeShot?.action==='homecoming'){
           person(elias,elias.look,x,y+.07*TS,-.45,dt,{
             always:true,still:true,seated:true,height:elias.height,snap:40,alt:STEP_SIT,
@@ -4795,6 +4799,11 @@ export async function createR3D(G) {
             look:collegeShot?.action==='rideEnd'?lookPoint.set(P.x/TS,gy(P.x,P.y)+.86,P.y/TS):null,
             snap:40,height:elias.height,still:true,always:true
           });
+        }else if(lesson?.id==='palm'&&!lesson.pending){
+          // He kneels to the child's height; story-hands.js places him.
+          person(elias,elias.look,x,y,null,dt,{always:true,still:true,snap:40,height:elias.height,kneel:palmKneel(lesson,G.gentle),idleYaw:Math.atan2(P.x-x,P.y-y)});
+        }else if(lesson?.id==='invite'&&!lesson.pending&&!(collegeShot?.action==='welcomeHome'&&collegeShot.reply)){
+          person(elias,elias.look,x,y,null,dt,{always:true,still:G.gentle,snap:8,height:elias.height,idleYaw:Math.PI});
         }else if(collegeShot?.action==='welcomeHome'){
           const t=collegeShot.reply?collegeShot.elapsed:0;
           const bow=T.MathUtils.smoothstep(t,.18,.73)-T.MathUtils.smoothstep(t,.91,1.64);
@@ -5048,6 +5057,7 @@ export async function createR3D(G) {
   function lampGround(x,z){
     return gy(x*TS,z*TS)+(clearing.visible&&clearing.userData.soleHeight?clearing.userData.soleHeight(x,z):0);
   }
+  const doorSpot=new T.Vector3();
   function performDeed(deed,hero){
     if(!deed||!hero)return deedRig.apply(null);
     const kinRig=who=>frameChild?.cast?.some(a=>a.who===who)?chars.get(kin(who,frameChild.kin||1))?.ch:null;
@@ -5068,8 +5078,13 @@ export async function createR3D(G) {
       mare.root.updateWorldMatrix(true,true);
       at=mare.head.localToWorld(lookPoint.set(0,-.11,.66));
     }
+    let aside=null;
+    if(deed.id==='invite'){
+      const [x,z]=DOORSTEP.aside,[u,v]=DOORSTEP.threshold;
+      aside=doorSpot.set(x,gy(x*TS,z*TS),z);at=lookPoint.set(u,gy(u*TS,v*TS),v-.8);
+    }
     deedRig.apply(deed,{hero,elias:frameChild?chars.get(elias)?.ch:null,
-      mother:kinRig('mother'),father:kinRig('father'),at,ground},G.gentle);
+      mother:kinRig('mother'),father:kinRig('father'),at,ground,aside},G.gentle);
   }
   function people(dt, t, shot) {
     const P = G.P, pl = frameChild?.asElias ? elias.look : look3(P.look, { age:collegeShot?.yearAge?12:collegeShot?.resultAge??G.openingStage?.age??heroAge(P.stats.lostForest), arms: (frameChild && !frameChild.asElias) || G.studio?.hero?.age < 12 ? 0 : 1, cape: schoolWinter(P.stats.lostForest) ? '#54778a' : P.cloak ? (COAT_COLS[P.look.coat] || COAT_COLS.night)[1] : null, blade: ['#c9d2de', '#dfe9f5', '#bfe2ff', '#ffe08a', '#d9b6ff'][Math.min(4, P.blade | 0)] });
@@ -5283,7 +5298,7 @@ export async function createR3D(G) {
       boxing:wep==='fist'&&!busy&&!P.stance&&!(P.dashT>0)&&(G.roadRing?.joined&&!G.roadRing.done||G.fieldGuard),
       art, weapon:stow?'fist':wep,weaponStep:atBell?0:opening?.step,unarmedScene:porch?.on||knocking||atHearth||carryingWater||busy&&!bladeShot,
       listening:listening||!!speaker, skating:rideBoard, rainshade:equipped.umbrella, dash:P.dashT>0&&!P.car&&!P.riding&&!rideBoard, grip:!!(P.car&&(P.car.bike||P.car.cart||P.car.boat&&!P.car.skiff)), seated:cartOn||(P.sit?.settle??!!P.sit),
-      chore:shot?.action==='welcomeHome'&&!shot.reply?{work:'invite',beat:shot.elapsed}:counter&&!P.moving?{work:'echoCounter',beat:counter.counterTime,arm:counter.arm}:cedar?{work:'cedar',beat:cedar}:brace?{work:'hunterGuard',beat:danger==='rise'?cl01((hunt.t-1.4)*1.45):miss?guard12:danger==='cut'?1:-recoil}:firstBlade?firstBlade:quietCord?{work:'keepThread',beat:0}:witness?{work:'keepThread',beat:witness.t}:claw?{work:'breakGrip',beat:claw.t}:vault?{work:'sillBrace',beat:vault}:knock!=null?{work:'knock',beat:knock}:touch?{work:'petReach',beat:2.4-touch.response,standingPat}:(G.birchSignal||waitingAtLamp)?{work:'birchPull',beat:G.birchSignal?.t??.55}:frameChild?.asElias&&!frameChild.noBaby?{work:'cradle',beat:frameChild.hearth?.visibleTime??t,hearth:frameChild.hearth,rock:frameChild.rock,sheltered:frameChild.indoors}:frameChild?.jar?{work:'jar',beat:t,wave:frameChild.waveHome>1.8}:firstToll?tollPose:practice?{work:'pullLine',beat:practice.pullAt==null?-1:practice.time-practice.pullAt}:carryPeel?{work:'carryPeel',beat:t}:null,
+      chore:counter&&!P.moving?{work:'echoCounter',beat:counter.counterTime,arm:counter.arm}:cedar?{work:'cedar',beat:cedar}:brace?{work:'hunterGuard',beat:danger==='rise'?cl01((hunt.t-1.4)*1.45):miss?guard12:danger==='cut'?1:-recoil}:firstBlade?firstBlade:quietCord?{work:'keepThread',beat:0}:witness?{work:'keepThread',beat:witness.t}:claw?{work:'breakGrip',beat:claw.t}:vault?{work:'sillBrace',beat:vault}:knock!=null?{work:'knock',beat:knock}:touch?{work:'petReach',beat:2.4-touch.response,standingPat}:(G.birchSignal||waitingAtLamp)?{work:'birchPull',beat:G.birchSignal?.t??.55}:frameChild?.asElias&&!frameChild.noBaby?{work:'cradle',beat:frameChild.hearth?.visibleTime??t,hearth:frameChild.hearth,rock:frameChild.rock,sheltered:frameChild.indoors}:frameChild?.jar?{work:'jar',beat:t,wave:frameChild.waveHome>1.8}:firstToll?tollPose:practice?{work:'pullLine',beat:practice.pullAt==null?-1:practice.time-practice.pullAt}:carryPeel?{work:'carryPeel',beat:t}:null,
       examiningFish:opening?.interlude&&opening.dialogueStop==='waking'&&opening.line!=null,
       kneel:deedKneel(deed,G.gentle),
       brace:landing&&drop===1?{absorb:sillWeight(landing.t)}:miss,air: cedar>.24||!!vault || drop<1 || P.jT>0 && !P.dead && !P.car && !P.riding && !P.pk && !rideBoard && !G.onBus,
@@ -5505,7 +5520,7 @@ export async function createR3D(G) {
             const p=V[7].copy(S); add(p,fwd,.02); add(p,up,.3); add(p,left,.05); tg.lerp(p,sm(.5,.86,k));  /* wound up beside the head */
             p.set(gx,gY+.172*s,gz); tg.lerp(p,Math.pow(sm(.9,1.05,k),2));                                    /* down over it */
             p.copy(H); add(p,fwd,.2); add(p,up,-.3); add(p,left,-.05); tg.lerp(p,sm(1.9,2.5,k));             /* gathered to the chest */
-            p.copy(H); add(p,fwd,J.rel?.25:.213); add(p,up,-.05); add(p,left,J.rel?.11:.048); tg.lerp(p,sm(2.65,3.2,k));             /* up to the eyes, against the light */
+            p.copy(H); add(p,fwd,J.rel?.212:.176); add(p,up,-.05); add(p,left,J.rel?.075:.02); tg.lerp(p,sm(2.65,3.2,k));             /* up to the eyes, against the light */
             p.copy(H); add(p,fwd,.27); add(p,up,-.2); add(p,left,J.injured?-.1*sm(4.4,4.8,k):0); tg.lerp(p,rel);                        /* out and low to let one go */
             grip=Math.min(sm(0,.3,k),1-sm(D-.5,D-.05,k)); reach(me.ch,'L',tg,grip,barPole.set(.6,-.5,-.4).applyQuaternion(q)); fist(me.ch,'L',.8);
             flip=sm(.5,.84,k)*(1-sm(1.95,2.45,k)); hold=sm(1.02,1.1,k)*(1-sm(1.9,2.1,k)); tip=rel*.95; lookTurn=sm(2.9,3.3,k)*(1-rel);
@@ -5518,7 +5533,7 @@ export async function createR3D(G) {
             if(!J.rel&&k>2.93){
               // Draw back, touch the near side with the knuckle, then listen.
               const knock=sm(3.28,3.46,k)*(1-sm(3.46,3.65,k));
-              p.copy(U.mouth);add(p,up,-.108);add(p,left,-.17+.109*knock);add(p,fwd,.025);
+              p.copy(U.mouth);add(p,up,-.108);add(p,left,-.17+.045*knock);add(p,fwd,.025);
               rt.lerp(p,sm(2.93,3.25,k));
               wR=Math.max(wR,sm(2.93,3.25,k)*(1-sm(3.64,4.04,k)));
             }
@@ -5573,6 +5588,13 @@ export async function createR3D(G) {
           U.jar.rotation.set(Math.PI*flip+tip+(1-grip)*U.sway*.6, 0, (1-grip)*U.sway+hold*Math.sin(k*52)*.03);
           U.jar.position.set(hold*Math.sin(k*47)*.006,0,0);
           j.updateMatrixWorld(true); const jq=U.jar.getWorldQuaternion(U.q[0]); U.mouth.set(0,.082,0).applyMatrix4(U.jar.matrixWorld);
+          // The lifted glass moves with the left wrist. Place the knuckle
+          // on its near wall after that wrist has settled, even on a reload.
+          if(!J.rel&&k>3.25&&k<3.69){
+            const knock=sm(3.25,3.445,k)*(1-sm(3.49,3.69,k));
+            const wrist=V[7].set(-.095,-.033,-.049).applyMatrix4(U.jar.matrixWorld);
+            reach(me.ch,'R',wrist,knock,barPole.set(-.6,-.5,-.4).applyQuaternion(q));
+          }
           if(naming&&shot.reach>0){
             // The lid follows the solved left wrist. Aim beside the loop
             // and correct for the length of this child's curled fingers.
@@ -7756,6 +7778,14 @@ export async function createR3D(G) {
       camera.zoom=2.31*Math.min(1,camera.aspect/.43);camera.updateProjectionMatrix();
       camera.position.set(x+Math.sin(arc)*depth,y+(full ? .57 : .98),z+Math.cos(arc)*depth);
       look=talkAim.set(x-(full?.034:0),y+(full?.87:.891),z);
+    }
+    if(storyCamera?.id==='palm-road'){
+      lightAt(camera.position.x,camera.position.y+.24,camera.position.z,0xffe1ba,1.1,2.45);
+      const ink=deedRig?.story.marks;
+      if(ink?.visible){
+        const p=ink.localToWorld(lookPoint.set(-.106,.08,.04));
+        lightAt(p.x-.09,p.y+.035,p.z,0xffbb66,.125,.55);
+      }
     }
     if(inspect==='carving'){
       const ch=chars.get(G.P)?.ch;

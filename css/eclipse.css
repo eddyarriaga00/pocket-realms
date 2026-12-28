@@ -2925,7 +2925,8 @@ body.r3d.eclipseRoam #btns #useMore button.roadOption {
 #handSkip{min-height:44px;min-width:96px;font:600 11px/1 Cinzel,serif;letter-spacing:.18em;text-transform:uppercase;border-color:#e9e3d855}
 @media (orientation:landscape) and (max-height:480px){#workStage{bottom:calc(var(--sb,0px) + 9vh);flex-direction:row;justify-content:center}#handWork{min-height:44px;padding:9px 20px}}
 /* The two stacked buttons need the full lower third on short phones. */
-body.r3d.marking:has(#workStage) #subs {
+body.r3d.marking:has(#workStage) #subs,
+body.r3d.catching.jarMoment #subs {
   top:calc(var(--st,0px) + 6vh)!important;bottom:auto!important;
   left:calc(var(--sl,0px) + 4vw)!important;right:calc(var(--sr,0px) + 18vw)!important;
   width:auto!important;max-width:none!important;transform:none!important;

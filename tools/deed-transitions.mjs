@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {forestScene} from '../js/eclipse/forest.js';
 import {CHILD} from '../js/eclipse/childhood.js';
-import {DEEDS} from '../js/eclipse/deeds.js';
+import {DEEDS,shoreDeeds} from '../js/eclipse/deeds.js';
 import {passage} from '../js/eclipse/passage.js';
 
 let dialog=null;
@@ -43,13 +43,13 @@ function night(saved){
   const c={beat,...(saved&&{dialogue:{...saved}})},CH={par:[{who:'mother',x:447.55,y:293.6},{who:'father',x:448.4,y:293.4}],given:null};
   const P={x:447.9*16,y:292.1*16,angle:0,look:{},stats:{lostForest:{child:c}}},log={saves:0,sounds:[],next:0};
   const talk=new Function('world',`
-    const {P,CH,CHILD,DEEDS,forestScene,crossing}=world,T=16;let paused=false;
+    const {P,CH,CHILD,DEEDS,shoreDeeds,forestScene,crossing}=world,T=16,SET={};let paused=false;
     const childBeat=()=>crossing,childActive=()=>true,earlyTrail=()=>true,releaseControls=()=>{},resetTiming=()=>{},overlayOpen=()=>false;
     const save=()=>world.log.saves++,sfx=id=>world.log.sounds.push(id),buzz=()=>{},faceAngle=()=>'',childNext=()=>world.log.next++;
     ${shipped('childScene')}
     ${shipped('childConversation')}
     return part=>childConversation(crossing,P.stats.lostForest.child,part);
-  `)({P,CH,CHILD,DEEDS,forestScene,crossing,log});
+  `)({P,CH,CHILD,DEEDS,shoreDeeds,forestScene,crossing,log});
   dialog=null;talk(saved?.part||'');
   return {c,CH,P,log};
 }
