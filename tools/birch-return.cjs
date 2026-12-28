@@ -702,6 +702,10 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       await page.locator('#forestScene footer button').nth(wick?1:0).tap();
       const f=await read();
       assert.equal(f.seen.farewell,wick?'wick':'wrist');
+      await page.waitForFunction(id=>__game.G3.deed?.id===id&&__game.G3.deed.t>1.15,f.seen.farewell);
+      await shot('thread');
+      assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('pocketrealms.save.v2')).stats.lostForest.seen.farewell),f.seen.farewell);
+      if(!['held','legacy','pole','door'].includes(name))await next();
       assert.equal(f.promise,'home');
       assert.equal(f.dawn.trust.Elena,1);
       if(['held','legacy','pole','door'].includes(name)){

@@ -111,7 +111,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         await choose();
         await p.waitForFunction(()=>__game.P.stats.lostForest.child.beat===2);
         assert.equal((await saved()).stats.lostForest.child.said.cricket,name);
-        await spot(441.3,219.2);await use('Listen');
+        await spot(440.5,223.35);await use('Listen');
         assert.ok((await p.innerText('#subs')).includes(name));
         await spot(440.5,216.5);await use('Look');await choose();
         await p.waitForFunction(()=>__game.P.stats.lostForest.child.said.banner);

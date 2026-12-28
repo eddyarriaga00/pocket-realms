@@ -1,0 +1,235 @@
+// Poses for the actions in eclipse/deeds.js, laid over the living rigs after
+// their idle animation, with the one small prop each of them handles.
+import * as T from 'three';
+import {reach,fist} from './pose.js';
+import {palmWorld} from './grip.js';
+import {deedPose,atLintel} from '../eclipse/deeds.js';
+
+const ease=(t,a,b)=>T.MathUtils.smoothstep(t,a,b);
+const a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3(),mid=new T.Vector3(),goal=new T.Vector3();
+const spin=new T.Quaternion(),X=new T.Vector3(1,0,0);
+const lat=new T.Vector3(),front=new T.Vector3(),side=new T.Vector3(),polar=new T.Vector3(),palm=new T.Vector3(),own=new T.Vector3();
+
+export function makeDeeds(scene){
+  const root=new T.Group();root.name='Deed props';scene?.add(root);
+  const mat=(color,emissive)=>new T.MeshLambertMaterial({color,emissive});
+  const brass=mat(0xd9a84a,0x4a300c),stone=mat(0x8a8d94,0x17181c),linen=mat(0xe9dfc6,0x39352a),thread=mat(0xde5246,0x9a211c);
+  const mesh=(geometry,material,parent=root)=>{const m=new T.Mesh(geometry,material);parent.add(m);return m};
+  const bell=new T.Group();root.add(bell);
+  mesh(new T.CylinderGeometry(.018,.042,.062,12),brass,bell);
+  mesh(new T.TorusGeometry(.015,.004,5,12),brass,bell).position.y=.044;
+  const bundle=new T.Group();root.add(bundle);
+  const swaddle=mesh(new T.CapsuleGeometry(.055,.13,4,10),linen,bundle);swaddle.rotation.z=Math.PI/2;
+  mesh(new T.SphereGeometry(.038,10,8),mat(0xe8b99a,0x2a1a12),bundle).position.set(.11,.025,0);
+  const flat=mesh(new T.DodecahedronGeometry(.07,0),stone);flat.scale.set(1.2,.45,.9);
+  const rock=mesh(new T.DodecahedronGeometry(.065,0),stone);
+  const cloth=mesh(new T.BoxGeometry(.085,.014,.07),linen);
+  const wire=mesh(new T.TorusGeometry(.03,.004,5,14),stone);
+  const loop=mesh(new T.TorusGeometry(.027,.0055,5,16),thread);
+  const line=mesh(new T.CylinderGeometry(.006,.006,1,5),thread);
+  const hook=new T.Group();root.add(hook);
+  const iron=mat(0x64534a,0x261b13);
+  mesh(new T.BoxGeometry(.34,.042,.045),iron,hook).position.set(-.15,.04,0);
+  mesh(new T.TorusGeometry(.05,.012,6,12,Math.PI*1.38),brass,hook).rotation.z=Math.PI*.92;
+  const latch=new T.Group();root.add(latch);
+  mesh(new T.BoxGeometry(.081,.07,.28),iron,latch).position.z=-.105;
+  mesh(new T.BoxGeometry(.19,.04,.05),brass,latch);
+  const nail=new T.Group();root.add(nail);
+  mesh(new T.BoxGeometry(.016,.016,.23),iron,nail).position.z=-.09;
+  mesh(new T.SphereGeometry(.016,8,5),brass,nail).position.z=.023;
+  const props=[bell,bundle,flat,rock,cloth,wire,loop,line,hook,latch,nail];
+  const hide=()=>{for(const p of props)p.visible=false};
+  hide();
+
+  const bone=(ch,name,out)=>ch.bones['DEF-'+name].getWorldPosition(out);
+  const hand=(ch,s,target,w,bend=1)=>{
+    if(w<=0)return;
+    bone(ch,'upper_arm'+s,own);
+    ch.root.getWorldDirection(front);
+    // Elbows stay down and out, on their own side of the chest.
+    side.set(front.z,0,-front.x).multiplyScalar(s==='L'?1:-1);
+    polar.copy(side).multiplyScalar(.6*bend);polar.y=-1;polar.addScaledVector(front,-.25);
+    reach(ch,s,target,w,polar);
+    fist(ch,s,.3*w);
+  };
+  const holding=(ch,s,out)=>palmWorld(ch.bones['DEF-hand'+s],out);
+  // A point in front of someone's chest, in their own facing.
+  const ahead=(ch,forward,lift,across,out)=>{
+    bone(ch,'upper_armL',a);bone(ch,'upper_armR',b);
+    ch.root.getWorldDirection(front);front.y=0;front.normalize();
+    out.lerpVectors(a,b,.5).addScaledVector(front,forward);
+    side.set(front.z,0,-front.x);
+    out.addScaledVector(side,across);out.y+=lift;
+    return out;
+  };
+
+  // Whoever shares the action steps within arm's reach, then steps back.
+  const near=(who,hero,w)=>{
+    lat.copy(hero.root.position).sub(who.root.position);lat.y=0;
+    const gap=lat.length();
+    if(gap>.48)who.root.position.addScaledVector(lat,(1-.48/gap)*w);
+    who.root.updateWorldMatrix(true,true);
+  };
+
+  // `cast` holds the rigs present; `at` is a world point, `ground` the height there.
+  function apply(deed,cast,gentle){
+    hide();
+    if(!deed)return;
+    const {hero,elias,mother,father,at,ground}=cast;
+    if(!hero)return;
+    const u=deedPose(deed,gentle),id=deed.id;
+    const away=1-ease(u,.86,1);
+    if(id==='stamp'){
+      // Shift onto the right boot, lift the left heel, then plant it sharply.
+      if(gentle)return;
+      const lift=ease(u,0,.48)*(1-ease(u,.48,.68));
+      for(const [joint,angle] of [['thighL',-.55],['shinL',.84],['footL',-.29]])
+        hero.bones['DEF-'+joint]?.quaternion.multiply(spin.setFromAxisAngle(X,angle*lift));
+      hero.root.updateMatrixWorld(true);
+    }else if(id==='bell'){
+      if(!father)return;
+      near(father,hero,deed.pending?0:ease(u,0,.24)*away);
+      bone(father,'upper_armR',c);bone(hero,'upper_armR',mid);mid.add(c).multiplyScalar(.5);mid.y-=.14;
+      hand(father,'R',mid,ease(u,0,.34)*(1-ease(u,.6,.82)));
+      const take=ease(u,.18,.46);
+      goal.copy(mid).lerp(ahead(hero,.09,-.11,.02,c),ease(u,.6,.82));
+      hand(hero,'R',goal,take*away);
+      bell.visible=u<.97;
+      holding(u<.53?father:hero,'R',bell.position);bell.position.y-=.02;
+    }else if(id==='child'){
+      if(!mother)return;
+      near(mother,hero,deed.pending?0:ease(u,0,.24)*away);
+      const pass=ease(u,.34,.72);
+      ahead(mother,.17,-.14,0,mid);
+      ahead(hero,.13,-.15,0,goal);
+      bundle.visible=!deed.pending&&u<.93;
+      bundle.position.lerpVectors(mid,goal,pass);
+      bundle.position.y+=.05*Math.sin(Math.PI*pass);
+      bundle.quaternion.copy(hero.root.quaternion);
+      for(const [who,w] of [[mother,ease(u,0,.26)*(1-ease(u,.7,.9))],[hero,ease(u,.16,.44)*away]]){
+        for(const s of 'LR'){
+          c.copy(bundle.visible?bundle.position:mid);
+          lat.set(s==='L'?.09:-.09,-.045,0).applyQuaternion(who.root.quaternion);
+          hand(who,s,goal.copy(c).add(lat),w);
+        }
+      }
+      // Held out from her, then into his arms: the coat closes at the end.
+      if(hero.gear.baby&&bundle.visible)hero.gear.baby.visible=false;
+    }else if(id==='dig'||id==='stones'||id==='plank'){
+      const down=ease(u,.08,.24)*(1-ease(u,.82,.96));
+      // Bend from the back: a knee alone leaves the hands short of the soil.
+      for(const name of ['spine001','spine002','spine003'])
+        hero.bones['DEF-'+name]?.quaternion.multiply(spin.setFromAxisAngle(X,(id==='plank'?.65:.5)*down));
+      hero.root.updateWorldMatrix(true,true);
+      ahead(hero,.22,0,0,mid);mid.y=ground+.07;
+      if(id==='plank'&&at){
+        // Press on the plank itself.
+        ahead(hero,0,0,0,c);goal.copy(at).sub(c);goal.y=0;
+        const reachable=Math.min(.3,goal.length());
+        goal.normalize().multiplyScalar(reachable).add(c);
+        mid.x=goal.x;mid.z=goal.z;
+      }
+      if(id==='dig'){
+        const stroke=Math.sin(u*Math.PI*9);
+        for(const [s,sign] of [['L',1],['R',-1]]){
+          goal.copy(mid).addScaledVector(lat.set(front.z,0,-front.x),.07*sign-.02*stroke);
+          goal.addScaledVector(front,.05*stroke*sign);goal.y+=.07*Math.max(0,stroke*sign);
+          hand(hero,s,goal,down);
+        }
+        flat.visible=down>.5;holding(hero,'R',flat.position);
+      }else if(id==='stones'){
+        const trip=(Math.min(.999,ease(u,.12,.86))*3)%1;
+        const set=Math.sin(Math.PI*trip);
+        goal.copy(mid).addScaledVector(lat.set(front.z,0,-front.x),-.2*(1-set));
+        goal.y+=.2*(1-set);
+        for(const [s,sign] of [['L',1],['R',-1]]){
+          c.copy(goal).addScaledVector(lat,.055*sign);
+          hand(hero,s,c,down);
+        }
+        rock.visible=down>.5&&trip<.72;rock.position.copy(goal);
+      }else{
+        const knock=Math.sin(ease(u,.24,.74)*Math.PI);
+        // Keep the free hand braced beside the striking hand.
+        hand(hero,'L',c.copy(mid).addScaledVector(lat.set(front.z,0,-front.x),.18),down);
+        goal.copy(mid);goal.y+=.11*(1-knock)-.08;
+        hand(hero,'R',goal,down);
+      }
+    }else if(id==='latch'||id==='hook'){
+      if(!at)return;
+      const up=ease(u,0,.3)*away,turn=ease(u,.3,.82)*Math.PI*4;
+      ahead(hero,0,0,0,c);
+      goal.copy(at).sub(c);goal.y=0;
+      const gap=goal.length();
+      goal.normalize().multiplyScalar(Math.min(.34,gap)).add(c);
+      goal.y=at.y;
+      lat.set(front.z,0,-front.x);
+      mid.copy(goal).addScaledVector(lat,.035*Math.sin(turn));mid.y+=.035*Math.cos(turn);
+      hand(hero,'R',mid,up);
+      hand(hero,'L',c.copy(goal).addScaledVector(lat,.085),up);
+      const fitting=id==='latch'?latch:hook;
+      fitting.visible=true;fitting.position.copy(at);
+      const prop=id==='latch'?cloth:wire;
+      prop.visible=up>.5;holding(hero,'R',prop.position);
+    }else if(id==='wrist'){
+      const up=ease(u,0,.28)*(1-ease(u,.9,1)*.5),turn=ease(u,.26,.8)*Math.PI*4;
+      hand(hero,'L',ahead(hero,.17,-.13,.02,goal),up);
+      holding(hero,'L',mid);
+      goal.copy(mid).addScaledVector(lat.set(front.z,0,-front.x),-.055+.025*Math.sin(turn));
+      goal.y+=.035*Math.cos(turn);
+      hand(hero,'R',goal,up*(1-ease(u,.82,.96)));
+      bone(hero,'handL',loop.position);bone(hero,'forearmL',c);
+      loop.visible=u>.36;
+      loop.quaternion.setFromUnitVectors(goal.set(0,0,1),c.sub(loop.position).normalize());
+      loop.scale.setScalar(1.45-.45*ease(u,.5,.85));
+    }else if(id==='wick'){
+      if(!at)return;
+      const up=ease(u,0,.32)*away;
+      ahead(hero,0,0,0,c);
+      goal.copy(at).sub(c);const gap=goal.length();
+      goal.normalize().multiplyScalar(Math.min(.3,gap)).add(c);
+      lat.set(front.z,0,-front.x);
+      for(const [s,sign] of [['L',1],['R',-1]]){
+        mid.copy(goal).addScaledVector(lat,.05*sign);mid.y+=.025*sign*Math.sin(u*Math.PI*8);
+        hand(hero,s,mid,up);
+      }
+      holding(hero,'R',palm);
+      mid.copy(palm).lerp(at,ease(u,.22,.7));
+      c.copy(mid).sub(palm);
+      const length=c.length();
+      line.visible=length>.02;
+      line.position.copy(palm).addScaledVector(c,.5);
+      line.scale.set(1,length,1);
+      if(length>.02)line.quaternion.setFromUnitVectors(goal.set(0,1,0),c.divideScalar(length));
+    }else if(id==='hang'){
+      if(!elias||!at)return;
+      // Up in two hands, into his, then onto the nail over the door.
+      if(atLintel(deed,gentle)){
+        // The porch is raised above the path. Use the nail as the reference
+        // for both the boot height and the short reach above his head.
+        nail.visible=true;nail.position.copy(at);nail.position.y+=.044;
+        elias.root.position.set(at.x+.17,at.y-1.3,at.z+.26);
+        elias.root.rotation.y=Math.PI;
+        elias.root.updateWorldMatrix(true,true);
+        goal.copy(at);goal.y-=.33*(1-ease(u,.56,.81));
+        hand(elias,'R',goal,away);
+        holding(elias,'R',bell.position);
+        bell.position.lerp(at,ease(u,.75,.84));bell.visible=true;
+        return;
+      }
+      near(elias,hero,deed.pending?0:ease(u,0,.24));
+      const lift=ease(u,0,.28),given=ease(u,.3,.48);
+      bone(elias,'upper_armR',c);ahead(hero,.16,.03,0,mid);
+      mid.lerp(c,.3);mid.y=Math.min(mid.y+.04,c.y-.08);
+      for(const [s,sign] of [['L',1],['R',-1]]){
+        goal.copy(mid).addScaledVector(lat.set(front.z,0,-front.x),.04*sign);
+        hand(hero,s,goal,lift*(1-ease(u,.52,.7)));
+      }
+      goal.copy(mid);
+      hand(elias,'R',goal,given*away);
+      bell.visible=true;
+      if(u<.45){holding(hero,'R',bell.position);holding(hero,'L',palm);bell.position.lerp(palm,.5)}
+      else holding(elias,'R',bell.position);
+    }
+  }
+  return {root,apply,bell,bundle,rock,flat,loop,line,cloth,wire};
+}

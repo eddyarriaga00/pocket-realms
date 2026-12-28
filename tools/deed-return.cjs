@@ -1,0 +1,92 @@
+// Real touch actions on disposable, pre-deed v3 saves. Run with BASE and WEBKIT.
+const {webkit}=require('playwright'),assert=require('node:assert/strict');
+(async()=>{
+  const browser=await webkit.launch({executablePath:process.env.WEBKIT});
+  const portrait={width:435,height:640},wide={width:640,height:435};
+  try{
+    for(const scenario of ['crossing','skip','scarf','stones','door','latch']){
+      if(process.argv.length>2&&!process.argv.slice(2).includes(scenario))continue;
+      const p=await browser.newPage({viewport:['crossing','stones'].includes(scenario)?portrait:wide,hasTouch:true,isMobile:true,serviceWorkers:'block'});
+      const errors=[];
+      p.on('pageerror',e=>errors.push(e.message));
+      p.on('console',m=>{if(/frame failed|shader error|checkpoint failed/i.test(m.text()))errors.push(m.text())});
+      await p.route('https://**',r=>r.abort());
+      p.setDefaultTimeout(32000);
+      await p.addInitScript(id=>{
+        if(localStorage.getItem('pocketrealms.save.v2'))return;
+        const beat=id==='latch'?15:id==='door'?25:['scarf','stones'].includes(id)?12:10;
+        const child={beat,v:6,intro:1,cut7:1,i:id==='stones'?1:0,said:{cricket:'Pip'}};
+        const lostForest={campaign:true,edition:1,mode:'standard',step:0,age:beat===25?11:7,child};
+        localStorage.setItem('pocketrealms.save.v2',JSON.stringify({v:3,wv:3,name:'Aster',x:450.35*16,y:292.45*16,
+          hp:100,maxHp:100,food:90,warm:100,inv:{wood:7},lvl:4,floor:1,t:.31,day:1,stats:{lostForest}}));
+      },scenario);
+      const load=async rotate=>{
+        if(rotate){await p.setViewportSize(rotate);await p.reload()}
+        else await p.goto(process.env.BASE+'/play.html');
+        await p.tap('#start.ready #tapGo');await p.waitForSelector('#boot',{state:'hidden'});
+        await p.waitForFunction(()=>window.__r3?.heroReady());
+      };
+      const tap=text=>p.locator('#forestScene[open] footer button',{hasText:text}).tap();
+      const action=async(text,id)=>{
+        await tap(text);
+        await p.waitForFunction(key=>__game.G3.deed?.id===key&&__game.G3.deed.t>.98,id);
+        if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/'+scenario+'-'+id+'.png'});
+      };
+      const face=()=>p.evaluate(()=>{
+        const {P,questTarget}=__game,{T,camera}=__r3,d=camera.getWorldDirection(new T.Vector3()),q=questTarget();
+        return Math.cos(Math.atan2(d.z,d.x)-Math.atan2(q.y-P.y,q.x-P.x));
+      });
+      try{
+        await load();
+        // Stage only the walk to the interaction radius. Use the live prompt from there.
+        const pos=({latch:[441.17,207.44],scarf:[448.47,296.14],stones:[450.35,292.45],door:[440.07,204.14]})[scenario]||[447.47,292.94];
+        await p.evaluate(([x,y])=>Object.assign(__game.P,{x:x*16,y:y*16}),pos);
+        const verb=({latch:'Mend',scarf:'Look',stones:'Dig',door:'Hang the bell'})[scenario]||'Take him';
+        await p.locator('#bUse',{hasText:verb}).tap();
+        if(scenario==='latch'){
+          await p.waitForFunction(()=>__game.G3.deed?.id==='latch');
+          assert.equal(await p.locator('#quest .gps').count(),0);
+          await p.keyboard.down('ArrowDown');
+          await p.waitForFunction(()=>!__game.G3.deed);
+          await p.keyboard.up('ArrowDown');
+          await p.waitForSelector('#quest .gps');
+          assert.equal(await p.evaluate(()=>__game.P.stats.lostForest.child.i),0);
+          await p.locator('#bUse',{hasText:verb}).tap();
+          await p.waitForFunction(()=>__game.P.stats.lostForest.child.i===1);
+          await load(portrait);
+          await p.waitForSelector('#quest .gps');
+          assert.equal(await p.evaluate(()=>__game.P.stats.lostForest.child.i),1);
+          assert.match(await p.locator('#quest').innerText(),/secure the hook/i);
+        }else if(scenario==='scarf'){
+          await tap('Continue');await p.waitForTimeout(1900);
+          assert.ok(await face()>.9,'face the next stop after the scarf');
+        }else if(scenario==='stones'){
+          await action('Dig','dig');await load(wide);
+          await tap('Skip');await p.locator('#bUse',{hasText:'Set stones'}).tap();
+          await action('Set the stones','stones');await tap('Continue');await tap('Continue');
+          await p.waitForFunction(()=>__game.P.stats.lostForest.child.beat===13);
+        }else if(scenario==='door'){
+          await action('Hold up','hang');await tap('Continue');
+          await load(portrait);await tap('Continue');
+          await p.waitForFunction(()=>__game.P.stats.lostForest.child.beat===26);
+        }else{
+          await tap('Continue');
+          if(scenario==='crossing'){
+            await action('Take the bell','bell');await tap('Continue');
+            await action('Open your coat','child');await load(wide);
+            await action('Open your coat','child');await tap('Continue');
+          }else{await tap('Skip');await tap('Skip')}
+          await p.waitForFunction(()=>__r3.chars.get(__game.P).ch.gear.baby?.visible);
+          await tap('Continue');
+          await p.waitForFunction(()=>__game.P.stats.lostForest.child.beat===11&&!__game.paused);
+          await p.waitForTimeout(1300);assert.ok(await face()>.9,'face the escape');
+        }
+        assert.deepEqual(await p.evaluate(()=>[__game.P.inv.wood,__game.P.stats.lostForest.child.said.cricket]),[7,'Pip']);
+        assert.deepEqual(errors,[]);console.log(scenario,'passed');
+      }catch(e){
+        console.error(scenario,e.message,errors,await p.locator('body').innerText().then(s=>s.slice(-300)));
+        process.exitCode=1;
+      }finally{await p.close()}
+    }
+  }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

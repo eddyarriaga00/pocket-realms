@@ -161,6 +161,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
             return ink;
           }),drawing);
           await p.waitForFunction(()=>__game.G3.storyCam?.ink>=1);
+          await p.tap('#forestScene footer button:has-text("Fold the page")');
           await p.waitForSelector('#forestScene',{state:'detached'});
           const head=await p.evaluate(async()=>{
             await new Promise(requestAnimationFrame);

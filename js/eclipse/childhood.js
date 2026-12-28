@@ -1,3 +1,4 @@
+import {ford} from './ford.js';
 import {insert} from './insert.js';
 import {replyStart,replyGap,tension} from './thread.js';
 // Chapters 1 to 3 of the screenplay, played before the age-twelve opening.
@@ -59,7 +60,10 @@ export function followRide(elias, trail, x, y, dt, dry) {
 }
 // Stand on the road beside the milestone. The stone itself is the investigation target.
 const echoStart=[440.6,229.65];
+// Keep the chase checkpoints and cover on the northern approach. The
+// physical interactions belong on the boards over the stream.
 export const BRIDGE=[441.3,219.2];
+const plank=[ford.x,ford.z-.65];
 const EDGE=[445,296], HAND=[447.9,292.3], MEADOW=[437,250], SHORE=[470.5,209.5];
 export const SCALE={7:.8,8:.84,9:.88,10:.92,11:.96};
 export const ROADSIDE={stone:[439.45,229.5],logs:[443,207.6],herbs:[438.6,206.4],lantern:[446.2,288.8]};
@@ -80,7 +84,7 @@ export const CHILD=[
     say:[[7,'It’s getting dark! Come to the red post. Let’s see how much you’ve grown.']],
     look:[[440.9,240.6,'The cart ruts','A fresh wheel track cuts through the grass on the old road. There’s a chip of red brick in it.'],
       [...ROADSIDE.stone,'The mile stone','Moss covers the number on an old milestone. I wonder how far we are from the next house.'],
-      [...BRIDGE,'The bridge','You tap the new plank with your heel. The stream swallows the sound. Even the cricket in your jar keeps singing.',null,'listen'],
+      [...plank,'The bridge','You tap the new plank with your heel. The stream swallows the sound. Even the cricket in your jar keeps singing.',null,'listen'],
       [440.5,216.5,'The red banners','Elias mends the red banners every autumn. “A stranger can see them long before they see the cottage,” he says. I’ve never seen a stranger here.',null,'banner']],
     pre:[['measure','The red post','Every year on this night, Elias cuts a notch in the red post to mark your height. You count six marks below his knife. Tonight makes seven.']],mid:'mark',
     lines:[['notches','The seventh mark','“Three of my fingers,” you say. “Only two of yours.” Elias tries it both ways. “Then we’ll use yours.” He ties the white thread around your wrist, leaving room for you to grow.']],
@@ -143,7 +147,7 @@ export const CHILD=[
   {cue:'wars',kind:'game',game:'map',age:7,hour:.69,elias:[439.7,203.4],to:DOOR,r:2.4,sit:STEP,verb:'Sit down',title:'The map on the step',landmark:'the cottage step',hint:'Sit beside Elias on the cottage step. He’s brought the flour board.'},
   {cue:'forest',kind:'card',n:2,chapterDay:1,title:'The night you arrived',sub:'First night · Seven years earlier',age:7,hour:.93,asElias:1,at:EDGE,openYaw:-.24},
   /* The crossing, played. Elias walks out to the edge of the wood and the two of them are waiting without a light. */
-  {cue:'forest',kind:'walk',age:7,hour:.93,asElias:1,noBaby:1,chapterDay:1,at:[446.5,285.6],to:[447.9,292.1],r:1.6,verb:'Take him',snd:'rustle',title:'Elias: the crossing',hint:'Seven years earlier. As Elias, meet your parents at the forest crossing. The baby they’re carrying is you.',
+  {cue:'forest',kind:'walk',deeds:{1:'bell',2:'child'},age:7,hour:.93,asElias:1,noBaby:1,chapterDay:1,at:[446.5,285.6],to:[447.9,292.1],r:1.6,verb:'Take him',snd:'rustle',title:'Elias: the crossing',hint:'Seven years earlier. As Elias, meet your parents at the forest crossing. The baby they’re carrying is you.',
     cast:[['mother',447.55,293.6,1],['father',448.4,293.4]],
     say:[[1.5,'Where’s her lantern? She always brings it to the boundary stone.'],[6.5,'Elias. Here. Bring no light.','Your father']],
     look:[[...ROADSIDE.lantern,'The lantern in the leaves','A lantern lies on its side in the leaves. The glass is still warm. They put it out, but whatever’s following them can hunt in the dark.']],
@@ -156,7 +160,7 @@ export const CHILD=[
   {cue:'ashes',kind:'seq',age:7,hour:.21,asElias:1,noBaby:1,graves:1,chapterDay:2,steps:['Follow the east road to the red scarf caught on a thorn.','Turn back north from the scarf. Find the flat grey stone beside the road and dig.','Step east to the riverbank. Build two cairns beside the road.'],cap:'Second morning · First light',at:[446,293.4],who:0,unit:'Step',verb:'Look',snd:'rustle',title:'Elias: first light',objectives:['Find the red scarf','Dig with the flat stone','Build two cairns'],hint:'Follow the east road from the crossing. Look for the scarf.',r:1.6,pts:[
     [448.9,295.3,'Her scarf is on a thorn beside the east road, as if she had hung it there to dry. They were loud about it, as promised. The noise ended here.','Look'],
     [450.2,292.6,'Elias finds your parents a few steps off the road. Both are dead, side by side. He has no spade. He starts digging with his hands and a flat stone.','Dig'],
-    [450.9,292.7,'He carries the stones two at a time, one for each grave. He used to hear your parents arguing from across the river. He’d give anything to hear them now.','Set stones']],
+    [450.9,292.7,'He lays the stones over the graves, one by one. He used to hear your parents arguing from across the river. He’d give anything to hear them now.','Set stones']],
     lines:[['graves','First light','He says their names. Then yours. On the walk back he practises saying all three without stopping in the middle.']]},
   {cue:'ashes',kind:'seq',chapterDay:2,age:7,asElias:1,noBaby:1,hour:.43,who:0,unit:'Trace',verb:'Inspect',r:1.8,
     title:'The second day · A road that answers',objectives:['Find the fallen lantern','Find the milestone'],
@@ -167,12 +171,12 @@ export const CHILD=[
     cps:[echoStart,BRIDGE],to:LAMP,r:1.8,verb:'Throw voice',title:'The second dusk · Break the echo',
     hint:'Lead the Hunter north to the birches. When its hand opens, tap Strike echo.',
     call:'The Hunter’s back at the crossing. Lead it away from the graves.',markers:['The mile stone','The bridge']},
-  {cue:'lamp',kind:'seq',chapterDay:3,age:7,asElias:1,noBaby:1,hour:.28,at:[440.5,204.85],cap:'Third morning · The cottage',who:0,unit:'Repair',verb:'Mend',r:1.8,
+  {cue:'lamp',kind:'seq',repairs:['latch','hook','plank'],stands:[[441.55,206.93],[440.26,210.5],[plank[0],plank[1]+.32]],chapterDay:3,age:7,asElias:1,noBaby:1,hour:.28,at:[440.5,204.85],cap:'Third morning · The cottage',who:0,unit:'Repair',verb:'Mend',r:1.8,
     title:'The third morning · Keep the house quiet',objectives:['Mend the latch','Secure the hook','Test the bridge plank'],
-    steps:['Lift the loose latch at the red post.','Secure the iron hook at the lamp.','Test the repaired plank on the bridge.'],
+    steps:['Wrap the loose latch at the red post.','Secure the iron hook at the lamp.','Test the repaired plank on the bridge.'],
     pts:[[...POST,'Elias wraps the loose latch in cloth. Behind him the baby sleeps on in the cottage.'],
       [...LAMP,'The hook taps the glass in every gust. One twist of wire holds it still.'],
-      [...BRIDGE,'The plank gives a single knock. From the dry meadow below come three more. They are getting closer.']]},
+      [...plank,'The plank gives a single knock. From the dry meadow below come three more. They are getting closer.']]},
   {cue:'breach',kind:'run',hunter:1,repel:2,chapterDay:3,age:7,asElias:1,noBaby:1,hour:.74,at:[440.8,241],cap:'Third night · Below the bridge',
     cps:[[440.8,241],BRIDGE],to:POST,r:1.8,verb:'Throw voice',title:'The third night · Hold the crossing',
     hint:'Throw your voice toward either bank. Tap Strike echo each time the Hunter opens its hand. Stop both attacks before the red post.',
@@ -204,7 +208,7 @@ export const CHILD=[
     title:'Lead Elias home',hint:'Find the way back to the cottage from the shore. He will follow you.'},
   {cue:'hearth',kind:'game',game:'anatomy',age:9,hour:.42,elias:[439.7,203.4],to:DOOR,r:2.2,sit:STEP,verb:'Sit down',title:'Anatomy · The broken arm',hint:'Elias has the anatomy book open on the step. Sit with him.',after:'Good. The splint holds the arm still. Now make sure the fingers can still move.'},
   {cue:'hearth',kind:'game',game:'measure',age:10,hour:.5,elias:[436.2,249.2],to:MEADOW,r:2,verb:'Measure',title:'Measures · The south meadow',hint:'Find Elias in the south meadow. Walk with him and count the lengths of his measuring cord.',after:'Ten years old today. Let’s mark your height on the post when we get home.'},
-  {cue:'lamp',kind:'walk',age:11,hour:.6,elias:[439.7,203.4],to:DOOR,r:1.8,verb:'Hang the bell',title:'The bell above the door',hint:'Carry the brass bell to the cottage door.',
+  {cue:'lamp',kind:'walk',deeds:{0:'hang'},age:11,hour:.6,elias:[439.7,203.4],to:DOOR,r:1.8,verb:'Hang the bell',title:'The bell above the door',hint:'Carry the brass bell to the cottage door.',
     lines:[['bell','The brass bell','Elias hangs the bell from your blanket above the door. “It rings when the ground begins to open under this house.”'],
       ['bell','Elias','“If it ever rings, take the north window and run to the birches. Do not come back for me. Show me. I will count to six.”']]},
   {cue:'breach',kind:'run',drill:6,age:11,hour:.6,at:DOOR,elias:[439.7,203.4],to:LAMP,r:1.7,title:'Run to the birches',hint:'Run south to the lamp before Elias reaches six.'},
@@ -217,7 +221,7 @@ export const CHILD=[
     hint:'Follow the old cart ruts north. The plank bridge and red banners mark the way home.',
     steps:['Find the mossy mile stone beside the cart ruts.','Follow the stream to the plank bridge.','Look for the pair of red banners beyond the bridge.'],
     pts:[[...ROADSIDE.stone,'The moss comes off on my sleeve. I can read the number standing up now.'],
-      [...BRIDGE,'The new plank still knocks under my left heel. From here I can pick out the red cloth between the trunks.'],
+      [...plank,'The new plank still knocks under my left heel. From here I can pick out the red cloth between the trunks.'],
       [440.5,216.5,'One banner has come loose again. I tuck its tail through the loop, the way Elias showed me.']]},
   {cue:'hearth',kind:'walk',age:12,hour:.62,to:DOOR,r:1.7,
     verb:'Come in',title:'Two cups before dark',inside:1,mid:'tea',

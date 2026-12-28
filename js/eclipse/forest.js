@@ -1,5 +1,6 @@
 import {outsideAt,houseFallEnd} from './house-fall.js';
 import {revealSystem} from './private-system.js';
+import {DEEDS} from './deeds.js';
 import {currentInsert,openingMemory,packingView,storyKeydown} from './insert.js';
 import {signal} from './personal-history.js';
 import {deerPath,rockHit,crag} from './ridge.js';
@@ -555,6 +556,15 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
     button('Skip',end);
     requestAnimationFrame(tick);
   }
+  // The player starts the action; Continue is there from the first frame.
+  function startDeed(id){
+    d.pending=null;
+    d.deed={id,visibleTime:0,lastFrame:null,pageStart:performance.now()};
+    part.onDeed?.(id);
+    el('footer').replaceChildren();d.classList.remove('choice');
+    button(state.line===part.lines.length-1&&part.action||'Continue',advance);
+    el('footer button').focus({preventScroll:true});
+  }
   function nextPage(){
     if(!active())return;
     if(++state.line<part.lines.length){save();draw();return;}
@@ -769,7 +779,15 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
       revealSystem(d,state.awakeLevel||1);
     }
     el('footer').replaceChildren();
-    if(part.id==='farewell'&&state.response&&state.line<2){
+    d.deed=part.performed?{id:part.performed,visibleTime:0,lastFrame:null,pageStart:d.pageStart}:null;
+    d.pending=null;
+    const kept=Object.entries(part.deeds||{}).find(([line,id])=>+line<state.line&&DEEDS[id].lasts);
+    if(kept)d.deed={id:kept[1],visibleTime:DEEDS[kept[1]].seconds,lastFrame:null,pageStart:d.pageStart};
+    if(part.deeds?.[state.line]){
+      const id=d.pending=part.deeds[state.line];
+      button(DEEDS[id].label,()=>startDeed(id));
+      button('Skip',advance);
+    }else if(part.id==='farewell'&&state.response&&state.line<2){
       farewellShot();
     }else if(part.id==='board'){
       button('Count the wardens',()=>muster(value=>{state.result=value;advance()}));

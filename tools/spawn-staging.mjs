@@ -113,6 +113,18 @@ j=journey();j.tick();j.world.stick.id=1;j.tick(30);
 j.world.stop='b';j.world.busy=true;j.release();j.tick(200);assert.equal(j.turns.length,0);
 j.world.busy=false;j.tick(30);assert.equal(j.turns.length,1);
 
+// First light and the cottage repairs change direction within a single
+// sequence. Let hands finish, turn once, and give manual movement priority.
+for(const manual of [false,true]){
+  j=journey({child:{kind:'seq',pts:[[],[],[]]},goal:{x:0,y:-48}});
+  const c=j.world.P.stats.lostForest.child={beat:15,i:0};
+  j.tick(2);j.world.CH.deed={};c.i++;j.tick(36);assert.equal(j.turns.length,0);
+  if(manual){j.world.keys=[1,0];j.tick();j.world.keys=[0,0]}
+  j.world.CH.deed=null;j.tick(90);
+  assert.equal(j.turns.length,manual?0:1);
+  if(!manual)assert.equal(j.turns[0].angle,-Math.PI/2);
+}
+
 // Elias leading with the lantern, then the academy errand moving on.
 j=journey({child:{lantern:true},goal:{x:999,y:0}});
 j.world.P.stats.lostForest.child={beat:3};j.world.CH.elTo={x:0,y:8};j.place();j.tick(2);

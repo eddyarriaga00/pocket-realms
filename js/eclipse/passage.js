@@ -63,6 +63,7 @@ const scout=stop('straggler',415.4,205.5,'Guide','Bring the last traveler in','R
 const winterChoice=stop('winterChoice',440.5,201.9,'Rest','Your first winter','Choose when to leave the forest.',[
   ['study','The empty chair','You can stay twelve and help travelers through the winter. If you skip ahead to fifteen, these winter errands will end.']
 ],null,[['stay','Stay at 12 · Open winter quests'],['grow','Three winters later · Age 15']]);
+stops[2].choiceDeeds={wrist:'wrist',wick:'wick'};
 // Stand on the paving beside the lamp. The old pole centre remains
 // inside the interaction radius for saves made before this change.
 export const lampPaving={x:440.4*16,y:210.5*16};

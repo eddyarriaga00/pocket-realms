@@ -86,6 +86,8 @@ import {flintKit} from './flint.js';
 import {palmWorld} from './grip.js';
 import {sill,sillHands,keeperReply,keeperHands} from './sill-farewell.js';
 import {makePorch} from './porch.js';
+import {makeDeeds} from './deeds.js';
+import {deedKneel} from '../eclipse/deeds.js';
 import {sealVigil,sealFacing,sealWindow} from './seal-vigil.js';
 import { reach, fist, plant, stepOnto, turnHand, gripFrame, holdAt } from './pose.js';
 import { loadCharacters, makeCharacter, nonPlayerLook, weaponModel, animate, swing, punch, flinch, GRAD, patchAnime, patchValleyTrees, patchFade, CAMFADE, CAMFADE_B, CAMHERO, TREE_FOCUS, HAIR_T } from './character.js';
@@ -3120,7 +3122,7 @@ export async function createR3D(G) {
   }
   /* Two cairns by the east road. They are dug and stacked at first light in chapter 2 and stand there for the rest of the story. */
   let graveRig=null;
-  function gravesTick(n,searching=false){
+  function gravesTick(n,searching=false,cairn=1){
     if(!n&&!searching){if(graveRig)graveRig.visible=false;return}
     if(!graveRig){graveRig=new T.Group();const earth=new T.MeshLambertMaterial({color:'#4b3b2d'}),stone=new T.MeshLambertMaterial({color:'#7d7f86'}),stone2=new T.MeshLambertMaterial({color:'#5f6168'});
       graveRig.userData.m=[];graveRig.userData.c=[];
@@ -3144,7 +3146,7 @@ export async function createR3D(G) {
       scene.add(graveRig)}
     graveRig.userData.scarf.visible=searching&&n<2;
     graveRig.userData.flat.visible=searching&&n===1;
-    graveRig.visible=true;for(const m of graveRig.userData.m)m.visible=n>=2;for(const c of graveRig.userData.c)c.visible=n>=3;
+    graveRig.visible=true;for(const m of graveRig.userData.m)m.visible=n>=2;for(const c of graveRig.userData.c){c.visible=n>=3&&cairn>0;c.children.forEach((st,i)=>st.visible=i<Math.ceil(cairn*c.children.length))}
   }
   function person(e, look, x, y, yaw, dt, st = {}) {
     let c=chars.get(e);
@@ -3537,7 +3539,7 @@ export async function createR3D(G) {
     amelia=relation('Amelia',2,.97,16),leo=relation('Leo',1,.78,12),
     lily=relation('Lily',4,.72,12),sen=relation('Sen',4,1.02);
   /* the hero's parents: the father has the hero's own face, grown; the mother is someone else, so the child reads as theirs */
-  const kinCache={};function kin(who,av){const k=who+av;return kinCache[k]||(kinCache[k]=who==='mother'?{name:'Mother',height:.97,look:look3({avatar:av===5?3:5},{sword:false,age:18,relation:'Mother',cape:'#3a2630'})}:{name:'Father',height:1.04,look:look3({avatar:av||1},{age:18,cape:'#27303a'})})}
+  const kinCache={};function kin(who,av){const k=who+av;return kinCache[k]||(kinCache[k]=who==='mother'?{name:'Mother',height:.97,look:look3({avatar:av===5?3:5},{sword:false,age:18,relation:'Mother',cape:'#3a2630'})}:{name:'Father',height:1.04,look:look3({avatar:av||1},{age:18,sword:false,cape:'#27303a'})})}
   const driver=relation('Waggoner',6,.98),traveler=relation('Traveler',3,.72,12);
   const trailAnimals={
     deer:()=>stag({coat:'#78573b',belly:'#bd9c74',antler:'#b8a584'}),
@@ -4408,7 +4410,7 @@ export async function createR3D(G) {
       if(active)lessonStep.position.set(440.55,gy(440.55*TS,203.42*TS),203.42);
     }
   }
-  let porch=null,porchKeeper=null;
+  let porch=null,porchKeeper=null,deedRig=null;
   let keeperZ=202.2,homeWalk,walkingChapter,lampHand,longRoad=null,lampLace=null;
   // The animal in the shot never enters the enemy list. Skipping, restoring
   // or finishing a choice leaves the one real wolf to the encounter script.
@@ -4806,7 +4808,7 @@ export async function createR3D(G) {
       }
       if(c.cast&&!G.indoor)for(const a of c.cast){const A=kin(a.who,c.kin||1),x=a.x*TS,y=a.y*TS;
         person(A,A.look,x,y,null,dt,{always:true,idleYaw:Math.atan2(P.x-x,P.y-y),snap:5,height:A.height,chore:a.baby?{work:'cradle',beat:t}:null});babyOn(chars.get(A),!!a.baby);}
-      gravesTick(c.graves||0,c.searching);
+      gravesTick(c.graves||0,c.searching,c.cairn);
       mareTick(c.mare,dt,t);
       return;
     }
@@ -5029,6 +5031,25 @@ export async function createR3D(G) {
   function lampGround(x,z){
     return gy(x*TS,z*TS)+(clearing.visible&&clearing.userData.soleHeight?clearing.userData.soleHeight(x,z):0);
   }
+  function performDeed(deed,hero){
+    if(!deed||!hero)return deedRig.apply(null);
+    const kinRig=who=>frameChild?.cast?.some(a=>a.who===who)?chars.get(kin(who,frameChild.kin||1))?.ch:null;
+    const ground=gy(G.P.x,G.P.y);
+    let at=null;
+    if(deed.id==='hang')at=lookPoint.set(440.16,gy(440.5*TS,203.3*TS)+1.99,201.54);
+    else if(deed.at)at=lookPoint.set(deed.at.x,gy(deed.at.x*TS,deed.at.y*TS)+deed.at.h,deed.at.y);
+    // The kneel clip sets the hips. Settle the lower knee on the soil.
+    const kneel=deedKneel(deed,G.gentle);
+    if(kneel){
+      hero.root.updateWorldMatrix(true,true);
+      const low=Math.min(...['L','R'].map(s=>hero.bones['DEF-shin'+s].matrixWorld.elements[13]));
+      hero.root.position.y+=kneel*(ground+.056-low);
+    }
+    if(deed.id==='wick'&&at)hero.root.rotation.y=Math.atan2(at.x-hero.root.position.x,at.z-hero.root.position.z);
+    hero.root.updateWorldMatrix(true,true);
+    deedRig.apply(deed,{hero,elias:frameChild?chars.get(elias)?.ch:null,
+      mother:kinRig('mother'),father:kinRig('father'),at,ground},G.gentle);
+  }
   function people(dt, t, shot) {
     const P = G.P, pl = frameChild?.asElias ? elias.look : look3(P.look, { age:collegeShot?.yearAge?12:collegeShot?.resultAge??G.openingStage?.age??heroAge(P.stats.lostForest), arms: (frameChild && !frameChild.asElias) || G.studio?.hero?.age < 12 ? 0 : 1, cape: schoolWinter(P.stats.lostForest) ? '#54778a' : P.cloak ? (COAT_COLS[P.look.coat] || COAT_COLS.night)[1] : null, blade: ['#c9d2de', '#dfe9f5', '#bfe2ff', '#ffe08a', '#d9b6ff'][Math.min(4, P.blade | 0)] });
     const family=P.stats.lostForest;
@@ -5177,6 +5198,7 @@ export async function createR3D(G) {
     }
     const bundleAim=shot?.spread&&bundleLook(shot);
     const bandaging=collegeShot?.action==='splint';
+    const deed=G.deed;
     const cartScene=collegeShot?.action==='cart';
     // Shorter legs need the front edge of the step. Keep the saved
     // landmark fixed and move only the seated rig toward the lip.
@@ -5240,10 +5262,16 @@ export async function createR3D(G) {
       art, weapon:stow?'fist':wep,weaponStep:atBell?0:opening?.step,unarmedScene:porch?.on||knocking||atHearth||carryingWater||busy&&!bladeShot,
       listening:listening||!!speaker, skating:rideBoard, rainshade:equipped.umbrella, dash:P.dashT>0&&!P.car&&!P.riding&&!rideBoard, grip:!!(P.car&&(P.car.bike||P.car.cart||P.car.boat&&!P.car.skiff)), seated:cartOn||(P.sit?.settle??!!P.sit),
       chore:shot?.action==='welcomeHome'&&!shot.reply?{work:'invite',beat:shot.elapsed}:counter&&!P.moving?{work:'echoCounter',beat:counter.counterTime,arm:counter.arm}:cedar?{work:'cedar',beat:cedar}:brace?{work:'hunterGuard',beat:danger==='rise'?cl01((hunt.t-1.4)*1.45):miss?guard12:danger==='cut'?1:-recoil}:firstBlade?firstBlade:quietCord?{work:'keepThread',beat:0}:witness?{work:'keepThread',beat:witness.t}:claw?{work:'breakGrip',beat:claw.t}:vault?{work:'sillBrace',beat:vault}:knock!=null?{work:'knock',beat:knock}:touch?{work:'petReach',beat:2.4-touch.response,standingPat}:(G.birchSignal||waitingAtLamp)?{work:'birchPull',beat:G.birchSignal?.t??.55}:frameChild?.asElias&&!frameChild.noBaby?{work:'cradle',beat:frameChild.hearth?.visibleTime??t,hearth:frameChild.hearth,rock:frameChild.rock,sheltered:frameChild.indoors}:frameChild?.jar?{work:'jar',beat:t,wave:frameChild.waveHome>1.8}:firstToll?tollPose:practice?{work:'pullLine',beat:practice.pullAt==null?-1:practice.time-practice.pullAt}:carryPeel?{work:'carryPeel',beat:t}:null,
+      kneel:deedKneel(deed,G.gentle),
       brace:landing&&drop===1?{absorb:sillWeight(landing.t)}:miss,air: cedar>.24||!!vault || drop<1 || P.jT>0 && !P.dead && !P.car && !P.riding && !P.pk && !rideBoard && !G.onBus,
       jumpPhase: cedar?cl01((cedar-.24)/.76):drop<1?.59+.41*drop:vault?.08+.59*vault:P.jT>0 && P.jD>0 ? clamp(1-P.jT/P.jD) : 0,
       down: P.dead, settle: ferry&&!G.gentle&&G.shoreSurvey, lift: ferry?.075:P.riding ? mLift : cartOn ? .86 : bikeOn ? (drv && drv.bikeY || 0.3) : P.sit ? 0 : (cedar?hunt.lift/PS:P.jz||0) + (rideBoard ? .128+.075*rideBoard.manual : 0)+(wreck?.visible&&!G.indoor&&G.shoreSurvey?shoreLift(P.x/TS,P.y/TS):0), crouch: ferry || (!!touch&&!standingPat) || frameChild?.atStones || (!!Mo&&mu<=.14) || !!jarCrouch || bikeOn && !cartOn || !!(rideBoard && rideBoard.air) || !!(P.workout && P.workout.down) || (!knocking&&allowStance&&P.stance === 'crouch'), crawl: !knocking&&!ferry&&!stitches&&allowStance&&P.stance === 'crawl', pick: P.pickAt && !P.dead ? Math.min(1, (performance.now() - P.pickAt) / 800) : 0, pickAt: P.pickAt ? pickPt.set(P.pickX / TS, 0, P.pickY / TS) : null, jog: P.workout && P.workout.k === 'run' ? 1.5 + (P.workout.pace || 0) * 3.5 : 0, roll: bikeOn && drv ? drv.roll||0 : rideBoard ? -.24*rideBoard.manual : 0, pitch: cedar?.27*Math.sin(cedar*Math.PI):brace?-.12*recoil:vault ? -.33*Math.sin(vault*Math.PI) : bikeOn ? (cartOn ? 0 : 0.18) : rideBoard ? bank*.55 + rideBoard.settle*.08 : 0, alt: vault ? windowLift : drop<1 ? 1.26*(1-drop*drop) : P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.5 : 1.36) * PS : cartOn ? -.246 : P.sit ? (P.sit.step ? (frameChild?.stepLesson ? 0 : STEP_SIT) : -.2) : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: holdingCloth || !!G.teaWalk?.reach || !!room?.L?.morningTea || shot?.id==="wayside-offering" || knocking || !!landing || quietCord || !!P.sit || !!P.car || !!G.onBus || P.riding || P.dead || !!rideBoard || !!(P.pk && P.pk.mode === 'fly'), snap: counter?1000:holdingCloth || knocking || bikeOn || witness || claw ? 40 : rideBoard ? (rideBoard.trick && rideBoard.trick.k === 'spin' ? 1000 : 10) : 16, hide: shot?.bannerView || (!!G.inspect && !firstToll) || !!G.watchman || blink || (!!P.car && !bikeOn) || !!G.onBus, dance: G.photoPose === 'dance' || !!G.dancing, talk: G.photoPose === 'talk' || !!P.cutTalk || !!(claw&&(claw.t<1.59||claw.t>4.33&&claw.t<5.24)), cast: (!!G.casting && !P.riding) || !!G.burstCine || G.photoPose === 'cast' || !!(P.pk && P.pk.mode === 'zip') });
     if(porch?.on&&me&&porchKeeper&&lessonStep?.visible)porch.apply(me.ch,porchKeeper.ch,lessonStep.position.y+.33);
+    if(deed||deedRig?.root.visible){
+      deedRig??=makeDeeds(scene);
+      deedRig.root.visible=!!deed;
+      performDeed(deed,me?.ch);
+    }
     if(knocking&&me)sillHands(me.ch,{x:room.x,y:WL+.04,z:room.y},home.knockAt==null?null:home.knockAt-home.farewellTime,G.gentle,home.replySpan!=null);
     if(shot?.spread&&me)(api._bundle??=carryBundle(scene)).show(me.ch,shot);
     else if(collegeShot?.action==='packWalk'&&collegeShot.bench){
