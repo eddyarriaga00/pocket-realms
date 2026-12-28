@@ -1,13 +1,13 @@
 // Sweep from the focus to the requested lens in tile space. A continuous
 // interval catches thin walls even when one swipe moves across an entire lot.
 export class CameraClearance {
-  constructor(){this.reset()}
+  constructor(){this.thin=new Float64Array(10);this.above=new Float64Array(40);this.thins=0;this.reset()}
   reset(){this.length=Infinity;this.hold=0;this.blocked=false}
   begin(target,lens,near,fov,aspect){
     this.x=target.x;this.y=target.y;this.z=target.z;
     this.dx=lens.x-this.x;this.dy=lens.y-this.y;this.dz=lens.z-this.z;
     this.range=Math.hypot(this.dx,this.dy,this.dz);
-    this.limit=1;
+    this.limit=1;this.thins=0;this.aboves=0;
     // Protect the corners of the near plane in either orientation.
     this.pad=.055+near*Math.max(1,Math.tan(fov*Math.PI/360)*Math.hypot(1,aspect));
   }
@@ -38,13 +38,74 @@ export class CameraClearance {
     }
     if(lo<hi)this.limit=lo;
   }
+  // Measured from font.glb: an open wellhead, not a solid block.
+  well(x,z,y){
+    // Two strips follow the round rim without filling its corners.
+    this.part(x,z,1.07,.74,y-.22,y+.7);
+    this.part(x,z,.74,1.07,y-.22,y+.7);
+    this.part(x,z,1.62,1.62,y+2.38,y+3.46);
+    // Slim timber and the lamp may cross the view; only the lens must miss them.
+    this.part(x-.9,z,.08,.08,y+.1,y+2.42,true);
+    this.part(x+.9,z,.08,.08,y+.1,y+2.42,true);
+    this.part(x,z,1.21,.12,y+2.31,y+2.53,true);
+    this.part(x,z,.21,.24,y+2.06,y+2.31,true);
+    this.part(x,z,.15,.17,y+1.57,y+2.07,true);
+  }
+  // Exact vertical extent. A focus beside or above a part is already clear of
+  // it, so the lens margin must not reach back and pin the arm to the player.
+  part(x,z,w,d,low,high,thin=false){
+    // Slim timber needs only the near distance; a wider margin would close
+    // the small gap between a post and the lamp and pin the lens to the player.
+    const u=this.x-x,v=this.z-z,p=thin?this.pad-.055:this.pad;
+    const side=Math.max(Math.abs(u)-w,Math.abs(v)-d),level=Math.max(low-this.y,this.y-high);
+    const flat=level<=0&&side>0?Math.min(p,side*.9):p,up=level>0?Math.min(p,level*.9):p;
+    const W=w+flat,D=d+flat,bottom=low-up,top=high+up;
+    if(this.y<bottom){
+      const a=this.above,n=this.aboves;
+      a[n]=x;a[n+1]=z;a[n+2]=W;a[n+3]=D;a[n+4]=bottom;this.aboves=n+5;
+    }
+    let lo=0,hi=Infinity;
+    if(this.dx){
+      const a=(-W-u)/this.dx,b=(W-u)/this.dx;
+      lo=Math.max(lo,Math.min(a,b));hi=Math.min(hi,Math.max(a,b));
+    }else if(Math.abs(u)>W)return;
+    if(this.dz){
+      const a=(-D-v)/this.dz,b=(D-v)/this.dz;
+      lo=Math.max(lo,Math.min(a,b));hi=Math.min(hi,Math.max(a,b));
+    }else if(Math.abs(v)>D)return;
+    if(this.dy){
+      const a=(bottom-this.y)/this.dy,b=(top-this.y)/this.dy;
+      lo=Math.max(lo,Math.min(a,b));hi=Math.min(hi,Math.max(a,b));
+    }else if(this.y<bottom||this.y>top)return;
+    if(lo>=hi)return;
+    if(!thin){if(lo<this.limit)this.limit=lo}
+    else{this.thin[this.thins++]=lo;this.thin[this.thins++]=hi}
+  }
+  // A lens distance inside slim timber moves out to the far side when the
+  // arm reaches that far, otherwise in front. Overlapping pieces chain.
+  outside(length){
+    const beyond=this.past(length,1);
+    return beyond<=this.range*this.limit?beyond:this.past(length,0);
+  }
+  // One direction per search, so it always terminates.
+  past(length,side){
+    for(let i=0;i<this.thins;i+=2){
+      if(length>this.thin[i]*this.range&&length<this.thin[i+1]*this.range){
+        length=this.thin[i+side]*this.range;i=-2;
+      }
+    }
+    return length;
+  }
   apply(lens,dt){
+    // Every solid is known by now, whatever order they arrived in.
+    if(this.thins)this.limit=this.outside(this.range*this.limit)/(this.range||1);
     const max=this.range*this.limit;
     if(max<this.length||this.limit===1&&!this.blocked){
       this.length=max;
       this.hold=this.limit<1?.065:0;
     }else if(this.hold>0)this.hold-=dt;
     else this.length+=(max-this.length)*(-Math.expm1(-dt*5));
+    if(this.thins)this.length=this.outside(this.length);
     this.blocked=this.limit<1||this.length<this.range-.005;
     const k=Math.min(1,this.length/Math.max(.0001,this.range));
     if(k<.99999){
@@ -52,7 +113,12 @@ export class CameraClearance {
       const horizontal=Math.max(.0001,k);
       lens.x=this.x+this.dx*horizontal;lens.z=this.z+this.dz*horizontal;
       // Backed against masonry, look down from above the shoulder.
-      lens.y=this.y+this.dy*k+Math.max(0,1.85-this.length)*.79;
+      const ray=this.y+this.dy*k;
+      let y=ray+Math.max(0,1.85-this.length)*.79;
+      // The lift stops under anything directly overhead. Allow for rounding at contact.
+      for(let i=0,a=this.above;i<this.aboves;i+=5)
+        if(Math.abs(lens.x-a[i])<a[i+2]&&Math.abs(lens.z-a[i+1])<a[i+3]&&ray<=a[i+4]+1e-7)y=Math.min(y,a[i+4]);
+      lens.y=y;
     }
   }
 }

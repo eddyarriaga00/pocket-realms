@@ -70,3 +70,94 @@ for(const ms of [16,50,100,5000])for(const [from,to] of [[0,1],[1,0]]){
   assert.ok(Math.abs(value-to)<.01);
 }
 console.log('Carving cover: camera-plane crossings, slow frames and reentry passed');
+
+// Ward well saves hug its collider (player radius .25), inside the old solid
+// block's lens margin. The hero focus sits .83 above level ground.
+{
+  const spots=[[415.25,205.5],[415.4,205.1],[414.8,204],[416.5,205.5],[412.75,205.5],[414,204.25],[414,206.75],[415.25,206.75]];
+  const solid=[[0,0,1.07,.74,-.22,.7],[0,0,.74,1.07,-.22,.7],[0,0,1.62,1.62,2.38,3.46]];
+  const timber=[[-.9,0,.08,.08,.1,2.42],[.9,0,.08,.08,.1,2.42],[0,0,1.21,.12,2.31,2.53],
+    [0,0,.21,.24,2.06,2.31],[0,0,.15,.17,1.57,2.07]];
+  const inside=(x,y,z,[u,v,w,d,low,high])=>Math.abs(x-414-u)<w&&Math.abs(z-205.5-v)<d&&y>low&&y<high;
+  for(const aspect of [382/580,594/368])for(const [px,pz] of spots){
+    for(const pitch of [.1,.33,.6,.9,1.32]){
+      const arm=new CameraClearance(),target={x:px,y:.832,z:pz};
+      let steep=0;
+      for(let k=0;k<=240;k++){
+        const yaw=(k<=120?k:240-k)*Math.PI/60,flat=Math.cos(pitch)*5.74;
+        const lens={x:px+Math.sin(yaw)*flat,y:.832+Math.sin(pitch)*5.74,z:pz+Math.cos(yaw)*flat};
+        arm.begin(target,lens,.3,48,aspect);
+        arm.well(414,205.5,0);
+        arm.apply(lens,1/30);
+        const at=`${px},${pz} pitch ${pitch} step ${k}`;
+        const down=Math.atan2(lens.y-.832,Math.hypot(lens.x-px,lens.z-pz));
+        for(const part of [...solid,...timber])assert.ok(!inside(lens.x,lens.y,lens.z,part),`lens in well ${at}`);
+        // The rim and roof never cross the sightline.
+        for(let i=1;i<=100;i++)for(const part of solid){
+          const f=i/100;
+          assert.ok(!inside(px+(lens.x-px)*f,.832+(lens.y-.832)*f,pz+(lens.z-pz)*f,part),`view cut ${at}`);
+        }
+        // Eaves and posts may shorten the arm, but never enough to tip it.
+        if(pitch<=.33){
+          assert.ok(Math.abs(down-pitch)<1e-6,`tipped ${down} ${at}`);
+          assert.ok(arm.length>2,`short ${arm.length} ${at}`);
+        }else if(pitch<=.6)assert.ok(down<1.15,`overhead ${down} ${at}`);
+        else if(down>65*Math.PI/180)steep++;
+      }
+      // Known limit: at a high chosen tilt one post under the eaves leaves no
+      // room. Keep it to that corner and no more than these frames.
+      if(pitch===.9)assert.ok(steep<=(px===415.4?30:0),`steep ${steep} ${px},${pz}`);
+    }
+  }
+  // One ulp past the underside still counts as contact. The shoulder lift
+  // must not put a close, steeply tilted lens through the roof.
+  {
+    const x=-.8125927625223994,z=1.3926421315409243,r=3.254082900574428;
+    const yaw=3.394320767438035,pitch=1.1955788774369258,flat=Math.cos(pitch)*r;
+    const lens={x:x+Math.sin(yaw)*flat,y:.832+Math.sin(pitch)*r,z:z+Math.cos(yaw)*flat};
+    const arm=new CameraClearance();
+    arm.begin({x,y:.832,z},lens,.3,48,1.72);
+    arm.well(0,0,0);
+    arm.apply(lens,1/30);
+    assert.ok(lens.y<=2.38-arm.pad+1e-7,`lens above eaves at ${lens.y}`);
+  }
+  // At the closest saved zoom (3 × .64), retracting the camera also raises
+  // the lens. Check the actual point after the lift and after swinging back.
+  for(const [px,pz] of [[414.25,206.75],[415.25,205.5],[416,205.5]]){
+    for(const pitch of [.33,.6,1.32])for(const range of [1.92,2.5]){
+      const arm=new CameraClearance(),target={x:px,y:.832,z:pz},flat=Math.cos(pitch)*range;
+      for(let k=0;k<=240;k++){
+        const yaw=(k<=120?k:240-k)*Math.PI/60;
+        const lens={x:px+Math.sin(yaw)*flat,y:.832+Math.sin(pitch)*range,z:pz+Math.cos(yaw)*flat};
+        arm.begin(target,lens,.3,48,594/368);
+        arm.well(414,205.5,0);
+        arm.apply(lens,1/30);
+        for(const part of [...solid,...timber])assert.ok(!inside(lens.x,lens.y,lens.z,part),
+          `zoomed into well at ${px},${pz} pitch ${pitch} range ${range} step ${k}`);
+      }
+    }
+  }
+  // Recovering after an obstruction must not carry the lens into timber, and a
+  // later obstacle must not shorten the arm into it.
+  for(const [px,pz] of spots)for(const pitch of [.1,.33,.6,.9,1.32]){
+    const arm=new CameraClearance(),target={x:px,y:.832,z:pz},flat=Math.cos(pitch)*5.74;
+    for(let k=0;k<60;k++)for(const cut of [.05,.15,.3]){
+      const yaw=k*Math.PI/30;
+      arm.reset();
+      let last;
+      for(let n=0;n<60;n++){
+        const lens={x:px+Math.sin(yaw)*flat,y:.832+Math.sin(pitch)*5.74,z:pz+Math.cos(yaw)*flat};
+        arm.begin(target,lens,.3,48,382/580);
+        arm.well(414,205.5,0);
+        // First a wall, then a persistent one arriving after the well.
+        if(n===0||n>40)arm.limit=Math.min(arm.limit,n?cut*2:cut);
+        arm.apply(lens,1/30);
+        const at=`${px},${pz} pitch ${pitch} yaw ${k} cut ${cut} frame ${n}`;
+        for(const part of [...solid,...timber])assert.ok(!inside(lens.x,lens.y,lens.z,part),`recovery in well ${at}`);
+        if(n>0&&n<=40)assert.ok(arm.length>=last-1e-9,`recovery retreats ${at}`);
+        last=arm.length;
+      }
+    }
+  }
+}
+console.log('Ward well: close saves keep their view through full turns under an open roof');

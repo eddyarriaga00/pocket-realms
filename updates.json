@@ -1,4 +1,5 @@
 [
+  {"id":"2026-12-28-ward-well","v":"3.8.157","date":"2026-12-28","name":"Under the eaves","lines":["Come back to the well in Aozora and look down the street. The camera leaves room to see Leo and the path back to the infirmary as you carry the water."]},
   {"id":"2026-12-28-return-by-horse","v":"3.8.156","date":"2026-12-28","name":"Back in the saddle","lines":["Ride Kasumi back to a story marker and choose Dismount in Pause. Stepping down at the edge keeps you close enough to resume your journey."]},
   {"id":"2026-12-28-childhood-hud","v":"3.8.155","date":"2026-12-28","name":"A clear path home","lines":["On a Duo, the map and controls leave room for the clock as you explore the meadow and follow Elias home."]},
   {"id":"2026-12-28-trail-controls","v":"3.8.154","date":"2026-12-28","name":"A lighter step","lines":["The game spends less time checking menus and skill buttons as you walk, fight and return to a quest."]},

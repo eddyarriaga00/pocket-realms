@@ -839,7 +839,7 @@ export async function createR3D(G) {
   // the small things: loose stones, ferns, reeds, mushrooms, and (from the kit) flowers and broad-leaved plants
   const clearance=new CameraClearance();
   const obstacleHeight={cottage:5.6,college:12,arlen:7,infirmary:7,beacon:2.6,post:1.7,
-    font:1.7,still:1.45,spring:1.56,resin:1.65,chimes:2.1,loom:1.65,oath:1.95};
+    still:1.45,spring:1.56,resin:1.65,chimes:2.1,loom:1.65,oath:1.95};
   const ruinHeight=[1.5,1.2,.8,.6,.95,.5];
   let cityK = 0, bH = null, bHw = null, blooms = null, blooms2 = null, plants = null, clover = null;
   function makeDeco() {
@@ -7584,7 +7584,8 @@ export async function createR3D(G) {
         for(let i=0;i<sites.length;i++){
           const site=sites[i],name=site[0],x=site[1]+(name==='oath'?2.75:0),z=site[2];
           if(Math.abs(x-px)>reach+site[3]||Math.abs(z-pz)>reach+site[4])continue;
-          clearance.box(x,z,site[3],site[4],hRaw(x,z),obstacleHeight[name]);
+          if(name==='font')clearance.well(x,z,hRaw(x,z));
+          else clearance.box(x,z,site[3],site[4],hRaw(x,z),obstacleHeight[name]);
         }
         if(!city&&woodWorld(chapter)&&pz>190&&pz<250){
           for(const p of woodBounds){
