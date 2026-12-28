@@ -69,7 +69,15 @@ const quests=[
     'A pair of small boots stands beside a larger pair in the snow. Both sets of tracks go home.']
 ];
 export const winterComplete=f=>f?.winter?.index>=quests.length;
-export const available=f=>f?.campaign && !f.done && !f.away && f.age===12 && f.step===5 && f.line==null && f.cuts>=3;
+const winterStage=f=>f?.campaign && !f.done && f.age===12 && f.step===5 && f.line==null && f.cuts>=3;
+export const available=f=>winterStage(f) && !f.away;
+// The dawn flask waits on its hook until the recipe is taken up again.
+export function cupFlask(f){
+  if(!winterStage(f)||f.edition!==1||!f.dawn||f.interlude||f.mode==='hardcore')return null;
+  const w=f.winter,index=w?.index||0;
+  if(index<1||index===1&&!w.step)return 'peg';
+  return index===1&&w.active&&!f.away?'hand':null;
+}
 function restoreWinterSupplies(w){
   // Consumables can outlive the quest. A missing count never implies a refill.
   if(w&&typeof w==='object'){
@@ -237,6 +245,8 @@ export function winterNotes(f){
 export function advanceWinter(f,input){
   const a=winterGoal(f),w=f.winter;
   if(!a)return;
+  const emptied=a.site==='lamp'&&w.index===1&&cupFlask(f)==='peg';
+  const filled=a.site==='spring'&&w.index===1&&cupFlask(f)==='hand';
   if(a.answer){
     if(input!==a.answer[w.beat]){
       w.beat=0;
@@ -253,6 +263,8 @@ export function advanceWinter(f,input){
     if(a.site==='loom')return a.verb==='Twist'?'The wick holds its shape.':'The stitches hold.';
     // The tracker already gives the next target and button sequence.
     if(w.index===8)return a.site==='spring'?'The water clears. Your shadow runs up the road.':'Three cuts in the post. A fourth rings out behind you.';
+    if(emptied)return 'Elias’s flask came back empty.';
+    if(filled)return 'Cold water beads on the flask.';
     return q[2][w.step].hint;
   }
   w.index++;

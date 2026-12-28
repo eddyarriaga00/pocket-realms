@@ -44,6 +44,7 @@ import {cartOutside,resultsStage,countingAgain,atThorns} from '../eclipse/exam.j
 import {schoolWinter,schoolBeat} from '../eclipse/seasons.js';
 import {makeShelter,makeBench,makePineRoad,makeEchoTrail} from './shelter.js';
 import {waitingMare,carryingPail} from '../eclipse/settlement.js';
+import {cupFlask} from '../eclipse/winter.js';
 import {makeLongRoad} from './long-road.js';
 import {onRoad,ROAD,MISS} from '../eclipse/hunt.js';
 import {walkHome,arrivingByCart,chapterShot,sceneVisit,lampCatch,roadside as restMark} from '../eclipse/director.js';
@@ -5267,7 +5268,8 @@ export async function createR3D(G) {
     const toRail=opening?.step===5&&carryingPail(opening)&&!P.mount&&!shot?.rail;
     if(teaGift)teaGift.flask.visible=teaGift.peg.visible=false;
     const toLamp=opening?.step===4&&opening.edition===1&&!P.mount;
-    const carryingWater=opening?.dawn&&opening.campaign&&(opening.step===12||toRail||toLamp)&&opening.age===12&&
+    const cup=opening&&cupFlask(opening),toCup=cup==='hand'&&!P.mount;
+    const carryingWater=opening?.dawn&&opening.campaign&&(opening.step===12||toRail||toLamp||toCup)&&opening.age===12&&
       !opening.done&&!opening.away&&!opening.interlude&&opening.line==null&&
       !G.indoor&&handsFree(P);
     // Leave the selected weapon alone. Only clear the hand meshes while
@@ -5425,7 +5427,7 @@ export async function createR3D(G) {
       if(waysidePost)teaGift.showPeg(waysidePost);
       if(waysidePost&&G.teaWalk.reach>.24)teaGift.hang(me.ch,waysidePost,G.teaWalk.reach);
       else teaGift.walk(me.ch,false);
-    }else if(carryingWater&&me&&toLamp){
+    }else if(carryingWater&&me&&(toLamp||toCup)){
       teaGift??=waysideTea(scene);
       teaGift.walk(me.ch,G.gentle);
       if(waysidePost?.visible)teaGift.showPeg(waysidePost);
@@ -5444,7 +5446,8 @@ export async function createR3D(G) {
       teaGift.table(roomFx.g.position,giver,G.gentle?2:shot?.elapsed||0);
       if(me&&dawnCup)teaGift.rim(roomFx.g.position,me.ch,dawnCup,room.L.morningTea.turned,cupTime);
     }else if(waysidePost?.visible&&!G.indoor&&opening?.step===5&&opening.age===12&&opening.campaign&&
-        opening.edition===1&&opening.dawn&&!opening.done&&opening.line==null&&(opening.cuts||0)<3&&!opening.winter?.active&&!opening.seen?.mareWater){
+        opening.edition===1&&opening.dawn&&!opening.done&&opening.line==null&&
+        (cup==='peg'||(opening.cuts||0)<3&&!opening.winter?.active&&!opening.seen?.mareWater)){
       teaGift??=waysideTea(scene);
       teaGift.leave(waysidePost);
     }

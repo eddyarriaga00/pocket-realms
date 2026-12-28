@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import {railMemory,restoreSettlement,settle,waitingMare,roadLine,afterMealPage} from '../js/eclipse/settlement.js';
+import {railMemory,restoreSettlement,settle,waitingMare,roadLine,afterMealPage,carryingPail} from '../js/eclipse/settlement.js';
 import {fieldTip} from '../js/eclipse/field-guide.js';
 import {passage} from '../js/eclipse/passage.js';
-import {winterGoal,winterButtons,WINTER_REACH,winterResumeStand,advanceWinter,winterNotes,restoreWinter,winterSupplies,useWinterSupply,provisionAmount} from '../js/eclipse/winter.js';
+import {winterGoal,winterButtons,WINTER_REACH,winterResumeStand,advanceWinter,winterNotes,restoreWinter,winterSupplies,useWinterSupply,cupFlask,provisionAmount} from '../js/eclipse/winter.js';
 import {chapterDoor} from '../js/eclipse/interiors.js';
 
 const start=()=>({campaign:true,edition:1,age:12,step:5,cuts:3,seen:{},dawn:{}});
@@ -36,6 +36,46 @@ for(const shore of ['ears','boat',null,true])for(const firstBridge of ['mine','h
   assert.equal(/knock/.test(ferry.lines[0][2]),shore==='ears');
   assert.equal(/two grains/i.test(ferry.lines[0][2]),!!firstBridge);
   assert.match(ferry.lines[1][2],firstBridge==='mine'?/chisel/:firstBridge==='home'?/two fingers/:/Five steps/);
+}
+// The flask left at dawn is the one carried for A bitter cup, then put away.
+{
+  const f={...start(),edition:1,age:12,mode:'standard',cuts:3,dawn:{},seen:{mareWater:true}};
+  assert.equal(cupFlask(f),'peg');
+  f.winter={active:true,index:1,step:0,beat:0};
+  const reload=()=>{const g=JSON.parse(JSON.stringify(f));restoreWinter(g);return g};
+  assert.equal(cupFlask(reload()),'peg');
+  assert.equal(cupFlask({...reload(),away:true}),'peg');
+  // The pail walk and the flask on its hook can overlap.
+  const pail={...reload(),winter:undefined};
+  assert.ok(carryingPail(pail));
+  assert.equal(cupFlask(pail),'peg');
+  assert.match(advanceWinter(f,0),/flask came back empty/);
+  assert.equal(cupFlask(reload()),'hand');
+  for(const change of [{away:true},{line:0},{interlude:true},{age:15},{done:true},
+    {mode:'hardcore'},{edition:undefined},{dawn:undefined}])
+    assert.equal(cupFlask({...reload(),...change}),null,JSON.stringify(change));
+  f.winter.active=false;
+  assert.equal(cupFlask(f),null,'a paused errand neither shows nor rehangs it');
+  f.winter.active=true;
+  assert.match(advanceWinter(f,0),/Cold water/);
+  assert.equal(cupFlask(reload()),'hand');
+  advanceWinter(f,0);
+  assert.match(advanceWinter(f,2),/boils over/);
+  assert.equal(cupFlask(f),'hand','a failed brew keeps the flask');
+  advanceWinter(f,0);
+  const midBrew=reload();
+  assert.equal(midBrew.winter.beat,1);
+  assert.equal(cupFlask(midBrew),'hand');
+  // A save missing its age and cut count is repaired before the flask is placed.
+  const thin={...midBrew,age:undefined,cuts:0,dawn:{road:1}};
+  restoreWinter(thin);
+  assert.equal(cupFlask(thin),'hand');
+  for(const input of [1,2])advanceWinter(f,input);
+  assert.equal(f.winter.index,2);
+  assert.equal(cupFlask(f),null);
+  const older={...start(),edition:1,age:12,cuts:3,winter:{active:true,index:1,step:0,beat:0}};
+  delete older.dawn;
+  assert.doesNotMatch(advanceWinter(older,0),/flask came back/);
 }
 // Re-read the choice at the rail after loading, both on foot and mounted.
 for(const care of ['palm','hum',true,undefined,'other']){
