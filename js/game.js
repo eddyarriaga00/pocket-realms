@@ -4138,7 +4138,10 @@ function useAction() {
     if(!childActive()){
       const stop=passage(chapter),step=chapter.step;
       const k=stop?.verb||(step===13&&chapter.seen?.place?'Talk':trail[step].verb)||['Light','Knock','Draw',null,'Leave tea','Rest','Look',null,'Shelter'][step];
-      const place=!stop&&(step===0||step===4?'Wayside lamp':step===2?'Red banners':null);
+      // These ward errands come from the trail itself, without a passage ID.
+      const errand=!stop&&chapter.edition===1&&chapter.mode!=='hardcore'&&chapter.age===12&&chapter.dawn;
+      const place=errand&&step===10?'Linen':errand&&step===11?'Ward well':errand&&step===12?'Water':
+        !stop&&(step===0||step===4?'Wayside lamp':step===2?'Red banners':null);
       return {k,forest:true,sub:storyTargets[stop?.id]||place||(k==='Talk'&&step===13?'Elena':k==='Supper'?'Join meal':'Eclipse')};
     }
     return {k:childVerb(),forest:true,sub:(CH.look!=null&&!CH.atGoal&&childBeat()?.look?.[CH.look]?childBeat().look[CH.look][2]:childBeat()?.hunter?(CH.wind>0?'Open hand':CH.cry?'Quiet the bell':CH.warned?'Before he cries':'Into the trees'):childBeat()?.sub||'')};

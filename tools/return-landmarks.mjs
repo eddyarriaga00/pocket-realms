@@ -54,8 +54,16 @@ check({step:8,...night},'the lamp by the birches',[440.4,210.5]);
 check({step:8,...night,seen:{rest:'song'}},'the bend north of the lamp',[440.5,208.5]);
 check({step:8,...night,seen:{safeRoad:true,rest:'shoulder'}},'the bend north of the lamp',[440.5,208.5]);
 
+// Chapter Five through the first coat fitting.
+const ward=(step,seen)=>({step,...night,seen:{safeRoad:true,...seen}});
+check(ward(10),'the linen basket north of the well',[416.6,199.7]);
+check(ward(10,{linen:'trade'}),'the infirmary’s white cross',[418.5,202.5]);
+check(ward(11),'the ward well',[415,205.5]);
+check(ward(12),'the infirmary’s white cross',[418.5,202.5]);
+check(ward(13),'the Arlen washhouse',[414.5,196.5]);
+
 // Later years and childhood keep their own landmarks.
-for(const state of [{step:10},{step:2,age:15},{step:2,child:{beat:1}},{step:2,edition:0},{step:2,done:true}])
+for(const state of [{step:10},{step:10,age:15,dawn:{intro:1}},{step:2,age:15},{step:2,child:{beat:1}},{step:2,edition:0},{step:2,done:true}])
   assert.equal(returnLandmark({...held,...state},{id:'farewell'}),'');
 // Never offer a task title as though it were a place.
 const tip=fieldTip({...held,step:10,storyPlace:{label:'Deliver the linen'}},

@@ -62,6 +62,8 @@ const escort=stop('safeRoad',440.5,208.5,'Lead','The safe road',
   ],null,'Take the west road');
 const countSteps={...escort,hint:'Count steps with Daniel. Walk north and choose Lead at the bend.'};
 const lendArm={...escort,hint:'Let Daniel lean on you. Walk north and choose Lead at the bend.'};
+// Standard age twelve may return from any side, so name places, not headings.
+const standard=f=>f.campaign&&f.edition===1&&f.mode!=='hardcore'&&f.age===12;
 const atCart=memory=>[
   ['lantern','The loose banner','The end of the red banner has slipped loose again. You reach up to fix it, but Daniel stumbles. You catch his arm instead.'],
   ...escort.lines,['home','At the cart',memory]
@@ -84,6 +86,26 @@ const yard=stop('shelter',413.8,200.8,'Build','A dry roof',
 const assisted={...yard,hint:'Daniel has a spare line. Build with him on the west side.',lines:[
   ['table','Daniel','“Kept that spare coil for you. There. Now how do we keep the rain off their blankets?”']
 ]};
+// Navigation, prompts and escorts read these several times per frame.
+// Keep each variant stable, reselecting it from the current answers on every read.
+const cartLines=plain=>({plain,rag:{...plain,lines:clothAtCart},stool:{...plain,lines:chockAtCart}});
+const oldBend={plain:cartLines(escort),song:cartLines(countSteps),shoulder:cartLines(lendArm)};
+const bend={
+  plain:cartLines({...escort,hint:'Choose Lead at the bend north of the lamp to take the west road with Daniel.'}),
+  song:cartLines({...escort,hint:'Count steps with Daniel. Choose Lead at the bend north of the lamp.'}),
+  shoulder:cartLines({...escort,hint:'Let Daniel lean on you. Choose Lead at the bend north of the lamp.'})
+};
+const loadedCart={...escort,
+  hint:'Meet the cart at the bend north of the lamp. Choose Lead to take the west road.',
+  lines:[['home','The west road','Daniel is tucked under the blankets. Amelia makes room for your hand beside hers on the handle. “Ready?”']]
+};
+const oldWard={well,cord,yard,assisted};
+const ward={
+  well:{...well,hint:'Choose Listen at the well to hear the spell that protects the settlement.'},
+  cord:{...cord,hint:'Choose Untie at the red practice post east of the washhouse to salvage the spare coil.'},
+  yard:{...yard,hint:'Choose Build with Daniel at the shelter site west of the street.'},
+  assisted:{...assisted,hint:'Daniel has a spare line. Choose Build with him at the shelter site west of the street.'}
+};
 const ride=[spring,rail,path,ferry,returnRoad,leave];
 const stopOrder={
   5:ride.map(s=>s.id),
@@ -219,23 +241,21 @@ export function settlementStop(f){
       }
       return stage;
     }
-  if(f.step===8&&f.age===12&&f.seen?.safeRoad)return {...escort,
-    hint:'Meet the cart at the bend north of the lamp. Choose Lead to take the west road.',
-    lines:[['home','The west road','Daniel is tucked under the blankets. Amelia makes room for your hand beside hers on the handle. “Ready?”']]
-  };
+  if(f.step===8&&f.age===12&&f.seen?.safeRoad)return loadedCart;
   if(f.step===8&&f.age===12&&(f.seen?.rest||f.dialogueStop==='safeRoad')){
-    const walk=f.seen?.rest==='song'?countSteps:f.seen?.rest==='shoulder'?lendArm:escort;
+    const road=standard(f)?bend:oldBend;
+    const walk=f.seen?.rest==='song'?road.song:f.seen?.rest==='shoulder'?road.shoulder:road.plain;
     const supper=f.child?.said?.lastSupper;
-    if(supper!=='rag'&&supper!=='stool')return walk;
-    return {...walk,lines:supper==='rag'?clothAtCart:chockAtCart};
+    return supper==='rag'?walk.rag:supper==='stool'?walk.stool:walk.plain;
   }
   if(f.step===9&&f.seen?.safeRoad){
-    if(f.interlude&&f.dialogueStop==='guyRope')return cord;
-    if(f.interlude&&f.dialogueStop==='shelter')return f.seen.guyRope?yard:assisted;
-    if(!f.seen.boundary&&!f.seen.guyRope&&!f.seen.shelter)return well;
+    const sites=standard(f)?ward:oldWard;
+    if(f.interlude&&f.dialogueStop==='guyRope')return sites.cord;
+    if(f.interlude&&f.dialogueStop==='shelter')return f.seen.guyRope?sites.yard:sites.assisted;
+    if(!f.seen.boundary&&!f.seen.guyRope&&!f.seen.shelter)return sites.well;
     if(!f.seen.shelter){
-      if(f.dawn.trust?.Daniel&&!f.seen.guyRope)return assisted;
-      return f.seen.guyRope?yard:cord;
+      if(f.dawn.trust?.Daniel&&!f.seen.guyRope)return sites.assisted;
+      return f.seen.guyRope?sites.yard:sites.cord;
     }
   }
   return null;

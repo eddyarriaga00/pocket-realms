@@ -21,9 +21,9 @@ const far=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 for(const [step,seen,u,v,label,spots] of [
   [8,{},440.4,210.5,'the lamp by the birches',[[.7,-.49],[1.22,-.13]]],
   [8,{rest:'song'},440.5,208.5,'the bend north of the lamp',[[.7,-.49],[1.22,-.13]]],
-  [10,{safeRoad:true},416.6,199.7,'Sort the linen with Amelia',[[-1.2,.5]]],
-  [10,{safeRoad:true,linen:'bridge'},418.5,202.5,'Deliver the linen',[[-1.2,.5]]],
-  [12,{safeRoad:true,linen:'bridge'},418.5,202.5,'Bring water back to the ward',[[-.9,.8]]],
+  [10,{safeRoad:true},416.6,199.7,'the linen basket north of the well',[[-1.2,.5]]],
+  [10,{safeRoad:true,linen:'bridge'},418.5,202.5,'the infirmary’s white cross',[[-1.2,.5]]],
+  [12,{safeRoad:true,linen:'bridge'},418.5,202.5,'the infirmary’s white cross',[[-.9,.8]]],
 ]){
   const f={campaign:true,edition:1,step,age:12,mode:'standard',dawn:{intro:1,road:1},seen:{railHome:true,...seen}};
   const goal=objective(f),name=step+' '+label;

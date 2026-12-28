@@ -74,6 +74,8 @@ const rainPost={...stops[1],morning:true,lines:[
   ...stops[1].lines.slice(3,5),
   ['knot','Now · The red post','“Stay outside!” Elias calls. A board cracks. Something heavy hits the floor. “Elias?” No answer. The thread pulls tight against your fingers. You follow it to the door.']
 ]};
+const wardRest={...rest,hint:'Choose Steady at the lamp by the birches to help Daniel keep his footing.'};
+const wardLinen={...stops[10],hint:'Choose Sort beside Amelia’s basket, in the street north of the well.'};
 export function passage(f){
   if(f?.edition!==1||f.done||f.away||(f.line!=null&&!f.interlude))return null;
   if(f.dawn&&f.step===0){
@@ -96,7 +98,9 @@ export function passage(f){
   if(road)return road;
   if(f.step===5&&f.interlude==='winter')return winterChoice;
   if(f.step===2&&f.household?.escape==='outside'&&!f.seen?.farewell)return signal;
-  if(f.step===8&&f.dawn&&!f.seen?.rest)return rest;
+  const ward=f.dawn&&f.campaign&&f.age===12&&f.mode!=='hardcore';
+  if(f.step===8&&f.dawn&&!f.seen?.rest)return ward?wardRest:rest;
+  if(f.step===10&&ward&&!f.seen?.linen)return wardLinen;
   const s=f.step===19&&f.seen?.cart==='scout'?scout:stops[f.step];
   return s&&!f.seen?.[s.id]?s:null;
 }

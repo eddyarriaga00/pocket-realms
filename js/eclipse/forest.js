@@ -181,6 +181,8 @@ export function objective(f){
     return {...stop,hint:'Touch the red post to continue, or choose Supper beside it to go home with Elias first.'};
   }
   if(stop)return stop;
+  if(f.step>=10&&f.step<=12&&f.campaign&&f.edition===1&&!f.done&&f.mode!=='hardcore'&&f.dawn&&f.age===12)
+    return wardErrands[f.step];
   if(f.hall&&!f.done)return {...gate,title:'Aetheris · The brass sun',hint:'Choose Inside at the north doors to enter Aetheris. '+hallHint(f.hall)[1]};
   if(f.publicExam&&f.step===20)return {...trail[20],hint:'Walk north with Amelia. Show the porter your letter at the arch.'};
   if(f.dawn&&f.step===9&&f.seen?.shelter)return {...wash,verb:'Supper',title:'Your first supper',hint:'At the washhouse, choose Inside to help Lily set the table, or Supper to join the meal straight away.'};
@@ -319,6 +321,11 @@ export const trail=[
   ]}
 
 ];
+const wardErrands={
+  10:{...trail[10],hint:'Choose Deliver at the infirmary’s white cross. Elena needs fresh sheets.'},
+  11:{...trail[11],hint:'Choose Draw at the blue-roofed well southwest of the infirmary.'},
+  12:{...trail[12],hint:'Choose Pour at the infirmary’s white cross. Leo is helping you.'}
+};
 // Childhood stores tile pairs, the later road stores named coordinates.
 // Repair the save once before either the camera or the horse reads it.
 function restoreMare(record,pair,size){

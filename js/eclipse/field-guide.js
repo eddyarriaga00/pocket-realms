@@ -73,7 +73,33 @@ function nightLandmark(f,goal){
     case 8:return goal.id==='safeRoad'?'the bend north of the lamp':
       goal.id==='rest'||f.dawn&&f.age===12?winterSites.lamp:winterSites.home;
     case 9:return goal.id?arrivalSites[goal.id]||'':'the Arlen washhouse';
+    case 10:case 11:case 12:case 13:
+      if(!f.dawn||f.age!==12)return '';
+      if(f.step===10)return goal.id==='linen'?'the linen basket north of the well':'the infirmary’s white cross';
+      return f.step===11?'the ward well':f.step===12?'the infirmary’s white cross':'the Arlen washhouse';
     default:return '';
+  }
+}
+
+// Age twelve in the ward, mirroring the order of the live story stops.
+function wardTip(f){
+  const s=f.seen||{},page=f.interlude&&f.dialogueStop;
+  const supper=['First supper','At the washhouse, Inside lets you help Lily set the table. Helping is optional: Supper goes straight to the meal.'];
+  const coil=['The spare coil','The red post east of the washhouse holds a coil for the shelter. Stand beside it and choose Untie. There’s nothing to cut.'];
+  const roof=['A dry roof','The shelter site is across the street, on the west side. Beside it, choose Build, then decide how to keep the blankets dry.'];
+  switch(f.step){
+    case 9:
+      if(!s.safeRoad||s.shelter)return supper;
+      if(page==='guyRope')return coil;
+      if(page==='shelter')return roof;
+      if(!s.boundary&&!s.guyRope)return ['The ward stone','The well is at the south end of the street. Stand at the stone and choose Listen to learn where the ward ends.'];
+      return s.guyRope||f.dawn.trust?.Daniel?roof:coil;
+    case 10:return s.linen?
+      ['Fresh sheets','The basket goes to Elena. Stand by the infirmary’s white cross until Deliver appears.']:
+      ['The linen basket','Amelia and the basket are between the washhouse and the well. Choose Sort, then answer her before you carry it.'];
+    case 11:return ['Water for medicine','From the infirmary, the well is southwest. Stand beside it and choose Draw to fill the pitcher.'];
+    case 12:return ['The full pitcher','From the well, the infirmary is northeast. Choose Pour at its white cross.'];
+    case 13:if(s.safeRoad&&!s.cuffs)return ['Coat fitting','Lily is outside the washhouse. Choose Fit, then decide whether Elias’s green stitches stay showing.'];
   }
 }
 
@@ -114,8 +140,13 @@ export function fieldTip(f,{bugs=false,hunter=false,repel=0,counters=0,testing=f
           (left===2?'Two cuts left. ':'Three cuts. ')+'Tap Attack beside it once per cut.')];
     }
   }
+  const standard=f.campaign&&f.edition===1&&f.mode!=='hardcore'&&f.dawn&&f.age===12;
+  const ward=standard&&wardTip(f);
+  if(ward)return ward;
   if(f.step===8&&f.dawn&&f.age===12){
-    if(f.seen?.rest||f.seen?.safeRoad||f.dialogueStop==='safeRoad')return ['The handcart','Lily and Leo are waiting at the bend with a cart for Daniel.'];
+    if(f.seen?.rest||f.seen?.safeRoad||f.dialogueStop==='safeRoad')return ['The handcart',standard?
+      'Lily and Leo have a cart for Daniel at the bend north of the lamp. Stand beside it and choose Lead.':
+      'Lily and Leo are waiting at the bend with a cart for Daniel.'];
     return ['Walking with Daniel',f.rescue==='bridge'?'Look for pale stones in the gap. Elena will help Daniel across.':
       f.rescue==='straps'?'The bridge held. The red banners mark the road back to the lamp.':
       'Elena is helping Daniel walk. The lamp marks a place to rest.'];

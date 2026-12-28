@@ -572,3 +572,140 @@ for(const farewell of ['wick','wrist',true])for(const promise of ['light','home'
   assert.doesNotMatch(passage(f).lines.flat().join(' '),/rice|flour|chisel/);
   assert.doesNotMatch(winterNotes(f),/covered basket|packed both|left a roll/);
 }
+
+// Standard age twelve names the place and the live button, for every
+// choice and for older slots that never recorded one.
+{
+  const {objective,trail}=await import('../js/eclipse/forest.js');
+  const slot=(step,seen={},extra={})=>({campaign:true,edition:1,mode:'standard',age:12,step,dawn:{intro:1},seen,...extra});
+  const read=(f)=>{const old=structuredClone(f),goal=objective(f),tip=fieldTip(f)[1];assert.deepEqual(f,old,'read-only');return {goal,tip}};
+  const bend=/Choose Lead at the bend north of the lamp/;
+  for(const [seen,help,extra] of [
+    [{rest:'song'},/Count steps/],[{rest:'shoulder'},/lean on you/],
+    [{},/take the west road/,{dialogueStop:'safeRoad',interlude:true,line:0}],
+    [{rest:true},/take the west road/],[{safeRoad:true},/Meet the cart/]
+  ]){
+    const {goal,tip}=read(slot(8,seen,extra));
+    assert.match(goal.hint,help);
+    assert.match(goal.hint,/bend north of the lamp/);
+    if(!seen.safeRoad)assert.match(goal.hint,bend);
+    if(!seen.rest||seen.rest===true)assert.doesNotMatch(goal.hint,/Count steps|lean on you/);
+    assert.match(tip,/bend north of the lamp.*choose Lead/);
+  }
+  const done={safeRoad:true};
+  for(const [step,seen,verb,extra] of [
+    [9,done,'Listen'],
+    [9,{...done,boundary:'teach'},'Untie'],
+    [9,{...done,boundary:'teach'},'Build',{dawn:{trust:{Daniel:1}}}],
+    [9,{...done,guyRope:true},'Build'],
+    [9,{...done,shelter:'drip'},'Supper'],
+    [10,done,'Sort'],[10,{...done,linen:'bridge'},'Deliver'],
+    [11,done,'Draw'],[12,done,'Pour'],[13,done,'Fit']
+  ]){
+    const f=slot(step,seen,extra),{goal,tip}=read(f),name=step+' '+verb;
+    assert.equal(goal.verb,verb,name);
+    assert.ok(goal.hint.includes(verb),name+': '+goal.hint);
+    assert.ok(tip.includes(verb),name+': '+tip);
+    assert.notEqual(tip,goal.hint,name);
+    assert.doesNotMatch(tip,/Walk up to the person/,name);
+    assert.doesNotMatch(goal.hint,/Go northeast|Walk (north|south)/,name);
+  }
+  const hard={mode:'hardcore'};
+  assert.match(objective(slot(9,{...done,boundary:'teach'},hard)).hint,/^Go northeast/);
+  assert.match(objective(slot(8,{rest:'song'},hard)).hint,/Walk north/);
+  assert.equal(objective(slot(11,done,hard)).hint,trail[11].hint);
+  for(const other of [hard,{edition:0},{campaign:false}]){
+    assert.doesNotMatch(objective(slot(9,{...done,boundary:'teach'},other)).hint,/Choose Untie/);
+    assert.match(fieldTip(slot(9,done,other))[1],/Walk up to the person/);
+  }
+  assert.match(fieldTip(slot(13,done,{age:13}))[1],/Walk up to the person/);
+  console.log('Age-twelve landmarks, action names and older slots passed');
+}
+
+// Run the shipped button dispatch at the marker and far from it, then
+// compare it with the advice, including slots repaired on load.
+{
+  const {readFileSync}=await import('node:fs');
+  const forest=await import('../js/eclipse/forest.js');
+  const {passage,sealReady,lampPaving}=await import('../js/eclipse/passage.js');
+  const {returnLandmark}=await import('../js/eclipse/field-guide.js');
+  const {objective,trail,practice,inWard}=forest;
+  const source=readFileSync(new URL('../js/game.js',import.meta.url),'utf8');
+  const cut=(from,to)=>{
+    const a=source.indexOf(from),b=source.indexOf(to,a+from.length);
+    assert.ok(a>=0&&b>a,'missing '+from);
+    return source.slice(a,b);
+  };
+  const code=cut('const storyTargets=','function useAction()')+cut('function forestActionReady(','function stageForestEnemy(')+
+    'return ()=>{const useSkip=false,chapter=P.stats.lostForest;\n'+
+    cut('  if(!useSkip&&forestActionReady()','  if(onForestPath()&&!G3.indoor){')+'return null}';
+  const promptAt=(f,x,y)=>{
+    const env={P:{x,y,jz:0,stats:{lostForest:f}},T:16,CH:{},G3:{indoor:false},traveling:false,run:null,
+      HUNT:{busy:()=>false},childActive:()=>false,childReady:()=>false,inForestChapter:()=>true,
+      passage,sealReady,practice,winterGoal:()=>null,inWard,trail,lampPaving,
+      dist:(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)};
+    return new Function(...Object.keys(env),code)(...Object.values(env))();
+  };
+  const slot=(step,seen={},extra={})=>({campaign:true,edition:1,mode:'standard',age:12,step,dawn:{intro:1},seen,...extra});
+  const button=(f,x,y)=>promptAt(f,x,y)?.k;
+  const detail={Sort:'Amelia',Deliver:'Linen',Draw:'Ward well',Pour:'Water'};
+  function agree(f,verb){
+    const before=structuredClone(f),goal=objective(f),tip=fieldTip(f)[1],name=JSON.stringify(f);
+    const action=promptAt(f,goal.x,goal.y);
+    assert.equal(action?.k,verb,name);
+    if(detail[verb])assert.equal(action.sub,detail[verb],name);
+    if(verb!=='Supper'&&verb!=='Fit')assert.equal(objective(f),goal,'reuse the unchanging stop for '+verb);
+    assert.ok(goal.hint.includes(verb),name+': '+goal.hint);
+    assert.ok(tip.includes(verb),name+': '+tip);
+    assert.equal(button(f,goal.x,goal.y+40*16),undefined,name);
+    // Held and far away: name the marker's place, never a button to press there.
+    const held={...f,away:true},place=returnLandmark(held,goal),advice=fieldTip(held,{returnGoal:goal})[1];
+    assert.ok(place&&advice.includes('Return to '+place),name+': '+advice);
+    assert.doesNotMatch(advice,new RegExp('(Choose|Tap) '+verb),name);
+    assert.deepEqual(f,before,'read-only');
+  }
+  const done={safeRoad:true};
+  agree(slot(8,{rest:'song'}),'Lead');
+  const cart=slot(8,{rest:'song'},{child:{done:true,said:{lastSupper:'rag'}}});
+  const cloth=objective(cart);
+  assert.equal(objective(cart),cloth);
+  assert.match(cloth.lines.at(-1)[2],/folded cloth/);
+  cart.child.said.lastSupper='stool';
+  cart.seen.rest='shoulder';
+  const wedge=objective(cart);
+  assert.match(wedge.lines.at(-1)[2],/cartwheel/);
+  assert.match(wedge.hint,/lean on you/);
+  assert.match(cloth.hint,/Count steps/);
+  for(const [step,seen,verb,extra] of [
+    [9,done,'Listen'],[9,{...done,boundary:'teach'},'Untie'],[9,{...done,guyRope:true},'Build'],
+    [9,{...done,shelter:'drip'},'Supper'],[9,{},'Supper'],[9,{boundary:'teach'},'Supper'],
+    [10,done,'Sort'],[10,{...done,linen:'bridge'},'Deliver'],
+    [11,done,'Draw'],[12,done,'Pour'],[13,done,'Fit']
+  ])agree(slot(step,seen,extra),verb);
+
+  // Older step nine slots are repaired to the well before anyone reads them.
+  const older=slot(9);restoreSettlement(older);agree(older,'Listen');
+  // A recorded linen answer wins over its stale page, before and after repair.
+  const page={dialogueStop:'linen',interlude:true,line:0};
+  const stale=slot(10,{...done,linen:'trade'},page);
+  assert.equal(objective(stale).verb,'Deliver');
+  assert.ok(objective(stale).hint.includes('Deliver')&&fieldTip(stale)[1].includes('Deliver'));
+  assert.equal(button(stale,trail[10].x,trail[10].y),undefined,'no button behind a pending page');
+  restoreSettlement(stale);assert.equal(stale.dialogueStop,undefined);agree(stale,'Deliver');
+  const unread=slot(10,done,page);restoreSettlement(unread);
+  assert.equal(objective(unread).verb,'Sort');
+  assert.ok(objective(unread).hint.includes('Sort')&&fieldTip(unread)[1].includes('Sort'));
+  delete unread.line;delete unread.interlude;delete unread.dialogueStop;
+  agree(unread,'Sort');
+  // Answering or restoring the fitting ends the age-twelve washhouse override.
+  const fitted=slot(13,done);settle(fitted,'cuffs','blue');fitted.seen.cuffs='blue';
+  const repaired=slot(13,{...done,cuffs:'green'});restoreSettlement(repaired);
+  for(const f of [fitted,repaired]){
+    assert.equal(f.age,13);
+    const goal=objective(f);
+    assert.equal(goal.id,'handle');
+    assert.equal(returnLandmark({...f,away:true},goal),'');
+    assert.equal(button(f,goal.x,goal.y),'Mend');
+  }
+  console.log('Age-twelve buttons, distant advice and repaired slots passed');
+}
