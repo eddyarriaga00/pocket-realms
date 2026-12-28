@@ -2853,7 +2853,12 @@ body:is(.scene,.cut,.catching,.marking,.huntCine,.breachFarewell,.cinePage,.inIn
       }
     }
   }
-  @media (orientation:portrait) and (max-height:625px) {
+  @media (orientation:portrait) and (max-height:695px) {
+    /* A find and a companion notice can arrive together over Resume.
+       Use the space below the map before moving the speaker down. */
+    body.r3d:is(.duoTrail,.duoStorm):is(.forestPath,.eclipseRoam):not(.hudFocus,.scene,.cut,.catching,.marking,.huntCine,.breachFarewell,.cinePage,.inInsert):has(#subs .line) #hud #noticeStack:has(#banner.on) > #toast.on {
+      padding-block:2px;line-height:1.12;
+    }
     :root body.r3d:is(.duoTrail,.duoStorm):is(.largeText,.enlargedHud):is(.forestPath,.eclipseRoam):not(.hudFocus,.scene,.cut,.catching,.marking,.huntCine,.breachFarewell,.cinePage,.inInsert) #subs {
       /* Match the two portrait HUD scales above. The map can be taller
          than the quest when the objective fits on one line. */

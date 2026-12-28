@@ -9768,13 +9768,14 @@ const occupiedTags=[];
 // The skill row moves when the phone turns or a weapon unlocks. Read its
 // actual layout after resize, never inside the per-character draw loop.
 const trailControls=[];
-let trailObserver,tagLeft,tagScale,tagFocus;
+let trailObserver,trailNotices,tagLeft,tagScale,tagFocus;
 const trailStatus=[];
 function watchTrailControls(){
-  const active=touchUI&&earlyTrail(P.stats.lostForest);
+  const active=touchUI&&duoColumn(P.stats.lostForest);
   if(trailObserver&&(!active||tagLeft!==SET.lefty||tagScale!==SET.ui||tagFocus!==hudFocused)){
     trailObserver.disconnect();
-    trailObserver=null;
+    trailNotices?.();
+    trailObserver=trailNotices=null;
     trailControls.length=trailStatus.length=0;
   }
   if(!active||trailObserver||!window.ResizeObserver)return;
@@ -9789,12 +9790,15 @@ function watchTrailControls(){
   const status=[...document.querySelectorAll('#quest,#clock,#pframe,.miniwrap,.hudTools'),hearthVoice];
   trailObserver=new ResizeObserver(()=>{
     trailControls.length=trailStatus.length=0;
-    for(const el of status){
+    // Captions and speech come and go. Collect them only after a change.
+    const notices=[document.getElementById('siteBanner'),...document.querySelectorAll('#toast.on,#banner.on,#subs .line')];
+    for(const el of [...status,...notices]){
+      if(!el)continue;
       const r=el.getBoundingClientRect();
       if(r.width&&r.height)trailStatus.push((r.left-4)*DPR,(r.right+4)*DPR,(r.top-4)*DPR,(r.bottom+4)*DPR);
     }
     const scale=buttons.getBoundingClientRect().width/buttons.offsetWidth||1;
-    for(const el of controls){
+    for(const el of [...controls,...$('#useMore').children]){
       const rect=el.getBoundingClientRect();
       if(!rect.width||!rect.height)continue;
       // Use pops in from 70% scale. Reserve its final width from the start.
@@ -9807,7 +9811,23 @@ function watchTrailControls(){
   });
   for(const el of controls)trailObserver.observe(el);
   for(const el of status)trailObserver.observe(el);
+  // The column's height also changes when something above a notice moves it.
+  for(const el of [$('#toast'),$('#banner'),$('#hud .tl')])trailObserver.observe(el);
   trailObserver.observe(ui);
+  trailNotices=watchTrailNotices(trailObserver);
+}
+// A notice can move or leave without resizing anything already watched.
+// Observing again asks for one fresh measurement after the next layout.
+function watchTrailNotices(sizes){
+  if(!window.MutationObserver)return;
+  const refresh=()=>{sizes.unobserve(ui);sizes.observe(ui)};
+  const changes=new MutationObserver(refresh),hud=$('#hud');
+  for(const el of [hud.parentNode,hud,$('#hud .tl')])changes.observe(el,{childList:true});
+  for(const el of [$('#subs'),$('#useMore')])changes.observe(el,{childList:true});
+  for(const el of [$('#toast'),$('#banner'),$('#bUse')])changes.observe(el,{attributes:true,attributeFilter:['class']});
+  const settled=e=>{if(e.target.matches?.('#toast,#banner,#subs .line'))refresh()};
+  document.addEventListener('transitionend',settled);
+  return ()=>{changes.disconnect();document.removeEventListener('transitionend',settled)};
 }
 function tagBlocked(l,r,top,y){
   if(l<3*DPR||r>ui.width-3*DPR||top<22*DPR||y>ui.height-30*DPR||
