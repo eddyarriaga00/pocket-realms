@@ -10885,7 +10885,8 @@ function useDisplayed(key,secondary=false){
   else renderUsePrompt();
 }
 function renderUsePrompt(){
-  document.body.classList.toggle('gullRock',!!P.pk?.rock);
+  const rock=!!P.pk?.rock;
+  if(document.body._gullRock!==rock){document.body._gullRock=rock;document.body.classList.toggle('gullRock',rock);}
   // the use button is contextual: it names (and pictures) what is in reach, lights up for anything but eating, and hides when there is nothing to do
   // (eating has its own quick slot, so the action button only shows when there is something in reach: an icon, a verb and what it acts on)
   { const a = useAction(); curUse = a; const idle = a.k === 'Eat', L = useLabel(a), key = a.k + '|' + L.join('|'); if (key !== lastUse) { useMoreT=0; const b = $('#bUse'), was = !b.classList.contains('idle'), back = !!a.resumeChapter && P.stats.lostForest.mode !== 'hardcore'; lastUse = key;
@@ -11018,7 +11019,7 @@ function hud(dt) {
       if(hits)hudText(hits,st?.n>=3?st.n+' hits · '+st.r[1]:chain.n>=3?chain.n+' hits':'');
     }
     const showStyle = !compactProgress && !!st && st.n >= 3;
-    sb.classList.toggle('on', showStyle);
+    if(sb._on!==showStyle){sb._on=showStyle;sb.classList.toggle('on',showStyle);}
     if (showStyle) {
       const k = st.n + '|' + st.r[1];
       if (sb.dataset.k !== k) {
@@ -11053,9 +11054,9 @@ function hud(dt) {
     xpBar.style.width=progress+'%';
     hudNodes.plv.style.setProperty('--xp',progress.toFixed(1)+'%');
   }
-  { const c = hudNodes.combo, show = !compactProgress && chain.n >= 3 && !hudNodes.styleBox.classList.contains('on'); c.classList.toggle('on', show);
+  { const c = hudNodes.combo, show = !compactProgress && chain.n >= 3 && !hudNodes.styleBox._on; if(c._on!==show){c._on=show;c.classList.toggle('on',show);}
     if (show) { if (c.dataset.n !== String(chain.n)) { c.dataset.n = chain.n; c.querySelector('b').textContent = chain.n; c.className = 'on' + (chain.n >= 30 ? ' t3' : chain.n >= 15 ? ' t2' : ''); c.style.animation = 'none'; void c.offsetWidth; c.style.animation = ''; }
-      c.querySelector('i').style.width = chain.t / 2.6 * 100 + '%'; }
+      (c._bar ||= c.querySelector('i')).style.width = chain.t / 2.6 * 100 + '%'; }
     const low = hr < 0.3 && !P.dead ? 0.35 + Math.sin(time * 5) * 0.15 : 0;
     const flash = Math.max(low, P.hurtFlash > 0 ? P.hurtFlash * 3.2 : 0);
     if(hudNodes.hurtfx._flash!==flash){
@@ -11063,7 +11064,7 @@ function hud(dt) {
       hudNodes.hurtfx.style.opacity=flash.toFixed(2);
     }
   }
-  const st = hudNodes.bStorm; st.classList.toggle('ready', P.charge >= 100); if(st._charge!==P.charge){st._charge=P.charge;st.style.setProperty('--c',P.charge+'%');} { const he = PARTY.el(), bc = he ? EL[he].col : ''; if (st.dataset.bc !== bc) { st.dataset.bc = bc; if (bc) st.style.setProperty('--bc', bc); else st.style.removeProperty('--bc'); st.setAttribute('aria-label', he ? `Burst: ${he === 'electro' ? 'Stormcall' : BURSTS[he]} (Q)` : 'Burst: storm strike (Q)'); } }
+  const st = hudNodes.bStorm, ready = P.charge >= 100; if(st._ready!==ready){st._ready=ready;st.classList.toggle('ready',ready);} if(st._charge!==P.charge){st._charge=P.charge;st.style.setProperty('--c',P.charge+'%');} { const he = PARTY.el(), bc = he ? EL[he].col : ''; if (st.dataset.bc !== bc) { st.dataset.bc = bc; if (bc) st.style.setProperty('--bc', bc); else st.style.removeProperty('--bc'); st.setAttribute('aria-label', he ? `Burst: ${he === 'electro' ? 'Stormcall' : BURSTS[he]} (Q)` : 'Burst: storm strike (Q)'); } }
   // the quick slot: your best food and the red tonic, each with how many you carry
   hotbar();
   { const n = P.inv.tonic || 0, f = EAT_ORDER.find(k => P.inv[k] > 0), b = hudNodes.bTonic, e = hudNodes.bEat, key = n + ':' + (P.cd.tonic > 0) + ':' + f + ':' + (f ? P.inv[f] : 0);
@@ -11667,9 +11668,10 @@ const STARS = initStars({ P, T, sfx, toast:roadAlert, banner, cash, save, gainXP
 const HOOPS = classic?.initHoops({ P, T, sfx, banner, cash, save, gainXP, roadside: () => WORK.roadside() });
 // skydiving: jump out of the helicopter and glide onto a drop zone's bullseye
 let skyD = null; const bDive = document.createElement('button'); bDive.id = 'bDive'; bDive.setAttribute('aria-label', 'Skydive from aircraft'); bDive.innerHTML = '<b>Skydive</b><small>Jump out</small>'; $('#btns').appendChild(bDive);
+function showDive(on) { if (bDive._on !== on) { bDive._on = on; bDive.classList.toggle('on', on); } }
 bDive.addEventListener('click', e => { e.stopPropagation(); const alt = P.pk ? P.pk.alt : 0; if (!PK.bail()) return; const px = P.x / T, py = P.y / T, z = WORK.roadside().filter(q => q.kind === 'dz').map(q => [Math.hypot(q.x - px, q.y - py), q]).sort((a, b) => a[0] - b[0])[0];
-  skyD = { alt, z: z && z[0] < 110 ? z[1] : null }; if (skyD.z) setMark({ x: skyD.z.x, y: skyD.z.y, label: 'Drop zone · ' + skyD.z.name, dive: 1 }); bDive.classList.remove('on'); banner('SKYDIVE', skyD.z ? 'HIT THE DROP ZONE' : 'FREE FALL', skyD.z ? `Steer for the pink beam in ${skyD.z.name} · the bullseye pays best` : 'Steer with the stick', 'level', 2600); });
-function diveTick() { const k = P.pk, can = !skyD && k && k.mode === 'fly' && k.heli && !k.landing && k.alt - PK.roofUnder(P.x, P.y) >= 8 && !(WORK.cur && WORK.cur.id === 'air'); bDive.classList.toggle('on', !!can);
+  skyD = { alt, z: z && z[0] < 110 ? z[1] : null }; if (skyD.z) setMark({ x: skyD.z.x, y: skyD.z.y, label: 'Drop zone · ' + skyD.z.name, dive: 1 }); showDive(false); banner('SKYDIVE', skyD.z ? 'HIT THE DROP ZONE' : 'FREE FALL', skyD.z ? `Steer for the pink beam in ${skyD.z.name} · the bullseye pays best` : 'Steer with the stick', 'level', 2600); });
+function diveTick() { const k = P.pk, can = !skyD && k && k.mode === 'fly' && k.heli && !k.landing && k.alt - PK.roofUnder(P.x, P.y) >= 8 && !(WORK.cur && WORK.cur.id === 'air'); showDive(!!can);
   if (!skyD || (k && (k.mode === 'glide' || k.mode === 'plunge'))) return; const d = skyD; skyD = null; { const m = markOf(); if (m && m.dive) setMark(null); } if (P.dead) return;
   const st = (P.stats.dive ||= { n: 0, bull: 0, best: null }); st.n++; const m0 = Math.round(d.alt * 4);
   if (k) { toast(`You came down on a roof after a ${m0} m jump. No score up here.`, 3200); save(); return; } if (!d.z) { toast(`A ${m0} m skydive. Find a drop zone (pink beam) to score.`, 3400); save(); return; }
@@ -11901,7 +11903,8 @@ function mountHud(){
     rideShown=can;
     document.body.classList.toggle('canRide',can);
   }
-  hudNodes.bRide.classList.toggle('on',!!P.riding);
+  const ride=hudNodes.bRide,riding=!!P.riding;
+  if(ride._on!==riding){ride._on=riding;ride.classList.toggle('on',riding);}
 }
 function skateHud(){
   const mode=!SKATE.on?'walk':P.jT>0?'flip':'manual';
