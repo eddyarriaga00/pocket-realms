@@ -2,7 +2,7 @@
 // actions, running the shipped dialogue and game functions. node tools/deed-transitions.mjs
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {forestScene} from '../js/eclipse/forest.js';
+import {forestScene,sceneDialog} from '../js/eclipse/forest.js';
 import {CHILD} from '../js/eclipse/childhood.js';
 import {DEEDS,shoreDeeds} from '../js/eclipse/deeds.js';
 import {passage} from '../js/eclipse/passage.js';
@@ -98,11 +98,15 @@ for(const [value,label] of passage({edition:1,step:2,household:{escape:'outside'
   const part=passage({edition:1,step:2,household:{escape:'outside'},seen:{},dawn:{}});
   const page={step:-1,line:2,age:12},done=[];
   dialog=null;forestScene(page,()=>done.push(page.result),()=>{},part);
+  assert.equal(sceneDialog(),dialog);
   press(label);assert.deepEqual(done,[value]);
+  assert.equal(sceneDialog(),null);
   dialog=null;forestScene({step:-1,line:0,age:12},()=>{},()=>{},
     {id:'threadTied',performed:part.choiceDeeds[value],lines:[['cairn','At the birches','The thread.']],action:'Continue'});
+  assert.equal(sceneDialog(),dialog);
   assert.equal(dialog.deed.id,value);
   press('Continue');assert.deepEqual(done,[value]);
+  assert.equal(sceneDialog(),null);
 }
 
 /* Third morning repairs, through the shipped walk and clock. */

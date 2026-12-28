@@ -26,7 +26,7 @@ function journey(extra={}){
     lesson:null,done:{},on:{},prog:0,turns:[],...extra
   };
   const api=new Function('world','makeStaging','headingFor',`
-    const document={querySelector:()=>world.shown||null};
+    const document={querySelector:()=>{world.checks=(world.checks||0)+1;return world.shown||null}};
     const {P,CH,G3,ROOM,HOME,stick,input}=world,T=16,run=null,padTilt=0,padLook=null,teaReturn=null,shoreReturn=null,shadeTake=null;
     const r3={cam:world.cam,stage:(angle,cut)=>world.turns.push({angle,cut})},staging=makeStaging();
     let stageCheck=0,stageHeld=false,stageSwung=false,stageManual=0;
@@ -48,7 +48,10 @@ let j=journey();j.place();j.tick();
 assert.deepEqual(j.turns,[{angle:0,cut:true}]);j.tick(300);assert.equal(j.turns.length,1);
 
 // A page or card over a resumed spot: nothing ticks under it, then ease, never cut.
-j=journey();j.place();j.world.shown={};j.cover();j.world.shown=null;j.tick(30);
+j=journey();j.place();j.world.shown={};
+for(let i=0;i<90;i++)j.cover();
+assert.equal(j.world.checks,1,'a settled dialogue no longer polls for a camera cover');
+j.world.shown=null;j.tick(30);
 assert.deepEqual(j.turns,[{angle:0,cut:false}]);
 // A later relocation, such as under the next fade, may still cut.
 j.place();j.tick();assert.deepEqual(j.turns.at(-1),{angle:0,cut:true});

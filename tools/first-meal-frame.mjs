@@ -13,11 +13,12 @@ function supper(forest,index){
   const view={x:100,y:100,L:chapterLayout('washHome',forest)};
   // Leo and Lily are the only speakers this page can name.
   view.L.house={people:['Daniel','Lily','Leo','Amelia'].map(name=>({name,x:7.87,z:3.58}))};
-  const P={x:0,y:0,stats:{lostForest:forest}},ROOM={inside:false,chapter:'washHome',enter(){},view:()=>view};
-  const firstMeal=new Function('ROOM','P','T','deskGift','faceAngle','watchClearBand','document',
-    source+'return firstMeal;')(ROOM,P,16,deskGift,a=>a,()=>{},{getElementById:()=>null});
+  const P={x:0,y:0,stance:'crouch',stats:{lostForest:forest}},ROOM={inside:false,chapter:'washHome',enter(){},view:()=>view};
+  const firstMeal=new Function('ROOM','P','T','deskGift','faceAngle','watchClearBand','document','setStance',
+    source+'return firstMeal;')(ROOM,P,16,deskGift,a=>a,()=>{},{getElementById:()=>null},s=>{P.stance=s});
   const take=firstMeal();
   take.onPage(index);
+  assert.equal(P.stance,forest.mode==='hardcore'?'crouch':'','first supper posture');
   return {shot:take.roomShot,room:view};
 }
 // The same target, arm and fitAspect reach the story camera applies.

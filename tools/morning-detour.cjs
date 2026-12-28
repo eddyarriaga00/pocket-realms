@@ -97,10 +97,16 @@ const assert=require('node:assert/strict');
   // The bell is across a region boundary. Let the separate discovery
   // award land before measuring XP for the watch.
   if(scenario==='winter')await p.waitForFunction(()=>__game.P.stats.disc?.[1]?.length===2);
+  if(scenario==='tea'){
+    await p.tap('#bCrouch');
+    assert.equal(await p.evaluate(()=>__game.P.stance),'crouch');
+  }
   const before=await p.evaluate(()=>__game.P.xp);
   await p.tap('#bUse:has-text("Resume story")');await snap('resumed');
   if(scenario==='tea'){
    await p.waitForSelector('#forestScene.morningTea');
+   assert.deepEqual(await p.evaluate(()=>[__game.P.stance,document.body.classList.contains('crouched'),
+     document.querySelector('#bCrouch').getAttribute('aria-pressed')]),['',false,'false']);
    assert.match(await p.innerText('#forestScene p'),/medicine/);
    await p.tap('#forestScene footer button');
   }

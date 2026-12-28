@@ -27,6 +27,7 @@ export function makeStaging(){
       const due=pending;pending=null;
       return due;
     },
+    get needsCover(){return !!pending?.placed},
     get pending(){return !!pending}
   };
 }

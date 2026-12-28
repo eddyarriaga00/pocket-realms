@@ -78,7 +78,7 @@ function scene({line=0,gentle=false,choices={},early=true}={}){
   const P={x:440,y:202,stats:{lostForest:{line,step:5,child:{said:choices}}}};
   const G3={gentle},clock={t:0};
   const notes=[];
-  const env={humNotes,ROOM:{inside:false,chapter:'keeperHome',enter(){},view:()=>room},P,T:1,G3,SET:{},hudFocused:false,document:{hidden:false},sfx(id){if(humNotes.includes(id))notes.push(id)},
+  const env={humNotes,setStance(){},ROOM:{inside:false,chapter:'keeperHome',enter(){},view:()=>room},P,T:1,G3,SET:{},hudFocused:false,document:{hidden:false},sfx(id){if(humNotes.includes(id))notes.push(id)},
     innerWidth:390,gameHeight:844,earlyTrail:()=>early,faceAngle:()=>'up',sceneSeconds:()=>clock.t,
     clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),MORNING_WALK,morningEntrance,morningFraming};
   const make=(body,...args)=>new Function(...Object.keys(env),...args,body).bind(null,...Object.values(env));
@@ -122,6 +122,55 @@ for(const [choices,early,key,want] of [[{turnedCup:true},true,'turned',true],[{l
   assert.equal(s.room.L.morningTea[key],want,key);onMark(s.lily);
 }
 console.log('live, cold, reduced motion and earlier-choice scene paths passed');
+
+// The shipped Resume story branch, stance handler and early-story guard,
+// through the tea page callbacks and frames. Only their surroundings are stubs.
+function resume({stance,line,mode,choices={}}){
+  const classes=new Set(),button={classList:{toggle(){}},setAttribute(){},querySelector:()=>({})};
+  let room;
+  const f={campaign:true,edition:1,mode,step:5,age:12,line,away:true,dawn:{road:1},child:{done:true,said:choices}};
+  const P={x:440,y:202,stats:{lostForest:f}};
+  const nothing=()=>{},clock={t:0};
+  let meal,entries=0;
+  const env={P,T:1,humNotes,MORNING_WALK,morningEntrance,morningFraming,SET:{},hudFocused:false,
+    G3:{gentle:false},document:{hidden:false,body:{classList:{add:v=>classes.add(v),toggle:(v,on)=>on?classes.add(v):classes.delete(v)}}},
+    ROOM:{inside:false,chapter:'keeperHome',enter(){entries++;room={x:10,y:20,L:{house:{people:[{}]}}}},view:()=>room},$:()=>button,
+    SKATE:{},BUS:{},CAB:{},MONO:{},sprintLock:false,setSprint:nothing,childActive:()=>false,childBeat:nothing,childResume:nothing,
+    useAction:()=>({resumeChapter:true}),raid:null,endRaid:nothing,releaseControls:nothing,rejoinTrail:g=>{g.away=false},
+    keepToForest:nothing,markOf:nothing,setMark:nothing,beforeSword:()=>false,equip:nothing,forestGoal:nothing,
+    renderQuest:nothing,renderUsePrompt:nothing,save:nothing,faceAngle:nothing,sfx:nothing,sceneSeconds:()=>clock.t,
+    innerWidth:390,gameHeight:844,clamp:(v,a,b)=>Math.max(a,Math.min(b,v))};
+  const code=between(game,'function stanceBlocked()','let stanceHold')+
+    between(game,'function earlyTrail(f){','function earlyDetour')+
+    between(game,'function morningTea(){','// Both the short Supper route')+
+    'let trailOwner,qtCache;\nfunction showForest(){open(morningTea())}\n'+
+    'return {setStance,resume(a){'+between(game,'  if(a.resumeChapter){','  if(a.roadTrick){')+'}}';
+  const world=new Function(...Object.keys(env),'open',code)(...Object.values(env),v=>{meal=v});
+  const play=()=>{
+    world.setStance(stance);
+    assert.equal(P.stance,stance);assert.ok(classes.has('crouched'));
+    f.away=true;world.resume({resumeChapter:true});
+    meal.onPage(f.line);
+    for(const t of [0,MORNING_WALK,MORNING_WALK+2]){
+      clock.t=t;new Function(...Object.keys(env),'shot','page',
+        between(game,"if(shot.action==='morningTea'){","if(shot.action==='winterCare'"))(...Object.values(env),meal.roomShot,{});
+    }
+  };
+  return {P,f,classes,play,entries:()=>entries};
+}
+const dawnChoices={turnedCup:true,lastSupper:'stool',lamp:'far'};
+for(const stance of ['crouch','crawl'])for(const line of [0,1])for(const mode of ['standard',undefined,'hardcore']){
+  const s=resume({stance,line,mode,choices:{...dawnChoices}}),low=mode==='hardcore';
+  // Twice: an interrupted tea can be stepped away from and reentered.
+  for(const visit of [1,2]){
+    s.play();
+    assert.equal(s.entries(),visit);
+    assert.equal(s.P.stance,low?stance:'',[stance,line,mode,visit].join(' '));
+    assert.equal(s.classes.has('crouched'),low);
+    assert.equal(s.f.line,line);assert.deepEqual(s.f.child.said,dawnChoices);
+  }
+}
+console.log('Resume story releases low poses, keeps Hardcore, page and dawn choices');
 
 // Stride: the rig's gait mix must cover the same floor as the path does.
 const number=(text,pattern)=>Number(text.match(pattern)[1]);

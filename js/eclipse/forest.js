@@ -435,6 +435,14 @@ export function sceneSeconds(page){
   return page.visibleTime;
 }
 
+// The story owns one dialogue. Camera, hands and crowd checks share its
+// live element, including page changes within a single open conversation.
+let dialogue=null;
+export function sceneDialog(){
+  if(dialogue&&!dialogue.isConnected)dialogue=null;
+  return dialogue;
+}
+
 export function forestScene(state,finish,save,part=trail[state.step],avatar,gentle=false,direction=part){
   const d=document.createElement('dialog');
   d.id='forestScene';
@@ -629,7 +637,9 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
     finished=true;
     delete state.line;
     document.body.classList.remove('cinePage','cineLive');
-    d.close();d.remove();finish();
+    d.close();d.remove();
+    if(dialogue===d)dialogue=null;
+    finish();
   }
   function draw(){
     direction.onPage?.(state.line);
@@ -961,7 +971,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
   d.addEventListener('click',e=>{if(active()&&!d.farewellBeat&&!currentInsert()&&part.id!=='seventhMark'&&!d.classList.contains('practical')&&d.classList.contains('cine')&&!d.classList.contains('choice')&&!e.target.closest('button,input,select,textarea,a,summary,[role=button]'))el('footer button')?.click()}); /* tap anywhere to go on */
   d.oncancel=e=>e.preventDefault();
   d.onkeydown=storyKeydown;
-  document.body.append(d);draw();d.showModal();
+  document.body.append(d);dialogue=d;draw();d.showModal();
   // Silent single-shot replies play through or accept a fresh skip.
   // Never advance a question or a different scene after an interruption.
   if(part.seconds&&part.lines.length===1&&!part.choices){

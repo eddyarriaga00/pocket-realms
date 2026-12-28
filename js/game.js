@@ -85,7 +85,7 @@ import {keeperPockets,supperPages,homeHint,postCall,bannerChoices,bannerMemory,c
 import {startCarry,keepCarry,endCarry,nightTale,roadTrick,trickName,trickCue,useTrick} from './eclipse/night-carry.js';
 /* chapter boundaries by name, so a new beat never shifts them */
 const CH2_AT=CHILD.findIndex(b=>b.kind==='card'&&b.n===2),CH3_AT=CHILD.findIndex(b=>b.kind==='card'&&b.n===3),GRAVES_AT=CHILD.findIndex(b=>b.graves);
-import {trail,restoreStoryCursor,pendingTea,firstNight,canRememberElias,forestScene,sceneSeconds,forestHit,forestQuery,wardClutter,clearingClutter,inClearing,objective,practice,inWard,chapterHours} from './eclipse/forest.js';
+import {trail,restoreStoryCursor,pendingTea,firstNight,canRememberElias,forestScene,sceneDialog,sceneSeconds,forestHit,forestQuery,wardClutter,clearingClutter,inClearing,objective,practice,inWard,chapterHours} from './eclipse/forest.js';
 import { drawInterior } from './indoor-map.js';
 import { storage } from './containers.js';
 import { fieldKit, recoveryCount } from './field-kit.js';
@@ -1813,7 +1813,7 @@ function sceneHandsBusy(){
   return !!(talkNpc || cine || CUTS?.on || BOND?.focus || CV?.isOpen() || keeperOpen ||
     roadRing || burstCine || currentInsert() || doorEntry || teaWalk || springWalk || windowLanding || birchSignal || sillCue || HUNT?.busy() ||
     CH.catch || CH.mark || CH.flint || CH.work || CH.fade || CH.cutOn || CH.game || document.getElementById('chapCard') ||
-    document.getElementById('forestScene')?.open || document.getElementById('archiveRun')?.open ||
+    sceneDialog()?.open || document.getElementById('archiveRun')?.open ||
     document.getElementById('childGame'));
 }
 function equip(id, quiet = false) {
@@ -15531,7 +15531,7 @@ function stageGoal(){
 }
 // Separate from stagingTick: open pages pause the simulation.
 function stageCover(){
-  if(staging.pending&&document.querySelector('#forestScene[open],#chapCard'))staging.cover();
+  if(staging.needsCover&&document.querySelector('#forestScene[open],#chapCard'))staging.cover();
 }
 function stagingTick(dt){
   // Story journeys only. Classic keeps its own camera.
@@ -15695,6 +15695,8 @@ function morningTea(){
   // across her face. Use the same mark on a cold return to her reply.
   Object.assign(lily,{z:4.104,yaw:-.37,facing:false});
   const f=P.stats.lostForest,said=f.child?.said;
+  // Resume story can be tapped while still low from a detour.
+  if(earlyTrail(f))setStance('');
   // The chipped cup starts at the near edge, within the child's reach.
   // The saucers, steam and hand all use these same two marks.
   const places=earlyTrail(f)?[[4.43,5.725],[4.36,5.28]]:null;
@@ -15727,6 +15729,8 @@ function firstMeal(){
   room.L.firstMeal=true;
   room.L.deskGift=deskGift(P.stats.lostForest);
   room.L.studySketch=P.stats.lostForest.mode!=='hardcore';
+  // The short Supper route can start while crouched behind the desk.
+  if(room.L.studySketch&&P.stats.lostForest.campaign)setStance('');
   const actors=room.L.house.people;
   const sister=actors.find(a=>a.name==='Amelia');
   const spoon=P.stats.lostForest.household?.spoon;
@@ -16310,18 +16314,18 @@ const G3 = {
     return keeperOpen && r3?.scene.userData.watchReady && document.getElementById('keeperBook')?.dataset.watch;
   },
   get inspectSeconds(){
-    const page=document.getElementById('forestScene');
+    const page=sceneDialog();
     return page?trailSeconds(page):0;
   },
   get inspect(){
     const f=P.stats.lostForest;
     if(started&&paused&&f?.step===5){
-      const gift=document.getElementById('forestScene')?.dataset.inspect;
+      const gift=sceneDialog()?.dataset.inspect;
       return gift==='coat'||gift==='rolls'||gift==='repair'||gift==='winterEcho'?gift:null;
     }
     if(!started||f?.edition!==1||f.step>1)return null;
     if(f.line==null&&!paused)return null;
-    return document.getElementById('forestScene')?.dataset.inspect;
+    return sceneDialog()?.dataset.inspect;
   },
   // Terrain builds during the dive, before a new slot gets its first checkpoint.
   get openingStage(){return started ? null : previewStage},
@@ -16330,7 +16334,7 @@ const G3 = {
   get studio(){return STUDIO},
   get sceneHandsBusy(){return started && sceneHandsBusy()},
   get bladeScene(){
-    const page=document.getElementById('forestScene');
+    const page=sceneDialog();
     if(!page?.open||!page.bladeWork||currentInsert())return null;
     return {work:page.bladeWork,
       beat:this.gentle?2:trailSeconds(page)};
@@ -16432,7 +16436,7 @@ const G3 = {
     }
     const sc=this.directedView;
     if(sc?.action==='firstMeal')return sc;
-    const page=document.getElementById('forestScene');
+    const page=sceneDialog();
     if(sc?.memory||sc?.bolt||sc?.action==='supper'||sc?.action==='jarSong'||sc?.action==='burr'||sc?.action==='arrival'||sc?.action==='cart'||sc?.action==='splint'||sc?.action==='steady')return sc;
     if(sc?.id==='door-bell'||sc?.id==='tie-thread'||sc?.id==='falling-house'||sc?.id==='cine-birches'||sc?.id==='last-seal'||sc?.id==='birch-return'||!sc||!page?.dataset.shot||STUDIO||globalThis.__camOverride)return sc;
     const seconds=sc.elapsed??(sc.action==='ferry'||sc.action==='stitches'
@@ -16525,12 +16529,12 @@ const G3 = {
   },
   get lampWitness(){
     if(!paused)return null;
-    const page=document.getElementById('forestScene');
+    const page=sceneDialog();
     if(!page?.witness)return null;
     return {name:page.witness,t:this.gentle?6:Math.min(6,sceneSeconds(page))};
   },
   get clawBeat(){
-    const beat=paused&&document.getElementById('forestScene')?.farewellBeat;
+    const beat=paused&&sceneDialog()?.farewellBeat;
     return beat&&!beat.seal?beat:null;
   },
   get enteringSupper(){return CH.fade&&!CH.in&&childBeat()?.mid==='tea'},
@@ -16558,7 +16562,7 @@ const G3 = {
         pitch:.12,dist:h.id==='kasumi'?(wide?2.5:3):h.id==='banner'?(wide?2.4:2.7):(wide?1.9:2.2),
         y:z+(h.id==='banner'?.18:.12),snap:true};
     }
-    const page=document.getElementById('forestScene');
+    const page=sceneDialog();
     if(page?.deed?.id==='palm'&&CH.el){
       // Side on and close: both faces, both hands and the finger between them.
       const x=P.x/T,y=P.y/T,dx=CH.el.x-x,dy=CH.el.y-y,gap=Math.hypot(dx,dy)||1,wide=innerWidth>gameHeight;
@@ -17104,7 +17108,7 @@ const G3 = {
         stroke:h.stroke?1-h.stroke/handStep(h).seconds:h.done?1:0,mareYaw:h.spot.mareYaw,at:{x,y,h:z}};
     }
     if(!paused&&!CH.deed)return CH.heel||null;
-    const d=document.getElementById('forestScene');
+    const d=sceneDialog();
     if(d?.deed||d?.pending){
       const id=d.deed?.id||d.pending;
       const at=id==='wick'?r3?.lampPos?.():null;
@@ -17120,12 +17124,12 @@ const G3 = {
   remains, pickupFX, deposits, streetItems, opened,
   ballBlocked:(x,y)=>blocked(x,y,1,false),
   get mareScene(){
-    const part=document.getElementById('forestScene')?.scenePart;
+    const part=sceneDialog()?.scenePart;
     return part==='firstMare'||part==='rideEnd'||part==='mareCare'||part==='mareWater'||part==='railHome'||part==='marePalm'||part==='mareHum';
   },
   get animalScene(){
     return !!(cine||talkNpc||CH.work||CH.mark||CH.catch||CH.flint||CH.game||chronicleActive||
-      document.getElementById('forestScene')?.open);
+      sceneDialog()?.open);
   },
   get streetPaused(){return paused || traveling || !started || P.dead;},
   get footBeat(){return WATCH?.officers;},

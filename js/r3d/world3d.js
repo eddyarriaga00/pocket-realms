@@ -14,7 +14,7 @@ import {wornArmour} from '../eclipse/armour.js';
 import {animalFooting,cottagePets,trailLife,patrol,greetings,shyAnimal,observeStag,kilnShift,companion} from '../eclipse/trail-life.js';
 import {streamOutlands} from './outlands.js';
 import {CameraClearance} from './camera-clearance.js';
-import {sceneSeconds as carvingSeconds,landmarks,borough as wardSites,gatePiers} from '../eclipse/forest.js';
+import {sceneDialog,sceneSeconds as carvingSeconds,landmarks,borough as wardSites,gatePiers} from '../eclipse/forest.js';
 import {districts as cameraDistricts,outposts,outlandClutter,nearbyStreet,wornGround} from '../eclipse/outlands.js';
 import {fieldLeg} from '../eclipse/first-class.js';
 import {collegeActions} from './college-action.js';
@@ -4895,7 +4895,7 @@ export async function createR3D(G) {
     homeWalk=walkHome(f,P.x/TS,P.y/TS,dt,homeWalk);
     if(homeWalk?.speak)homeWalk.said=G.homeCall(f.age);
 
-    const directed=f.dawn&&f.line!=null?document.getElementById('forestScene')?.storyShot?.speaker:null;
+    const directed=f.dawn&&f.line!=null?sceneDialog()?.storyShot?.speaker:null;
     if(walkingChapter!==f){walkingChapter=f;keeperZ=202.2}
     // Give the closest family member the floor while the others listen.
     let speaker=null, nearest=2.5*2.5;
@@ -5311,7 +5311,7 @@ export async function createR3D(G) {
       deedRig.root.visible=!!deed;
       performDeed(deed,me?.ch);
     }
-    const keepsakeMotion=opening?.line!=null&&document.getElementById('forestScene')?.carving;
+    const keepsakeMotion=opening?.line!=null&&sceneDialog()?.carving;
     if(keepsakeMotion&&me?.ch){
       carving??=makeCarving(scene);
       carving.pose(me.ch,keepsakeMotion,carvingSeconds(keepsakeMotion),G.gentle);
@@ -7800,7 +7800,7 @@ export async function createR3D(G) {
       const snare=inspect==='snare',tag=inspect==='waymark'||inspect==='waymarkBack';
       const tally=inspect==='notch'?clearing.getObjectByName('Twelve winters'):null;
       const taking=!snare&&!tag&&chapter?.step===1&&chapter.line===2 ? chars.get(G.P)?.ch : null;
-      const dialogue=document.getElementById('forestScene');
+      const dialogue=sceneDialog();
       if(!dialogue.classList.contains('inWorld')){
         const subject=echo?clearing:inspect==='notch'?tally:gift?clearing.getObjectByName(inspect==='rolls'?'WarmRolls':'PinnedCoat'):tag?scene.getObjectByName('HearthToken'):snare?scene.getObjectByName('Wayside hare'):
           taking?clearing.getObjectByName('Keeper sun • chased brass'):
@@ -8324,7 +8324,7 @@ export async function createR3D(G) {
           obj.userData.suns.visible=winter?.index>=6;
           obj.userData.suns.position.y=chapter.campaign&&chapter.edition===1&&chapter.dawn&&chapter.mode!=='hardcore'?-.068:0;
           if(echo){
-            const page=document.getElementById('forestScene');
+            const page=sceneDialog();
             const events=echo===3?bellAnswer:echo===6?paintAnswer:tracksAnswer;
             while(page.knocks<events.length&&echoTime>=events[page.knocks][0]){
               const [at,sound]=events[page.knocks++];
