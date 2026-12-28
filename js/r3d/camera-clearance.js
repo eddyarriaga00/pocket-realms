@@ -1,15 +1,27 @@
 // Sweep from the focus to the requested lens in tile space. A continuous
 // interval catches thin walls even when one swipe moves across an entire lot.
+export const TRUNK_SLACK=1.3;
 export class CameraClearance {
-  constructor(){this.thin=new Float64Array(10);this.above=new Float64Array(40);this.thins=0;this.reset()}
+  constructor(){this.thin=new Float64Array(128);this.above=new Float64Array(40);this.thins=0;this.reset()}
   reset(){this.length=Infinity;this.hold=0;this.blocked=false}
-  begin(target,lens,near,fov,aspect){
+  begin(target,lens,near,fov,aspect,slack=0){
     this.x=target.x;this.y=target.y;this.z=target.z;
     this.dx=lens.x-this.x;this.dy=lens.y-this.y;this.dz=lens.z-this.z;
-    this.range=Math.hypot(this.dx,this.dy,this.dz);
+    // Sweep `slack` past the requested lens, so it can settle just behind a
+    // trunk without entering anything unchecked.
+    this.want=this.range=Math.hypot(this.dx,this.dy,this.dz);
+    if(slack&&this.range){
+      const s=1+slack/this.range;
+      this.dx*=s;this.dy*=s;this.dz*=s;this.range+=slack;
+    }
     this.limit=1;this.thins=0;this.aboves=0;
     // Protect the corners of the near plane in either orientation.
     this.pad=.055+near*Math.max(1,Math.tan(fov*Math.PI/360)*Math.hypot(1,aspect));
+  }
+  // Projection on the normal of the arm, without normalising it.
+  misses(x,z,r){
+    const u=x-this.x,v=z-this.z,dx=this.dx,dz=this.dz,p=r+this.pad;
+    return Math.abs(u*dz-v*dx)>p*(Math.abs(dx)+Math.abs(dz));
   }
   box(x,z,w,d,base,height){
     const u=this.x-x,v=this.z-z,p=this.pad;
@@ -51,6 +63,9 @@ export class CameraClearance {
     this.part(x,z,.21,.24,y+2.06,y+2.31,true);
     this.part(x,z,.15,.17,y+1.57,y+2.07,true);
   }
+  // Leaves and bark already thin along the sightline, so a trunk at the
+  // hero's back must not collapse the arm. Only the lens has to miss it.
+  trunk(x,z,y){this.part(x,z,.145,.145,y-.35,y+2.9,true)}
   // Exact vertical extent. A focus beside or above a part is already clear of
   // it, so the lens margin must not reach back and pin the arm to the player.
   part(x,z,w,d,low,high,thin=false){
@@ -83,9 +98,9 @@ export class CameraClearance {
   }
   // A lens distance inside slim timber moves out to the far side when the
   // arm reaches that far, otherwise in front. Overlapping pieces chain.
-  outside(length){
+  outside(length,stop){
     const beyond=this.past(length,1);
-    return beyond<=this.range*this.limit?beyond:this.past(length,0);
+    return beyond<=stop?beyond:this.past(length,0);
   }
   // One direction per search, so it always terminates.
   past(length,side){
@@ -98,17 +113,19 @@ export class CameraClearance {
   }
   apply(lens,dt){
     // Every solid is known by now, whatever order they arrived in.
-    if(this.thins)this.limit=this.outside(this.range*this.limit)/(this.range||1);
-    const max=this.range*this.limit;
-    if(max<this.length||this.limit===1&&!this.blocked){
+    const stop=this.range*this.limit;
+    let max=Math.min(this.want,stop);
+    if(this.thins)max=this.outside(max,stop);
+    const clear=max>=this.want;
+    if(max<this.length||clear&&!this.blocked){
       this.length=max;
-      this.hold=this.limit<1?.065:0;
+      this.hold=clear?0:.065;
     }else if(this.hold>0)this.hold-=dt;
     else this.length+=(max-this.length)*(-Math.expm1(-dt*5));
-    if(this.thins)this.length=this.outside(this.length);
-    this.blocked=this.limit<1||this.length<this.range-.005;
-    const k=Math.min(1,this.length/Math.max(.0001,this.range));
-    if(k<.99999){
+    if(this.thins)this.length=this.outside(this.length,stop);
+    this.blocked=!clear||this.length<this.want-.005;
+    const k=this.length/Math.max(.0001,this.range);
+    if(Math.abs(this.length-this.want)>this.want*1e-5){
       // Keep a tiny heading vector so lookAt never loses yaw straight down.
       const horizontal=Math.max(.0001,k);
       lens.x=this.x+this.dx*horizontal;lens.z=this.z+this.dz*horizontal;

@@ -50,11 +50,13 @@ export function patchFade(sh) { sh.uniforms.uCamFade = CAMFADE; sh.uniforms.uCam
 // View-space depth follows the rider even when the camera is off-centre.
 // Keep the shadow pass intact and feather the edges with screen-space dither.
 export const TREE_FOCUS = { value: new T.Vector3() };
+export const TREE_VERTICAL = { value: 1 };
 const TREE_FADE = `
   float heroDepth = -uCamHero.z;
   if (heroDepth > 0.0 && vViewPosition.z < heroDepth + 0.3) {
     float depth = vViewPosition.z;
     vec2 delta = vViewPosition.xy + uCamHero.xy * (depth / heroDepth);
+    delta.y *= uTreeVertical;
     float radius = max(1.45, depth * 0.24);
     float edge = smoothstep(radius, radius + 0.55, length(delta));
     float lens = smoothstep(1.3, 2.25, depth);
@@ -66,14 +68,19 @@ const TREE_FADE = `
 // The valley firs use a snow-covered Lambert material instead of the kit.
 export function patchValleyTrees(sh) {
   sh.uniforms.uCamHero = TREE_FOCUS;
+  sh.uniforms.uTreeVertical = TREE_VERTICAL;
   const varying = 'varying vec3 vFirView;\n';
   sh.vertexShader = varying + sh.vertexShader.replace('#include <project_vertex>',
     '#include <project_vertex>\n vFirView = -mvPosition.xyz;');
-  sh.fragmentShader = varying + 'uniform vec3 uCamHero;\n' + sh.fragmentShader.replace(
+  sh.fragmentShader = varying + 'uniform float uTreeVertical; uniform vec3 uCamHero;\n' + sh.fragmentShader.replace(
     '#include <clipping_planes_fragment>',
     '#include <clipping_planes_fragment>\n' + TREE_FADE.replaceAll('vViewPosition', 'vFirView'));
 }
 export function patchAnime(sh, body, tree = false) {
+  if(tree){
+    sh.uniforms.uTreeVertical = TREE_VERTICAL;
+    sh.fragmentShader = 'uniform float uTreeVertical;\n' + sh.fragmentShader;
+  }
   sh.uniforms.uCamFade = body ? CAMFADE_B : CAMFADE; /* people keep a wider margin than props, so the hero's own cloak never thins */ sh.uniforms.uCamHero = tree ? TREE_FOCUS : CAMHERO;
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nfloat gSkin = 0.0, gHair = 0.0, gMetal = 0.0;\nuniform float uCamFade; uniform vec3 uCamHero;')
     .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n ' + (tree ? TREE_FADE : CF_GLSL))

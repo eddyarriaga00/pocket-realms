@@ -13,7 +13,7 @@ import {cutterStep,catchReady} from '../eclipse/reedbank.js';
 import {wornArmour} from '../eclipse/armour.js';
 import {animalFooting,cottagePets,trailLife,patrol,greetings,shyAnimal,observeStag,kilnShift,companion} from '../eclipse/trail-life.js';
 import {streamOutlands} from './outlands.js';
-import {CameraClearance} from './camera-clearance.js';
+import {CameraClearance,TRUNK_SLACK as SLACK} from './camera-clearance.js';
 import {sceneDialog,sceneSeconds as carvingSeconds,landmarks,borough as wardSites,gatePiers} from '../eclipse/forest.js';
 import {districts as cameraDistricts,outposts,outlandClutter,nearbyStreet,wornGround} from '../eclipse/outlands.js';
 import {fieldLeg} from '../eclipse/first-class.js';
@@ -92,7 +92,7 @@ import {makeDeeds} from './deeds.js';
 import {deedKneel,palmKneel,DOORSTEP} from '../eclipse/deeds.js';
 import {sealVigil,sealFacing,sealWindow} from './seal-vigil.js';
 import { reach, fist, plant, stepOnto, turnHand, gripFrame, holdAt } from './pose.js';
-import { loadCharacters, makeCharacter, nonPlayerLook, weaponModel, animate, swing, punch, flinch, GRAD, patchAnime, patchValleyTrees, patchFade, CAMFADE, CAMFADE_B, CAMHERO, TREE_FOCUS, HAIR_T } from './character.js';
+import { loadCharacters, makeCharacter, nonPlayerLook, weaponModel, animate, swing, punch, flinch, GRAD, patchAnime, patchValleyTrees, patchFade, CAMFADE, CAMFADE_B, CAMHERO, TREE_FOCUS, TREE_VERTICAL, HAIR_T } from './character.js';
 import { clone as skClone2 } from 'three/addons/utils/SkeletonUtils.js';
 import './horrors.js';
 import { box as stepPlank, cyl as flour, LEAF, birchGeo, willowGeo, fernGeo, reedGeo, shroomGeo, NATURE, pineGeo, oakGeo, charredGeo, stumpGeo, rockGeo, bushGeo, tuftGeo, flowerGeo, buildStruct, bake, CREATURE, FAUNA, stag, horse, hollow, h2, gm, rnd, carMods, GLOW_MATS, tm } from './props.js';
@@ -7581,9 +7581,13 @@ export async function createR3D(G) {
     const orbit=!show&&!ind&&!framed&&!G.cine&&!G.cut&&!api.dbgCam&&!G.studio&&!P.car?.air&&!G.burstCine;
     const buildingOrbit=building&&!storyShot&&!G.cine&&!G.cut&&!api.dbgCam&&!G.studio;
     const roomOrbit=buildingOrbit&&interior;
+    const slimTrees=orbit&&FL===1&&chapter?.campaign&&chapter.mode==='standard';
+    // Extend the existing sightline fade up the foreground trunk so it doesn't
+    // end in midair over the hero. Keep normal shading for authored shots.
+    TREE_VERTICAL.value=slimTrees?.36:1;
     if(orbit){
       const lens=camera.position;
-      clearance.begin(tgt,lens,camera.near,camera.fov,camera.aspect);
+      clearance.begin(tgt,lens,camera.near,camera.fov,camera.aspect,slimTrees?SLACK:0);
       const reach=clearance.range+1, wild=FL===1&&inClearing(chapter);
       if(westModel?.visible){
         const {x,y,z}=westModel.position;
@@ -7640,8 +7644,13 @@ export async function createR3D(G) {
       // Only visit cells under the arm. Ignore harvested and replaced props.
       const lot=P.pk?.mode==='roof'&&P.pk.b?.rect;
       const blocks=bHw===world&&liveCity()&&bH;
-      const x0=Math.max(0,Math.floor(Math.min(tgt.x,lens.x)-1.6)),x1=Math.min(N-1,Math.ceil(Math.max(tgt.x,lens.x)+1.6));
-      const z0=Math.max(0,Math.floor(Math.min(tgt.z,lens.z)-1.6)),z1=Math.min(N-1,Math.ceil(Math.max(tgt.z,lens.z)+1.6));
+      // Sweep to the full tested endpoint, including room for the lens behind
+      // a trunk. Grid entries live in their centre cell. The widest is a .64
+      // wall half-tile (rocks are at most 9/16 and trunks .145).
+      const margin=slimTrees?.64+clearance.pad:1.6;
+      const endX=tgt.x+clearance.dx,endZ=tgt.z+clearance.dz;
+      const x0=Math.max(0,Math.floor(Math.min(tgt.x,endX)-margin)),x1=Math.min(N-1,Math.ceil(Math.max(tgt.x,endX)+margin));
+      const z0=Math.max(0,Math.floor(Math.min(tgt.z,endZ)-margin)),z1=Math.min(N-1,Math.ceil(Math.max(tgt.z,endZ)+margin));
       for(let j=z0;j<=z1;j++)for(let i=x0;i<=x1;i++){
         const id=j*N+i,wall=blocks&&blocks[id];
         if(wall&&!(lot&&i>=lot[0]&&i<lot[0]+lot[2]&&j>=lot[1]&&j<lot[1]+lot[3]))
@@ -7651,7 +7660,10 @@ export async function createR3D(G) {
           const o=objects[n],tree=o.type==='tree';
           if((!tree&&o.type!=='rock')||o.gone||o.down||(!city&&woodWorld(chapter)&&(woodClutter(o)||hollowClutter(o)))||(!city&&chapter?.campaign&&!chapter.done&&meadowClutter(o))||city&&wardClutter(o)||wild&&(clearingClutter(o)||outlandClutter(o)))continue;
           const x=o.x/TS,z=o.y/TS,r=tree?.145:Math.max(.25,o.r/TS||0);
-          clearance.box(x,z,r,r,hRaw(x,z),tree?2.9:r*2);
+          // Reject cells beside a diagonal sweep before sampling the terrain.
+          if(slimTrees&&clearance.misses(x,z,r))continue;
+          if(tree&&slimTrees)clearance.trunk(x,z,hRaw(x,z));
+          else clearance.box(x,z,r,r,hRaw(x,z),tree?2.9:r*2);
         }
       }
       // Generated village buildings can extend well beyond their grid cell.

@@ -1,5 +1,13 @@
 import assert from 'node:assert/strict';
-import {CameraClearance,carvingCover,carvingStep} from '../js/r3d/camera-clearance.js';
+import {CameraClearance,TRUNK_SLACK,carvingCover,carvingStep} from '../js/r3d/camera-clearance.js';
+import {genWorld,FLOORS,solidTile} from '../js/world.js';
+import {inClearing,clearingClutter} from '../js/eclipse/forest.js';
+import {woodWorld} from '../js/eclipse/woodland.js';
+import {woodClutter} from '../js/eclipse/woodland-layout.js';
+import {hollowClutter} from '../js/eclipse/hollow.js';
+import {meadowClutter} from '../js/eclipse/meadow-layout.js';
+import {objectHit} from '../js/footprints.js';
+import {outlandClutter} from '../js/eclipse/outlands.js';
 for(const aspect of [435/640,640/435,2.2]){
   for(const fps of [20,30,60,120]){
     const arm=new CameraClearance(),target={x:0,y:1,z:0};
@@ -161,3 +169,81 @@ console.log('Carving cover: camera-plane crossings, slow frames and reentry pass
   }
 }
 console.log('Ward well: close saves keep their view through full turns under an open roof');
+
+// Held quest reload at 416.5,230: a live tree stands half a tile behind the hero.
+// Ground is flat here, and the lens request is rebuilt rather than taken from createR3D.
+{
+  const world=genWorld(FLOORS[1].seed,1),story={campaign:true,away:true,mode:'standard',step:8};
+  assert.ok(woodWorld(story)&&inClearing(story));
+  const solid=world.objects.filter(o=>!o.gone&&!o.down&&(o.type==='tree'||o.type==='rock')&&
+    !woodClutter(o)&&!hollowClutter(o)&&!meadowClutter(o)&&!clearingClutter(o)&&!outlandClutter(o)&&
+    Math.hypot(o.x/16-416.5,o.y/16-230)<24);
+  assert.ok(solid.some(o=>o.type==='tree'&&o.x/16===416.5&&o.y/16===230.5));
+  // Walk up to the trunk, detour round it, and come back. Every step is walkable.
+  const path=[[416.5,229],[416.5,230],[416,230],[416,229.5],[416.5,229],[416.5,230]],walk=[];
+  for(let i=1;i<path.length;i++)for(let n=0;n<30;n++){
+    const [a,b]=[path[i-1],path[i]],x=a[0]+(b[0]-a[0])*n/30,z=a[1]+(b[1]-a[1])*n/30;
+    assert.ok(!solidTile(world.tileAt(x*16,z*16))&&!solid.some(o=>objectHit(o,x*16,z*16,4,16)),`blocked ${x},${z}`);
+    walk.push([x,z]);
+  }
+  const run=(rocks,aspect,pitch,zooms,turn)=>{
+    const arm=new CameraClearance(),out={short:Infinity,tip:0,step:0};
+    let last,yaw=0;
+    for(const zoom of zooms)for(const [px,pz] of walk){
+      yaw+=turn;
+      const range=zoom*.64,flat=Math.cos(pitch)*range;
+      const lens={x:px+Math.sin(yaw)*flat,y:.832+Math.sin(pitch)*range,z:pz+Math.cos(yaw)*flat};
+      arm.begin({x:px,y:.832,z:pz},lens,.3,aspect<1?60:48,aspect,TRUNK_SLACK);
+      for(const o of solid){
+        const x=o.x/16,z=o.y/16,r=Math.max(.25,o.r/16);
+        if(o.type==='tree')arm.trunk(x,z,0);else if(rocks)arm.box(x,z,r,r,0,r*2);
+      }
+      arm.apply(lens,1/30);
+      for(const o of solid)if(o.type==='tree')assert.ok(lens.y>=2.9+arm.pad-.055-1e-6||
+        Math.max(Math.abs(lens.x-o.x/16),Math.abs(lens.z-o.y/16))>=.145+arm.pad-.055-1e-6,'lens in trunk');
+      const down=Math.atan2(lens.y-.832,Math.hypot(lens.x-px,lens.z-pz));
+      out.short=Math.min(out.short,arm.length/range);
+      out.tip=Math.max(out.tip,down-pitch);
+      // Judge continuity apart from the zoom request itself.
+      const off=arm.length-range;
+      if(last!==undefined)out.step=Math.max(out.step,Math.abs(off-last));
+      last=off;
+    }
+    return out;
+  };
+  // Zoom out, in to the closest setting, and back, without resetting the arm.
+  const sweep=[];
+  for(let z=9;z>3;z-=.25)sweep.push(z);
+  for(let z=3;z<=22;z+=.5)sweep.push(z);
+  for(let z=22;z>=9;z-=.5)sweep.push(z);
+  const worst={short:Infinity,tip:0,step:0,bareShort:Infinity,bareTip:0,bareStep:0};
+  for(const aspect of [382/580,594/368])for(const pitch of [.1,.31,.46,.9,1.32])
+    for(const zooms of [[3],[9],[22],sweep])for(const turn of [.02,-.05,.11])for(const rocks of [true,false]){
+      const got=run(rocks,aspect,pitch,zooms,turn);
+      for(const [key,value] of Object.entries(got)){
+        const k=rocks?key:'bare'+key[0].toUpperCase()+key.slice(1);
+        worst[k]=(key==='short'?Math.min:Math.max)(worst[k],value);
+      }
+    }
+  // Trunks alone never shorten or tip the arm, even at the closest zoom. A
+  // step is the lens crossing one trunk.
+  assert.ok(worst.bareShort>1-1e-9&&worst.bareTip<1e-6,JSON.stringify(worst));
+  assert.ok(worst.bareStep<=TRUNK_SLACK,JSON.stringify(worst));
+  // Solid rocks still shorten and snap the arm, but barely tip it here.
+  assert.ok(worst.tip<.05,JSON.stringify(worst));
+}
+console.log('Trees at the held reload (flat ground): walk, detour, return, turns and zoom passed');
+
+// An obstacle just beyond the chosen zoom must block the extra travel.
+// Skipping distant trunks must leave the same solution for a diagonal turn.
+for(const angle of [0,.15,.35,.78,1.29,1.57,3.14,5.4]){
+  const arm=new CameraClearance(),x=Math.sin(angle),z=Math.cos(angle);
+  const lens={x:2*x,y:1,z:2*z};
+  arm.begin({x:0,y:1,z:0},lens,.3,50,1.6,TRUNK_SLACK);
+  assert.ok(!arm.misses(2*x,2*z,.145));
+  assert.ok(arm.misses(2*z,-2*x,.145));
+  arm.trunk(2*x,2*z,0);
+  arm.box(x*2.65,z*2.65,.16,.16,0,3);
+  arm.apply(lens,1/30);
+  assert.ok(arm.length<2&&arm.length>1,'no extra travel through a wall');
+}
