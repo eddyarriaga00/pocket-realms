@@ -1849,6 +1849,10 @@ main.previewSystem{
     bottom:calc(var(--sb) + 64px);
     & #useMore{max-height:calc(100dvh - var(--prompt-row) - 255px - var(--st) - var(--sb))}
   }
+  /* The seal's usual spot covers the hero here. Borrow the mount's slot,
+     or the hidden third skill's while mounting is offered. */
+  body.r3d.forestPath:not(.beforeSword,.driving,.gullRock):not(.canRide) #btns:not(.notchChoice) #bSeal{--x:114px;--y:82px}
+  body.r3d.forestPath.canRide:not(.beforeSword,.driving,.gullRock) #btns:not(.notchChoice):has(#bA3.locked) #bSeal{--x:114px;--y:138px}
 }
 @media (pointer:coarse) and (min-width:560px), (pointer:coarse) and (orientation:landscape){
   body.r3d:is(.forestPath,.termHud) #hotbar{

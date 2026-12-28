@@ -10937,7 +10937,9 @@ function paintSurvivalBar(bar,value){
 // Focus hides #pframe. Its paint caches stay stale until reveal calls this.
 function paintVitals(){
   const hr = Math.max(0, P.hp / P.maxHp), hb = hudNodes.hpBar;
-  if(hb._health!==hr){hb._health=hr;hb.style.width=hr*100+'%';} { const rv = P.rally > 0 ? Math.round(Math.min(100, (P.hp + P.rally) / P.maxHp * 100)) : 0; if (rv !== hb._rv) { hb._rv = rv; hb.parentElement.style.setProperty('--rally', rv + '%'); } }
+  // Tenths of a percent; a living hero never reads empty, nor a hurt one full. Over-cap stays exact.
+  const width = hr >= 1 ? hr*100 : hr > 0 ? Math.min(999, Math.max(1, Math.round(hr*1000)))/10 : 0;
+  if(hb._width!==width){hb._width=width;hb.style.width=width+'%';} { const rv = P.rally > 0 ? Math.round(Math.min(100, (P.hp + P.rally) / P.maxHp * 100)) : 0; if (rv !== hb._rv) { hb._rv = rv; hb.parentElement.style.setProperty('--rally', rv + '%'); } }
   const pf=hudNodes.pframe, mid = hr <= 0.5 && hr >= 0.25, low = hr < 0.25;
   if(pf._mid!==mid){pf._mid=mid;pf.classList.toggle('mid',mid);}
   const health=hudNodes.hpNum, hpText=Math.ceil(Math.max(0,P.hp))+'/'+P.maxHp;

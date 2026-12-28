@@ -1,4 +1,5 @@
 [
+  {"id":"2026-12-28-steady-recovery","v":"3.8.175","date":"2026-12-28","name":"Room to breathe","lines":["On narrow portrait screens, your seal moves beside the other controls when there\u2019s a free spot. The health meter also updates less often while you heal."]},
   {"id":"2026-12-28-copper-still","v":"3.8.174","date":"2026-12-28","name":"The copper still","lines":["Return to a half-finished brew with the still in view. Older saves keep your place in the recipe."]},
   {"id":"2026-12-28-empty-flask","v":"3.8.173","date":"2026-12-28","name":"The empty flask","lines":["The flask you left for a traveller hangs by the lamp until you gather the fever root. Carry it to the spring and back to the still."]},
   {"id":"2026-12-28-steady-trail","v":"3.8.172","date":"2026-12-28","name":"On the trail","lines":["The HUD does less work while your controls stay the same, both in full view and with the HUD tucked away."]},

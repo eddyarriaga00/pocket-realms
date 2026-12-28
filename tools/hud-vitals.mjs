@@ -121,6 +121,36 @@ paint({hp:24.99},2,[false,true,false,false]);
 paint({hp:25},2,[true,false,false,false]);
 paint({hp:50.01},1,[false,false,false,false]);
 
+// Natural regen writes the HP width once per visible tenth, not once per frame.
+const regen=load('0');
+let widths=0,width;
+regen.hpBar.style={get width(){return width;},set width(v){widths++;width=v;},setProperty(){}};
+const bar=(hp,maxHp=100)=>{Object.assign(regen.P,{hp,maxHp});regen.tick();return parseFloat(width);};
+for(let i=0;i<54;i++){
+  const hp=95+i/60;
+  assert(Math.abs(bar(hp)-hp)<.101,'regen error at '+hp);
+}
+assert.equal(widths,10,'54 changing HP frames cross ten tenths');
+assert.equal(regen.hpNum.textContent,'96/100','the numeral still rounds up');
+for(const [hp,shown,max] of [[0,0],[.0001,.1],[.049,.1],[.151,.2],[24.99,25],[25,25],[50,50],[50.01,50],
+  [99.94,99.9],[99.999999,99.9],[100,100],[105,105],[100.04,100.04/100*100],[1,.1,5000],[2,66.7,3]])
+  assert.equal(bar(hp,max),shown,`width at ${hp}/${max||100}`);
+
+// Rally and damage still paint at once, and Focus reveal catches up on hidden regeneration.
+const live=load('0'),hp=live.hpBar;
+const painted=()=>[hp.style.width,hp.style['--rally'],live.hpNum.textContent];
+Object.assign(live.P,{hp:60,rally:10});live.tick();
+assert.deepEqual(painted(),['60%','70%','60/100']);
+Object.assign(live.P,{hp:60.01,rally:20});live.tick();
+assert.deepEqual(painted(),['60%','80%','61/100'],'rally and numeral move inside one width step');
+live.P.hp=20;live.tick();
+assert.equal(hp.style.width,'20%','damage paints on the next tick');
+live.click();
+for(let i=1;i<=60;i++){live.P.hp=20+i/60;live.tick();}
+assert.equal(hp.style.width,'20%','hidden bar is left alone');
+live.click();
+assert.deepEqual(painted(),['21%','41%','21/100']);
+
 // The caches mirror the DOM, so nothing else may clear or set these classes.
 for(const name of ['ringReady','parryReady','ctr','fin','chg'])
   assert.equal(src.split(`'${name}'`).length,2,name+' has one writer');
