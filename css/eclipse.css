@@ -3162,3 +3162,42 @@ body.r3d.catching.jarMoment #subs {
   #workStage {padding-inline:var(--sl,0px) var(--sr,0px)}
   #workStage #handWork {min-width:0;max-width:calc(100% - 110px);padding-inline:10px}
 }
+
+/* Give the title menu a full tap target and a visible keyboard cursor. */
+#start.eclipse #landing .menuList button {
+  min-height:44px!important;
+  overflow-wrap:anywhere;
+}
+#start.eclipse #landing .menuList button:focus-visible::before {content:none}
+#start.eclipse :is(button,summary,select,textarea):focus-visible,
+#pocketAccount :focus-visible,#options :focus-visible {
+  outline:2px solid #ffe0af!important;
+  outline-offset:-3px;
+}
+#options .optionToggle {
+  flex:none;display:grid;justify-items:center;gap:4px;
+  font:600 13px/1.25 system-ui;color:#e9e3d8;
+}
+#options .optionToggle input:focus-visible {outline-offset:3px}
+#options label {scroll-margin:8px}
+#options label:focus-within {background:#f1bf8b0e}
+body.largeText #options .optionToggle {font-size:16px}
+body.largeText #start.eclipse #landing .menuList :is(button,#editLook) {
+  font-size:15px!important;letter-spacing:.06em!important;line-height:1.2!important;
+}
+body.largeText #pocketAccount :is(p,button,input,select,label,[role=status],summary) {font-size:18px}
+body.contrast #start.eclipse #landing .menuList :is(button,#editLook),
+body.contrast #options label small,body.contrast #pocketAccount :is(p,label,button,[role=status],summary) {
+  color:white!important;
+}
+body.contrast #start.eclipse #landing .menuList {background:#08070ef0}
+body.contrast #options input:not(:checked) {border-color:#fff}
+#pocketAccount .travelerProfile select {height:44px}
+#pocketAccount .travelerProfile button {min-height:44px}
+@media (pointer:coarse) and (orientation:landscape) and (max-height:480px) {
+  #start.eclipse #landing header h1 {width:fit-content;margin-inline:auto}
+  #start.eclipse #landing #tapGo {min-height:44px!important}
+}
+@media (pointer:coarse) and (orientation:landscape) and (max-height:410px) {
+  #start.eclipse #landing footer {padding-inline:max(0px,calc(var(--menu-edge,0px) - 4vw))}
+}

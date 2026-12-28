@@ -72,7 +72,20 @@ const dirty = s => {
   return PHRASE.test(t) || t.split(/\s+/).some(badTok);
 };
 
-let ready,temporarySession=false;
+let ready,temporarySession=false,persistence;
+function keepLocal(auth){
+  // Focus, visibility and online can arrive together when iOS wakes up.
+  return persistence ||= (async()=>{
+    try{
+      await auth.setPersistence(window.firebase.auth.Auth.Persistence.LOCAL);
+      temporarySession=false;
+    }catch{
+      // Keep the active session. A transient storage failure can clear on resume.
+      temporarySession=true;
+    }
+    account.querySelector('.storageWarning').hidden=!temporarySession;
+  })().finally(()=>{persistence=null});
+}
 function connect() {
   return ready ||= libs('fb').then(async () => {
     const fb = window.firebase;
@@ -94,13 +107,7 @@ function connect() {
     // A prior tab-only login can otherwise carry its persistence into the
     // next sign-in. Finish the upgrade before enabling a provider button,
     // so Safari still opens the popup directly on the user's tap.
-    try{
-      await auth.setPersistence(fb.auth.Auth.Persistence.LOCAL);
-      temporarySession=false;
-    }catch{
-      // Keep a working in-memory login when browser storage is restricted.
-      temporarySession=true;
-    }
+    await keepLocal(auth);
     sessionChanged(auth.currentUser);
     auth.onAuthStateChanged(sessionChanged);
     return auth;
@@ -163,23 +170,60 @@ function sessionChanged(user){
   if(signedIn)write('sessionUsed',true);
   refreshAccountLabels();
 }
+// On WebKit, even opening and aborting a missing database can leave a
+// database behind. Only list names. Leave the actual store to Firebase.
+async function hasAuthStore(){
+  let timer;
+  try{
+    const stores=await Promise.race([indexedDB.databases(),
+      new Promise((_,reject)=>{timer=setTimeout(reject,3000,Error('Storage timed out'))})]);
+    return stores.some(db=>db.name==='firebaseLocalStorageDb');
+  }finally{clearTimeout(timer)}
+}
+// The app can close before a saved sign-in is reported back. Lift the sign-out
+// marker during an attempt. Restore it only after every overlapping attempt ends
+// with no user, and none failed in a way that could follow a saved session.
+let signIns=0,liftedSignOut=false,unsureSignIn=false;
+function beginSignIn(auth){
+  const previous=read('sessionUsed',null);
+  if(previous==='out')liftedSignOut=true;
+  if(previous==='out'||previous===null)write('sessionUsed',false);
+  signIns++;
+  return code=>{
+    if(!code&&auth.currentUser&&!auth.currentUser.isAnonymous){
+      // A player can sign in and close the title before game.js boots.
+      // Ask for durable site storage here too. Only the SDK owns the session.
+      try{navigator.storage?.persist?.().catch(()=>{})}catch{}
+      if(temporarySession)keepLocal(auth);
+    }
+    if(code&&!['auth/popup-closed-by-user','auth/popup-blocked','auth/user-cancelled','auth/cancelled-popup-request'].includes(code))unsureSignIn=true;
+    if(--signIns)return;
+    if(liftedSignOut&&!unsureSignIn&&!auth.currentUser&&read('sessionUsed',null)===false)write('sessionUsed','out');
+    liftedSignOut=unsureSignIn=false;
+  };
+}
 async function restorePocket(retry=true){
   if(ready)return;
   const used=read('sessionUsed',null);
   if(used==='out')return;
-  let restore=used===true;
-  // Anything else, including false left by older builds, checks storage.
+  // False means an interrupted attempt or a legacy missed restore.
+  // Check Firebase directly even if iOS reports an empty database list.
+  let restore=used===true||used===false,returning=false;
   try{
     // Older sessions may predate the hint. Only look for storage names.
-    if(!restore)restore=Object.keys(localStorage).some(k=>k.startsWith('firebase:authUser:'+FIREBASE.apiKey+':'));
+    if(!restore){
+      const keys=Object.keys(localStorage);
+      restore=keys.some(k=>k.startsWith('firebase:authUser:'+FIREBASE.apiKey+':'));
+      returning=keys.some(k=>k.startsWith('pocketrealms.save.'));
+    }
   }catch{}
   try{
-    if(!restore)restore=(await indexedDB.databases()).some(db=>db.name==='firebaseLocalStorageDb');
+    if(!restore)restore=await hasAuthStore();
   }catch{
-    // Storage cannot be listed: false still means this player loaded sign-in before.
-    restore=used===false;
+    // Also check pre-hint journeys when database listing is unavailable.
+    restore=returning;
   }
-  if(!restore||ready)return;
+  if(!restore||ready||read('sessionUsed',null)==='out')return;
   checking=true;refreshAccountLabels();
   try{await connect()}
   catch{
@@ -196,7 +240,11 @@ async function restorePocket(retry=true){
 }
 async function resumeAccount(){
   if(!ready)return restorePocket();
-  try{const auth=await ready;sessionChanged(auth.currentUser);}
+  try{
+    const auth=await ready;
+    if(temporarySession)await keepLocal(auth);
+    sessionChanged(auth.currentUser);
+  }
   catch{ /* The Account button offers another connection attempt. */ }
 }
 window.addEventListener('online',()=>{
@@ -220,7 +268,7 @@ account.innerHTML=`
   <button class="dismiss" aria-label="Close account" autofocus>×</button>
   <small>✦ &nbsp; POCKET REALMS</small><h2 id="pocketHeading">Your account</h2>
   <div role="status" aria-live="polite"></div>
-  <p class="storageWarning" hidden>Storage is restricted. You may need to sign in again after closing the game.</p>
+  <p class="storageWarning" role="alert" hidden>Storage is restricted. You may need to sign in again after closing the game.</p>
   <form class="travelerProfile" hidden>
     <div class="profileHeading"><img width="54" height="64" alt=""><label>Traveler name<input name="traveler" maxlength="24" required autocomplete="off"></label></div>
     <label>Portrait<select name="portrait"></select></label>
@@ -317,7 +365,6 @@ export async function openAccount(){
   try{
     const auth=await connect();
     if(!active())return;
-    account.querySelector('.storageWarning').hidden=!temporarySession;
     const show=user=>{
       if(!active())return;
       ++attempt;clearTimeout(timer);busy(false);
@@ -377,6 +424,8 @@ export async function openAccount(){
         }
         const id=++attempt;
         busy(true);
+        const settle=method&&beginSignIn(auth);
+        let code;
         status.textContent=method?'Finish in the '+method+' window, then return here.':'Signing out…';
         timer=setTimeout(()=>{
           if(active() && id===attempt){
@@ -403,6 +452,7 @@ export async function openAccount(){
           // even when Firebase does not fire another auth state event.
           if(active() && id===attempt)show(auth.currentUser);
         }catch(e){
+          code=e?.code||'unknown';
           if(active() && id===attempt){
             clearTimeout(timer);
             if(auth.currentUser!==user)return show(auth.currentUser);
@@ -410,7 +460,7 @@ export async function openAccount(){
             status.textContent=errorText(e);
             busy(false);
           }
-        }
+        }finally{if(settle)settle(code)}
       };
       if(appleTouch && location.origin==='https://eddyarriaga00.github.io' && !signed){
         loadGoogleIdentity().then(identity=>{
@@ -420,6 +470,8 @@ export async function openAccount(){
             auto_select:false,
             callback:async response=>{
               if(!response.credential||auth.currentUser!==user)return;
+              const settle=beginSignIn(auth);
+              let code;
               try{
                 if(active())status.textContent='Connecting your Google account…';
                 const credential=window.firebase.auth.GoogleAuthProvider.credential(response.credential);
@@ -427,8 +479,9 @@ export async function openAccount(){
                 sessionChanged(auth.currentUser);
                 if(active())show(auth.currentUser);
               }catch(error){
+                code=error?.code||'unknown';
                 if(active()){status.textContent=errorText(error);help.open=true}
-              }
+              }finally{settle(code)}
             }
           });
           identityButton.hidden=false;
@@ -463,7 +516,9 @@ export async function openAccount(){
     off=()=>{unsubscribe();window.removeEventListener('focus',resume);document.removeEventListener('visibilitychange',resume)};
   }catch(e){
     if(!active())return;
-    status.textContent=errorText(e);
+    status.textContent=read('sessionUsed',null)===true
+      ?'Couldn’t verify your saved sign-in. Check your connection, then tap Retry.'
+      :errorText(e);
     google.hidden=google.disabled=false;
     google.textContent='Retry';
     google.onclick=openAccount;

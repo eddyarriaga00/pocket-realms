@@ -29,7 +29,7 @@ export function installOptions(settings, version, persist, sound) {
   const title = dialog.querySelector('h2');
   const current = version.split(' ')[1];
   const seenKey = 'pocketrealms.readUpdates';
-  let fetched, onChange;
+  let fetched, onChange, opener;
   function apply() {
     for (const key of ['largeText','contrast','reduceMotion','quietHUD','calm','tapSight'])
       document.body.classList.toggle(key, !!settings[key]);
@@ -49,13 +49,15 @@ export function installOptions(settings, version, persist, sound) {
     const form = document.createElement('div');
     form.innerHTML = fields.map(([group,rows]) =>
       `<fieldset><legend>${group}</legend>${rows.map(([key,name,hint])=>
-        `<label><span><b>${name}</b><small>${hint}</small></span>
-          <input type="checkbox" role="switch" name="${key}" ${settings[key]?'checked':''} aria-label="${name}"></label>`
+        `<label><span><b>${name}</b><small id="hint-${key}">${hint}</small></span>
+          <span class="optionToggle"><input type="checkbox" role="switch" aria-describedby="hint-${key}" name="${key}" ${settings[key]?'checked':''} aria-label="${name}">
+            <span aria-hidden="true">${settings[key]?'On':'Off'}</span></span></label>`
       ).join('')}</fieldset>`
     ).join('') + '<p role="status">Changes apply immediately to all save slots on this device.</p>';
     form.onchange = e => {
       const input = e.target;
       settings[input.name] = input.checked;
+      input.nextElementSibling.textContent = input.checked ? 'On' : 'Off';
       sound?.('menuTap');
       apply();
       form.querySelector('[role=status]').textContent = persist() ? 'Saved for all slots on this device.' : 'Applied for this session. Storage is unavailable.';
@@ -124,6 +126,7 @@ export function installOptions(settings, version, persist, sound) {
   document.addEventListener('click',e=>{
     const button = e.target.closest('[data-options]');
     if (!button || dialog.open) return;
+    opener = button;
     const updates = button.dataset.options === 'news';
     title.textContent = updates ? 'What’s new' : 'Accessibility';
     dialog.showModal();
@@ -136,7 +139,13 @@ export function installOptions(settings, version, persist, sound) {
   dialog.addEventListener('click',e=>{
     if(e.target.closest('summary')||content.contains(e.target.closest('button')))sound?.('menuTab');
   });
-  dialog.addEventListener('close',()=>{ if (!dialog.open) {content.replaceChildren();sound?.('menuBack')} });
+  dialog.addEventListener('close',()=>{
+    if (dialog.open) return;
+    content.replaceChildren();
+    sound?.('menuBack');
+    if (opener?.isConnected && !document.querySelector('dialog[open]')) opener.focus({preventScroll:true});
+    opener = null;
+  });
   // Keep native Escape, Space and tab navigation out of gameplay key bindings.
   for (const event of ['keydown','keyup']) window.addEventListener(event,e=>{
     if (dialog.open) e.stopImmediatePropagation();

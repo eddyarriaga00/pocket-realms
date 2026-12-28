@@ -70,9 +70,16 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
     }
     const hero = d => HEROES[+d?.look?.avatar] ? +d.look.avatar : 1;
     function show(id) {
+      const from = menu.dataset.page;
       for (const section of menu.querySelectorAll(":scope > section")) section.hidden = section.id !== id;
       menu.dataset.page = id;
-      $('#' + id).scrollTop = 0;
+      const page = $('#' + id);
+      page.scrollTop = 0;
+      // Preserve the keyboard's place when switching between menu pages.
+      if (!from || from === id || menu.classList.contains('gated')) return;
+      const back = from === 'creator' && !$('#editLook').hidden ? '#editLook'
+        : from === 'saves' ? '#bSaves' : from === 'helpPop' ? '#bHelp' : '#tapGo';
+      (id === 'landing' ? $(back) : page.querySelector('nav button'))?.focus();
     }
     const opening=document.createElement('select');
     opening.id='storyStart';
@@ -227,7 +234,6 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
       const snapshot=selectedSource;
       selectedSource=null;
       choice.slotCurrent=()=>source(choice.slot)===snapshot;
-      input.blur();
       menu.classList.remove('on');
       const scene = wardStart(choice.opening)?'ward':chapterFor(saved), place = places[scene];
       $('#boot').dataset.scene = scene;
@@ -243,10 +249,24 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
       $('#tapGo').after(list); }
     /* Touch to begin: the first touch wakes the sound, the title theme comes in, and the menu rises. */
     const q = new URLSearchParams(location.search);
-    const begin = () => { try { const woke = unlock(); music('title'); Promise.resolve(woke).then(() => sfx('menuWake')); } catch {} menu.classList.remove('gated'); menu.classList.add('risen'); $('#titleGate')?.remove(); removeEventListener('keydown', begin); };
+    const begin = event => {
+      if (event.type === 'keydown') {
+        if (event.repeat || event.metaKey || event.ctrlKey || event.altKey ||
+            !['Enter',' '].includes(event.key) || document.querySelector('dialog[open]')) return;
+        event.preventDefault();
+      }
+      try { const woke = unlock(); music('title'); Promise.resolve(woke).then(() => sfx('menuWake')); } catch {}
+      menu.classList.remove('gated');
+      menu.classList.add('risen');
+      $('#titleGate')?.remove();
+      $('#landing').inert = false;
+      removeEventListener('keydown', begin);
+      if (!event.detail) $('#tapGo').focus({preventScroll:true});
+    };
     if (q.has('gate') || !(navigator.webdriver || q.has('nogate'))) {
       const gate = document.createElement('button'); gate.id = 'titleGate'; gate.type = 'button';
       gate.innerHTML = '<span>Every road must carry a stranger home</span><b>Touch to begin</b>';
+      $('#landing').inert = true;
       menu.append(gate); menu.classList.add('gated'); gate.onclick = begin; addEventListener('keydown', begin);
     } else menu.addEventListener('pointerdown', () => { try { unlock(); music('title'); } catch {} }, { once: true });
     // Capture: name the button before its own handler changes the page under it.
@@ -267,7 +287,6 @@ export function chooseJourney(initial, slotKey, vault, version, floors, blades) 
     $('#enter').onclick = launch;
     $('#shuffle').onclick = () => select((avatar + Math.floor(Math.random()*5)) % 6 + 1);
     $('#pickBack').onclick = () => home(slot);
-    input.onkeydown = e => { if (e.key === 'Enter') input.blur(); };
     $('#bHelp').onclick = () => {
       const f=saved?.stats?.lostForest;
       const key=f?.child&&!f.child.done?'child':f?.age===12?'canon':f?'age'+f.age:opening.value;
