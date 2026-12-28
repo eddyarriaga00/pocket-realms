@@ -10959,13 +10959,16 @@ function hud(dt) {
   artBtns.forEach((b, i) => {
     const id = P.slots[i], A = ARTS[id], locked = !artOpen(A), cd = P.cd[id];
     if (b.dataset.art !== id) { b.dataset.art = id; b.querySelector('span').textContent = ART_ICON[id]; b.style.setProperty('--ac', UI_AC[id] || A.col); b.setAttribute('aria-label', `Skill ${i + 1}: ${A.name}`); }
-    b.classList.toggle('locked', locked); b.classList.toggle('ready', !locked && cd <= 0);
+    // A countdown can read the same as the slot number, so classes follow state, never label text.
+    const state = locked ? 'locked' : cd > 0 ? 'cool' : 'ready';
+    if (b._state !== state) { b._state = state; for (const c of ['locked', 'ready', 'cool']) b.classList.toggle(c, c === state); }
     const fraction=locked?-1:cd/A.cd;
     if(b._cooldown!==fraction){
       b._cooldown=fraction;
       b.style.setProperty('--cd',locked?'0%':(fraction*100).toFixed(1)+'%');
     }
-    const lab = !locked && cd > 0 ? String(Math.ceil(cd)) : String(i + 1), em = b._em?.parentNode === b ? b._em : (b._em = b.querySelector('em')); if (em.textContent !== lab) { em.textContent = lab; b.classList.toggle('cool', cd > 0 && !locked); }
+    const lab = state === 'cool' ? String(Math.ceil(cd)) : String(i + 1), em = b._em?.parentNode === b ? b._em : (b._em = b.querySelector('em'));
+    if (em.textContent !== lab) em.textContent = lab;
   });
   const xpBar=hudNodes.xpBar;
   if(xpBar._xp!==P.xp || xpBar._level!==P.lvl){
@@ -13088,6 +13091,19 @@ function recoverStoryPosition(f){
   }
   return false;
 }
+// A missing skill used to interrupt every HUD frame on an old journey.
+// Reserve valid positions first so a repair never displaces a later choice.
+function restoreArtSlots(saved,defaults) {
+  if (!Array.isArray(saved)) return defaults;
+  const slots = defaults.map((_,i) => {
+    const id = saved[i];
+    return typeof id === 'string' && Object.hasOwn(ARTS,id) ? id : null;
+  });
+  for (let i=0;i<slots.length;i++) {
+    if (!slots[i]) slots[i] = defaults.find(id => !slots.includes(id));
+  }
+  return slots;
+}
 let resumeCellarQuestion=false;
 function load() {
   try {
@@ -13102,7 +13118,7 @@ function load() {
     Object.assign(P, { name: s.name, scarf: s.scarf || P.scarf, look: s.look || { ...P.look, scarf: s.scarf || P.look.scarf },
       ...restoreProgress(s, FLOOR, P, BLADE_DMG.length-1), inv: { ...s.inv },
       cloak: !!s.cloak, pick: !!s.pick, plate: !!s.plate, lvl: s.lvl || 1, xp: s.xp || 0, quest: s.quest || 0, feats: s.feats || {},
-      slots: Array.isArray(s.slots) && s.slots.length === 3 ? s.slots : P.slots });
+      slots: restoreArtSlots(s.slots,P.slots) });
     Object.assign(P.stats, s.stats || {}); P.stats.got = { ...s.stats?.got };
     restoreSupplies(P, ITEMS, kitIds);
     restoreFieldGear(P.stats, TRINKETS, RARITY);
