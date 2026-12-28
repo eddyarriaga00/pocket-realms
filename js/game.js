@@ -76,6 +76,7 @@ import {fieldTip,saveAdvice,guideMemory,returnLandmark} from './eclipse/field-gu
 import {pauseMenu} from './eclipse/pause-menu.js';
 import {heroAge,heroIcon,ageLabel} from './eclipse/growth.js';
 import {deskGift,winterReply} from './eclipse/winter-memories.js';
+import {watchClearBand} from './r3d/first-meal.js';
 import {stations as forestStations,available as winterAvailable,restoreWinter,winterGoal,winterNotes,winterSupplies,useWinterSupply,supplyHealth,updateProvisionCard,basketPending,provisionAmount,advanceWinter,winterComplete} from './eclipse/winter.js';
 import {keepers,nearKeeper,meetKeeper,keeperNotes,guardReady,courier} from './eclipse/keepers.js';
 import {openIntro} from './eclipse/intro.js';
@@ -15747,6 +15748,17 @@ function firstMeal(){
     speaker.talking=index===0;
     shot.at.x=room.x+cx;shot.at.y=room.y+cz;
     Object.assign(shot,{id:'first-meal-'+index,y,yaw,pitch,dist,fitAspect:index===1&&room.L.deskGift ? .81 : 0});
+    // Hardcore keeps its authored lens. It has no study sketch either.
+    if(!room.L.studySketch)return;
+    const you=['You',x,z],amelia=['Amelia',ax,az],gift=room.L.deskGift;
+    shot.faces=index?[you,amelia]:[you,...actors.filter(a=>a.name==='Lily'||a.name==='Leo').map(a=>[a.name,a.x,a.z])];
+    shot.props=[
+      [[6.7,.85,5.7]], // Leo's bent spoon
+      [[9.98,.96,7.76],[10.84,.96,7.76], // notes, then the earned rolls
+        ...(gift==='share'?[[9.78,.9,7.65],[11.04,.9,7.65]]:gift==='both'?[[9.44,.9,7.78],[9.74,.9,7.78]]:[])],
+      [[3.6,1.14,7.86],[3.6,1.3,7.86]] // the linen basket
+    ][index];
+    watchClearBand(shot,document.getElementById('forestScene'));
   }};
 }
 function arlenScene(stop){
@@ -16419,8 +16431,8 @@ const G3 = {
       return movingShot(shot,(performance.now()-visit.pageStart)/1000,this.gentle);
     }
     const sc=this.directedView;
-    const page=document.getElementById('forestScene');
     if(sc?.action==='firstMeal')return sc;
+    const page=document.getElementById('forestScene');
     if(sc?.memory||sc?.bolt||sc?.action==='supper'||sc?.action==='jarSong'||sc?.action==='burr'||sc?.action==='arrival'||sc?.action==='cart'||sc?.action==='splint'||sc?.action==='steady')return sc;
     if(sc?.id==='door-bell'||sc?.id==='tie-thread'||sc?.id==='falling-house'||sc?.id==='cine-birches'||sc?.id==='last-seal'||sc?.id==='birch-return'||!sc||!page?.dataset.shot||STUDIO||globalThis.__camOverride)return sc;
     const seconds=sc.elapsed??(sc.action==='ferry'||sc.action==='stitches'

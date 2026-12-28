@@ -1,4 +1,5 @@
 import {makeCarving} from './carving.js';
+import {firstMealPoints,fitFirstMeal,releaseFirstMeal} from './first-meal.js';
 import {bindTouchLook,makeStickFollow} from './touch-look.js';
 import {sillFall,sillWeight} from '../eclipse/director.js';
 import {roseCourt} from './cinderfall.js';
@@ -2993,7 +2994,7 @@ export async function createR3D(G) {
     }
   }
   /* ---------- people ---------- */
-  const chars = new Map(), nearPeople = api.nearPeople = []; let frame = 0;
+  const chars = new Map(), nearPeople = api.nearPeople = []; let frame = 0, mealFit = null;
   // Three updates world matrices before this hook, then culls the shadow
   // and color passes. Use the very same pose for both.
   scene.onBeforeRender = () => {
@@ -7904,6 +7905,22 @@ export async function createR3D(G) {
       look=frameKeepsake(camera,talkAim,keepsakeOrigin.set(room.x,WL+.04,room.y),storyCamera,G.gentle,winterPlace());
     }
     camera.lookAt(look); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
+    if(storyCamera?.action==='firstMeal'&&storyCamera.band&&G.room){
+      // Lock the composition between page turns and layout changes. Breathing
+      // and talking should move the actors without moving the entire room.
+      const {faces,band}=storyCamera,h=G.viewportHeight,hero=chars.get(G.P)?.ch;
+      if(!mealFit||mealFit.faces!==faces||mealFit.band!==band||mealFit.hero!==hero||
+         mealFit.h!==h||mealFit.aspect!==camera.aspect||mealFit.fov!==camera.fov){
+        const points=firstMealPoints(storyCamera,G.room,WL+.04,name=>{
+          const bone=(name==='You'?hero:chars.get(houseCast[name])?.ch)?.bones['DEF-head'];
+          return bone?.getWorldPosition(new T.Vector3());
+        },(x,y,z)=>new T.Vector3(x,y,z));
+        fitFirstMeal(camera,points,{top:band.top/h,bottom:band.bottom/h},faces.length*2);
+        mealFit={faces,band,hero,h,aspect:camera.aspect,fov:camera.fov};
+      }
+    }else if(mealFit){
+      mealFit=null;releaseFirstMeal(camera);
+    }
     // The shore, stable and ford share the same reflected sky. Set the
     // near light by shot, without changing the mobile light count.
     const outdoorFill=storyCamera?.action==='keepsakeChoice'?1.92:

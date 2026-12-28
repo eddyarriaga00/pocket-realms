@@ -34,6 +34,25 @@ const portrait={width:435,height:640},landscape={width:640,height:435};
     await p.waitForTimeout(580);
     await p.screenshot({path:process.env.SHOTS+'/arlen-'+id+'.jpg',quality:90});
   };
+  // Use live, posed heads and actual wrapped captions. Allow the new lens
+  // and text layout to settle after rotation or a cold reload at the desk.
+  const deskInView=()=>p.waitForFunction(width=>{
+    const {camera,chars}=__r3;
+    if(innerWidth!==width||!camera.view?.enabled)return false;
+    const top=document.querySelector('#forestScene p').getBoundingClientRect().bottom;
+    const bottom=document.querySelector('#forestScene footer').getBoundingClientRect().top;
+    const clear=new Set();
+    for(const [a,{ch}] of chars){
+      const name=a===__game.P?'You':a.name;
+      if((name!=='You'&&name!=='Amelia')||!ch?.root.visible)continue;
+      const head=ch.bones['DEF-head'];
+      if(!head)continue;
+      const pos=head.getWorldPosition(head.position.clone()).project(camera);
+      const y=(1-pos.y)*innerHeight/2;
+      if(Math.abs(pos.x)<1&&Math.abs(pos.z)<1&&y>top+24&&y<bottom-10)clear.add(name);
+    }
+    return clear.size===2;
+  },p.viewportSize().width);
   const at=(x,y)=>p.evaluate(([x,y])=>{Object.assign(__game.P,{x:x*16,y:y*16,swim:false})},[x,y]);
   const use=text=>p.locator('#bUse,#useMore button').filter({hasText:text}).first().tap();
   const next=()=>p.tap('#forestScene footer button:only-child');
@@ -110,12 +129,12 @@ const portrait={width:435,height:640},landscape={width:640,height:435};
     if(winter)await line(bread);
     await p.setViewportSize(landscape);
     assert.ok(await p.evaluate(g=>!!__r3.scene.getObjectByName('Amelia’s bridge · '+g),winter||'notes'));
-    await shot('wide-desk');
+    await deskInView();await shot('wide-desk');
     await p.setViewportSize(portrait);
     await p.reload();await start();
     await line(/crate/i);
     assert.equal(await p.evaluate(()=>__game.room.chapter),'washHome');
-    await shot('desk');
+    await deskInView();await shot('desk');
     assert.deepEqual(await checkpoint(),['song','teach','raise','straps',{Daniel:1,Elena:1,Lily:1},7,0]);
     if(winter)await line(bread);
     await next();await line(/infirmary/);
@@ -125,6 +144,7 @@ const portrait={width:435,height:640},landscape={width:640,height:435};
     await next();
     await p.waitForSelector('#quest:has-text("linen")');
     assert.deepEqual(await p.evaluate(()=>[__game.room.inside,__game.P.x/16,__game.P.y/16]),[false,414.5,196.5]);
+    await p.waitForFunction(()=>__r3.camera.zoom===1&&!__r3.camera.view?.enabled);
     assert.deepEqual(errors,[]);
     console.log('Splint, cart, ward detour, shelter, supper and three reloads passed');
   }catch(e){
