@@ -934,7 +934,22 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
         state.dawn&&state.age===12&&state.step===8?'Guide Daniel':
         state.dawn&&state.age===12&&state.step===9?'Enter the settlement':
         state.dawn&&state.step===21?(state.publicExam?'Release the key':'Open the letter'):state.dawn&&state.step===15?'Practice with Amelia':action;
-      if(state.line===0&&Object.hasOwn(actions,part.id)&&(part.id!=='dispatch'||part.evidence)){
+      const linen=direction.roomShot?.linen;
+      if(linen&&state.line===part.lines.length-1){
+        // Stay on the line while the two of them lift. Nothing is saved until
+        // they have, so a reload simply offers the handle again.
+        button(prompt,()=>{
+          if(linen.take)return;
+          const take=linen.take={visibleTime:0,pageStart:performance.now()};
+          el('footer button').disabled=true;
+          const lift=()=>{
+            if(!active())return;
+            if(sceneSeconds(take)<(gentle?.9:1.7))return requestAnimationFrame(lift);
+            advance();
+          };
+          requestAnimationFrame(lift);
+        });
+      }else if(state.line===0&&Object.hasOwn(actions,part.id)&&(part.id!=='dispatch'||part.evidence)){
         button(actions[part.id],()=>fieldwork(part,advance));
       }else button(state.line===part.lines.length-1?prompt:part.id==='waymark'?'Turn it over':state.step===1&&state.line===1?'Listen':closeup&&state.step===1?'Take the bell':'Continue',advance);
     }

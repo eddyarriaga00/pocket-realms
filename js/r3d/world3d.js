@@ -1,5 +1,5 @@
 import {makeCarving} from './carving.js';
-import {firstMealPoints,fitFirstMeal,releaseFirstMeal,mealSpoonOffset} from './first-meal.js';
+import {linenHeading,firstMealPoints,fitFirstMeal,releaseFirstMeal,mealSpoonOffset} from './first-meal.js';
 import {bindTouchLook,makeStickFollow} from './touch-look.js';
 import {sillFall,sillWeight} from '../eclipse/director.js';
 import {roseCourt} from './cinderfall.js';
@@ -22,7 +22,7 @@ import {railAction,drinkBeat} from './rail-action.js';
 import {makeLace,advanceLace,performLace,SEAT} from './lamp-lace.js';
 import {ford,deckLift} from '../eclipse/ford.js';
 import {waysideTea} from './wayside-tea.js';
-import {walkingPitcher} from './laundry.js';
+import {walkingPitcher,performLinen} from './laundry.js';
 import {makeWardArrival} from './ward-arrival.js';
 import {frameAdmission,makeAdmission} from './admission.js';
 import {frameSupper,performSupper} from './supper.js';
@@ -4850,6 +4850,8 @@ export async function createR3D(G) {
       const v=G.room,h=v?.L?.house;
       if(collegeShot?.action==='winterCare'||collegeShot?.action==='supper')return;
       if(h)for(const a of h.people){
+        // The shared basket poses Amelia with the hero.
+        if(collegeShot?.linen&&a.name==='Amelia')continue;
         const actor=houseCast[a.name],x=(v.x+a.x)*TS,y=(v.y+a.z)*TS;
         if(h.lastSeal&&h.sealPose){lastVigil(actor,x,y,dt,h,h.sealPose,v);continue}
         const greet=!h.lastSeal&&keeperPet&&a.name==='Elias';
@@ -5293,7 +5295,9 @@ export async function createR3D(G) {
       lampHand=action.keeper.bones['DEF-handL'];
       laceHero=action.hero;
     }
-    const me = laceHero?laceHero:collegeShot?.action==='stoolWedge'&&roomFx?
+    const me = laceHero?laceHero:collegeShot?.linen&&G.room&&roomFx?.g.userData.linenBasket?
+      performLinen(collegeShot,roomFx,person,P,pl,houseCast,dt,TS,G.gentle):
+      collegeShot?.action==='stoolWedge'&&roomFx?
       performWedge(collegeShot,roomFx,person,P,pl,elias,dt,TS):
       shot?.spread?person(P,pl,P.x,P.y,0,dt,{
       snap:40,still:true,unarmedScene:true,weapon:'fist',weaponStep:shot.bundle==='bell'?0:3,
@@ -7305,6 +7309,10 @@ export async function createR3D(G) {
       cam.pitch=building ? .34 : .31;
       // A climb leaves with the hero's heading, even without a landing shot.
       if(leavingWindow)api.stage(P.angle,true,.31);
+      else if(!space&&collegeShot?.linen?.take){
+        const lens=linenHeading(P.stats.lostForest,px,pz);
+        if(lens!=null)api.stage(lens,true,.31);
+      }
       camLift=cineK=0;cineN=null;
       clearance.reset();
     }

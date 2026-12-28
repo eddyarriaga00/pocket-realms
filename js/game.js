@@ -76,7 +76,7 @@ import {fieldTip,saveAdvice,guideMemory,returnLandmark,buttonLandmark,pauseDismo
 import {pauseMenu} from './eclipse/pause-menu.js';
 import {heroAge,heroIcon,ageLabel} from './eclipse/growth.js';
 import {deskGift,winterReply} from './eclipse/winter-memories.js';
-import {watchClearBand} from './r3d/first-meal.js';
+import {watchClearBand,linenHeading} from './r3d/first-meal.js';
 import {stations as forestStations,available as winterAvailable,restoreWinter,winterGoal,winterButtons,WINTER_REACH,winterResumeStand,winterNotes,winterSupplies,useWinterSupply,supplyHealth,updateProvisionCard,basketPending,provisionAmount,advanceWinter,winterComplete} from './eclipse/winter.js';
 import {keepers,nearKeeper,meetKeeper,keeperNotes,guardReady,courier} from './eclipse/keepers.js';
 import {openIntro} from './eclipse/intro.js';
@@ -15704,7 +15704,8 @@ function stagingTick(dt){
   const angle=headingFor(x,y,mark,route,clear);
   if(angle==null)return;
   P.angle=angle;P.face=faceAngle(angle);
-  r3?.stage?.(angle,due.placed,childActive()&&childBeat()?.hunter ? .28 : .34);
+  const lens=goal.id==='linen'?linenHeading(P.stats.lostForest,x,y):null;
+  r3?.stage?.(lens??angle,due.placed,childActive()&&childBeat()?.hunter ? .28 : .34);
 }
 // The cutaway borrows the real room. Checkpoints keep ROOM.out so reopening
 // on any page reconstructs the same shot from the original doorway.
@@ -15871,7 +15872,10 @@ function firstMeal(){
   P.vx=P.vy=0;P.moving=false;
   return {roomShot:shot,onPage(index){
     // Hero, Amelia and camera positions in the room's local coordinates.
-    const [x,z,ax,az,cx,cz,y,yaw,pitch,dist]=[
+    // Both kneel to the basket on the boards, one at each handle.
+    const linen=index===2&&room.L.studySketch;
+    shot.linen=linen?{t:0}:null;
+    const [x,z,ax,az,cx,cz,y,yaw,pitch,dist]=linen?[5.63,7,4.27,7,4.95,7,1.05,.16,.42,2.9]:[
       [7.2,6.42,8.24,6.43,7.02,4.62,1.29,.09,.48,3.35],
       [9.39,6.51,10.63,6.48,room.L.deskGift?10.31:10.1,6.88,1.23,-.1,.34,2.81],
       [4.43,7.68,3.59,6.73,3.78,7.44,1.26,.48,.4,2.73]
@@ -15890,7 +15894,8 @@ function firstMeal(){
       [[6.7,.85,5.7]], // Leo's bent spoon
       [[9.98,.96,7.76],[10.84,.96,7.76], // notes, then the earned rolls
         ...(gift==='share'?[[9.78,.9,7.65],[11.04,.9,7.65]]:gift==='both'?[[9.44,.9,7.78],[9.74,.9,7.78]]:[])],
-      [[3.6,1.14,7.86],[3.6,1.3,7.86]] // the linen basket
+      // The linen basket, from the boards to the carry, and room to stand.
+      [[4.59,.34,7],[5.31,.34,7],[4.59,.84,7],[5.31,.84,7],[4.27,1.4,7],[5.63,1.3,7]]
     ][index];
     watchClearBand(shot,document.getElementById('forestScene'));
   }};

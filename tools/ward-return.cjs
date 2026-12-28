@@ -93,6 +93,8 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
           await p.tap('#forestScene footer button');
           await p.waitForFunction(()=>__r3.scene.getObjectByName('washHome')?.getObjectByName('Washhouse basket'));
           await p.tap('#forestScene footer button');
+          // The pair finish their lift before the door.
+          await p.waitForFunction(()=>!__game.room.inside);
           assert.equal(await p.evaluate(()=>__game.room.inside),false);
           await quest('Sort the linen with Amelia');
         }

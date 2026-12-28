@@ -572,6 +572,7 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
         basket.scale.setScalar(1.89);
         basket.position.set(x+.52,1.137,z);
         g.add(basket);
+        g.userData.linenBasket=basket;
       }
       for(const s of [-1,1]){
         const u=x+s*.52;

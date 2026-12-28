@@ -145,6 +145,8 @@ const portrait={width:435,height:640},landscape={width:640,height:435};
     await shot('linen');
     assert.ok(await p.evaluate(()=>!!__r3.scene.getObjectByName('Washhouse basket')));
     await next();
+    // The pair finish their lift before the door.
+    await p.waitForFunction(()=>!__game.room.inside);
     await p.waitForSelector('#quest:has-text("linen")');
     assert.deepEqual(await p.evaluate(()=>[__game.room.inside,__game.P.x/16,__game.P.y/16]),[false,414.5,196.5]);
     await p.waitForFunction(()=>__r3.camera.zoom===1&&!__r3.camera.view?.enabled);

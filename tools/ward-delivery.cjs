@@ -46,9 +46,14 @@ async function run(browser,route){
       const point=(x,y,z)=>camera.position.clone().set(x,y,z);
       const g=prop('First delivery'),errors=[];
       const match=(name,side,mesh,x,y,z)=>errors.push(+palm(name,side).distanceTo(prop(mesh).localToWorld(point(x,y,z))).toFixed(3));
-      if(!g?.visible)throw Error('Lost the delivery shot');
+      // The first morning stays indoors. Every later delivery is outdoors.
+      const indoor=__game.room.chapter==='washHome'&&p.stats.lostForest.step===10&&d.pageIndex===2;
+      if(indoor?g?.visible:!g?.visible)throw Error('Wrong delivery staging');
       const pitcher='Fever ward pitcher';
-      if(prop('Fever cot')?.visible){
+      if(indoor){
+        match('Amelia','R','Washhouse basket',-.19,0,0);
+        match('hero','L','Washhouse basket',.19,0,0);
+      }else if(prop('Fever cot')?.visible){
         if(!rigs.Patient||prop('Water for the infirmary')?.visible)throw Error('Wrong bedside cast or duplicate jug');
         if(d.pageIndex===0){
           for(const [side,sign] of [['R',-1],['L',1]]){
@@ -85,13 +90,103 @@ async function run(browser,route){
     },{id,seconds});
     const who=stage==='pour'?(id.startsWith('0')?'The boy':'Elena'):stage==='pump'?'Leo':stage==='clinic'&&id.startsWith('0')?'Elena':'Amelia';
     assert.equal(sample.name.toLowerCase(),(expectedSpeaker||who).toLowerCase());
-    assert.equal(sample.top<.36,focus,route+' '+id+' '+sample.top);
+    // The same top subtitles in both HUD modes throughout the delivery.
+    assert.ok(sample.top<.36,route+' '+id+' '+sample.top);
     assert.ok(sample.gaps.every(n=>n<.025),route+' '+id+' '+sample.gaps);
     if(stage==='clinic'&&id.startsWith('1'))assert.match(sample.text,focus?/sums/:/bridge/);
     await shot(id);
   }
+  // One handle each on the page, then a mutual lift on the single tap.
+  async function firstLoad(){
+    const basket=()=>page.evaluate(()=>{
+      const b=__r3.scene.getObjectByName('washHome')?.getObjectByName('Washhouse basket');
+      return b?.position.y;
+    });
+    const rest=()=>page.waitForFunction(()=>{
+      const b=window.__r3?.scene.getObjectByName('washHome')?.getObjectByName('Washhouse basket');
+      return b&&Math.abs(b.position.y-.34)<.001;
+    });
+    const button=page.locator('#forestScene footer button');
+    await rest();
+    if(mode!=='fast'){
+      await page.waitForTimeout(1800);
+      for(const [id,size] of [['tall',portrait],['wide',landscape]]){
+        await page.setViewportSize(size);await inspect(id,.8);
+      }
+      assert.ok(Math.abs(await basket()-.34)<.001,'Lifted before the tap');
+    }
+    assert.match(await button.innerText(),/take the basket/i);
+    await button.tap();
+    assert.equal(await button.isDisabled(),true);
+    await button.tap({force:true});
+    if(!mode){
+      // Close the app mid-lift. The same line offers the handle again.
+      await page.waitForFunction(()=>{
+        const y=__r3.scene.getObjectByName('washHome').getObjectByName('Washhouse basket').position.y;
+        return y>.4&&!!document.querySelector('#forestScene');
+      });
+      await page.reload();await start();await rest();
+      assert.equal(await page.evaluate(()=>__game.P.stats.lostForest.step),10);
+      await button.tap();
+    }
+    // Read the raised basket in one frame, before the line closes itself.
+    const lifted=await (await page.waitForFunction(()=>{
+      const {scene,chars,camera}=__r3;
+      const b=scene.getObjectByName('washHome').getObjectByName('Washhouse basket');
+      const d=document.querySelector('#forestScene');
+      if(!d||b.position.y<.819)return false;
+      const gap=(name,side,x)=>{
+        const ch=[...chars].find(([a,c])=>c.ch.root.visible&&(a===__game.P?'hero':a.name)===name)[1].ch;
+        return ch.bones['DEF-hand'+side].localToWorld(camera.position.clone().set(0,.09,.02))
+          .distanceTo(b.localToWorld(camera.position.clone().set(x,0,0)));
+      };
+      return {gaps:[gap('Amelia','R',-.19),gap('hero','L',.19)],
+        top:d.querySelector('p').getBoundingClientRect().top/innerHeight};
+    })).jsonValue();
+    assert.ok(lifted.gaps.every(n=>n<.025),route+' lift '+lifted.gaps);
+    assert.ok(lifted.top<.36,route+' lift '+lifted.top);
+    await shot('lifted');
+    await page.waitForFunction(()=>!__game.room.inside);
+    // Catch a sweep through the wall even if the view settles correctly later.
+    const street=await page.evaluate(async()=>{
+      const c=__r3.camera,dir=c.position.clone(),until=performance.now()+500;
+      do{
+        await new Promise(requestAnimationFrame);
+        c.getWorldDirection(dir);
+        if(dir.y<-.65||dir.z<.6)return false;
+      }while(performance.now()<until);
+      return true;
+    });
+    assert.ok(street,'Keep the street in view through the doorway');
+    const state=async()=>{
+      await page.waitForSelector('#quest:has-text("Sort the linen with Amelia")');
+      // Let the story turn settle. The unturned lens can pass briefly on exit.
+      await page.waitForTimeout(1250);
+      return page.evaluate(()=>{
+        const p=__game.P,f=p.stats.lostForest,c=__r3.camera;
+        const forward=c.getWorldDirection(c.position.clone());
+        return [f.step,f.line==null,p.x/16,p.y/16,p.inv.wood,!!document.querySelector('#forestScene'),
+          f.seen.linen==null,forward.y>-.65&&forward.z>.6,!c.view?.enabled&&c.zoom===1];
+      });
+    };
+    // Sort is a stop on step 10. Delivery follows the player's decision there.
+    const done=[10,true,414.5,196.5,7,false,true,true,true];
+    assert.deepEqual(await state(),done);
+    await page.reload();
+    await page.tap('#start.ready #tapGo');
+    await page.waitForFunction(()=>window.__r3?.camera&&JSON.parse(render_game_to_text()).started);
+    assert.deepEqual(await state(),done);
+  }
+
   await page.goto(base+'/play.html');
-  await start();await wait('First delivery');
+  await start();
+  if(stage==='basket'){
+    await firstLoad();
+    assert.deepEqual(errors,[]);
+    console.log(route,'passed');
+    return page.close();
+  }
+  await wait('First delivery');
   for(let i=0;i<(['pump','clinic','pour'].includes(stage)?2:1);i++){
     if(i){
       await next();
@@ -152,6 +247,6 @@ async function run(browser,route){
   const browser=await webkit.launch({executablePath:process.env.WEBKIT});
   try{
     for(const route of process.argv.length>2?process.argv.slice(2):
-        ['pour-focus','pour','pour-skip','pour-calm','basket','basket-focus','sort-focus','sort','clinic','clinic-focus','pump-focus','pump','pump-skip','clinic-calm'])await run(browser,route);
+        ['pour-focus','pour','pour-skip','pour-calm','basket','basket-focus','basket-calm','basket-fast','sort-focus','sort','clinic','clinic-focus','pump-focus','pump','pump-skip','clinic-calm'])await run(browser,route);
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

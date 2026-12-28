@@ -182,3 +182,56 @@ export function walkingPitcher(scene){
     hand(ch,'L',1,left);
   }};
 }
+
+// The first load, indoors. One handle each: reach on the page, lift on the tap.
+// Room x/z for both pairs of boots. The basket rests between them.
+export const linenMarks={x:4.95,z:7,side:.68,rest:.34,lift:.48};
+const smooth=T.MathUtils.smoothstep;
+const handle=new T.Vector3(),elbow=new T.Vector3(),sole=new T.Vector3(),knee=new T.Vector3();
+const up=new T.Vector3(0,1,0),side3=new T.Vector3(),aim=new T.Vector3(),flat=new T.Quaternion(),tipped=new T.Quaternion();
+const west=gripFrame(.8,-.51,.17,0,1,0),east=gripFrame(-.8,-.51,.17,0,1,0);
+// One set of pose options each, rewritten in place every frame.
+const stand=sign=>({sign,side:sign<0?'R':'L',frame:sign<0?west:east,
+  pose:{house:true,always:true,still:true,snap:40,height:1,unarmedScene:true,weapon:'fist',
+    talk:false,pitch:0,alt:0,look:new T.Vector3()}});
+const sister=stand(-1),child=stand(1),legs=['R','L'];
+function carry(mark,actor,look,room,basket,person,dt,tile,reach,lift,talk){
+  const {sign,side,frame,pose}=mark,m=linenMarks,bend=reach*(1-lift);
+  const {x,y,z}=room.g.position,u=x+m.x+sign*m.side,v=z+m.z;
+  pose.height=sign<0?actor.height:1;pose.talk=talk;
+  pose.pitch=.27*bend+.09*reach;pose.alt=-.39*bend;
+  pose.look.set(x+m.x-sign*.5*lift,y+.62+.55*lift,v+.1*lift);
+  const me=person(actor,look,u*tile,v*tile,-sign*1.29,dt,pose);
+  const root=me.ch.root,face=-sign;
+  // Squat at the knees. The boots stay flat where they stood upright.
+  if(bend>0){
+    for(const leg of legs){
+      const foot=me.ch.bones['DEF-foot'+leg];
+      root.worldToLocal(foot.getWorldPosition(sole)).multiply(root.scale).applyAxisAngle(up,root.rotation.y).add(root.position);
+      sole.y+=.39*bend;
+      foot.getWorldQuaternion(flat).premultiply(tipped.setFromAxisAngle(side3.set(Math.cos(root.rotation.y),0,-Math.sin(root.rotation.y)),-root.rotation.x));
+      // A child's scaled leg lands off the mark. Further passes take up the error.
+      aim.copy(sole);
+      for(let i=0;i<4;i++){
+        plant(me.ch,leg,aim,1,knee.set(-face*.1,-.17,leg==='R'?face:-face));
+        // plant already refreshed the foot matrix. Only the next pass needs the error.
+        if(i<3)aim.add(sole).sub(knee.setFromMatrixPosition(foot.matrixWorld));
+      }
+      foot.quaternion.copy(foot.parent.getWorldQuaternion(tipped).invert().multiply(flat)).normalize();
+      foot.updateWorldMatrix(false,true);
+    }
+  }
+  basket.localToWorld(handle.set(sign*.19,0,0));
+  holdAt(me.ch,side,handle,frame,elbow.set(sign*.34,-1,side==='R'?.61:-.61),reach,.65);
+  return me;
+}
+export function performLinen(shot,room,person,P,look,cast,dt,tile,gentle){
+  const beat=shot.linen,taken=beat.take?.visibleTime||0;
+  beat.t+=dt;
+  const reach=gentle?1:Math.max(smooth(beat.t,.15,.95),smooth(taken,0,.3));
+  const lift=!beat.take?0:gentle?1:smooth(taken,.3,1.33);
+  const m=linenMarks,basket=room.g.userData.linenBasket;
+  basket.position.set(m.x,m.rest+m.lift*lift,m.z);
+  carry(sister,cast.Amelia,cast.Amelia.look,room,basket,person,dt,tile,reach,lift,!gentle&&!beat.take&&beat.t<3.5);
+  return carry(child,P,look,room,basket,person,dt,tile,reach,lift,false);
+}

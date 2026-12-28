@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import * as T from '../js/vendor/three.module.min.js';
-import {watchClearBand,firstMealPoints,fitFirstMeal,releaseFirstMeal,mealSpoonOffset} from '../js/r3d/first-meal.js';
+import {linenHeading,watchClearBand,firstMealPoints,fitFirstMeal,releaseFirstMeal,mealSpoonOffset} from '../js/r3d/first-meal.js';
 import {chapterLayout} from '../js/eclipse/interiors.js';
 import {deskGift} from '../js/eclipse/winter-memories.js';
 
@@ -115,7 +115,19 @@ for(const index of [0,1,2])for(const [w,h] of [[640,435],[435,640],[320,568]]){
   assert.equal(posed[2].x,100+x+.1);
   assert.equal(points(take,()=>new T.Vector3(0,1.4,0))[2].x,100+x);
 }
-assert.equal(supper({...forests[0],mode:'hardcore'},1).shot.faces,undefined,'Hardcore lens unchanged');
+for(const index of [0,1,2]){
+  const {shot}=supper({...forests[0],mode:'hardcore'},index);
+  assert.equal(shot.faces,undefined,'Hardcore lens unchanged');
+  assert.equal(shot.props,undefined,'Hardcore is never refitted');
+  assert.ok(!shot.linen,'Hardcore keeps the tub staging');
+  if(index===2)assert.deepEqual([shot.at.x,shot.at.y,shot.y,shot.yaw,shot.pitch,shot.dist],
+    [103.78,107.44,1.26,.48,.4,2.73]);
+}
+const dawn={campaign:true,dawn:true,age:12,step:10};
+assert.equal(linenHeading(dawn,414.5,196.5),1.43);
+for(const changes of [{mode:'hardcore'},{campaign:false},{step:11},{seen:{linen:'bridge'}}])
+  assert.equal(linenHeading({...dawn,...changes},414.5,196.5),null);
+assert.equal(linenHeading(dawn,415,196.5),null);
 // Layout is read on resize only, and released with the dialogue.
 {
   let notify,watched=0,gone=false,reads=0;

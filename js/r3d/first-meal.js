@@ -73,3 +73,10 @@ export function fitFirstMeal(camera,points,band,faces){
   camera.zoom=zoom;
   camera.setViewOffset(width,1000,-sx*width/2,sy*500,width,1000);
 }
+
+// Beside the washhouse the direct sightline puts the lens inside the wall.
+// Frame the street on the first outside frame and when reloading at that door.
+export function linenHeading(f,x,z){
+  return f?.campaign&&f.dawn&&f.age===12&&f.mode!=='hardcore'&&f.step===10&&
+    !f.seen?.linen&&x===414.5&&z===196.5 ? 1.43 : null;
+}
