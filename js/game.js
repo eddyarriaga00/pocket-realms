@@ -1,3 +1,5 @@
+import {miniTerrain} from './eclipse/mini-terrain.js';
+import {compassNeedle,radius as compassRadius} from './eclipse/compass.js';
 import * as errands from './eclipse/road-stories.js';
 import {readStory,storyPages} from './eclipse/road-reader.js';
 import {outpostDesk} from './eclipse/kiln-rooms.js';
@@ -66,7 +68,7 @@ import {archive} from './eclipse/archive.js';
 import {tutorial} from './eclipse/tutorials.js';
 import {termChapters,termCast,restoreTerm,prepareFieldRequests} from './eclipse/term.js';
 import {openHallPlan} from './eclipse/hall-plan.js';
-import {forestBounds,wardBounds,storyMini,openSurvey} from './eclipse/atlas.js';
+import {forestBounds,wardBounds,storyMini,compassOverlay,openSurvey} from './eclipse/atlas.js';
 import {remember,tombstone,recordedSave} from './eclipse/memorial.js';
 import {sceneCue,createHunt,cedarHit,mareEarned,ROAD} from './eclipse/hunt.js';
 import {passage,awakening,restoreAwakening,memories,sealReady,SNARE,lampPaving} from './eclipse/passage.js';
@@ -12694,7 +12696,9 @@ function mapRoute(dt) {
 }
 const mapMetres = t => Math.round(t * 1.6); // a tile is about a stride and a half
 function pathOn(x, pts, toC, w, col, dash, off = 0) { if (!pts || pts.length < 2) return; x.lineCap = 'round'; x.lineJoin = 'round'; x.beginPath(); pts.forEach((p, i) => { const [X, Y] = toC(p[0], p[1]); if (i) x.lineTo(X, Y); else x.moveTo(X, Y); }); x.lineWidth = w + 3 * (w / 3); x.strokeStyle = 'rgba(12,20,48,.55)'; x.setLineDash([]); x.stroke(); x.lineWidth = w; x.strokeStyle = col; if (dash) { x.setLineDash(dash); x.lineDashOffset = off; } x.stroke(); x.setLineDash([]); }
-function playerMark(x, X, Y, k) { // you: the camera's view as a soft cone, an arrow the way you face, in a ring
+function playerMark(x, X, Y, k, compass=false) {
+  if(compass)return compassNeedle(x,P.angle,r3?.cam.yaw);
+  // you: the camera's view as a soft cone, an arrow the way you face, in a ring
   if (r3) { const vy = -Math.sin(r3.cam.yaw), vx = -Math.cos(r3.cam.yaw), a = Math.atan2(vx, vy), g = x.createRadialGradient(X, Y, 0, X, Y, 34 * k); g.addColorStop(0, 'rgba(255,255,255,.45)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.beginPath(); x.moveTo(X, Y); x.arc(X, Y, 34 * k, a - 0.6, a + 0.6); x.closePath(); x.fill(); }
   const a = P.angle; x.fillStyle = '#1b2240'; x.beginPath(); x.arc(X, Y, 9 * k, 0, 7); x.fill(); x.lineWidth = 2 * k; x.strokeStyle = '#fff'; x.stroke();
   x.beginPath(); for (const [r, d] of [[7, 0], [5, 2.4], [2, Math.PI], [5, -2.4]]) x.lineTo(X + Math.cos(a + d) * r * k, Y + Math.sin(a + d) * r * k); x.closePath(); x.fillStyle = '#8fe9dc'; x.fill(); }
@@ -12739,12 +12743,12 @@ function drawMini() {
   const D = Math.min(2, devicePixelRatio || 1), W = Math.round((miniWidth || mini.clientWidth) * D) || 172; if (mini.width !== W) { mini.width = mini.height = W; }
   if(!ROOM.inside&&onForestPath()&&inForestChapter()&&onStorySheet()){
     const goal=forestGoal();
-    return storyMini(mx,W,P,goal,playerMark,inClearing(P.stats.lostForest)&&outlandPin,storyRouteTo(goal));
+    return storyMini(mx,W,P,goal,playerMark,inClearing(P.stats.lostForest)&&outlandPin,storyRouteTo(goal),world);
   }
   if(roamingSheet()){
     const spot=storyAnchor(),guide=MAP.guide;
     const travel=guide?.field==='storyRoad'?null:guide||(inClearing(P.stats.lostForest)&&outlandPin);
-    return storyMini(mx,W,P,spot,playerMark,travel,guide?MAP.route:returnRoute(spot));
+    return storyMini(mx,W,P,spot,playerMark,travel,guide?MAP.route:returnRoute(spot),world);
   }
   if(ROOM.inside || HOME.inside){
     const view=ROOM.inside?ROOM.view():HOME.view();
@@ -12759,13 +12763,24 @@ function drawMini() {
   const target=warpTarget?.world===world ? warpTarget : null;
   const dx=target ? target.x-cx : ahead*Math.sin(heading);
   const dy=target ? target.y-cy : ahead*Math.cos(heading);
-  const base=mapBase(cx,cy,20,20,dx,dy);
-  const x = mx, z = W / 40, toC = (tx, ty) => [W / 2 + (tx - cx) * z, W / 2 + (ty - cy) * z];
+  // Keep the same stride and bearings when leaving the keeper’s survey.
+  const compass=(roamingOutdoors()||onForestPath()&&inForestChapter()&&!G3.indoor&&!RACE.on);
+  const span=compass?compassRadius:20;
+  const x = mx, z = W / (2*span), toC = (tx, ty) => [W / 2 + (tx - cx) * z, W / 2 + (ty - cy) * z];
   x.save(); x.clearRect(0, 0, W, W); x.beginPath(); x.arc(W / 2, W / 2, W / 2, 0, 7); x.clip(); x.fillStyle = FLOOR === 2 ? '#461a14' : '#265496'; x.fillRect(0, 0, W, W);
-  x.imageSmoothingEnabled = true; const scale = base.width / N, sw = W / z * scale; x.drawImage(base, (cx - W / 2 / z) * scale, (cy - W / 2 / z) * scale, sw, sw, 0, 0, W, W);
+  x.imageSmoothingEnabled = true;
+  let painted=false;
+  if(compass){
+    x.save();x.translate(W/2,W/2);x.scale(z,z);
+    painted=miniTerrain(x,P,world);x.restore();
+  }
+  if(!painted){
+    const base=mapBase(cx,cy,span,span,dx,dy),scale=base.width/N,sw=2*span*scale;
+    x.drawImage(base,(cx-span)*scale,(cy-span)*scale,sw,sw,0,0,W,W);
+  }
   drawWard(x,world.wards.zones,toC,z,D,true);
   if (showTrail && historyTrail.floor === FLOOR) pathOn(x,historyTrail.points,toC,1.5*D,'#ffc3fd',[2*D,3*D]);
-  pathOn(x, MAP.route, toC, 2.2 * D, MAP.guide?.quest ? '#ff6ad5' : '#8fe9dc', [4 * D, 3 * D], -time * 14 * D);
+  if(!compass)pathOn(x, MAP.route, toC, 2.2 * D, MAP.guide?.quest ? '#ff6ad5' : '#8fe9dc', [4 * D, 3 * D], -time * 14 * D);
   const rs = RACE.state?.(); if (rs) { // a race: the course line and the next ring, pinned to the rim when it's off the map
     pathOn(x, RACE.line().map(q => [q.x / T, q.y / T]), toC, 3 * D, rs.col, null, 0);
     if (rs.next) { let [X, Y] = toC(rs.next.x / T, rs.next.y / T); const dx = X - W / 2, dy = Y - W / 2, dd = Math.hypot(dx, dy), R = W / 2 - 8 * D; if (dd > R) { X = W / 2 + dx / dd * R; Y = W / 2 + dy / dd * R; }
@@ -12774,6 +12789,31 @@ function drawMini() {
     x.globalAlpha = p; x.fillStyle = SHARD_COL; x.strokeStyle = '#fff'; x.lineWidth = 1.4 * D; x.beginPath(); x.moveTo(X, Y - r * 1.3); x.lineTo(X + r, Y); x.lineTo(X, Y + r * 1.3); x.lineTo(X - r, Y); x.closePath(); x.fill(); x.stroke(); } x.globalAlpha = 1;
   // Offscreen local icons never reach the rim. Reject them before discovery
   // checks, sorting and projection. Global waypoints still clamp to the edge.
+  if(compass){
+    // The atlas retains the full index. Only local discoveries and urgent
+    // alerts belong on the glass; distant permanent sites crowded the rim.
+    const guide=MAP.guide,quest=onForestPath()?forestGoal():storyAnchor();
+    const travel=guide?.field==='storyRoad'||onForestPath()?null:guide;
+    const pin=travel||(inClearing(P.stats.lostForest)&&outlandPin);
+    const local=mapPins().filter(p=>{
+      if(p[0]==='grave'||p[0]==='boss'||p[4]===5&&p[0]==='trial')return true;
+      const d=(p[1]-cx)**2+(p[2]-cy)**2;
+      return d>9&&d<65&&p[4]<4&&(p[4]||p[0]==='fire')&&mapSeen(p);
+    }).sort((a,b)=>b[4]-a[4]);
+    const used=[];
+    for(const p of local){
+      const u=p[1]-cx,v=p[2]-cy,k=Math.max(1,Math.hypot(u,v)/7.6);
+      const a=u/k,b=v/k;
+      if(used.some(q=>(a-q[0])**2+(b-q[1])**2<10))continue;
+      used.push([a,b]);
+      const size=Math.round(3.1*z);
+      x.drawImage(mapIcon(p[0],size,p[5]||'#fff'),W/2+a*z-size/2,W/2+b*z-size/2);
+    }
+    x.translate(W/2,W/2);x.scale(z,z);
+    compassOverlay(x,P,quest,playerMark,pin,MAP.route);
+    x.restore();
+    return;
+  }
   const pins = mapPins().filter(p => p[4] >= 3 ||
     ((p[4] >= 1 || p[0] === 'fire') && Math.abs(p[1]-cx)<=20 && Math.abs(p[2]-cy)<=20 && mapSeen(p))
   ).sort((a,b) => b[4]-a[4]), took = [];
@@ -13646,7 +13686,7 @@ function openRegion(root){
     const labelX=X(x)+(name==='Arlen ward'?-18:name==='Cottage'?15:0);
     c.lineWidth=5;c.strokeText(name,labelX,labelY);c.fillText(name,labelX,labelY);
   }
-  if(g){const u=clamp(X(g.x/T),16,704),v=clamp(Y(g.y/T),16,884);c.fillStyle='#ff6ad5';c.strokeStyle='#fff';c.lineWidth=3;c.beginPath();c.moveTo(u,v-15);c.lineTo(u+12,v);c.lineTo(u,v+15);c.lineTo(u-12,v);c.closePath();c.fill();c.stroke()}
+  if(g){const u=clamp(X(g.x/T),16,704),v=clamp(Y(g.y/T),16,884);c.fillStyle='#ffd276';c.strokeStyle='#10202c';c.lineWidth=3;c.beginPath();c.moveTo(u,v-15);c.lineTo(u+12,v);c.lineTo(u,v+15);c.lineTo(u-12,v);c.closePath();c.fill();c.stroke()}
   playerMark(c,clamp(X(P.x/T),14,706),clamp(Y(P.y/T),14,886),2.2);
   const o=roam?g:objective(P.stats.lostForest)||{};
   root.querySelector('section small').textContent=g?mapMetres(dist(P,g)/T)+' m to the goal':'No goal set';

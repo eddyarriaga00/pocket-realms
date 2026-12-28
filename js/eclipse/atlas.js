@@ -1,3 +1,5 @@
+import {miniTerrain} from './mini-terrain.js';
+import {compassPins,compassTrail,radius} from './compass.js';
 import {bridleway} from './trails.js';
 import {routeLen} from '../map.js';
 // A north-up survey of the playable wards. Distances are in world tiles.
@@ -213,48 +215,34 @@ function trace(c,s,f,dx=0,dy=0){
  for(const [x,z] of fieldPaths[leg])dots(c,s.X(x),s.Y(z),3,'#fff1bf');
  c.restore();
 }
-// The minimap and the large survey use the same cached sheet. Include
-// the south road before leaving the clearing when the goal is downriver.
-function chart(p,target,chosen,mini=false){
+// The big chart selects the south road before the player leaves the clearing.
+function chart(p,target,chosen){
  const f=p.stats.lostForest,city=inWard(f);
- // The circular view reaches almost nine tiles either side of the player.
- // Use the wider sheet near its edges so the trail does not vanish mid-bend.
- const across=Math.abs(p.x/16-440.5);
- const edge=mini&&across>(sheet?.road?2.4:3.3);
- const road=!city&&(edge||p.y>218*16||target?.y>221*16||chosen?.z>221||
+ const road=!city&&(p.y>218*16||target?.y>221*16||chosen?.z>221||
    (sheet?.road&&p.y>216*16));
  return survey(city,f.rescue==='bridge',onPractical(f),road);
 }
-export function storyMini(c,w,p,target,mark,travel,route){
- const f=p.stats.lostForest,chosen=active(f),s=chart(p,target,chosen,true);
- const x=s.X(p.x/16),y=s.Y(p.y/16),k=w/260*15/s.scale;
- c.save();c.clearRect(0,0,w,w);c.beginPath();c.arc(w/2,w/2,w/2,0,7);c.clip();
- c.fillStyle=area?'#273140':'#12383b';c.fillRect(0,0,w,w);c.translate(w/2,w/2);c.scale(k,k);
- const size=w/k;
- c.drawImage(s.canvas,2*x-size,2*y-size,2*size,2*size,-size/2,-size/2,size,size);
- // Stop just past the rim. The larger map and world motes use these same points.
- if(route?.length>1&&!fieldLeg(f)){
-   c.save();c.beginPath();c.moveTo(0,0);
-   for(let i=1;i<route.length;i++){
-     const point=route[i],u=s.X(point[0])-x,v=s.Y(point[1])-y;
-     c.lineTo(u,v);
-     if(u*u+v*v>size*size*.35)break;
-   }
-   const unit=s.scale/15;
-   c.lineCap='round';c.lineJoin='round';
-   c.lineWidth=8*unit;c.strokeStyle='#161021b0';c.stroke();
-   c.setLineDash([6*unit,7*unit]);c.lineWidth=4*unit;c.strokeStyle='#ffacd9';c.stroke();
-   c.restore();
+export function compassOverlay(c,p,target,mark,travel,route,chosen){
+ const x=p.x/16,z=p.y/16;
+ compassTrail(c,x,z,route,!!travel&&!travel.quest);
+ compassPins(c,x,z,target,travel,chosen);
+ mark(c,0,0,1,true);
+}
+export function storyMini(c,w,p,target,mark,travel,route,world){
+ const f=p.stats.lostForest,chosen=active(f),leg=fieldLeg(f);
+ c.save();c.clearRect(0,0,w,w);
+ c.translate(w/2,w/2);c.scale(w/(2*radius),w/(2*radius));
+ c.beginPath();c.arc(0,0,radius,0,7);c.clip();
+ if(!miniTerrain(c,p,world)){
+   // Preserve the academy survey and the exact field exercise trace.
+   const s=chart(p,target,chosen),x=s.X(p.x/16),y=s.Y(p.y/16),r=radius*s.scale;
+   c.save();c.scale(1/s.scale,1/s.scale);
+   c.fillStyle=area?'#273140':'#12383b';c.fillRect(-r,-r,2*r,2*r);
+   c.drawImage(s.canvas,2*(x-r),2*(y-r),4*r,4*r,-r,-r,2*r,2*r);
+   trace(c,s,f,x,y);c.restore();
  }
- trace(c,s,f,x,y);
- function beacon(u,v,color){
-   const dx=s.X(u)-x,dy=s.Y(v)-y,q=Math.max(1,Math.hypot(dx,dy)/(108*s.scale/15));
-   dots(c,dx/q,dy/q,16*s.scale/15,color);
- }
- if(target)beacon(target.x/16,target.y/16,'#ff6ad5');
- if(travel)beacon(travel.x,travel.z??travel.y,'#79fff6');
- if(chosen)beacon(chosen.x,chosen.z,'#79fff6');
- mark(c,0,0,2.35*s.scale/15);c.restore();
+ compassOverlay(c,p,target,mark,travel,leg?null:route,chosen);
+ c.restore();
 }
 // Only the open chart needs routes. Sample unobstructed lines directly.
 // For cluttered paths, grow one half-tile flood from the player as each
@@ -364,7 +352,7 @@ export function openSurvey(root,p,target,blocked,close,journal,plan,mark){
    c.beginPath();for(const [x,z] of line)c.lineTo(s.X(x),s.Y(z));
    c.strokeStyle='#142334';c.lineWidth=6;c.stroke();c.setLineDash([4,3]);c.strokeStyle=col;c.lineWidth=3;c.stroke();c.setLineDash([]);
    c.save();c.translate(Math.max(15,Math.min(345,gx)),Math.max(15,Math.min(435,gy)));c.rotate(Math.PI/4);
-   c.fillStyle='#f174c3';c.fillRect(-9,-9,18,18);c.strokeStyle='#10202c';c.lineWidth=2;c.strokeRect(-9,-9,18,18);c.restore();
+   c.fillStyle='#ffd276';c.fillRect(-9,-9,18,18);c.strokeStyle='#10202c';c.lineWidth=2;c.strokeRect(-9,-9,18,18);c.restore();
    if(selected)dots(c,s.X(end[0]),s.Y(end[1]),9,col);
    if(mark)dots(c,Math.max(15,Math.min(345,s.X(mark.x))),Math.max(15,Math.min(435,s.Y(mark.y))),6,'#79fff6');
    dots(c,s.X(start[0]),s.Y(start[1]),7,'#ecffff');
