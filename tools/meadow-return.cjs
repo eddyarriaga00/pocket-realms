@@ -114,6 +114,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         await spot(440.5,223.35);await use('Listen');
         assert.ok((await p.innerText('#subs')).includes(name));
         await spot(440.5,216.5);await use('Look');await choose();
+        if(!wide)await p.tap('#handSkip');
         await p.waitForFunction(()=>__game.P.stats.lostForest.child.said.banner);
         await boot(true);
         const s=await saved(),c=s.stats.lostForest.child;

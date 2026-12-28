@@ -37,12 +37,19 @@ export function makeDeeds(scene){
   const nail=new T.Group();root.add(nail);
   mesh(new T.BoxGeometry(.016,.016,.23),iron,nail).position.z=-.09;
   mesh(new T.SphereGeometry(.016,8,5),brass,nail).position.z=.023;
-  const props=[bell,bundle,flat,rock,cloth,wire,loop,line,hook,latch,nail];
+  // The banner's loose tail and its loop, the brass striker, the stone's breath.
+  const red=mat(0xb8362f,0x4a100d),strip=new T.BoxGeometry(.075,1,.012);
+  const tail=mesh(strip,red),tailEnd=mesh(strip,red),eye=mesh(new T.TorusGeometry(.045,.008,6,18),brass);
+  const striker=mesh(new T.CylinderGeometry(.016,.022,.11,8),brass);
+  const mist=new T.MeshBasicMaterial({color:0xd8e4ea,transparent:true,opacity:.4,depthWrite:false});
+  const breath=[0,1,2].map(()=>mesh(new T.SphereGeometry(.05,8,6),mist));
+  const tip=new T.Vector3(),rest=new T.Vector3(),sag=new T.Vector3();
+  const props=[bell,bundle,flat,rock,cloth,wire,loop,line,hook,latch,nail,tail,tailEnd,eye,striker,...breath];
   const hide=()=>{for(const p of props)p.visible=false};
   hide();
 
   const bone=(ch,name,out)=>ch.bones['DEF-'+name].getWorldPosition(out);
-  const hand=(ch,s,target,w,bend=1)=>{
+  const hand=(ch,s,target,w,bend=1,curl=.3)=>{
     if(w<=0)return;
     bone(ch,'upper_arm'+s,own);
     ch.root.getWorldDirection(front);
@@ -50,7 +57,13 @@ export function makeDeeds(scene){
     side.set(front.z,0,-front.x).multiplyScalar(s==='L'?1:-1);
     polar.copy(side).multiplyScalar(.6*bend);polar.y=-1;polar.addScaledVector(front,-.25);
     reach(ch,s,target,w,polar);
-    fist(ch,s,.3*w);
+    fist(ch,s,curl*w);
+  };
+  const span=(piece,from,to)=>{
+    c.copy(to).sub(from);const length=c.length();
+    piece.visible=length>.01;
+    piece.position.copy(from).addScaledVector(c,.5);piece.scale.set(1,length,1);
+    if(length>.01)piece.quaternion.setFromUnitVectors(own.set(0,1,0),c.divideScalar(length));
   };
   const holding=(ch,s,out)=>palmWorld(ch.bones['DEF-hand'+s],out);
   // A point in front of someone's chest, in their own facing.
@@ -71,12 +84,75 @@ export function makeDeeds(scene){
     who.root.updateWorldMatrix(true,true);
   };
 
+  // Actions the player times themselves (eclipse/handwork.js).
+  function work(deed,{hero,at},gentle){
+    const {id,k,done}=deed;
+    if(!at)return;
+    hero.root.updateWorldMatrix(true,true);
+    if(id==='offer'){
+      // A flat palm, held still just under where her muzzle will arrive.
+      ahead(hero,.17,-.1,-.04,mid);
+      goal.copy(at);goal.y-=.05;
+      mid.lerp(goal,ease(k,.25,1));
+      hand(hero,'R',mid,1,1,0);
+    }else if(id==='stroke'){
+      // Down her nose, then lift clear and begin again at the top.
+      const u=gentle?.5:deed.stroke;
+      goal.copy(at);goal.y+=.1-.15*ease(u,.05,.85)+(done?.03:0);
+      hand(hero,'R',goal,1,1,0);
+    }else if(id==='catch'){
+      // `at` is the loop on the post. The hem it hangs from is above it.
+      const near=gentle?1:(deed.swing+1)/2;
+      ahead(hero,.24,-.06,-.02,goal);
+      rest.copy(at);rest.y+=.3;rest.z-=.42;rest.x-=.1;
+      tip.lerpVectors(rest,goal,near);
+      hand(hero,'R',ahead(hero,.17,-.08,-.08,mid),.85,1,0);
+      banner(at,tip);
+    }else if(id==='tuck'){
+      ahead(hero,.22,-.08,-.02,mid);
+      tip.lerpVectors(mid,at,ease(k,0,.75));
+      if(!done){
+        hand(hero,'R',tip,1,1,.6);
+        hand(hero,'L',goal.copy(at).addScaledVector(lat.set(front.z,0,-front.x),.04),ease(k,0,.3));
+      }else tip.copy(at).y-=.06*ease(deed.after,0,.3);
+      banner(at,tip);
+    }else if(id==='press'){
+      const up=done?1-ease(deed.after,.4,.85):deed.held?ease(k,0,.12):.45;
+      ahead(hero,0,0,0,c);
+      goal.copy(at).sub(c);const gap=goal.length();
+      goal.normalize().multiplyScalar(Math.min(.32,gap)).add(c);
+      mid.copy(ahead(hero,.14,-.12,-.06,mid)).lerp(goal,up);
+      hand(hero,'R',mid,1,1,.6);
+      striker.visible=true;holding(hero,'R',striker.position);
+      front.subVectors(at,striker.position);
+      const reachTip=Math.min(.145,front.length());
+      striker.quaternion.setFromUnitVectors(goal.set(0,1,0),front.normalize());
+      striker.position.addScaledVector(front,reachTip-.085);
+      striker.scale.y=.17/.11;
+      // The stone breathes, slower and smaller the longer the brass stays.
+      const life=done?0:1-k;
+      for(let i=0;i<breath.length;i++){
+        const u=gentle?(i+1)/4:(deed.t*.55+i/3)%1;
+        breath[i].visible=life>.04;
+        breath[i].position.set(at.x+.045*(i-1),at.y+.1+.34*u*life,at.z+.03*Math.sin(i*2.1));
+        breath[i].scale.setScalar(life*(.5+.8*Math.sin(Math.PI*u)));
+      }
+    }
+  }
+  function banner(at,end){
+    eye.visible=true;eye.position.copy(at);
+    rest.copy(at);rest.x+=.07;rest.y+=.42;rest.z-=.07;
+    sag.lerpVectors(rest,end,.55);sag.y-=.07;
+    span(tail,rest,sag);span(tailEnd,sag,end);
+  }
+
   // `cast` holds the rigs present; `at` is a world point, `ground` the height there.
   function apply(deed,cast,gentle){
     hide();
     if(!deed)return;
     const {hero,elias,mother,father,at,ground}=cast;
     if(!hero)return;
+    if(deed.work)return work(deed,cast,gentle);
     const u=deedPose(deed,gentle),id=deed.id;
     const away=1-ease(u,.86,1);
     if(id==='stamp'){
@@ -231,5 +307,5 @@ export function makeDeeds(scene){
       else holding(elias,'R',bell.position);
     }
   }
-  return {root,apply,bell,bundle,rock,flat,loop,line,cloth,wire};
+  return {root,apply,bell,bundle,rock,flat,loop,line,cloth,wire,tail,tailEnd,eye,striker,breath};
 }

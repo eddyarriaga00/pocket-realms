@@ -565,6 +565,51 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
     button(state.line===part.lines.length-1&&part.action||'Continue',advance);
     el('footer button').focus({preventScroll:true});
   }
+  // Keep the two original page numbers. The player can leave immediately,
+  // or roll the carving over and carry that discovery to the lamp.
+  function carvingControls(){
+    const road=part.id==='waking'&&state.dawn;
+    const lamp=state.edition===1&&state.dawn&&part===trail[1]&&state.line===2;
+    d.carving=null;
+    if(!road&&!lamp)return false;
+    if(road&&state.line===0){
+      button('Open your hand',advance);
+      return true;
+    }
+    const remembered=state.dawn.fishTurned===true;
+    const motion=d.carving={lamp,turned:remembered,visibleTime:0,pageStart:performance.now()};
+    const replace=(caption,verb)=>{
+      pressedHere=false;
+      el('p').textContent=caption;
+      el('article').scrollTop=0;
+      el('footer').replaceChildren();
+      d.classList.remove('choice');
+      button(verb,advance);
+      el('footer button').focus({preventScroll:true});
+    };
+    if(lamp){
+      const next='Go to the red post';
+      el('p').textContent=remembered?'The bell rings once. Your thumb finds the two cuts again. For a moment you can almost hear his knife on the porch.':'The bell rings once. The little fish is still in your other hand.';
+      button('Tuck it into your coat',()=>{
+        motion.stow=sceneSeconds(motion);
+        globalThis.__lessonSound?.('rustle');
+        replace('The fish rests against your heart. The red thread on the measuring post jerks toward the cottage.',next);
+      });
+      button('Skip',advance);
+    }else{
+      d.dataset.inspect='carving';
+      const back='Two knife marks under the fin. One deep, one crooked. Elias made the first cut. He let you try the second.';
+      button('Get up',advance);
+      if(remembered)el('p').textContent=back;
+      else button('Turn it over',()=>{
+        motion.turn=sceneSeconds(motion);
+        state.dawn.fishTurned=true;
+        replace(back,'Get up');
+        save();
+      });
+    }
+    return true;
+  }
   function nextPage(){
     if(!active())return;
     if(++state.line<part.lines.length){save();draw();return;}
@@ -783,7 +828,9 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
     d.pending=null;
     const kept=Object.entries(part.deeds||{}).find(([line,id])=>+line<state.line&&DEEDS[id].lasts);
     if(kept)d.deed={id:kept[1],visibleTime:DEEDS[kept[1]].seconds,lastFrame:null,pageStart:d.pageStart};
-    if(part.deeds?.[state.line]){
+    if(carvingControls()){
+      // The storm uses its own two-sided prop and preserves the lamp choice.
+    }else if(part.deeds?.[state.line]){
       const id=d.pending=part.deeds[state.line];
       button(DEEDS[id].label,()=>startDeed(id));
       button('Skip',advance);

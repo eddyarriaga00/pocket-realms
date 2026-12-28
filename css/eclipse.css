@@ -2915,3 +2915,24 @@ body.r3d.eclipseRoam #btns #useMore button.roadOption {
   & b {font:700 12px/1.1 var(--caps);letter-spacing:.05em}
   & small {display:block;font:italic 12px/1.12 var(--book);color:#eedbbf}
 }
+
+/* One timed verb and a quiet way past it, for the hand actions of childhood. */
+#workStage{position:fixed;left:0;right:0;bottom:calc(var(--sb,0px) + 11vh);z-index:30;display:flex;flex-direction:column;align-items:center;gap:10px;pointer-events:none}
+#workStage button{pointer-events:auto;border:1px solid #e9e3d8;border-radius:0;background:rgba(10,9,14,.72);color:#e9e3d8;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#workStage button[hidden]{display:none}
+#handWork{min-height:52px;min-width:min(240px,86vw);max-width:92vw;padding:13px 24px;font:600 14px/1.35 Cinzel,serif;letter-spacing:.14em;text-transform:uppercase}
+#handWork:active{background:#e9e3d8;color:#0c0b10}
+#handSkip{min-height:44px;min-width:96px;font:600 11px/1 Cinzel,serif;letter-spacing:.18em;text-transform:uppercase;border-color:#e9e3d855}
+@media (orientation:landscape) and (max-height:480px){#workStage{bottom:calc(var(--sb,0px) + 9vh);flex-direction:row;justify-content:center}#handWork{min-height:44px;padding:9px 20px}}
+/* The two stacked buttons need the full lower third on short phones. */
+body.r3d.marking:has(#workStage) #subs {
+  top:calc(var(--st,0px) + 6vh)!important;bottom:auto!important;
+  left:calc(var(--sl,0px) + 4vw)!important;right:calc(var(--sr,0px) + 18vw)!important;
+  width:auto!important;max-width:none!important;transform:none!important;
+}
+#workStage #handWork {max-width:86vw;font-family:var(--caps)}
+#workStage #handSkip {font-family:var(--caps)}
+@media (orientation:landscape) and (max-height:480px) {
+  #workStage {padding-inline:var(--sl,0px) var(--sr,0px)}
+  #workStage #handWork {min-width:0;max-width:calc(100% - 110px);padding-inline:10px}
+}

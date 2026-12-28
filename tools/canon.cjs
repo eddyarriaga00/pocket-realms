@@ -31,7 +31,7 @@ const assert = require('node:assert/strict');
           chapterCardEnd();
           const c=P.stats.lostForest.child;
           c.beat=CHILD.findIndex(b=>b.homeTrail);
-          c.said={firstBridge:'mine'};
+          c.said={firstBridge:'mine',banner:'loose'};
           childEnter();
           for(let i=0;i<4;i++){
             const goal=childGoalPx();
@@ -172,7 +172,7 @@ const assert = require('node:assert/strict');
       assert.deepEqual(['lantern','berries','tags','trunk'].map(k=>seen[k]),style==='fast'?Array(4).fill('passed'):style==='mixed'?['passed',true,'passed',true]:Array(4).fill(true));
       console.log('Long road passed',style);
     };
-    for (const [verb, count] of [['Look', 2], ['Light', 3]]) {
+    for (const [verb, count] of [['Look', 2], ['Light', 4]]) {
       if (verb === 'Light') {
         await longRoad();
         if(process.env.ROAD_ONLY){assert.deepEqual(errors,[]);return}

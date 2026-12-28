@@ -96,7 +96,7 @@ export const CHILD=[
     say:[[2,'From the side, where she can see you. Never from behind. She kicks for a living.']],
     look:[[445.2,203.6,'The hitching rail','A pole worn smooth in two places: one where the rope goes, one where Elias leans. Kasumi has chewed the end of it to a point.']],
     lines:[['mare','Kasumi','The mare lifts her head. She’s older than you, with one white foot. A carter gave her to Elias one winter when he couldn’t afford to feed her. Elias could. Just.'],
-      ['mare','Elias','“Hold your hand flat. Let her smell you first. That’s how a horse learns your name.” Kasumi breathes warm hay into your palm and lets you stroke her nose.'],
+      ['mare','Elias','“Flat hand, and let her smell you first. That’s how a horse learns your name.” Kasumi blows warm hay breath into your sleeve, and stays.'],
       ['mare','Elias','“The trough’s dry. Take her east down the deer path. She can drink from the stream by the sea. Kumo and I will follow. When you get up there, keep your heels down and hold the mane.”']],
     choices:[['fast','“Can she go fast?”'],['mine','“Is she mine?”']],key:'mare',
     reply:{fast:['mare','Elias','“Faster than anything on this road. Which is exactly why you will walk her down to the sea. Coming home, we will see.”'],

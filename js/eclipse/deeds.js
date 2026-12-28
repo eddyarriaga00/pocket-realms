@@ -23,6 +23,7 @@ export const deedPose=(deed,gentle)=>deed.pending?0:gentle?DEEDS[deed.id].still|
 export const atLintel=(d,gentle)=>d?.id==='hang'&&deedPose(d,gentle)>=.56;
 // How far the hero is down on a knee.
 export function deedKneel(deed,gentle){
+  if(deed?.work==='striker')return gentle?1:ease(deed.t,0,.54)*(deed.done?1-ease(deed.after,.38,.9):1);
   if(!deed||deed.pending||!['dig','stones','plank'].includes(deed.id))return 0;
   const u=deedPose(deed,gentle);
   return ease(u,0,.18)*(1-ease(u,.84,1));

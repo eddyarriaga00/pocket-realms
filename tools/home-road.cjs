@@ -35,6 +35,14 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
   const tap=text=>p.locator('#bUse').filter({hasText:text}).tap({timeout:9000});
   await tap('Look');
   await p.locator('#forestScene footer button').nth(loose?1:0).tap();
+  if(!loose){
+    await p.waitForFunction(()=>__game.G3.deed?.swing>.68);
+    await p.tap('#handWork');
+    await p.waitForFunction(()=>__game.G3.deed?.id==='tuck');
+    await p.keyboard.down('Space');
+    try{await p.waitForSelector('#workStage',{state:'detached',timeout:9000})}
+    finally{await p.keyboard.up('Space')}
+  }
   await p.waitForFunction(()=>savedRoad().child.said.banner);
   assert.equal(await p.evaluate(()=>savedRoad().child.said.banner),loose?'loose':'tuck');
   await p.evaluate(()=>walkTo(440.5,220));
