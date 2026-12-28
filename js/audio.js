@@ -150,6 +150,8 @@ const SFX = {
     play(pours[take]??=makePour(),.136,vary(.89+.36*level,.06));
   },
   cupDown:()=>{wood(204,.034);glass(1420,.009,.019,.22)},
+  lanternRest:()=>{paper(370,140,.13,.065);glass(1280,.02,.009,.23)},
+  lacePull:()=>{paper(1250,2650,.19,.042);paper(1070,590,.09,.027,.16)},
   cupTurn:()=>{paper(840,460,.21,.059);glass(1740,.15,.011,.14)},
   teaSpill:()=>{noise({f:590,f2:2700,q:.48,vol:.123,a:.035,dur:.28});wood(126,.035,.074)},
   menuTap:()=>wood(),

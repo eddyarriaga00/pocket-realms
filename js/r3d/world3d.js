@@ -17,6 +17,7 @@ import {districts as cameraDistricts,outposts,outlandClutter,nearbyStreet,wornGr
 import {fieldLeg} from '../eclipse/first-class.js';
 import {collegeActions} from './college-action.js';
 import {railAction,drinkBeat} from './rail-action.js';
+import {makeLace,advanceLace,performLace,SEAT} from './lamp-lace.js';
 import {ford,deckLift} from '../eclipse/ford.js';
 import {waysideTea} from './wayside-tea.js';
 import {walkingPitcher} from './laundry.js';
@@ -4406,7 +4407,7 @@ export async function createR3D(G) {
       if(active)lessonStep.position.set(440.55,gy(440.55*TS,203.42*TS),203.42);
     }
   }
-  let keeperZ=202.2,homeWalk,walkingChapter,lampHand,longRoad=null;
+  let keeperZ=202.2,homeWalk,walkingChapter,lampHand,longRoad=null,lampLace=null;
   // The animal in the shot never enters the enemy list. Skipping, restoring
   // or finishing a choice leaves the one real wolf to the encounter script.
   const crossingBeast={kind:'glassback',state:'idle',walk:0};
@@ -4696,6 +4697,15 @@ export async function createR3D(G) {
   function chapterCast(P,dt,t,witness,busy){
     lampEscort=null;
     lampHand=null;
+    if(lampLace){lampLace.root.visible=false;lampLace.tie.visible=false;lampLace.lantern=0}
+    const seat=FL===1&&!G.indoor&&frameChild?.lace;
+    if(seat){
+      if(!lampLace){lampLace=makeLace();scene.add(lampLace.root)}
+      const y=lampGround(seat.seat.x,seat.seat.y);
+      lampLace.root.visible=true;
+      lampLace.seat.position.set(seat.seat.x,y,seat.seat.y);
+      lampLace.seat.scale.y=SEAT;
+    }
     if(!frameChild&&markRig)markTick(null);
     if(kumo)kumo.root.visible=false;
     if(!frameChild){
@@ -4740,8 +4750,9 @@ export async function createR3D(G) {
             talk:elapsed>.7&&elapsed<1.8
           }).ch;
           drawOwl(keeper,cloth,elapsed);
-        }else if(collegeShot?.action==='stoolWedge'){
+        }else if(collegeShot?.action==='stoolWedge'||collegeShot?.action==='lace'&&lampLace){
           // Posed beside the child below, so both hands share one frame.
+          if(collegeShot.action==='lace')lampHand=chars.get(elias)?.ch.bones['DEF-handL'];
         }else if(collegeShot?.action==='burr'){
           const {pick,elapsed}=collegeShot;
           const keeper=person(elias,elias.look,x-.019*TS,y-.013*TS,Math.atan2(P.x-x,P.y-y),dt,{
@@ -5008,6 +5019,9 @@ export async function createR3D(G) {
       c.noticedAt=t;
     }
   }
+  function lampGround(x,z){
+    return gy(x*TS,z*TS)+(clearing.visible&&clearing.userData.soleHeight?clearing.userData.soleHeight(x,z):0);
+  }
   function people(dt, t, shot) {
     const P = G.P, pl = frameChild?.asElias ? elias.look : look3(P.look, { age:collegeShot?.yearAge?12:collegeShot?.resultAge??G.openingStage?.age??heroAge(P.stats.lostForest), arms: (frameChild && !frameChild.asElias) || G.studio?.hero?.age < 12 ? 0 : 1, cape: schoolWinter(P.stats.lostForest) ? '#54778a' : P.cloak ? (COAT_COLS[P.look.coat] || COAT_COLS.night)[1] : null, blade: ['#c9d2de', '#dfe9f5', '#bfe2ff', '#ffe08a', '#d9b6ff'][Math.min(4, P.blade | 0)] });
     const family=P.stats.lostForest;
@@ -5159,7 +5173,14 @@ export async function createR3D(G) {
     const cartScene=collegeShot?.action==='cart';
     // Shorter legs need the front edge of the step. Keep the saved
     // landmark fixed and move only the seated rig toward the lip.
-    const me = collegeShot?.action==='stoolWedge'&&roomFx?
+    let laceHero;
+    if(collegeShot?.action==='lace'&&lampLace&&frameChild?.lace){
+      const s=advanceLace(frameChild.lace,collegeShot.step,dt,G.gentle);
+      const action=performLace(lampLace,s,person,P,pl,elias,dt,TS,lampGround,G.gentle);
+      lampHand=action.keeper.bones['DEF-handL'];
+      laceHero=action.hero;
+    }
+    const me = laceHero?laceHero:collegeShot?.action==='stoolWedge'&&roomFx?
       performWedge(collegeShot,roomFx,person,P,pl,elias,dt,TS):
       shot?.spread?person(P,pl,P.x,P.y,0,dt,{
       snap:40,still:true,unarmedScene:true,weapon:'fist',weaponStep:shot.bundle==='bell'?0:3,
@@ -5595,7 +5616,7 @@ export async function createR3D(G) {
       roomFx.g.userData.escapeTick(dt,room.L.house,me?.ch.bones['DEF-handR'],
         chars.get(elias)?.ch.bones['DEF-handL'],chars.get(elias)?.ch.bones['DEF-handR'],G.gentle);
     }
-    if(clearing.visible)clearing.userData.signalTick?.(P.stats.lostForest,me?.ch.bones['DEF-handR'],t,G.gentle,lampHand,G.birchSignal,claw);
+    if(clearing.visible)clearing.userData.signalTick?.(P.stats.lostForest,me?.ch.bones['DEF-handR'],t,G.gentle,lampHand,G.birchSignal,claw,lampLace?.lantern?lampLace:null);
     gearDraw(me,equipped);sport.tick(dt); drawGroundItems(t,cartScene||collegeShot?.action==='arrival'||bandaging||collegeShot?.action==='steady'||collegeShot?.action==='admission'); boardDraw(rideBoard, t);
     if(G.fishing){
       const f=G.fishing;

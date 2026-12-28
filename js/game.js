@@ -13660,6 +13660,34 @@ function firstEvening(page,k){
   const u=SET.calm||SET.reduceMotion?0:clamp(seconds/3,0,1);
   const ease=u*u*(3-2*u);
   const base=page.coverage??=cineShot(k);
+  const lace=CH.lace,part=page.scenePart;
+  if(base&&lace&&(part==='firstLamp'||part==='lampReply')){
+    const step=part==='lampReply'?3:page.pageIndex;
+    const wide=innerWidth>gameHeight,high=wide&&hudFocused;
+    if(!step){
+      lace.wipeTime=seconds;
+      return {action:'lace',step,at:{x:lace.post.x+.17,y:lace.post.y+.21},
+        yaw:.12,pitch:.13,dist:(wide?2.26:2.32)-.15*ease,y:high?1.08:.82,snap:true};
+    }
+    const beat=lace.p??(step>1?4.2:0);
+    // Follow the pose clock so a fast Continue or a restored reply cannot
+    // leave a delayed sound behind.
+    if(step===1&&!SET.calm&&!SET.reduceMotion){
+      const cue=beat>=3.23?3:beat>=2.08?2:beat>=1.29?1:0;
+      if(cue>(lace.heard||0)){
+        lace.heard=cue;
+        sfx(cue===1?'lanternRest':'lacePull');
+      }
+    }
+    const detail=step===1&&beat>1.62&&beat<4.16&&!SET.calm&&!SET.reduceMotion;
+    if(detail)return {action:'lace',step,key:'knot',
+      at:{x:lace.seat.x-.31,y:lace.seat.y+.05},yaw:.33,pitch:.38,dist:wide?.94:.86,
+      y:hudFocused?.315:.18,snap:true};
+    const rise=step>=3,low=!rise&&beat>=(step===2?1.35:4.16);
+    return {action:'lace',step,at:{x:lace.seat.x-.31,y:lace.seat.y},yaw:low?.42:.3,
+      pitch:low?.3:.2,dist:(low?1.89:2.46)+(rise?.18:0),
+      y:(low?.39:.66)+(high?.18:0),snap:true};
+  }
   if(!base||!CH.el||k!=='boots')return base;
   // Keep both speakers on the same side of the axis as the lamp.
   const x=P.x/T,z=P.y/T,dx=CH.el.x-x,dz=CH.el.y-z;
@@ -14507,10 +14535,25 @@ function cottageStep(w,dt){
   releaseControls();
   w.done();
 }
+// Where the first lamp's lace is tied, measured from the lamp's open side.
+function lacePlace(){
+  const lp=r3?.lampPos?.();if(!lp)return null;
+  const at=(x,y)=>({x:lp.x+x,y:lp.y+y});
+  return {post:at(.69,.28),elias:at(.83,.45),child:at(1.21,.45),seat:at(1.43,.45)};
+}
+// Bring both of them within reach before the first line, so closing it never
+// moves anyone. The pose clock starts again with each visit or reload.
+function stageLace(){
+  const s=CH.lace=lacePlace();if(!s)return;
+  P.x=s.child.x*T;P.y=s.child.y*T;P.angle=Math.PI;P.face=faceAngle(P.angle);
+  P.moving=false;P.vx=P.vy=0;
+  CH.el={...s.elias};CH.elTo=CH.elVia=null;CH.elV=0;
+}
 function childConversation(b,c,part=''){
   if(!part&&b.snd&&b.mid!=='mark')sfx(b.snd);
   if(CH.par&&CH.par[0]){const q=CH.par[0];P.angle=Math.atan2(q.y*T-P.y,q.x*T-P.x);P.face=faceAngle(P.angle);P.moving=false}
   const fin=b.inside?()=>{if(!CH.in){childNext();return}paused=true;storyFade('',()=>{childIndoors(false);paused=overlayOpen();resetTiming();childNext()})}:childNext; /* supper over: back out to the step */
+  if(b.key==='lamp')stageLace();
   if(b.mare&&CH.el){
     // If the child beat Elias to the rail, or loaded the conversation
     // directly, his walking start would block the camera beside Kasumi.
@@ -16576,7 +16619,7 @@ const G3 = {
   get hunt(){return started?HUNT.view():null},
   /* the storm of the first night, from the cedars to the cottage door */
   get storm(){const f=P.stats.lostForest;return !!(started&&f?.dawn?.road&&f.step<2&&!f.done&&onForestPath())},
-  get child(){if(!started||!childActive())return null;const b=CH.breakfast||childBeat()||{};const c0=P.stats.lostForest.child,mp=(b.mare||c0.horse)&&!P.riding&&!b.asElias&&!CH.in?(c0.mareAt||MARE):null;return {hearth:CH.hearthPush,wristThread:b.age===7&&!!c0.cut7&&!b.asElias&&!CH.mark,atRail:!!b.mare,frost:b.tracking||b.eastBank||b.leadHome,hareReply:CH.hareReply,hareHome:b.leadHome&&c0.said?.hare,hareTrail:b.tracking?b.pts:null,mare:mp?{x:mp[0],y:mp[1]}:null,kumo:b.ride?CH.el:!b.asElias&&!CH.in&&(b.mare||c0.horse)?{x:KUMO_RAIL[0],y:KUMO_RAIL[1]}:null,eliasMounted:!!b.ride,elias:CH.el,waveHome:b.mid==='mark'&&!CH.mark?CH.waveHome:0,eliasSit:!!CH.elSit,stepLesson:b.returnHome?'map':b.sit?b.game:null,asElias:!!b.asElias,rock:CH.in&&b.asElias ? (this.gentle?.87:.87+.07*Math.sin((CH.hearthPush?.visibleTime??performance.now()*.001)*2.6)) : b.hunter&&!b.noBaby&&CH.hush>0?Math.sin(Math.PI*Math.min(1,CH.hush/(CH.earlyHush?.8:1.5))):0,kin:P.look.avatar,noBaby:!!b.noBaby&&!(CH.in&&b.asElias)&&!(b.cast&&CH.given===P.stats.lostForest.child.beat),tea:CH.in?(CH.game==='tea'?globalThis.__tea:CH.meal):null,dawn:!!b.graves,murk:!!b.asElias&&!b.graves,cast:CH.par?CH.par.filter(q=>!q.gone).map(q=>q.baby&&CH.given===P.stats.lostForest.child.beat?{...q,baby:0}:q):null,atStones:(b.graves||b.tracking)&&CH.atStones,shoreListen:CH.shoreListen,searching:!!b.graves,graves:b.graves?(P.stats.lostForest.child.i||0):P.stats.lostForest.child.beat>GRAVES_AT?3:0,scale:b.asElias?1.04:(CHILD_SCALE[b.age]||1),lantern:!!b.lantern&&!CH.in,indoors:!!CH.in,notches:b.asElias?0:P.stats.lostForest.child.beat<2?6:P.stats.lostForest.child.beat===2?(P.stats.lostForest.child.cut7?7:6):Math.min(12,b.age||7),flint:CH.flint?{lamp:CH.flint.lamp,ph:CH.flint.ph,t:CH.flint.t,hits:CH.flint.hits,n:CH.flint.n,st:CH.flint.st,ok:CH.flint.ok}:null,mark:CH.mark?{ph:CH.mark.ph,t:CH.mark.t,k:CH.mark.k,held:CH.mark.held}:null,jar:b.bugs?{n:CH.catch?CH.catch.keep:Math.min(1,P.stats.lostForest.child.i||0),rel:!!CH.catch?.rel,injured:CH.catch?CH.catch.injured:c0.i===1,dur:CH.catch?.dur||0,bug:CH.catch?[CH.catch.x,CH.catch.y]:c0.i>=b.pts.length?null:(g=>g&&[g.x,g.y])(childGoalPx()),t:CH.catch?CH.catch.t:-1,listen:CH.listen||0,sing:CH.bugT||0,alert:CH.alert||0}:b.mid==='mark'&&!CH.mark&&!c0.cut7?carriedJar:null}},
+  get child(){if(!started||!childActive())return null;const b=CH.breakfast||childBeat()||{};const c0=P.stats.lostForest.child,mp=(b.mare||c0.horse)&&!P.riding&&!b.asElias&&!CH.in?(c0.mareAt||MARE):null;return {hearth:CH.hearthPush,wristThread:b.age===7&&!!c0.cut7&&!b.asElias&&!CH.mark,atRail:!!b.mare,lace:b.age===7&&(b.key==='lamp'||b.game==='flint')?(CH.lace??=lacePlace()):null,frost:b.tracking||b.eastBank||b.leadHome,hareReply:CH.hareReply,hareHome:b.leadHome&&c0.said?.hare,hareTrail:b.tracking?b.pts:null,mare:mp?{x:mp[0],y:mp[1]}:null,kumo:b.ride?CH.el:!b.asElias&&!CH.in&&(b.mare||c0.horse)?{x:KUMO_RAIL[0],y:KUMO_RAIL[1]}:null,eliasMounted:!!b.ride,elias:CH.el,waveHome:b.mid==='mark'&&!CH.mark?CH.waveHome:0,eliasSit:!!CH.elSit,stepLesson:b.returnHome?'map':b.sit?b.game:null,asElias:!!b.asElias,rock:CH.in&&b.asElias ? (this.gentle?.87:.87+.07*Math.sin((CH.hearthPush?.visibleTime??performance.now()*.001)*2.6)) : b.hunter&&!b.noBaby&&CH.hush>0?Math.sin(Math.PI*Math.min(1,CH.hush/(CH.earlyHush?.8:1.5))):0,kin:P.look.avatar,noBaby:!!b.noBaby&&!(CH.in&&b.asElias)&&!(b.cast&&CH.given===P.stats.lostForest.child.beat),tea:CH.in?(CH.game==='tea'?globalThis.__tea:CH.meal):null,dawn:!!b.graves,murk:!!b.asElias&&!b.graves,cast:CH.par?CH.par.filter(q=>!q.gone).map(q=>q.baby&&CH.given===P.stats.lostForest.child.beat?{...q,baby:0}:q):null,atStones:(b.graves||b.tracking)&&CH.atStones,shoreListen:CH.shoreListen,searching:!!b.graves,graves:b.graves?(P.stats.lostForest.child.i||0):P.stats.lostForest.child.beat>GRAVES_AT?3:0,scale:b.asElias?1.04:(CHILD_SCALE[b.age]||1),lantern:!!b.lantern&&!CH.in,indoors:!!CH.in,notches:b.asElias?0:P.stats.lostForest.child.beat<2?6:P.stats.lostForest.child.beat===2?(P.stats.lostForest.child.cut7?7:6):Math.min(12,b.age||7),flint:CH.flint?{lamp:CH.flint.lamp,ph:CH.flint.ph,t:CH.flint.t,hits:CH.flint.hits,n:CH.flint.n,st:CH.flint.st,ok:CH.flint.ok}:null,mark:CH.mark?{ph:CH.mark.ph,t:CH.mark.t,k:CH.mark.k,held:CH.mark.held}:null,jar:b.bugs?{n:CH.catch?CH.catch.keep:Math.min(1,P.stats.lostForest.child.i||0),rel:!!CH.catch?.rel,injured:CH.catch?CH.catch.injured:c0.i===1,dur:CH.catch?.dur||0,bug:CH.catch?[CH.catch.x,CH.catch.y]:c0.i>=b.pts.length?null:(g=>g&&[g.x,g.y])(childGoalPx()),t:CH.catch?CH.catch.t:-1,listen:CH.listen||0,sing:CH.bugT||0,alert:CH.alert||0}:b.mid==='mark'&&!CH.mark&&!c0.cut7?carriedJar:null}},
   terrainProgress(value){BOOT.stage=value},
   get eclipseTerrain(){return !had||!!P.stats.lostForest?.campaign},
   storageLoot,

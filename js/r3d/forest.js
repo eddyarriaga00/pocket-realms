@@ -354,7 +354,7 @@ function handLamp(path,kit,terrain,glowTex){
   const hand=new T.Vector3();
   const along=new T.Vector3();
   let lastZ,lastTime,lean=0;
-  path.userData.lampTick=(wrist,t,gentle)=>{
+  path.userData.lampTick=(wrist,t,gentle,set)=>{
     lantern.visible=pool.visible=!!wrist;
     if(!wrist){lastZ=undefined;lean=0;return}
     palmWorld(wrist,hand);
@@ -370,6 +370,17 @@ function handLamp(path,kit,terrain,glowTex){
     lastZ=hand.z;
     lantern.position.copy(hand);
     lantern.rotation.set(lean,Math.atan2(-along.z,along.x),0,'XYZ');
+    if(set){
+      // Stand the base in the dust beside him; the glow goes down with it.
+      geo.boundingBox||geo.computeBoundingBox();
+      hand.set(set.rest.x,set.rest.y-geo.boundingBox.min.y,set.rest.z);
+      lantern.position.lerp(hand,set.lantern);
+      lantern.rotation.x*=1-set.lantern;
+      // Once it stands, his wrist no longer turns it.
+      const yaw=lantern.rotation.y;
+      lantern.rotation.y-=Math.atan2(Math.sin(yaw),Math.cos(yaw))*set.lantern;
+      hand.copy(lantern.position);
+    }
     pool.position.set(hand.x,terrain(hand.x*16,hand.z*16)+soleHeight(hand.x,hand.z)+.014,hand.z);
     fire.material.opacity=gentle?.52:.52+.041*Math.sin(9*t)+.028*Math.sin(17*t);
   };
@@ -1662,10 +1673,10 @@ export async function forestSet(terrain,city=false,glowTex,frost={value:0},patch
     const post=objects.find(o=>o.userData.peg);
     let signal,talons;
     path.userData.soleHeight=soleHeight;
-    path.userData.signalTick=(f,wrist,t,gentle,lampHand,signalBeat,claw)=>{
+    path.userData.signalTick=(f,wrist,t,gentle,lampHand,signalBeat,claw,set)=>{
       if(claw&&!talons)talons=birchClaw(path);
       if(talons)talons(claw,wrist,gentle);
-      path.userData.lampTick?.(lampHand,t,gentle);
+      path.userData.lampTick?.(lampHand,t,gentle,set);
       const active=!!claw||f?.step===2&&f.household?.escape==='outside'&&!f.done&&!f.away;
       const measuring=f?.edition===1&&f.step===1&&!f.done&&!f.away&&post?.visible;
       const end=measuring?post.userData.peg:wrist;
