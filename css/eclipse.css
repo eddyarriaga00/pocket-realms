@@ -310,10 +310,12 @@ body.forestPath #hotbar{gap:8px}
 @media (prefers-reduced-motion:reduce){#start #landing .vista img,#start #titleGate b{animation:none}}
 /* notices under the objective: ink and bone, like everything else in the story */
 @media (orientation:portrait){
-  body.r3d.forestPath #hud #noticeStack > #toast,body.r3d.forestPath #hud #noticeStack > #banner{border-radius:0!important;background:linear-gradient(90deg,rgba(8,7,12,.78),rgba(8,7,12,.42) 75%,rgba(8,7,12,0))!important;border:0!important;border-left:1px solid rgba(217,138,184,.7)!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;color:#e9e3d8!important;font:italic 400 15px/1.3 'EB Garamond',Georgia,serif!important;padding:7px 22px 7px 11px!important;text-shadow:0 1px 2px #000}
-  body.r3d.forestPath #hud #noticeStack > #banner b{font:500 13px/1.2 Cinzel,Georgia,serif!important;letter-spacing:.16em!important;text-transform:uppercase;color:#f3eee4!important}
-  body.r3d.forestPath #hud #noticeStack > #banner small{font:500 9.5px/1.2 Cinzel,Georgia,serif!important;letter-spacing:.24em!important;color:#d98ab8!important}
-  body.r3d.forestPath #hud #noticeStack > #banner span{font:italic 400 14px/1.3 'EB Garamond',Georgia,serif!important;color:#cfc8bc!important}
+  body.r3d.forestPath #hud #noticeStack {
+    & > :is(#toast,#banner) {padding:7px 22px 7px 11px;font:400 15px/1.3 var(--book)}
+    & > #banner b {font:700 13px/1.2 var(--caps);letter-spacing:.16em;text-transform:uppercase}
+    & > #banner small {font:500 9.5px/1.2 var(--caps);letter-spacing:.24em}
+    & > #banner span {font:400 14px/1.3 var(--book)}
+  }
 }
 
 /* 2.75.0 playthrough pass: the last pages still in the older rounded pink look */
@@ -2764,4 +2766,60 @@ body.hudFocus #roadRing[open] {
 body.cottageFade :is(#hud,#ui),
 body.r3d.cottageWalk :is(#btns > :not(#bUse),#bUse.idle,#hotbar,.miniwrap,#zoomPill,#hud .tl > :not(#quest)){
   visibility:hidden!important;pointer-events:none!important;
+}
+
+/* Field notices share the quest lettering. The notice stack, inline
+   discoveries and live warnings each keep their own placement and timing. */
+body.r3d:is(.forestPath,.eclipseRoam,.termHud):not(.cut,.scene,.catching,.marking,.huntCine,.breachFarewell,.cinePage,.inInsert) {
+  & #hud :is(#noticeStack > :is(#toast,#banner,#relicPop),#patrolNotice,#siteBanner),
+  &:not(.hudFocus) #subs .line {
+    font-family:var(--book);font-weight:400;color:var(--bone);text-shadow:0 1px 2px #000;
+    border-radius:0;
+  }
+  & #hud :is(#banner,#relicPop,#siteBanner) b {
+    font-family:var(--caps);font-weight:700;color:var(--bone);text-shadow:0 1px 3px #000;
+  }
+  & #hud :is(#banner,#relicPop) small {font-family:var(--caps);font-weight:500;text-shadow:0 1px 2px #000}
+  & #hud #banner small {color:var(--ash)}
+  & #hud :is(#banner,#siteBanner) span {font-family:var(--book);font-weight:400;color:#d9d2c6;text-shadow:0 1px 2px #000}
+  & #hud #relicPop em {font-family:var(--book);font-weight:400}
+  &:not(.hudFocus) #subs .line.sys {font-style:italic;color:#d9d2c6}
+  &:not(.hudFocus) #subs .line b {font-family:var(--caps);font-weight:700;color:var(--rose)}
+  &:not(.hudFocus) #subs .line.me b {color:#9db9d6}
+  & #hud #banner:is(.clear,.level) small {color:#e8c69a}
+  & #hud #noticeStack #banner.warn :is(small,b) {color:#f0a7a4}
+  & #banner::before,& #banner::after {background:linear-gradient(90deg,transparent,var(--line),transparent);box-shadow:none}
+
+  /* An inset rule preserves measured box sizes, including rarity borders. */
+  &:not(.contrast):not(:has(#talk.open)) #hud :is(#noticeStack > :is(#toast,#banner,#relicPop),#patrolNotice,#siteBanner),
+  &:not(.contrast,.hudFocus) #subs .line {
+    background:linear-gradient(90deg,rgba(8,7,12,.86),rgba(8,7,12,.7) 70%,rgba(8,7,12,.38)) border-box;
+    border-color:transparent;box-shadow:inset 1px 0 var(--line);
+    backdrop-filter:none;-webkit-backdrop-filter:none;
+  }
+  @media (max-width:480px) {
+    /* A nameplate can pass behind a wrapped message in split view. */
+    &:not(.contrast,.hudFocus) #subs .line {background-color:rgba(8,7,12,.78)}
+  }
+  &:not(.contrast):not(:has(#talk.open)) #hud :is(#noticeStack #banner.warn,#patrolNotice) {box-shadow:inset 1px 0 var(--blood2)}
+  &:not(.contrast):not(:has(#talk.open)) #hud #noticeStack #relicPop {box-shadow:inset 2px 0 var(--rc)}
+}
+
+/* Match the reading size and inset of the objective above each notice.
+   Let focused dialogue and directed scenes keep their own framing. */
+@media (orientation:portrait) {
+  body.r3d.eclipseRoam:not(.largeText,.cut,.scene) #noticeStack > #toast {font-size:13.5px}
+  body.r3d:is(.forestPath,.eclipseRoam,.termHud):not(.cut,.scene,.hudFocus) #hud #noticeStack > #toast {padding-left:11px}
+}
+@media (orientation:portrait) and (pointer:coarse) {
+  body.r3d:is(.forestPath,.eclipseRoam,.termHud):not(.lefty,.catching,.marking,.huntCine,.breachFarewell,.scene,.cut,.cinePage,.inInsert,.hudFocus):has(#useMore.on) #subs .line {
+    justify-self:start;text-align:left;padding-inline:12px 8px;
+  }
+}
+@media (orientation:landscape) and (pointer:coarse) and (max-width:610px) {
+  /* The field message starts after 36vw. Keep the XP meter in its column. */
+  body.r3d.eclipseRoam:not(.lefty,.scene,.cut,.hudFocus) #hud .pframe {max-width:36vw}
+  body.r3d.eclipseRoam:not(.largeText,.lefty,.scene,.cut,.hudFocus) #subs .line.sys {
+    padding-inline:4px;font-size:13.5px;line-height:1.16;
+  }
 }
