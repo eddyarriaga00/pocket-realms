@@ -1319,6 +1319,13 @@ function earlyTrail(f){
 function duoColumn(f){
   return earlyTrail(f)||!!(f?.campaign&&f.edition===1&&!f.done&&f.age===12&&f.step<=13&&f.mode!=='hardcore');
 }
+function duoTrail(f){
+  if(!duoColumn(f))return false;
+  if(f.step!==0)return f.age===12&&f.step>=2;
+  // Childhood shares step zero with the storm. Older saves may already list age twelve.
+  const age=f.child?.ageNow??f.age;
+  return !!(f.child&&!f.child.done&&!ROOM.inside&&age>=7&&age<=12);
+}
 function earlyDetour(){
   const f=P.stats.lostForest;
   return f?.away&&earlyTrail(f);
@@ -10718,7 +10725,7 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
   document.body.classList.toggle('quietCottage',quiet);
   const trailStage=P.stats.lostForest;
   hudRoot.classList.toggle('birchTrail',earlyTrail(trailStage)&&trailStage.age===12&&trailStage.step>=2);
-  document.body.classList.toggle('duoTrail',!!(duoColumn(trailStage)&&trailStage.age===12&&trailStage.step>=2));
+  document.body.classList.toggle('duoTrail',duoTrail(trailStage));
   const local=ROOM.kilnHint;
   if(local){
     h='<div class="obj"><b>'+jesc(local.speaker||local.name)+'</b>'+gps+'</div><small id="storyHint">'+jesc(local.text||local.sub)+'</small>';

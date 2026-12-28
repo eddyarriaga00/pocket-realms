@@ -2,7 +2,7 @@
 const {webkit}=require('playwright'),assert=require('node:assert/strict');
 const base=process.env.BASE||'http://127.0.0.1:8203';
 const sizes=[[435,640],[640,435],[382,580],[594,368]];
-function measure(){
+function measure(quiet){
   const issues=[],boxes=[],hud=document.querySelector('#hud');
   const landscape=getComputedStyle(document.querySelector('#btns')).getPropertyValue('--trail-landscape');
   if(!!landscape!==matchMedia('(orientation:landscape)').matches)issues.push('stale controls');
@@ -24,49 +24,72 @@ function measure(){
     boxes.push([id,b]);
   }
   const focus=document.body.classList.contains('hudFocus'),names=boxes.map(([id])=>id);
-  if(!names.includes('quest')||names.includes('mini')===focus||names.includes('pframe')===focus)issues.push('HUD visibility');
-  return {issues,focus,quest:document.querySelector('#quest').textContent};
+  if(!names.includes('quest')||names.includes('mini')===focus||names.includes('pframe')!==(!focus&&!quiet))issues.push('HUD visibility');
+  if(document.body.classList.contains('quietHud')!==quiet)issues.push('unexpected quietHud');
+  // The idle Eat placeholder can still be fading, but cannot receive taps.
+  const actions=[...hud.querySelectorAll('#btns button:not(#bUse.idle)')]
+    .filter(el=>el.checkVisibility({opacityProperty:true,visibilityProperty:true})&&el.getBoundingClientRect().width)
+    .map(el=>[el.id,el.innerText.trim()]);
+  return {issues,focus,actions,quest:document.querySelector('#quest').textContent};
 }
 (async()=>{
   const browser=await webkit.launch({executablePath:process.env.WEBKIT});
   try{
-    for(const [step,lefty,away] of [[8,false,true],[9,true,false],[13,false,false],[13,true,false]]){
+    const {CHILD}=await import('file://'+process.cwd()+'/js/eclipse/childhood.js');
+    const at=title=>{const i=CHILD.findIndex(b=>b.title===title);assert.ok(i>=0,title);return i};
+    const crickets=at('The meadow singers'),home=at('Home from the meadow'),lead=at('Lead Elias home');
+    // Chapters one and two hide the vitals on the path, but not on a detour.
+    const chapterThree=CHILD.findIndex(b=>b.kind==='card'&&b.n===3);
+    assert.ok(chapterThree>0);
+    // [step, lefty, away, childhood age, beat, spot]; childhood saves are all step 0.
+    for(const [step,lefty,away,age,beat,spot] of [[8,false,true],[9,true,false],[13,false,false],[13,true,false],
+      [0,false,false,7,crickets,[437.5,258.5]],[0,false,false,7,home,[437.5,258.5]],
+      [0,true,true,7,home,[437.5,258.5]],[0,true,false,8,lead,[470.5,209.5]],[0,false,true,8,lead,[470.5,209.5]],
+      [0,false,false,9,at('Anatomy · The broken arm'),[440,216]],
+      [0,true,false,10,at('Measures · The south meadow'),[440,216]],[0,false,true,11,at('The bell above the door'),[440,216]],
+      [0,true,false,12,at('Two cups before dark'),[440,216]]]){
       const page=await browser.newPage({viewport:{width:435,height:640},isMobile:true,hasTouch:true,serviceWorkers:'block'});
       const errors=[];
       page.on('pageerror',e=>errors.push(e.message));
       await page.route('https://**',r=>r.abort());
-      await page.addInitScript(({step,lefty,away})=>{
+      await page.addInitScript(({step,lefty,away,age,beat,spot})=>{
         const seen=step===8?{rest:'song'}:{safeRoad:true,boundary:'teach',...(step===13?{shelter:'raise',linen:'bridge'}:{})};
-        const lostForest={campaign:true,edition:1,age:12,mode:'standard',step,rescue:'bridge',keepsake:'thread',
+        const lostForest=age?{campaign:true,edition:1,age:12,step,mode:'standard',away,done:false,
+          child:{v:6,intro:1,beat,i:0,done:false,...(age>=8?{cut7:1,horse:1,said:{hare:'wide'}}:{})}}:
+          {campaign:true,edition:1,age:12,mode:'standard',step,rescue:'bridge',keepsake:'thread',
           defeated:true,awakened:true,dawn:{intro:1,road:1},seen:{railHome:true,...seen},away};
-        const [x,z]=step===13?[414.5,197.9]:step===9?[415,205.5]:[438,224];
+        const [x,z]=spot||(step===13?[414.5,197.9]:step===9?[415,205.5]:[438,224]);
         localStorage.setItem('pocketrealms.settings',JSON.stringify({ui:130,largeText:true,lefty}));
         localStorage.setItem('pocketrealms.save.v2',JSON.stringify({v:3,wv:3,name:'Shibu',x:x*16,y:z*16,hp:91,maxHp:100,
           food:84,warm:92,lvl:5,xp:7,floor:1,t:.36,day:2,inv:{wood:7},stats:{lostForest}}));
-      },{step,lefty,away});
+      },{step,lefty,away,age,beat,spot});
       await page.goto(base+'/play.html');
       await page.tap('#start.ready #tapGo',{timeout:45000});
       await page.waitForSelector('body.playing.duoTrail');
+      const quiet=!!age&&!away&&beat<chapterThree;
+      if(age)assert.deepEqual(await page.evaluate(()=>{const f=__game.P.stats.lostForest;return [f.child.ageNow,f.step,f.child.beat]}),[age,0,beat]);
       if(step===13)await page.waitForSelector('#useMore.on button:nth-child(2)');
       for(const [width,height] of sizes){
         await page.setViewportSize({width,height});
         await page.waitForFunction(([w,h])=>innerWidth===w&&innerHeight===h&&
           getComputedStyle(document.documentElement).getPropertyValue('--window-h').trim()===h+'px',[width,height]);
         await page.waitForTimeout(1350);
-        const shown=await page.evaluate(measure);
-        if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/shown-'+step+'-'+lefty+'-'+width+'.jpg'});
+        const shown=await page.evaluate(measure,quiet);
+        if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/shown-'+[step,age,beat,lefty,away,width].join('-')+'.jpg'});
         await page.tap('#bFocus',{timeout:4000});
         await page.waitForTimeout(520);
-        const faded=await page.evaluate(measure);
-        if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/'+step+'-'+lefty+'-'+width+'.jpg'});
-        const label=JSON.stringify({step,lefty,width});
+        const faded=await page.evaluate(measure,quiet);
+        if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/'+[step,age,beat,lefty,away,width].join('-')+'.jpg'});
+        const label=JSON.stringify({step,age,beat,lefty,width});
         assert.deepEqual([shown.focus,faded.focus],[false,true],label);
         assert.ok(shown.quest&&shown.quest===faded.quest,label);
+        assert.deepEqual(faded.actions,shown.actions,label+' actions');
+        if(beat===crickets)assert.ok(shown.actions.some(([id,text])=>id==='bUse'&&/listen/i.test(text)),label+' Listen');
         assert.deepEqual(shown.issues,[],label+" shown");
         assert.deepEqual(faded.issues,[],label+" faded");
         await page.tap('#bFocus',{timeout:4000});
       }
-      if(away){
+      if(away&&!age){
         // Discover the next region and take Daniel's prompt before the
         // notice fades. The story HUD used to expand it across his feet.
         const before=await page.evaluate(()=>{
@@ -78,7 +101,7 @@ function measure(){
         await page.tap('#bUse:has-text("Resume story")');
         await page.waitForSelector('body.forestPath');
         await page.waitForTimeout(480);
-        const result=await page.evaluate(measure);
+        const result=await page.evaluate(measure,quiet);
         assert.deepEqual(result.issues,[]);
         const xp=await page.evaluate(()=>__game.P.xp);
         assert.ok(xp>before);
@@ -86,7 +109,7 @@ function measure(){
       }
       assert.deepEqual(errors,[]);
       await page.close();
-      console.log('Duo HUD passed',{step,lefty,away});
+      console.log('Duo HUD passed',{step,age,beat,lefty,away});
     }
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

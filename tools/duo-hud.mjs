@@ -5,13 +5,23 @@ import {readFileSync} from 'node:fs';
 const game=readFileSync('js/game.js','utf8'),css=readFileSync('css/eclipse.css','utf8');
 const source=name=>game.match(new RegExp('function '+name+'\\(f\\)\\{[\\s\\S]*?\\n\\}'))[0];
 const toggle=game.match(/classList\.toggle\('duoTrail',(.*)\);\n/)[1];
-const active=new Function('trailStage',source('earlyTrail')+source('duoColumn')+'return '+toggle);
+const active=new Function('trailStage','ROOM={inside:false}',source('earlyTrail')+source('duoColumn')+source('duoTrail')+'return '+toggle);
 const story={campaign:true,edition:1,done:false,age:12,step:8};
 
 for(let step=2;step<=13;step++)assert.equal(active({...story,step}),true,'step '+step);
 for(const change of [{edition:0},{step:1},{step:14},{age:13},{done:true},{mode:'hardcore'},{campaign:false}])
   assert.equal(active({...story,...change}),false,JSON.stringify(change));
 assert.equal(active(undefined),false,'Classic has no story record');
+for(let age=7;age<=12;age++){
+  const child={...story,step:0,child:{ageNow:age}};
+  assert.equal(active({...child,age,child:{}}),true,'older save '+age);
+  for(const mode of ['standard',undefined])assert.equal(active({...child,mode,away:true}),true,'childhood '+age);
+  assert.equal(active(child,{inside:true,quietHome:false}),false,'childhood interior '+age);
+  for(const change of [{edition:0},{done:true},{mode:'hardcore'},{campaign:false},{step:1}])
+    assert.equal(active({...child,...change}),false,age+' '+JSON.stringify(change));
+}
+for(const child of [undefined,{done:true}])assert.equal(active({...story,step:0,child}),false,'storm');
+for(const age of [6,13])assert.equal(active({...story,child:{ageNow:age},step:0}),false,'age '+age);
 assert.match(source('earlyTrail'),/f\.step<=5/);
 
 // Walk the braces so every rule is checked against the queries that really enclose it.
