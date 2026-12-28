@@ -1,4 +1,5 @@
 [
+  {"id":"2026-12-28-trail-speech","v":"3.8.159","date":"2026-12-28","name":"A voice on the trail","lines":["On Duo, you can read what Elias says and still reach the map and controls. Quest directions stay in view when you hide the HUD."]},
   {"id":"2026-12-28-skill-timers","v":"3.8.158","date":"2026-12-28","name":"Ready again","lines":["Skill timers clear as soon as you can strike again, even when you switch HUD views. If a saved skill is missing, your other skills keep their places."]},
   {"id":"2026-12-28-ward-well","v":"3.8.157","date":"2026-12-28","name":"Under the eaves","lines":["Come back to the well in Aozora and look down the street. The camera leaves room to see Leo and the path back to the infirmary as you carry the water."]},
   {"id":"2026-12-28-return-by-horse","v":"3.8.156","date":"2026-12-28","name":"Back in the saddle","lines":["Ride Kasumi back to a story marker and choose Dismount in Pause. Stepping down at the edge keeps you close enough to resume your journey."]},
