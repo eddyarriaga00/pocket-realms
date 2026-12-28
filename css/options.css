@@ -92,7 +92,9 @@ body.r3d.largeText #toast {
   width:max-content;max-width:min(82vw,360px);font-size:16px;
   padding:7px 12px;pointer-events:none;z-index:12;overflow-wrap:anywhere
 }
-body.r3d.largeText:has(#banner.on) #toast {top:calc(var(--st,0px) + 94px);left:8px;max-width:calc(100% - 92px);transform:none}
+/* The story's discovery card leaves the toast alone, except where the card layout is off. */
+body.r3d.largeText:has(#banner.on:not(.placeDiscovery)) #toast,
+body.r3d.largeText:where(.photo,.tuning,.stunt,.bursting,.driving,:has(#talk.open)):has(#banner.on) #toast {top:calc(var(--st,0px) + 94px);left:8px;max-width:calc(100% - 92px);transform:none}
 body.contrast #banner.on {background:#020815f5}
 
 /* Keep the photo and cinematic overlays independent of the objective rail. */

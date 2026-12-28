@@ -1315,7 +1315,7 @@ function endTrailNotices(){
 }
 function clearTrailDiscovery(){
   for(let i=bannerQ.length-1;i>=0;i--){
-    if(bannerQ[i][3]==='trailDiscovery')bannerQ.splice(i,1);
+    if(/(?:^|\s)trailDiscovery(?:\s|$)/.test(bannerQ[i][3]))bannerQ.splice(i,1);
   }
   const banner=$('#banner');
   if(banner.matches('.on.trailDiscovery')){
@@ -9665,8 +9665,14 @@ function checkRegion(dt) {
   const r = regions().find(r => r.k === k), list = discList(); if (!r || list.includes(k)) return;
   list.push(k); const all = regions().length;
   if (list.length === 1) return; // the land you arrive in is found for free
-  gainXP(20 + FLOOR * 10); sfx('quest');
-  banner(`DISCOVERED · ${list.length} / ${all}`, r.name.toUpperCase(), list.length === all ? `Every land on ${FLOORS[FLOOR].name} is on your map.` : `+${20 + FLOOR * 10} XP`, earlyDetour()?'trailDiscovery':'', 2400);
+  const baseXP=20+FLOOR*10, earned=gainXP(baseXP); sfx('quest');
+  // On touch, carry the compact notice across the return to the road. The
+  // last discovery still gives the count and actual XP, including bonuses.
+  const card=touchUI&&duoColumn(P.stats.lostForest), last=list.length===all;
+  const cls=earlyDetour()?(card?'trailDiscovery placeDiscovery':'trailDiscovery'):(card?'placeDiscovery':'');
+  const label=card?(last?'MAP COMPLETE':'DISCOVERED')+' · '+list.length+'/'+all:`DISCOVERED · ${list.length} / ${all}`;
+  const sub=card?`+${earned} XP`:last?`Every land on ${FLOORS[FLOOR].name} is on your map.`:`+${baseXP} XP`;
+  banner(label,r.name.toUpperCase(),sub,cls,2400);
   checkFeats(); save(); /* the banner announces it; no second line in the chat feed */
 }
 

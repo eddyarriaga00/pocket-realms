@@ -6,7 +6,7 @@ function measure(){
   const issues=[],boxes=[],hud=document.querySelector('#hud');
   const landscape=getComputedStyle(document.querySelector('#btns')).getPropertyValue('--trail-landscape');
   if(!!landscape!==matchMedia('(orientation:landscape)').matches)issues.push('stale controls');
-  for(const el of hud.querySelectorAll('#mini,#bPhone,#bFocus,.pframe,#quest,#clock,#btns button')){
+  for(const el of hud.querySelectorAll('#mini,#bPhone,#bFocus,.pframe,#quest,#clock,#btns button,#banner.placeDiscovery.on')){
     if(!el.checkVisibility({opacityProperty:true,visibilityProperty:true}))continue;
     const b=el.getBoundingClientRect(),id=el.id||el.innerText.trim().split('\n')[0];
     if(!b.width||!b.height)continue;
@@ -65,6 +65,24 @@ function measure(){
         assert.deepEqual(shown.issues,[],label+" shown");
         assert.deepEqual(faded.issues,[],label+" faded");
         await page.tap('#bFocus',{timeout:4000});
+      }
+      if(away){
+        // Discover the next region and take Daniel's prompt before the
+        // notice fades. The story HUD used to expand it across his feet.
+        const before=await page.evaluate(()=>{
+          const {P}=__game,at=P.stats.lostForest.storyPlace;
+          Object.assign(P,{x:at.x,y:at.y});
+          return P.xp;
+        });
+        await page.waitForSelector('#banner.placeDiscovery.on');
+        await page.tap('#bUse:has-text("Resume story")');
+        await page.waitForSelector('body.forestPath');
+        await page.waitForTimeout(480);
+        const result=await page.evaluate(measure);
+        assert.deepEqual(result.issues,[]);
+        const xp=await page.evaluate(()=>__game.P.xp);
+        assert.ok(xp>before);
+        assert.equal(await page.innerText('#banner.placeDiscovery.on span',{timeout:1200}),'+'+(xp-before)+' XP');
       }
       assert.deepEqual(errors,[]);
       await page.close();

@@ -2695,6 +2695,12 @@ body:is(.scene,.cut,.catching,.marking,.huntCine,.breachFarewell,.cinePage,.inIn
       & :is(.ptop,.subbars) {flex-wrap:wrap;row-gap:3px}
     }
     body.r3d.duoTrail.enlargedHud:is(.forestPath,.eclipseRoam) #hud #clock {flex-wrap:wrap}
+    /* Below the map there's room for one more word above Sort. */
+    @media (max-height:635px) {
+      body.r3d.duoTrail:is(.forestPath,.eclipseRoam):not(.hudFocus,.photo,.tuning,.stunt,.bursting,.driving):not(:has(#talk.open)) #hud #noticeStack > #banner.placeDiscovery {
+        width:58vw;
+      }
+    }
     /* Keep the thumb positions fixed as nearby actions come and go. */
     @media (max-height:635px) {
       body.r3d.duoTrail:is(.forestPath,.eclipseRoam) #hud #btns:not(.notchChoice) {
@@ -2720,6 +2726,14 @@ body:is(.scene,.cut,.catching,.marking,.huntCine,.breachFarewell,.cinePage,.inIn
           left:calc(100% - var(--tool-space));transform:translateX(-100%);
           max-width:var(--feedback-width);
         }
+      }
+    }
+    /* Mirrored, the quest sits under the map. Put new discoveries
+       below the vitals instead, clear of the resting stick. */
+    @media (max-height:440px) {
+      body.r3d.duoTrail.lefty:is(.forestPath,.eclipseRoam):not(.hudFocus,.photo,.tuning,.stunt,.bursting,.driving):not(:has(#talk.open)) #hud #noticeStack > #banner.placeDiscovery {
+        position:fixed;left:calc(var(--sl) + 8px);right:auto;top:calc(var(--st) + 74px);
+        width:min(40vw,212px);
       }
     }
     @media (max-height:350px) {
@@ -2845,6 +2859,25 @@ body.r3d:is(.forestPath,.eclipseRoam,.termHud):not(.cut,.scene,.catching,.markin
   &:not(.contrast):not(:has(#talk.open)) #hud :is(#noticeStack #banner.warn,#patrolNotice) {box-shadow:inset 1px 0 var(--blood2)}
   &:not(.contrast):not(:has(#talk.open)) #hud #noticeStack #relicPop {box-shadow:inset 2px 0 var(--rc)}
 }
+
+/* A new land's name follows the objective as a small card, either way up.
+   The count and XP share a line so it stays short in Focus and large text. */
+body.r3d:not(.photo,.tuning,.stunt,.bursting,.driving):not(:has(#talk.open)) #hud #noticeStack > #banner.placeDiscovery {
+  position:static;transform:none;box-sizing:border-box;width:100%;max-width:230px;margin:0;
+  padding:3px 6px;grid-template-columns:minmax(0,1fr) auto;justify-items:start;align-items:baseline;
+  gap:2px 4px;text-align:left;line-height:1.12;overflow-wrap:anywhere;
+  &:not(.on),&::before,&::after {display:none}
+  & :is(small,b,span) {min-width:0;max-width:100%;margin:0;padding:0;text-align:left;animation:none}
+  & small {grid-area:1/1;font-size:10px;letter-spacing:.04em}
+  & span {grid-area:1/2;font-size:12px;white-space:nowrap}
+  & b {grid-area:2/1/auto/-1;font-size:13px;letter-spacing:.035em}
+}
+body.r3d.largeText:not(.photo,.tuning,.stunt,.bursting,.driving):not(:has(#talk.open)) #hud #noticeStack > #banner.placeDiscovery {
+  & small {font-size:11px}
+  & span {font-size:14px}
+  & b {font-size:15px}
+}
+body.r3d.contrast #hud #noticeStack > #banner.placeDiscovery.on {background:#020815}
 
 /* Match the reading size and inset of the objective above each notice.
    Let focused dialogue and directed scenes keep their own framing. */
