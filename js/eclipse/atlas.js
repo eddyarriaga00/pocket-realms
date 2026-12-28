@@ -234,7 +234,7 @@ export function storyMini(c,w,p,target,mark,travel,route){
    dots(c,dx/q,dy/q,16*s.scale/15,color);
  }
  if(target)beacon(target.x/16,target.y/16,'#ff6ad5');
- if(travel)beacon(travel.x,travel.z,'#79fff6');
+ if(travel)beacon(travel.x,travel.z??travel.y,'#79fff6');
  if(chosen)beacon(chosen.x,chosen.z,'#79fff6');
  mark(c,0,0,2.35*s.scale/15);c.restore();
 }
@@ -282,15 +282,16 @@ export function chartRoutes(bounds,start,blocked){
    line.push(start);return line.reverse();
  };
 }
-export function openSurvey(root,p,target,blocked,close,journal,plan){
+export function openSurvey(root,p,target,blocked,close,journal,plan,mark){
  const f=p.stats.lostForest,city=inWard(f),start=point(p);
- const goal=target?.type==='grave'?{title:'Recover your materials',hint:'Walk over the dropped bundle to retrieve it.'}:objective(f);
+ const goal=target?.type==='grave'?{title:'Recover your materials',hint:'Walk over the dropped bundle to retrieve it.'}:
+    target?.returning?target:objective(f);
  let selected=active(f);
  const dest=point(target||goal),s=chart(p,target||goal,selected);
  const route=chartRoutes(city?wardBounds:forestBounds,start,blocked);
  const gx=s.X(dest[0]),gy=s.Y(dest[1]);
- const distant=!city&&(gx<0||gy<0||gx>360||gy>450);
- const hint=distant?'Choose Region to see the destination beyond this chart.':
+ const distant=(!city||goal.returning)&&(gx<0||gy<0||gx>360||gy>450);
+ const hint=distant?'Choose '+(city?'Atlas':'Region')+' to see the destination beyond this chart.':
    goal.id==='rest'&&crossingHint(f,...start,p.riding)||goal.hint;
 
  root.innerHTML='<header><div><small></small><h2></h2></div><button type="button" aria-label="Close map">✕</button></header><div class="surveyField"><canvas width="720" height="900" aria-label="North is up. The dotted boundary marks the ward."></canvas><b aria-hidden="true">N<br>↑</b></div><aside><span>● You</span><span>◆ Goal</span><span>● Pin</span><span>┄ Ward</span></aside><section aria-live="polite"><img alt="" hidden><small></small><h3></h3><p></p></section><footer><button>Journal</button><button></button></footer>';
@@ -345,13 +346,14 @@ export function openSurvey(root,p,target,blocked,close,journal,plan){
    c.beginPath();for(const [x,z] of line)c.lineTo(s.X(x),s.Y(z));
    c.strokeStyle='#142334';c.lineWidth=6;c.stroke();c.setLineDash([4,3]);c.strokeStyle=col;c.lineWidth=3;c.stroke();c.setLineDash([]);
    c.save();c.translate(Math.max(15,Math.min(345,gx)),Math.max(15,Math.min(435,gy)));c.rotate(Math.PI/4);
-   c.fillStyle=s.road?'#f174c3':'#ffd166';c.fillRect(-9,-9,18,18);c.strokeStyle='#10202c';c.lineWidth=2;c.strokeRect(-9,-9,18,18);c.restore();
+   c.fillStyle='#f174c3';c.fillRect(-9,-9,18,18);c.strokeStyle='#10202c';c.lineWidth=2;c.strokeRect(-9,-9,18,18);c.restore();
    if(selected)dots(c,s.X(end[0]),s.Y(end[1]),9,col);
+   if(mark)dots(c,Math.max(15,Math.min(345,s.X(mark.x))),Math.max(15,Math.min(435,s.Y(mark.y))),6,'#79fff6');
    dots(c,s.X(start[0]),s.Y(start[1]),7,'#ecffff');
    card.querySelector('small').textContent=(selected?'LANDMARK':'CURRENT OBJECTIVE')+'   /   '+Math.round(distance*1.6)+' m';
    card.querySelector('h3').textContent=selected?selected.title:goal.title;
    card.querySelector('p').textContent=selected?selected.text:hint;
-   action.textContent=selected?(pin===selected?'Remove pin':'Pin on compass'):'Resume';
+   action.textContent=selected?(pin===selected?'Remove pin':'Pin on compass'):goal.returning?'Close':'Resume';
    action.onclick=()=>{
      if(!selected)return close();
      if(pin===selected){pin=null;selected=null;paint();return}

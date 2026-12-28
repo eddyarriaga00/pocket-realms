@@ -1418,7 +1418,7 @@ function placeItem(item){
   else {
     if(piles.length>=64)return toast('Pick up a stack on this floor first.');
     // Set supplies beside the route chevron so both stay visible.
-    const offset=FLOOR===1&&inClearing(P.stats.lostForest)?Math.PI/6:0;
+    const offset=FLOOR===1&&!exploringEclipse()&&inClearing(P.stats.lostForest)?Math.PI/6:0;
     const spot=dropSpot(P,piles,(x,y)=>!blocked(x,y,4),offset);
     if(!spot)return toast('Move to a clearer spot.');
     piles.push({...spot,item,n:1});
@@ -10010,6 +10010,11 @@ function storyAnchor(){
 function atStoryReturn(spot=storyAnchor()){
   return FLOOR===1&&!G3.indoor&&dist(P,spot)<2.6*T;
 }
+function returnHint(spot){
+  if(FLOOR!==1)return 'Return to Floor 1 to resume the story.';
+  if(atStoryReturn(spot))return P.riding&&earlyTrail(P.stats.lostForest)?'Open Pause and choose Dismount.':'Choose Resume story on foot when the area is clear.';
+  return spot.label&&spot.label!==(spot.title||'Resume story')?'Resume at '+spot.label+'.':'Return to the story marker.';
+}
 function markStoryRoad(){
   if(!exploringEclipse()||FLOOR!==1||atStoryReturn())return;
   const spot=storyAnchor();
@@ -10530,9 +10535,7 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
   const held=exploring&&!tracked&&!run?storyAnchor():null;
   if(held){
     const title=held.title||'Resume story';
-    const hint=FLOOR!==1?'Return to Floor 1 to resume the story.':
-      atStoryReturn(held)?(P.riding&&earlyTrail(P.stats.lostForest)?'Open Pause and choose Dismount.':'Choose Resume story on foot when the area is clear.'):
-      held.label&&held.label!==title?'Resume at '+held.label+'.':'Return to the story marker.';
+    const hint=returnHint(held);
     h='<div class="obj trailGoal returnGoal"><b>'+jesc(title)+'</b>'+gps+'</div><small id="storyHint">'+jesc(hint)+'</small>';
   }
   const quiet=ROOM.quietHome;
@@ -11431,8 +11434,8 @@ function navigationProfile(mode) {
   return routePlanner(world, FLOOR, bridgeSet, wallSet, mode, trails);
 }
 // The field book draws the same trail-first way as the GPS.
-function surveyRoute(a, b) {
-  const grid=navigationProfile(mobility()), box=grid.trails?.box;
+function surveyRoute(a,b,grid=navigationProfile(mobility())) {
+  const box=grid.trails?.box;
   if(!box||![a,b].every(([x,y])=>x>=box[0]&&x<=box[2]&&y>=box[1]&&y<=box[3]))return null;
   const r=findRoute(grid,a[0]|0,a[1]|0,b[0]|0,b[1]|0);
   return r?joinRoute(r,a,b,grid):[];
@@ -12379,12 +12382,52 @@ function playerMark(x, X, Y, k) { // you: the camera's view as a soft cone, an a
   const a = P.angle; x.fillStyle = '#1b2240'; x.beginPath(); x.arc(X, Y, 9 * k, 0, 7); x.fill(); x.lineWidth = 2 * k; x.strokeStyle = '#fff'; x.stroke();
   x.beginPath(); for (const [r, d] of [[7, 0], [5, 2.4], [2, Math.PI], [5, -2.4]]) x.lineTo(X + Math.cos(a + d) * r * k, Y + Math.sin(a + d) * r * k); x.closePath(); x.fillStyle = '#8fe9dc'; x.fill(); }
 
+// Free roam keeps the chapter's painted map while you stand on its sheet.
+function roamingOutdoors(){
+  return FLOOR===1&&exploringEclipse()&&!G3.indoor&&!ROOM.inside&&!HOME.inside&&!RACE.on;
+}
+function roamingSheet(){return roamingOutdoors()&&onStorySheet()}
+function withinFrontier(){
+  const [l,t,r,b]=frontier;
+  return inClearing(P.stats.lostForest)&&P.x>=l*T&&P.x<=r*T&&P.y>=t*T&&P.y<=b*T;
+}
+function atlasButton(){
+  const button=document.createElement('button');
+  button.type='button';
+  button.textContent='Atlas';
+  button.onclick=()=>toggleMap(true,true);
+  return button;
+}
+// Reuse the return route across tiles until the player veers off or the grid changes.
+const wayBack={check:0,route:null};
+function returnRoute(spot){
+  if(!SET.guidance)return null;
+  const mode=mobility(),now=performance.now(),x=P.x/T,y=P.y/T;
+  const same=wayBack.owner===P.stats.lostForest&&wayBack.mode===mode&&wayBack.u===spot.x&&wayBack.v===spot.y;
+  const still=wayBack.x===(x|0)&&wayBack.y===(y|0);
+  if(same&&still&&now<wayBack.check)return wayBack.route;
+  const grid=navigationProfile(mode);
+  const reuse=same&&grid===wayBack.grid&&(still||wayBack.route?.length>1&&advanceRoute(wayBack.route,x,y,routeTolerance(mode)));
+  if(!reuse){
+    wayBack.route=surveyRoute([x,y],[spot.x/T,spot.y/T],grid);
+    wayBack.owner=P.stats.lostForest;wayBack.mode=mode;wayBack.grid=grid;
+    wayBack.u=spot.x;wayBack.v=spot.y;
+  }
+  wayBack.x=x|0;wayBack.y=y|0;wayBack.check=now+240;
+  return wayBack.route;
+}
+
 /* the minimap: the painted map around you, north up, with your route and the nearest marks */
 function drawMini() {
   const D = Math.min(2, devicePixelRatio || 1), W = Math.round((miniWidth || mini.clientWidth) * D) || 172; if (mini.width !== W) { mini.width = mini.height = W; }
   if(!ROOM.inside&&onForestPath()&&inForestChapter()&&onStorySheet()){
     const goal=forestGoal();
     return storyMini(mx,W,P,goal,playerMark,inClearing(P.stats.lostForest)&&outlandPin,storyRouteTo(goal));
+  }
+  if(roamingSheet()){
+    const spot=storyAnchor(),guide=MAP.guide;
+    const travel=guide?.field==='storyRoad'?null:guide||(inClearing(P.stats.lostForest)&&outlandPin);
+    return storyMini(mx,W,P,spot,playerMark,travel,guide?MAP.route:returnRoute(spot));
   }
   if(ROOM.inside || HOME.inside){
     const view=ROOM.inside?ROOM.view():HOME.view();
@@ -12429,9 +12472,10 @@ function drawMini() {
 }
 
 /* the big map: full screen, drag to move, pinch or wheel to zoom, tap to place a marker */
-function toggleMap(open) {
+function toggleMap(open, wide) {
   const m = $('#map'), on = open ?? !m.classList.contains('open');
-  const survey=on&&onForestPath()&&inForestChapter();
+  const roam=on&&!wide&&roamingOutdoors()&&(onStorySheet()||withinFrontier());
+  const survey=roam||on&&onForestPath()&&inForestChapter();
   if (on && $('#bag').classList.contains('open')) toggleBag(false);
   if (on) {
     if (phoneOpen()) { closePhone(); phoneBack = true; }
@@ -12455,13 +12499,18 @@ function toggleMap(open) {
     }
     if(survey&&!onStorySheet()){openRegion($('#survey'));return}
     if(survey){
-      openSurvey($('#survey'),P,forestGoal(),blocked,dismissMap,()=>openJournal('story'),surveyRoute);
+      const spot=roam&&storyAnchor(),mark=roam&&markOf();
+      const goal=spot?{...spot,title:spot.title||'Resume story',hint:returnHint(spot),returning:true}:forestGoal();
+      openSurvey($('#survey'),P,goal,blocked,dismissMap,()=>openJournal('story'),surveyRoute,
+        mark?.field==='storyRoad'?null:mark);
+      const first=$('#survey footer button');
       if(inClearing(P.stats.lostForest)){
         const region=document.createElement('button');
+        region.type='button';
         region.textContent='Region';
         region.onclick=()=>openRegion($('#survey'));
-        $('#survey footer button').after(region);
-      }
+        first.after(region);
+      }else if(roam)first.after(atlasButton());
       return;
     }
     MAP.pins=null; MAP.vis=null;
@@ -12480,7 +12529,7 @@ function mapClampView(c) { // keep the island on screen: centred when it is smal
   const [z0, z1] = mapZoomLimits(c), V = MAP.view, r = c.getBoundingClientRect(); V.z = clamp(V.z, z0, z1);
   const hx = r.width / 2 / V.z, hy = r.height / 2 / V.z, m = 6; V.x = hx * 2 >= N + m * 2 ? N / 2 : clamp(V.x, hx - m, N + m - hx); V.y = hy * 2 >= N + m * 2 ? N / 2 : clamp(V.y, hy - m, N + m - hy); }
 function drawBigMap() {
-  if(onForestPath()&&inForestChapter())return;
+  if($('#map').classList.contains('surveyOpen')||onForestPath()&&inForestChapter())return;
   const c = $('#bigmap'), r = c.getBoundingClientRect(), D = Math.min(2.5, devicePixelRatio || 1), W = Math.round(r.width * D), H = Math.round(r.height * D); if (!W || !H) return;
   if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
   mapClampView(c); const x = c.getContext('2d'), V = MAP.view, z = V.z * D, toC = (tx, ty) => [W / 2 + (tx - V.x) * z, H / 2 + (ty - V.y) * z];
@@ -12770,6 +12819,7 @@ function restoreTrailScene(f){
 // post. Try nearby footing before falling back to the gate.
 function recoverStoryPosition(f){
   // Older saves can sit under newly built scenery, even on a detour.
+  if(FLOOR===1&&f?.away&&inClearing(f)&&outlandHit(P.x/T,P.y/T,4/T))return unstick();
   if(FLOOR===1&&f?.campaign&&!f.done&&!inWard(f)&&meadowSolid(P.x/T,P.y/T,4/T))return unstick();
   if(FLOOR===1&&woodWorld(f)&&!inWard(f)&&woodSolid(P.x/T,P.y/T,4/T,f.woods?.corvinFled===true))return unstick();
   if(FLOOR!==1||!f?.campaign||f.away||f.done)return false;
@@ -13192,7 +13242,7 @@ const REGION=[282,96,216,270], REGION_SITES=[
 ];
 let outlandPin=null;
 function openRegion(root){
-  const [x0,y0,w,h]=REGION,g=forestGoal(),k=720/w;
+  const roam=exploringEclipse(),[x0,y0,w,h]=REGION,g=roam?storyAnchor():forestGoal(),k=720/w;
   root.innerHTML='<header><div><small>REGION CHART</small><h2>The Eastern Forest</h2></div><button type="button" aria-label="Close map">✕</button></header><div class="surveyField"><canvas width="720" height="900" aria-label="North is up. The dotted line marks how far the forest lets you walk."></canvas><b aria-hidden="true">N<br>↑</b></div><aside><span>● You</span><span>◆ Goal</span><span>┄ Forest</span></aside><section><small></small><h3></h3><p></p></section><footer><button type="button">Close</button></footer>';
   const c=root.querySelector('canvas').getContext('2d'),base=mapBase(x0+w/2,y0+h/2,w/2+2,h/2+2),s=base.width/N;
   const X=x=>(x-x0)*k,Y=y=>(y-y0)*k;
@@ -13246,12 +13296,13 @@ function openRegion(root){
   }
   if(g){const u=clamp(X(g.x/T),16,704),v=clamp(Y(g.y/T),16,884);c.fillStyle='#ff6ad5';c.strokeStyle='#fff';c.lineWidth=3;c.beginPath();c.moveTo(u,v-15);c.lineTo(u+12,v);c.lineTo(u,v+15);c.lineTo(u-12,v);c.closePath();c.fill();c.stroke()}
   playerMark(c,clamp(X(P.x/T),14,706),clamp(Y(P.y/T),14,886),2.2);
-  const o=objective(P.stats.lostForest)||{};
+  const o=roam?g:objective(P.stats.lostForest)||{};
   root.querySelector('section small').textContent=g?mapMetres(dist(P,g)/T)+' m to the goal':'No goal set';
   root.querySelector('h3').textContent=o.title||'The Eastern Forest';
   root.querySelector('p').textContent='Tap a name or number to pin it on your compass. Tap again to clear.';
   root.querySelector('header button').onclick=dismissMap;
   root.querySelector('footer button').onclick=dismissMap;
+  if(roam)root.querySelector('footer button').before(atlasButton());
 }
 function inForestChapter(){
   return FLOOR===1 && P.stats.lostForest && !P.stats.lostForest.away && !P.stats.lostForest.done;

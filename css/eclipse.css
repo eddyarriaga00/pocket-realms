@@ -631,6 +631,25 @@ body.r3d #map.surveyOpen{background:#0b0a0f}
 #survey p{color:#cfc8bd;font:16px/1.36 'EB Garamond',Georgia,serif}
 #survey aside{color:#a8a29b}
 #survey footer button+button{color:#0b0a0f;background:#e9e3d8}
+/* Give long pin labels room without pushing the last action off the map. */
+#map.surveyOpen #survey footer {gap:6px}
+#survey footer button {padding-inline:4px;letter-spacing:.07em;min-width:0}
+#survey footer button:last-child {flex-grow:1.24}
+@media (orientation:landscape) and (max-width:540px) {
+  #map.surveyOpen #survey {grid-template-columns:50% minmax(0,1fr);gap:4px 8px;padding-inline:7px}
+  #map.surveyOpen #survey footer {gap:3px}
+  #survey footer button {padding-inline:1px;font-size:10px;letter-spacing:.02em}
+  #survey h2 {font-size:16px}
+}
+@media (orientation:portrait) and (max-height:510px) {
+  #map.surveyOpen #survey {min-height:0;gap:3px;padding-block:calc(var(--st,0px) + 4px) calc(var(--sb,0px) + 4px)}
+  #survey section {min-height:0;max-height:76px;overflow:auto;padding-top:2px}
+  #survey p {font-size:14px;line-height:1.12}
+  #survey aside {padding:0}
+}
+@media (max-width:540px) and (max-height:510px) {
+  #survey .surveyField button {font-size:11px;padding:1px 3px;min-height:22px}
+}
 /* the journal: ink page, bone lettering, square corners, like the rest of the pause screens */
 body.r3d #journal{background:rgba(5,4,8,.84)}
 body.r3d #journal .jbook{border-radius:0;border:1px solid rgba(233,227,216,.26);background:linear-gradient(180deg,#15131b,#0b0a0f);color:#e9e3d8;box-shadow:0 18px 70px rgba(0,0,0,.7)}

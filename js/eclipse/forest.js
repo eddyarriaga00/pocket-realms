@@ -109,7 +109,9 @@ export function forestQuery(i0,i1,j0,j1){
 }
 // Seeded orchard trees sometimes grow directly through the split larch
 // and other workstations. Only clear their footprint in this chapter.
-export const inClearing=f=>f?.campaign&&!f.done&&!f.away&&!inWard(f);
+// Holding the quest pauses its encounters, not the settlement footprints
+// or the space cleared for the road. Rendering and collision share this test.
+export const inClearing=f=>f?.campaign&&!f.done&&!inWard(f);
 export function clearingClutter(o){
   if(o.type!=='tree'&&o.type!=='rock'&&o.type!=='bush')return false;
   const x=o.x/16,z=o.y/16;
