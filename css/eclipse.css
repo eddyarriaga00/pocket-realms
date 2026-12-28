@@ -2979,9 +2979,14 @@ body:is(.scene,.cut,.catching,.marking,.huntCine,.breachFarewell,.cinePage,.inIn
   body.r3d:is(.duoTrail,.duoStorm).hudFocus:is(.forestPath,.eclipseRoam) #hud > .tl {
     max-width:calc((100vw - var(--sl) - var(--menu-edge)) / var(--ui,1) - 16px);
   }
+  /* Only the narrow portrait cover has a status rail beside the title.
+     Keep the same title size and alignment through Touch to begin. */
   #start.eclipse #landing header {
     --sr:calc(var(--menu-edge) - 12px);
-    padding-right:var(--sr);
+    padding-right:0;
+  }
+  @media (orientation:portrait) and (max-width:480px) {
+    #start.eclipse[data-page=landing] #landing header {padding-right:var(--sr)}
   }
   #start.eclipse #landing footer :is(#contName,#contSub,#chapter) {
     max-width:calc(100% - var(--menu-edge));
