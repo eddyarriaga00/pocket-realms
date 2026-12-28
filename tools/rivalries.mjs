@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {restoreRivalries,circuit,sprintBonus,train,mastery,speedBook,rivalryBook} from '../js/eclipse/rivalries.js';
+import {restoreRivalries,circuit,placeCue,sprintBonus,train,mastery,speedBook,rivalryBook} from '../js/eclipse/rivalries.js';
 const p={x:4,y:0,stats:{},hp:60},npcs=[{id:'ilsa',x:0,y:0}];
 let day=1, saves=0, dice=1;
 const noop=()=>{};
@@ -156,3 +156,19 @@ for(const host of ['ilsa','bram']){
   tick(13);assert.equal(c.ring.foe.u,1);
 }
 console.log('Hand and blade contacts, return after block and stepping into a live exchange passed');
+
+// Bout cues stay at the fighter, step past the HUD either way and are never lost.
+const spot=(x,y,...sets)=>{const at=placeCue(x,y,40,20,3,594,368,sets);return {x:at.x,y:Math.round(at.y*10)/10}};
+assert.deepEqual(spot(300,200,[0,594,20,90]),{x:300,y:200});
+assert.deepEqual(spot(300,110,[200,500,20,105]),{x:300,y:125},'under the objective');
+assert.deepEqual(spot(300,305,[200,500,300,368]),{x:300,y:297},'over the controls');
+assert.deepEqual(spot(300,110,[200,500,20,105],[200,500,110,150]),{x:300,y:170},'past a stacked score and caption');
+assert.deepEqual(spot(300,200,[200,500,0,368]),{x:300,y:200},'no clear line still draws');
+assert.deepEqual(spot(-30,500),{x:40,y:365},'kept on screen');
+// Fractional bounds must always make progress, under and over.
+assert.equal(spot(300,30,[200,500,0,15.9]).y,35.9);
+for(let n=1;n<4000;n++){
+  const edge=n*.0917,at=spot(300,edge+10,[200,500,0,edge],[200,500,edge+50.3,edge+90.7]);
+  assert.ok(Number.isFinite(at.y));
+}
+console.log('Bout cue placement passed');

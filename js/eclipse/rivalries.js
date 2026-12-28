@@ -1,5 +1,33 @@
 import {practiceGround,ringStroke} from './school-ring.js';
 
+// Flat [left,right,top,bottom] boxes. Keep a bout cue at its fighter, or at the
+// nearest clear line under or over whatever covers them. It is never dropped.
+export function placeCue(x,y,half,rise,drop,width,height,sets){
+  x=Math.max(half,Math.min(width-half,x));
+  y=Math.max(rise,Math.min(height-drop,y));
+  // Compare the baseline against expanded bounds. Stepping to the exact
+  // boundary strictly advances even at fractional scales. Never undo the
+  // addition with a subtraction, which can round back inside the same box.
+  const seek=below=>{
+    let line=y;
+    scan: while(line>=rise&&line<=height-drop){
+      for(const boxes of sets)for(let i=0;i<boxes.length;i+=4){
+        if(x-half>=boxes[i+1]||x+half<=boxes[i])continue;
+        const top=boxes[i+2]-drop,bottom=boxes[i+3]+rise;
+        if(line>top&&line<bottom){
+          line=below?bottom:top;
+          continue scan;
+        }
+      }
+      return line;
+    }
+  };
+  const under=seek(true);
+  if(under===y)return {x,y};
+  const over=seek(false);
+  return {x,y:under!=null&&(over==null||under-y<=y-over)?under:over??y};
+}
+
 // One record per pairing, independent of the number of visits or days played.
 export const bouts = [
   {hosts:['ilsa','mei'],names:['Rin','Nara'],faces:[4,3],style:'fist',reason:'Nara says a courier can’t outrun a good guard.'},

@@ -33,7 +33,7 @@ import {meadowActions,workMeadow,quietMeadow,underMeadowEaves} from './eclipse/m
 import {outsidePull} from './eclipse/thread.js';
 import {plankAction,plankNote,birdAt,turnBird,birdNotes,brokenRoad,foundBird,restoreBirds} from './eclipse/forest-secrets.js';
 import {restoreTrailBonds,petCare,petOrder,signals,greetAnimal,supperMemory,familiarGreeting} from './eclipse/trail-life.js';
-import {circuit,restoreRivalries,disciplineName,sprintBonus,mastery,train,speedBook,rivalryBook} from './eclipse/rivalries.js';
+import {circuit,placeCue,restoreRivalries,disciplineName,sprintBonus,mastery,train,speedBook,rivalryBook} from './eclipse/rivalries.js';
 import {practiceGround,ringLesson} from './eclipse/school-ring.js';
 import {punchForm} from './eclipse/boxing.js';
 import {intercept,fieldChain,wildFoe,witnessLoss,retreat} from './eclipse/field-combat.js';
@@ -1670,12 +1670,22 @@ function trainSpeed(n){
   const title=train(P.stats,n);
   if(title)toast('Speedster · '+title,2600);
 }
-const rivals=circuit({tile:T,blocked,say:text=>toast(text,3000),
+const rivals=circuit({tile:T,blocked,say:text=>{
+    // The result appears in the same frame as the final hit, before resize.
+    if(touchUI&&sparringCues())cueBoxes.push(...cueEdge);
+    toast(text,3000);
+  },
   signal:(a,text)=>{
     float(a.x,a.y-32,text,'#ffe1b8',true);
     if(text==='Watch…'||text==='Feint…')texts[texts.length-1].life=.5;
+    if(touchUI&&sparringCues())texts[texts.length-1].bout=true;
   },
   sound:key=>sfx(key),save:()=>save(),reward:trainSpeed});
+// The player's own campaign bouts, including the result while it is on screen.
+function sparringCues(){
+  const f=P.stats.lostForest;
+  return !!(rivals.ring?.joined&&f?.campaign&&f.mode!=='hardcore');
+}
 const fieldLinks=fieldChain();
 // With aim assist off, only offer contextual techniques in the facing arc.
 // Called for a potential rush or stagger, never for every roaming creature.
@@ -9768,20 +9778,22 @@ const occupiedTags=[];
 // The skill row moves when the phone turns or a weapon unlocks. Read its
 // actual layout after resize, never inside the per-character draw loop.
 const trailControls=[];
-let trailObserver,trailNotices,tagLeft,tagScale,tagFocus;
+let trailObserver,trailNotices,tagLeft,tagScale,tagFocus,tagColumn;
 const trailStatus=[];
-function watchTrailControls(){
-  const active=touchUI&&duoColumn(P.stats.lostForest);
-  if(trailObserver&&(!active||tagLeft!==SET.lefty||tagScale!==SET.ui||tagFocus!==hudFocused)){
+const cueBoxes=[],cueEdge=[];
+function watchTrailControls(bout){
+  const column=duoColumn(P.stats.lostForest),active=touchUI&&(column||bout);
+  if(trailObserver&&(!active||tagLeft!==SET.lefty||tagScale!==SET.ui||tagFocus!==hudFocused||tagColumn!==column)){
     trailObserver.disconnect();
     trailNotices?.();
     trailObserver=trailNotices=null;
-    trailControls.length=trailStatus.length=0;
+    trailControls.length=trailStatus.length=cueBoxes.length=cueEdge.length=0;
   }
   if(!active||trailObserver||!window.ResizeObserver)return;
   tagLeft=SET.lefty;
   tagScale=SET.ui;
   tagFocus=hudFocused;
+  tagColumn=column;
   const controls=document.querySelectorAll('#btns > button,#useMore,#hotbar');
   const buttons=$('#btns');
   // The quest moves to the right on mirrored landscape layouts. Never
@@ -9789,12 +9801,16 @@ function watchTrailControls(){
   // Observe the speech panel itself, even while it is detached.
   const status=[...document.querySelectorAll('#quest,#clock,#pframe,.miniwrap,.hudTools'),hearthVoice];
   trailObserver=new ResizeObserver(()=>{
-    trailControls.length=trailStatus.length=0;
+    trailControls.length=trailStatus.length=cueEdge.length=0;
     // Captions and speech come and go. Collect them only after a change.
     const notices=[document.getElementById('siteBanner'),...document.querySelectorAll('#toast.on,#banner.on,#subs .line')];
     for(const el of [...status,...notices]){
       if(!el)continue;
       const r=el.getBoundingClientRect();
+      if(el.id==='quest'&&r.width&&r.height){
+        // Leave a line for the result or a hint unfolding as speech ends.
+        cueEdge.push((r.left-4)*DPR,(r.right+4)*DPR,r.bottom*DPR,(r.bottom+44)*DPR);
+      }
       if(r.width&&r.height)trailStatus.push((r.left-4)*DPR,(r.right+4)*DPR,(r.top-4)*DPR,(r.bottom+4)*DPR);
     }
     const scale=buttons.getBoundingClientRect().width/buttons.offsetWidth||1;
@@ -9808,6 +9824,13 @@ function watchTrailControls(){
       trailControls.push((rect.left-dx)*DPR,(rect.right+dx)*DPR,
         (rect.top-dy)*DPR,(rect.bottom+dy)*DPR);
     }
+    cueBoxes.length=0;
+    cueBoxes.push(...trailStatus,...trailControls);
+    if(notices.some(el=>el?.classList?.contains('line'))||hearthVoice.parentNode===hudRoot)cueBoxes.push(...cueEdge);
+    // The movement stick has no resting box to measure.
+    if(trailControls.length)cueBoxes.push(SET.lefty?ui.width-132*DPR:0,SET.lefty?ui.width:132*DPR,ui.height-164*DPR,ui.height);
+    // Name tags outside the folded column keep their usual placement in a bout.
+    if(!column)trailControls.length=trailStatus.length=0;
   });
   for(const el of controls)trailObserver.observe(el);
   for(const el of status)trailObserver.observe(el);
@@ -9944,9 +9967,10 @@ function draw() {
   const sc = S * DPR, toS = r3.toS;
   if (r3) { if (flash > 0) { ux.fillStyle = `rgba(220,240,255,${flash * (SET.calm ? 0.15 : 0.5)})`; ux.fillRect(0, 0, ui.width, ui.height); } if (P.hurtFlash > 0) { ux.fillStyle = `rgba(255,40,60,${P.hurtFlash * (SET.calm ? 0.12 : 0.35)})`; ux.fillRect(0, 0, ui.width, ui.height); } }
   ux.textAlign = 'center'; ux.textBaseline = 'bottom'; ux.lineJoin = 'round';
-  const label = (x, y, txt, col, size = 11, stroke = '#0b1020') => { if (hudZone(x, y)) return; ux.font = `800 ${size * DPR}px ui-rounded, "SF Pro Rounded", Nunito, system-ui, sans-serif`; ux.lineWidth = 3 * DPR; ux.strokeStyle = stroke; ux.strokeText(txt, x, y); ux.fillStyle = col; ux.fillText(txt, x, y); };
+  const label = (x, y, txt, col, size, stroke) => { if (!hudZone(x, y)) ink(x, y, txt, col, size, stroke); };
+  const ink = (x, y, txt, col, size = 11, stroke = '#0b1020') => { ux.font = `800 ${size * DPR}px ui-rounded, "SF Pro Rounded", Nunito, system-ui, sans-serif`; ux.lineWidth = 3 * DPR; ux.strokeStyle = stroke; ux.strokeText(txt, x, y); ux.fillStyle = col; ux.fillText(txt, x, y); };
   occupiedTags.length=0;
-  if(touchUI||trailObserver)watchTrailControls();
+  if(touchUI||trailObserver)watchTrailControls(sparringCues());
   if (run) { // the gates: the next one bright and pulsing, the rest faint, numbered
     for (let i = run.gates.length - 1; i >= run.i; i--) { const g = run.gates[i], [x, y] = toS(g.x, g.y), nx = i === run.i, pu = nx ? 1 + Math.sin(time * 8) * 0.08 : 1;
       ux.globalAlpha = nx ? 1 : 0.4; ux.lineWidth = (nx ? 3 : 2) * DPR; ux.strokeStyle = nx ? '#48f5d6' : '#cfe0f2';
@@ -10056,11 +10080,22 @@ function draw() {
   if (ua.k === 'Ring' && !vigilEntry()) { const [x, y] = toS(ua.bell.x, ua.bell.y, 26); label(x, y, 'Ring the bell (Use)', '#7be08f', 10); }
   // Pack in projected space. Moving world Y alone can stack every number
   // on one pixel when the camera is behind the opponent.
-  for(let i=texts.length-1,drawn=0;i>=0&&drawn<24;i--){
-    const t=texts[i], [x,y]=toS(t.x,t.y+14,14);
-    if(x<0||x>ui.width||y<0||y>ui.height)continue;
+  for(let i=texts.length-1,drawn=0;i>=0;i--){
+    const t=texts[i],cue=t.bout;
+    // Bout feedback is never dropped for being late in a crowded queue.
+    if(!cue&&drawn>=24)continue;
+    const [x,y]=toS(t.x,t.y+14,14);
+    if(!cue&&(x<0||x>ui.width||y<0||y>ui.height))continue;
     const size=(t.big?(t.text[0]==='C'?17:14):11)*(1+t.pop*3);
     const half=(String(t.text).length*.41+.3)*size*DPR, h=(size+5)*DPR;
+    if(cue){
+      const at=placeCue(x,y,half,h,3*DPR,ui.width,ui.height,[cueBoxes,occupiedTags]);
+      ux.globalAlpha=Math.min(1,t.life*2);
+      ink(at.x,at.y,t.text,t.col,size);
+      occupiedTags.push(at.x-half,at.x+half,at.y-h,at.y+3*DPR);
+      drawn++;
+      continue;
+    }
     let line=y;
     for(let row=0;row<6;row++){
       if(line<h)break;
