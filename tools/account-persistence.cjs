@@ -12,7 +12,7 @@ async function exercise(provider,legacy){
   const now=Math.floor(Date.now()/1000);
   const fixture=val=>Buffer.from(JSON.stringify(val)).toString('base64url');
   const idToken=[fixture({alg:'none'}),fixture({sub:user.localId,iat:now,exp:now+3600,auth_time:now,firebase:{sign_in_provider:provider}}),'test'].join('.');
-  let offline=false,signIns=0;
+  let offline=false,signIns=0,dropNextScript=false;
   async function launch(){
     if(context)await context.close();
     context=await webkit.launchPersistentContext(profile,{executablePath:process.env.WEBKIT,
@@ -26,8 +26,10 @@ async function exercise(provider,legacy){
     await context.route(/^https:\/\/|^http:\/\/127\.0\.0\.1:9278\//,r=>{
       const url=new URL(r.request().url());
       if(url.origin===new URL(base).origin)return r.fallback();
-      if(url.hostname==='cdnjs.cloudflare.com'&&/firebase-(?:app|auth)-compat\.min\.js$/.test(url.pathname))
+      if(url.hostname==='cdnjs.cloudflare.com'&&/firebase-(?:app|auth)-compat\.min\.js$/.test(url.pathname)){
+        if(dropNextScript){dropNextScript=false;return r.abort()}
         return offline?r.abort():r.continue();
+      }
       const reply=json=>r.fulfill({json,headers:{'Access-Control-Allow-Origin':'*'}});
       if(url.pathname.includes('identitytoolkit.googleapis.com/')){
         if(url.pathname.endsWith('accounts:lookup'))return reply({users:[user]});
@@ -90,9 +92,15 @@ async function exercise(provider,legacy){
       if(process.env.SHOTS&&width===435)await p.screenshot({path:process.env.SHOTS+'/'+label+'.jpg'});
     }
     await p.evaluate(()=>firebase.auth().currentUser.getIdToken(true));
+    // A transient first request failure need not trigger an online event.
+    // Also exercise a stale, pre-upgrade hint against real browser storage.
+    if(legacy)await p.evaluate(()=>localStorage.setItem('pocketrealms.sessionUsed','false'));
+    dropNextScript=true;
     await launch();
     p=await open();
     await signed(p);
+    assert.equal(dropNextScript,false);
+    assert.equal(await p.evaluate(()=>localStorage.getItem('pocketrealms.sessionUsed')),'true');
     await p.tap('#pocketLogin');await p.tap('#pocketAccount .logout');
     await p.waitForSelector('#pocketAccount .github:enabled');
     await p.close();

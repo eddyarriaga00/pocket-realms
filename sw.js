@@ -128,6 +128,13 @@ self.addEventListener('fetch', event => {
   const req = event.request;
   if (req.method !== 'GET' || !/^https?:/.test(req.url)) return;
   const url = new URL(req.url);
+  // Reuse only the pinned, integrity-checked SDK code on a cold offline
+  // launch. Provider pages, credentials and identity API calls bypass this.
+  if (req.destination === 'script' && req.mode === 'cors' &&
+      /^https:\/\/cdnjs\.cloudflare\.com\/ajax\/libs\/firebase\/13\.3\.0\/firebase-(app|auth)-compat\.min\.js$/.test(req.url)) {
+    event.respondWith(asset(event));
+    return;
+  }
   if (!OURS(url)) return;
   const own = url.origin === self.location.origin;
   const heavy = own && HEAVY.test('/x' + url.pathname) && !req.headers.has('range');

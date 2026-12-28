@@ -158,26 +158,40 @@ function sessionChanged(user){
   const providers=user?.providerData||[];
   providerLabel=['google.com','github.com'].filter(id=>providers.some(p=>p.providerId===id))
     .map(id=>id==='google.com'?'Google':'GitHub').join(' + ');
-  write('sessionUsed',signedIn);
+  // A missing user on launch is not an explicit sign-out. Keep the hint
+  // so the next launch can check Firebase again.
+  if(signedIn)write('sessionUsed',true);
   refreshAccountLabels();
 }
-async function restorePocket(){
+async function restorePocket(retry=true){
   if(ready)return;
   const used=read('sessionUsed',null);
+  if(used==='out')return;
   let restore=used===true;
+  // Anything else, including false left by older builds, checks storage.
   try{
     // Older sessions may predate the hint. Only look for storage names.
-    if(used===null)restore=Object.keys(localStorage).some(k=>k.startsWith('firebase:authUser:'+FIREBASE.apiKey+':'));
+    if(!restore)restore=Object.keys(localStorage).some(k=>k.startsWith('firebase:authUser:'+FIREBASE.apiKey+':'));
   }catch{}
   try{
-    if(used===null&&!restore&&indexedDB.databases)restore=(await indexedDB.databases()).some(db=>db.name==='firebaseLocalStorageDb');
-  }catch{}
+    if(!restore)restore=(await indexedDB.databases()).some(db=>db.name==='firebaseLocalStorageDb');
+  }catch{
+    // Storage cannot be listed: false still means this player loaded sign-in before.
+    restore=used===false;
+  }
   if(!restore||ready)return;
   checking=true;refreshAccountLabels();
   try{await connect()}
   catch{
     // Offline launch must not discard the hint or block a local journey.
     checking=false;refreshAccountLabels();
+    // A phone waking up can lose a request without ever firing "online".
+    // Try once after the radio settles. Never replay a provider action.
+    if(retry)setTimeout(()=>{
+      if(ready||document.hidden||navigator.onLine===false)return;
+      if(account.open)openAccount();
+      else restorePocket(false);
+    },1500);
   }
 }
 async function resumeAccount(){
@@ -372,7 +386,7 @@ export async function openAccount(){
           }
         },45000);
         try{
-          if(!method)await auth.signOut();
+          if(!method){await auth.signOut();write('sessionUsed','out');}
           else{
             const sdk=window.firebase.auth;
             const provider=method==='Google'?new sdk.GoogleAuthProvider():new sdk.GithubAuthProvider();
