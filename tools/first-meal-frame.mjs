@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import * as T from '../js/vendor/three.module.min.js';
-import {watchClearBand,firstMealPoints,fitFirstMeal,releaseFirstMeal} from '../js/r3d/first-meal.js';
+import {watchClearBand,firstMealPoints,fitFirstMeal,releaseFirstMeal,mealSpoonOffset} from '../js/r3d/first-meal.js';
 import {chapterLayout} from '../js/eclipse/interiors.js';
 import {deskGift} from '../js/eclipse/winter-memories.js';
 
@@ -37,6 +37,22 @@ const points=({shot,room},head=()=>null)=>
 // width, height, subtitle bottom, button top: Duo both ways and short phones.
 const screens=[[640,435,150,385],[640,435,185,385],[435,640,190,575],[435,640,245,575],
   [667,375,150,330],[568,320,140,278],[375,667,230,600],[320,568,240,505]];
+for(const spoon of [undefined,0,1,2,3]){
+  assert.deepEqual(mealSpoonOffset(spoon,2,false).map(Math.abs),[0,0,0],'spoon ends in its place '+spoon);
+  assert.deepEqual(mealSpoonOffset(spoon,0,true).map(Math.abs),[0,0,0],'reduced motion '+spoon);
+  assert.equal(mealSpoonOffset(spoon,0,false).some(v=>v),spoon!==3,'only an unfinished spoon moves '+spoon);
+}
+// Sweep the moving bowl of the spoon, including its radius, over the table.
+for(const state of [0,1,2])for(let tick=0;tick<=90;tick++){
+  const [dx,dy,dz]=mealSpoonOffset(state,tick/60,false);
+  if(state!==2)assert.equal(dy,0,'sliding spoon stays on the wood');
+  const x=dx-.301,z=dz+.49,r=.058;
+  assert.ok(Math.hypot(x,z)>.199+r,'clear the pot');
+  for(const col of [-.97,0,.97])for(const side of [-.49,.49]){
+    assert.ok(Math.hypot(x-col,z-side)>.233+r,'clear the plates');
+    assert.ok(Math.hypot(x-col-.318,z-side)>.074+r,'clear the cups');
+  }
+}
 const forests=[];
 for(const gift of [null,'share','both'])for(const spoon of [0,1,2,3])
   forests.push({step:10,age:12,edition:1,campaign:true,mode:'standard',household:{spoon},

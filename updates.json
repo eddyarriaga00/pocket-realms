@@ -1,4 +1,5 @@
 [
+  {"id":"2026-12-28-six-places","v":"3.8.165","date":"2026-12-28","name":"Six places","lines":["Count the spoons with Lily at the Arlens’ table. If you’ve already set Leo’s bent spoon beside your bowl, it stays there when supper begins."]},
   {"id":"2026-12-28-ready-to-parry","v":"3.8.164","date":"2026-12-28","name":"Ready to parry","lines":["Step into a bout while holding Crouch and you stay on your feet. The score and the cue to strike stay visible with the HUD hidden.","Health warnings and combat indicators now update only when their state changes."]},
   {"id":"2026-12-28-room-for-the-map","v":"3.8.163","date":"2026-12-28","name":"Room for the map","lines":["Turn your Duo either way. Map names, symbols and notes now leave room for the clock, from the Lost Forest to Aetheris."]},
   {"id":"2026-12-28-closed-trails","v":"3.8.162","date":"2026-12-28","name":"Beyond the trail","lines":["The map spends less time searching for a way into a fenced clearing. If a path leads around the fence, you can still follow it beyond the forest trails."]},

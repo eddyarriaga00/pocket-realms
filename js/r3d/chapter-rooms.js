@@ -44,6 +44,7 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
   const accent=L.acc,inks=[0x326978,0x944055,0xb77839,0x4e436f,0x365244];
   const wood=[],round=[],lit=[],shade=[],beds=[];
   const spareWood=[],spareRound=[];
+  const spoonWood=[],spoonRound=[];
   // Keep the coarse props in two independent batches until every replacement
   // is present. Never remove furniture from rooms sharing the same recipes.
   function fallbackRange(){
@@ -675,11 +676,13 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
             const u=x+a*.97,v=z+s*.49;
             rod(u,h+.05,v,.233,.095,ivory);rod(u,h+.103,v,.18,.022,0xcb662c);
             rod(u+.318,h+.116,v,.074,.225,brass);
-            if(L.firstMeal){
-              const bent=a===0&&s===1;
-              rod(u-.301,h+.022,v,.058,.026,brass);
-              box(u-.301,h+.024,v+s*.09,.032,.024,.14,honey);
-              wood.push([u-.301+(bent?.026:0),h+.024,v+s*.224,.033,.024,.145,honey,0,bent?.38:0]);
+            const bent=a===0&&s===1;
+            // The bent place moves on the meal page. Indoors it is the keepsake.
+            if(L.firstMeal||wash&&!bent){
+              const [parts,bowls]=bent||!L.firstMeal?[spoonWood,spoonRound]:[wood,round];
+              bowls.push([u-.301,h+.022,v,.058,.026,.058,brass]);
+              parts.push([u-.301,h+.024,v+s*.09,.032,.024,.14,honey],
+                [u-.301+(bent?.026:0),h+.024,v+s*.224,.033,.024,.145,honey,0,bent?.38:0]);
             }
             if(cottage){
               rod(u-.284,h+.024,v,.062,.027,bronze);
@@ -850,6 +853,15 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
   });
   batch(wood,shapes.box(1,1,1),new T.MeshLambertMaterial({map:grain}));
   batch(round,shapes.cylinder(1,1,1,12),new T.MeshLambertMaterial());
+  if(spoonWood.length){
+    const spoons=new T.Group();
+    spoons.add(batch(spoonWood,shapes.box(1,1,1),new T.MeshLambertMaterial({map:grain})),
+      batch(spoonRound,shapes.cylinder(1,1,1,12),new T.MeshLambertMaterial()));
+    spoons.name=L.firstMeal?'Bent spoon':'Supper spoons';
+    spoons.visible=!!L.firstMeal;
+    g.userData[L.firstMeal?'mealSpoon':'supperSpoons']=spoons;
+    g.add(spoons);
+  }
   const lamps=batch(lit,shapes.box(1,1,1),new T.MeshBasicMaterial());
   if(L.house?.lastSeal||L.house?.family&&L.house.alarm){
     // A single small batch per visit. Follow the posed palm in room

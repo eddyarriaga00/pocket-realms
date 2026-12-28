@@ -16,6 +16,17 @@ export function watchClearBand(shot,page){
   for(const el of [page,article,text,footer])observer.observe(el);
 }
 
+// Where the bent spoon is, relative to its place, while the first line is read.
+// An earned spoon (3) stays put. Your own comes down; Leo's comes from across.
+const atPlace=Object.freeze([0,0,0]);
+export function mealSpoonOffset(spoon,seconds,still){
+  const left=still||spoon===3?0:1-Math.min(1,Math.max(0,seconds-.25));
+  if(!left)return atPlace;
+  const k=left*left*(3-2*left);
+  // Slide down the gap left of the pot. Keep the handle clear of the cups.
+  return spoon===2?[-.028*k,.055*k,.145*k]:[-.10*k,0,-.815*k];
+}
+
 // Room-local heads and props as world points. A rig still standing on its
 // previous mark has not been posed for this page, so use the authored mark.
 export function firstMealPoints(shot,room,floor,headOf,point){

@@ -1,5 +1,5 @@
 import {makeCarving} from './carving.js';
-import {firstMealPoints,fitFirstMeal,releaseFirstMeal} from './first-meal.js';
+import {firstMealPoints,fitFirstMeal,releaseFirstMeal,mealSpoonOffset} from './first-meal.js';
 import {bindTouchLook,makeStickFollow} from './touch-look.js';
 import {sillFall,sillWeight} from '../eclipse/director.js';
 import {roseCourt} from './cinderfall.js';
@@ -1746,6 +1746,8 @@ export async function createR3D(G) {
       for(const prop of F.g.userData.keepsakes){
         const source=prop.userData.source;
         prop.visible=source?!(L.house.mem[source]>=2):L.house.mem[prop.name]===3;
+        // The meal page already lays the sixth spoon.
+        if(prop.name==='spoon'&&L.firstMeal&&L.studySketch)prop.visible=false;
       }
     }
     { /* supper at seven: the kettle and the two cups the boy pours, on the bench between them */
@@ -1874,6 +1876,8 @@ export async function createR3D(G) {
       }
     }
     restWedge(F,L.morningTea?.stool?'morning':frameChild?.tea?.wedge?'supper':null);
+    const places=F.g.userData.supperSpoons;
+    if(places)places.visible=!!L.house?.supper&&G.P.stats.lostForest?.mode!=='hardcore';
     if(L.house)F.g.userData.bowlTick?.(dt,L.house.mem,G.gentle);
     const crack=F.g.userData.crack;
     if(crack){
@@ -7452,6 +7456,14 @@ export async function createR3D(G) {
     }
     if(storyCamera?.action==='supper')frameSupper(storyCamera,G.room,camera.aspect,G.gentle);
     if(storyCamera?.action==='winterCare')frameCare(storyCamera,G.room,camera.aspect,G.gentle);
+    const bent=storyCamera?.action==='firstMeal'&&G.room?.L.studySketch&&roomFx?.g.userData.mealSpoon;
+    if(bent&&!storyCamera.spoonSet){
+      const laying=storyCamera.id==='first-meal-0';
+      storyCamera.spoonTime=(storyCamera.spoonTime||0)+dt;
+      bent.position.fromArray(mealSpoonOffset(G.P.stats.lostForest?.household?.spoon,
+        storyCamera.spoonTime,G.gentle||!laying));
+      storyCamera.spoonSet=bent.position.lengthSq()===0;
+    }
     if((storyShot?.springReturn||storyShot?.action==='ferry'||storyShot?.action==='morningTea'||storyShot?.action==='firstMeal'||storyShot?.action==='admission'||storyShot?.action==='supper'||storyShot?.action==='winterCare'||storyShot?.action==='arrival'||storyShot?.action==='cart'||storyShot?.action==='crossing'||storyShot?.action==='splint'||storyShot?.action==='steady')&&!storyCamera){
       // Cut back from staged positions. A blend from the page or ridge can lose the player.
       storyK=0;storyShot=null;storyId='';storyOff=0;
