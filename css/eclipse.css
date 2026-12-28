@@ -309,7 +309,8 @@ body.forestPath #hotbar{gap:8px}
   /* Leave the enlarged touch targets intact. Keep the return column
      stable as individual notices come and go above the crouch button. */
   body.r3d.enlargedHud.eclipseRoam:not(.hudFocus) #hud.birchTrail > .tl {
-    zoom:min(var(--ui),1.06);
+    --column-zoom:min(var(--ui),1.06);
+    zoom:var(--column-zoom);
     &:has(> #siteBanner) > #noticeStack {
       width:100%;
       & > #toast.trailNotice {font-size:13px;line-height:1.05;padding:1px 2px}
@@ -2665,23 +2666,53 @@ body:is(.scene,.cut,.catching,.marking,.huntCine,.breachFarewell,.cinePage,.inIn
   @media (orientation:landscape) {
     #ecPause.duoColumn .veilLabel{gap:6px;letter-spacing:.16em}
   }
+  /* On the short display a 130% action stack reaches the map. Fit the
+     combat arc, equipment and quest together. Leave large text, subtitles,
+     menus, stick size and the user's saved scale alone. */
+  body.r3d.duoTrail:is(.forestPath,.eclipseRoam) #hud {
+    --trail-ui:var(--ui,1);
+    @media (orientation:portrait) and (max-height:695px),
+           (orientation:landscape) and (max-height:465px) {
+      --trail-ui:min(var(--ui,1),1.15);
+    }
+    @media (orientation:portrait) and (max-height:605px),
+           (orientation:landscape) and (max-height:395px) {
+      --trail-ui:min(var(--ui,1),1.08);
+    }
+    & > :is(.tl,.tr,#hotbar,#btns:not(.notchChoice)) {--ui:var(--trail-ui)}
+  }
   /* The clock covers the upper right of the road and cottage. Leave the
-     bottom thumb controls in their original positions. */
-  body.r3d.forestPath:not(.hudFocus) #hud.birchTrail > .tr {
-    right:max(calc(var(--sr) + 10px),var(--menu-edge));
+     bottom thumb controls in their original positions. Divide offsets by
+     the HUD scale because zoom would otherwise multiply them. */
+  body.r3d.duoTrail:is(.forestPath,.eclipseRoam):not(.hudFocus) #hud > .tr {
+    right:calc(max(var(--sr) + 10px,var(--menu-edge)) / var(--ui,1));
   }
   @media (orientation:portrait) {
-    body.r3d.forestPath:not(.hudFocus) #hud.birchTrail > .tl {
-      max-width:calc(100vw - var(--sl) - var(--menu-edge) - 111px);
+    body.r3d.duoTrail:is(.forestPath,.eclipseRoam):not(.hudFocus) #hud > .tl {
+      max-width:calc((100vw - var(--sl) - var(--menu-edge)) / var(--column-zoom,var(--ui,1)) - 111px);
+    }
+    body.r3d.duoTrail.enlargedHud:is(.forestPath,.eclipseRoam) #hud .pframe {
+      & :is(.ptop,.subbars) {flex-wrap:wrap;row-gap:3px}
+    }
+    body.r3d.duoTrail.enlargedHud:is(.forestPath,.eclipseRoam) #hud #clock {flex-wrap:wrap}
+    /* Keep the thumb positions fixed as nearby actions come and go. */
+    @media (max-height:635px) {
+      body.r3d.duoTrail:is(.forestPath,.eclipseRoam) #hud #btns:not(.notchChoice) {
+        --ui:min(var(--trail-ui),1);
+      }
+    }
+    body.r3d.duoTrail:is(.forestPath,.eclipseRoam):not(.scene,.cut,.catching,.marking,.huntCine,.breachFarewell,.cinePage,.inInsert):has(#useMore.on) {
+      &:not(.lefty) {--voice-right:calc(var(--sr) + 166px)}
+      &.lefty {--voice-left:calc(var(--sl) + 166px)}
     }
     /* Indoors these two rows can use the space left by the skill buttons. */
-    body.r3d.forestPath.quietCottage #hud.birchTrail #btns {--prompt-row:138px}
-    body.r3d.forestPath.canSeal #hud.birchTrail #btns:not(.notchChoice) {--prompt-row:190px}
+    body.r3d.duoTrail:is(.forestPath,.eclipseRoam).quietCottage #hud #btns {--prompt-row:138px}
+    body.r3d.duoTrail:is(.forestPath,.eclipseRoam).canSeal #hud #btns:not(.notchChoice) {--prompt-row:190px}
   }
   @media (orientation:landscape) {
     @media (max-height:450px) and (max-width:690px) {
       /* After moving the map, stop the bells before Focus. */
-      body.r3d.forestPath:not(.hudFocus) #hud.birchTrail {
+      body.r3d.duoTrail:is(.forestPath,.eclipseRoam):not(.hudFocus) #hud {
         --tool-space:calc(var(--menu-edge) + 186px);
         --feedback-width:max(104px,calc(100vw - var(--tool-space) - 240px));
         & .pframe {max-width:calc(100vw - var(--tool-space) - var(--feedback-width) - var(--sl) - 14px)}
@@ -2693,13 +2724,26 @@ body:is(.scene,.cut,.catching,.marking,.huntCine,.breachFarewell,.cinePage,.inIn
     }
     @media (max-height:350px) {
       /* Recover the extra six pixels above the home inset for the stacked tools. */
-      body.r3d.forestPath.lefty.hudFocus #hud.birchTrail > .tr {bottom:var(--sb)}
+      body.r3d.duoTrail:is(.forestPath,.eclipseRoam).lefty.hudFocus #hud > .tr {bottom:var(--sb)}
     }
-    body.r3d.forestPath.lefty:not(.hudFocus) #hud.birchTrail > .tl {
-      right:max(calc(var(--sr) + 8px),var(--menu-edge));
+    body.r3d.duoTrail:is(.forestPath,.eclipseRoam).lefty:not(.hudFocus) #hud > .tl {
+      right:calc(max(var(--sr) + 8px,var(--menu-edge)) / var(--column-zoom,var(--ui,1)));
     }
-    body.r3d.forestPath:not(.lefty) #hud.birchTrail #btns:not(.notchChoice) {
-      --edge-offset:max(6px,calc(var(--menu-edge) - var(--sr) - 10px));
+    @media (max-height:500px) {
+      /* Stay left of the seal when the interface is enlarged. */
+      body.r3d.duoTrail:is(.forestPath,.eclipseRoam):not(.lefty,.hudFocus) #hud > .tl {
+        max-width:calc(100vw / var(--column-zoom,var(--ui,1)) - 284px);
+      }
+      /* Mirrored, keep the quest under the map and right of the seal. */
+      body.r3d.duoTrail:is(.forestPath,.eclipseRoam).lefty:not(.hudFocus) #hud > .tl {
+        max-width:calc((100vw - var(--menu-edge)) / var(--column-zoom,var(--ui,1)) - var(--sl) - 276px);
+      }
+      body.r3d.duoTrail.lefty:is(.forestPath,.eclipseRoam):not(.hudFocus,.scene,.cut,.catching,.marking,.huntCine,.breachFarewell,.cinePage,.inInsert):not(:has(#useMore.on)) {
+        --voice-right:calc(var(--menu-edge) + min(36vw,230px) + 16px);
+      }
+    }
+    body.r3d.duoTrail:is(.forestPath,.eclipseRoam):not(.lefty) #hud #btns:not(.notchChoice) {
+      --edge-offset:max(6px,calc(var(--menu-edge) / var(--ui,1) - var(--sr) - 10px));
       & #bUse {--x:var(--edge-offset)}
       & #useMore {right:var(--edge-offset)}
       @media (max-height:500px) {
@@ -2708,11 +2752,25 @@ body:is(.scene,.cut,.catching,.marking,.huntCine,.breachFarewell,.cinePage,.inIn
       }
     }
     @media (max-height:420px) {
-      body.r3d.forestPath.quietCottage #hud.birchTrail #btns {
+      body.r3d.duoTrail:is(.forestPath,.eclipseRoam).quietCottage #hud #btns {
         --prompt-row:86px;
         & #useMore {max-height:calc(100dvh - 238px - var(--st) - var(--sb))}
       }
     }
+  }
+  /* At the washhouse, keep both Visit and Inside visible above Fit.
+     A vertical stack here runs through the clock or the quest. */
+  @media (orientation:portrait) and (max-height:695px),
+         (orientation:landscape) and (max-height:420px) {
+    body.r3d.duoTrail:is(.forestPath,.eclipseRoam) #hud #btns:not(.notchChoice) #useMore.on:has(> button:nth-child(2):last-child) {
+      width:max-content;flex-direction:row-reverse;gap:5px;
+      & > button {max-width:min(140px,40vw)}
+      &:is(.lefty *) {flex-direction:row}
+    }
+  }
+  /* Focus keeps the same objective, clear of the status strip at any scale. */
+  body.r3d.duoTrail.hudFocus:is(.forestPath,.eclipseRoam) #hud > .tl {
+    max-width:calc((100vw - var(--sl) - var(--menu-edge)) / var(--ui,1) - 16px);
   }
   #start.eclipse #landing header {
     --sr:calc(var(--menu-edge) - 12px);

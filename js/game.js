@@ -907,7 +907,8 @@ const touchUI = matchMedia('(pointer: coarse)').matches;
 // media rules once, before the next paint, without resizing the renderer.
 if(touchUI)matchMedia('(orientation:landscape)').addEventListener?.('change',({matches})=>{
   const f=started&&P.stats.lostForest;
-  if(!f?.campaign||f.done||f.step>5)return;
+  // Ward saves can rotate with a portrait action row still covering the quest.
+  if(!f?.campaign||f.done||(f.step>5&&!duoColumn(f)))return;
   const buttons=getComputedStyle(document.getElementById('btns'));
   if(!!buttons.getPropertyValue('--trail-landscape')===matches)return;
   const refresh=document.createElement('style');
@@ -10696,6 +10697,7 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
   document.body.classList.toggle('quietCottage',quiet);
   const trailStage=P.stats.lostForest;
   hudRoot.classList.toggle('birchTrail',earlyTrail(trailStage)&&trailStage.age===12&&trailStage.step>=2);
+  document.body.classList.toggle('duoTrail',!!(duoColumn(trailStage)&&trailStage.age===12&&trailStage.step>=2));
   const local=ROOM.kilnHint;
   if(local){
     h='<div class="obj"><b>'+jesc(local.speaker||local.name)+'</b>'+gps+'</div><small id="storyHint">'+jesc(local.text||local.sub)+'</small>';

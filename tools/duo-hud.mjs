@@ -1,0 +1,40 @@
+// The compact Duo inset must follow the story through step 13 without changing earlyTrail.
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+
+const game=readFileSync('js/game.js','utf8'),css=readFileSync('css/eclipse.css','utf8');
+const source=name=>game.match(new RegExp('function '+name+'\\(f\\)\\{[\\s\\S]*?\\n\\}'))[0];
+const toggle=game.match(/classList\.toggle\('duoTrail',(.*)\);\n/)[1];
+const active=new Function('trailStage',source('earlyTrail')+source('duoColumn')+'return '+toggle);
+const story={campaign:true,edition:1,done:false,age:12,step:8};
+
+for(let step=2;step<=13;step++)assert.equal(active({...story,step}),true,'step '+step);
+for(const change of [{edition:0},{step:1},{step:14},{age:13},{done:true},{mode:'hardcore'},{campaign:false}])
+  assert.equal(active({...story,...change}),false,JSON.stringify(change));
+assert.equal(active(undefined),false,'Classic has no story record');
+assert.match(source('earlyTrail'),/f\.step<=5/);
+
+// Walk the braces so every rule is checked against the queries that really enclose it.
+const rules=[],stack=[];
+let head='';
+for(const token of css.replace(/\/\*[\s\S]*?\*\//g,'').split(/([{};])/)){
+  if(token==='{'){rules.push({selector:head.trim(),within:[...stack],body:''});stack.push(head.trim());head=''}
+  else if(token==='}'){stack.pop();head=''}
+  else if(token===';'){const rule=rules.findLast(r=>r.selector===stack.at(-1));if(rule)rule.body+=head.trim()+';';head=''}
+  else head=token;
+}
+const duo=rules.filter(r=>r.selector.includes('duoTrail'));
+assert.ok(duo.length>10);
+for(const {selector,within,body} of duo){
+  const query=within[0]||'';
+  assert.match(query,/^@media \(pointer:coarse\) and \(max-width:720px\)[^,]*aspect-ratio[^,]*,\s*\(pointer:coarse\) and \(max-height:720px\)[^,]*aspect-ratio/,selector);
+  assert.match(selector,/:is\(\.forestPath,\.eclipseRoam\)/);
+  assert.doesNotMatch(body,/display:|visibility:|opacity:|font-size/,selector);
+}
+const block=css.slice(css.indexOf('body.r3d.duoTrail'),css.indexOf('#start.eclipse #landing header {',css.indexOf('body.r3d.duoTrail')));
+assert.doesNotMatch(block,/birchTrail/);
+// Focus still hides the vitals and keeps the objective.
+assert.match(readFileSync('css/packing.css','utf8'),/body\.hudFocus #hud > \.tl > :not\(#quest,[^{}]*\{display:none!important\}/);
+for(const offset of block.match(/right:calc\(max\([^;]*;/g))assert.match(offset,/\/ var\(--(ui|column-zoom)/);
+assert.match(block,/\.hudFocus:is\(\.forestPath,\.eclipseRoam\) #hud > \.tl/);
+console.log('Duo HUD story range and scaled inset rules passed');
