@@ -10517,6 +10517,7 @@ try{focusHud(localStorage.getItem('pocketrealms.focusHud')==='1');}catch{}
 focusButton.addEventListener('click',()=>{
   const active=!hudFocused;
   focusHud(active);renderHearthVoice(ROOM.house);
+  if(!active)paintVitals();
   try{localStorage.setItem('pocketrealms.focusHud',active?'1':'0');}catch{}
 });
 $('#bPhone').addEventListener('click', () => { phoneOpen() ? closePhone() : openPhone(); });
@@ -10816,6 +10817,19 @@ function paintSurvivalBar(bar,value){
   bar._tenths=tenths;
   bar.style.width=tenths/10+'%';
 }
+// Focus hides #pframe. Its paint caches stay stale until reveal calls this.
+function paintVitals(){
+  const hr = Math.max(0, P.hp / P.maxHp), hb = hudNodes.hpBar;
+  if(hb._health!==hr){hb._health=hr;hb.style.width=hr*100+'%';} { const rv = P.rally > 0 ? Math.round(Math.min(100, (P.hp + P.rally) / P.maxHp * 100)) : 0; if (rv !== hb._rv) { hb._rv = rv; hb.parentElement.style.setProperty('--rally', rv + '%'); } } hudNodes.pframe.classList.toggle('mid', hr <= 0.5 && hr >= 0.25);
+  const health=hudNodes.hpNum, hpText=Math.ceil(Math.max(0,P.hp))+'/'+P.maxHp;
+  if(health.textContent!==hpText)health.textContent=hpText;
+  hudNodes.pframe.classList.toggle('low', hr < 0.25);
+  { const f = Math.round(Math.max(0, Math.min(100, P.fp === undefined ? 100 : P.fp))), s = Math.round(Math.max(0, Math.min(100, P.stam === undefined ? 100 : P.stam))); if (f !== hudFp) { hudFp = f; hudNodes.fpBar.style.width = f + '%'; } if (s !== hudSt) { hudSt = s; const e = hudNodes.stBar; e.style.width = s + '%'; e.parentNode.classList.toggle('out', s < 25); } }
+  paintSurvivalBar(hudNodes.foodBar,P.food);
+  paintSurvivalBar(hudNodes.warmBar,P.warm);
+  hudNodes.foodShell.classList.toggle('low', P.food < 20);
+  hudNodes.warmShell.classList.toggle('low', P.warm < 20);
+}
 // Room entry can pause on a line before the next HUD tick.
 function mixForestRain(){
   const rain=FLOOR===1&&earlyTrail(P.stats.lostForest)&&!clock.snow&&!clock.blizzard;
@@ -10847,12 +10861,8 @@ function hud(dt) {
   if (started && city) DAILY.tick(dt);
   FAUNA.tick(dt); CIVIC.tick(dt);
   if (city) { WANTED.tick(dt); WATCH.tick(dt); WANTED.hud($('#wanted')); }
-  const hr = Math.max(0, P.hp / P.maxHp), hb = hudNodes.hpBar;
-  if(hb._health!==hr){hb._health=hr;hb.style.width=hr*100+'%';} { const rv = P.rally > 0 ? Math.round(Math.min(100, (P.hp + P.rally) / P.maxHp * 100)) : 0; if (rv !== hb._rv) { hb._rv = rv; hb.parentElement.style.setProperty('--rally', rv + '%'); } } hudNodes.pframe.classList.toggle('mid', hr <= 0.5 && hr >= 0.25);
-  const health=hudNodes.hpNum, hpText=Math.ceil(Math.max(0,P.hp))+'/'+P.maxHp;
-  if(health.textContent!==hpText)health.textContent=hpText;
-  hudNodes.pframe.classList.toggle('low', hr < 0.25);
-  { const f = Math.round(Math.max(0, Math.min(100, P.fp === undefined ? 100 : P.fp))), s = Math.round(Math.max(0, Math.min(100, P.stam === undefined ? 100 : P.stam))); if (f !== hudFp) { hudFp = f; hudNodes.fpBar.style.width = f + '%'; } if (s !== hudSt) { hudSt = s; const e = hudNodes.stBar; e.style.width = s + '%'; e.parentNode.classList.toggle('out', s < 25); } }
+  const hr = Math.max(0, P.hp / P.maxHp);
+  if(!hudFocused)paintVitals();
   { const ba = hudNodes.bAtk, melee = !!curW().melee && !rivals.fighting, ctr = melee && !!BRAWL.threat(), fin = melee && !ctr && !!BRAWL.finisherTarget();
     if(ba._sparring!==rivals.fighting){
       ba._sparring=rivals.fighting;
@@ -10895,11 +10905,7 @@ function hud(dt) {
       }
     }
   }
-  paintSurvivalBar(hudNodes.foodBar,P.food);
-  paintSurvivalBar(hudNodes.warmBar,P.warm);
   if (city) { const mc = hudNodes.moodChip, h = LIFE.chip(); if (mc && mc.dataset.h !== h) { mc.dataset.h = h; mc.innerHTML = h; } }
-  hudNodes.foodShell.classList.toggle('low', P.food < 20);
-  hudNodes.warmShell.classList.toggle('low', P.warm < 20);
   artBtns.forEach((b, i) => {
     const id = P.slots[i], A = ARTS[id], locked = !artOpen(A), cd = P.cd[id];
     if (b.dataset.art !== id) { b.dataset.art = id; b.querySelector('span').textContent = ART_ICON[id]; b.style.setProperty('--ac', UI_AC[id] || A.col); b.setAttribute('aria-label', `Skill ${i + 1}: ${A.name}`); }

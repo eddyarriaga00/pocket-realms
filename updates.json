@@ -1,4 +1,5 @@
 [
+  {"id":"2026-12-28-quiet-meters","v":"3.8.146","date":"2026-12-28","name":"Behind the HUD","lines":["Hide the HUD and your vitals keep changing without redrawing the hidden bars. Show it again to see your current health, warmth and stamina immediately."]},
   {"id":"2026-12-28-trail-signs","v":"3.8.145","date":"2026-12-28","name":"Reading the road","lines":["On small screens, new landmarks leave room for your quest and touch controls. Road watch warnings separate the place from what you can do there."]},
   {"id":"2026-12-28-wooden-birds","v":"3.8.144","date":"2026-12-28","name":"A trail worth mending","lines":["Older journeys remember which wooden birds you turned before the storm. Mend them on the way back and the field guide keeps your work."]},
   {"id":"2026-12-28-perch","v":"3.8.143","date":"2026-12-28","name":"Through the branches","lines":["Swing the camera around a carved bird and it fades as it passes in front of you. Turn back to see the carving again."]},
