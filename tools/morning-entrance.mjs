@@ -203,6 +203,7 @@ function resume({stance,line,mode,choices={}}){
     innerWidth:390,gameHeight:844,clamp:(v,a,b)=>Math.max(a,Math.min(b,v))};
   const code=between(game,'function stanceBlocked()','let stanceHold')+
     between(game,'function earlyTrail(f){','function earlyDetour')+
+    between(game,'function clearChimeView(f){','function stageGoal(){')+
     between(game,'function morningTea(){','// Both the short Supper route')+
     'let trailOwner,qtCache;\nfunction showForest(){open(morningTea())}\n'+
     'return {setStance,resume(a){'+between(game,'  if(a.resumeChapter){','  if(a.roadTrick){')+'}}';

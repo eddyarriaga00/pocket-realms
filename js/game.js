@@ -77,7 +77,7 @@ import {pauseMenu} from './eclipse/pause-menu.js';
 import {heroAge,heroIcon,ageLabel} from './eclipse/growth.js';
 import {deskGift,winterReply} from './eclipse/winter-memories.js';
 import {watchClearBand} from './r3d/first-meal.js';
-import {stations as forestStations,available as winterAvailable,restoreWinter,winterGoal,winterNotes,winterSupplies,useWinterSupply,supplyHealth,updateProvisionCard,basketPending,provisionAmount,advanceWinter,winterComplete} from './eclipse/winter.js';
+import {stations as forestStations,available as winterAvailable,restoreWinter,winterGoal,winterButtons,WINTER_REACH,winterResumeStand,winterNotes,winterSupplies,useWinterSupply,supplyHealth,updateProvisionCard,basketPending,provisionAmount,advanceWinter,winterComplete} from './eclipse/winter.js';
 import {keepers,nearKeeper,meetKeeper,keeperNotes,guardReady,courier} from './eclipse/keepers.js';
 import {openIntro} from './eclipse/intro.js';
 import {fieldSignal,timeLeft} from './eclipse/signals.js';
@@ -3810,9 +3810,7 @@ function nearbyActions(first) {
 function winterActions(){
   const f=P.stats.lostForest;
   if(!f?.winter?.active||!inForestChapter()||P.dead||P.car||P.riding||traveling||G3.indoor||P.pk||P.jz>0||run)return [];
-  const a=winterGoal(f);
-  if(!a||a.cut||dist(P,a)>2.05*T)return [];
-  return (a.choices||[a.verb]).map((k,input)=>({k,sub:a.choices?a.verb+' · '+(f.winter.beat+1)+'/'+a.answer.length:'Winter',winter:true,sequence:!!a.choices,input}));
+  return winterButtons(f,P.x,P.y);
 }
 function refreshWinter(){
   useMoreT=0;qtCache=forestGoal();qtT=0;renderQuest();save(true);
@@ -3832,7 +3830,7 @@ function completeWinter(input){
   const f=P.stats.lostForest,a=winterGoal(f);
   if(!a)return;
   // Movement is room-local and transient, never part of a saved puzzle.
-  r3?.scene.getObjectByName('Workshop '+a.site)?.userData.strike?.(input);
+  r3?.strikeWorkshop?.(a.site,input);
   const message=advanceWinter(f,input);
   const finished=!f.winter.active;
   if(finished)gainXP(18);
@@ -4500,6 +4498,7 @@ function use(a0) {
     releaseControls();
     P.moving=false;P.dashT=P.vx=P.vy=0;
     rejoinTrail(f);trailOwner=null;
+    clearChimeView(f);
     keepToForest(true);
     if(markOf()?.field==='storyRoad')setMark(null);
     document.body.classList.add('forestPath');
@@ -10629,7 +10628,7 @@ function remainingRoute(){
 // A manual pin, indoor exit or previous objective must never steer the quest arrow.
 function storyRouteTo(target){
   const goal=MAP.goal;
-  if(!target||!MAP.profile?.trails||!goal||goal.floor!==FLOOR||!MAP.guide||
+  if(!target||!MAP.profile?.trails||!goal||goal.floor!==FLOOR||!MAP.guide||atWinterStation(target)||
     !(goal.quest||MAP.guide.field==='storyRoad')||
     Math.hypot(goal.x-target.x/T,goal.y-target.y/T)>.35)return null;
   return MAP.route;
@@ -10734,6 +10733,12 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
   if(g.hidden!==!t)g.hidden=!t;
   if(!t)return;
   const ready=t.redPost&&dist(t,P)<2.25*T;
+  if(!exit&&!held&&curUse?.winter&&atWinterStation(t)){
+    const arrow=g.querySelector('i');
+    if(!arrow.hidden)arrow.hidden=true;
+    hudText(g.querySelector('b'),'Here');
+    return;
+  }
   const path=!exit&&!ready&&storyRouteTo(t);
   const turn=path&&trailCompass(path,P.x/T,P.y/T);
   const dx=turn?turn.dx:(t.x-P.x)/T,dy=turn?turn.dy:(t.y-P.y)/T;
@@ -15517,6 +15522,16 @@ function stageAfterFight(){
   stageCheck=0;
   staging.arm(false);
 }
+// A winter station can sit across a blocked grid cell. Once in reach,
+// face the actual task and retire the last detour around its footprint.
+function atWinterStation(goal){
+  return goal?.site&&goal.verb&&!goal.cut&&!P.stats.lostForest?.away&&P.stats.lostForest?.winter?.active&&dist(goal,P)<=WINTER_REACH;
+}
+function clearChimeView(f){
+  if(!f?.winter?.active||P.riding||P.car||P.dead||G3.indoor)return;
+  const stand=winterResumeStand(f,P.x,P.y);
+  if(stand&&!blocked(stand.x,stand.y,6))Object.assign(P,stand);
+}
 function stageGoal(){
   const child=childActive();
   if(!inForestChapter()){
@@ -15560,7 +15575,7 @@ function stagingTick(dt){
   // Reuse the guide the player sees. Only plan once if the map is off,
   // stale, or has no path for this new destination yet.
   // From striking distance the target is the post itself, not the path around it.
-  const ready=goal.redPost&&dist(goal,P)<2.25*T;
+  const ready=goal.redPost&&dist(goal,P)<2.25*T||atWinterStation(goal);
   let route=ready?null:storyRouteTo(goal);
   if(!ready&&(!route?.length||Math.hypot(route[0][0]-x,route[0][1]-y)>1.5)){
     const grid=navigationProfile(mobility()),path=findRoute(grid,x|0,y|0,mark.x|0,mark.y|0);
@@ -16160,6 +16175,8 @@ function beginJourney() {
       $('#bPhone').setAttribute('aria-label','Journal and pack');
     }
     if(onForestPath()){
+      // Older saves without a lens use the same incoming shot as Resume.
+      if(had&&!resumeView)clearChimeView(P.stats.lostForest);
       if(had&&earlyTrail(P.stats.lostForest))restoreTrailSky(P.stats.lostForest);
       document.body.classList.add('forestPath');
       if(childActive())setTimeout(childResume,0,!!resumeView);

@@ -1932,6 +1932,11 @@ main.previewSystem{
     width:max-content;max-width:25vw;padding:5px 4px;transform:translateX(-50%);
     line-height:1.2;background:#0a090ee8;overflow-wrap:anywhere
   }
+  /* In Focus the quest replaces the life bars at the very top. Leave
+     its full width and the compass clear, including mirrored controls. */
+  body.r3d.forestPath.hudFocus #hud #noticeStack > #toast.winterNotice {
+    left:max(53%,calc(var(--sl) + min(60vw,240px) + 16px + 12.5vw));
+  }
 }
 #journal.earlyTrail [data-story-road]{min-height:44px;font:500 15px/1.25 var(--caps);box-shadow:none}
 #journal .winterSupplies .jbtn{display:block;width:100%;min-height:44px;margin-top:6px}

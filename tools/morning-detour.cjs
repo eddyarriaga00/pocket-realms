@@ -89,10 +89,13 @@ const assert=require('node:assert/strict');
   assert.doesNotMatch(await p.innerText('.trailHelp'),/Return on foot to “/);
   await snap('guide');
   await p.tap('.trailHelp [data-p=resume]');
-  await p.evaluate(scenario=>{
+  await p.evaluate(({scenario,route})=>{
     const {P}=__game,point=P.stats.lostForest.storyPlace;
-    Object.assign(P,{x:point.x,y:point.y+(scenario==='winter'?25:scenario==='post'?20:6),swim:false});
-  },scenario);
+    // One approach is directly against the carving. The other is
+    // clear once facing the bells and must retain its original spot.
+    const close=route==='winter';
+    Object.assign(P,{x:point.x+(close?3.27:0),y:point.y+(close?30:scenario==='winter'?25:scenario==='post'?20:6),swim:false});
+  },{scenario,route});
   await p.waitForSelector('#bUse:has-text("Resume story")');
   // The bell is across a region boundary. Let the separate discovery
   // award land before measuring XP for the watch.
@@ -130,6 +133,18 @@ const assert=require('node:assert/strict');
   assert.deepEqual(errors,[]);
   if(scenario==='winter'){
    const book=f.roadWatch,helped=route==='signal';
+   const checkReturn=async()=>{
+     await p.waitForSelector('#quest .gps:has-text("Here")');
+     await p.waitForFunction(()=>window.__r3?.scene.getObjectByName('Kingfisher'));
+     const frame=await p.evaluate(async()=>{
+       const {P,blk}=__game,{camera,scene,chars}=__r3,{Raycaster}=await import('three');
+       const pos=chars.get(P).ch.root.position.clone();
+       pos.y+=.5;
+       const ray=new Raycaster(camera.position,pos.sub(camera.position).normalize());
+       return [P.x/16,P.y/16,blk(P.x/16,P.y/16),ray.intersectObject(scene.getObjectByName('Kingfisher')).length];
+     });
+     assert.deepEqual(frame,[443.1,218.6+(helped?25:24)/16,false,0]);
+   };
    assert.equal(book.open,undefined);
    assert.equal(book.iron.last.result,helped?'warned':'missed');
    assert.match(actual.stats.log.at(-1).t,helped?/reached shelter/:/long way round/);
@@ -150,11 +165,19 @@ const assert=require('node:assert/strict');
        }).map(el=>el.id||el.innerText);
      }),[],'Watch report overlaps a control at '+width);
    }
+   await checkReturn();
    await p.tap('#bUse:has-text("Amber")');
    await p.waitForSelector('#quest:has-text("Next: Ice (3/3)")');
+   // Start one cold reload at the perch as an older save with no camera.
+   if(!helped)await p.addInitScript(()=>{
+     const key='pocketrealms.save.v2',s=JSON.parse(localStorage.getItem(key));
+     delete s.view;s.x=443.1*16+3.27;s.y=218.6*16+30;
+     localStorage.setItem(key,JSON.stringify(s));
+   });
    await p.reload();await p.tap('#start.ready #tapGo');
    await p.waitForSelector('body.forestPath #quest:has-text("Next: Ice (3/3)")');
    assert.deepEqual(await p.evaluate(()=>[__game.P.xp,__game.P.stats.lostForest.roadWatch]),[actual.xp,book]);
+   await checkReturn();
    await p.tap('#useMore button:has-text("Ice")');
    await p.waitForSelector('#quest:has-text("Wait by the lamp")');
    await snap('welcome');

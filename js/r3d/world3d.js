@@ -7028,12 +7028,16 @@ export async function createR3D(G) {
     const P=G.P;
     return chars.get(P)?.ch.look??(id==='pear'?look3(P.look,{age:12}):null);
   });
+  // A note or a shuttle stroke should never search the whole scene.
+  const workshopStrikes=new Map();
+  api.strikeWorkshop=(site,input)=>workshopStrikes.get('Workshop '+site)?.(input);
   function loadDistrict(forestGroup,city){
     if(forestGroup.userData.loading||performance.now()<=(forestGroup.userData.retry||0))return;
     forestGroup.userData.loading=true;
     import('./forest.js').then(m=>m.forestSet(gy,city,glowTex,frost,patchValleyTrees,draft,waterTime)).then(items=>{
       forestGroup.add(...items);
       if(!city){
+        for(const obj of items)if(obj.userData.strike)workshopStrikes.set(obj.name,obj.userData.strike);
         const lane=items.find(o=>o.userData.soleHeight)?.userData;
         clearing.userData.signalTick=lane?.signalTick;
         clearing.userData.soleHeight=lane?.soleHeight;

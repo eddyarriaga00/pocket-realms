@@ -1,3 +1,5 @@
+import {birds} from './forest-secrets.js';
+
 // Persist only the quest and action cursors. Materials belong to the current
 // errand, so selling ordinary inventory can never strand a young character.
 export const stations={
@@ -120,6 +122,39 @@ function winterHint(a,w){
   if(!a.answer)return a.hint;
   const beat=w.beat??0;
   return 'Next: '+a.choices[a.answer[beat]]+' ('+(beat+1)+'/'+a.answer.length+'). '+a.hint;
+}
+// At arm’s length the new shot looks straight at the instrument, even
+// if the old free-roam lens was pointing elsewhere. Step clear only if
+// that sightline passes through the carving immediately behind the hero.
+const perch=birds.find(b=>b.id==='fisher');
+export function winterResumeStand(f,x,y){
+  if(f.mode==='hardcore'||winterGoal(f)?.site!=='chimes')return null;
+  const [cx,cz]=stations.chimes;
+  const dx=x/16-cx,dz=y/16-cz,length=Math.hypot(dx,dz);
+  if(!length||length*16>WINTER_REACH)return null;
+  const bx=perch.x-x/16,bz=perch.z-y/16;
+  const along=(bx*dx+bz*dz)/length,across=Math.abs(bx*dz-bz*dx)/length;
+  return along>0&&along<1&&across<.22?{x:cx*16,y:(cz+1.5)*16}:null;
+}
+
+// Only button copy is reusable. Recheck the live cursor and reach even
+// between drawing a button and receiving the tap. No save is retained.
+export const WINTER_REACH=2.05*16;
+const noButtons=[];
+let lastWork,lastBeat,buttons;
+export function winterButtons(f,x,y){
+  const w=f?.winter;
+  if(!w?.active||!available(f))return noButtons;
+  const a=quests[w.index]?.[2][w.step];
+  if(!a||a.cut)return noButtons;
+  const [u,v]=sites[a.site];
+  if(!(Math.hypot(x-u*16,y-v*16)<=WINTER_REACH))return noButtons;
+  if(lastWork!==a||lastBeat!==w.beat){
+    const sub=a.choices?a.verb+' · '+(w.beat+1)+'/'+a.answer.length:'Winter';
+    buttons=(a.choices||[a.verb]).map((k,input)=>({k,sub,winter:true,sequence:!!a.choices,input}));
+    lastWork=a;lastBeat=w.beat;
+  }
+  return buttons;
 }
 export function winterGoal(f){
   const w=f?.winter;

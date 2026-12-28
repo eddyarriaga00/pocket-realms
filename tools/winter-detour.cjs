@@ -91,6 +91,12 @@ const assert=require('node:assert/strict');
           await p.waitForSelector('#storyHint:has-text("Next: Violet (1/4)")');
           await shot('chimes-'+width);
         }
+        // Focus lifts the objective into the same row as the feedback.
+        await p.tap('#bFocus');
+        await tap('Amber');
+        await checkNotice('sour note');
+        await p.waitForSelector('#quest .gps:has-text("Here")');
+        await shot('chimes-focus');
         await tap('Violet');await tap('Ice');
         assert.equal((await winter()).beat,2);
         await checkNotice('Ice');

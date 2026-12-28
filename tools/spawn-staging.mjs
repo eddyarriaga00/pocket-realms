@@ -27,7 +27,7 @@ function journey(extra={}){
   };
   const api=new Function('world','makeStaging','headingFor',`
     const document={querySelector:()=>{world.checks=(world.checks||0)+1;return world.shown||null}};
-    const {P,CH,G3,ROOM,HOME,stick,input}=world,T=16,run=null,padTilt=0,padLook=null,teaReturn=null,shoreReturn=null,shadeTake=null;
+    const {P,CH,G3,ROOM,HOME,stick,input}=world,T=16,WINTER_REACH=2.05*T,run=null,padTilt=0,padLook=null,teaReturn=null,shoreReturn=null,shadeTake=null;
     const r3={cam:world.cam,stage:(angle,cut)=>world.turns.push({angle,cut})},staging=makeStaging();
     let stageCheck=0,stageHeld=false,stageSwung=false,stageManual=0;
     const readKeys=()=>world.keys,childActive=()=>!!world.child,childBeat=()=>world.child,inForestChapter=()=>world.story;
@@ -96,6 +96,13 @@ assert.ok(off(look.cam.yaw,chosen)<1e-9,'a drag after landing wins');
 j=journey({goal:{x:0,y:-20,redPost:true},path:[[0,0],[-2,0],[-3,0]]});
 j.place();j.tick();assert.equal(j.turns[0].angle,-Math.PI/2);
 j.world.goal.y=-64;j.place();j.tick();assert.equal(j.turns[1].angle,Math.PI);
+
+// A half-finished tune should face the bells, even if the last trail
+// segment points behind the player. Approaches still follow the trail.
+j=journey({goal:{x:0,y:-25,site:'chimes',verb:'Ring'},path:[[0,0],[-2,0],[-3,0]]});
+Object.assign(j.world.P.stats.lostForest,{step:5,winter:{active:true,index:2,step:1,beat:1}});
+j.place();j.tick();assert.equal(j.turns[0].angle,-Math.PI/2);
+j.world.goal.y=-36;j.place();j.tick();assert.equal(j.turns[1].angle,Math.PI);
 
 // Resume, then a new stop: nothing, then one eased turn.
 j=journey();j.tick(120);assert.equal(j.turns.length,0);

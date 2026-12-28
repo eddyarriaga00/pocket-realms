@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {railMemory,restoreSettlement,settle,waitingMare,roadLine,afterMealPage} from '../js/eclipse/settlement.js';
 import {fieldTip} from '../js/eclipse/field-guide.js';
 import {passage} from '../js/eclipse/passage.js';
-import {winterGoal,advanceWinter,winterNotes,restoreWinter,winterSupplies,useWinterSupply,provisionAmount} from '../js/eclipse/winter.js';
+import {winterGoal,winterButtons,WINTER_REACH,winterResumeStand,advanceWinter,winterNotes,restoreWinter,winterSupplies,useWinterSupply,provisionAmount} from '../js/eclipse/winter.js';
 import {chapterDoor} from '../js/eclipse/interiors.js';
 
 const start=()=>({campaign:true,edition:1,age:12,step:5,cuts:3,seen:{},dawn:{}});
@@ -267,7 +267,14 @@ for(const [index,step,answer] of [[1,2,[0,1,2]],[2,1,[1,0,1]]]){
   assert.equal(f.cuts,3);
   for(const [beat,input] of answer.entries()){
     assert.equal(f.winter.beat,beat);
-    assert.ok(winterNotes(f).includes('Next: '+winterGoal(f).choices[input]));
+    const a=winterGoal(f),labels=winterButtons(f,a.x,a.y);
+    assert.ok(winterNotes(f).includes('Next: '+a.choices[input]));
+    assert.deepEqual(labels.map(b=>b.k),a.choices);
+    assert.equal(labels[input].sub,a.verb+' · '+(beat+1)+'/'+answer.length);
+    assert.equal(winterButtons(f,a.x+16,a.y),labels);
+    assert.deepEqual(winterButtons(f,a.x+33,a.y),[]);
+    assert.deepEqual(winterButtons({...f,away:true},a.x,a.y),[]);
+    assert.deepEqual(winterButtons({...f,line:0},a.x,a.y),[]);
     advanceWinter(f,input);
     f.winter=JSON.parse(JSON.stringify(f.winter));
     restoreWinter(f);
@@ -275,6 +282,22 @@ for(const [index,step,answer] of [[1,2,[0,1,2]],[2,1,[1,0,1]]]){
   assert.equal(f.winter.beat,0);
   if(index===1)assert.equal(f.winter.tea,2);
   else assert.equal(winterGoal(f).site,'lamp');
+}
+// The return camera faces the chimes. Clear the kingfisher only for a
+// genuinely obstructed approach, across all three songs.
+for(const [index,step] of [[2,1],[6,1],[9,3]]){
+  const f={...start(),winter:{index,step,active:true,beat:1}},before=structuredClone(f);
+  const a=winterGoal(f),at=(x,z)=>winterResumeStand(f,x*16,z*16);
+  assert.equal(a.site,'chimes');
+  const stand=at(443.3,220.48);
+  assert.ok(stand&&Math.hypot(stand.x-a.x,stand.y-a.y)<WINTER_REACH);
+  assert.equal(winterResumeStand(f,stand.x,stand.y),null,'only settle once');
+  assert.equal(at(443.1,220.1625),null,'clear approach retains its coordinates');
+  assert.equal(at(443.3,221),null,'out of reach');
+  assert.equal(at(443.1,218.6),null,'no bearing');
+  assert.deepEqual(f,before);
+  for(const extra of [{away:true},{mode:'hardcore'},{line:0},{winter:{index:3,step:1,active:true}}])
+    assert.equal(winterResumeStand({...f,...extra},443.3*16,220.48*16),null);
 }
 // Carrying a roll proves the basket was collected. A single roll cannot tell
 // us whether the other was eaten or left for someone, even after another load.
