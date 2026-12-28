@@ -1,4 +1,5 @@
 [
+  {"id":"2026-12-28-lamp-memory","v":"3.8.161","date":"2026-12-28","name":"By the birches","lines":["The cottage pin tells you when you can step inside again. At the wayside lamp, older journals leave the fate of the thread open if your choice was never recorded."]},
   {"id":"2026-12-28-storm-promise","v":"3.8.160","date":"2026-12-28","name":"Leave a light","lines":["On Duo, the map stays clear of the clock on the storm road. In the cottage, both answers stay within reach while Elias asks you to leave a light."]},
   {"id":"2026-12-28-trail-speech","v":"3.8.159","date":"2026-12-28","name":"A voice on the trail","lines":["On Duo, you can read what Elias says and still reach the map and controls. Quest directions stay in view when you hide the HUD."]},
   {"id":"2026-12-28-skill-timers","v":"3.8.158","date":"2026-12-28","name":"Ready again","lines":["Skill timers clear as soon as you can strike again, even when you switch HUD views. If a saved skill is missing, your other skills keep their places."]},

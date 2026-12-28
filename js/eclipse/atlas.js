@@ -7,6 +7,7 @@ import {fieldStop,hallHint,fieldPaths,fieldLeg} from './first-class.js';
 import {keepers,visitor} from './keepers.js';
 import {roadChart,roadSites,roadLabel,valley} from './valley-chart.js';
 import {inStream,crossingHint} from './ford.js';
+import {collapsedHome} from './house-fall.js';
 
 export const forestBounds=valley, wardBounds=[413,192.5,420,215];
 const names={
@@ -42,6 +43,19 @@ export function landmarkNote(id,f){
    if(f.supperWalk==='going')return [name,'Yesterday · Follow Elias to the cottage. Choose Recall supper at the door.'];
    return [name,'Tonight · Touch the highest notch on the red post between the lamp and the cottage.'];
  }
+ if(id==='cottage'&&f.step>=2&&f.campaign&&f.edition===1&&f.mode!=='hardcore'){
+   const name='Elias’s cottage',fallen=collapsedHome(f);
+   if(f.step===2&&!fallen)return [name,'The cord runs from the north window to the birches. The lamp is just beyond them.'];
+   // The scar is still visible on the first morning, but the door opens again.
+   const open=!f.done&&!f.away&&f.line==null&&(!f.child||f.child.done);
+   if(fallen){
+     const porch='The floor gave way beneath the house. The porch still stands.';
+     if(f.step===4)return [name,porch+(open?' Choose Inside to visit the cottage.':'')+(f.dawn?' Leave the tea by the birch lamp.':'')];
+     return [name,porch+' Take shelter by the birches outside.'];
+   }
+   return [name,'Elias held the breach shut beneath the floor.'+
+     (f.step===5&&open?' Choose Inside at the door to find your bed and keep memories in your notebook.':'')];
+ }
  if(id==='cottage'&&f.dawn&&f.step>=2){
    if(f.step===2&&!f.seen?.farewell)return ['Elias’s cottage','The cord runs from the north window to the birches. The lamp is just beyond them.'];
    return ['Elias’s cottage','The floor gave way beneath the house. The porch still stands. Take shelter by the birches outside.'];
@@ -55,7 +69,10 @@ export function landmarkNote(id,f){
    if(id==='infirmary')return ['Infirmary',f.hall.intake?'A seventh strip carries Daniel’s name backwards.':'Optional lead · Read the intake book at the north wall. Check who walked the children home.'];
  }
  if(id==='resin'&&f.edition===1&&f.step<2&&!f.seen?.measure)
-   return ['Split larch',f.seen?.larch==='pitch'?'Elias mends the roof with amber from the old tree.':'West of the red banners. Study the stump to draw it in your notebook.'];
+   return ['Split larch',f.seen?.larch==='pitch'?'Elias mends the roof with amber from the old tree.':
+     f.seen?.larch==='sketch'?'Your rubbing is in the notebook. Which part of the tree would you use to mend the roof?':
+     f.seen?.larch?'Look for the split larch in your notebook.':
+     'West of the red banners. Study the stump to draw it in your notebook.'];
  if(id==='bridge'&&f.rescue==='bridge')return ['Slate steps','The old slates are visible beneath the broken span. Cross on foot. Carts must go round by the ford.'];
  if(id==='bridge'&&f.rescue==='straps')return ['Old bridge','The river took the fever root. The cart road to the clinic is still open.'];
  if(id==='oath'&&(f.rescue==='bridge'||f.rescue==='straps'))return ['Red banners',f.rescue==='bridge'?
@@ -76,7 +93,8 @@ export function landmarkNote(id,f){
  if(id==='college'&&f.step===21)return ['Aetheris','The scholarship results are ready. Collect the sealed letter at the north doors.'];
  if(id==='post'&&inWard(f))return ['Practice yard','Count the posts on Amelia’s plan. The red post is also where the examiners test a controlled cut.'];
  if(id==='cottage'&&f.step>=2)return ['Elias’s cottage','Elias held the breach shut beneath the floor. The cottage is still your shelter.'];
- if(id==='beacon'&&f.seen?.farewell)return ['Wayside lamp',f.seen.farewell==='wick'?'Your measuring thread burns in the wick.':'The loose end of the measuring thread is still around your wrist.'];
+ if(id==='beacon'&&f.seen?.farewell)return ['Wayside lamp',f.seen.farewell==='wick'?'Your measuring thread burns in the wick.':
+   f.seen.farewell==='wrist'?'The loose end of the measuring thread is still around your wrist.':'You made it to the birches.'];
  if(id==='infirmary'&&(f.rescue==='bridge'||f.rescue==='straps'))return ['Infirmary',f.rescue==='bridge'?'The bridge was lost, but Elena got the fever root to her patients.':'The bridge survived. Elena left the harvest behind to save Daniel.'];
  return names[id];
 }
