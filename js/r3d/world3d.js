@@ -32,7 +32,7 @@ import {meadowBurr,cartMemory,supperCloth,familyCart,familyFlask,cedarSeat,fever
 import {packMark,branchMark,branchFace,branchGesture,shoreFace,shoreMark,shoreYaw,shoreLift} from '../eclipse/spring-walk.js';
 import {solarTime} from '../eclipse/calendar.js';
 import {gullRock} from './gull-rock.js';
-import {headland,deerPath,crag} from '../eclipse/ridge.js';
+import {headland,deerPath,crag,cragRise,cragRoof,stoneSurface} from '../eclipse/ridge.js';
 import {roadside as buildRoadside} from './roadside.js';
 import {woodBounds,woodClutter,woodPath} from '../eclipse/woodland-layout.js';
 import {hollow as shelterSite,hollowBounds,hollowClutter,hollowPath} from '../eclipse/hollow.js';
@@ -377,8 +377,13 @@ export async function createR3D(G) {
         for (let x = x0 - 1; x <= x1 + 1; x++) { const y = Math.round(cy + Math.sin(x * 0.42 + ri * 2.1) * 1.8); for (let b = -1; b <= 1; b++) mark(x, y + b); }
         if (reg.length > 110) for (let y = y0 - 1; y <= cy; y++) { const x = Math.round(cx + Math.sin(y * 0.5 + ri) * 1.6); for (let a = -1; a <= 1; a++) mark(x + a, y); }
         for (let b = -2; b <= 2; b++) for (let a = -3; a <= 3; a++) if (a * a / 9 + b * b / 4 <= 1.1) mark(cx + a, cy + b); } }
-    const peak = k => { const x = k % N, y = (k / N) | 0, d = dSt[k], n = vn(x * 0.21 + 3, y * 0.21), n2 = vn(x * 0.07 + 9, y * 0.07 + 4); return 0.9 + (2.6 + n2 * 3.2) * (1 - Math.exp(-d * 1.2)) + Math.min(d, 9) * 0.22 + n * 0.9; };
+    const spire = k => { const x = k % N, y = (k / N) | 0, d = dSt[k], n = vn(x * 0.21 + 3, y * 0.21), n2 = vn(x * 0.07 + 9, y * 0.07 + 4); return 0.9 + (2.6 + n2 * 3.2) * (1 - Math.exp(-d * 1.2)) + Math.min(d, 9) * 0.22 + n * 0.9; };
     const coastalRise=FL===1&&G.eclipseTerrain;
+    const peak = !coastalRise ? spire : k => {
+      const x=k%N, y=(k/N)|0;
+      return cragRise(dSt[k], vn(x*.07+9,y*.07+4), vn(x*.17+31,y*.13+7), vn(x*.33+5,y*.33+19));
+    };
+    const mossC=cols[FOREST].clone().lerp(cols[GRASS],.3), talusC=cols[STONE].clone().lerp(new T.Color('#85745c'),.4), cragC=new T.Color();
     bedShade=coastalRise?forestBed(world.objects,N,TS):null;
     const elev = (i, j) => { const t = tl(i, j); if (t <= WATER) return BASE_H[t]; const k = j * N + i, inl = sm(dSh[k], 1, 8);
       const hill = inl === 0 ? 0 : (sm(vn(i * 0.035 + 11, j * 0.035 + 5), 0.3, 0.85) * 2.4 + vn(i * 0.09, j * 0.09) * 0.7) * inl, high = sm(dHi[k], 0, 7) * 2.6 + (dHi[k] > 0 ? 0.3 : 0);
@@ -421,18 +426,30 @@ export async function createR3D(G) {
     function strip(start,end){
       for (let j=start;j<end;j++) for (let i=0;i<=N;i++) {
         if(i===0)sampleRow(j);
-        let a = 0, at = 0, st = 0, cn = 0, wR = 0, wS = 0, wP = 0, wN = 0; c.setRGB(0, 0, 0);
+        let a = 0, at = 0, was = 0, st = 0, cn = 0, wR = 0, wS = 0, wP = 0, wN = 0; c.setRGB(0, 0, 0);
         // the vertex colour is the living ground only (grass, forest floor, snow, rock); roads and sand are painted over it in the shader from these weights, so their edges can be crisp and irregular
         // Keep the original addition order without unpacking four pairs per vertex.
         for (let y=j-1;y<=j;y++) for(let x=i-1;x<=i;x++) {
           const t=tl(x,y), k=y*N+x;
-          a+=rows[(y+1)&1][x+1]/4; if (t === STONE) { st += 0.25; if (cave[k]) at += (peak(k) - 0.25) / 4; }
+          a+=rows[(y+1)&1][x+1]/4;
+          if(t===STONE){
+            st+=.25;
+            if(cave[k]){
+              at+=(peak(k)-.25)/4;
+              if(coastalRise)was+=(spire(k)-.25)/4;
+            }
+          }
           if (t <= SHORE) { wS += 0.25; continue; } const rd = world.road ? world.road[k] : 0; if (rd === 1) wR += 0.25; else if (rd >= 2) wP += 0.25; if (t === SNOW) wN += 0.25;
-          const kc = t === STONE && !cave[k] && dSt[k] > 1 ? topC : bcol(k, t, true); c.r += kc.r; c.g += kc.g; c.b += kc.b; cn++; }
+          let kc;
+          if(coastalRise && t===STONE && !cave[k]){
+            const moss=sm(vn(x*.37+2,y*.37),.32,.68)*(dSt[k]>1 ? .96 : .78);
+            kc=cragC.copy(talusC).lerp(mossC,moss);
+          }else kc=t===STONE && !cave[k] && dSt[k]>1 ? topC : bcol(k,t,true);
+          c.r += kc.r; c.g += kc.g; c.b += kc.b; cn++; }
         if (cn) c.multiplyScalar(1 / cn); else c.copy(cols[SHORE]);
         if (a > 0.02) {
           // Only vertices bordering stone receive either octave of rock relief.
-          const relief=st ? st * (vn(i * 0.55, j * 0.55) * 0.5 + vn(i * 0.23, j * 0.23) * 0.5) * (at > 0 ? 0.2 : 1) : 0;
+          const relief=st ? st * (vn(i * 0.55, j * 0.55) * 0.5 + vn(i * 0.23, j * 0.23) * 0.5) * (at > 0 ? 0.2 : coastalRise ? .44 : 1) : 0;
           a += (vn(i * 0.19, j * 0.19) - 0.5) * 0.16 * Math.min(1, a * 3) + relief;
           for (const flat of rowFlats[j]) {
             const dx=Math.abs(i-flat[0]), r1=flat[3];
@@ -441,10 +458,11 @@ export async function createR3D(G) {
             if(d<r1){
               const k=sm(d,flat[2],r1);
               a=flat[5]+(a-flat[5])*k;
-              at*=k;
+              at*=k; was*=k;
             }
           }
         }
+        if (coastalRise && at) at = cragRoof(at, was);
         const top=a+Math.max(0,at), q=j*n1+i, snow=coastalRise&&i>445&&i<=472&&j>=189&&j<=222?snowWeight(i,j,a-headland(i,j)):snowWeight(i,j,a);
         cT.copy(c).lerp(snowC,top===a?snow:snowWeight(i,j,top)); colT[q * 3] = cT.r; colT[q * 3 + 1] = cT.g; colT[q * 3 + 2] = cT.b;
         if(bedShade&&bedShade[q]&&cn&&wN===0){
@@ -517,7 +535,17 @@ export async function createR3D(G) {
         if (sd > 0.0) { vec3 sc = uSand * (0.86 + t1 * 0.16 + (t4 - 0.5) * 0.14 + sin((vWp.x + vWp.z * 0.55) * 5.5 + t2 * 9.0) * 0.07 + (hsh(floor(vWp.xz * 52.0)) - 0.5) * 0.09 + step(0.93, hsh(floor(vWp.xz * 16.0))) * smoothstep(0.4, 0.2, length(fract(vWp.xz * 16.0) - 0.5)) * 0.1);
           sc *= mix(0.74, 1.0, smoothstep(${(WL + 0.02).toFixed(2)}, ${(WL + 0.2).toFixed(2)}, vWp.y)); sc = mix(mix(uSea, sc, 0.35), sc, smoothstep(${(WL - 0.5).toFixed(2)}, ${(WL - 0.02).toFixed(2)}, vWp.y)); gr = mix(gr, sc, sd); }
         if (steep > 0.01) { vec3 an = abs(vNw); // painted cliff rock, from the side the cliff faces most; only where rock shows
-          float cr = texture2D(uDB, an.x > an.z ? vWp.zy * vec2(0.28, 0.42) : vWp.xy * vec2(0.28, 0.42)).g; rk *= mix(1.0, cr * 1.18, 0.8); }
+          float cr = texture2D(uDB, an.x > an.z ? vWp.zy * vec2(0.28, 0.42) : vWp.xy * vec2(0.28, 0.42)).g; rk *= mix(1.0, cr * 1.18, 0.8);
+          #ifdef WOODLAND_BED
+            // Use the existing side sample for ledges and the damp moss line.
+            float seams = smoothstep(.17,.27,bf)*(1.-smoothstep(.55,.96,bf));
+            float moss = smoothstep(.46,.68,t2+.26*(t4-.5)+.32*(cr-.5)+.08*seams);
+            rk *= (.65+.38*cr+.27*seams);
+            rk = mix(rk, gr*vec3(.51,.78,.49), moss*.78);
+            // Break up the dark contour lines that run down vertical faces.
+            t1=mix(t1,cr,steep*.78);
+          #endif
+        }
         rk *= (0.88 + t4 * 0.24) * mix(0.7, 1.0, smoothstep(0.0, 0.035, abs(t1 - 0.52))) * mix(0.82, 1.0, smoothstep(0.0, 0.05, abs(t2 - 0.5))); // weathering, and cracks along the grain of the paint
         // rock shows on the steep; grass creeps a little way down it
         steep *= smoothstep(-0.25, 0.25, steep - 0.5 + edge * 0.9) ;
@@ -564,6 +592,24 @@ export async function createR3D(G) {
       for (let k = 0; k < 13; k++) { const an = k / 13 * 6.283 + r() * 0.3, d = 165 + r() * 80, R = 42 + r() * 34, Hm = 31 + r() * 44, G = 38, sx = r() * 50, sz = r() * 50, rotA = r() * 6.28, ca = Math.cos(rotA), sa = Math.sin(rotA);
         const cx = N / 2 + Math.cos(an) * d, cz = N / 2 + Math.sin(an) * d, hs = new Float32Array((G + 1) * (G + 1));
         for (let j = 0; j <= G; j++) for (let i = 0; i <= G; i++) { const u = i / G * 2 - 1, v = j / G * 2 - 1;
+          if(coastalRise){
+            // A long watershed, with two lower spurs splitting off either
+            // side. Run the erosion down the slope, across the old strata.
+            const edge=1-Math.max(Math.abs(u),Math.abs(v));
+            const axis=v-.23*u-(vn(u*2+sx,sz)-.5)*.47;
+            const spine=1-Math.abs(u+.12)*.83-Math.abs(axis)*1.17;
+            const spur=.76-Math.abs(u-.34+.46*v)*1.15-Math.abs(v-.12)*.69;
+            const flank=.62-Math.abs(u+.4+.35*v)*1.48-Math.abs(v+.16)*.7;
+            const mass=Math.max(spine,spur,flank)*sm(edge,0,.32);
+            let h=-6;
+            if(mass>0){
+              const fold=u+.34*v+(vn(u*3+sx,v*3+sz)-.5)*.26;
+              const ribs=ridged(fold*3.6+sx,v*1.8+sz);
+              h=Hm*mass*(.74+.46*ribs+.22*vn(u*5+sx,v*4+sz))-4;
+            }
+            hs[j*(G+1)+i]=h;
+            continue;
+          }
           // Warp the footprint so spurs and saddles break the cone, then cut
           // two shoulders of different heights beside an off-centre summit.
           const wu=u+(vn(u*3.1+sx,v*3.1+sz)-.5)*.42, wv=v+(vn(u*3.4+sz,v*3.4+sx)-.5)*.42;
@@ -578,6 +624,18 @@ export async function createR3D(G) {
           // 0 in gullies, .5 on even slopes, 1 on crests.
           const crest=clamp((h-(H(i-1,j)+H(i+1,j)+H(i,j-1)+H(i,j+1))/4)/(cell*.55)+.5);
           const strata=vn(h*.34+vn(i*.21+sz,j*.21)*3,sx);
+          if(coastalRise){
+            // Backlight the snow shelf, but leave steep ribs exposed.
+            const ice=sm(t+.21*(.5-crest),snowLine-.06,snowLine+.075)*sm(wy,.19,.57);
+            const glint=sm(lit,.22,.86);
+            cA.copy(shC).lerp(stone,.32).lerp(litC,glint);
+            cA.lerp(grC,.55*sm(.38-t,0,.27));
+            cA.multiplyScalar((.48+.68*crest)*(.82+.3*strata));
+            cA.lerp(cB.copy(snS).multiplyScalar(.85).lerp(snC,glint),ice);
+            cA.lerp(haze,.04+.5*sm(.38-t,0,.38)+(d-165)*.0024);
+            col.push(cA.r,cA.g,cA.b);
+            continue;
+          }
           cA.copy(shC).lerp(litC, band * 0.85 + lit * 0.15);
           cA.lerp(stone,sm(strata,.45,.8)*.55*(1-wy*.5)).multiplyScalar(.72+.56*crest);
           if (t < 0.36 && FL !== 4) cA.lerp(cB.copy(grC).lerp(shC, .55-band * 0.5), sm(.36-t+(strata-.5)*.16,0,.2) * 0.8);
@@ -587,7 +645,9 @@ export async function createR3D(G) {
             cA.lerp(cB.copy(snS).lerp(snC,band),snow);
           }
           cA.lerp(haze, Math.min(.82, Math.pow(1 - Math.min(1, t * 1.6), 2) * 0.45 + 0.1 + (d - 165) * .0032)); col.push(cA.r, cA.g, cA.b); }
-        for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) { const a0 = j * (G + 1) + i, b0 = a0 + 1, c0 = a0 + G + 1, d0 = c0 + 1; if (hs[a0] < -5 && hs[b0] < -5 && hs[c0] < -5 && hs[d0] < -5) continue; idx.push(a0, c0, b0, b0, c0, d0); }
+        // Water obscures the submerged perimeter of the larger spurs.
+        const seaCut=coastalRise ? -3 : -5;
+        for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) { const a0 = j * (G + 1) + i, b0 = a0 + 1, c0 = a0 + G + 1, d0 = c0 + 1; if (hs[a0] < seaCut && hs[b0] < seaCut && hs[c0] < seaCut && hs[d0] < seaCut) continue; idx.push(a0, c0, b0, b0, c0, d0); }
         const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setIndex(idx); parts.push(g); }
       // Two folded silhouettes beyond the peaks and broken foothills before
       // them, all in one mesh. The lower rows meet in mist.
@@ -602,10 +662,18 @@ export async function createR3D(G) {
             :(layer?11:27)+vn(22+x*7,36+z*7+layer*9)*29+ridged(x*11+7,z*11+layer)*19;
           for(let row=0;row<3;row++){
             const h=row===0?-7:row===1?height*.48:height;
-            ridgePos.push(N/2+x*radius,h,N/2+z*radius);
+            // Recess valleys behind the nearer shoulders. The relief is
+            // baked once and included in the water reflection silhouette.
+            const wall=coastalRise ? radius-(2-row)*(layer===2?9:15)*vn(x*12+layer,z*12) : radius;
+            ridgePos.push(N/2+x*wall,h,N/2+z*wall);
             cA.copy(shC);
             if(layer===2&&FL!==4)cA.lerp(grC,.45);
             cA.lerp(haze,[.49,.26,.12][layer]+[.3,.12,0][row]+.07*x);
+            if(coastalRise){
+              const fold=vn(x*26+layer*12,z*26+row*.17);
+              cA.multiplyScalar(.75+.32*fold+.15*x);
+              if(row===2&&layer<2)cA.lerp(snS,sm(height,layer?35:52,layer?50:66)*.32);
+            }
             ridgeCol.push(cA.r,cA.g,cA.b);
             if(j&&row){
               const b=base+3*j+row;
@@ -619,13 +687,14 @@ export async function createR3D(G) {
       if(coastalRise){
         const base=ridgePos.length/3,steps=1536;
         for(let j=0;j<=steps;j++){
-          const a=j*Math.PI*2/steps,x=Math.cos(a),z=Math.sin(a);
+          const a=(j+(j%2 ? .84*(h2(j,8)-.5) : 0))*Math.PI*2/steps,x=Math.cos(a),z=Math.sin(a);
           const fold=vn(x*5+51,z*5+32),pine=vn(x*197+9,z*197+14);
-          const h=(fold-.34)*13+vn(x*31,z*31)*2.3+pine*pine*1.65;
+          // Alternate crowns and hollows in uneven clumps on the coast.
+          const h=(fold-.34)*15+vn(x*31,z*31)*2.3+(j%2 ? (.6+1.85*h2(j,31))*pine+.23 : .18*pine);
           const radius=100+14*fold;
           for(let r=0;r<2;r++){
             ridgePos.push(N/2+x*radius,r?h:-2,N/2+z*radius);
-            cA.copy(shC).lerp(grC,.48).multiplyScalar(.58+pine*.24);
+            cA.copy(shC).lerp(grC,.48).multiplyScalar((r?.29:.8)+pine*.18);
             ridgeCol.push(cA.r,cA.g,cA.b);
           }
           if(j){const n=base+j*2;ridgeIdx.push(n-2,n,n+1,n-2,n+1,n-1)}
@@ -2809,16 +2878,32 @@ export async function createR3D(G) {
       // plants on its banks instead of growing through the bridge planks.
       if(forestRoad&&!townRoad&&j>=220&&j<=227&&i>=426&&i<=454&&
          (i>=439&&i<=441||Math.abs(j+.5-224-.55*Math.sin((i-440)*.46))<1.9))continue;
+      const outcrop=t===STONE&&forestRoad&&G.eclipseTerrain&&!cave[j*N+i]&&!townRoad;
       if (t >= SHORE && ps < 790) { const rdT = world.road ? world.road[j * N + i] : 0, hp = h2(i * 4.7 + 1.3, j * 8.3); // loose stones: on beaches, along the dirt roads, under the crags, now and then in the grass
         if (rdT < 2 && !(world.lot && world.lot[j * N + i] && rdT !== 1) && !(world.bare && world.bare[j * N + i]) && hp > (t === SHORE ? 0.6 : rdT === 1 ? 0.9 : t === STONE ? 0.7 : 0.9)) for (let k = 0; k < 1 + ((hp * 40) | 0) % 3; k++) {
-          const x = i + h2(i * 2.3 + k, j * 6.1), z = j + h2(i * 7.9, j * 1.7 + k), y = hRaw(x, z), hs = h2(x * 13.1, z * 7.3); if (y < WL + 0.03 || Math.hypot(x - pcx, z - pcz) > RG - 1 || (dressed&&keepOpen(x,z,townRoad))) continue;
+          const x = i + h2(i * 2.3 + k, j * 6.1), z = j + h2(i * 7.9, j * 1.7 + k), y = outcrop ? stoneSurface(H,N+1,x,z) : hRaw(x,z), hs = h2(x * 13.1, z * 7.3); if (y < WL + 0.03 || Math.hypot(x - pcx, z - pcz) > RG - 1 || (dressed&&keepOpen(x,z,townRoad))) continue;
           D.position.set(x, y, z); D.rotation.set(hs * 0.5, hs * 6.283, 0); D.scale.setScalar((0.05 + hs * hs * 0.13) * (stones.parts ? 2.1 : 1)); D.updateMatrix(); stones.setMatrixAt(ps, D.matrix); stones.setColorAt(ps++, CC.copy(stoneC).multiplyScalar(0.75 + hs * 0.4)); } }
-      if (t !== GRASS && t !== FOREST && t !== SNOW) continue; if (tileMap.has(i + ',' + j)) continue; if (world.road && (world.road[j * N + i] || world.lot[j * N + i] === 2)) continue; if (world.bare && world.bare[j * N + i]) continue; { const CY = liveCity(); if (CY && world.lot && world.lot[j * N + i] === 1 && Math.max(Math.abs(i - CY.si), Math.abs(j - CY.sj)) <= CY.EXT) continue; } /* the paved yards between city buildings grow nothing */
-      const b = bio ? bio[j * N + i] : 0, dens = b === 11 ? 4 : t === GRASS ? (lean ? 8 : 12) : t === FOREST ? (lean ? 4 : 6) : 1, gc = bcol(j * N + i, t);
+      // Reuse the existing batches for split slabs, fern pockets and short
+      // grass. Keep the additions away from caves and marked paths.
+      if(outcrop&&((i+.5-pcx)**2+(j+.5-pcz)**2)>13*13)continue;
+      if (!outcrop && t !== GRASS && t !== FOREST && t !== SNOW) continue; if (tileMap.has(i + ',' + j)) continue; if (world.road && (world.road[j * N + i] || world.lot[j * N + i] === 2)) continue; if (world.bare && world.bare[j * N + i]) continue; { const CY = liveCity(); if (CY && world.lot && world.lot[j * N + i] === 1 && Math.max(Math.abs(i - CY.si), Math.abs(j - CY.sj)) <= CY.EXT) continue; } /* the paved yards between city buildings grow nothing */
+      const b = bio ? bio[j * N + i] : 0, dens = outcrop ? 4 : b === 11 ? 4 : t === GRASS ? (lean ? 8 : 12) : t === FOREST ? (lean ? 4 : 6) : 1, gc = outcrop ? bcol(j * N + i, FOREST) : bcol(j * N + i, t);
       { // undergrowth by biome
-        const hq = h2(i * 7.3, j * 3.1), x = i + 0.5 + (h2(i, j * 9) - 0.5) * 0.6, z = j + 0.5 + (h2(i * 9, j) - 0.5) * 0.6, d = Math.hypot(x - pcx, z - pcz), fade = clamp((RG - d) / 4), y = hRaw(x, z);
+        const hq = h2(i * 7.3, j * 3.1), x = i + 0.5 + (h2(i, j * 9) - 0.5) * 0.6, z = j + 0.5 + (h2(i * 9, j) - 0.5) * 0.6, d = Math.hypot(x - pcx, z - pcz), fade = clamp(((outcrop ? 12 : RG) - d) / 4), y = outcrop ? stoneSurface(H,N+1,x,z) : hRaw(x,z);
         if (fade > 0 && y > 0.02 && FL !== 2 && !(street&&wornGround(street,x,z)) && !(wood&&storySite&&woodPath(x,z)) && !(wood&&hollowPath(x,z)) && !(storySite&&nearSite(x,z,.61)) && !(dressed&&keepOpen(x,z,townRoad,.36)) && !(forestRoad?.dawn?.road && Math.hypot(x-441,z-236)<6) && !(forestRoad&&!townRoad&&z>201.8&&z<219.3&&Math.abs(x-440.57)<1.17)) { const putD = (m, k, sc) => { D.position.set(x, y - 0.02, z); D.rotation.set(0, hq * 6.283, 0); D.scale.setScalar(sc * fade); D.updateMatrix(); m.setMatrixAt(k, D.matrix); m.setColorAt(k, WHITE); };
-          if ((b === 4 || b === 9 || b === 5) && hq > 0.8 && nf < 500) putD(ferns, nf++, 0.4 + hq * 0.3); else if (b === 7 && hq > 0.35 && nr < 500) putD(reeds, nr++, 0.6 + hq * 0.4); else if (blooms && t === GRASS && hq > 0.5 && hq < 0.53 && nb < 260) putD(blooms, nb++, 0.5 + hq * 0.5); else if (blooms2 && t === GRASS && hq > 0.6 && hq < 0.62 && nb2 < 200) putD(blooms2, nb2++, 0.45 + hq * 0.4); else if (plants && t === FOREST && hq > 0.3 && hq < 0.37 && np < 200) putD(plants, np++, 0.6 + hq * 0.6); else if (clover && t === GRASS && hq > 0.7 && hq < 0.725 && nc < 300) putD(clover, nc++, 0.6 + hq * 0.5); else if ((b === 5 || b === 4) && hq < 0.12 && ns < 260) putD(shrooms, ns++, 0.45 + hq * 1.6); } }
+          if(outcrop){
+            const dx=hRaw(x+.25,z)-hRaw(x-.25,z),dz=hRaw(x,z+.25)-hRaw(x,z-.25);
+            const grade=dx*dx+dz*dz;
+            if(hq>.66&&grade<.42&&nf<500)putD(ferns,nf++,.32+.26*hq);
+            else if(grade>.055&&grade<.8&&ps<790){
+              D.position.set(x,y-.068,z);
+              D.rotation.set(-Math.atan(dz*1.7),hq*.22,Math.atan(dx*1.7));
+              const size=(stones.parts ? 2.1 : 1)*fade;
+              D.scale.set(size*(.22+.26*hq),size*(.14+.09*hq),size*.28);
+              D.updateMatrix();stones.setMatrixAt(ps,D.matrix);
+              stones.setColorAt(ps++,CC.copy(stoneC).multiplyScalar(.61+.49*hq));
+            }
+          }else if ((b === 4 || b === 9 || b === 5) && hq > 0.8 && nf < 500) putD(ferns, nf++, 0.4 + hq * 0.3); else if (b === 7 && hq > 0.35 && nr < 500) putD(reeds, nr++, 0.6 + hq * 0.4); else if (blooms && t === GRASS && hq > 0.5 && hq < 0.53 && nb < 260) putD(blooms, nb++, 0.5 + hq * 0.5); else if (blooms2 && t === GRASS && hq > 0.6 && hq < 0.62 && nb2 < 200) putD(blooms2, nb2++, 0.45 + hq * 0.4); else if (plants && t === FOREST && hq > 0.3 && hq < 0.37 && np < 200) putD(plants, np++, 0.6 + hq * 0.6); else if (clover && t === GRASS && hq > 0.7 && hq < 0.725 && nc < 300) putD(clover, nc++, 0.6 + hq * 0.5); else if ((b === 5 || b === 4) && hq < 0.12 && ns < 260) putD(shrooms, ns++, 0.45 + hq * 1.6); } }
       // Keep flower-bearing tufts and the first half of each patch at full
       // range. Shorten the rest gradually before skipping their terrain work.
       const ridge=forestRoad&&!townRoad&&i>=445&&i<=471&&j>=198&&j<=221;
@@ -2829,7 +2914,7 @@ export async function createR3D(G) {
       const patch=grove?(drift-.5)*(meadow ? .19 : .13):0;
       for (let k = 0; k < dens; k++) {
         const x = i + h2(i * 3.1 + k * 1.3, j * 7.7), z = j + h2(i * 5.3 + k * 2.9, j * 2.9 + k), d = Math.hypot(x - pcx, z - pcz);
-        const range=mobileSurface&&k>=3&&k>=dens*.5 ? 13+(k%3) : RG;
+        const range=outcrop ? 12 : mobileSurface&&k>=3&&k>=dens*.5 ? 13+(k%3) : RG;
         const fade=clamp((range-d)/4);
         if(fade<=0||tufts.count>=GRASSN||(storySite&&nearSite(x,z,.31))||(dressed&&keepOpen(x,z,townRoad,.14)))continue;
         if(street&&wornGround(street,x,z))continue;
@@ -2841,9 +2926,10 @@ export async function createR3D(G) {
         const offset=ridge?Math.abs(z-deerPath(x)):99;
         if(offset<.61+.14*h2(x,z))continue;
         const field=offset<6?clamp((offset-.6)*1.5)*clamp((6-offset)*.45)*clamp((x-447)/7)*clamp((472-x)/5):0;
-        const hs = h2(x * 9.1, z * 5.7), y = hRaw(x, z); if (y < 0.02) continue;
+        const hs = h2(x * 9.1, z * 5.7), y = outcrop ? stoneSurface(H,N+1,x,z) : hRaw(x,z); if (y < 0.02) continue;
         D.position.set(x, y - 0.02, z); D.rotation.set(0, hs * 6.283*(1-field*.92), 0);
         D.scale.setScalar((0.3 + hs * 0.3) * fade * (t === SNOW ? 0.6 : 1));
+        if(outcrop)D.scale.multiplyScalar(.67);
         D.scale.y*=(1+field*1.2)*(grove ? .82+.4*drift : 1);
         D.updateMatrix();
         CC.copy(gc).multiplyScalar(0.98 + hs * 0.16); if (t !== SNOW) CC.lerp(YEL, Math.max(.01,.055 + hs * .1 + patch)); if(field)CC.lerp(SILVER,field*(.48+hs*.43));

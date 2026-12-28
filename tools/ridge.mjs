@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {deerPath,headland,hillPace,climbStep,rockHit,onApron,crag} from '../js/eclipse/ridge.js';
+import {cragRise,cragRoof,deerPath,headland,hillPace,climbStep,rockHit,onApron,crag} from '../js/eclipse/ridge.js';
 
 for(const [x,z] of [[444,205.6],[451.6,208.6],[461.6,210.2],[472.2,217.2]])
   assert.ok(Math.abs(deerPath(x)-z)<.001);
@@ -36,3 +36,18 @@ for(const fps of [20,30,60,120]){
   assert.ok(exit&&onApron(k.x,k.z)&&!rockHit(k.x,k.z,.25));
 }
 console.log('Gull Rock hang, reversal, summit and return passed');
+
+for(const mass of [0,.5,1])for(const ridge of [0,.5,1])for(const wobble of [0,.5,1]){
+  assert.ok(cragRise(1,mass,ridge,wobble)<2.2,'low talus foot');
+  for(let d=0;d<12;d+=.25){
+    const step=cragRise(d+1,mass,ridge,wobble)-cragRise(d,mass,ridge,wobble);
+    assert.ok(step>=0&&step<2.2,'no spire between neighbouring tiles');
+  }
+  assert.ok(cragRise(12,mass,ridge,wobble)<7);
+}
+assert.ok(cragRise(3,.5,.5,.5)-cragRise(2,.5,.5,.5)<.5,'ledge');
+for(let was=0;was<9;was+=.05)for(let rise=0;rise<7;rise+=.25){
+  const roof=cragRoof(rise,was);
+  assert.equal(roof>=1.9,was>=1.9,'cave roofs keep their footprint');
+}
+console.log('Crag foot, ledge, crown and cave roof footprint passed');

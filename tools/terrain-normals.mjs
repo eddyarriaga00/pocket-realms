@@ -1,3 +1,4 @@
+import {stoneSurface} from '../js/eclipse/ridge.js';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import * as T from '../js/vendor/three.module.min.js';
@@ -20,3 +21,13 @@ for(const [stride,rows] of [[2,2],[3,4],[18,17],[33,33],[499,499]]) {
   assert.equal(Buffer.compare(Buffer.from(actual.buffer),Buffer.from(expected.buffer)),0,'normal mismatch at stride '+stride);
 }
 console.log('Terrain normals match indexed Three.js byte for byte');
+
+// Use asymmetric samples on both sides of each alternating diagonal.
+const terrain=new Float32Array([2,5,3,9,4,1]);
+const indices=tileIndices(0,0,2,1,3);
+for(let i=0;i<indices.length;i+=3){
+  const face=indices.slice(i,i+3);
+  const at=f=>.2*f(face[0])+.3*f(face[1])+.5*f(face[2]);
+  const h=stoneSurface(terrain,3,at(k=>k%3),at(k=>Math.floor(k/3)));
+  assert.ok(Math.abs(h-at(k=>terrain[k]))<1e-6,'slab should sit on the visible face');
+}
