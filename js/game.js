@@ -72,7 +72,7 @@ import {sceneCue,createHunt,cedarHit,mareEarned,ROAD} from './eclipse/hunt.js';
 import {passage,awakening,restoreAwakening,memories,sealReady,SNARE,lampPaving} from './eclipse/passage.js';
 import {systemRecord,eclipseBonus} from './eclipse/private-system.js';
 import {objectiveHud} from './eclipse/objective-hud.js';
-import {fieldTip,saveAdvice,guideMemory,morningLandmark} from './eclipse/field-guide.js';
+import {fieldTip,saveAdvice,guideMemory,returnLandmark} from './eclipse/field-guide.js';
 import {pauseMenu} from './eclipse/pause-menu.js';
 import {heroAge,heroIcon,ageLabel} from './eclipse/growth.js';
 import {deskGift,winterReply} from './eclipse/winter-memories.js';
@@ -10133,7 +10133,9 @@ function storyReturn(f){
   const child=f.child&&!f.child.done&&CHILD[f.child.beat];
   const goal=objective(f.away?{...f,away:false}:f);
   if(!Number.isFinite(goal?.x)||!Number.isFinite(goal.y))return null;
-  return {x:goal.x,y:goal.y,title:goal.title,label:child?.bugs?'the cricket meadow':child?.landmark||goal.title||'the Lost Forest'};
+  const place=child ? (child.bugs?'the cricket meadow':child.landmark)
+                    : returnLandmark(f.away?f:{...f,away:true},goal);
+  return {x:goal.x,y:goal.y,title:goal.title,label:place||goal.title||'the Lost Forest'};
 }
 function storyAnchor(){
   return P.stats.lostForest.storyPlace||{x:440.5*T,y:203*T,label:'the cottage'};
@@ -10161,12 +10163,12 @@ const J_PAGES = {
       const place=f.storyPlace?.label||'Lost Forest cottage';
       const atPost=f.child&&!f.child.done&&childBeat()?.mid==='mark';
       const here=atStoryReturn(), early=earlyTrail(f);
-      const landmark=morningLandmark(f,goal);
+      const landmark=returnLandmark(f,goal);
       const marked=early&&FLOOR===1&&markOf()?.field==='storyRoad';
       const hint=atPost?homeHint(goal.x/T,goal.y/T)||goal.hint:
         landmark&&pendingTea(f)?(f.line===1?'Pick up where Lily left off.':'Remember the two cups on the table at dawn.'):
         landmark&&goal.id==='mareCare'?'Your bucket will be back in your hand. Choose Tend to give Kasumi the water.':goal.hint;
-      const direction=here&&f.step<=5?'':landmark?'<p>Return to '+landmark+'. Choose Resume story.</p>':
+      const direction=here&&(f.step<=5||landmark)?'':landmark?'<p>Return to '+landmark+'. Choose Resume story.</p>':
         '<p>Choose Resume story at the return marker'+(place===goal.title?'':' · '+jesc(place))+'.</p>';
       let route;
       if(here)route=early&&P.riding?'<p>Open Pause and choose Dismount. Once the area is clear, choose Resume story.</p>':
@@ -10794,7 +10796,7 @@ function renderUsePrompt(){
 // These nodes live in play.html for the lifetime of the game. Dynamic
 // panels and replaced button contents are still resolved when needed.
 const hudNodes=Object.fromEntries(
-  'hpBar hpNum pframe fpBar stBar bAtk bCrouch foodBar warmBar moodChip xpBar plv combo hurtfx bStorm bTonic bEat bossHp'.split(' ').map(id=>[id,document.getElementById(id)])
+  'heroes hpBar hpNum pframe fpBar stBar bAtk bCrouch foodBar warmBar moodChip xpBar plv combo hurtfx bStorm bTonic bEat bossHp'.split(' ').map(id=>[id,document.getElementById(id)])
 );
 hudNodes.hits=$('#fieldProgress i');
 hudNodes.foodShell=hudNodes.foodBar.closest('.bar');
@@ -12040,7 +12042,7 @@ function fieldAdvice(){
   const f=P.stats.lostForest,b=childActive()?childBeat():null;
   const [heading,note]=fieldTip(f,{
     ridingLesson:b?.ride&&earlyTrail(f),bugs:b?.bugs,hunter:b?.hunter,repel:b?.repel,counters:CH.counters,testing:CH.testing,
-    returnGoal:f.away&&earlyTrail(f)?objective({...f,away:false}):null,
+    returnGoal:f.away&&f.campaign&&f.edition===1&&f.mode!=='hardcore'?objective({...f,away:false}):null,
     quietHome:ROOM.quietHome,riding:P.riding,floor:FLOOR,near:f.away&&atStoryReturn()
   });
   return '<strong>'+esc(heading)+'</strong><p>'+esc(note)+'</p>';
@@ -12075,8 +12077,11 @@ function openPause() {
       const sheet=document.createElement('div');
       sheet.className=guide?'trailHelp':'veilSheet';
       sheet.dataset.returnTo=k;
+      // The advice below already gives the route on a held story quest.
+      // Keep hints for any separately tracked activity in free roam.
+      const guideHint=guide&&f?.away&&q.querySelector('.returnGoal')?'':h;
       const page=guide?`<div><h2>Field guide</h2>
-        ${t?`<section><strong>${esc(t)}</strong><p>${esc(h)}</p></section>`:''}
+        ${t?`<section><strong>${esc(t)}</strong>${guideHint?`<p>${esc(guideHint)}</p>`:''}</section>`:''}
         <section>${fieldAdvice()}</section>
         ${exploringEclipse()&&FLOOR===1&&!G3.indoor&&!atStoryReturn()&&markOf()?.field!=='storyRoad'?'<button data-p="returnPin">Mark return point</button>':''}
         </div><div>${guideRecap(f)}<details><summary>Finding your way</summary><p>Tap your objective to open the journal. Tap the minimap for a wider view. In free roam, look in Story for your next meeting.</p></details>
@@ -13096,7 +13101,8 @@ function load() {
         delete forest.supperWalk;
       }
     }
-    if(forest?.campaign&&forest.away&&!forest.done&&forest.edition===1){
+    // Slots without a saved point must not fall back to the cottage.
+    if(forest?.campaign&&forest.away&&!forest.done&&(forest.edition===1||![forest.storyPlace?.x,forest.storyPlace?.y].every(Number.isFinite))){
       const spot=storyReturn(forest);
       if(spot){
         forest.storyPlace=spot;
@@ -15501,6 +15507,15 @@ function stageKey(){
   if(!q)return 'roam';
   return 'quest:'+id+':'+(nq().done[id]?'done':!nq().on[id]?'offer':pendingContact(q)||(nqProg(q)>=q.n?'turnin':'work'));
 }
+// A story fight can pause on impact. The remaining frames of that same
+// swing belong to the outgoing shot, not to a new input after dialogue.
+let closingHit=0;
+function stageAfterFight(){
+  closingHit=Math.max(0,P.atkT||0);
+  stageSwung=false;
+  stageCheck=0;
+  staging.arm(false);
+}
 function stageGoal(){
   const child=childActive();
   if(!inForestChapter()){
@@ -15523,7 +15538,8 @@ function stagingTick(dt){
   stageCover(); // a page or card may have opened during this frame's simulation
   const [kx,ky]=readKeys(),view=r3?.cam;
   const held=stick.id!==null||!!(kx||ky)||Math.hypot(input.x,input.y)>.02||padTilt>0||!!padLook||!!(view?.drag||view?.pinch);
-  const moved=!!view&&view.manualAt!==stageManual,swinging=P.atkT>0||P.dashT>0;
+  if(closingHit)closingHit=P.atkT>0&&P.atkT<=closingHit?P.atkT:0;
+  const moved=!!view&&view.manualAt!==stageManual,swinging=(!closingHit&&P.atkT>0)||P.dashT>0;
   const active=held||moved,touched=active||stageHeld,swung=swinging||stageSwung;
   // Read the errand the moment input starts or stops, so a late look cannot undo it.
   if(active!==stageHeld||swinging!==stageSwung||(stageCheck-=dt)<=0){stageCheck=.25;staging.observe(stageKey())}
@@ -15532,7 +15548,7 @@ function stagingTick(dt){
   if(!staging.pending)return;
   const due=staging.step(dt,{
     input:()=>touched,
-    busy:()=>!!(CH.deed||sceneHandsBusy()||busyUi()||CH.fade||teaReturn||shoreReturn||shadeTake),
+    busy:()=>!!(closingHit||CH.deed||sceneHandsBusy()||busyUi()||CH.fade||teaReturn||shoreReturn||shadeTake),
     // Rooms, seats and directed steps keep the framing they were given.
     drop:()=>!!(P.dead||G3.indoor||ROOM.inside||HOME.inside||P.car||P.sit||CH.stepView||swung||run)
   });
@@ -16076,6 +16092,7 @@ function forestTick(){
   // Both fights pause on the last hit. Finish the visual bursts before
   // the close-up without touching inventory, remains or combat timers.
   if(f.step===7||f.step===3&&f.awakened){
+    if(f.edition===1&&f.mode!=='hardcore')stageAfterFight();
     slashes.length=parts.length=rings.length=ribbons.length=impacts.length=0;
     if(f.step===7){
       pickupFX.length=0;
@@ -17434,7 +17451,7 @@ function runFrame(now) {
     framePhase='hud';
     hud(frame);
     if(chronicleActive)return;
-    PARTY.hud($('#heroes'), true, frame); mapRoute(frame); gpsTick(frame);
+    PARTY.hud(hudNodes.heroes, true, frame); mapRoute(frame); gpsTick(frame);
     stagingTick(frame);
     if(inForestChapter()&&!paused){
       if(onForestPath()&&!ROOM.inside)keepToForest();

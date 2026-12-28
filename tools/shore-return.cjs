@@ -247,7 +247,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         const still=id==='sheltered',flame=id==='burn',listen=id==='chain';
         const mare={x:459.7,y:210.5};
         if(id==='sidetrack'){
-          assert.equal((await read()).storyPlace.label,'The deer path');
+          assert.equal((await read()).storyPlace.label,'the fork in the deer path');
           await p.reload();await start();
           assert.equal((await read()).away,true);
           await move(460.44,210.52);await use('Resume story');
@@ -897,7 +897,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         await next();
       }
       if(id==='ferry'){
-        assert.equal((await read()).storyPlace.label,'The burned ferry');
+        assert.equal((await read()).storyPlace.label,'the burned ferry');
         await footing(442.05,213.48);
         await move(472.2,217.2);
         await use('Resume story');

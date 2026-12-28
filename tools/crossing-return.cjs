@@ -24,6 +24,10 @@ const assert=require('node:assert/strict');
         await page.tap('.trailHelp .guideRecall summary');
         const text=await page.innerText('.trailHelp .guideRecall p');
         assert.match(text,expected);
+        if(label==='detour'){
+          const guide=await page.innerText('.trailHelp');
+          assert.equal(guide.split('the bend north of the lamp').length-1,1,guide);
+        }
         assert.equal(await page.evaluate(()=>JSON.parse(render_game_to_text()).guideMemory),text);
         assert.ok(await page.locator('.trailHelp').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
         if(process.env.SHOTS){
@@ -125,10 +129,18 @@ const assert=require('node:assert/strict');
           await page.waitForFunction(()=>!__r3.scene.getObjectByName('Roadside • cut cedar').visible&&
             __r3.scene.getObjectByName('Ground items').visible);
 
+          // First check the actual handoff from the fight. The camera should
+          // settle behind the heading the route gives the player.
+          await page.waitForFunction(()=>{
+            const {angle,atkT}=__game.P;
+            return atkT<=0&&Math.cos(__r3.cam.yaw+angle+Math.PI/2)>.98;
+          },null,{timeout:4500});
           await recap('bank',choice==='bridge'?/dropped the bridge.*long way/:/cut the pack.*can still cross/);
           // Walk north through the gap. Let the pair catch up and check
           // the actual wrist, not just the desired pose or the NPC labels.
-          await page.evaluate(()=>Object.assign(__game.P,{x:440.5*16,y:228*16}));
+          // Move the fixture to a different segment of trail. Face along
+          // that segment rather than inheriting the angle at the wolf.
+          await page.evaluate(()=>{__r3.stage(-Math.PI/2,true,.34);Object.assign(__game.P,{x:440.5*16,y:228*16})});
           await page.waitForSelector(choice==='bridge'?'#quest:has-text("pale stones")':'#quest:has-text("red banners")');
           await page.keyboard.down('w');
           try{await page.waitForFunction(()=>__game.P.y<223.3*16,null,{timeout:6500})}
@@ -211,7 +223,7 @@ const assert=require('node:assert/strict');
             return [f.storyPlace.label,f.seen.rest,f.rescue];
           });
           console.log(name,held);
-          assert.deepEqual(held,['The safe road',name==='rush'?'song':'shoulder',choice]);
+          assert.deepEqual(held,['the bend north of the lamp',name==='rush'?'song':'shoulder',choice]);
           await page.tap('#bUse:has-text("Resume story")');
           await recap('back',name==='rush'?/counted steps/:/arm over my shoulder/);
           await page.tap('#bUse:has-text("Lead")');

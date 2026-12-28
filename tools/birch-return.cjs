@@ -629,7 +629,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       finally{await page.keyboard.up('s')}
       await reload();
       const f=await read();
-      assert.equal(f.storyPlace.label,'Tug once more');
+      assert.equal(f.storyPlace.label,'the lamp by the birches');
       assert.equal(f.household.tug,true);
       assert.equal(f.household.slack,undefined);
       await walk('w','resume story');await use('Resume story');

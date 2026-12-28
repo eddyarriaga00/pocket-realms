@@ -144,7 +144,10 @@ export function initParty(api) {
   function hud(elm, hide, dt) {
     if (!hide && cur() && (bondT += dt) >= 12) { bondT = 0; bond(1); }
     if (!elm) return; if (cd > 0) cd -= dt;
-    const vis = !hide && (cur() > 0); elm.hidden = !vis; if (!vis) return;
+    const vis = !hide && (cur() > 0);
+    // WebKit reports even an unchanged hidden assignment as a DOM mutation.
+    if (elm.hidden !== !vis) elm.hidden = !vis;
+    if (!vis) return;
     const L = list(), k = heroAge(P.stats.lostForest) + '|' + L.join(',') + '|' + cur() + '|' + Math.ceil(Math.max(0, cd) * 4);
     if (k === key) return; key = k; resoCheck();
     elm.innerHTML = L.map((id, i) => { const h = HEROES[id], c = EL_COL[h.el], on = id === cur(), src = shot(id);

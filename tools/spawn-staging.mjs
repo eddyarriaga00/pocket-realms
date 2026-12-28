@@ -37,7 +37,7 @@ function journey(extra={}){
     const storyRouteTo=()=>null,markOf=()=>world.pin;
     const navigationProfile=()=>0,mobility=()=>0,findRoute=()=>world.path,joinRoute=p=>p,blocked=(x,y)=>world.walls(x/T,y/T),faceAngle=()=>'';
     ${wiring}
-    return {tick:stagingTick,cover:stageCover,place:()=>staging.arm(),release(){stageHeld=false;world.stick.id=null}};
+    return {tick:stagingTick,finishFight:stageAfterFight,cover:stageCover,place:()=>staging.arm(),release(){stageHeld=false;world.stick.id=null}};
   `)(world,makeStaging,headingFor);
   const tick=(n=1)=>{for(let i=0;i<n;i++)api.tick(1/60)};
   return {world,...api,tick,turns:world.turns};
@@ -106,6 +106,21 @@ for(const [start,stop] of [
   j=journey();j.tick(2);j.place();j.world.stop='b';
   start(j.world);j.tick();stop(j.world);j.tick(120);
   assert.equal(j.turns.length,0);
+}
+
+// A final blow can be frozen through several pages or skipped immediately.
+// Only the spent swing may settle. Fresh input still vetoes the turn.
+for(const interrupt of ['none','stick','look','attack','dash']){
+  j=journey({goal:{x:0,y:-80}});j.tick();const w=j.world;
+  w.P.atkT=.2;j.tick();j.finishFight();w.stop='rest';w.busy=true;
+  j.tick(20);w.busy=false;w.P.atkT=.1;j.tick(20);
+  assert.equal(j.turns.length,0,'no turn while finishing a swing');
+  if(interrupt==='stick')w.stick.id=2;
+  if(interrupt==='look')w.cam.manualAt=20;
+  if(interrupt==='attack')w.P.atkT=.24;
+  if(interrupt==='dash')w.P.dashT=.1;
+  j.tick();w.stick.id=null;w.P.atkT=w.P.dashT=0;j.tick(120);
+  assert.deepEqual(j.turns,interrupt==='none'?[{angle:-Math.PI/2,cut:false}]:[],interrupt);
 }
 
 // Walking into a page is not a detour: the turn follows once it closes.

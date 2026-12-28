@@ -92,7 +92,7 @@ const portrait={width:435,height:640},landscape={width:640,height:435};
     await p.waitForSelector('body.playing.eclipseRoam');
     assert.deepEqual(await checkpoint(),before);
     const spot=await p.evaluate(()=>__game.P.stats.lostForest.storyPlace);
-    assert.equal(spot.label,'A dry roof');
+    assert.equal(spot.label,'the shelter site west of the street');
     await at(spot.x/16,spot.y/16);
     await use('Resume story');
     await use('Build');

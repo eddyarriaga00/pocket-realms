@@ -39,14 +39,42 @@ const morningStops={
   mareWater:winterSites.spring,mareCare:'the rail east of the cottage',eastTrack:'the fork in the deer path',
   wreck:'the burned ferry',railHome:'the rail east of the cottage',winterChoice:winterSites.home
 };
-export function morningLandmark(f,goal){
-  if(!goal||!f.away||!f.campaign||f.done||f.edition!==1||f.mode==='hardcore'||!f.dawn||f.age!==12)return '';
-  if(f.step===4)return winterSites.lamp;
-  if(f.step!==5)return '';
+export function returnLandmark(f,goal){
+  if(!goal||!f.away||!f.campaign||f.done||f.edition!==1||f.mode==='hardcore'||(f.child&&!f.child.done))return '';
+  // Some older slots never recorded an age during the first night.
+  if(f.age!=null&&f.age!==12)return '';
+  if(f.step!==5)return nightLandmark(f,goal);
+  if(!f.dawn||f.age!==12)return '';
   if(goal?.site)return winterSites[goal.site]||'';
   if(goal?.id)return morningStops[goal.id]||'';
   if(f.line!=null&&!f.interlude&&!f.dialogueStop&&!f.cuts)return winterSites.lamp;
   return f.line==null&&(f.cuts||0)<3?'the red post between the lamp and the cottage':'';
+}
+
+// The first night and the walk home with Daniel. Name ground, not tasks.
+const loggingSites={
+  waking:'the cedars on the old logging road',lantern:'the lantern on the old road',
+  berries:'the berry patch beside the road',tags:'the prayer cord',trunk:'the fallen cedar',
+  reach:'the road south of the bridge',banners:winterSites.sword
+};
+const arrivalSites={boundary:'the ward well',guyRope:'the red practice post',shelter:'the shelter site west of the street'};
+function nightLandmark(f,goal){
+  switch(f.step){
+    case 0:
+      if(goal.id==='snare')return 'the snare on the east hunting path';
+      if(f.dawn?.road&&goal.id)return loggingSites[goal.id]||'the old logging road';
+      return goal.id?'the path south of the lamp':winterSites.lamp;
+    case 1:return goal.id==='measure'?winterSites.post:'the cottage door';
+    case 2:return goal.id==='farewell'?winterSites.lamp:winterSites.sword;
+    case 3:return 'the clearing south of the lamp';
+    case 4:return winterSites.lamp;
+    case 6:return 'the logging bridge south of the birches';
+    case 7:return 'the road below the logging bridge';
+    case 8:return goal.id==='safeRoad'?'the bend north of the lamp':
+      goal.id==='rest'||f.dawn&&f.age===12?winterSites.lamp:winterSites.home;
+    case 9:return goal.id?arrivalSites[goal.id]||'':'the Arlen washhouse';
+    default:return '';
+  }
 }
 
 // This is advice about the active mechanic, never an instruction to repeat
@@ -57,10 +85,12 @@ export function fieldTip(f,{bugs=false,hunter=false,repel=0,counters=0,testing=f
     if(near&&riding&&f.campaign&&f.edition===1&&f.mode!=='hardcore'&&f.step<=5)
       return ['Back on the trail','Go back to Pause and choose Dismount. Once the area is clear, choose Resume story beside the controls.'];
     if(near)return ['Back on the trail',(riding?'Tap Horse to dismount. ':'')+'You’re at the return point. Once the area is clear, choose Resume story beside the controls.'];
-    const landmark=morningLandmark(f,returnGoal);
+    const landmark=returnLandmark(f,returnGoal);
     if(landmark&&floor===1)return ['Pick up the trail','Return to '+landmark+'. Once you’re on foot and the area is clear, choose Resume story.'];
-    const place=f.storyPlace?.label||'the cottage';
-    return ['Pick up the trail',(floor===1?'':'Return to the first floor. ')+'Return on foot to “'+place+'”. Once the fighting stops, choose Resume story. Your level and supplies come with you.'];
+    const label=f.storyPlace?.label||'the cottage';
+    // A task title or counter is not somewhere the player can walk to.
+    const place=label===returnGoal?.title?'the marked return point':'“'+label+'”';
+    return ['Pick up the trail',(floor===1?'':'Return to the first floor. ')+'Return on foot to '+place+'. Once the fighting stops, choose Resume story. Your level and supplies come with you.'];
   }
   if(hunter&&repel&&counters>=repel)return ['Through the gap',repel===1?'The echo is broken. Run to the lamp.':'Both hands are open. Run to the red post.'];
   if(hunter&&repel&&testing)return ['Wait for the other hand','Hold still while the Hunter listens for your boots. When it reaches again, tap Strike echo.'];
