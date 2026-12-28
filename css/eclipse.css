@@ -586,10 +586,10 @@ body.r3d.forestPath .hpbar i{position:relative}
 
 /* ---- large touch screens: the Duo opened flat (669x867, 951x585), tablets. The menus are drawn a fifth larger so they use the room ---- */
 @media (min-width:600px) and (min-height:540px) and (pointer:coarse){
-  body.forestPath #bag .panel,#journal>*,#bestiary>*,#map.surveyOpen #survey{zoom:1.22}
-  #map.surveyOpen #survey{min-height:0;height:100%}
+  body.forestPath #bag .panel,#journal>*,#bestiary>*{zoom:1.22}
+  #map.surveyOpen #survey{--map-zoom:1.22;zoom:var(--map-zoom);min-height:0;height:100%}
   @media (orientation:landscape) and (max-height:700px){
-    #map.surveyOpen #survey{zoom:1;font-size:17px}
+    #map.surveyOpen #survey{--map-zoom:1;font-size:17px}
     #map.surveyOpen #survey .surveyField button{min-height:36px;font-size:16px}
   }
   #survey .surveyField{max-height:min(520px,calc(100vw / 1.22 * 1.25 - 30px))}
@@ -2651,6 +2651,26 @@ body:is(.scene,.cut,.catching,.marking,.huntCine,.breachFarewell,.cinePage,.inIn
      practice into a memory, the Field Guide or the private record. */
   #ecPause.duoColumn:has(.epIn),#ecPause.duoColumn.trailPets,#journal.duoColumn {
     padding-right:calc(var(--menu-edge) + 6px);
+  }
+  /* The story map keeps its footer full width; only what can reach the
+     status strip moves clear. The sheet already has 7px or more of padding. */
+  #map.surveyOpen #survey {
+    --map-edge:calc(var(--menu-edge) / var(--map-zoom,1) - 7px);
+    /* Scriptorium is a single word beside a fixed-width close button. */
+    @media (max-width:640px) and (orientation:landscape) {
+      & h2 { font-size:clamp(15px,calc(5vw - 12px),20px) }
+    }
+    & header { padding-right:0;margin-right:var(--map-edge) }
+    @media (orientation:portrait) {
+      & .surveyField {
+        margin-right:var(--map-edge);
+        max-height:min(607px,calc((100vw - var(--menu-edge)) / var(--map-zoom,1) * 1.25 - 30px));
+      }
+    }
+    @media (orientation:landscape) {
+      & :is(aside,section) { margin-right:var(--map-edge) }
+      & aside { flex-wrap:wrap;column-gap:8px }
+    }
   }
   /* The intrinsic width of the rename field would otherwise widen the
      entire grid and squeeze care actions down to single letters. */

@@ -30,13 +30,27 @@ const assert=require('node:assert/strict');
         else openSurvey(root,p,null,()=>false,noop,noop);
       };
     });
-    for(const [width,height] of [[320,568],[435,640],[594,852],[669,867],[951,585],[951,594],[594,368],[844,390]]){
+    for(const [width,height] of [[320,568],[435,640],[640,435],[382,580],[540,360],[594,852],[669,867],[951,585],[951,594],[594,368],[844,390]]){
       await p.setViewportSize({width,height});
       for(const inside of [true,false,'wardLab','inkRoom','nightRoom']){
         await p.evaluate(inside=>window.chart(inside),inside);
         if(inside===true)assert.match(await p.innerText('#survey section'),/Chalk lane/i);
         const box=await p.locator('.surveyField').boundingBox();
         assert.ok(box.width>160&&box.y>=-1&&box.y+box.height<=height+1,JSON.stringify({width,height,box}));
+        // Test actual lines, including long single words that can protrude
+        // beyond a header even when the grid fits. The Duo clock is on the right.
+        const covered=await p.evaluate(()=>{
+          const edge=innerWidth-Math.min(84,Math.max(72,Math.min(innerWidth,innerHeight)*.17));
+          const range=document.createRange();
+          for(const el of document.querySelectorAll('#survey :is(h2,h3,small,p,aside span,button,.surveyField b)')){
+            range.selectNodeContents(el);
+            for(const r of range.getClientRects()){
+              if(r.width&&r.height&&r.top<innerHeight*.38&&r.right>edge+1)return el.textContent;
+            }
+          }
+          return null;
+        });
+        if(Math.min(width,height)/Math.max(width,height)>=.61)assert.equal(covered,null,width+' '+inside+' '+covered);
         const buttons=p.locator('.surveyField button');
         assert.equal(await buttons.count(),inside===true?5:inside?3:7);
         for(const button of await buttons.all()){
