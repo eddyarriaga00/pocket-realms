@@ -1326,6 +1326,10 @@ function duoTrail(f){
   const age=f.child?.ageNow??f.age;
   return !!(f.child&&!f.child.done&&!ROOM.inside&&age>=7&&age<=12);
 }
+// The grown-up storm shares the trail's layout, not its childhood or later-year scope.
+function duoStorm(f){
+  return !!(duoColumn(f)&&f.age===12&&(f.step===0||f.step===1)&&(!f.child||f.child.done));
+}
 function earlyDetour(){
   const f=P.stats.lostForest;
   return f?.away&&earlyTrail(f);
@@ -10738,6 +10742,7 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
   const trailStage=P.stats.lostForest;
   hudRoot.classList.toggle('birchTrail',earlyTrail(trailStage)&&trailStage.age===12&&trailStage.step>=2);
   document.body.classList.toggle('duoTrail',duoTrail(trailStage));
+  document.body.classList.toggle('duoStorm',duoStorm(trailStage));
   const local=ROOM.kilnHint;
   if(local){
     h='<div class="obj"><b>'+jesc(local.speaker||local.name)+'</b>'+gps+'</div><small id="storyHint">'+jesc(local.text||local.sub)+'</small>';

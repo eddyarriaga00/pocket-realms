@@ -94,6 +94,7 @@ const base=process.env.BASE||'http://127.0.0.1:8203';
    await p.waitForSelector('body.playing #hearthVoice');
    await p.waitForSelector('#boot',{state:'hidden'});
    await check('question-resumed');
+   assert.ok(await p.evaluate(()=>document.body.classList.contains('duoStorm')));
    assert.match(await p.innerText('#hearthVoice'),/leave a light/);
    assert.equal(await p.locator('#bUse,#useMore button').filter({hasText:/Thank him|Keep lit/}).count(),2);
    assert.equal(await p.evaluate(()=>__game.P.stats.lostForest.dawn.trust.Daniel),trust);

@@ -24,6 +24,14 @@ for(const child of [undefined,{done:true}])assert.equal(active({...story,step:0,
 for(const age of [6,13])assert.equal(active({...story,child:{ageNow:age},step:0}),false,'age '+age);
 assert.match(source('earlyTrail'),/f\.step<=5/);
 
+const stormToggle=game.match(/classList\.toggle\('duoStorm',(.*)\);\n/)[1];
+const storm=new Function('trailStage',source('earlyTrail')+source('duoColumn')+source('duoStorm')+'return '+stormToggle);
+for(const change of [{step:0},{step:0,child:{done:true}},{step:1},{step:1,mode:'standard'}])
+  assert.equal(storm({...story,...change}),true,'storm '+JSON.stringify(change));
+for(const change of [{step:2},{step:0,child:{ageNow:12}},{child:{ageNow:12}},{age:11},{age:13},{edition:0},{done:true},{mode:'hardcore'},{campaign:false}])
+  assert.equal(storm({...story,step:1,...change}),false,'not storm '+JSON.stringify(change));
+assert.equal(storm(undefined),false,'Classic has no storm layout');
+
 // Walk the braces so every rule is checked against the queries that really enclose it.
 const rules=[],stack=[];
 let head='';
@@ -33,15 +41,16 @@ for(const token of css.replace(/\/\*[\s\S]*?\*\//g,'').split(/([{};])/)){
   else if(token===';'){const rule=rules.findLast(r=>r.selector===stack.at(-1));if(rule)rule.body+=head.trim()+';';head=''}
   else head=token;
 }
-const duo=rules.filter(r=>r.selector.includes('duoTrail'));
+const duo=rules.filter(r=>/\.duo(Trail|Storm)\b/.test(r.selector));
 assert.ok(duo.length>10);
 for(const {selector,within,body} of duo){
   const query=within[0]||'';
   assert.match(query,/^@media \(pointer:coarse\) and \(max-width:720px\)[^,]*aspect-ratio[^,]*,\s*\(pointer:coarse\) and \(max-height:720px\)[^,]*aspect-ratio/,selector);
   assert.match(selector,/:is\(\.forestPath,\.eclipseRoam\)/);
+  assert.doesNotMatch(selector.replaceAll(':is(.duoTrail,.duoStorm)',''),/\.duo(Trail|Storm)\b/,selector);
   assert.doesNotMatch(body,/display:|visibility:|opacity:|font-size/,selector);
 }
-const block=css.slice(css.indexOf('body.r3d.duoTrail'),css.indexOf('#start.eclipse #landing header {',css.indexOf('body.r3d.duoTrail')));
+const block=css.slice(css.indexOf('body.r3d:is(.duoTrail,.duoStorm)'),css.indexOf('#start.eclipse #landing header {',css.indexOf('body.r3d:is(.duoTrail,.duoStorm)')));
 assert.doesNotMatch(block,/birchTrail/);
 // Focus still hides the vitals and keeps the objective.
 assert.match(readFileSync('css/packing.css','utf8'),/body\.hudFocus #hud > \.tl > :not\(#quest,[^{}]*\{display:none!important\}/);
