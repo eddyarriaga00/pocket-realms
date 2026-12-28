@@ -1299,6 +1299,10 @@ let trailNotice;
 function earlyTrail(f){
   return f?.campaign&&f.edition===1&&!f.done&&f.step<=5&&f.mode!=='hardcore';
 }
+// The first coat fitting shares step 13 with later years. Keep the Duo menu inset until the player turns thirteen.
+function duoColumn(f){
+  return earlyTrail(f)||!!(f?.campaign&&f.edition===1&&!f.done&&f.age===12&&f.step<=13&&f.mode!=='hardcore');
+}
 function earlyDetour(){
   const f=P.stats.lostForest;
   return f?.away&&earlyTrail(f);
@@ -10306,6 +10310,7 @@ function renderJournal() {
   if (!$('#journal').classList.contains('open')) return;
   const early=!!earlyTrail(P.stats.lostForest);
   $('#journal').classList.toggle('earlyTrail',early);
+  $('#journal').classList.toggle('duoColumn',!!duoColumn(P.stats.lostForest));
   const b = $('#jBody'), y = b.scrollTop;
   const forest=P.stats.lostForest;
   const savedStories=jTab==='tasks'&&!exploringEclipse()&&forest?.errands&&woodWorld(forest);
@@ -11955,6 +11960,7 @@ function openTrailPets(kind='dog',origin=null){
   const d=document.createElement('div');
   d.id='ecPause';d.className='trailPets';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-label','Pets');
   if(earlyTrail(P.stats.lostForest))d.classList.add('earlyTrail');
+  if(duoColumn(P.stats.lostForest))d.classList.add('duoColumn');
   const bonds=P.stats.trailBonds??={};
   const cottage=ROOM.chapter==='keeperHome'&&ROOM.view().L.house;
   const nearby=()=>{
@@ -12071,6 +12077,7 @@ function openPause() {
   const rows = [['resume', 'Resume'], hasPrivateSystem()?['eclipse','System']:null, ['journal', 'Journal'], ['map', 'Map'], ['pack', 'Pack'], ridingAction?['ride',P.riding?'Dismount':'Ride Kasumi']:null, !childBeat()?.asElias?['pets','Pets']:null, !childActive()?['craft','Craft']:null,recipes.length?['armour','Armour']:null, exploringEclipse()?['arts','Skills']:null, cottageRevisit() ? ['home', 'The cottage'] : null, tires() ? ['beast', 'Bestiary'] : null, tires() ? ['med', 'Meditate'] : null, ['self', 'Character'], ['guide','Field guide'], ['set', 'Settings']].filter(Boolean);
   const f=P.stats.lostForest, elias=childBeat()?.asElias;
   d.classList.toggle('earlyTrail',!!earlyTrail(f));
+  d.classList.toggle('duoColumn',!!duoColumn(f));
   d.innerHTML = pauseMenu({
     esc,rows,name:elias?'Elias':P.name,
     portrait:elias?'icons/eclipse/speaker-elias.webp':heroIcon(P.look.avatar,heroAge(f),true),

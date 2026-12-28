@@ -1,8 +1,9 @@
 // Mobile saves interrupted either side of the irreversible crossing decision.
-const {webkit}=require('playwright');
+const {webkit,chromium}=require('playwright');
 const assert=require('node:assert/strict');
 (async()=>{
-  const browser=await webkit.launch({executablePath:process.env.WEBKIT});
+  const browser=await (process.env.CHROMIUM?chromium:webkit).launch({executablePath:process.env.CHROMIUM||process.env.WEBKIT,
+    args:process.env.CHROMIUM?['--use-angle=metal','--ignore-gpu-blocklist']:[]});
   try{
     for(const [name,line,rescue,choice] of [['oldPage',0,'bridge','bridge'],['missing',4,null,'straps'],['rush',0,null,'bridge'],['stale',3,'straps','straps'],['clinic',0,null,null],['ford',0,'bridge',null],['cart',0,'straps',null]]){
       if(process.argv[2]&&!process.argv.slice(2).includes(name))continue;
@@ -30,6 +31,9 @@ const assert=require('node:assert/strict');
         }
         assert.equal(await page.evaluate(()=>JSON.parse(render_game_to_text()).guideMemory),text);
         assert.ok(await page.locator('.trailHelp').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+        // The landscape run stays left of the Duo status strip.
+        if(name==='rush')assert.deepEqual(await page.locator('.trailHelp').evaluate(el=>[...el.querySelectorAll('button,summary,p,h2')]
+          .filter(n=>n.checkVisibility()&&n.getBoundingClientRect().right>innerWidth-72+.5).map(n=>n.innerText)),[]);
         if(process.env.SHOTS){
           await page.waitForTimeout(250);
           await page.screenshot({path:process.env.SHOTS+'/'+name+label+'.png'});
