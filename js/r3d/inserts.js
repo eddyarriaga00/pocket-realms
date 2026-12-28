@@ -165,7 +165,7 @@ function build(shot,look){
     box(scene,0x372127,0,-.065,0,14,.13,12);
     const frame=flourMap({shot,props,keep,fire,rim,camera});
     return {shot,scene,camera,draw(aspect,gentle){
-      frame(shot.t,aspect,gentle,document.body.classList.contains('hudFocus'));
+      frame(shot.t,aspect,gentle,true);
     },dispose(){for(const obj of resources)obj.dispose()}};
   }
   // Fine end-grain, cut marks and old stain along the edges of each board.
@@ -949,14 +949,13 @@ function build(shot,look){
     }
     let offset=135;
     if(packing){
-      const focus=document.body.classList.contains('hudFocus');
       const wide=aspect>1.15;
       // Frame the page that was saved. The bench holds still while it plays.
       let x=reading?side*(.31+.105*drift):.05,h=reading?.30:.36;
       let width=reading?(side?1.95:2.56):page?1.9:1.28-detail*.37;
       let tilt=reading?1.05:.41+.22*detail;
       let pan=reading?-.1*side-.12+.08*drift:page?.12:yaw;
-      offset=focus?(page==='choice'?-66:wide?-106:-120):wide?125:95;
+      offset=page==='choice'?-66:wide?-106:-120;
       const fit=Math.min(reading?1.03:1.12,aspect);
       if(!reading){
         // Keep both pears in view until the second one is on the board.
@@ -967,9 +966,7 @@ function build(shot,look){
         h-=.09*wideShot*(1-k);
         tilt+=.09*wideShot*(1-k);
         width=start+(width-start)*k;pan=.12+(pan-.12)*k;
-        // Keep the age rule clear of the face in tall portrait layouts.
-        if(!focus)offset+=78*(1-step(aspect,.54,.68));
-        if(!page)offset+=((focus?(wide?22:-48):88)-offset)*k;
+        if(!page)offset+=((wide?22:-48)-offset)*k;
       }
       const distance=width/(.65*fit);
       camera.position.set(x+Math.sin(pan)*distance*Math.cos(tilt),h+distance*Math.sin(tilt),Math.cos(pan)*distance*Math.cos(tilt));

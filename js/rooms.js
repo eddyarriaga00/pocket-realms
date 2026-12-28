@@ -369,18 +369,14 @@ export function initRooms(api) {
     // Queue greetings when two residents are in earshot of the same desk.
     if(sayT>0)sayT-=dt;
     if(sayT<=0){say=null;roomLine=null}
-    if(say&&(cur.kiln||api.focusHud?.()))return;
+    if(say)return;
     for(const [n,x,y,,,,lines] of cur.people){
       const k=n+x;
       if(said.has(k)||Math.hypot(lx-x,ly-y)>2.6)continue;
       said.add(k);
       const text=lines[(Math.random()*lines.length)|0];
       roomLine={speaker:n,text};
-      if(!cur.kiln&&!api.focusHud?.()){
-        const p=px(x,y);
-        float(p.x,p.y-30,`💬 ${text}`,'#e8f4ff');
-      }
-      say=k;sayT=cur.kiln||api.focusHud?.()?Math.max(3,1.3+text.length*.055):2.6;
+      say=k;sayT=Math.max(3,1.3+text.length*.055);
       break;
     }
   }

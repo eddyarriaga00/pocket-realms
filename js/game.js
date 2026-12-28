@@ -1249,7 +1249,7 @@ function chat(name, msg, cls = '') {
   const row = document.createElement('div');
   row.className = 'line ' + cls; row.innerHTML = name ? `<b></b> <span></span>` : `<span></span>`;
   if (name) row.querySelector('b').textContent = name; row.querySelector('span').textContent = msg;
-  /* spoken lines are subtitles at the foot of the screen, never a corner log */
+  /* Both HUD layouts use the same speaker and line. */
   document.getElementById('siteBanner')?.remove();
   const subs = $('#subs'), talk = $('#talk'), hold = Math.min(7000, 1700 + msg.length * 55) * (SET.longMessages ? 2 : 1);
   if (subs) {
@@ -9738,8 +9738,7 @@ function watchTrailControls(){
   const buttons=$('#btns');
   // The quest moves to the right on mirrored landscape layouts. Never
   // lift a tag over it into the clock, minimap or focus controls.
-  // The speech panel may move out of the quest stack when focus mode
-  // changes. Observe the element itself, even while it is detached.
+  // Observe the speech panel itself, even while it is detached.
   const status=[...document.querySelectorAll('#quest,#clock,#pframe,.miniwrap,.hudTools'),hearthVoice];
   trailObserver=new ResizeObserver(()=>{
     trailControls.length=trailStatus.length=0;
@@ -10497,13 +10496,11 @@ if(typeof ResizeObserver!=='undefined'){
 }
 function renderHearthVoice(house){
   const voice=house?.text?house:ROOM.roomSpeech;
-  if(!voice?.text||voice.lastSeal||voice.climb||(!voice.alarm&&!hudFocused)){
+  if(!voice?.text||voice.lastSeal||voice.climb){
     if(hearthVoice.parentNode)hearthVoice.remove();
     return;
   }
-  const slot=hudFocused?hudRoot:questCard.parentElement;
-  if(slot!==hearthVoice.parentNode)slot.appendChild(hearthVoice);
-  hearthVoice.classList.toggle('offering',voice.text===voice.offerLine);
+  if(!hearthVoice.parentNode)hudRoot.appendChild(hearthVoice);
   hudText(hearthName,voice.speaker);
   hudText(hearthLine,voice.text);
 }
@@ -10519,8 +10516,6 @@ focusButton.addEventListener('click',()=>{
   const active=!hudFocused;
   focusHud(active);renderHearthVoice(ROOM.house);
   try{localStorage.setItem('pocketrealms.focusHud',active?'1':'0');}catch{}
-  tracker.replay();
-  if(!active&&!inTale())toast('Full HUD');
 });
 $('#bPhone').addEventListener('click', () => { phoneOpen() ? closePhone() : openPhone(); });
 const pedalPointers = new Map();
@@ -10697,7 +10692,7 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
     h=CH.cottageWalk.sill?'<div class="obj hearthGoal"><b>North window</b></div><small id="storyHint">Walk past Elias to the window beside his bed.</small>':
       '<div class="obj hearthGoal"><b>Join Elias at the table</b></div><small id="storyHint">Walk up to the two cups.</small>';
   }else if(ROOM.chapter){
-    const [name,hint]=chapterHint(P.stats.lostForest,!house?.alarm);
+    const [name,hint]=chapterHint(P.stats.lostForest,false);
     h='<div class="obj hearthGoal"><b>'+name+'</b>'+(quiet?'':gps)+'</div><small id="storyHint">'+hint+'</small>';
   }
   if (h !== questHtml) {
@@ -10971,7 +10966,7 @@ function hud(dt) {
   questElapsed+=dt;
   if ((hudT -= dt) > 0) return; hudT = 0.25; jobsTick(); npcTick();
   if(tracker.phase&&tracker.phase!=='compact'&&!curUse?.sequence){
-    tracker.tick(questElapsed,SET.longMessages,paused||(hudFocused&&subtitles.childElementCount>0)||!!hearthVoice.parentNode||P.dead||document.hidden||
+    tracker.tick(questElapsed,SET.longMessages,paused||subtitles.childElementCount>0||!!hearthVoice.parentNode||P.dead||document.hidden||
       document.body.matches('.scene,.cut,.catching,.cinePage,.huntCine,.chapcard,.breachFarewell,.birchSignal,.inInsert,.threadWait,.boss,.menu-open,.photo'));
   }
   questElapsed=0;
@@ -11677,7 +11672,7 @@ const RELAY = classic?.initRelay({
   deliver:(spot,loan)=>TUNE.deliver(spot,loan),remove:o=>TUNE.remove(o),tune:()=>garageGo('shop'),
   open:id=>{RELAY.focus(id);openPhone();phoneLaunch('relay');}
 });
-const ROOM = initRooms({ focusHud:()=>hudFocused,host:RELAY?.host,arrive:RELAY?.arrive,P, T, sfx, toast, float, save, gainXP, shift: () => SHIFT.open(), recentre: () => {camRecentre();mixForestRain()}, onOpen: () => { closePhone(); closeTalk(); }, day: () => clock.day,
+const ROOM = initRooms({ host:RELAY?.host,arrive:RELAY?.arrive,P, T, sfx, toast, float, save, gainXP, shift: () => SHIFT.open(), recentre: () => {camRecentre();mixForestRain()}, onOpen: () => { closePhone(); closeTalk(); }, day: () => clock.day,
   legacy: (k, hs) => use({ k, hs }), guild: () => { jobsOpen ? closeJobs() : (openJobs({ x: P.x, y: P.y, guild: true }), sfx('ui')); },
   wardrobe: () => HOME.wardrobe(), beat: () => { openPhone(); phoneLaunch('beat'); },
   rankLine: () => { const r = guildRank(), g = GUILD[r]; return `💠 You: Rank ${g[0]} · ${g[2]} · ${P.stats.gp || 0} pts${r < GUILD.length - 1 ? ` · ${GUILD[r + 1][1] - (P.stats.gp || 0)} to Rank ${GUILD[r + 1][0]}` : ' · top of the board'}`; },
@@ -13698,11 +13693,11 @@ function firstEvening(page,k){
   const lace=CH.lace,part=page.scenePart;
   if(base&&lace&&(part==='firstLamp'||part==='lampReply')){
     const step=part==='lampReply'?3:page.pageIndex;
-    const wide=innerWidth>gameHeight,high=wide&&hudFocused;
+    const wide=innerWidth>gameHeight;
     if(!step){
       lace.wipeTime=seconds;
       return {action:'lace',step,at:{x:lace.post.x+.17,y:lace.post.y+.21},
-        yaw:.12,pitch:.13,dist:(wide?2.26:2.32)-.15*ease,y:high?1.08:.82,snap:true};
+        yaw:.12,pitch:.13,dist:(wide?2.26:2.32)-.15*ease,y:wide?1.08:.82,snap:true};
     }
     const beat=lace.p??(step>1?4.2:0);
     // Follow the pose clock so a fast Continue or a restored reply cannot
@@ -13717,11 +13712,11 @@ function firstEvening(page,k){
     const detail=step===1&&beat>1.62&&beat<4.16&&!SET.calm&&!SET.reduceMotion;
     if(detail)return {action:'lace',step,key:'knot',
       at:{x:lace.seat.x-.31,y:lace.seat.y+.05},yaw:.33,pitch:.38,dist:wide?.94:.86,
-      y:hudFocused?.315:.18,snap:true};
+      y:.315,snap:true};
     const rise=step>=3,low=!rise&&beat>=(step===2?1.35:4.16);
     return {action:'lace',step,at:{x:lace.seat.x-.31,y:lace.seat.y},yaw:low?.42:.3,
       pitch:low?.3:.2,dist:(low?1.89:2.46)+(rise?.18:0),
-      y:(low?.39:.66)+(high?.18:0),snap:true};
+      y:(low?.39:.66)+(wide?.18:0),snap:true};
   }
   if(!base||!CH.el||k!=='boots')return base;
   // Keep both speakers on the same side of the axis as the lamp.
@@ -16334,9 +16329,9 @@ const G3 = {
         dist:wide?2.45:2.9,y:low?.59:1.21,low:1,snap:1};
     }
     if(doorEntry&&!this.gentle)return doorShot(doorEntry,P.x/T,P.y/T);
-    if(springWalk?.id==='winterChoice')return packWalkShot(P.x/T,P.y/T,innerWidth>gameHeight,hudFocused,springWalk.bench);
+    if(springWalk?.id==='winterChoice')return packWalkShot(P.x/T,P.y/T,innerWidth>gameHeight,true,springWalk.bench);
     if(springWalk?.id==='wreck')return shoreWalkShot(P.x/T,P.y/T,innerWidth>gameHeight);
-    if(springWalk?.id==='eastTrack')return branchWalkShot(P.x/T,P.y/T,innerWidth>gameHeight,hudFocused);
+    if(springWalk?.id==='eastTrack')return branchWalkShot(P.x/T,P.y/T,innerWidth>gameHeight,true);
     if(springWalk)return springWalkShot(P.x/T,P.y/T,innerWidth>gameHeight,springWalk.raise);
     if(teaWalk)return teaShot(teaWalk,P.x/T,P.y/T,innerWidth>gameHeight);
     if(CH.cottageWalk&&CH.in){
@@ -16440,7 +16435,7 @@ const G3 = {
       const n=clamp(shot.elapsed/2.5,0,1);
       shot.yaw=wide?.30:.14;
       shot.dist=(wide?2.68:2.72)-.12*n*n*(3-2*n);
-      shot.y=hudFocused?1.98:1.41;
+      shot.y=1.98;
     }
     if(page.classList.contains('systemReveal')){
       // Leave room in the gaze direction. Reframe on rotation without
@@ -16453,7 +16448,7 @@ const G3 = {
     }
     const part=page.scenePart,index=page.pageIndex;
     if(shot.gesture){
-      const end=branchFrame(innerWidth>gameHeight,hudFocused);
+      const end=branchFrame(innerWidth>gameHeight,true);
       // A slow pan leaves room in front of the child on the way out.
       const u=this.gentle?0:clamp((seconds-3.27)/2.26,0,1),pan=u*u*(3-2*u);
       Object.assign(shot,end);
@@ -16559,7 +16554,7 @@ const G3 = {
       const u=this.gentle?1:clamp(seconds/3.7,0,1);
       const ease=u*u*(3-2*u);
       if(CH.breakfast)return {id:'first-breakfast',at:{x:P.x/T,y:P.y/T+.16},snap:true,bolt:true,
-        yaw:.41-.14*ease,pitch:.13,y:hudFocused?1.83:1.38,dist:(wide?2.34:1.98)-.24*ease};
+        yaw:.41-.14*ease,pitch:.13,y:1.83,dist:(wide?2.34:1.98)-.24*ease};
       const at={x:P.x/T-.08,y:P.y/T-.05};
       if(shot==='handover')return {id:'bolt-child',at,snap:true,bolt:true,
         yaw:-1.90-.12*ease,pitch:.19,y:wide?1.83:1.62,dist:(wide?1.62:1.49)-.1*ease};
@@ -16619,7 +16614,7 @@ const G3 = {
         const house=room.L.house;
         if(house.farewellTime>0){
           const keeper=house.people.find(a=>a.name==='Elias');
-          return farewellShot(room,keeper,house,hudFocused);
+          return farewellShot(room,keeper,house,true);
         }
         // Stay on the bed side of the open sash. A reverse angle would
         // push the lens through the north wall and trigger roomCam's fallback.
@@ -16651,11 +16646,9 @@ const G3 = {
         // lands over the child's eyes (top) or the two cups (bottom).
         const short=wide?clamp((428-gameHeight)/90,0,1):0;
         shot.y=reply?1.12:1.24;
-        if(hudFocused){
-          if(wide)shot.y+=reply ? .26+.24*short : .49+.31*short;
-          else if(SET.largeText)shot.y+=reply ? .13 : .31;
-          else shot.y+=.07;
-        }else if(!reply)shot.y-=.17*short;
+        if(wide)shot.y+=reply ? .26+.24*short : .49+.31*short;
+        else if(SET.largeText)shot.y+=reply ? .13 : .31;
+        else shot.y+=.07;
         if(!reply)shot.cupTime=sceneSeconds(page);
         else if(shot.walk){
           const t=G3.gentle?MORNING_WALK+2:sceneSeconds(page),step=morningEntrance(t);
@@ -16706,8 +16699,8 @@ const G3 = {
       const family=P.stats.lostForest;
       if(!G3.indoor&&family?.step>=10&&family.step<=16){
         const t=(performance.now()-page.pageStart)/1000;
-        const shot=arlenShot(family,page.scenePart,page.pageIndex,t,this.gentle,innerWidth>gameHeight,hudFocused)||
-          laundryShot(family,page.scenePart,k,page.pageIndex,t,this.gentle,innerWidth>gameHeight,hudFocused);
+        const shot=arlenShot(family,page.scenePart,page.pageIndex,t,this.gentle,innerWidth>gameHeight,true)||
+          laundryShot(family,page.scenePart,k,page.pageIndex,t,this.gentle,innerWidth>gameHeight,true);
         if(shot){
           if(shot.cue!=null&&!page.knocks&&t>=shot.cue){
             page.knocks=1;
@@ -16718,7 +16711,7 @@ const G3 = {
       }
       if(!G3.indoor&&(family?.step===8||family?.step===9)){
         const t=(performance.now()-page.pageStart)/1000;
-        const arrival=wardArrivalShot(family,page.scenePart,page.pageIndex,t,this.gentle,innerWidth>gameHeight,hudFocused);
+        const arrival=wardArrivalShot(family,page.scenePart,page.pageIndex,t,this.gentle,innerWidth>gameHeight,true);
         if(arrival){
           const cue=arrival.beat==='stone'?.95:arrival.beat==='cord'?1.06:arrival.beat==='roof'?.63:null;
           if(cue!==null&&!page.knocks&&t>=cue){
@@ -16727,7 +16720,7 @@ const G3 = {
           }
           return arrival;
         }
-        const cart=westRoadShot(family,k,page.pageIndex,t,this.gentle,innerWidth>gameHeight,hudFocused);
+        const cart=westRoadShot(family,k,page.pageIndex,t,this.gentle,innerWidth>gameHeight,true);
         if(cart){
           if(!page.knocks&&t>=1.18){
             page.knocks=1;
@@ -16756,7 +16749,7 @@ const G3 = {
         cs=page.coverage??={action:'rideEnd',snap:true,
           at:{x:MARE[0],y:MARE[1]+1.05},yaw:page.pageIndex?-.44:-.25,pitch:.19};
         cs.attention=page.pageIndex?1:clamp((u-.23)*2.7,0,1);
-        cs.y=hudFocused?2.06:1.18;
+        cs.y=2.06;
         cs.dist=(wide?4.85+.46*clamp((410-gameHeight)/90,0,1):5.85)-.19*u*u*(3-2*u);
       }
       if(page.scenePart==='homecoming'&&k==='register'){
@@ -16768,12 +16761,12 @@ const G3 = {
         const u=this.gentle?0:clamp(trailSeconds(page)/4,0,1);
         cs=page.coverage??={action:'homecoming',at:{x:P.x/T+(child?.32:.45),y:P.y/T+.08},
           yaw:child?.32:-.31,pitch:page.pageIndex?.12:.21,snap:true};
-        cs.y=hudFocused?1.04+.25*clamp((410-gameHeight)/90,0,1):.48;
+        cs.y=1.04+.25*clamp((410-gameHeight)/90,0,1);
         cs.dist=(wide?2.08:2.28)+(page.pageIndex===0?.34:0)-.12*u*u*(3-2*u);
       }
       // The last page looks away down the road with its own shot.
       if(k!=='far'&&childActive()&&porchPage())
-        cs=porchShot((P.sit.x/T+CH.el.x)/2,P.sit.y/T,innerWidth>gameHeight,hudFocused);
+        cs=porchShot((P.sit.x/T+CH.el.x)/2,P.sit.y/T,innerWidth>gameHeight,true);
       // Stay on the doorstep side of the cut. The generic reverse shot
       // put the child's head behind the keepsake choices on small screens.
       if((page.scenePart==='keepsake'||page.scenePart==='winterChoice')&&earlyTrail(family)&&family.dawn){
@@ -16783,7 +16776,7 @@ const G3 = {
         cs=page.coverage??={key:'keepsake',action:'keepsakeChoice',at:{x:P.x/T,y:P.y/T},
           yaw:P.x/T<440 ? .35 : -.32,pitch:.17,snap:true};
         cs.dist=close?(wide?2.15:1.97):(wide?3.36:2.85);
-        cs.y=hudFocused?1.04+.17*short:.56-.05*short;
+        cs.y=1.04+.17*short;
         const keep=family.keepsake;
         // All three wait on the cloth; he weighs them on the second page.
         cs.spread=true;
@@ -16803,12 +16796,12 @@ const G3 = {
           const u=clamp(cs.elapsed/3.2,0,1);
           cs.dist=(wide?1.87:1.56)-.15*u*u*(3-2*u);
           cs.pitch=.12;
-          cs.y=hudFocused ? .984+.187*short : .635+.007*short;
+          cs.y=.984+.187*short;
         }else if(!close){
           // Open out to the cottage for the decision, but keep the
           // child's head between the captions and buttons after rotation.
           cs.pitch=.24;
-          cs.y+=hudFocused?.08:-.14;
+          cs.y+=.08;
         }
       }
       if(cs?.key==='hollow'&&cs.portrait&&gameHeight>innerWidth)cs=cs.portrait;
@@ -16844,7 +16837,7 @@ const G3 = {
         const invited=page.deed?.id==='invite';
         return {id:reply?'welcome-bow':'welcome-door',action:'welcomeHome',reply,elapsed:t,
           at:invited?{x:440.2,y:202.95}:{x:P.x/T+(reply?.67:.61),y:P.y/T+.08},yaw:reply?-.31:.27,
-          pitch:reply?.09:.13,y:(reply?1.04:.88)+(hudFocused?.28:0),
+          pitch:reply?.09:.13,y:(reply?1.04:.88)+.28,
           dist:wide?(reply?2.49:2.72):(reply?3.02:3.14),low:1,snap:1};
       }
       if(page.scenePart==='nightTale'&&CH.el&&ROOM.inside){
@@ -16857,7 +16850,7 @@ const G3 = {
           lesson:!listen&&!this.gentle&&P.stats.lostForest.child?.said?.carry,elapsed:u*4,
           at:listen?{x:P.x/T,y:P.y/T}:{x:CH.el.x,y:CH.el.y},
           dist:(wide?1.77:listen?1.38:1.53)-d*.13,yaw:listen?2.64:.32,pitch:listen?.22:.10,
-          y:height+(hudFocused?.20:wide?-.16:-.08)};
+          y:height+.20};
       }
       if(page.scenePart==='flourBird'&&CH.meal?.bird&&ROOM.inside){
         // A held answer resumes on the completed drawing. The prop has
@@ -16874,7 +16867,7 @@ const G3 = {
         }
         return {id:'cine-flourBird',action:'flourBird',elapsed,snap:1,
           at:{x:v.x+4.74,y:v.y+4.39},yaw:.27,pitch:.96,dist:wide?1.01:.93,fitAspect:.6,
-          y:hudFocused?1.49:1.11};
+          y:1.49};
       }
       if(page.scenePart==='stoolWedge'&&CH.el&&CH.meal?.wedge&&ROOM.inside){
         // Held answers resume with the leg wedged. Reduced motion holds the handover.
@@ -16889,7 +16882,7 @@ const G3 = {
         return {id:low?'cine-shortLeg':'cine-stoolWedge',action:'stoolWedge',elapsed,snap:1,
           at:{x:v.x+(low?6.32:5.81),y:v.y+(low?5.06:4.38)},yaw:low?2.18:2.42,
           pitch:low?.32:.36,dist:low?(wide?2.12:1.85):2.38,fitAspect:.66,
-          y:low?(hudFocused ? .855 : (wide?.39:.34)):(hudFocused?1.86:(wide?1.32:1.27))};
+          y:low?.855:1.86};
       }
       if(page.scenePart==='jarSong'||page.scenePart==='firstLamp')cs=firstEvening(page,k);
       if(page.scenePart==='lampReply')cs=firstEvening(page,'boots');
@@ -16900,7 +16893,7 @@ const G3 = {
         const at=waitingMare(P.stats.lostForest);
         if(at)cs=railShot(page.scenePart,page.pageIndex,sceneSeconds(page),at,this.gentle,page.callMare);
         if(cs?.action==='drink'&&earlyTrail(family)&&family.age===12){
-          frameDrink(cs,at,this.gentle,innerWidth>gameHeight&&hudFocused);
+          frameDrink(cs,at,this.gentle,innerWidth>gameHeight);
           const t=cs.elapsed;
           if(!this.gentle&&!document.hidden){
             const beat=t>=6.65?3:t>=3.86?2:t>=1.75?1:0;
@@ -16923,7 +16916,7 @@ const G3 = {
               sfx(song?(beat===1?'railHum':'hoof'):'mareBreath');
             }
           }
-          if(innerWidth>gameHeight)cs.y+=hudFocused ? .14 : -.09;
+          if(innerWidth>gameHeight)cs.y+=.14;
         }
         if(cs?.action==='comeHome'){
           const beat=cs.elapsed>2.04?4:cs.elapsed>1.36?3:cs.elapsed>.82?2:cs.elapsed>.31?1:0;
@@ -16945,7 +16938,7 @@ const G3 = {
         if(earlyTrail(family)&&family.age===12){
           cs.springReturn=true;
           // Leave the glove and Kasumi’s ears below the top subtitles.
-          const high=hudFocused&&innerWidth>gameHeight;
+          const high=innerWidth>gameHeight;
           if(cs.action==='wash'){
             cs.yaw=-.49;
             cs.firstFrost=true;
@@ -16970,7 +16963,7 @@ const G3 = {
       };
       // This reverse angle is the child's view. Keep the mask below the
       // top captions even when a player rotates during the reveal.
-      if(cs.bannerView)cs.y=hudFocused&&innerWidth>gameHeight?1.86:1.3;
+      if(cs.bannerView)cs.y=innerWidth>gameHeight?1.86:1.3;
       return {...cs,id:'cine-'+(cs.key||k)+'/'+page.pageIndex,
         seek:!!cs.key&&!cs.action,gnd:!!cs.key,low:1,snap:CH.in||cs.snap?1:0};
     }
@@ -16995,7 +16988,7 @@ const G3 = {
       if(v){
         // Look up from the cups on the first tug. Restored replies already have the cord.
         if(globalThis.__tea?.cord){
-          const top=hudFocused&&innerWidth>gameHeight;
+          const top=innerWidth>gameHeight;
           return {id:'teaCord',at:{x:v.x+4.22,y:v.y+(top?4.58:4.48)},yaw:top ? .41 : .38,
             dist:top?2.18:2.05,pitch:top ? .20 : .32,y:top?2.08:1.6,fitAspect:.57,snap:1};
         }
@@ -17003,12 +16996,12 @@ const G3 = {
         // See the rim turn or the slice slide first. Cut as his hand rises.
         if(globalThis.__tea?.thanks?.beat>=.28&&!this.gentle){
           return {id:'teaThanks',at:{x:v.x+4.4,y:v.y+3.9},yaw:.25,dist:1.7,pitch:.17,
-            y:hudFocused?(wide?2.04:1.72):(wide?1.67:1.44),fitAspect:.57,snap:1};
+            y:wide?2.04:1.72,fitAspect:.57,snap:1};
         }
         // Keep the spout and both cups clear of the controls and subtitles.
-        const dist=wide?(hudFocused?(gameHeight<370?2.14:1.94):1.82):1.61;
+        const dist=wide?(gameHeight<370?2.14:1.94):1.61;
         return {id:'teaPour',at:{x:v.x+4.19,y:v.y+5.02},yaw:.29,dist,pitch:.96,
-          y:hudFocused?(wide?1.58:1.5):1.25,fitAspect:.6,snap:1};
+          y:wide?1.58:1.5,fitAspect:.6,snap:1};
       }
       const cs=cineShot('tea');
       if(cs)return {id:'teaIn',at:cs.at,yaw:cs.yaw,dist:cs.dist,pitch:cs.pitch,y:cs.y,low:1,snap:1};
@@ -17034,7 +17027,7 @@ const G3 = {
       }
       const breath=this.gentle?0:1-(CH.glance/2)**2;
       return {id:'cine-glance',at:{x:h.x/T,y:h.y/T},yaw:ya+.42-.09*breath,
-        dist:5.2-.65*breath,pitch:-.13,y:hudFocused?4.47:3.6,rim:1.85,snap:1,low:1,gnd:1}}
+        dist:5.2-.65*breath,pitch:-.13,y:4.47,rim:1.85,snap:1,low:1,gnd:1}}
     if(b.hunter)return CH.decoy?{id:'wide',dist:5.6,pitch:.36,y:1.2,k:.8}:{id:'chase',dist:3,pitch:.12,y:1.25,k:.8};
     if(b.drill)return {id:'drill',dist:2.9,pitch:.12,y:.85,k:.8};
     if(CH.flint&&earlyTrail(P.stats.lostForest)){

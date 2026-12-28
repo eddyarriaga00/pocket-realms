@@ -67,9 +67,8 @@ const base=process.env.BASE||'http://127.0.0.1:8203';
             const box=e=>e.getBoundingClientRect();
             const rect=e=>[e.id,...['x','y','right','bottom'].map(k=>Math.round(box(e)[k]))];
             const active=Array.from(document.querySelectorAll('#quest,#subs,#pframe,#clock,#mini,#bPhone,#bFocus,#hotbar,#btns>button:not(.idle),#useMore.on')).filter(e=>box(e).width&&box(e).height&&getComputedStyle(e).visibility==='visible'&&+getComputedStyle(e).opacity);
-            const focus=document.body.classList.contains('hudFocus');
-            if(focus && box(document.querySelector('#storyHint')).height)issues.push('hint still present during speech');
-            for(const id of [focus?'#quest .gps':'#storyHint','#quest','#quest .obj > b','#subs .line']){
+            if(box(document.querySelector('#storyHint')).height)issues.push('hint still present during speech');
+            for(const id of ['#quest .gps','#quest','#quest .obj > b','#subs .line']){
               const el=document.querySelector(id);
               if(!box(el).height||el.scrollWidth>el.clientWidth+1||el.scrollHeight>el.clientHeight+1)issues.push(['clipped',id,rect(el)]);
             }
