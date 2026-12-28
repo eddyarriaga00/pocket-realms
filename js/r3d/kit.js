@@ -4,6 +4,7 @@
 import * as T from 'three';
 import { DETAIL } from './surf.js';
 import { cherryFlowers } from './sakura.js';
+import { pineParts } from './pines.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GRAD, patchAnime } from './character.js';
@@ -77,6 +78,7 @@ export const kitLoad = new Promise(res => {
   new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(new URL('../../models/nature.glb', import.meta.url).href, g => {
     g.scene.updateMatrixWorld(true);
     for (const node of g.scene.children) {
+      if (/^Pine_[1-4](_far)?$/.test(node.name)) continue; // built by pineParts below
       const meshes = node.isMesh ? [node] : node.children.filter(c => c.isMesh);
       KIT.parts[node.name] = meshes.map(m => { const src = m.geometry, geo = new T.BufferGeometry();
         for (const k of ['position', 'normal', 'uv']) if (src.attributes[k]) geo.setAttribute(k, plain(src.attributes[k]));
@@ -91,11 +93,12 @@ export const kitLoad = new Promise(res => {
         return { geo, role: m.material.name, tex }; });
       /* Tall trunks, high crowns. The kit's trees start their foliage at head height, which puts the camera inside
          the leaves. Lift every crown to CROWN and stretch the trunk under it, like the cedars of an old forest. */
-      if (/^(Pine|CommonTree)_/.test(node.name)) { const ps = KIT.parts[node.name]; let low = 99;
+      if (/^CommonTree_/.test(node.name)) { const ps = KIT.parts[node.name]; let low = 99;
         for (const q of ps) if (!/^bark/.test(q.role)) { const a = q.geo.attributes.position; for (let i = 0; i < a.count; i++) low = Math.min(low, a.getY(i)); }
         if (low > .3 && low < CROWN) { const L = CROWN - low, k = CROWN / low;
           for (const q of ps) { const a = q.geo.attributes.position, bark = /^bark/.test(q.role); for (let i = 0; i < a.count; i++) { const y = a.getY(i); a.setY(i, bark && y < low ? y * k : y + L); } a.needsUpdate = true; q.geo.computeBoundingSphere(); } } }
     }
+    Object.assign(KIT.parts, pineParts(woodlandTint));
     KIT.ready = true; res(KIT);
   }, undefined, e => { console.warn('nature kit did not load; keeping the drawn trees', e); res(KIT); });
 });

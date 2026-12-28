@@ -65,3 +65,34 @@ export function crossingHint(f,x,z,riding){
     'Take the pale stones north. Elena will help Daniel across.';
   if(f.rescue==='straps')return 'Cross the bridge and follow the red banners north to the lamp.';
 }
+
+// Elevation of the running water relative to the bed under the bridge.
+// Samples are at the same whole spans as the bend. Two ledges feed the
+// pool from the west. The last rapid drops below sea level to the east.
+const falls=[2.16,1.92,1.87,1.24,1.11,.97,.49,.27,.17,.1];
+const delta=[.1,.08,.045,-.05,-.14,-.29,-.58,-.76];
+export function riverLevel(dx){
+  const d=Math.max(-ford.span,Math.min(ford.span,dx)), j=Math.floor(d);
+  const at=n=>n<-5 ? falls[n+14] : n>7 ? delta[n-7] : .1;
+  return j===d ? at(j) : at(j)+(at(j+1)-at(j))*(d-j);
+}
+
+// Fit only the channel and the immediate banks to the water. Keep the
+// bridge plateau, trap, and the solid ground under both ramps intact.
+export function riverGround(x,z,ground,bed){
+  const dx=x-ford.x;
+  if(Math.abs(dx)<4 || Math.abs(dx)>ford.span+.5)return ground;
+  const bank=Math.abs(z-ford.z-bend(dx));
+  // Ease the face of the lamp crag all the way back to its crest.
+  // A narrow cut here would leave a two-metre step in a single tile.
+  if(dx>4&&z<ford.z&&ground>bed){
+    const relief=Math.max(0,bank-1.18);
+    return Math.min(ground,bed+riverLevel(dx)-.09+relief*(.68+.047*relief));
+  }
+  if(bank>=3.2)return ground;
+  const level=bed+riverLevel(dx);
+  const edge=Math.min(1,Math.max(0,(bank-1.25)/1.95));
+  const shelf=level-(dx<-5?.24:.14)*(1-edge);
+  const blend=edge*edge*(3-2*edge);
+  return shelf+(ground-shelf)*blend;
+}

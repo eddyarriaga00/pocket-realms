@@ -1,6 +1,7 @@
+import {firStand} from './pines.js';
 import {DETAIL} from './surf.js';
 import {trap} from '../eclipse/reedbank.js';
-import {ford,bend,stoneTop} from '../eclipse/ford.js';
+import {ford,bend,stoneTop,riverLevel} from '../eclipse/ford.js';
 import {projectSurface,swatch} from './masonry.js';
 import {deerPath} from '../eclipse/ridge.js';
 import {lastCart,gatePiers} from '../eclipse/forest.js';
@@ -283,7 +284,7 @@ export function district(terrain,city,waterTime={value:0}){
     // Water and the old crossing continue the south road beyond the seal.
     const x=ford.x,y=ground(x,227.6),z=ford.z; /* sampled off the deck: on it, the ground the feet stand on is the planks */
     // Shared bank colours continue across each strip and along the bend.
-    const water=[0x799f79,0x478f85,0x235970,0x225669,0x438780,0x81a17d].map(c=>new T.Color(c));
+    const water=[0x66805e,0x378a7a,0x174d5b,0x133e51,0x367b6a,0x678b68].map(c=>new T.Color(c));
     function bankTint(j,i){
       const depth=.93+.09*Math.sin(j*1.7+i*.83)+.06*Math.cos(j*.72-i);
       const c=water[i];
@@ -292,61 +293,101 @@ export function district(terrain,city,waterTime={value:0}){
     // Mark the channel and foam within the existing batch. Neither bank
     // foliage nor the fish trap should move with the water.
     const flow=[];
+    const level=u=>y+riverLevel(u);
     // A fractured shelf and a smaller stone break up each bank. Use the
     // bend index instead of drawing from the seeded woodland generator.
     function slate(cx,cz,size,height,phase){
-      const rim=[],cap=[];
-      for(let k=0;k<6;k++){
-        const angle=phase-k*Math.PI/3;
-        const radius=size*(.9+.19*Math.sin(k*3.6+phase));
+      const first=positions.length/3, rim=[],shoulder=[],cap=[];
+      const sides=size<.39 ? 5 : 8;
+      const foot=level(cx-x)-.104;
+      for(let k=0;k<sides;k++){
+        const angle=phase-k*2*Math.PI/sides;
+        const radius=size*(.88+.18*Math.sin(k*3.6+phase));
         const dx=radius*Math.cos(angle),dz=.76*radius*Math.sin(angle);
-        rim.push([cx+dx,y+.02,cz+dz]);
-        cap.push([cx+dx*.62+.08*size,y+height+dx*.14,cz+dz*.66]);
+        rim.push([cx+dx,foot-.08-size*.35,cz+dz]);
+        shoulder.push([cx+dx,foot+height*.5+dz*.3,cz+dz]);
+        cap.push([cx+dx*.62+.18*size,foot+height+dx*.29,cz+dz*.63]);
       }
-      for(let k=0;k<6;k++){
-        const n=(k+1)%6;
-        face(rim[k],rim[n],cap[n],cap[k],0x495159,.82+.14*Math.sin(k+phase));
-        bough(cap[n],cap[k],[cx,y+height+.055,cz],k%3?0x73746b:0x68734a,.93+.11*Math.sin(k+phase));
+      for(let k=0;k<sides;k++){
+        const n=(k+1)%sides;
+        const shade=.89+.15*Math.sin(k+phase);
+        face(rim[k],rim[n],shoulder[n],shoulder[k],0x444956,shade);
+        face(shoulder[k],shoulder[n],cap[n],cap[k],0x696975,shade);
+        bough(cap[k],[cx,foot+height+.046,cz],cap[n],k%3?0x9a9782:0x778551,shade);
       }
+      for(let k=first;k<positions.length/3;k++)flow[k]=2;
     }
-    for(let j=-ford.span;j<ford.span;j++){
+    // A cleft between the rocks feeds the first fall. Break up the seam
+    // where the channel sinks below sea level with a fan of shallow ribs.
+    for(const [u,v,r,h] of [[-14,-1.47,.92,.83],[-14.45,-.49,.9,.37],[-14.32,.48,.84,.46],
+        [-14,1.58,1.01,1.12],[-13.46,.81,.43,.32],[-13.86,-.78,.54,.27],[13,-1.41,.56,.24],[13.51,.27,.35,.21],[13.18,1.39,.47,.32]])
+      slate(x+u,z+bend(u)+v,r,h,v*4);
+    function channelVertex(u,off){
+      const ledge=u<-5&&u>-14 ? .135*Math.sin(off*2.8+u)+.097*Math.sin(off*4.6-u*3) : 0;
+      const fan=Math.max(0,u-12)*.5;
+      const finger=fan*(.18*Math.cos(off*3.6)-.04*Math.abs(off));
+      positions.push(x+u+ledge+finger,level(u)-.19*ledge,z+off*(1+.14*fan)+bend(u));
+    }
+    for(let j=-ford.span;j<=ford.span;j++){
       const base=positions.length/3;
       const wave=bend(j);
-      const next=bend(j+1);
+
       // Continuous shallows on both banks. Keep the old random sequence
       // so the fir silhouettes stay in place across saved playthroughs.
       const banks=ford.banks;
       for(let i=0;i<banks.length-1;i++){
-        const l=z+banks[i],r=z+banks[i+1];
+        const l=banks[i],r=banks[i+1];
         const v=positions.length/3;
-        positions.push(x+j,y+.1,l+wave,x+j,y+.1,r+wave,x+j+1,y+.1,r+next,x+j+1,y+.1,l+next);
+        channelVertex(j,l);channelVertex(j,r);channelVertex(j+1,r);channelVertex(j+1,l);
         bankTint(j,i);bankTint(j,i+1);bankTint(j+1,i+1);bankTint(j+1,i);
         indices.push(v,v+1,v+2,v,v+2,v+3);
       }
-      for(let n=0;n<4;n++){
-        const offset=.42*Math.sin(j*5+n*7),p=x+j+offset,q=z+wave+offset*(next-wave)+rand()*3.2-1.6,len=.15+rand()*.7;
-        const drift=len*(next-wave)*.45;
-        face([p,y+.119,q],[p+len*.42,y+.121,q+drift+.034],
-          [p+len,y+.12,q+drift],[p+len*.36,y+.121,q+drift-.012],n?0x6eb9bd:0xa7eee0,.72+.22*Math.sin(j*2+n));
-        // Feather glints at both ends without a transparent material.
-        for(let channel=0;channel<3;channel++){
-          colors[colors.length-12+channel]*=.32;
-          colors[colors.length-6+channel]*=.32;
-        }
+      for(let k=base;k<positions.length/3;k++)flow[k]=1;
+      // Retire the long diamond highlights but preserve the forest seed.
+      if(j<ford.span)for(let n=0;n<8;n++)rand();
+      // Offset each lip across the current and expose just the crowns of
+      // the rock ribs. Leave an unobstructed channel down the middle.
+      if(j<-5){
+        const side=j%2?1:-1;
+        slate(x+j+.27,z+wave+1.38*side,.62,.36,j*.9);
+        slate(x+j+.11,z+wave+.84*side,.34,.22,j*1.85);
+        slate(x+j-.16,z+wave-1.54*side,.59,.38,-j*.7);
+        if(j===-11||j===-8||j===-6)slate(x+j+.65,z+wave-side*.42,.37,.23,j*.54);
       }
-      const end=positions.length/3;
-      for(let k=base;k<end;k++)flow[k]=k<base+4*(banks.length-1)?1:2;
-      if(Math.abs(j)<2)continue;
-      // Broken slate shelves and sedges share the river draw.
-      const side=j%2?1:-1,p=x+j+.42,q=z+wave+side*(1.73+.18*Math.sin(j*3));
-      const h=.18+.12*Math.cos(j*2);
-      slate(p,q,.45+.09*Math.sin(j*4.1),h+.13,j*1.82);
-      slate(p-.34,q-side*.25,.245,.165+.043*Math.sin(j*2),-j*3.3);
-      slate(p-.67,q+side*.1,.31,.21+.059*Math.sin(j),j*.7);
-      for(let i=0;i<6;i++){
-        const u=p-.39+.038*i,v=q+.14*Math.cos(i);
-        bough([u-.035,y+.09,v],[u+.035,y+.09,v],[u+.11*Math.sin(i+j),y+.43+.14*Math.sin(i*4),v+side*.13],
-          i%2?0xa1b752:0x6f9346,.89);
+      // Earth and reed beds close the water's edge even where the hillside
+      // is below it. Keep these in the river batch and out of the flow mask.
+      if(Math.abs(j+.5)<1.5 || j>=13)continue;
+      for(const side of [-1,1]){
+        const bank=side<0?banks[0]:banks[banks.length-1];
+        const edge=(u,offset,lift)=>{
+          const px=x+u, pz=z+bend(u)+bank+side*offset;
+          return [px,Math.max(ground(px,pz)-.035,level(u)+lift),pz];
+        };
+        const A=edge(j,-.27,-.12), B=edge(j+1,-.27,-.12);
+        const C=edge(j,.13,.046), D=edge(j+1,.13,.046);
+        const E=edge(j,.62,-.2), F=edge(j+1,.62,-.2);
+        face(A,B,D,C,0x52453f);
+        // Turn the outer shoulder into the ground under steep stretches.
+        face(E,F,[F[0],F[1]-.68,F[2]],[E[0],E[1]-.68,E[2]],0x45403d);
+        face(C,D,F,E,0x626742,.92+.12*Math.cos(j*3.61));
+        if(Math.abs(j+.5)<2 || j>=13)continue;
+        const u=j+.5+.22*Math.sin(8*j+side),p=x+u,q=z+bend(u)+bank;
+        const size=.19+.21*(.5+.5*Math.sin(j*4.1+side));
+        slate(p,q,size,.14+size*.34,j*1.82);
+        slate(p-.28,q-side*.16,.15,.112,-j*3.3);
+        if(j%2===side || j<-7 || j>9)slate(p+.38,q+side*.11,.36,.22,j*.7);
+        if(Math.cos(1.8*j+side)>.62)continue;
+        for(let i=0;i<9;i++){
+          const a=2.4*i+j, h=.19+.19*Math.cos(i*4+j)**2;
+          const px=p-.21+.23*Math.sin(a),pz=q+side*(.17+.12*Math.cos(i));
+          const root=Math.max(level(px-x),ground(px,pz))-.054;
+          const dx=Math.sin(a)*.14,dz=side*.1*Math.cos(a);
+          const mid=[px+dx*.24,root+h*.71,pz+dz*.24];
+          const tip=[px+dx,root+h,pz+dz];
+          const tint=i%2?0xacc265:0x6d9449;
+          bough([px-.026,root,pz],[px+.026,root,pz],mid,tint,.72);
+          bough([px+.026,root,pz],tip,mid,tint,1);
+        }
       }
     }
     // Willow creel on the south shelf. Weave the static ribs into the
@@ -382,29 +423,39 @@ export function district(terrain,city,waterTime={value:0}){
     channel.geometry.setAttribute('flow',new T.BufferAttribute(mask,1));
     current.onBeforeCompile=s=>{
       s.uniforms.uFlowTime=waterTime;
-      s.uniforms.uCurrent=DETAIL.A;
+      s.uniforms.uCurrent=DETAIL.B;
       s.vertexShader='attribute float flow; uniform float uFlowTime; varying vec4 vFlow;\n'+
         s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
           vFlow=vec4(0.);
-          if(flow>.5){
+          if(flow>1.5){
+            vFlow.y=-1.;
+            vFlow.zw=position.xz*.58+position.y*vec2(.34,.71);
+          }else if(flow>.5){
             vec2 p=position.xz-vec2(${x.toFixed(2)},${z.toFixed(2)});
             float run=uFlowTime*1.68;
             float ripple=sin(p.x*2.35-run+p.y*3.1)+.5*cos(6.8*p.y+.7*p.x-run*.67);
-            vFlow.x=.12*ripple;
-            vFlow.zw=vec2(p.x*.42-run*.18,p.y*1.43+.08*ripple);
-            vFlow.y=.01;
-            if(flow>1.5){
-              transformed.x+=.19*sin(p.x*.6+p.y-run);
-              vFlow.y=.39+.22*ripple;
-            }
+            float bank=p.y-.55*sin(.46*p.x);
+            float rapid=smoothstep(5.,9.,abs(p.x));
+            float white=smoothstep(.12,.86,-sin((p.x+7.)*2.05+bank*.85+ripple*.16))*rapid*step(p.x,-5.);
+            float spray=smoothstep(11.,13.,p.x);
+            vFlow.x=.09*ripple+.08*rapid+.026*spray;
+            vFlow.zw=vec2(p.x*.19-run*.118+.029*ripple,bank*.64+.074*ripple);
+            vFlow.y=.009+.14*smoothstep(1.13,1.86,abs(bank))+.09*rapid+.64*white+spray*(.25+.11*ripple);
+            vFlow.y*=1.-.93*smoothstep(13.,13.8,p.x);
           }`);
       s.fragmentShader='uniform sampler2D uCurrent; varying vec4 vFlow;\n'+s.fragmentShader.replace(
         '#include <color_fragment>',`#include <color_fragment>
-          vec2 broken=texture2D(uCurrent,vFlow.zw).rg;
+          vec2 broken=texture2D(uCurrent,vFlow.zw).bg;
           if(vFlow.y>0.){
-            float wake=smoothstep(.76,.98,broken.r+.46*vFlow.x);
-            diffuseColor.rgb*=.71+.42*broken.g+vFlow.x;
-            diffuseColor.rgb+=vec3(.12,.23,.25)*(wake*.57+vFlow.y);
+            float wake=smoothstep(.62,.86,broken.r+.52*vFlow.x)*smoothstep(.68,.87,broken.g);
+            float foam=smoothstep(.6,.96,broken.g+.36*vFlow.y-.18*broken.r);
+            diffuseColor.rgb*=.62+.51*broken.g+vFlow.x;
+            // A short broken line of bubbles just under the ledges.
+            float bubbles=smoothstep(.73,.89,broken.g+.15*broken.r)*smoothstep(.18,.54,vFlow.y);
+            diffuseColor.rgb+=vec3(.35,.44,.42)*bubbles;
+            diffuseColor.rgb+=vec3(.16,.28,.31)*(wake*.64+vFlow.y)+vec3(.63,.86,.79)*foam*vFlow.y;
+          }else if(vFlow.y<0.){
+            diffuseColor.rgb*=mix(vec3(.71,.8,.86),vec3(1.6,1.57,1.33),smoothstep(.58,.89,broken.g));
           }`);
     };
     for(let i=2;i<7;i++){
@@ -512,41 +563,12 @@ export function district(terrain,city,waterTime={value:0}){
     batch('Old slate steps',stone).userData.stones=true;
     // The river stays on the map when the player walks off the story.
     for(const piece of group.children)piece.userData.river=true;
-    // Scalloped whorls leave gaps between the boughs. Each bank is still
-    // one draw, including the smaller second growth near the tree line.
+    const firs=firStand();
     function spruce(x,y,z,h){
-      const r=h*.014;
-      block(x,y-1,z,r*2,h*.86+1,r*2,0x533932,r,r);
       const twist=rand()*6;
-      const exposure=.86+.24*Math.sin(twist);
-      function needles(a,b,c,tint,shade){
-        bough(a,b,c,tint,shade*exposure);
-        // bough writes the high crown second. Recess it under the next tier.
-        for(let i=colors.length-6;i<colors.length-3;i++)colors[i]*=crownShade;
-      }
-      let crownShade;
-      for(let j=0;j<5;j++){
-        crownShade=j===4?1.23:.57+.065*j;
-        const base=y+h*(.14+.157*j),radius=h*(.194-.026*j);
-        const lean=h*.032*j/4;
-        const crown=[x+lean*Math.sin(twist),base+h*(j===4?.25:.35),z+lean*Math.cos(twist)];
-        let first,last;
-        for(let k=0;k<=12;k++){
-          const a=twist+k*Math.PI/6+j*.7,d=radius*(k%2?.6:.88+rand()*.27);
-          const tip=k===12?first:[x+d*Math.cos(a),base+h*(k%2?.075:rand()*.035),z+d*Math.sin(a)];
-          if(last){
-            const tint=[0x102e39,0x123d42,0x185052,0x246461,0x38786c][j];
-            const shade=.75+.38*rand();
-            if(k%3===1){
-              const branch=[x+(last[0]+tip[0]-2*x)*.64,base-h*.042,z+(last[2]+tip[2]-2*z)*.64];
-              needles(last,branch,crown,tint,shade*.84);
-              needles(branch,tip,crown,tint,shade*1.09);
-            }else needles(last,tip,crown,tint,shade);
-          }
-          else first=tip;
-          last=tip;
-        }
-      }
+      // Hold the seeded sequence, so every later fir and crest stays where it was.
+      for(let i=0;i<125;i++)rand();
+      if(y>.08&&Math.abs(z-ford.z-bend(x-ford.x))>2.38)firs.add(x,y,z,h,twist);
     }
     for(const side of [-1,1]){
       for(let i=0;i<38;i++){
@@ -561,7 +583,7 @@ export function district(terrain,city,waterTime={value:0}){
         if(Math.abs(z-ford.z)<2.6)z+=z<ford.z?-2.65:2.65;
         spruce(x,ground(x,z),z,3.6+rand()*7.8);
       }
-      batch(side<0?'Western firs':'Eastern firs');
+      group.add(firs.bake(side<0?'Western firs':'Eastern firs'));
     }
     // Two broken crests, with independent snow tongues and fluted rock
     // below each cornice. Share the entire vertical seam between spans.
@@ -599,7 +621,7 @@ export function district(terrain,city,waterTime={value:0}){
       const x=420+i+rand(),z=185+rand()*3;
       spruce(x,ground(x,z),z,3.8+rand()*5.6);
     }
-    batch('Northern firs');
+    group.add(firs.bake('Northern firs'));
   }
   return group;
 }

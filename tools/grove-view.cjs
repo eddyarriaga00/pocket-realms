@@ -32,7 +32,7 @@ const assert=require('node:assert/strict');
       });
       await page.goto((process.env.BASE||'http://127.0.0.1:8203')+'/play.html');
       await page.tap('#start.ready #tapGo');
-      await page.waitForSelector('#boot',{state:'hidden'});
+      await page.waitForSelector('body.playing #boot.out',{state:'attached'});
       if(release){
         assert.equal(await page.evaluate(()=>__r3.groveTest().groves.length),0);
         release();

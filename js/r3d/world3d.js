@@ -1,3 +1,4 @@
+import {tideGate} from './tide-gate.js';
 import {makeCarving} from './carving.js';
 import {linenHeading,firstMealPoints,fitFirstMeal,releaseFirstMeal,mealSpoonOffset} from './first-meal.js';
 import {bindTouchLook,makeStickFollow} from './touch-look.js';
@@ -20,7 +21,7 @@ import {fieldLeg} from '../eclipse/first-class.js';
 import {collegeActions} from './college-action.js';
 import {railAction,drinkBeat} from './rail-action.js';
 import {makeLace,advanceLace,performLace,SEAT} from './lamp-lace.js';
-import {ford,deckLift} from '../eclipse/ford.js';
+import {ford,deckLift,riverGround} from '../eclipse/ford.js';
 import {waysideTea} from './wayside-tea.js';
 import {walkingPitcher,walkingBasket,performLinen} from './laundry.js';
 import {makeWardArrival} from './ward-arrival.js';
@@ -224,7 +225,7 @@ export async function createR3D(G) {
     return stage;
   }
   const api = { suspendEffects, chronicle }, farMat = new T.MeshBasicMaterial({ vertexColors: true, fog: false });
-  let lookout=null;
+  let lookout=null,arch=null;
   // Melt the feet of the range into the same haze as the open sea, with a
   // ragged upper edge and one painted-rock sample. The mist colour is shared.
   farMat.onBeforeCompile = s => {
@@ -279,6 +280,10 @@ export async function createR3D(G) {
     s.uniforms.uDraft=draft; s.uniforms.uT = foliageTime; s.uniforms.uP = UP; s.vertexShader = 'uniform vec3 uDraft; uniform float uT; uniform vec3 uP;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
     #ifdef USE_INSTANCING
       vec3 ip = instanceMatrix[3].xyz; float k = position.y * position.y * 4.0;
+      // Keep the lens clear on grassy slopes. The roots stay fixed and
+      // the blades recover smoothly as the camera backs out of the verge.
+      vec2 eyeDelta=ip.xz-cameraPosition.xz;
+      transformed.y*=.18+.82*smoothstep(.14,3.55,dot(eyeDelta,eyeDelta));
       // Project the world gust onto each randomly rotated tuft.
       vec2 localWind=(vec4(uDraft.x,0.,uDraft.y,0.)*instanceMatrix).xz;
       float ripple=sin(uT*2.1+ip.x*.64+ip.z*.38);
@@ -314,6 +319,7 @@ export async function createR3D(G) {
       water.material.dispose();
       water = waterU = null;
     }
+    if(arch){arch.geometry.dispose();arch.material.dispose();arch=null}
     if(lookout){lookout.geometry.dispose();lookout.material.dispose();lookout=null}
     if (farMesh) for (const m of farMesh.children) m.geometry.dispose();
     if (terrain) {
@@ -477,6 +483,14 @@ export async function createR3D(G) {
       strip(j,Math.min(j+64,n1));
       yield .12+.5*Math.min(j+64,n1)/n1;
     }
+    if(coastalRise){
+      const bed=H[ford.z*n1+Math.floor(ford.x)];
+      for(let j=ford.z-6;j<=ford.z+4;j++)for(let i=426;i<=455;i++){
+        const q=j*n1+i;
+        if(Ht[q]!==H[q])continue;
+        H[q]=Ht[q]=pos[q*3+1]=riverGround(i,j,H[q],bed);
+      }
+    }
     const normals = terrainNormals(H,n1);
     const tg = new T.BufferGeometry(); tg.setAttribute('position', new T.BufferAttribute(pos, 3)); tg.setAttribute('color', new T.BufferAttribute(col, 3)); tg.setAttribute('aW', new T.BufferAttribute(aW, 4)); tg.setAttribute('normal', new T.BufferAttribute(normals, 3));
     yield .7;
@@ -533,6 +547,13 @@ export async function createR3D(G) {
         // sand: wind ripples, a dark wet band at the water, and the sea's colour below it
         float ws = vW.y + edge * 0.5, sd = smoothstep(0.4, 0.52, ws);
         if (sd > 0.0) { vec3 sc = uSand * (0.86 + t1 * 0.16 + (t4 - 0.5) * 0.14 + sin((vWp.x + vWp.z * 0.55) * 5.5 + t2 * 9.0) * 0.07 + (hsh(floor(vWp.xz * 52.0)) - 0.5) * 0.09 + step(0.93, hsh(floor(vWp.xz * 16.0))) * smoothstep(0.4, 0.2, length(fract(vWp.xz * 16.0) - 0.5)) * 0.1);
+          #ifdef WOODLAND_BED
+            float tide=smoothstep(-.27,.07,vWp.y+.036*edge+.033*(t4-.5));
+            float shingle=smoothstep(.54,.69,t4+.27*(t1-.5));
+            sc*=mix(vec3(.38,.54,.62),vec3(1.11,1.015,.87),tide);
+            sc*=.85+.21*t2+.15*bl;
+            sc=mix(sc,vec3(.15,.12,.097),shingle*.42);
+          #endif
           sc *= mix(0.74, 1.0, smoothstep(${(WL + 0.02).toFixed(2)}, ${(WL + 0.2).toFixed(2)}, vWp.y)); sc = mix(mix(uSea, sc, 0.35), sc, smoothstep(${(WL - 0.5).toFixed(2)}, ${(WL - 0.02).toFixed(2)}, vWp.y)); gr = mix(gr, sc, sd); }
         if (steep > 0.01) { vec3 an = abs(vNw); // painted cliff rock, from the side the cliff faces most; only where rock shows
           float cr = texture2D(uDB, an.x > an.z ? vWp.zy * vec2(0.28, 0.42) : vWp.xy * vec2(0.28, 0.42)).g; rk *= mix(1.0, cr * 1.18, 0.8);
@@ -722,7 +743,8 @@ export async function createR3D(G) {
     if(world.town?.kiln)land.add(kilnPaving(world.spawn.x/TS,world.spawn.y/TS,hRaw));
     if(coastalRise){
       lookout=gullRock(gy(crag.x*TS,(crag.z+.43)*TS));
-      land.add(lookout);
+      arch=tideGate(N);
+      land.add(lookout,arch);
     }
     chunks = new Chunks(N, H, n1); terrain = chunks.terrain(tg, tmat, N, n1); land.add(terrain); // the ground in 16 x 16 squares, so only the ones in view are drawn
     if (cityG) { cityG.material.map.dispose(); cityG.material.dispose(); cityG = null; } if (CY) { cityG = cityGround(CY); land.add(cityG); }
@@ -783,8 +805,9 @@ export async function createR3D(G) {
         wc=mix(uDeep,uShal,smoothstep(.0,.53,ld))*(.96+.08*swell)
           + vec3(.061,.107,.13)*sky + vec3(.09,.115,.12)*rip*sky;
         `}
-        float fo = smoothstep(0.40, 0.46, ld + sin(uT * 1.3 + vWp.x * 1.7 + vWp.z * 1.3) * 0.035) * (1.0 - smoothstep(0.62, 0.7, ld));
-        fo = max(fo, smoothstep(0.27, 0.29, ld + sin(uT * 0.9 + vWp.x * 1.1 - vWp.z * 1.6) * 0.03) * (1.0 - smoothstep(0.3, 0.33, ld)) * 0.7);
+        float fo;
+        ${coastalRise ? '' : `fo = smoothstep(0.40, 0.46, ld + sin(uT * 1.3 + vWp.x * 1.7 + vWp.z * 1.3) * 0.035) * (1.0 - smoothstep(0.62, 0.7, ld));
+        fo = max(fo, smoothstep(0.27, 0.29, ld + sin(uT * 0.9 + vWp.x * 1.1 - vWp.z * 1.6) * 0.03) * (1.0 - smoothstep(0.3, 0.33, ld)) * 0.7);`}
         ${coastalRise ? `
         // Reflect the actual horizon near grazing angles. Break the two
         // uniform tide lines into lobes without a second scene or depth pass.
@@ -793,18 +816,38 @@ export async function createR3D(G) {
         vec2 dir=-eye.xz/max(.001,abs(eye.x)+abs(eye.z));
         float u=(dir.y<0.?3.-dir.x:1.+dir.x)*.25;
         float ridge=.398*texture2D(uSkyline,vec2(u+.003*swell,.5)).r;
-        // Break up the reflection with mip-filtered detail from the rock atlas.
-        vec2 current=vWp.xz*vec2(.057,.139)+vec2(w1,w2)*.013+vec2(.018,-.011)*uT;
+        // Use a stretched, drifting patch of the existing detail atlas for
+        // short ripples. Let the two long swells pull it across the shore.
+        vec2 current=vWp.xz*vec2(.096,.245)+vec2(w1,w2)*.026+vec2(.013,-.014)*uT;
         vec3 chop=texture2D(uWave,current).rgb;
         float crest=clamp((chop.g-.69)*2.15+(.5-chop.r)*.5,-1.,1.);
-        float glint=smoothstep(.16,.5,crest)*smoothstep(.06,.77,swell);
-        float skyView=smoothstep(-.10,.12,eye.y-ridge+.024*swell+.12*crest);
-        vec3 reflected=mix(uHorizon*vec3(.37,.52,.78),uHorizon*1.18,skyView);
-        wc=mix(uDeep,uShal,smoothstep(.0,.53,ld))*(.97+.04*swell+.13*crest);
-        wc=mix(wc,reflected,angle*angle*.68)+vec3(.25,.22,.20)*glint*(1.-uChop*.58);
-        fo*=.4+.6*smoothstep(-.72,.69,w1*.6+w2*.45+crest*.29);
+        float slope=.054*swell+crest*(.21+.18*uChop);
+        float skyView=smoothstep(-.065,.12,eye.y-ridge+slope);
+        vec3 reflected=mix(uHorizon*vec3(.24,.42,.58),uHorizon*1.32,skyView);
+        // Blue water over deep rock, jade above the shelf. Let the bottom
+        // show through at the edge instead of painting an opaque outline.
+        float shelf=smoothstep(.0,.39,ld+.03*swell+.035*crest);
+        vec3 jade=mix(uShal,vec3(.064,.42,.35),.61);
+        wc=mix(uDeep*vec3(.56,.91,1.),jade,shelf)*(.95+.054*swell+.18*crest);
+        float glint=smoothstep(.04,.38,crest+.16*swell)*smoothstep(-.52,.79,w1-w2);
+        wc=mix(wc,reflected,(.11+.62*angle*angle)*(1.-.32*shelf));
+        wc+=vec3(.136,.151,.147)*glint*(1.-uChop*.63);
+        // Broken crests, then a thin lace of backwash. Both use the mask
+        // of the actual coast, so they wrap islands and narrow inlets.
+        float wash=ld+.049*w1+.032*w2+.11*crest;
+        float runup=smoothstep(.32,.46,wash)*(1.-smoothstep(.51,.72,wash));
+        float curl=1.-smoothstep(.008,.056,abs(wash-.24-.026*swell));
+        float froth=smoothstep(-.27,.26,crest+.23*w2+.09*w1);
+        fo=(.71*runup+.44*curl)*(.11+.89*froth);
+        // The current continues underwater. Ease in the sea over its last
+        // submerged strip, with moving foam along the boundary.
+        vec2 mouth=vWp.xz-vec2(${ford.x+ford.span-.5},${ford.z-.12});
+        float blend=smoothstep(-.34,1.03,mouth.x+crest*.15);
+        float join=1.-smoothstep(1.55,2.4,abs(mouth.y));
+        join*=smoothstep(-1.45,-.52,mouth.x);
+        fo=max(fo,join*blend*(1.-blend)*froth*1.64);
         ` : ''}
-        diffuseColor.rgb = mix(wc, uFoam, fo * 0.8) * uAmb; diffuseColor.a = ${lava ? '1.0' : 'mix(0.93, 0.74, smoothstep(0.15, 0.5, ld))'};`);
+        diffuseColor.rgb = mix(wc, uFoam, fo * 0.8) * uAmb; diffuseColor.a = ${lava ? '1.0' : coastalRise ? 'mix(mix(.96,.51,shelf)+.31*fo,blend,join)' : 'mix(0.93, 0.74, smoothstep(0.15, 0.5, ld))'};`);
       if(coastalRise){
         s.fragmentShader='uniform sampler2D uSkyline, uWave;\n'+s.fragmentShader.replace('#include <fog_fragment>',`
           #ifdef USE_FOG
@@ -2856,6 +2899,7 @@ export async function createR3D(G) {
       } else showPlants(A.s, A.n);
     }
   }
+  const DUNE=new T.Color(0x8d994b);
   const SILVER=new T.Color(0xffe4a1);
   const YEL = new T.Color(0.72, 1, 0.42), lastGrass = new T.Vector3(1e9, 0, 0), FLOWER = ['#fff0ca', '#ad88d7', '#ed7695', '#9cc9e6', '#f9b54f'];
   const grassRadius = 18, grassStep = 2.2;
@@ -2863,6 +2907,7 @@ export async function createR3D(G) {
     const P = foc(), pcx = P.x / TS, pcz = P.y / TS; if (Math.hypot(pcx - lastGrass.x, pcz - lastGrass.z) < grassStep && built === lastGrass.y) return; lastGrass.set(pcx, built, pcz);
     const forestRoad=FL===1 && G.P.stats.lostForest, townRoad=inWard(forestRoad);
     const wood=!townRoad&&woodWorld(forestRoad),remote=inClearing(forestRoad);
+    const wild=forestRoad&&!townRoad&&G.eclipseTerrain;
     tufts.reset(); flowerPatch.reset();
     const RG = grassRadius, tiles = world.tiles, bio = world.biome; let nf = 0, nr = 0, ns = 0, ps = 0, nb = 0, nb2 = 0, np = 0, nc = 0; const WHITE = CC2.set(1, 1, 1);
     for (let j = Math.max(1, (pcz - RG) | 0); j <= Math.min(N - 2, (pcz + RG) | 0); j++) for (let i = Math.max(1, (pcx - RG) | 0); i <= Math.min(N - 2, (pcx + RG) | 0); i++) {
@@ -2883,10 +2928,45 @@ export async function createR3D(G) {
         if (rdT < 2 && !(world.lot && world.lot[j * N + i] && rdT !== 1) && !(world.bare && world.bare[j * N + i]) && hp > (t === SHORE ? 0.6 : rdT === 1 ? 0.9 : t === STONE ? 0.7 : 0.9)) for (let k = 0; k < 1 + ((hp * 40) | 0) % 3; k++) {
           const x = i + h2(i * 2.3 + k, j * 6.1), z = j + h2(i * 7.9, j * 1.7 + k), y = outcrop ? stoneSurface(H,N+1,x,z) : hRaw(x,z), hs = h2(x * 13.1, z * 7.3); if (y < WL + 0.03 || Math.hypot(x - pcx, z - pcz) > RG - 1 || (dressed&&keepOpen(x,z,townRoad))) continue;
           D.position.set(x, y, z); D.rotation.set(hs * 0.5, hs * 6.283, 0); D.scale.setScalar((0.05 + hs * hs * 0.13) * (stones.parts ? 2.1 : 1)); D.updateMatrix(); stones.setMatrixAt(ps, D.matrix); stones.setColorAt(ps++, CC.copy(stoneC).multiplyScalar(0.75 + hs * 0.4)); } }
+      // Low shingle fingers, marram tufts and sea thrift on the upper
+      // strand. No new meshes or per-frame walks over the island.
+      if(t===SHORE && wild && !world.road?.[j*N+i] && !world.lot?.[j*N+i] &&
+         !world.bare?.[j*N+i] && !tileMap.has(i+','+j)){
+        const fade=clamp((RG-1-Math.hypot(i+.5-pcx,j+.5-pcz))*.25);
+        if(!fade)continue;
+        const spray=vn(i*.28+7,j*.28), ledge=vn(i*.18,j*.18+17);
+        for(let k=0;k<4;k++){
+          const x=i+h2(i+k,j*9.31),z=j+h2(i*4.13,j+k),p=h2(x*5,z*7);
+          if(nearSite(x,z,.7)||keepOpen(x,z,false,.42)||Math.abs(x-473)<2&&Math.abs(z-217)<2)continue;
+          const y=stoneSurface(H,N+1,x,z);
+          if(y<WL-.08)continue;
+          if(y<0 || ledge>.68){
+            if(ps>=790||p+.42*ledge<.81)continue;
+            const size=(.056+.247*p*p)*fade*(stones.parts?2.1:1);
+            D.position.set(x,y-.035,z);
+            D.rotation.set(.14*p,1.19+ledge*1.24+.21*p,-.12);
+            D.scale.set(size*1.27,size*.59,size*.71);D.updateMatrix();
+            stones.setMatrixAt(ps,D.matrix);
+            stones.setColorAt(ps++,CC.copy(stoneC).multiplyScalar(y<0?.81:1.16));
+          }else if(spray+.28*p>.61&&tufts.count<GRASSN){
+            D.position.set(x,y-.019,z);D.rotation.set(0,p*6.28,0);
+            D.scale.set(.46*fade,(.24+.5*p)*fade,.46*fade);D.updateMatrix();
+            tufts.add(D.matrix,CC.copy(DUNE).lerp(SILVER,p*.39));
+            if(k===1&&spray>.66&&flowerPatch.count<1400){
+              D.scale.setScalar(.77*fade);D.updateMatrix();
+              flowerPatch.add(D.matrix,CC.set(p>.55?0xffd9d6:0xd697c1));
+            }
+          }
+        }
+        continue;
+      }
       // Reuse the existing batches for split slabs, fern pockets and short
       // grass. Keep the additions away from caves and marked paths.
       if(outcrop&&((i+.5-pcx)**2+(j+.5-pcz)**2)>13*13)continue;
       if (!outcrop && t !== GRASS && t !== FOREST && t !== SNOW) continue; if (tileMap.has(i + ',' + j)) continue; if (world.road && (world.road[j * N + i] || world.lot[j * N + i] === 2)) continue; if (world.bare && world.bare[j * N + i]) continue; { const CY = liveCity(); if (CY && world.lot && world.lot[j * N + i] === 1 && Math.max(Math.abs(i - CY.si), Math.abs(j - CY.sj)) <= CY.EXT) continue; } /* the paved yards between city buildings grow nothing */
+      // Cool bracken in the lee of the trees and taller flowering
+      // clearings. The boundaries follow the seed, not the camera.
+      const colony=wild&&!outcrop&&t!==SNOW ? vn(i*.21+11,j*.21+4) : 0;
       const b = bio ? bio[j * N + i] : 0, dens = outcrop ? 4 : b === 11 ? 4 : t === GRASS ? (lean ? 8 : 12) : t === FOREST ? (lean ? 4 : 6) : 1, gc = outcrop ? bcol(j * N + i, FOREST) : bcol(j * N + i, t);
       { // undergrowth by biome
         const hq = h2(i * 7.3, j * 3.1), x = i + 0.5 + (h2(i, j * 9) - 0.5) * 0.6, z = j + 0.5 + (h2(i * 9, j) - 0.5) * 0.6, d = Math.hypot(x - pcx, z - pcz), fade = clamp(((outcrop ? 12 : RG) - d) / 4), y = outcrop ? stoneSurface(H,N+1,x,z) : hRaw(x,z);
@@ -2903,6 +2983,10 @@ export async function createR3D(G) {
               D.updateMatrix();stones.setMatrixAt(ps,D.matrix);
               stones.setColorAt(ps++,CC.copy(stoneC).multiplyScalar(.61+.49*hq));
             }
+          }else if(colony>.62&&t===FOREST&&hq>.48&&nf<500){
+            putD(ferns,nf++,.41+.47*colony+.16*hq);
+          }else if(colony>.69&&t===GRASS&&hq<.15&&clover&&nc<300){
+            putD(clover,nc++,.47+.35*colony);
           }else if ((b === 4 || b === 9 || b === 5) && hq > 0.8 && nf < 500) putD(ferns, nf++, 0.4 + hq * 0.3); else if (b === 7 && hq > 0.35 && nr < 500) putD(reeds, nr++, 0.6 + hq * 0.4); else if (blooms && t === GRASS && hq > 0.5 && hq < 0.53 && nb < 260) putD(blooms, nb++, 0.5 + hq * 0.5); else if (blooms2 && t === GRASS && hq > 0.6 && hq < 0.62 && nb2 < 200) putD(blooms2, nb2++, 0.45 + hq * 0.4); else if (plants && t === FOREST && hq > 0.3 && hq < 0.37 && np < 200) putD(plants, np++, 0.6 + hq * 0.6); else if (clover && t === GRASS && hq > 0.7 && hq < 0.725 && nc < 300) putD(clover, nc++, 0.6 + hq * 0.5); else if ((b === 5 || b === 4) && hq < 0.12 && ns < 260) putD(shrooms, ns++, 0.45 + hq * 1.6); } }
       // Keep flower-bearing tufts and the first half of each patch at full
       // range. Shorten the rest gradually before skipping their terrain work.
@@ -2910,7 +2994,7 @@ export async function createR3D(G) {
       const meadow=forestRoad&&!townRoad&&j>=237&&j<=261&&i>=423&&i<=452;
       // Vary growth in drifts instead of tinting every tuft independently.
       const grove=forestRoad && !townRoad && t!==SNOW;
-      const drift=grove ? .5+.25*Math.sin(i*.74+j*.43)+.25*Math.sin(j*1.07-i*.32) : .5;
+      const drift=grove ? .34+.32*colony+.17*Math.sin(i*.74+j*.43)+.17*Math.sin(j*1.07-i*.32) : .5;
       const patch=grove?(drift-.5)*(meadow ? .19 : .13):0;
       for (let k = 0; k < dens; k++) {
         const x = i + h2(i * 3.1 + k * 1.3, j * 7.7), z = j + h2(i * 5.3 + k * 2.9, j * 2.9 + k), d = Math.hypot(x - pcx, z - pcz);
@@ -2930,7 +3014,7 @@ export async function createR3D(G) {
         D.position.set(x, y - 0.02, z); D.rotation.set(0, hs * 6.283*(1-field*.92), 0);
         D.scale.setScalar((0.3 + hs * 0.3) * fade * (t === SNOW ? 0.6 : 1));
         if(outcrop)D.scale.multiplyScalar(.67);
-        D.scale.y*=(1+field*1.2)*(grove ? .82+.4*drift : 1);
+        D.scale.y*=(1+field*1.2)*(grove ? .72+.55*drift : 1);
         D.updateMatrix();
         CC.copy(gc).multiplyScalar(0.98 + hs * 0.16); if (t !== SNOW) CC.lerp(YEL, Math.max(.01,.055 + hs * .1 + patch)); if(field)CC.lerp(SILVER,field*(.48+hs*.43));
         if(bedShade&&t!==SNOW){
@@ -8076,6 +8160,7 @@ export async function createR3D(G) {
       look=talkAim.set(px,k.base+k.h+.78,pz);
     }
     if(lookout){
+      arch.visible=!ind&&camera.position.x>arch.position.x-86&&Math.abs(camera.position.z-arch.position.z)<110;
       const behind=(camera.position.z-crag.z)*(pz-crag.z)<0;
       lookout.visible=!!P.stats.lostForest?.campaign&&!ind&&
         (P.pk?.rock||!behind||Math.abs(camera.position.x-crag.x)>3.4||Math.abs(px-crag.x)>4);
@@ -8439,6 +8524,10 @@ export async function createR3D(G) {
         if(obj.userData.district){
           obj.visible=!!chapter?.campaign&&!chapter.done&&(!city||!chapter.away);
           if(obj.visible)for(const piece of obj.children){
+            if(piece.userData.selectFirs){
+              piece.visible=piece.userData.selectFirs(viewFrustum);
+              continue;
+            }
             if(!city&&!piece.userData.river){piece.visible=!chapter.away;continue}
             const edge=piece.userData.edge;
             if(edge)piece.visible=edge==='west'?lensX>413.35:edge==='east'?lensX<419.65:

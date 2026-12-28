@@ -1,3 +1,4 @@
+import {ford,riverGround,riverLevel,bend} from '../js/eclipse/ford.js';
 // Runs the renderer's own height pass over the real Lost Forest, sculpted and
 // original, to check what the crag profile is allowed to move.
 import assert from 'node:assert/strict';
@@ -25,7 +26,7 @@ const original=pass.replace('const peak = !coastalRise ? spire :','const peak = 
 assert.ok(original!==pass && !original.includes('cragRoof(') && original.includes('true ? spire :'),'height pass moved');
 
 const world=W.genWorld(W.FLOORS[1].seed,1), {N,STONE}=W;
-const scope={T,N,TS:W.T,FL:1,world,pal:{snow:'#ffffff'},tileColors:W.tileColors,BMUL:{},
+const scope={ford,riverGround,T,N,TS:W.T,FL:1,world,pal:{snow:'#ffffff'},tileColors:W.tileColors,BMUL:{},
   DEEP:W.DEEP,WATER:W.WATER,SHORE:W.SHORE,GRASS:W.GRASS,FOREST:W.FOREST,SNOW:W.SNOW,STONE,
   G:{eclipseTerrain:true,P:{stats:{lostForest:{campaign:true}}}},liveCity:()=>null,forestBed:()=>null,
   outposts,woodWorld:()=>false,inWard:()=>false,shelterSite:null,outputs:null,...ridge};
@@ -38,7 +39,10 @@ function heights(code){
   let step;do step=build.next();while(!step.done);
   return step.value;
 }
-const now=heights(pass), was=heights(original);
+// Isolate the crag change from the subsequent river grading.
+const uncut=code=>code.slice(0,code.indexOf('    if(coastalRise){\n      const bed=H[ford.z'));
+assert.ok(uncut(pass).includes('strip(j,')&&!uncut(pass).includes('riverGround('));
+const now=heights(uncut(pass)), was=heights(uncut(original)), river=heights(pass);
 
 const n1=N+1, around=(i,j)=>[[i-1,j-1],[i,j-1],[i-1,j],[i,j]].map(([x,y])=>y*N+x);
 const lid=(m,i,j)=>m.cave[j*N+i]&&[[0,0],[1,0],[0,1],[1,1]].every(([a,b])=>{
@@ -102,3 +106,33 @@ assert.ok(open>=2,'headroom under cave roofs');
 assert.ok(stepNow<=stepWas&&rise(now)<=rise(was),'no steeper than before');
 console.log('Crag terrain: routes unmoved, same cave roofs',
   {moved,lids,headroom:open,roofStep:[stepWas,stepNow],walkStep:[rise(was),rise(now)]});
+
+// Real final height field against the last release. The new banks are
+// allowed to move, the trails, bridge, quest anchors and cave cells aren't.
+for(const [name,points] of Object.entries(kept))for(const [x,z] of points)
+  assert.equal(height(river,x,z),height(now,x,z),name+' moved beside river '+[x,z]);
+const crest=riverHill(river);
+console.log('After river grade',crest);
+assert.ok(crest.step<=bank.step && crest.peak<=bank.peak);
+let changed=0;
+for(let j=0;j<=N;j++)for(let i=0;i<=N;i++){
+  const q=j*n1+i;
+  if(river.H[q]===now.H[q])continue;
+  assert.ok(i>=426&&i<=455&&j>=218&&j<=228,'remote change '+[i,j]);
+  assert.equal(now.H[q],now.Ht[q],'cave roof '+[i,j]);
+  assert.equal(river.H[q],river.Ht[q]);
+  changed++;
+}
+assert.ok(changed>40 && changed<240);
+const bed=height(river,440.5,227.6);
+let last=Infinity;
+for(let i=-112;i<=112;i++){
+  const dx=i/8,level=bed+riverLevel(dx);
+  assert.ok(level<=last,'upstream flow at '+dx);
+  last=level;
+  for(const side of [-.54,0,.54]){
+    const x=ford.x+dx,z=ford.z+bend(dx)+side,land=ridge.stoneSurface(river.H,n1,x,z);
+    assert.ok(land<level-.01,'channel blocked at '+[x,z,land,level]);
+  }
+}
+assert.ok(last<-.22,'river must meet the sea');

@@ -23,7 +23,7 @@ async function main() {
       const { CAMHERO, CAMFADE, TREE_FOCUS, patchValleyTrees } = await import('./js/r3d/character.js');
       const { district } = await import('./js/r3d/district.js');
       const { dressFirs } = await import('./js/r3d/forest.js');
-      const valley = district(() => 0, false);
+      const valley = district(() => .22, false);
       dressFirs(valley, { value: .5 }, patchValleyTrees);
       await kitLoad;
       const renderer = new T.WebGLRenderer();

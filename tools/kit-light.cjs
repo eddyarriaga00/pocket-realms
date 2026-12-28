@@ -1,7 +1,7 @@
 // Unpack the actual production GLBs with the game's Three.js loader.
 const {webkit}=require('playwright'),assert=require('node:assert/strict');
 (async()=>{
-  const browser=await webkit.launch();
+  const browser=await webkit.launch({executablePath:process.env.WEBKIT});
   try{
     const p=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'});
     await p.goto((process.argv[2]||'http://127.0.0.1:8183')+'/play.html?nochild');
@@ -24,7 +24,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       });
     });
     console.table(result);
-    assert.deepEqual(result.map(r=>r.vertices),[74355,27871,30965,158970]);
+    assert.deepEqual(result.map(r=>r.vertices),[62848,27871,30965,158970]);
     for(const r of result)assert(r.min<242&&r.max===255);
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
