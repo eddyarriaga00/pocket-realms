@@ -4,7 +4,7 @@ import * as T from 'three';
 import {workshop,weatherSurface} from './meadow-stops.js';
 import {corners} from './woodland.js';
 import {woodWorld} from '../eclipse/woodland.js';
-import {hollow,hollowTrail,hollowMood} from '../eclipse/hollow.js';
+import {hollow,hollowTrail,hollowMood,cupTaken} from '../eclipse/hollow.js';
 import {walkPoint} from '../eclipse/meadow-layout.js';
 
 const stones=[0x77747a,0x625c66,0x86807a,0x565560,0x6d6c70],moss=[0x718a3d,0x55723d,0x8a9a48];
@@ -119,7 +119,6 @@ export function hollowScenery(terrain,glow,texture){
   batch('Thread cairns');
 
   // Before the road breaks: a second cup and a sprig. After: both on the floor.
-  cup(1.13,.635,-1.08);
   for(let i=0;i<5;i++){
     beam(0x58703b,.98,.57,-1.04,.91+i*.04,.75+random()*.06,-1.02,.012);
     add(bud,cream,.91+i*.04,.79,-1.02,.07,.07,.07);
@@ -162,14 +161,17 @@ export function hollowScenery(terrain,glow,texture){
     root.visible=woodWorld(f)&&Math.abs(dx-9)<34&&Math.abs(dz)<30;
     if(!root.visible)return;
     const mood=hollowMood(f);
+    const taken=cupTaken(f);
+    righted.visible=!taken&&mood!=='shaken';
+    spilled.visible=!taken&&mood==='shaken';
     if(mood!==last){
       // Only animate the action in person. A loaded save starts at rest.
       lift=last==='shaken'&&mood==='lit'&&dx*dx+dz*dz<5&&!gentle?0:1;
       righted.position.set(1.13,.635,-1.08);
       righted.rotation.z=0;
       last=mood;
-      whole.visible=mood==='before';righted.visible=mood==='lit';
-      fallen.visible=mood!=='before';spilled.visible=mood==='shaken';flame.visible=mood==='lit';
+      whole.visible=mood==='before';
+      fallen.visible=mood!=='before';flame.visible=mood==='lit';
       motes.material.color.setHex(mood==='shaken'?0x9fc4e8:0xffdd9b);
     }
     if(lift<1){

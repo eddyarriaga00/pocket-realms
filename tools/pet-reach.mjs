@@ -1,3 +1,4 @@
+import * as errands from '../js/eclipse/road-stories.js';
 import {woodActions} from '../js/eclipse/woodland.js';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -126,7 +127,7 @@ function loaded(kind){
 function session(kind){
   const stats=loaded(kind),log=[];
   const env={
-    T:1,FLOOR:1,P:{x:0,y:0,stats,inv:{},look:{}},CH:{},ROOM:{},G3:{indoor:false},clock:{day:2},
+    errands,T:1,FLOOR:1,P:{x:0,y:0,stats,inv:{},look:{}},CH:{},ROOM:{},G3:{indoor:false},clock:{day:2},
     r3:{nearbyPets:{}},walls:[],npcs:[],world:{},cars:[],
     started:true,paused:false,rivals:{fighting:false},ROOM_LABEL:{},USE_LABEL:{},
     nearbyObjects:()=>[],overlayOpen:()=>false,document:{getElementById:()=>null},
@@ -241,4 +242,11 @@ console.log('Save load, follow, Elias, free roam, cottage and stale prompts pass
   env.r3.trailFriend=null;
   stats.lostForest.woods={corvinFled:true};
   assert.equal(useAction().k,'Chat');
+  env.P.stance=null;
+  stats.lostForest.errands={ledger:'private'};
+  assert.equal(useAction().roadStory,'ledger');
+  env.P.stance='crouch';
+  env.r3.trailFriend=env.r3.nearbyPets.dog;
+  assert.equal(useAction().k,'Care');
+  assert.ok(useMore(useAction()).some(a=>a.roadStory==='ledger'));
 }

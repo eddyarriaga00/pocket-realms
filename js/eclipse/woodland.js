@@ -18,6 +18,7 @@ export function underRack(f,x,z){
 }
 const record=f=>f?.woods&&typeof f.woods==='object'&&!Array.isArray(f.woods)?f.woods:{};
 const goodsOf=m=>m.goods==='carried'||m.goods==='returned'?m.goods:null;
+const sealed=f=>f.errands?.ledger==='shielded'||f.errands?.ledger==='exposed';
 const proof=m=>m.rack===true||m.slate===true||!!goodsOf(m);
 
 // Read-only view for the renderer. A fled villain never comes back.
@@ -36,6 +37,13 @@ export function woodState(f){
   };
 }
 
+// The drawing changes overnight in both the notebook and the garden.
+export function nellReply(f,day){
+  const m=f.errands;
+  if(!Number.isFinite(m?.posted)||!(day>m.posted))return;
+  if(m.mile==='warm')return 'A thumbprint for a flame. Under it, in crooked letters: “I lit it again on the way back. So you could come home too. — Nell”';
+  if(m.mile==='wool')return 'Three loops of white wool hold a note: “I counted all the knots in the dark. I added a fourth one. That’s where the puddle is. — Nell”';
+}
 export function woodActions(f,x,z,day,berries=0){
   if(!active(f))return none;
   let at;
@@ -47,13 +55,14 @@ export function woodActions(f,x,z,day,berries=0){
   const m=record(f),goods=goodsOf(m),out=[];
   const act=(k,sub,job)=>out.push({k,sub,woods:job});
   if(at==='yard'){
+    if(nellReply(f,day))act('Read','Nell’s reply','nell');
     if(m.rack!==true&&!goods)act('Search','Supply rack','search');
     if(goods==='carried')act('Restock','Supply rack','restock');
     if(goods==='returned'&&day>m.day&&m.thanks!==true)act('Read','Chalk note','thanks');
   }else if(at==='bend'){
     if(m.corvinFled!==true){
       if(m.demanded===true){
-        if(proof(m))act('Call bluff','Show proof','bluff');
+        if(proof(m)||sealed(f))act('Call bluff',sealed(f)?'Free-road seal':'Show proof','bluff');
         // A second press of Listen must never pay the toll.
         else act('Inspect','Three cuts','demand');
         if(m.paid!==true&&berries>=toll)act('Pay '+toll+' berries','Toll','pay');
@@ -70,6 +79,7 @@ export function woodActions(f,x,z,day,berries=0){
 
 export function workWoods(f,x,z,day,job,berries=0){
   if(!woodActions(f,x,z,day,berries).some(a=>a.woods===job))return;
+  if(job==='nell')return {line:nellReply(f,day)};
   const m=f.woods={...record(f)};
   switch(job){
     case 'search':
@@ -79,6 +89,7 @@ export function workWoods(f,x,z,day,job,berries=0){
       if(m.paid===true)return {line:'Corvin counts your berries. “Dessa can wait.” He keeps glancing south, across the bridge.'};
       if(m.demanded===true)return {line:'“Try the garden by the cottage, then.” He taps the three cuts on his board.'};
       m.demanded=true;
+      if(sealed(f))return {line:'“Two berries.” Corvin stands in front of the seal. You can call his bluff.'};
       return {line:proof(m)?
         'Corvin Rusk: “Two berries, or I come knocking after dark.” His toll board has three notches. You’ve seen whose it is.':
         'Corvin Rusk: “Two berries, or I come knocking after dark.” Three cuts, like the cottage rack. You can walk away.'};
@@ -87,6 +98,9 @@ export function workWoods(f,x,z,day,job,berries=0){
       return {line:'Corvin drops your two berries in a tin. “Wise. Same again next time, maybe.”',cost:toll};
     case 'bluff':
       m.corvinFled=true;
+      if(sealed(f))return {line:f.errands.ledger==='exposed'?
+        'I read out the first three tolls. By the fourth, Corvin is running.':
+        '“Walkers pass free.” He reaches for the names. All he finds is a burnt edge. He drops the bar and runs.',xp:8};
       return {line:'“That’s the keeper’s board. There’s no toll.” Corvin looks at the three notches, drops the bar and runs.',xp:8};
     case 'refund':
       m.refunded=true;

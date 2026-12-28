@@ -2842,3 +2842,56 @@ body.r3d:is(.forestPath,.eclipseRoam,.termHud):not(.cut,.scene,.catching,.markin
     padding-inline:4px;font-size:13.5px;line-height:1.16;
   }
 }
+
+/* Roadside letters frame the actual landmark between the page and the reply. */
+body:has(#roadReader[open]) :is(#hud,#ui,#subs,#useMore,#toast,#controls,#touch){visibility:hidden}
+#roadReader[open] {
+  position:fixed;inset:0;margin:auto;box-sizing:border-box;width:100%;max-width:none;
+  height:100%;max-height:none;display:flex;flex-direction:column;align-items:center;
+  justify-content:space-between;gap:8px;background:transparent;border:0;box-shadow:none;
+  padding:calc(var(--st) + 14px) max(5vw,var(--voice-edge,16px)) calc(var(--sb) + 16px);
+  padding-left:max(5vw,var(--sl,0px));
+  padding-right:max(5vw,var(--sr,0px),var(--menu-edge,0px));
+  color:#fff3dc;text-align:center;overflow:hidden;text-shadow:0 2px 5px black;
+  font:500 clamp(17px,2.9vmin + 6px,21px)/1.24 var(--book);
+  &::backdrop {background:linear-gradient(#08070bf7,#0d090ebb 23%,#0b080d00 50%,#0d0b110d 62%,#0b080dd4 82%,#08070bf7)}
+  & .roadWords,& .roadAnswers {
+    width:min(100%,560px);max-height:49%;flex:none;overflow:auto;
+    touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+  }
+  & small,& strong {font:600 13px/1.3 var(--caps);letter-spacing:.1em;color:#f7d396}
+  & strong {color:#f6bcce}
+  & strong::before {content:'✦';margin-inline:10px;color:#e0ba83;font-size:10px}
+  & p {margin:6px 0 8px;text-wrap:pretty;text-shadow:0 1px 3px #000,0 0 8px #000}
+  & .roadAnswers p {font-style:italic;color:#fff0cf}
+  & section {display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+  & button {
+    min-height:44px;flex:1 1 165px;min-width:0;max-width:100%;white-space:normal;
+    background:linear-gradient(118deg,#39262afa,#18141afa);border:1px solid #bf9c72;
+    border-radius:2px;font:600 16px/1.12 var(--book);color:#fff4df;padding:7px;
+    touch-action:manipulation;
+  }
+  & .roadLater {background:#110d14e8;border-color:#967e6b9c;color:#f3ded1}
+  & button:focus-visible {outline:2px solid #ffe6ba;outline-offset:-4px}
+}
+#journal .roadStories {
+  & summary {font:600 14px/1.4 var(--caps);letter-spacing:.04em;cursor:pointer;padding-block:8px;color:#efd5ad}
+  & article small {color:#edb4c7;letter-spacing:.04em}
+  & article+article {padding-top:12px;border-top:1px solid #f7d39642}
+  & .meet {min-height:42px}
+}
+@media (max-height:480px) {
+  #roadReader[open] {
+    padding-block:calc(var(--st) + 6px) calc(var(--sb) + 8px);font-size:17px;
+    & button {flex-basis:120px}
+    & .roadAnswers p {margin-top:0}
+  }
+}
+
+body.r3d.eclipseRoam #btns #useMore button.roadOption {
+  max-width:142px;min-width:120px;grid-template-columns:26px 1fr;
+  column-gap:6px;padding:3px 7px;border-radius:0;
+  & i {width:26px;height:26px;border-radius:0;background:#ead6ac1a;color:#ffdc97;box-shadow:inset 0 0 0 1px #d4ae7088}
+  & b {font:700 12px/1.1 var(--caps);letter-spacing:.05em}
+  & small {display:block;font:italic 12px/1.12 var(--book);color:#eedbbf}
+}

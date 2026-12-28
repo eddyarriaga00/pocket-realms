@@ -67,16 +67,22 @@ export function hollowAction(f,x,z){
   if(brokenRoad(f)){if(n!==2)return {k:'Light',sub:'Cold lamp',hollow:'light'}}
   else if(!n)return {k:'Inspect',sub:'Rope bed',hollow:'look'};
 }
+export function cupTaken(f){
+  const at=f.errands?.thread;
+  return at==='cup'||at==='shared'||at==='rested';
+}
 export function workHollow(f,x,z,job){
   if(hollowAction(f,x,z)?.hollow!==job)return;
   const n=seen(f);
   f.hollow={seen:job==='light'?2:1};
+  if(cupTaken(f))return {line:'Ash covers the ring the clean cup left. I sweep the shelf and light the lamp beside the stained cup.'};
   if(job==='look')return {line:'A bed woven from ferry rope. The knots are a handspan apart, just how Elias taught me. Two cups. Only one has a tea stain.'};
   return {line:n?'The second cup has fallen. I set it beside the first and light the lamp. Someone may need a dry place.':
     'Ash lies on a bed of old ferry rope. I know those knots. Elias taught me. I set the fallen cup on the shelf and light the lamp.'};
 }
 export function hollowNote(f){
   const n=seen(f);
+  if(n===2&&cupTaken(f))return 'One tea-stained cup sits beside the lamp I lit at the Listening Rock.';
   if(n===2)return 'The lamp is lit in the rock west of the old road. Two cups stand side by side.';
   if(n&&brokenRoad(f))return 'I found a rope bed in the rock west of the old road. After all that shaking, I should look in on it.';
   if(n)return 'Someone kept watch in the rock west of the old road. They knot cord the way Elias does.';

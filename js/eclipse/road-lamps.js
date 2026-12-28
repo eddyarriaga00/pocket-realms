@@ -6,7 +6,9 @@ import {woodWorld,brokenRoad} from './woodland.js';
 const lamps={
   bell:{sub:'Pass bell',sound:'bell',lines:[
     'The bronze bell gives one low note. A smaller bell answers from the pass.',
-    'Two peals from the pass. I wait for the second one to fade before I let go.'
+    'Two peals from the pass. I wait for the second one to fade before I let go.',
+    'I let the big bell ring alone. I know where its answer is. I hung it at Ash Lodge.',
+    'The bronze rings out. Two little clay notes answer right beside my ear.'
   ]},
   boat:{sub:'Bow lamp',sound:'cord',lines:[
     'A footrest just my size under the bow seat. Someone learned to fish in this boat.',
@@ -31,7 +33,7 @@ const lamps={
 };
 const version=(f,id)=>{
   const n=f?.waysideLights?.[id];
-  return n===1||n===2?n:0;
+  return n===1||n===2||id==='bell'&&(n===3||n===4)?n:0;
 };
 export const lampLit=(f,id)=>version(f,id)>0;
 export function lampNear(f,x,z){
@@ -63,7 +65,8 @@ export function tendLamp(f,x,z,action){
   if(!site||site.id!==action.lampId||lampAction(f,x,z).k!==action.k)return;
   const id=site.id,def=lamps[id],record=version(f,id);
   if(record)return {line:def.lines[record-1],sound:'page'};
-  const n=remembered(f,id)?2:1;
+  const hung=id==='bell'&&f.errands?.bell;
+  const n=hung==='home'?3:hung==='pair'?4:remembered(f,id)?2:1;
   if(!f.waysideLights||typeof f.waysideLights!=='object'||Array.isArray(f.waysideLights))f.waysideLights={};
   f.waysideLights[id]=n;
   return {line:def.lines[n-1],sound:def.sound,light:site.light};

@@ -1,3 +1,5 @@
+import * as errands from './eclipse/road-stories.js';
+import {readStory,storyPages} from './eclipse/road-reader.js';
 import {outpostDesk} from './eclipse/kiln-rooms.js';
 import {settleOutpost} from './eclipse/cinderfall.js';
 import {watchRoster,restoreWatch,recordDefeat} from './eclipse/west-watch.js';
@@ -3735,19 +3737,19 @@ async function chatWith(name,greeting){
     const mod=await import('./eclipse/conversations.js');
     if(saveSuspended||!keeperOpen)return;
     const house=ROOM.chapter&&ROOM.view()?.L.house;
-    mod.openConversation(f,name,greeting,end,()=>save(true),house);
+    mod.openConversation(f,name,greeting,end,()=>save(true),house,clock.day);
   }catch(error){console.warn('Conversation unavailable',error);end();toast('Couldn’t start a conversation. Try again.')}
 }
 function useMore(first) {
   if(CH.cottageWalk||first.entry)return [];
   const out=nearbyActions(first);
-  if((first.meadow||first.woods||first.hollow||first.lampId)&&out.length>=2)return out.slice(0,2);
-  if(first.care&&out.length>=2&&out.some(a=>a.woods||a.hollow||a.lampId))return out.slice(0,2);
+  if((first.meadow||first.woods||first.hollow||first.lampId||first.roadStory)&&out.length>=2)return out.slice(0,2);
+  if(first.care&&out.length>=2&&out.some(a=>a.woods||a.hollow||a.lampId||a.roadStory))return out.slice(0,2);
   if(first.listenBug||first.sequence||USE_SOLO.has(first.k))return out;
   const other=first.care?!ROOM.chapter&&chatNeighbor():petAction();
   if(other&&!out.some(a=>useKey(a)===useKey(other)||other.animal&&a.animal))out.push(other);
   // A passing traveler cannot displace the toll, slate or stores mid-tap.
-  if((first.woods||first.hollow||first.lampId)&&out.length<2){
+  if((first.woods||first.hollow||first.lampId||first.roadStory)&&out.length<2){
     const chat=chatNeighbor();
     if(chat)out.push(chat);
   }
@@ -3939,6 +3941,49 @@ const noStops=[];
 function meadowOffers(){
   if(P.x<430*T||P.x>450*T||P.y<246*T||P.y>255*T||!roadsideHands()||HUNT?.onRoad())return noStops;
   return meadowActions(P.stats.lostForest,P.x/T,P.y/T,clock.day);
+}
+function roadMark(id){
+  const q=errands.storyById(id),f=P.stats.lostForest;
+  if(!q||FLOOR!==1||G3.indoor||!errands.ready(f))return;
+  const loc=errands.location(q,f,clock.day);
+  if(loc)return {x:loc.x,y:loc.z,label:loc.name,field:'roadStory',story:id};
+}
+function beginErrand(a,reply){
+  const f=P.stats.lostForest;
+  if(saveSuspended||keeperOpen||!exploringEclipse()||!roadsideHands()||HUNT?.onRoad()||rivals.fighting||fieldEventActive(f))return;
+  const s=reply||errands.inspectStep(f,P.x/T,P.y/T,clock.day,a);
+  if(!s)return;
+  const focus=errands.sites[s.at];
+  P.angle=Math.atan2(focus.z-1-P.y/T,focus.x-P.x/T);
+  P.face=faceAngle(P.angle);
+  releaseControls();keeperOpen=true;paused=true;sfx('page');
+  const end=()=>{
+    keeperOpen=false;releaseControls();paused=overlayOpen();resetTiming();
+    useMoreT=0;renderUsePrompt();renderQuest();
+  };
+  const commit=key=>{
+    if(saveSuspended||!keeperOpen||f!==P.stats.lostForest||P.dead||FLOOR!==1)return;
+    const result=errands.chooseStep(f,P.x/T,P.y/T,clock.day,a,key);
+    if(!result)return;
+    let reward='';
+    if(result.gift){
+      const [item,n]=result.gift;
+      give(item,n,P.x,P.y-14,true);
+      reward=n+' '+ITEM_NAMES[item]+' · '+result.xp+' XP';
+    }
+    if(result.xp)gainXP(result.xp);
+    const m=markOf(),own=m?.field==='roadStory'&&m.story===a.roadStory;
+    if(own)applyMark(roadMark(a.roadStory)||null);
+    sfx(result.sound);
+    save(true);
+    return {...result,reward,following:own&&!result.next.done,hasPin:!!m};
+  };
+  try{
+    readStory(a,s,commit,()=>{
+      const pin=roadMark(a.roadStory);
+      if(pin&&f===P.stats.lostForest&&!saveSuspended){setMark(pin);sfx('page')}
+    },end);
+  }catch(e){end();throw e}
 }
 function nearbyLamp(){
   const f=P.stats.lostForest;
@@ -4135,6 +4180,14 @@ function useAction() {
     if(useOk(a))return a;
   }
   { const lamp=nearbyLamp();
+    if(chapter?.away&&FLOOR===1&&!G3.indoor){
+      const offer=errands.roadOffers(chapter,P.x/T,P.y/T,clock.day,useOk);
+      // Keep a newly discovered lamp primary. The letter is available alongside it.
+      if(offer&&(offer.token||!useOk(lamp))&&roadsideHands()&&!HUNT?.onRoad()&&!rivals.fighting&&!fieldEventActive(chapter)){
+        const friend=P.stance&&petAction();
+        return useOk(friend)?friend:offer;
+      }
+    }
     if(useOk(lamp)){const friend=P.stance&&petAction();return useOk(friend)?friend:lamp} }
   { const stop=woodOffers().find(useOk);
     // Crouched beside your own companion, Care keeps the main button.
@@ -4321,6 +4374,7 @@ function use(a0) {
     save(true);renderUsePrompt();return;
   }
   if(a.west){openWestWatch(a.west);return}
+  if(a.roadStory){beginErrand(a);return}
   if(a.chatWith){if(chatNeighbor()?.chatWith===a.chatWith)chatWith(a.chatWith);return}
   if(a.bout){
     if(!rivals.fighting&&!['blade','twin','fist'].includes(wepId())){
@@ -4366,6 +4420,10 @@ function use(a0) {
     if(!woodOffers().some(o=>o.woods===a.woods))return;
     const result=workWoods(P.stats.lostForest,P.x/T,P.y/T,clock.day,a.woods,P.inv.berry||0);
     if(!result)return;
+    if(a.woods==='nell'){
+      beginErrand({roadStory:'mile'},{at:'yard',speaker:'Nell',line:result.line,actions:[]});
+      return;
+    }
     if(result.xp)gainXP(result.xp);
     if(result.cost){P.inv.berry-=result.cost;renderInv()}
     if(result.berries)give('berry',result.berries,P.x,P.y-14);
@@ -10163,14 +10221,15 @@ const J_PAGES = {
     const tr = id => `<button class="jpin ${P.stats.trackedQuest === id ? 'on' : ''}" data-jtrack="${id}" aria-label="Follow with the arrow">➤</button>`;
     if(exploringEclipse()){
       const accepted=activeQuests();
-      let h=roadWatchPage()+recipeCard();
+      const f=P.stats.lostForest;
+      let h=roadWatchPage()+(errands.ready(f)?storyPages(f,clock.day,markOf(),FLOOR===1&&!G3.indoor,jesc):'')+recipeCard();
       if(grave)h+=`<button class="recipeLink" data-recover>Recover materials · ${mapMetres(dist(grave,P)/T)} m <b>Mark on map ›</b></button>`;
       h+='<h4 class="jsec">Promises to keep</h4>';
       for(const q of accepted){
         const progress=nqProg(q);
         h+=row('◆',q.title,progress>=q.n?'Return to '+cast.get(q.from).name:requestHint(q),progress,q.n,tr(q.id));
       }
-      if(!accepted.length)h+='<p class="jempty">No promises yet. Your place in the story is safe.</p>';
+      if(!accepted.length)h+='<p class="jempty">No other requests. Your place in the story is safe.</p>';
       if(FLOOR===1){
         const visited=world.sites.filter(o=>P.stats.roadVisits?.[o.id]!=null).length;
         if(world.sites.length)h+=`<article class="jentry"><h3>Wayside stores · ${visited} / ${world.sites.length}</h3><p>Look for supplies by the doors along the coast. Each new stop earns 15 XP. The baskets fill again each day.</p></article>`;
@@ -10234,7 +10293,9 @@ function renderJournal() {
   const early=!!earlyTrail(P.stats.lostForest);
   $('#journal').classList.toggle('earlyTrail',early);
   const b = $('#jBody'), y = b.scrollTop;
-  b.innerHTML = J_PAGES[jTab]();
+  const forest=P.stats.lostForest;
+  const savedStories=jTab==='tasks'&&!exploringEclipse()&&forest?.errands&&woodWorld(forest);
+  b.innerHTML = J_PAGES[jTab]()+(savedStories?storyPages(forest,clock.day,null,false,jesc):'');
   if(jTab==='story'&&early){
     const card=b.querySelector('.winterSupplies');
     if(card)updateProvisionCard(card,P);
@@ -10363,6 +10424,16 @@ $('#journal').addEventListener('click', e => { const t = e.target;
   if(t.closest('[data-watch-road]')&&raid?.watch){
     const shelter=t.closest('[data-watch-road]').dataset.watchRoad==='door';
     fieldRoute(shelter?raid.door:raid.at,shelter?watch.location(raid.watch.id):'Hold the road','roadWatch');return;
+  }
+  const story=t.closest('[data-road-mark]');
+  if(story&&exploringEclipse()){
+    const pin=roadMark(story.dataset.roadMark),m=markOf();
+    if(pin){
+      const clear=m?.field==='roadStory'&&m.story===pin.story;
+      setMark(clear?null:pin);
+      closeJournal();toast(clear?'Pin removed':'Marked · '+pin.label);
+    }
+    return;
   }
   const store=t.closest('[data-store-road]');
   if(store&&exploringEclipse()&&FLOOR===1){
@@ -10704,7 +10775,7 @@ function renderUsePrompt(){
   if ((useMoreT -= 1) <= 0) { useMoreT = 12; const M = curUse && curUse.k !== 'Eat' && !P.dead ? useMore(curUse) : [], key = (M[0]?.skiff?'skiff':'')+M.map(useKey).join('~'); useMoreL = M;
     if (key !== useMoreK) { useMoreK = key; const el = $('#useMore'); el.classList.toggle('skiff',!!M[0]?.skiff); el.innerHTML = M.map((m,i)=>{
       const L=useLabel(m),memory=optionalMemory(m);
-      return `<button data-um="${i}"${memory?' class="storyMemory"':''} aria-label="${memory?'Optional memory. ':''}${L[0]}${L[1] ? ': ' + L[1] : ''}"><i>${svgI(L[2])}</i><b>${L[0]}</b>${L[1] ? `<small>${L[1]}</small>` : ''}</button>`; }).join(''); el.classList.toggle('on', M.length > 0); } }
+      return `<button data-um="${i}"${memory?' class="storyMemory"':m.roadStory||m.woods==='nell'?' class="roadOption"':''} aria-label="${memory?'Optional memory. ':''}${L[0]}${L[1] ? ': ' + L[1] : ''}"><i>${svgI(L[2])}</i><b>${L[0]}</b>${L[1] ? `<small>${L[1]}</small>` : ''}</button>`; }).join(''); el.classList.toggle('on', M.length > 0); } }
 }
 // These nodes live in play.html for the lifetime of the game. Dynamic
 // panels and replaced button contents are still resolved when needed.
@@ -10943,6 +11014,7 @@ function useLabel(a) {
   if(a.aisle)return [a.k,a.sub,'door'];
   if(a.west||a.alarm)return [a.k,a.sub,'bell'];
   if(a.winter)return [a.k,a.sub,a.sub.startsWith('Ring')?'bell':'hand'];
+  if(a.roadStory)return [a.k,a.sub,'book'];
   if(a.chatWith)return [a.k,a.sub,'talk'];
   if(a.bout)return [a.k,a.sub,'sword'];
   if(a.lampId)return [a.k,a.sub,a.k==='Recall'?'book':'flame'];
@@ -12428,7 +12500,12 @@ function mapRoute(dt) {
     MAP.route=MAP.goal=null;
     return; // Only walking over the bag clears this pin.
   }
-  if (!m.quest && !m.job && Math.hypot(px - m.x, py - m.y) < 2.2) { setMark(null); if(m.field!=='storyRoad')toast(m.label ? `Arrived: ${m.label}` : 'Marker reached'); sfx('quest'); return; }
+  // Stay pinned until the letter is answered. Stop pathfinding within reach.
+  if(m.field==='roadStory'&&Math.hypot(px-m.x,py-m.y)<=errands.reach){
+    MAP.route=MAP.goal=null;
+    return;
+  }
+  if (!m.quest && !m.job && m.field!=='roadStory' && Math.hypot(px - m.x, py - m.y) < 2.2) { setMark(null); if(m.field!=='storyRoad')toast(m.label ? `Arrived: ${m.label}` : 'Marker reached'); sfx('quest'); return; }
   const mode = mobility();
   if (MAP.mode !== mode) { MAP.mode = mode; MAP.profile = null; gpsKey=''; gpsT=0; MAP.route = null; MAP.routeAt = null; MAP.routeT = 0; }
   if (directMode(mode)) { MAP.route=[[px,py],[m.x,m.y]]; MAP.goal={...m,floor:FLOOR}; return; }
@@ -15738,6 +15815,8 @@ const G3 = {
   },
   get visitPanel(){
     if(!keeperOpen)return null;
+    const reader=document.getElementById('roadReader');
+    if(reader?.open)return reader;
     const book=document.getElementById('keeperBook');
     return book?.dataset.visitor ? book : document.getElementById('betweenBells');
   },
@@ -15838,6 +15917,7 @@ const G3 = {
       }
     }
     const visit=this.visitPanel;
+    if(visit?.id==='roadReader')return errands.roadShot(visit,(performance.now()-visit.pageStart)/1000,innerWidth>gameHeight,this.gentle);
     if(visit&&!this.watchman&&!STUDIO&&!globalThis.__camOverride){
       const station=visit.station||keepers[visit.dataset.visitor];
       const {x,z,id}=station;

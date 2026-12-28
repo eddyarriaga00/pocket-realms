@@ -286,6 +286,21 @@ function buildMarker(site,height,glow,texture){
     weatherSurface(bronze,texture);
     root.add(frame,bronze);
   }
+  // Build only after a bell has been hung, and release it with the site.
+  let clay;
+  function hangBell(){
+    const pass=site.id==='bell';
+    const x=pass?-.59:0,y=pass?2.07:1.57,z=pass?.39:-.035;
+    k.add(k.cube,cut,x,y,z,.047,.043,.22);
+    k.beam(rope,x,y,z+.084,x,y-.241,z+.084,.022);
+    k.add(k.rock,0xde6737,x,y-.342,z+.084,.211,.263,.211);
+    k.add(k.log,copper,x,y-.422,z+.084,.242,.071,.242);
+    k.add(k.log,linen,x,y-.397,z+.084,.246,.019,.246);
+    k.add(k.rock,brass,x,y-.479,z+.084,.078,.088,.078);
+    clay=k.finish('The answering bell');
+    if(texture)weatherSurface(clay,texture);
+    root.add(clay);
+  }
   let glass;
   if(open){
     for(let i=-2;i<=2;i++){
@@ -307,7 +322,10 @@ function buildMarker(site,height,glow,texture){
   let last,litAt=-10;
   return {
     root,
-    tick(lit,t,lightAt){
+    tick(lit,t,lightAt,story){
+      const hung=site.id==='hearth'&&story==='home'||site.id==='bell'&&story==='pair';
+      if(hung&&!clay)hangBell();
+      if(clay)clay.visible=hung;
       if(last===false&&lit&&t>0)litAt=t;
       if(last!==lit){
         last=lit;
@@ -331,6 +349,7 @@ function buildMarker(site,height,glow,texture){
     dispose(){
       root.removeFromParent();
       for(const mesh of [root,glass]){mesh.geometry.dispose();mesh.material.dispose()}
+      clay?.geometry.dispose();
       frame?.geometry.dispose();
       bronze?.geometry.dispose();
       halo?.material.dispose();
@@ -356,7 +375,7 @@ export function streamLamps(scene,height,glow,swatch){
         item=buildMarker(site,height,glow,swatch?.('lichen'));
         scene.add(item.root);active.set(site,item);
       }
-      if(item)item.tick(lampLit(chapter,site.id),t,lightAt);
+      if(item)item.tick(lampLit(chapter,site.id),t,lightAt,chapter?.errands?.bell);
     }
   };
 }

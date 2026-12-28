@@ -1,3 +1,4 @@
+import {roadTalk} from './road-stories.js';
 import {account,confidence,parcelOffer,trusted} from './ward-memory.js';
 import {bond,greeting as recall,invitation} from './arlen-bonds.js';
 import {confidences} from './confidences.js';
@@ -66,7 +67,7 @@ function roomLines(name,house){
   if(house?.family&&name==='Elias')return ['Come warm your hands. You can tell me while the pot’s on.','My hands are warm again. How about yours?'];
   if(house?.recovery&&name==='Elena')return ['Hold the cup with both hands. It’s still hot.','I’ll rest when that leg stops hurting him.'];
 }
-export function conversation(f,name,greeting,house){
+export function conversation(f,name,greeting,house,day){
   const v=voices.get(name);
   if(!v)throw Error('Unknown speaker');
   if(!record(f.conversations))f.conversations={};
@@ -227,6 +228,10 @@ export function conversation(f,name,greeting,house){
         }));
       }
     }
+    if(page==='home'&&(!prior?.resolved||prior.favor)){
+      const memory=roadTalk(f,name,day);
+      if(memory)options.unshift(choice(memory[0],()=>{line=memory[1];page='follow'}));
+    }
     const path=bond(f,name);
     const relation=path==='race'?'Friendly rivals':path==='study'?'Study partners':path?'Kept your word':familiar&&count<3?'Trusted':rank;
     return {text,options,rank:prior?.resolved?(prior.favor?'In your corner':'Keeping a distance'):relation};
@@ -234,8 +239,8 @@ export function conversation(f,name,greeting,house){
   return view;
 }
 
-export function openConversation(f,name,greeting,done,checkpoint,house){
-  const view=conversation(f,name,greeting,house);
+export function openConversation(f,name,greeting,done,checkpoint,house,day){
+  const view=conversation(f,name,greeting,house,day);
   const d=document.createElement('dialog');
   d.id='fireside';d.setAttribute('aria-labelledby','firesideName');
   d.innerHTML=`<style>

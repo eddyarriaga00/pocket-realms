@@ -268,11 +268,16 @@ export function meadowScenery(ground,glowTex,frost){
   swarm.position.set(h.x,base+.56,h.z);
   swarm.boundingSphere=new T.Sphere(new T.Vector3(),2.6);
   const matrix=new T.Matrix4();root.add(swarm);
+  add(log,0xe4b890,.734,.742,.083,.186,.181,.186);
+  add(log,0x81adc4,.734,.835,.083,.151,.009,.151);
+  add(k.loop,0xe4b890,.834,.753,.083,.109,.116,.196);
+  const cleanCup=finish('The clean cup');shed.add(cleanCup);
   let lastTilt,tipped,previousDay,previousComb,paid,previousTime=-1;
   function update(P,f,t,gentle,day){
     const dx=P.x/16-439,dz=P.y/16-252;
     root.visible=!!f.campaign&&!f.done&&Math.abs(dx)<38&&Math.abs(dz)<36;
     if(!root.visible)return;
+    cleanCup.visible=f.errands?.thread==='shared'||f.errands?.thread==='rested';
     const m=f.meadow;
     if(tipped===undefined||previousDay!==day||previousComb!==m?.comb||paid!==m?.paid){
       const state=meadowState(f,day);

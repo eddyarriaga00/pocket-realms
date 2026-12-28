@@ -1,8 +1,9 @@
 // Three pockets of the forest, baked once in local space. One opaque batch
 // per site plus movable props, no per-object lights or additional textures.
 import * as T from 'three';
+import {ford} from '../eclipse/ford.js';
 import {workshop} from './meadow-stops.js';
-import {woodSites,woodState,woodWorld} from '../eclipse/woodland.js';
+import {woodSites,woodState,woodWorld,nellReply} from '../eclipse/woodland.js';
 import {woodPaths} from '../eclipse/woodland-layout.js';
 import {walkPoint} from '../eclipse/meadow-layout.js';
 
@@ -253,12 +254,66 @@ export function forestWaysides(terrain,glow,frost){
   const motes=new T.InstancedMesh(new T.OctahedronGeometry(.016),new T.MeshBasicMaterial({color:0xffdd9b}),12);
   const matrix=new T.Matrix4();
   motes.frustumCulled=false;root.add(motes);
+  // The two end posts stay in place even when the middle planks give way.
+  // Reuse the existing kit. No lamps, textures or scene searches per frame.
+  const keepsakes=new T.Group();
+  keepsakes.position.set(ford.x,terrain(ford.x*16,227.6*16),ford.z+1.45);
+  root.add(keepsakes);
+  for(const y of [.68,1.01])add(log,brass,1.22,y,.304,.228,.054,.228);
+  board(ash,1.22,1.119,.23,.05,.06,.243);
+  add(loop,brass,1.22,1.073,.313,.103,.135,.203);
+  add(log,0xffca4e,1.22,.85,.304,.17,.29,.17);
+  for(const dir of [-1,1])board(dark,1.22+.082*dir,.85,.361,.014,.29,.014);
+  const lowLamp=finish('Nell’s lamp');
+  const wool=0xffedcf;
+  for(let i=0;i<3;i++){
+    const y=.67+i*.125;
+    board(wool,1.22,y,0,.361,.051,.356);
+    add(rock,wool,1.22,y,.197,.106,.104,.076);
+    for(const dir of [-1,1])beam(wool,1.22,y,.194,1.22+dir*.119,y-.094,.215,.035,cube);
+  }
+  const knots=finish('Nell’s knots');
+  beam(rope,-1.22,1.157,.105,-1.22,.94,.228,.032);
+  add(rock,pine,-1.22,.864,.231,.254,.308,.228);
+  for(const x of [-1.27,-1.17])add(rock,dark,x,.901,.329,.034,.039,.034);
+  board(rust,-1.22,.817,.331,.083,.016,.024);
+  add(log,cream,-1.22,.73,.23,.167,.032,.153);
+  const cork=finish('The watcher’s float');
+  keepsakes.add(lowLamp,knots,cork);
+  function notice(names){
+    for(let page=0;page<=(names?1:0);page++){
+      const x=-1.31+page*.279,z=-.075+page*.021;
+      board(0xf9d598,x,1.17,z,.327,.426,.017);
+      for(let i=0;i<(page?6:3);i++)board(dark,x,1.307-i*.052,z+.011,.209-.014*(i%3),.013,.009);
+      add(log,ash,x,1.351,z+.012,.031,.023,.031,Math.PI/2);
+      if(!page){
+        add(log,rust,x,1.073,z+.024,.131,.016,.131,Math.PI/2);
+        board(cream,x,1.073,z+.036,.049,.049,.009,0,0,.785);
+      }
+    }
+    const paper=finish(names?'The public ledger':'The free-road seal');
+    bend.add(paper);return paper;
+  }
+  const full=notice(true),seal=notice(false);
+  board(0xffdfaa,-.9,1.353,.306,.369,.331,.014,0,0,.095);
+  for(let i=0;i<3;i++)board(dark,-.9,1.42-i*.063,.319,.205-.032*i,.012,.009,0,0,.095);
+  add(log,rust,-.9,1.502,.317,.046,.027,.046,1.571);
+  beam(rope,-.9,1.52,.315,-.92,1.65,.41,.025);
+  const reply=finish('Nell’s note');yard.add(reply);
   const sites=[yard,bend,camp];
   let previous,oldDay,lower,flight=0,near=false;
   function update(P,f,t,dt,gentle,day){
     const px=P.x/16,pz=P.y/16;
     root.visible=woodWorld(f)&&Math.abs(px-441)<32&&Math.abs(pz-220)<42;
     if(!root.visible)return;
+    const trail=f.errands;
+    reply.visible=!!nellReply(f,day);
+    keepsakes.visible=!!trail;
+    lowLamp.visible=trail?.mile==='lamp'||trail?.mile==='warm';
+    knots.visible=trail?.mile==='knots'||trail?.mile==='wool';
+    cork.visible=trail?.thread==='tied'||trail?.thread==='kept';
+    full.visible=trail?.ledger==='exposed';
+    seal.visible=trail?.ledger==='shielded';
     if(lower==null||previous!==(f.woods||null)||oldDay!==day){
       previous=f.woods||null;oldDay=day;
       const state=woodState(f);
