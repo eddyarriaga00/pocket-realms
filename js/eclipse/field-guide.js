@@ -123,7 +123,7 @@ function wardTip(f){
       return s.guyRope||f.dawn.trust?.Daniel?roof:coil;
     case 10:return s.linen?
       ['Fresh sheets','The basket goes to Elena. Stand by the infirmary’s white cross until Deliver appears.']:
-      ['The linen basket','Amelia and the basket are between the washhouse and the well. Choose Sort, then answer her before you carry it.'];
+      ['The linen basket','Meet Amelia in the street north of the well. Choose Sort to check the blue stitches together.'];
     case 11:return ['Water for medicine','From the infirmary, the well is southwest. Stand beside it and choose Draw to fill the pitcher.'];
     case 12:return ['The full pitcher','From the well, the infirmary is northeast. Choose Pour at its white cross.'];
     case 13:if(s.safeRoad&&!s.cuffs)return ['Coat fitting','Lily is outside the washhouse. Choose Fit, then decide whether Elias’s green stitches stay showing.'];

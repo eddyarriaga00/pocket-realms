@@ -161,6 +161,7 @@ export function makeLaundry(parent,person,{Leo,Amelia,Elena,Patient},ground,TS){
 export function walkingPitcher(scene){
   const jug=laundryProp('jug');
   jug.name='Water for the infirmary';
+  jug.material.userData.keepOpaque=true;
   scene.add(jug);
   const right=gripFrame(.47,-.25,.85,1,0,0),left=gripFrame(-.47,-.25,.85,-1,0,0);
   const q=new T.Quaternion(),point=new T.Vector3(),pole=new T.Vector3();
@@ -180,6 +181,74 @@ export function walkingPitcher(scene){
     jug.position.set(0,-.106+step,.175).applyQuaternion(jug.quaternion).add(a.lerp(b,.5));
     hand(ch,'R',-1,right);
     hand(ch,'L',1,left);
+  }};
+}
+
+// The same load on the street. One handle each while the pair walk together.
+// Otherwise Amelia keeps it, hugged against her with a hand under each side:
+// the handles are too far apart for one child to take both.
+export function walkingBasket(scene){
+  const basket=laundryProp('basket');
+  // A carried prop crosses the lens-to-hero line as Amelia passes behind.
+  basket.material.userData.keepOpaque=true;
+  basket.scale.setScalar(1.89);basket.visible=false;
+  scene.add(basket);
+  const solo={L:gripFrame(-.47,-.25,.85,-1,0,0),R:gripFrame(.47,-.25,.85,1,0,0)};
+  const held=gripFrame(.8,-.51,0,0,1,0),sides=['L','R'];
+  const rel=new T.Vector3(),at=new T.Vector3(),aim=new T.Vector3(),point=new T.Vector3();
+  const pole=new T.Vector3(),frame=new T.Quaternion(),turn=new T.Quaternion();
+  const up=new T.Vector3(0,1,0);
+  let share=0,last=-1;
+  // Fingers point from the carrier toward the basket, elbow down and out.
+  function handle(ch,side,dx,dz,weight){
+    frame.setFromAxisAngle(up,Math.atan2(-dz,dx)).multiply(held);
+    holdAt(ch,side,point,frame,pole.set(-dx,-2,-dz),weight,.65);
+  }
+  return {basket,carry(sister,hero,dt,tick,calm){
+    basket.visible=sister.root.visible;
+    if(!basket.visible)return;
+    const fresh=last!==tick-1;last=tick;
+    const a=sister.root.position,yaw=sister.root.rotation.y;
+    if(hero)rel.subVectors(hero.root.position,a).multiplyScalar(.5);
+    else if(fresh)rel.set(0,0,0);
+    const want=hero?1:0;
+    share=fresh?want:share+(want-share)*Math.min(1,dt*6);
+    // Finish the blend. Otherwise the released hand keeps solving IK for a
+    // nearly zero weight every frame after the first interruption.
+    if(Math.abs(want-share)<.001)share=want;
+    const step=calm?0:.008*Math.sin((sister.stridePhase||0)*4*Math.PI);
+    at.set(Math.sin(yaw)*.43,.77,Math.cos(yaw)*.43).add(a);
+    aim.copy(a).add(rel);aim.y+=.62;
+    // Slightly ahead of the hips, clear of the walking arm swing.
+    if(hero){
+      aim.x+=.05*Math.sin(hero.root.rotation.y);
+      aim.z+=.05*Math.cos(hero.root.rotation.y);
+    }
+    at.lerp(aim,share);at.y+=step;
+    basket.position.copy(at);
+    // The two handles are alike, so take the shorter half turn between carries.
+    const across=rel.x||rel.z?Math.atan2(rel.z,-rel.x):yaw;
+    const swing=across-yaw;
+    basket.rotation.y=yaw+(swing-Math.PI*Math.round(swing/Math.PI))*share;
+    // Amelia's hand nearest the child moves to the handle; the other lets go.
+    const inner=rel.x*Math.cos(yaw)-rel.z*Math.sin(yaw)>0?'L':'R';
+    turn.setFromAxisAngle(up,yaw);
+    const d=Math.hypot(rel.x,rel.z)||1,dx=rel.x/d,dz=rel.z/d;
+    for(const side of sides){
+      const near=side===inner?share:0,weight=side===inner?1:1-share;
+      if(weight<=0)continue;
+      point.set(side==='L'?.24:-.24,-.15,-.21).applyQuaternion(turn).add(at);
+      aim.set(-dx*.359,0,-dz*.359).add(at);
+      point.lerp(aim,near);
+      if(near>.5)handle(sister,side,dx,dz,1);
+      else holdAt(sister,side,point,frame.multiplyQuaternions(turn,solo[side]),
+        pole.set(side==='L'?.6:-.6,-1,-.14).applyQuaternion(turn),weight,.5);
+    }
+    if(!hero)return;
+    const turnHero=hero.root.rotation.y;
+    const side=rel.x*Math.cos(turnHero)-rel.z*Math.sin(turnHero)>0?'R':'L';
+    point.set(dx*.359,0,dz*.359).add(at);
+    handle(hero,side,-dx,-dz,share);
   }};
 }
 

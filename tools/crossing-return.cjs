@@ -45,8 +45,8 @@ const assert=require('node:assert/strict');
     // Held escorts wait at the return point, before and after each interlude.
     for(const [name,step,seen,names,label,at,spots,formation] of [
       ['heldLamp',8,{},['Daniel','Elena'],'the lamp by the birches',[440.4,210.5],[[.7,-.49],[1.22,-.13]],[[-.32,.73],[1.12,.73]]],
-      ['heldLinen',10,{safeRoad:true},['Amelia'],'the linen basket north of the well',[416.6,199.7],[[-1.2,.5]],[[-.79,-.68]]],
-      ['heldDelivery',10,{safeRoad:true,linen:'bridge'},['Amelia'],'the infirmary’s white cross',[418.5,202.5],[[-1.2,.5]],[[-.79,-.68]]],
+      ['heldLinen',10,{safeRoad:true},['Amelia'],'the linen basket north of the well',[416.6,199.7],[[-1.2,.5]],[[.87,-.571]]],
+      ['heldDelivery',10,{safeRoad:true,linen:'bridge'},['Amelia'],'the infirmary’s white cross',[418.5,202.5],[[-1.2,.5]],[[-.31,-1.27]]],
       ['heldWater',12,{safeRoad:true,linen:'bridge'},['Leo'],'the infirmary’s white cross',[418.5,202.5],[[-.9,.8]],[[-.79,.73]]],
     ]){
       if(process.argv[2]&&!process.argv.slice(2).includes(name))continue;

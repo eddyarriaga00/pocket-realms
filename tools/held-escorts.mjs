@@ -8,6 +8,7 @@ const cut=(from,to)=>src.slice(src.indexOf(from),src.indexOf(to));
 const load=new Function(`const TS=16,daniel={name:'Daniel',height:1},elena={name:'Elena',height:1},amelia={name:'Amelia',height:1},leo={name:'Leo',height:1};
   const ford={x:440.5,z:224},G={},busy=false,escortWalk=null,sisterWalk=null,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
   const T={MathUtils:{smoothstep:()=>0}},schoolBeat=()=>null;
+  let linenSister,linenShare;const handsFree=()=>true;
   let frame=0,escortFrame=-1,escortX,escortY,lampEscort,drawn,view;
   const inShot=(x,y)=>Math.hypot(x-view.x,y-view.y)<12*TS;
   const person=(actor,look,x,y)=>{if(!inShot(x,y))return null;drawn.push([x/TS,y/TS]);return {ch:null}};

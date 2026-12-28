@@ -9932,6 +9932,8 @@ function drawPeople(){
       // A sideways tag at the rail labels the horse beside Elias.
       // Wait for headroom instead while he is leading the lantern walk.
       if(e.name==='Elias'&&childActive()&&childBeat()?.lantern)continue;
+      // The alternate position sits on the linen and the child's face.
+      if(e.name==='Amelia'&&duoColumn(P.stats.lostForest)&&P.stats.lostForest.step===10)continue;
       // The quest card can cover the space above a seated speaker.
       const side=ax<W/2?1:-1;
       x+=side*(c.half+23*D);y+=h+18*D;
