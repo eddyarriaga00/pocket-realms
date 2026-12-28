@@ -85,6 +85,7 @@ import {bundleLook} from './bundle-layout.js';
 import {flintKit} from './flint.js';
 import {palmWorld} from './grip.js';
 import {sill,sillHands,keeperReply,keeperHands} from './sill-farewell.js';
+import {makePorch} from './porch.js';
 import {sealVigil,sealFacing,sealWindow} from './seal-vigil.js';
 import { reach, fist, plant, stepOnto, turnHand, gripFrame, holdAt } from './pose.js';
 import { loadCharacters, makeCharacter, nonPlayerLook, weaponModel, animate, swing, punch, flinch, GRAD, patchAnime, patchValleyTrees, patchFade, CAMFADE, CAMFADE_B, CAMHERO, TREE_FOCUS, HAIR_T } from './character.js';
@@ -4407,6 +4408,7 @@ export async function createR3D(G) {
       if(active)lessonStep.position.set(440.55,gy(440.55*TS,203.42*TS),203.42);
     }
   }
+  let porch=null,porchKeeper=null;
   let keeperZ=202.2,homeWalk,walkingChapter,lampHand,longRoad=null,lampLace=null;
   // The animal in the shot never enters the enemy list. Skipping, restoring
   // or finishing a choice leaves the one real wolf to the encounter script.
@@ -4697,6 +4699,11 @@ export async function createR3D(G) {
   function chapterCast(P,dt,t,witness,busy){
     lampEscort=null;
     lampHand=null;
+    // Before any early return, so leaving childhood always lets go.
+    const seatedPair=!!(frameChild?.eliasSit&&frameChild.elias&&P.sit?.step&&!G.indoor);
+    if(seatedPair&&frameChild.porch)porch??=makePorch(scene);
+    porch?.follow(seatedPair,frameChild?.porch,dt,G.gentle);
+    porchKeeper=null;
     if(lampLace){lampLace.root.visible=false;lampLace.tie.visible=false;lampLace.lantern=0}
     const seat=FL===1&&!G.indoor&&frameChild?.lace;
     if(seat){
@@ -4791,7 +4798,7 @@ export async function createR3D(G) {
             height:elias.height,always:true,still:true,snap:6,kneel:u,
             pitch:.11*u,alt:-.29*u,talk:true,chore:{work:'lantern',beat:t}
           });
-        }else person(elias,elias.look,x,y,c.eliasSit?0:null,dt,{idleYaw:keeperPet&&thanks>=1.5?Math.atan2(keeperPet.pose.x*TS-x,keeperPet.pose.z*TS-y):Math.atan2(P.x-x,P.y-y),snap:6,height:elias.height,seated:!!c.eliasSit,still:!!c.eliasSit,alt:c.eliasSit?STEP_SIT:0,always:true,house:!!c.indoors,chore:thanks<1.5?{work:'thanks',beat:thanks}:keeperPet?{work:'petWelcome',beat:t}:c.waveHome>0&&c.waveHome<=1.8?{work:'greet',beat:1.8-c.waveHome}:c.lantern&&!c.eliasSit?{work:'lantern',beat:t}:null});
+        }else porchKeeper=person(elias,elias.look,x,y,c.eliasSit?0:null,dt,{look:porch?.on?lookPoint.set(P.x/TS,gy(P.x,P.y)+.72,P.y/TS):null,idleYaw:keeperPet&&thanks>=1.5?Math.atan2(keeperPet.pose.x*TS-x,keeperPet.pose.z*TS-y):Math.atan2(P.x-x,P.y-y),snap:6,height:elias.height,seated:!!c.eliasSit,still:!!c.eliasSit,alt:c.eliasSit?STEP_SIT:0,always:true,house:!!c.indoors,chore:thanks<1.5?{work:'thanks',beat:thanks}:keeperPet?{work:'petWelcome',beat:t}:c.waveHome>0&&c.waveHome<=1.8?{work:'greet',beat:1.8-c.waveHome}:c.lantern&&!c.eliasSit?{work:'lantern',beat:t}:null});
         if(c.lantern&&!c.eliasSit&&!c.indoors){
           const keeper=chars.get(elias)?.ch;
           if(keeper?.root.visible)lampHand=keeper.bones['DEF-handL'];
@@ -5213,7 +5220,9 @@ export async function createR3D(G) {
       collegeShot?.action==='arrival'?wardArrival.play(collegeShot,P,pl,dt):
       cartScene?walkWest(P,pl,dt,collegeShot):
       collegeShot?.action==='steady'?steadyDaniel(P,pl,dt,collegeShot):bandaging?tendDaniel(P,pl,dt,collegeShot):person(P, pl, ferry?shoreMark.x*TS:stitches?branchMark.x*TS:heroX+Math.sin(helm)*seat, ferry?shoreMark.z*TS:stitches?branchMark.z*TS:heroY+Math.cos(helm)*seat, counter&&!P.moving?counter.face:lampEscort&&!P.moving?Math.PI:ferry?shoreYaw:stitches?(collegeShot.gesture?T.MathUtils.lerp(Math.PI/2-branchFace,Math.PI/2-shoreFace,collegeShot.clothBeat.turn):2.35):art?Math.PI/2-art.a:firstBlade?Math.PI:Mo&&mu<.95?rideYaw-Math.PI/2*Math.min(1,Math.max(0,(.92-mu)/.24)):witness?Math.PI-.95*turnHome:waitingAtLamp?Math.atan2(440.5-P.x/TS,202.1-P.y/TS):knocking||vault||cedar||brace?Math.PI:G.started ? (touch?Math.atan2(touch.pose.x-P.x/TS,touch.pose.z-P.y/TS):facing && !P.car ? Math.atan2(facing.x - F.x, facing.y - F.y) : rideBoard ? Math.PI + .72 - rideBoard.head + (rideBoard.trick && rideBoard.trick.k === 'spin' ? rideBoard.trick.u * Math.PI * 3 : 0) : Math.PI / 2 - P.angle) : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, {
-      look:G.teaWalk?heroLook.set(439.5,gy(P.x,P.y)+.69,210.98):G.branchWalk?heroLook.set(462.23,(marker?.tree.position.y??gy(P.x,P.y))+1.12,209.64):G.shoreWalk?heroLook.set(473.14,gy(P.x,P.y)+.1,217.335):collegeShot?.action==='packWalk'?null:G.springWalk?heroLook.set(443.18,gy(P.x,P.y)+.3,213.2):knocking?heroLook.set(room.x+sill.x,WL+.04+sill.top,room.y):shot?.action==='welcomeHome'&&frameChild?.elias?
+      look:porch?.on?porch.choice==='light'?heroLook.set(P.x/TS+.1,gy(P.x,P.y)+.75,P.y/TS+6):
+        heroLook.set(frameChild.elias.x,gy(P.x,P.y)+.92,frameChild.elias.y):
+        G.teaWalk?heroLook.set(439.5,gy(P.x,P.y)+.69,210.98):G.branchWalk?heroLook.set(462.23,(marker?.tree.position.y??gy(P.x,P.y))+1.12,209.64):G.shoreWalk?heroLook.set(473.14,gy(P.x,P.y)+.1,217.335):collegeShot?.action==='packWalk'?null:G.springWalk?heroLook.set(443.18,gy(P.x,P.y)+.3,213.2):knocking?heroLook.set(room.x+sill.x,WL+.04+sill.top,room.y):shot?.action==='welcomeHome'&&frameChild?.elias?
         heroLook.set(frameChild.elias.x,gy(P.x,P.y)+1.36,frameChild.elias.y):
         shot?.action==='nightTale'&&frameChild?.elias?
         heroLook.set(frameChild.elias.x,gy(P.x,P.y)+.74+1.03*T.MathUtils.smoothstep(shot.lift,0,1),frameChild.elias.y):
@@ -5228,12 +5237,13 @@ export async function createR3D(G) {
         catchingJar?(frameChild.jar.t>2.7&&frameChild.jar.t<(frameChild.jar.dur||9)-.5&&api._jar?heroLook.set(P.x/TS+(api._jar.position.x-P.x/TS)*5,api._jar.position.y+.05,P.y/TS+(api._jar.position.z-P.y/TS)*5):null):facing&&!P.car&&!G.cine?heroLook.set(facing.x/TS,gy(facing.x,facing.y)+1.5*PS,facing.y/TS):!P.car&&!P.moving&&!G.cine&&!G.cut?passerby(F.x/TS,F.y/TS):null,
       aerial:P.dead?null:Mo&&mu>.14&&mu<=.72?'mount':(P.riding&&mu>.72)||(P.pk&&P.pk.mode==='fly'&&!P.pk.heli&&!P.pk.plane)?'ride':P.pk?.rock&&P.pk.top?null:P.pk?({glide:'hang',zip:'hang',plunge:'dive',climb:'climb'})[P.pk.mode]||null:null,
       boxing:wep==='fist'&&!busy&&!P.stance&&!(P.dashT>0)&&(G.roadRing?.joined&&!G.roadRing.done||G.fieldGuard),
-      art, weapon:stow?'fist':wep,weaponStep:atBell?0:opening?.step,unarmedScene:knocking||atHearth||carryingWater||busy&&!bladeShot,
+      art, weapon:stow?'fist':wep,weaponStep:atBell?0:opening?.step,unarmedScene:porch?.on||knocking||atHearth||carryingWater||busy&&!bladeShot,
       listening:listening||!!speaker, skating:rideBoard, rainshade:equipped.umbrella, dash:P.dashT>0&&!P.car&&!P.riding&&!rideBoard, grip:!!(P.car&&(P.car.bike||P.car.cart||P.car.boat&&!P.car.skiff)), seated:cartOn||(P.sit?.settle??!!P.sit),
       chore:shot?.action==='welcomeHome'&&!shot.reply?{work:'invite',beat:shot.elapsed}:counter&&!P.moving?{work:'echoCounter',beat:counter.counterTime,arm:counter.arm}:cedar?{work:'cedar',beat:cedar}:brace?{work:'hunterGuard',beat:danger==='rise'?cl01((hunt.t-1.4)*1.45):miss?guard12:danger==='cut'?1:-recoil}:firstBlade?firstBlade:quietCord?{work:'keepThread',beat:0}:witness?{work:'keepThread',beat:witness.t}:claw?{work:'breakGrip',beat:claw.t}:vault?{work:'sillBrace',beat:vault}:knock!=null?{work:'knock',beat:knock}:touch?{work:'petReach',beat:2.4-touch.response,standingPat}:(G.birchSignal||waitingAtLamp)?{work:'birchPull',beat:G.birchSignal?.t??.55}:frameChild?.asElias&&!frameChild.noBaby?{work:'cradle',beat:frameChild.hearth?.visibleTime??t,hearth:frameChild.hearth,rock:frameChild.rock,sheltered:frameChild.indoors}:frameChild?.jar?{work:'jar',beat:t,wave:frameChild.waveHome>1.8}:firstToll?tollPose:practice?{work:'pullLine',beat:practice.pullAt==null?-1:practice.time-practice.pullAt}:carryPeel?{work:'carryPeel',beat:t}:null,
       brace:landing&&drop===1?{absorb:sillWeight(landing.t)}:miss,air: cedar>.24||!!vault || drop<1 || P.jT>0 && !P.dead && !P.car && !P.riding && !P.pk && !rideBoard && !G.onBus,
       jumpPhase: cedar?cl01((cedar-.24)/.76):drop<1?.59+.41*drop:vault?.08+.59*vault:P.jT>0 && P.jD>0 ? clamp(1-P.jT/P.jD) : 0,
       down: P.dead, settle: ferry&&!G.gentle&&G.shoreSurvey, lift: ferry?.075:P.riding ? mLift : cartOn ? .86 : bikeOn ? (drv && drv.bikeY || 0.3) : P.sit ? 0 : (cedar?hunt.lift/PS:P.jz||0) + (rideBoard ? .128+.075*rideBoard.manual : 0)+(wreck?.visible&&!G.indoor&&G.shoreSurvey?shoreLift(P.x/TS,P.y/TS):0), crouch: ferry || (!!touch&&!standingPat) || frameChild?.atStones || (!!Mo&&mu<=.14) || !!jarCrouch || bikeOn && !cartOn || !!(rideBoard && rideBoard.air) || !!(P.workout && P.workout.down) || (!knocking&&allowStance&&P.stance === 'crouch'), crawl: !knocking&&!ferry&&!stitches&&allowStance&&P.stance === 'crawl', pick: P.pickAt && !P.dead ? Math.min(1, (performance.now() - P.pickAt) / 800) : 0, pickAt: P.pickAt ? pickPt.set(P.pickX / TS, 0, P.pickY / TS) : null, jog: P.workout && P.workout.k === 'run' ? 1.5 + (P.workout.pace || 0) * 3.5 : 0, roll: bikeOn && drv ? drv.roll||0 : rideBoard ? -.24*rideBoard.manual : 0, pitch: cedar?.27*Math.sin(cedar*Math.PI):brace?-.12*recoil:vault ? -.33*Math.sin(vault*Math.PI) : bikeOn ? (cartOn ? 0 : 0.18) : rideBoard ? bank*.55 + rideBoard.settle*.08 : 0, alt: vault ? windowLift : drop<1 ? 1.26*(1-drop*drop) : P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.5 : 1.36) * PS : cartOn ? -.246 : P.sit ? (P.sit.step ? (frameChild?.stepLesson ? 0 : STEP_SIT) : -.2) : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: holdingCloth || !!G.teaWalk?.reach || !!room?.L?.morningTea || shot?.id==="wayside-offering" || knocking || !!landing || quietCord || !!P.sit || !!P.car || !!G.onBus || P.riding || P.dead || !!rideBoard || !!(P.pk && P.pk.mode === 'fly'), snap: counter?1000:holdingCloth || knocking || bikeOn || witness || claw ? 40 : rideBoard ? (rideBoard.trick && rideBoard.trick.k === 'spin' ? 1000 : 10) : 16, hide: shot?.bannerView || (!!G.inspect && !firstToll) || !!G.watchman || blink || (!!P.car && !bikeOn) || !!G.onBus, dance: G.photoPose === 'dance' || !!G.dancing, talk: G.photoPose === 'talk' || !!P.cutTalk || !!(claw&&(claw.t<1.59||claw.t>4.33&&claw.t<5.24)), cast: (!!G.casting && !P.riding) || !!G.burstCine || G.photoPose === 'cast' || !!(P.pk && P.pk.mode === 'zip') });
+    if(porch?.on&&me&&porchKeeper&&lessonStep?.visible)porch.apply(me.ch,porchKeeper.ch,lessonStep.position.y+.33);
     if(knocking&&me)sillHands(me.ch,{x:room.x,y:WL+.04,z:room.y},home.knockAt==null?null:home.knockAt-home.farewellTime,G.gentle,home.replySpan!=null);
     if(shot?.spread&&me)(api._bundle??=carryBundle(scene)).show(me.ch,shot);
     else if(collegeShot?.action==='packWalk'&&collegeShot.bench){
@@ -7803,8 +7813,8 @@ export async function createR3D(G) {
       // Keep the warm side of the face readable even as the camera retreats.
       partingLight.position.set(px+.7,gy(P.x,P.y)+storyCamera.lift+1.12,storyCamera.at.y+.89);
       partingLight.intensity=storyCamera.rim;
-    }else if(storyCamera?.id==='cine-cradle'||storyCamera?.id==='cine-echo'||storyCamera?.id==='birch-wrist'){
-      const key=partingLight.position,side=storyCamera.id==='cine-echo'?.72:-.21;
+    }else if(storyCamera?.id==='cine-cradle'||storyCamera?.id==='cine-echo'||storyCamera?.id==='cine-glance'||storyCamera?.id==='birch-wrist'){
+      const key=partingLight.position,side=storyCamera.id==='cine-glance'?-.85:storyCamera.id==='cine-echo'?.72:-.21;
       key.copy(tgt).lerp(camera.position,.61);
       key.x+=Math.cos(yaw)*side;key.z-=Math.sin(yaw)*side;
       key.y+=.34;
@@ -7821,6 +7831,10 @@ export async function createR3D(G) {
       key.y=tgt.y+(inside?.38:.29);
       key.x+=inside?.34:-.31;
       partingLight.intensity=inside?1.68:storyCamera.quietCord!=null?1.28:storyCamera.dist<1.3?2.25:5.4;
+    }else if(heroFill&&storyCamera?.action==='porch'){
+      heroFill.position.copy(tgt).lerp(camera.position,.62);
+      heroFill.position.x-=.48;heroFill.position.y+=.26;
+      heroFill.intensity=3.52;
     }else if(heroFill&&storyCamera?.post!=null){
       heroFill.position.copy(tgt).lerp(camera.position,.54);
       heroFill.position.y+=.37;

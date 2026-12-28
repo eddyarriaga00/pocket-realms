@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {storyMood} from '../js/r3d/story-mood.js';
 import {CHILD} from '../js/eclipse/childhood.js';
-import {advanceStoryClock,solarTime} from '../js/eclipse/calendar.js';
+import {crossingNight,advanceStoryClock,solarTime} from '../js/eclipse/calendar.js';
 
 const chapter={campaign:true,edition:1,step:0,child:{beat:0}};
 const at=(time,extra={})=>storyMood({chapter,floor:1,time,...extra});
@@ -42,9 +42,11 @@ assert.ok(luma(at(.6,{rain:1}).cloud)<luma(at(.6).cloud)*.75,'rain still darkens
 for(const mode of ['standard','hardcore'])for(const [i,beat] of CHILD.entries()){
   const f={campaign:true,edition:1,mode,step:0,child:{beat:i}},clock={day:1,t:.06};
   advanceStoryClock(clock,f,beat,.631,0,null);
-  const frame={murk:!!beat.asElias&&!beat.graves,dawn:!!beat.graves};
+  const frame={murk:crossingNight(beat),dawn:!!beat.graves};
   const mood=storyMood({chapter:f,frame,floor:1,time:solarTime(clock.t,clock.lightSeason)});
-  assert.equal(!!mood,!beat.asElias,`beat ${i}`);
+  const moonlit=!!beat.asElias&&(beat.chapterDay===1||!!beat.hunter);
+  assert.equal(frame.murk,moonlit,`crossing night at beat ${i}`);
+  assert.equal(!!mood,!moonlit&&!beat.graves,`beat ${i}`);
   if(mood)assert.equal(mood.k,1);
 }
 // Childhood ends into the storm, which keeps its own look. Calm returns at 75%.

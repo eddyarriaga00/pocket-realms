@@ -151,13 +151,14 @@ export const CHILD=[
       ['mum','Elias Veyr','“And when will I see you again?” Elias asks. For a moment she looks at him like they’re both nine again. “Leave the light on,” she says.']]},
   {cue:'breach',kind:'run',hunter:1,chapterDay:1,age:7,hour:.93,asElias:1,at:HAND,leave:[['mother',447.55,293.6],['father',448.4,293.4]],cps:[HAND,[443,266],[441,236]],to:DOOR,r:1.9,verb:'Throw voice',title:'Elias: bring the baby home',hint:'Carry the baby north. Throw your voice to lure the Hunter off the road.'},
   /* First light, played. He goes back alone and does the one thing left to do for them. */
-  {cue:'ashes',kind:'seq',age:7,hour:.21,asElias:1,noBaby:1,graves:1,chapterDay:2,steps:['Follow the east road to the red scarf caught on a thorn.','Turn back north from the scarf. Find the flat grey stone beside the road and dig.','Step east to the riverbank. Build two cairns beside the road.'],cap:'Second morning · First light',at:[446,293.4],who:0,unit:'Step',verb:'Look',snd:'rustle',title:'Elias: first light',hint:'Follow the east road from the crossing. Look for the scarf.',r:1.6,pts:[
+  {cue:'ashes',kind:'seq',age:7,hour:.21,asElias:1,noBaby:1,graves:1,chapterDay:2,steps:['Follow the east road to the red scarf caught on a thorn.','Turn back north from the scarf. Find the flat grey stone beside the road and dig.','Step east to the riverbank. Build two cairns beside the road.'],cap:'Second morning · First light',at:[446,293.4],who:0,unit:'Step',verb:'Look',snd:'rustle',title:'Elias: first light',objectives:['Find the red scarf','Dig with the flat stone','Build two cairns'],hint:'Follow the east road from the crossing. Look for the scarf.',r:1.6,pts:[
     [448.9,295.3,'Her scarf is on a thorn beside the east road, as if she had hung it there to dry. They were loud about it, as promised. The noise ended here.','Look'],
     [450.2,292.6,'Elias finds your parents a few steps off the road. Both are dead, side by side. He has no spade. He starts digging with his hands and a flat stone.','Dig'],
     [450.9,292.7,'He carries the stones two at a time, one for each grave. He used to hear your parents arguing from across the river. He’d give anything to hear them now.','Set stones']],
     lines:[['graves','First light','He says their names. Then yours. On the walk back he practises saying all three without stopping in the middle.']]},
   {cue:'ashes',kind:'seq',chapterDay:2,age:7,asElias:1,noBaby:1,hour:.43,who:0,unit:'Trace',verb:'Inspect',r:1.8,
-    title:'The second day · A road that answers',steps:['Check the fallen lantern on the east road.','Follow the sound north to the mossy mile stone.'],
+    title:'The second day · A road that answers',objectives:['Find the fallen lantern','Find the milestone'],
+    steps:['Inspect the lantern in the leaves by the east road.','Follow the breathing north to the mossy stone by the bridge.'],
     pts:[[...ROADSIDE.lantern,'The lantern is cold. From inside the glass comes the last sound it heard. Your father drawing breath.'],
       [...ROADSIDE.stone,'The same breath comes from the milestone. Elias presses his brass striker against the carved number. The sound stops.']]},
   {cue:'breach',kind:'run',hunter:1,repel:1,chapterDay:2,age:7,asElias:1,noBaby:1,hour:.65,at:ROADSIDE.stone,
@@ -165,7 +166,8 @@ export const CHILD=[
     hint:'Lead the Hunter north to the birches. When its hand opens, tap Strike echo.',
     call:'The Hunter’s back at the crossing. Lead it away from the graves.',markers:['The mile stone','The bridge']},
   {cue:'lamp',kind:'seq',chapterDay:3,age:7,asElias:1,noBaby:1,hour:.28,at:DOOR,cap:'Third morning · The cottage',who:0,unit:'Repair',verb:'Mend',r:1.8,
-    title:'The third morning · Keep the house quiet',steps:['Lift the loose latch at the red post.','Secure the iron hook at the lamp.','Test the repaired plank on the bridge.'],
+    title:'The third morning · Keep the house quiet',objectives:['Mend the latch','Secure the hook','Test the bridge plank'],
+    steps:['Lift the loose latch at the red post.','Secure the iron hook at the lamp.','Test the repaired plank on the bridge.'],
     pts:[[...POST,'Elias wraps the loose latch in cloth. Behind him the baby sleeps on in the cottage.'],
       [...LAMP,'The hook taps the glass in every gust. One twist of wire holds it still.'],
       [...BRIDGE,'The plank gives a single knock. From the dry meadow below come three more. They are getting closer.']]},
@@ -400,7 +402,7 @@ export function childGoal(f){
     const hint=c.o?'It jumped! Listen, then creep closer.':b.steps[i];
     return {x:p[0]*16,y:p[1]*16,title:'Cricket '+(i+1)+' of 3',hint,verb:b.verb,r:b.r};
   }
-  return {x:p[0]*16,y:p[1]*16,title:b.title||'Chapter '+(b.n||''),hint:(b.chapterDay?'Day '+b.chapterDay+' of 4 · ':'')+(b.kind==='seq'?(b.unit||'Mark')+' '+Math.min((c.i||0)+1,b.pts.length)+' of '+b.pts.length+'. ':'')+(b.legs?.[c.i||0]?.[0]||b.steps?.[c.i||0]||b.hint||''),verb:b.verb,r:b.r||1.7};
+  return {x:p[0]*16,y:p[1]*16,title:b.objectives?.[c.i||0]||b.title||'Chapter '+(b.n||''),hint:(b.chapterDay?'Day '+b.chapterDay+' of 4 · ':'')+(b.kind==='seq'?(b.unit||'Mark')+' '+Math.min((c.i||0)+1,b.pts.length)+' of '+b.pts.length+'. ':'')+(b.legs?.[c.i||0]?.[0]||b.steps?.[c.i||0]||b.hint||''),verb:b.verb,r:b.r||1.7};
 }
 
 /* ---------- table games ---------- */
@@ -595,21 +597,29 @@ function flint(api,done){
   ],()=>done(),{sound:api.sfx,cues:[[.74,'equip'],[1.69,'equip'],[2.64,'equip'],[3.62,'bell']]});
 }
 
+// Both captions leave a different half free. The same frame serves every
+// page on the step, so turning a page never moves the lens.
+export function porchShot(x,z,wide,top){
+  return {id:'porch',at:{x,y:z},yaw:.12,pitch:.13,snap:true,
+    action:'porch',dist:wide?2.07:2.35,fitAspect:.66,
+    y:top?(wide?1.08:1.05):(wide?.57:.51)};
+}
+
 export function lastEvening(child) {
   const tin=child.said?.tin==='tin';
   return {
     lines:[
-      ['step','You','“Did you know the woman with the children?” He shakes his head. “What about my mother? Was she a stranger too?”'],
-      ['step','Elias','“My oldest friend. She stood beside me when I opened the bridge.” He turns your hand palm up. “Flour on her hands, just like yours. She’d made dumplings for the queue.”'],
+      ['step','You','“The woman with the children was a stranger. Was my mother a stranger too?”'],
+      ['step','Elias','“Your mother was my oldest friend. See that flour? Her hands looked just like yours. She made dumplings for everyone waiting at the bridge.”'],
       tin
-        ? ['step','Elias','“You asked about the tin.” He folds your fingers over a pinch of flour. “Seven years ago tonight, I heard that little bell through the trees.”']
+        ? ['step','Elias','“That bell in the tin was yours. Seven years ago tonight, I heard it through the trees.”']
         : ['step','Elias',child.said?.tin==='mother'
           ? '“You asked about the light. Seven years ago tonight I left a lamp in this window. Your mother could see it all the way from the crossing.”'
-          : 'He brushes the flour from the sill. “Seven years ago tonight, I set a lamp here. Your mother could see it from the crossing.”']
+          : '“Seven years ago tonight, I set a lamp here. Your mother could see it from the crossing.”']
     ],
     choices:[['hand','Hold his hand'],['light','Look down the road']],
     reply:{
-      hand:['step','Elias','You slip your hand into his. A little flour falls between the boards. “That’s how small your hand was,” he says. “You could only hold one finger.”'],
+      hand:['step','Elias','“The first time you took my hand, you could only hold one finger.”'],
       light:['lantern','You','A moth circles the lamp you lit. For a moment, every time it passes the glass, someone seems to be walking up the road.']
     },
     last:['far','Elias','“Your father was there too. And you, tucked inside your mother’s coat.” He draws a breath. “I’ll tell you what I saw.”']

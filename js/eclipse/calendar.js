@@ -16,6 +16,10 @@ export function solarTime(t,season){
   return .64+.36*(t-set)/(1-set);
 }
 
+// Only the night of the crossing and its later pursuits use the midnight
+// lighting. The other days in Elias's memory follow their authored hours.
+export const crossingNight=beat=>!!beat?.asElias&&dark(beat.hour,'Autumn');
+
 export function storySeason(f,beat){
   if(beat){
     if(beat.asElias)return 'Autumn';

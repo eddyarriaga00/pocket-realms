@@ -460,7 +460,9 @@ body.catching #hud,body.catching #ui,body.catching #quest,body.catching #banner,
 body.catching #subs{bottom:calc(var(--sb,0px) + 12vh)!important;top:auto!important}
 @media (orientation:landscape) and (max-height:480px){body.catching #subs{left:22%!important;bottom:calc(var(--sb,0px) + 13vh)!important}}
 body.catching #siteBanner{opacity:0!important}
-body.r3d.catching.hunterCut #subs{
+/* Focus mode anchors captions at the top. Pinning the bottom as well
+   stretches the ink behind the text over the whole Hunter close-up. */
+body.r3d.catching.hunterCut:not(.hudFocus) #subs{
   left:50%!important;width:min(90vw,580px);max-width:90vw;
   bottom:calc(var(--sb,0px) + 6vh)!important;
 }

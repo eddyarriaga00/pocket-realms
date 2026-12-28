@@ -24,6 +24,7 @@ const watch=require('./insert-helper.cjs');
         if(localStorage.getItem(key))return;
         const child={beat,v:6,intro:1,said:{cricket:'Pip'}};
         if(test==='house')child.said.tin='mother';
+        if(test==='oldMap'||test==='mine')localStorage.setItem('pocketrealms.focusHud','1');
         if(test==='oldPost'){child.cut7=1;child.said.mark='why'}
         if(test==='oldMap'){child.boardDone=1;Object.assign(child.said,{firstBridge:'mine',evening:'hand'})}
         const lostForest={campaign:true,edition:1,age,step:0,mode:'standard',child};
@@ -125,7 +126,7 @@ const watch=require('./insert-helper.cjs');
             await title(/Every road/);
             await watch(page);
             await next();await next();
-            await text(wide?/flour from the sill/:/asked about the light/);
+            await text(wide?/I set a lamp here/:/asked about the light/);
             await next(wide?0:1);
             await load();
           }
@@ -135,6 +136,30 @@ const watch=require('./insert-helper.cjs');
           assert.ok(c.boardDone);
           assert.equal(c.said.firstBridge,light?'home':'mine');
           assert.equal(c.said.evening,light?'light':'hand');
+          // Check actual projected bones against the live text after a cold
+          // resume. A saved road choice must never collect the hand pose.
+          await page.evaluate(async()=>{
+            const {palmWorld}=await import('./js/r3d/grip.js');
+            window.porchView=()=>{
+              const {T,chars,camera}=__r3,hero=chars.get(__game.P)?.ch;
+              const elias=[...chars].find(([a,c])=>a.name==='Elias'&&c.ch.root.visible)?.[1].ch;
+              if(!hero||!elias)return null;
+              const hand=(ch,s)=>palmWorld(ch.bones['DEF-hand'+s],new T.Vector3());
+              const text=document.querySelector('#forestScene p').getBoundingClientRect();
+              const heads=[hero,elias].map(ch=>{
+                const p=ch.bones['DEF-head'].getWorldPosition(new T.Vector3()).project(camera);
+                return (1-p.y)*innerHeight/2;
+              });
+              return {gap:hand(hero,'L').distanceTo(hand(elias,'R')),
+                clear:heads.every(y=>y>32&&y<innerHeight-32&&(y>text.bottom+32||y<text.top-32))};
+            };
+          });
+          if(!light)await page.waitForFunction(()=>window.porchView()?.gap<.04);
+          else await page.waitForTimeout(1200);
+          const view=await page.evaluate(()=>window.porchView());
+          assert.ok(view.clear,'faces behind the caption');
+          assert.ok(light?view.gap>.15:view.gap<.04,'incorrect hands for choice');
+          await snap('porch');
           await next();await text(/father/);await next();
         }else if(game==='mark'){
           if(test!=='oldPost'){
