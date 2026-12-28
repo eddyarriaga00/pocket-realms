@@ -226,7 +226,7 @@ export function settlementStop(f){
   if(f.step===8&&f.age===12&&(f.seen?.rest||f.dialogueStop==='safeRoad')){
     const walk=f.seen?.rest==='song'?countSteps:f.seen?.rest==='shoulder'?lendArm:escort;
     const supper=f.child?.said?.lastSupper;
-    if(!supper)return walk;
+    if(supper!=='rag'&&supper!=='stool')return walk;
     return {...walk,lines:supper==='rag'?clothAtCart:chockAtCart};
   }
   if(f.step===9&&f.seen?.safeRoad){

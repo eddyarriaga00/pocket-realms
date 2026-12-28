@@ -5,6 +5,7 @@ import {visit,nearbyVisits} from '../js/eclipse/evenings.js';
 import {passage} from '../js/eclipse/passage.js';
 import {winterGoal,advanceWinter,winterNotes} from '../js/eclipse/winter.js';
 import {winterMemories} from '../js/eclipse/winter-memories.js';
+import {westRoadShot} from '../js/eclipse/director.js';
 
 function node(){
   const found={},kids=[];
@@ -54,6 +55,19 @@ const check=(label,make,page,added)=>{
 check('well',()=>base({step:9,seen:{safeRoad:true}}),1,/Ice, amber, ice.*come get me/);
 for(const guyRope of [true,false])check('shelter',()=>base({step:9,seen:{safeRoad:true,boundary:'teach',guyRope},dawn:{trust:{Daniel:1}}}),0,/blankets.*child’s coat/);
 for(const rest of ['song','shoulder'])check('cart',()=>base({step:8,seen:{rest}}),0,/handcart.*lamp/);
+
+// A saved third page: only a recorded supper choice reaches the cart close-ups.
+for(const rest of ['song','shoulder'])for(const [lastSupper,page] of [[true,0],['chair',0],['rag',2],['stool',2]]){
+  const f=base({step:8,line:2,interlude:true,dialogueStop:'safeRoad',seen:{rest},child:{said:{lastSupper}}});
+  const part=passage(f),shown=[];
+  forestScene(f,()=>{},()=>{},part,undefined,false,{onPage:index=>shown.push([index,part.lines[index][0]])});
+  dialog.close();
+  assert.deepEqual(shown,[[page,'home']]);
+  const shot=westRoadShot(f,'home',page,4,true,false);
+  const board=westRoadShot(f,'home',0,4,true,false);
+  if(page)assert.notDeepEqual(shot,board);
+  else assert.deepEqual(shot,board);
+}
 
 // Age-15 rescue with either choice, then the school-route sickness.
 for(const rescue of ['bridge','straps']){

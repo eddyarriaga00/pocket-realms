@@ -109,4 +109,12 @@ for(const on of [{keys:[1,0]},{SET:{autocam:false}},{G3:{indoor:true}},{P:{ridin
 for(const on of [{scene:true},{SET:{autocam:true,reduceMotion:true}},{G3:{cut:{}}},{CH:{stepWalk:true}},{CH:{cottageWalk:true}},{boss:{}},{paused:true},{photoOn:true}])
   assert.equal(ask(on).turn,false);
 assert(cut(game,'function sceneHandsBusy(){','\n}').includes('burstCine'));
+// An open cutscene dialogue or saved story page answers before any ID lookup.
+const lookups=[],doc={getElementById:id=>(lookups.push(id),null),querySelector:()=>null};
+const idle={talkNpc:null,cine:null,CUTS:null,BOND:null,CV:null,keeperOpen:false,roadRing:null,burstCine:null,currentInsert:()=>null,
+  doorEntry:null,teaWalk:null,springWalk:null,windowLanding:null,birchSignal:null,sillCue:null,HUNT:null,CH:{},document:doc};
+const lookupEval=(body,v)=>new Function(...Object.keys(v),body)(...Object.values(v));
+assert.equal(lookupEval(cut(game,'function sceneHandsBusy(){','\n}')+'\nreturn sceneHandsBusy()',{...idle,sceneDialog:()=>({open:true})}),true);
+assert.equal(lookupEval(cut(game,'const overlayOpen = ','\n')+'return overlayOpen()',{...idle,storyPageActive:()=>true}),true);
+assert.deepEqual(lookups,[]);
 console.log('stick-follow ok');

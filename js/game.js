@@ -934,7 +934,7 @@ function storyPageActive(){
   return f?.line!=null&&!f.away;
 }
 // The spring walk reserves the dialogue cursor for reloads, but still needs fixed updates.
-const overlayOpen = () => !!roadRing || keeperOpen || !!document.getElementById('ecPause') || (!springWalk && storyPageActive()) || CUTS?.id==='opening' || $('#bag').classList.contains('open') || $('#map').classList.contains('open') || $('#journal').classList.contains('open') || $('#phone').classList.contains('open') || !!document.querySelector('#findBox[open], #eats.open, #metro.open, #metroRide.on, #kon.open, #atm.open, #subSheet.open, #homeSheet.open, #roomSheet.open, #gymSheet.open, #bondSheet.open, #cvSheet.open, #shiftSheet.open');
+const overlayOpen = () => !!roadRing || keeperOpen || (!springWalk && storyPageActive()) || !!document.getElementById('ecPause') || CUTS?.id==='opening' || $('#bag').classList.contains('open') || $('#map').classList.contains('open') || $('#journal').classList.contains('open') || $('#phone').classList.contains('open') || !!document.querySelector('#findBox[open], #eats.open, #metro.open, #metroRide.on, #kon.open, #atm.open, #subSheet.open, #homeSheet.open, #roomSheet.open, #gymSheet.open, #bondSheet.open, #cvSheet.open, #shiftSheet.open');
 // Reserve only the lower movement corner. The renderer shares this boundary.
 const moveSide = (x,y) => y >= gameHeight*.46 && (SET.lefty ? x > innerWidth*.5 : x < innerWidth*.5);
 const edgeZone = x => SET.lefty ? x > innerWidth - 20 : x < 20; // leave the screen edge to the system's back swipe
@@ -1812,8 +1812,8 @@ function beforeSword(){
 function sceneHandsBusy(){
   return !!(talkNpc || cine || CUTS?.on || BOND?.focus || CV?.isOpen() || keeperOpen ||
     roadRing || burstCine || currentInsert() || doorEntry || teaWalk || springWalk || windowLanding || birchSignal || sillCue || HUNT?.busy() ||
-    CH.catch || CH.mark || CH.flint || CH.work || CH.fade || CH.cutOn || CH.game || document.getElementById('chapCard') ||
-    sceneDialog()?.open || document.getElementById('archiveRun')?.open ||
+    CH.catch || CH.mark || CH.flint || CH.work || CH.fade || CH.cutOn || CH.game || sceneDialog()?.open ||
+    document.getElementById('chapCard') || document.getElementById('archiveRun')?.open ||
     document.getElementById('childGame'));
 }
 function equip(id, quiet = false) {

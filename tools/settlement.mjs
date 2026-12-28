@@ -156,11 +156,20 @@ for(const farewell of ['wick','wrist'])for(const rest of ['song','shoulder'])for
   f.step=8;f.line=2;
   assert.equal(roadLine(f)[2].includes('wrist'),farewell==='wrist');
   f.seen.rest=rest;
-  for(const lastSupper of [null,'rag','stool']){
-    const walk=passage({...f,line:null,child:{said:{lastSupper}}});
+  const boarding=passage({...f,line:null,child:undefined});
+  assert.equal(boarding.lines.length,1);
+  for(const lastSupper of ['rag','stool'])
+    assert.equal(passage({...f,line:null,child:{said:{lastSupper}}}).lines.length,3);
+  for(const lastSupper of [undefined,null,false,true,1,'','chair','Stool',{},'rag','stool']){
+    const slot={...f,line:2,interlude:true,dialogueStop:'safeRoad',child:{said:{lastSupper}}};
+    const saved=structuredClone(slot),walk=passage(slot);
+    assert.deepEqual(slot,saved);
     assert.equal(walk.id,'safeRoad');
     assert.match(walk.hint,rest==='song'?/Count steps/:/lean on you/);
-    assert.equal(walk.lines.length,lastSupper?3:1);
+    if(lastSupper==='rag'||lastSupper==='stool'){
+      assert.equal(walk.lines.length,3);
+      assert.match(walk.lines.flat().join(' '),lastSupper==='rag'?/cloth|rag/i:/stool/i);
+    }else assert.deepEqual(walk.lines,boarding.lines);
   }
   assert.match(memories(f),/at the lamp/);
   assert.doesNotMatch(memories(f),/reach the cottage|all the way to the door/);
