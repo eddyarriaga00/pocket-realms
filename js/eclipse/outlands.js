@@ -2,13 +2,31 @@
 // Keep only footprints here. Meshes belong to the streaming renderer.
 export const frontier=[358,111,481,358];
 export const outposts=[
-  {name:'Snowbell',x:408,z:134,roof:0x43546a,detail:'Slate roofs shelter a row of drying racks. The pass runs south between the houses.'},
-  {name:'Reedbank',x:383,z:226,roof:0x695037,detail:'A fishing village above the western shallows. Nets hang from the beams even in winter.'},
-  {name:'Kiln End',x:443,z:344,roof:0x744039,detail:'Red tiles mark the potters’ lane beyond the southern inlet.'},
-  {name:'Ash Lodge',x:395,z:182,ruin:true,detail:'A burned lodge. Only the stone hearth and a few blackened rafters remain.'},
-  {name:'Old Tollhouse',x:381,z:300,ruin:true,detail:'The toll road has disappeared beneath the grass. The gate still stands.'},
-  {name:'Hollow Shrine',x:453,z:155,ruin:true,detail:'Walk through the split lintel. The offering shelf is bare.'}
+  {id:'bell',name:'Snowbell',x:408,z:134,roof:0x43546a,detail:'A bronze bell hangs under a slate roof. The pass runs south between the houses.'},
+  {id:'boat',name:'Reedbank',x:383,z:226,roof:0x695037,detail:'Look for a fishing boat drawn up between the houses, above the western shallows.'},
+  {id:'kiln',name:'Kiln End',x:443,z:344,roof:0x744039,detail:'Red tiles mark the potters’ lane. Look for the round kiln by the road.'},
+  {id:'hearth',name:'Ash Lodge',x:395,z:182,ruin:true,detail:'A burned lodge. Two cups still sit on the blackened hearth.'},
+  {id:'wheel',name:'Old Tollhouse',x:381,z:300,ruin:true,detail:'A cart lost a wheel at the gate. The toll road has vanished under the grass.'},
+  {id:'shrine',name:'Hollow Shrine',x:453,z:155,ruin:true,detail:'Go under the red gate. Look for a stone fox among the paper prayers.'}
 ];
+// Each lantern sits on an existing hearth/shelf or beside the village path.
+// The lamp, interaction and collision queries all use this tile-space plan.
+const streets=new Map();
+const laneKey=(x,z)=>(x>>4)+32*(z>>4);
+for(const s of outposts){
+  s.light=s.ruin?{x:s.x,z:s.z-.7}:{x:s.x-1.88,z:s.z-.48};
+  if(!s.ruin)s.stand={x:s.light.x,z:s.light.z,w:1,d:.6,h:s.id==='bell'?3.28:s.id==='kiln'?2:1.65};
+  const r=s.ruin?4:10;
+  for(let x=(s.x-r)>>4;x<=(s.x+r)>>4;x++)for(let z=(s.z-r)>>4;z<=(s.z+r)>>4;z++)streets.set(x+32*z,s);
+}
+export const nearbyStreet=(x,z)=>streets.get(laneKey(x,z));
+export function wornGround(s,x,z){
+  const u=Math.abs(x-s.x),v=Math.abs(z-s.z);
+  if(s.ruin)return u<2.35&&v<1.91||u<.85&&v<2.82;
+  if(v>9)return false;
+  return u<.93||u<7.8&&(Math.abs(v-6)<2.05||v<2.08)&&u>2.65||
+    Math.abs(x-s.light.x)<1.24&&Math.abs(z-s.light.z)<1.12;
+}
 const cells=new Map();
 const key=(x,z)=>Math.floor(x/16)+32*Math.floor(z/16);
 export const districts=[];
@@ -28,6 +46,8 @@ for(const site of outposts){
 }
 export function outlandHit(x,z,r){
   if(x<370||x>463||z<121||z>356)return false;
+  const stand=nearbyStreet(x,z)?.stand;
+  if(stand&&Math.abs(x-stand.x)<stand.w+r&&Math.abs(z-stand.z)<stand.d+r)return true;
   for(let i=Math.floor((x-r-2.3)/16);i<=Math.floor((x+r+2.3)/16);i++)
     for(let j=Math.floor((z-r-2)/16);j<=Math.floor((z+r+2)/16);j++){
       const cell=cells.get(i+32*j);

@@ -1,6 +1,8 @@
+import {lampNotes} from './road-lamps.js';
 import {bankNote} from './reedbank.js';
 import {meadowNote} from './meadow-stops.js';
-import {woodNote} from './woodland.js';
+import {woodNote,brokenRoad} from './woodland.js';
+import {hollowNote} from './hollow.js';
 // Each carving has a permanent key. The order is only the suggested walk.
 export const birds=[
   {id:'wren',name:'Pine wren',x:438.35,z:234.6,
@@ -13,7 +15,7 @@ export const birds=[
    find:'The robin’s chest is painted with the same red as my measuring post. Under its feet, a tiny E.',
    after:'I rub the ash off the little E. Beside it I cut the shape of my hand.'}
 ];
-export const brokenRoad=f=>f.step>=3;
+export {brokenRoad};
 export function birdAt(f,x,z){
   if(!f?.campaign||f.done||z<209||z>237||x<436||x>446)return;
   for(const b of birds){
@@ -39,6 +41,9 @@ export function birdNotes(f){
   if(meadow)notes.push(['The meadow bees',meadow]);
   const woods=woodNote(f);
   if(woods)notes.push(['The false toll',woods]);
+  if(f.waysideLights)notes.push(...lampNotes(f));
+  const rock=hollowNote(f);
+  if(rock)notes.push(['The listening rock',rock]);
   if(!f.birds)return notes;
 
   let hint;

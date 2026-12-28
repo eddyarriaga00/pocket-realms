@@ -12,7 +12,7 @@ const greens=[0x789641,0x658346,0x445d32,0x91a34e],stones=[0x85807f,0x63575a,0x5
 
 // Workshop batches use only position and height tint, with flat normals.
 // Weld the repeated corners of the two source shapes once per forest.
-function corners(shape){
+export function corners(shape){
   const p=shape.attributes.position,seen=new Map(),vertices=[],index=[];
   for(let i=0;i<p.count;i++){
     const x=p.getX(i),y=p.getY(i),z=p.getZ(i),key=x+','+y+','+z;

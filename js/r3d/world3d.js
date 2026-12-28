@@ -13,7 +13,7 @@ import {animalFooting,cottagePets,trailLife,patrol,greetings,shyAnimal,observeSt
 import {streamOutlands} from './outlands.js';
 import {CameraClearance} from './camera-clearance.js';
 import {landmarks,borough as wardSites,gatePiers} from '../eclipse/forest.js';
-import {districts as cameraDistricts,outposts,outlandClutter} from '../eclipse/outlands.js';
+import {districts as cameraDistricts,outposts,outlandClutter,nearbyStreet,wornGround} from '../eclipse/outlands.js';
 import {fieldLeg} from '../eclipse/first-class.js';
 import {collegeActions} from './college-action.js';
 import {railAction,drinkBeat} from './rail-action.js';
@@ -32,6 +32,7 @@ import {gullRock} from './gull-rock.js';
 import {headland,deerPath,crag} from '../eclipse/ridge.js';
 import {roadside as buildRoadside} from './roadside.js';
 import {woodBounds,woodClutter,woodPath} from '../eclipse/woodland-layout.js';
+import {hollow as shelterSite,hollowBounds,hollowClutter,hollowPath} from '../eclipse/hollow.js';
 import {woodSites,woodPeople,woodWorld} from '../eclipse/woodland.js';
 import {meadowClutter,meadowFootprints,meadowLane} from '../eclipse/meadow-layout.js';
 import {Meadow,forestBed,bedAt} from './meadow.js';
@@ -385,6 +386,9 @@ export async function createR3D(G) {
     // hall, clinic, well and cobbles must meet the same ground plane.
     if(FL===1 && G.eclipseTerrain){
       for(const site of outposts)flats.push([site.x,site.z,site.ruin?3:9,site.ruin?5:11,1]);
+      // Cut a bench into the hillside so the bed and oar shelf stay level.
+      if(woodWorld(G.P.stats.lostForest)&&!inWard(G.P.stats.lostForest))
+        flats.push([shelterSite.x,shelterSite.z,2.15,4.5,1]);
       flats.push([416.5,199,11.5,15,1],[440.5,224,3.8,7,1]);
     }
     // Preserve the order of overlapping plateaus. Most rows meet only one or two.
@@ -2742,7 +2746,7 @@ export async function createR3D(G) {
       if (chunks && !chunks.flag(i,j)) { i += CH - 1 - i % CH; continue; }
       const cell = world.grid[j * N + i]; if (!cell.length || (i - pcx) ** 2 + (j - pcz) ** 2 > FAR * FAR) continue; // only squares the camera can see
       for (const o of cell) {
-        if (o.gone||(wood&&woodClutter(o))||(glade&&meadowClutter(o))||(wardStreet&&wardClutter(o))||(forestRoad&&(clearingClutter(o)||outlandClutter(o)))) continue; let key, tree = false, s = 1;
+        if (o.gone||(wood&&(woodClutter(o)||hollowClutter(o)))||(glade&&meadowClutter(o))||(wardStreet&&wardClutter(o))||(forestRoad&&(clearingClutter(o)||outlandClutter(o)))) continue; let key, tree = false, s = 1;
         if (o.type === 'tree') { if (o.down) key = 'stump'; else { tree = true; key = o.charred ? 'charred' : o.kind === 'willow' ? 'willow' : o.kind === 'maple' || o.kind === 'blossom' || o.kind === 'birch' ? o.kind + (o.v % 2) : o.oak ? 'oak' + (o.v % 2) : (o.snowy ? 'pineS' : 'pine') + (o.v % 2);
           /* one pine in twelve stands dead: bare trunks thicken a forest without closing its roof */
           if (FL === 1 && !o.oak && !o.kind && !o.charred && !o.snowy && (h2(o.y + 31, o.x + 7) < .085)) key = 'charred'; } }
@@ -2778,11 +2782,12 @@ export async function createR3D(G) {
   function fillGrass() {
     const P = foc(), pcx = P.x / TS, pcz = P.y / TS; if (Math.hypot(pcx - lastGrass.x, pcz - lastGrass.z) < grassStep && built === lastGrass.y) return; lastGrass.set(pcx, built, pcz);
     const forestRoad=FL===1 && G.P.stats.lostForest, townRoad=inWard(forestRoad);
-    const wood=!townRoad&&woodWorld(forestRoad);
+    const wood=!townRoad&&woodWorld(forestRoad),remote=inClearing(forestRoad);
     tufts.reset(); flowerPatch.reset();
     const RG = grassRadius, tiles = world.tiles, bio = world.biome; let nf = 0, nr = 0, ns = 0, ps = 0, nb = 0, nb2 = 0, np = 0, nc = 0; const WHITE = CC2.set(1, 1, 1);
     for (let j = Math.max(1, (pcz - RG) | 0); j <= Math.min(N - 2, (pcz + RG) | 0); j++) for (let i = Math.max(1, (pcx - RG) | 0); i <= Math.min(N - 2, (pcx + RG) | 0); i++) {
       if (chunks && !chunks.flag(i, j)) continue; const t = tiles[j * N + i];
+      const street=remote&&nearbyStreet(i,j);
       const storySite=forestRoad&&!townRoad&&i>=428&&i<=474&&j>=195&&j<=298;
       const dressed=forestRoad&&(townRoad?i>=408&&i<=425&&j>=187&&j<=217:
         i>=435&&i<=473&&j>=197&&j<=220);
@@ -2801,7 +2806,7 @@ export async function createR3D(G) {
       const b = bio ? bio[j * N + i] : 0, dens = b === 11 ? 4 : t === GRASS ? (lean ? 8 : 12) : t === FOREST ? (lean ? 4 : 6) : 1, gc = bcol(j * N + i, t);
       { // undergrowth by biome
         const hq = h2(i * 7.3, j * 3.1), x = i + 0.5 + (h2(i, j * 9) - 0.5) * 0.6, z = j + 0.5 + (h2(i * 9, j) - 0.5) * 0.6, d = Math.hypot(x - pcx, z - pcz), fade = clamp((RG - d) / 4), y = hRaw(x, z);
-        if (fade > 0 && y > 0.02 && FL !== 2 && !(wood&&storySite&&woodPath(x,z)) && !(storySite&&nearSite(x,z,.61)) && !(dressed&&keepOpen(x,z,townRoad,.36)) && !(forestRoad?.dawn?.road && Math.hypot(x-441,z-236)<6) && !(forestRoad&&!townRoad&&z>201.8&&z<219.3&&Math.abs(x-440.57)<1.17)) { const putD = (m, k, sc) => { D.position.set(x, y - 0.02, z); D.rotation.set(0, hq * 6.283, 0); D.scale.setScalar(sc * fade); D.updateMatrix(); m.setMatrixAt(k, D.matrix); m.setColorAt(k, WHITE); };
+        if (fade > 0 && y > 0.02 && FL !== 2 && !(street&&wornGround(street,x,z)) && !(wood&&storySite&&woodPath(x,z)) && !(wood&&hollowPath(x,z)) && !(storySite&&nearSite(x,z,.61)) && !(dressed&&keepOpen(x,z,townRoad,.36)) && !(forestRoad?.dawn?.road && Math.hypot(x-441,z-236)<6) && !(forestRoad&&!townRoad&&z>201.8&&z<219.3&&Math.abs(x-440.57)<1.17)) { const putD = (m, k, sc) => { D.position.set(x, y - 0.02, z); D.rotation.set(0, hq * 6.283, 0); D.scale.setScalar(sc * fade); D.updateMatrix(); m.setMatrixAt(k, D.matrix); m.setColorAt(k, WHITE); };
           if ((b === 4 || b === 9 || b === 5) && hq > 0.8 && nf < 500) putD(ferns, nf++, 0.4 + hq * 0.3); else if (b === 7 && hq > 0.35 && nr < 500) putD(reeds, nr++, 0.6 + hq * 0.4); else if (blooms && t === GRASS && hq > 0.5 && hq < 0.53 && nb < 260) putD(blooms, nb++, 0.5 + hq * 0.5); else if (blooms2 && t === GRASS && hq > 0.6 && hq < 0.62 && nb2 < 200) putD(blooms2, nb2++, 0.45 + hq * 0.4); else if (plants && t === FOREST && hq > 0.3 && hq < 0.37 && np < 200) putD(plants, np++, 0.6 + hq * 0.6); else if (clover && t === GRASS && hq > 0.7 && hq < 0.725 && nc < 300) putD(clover, nc++, 0.6 + hq * 0.5); else if ((b === 5 || b === 4) && hq < 0.12 && ns < 260) putD(shrooms, ns++, 0.45 + hq * 1.6); } }
       // Keep flower-bearing tufts and the first half of each patch at full
       // range. Shorten the rest gradually before skipping their terrain work.
@@ -2816,7 +2821,9 @@ export async function createR3D(G) {
         const range=mobileSurface&&k>=3&&k>=dens*.5 ? 13+(k%3) : RG;
         const fade=clamp((range-d)/4);
         if(fade<=0||tufts.count>=GRASSN||(storySite&&nearSite(x,z,.31))||(dressed&&keepOpen(x,z,townRoad,.14)))continue;
+        if(street&&wornGround(street,x,z))continue;
         if(wood&&storySite&&j<=236&&woodPath(x,z))continue;
+        if(wood&&hollowPath(x,z))continue;
         if(meadow&&forestRoad.campaign&&!forestRoad.done&&meadowLane(x,z,.32+.12*h2(x,z)))continue;
         if(cart&&onRoad(x,z,.98+.22*h2(i*2.7+k,j*5.1)))continue;
         if(forestRoad&&!townRoad&&z>201.8&&z<219.3&&Math.abs(x-440.57)<1.04)continue;
@@ -6050,12 +6057,17 @@ export async function createR3D(G) {
     const wx2 = streetWind.x * gust, wz2 = streetWind.y * gust, len = .33 + .43*rainK, sp = 14 + 10*rainK;
     const nl = Math.hypot(wx2, wz2, sp), lx = wx2 / nl * len, ly = sp / nl * len, lz = wz2 / nl * len;
     rU.tail.value.set(-lx,ly,-lz);
+    const rockRoof=FL===1&&Math.abs(cx-shelterSite.x)<RBOX+3&&Math.abs(cz-shelterSite.z)<RBOX+3&&
+      woodWorld(G.P.stats.lostForest)&&!inWard(G.P.stats.lostForest);
+    const roofY=rockRoof?gy(shelterSite.x*TS,shelterSite.z*TS)+1.66:0;
     for (let i = 0; i < live; i++) { const d = drops[i], o = i * 3;
       d.y -= d.v * dt; d.x += wx2 * dt; d.z += wz2 * dt;
-      if (d.y < d.g || Math.abs(d.x - cx) > RBOX || Math.abs(d.z - cz) > RBOX) {
-        if (d.y < d.g && d.v) { // a landing near the camera: a ring and a bead or two
+      const sheltered=rockRoof&&Math.abs(d.x-shelterSite.x)<1.86&&Math.abs(d.z-shelterSite.z+.21)<1.54;
+      if (sheltered&&d.y<roofY || d.y < d.g || Math.abs(d.x - cx) > RBOX || Math.abs(d.z - cz) > RBOX) {
+        if (!sheltered && d.y < d.g && d.v) { // a landing near the camera: a ring and a bead or two
           const dx=d.x-camera.position.x,dz=d.z-camera.position.z; if ((i & 1) && dx*dx+dz*dz<121) { const q = spl[splI]; splI = (splI + 1) % RSPL; q.x = d.x; q.y = d.g + 0.03; q.z = d.z; q.t = 0; } }
         d.x = cx + (Math.random() * 2 - 1) * RBOX; d.z = cz + (Math.random() * 2 - 1) * RBOX; d.g = gy(d.x * TS, d.z * TS);
+        if(rockRoof&&Math.abs(d.x-shelterSite.x)<1.86&&Math.abs(d.z-shelterSite.z+.21)<1.54)d.g=roofY;
         d.y = d.v ? top + Math.random() * 3 : d.g + Math.random() * (top - d.g + 3); d.v = sp * (0.85 + Math.random() * 0.3); }
       rPos[o]=d.x;rPos[o+1]=d.y;rPos[o+2]=d.z;
     }
@@ -6774,7 +6786,7 @@ export async function createR3D(G) {
   }
   // G.child builds a snapshot including the jar, goal and cast. Share it
   // between the camera, light and actor passes for this frame.
-  const drawOutlands=streamOutlands(scene,(x,z)=>gy(x*TS,z*TS));
+  const drawOutlands=streamOutlands(scene,(x,z)=>gy(x*TS,z*TS),glowTex);
   let frameChild=null, harePrints=null;
   // One draw for the entire animal. Animate local parts even while dialogue pauses simulation.
   let frostHare,hareFlight=null;
@@ -7397,6 +7409,9 @@ export async function createR3D(G) {
             if(Math.abs(px-p.x)<reach+p.w&&Math.abs(pz-p.z)<reach+p.d)clearance.box(p.x,p.z,p.w,p.d,hRaw(p.x,p.z),p.h);
           }
         }
+        if(!city&&woodWorld(chapter)&&pz>222&&pz<246){
+          for(const p of hollowBounds)clearance.box(p.x,p.z,p.w,p.d,hRaw(p.x,p.z),p.h);
+        }
         if(!city&&chapter.campaign&&!chapter.done&&pz>235&&pz<266){
           for(const p of meadowFootprints)clearance.box(p.x,p.z,p.w,p.d,hRaw(p.x,p.z),p.h);
         }
@@ -7410,6 +7425,10 @@ export async function createR3D(G) {
         const bottom=hRaw(x,z);
         clearance.box(x,z,2.55,1.63,bottom,2.85);
         clearance.box(x,z+.25,3.18,2.38,bottom+2.86,1.34);
+      }
+      if(wild)for(const site of outposts){
+        const p=site.stand;
+        if(p&&Math.abs(p.x-px)<reach+2&&Math.abs(p.z-pz)<reach+2)clearance.box(p.x,p.z,p.w,p.d,hRaw(p.x,p.z),p.h);
       }
       if(wild)for(const cell of cameraDistricts){
         if(Math.abs(cell.x-px)>reach+11||Math.abs(cell.z-pz)>reach+11)continue;
@@ -7434,7 +7453,7 @@ export async function createR3D(G) {
         const objects=world.grid[id];
         for(let n=0;n<objects.length;n++){
           const o=objects[n],tree=o.type==='tree';
-          if((!tree&&o.type!=='rock')||o.gone||o.down||(!city&&woodWorld(chapter)&&woodClutter(o))||(!city&&chapter?.campaign&&!chapter.done&&meadowClutter(o))||city&&wardClutter(o)||wild&&(clearingClutter(o)||outlandClutter(o)))continue;
+          if((!tree&&o.type!=='rock')||o.gone||o.down||(!city&&woodWorld(chapter)&&(woodClutter(o)||hollowClutter(o)))||(!city&&chapter?.campaign&&!chapter.done&&meadowClutter(o))||city&&wardClutter(o)||wild&&(clearingClutter(o)||outlandClutter(o)))continue;
           const x=o.x/TS,z=o.y/TS,r=tree?.145:Math.max(.25,o.r/TS||0);
           clearance.box(x,z,r,r,hRaw(x,z),tree?2.9:r*2);
         }
@@ -8026,7 +8045,11 @@ export async function createR3D(G) {
     const speaker = !show && G.cine;
     const clearLens = G.started && !speaker && !cu && !G.indoor;
     const lensX = camera.position.x, lensZ = camera.position.z;
-    drawOutlands(FL===1&&!G.indoor&&inClearing(chapter),P.x/TS,P.y/TS,orbit?null:camera.position);
+    if(FL===1&&!G.indoor&&woodWorld(chapter)&&!inWard(chapter)&&Math.abs(P.x/TS-shelterSite.x)<8&&Math.abs(P.y/TS-shelterSite.z)<8){
+      const warm=chapter.hollow?.seen===2;
+      lightAt(shelterSite.x+.57,gy(shelterSite.x*TS,shelterSite.z*TS)+.91,shelterSite.z-.78,warm?0xffaa59:0x98bbd3,warm?3.65:1.59,3.65);
+    }
+    drawOutlands(FL===1&&!G.indoor&&inClearing(chapter),P.x/TS,P.y/TS,orbit?null:camera.position,chapter,G.gentle?0:t,lightAt);
     const rayX = P.x / TS - lensX, rayZ = P.y / TS - lensZ;
     const rayLen2 = rayX * rayX + rayZ * rayZ || 1;
     if(keepersDraw)keepersDraw(G,dt);

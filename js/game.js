@@ -20,6 +20,7 @@ import {morningPractice,postStroke,canStrike,strikePost,humNotes} from './eclips
 import {trackIndex,walkBack,listenAgain,railHare,hareClock} from './eclipse/echoes.js';
 import {woodSolid,woodClutter,quietVerge} from './eclipse/woodland-layout.js';
 import {woodWorld,underRack,woodActions,workWoods} from './eclipse/woodland.js';
+import {hollow,hollowSolid,hollowClutter,hollowAction,workHollow,hollowState,underHollow,quietHollow} from './eclipse/hollow.js';
 import {meadowClutter,meadowSolid} from './eclipse/meadow-layout.js';
 import {bankAction,workBank,braid,bridgeMemory,cordHint} from './eclipse/reedbank.js';
 import {meadowActions,workMeadow,quietMeadow,underMeadowEaves} from './eclipse/meadow-stops.js';
@@ -35,6 +36,7 @@ import {ARMOUR,restoreArmour,armourIcon,wornArmour,wearArmour,afterArmour,protec
 import {recipeBook} from './eclipse/recipe-book.js';
 import {saveLabel} from './save-status.js';
 import {slotWriter,protectedSlot} from './save-guard.js';
+import {lampAction,tendLamp,lampLit,waysideEmbers} from './eclipse/road-lamps.js';
 import {frontier,outposts,outlandHit,outlandClutter} from './eclipse/outlands.js';
 import {groundPace,stanceGain,horseGait} from './locomotion.js';
 import {yearReply} from './eclipse/years.js';
@@ -515,10 +517,11 @@ function nearObjects(x, y, rad, fn) {
   const wild=FLOOR===1&&i1>=370&&inClearing(P.stats.lostForest);
   const woods=FLOOR===1&&j1>=202&&j0<=236&&i1>=432&&i0<=450&&woodWorld(P.stats.lostForest)&&!inWard(P.stats.lostForest);
   const glade=FLOOR===1&&j1>=245&&j0<=259&&i1>=429&&i0<=451&&P.stats.lostForest?.campaign&&!P.stats.lostForest.done&&!inWard(P.stats.lostForest);
+  const shelter=FLOOR===1&&j1>=229&&j0<=240&&i1>=417&&i0<=441&&woodWorld(P.stats.lostForest)&&!inWard(P.stats.lostForest);
   const clearing=FLOOR===1&&forestQuery(i0,i1,j0,j1)&&inClearing(P.stats.lostForest);
   const ward=FLOOR===1&&i1>=409&&i0<=424&&inWard(P.stats.lostForest);
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) for (const o of world.grid[j * N + i]) {
-    if(!(woods&&woodClutter(o))&&!(glade&&meadowClutter(o))&&!(wild&&outlandClutter(o))&&!(ward&&wardClutter(o))&&!(clearing&&clearingClutter(o)))fn(o);
+    if(!(shelter&&hollowClutter(o))&&!(woods&&woodClutter(o))&&!(glade&&meadowClutter(o))&&!(wild&&outlandClutter(o))&&!(ward&&wardClutter(o))&&!(clearing&&clearingClutter(o)))fn(o);
   }
 }
 let swimPass = false; const SWIM_FLOORS = new Set([1, 3]); // the hero (and only the hero) may swim on these floors
@@ -541,6 +544,7 @@ function blocked(x, y, r, hop) {
   if(FLOOR===1&&y>245*T&&y<258*T&&P.stats?.lostForest?.campaign&&!P.stats.lostForest.done&&
      meadowSolid(x/T,y/T,r/T)&&!inWard(P.stats.lostForest))return true;
   if(FLOOR===1&&y>202*T&&y<236*T&&woodSolid(x/T,y/T,r/T,P.stats?.lostForest?.woods?.corvinFled===true)&&woodWorld(P.stats?.lostForest)&&!inWard(P.stats.lostForest))return true;
+  if(FLOOR===1&&y>229*T&&y<240*T&&hollowSolid(x/T,y/T,r/T)&&woodWorld(P.stats?.lostForest)&&!inWard(P.stats.lostForest))return true;
   if(FLOOR===1&&inClearing(P.stats?.lostForest)&&outlandHit(x/T,y/T,r/T))return true;
   if(FLOOR===1&&P.stats?.lostForest?.campaign&&rockHit(x/T,y/T,r/T))return true;
   if(FLOOR===1&&!HUNT?.climbing()&&cedarHit(P.stats?.lostForest,x/T,y/T,r/T))return true;
@@ -1189,7 +1193,14 @@ function applyUi() {
 applyUi();
 function shake(a, dirA = null, k = 0) { if (SET.steady || SET.reduceMotion) return; if (!SET.shake) { a *= 0.25; k *= 0.25; } trauma = Math.min(1, trauma + a); if (dirA !== null) { kick.x += Math.cos(dirA) * k; kick.y += Math.sin(dirA) * k; } }
 function stop(s) { hitStop = Math.max(hitStop, s); }
-let toastT = 0;
+let toastT = 0, readingAtRoad;
+function readWayside(line,ms){
+  toast(line,ms);
+  readingAtRoad=trailNotice=toastT;
+}
+function readingWayside(){
+  return readingAtRoad===toastT&&$('#toast').classList.contains('on');
+}
 function toast(msg, ms = 2800, winterNotice = false) {
   const t = $('#toast');
   t.textContent = msg;
@@ -1280,6 +1291,9 @@ function earlyDetour(){
 function endTrailNotices(){
   if(trailNotice===toastT)$('#toast').classList.remove('on');
   trailNotice=undefined;
+  clearTrailDiscovery();
+}
+function clearTrailDiscovery(){
   for(let i=bannerQ.length-1;i>=0;i--){
     if(bannerQ[i][3]==='trailDiscovery')bannerQ.splice(i,1);
   }
@@ -1955,7 +1969,7 @@ function castSeal() {
 /* the forest after the light goes: insects in the grass all round you, and now and then an owl far off */
 let duskT = 0, owlT = 40;
 /* Places announce themselves once, the first time you walk into them. */
-const SITES = [['The South Meadow', 437, 250, 6, 'Where the crickets are'], ['The Old Logging Road', 440.8, 234, 3.5, 'No cart has used it in your lifetime'], ['The Stream Bridge', 441.3, 219.2, 2.6, 'One new plank among the grey'], ['The Red Banners', 440.5, 215.6, 2.4, 'Nothing crosses that was not asked'], ['The Wayside Lamp', 440.3, 210.2, 2.2, 'For the ones running from them'], ['The House on Stilts', 440.5, 204.6, 2.4, 'Home'], ['The Eastern Shore', 470.5, 209.5, 5, 'The edge of what Elias allows']];
+const SITES = [['The South Meadow', 437, 250, 6, 'Where the crickets are'], ['The Old Logging Road', 440.8, 234, 3.5, 'No cart has used it in your lifetime'], ['The Stream Bridge', 441.3, 219.2, 2.6, 'One new plank among the grey'], ['The Red Banners', 440.5, 215.6, 2.4, 'Nothing crosses that was not asked'], ['The Wayside Lamp', 440.3, 210.2, 2.2, 'For the ones running from them'], ['The House on Stilts', 440.5, 204.6, 2.4, 'Home'], ['The Eastern Shore', 470.5, 209.5, 5, 'The edge of what Elias allows'], ['The Listening Rock', hollow.x, hollow.z + 2, 2.6, 'Somebody kept a dry bed here', woodWorld]];
 let siteT = 4;
 function siteBanner(title, sub, cls) {
   document.getElementById('siteBanner')?.remove();
@@ -1977,7 +1991,7 @@ function siteTick(dt) {
   // until the player has finished so its bell cannot interrupt the tune.
   if(curUse?.sequence||$('#toast').matches(touchUI&&earlyTrail(f)?'.on':'.winterNotice.on'))return;
   const seen = f.sites ??= {};
-  for (let i = 0; i < SITES.length; i++) { const S = SITES[i]; if (seen[i] || Math.hypot(P.x / T - S[1], P.y / T - S[2]) > S[3]) continue; seen[i] = 1; siteBanner(S[0], S[4]); sfx('bell'); break; }
+  for (let i = 0; i < SITES.length; i++) { const S = SITES[i]; if (seen[i] || S[5] && !S[5](f) || Math.hypot(P.x / T - S[1], P.y / T - S[2]) > S[3]) continue; seen[i] = 1; siteBanner(S[0], S[4]); sfx('bell'); break; }
 }
 function duskTick(dt) {
   if (!started || paused || !onForestPath() || G3.indoor || FLOOR !== 1) return;
@@ -2600,7 +2614,7 @@ function biomeTick(dt) {
   if ((biomeT += dt) <= 1.6) return;
   biomeNow = key;
   biomeT = 0;
-  if (biomeCd <= 0 && started && !P.dead && !onForestPath()) {
+  if (biomeCd <= 0 && started && !P.dead && !onForestPath()&&!readingWayside()) {
     toast(`◈ ${FLOOR===1?BIOME_NAMES[b]:FLOORS[FLOOR].tiles[b]}`, 1900);
     if(earlyDetour())trailNotice=toastT;
     biomeCd = 14;
@@ -3421,8 +3435,10 @@ function updateSurvival(dt) {
   else dw = cold ? -0.6 : 1.4;
   // Dry wool at the wayside stops exposure and takes the chill off.
   // This isn't a campfire and grants neither the fire heal nor the rested buff.
-  if(!fire&&FLOOR===1&&!G3.indoor&&(underMeadowEaves(P.stats.lostForest,P.x/T,P.y/T)||underRack(P.stats.lostForest,P.x/T,P.y/T)))
+  if(!fire&&FLOOR===1&&!G3.indoor&&(underMeadowEaves(P.stats.lostForest,P.x/T,P.y/T)||underRack(P.stats.lostForest,P.x/T,P.y/T)||underHollow(P.stats.lostForest,P.x/T,P.y/T)))
     dw=Math.max(dw,P.warm<65?2:0);
+  if(!fire&&FLOOR===1&&!G3.indoor&&inClearing(P.stats.lostForest)&&waysideEmbers(P.stats.lostForest,P.x/T,P.y/T)>.39)
+    dw=Math.max(dw,3.4);
   if(dw<0)dw*=exposure;
   if (dw < 0 && trait==='hardy') dw *= .75;
   if (dw < 0 && P.cloak) dw *= 0.5;
@@ -3721,13 +3737,13 @@ async function chatWith(name,greeting){
 function useMore(first) {
   if(CH.cottageWalk||first.entry)return [];
   const out=nearbyActions(first);
-  if((first.meadow||first.woods)&&out.length>=2)return out.slice(0,2);
-  if(first.care&&out.length>=2&&out.some(a=>a.woods))return out.slice(0,2);
+  if((first.meadow||first.woods||first.hollow||first.lampId)&&out.length>=2)return out.slice(0,2);
+  if(first.care&&out.length>=2&&out.some(a=>a.woods||a.hollow||a.lampId))return out.slice(0,2);
   if(first.listenBug||first.sequence||USE_SOLO.has(first.k))return out;
   const other=first.care?!ROOM.chapter&&chatNeighbor():petAction();
   if(other&&!out.some(a=>useKey(a)===useKey(other)||other.animal&&a.animal))out.push(other);
   // A passing traveler cannot displace the toll, slate or stores mid-tap.
-  if(first.woods&&out.length<2){
+  if((first.woods||first.hollow||first.lampId)&&out.length<2){
     const chat=chatNeighbor();
     if(chat)out.push(chat);
   }
@@ -3920,11 +3936,22 @@ function meadowOffers(){
   if(P.x<430*T||P.x>450*T||P.y<246*T||P.y>255*T||!roadsideHands()||HUNT?.onRoad())return noStops;
   return meadowActions(P.stats.lostForest,P.x/T,P.y/T,clock.day);
 }
+function nearbyLamp(){
+  const f=P.stats.lostForest;
+  if(!f?.away||!inClearing(f))return;
+  const offer=lampAction(f,P.x/T,P.y/T);
+  if(offer&&roadsideHands()&&!HUNT?.onRoad()&&!rivals.fighting&&!fieldEventActive(f))return offer;
+}
 function woodOffers(){
   if(P.x<433*T||P.x>450*T||P.y<202*T||P.y>237*T)return noStops;
   const f=P.stats.lostForest;
   if(!exploringEclipse()||!roadsideHands()||HUNT?.onRoad()||rivals.fighting||fieldEventActive(f))return noStops;
   return woodActions(f,P.x/T,P.y/T,clock.day,P.inv.berry||0);
+}
+function hollowOffer(){
+  if(Math.abs(P.x-hollow.x*T)>1.5*T||Math.abs(P.y-hollow.z*T)>1.5*T)return;
+  if(!exploringEclipse()||!roadsideHands()||HUNT?.onRoad()||rivals.fighting||fieldEventActive(P.stats.lostForest))return;
+  return hollowAction(P.stats.lostForest,P.x/T,P.y/T);
 }
 function carvingAction(){
   const f=P.stats.lostForest;
@@ -4103,9 +4130,12 @@ function useAction() {
     const a=animalAction();
     if(useOk(a))return a;
   }
+  { const lamp=nearbyLamp();
+    if(useOk(lamp)){const friend=P.stance&&petAction();return useOk(friend)?friend:lamp} }
   { const stop=woodOffers().find(useOk);
     // Crouched beside your own companion, Care keeps the main button.
     if(stop){const friend=P.stance&&petAction();return useOk(friend)?friend:stop} }
+  { const find=hollowOffer();if(useOk(find))return find; }
   if(chapter?.campaign&&!useSkip){const chat=chatNeighbor();if(chat)return chat}
   const roaming=exploringEclipse(), tale=G3.eclipseTerrain;
   if(!tale){ const cb = !boss && !P.car && CAB.nearCab(); if (cb) { const _a = { k: 'Get in', cb, sub: 'Your Aozora Cab' }; if (useOk(_a)) return _a; } }
@@ -4316,6 +4346,18 @@ function use(a0) {
     else sfx(a.meadow==='eat'?'pickup':'rustle');
     toast(result.line,6000);save();renderUsePrompt();return;
   }
+  if(a.lampId){
+    if(nearbyLamp()?.lampId!==a.lampId)return;
+    const result=tendLamp(P.stats.lostForest,P.x/T,P.y/T,a);
+    if(!result)return;
+    if(result.light){
+      P.angle=Math.atan2(result.light.z*T-P.y,result.light.x*T-P.x);
+      P.face=faceAngle(P.angle);
+      if(!P.stance&&!P.atkT&&!P.dashT)P.castT=.48;
+      save();
+    }
+    sfx(result.sound);readWayside(result.line,5700);renderUsePrompt();return;
+  }
   if(a.woods){
     if(!woodOffers().some(o=>o.woods===a.woods))return;
     const result=workWoods(P.stats.lostForest,P.x/T,P.y/T,clock.day,a.woods,P.inv.berry||0);
@@ -4328,6 +4370,13 @@ function use(a0) {
     else if(a.woods==='thanks'||a.woods==='slate')sfx('page');
     else sfx('rustle');
     toast(result.line,6000);save();useMoreT=0;renderUsePrompt();return;
+  }
+  if(a.hollow){
+    if(hollowOffer()?.hollow!==a.hollow)return;
+    const result=workHollow(P.stats.lostForest,P.x/T,P.y/T,a.hollow);
+    if(!result)return;
+    sfx(a.hollow==='light'?'torch':'page');
+    readWayside(result.line,7000);save();useMoreT=0;renderUsePrompt();return;
   }
   if(a.plank){
     if(carvingAction()?.plank!==a.plank)return;
@@ -5301,7 +5350,7 @@ function raidTick(dt) {
     }
   }
   if (!raid.watch && time - raid.start > 150) { endRaid(false); return; }
-  if (!raid.watch && raid.wait > 0) { raid.wait -= dt; if (raid.wait <= 0) { const W = RAIDS[FLOOR] || RAIDS[1]; raidSpawn(W[raid.wave]); raid.wave++; toast(`Gate break · wave ${raid.wave} of ${W.length}`); } return; }
+  if (!raid.watch && raid.wait > 0) { raid.wait -= dt; if (raid.wait <= 0) { const W = RAIDS[FLOOR] || RAIDS[1]; raidSpawn(W[raid.wave]); raid.wave++; if(!readingWayside()||raidInReach())toast(`Gate break · wave ${raid.wave} of ${W.length}`); } return; }
   for (const e of enemies) if (e.raid && !e.dead && dist(e, P) > 120) { const rc = raidAt(), a = Math.atan2(rc.y + 20 - e.y, rc.x - e.x); if (dist(e, rc) > 60) move(e, Math.cos(a) * 26 * dt, Math.sin(a) * 26 * dt); } // they close on the camp
   if (!enemies.some(e => e.raid && !e.dead)) {
     // Respawn and other interruptions can purge actors without a kill.
@@ -6035,8 +6084,10 @@ function makeRare(e){
   if(!names)return e;
   e.rare=pick(names);
   e.hp=e.max=e.max*3+8;
-  toast(inTale()?`✦ ${e.rare} prowls nearby`:`★ A rare creature prowls nearby: ${e.rare}`,3600);
-  rareNotice=toastT;
+  const warning=inTale()?`✦ ${e.rare} prowls nearby`:`★ A rare creature prowls nearby: ${e.rare}`;
+  // Keep the warning audible and visible alongside an active discovery.
+  if(readingWayside())chat('',warning,'sys');
+  else {toast(warning,3600);rareNotice=toastT}
   sfx('slamWarn');
   return e;
 }
@@ -7955,7 +8006,7 @@ function kidProfile() {
       ['Measures', 'The south meadow, by cord and by step.', n < CH3_AT + 5], ['The bell above the door', n===CH3_AT+6?'Elias wants me to help him hang the bell.':'It rings when the ground starts to open.', n < CH3_AT + 6], ['The northern window', 'Where you go when it rings.', n < CH3_AT + 7]];
   }
   if(!E&&P.stats.trailBonds?.deer?.known)rows.push(['Forest stag','If I keep low, he lets me get a little closer before he runs.']);
-  if(!E&&(f.birds||f.boardSeen||f.trapSeen||f.meadow||f.woods))rows.push(...birdNotes(f));
+  if(!E&&(f.birds||f.boardSeen||f.trapSeen||f.meadow||f.waysideLights||f.woods||f.hollow))rows.push(...birdNotes(f));
   if(!E&&c.threadAge)rows.push(['Two back',c.threadAge===12?'I waited for him to put the kettle down. He still had the thread round his finger.':'One pull for wait. Two for safe. Two back for “I heard you.”']);
   if(!E&&c.waved)rows.push(['On the road','I raised my free hand. Elias waved back from the post.']);
   if(!E)for(const kind of ['dog','cat']){
@@ -8347,14 +8398,14 @@ function spawnEnemies(dt) {
   const hostile = enemies.filter(e => e.kind !== 'hare' && dist(e, P) < 340).length, cap = (clock.night ? 9 : 6) + Math.min(3, FLOOR - 1), safeR = world.town ? world.town.r + 24 : 100; let made = 0;
   spawnT = hostile < cap / 3 ? 0.9 : clock.night ? 1.4 : 2.2; if (Math.hypot(P.x - world.spawn.x, P.y - world.spawn.y) < safeR - 60) spawnT = 3;
   const near = k => enemies.filter(e => e.kind === k && dist(e, P) < 320).length;
-  const quiet=FLOOR===1&&(quietMeadow(P.stats.lostForest,P.x/T,P.y/T)||quietVerge(P.stats.lostForest,P.x/T,P.y/T));
+  const quiet=FLOOR===1&&(quietMeadow(P.stats.lostForest,P.x/T,P.y/T)||quietVerge(P.stats.lostForest,P.x/T,P.y/T)||quietHollow(P.stats.lostForest,P.x/T,P.y/T));
   const tryAt = (kind, pack = 1) => {
     if(quiet&&kind!=='hare')return;
     if (kind === 'wolf' && !clock.night && !daylightPack()) return;
     if (kind !== 'hare' && hostile + made >= cap) return;
     for (let i = 0; i < 8; i++) {
       const a = rand(0, 7), d = rand(150, 230), x = P.x + Math.cos(a) * d, y = P.y + Math.sin(a) * d;
-      if(kind!=='hare'&&FLOOR===1&&(quietMeadow(P.stats.lostForest,x/T,y/T)||quietVerge(P.stats.lostForest,x/T,y/T)))continue;
+      if(kind!=='hare'&&FLOOR===1&&(quietMeadow(P.stats.lostForest,x/T,y/T)||quietVerge(P.stats.lostForest,x/T,y/T)||quietHollow(P.stats.lostForest,x/T,y/T)))continue;
       const t = world.tileAt(x, y);
       if (!walkable(x, y) || Math.hypot(x - world.spawn.x, y - world.spawn.y) < safeR || nearWard(x,y,4) || nearFire(x, y, 30) || inRoom(x, y) || wallAt(x, y, 10) || SITE.roadNear(x / T, y / T, kind === 'hare' ? 1 : 3)) continue; /* the roads between towns stay clear */
       if (kind === 'hare' && t !== GRASS && t !== SNOW) continue;
@@ -9494,6 +9545,11 @@ function regions() {
   // Apply the names learned with Elias after generation so a detour
   // never rerolls another land or changes an existing discovery key.
   if(FLOOR===1&&inTale()){
+    for(const site of outposts){
+      const k=Math.floor(site.x/RG)+Math.floor(site.z/RG)*M;
+      const land=out.find(r=>r.k===k);
+      if(land)land.name=site.name;
+    }
     for(const [site,x,z] of SITES){
       const name=site==='The House on Stilts'?'The Lost Forest':site;
       if(name!=='The Lost Forest'&&name!=='The Eastern Shore'&&name!=='The South Meadow')continue;
@@ -9522,6 +9578,8 @@ function checkRegion(dt) {
   }
   const M = Math.ceil(N / RG), k = clamp(Math.floor(P.x / T / RG), 0, M - 1) + clamp(Math.floor(P.y / T / RG), 0, M - 1) * M;
   if (FLOOR * 1000 + k === regAt) return; regAt = FLOOR * 1000 + k;
+  // A fast rider can cross the next boundary before the discovery queue drains.
+  if(earlyDetour())clearTrailDiscovery();
   const r = regions().find(r => r.k === k), list = discList(); if (!r || list.includes(k)) return;
   list.push(k); const all = regions().length;
   if (list.length === 1) return; // the land you arrive in is found for free
@@ -10828,7 +10886,8 @@ function hud(dt) {
     tension(P.dead || !started ? 0 : 1 - P.hp / (P.maxHp * 0.4));
     muffle(slow > 0.08 && !paused); space(SUB.inside ? 0.34 : indoor ? 0.2 : 0.05);
     const home=ROOM.chapter==='keeperHome'||ROOM.chapter==='washHome'?ROOM.view():null;
-    const fire=home?1/(1+.085*((P.x/T-home.x-7)**2+(P.y/T-home.y-.89)**2)):0;
+    const fire=home?1/(1+.085*((P.x/T-home.x-7)**2+(P.y/T-home.y-.89)**2)):
+      !indoor&&FLOOR===1&&inClearing(P.stats.lostForest)?waysideEmbers(P.stats.lostForest,P.x/T,P.y/T):0;
     const patter=mixForestRain();
     const inside = indoor||home ? 0.12 : 1;
     ambience(Math.min(1, wet / 9 + (patter?0:(clock.intensity || 0) * .48)) * inside, (FLOOR === 2 ? 0.25 : 0.24 + (clock.wind || 1)*.14 + (clock.blizzard ? 0.55 : 0) + (clock.night ? 0.1 : 0)) * inside,fire); }
@@ -10883,10 +10942,12 @@ function useLabel(a) {
   if(a.winter)return [a.k,a.sub,a.sub.startsWith('Ring')?'bell':'hand'];
   if(a.chatWith)return [a.k,a.sub,'talk'];
   if(a.bout)return [a.k,a.sub,'sword'];
+  if(a.lampId)return [a.k,a.sub,a.k==='Recall'?'book':'flame'];
   if(a.woods){
     const icon=a.k==='Read'||a.k==='Inspect'?'book':a.k==='Listen'||a.k==='Call bluff'||a.k==='Confront'?'talk':'bag';
     return [a.k,a.sub,icon];
   }
+  if(a.hollow)return [a.k,a.sub,a.hollow==='look'?'book':'flame'];
   if(a.bank||a.meadow)return [a.k,a.sub,'bag'];
   if(a.bird||a.plank)return [a.k,a.sub,'book'];
   if(a.animal)return [a.k,a.sub,'paw'];
@@ -11430,7 +11491,7 @@ function navigationProfile(mode) {
   const f=P.stats.lostForest, clear=!!inClearing(f), sites=siteWorld===world&&siteHit;
   const woodland=woodWorld(f)&&!inWard(f),open=woodland&&f.woods?.corvinFled===true;
   const trails=FLOOR===1?forestTrails(mode,f,{chased:HUNT?.onRoad(),version:[clear,sites,woodland,open],
-    extra:(x,z,r)=>woodland&&woodSolid(x,z,r,open)||clear&&outlandHit(x,z,r)||!!sites&&sites(x,z,r)}):null;
+    extra:(x,z,r)=>woodland&&hollowSolid(x,z,r)||woodland&&woodSolid(x,z,r,open)||clear&&outlandHit(x,z,r)||!!sites&&sites(x,z,r)}):null;
   return routePlanner(world, FLOOR, bridgeSet, wallSet, mode, trails);
 }
 // The field book draws the same trail-first way as the GPS.
@@ -12231,6 +12292,14 @@ function collectPins() {
     }else if(!trail)out.push([o.shop==='smith'?'tune':'goal',...tt(o.door),o.name,2,o.tint]);
   }
   if(raid?.watch)out.push(['trial',...tt(raid.at),'Defend '+watch.location(raid.watch.id),5,'#f39774']);
+  // Only chart discoveries after the player has interacted. Pin the walkable
+  // side of each light, so the route never ends inside the mesh.
+  const forest=P.stats.lostForest;
+  if(FLOOR===1&&forest?.away&&woodWorld(forest)&&inClearing(forest)){
+    if(hollowState(forest).found)out.push(['goal',hollow.x,hollow.z+.75,'The Listening Rock',3,'#f3c686']);
+    for(const site of outposts)if(lampLit(forest,site.id))
+      out.push(['goal',site.light.x,site.light.z+1.45,site.name,3,'#f3c686']);
+  }
   const shrine=trail?world.town?.trailShrine:null;
   out.push(['shrine', ...tt(shrine||world.spawn), 'Shrine', 3]);
   for (const o of landmarks) { if (o.gone) continue;
@@ -12822,6 +12891,7 @@ function recoverStoryPosition(f){
   if(FLOOR===1&&f?.away&&inClearing(f)&&outlandHit(P.x/T,P.y/T,4/T))return unstick();
   if(FLOOR===1&&f?.campaign&&!f.done&&!inWard(f)&&meadowSolid(P.x/T,P.y/T,4/T))return unstick();
   if(FLOOR===1&&woodWorld(f)&&!inWard(f)&&woodSolid(P.x/T,P.y/T,4/T,f.woods?.corvinFled===true))return unstick();
+  if(FLOOR===1&&woodWorld(f)&&!inWard(f)&&hollowSolid(P.x/T,P.y/T,4/T))return unstick();
   if(FLOOR!==1||!f?.campaign||f.away||f.done)return false;
   const ward=inWard(f),child=f.child&&!f.child.done;
   if(!ward&&!child&&!earlyTrail(f))return false;
@@ -13255,7 +13325,7 @@ function openRegion(root){
     outlandPin=outlandPin===site?null:site;
     root.querySelector('section small').textContent=(site.ruin?'RUINS':'VILLAGE')+' · '+mapMetres(Math.hypot(P.x/T-site.x,P.y/T-site.z))+' m';
     root.querySelector('h3').textContent=site.name+(outlandPin?' · Pinned':' · Unpinned');
-    root.querySelector('p').textContent=site.detail;
+    root.querySelector('p').textContent=lampLit(P.stats.lostForest,site.id)?'Your light is still burning. '+site.detail:site.detail;
     directory();
   };
   canvas.onclick=e=>{
@@ -13272,7 +13342,9 @@ function openRegion(root){
       const y=74+i*130,tint=site.ruin?'#ffb79a':'#8af3de';
       c.fillStyle=outlandPin===site?'#39475a':'#1d2536';c.fillRect(8,y,222,119);
       c.fillStyle=tint;c.font='600 21px Georgia';
-      c.fillText((i+1)+' · '+(site.ruin?'RUINS':'VILLAGE'),119,y+29);
+      const lit=lampLit(P.stats.lostForest,site.id);
+      if(lit)c.fillStyle='#ffcc80';
+      c.fillText((i+1)+' · '+(site.ruin?'RUINS':'VILLAGE')+(lit?' · LIT':''),119,y+29);
       c.fillStyle='#fff6e7';c.font='600 28px Georgia';
       c.fillText(site.name,119,y+65,208);
       c.font='22px Georgia';

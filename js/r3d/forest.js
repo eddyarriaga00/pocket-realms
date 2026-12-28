@@ -2,6 +2,7 @@ import {patchFade} from './character.js';
 import {practiceBands} from './school.js';
 import {slackDrop} from '../eclipse/thread.js';
 import {forestWaysides} from './woodland.js';
+import {hollowScenery} from './hollow.js';
 import {meadowScenery} from './meadow-stops.js';
 import {birds,brokenRoad} from '../eclipse/forest-secrets.js';
 import {cottageFall,rockStill} from './house-fall.js';
@@ -1685,6 +1686,8 @@ export async function forestSet(terrain,city=false,glowTex,frost={value:0},patch
     const ways=forestWaysides(terrain,glowTex,frost);
     snowcap(ways.surfaces,frost,.64);
     border.add(ways.root);
+    const shelter=hollowScenery(terrain,glowTex,swatch('lichen'));
+    border.add(shelter.root);
     const perches=birdPerches(terrain);border.add(perches);
     const bank=lanternBank(terrain);
     const beams=canopyLight(terrain);border.add(bank,beams);
@@ -1692,6 +1695,7 @@ export async function forestSet(terrain,city=false,glowTex,frost={value:0},patch
     let requested=false,updateCraft;
     path.userData.tracks=(P,f,t,gentle,ch,day,dt)=>{
       ways.update(P,f,t,dt,gentle,day);
+      shelter.update(P,f,t,dt,gentle);
       glade.update(P,f,t,gentle,day);
       if(!requested&&f.edition===1&&(f.step>0||f.line==null)){
         requested=true;

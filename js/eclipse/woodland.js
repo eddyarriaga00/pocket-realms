@@ -8,6 +8,7 @@ export const woodSites={
 export const woodPeople={bend:'Corvin Rusk',camp:'Dessa Pike'};
 const toll=2,reach=2.4,sites=Object.values(woodSites),ids=Object.keys(woodSites),none=Object.freeze([]);
 
+export const brokenRoad=f=>f.step>=3;
 // Saves from before modes existed have none and play as Standard.
 export const woodWorld=f=>!!(f?.campaign&&!f.done&&(f.mode===undefined||f.mode==='standard'));
 const active=f=>woodWorld(f)&&f.away;

@@ -51,7 +51,7 @@ export function workshop(){
     pos=[];rgb=[];indices=[];
     const m=new T.Mesh(g,surfaces);m.name=name;return m;
   }
-  return {cube,rock,log,bud,straw,loop,twig,random,pick,add,beam,finish};
+  return {cube,rock,log,bud,straw,loop,twig,random,pick,add,beam,finish,vertexCount:()=>pos.length/3};
 }
 
 function shelter(kit){
@@ -298,4 +298,17 @@ export function meadowScenery(ground,glowTex,frost){
     if(swarm.visible)swarm.instanceMatrix.needsUpdate=true;
   }
   return {root,update,surfaces:shed.material};
+}
+
+// Baked timber and stone share the same tiling swatch as the forest.
+// Skew Y into both coordinates to keep upright faces from streaking.
+export function weatherSurface(mesh,texture){
+  if(!texture)return;
+  const g=mesh.geometry,p=g.attributes.position,uv=new Float32Array(2*p.count);
+  for(let i=0;i<p.count;i++){
+    uv[i*2]=p.getX(i)*.64+p.getY(i)*.52;
+    uv[i*2+1]=p.getZ(i)*.64-p.getY(i)*.39;
+  }
+  g.setAttribute('uv',new T.BufferAttribute(uv,2));
+  mesh.material.map=texture;
 }
