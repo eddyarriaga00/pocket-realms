@@ -263,8 +263,8 @@ body.forestPath #hotbar{gap:8px}
 #siteBanner i{display:block;height:1px;margin:0 auto;width:62%;background:linear-gradient(90deg,transparent,rgba(233,227,216,.55),transparent)}
 #siteBanner b{display:block;margin:11px 0 5px;font:500 23px/1.15 Cinzel,Georgia,serif;letter-spacing:.2em;text-transform:uppercase;color:#e9e3d8;text-shadow:0 2px 14px #000}
 #siteBanner span{display:block;margin:0 0 11px;font:italic 400 15px/1.3 'EB Garamond',Georgia,serif;color:#a8a29b}
-/* Early trail discoveries share the quest column on a folded phone.
-   On rotation, leave the centre gap between the bars and pause controls. */
+/* Early trail discoveries share the quest column on a folded phone,
+   either way up, so they follow the objective and notices as those wrap. */
 #hud #siteBanner{padding:5px 2px 6px}
 #hud #siteBanner b{font-size:15px;letter-spacing:.1em;margin:5px 0 2px}
 #hud #siteBanner span{font-size:13px;margin-bottom:5px}
@@ -272,15 +272,50 @@ body.forestPath #hotbar{gap:8px}
   #hud #siteBanner{position:static;width:100%;box-sizing:border-box}
 }
 @media (orientation:landscape) and (max-height:480px){
-  #hud #siteBanner{left:37%;right:31%;top:calc(var(--st) + 8px)}
-  #hud #siteBanner b{font-size:14px;letter-spacing:.06em}
-  body.enlargedHud #hud #siteBanner{left:40%;right:33%}
+  /* The width cap keeps an enlarged column clear of the player. */
+  #hud .tl > #siteBanner{position:static;width:100%;max-width:calc(45vw / var(--ui,1));box-sizing:border-box;padding:2px}
+  #hud .tl > #siteBanner i{display:none}
+  #hud .tl > #siteBanner b{font-size:13px;letter-spacing:.04em;margin:2px 0}
+  #hud .tl > #siteBanner span{font-size:12px;margin-bottom:2px}
+  body.r3d.lefty.hudFocus #hud #noticeStack:has(~ #siteBanner) > #toast.trailNotice:not(.winterNotice){
+    position:static;transform:none;max-width:100%
+  }
   /* Mirroring moves the objective down the right edge, across the toast. */
   body.r3d.lefty #hud #noticeStack > #toast.trailNotice:not(.winterNotice){
     left:30%;max-width:43vw;box-sizing:border-box;top:32%;transform:translate(-50%,-50%)
   }
 }
 #siteBanner.lit b{color:#f1d3e2;letter-spacing:.3em}#siteBanner.lit i{background:linear-gradient(90deg,transparent,rgba(217,138,184,.75),transparent)}
+/* With the left hand on the actions, Focus keeps the bearing on the
+   left. Put the notices on the free side, inside the phone controls. */
+@media (orientation:landscape) and (max-height:480px){
+  body.r3d.lefty.hudFocus #hud .tl:has(> #siteBanner) > :is(#siteBanner,#noticeStack){
+    width:min(210px,calc(34vw / var(--ui,1)));
+    translate:calc(100vw - 78px - var(--sl) - var(--sr) - 100%) 0;
+    /* Keep the lower caption off the hero even at 130% scale. */
+    &#siteBanner {width:clamp(126px,calc((45vw - 78px) / var(--ui,1)),210px)}
+  }
+}
+@media (orientation:portrait) and (max-height:740px), (orientation:landscape) and (max-height:380px){
+  /* A watch warning and a new landmark can arrive on the same step. */
+  body.r3d.enlargedHud.eclipseRoam #hud .tl:has(> #siteBanner) {
+    & > #noticeStack > #toast.trailNotice {line-height:1.08;padding:2px 4px}
+    & > #siteBanner {padding:0}
+    & > #siteBanner i {display:none}
+    & > #siteBanner :is(b,span) {font-size:12px;margin:0;line-height:1.1;letter-spacing:0}
+  }
+}
+@media (orientation:landscape) and (max-height:380px){
+  /* Leave the enlarged touch targets intact. Keep the return column
+     stable as individual notices come and go above the crouch button. */
+  body.r3d.enlargedHud.eclipseRoam:not(.hudFocus) #hud.birchTrail > .tl {
+    zoom:min(var(--ui),1.06);
+    &:has(> #siteBanner) > #noticeStack {
+      width:100%;
+      & > #toast.trailNotice {font-size:13px;line-height:1.05;padding:1px 2px}
+    }
+  }
+}
 @keyframes siteIn{0%{opacity:0;letter-spacing:.1em}14%{opacity:1}80%{opacity:1}100%{opacity:0}}
 @media (prefers-reduced-motion:reduce){#siteBanner{animation-duration:5.2s}}
 /* speech sits above the speaker's head, never across the body */
@@ -2645,7 +2680,7 @@ body:is(.scene,.cut,.catching,.marking,.huntCine,.breachFarewell,.cinePage,.inIn
   }
   @media (orientation:landscape) {
     @media (max-height:450px) and (max-width:690px) {
-      /* After moving the map, stop the bells and discoveries before Focus. */
+      /* After moving the map, stop the bells before Focus. */
       body.r3d.forestPath:not(.hudFocus) #hud.birchTrail {
         --tool-space:calc(var(--menu-edge) + 186px);
         --feedback-width:max(104px,calc(100vw - var(--tool-space) - 240px));
@@ -2654,7 +2689,6 @@ body:is(.scene,.cut,.catching,.marking,.huntCine,.breachFarewell,.cinePage,.inIn
           left:calc(100% - var(--tool-space));transform:translateX(-100%);
           max-width:var(--feedback-width);
         }
-        & #siteBanner {left:calc(100% - var(--tool-space) - var(--feedback-width));right:var(--tool-space)}
       }
     }
     @media (max-height:350px) {

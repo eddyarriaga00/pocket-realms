@@ -5300,7 +5300,7 @@ function openRoadWatch(id,restoring=false){
     sfx('slamWarn');
     save(true);
   }
-  toast((restoring?'Watch resumed':'Pack sighted')+' · '+place+'\n'+(o.warned?'Travelers safe. Hold the road.':'Signal at the door or fight. Journal → Tasks'),5300);
+  toast((restoring?'Watch resumed':'Pack sighted')+' · '+place+'.\n'+(o.warned?'Travelers safe. Hold the road.':'Signal at the door or fight. Journal → Tasks'),5300);
   return true;
 }
 // Stable slots keep a defeated monster out of the wave after a reload.
