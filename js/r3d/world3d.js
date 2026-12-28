@@ -6508,12 +6508,17 @@ export async function createR3D(G) {
     if (now) { cam.yaw += yy; cam.pitch = clamp(cam.pitch + pp, CAM_PMIN, CAM_PMAX); } else { cam.pY += yy; cam.pP = clamp(cam.pP + pp, CAM_PMIN - cam.pitch, CAM_PMAX - cam.pitch); }
     cam.manualAt = performance.now(); cam.follow = 0; cam.yawTo = null; cam.pitchTo = null; return yy;
   }
-  addEventListener('mousedown', e => { if (locked() || !freeTarget(e) || (e.button === 0 && G.building)) return; cam.drag = { x: e.clientX, y: e.clientY }; cam.moved = 0; });
+  // A compatibility mouse event can arrive after a tap while the other
+  // thumb is turning the camera. Only the owning touch may end that drag.
+  const touchLooking=()=>cam.tid!=null||!!cam.pinch;
+  addEventListener('mousedown', e => { if (touchLooking() || locked() || !freeTarget(e) || (e.button === 0 && G.building)) return; cam.drag = { x: e.clientX, y: e.clientY }; cam.moved = 0; });
   addEventListener('mousemove', e => {
+    if (touchLooking()) return;
     if (locked()) { look(e.movementX || 0, e.movementY || 0, 0.0024, true); return; } // mouse look: raw and instant, like any PC game
     if (!cam.drag || !e.buttons) { cam.drag = null; return; } const dx = e.clientX - cam.drag.x, dy = e.clientY - cam.drag.y; cam.moved += Math.abs(dx) + Math.abs(dy); cam.drag.x = e.clientX; cam.drag.y = e.clientY; if (cam.moved > 4) look(dx, dy, 0.006);
   });
   addEventListener('mouseup', e => { // a plain click on the world (no drag) locks the pointer for mouse look, when Settings allow it
+    if (touchLooking()) return;
     const click = cam.drag && cam.moved <= 4 && e.button === 0 && freeTarget(e); cam.drag = null;
     if (click && !locked() && G.plock && G.plock()) try { const p = cv.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch {}
   });

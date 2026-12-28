@@ -77,7 +77,13 @@ const base=process.env.BASE||'http://127.0.0.1:8257', shots=process.env.SHOTS;
         await release();await stick(-60,31);
         const slow=await snap('slow',2350);
         assert(Math.abs(slow.error)<4,'follow at walking speed');
-        await page.evaluate(()=>{pan('start');pan('move',69);steer(-15,31)});
+        await page.evaluate(()=>{
+          pan('start');
+          // A synthesized mouse sequence must not steal the second finger.
+          for(const type of ['mousemove','mousedown','mouseup'])
+            dispatchEvent(new MouseEvent(type,{clientX:28,clientY:44,buttons:type==='mousedown'?1:0}));
+          pan('move',69);steer(-15,31);
+        });
         const swipe=await snap('swipe',450),manual=await snap('manual',1400);
         assert(swipe.drag && Math.abs(swipe.yaw-slow.yaw)>15,'look input wins');
         assert(Math.abs(manual.error)>30 && Math.abs(swipe.yaw-manual.yaw)<1,'hold the view');

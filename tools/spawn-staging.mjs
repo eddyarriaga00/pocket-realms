@@ -57,7 +57,6 @@ assert.match(game,/\n  stageCover\(\);\n  if \(burstCine/,'runs while paused');
 j=journey();j.place();j.world.shown={};j.world.busy=true;j.tick();
 j.world.shown=null;j.world.busy=false;j.tick(30);
 assert.deepEqual(j.turns,[{angle:0,cut:false}]);
-assert.equal(game.match(/P\.angle=1\.85;P\.face=faceAngle\(P\.angle\);P\.moving=false;camRecentre\(\);/g).length,2,'both window landings');
 
 // The shipped camera input: north recentre from the placement, then the landing's.
 const world3d=readFileSync(new URL('../js/r3d/world3d.js',import.meta.url),'utf8');
@@ -132,6 +131,52 @@ assert.equal(j.turns.length,0);
 j=journey({story:false});delete j.world.P.stats.lostForest;j.place();j.tick(60);
 j.world.quest='x';j.world.P.stats.trackedQuest='s2';j.tick(60);
 assert.equal(j.turns.length,0);assert.equal(j.world.P.angle,0);
+
+// Window practice, from the shipped code. Lamp bearing is 1.85.
+const between=(from,to)=>{const a=game.indexOf(from),b=game.indexOf(to,a);assert.ok(a>0&&b>a,from);return game.slice(a,b)};
+const lampCode=between('function faceLamp(','\n/* A new scene');
+assert.equal(game.match(/\n\s+faceLamp\(\);\n/g).length,2,'both window landings');
+function arrive(code,env){
+  const c=camera(),P=c.G.P;
+  const forestPlace=()=>{P.angle=-Math.PI/2;c.recentre()};
+  new Function('env','P','forestPlace','camRecentre',`
+    const T=16,faceAngle=()=>'',windowGround={x:0,z:0},{CH}=env;
+    const chat=()=>{},releaseControls=()=>{},resetTiming=()=>{},overlayOpen=()=>false,storyFade=(_,fn)=>fn();
+    const childGoalPx=()=>({x:999,y:999,r:1}),dist=()=>999,sfx=()=>{},childNext=()=>{};
+    let paused=false;const dt=.1,b={drill:6},practice='run';
+    ${lampCode}
+    ${code}
+  `)(env,P,forestPlace,c.recentre);
+  // A held stick or key drops staging; only this arrival bearing remains.
+  c.G.held={touch:1,turn:true};c.G.input={x:0,y:-1};c.run();
+  assert.ok(off(c.cam.yaw,behind)<.05,'lamp ahead with input held');
+  assert.equal(P.angle,1.85);
+}
+arrive(between('    CH.t+=dt;const n=','\n  }\n}\nlet bellCd'),{CH:{t:6.6,count:6}}); // six-count retry
+const resumed=between("    if(practice==='run'){\n      forestPlace(windowGround",'    }else{\n      CH.in=true');
+arrive(resumed+'}',{CH:{}}); // reopened mid-run
+
+// The drop ends without lifting a thumb that began during it.
+const landing=between('  if(windowLanding){\n    const land','  if(birchSignal){');
+for(const end of ['landed','dead','replaced']){
+  const gone=end!=='landed';
+  const f={},env={released:0,cancelled:0,P:{stats:{lostForest:f},dead:end==='dead',buf:1,dashBuf:.2,artBufT:.2}};
+  const left=new Function('env',`
+    const {P}=env,dt=.1,windowImpact=.47,windowRelease=1.64,sfx=()=>{},buzz=()=>{},burst=()=>{};
+    const document={body:{classList:{remove(){}}}},forestGoal=()=>null,renderQuest=()=>{},renderUsePrompt=()=>{};
+    const releaseControls=()=>env.released++,cancelStrike=()=>env.cancelled++,defence={cancel(){}};
+    ${between('function dropQueuedActions(','function releaseControls()')}
+    let windowLanding={forest:env.replaced?{}:P.stats.lostForest,t:1.6,hit:true},qtCache,useMoreT,holdAtk=true,mouseAtk=true;
+    (()=>{${landing}})();
+    return {windowLanding,holdAtk,mouseAtk};
+  `)(Object.assign(env,{replaced:end==='replaced'}));
+  assert.equal(left.windowLanding,null);
+  assert.equal(env.released,gone?1:0);
+  if(!gone){
+    assert.deepEqual([env.P.buf,env.P.dashBuf,env.P.artBufT,env.cancelled],[0,0,0,1]);
+    assert.ok(!left.holdAtk&&!left.mouseAtk);
+  }
+}
 
 assert.ok(validView({angle:-1,yaw:1,pitch:.34}));
 for(const v of [undefined,{angle:0,yaw:1,pitch:7},{angle:0,yaw:Infinity,pitch:.34}])assert.ok(!validView(v));

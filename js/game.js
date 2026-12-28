@@ -8856,7 +8856,9 @@ function update(dt) {
     }
     if(land.t>=windowRelease||land.forest!==P.stats.lostForest||P.dead){
       windowLanding=null;document.body.classList.remove('breachFarewell');
-      releaseControls();qtCache=forestGoal();useMoreT=0;renderQuest();renderUsePrompt();
+      if(land.forest!==P.stats.lostForest||P.dead)releaseControls();
+      else dropQueuedActions();
+      qtCache=forestGoal();useMoreT=0;renderQuest();renderUsePrompt();
     }
     return;
   }
@@ -8907,17 +8909,17 @@ function update(dt) {
       if(h.climb>=.86){
         if(CH.in&&childBeat()?.drill){
           childIndoors(false,{silent:true});forestPlace(windowGround.x*T,windowGround.z*T);CH.count=0;CH.t=0;
-          P.angle=1.85;P.face=faceAngle(P.angle);P.moving=false;camRecentre();
+          faceLamp();
           if(!G3.gentle)windowLanding={forest:P.stats.lostForest,t:0};
           else document.body.classList.remove('breachFarewell');
           rememberPractice(P.stats.lostForest.child,'run');renderQuest();
-          releaseControls();renderUsePrompt();return;
+          dropQueuedActions();renderUsePrompt();return;
         }
         const f=P.stats.lostForest;
         ROOM.leave(true);f.step=2;f.household.escape='outside';
-        releaseControls();forestPlace(windowGround.x*T,windowGround.z*T);
+        dropQueuedActions();forestPlace(windowGround.x*T,windowGround.z*T);
         // Follow the landing toward the lamp, even if a held stick skips staging.
-        P.angle=1.85;P.face=faceAngle(P.angle);P.moving=false;camRecentre();
+        faceLamp();
         if(!G3.gentle)windowLanding={forest:f,t:0};
         else document.body.classList.remove('breachFarewell');
         qtCache=forestGoal();useMoreT=0;renderUsePrompt();renderQuest();save(true);
@@ -14110,7 +14112,7 @@ function childEnter(resuming = false, atLandmark = false){
     }
   }else if(b.drill){
     if(practice==='run'){
-      forestPlace(windowGround.x*T,windowGround.z*T);
+      forestPlace(windowGround.x*T,windowGround.z*T);faceLamp();
       chat('Elias','To the lamp. Go.');
     }else{
       CH.in=true;childIndoors(true,{cutaway:true});
@@ -15198,7 +15200,7 @@ function childTick(dt){
       // Reset out of sight and give the player a beat to get their bearings.
       releaseControls();paused=true;
       storyFade('',()=>{
-        forestPlace(windowGround.x*T,windowGround.z*T);
+        forestPlace(windowGround.x*T,windowGround.z*T);faceLamp();
         CH.t=-.8;CH.count=0;
         P.moving=false;P.vx=P.vy=P.dashT=0;
         paused=overlayOpen();resetTiming();chat('Elias','Again. Straight to the lamp this time.');
@@ -15219,6 +15221,9 @@ function forestPlace(x,y){
   staging.arm();stageCheck=0;
   qtT=0;qtCache=null;
 }
+// The practice run starts below the north window with the lamp behind it.
+// Held input skips staging, so every arrival there faces the lamp first.
+function faceLamp(){P.angle=1.85;P.face=faceAngle(P.angle);P.moving=false;camRecentre()}
 /* A new scene or errand turns the hero and the view toward what comes next, once. See eclipse/staging.js. */
 function stageKey(){
   if(run)return null;
@@ -16893,6 +16898,10 @@ addEventListener('realmsviewport',()=>{
   if(keeperOpen&&document.querySelector('#fireside[open],#keeperBook[open],#betweenBells[open]'))qualityDirty=true;
 });
 let lost = false, miniAt = 0, mapAt = 0;
+// A thumb or look that began during a directed move carries out of it.
+function dropQueuedActions(){
+  defence.cancel();cancelStrike();P.buf=P.dashBuf=P.artBufT=0;holdAtk=mouseAtk=false;
+}
 function releaseControls() {
   stageHeld=false;
   for (const stop of heldControls) stop();
