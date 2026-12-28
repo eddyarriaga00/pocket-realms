@@ -934,8 +934,23 @@ function storyPageActive(){
   const f=P.stats.lostForest;
   return f?.line!=null&&!f.away;
 }
+// Permanent play.html nodes. Only the nodes are cached; their classes are read on every call.
+const menuNodes = Object.fromEntries(['bag','map','journal','phone'].map(id=>[id,document.getElementById(id)]));
+// The collection is live, including when a sheet is replaced during an
+// input event. Do not hold on to the answer between event handlers.
+const openPanels=document.getElementsByClassName('open');
+const sheetIds=new Set(['eats','metro','kon','atm','subSheet','homeSheet','roomSheet','gymSheet','bondSheet','cvSheet','shiftSheet']);
+const promptIds=new Set(['talk','pmenu','chatbar','jobbox','chestbox','gatebox']);
+function panelOpen(ids){
+  for(let i=0;i<openPanels.length;i++)if(ids.has(openPanels[i].id))return true;
+  return false;
+}
+function sheetOpen(){
+  return document.getElementById('findBox')?.hasAttribute('open') ||
+    document.getElementById('metroRide')?.classList.contains('on') || panelOpen(sheetIds);
+}
 // The spring walk reserves the dialogue cursor for reloads, but still needs fixed updates.
-const overlayOpen = () => !!roadRing || keeperOpen || (!springWalk && storyPageActive()) || !!document.getElementById('ecPause') || CUTS?.id==='opening' || $('#bag').classList.contains('open') || $('#map').classList.contains('open') || $('#journal').classList.contains('open') || $('#phone').classList.contains('open') || !!document.querySelector('#findBox[open], #eats.open, #metro.open, #metroRide.on, #kon.open, #atm.open, #subSheet.open, #homeSheet.open, #roomSheet.open, #gymSheet.open, #bondSheet.open, #cvSheet.open, #shiftSheet.open');
+const overlayOpen = () => !!roadRing || keeperOpen || (!springWalk && storyPageActive()) || !!document.getElementById('ecPause') || CUTS?.id==='opening' || menuNodes.bag.classList.contains('open') || menuNodes.map.classList.contains('open') || menuNodes.journal.classList.contains('open') || menuNodes.phone.classList.contains('open') || sheetOpen();
 // Reserve only the lower movement corner. The renderer shares this boundary.
 const moveSide = (x,y) => y >= gameHeight*.46 && (SET.lefty ? x > innerWidth*.5 : x < innerWidth*.5);
 const edgeZone = x => SET.lefty ? x > innerWidth - 20 : x < 20; // leave the screen edge to the system's back swipe
@@ -1168,7 +1183,7 @@ holdButton($('#bAtk'), {
 // (hold to keep swinging), the right button dashes, the middle button swings the view behind you, and the wheel zooms.
 const ptrLocked = () => !!r3 && document.pointerLockElement === r3.canvas;
 const camRecentre = () => { if (r3 && r3.recentre) r3.recentre(); };
-const busyUi = () => overlayOpen() || !!document.querySelector('#talk.open,#pmenu.open,#chatbar.open,#jobbox.open,#chestbox.open,#gatebox.open');
+const busyUi = () => overlayOpen() || panelOpen(promptIds);
 addEventListener('mousedown', e => { if (!ptrLocked() || !started || P.dead) return; e.preventDefault(); unlock();
   if (e.button === 0) { holdAtk = mouseAtk = true; attack(); } else if (e.button === 2) dash(); else if (e.button === 1) camRecentre(); });
 addEventListener('mouseup', e => { if (e.button === 0 && mouseAtk) holdAtk = mouseAtk = false; });
@@ -10819,7 +10834,7 @@ function renderUsePrompt(){
 // These nodes live in play.html for the lifetime of the game. Dynamic
 // panels and replaced button contents are still resolved when needed.
 const hudNodes=Object.fromEntries(
-  'heroes hpBar hpNum pframe fpBar stBar bAtk bCrouch foodBar warmBar moodChip xpBar plv combo hurtfx bStorm bTonic bEat bossHp'.split(' ').map(id=>[id,document.getElementById(id)])
+  'heroes hpBar hpNum pframe fpBar stBar bAtk bCrouch foodBar warmBar moodChip xpBar plv combo hurtfx bStorm bTonic bEat bossHp bRide'.split(' ').map(id=>[id,document.getElementById(id)])
 );
 hudNodes.hits=$('#fieldProgress i');
 hudNodes.foodShell=hudNodes.foodBar.closest('.bar');
@@ -10902,7 +10917,7 @@ function hud(dt) {
     ba.classList.toggle('ctr', ctr); ba.classList.toggle('fin', fin); if(ba._charge!==BRAWL.charge){ba._charge=BRAWL.charge;ba.style.setProperty('--chg',ba._charge.toFixed(3));} ba.classList.toggle('chg', BRAWL.charge > 0);
     mountHud();
     if(city) skateHud();
-    const st = BRAWL.style(), sb = $('#styleBox');
+    const st = BRAWL.style(), sb = hudNodes.styleBox;
     if(compactProgress){
       const hits=hudNodes.hits;
       if(hits)hudText(hits,st?.n>=3?st.n+' hits · '+st.r[1]:chain.n>=3?chain.n+' hits':'');
@@ -10931,7 +10946,7 @@ function hud(dt) {
       b._cooldown=fraction;
       b.style.setProperty('--cd',locked?'0%':(fraction*100).toFixed(1)+'%');
     }
-    const lab = !locked && cd > 0 ? String(Math.ceil(cd)) : String(i + 1), em = b.querySelector('em'); if (em.textContent !== lab) { em.textContent = lab; b.classList.toggle('cool', cd > 0 && !locked); }
+    const lab = !locked && cd > 0 ? String(Math.ceil(cd)) : String(i + 1), em = b._em?.parentNode === b ? b._em : (b._em = b.querySelector('em')); if (em.textContent !== lab) { em.textContent = lab; b.classList.toggle('cool', cd > 0 && !locked); }
   });
   const xpBar=hudNodes.xpBar;
   if(xpBar._xp!==P.xp || xpBar._level!==P.lvl){
@@ -10940,7 +10955,7 @@ function hud(dt) {
     xpBar.style.width=progress+'%';
     hudNodes.plv.style.setProperty('--xp',progress.toFixed(1)+'%');
   }
-  { const c = hudNodes.combo, show = !compactProgress && chain.n >= 3 && !$('#styleBox').classList.contains('on'); c.classList.toggle('on', show);
+  { const c = hudNodes.combo, show = !compactProgress && chain.n >= 3 && !hudNodes.styleBox.classList.contains('on'); c.classList.toggle('on', show);
     if (show) { if (c.dataset.n !== String(chain.n)) { c.dataset.n = chain.n; c.querySelector('b').textContent = chain.n; c.className = 'on' + (chain.n >= 30 ? ' t3' : chain.n >= 15 ? ' t2' : ''); c.style.animation = 'none'; void c.offsetWidth; c.style.animation = ''; }
       c.querySelector('i').style.width = chain.t / 2.6 * 100 + '%'; }
     const low = hr < 0.3 && !P.dead ? 0.35 + Math.sin(time * 5) * 0.15 : 0;
@@ -11675,6 +11690,7 @@ CV = initConvo({ P, T, sfx, toast, float, save, gainXP, bond: BOND, lvl: () => S
   hang: who => { LIFE.fun(25); LIFE.nrg(-8); passHours(1); gainXP(15); SK.gain('charm', 8); toast(`☕ An hour over coffee with ${who.name}. Fun +25.`, 2600); },
   busyFight: () => BRAWL.gang, fight: c => { const w = c.w; if (!w) return; const ok = BRAWL.pick(w.x * T, w.z * T, c.who.name, w.look, c.who.ak === 'punk'); if (ok) { w.hide = 1; w.talk = 0; setTimeout(() => { w.hide = 0; }, 120000); } } });
 document.body.insertAdjacentHTML('beforeend', '<div id="styleBox" aria-hidden="true"><b></b><small>HITS</small><i></i></div><div id="skateBox" aria-hidden="true"><b></b><small></small><i></i></div>');
+hudNodes.styleBox = document.getElementById('styleBox');
 CUTS = initCuts({ settings: SET, P, $, sfx, babble: v => babble(v, 1),
   // A personal journey name belongs to the selected hero. A party
   // swap should still introduce the other character in their own voice.
@@ -11787,7 +11803,7 @@ function mountHud(){
     rideShown=can;
     document.body.classList.toggle('canRide',can);
   }
-  $('#bRide').classList.toggle('on',!!P.riding);
+  hudNodes.bRide.classList.toggle('on',!!P.riding);
 }
 function skateHud(){
   const mode=!SKATE.on?'walk':P.jT>0?'flip':'manual';
@@ -11896,7 +11912,7 @@ function phRecent() {
   } catch { return []; }
 }
 let phoneBack = false, photoOn = false, phView = null;
-const phoneOpen = () => $('#phone').classList.contains('open');
+const phoneOpen = () => menuNodes.phone.classList.contains('open');
 { const tile = k => { const A = APPS[k]; return `<button class="app" data-app="${k}" aria-label="${A[0]}"><i style="--g:linear-gradient(150deg,${A[2]})">${svgI(A[1])}<em class="badge"></em></i><span>${A[0]}</span></button>`; };
   $('#phApps').innerHTML = `<label class="phfind">${svgI('find')}<input id="phFind" type="search" placeholder="Search apps" autocomplete="off" enterkeyhint="search" aria-label="Search apps"></label><div id="phNow"></div>` + PHONE_GROUPS.map(([name, ks]) => `<section><h4>${name}</h4><div class="apps">${ks.map(tile).join('')}</div></section>`).join('') + '<p class="phnone" hidden>No app by that name.</p>';
   $('#phDock').innerHTML = DOCK_APPS.map(tile).join('');
@@ -17526,9 +17542,9 @@ function runFrame(now) {
   cineTick(frame); CUTS.tick(frame); if (started && paused && (phoneOpen() || cine)) riftQTick(frame);
   // Menus already pause simulation. Keep network, controller and phone callbacks
   // alive, but don't render a hidden world or continuously rebuild map pins.
-  const atlas = $('#map').classList.contains('open');
+  const atlas = menuNodes.map.classList.contains('open');
   // In-person visits keep rendering while simulation and quest timers pause.
-  const covered = !document.body.classList.contains('cineLive') && ((keeperOpen && !G3.visitPanel) || atlas || $('#journal').classList.contains('open') || phoneOpen() || $('#bag').classList.contains('open'));
+  const covered = !document.body.classList.contains('cineLive') && ((keeperOpen && !G3.visitPanel) || atlas || menuNodes.journal.classList.contains('open') || phoneOpen() || menuNodes.bag.classList.contains('open'));
   if (qualityDirty || !started || !paused || !covered || currentInsert()) {
     coveredSince = 0;
     framePhase='draw';

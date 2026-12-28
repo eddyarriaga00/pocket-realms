@@ -121,12 +121,18 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
               const {scene,camera,T}=__r3;
               const cloth=scene.getObjectByName('Flour bird');
               if(!cloth?.visible)return null;
-              const rect=new T.Box3().setFromObject(cloth)
-                .applyMatrix4(camera.projectionMatrix.clone().multiply(camera.matrixWorldInverse));
-              const y=document.querySelector('#forestScene p').getBoundingClientRect().top;
-              return {done:cloth.geometry.drawRange.count>=cloth.geometry.attributes.position.count,
-                inside:rect.min.x>-.98&&rect.max.x<.98&&rect.max.y<.86&&(1-rect.min.y)*innerHeight*.5<y,
-                width:(rect.max.x-rect.min.x)*innerWidth*.5};
+              // Project the drawn vertices. A rotated world-space box can
+              // reach into the captions even when the owl itself is clear.
+              const pos=cloth.geometry.attributes.position;
+              const rect=new T.Box3(),v=new T.Vector3();
+              for(let i=0;i<pos.count;i++)
+                rect.expandByPoint(v.fromBufferAttribute(pos,i).applyMatrix4(cloth.matrixWorld).project(camera));
+              const caption=document.querySelector('#forestScene p').getBoundingClientRect().bottom;
+              const controls=document.querySelector('#forestScene footer').getBoundingClientRect().top;
+              const top=(1-rect.max.y)*innerHeight*.5,bottom=(1-rect.min.y)*innerHeight*.5;
+              return {done:cloth.geometry.drawRange.count>=pos.count,
+                inside:rect.min.x>-.98&&rect.max.x<.98&&rect.min.z>=-1&&rect.max.z<=1&&top>caption&&bottom<controls,
+                top,bottom,caption,controls,width:(rect.max.x-rect.min.x)*innerWidth*.5};
             });
             assert.ok(bird?.done&&bird.inside&&bird.width>80,'Visible flour owl: '+JSON.stringify(bird));
           }

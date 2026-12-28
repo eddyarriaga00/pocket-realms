@@ -99,7 +99,7 @@ function game(x,z,{line=0,gentle=false,saved,solid=blocked,stop='mareWater',ridi
     save:()=>{log.saves++;log.saved=JSON.stringify({f,x:P.x,y:P.y})},showForest:()=>log.scene++,
     clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),
     sceneCue:(label,answer,enabled)=>{Object.assign(log,{skip:answer,enabled});return {close(){log.closed=true}}},
-    document:{hidden:false,getElementById:()=>null,querySelector:()=>null,body:{classList:{add(){},remove(){}}}}};
+    document:{hidden:false,getElementsByClassName:()=>[],getElementById:id=>['bag','map','journal','phone'].includes(id)?{classList:{contains:()=>false}}:null,querySelector:()=>null,body:{classList:{add(){},remove(){}}}}};
   const api=new Function(...Object.keys(env),
     'let springWalk=null,paused=false,lost=false,failures=0;'+code+
     'return {walkToSpring:f=>walkForStory(f,"mareWater"),walkToBranch:f=>walkForStory(f,"eastTrack"),walkToShore:f=>walkForStory(f,"wreck"),stepToSpring,walk:()=>springWalk,paused:()=>paused,pause:v=>{paused=v}}')(...Object.values(env));
