@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {objective,pendingTea,restoreStoryCursor} from '../js/eclipse/forest.js';
-import {fieldTip,returnLandmark,pauseDismount} from '../js/eclipse/field-guide.js';
+import {fieldTip,returnLandmark,buttonLandmark,pauseDismount} from '../js/eclipse/field-guide.js';
 
 const held={campaign:true,edition:1,mode:'standard',age:12,away:true,seen:{}};
 const night={dawn:{intro:1}};
@@ -182,3 +182,52 @@ for(const state of [{mode:'hardcore'},{campaign:false}]){
   assert.equal(f.storyPlace.label,'Rest Daniel at the lamp');
 }
 console.log('Held story load, pin, mounted, pending-page and mode wiring passed');
+
+// The return button shortens place names for display only.
+for(const step of [0,1,2,3,4,6,7,8,9,10,11,12,13])for(const seen of [{},{safeRoad:true},{safeRoad:true,boundary:'teach'},{safeRoad:true,shelter:'raise'}]){
+  const f={...held,...night,step,seen},place=returnLandmark(f,objective({...f,away:false}));
+  if(place)assert.ok(buttonLandmark(place).length<=14,place+' needs a button name');
+}
+for(const [,name] of readFileSync(new URL('../js/eclipse/childhood.js',import.meta.url),'utf8').matchAll(/landmark:'([^']+)'/g))
+  assert.ok(buttonLandmark(name).length<=14,name);
+assert.equal(buttonLandmark('Rest Daniel at the lamp'),'Rest Daniel at the lamp');
+assert.equal(buttonLandmark('constructor'),'constructor');
+// Step five and the fallbacks have their own tables.
+const guide=readFileSync(new URL('../js/eclipse/field-guide.js',import.meta.url),'utf8');
+const tables=guide.slice(guide.indexOf('const winterSites='),guide.indexOf('export function returnLandmark'));
+const stepFive=new Function(tables+'return [...Object.values(winterSites),...Object.values(morningStops)];')();
+for(const name of [...stepFive,'the red post between the lamp and the cottage','the old logging road','the cricket meadow']){
+  assert.notEqual(buttonLandmark(name),name,name);
+  assert.ok(buttonLandmark(name).length<=14,name);
+}
+
+// Run the shipped prompt update against a stand-in button.
+const node=()=>{
+  const names=new Set(['idle']),parts={},attrs={};
+  return {attrs,parts,offsetWidth:0,
+    classList:{contains:n=>names.has(n),add:n=>names.add(n),remove:n=>names.delete(n),
+      toggle:(n,on)=>on?names.add(n):names.delete(n)},
+    querySelector:q=>parts[q]||={},setAttribute:(k,v)=>attrs[k]=v};
+};
+const button=node(),prompt={next:null,mode:'standard'};
+const update=new Function('prompt','button','node','buttonLandmark',
+  "let lastUse='',curUse,useMoreT=0;const document={body:node()},$=()=>button,svgI=String,tracker={},optionalMemory=()=>false,"
+  +"P={stats:{lostForest:prompt}},useAction=()=>prompt.next,useLabel=a=>[a.k,a.sub,'book'];"
+  +'return ()=>{'+slice('  { const a = useAction(); curUse = a;',"  // Don't wait for the quarter-second",false)+'}');
+const render=update(prompt,button,node,buttonLandmark),sub=()=>button.parts['.cv small'].textContent;
+const full='the bend north of the lamp',back={k:'Resume story',sub:full,resumeChapter:true};
+prompt.next=back;render();
+assert.equal(sub(),'north bend');
+assert.equal(button.attrs['aria-label'],'Resume story: '+full+' (E)');
+assert.ok(button.classList.contains('resumeStory'));
+prompt.next={k:'Read',sub:full};render();
+assert.equal(sub(),full);
+assert.ok(!button.classList.contains('resumeStory'));
+prompt.mode='hardcore';prompt.next=back;render();
+assert.equal(sub(),full);
+assert.ok(!button.classList.contains('resumeStory'));
+
+const css=readFileSync(new URL('../css/eclipse.css',import.meta.url),'utf8');
+assert.match(css,/#bUse\.resumeStory\{height:auto;min-height:44px/);
+assert.match(css,/#bUse\.resumeStory \.cv :is\(b,small\)\{white-space:normal;overflow:visible/);
+console.log('Return button names stay short and the full directions stay spoken');

@@ -1,4 +1,5 @@
 [
+  {"id":"2026-12-28-back-on-the-trail","v":"3.8.166","date":"2026-12-28","name":"Back on the trail","lines":["The Resume story button now fits a short landmark name on small screens. The journal and screen readers keep the full directions."]},
   {"id":"2026-12-28-six-places","v":"3.8.165","date":"2026-12-28","name":"Six places","lines":["Count the spoons with Lily at the Arlens’ table. If you’ve already set Leo’s bent spoon beside your bowl, it stays there when supper begins."]},
   {"id":"2026-12-28-ready-to-parry","v":"3.8.164","date":"2026-12-28","name":"Ready to parry","lines":["Step into a bout while holding Crouch and you stay on your feet. The score and the cue to strike stay visible with the HUD hidden.","Health warnings and combat indicators now update only when their state changes."]},
   {"id":"2026-12-28-room-for-the-map","v":"3.8.163","date":"2026-12-28","name":"Room for the map","lines":["Turn your Duo either way. Map names, symbols and notes now leave room for the clock, from the Lost Forest to Aetheris."]},

@@ -72,7 +72,7 @@ import {sceneCue,createHunt,cedarHit,mareEarned,ROAD} from './eclipse/hunt.js';
 import {passage,awakening,restoreAwakening,memories,sealReady,SNARE,lampPaving} from './eclipse/passage.js';
 import {systemRecord,eclipseBonus} from './eclipse/private-system.js';
 import {objectiveHud} from './eclipse/objective-hud.js';
-import {fieldTip,saveAdvice,guideMemory,returnLandmark,pauseDismount} from './eclipse/field-guide.js';
+import {fieldTip,saveAdvice,guideMemory,returnLandmark,buttonLandmark,pauseDismount} from './eclipse/field-guide.js';
 import {pauseMenu} from './eclipse/pause-menu.js';
 import {heroAge,heroIcon,ageLabel} from './eclipse/growth.js';
 import {deskGift,winterReply} from './eclipse/winter-memories.js';
@@ -10754,7 +10754,8 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
       '<div class="obj hearthGoal"><b>Join Elias at the table</b></div><small id="storyHint">Walk up to the two cups.</small>';
   }else if(ROOM.chapter){
     const [name,hint]=chapterHint(P.stats.lostForest,false);
-    h='<div class="obj hearthGoal"><b>'+name+'</b>'+(quiet?'':gps)+'</div><small id="storyHint">'+hint+'</small>';
+    const wash=ROOM.chapter==='washHome'&&P.stats.lostForest?.mode!=='hardcore';
+    h='<div class="obj hearthGoal'+(wash?' washTitle':'')+'"><b>'+name+'</b>'+(quiet?'':gps)+'</div><small id="storyHint">'+hint+'</small>';
   }
   if (h !== questHtml) {
     questHtml = h;
@@ -10830,13 +10831,13 @@ function renderUsePrompt(){
   document.body.classList.toggle('gullRock',!!P.pk?.rock);
   // the use button is contextual: it names (and pictures) what is in reach, lights up for anything but eating, and hides when there is nothing to do
   // (eating has its own quick slot, so the action button only shows when there is something in reach: an icon, a verb and what it acts on)
-  { const a = useAction(); curUse = a; const idle = a.k === 'Eat', L = useLabel(a), key = a.k + '|' + L.join('|'); if (key !== lastUse) { useMoreT=0; const b = $('#bUse'), was = !b.classList.contains('idle'); lastUse = key;
+  { const a = useAction(); curUse = a; const idle = a.k === 'Eat', L = useLabel(a), key = a.k + '|' + L.join('|'); if (key !== lastUse) { useMoreT=0; const b = $('#bUse'), was = !b.classList.contains('idle'), back = !!a.resumeChapter && P.stats.lostForest.mode !== 'hardcore'; lastUse = key;
     document.body.classList.toggle('threadWait',a.k==='Look back'&&!!a.forest&&!!P.stats.lostForest?.household?.slack);
     if(a.sequence&&!b.classList.contains('winterSequence'))tracker.replay();
     b.classList.toggle('winterSequence',!!a.sequence);
     b.classList.toggle('storyMemory',!!optionalMemory(a));
     b.classList.toggle('cottageEntry',a.chapterRoom==='keeperHome'&&!!P.stats.lostForest?.seen?.measure);
-    b.querySelector('.ci').innerHTML = svgI(L[2]); b.querySelector('.cv b').textContent = L[0]; b.querySelector('.cv small').textContent = L[1]; b.classList.toggle('idle', idle); b.classList.toggle('hot', !idle);
+    b.querySelector('.ci').innerHTML = svgI(L[2]); b.querySelector('.cv b').textContent = L[0]; b.querySelector('.cv small').textContent = back ? buttonLandmark(L[1]) : L[1]; b.classList.toggle('resumeStory',back); b.classList.toggle('idle', idle); b.classList.toggle('hot', !idle);
     b.setAttribute('aria-label', idle ? 'Action (E)' : `${optionalMemory(a)?'Optional memory. ':''}${L[0]}${L[1] ? ': ' + L[1] : ''} (E)`); if (!was && !idle) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); } } }
   // Don't wait for the quarter-second quest refresh on a short warning.
   const cue=started&&childActive()?fieldSignal(childBeat(),CH,curUse.k):null;

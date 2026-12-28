@@ -619,6 +619,16 @@ body.quietHud .pframe{display:none!important}
 /* the action prompt never clips its verb: wide enough for two words in capitals, and it wraps before it cuts */
 body.r3d.forestPath #btns #bUse{max-width:min(250px,66vw)}
 body.r3d.forestPath #btns #bUse .cv b{white-space:normal}
+/* Leave enough space for “washhouse” beside the Table marker on narrow displays. */
+@media (max-width:440px) and (orientation:portrait){
+  body.r3d #hud #quest .washTitle {gap:2px}
+  body.r3d #hud #quest .washTitle > b {letter-spacing:normal}
+  body.r3d #hud #quest .washTitle .gps {padding-inline:3px}
+}
+/* Horse can leave the return button too narrow for one line. Grow a little instead of cutting words. */
+body.r3d #btns #bUse.resumeStory{height:auto;min-height:44px;gap:7px;padding:2px 8px 2px 6px!important}
+#bUse.resumeStory .cv{grid-template-columns:minmax(0,1fr)}
+body.r3d #btns #bUse.resumeStory .cv :is(b,small){white-space:normal;overflow:visible;overflow-wrap:break-word}
 /* What's new, Accessibility and the field guide wear the same dark page as the rest of Eclipse: bone on ink, square corners, rose for the small capitals */
 #options{border:1px solid rgba(233,227,216,.26);border-radius:0;color:#e9e3d8;background:linear-gradient(180deg,#15131b,#0b0a0f);font-family:'EB Garamond',Georgia,serif;font-size:calc(17px*var(--scale));box-shadow:0 18px 70px rgba(0,0,0,.7),inset 0 0 0 4px rgba(11,10,15,.6)}
 #options::backdrop{background:rgba(5,4,8,.84)}

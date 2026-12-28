@@ -81,6 +81,28 @@ function nightLandmark(f,goal){
   }
 }
 
+// Names for the narrow return button. Journal, guide and the spoken label keep the full ones.
+const buttonNames={
+  'the snare on the east hunting path':'east snare','the path south of the lamp':'south path',
+  'the cedars on the old logging road':'old cedars','the lantern on the old road':'road lantern',
+  'the berry patch beside the road':'berry patch','the prayer cord':'prayer cord',
+  'the fallen cedar':'fallen cedar','the road south of the bridge':'bridge road',
+  'the lamp by the birches':'birch lamp','the red banners':'red banners','the red post':'red post',
+  'the cottage door':'cottage door','the cottage steps':'cottage steps','the clearing south of the lamp':'south clearing',
+  'the logging bridge south of the birches':'logging bridge','the road below the logging bridge':'lower road',
+  'the bend north of the lamp':'north bend','the ward well':'ward well','the red practice post':'practice post',
+  'the shelter site west of the street':'shelter site','the Arlen washhouse':'washhouse',
+  'the linen basket north of the well':'linen basket','the infirmary’s white cross':'white cross',
+  'the spring east of the lamp':'east spring','the rail east of the cottage':'east rail',
+  'the fork in the deer path':'deer fork','the burned ferry':'burned ferry',
+  'the red post between the lamp and the cottage':'red post',
+  'the red measuring post':'measuring post','the wayside lamp':'wayside lamp',
+  'the cottage step':'cottage step','the hare prints':'hare prints','the hitching rail':'hitching rail',
+  'the split stump':'split stump','the copper still':'copper still','the chimes':'chimes','the loom':'loom',
+  'the old logging road':'logging road','the cricket meadow':'cricket meadow'
+};
+export const buttonLandmark=label=>Object.hasOwn(buttonNames,label)?buttonNames[label]:label;
+
 // Standard through the first coat fitting. Without the dawn route, step six starts at fifteen.
 export function pauseDismount(f){
   return !!(f?.campaign&&f.edition===1&&!f.done&&f.mode!=='hardcore'&&f.step<=13&&(f.step<=5||f.age===12||f.age==null&&!!f.dawn));
