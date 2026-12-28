@@ -1,0 +1,88 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {makeStaging,headingFor,validView} from '../js/eclipse/staging.js';
+
+// The first leg of the path wins over the straight line, however short it is.
+const open=()=>true,goal={x:10,y:0};
+assert.equal(headingFor(0,0,goal,null,open),0);
+assert.equal(headingFor(0,0,goal,[[0,0],[0,1],[0,3],[10,3]],open),Math.PI/2);
+assert.equal(headingFor(0,0,goal,[[0,0],[0,1],[1,2],[3,2]],(u)=>u===0),Math.PI/2,'no cutting a corner');
+assert.equal(headingFor(0,0,goal,[[0,0],[1,0],[2,0],[3,0]],open),0);
+assert.equal(headingFor(0,0,{x:.1,y:0},null,open),null);
+assert.equal(headingFor(0,0,null),null);
+assert.equal(headingFor(0,0,{x:NaN,y:0}),null);
+
+// Run the shipped wiring from game.js against a stubbed journey.
+const game=readFileSync(new URL('../js/game.js',import.meta.url),'utf8');
+const wiring=game.slice(game.indexOf('function stageKey('),game.indexOf('function endTeaWalk('));
+const release=game.slice(game.indexOf('function releaseControls()'));
+assert.match(release.slice(0,80),/stageHeld=false;/,'scripted release is not player input');
+function journey(extra={}){
+  const world={
+    P:{x:0,y:0,angle:0,atkT:0,dashT:0,stats:{lostForest:{campaign:true,step:1,age:12,line:null}}},
+    cam:{manualAt:0},keys:[0,0],stick:{id:null},input:{x:0,y:0},CH:{},G3:{},ROOM:{},HOME:{},
+    child:null,story:true,stop:'a',goal:{x:160,y:0},quest:null,busy:false,path:null,walls:()=>false,
+    lesson:null,done:{},on:{},prog:0,turns:[],...extra
+  };
+  const api=new Function('world','makeStaging','headingFor',`
+    const {P,CH,G3,ROOM,HOME,stick,input}=world,T=16,run=null,padTilt=0,padLook=null,teaReturn=null,shoreReturn=null,shadeTake=null;
+    const r3={cam:world.cam,stage:(angle,cut)=>world.turns.push({angle,cut})},staging=makeStaging();
+    let stageCheck=0,stageHeld=false,stageSwung=false,stageManual=0;
+    const readKeys=()=>world.keys,childActive=()=>!!world.child,childBeat=()=>world.child,inForestChapter=()=>world.story;
+    const passage=()=>({id:world.stop}),collegeAssignment=()=>world.lesson,questById=new Map([['s2',{n:3}]]);
+    const nq=()=>({done:world.done,on:world.on}),pendingContact=()=>null,nqProg=()=>world.prog;
+    const questTarget=()=>world.goal,dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),sceneHandsBusy=()=>world.busy,busyUi=()=>false;
+    const storyRouteTo=()=>null,markOf=()=>world.pin;
+    const navigationProfile=()=>0,mobility=()=>0,findRoute=()=>world.path,joinRoute=p=>p,blocked=(x,y)=>world.walls(x/T,y/T),faceAngle=()=>'';
+    ${wiring}
+    return {tick:stagingTick,place:()=>staging.arm(),release(){stageHeld=false;world.stick.id=null}};
+  `)(world,makeStaging,headingFor);
+  const tick=(n=1)=>{for(let i=0;i<n;i++)api.tick(1/60)};
+  return {world,...api,tick,turns:world.turns};
+}
+
+// Storm and later starts: cut on the first frame, once.
+let j=journey();j.place();j.tick();
+assert.deepEqual(j.turns,[{angle:0,cut:true}]);j.tick(300);assert.equal(j.turns.length,1);
+
+// Resume, then a new stop: nothing, then one eased turn.
+j=journey();j.tick(120);assert.equal(j.turns.length,0);
+j.world.stop='b';j.tick(120);assert.deepEqual(j.turns,[{angle:0,cut:false}]);
+
+// Input just after an unread errand change must not let a later read turn the view.
+for(const [start,stop] of [
+  [w=>w.stick.id=1,w=>w.stick.id=null],[w=>w.keys=[1,0],w=>w.keys=[0,0]],
+  [w=>w.cam.manualAt=50,()=>{}],[w=>w.P.atkT=.2,w=>w.P.atkT=0]
+]){
+  j=journey();j.tick(2);j.place();j.world.stop='b';
+  start(j.world);j.tick();stop(j.world);j.tick(120);
+  assert.equal(j.turns.length,0);
+}
+
+// Walking into a page is not a detour: the turn follows once it closes.
+j=journey();j.tick();j.world.stick.id=1;j.tick(30);
+j.world.stop='b';j.world.busy=true;j.release();j.tick(200);assert.equal(j.turns.length,0);
+j.world.busy=false;j.tick(30);assert.equal(j.turns.length,1);
+
+// Elias leading with the lantern, then the academy errand moving on.
+j=journey({child:{lantern:true},goal:{x:999,y:0}});
+j.world.P.stats.lostForest.child={beat:3};j.world.CH.elTo={x:0,y:8};j.place();j.tick(2);
+assert.equal(j.turns[0].angle,Math.PI/2);
+j=journey({story:false,lesson:{id:'s2'}});j.tick(30);j.world.on.s2=true;j.tick(30);
+assert.equal(j.turns.length,1);j.world.prog=1;j.tick(30);assert.equal(j.turns.length,1,'progress is not a handoff');
+j.world.prog=3;j.tick(30);assert.equal(j.turns.length,2);
+
+// A goal two tiles off behind a wall still takes the path.
+j=journey({goal:{x:32,y:0},path:[[0,0],[0,1],[1,2],[2,0]],walls:u=>u>.5});j.place();j.tick(2);
+assert.equal(j.turns[0].angle,Math.PI/2);
+
+// Directed framing is left alone; Classic is never staged.
+j=journey();j.world.CH.stepView=true;j.place();j.tick(60);j.world.CH.stepView=false;j.tick(60);
+assert.equal(j.turns.length,0);
+j=journey({story:false});delete j.world.P.stats.lostForest;j.place();j.tick(60);
+j.world.quest='x';j.world.P.stats.trackedQuest='s2';j.tick(60);
+assert.equal(j.turns.length,0);assert.equal(j.world.P.angle,0);
+
+assert.ok(validView({angle:-1,yaw:1,pitch:.34}));
+for(const v of [undefined,{angle:0,yaw:1,pitch:7},{angle:0,yaw:Infinity,pitch:.34}])assert.ok(!validView(v));
+console.log('spawn staging: ok');

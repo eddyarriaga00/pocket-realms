@@ -46,10 +46,17 @@ console.log('Ages, restored fragments, trust, three foster responses and school 
 
 // New journeys arrive before their first decision. A reload must not replay the
 // storm, skip that decision or award an exam result.
+const positions=new Set();
 for(const [age,id] of [[13,'handle'],[14,'shadowMark'],[15,'place'],[16,'homework'],[17,'fever'],[18,'fee']]){
   const start=wardStart('age'+age);
   const f={campaign:true,edition:1,...wardHistory(start.age)};
   assert.equal(start.stage.age,heroAge(f));
+  const {x,z,yaw}=start.stage,stop=passage(f);
+  const dx=stop.x/16-x,dz=stop.y/16-z;
+  assert.ok(!positions.has(x+','+z));
+  positions.add(x+','+z);
+  assert.ok(Math.hypot(dx,dz)>2&&Math.hypot(dx,dz)<7,'start a short walk from '+id);
+  assert.ok(Math.cos(yaw-Math.atan2(-dx,-dz))>.99,'warm the correct view for '+id);
   assert.equal(firstPlayedStep(reload(f)),f.step);
   assert.ok(yearMemory(f));
   assert.equal(yearMemory({...f,away:true}),yearMemory(f));

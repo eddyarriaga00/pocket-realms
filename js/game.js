@@ -6,6 +6,7 @@ import {watchRoster,restoreWatch,recordDefeat} from './eclipse/west-watch.js';
 import {currentInsert} from './eclipse/insert.js';
 import {personalTerms,shoreQuestion} from './eclipse/personal-history.js';
 import {teaRoute,teaShot} from './eclipse/tea-walk.js';
+import {makeStaging,headingFor,validView} from './eclipse/staging.js';
 import {stormEntry,doorRoute,newEntry,yields,stepEntry,doorShot,matStride} from './eclipse/door-entry.js';
 import {springLip,springStep,springRoute,springWalkShot,branchMark,branchFace,shoreFace,branchFrame,branchWalkShot,shoreMark,shoreYaw,shoreWalkShot,packMark,packWalkShot,besideBench} from './eclipse/spring-walk.js';
 import {farewellShot} from './eclipse/sill-shot.js';
@@ -481,6 +482,8 @@ let bed = null, grave = null, boss = null;
 let trauma = 0, kick = { x: 0, y: 0 }, flash = 0, hitStop = 0, slow = 0, spawnT = 0, saveT = 0, featT = 0, started = false, paused = false, time = 0;
 let revive = null, stepT = 0;
 const cam = { x: P.x, y: P.y, lx: 0, ly: 0 };
+const staging=makeStaging();
+let stageCheck=0,stageHeld=false,stageSwung=false,stageManual=0;
 
 /* ---------- other people ---------- */
 const net = new Net(); net.floor = FLOOR;
@@ -3593,7 +3596,7 @@ function wakeAtShelter(){
     food:Math.max(P.food,60),warm:Math.max(P.warm,70),dead:false,iT:2 });
   if(grave&&route)applyMark({x:grave.x/T,y:grave.y/T,label:'Recover materials',field:'grave'});
   else if(markOf()?.field==='grave')applyMark(null);
-  revive = null; cam.x = P.x; cam.y = P.y; enemies = enemies.filter(e => dist(e, P) > 150); $('#dead').classList.remove('on'); renderInv(); save(true);
+  revive = null; cam.x = P.x; cam.y = P.y; staging.arm(); enemies = enemies.filter(e => dist(e, P) > 150); $('#dead').classList.remove('on'); renderInv(); save(true);
 }
 $('#reviveBtn').addEventListener('click', () => {
   if(P.stats.lostForest?.memorial)return;
@@ -3657,6 +3660,7 @@ function enterFloor(f) {
   if (boss) { boss = null; $('#bossbar').classList.remove('on'); document.body.classList.remove('boss'); }
   clock.front = null; clock.snow=false; clock.mist=0; clock.intensity = 0; clock.hollowAt = 0; clock.blizzard = false; clock.rain = false; clock.storm = false; clock.fog = false; raid = null; revive = null;
   arriveAtGate(P, world);
+  if(inTale())staging.arm();
   if(vigilEntry()?.called)clock.hollowAt=time+2;
   bots.forEach((b, i) => { const a = i / bots.length * Math.PI * 2; b.x = world.spawn.x + Math.cos(a) * 60; b.y = world.spawn.y + 14 + Math.sin(a) * 40; b.home = { x: b.x, y: b.y }; b.tx = b.x; b.ty = b.y; b.trail = []; b.fx = undefined; });
   cam.x = P.x; cam.y = P.y; qtCache = null; spawnT = 2;
@@ -10727,8 +10731,11 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
   const fa = r3 && r3.camera ? Math.atan2(-r3.camera.matrixWorld.elements[10], -r3.camera.matrixWorld.elements[8]) : -Math.PI / 2;
   let rel = Math.atan2(dy, dx) - fa; rel = Math.atan2(Math.sin(rel), Math.cos(rel));
   const ready=t.redPost&&dist(t,P)<2.25*T;
-  hudText(g.querySelector('b'), ready ? 'Cut' : exit ? (exit.label||(ROOM.escaping?'Sill':'Exit')) : m < 1000 ? m + ' m' : (m / 1000).toFixed(1) + ' km');
   const arrow=g.querySelector('i'),angle=rel.toFixed(3);
+  // There is no direction at zero distance (the wooden fish, for example).
+  const here=!exit&&inForestChapter()&&m===0&&!ready;
+  if(arrow.hidden!==here)arrow.hidden=here;
+  hudText(g.querySelector('b'), here ? 'Here' : ready ? 'Cut' : exit ? (exit.label||(ROOM.escaping?'Sill':'Exit')) : m < 1000 ? m + ' m' : (m / 1000).toFixed(1) + ' km');
   if(arrow._angle!==angle){arrow._angle=angle;arrow.style.transform=`rotate(${angle}rad)`;}
 }
 function optionalMemory(a){
@@ -12856,6 +12863,7 @@ function restoreFloor(data) {
   if (grave) world.add(grave);
 }
 let saveWarning = false,writeSlot,saveSuspended=false,failures=0;
+let resumeView=null;
 let savedAt=0, savePulseTimer, saveConflict=false;
 const saveMark=document.createElementNS('http://www.w3.org/2000/svg','svg');
 saveMark.id='saveMark';
@@ -12909,6 +12917,15 @@ function save(forceMirror = false) {
     const climb=HUNT?.state.climb;
     if(climb&&f?.dawn?.road&&f.step===0&&!f.away){
       snapshot.x=climb.x;snapshot.y=climb.y;
+    }
+    // Only a settled outdoor view belongs to the saved coordinates. A
+    // doorway, chase retry or pending objective will stage its own view.
+    const view=r3?.cam;
+    if(f?.campaign&&view&&!P.dead&&!G3.indoor&&!P.pk&&!traveling&&
+       snapshot.x===P.x&&snapshot.y===P.y&&f.line==null&&!CH.hunter&&!CH.stepView&&
+       !sceneHandsBusy()&&!staging.pending&&view.yawTo==null&&view.pitchTo==null&&
+       !f.child?.dialogue&&!f.child?.practice&&childBeat()?.kind!=='card'){
+      snapshot.view={angle:P.angle,yaw:view.yaw,pitch:view.pitch};
     }
     snapshot.savedAt=Date.now();
     writeSlot(snapshot);
@@ -13088,6 +13105,8 @@ function load() {
     restoreFloor(P.floors[FLOOR]);
     if ((s.floor || 1) !== FLOOR || (blocked(P.x, P.y, 4) && !(s.wv===3&&recoverStoryPosition(forest)))) { const g = world.objects.find(o => o.type === 'gate') || world.spawn; P.x = g.x; P.y = g.y + 16; }
     restoreTrailScene(forest);
+    if(forest?.campaign&&s.wv===3&&P.x===s.x&&P.y===s.y&&s.floor===FLOOR&&
+       validView(s.view)&&forest.line==null&&!forest.fallen)resumeView=s.view;
     const call=vigilEntry();
     if(call?.called){
       if(nearWard(P.x,P.y,5)||world.town?.timber)clock.hollowAt=time+2;
@@ -13139,13 +13158,14 @@ const birchWitnessYaw=3.12;
 function resumeStage(f){
   const early=earlyTrail(f);
   const witness=early&&!f.away&&f.step===2&&f.dialogueStop==='farewell'&&f.line===2&&f.household?.response;
-  return {x:P.x/T,z:P.y/T,yaw:witness?birchWitnessYaw:0,warmFade:early};
+  return {x:P.x/T,z:P.y/T,yaw:witness?birchWitnessYaw:resumeView?.yaw??0,warmFade:early};
 }
 const openingStage=!had ? laterStart?.stage||{x:440.5,z:214.5,yaw:0,age:12} :
   FLOOR===1&&(onForestPath()||exploringEclipse()) ? resumeStage(P.stats.lostForest) : null;
 // Stage the renderer at the first playable landmark. Leave the saved
 // home coordinates and childEnter's placement under story control.
-const previewStage=meadowStart ? {x:CHILD[0].at[0],z:CHILD[0].at[1],yaw:0,age:12} : openingStage;
+const previewStage=meadowStart ? {x:CHILD[0].at[0],z:CHILD[0].at[1],yaw:CHILD[0].openYaw,age:12} :
+  !had&&stormStart&&!laterStart ? {x:ROAD.wake[0],z:ROAD.wake[1],yaw:.5,age:12} : openingStage;
 journey.pendingDraft = !had;
 const interrupted = journey.interrupted;
 P.look = { ...P.look, avatar: journey.avatar };
@@ -13975,7 +13995,7 @@ function childEnter(resuming = false, atLandmark = false){
     // at the rail during the cut, never on a later whistle or a detour.
     if(!resuming&&b.key==='lamp'&&c.mareAt&&Math.hypot(P.x/T-MARE[0],P.y/T-MARE[1])>.9)
       delete c.mareAt;
-    if(!part){
+    if(!part&&!(resuming&&atLandmark&&resumeView)){
       P.angle=Math.atan2(CH.elTo.y*T-P.y,CH.elTo.x*T-P.x);
       P.face=faceAngle(P.angle);
       camRecentre();
@@ -14044,6 +14064,9 @@ function childEnter(resuming = false, atLandmark = false){
   else if(resumeRide&&b.shore&&c.i===b.shore.at&&(part==='shore'||part==='shoreReply'||
     Object.hasOwn(b.shore.reply,c.said?.shore)))shoreScene(b,c,part);
   else if(b.kind==='card'){
+    // Frame the path during the title so it is already ahead when control returns.
+    P.angle=-Math.PI/2-b.openYaw;P.face=faceAngle(P.angle);
+    r3?.stage?.(P.angle,true,.34);
     document.body.classList.add('chapcard');CH.carded=false; /* childTick shows the card and ends it after 4.6 s of play, so loading never eats it */
   }else if(b.drillSupper&&resuming&&part!=='return'){
     countAtSupper(b,c,part!=='entry');
@@ -15180,7 +15203,73 @@ function keepsakeTick(dt){
 function forestPlace(x,y){
   Object.assign(P,{x,y,vx:0,vy:0,jz:0,jT:0,pk:null,angle:-Math.PI/2,face:faceAngle(-Math.PI/2),iT:onForestPath()?0:3});
   camRecentre();
+  staging.arm();stageCheck=0;
   qtT=0;qtCache=null;
+}
+/* A new scene or errand turns the hero and the view toward what comes next, once. See eclipse/staging.js. */
+function stageKey(){
+  if(run)return null;
+  if(childActive())return 'child:'+P.stats.lostForest.child.beat;
+  if(inForestChapter()){
+    const f=P.stats.lostForest;
+    // An open page is not a new errand, so read the stop behind it.
+    return 'story:'+f.step+':'+f.age+':'+(passage(f.line==null||f.interlude?f:{...f,line:null})?.id||'');
+  }
+  const id=P.stats.trackedQuest||collegeAssignment()?.id||(P.stats.arriving&&!nq().done.s1?'s1':'');
+  const q=questById.get(id);
+  if(!q)return 'roam';
+  return 'quest:'+id+':'+(nq().done[id]?'done':!nq().on[id]?'offer':pendingContact(q)||(nqProg(q)>=q.n?'turnin':'work'));
+}
+function stageGoal(){
+  const child=childActive();
+  if(!inForestChapter()){
+    const pin=markOf();
+    if(pin)return pin.field==='grave'?{x:pin.x*T,y:pin.y*T}:null;
+  }
+  let goal=child&&childBeat()?.lantern&&CH.elTo?{x:CH.elTo.x*T,y:CH.elTo.y*T}:questTarget();
+  if(goal?.dead||goal?.down||goal?.gone)return null;
+  // Already on the mark: look at whoever is here with you.
+  if(child&&CH.el&&(!goal||dist(P,goal)<T))goal={x:CH.el.x*T,y:CH.el.y*T};
+  return goal;
+}
+function stagingTick(dt){
+  // Story journeys only. Classic keeps its own camera.
+  if(!P.stats.lostForest?.campaign)return;
+  const [kx,ky]=readKeys(),view=r3?.cam;
+  const held=stick.id!==null||!!(kx||ky)||Math.hypot(input.x,input.y)>.02||padTilt>0||!!padLook||!!(view?.drag||view?.pinch);
+  const moved=!!view&&view.manualAt!==stageManual,swinging=P.atkT>0||P.dashT>0;
+  const active=held||moved,touched=active||stageHeld,swung=swinging||stageSwung;
+  // Read the errand the moment input starts or stops, so a late look cannot undo it.
+  if(active!==stageHeld||swinging!==stageSwung||(stageCheck-=dt)<=0){stageCheck=.25;staging.observe(stageKey())}
+  stageHeld=active;stageSwung=swinging;stageManual=view?.manualAt;
+  if(touched||swung)r3?.cancelStage?.();
+  if(!staging.pending)return;
+  const due=staging.step(dt,{
+    input:()=>touched,
+    busy:()=>!!(sceneHandsBusy()||busyUi()||CH.fade||teaReturn||shoreReturn||shadeTake),
+    // Rooms, seats and directed steps keep the framing they were given.
+    drop:()=>!!(P.dead||G3.indoor||ROOM.inside||HOME.inside||P.car||P.sit||CH.stepView||swung||run)
+  });
+  if(!due)return;
+  const goal=stageGoal();
+  if(!goal)return;
+  const x=P.x/T,y=P.y/T,mark={x:goal.x/T,y:goal.y/T};
+  // Reuse the guide the player sees. Only plan once if the map is off,
+  // stale, or has no path for this new destination yet.
+  let route=storyRouteTo(goal);
+  if(!route?.length||Math.hypot(route[0][0]-x,route[0][1]-y)>1.5){
+    const grid=navigationProfile(mobility()),path=findRoute(grid,x|0,y|0,mark.x|0,mark.y|0);
+    route=path&&joinRoute(path,[x,y],[mark.x,mark.y],grid);
+  }
+  const clear=(u,v)=>{
+    const n=Math.ceil(Math.hypot(u-x,v-y)*4);
+    for(let k=1;k<=n;k++)if(blocked((x+(u-x)*k/n)*T,(y+(v-y)*k/n)*T,4))return false;
+    return true;
+  };
+  const angle=headingFor(x,y,mark,route,clear);
+  if(angle==null)return;
+  P.angle=angle;P.face=faceAngle(angle);
+  r3?.stage?.(angle,due.placed,childActive()&&childBeat()?.hunter ? .28 : .34);
 }
 // The cutaway borrows the real room. Checkpoints keep ROOM.out so reopening
 // on any page reconstructs the same shot from the original doorway.
@@ -15722,6 +15811,13 @@ function beginJourney() {
       if(journey.mode==='hardcore')P.stats.lostForest.runId=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
       forestPlace(...(!laterStart&&P.stats.lostForest.dawn?ROAD.wake.map(v=>v*T):[openingStage.x*T,openingStage.z*T]));
     }
+    if(had&&inTale()){
+      if(resumeView){
+        const {angle,yaw,pitch}=resumeView;
+        P.angle=angle;P.face=faceAngle(angle);
+        if(r3?.cam)Object.assign(r3.cam,{yaw,pitch,yawTo:null,pitchTo:null});
+      }else if(onForestPath()||collegeAssignment())staging.arm();
+    }
     assignRoadPosts();
     if(inTale()){
       $('#bBoard').hidden=true;
@@ -15735,7 +15831,7 @@ function beginJourney() {
     if(onForestPath()){
       if(had&&earlyTrail(P.stats.lostForest))restoreTrailSky(P.stats.lostForest);
       document.body.classList.add('forestPath');
-      if(childActive())setTimeout(childResume,0);
+      if(childActive())setTimeout(childResume,0,!!resumeView);
       $('#bPhone').setAttribute('aria-label','Settings and backpack');
       keepToForest();
       if(beforeSword()){
@@ -15748,6 +15844,8 @@ function beginJourney() {
       if(P.stats.lostForest.fallen)wakeAtShelter();
       const saved=P.stats.lostForest;
       if(laterStart){equip('blade',true);renderUsePrompt();save(true);}
+      // Remember the errand being resumed before any open page moves it on.
+      staging.observe(stageKey());
       // Older slots may lack the intro flag. A saved scene or any progress
       // beyond waking takes precedence over replaying the opening chronicle.
       if(saved.dawn&&!saved.dawn.intro&&saved.step===0&&saved.line==null&&!saved.seen?.waking){
@@ -16532,12 +16630,12 @@ const G3 = {
     {const shot=HUNT.cam();if(shot)return shot}
     if(!childActive()||!CH.live)return null;
     const b=childBeat();if(!b)return null;
-    if(b.kind==='card'&&b.n===1&&!SET.calm&&!SET.reduceMotion){
-      const t=clamp(CH.t/3.9,0,1),d=t*t*(3-2*t);
-      return {id:'card1',yaw:.2*d,dist:9.8-2.4*d,pitch:.68-.18*d,y:1.3,
-        at:{x:P.x/T,y:P.y/T-2.4*(1-d)}};
+    if(b.kind==='card'){
+      const t=clamp(CH.t/3.9,0,1),drift=SET.calm||SET.reduceMotion?0:1-t*t*(3-2*t);
+      const meadow=b.n===1?drift:0;
+      return {id:'card'+b.n,yaw:b.openYaw-.19*drift,dist:7.4+2.4*meadow,pitch:.42+.21*meadow,y:1.3,
+        at:{x:P.x/T-Math.sin(b.openYaw)*2.4*meadow,y:P.y/T-Math.cos(b.openYaw)*2.4*meadow}};
     }
-    if(b.kind==='card')return {id:'card'+b.n,yaw:0,orbit:.2,dist:7.4,pitch:.5,y:1.3};
     if(b.sit&&CH.stepView&&!CH.game){
       if(P.moving||r3?.cam?.manualAt>CH.stepStart)CH.stepView=false;
       else return {id:'cottageArrival',at:{x:b.sit[0]+.35,y:b.sit[1]+.56},
@@ -16770,6 +16868,7 @@ addEventListener('realmsviewport',()=>{
 });
 let lost = false, miniAt = 0, mapAt = 0;
 function releaseControls() {
+  stageHeld=false;
   for (const stop of heldControls) stop();
   cancelStance();
   SIGHT.swallow = false;
@@ -16973,6 +17072,7 @@ function runFrame(now) {
     hud(frame);
     if(chronicleActive)return;
     PARTY.hud($('#heroes'), true, frame); mapRoute(frame); gpsTick(frame);
+    stagingTick(frame);
     if(inForestChapter()&&!paused){
       if(onForestPath()&&!ROOM.inside)keepToForest();
       if(P.stats.lostForest.step===3||P.stats.lostForest.step===7)forestTick();

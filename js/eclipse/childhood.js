@@ -62,7 +62,7 @@ const EDGE=[445,296], HAND=[447.9,292.3], MEADOW=[437,250], SHORE=[470.5,209.5];
 export const SCALE={7:.8,8:.84,9:.88,10:.92,11:.96};
 export const ROADSIDE={stone:[439.45,229.5],logs:[443,207.6],herbs:[438.6,206.4],lantern:[446.2,288.8]};
 export const CHILD=[
-  {cue:'hearth',kind:'card',n:1,title:'Why we leave a light',sub:'Age 7 · The south meadow',age:7,hour:.58,at:[437.5,258.5],elias:[442.5,206.6]},
+  {cue:'hearth',kind:'card',n:1,title:'Why we leave a light',sub:'Age 7 · The south meadow',age:7,hour:.58,at:[437.5,258.5],openYaw:-1.49,elias:[442.5,206.6]},
   /* The last of the afternoon. You learn to walk and to use your hands on something that does not matter yet. */
   {cue:'hearth',kind:'seq',bugs:1,who:'You',unit:'Cricket',age:7,hour:.585,elias:[442.5,206.6],verb:'Catch',snd:'rustle',title:'The meadow singers',r:1.4,
     steps:[
@@ -139,7 +139,7 @@ export const CHILD=[
     reply:{tin:['bell','Elias','“A bell. Yours. It came tied to your blanket, and it is the only thing in this house that frightens me.” He sets down his chopsticks. “Meet me on the step. I’ll bring the flour board and show you where your mother crossed.”'],
       mother:['boots','Elias','“She did.” His thumb finds the chip in the rim. “I’ve had seven years to work out how to tell you the rest.” He reaches for the flour board. “Come sit on the step. It’s easier if I draw it.”']}},
   {cue:'wars',kind:'game',game:'map',age:7,hour:.69,elias:[439.7,203.4],to:DOOR,r:2.4,sit:STEP,verb:'Sit down',title:'The map on the step',landmark:'the cottage step',hint:'Sit beside Elias on the cottage step. He’s brought the flour board.'},
-  {cue:'forest',kind:'card',n:2,chapterDay:1,title:'The night you arrived',sub:'First night · Seven years earlier',age:7,hour:.93,asElias:1,at:EDGE},
+  {cue:'forest',kind:'card',n:2,chapterDay:1,title:'The night you arrived',sub:'First night · Seven years earlier',age:7,hour:.93,asElias:1,at:EDGE,openYaw:-.24},
   /* The crossing, played. Elias walks out to the edge of the wood and the two of them are waiting without a light. */
   {cue:'forest',kind:'walk',age:7,hour:.93,asElias:1,noBaby:1,chapterDay:1,at:[446.5,285.6],to:[447.9,292.1],r:1.6,verb:'Take him',snd:'rustle',title:'Elias: the crossing',hint:'Seven years earlier. As Elias, meet your parents at the forest crossing. The baby they’re carrying is you.',
     cast:[['mother',447.55,293.6,1],['father',448.4,293.4]],
@@ -182,8 +182,8 @@ export const CHILD=[
   {cue:'ashes',kind:'scene',age:7,hour:.7,cap:'The cottage step, tonight',returnHome:true,sit:STEP,at:DOOR,elias:[439.7,203.4],lines:[
     ['register','Elsewhere','The gods look for your name in the book that lists every newborn. The space where your name should be is blank.'],
     ['home','Elias','“That’s how I came to raise you. I wish you’d known your mother. She once left a light on for me. That’s why I do it for other people.”']]},
-  {cue:'hearth',kind:'card',n:3,title:'The house on stilts',sub:'One year later · Age eight',age:8,hour:.3,at:DOOR,elias:[439.7,204.4]},
-  {cue:'forest',kind:'seq',age:8,hour:.3,elias:[439.7,204.4],follow:1,verb:'Read tracks',tracking:true,landmark:'the hare prints',title:'The first frost',
+  {cue:'hearth',kind:'card',n:3,title:'The house on stilts',sub:'One year later · Age eight',age:8,hour:.3,at:[440.5,204.95],openYaw:-1.19,elias:[439.25,203.95]},
+  {cue:'forest',kind:'seq',age:8,hour:.3,elias:[439.25,203.95],follow:1,verb:'Read tracks',tracking:true,landmark:'the hare prints',title:'The first frost',
     steps:['Look east of the cottage for two long prints beside two small ones.','Follow the long prints northeast to the flattened grass.','Turn southeast. Look for the gap in the tracks.','Walk east toward the shore. Find where the trail ends.'],
     say:[[1,'Eight years old and you still put your boots on the wrong feet.'],[5,'I swapped them. You were taking too long.','You'],[10,'Then you can tell me which way our visitor went.']],hint:'Elias has found prints in the frost. Read the marks or find her by the shore.',r:1.5,pts:[
     [447,200.5,'See how the long prints land in front of the little ones? The hare went that way.'],

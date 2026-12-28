@@ -17,7 +17,8 @@ const base=process.env.BASE||'http://127.0.0.1:8257', shots=process.env.SHOTS;
       await page.addInitScript(mode=>{
         localStorage.setItem("pocketrealms.settings",JSON.stringify({lefty:mode==="left",autocam:mode!=="off",reduceMotion:mode==="gentle"}));
         localStorage.setItem('pocketrealms.save.v2',JSON.stringify({v:3,wv:3,floor:1,x:437.5*16,y:258.5*16,hp:118,maxHp:118,
-          food:92,warm:99,name:'Ash',lvl:4,xp:1,day:6,t:.25,inv:{wood:7},stats:{festDay:new Date().toDateString(),
+          // This gesture course requires a north-facing start with open ground east.
+          view:{angle:-Math.PI/2,yaw:0,pitch:.46},food:92,warm:99,name:'Ash',lvl:4,xp:1,day:6,t:.25,inv:{wood:7},stats:{festDay:new Date().toDateString(),
             lostForest:{campaign:true,edition:1,age:7,step:0,child:{beat:2,i:0,v:6,intro:1,done:false},mode:'standard',done:false,away:false,seen:{farewell:'wrist'}},
             wep:{cur:'blade',own:['blade','fist','bow','twin','charm']}}}));
       },mode);

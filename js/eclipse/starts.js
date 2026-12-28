@@ -15,8 +15,19 @@ export const openings = [
 export function wardStart(key) {
   const age = openings.find(([value])=>value===key)?.[1];
   if (!age || age < 13) return null;
-  // The same lane used on the first walk into the ward, clear of the buildings.
-  return {age,stage:{age:heroAge({campaign:true,age}),x:416.5,z:201.5,yaw:0}};
+  // Place each year on the approach to the first conversation, outside its
+  // interaction radius. Keep the central lane clear for the walk to the door.
+  const [x,z]={
+    13:[417.45,200.55], // step out of the lane toward Daniel's workbench
+    14:[416.5,201.5],   // look south to Amelia and the well
+    15:[416.5,203.15], // walk home from the well for the family meeting
+    16:[416.65,204.4],  // straight up the line of ward posts
+    17:[416.15,201.65],   // hurry north from the infirmary lane
+    18:[416.96,200.25]   // cross the court for the exam fee
+  }[age];
+  // Only the loading screen uses this bearing. Gameplay follows the active route.
+  const yaw={13:-.18,14:2.78,15:-.03,16:0,17:.31,18:.58}[age];
+  return {age,stage:{age:heroAge({campaign:true,age}),x,z,yaw}};
 }
 
 // Milestones open the next scene. A boolean never means the player picked

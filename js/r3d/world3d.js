@@ -6563,7 +6563,8 @@ export async function createR3D(G) {
     for (let yy = 0; yy < K.H; yy++) for (let xx = 0; xx < K.W; xx++) { const i = ((K.H - 1 - yy) * K.W + xx) * 4, o = (yy * K.W + xx) * 4, al = K.buf[i + 3] / 255 || 1;
       for (let ch = 0; ch < 3; ch++) im.data[o + ch] = lut[Math.min(255, Math.round(K.buf[i + ch] / al))]; im.data[o + 3] = K.buf[i + 3]; }
     x.putImageData(im, 0, 0); const url = cv.toDataURL('image/png'); shotCache.set(key, url); return url; };
-  api.selfie = on => { const pc = chars.get(G.P), a = G.P.angle; cam.yawTo = pc ? pc.yaw + (on ? 0 : Math.PI) : Math.atan2(-Math.cos(a), -Math.sin(a)) + (on ? Math.PI : 0); cam.pitchTo = on ? 0.2 : 0.46; cam.spin = 0; cam.pY = cam.pP = 0; cam.follow = 0; cam.manualAt = performance.now(); };
+  let stagedYaw=null;
+  api.selfie = on => { stagedYaw=null; const pc = chars.get(G.P), a = G.P.angle; cam.yawTo = pc ? pc.yaw + (on ? 0 : Math.PI) : Math.atan2(-Math.cos(a), -Math.sin(a)) + (on ? Math.PI : 0); cam.pitchTo = on ? 0.2 : 0.46; cam.spin = 0; cam.pY = cam.pP = 0; cam.follow = 0; cam.manualAt = performance.now(); };
   let postForce = false; api.postOn = () => { if (post) post.on = true; postForce = true; };
   api.pdGhosts = () => pdGhosts.length;
   // Stop a departed storm at a story cut. Wet ground dries normally.
@@ -6579,8 +6580,21 @@ export async function createR3D(G) {
   api.zoom = d => { cam.dist = cam.distT = d; };
   api.zoomBy = f => { cam.distT = clamp(cam.distT * f, ZMIN, ZMAX); zSave(); return api.zoomLevel(); }; // the + / − buttons: eased, kept between visits
   api.zoomLevel = () => (Math.log(cam.distT / ZMIN) / Math.log(ZMAX / ZMIN));
-  api.recentre = () => { const a = G.P.angle; cam.yawTo = Math.atan2(-Math.cos(a), -Math.sin(a)); cam.pitchTo = 0.46; cam.spin = 0; cam.pY = cam.pP = 0; cam.follow = 0; }; // swing round behind the hero, at the usual height
+  api.recentre = () => { stagedYaw=null; const a = G.P.angle; cam.yawTo = Math.atan2(-Math.cos(a), -Math.sin(a)); cam.pitchTo = 0.46; cam.spin = 0; cam.pY = cam.pP = 0; cam.follow = 0; }; // swing round behind the hero, at the usual height
   const stickFollow = makeStickFollow();
+  // Only cancel a pending story turn. Selfie and manually requested
+  // recentering share yawTo and must continue to work independently.
+  api.cancelStage = () => {
+    if(stagedYaw!=null&&cam.yawTo===stagedYaw)cam.yawTo=null;
+    stagedYaw=null;
+  };
+  api.stage = (angle,cut,pitch) => {
+    const yaw=Math.atan2(-Math.cos(angle),-Math.sin(angle));
+    cam.spin=cam.pY=cam.pP=cam.follow=0;
+    stagedYaw=cam.yawTo=cut?null:yaw;
+    if(cut){cam.yaw=yaw;cam.pitch=pitch;cam.pitchTo=null}
+    stickFollow.reset();
+  };
   api.resetHeading = stickFollow.reset;
   function camInput(dt) {
     const now = performance.now(), lk = G.padLook ? G.padLook() : null, yaw0 = cam.yaw;
