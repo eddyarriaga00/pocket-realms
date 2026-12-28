@@ -1201,6 +1201,10 @@ function readWayside(line,ms){
 function readingWayside(){
   return readingAtRoad===toastT&&$('#toast').classList.contains('on');
 }
+function roadAlert(msg,ms){
+  if(readingWayside()){chat('',msg,'sys');return false}
+  toast(msg,ms);return true;
+}
 function toast(msg, ms = 2800, winterNotice = false) {
   const t = $('#toast');
   t.textContent = msg;
@@ -6086,8 +6090,7 @@ function makeRare(e){
   e.hp=e.max=e.max*3+8;
   const warning=inTale()?`✦ ${e.rare} prowls nearby`:`★ A rare creature prowls nearby: ${e.rare}`;
   // Keep the warning audible and visible alongside an active discovery.
-  if(readingWayside())chat('',warning,'sys');
-  else {toast(warning,3600);rareNotice=toastT}
+  if(roadAlert(warning,3600))rareNotice=toastT;
   sfx('slamWarn');
   return e;
 }
@@ -11430,7 +11433,7 @@ const GOLF = classic?.initGolf({ P, T, sfx, toast, banner, cash, save, gainXP, s
 const BALLOON = classic?.initBalloon({ P, T, sfx, toast, banner, cash, save, gainXP, night: () => !!clock.night, city: () => { const C = FLOOR === 1 && world.town && world.town.city; return C ? { x: C.si + 0.5, y: C.sj + 0.5 } : null; }, site: () => { const w = WHEEL.view(), g = GOLF.view(); if (!w) return null;
   const ok = (i, j) => { for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) { const x = i + a, y = j + b, t = world.tileAt((x + 0.5) * T, (y + 0.5) * T); if ((t !== GRASS && t !== SHORE) || world.road[y * N + x] || blocked((x + 0.5) * T, (y + 0.5) * T, 4)) return false; } return !(g && Math.hypot(g.x - i, g.y - j) < 9); };
   for (let r = 14; r < 46; r += 2) for (let k = 0; k < 24; k++) { const a = k / 24 * 6.283 + 2.2, i = Math.round(w.x + Math.cos(a) * r), j = Math.round(w.y + Math.sin(a) * r); if (ok(i, j)) return { x: i + 0.5, y: j + 0.5 }; } return null; } }) ?? grounded;
-const STARS = initStars({ P, T, sfx, toast, banner, cash, save, gainXP, night: () => !!clock.night, ok: () => FLOOR === 1 && started && !HUNT?.onRoad() && !boss && !KON.inside && !SUB.inside && !HOME.inside && !ROOM.inside && !(world.town && world.town.city && inCityPx(P.x, P.y, -6)),
+const STARS = initStars({ P, T, sfx, toast:roadAlert, banner, cash, save, gainXP, night: () => !!clock.night, ok: () => FLOOR === 1 && started && !HUNT?.onRoad() && !boss && !KON.inside && !SUB.inside && !HOME.inside && !ROOM.inside && !(world.town && world.town.city && inCityPx(P.x, P.y, -6)),
   land: (x, y) => { const px = x * T, py = y * T; return x > 6 && y > 6 && x < N - 6 && y < N - 6 && walkable(px, py) && !blocked(px, py, 6) && !(world.road && world.road[Math.floor(y) * N + Math.floor(x)]) && !inCityPx(px, py, 0); } });
 const HOOPS = classic?.initHoops({ P, T, sfx, banner, cash, save, gainXP, roadside: () => WORK.roadside() });
 // skydiving: jump out of the helicopter and glide onto a drop zone's bullseye
