@@ -537,7 +537,7 @@ let pMove = false; function bodyAt(x, y, r) {
   if (r3 && r3.solidAt && FLOOR === 1 && r3.solidAt(x / T, y / T, P.x / T, P.y / T, r / T)) return true;
   const hit = (o, rr) => { const dn = Math.hypot(o.x - x, o.y - y) - rr - r; return dn < 0 && dn < Math.hypot(o.x - P.x, o.y - P.y) - rr - r; };
   for (const n of npcs) if (!n.hide && hit(n, 5)) return true;
-  for (const b of bots) if (b.x !== undefined && !b.away && hit(b, 5)) return true;
+  for (const b of wanderers()) if (b.x !== undefined && !b.away && hit(b, 5)) return true;
   for (const a of FAUNA.list || []) if (a && (a.kind === 'dog' || a.kind === 'cat') && hit(a, 4)) return true;
   return false;
 }
@@ -6297,7 +6297,7 @@ net.on('invite', m => { if (m.to !== net.id||onForestPath()||exploringEclipse())
 net.on('accept', m => { if (m.to !== net.id) return; const p = net.peers.get(m.id); if(!p||peerParty.has(m.id))return; peerParty.add(m.id); rememberParty(); toast(`${p ? p.name : 'They'} joined your party.`); sfx('quest'); renderSocial(true); });
 net.on('leave', m => { if (m.to !== net.id || !peerParty.delete(m.id)) return; const p = net.peers.get(m.id); toast(`${p ? p.name : 'They'} left the party.`); renderSocial(true); });
 net.on('gift', m => { if (m.to !== net.id || !ITEM_NAMES[m.item]) return; const p = net.peers.get(m.id); give(m.item, 1, P.x, P.y - 30); toast(`${p ? p.name : 'Someone'} gave you 1 ${ITEM_NAMES[m.item]}.`); save(); });
-function personAt3(cx, cy) { let best = null, bd = 34 * DPR; for (const w of [...npcs, ...bots, ...net.peers.values()]) { const q = whoPos(w); if (dist(q, P) > 400) continue; const [x, y] = r3.toS(q.x, q.y, 16), d = Math.hypot(x - cx * DPR, y - cy * DPR); if (d < bd) { bd = d; best = w; } } return best; }
+function personAt3(cx, cy) { let best = null, bd = 34 * DPR; for (const w of [...npcs, ...wanderers(), ...net.peers.values()]) { const q = whoPos(w); if (dist(q, P) > 400) continue; const [x, y] = r3.toS(q.x, q.y, 16), d = Math.hypot(x - cx * DPR, y - cy * DPR); if (d < bd) { bd = d; best = w; } } return best; }
 let startAt = 0;
 function tapPerson(cx, cy) {
   if(CH.fade||CH.rideEnding||CH.mark||CH.flint||CH.catch)return false;
@@ -8513,7 +8513,7 @@ function spawnEnemies(dt) {
   if (rimeHours() && near('wolf') === 0 && Math.random() < 0.12) tryAt('wolf', 2 + (clock.day > 4 ? 1 : 0));
 }
 function updateEnemies(dt) {
-  const protectedPlayer=warded();
+  const protectedPlayer=warded(),targets=wanderers();
   const guarding=enemies.length>0&&!protectedPlayer&&!(P.iT>0)&&canGuard();
   if(!guarding&&(defence.cover||defence.opening))defence.cancel();
   const scale=foeDt(1);
@@ -8534,7 +8534,7 @@ function updateEnemies(dt) {
     }
     if (e.kind === 'thug') { BRAWL.ai(e, dt); continue; }
     let tgt = P.dead || (protectedPlayer && !e.ramp) ? null : P, td = tgt ? dist(e, P) : 1e9; if (td > 24 && td < 1e9) td *= (1 + fogK() * 0.6) * (P.stance === 'crawl' ? 1.8 : P.stance ? 1.4 : 1); // in fog, or kept low, they notice you later
-    for (const b of bots) { if(e.west&&!b.party)continue;const d = dist(e, b); if (d < td - 20 && !warded(b)) { td = d; tgt = b; } }
+    for (const b of targets) { if(e.west&&!b.party)continue;const d = dist(e, b); if (d < td - 20 && !warded(b)) { td = d; tgt = b; } }
     if(guarding&&tgt===P&&td<164)defence.consider(e,P,scale);
     if (GREAT[e.kind]) {
       // A hunt left behind earns no kill, contract or respawn cooldown.
@@ -8685,7 +8685,7 @@ function botHurt(b, n) { if (warded(b)) return; // simulated players take hits t
   if (b.iT > 0) return; b.hp = Math.max(12, b.hp - n); b.iT = 0.6; b.hurtT = 3; burst(b.x, b.y - 12, '#ff6b7a', 4, 30, 0.3);
 }
 function updateBots(dt) {
-  for (const b of bots) {
+  for (const b of wanderers()) {
     b.t += dt; b.atkT -= dt; b.sayT -= dt; b.chatT -= dt; b.iT = (b.iT || 0) - dt; b.hurtT = (b.hurtT || 0) - dt;
     if (b.hurtT <= 0) b.hp = Math.min(b.max, b.hp + dt * 8);
     if (b.chatT <= 0 && !inTale()) { b.chatT = SET.chatter ? rand(18, 36) : rand(28, 60); if (!collegeAssignment()&&!cityExchange(b)) { const f2 = FLOOR === 2, idle = f2 ? LINES.idle2 : LINES.idle; botSay(b, pick(clock.night ? (f2 ? LINES.dusk2 : LINES.dusk).concat(idle) : idle)); } }
@@ -9081,9 +9081,10 @@ function update(dt) {
   keepLive(ghosts,dt);
   if (chain.t > 0 && (chain.t -= dt) <= 0) chain.n = 0;
   recordPosition(P);
-  for (const b of bots) recordPosition(b);
+  const trailBots=wanderers();
+  for (const b of trailBots) recordPosition(b);
   if (!P.dead && !P.jT) stepMark(P);
-  for (const b of bots) stepMark(b);
+  for (const b of trailBots) stepMark(b);
   updateCritters(dt);
   keepLive(impacts,dt);
 
@@ -9100,7 +9101,7 @@ function update(dt) {
     if (warded(o)) { o.life = 0; continue; }
     const oc = o.laser ? '#ff3a6a' : o.fire ? '#ff6a2b' : '#7be08f';
     if (!P.dead && Math.hypot(o.x - P.x, o.y - (P.y - 12)) < 6) { wildHit(o.dmg || 9, o.x, o.y); o.life = 0; burst(o.x, o.y, oc, 6, 30); }
-    for (const b of bots) if (o.life > 0 && Math.hypot(o.x - b.x, o.y - (b.y - 12)) < 6) { botHurt(b, o.dmg || 9); o.life = 0; burst(o.x, o.y, oc, 6, 30); }
+    for (const b of trailBots) if (o.life > 0 && Math.hypot(o.x - b.x, o.y - (b.y - 12)) < 6) { botHurt(b, o.dmg || 9); o.life = 0; burst(o.x, o.y, oc, 6, 30); }
     if (walls.length && wallAt(o.x, o.y + 6, 0)) { o.life = 0; burst(o.x, o.y, oc, 4, 20); }
   }
   keepLive(orbs);
@@ -9110,7 +9111,7 @@ function update(dt) {
     w.r += 105 * dt; w.life -= dt;
     const dP = Math.hypot(P.x - w.x, (P.y - w.y) * 1.5);
     if (!w.hitP && !P.dead && Math.abs(dP - w.r) < 5) { w.hitP = true; wildHit(14, w.x, w.y); }
-    for (const b of bots) if (Math.abs(Math.hypot(b.x - w.x, (b.y - w.y) * 1.5) - w.r) < 4) botHurt(b, 12);
+    for (const b of trailBots) if (Math.abs(Math.hypot(b.x - w.x, (b.y - w.y) * 1.5) - w.r) < 4) botHurt(b, 12);
   }
   keepLive(waves);
   for (const f of flames) { if (!f.evt) f.life -= dt; if (!ROOM.chapter && !P.dead && !P.plate && Math.hypot(P.x - f.x, (P.y - f.y) * 1.5) < 7) wildHit(6, f.x, f.y, 'Burning ground'); if (Math.random() < 0.15) parts.push({ x: f.x + rand(-3, 3), y: f.y - 2, vx: rand(-3, 3), vy: -rand(12, 24), life: 0.5, max: 0.5, col: Math.random() < 0.5 ? '#ff6a2b' : '#ffb347', grav: 0, sz: 1 }); }
@@ -13574,6 +13575,10 @@ function lanternDark(k){let e=document.getElementById('ecDark');if(!e){if(!k)ret
 const CH={live:false,el:null,elTo:null,hunter:null,decoy:null,cd:0,t:0,rung:0,count:0};
 const childActive=()=>{const f=P.stats.lostForest;return !!(f?.campaign&&!f.away&&f.child&&!f.child.done&&!f.done)};
 const childBeat=()=>CHILD[P.stats.lostForest?.child?.beat];
+// Older journeys may have active followers. Use the same roster for drawing,
+// collision and targeting while Elias walks you home, without editing the party.
+const emptyRoad=Object.freeze([]);
+function wanderers(){return childActive()&&childBeat()?.watcher?emptyRoad:bots}
 function childResume(atLandmark=false){if(CH.live)return;CH.live=true;childEnter(true,atLandmark)}
 function dreadSet(k){const on=k!=null;document.body.classList.toggle('stillDread',on&&!!(SET.calm||SET.reduceMotion));document.body.classList.toggle('hunted',on);if(on){const v=Math.round(k*20)/20;if(v!==CH.dreadV){CH.dreadV=v;document.documentElement.style.setProperty('--dread',v)}}else CH.dreadV=-1}
 function hunterCut(on){
@@ -13617,7 +13622,7 @@ function cineShot(k,who){
   else if(k==='kitchen'||k==='tin'||k==='supper'||k==='tea'||k==='table')s={at:{x:D[0]-1.25,y:D[1]-.1},yaw:.12,dist:3.1,pitch:.05,y:1.7,push:.035,orbit:.006};
   else if((k==='boots'||k==='mother'||k==='bell')&&CH.el&&childActive()){const ex=CH.el.x,ey=CH.el.y;s={at:{x:ex,y:ey},yaw:Math.atan2(hx-ex,hy-ey)+.55,dist:2.3,pitch:.05,y:1.5,push:.02,orbit:-.01}}
   else if((k==='lantern'||k==='why')&&lp)s={at:{x:lp.x,y:lp.y},yaw:.55,dist:3.6,pitch:-.12,y:1.7,push:.03,orbit:.012};
-  else if(k==='far'&&lp)s={at:{x:lp.x+.8,y:lp.y+4.5},yaw:Math.PI-.12,dist:5.2,pitch:.13,y:1.3,push:.05,orbit:0};
+  else if(k==='far'&&lp)s={bannerView:true,at:{x:lp.x+.8,y:lp.y+4.5},yaw:Math.PI-.12,dist:5.2,pitch:.13,y:1.3,push:.05,orbit:0};
   else if((k==='measure'||k==='tall'||k==='notches')&&mp)s={at:{x:mp.x,y:mp.y},yaw:Math.atan2(mp.fx,mp.fy)+.6,dist:2.2,pitch:.08,y:1.25,push:.02,orbit:-.012};
   else if(k==='parents'&&CH.par){const a=CH.par[0],b2=CH.par[1]||a,mx=(a.x+b2.x)/2,my=(a.y+b2.y)/2;s={at:{x:mx,y:my-.35},yaw:Math.PI+.22,dist:3.7,pitch:.05,y:1.4,push:.03,orbit:.01}}
   else if((k==='mum'||k==='dad')&&CH.par){const a=CH.par[k==='dad'&&CH.par[1]?1:0],ya=Math.atan2(hx-a.x,hy-a.y);s={at:{x:a.x,y:a.y},yaw:ya+(k==='dad'?-.4:.4),dist:2.1,pitch:.03,y:k==='dad'?.95:.78,push:.02,orbit:k==='dad'?-.008:.008}} /* close on the one who is speaking, from just past Elias's shoulder */
@@ -14068,7 +14073,9 @@ function childEnter(resuming = false, atLandmark = false){
       }
     }
   }
-  if(b.watcher){ /* something comes to the banners to look at the new light. It does nothing. That is the point. */
+  // The first roadside look is the figure at the banners. Its existing
+  // seen key survives both a reload during the shot and a return from roaming.
+  if(b.watcher&&!c.seen?.[c.beat+'.0']){ /* something comes to the banners to look at the new light. It does nothing. That is the point. */
     const e=mkEnemy('shade',b.watcher[0]*T,b.watcher[1]*T,true);e.hunter=true;e.gname='';e.fade=1;e.stun=5;enemies.push(e);CH.watch=e;CH.watchT=0;
   }
   renderQuest();renderUsePrompt();
@@ -14892,6 +14899,8 @@ function childTick(dt){
   }
   if(b.say){
     CH.t+=dt;
+    // Elias only warns us while the figure is still at the banners.
+    if(b.watcher&&!CH.watch&&CH.sayI===1)CH.sayI++;
     const n=b.say[CH.sayI];
     if(n&&CH.t>=n[0]){
       if(b.mid==='mark'){
@@ -14936,7 +14945,10 @@ function childTick(dt){
   }
   if(CH.watch){const w=CH.watch;w.stun=1;w.hp=w.maxHp;w.x=b.watcher[0]*T;w.y=b.watcher[1]*T;w.face=faceAngle(Math.atan2(P.y-w.y,P.x-w.x));CH.watchT+=dt;
     if(dist(w,P)<3.6*T){burst(w.x,w.y-10,'#1a1622',16,90,.7,-30);sfx('hunterRetreat');enemies=enemies.filter(e=>e!==w);CH.watch=null;CH.barkT=9;
-      chat('Elias','It cannot cross the banners. It can stand at them all night, and it will. Come away from there.')}}
+      // Walking up to it resolves the same sighting as looking from the lamp.
+      const c=P.stats.lostForest.child;
+      (c.seen??={})[c.beat+'.0']=1;
+      chat('Elias','It cannot cross the banners. Stay on this side with me.');save();}}
   if(b.hunter&&CH.hunter){
     const h=CH.hunter;h.stun=1;h.hp=h.maxHp;
     const hd=dist(h,P),dread=clamp(1-(hd-1.25*T)/(8*T),0,1);h.near=clamp(1-(hd-1.25*T)/(3.2*T),0,1);dreadSet(dread);
@@ -16459,6 +16471,9 @@ const G3 = {
         at:{x:P.x/T,y:P.y/T},yaw:page.pageIndex%2?-.62:.58,
         dist:ROOM.inside?3.1:3.75,pitch:ROOM.inside ? .48 : .27,y:1.03
       };
+      // This reverse angle is the child's view. Keep the mask below the
+      // top captions even when a player rotates during the reveal.
+      if(cs.bannerView)cs.y=hudFocused&&innerWidth>gameHeight?1.86:1.3;
       return {...cs,id:'cine-'+(cs.key||k)+'/'+page.pageIndex,
         seek:!!cs.key&&!cs.action,gnd:!!cs.key,low:1,snap:CH.in||cs.snap?1:0};
     }
@@ -16581,7 +16596,7 @@ const G3 = {
   get lightWeather(){return SET.lightWeather||SET.saver||SET.reduceMotion;}, get gentle(){return SET.calm || SET.reduceMotion;}, get hitStop(){return hitStop;},
   get quillFlight(){return quillFlight?.floor===FLOOR&&time-quillFlight.at<.85?quillFlight:null;},
   streetHorn:model=>sfx(model==='taxi'?'honk1':'honk0'),
-  interrupted:interrupted&&!(had&&cleanReload), redLight, route: () => (MAP.guide ? { mark: MAP.guide, pts: MAP.route } : null), P, bots, fires, walls, clock, input, net, KIND, ambient, gateOpen, cacheOpen, FEST, shake: () => shakeNow, padLook: () => padLook, moveRaw: () => { const [kx, ky] = readKeys(); return [input.x + kx, input.y + ky]; },
+  interrupted:interrupted&&!(had&&cleanReload), redLight, route: () => (MAP.guide ? { mark: MAP.guide, pts: MAP.route } : null), P, get bots(){return wanderers()}, fires, walls, clock, input, net, KIND, ambient, gateOpen, cacheOpen, FEST, shake: () => shakeNow, padLook: () => padLook, moveRaw: () => { const [kx, ky] = readKeys(); return [input.x + kx, input.y + ky]; },
   get frameBoss(){return SET.autocam&&P.stats.lostForest?.mode!=='hardcore'&&fieldCombat()&&!ptrLocked()},
   autoCam: () => SET.autocam && (stick.id !== null || padTilt > 0) && !ptrLocked(), // the camera follows a thumb or a controller, never a mouse
   // a thumb alone on the stick, on foot and outdoors; null leaves movement and the follow-cam as they were

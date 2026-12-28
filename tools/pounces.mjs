@@ -13,7 +13,7 @@ for(const fps of [20,30,60,120])for(const kind of ['wolf','shade'])for(const pla
   const step=runInNewContext(incoming+'\n'+loop+';updateEnemies',{
     defence,canGuard:()=>guard,foeDt:t=>t,
     burst(){},stop(){},float(){},buzz(){},
-    P,enemies:[e],bots:[],GREAT:{},parts:[],clock:{night:true},
+    P,enemies:[e],wanderers:()=>[],GREAT:{},parts:[],clock:{night:true},
     rand:a=>a,tires:()=>false,warded:()=>false,fogK:()=>0,
     nearFire:()=>false,wallAt:()=>false,dist:(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),
     move:(m,x,y)=>{if(m.state==='lunge'){m.x+=x;m.y+=y}return true},
