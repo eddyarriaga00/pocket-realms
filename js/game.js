@@ -8763,10 +8763,8 @@ function updateFront(dt) {
         Clear:'The sky clears.', Breezy:'A fresh breeze picks up.', Blizzard:'Blizzard rolling in. Find warmth.'})[next.kind];
       const detour=earlyDetour();
       if(!childActive())chat('',line,detour?'sys fieldWarning':'sys');
-      if(clock.storm||clock.blizzard){
-        toast(line,3200);
-        if(detour)trailNotice=toastT;
-      }
+      // A detour already has the caption; keep any story memory in the toast.
+      if((clock.storm||clock.blizzard)&&!detour)toast(line,3200);
     }
   }
   const f = clock.front, k = Math.min(1, dt * .65);
@@ -8802,7 +8800,9 @@ function updateClock(dt) {
     }
   }
   if (!clock.raidRoll && clock.t > 0.36) { clock.raidRoll = true; if ((() => { const q = storyNow(); return q && (q.id === 's9' || q.raid) && nq().on[q.id]; })() ? true : clock.day >= 2 && Math.random() < 0.4) startRaid(); }
-  if (!duskWarned && clock.t > sunset(clock.season)-.08 && clock.t < sunset(clock.season)) {
+  // Let a wayside memory finish. Retry while it is still dusk, never after dark.
+  if (!duskWarned && clock.t > sunset(clock.season)-.08 && clock.t < sunset(clock.season)
+      && !(earlyDetour() && readingWayside())) {
     duskWarned = true; sfx('slamWarn');
     toast(clock.day % 3 === 0 && !(world.town?.timber&&trial) && !westAssignment() && !vigilEntry() ? 'Dusk. Something huge stirs in the north tonight...' : 'Dusk is coming. Feed your fire.', 3000);
   }
