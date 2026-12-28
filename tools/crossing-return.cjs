@@ -4,7 +4,80 @@ const assert=require('node:assert/strict');
 (async()=>{
   const browser=await (process.env.CHROMIUM?chromium:webkit).launch({executablePath:process.env.CHROMIUM||process.env.WEBKIT,
     args:process.env.CHROMIUM?['--use-angle=metal','--ignore-gpu-blocklist']:[]});
+  // Tile offsets of every drawn rig and name tag with each name, not only the first.
+  const cast=(page,names,[u,v])=>page.evaluate(([names,u,v])=>names.map(name=>({
+    rigs:[...__r3.chars].filter(([a,{ch}])=>a.name===name&&ch.root.visible&&ch.root.parent)
+      .map(([,{ch}])=>[ch.root.position.x-u,ch.root.position.z-v].map(n=>Math.round(n*100)/100)),
+    tags:__r3.nearPeople.filter(c=>c.actor.name===name).length,
+  })),[names,u,v]);
+  const drawn=list=>list.map(c=>c.rigs);
+  // A long view up the road can still include the actual landmark.
+  // Any rig drawn must already be there, with no nearby name tag.
+  const distant=(actors,spots)=>actors.forEach(({tags,rigs},i)=>{
+    assert.equal(tags,0,'Tag trailed free roam');
+    if(rigs.length)assert.deepEqual(rigs,[spots[i]],'Escort trailed free roam');
+  });
+  const frames=page=>page.evaluate(()=>new Promise(done=>{let n=0;const tick=()=>++n>8?done():requestAnimationFrame(tick);tick()}));
+  // Record every frame: the largest step, and any rig dropped while still on screen.
+  const watch=(page,names)=>page.evaluate(names=>{
+    const seen=new Map(),log=window.__walk={step:0,vanished:[],max:0,done:false};
+    const tick=()=>{
+      for(const [actor,{ch}] of __r3.chars){
+        if(!names.includes(actor.name))continue;
+        const r=ch.root,now=r.visible&&r.parent?r.position.clone():null,last=seen.get(actor);
+        if(now&&last)log.max=Math.max(log.max,Math.hypot(now.x-last.x,now.z-last.z));
+        if(!now&&last){
+          const v=last.clone();v.y+=1;v.project(__r3.camera);
+          if(Math.abs(v.x)<.9&&Math.abs(v.y)<.9&&Math.abs(v.z)<1)log.vanished.push(actor.name);
+        }
+        seen.set(actor,now);
+      }
+      if(!log.done){log.step++;requestAnimationFrame(tick)}
+    };
+    tick();
+  },names);
+  const watched=async page=>{
+    const log=await page.evaluate(()=>{window.__walk.done=true;return window.__walk});
+    assert.deepEqual(log.vanished,[],'Companion vanished on screen');
+    assert.ok(log.step>8&&log.max<.35,JSON.stringify(log));
+  };
   try{
+    // Held escorts wait at the return point, before and after each interlude.
+    for(const [name,step,seen,names,label,at,spots,formation] of [
+      ['heldLamp',8,{},['Daniel','Elena'],'the lamp by the birches',[440.4,210.5],[[.7,-.49],[1.22,-.13]],[[-.32,.73],[1.12,.73]]],
+      ['heldLinen',10,{safeRoad:true},['Amelia'],'Sort the linen with Amelia',[416.6,199.7],[[-1.2,.5]],[[-.79,-.68]]],
+      ['heldDelivery',10,{safeRoad:true,linen:'bridge'},['Amelia'],'Deliver the linen',[418.5,202.5],[[-1.2,.5]],[[-.79,-.68]]],
+      ['heldWater',12,{safeRoad:true,linen:'bridge'},['Leo'],'Bring water back to the ward',[418.5,202.5],[[-.9,.8]],[[-.79,.73]]],
+    ]){
+      if(process.argv[2]&&!process.argv.slice(2).includes(name))continue;
+      const page=await browser.newPage({viewport:{width:435,height:640},isMobile:true,hasTouch:true,serviceWorkers:'block'});
+      await page.route('https://**',r=>r.abort());
+      await page.addInitScript(({step,seen})=>{
+        const lostForest={campaign:true,edition:1,step,age:12,mode:'standard',away:true,dawn:{intro:1,road:1},seen:{railHome:true,...seen},
+          rescue:'bridge',keepsake:'thread',awakened:true};
+        localStorage.setItem('pocketrealms.save.v2',JSON.stringify({v:3,wv:3,name:'Aster',x:416.5*16,y:230*16,hp:100,maxHp:100,
+          food:90,warm:100,inv:{},lvl:4,floor:1,t:.31,day:1,stats:{lostForest}}));
+      },{step,seen});
+      await page.goto((process.env.BASE||'http://127.0.0.1:8203')+'/play.html');
+      await page.tap('#start.ready #tapGo');
+      await page.waitForSelector('body.playing.eclipseRoam');
+      await frames(page);
+      distant(await cast(page,names,at),spots);
+      assert.deepEqual(await page.evaluate(()=>{
+        const s=__game.P.stats.lostForest.storyPlace;return [s.label,[s.x/16,s.y/16]];
+      }),[label,at],name);
+      await page.evaluate(([u,v])=>Object.assign(__game.P,{x:u*16,y:v*16}),at);
+      await frames(page);
+      assert.deepEqual(drawn(await cast(page,names,at)),spots.map(spot=>[spot]),name);
+      await watch(page,names);
+      await page.tap('#bUse:has-text("Resume story")');
+      await page.waitForTimeout(2000);
+      await watched(page);
+      const escort=await cast(page,names,at);
+      assert.ok(escort.every((c,i)=>c.rigs.length===1&&
+        Math.hypot(c.rigs[0][0]-formation[i][0],c.rigs[0][1]-formation[i][1])<.15),name+' did not rejoin '+JSON.stringify(escort));
+      await page.close();
+    }
     for(const [name,line,rescue,choice] of [['oldPage',0,'bridge','bridge'],['missing',4,null,'straps'],['rush',0,null,'bridge'],['stale',3,'straps','straps'],['clinic',0,null,null],['ford',0,'bridge',null],['cart',0,'straps',null]]){
       if(process.argv[2]&&!process.argv.slice(2).includes(name))continue;
       const page=await browser.newPage({viewport:name==='rush'?{width:640,height:435}:{width:435,height:640},isMobile:true,hasTouch:true,serviceWorkers:'block'});
@@ -214,13 +287,18 @@ const assert=require('node:assert/strict');
           assert.ok(name==='rush'?contact>.105:contact<.105,'Lamp choice lost, wrist distance '+contact);
           // Set up at a distance, then walk away under normal input.
           await page.evaluate(()=>Object.assign(__game.P,{x:438*16,y:223.9*16}));
+          await frames(page);
+          await watch(page,['Daniel','Elena']);
           await page.keyboard.down('s');
           try{await page.waitForFunction(()=>__game.P.stats.lostForest.away,null,{timeout:8000})}
           finally{await page.keyboard.up('s')}
           await page.waitForTimeout(1200);
+          await watched(page);
           await page.reload();await page.tap('#start.ready #tapGo');
           await page.waitForSelector('body.playing.eclipseRoam');
           await recap('detour',name==='rush'?/counted steps/:/arm over my shoulder/);
+          await frames(page);
+          distant(await cast(page,['Daniel','Elena'],[440.5,208.5]),[[.7,-.49],[1.22,-.13]]);
           const held=await page.evaluate(()=>{
             const p=__game.P,f=p.stats.lostForest;
             Object.assign(p,{x:f.storyPlace.x,y:f.storyPlace.y,swim:false});
@@ -228,6 +306,9 @@ const assert=require('node:assert/strict');
           });
           console.log(name,held);
           assert.deepEqual(held,['the bend north of the lamp',name==='rush'?'song':'shoulder',choice]);
+          await frames(page);
+          assert.deepEqual(await page.evaluate(()=>{const s=__game.P.stats.lostForest.storyPlace;return [s.x/16,s.y/16]}),[440.5,208.5]);
+          assert.deepEqual(drawn(await cast(page,['Daniel','Elena'],[440.5,208.5])),[[[.7,-.49]],[[1.22,-.13]]]);
           await page.tap('#bUse:has-text("Resume story")');
           await recap('back',name==='rush'?/counted steps/:/arm over my shoulder/);
           await page.tap('#bUse:has-text("Lead")');

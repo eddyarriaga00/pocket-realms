@@ -3861,6 +3861,9 @@ export async function createR3D(G) {
   api.chapterShot = (f,image,title,index) =>
     chapterShot(f,image,title,index,G.P.x/TS,G.P.y/TS,sceneCast(f));
   const walkingWith={8:[daniel,elena],10:[amelia],12:[leo],16:[amelia]};
+  // Tile offsets from the held return point, clear of the path, water and props.
+  const waitingAt={8:[[.7,-.49],[1.22,-.13]],10:[[-1.2,.5]],12:[[-.9,.8]]};
+  const waitingPose={idleYaw:0,height:1,splint:false,snap:5};
   const houseCast={Patient:relation('Patient',3,.73,12),Hana:relation('Hana',2,.98),Kei:relation('Kei',3),Yui:relation('Yui',5,.96),Sen:sen,Elias:elias,Elena:elena,Daniel:daniel,Lily:lily,Leo:leo,Amelia:amelia};
   // Elias meets the child on the west shoulder of the road. He turns
   // back at the red post and never walks through the post or the player.
@@ -4966,6 +4969,25 @@ export async function createR3D(G) {
     const departing=f.publicExam&&f.step===20&&f.seen.walk;
     const group=escorting?escortWalk:departing?sisterWalk:visit===f.step&&!(f.step===16&&schoolBeat(f))&&walkingWith[f.step];
     if(!group)return;
+    const waiting=f.away&&f.edition===1&&f.age===12&&f.mode!=='hardcore'&&waitingAt[f.step];
+    if(waiting){
+      const at=f.storyPlace;
+      if(!Number.isFinite(at?.x)||!Number.isFinite(at.y))return;
+      for(let i=0;i<group.length;i++){
+        const actor=group[i];
+        const x=at.x+waiting[i][0]*TS,y=at.y+waiting[i][1]*TS;
+        // Leave the escort in sight until the player looks away. Once parked,
+        // person() handles culling without a second terrain and frustum check.
+        if((actor.x!==x||actor.y!==y)&&(actor.shownFrame!==frame-1||!inShot(actor.x,actor.y,2,1.5))){
+          actor.x=x;actor.y=y;
+        }
+        actor.walkStep=f.step;actor.rejoining=true;
+        waitingPose.idleYaw=Math.atan2(P.x-actor.x,P.y-actor.y);
+        waitingPose.height=actor.height;waitingPose.splint=actor===daniel;
+        if(person(actor,actor.look,actor.x,actor.y,null,dt,waitingPose))actor.shownFrame=frame;
+      }
+      return;
+    }
     // On the way north the pair turn together, with Daniel on Elena’s
     // left. Ease into single-track formation only on the river approach.
     const road=f.step===8;
@@ -5007,13 +5029,33 @@ export async function createR3D(G) {
         actor.x+=P.x-escortX;
         actor.y+=P.y-escortY;
       }
-      if(actor.walkStep!==f.step||Math.hypot(actor.x-x,actor.y-y)>3*TS){
-        actor.x=x;actor.y=y;actor.walkStep=f.step;
+      // After waiting, walk back into formation instead of jumping there.
+      const gap=Math.hypot(actor.x-x,actor.y-y);
+      if(actor.walkStep!==f.step||gap>(actor.rejoining?8:3)*TS){
+        actor.x=x;actor.y=y;actor.walkStep=f.step;actor.rejoining=false;
+      }else if(gap<.3*TS)actor.rejoining=false;
+      if(actor.rejoining){
+        // Crossing to the other shoulder at the lamp would take Daniel
+        // straight through the player. Round the last step at walking speed.
+        const ax=actor.x-P.x,ay=actor.y-P.y,bx=x-P.x,by=y-P.y;
+        const r=Math.hypot(ax,ay),goal=Math.hypot(bx,by);
+        if(r<1.4*TS&&ax*bx+ay*by<.75*r*goal){
+          const turn=Math.atan2(ax*by-ay*bx,ax*bx+ay*by);
+          const path=Math.abs(goal-r)+Math.max(goal,r)*Math.abs(turn);
+          const ease=Math.min(k,6*TS*dt/path);
+          const a=Math.atan2(ay,ax)+turn*ease,radius=r+(goal-r)*ease;
+          actor.x=P.x+radius*Math.cos(a);actor.y=P.y+radius*Math.sin(a);
+        }else{
+          const ease=Math.min(k,6*TS*dt/gap);
+          actor.x+=(x-actor.x)*ease;actor.y+=(y-actor.y)*ease;
+        }
+      }else{
+        actor.x+=(x-actor.x)*k;actor.y+=(y-actor.y)*k;
       }
-      actor.x+=(x-actor.x)*k;actor.y+=(y-actor.y)*k;
       const rig=person(actor,actor.look,actor.x,actor.y,brace>.05?Math.PI+side*.08:null,dt,{
         idleYaw:Math.atan2(P.x-actor.x,P.y-actor.y),height:actor.height,
         splint:actor===daniel,snap:5,pitch:brace*(i?.06:.19),roll:brace*(i?-.02:.075)});
+      if(rig)actor.shownFrame=frame;
       if(!brace||!rig)continue;
       if(!i){
         patient=rig.ch;
