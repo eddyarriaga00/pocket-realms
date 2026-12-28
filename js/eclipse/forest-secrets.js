@@ -16,6 +16,21 @@ export const birds=[
    after:'I rub the ash off the little E. Beside it I cut the shape of my hand.'}
 ];
 export {brokenRoad};
+export const foundBird=f=>birds.some(b=>f.birds?.[b.id]);
+// Repair once on load. Only a recorded 1 or 2 counts as a turned carving.
+export function restoreBirds(f){
+  if(!f?.campaign||!('birds' in f))return;
+  if(!f.birds||typeof f.birds!=='object'){delete f.birds;return}
+  // Named discoveries added to an array would be lost on the next save.
+  if(Array.isArray(f.birds))f.birds={...f.birds};
+  for(const {id} of birds){
+    const raw=f.birds[id];
+    if(raw===1||raw==='1')f.birds[id]=1;
+    else if(raw===2||raw==='2')f.birds[id]=2;
+    else delete f.birds[id];
+  }
+  if(!Object.keys(f.birds).length)delete f.birds;
+}
 export function birdAt(f,x,z){
   if(!f?.campaign||f.done||z<209||z>237||x<436||x>446)return;
   for(const b of birds){
@@ -44,7 +59,7 @@ export function birdNotes(f){
   if(f.waysideLights)notes.push(...lampNotes(f));
   const rock=hollowNote(f);
   if(rock)notes.push(['The listening rock',rock]);
-  if(!f.birds)return notes;
+  if(!foundBird(f))return notes;
 
   let hint;
   for(const b of birds){

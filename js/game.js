@@ -31,7 +31,7 @@ import {meadowClutter,meadowSolid} from './eclipse/meadow-layout.js';
 import {bankAction,workBank,braid,bridgeMemory,cordHint} from './eclipse/reedbank.js';
 import {meadowActions,workMeadow,quietMeadow,underMeadowEaves} from './eclipse/meadow-stops.js';
 import {outsidePull} from './eclipse/thread.js';
-import {plankAction,plankNote,birdAt,turnBird,birdNotes,brokenRoad} from './eclipse/forest-secrets.js';
+import {plankAction,plankNote,birdAt,turnBird,birdNotes,brokenRoad,foundBird,restoreBirds} from './eclipse/forest-secrets.js';
 import {restoreTrailBonds,petCare,petOrder,signals,greetAnimal,supperMemory,familiarGreeting} from './eclipse/trail-life.js';
 import {circuit,restoreRivalries,disciplineName,sprintBonus,mastery,train,speedBook,rivalryBook} from './eclipse/rivalries.js';
 import {practiceGround,ringLesson} from './eclipse/school-ring.js';
@@ -13060,6 +13060,7 @@ function load() {
         !forest.away&&!forest.done&&forest.seen?.measure&&h?.thread===3&&!h.escape&&
         (!h.response||h.held===true)&&!forest.promise;
       restoreWinter(forest);
+      restoreBirds(forest);
     }
     restoreTerm(P.stats,questById);
     // A signed roster is proof of passage even in an incomplete export.
@@ -14807,7 +14808,7 @@ function childConversation(b,c,part=''){
     pages=[...pages,['door','Elias','He sets his heel down hard. The baby startles, then laughs. Elias does it again.']];
   if(b.age===7&&b.mid==='tea'&&P.stats.lostForest.boardBound){
     pages=[...pages,['kitchen','Elias','“Which knot?” You hold up two fingers. He gives the handle of the pot two hard pulls. “Good. The river does that all night.”']];
-  }else if(b.age===7&&b.mid==='tea'&&P.stats.lostForest.birds){
+  }else if(b.age===7&&b.mid==='tea'&&foundBird(P.stats.lostForest)){
     pages=[...pages,['kitchen','Elias','“You found my birds?” He turns his spoon on the table until the handle points at you. “Used to get lost coming back in the fog. Then one winter I had somebody waiting for me.”']];
   }
   // Offered on the line that describes it, wherever added pages have put that line.
