@@ -1,4 +1,5 @@
-import {patchFade} from './character.js';
+import {patchFade,CAMFADE,CAMHERO} from './character.js';
+import {carvingCover,carvingStep} from './camera-clearance.js';
 import {practiceBands} from './school.js';
 import {slackDrop} from '../eclipse/thread.js';
 import {forestWaysides} from './woodland.js';
@@ -1353,9 +1354,30 @@ function birdPerches(ground){
     pos.setXYZ(i,pos.getX(i)*width,end?y:y*1.52,pos.getZ(i)*width);
   }
   blank.computeVertexNormals();
-  const mat=new T.MeshStandardMaterial({roughness:.83,flatShading:true});
+  const root=new T.Vector3();
   for(const site of birds){
+    // Own uniform per post, shared program: only a post covering the player thins.
+    const mat=new T.MeshStandardMaterial({roughness:.83,flatShading:true}),clear={value:0};
+    mat.onBeforeCompile=shader=>{
+      patchFade(shader);
+      shader.uniforms.uBirdClear=clear;
+      shader.fragmentShader=shader.fragmentShader
+        .replace('#include <common>','#include <common>\nuniform float uBirdClear;')
+        .replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\n if (uBirdClear > 0.0 && 1.0 - uBirdClear <= fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;');
+    };
+    mat.customProgramCacheKey=()=>'bird-carving';
     const mesh=new T.InstancedMesh(blank,mat,17),part=new T.Object3D(),color=new T.Color();
+    let seen=0;
+    mesh.onBeforeRender=(renderer,scene,camera)=>{
+      const now=performance.now(),view=camera.matrixWorldInverse,e=view.elements;
+      // Studio and inspection shots switch the camera fade off.
+      if(CAMFADE.value>0){
+        root.setFromMatrixPosition(mesh.matrixWorld).applyMatrix4(view);
+        const goal=carvingCover(root,CAMHERO.value,e[4],e[5],e[6]);
+        clear.value=carvingStep(clear.value,goal,now-seen);
+      }else clear.value=0;
+      seen=now;
+    };
     mesh.name=site.name;
     mesh.scale.setScalar(.76);
     mesh.position.set(site.x,ground(site.x*16,site.z*16),site.z);

@@ -56,3 +56,24 @@ export class CameraClearance {
     }
   }
 }
+
+const ease=(a,b,v)=>{const k=Math.max(0,Math.min(1,(v-a)/(b-a)));return k*k*(3-2*k)};
+// How much a carving post covers the player, 0 to 1. Both points are in view
+// space: the post's root and the hero's focus, .42 above their feet.
+export function carvingCover(root,hero,ux,uy,uz){
+  const depth=-hero.z;
+  if(depth<=.05)return 0;
+  // Steep, close lenses put heads and post ends beside or behind the camera
+  // plane. Hold every denominator in front so the bounds never turn over.
+  const near=Math.max(.05,-(root.z+.42*uz));
+  const front=ease(0,.12,depth-near);
+  if(!front)return 0;
+  const aside=Math.abs((root.x+.42*ux)/near-hero.x/depth)*depth,reach=.16+.18*depth/near;
+  const low=Math.max(root.y/Math.max(.05,-root.z),(hero.y-.42*uy)/Math.max(.05,.42*uz-hero.z));
+  const high=Math.min((root.y+1.05*uy)/Math.max(.05,-root.z-1.05*uz),(hero.y+.73*uy)/Math.max(.05,-hero.z-.73*uz));
+  return front*(1-ease(reach,reach+.2,aside))*ease(0,.2,(high-low)*depth);
+}
+
+// One frame of the thinning. A long gap (slow frame, or a post coming back into
+// view) counts as 33ms, so no single frame moves more than 30% of the way.
+export const carvingStep=(value,goal,ms)=>value+(goal-value)*Math.min(33,Math.max(0,ms))*.009;
