@@ -2371,7 +2371,7 @@ body.largeText :is(#start #helpPop,#ecPause .trailHelp) :is(p,summary,td){font-s
     & .line{font-size:14.5px;line-height:1.16;padding:3px 5px}
   }
   body.r3d.lefty:is(.eclipseRoam,.forestPath):not(.hudFocus,.catching,.marking,.huntCine,.breachFarewell,.scene,.cut,.cinePage,.inInsert):has(#useMore.on) #subs {
-    left:auto;right:calc(var(--sr) + 8px)
+    left:auto;right:max(calc(var(--sr) + 8px),var(--menu-edge,0px))
   }
   @media (max-height:675px){
     body.r3d.termHud.lefty:not(.hudFocus) #subs {
@@ -2381,7 +2381,7 @@ body.largeText :is(#start #helpPop,#ecPause .trailHelp) :is(p,summary,td){font-s
     }
   }
   @media (min-height:676px){
-    body.r3d.termHud.lefty:not(.hudFocus):has(#useMore.on) #subs {left:auto;right:calc(var(--sr) + 62px)}
+    body.r3d.termHud.lefty:not(.hudFocus):has(#useMore.on) #subs {left:auto;right:max(calc(var(--sr) + 62px),var(--menu-edge,0px))}
   }
 }
 @media (orientation:landscape) and (pointer:coarse) {
@@ -2546,7 +2546,9 @@ body.hudFocus:has(#fireside[open],#talk.open,#betweenBells[open],#keeperBook[ope
 }
 body.hudFocus #hud > #hearthVoice {
   top:calc(var(--st) + 12px + var(--status-height,0px));
-  left:var(--voice-center);max-width:var(--voice-width);
+  /* Interface size zooms this child; keep the screen margins unscaled. */
+  left:calc(50% + (var(--voice-left) - var(--voice-right)) / 2 / var(--ui,1));
+  max-width:calc(100% - (var(--voice-left) + var(--voice-right)) / var(--ui,1));
 }
 body.r3d.hudFocus #subs {
   top:calc(var(--st) + 12px + var(--status-height,0px) * var(--ui,1))!important;bottom:auto!important;
@@ -2623,8 +2625,6 @@ body.hudFocus #forestScene.cine.live[open]:not(.practical,.systemReveal,.keepsak
     flex:0 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;
     padding:calc(var(--st) + 8px) max(6vw,var(--voice-edge)) 16px!important;
     background:linear-gradient(#08060bf2,#0d080cc9 78%,transparent);text-wrap:balance;
-  }
-  &.morningTea article {
     padding-right:max(6vw,var(--voice-edge),var(--menu-edge,0px))!important;
   }
   & header {position:static;zoom:1;margin:0 auto 5px;max-width:46rem}
@@ -2634,7 +2634,9 @@ body.hudFocus #forestScene.cine.live[open]:not(.practical,.systemReveal,.keepsak
 }
 body.hudFocus #storyInsert[open] {
   & section {display:contents}
+  & header {padding-right:max(6vw,var(--voice-edge),var(--menu-edge,0px))}
   & p {margin:6px auto auto;max-height:42%;padding:4px max(7vw,var(--voice-edge)) 14px;
+    padding-right:max(7vw,var(--voice-edge),var(--menu-edge,0px));
     overflow:auto;touch-action:pan-y;font:500 var(--voice-size)/1.25 var(--book);background:var(--voice-ink)}
   & footer {padding:8px var(--voice-edge) calc(var(--sb) + 10px);overflow:auto;max-height:42%}
 }
@@ -2644,15 +2646,20 @@ body.hudFocus :is(#betweenBells,#keeperBook)[open] {
   & > :is(small,.voice) {color:var(--voice-gold)}
 }
 body.hudFocus #childGame.teaLive .cg-say {
-  position:absolute;top:calc(var(--st) + 12px);left:50%;transform:translateX(-50%);
-  width:min(90%,490px);margin:0;padding:6px min(7%,32px) 10px;background:var(--voice-ink);
+  position:absolute;top:calc(var(--st) + 12px);left:var(--voice-center);transform:translateX(-50%);
+  width:min(90%,490px);max-width:var(--voice-width);box-sizing:border-box;
+  margin:0;padding:6px min(7%,32px) 10px;background:var(--voice-ink);
   font:500 var(--voice-size)/1.21 var(--book);color:#fff4de;
   text-align:center;text-wrap:balance;text-shadow:0 1px 3px #000;
   & b {display:block;margin:0;font:700 12px/1.5 var(--caps);color:var(--voice-gold)}
 }
 body.hudFocus #roadRing[open] {
   & footer {display:contents}
-  & p {margin:8px auto auto;width:min(98%,490px);background:var(--voice-ink);text-wrap:balance}
+  & p {
+    position:relative;left:calc((var(--voice-left) - var(--voice-right)) / 2);
+    margin:8px auto auto;width:min(98%,490px);max-width:var(--voice-width);
+    background:var(--voice-ink);text-wrap:balance;
+  }
   & nav {width:min(100%,470px)}
 }
 
@@ -2770,6 +2777,17 @@ body.hudFocus #roadRing[open] {
   #pocketAccount {padding:18px 15px;overscroll-behavior:contain;touch-action:pan-y}
   #pocketAccount h2{font-size:clamp(20px,5.5vmin,26px)}
   #pocketAccount .dismiss{margin-left:8px}
+  /* Top speech with the HUD showing; Focus captions use --voice-right. */
+  body:not(.hudFocus) #hud > #hearthVoice {
+    left:calc(50% - var(--menu-edge) / 2 / var(--ui,1));
+    max-width:calc(100% - (var(--sl) + var(--menu-edge) + 8px) / var(--ui,1));
+  }
+  @media (orientation:portrait) {
+    body.r3d:is(.forestPath,.eclipseRoam,.termHud):not(.catching,.marking,.huntCine,.breachFarewell,.scene,.cut,.cinePage,.inInsert,.hudFocus,.readingHand) #subs {
+      left:calc(var(--sl) + 8px);transform:none;
+      max-width:calc(100vw / var(--uiz,1) - var(--sl) - var(--menu-edge) - 8px);
+    }
+  }
 }
 
 /* A spoken memory on the road stays below the objective and clear of Pause. */
