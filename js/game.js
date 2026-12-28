@@ -15684,7 +15684,7 @@ function atWinterStation(goal){
 }
 function clearChimeView(f){
   if(!f?.winter?.active||P.riding||P.car||P.dead||G3.indoor)return;
-  const stand=winterResumeStand(f,P.x,P.y);
+  const stand=winterResumeStand(f,P.x,P.y,blocked(P.x,P.y,6));
   if(stand&&!blocked(stand.x,stand.y,6))Object.assign(P,stand);
 }
 function stageGoal(){

@@ -131,15 +131,22 @@ function winterHint(a,w){
   const beat=w.beat??0;
   return 'Next: '+a.choices[a.answer[beat]]+' ('+(beat+1)+'/'+a.answer.length+'). '+a.hint;
 }
-// At arm’s length the new shot looks straight at the instrument, even
-// if the old free-roam lens was pointing elsewhere. Step clear only if
-// that sightline passes through the carving immediately behind the hero.
+// For a story return or a slot without a saved view, step clear of the
+// kingfisher behind the chimes or the blind side of the copper still.
 const perch=birds.find(b=>b.id==='fisher');
-export function winterResumeStand(f,x,y){
-  if(f.mode==='hardcore'||winterGoal(f)?.site!=='chimes')return null;
-  const [cx,cz]=stations.chimes;
+export function winterResumeStand(f,x,y,stuck=false){
+  const site=f.mode==='hardcore'?null:winterGoal(f)?.site;
+  if(site!=='chimes'&&site!=='still')return null;
+  const [cx,cz,w,h]=stations[site];
   const dx=x/16-cx,dz=y/16-cz,length=Math.hypot(dx,dz);
-  if(!length||length*16>WINTER_REACH)return null;
+  if(!(length*16<=WINTER_REACH))return null;
+  // The cottage clamps the camera toward the door behind the still.
+  // Half a tile west the orbit clears the porch. Leave side views in place.
+  if(site==='still'){
+    const behind=dz < -h && dx >= -.5 && dx <= w;
+    return stuck||behind?{x:cx*16,y:(cz+1.3)*16}:null;
+  }
+  if(!length)return null;
   const bx=perch.x-x/16,bz=perch.z-y/16;
   const along=(bx*dx+bz*dz)/length,across=Math.abs(bx*dz-bz*dx)/length;
   return along>0&&along<1&&across<.22?{x:cx*16,y:(cz+1.5)*16}:null;

@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {woodSolid} from '../js/eclipse/woodland-layout.js';
+import {forestHit} from '../js/eclipse/forest.js';
 import {railMemory,restoreSettlement,settle,waitingMare,roadLine,afterMealPage,carryingPail} from '../js/eclipse/settlement.js';
 import {fieldTip} from '../js/eclipse/field-guide.js';
 import {passage} from '../js/eclipse/passage.js';
@@ -347,6 +350,53 @@ for(const [index,step] of [[2,1],[6,1],[9,3]]){
   assert.deepEqual(f,before);
   for(const extra of [{away:true},{mode:'hardcore'},{line:0},{winter:{index:3,step:1,active:true}}])
     assert.equal(winterResumeStand({...f,...extra},443.3*16,220.48*16),null);
+}
+// The porch holds the lens south of the still. Settle only an approach from
+// behind it, or a save left inside something solid, on every still errand.
+for(const [index,step] of [[0,1],[1,2],[5,2],[9,2]]){
+  const f={...start(),winter:{index,step,active:true,beat:index===1?2:0}},before=structuredClone(f);
+  const a=winterGoal(f),at=(x,z,stuck)=>winterResumeStand(f,x*16,z*16,stuck);
+  assert.equal(a.site,'still');
+  for(const [x,z,stuck] of [[437.8,201.9875],[437.425,201.8625],[438.3625,202.3625],[436.7375,204.425,true]]){
+    const stand=at(x,z,stuck);
+    assert.ok(stand&&stand.x===a.x&&stand.y>a.y&&Math.hypot(stand.x-a.x,stand.y-a.y)<WINTER_REACH);
+    assert.equal(winterResumeStand(f,stand.x,stand.y),null,'only settle once');
+  }
+  for(const [x,z] of [[437.8,204.6125],[437.2375,202.3625],[436.8,202.4],[438.925,202.2375],[437.8,203.95],[438.8,204.4875],[439.175,203.3],[436.3625,203.3],[437.8,205.2375],[436.7375,204.425]])
+    assert.equal(at(x,z),null,'good approach retains its coordinates');
+  assert.deepEqual(at(437.8,203.3,true),{x:a.x,y:(203.3+1.3)*16},'saved at the centre');
+  assert.equal(at(437.8,203.3),null);
+  assert.equal(at(437.8,201.2),null,'out of reach behind');
+  assert.equal(at(437.8,205.5,true),null,'out of reach, even when stuck');
+  assert.equal(at(NaN,203.3,true),null);
+  assert.deepEqual(f,before);
+  for(const extra of [{away:true},{mode:'hardcore'},{line:0},{winter:{...f.winter,active:false}}])
+    assert.equal(winterResumeStand({...f,...extra},437.8*16,201.9875*16,true),null);
+}
+// The shipped settle step against the real fixtures. Loading first nudges a
+// stuck save clear at 4px, which still leaves it pressed against the rack.
+{
+  const game=readFileSync(new URL('../js/game.js',import.meta.url),'utf8');
+  const cut=(a,b)=>game.slice(game.indexOf(a),game.indexOf(b,game.indexOf(a)));
+  const P={},G3={indoor:false},walls=[];
+  const blocked=(x,y,r)=>woodSolid(x/16,y/16,r/16)||forestHit(x/16,y/16,r/16)||walls.some(hit=>hit(x/16,y/16));
+  const {unstick,clear}=new Function('P','G3','blocked','winterResumeStand',
+    cut('function unstick()','\n')+'\n'+cut('function clearChimeView(f){','function stageGoal(){')+
+    'return {unstick,clear:clearChimeView}')(P,G3,blocked,winterResumeStand);
+  const f={...start(),winter:{index:1,step:2,beat:2,active:true}},a=winterGoal(f);
+  const place=(x,z,extra={})=>Object.assign(P,{x:x*16,y:z*16,riding:false,car:null,dead:false},extra);
+  for(const [x,z] of [[436.7375,204.425],[437.8,201.9875],[437.8,203.3]]){
+    place(x,z);
+    if(blocked(P.x,P.y,4))unstick();
+    clear(f);
+    assert.ok(P.x===a.x&&P.y>a.y&&!blocked(P.x,P.y,6),'settled clear in front from '+[x,z]);
+  }
+  const stays=(x,z,g=f,extra)=>{place(x,z,extra);clear(g);assert.deepEqual([P.x,P.y],[x*16,z*16])};
+  stays(437.8,204.6125);
+  stays(437.8,201.9875,null); // Classic has no story record.
+  for(const extra of [{riding:true},{car:{}},{dead:true}])stays(437.8,201.9875,f,extra);
+  G3.indoor=true;stays(437.8,201.9875);G3.indoor=false;
+  walls.push((x,z)=>z>204);stays(437.8,201.9875);
 }
 // Carrying a roll proves the basket was collected. A single roll cannot tell
 // us whether the other was eaten or left for someone, even after another load.
