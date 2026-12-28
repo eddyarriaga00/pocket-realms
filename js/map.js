@@ -444,7 +444,21 @@ export function findRoute(grid, si, sj, ti, tj, wide=false) {
   const found=pos[tk]===-2;
   for(let i=0;i<size;i++)pos[heap[i]]=-1;
   for(let i=closed;i<heap.length;i++)pos[heap[i]]=-1;
-  if (!found) return local ? findRoute(grid,si,sj,ti,tj,true) : null;
+  if(!found){
+    // The closed list still sits at the back of the heap. A detour can only
+    // start if this component reached a window edge inside the map.
+    if(!local)return null;
+    const rim=k=>{
+      const x=k%N, y=Math.floor(k/N);
+      return (x===west&&west>0)||(x===east&&east<N-1)||(y===north&&north>0)||(y===south&&south<N-1);
+    };
+    while(closed<heap.length&&!rim(heap[closed]))closed++;
+    if(closed===heap.length)return null;
+    // Reuse only rows the first search prepared. Touching unknown ground
+    // means we still need the full search, just like touching the rim.
+    if(enclosed(cost,t,rim,west,north,east,south,ensure?low:0,ensure?high:N-1))return null;
+    return findRoute(grid,si,sj,ti,tj,true);
+  }
   const pts = []; for (let k = tk; k >= 0; k = from[k]) { pts.push([k % N + 0.5, ((k / N) | 0) + 0.5]); if (k === sk) break; } pts.reverse();
   // A* only permits diagonal steps if both side tiles are open. Keep
   // each smoothed point inside its original tile so the segment between
@@ -478,6 +492,29 @@ export function findRoute(grid, si, sj, ti, tj, wide=false) {
     }
   }
   return pts;
+}
+// Whether the goal's whole region stays inside the failed window, so a wider
+// search cannot reach it either. Borrows the idle workspace and restores it.
+function enclosed(cost,[i,j],rim,west,north,east,south,low,high){
+  if(j<low||j>high)return false;
+  const {pos,heap}=workspace;
+  let size=1,head=0;
+  heap[0]=j*N+i;pos[heap[0]]=-2;
+  // Stop early in large open areas. Only exhausting the queue proves a seal.
+  for(;head<size&&size<=2048;head++){
+    const k=heap[head],x=k%N,y=Math.floor(k/N);
+    if(rim(k)||(y===low&&low>0)||(y===high&&high<N-1))break;
+    const left=x<=west?0:-1,right=x>=east?0:1,bottom=y>=south?0:1;
+    for(let b=y<=north?0:-1;b<=bottom;b++)for(let a=left;a<=right;a++){
+      const m=k+b*N+a;
+      if(pos[m]===-2 || !(cost[m]>0))continue;
+      if(a && b && (!cost[k+a] || !cost[k+b*N])) continue;
+      pos[m]=-2;heap[size++]=m;
+    }
+  }
+  const closed=head===size;
+  for(let n=0;n<size;n++)pos[heap[n]]=-1;
+  return closed;
 }
 // The walker's footprint along one step: its four tile probes and the scenery.
 function clearWalk({cost,ensure,trails},[ax,ay],[bx,by]) {

@@ -80,6 +80,59 @@ check('wide detour keeps the trail centre',()=>{
   const snapped=r.slice(1,-1).filter(p=>{const q=grid.trails.point(p[0]|0,p[1]|0);return q&&q[0]===p[0]&&q[1]===p[1]});
   assert(snapped.length>2,'snapped '+snapped.length);
 });
+const ringWalls=()=>{
+  const walls=new Set();
+  for(let k=-9;k<=9;k++)for(const q of [[455+k,221],[455+k,239],[446,230+k],[464,230+k]])walls.add(q.join());
+  return walls;
+};
+// A fresh planner, so no earlier search has filled rows for this one.
+const counted=(walls,world=seeded)=>{
+  const grid=createRoutePlanner()(world,1,none,walls,'Walk',forestTrails('Walk',story)),rows=new Set();
+  return {...grid,rows,ensure(y){rows.add(y);grid.ensure(y)}};
+};
+const sealed=(walls,a=[440,210],b=[455,230],limit=200)=>{
+  const probe=counted(walls);
+  assert.equal(findRoute(probe,...a,...b),null);
+  assert(probe.rows.size<limit,'visited '+probe.rows.size+' rows');
+  return probe;
+};
+check('a sealed goal does not search the whole floor',()=>{
+  const walls=ringWalls(),open=findRoute(counted(walls),440,210,437,250);
+  assert(open);
+  const probe=sealed(walls);
+  assert.deepEqual(findRoute(probe,440,210,437,250),open,'workspace reused cleanly');
+  sealed(walls,[455,230],[440,210],40);
+});
+check('a corner gap between two walls stays sealed',()=>{
+  const walls=ringWalls();walls.delete('446,221');
+  sealed(walls);
+});
+check('a goal region against the map edge stays sealed',()=>{
+  const walls=new Set();
+  for(let x=446;x<N;x++)for(const y of [221,239])walls.add(x+','+y);
+  for(let y=221;y<=239;y++)walls.add('446,'+y);
+  sealed(walls);
+});
+check('a snapped goal still takes the wide detour',()=>{
+  const walls=new Set(['455,240']);
+  for(let x=380;x<N;x++)if(x!==385)walls.add(x+',230');
+  const world={tiles:new Uint8Array(N*N).fill(3),road:new Uint8Array(N*N),objects:[]};
+  for(const goal of [[455,240],[455,241]]){
+    const probe=counted(walls,world),r=findRoute(probe,440,210,...goal);
+    assert(r?.some(([x,y])=>(x|0)===385&&(y|0)===230),'no detour');
+    assert.notDeepEqual(r.at(-1),[455.5,240.5]);
+    assert(probe.rows.size<=105,'visited '+probe.rows.size+' rows');
+  }
+});
+check('a large open pocket can still lead to an exit outside the district',()=>{
+  // Neither bank is sealed. The only crossing is north of the padded window.
+  const cost=new Float32Array(N*N).fill(1);
+  for(let y=0;y<N;y++)if(y!==162)cost[y*N+445]=0;
+  const grid={cost,trails:forestTrails('Walk',story)};
+  const path=findRoute(grid,440,210,470,240);
+  assert(path?.some(([x,y])=>(x|0)===445&&(y|0)===162));
+  assert.deepEqual(findRoute(grid,440,210,470,240),path);
+});
 check('new campaign and rebuilt scenery replace the overlay',()=>{
   const first=forestTrails('Walk',story,{version:[false,null],extra:()=>true});
   const again=forestTrails('Walk',story,{version:[false,null],extra:()=>true});
