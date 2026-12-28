@@ -398,6 +398,30 @@ function house(o, G) {
   if (kind === 'guild' || kind === 'inn') g.userData.light = () => lit ? ['#ffc66a', 3.2, 1.3, 8] : null;
   return g;
 }
+// Wool, narrow woven borders and a rolled bolster. Public cots stand above
+// the grass with an amber lantern. The packable version lies on the ground.
+function trailBed(raised){
+  const wood='#64372a',brass='#e4b86f',wool='#813246',linen='#eed4aa';
+  const quilt=grp(
+    box(.98,.16,1.95,linen,0,.12,0),
+    box(1.01,.17,1.43,wool,0,.18,.28),
+    cyl(.135,.135,.87,linen,0,.29,-.69,10).rotateZ(Math.PI/2),
+    box(1.02,.12,.15,'#ba6261',0,.24,-.39),
+    box(.24,.015,.24,brass,0,.27,.22).rotateY(Math.PI/4),
+    box(.14,.018,.14,wool,0,.28,.22).rotateY(Math.PI/4));
+  for(const z of [-.23,.72,.82])quilt.add(box(1.02,.17,.035,brass,0,.19,z));
+  if(raised){
+    quilt.position.y=.4;
+    quilt.add(box(1.11,.14,2.09,wood,0,0,0),box(1.1,.55,.1,wood,0,.24,-1));
+    for(const side of [-1,1])for(const end of [-1,1]){
+      const x=side*.48,z=end*.98,h=end<0?.64:.32;
+      quilt.add(box(.14,h+.6,.14,wood,x,(h-.6)/2,z),box(.16,.05,.16,brass,x,h,z));
+    }
+    quilt.add(cyl(.09,.09,.24,gm('#ffcf75'),.48,.79,-.98,6),
+      cyl(.025,.17,.14,wood,.48,.98,-.98,6));
+  }
+  return quilt;
+}
 export const STRUCT = {
   house, block: () => null,
   bldg(o, G) { return cityBuilding(o, G); },
@@ -487,7 +511,7 @@ export const STRUCT = {
     g.userData.tick = (t, ob) => { fl.visible = ob.fuel > 0; fl.userData.flick(t + ob.x); };
     g.userData.light = (ob, t) => ob.fuel > 0 ? ['#ff8a3a', 9 + Math.sin(t * 11 + ob.x) * 1.2, 0.9, 13] : null; return g;
   },
-  bed: () => grp(box(0.7, 0.1, 1.5, '#7a5a8a', 0, 0.06, 0), box(0.6, 0.12, 0.3, '#e8e0d0', 0, 0.12, -0.5), box(0.72, 0.14, 0.9, '#a8423a', 0, 0.1, 0.25)),
+  bed: (o,G) => G?.P?.stats?.lostForest?.campaign ? trailBed(o.trail) : grp(box(0.7, 0.1, 1.5, '#7a5a8a', 0, 0.06, 0), box(0.6, 0.12, 0.3, '#e8e0d0', 0, 0.12, -0.5), box(0.72, 0.14, 0.9, '#a8423a', 0, 0.1, 0.25)),
   grave: () => grp(box(0.5, 0.7, 0.14, STONE_C, 0, 0.35, 0), cyl(0.25, 0.25, 0.14, STONE_C, 0, 0.7, 0, 10).rotateX(1.5708), box(0.26, 0.05, 0.02, STONE_D, 0, 0.5, 0.08), box(0.05, 0.3, 0.02, STONE_D, 0, 0.5, 0.08), box(0.6, 0.08, 0.5, '#5a4a3a', 0, 0.03, 0.2)),
 };
 const post = (x, z, h = 1.7, c = WOOD_D) => box(0.16, h, 0.16, c, x, h / 2, z);

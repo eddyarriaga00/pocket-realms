@@ -256,7 +256,7 @@ export function initRooms(api) {
   function quietHome(){
     return !!(inside&&cur.chapter==='keeperHome'&&cur.alone&&!cur.house?.people.length&&!cur.house?.lastSeal);
   }
-  function action() {
+  function action(allowSleep=false) {
     const choice = nearbyFixture();
     if (cur?.chapter !== 'keeperHome' || !choice?.act) return choice;
     const f = P.stats.lostForest, act = choice.act;
@@ -267,7 +267,7 @@ export function initRooms(api) {
       if (!quietHome()) return null;
       return {...choice,k:'Revisit'};
     }
-    if (act.do === 'sit' && f.cottageRest?.[act.k]) return null;
+    if (act.do === 'sit' && f.cottageRest?.[act.k] && !(allowSleep && act.sub==='Bed')) return null;
     return choice;
   }
   const price=value=>cur?.kiln?value+' mon':'$'+value;

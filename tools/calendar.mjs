@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {CHILD} from '../js/eclipse/childhood.js';
 import {currentFront,front,outlook} from '../js/forecast.js';
-import {civilTime,dark,seasonOf,seasons,solarTime,storySeason,storyTime,sunrise,sunset} from '../js/eclipse/calendar.js';
+import {canRestOnWalk,untilDawn,civilTime,dark,seasonOf,seasons,solarTime,storySeason,storyTime,sunrise,sunset} from '../js/eclipse/calendar.js';
 
 for(let day=1;day<=56;day++){
   const season=seasonOf(day);
@@ -81,3 +81,17 @@ for(const [flag,time] of [['review',.047],['award',.535],['lastMeal',.075],['wal
 
 assert.equal(storySeason({step:14,seen:{shaving:true}}),'Winter');
 assert.equal(storySeason({step:14,seen:{homework:'six'}}),'Spring');
+
+for(let day=1;day<=28;day++){
+  const lightSeason=seasonOf(day);
+  for(const t of [0,sunrise(lightSeason)-.001,sunset(lightSeason),.999]){
+    const target=t+untilDawn({day,t,lightSeason},false);
+    const next=day+Math.floor(target);
+    assert.equal(next,t<sunrise(lightSeason)?day:day+1);
+    assert.ok(Math.abs(target%1-sunrise(seasonOf(next))-.01)<1e-7);
+    const local=t+untilDawn({day,t,lightSeason},true);
+    assert.ok(Math.abs(local%1-sunrise(lightSeason)-.01)<1e-7);
+  }
+}
+assert.ok(canRestOnWalk({step:5,child:{done:true}}));
+for(const f of [{step:2},{step:5,line:0},{step:5,child:{}},{step:5,interlude:'storm'}])assert.ok(!canRestOnWalk(f));

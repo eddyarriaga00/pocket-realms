@@ -3,6 +3,7 @@ import {compassNeedle,radius as compassRadius} from './eclipse/compass.js';
 import * as errands from './eclipse/road-stories.js';
 import {readStory,storyPages} from './eclipse/road-reader.js';
 import {outpostDesk} from './eclipse/kiln-rooms.js';
+import {createHunterWatch,wildMonster,HUNTERS} from './eclipse/night-watch.js';
 import {settleOutpost} from './eclipse/cinderfall.js';
 import {watchRoster,restoreWatch,recordDefeat} from './eclipse/west-watch.js';
 import {currentInsert} from './eclipse/insert.js';
@@ -98,7 +99,7 @@ import { choice, classicReady, VAULT, slotKey, BLADES, VERSION_LINE, SET, SET_DE
 import { openAccount, openLobby, accountLabel, refreshAccountLabels } from './pocket.js';
 import {dashboard} from './dashboard.js';
 import { drawBlocks, Footprints, fitPath, drawWard, directions, streetLabels } from './atlas.js';
-import {crossingNight,restoredClock,civilTime,seasonOf,advanceStoryClock,solarTime,dark,sunrise,sunset} from './eclipse/calendar.js';
+import {canRestOnWalk,untilDawn,crossingNight,restoredClock,civilTime,seasonOf,advanceStoryClock,solarTime,dark,sunrise,sunset} from './eclipse/calendar.js';
 import { currentFront, frontAt, forecastHTML } from './forecast.js';
 import { initEcho, drawThoughts, echoReply } from './echo.js';
 import { forestTrails, trails as forestTracks } from './eclipse/trails.js';
@@ -332,6 +333,17 @@ async function showTerrain(stage){
   else await new Promise(resolve=>setTimeout(resolve,0));
 }
 let world = settleOutpost(await openingWorld(FLOORS[FLOOR].seed,FLOOR,showTerrain),openingJourney);
+// World furniture is separate from the player's saved respawn bed.
+const trailBeds=[];
+function layTrailBeds(f){
+  trailBeds.length=0;
+  if(classic||FLOOR!==1||!f?.campaign||f.mode==='hardcore')return;
+  for(const [x,z,name] of [[434,208.55,'Woodpile cot'],[437.7,238,'Meadow cot']]){
+    const cot={x:x*T,y:z*T,type:'bed',trail:name,solid:false,r:0};
+    trailBeds.push(cot);world.add(cot);
+  }
+}
+layTrailBeds(openingJourney);
 openingJourney=null;
 await showTerrain(19);
 /* ---------- data ---------- */
@@ -353,7 +365,7 @@ const RECIPES = [
   { id: 'jerky', section: 'provisions', output:['cooked',3], name: 'Trail Jerky', note: 'Cures three cuts of meat without a fire. Counts as cooked meat.', cost: { meat: 3, pepper: 1 } },
   { id: 'rod', section: 'tools', name: 'Fishing Rod', note: 'Stand still at the water’s edge and cast. Fish grill well on a fire.', cost: { wood: 5, hide: 1 }, once: () => P.inv.rod > 0 },
   { id: 'wall', section: 'camp', kit:'wall', name: 'Wooden Wall', note: 'Pack a wall, then choose where to place it. Foes can’t pass.', cost: { wood: 3 } },
-  { id: 'bed', section: 'camp', kit:'bed', name: 'Bedroll', note: 'Choose a campsite later. A placed bedroll sets your wake-up point.', cost: { hide: 3, wood: 4 } },
+  { id: 'bed', section: 'camp', kit:'bed', name: 'Bedroll', note: 'Sleep until dawn in free roam. Wake here after a fall.', cost: { hide: 3, wood: 4 } },
   { id: 'blade2', section: 'forge', name: 'Spark Blade', note: 'Sword damage 3. Brighter light at night.', cost: { stone: 10, essence: 5 }, once: () => P.blade >= 2 },
   { id: 'blade3', section: 'forge', name: 'Iron Blade', note: 'Sword damage 4.', cost: { iron: 6, wood: 4 }, once: () => P.blade >= 3 },
   { id: 'cloak', section: 'forge', name: 'Storm Cloak', note: 'Lose warmth at half speed; the storm charges faster.', cost: { hide: 4, gel: 6, essence: 6 }, once: () => P.cloak },
@@ -1916,7 +1928,7 @@ function greatAI(e, dt, tgt, td) {
     else if (m === 'tail') { greatHit(e.x, e.y, 36, 14, e.x, e.y); sfx('swing3'); rings.push({ x: e.x, y: e.y, life: 0.35, max: 0.35, r: 38, col: '#8ff6ff' }); e.st = e.sd = 0.35; }
     else if (m === 'leap') { e.sx = e.x; e.sy = e.y; e.st = e.sd = 0.5; sfx('dash'); }
     else if (m === 'charge') { e.st = e.sd = 1.05; sfx('dash'); }
-    else if (m === 'volley') { for (let i = -2; i <= 2; i++) { const sa = e.la + i * 0.2; spikes.push({ x: e.x + Math.cos(sa) * 14, y: e.y - 8 + Math.sin(sa) * 14, vx: Math.cos(sa) * 190, vy: Math.sin(sa) * 190, a: sa, life: 1.7, dmg: 8 }); } sfx('shatter'); e.st = e.sd = 0.3; }
+    else if (m === 'volley') { for (let i = -2; i <= 2; i++) { const sa = e.la + i * 0.2; spikes.push({ x: e.x + Math.cos(sa) * 14, y: e.y - 8 + Math.sin(sa) * 14, vx: Math.cos(sa) * 190, vy: Math.sin(sa) * 190, a: sa, life: 1.7, dmg: 8, by: e }); } sfx('shatter'); e.st = e.sd = 0.3; }
     return;
   }
   if (e.state === 'act') {
@@ -1965,7 +1977,7 @@ function greatTick(dt) {
   const f = P.stats.lostForest; if (!f?.campaign || childActive() || FLOOR !== 1 || !started || G3.indoor) return;
   GREAT_SITES.forEach(([kind, x, y], i) => { const d = Math.hypot(P.x - x * T, P.y - y * T), live = enemies.find(e => e.great && e.site === i && !e.dead);
     if (live) { if (dist(live, P) > 70 * T) { live.dead = true; tells = tells.filter(t => t.by !== live); } return; }
-    if (d < 30 * T && d > 11 * T && clock.day >= ((P.stats.great || {})[i] ?? -9) + 2) greatSpawn(kind, x, y, i); });
+    if (d < 30 * T && d > 11 * T && (clock.night || !nightRules() || P.stats.contract === i) && clock.day >= ((P.stats.great || {})[i] ?? -9) + 2) greatSpawn(kind, x, y, i); });
 }
 function reloadTick(dt) {
   if (!(P.reloadT > 0)) return; P.reloadT -= dt; if (P.reloadT > 0) return;
@@ -3692,7 +3704,7 @@ function enterFloor(f) {
   if (RESCUE.on) RESCUE.end();
   P.floors[FLOOR] = floorData();
   FLOOR = P.floor = f; P.maxFloor = Math.max(P.maxFloor, f); net.floor = f; net.peers.clear();
-  world = settleOutpost(genWorld(FLOORS[f].seed, f),P.stats.lostForest); placeNpcs(); closeTalk();
+  world = settleOutpost(genWorld(FLOORS[f].seed, f),P.stats.lostForest); layTrailBeds(P.stats.lostForest); placeNpcs(); closeTalk();
   restoreFloor(P.floors[f]);
   // Clear in place so renderers and combat systems also lose old references.
   for (const list of [
@@ -4147,7 +4159,9 @@ function useAction() {
   if(ROOM.chapter){
     const nearby=ROOM.household();
     const urgent=nearby.find(a=>a.job==='respond'||a.job==='hold');
-    const primary=ROOM.action();
+    const nightBed=clock.night&&canSleepInside();
+    const primary=ROOM.action(nightBed);
+    if(nightBed&&!urgent&&primary?.k==='Rest'&&primary.sub==='Bed')return bunkPrompt(primary.act,true);
     if(!urgent&&P.stance&&!P.moving&&ROOM.chapter==='keeperHome'&&!primary?.room){
       const friend=petAction();
       if(friend)return friend;
@@ -4333,7 +4347,11 @@ function useAction() {
   if (ch) { const _a = { k: 'Chest', ch }; if (useOk(_a)) return _a; }
   const plot = walls.find(w => w.piece === 'plot' && !w.gone && w.g >= 1 && Math.abs(w.x - P.x) < 14 && Math.abs(w.y - 4 - P.y) < 14);
   if (plot) { const _a = { k: 'Pick', plot }; if (useOk(_a)) return _a; }
-  const hb = clock.night && !boss && (walls.find(w => w.piece === 'hbed' && !w.gone && Math.hypot(w.x - P.x, w.y - 4 - P.y) < 26)
+  if(clock.night&&nightRules()&&!onForestPath()&&campReady()&&!STUDIO){
+    const bunk=outdoorBunk();
+    if(bunk){const prompt=bunkPrompt(bunk,false);if(useOk(prompt))return prompt}
+  }
+  const hb = clock.night && !boss && !nightRules() && (walls.find(w => w.piece === 'hbed' && !w.gone && Math.hypot(w.x - P.x, w.y - 4 - P.y) < 26)
     || (world.town?.harbour||world.town?.prism||world.town?.garden) && P.stats.lostForest?.mode!=='hardcore' && bed && !bed.gone && dist(P,bed)<26 && bed);
   if (hb) { const _a = { k: 'Sleep', hb }; if (useOk(_a)) return _a; }
   const near = pc => walls.find(w => w.piece === pc && !w.gone && Math.hypot(w.x - P.x, w.y - 6 - P.y) < 26);
@@ -4416,7 +4434,9 @@ function use(a0) {
   }
   if(HUNT?.held()||sillCue)return;
   if (CH.work||CH.mark||CH.flint||CH.catch||CH.cutOn||P.dead) return;
+  if(sleeping)return;
   const a = a0 && a0.k ? a0 : useAction();
+  if(a.bunk){sleepToDawn(a);return}
   if(a.alarm){
     if(roadAlarm()?.alarm!==a.alarm)return;
     a.alarm.warned=true;
@@ -5118,12 +5138,60 @@ const GROUPS = [['walls', 'Build', ['floor', 'wall', 'door', 'window', 'sfloor',
 const DECOR = new Set(['plant', 'shelf', 'banner', 'pelt', 'trophyH', 'trophyS', 'statue']);
 const groupOf = k => (GROUPS.find(g => g[2].includes(k)) || [])[0];
 let kitPlan=null, targetTile=null;
+function canSleepInside(){
+  return nightRules()&&!STUDIO&&P.stats.lostForest.mode!=='hardcore'&&
+    (!onForestPath()||canRestOnWalk(P.stats.lostForest));
+}
+function bunkPrompt(bunk,inside){
+  return {k:'Sleep',sub:'Until dawn',bunk,inside};
+}
+function outdoorBunk(){
+  if(onForestPath())return;
+  if(P.stats.lostForest.mode!=='hardcore'){
+    if(bed&&!bed.gone&&dist(P,bed)<26)return bed;
+    const cot=trailBeds.find(b=>dist(P,b)<26);
+    if(cot)return cot;
+  }
+  // A built bed remains usable in Hardcore, as before.
+  return walls.find(w=>w.piece==='hbed'&&!w.gone&&Math.hypot(w.x-P.x,w.y-4-P.y)<26);
+}
+function sleepToDawn({bunk,inside}){
+  // The secondary prompt can outlive the room, night or bed that produced it.
+  if(paused||P.dead||!clock.night||!nightRules()||STUDIO||sceneHandsBusy())return;
+  if(inside){
+    if(!canSleepInside()||!ROOM.chapter||ROOM.action(true)?.act!==bunk||ROOM.household().some(a=>a.job==='respond'||a.job==='hold'))return;
+  }else if(!campReady()||outdoorBunk()!==bunk)return;
+  if(boss||clock.hollowAt||run||duel||trial||raid?.quest||raidInReach()||rift||SPIRE.active||WB.fight||RMPG?.on||rivals.fighting||
+      (!inside&&enemies.some(e=>!e.dead&&e.kind!=='hare'&&dist(e,P)<7*T))){
+    sfx('deny');toast('It’s too dangerous to sleep here.');return;
+  }
+  const story=onForestPath();
+  sleeping=true;
+  releaseControls();
+  const veil=$('#sleepfx');
+  veil.textContent='Resting until dawn';
+  veil.classList.add('on','dawn');
+  sfx('rest');
+  // Commit together so closing during the fade cannot grant a second night.
+  updateClock(untilDawn(clock,story)*dayLength());
+  P.hp=P.maxHp;P.warm=100;P.rested=150;
+  if(!story){
+    LIFE.slept();
+    const cosy=new Set(walls.filter(w=>!w.gone&&DECOR.has(w.piece)&&dist(w,bunk)<90).map(w=>w.piece));
+    P.stats.restXP=60+P.lvl*20+Math.min(6,cosy.size)*20;
+  }
+  setTimeout(()=>{
+    veil.classList.remove('on','dawn');veil.textContent='';
+    sleeping=false;sfx('quest');toast('Dawn · Health and warmth restored');
+  },1350);
+  save(true);
+}
 function campReady(){
   return !P.dead && !G3.indoor && !P.car && !P.riding && !P.swim && !P.pk && !traveling &&
     !BUS.riding && !CAB.riding && !MONO.riding && !BALLOON.riding && !WHEEL.riding;
 }
 function beginKit(id){
-  if(onForestPath())return toast('Place your kit after entering Aetheris.');
+  if(onForestPath())return toast('Step away from the story to place your kit.');
   if(!campReady())return toast('Stand outdoors on foot to place your kit.');
   toggleBag(false);phoneBack=false;
   kitPlan=id;toggleBuild(true);
@@ -5329,7 +5397,7 @@ function watchApproach(door){
     if(slots.length>=8)return {x,y,slots};
   }
 }
-function openRoadWatch(id,restoring=false){
+function openRoadWatch(id,restoring=false,ambient=false){
   const f=P.stats.lostForest;
   const site=world.sites.find(o=>o.id===watch.post(id));
   if(!site||!npcs.some(n=>n.id===id&&n.post?.site===site))return false;
@@ -5338,7 +5406,10 @@ function openRoadWatch(id,restoring=false){
   const o=restoring?f.roadWatch.open:watch.begin(f,clock.day,id,
     charter.region(P.stats,watch.realm(id),clock.day).warrants.length>0);
   if(!o)return false;
-  raid={watch:o,at,door:site.door,wave:o.wave,wait:o.wave?0:5,start:time-o.elapsed,kills:0};
+  // Only automatic packs pause at sunrise. A volunteer (including an
+  // older save with no origin flag) gets to finish the watch they took.
+  if(ambient)o.ambient=true;
+  raid={watch:o,quest:!o.ambient,at,door:site.door,wave:o.wave,wait:o.wave?0:5,start:time-o.elapsed,kills:0};
   clock.raidRoll=true;
   MAP.pins=null;
   if(o.wave&&dist(P,at)<=440&&!G3.indoor)roadWave(o);
@@ -5432,7 +5503,7 @@ function raidSpawn(list) {
 function startRaid() {
   if (raid || boss || trial || clock.hollowAt || !started || westAssignment() || world.town?.timber&&vigilEntry()) return;
   if(watchField()){
-    if(watchReady())openRoadWatch(watch.pickPost(P.stats.lostForest,world.sites,P));
+    if(watchReady())openRoadWatch(watch.pickPost(P.stats.lostForest,world.sites,P),false,true);
     return;
   }
   raid = { wave: 0, wait: 5, start: time, kills: 0 }; if (cityFloor()) { STK.shock('HOLO', 0.16, 'Gate break west of the city. Hollow Labs jumps on the news.'); FEED.event('gate'); } if (cityFloor()) banner('GATE BREAK', 'MONSTERS AT THE GATE', 'Hold them at the Gate west of the city before they reach the streets', 'warn', 3600); else banner('WORLD EVENT', 'GATE BREAK', 'Get to the Gate and hold the line', 'warn', 3600); sfx('slamWarn'); shake(0.3);
@@ -6741,7 +6812,7 @@ const NPC_DEFS = {
           wait: "Clear five mire slimes here on Floor 3.", done: "Both oars moving freely. The first passenger asked if we could sit still and watch the birds." },
         { id: 'w2', title: "Three on the Bank", local: 'wolf', t: 'hunt', key: 'wolf', n: 3, goal: 'Bring down 3 fen wolves', xp: 160, gift: [['hide', 4], ['iron', 2]],
           offer: "The last crossing has three regular passengers who never pay. They follow the boat along the bank and howl at every stop.",
-          wait: "Check the mistflats in daylight. Bring down three fen wolves here in Tidewood.", done: "The ferryman can hear the landing bell again. We’ve added an evening crossing." },
+          wait: "Check the mistflats after dark. Bring down three fen wolves here in Tidewood.", done: "The ferryman can hear the landing bell again. We’ve added an evening crossing." },
         { id: 'w3', title: "Below the Waterline", t: 'trial', n: 1, goal: 'Clear the Sump trial', xp: 200, gift: [['tonic', 2], ['essence', 4]],
           offer: "There’s a second landing under the Sump. I can see the old fare board through the water. Find out whether the passage is clear.",
           wait: "Finish the Sump trial on Floor 3. Your best time is proof.", done: "The old fare was a song. I think we can bring that back on Sundays." },
@@ -6973,7 +7044,7 @@ const STORY = [
   // ---- Act IV · The Error (Floor 4, Glassreach) ----
   { id: 's31', ch: 31, local: 'shade', floor: 4, from: 'sable', title: "White Tags", t: 'hunt', key: 'shade', n: 5, goal: 'Destroy 5 Lattice sentinels on Floor 4', xp: 340, gift: [['essence', 4], ['tonic', 2]],
     offer: "Stand sideways to the glass. See those pale figures turning with you? They walked right through me to get here. I want a closer look at the tags they wear.",
-    wait: "Clear five shade sentinels on Floor 4. More appear at night. I’ll read their reflections.",
+    wait: "Clear five shade sentinels on Floor 4. Look for them after dark. I’ll read their reflections.",
     done: "Five tags. Five copies of your number, each with a neat little line through it. The tower is trying to correct you.",
     sys: "Record 10,001 scheduled for removal.",
     beat: "Sable found my crossed-out number on every sentinel in Glassreach." },
@@ -7003,7 +7074,7 @@ const STORY = [
     beat: "The fourth page named the writer in the Margin. Ada Quill went in first and is fading." },
   { id: 's36', ch: 36, t: 'hunt', key: 'shade', floor: 4, from: 'sable', title: "Warm as a Wrist", n: 10, cnt: () => P.stats.sentinels || 0, goal: 'Destroy 10 more Lattice sentinels', xp: 400, gift: [['iron', 5], ['essence', 6]],
     offer: "The new sentinels have blank tags. I pressed one to the window and it fogged the glass. If you can free ten more I’ll keep them wrapped in my scarf.",
-    wait: "Clear ten new shade sentinels on Glassreach. More appear at night.",
+    wait: "Clear ten new shade sentinels on Glassreach. Look for them after dark.",
     done: "Feel that faint double tap? Every one has a pulse. There are people inside the correction order. Get Pell to mix his ink.",
     sys: "Ten identities awaiting transcription.",
     beat: "Sable found a heartbeat behind each blank tag. The sentinels can come back too." },
@@ -7076,7 +7147,7 @@ const STORY = [
     beat: "As Champion I witnessed the last cross disappear. The printed list is complete." },
   { id: 's48', ch: 48, local: 'shade', floor: 5, from: 'ada', title: "The Arithmetic of One", t: 'hunt', key: 'shade', n: 6, goal: 'Break 6 Lattice sentries on the Spire', xp: 640, gift: [['iron', 8], ['essence', 8]],
     offer: "The door just tried to open and stopped a finger’s width from the frame. Six sentries are still counting. Stand where they can see you. I want to hear which number they repeat.",
-    wait: "Clear six shade sentries on the Spire. More appear at night. Stay on Floor 5 for these.",
+    wait: "Clear six shade sentries on the Spire. Look for them after dark. Stay on Floor 5 for these.",
     done: "Ten thousand inside. Ten thousand and one in the room. It knows you’re here, but there’s no printed line where it can tick you off.",
     sys: "One unlisted arrival. Unable to certify release.",
     beat: "The last missing person was me. The Lattice had nowhere to mark my return." },
@@ -7150,7 +7221,10 @@ function requestWork(q, st) {
 function requestHint(q) {
   if(guidedLesson(q)&&P.stats.lostForest?.college&&nq().on[q.id]&&nqProg(q)<q.n)
     return lessonTask(q).join(' · ');
-  if (!q.ask) return q.goal;
+  if (!q.ask) {
+    if(q.t==='hunt'&&nightRules()&&!clock.night&&!/night|dusk/i.test(q.goal))return q.goal+' · After dark';
+    return q.goal;
+  }
   const st = nq().on[q.id];
   if (q.ch && st && !st.heard) return 'Report back to ' + contact(q.from);
   return q.contacts.map(id => (st?.heard?.[id] ? '✓ ' : '○ ') + contact(id)).join(' · ') +
@@ -8511,9 +8585,53 @@ function mkEnemy(kind, x, y, fromBoss = false, day = clock.day) {
 function mkE(kind, x, y, hp, fromBoss) {
   return { kind, x, y, hp, max: hp, t: rand(0, 2), hit: 0, kx: 0, ky: 0, fade: kind === 'shade' ? 0 : 1, hop: 0, air: 0, state: 'stalk', st: rand(1.5, 3), face: 1, fromBoss, h: 7, sh: rand(1.5, 3), walk: 0 };
 }
-// Tidewood fen wolves and Glassreach hounds patrol by day as well.
+// Classic allows daytime packs in Tidewood and Glassreach.
 const daylightPack = () => FLOOR === 3 || FLOOR === 4;
 const rimeHours = () => clock.night && clock.day >= 2;
+// Eclipse keeps wild monsters to the night. Classic keeps its own hours.
+const nightRules = () => !classic && inTale();
+const hunterWatch = createHunterWatch({ T, random: Math.random, enemies: () => enemies,
+  make(x, y) { const e = mkEnemy('shade', x, y, true); e.gname = ''; enemies.push(e); return e; },
+  remove(e) { enemies = enemies.filter(o => o !== e); },
+  move: (e, dx, dy) => move(e, dx, dy, 4),
+  open: (x, y) => walkable(x, y) && !blocked(x, y, 6) && !SITE.roadNear(x / T, y / T, 3),
+  safe: (x, y) => Math.hypot(x - world.spawn.x, y - world.spawn.y) < (world.town ? world.town.r + 24 : 100) || warded({ x, y }) || nearWard(x, y, 4) || !!nearFire(x, y, 30) || inRoom(x, y) ||
+    (FLOOR === 1 && (quietMeadow(P.stats.lostForest, x / T, y / T) || quietVerge(P.stats.lostForest, x / T, y / T) || quietHollow(P.stats.lostForest, x / T, y / T))),
+  hit: e => wildHit(HUNTERS.damage, e.x, e.y, 'Hunter'),
+  warn() { prepareHunterAudio(); chat('', 'Something is listening. Blades won’t stop it. Keep low, stay still or get clear.', 'sys fieldWarning'); },
+  sfx });
+function nightWatch(dt) {
+  if (!nightRules()) return;
+  hunterWatch.step(dt, {
+    allowed: started && !onForestPath() && !P.dead && !traveling && !G3.indoor &&
+      !(KON.inside || SUB.inside || HOME.inside || ROOM.inside) && !(boss || trial || duel || raid || rift || SPIRE.active || WB.fight || RMPG?.on || rivals.fighting) && !sceneHandsBusy(),
+    night: clock.night,
+    player: { x: P.x, y: P.y, moving: P.moving, quiet: !!P.stance, dashing: P.dashT > 0 || P.rollT > 0, riding: !!(P.riding || P.car) },
+  });
+}
+// Dawn, a rest or any other jump in time sends wild monsters away without a kill, loot or credit.
+function retiring(e){return wildMonster(e,P.stats.contract)}
+function staleAttack(a){return a.by&&(retiring(a.by)||a.by.raid&&!raid)}
+function retireWild() {
+  // An unasked-for watch waits for dusk with its progress; a story gate break stays.
+  if (raid && !raid.quest) {
+    if (raid.watch) { raid = null; MAP.pins = null; enemies = enemies.filter(e => !e.raid); }
+    else endRaid(false);
+  }
+  // Attacks leave with their owner, even one already gone. Kept fights keep theirs.
+  // This also runs on daylight loads and time skips. Keep the existing
+  // arrays on quiet frames and leave other systems' pending kills alone.
+  if(orbs.some(staleAttack))orbs=orbs.filter(a=>!staleAttack(a));
+  if(spikes.some(staleAttack))spikes=spikes.filter(a=>!staleAttack(a));
+  if(tells.some(staleAttack))tells=tells.filter(a=>!staleAttack(a));
+  if(!enemies.some(retiring))return;
+  for(const e of enemies)if(retiring(e)){
+    e.dead=true;
+    if(dist(e,P)<160)burst(e.x,e.y-6,'#4f88bd',6,20,.6,-30);
+  }
+  enemies=enemies.filter(e=>!retiring(e));
+  if (P.target?.dead) P.target = null;
+}
 function spawnEnemies(dt) {
   if(onForestPath())return;
   spawnT -= dt; if (spawnT > 0) return; if (trial || SPIRE.active || KON.inside || SUB.inside || HOME.inside || ROOM.inside) { spawnT = 1; return; }
@@ -8524,6 +8642,7 @@ function spawnEnemies(dt) {
   const quiet=FLOOR===1&&(quietMeadow(P.stats.lostForest,P.x/T,P.y/T)||quietVerge(P.stats.lostForest,P.x/T,P.y/T)||quietHollow(P.stats.lostForest,P.x/T,P.y/T));
   const tryAt = (kind, pack = 1) => {
     if(quiet&&kind!=='hare')return;
+    if (kind !== 'hare' && !clock.night && nightRules()) return;
     if (kind === 'wolf' && !clock.night && !daylightPack()) return;
     if (kind !== 'hare' && hostile + made >= cap) return;
     for (let i = 0; i < 8; i++) {
@@ -8547,14 +8666,14 @@ function spawnEnemies(dt) {
     if (clock.night && near('wolf') === 0 && Math.random() < 0.1) tryAt('wolf', 3);
     return;
   }
-  if (FLOOR === 4) { // Glassreach: hounds and prism boars by day; the Lattice's sentinels walk at all hours, more after dark
+  if (FLOOR === 4) { // Glassreach
     if (near('slime') < 3) tryAt('slime', 2);
     if (near('boar') < 2 && Math.random() < 0.4) tryAt('boar');
     if (near('wolf') === 0 && Math.random() < 0.08) tryAt('wolf', 3);
     if (near('shade') < (clock.night ? 4 + Math.min(clock.day, 4) : 2)) tryAt('shade');
     return;
   }
-  if (FLOOR === 3) { // Tidewood: slimes and boars in the reeds by day, wolf packs at any hour, and many shades after dark
+  if (FLOOR === 3) { // Tidewood
     if (near('slime') < 4) tryAt('slime', Math.random() < 0.4 ? 2 : 1);
     if (near('boar') < 2 && Math.random() < 0.4) tryAt('boar');
     if (!clock.night && near('hare') < 3) tryAt('hare');
@@ -8562,7 +8681,7 @@ function spawnEnemies(dt) {
     if (clock.night && near('shade') < 3 + Math.min(clock.day, 5)) tryAt('shade');
     return;
   }
-  if (FLOOR === 2) { // Ashgrove: sparks and boars by day and night, shades after dark
+  if (FLOOR === 2) { // Ashgrove
     if (near('ember') < (clock.night ? 4 : 3)) tryAt('ember');
     if (near('boar') < 2 && Math.random() < 0.5) tryAt('boar', Math.random() < 0.3 ? 2 : 1);
     if (clock.night && near('shade') < 1 + Math.min(clock.day, 4)) tryAt('shade');
@@ -8594,6 +8713,7 @@ function updateEnemies(dt) {
       if(fieldCombat() && !P.dead){retreat(e,P,dt,move);continue}
       e.fear=0;
     }
+    if (e.roam) continue; // the night watch walks roaming Hunters
     if (e.kind === 'thug') { BRAWL.ai(e, dt); continue; }
     let tgt = P.dead || (protectedPlayer && !e.ramp) ? null : P, td = tgt ? dist(e, P) : 1e9; if (td > 24 && td < 1e9) td *= (1 + fogK() * 0.6) * (P.stance === 'crawl' ? 1.8 : P.stance ? 1.4 : 1); // in fog, or kept low, they notice you later
     for (const b of targets) { if(e.west&&!b.party)continue;const d = dist(e, b); if (d < td - 20 && !warded(b)) { td = d; tgt = b; } }
@@ -8662,7 +8782,7 @@ function updateEnemies(dt) {
         if (e.state === 'tell') {
           if (e.sh <= 0) {
             e.state = 'stalk'; e.sh = rand(2.2, 3.4); const fa = Math.atan2(tgt.y - 12 - (e.y - e.h - 5), tgt.x - e.x);
-            orbs.push({ x: e.x, y: e.y - e.h - 5, vx: Math.cos(fa) * 82, vy: Math.sin(fa) * 82, life: 2.6, fire: true, dmg: 8 }); sfx('orb');
+            orbs.push({ x: e.x, y: e.y - e.h - 5, vx: Math.cos(fa) * 82, vy: Math.sin(fa) * 82, life: 2.6, fire: true, dmg: 8, by: e }); sfx('orb');
           }
         } else if (e.sh <= 0 && td < 150) { e.state = 'tell'; e.sh = 0.5; }
       }
@@ -8675,7 +8795,7 @@ function updateEnemies(dt) {
         if (!wallAt(nx, ny)) { e.x = nx; e.y = ny; } e.face = Math.cos(a) > 0 ? 1 : -1; e.sh -= dt;
         if (e.state === 'tell') { e.ax = tgt.x; e.ay = tgt.y; if (e.sh <= 0) { e.state = 'burst'; e.shots = 3; e.sh = 0; } }
         else if (e.state === 'burst') { if ((e.bt = (e.bt || 0) - dt) <= 0) { e.bt = 0.13; e.shots--; const fa = Math.atan2(e.ay - 12 - (e.y - e.h), e.ax - e.x) + rand(-0.05, 0.05);
-            orbs.push({ x: e.x, y: e.y - e.h, vx: Math.cos(fa) * 190, vy: Math.sin(fa) * 190, life: 1.6, laser: true, dmg: 6, hz: 2.2, dz: 1.4 / Math.max(0.15, td / 190) }); sfx('zap'); if (e.shots <= 0) { e.state = 'stalk'; e.sh = rand(2, 3.2); } } }
+            orbs.push({ x: e.x, y: e.y - e.h, vx: Math.cos(fa) * 190, vy: Math.sin(fa) * 190, life: 1.6, laser: true, dmg: 6, hz: 2.2, dz: 1.4 / Math.max(0.15, td / 190), by: e }); sfx('zap'); if (e.shots <= 0) { e.state = 'stalk'; e.sh = rand(2, 3.2); } } }
         else if (e.sh <= 0 && td < 190) { e.state = 'tell'; e.sh = 0.75; sfx('lock'); }
       } else { e.x += Math.cos(e.t * 0.4 + e.max) * 14 * dt; e.y += Math.sin(e.t * 0.5 + e.max) * 14 * dt; }
       if (!clock.night && !e.trial && !e.raid && !e.spire && !e.rift) { e.fade -= dt * 0.4; if (e.fade <= 0) e.dead = true; } // they fly home at dawn
@@ -8770,7 +8890,7 @@ function updateBots(dt) {
       if (Math.hypot(boss.x - b.x, boss.y - b.y) < 52) swing = () => { hitBoss(0.35, true); if (Math.random() < 0.07) { botArt(b); hitBoss(2, true); } };
     } else {
       if (b.party) { const dp = dist(b, P); if (dp > 460) { b.x = P.x + rand(-20, 20); b.y = P.y + rand(10, 24); burst(b.x, b.y - 10, '#8fd3ff', 10, 40); } b.home = { x: P.x, y: P.y + 6 }; if (dp > 110) { b.tx = P.x + rand(-22, 22); b.ty = P.y + rand(-6, 22); b.t = 0; } }
-      let foe = null, fd = b.party ? 130 : 90; for (const e of enemies) { if (e.kind === 'hare' || (e.gang && !BRAWL.active) || e.ramp || (b.party && dist(e, P) > 150)) continue; const d = dist(e, b); if (d < fd) { fd = d; foe = e; } }
+      let foe = null, fd = b.party ? 130 : 90; for (const e of enemies) { if (e.kind === 'hare' || e.roam || (e.gang && !BRAWL.active) || e.ramp || (b.party && dist(e, P) > 150)) continue; const d = dist(e, b); if (d < fd) { fd = d; foe = e; } }
       if (foe) { goal = { x: foe.x, y: foe.y }; if (fd < 14) swing = () => damage(foe, 1, Math.atan2(foe.y - b.y, foe.x - b.x), { by: 'bot' }); }
       else {
         if (clock.night && !b.party) b.home = { x: world.spawn.x + Math.cos(b.t * 0.05 + b.name.length) * 30, y: world.spawn.y + 22 + Math.sin(b.t * 0.05 + b.name.length) * 16 };
@@ -8833,6 +8953,7 @@ function updateClock(dt) {
     const f=P.stats.lostForest;
     const beat = childActive() ? childBeat() : null;
     advanceStoryClock(clock, f, beat, chapterHours[f.step], dt / dayLength(), STUDIO);
+    if (!clock.night && nightRules()) retireWild();
     updateFront(dt);updateScore();
     return;
   }
@@ -8845,14 +8966,21 @@ function updateClock(dt) {
     toast(`${seasonOf(clock.day)} · Day ${clock.day}`); chat('', `Day ${clock.day} begins.`, 'sys');
   }
   clock.lightSeason=clock.season=seasonOf(clock.day);
-  if(!raid&&started&&FLOOR===1&&P.stats.lostForest?.roadWatch?.open&&watchField()){
+  if(!raid&&started&&FLOOR===1&&P.stats.lostForest?.roadWatch?.open&&watchField()&&(!nightRules()||!P.stats.lostForest.roadWatch.open.ambient||dark(clock.t,clock.season))){
     const book=P.stats.lostForest.roadWatch;
     if(!watch.validOpen(book.open)||!openRoadWatch(book.open.id,true)){
       delete book.open;
       if(markOf()?.field==='roadWatch')applyMark(null);
     }
   }
-  if (!clock.raidRoll && clock.t > 0.36) { clock.raidRoll = true; if ((() => { const q = storyNow(); return q && (q.id === 's9' || q.raid) && nq().on[q.id]; })() ? true : clock.day >= 2 && Math.random() < 0.4) startRaid(); }
+  if (!clock.raidRoll && clock.t > 0.36) {
+    const q = storyNow(), called = !!(q && (q.id === 's9' || q.raid) && nq().on[q.id]);
+    // Unasked-for gate breaks wait for dark in Eclipse.
+    if (called || !nightRules() || dark(clock.t, clock.season)) {
+      clock.raidRoll = true;
+      if (called || clock.day >= 2 && Math.random() < 0.4) { startRaid(); if (called && raid) raid.quest = true; }
+    }
+  }
   // Let a wayside memory finish. Retry while it is still dusk, never after dark.
   if (!duskWarned && clock.t > sunset(clock.season)-.08 && clock.t < sunset(clock.season)
       && !(earlyDetour() && readingWayside())) {
@@ -8880,6 +9008,8 @@ function updateClock(dt) {
     toast('The boss retreats. Leave the ward to face it again.',3200);
   }
   clock.night = night;
+  // Retire wild enemies before their first daylight attack, including time jumps.
+  if (!night && nightRules()) retireWild();
   updateFront(dt);
   updateScore();
 }
@@ -8893,6 +9023,7 @@ function updateScore(){
 
 /* ---------- update (fixed step) ---------- */
 function update(dt) {
+  if(sleeping&&nightRules())return;
   defence.begin(dt);
   if((defence.cover||defence.opening)&&!canGuard())defence.cancel();
   if(activeStroke&&(P.dead||P.art||CH.cutOn||ROOM.quietHome||G3.indoor||HUNT.busy()||P.swim))
@@ -9154,7 +9285,7 @@ function update(dt) {
   keepLive(impacts,dt);
 
   if (pdT > 0) { pdT -= dt; if (pdT <= 0) document.body.classList.remove('pdodge'); } if (pdCd > 0) pdCd -= dt; const fdt = foeDt(dt);
-  updateClock(dt); updateFires(dt); spawnEnemies(dt); biomeTick(dt); cityGuard(); updateEnemies(fdt); updateBots(dt);
+  updateClock(dt); updateFires(dt); spawnEnemies(dt); biomeTick(dt); cityGuard(); updateEnemies(fdt); nightWatch(fdt); updateBots(dt);
   if (boss) {
     const x=boss.x,y=boss.y;
     updateBoss(fdt);
@@ -10917,7 +11048,7 @@ function renderUsePrompt(){
   if ((useMoreT -= 1) <= 0) { useMoreT = 12; const M = curUse && curUse.k !== 'Eat' && !P.dead ? useMore(curUse) : [], key = (M[0]?.skiff?'skiff':'')+M.map(useKey).join('~'); useMoreL = M;
     if (key !== useMoreK) { useMoreK = key; const el = $('#useMore'); el.classList.toggle('skiff',!!M[0]?.skiff); el.innerHTML = M.map((m,i)=>{
       const L=useLabel(m),memory=optionalMemory(m);
-      return `<button data-um="${i}"${memory?' class="storyMemory"':m.roadStory||m.woods==='nell'?' class="roadOption"':''} aria-label="${memory?'Optional memory. ':''}${L[0]}${L[1] ? ': ' + L[1] : ''}"><i>${svgI(L[2])}</i><b>${L[0]}</b>${L[1] ? `<small>${L[1]}</small>` : ''}</button>`; }).join(''); el.classList.toggle('on', M.length > 0); } }
+      return `<button data-um="${i}"${memory?' class="storyMemory"':m.bunk||m.roadStory||m.woods==='nell'?' class="roadOption"':''} aria-label="${memory?'Optional memory. ':''}${L[0]}${L[1] ? ': ' + L[1] : ''}"><i>${svgI(L[2])}</i><b>${L[0]}</b>${L[1] ? `<small>${L[1]}</small>` : ''}</button>`; }).join(''); el.classList.toggle('on', M.length > 0); } }
 }
 // These nodes live in play.html for the lifetime of the game. Dynamic
 // panels and replaced button contents are still resolved when needed.
@@ -11208,6 +11339,7 @@ function useLabel(a) {
     return ['Enter cottage',f.household?.response||f.household?.thread?'Help Elias':'Find Elias','door'];
   }
   if(a.forest&&a.k==='Touch'&&P.stats.lostForest?.supperWalk==='going')return ['Touch','Skip meal','postMark'];
+  if(a.bunk)return [a.k,a.sub,'bed'];
   if(a.chapterRoom||a.act?.wing)return [a.k,a.sub,'door'];
   if(a.act?.course)return [a.k,a.sub,'book'];
   if(a.act&&ROOM.chapter==='keeperHome'){
@@ -12601,6 +12733,7 @@ function collectPins() {
   if(!trail)for (const o of cars) if (o.mine && !o.gone) out.push(['car', o.x / T, o.y / T, 'Your car', 3, '#5affc8']);
   for (const c of caveMouths()) out.push(['cave', c[0], c[1], 'Cave', 1, '#c6cbd6']);
   for (const f of fires) if (!f.gone) out.push(['fire', ...tt(f), f.fuel > 0 ? 'Your fire' : 'Cold fire', 0, f.fuel > 0 ? '#ffb347' : '#9aa6bd']);
+  if(!onForestPath())for(const cot of trailBeds)out.push(['bed',...tt(cot),cot.trail,2,'#d9ba86']);
   if (bed && !bed.gone) out.push(['bed', ...tt(bed), 'Bed', 2, '#ff9a9a']);
   if (grave) out.push(['grave', ...tt(grave), 'Your grave', 4, '#c3cfe0']);
   for(const n of npcs){
@@ -13450,7 +13583,7 @@ function rejoinTrail(f){
 // hunt credit or site cooldowns. Scripted actors have their own lifecycles.
 function leaveFieldCombat(f){
   if(!f.campaign||f.mode==='hardcore')return;
-  enemies=enemies.filter(e=>e.kind==='hare'||e.hunter||e.forestShade||e.gang||
+  enemies=enemies.filter(e=>e.kind==='hare'||e.hunter&&!e.roam||e.forestShade||e.gang||
     e.wb||e.wbPart||e.ramp||e.trial||e.rift||e.spire);
   P.target=null;
   interruptStroke();

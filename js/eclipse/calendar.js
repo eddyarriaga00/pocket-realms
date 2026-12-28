@@ -41,6 +41,14 @@ export function storySeason(f,beat){
 // Keep the rescue, breach, fever vigil, exam and directed shots on cue.
 // Free walks use a local calendar so time here never spawns a free-roam raid.
 const walks=new Set([5,9,10,11,12,13,14,15,17,18,21]);
+// A bed can advance a walking chapter, never an authored hour or conversation.
+export const canRestOnWalk=f=>!!(walks.has(f.step)&&(!f.child||f.child.done)&&f.line==null&&!f.interlude);
+export function untilDawn(clock,story){
+  // The civil day changes at 06:00, sometimes before the sun comes up.
+  const rollover=clock.t>=sunset(clock.lightSeason)?1:0;
+  const season=story?clock.lightSeason:seasonOf(clock.day+rollover);
+  return rollover+sunrise(season)+.01-clock.t;
+}
 export function storyTime(f,beat,start,delta,season,locked){
   let key=beat?'child'+f.child.beat:f.step;
   // The results, supper and departure share one quest step, but span
