@@ -81,6 +81,11 @@ function nightLandmark(f,goal){
   }
 }
 
+// Standard through the first coat fitting. Without the dawn route, step six starts at fifteen.
+export function pauseDismount(f){
+  return !!(f?.campaign&&f.edition===1&&!f.done&&f.mode!=='hardcore'&&f.step<=13&&(f.step<=5||f.age===12||f.age==null&&!!f.dawn));
+}
+
 // Age twelve in the ward, mirroring the order of the live story stops.
 function wardTip(f){
   const s=f.seen||{},page=f.interlude&&f.dialogueStop;
@@ -108,15 +113,19 @@ function wardTip(f){
 export function fieldTip(f,{bugs=false,hunter=false,repel=0,counters=0,testing=false,ridingLesson=false,quietHome=false,returnGoal,riding=false,near=false,floor=1}={}){
   if(f.done||f.college)return ['The register','Tap your objective for the assignment. If you marked another task, look in Story for your next meeting. Speak to the person who gave you the work to turn it in.'];
   if(f.away){
-    if(near&&riding&&f.campaign&&f.edition===1&&f.mode!=='hardcore'&&f.step<=5)
+    const pause=riding&&pauseDismount(f);
+    if(near&&pause)
       return ['Back on the trail','Go back to Pause and choose Dismount. Once the area is clear, choose Resume story beside the controls.'];
     if(near)return ['Back on the trail',(riding?'Tap Horse to dismount. ':'')+'You’re at the return point. Once the area is clear, choose Resume story beside the controls.'];
     const landmark=returnLandmark(f,returnGoal);
-    if(landmark&&floor===1)return ['Pick up the trail','Return to '+landmark+'. Once you’re on foot and the area is clear, choose Resume story.'];
+    if(landmark&&floor===1){
+      const next=pause?'Open Pause and choose Dismount. Once clear':'Once you’re on foot and the area is clear';
+      return ['Pick up the trail','Return to '+landmark+'. '+next+', choose Resume story.'];
+    }
     const label=f.storyPlace?.label||'the cottage';
     // A task title or counter is not somewhere the player can walk to.
     const place=label===returnGoal?.title?'the marked return point':'“'+label+'”';
-    return ['Pick up the trail',(floor===1?'':'Return to the first floor. ')+'Return on foot to '+place+'. Once the fighting stops, choose Resume story. Your level and supplies come with you.'];
+    return ['Pick up the trail',(floor===1?'':'Return to the first floor. ')+(pause?'Return to '+place+'. There, open Pause and choose Dismount':'Return on foot to '+place)+'. Once the fighting stops, choose Resume story. Your level and supplies come with you.'];
   }
   if(hunter&&repel&&counters>=repel)return ['Through the gap',repel===1?'The echo is broken. Run to the lamp.':'Both hands are open. Run to the red post.'];
   if(hunter&&repel&&testing)return ['Wait for the other hand','Hold still while the Hunter listens for your boots. When it reaches again, tap Strike echo.'];

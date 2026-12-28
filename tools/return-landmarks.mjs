@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {objective,pendingTea,restoreStoryCursor} from '../js/eclipse/forest.js';
-import {fieldTip,returnLandmark} from '../js/eclipse/field-guide.js';
+import {fieldTip,returnLandmark,pauseDismount} from '../js/eclipse/field-guide.js';
 
 const held={campaign:true,edition:1,mode:'standard',age:12,away:true,seen:{}};
 const night={dawn:{intro:1}};
@@ -87,7 +87,7 @@ function game(forest,{riding=false,at=[400,260],marks}={}){
   const P={x:at[0]*16,y:at[1]*16,riding,stats:{lostForest:forest,marks}};
   const routes=[],blank=()=>'';
   const env={P,T:16,FLOOR:1,G3:{indoor:false},ROOM:{},CHILD:[],CH:{},
-    objective,returnLandmark,fieldTip,pendingTea,
+    objective,returnLandmark,fieldTip,pauseDismount,pendingTea,
     dist:(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),
     exploringEclipse:()=>!!forest.away,childActive:()=>false,childBeat:()=>null,
     markOf:()=>P.stats.marks?.[1],fieldRoute:(spot,label,field)=>routes.push({spot,label,field}),
@@ -140,8 +140,35 @@ for(const [state,label] of [
   assert.equal(g.routes[0].label,label);
   assert.deepEqual(f,before,'reading directions changes nothing');
   const there=game(f,{riding:true,at:[f.storyPlace.x/16,f.storyPlace.y/16]});
-  assert.match(there.returnHint(there.storyAnchor()),f.step<=5?/Dismount/:/on foot/);
+  assert.equal(there.returnHint(there.storyAnchor()),'Open Pause and choose Dismount.');
+  assert.match(there.journal(),/Pause and choose Dismount/);
+  assert.match(there.fieldAdvice(),/Pause and choose Dismount/);
   assert.doesNotMatch(there.journal(),/return marker|Return to /);
+  const far=game(f,{riding:true});
+  assert.equal(far.returnHint(far.storyAnchor()),'Go to '+label+', then dismount from Pause.');
+  for(const text of [far.journal(),far.fieldAdvice()]){
+    assert.ok(text.includes(label),text);
+    assert.match(text,/Pause and choose Dismount.*choose Resume story/);
+    assert.doesNotMatch(text,/Tap Horse|on foot|Resume story.*Dismount/);
+  }
+  assert.doesNotMatch(g.journal()+g.fieldAdvice(),/Dismount/);
+}
+// Ward chapters and ageless slots qualify; later years and Hardcore do not.
+for(const state of [{step:10},{step:13},{step:8,age:undefined},{step:0,age:undefined}])
+  assert.ok(pauseDismount(slot(state)),JSON.stringify(state));
+for(const state of [{step:14},{step:13,age:13},{step:8,mode:'hardcore'},{step:2,edition:0},{step:2,done:true},{step:undefined},{step:10,age:undefined,dawn:undefined}])
+  assert.ok(!pauseDismount(slot(state)),JSON.stringify(state));
+// The step down never carries a returning rider out of the circle.
+for(const [from,to] of [[0,.62],[2.3,2.3]]){
+  const P={x:(100+from)*16,y:1600,stats:{lostForest:slot({step:8,storyPlace:{x:1600,y:1600}})}};
+  const m={t:0,d:1,up:0,a:Math.PI/2};P.mount=m;P.riding=true;
+  new Function('P','T','FLOOR','G3','dist','pauseDismount','horseGround','blocked','childActive','storyAnchor',
+    fn('atStoryReturn')+fn('mountTick')+'mountTick(1)')
+    (P,16,1,{},(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),pauseDismount,()=>true,()=>false,()=>false,()=>P.stats.lostForest.storyPlace);
+  assert.ok(Math.abs(P.x/16-100-to)<.01,String(P.x/16));
+  assert.equal(P.riding,false);
+  assert.equal(P.mount,null);
+  assert.ok(Math.hypot(P.x-1600,P.y-1600)<2.6*16,'still at the return point');
 }
 // Hardcore and non-campaign slots keep a saved label that matches the task title.
 for(const state of [{mode:'hardcore'},{campaign:false}]){

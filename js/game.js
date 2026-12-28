@@ -72,7 +72,7 @@ import {sceneCue,createHunt,cedarHit,mareEarned,ROAD} from './eclipse/hunt.js';
 import {passage,awakening,restoreAwakening,memories,sealReady,SNARE,lampPaving} from './eclipse/passage.js';
 import {systemRecord,eclipseBonus} from './eclipse/private-system.js';
 import {objectiveHud} from './eclipse/objective-hud.js';
-import {fieldTip,saveAdvice,guideMemory,returnLandmark} from './eclipse/field-guide.js';
+import {fieldTip,saveAdvice,guideMemory,returnLandmark,pauseDismount} from './eclipse/field-guide.js';
 import {pauseMenu} from './eclipse/pause-menu.js';
 import {heroAge,heroIcon,ageLabel} from './eclipse/growth.js';
 import {deskGift,winterReply} from './eclipse/winter-memories.js';
@@ -5897,7 +5897,11 @@ function mountTick(dt) {
   if (!m.up && P.stats.lostForest?.dawn && P.stats.lostForest.step===5)
     P.stats.lostForest.dawn.mareAt={x:P.x/T,y:P.y/T};
   if (!m.up) { const c = P.stats.lostForest?.child; if (c && childActive()) c.mareAt = [P.x / T, P.y / T]; /* she waits where you got down */
-    const a = m.a - Math.PI / 2, nx = P.x + Math.cos(a) * 0.62 * T, ny = P.y + Math.sin(a) * 0.62 * T; if (horseGround(nx/T,ny/T)&&!blocked(nx, ny, 6)) { P.x = nx; P.y = ny; }
+    const a = m.a - Math.PI / 2, nx = P.x + Math.cos(a) * 0.62 * T, ny = P.y + Math.sin(a) * 0.62 * T;
+    // A sideways step off the saddle must not put Resume story out of reach.
+    const f=P.stats.lostForest, spot=f?.away&&pauseDismount(f)&&storyAnchor();
+    const leaves=spot&&atStoryReturn(spot)&&!atStoryReturn(spot,{x:nx,y:ny});
+    if (!leaves&&horseGround(nx/T,ny/T)&&!blocked(nx, ny, 6)) { P.x = nx; P.y = ny; }
     P.riding = false; P.landT = 0.35; }
   P.mount = null;
 }
@@ -10176,13 +10180,15 @@ function storyReturn(f){
 function storyAnchor(){
   return P.stats.lostForest.storyPlace||{x:440.5*T,y:203*T,label:'the cottage'};
 }
-function atStoryReturn(spot=storyAnchor()){
-  return FLOOR===1&&!G3.indoor&&dist(P,spot)<2.6*T;
+function atStoryReturn(spot=storyAnchor(),point=P){
+  return FLOOR===1&&!G3.indoor&&dist(point,spot)<2.6*T;
 }
 function returnHint(spot){
   if(FLOOR!==1)return 'Return to Floor 1 to resume the story.';
-  if(atStoryReturn(spot))return P.riding&&earlyTrail(P.stats.lostForest)?'Open Pause and choose Dismount.':'Choose Resume story on foot when the area is clear.';
-  return spot.label&&spot.label!==(spot.title||'Resume story')?'Resume at '+spot.label+'.':'Return to the story marker.';
+  if(atStoryReturn(spot))return P.riding&&pauseDismount(P.stats.lostForest)?'Open Pause and choose Dismount.':'Choose Resume story on foot when the area is clear.';
+  const place=spot.label&&spot.label!==(spot.title||'Resume story')?spot.label:'';
+  if(P.riding&&pauseDismount(P.stats.lostForest))return 'Go to '+(place||'the story marker')+', then dismount from Pause.';
+  return place?'Resume at '+place+'.':'Return to the story marker.';
 }
 function markStoryRoad(){
   if(!exploringEclipse()||FLOOR!==1||atStoryReturn())return;
@@ -10204,10 +10210,16 @@ const J_PAGES = {
       const hint=atPost?homeHint(goal.x/T,goal.y/T)||goal.hint:
         landmark&&pendingTea(f)?(f.line===1?'Pick up where Lily left off.':'Remember the two cups on the table at dawn.'):
         landmark&&goal.id==='mareCare'?'Your bucket will be back in your hand. Choose Tend to give Kasumi the water.':goal.hint;
-      const direction=here&&(f.step<=5||landmark)?'':landmark?'<p>Return to '+landmark+'. Choose Resume story.</p>':
-        '<p>Choose Resume story at the return marker'+(place===goal.title?'':' · '+jesc(place))+'.</p>';
+      const rider=P.riding&&pauseDismount(f);
+      let direction='';
+      if(!here||(!rider&&f.step>5&&!landmark)){
+        const marker='the return marker'+(place===goal.title?'':' · '+jesc(place));
+        if(rider)direction='<p>Return to '+(landmark||marker)+'. Open Pause and choose Dismount, then choose Resume story.</p>';
+        else if(landmark)direction='<p>Return to '+landmark+'. Choose Resume story.</p>';
+        else direction='<p>Choose Resume story at '+marker+'.</p>';
+      }
       let route;
-      if(here)route=early&&P.riding?'<p>Open Pause and choose Dismount. Once the area is clear, choose Resume story.</p>':
+      if(here)route=rider?'<p>Open Pause and choose Dismount. Once the area is clear, choose Resume story.</p>':
         '<p>You’re here. Choose Resume story on foot once the area is clear.</p>';
       else if(FLOOR!==1)route='<p>Return to Floor 1 to pick up the trail.</p>';
       else if(marked)route='<p>The way back is marked on your map.</p>';
