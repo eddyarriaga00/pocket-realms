@@ -16684,13 +16684,16 @@ const G3 = {
         else shot.y+=.07;
         if(!reply)shot.cupTime=sceneSeconds(page);
         else if(shot.walk){
-          const t=G3.gentle?MORNING_WALK+2:sceneSeconds(page),step=morningEntrance(t);
+          const t=G3.gentle?MORNING_WALK+2:sceneSeconds(page),step=morningEntrance(t,shot.lily);
           if(t>=MORNING_WALK+2)shot.walk=false;
           if(step.pace>.22&&!document.hidden&&t>=(shot.footAt??.35)){
             sfx('step');shot.footAt=t+.44;
           }
-          Object.assign(shot.lily,step,{talking:step.arrived});
-          morningFraming(shot,step,t,shot.room,wide);
+          step.talking=step.arrived;
+          // Allow for four lines on wider Duo layouts and six in narrow portrait.
+          const lift=clamp(wide?(760-gameHeight)/180:(640-gameHeight)/72,0,1);
+          const shallow=wide&&SET.largeText?Math.max(short,.55*lift):short;
+          morningFraming(shot,step,t,shot.room,wide,lift,shallow);
           shot.elapsed=clamp(t-MORNING_WALK,0,2);
           // A live offer only. Use the same notes the blade answers at the post.
           const note=Math.floor((shot.elapsed-.08)/.46);

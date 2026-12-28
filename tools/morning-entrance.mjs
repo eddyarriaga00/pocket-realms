@@ -4,6 +4,13 @@ import {MORNING_WALK,morningEntrance,morningFraming} from '../js/eclipse/househo
 import {humNotes} from '../js/eclipse/red-post.js';
 import {chapterLayout} from '../js/eclipse/interiors.js';
 const settled={x:4.45,z:4.104,yaw:-.37};
+// Reuse only the caller's walker. Retained samples and unrelated state stay intact.
+const walker={name:'Lily'},start=morningEntrance(0),saved={...start};
+for(const t of [0,.25,3,5,MORNING_WALK,9,1,0]){
+  assert.equal(morningEntrance(t,walker),walker);
+  assert.deepEqual(walker,{name:'Lily',...morningEntrance(t)});
+}
+assert.deepEqual(start,saved);
 const layout=chapterLayout('keeperHome',{step:5,campaign:true,edition:1});
 for(const t of [MORNING_WALK,MORNING_WALK+9,Infinity]){
   const w=morningEntrance(t);
@@ -32,10 +39,14 @@ for(const hz of [20,30,60,120]){
 console.log('entrance path, pace and settled mark passed');
 
 // Project heads and cups through the same orbit and lens as the renderer.
+// The renderer scales authored camera height by PS; distances are world units.
+const {readFileSync}=await import('node:fs');
+const world=readFileSync(new URL('../js/r3d/world3d.js',import.meta.url),'utf8');
+const PS=Number(world.match(/const PS = ([\d.]+)/)[1]);
 const sub=(a,b)=>a.map((v,i)=>v-b[i]),dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);
 const unit=a=>a.map(v=>v/Math.hypot(...a));
 function screen(shot,aspect,p){
-  const tgt=[shot.at.x,shot.y,shot.at.y];
+  const tgt=[shot.at.x,shot.y*PS,shot.at.y];
   const back=[Math.sin(shot.yaw)*Math.cos(shot.pitch),Math.sin(shot.pitch),Math.cos(shot.yaw)*Math.cos(shot.pitch)];
   const eye=tgt.map((v,i)=>v+back[i]*shot.dist);
   const right=unit([back[2],0,-back[0]]);
@@ -59,27 +70,26 @@ for(const aspect of [390/844,844/390,4/3]){
     }
   }
   const end={at:{},y:1.12};
-  morningFraming(end,morningEntrance(Infinity),MORNING_WALK+2,{x:10,y:20},aspect>1);
+  morningFraming(end,morningEntrance(Infinity),MORNING_WALK+2,{x:10,y:20},aspect>1,1);
   assert.deepEqual([end.at.x,end.at.y,end.yaw,end.pitch,end.dist,end.y].map(v=>+v.toFixed(6)),[14.4,24.25,-1.35,.38,1.43,1.12]);
 }
 console.log('walk framing passed');
 
 // Run the shipped scene and per-frame blocks from game.js against stubs.
-const {readFileSync}=await import('node:fs');
 const read=path=>readFileSync(new URL(path,import.meta.url),'utf8');
-const game=read('../js/game.js'),world=read('../js/r3d/world3d.js'),rig=read('../js/r3d/character.js');
+const game=read('../js/game.js'),rig=read('../js/r3d/character.js');
 function between(text,from,to){
   const a=text.indexOf(from),b=text.indexOf(to,a);
   assert.ok(a>=0&&b>a,'missing '+from);return text.slice(a,b);
 }
 const gesture=new Function('G','shot','return '+between(world,'G.gentle?2:shot?.elapsed','); /*').replace(/\);[\s\S]*/,''));
-function scene({line=0,gentle=false,choices={},early=true}={}){
+function scene({line=0,gentle=false,choices={},early=true,width=390,height=844,largeText=false}={}){
   const lily={name:'Lily'},room={x:10,y:20,L:{house:{people:[lily]}}};
   const P={x:440,y:202,stats:{lostForest:{line,step:5,child:{said:choices}}}};
   const G3={gentle},clock={t:0};
   const notes=[];
-  const env={humNotes,setStance(){},ROOM:{inside:false,chapter:'keeperHome',enter(){},view:()=>room},P,T:1,G3,SET:{},hudFocused:false,document:{hidden:false},sfx(id){if(humNotes.includes(id))notes.push(id)},
-    innerWidth:390,gameHeight:844,earlyTrail:()=>early,faceAngle:()=>'up',sceneSeconds:()=>clock.t,
+  const env={humNotes,setStance(){},ROOM:{inside:false,chapter:'keeperHome',enter(){},view:()=>room},P,T:1,G3,SET:{largeText},hudFocused:false,document:{hidden:false},sfx(id){if(humNotes.includes(id))notes.push(id)},
+    innerWidth:width,gameHeight:height,earlyTrail:()=>early,faceAngle:()=>'up',sceneSeconds:()=>clock.t,
     clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),MORNING_WALK,morningEntrance,morningFraming};
   const make=(body,...args)=>new Function(...Object.keys(env),...args,body).bind(null,...Object.values(env));
   const meal=make(between(game,'function morningTea(){','// Both the short Supper route')+'return morningTea()')();
@@ -122,6 +132,57 @@ for(const [choices,early,key,want] of [[{turnedCup:true},true,'turned',true],[{l
   assert.equal(s.room.L.morningTea[key],want,key);onMark(s.lily);
 }
 console.log('live, cold, reduced motion and earlier-choice scene paths passed');
+
+// Captions sit at the top. These bounds guard the modelled head bone only;
+// face extent, animation and real caption/footer boxes need a browser.
+function walkFrames(width,height,largeText=false){
+  const s=scene({width,height,largeText});s.meal.onPage(0);s.meal.onPage(1);
+  const point=(x,h,z)=>{const p=screen(s.shot,width/height,[s.room.x+x,h,s.room.y+z]);return {x:p.x,y:(1-p.y)/2,depth:p.depth}};
+  let last,top=1;
+  for(let i=0;i<=(MORNING_WALK+2)*60;i++){
+    s.at(i/60);
+    const head=point(s.lily.x,.84,s.lily.z),at=[width,height,(i/60).toFixed(2)].join(' ');
+    assert.ok(head.depth>0&&Math.abs(head.x)<.95&&head.y<.75,'head left the frame '+at);
+    if(last!=null)assert.ok(Math.abs(head.y-last)<.012,'head jumps in frame '+at);
+    last=head.y;top=Math.min(top,head.y);
+    if(i/60<=MORNING_WALK-.3)for(const [cx,cz] of s.room.L.morningTea.places){
+      const cup=point(cx,.9,cz);
+      assert.ok(cup.depth>0&&Math.abs(cup.x)<.95&&cup.y>0&&cup.y<.85,'cup left the frame '+at);
+    }
+  }
+  return {s,top};
+}
+// WebKit large-text caption bottoms. Reserve room for hair and head motion.
+for(const [w,h,edge] of [[568,320,119],[640,435,119],[720,540,178],[320,568,191],[435,640,167]]){
+  const {top}=walkFrames(w,h,true);
+  assert.ok(top*h>edge+18,'face under caption '+[w,h,top*h,edge]);
+}
+const sameShot=(a,b,why)=>{
+  for(const k of ['yaw','pitch','dist','y'])assert.ok(Math.abs(a[k]-b[k])<1e-9,why+' '+k);
+  for(const k of ['x','y'])assert.ok(Math.abs(a.at[k]-b.at[k])<1e-9,why+' at.'+k);
+};
+for(const [width,height,floor] of [[640,435,.355],[568,320,.38],[844,390,.365],[320,568,.3],[390,844,.3]]){
+  const {s,top}=walkFrames(width,height);
+  assert.ok(top>floor,[width,height,top].join(' '));
+  const cold=scene({width,height,line:1});cold.meal.onPage(1);cold.at(0);
+  sameShot(s.shot,cold.shot,'handoff differs from cold close-up:');
+  // Reduced motion goes straight there, chosen before or during the walk.
+  const still=scene({width,height,gentle:true});still.meal.onPage(0);still.meal.onPage(1);still.at(0);
+  sameShot(still.shot,cold.shot,'reduced motion close-up:');
+  const changed=scene({width,height});changed.meal.onPage(0);changed.meal.onPage(1);changed.at(1);
+  changed.G3.gentle=true;changed.at(1.1);
+  sameShot(changed.shot,cold.shot,'reduced motion mid-walk:');
+}
+// The lift fades out with height, without a step at either end.
+let above=1;
+for(const height of [435,480,500,550,580,581,620,720,759,760,800]){
+  const {top}=walkFrames(900,height);
+  assert.ok(top<=above+.002&&top>.24,'lift does not fade with height '+height+' '+top);
+  if(height===581)assert.ok(above-top<.005,'step below full lift');
+  if(height===760)assert.ok(above-top<.005,'step where lift ends');
+  above=top;
+}
+console.log('caption headroom passed');
 
 // The shipped Resume story branch, stance handler and early-story guard,
 // through the tea page callbacks and frames. Only their surroundings are stubs.
@@ -174,7 +235,7 @@ console.log('Resume story releases low poses, keeps Hardcore, page and dawn choi
 
 // Stride: the rig's gait mix must cover the same floor as the path does.
 const number=(text,pattern)=>Number(text.match(pattern)[1]);
-const scale=number(world,/\?([\d.]+):1\)\); r\.position/),PS=number(world,/const PS = ([\d.]+)/);
+const scale=number(world,/\?([\d.]+):1\)\); r\.position/);
 assert.equal(scale,number(world,/a\.pace\/PS\*\.8\/actor\.height\/([\d.]+)/),'stride ignores the rig scale');
 const walk=number(rig,/Walk_Loop:([\d.]+),Jog/),jog=number(rig,/Jog_Fwd_Loop:([\d.]+),Sprint/);
 const height=number(world,/lily=relation\('Lily',4,([\d.]+)/);
