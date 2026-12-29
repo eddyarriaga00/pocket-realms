@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {storyMood} from '../js/r3d/story-mood.js';
+import {storyMood,forestBalance} from '../js/r3d/story-mood.js';
 import {CHILD} from '../js/eclipse/childhood.js';
 import {crossingNight,advanceStoryClock,solarTime} from '../js/eclipse/calendar.js';
 
@@ -68,4 +68,22 @@ for(const extra of [{indoor:true},{studio:{}},{storm:true},{floor:2},{frame:{ind
 for(const other of [undefined,{},{campaign:true,step:6},{...chapter,done:true}])
   assert.equal(storyMood({chapter:other,floor:1,time:.6}),null);
 assert.equal(JSON.stringify(chapter),'{"campaign":true,"edition":1,"step":0,"child":{"beat":0}}','save untouched');
+// Story moonlight models faces: a firmer key, with the shaded side still lifted.
+assert.ok(at(.8).sunPower>=.95 && at(.8).sunPower/at(.8).fill>.7);
+assert.ok(at(.31).sunPower/at(.31).fill>1.25,'dimensional noon');
+
+const out={};
+const balance=(daylight,nightK,rain=0,city=0,frost=0)=>forestBalance(daylight,nightK,rain,city,frost,out);
+assert.equal(balance(0,1),out,'reused, no per-frame object');
+assert.ok(out.key>1.4 && out.fill>.8 && out.fill<.85 && out.moon===1,'open moonlight');
+assert.deepEqual({...balance(0,1,0,1)},{moon:0,day:0,key:1,fill:1},'city lamps keep their balance');
+assert.ok(balance(0,1,1).moon<=.25,'rain veils the moon');
+assert.ok(balance(1,0).key>1 && out.fill<1 && out.moon===0,'day');
+assert.deepEqual([balance(1,0,1).key,out.fill],[1,1],'rainy day unchanged');
+let prior={...balance(0,1)};
+for(let i=1;i<=100;i++){
+  const next={...balance(i/100,1-i/100)};
+  for(const k in next)assert.ok(Math.abs(next[k]-prior[k])<.02,'smooth '+k);
+  prior=next;
+}
 console.log('story mood ok');

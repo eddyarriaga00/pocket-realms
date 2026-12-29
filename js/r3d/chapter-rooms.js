@@ -1221,6 +1221,7 @@ function escapeWindow(g,canvasTex){
     o.position.set(x,y,.035);o.scale.set(w,h,.062);o.updateMatrix();bars.setMatrixAt(i,o.matrix);
   });
   pane.add(bars);
+  g.userData.sashGlass=pane.material;
   const west=pane.clone();west.position.x=3.27;g.add(west);
   const latch=new T.Mesh(new T.BoxGeometry(.21,.066,.064),new T.MeshBasicMaterial({color:0xffd589}));
   latch.position.set(1.35,0,.094);pane.add(latch);
@@ -1502,20 +1503,58 @@ function cottageClutter(g,canvasTex){
 }
 
 
-function cottageAir(g,canvasTex){
+// The top half of the existing light map is the four-pane footprint.
+// The lower half is a feathered shaft, drawn with the floor in one mesh.
+function sashLight(g,canvasTex){
   const pool=canvasTex(256,256,c=>{
-    const soft=c.createRadialGradient(128,128,0,128,128,128);
-    soft.addColorStop(0,'#ffd59288');soft.addColorStop(1,'#ff743100');
-    c.fillStyle=soft;c.fillRect(0,0,256,256);
-    c.shadowColor='#9edcff';c.shadowBlur=9;
-    c.fillStyle='#91caff32';
-    for(let i=0;i<3;i++)for(let j=0;j<3;j++)c.fillRect(58+i*49,58+j*49,41,41);
+    c.save();
+    c.beginPath();c.rect(0,0,256,128);c.clip();
+    c.shadowBlur=8;c.shadowColor='#fff';c.fillStyle='#ffffffa0';
+    for(const x of [28,134])for(const y of [12,67])c.fillRect(x,y,94,48);
+    c.shadowBlur=0;c.globalCompositeOperation='destination-in';
+    const reach=c.createLinearGradient(0,0,0,128);
+    reach.addColorStop(0,'#fff0');reach.addColorStop(.17,'#fffe');
+    reach.addColorStop(.8,'#fff8');reach.addColorStop(1,'#fff0');
+    c.fillStyle=reach;c.fillRect(0,0,256,128);
+    c.restore();
+    c.save();c.beginPath();c.rect(0,128,256,128);c.clip();
+    const rays=c.createLinearGradient(0,0,256,0);
+    for(const [at,a] of [[0,0],[.12,.09],[.21,.19],[.38,.13],[.49,.05],[.54,.08],[.69,.2],[.82,.14],[1,0]])
+      rays.addColorStop(at,'rgba(255,255,255,'+a+')');
+    c.fillStyle=rays;c.fillRect(0,128,256,128);
+    const fade=c.createLinearGradient(0,128,0,256);
+    fade.addColorStop(0,'#fff0');fade.addColorStop(.08,'#ffff');
+    fade.addColorStop(.58,'#fff6');fade.addColorStop(1,'#fff0');
+    c.globalCompositeOperation='destination-in';c.fillStyle=fade;c.fillRect(0,128,256,128);c.restore();
   });
-  for(const s of [-1,1]){
-    const patch=new T.Mesh(new T.PlaneGeometry(2.7,4.8).rotateX(-Math.PI/2),
-      new T.MeshBasicMaterial({map:pool,transparent:true,depthWrite:false,blending:T.AdditiveBlending,opacity:.15}));
-    patch.position.set(7+s*2.35,.031,2.71);patch.rotation.y=-s*.42;g.add(patch);
+  const material=new T.MeshBasicMaterial({map:pool,transparent:true,depthWrite:false,
+    side:T.DoubleSide,blending:T.AdditiveBlending});
+  material.forceSinglePass=true;
+  const geo=new T.BufferGeometry(),verts=[],uv=[],indices=[];
+  function strip(y,z,w,end,width,top,bottom){
+    const i=verts.length/3;
+    verts.push(-w,y,z,w,y,z,-width,.031,end,width,.031,end);
+    uv.push(0,top,1,top,0,bottom,1,bottom);
+    indices.push(i,i+2,i+1,i+1,i+2,i+3);
   }
+  strip(.031,.95,.96,4.25,1.06,.995,.505);
+  strip(2.22,.12,.75,4.08,1.04,.495,.005);
+  strip(1.52,.12,.75,2.85,.97,.495,.005);
+  geo.setAttribute('position',new T.Float32BufferAttribute(verts,3));
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  geo.setIndex(indices);
+  // Rake both projections in the same direction, anchored at the glass.
+  geo.applyMatrix4(new T.Matrix4().makeShear(0,0,0,0,-.17,0));
+  for(const x of [4,10]){
+    const beam=new T.Mesh(geo,material);
+    beam.name='North window light';
+    beam.position.x=x;g.add(beam);
+  }
+  return material;
+}
+
+function cottageAir(g,canvasTex){
+  const light=sashLight(g,canvasTex),noon=new T.Color(0xffe8c1);
   const soft=canvasTex(64,64,c=>{
     const a=c.createRadialGradient(32,32,0,32,32,32);
     a.addColorStop(0,'#fff');a.addColorStop(.32,'#ffffff7a');a.addColorStop(1,'#ffffff00');
@@ -1542,14 +1581,23 @@ function cottageAir(g,canvasTex){
   air.instanceMatrix.setUsage(T.DynamicDrawUsage);g.add(air);
   const stamp=new T.Object3D(),color=new T.Color();
   for(let i=0;i<air.count;i++)air.setColorAt(i,color.setHex(i<14?0x746563:i<32?0xff8d32:0xebd7a8));
-  g.userData.air=(t,still)=>{
-    cast.material.opacity=still?.51:.51+.038*Math.sin(t*7.2)+.024*Math.sin(t*4.1);
+  g.userData.air=(t,still,day=0,clear=1,dim=0)=>{
+    light.color.setHex(0x92bbff).lerp(noon,day);
+    light.opacity=(.082+.19*day)*clear;
+    const glass=g.userData.sashGlass;
+    if(glass){
+      glass.color.setHex(0x85aed2).lerp(noon,day*.72);
+      glass.opacity=.24+.12*day;
+    }
+    // As the seal consumes the flame, its reflection and sparks die with it.
+    cast.visible=dim<1;
+    cast.material.opacity=(1-dim)*(still?.51:.51+.038*Math.sin(t*7.2)+.024*Math.sin(t*4.1));
     air.visible=!still;
     if(still)return;
     for(let i=0;i<air.count;i++){
       const steam=i<14,ember=i<32;
       const f=(t*(steam?.58:ember?.79:.11)+i*.618)%1;
-      const r=Math.sin(f*Math.PI)*(steam?.065+.18*f:ember?.047:.034);
+      const r=Math.sin(f*Math.PI)*(steam?.065+.18*f:ember?.047*(1-dim):.034);
       const broth=g.userData.broth;
       if(steam&&broth&&i<5)stamp.position.set(broth.x+.052*Math.sin(i*3+f*4),
         broth.y+.025+f*.41,broth.z+.045*Math.cos(t*1.4+i));

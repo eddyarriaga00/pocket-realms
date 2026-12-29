@@ -1170,6 +1170,8 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role,sti
         float rim=1.-abs(dot(view,normalize(vNormal)));
         float tint=.7+.095*sin(st.x*5.9)+strands-.17*root;
         albedo=hair*max(.13,tint);
+        // Break up the silhouette of dark locks with reflected skylight.
+        albedo+=vec3(.014,.017,.025)*(.12+sheen+.9*rim*rim);
         if(order==5.){
           // Catch a warm highlight on the outer crossings of the plait.
           float crest=smoothstep(.15,.19,length(rest.xz));
@@ -1377,6 +1379,13 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role,sti
           vec3 soft=sqrt(max(fill,vec3(0.)));
           outgoingLight+=bounce*(.74+.26*upper)*
             (fill*vec3(.82,.49,.29)+soft*vec3(.18,.105,.065));
+        }
+        if(keeper==0. && portrait==0.){
+          // Let ambient light reach the brow and cheeks in deep shade.
+          // Keep iris contrast, preserve the adult Shibu portrait treatment.
+          vec3 soft=sqrt(max(fill,vec3(0.)));
+          outgoingLight+=bounce*(.62+.38*upper)*
+            (soft*vec3(.159,.101,.073)+fill*vec3(.32,.22,.16));
         }
         if(portrait>0.){
           // The bright sliver across the nose should not overpower the

@@ -11,6 +11,17 @@ function smooth(x){
   return t*t*(3-2*t);
 }
 
+// Open country: a firmer sun or moon over less flat fill, so forms turn.
+// Both ease with daylight and give way to rain and city lamps.
+export function forestBalance(daylight,nightK,rain,city,frost,out){
+  const wild=1-city;
+  out.moon=(1-daylight)*nightK*wild*(1-.75*rain);
+  out.day=daylight*wild*(1-rain)*(1-frost);
+  out.key=1+.12*out.day+.48*out.moon;
+  out.fill=1-.10*out.day-.17*out.moon;
+  return out;
+}
+
 // The same light follows a detour in the forest. Never write the solar
 // time back to the civil clock, quest, or save. The renderer reuses out.
 export function storyMood({chapter,frame,floor,indoor,studio,storm,time,rain=0,frost=0},out={}){
@@ -25,11 +36,11 @@ export function storyMood({chapter,frame,floor,indoor,studio,storm,time,rain=0,f
   const high=smooth((time-.08)/.19)*(1-smooth((time-.36)/.19));
   const wet=1-.30*rain;
   out.k=(childhood?1:.75)*(1-.35*frost);
-  out.sun=tone(0xffb974,0x9bb9e6,d);
-  out.sunPower=(1.24+.36*high-.49*d)*(1-.45*rain);
-  out.sky=tone(0x94b3d1,0x809fc4,d);
-  out.ground=tone(0x525060,0x383e58,d);
-  out.fill=1.48+.08*high-.13*d;
+  out.sun=tone(0xffb974,0x9dc0f5,d);
+  out.sunPower=(1.24+.50*high-.24*d)*(1-.45*rain);
+  out.sky=tone(0x94b3d1,0x7698c8,d);
+  out.ground=tone(0x58505a,0x333a55,d);
+  out.fill=1.43-.10*high-.12*d;
   out.zenith=tone(0x252941,0x0f172e,d,wet);
   out.horizon=tone(0x9f786b,0x46516b,d,wet);
   out.cloud=tone(0x9a8a87,0x515f7a,d,wet);

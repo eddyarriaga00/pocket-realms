@@ -74,7 +74,7 @@ import { createGuidance } from './guidance.js';
 import { streetBatch } from './street-batch.js';
 import { structStream } from './struct-stream.js';
 import { createSky, createRain, reflection } from './atmosphere.js';
-import {storyMood} from './story-mood.js';
+import {storyMood,forestBalance} from './story-mood.js';
 import {sports,accessories} from './kitbag.js';
 import {flow, safeCross, follow, sidewalk, trafficReport} from '../citylife.js';
 import {townWalk,townLoopLength} from '../town-walk.js';
@@ -104,7 +104,7 @@ import {makeDeeds} from './deeds.js';
 import {deedKneel,palmKneel,DOORSTEP} from '../eclipse/deeds.js';
 import {sealVigil,sealFacing,sealWindow} from './seal-vigil.js';
 import { reach, fist, plant, stepOnto, turnHand, gripFrame, holdAt } from './pose.js';
-import { loadCharacters, makeCharacter, nonPlayerLook, weaponModel, animate, swing, punch, flinch, GRAD, patchAnime, patchValleyTrees, patchFade, CAMFADE, CAMFADE_B, CAMHERO, TREE_FOCUS, TREE_VERTICAL, HAIR_T } from './character.js';
+import { loadCharacters, makeCharacter, nonPlayerLook, weaponModel, animate, swing, punch, flinch, GRAD, patchAnime, patchValleyTrees, patchFade, CAMFADE, CAMFADE_B, CAMHERO, TREE_FOCUS, TREE_VERTICAL, HAIR_T, MOONLIT } from './character.js';
 import { clone as skClone2 } from 'three/addons/utils/SkeletonUtils.js';
 import './horrors.js';
 import { box as stepPlank, cyl as flour, LEAF, birchGeo, willowGeo, fernGeo, reedGeo, shroomGeo, NATURE, pineGeo, oakGeo, charredGeo, stumpGeo, rockGeo, bushGeo, tuftGeo, flowerGeo, buildStruct, bake, CREATURE, FAUNA, stag, horse, hollow, h2, gm, rnd, carMods, GLOW_MATS, tm } from './props.js';
@@ -2040,7 +2040,6 @@ export async function createR3D(G) {
     if(F.g.userData.fire)F.g.userData.fire.value=G.gentle?0:t*4.2;
     if(L.chapter==='keeperHome'){
       F.g.userData.readKeepsake?.(collegeShot,G.gentle,winterPlace());
-      F.g.userData.air?.(t,G.gentle);
       const pulse=G.gentle?1:1+.048*Math.sin(t*7.2)+.031*Math.sin(t*4.1);
       const seal=L.house?.sealPose;
       const last=seal&&L.house.lastSeal;
@@ -2056,11 +2055,18 @@ export async function createR3D(G) {
           fx.flame.position.y=.234+.56*height;
         }
       }
-      /* a cottage at night: the fire does the lighting, the windows only a little moon */
-      hemi.color.set(0x8585a1);hemi.groundColor.set(0x754d39);
-      hemi.intensity=1.22;sun.intensity=.26;sun.color.set(0xffd9bf);
+      // The north windows follow the season on ordinary visits. Keep the
+      // storm, alarm and last vigil on their own clock even on a daytime save.
+      const sky=G.clock, hour=solarTime(sky.t,sky.lightSeason);
+      const day=L.house?.alarm||last||G.storm?0:T.MathUtils.smoothstep(Math.min(hour-.04,.64-hour),-.02,.105);
+      const clear=sky.blizzard?.18:1-.76*(sky.intensity||0);
+      const sunlit=day*(.35+.65*clear);
+      fx.air?.(t,G.gentle,sunlit,clear,dim);
+      hemi.color.set(0x8585a1).lerp(colOf('#a6c3e1'),sunlit);
+      hemi.groundColor.set(0x754d39).lerp(colOf('#98715c'),sunlit);
+      hemi.intensity=1.22+.16*sunlit;sun.intensity=.26+.21*sunlit;sun.color.set(0xffd9bf);
       lightAt(v.x+7,y0+1.15,v.y+2.33,'#ff8a3c',7.4*pulse*(1-dim),7.6);
-      lightAt(v.x+9.77,y0+1.84,v.y+1.46,'#8ebaff',1.92+dim*3.36,5.7);
+      lightAt(v.x+9.77,y0+1.84,v.y+1.46,'#8ebaff',1.92+dim*3.36+2.54*sunlit,5.7);
       if(L.house?.alarm){
         const stable=L.house.mem.thread===3;
         // The kneeling keeper leans into the seal. Cast the glow up
@@ -2069,7 +2075,7 @@ export async function createR3D(G) {
         else if(last)lightAt(v.x+7.39,y0+.13,v.y+5.1,'#ffbe78',1.03+1.4*seal.breath-.87*seal.close,4.5);
         else lightAt(v.x+6.94,y0+.54,v.y+4.32,stable?'#ffd48f':'#b4a4ff',stable?3.6:4.1*pulse,5);
       }else lightAt(v.x+6.8,y0+2.3,v.y+6.57,'#ffc898',3.8,8.5);
-      lightAt(v.x+4,y0+1.93,v.y+1.33,'#8ebaff',1.76,5.6);
+      lightAt(v.x+4,y0+1.93,v.y+1.33,'#8ebaff',1.76+2.54*sunlit,5.6);
       lightAt(v.x+4.27,y0+1.43,v.y+5.32,'#ffb35e',2.1*pulse,4.2);
       return;
     }
@@ -2655,7 +2661,8 @@ export async function createR3D(G) {
     for (let i = pdGhosts.length - 1; i >= 0; i--) { const q = pdGhosts[i]; q.t += dt; q.mat.opacity = 0.55 * Math.max(0, 1 - q.t / 0.7); q.g.scale.multiplyScalar(1 + dt * 0.06);
       if (q.t > 0.7) { scene.remove(q.g); q.mat.dispose(); pdGhosts.splice(i, 1); } }
   }
-  const forestLight={},forestTint=new T.Color();
+  const forestLight={},forestTint=new T.Color(),balance={};
+  let moonRim=0;
   let graded = false;
   function sightDraw(t) {
     const S = G.sight, k = S ? S.k : 0; if (post) { const pd = G.pd || 0; post.U.sat.value = k; post.U.pd.value = pd; post.U.grim.value += ((G.P.stats.lostForest?.campaign ? 0.8 : 0) - post.U.grim.value) * (graded ? 0.05 : 1); graded = true; /* no bright first frames */ post.U.vig.value = 0.3 + pd * 0.4; } sightScene.visible = k > 0.01; if (!sightScene.visible) return; if (!sightFx) sightFx = mkSight();
@@ -7163,8 +7170,8 @@ export async function createR3D(G) {
   // the way to your map marker: glowing stepping stones along the path, and a beam of light where it ends
   const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
     g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.22, 'rgba(235,255,252,1)'); g.addColorStop(0.42, 'rgba(120,240,225,.8)'); g.addColorStop(1, 'rgba(80,220,205,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new T.CanvasTexture(c); })();
-  // One shared batch grounds nearby characters in the paved city even
-  // when a building blocks direct sunlight. Skip airborne or hidden rigs.
+  // One shared contact batch for the forest, cottage and paved streets.
+  // Keep nearby feet grounded in shade and on the low-power renderer.
   const contacts = new T.InstancedMesh(
     new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),
     new T.MeshBasicMaterial({map:glowTex,color:'#100f25',transparent:true,opacity:.36,depthWrite:false}),64);
@@ -7211,9 +7218,9 @@ export async function createR3D(G) {
       }
       if(woodland){
         const y=gy(p.x*TS,p.z*TS);
-        if(Math.abs(p.y-y)>.14)continue;
+        if(Math.abs(p.y-y)>.14||(!borough.visible&&y<=WL+.04&&!deckY(p.x,p.z)))continue;
         const paving=borough.visible?.05:clearing.userData.soleHeight?.(p.x,p.z)||0;
-        contactMatrix.makeScale(.86,1,.56).setPosition(p.x,y+paving+.021,p.z);
+        contactMatrix.makeScale(.98,1,.76).setPosition(p.x,y+paving+.021,p.z);
         contacts.setMatrixAt(contacts.count++,contactMatrix);
         if(contacts.count===contacts.instanceMatrix.count)break;
         continue;
@@ -8617,6 +8624,17 @@ export async function createR3D(G) {
       sun.color.set(0xb3d2ff);sun.intensity=.74;
     }else if(stormLight){cTop.lerp(colOf('#05060d'),.86);cHor.lerp(colOf('#191a31'),.84);} /* the night of the crossing: no afterglow on any horizon */
     if(frameChild&&frameChild.dawn){cTop.lerp(colOf('#59606e'),.85);cHor.lerp(colOf('#a3a7b0'),.88);} /* the morning after: a low grey sky with no colour in it */
+    // Authored night, storm, snare and interior lighting keep their own balance.
+    const openSky=FL===1&&!ind&&!G.studio&&!woodland&&!crossingNight&&!stormLight&&!G.boss&&
+      !cl.blizzard&&!frameChild?.murk&&!frameChild?.dawn;
+    moonRim=0;
+    if(openSky){
+      const b=forestBalance(daylight,nightK,cl.intensity||0,cityK,frost.value,balance);
+      sun.intensity*=b.key;hemi.intensity*=b.fill;moonRim=b.moon;
+      sun.color.lerp(colOf('#b9d2ff'),.38*b.moon);
+      hemi.color.lerp(colOf('#86b0ea'),.28*b.moon).lerp(colOf('#a9c9f5'),.18*b.day);
+      hemi.groundColor.lerp(colOf('#a67c58'),.20*b.day);
+    }
     if(mood){
       const k=mood.k;
       sun.color.lerp(forestTint.setHex(mood.sun),k);sun.intensity+=(mood.sunPower-sun.intensity)*k;
@@ -8906,7 +8924,8 @@ export async function createR3D(G) {
       restCover??=makeCover(scene);
       restCover(sleeper,rest,restFloor);
     }else if(restCover)restCover(null,null,0);
-    groundPeople(woodland||handcart?.visible); creatures(dt, t,gateFilm||vigilFilm||tideFilm||mirrorFilm);
+    // A story detour leaves the same paths and bridge underfoot.
+    groundPeople(clearing.visible||handcart?.visible); creatures(dt, t,gateFilm||vigilFilm||tideFilm||mirrorFilm);
     // Keep the current sign sweep and TV image when motion is reduced.
     if (!G.gentle) CTIME.value += weatherDt;
     tickGlow(nightK, t);
@@ -9057,7 +9076,10 @@ export async function createR3D(G) {
         return;
       }
       if(!openingDrawn)performance.mark('realms:draw-start');
-      if (post && post.on) post.render(scene, camera); else { R.setRenderTarget(null); R.render(scene, camera); }
+      MOONLIT.value=moonRim;
+      try{
+        if (post && post.on) post.render(scene, camera); else { R.setRenderTarget(null); R.render(scene, camera); }
+      }finally{MOONLIT.value=0}
       if(!openingDrawn){
         performance.mark('realms:draw-ready');
         openingDrawn=true;
