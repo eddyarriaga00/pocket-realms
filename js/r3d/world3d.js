@@ -5866,7 +5866,9 @@ export async function createR3D(G) {
         cap.add(lid,skirt,cord,loop);
         // Shared shell and articulated hind legs. One draw per leg, even in
         // close-up, with the same missing limb on the stem and in the jar.
-        const shell=new T.MeshLambertMaterial({color:0x546a30,emissive:0x111609});
+        // Keep the first singer's honey-coloured back through each mesh swap.
+        const honey=new T.MeshLambertMaterial({color:0xe3a349,emissive:0x61330c});
+        const shell=new T.MeshLambertMaterial({color:0x76aa52,emissive:0x274117});
         const dark=new T.MeshLambertMaterial({color:0x2b341d,emissive:0x070802});
         const back=new T.SphereGeometry(.012,10,6).scale(1,.8,2.1);
         const limb=mergeGeo([
@@ -5880,9 +5882,11 @@ export async function createR3D(G) {
           for(const sx of [-1,1]){
             const leg=new T.Mesh(limb,dark);leg.position.x=sx*.013;legs.push(leg);g.add(leg);
           }
-          g.add(new T.Mesh(back,shell),new T.Mesh(head,dark));g.userData.legs=legs;return g;
+          const body=new T.Mesh(back,shell);
+          g.add(body,new T.Mesh(head,dark));g.userData.legs=legs;g.userData.body=body;return g;
         };
         const kept=mk(), caught=mk(), wild=mk(); wild.scale.setScalar(2.2);
+        kept.userData.body.material=honey;
         { /* so it can be found: it sits up on a bent grass stem, with three small pips over it that fill as it grows alarmed */
           const stem=new T.Mesh(new T.CylinderGeometry(.0016,.0026,.06,4).translate(0,-.03,0),new T.MeshLambertMaterial({color:0x6f9a58})); wild.add(stem); wild.userData.stem=stem; { const cv=document.createElement('canvas'); cv.width=cv.height=64; const x=cv.getContext('2d'), gr=x.createRadialGradient(32,32,0,32,32,32); gr.addColorStop(0,'rgba(255,255,255,1)'); gr.addColorStop(.25,'rgba(220,255,200,.55)'); gr.addColorStop(1,'rgba(200,255,180,0)'); x.fillStyle=gr; x.fillRect(0,0,64,64);
             const halo=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(cv),transparent:true,depthWrite:false,depthTest:false,blending:T.AdditiveBlending,opacity:.6})); halo.renderOrder=5; halo.visible=false; scene.add(halo); wild.userData.halo=halo;
@@ -5906,18 +5910,19 @@ export async function createR3D(G) {
         ]),leaf.material);
         const perch=new T.Group();perch.add(reed);perch.visible=false;scene.add(perch);
         const leanBones=['DEF-spine002','DEF-spine003'].map(name=>({name,q:new T.Quaternion()}));
-        j.userData={jar,cap,kept,caught,wild,light,glass,leanBones,perch,reed,anchor:new T.Vector3(),exit:new T.Vector3(),landing:new T.Vector3(),sway:0,hop:{},v:[0,1,2,3,4,5,6,7,8,9].map(()=>new T.Vector3()),q:[new T.Quaternion(),new T.Quaternion()],mouth:new T.Vector3()}; }
+        j.userData={jar,cap,kept,caught,wild,light,glass,shell,leanBones,perch,reed,anchor:new T.Vector3(),exit:new T.Vector3(),landing:new T.Vector3(),sway:0,hop:{},v:[0,1,2,3,4,5,6,7,8,9].map(()=>new T.Vector3()),q:[new T.Quaternion(),new T.Quaternion()],mouth:new T.Vector3()}; }
       // Hide once on departure. Later chapters shouldn't run jar updates.
       if(j&&(J||j.visible)){
         const U=j.userData, on=!!(J&&me&&me.ch.root.visible);
         j.visible=U.cap.visible=on;
         U.perch.visible=U.wild.visible=U.wild.userData.halo.visible=U.wild.userData.stem.visible=false;
-        U.wild.scale.setScalar(1.5);
+        U.wild.scale.setScalar(1.5);U.wild.userData.stem.scale.y=1;
         for(const mote of U.wild.userData.echoes)mote.visible=false;
         for(const p of U.wild.userData.pips)p.visible=false;
         if(!on)U.hop={};
         if(on){ const s=frameChild.scale||1, B=me.ch.bones, hand=B['DEF-handL'], handR=B['DEF-handR'], k=J.t, V=U.v, D=J.dur||4.4, R0=3.75,
             sm=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)}, add=(o,v,n)=>o.addScaledVector(v,n*s), up=V[2].set(0,1,0);
+          U.caught.userData.body.material=U.wild.userData.body.material=J.n?U.shell:U.kept.userData.body.material;
           U.caught.userData.legs[1].visible=U.wild.userData.legs[1].visible=!J.injured;
           const q=me.ch.root.getWorldQuaternion(barTurn), fwd=V[0].set(0,0,1).applyQuaternion(q), left=V[1].set(1,0,0).applyQuaternion(q);
           let flip=0, tip=0, grip=0, capOff=0, wR=0, hold=0, lookTurn=0;
@@ -5992,6 +5997,12 @@ export async function createR3D(G) {
               { const far=view.far; U.wild.scale.setScalar(3+3.6*far); U.wild.position.y+=.12*far; { const h=U.wild.userData.halo, pu=ph<.25&&al<.35?1:0; h.visible=true; h.position.copy(U.wild.position); h.position.y+=.02; h.scale.setScalar((.16+.22*far)*(1+.5*pu)); h.material.opacity=al>.35?.25:.45+.4*pu; h.material.color.setHex(al>.35?0xffb0e0:0xffffff); } /* bigger from a distance so it can be spotted, true size as the jar comes near */ if(al<.35)lightAt(gx,U.wild.position.y+.05,gz,'#c8f0b0',.35+(ph<.2?.9:0),1.3); }
               U.wild.userData.pips.forEach((p,i)=>{ const on=al>(i+.5)/3.4; p.visible=view.pips; p.material.color.setHex(on?0xff6ad5:0xd8f0c8); p.material.opacity=on?1:.45; if(al>.35)p.scale.set(.9,2.15,.9);
                 else p.scale.setScalar(on?1.5:1); }); for(const l of U.wild.userData.legs) l.rotation.x=hop.lift?-.9:ph<.3?Math.sin(ph*60)*.25:0; } }
+          /* Keep the freed cricket at close-up scale. Only targets get the meadow enlargement. */
+          if(k<0&&!J.bug&&J.freed&&Math.hypot(J.freed[0]-P.x/TS,J.freed[1]-P.y/TS)<11){
+            U.wild.visible=U.wild.userData.stem.visible=true;U.wild.userData.stem.scale.y=2;
+            U.wild.position.set(J.freed[0],gy(J.freed[0]*TS,J.freed[1]*TS)+.15,J.freed[1]);U.wild.rotation.set(0,2.2,0);
+            for(const leg of U.wild.userData.legs)leg.rotation.x=0;
+          }
           if(naming){
             // Bring the glass into the light. Keep the wrist relative to
             // both shoulders, including on the frame a save first opens.
@@ -6085,21 +6096,25 @@ export async function createR3D(G) {
                 U.wild.position.y+=.006;
                 U.wild.userData.legs[0].rotation.x=.35*Math.sin(k*39);
               }else{
-                const ground=gy(U.exit.x*TS,U.exit.z*TS);
-                U.wild.position.addScaledVector(left,.48*travel).addScaledVector(fwd,.14*travel);
-                U.wild.position.y+=(ground-U.exit.y)*travel*travel+.25*Math.sin(Math.PI*travel);
-                U.wild.rotation.x=travel*2-1;
-                for(const leg of U.wild.userData.legs)leg.rotation.x=-.96;
+                const [x,z]=J.freed,u=travel;
+                U.wild.position.lerp(V[6].set(x,U.exit.y,z),u);
+                U.wild.position.y+=(gy(x*TS,z*TS)+.15-U.exit.y)*u*u+.25*Math.sin(Math.PI*u);
+                U.wild.scale.setScalar(s*1.05+(1.5-s*1.05)*u);
+                U.wild.rotation.set((u*2-1)*(1-u*u),lerpAng(me.yaw+1.2,2.2,u),0);
+                U.wild.userData.stem.visible=u===1;U.wild.userData.stem.scale.y=2;
+                for(const leg of U.wild.userData.legs)leg.rotation.x=u<1?-.96:0;
               }
             }
           }else U.released=U.perched=false;
-          if(naming&&U.kept.visible){
-            U.kept.position.y=floor+.039*shot.answer;
-            U.kept.rotation.y=1.9-.72*shot.answer;
+          // A single answer from the first cricket as the third leaps clear.
+          const reply=naming?shot.answer:J.rel&&!J.injured&&k>4.5?sm(4.57,4.75,k)*(1-sm(4.75,5.08,k)):0;
+          if((naming||reply>0)&&U.kept.visible){
+            U.kept.position.y=floor+.039*reply;
+            U.kept.rotation.y=1.9-.72*reply;
             U.light.visible=true;
             U.light.position.copy(U.kept.position);
-            U.light.scale.setScalar(.13+.077*shot.answer);
-            U.light.material.opacity=.21+.41*shot.answer;
+            U.light.scale.setScalar(.13+.077*reply);
+            U.light.material.opacity=(naming?.21:0)+(naming?.41:.62)*reply;
           }
           if(U.caught.visible){
             const fr=k<1.9?1:k<2.6?.5:.12,wx=k<2.6?Math.sin(k*23)*.022*fr:0;

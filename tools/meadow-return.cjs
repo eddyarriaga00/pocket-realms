@@ -21,7 +21,8 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
           window.meadowTest={
             target(){
               const foe=mkEnemy('slime',P.x+16,P.y);
-              Object.assign(foe,{hp:500,max:500,fade:1,frozen:90});
+              // Stage a summoned foe so daylight cannot retire it before the attack.
+              Object.assign(foe,{hp:500,max:500,fade:1,frozen:90,fromBoss:true});
               enemies.push(foe);this.foe=foe;
               $('#bUse').addEventListener('pointerdown',()=>{
                 makeRare(foe);

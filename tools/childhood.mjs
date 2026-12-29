@@ -6,7 +6,7 @@ import {wornArmour} from '../js/eclipse/armour.js';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
-import {keeperPockets,supperPages,homeHint,postCall,bannerMemory,cricketGreeting,cricketCall,lastEvening,lanternStart,lanternPace,followRide,KUMO_RAIL,MARE,BRIDGE, underBridgeCover, chaseMarker, CHILD, prepareChild, childGoal, homecoming, hunterPace, echoSeconds} from '../js/eclipse/childhood.js';
+import {keeperPockets,supperPages,homeHint,postCall,bannerMemory,cricketGreeting,freedSpot,cricketCall,lastEvening,lanternStart,lanternPace,followRide,KUMO_RAIL,MARE,BRIDGE, underBridgeCover, chaseMarker, CHILD, prepareChild, childGoal, homecoming, hunterPace, echoSeconds} from '../js/eclipse/childhood.js';
 
 const ride = CHILD.findIndex(b => b.ride);
 // The keeper must not wait behind a player who beat him to either
@@ -218,6 +218,7 @@ for(const cricket of [undefined,'Pip','Thimble']){
   else{
     assert.equal(child.beat,meadow);
     assert.equal(scene.lines[0][1],goal.title);
+    assert.match(scene.lines[0][2],/first cricket chirps back/);
     assert.deepEqual(Array.from(scene.choices,choice=>choice[0]),['Pip','Thimble']);
     scene.choose('Thimble');
   }
@@ -391,3 +392,21 @@ child.beat=CHILD.findIndex(b=>b.age===11);
 assert.doesNotMatch(kidPockets(),/Hung above the door/);
 child.beat++;
 assert.match(kidPockets(),/Hung above the door/);
+
+{
+  const pts=CHILD.find(b=>b.bugs).pts.map(p=>p[2]);
+  assert.match(pts[0],/gold one.*come home with me/,'the kept cricket is named as kept');
+  assert.match(pts[2],/into the grass.*gold one.*jar/,'the third leaves and the first stays');
+  const c={v:6,beat:CHILD.findIndex(b=>b.mid==='mark'),freed:[439,239]};
+  prepareChild(c);
+  assert.deepEqual(freedSpot(JSON.parse(JSON.stringify(c))),[439,239],'a reload keeps the landing');
+  const old={v:6,beat:c.beat,freed:'bad'};
+  prepareChild(old);
+  assert.equal(old.freed,undefined);
+  const fallback=freedSpot(old);
+  assert.ok(fallback.every(Number.isFinite),'an older save still has him outside');
+  old.freed=[2,9000];
+  prepareChild(old);
+  assert.deepEqual(freedSpot(old),fallback,'an impossible landing falls back to the meadow');
+  console.log('Catch, release and naming agree on which cricket stays.');
+}

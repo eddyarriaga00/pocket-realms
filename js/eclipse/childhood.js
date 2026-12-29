@@ -1,3 +1,4 @@
+import {freedLanding} from './cricket-jar.js';
 import {ford} from './ford.js';
 import {insert} from './insert.js';
 import {replyStart,replyGap,tension} from './thread.js';
@@ -76,9 +77,9 @@ export const CHILD=[
       'Two chirps. Stop at the raised palm.',
       'Three chirps. Crouch by the old road.'
     ],pts:[
-      [443.6,251.4,'One little tap against the glass. I tap back. He does it again.'],
+      [443.6,251.4,'The little gold one taps the glass. I tap back. “You can come home with me.”'],
       [431.4,246.2,'One back leg is missing. I tip the jar against a stem so she can climb out.'],
-      [438.4,238.4,'Three notes. I lift the lid and he springs over my thumb. A single chirp answers from the jar.']]},
+      [438.4,238.4,'He springs into the grass. The little gold one answers from the jar.']]},
   /* The evening of the seventh mark. It is also the night the child arrived, which is why Elias finally tells the story. */
   {cue:'hearth',kind:'walk',age:7,hour:.6,elias:[442.5,206.6],to:[441.5,206.7],r:1.8,verb:'Stand straight',snd:'chop',title:'Home from the meadow',landmark:'the red measuring post',hint:'Go north to the red post. Stop on the bridge to listen if you like.',
     say:[[7,'It’s getting dark! Come to the red post. Let’s see how much you’ve grown.']],
@@ -322,6 +323,10 @@ export function bannerMemory(c,fallback){
   return fallback;
 }
 
+// Saves from before the landing was recorded use the third meadow spot.
+const oldLanding=freedLanding(...CHILD.find(b=>b.bugs).pts[2].slice(0,2),0);
+export const freedSpot=c=>c.freed||oldLanding;
+
 export function cricketGreeting(c){
   if(!['Pip','Thimble'].includes(c.said?.cricket))return null;
   return ['measure','Elias',c.said.cricket==='Pip'?
@@ -348,6 +353,7 @@ export function prepareChild(c){
     else if(record!=null&&typeof record!=='object')delete c[key];
   }
   if(!Number.isSafeInteger(c.beat)||c.beat<0)c.beat=0;
+  if(c.freed&&!(Array.isArray(c.freed)&&c.freed.length===2&&c.freed.every(Number.isFinite)&&Math.hypot(c.freed[0]-437.5,c.freed[1]-247.5)<16))delete c.freed;
   const oldBeat=c.beat;
   if(!c.v||c.v<6){
     // Landmarks use the beat number too. Remap from the original keys in
@@ -401,7 +407,7 @@ export function childGoal(f){
     if(c.i===b.pts.length){
       const named=c.said?.cricket;
       return {x:p[0]*16,y:p[1]*16,title:'One voice left',r:b.r,
-        hint:named?'Pick up the walk home at the meadow marker.':'Choose a name for the cricket in your jar.',
+        hint:named?'Pick up the walk home at the meadow marker.':'Choose a name for your first cricket.',
         verb:named?'Continue':'Name'};
     }
     const i=Math.min(c.i||0,b.pts.length-1);

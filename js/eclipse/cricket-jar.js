@@ -5,7 +5,7 @@ export const jarMark=k=>k.rel?3.49:3.25;
 export const jarPrompt=k=>!k.rel?'Tap the glass':k.injured?'Hold to tip the jar':'Lift the lid';
 export const jarLine=k=>!k.rel?'One tiny knock. He’s waiting.':k.injured?
   'She’s missing a leg. That stem’s close enough for her to climb onto.':
-  'Three notes. He’s climbed the twig.';
+  'The green one’s up on the twig. “Go on. I’ll let you out.”';
 export function jarStep(k,dt){
   if(k.answered){k.t+=dt;return}
   const at=jarMark(k);
@@ -22,6 +22,9 @@ export function jarStep(k,dt){
   k.t=Math.max(at,k.t+(k.pressed?.58:-.72)*dt);
   if(k.t>=4.11){k.answered=true;return 'play'}
 }
+
+// Where the third cricket lands: just left of the child, close enough for the portrait naming shot.
+export const freedLanding=(x,y,a)=>[x+(.3*Math.sin(a)-.05*Math.cos(a)),y-(.3*Math.cos(a)+.05*Math.sin(a))];
 
 // Start the catch from the meadow's enlarged, raised pose, not the small one.
 export const cricketSettle=u=>({scale:3-1.5*u,lift:.136*(1-u)});

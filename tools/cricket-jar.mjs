@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {jarStep,jarMark,cricketSettle,cricketHop,cricketView,cricketClearing} from '../js/eclipse/cricket-jar.js';
+import {jarStep,jarMark,cricketSettle,cricketHop,cricketView,cricketClearing,freedLanding,jarLine} from '../js/eclipse/cricket-jar.js';
 
 for(const hz of [20,30,60,120])for(const n of [0,1,2]){
   const dt=1/hz;
@@ -62,3 +62,11 @@ const cot=[{x:14*16,y:20*16}],stumps=[[9,20]];
 assert.ok(!cricketClearing(14.5,20,cot,16,stumps));
 assert.ok(!cricketClearing(9,21,cot,16,stumps));
 assert.ok(cricketClearing(11,20,cot,16,stumps));
+
+// The third release says which cricket leaves, and lands clear of the child.
+assert.match(jarLine({rel:true}),/green one.*let you out/);
+for(const a of [0,1,Math.PI,-2]){
+  const [x,y]=freedLanding(100,200,a),dx=x-100,dy=y-200;
+  assert.ok(Math.abs(dx*Math.cos(a)+dy*Math.sin(a)+.05)<1e-9&&Math.abs(dx*Math.sin(a)-dy*Math.cos(a)-.3)<1e-9);
+}
+console.log('The freed cricket lands beside the child.');

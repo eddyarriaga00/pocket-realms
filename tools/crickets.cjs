@@ -23,6 +23,17 @@ const assert = require('node:assert/strict');
             CH.alert=.78;
           },
           get hold(){return CH.catch?.waiting&&!CH.catch.pressed},
+          cricket(){
+            const U=window.__r3?._jar?.userData,at=P.stats.lostForest.child.freed;
+            if(!U?.wild.visible||!at||U.caught.visible)return null;
+            const {position:p,rotation:r}=U.wild;
+            return {saved:at.join(),kept:U.kept.visible&&U.kept.userData.body.material!==U.wild.userData.body.material,off:Math.hypot(p.x-at[0],p.z-at[1]),
+              height:p.y-__r3.gy(at[0]*16,at[1]*16),yaw:r.y};
+          },
+          away(){
+            const x=P.x,y=P.y;forestPlace(x+14*T,y);
+            window.back=()=>{forestPlace(x,y);P.angle+=2;P.face=faceAngle(P.angle)};
+          },
           state(){return [CH.listen,!!CH.catch,P.stats.lostForest.child.i]},
           bridge(){
             const [x,y]=childBeat().look.find(point=>point[5]==='listen');
@@ -60,6 +71,29 @@ const assert = require('node:assert/strict');
     const shot=async id=>{
       if(!process.env.SHOTS)return;
       await page.screenshot({path:(process.env.SHOTS==='1'?'/tmp':process.env.SHOTS)+'/cricket-'+id+'.jpg'});
+    };
+    const reopen=async()=>{
+      if(process.env.WEBKIT)await page.reload({waitUntil:'domcontentloaded'});
+      else{
+        // Headless Chromium can fail to boot on an in-place WebGL reload.
+        const url=page.url();
+        await page.goto(new URL('updates.json',url).href);
+        await page.waitForTimeout(3000);
+        await page.goto(url);
+      }
+      await page.tap('#start.ready #tapGo');
+      await page.waitForSelector('#boot',{state:'hidden'});
+    };
+    let spot;
+    const outside=async label=>{
+      await page.waitForFunction(()=>meadow.cricket()?.off<.001,null,{timeout:30000});
+      const c=await page.evaluate(()=>meadow.cricket());
+      spot??=c.saved;
+      assert.equal(c.saved,spot,label+': landing moved');
+      assert.ok(c.kept,label+': first cricket missing from the jar');
+      assert.ok(Math.abs(c.height-.15)<.001,label+': floating or sunk '+c.height);
+      assert.ok(Math.abs(c.yaw-2.2)<.001,label+': turned with the player');
+      console.log('Outside after',label);
     };
     for(let i=0;i<3;i++){
       await action('Listen');
@@ -102,23 +136,43 @@ const assert = require('node:assert/strict');
       await action('Catch');
       if(i===1){
         await page.waitForSelector('#handWork');
-        await page.reload({waitUntil:'domcontentloaded'});
-        await page.tap('#start.ready #tapGo');
-        await page.waitForSelector('#boot',{state:'hidden'});
+        await reopen();
         await page.waitForSelector('#handWork');
         assert.ok(await page.evaluate(()=>meadow.hold&&meadow.state()[2]===1),'Interrupted tilt should wait for fresh input');
       }
-      await page.tap('#handSkip');
+      if(i===2){
+        await page.waitForSelector('#handWork');
+        assert.ok(await page.evaluate(()=>{
+          const {kept,caught}=__r3._jar.userData;
+          return kept.visible&&caught.visible&&kept.userData.body.material!==caught.userData.body.material;
+        }),'The singer and the visitor must look different before release');
+      }
+      // The third release is played by hand unless SKIP is set.
+      await page.tap(i===2&&!process.env.SKIP?'#handWork':'#handSkip');
       await page.waitForFunction(n=>meadow.state()[2]===n&&!meadow.state()[1],i+1);
       console.log('Caught',i+1);
     }
     await page.waitForSelector('#forestScene.live');
+    await outside('release');
+    await shot('name-before-reload');
+    await reopen();
+    await page.waitForSelector('#forestScene.live');
+    await outside('reload at naming');
     await shot('name');
     const name=process.env.PIP?'Pip':'Thimble';
     await page.locator('#forestScene footer button').filter({hasText:name}).tap();
+    await outside('naming');
+    await shot('walk');
+    await page.evaluate(()=>meadow.away());
+    await page.waitForFunction(()=>!window.__r3._jar.userData.wild.visible);
+    await page.evaluate(()=>back());
+    await outside('detour');
+    await reopen();
+    await outside('reload on the walk');
+    await shot('walk-reload');
     assert.equal(await page.evaluate(()=>meadow.bridge()),1);
     await action('Listen');
-    assert.ok((await page.locator('#subs').innerText()).includes(name));
+    await page.locator('#subs').filter({hasText:name}).waitFor();
     await shot('bridge');
     await page.evaluate(()=>meadow.spot());
     await action('Stand straight');
