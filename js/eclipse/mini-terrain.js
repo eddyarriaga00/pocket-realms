@@ -1,3 +1,4 @@
+import {caveEntrances} from './cave-map.js';
 // The storybook sheet behind the small minimap. North up, distances in world tiles.
 import {inWard,inClearing,clearingClutter} from './forest.js';
 import {trails} from './trails.js';
@@ -193,6 +194,13 @@ function paint(state,world){
   disc(439.5,210.5,.99,INK);disc(439.5,210.5,.66,'#ffb649');disc(439.5,210.5,.36,'#fff3b9');
   disc(443.4,213.2,1.05,INK);disc(443.4,213.2,.82,'#85d0c4');
 
+  for(const [x,z] of caveEntrances(world)){
+    if(x<left||x>left+W||z<top||z>top+H)continue;
+    shape([[x-1.32,z+.65],[x-.96,z-.45],[x-.44,z-1],[x+.55,z-.88],[x+1.29,z+.65]],'#cec09e');
+    shape([[x-.79,z+.65],[x-.51,z-.17],[x,z-.49],[x+.54,z-.1],[x+.75,z+.65]],'#172026',0);
+    disc(x+.31,z+.34,.2,'#88e5dc');
+  }
+
   for(let i=0;i<4200;i++){
     c.fillStyle=i%2?'#fff6cf1c':'#14251d1c';
     c.fillRect(left+rand()*W,top+rand()*H,.08+rand()*.16,.09);
@@ -206,8 +214,9 @@ export function miniTerrain(c,p,world){
   if(x<left+R||x>left+W-R||z<top+R||z>top+H-R||inWard(f))return false;
   const broken=f?.rescue==='bridge',fallen=collapsedHome(f),clear=inClearing(f),wood=woodWorld(f),glade=!!(f?.campaign&&!f.done);
   const key=+broken|fallen<<1|clear<<2|wood<<3|glade<<4;
-  if(sheet?.key!==key||sheet.tiles!==world.tiles){
-    sheet={key,tiles:world.tiles,canvas:paint({broken,fallen,clear,wood,glade},world)};
+  const mouths=caveEntrances(world);
+  if(sheet?.key!==key||sheet.tiles!==world.tiles||sheet.mouths!==mouths){
+    sheet={key,mouths,tiles:world.tiles,canvas:paint({broken,fallen,clear,wood,glade},world)};
   }
   c.drawImage(sheet.canvas,(x-R-left)*PX,(z-R-top)*PX,2*R*PX,2*R*PX,-R,-R,2*R,2*R);
   return true;

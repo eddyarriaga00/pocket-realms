@@ -18,6 +18,9 @@ import {cutterStep,catchReady} from '../eclipse/reedbank.js';
 import {wornArmour} from '../eclipse/armour.js';
 import {animalFooting,cottagePets,trailLife,patrol,greetings,shyAnimal,observeStag,kilnShift,companion} from '../eclipse/trail-life.js';
 import {streamOutlands} from './outlands.js';
+import {approach,surveyCaves} from '../eclipse/cave-map.js';
+import {caveView,quartz} from './cave-view.js';
+import {caveRock} from './cave-rock.js';
 import {CameraClearance,TRUNK_SLACK as SLACK} from './camera-clearance.js';
 import {sceneDialog,sceneSeconds as carvingSeconds,landmarks,borough as wardSites,gatePiers} from '../eclipse/forest.js';
 import {districts as cameraDistricts,outposts,outlandClutter,nearbyStreet,wornGround} from '../eclipse/outlands.js';
@@ -215,7 +218,7 @@ export async function createR3D(G) {
   /* ---------- the land ---------- */
   const STEP_SIT = -.3;
   const liveCity = () => { const c = world && world.town && world.town.city; return c && !c.gone ? c : null; }; /* the city is gone from the story; nothing is drawn for it */
-  let world = null, FL = 1, pal = NATURE[1], Ht = null, cave = null, caveLid = null, lidTop = null, lidUnder = null, caveK = 0, H = null;
+  let world = null, FL = 1, pal = NATURE[1], Ht = null, cave = null, caveLid = null, caverns = null, caveK = 0, H = null;
   const BMUL = { 3: new T.Color(1.04, 1.1, 0.9), 5: new T.Color(1.34, 0.98, 0.6), 6: new T.Color(1.14, 0.98, 1.1), 7: new T.Color(0.72, 0.84, 0.64), 11: new T.Color(1.36, 1.18, 0.68) }; let bcol = null, stones = null, stoneC = null, ferns = null, reeds = null, shrooms = null;
   function chronicle(project,art,calm){
     const restore=()=>{
@@ -332,9 +335,7 @@ export async function createR3D(G) {
     }
     world = G.world; FL = G.FLOOR; pal = NATURE[FL] || NATURE[1];
     releaseFoliage();
-    lidTop?.material.dispose();
-    lidUnder?.material.dispose();
-    lidTop=lidUnder=null;
+    caverns?.dispose(); caverns=null; caveK=0;
     for(const c of [...land.children]){
       land.remove(c);
       if(c.isInstancedMesh){
@@ -495,6 +496,25 @@ export async function createR3D(G) {
         H[q]=Ht[q]=pos[q*3+1]=riverGround(i,j,H[q],bed);
       }
     }
+    // the mountain over each cave: a rock hillside with an open mouth, over a dark ceiling. It fades when you walk in.
+    const vq = (i, j) => j * n1 + i;
+    const lidOk = (i, j) => { if (!cave[j * N + i]) return false; for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) if (Ht[vq(i + a, j + b)] - H[vq(i + a, j + b)] < 1.9) return false; return true; };
+    for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) if (lidOk(i, j)) caveLid[j * N + i] = 1;
+    const caveBuild = caveRock({ N, H, Ht, lid: caveLid, cave, road: world.road, noise: vn, hash: h2, grade:coastalRise, access: e=>approach(world,e) });
+    let built=caveBuild.next();
+    while(!built.done){yield .62+.04*built.value;built=caveBuild.next();}
+    const hill=built.value,roofed=hill.roofed;
+    surveyCaves(world,hill.mouths);
+    for(const [q] of hill.cuts)pos[3*q+1]=H[q];
+    const shaded=new Set();
+    for(const [k] of hill.ids){
+      const q=(k/N|0)*n1+k%N;
+      for(const v of [q,q+1,q+n1,q+n1+1])if(!shaded.has(v)){
+        shaded.add(v);
+        col[3*v]*=.38;col[3*v+1]*=.45;col[3*v+2]*=.53;
+      }
+    }
+    yield .66;
     const normals = terrainNormals(H,n1);
     const tg = new T.BufferGeometry(); tg.setAttribute('position', new T.BufferAttribute(pos, 3)); tg.setAttribute('color', new T.BufferAttribute(col, 3)); tg.setAttribute('aW', new T.BufferAttribute(aW, 4)); tg.setAttribute('normal', new T.BufferAttribute(normals, 3));
     yield .7;
@@ -591,22 +611,30 @@ export async function createR3D(G) {
           diffuseColor.rgb=mix(diffuseColor.rgb,powder*(.92+.14*bl+.07*(t2-.5)),cover);
         }
         diffuseColor.rgb *= mix(0.72, 1.0, smoothstep(${(WL - 1.0).toFixed(2)}, ${(WL + 0.05).toFixed(2)}, vWp.y));`); }; return tmat; }, tmat = mkT();
-    // the mountain over each cave: its top is the slope as it would have been, its underside the cave's ceiling. It fades when you walk in.
-    { const lp = [], lc = [], bp = [], vq = (i, j) => j * n1 + i, ceil = (i, j) => Math.min(Ht[vq(i, j)] - 0.45, H[vq(i, j)] + 2.7 + vn(i * 0.7, j * 0.7) * 0.9);
-      const lidOk = (i, j) => { if (!cave[j * N + i]) return false; for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) if (Ht[vq(i + a, j + b)] - H[vq(i + a, j + b)] < 1.9) return false; return true; };
-      for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) if (lidOk(i, j)) caveLid[j * N + i] = 1;
-      for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) { if (!caveLid[j * N + i]) continue;
-        const C4 = [[i, j], [i, j + 1], [i + 1, j + 1], [i + 1, j]]; for (const k of [0, 1, 2, 0, 2, 3]) { const [x, z] = C4[k], q = vq(x, z); lp.push(x, Ht[q], z); lc.push(colT[q * 3], colT[q * 3 + 1], colT[q * 3 + 2]); } for (const k of [0, 2, 1, 0, 3, 2]) { const [x, z] = C4[k]; bp.push(x, ceil(x, z), z); }
-        for (const [a, b, e0, e1] of [[0, -1, 3, 0], [0, 1, 1, 2], [-1, 0, 0, 1], [1, 0, 2, 3]]) { if (caveLid[(j + b) * N + i + a]) continue; const [xa, za] = C4[e0], [xb, zb] = C4[e1]; // the lip where the lid ends: rock from the ceiling up to the slope
-          const A = [xa, ceil(xa, za), za], B = [xb, ceil(xb, zb), zb], At = [xa, Ht[vq(xa, za)], za], Bt = [xb, Ht[vq(xb, zb)], zb]; for (const v of [A, B, Bt, A, Bt, At]) bp.push(...v); } }
-      if (lp.length) { const g1 = new T.BufferGeometry(); g1.setAttribute('position', new T.Float32BufferAttribute(lp, 3)); g1.setAttribute('color', new T.Float32BufferAttribute(lc, 3)); g1.setAttribute('aW', new T.Float32BufferAttribute(new Float32Array(lp.length / 3 * 4), 4)); g1.computeVertexNormals();
-        const g2 = new T.BufferGeometry(); g2.setAttribute('position', new T.Float32BufferAttribute(bp, 3)); g2.computeVertexNormals();
-        lidTop = new T.Mesh(g1, mkT({ transparent: true })); lidTop.receiveShadow = true; lidUnder = new T.Mesh(g2, new T.MeshLambertMaterial({ color: rock.clone().multiplyScalar(0.5), side: T.DoubleSide, transparent: true })); land.add(lidTop, lidUnder);
-        // crystals growing from the cave floor, bright enough to bloom
-        const cg = new T.ConeGeometry(0.16, 0.9, 5); cg.translate(0, 0.45, 0); const list = []; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (caveLid[j * N + i] && h2(i * 3.7, j * 9.1) > 0.56) list.push([i, j]);
-        const cm = new T.InstancedMesh(cg, new T.MeshBasicMaterial({ fog: false }), Math.max(1, list.length * 3)), CL = FL === 2 ? ['#ff9a3a', '#ffd27a'] : ['#6ae8ff', '#b890ff', '#8affc8']; let n = 0;
-        for (const [i, j] of list) for (let k = 0; k < 3; k++) { const x = i + 0.2 + h2(i + k, j) * 0.6, z = j + 0.2 + h2(i, j + k * 3) * 0.6; D.position.set(x, hRaw(x, z) - 0.05, z); D.rotation.set((h2(x, z) - 0.5) * 0.9, h2(z, x) * 6, (h2(x * 2, z) - 0.5) * 0.9); D.scale.setScalar(0.4 + h2(x * 5, z * 3) * 0.8); D.updateMatrix(); cm.setMatrixAt(n, D.matrix); cm.setColorAt(n++, CC.set(CL[(h2(i * 7, j * 3 + k) * CL.length) | 0]).multiplyScalar(1.5)); }
-        cm.count = n; cm.frustumCulled = false; land.add(cm); } }
+    {
+      if (hill.shell.pos.length) {
+        const stone = rock.clone().multiplyScalar(0.82), dark = rock.clone().multiplyScalar(0.4), deep = rock.clone().multiplyScalar(0.13), moss = mossC.clone().multiplyScalar(0.92), scree = talusC.clone(), tint = new T.Color();
+        const shape = (part, paint) => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(part.pos, 3)); g.computeVertexNormals(); const nor = g.attributes.normal, col = new Float32Array(part.pos.length); for (let v = 0; v < part.tone.length; v++) { paint(v, part.tone[v], part.pos[v * 3], part.pos[v * 3 + 2], nor.getY(v)); col.set([tint.r, tint.g, tint.b], v * 3); } g.setAttribute('color', new T.BufferAttribute(col, 3)); g.setAttribute('aHill', new T.Float32BufferAttribute(part.hill, 1)); return g; };
+        // moss settles on the flatter shelves, scree gathers at the foot
+        const g1 = shape(hill.shell, (v, foot, x, z, up) => { tint.copy(stone).lerp(scree, clamp(foot * 0.8 + vn(x * 0.8, z * 0.8) - 0.4)).lerp(moss, clamp((up - 0.45) * 2.4) * clamp(vn(x * 0.55 + 4, z * 0.55) * 2.6 - 0.55)).multiplyScalar(0.86 + vn(x * 2.7, z * 2.7) * 0.28); });
+        const g2 = shape(hill.under, (v, inside) => tint.copy(dark).lerp(deep, inside));
+        // fallen blocks settled into the talus
+        const boulders = new T.InstancedMesh(new T.DodecahedronGeometry(1, 0), new T.MeshLambertMaterial({ flatShading: true }), Math.max(1, hill.boulders.length));
+        hill.boulders.forEach(([x, y, z, size, turn], n) => { D.position.set(x, y - size * 0.45, z); D.rotation.set(turn * 0.7, turn * 6.28, 0.2); D.scale.set(size * 1.25, size * 0.75, size); D.updateMatrix(); boulders.setMatrixAt(n, D.matrix); boulders.setColorAt(n, CC.copy(stone).lerp(moss, turn > 0.6 ? 0.55 : 0.1)); });
+        boulders.count = hill.boulders.length; boulders.frustumCulled = false; boulders.receiveShadow = true; land.add(boulders);
+        // small mineral clusters on the cave floor, glowing quietly
+        const cg = quartz(); const list = []; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (roofed[j * N + i] && h2(i * 3.7, j * 9.1) > 0.8) list.push([i, j]);
+        for(const e of hill.mouths)if(e.main){
+          const [dx,dz]=e.n;
+          list.push([e.k%N+dz*.63,(e.k/N|0)+dx*.63]);
+        }
+        const cm = new T.InstancedMesh(cg, new T.MeshBasicMaterial({ vertexColors:true }), Math.max(1, list.length * 5)), CL = FL === 2 ? ['#d98a42', '#d9b470'] : ['#4fa9b8', '#8f7ab4', '#62a98a']; let n = 0;
+        for (const [i, j] of list) { const cx = i + 0.25 + h2(i, j * 2) * 0.5, cz = j + 0.25 + h2(i * 2, j) * 0.5, hue = CL[(h2(i * 7, j * 3) * CL.length) | 0];
+          for (let k = 0; k < 5; k++) { const turn = k * 1.26 + h2(i, j + k), out = k ? 0.09 + h2(i + k, j) * 0.08 : 0, x = cx + Math.cos(turn) * out, z = cz + Math.sin(turn) * out; D.position.set(x, hRaw(x, z) - 0.04, z); D.rotation.set(Math.sin(turn) * out * 3.4, turn, -Math.cos(turn) * out * 3.4); D.scale.setScalar(k ? 0.35 + h2(x * 5, z * 3) * 0.45 : 1); D.updateMatrix(); cm.setMatrixAt(n, D.matrix); cm.setColorAt(n++, CC.set(hue).multiplyScalar(0.75 + h2(z, x) * 0.35)); } }
+        cm.count = n; cm.frustumCulled = false; land.add(cm);
+        caverns=caveView({land,roofed,skin:g1,ceiling:g2,cover:hill.cover,ids:hill.ids,N,detail:DETAIL.B,wet:WET,frost,stones:boulders,gems:cm});
+      }
+    }
     // far peaks standing out of the sea all round the horizon, hazed towards the sky
     { const parts = [], r = rnd(FL * 131 + 7), haze = new T.Color(FL === 2 ? '#4a3038' : '#a9bede'), litC = new T.Color(FL === 2 ? '#6a4a4e' : FL === 3 ? '#7f86b0' : '#7f95c0'), shC = new T.Color(FL === 2 ? '#2a1c26' : FL === 3 ? '#3e4470' : '#4a5a8a'),
         snC = new T.Color(FL === 2 ? '#8a6a64' : '#f6f9ff'), snS = new T.Color(FL === 2 ? '#5a4448' : '#b8c8e8'), grC = new T.Color(FL === 2 ? '#3a2a2a' : FL === 3 ? '#3e6a70' : '#5a8a7a'), sun = new T.Vector3(0.55, 0.62, 0.35).normalize(), cA = new T.Color(), cB = new T.Color();
@@ -6463,17 +6491,19 @@ export async function createR3D(G) {
     rU.tail.value.set(-lx,ly,-lz);
     const rockRoof=FL===1&&Math.abs(cx-shelterSite.x)<RBOX+3&&Math.abs(cz-shelterSite.z)<RBOX+3&&
       woodWorld(G.P.stats.lostForest)&&!inWard(G.P.stats.lostForest);
+    const stoneLids=caverns?.roofed;
     const roofY=rockRoof?gy(shelterSite.x*TS,shelterSite.z*TS)+1.66:0;
     for (let i = 0; i < live; i++) { const d = drops[i], o = i * 3;
       d.y -= d.v * dt; d.x += wx2 * dt; d.z += wz2 * dt;
       const sheltered=rockRoof&&Math.abs(d.x-shelterSite.x)<1.86&&Math.abs(d.z-shelterSite.z+.21)<1.54;
-      if (sheltered&&d.y<roofY || d.y < d.g || Math.abs(d.x - cx) > RBOX || Math.abs(d.z - cz) > RBOX) {
-        if (!sheltered && d.y < d.g && d.v) { // a landing near the camera: a ring and a bead or two
+      const underRock=stoneLids&&stoneLids[(d.z|0)*N+(d.x|0)];
+      if (underRock || sheltered&&d.y<roofY || d.y < d.g || Math.abs(d.x - cx) > RBOX || Math.abs(d.z - cz) > RBOX) {
+        if (!underRock && !sheltered && d.y < d.g && d.v) { // a landing near the camera: a ring and a bead or two
           const dx=d.x-camera.position.x,dz=d.z-camera.position.z; if ((i & 1) && dx*dx+dz*dz<121) { const q = spl[splI]; splI = (splI + 1) % RSPL; q.x = d.x; q.y = d.g + 0.03; q.z = d.z; q.t = 0; } }
         d.x = cx + (Math.random() * 2 - 1) * RBOX; d.z = cz + (Math.random() * 2 - 1) * RBOX; d.g = gy(d.x * TS, d.z * TS);
         if(rockRoof&&Math.abs(d.x-shelterSite.x)<1.86&&Math.abs(d.z-shelterSite.z+.21)<1.54)d.g=roofY;
         d.y = d.v ? top + Math.random() * 3 : d.g + Math.random() * (top - d.g + 3); d.v = sp * (0.85 + Math.random() * 0.3); }
-      rPos[o]=d.x;rPos[o+1]=d.y;rPos[o+2]=d.z;
+      rPos[o]=d.x;rPos[o+1]=stoneLids&&stoneLids[(d.z|0)*N+(d.x|0)]?-100:d.y;rPos[o+2]=d.z;
     }
     rainL.geometry.instanceCount=live;
     uploadRain(live*3);
@@ -7782,7 +7812,6 @@ export async function createR3D(G) {
     { const g = G.P.riding && !G.P.mount ? G.P.gallopK || 0 : 0, f0 = camera.userData.fov0 || (camera.userData.fov0 = camera.fov); camera.userData.gk = (camera.userData.gk || 0) + (g - (camera.userData.gk || 0)) * Math.min(1, 1 / 60 * 4); const want = f0 + camera.userData.gk * 7; if (Math.abs(camera.fov - want) > .05) { camera.fov = want; camera.updateProjectionMatrix(); } } /* the world opens out a little at a gallop */
     camera.position.set(tgt.x + Math.sin(yaw) * Math.cos(pitch) * dist + sh[0] * 0.03, tgt.y + Math.sin(pitch) * dist + sh[1] * 0.03, tgt.z + Math.cos(yaw) * Math.cos(pitch) * dist);
     { const ci = (P.x / TS) | 0, cj = (P.y / TS) | 0, inC = caveLid && ci >= 0 && cj >= 0 && ci < N && cj < N && caveLid[cj * N + ci] ? 1 : 0; caveK += (inC - caveK) * Math.min(1, dt * 5); api.inCave = inC === 1;
-      if (lidTop) { const o = 1 - caveK; lidTop.visible = lidUnder.visible = o > 0.03; lidTop.material.opacity = lidUnder.material.opacity = o; lidTop.material.depthWrite = lidUnder.material.depthWrite = o > 0.9; }
       if (post) post.U.tint.value.setRGB(1 - caveK * 0.42, 1 - caveK * 0.36, 1 - caveK * 0.2); }
     // At a crest the first half-tile can hide a child even while the
     // sightline to the damped camera target clears the slope above their head.
@@ -8231,6 +8260,7 @@ export async function createR3D(G) {
     if(rest)look=restCamera(camera,talkAim,rest,restFloor,G.gentle);
     if(G.sleep||sleeper.k)look=sleepCamera(sleeper,camera,look,G.sleep,dt,building?{x0:building.x+.4,x1:building.x+(shop?11.6:13.6),z0:building.y+.5,z1:building.y+19}:null);
     if(sleeper.k)tgt.lerp(sleeper.shot.look,sleeper.k);
+    caverns?.update(camera.position,tgt,api.inCave?(P.y/TS|0)*N+(P.x/TS|0):-1,dt);
     camera.lookAt(look); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
     if(storyCamera?.action==='firstMeal'&&storyCamera.band&&G.room){
       // Lock the composition between page turns and layout changes. Breathing

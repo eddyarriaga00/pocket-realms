@@ -1,3 +1,4 @@
+import {caveEntrances} from './eclipse/cave-map.js';
 import { restScene, sleepingPlace, restLength, ease as restEase } from './eclipse/rest.js';
 import {miniTerrain} from './eclipse/mini-terrain.js';
 import {compassNeedle,radius as compassRadius} from './eclipse/compass.js';
@@ -12651,7 +12652,7 @@ $('#phShot').addEventListener('click', () => {
 });
 
 /* ---------- the map: painted base, icons, fog, markers and routes ---------- */
-const MAP = { base: null, baseW: null, base3: false, fog: null, fogKey: '', view: { x: 64, y: 64, z: 7 }, ptr: new Map(), pinch: null, down: null, profile: null, route: null, routeAt: null, routeT: 0, sel: null, caves: null, cavesW: null, cat: 'all', vis: null };
+const MAP = { base: null, baseW: null, base3: false, fog: null, fogKey: '', view: { x: 64, y: 64, z: 7 }, ptr: new Map(), pinch: null, down: null, profile: null, route: null, routeAt: null, routeT: 0, sel: null, cat: 'all', vis: null };
 const HOUSE_NAME = { guild: 'Agency', inn: 'Hotel', smith: 'Workshop', store: 'Store', school: 'Academy', library: 'Library', hospital: 'Hospital', police: 'Police' };
 const retiredPlace=/^(?:Agency|Hotel|Police|Hospital|Aozora Motors|Tune Shop|Sakura Wash|Your car|Armoured van|Drop-off|Metro|Monorail|Bus stop|Helipad|Driving range|Sky Wheel|Balloon tour|Stunt jump|Skydive drop zone|ATM|Basketball|Food truck|Neon tag|Gas station)\b/i;
 function markOf() {
@@ -12699,12 +12700,7 @@ function releaseAtlas() {
 }
 addEventListener('pagehide', releaseAtlas);
 document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAtlas(); });
-function caveMouths() { // one entrance per cave, where its tunnel meets open ground
-  if (MAP.cavesW === world) return MAP.caves; if (!r3 || !r3.caves) return []; const { cave } = r3.caves(); if (!cave) return []; MAP.cavesW = world; const out = [];
-  for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) { if (!cave[j * N + i]) continue; let open = false; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (world.tiles[(j + b) * N + i + a] !== STONE) open = true;
-    if (open && !out.some(o => Math.hypot(o[0] - i, o[1] - j) < 9)) out.push([i + 0.5, j + 0.5]); }
-  return (MAP.caves = out);
-}
+function caveMouths() { return caveEntrances(world); }
 // everything the map marks: [kind, tileX, tileY, label, priority, ring colour]
 const mapSeen = p => { if (FLOOR === 1 && HOUSE_NAME[p[0]] && inCityPx(p[1]*T,p[2]*T,1)) return true; if (p[4] >= 3 || p[0] === 'friend' || p[0] === 'mark') return true; const M = Math.ceil(N / RG), k = clamp(Math.floor(p[1] / RG), 0, M - 1) + clamp(Math.floor(p[2] / RG), 0, M - 1) * M; return discList().includes(k); };
 const MAP_CATS = [['all', 'All'], ['coast', 'Coast'], ['travel', 'Travel'], ['places', 'Places'], ['play', 'Activities'], ['people', 'People']];
@@ -12795,7 +12791,7 @@ function collectPins() {
   for (const q of world.coast) out.push(['goal',q.i+.5,q.j+.5,q.name,3,q.color]);
   for (const q of WP.all()) out.push(['wp', q.x, q.y, q.on ? q.name : 'Waypoint (not attuned)', q.on ? 3 : 1, q.on ? WP_COL : '#7d8aa6', q.id]);
   if(!trail)for (const o of cars) if (o.mine && !o.gone) out.push(['car', o.x / T, o.y / T, 'Your car', 3, '#5affc8']);
-  for (const c of caveMouths()) out.push(['cave', c[0], c[1], 'Cave', 1, '#c6cbd6']);
+  for (const c of caveMouths()) out.push(['cave', c[0], c[1], 'Cave entrance', 1, '#c6cbd6']);
   for (const f of fires) if (!f.gone) out.push(['fire', ...tt(f), f.fuel > 0 ? 'Your fire' : 'Cold fire', 0, f.fuel > 0 ? '#ffb347' : '#9aa6bd']);
   if(!onForestPath())for(const cot of trailBeds)out.push(['bed',...tt(cot),cot.trail,2,'#d9ba86']);
   if (bed && !bed.gone) out.push(['bed', ...tt(bed), 'Bed', 2, '#ff9a9a']);

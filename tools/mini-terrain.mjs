@@ -1,3 +1,4 @@
+import {caveEntrances,surveyCaves} from '../js/eclipse/cave-map.js';
 import assert from 'node:assert/strict';
 import {genWorld,FLOORS,N} from '../js/world.js';
 import {miniTerrain} from '../js/eclipse/mini-terrain.js';
@@ -89,3 +90,18 @@ assert.equal(arcs.length,1);assert.equal(arcs[0][2],2.58,'arrival halo');
 compassTrail(c,10,10,[[10,10],[11,11],[24,11],[90,11]],true);
 assert.deepEqual(lines,[[1,1],[14,1]],'clip the planned route after its first offscreen segment');
 console.log('Compass bearings, arrival, overlapping pins and trail bounds passed');
+
+const originalSheet=view(story);
+const opening={m:227*N+425,n:[0,1],main:true};
+const testWorld={...w,grid:Array.from({length:N*N},()=>[]),tiles:new Uint8Array(N*N).fill(5)};
+const chart=()=>surveyCaves(testWorld,[opening,{...opening,main:false}]);
+assert.deepEqual(chart(),[[425.5,227.5]]);
+assert.deepEqual(caveEntrances(w),[],'world instances keep their own survey');
+assert.equal(view(story),originalSheet);
+const drawCave=()=>{miniTerrain(dial,at(440,225,story),testWorld);return draws.at(-1)[0]};
+const first=drawCave();
+assert.equal(count(first,'#88e5dc'),1);
+assert.equal(drawCave(),first,'walking past an entrance reuses the sheet');
+testWorld.tiles[opening.m]=0;
+assert.deepEqual(chart(),[],'never mark submerged passages');
+assert.equal(count(drawCave(),'#88e5dc'),0,'a new survey invalidates stale pins');
