@@ -16,6 +16,8 @@ import {noticeSuperior} from '../eclipse/standing.js';
 import {railHare,hareClock} from '../eclipse/echoes.js';
 import {cutterStep,catchReady} from '../eclipse/reedbank.js';
 import {wornArmour} from '../eclipse/armour.js';
+import {wildWood} from './woodland-fauna.js';
+import {redDeer} from './red-deer.js';
 import {animalFooting,cottagePets,trailLife,patrol,greetings,shyAnimal,observeStag,kilnShift,companion} from '../eclipse/trail-life.js';
 import {streamOutlands} from './outlands.js';
 import {approach,surveyCaves} from '../eclipse/cave-map.js';
@@ -42,7 +44,7 @@ import {solarTime} from '../eclipse/calendar.js';
 import {gullRock} from './gull-rock.js';
 import {headland,deerPath,crag,cragRise,cragRoof,stoneSurface} from '../eclipse/ridge.js';
 import {roadside as buildRoadside} from './roadside.js';
-import {woodBounds,woodClutter,woodPath} from '../eclipse/woodland-layout.js';
+import {woodBounds,woodClutter,woodPath,roadStumps} from '../eclipse/woodland-layout.js';
 import {hollow as shelterSite,hollowBounds,hollowClutter,hollowPath} from '../eclipse/hollow.js';
 import {woodSites,woodPeople,woodWorld} from '../eclipse/woodland.js';
 import {meadowClutter,meadowFootprints,meadowLane} from '../eclipse/meadow-layout.js';
@@ -3830,7 +3832,7 @@ export async function createR3D(G) {
   const kinCache={};function kin(who,av){const k=who+av;return kinCache[k]||(kinCache[k]=who==='mother'?{name:'Mother',height:.97,look:look3({avatar:av===5?3:5},{sword:false,age:18,relation:'Mother',cape:'#3a2630'})}:{name:'Father',height:1.04,look:look3({avatar:av||1},{age:18,sword:false,cape:'#27303a'})})}
   const driver=relation('Waggoner',6,.98),traveler=relation('Traveler',3,.72,12);
   const trailAnimals={
-    deer:()=>stag({coat:'#78573b',belly:'#bd9c74',antler:'#b8a584'}),
+    deer:redDeer,
     dog:()=>FAUNA.dog('#97623b','#dfc69e','hound'),
     cat:()=>FAUNA.cat('#57504b','#aa9a82','#99935d'),
     pigeon:()=>FAUNA.pigeon('#95897b')
@@ -3962,7 +3964,20 @@ export async function createR3D(G) {
       if(!child&&distance<6&&beasts.get(actor)?.outer.visible)petTags[kind]=e;
     }
   }
+  function gladeClear(x,z){
+    const k=(z|0)*N+(x|0),tile=world.tiles[k];
+    if(tile!==GRASS&&tile!==FOREST&&tile!==SHORE&&tile!==SNOW)return false;
+    if(world.road?.[k]||world.lot?.[k]||cave?.[k]||onRoad(x,z,.95))return false;
+    if(x>426&&x<455&&z>220&&z<228&&
+      (Math.abs(x-440.5)<1.6||Math.abs(z-224-.55*Math.sin((x-440)*.46))<2))return false;
+    if(woodPath(x,z)||hollowPath(x,z)||meadowLane(x,z))return false;
+    for(const [sx,sz] of roadStumps)if((x-sx)**2+(z-sz)**2<.81)return false;
+    return !keepOpen(x,z,false,.34)&&!nearSite(x,z,.7)&&petClear(x,z)&&gy(x*TS,z*TS)>WL+.03;
+  }
+  const wildlife=wildWood(scene,gladeClear,(x,z)=>gy(x*TS,z*TS),
+    (x,z)=>inShot(x*TS,z*TS,1.3,1));
   function trailTraffic(P,dt,t){
+    wildlife.root.visible=false;
     keeperPet=petTags.dog=petTags.cat=null;
     touchingPet=nearbyPets.cat=nearbyPets.dog=null;
     api.trailFriend=null;api.trailSpeaker=null;
@@ -3982,6 +3997,10 @@ export async function createR3D(G) {
         f.step===2&&(f.household?.escape||f.dialogueStop==='farewell')&&!f.seen?.farewell||
         f.step===3||f.step===4&&f.line!=null))return;
     const px=P.x/TS,pz=P.y/TS;
+    if(!quietAnimals&&!G.sleep&&!frameChild?.indoors&&!inWard(f)){
+      wildlife.tick(world,px,pz,G.streetPaused?0:dt,P.stance==='crouch'&&!P.riding&&!(P.atkT>0),
+        NIGHT.value,frost.value);
+    }
     if(f.away&&woodWorld(f)&&!inWard(f))woodTraffic(f,px,pz,dt);
     const still=Math.hypot(px-lastTrailX,pz-lastTrailZ)<.15*dt;
     lastTrailX=px;lastTrailZ=pz;
@@ -4067,7 +4086,9 @@ export async function createR3D(G) {
         actor.z=((actor.z||0)+((kind==='pigeon'&&frightened?.8:0)-(actor.z||0))*Math.min(1,dt*5));
         beast(actor,trailAnimals[kind],pose.x*TS,pose.z*TS,dt,t,{
           yaw,scale:kind==='deer'?.74:kind==='dog'?.447:.45,
-          low:entry.graze,lift:actor.z,cull:18
+          low:entry.graze,lift:actor.z,cull:18,
+          watching:entry.watching,startled:kind==='deer'&&frightened,
+          look:entry.watching?Math.sin(Math.atan2(px-pose.x,pz-pose.z)-yaw):0
         });
         if(order?.adopted&&distance<5&&beasts.get(actor)?.outer.visible)petTags[kind]=entry;
       }
@@ -6237,6 +6258,21 @@ export async function createR3D(G) {
       const joy = G.gentle || G.sleep ? 0 : e.joy || 0;
       r.rotation.z = joy ? Math.sin(joy*8)*.12 : 0;
       if (joy && e.reaction === 'play') r.position.y += .18*Math.abs(Math.sin(joy*Math.PI*2.5));
+    }
+    if(mk===trailAnimals.deer){
+      o.pace=Math.min(v,3.6);
+      // Fit the slope at both pairs of
+      // hooves instead of balancing the entire animal on the centre point.
+      const dx=Math.sin(c.yaw),dz=Math.cos(c.yaw),len=.56*s*TS,width=.2*s*TS;
+      const front=gy(x+dx*len,y+dz*len),back=gy(x-dx*len,y-dz*len);
+      const right=gy(x+dz*width,y-dx*width),left=gy(x-dz*width,y+dx*width);
+      const pitch=clamp(Math.atan((back-front)/(1.12*s)),-.54,.54);
+      const roll=clamp(Math.atan((right-left)/(.4*s)),-.35,.35);
+      const k=c.pitch==null?1:1-Math.exp(-dt*18);
+      c.pitch=(c.pitch??0)*(1-k)+pitch*k;
+      c.roll=(c.roll??0)*(1-k)+roll*k;
+      r.rotation.set(c.pitch,c.yaw,c.roll,'YXZ');
+      r.position.y+=clamp((front+back)*.5-r.position.y,-.12,.12);
     }
     c.cr.tick(o.pose||e, dt, t, c.sp, o); // tick poses the inner group; the outer one holds the place in the world
     const fade = clamp(o.fade === undefined ? 1 : o.fade), hit = clamp((e.hit||0)/.12);

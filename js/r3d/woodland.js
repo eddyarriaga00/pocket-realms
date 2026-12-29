@@ -4,7 +4,7 @@ import * as T from 'three';
 import {ford} from '../eclipse/ford.js';
 import {workshop} from './meadow-stops.js';
 import {woodSites,woodState,woodWorld,nellReply} from '../eclipse/woodland.js';
-import {woodPaths} from '../eclipse/woodland-layout.js';
+import {woodPaths,roadStumps} from '../eclipse/woodland-layout.js';
 import {walkPoint} from '../eclipse/meadow-layout.js';
 
 const pine=0xce9054,dark=0x432320,wood=0x865232,ash=0x483d43,brass=0xe4a751,
@@ -222,7 +222,7 @@ export function forestWaysides(terrain,glow,frost){
     board(rust,x+.093,y+.667,z-.496,.1,.273,.029,0,0,.375);
   }
   // Old stumps, shelf fungus and moss echo each other on the forest road.
-  for(const [x,z] of [[438.3,238.9],[444.2,229.8],[438.1,227.66],[438.1,222],[442.57,214.29],[435.74,211.32],[436.34,201.36]]){
+  for(const [x,z] of roadStumps){
     const y=height(x,z),h=.39+random()*.44;
     add(log,dark,x,y+h*.43,z,.547,h*1.16,.536);
     add(log,pine,x,y+h,z,.492,.038,.485);

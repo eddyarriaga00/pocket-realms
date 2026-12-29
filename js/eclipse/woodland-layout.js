@@ -2,6 +2,7 @@
 import {woodSites,woodWorld} from './woodland.js';
 import {walkPoint} from './meadow-layout.js';
 const {yard,bend,camp}=woodSites;
+export const roadStumps=[[438.3,238.9],[444.2,229.8],[438.1,227.66],[438.1,222],[442.57,214.29],[435.74,211.32],[436.34,201.36]];
 export const woodPaths=[
   [[440.34,207.48],[439.55,206.45],[437.27,206.68],[yard.x,206.53]],
   [[440.44,220.56],[438.56,220.5],[437.49,219.52],[bend.x,219.83]],
