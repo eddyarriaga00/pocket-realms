@@ -3547,6 +3547,7 @@ export async function createR3D(G) {
     if(!gazeAt&&!hero&&c.sp<.35&&!st.still&&!st.chore&&!st.down&&!G.cut&&!G.cine&&G.P&&!G.P.dead&&!G.P.car){const hx=G.P.x/TS,hz=G.P.y/TS,away=Math.hypot(hx-x/TS,hz-y/TS);if(away>.5&&away<4.2)gazeAt=lookPoint.set(hx,gy(G.P.x,G.P.y)+1.5*PS+(G.P.jz||0)*PS,hz)}
     /* a landed blow holds every pose for the same beat the fight itself pauses */
     if(hero&&e.pk?.rock)c.ch.airClock=e.pk.u*14*Math.PI/3.4-dt;
+    if(hero)c.ch.dressBlade?.(st.weapon==='blade'&&!st.unarmedScene?G.namedBlade:undefined);
     // Pose the hands with the current weapon even on the first frame of a cut.
     if(st.unarmedScene){
       if(c.ch.swingT>0)c.ch.swingT=0;
@@ -5686,7 +5687,7 @@ export async function createR3D(G) {
         catchingJar?(frameChild.jar.t>2.7&&frameChild.jar.t<(frameChild.jar.dur||9)-.5&&api._jar?heroLook.set(P.x/TS+(api._jar.position.x-P.x/TS)*5,api._jar.position.y+.05,P.y/TS+(api._jar.position.z-P.y/TS)*5):null):facing&&!P.car&&!G.cine?heroLook.set(facing.x/TS,gy(facing.x,facing.y)+1.5*PS,facing.y/TS):!P.car&&!P.moving&&!G.cine&&!G.cut?passerby(F.x/TS,F.y/TS):null,
       aerial:P.dead?null:Mo&&mu>.14&&mu<=.72?'mount':(P.riding&&mu>.72)||(P.pk&&P.pk.mode==='fly'&&!P.pk.heli&&!P.pk.plane)?'ride':P.pk?.rock&&P.pk.top?null:P.pk?({glide:'hang',zip:'hang',plunge:'dive',climb:'climb'})[P.pk.mode]||null:null,
       boxing:wep==='fist'&&!busy&&!P.stance&&!(P.dashT>0)&&(G.roadRing?.joined&&!G.roadRing.done||G.fieldGuard),
-      art, weapon:stow?'fist':wep,weaponStep:atBell?0:opening?.step,unarmedScene:porch?.on||knocking||atHearth||carryingWater||linenShare||busy&&!bladeShot,
+      art, weapon:stow?'fist':wep,weaponStep:opening?.away?3:atBell?0:opening?.step,unarmedScene:porch?.on||knocking||atHearth||carryingWater||linenShare||busy&&!bladeShot,
       listening:listening||!!speaker, skating:rideBoard, rainshade:equipped.umbrella, dash:P.dashT>0&&!P.car&&!P.riding&&!rideBoard, grip:!!(P.car&&(P.car.bike||P.car.cart||P.car.boat&&!P.car.skiff)), seated:cartOn||(P.sit?.settle??!!P.sit),
       chore:counter&&!P.moving?{work:'echoCounter',beat:counter.counterTime,arm:counter.arm}:cedar?{work:'cedar',beat:cedar}:brace?{work:'hunterGuard',beat:danger==='rise'?cl01((hunt.t-1.4)*1.45):miss?guard12:danger==='cut'?1:-recoil}:firstBlade?firstBlade:quietCord?{work:'keepThread',beat:0}:witness?{work:'keepThread',beat:witness.t}:claw?{work:'breakGrip',beat:claw.t}:vault?{work:'sillBrace',beat:vault}:knock!=null?{work:'knock',beat:knock}:touch?{work:'petReach',beat:2.4-touch.response,standingPat}:(G.birchSignal||waitingAtLamp)?{work:'birchPull',beat:G.birchSignal?.t??.55}:frameChild?.asElias&&!frameChild.noBaby?{work:'cradle',beat:frameChild.hearth?.visibleTime??t,hearth:frameChild.hearth,rock:frameChild.rock,sheltered:frameChild.indoors}:frameChild?.jar?{work:'jar',beat:t,wave:frameChild.waveHome>1.8}:firstToll?tollPose:practice?{work:'pullLine',beat:practice.pullAt==null?-1:practice.time-practice.pullAt}:carryPeel?{work:'carryPeel',beat:t}:null,
       examiningFish:opening?.interlude&&opening.dialogueStop==='waking'&&opening.line!=null,
@@ -9208,10 +9209,10 @@ export async function createR3D(G) {
     return roofCenters.get(root);
   };
   api.bldgH = o => { const p = o.model && CITY.ready && CITY.parts[o.model.replace('/', '')]; return p ? p.geo.boundingBox.max.y * (o.k || 1) : null; };
-  api.wepIcon = (id, col = '#dfe9f5') => {
-    const key = id + col; if (iCache.has(key)) return iCache.get(key);
+  api.wepIcon = (id, col = '#dfe9f5', named) => {
+    const key = id + (named?.id||col); if (iCache.has(key)) return iCache.get(key);
     if (R.getContext().isContextLost()) return null;
-    const g = weaponModel(id, col); if (!g) return null;
+    const g = weaponModel(id, col, named); if (!g) return null;
     const W = 192, H = 120, wrap = new T.Group(); wrap.add(g); g.quaternion.setFromRotationMatrix(iBasis); if (id === 'blade' || id === 'bat') g.rotateX(0);
     wrap.rotation.set(0.32, -0.62, id === 'blade' || id === 'bat' ? 0.62 : 0.1, 'YXZ'); pScene.add(wrap); wrap.updateMatrixWorld(true);
     const box = new T.Box3().setFromObject(wrap), c = box.getCenter(new T.Vector3()), sz = box.getSize(new T.Vector3()), asp = W / H, half = Math.max(sz.x / asp, sz.y) * 0.58;

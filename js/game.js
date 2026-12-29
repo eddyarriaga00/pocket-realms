@@ -77,6 +77,7 @@ import {remember,tombstone,recordedSave} from './eclipse/memorial.js';
 import {sceneCue,createHunt,cedarHit,mareEarned,ROAD} from './eclipse/hunt.js';
 import {passage,awakening,restoreAwakening,memories,sealReady,SNARE,lampPaving} from './eclipse/passage.js';
 import {systemRecord,eclipseBonus} from './eclipse/private-system.js';
+import {restoreSwords,equippedSword,swordPerk,wieldSword,seekSword,swordRack} from './eclipse/swords.js';
 import {objectiveHud} from './eclipse/objective-hud.js';
 import {fieldTip,saveAdvice,guideMemory,returnLandmark,buttonLandmark,pauseDismount} from './eclipse/field-guide.js';
 import {pauseMenu} from './eclipse/pause-menu.js';
@@ -1582,6 +1583,7 @@ function searchLoot(q,batch=false){
   remains.splice(i,1); pickupArc(q.item,q);
   give(q.item,q.n,q.x,q.y-18,false,batch);
   P.stats.searched=(P.stats.searched||0)+1;
+  findSword('remains');
   if(batch)return;
   toast(q.item==='coin' ? 'Found '+tradeMoney(q.n) : 'Found '+q.n+' × '+ITEM_NAMES[q.item],1300);
   save();
@@ -1858,14 +1860,29 @@ let fieldForm='',handBeat=0,handIndex=0,replyUntil=0;
 const handIndexAfter={check:0,slip:1,return:1,body:3,rise:4,over:5};
 const WS = () => { const s = (P.stats.wep ||= { cur: 'blade', own: ['fist', 'blade'], mag: {}, res: {} }); s.mag ||= {}; s.res ||= {}; if (P.stats.lostForest?.campaign && !(s.own.includes('bow') && s.own.includes('twin') && s.own.includes('charm'))) { for (const k of ['bow', 'twin', 'charm']) if (!s.own.includes(k)) s.own.push(k); s.own.sort((a, b) => WEP_ORDER.indexOf(a) - WEP_ORDER.indexOf(b)); } if (!fitsStory(s.cur)) s.cur = 'fist'; if (!WEP[s.cur] || !s.own.includes(s.cur)) s.cur = 'fist'; return s; };
 const wepId = () => WS().cur, curW = () => WEP[wepId()];
-const wepName = id => {
+const wepName = (id,base=false) => {
   if(id!=='blade')return WEP[id].name;
+  const sword=!base&&P.stats.swords?.cur&&wornSword();
+  if(sword)return sword.name;
   if(P.blade===1&&P.stats.lostForest?.campaign&&!beforeSword())return 'Elias’s Blade';
   return BLADES[P.blade]||'Blade';
 };
 function beforeSword(){
   return onForestPath() && P.stats.lostForest.step<3;
 }
+// Named swords wait until the child has grown into the Eclipse story's blade.
+// A restored selection stays dormant anywhere a sword couldn't be found.
+function swordsOpen(){return inTale()&&!childActive()&&!beforeSword();}
+function wornSword(){return swordsOpen()?equippedSword(P.stats):undefined;}
+function findSword(source){
+  if(!swordsOpen())return;
+  const found=seekSword(P.stats,source);
+  if(!found)return;
+  sfx('quest');buzz(20);
+  banner('SWORD FOUND',found.name.toUpperCase(),found.boon+' Choose it in Profile → Equipment.','level',3600);
+}
+let swordRackOpen=false;
+let lastMake=-Infinity;
 // Leave WS().cur intact across chained scenes, saves and skipped pages.
 function sceneHandsBusy(){
   return !!(sleeping || talkNpc || cine || CUTS?.on || BOND?.focus || CV?.isOpen() || keeperOpen ||
@@ -2258,7 +2275,7 @@ function shoot() {
 const WRAR = [['Common', '#8f9cba', '#46506e', '#b8c4e0'], ['Uncommon', '#45cf9c', '#17705a', '#7ff5c8'], ['Rare', '#4f9dff', '#2146b0', '#93c4ff'], ['Epic', '#b977ff', '#5a2bb0', '#d9b0ff'], ['Legendary', '#ff7aa4', '#a02c5a', '#ffb3cb']];
 const BLADE_COLS = ['#c9d2de', '#dfe9f5', '#bfe2ff', '#9fd8ff', '#d9b6ff'];
 const wepRar = k => k === 'blade' ? Math.max(0, Math.min(4, P.blade - 1)) : { bow:1,twin:2,charm:2,luna:2,nova:3,bat: 0, pistol: 1, smg: 2, shotgun: 3, rifle: 4 }[k] || 0;
-const wepArt = k => { const u = r3 && r3.wepIcon ? r3.wepIcon(k, BLADE_COLS[Math.min(4, P.blade | 0)]) : null; return u ? `<img src="${u}" alt="">` : wepSvg(k); };
+const wepArt = k => { const u = r3 && r3.wepIcon ? r3.wepIcon(k, BLADE_COLS[Math.min(4, P.blade | 0)],k==='blade'?wornSword():undefined) : null; return u ? `<img src="${u}" alt="">` : wepSvg(k); };
 let hbState, hbNameT = 0;
 // The slots can mutate in place. Check only what the hotbar actually draws,
 // without serializing two ammunition tables on every animation frame.
@@ -2377,7 +2394,8 @@ function doAttack() {
   const W = curW(), wid = wepId(); if (W.bow) { drawBow(); return; }
   if (W.spell) { castCharm(); return; }
   if(wid==='fist'||fieldTiming())P.buf=0; // A winded attempt consumes the tap, too.
-  if (!spend(wid === 'fist' ? 5 : W.twin ? 11 : P.comboT > 0 && (P.combo + 1) % 3 === 2 ? 14 : 9)) return;
+  const sword=wid==='blade'?wornSword():undefined,edge=swordPerk(sword);
+  if (!spend((wid === 'fist' ? 5 : W.twin ? 11 : P.comboT > 0 && (P.combo + 1) % 3 === 2 ? 14 : 9) - (edge.stamina || 0))) return;
   if (W.gun && !practice(P.stats.lostForest) && !winterGoal(P.stats.lostForest)?.cut) { shoot(); return; }
   P.buf = 0;
   P.combo = P.comboT > 0 ? (P.combo + 1) % 3 : 0;
@@ -2413,7 +2431,7 @@ function doAttack() {
     else if(tgt.kind==='wolf'||tgt.kind==='boar')low=.52;
   }
   if(boxing&&low)lunge=clamp(dist(tgt,P)-(15-4*low),0,10);
-  P.atkT = fin ? 0.26 : 0.2; P.atkCd = (W.cd || [0.25, 0.3, 0.45])[P.combo]; P.comboT = P.atkCd + 0.45;
+  P.atkT = fin ? 0.26 : 0.2; P.atkCd = (W.cd || [0.25, 0.3, 0.45])[P.combo] * (edge.haste || 1); P.comboT = P.atkCd + 0.45;
   // Footwork lives on the rig. Only close a real gap to an opponent.
   // Cut the strand in place. A normal closing step would put the
   // child under the Shade's front feet before its head recoils.
@@ -2424,11 +2442,11 @@ function doAttack() {
   P.lvx = (cut ? cut.dx : Math.cos(P.angle) * step) / glide;
   P.lvy = (cut ? cut.dy : Math.sin(P.angle) * step) / glide;
   sfx(wid === 'fist' ? 'punch' : fin||finish ? 'swing3' : 'swing'); if(!boxing&&!timed&&!cut)shake(0.06);
-  const reach = (W.reach || 16) + (fin ? 4 : 0), hx = P.x + Math.cos(P.angle) * (11 + lunge), hy = P.y - 9 + Math.sin(P.angle) * (11 + lunge);
+  const reach = (W.reach || 16) + (fin ? 4 : 0) + (edge.reach || 0), hx = P.x + Math.cos(P.angle) * (11 + lunge), hy = P.y - 9 + Math.sin(P.angle) * (11 + lunge);
   if (FLOOR === 1) PUZ.strike(hx, hy + 9, reach, PARTY.el());
   if(cut){
     P.angle=cut.angle;P.face=faceAngle(P.angle);
-    activeStroke=Object.assign(cut,{reach,fin,eclipse,tint:'#ceb9ed'});
+    activeStroke=Object.assign(cut,{reach,fin,eclipse,sword,tint:'#ceb9ed'});
     return;
   }
   if(gripTarget){
@@ -2470,8 +2488,8 @@ function doAttack() {
       fieldLinks.reset();replyUntil=0;
       fieldForm=boxing?'rise':'';
       activeStroke=stroke(P,wid,fieldForm,2);
-      Object.assign(activeStroke,{finish,low,tint:'#ffdf9f'});
-      P.atkCd=.5;P.comboT=.95;
+      Object.assign(activeStroke,{finish,low,sword,tint:'#ffdf9f'});
+      P.atkCd=.5*(edge.haste||1);P.comboT=.95;
       return;
     }
     const link=fieldLinks.start(time,wid,time<replyUntil);
@@ -2485,8 +2503,8 @@ function doAttack() {
       activeStroke.replyTo=tgt;activeStroke.answer=answer;
       activeStroke.contact=Math.max(.07,activeStroke.contact*.8);
     }
-    activeStroke.tint=turn?.color||answer?.color||link?.color||(eclipse?'#ceb9ed':EL[PARTY.el()]?.col);
-    Object.assign(activeStroke,{reach,fin,eclipse,low,step:boxing?0:fin?4:2,link});
+    activeStroke.tint=turn?.color||answer?.color||link?.color||sword?.color||(eclipse?'#ceb9ed':EL[PARTY.el()]?.col);
+    Object.assign(activeStroke,{reach,fin,eclipse,low,step:boxing?0:fin?4:2,link,sword});
     if(turn){
       activeStroke.age=activeStroke.contact;
       tickStroke(0);
@@ -2507,9 +2525,11 @@ function meleeDamage(e,n,a,o){
 }
 function resolveMelee(wid,fin,angle,hx,hy,reach,eclipse,s){
   const W=WEP[wid],f=P.stats.lostForest,boxing=wid==='fist'&&!P.riding;
+  // A swing keeps the sword it started with, even if the bag opens before contact.
+  const sword=s?s.sword:wid==='blade'?wornSword():undefined,edge=swordPerk(sword);
   // The 3D rig draws the trail at the real blade tip. Do not also
   // stamp the old waist-high arc across a low target or a guard.
-  if (!eclipse && (wid==='blade'||wid==='twin')) P.edgeColor=EL[PARTY.el()]?.col;
+  if (!eclipse && (wid==='blade'||wid==='twin')) P.edgeColor=sword?.color||EL[PARTY.el()]?.col;
   else if (wid!=='fist'&&(!s||!r3)) slashes.push({ eclipse, x: P.x, y: P.y - 12, a: angle, life: fin ? 0.2 : 0.16, max: fin ? 0.2 : 0.16, by: P, fin, bat: wid === 'bat', col: PARTY.el() ? EL[PARTY.el()].col : null });
   const field=fieldCombat() && !P.riding && !duel;
   const link=s?s.link:field?fieldLinks.start(time,wid,time<replyUntil):null;
@@ -2519,7 +2539,7 @@ function resolveMelee(wid,fin,angle,hx,hy,reach,eclipse,s){
   const bolt=speed>=18&&P.stats.footwork.school==='bolt';
   let linked=false, counter=null, answered=null;
   let hitSomething = false;
-  const base = (W.twin ? 0.62 : 1) * ((W.dmg ? W.dmg + Math.floor(P.lvl / 3) : BLADE_DMG[P.blade]) + (f?.awakened&&wid==='blade'?eclipseBonus(P.lvl):0) + bonus('dmg') + RELIC.atk()) * (fin ? 1.6 * RELIC.finK() * (PARTY.el() ? RELIC.elK() : 1) : 1) * pathDmg() * (perk('blade') && !W.gun ? 1.1 : 1) * WISH.dmgK() * RELIC.atkK() * (W.gun ? 1 : PARTY.talK('atk')) * pdK() * PARTY.resoAtk(), critP = 0.12 + (bonus('crit') + RELIC.cr()) / 100 + (path() === 'reaver' ? 0.08 : 0);
+  const base = (clock.night&&edge.night||1) * (fin&&edge.finisher||1) * (W.twin ? 0.62 : 1) * ((W.dmg ? W.dmg + Math.floor(P.lvl / 3) : BLADE_DMG[P.blade]) + (f?.awakened&&wid==='blade'?eclipseBonus(P.lvl):0) + bonus('dmg') + RELIC.atk()) * (fin ? 1.6 * RELIC.finK() * (PARTY.el() ? RELIC.elK() : 1) : 1) * pathDmg() * (perk('blade') && !W.gun ? 1.1 : 1) * WISH.dmgK() * RELIC.atkK() * (W.gun ? 1 : PARTY.talK('atk')) * pdK() * PARTY.resoAtk(), critP = 0.12 + (bonus('crit') + RELIC.cr()) / 100 + (path() === 'reaver' ? 0.08 : 0) + (edge.crit || 0);
   for (const e of enemies) {
     if(e.dead)continue;
     const eligible=field&&wildFoe(e);
@@ -2538,6 +2558,9 @@ function resolveMelee(wid,fin,angle,hx,hy,reach,eclipse,s){
       continue;
     }
     hitSomething=true;
+    if(edge.mend&&e.dead&&e.kind!=='hare'&&!P.dead&&P.hp<P.maxHp){
+      const heal=Math.min(P.maxHp-P.hp,edge.mend);P.hp+=heal;float(P.x,P.y-34,'+'+heal,'#7dffb0');
+    }
     if(eligible && e.hp<before&&!options.guarded){
       linked=true;
       if(answer&&!turn){
@@ -2560,7 +2583,7 @@ function resolveMelee(wid,fin,angle,hx,hy,reach,eclipse,s){
         e.stun=Math.max(e.stun||0,special.stagger);
       }
     }
-    P.charge = Math.min(100, P.charge + (fin && wid==='blade' && f?.winter?.index>=5 ? 4 : 0) + (P.cloak ? 15 : 11) * (P.rested ? 1.2 : 1));
+    P.charge = Math.min(100, P.charge + (fin && wid==='blade' && f?.winter?.index>=5 ? 4 : 0) + (P.cloak ? 15 : 11) * (P.rested ? 1.2 : 1) * (edge.charge || 1));
   }
   if(field){
     if(counter||answered)trainSpeed(1);
@@ -2595,7 +2618,7 @@ function resolveMelee(wid,fin,angle,hx,hy,reach,eclipse,s){
   if (bp && bossDist(hx, hy) < reach + 12) {
     const crit = Math.random() < critP; hitBoss(Math.round(base * (crit ? 2 : 1)), false, crit, !!s); hitSomething = true;
     if(s)registerContact(s,'hit',crit);
-    P.charge = Math.min(100, P.charge + (P.cloak ? 13 : 9) * (P.rested ? 1.2 : 1));
+    P.charge = Math.min(100, P.charge + (P.cloak ? 13 : 9) * (P.rested ? 1.2 : 1) * (edge.charge || 1));
     if(!s){stop(crit || fin ? 0.09 : 0.04); shake(fin ? 0.3 : 0.15, angle, fin ? 3 : 1.5)}
   }
   if (hitSomething && s?.result!=='block' && fin && path() === 'mender') {
@@ -3321,6 +3344,7 @@ function updateBoss(dt) {
       }
       setTimeout(() => { for (const bt of bots.slice(0, 3)) setTimeout(() => botSay(bt, pick(LINES.win)), rand(0, 2000)); }, 500);
       if(P.stats.lostForest?.mode==='hardcore'){orbs=[];teles=[]}
+      findSword('boss');
       checkQuest(); checkFeats(); save();
     }
     return;
@@ -4931,7 +4955,7 @@ function use(a0) {
     visits[id]=clock.day;
     pickupArc(item,door);
     give(item,count,P.x,P.y-22);
-    if(first){gainXP(15);jlog(name+' · '+line,'ok')}
+    if(first){gainXP(15);jlog(name+' · '+line,'ok');findSword('stop')}
     toast((bonus?charter.marches[charter.stopRealm(id)].house+' · ':'')+(favor?.news||line)+'  +'+count+' '+ITEM_NAMES[item]+(first?' · +15 XP':''),4500);
     MAP.pins=null;save(true);return;
   }
@@ -5124,7 +5148,15 @@ function craft(id,count=1) {
   gainXP(4*qty);
   sfx('craft');
   renderInv(); renderBag(); checkQuest(); checkFeats(); save();
-  if(showResult)$('#tabbody .bookMethod')?.scrollIntoView({block:'nearest'});
+  const method=$('#tabbody .bookMethod');
+  if(method&&craftSel===id){
+    const receipt=document.createElement('strong');
+    receipt.className='madeNow';
+    receipt.setAttribute('role','status');
+    receipt.textContent='Made '+(r.output?(qty*r.output[1]+extra)+' × '+ITEM_NAMES[r.output[0]]:r.name+(qty>1?' × '+qty:''));
+    method.prepend(receipt);
+  }
+  if(showResult)method?.scrollIntoView({block:'nearest'});
 }
 // Tidewood pines: the same trees, drowned. Bluer, darker, hung with moss
 const ITEM_TIER = { iron: 2, cooked: 2, fish: 2, cfish: 2, pepper: 2, hide: 2, essence: 3, ember: 3, tonic: 3, rod: 3, coin: 3, cinder: 4, antler: 5, lantern: 5 }; // 1 grey, 2 green, 3 blue, 4 purple, 5 gold
@@ -7997,6 +8029,7 @@ function openCache(o) {
   const supplies=FLOOR===1?['wood','stone','hide','berry','gel','iron']:mats;
   const needed=plan&&supplies.find(k=>(plan.cost[k]||0)>(P.inv[k]||0));
   give(needed||pick(mats),3,o.x-8,o.y-22); give('tonic', 1, o.x + 8, o.y - 22);
+  findSword('cache');
   if (n === total || n === 3) dropTrinket(o.x, o.y - 6, n === total ? 2 : 1);
   gainXP(25); toast(needed?`Trail cache · 3 ${ITEM_NAMES[needed]} for ${plan.name}`:`Hidden cache found · ${n}/${total} on this floor`); chat('', `${P.name} found a hidden cache.`); save();
 }
@@ -8326,7 +8359,8 @@ const MENU = {
       ${hasPrivateSystem()?'<details class="veilBook"><summary>Private System · Eclipse</summary>'+privateRecord()+'</details>':''}
       ${titleBook()}<div class="sec">Equipment</div>
       <button class="armourLink" data-field-armour>${armourIcon(wornArmour(P.stats)||ARMOUR[0])}<span><small>Field armour</small>${armourSummary()}</span>›</button>
-      <div class="gear">${slot('Weapon', 'blade' + P.blade, wepName('blade'), 'Damage ' + BLADE_DMG[P.blade] + (P.stats.hone ? ' +' + P.stats.hone : ''), true)}${slot('Relic', 'plate', 'Cinderplate', '+30 max HP', P.plate)}${slot('Cloak', 'cloak', 'Storm Cloak', 'Half cold', P.cloak)}${slot('Tool', 'pick', 'Stone Pick', 'Mines ore', P.pick)}</div>
+      ${swordsOpen()?swordRack(P.stats,wepName('blade',true),swordRackOpen):''}
+      <div class="gear">${slot('Weapon', 'blade' + P.blade, wepName('blade'), (wornSword()?wepName('blade',true)+' · ':'') + 'Damage ' + BLADE_DMG[P.blade] + (P.stats.hone ? ' +' + P.stats.hone : ''), true)}${slot('Relic', 'plate', 'Cinderplate', '+30 max HP', P.plate)}${slot('Cloak', 'cloak', 'Storm Cloak', 'Half cold', P.cloak)}${slot('Tool', 'pick', 'Stone Pick', 'Mines ore', P.pick)}</div>
     </div><div>
       <div class="sec" data-pane="quests">Quest</div>${recipeCard()}<button class="fieldAction" data-tasks>Open task journal ›</button>
       ${inTale()?'':q ? `<div class="qcard box"><b>${q.text}</b><small>${q.tip}</small>${q.goal > 1 ? `<div class="qbar"><i style="width:${pct(qp, q.goal)}"></i></div><small>${qp} / ${q.goal}</small>` : ''}</div>` : `<div class="qcard box"><b>★ Free roam</b><small>Every quest is done. Chase feats, or climb the floors.</small></div>`}
@@ -8478,6 +8512,18 @@ $('#tabbody').addEventListener('click', e => {
     return;
   }
   if(b.hasAttribute('data-pocket-account')){openAccount();return;}
+  if(d.sword!=null){
+    if(!P.dead&&swordsOpen()&&!rivals.fighting&&wieldSword(P.stats,d.sword)){
+      swordRackOpen=true;
+      const worn=equippedSword(P.stats);
+      if(worn&&wepId()!=='blade')equip('blade',true);
+      else hotbar(true);
+      sfx('ui');save();renderBag();
+      toast(worn?worn.name+' · '+worn.boon:'Named sword put away.');
+      $('#tabbody [data-sword="'+d.sword+'"]')?.focus({preventScroll:true});
+    }
+    return;
+  }
   if(b.hasAttribute('data-field-armour')){
     craftFilter='armour';craftSel=wornArmour(P.stats)?.id;setTab('craft');return;
   }
@@ -8550,9 +8596,16 @@ $('#tabbody').addEventListener('click', e => {
     P.stats.recipe = P.stats.recipe === d.plan ? null : d.plan;
     save(); renderBag(); sfx('ui'); return;
   }
-  if(d.part&&childActive()){
+  if(d.part&&b.closest('.bookMethod')){
     const tip=b.closest('.bookMethod').querySelector('.partTip');
     tip.textContent=ITEM_NAMES[d.part]+' · '+(ITEM_INFO[d.part]?.[1]||'Gather supplies while exploring.');
+    if(!childActive()&&['wood','stone','iron','cinder','berry','pepper'].includes(d.part)&&nearestMaterial(d.part)){
+      const mark=document.createElement('button');
+      mark.dataset.findmat=d.part;
+      mark.textContent='Mark nearest '+ITEM_NAMES[d.part];
+      tip.append(mark);
+    }
+    tip.scrollIntoView({block:'nearest'});
     return;
   }
   if (d.part) { bagView='all'; itemSel=d.part; setTab('items'); return; }
@@ -8614,7 +8667,17 @@ $('#tabbody').addEventListener('click', e => {
   const cr=t.closest('[data-craft]');
   if(cr){
     const id=cr.dataset.craft, n=clamp(parseInt(cr.dataset.n,10)||1,1,5);
+    // A quick second tap might otherwise hit the recipe that moved into this slot.
+    const now=performance.now();
+    if(now-lastMake<300)return;
+    lastMake=now;
+    craftSel=id;
     craft(id,n);
+    const row=$('#tabbody .bookRecipe[aria-expanded="true"]');
+    if(row){
+      row.focus({preventScroll:true});
+      $('#tabbody .madeNow')?.scrollIntoView({block:'nearest'});
+    }
     return;
   }
   const fl = t.closest('[data-filter]'); if (fl) { craftFilter = fl.dataset.filter; sfx('ui'); renderBag(); return; }
@@ -10851,6 +10914,14 @@ focusButton.addEventListener('click',()=>{
   try{localStorage.setItem('pocketrealms.focusHud',active?'1':'0');}catch{}
 });
 $('#bPhone').addEventListener('click', () => { phoneOpen() ? closePhone() : openPhone(); });
+const craftShortcut=$('#bCraft');
+craftShortcut.addEventListener('click',()=>{
+  if(!started||paused||traveling||P.dead||busyUi()||sceneHandsBusy()||!fieldRecipes().length)return;
+  phoneBack=false;
+  craftSel=pinnedRecipe()?.id||null;
+  craftFilter='all';
+  toggleBag(true,'craft');
+});
 const pedalPointers = new Map();
 function resetPedals() {
   pedalPointers.clear();
@@ -10967,6 +11038,8 @@ function storyRouteTo(target){
 function renderQuest() { // the objective chip: what to do now, how far, and which way; then up to two quests from the locals
   const house=ROOM.house;
   renderHearthVoice(house);
+  const hideCraft=!!(childActive()&&childBeat()?.asElias);
+  if(craftShortcut.hidden!==hideCraft)craftShortcut.hidden=hideCraft;
   const exploring=exploringEclipse();
   const lesson=collegeAssignment();
   const q = exploring||lesson ? null : starterQuest(), on = activeQuests();
@@ -12053,6 +12126,7 @@ const storageLoot=storage({
   pause(){pauseForMenu();paused=true;sfx('open');},
   resume(){paused=overlayOpen();releaseControls();resetTiming();useMoreT=0;},
   grant:q=>give(q.item,q.n,q.x,q.y,true,true),
+  found:()=>findSword('storage'),
   checkpoint(){renderInv();sfx('pickup');save();}
 });
 // hero work in town: a cat stuck on a rooftop (js/rescue.js)
@@ -13459,6 +13533,7 @@ function load() {
     restoreFieldGear(P.stats, TRINKETS, RARITY);
     restoreRelics(P);
     restoreArmour(P.stats);
+    restoreSwords(P.stats);
     restoreTrailBonds(P.stats,N);
     restoreRivalries(P.stats);
     // Earlier childhood saves can carry the bridge choice only on the child.
@@ -16769,6 +16844,7 @@ const G3 = {
   get sleep(){return sleeping&&!sleeping.reduced?sleeping.bed||null:null},
   get restShot(){return sleeping&&!sleeping.reduced&&!sleeping.bed?sleeping:null},
   get studio(){return STUDIO},
+  get namedBlade(){return started?wornSword():undefined},
   get sceneHandsBusy(){return started && sceneHandsBusy()},
   get bladeScene(){
     const page=sceneDialog();

@@ -693,7 +693,7 @@ export function bowModel(){
   g.userData.setDraw=d=>{const z=g.userData.nockZ(d);if(pts[5]!==z){pts[5]=z;sg.attributes.position.needsUpdate=true}arrow.position.z=z;arrow.visible=d>.04};
   return g;
 }
-export function weaponModel(id, bladeCol = '#dfe9f5') {
+export function weaponModel(id, bladeCol = '#dfe9f5', named) {
   if(id==='bow'){const b=bowModel();b.userData.setDraw(.35);return b}
   if(id==='luna'||id==='nova'){
     const g=new T.Group(),moon=id==='luna',h=moon ? .62 : .87;
@@ -710,7 +710,7 @@ export function weaponModel(id, bladeCol = '#dfe9f5') {
   }
   if (id === 'twin') { const g = new T.Group(), a = weaponModel('blade', bladeCol), b = weaponModel('blade', bladeCol); a.rotation.z = .32; b.rotation.z = -.32; b.scale.setScalar(.78); b.position.x = .06; a.position.x = -.06; g.add(a, b); return g; }
   if (id === 'blade') {
-    const sword=new T.Mesh(oathBlade(bladeCol),animeMat('#ffffff',{vertexColors:true},2));
+    const sword=new T.Mesh(oathBlade(bladeCol,named),animeMat('#ffffff',{vertexColors:true},2));
     sword.name='EliasBlade';
     return sword;
   }
@@ -854,6 +854,15 @@ export function makeCharacter(look = {}, poseOnly = false, lazyActions = false) 
   if (look.sword !== false) { // a blade for the right hand
     const sw = new T.Group(), bladeG = weaponModel('blade',look.blade);
     sw.add(bladeG);
+    if(look.arms){
+      let current;
+      ch.dressBlade=named=>{
+        if(named===current)return;
+        current=named;
+        bladeG.geometry=oathBlade(look.blade,named);
+        bladeG.name=named?.name||'EliasBlade';
+      };
+    }
     // the rest of the hotbar, built only for the hero (look.arms): each hangs in the same hand and shows when held
     const weps = { blade: bladeG }; if (look.arms) for (const [k, g] of Object.entries(gunModels())) { g.visible = false; sw.add(g); weps[k] = g; }
     ch.wep = 'blade'; ch.setWep = id => {

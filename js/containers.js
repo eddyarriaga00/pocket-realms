@@ -28,7 +28,7 @@ export function contents(kind,id,day){
 
 // World-space shelf positions use the same tile origins and heights as the
 // actual rooms. No separate renderer, textures or per-frame world scan.
-export function storage({P,T,day,home,room,ready,icons,names,grant,checkpoint,pause,resume}){
+export function storage({P,T,day,home,room,ready,icons,names,grant,found,checkpoint,pause,resume}){
   let owner,fixtures=[],current=null,carCache=null;
   const sheet=document.createElement('dialog');
   sheet.id='findBox';
@@ -143,8 +143,10 @@ export function storage({P,T,day,home,room,ready,icons,names,grant,checkpoint,pa
     if(log?.day!==day())log=P.stats.searchedStorage={day:day(),taken:{}};
     const bits=Number(button.dataset.bit)&~mask(f)&3;
     if(!bits)return;
+    const fresh=!mask(f);
     log.taken[f.id]=mask(f)|bits;
     for(const q of f.slots)if(q.bit&bits)grant(q);
+    if(fresh)found?.();
     checkpoint();
     if(mask(f)===3)close();
     else{

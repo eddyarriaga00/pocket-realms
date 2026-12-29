@@ -3,13 +3,22 @@
 import * as T from 'three';
 
 const blades=new Map();
-export function oathBlade(colour='#dfe9f5'){
-  if(blades.has(colour))return blades.get(colour);
+export function oathBlade(colour='#dfe9f5',sword){
+  const key=sword?.id||colour;
+  if(blades.has(key))return blades.get(key);
+  const [length,root,belly,point,sweep,guard,rise]=sword?.cut||[1,.032,.021,.014,0,.123,.027];
+  if(sword)colour=sword.color;
   const positions=[],colours=[];
   const steel=new T.Color(colour), shadow=steel.clone().multiplyScalar(.39);
   const bright=steel.clone().lerp(new T.Color('#ffffff'),.42);
   const gold=new T.Color('#bc874a'),bronze=new T.Color('#854d35');
   const cord=new T.Color('#592922'),ink=new T.Color('#2c1f2b'),glass=new T.Color('#a9fcfe');
+  if(sword){
+    glass.set(sword.color).multiplyScalar(1.35);
+    gold.lerp(steel,.47);
+    bronze.lerp(shadow,.55);
+    cord.lerp(shadow,.4);
+  }
   function face(tint,a,b,c,d){
     for(const v of d?[a,b,c,a,c,d]:[a,b,c]){
       positions.push(...v);
@@ -19,10 +28,10 @@ export function oathBlade(colour='#dfe9f5'){
   // Blade has a shallow fuller and polished bevels on both faces.
   // Reverse both X and Z on the reverse face to keep the winding.
   for(const side of [-1,1]){
-    const sections=[[.097,.032],[.179,.029],[.784,.021],[.918,.014],[1,0]];
+    const sections=[[.097,root],[.179,root-.003],[.784,belly],[.918,point],[1,0]];
     const profile=[[-1,0],[-.67,.006],[-.18,.009],[.18,.009],[.67,.006],[1,0]];
     const surfaces=[bright,shadow,glass,steel,bright];
-    const ring=([h,w])=>profile.map(([x,z])=>[side*x*w,h,side*z*Math.min(1,w/.021)]);
+    const ring=([h,w])=>profile.map(([x,z])=>[side*x*w+sweep*Math.max(0,h-.179)**2,.097+(h-.097)*(length-.097)/.903,side*z*Math.min(1,w/.021)]);
     let prev=ring(sections[0]);
     for(const section of sections.slice(1)){
       const next=ring(section);
@@ -36,7 +45,7 @@ export function oathBlade(colour='#dfe9f5'){
   // Gilded quillons, with a dark inlay for each birthday.
   for(const side of [-1,1]){
     function arc(t){
-      const x=t*.123*side,h=.085+.027*t*t;
+      const x=t*guard*side,h=.085+rise*t*t;
       const w=.016-.006*t+.008*t**6;
       return [[x,h-w,.018],[x,h+w,.018],[x,h+w,-.018],[x,h-w,-.018]];
     }
@@ -86,6 +95,6 @@ export function oathBlade(colour='#dfe9f5'){
   geo.setAttribute('color',new T.Float32BufferAttribute(colours,3));
   geo.computeVertexNormals();
   geo.computeBoundingSphere();
-  blades.set(colour,geo);
+  blades.set(key,geo);
   return geo;
 }

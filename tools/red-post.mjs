@@ -76,6 +76,7 @@ function live({d=30,angle=Math.PI,forest=morning(),wep='blade',wall}={}){
     HUNT:{busy:()=>false,press:()=>false},BUS:{},CAB:{},MONO:{},WHEEL:{},BALLOON:{},PUZ:{strike:noop},PARTY:{el:()=>null},EL:{},
     defence:{answer:()=>null,take:()=>null},fieldLinks:{reset:noop,start:()=>null},enemies:[],trail:[],
     dist:(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),clamp:(v,a,b)=>Math.min(b,Math.max(a,v)),faceAngle:a=>a,
+    wornSword:()=>undefined,swordPerk:()=>({}),
     fieldTiming:()=>false,fieldCombat:()=>false,inForestChapter:()=>!!P.stats.lostForest,
     practice,objective:()=>spot,winterGoal:()=>null,sealReady:()=>false,awakening:()=>false,
     morningPractice,postStroke,canStrike,strikePost,humNotes,stroke,advanceStroke,impact,
