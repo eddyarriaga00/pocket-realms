@@ -74,7 +74,7 @@ const assert=require('node:assert/strict');
       await p.evaluate(left=>document.body.classList.toggle('lefty',left),left);
       await p.waitForTimeout(300);
       const overlaps=await p.evaluate(()=>{
-        const all=[...document.querySelectorAll('#btns>button:not(.idle),#zoomPill button,#bPhone,#bFocus,#bEat,#bTonic,#bBoard,#hbW,#quest')].filter(e=>e.offsetWidth&&getComputedStyle(e).visibility!=='hidden');
+        const all=[...document.querySelectorAll('#btns>button:not(.idle),#zoomPill button,#bPhone,#bFocus,#bStow,#bKit,#bBoard,#quest')].filter(e=>e.offsetWidth&&getComputedStyle(e).visibility!=='hidden');
         const overlap=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
         return all.flatMap((a,i)=>all.slice(i+1).filter(b=>overlap(a.getBoundingClientRect(),b.getBoundingClientRect())).map(b=>[a.id,b.id]));
       });

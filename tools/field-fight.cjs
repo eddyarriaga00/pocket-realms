@@ -178,7 +178,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       const ready=()=>p.waitForFunction(()=>__game.P.atkCd<=0);
       const attack=()=>p.tap('#bAtk');
       const swap=async id=>{
-        if(college)await p.tap('#hbW [data-wep="'+id+'"]');
+        if(college){await p.tap('#bKit');await p.tap('#hbW [data-wep="'+id+'"]');}
         else{
           await p.tap('#bPhone');
           await p.tap('#ecPause [data-p=arts]');

@@ -6,7 +6,7 @@ function measure(quiet){
   const issues=[],boxes=[],hud=document.querySelector('#hud');
   const landscape=getComputedStyle(document.querySelector('#btns')).getPropertyValue('--trail-landscape');
   if(!!landscape!==matchMedia('(orientation:landscape)').matches)issues.push('stale controls');
-  for(const el of hud.querySelectorAll('#mini,#bPhone,#bFocus,.pframe,#quest,#clock,#btns button,#banner.placeDiscovery.on')){
+  for(const el of hud.querySelectorAll('#mini,#bPhone,#bFocus,#bCraft,#bKit,#bStow,.pframe,#quest,#clock,#btns button,#banner.placeDiscovery.on')){
     if(!el.checkVisibility({opacityProperty:true,visibilityProperty:true}))continue;
     const b=el.getBoundingClientRect(),id=el.id||el.innerText.trim().split('\n')[0];
     if(!b.width||!b.height)continue;
@@ -24,13 +24,21 @@ function measure(quiet){
     boxes.push([id,b]);
   }
   const focus=document.body.classList.contains('hudDim'),names=boxes.map(([id])=>id);
-  if(!names.includes('quest')||!names.includes('mini')||names.includes('pframe')===quiet||getComputedStyle(document.querySelector('#quest')).opacity!==(focus?'0.6':'1'))issues.push('HUD visibility');
+  if(!names.includes('quest')||!names.includes('mini')||!names.includes('pframe')||!names.includes('bKit')||names.includes('bStow')||names.includes('bCraft')||getComputedStyle(document.querySelector('#quest')).opacity!==(focus?'0.6':'1'))issues.push('HUD visibility');
   if(document.body.classList.contains('quietHud')!==quiet)issues.push('unexpected quietHud');
   // The idle Eat placeholder can still be fading, but cannot receive taps.
-  const actions=[...hud.querySelectorAll('#btns button:not(#bUse.idle)')]
+  const actions=()=>[...hud.querySelectorAll('#btns button:not(#bUse.idle)')]
     .filter(el=>el.checkVisibility({opacityProperty:true,visibilityProperty:true})&&el.getBoundingClientRect().width)
     .map(el=>[el.id,el.innerText.trim()]);
-  return {issues,focus,actions,quest:document.querySelector('#quest').textContent};
+  // Compare the same simulation frame. A traveller can leave Chat range
+  // during a screenshot or the subsequent wait for the opacity transition.
+  if(!focus){
+    const button=document.querySelector('#bFocus');
+    window.actionCheck=null;
+    button.addEventListener('click',()=>{window.actionCheck={before:actions()}},{capture:true,once:true});
+    button.addEventListener('click',()=>{window.actionCheck.after=actions()},{once:true});
+  }
+  return {issues,focus,actions:actions(),quest:document.querySelector('#quest').textContent};
 }
 (async()=>{
   const browser=await webkit.launch({executablePath:process.env.WEBKIT});
@@ -38,7 +46,7 @@ function measure(quiet){
     const {CHILD}=await import('file://'+process.cwd()+'/js/eclipse/childhood.js');
     const at=title=>{const i=CHILD.findIndex(b=>b.title===title);assert.ok(i>=0,title);return i};
     const crickets=at('The meadow singers'),home=at('Home from the meadow'),lead=at('Lead Elias home');
-    // Chapters one and two hide the vitals on the path, but not on a detour.
+    // Early quiet scenes keep the same vitals and shortcuts as a detour.
     const chapterThree=CHILD.findIndex(b=>b.kind==='card'&&b.n===3);
     assert.ok(chapterThree>0);
     // [step, lefty, away, childhood age, beat, spot]; childhood saves are all step 0.
@@ -83,7 +91,9 @@ function measure(quiet){
         const label=JSON.stringify({step,age,beat,lefty,width});
         assert.deepEqual([shown.focus,faded.focus],[false,true],label);
         assert.ok(shown.quest&&shown.quest===faded.quest,label);
-        assert.deepEqual(faded.actions,shown.actions,label+' actions');
+        const check=await page.evaluate(()=>window.actionCheck);
+        assert.ok(check,label+' focus tap');
+        assert.deepEqual(check.after,check.before,label+' actions');
         if(beat===crickets)assert.ok(shown.actions.some(([id,text])=>id==='bUse'&&/listen/i.test(text)),label+' Listen');
         assert.deepEqual(shown.issues,[],label+" shown");
         assert.deepEqual(faded.issues,[],label+" faded");

@@ -142,13 +142,12 @@ const assert=require('node:assert/strict');
     if(morning||id==='winter')assert.equal(await hasTea(),morning);
     if(id!=='term'){
       assert.deepEqual(await p.evaluate(()=>{
-        const buttons=['bCrouch','bAtk','bEat','bTonic'];
-        const bar=document.querySelector('#hotbar').getBoundingClientRect();
+        const buttons=['bCrouch','bAtk','bKit'];
+        if(document.querySelector('#hotbar').offsetWidth)return ['open tray'];
         const blocked=buttons.filter(id=>{
           const btn=document.getElementById(id),r=btn.getBoundingClientRect();
           if(!btn.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)))return true;
-          if(btn.parentElement.id==='hotbar')return btn.querySelector('em').getBoundingClientRect().bottom>innerHeight;
-          return r.left<bar.right&&r.right>bar.left&&r.top<bar.bottom&&r.bottom>bar.top;
+          return r.bottom>innerHeight||r.top<0||r.width<1;
         });
         return blocked;
       }),[]);

@@ -1064,28 +1064,7 @@ function tap(id,fn){
 }
 for (const [id, ic] of [['#bAtk', 'atk'], ['#bDash', 'dash'], ['#bJump', 'jump'], ['#bSprint', 'sprint'], ['#bStorm', 'burst']]) $(id).insertAdjacentHTML('beforeend', svgI(ic, ic === 'atk' ? 'a' : ''));
 $('#bAtk').insertAdjacentHTML('beforeend', svgI('plus', 'b')); $('#bPhone .pic').innerHTML = svgI('pause'); $('#bBeast').innerHTML = svgI('book'); $('#bMed').innerHTML = svgI('moon'); $('#phShot').innerHTML = '<i></i>';
-// Only measure a belt that changed size, equipment or scroll position. Keep
-// the selected weapon visible after a rotation even if the previous row fit.
-function beltEdges(hb){
-  const x=hb.scrollLeft, max=hb.scrollWidth-hb.clientWidth;
-  hb.classList.toggle('moreLeft',x>1);
-  hb.classList.toggle('moreRight',max-x>1);
-}
-function usesFittedBelt(){
-  return document.body.matches('.termHud');
-}
-function fitBelt(hb){
-  if(!usesFittedBelt()||!hb.clientWidth)return;
-  const slot=hb.querySelector('.cur');
-  if(slot && hb.scrollWidth>hb.clientWidth){
-    const left=slot.offsetLeft-3, right=slot.offsetLeft+slot.offsetWidth+3-hb.clientWidth;
-    hb.scrollLeft=Math.min(left,Math.max(right,hb.scrollLeft));
-  }
-  beltEdges(hb);
-}
-{ const hb = $('#hbW'), pick = e => { const w = e.target.closest('[data-wep]'); if (!w) return; e.preventDefault(); e.stopPropagation(); if(exploringEclipse()?(!kitOpen||!canUseKit()):sceneHandsBusy())return; unlock(); if (w.classList.contains('cur') && WEP[w.dataset.wep].gun && P.reloadT <= 0 && e.type !== 'click' && (performance.now() - (w._t || 0)) < 300) { reload(); return; } w._t = performance.now(); equip(w.dataset.wep); quickKit(false); };
-  if(typeof ResizeObserver!=='undefined')new ResizeObserver(()=>fitBelt(hb)).observe(hb);
-  hb.addEventListener('scroll',()=>{if(usesFittedBelt())beltEdges(hb);},{passive:true});
+{ const hb = $('#hbW'), pick = e => { const w = e.target.closest('[data-wep]'); if (!w) return; e.preventDefault(); e.stopPropagation(); if(inTale()?(!kitOpen||!canUseKit()):sceneHandsBusy())return; unlock(); if (w.classList.contains('cur') && WEP[w.dataset.wep].gun && P.reloadT <= 0 && e.type !== 'click' && (performance.now() - (w._t || 0)) < 300) { reload(); return; } w._t = performance.now(); equip(w.dataset.wep); quickKit(false); };
   let swipe;
   function clearSwipe(){
     if(swipe)hb.classList.remove('sliding');
@@ -1166,12 +1145,12 @@ function quickKit(open){
   kitOpen=open;
   kitBar.classList.toggle('open',open);
   gearToggle.setAttribute('aria-expanded',String(open));
-  gearToggle.setAttribute('aria-label',open?'Close gear':'Open gear, food and tonics');
+  gearToggle.setAttribute('aria-label',open?'Close gear':'Open gear, food, tonics and crafting');
   gearToggle.innerHTML=open?'<span aria-hidden="true">×</span><small>Close</small>':svgI('bag')+'<small>Gear</small>';
 }
 gearToggle.innerHTML=svgI('bag')+'<small>Gear</small>';
 function canUseKit(){
-  return started&&!paused&&!P.dead&&exploringEclipse()&&!rivals.fighting&&!sceneHandsBusy()&&!overlayOpen();
+  return started&&!paused&&!P.dead&&inTale()&&!playingElias()&&!CH.cottageWalk&&!CH.stepWalk&&!rivals.fighting&&!sceneHandsBusy()&&!overlayOpen();
 }
 function kitAction(button,action){
   const use=()=>{if(canUseKit())action()};
@@ -1182,12 +1161,13 @@ function kitAction(button,action){
 kitAction(stowButton,()=>{
   quickKit(false);
   if(stowButton.dataset.to)equip(stowButton.dataset.to);
+  else{sfx('deny');toast('Only your hands for now.')}
 });
 kitAction(gearToggle,()=>{sfx('ui');quickKit(!kitOpen)});
-addEventListener('pointerdown',e=>{if(kitOpen&&!kitBar.contains(e.target))quickKit(false)},true);
+addEventListener('pointerdown',e=>{if(kitOpen&&!kitBar.contains(e.target)&&!gearToggle.contains(e.target))quickKit(false)},true);
 heldControls.push(()=>quickKit(false));
 // Let focused buttons handle activation before the global attack/chat keys.
-kitBar.addEventListener('keydown',e=>{
+function kitKeys(e){
   if(!kitOpen&&!e.target.classList.contains('hbq'))return;
   if(e.key==='Escape'&&kitOpen){
     e.stopPropagation();e.preventDefault();quickKit(false);gearToggle.focus({preventScroll:true});
@@ -1195,10 +1175,12 @@ kitBar.addEventListener('keydown',e=>{
     e.stopPropagation();
     if(e.repeat)e.preventDefault();
   }
-});
+}
+kitBar.addEventListener('keydown',kitKeys);
+gearToggle.addEventListener('keydown',kitKeys);
 for(const [id,consume] of [['#bEat',eatBest],['#bTonic',quaff]]){
   const use=()=>{
-    if(exploringEclipse()&&(!kitOpen||!canUseKit()))return;
+    if(inTale()&&(!kitOpen||!canUseKit()))return;
     consume();quickKit(false);
   };
   tap(id,use);
@@ -2324,7 +2306,7 @@ const wepArt = k => { const u = r3 && r3.wepIcon ? r3.wepIcon(k, BLADE_COLS[Math
 let hbState, hbNameT = 0, lastArm = 'blade';
 // The weapon itself may stay unchanged when leaving the cricket hunt.
 // Invalidate the visible slots as soon as the story restrictions change.
-function beltAccess(){return exploringEclipse()?'roam':childActive()?'child':beforeSword()?'bow':'full';}
+function beltAccess(){return childActive()?'child':beforeSword()?'bow':'full';}
 // The slots can mutate in place. Check only what the hotbar actually draws,
 // without serializing two ammunition tables on every animation frame.
 function hotbarMatches(s){
@@ -2358,22 +2340,18 @@ function hotbar(force = false) {
   const s = WS(), id = s.cur, W = WEP[id]; P.wep = id; if(!force&&hotbarMatches(s))return;
   const changed=hbState&&hbState.id!==id;
   if(id!=='fist')lastArm=id;
-  if(exploringEclipse()){
+  if(inTale()){
     const back=id!=='fist'?'fist':s.own.includes(lastArm)&&beltSlot(lastArm)?lastArm:s.own.find(beltSlot);
     stowButton.dataset.to=back||'';
-    stowButton.disabled=!back;
-    stowButton.setAttribute('aria-label',id==='fist'?'Draw '+(back?wepName(back):'weapon'):'Put away '+wepName(id));
-    stowButton.innerHTML=wepSvg(back||'fist')+'<small>'+(id==='fist'?'Draw':'Fists')+'</small>';
+    stowButton.setAttribute('aria-label',id!=='fist'?'Put away '+wepName(id):back?'Draw '+wepName(back):'Fists only for now');
+    stowButton.innerHTML=wepSvg(back||'fist')+'<small>'+(id==='fist'&&back?'Draw':'Fists')+'</small>';
   }
   hbState={id,access:beltAccess(),blade:P.blade,reload:P.reloadT>0,world:!!r3,own:s.own.slice(),mag:{...s.mag},res:{...s.res}};
   { const a = $('#bAtk .ic.a'); if (a) a.outerHTML = id === 'blade' ? svgI('atk', 'a') : wepSvg(id).replace('class="ic w', 'class="ic a w'); } $('#bAtk').classList.toggle('gun', !!W.gun);
   const box = $('#hbW'); if (!box) return;
   box.innerHTML = s.own.filter(beltSlot).map(k => { const g = WEP[k].gun, dry = g && !(s.mag[k] > 0) && !(s.res[k] > 0), R = WRAR[wepRar(k)];
     return `<button data-wep="${k}" aria-pressed="${id===k}" class="hbs ${k === id ? 'cur' : ''} ${dry ? 'dry' : ''} ${g ? 'g' : ''}" style="--c1:${R[1]};--c2:${R[2]};--gl:${R[3]}" aria-label="${wepName(k)}">${wepArt(k)}${g ? `<em><b>${s.mag[k] || 0}</b>${s.res[k] || 0}</em>` : ''}${k === id && P.reloadT > 0 ? '<i class="rl"></i>' : ''}</button>`; }).join('');
-  box.style.setProperty('--gear-count',Math.max(1,box.childElementCount));
-  if(usesFittedBelt()){
-    fitBelt(box);
-  }else if(s.own.length>4 && box.scrollWidth>box.clientWidth){
+  if(!inTale() && s.own.length>4 && box.scrollWidth>box.clientWidth){
     const slot=box.querySelector('.cur');
     if(slot)box.scrollLeft=slot.offsetLeft-box.offsetLeft-(box.clientWidth-slot.offsetWidth)/2;
   }
@@ -10129,7 +10107,7 @@ function watchTrailControls(bout){
   tagLeft=SET.lefty;
   tagScale=SET.ui;
   tagColumn=column;
-  const controls=document.querySelectorAll('#btns > button,#useMore,#hotbar');
+  const controls=document.querySelectorAll('#btns > button,#useMore,#hotbar,#bKit');
   const buttons=$('#btns');
   // The quest moves to the right on mirrored landscape layouts. Never
   // lift a tag over it into the clock, minimap or focus controls.
@@ -10971,6 +10949,7 @@ $('#bPhone').addEventListener('click', () => { phoneOpen() ? closePhone() : open
 const craftShortcut=$('#bCraft');
 craftShortcut.addEventListener('click',()=>{
   if(!started||paused||traveling||P.dead||busyUi()||sceneHandsBusy()||!fieldRecipes().length)return;
+  quickKit(false);
   phoneBack=false;
   craftSel=pinnedRecipe()?.id||null;
   craftFilter='all';
@@ -11089,11 +11068,14 @@ function storyRouteTo(target){
     Math.hypot(goal.x-target.x/T,goal.y-target.y/T)>.35)return null;
   return MAP.route;
 }
+// Elias's years are not Aster's: his hands never reach Aster's pack.
+function playingElias(){return !!(childActive()&&childBeat()?.asElias);}
 function renderQuest() { // the objective chip: what to do now, how far, and which way; then up to two quests from the locals
   const house=ROOM.house;
   renderHearthVoice(house);
-  const hideCraft=!!(childActive()&&childBeat()?.asElias);
+  const hideCraft=playingElias();
   if(craftShortcut.hidden!==hideCraft)craftShortcut.hidden=hideCraft;
+  if(gearToggle.hidden!==hideCraft)gearToggle.hidden=hideCraft;
   const exploring=exploringEclipse();
   const lesson=collegeAssignment();
   const q = exploring||lesson ? null : starterQuest(), on = activeQuests();
@@ -11132,6 +11114,10 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
     if(qf?.title)h='<div class="obj trailGoal"><b>'+qf.title+'</b>'+(working?'':gps)+'</div><small id="storyHint">'+(working?'Move to stop. You can finish later.':hint)+'</small>';
   }
   document.body.classList.toggle('eclipseRoam',exploring);
+  document.body.classList.toggle('storyHud',inTale());
+  document.body.classList.toggle('asElias',hideCraft);
+  // A paused early chapter has no blade yet, so roam offers no seals either.
+  document.body.classList.toggle('unsworn',inTale()&&P.stats.lostForest.step<3);
   document.body.classList.toggle('termHud',!!P.stats.lostForest?.college&&!exploring&&!onForestPath());
   // Keep the paused chapter on the HUD without activating a route, replacing
   // a personal map pin or waking encounters while the player is away.
@@ -11302,7 +11288,7 @@ function mixForestRain(){
   return rain;
 }
 function hud(dt) {
-  const compactProgress=exploringEclipse()||!!P.stats.lostForest?.college;
+  const compactProgress=inTale();
   const city = !G3.eclipseTerrain;
   clearSites();
   socialTick(dt); // Party invites and the sparring witness use this in first term.
@@ -16718,6 +16704,13 @@ function beginJourney() {
     }
     assignRoadPosts();
     if(inTale()){
+      // Reuse the tool slot. Keep the movement side entirely free for the stick.
+      craftShortcut.replaceWith(gearToggle);
+      kitBar.append(craftShortcut);
+      craftShortcut.classList.add('hbq');
+      craftShortcut.insertAdjacentHTML('beforeend','<small>Craft</small>');
+      gearToggle.setAttribute('aria-controls','hotbar');
+      gearToggle.setAttribute('aria-label','Open gear, food, tonics and crafting');
       $('#bBoard').hidden=true;
       $('#moodChip').hidden=true;
       $('#pcash').setAttribute('aria-label','Mon');

@@ -129,7 +129,7 @@ body.forestPath #hud #clock{background:#19172adb;color:#f6a7d9;font:600 12px Geo
 body.forestPath #hud #quest{background:linear-gradient(105deg,#171526eb,#201a25ab);border:1px solid #e080bd59;border-left:3px solid #e17cbc;color:#facae8}
 body.forestPath #hud #quest small{color:#fde8f5}
 body.forestPath #hud #quest:not(.brief) small{display:block}
-body.beforeSword #hud :is(#hotbar,#bStorm,.art){display:none!important}
+body.beforeSword #hud :is(#bStorm,.art){display:none!important}
 body.forestPath #hud #bStorm:not(.ready){visibility:hidden}
 #keeperBook{position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(92vw,396px);max-height:90dvh;overflow:auto;overscroll-behavior:contain;padding:18px;border:1px solid #cb68a7;border-radius:18px;color:#fbdaef;background:radial-gradient(ellipse at 90% 0,#344448,transparent 58%),#101523;box-shadow:0 15px 44px #050717a6;text-align:left;font:16px/1.4 Georgia,serif}
 #keeperBook::backdrop{background:#070c18c9}

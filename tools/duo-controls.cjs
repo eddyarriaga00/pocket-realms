@@ -132,7 +132,7 @@ const { webkit } = require('playwright');
             );
           const pack = [
             ...document.querySelectorAll(
-              '#btns>button,#useMore,#bCraft,#bFocus,#bPhone,#quest,#mini,#pframe,#hotbar,#stick,#subs,#inv',
+              '#btns>button,#useMore,#bKit,#bFocus,#bPhone,#quest,#mini,#pframe,#hotbar,#stick,#subs,#inv',
             ),
           ]
             .filter((el) => {
@@ -155,7 +155,7 @@ const { webkit } = require('playwright');
           const clashes = block;
           // Both taps of the dim button: same boxes and hit targets, one 60% step.
           const probe = () => Object.fromEntries(
-            ['quest','mini','pframe','bCraft','bFocus','bPhone','bAtk','subs'].map((id) => {
+            ['quest','mini','pframe','bKit','bFocus','bPhone','bAtk','subs'].map((id) => {
               const el = document.getElementById(id), r = el.getBoundingClientRect();
               let strength = 1;
               for (let n = el; n; n = n.parentElement) {
@@ -187,8 +187,8 @@ const { webkit } = require('playwright');
           }
           for (const id of ['bFocus', 'bPhone', 'bAtk'])
             if (!shown[id].hit) clashes.push(id + ' not reachable');
-          if (document.getElementById('bCraft').getClientRects().length && !shown.bCraft.hit)
-            clashes.push('craft not reachable');
+          if (document.getElementById('bKit').getClientRects().length && !shown.bKit.hit)
+            clashes.push('gear not reachable');
           const questCard = document.getElementById('quest');
           if (document.body.classList.contains('forestPath') && !questCard.querySelector('.gps')?.getClientRects().length)
             clashes.push('missing bearing');

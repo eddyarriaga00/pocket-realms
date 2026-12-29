@@ -105,30 +105,9 @@ const { webkit } = require('playwright'),
       await p.screenshot();
       await p.waitForTimeout(450);
       if (width === 594) {
-        // Interrupt a belt drag, then finish another and equip the last slot.
-        const first = await p.evaluate(() => {
-          const belt = document.querySelector('#hbW');
-          if (!belt.classList.contains('moreRight')) throw Error('missing swipe hint');
-          const slot = belt.firstElementChild;
-          for (const type of ['touchstart','touchmove','touchcancel','touchstart','touchmove','touchend']) {
-            const event = new Event(type, { bubbles:true, cancelable:true });
-            const touch = { identifier:728,clientX:type==='touchstart'?160:-120,clientY:315,target:slot };
-            Object.assign(event,{ changedTouches:[touch],touches:['touchend','touchcancel'].includes(type)?[]:[touch] });
-            slot.dispatchEvent(event);
-            if(type==='touchmove'){
-              const other={...touch,identifier:729};
-              for(const name of ['touchstart','touchend']){
-                const extra=new Event(name,{bubbles:true,cancelable:true});
-                Object.assign(extra,{changedTouches:[other],touches:name==='touchend'?[touch]:[touch,other]});
-                slot.dispatchEvent(extra);
-              }
-              if(!belt.classList.contains('sliding'))throw Error('second finger ended the belt swipe');
-            }
-          }
-          return __game.P.wep;
-        });
-        assert.equal(first,'blade');
-        await p.waitForSelector('#hbW.moreLeft:not(.moreRight,.sliding)');
+        // The tray holds the whole loadout without scrolling.
+        await p.tap('#bKit');
+        assert.equal(await p.locator('#hbW [data-wep]').filter({visible:true}).count(),6);
         await p.tap('#hbW [data-wep=nova]');
         await p.waitForFunction(()=>__game.P.wep==='nova');
       }
@@ -157,6 +136,20 @@ const { webkit } = require('playwright'),
       }
       for (const left of [false, true]) {
         await p.evaluate((left) => setHand(left), left);
+        await p.waitForTimeout(270);
+        await p.tap('#bKit');
+        const unreachable = await p.evaluate(() => {
+          const tiles = [...document.querySelectorAll('#hotbar button')].filter(t => t.getClientRects().length);
+          const bad = tiles.filter(t => {
+            const r = t.getBoundingClientRect();
+            return r.width < 44 || r.height < 44 || r.left < -0.5 || r.right > innerWidth + 0.5 ||
+              r.top < 0 || r.bottom > innerHeight + 0.5 ||
+              !t.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+          }).map(t => t.id || t.dataset.wep);
+          return tiles.length === 10 ? bad : ['tiles ' + tiles.length, ...bad];
+        });
+        assert.deepEqual(unreachable, [], 'open tray ' + [width, height, left]);
+        await p.tap('#bKit');
         for (const focus of [false, true]) {
           await p.waitForTimeout(270);
           const result = await p.evaluate(async () => {
@@ -164,7 +157,7 @@ const { webkit } = require('playwright'),
             await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())));
             const elems = [
               ...document.querySelectorAll(
-                '#btns>button:not(.idle),#useMore.on,#zoomPill,#bPhone,#bFocus,#bCraft,#bEat,#bTonic,#bBoard,#hbW,#quest,#mini,#pframe,#clock,#subs',
+                '#btns>button:not(.idle),#useMore.on,#zoomPill,#bPhone,#bFocus,#bCraft,#bStow,#bKit,#bBoard,#quest,#mini,#pframe,#clock,#subs',
               ),
             ].filter(
               (e) =>
@@ -206,22 +199,7 @@ const { webkit } = require('playwright'),
               )
                 clash.push([e.id, 'blocked']);
             }
-            const belt = document.querySelector('#hbW');
-            const rail = geo(belt);
-            let visible = 0;
-            for (const slot of belt.children) {
-              const r = geo(slot);
-              const width = Math.min(rail.right, r.right) - Math.max(rail.left, r.left);
-              if (width <= 1) continue;
-              visible++;
-              if (r.width < 37 || width < r.width - 1 ||
-                  !slot.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)))
-                clash.push(['slot', slot.dataset.wep, r.width, width]);
-            }
-            const equipped = geo(belt.querySelector('.cur'));
-            if (equipped.left < rail.left-1 || equipped.right > rail.right+1)
-              clash.push(['equipped',equipped.left,equipped.right]);
-            if (visible < 2 || belt.childElementCount !== 6) clash.push(['equipment',visible]);
+            if (!layout.bKit || layout.bStow || layout.bCraft) clash.push(['gear', 'closed']);
             const meter = document.querySelector('#fieldProgress');
             if (layout.pframe && (!meter.offsetWidth || !meter.innerText.includes('Lv 8') ||
                 !meter.innerText.includes('XP') || !document.querySelector('.ebars').offsetHeight))
