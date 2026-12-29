@@ -3,6 +3,7 @@
 // Everything static is merged by material. Nothing here allocates per frame.
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { patchValleyTrees } from './character.js';
 import { ROAD, PATH } from '../eclipse/hunt.js';
 
 const lam=(color,o={})=>new T.MeshLambertMaterial({color,...o});
@@ -18,6 +19,7 @@ export function makeLongRoad(ground){
     geo.applyMatrix4(new T.Matrix4().compose(new T.Vector3(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz)),new T.Vector3(sx,sy,sz)));
     for(const k of Object.keys(geo.attributes))if(k!=='position'&&k!=='normal')geo.deleteAttribute(k);
     const g=geo.index?geo.toNonIndexed():geo;(bins.get(mat)||bins.set(mat,[]).get(mat)).push(g);
+    return g;
   };
   const cyl=(a,b,h,n=7)=>new T.CylinderGeometry(a,b,h,n);
   // All the road, rut and print samples share this arc-length table.
@@ -85,8 +87,18 @@ export function makeLongRoad(ground){
     put(M.gouge,cyl(.355,.355,.05,12),cx-4.02,y+.24,cz+.22,0,.05,Math.PI/2);
     put(M.bark,new T.CircleGeometry(1.15,11),cx+4.5,y+.7,cz-.22,0,-Math.PI/2+.05,0);put(M.bark,cyl(1.05,.5,.35,11),cx+4.45,y+.7,cz-.22,0,.05,Math.PI/2);
     for(let i=0;i<9;i++){const a=i/9*6.283;put(M.bark,cyl(.02,.07,.9,5),cx+4.6,y+.7+Math.sin(a)*1.15,cz-.22+Math.cos(a)*1.15,Math.PI/2-a,0,.3)}
-    for(const [k,h,r] of [[-3.1,1.2,.5],[-2.2,1.5,-.4],[-1.5,.8,.7],[2.1,1.1,-.6]])put(M.bark,cyl(.025,.07,h,5),cx+k,y+.55+h*.35,cz-.1,r,0,r*.7);
-    for(let i=0;i<12;i++)put(M.leaf,new T.ConeGeometry(.24,.7,5),cx-3.6+noise(i)*2.2,y+.5+noise(i+9)*.9,cz-.5+noise(i+20)*1,1.2+noise(i),i,0,1,1,.45);
+    // The raised branches can fill the lens after the vault. Give them
+    // one shared tree fade, keeping the log, handholds and quest props solid.
+    const crown=lam(0xffffff,{vertexColors:true,side:T.DoubleSide});
+    crown.onBeforeCompile=patchValleyTrees;
+    function bough(mat,geo,...pose){
+      const part=put(crown,geo,...pose);
+      const rgb=new Float32Array(part.attributes.position.count*3);
+      for(let i=0;i<rgb.length;i+=3)mat.color.toArray(rgb,i);
+      part.setAttribute('color',new T.BufferAttribute(rgb,3));
+    }
+    for(const [k,h,r] of [[-3.1,1.2,.5],[-2.2,1.5,-.4],[-1.5,.8,.7],[2.1,1.1,-.6]])bough(M.bark,cyl(.025,.07,h,5),cx+k,y+.55+h*.35,cz-.1,r,0,r*.7);
+    for(let i=0;i<12;i++)bough(M.leaf,new T.ConeGeometry(.24,.7,5),cx-3.6+noise(i)*2.2,y+.5+noise(i+9)*.9,cz-.5+noise(i+20)*1,1.2+noise(i),i,0,1,1,.45);
     // Broken lengths of ridged bark and pale scrape marks share the
     // trunk's material batches. Leave the central hand holds clear.
     for(let i=0;i<48;i++){

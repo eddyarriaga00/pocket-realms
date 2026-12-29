@@ -17,7 +17,7 @@ async function main() {
       contentType: 'text/javascript', body: 'export const choice = new Promise(() => {});',
     }));
     await page.goto((process.argv[2] || 'http://127.0.0.1:8175') + '/play.html');
-    const reports = await page.evaluate(async () => {
+    const {reports,cedar} = await page.evaluate(async () => {
       const T = await import('three');
       const { KitSet, kitLoad } = await import('./js/r3d/kit.js');
       const { CAMHERO, CAMFADE, TREE_FOCUS, patchValleyTrees } = await import('./js/r3d/character.js');
@@ -94,8 +94,47 @@ async function main() {
         if (firs) scene.remove(firs);
         else tree.removeFrom(scene);
       }
-      return reports;
+      // Looking back over the fallen cedar from Daniel’s road. Isolate its
+      // raised boughs above the trunk, where they used to cover the player.
+      const { makeLongRoad } = await import('./js/r3d/long-road.js');
+      const { ROAD } = await import('./js/eclipse/hunt.js');
+      const { root } = makeLongRoad(() => 0);
+      scene.add(root);
+      target.visible = false;
+      renderer.setSize(191,290);
+      camera.aspect = 191/290;
+      camera.updateProjectionMatrix();
+      const [cx,z] = ROAD.trunk, x = cx-2.4;
+      camera.position.set(x,1.02,z+2);
+      camera.lookAt(x,1.02,z-4);
+      camera.updateMatrixWorld();
+      const samples = () => {
+        renderer.render(scene,camera);
+        const gl=renderer.getContext(), data=new Uint8Array(40*12*4);
+        gl.readPixels(75,139,40,12,gl.RGBA,gl.UNSIGNED_BYTE,data);
+        let count=0;
+        for(let i=0;i<data.length;i+=4) if(data[i]!==255 || data[i+2]!==255) count++;
+        return count;
+      };
+      TREE_FOCUS.value.set(0,0,0);
+      const blocked=samples();
+      TREE_FOCUS.value.set(0,0,-6);
+      const front=samples();
+      TREE_FOCUS.value.set(0,0,-1);
+      const behind=samples();
+      // Keep the solid obstacle and its vault surface below the branches.
+      camera.position.y=.32;
+      camera.lookAt(x,.32,z-4);
+      camera.updateMatrixWorld();
+      TREE_FOCUS.value.set(0,0,-6);
+      const trunk=samples();
+      return {reports,cedar:{blocked,front,behind,trunk}};
     });
+    console.log('Fallen cedar',cedar);
+    assert(cedar.blocked > 0);
+    assert.equal(cedar.behind,cedar.blocked);
+    assert.equal(cedar.front,0);
+    assert(cedar.trunk > 0);
     console.table(reports);
     assert.deepEqual(errors, []);
     for (const row of reports) {
