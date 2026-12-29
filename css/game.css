@@ -467,10 +467,13 @@ body.cine::before, body.cine::after { height: 11vh; }
 #banner.warn small { color: #ff5a6e; animation: warnBlink .5s steps(2) infinite; }
 #banner.warn::before, #banner.warn::after { background: linear-gradient(90deg, transparent, #ff5a6e, transparent); box-shadow: 0 0 10px #ff5a6e; }
 @keyframes warnBlink { 50% { opacity: .35; } }
-#sleepfx { position: fixed; inset: 0; z-index: 9; background: #05070d; opacity: 0; pointer-events: none; transition: opacity .7s ease-in-out; }
-#sleepfx.on { opacity: 1; }
-#sleepfx.dawn { display:grid; place-items:center; z-index:1200; pointer-events:auto; color:#f2d4a2; font:small-caps 1.25rem Georgia,serif; letter-spacing:.1em; background:radial-gradient(ellipse at bottom,#412c31,#080711 65%); transition-duration:.35s; }
-@media (prefers-reduced-motion:reduce) { #sleepfx { transition:none; } }
+body.resting :is(#hud,#ui,#subs,#combo,#hurtfx,#chatbar,#saveMark,#storyHint,#bUse,#btns,#pad,#hotbar,#banner) { visibility:hidden!important; pointer-events:none!important }
+#sleepfx { display:none; position:fixed; inset:0; z-index:1200; touch-action:none; isolation:isolate; background:linear-gradient(#080811bb,transparent 21%,transparent 72%,#080811dc); }
+#sleepfx.on { display:flex; align-items:flex-end; justify-content:space-between; gap:8px; padding:0 calc(var(--sr) + 17px) calc(var(--sb) + 14px) calc(var(--sl) + 17px); box-sizing:border-box; }
+#sleepfx::before { content:''; position:absolute; inset:0; z-index:-1; background:radial-gradient(ellipse at bottom,#361f28,#070710 65%); opacity:var(--night,0); }
+#sleepfx::after { content:''; position:absolute; inset:0; z-index:-1; background:radial-gradient(ellipse at 0 10%,#ffcc8280,transparent 64%); opacity:var(--sun,0); }
+#sleepPhase { font:small-caps clamp(14px,3.8vw,19px) Georgia,serif; letter-spacing:.1em; color:#ffe1ad; text-shadow:0 1px 5px #000; margin-block:auto 12px; }
+#skipRest { flex:none; min-height:44px; min-width:80px; border:1px solid #ffdcaa77; background:#090913c9; border-radius:24px; padding:0 15px; color:#fff2dd; font:16px Georgia,serif; }
 @media (min-width: 720px) { body.menu-open #hud .tr { visibility: hidden; } } /* the drawer covers that corner; keep its close button clickable */
 #bag .panel { grid-template-columns: minmax(0, 1fr); } #bag .panel > * { min-width: 0; } /* nothing inside may push the drawer wider than itself */
 @media (min-width: 720px) { #bag .tabs { grid-template-columns: repeat(6, minmax(0, 1fr)); padding: 0 8px; } #bag .tabs button { font-size: 10px; gap: 3px; letter-spacing: 0; } #bag .tabs button i { font-size: 12px; } }

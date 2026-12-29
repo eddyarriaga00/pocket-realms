@@ -1,3 +1,4 @@
+import {restCamera,restPose,makeCover} from './rest.js';
 import {tideGate} from './tide-gate.js';
 import {makeCarving} from './carving.js';
 import {linenHeading,firstMealPoints,fitFirstMeal,releaseFirstMeal,mealSpoonOffset} from './first-meal.js';
@@ -3066,7 +3067,7 @@ export async function createR3D(G) {
       const inside = r.tiles.has(pk) || G.building; r.a += ((inside ? 0 : 1) - r.a) * Math.min(1, dt * 7); m.visible = r.a > 0.02; m.material.opacity = r.a; m.material.depthWrite = r.a > 0.9; m.castShadow = r.a > 0.5; }
   }
   // things made for hands, not for the landscape, are sized to the people who use them
-  const HAND = { cache: 0.62, fire: 0.7, well: 0.78, stall: 0.8, qboard: 0.8, bell: 0.8, lamppost: 0.85, grave: 0.7, bed: 0.72, hbed: 0.72, chest: 0.66, torch: 0.72, lamp: 0.72, table: 0.72, chair: 0.7, bench: 0.72, furnace: 0.78, sign: 0.72, plant: 0.7, shelf: 0.75, statue: 0.8, trophyH: 0.75, trophyS: 0.75, vent: 0.8 };
+  const HAND = { cache: 0.62, fire: 0.7, well: 0.78, stall: 0.8, qboard: 0.8, bell: 0.8, lamppost: 0.85, grave: 0.7, bed: 1, hbed: 1, chest: 0.66, torch: 0.72, lamp: 0.72, table: 0.72, chair: 0.7, bench: 0.72, furnace: 0.78, sign: 0.72, plant: 0.7, shelf: 0.75, statue: 0.8, trophyH: 0.75, trophyS: 0.75, vent: 0.8 };
   // The approach is cosmetic. Install solid parking blocks only after handoff.
   let incoming=null,arrivalMesh=null;
   function syncArrival(){
@@ -3328,6 +3329,7 @@ export async function createR3D(G) {
   function person(e, look, x, y, yaw, dt, st = {}) {
     let c=chars.get(e);
     const hero=e===G.P, dP=hero?0:Math.hypot(x-G.P.x,y-G.P.y);
+    if(hero&&G.restShot)st={still:true,snap:40,unarmedScene:true,weaponStep:st.weaponStep};
     const vip=!hero && (e===G.cine || st.vip || e===G.talkNpc || (G.cut && look.avatar && G.cut.A && G.cut.B &&
       (Math.hypot(x-G.cut.A.x,y-G.cut.A.y)<20 || Math.hypot(x-G.cut.B.x,y-G.cut.B.y)<20)));
     if (!hero && !vip && !st.always && (dP>actors.range*TS ||
@@ -3451,7 +3453,11 @@ export async function createR3D(G) {
       if(c.ch.swingT>0)c.ch.swingT=0;
       c.ch.hookT=c.ch.boxW=0;
     }
-    if(st.weapon)c.ch.setWep?.(st.weapon,st.weaponStep,st.unarmedScene);
+    if(hero&&G.restShot){
+      const {t,weapon}=G.restShot;
+      const hand=t<.56||t>8.29;
+      c.ch.setWep?.(hand?weapon:'fist',st.weaponStep,!hand&&t>1.04&&t<7.88);
+    }else if(st.weapon)c.ch.setWep?.(st.weapon,st.weaponStep,st.unarmedScene);
     // Timed field and practice swings share the attacker's simulation
     // phase. Hold the exact frame of contact even during hit stop.
     if(stroke&&stroke.weapon===st.weapon){
@@ -3498,7 +3504,7 @@ export async function createR3D(G) {
     // The lesson uses the level strip beside the water. Sampling individual
     // tufts here put the stationary pair into a permanent climbing pose.
     const shorePose=(hero||e===elias)&&frameChild?.frost&&G.deed?.id==='palm';
-    const groundPose=!shorePose&&(hero||dP<9*TS)&&!G.indoor&&!st.air&&!st.swim&&!st.down&&!st.ride&&!st.seated&&
+    const groundPose=!(hero&&G.restShot)&&!shorePose&&(hero||dP<9*TS)&&!G.indoor&&!st.air&&!st.swim&&!st.down&&!st.ride&&!st.seated&&
       !st.skating&&!st.aerial&&!st.lift&&!st.alt&&!st.roll&&!st.pitch&&!st.crawl&&!st.kneel&&!st.brace;
     if(!groundPose||resume||warp)F.L=F.R=F.off=0;
     if(groundPose){
@@ -7307,6 +7313,7 @@ export async function createR3D(G) {
     });
   }
 
+  let restCover;
   function render() {
     if(insertFrame(G.gentle))return;
     if(compiling)return;
@@ -8192,6 +8199,9 @@ export async function createR3D(G) {
       const room=G.room;
       look=frameKeepsake(camera,talkAim,keepsakeOrigin.set(room.x,WL+.04,room.y),storyCamera,G.gentle,winterPlace());
     }
+    const rest=G.restShot;
+    const restFloor=rest?(G.indoor?WL+.04:gy(rest.x*TS,rest.z*TS)-(rest.kind==='built'?.05:.03)):0;
+    if(rest)look=restCamera(camera,talkAim,rest,restFloor,G.gentle);
     camera.lookAt(look); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
     if(storyCamera?.action==='firstMeal'&&storyCamera.band&&G.room){
       // Lock the composition between page turns and layout changes. Breathing
@@ -8291,9 +8301,16 @@ export async function createR3D(G) {
     { const cinePg = !show && !cu && String(storyCamera?.id || '').startsWith('cine-'); /* a story page keeps its subject clear: anything nearer the lens than the people is thinned out */
     { const hr = !cinePg && chars.get(P)?.ch?.root; if (hr && hr.visible) CAMHERO.value.set(hr.position.x, hr.position.y + 0.42, hr.position.z); else CAMHERO.value.set(cinePg ? tgt.x : px, tgt.y, cinePg ? tgt.z : pz); CAMHERO.value.applyMatrix4(camera.matrixWorldInverse); } { const off = storyCamera?.action==='nightTale' || storyCamera?.id==='wayside-offering' || frameChild?.flint || inspect || keepsake || storyCamera?.action==='flourBird' || storyCamera?.id==='teaThanks' || storyCamera?.id==='teaPour' || storyCamera?.id==='teaCord' || storyCamera?.action==='morningTea' || storyCamera?.action==='firstMeal' || storyCamera?.action==='supper' || storyCamera?.bolt || show || (api.dbgCam && !api.dbgCam.fade) || cu, D = CAMHERO.value.length(); CAMFADE.value = off ? 0 : clamp(D - (cinePg ? 1.3 : 0.22), 0, cinePg ? 3.2 : 6); CAMFADE_B.value = off ? 0 : clamp(D - (cinePg ? 1.3 : 0.85), 0, cinePg ? 3.2 : 6); } } // fade what sits between the lens and the hero
     // Cutaways can face a speaker or a landmark far from the player.
+    if(rest&&heroFill){
+      heroFill.position.copy(look).lerp(camera.position,.46);
+      heroFill.position.y+=.51;
+      const dawn=clamp((rest.t-4.52)/1.84,0,1);
+      heroFill.position.x-=.62*dawn;
+      heroFill.intensity=.85+1.05*dawn;
+    }
     const focus = TREE_FOCUS.value;
     if (show || (api.dbgCam && !api.dbgCam.fade)) focus.set(0, 0, 0);
-    else if (cu || storyShot) focus.copy(look).applyMatrix4(camera.matrixWorldInverse);
+    else if (rest || cu || storyShot) focus.copy(look).applyMatrix4(camera.matrixWorldInverse);
     else focus.copy(CAMHERO.value);
     UP.value.set(px, 0, pz);
     // light and sky from the game's clock
@@ -8683,6 +8700,12 @@ export async function createR3D(G) {
     if(storyCamera||notebook?.root.visible||notebook?.splinter.visible||lace?.visible)shoreAction(storyCamera,chars.get(P)?.ch);
     if(!collegePerformance&&storyCamera?.performance)collegePerformance=collegeActions(scene);
     collegePerformance?.(storyCamera,chars.get(P)?.ch,chars.get(sen)?.ch,camera,gy,P,G.gentle);
+    if(rest&&chars.has(P)){
+      const sleeper=chars.get(P).ch;
+      restPose(sleeper,rest,restFloor);
+      restCover??=makeCover(scene);
+      restCover(sleeper,rest,restFloor);
+    }else if(restCover)restCover(null,null,0);
     groundPeople(woodland||handcart?.visible); creatures(dt, t,gateFilm||vigilFilm||tideFilm||mirrorFilm);
     // Keep the current sign sweep and TV image when motion is reduced.
     if (!G.gentle) CTIME.value += weatherDt;

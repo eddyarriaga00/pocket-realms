@@ -98,7 +98,7 @@ function world(t){
     bed:{x:0,y:0},trailBeds:[],T:16,campReady:()=>true,raidInReach:()=>false,releaseControls:none,
     onForestPath:()=>false,nightRules:()=>true,clock:{t,day:1,night:true,lightSeason:'Spring',season:'Spring',raidRoll:true},
     P:{x:0,y:0,dead:false,lvl:1,maxHp:100,stats:{nights:0,lostForest:{}}},FLOOR:1,started:true,duskWarned:true,time:0,
-    raid:null,boss:null,sleeping:false,enemies:[],orbs:[],spikes:[],tells:[],walls:[],LINES:{},bots:[],
+    raid:null,boss:null,beginRest:(b,inside,commit)=>commit(),sleeping:false,enemies:[],orbs:[],spikes:[],tells:[],walls:[],LINES:{},bots:[],
     dist:(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),setTimeout:f=>f(),$:()=>({classList:{add:none,remove:none}}),
     toast:m=>c.said=m,LIFE:{slept:none},updateFront:none,updateScore:none,localEvent:none,gainXP:none,checkQuest:none,
     checkFeats:none,chat:none,sfx:none,music:none,banner:none,save:none,burst:none,botSay:none,pick:none,vigilEntry:none};

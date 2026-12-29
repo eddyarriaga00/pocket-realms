@@ -420,7 +420,7 @@ function trailBed(raised){
     quilt.add(cyl(.09,.09,.24,gm('#ffcf75'),.48,.79,-.98,6),
       cyl(.025,.17,.14,wood,.48,.98,-.98,6));
   }
-  return quilt;
+  return grp(quilt);
 }
 export const STRUCT = {
   house, block: () => null,
@@ -511,7 +511,7 @@ export const STRUCT = {
     g.userData.tick = (t, ob) => { fl.visible = ob.fuel > 0; fl.userData.flick(t + ob.x); };
     g.userData.light = (ob, t) => ob.fuel > 0 ? ['#ff8a3a', 9 + Math.sin(t * 11 + ob.x) * 1.2, 0.9, 13] : null; return g;
   },
-  bed: (o,G) => G?.P?.stats?.lostForest?.campaign ? trailBed(o.trail) : grp(box(0.7, 0.1, 1.5, '#7a5a8a', 0, 0.06, 0), box(0.6, 0.12, 0.3, '#e8e0d0', 0, 0.12, -0.5), box(0.72, 0.14, 0.9, '#a8423a', 0, 0.1, 0.25)),
+  bed: o => trailBed(o.trail),
   grave: () => grp(box(0.5, 0.7, 0.14, STONE_C, 0, 0.35, 0), cyl(0.25, 0.25, 0.14, STONE_C, 0, 0.7, 0, 10).rotateX(1.5708), box(0.26, 0.05, 0.02, STONE_D, 0, 0.5, 0.08), box(0.05, 0.3, 0.02, STONE_D, 0, 0.5, 0.08), box(0.6, 0.08, 0.5, '#5a4a3a', 0, 0.03, 0.2)),
 };
 const post = (x, z, h = 1.7, c = WOOD_D) => box(0.16, h, 0.16, c, x, h / 2, z);
@@ -537,7 +537,10 @@ export const PIECE = {
   table: () => grp(box(0.9, 0.08, 0.7, WOOD_L, 0, 0.6, 0), post(-0.36, -0.26, 0.58), post(0.36, -0.26, 0.58), post(-0.36, 0.26, 0.58), post(0.36, 0.26, 0.58), cyl(0.07, 0.05, 0.12, '#d8d0c0', 0.2, 0.7, 0.05, 8), box(0.22, 0.03, 0.16, '#f2ecdc', -0.18, 0.66, -0.08)),
   chair: () => grp(box(0.42, 0.06, 0.42, WOOD_L, 0, 0.4, 0), box(0.42, 0.5, 0.06, WOOD, 0, 0.68, -0.18), post(-0.16, -0.16, 0.4), post(0.16, -0.16, 0.4), post(-0.16, 0.16, 0.4), post(0.16, 0.16, 0.4)),
   bench: () => grp(box(0.95, 0.08, 0.36, WOOD_L, 0, 0.4, 0), box(0.1, 0.4, 0.34, WOOD_D, -0.38, 0.2, 0), box(0.1, 0.4, 0.34, WOOD_D, 0.38, 0.2, 0)),
-  hbed: () => grp(box(0.9, 0.24, 1.0, WOOD_D, 0, 0.14, 0), box(0.84, 0.14, 0.94, '#f0e8d8', 0, 0.32, 0), box(0.86, 0.16, 0.6, '#3f6fb8', 0, 0.35, 0.18), box(0.5, 0.12, 0.24, '#ffffff', 0, 0.42, -0.32), box(0.94, 0.6, 0.08, WOOD, 0, 0.44, -0.5)),
+  hbed: () => grp(box(.9,.24,1.3,WOOD_D,0,.14,0),
+    box(.86,.14,1.26,'#f0e8d8',0,.32,0),box(.87,.16,.91,'#3f6fb8',0,.35,.17),
+    box(.66,.12,.3,'#fff6e8',0,.42,-.45),box(.94,.6,.08,WOOD,0,.44,-.65),
+    box(.88,.012,.045,'#c5a77a',0,.43,.52),box(.88,.012,.018,'#c5a77a',0,.43,.46)),
   chest: () => grp(box(0.74, 0.4, 0.5, WOOD_D, 0, 0.2, 0), ink(cyl(0.25, 0.25, 0.74, WOOD, 0, 0.4, 0, 10).rotateZ(1.5708), true), box(0.08, 0.5, 0.52, GOLD, -0.26, 0.26, 0), box(0.08, 0.5, 0.52, GOLD, 0.26, 0.26, 0), box(0.1, 0.12, 0.04, GOLD, 0, 0.36, 0.26)),
   furnace: () => { const glow = box(0.36, 0.26, 0.04, gm('#ff8a3a'), 0, 0.36, 0.46), g = grp(box(0.9, 0.9, 0.9, STONE_D, 0, 0.45, 0), box(0.96, 0.1, 0.96, STONE_L, 0, 0.92, 0), cyl(0.16, 0.2, 0.7, STONE_C, 0.2, 1.3, -0.2, 6), box(0.44, 0.34, 0.03, '#1a1418', 0, 0.36, 0.455), glow);
     g.userData.tick = (t, ob) => { glow.material = gm(ob.hot > 0 ? '#ffd23a' : Math.sin(t * 8 + ob.x) > 0 ? '#ff8a3a' : '#e8601e'); }; g.userData.light = ob => ['#ff8c32', ob.hot > 0 ? 7 : 4, 0.6, 7]; return g; },

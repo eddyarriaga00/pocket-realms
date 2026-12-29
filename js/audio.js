@@ -487,6 +487,18 @@ const SFX = {
   jarReply: () => tone({type:'sine',f:4320,f2:4550,dur:.076,vol:.034,a:.006}),
   // Keep the replies on the audio clock. A busy frame cannot bunch the
   // chirps together or release a backlog of timer callbacks on resume.
+  restBuckle: () => {
+    noise({dur:.27,f:2900,f2:640,vol:.038,a:.04});
+    tone({type:'sine',f:1340,f2:1190,dur:.07,vol:.024,at:.2});
+  },
+  restCloth: () => noise({dur:.56,f:920,f2:310,q:.64,vol:.064,a:.12}),
+  restBreath: () => noise({dur:1.06,f:680,f2:320,q:.9,vol:.035,a:.31}),
+  dawnBird: () => {
+    const f=vary(2850,.14);
+    for(const [at,from,to,dur] of [[0,.78,1.11,.12],[.14,1.13,.94,.078],[.25,.95,1.24,.17],[.71,1.42,1.15,.12]]){
+      tone({type:'sine',f:f*from,f2:f*to,dur,at,a:.016,vol:at>.5?.009:.02});
+    }
+  },
   cricketFar: () => {
     const f=vary(4450,.38), n=2+(Math.random()*3|0), v=.006+Math.random()*.011;
     for(let i=0;i<n;i++)tone({type:'sine',f,f2:f*.978,dur:.04,vol:v,a:.004,at:i*(.055+Math.random()*.012)});

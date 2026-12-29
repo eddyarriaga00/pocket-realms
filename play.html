@@ -264,7 +264,10 @@ if (document.fonts && window.FontFace) {
   <div role="status" id="transferNote"></div>
 </div>
 <div id="hurtfx"></div>
-<div id="sleepfx" role="status"></div>
+<div id="sleepfx">
+  <span id="sleepPhase" role="status"></span>
+  <button type="button" id="skipRest" aria-label="Skip to morning">Skip ▸</button>
+</div>
 <div id="combo"><b>0</b><span>HITS</span><div><i></i></div></div>
 <canvas id="dive"></canvas>
 

@@ -1,3 +1,4 @@
+import { restScene, sleepingPlace, ease as restEase } from './eclipse/rest.js';
 import {miniTerrain} from './eclipse/mini-terrain.js';
 import {compassNeedle,radius as compassRadius} from './eclipse/compass.js';
 import * as errands from './eclipse/road-stories.js';
@@ -1865,7 +1866,7 @@ function beforeSword(){
 }
 // Leave WS().cur intact across chained scenes, saves and skipped pages.
 function sceneHandsBusy(){
-  return !!(talkNpc || cine || CUTS?.on || BOND?.focus || CV?.isOpen() || keeperOpen ||
+  return !!(sleeping || talkNpc || cine || CUTS?.on || BOND?.focus || CV?.isOpen() || keeperOpen ||
     roadRing || burstCine || currentInsert() || doorEntry || teaWalk || springWalk || windowLanding || birchSignal || sillCue || HUNT?.busy() ||
     CH.catch || CH.mark || CH.flint || CH.work || CH.fade || CH.cutOn || CH.game || sceneDialog()?.open ||
     document.getElementById('chapCard') || document.getElementById('archiveRun')?.open ||
@@ -4945,12 +4946,16 @@ function use(a0) {
   if (a.k === 'Sleep') {
     if (clock.hollowAt) { toast('Something huge is stirring. You can’t sleep tonight.'); sfx('deny'); return; }
     if (enemies.some(e => dist(e, P) < 110)) { toast('Not safe to sleep: foes are close.'); sfx('deny'); return; }
-    if (sleeping) return; sleeping = true; $('#sleepfx').classList.add('on'); sfx('ui'); // the screen goes dark, then it is morning
-    setTimeout(() => { sleeping = false; $('#sleepfx').classList.remove('on'); if (P.dead || boss) return;
+    if (boss || P.dead || !a.hb || a.hb.gone || (!HOME.inside && !clock.night)) return;
+    beginRest(a.hb, false, () => {
       enemies = []; if(clock.t>=sunrise(clock.lightSeason))updateClock((1-clock.t)*dayLength()+.001);
       clock.t=sunrise(seasonOf(clock.day))+.01; clock.night=false;updateClock(0);
-      P.hp = P.maxHp; P.warm = 100; P.rested = 150; LIFE.slept(); const cosy = Math.min(6, new Set(walls.filter(w => !w.gone && DECOR.has(w.piece) && Math.hypot(w.x - a.hb.x, w.y - a.hb.y) < 90).map(w => w.piece)).size); // each different decoration near the bed makes the rest go further
-      P.stats.restXP = 60 + P.lvl * 20 + cosy * 20; sfx('quest'); music('day'); banner('DAY ' + clock.day, 'GOOD MORNING', cosy ? `Fully healed · well rested · cosy home ×${cosy}: more bonus XP` : 'Fully healed · well rested: +50% XP for a while', 'level', 2600); save(); }, 900);
+      P.hp=P.maxHp;P.warm=100;P.rested=150;LIFE.slept();
+      const cosy=Math.min(6,new Set(walls.filter(w=>!w.gone&&DECOR.has(w.piece)&&dist(w,a.hb)<90).map(w=>w.piece)).size);
+      P.stats.restXP=60+P.lvl*20+cosy*20;
+      music('day');save(true);
+      return cosy ? 'Cosy home ×'+cosy+' · Extra rested XP' : 'Well rested · +50% XP for a while';
+    });
     return;
   }
   if (a.k === 'Cook all') { const n = (P.inv.meat || 0) + (P.inv.fish || 0); P.inv.cooked = (P.inv.cooked || 0) + (P.inv.meat || 0); P.inv.cfish = (P.inv.cfish || 0) + (P.inv.fish || 0); P.inv.meat = 0; P.inv.fish = 0; P.stats.cooked += n; skillUp('cook', n); a.fz.hot = 3; sfx('craft'); burst(a.fz.x, a.fz.y - 8, '#ffb347', 10, 30, 0.5, -30); float(a.fz.x, a.fz.y - 22, `+${n} cooked`, '#ffb347'); renderInv(); checkFeats(); save(); return; }
@@ -5138,6 +5143,56 @@ const GROUPS = [['walls', 'Build', ['floor', 'wall', 'door', 'window', 'sfloor',
 const DECOR = new Set(['plant', 'shelf', 'banner', 'pelt', 'trophyH', 'trophyS', 'statue']);
 const groupOf = k => (GROUPS.find(g => g[2].includes(k)) || [])[0];
 let kitPlan=null, targetTile=null;
+// Keep the original player coordinates, inventory and equipment throughout.
+function beginRest(bunk,inside,commit){
+  if(sleeping||paused||P.dead||sceneHandsBusy())return;
+  const place=sleepingPlace(bunk,inside?ROOM.view():null,HOME.view(),T);
+  if(!place)return;
+  releaseControls();
+  dropQueuedActions();
+  place.weapon=beforeSword()?'fist':P.wep||'fist';
+  place.armed=place.weapon!=='fist';
+  sleeping=restScene(place,commit,sfx);
+  document.body.classList.add('resting');
+  $('#sleepPhase').textContent='Resting until dawn';
+  $('#sleepfx').style.setProperty('--night','1');
+  $('#sleepfx').classList.add('on');
+  $('#skipRest').focus({preventScroll:true});
+}
+function restFrame(dt,skip=false){
+  const shot=sleeping;
+  if(!shot)return;
+  shot.advance(dt,skip);
+  const veil=$('#sleepfx');
+  if(shot.done){
+    sleeping=false;
+    veil.classList.remove('on');
+    veil.style.removeProperty('--night');
+    veil.style.removeProperty('--sun');
+    document.body.classList.remove('resting');
+    $('#skipRest').blur();
+    releaseControls();
+    resetTiming();
+    renderUsePrompt();
+    toast(shot.message||'Dawn · Health and warmth restored');
+    return;
+  }
+  const dark=1-restEase(shot.t,0,.34)+restEase(shot.t,3.88,4.42)*(1-restEase(shot.t,4.51,5.18));
+  veil.style.setProperty('--night',dark.toFixed(3));
+  const sun=restEase(shot.t,4.52,5.94)*(1-restEase(shot.t,6.18,8.6));
+  veil.style.setProperty('--sun',sun.toFixed(3));
+  if(shot.morning&&$('#sleepPhase').textContent!=='First light')$('#sleepPhase').textContent='First light';
+}
+$('#skipRest').addEventListener('click',e=>{
+  e.stopPropagation();
+  if(sleeping&&sleeping.t>.2)restFrame(0,true);
+});
+addEventListener('keydown',e=>{
+  if(!sleeping)return;
+  e.preventDefault();e.stopImmediatePropagation();
+  if(!e.repeat&&['Escape','Space','Enter'].includes(e.code))restFrame(0,true);
+},true);
+
 function canSleepInside(){
   return nightRules()&&!STUDIO&&P.stats.lostForest.mode!=='hardcore'&&
     (!onForestPath()||canRestOnWalk(P.stats.lostForest));
@@ -5166,25 +5221,16 @@ function sleepToDawn({bunk,inside}){
     sfx('deny');toast('It’s too dangerous to sleep here.');return;
   }
   const story=onForestPath();
-  sleeping=true;
-  releaseControls();
-  const veil=$('#sleepfx');
-  veil.textContent='Resting until dawn';
-  veil.classList.add('on','dawn');
-  sfx('rest');
-  // Commit together so closing during the fade cannot grant a second night.
-  updateClock(untilDawn(clock,story)*dayLength());
-  P.hp=P.maxHp;P.warm=100;P.rested=150;
-  if(!story){
-    LIFE.slept();
-    const cosy=new Set(walls.filter(w=>!w.gone&&DECOR.has(w.piece)&&dist(w,bunk)<90).map(w=>w.piece));
-    P.stats.restXP=60+P.lvl*20+Math.min(6,cosy.size)*20;
-  }
-  setTimeout(()=>{
-    veil.classList.remove('on','dawn');veil.textContent='';
-    sleeping=false;sfx('quest');toast('Dawn · Health and warmth restored');
-  },1350);
-  save(true);
+  beginRest(bunk,inside,()=>{
+    updateClock(untilDawn(clock,story)*dayLength());
+    P.hp=P.maxHp;P.warm=100;P.rested=150;
+    if(!story){
+      LIFE.slept();
+      const cosy=new Set(walls.filter(w=>!w.gone&&DECOR.has(w.piece)&&dist(w,bunk)<90).map(w=>w.piece));
+      P.stats.restXP=60+P.lvl*20+Math.min(6,cosy.size)*20;
+    }
+    save(true);
+  });
 }
 function campReady(){
   return !P.dead && !G3.indoor && !P.car && !P.riding && !P.swim && !P.pk && !traveling &&
@@ -9023,7 +9069,7 @@ function updateScore(){
 
 /* ---------- update (fixed step) ---------- */
 function update(dt) {
-  if(sleeping&&nightRules())return;
+  if(sleeping)return;
   defence.begin(dt);
   if((defence.cover||defence.opening)&&!canGuard())defence.cancel();
   if(activeStroke&&(P.dead||P.art||CH.cutOn||ROOM.quietHome||G3.indoor||HUNT.busy()||P.swim))
@@ -16683,6 +16729,7 @@ const G3 = {
   get openingStage(){return started ? null : previewStage},
   get meadowFrames(){return meadowFrames},
   /* the director: a framing for the current story moment, blended in by the renderer */
+  get restShot(){return sleeping||null},
   get studio(){return STUDIO},
   get sceneHandsBusy(){return started && sceneHandsBusy()},
   get bladeScene(){
@@ -17796,6 +17843,15 @@ function loop(now) {
 }
 let nextDeparturePrep = 0, preparedDoor = null;
 function runFrame(now) {
+  if(sleeping){
+    const dt=clamp((now-last)/1000,0,.25);
+    last=now;
+    time+=dt;
+    restFrame(dt);
+    framePhase='draw';
+    r3?.render();
+    return;
+  }
   if (chronicleActive) {
     // Stage the meadow, then draw it once under the ink after linking.
     // Keep both frames inside the normal context-loss and retry guards.

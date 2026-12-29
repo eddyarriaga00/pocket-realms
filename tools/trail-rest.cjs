@@ -48,8 +48,21 @@ const assert = require('node:assert/strict');
     const sleep = page.locator('#bUse').filter({hasText:'Sleep'});
     await sleep.waitFor({timeout:60000});
     if (process.env.SHOTS) await page.screenshot({path:process.env.SHOTS+'/cot.jpg'});
+    const before=await page.evaluate(()=>[__game.P.x,__game.P.y,__game.P.wep]);
     await sleep.tap();
+    await page.waitForSelector('body.resting #skipRest');
+    assert.equal(await page.locator('#hud').isVisible(),false);
+    for(const [width,height] of [[435,640],[640,435],[382,580]]){
+      await page.setViewportSize({width,height});
+      const skip=await page.locator('#skipRest').boundingBox();
+      const phase=await page.locator('#sleepPhase').boundingBox();
+      assert.ok(skip.height>=44 && skip.x+skip.width<=width && skip.y+skip.height<=height);
+      assert.ok(phase.x+phase.width<skip.x);
+    }
+    if(process.env.SKIP)await page.tap('#skipRest');
     await page.waitForFunction(() => __game.P.rested > 0 && !__game.clock.night, null, {timeout:60000});
+    await page.waitForSelector('#sleepfx',{state:'hidden',timeout:90000});
+    assert.deepEqual(await page.evaluate(()=>[__game.P.x,__game.P.y,__game.P.wep]),before);
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('pocketrealms.save.v2')));
     assert.equal(saved.day,2);
     assert.equal(saved.hp,saved.maxHp);
