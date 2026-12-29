@@ -71,8 +71,10 @@ const assert=require('node:assert/strict');
           }
           if((closest!==grid.closestChange&&!(Math.abs(closest-grid.closestChange)<1e-11))||changed!==(i===0||closest<Infinity)||near!==grid.nearN||seen!==grid.seen)throw Error('Invalidation at '+i);
           for(const g of grid.ground){
-            const visible=g.parts.some(c=>c.d<fog)&&fr.intersectsBox(g.m.geometry.boundingBox);
-            if(visible!==g.m.visible||(visible&&!g.m.geometry.index))throw Error('Terrain at '+i);
+            // Distant terrain has bounds but no mesh until it enters the view.
+            const d=Math.hypot(Math.max(0,g.i0-x,x-g.i1),Math.max(0,g.j0-z,z-g.j1));
+            const visible=d<fog&&fr.intersectsBox(g.box);
+            if(visible!==!!g.m?.visible||(visible&&!g.m.geometry.index))throw Error('Terrain at '+i);
           }
         }
       });

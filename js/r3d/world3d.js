@@ -28,7 +28,7 @@ import {fieldLeg} from '../eclipse/first-class.js';
 import {collegeActions} from './college-action.js';
 import {railAction,drinkBeat} from './rail-action.js';
 import {makeLace,advanceLace,performLace,SEAT} from './lamp-lace.js';
-import {ford,deckLift,riverGround} from '../eclipse/ford.js';
+import {ford,deckLift,riverGround,districtInSight} from '../eclipse/ford.js';
 import {waysideTea} from './wayside-tea.js';
 import {walkingPitcher,walkingBasket,performLinen} from './laundry.js';
 import {makeWardArrival} from './ward-arrival.js';
@@ -961,23 +961,23 @@ export async function createR3D(G) {
       const rockT = c => tint(pal.leaf, { rock: c });
       for (const v of [0, 1]) {
         kitNat('oak' + v, ['CommonTree_1', 'CommonTree_2'][v], 260, true, tint(pal.oak));
-        kitNat('maple' + v, ['CommonTree_4', 'CommonTree_3'][v], 220, true, tint(LM || LEAF.maple));
-        kitNat('blossom' + v, ['CommonTree_5', 'CommonTree_2'][v], 220, true, tint(LM || LEAF.blossom), { cherry: !LM });
+        kitNat('maple' + v, ['CommonTree_4', 'CommonTree_3'][v], 288, true, tint(LM || LEAF.maple));
+        kitNat('blossom' + v, ['CommonTree_5', 'CommonTree_2'][v], 288, true, tint(LM || LEAF.blossom), { cherry: !LM });
         kitNat('birch' + v, ['CommonTree_3', 'CommonTree_5'][v], 200, true, tint(LM || LEAF.birch), { birch: true });
         kitNat('pine' + v, ['Pine_1', 'Pine_2'][v], 900, true, tint(pal.leaf));
         kitNat('pineS' + v, ['Pine_4', 'Pine_3'][v], 500, true, tint(pal.leaf, { snow: true }));
       }
-      kitNat('willow', 'TwistedTree_1', 120, true, tint(LM || LEAF.willow));
-      kitNat('charred', 'DeadTree_1', 900, true, tint(pal.leaf, { bark: FL === 2 ? '#6a5a58' : '#c8c0b8' }));
+      kitNat('willow', 'TwistedTree_1', 300, true, tint(LM || LEAF.willow));
+      kitNat('charred', 'DeadTree_1', 1280, true, tint(pal.leaf, { bark: FL === 2 ? '#6a5a58' : '#c8c0b8' }));
       const rocks = (key, c) => { kitNat(key, 'Rock_Medium_1', 300, false, rockT(c)); NAT[key].alt = kitNat(key + '~', 'Rock_Medium_3', 300, false, rockT(c)); };
       rocks('rock', FL === 1 ? '#ffffff' : pal.rock[1]); rocks('rockS', '#dfe8f6'); rocks('basalt', '#7a7080'); rocks('cinder', '#8a6a68');
       kitNat('bush', 'Bush_Common', 400, false, tint(pal.bush.concat(pal.bush[1])));
       kitNat('bushB', 'Bush_Common_Flowers', 400, false, tint(pal.bush.concat(pal.bush[1]), { flower: pal.berry }));
     } else {
       for (const v of [0, 1]) { nat('pine' + v, pineGeo(pal, false, v + 1), 900, true); nat('pineS' + v, pineGeo(pal, true, v + 1), 500, true); nat('oak' + v, oakGeo(pal, v + 1), 260, true);
-        nat('maple' + v, oakGeo(pal, v + 3, FL === 2 ? pal.oak : LEAF.maple), 220, true); nat('blossom' + v, oakGeo(pal, v + 5, FL === 2 ? pal.oak : LEAF.blossom), 220, true); nat('birch' + v, birchGeo(pal, v + 1, FL === 2 ? pal.oak : LEAF.birch), 200, true); }
-      nat('willow', willowGeo(pal, 1, FL === 2 ? pal.oak : LEAF.willow), 120, true);
-      nat('charred', charredGeo(pal, 2), 900, true); nat('rock', rockGeo(pal, '', 1), 300); nat('rockS', rockGeo(pal, 'snow', 2), 300);
+        nat('maple' + v, oakGeo(pal, v + 3, FL === 2 ? pal.oak : LEAF.maple), 288, true); nat('blossom' + v, oakGeo(pal, v + 5, FL === 2 ? pal.oak : LEAF.blossom), 288, true); nat('birch' + v, birchGeo(pal, v + 1, FL === 2 ? pal.oak : LEAF.birch), 200, true); }
+      nat('willow', willowGeo(pal, 1, FL === 2 ? pal.oak : LEAF.willow), 300, true);
+      nat('charred', charredGeo(pal, 2), 1280, true); nat('rock', rockGeo(pal, '', 1), 300); nat('rockS', rockGeo(pal, 'snow', 2), 300);
       nat('basalt', rockGeo(pal, 'basalt', 4), 300); nat('cinder', rockGeo(pal, 'cinder', 5), 200); nat('bushB', bushGeo(pal, true), 400); nat('bush', bushGeo(pal, false), 400);
     }
     nat('stump', stumpGeo(pal), 200); nat('ore', rockGeo(pal, 'ore', 3), 200);
@@ -2889,6 +2889,7 @@ export async function createR3D(G) {
   // x, z, scale, stable phase, crown height and distance fade.
   const cherryStride=6, cherrySources=new Float32Array(32*cherryStride);
   let cherryEnd=0;
+  const treeBox=new T.Box3();
   function fillNature() {
     const rest=G.sleep;
     cherryEnd=0;
@@ -2903,32 +2904,65 @@ export async function createR3D(G) {
       // Preserve row order for instance limits and transparent foliage.
       if (chunks && !chunks.flag(i,j)) { i += CH - 1 - i % CH; continue; }
       const cell = world.grid[j * N + i]; if (!cell.length || (i - pcx) ** 2 + (j - pcz) ** 2 > FAR * FAR) continue; // only squares the camera can see
-      for (const o of cell) {
-        if (o.gone||(wood&&(woodClutter(o)||hollowClutter(o)))||(glade&&meadowClutter(o))||(wardStreet&&wardClutter(o))||(forestRoad&&(clearingClutter(o)||outlandClutter(o)))) continue; let key, tree = false, s = 1;
-        if (o.type === 'tree') { if (o.down) key = 'stump'; else { tree = true; key = o.charred ? 'charred' : o.kind === 'willow' ? 'willow' : o.kind === 'maple' || o.kind === 'blossom' || o.kind === 'birch' ? o.kind + (o.v % 2) : o.oak ? 'oak' + (o.v % 2) : (o.snowy ? 'pineS' : 'pine') + (o.v % 2);
-          /* one pine in twelve stands dead: bare trunks thicken a forest without closing its roof */
-          if (FL === 1 && !o.oak && !o.kind && !o.charred && !o.snowy && (h2(o.y + 31, o.x + 7) < .085)) key = 'charred'; } }
-        else if (o.type === 'rock') { if (o.down) continue; key = o.basalt ? (o.ore ? 'cinder' : 'basalt') : o.ore ? 'ore' : o.snowy ? 'rockS' : 'rock'; }
-        else if (o.type === 'bush') {
-          // Clear only the bedding in the shot. Leave the harvestable node intact.
-          if(rest&&!rest.inside&&Math.abs(o.x/TS-rest.x)<rest.width/2+.72&&Math.abs(o.y/TS-rest.z)<rest.length/2+.62)continue;
-          key = o.berries ? 'bushB' : 'bush';
-        } else continue;
-        const hs = h2(o.x, o.y), A0 = NAT[key], A = A0.alt && hs > 0.5 ? A0.alt : A0, x = o.x / TS, z = o.y / TS; s = tree ? ((o.oak ? 0.8 : 0.7) + hs * 0.4) * (key === 'charred' && !o.charred ? 1.7 : h2(o.y + 11, o.x + 3) > .86 ? 1.42 : 1) : o.type === 'bush' ? 0.6 + hs * 0.2 : 0.55 + hs * 0.45;
-        const ground=hRaw(x,z);
-        if(tree && o.kind==='blossom' && !o.charred && FL===1 && cityK<=.3 &&
-           (x-pcx)**2+(z-pcz)**2<81 && cherryEnd<cherrySources.length){
-          cherrySources[cherryEnd++]=x;
-          cherrySources[cherryEnd++]=z;
-          cherrySources[cherryEnd++]=s;
-          cherrySources[cherryEnd++]=hs;
-          cherrySources[cherryEnd++]=ground+7*s;
-          cherryEnd++; // fade is refreshed in effects each frame
+      for(const o of cell)plant(o);
+    }
+    // Give the regular view first claim on the instance slots. Beyond it
+    // fill only standing trees, up to the fog covering the drawn ground.
+    if(chunks&&!G.indoor){
+      const far=scene.fog.far+8;
+      const view=camera.matrixWorldInverse.elements;
+      for(const patch of chunks.active){
+        if(!patch.near)continue;
+        for(let z=patch.j0;z<patch.j1;z+=CH)for(let x=patch.i0;x<patch.i1;x+=CH){
+          const c=chunks.at(x,z);
+          if(c.vis && Math.max(pcx-x,c.i1-pcx)**2+Math.max(pcz-z,c.j1-pcz)**2<=FAR*FAR)continue;
+          treeBox.min.set(x-5,c.lo-1,z-5);
+          treeBox.max.set(c.i1+5,c.hi+17,c.j1+5);
+          if(!viewFrustum.intersectsBox(treeBox))continue;
+          // Bucket once per world. Entries are live objects, so cutting
+          // down a tree or restoring it still takes effect on the next fill.
+          if(!c.trees){
+            c.trees=[];
+            for(let j=z;j<c.j1;j++)for(let i=x;i<c.i1;i++){
+              for(const o of world.grid[j*N+i])if(o.type==='tree')c.trees.push(o);
+            }
+          }
+          for(const o of c.trees){
+            if(o.down||o.gone)continue;
+            const tx=o.x/TS,tz=o.y/TS;
+            if(c.vis && ((tx|0)-pcx)**2+((tz|0)-pcz)**2<=FAR*FAR)continue;
+            // The fog uses camera depth, not distance from the player.
+            if(-(view[2]*tx+view[6]*(hRaw(tx,tz)+6)+view[10]*tz+view[14])>far)continue;
+            plant(o);
+          }
         }
-        D.position.set(x, ground - 0.06, z); D.rotation.set(0, hs * 6.283, o.wob > 0 ? Math.sin(o.wob * 60) * 0.06 : 0); D.scale.setScalar(s); D.updateMatrix();
-        if (A.kit) { const L = (x - pcx) ** 2 + (z - pcz) ** 2 > KNEAR2 ? 1 : 0, S = A.lod[L]; if (A.n[L] < A.cap) { S.setMatrixAt(A.n[L], D.matrix); S.setColorAt(A.n[L]++, null, hs); } }
-        else if (A.n < A.cap) A.s.setMatrixAt(A.n++, D.matrix);
       }
+    }
+    function plant(o){
+      if (o.gone||(wood&&(woodClutter(o)||hollowClutter(o)))||(glade&&meadowClutter(o))||(wardStreet&&wardClutter(o))||(forestRoad&&(clearingClutter(o)||outlandClutter(o)))) return; let key, tree = false, s = 1;
+      if (o.type === 'tree') { if (o.down) key = 'stump'; else { tree = true; key = o.charred ? 'charred' : o.kind === 'willow' ? 'willow' : o.kind === 'maple' || o.kind === 'blossom' || o.kind === 'birch' ? o.kind + (o.v % 2) : o.oak ? 'oak' + (o.v % 2) : (o.snowy ? 'pineS' : 'pine') + (o.v % 2);
+        /* one pine in twelve stands dead: bare trunks thicken a forest without closing its roof */
+        if (FL === 1 && !o.oak && !o.kind && !o.charred && !o.snowy && (h2(o.y + 31, o.x + 7) < .085)) key = 'charred'; } }
+      else if (o.type === 'rock') { if (o.down) return; key = o.basalt ? (o.ore ? 'cinder' : 'basalt') : o.ore ? 'ore' : o.snowy ? 'rockS' : 'rock'; }
+      else if (o.type === 'bush') {
+        // Clear only the bedding in the shot. Leave the harvestable node intact.
+        if(rest&&!rest.inside&&Math.abs(o.x/TS-rest.x)<rest.width/2+.72&&Math.abs(o.y/TS-rest.z)<rest.length/2+.62)return;
+        key = o.berries ? 'bushB' : 'bush';
+      } else return;
+      const hs = h2(o.x, o.y), A0 = NAT[key], A = A0.alt && hs > 0.5 ? A0.alt : A0, x = o.x / TS, z = o.y / TS; s = tree ? ((o.oak ? 0.8 : 0.7) + hs * 0.4) * (key === 'charred' && !o.charred ? 1.7 : h2(o.y + 11, o.x + 3) > .86 ? 1.42 : 1) : o.type === 'bush' ? 0.6 + hs * 0.2 : 0.55 + hs * 0.45;
+      const ground=hRaw(x,z);
+      if(tree && o.kind==='blossom' && !o.charred && FL===1 && cityK<=.3 &&
+         (x-pcx)**2+(z-pcz)**2<81 && cherryEnd<cherrySources.length){
+        cherrySources[cherryEnd++]=x;
+        cherrySources[cherryEnd++]=z;
+        cherrySources[cherryEnd++]=s;
+        cherrySources[cherryEnd++]=hs;
+        cherrySources[cherryEnd++]=ground+7*s;
+        cherryEnd++; // fade is refreshed in effects each frame
+      }
+      D.position.set(x, ground - 0.06, z); D.rotation.set(0, hs * 6.283, o.wob > 0 ? Math.sin(o.wob * 60) * 0.06 : 0); D.scale.setScalar(s); D.updateMatrix();
+      if (A.kit) { const L = (x - pcx) ** 2 + (z - pcz) ** 2 > KNEAR2 ? 1 : 0, S = A.lod[L]; if (A.n[L] < A.cap) { S.setMatrixAt(A.n[L], D.matrix); S.setColorAt(A.n[L]++, null, hs); } }
+      else if (A.n < A.cap) A.s.setMatrixAt(A.n++, D.matrix);
     }
     for (const k in NAT) {
       const A = NAT[k];
@@ -7234,6 +7268,9 @@ export async function createR3D(G) {
   let keepersDraw,keepersLoading=false;
   let boundFactory,boundPending=false,boundRetry=0;
   const clearing=new T.Group(),borough=new T.Group();
+  // The ford and the fir stands outlive the quest and can be visible beyond
+  // the clearing. Keep them independent of prop, lighting and camera gates.
+  let valley=null;
   scene.add(clearing,borough);
   let register,kilnRoom,charts,lensStudio,measure,bowl,watchBackdrop;
   // A neutral sweep behind the live rig. Draw it at the far plane on
@@ -7384,6 +7421,8 @@ export async function createR3D(G) {
     import('./forest.js').then(m=>m.forestSet(gy,city,glowTex,frost,patchValleyTrees,draft,waterTime)).then(items=>{
       forestGroup.add(...items);
       if(!city){
+        valley=items.find(o=>o.userData.district);
+        if(valley){valley.visible=false;scene.add(valley)}
         for(const obj of items)if(obj.userData.strike)workshopStrikes.set(obj.name,obj.userData.strike);
         const lane=items.find(o=>o.userData.soleHeight)?.userData;
         clearing.userData.signalTick=lane?.signalTick;
@@ -7512,7 +7551,10 @@ export async function createR3D(G) {
         boundRetry=performance.now()+10000;
       }).finally(()=>{boundPending=false});
     }
-    if(H&&FL===1&&(forestGroup.visible||G.openingStage)){
+    // Preload once at maximum outdoor mist range, including the terrain apron.
+    const valleyMap=FL===1&&!city&&!G.indoor&&chapter?.campaign;
+    if(H&&FL===1&&(forestGroup.visible||G.openingStage||
+        (!valley&&valleyMap&&districtInSight(G.P.x/TS,G.P.y/TS,88)))){
       loadDistrict(forestGroup,city);
       // Start the ward while the player boards the cart, before the
       // reverse angle. This never advances the save or changes collisions.
@@ -8645,36 +8687,47 @@ export async function createR3D(G) {
       import('./keepers.js').then(m=>{keepersDraw=m.cast(scene,gy,glowTex)}).catch(e=>console.warn('Keeper render unavailable',e));
     }
     waysidePost=null;
+    if(valley){
+      valley.visible=!!valleyMap&&(clearing.visible||districtInSight(lensX,lensZ,scene.fog.far+8));
+      if(valley.visible)for(const piece of valley.children){
+        if(piece.userData.selectFirs){
+          piece.visible=piece.userData.selectFirs(viewFrustum);
+          continue;
+        }
+        if(!piece.userData.river){
+          piece.visible=clearing.visible&&!chapter.done&&!chapter.away;
+          continue;
+        }
+        if(piece.userData.trapLash||piece.userData.trapFloat){
+          piece.visible=clearing.visible&&!chapter.done&&
+            (piece.userData.trapLash?!!chapter.trapMended:catchReady(chapter,G.clock.day));
+          continue;
+        }
+        if(piece.userData.board){
+          const loose=!chapter.boardBound&&chapter.rescue!=='bridge';
+          piece.rotation.z=loose?(G.gentle ? .046:.046+.024*Math.sin(t*4)):0;
+        }
+        if(piece.userData.binding)piece.visible=!!chapter.boardBound;
+        if(piece.userData.stones)piece.visible=chapter.rescue==='bridge'&&
+          (storyCamera?.action!=='crossing'||storyCamera.fall>.42);
+        if(piece.userData.crossing){
+          const sinking=storyCamera?.action==='crossing'&&storyCamera.drop;
+          const fall=sinking?storyCamera.fall:0;
+          piece.visible=sinking?fall<1:chapter.rescue!=='bridge';
+          piece.position.y=-1.75*fall*fall;
+        }
+      }
+    }
     if(forestGroup.visible){
       for(const obj of forestGroup.children){
         if(obj.userData.district){
-          obj.visible=!!chapter?.campaign&&!chapter.done&&(!city||!chapter.away);
+          obj.visible=!!chapter?.campaign&&!chapter.done&&!chapter.away;
           if(obj.visible)for(const piece of obj.children){
-            if(piece.userData.selectFirs){
-              piece.visible=piece.userData.selectFirs(viewFrustum);
-              continue;
-            }
-            if(!city&&!piece.userData.river){piece.visible=!chapter.away;continue}
             const edge=piece.userData.edge;
             if(edge)piece.visible=edge==='west'?lensX>413.35:edge==='east'?lensX<419.65:
                                   edge==='south'?lensZ<209: lensZ>188.25;
             if(piece.userData.practical)piece.visible=onPractical(chapter);
             if(piece.userData.signal)piece.visible=onPractical(chapter)&&!chapter.publicExam&&!chapter.seen?.straggler&&chapter.seen?.cart!=='wait';
-            if(piece.userData.board){
-              const loose=!chapter.boardBound&&chapter.rescue!=='bridge';
-              piece.rotation.z=loose?(G.gentle ? .046:.046+.024*Math.sin(t*4)):0;
-            }
-            if(piece.userData.trapLash)piece.visible=!!chapter.trapMended;
-            if(piece.userData.trapFloat)piece.visible=catchReady(chapter,G.clock.day);
-            if(piece.userData.binding)piece.visible=!!chapter.boardBound;
-            if(piece.userData.stones)piece.visible=chapter.rescue==='bridge'&&
-              (storyCamera?.action!=='crossing'||storyCamera.fall>.42);
-            if(piece.userData.crossing){
-              const sinking=storyCamera?.action==='crossing'&&storyCamera.drop;
-              const fall=sinking?storyCamera.fall:0;
-              piece.visible=sinking?fall<1:chapter.rescue!=='bridge';
-              piece.position.y=-1.75*fall*fall;
-            }
           }
           continue;
         }

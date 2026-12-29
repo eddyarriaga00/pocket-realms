@@ -1,6 +1,11 @@
 // The district meshes a ribbon between whole-tile samples over dry terrain.
 export const ford={x:440.5,z:224,span:14,banks:[-1.9,-1.53,-1.16,.94,1.61,2.1]};
 export const bend=j=>Math.sin(j*.46)*.55;
+// The district stays nearby, and while its firs or crossing can show through the mist.
+export function districtInSight(x,z,far){
+  if(Math.abs(x-440)<68&&Math.abs(z-208)<72)return true;
+  return Math.hypot(Math.max(415-x,0,x-464),Math.max(180-z,0,z-232))<far;
+}
 export function inStream(x,z,broken){
   const dx=x-ford.x;
   if(z<221||z>227||Math.abs(dx)>ford.span)return false;
