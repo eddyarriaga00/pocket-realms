@@ -45,7 +45,13 @@ export function initConvo(api) {
   const { P, sfx, toast, float, save, gainXP } = api;
   const S = () => (P.stats.cv ||= {});
   let el = null, cur = null; // cur: { who, kind: 'npc' | 'ped', w, tree, node, me, f }
-  const mem = id => { const s = S(); return s[id] || (s[id] = { met: 0, d: -1, used: {}, f: {} }); };
+  const tale = () => !!api.tale?.();
+  const mem = id => {
+    const r = S()[id] ||= { met: 0, d: -1 };
+    r.used ||= {};
+    r.f ||= {};
+    return r;
+  };
   /* ---------- the sheet ---------- */
   function sheet() { if (el) return el; el = document.createElement('div'); el.id = 'cvSheet'; document.body.appendChild(el);
     el.addEventListener('click', e => { const b = e.target.closest('[data-cv]'); if (!b) { if (e.target === el) close(); else if (typing) finishType(); return; } const k = b.dataset.cv; if (k === 'x') close(); else choose(+k); });
@@ -74,8 +80,11 @@ export function initConvo(api) {
     if (o.chk) { const ok = Math.random() < chance(o); go = ok ? o.ok : o.no; res = [ok, ok ? '✓ Charm check passed' : '✗ Charm check failed']; api.skill('charm', ok ? 6 : 2); sfx(ok ? 'coin' : 'deny'); }
     const day = api.day(), key = c.node + ':' + i; if (c.f.d !== day) { c.f.d = day; c.f.used = {}; }
     let b = o.b || 0; if (res) b = res[0] ? (o.bY || 6) : (o.bN || -3);
-    if (b && api.bond) { if (b > 0 && c.f.used[key]) b = 0; else c.f.used[key] = 1; if (b) { api.bond.bump(c.who, b); float(c.who.x, c.who.y - 40, `${b > 0 ? '+' : ''}${b} 💗`, b > 0 ? '#ff9be3' : '#9aa4b8'); } }
+    if (b && api.bond) { if (b > 0 && c.f.used[key]) b = 0; else c.f.used[key] = 1; if (b) { api.bond.bump(c.who, b); float(c.who.x, c.who.y - 40, `${b > 0 ? '+' : ''}${b} ${tale() ? 'bond' : '💗'}`, b > 0 ? (tale() ? '#e9cc9b' : '#ff9be3') : '#9aa4b8'); } }
     if (o.fx) { const r = o.fx(c); if (r === false) return; if (typeof r === 'string') go = r; }
+    // Credit a promised gift on the choice that sets the story flag.
+    // Closing the reply, retyping it or reopening a save cannot grant it again.
+    c.tree[go]?.give?.();
     save();
     if (go === null || go === undefined) { const bye = o.end || (o.t === 'bye' ? pick(['See you.', 'Take care!', 'Bye now.', 'Later!']) : null); if (bye) { render0(said, bye); setTimeout(() => { if (cur === c) close(); }, 1400); } else close(); return; }
     c.node = go; sfx('ui'); render(said, res);
@@ -84,9 +93,10 @@ export function initConvo(api) {
   function close() { if (el) el.classList.remove('open'); finishType(); if (cur) { if (cur.w) { cur.w.talk = 0; cur.w.pause = 0.8; } if (cur.who) cur.who.cutTalk = 0; } cur = null; }
   const isOpen = () => !!(el && el.classList.contains('open'));
   function start(c) { api.onOpen && api.onOpen(); sheet(); cur = c; c.f = mem(c.id); const first = !c.f.met; c.first = first; c.f.met = (c.f.met || 0) + 1; c.node = c.tree.start(c); el.classList.add('open'); render(); sfx('ui');
-    if (!P.stats.cvTip) { P.stats.cvTip = 1; toast('💬 Pick what to say. Tones change how people feel about you, and "Charm" replies are checks you can fail.', 4200); } }
+    if (!P.stats.cvTip) { P.stats.cvTip = 1; toast((tale() ? '' : '💬 ') + 'Pick what to say. Tones change how people feel about you, and "Charm" replies are checks you can fail.', 4200); } }
+
   /* ---------- the camp folk ---------- */
-  function open(n) { if (!n) return; n.cutTalk = 1; const tr = (NAMED[n.id] || NAMED.local)(n); start({ id: n.id, who: n, kind: 'npc', role: n.role || 'Local', tree: tr }); }
+  function open(n) { if (!n) return; n.cutTalk = 1; const trees = tale() ? CAMP : NAMED; const tr = (trees[n.id] || trees.local)(n); start({ id: n.id, who: n, kind: 'npc', role: tale() ? api.role(n) : n.role || 'Local', tree: tr }); }
   /* ---------- a stranger on the pavement ---------- */
   function person(w, i) { const h = k => hs('ped' + i, k);
     const nm = FIRST[(h(1) * FIRST.length) | 0] + ' ' + LAST[(h(2) * LAST.length) | 0], ak = h(9) < 0.08 ? 'punk' : AKEYS.filter(k => k !== 'punk')[(h(3) * (AKEYS.length - 1)) | 0];
@@ -96,11 +106,16 @@ export function initConvo(api) {
     start({ id: who.id, who, w, kind: 'ped', role: who.role, tree: pedTree(who, ARCH[who.ak], md) }); }
   /* ---------- shared topics ---------- */
   const rumour = (c, back) => ({ s: cc => { cc.rm = pick(RUMOURS); return cc.rm[0]; }, o: [
-    { t: 'go', l: 'Can you mark that for me?', need: cc => !!cc.rm[1] && !!api.place(cc.rm[1]), fx: cc => { const p = api.place(cc.rm[1]); api.mark({ x: p.x, y: p.y, label: p.name }); toast(`📍 ${p.name} marked on your map.`, 2200); sfx('quest'); }, go: back },
+    { t: 'go', l: 'Can you mark that for me?', need: cc => !!cc.rm[1] && !!api.place(cc.rm[1]), fx: cc => { const p = api.place(cc.rm[1]); api.mark({ x: p.x, y: p.y, label: p.name }); toast(`${tale() ? "" : "📍 "}${p.name} marked on your map.`, 2200); sfx('quest'); }, go: back },
     { t: 'ask', l: 'Heard anything else?', go: 'rumour2' },
     { t: 'warm', l: 'Thanks, good to know.', b: 2, go: back }] });
-  const dirs = back => ({ s: cc => { cc.pl = api.places().filter(p => p.m).sort(() => Math.random() - 0.5).slice(0, 3); return cc.pl.length ? `Depends what you need. ${cc.pl.map(p => p.name).join(', ')}… all close-ish.` : "Honestly? I just walk until I find something."; },
-    o: [0, 1, 2].map(k => ({ t: 'go', l: cc => cc.pl[k] ? `Mark ${cc.pl[k].name} · ${cc.pl[k].m} m` : '', need: cc => !!cc.pl[k], tag: 'Map', fx: cc => { const p = cc.pl[k]; api.mark({ x: p.x, y: p.y, label: p.name }); toast(`📍 ${p.name} marked on your map.`, 2200); sfx('quest'); }, go: back }))
+  const dirs = back => ({ s: cc => { cc.pl = api.places().filter(p => p.m);
+      if (tale()) {
+        cc.pl = cc.pl.slice(0, 3);
+        return cc.pl.length ? 'Let me mark your map. Which way are you headed?' : 'I haven’t walked this stretch myself.';
+      }
+      cc.pl = cc.pl.sort(() => Math.random() - 0.5).slice(0, 3); return cc.pl.length ? `Depends what you need. ${cc.pl.map(p => p.name).join(', ')}… all close-ish.` : "Honestly? I just walk until I find something."; },
+    o: [0, 1, 2].map(k => ({ t: 'go', l: cc => cc.pl[k] ? `Mark ${cc.pl[k].name} · ${cc.pl[k].m} m` : '', need: cc => !!cc.pl[k], tag: 'Map', fx: cc => { const p = cc.pl[k]; api.mark({ x: p.x, y: p.y, label: p.name }); toast(`${tale() ? "" : "📍 "}${p.name} marked on your map.`, 2200); sfx('quest'); }, go: back }))
       .concat([{ t: 'warm', l: 'Never mind, thanks.', go: back }]) });
   const reward = (k, v, msg) => () => { if (k === 'coin') P.inv.coin = (P.inv.coin || 0) + v; else P.inv[k] = (P.inv[k] || 0) + v; api.inv(); sfx('chest'); toast(msg, 3000); };
   /* ---------- the pavement tree: built from who they are and how their day is going ---------- */
@@ -293,6 +308,112 @@ export function initConvo(api) {
       _hub: c => hub(n, [{ t: 'warm', l: 'How are you holding up?', b: 3, go: 'fine' }]),
       fine: { s: "Better for being asked. Thank you.", o: [back] },
     }),
+  };
+  /* ---------- the campaign's camp folk: the same flags, bond gates and rewards, told on the Aetheris road ---------- */
+  const leave = { t: 'bye', l: 'I’ll let you work.', go: null, end: 'Safe travels.' };
+  const ask = (l, go, more) => ({ t: 'ask', l, go, ...more });
+  const warm = (l, go, b, more) => ({ t: 'warm', l, go, b, ...more });
+  const cool = (l, go, b, more) => ({ t: 'cool', l, go, b, ...more });
+  const check = (t, l, chk, bY, bN, ok, no, more) => ({ t, l, chk, bY, bN, ok, no, ...more });
+  const then = s => ({ s, o: [back] });
+  const gift = (s, k, v, msg) => ({ s, o: [back], give: reward(k, v, msg) });
+  const lesson = xp => () => gainXP(xp);
+  const known = c => pts() >= 30 && !c.f.f[c.id + '1'];
+  const later = (first, second) => c => c.f.f[first] && pts() >= 55 && !c.f.f[second];
+  const camp = (first, hi, menu, nodes) => () => {
+    const o = [...menu, ask('Any word from the road?', 'news'), ask('Can you show me the way?', 'dirs'), leave];
+    return { start: c => c.first ? 'first' : 'hi', first: { s: first, o }, hi: { s: hi, o }, hub: { s: 'What else?', o },
+      news: { s: () => pick([
+        'The hunters have been seen in broad daylight. Don’t wait for dusk to start watching the road.',
+        'The monsters come out after dark. If you’re hurt, find a bed and rest till morning.',
+        'See the lamps along the trail? Follow them in the mist. It’s easy to miss a turn.'
+      ]), o: [warm('I’ll remember that.', 'hub', 2), back] },
+      dirs: dirs('hub'), ...nodes };
+  };
+  const CAMP = {
+    ilsa: camp('You came back. Good. Ask what you need.', 'Sit a moment. The lamps can wait that long.',
+      [ask('Tell me about the lamps.', 'reg'), ask('What about you?', 'you'), ask('About that blank line…', 'arc2', { need: later('ilsa1', 'ilsa2') })], {
+        reg: { s: 'I write down who walks out and who walks back. What do you remember of your first night?', o: [
+          warm('A voice. Rain.', 'regW', 4), cool('Not much.', 'regC', 1), check('fun', 'I remember being very handsome.', 0.4, 6, -2, 'regJY', 'regJN')] },
+        regW: then('Hold on to that. One small thing can bring the rest with it.'),
+        regC: then('Then we start from today. That counts too.'),
+        regJY: then('Ha. Do not tell anyone you made me laugh at this desk.'),
+        regJN: then('I will leave that out of the record.'),
+        you: { s: 'I tend the lamps and keep the count.', o: [ask('There is more to you than that.', 'arc1', { need: known }), warm('That sounds lonely.', 'lonely', 3), back] },
+        lonely: then('Some nights. Fewer, when someone stops to ask.'),
+        arc1: { s: 'The first line of my book is blank. I think the missing name was mine.', o: [
+          warm('Then we find it together.', 'arc1b', 8, { once: 'ilsa1', fx: reward('essence', 2, 'Ilsa trusts you with the blank line. +2 Essence') }), cool('Maybe some things rest.', 'arc1c', 2, { once: 'ilsa1' })] },
+        arc1b: then('Together. Take these, and remember that you offered.'),
+        arc1c: then('Perhaps. Thank you for not pushing.'),
+        arc2: { s: 'I found a faint mark on that line. The letter I, scraped away.', o: [
+          warm('You are still you.', 'arc2b', 8, { once: 'ilsa2', fx: reward('coin', 150, 'Ilsa gives you 150 mon she had put by.') }), check('fun', 'I is for Incredible.', 0.55, 8, 0, 'arc2j', 'arc2b', { once: 'ilsa2' })] },
+        arc2b: then('Still me. I needed to hear that.'),
+        arc2j: { s: 'You are impossible. Here, and do not argue.', o: [back], give: reward('coin', 150, 'Ilsa gives you 150 mon. “Don’t argue.”') },
+      }),
+    bram: camp('Still standing? Good. Mind the sawdust.', 'Measure twice, then once more.',
+      [ask('Any building advice?', 'build'), ask('What about you, Bram?', 'you'), warm('Any news from Hana?', 'deep', undefined, { need: later('bram1', 'bram2') })], {
+        build: { s: 'Walls are the easy part. The work is making someone want to sit inside them.', o: [
+          warm('How do you do that?', 'build2', 3), check('fun', 'Start by blaming the wood.', 0.6, 6, -1, 'buildY', 'buildN'), back] },
+        build2: { s: 'Light by a window. A chair that fits. Somewhere to hang a coat.', o: [warm('I’ll remember that.', 'hub', 2, { fx: lesson(10) })] },
+        buildY: then('Hah! You will make a carpenter yet.'), buildN: then('That one is mine. Get your own.'),
+        you: { s: 'Hands like bark and a back like an old gate.', o: [ask('Do you have family?', 'arc1', { need: known }), warm('The road is lucky to have you.', 'lucky', 3), back] },
+        lucky: then('Tell that to my knees.'),
+        arc1: { s: 'A daughter. Hana. We quarrelled over nothing and she went her own way. Her dollhouse is still on my bench.', o: [
+          warm('Have you written to her?', 'arc1b', 6, { once: 'bram1' }), cool('Some people don’t come back.', 'arc1c', -3, { once: 'bram1' })] },
+        arc1b: gift('Every week. I never send them. Maybe I should. Take some timber.', 'wood', 12, 'Bram gives you 12 wood.'),
+        arc1c: then('Aye. I still hope.'),
+        deep: { s: 'I sent one. She wrote back and asked if the dollhouse is still here.', o: [
+          warm('That’s wonderful, Bram.', 'deep2', 10, { once: 'bram2', fx: reward('stone', 15, 'A beaming Bram gives you 15 stone.') })] },
+        deep2: then('I am mending its roof tonight. Thank you.'),
+      }),
+    pell: camp('A customer, or nearly one. Come in.', 'Prices are fair, mostly. Talk is free.',
+      [ask('How is trade?', 'biz'), ask('What’s your story?', 'you')], {
+        biz: { s: 'Trade is good if you say it firmly enough.', o: [ask('Any advice?', 'tip'), check('fun', 'A discount would help trade.', 0.35, 5, -2, 'discY', 'discN'), back] },
+        tip: { s: 'Pack dry socks first. Sell what you can spare. Never carry what you won’t use.', o: [warm('Wise words.', 'hub', 2, { fx: lesson(8) })] },
+        discY: gift('No discount. A little something instead. Don’t tell the others.', 'coin', 25, 'Pell slips you 25 mon.'),
+        discN: then('Discounts are for people I have known longer than a cup of tea.'),
+        you: { s: 'I sell the rope you climb out with.', o: [ask('What did you do before?', 'arc1', { need: known }), back] },
+        arc1: { s: 'I walked the deep road with friends. I came back alone and opened a stall.', o: [
+          warm('I’m sorry, Pell.', 'arc1b', 6, { once: 'pell1' }), ask('Would you go back?', 'arc1c', { b: 2, once: 'pell1' })] },
+        arc1b: gift('Then take these, and come back from farther than I did.', 'tonic', 2, 'Pell gives you 2 tonics.'),
+        arc1c: then('If someone I trusted asked me. Ask again when you are stronger.'),
+      }),
+    kaji: camp('Questions first or straps first? Questions, then.', 'Still on your feet. Good.',
+      [ask('What should I watch for out there?', 'gang'), ask('Who are you, really?', 'you')], {
+        gang: { s: 'Packs test the slowest step. They circle before they rush.', o: [ask('How do I answer that?', 'gang2'), check('cool', 'They don’t scare me.', 0.5, 5, -2, 'brave', 'reckless'), back] },
+        gang2: { s: 'Keep a wall behind you and wait for the lunge.', o: [warm('Thanks, Kaji.', 'hub', 2, { fx: lesson(10) })] },
+        brave: then('Said steadily. You may do.'), reckless: then('I have mended the packs of people who said that.'),
+        you: { s: 'I stood a watch for years. Now I fit straps. Don’t make that face.', o: [ask('Why did you leave the watch?', 'arc1', { need: known }), check('fun', 'This is just my face.', 0.5, 5, -1, 'faceY', 'faceN'), back] },
+        faceY: then('Ha. Tell nobody I laughed.'), faceN: then('That is worse.'),
+        arc1: { s: 'I was told to look away from something. I didn’t, and it cost me the post.', o: [
+          warm('You did right.', 'arc1b', 7, { once: 'kaji1' }), cool('Was it worth it?', 'arc1c', 3, { once: 'kaji1' })] },
+        arc1b: { s: 'Some called it foolish. Here, for the road.', o: [back], give: api.ammo },
+        arc1c: { s: 'Yes, even on lean days. Here, for the road.', o: [back], give: api.ammo },
+      }),
+    mei: camp('Come in slowly. The hound bites only with affection.', 'The strays noticed you before I did.',
+      [ask('Tell me about the animals.', 'pets'), ask('What about you?', 'you')], {
+        pets: { s: 'Give one time and it will walk beside you.', o: [ask('Which is your favourite?', 'best'), warm('You really love them.', 'love', 3), back] },
+        best: then('Never ask that where they can hear.'), love: then('Very much. You’re one of the good ones too.'),
+        you: { s: 'I talk to animals all day and people when I must.', o: [ask('Who left that egg with you?', 'arc1', { need: known }), check('flirt', 'You’re good company.', 0.5, 6, -2, 'flY', 'flN'), back] },
+        flY: then('Oh. Thank you. I’ll be pink for an hour.'), flN: then('Is that about the hound?'),
+        arc1: { s: 'A silver-haired traveller asked me to keep it warm. She never came back.', o: [
+          warm('I can ask after her.', 'arc1b', 7, { once: 'mei1' }), ask('What was her name?', 'arc1c', { b: 3, once: 'mei1' })] },
+        arc1b: gift('You would? Take these for the road.', 'cooked', 3, 'Mei gives you 3 cooked meals.'),
+        arc1c: gift('Ada. She had very sad eyes.', 'cooked', 2, 'Mei gives you 2 cooked meals.'),
+      }),
+    nettle: camp('Sit. Eat. Talk if you must.', 'The bowl is hot. What else?',
+      [ask('Talk to me about cooking.', 'cook'), ask('Tell me about yourself.', 'you')], {
+        cook: { s: 'Time and attention. Hurry one and you waste both.', o: [ask('Teach me something.', 'teach'), check('fun', 'Burnt edges are the best part.', 0.45, 5, -3, 'onY', 'onN'), back] },
+        teach: { s: 'Watch the pan. Lift it the moment the edges turn gold.', o: [warm('Got it.', 'hub', 2, { fx: () => { api.skill('cook', 12); toast('Cooking skill up from Nettle’s lesson.', 2200); } })] },
+        onY: then('The salmon skin, perhaps. You win this once.'), onN: then('Out. No, sit back down.'),
+        you: { s: 'I feed whoever comes down the road and remember what they like.', o: [ask('What goes in the broth?', 'arc1', { need: known }), warm('That’s a lot of care in a bowl.', 'love', 4), back] },
+        love: then('It is mostly salt. But you’re not wrong.'),
+        arc1: { s: 'Bones, ginger, a burnt onion, and my mother’s kitchen. I’m no longer sure I remember it rightly.', o: [
+          warm('If it tastes like this, it was real.', 'arc1b', 8, { once: 'nettle1', fx: reward('cooked', 4, 'Nettle wraps 4 meals for you.') }), cool('Memory makes things up.', 'arc1c', -4, { once: 'nettle1' })] },
+        arc1b: then('Real enough. Take some with you.'), arc1c: then('Maybe. It still tastes like her.'),
+      }),
+    local: n => ({ start: () => 'hi', hi: { s: n.idle || 'Hello there.', o: [warm('How are you holding up?', 'fine', 3), leave] },
+      hub: { s: 'Anything else?', o: [warm('How are you holding up?', 'fine', 3), leave] }, fine: then('Better for being asked. Thank you.') }),
   };
   // the camp trees share one menu: fill it in once, lazily, for the person in front of you
   for (const k of Object.keys(NAMED)) { const f = NAMED[k]; NAMED[k] = n => { const T = f(n), H = T._hub(); for (const id of ['first', 'hi', 'hub']) if (T[id] && !T[id].o) T[id].o = H; return T; }; }

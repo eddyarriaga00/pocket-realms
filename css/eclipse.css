@@ -2571,14 +2571,34 @@ body.r3d.forestPath #hud #quest:has(.fieldSignal) {
 @media (pointer:coarse) and (max-width:720px) and (min-aspect-ratio: 61/100) and (max-aspect-ratio: 4/5),
        (pointer:coarse) and (max-height:720px) and (min-aspect-ratio: 5/4) and (max-aspect-ratio: 17/10) {
   :root { --menu-edge:max(var(--sr),min(84px,max(72px,17vmin))) }
-  /* The pack and profile share their scroll area beside the clock. */
-  body.r3d.storyHud #bag:is([data-tab="items"],[data-tab="status"]) {
+  /* A scroll can bring any tab's controls under the floating clock. */
+  body.r3d.storyHud #bag {
     & #tabbody {padding-right:calc(var(--menu-edge) + 6px);min-width:0}
-    & .fieldTabs {
-      margin-right:0;
-      @media (max-width:410px){display:grid;grid-template-columns:repeat(3,1fr)}
-    }
+    & .fieldTabs {margin-right:0}
     & .mhead {padding-right:calc(var(--menu-edge) + 6px)}
+    @media (max-width:410px) {
+      & .fieldTabs {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+      &:is([data-tab="arts"],[data-tab="items"]) .fieldTabs {grid-template-columns:repeat(3,minmax(0,1fr))}
+      & .fieldTabs button {min-width:0;overflow-wrap:anywhere}
+      &[data-tab="feats"] .fieldTabs button:first-child {grid-column:1/-1}
+    }
+  }
+  :root body.r3d.tale #talk.open, :root body.tale #fireside[open] {
+    zoom:1;left:var(--sl);right:var(--menu-edge);transform:none;margin-inline:auto;
+    width:min(500px,calc(100% - var(--sl) - var(--menu-edge) - 16px));
+    box-sizing:border-box;animation:none;
+  }
+  :root body.tale #fireside[open] {padding-inline:0}
+  :root body.r3d.tale #talk.open:has(.shop) {
+    grid-template-rows:auto auto minmax(64px,1fr) auto;
+    max-height:calc(var(--app-h) - var(--st) - var(--sb) - 32px);
+    & #talkText:empty {display:block;height:0;min-height:0;margin:0}
+    & #talkQuest.shop {grid-row:3;overflow:auto;touch-action:pan-y;overscroll-behavior:contain}
+    & #talkBtns {grid-row:4}
+    & .fieldTabs {position:sticky;top:0;z-index:1;background:#171218}
+    & .sgrid {grid-auto-rows:max-content}
+    & .sitem {min-height:48px}
+    overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain
   }
   /* Keep the status rail clear as the player rotates or scrolls from
      practice into a memory, the Field Guide or the private record. */
@@ -3171,6 +3191,11 @@ body:is(.cut,.scene,.menu-open,.sleeping,.bursting,.photo,.sparring) #hud .hudTo
       --voice-floor:110px;
       --voice-left:calc(var(--sl) + min(36vw,230px) + 20px);
       --voice-right:max(138px,calc(var(--sr) + 120px),calc(var(--menu-edge,0px) + 88px));
+      /* Stacked actions occupy 118px beside the Duo status strip, even
+         when the browser reports no safe inset. Leave a 6px gutter. */
+      &:not(.lefty):has(#useMore.on) {
+        --voice-right:max(142px,calc(var(--sr) + 132px),calc(var(--menu-edge,0px) + 124px));
+      }
       & #subs .line {padding:2px 4px;line-height:1.1}
       & #subs .line b {display:inline;margin-right:4px}
       &.lefty {
@@ -3184,8 +3209,8 @@ body:is(.cut,.scene,.menu-open,.sleeping,.bursting,.photo,.sparring) #hud .hudTo
         & #subs .line {padding-block:0;line-height:1.02}
         & #subs .line b {line-height:1}
         &.lefty {
-          --voice-floor:108px;--voice-left:calc(var(--sl) + 136px);
-          --voice-right:calc(var(--sr) + min(36vw,230px) + 14px);
+          --voice-floor:108px;--voice-left:calc(var(--sl) + 140px);
+          --voice-right:max(var(--sr) + min(36vw,230px) + 14px,var(--menu-edge,0px) + min(33vw,230px) + 8px);
         }
       }
     }
@@ -3563,3 +3588,90 @@ body.tale #sleepPhase {font-family:var(--book);color:var(--sheet-gold)}
 
 body.tale #jobbox .job>i svg {width:21px;height:21px;color:var(--sheet-gold)}
 body.tale:has(#chestbox.open) #subs {visibility:hidden}
+
+/* Friendship and conversation sheets: the journal's paper, serif and brass. */
+body.tale :is(#bondSheet,#cvSheet) {
+  background:linear-gradient(transparent 25%,#08070bd9);
+  padding:calc(var(--st,0px) + 8px) calc(var(--menu-edge,var(--sr,0px)) + 8px) calc(var(--sb,0px) + 8px) calc(var(--sl,0px) + 8px);
+}
+body.tale :is(.bdCard,.cvCard) {
+  box-sizing:border-box;margin:0;width:min(100%,460px);max-height:100%;min-height:0;
+  overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding:12px;
+  background:var(--sheet);border:1px solid var(--gold-line);border-radius:2px;
+  box-shadow:inset 0 0 0 3px #100d13,0 10px 34px #0009;color:#e9e3d8;font:400 16px/1.3 var(--book);
+}
+body.tale #bondSheet .bdCard {max-height:100%}
+/* Long lists scroll under the name and close button. */
+body.tale :is(.bdCard .eatsTop,.cvTop) {position:sticky;top:-12px;z-index:1;margin:-12px -4px 6px;padding:12px 4px 6px;background:#1e1820}
+body.tale .bdCard .eatsTop b,body.tale .cvWho b {font:500 19px/1.2 var(--caps);letter-spacing:.05em;color:#f3eee4}
+body.tale .bdCard .eatsTop small,body.tale .cvWho small {font:400 14px/1.3 var(--book);color:#cfc8bd;opacity:1}
+body.tale :is(.bdCard .eatsTop button,.cvTop button) {width:44px;height:44px;border-radius:0;background:none;border:1px solid var(--gold-line);color:#f3eee4}
+body.tale .cvFace {border-radius:1px;border:1px solid var(--gold-line);background:#312936}
+body.tale :is(.bdBar span,.cvBar) {border-radius:0;background:#e9e3d81f}
+body.tale :is(.bdBar s,.cvBar s) {border-radius:0;background:var(--sheet-gold)}
+body.tale .bdBar em {font:600 12px var(--caps);color:var(--sheet-gold)}
+body.tale :is(.bdSay,.cvThem) {background:none;border:0;border-left:2px solid var(--sheet-gold);border-radius:0;padding:6px 10px;font:400 17px/1.35 var(--book);color:#f3eee4}
+body.tale :is(.cvThem,.bdSay) b {color:var(--sheet-gold);font:700 12px/1.5 var(--caps);letter-spacing:.1em}
+body.tale .cvThem p {font:400 17px/1.35 var(--book)}
+body.tale .cvMe span {border-radius:1px;background:#e9e3d80f;border:1px solid #dcb67d55;box-shadow:none;font:italic 16px/1.3 var(--book);color:#f3e7da}
+body.tale .cvRes.ok {color:#e9cc9b}
+body.tale .cvRes.no {color:#ff9d98}
+body.tale :is(.bdActs button,.cvOpts button) {
+  min-height:48px;border-radius:1px;background:#e9e3d80a;border:1px solid #dcb67d55;color:#f3e7da;
+  font:600 16px/1.25 var(--book);
+}
+body.tale :is(.bdActs button,.cvOpts button):active {background:#57394b}
+body.tale .bdActs button {grid-template-columns:minmax(0,1fr)}
+body.tale :is(.bdActs,.cvOpts) i {display:none}
+body.tale .bdActs b {font:600 16px/1.2 var(--book)}
+body.tale .bdActs small {font:400 14px/1.25 var(--book);color:#cfc8bd}
+body.tale .bdActs button.lock {opacity:.6}
+body.tale .cvOpts em {border-radius:0;color:var(--sheet-gold);font:600 12px var(--caps)}
+body.tale #bondSheet .lfNote {font:italic 14px/1.35 var(--book);color:#cfc8bd;opacity:1}
+body.tale :is(#bondSheet,#cvSheet) button:focus-visible {outline:2px solid #f5cf98;outline-offset:-3px}
+@media (orientation:landscape) and (max-height:520px) {
+  body.tale :is(.bdCard,.cvCard) {width:min(100%,720px)}
+  body.tale .bdActs {grid-template-columns:repeat(3,minmax(0,1fr))}
+  body.tale .cvOpts {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+/* The speaker, shop and reply list use the same safe column. Let one
+   sheet scroll, even with long quest offers and larger type. */
+:root body.r3d.tale #talk.open:not(:has(.shop)) {
+  background:linear-gradient(#110e15fa,#100d13f7);
+}
+body.r3d.tale:not(.scene) #talk #talkQuest:not(.shop,.courtNote) :is(span,small) {
+  font:400 15px/1.25 var(--book);color:#dfd5c7;flex-wrap:wrap;
+}
+body.r3d.tale #talk #talkBtns button {min-width:0;overflow-wrap:anywhere;white-space:normal;height:auto}
+body.r3d.tale #talk #talkQuest.shop .sitem {grid-template-columns:auto minmax(0,1fr) auto;height:auto}
+body.r3d.tale:has(#talk.open) #hud #noticeStack,
+body.r3d.tale:not(.scene):has(#talk.open) #hud,
+body.r3d.tale:has(#bondSheet.open,#cvSheet.open) #hud {visibility:hidden}
+body.r3d.tale #talk #talkQuest.shop > :is(small,i) {color:#e7c994;font:500 13px/1.25 var(--caps)}
+body.r3d.tale #talk #talkQuest.shop {scroll-padding-top:52px}
+body.tale :is(.bdCard,.cvCard) {overflow-wrap:anywhere}
+body.tale.largeText :is(.cvThem p,.cvOpts button,.bdActs b,.bdSay) {font-size:19px}
+body.tale.largeText :is(.cvWho small,.bdActs small,.bdCard .eatsTop small) {font-size:16px}
+body.tale .cvWho small {white-space:normal}
+body.tale .bdActs button {grid-template-rows:auto 1fr}
+body.tale .bdActs small {align-self:start}
+
+/* Skill slots keep their elemental marks, with the same brass edging as
+   the Gear tray. Long key names can wrap in the controls index. */
+body.r3d.storyHud #bag {
+  & .loadout {grid-template-columns:repeat(3,minmax(0,1fr))}
+  & .lslot {min-width:0;overflow-wrap:anywhere;padding-top:17px}
+  & .orb {box-shadow:none;text-shadow:none;border:1px solid var(--gold-line);background:#100d15;border-radius:2px}
+  & .lslot b,& .acard h4 {font:600 16px/1.14 var(--book);color:var(--bone)}
+  & .acard h4 small {font:600 11px/1.3 var(--caps);color:var(--sheet-gold)}
+  & .acard p,& .keys {font:400 15px/1.28 var(--book);color:#dfd5c7}
+  & .keys td:first-child {color:var(--sheet-gold);white-space:normal}
+  & .keys td {border-color:var(--gold-line)}
+  & .binds {grid-template-columns:repeat(auto-fit,minmax(min(100%,154px),1fr));gap:6px}
+  & .bind {min-height:44px;padding:6px 9px;font:500 16px/1.2 var(--book);color:var(--bone);
+    background:#e9e3d809;border:1px solid var(--line);border-radius:0;overflow-wrap:anywhere}
+  & .bind kbd {font:600 13px/1.2 var(--book);border:1px solid var(--gold-line);border-radius:1px;color:var(--sheet-gold)}
+  & .bind.wait,& .bind.custom kbd {border-color:var(--rose);color:var(--rose);animation:none}
+}
+body.r3d.storyHud.largeText #bag :is(.keys,.bind,.lslot b,.acard p) {font-size:17px}

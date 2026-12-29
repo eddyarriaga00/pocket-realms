@@ -1,4 +1,5 @@
 // Resume a legacy first-term save with three competing interactions and the full ability bar.
+const checkGear = require('./gear-reach.cjs');
 const { webkit } = require('playwright'),
   assert = require('node:assert/strict');
 (async () => {
@@ -105,9 +106,10 @@ const { webkit } = require('playwright'),
       await p.screenshot();
       await p.waitForTimeout(450);
       if (width === 594) {
-        // The tray holds the whole loadout without scrolling.
+        // Swipe the strip to reach the last weapon before equipping it.
         await p.tap('#bKit');
         assert.equal(await p.locator('#hbW [data-wep]').filter({visible:true}).count(),6);
+        assert.deepEqual(await p.evaluate(checkGear), []);
         await p.tap('#hbW [data-wep=nova]');
         await p.waitForFunction(()=>__game.P.wep==='nova');
       }
@@ -138,22 +140,17 @@ const { webkit } = require('playwright'),
         await p.evaluate((left) => setHand(left), left);
         await p.waitForTimeout(270);
         await p.tap('#bKit');
-        const unreachable = await p.evaluate(() => {
-          const tiles = [...document.querySelectorAll('#hotbar button')].filter(t => t.getClientRects().length);
-          const bad = tiles.filter(t => {
-            const r = t.getBoundingClientRect();
-            return r.width < 44 || r.height < 44 || r.left < -0.5 || r.right > innerWidth + 0.5 ||
-              r.top < 0 || r.bottom > innerHeight + 0.5 ||
-              !t.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
-          }).map(t => t.id || t.dataset.wep);
-          return tiles.length === 10 ? bad : ['tiles ' + tiles.length, ...bad];
-        });
-        assert.deepEqual(unreachable, [], 'open tray ' + [width, height, left]);
+        assert.deepEqual(await p.locator('#hbW [data-wep]').evaluateAll(tiles => tiles.map(t => t.dataset.wep)),
+          ['blade','twin','bow','charm','luna','nova']);
+        for (const id of ['bBag','bCraft','bStow','bEat','bTonic'])
+          assert.ok(await p.isVisible('#'+id),id);
+        assert.deepEqual(await p.evaluate(checkGear), [], 'open tray ' + [width, height, left]);
         await p.tap('#bKit');
         for (const focus of [false, true]) {
           await p.waitForTimeout(270);
           const result = await p.evaluate(async () => {
-            document.querySelector('#subs').innerHTML='<div class="line in"><b>Bram</b> The register is full. Find me at the shop first.</div>';
+            if (/\bF1\b/.test(document.querySelector('#clock').textContent)) throw Error('Legacy floor label on campus');
+            document.querySelector('#subs').innerHTML='<div class="line in"><b>Bram</b> The beams are ready. Meet me at the bridge first.</div>';
             await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())));
             const elems = [
               ...document.querySelectorAll(

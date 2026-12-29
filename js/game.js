@@ -7472,7 +7472,10 @@ for (const [floor, residents] of Object.entries(NPC_DEFS)) for (const n of resid
 }
 const roadOrders=Object.entries(roadTraders).map(([from,{order}])=>Object.assign(order,{from,floor:1}));
 const questById = new Map([...STORY, ...requests,...roadOrders].map(q => [q.id, q]));
-const contact = id => cast.get(id).name + (exploringEclipse()?'':' · F' + cast.get(id).floor);
+const contact = id => {
+  const n=cast.get(id);
+  return n.name + (exploringEclipse() || (inTale() && n.floor===FLOOR) ? '' : ' · F' + n.floor);
+};
 function describeRequest(q) {
   if (!q.ask) return;
   if (q.counter) q.cnt = () => Math.floor(P.stats[q.counter] || 0);
@@ -7683,7 +7686,7 @@ function renderTalk() {
   if (other) actions.insertAdjacentHTML('beforeend', `<button data-talk="switch">${questState(other) === 'ready' ? '✓ ' : ''}${other.ch ? 'Main story' : 'Side quest'}</button>`);
   for (const x of interviews(n)) actions.insertAdjacentHTML('beforeend', `<button data-talk="ask" data-request="${x.id}">Ask · ${x.title}</button>`);
   if (n.shop) $('#talkBtns').insertAdjacentHTML(cine?.register?'beforeend':'afterbegin',
-    cine?.register?'<button data-talk="shop">Trade</button>':'<button data-talk="shop">🛒 Trade</button>');
+    '<button data-talk="shop">'+(classic&&!cine?.register?'🛒 ':'')+'Trade</button>');
   if(trader){
     if(r3&&!ROOM.inside&&(n.id==='ilsa'||n.id==='bram'))
       actions.insertAdjacentHTML('beforeend','<button data-talk="practice">'+(n.id==='ilsa'?'Coach the students':'Coach the blade trial')+'</button>');
@@ -7708,9 +7711,9 @@ function renderTalk() {
     actions.insertAdjacentHTML('beforeend','<button data-talk="memory">Ask about Elias</button>');
     return;
   }
-  if (BOND && (!cine || !other)) $('#talkBtns').insertAdjacentHTML('afterbegin', '<button data-talk="social">💗 Socialize</button>');
-  if (!inTale() && (!cine || !other) && echoReply(n.id, P.stats.echoEnd)) $('#talkBtns').insertAdjacentHTML('beforeend', '<button data-talk="echo">♫ Ask about Yui</button>');
-  if (CV && (!cine || !other)) $('#talkBtns').insertAdjacentHTML('afterbegin', '<button data-talk="convo">💬 Talk</button>');
+  if (BOND && (!cine || !other)) $('#talkBtns').insertAdjacentHTML('afterbegin', '<button data-talk="social">'+(inTale()?'Spend time together':'💗 Socialize')+'</button>');
+  if (!inTale() && (!cine || !other) && echoReply(n.id, P.stats.echoEnd)) $('#talkBtns').insertAdjacentHTML('beforeend', '<button data-talk="echo">'+(classic?'♫ ':'')+'Ask about Yui</button>');
+  if (CV && (!cine || !other))$('#talkBtns').insertAdjacentHTML('afterbegin', '<button data-talk="convo">'+(inTale()?'Ask about their life':'💬 Talk')+'</button>');
   if (cine) cineShow();
 }
 /* ---------- standing with the camp: earned by helping, spent on nothing. Each rank knocks 5% off shop prices ---------- */
@@ -7894,7 +7897,7 @@ function renderShop(n) {
 $('#talk').addEventListener('click', e => {
   if (!talkNpc) return;
   const trade = e.target.closest('[data-view="trade"]');
-  if (trade) { tradePage = trade.dataset.value; talkKey = ''; renderTalk(); return; }
+  if (trade) { tradePage = trade.dataset.value; talkKey = ''; renderTalk(); $('#talkQuest').scrollTop = 0; return; }
   const buy = e.target.closest('[data-buy]'), sell = e.target.closest('[data-sell]'), back = e.target.closest('[data-back]');
   if (back && shopOn && talkNpc.shop) { const buyback=recentSales(talkNpc); const k = back.dataset.back, i = buyback.lastIndexOf(k); if (i < 0) return; if ((P.inv.coin || 0) < SELL[k]) { toast('Not enough coins.'); sfx('deny'); return; }
     buyback.splice(i, 1); P.inv.coin -= SELL[k]; P.stats.sold = Math.max(0, (P.stats.sold || 0) - SELL[k]); P.inv[k] = (P.inv[k] || 0) + 1; sfx('pickup'); toast(`Bought back: ${ITEM_NAMES[k]}.`); renderInv(); renderTalk(); save(); return; }
@@ -8695,15 +8698,15 @@ const MENU = {
       ${touchUI ? '' : tg('plock', SET.plock !== false, 'Mouse look', 'Click the world to steer the view with the mouse; click swings, right-click dashes. Esc frees the cursor')}
       <div class="sec" data-pane="account">Pocket Realms</div>
       <div class="setting"><div><b>Account</b><small>Character saves stay on this device</small></div><button class="fieldAction" data-pocket-account>${accountLabel()}</button></div>
-      ${inTale()?'<div class="sec">Titles <em>Choose under Character</em></div>':`<div class="sec">Title <em>shown by your name</em></div><div class="titles">${TITLES.map(([n, ok]) => `<button class="chip ${(P.stats.title || '') === n ? 'on' : ''}" data-title="${n}" ${ok() ? '' : 'disabled'}>${n || 'None'}</button>`).join('')}</div>`}
+      ${inTale()?'<div class="sec">Titles <em>Choose in Profile</em></div>':`<div class="sec">Title <em>shown by your name</em></div><div class="titles">${TITLES.map(([n, ok]) => `<button class="chip ${(P.stats.title || '') === n ? 'on' : ''}" data-title="${n}" ${ok() ? '' : 'disabled'}>${n || 'None'}</button>`).join('')}</div>`}
       <div class="sec">Game</div>
       <div class="setting"><div><b>Slot 0${SLOT} · Day ${clock.day}</b><small role="status" id="saveState">${esc(currentSaveLabel())}</small></div><button class="fieldAction" data-checkpoint>Save now</button></div>
       <div class="sysrow"><button class="btn blue" data-act="title">Back to title</button><button class="btn red" data-act="wipe">${wipeArm ? 'Tap again to delete' : 'Delete character'}</button></div>
     </div><div>
       <div class="sec">Controls <em>touch · keyboard · controller</em></div>
-      <table class="keys"><tr><td>Move</td><td>drag the stick side · WASD · left stick</td></tr><tr><td>Sprint</td><td>stick to the rim · hold Shift · hold B</td></tr>${r3 ? '<tr><td>Look around</td><td>drag the other side · mouse (click to lock) · right stick · , and .</td></tr><tr><td>Zoom</td><td>pinch · mouse wheel</td></tr><tr><td>Camera behind you</td><td>double-tap the look side · V · middle click</td></tr>' : ''}<tr><td>Attack</td><td>big round button, tap or hold · Space · click (mouse look) · A</td></tr><tr><td>Dash</td><td>Dash button (goes where the stick points) · Shift · right-click · B</td></tr><tr><td>Jump</td><td>Jump button · X</td></tr><tr><td>Sprint</td><td>Sprint button (on until you stop) · hold Shift</td></tr>
-        <tr><td>Skills</td><td>the arc of three · 1 2 3 · LB RB LT</td></tr><tr><td>Burst</td><td>the pink ring, when full · Q · Y</td></tr><tr><td>Talk / open / enter</td><td>the action button that pops up · E · X</td></tr><tr><td>Eat</td><td>quick slot · E with nothing near</td></tr>
-${inTale()?`<tr><td>Journal and pack</td><td>Pause under the minimap · P</td></tr><tr><td>Map</td><td>Tap the minimap · M</td></tr>`:`        <tr><td>Red tonic</td><td>quick slot · H · RT</td></tr><tr><td>Ride</td><td>Phone → Garage · R · L3</td></tr><tr><td>Wave / social</td><td>tap a player · T · R3</td></tr>
+      <table class="keys"><tr><td>Move</td><td>drag the stick side · WASD · left stick</td></tr>${r3 ? '<tr><td>Look around</td><td>drag the other side · mouse (click to lock) · right stick · , and .</td></tr><tr><td>Zoom</td><td>pinch · mouse wheel</td></tr><tr><td>Camera behind you</td><td>double-tap the look side · V · middle click</td></tr>' : ''}<tr><td>Attack</td><td>big round button, tap or hold · Space · click (mouse look) · A</td></tr><tr><td>Dash</td><td>Dash button (goes where the stick points) · Shift · right-click · B</td></tr><tr><td>Jump</td><td>Jump button · X</td></tr><tr><td>Sprint</td><td>Tap Sprint, push the stick to the rim if enabled, or hold Shift or B</td></tr>
+        <tr><td>Skills</td><td>the three skill buttons · 1 2 3 · LB RB LT</td></tr><tr><td>Burst</td><td>the lightning button when charged · Q · Y</td></tr><tr><td>Talk / open / enter</td><td>tap the action beside the character or object · E · X</td></tr>
+${inTale()?`<tr><td>Gear</td><td>Open Gear to change weapons, eat or drink a tonic. Choose Bag for the full backpack or Craft for recipes.</td></tr><tr><td>Journal</td><td>Open Pause beside the minimap · P</td></tr><tr><td>Map</td><td>Tap the minimap · M</td></tr>`:`        <tr><td>Eat</td><td>quick slot · E with nothing near</td></tr><tr><td>Red tonic</td><td>quick slot · H · RT</td></tr><tr><td>Ride</td><td>Phone → Garage · R · L3</td></tr><tr><td>Wave / social</td><td>tap a player · T · R3</td></tr>
         <tr><td>Phone</td><td>button under the minimap · P</td></tr><tr><td>Elemental Sight</td><td>press and hold the minimap · hold V</td></tr><tr><td>Build mode</td><td>Phone → Build · F</td></tr><tr><td>Chat</td><td>Phone → Chat · Enter</td></tr><tr><td>Backpack · Map</td><td>Phone · minimap · B · M · Start · Back</td></tr>`}</table>
       <div class="sec">Key bindings <em>tap one, then press a key</em></div>
       <div class="binds">${BINDS.map(([k, n, d]) => { const c = (SET.binds || {})[k] || d; return `<button class="bind ${bindWait === k ? 'wait' : ''} ${c !== d ? 'custom' : ''}" data-bind="${k}"><span>${inTale()&&k==='phone'?'Pause menu':n}</span><kbd>${bindWait === k ? 'press a key…' : keyName(c)}</kbd></button>`; }).join('')}</div>${Object.keys(SET.binds || {}).length ? '<div class="titles" style="margin-top:6px"><button class="chip" data-bindreset>Reset keys</button></div>' : ''}
@@ -8712,8 +8715,8 @@ ${inTale()?`<tr><td>Journal and pack</td><td>Pause under the minimap · P</td></
         ${inTale()?`<details open><summary>On this journey</summary>${fieldAdvice()}</details>${guideRecap(P.stats.lostForest)}
         <details><summary>The walk home</summary><p>The Story page remembers your next landmark. Between scenes you can walk away, take an errand and earn experience. Return to the marked place and choose Resume story.</p></details>
         <details><summary>Life along the road</summary><p>Open Tasks and mark a resident’s trail. Keep a promise and someone farther down the road will leave extra supplies for you. Check Stores I know to see what’s ready. You can collect once a day at each door.</p><p>Stop beside a traveler to hear news. Ask the people at the shrine about Elias. Their memories and your notes from the eight shore landmarks stay in Story.</p></details>
-        <details><summary>Field recipes and camp</summary><p>While exploring, open Craft from the pause menu. Tap an ingredient to see where it comes from. Pin a recipe to keep its missing materials in Tasks. Packed shelters stay in Backpack → Kit until you place them.</p></details>
-        <details><summary>Skills and supplies</summary><p>Making supplies earns crafting practice and character XP. Spend level points in Character and equip learned sword arts in Skills. A bandage from your kit restores up to 40 HP.</p></details>`:`        <details><summary>🔥 Staying alive</summary><p>Empty Food or Warmth drains HP after an 8-second warning outdoors. Safe zones and shelter protect you from this damage. Eat with the food button. Stand near a fire to warm up, and feed it wood before night. The cold bites twice as hard in a blizzard. If defeated, you wake at your bed or the shrine and can walk back to your grave for what you dropped.</p></details>
+        <details><summary>Field recipes and camp</summary><p>Open Gear and choose Craft. Tap an ingredient to see where it comes from. Pin a recipe to keep its missing materials in Tasks. Packed shelters stay in Backpack → Kit until you place them.</p></details>
+        <details><summary>Skills and supplies</summary><p>Making supplies earns crafting practice and character XP. Spend level points in Profile → Growth and equip learned sword arts in Skills. A bandage from your kit restores up to 40 HP.</p></details>`:`        <details><summary>🔥 Staying alive</summary><p>Empty Food or Warmth drains HP after an 8-second warning outdoors. Safe zones and shelter protect you from this damage. Eat with the food button. Stand near a fire to warm up, and feed it wood before night. The cold bites twice as hard in a blizzard. If defeated, you wake at your bed or the shrine and can walk back to your grave for what you dropped.</p></details>
         <details><summary>⚒ Building</summary><p>Open Build on your phone (F) and pick a group with the tabs (R cycles them). Tap a tile to place a piece, or press X to remove one. Q picks up the piece you point at. Walls, doors, floors, paths, furniture, chests and garden plots all save with your base. Paths make you walk faster, plots grow food in the rain, and a bed sets where you wake.</p></details>
         <details><summary>👥 Parties and wanderers</summary><p>The wanderers here are simulated players. Tap one (or press T) to wave, trade an item, invite them to a party of three, or challenge them to a duel. Party members share XP, fight beside you and can lift you back up if you fall near them.</p></details>
         <details><summary>📜 Quests and the story</summary><p>Locals with a ! over their heads have work. New heroes follow Eclipse through the Lost Forest. Rest at the cottage to grow up. Live with the Arlens and earn a place at Aetheris to unlock city travel. Your next chapter appears under Status. Pick 📍 Track on a quest to make the arrow lead you to it. The job board by the shrine refills with small tasks for cash and Agency standing.</p></details>
@@ -11650,7 +11653,10 @@ function hud(dt) {
     const inside = indoor||home ? 0.12 : 1;
     ambience(Math.min(1, wet / 9 + (patter?0:(clock.intensity || 0) * .48)) * inside, (FLOOR === 2 ? 0.25 : 0.24 + (clock.wind || 1)*.14 + (clock.blizzard ? 0.55 : 0) + (clock.night ? 0.1 : 0)) * inside,fire); }
   const remaining=sunset(clock.lightSeason)-clock.t, toNight=remaining*dayLength();
-  const zone = warded() && !RMPG.on ? '<strong style="color:#6bffca">◆ SAFE</strong>' : 'F' + FLOOR;
+  const campus = inTale() && P.stats.lostForest.college && FLOOR === 1;
+  const zone = warded() && !RMPG.on
+    ? (campus ? '<strong style="color:var(--sheet-gold)">◆ Safe</strong>' : '<strong style="color:#6bffca">◆ SAFE</strong>')
+    : campus ? ageLabel(P.stats.lostForest) : 'F' + FLOOR;
   hudMarkup($('#clock'),exploringEclipse()?(rivals.label()||ageLabel(P.stats.lostForest)+' · Day '+clock.day):onForestPath()?(childActive()&&childBeat()?.asElias?'':(inWard(P.stats.lostForest)?'Aozora':'Lost Forest')+' · ')+(childActive()?(childBeat()?.asElias?'Elias · Seven years earlier'+(childBeat().chapterDay?' · Day '+childBeat().chapterDay:''):'Age '+(childBeat()?.age||7)):'Age '+P.stats.lostForest.age):remaining>0&&remaining<.14 ? `<b class="warn">☾ Night in ${Math.ceil(toNight)}s</b><span>${zone}</span>` : `<b>${gameTime()}</b><span>${clock.night ? '☾' : '☀'} Day ${clock.day}</span><span>${zone}</span>`);
   if(compactProgress){
     const meter=$('#fieldProgress');
@@ -12281,7 +12287,7 @@ const HOME = initHome({ P, T, sfx, toast, float, save, banner, cut: cutPlay, hou
   ticker: () => Object.entries((P.stats.stk && P.stats.stk.p) || {}).map(([k, v]) => `<span>${k} <b>$${(+v).toFixed(2)}</b></span>`).join('') });
 LIFE = initLife({ P, sfx, toast, float, burst, save, DISHES, renderInv, chairs: () => HOME.chair(), shower: () => HOME.showerAt(),
   onOpen: () => { closePhone(); closeTalk(); HOME.close(); EATS.close(); KON.close(); }, onCooked: (id, q) => { if (q === 2) FEED.event('cook', id); SK.gain('cook', 12 + q * 10); }, skillsHTML: () => (SK ? SK.html() : '') + (BOND ? BOND.html() : ''), cookLvl: () => SK ? SK.lvl('cook') : 0 });
-BOND = initBonds({ P, sfx, toast, float, save, gainXP, skill: (k, n) => SK.gain(k, n), lvl: () => SK.lvl('charm'), mood: () => LIFE.mood(), life: () => LIFE, day: () => clock.day,
+BOND = initBonds({ tale: () => inTale(), role: n => traderRole(n), P, sfx, toast, float, save, gainXP, skill: (k, n) => SK.gain(k, n), lvl: () => SK.lvl('charm'), mood: () => LIFE.mood(), life: () => LIFE, day: () => clock.day,
   food: use => { const k = EAT_ORDER.find(k => P.inv[k] > 0); if (k && use) { P.inv[k]--; renderInv(); } return !!k; }, passHour: () => { passHours(1); },
   onOpen: () => { closeTalk(); closePhone(); }, onLevel: (n, lv) => FEED.event && FEED.event('bond', n.name + '|' + lv), onNum: n => TX && TX.first(n) });
 TX = initTexts({ chatter: () => SET.chatter, P, T, sfx, toast, save, gainXP, day: () => clock.day, hour: () => ((clock.t + 0.25) % 1) * 24, abs: () => (clock.day + clock.t) * 24, floor: () => FLOOR,
@@ -12311,11 +12317,11 @@ const BRAWL = initBrawl({ P, T, warded, sfx, toast, float, burst, shake, stop, s
         if(s)registerContact(s,'hit');
       }
     },cut:cutPlay } });
-CV = initConvo({ P, T, sfx, toast, float, save, gainXP, bond: BOND, lvl: () => SK.lvl('charm'), mood: () => LIFE.mood(), day: () => clock.day, skill: (k, n) => SK.gain(k, n),
+CV = initConvo({ tale: () => inTale(), role: n => traderRole(n), P, T, sfx, toast, float, save, gainXP, bond: BOND, lvl: () => SK.lvl('charm'), mood: () => LIFE.mood(), day: () => clock.day, skill: (k, n) => SK.gain(k, n),
   inv: () => renderInv(), places: () => gpsPlaces(), place: s => gpsPlaces().find(p => p.name.includes(s)), mark: m => { setMark(m); mapRoute(1); },
   portrait: (cv, c) => face(cv, c.kind === 'npc' ? (c.who.look || {}) : c.w.look, c.kind === 'npc' ? { bust: 1, extra: npcX(c.who) } : { bust: 1 }),
   onOpen: () => { closeTalk(); closePhone(); if (BOND) BOND.close(); },
-  ammo: () => { const o = WS().own.find(k => WEP[k] && WEP[k].box); if (o) { WS().res[o] = (WS().res[o] || 0) + WEP[o].box[0] * 2; toast(`🎯 Kaji hands you two boxes of ${WEP[o].name} rounds.`, 3000); } else { P.inv.coin = (P.inv.coin || 0) + 60; renderInv(); toast('🎯 "No gun? Then put this toward one." Kaji gives you $60.', 3000); } sfx('chest'); },
+  ammo: () => { const o = !inTale() && WS().own.find(k => WEP[k] && WEP[k].box); if (o) { WS().res[o] = (WS().res[o] || 0) + WEP[o].box[0] * 2; toast(`${inTale()?'':'🎯 '}Kaji hands you two boxes of ${WEP[o].name} rounds.`, 3000); } else { P.inv.coin = (P.inv.coin || 0) + 60; renderInv(); toast(inTale()?'Kaji counts 60 mon into your hand.':'🎯 "No gun? Then put this toward one." Kaji gives you $60.', 3000); } sfx('chest'); },
   hang: who => { LIFE.fun(25); LIFE.nrg(-8); passHours(1); gainXP(15); SK.gain('charm', 8); toast(`☕ An hour over coffee with ${who.name}. Fun +25.`, 2600); },
   busyFight: () => BRAWL.gang, fight: c => { const w = c.w; if (!w) return; const ok = BRAWL.pick(w.x * T, w.z * T, c.who.name, w.look, c.who.ak === 'punk'); if (ok) { w.hide = 1; w.talk = 0; setTimeout(() => { w.hide = 0; }, 120000); } } });
 document.body.insertAdjacentHTML('beforeend', '<div id="styleBox" aria-hidden="true"><b></b><small>HITS</small><i></i></div><div id="skateBox" aria-hidden="true"><b></b><small></small><i></i></div>');
