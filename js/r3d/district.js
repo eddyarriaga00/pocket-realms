@@ -432,6 +432,32 @@ export function district(terrain,city,waterTime={value:0}){
     block(bx+.66,y+.49,bz+.55,.27,.02,.28,0xd3ae78);
     block(bx+.66,y+.51,bz+.55,.04,.13,.1,0xaab6b9);
     block(bx+.66,y+.64,bz+.55,.055,.18,.08,0x48291d);
+    // Fitted flags cap the four bridge steps. Dark bedding shows through
+    // the joints, with moss caught away from the walked middle.
+    for(const side of [-1,1])for(let k=0;k<2;k++){
+      const q=z+side*(2.55+.38*k),half=(2.52-k*.18)/2,deep=(.608-k*.139)-.33;
+      const top=y+deep+.002,d=.397/2;
+      face([x-half,top,q-d],[x-half,top,q+d],[x+half,top,q+d],[x+half,top,q-d],0x201b19);
+      let left=x-half;
+      for(let i=0;i<5;i++){
+        const wide=i===4?x+half-left:half*(.4+.09*Math.sin(i*2.6+k*4+side));
+        const l=left+.012,r=left+wide-.012,h=top+.006+.004*Math.sin(i*3+k+side);
+        const skew=.022*Math.sin(i*5+k*2+side);
+        const tint=[0x756856,0x625b50,0x83705a,0x58594f][(i+k*2+(side+1))%4];
+        const a=[l+skew,h,q-d+.018],b=[l-skew,h,q+d-.014],c=[r-skew,h,q+d-.02],e=[r+skew,h,q-d+.013];
+        face(a,b,c,e,tint,i===2?1.1:.94);
+        // Worn nosing toward the road, and a hairline split in every other flag.
+        const nose=side<0?[a,e]:[b,c];
+        face(nose[0],nose[1],[nose[1][0],top-.035,nose[1][2]+side*.024],[nose[0][0],top-.035,nose[0][2]+side*.024],tint,.62);
+        if(i%2)bough([l+.05,h+.001,q-.08],[l+wide*.5,h+.001,q+.012],[l+wide*.52,h+.001,q-.006],0x3e3a35,1);
+        if(i===0||i===3){
+          const u=r+.012,v=q+.08*Math.sin(i+k*3);
+          bough([u-.05,h+.002,v],[u+.01,h+.002,v-.09],[u+.055,h+.002,v+.02],0x5d6e36,1);
+          bough([u-.05,h+.002,v],[u+.055,h+.002,v+.02],[u,h+.002,v+.085],0x46592f,1);
+        }
+        left+=wide;
+      }
+    }
     const current=wool.clone();
     const channel=batch('River current',current);
     const mask=new Uint8Array(channel.geometry.attributes.position.count);
@@ -494,9 +520,19 @@ export function district(terrain,city,waterTime={value:0}){
     function plank(k,dz){
       const w=2.58+.096*Math.sin(4*k),cx=x+.048*Math.cos(5*k);
       const top=y+.423+.009*Math.sin(3*k);
-      block(cx,y+.25,z+dz,w,top-y-.25,.398, k%2?0x895e42:0x946a4c,w-.022,.38);
+      block(cx,y+.25,z+dz,w,top-y-.25,.398, [0x895e42,0x9b7150,0x7d573f,0x946a4c,0x8b6a53][(k+5)%5],w-.022,.38);
+      // A rubbed arris on one edge and a damp shadow along the other.
+      for(const [at,tint] of [[-.178,0xc4976b],[.174,0x4a3123]])
+        face([cx-w*.47,top+.0012,z+dz+at-.011],[cx-w*.47,top+.0012,z+dz+at+.011],
+          [cx+w*.47,top+.0012,z+dz+at+.011],[cx+w*.47,top+.0012,z+dz+at-.011],tint);
       for(const side of [-1,1]){
         block(x+side*.91,top,z+dz,.061,.013,.064,0x453b34,.045,.044);
+        block(x+side*.91,top,z+dz+.105,.042,.01,.044,0x453b34,.03,.03);
+        // Pale end grain with a weather check running in from the edge.
+        const end=cx+side*(w*.5-.005);
+        face([end,y+.27,z+dz-.17],[end,y+.27,z+dz+.17],[end,top-.012,z+dz+.17],[end,top-.012,z+dz-.17],0xc39668);
+        bough([end-side*.006,top+.002,z+dz-.035],[end-side*.006,top+.002,z+dz-.012],
+          [end-side*(.3+.08*Math.sin(k*5+side)),top+.002,z+dz-.03],0x3b261a,1);
         const u=cx+side*w*.5;
         bough([u-side*.02,top+.002,z+dz-.048],[u-side*.02,top+.002,z+dz+.018],
           [u-side*(.18+.09*Math.cos(k)),top+.002,z+dz],0x573825,.8);

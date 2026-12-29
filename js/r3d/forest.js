@@ -521,6 +521,7 @@ function understory(border,cottage,terrain,frost,path,glowTex){
 // Pack the five worn approaches into the road mesh. World UVs line up
 // through the junctions. Buried ends let the terrain close over each rut.
 function workPaths(bed,terrain){
+  const lane=[...bed.attributes.lane.array];
   const positions=[...bed.attributes.position.array],uv=[...bed.attributes.uv.array];
   const colors=[...bed.attributes.color.array],indices=[...bed.index.array];
   const col=new T.Color();
@@ -535,7 +536,7 @@ function workPaths(bed,terrain){
         const pz=v+across*(.397+.066*Math.cos(u*8+z)+.051*Math.sin(i+v*7));
         const h=.021-.048*edge**6-.044*(1-t)**12-.05*t**12;
         positions.push(px,terrain(px*16,pz*16)+h,pz);
-        uv.push(px*.47,pz*.47);
+        uv.push(px*.47,pz*.47);lane.push(across);
         col.setHex(edge===1?0x477051:edge>.5?0x715539:0x99613e)
           .multiplyScalar(.86+.19*Math.sin(px*24+pz*18));
         colors.push(col.r,col.g,col.b);
@@ -557,7 +558,7 @@ function workPaths(bed,terrain){
       const z=middle+u*(.85+.11*Math.sin(j*.36)+.045*Math.cos(j*2.3+i));
       const height=.039-.12*edge**6-.075*Math.max(0,1-Math.min(j,112-j)/4);
       positions.push(x,terrain(x*16,z*16)+height,z);
-      uv.push(x*.54,z*.54);
+      uv.push(x*.54,z*.54);lane.push(u);
       col.setHex(edge>.74?0x6c693b:edge<.2?0x80613d:0xad7951)
         .multiplyScalar(.87+.12*Math.sin(j*4.73+i*17));
       colors.push(col.r,col.g,col.b);
@@ -570,8 +571,81 @@ function workPaths(bed,terrain){
   bed.setAttribute('position',new T.Float32BufferAttribute(positions,3));
   bed.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
   bed.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  bed.setAttribute('lane',new T.Float32BufferAttribute(lane,1));
   bed.deleteAttribute('normal');
   bed.setIndex(indices);
+}
+
+// Per-pixel wear for the worn lanes: a trodden crown, damp shoulders, bedded
+// pebbles and leaf drifts. Jittered cells stay inside their own square, so
+// each layer costs one hash. Snow fades all of it. Distance drops only stones
+// and leaves; the broad wear stays, filtered by the loam mipmaps.
+function wornTrail(material){
+  const snow=material.onBeforeCompile;
+  material.customProgramCacheKey=()=>'keeper-worn-trail-1';
+  material.onBeforeCompile=s=>{
+    snow(s);
+    s.vertexShader='attribute float lane; varying vec3 vTrail;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      vTrail=vec3(position.xz-vec2(440.,210.),lane);`);
+    s.fragmentShader=`varying vec3 vTrail;
+      vec4 trailHash(vec2 c){
+        vec4 p=fract(c.xyxy*vec4(.1031,.103,.0973,.1099));
+        p+=dot(p,p.wzxy+33.33);
+        return fract((p.xxyz+p.yzzw)*p.zywx);
+      }
+      // One rotated leaf or stone per cell, with its shadow cast down-light.
+      void trailBit(inout vec3 ground,vec2 p,float size,float density,float soft,bool leaf){
+        vec2 q=p/size,cell=floor(q);
+        vec4 h=trailHash(cell);
+        if(h.x>density)return;
+        vec2 d=fract(q)-.5-(h.yz-.5)*.16;
+        float a=h.w*6.283,c=cos(a),n=sin(a);
+        vec2 r=mat2(c,-n,n,c)*d;
+        vec2 shape=leaf?vec2(.36,.17+.06*h.z):vec2(.18+.16*h.y,.14+.11*h.z);
+        float reach=length(r/shape)+(leaf?abs(r.x)*.7:0.);
+        float cover=1.-smoothstep(1.-soft,1.+soft,reach);
+        vec2 shadeUV=mat2(c,-n,n,c)*(d-vec2(.07,.09));
+        float shadow=(1.-smoothstep(.8,1.35,length(shadeUV/shape)))*(1.-cover);
+        ground*=1.-(leaf?.34:.46)*shadow;
+        if(cover<=0.)return;
+        vec3 tint;
+        if(leaf){
+          tint=mix(vec3(.19,.055,.018),vec3(.52,.25,.045),h.y);
+          if(h.z>.76)tint=vec3(.11,.078,.038);
+          // Midrib and a curled, paler rim.
+          tint*=(.78+.22*smoothstep(.008,.035,abs(r.y)))*(.9+.34*smoothstep(.45,1.,reach));
+        }else{
+          tint=mix(vec3(.085,.075,.065),vec3(.25,.205,.15),h.y);
+          tint*=clamp(1.-1.5*dot(d,vec2(.6,.8)),.55,1.45);
+        }
+        ground=mix(ground,tint,cover);
+      }\n`+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+      if(uFrost<1.){
+        vec2 p=vTrail.xy;
+        float grit=texture2D(map,p*1.7+.37).g, broad=texture2D(map,p.yx*.14+.11).g;
+        float side=abs(vTrail.z)+(broad-.59)*.55+(grit-.59)*.3;
+        float pixel=length(fwidth(p));
+        float near=1.-smoothstep(.05,.13,pixel), open=1.-uFrost;
+        float crown=1.-smoothstep(.05,.48,side);
+        float damp=smoothstep(.28,.66,side)*(1.-smoothstep(.82,1.,side));
+        damp=max(damp,crown*(1.-smoothstep(.45,.56,broad)));
+        vec3 ground=diffuseColor.rgb*mix(.55,1.45,smoothstep(.3,.85,grit));
+        ground=mix(ground,diffuseColor.rgb*vec3(1.2,1.16,1.08),crown*.65);
+        ground*=mix(vec3(1.),vec3(.5,.55,.64),damp);
+        if(near>0.){
+          vec3 bits=ground;
+          float soft=clamp(pixel*16.,.06,.6);
+          trailBit(bits,p,.14,(.06+.3*damp+.1*crown)*smoothstep(.4,.68,broad+.3*(grit-.59)),soft,false);
+          trailBit(bits,p+vec2(.047,.081),.067,.1+.2*(1.-crown),min(.7,soft*1.8),false);
+          float drift=smoothstep(.3,.72,side)*(.55+.9*smoothstep(.48,.68,broad));
+          trailBit(bits,p,.19,drift*.9,soft*.7,true);
+          trailBit(bits,p*mat2(.8,-.6,.6,.8)+.093,.16,drift*.65+.025,soft*.8,true);
+          ground=mix(ground,bits,near);
+        }
+        diffuseColor.rgb=mix(diffuseColor.rgb,ground,open);
+      }`);
+  };
 }
 
 // A low bed below the ward stones closes green slivers between joints.
@@ -583,6 +657,7 @@ function verge(terrain,city,frost){
     const bed=new T.PlaneGeometry(city?4.64:2.74,city?15.7:17.2,city?7:12,city?32:68).rotateX(-Math.PI/2);
     const p=bed.attributes.position;
     const soil=city?null:new T.BufferAttribute(new Float32Array(p.count*3),3);
+    const lane=city?null:new T.BufferAttribute(new Float32Array(p.count),1);
     const earth=new T.Color();
     for(let i=0;i<p.count;i++){
       const z=(city?200.27:210.42)+p.getZ(i);
@@ -606,12 +681,17 @@ function verge(terrain,city,frost){
         earth.g*=1+.31*worn-.21*damp;
         earth.b*=1+.23*worn;
         soil.setXYZ(i,earth.r,earth.g,earth.b);
+        lane.setX(i,u/1.37);
       }
     }
-    if(soil){bed.setAttribute('color',soil);workPaths(bed,terrain)}
+    if(soil){bed.setAttribute('color',soil);bed.setAttribute('lane',lane);workPaths(bed,terrain)}
     bed.computeVertexNormals();
     const joints=new T.Mesh(bed,new T.MeshLambertMaterial({color:city?0x50443f:0xffffff,vertexColors:!city,map:city?null:swatch('loam')}));
-    if(!city){joints.name='Keeper paths';snowcap(joints.material,frost,.82)}
+    if(!city){
+      joints.name='Keeper paths';
+      snowcap(joints.material,frost,.54);
+      wornTrail(joints.material);
+    }
     joints.receiveShadow=true;
     group.add(joints);
   }
@@ -1769,8 +1849,7 @@ export async function forestSet(terrain,city=false,glowTex,frost={value:0},patch
     };
     const tracks=bootprints(terrain,frost);
     path.add(tracks);
-    const [joints,petals]=border.children;
-    snowcap(joints.material,frost,.54);
+    const [,petals]=border.children;
     dressFirs(valley,frost,patchTrees);
     const breeze=understory(border,objects[0],terrain,frost,path,glowTex);
     const glade=meadowScenery(terrain,glowTex,frost);

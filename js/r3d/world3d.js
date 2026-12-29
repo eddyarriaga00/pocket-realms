@@ -239,15 +239,56 @@ export async function createR3D(G) {
   let lookout=null,arch=null;
   // Melt the feet of the range into the same haze as the open sea, with a
   // ragged upper edge and one painted-rock sample. The mist colour is shared.
+  const forestRidges={value:0};
   farMat.onBeforeCompile = s => {
+    s.uniforms.uForestRidges=forestRidges;
     s.uniforms.uMist={value:scene.fog.color}; s.uniforms.uDB=DETAIL.B;
     s.vertexShader='varying vec3 vFar;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vFar=vec3(position.x - '+(N/2).toFixed(1)+',position.y,position.z - '+(N/2).toFixed(1)+');');
-    s.fragmentShader='varying vec3 vFar; uniform vec3 uMist; uniform sampler2D uDB;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+    s.fragmentShader='varying vec3 vFar; uniform float uForestRidges; uniform vec3 uMist; uniform sampler2D uDB;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
       float range=length(vFar.xz);
-      float rock=1.-smoothstep(270.,315.,range);
-      float grain=texture2D(uDB,vec2(dot(vFar.xz,vec2(.024,.041)),vFar.y*.045+vFar.z*.019)).g;
-      outgoingLight*=1.+rock*(grain-.72)*.88;
+      float farBank=smoothstep(270.,315.,range);
+      float ridge=farBank*uForestRidges;
+      vec2 uvRock=vec2(dot(vFar.xz,vec2(.024,.041)),vFar.y*.045+vFar.z*.019);
+      vec2 detail=texture2D(uDB,mix(uvRock,vFar.xz*(.018+.016*vFar.y/max(range,1.)),ridge)).gb;
+      float grain=detail.x;
+      outgoingLight*=1.+(1.-farBank)*(grain-.72)*.88+ridge*((grain-.72)*.68+(detail.y-.72)*.28);
       float mist=smoothstep(-1.,1.+range*.025+grain*2.,vFar.y);
+      outgoingLight=mix(uMist,outgoingLight,mist);
+      #include <opaque_fragment>`);
+  };
+  // Only the Lost Forest massifs have a slope field. Share the sky tint
+  // with the silhouettes and let the moving sun pick out the snow shelves.
+  const alpine = new T.MeshBasicMaterial({vertexColors:true, fog:false});
+  alpine.color = farMat.color;
+  alpine.onBeforeCompile = s => {
+    s.uniforms.uMist={value:scene.fog.color};
+    s.uniforms.uDB=DETAIL.B;
+    s.uniforms.uSolar=reflection.uSolar;
+    s.uniforms.uRadiance=reflection.uRadiance;
+    s.vertexShader=`attribute vec4 slopeSnow;
+      uniform vec3 uSolar;
+      varying vec4 vCrag;
+      varying vec2 vVeil;
+    `+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+      vec3 p = position - vec3(${(N/2).toFixed(1)},0.,${(N/2).toFixed(1)});
+      // Tilt the strata into the rock and break up long horizontal bands.
+      vCrag.xy = p.xz * .038 + vec2(.011,-.007)*p.y;
+      vCrag.z = smoothstep(.02,.88,dot(slopeSnow.xyz,uSolar));
+      vCrag.w = slopeSnow.w;
+      vVeil = vec2(p.y,length(p.xz));
+    `);
+    s.fragmentShader=`varying vec4 vCrag;
+      varying vec2 vVeil;
+      uniform vec3 uMist, uRadiance;
+      uniform sampler2D uDB;
+    `+s.fragmentShader.replace('#include <opaque_fragment>',`
+      vec3 grain = texture2D(uDB,vCrag.xy).rgb;
+      float snow = smoothstep(.27,.72,vCrag.w+(grain.g-.74)*.85+(grain.b-.7)*.42);
+      vec3 rock = outgoingLight*(.94+(grain.g-.72)*1.15);
+      vec3 ice = diffuse*vec3(.58,.72,.98)*(1.+(grain.g-.72)*.44);
+      vec3 key = uRadiance*vCrag.z;
+      outgoingLight = mix(rock*(.78+key*.78),ice*(.69+key*1.25),snow);
+      float mist=smoothstep(-1.,2.+vVeil.y*.036+grain.g*3.,vVeil.x);
       outgoingLight=mix(uMist,outgoingLight,mist);
       #include <opaque_fragment>`);
   };
@@ -685,6 +726,8 @@ export async function createR3D(G) {
           const crag=ridged(wu*2.2+sx,wv*2.2+sz), tooth=1-Math.abs(vn(wu*6+sz,wv*6+sx)*2-1);
           hs[j * (G + 1) + i] = fall > 0 ? Hm * Math.pow(fall, 1.08) * (0.41 + 0.62 * crag + 0.19 * tooth * tooth) - 4 : -6; }
         const pos = [], col = [], idx = [], H = (i, j) => hs[Math.min(G, Math.max(0, j)) * (G + 1) + Math.min(G, Math.max(0, i))], cell = R * 2 / G;
+        // Pack the normal and snow retention into four bytes per vertex.
+        const slopeSnow=coastalRise ? new Int8Array(hs.length*4) : null;
         for (let j = 0; j <= G; j++) for (let i = 0; i <= G; i++) { const u = (i / G * 2 - 1) * R, v = (j / G * 2 - 1) * R, h = H(i, j); pos.push(cx + u * ca - v * sa, h, cz + u * sa + v * ca);
           const nx = (H(i - 1, j) - H(i + 1, j)) / (2 * cell), nz = (H(i, j - 1) - H(i, j + 1)) / (2 * cell), nl = Math.hypot(nx, 1, nz), wx = (nx * ca - nz * sa) / nl, wy = 1 / nl, wz = (nx * sa + nz * ca) / nl;
           const lit = Math.max(0, wx * sun.x + wy * sun.y + wz * sun.z), band = .09+.91*sm(lit,.12,.82), t = Math.max(0, h) / Hm, snowLine = 0.36 + (vn(i * 0.3 + sx, j * 0.3) - 0.5) * 0.26;
@@ -692,14 +735,17 @@ export async function createR3D(G) {
           const crest=clamp((h-(H(i-1,j)+H(i+1,j)+H(i,j-1)+H(i,j+1))/4)/(cell*.55)+.5);
           const strata=vn(h*.34+vn(i*.21+sz,j*.21)*3,sx);
           if(coastalRise){
-            // Backlight the snow shelf, but leave steep ribs exposed.
-            const ice=sm(t+.21*(.5-crest),snowLine-.06,snowLine+.075)*sm(wy,.19,.57);
-            const glint=sm(lit,.22,.86);
-            cA.copy(shC).lerp(stone,.32).lerp(litC,glint);
-            cA.lerp(grC,.55*sm(.38-t,0,.27));
-            cA.multiplyScalar((.48+.68*crest)*(.82+.3*strata));
-            cA.lerp(cB.copy(snS).multiplyScalar(.85).lerp(snC,glint),ice);
-            cA.lerp(haze,.04+.5*sm(.38-t,0,.38)+(d-165)*.0024);
+            // Snow gathers in gullies, leaving narrow dark ribs exposed.
+            const shelf=sm(t+.29*(.5-crest),snowLine-.02,snowLine+.21)*sm(wy,.23,.67);
+            const q=(j*(G+1)+i)*4;
+            slopeSnow[q]=Math.round(wx*127);
+            slopeSnow[q+1]=Math.round(wy*127);
+            slopeSnow[q+2]=Math.round(wz*127);
+            slopeSnow[q+3]=Math.round(shelf*127);
+            cA.copy(shC).lerp(stone,.39).lerp(litC,.18+.24*wy);
+            cA.lerp(grC,.49*sm(.38-t,0,.27));
+            cA.multiplyScalar((.4+.87*crest)*(.79+.36*strata));
+            cA.lerp(haze,.035+.48*sm(.38-t,0,.38)+(d-165)*.0024);
             col.push(cA.r,cA.g,cA.b);
             continue;
           }
@@ -715,7 +761,9 @@ export async function createR3D(G) {
         // Water obscures the submerged perimeter of the larger spurs.
         const seaCut=coastalRise ? -3 : -5;
         for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) { const a0 = j * (G + 1) + i, b0 = a0 + 1, c0 = a0 + G + 1, d0 = c0 + 1; if (hs[a0] < seaCut && hs[b0] < seaCut && hs[c0] < seaCut && hs[d0] < seaCut) continue; idx.push(a0, c0, b0, b0, c0, d0); }
-        const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setIndex(idx); parts.push(g); }
+        const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setIndex(idx);
+        if(slopeSnow)g.setAttribute('slopeSnow',new T.BufferAttribute(slopeSnow,4,true));
+        parts.push(g); }
       // Two folded silhouettes beyond the peaks and broken foothills before
       // them, all in one mesh. The lower rows meet in mist.
       const ridgePos=[],ridgeCol=[],ridgeIdx=[];
@@ -727,19 +775,32 @@ export async function createR3D(G) {
           const height=layer===2
             ?Math.max(1,(vn(61+x*8,17+z*8)-.21)*23+ridged(x*17+3,z*17+9)*6)
             :(layer?11:27)+vn(22+x*7,36+z*7+layer*9)*29+ridged(x*11+7,z*11+layer)*19;
+          const rib=coastalRise ? vn(x*43+layer*7,z*43+8) : .5;
+          const waist=coastalRise ? .30+.36*rib : .48;
+          // Slant the shoulders into the valleys, away from the summit.
+          // The slow bend keeps neighbouring columns in angular order.
+          const bend=coastalRise && layer<2 ? .025*Math.sin(11*a+layer)+.015*Math.cos(7*a) : 0;
           for(let row=0;row<3;row++){
-            const h=row===0?-7:row===1?height*.48:height;
+            const h=row===0?-7:row===1?height*waist:height;
             // Recess valleys behind the nearer shoulders. The relief is
             // baked once and included in the water reflection silhouette.
             const wall=coastalRise ? radius-(2-row)*(layer===2?9:15)*vn(x*12+layer,z*12) : radius;
-            ridgePos.push(N/2+x*wall,h,N/2+z*wall);
+            const drift=bend*(2-row);
+            ridgePos.push(N/2+(x-z*drift)*wall,h,N/2+(z+x*drift)*wall);
             cA.copy(shC);
             if(layer===2&&FL!==4)cA.lerp(grC,.45);
             cA.lerp(haze,[.49,.26,.12][layer]+[.3,.12,0][row]+.07*x);
             if(coastalRise){
               const fold=vn(x*26+layer*12,z*26+row*.17);
-              cA.multiplyScalar(.75+.32*fold+.15*x);
-              if(row===2&&layer<2)cA.lerp(snS,sm(height,layer?35:52,layer?50:66)*.32);
+              // Put the high teeth against alternating light and dark faces,
+              // with a lower, broken snow line on the farthest chain.
+              const face=vn(x*81+layer*3,z*81+row*.77);
+              cA.multiplyScalar(.58+.34*fold+.27*rib+.2*face+.12*x);
+              if(layer<2){
+                const cap=sm(h+rib*11,layer?30:42,layer?51:64);
+                cA.lerp(snS,cap*(.10+.51*face));
+                cA.lerp(haze,layer?.1:.19);
+              }
             }
             ridgeCol.push(cA.r,cA.g,cA.b);
             if(j&&row){
@@ -757,7 +818,9 @@ export async function createR3D(G) {
           const a=(j+(j%2 ? .84*(h2(j,8)-.5) : 0))*Math.PI*2/steps,x=Math.cos(a),z=Math.sin(a);
           const fold=vn(x*5+51,z*5+32),pine=vn(x*197+9,z*197+14);
           // Alternate crowns and hollows in uneven clumps on the coast.
-          const h=(fold-.34)*15+vn(x*31,z*31)*2.3+(j%2 ? (.6+1.85*h2(j,31))*pine+.23 : .18*pine);
+          const grove=vn(x*31,z*31);
+          const crown=j%2 ? (.47+1.95*h2(j,31))*pine+.21 : .22*pine;
+          const h=(fold-.34)*15+grove*2.6+crown*sm(grove,.18,.64);
           const radius=100+14*fold;
           for(let r=0;r<2;r++){
             ridgePos.push(N/2+x*radius,r?h:-2,N/2+z*radius);
@@ -773,10 +836,11 @@ export async function createR3D(G) {
       ranges.setIndex(ridgeIdx);
       parts.push(ranges);
       // Keep the original indices and cull each mountain independently.
+      forestRidges.value=coastalRise?1:0;
       farMesh = new T.Group();
       for (const part of parts) {
         part.computeBoundingBox();
-        farMesh.add(new T.Mesh(part, farMat));
+        farMesh.add(new T.Mesh(part, part.hasAttribute('slopeSnow') ? alpine : farMat));
       }
       farMesh.userData.far = 1;
       land.add(farMesh);

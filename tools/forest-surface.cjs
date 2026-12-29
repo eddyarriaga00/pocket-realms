@@ -48,6 +48,29 @@ const fs=require('node:fs');
           !r.info.programs.some(program=>program.diagnostics?.runnable===false);
       });
       assert.ok(ok,name+' has a valid renderer and instance buffer');
+      if(name==='coast'){
+        const peaks=await p.evaluate(()=>{
+          const fields=[];
+          __r3.scene.traverse(o=>{
+            if(!o.userData.far)return;
+            for(const m of o.children){
+              const {position,slopeSnow}=m.geometry.attributes;
+              if(!slopeSnow)continue; // the lower silhouette strips
+              let bare=false,ice=false;
+              for(let i=0;i<slopeSnow.count;i++){
+                const n=Math.hypot(slopeSnow.getX(i),slopeSnow.getY(i),slopeSnow.getZ(i));
+                if(Math.abs(n-1)>.01)throw Error('Invalid mountain normal');
+                if(slopeSnow.getW(i)>.75)ice=true;
+                if(slopeSnow.getW(i)===0)bare=true;
+              }
+              fields.push(position.count===slopeSnow.count&&bare&&ice);
+            }
+          });
+          return fields;
+        });
+        assert.equal(peaks.length,13);
+        assert.ok(peaks.every(Boolean),'each massif has both snow and bare rock');
+      }
       if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/'+name+'.jpg',quality:92});
     }
     await visit('ford',435,226.9,-.65);
