@@ -1,7 +1,7 @@
 import {wings,campusLayout} from './campus.js';
 // The chapter owns the exterior door. ROOM owns movement and saves the
 // exact return point, so the pocket coordinates never enter a save.
-const doors=[
+export const chapterDoors=[
   ['keeperHome','Cottage',440.5,201.9],
   ['washHome','Arlen home',414.5,196.5],
   ['herbHall','Infirmary',418.5,202.5],
@@ -12,7 +12,7 @@ export function chapterDoor(p,t,ward){
   if(!f?.campaign||f.done||f.away||(f.child&&!f.child.done)||f.line!=null||[2,3,7].includes(f.step)||p.dead||p.car||p.riding||p.pk||p.jz>0)return;
   if(f.dawn&&(f.step===0||f.step===8&&f.age===12))return;
   if(f.seen?.safeRoad&&f.step===9&&!f.seen.shelter)return;
-  for(const [kind,sub,x,z] of doors){
+  for(const [kind,sub,x,z] of chapterDoors){
     if(ward ? kind==='keeperHome' : kind!=='keeperHome')continue;
     if(Math.hypot(p.x/t-x,p.y/t-z)<1.95)return {k:'Inside',sub,chapterRoom:kind};
   }

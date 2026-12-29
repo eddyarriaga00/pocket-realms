@@ -28,6 +28,7 @@ const FLOORS = {
 const textTex = (txt, bg, fg, w = 512, h = 96) => canvasTex(w, h, (x) => { x.fillStyle = bg; x.fillRect(0, 0, w, h); x.fillStyle = fg; let s = h * 0.56; x.font = `900 ${s}px system-ui, sans-serif`; while (x.measureText(txt).width > w * 0.92 && s > 10) { s -= 2; x.font = `900 ${s}px system-ui, sans-serif`; } x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, w / 2, h / 2 + 2); });
 import { roomCeiling, makeClutter, isSharedMonitor, interiorShapes } from './clutter.js';
 export function buildRoom(L, sharedMaterial, glowTex, title) {
+  const cottage=L.village||L.name==='Coast cottage'||L.kiln&&L.name==='Ashwood cottage';
   const shapes=interiorShapes(),borrowed=new Set();
   function tm(...args){
     const m=sharedMaterial(...args);
@@ -113,7 +114,7 @@ export function buildRoom(L, sharedMaterial, glowTex, title) {
     }
     for(const y of [.34,.48,2.42])addI(W/2,y,.059,W,.12,.11,dark);
   }
-  if(L.name==='Coast cottage'||L.kiln&&L.name==='Ashwood cottage'){
+  if(cottage){
     // The window sits above the reading chair on the long wall.
     box(.083,1.63,2.41,.063,1.464,8.13,'#683e2e');
     box(.051,1.426,2.16,.119,1.473,8.13,basic('#f6b960'));
@@ -131,6 +132,22 @@ export function buildRoom(L, sharedMaterial, glowTex, title) {
   for (let [type, x, z, w, d, o] of L.pieces) {
     const col = o.col || acc, rot = o.rot ? Math.PI : 0;
     const sd = o.side === 'w' || o.side === 'e', lw = sd ? d : w, ld = sd ? w : d; // side-wall pieces: size given in the room's axes
+    if(L.village&&type==='desk'){
+      // Parchment, ink strokes, seal and a stack of bound daybooks. All use
+      // the room's existing instance batch and sit above the .765 tabletop.
+      addI(x,.774,z+.055,.52,.016,.64,'#ffe1ae');
+      for(let i=0;i<5;i++)addI(x-.022,.785,z-.164+i*.072,.31+.068*(i%2),.005,.014,'#593726');
+      addI(x+.15,.791,z+.27,.081,.019,.081,'#972f28');
+      for(let i=0;i<3;i++){
+        const y=.774+i*.093,u=x-.86+.04*(i%2);
+        addI(u,y+.044,z-.08,.46,.085,.35,i===1?'#384456':'#623039');
+        addI(u,y+.044,z-.068,.424,.053,.34,'#cea476');
+      }
+      addI(x+.68,.857,z-.08,.16,.18,.16,'#26303e');
+      addI(x+.68,.963,z-.08,.127,.034,.127,'#b8874a');
+      addI(x+.68,1.053,z-.08,.022,.28,.022,'#deb78a');
+      for(let i=0;i<5;i++)addI(x+.68+.032*i,1.2+.05*i,z-.08,.08,.056,.02,'#edf3ed');
+    }
     switch (type) {
       case 'tv': K.tv(x, z, { ...o, w: o.w || lw }); break;
       case 'pc': K.pc(x, z, { ...o, w: lw, d: ld }); break;
@@ -235,7 +252,7 @@ export function buildRoom(L, sharedMaterial, glowTex, title) {
       case 'locker': for (let i = 0; i < Math.floor(d / 0.6); i++) { box(w, 1.9, 0.56, x, 0.95, z - d / 2 + 0.3 + i * 0.6, col); box(0.02, 0.3, 0.06, x + w / 2 + 0.005, 1.1, z - d / 2 + 0.45 + i * 0.6, '#c9d2e4', false); } break;
       case 'globe': cyl(0.04, 0.2, 0.7, x, 0.35, z, '#8a5e3a', 8); { const s = new T.Mesh(shapes.sphere(0.28, 18, 12), tm('#3a8fd8')); s.position.set(x, 0.95, z); s.castShadow = true; g.add(s); } break;
       case 'hbed':
-        if(L.name==='Coast cottage'||L.kiln&&L.name==='Ashwood cottage'){
+        if(cottage){
           box(w,.49,d,x,.292,z,'#593025');
           box(w-.08,.21,d-.13,x,.621,z,'#ffedcb');
           box(w-.05,.98,.136,x,.582,z-d/2+.076,'#713c28');

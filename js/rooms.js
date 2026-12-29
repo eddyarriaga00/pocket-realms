@@ -4,6 +4,7 @@ import {harbourTips} from './eclipse/tidewood.js';
 import {outpostDesk,houses as kilnNames,fitKilnRoom,kilnTips} from './eclipse/kiln-rooms.js';
 import {populate,tickHouse,houseActions,houseHint,houseTarget,interact} from './eclipse/household.js';
 import {chapterLayout,pillowPending} from './eclipse/interiors.js';
+import {lodgingRoom,lodgingName} from './eclipse/lodgings.js';
 import {buildingDoor} from './footprints.js';
 import { N } from './world.js';
 // Every building downtown opens its doors. The Agency, the Hotel, the Workshop, the Academy, the Library, the Hospital,
@@ -175,9 +176,9 @@ export function initRooms(api) {
   const Lc = (x, y) => [(x - OX) / T, (y - OY) / T], px = (lx, ly) => ({ x: OX + lx * T, y: OY + ly * T });
   const rectOf = p => [p[1] - p[3] / 2, p[2] - p[4] / 2, p[1] + p[3] / 2, p[2] + p[4] / 2];
   // which layout a building gets: the named houses by kind, the five side-street buildings one shop each
-  function kindOf(o, list) { if(o.kiln&&o.type==='bldg')return 'cottage'; if (o.shop) return o.shop; if(o.type==='bldg' && o.ham!==undefined)return 'cottage'; if (o.type === 'house') return L[o.kind] ? o.kind : null; const i = list.indexOf(o), k = i >= 0 ? SHOPS[i % SHOPS.length] : null; return k === 'arcade' && night && night() ? 'club' : k; } // the arcade turns into a club after dark
+  function kindOf(o, list) { if(o.kiln&&o.kind==='store')return 'cafe'; if(o.type==='lodging'||o.kiln&&(o.type==='bldg'||o.kind==='home'))return 'cottage'; if (o.shop) return o.shop; if(o.type==='bldg' && o.ham!==undefined)return 'cottage'; if (o.type === 'house') return L[o.kind] ? o.kind : null; const i = list.indexOf(o), k = i >= 0 ? SHOPS[i % SHOPS.length] : null; return k === 'arcade' && night && night() ? 'club' : k; } // the arcade turns into a club after dark
   function doorOf(o) { return o.door ||= buildingDoor(o,T); }
-  const TOWN_SHOP = { cafe: 'Kissaten', ramen: 'Ramen-ya', boutique: 'Threads', gym: 'Dojo' }, nameOf = (o, k) => o?.kiln?(outpostDesk(o,k)?.[0]||L[k].name):o?.type === "relay" ? o.name : o && o.town && TOWN_SHOP[k] ? `${o.town} ${TOWN_SHOP[k]}` : L[k].name; // a town's corner shop carries the town's name
+  const TOWN_SHOP = { cafe: 'Kissaten', ramen: 'Ramen-ya', boutique: 'Threads', gym: 'Dojo' }, nameOf = (o, k) => o?.kiln&&o.kind==='store'?lodgingName(o):o?.kiln?(outpostDesk(o,k)?.[0]||L[k].name):o?.type === "relay" ? o.name : o && o.town && TOWN_SHOP[k] ? `${o.town} ${TOWN_SHOP[k]}` : L[k].name; // a town's corner shop carries the town's name
   // The building list is stable for a floor. Only resolve a layout on approach
   // so the arcade can still change at night without filtering every frame.
   let buildings,shops;
@@ -195,6 +196,9 @@ export function initRooms(api) {
   const near=objs=>nearby(objs,P.x,P.y,22,false);
   function blocked(x, y, r) {
     const [lx, ly] = Lc(x, y), rr = r / T; if (lx < -3 || ly < -3 || lx > RW + 3 || ly > RH + 3) return null;
+    // The exit trigger is just beyond the south wall. Leave the mat open
+    // only for ordinary visits. Scripted rooms still own their escape rules.
+    if((cur.lodging!=null||b.kiln)&&ly>RH-.9&&ly<RH+1&&Math.abs(lx-RDOOR)<1.05-rr)return false;
     if (lx < rr + 0.22 || ly < rr + 0.22 || lx > RW - rr - 0.22 || ly > RH - rr - 0.15) return true;
     for (const p of cur.pieces) { if (p[5].walk || p[5].wall || p[0] === 'stool') continue; const [x0, y0, x1, y1] = rectOf(p); if (lx > x0 - rr && lx < x1 + rr && ly > y0 - rr && ly < y1 + rr) return true; }
     return false;
@@ -209,12 +213,18 @@ export function initRooms(api) {
     roomLine=null;
     if(b.kiln&&kilnNames[key])cur=fitKilnRoom(cur,key,b.tide,b.prism,b.garden);
     if(b.type==='chapter'){cur=chapterLayout(key,P.stats.lostForest);populate(cur,P.stats.lostForest,room.lastSeal,room.morning);}
-    if (b.type==='relay') {
+    // Story travellers find period rooms behind the roadside doors. Classic keeps its counters.
+    const lodged=b.type==='lodging'||b.kiln&&b.kind==='store'||b.type==='relay'&&(!api.host||!!P.stats.lostForest?.campaign);
+    if(lodged)cur=lodgingRoom(b,L,P.stats.lostForest);
+    else if (b.type==='relay') {
       const host=api.host(b);
       cur={...cur,name:b.name,acc:b.tint,people:cur.people.map((a,i)=>i?a:[host.name,...a.slice(1,6),host.lines]),
         pieces:cur.pieces.map(p=>p[0]==='logo'?[...p.slice(0,5),{...p[5],text:b.name.toUpperCase()}]:p)};
       api.arrive(b);
     }
+    // Cancel the old thumb gesture on both crossings, including walking out.
+    // Scripted room changes keep their own input and camera choreography.
+    if(cur.lodging!=null||b.kiln)api.stopAtDoor?.();
     const d = doorOf(b); out = { x: d.x, y: d.y }; inside = true; said = new Set(); say = null;
     const s = px(RDOOR, RH - 0.8); P.x = s.x; P.y = s.y; P.angle = -Math.PI / 2; P.face = 'up'; P.riding = false; P.pk = null; P.jz = 0; P.swim = false; P.sit = null; P.target = null; P.trail = [];
     if(room.resumeQuestion&&cur.house?.alarm&&!cur.house.escape){
@@ -241,7 +251,14 @@ export function initRooms(api) {
       }
       return;
     }
-    close(); dancing = false; inside = false; P.x = out.x; P.y = out.y; P.angle = Math.PI / 2; P.face = 'down'; P.swim = false; if(silent!==true)soundDoor();
+    if(cur.lodging!=null||b.kiln)api.stopAtDoor?.();
+    close(); dancing=false; inside=false; P.x=out.x; P.y=out.y; P.swim=false;
+    // Face the lane on arrival. The ward's two houses open across the road.
+    const side=cur.visiting?(b.id==='washHome'?3:b.id==='herbHall'?1:0):
+      b.kiln||cur.lodging!=null?b.face||0:0;
+    P.angle=[Math.PI/2,Math.PI,-Math.PI/2,0][side];
+    P.face=['down','left','up','right'][side];
+    if(silent!==true)soundDoor();
     recentre && recentre(); if(silent!==true)save(); }
   const rectD = (lx, ly, [x0, y0, x1, y1]) => Math.hypot(Math.max(x0 - lx, 0, lx - x1), Math.max(y0 - ly, 0, ly - y1));
   // Story errands still need the nearest fixture after its inspection is complete.
@@ -254,11 +271,11 @@ export function initRooms(api) {
     return null;
   }
   function quietHome(){
-    return !!(inside&&cur.chapter==='keeperHome'&&cur.alone&&!cur.house?.people.length&&!cur.house?.lastSeal);
+    return !!(inside&&!cur.visiting&&cur.chapter==='keeperHome'&&cur.alone&&!cur.house?.people.length&&!cur.house?.lastSeal);
   }
   function action(allowSleep=false) {
     const choice = nearbyFixture();
-    if (cur?.chapter !== 'keeperHome' || !choice?.act) return choice;
+    if (cur?.visiting || cur?.chapter !== 'keeperHome' || !choice?.act) return choice;
     const f = P.stats.lostForest, act = choice.act;
     if (act.find==='keeperHome:quilt' && quietHome() && pillowPending(f)) return {...choice,k:'Resume'};
     if (act.find && f.roomNotes?.[act.find]) {
@@ -283,7 +300,7 @@ export function initRooms(api) {
     if (d === 'guild') { guild(b); return true; }
     if (d === 'rank') { toast(rankLine(), 3000); sfx('ui'); return true; }
     if (d === 'sit') {
-      if (cur.chapter === 'keeperHome') {
+      if (cur.chapter === 'keeperHome'&&!cur.visiting) {
         if (action()?.act !== act) return false;
         const hp=Math.round(P.hp),warm=Math.round(P.warm||0);
         if(hp>=Math.round(P.maxHp)&&warm>=100){
@@ -300,7 +317,7 @@ export function initRooms(api) {
       }
       P.hp = Math.min(P.maxHp, P.hp + Math.round(P.maxHp * 0.12)); P.warm = Math.min(100, (P.warm || 0) + 20);
       sfx('rest'); float(P.x, P.y - 26, '♨ a breather · +12% HP', '#8fd3ff'); return true; }
-    if (d === 'read') { const tips=cur.garden?gardenTips:cur.prism?glassTips:cur.tide?harbourTips:cur.kiln?kilnTips:TIPS; if (st.read === day()) { toast(`📖 "${tips[(Math.random() * tips.length) | 0]}"`, 3000); sfx('page'); return true; } st.read = day(); gainXP(15 + P.lvl * 2); skill && skill('mind', 18); toast(`📚 You lose an hour in the stacks. +${15 + P.lvl * 2} XP. "${tips[(Math.random() * tips.length) | 0]}"`, 3600); sfx('page'); save(); return true; }
+    if (d === 'read') { const tips=cur.tips?cur.tips:cur.garden?gardenTips:cur.prism?glassTips:cur.tide?harbourTips:cur.kiln?kilnTips:TIPS; if (st.read === day()) { toast(`📖 "${tips[(Math.random() * tips.length) | 0]}"`, 3000); sfx('page'); return true; } st.read = day(); gainXP(15 + P.lvl * 2); skill && skill('mind', 18); toast(`📚 You lose an hour in the stacks. +${15 + P.lvl * 2} XP. "${tips[(Math.random() * tips.length) | 0]}"`, 3600); sfx('page'); save(); return true; }
     if (d === 'bed') { if (P.hp >= P.maxHp) { toast(cur.kiln?'You’re well enough to travel. Rest if you need to.':'Dr. Kuro: "You are fine. Go home."'); sfx('deny'); return true; } if ((P.inv.coin || 0) < 20) { toast('Full treatment is '+price(20)+'.'); sfx('deny'); return true; } P.inv.coin -= 20; P.hp = P.maxHp; P.warm = 100; sfx('rest'); float(P.x, P.y - 26, '✚ Fully treated', '#ff9ab8'); save(); return true; }
     if (d === 'wardrobe') { wardrobe(); return true; }
     if (d === 'beat') { beat(); return true; }
@@ -364,7 +381,7 @@ export function initRooms(api) {
     }
     if (dancing) { if (P.moving) dancing = false; else { danceT += dt; if (danceT > 8 && st0().club !== day()) { st0().club = day(); const n = 20 + P.lvl * 2; gainXP(n); float(P.x, P.y - 30, `🪩 The floor is yours · +${n} XP`, '#ff9be3'); onDance && onDance(); save(); } } }
     if (lx < -12 || ly < -12 || lx > RW + 12 || ly > RH + 12) { inside = false; close(); return; } // warped out some other way
-    if (!cur.house?.escape && ly > RH + 0.1 && Math.abs(lx - RDOOR) < 1.4) leave();
+    if (!cur.house?.escape && ly > RH + 0.1 && Math.abs(lx - RDOOR) < 1.4) return leave();
     // Use the same safe text area as story directions in Cinderfall.
     // Queue greetings when two residents are in earshot of the same desk.
     if(sayT>0)sayT-=dt;
@@ -380,7 +397,7 @@ export function initRooms(api) {
       break;
     }
   }
-  const st0 = () => R(); function view() { return inside ? { x: OX / T, y: OY / T, key, L: cur, say, dancing, title: b?.type==="relay" ? b.name.toUpperCase() : b && b.town && TOWN_SHOP[key] ? nameOf(b, key).toUpperCase() : '' } : null; }
+  const st0 = () => R(); function view() { return inside ? { x: OX / T, y: OY / T, key, L: cur, say, dancing, title: cur.lodging!=null ? cur.name.toUpperCase() : b?.type==="relay" ? b.name.toUpperCase() : b && b.town && TOWN_SHOP[key] ? nameOf(b, key).toUpperCase() : '' } : null; }
   function household(){
     if(!inside||!cur.house)return [];
     const primary=nearbyFixture();
@@ -423,5 +440,5 @@ export function initRooms(api) {
     }
     return focus;
   }
-  return { get house(){return inside&&cur.house}, get roomSpeech(){return inside&&roomLine}, get kilnHint(){return inside&&cur.kiln?(roomLine||cur):null},get quietHome(){return quietHome()}, guidance,household,speak,hint:includeSpeech=>houseHint(cur,includeSpeech), near, doorNear, enter, leave, blocked, action, use, tick, view, close, isOpen, get chapter(){return inside&&cur.chapter}, get inside() { return inside; }, get dancing() { return inside && dancing; }, get escaping(){return inside&&cur.house?.escape}, get exitPoint(){return this.escaping?windowPoint:mat}, get out() { return out; }, kindOf, doorOf };
+  return { get house(){return inside&&cur.house}, get roomSpeech(){return inside&&roomLine}, get kilnHint(){return inside&&cur.kiln?(roomLine||cur):null},get visiting(){return inside&&cur.visiting},get quietHome(){return quietHome()}, guidance,household,speak,hint:includeSpeech=>cur.visiting?[cur.name,cur.sub]:houseHint(cur,includeSpeech), near, doorNear, enter, leave, blocked, action, use, tick, view, close, isOpen, get chapter(){return inside&&cur.chapter}, get inside() { return inside; }, get dancing() { return inside && dancing; }, get escaping(){return inside&&cur.house?.escape}, get exitPoint(){return this.escaping?windowPoint:mat}, get out() { return out; }, kindOf, doorOf };
 }

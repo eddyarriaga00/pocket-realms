@@ -47,7 +47,9 @@ export function storage({P,T,day,home,room,ready,icons,names,grant,checkpoint,pa
     if(place===owner && (!fixtures.length || fixtures[0].day===day()))return;
     owner=place;fixtures=[];
     if(!place)return;
-    const v=(h||r).view(), prefix=(h?'home':v.key)+'/'+place.x+'/'+place.y+'/';
+    const v=(h||r).view();
+    if(v.L?.noSearch)return;
+    const prefix=(h?'home':v.key)+'/'+place.x+'/'+place.y+'/';
     function add(kind,x,z,w,d,height,dx,dz,vertical,scale){
       fixtures.push(fixture(kind,prefix+kind+'/'+x+'/'+z,v.x+x,v.y+z,w,d,height,dx,dz,vertical,scale));
     }

@@ -66,6 +66,7 @@ import {campusScene} from './eclipse/campus.js';
 import {counterfoil,hallScene,restoreCollege} from './eclipse/first-class.js';
 import {cartOutside,entranceGrade,examResult,restoreExam} from './eclipse/exam.js';
 import {settle,afterMealPage,restoreSettlement} from './eclipse/settlement.js';
+import {lodgingAt,lodgingName} from './eclipse/lodgings.js';
 import {chapterDoor,findScene,roomNotes,cottageView,cottageHint,pillowPending,winterCottage} from './eclipse/interiors.js';
 import {archive} from './eclipse/archive.js';
 import {tutorial} from './eclipse/tutorials.js';
@@ -3823,7 +3824,11 @@ function useMore(first) {
   return out;
 }
 function nearbyActions(first) {
-  if(first.chatWith)return [];
+  // A passerby or paused quest can share the doorstep.
+  if(first.chatWith||first.resumeChapter){
+    const door=lodgingDoor();
+    return door?[door]:[];
+  }
   if(first.bout&&rivals.fighting)return [];
   if(first.rock)return [];
   if(first.visits)return [];
@@ -4001,6 +4006,15 @@ function roadsideHands(){
   const f=P.stats.lostForest;
   if(FLOOR!==1||paused||traveling||G3.indoor||P.dead||P.car||P.riding||P.pk||P.jz>0||P.swim||P.board||fishing||boss||run||raidInReach()||trial||duel||CH.hunter||CH.game||CH.catch||CH.work||CH.mark||CH.flint)return false;
   return !(inWard(f)||childActive()&&childBeat()?.asElias);
+}
+// Village and roadside doors. Never during a story beat that is still playing out.
+function lodgingDoor(){
+  if(FLOOR!==1||boss||run||trial||duel||traveling||fishing||G3.indoor||P.dead||P.car||P.riding||P.pk||P.swim||P.jz>0||
+     raidInReach()||CH.hunter||CH.game||CH.catch||CH.work||CH.mark||CH.flint||HUNT?.onRoad())return;
+  const f=P.stats.lostForest;
+  if(f?.campaign&&!f.done&&(childActive()&&childBeat()?.asElias||!f.away&&(f.line!=null||[2,3,7].includes(f.step))))return;
+  const o=lodgingAt(world.sites,P.x,P.y,f);
+  if(o)return {k:'Enter',sub:o.type==='relay'&&!f?.campaign?o.name:lodgingName(o),room:{o,kind:ROOM.kindOf(o,[])}};
 }
 const noStops=[];
 function meadowOffers(){
@@ -4331,6 +4345,7 @@ function useAction() {
   if (np && !boss) { const _a = { k: 'Talk', np }; if (useOk(_a)) return _a; }
   // a door you are standing at outranks whatever wanders past it: passers-by, pets, traffic and parked cars
   { const rm = !boss && !P.car && cityFloor() && world.town && ROOM.near(roomBuildings(tale)); if (rm) { const _a = rm; if (useOk(_a)) return _a; } } // every other building downtown has a door you can walk through
+  { const door=lodgingDoor(); if(door&&useOk(door))return door; }
   if(!tale){ const wk = CV && !boss && !P.car && !P.riding && !P.pk && !trial && !duel && cityFloor() && nearWalker(); if (wk) { const _a = { k: 'Talk', wk: wk[0], wi: wk[1], sub: CV.person(wk[0], wk[1]).name }; if (useOk(_a)) return _a; } } // anyone on the pavement
   { const an = !boss && FAUNA.pettable(); if (an) { const _a = { k: 'Pet', an }; if (useOk(_a)) return _a; } }
   if(!tale){
@@ -4387,11 +4402,15 @@ function enterChapterRoom(kind,door){
   ROOM.enter({kind,o:{type:'chapter',door}});
   useMoreT=0;renderQuest();
 }
+function stopAtDoor(){
+  releaseControls();
+  P.moving=false;
+  P.stance='';P.vx=P.vy=P.dashT=P.dashBuf=P.buf=P.sprintK=P.lungeT=0;
+}
 function startDoorEntry(){
   const path=doorRoute(P.x/T,P.y/T,(x,z)=>blocked(x*T,z*T,4));
   if(!path){enterDoorway();return}
-  releaseControls();
-  P.stance='';P.vx=P.vy=P.dashT=P.dashBuf=P.buf=P.sprintK=P.lungeT=0;
+  stopAtDoor();
   doorEntry={...newEntry(path),f:P.stats.lostForest};
   useMoreT=0;renderUsePrompt();
 }
@@ -4861,7 +4880,7 @@ function use(a0) {
   if (SUB.inside && SUB.use(a)) return;
   if (HOME.inside && HOME.use(a)) return;
   if (ROOM.inside && ROOM.use(a)) {if(a.k==='Leave'||a.act?.wing){useMoreT=0;renderQuest();renderUsePrompt()}return;}
-  if (a.k === 'Enter') { if (WANTED.stars) { sfx('deny'); toast('They lock the doors when they see the sirens. Lose the police first.'); return; } ROOM.enter(a.room); return; }
+  if (a.k === 'Enter') { if (WANTED.stars) { sfx('deny'); toast('They lock the doors when they see the sirens. Lose the police first.'); return; } if (SKATE.on) SKATE.toggle(false); ROOM.enter(a.room); return; }
   if (a.k === 'Home') { if (WANTED.stars) { sfx('deny'); toast('Not with the police on you. Lose them first.'); return; } HOME.enter(a.hs, a.i); return; }
   if (a.k === 'Tour') { if (WANTED.stars) { sfx('deny'); toast('The realtor will not show a house to someone with sirens on them.'); return; } HOME.enter(a.hs, a.i); return; }
   if (a.k === 'Buy home') { HOME.buy(a.i); return; }
@@ -11405,7 +11424,7 @@ function useLabel(a) {
   }
   if(a.forest&&a.k==='Touch'&&P.stats.lostForest?.supperWalk==='going')return ['Touch','Skip meal','postMark'];
   if(a.bunk)return [a.k,a.sub,'bed'];
-  if(a.chapterRoom||a.act?.wing)return [a.k,a.sub,'door'];
+  if(a.chapterRoom||a.room?.o||a.act?.wing)return [a.k,a.sub,'door'];
   if(a.act?.course)return [a.k,a.sub,'book'];
   if(a.act&&ROOM.chapter==='keeperHome'){
     if(a.act.do==='sit')return [a.k,a.sub,a.k==='Warm'?'flame':'bed'];
@@ -12005,7 +12024,9 @@ function roomBuildings(trail=false){
     roomW=world;
     roomB=world.objects.filter(o=>o.rect&&(o.type==='relay'||(o.type==='house'&&o.kind!=='store'&&o.kind!=='home')||o.type==='bldg'));
     // The coastal doors have their own supply interaction. Keep hamlet cottages accessible.
-    trailRooms=roomB.filter(o=>o.type==='house'||(o.type==='bldg'&&o.ham!==undefined&&!o.shop));
+    // Themed floors have no street counters, so every standing house takes its own door.
+    trailRooms=world.town?.timber?world.objects.filter(o=>o.rect&&(o.type==='house'||o.type==='bldg')):
+      roomB.filter(o=>o.type==='house'||(o.type==='bldg'&&o.ham!==undefined&&!o.shop));
   }
   return trail?trailRooms:roomB;
 }
@@ -12019,7 +12040,7 @@ const RELAY = classic?.initRelay({
   deliver:(spot,loan)=>TUNE.deliver(spot,loan),remove:o=>TUNE.remove(o),tune:()=>garageGo('shop'),
   open:id=>{RELAY.focus(id);openPhone();phoneLaunch('relay');}
 });
-const ROOM = initRooms({ host:RELAY?.host,arrive:RELAY?.arrive,P, T, sfx, toast, float, save, gainXP, shift: () => SHIFT.open(), recentre: () => {camRecentre();mixForestRain()}, onOpen: () => { closePhone(); closeTalk(); }, day: () => clock.day,
+const ROOM = initRooms({ stopAtDoor,host:RELAY?.host,arrive:RELAY?.arrive,P, T, sfx, toast, float, save, gainXP, shift: () => SHIFT.open(), recentre: () => {camRecentre();mixForestRain()}, onOpen: () => { closePhone(); closeTalk(); }, day: () => clock.day,
   legacy: (k, hs) => use({ k, hs }), guild: () => { jobsOpen ? closeJobs() : (openJobs({ x: P.x, y: P.y, guild: true }), sfx('ui')); },
   wardrobe: () => HOME.wardrobe(), beat: () => { openPhone(); phoneLaunch('beat'); },
   rankLine: () => { const r = guildRank(), g = GUILD[r]; return `💠 You: Rank ${g[0]} · ${g[2]} · ${P.stats.gp || 0} pts${r < GUILD.length - 1 ? ` · ${GUILD[r + 1][1] - (P.stats.gp || 0)} to Rank ${GUILD[r + 1][0]}` : ' · top of the board'}`; },
@@ -13672,6 +13693,7 @@ function onForestPath(){
   return P.stats.lostForest?.campaign && !P.stats.lostForest.done && !P.stats.lostForest.away;
 }
 function chapterHint(f,includeSpeech){
+  if(ROOM.visiting)return ROOM.hint(includeSpeech);
   if(ROOM.quietHome)return cottageHint(f);
   const [name,hint]=ROOM.hint(includeSpeech);
   const yesterday=ROOM.chapter==='keeperHome'&&f?.dawn&&f.step===1&&!f.seen?.measure;
