@@ -4,19 +4,32 @@
 import * as T from 'three';
 
 export const CH = 16;
-const FR = new T.Frustum(), PM = new T.Matrix4(), BX = new T.Box3(), SP = new T.Sphere();
+const FR = new T.Frustum(), PM = new T.Matrix4(), BX = new T.Box3();
+
+// A caller may ask for the distance to a structure outside the view bubble.
+// Two short axis tables keep that query exact without visiting every square.
+class Cell {
+  constructor(grid, ci, cj, i0, j0, i1, j1, lo, hi) {
+    this.dx2=grid.dx2; this.dz2=grid.dz2;
+    this.index=grid.list.length; this.ci=ci; this.cj=cj;
+    this.i0=i0; this.j0=j0; this.i1=i1; this.j1=j1;
+    this.lo=lo; this.hi=hi; this.vis=true; this.near=true;
+  }
+  get d() { return Math.sqrt(this.dx2[this.ci]+this.dz2[this.cj]); }
+}
 
 export class Chunks {
   constructor(N, H, n1) { // H: the height field ((N+1) x (N+1)), to give each square its true top and bottom
     this.N = N; this.n = Math.ceil(N / CH); this.list = []; this.initial = true; this.seen = 0; this.nearN = 0;
+    this.dx2 = new Float64Array(this.n);
+    this.dz2 = new Float64Array(this.n);
     for (let cj = 0; cj < this.n; cj++) for (let ci = 0; ci < this.n; ci++) {
       const i0 = ci * CH, j0 = cj * CH, i1 = Math.min(N, i0 + CH), j1 = Math.min(N, j0 + CH); let lo = 1e9, hi = -1e9;
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const h = H[j * n1 + i]; if (h < lo) lo = h; if (h > hi) hi = h; }
-      this.list.push({ index:this.list.length, ci, cj, i0, j0, i1, j1, lo, hi, vis: true, near: true, d: 0 });
+      this.list.push(new Cell(this,ci,cj,i0,j0,i1,j1,lo,hi));
     }
-    this.nearby = [];
-    this.dx2 = new Float64Array(this.n);
-    this.dz2 = new Float64Array(this.n);
+    // The first update must also retire initially visible, distant cells.
+    this.nearby = []; this.previous = [];
     this.flags = new Uint8Array(this.list.length).fill(1); this.view = 1e9;
   }
   // view: how far (tiles) you can see; margin: how much wider than the screen to fill, so shadows and quick turns don't pop
@@ -31,7 +44,13 @@ export class Chunks {
     let changed = this.initial, seen = 0;
     if (refresh) {
       this.fx=fx; this.fz=fz;
-      this.nearby.length=0;
+      const old=this.initial?this.list:this.nearby;
+      if(!this.initial){
+        this.nearby=this.previous;
+        this.previous=old;
+        this.nearby.length=0;
+      }
+      for(const c of old)c.near=false;
       // Compute the distance to each row and column once. Tile offsets
       // are bounded by the island, so their squares are safe in Float64.
       if (moved) for(let i=0;i<this.n;i++){
@@ -40,17 +59,17 @@ export class Chunks {
         this.dx2[i]=dx*dx;
         this.dz2[i]=dz*dz;
       }
-      for (let i=0;i<this.list.length;i++) {
-        const c=this.list[i];
-        if (moved) c.d=Math.sqrt(this.dx2[c.ci]+this.dz2[c.cj]);
-        c.near=c.d<view;
-        if (c.near) this.nearby.push(c);
-        else if (c.vis) {
-          c.vis=false;
-          this.flags[c.index]=0;
-          this.closestChange=Math.min(this.closestChange,c.d);
-          changed=true;
-        }
+      const x0=Math.max(0,Math.floor((fx-view)/CH)), x1=Math.min(this.n-1,Math.floor((fx+view)/CH));
+      const z0=Math.max(0,Math.floor((fz-view)/CH)), z1=Math.min(this.n-1,Math.floor((fz+view)/CH));
+      for(let z=z0;z<=z1;z++) for(let x=x0;x<=x1;x++){
+        const c=this.list[z*this.n+x];
+        if(c.d<view){c.near=true;this.nearby.push(c);}
+      }
+      for(const c of old)if(!c.near && c.vis){
+        c.vis=false;
+        this.flags[c.index]=0;
+        this.closestChange=Math.min(this.closestChange,c.d);
+        changed=true;
       }
     }
     for (const c of this.nearby) {
@@ -63,46 +82,88 @@ export class Chunks {
       }
       this.flags[k] = +c.vis; if (c.vis) seen++;
     }
-    if (this.ground) for (const g of this.ground) {
-      const geo = g.m.geometry;
-      if (moved || this.groundRange!==ground || g.near===undefined) {
-        g.near=false;
-        for (const c of g.parts) if (c.d<ground) { g.near=true; break; }
-      }
-      g.m.visible = g.near && FR.intersectsBox(geo.boundingBox);
-      if (g.m.visible && !geo.index) {
-        // Same winding and alternating diagonals as the global normal pass.
-        geo.setIndex(new T.BufferAttribute(tileIndices(g.i0,g.j0,g.i1,g.j1,this.N+1),1));
-      }
-    }
+    if(this.ground)this.updateGround(fx,fz,ground,moved||this.groundRange!==ground);
     this.initial = false; this.seen = seen; this.nearN = this.nearby.length; this.view = view; this.groundRange = ground; return changed;
   }
   at(x, z) { const ci = Math.min(this.n - 1, Math.max(0, (x / CH) | 0)), cj = Math.min(this.n - 1, Math.max(0, (z / CH) | 0)); return this.list[cj * this.n + ci]; }
   visAt(x, z) { return this.at(x, z).vis; }
   nearAt(x, z) { return this.at(x, z).near; }
   flag(i, j) { return this.flags[(j / CH | 0) * this.n + (i / CH | 0)]; } // tile i, j (inside the island)
-  // the ground, cut into one mesh per 2 x 2 squares (32 x 32 tiles: fewer draw calls than one per square, and still culled):
-  // they share the full vertex buffers and differ only in which triangles they draw
+  // Keep shared heights/normals for collision and continuous shading. Only the
+  // triangles in the player's neighbourhood need a mesh or a GPU index buffer.
   terrain(geo, mat, N, n1, K = 2) {
-    const group = new T.Group(); this.ground = [];
-    for (let gj = 0; gj < this.n; gj += K) for (let gi = 0; gi < this.n; gi += K) {
-      const i0 = gi * CH, j0 = gj * CH, i1 = Math.min(N, i0 + CH * K), j1 = Math.min(N, j0 + CH * K); let lo = 1e9, hi = -1e9;
-      const parts = [];
-      for (let j = gj; j < Math.min(gj+K,this.n); j++)
-        for (let i = gi; i < Math.min(gi+K,this.n); i++) parts.push(this.list[j*this.n+i]);
-      for (const c of parts) { lo = Math.min(lo, c.lo); hi = Math.max(hi, c.hi); }
-      const g = new T.BufferGeometry(); for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]);
-      BX.min.set(i0, lo - 0.5, j0); BX.max.set(i1, hi + 0.5, j1); g.boundingBox = BX.clone(); g.boundingSphere = BX.getBoundingSphere(SP).clone();
-      // Vertices are already in world coordinates. Keep parent updates
-      // enabled but avoid recomposing hundreds of local identity matrices.
-      const m = new T.Mesh(g, mat); m.matrixAutoUpdate=false; m.receiveShadow = true; group.add(m); m.visible = false; this.ground.push({ m, parts, i0, j0, i1, j1 });
+    this.group=new T.Group();
+    this.attributes=geo.attributes; this.material=mat;
+    this.span=CH*K; this.across=Math.ceil(this.n/K);
+    this.ground=[]; this.active=[]; this.free=[]; this.groundRange=undefined;
+    for(let gj=0;gj<this.n;gj+=K)for(let gi=0;gi<this.n;gi+=K){
+      const i0=gi*CH,j0=gj*CH,i1=Math.min(N,i0+this.span),j1=Math.min(N,j0+this.span);
+      let lo=Infinity,hi=-Infinity;
+      for(let j=gj;j<Math.min(gj+K,this.n);j++)for(let i=gi;i<Math.min(gi+K,this.n);i++){
+        const c=this.list[j*this.n+i];
+        lo=Math.min(lo,c.lo); hi=Math.max(hi,c.hi);
+      }
+      BX.min.set(i0,lo-.5,j0); BX.max.set(i1,hi+.5,j1);
+      this.ground.push({i0,j0,i1,j1,box:BX.clone(),near:false,m:null});
     }
-    return group;
+    return this.group;
+  }
+
+  // Reuse a slot only once its previous owner has left fog range. Looking
+  // behind you then back never rebuilds a mesh. Keep all slots in the group
+  // so the normal floor change disposes every buffer and the shared material.
+  assignGround(g) {
+    let m=this.free.pop();
+    if(!m){
+      const geo=new T.BufferGeometry();
+      for(const k in this.attributes)geo.setAttribute(k,this.attributes[k]);
+      geo.setIndex(new T.BufferAttribute(new Uint32Array(this.span*this.span*6),1).setUsage(T.DynamicDrawUsage));
+      geo.boundingBox=new T.Box3(); geo.boundingSphere=new T.Sphere();
+      m=new T.Mesh(geo,this.material);
+      m.matrixAutoUpdate=false; m.receiveShadow=true;
+      this.group.add(m);
+    }
+    const geo=m.geometry;
+    geo.boundingBox.copy(g.box); g.box.getBoundingSphere(geo.boundingSphere);
+    tileIndices(g.i0,g.j0,g.i1,g.j1,this.N+1,geo.index.array);
+    geo.setDrawRange(0,(g.i1-g.i0)*(g.j1-g.j0)*6);
+    geo.index.needsUpdate=true;
+    g.m=m;
+  }
+
+  updateGround(fx,fz,range,refresh) {
+    const span=this.span, active=this.active;
+    if(refresh){
+      // Keep an extra four tiles of already visited ground for reversals.
+      // A retained tile still obeys the original fog and camera limits.
+      const retain=range+4;
+      for(const g of active){
+        g.near=false;
+        if(!g.m)continue;
+        const dx=Math.max(g.i0-fx,0,fx-g.i1),dz=Math.max(g.j0-fz,0,fz-g.j1);
+        if(dx*dx+dz*dz>=retain*retain){
+          g.m.visible=false; this.free.push(g.m); g.m=null;
+        }
+      }
+      active.length=0;
+      const x0=Math.max(0,Math.floor((fx-retain)/span)),x1=Math.min(this.across-1,Math.floor((fx+retain)/span));
+      const z0=Math.max(0,Math.floor((fz-retain)/span)),z1=Math.min(this.across-1,Math.floor((fz+retain)/span));
+      for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++){
+        const g=this.ground[z*this.across+x];
+        const dx=Math.max(g.i0-fx,0,fx-g.i1),dz=Math.max(g.j0-fz,0,fz-g.j1);
+        g.near=Math.sqrt(dx*dx+dz*dz)<range;
+        if(g.near||g.m)active.push(g);
+      }
+    }
+    for(const g of active){
+      const visible=g.near && FR.intersectsBox(g.box);
+      if(visible&&!g.m)this.assignGround(g);
+      if(g.m)g.m.visible=visible;
+    }
   }
 }
 
-export function tileIndices(i0,j0,i1,j1,stride) {
-  const indices = new Uint32Array((i1-i0)*(j1-j0)*6);
+export function tileIndices(i0,j0,i1,j1,stride,indices=new Uint32Array((i1-i0)*(j1-j0)*6)) {
   let p = 0;
   for (let j=j0; j<j1; j++) for (let i=i0; i<i1; i++) {
     const a=j*stride+i, b=a+1, d=a+stride, e=d+1, odd=(i+j)&1;

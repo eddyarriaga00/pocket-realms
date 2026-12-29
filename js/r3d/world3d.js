@@ -46,7 +46,7 @@ import {woodBounds,woodClutter,woodPath} from '../eclipse/woodland-layout.js';
 import {hollow as shelterSite,hollowBounds,hollowClutter,hollowPath} from '../eclipse/hollow.js';
 import {woodSites,woodPeople,woodWorld} from '../eclipse/woodland.js';
 import {meadowClutter,meadowFootprints,meadowLane} from '../eclipse/meadow-layout.js';
-import {Meadow,forestBed,bedAt} from './meadow.js';
+import {Meadow,GrassWindow,forestBed,bedAt} from './meadow.js';
 import {FrameBudget,worldRatio} from './frame-budget.js';
 import {cartOutside,resultsStage,countingAgain,atThorns} from '../eclipse/exam.js';
 import {schoolWinter,schoolBeat} from '../eclipse/seasons.js';
@@ -70,6 +70,7 @@ import {shoreMask} from './shore-mask.js';
 import {groundItems} from './ground-items.js';
 import { createGuidance } from './guidance.js';
 import { streetBatch } from './street-batch.js';
+import { structStream } from './struct-stream.js';
 import { createSky, createRain, reflection } from './atmosphere.js';
 import {storyMood} from './story-mood.js';
 import {sports,accessories} from './kitbag.js';
@@ -349,7 +350,7 @@ export async function createR3D(G) {
       m.userData.releaseVigil?.();
       scene.remove(m);
     }
-    props.clear(); preload.length=0; structFog=-1; structs.length = 0; scanI = 0; tileMap.clear(); lastGrass.set(1e9, 0, 0);
+    props.clear(); structs.clear(); preload.length=0; structFog=-1; scanI = 0; tileMap.clear(); lastGrass.set(1e9, 0, 0);
     const cols = tileColors(FL).map(c => new T.Color(c[0])), tiles = world.tiles, tl = (i, j) => i < 0 || j < 0 || i >= N || j >= N ? DEEP : tiles[j * N + i];
     const sea = cols[SHORE].clone().lerp(cols[WATER], 0.45); tileCol = cols;
     // each biome tints its ground: rust under the maples, pink under the blossom, olive in the marsh, gold on the steppe
@@ -2941,11 +2942,16 @@ export async function createR3D(G) {
   const SILVER=new T.Color(0xffe4a1);
   const YEL = new T.Color(0.72, 1, 0.42), lastGrass = new T.Vector3(1e9, 0, 0), FLOWER = ['#fff0ca', '#ad88d7', '#ed7695', '#9cc9e6', '#f9b54f'];
   const grassRadius = 18, grassStep = 2.2;
+  const grassWindow=new GrassWindow(grassRadius);
   function fillGrass() {
     const P = foc(), pcx = P.x / TS, pcz = P.y / TS; if (Math.hypot(pcx - lastGrass.x, pcz - lastGrass.z) < grassStep && built === lastGrass.y) return; lastGrass.set(pcx, built, pcz);
     const forestRoad=FL===1 && G.P.stats.lostForest, townRoad=inWard(forestRoad);
     const wood=!townRoad&&woodWorld(forestRoad),remote=inClearing(forestRoad);
     const wild=forestRoad&&!townRoad&&G.eclipseTerrain;
+    const context=(forestRoad?1:0)|(townRoad?2:0)|(wood?4:0)|(remote?8:0)|
+      (wild?16:0)|(forestRoad?.dawn?.road?32:0);
+    grassWindow.begin(H,context);
+    const seeds=grassWindow.data;
     tufts.reset(); flowerPatch.reset();
     const RG = grassRadius, tiles = world.tiles, bio = world.biome; let nf = 0, nr = 0, ns = 0, ps = 0, nb = 0, nb2 = 0, np = 0, nc = 0; const WHITE = CC2.set(1, 1, 1);
     for (let j = Math.max(1, (pcz - RG) | 0); j <= Math.min(N - 2, (pcz + RG) | 0); j++) for (let i = Math.max(1, (pcx - RG) | 0); i <= Math.min(N - 2, (pcx + RG) | 0); i++) {
@@ -3034,34 +3040,51 @@ export async function createR3D(G) {
       const grove=forestRoad && !townRoad && t!==SNOW;
       const drift=grove ? .34+.32*colony+.17*Math.sin(i*.74+j*.43)+.17*Math.sin(j*1.07-i*.32) : .5;
       const patch=grove?(drift-.5)*(meadow ? .19 : .13):0;
-      for (let k = 0; k < dens; k++) {
-        const x = i + h2(i * 3.1 + k * 1.3, j * 7.7), z = j + h2(i * 5.3 + k * 2.9, j * 2.9 + k), d = Math.hypot(x - pcx, z - pcz);
+      // Terrain rebuilds, biome changes and story roads invalidate the samples.
+      // Construction and visibility were checked above, before using the ring.
+      const start=grassWindow.tile(i,j,((j*N+i)*8+t)*256+b);
+      for(let k=0;k<dens&&tufts.count<GRASSN;k++){
+        const at=start+k*8;
+        if(seeds[at+2]<0)continue;
+        if(seeds[at]===0){
+          seeds[at]=i+h2(i*3.1+k*1.3,j*7.7);
+          seeds[at+1]=j+h2(i*5.3+k*2.9,j*2.9+k);
+        }
+        const x=seeds[at],z=seeds[at+1],d=Math.hypot(x-pcx,z-pcz);
         const range=outcrop ? 12 : mobileSurface&&k>=3&&k>=dens*.5 ? 13+(k%3) : RG;
         const fade=clamp((range-d)/4);
-        if(fade<=0||tufts.count>=GRASSN||(storySite&&nearSite(x,z,.31))||(dressed&&keepOpen(x,z,townRoad,.14)))continue;
-        if(street&&wornGround(street,x,z))continue;
-        if(wood&&storySite&&j<=236&&woodPath(x,z))continue;
-        if(wood&&hollowPath(x,z))continue;
-        if(meadow&&forestRoad.campaign&&!forestRoad.done&&meadowLane(x,z,.32+.12*h2(x,z)))continue;
-        if(cart&&onRoad(x,z,.98+.22*h2(i*2.7+k,j*5.1)))continue;
-        if(forestRoad&&!townRoad&&z>201.8&&z<219.3&&Math.abs(x-440.57)<1.04)continue;
-        const offset=ridge?Math.abs(z-deerPath(x)):99;
-        if(offset<.61+.14*h2(x,z))continue;
-        const field=offset<6?clamp((offset-.6)*1.5)*clamp((6-offset)*.45)*clamp((x-447)/7)*clamp((472-x)/5):0;
-        const hs = h2(x * 9.1, z * 5.7), y = outcrop ? stoneSurface(H,N+1,x,z) : hRaw(x,z); if (y < 0.02) continue;
+        if(fade<=0)continue;
+        if(seeds[at+2]===0){
+          seeds[at+2]=-1;
+          if((storySite&&nearSite(x,z,.31))||(dressed&&keepOpen(x,z,townRoad,.14)))continue;
+          if(street&&wornGround(street,x,z))continue;
+          if(wood&&storySite&&j<=236&&woodPath(x,z))continue;
+          if(wood&&hollowPath(x,z))continue;
+          if(meadow&&forestRoad.campaign&&!forestRoad.done&&meadowLane(x,z,.32+.12*h2(x,z)))continue;
+          if(cart&&onRoad(x,z,.98+.22*h2(i*2.7+k,j*5.1)))continue;
+          if(forestRoad&&!townRoad&&z>201.8&&z<219.3&&Math.abs(x-440.57)<1.04)continue;
+          const offset=ridge?Math.abs(z-deerPath(x)):99;
+          if(offset<.61+.14*h2(x,z))continue;
+          const field=offset<6?clamp((offset-.6)*1.5)*clamp((6-offset)*.45)*clamp((x-447)/7)*clamp((472-x)/5):0;
+          const hs = h2(x * 9.1, z * 5.7), y = outcrop ? stoneSurface(H,N+1,x,z) : hRaw(x,z); if (y < 0.02) continue;
+          CC.copy(gc).multiplyScalar(0.98 + hs * 0.16); if (t !== SNOW) CC.lerp(YEL, Math.max(.01,.055 + hs * .1 + patch)); if(field)CC.lerp(SILVER,field*(.48+hs*.43));
+          if(bedShade&&t!==SNOW){
+            const shade=bedAt(bedShade,N+1,i,j,x-i,z-j);
+            const light=drift-.5;
+            CC.r*=.96+.58*light-.51*shade;
+            CC.g*=.94+.34*light-.48*shade;
+            CC.b*=1.03-.25*light-.29*shade;
+          }
+          seeds[at+2]=y; seeds[at+3]=hs; seeds[at+4]=field;
+          CC.toArray(seeds,at+5);
+        }
+        const y=seeds[at+2],hs=seeds[at+3],field=seeds[at+4];
+        CC.fromArray(seeds,at+5);
         D.position.set(x, y - 0.02, z); D.rotation.set(0, hs * 6.283*(1-field*.92), 0);
         D.scale.setScalar((0.3 + hs * 0.3) * fade * (t === SNOW ? 0.6 : 1));
         if(outcrop)D.scale.multiplyScalar(.67);
         D.scale.y*=(1+field*1.2)*(grove ? .72+.55*drift : 1);
         D.updateMatrix();
-        CC.copy(gc).multiplyScalar(0.98 + hs * 0.16); if (t !== SNOW) CC.lerp(YEL, Math.max(.01,.055 + hs * .1 + patch)); if(field)CC.lerp(SILVER,field*(.48+hs*.43));
-        if(bedShade&&t!==SNOW){
-          const shade=bedAt(bedShade,N+1,i,j,x-i,z-j);
-          const light=drift-.5;
-          CC.r*=.96+.58*light-.51*shade;
-          CC.g*=.94+.34*light-.48*shade;
-          CC.b*=1.03-.25*light-.29*shade;
-        }
         tufts.add(D.matrix, CC);
         if (FL !== 2 && flowerPatch.count < 1400 && (b === 3 ? k < 3 && h2(i * 1.9 + k, j * 4.3) > 0.3 : b === 6 ? k === 0 && h2(i * 1.9, j * 4.3) > 0.55 : k === 0 && t === GRASS && h2(i * 1.9, j * 4.3) > 0.8)) { D.scale.setScalar((b === 3 ? 0.8 : 0.55) * (1 + hs * 0.6) * fade); D.position.x += 0.2; D.updateMatrix(); flowerPatch.add(D.matrix, CC.set(b === 6 ? (hs > 0.5 ? '#ff9ac8' : '#ffd0e4') : FLOWER[grove&&hs<.78?Math.min(4,Math.floor(drift*5)):(hs*97|0)%5])); }
       }
@@ -3077,7 +3100,7 @@ export async function createR3D(G) {
   }
 
   /* ---------- built things and landmarks ---------- */
-  const props = new Map(), structs = [], tileMap = new Map(); let scanI = 0, built = 0, structX = Infinity, structZ = Infinity;
+  const props = new Map(), structs = structStream(N, scene, CH), tileMap = new Map(); let scanI = 0, built = 0, structX = Infinity, structZ = Infinity;
   const LENS = { car: 1.05, lamppost: 0.5, tlight: 0.5, furn: 0.65, stall: 1.25 };
   const NATK = { tree: 1, rock: 1, bush: 1 }, isWall = o => o && !o.gone && (o.type === 'wall' || o.piece === 'fence' || o.piece === 'fgate');
   // hipped, shingled roofs over every closed room; each fades away when you step inside (or pick up the hammer)
@@ -3128,7 +3151,7 @@ export async function createR3D(G) {
     if(!m)return null;
     if (o.piece) { const tx = (o.x / TS) | 0, ty = (o.y / TS) | 0, flatP = o.type === 'plank'; m.position.set(tx + 0.5, o.piece === 'bridge' ? Math.max(hRaw(tx + 0.5, ty + 0.5), WL) : gy(tx * TS + 8, ty * TS + 8) + (flatP ? 0.02 : -0.05), ty + 0.5); if (o.type !== 'furn' || o.piece === 'fence' || o.piece === 'fgate') { tileMap.set(tk, o); built++; } }
     else m.position.set(o.x / TS, gy(o.x, o.y) - 0.03, o.y / TS);
-    { const hs = HAND[o.piece || o.type]; if (hs && !m.userData.city) m.scale.setScalar(hs); } m.userData.o = o; scene.add(m);
+    { const hs = HAND[o.piece || o.type]; if (hs && !m.userData.city) m.scale.setScalar(hs); } m.userData.o = o; structs.mount(o,m);
     return m;
   }
   function warmStructs(){
@@ -3138,26 +3161,28 @@ export async function createR3D(G) {
       if(!o.gone && !props.has(o))attachStruct(o,null);
     }while(preload.length && performance.now()<until);
   }
-  function syncStructs() {
+  function syncStructs(px,pz) {
     preload.length=0;
     structFog=scene.fog.far;
-    const objs = world.objects; for (; scanI < objs.length; scanI++) { const o = objs[scanI]; if (!NATK[o.type]) structs.push(o); }
-    for (const o of structs) {
+    const objs = world.objects; for (; scanI < objs.length; scanI++) { const o = objs[scanI]; if (!NATK[o.type]) structs.add(o,o.x/TS,o.y/TS); }
+    structs.each(px,pz,chunks?structFog+24:Infinity,o=>{
       let m = props.get(o); const tk = o.piece ? ((o.x / TS) | 0) + ',' + ((o.y / TS) | 0) : null;
-      if (o.gone) { if (m) { scene.remove(m); props.delete(o); if (tk && tileMap.get(tk) === o) { tileMap.delete(tk); built++; } } continue; }
+      if (o.gone) { if (m) { structs.drop(o); props.delete(o); if (tk && tileMap.get(tk) === o) { tileMap.delete(tk); built++; } } return; }
       if (m === undefined) {
         // Keep construction neighbours and collision data independent of streaming.
         // Prebuild a ring beyond the fog so driving never hits a hard chunk boundary.
         if(!o.piece && chunks){
           const distance=chunks.at(o.x/TS,o.y/TS).d;
-          if(distance>structFog+24)continue;
-          if(distance>structFog+16){preload.push(o);continue;}
+          if(distance>structFog+24)return;
+          if(distance>structFog+16){preload.push(o);return;}
         }
         m=attachStruct(o,tk);
-        if(!m)continue;
+        if(!m)return;
       }
       if (m && m.userData.span !== undefined || (m && (o.piece === 'fence'))) { const tx = (o.x / TS) | 0, ty = (o.y / TS) | 0, ns = isWall(tileMap.get(tx + ',' + (ty - 1))) || isWall(tileMap.get(tx + ',' + (ty + 1))), ew = isWall(tileMap.get((tx - 1) + ',' + ty)) || isWall(tileMap.get((tx + 1) + ',' + ty)); m.rotation.y = ns && !ew ? Math.PI / 2 : 0; }
-    }
+    });
+    // warmStructs pops from the end: nearest first.
+    if(preload.length>1)preload.sort((a,b)=>chunks.at(b.x/TS,b.y/TS).d-chunks.at(a.x/TS,a.y/TS).d);
   }
 
   /* ---------- fight marks: a pink "!" over a foe winding up a hit (counter it), dizzy stars over a staggered one ---------- */
@@ -7554,8 +7579,25 @@ export async function createR3D(G) {
     // is still and the regular three-frame refill isn't due yet.
     const kitArrived=KIT.ready && !kitIn && world;
     if (kitArrived) { releaseFoliage(); makeNature(); makeDeco(); lastGrass.set(1e9, 0, 0); }
-    if (CITY.ready && !cityIn && world) { cityIn = true; for (const [o, m] of props) if (o.model || (o.type === 'bldg'&&!o.kiln) || o.type === 'car' || o.type === 'tlight' || o.city || o.truck) { if (m) scene.remove(m); props.delete(o); } makeTraffic(); } // the plain blocks give way to the city kit
-    if (VILLAGE.ready && !vilIn) { vilIn = true; for (const [o, m] of props) if ((o.type === 'house' || o.type === 'stall') && m && !m.userData.kit) { scene.remove(m); props.delete(o); } } // the drawn houses give way to the kit's
+    // Invalidate the build scan in this frame, before the old stand-ins
+    // can disappear for up to eight frames while the player is stationary.
+    if (CITY.ready && !cityIn && world) {
+      cityIn=true;
+      for (const o of props.keys()) {
+        if(o.model || (o.type==='bldg'&&!o.kiln) || o.type==='car' || o.type==='tlight' || o.city || o.truck){
+          structs.drop(o); props.delete(o); structFog=-1;
+        }
+      }
+      makeTraffic();
+    }
+    if (VILLAGE.ready && !vilIn) {
+      vilIn=true;
+      for (const [o,m] of props) {
+        if((o.type==='house'||o.type==='stall') && m && !m.userData.kit){
+          structs.drop(o); props.delete(o); structFog=-1;
+        }
+      }
+    }
     const P = G.P, t = G.time; UT.value = t; lightCount = 0;
     // Integrate changes in wind speed without snapping the canopy when the
     // weather shifts or the player changes their motion preference.
@@ -7948,8 +7990,9 @@ export async function createR3D(G) {
       }
       // Generated village buildings can extend well beyond their grid cell.
       // Only mounted props are candidates, never the entire world object list.
-      for(const [o,m] of props){
-        if(!m||o.gone||o.down)continue;
+      // The margin covers a large footprint whose anchor is outside the arm.
+      for(const {o,m} of structs.near(px,pz,reach+32)){
+        if(o.gone||o.down)continue;
         if(isWall(o)&&!o.open){
           const x=o.x/TS,z=o.y/TS;
           if(Math.abs(x-px)<reach+1&&Math.abs(z-pz)<reach+1){
@@ -8569,7 +8612,7 @@ export async function createR3D(G) {
     // Structure preloading depends on position, never viewing direction.
     if (frame % 8 === 2 || scanI !== world.objects.length || scene.fog.far!==structFog ||
         Math.abs(px - structX) + Math.abs(pz - structZ) >= 8) {
-      syncStructs(); structX = px; structZ = pz;
+      syncStructs(px,pz); structX = px; structZ = pz;
     }
     if(preload.length)warmStructs();
     syncRoofs(dt); fillGrass();
@@ -8725,8 +8768,9 @@ export async function createR3D(G) {
     else stkMat.color.setRGB(1.5,1.6,2);
     stkMat.opacity = Math.min(1, nightK * cityK * (.75 + .55 * WET.value));
     stk.count = 0;
-    for (const [o, m] of props) {
-      if (!m) continue;
+    // Attach what can be seen, tick or light from here; retire the rest.
+    structs.focus(px, pz, scene.fog.far + 8, tgt.x, tgt.z, 50);
+    for (const {o, m} of structs.shown()) {
       const ud = m.userData, ck = chunks && chunks.at(m.position.x, m.position.z);
       let visible = !ck || ck.d < scene.fog.far + 8;
       if (visible && speaker && o.type === 'car') {

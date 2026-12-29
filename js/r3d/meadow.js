@@ -98,3 +98,32 @@ export function bedAt(bed,stride,i,j,u,v){
   return (u+v<=1 ? bed[q]*(1-u-v)+b*u+c*v :
     bed[q+stride+1]*(u+v-1)+b*(1-v)+c*(1-u))/255;
 }
+
+// Ring of deterministic grass samples. One slot per tile of the grass window,
+// even on a long ride. Keep the exact seed coordinates (path edges are narrow).
+// Heights are positive for accepted roots, zero for untested and -1 for blocked.
+// Wind, camera culling, distance fade and the instance budget stay live.
+export class GrassWindow {
+  constructor(radius) {
+    this.side=radius*2+1;
+    const tiles=this.side*this.side;
+    this.ids=new Int32Array(tiles);
+    this.stride=12*8; // up to 12 tufts per tile, x z height seed field r g b
+    this.data=new Float64Array(tiles*this.stride);
+  }
+  begin(heights,context) {
+    if(this.heights===heights && this.context===context)return;
+    this.heights=heights;
+    this.context=context;
+    this.ids.fill(-1);
+  }
+  tile(i,j,id) {
+    const slot=(j%this.side)*this.side+i%this.side;
+    const start=slot*this.stride;
+    if(this.ids[slot]!==id){
+      this.ids[slot]=id;
+      this.data.fill(0,start,start+this.stride);
+    }
+    return start;
+  }
+}
