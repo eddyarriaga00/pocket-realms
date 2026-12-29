@@ -41,11 +41,13 @@ export function sleepingPlace(bunk,room,home,tile){
     const piece=room.L.pieces.find(p=>p[5]?.act===bunk);
     if(!piece)return null;
     const [,x,z,w,d]=piece;
-    return {kind:'room',x:room.x+x+.22,z:room.y+z-d*.31+.69,yaw:0,
+    return {kind:'room',bed:{inside:true,x:room.x+x,z:room.y+z,width:w,length:d,y:.73,side:1},x:room.x+x+.22,z:room.y+z-d*.31+.69,yaw:0,
       top:room.L.chapter==='keeperHome'?.795:.736,edge:w/2-.22};
   }
   const built=bunk.piece==='hbed';
   const anchor=p=>built?Math.floor(p/tile)+.5:p/tile;
-  return {kind:built?'built':bunk.trail?'cot':'roll',x:anchor(bunk.x),z:anchor(bunk.y),
-    yaw:0,top:built?.43:bunk.trail?.67:.27,edge:built?.45:.5};
+  const x=anchor(bunk.x),z=anchor(bunk.y);
+  const top=(built||bunk.trail)?.635:.235;
+  return {bed:{inside:false,x,z,width:1.02,length:1.95,y:top},kind:built?'built':bunk.trail?'cot':'roll',x,z,
+    yaw:0,top,edge:.5};
 }

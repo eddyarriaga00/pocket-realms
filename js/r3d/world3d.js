@@ -1,5 +1,8 @@
 import {restCamera,restPose,makeCover} from './rest.js';
+import {coverlet} from './coverlet.js';
+import {bedside} from './bedside.js';
 import {tideGate} from './tide-gate.js';
+import {createSleep,performSleep,endSleep,sleepCamera} from './sleep.js';
 import {makeCarving} from './carving.js';
 import {linenHeading,firstMealPoints,fitFirstMeal,releaseFirstMeal,mealSpoonOffset} from './first-meal.js';
 import {bindTouchLook,makeStickFollow} from './touch-look.js';
@@ -2857,6 +2860,7 @@ export async function createR3D(G) {
   const cherryStride=6, cherrySources=new Float32Array(32*cherryStride);
   let cherryEnd=0;
   function fillNature() {
+    const rest=G.sleep;
     cherryEnd=0;
     for (const k in NAT) { const A = NAT[k]; if (A.kit) A.n[0] = A.n[1] = 0; else A.n = 0; }
     const FAR = viewD(), P = foc(), pcx = P.x / TS, pcz = P.y / TS, i0 = Math.max(0, (pcx - FAR) | 0), i1 = Math.min(N - 1, (pcx + FAR) | 0), j0 = Math.max(0, (pcz - FAR) | 0), j1 = Math.min(N - 1, (pcz + FAR) | 0);
@@ -2875,7 +2879,11 @@ export async function createR3D(G) {
           /* one pine in twelve stands dead: bare trunks thicken a forest without closing its roof */
           if (FL === 1 && !o.oak && !o.kind && !o.charred && !o.snowy && (h2(o.y + 31, o.x + 7) < .085)) key = 'charred'; } }
         else if (o.type === 'rock') { if (o.down) continue; key = o.basalt ? (o.ore ? 'cinder' : 'basalt') : o.ore ? 'ore' : o.snowy ? 'rockS' : 'rock'; }
-        else if (o.type === 'bush') key = o.berries ? 'bushB' : 'bush'; else continue;
+        else if (o.type === 'bush') {
+          // Clear only the bedding in the shot. Leave the harvestable node intact.
+          if(rest&&!rest.inside&&Math.abs(o.x/TS-rest.x)<rest.width/2+.72&&Math.abs(o.y/TS-rest.z)<rest.length/2+.62)continue;
+          key = o.berries ? 'bushB' : 'bush';
+        } else continue;
         const hs = h2(o.x, o.y), A0 = NAT[key], A = A0.alt && hs > 0.5 ? A0.alt : A0, x = o.x / TS, z = o.y / TS; s = tree ? ((o.oak ? 0.8 : 0.7) + hs * 0.4) * (key === 'charred' && !o.charred ? 1.7 : h2(o.y + 11, o.x + 3) > .86 ? 1.42 : 1) : o.type === 'bush' ? 0.6 + hs * 0.2 : 0.55 + hs * 0.45;
         const ground=hRaw(x,z);
         if(tree && o.kind==='blossom' && !o.charred && FL===1 && cityK<=.3 &&
@@ -3171,6 +3179,7 @@ export async function createR3D(G) {
   }
   /* ---------- people ---------- */
   const chars = new Map(), nearPeople = api.nearPeople = []; let frame = 0, mealFit = null;
+  const sleeper = createSleep();
   // Three updates world matrices before this hook, then culls the shadow
   // and color passes. Use the very same pose for both.
   scene.onBeforeRender = () => {
@@ -3453,8 +3462,8 @@ export async function createR3D(G) {
       if(c.ch.swingT>0)c.ch.swingT=0;
       c.ch.hookT=c.ch.boxW=0;
     }
-    if(hero&&G.restShot){
-      const {t,weapon}=G.restShot;
+    if(hero&&(G.restShot||G.sleep)){
+      const {t,weapon}=G.bedtime;
       const hand=t<.56||t>8.29;
       c.ch.setWep?.(hand?weapon:'fist',st.weaponStep,!hand&&t>1.04&&t<7.88);
     }else if(st.weapon)c.ch.setWep?.(st.weapon,st.weaponStep,st.unarmedScene);
@@ -3504,7 +3513,7 @@ export async function createR3D(G) {
     // The lesson uses the level strip beside the water. Sampling individual
     // tufts here put the stationary pair into a permanent climbing pose.
     const shorePose=(hero||e===elias)&&frameChild?.frost&&G.deed?.id==='palm';
-    const groundPose=!(hero&&G.restShot)&&!shorePose&&(hero||dP<9*TS)&&!G.indoor&&!st.air&&!st.swim&&!st.down&&!st.ride&&!st.seated&&
+    const groundPose=!(hero&&(G.restShot||G.sleep))&&!shorePose&&(hero||dP<9*TS)&&!G.indoor&&!st.air&&!st.swim&&!st.down&&!st.ride&&!st.seated&&
       !st.skating&&!st.aerial&&!st.lift&&!st.alt&&!st.roll&&!st.pitch&&!st.crawl&&!st.kneel&&!st.brace;
     if(!groundPose||resume||warp)F.L=F.R=F.off=0;
     if(groundPose){
@@ -3833,6 +3842,12 @@ export async function createR3D(G) {
     const rig=beasts.get(actor);
     if(rig){rig.outer.visible=false;rig.seen=frame}
   }
+  function bedsidePet(actor,kind,x,z,dt,t,room){
+    const dog=kind==='dog',pose=bedside(G.sleep,actor,x,z,!dog);
+    beast(actor,trailAnimals[kind],pose.x*TS,pose.z*TS,dt,t,{
+      pose,yaw:pose.yaw,room,scale:room?(dog?.508:.53):(dog?.447:.45)
+    });
+  }
   function indoorPets(P,v,dt,t){
     if(frameChild?.asElias)return; // The player's companions weren't here seven years ago.
     const h=v.L.house,child=frameChild?.indoors;
@@ -3844,6 +3859,7 @@ export async function createR3D(G) {
       const kind=route[1],e=room[kind];
       if(!e)continue;
       const x=e.pose.x=v.x+e.x,z=e.pose.z=v.y+e.z;
+      if(G.sleep){bedsidePet(actor,kind,x,z,dt,t,true);continue}
       const distance=Math.hypot(P.x/TS-x,P.y/TS-z);
       actor.sleep=e.sleep;actor.nuzzle=e.nuzzle;actor.sit=e.sitting;
       actor.sniff=e.task==='Sniffing for crumbs';
@@ -3905,6 +3921,10 @@ export async function createR3D(G) {
       let pet;
       if(kind==='cat'||kind==='dog'){
         const bonds=P.stats.trailBonds||={};
+        if(G.sleep&&order?.adopted&&order.order==='follow'){
+          bedsidePet(actor,kind,(beasts.get(actor)?.px??P.x)/TS,(beasts.get(actor)?.py??P.y)/TS,dt,t,false);
+          continue;
+        }
         const before=bonds[kind]?.level||0;
         const ring=G.roadRing;
         const corner=ring?.joined&&!ring.done?ring.corner:null;
@@ -5504,7 +5524,8 @@ export async function createR3D(G) {
       lampHand=action.keeper.bones['DEF-handL'];
       laceHero=action.hero;
     }
-    const me = laceHero?laceHero:collegeShot?.linen&&G.room&&roomFx?.g.userData.linenBasket?
+    if(sleeper.path&&!G.sleep)endSleep(sleeper);
+    const me = G.sleep?performSleep(sleeper,person,chars.get(P),P,pl,G.sleep,dt,TS,gy):laceHero?laceHero:collegeShot?.linen&&G.room&&roomFx?.g.userData.linenBasket?
       performLinen(collegeShot,roomFx,person,P,pl,houseCast,dt,TS,G.gentle):
       collegeShot?.action==='stoolWedge'&&roomFx?
       performWedge(collegeShot,roomFx,person,P,pl,elias,dt,TS):
@@ -5564,6 +5585,7 @@ export async function createR3D(G) {
       brace:landing&&drop===1?{absorb:sillWeight(landing.t)}:miss,air: cedar>.24||!!vault || drop<1 || P.jT>0 && !P.dead && !P.car && !P.riding && !P.pk && !rideBoard && !G.onBus,
       jumpPhase: cedar?cl01((cedar-.24)/.76):drop<1?.59+.41*drop:vault?.08+.59*vault:P.jT>0 && P.jD>0 ? clamp(1-P.jT/P.jD) : 0,
       down: P.dead, settle: ferry&&!G.gentle&&G.shoreSurvey, lift: ferry?.075:P.riding ? mLift : cartOn ? .86 : bikeOn ? (drv && drv.bikeY || 0.3) : P.sit ? 0 : (cedar?hunt.lift/PS:P.jz||0) + (rideBoard ? .128+.075*rideBoard.manual : 0)+(wreck?.visible&&!G.indoor&&G.shoreSurvey?shoreLift(P.x/TS,P.y/TS):0), crouch: ferry || (!!touch&&!standingPat) || frameChild?.atStones || (!!Mo&&mu<=.14) || !!jarCrouch || bikeOn && !cartOn || !!(rideBoard && rideBoard.air) || !!(P.workout && P.workout.down) || (!knocking&&allowStance&&P.stance === 'crouch'), crawl: !knocking&&!ferry&&!stitches&&allowStance&&P.stance === 'crawl', pick: P.pickAt && !P.dead ? Math.min(1, (performance.now() - P.pickAt) / 800) : 0, pickAt: P.pickAt ? pickPt.set(P.pickX / TS, 0, P.pickY / TS) : null, jog: P.workout && P.workout.k === 'run' ? 1.5 + (P.workout.pace || 0) * 3.5 : 0, roll: bikeOn && drv ? drv.roll||0 : rideBoard ? -.24*rideBoard.manual : 0, pitch: cedar?.27*Math.sin(cedar*Math.PI):brace?-.12*recoil:vault ? -.33*Math.sin(vault*Math.PI) : bikeOn ? (cartOn ? 0 : 0.18) : rideBoard ? bank*.55 + rideBoard.settle*.08 : 0, alt: vault ? windowLift : drop<1 ? 1.26*(1-drop*drop) : P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.5 : 1.36) * PS : cartOn ? -.246 : P.sit ? (P.sit.step ? (frameChild?.stepLesson ? 0 : STEP_SIT) : -.2) : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: holdingCloth || !!G.teaWalk?.reach || !!room?.L?.morningTea || shot?.id==="wayside-offering" || knocking || !!landing || quietCord || !!P.sit || !!P.car || !!G.onBus || P.riding || P.dead || !!rideBoard || !!(P.pk && P.pk.mode === 'fly'), snap: counter?1000:holdingCloth || knocking || bikeOn || witness || claw ? 40 : rideBoard ? (rideBoard.trick && rideBoard.trick.k === 'spin' ? 1000 : 10) : 16, hide: shot?.bannerView || (!!inspecting && inspecting!=='carving' && !firstToll) || !!G.watchman || blink || (!!P.car && !bikeOn) || !!G.onBus, dance: G.photoPose === 'dance' || !!G.dancing, talk: G.photoPose === 'talk' || !!P.cutTalk || !!(claw&&(claw.t<1.59||claw.t>4.33&&claw.t<5.24)), cast: (!!G.casting && !P.riding) || !!G.burstCine || G.photoPose === 'cast' || !!(P.pk && P.pk.mode === 'zip') });
+    if(G.sleep||sleeper.cloth?.parent)coverlet(scene,sleeper,G.sleep);
     if(porch?.on&&me&&porchKeeper&&lessonStep?.visible)porch.apply(me.ch,porchKeeper.ch,lessonStep.position.y+.33);
     if(deed||deedRig?.root.visible){
       deedRig??=makeDeeds(scene);
@@ -6093,6 +6115,11 @@ export async function createR3D(G) {
   function beast(e, mk, x, y, dt, t, o = {}) {
     if(!G.started)return;
     let c = beasts.get(e);
+    if(G.sleep&&e===G.pet){
+      const pose=bedside(G.sleep,e,x/TS,y/TS,e.kind==='cat',true);
+      x=pose.x*TS;y=pose.z*TS;o.pose=pose;o.yaw=pose.yaw;
+      if(o.lift)o.lift*=Math.min(1,Math.max(0,2.6-G.sleep.t,G.sleep.t-4.5));
+    }
     if(e!==G.boss && !o.sky && ((o.cull && Math.hypot(x-G.P.x,y-G.P.y)>o.cull*TS) ||
         (!o.room && chunks && !chunks.visAt(x/TS,y/TS)) || (e.kind!=='ember' && !inShot(x,y,3,2.5,o.lift||0)))) {
       if(c){
@@ -6119,11 +6146,11 @@ export async function createR3D(G) {
           if (e.tint) coat.set(e.tint); else coat.copy(c.original);
         }
       }
-      const joy = G.gentle ? 0 : e.joy || 0;
+      const joy = G.gentle || G.sleep ? 0 : e.joy || 0;
       r.rotation.z = joy ? Math.sin(joy*8)*.12 : 0;
       if (joy && e.reaction === 'play') r.position.y += .18*Math.abs(Math.sin(joy*Math.PI*2.5));
     }
-    c.cr.tick(e, dt, t, c.sp, o); // tick poses the inner group; the outer one holds the place in the world
+    c.cr.tick(o.pose||e, dt, t, c.sp, o); // tick poses the inner group; the outer one holds the place in the world
     const fade = clamp(o.fade === undefined ? 1 : o.fade), hit = clamp((e.hit||0)/.12);
     for (const m of c.cr.mats) { if(!m.userData.ember)m.emissive.setRGB(hit*.86,hit*.48,hit*.29); const op = m.userData.o * fade; if (m.opacity !== op) { m.opacity = op; m.transparent = op < 1; } }
     r.visible = fade > 0.02 && G.started; return c;
@@ -8202,6 +8229,8 @@ export async function createR3D(G) {
     const rest=G.restShot;
     const restFloor=rest?(G.indoor?WL+.04:gy(rest.x*TS,rest.z*TS)-(rest.kind==='built'?.05:.03)):0;
     if(rest)look=restCamera(camera,talkAim,rest,restFloor,G.gentle);
+    if(G.sleep||sleeper.k)look=sleepCamera(sleeper,camera,look,G.sleep,dt,building?{x0:building.x+.4,x1:building.x+(shop?11.6:13.6),z0:building.y+.5,z1:building.y+19}:null);
+    if(sleeper.k)tgt.lerp(sleeper.shot.look,sleeper.k);
     camera.lookAt(look); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
     if(storyCamera?.action==='firstMeal'&&storyCamera.band&&G.room){
       // Lock the composition between page turns and layout changes. Breathing
@@ -8310,7 +8339,7 @@ export async function createR3D(G) {
     }
     const focus = TREE_FOCUS.value;
     if (show || (api.dbgCam && !api.dbgCam.fade)) focus.set(0, 0, 0);
-    else if (rest || cu || storyShot) focus.copy(look).applyMatrix4(camera.matrixWorldInverse);
+    else if (rest || G.sleep || cu || storyShot) focus.copy(look).applyMatrix4(camera.matrixWorldInverse);
     else focus.copy(CAMHERO.value);
     UP.value.set(px, 0, pz);
     // light and sky from the game's clock
@@ -8481,6 +8510,12 @@ export async function createR3D(G) {
     // the world
     // chunks: which 16 x 16 squares are in view this frame. When that changes (you turn or walk on), refill at once so nothing pops in late
     viewFrustum.setFromProjectionMatrix(viewMatrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+    if(G.sleep){
+      // Use the world light pool, even on the low-power renderer.
+      const bed=G.sleep,dawn=!bed.night;
+      lightAt(bed.x+.58*bed.side,gy(bed.x*TS,bed.z*TS)+bed.y+1.24,bed.z-.43,
+        dawn?0xffddac:0xffb579,sleeper.k*(dawn?3.3:1.03),4.3);
+    }
     if((parting||storyCamera?.rim)&&!heroFill){
       const {x,y,z}=partingLight.position;
       lightAt(x,y,z,0xe6e2ff,partingLight.intensity,3.6);

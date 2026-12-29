@@ -1,3 +1,5 @@
+import {restScene,sleepingPlace,ease as restEase,restLength} from '../js/eclipse/rest.js';
+import {bedside} from '../js/r3d/bedside.js';
 import {untilDawn, dark, sunrise, sunset, seasonOf} from '../js/eclipse/calendar.js';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -91,15 +93,21 @@ for(const [kind,n] of [['fire: true',1],['laser: true',1],['life: 1.7',1]])
 
 // The shipped clock and bed: dawn and a rest clear the field at once.
 const clockSource=cut('function updateClock(dt) {','function updateScore(');
-const bed=cut('function outdoorBunk(){','function campReady(){');
+const bed=cut('function beginRest(','function campReady(){');
 function world(t){
   const none=()=>{},c={wildMonster,dark,sunrise,sunset,seasonOf,untilDawn,dayLength:()=>100,
     paused:false,STUDIO:null,sceneHandsBusy:()=>false,run:null,duel:null,trial:null,rift:null,SPIRE:{},WB:{},RMPG:null,rivals:{},
     bed:{x:0,y:0},trailBeds:[],T:16,campReady:()=>true,raidInReach:()=>false,releaseControls:none,
+    restScene,sleepingPlace,restEase,restLength,dropQueuedActions:none,beforeSword:()=>false,
+    HOME:{view:()=>null},resetTiming:none,renderUsePrompt:none,
+    SET:{},ptrLocked:()=>false,addEventListener:none,document:{body:{classList:{add:none,remove:none}}},
+    clamp:(v,a,b)=>Math.max(a,Math.min(v,b)),framePhase:'',r3:{render:none},
     onForestPath:()=>false,nightRules:()=>true,clock:{t,day:1,night:true,lightSeason:'Spring',season:'Spring',raidRoll:true},
     P:{x:0,y:0,dead:false,lvl:1,maxHp:100,stats:{nights:0,lostForest:{}}},FLOOR:1,started:true,duskWarned:true,time:0,
-    raid:null,boss:null,beginRest:(b,inside,commit)=>commit(),sleeping:false,enemies:[],orbs:[],spikes:[],tells:[],walls:[],LINES:{},bots:[],
-    dist:(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),setTimeout:f=>f(),$:()=>({classList:{add:none,remove:none}}),
+    raid:null,boss:null,sleeping:false,enemies:[],orbs:[],spikes:[],tells:[],walls:[],LINES:{},bots:[],
+    dist:(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),setTimeout:f=>f(),$:()=>({
+      addEventListener:none,style:{setProperty:none,removeProperty:none},classList:{add:none,remove:none},focus:none,blur:none
+    }),
     toast:m=>c.said=m,LIFE:{slept:none},updateFront:none,updateScore:none,localEvent:none,gainXP:none,checkQuest:none,
     checkFeats:none,chat:none,sfx:none,music:none,banner:none,save:none,burst:none,botSay:none,pick:none,vigilEntry:none};
   vm.createContext(c);vm.runInContext(retire+clockSource+bed,c);
@@ -115,12 +123,56 @@ c=world(.8);c.enemies=[{kind:'shade',hunter:true,roam:'roam',x:100,y:0}];
 c.sleepToDawn({bunk:c.bed});assert.match(c.said,/dangerous/);assert.equal(c.clock.t,.8);
 c=world(.8);const far={kind:'ember',x:300,y:0};c.enemies=[far];c.orbs=[{by:far}];
 c.sleepToDawn({bunk:c.bed});
+const scene=c.sleeping;
+assert.ok(scene.bed.night);
+for(let i=0;i<40;i++)c.restFrame(.1);
+assert.equal(c.clock.night,true);
+c.sleepToDawn({bunk:c.bed});assert.equal(c.sleeping,scene,'duplicate tap cannot restart bedtime');
+for(let i=0;i<10;i++)c.restFrame(.1);
 assert.deepEqual([c.clock.night,c.enemies.length,c.orbs.length],[false,0,0]);
 
 assert.equal(c.clock.day,2);
 assert.equal(c.P.stats.restXP,80);
 c.sleepToDawn({bunk:c.bed});assert.equal(c.clock.day,2,'duplicate tap');
-c=world(.01);c.sleepToDawn({bunk:c.bed});assert.equal(c.clock.day,1,'already past 06:00');
+assert.equal(c.P.hp,c.P.maxHp);
+assert.equal(scene.bed.night,false);
+assert.equal(c.sleeping,scene);
+c.restFrame(0,true);c.restFrame(0,true);
+assert.equal(c.sleeping,false);
+assert.equal(c.clock.day,2);
+for(const reduced of [true,false]){
+  const game=world(.8);game.SET.reduceMotion=reduced;
+  game.sleepToDawn({bunk:game.bed});
+  for(let n=0;n<(reduced?16:92)&&game.sleeping;n++)game.restFrame(.1);
+  assert.equal(game.sleeping,false);
+  assert.equal(game.clock.day,2);
+}
+const room={x:2.02,z:2.02,width:2.12,length:3.36,side:1,inside:true,t:0};
+const dog={},cat={};
+for(const [actor,x,feline] of [[dog,6.42,false],[cat,7.97,true]]){
+  room.t=0;
+  const pose=bedside(room,actor,x,8.62,feline);
+  assert.deepEqual([pose.x,pose.z],[x,8.62]);
+  for(let i=1;i<=70;i++){
+    room.t=i/10;
+    assert.equal(bedside(room,actor,x,8.62,feline),pose);
+    assert.ok(pose.x>6||pose.z<4.18,'pet rounds the supper table');
+    if(i===32)assert.ok(pose.sleep&&pose.x>3.08&&pose.x<4);
+  }
+  assert.deepEqual([pose.x,pose.z,pose.sleep,pose.sit],[x,8.62,false,false]);
+}
+assert.equal(room.guests.size,2);
+for(const side of [-1,1]){
+  const cot={x:0,z:0,width:1.02,length:1.95,side},dog={};
+  for(let i=0;i<=140;i++){
+    cot.t=i/20;
+    const p=bedside(cot,dog,-side*1.3,.1,false);
+    assert.ok(Math.abs(p.x)>.7||Math.abs(p.z)>1.17,'hound walks around the cot both ways');
+    if(i===70)assert.ok(p.sleep&&side*p.x>0);
+    if(i===140)assert.equal(p.x,-side*1.3);
+  }
+}
+c=world(.01);c.sleepToDawn({bunk:c.bed});c.restFrame(0,true);assert.equal(c.clock.day,1,'already past 06:00');
 c=world(.8);c.bed.gone=true;c.sleepToDawn({bunk:c.bed});assert.equal(c.clock.t,.8,'removed bed');
 c=world(.8);c.P.stats.lostForest.mode='hardcore';assert.equal(c.outdoorBunk(),undefined);
 c.walls=[{x:0,y:4,piece:'hbed'}];assert.equal(c.outdoorBunk(),c.walls[0]);

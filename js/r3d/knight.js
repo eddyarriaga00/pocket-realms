@@ -238,6 +238,8 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role,sti
   const fieldDye=material.userData.fieldDye=new T.Vector3(1,1,1);
   const gaze=material.userData.gaze=new T.Vector2();
   const stride=material.userData.stride={value:0};
+  // Bedtime only: a footprint (x0, z0, x1, z1) and the height cloth rests on.
+  const restRect=material.userData.restRect=new T.Vector4(),restTop=material.userData.restTop={value:-1e5};
   material.onBeforeCompile=shader=>{
     const [cloth,hair,trim,gem,skin,iris]=household[role]?.map(hex=>new T.Color(hex))||palettes[id];
     shader.uniforms.fieldDye={value:fieldDye};
@@ -260,10 +262,12 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role,sti
     shader.uniforms.motion={value:motion};
     shader.uniforms.gaze={value:gaze};
     shader.uniforms.strideAngle=stride;
+    shader.uniforms.restRect={value:restRect};
+    shader.uniforms.restTop=restTop;
     shader.uniforms.youth={value:youth};
     // Material IDs are discrete. Interpolation can put adjacent pixels on different shader branches.
     const common='uniform float keeper,order; uniform vec3 cloth,hair,trim,gem,skin,iris; uniform vec4 motion; uniform float youth; flat varying float panel; varying vec3 rest,axis;\n';
-    shader.vertexShader=common+'uniform float strideAngle; attribute float _panel; attribute vec2 _flow;\n'+shader.vertexShader.replace('#include <skinnormal_vertex>',`
+    shader.vertexShader=common+'uniform float strideAngle,restTop; uniform vec4 restRect; attribute float _panel; attribute vec2 _flow;\n'+shader.vertexShader.replace('#include <skinnormal_vertex>',`
       // Roll the sheathed sword edge-forward around its own long axis.
       // Both straps are weighted along their length, not by world height.
       bool riding=_panel!=3. && _flow.y>=2.;
@@ -1393,6 +1397,13 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role,sti
       }
       #include <opaque_fragment>
     `);
+    shader.vertexShader=shader.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
+      if(restTop>-1e4){
+        vec4 lain=modelMatrix*vec4(transformed,1.);
+        if(lain.y<restTop&&all(greaterThan(lain.xz,restRect.xy))&&all(lessThan(lain.xz,restRect.zw))){
+          lain.y=restTop;mvPosition=viewMatrix*lain;gl_Position=projectionMatrix*mvPosition;
+        }
+      }`);
   };
   return material;
 }

@@ -112,7 +112,9 @@ export function restCamera(camera,look,b,floor,gentle){
 
 // Bake a small wave pattern once. A single texture also keeps the
 // stitching sharp when the camera comes in close to the pillow.
-function wovenTrim(){
+let weaveTexture;
+export function wovenTrim(){
+  if(weaveTexture)return weaveTexture;
   const n=256,data=new Uint8Array(n*n*4);
   for(let y=0;y<n;y++)for(let x=0;x<n;x++){
     const row=y>>4;
@@ -130,6 +132,7 @@ function wovenTrim(){
   tex.minFilter=T.LinearMipmapLinearFilter;
   tex.magFilter=T.LinearFilter;
   tex.needsUpdate=true;
+  weaveTexture=tex;
   return tex;
 }
 

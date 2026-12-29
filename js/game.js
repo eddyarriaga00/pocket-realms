@@ -1,4 +1,4 @@
-import { restScene, sleepingPlace, ease as restEase } from './eclipse/rest.js';
+import { restScene, sleepingPlace, restLength, ease as restEase } from './eclipse/rest.js';
 import {miniTerrain} from './eclipse/mini-terrain.js';
 import {compassNeedle,radius as compassRadius} from './eclipse/compass.js';
 import * as errands from './eclipse/road-stories.js';
@@ -339,7 +339,7 @@ const trailBeds=[];
 function layTrailBeds(f){
   trailBeds.length=0;
   if(classic||FLOOR!==1||!f?.campaign||f.mode==='hardcore')return;
-  for(const [x,z,name] of [[434,208.55,'Woodpile cot'],[437.7,238,'Meadow cot']]){
+  for(const [x,z,name] of [[434,208.12,'Woodpile cot'],[437.7,238,'Meadow cot']]){
     const cot={x:x*T,y:z*T,type:'bed',trail:name,solid:false,r:0};
     trailBeds.push(cot);world.add(cot);
   }
@@ -5152,7 +5152,18 @@ function beginRest(bunk,inside,commit){
   dropQueuedActions();
   place.weapon=beforeSword()?'fist':P.wep||'fist';
   place.armed=place.weapon!=='fist';
-  sleeping=restScene(place,commit,sfx);
+  if(ptrLocked())document.exitPointerLock();
+  place.reduced=SET.reduceMotion;
+  // Keep the house's rotated built-in bed on its own rig. All other beds
+  // share the approach, contact and bedside paths, driven by the same clock.
+  if(place.bed){
+    const b=place.bed;
+    b.side??=P.x/T>=b.x?1:-1;
+    b.armed=place.armed;
+    b.night=true;
+    b.t=0;
+  }
+  sleeping=restScene(place,commit,place.reduced?()=>{}:sfx);
   document.body.classList.add('resting');
   $('#sleepPhase').textContent='Resting until dawn';
   $('#sleepfx').style.setProperty('--night','1');
@@ -5162,7 +5173,11 @@ function beginRest(bunk,inside,commit){
 function restFrame(dt,skip=false){
   const shot=sleeping;
   if(!shot)return;
-  shot.advance(dt,skip);
+  shot.advance(shot.reduced?dt*6.5:dt,skip);
+  if(shot.bed){
+    shot.bed.t=shot.t*(7/restLength);
+    shot.bed.night=!shot.morning;
+  }
   const veil=$('#sleepfx');
   if(shot.done){
     sleeping=false;
@@ -5177,11 +5192,14 @@ function restFrame(dt,skip=false){
     toast(shot.message||'Dawn · Health and warmth restored');
     return;
   }
-  const dark=1-restEase(shot.t,0,.34)+restEase(shot.t,3.88,4.42)*(1-restEase(shot.t,4.51,5.18));
+  const dark=shot.reduced?restEase(shot.t,0,2)*(1-restEase(shot.t,6.8,8.8)):1-restEase(shot.t,0,.34)+restEase(shot.t,3.88,4.42)*(1-restEase(shot.t,4.51,5.18));
   veil.style.setProperty('--night',dark.toFixed(3));
-  const sun=restEase(shot.t,4.52,5.94)*(1-restEase(shot.t,6.18,8.6));
+  const sun=shot.reduced?0:restEase(shot.t,4.52,5.94)*(1-restEase(shot.t,6.18,8.6));
   veil.style.setProperty('--sun',sun.toFixed(3));
   if(shot.morning&&$('#sleepPhase').textContent!=='First light')$('#sleepPhase').textContent='First light';
+}
+for(const type of ['touchstart','touchmove','touchend','pointerdown','mousedown','wheel']){
+  $('#sleepfx').addEventListener(type,e=>e.stopPropagation(),{passive:true});
 }
 $('#skipRest').addEventListener('click',e=>{
   e.stopPropagation();
@@ -16729,7 +16747,9 @@ const G3 = {
   get openingStage(){return started ? null : previewStage},
   get meadowFrames(){return meadowFrames},
   /* the director: a framing for the current story moment, blended in by the renderer */
-  get restShot(){return sleeping||null},
+  get bedtime(){return sleeping||null},
+  get sleep(){return sleeping&&!sleeping.reduced?sleeping.bed||null:null},
+  get restShot(){return sleeping&&!sleeping.reduced&&!sleeping.bed?sleeping:null},
   get studio(){return STUDIO},
   get sceneHandsBusy(){return started && sceneHandsBusy()},
   get bladeScene(){
@@ -17533,7 +17553,7 @@ const G3 = {
     return !!(cine||talkNpc||CH.work||CH.mark||CH.catch||CH.flint||CH.game||chronicleActive||
       sceneDialog()?.open);
   },
-  get streetPaused(){return paused || traveling || !started || P.dead;},
+  get streetPaused(){return !!sleeping || paused || traveling || !started || P.dead;},
   get footBeat(){return WATCH?.officers;},
   get trafficStop(){return !!WATCH?.stop;},
   get lightWeather(){return SET.lightWeather||SET.saver||SET.reduceMotion;}, get gentle(){return SET.calm || SET.reduceMotion;}, get hitStop(){return hitStop;},
@@ -17844,7 +17864,7 @@ function loop(now) {
 let nextDeparturePrep = 0, preparedDoor = null;
 function runFrame(now) {
   if(sleeping){
-    const dt=clamp((now-last)/1000,0,.25);
+    const dt=clamp((now-last)/1000,0,.1);
     last=now;
     time+=dt;
     restFrame(dt);

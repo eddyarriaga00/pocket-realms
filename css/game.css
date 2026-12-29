@@ -467,7 +467,7 @@ body.cine::before, body.cine::after { height: 11vh; }
 #banner.warn small { color: #ff5a6e; animation: warnBlink .5s steps(2) infinite; }
 #banner.warn::before, #banner.warn::after { background: linear-gradient(90deg, transparent, #ff5a6e, transparent); box-shadow: 0 0 10px #ff5a6e; }
 @keyframes warnBlink { 50% { opacity: .35; } }
-body.resting :is(#hud,#ui,#subs,#combo,#hurtfx,#chatbar,#saveMark,#storyHint,#bUse,#btns,#pad,#hotbar,#banner) { visibility:hidden!important; pointer-events:none!important }
+body.resting :is(#toast,#noticeStack,#siteBanner,#hud,#ui,#subs,#combo,#hurtfx,#chatbar,#saveMark,#storyHint,#bUse,#btns,#pad,#hotbar,#banner) { display:none!important; pointer-events:none!important }
 #sleepfx { display:none; position:fixed; inset:0; z-index:1200; touch-action:none; isolation:isolate; background:linear-gradient(#080811bb,transparent 21%,transparent 72%,#080811dc); }
 #sleepfx.on { display:flex; align-items:flex-end; justify-content:space-between; gap:8px; padding:0 calc(var(--sr) + 17px) calc(var(--sb) + 14px) calc(var(--sl) + 17px); box-sizing:border-box; }
 #sleepfx::before { content:''; position:absolute; inset:0; z-index:-1; background:radial-gradient(ellipse at bottom,#361f28,#070710 65%); opacity:var(--night,0); }
