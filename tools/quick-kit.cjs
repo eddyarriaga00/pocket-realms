@@ -173,6 +173,18 @@ function checkStick(){
     }
    }
 
+   // The campaign's ordinary button style must not mask a latched sprint.
+   const sprint=p.locator('#bSprint'),dash=p.locator('#bDash');
+   assert.equal((await sprint.innerText()).trim(),'Sprint');
+   assert.equal((await dash.innerText()).trim(),'Dash');
+   const fill=()=>sprint.evaluate(el=>getComputedStyle(el).backgroundImage);
+   const idle=await fill();
+   await sprint.tap();
+   assert.equal(await sprint.getAttribute('aria-pressed'),'true');
+   assert.notEqual(await fill(),idle);
+   await sprint.tap();
+   assert.equal(await sprint.getAttribute('aria-pressed'),'false');
+   assert.equal(await fill(),idle);
    const strength=()=>p.evaluate(()=>+getComputedStyle(document.querySelector('#hotbar')).opacity);
    assert.equal(await strength(),1);await p.tap('#bFocus');assert.ok(Math.abs(await strength()-.6)<.01);
    await p.tap('#bKit');assert.equal(await open(),true);

@@ -92,8 +92,8 @@ body.r3d.building #btns #bAtk { background: radial-gradient(circle at 50% 32%, r
 #bDash { --x: 140px; --y: 28px; width: 50px; height: 50px; border-radius: 50%; }
 #bJump { --x: 29px; --y: 207px; width: 48px; height: 48px; border-radius: 50%; }
 #bSprint { --x: 98px; --y: 196px; width: 44px; height: 44px; border-radius: 50%; }
-body.r3d #btns #bSprint.on { color: #0b1020; background: linear-gradient(160deg, #8ef3df, #3fd6b4); border-color: #fff; box-shadow: 0 0 16px rgba(95, 224, 200, .6); }
-#bDash .ic, #bJump .ic { width: 22px; height: 22px; } #bSprint .ic { width: 19px; height: 19px; }
+body.r3d #hud #btns #bSprint.on { color: #0b1020; background: linear-gradient(160deg, #8ef3df, #3fd6b4); border-color: #fff; box-shadow: 0 0 16px rgba(95, 224, 200, .6); }
+#bJump .ic { width: 22px; height: 22px; } #bDash .ic, #bSprint .ic { width: 20px; height: 20px; }
 /* skills: a ring fills round each one as its cooldown runs out, with the seconds left in the middle */
 body.r3d #btns .art { width: 50px; height: 50px; border-radius: 50%; overflow: visible; font-size: 20px; }
 body.r3d #btns .art::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(rgba(3, 5, 12, .72) var(--cd, 0%), transparent 0); pointer-events: none; }
@@ -1635,7 +1635,7 @@ body.r3d #map.open{animation:none}
 body[data-skate] #btns :is(#bJump,#bDash) {
   color:#f4fffd; border-color:#87eadb; background:linear-gradient(145deg,#244654,#19213b);
 }
-body[data-skate] #btns :is(#bJump,#bDash) .ic { display:none }
+body[data-skate] #btns :is(#bJump,#bDash) :is(.ic,small) { display:none }
 body[data-skate] #btns :is(#bJump,#bDash)::after {
   content:"Ollie"; font:800 12px/1 system-ui; letter-spacing:-.35px;
 }
@@ -1757,7 +1757,8 @@ body:not(.canSeal) #btns #bSeal,body:not(.canSeal) #btns #bBeast,body:not(.canSe
 /* crouch: tap to keep low, hold to crawl. Sits left of the horse whistle in portrait, under sprint on landscape phones */
 #bCrouch{--x:172px;--y:154px;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;align-content:center;gap:0}
 #bCrouch .ic{width:20px;height:20px}
-#bCrouch small{font-size:8px;line-height:1;letter-spacing:.02em;opacity:.85;margin-top:-1px}
+#bSprint,#bDash{display:grid;place-items:center;align-content:center;gap:0}
+:is(#bCrouch,#bSprint,#bDash) small{font-size:8px;line-height:1;letter-spacing:.02em;opacity:.85;margin-top:-1px}
 body.r3d #btns #bCrouch.on{color:#0b1020;background:linear-gradient(160deg,#c9b8ff,#8f7bea);border-color:#fff;box-shadow:0 0 14px rgba(160,140,255,.55)}
 body.r3d #btns #bCrouch.crawl{background:linear-gradient(160deg,#ff9ee4,#ff6ad5)}
 @media (orientation: landscape) and (max-height: 500px){#bCrouch{--x:234px;--y:60px}}

@@ -177,7 +177,7 @@ const tradeMoney = n => inTale()?n+' mon':cash(n);
 const ICO = {
   atk: '<path d="M20 4v3.5L10.5 17 7 13.5 16.5 4z"/><path d="M5 12.5l6.5 6.5M7.5 16.5 4 20"/>', plus: '<path d="M12 5v14M5 12h14"/>',
   radio: '<rect x="3" y="8" width="18" height="12" rx="2.5"/><path d="M7 8 17 3.5"/><circle cx="15.5" cy="14" r="2.6"/><path d="M6.5 12.5h3M6.5 15.5h3"/>',
-  dash: '<path d="M3 8h6M2 12h7M3 16h6M12 6l6 6-6 6M16 6l6 6-6 6"/>', jump: '<path d="M12 17V5M7 10l5-5 5 5M5 20h14"/>', sprint: '<path d="M4 6l6 6-6 6M12 6l6 6-6 6"/>',
+  dash: '<path d="M10 12h11M16 7l5 5-5 5M6 12H2M7 8 4 5M7 16l-3 3"/>', jump: '<path d="M12 17V5M7 10l5-5 5 5M5 20h14"/>', sprint: '<circle cx="15.5" cy="4" r="2"/><path d="M13 8l-3 6 4.5 2.5-1 5.5M10 14l-2.5 4H3M13 8 9 8.5 7 12M13 8l2.5 3.5 4.5 .5"/>',
   burst: '<path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12z"/>', phone: '<rect x="6.5" y="2.5" width="11" height="19" rx="3"/><path d="M10.5 18.5h3"/>',
   stew: '<path d="M2 11h20a10 10 0 0 1-20 0Zm6 10h8M7 8c2-3-2-3 0-6m5 6c2-3-2-3 0-6m5 6c2-3-2-3 0-6"/>',
   spool: '<path d="M4 4h16v3H4zm0 13h16v3H4zM7 7v10M17 7v10M7 11l10-3M7 15l10-3m0 2 5 1"/>',
@@ -1070,6 +1070,7 @@ function tap(id,fn){
   button.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});
 }
 for (const [id, ic] of [['#bAtk', 'atk'], ['#bDash', 'dash'], ['#bJump', 'jump'], ['#bSprint', 'sprint'], ['#bStorm', 'burst']]) $(id).insertAdjacentHTML('beforeend', svgI(ic, ic === 'atk' ? 'a' : ''));
+for (const [id, name] of [['#bSprint', 'Sprint'], ['#bDash', 'Dash']]) $(id).insertAdjacentHTML('beforeend', `<small>${name}</small>`);
 $('#bAtk').insertAdjacentHTML('beforeend', svgI('plus', 'b')); $('#bPhone .pic').innerHTML = svgI('pause'); $('#bBeast').innerHTML = svgI('book'); $('#bMed').innerHTML = svgI('moon'); $('#phShot').innerHTML = '<i></i>';
 { const hb = $('#hbW'), pick = e => { const w = e.target.closest('[data-wep]'); if (!w) return; e.preventDefault(); e.stopPropagation(); if(inTale()?(!kitOpen||!canUseKit()):sceneHandsBusy())return; unlock(); if (w.classList.contains('cur') && WEP[w.dataset.wep].gun && P.reloadT <= 0 && e.type !== 'click' && (performance.now() - (w._t || 0)) < 300) { reload(); return; } w._t = performance.now(); equip(w.dataset.wep); quickKit(false); };
   let swipe;
