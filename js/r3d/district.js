@@ -65,6 +65,21 @@ export function district(terrain,city,waterTime={value:0}){
     }
     face(...cap,color);
   }
+  // A square-cut timber or cord between any two points.
+  function strut(a,b,r,color){
+    const along=new T.Vector3(...b).sub(new T.Vector3(...a)).normalize();
+    const side=new T.Vector3(0,1,0).cross(along);
+    if(side.lengthSq()<.01)side.set(1,0,0);
+    side.setLength(r);
+    const up=along.clone().cross(side).setLength(r);
+    const ring=p=>[[1,1],[-1,1],[-1,-1],[1,-1]].map(([u,v])=>
+      [p[0]+u*side.x+v*up.x,p[1]+u*side.y+v*up.y,p[2]+u*side.z+v*up.z]);
+    const from=ring(a),to=ring(b);
+    for(let i=0;i<4;i++){
+      const j=(i+1)%4;
+      face(from[i],from[j],to[j],to[i],color,.82+.06*i);
+    }
+  }
   let seed=city?1509:1204;
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
   if(city){
@@ -479,6 +494,23 @@ export function district(terrain,city,waterTime={value:0}){
         const u=cx+side*w*.5;
         bough([u-side*.02,top+.002,z+dz-.048],[u-side*.02,top+.002,z+dz+.018],
           [u-side*(.18+.09*Math.cos(k)),top+.002,z+dz],0x573825,.8);
+        // Moss keeps to the plank ends, clear of the boots.
+        const m=cx+side*(w*.5-.13),q=z+dz+.1*Math.sin(k*7+side);
+        if(Math.sin(k*3.1+side*2)>-.2){
+          bough([m-.11,top+.003,q],[m+.07,top+.003,q-.085],[m+.12,top+.003,q+.07],0x718044,1);
+          bough([m-.11,top+.003,q],[m+.12,top+.003,q+.07],[m-.02,top+.003,q+.11],0x596c3b,1);
+        }
+      }
+      // Two faint tracks where boots and cart wheels have rubbed the oak.
+      for(const side of [-1,1]){
+        const u=cx+side*.43+.033*Math.sin(k*2+side),half=.071+.03*Math.cos(k*5+side);
+        face([u-half,top+.0015,z+dz-.188],[u-half,top+.0015,z+dz+.188],
+          [u+half,top+.0015,z+dz+.188],[u+half,top+.0015,z+dz-.188],k%2?0x966b4b:0xa07452,.95+.08*Math.sin(k+side));
+      }
+      // Open grain, staggered so that no two boards match.
+      for(let n=0;n<3;n++){
+        const u=cx+.69*Math.sin(k*4.3+n*2.2),q=z+dz-.11+n*.11,l=.19+.09*Math.cos(k+n*3);
+        bough([u-l,top+.0025,q],[u,top+.0025,q-.009],[u+l,top+.0025,q+.012],0x4b3022,1);
       }
     }
     for(const side of [-1,1]){
@@ -491,6 +523,13 @@ export function district(terrain,city,waterTime={value:0}){
         block(px,y+1.64,pz,.13,.13,.13,0xffb942,.045,.045);
       }
       for(let k=3;k<6;k++)if(side<0||k!==4)plank(k*side,.42*k*side);
+      // A tied-off tail stays on each post, whether or not the span holds.
+      for(const dz of [-1.45,1.45]){
+        const px=x+side*1.4,pz=z+dz;
+        strut([px-side*.02,y+.81,pz],[px+side*.02,y+.69,pz+.03],.022,0xd8b878);
+        strut([px+side*.02,y+.69,pz+.03],[px,y+.47,pz-.01],.018,0xc29d62);
+        block(px,y+.42,pz-.01,.05,.07,.05,0x9e7b4c,.035,.035);
+      }
       // Bed the unbroken ends on stone abutments, even after the span falls.
       block(x,y-.33,z+side*2.01,2.69,.58,.69,0x655244,2.53,.67);
       for(let k=0;k<2;k++){
@@ -517,6 +556,20 @@ export function district(terrain,city,waterTime={value:0}){
       block(x+side*.91,y+.104,z,.182,.151,4.55,0x533726);
       block(x+side*1.22,y+1.18,z,.15,.14,3.2,0x694535);
       for(let j=-2;j<=2;j++)block(x+side*1.22,y+.4,z+j*.45,.076,.79,.086,0x79543b);
+      // Pegged knee braces, then a slack handline lashed along the outside.
+      for(const end of [-1,1]){
+        strut([x+side*1.22,y+.86,z+end*1.32],[x+side*1.22,y+1.2,z+end*.96],.043,0x8a6042);
+        block(x+side*1.303,y+1.228,z+end*1.04,.024,.044,.044,0xe0bc85);
+      }
+      for(let j=-2;j<=2;j++)block(x+side*1.303,y+1.228,z+j*.45,.024,.044,.044,0xe0bc85);
+      const knots=[-1.45,-.9,-.45,0,.45,.9,1.45];
+      const tied=i=>[x+side*(i===0||i===6?1.4:1.29),y+(i===0||i===6?.82:.78),z+knots[i]];
+      for(let i=0;i<6;i++){
+        const a=tied(i),b=tied(i+1);
+        const sag=[(a[0]+b[0])/2,(a[1]+b[1])/2-.085,(a[2]+b[2])/2];
+        strut(a,sag,.022,0xd8b878);strut(sag,b,.022,0xc29d62);
+        if(i)block(a[0]-side*.02,a[1]-.04,a[2],.09,.08,.066,0xb08d58);
+      }
     }
     batch('Last crossing',surface('oak')).userData.crossing=true;
     // Old stone steps below the cart road. Their weathered rims, shale

@@ -572,6 +572,14 @@ function verge(terrain,city,frost){
         bed.attributes.uv.setXY(i,x*.47,z*.47);
         earth.setHex(edge>.9?0x338c65:edge>.77?0x517351:edge>.57?0x68492d:0xa26f47)
           .multiplyScalar(.87+.21*Math.sin(x*21+z*14)+wear);
+        // Boots polish the crown of the road. Cool damp pockets settle
+        // against the turf where the path bends below the red post.
+        const tread=Math.abs(u-.14*Math.sin(z*1.31));
+        const worn=1-T.MathUtils.smoothstep(tread,.04,.55);
+        const damp=T.MathUtils.smoothstep(edge,.32,.76)*(.5+.5*Math.sin(z*2.8+side));
+        earth.r*=1+.28*worn-.36*damp;
+        earth.g*=1+.31*worn-.21*damp;
+        earth.b*=1+.23*worn;
         soil.setXYZ(i,earth.r,earth.g,earth.b);
       }
     }
@@ -728,6 +736,33 @@ function keeperDoor(scene,glowTex){
       }
     }
   }
+  // Lived-in things by the step, clear of the door and the path.
+  const oak=0x8a5c3c,straw=0xc79a55,leather=0x5b3426;
+  // Water pail with two hoops and a rope bail, on the top step.
+  cast(new T.CylinderGeometry(.13,.105,.23,10),oak,.56,.375,1.99);
+  for(const [y,r] of [[.31,.115],[.45,.13]])cast(new T.TorusGeometry(r,.012,5,16).rotateX(Math.PI/2),iron,.56,y,1.99);
+  cast(new T.CircleGeometry(.115,12).rotateX(-Math.PI/2),0x537f94,.56,.493,1.99);
+  line([[.43,.46,1.99],[.47,.59,2.03],[.56,.63,2.05],[.65,.59,2.03],[.69,.46,1.99]],.01,straw);
+  // Birch broom resting against the right door post.
+  line([[.83,.46,2.03],[.76,1.22,1.87]],.018,oak);
+  for(let i=0;i<11;i++){
+    const a=i*2.4,r=.035+.045*(i%3)/2;
+    line([[.83,.49,2.02],[.84+Math.sin(a)*r,.27,2.04+Math.cos(a)*r*.7]],.008,i%2?straw:0x8d6535);
+  }
+  cast(new T.TorusGeometry(.033,.009,5,12).rotateX(Math.PI/2),iron,.828,.47,2.026);
+  // One grown pair and one small pair, toes to the path.
+  for(const [x,s] of [[-.84,1],[-.73,1],[-.53,.7],[-.45,.7]]){
+    cast(new T.CircleGeometry(.032*s,8).rotateX(-Math.PI/2),0x25181a,x,.26+.171*s,1.95);
+    cast(new T.CylinderGeometry(.04,.046,.15,8).scale(s,s,s),leather,x,.26+.095*s,1.95);
+    cast(new T.SphereGeometry(.05,8,5).scale(s,.75*s,1.55*s),leather,x,.26+.036*s,1.95+.045*s);
+    cast(new T.TorusGeometry(.042,.009,5,10).rotateX(Math.PI/2).scale(s,s,s),0xc0915f,x,.26+.17*s,1.95);
+  }
+  // Keep the hatchet in the west woodpile, behind the walkable edge.
+  cast(new T.BoxGeometry(.085,.142,.044).rotateZ(-.61),0x94a0a6,-1.87,.62,1.954);
+  line([[-1.91,.64,1.95],[-2.19,.806,1.955]],.019,0xb4844f);
+  for(let i=0;i<3;i++)line([[-2.09-i*.03,.747+i*.018,1.955],
+    [-2.111-i*.03,.76+i*.018,1.955]],.022,leather);
+
   const hardware=new T.Mesh(finish(),new T.MeshStandardMaterial({vertexColors:true,roughness:.56}));
   hardware.name='Veyr cottage • keeper ironwork';scene.add(hardware);
   // Thin drifting woodsmoke. One batch, no per-frame particle creation.

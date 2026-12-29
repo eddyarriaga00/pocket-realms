@@ -67,6 +67,7 @@ async function asset(event) {
     url.pathname.endsWith('/models/eclipse/resin.glb') ? '?larch=357' :
     url.pathname.endsWith('/models/eclipse/keeper-supper.glb') ? '?supper=356' :
     url.pathname.endsWith('/models/eclipse/woodland.glb') ? '?woodland=357' :
+    url.pathname.endsWith('/models/eclipse/street-loot.glb') ? '?satchel=1' :
     url.pathname.endsWith('/models/eclipse/footway.glb') ? '?footway=353' :
     url.pathname.endsWith('/models/eclipse/snowhare.glb') ? '?keepers=351' :
     /\/models\/eclipse\/(?:quill|iven|belfry|bound|rime|measure|lanework|font)\.glb$/.test(url.pathname) ? '?bake=359' :

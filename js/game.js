@@ -1567,7 +1567,7 @@ function collectGround(q,batch=false,part=null){
     P.stats.openFinds.ids[q.id]=true; pickupArc(item,q);
     give(item,n,q.x,q.y-10,false,batch);
     const pin=markOf();
-    if(pin?.field==='streetFind' && pin.x===q.x/T && pin.y===q.y/T)setMark(null);
+    if(pin?.field==='streetFind' && pin.y===q.y/T && (pin.x===q.x/T || (q.previousX!=null && pin.x===q.previousX/T)))setMark(null);
     if(batch)return;
     save();
     toast(q.label+' · '+(item==='coin'?tradeMoney(n):n+' × '+ITEM_NAMES[item]),1400);

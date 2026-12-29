@@ -35,6 +35,8 @@ const { webkit } = require('playwright'),
         seen: { farewell: 'wrist' },
         dawn: { intro: 1, road: 1 },
         household: { slack: true, tug: true, goodBowl: true },
+        // Exercise daytime Rest. The default winter hour now offers Sleep.
+        sky: { key: 5, season: 'Winter', days: 0, t: .24 },
         winter: { index: 8, step: 1, beat: 0, active: true },
       };
       if(bowlTest){

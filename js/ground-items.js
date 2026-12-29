@@ -73,7 +73,14 @@ export function trailFinds(streets,tile,clear){
       if(!clear(x,y))continue;
       const key=((j+dy)>>4)*1024+((i+dx)>>4);
       if(!landmarks.has(key))landmarks.set(key,[]);
-      landmarks.get(key).push(good({id:'trail-'+id,x,y},type));
+      const find=good({id:'trail-'+id,x,y},type);
+      // Stow the mason’s pack inside the west rail, clear of the loose
+      // board. Retain its ID and the old map pin on returning journeys.
+      if(id==='logging-bridge'&&!dx&&!dy&&clear(x-.78*tile,y)){
+        find.previousX=x;
+        find.x=x-.78*tile;
+      }
+      landmarks.get(key).push(find);
       break;
     }
   }

@@ -3,7 +3,20 @@ import {trap,bankAction,workBank,braid,bridgeMemory,cutterStep,catchReady} from 
 import {plankAction} from '../js/eclipse/forest-secrets.js';
 import {familiarGreeting} from '../js/eclipse/trail-life.js';
 import {forestHit} from '../js/eclipse/forest.js';
-import {inStream} from '../js/eclipse/ford.js';
+import {ford,inStream} from '../js/eclipse/ford.js';
+import {trailFinds} from '../js/ground-items.js';
+
+// Check the pack can still be reached from the old trail pin. The footpath
+// must stay open even when the player leaves the pack for another day.
+const bridgePack=clear=>[...trailFinds(new Map(),16,clear).values()].flat()
+  .find(q=>q.id==='trail-logging-bridge');
+const pack=bridgePack(()=>true);
+assert.deepEqual([pack.item,pack.n,pack.previousX/16,pack.y/16],['stone',2,ford.x,225.5]);
+assert.ok(pack.x/16>ford.x-1 && pack.x/16<ford.x-.55);
+assert.ok(pack.previousX-pack.x<19);
+const blocked=bridgePack(x=>x!==pack.x);
+assert.equal(blocked.x,pack.previousX);
+assert.equal(blocked.id,pack.id);
 
 const job=(f,name,day=1)=>workBank(f,trap.x,trap.z,day,name);
 const board=f=>plankAction(f,440.95,226.15)?.plank;

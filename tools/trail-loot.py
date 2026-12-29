@@ -246,6 +246,19 @@ for bag in [False,True]:
         for i in range(3):
             twig([V((-.16,-.042,.451+i*.047)),V((-.106,-.06,.427+i*.047))],[.009,.005],cream)
     else:
+        # Continue the straps across the lid and the back, where the
+        # traveller first sees the pack from the other bank.
+        beam(Y*.142+up*.103,(.436,.019,.116),'99532B')
+        beam(Y*.153+up*.159,(.43,.01,.012),honey)
+        for s in [-1,1]:
+            u=X*s*.116
+            beam(u+up*.336,(.042,.345,.017),'A96636')
+            beam(u+Y*.156+up*.194,(.042,.021,.295),'AA693C')
+            beam(u+Y*.17+up*.225,(.057,.009,.048),honey)
+            beam(u+Y*.175+up*.225,(.032,.005,.023),wood)
+            beam(u+Y*.17+up*.085,(.013,.01,.014),light)
+            for j in range(4):
+                beam(X*s*(.024+.04*j)+Y*.154+up*.064,(.018,.006,.006),cream)
         beam(-Y*.15+up*.242,(.414,.033,.193),'AC6437')
         for s in [-1,1]:
             beam(X*s*.116-Y*.17+up*.189,(.044,.022,.272),wood)

@@ -1,3 +1,4 @@
+import {worktables} from './worktables.js';
 import {breakingRoom} from './house-fall.js';
 import {laundryProp,supperCloth,sharedDesk} from './handcraft.js';
 import {ledge} from './sill-farewell.js';
@@ -175,6 +176,11 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
   function candle(x,y,z){
     candleStarts.push(lit.length);
     rod(x,y+.024,z,.105,.048,brass);rod(x,y+.149,z,.056,.226,ivory);
+    // Rolled brass lip, wick and cooled wax running down one side.
+    rod(x,y+.047,z,.108,.014,bronze);
+    rod(x,y+.267,z,.008,.036,edge);
+    for(const [dx,dz,len] of [[.016,.052,.085],[-.021,.05,.049],[.052,-.014,.131]])
+      rod(x+dx,y+.259-len*.5,z+dz,.012,len,0xffedce);
     glow(x,y+.313,z,.064,.101,.054,0xffb63b,.16);
     glow(x,y+.294,z+.024,.039,.065,.043,0xfffbd7);
   }
@@ -182,12 +188,21 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
     rod(x,y+h*.32,z,.11,h*.64,c);rod(x,y+h*.73,z,.063,h*.28,c);
     rod(x,y+h*.96,z,.057,h*.17,honey);rod(x,y+h*.33,z,.113,.067,ivory);
   }
-  function bench(x,z,w,d,h){
+  const tops=[];
+  function bench(x,z,w,d,h,id){
+    const custom=cottage && (id==='supper'||id==='study'||id==='brew');
+    // Stop at the underside. Leg caps coplanar with the writing surface
+    // flashed through the grain as the camera moved in for an inspection.
+    const leg=custom?h-.11:h;
     for(const sx of [-1,1])for(const sz of [-1,1]){
       const u=x+sx*(w/2-.14),v=z+sz*(d/2-.14);
-      box(u,h/2,v,.13,h,.13,oak);box(u,.12,v,.16,.071,.16,brass);
+      box(u,leg/2,v,.13,leg,.13,oak);box(u,.12,v,.16,.071,.16,brass);
     }
     box(x,h-.14,z,w-.15,.18,d-.15,edge);
+    if(custom){
+      tops.push({id,x,z,w,d,h});
+      return;
+    }
     for(let j=-1;j<=1;j++)box(x,h-.055,z+j*d/3,w,.11,d/3-.013,j?honey:0x92563b);
   }
   // Woven runner. Border lozenges follow the long edges and the centre
@@ -469,7 +484,7 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
         box(x,y,z,w,.089,d,j===4?honey:oak);
         if(j===4)break;
         for(let i=0;i<Math.floor((w-.28)/.239);i++){
-          const u=x-w/2+.245+i*.239,v=z+d/2-.21;
+          const u=x-w/2+.245+i*.239,v=z+d/2-.21+.022*Math.sin(i*13+j*4);
           const c=inks[(i+j*3)%5],h=.255+.109*(.5+.5*Math.sin(i*71+j));
           if(clinic||wash||j===1)bottle(u,y+.05,v,c,h);
           else{
@@ -477,7 +492,18 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
             box(u,y+.119,v+.16,.19,.029,.013,brass);
             if(cottage){
               box(u,y+h+.005,v+.16,.19,.014,.014,bronze);
-              box(u,y+h*.55+.04,v+.16,.047,.047,.015,brass,.785);
+              // Raised bands, alternating leaf and star stamps, cloth bookmarks.
+              const mid=y+h*.55+.04;
+              if((i+j)%2){
+                for(const side of [-1,1])box(u+side*.015,mid,v+.16,.019,.048,.015,brass,side*.58);
+              }else{
+                box(u,mid,v+.16,.044,.044,.015,brass,.785);
+                box(u,mid,v+.169,.023,.023,.006,edge,.785);
+              }
+              if((i+2*j)%4===0){
+                box(u+.051,y+h+.055,v+.065,.028,.008,.204,0xa63132);
+                box(u+.051,y+h+.014,v+.169,.028,.083,.008,0xb02f38);
+              }
               for(const side of [-1,1])box(u+side*.081,y+h/2+.053,v+.16,.012,h-.017,.011,edge);
             }
           }
@@ -597,7 +623,7 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
           bench(x+i*1.07,z+side*1.1,.51,.45,side<0&&i<1 ? .28 : .62);
         continue;
       }
-      bench(x,z,w,d,h);
+      bench(x,z,w,d,h,id);
       candle(x-w*.35,h,z-d*.24);
       if(L.campus&&x===7&&id==='brew'){
         box(x,h+.04,z,1.74,.08,1.14,edge);
@@ -709,6 +735,7 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
       }
     }
   }
+  if(tops.length)g.add(worktables(tops,canvasTex));
   if(beds.length){
     for(const [x] of beds){
       box(x,1.98,.222,2.31,1.01,.056,edge);
