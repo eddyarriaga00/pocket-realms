@@ -6,7 +6,7 @@ export function checkpoint(player, clock, floor, data, interiors) {
   const point = room ? room.out : p.pk?.rock ? { x: p.pk.sx, y: p.pk.sy } : p;
   return {
     v: 3, wv: 3, name: p.name, scarf: p.scarf, look: p.look,
-    x: point.x, y: point.y, hp: p.hp, maxHp: p.maxHp, food: p.food, warm: p.warm,
+    x: point.x, y: point.y, hp: p.hp, maxHp: p.maxHp, food: p.food, warm: p.warm, rested: p.rested,
     inv: p.inv, blade: p.blade, cloak: p.cloak, pick: p.pick, plate: p.plate,
     bossKills: p.bossKills, lvl: p.lvl, xp: p.xp, quest: p.quest, feats: p.feats,
     stats: p.stats, slots: p.slots, floor, maxFloor: p.maxFloor, cleared: p.cleared,
@@ -141,6 +141,8 @@ export function restoreProgress(s, floor, defaults, lastBlade = 5) {
     cleared, maxHp, blade, bossKills:kills[0],
     hp: Math.min(maxHp, Math.max(30, meter(s.hp, maxHp))),
     food: meter(s.food, defaults.food), warm: meter(s.warm, defaults.warm),
+    // Rest counts down in play time. A new rest grants at most 150 seconds.
+    rested: Math.max(0, Math.min(150, meter(s.rested, 0))),
     x: validPosition ? s.x : defaults.x, y: validPosition ? s.y : defaults.y,
     maxFloor: Math.max(meter(s.maxFloor, 1), floor)
   };

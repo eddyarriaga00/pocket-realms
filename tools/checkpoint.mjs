@@ -49,6 +49,13 @@ assert.deepEqual(s.floors,{1:data,2:data});
 assert.deepEqual(restoreProgress(s,1,p).cleared,{2:true,3:true,4:true});
 assert.equal(restoreProgress(s,1,p).hp,100);
 assert.equal(restoreProgress({food:0},1,p).food,0);
+// A reload at dawn keeps just the unspent time, including fractional seconds.
+assert.equal(restoreProgress(s,1,p).rested,0,'legacy save');
+p.rested=91.25;
+assert.equal(restoreProgress(make([]),1,p).rested,91.25);
+for(const [rested,expected] of [[-1,0],[NaN,0],['150',0],[151,150],[0,0]]){
+  assert.equal(restoreProgress({rested},1,p).rested,expected);
+}
 const interior = make([{inside:false},{inside:true,out:{x:6,y:7}}]);
 assert.deepEqual([interior.x,interior.y],[6,7]);
 const f = {step:18};

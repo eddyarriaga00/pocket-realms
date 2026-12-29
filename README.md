@@ -38,6 +38,12 @@ During the journey, open **Pause → Field guide** for help with the current sce
 off between quests, the guide can mark your return point on the first floor. Walk back on foot
 and choose **Resume story**. At Aetheris, open the satchel to check assignments and supplies.
 
+On a Standard journey, step away from the story to explore. The gold diamond on the compass
+points to the story objective. A turquoise pin marks a destination you chose on the map.
+Hunters can hear you in daylight, too. Stop when one listens and sidestep when it reaches.
+At night, look for a cot near the woodpile or in the south meadow. When it’s safe, choose
+**Sleep** to wake at dawn. The remaining rested time carries over when you reload.
+
 Saves stay on this device. **Journeys → Backup & restore** lets you keep a private copy of a
 Standard slot. Hardcore has one life and no backup transfers.
 
@@ -95,3 +101,7 @@ Run `node tools/regression.mjs` from the repository root with Node 24. It runs e
 For browser checks, serve this directory on port 8175 and install Playwright. Run `node tools/ride.cjs --chapters` for bridge and chase recovery, `--combat` for hit resolution, `--cliff` for ascent and descent, and `--calendar` for settings and reload. Set `CHROMIUM` to the Chromium executable or use `WEBKIT=1` for Playwright WebKit. Use a physical phone to check frame pacing and interrupted gestures.
 
 Run `node tools/vault.cjs` in the same browser setup to exercise IndexedDB recovery with three isolated slots. Run `node tools/ride.cjs --floors` to check that builds survive a return trip and pending attacks stay on their original floor. The runtime suite also covers simulation ticks between 12 and 120 Hz, the five-tick catch-up limit and interrupted saves.
+
+Run `node tools/trail-rest.cjs` to sleep at the woodpile cot and reload an isolated journey.
+The test checks dawn, health, warmth, rested time and the held story. Set `SHOTS` to an existing
+directory to keep rendering active and capture the cot prompt.
