@@ -1,4 +1,5 @@
 [
+  {"id":"2026-12-29-gear","v":"3.8.194","date":"2026-12-29","name":"Within reach","lines":["In free roam, tap Fists to put your weapon away. Tap Draw to take it back out.","Open Gear beside the movement stick to switch weapons, eat or drink a tonic. Tap the highlighted weapon to put it away."]},
   {"id":"2026-12-29-silver","v":"3.8.193","date":"2026-12-29","name":"Through the pines","lines":["Moonlight picks out the edges of the trees. Look for softer shadows underfoot along the trail and across the bridge.","Sunlight falls through the four panes of each cottage window. Rain softens it, and by night the fire takes over."]},
   {"id":"2026-12-29-grain","v":"3.8.192","date":"2026-12-29","name":"Signs of home","lines":["Look for moss along the bridge, two pairs of boots on the step and ink spots where Elias rested his quill.","The stonecutter’s bag now sits beside the rail, leaving the crossing clear."]},
   {"id":"2026-12-29-dim","v":"3.8.191","date":"2026-12-29","name":"A softer glow","lines":["Tap the focus button to dim the HUD. Your map, health, directions and controls stay in place and keep updating. Tap again for full brightness."]},

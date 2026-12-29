@@ -1294,7 +1294,7 @@ body:has(#start.eclipse.on[data-page=landing]) { background-color: #080f15; }
 }
 
 /* Exploration shares the story controls. Context actions still appear in reach. */
-body.eclipseRoam #hud :is(#party,#heroes,#who,#hotbar,#inv,#zoomPill,#bBeast,#bMed,#bStorm:not(.ready),#bRide,#bSeal,.art.locked,#bPhone .dot),
+body.eclipseRoam #hud :is(#party,#heroes,#who,#inv,#zoomPill,#bBeast,#bMed,#bStorm:not(.ready),#bRide,#bSeal,.art.locked,#bPhone .dot),
 body.eclipseRoam #quest:empty{display:none!important}
 body.eclipseRoam #clock{background:transparent;color:var(--bone);font:500 12px var(--caps);letter-spacing:.09em}
 @media (orientation:landscape) and (pointer:coarse){
@@ -3233,5 +3233,58 @@ body:is(.cut,.scene,.menu-open,.sleeping,.bursting,.photo,.sparring) #hud .hudTo
         }
       }
     }
+  }
+}
+
+/* Free roam keeps the two shortcuts under the movement thumb, mirrored
+   for left-handed play. The grid only replaces the idle stick hint. */
+body.r3d.eclipseRoam #hud #hotbar {
+  --dock:clamp(8px,100vw - 360px,35px);
+  zoom:1;left:calc(var(--sl) + var(--dock));right:auto;transform:none;
+  width:max-content;max-width:none;flex-wrap:wrap;justify-content:center;gap:6px;
+  &::before,& .hbsep{display:none}
+  &:not(.open) :is(#hbW,.hbi){display:none}
+  & .hbq{
+    order:2;display:grid;grid-template-rows:27px 13px;place-items:center;width:48px;height:46px;
+    border:1px solid #c9ab7977;border-radius:0;color:#f2e1c2;background:linear-gradient(150deg,#2b2426eb,#0c0910f2);
+    & svg{width:24px;height:24px}
+    & small{font:700 10px/12px var(--caps);letter-spacing:.05em;text-transform:uppercase}
+  }
+  &:not(.open) ~ #pad.idle{translate:0 min(0px,16dvh - var(--sb) - 71px)}
+  &.open{
+    --dock:8px;
+    width:206px;z-index:8;padding:5px;box-sizing:border-box;
+    background:linear-gradient(140deg,rgba(42,34,38,.96),rgba(9,8,13,.94));border:1px solid #bea57970;
+    & ~ #pad.idle{visibility:hidden}
+    & #hbW{display:contents}
+    & button:is(.hbq,.hbi,.hbs){width:44px;height:44px;transform:none;transition:none}
+    & .hbs.cur{border-color:#f3d8aa;box-shadow:0 0 0 1px #b79562}
+    & .hbs.cur::before{background:#f3d8aa}
+    & .hbi{display:grid;margin:0;border-radius:0}
+    & .hbi > :is(img,em){transform:none;right:0;bottom:0}
+    & #bKit span{font:26px/1 var(--caps)}
+    & #bKit{border-color:var(--bone)}
+  }
+}
+body.r3d.eclipseRoam.lefty #hud #hotbar{left:auto;right:calc(var(--sr) + var(--dock))}
+@media (min-width:721px), (min-width:530px) and (orientation:portrait) {
+  body.r3d.eclipseRoam #hud #hotbar.open{width:256px}
+}
+@media (max-width:475px){
+  body.r3d.eclipseRoam.enlargedHud #hud #hotbar.open{width:156px}
+}
+@media (max-width:417px){
+  body.r3d.eclipseRoam #hud #hotbar.open{width:156px}
+  /* Fit enlarged controls beside the grid without shrinking text or the stick. */
+  body.r3d.enlargedHud.eclipseRoam #hud #btns:not(.notchChoice){zoom:min(1.08,var(--ui,1))}
+}
+@media (max-width:375px){
+  body.r3d.eclipseRoam #hud #hotbar{
+    --dock:4px;gap:4px;
+    & .hbq{width:44px}
+  }
+  body.r3d.eclipseRoam #hud #hotbar.open,
+  body.r3d.eclipseRoam.enlargedHud #hud #hotbar.open{
+    --dock:4px;width:100px;padding:1px;row-gap:1px;bottom:calc(var(--sb) + 2px);
   }
 }

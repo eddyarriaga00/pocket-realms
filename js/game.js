@@ -1083,7 +1083,7 @@ function fitBelt(hb){
   }
   beltEdges(hb);
 }
-{ const hb = $('#hbW'), pick = e => { const w = e.target.closest('[data-wep]'); if (!w) return; e.preventDefault(); e.stopPropagation(); if(sceneHandsBusy())return; unlock(); if (w.classList.contains('cur') && WEP[w.dataset.wep].gun && P.reloadT <= 0 && e.type !== 'click' && (performance.now() - (w._t || 0)) < 300) { reload(); return; } w._t = performance.now(); equip(w.dataset.wep); };
+{ const hb = $('#hbW'), pick = e => { const w = e.target.closest('[data-wep]'); if (!w) return; e.preventDefault(); e.stopPropagation(); if(exploringEclipse()?(!kitOpen||!canUseKit()):sceneHandsBusy())return; unlock(); if (w.classList.contains('cur') && WEP[w.dataset.wep].gun && P.reloadT <= 0 && e.type !== 'click' && (performance.now() - (w._t || 0)) < 300) { reload(); return; } w._t = performance.now(); equip(w.dataset.wep); quickKit(false); };
   if(typeof ResizeObserver!=='undefined')new ResizeObserver(()=>fitBelt(hb)).observe(hb);
   hb.addEventListener('scroll',()=>{if(usesFittedBelt())beltEdges(hb);},{passive:true});
   let swipe;
@@ -1119,7 +1119,7 @@ function fitBelt(hb){
   hb.addEventListener('touchend',finishSwipe,{passive:false});
   hb.addEventListener('touchcancel',finishSwipe);
   hb.addEventListener('click', e => { if (performance.now() - lastTouch < 600) return; pick(e); }); }
-tap('#bTonic', () => quaff()); if(classic)tap('#bBoard', () => SKATE.toggle()); tap('#bDash', () => dash()); tap('#bStorm', () => storm()); tap('#bUse', () => useDisplayed(lastUse));
+if(classic)tap('#bBoard', () => SKATE.toggle()); tap('#bDash', () => dash()); tap('#bStorm', () => storm()); tap('#bUse', () => useDisplayed(lastUse));
 let useMoreT = 0, useMoreK = '', useMoreL = [];
 // Let the action list scroll without the world swallowing its pan. A
 // cancelled gesture must never spend supplies or commit a dialogue choice.
@@ -1158,7 +1158,52 @@ tap('#bBeast', () => openBestiary()); tap('#bMed', () => meditate()); tap('#bJum
     cancel: cancelStance
   });
 } }
-tap('#bSprint', () => { setSprint(); sfx('ui'); }); tap('#bEat', () => eatBest());
+tap('#bSprint', () => { setSprint(); sfx('ui'); });
+const kitBar=$('#hotbar'),gearToggle=$('#bKit'),stowButton=$('#bStow');
+let kitOpen=false;
+function quickKit(open){
+  if(kitOpen===open)return;
+  kitOpen=open;
+  kitBar.classList.toggle('open',open);
+  gearToggle.setAttribute('aria-expanded',String(open));
+  gearToggle.setAttribute('aria-label',open?'Close gear':'Open gear, food and tonics');
+  gearToggle.innerHTML=open?'<span aria-hidden="true">×</span><small>Close</small>':svgI('bag')+'<small>Gear</small>';
+}
+gearToggle.innerHTML=svgI('bag')+'<small>Gear</small>';
+function canUseKit(){
+  return started&&!paused&&!P.dead&&exploringEclipse()&&!rivals.fighting&&!sceneHandsBusy()&&!overlayOpen();
+}
+function kitAction(button,action){
+  const use=()=>{if(canUseKit())action()};
+  tap('#'+button.id,use);
+  // Keyboard and assistive technology can activate without a pointer.
+  button.addEventListener('click',e=>{if(e.detail===0)use()});
+}
+kitAction(stowButton,()=>{
+  quickKit(false);
+  if(stowButton.dataset.to)equip(stowButton.dataset.to);
+});
+kitAction(gearToggle,()=>{sfx('ui');quickKit(!kitOpen)});
+addEventListener('pointerdown',e=>{if(kitOpen&&!kitBar.contains(e.target))quickKit(false)},true);
+heldControls.push(()=>quickKit(false));
+// Let focused buttons handle activation before the global attack/chat keys.
+kitBar.addEventListener('keydown',e=>{
+  if(!kitOpen&&!e.target.classList.contains('hbq'))return;
+  if(e.key==='Escape'&&kitOpen){
+    e.stopPropagation();e.preventDefault();quickKit(false);gearToggle.focus({preventScroll:true});
+  }else if(e.key==='Enter'||e.key===' '){
+    e.stopPropagation();
+    if(e.repeat)e.preventDefault();
+  }
+});
+for(const [id,consume] of [['#bEat',eatBest],['#bTonic',quaff]]){
+  const use=()=>{
+    if(exploringEclipse()&&(!kitOpen||!canUseKit()))return;
+    consume();quickKit(false);
+  };
+  tap(id,use);
+  $(id).addEventListener('click',e=>{if(kitOpen&&e.detail===0)use()});
+}
 tap('#bA1', () => useArt(P.slots[0])); tap('#bA2', () => useArt(P.slots[1])); tap('#bA3', () => useArt(P.slots[2]));
 $('#bagClose').addEventListener('click', () => { sfx('menuBack'); toggleBag(false); backToPhone(); });
 $('#bag').addEventListener('click', e => { if (e.target === $('#bag')) { sfx('menuBack'); toggleBag(false); } });
@@ -2276,11 +2321,14 @@ const WRAR = [['Common', '#8f9cba', '#46506e', '#b8c4e0'], ['Uncommon', '#45cf9c
 const BLADE_COLS = ['#c9d2de', '#dfe9f5', '#bfe2ff', '#9fd8ff', '#d9b6ff'];
 const wepRar = k => k === 'blade' ? Math.max(0, Math.min(4, P.blade - 1)) : { bow:1,twin:2,charm:2,luna:2,nova:3,bat: 0, pistol: 1, smg: 2, shotgun: 3, rifle: 4 }[k] || 0;
 const wepArt = k => { const u = r3 && r3.wepIcon ? r3.wepIcon(k, BLADE_COLS[Math.min(4, P.blade | 0)],k==='blade'?wornSword():undefined) : null; return u ? `<img src="${u}" alt="">` : wepSvg(k); };
-let hbState, hbNameT = 0;
+let hbState, hbNameT = 0, lastArm = 'blade';
+// The weapon itself may stay unchanged when leaving the cricket hunt.
+// Invalidate the visible slots as soon as the story restrictions change.
+function beltAccess(){return exploringEclipse()?'roam':childActive()?'child':beforeSword()?'bow':'full';}
 // The slots can mutate in place. Check only what the hotbar actually draws,
 // without serializing two ammunition tables on every animation frame.
 function hotbarMatches(s){
-  if(!hbState||hbState.id!==s.cur||hbState.blade!==P.blade||hbState.reload!==(P.reloadT>0)||
+  if(!hbState||hbState.access!==beltAccess()||hbState.id!==s.cur||hbState.blade!==P.blade||hbState.reload!==(P.reloadT>0)||
     hbState.world!==!!r3||hbState.own.length!==s.own.length)return false;
   for(let i=0;i<s.own.length;i++){
     const k=s.own[i];
@@ -2309,11 +2357,19 @@ function prepareBelt(){
 function hotbar(force = false) {
   const s = WS(), id = s.cur, W = WEP[id]; P.wep = id; if(!force&&hotbarMatches(s))return;
   const changed=hbState&&hbState.id!==id;
-  hbState={id,blade:P.blade,reload:P.reloadT>0,world:!!r3,own:s.own.slice(),mag:{...s.mag},res:{...s.res}};
+  if(id!=='fist')lastArm=id;
+  if(exploringEclipse()){
+    const back=id!=='fist'?'fist':s.own.includes(lastArm)&&beltSlot(lastArm)?lastArm:s.own.find(beltSlot);
+    stowButton.dataset.to=back||'';
+    stowButton.disabled=!back;
+    stowButton.setAttribute('aria-label',id==='fist'?'Draw '+(back?wepName(back):'weapon'):'Put away '+wepName(id));
+    stowButton.innerHTML=wepSvg(back||'fist')+'<small>'+(id==='fist'?'Draw':'Fists')+'</small>';
+  }
+  hbState={id,access:beltAccess(),blade:P.blade,reload:P.reloadT>0,world:!!r3,own:s.own.slice(),mag:{...s.mag},res:{...s.res}};
   { const a = $('#bAtk .ic.a'); if (a) a.outerHTML = id === 'blade' ? svgI('atk', 'a') : wepSvg(id).replace('class="ic w', 'class="ic a w'); } $('#bAtk').classList.toggle('gun', !!W.gun);
   const box = $('#hbW'); if (!box) return;
   box.innerHTML = s.own.filter(beltSlot).map(k => { const g = WEP[k].gun, dry = g && !(s.mag[k] > 0) && !(s.res[k] > 0), R = WRAR[wepRar(k)];
-    return `<button data-wep="${k}" class="hbs ${k === id ? 'cur' : ''} ${dry ? 'dry' : ''} ${g ? 'g' : ''}" style="--c1:${R[1]};--c2:${R[2]};--gl:${R[3]}" aria-label="${wepName(k)}">${wepArt(k)}${g ? `<em><b>${s.mag[k] || 0}</b>${s.res[k] || 0}</em>` : ''}${k === id && P.reloadT > 0 ? '<i class="rl"></i>' : ''}</button>`; }).join('');
+    return `<button data-wep="${k}" aria-pressed="${id===k}" class="hbs ${k === id ? 'cur' : ''} ${dry ? 'dry' : ''} ${g ? 'g' : ''}" style="--c1:${R[1]};--c2:${R[2]};--gl:${R[3]}" aria-label="${wepName(k)}">${wepArt(k)}${g ? `<em><b>${s.mag[k] || 0}</b>${s.res[k] || 0}</em>` : ''}${k === id && P.reloadT > 0 ? '<i class="rl"></i>' : ''}</button>`; }).join('');
   box.style.setProperty('--gear-count',Math.max(1,box.childElementCount));
   if(usesFittedBelt()){
     fitBelt(box);
@@ -11356,6 +11412,7 @@ function hud(dt) {
   const st = hudNodes.bStorm, ready = P.charge >= 100; if(st._ready!==ready){st._ready=ready;st.classList.toggle('ready',ready);} if(st._charge!==P.charge){st._charge=P.charge;st.style.setProperty('--c',P.charge+'%');} { const he = PARTY.el(), bc = he ? EL[he].col : ''; if (st.dataset.bc !== bc) { st.dataset.bc = bc; if (bc) st.style.setProperty('--bc', bc); else st.style.removeProperty('--bc'); st.setAttribute('aria-label', he ? `Burst: ${he === 'electro' ? 'Stormcall' : BURSTS[he]} (Q)` : 'Burst: storm strike (Q)'); } }
   // the quick slot: your best food and the red tonic, each with how many you carry
   hotbar();
+  if(kitOpen&&!canUseKit())quickKit(false);
   { const n = P.inv.tonic || 0, f = EAT_ORDER.find(k => P.inv[k] > 0), b = hudNodes.bTonic, e = hudNodes.bEat, key = n + ':' + (P.cd.tonic > 0) + ':' + f + ':' + (f ? P.inv[f] : 0);
     if (b.dataset.k !== key) { b.dataset.k = key; if (!b.querySelector('img').getAttribute('src')) b.querySelector('img').src = ICON_URL.tonic;
       b.classList.toggle('on', n > 0); b.classList.toggle('empty', !n); b.classList.toggle('cool', P.cd.tonic > 0); b.querySelector('em').textContent = n;

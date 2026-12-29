@@ -388,6 +388,7 @@ body.r3d #btns { bottom: calc(var(--sb) + 64px); }
 #hotbar::before { content: ''; position: absolute; inset: -26px -40px -14px; z-index: -1; pointer-events: none; background: radial-gradient(ellipse 50% 60% at 50% 72%, rgba(6, 10, 24, .55), rgba(6, 10, 24, 0) 100%); }
 body:not(.r3d) :is(#hotbar, #hbName), body:not(.playing) :is(#hotbar, #hbName), body.menu-open :is(#hotbar, #hbName), body.scene :is(#hotbar, #hbName), body.building :is(#hotbar, #hbName) { display: none; }
 #hbW { display: flex; align-items: flex-end; gap: 4px; }
+#hotbar .hbq { display: none; }
 #hbW:empty + .hbsep { display: none; }
 .hbsep { width: 2px; height: 26px; margin: 0 3px 8px; border-radius: 2px; background: rgba(255, 255, 255, .28); }
 #hotbar button { position: relative; flex: none; padding: 0; display: grid; place-items: center; transition: transform .16s cubic-bezier(.3, 1.6, .5, 1), width .16s, height .16s, box-shadow .16s, filter .16s; }
