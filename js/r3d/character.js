@@ -38,6 +38,7 @@ export function inkMaterial(w = 0.014, color = 0x161a2a) {
 
 // Set by the renderer for the outdoor draw only, never portraits or inserts.
 export const MOONLIT = { value: 0 };
+export const SCENIC = { value: 0 };
 // Anime shading: two crisp tones instead of a soft ramp, with the shaded side tinted (cool for cloth, warm for skin)
 // rather than just darkened; a thin rim of light on the sunward edge; a band of shine on hair; faces lit almost flat so
 // no blotchy nose and chin shadows. Sun, sky light, shadow maps, lamps and fog all still apply.
@@ -84,6 +85,10 @@ export function patchAnime(sh, body, tree = false) {
     sh.fragmentShader = 'uniform float uTreeVertical;\n' + sh.fragmentShader;
   }
   sh.uniforms.uMoonlit = MOONLIT;
+  if(body){
+    sh.uniforms.uScenic=SCENIC;
+    sh.fragmentShader='uniform float uScenic;\n'+sh.fragmentShader;
+  }
   sh.uniforms.uCamFade = body ? CAMFADE_B : CAMFADE; /* people keep a wider margin than props, so the hero's own cloak never thins */ sh.uniforms.uCamHero = tree ? TREE_FOCUS : CAMHERO;
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nfloat gSkin = 0.0, gHair = 0.0, gMetal = 0.0;\nuniform float uMoonlit;\nuniform float uCamFade; uniform vec3 uCamHero;')
     .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n ' + (tree ? TREE_FADE : CF_GLSL))
@@ -111,7 +116,10 @@ export function patchAnime(sh, body, tree = false) {
   outgoingLight += mix(vec3(0.55, 0.7, 1.0), aBase, 0.3) * smoothstep(0.32, 0.84, rim * (1.0 - sunSide)) * 0.13 * (0.48 + 0.52 * max(dot(normal, viewMatrix[1].xyz), 0.0));
   // A silver edge on the moon side separates figures and trunks from the dusk.
   outgoingLight += vec3(0.30, 0.48, 0.90) * (0.095 * uMoonlit * aSh * smoothstep(0.22, 0.78, rim) * sunSide);
-  if (gHair > 0.5 || gMetal > 0.5) {
+${body ? `  // People only: a warm sunward and cool shaded edge against foliage. Skin keeps its own colour.
+  float aEdge = uScenic * smoothstep(0.12, 0.62, edge * edge) * (1.0 - step(0.5, gSkin));
+  outgoingLight += mix(vec3(0.09, 0.17, 0.34), vec3(0.27, 0.18, 0.07) * aSh, sunSide) * aEdge;
+` : ''}  if (gHair > 0.5 || gMetal > 0.5) {
     float aNh = dot(normal, normalize(aL + aV));
     float aBand = gMetal > 0.5 ? smoothstep(0.9, 0.93, aNh) : smoothstep(0.78, 0.83, aNh) * (1.0 - smoothstep(0.93, 0.97, aNh));
     outgoingLight += aLc * RECIPROCAL_PI * mix(aBase, vec3(1.0), 0.55) * aBand * aLit * (gMetal > 0.5 ? 0.6 : 0.42);

@@ -39,6 +39,10 @@ function woodlandTint(geo,role){
   if(!bark&&!stone&&!LEAF.has(role))return;
   const {position:p,color,normal}=geo.attributes,bytes=color.array;
   const {center,radius}=geo.boundingSphere;
+  if(!geo.boundingBox)geo.computeBoundingBox();
+  const {min,max}=geo.boundingBox;
+  const midX=(min.x+max.x)/2,midZ=(min.z+max.z)/2;
+  const halfX=Math.max(.001,(max.x-min.x)/2),halfZ=Math.max(.001,(max.z-min.z)/2);
   for(let i=0,k=0;i<p.count;i++,k+=3){
     const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
     const height=T.MathUtils.clamp(.5+.5*(y-center.y)/Math.max(.001,radius),0,1);
@@ -56,7 +60,15 @@ function woodlandTint(geo,role){
       r=1.04+ridge-.53*foot;g=.99+ridge-.28*foot;b=.95+ridge-.39*foot;
     }else{
       const sun=.73+.35*height+.06*Math.sin(2*x+z);
-      r=sun+.06*height;g=sun+.035;b=.89+.07*height;
+      // Cool shade where the clumps gather low near the trunk, warm
+      // light on the high outer sprigs.
+      const out=Math.min(1,Math.hypot((x-midX)/halfX,(z-midZ)/halfZ));
+      const lift=T.MathUtils.clamp((y-min.y)/Math.max(.001,max.y-min.y),0,1);
+      const core=(1-T.MathUtils.smoothstep(out,.2,.85))*(1-T.MathUtils.smoothstep(lift,.3,.85));
+      const tip=T.MathUtils.smoothstep(.55*out+.6*lift,.45,1.05);
+      r=sun+.06*height-.22*core+.12*tip;
+      g=sun+.035-.14*core+.07*tip;
+      b=.89+.07*height-.04*core-.1*tip;
     }
     bytes[k]=Math.min(255,bytes[k]*r);
     bytes[k+1]=Math.min(255,bytes[k+1]*g);
@@ -169,7 +181,7 @@ export function kitMat(role, tex, tree, UT) {
       // existing light and shadow values, including the canopy fade.
       s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
         float throughLeaf=max(0.,dot(-aL,aV));
-        outgoingLight+=aBase*aLc*vec3(.24,.16,.066)*throughLeaf*throughLeaf*aSh*(1.-uFrost);
+        outgoingLight+=aBase*aLc*vec3(.34,.23,.08)*throughLeaf*throughLeaf*aSh*(1.-uFrost);
         #include <opaque_fragment>`);
       s.uniforms.uFrost=canopyFrost;
       s.fragmentShader='uniform float uFrost;\n'+s.fragmentShader.replace('#include <alphatest_fragment>',

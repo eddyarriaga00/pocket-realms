@@ -105,7 +105,7 @@ import {makeDeeds} from './deeds.js';
 import {deedKneel,palmKneel,DOORSTEP} from '../eclipse/deeds.js';
 import {sealVigil,sealFacing,sealWindow} from './seal-vigil.js';
 import { reach, fist, plant, stepOnto, turnHand, gripFrame, holdAt } from './pose.js';
-import { loadCharacters, makeCharacter, nonPlayerLook, weaponModel, animate, swing, punch, flinch, GRAD, patchAnime, patchValleyTrees, patchFade, CAMFADE, CAMFADE_B, CAMHERO, TREE_FOCUS, TREE_VERTICAL, HAIR_T, MOONLIT } from './character.js';
+import { loadCharacters, makeCharacter, nonPlayerLook, weaponModel, animate, swing, punch, flinch, GRAD, patchAnime, patchValleyTrees, patchFade, CAMFADE, CAMFADE_B, CAMHERO, TREE_FOCUS, TREE_VERTICAL, HAIR_T, MOONLIT, SCENIC } from './character.js';
 import { clone as skClone2 } from 'three/addons/utils/SkeletonUtils.js';
 import './horrors.js';
 import { box as stepPlank, cyl as flour, LEAF, birchGeo, willowGeo, fernGeo, reedGeo, shroomGeo, NATURE, pineGeo, oakGeo, charredGeo, stumpGeo, rockGeo, bushGeo, tuftGeo, flowerGeo, buildStruct, bake, CREATURE, FAUNA, stag, horse, hollow, h2, gm, rnd, carMods, GLOW_MATS, tm } from './props.js';
@@ -287,8 +287,18 @@ export async function createR3D(G) {
   grassMat.onBeforeCompile = s => {
     s.uniforms.uFrost=frost;
     s.fragmentShader='uniform float uFrost;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.54,.74,.85)+.25*diffuseColor.rgb,.76*uFrost);`);
-    s.uniforms.uDraft=draft; s.uniforms.uT = foliageTime; s.uniforms.uP = UP; s.vertexShader = 'uniform vec3 uDraft; uniform float uT; uniform vec3 uP;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      // Cool contact shade at the roots, warm light toward the tips.
+      diffuseColor.rgb*=mix(vec3(.68,.8,1.),vec3(1.17,1.09,.88),vBlade);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.54,.74,.85)+.25*diffuseColor.rgb,.76*uFrost);`)
+      .replace('#include <opaque_fragment>',`
+      #if NUM_DIR_LIGHTS > 0
+        float throughBlade=max(0.,dot(-directionalLights[0].direction,geometryViewDir));
+        outgoingLight+=directLight.color*diffuseColor.rgb*RECIPROCAL_PI*vec3(.34,.25,.08)*throughBlade*throughBlade*vBlade*(1.-uFrost);
+      #endif
+      #include <opaque_fragment>`);
+    s.fragmentShader='varying float vBlade;\n'+s.fragmentShader;
+    s.uniforms.uDraft=draft; s.uniforms.uT = foliageTime; s.uniforms.uP = UP; s.vertexShader = 'uniform vec3 uDraft; uniform float uT; uniform vec3 uP; varying float vBlade;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    vBlade=smoothstep(.03,.42,position.y);
     #ifdef USE_INSTANCING
       vec3 ip = instanceMatrix[3].xyz; float k = position.y * position.y * 4.0;
       // Keep the lens clear on grassy slopes. The roots stay fixed and
@@ -825,6 +835,11 @@ export async function createR3D(G) {
       skyline.wrapS=T.RepeatWrapping;skyline.magFilter=skyline.minFilter=T.LinearFilter;skyline.needsUpdate=true;
       waterU.uSkyline={value:skyline};
       waterU.uWave=DETAIL.B;
+      // Use the sky's existing linear colours and weather-dimmed disk.
+      waterU.uHorizon=reflection.uHorizon;
+      waterU.uSolar=reflection.uSolar;
+      waterU.uRadiance=reflection.uRadiance;
+      waterU.uZenith=reflection.uZenith;
     }
     const wm = new T.MeshBasicMaterial({ transparent: !lava, opacity: 1 });
     wm.customProgramCacheKey=()=>coastalRise?'coast':lava?'lava':'water';
@@ -848,33 +863,42 @@ export async function createR3D(G) {
         // Reflect the actual horizon near grazing angles. Break the two
         // uniform tide lines into lobes without a second scene or depth pass.
         vec3 eye=normalize(cameraPosition-vWp);
-        float angle=1.-clamp(eye.y,0.,1.);
         vec2 dir=-eye.xz/max(.001,abs(eye.x)+abs(eye.z));
         float u=(dir.y<0.?3.-dir.x:1.+dir.x)*.25;
         float ridge=.398*texture2D(uSkyline,vec2(u+.003*swell,.5)).r;
-        // Use a stretched, drifting patch of the existing detail atlas for
-        // short ripples. Let the two long swells pull it across the shore.
-        vec2 current=vWp.xz*vec2(.096,.245)+vec2(w1,w2)*.026+vec2(.013,-.014)*uT;
+        // Cross the swells obliquely instead of pulling the texture into
+        // parallel streaks along the east shore. One mipmapped sample.
+        vec2 current=mat2(.21,.16,-.14,.29)*vWp.xz+vec2(w2,w1)*.039+vec2(.021,-.018)*uT;
         vec3 chop=texture2D(uWave,current).rgb;
         float crest=clamp((chop.g-.69)*2.15+(.5-chop.r)*.5,-1.,1.);
-        float slope=.054*swell+crest*(.21+.18*uChop);
-        float skyView=smoothstep(-.065,.12,eye.y-ridge+slope);
-        vec3 reflected=mix(uHorizon*vec3(.24,.42,.58),uHorizon*1.32,skyView);
-        // Blue water over deep rock, jade above the shelf. Let the bottom
-        // show through at the edge instead of painting an opaque outline.
-        float shelf=smoothstep(.0,.39,ld+.03*swell+.035*crest);
-        vec3 jade=mix(uShal,vec3(.064,.42,.35),.61);
-        wc=mix(uDeep*vec3(.56,.91,1.),jade,shelf)*(.95+.054*swell+.18*crest);
-        float glint=smoothstep(.04,.38,crest+.16*swell)*smoothstep(-.52,.79,w1-w2);
-        wc=mix(wc,reflected,(.11+.62*angle*angle)*(1.-.32*shelf));
-        wc+=vec3(.136,.151,.147)*glint*(1.-uChop*.63);
+        float slope=.069*swell+crest*(.14+.14*uChop);
+        float elevation=clamp(eye.y+slope,0.,1.);
+        float skyView=smoothstep(-.055,.085,elevation-ridge);
+        vec3 skyTint=mix(uHorizon*1.48,uZenith,elevation);
+        vec3 reflected=mix(uHorizon*vec3(.22,.38,.55),skyTint,skyView);
+        // Deep indigo grades into a wider turquoise shelf. At glancing
+        // angles the mountains overtake the colour of the bed.
+        float shelf=smoothstep(.0,.35,ld+.028*swell+.024*crest);
+        vec3 jade=mix(uShal,vec3(.045,.47,.39),.7);
+        wc=mix(uDeep*vec3(.44,.92,1.),jade,shelf)*(.97+.065*swell+.19*crest);
+        float fresnel=1.-elevation;
+        wc=mix(wc,reflected,(.085+.81*fresnel*fresnel)*(1.-.34*shelf));
+        // Break the reflected sun or moon across the wave faces. Suppress
+        // tiny highlights in the distance and where the ridge blocks light.
+        vec3 ray=vec3(-eye.x,elevation,-eye.z);
+        float alignment=dot(ray,uSolar)*inversesqrt(max(.01,dot(ray,ray)));
+        float glint=smoothstep(.07,.43,crest+.19*swell)*smoothstep(-.68,.76,w1-w2);
+        float path=smoothstep(.90,.997,alignment)*skyView;
+        wc+=uRadiance*(.11+1.34*glint)*path;
+        wc+=vec3(.08,.15,.16)*glint*smoothstep(.02,.15,eye.y)*(1.-uChop*.58);
         // Broken crests, then a thin lace of backwash. Both use the mask
         // of the actual coast, so they wrap islands and narrow inlets.
         float wash=ld+.049*w1+.032*w2+.11*crest;
         float runup=smoothstep(.32,.46,wash)*(1.-smoothstep(.51,.72,wash));
         float curl=1.-smoothstep(.008,.056,abs(wash-.24-.026*swell));
         float froth=smoothstep(-.27,.26,crest+.23*w2+.09*w1);
-        fo=(.71*runup+.44*curl)*(.11+.89*froth);
+        float fringe=1.-smoothstep(.004,.023,abs(wash-.39+.045*w1));
+        fo=(.55*runup+.39*curl+.46*fringe)*(.14+.86*froth);
         // The current continues underwater. Ease in the sea over its last
         // submerged strip, with moving foam along the boundary.
         vec2 mouth=vWp.xz-vec2(${ford.x+ford.span-.5},${ford.z-.12});
@@ -885,7 +909,7 @@ export async function createR3D(G) {
         ` : ''}
         diffuseColor.rgb = mix(wc, uFoam, fo * 0.8) * uAmb; diffuseColor.a = ${lava ? '1.0' : coastalRise ? 'mix(mix(.96,.51,shelf)+.31*fo,blend,join)' : 'mix(0.93, 0.74, smoothstep(0.15, 0.5, ld))'};`);
       if(coastalRise){
-        s.fragmentShader='uniform sampler2D uSkyline, uWave;\n'+s.fragmentShader.replace('#include <fog_fragment>',`
+        s.fragmentShader='uniform sampler2D uSkyline, uWave; uniform vec3 uSolar,uRadiance,uZenith;\n'+s.fragmentShader.replace('#include <fog_fragment>',`
           #ifdef USE_FOG
             float shoreMist=smoothstep(fogNear,fogFar,vFogDepth);
             float farMist=smoothstep(fogFar*.76,fogFar*2.,vFogDepth);
@@ -2665,7 +2689,7 @@ export async function createR3D(G) {
       if (q.t > 0.7) { scene.remove(q.g); q.mat.dispose(); pdGhosts.splice(i, 1); } }
   }
   const forestLight={},forestTint=new T.Color(),balance={};
-  let moonRim=0;
+  let moonRim=0,scenicRim=0;
   let graded = false;
   function sightDraw(t) {
     const S = G.sight, k = S ? S.k : 0; if (post) { const pd = G.pd || 0; post.U.sat.value = k; post.U.pd.value = pd; post.U.grim.value += ((G.P.stats.lostForest?.campaign ? 0.8 : 0) - post.U.grim.value) * (graded ? 0.05 : 1); graded = true; /* no bright first frames */ post.U.vig.value = 0.3 + pd * 0.4; } sightScene.visible = k > 0.01; if (!sightScene.visible) return; if (!sightFx) sightFx = mkSight();
@@ -2687,20 +2711,80 @@ export async function createR3D(G) {
         q.visible = true; q.position.set(x - uz * wob, gy(x * TS, z * TS) + 0.07, z + ux * wob); q.scale.setScalar((0.6 + 0.5 * f) * (s < 1.6 ? (s - 0.9) / 0.7 : 1)); } }
     for (let i = m; i < tr.length; i++) tr[i].visible = false;
   }
-  // frost path: hexagonal ice floes on the water, rising as they form and sinking as they thaw, with a frosted rim
-  const iceFx = (() => { const N = 170, geo = new T.CylinderGeometry(0.6, 0.5, 0.1, 6), rim = new T.RingGeometry(0.5, 0.64, 6).rotateX(-Math.PI / 2);
-    const m1 = new T.MeshStandardMaterial({ color: '#b4e4f4', roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.82, emissive: '#3a9cc8', emissiveIntensity: 0.14 });
-    const m2 = new T.MeshBasicMaterial({ color: '#7fe6ff', transparent: true, opacity: 0.16, depthWrite: false, blending: T.AdditiveBlending });
-    const a = new T.InstancedMesh(geo, m1, N), b = new T.InstancedMesh(rim, m2, N); a.count = b.count = 0; a.frustumCulled = b.frustumCulled = false; a.receiveShadow = true; scene.add(a, b); return { a, b, N, o: new T.Object3D() }; })();
+  // Cryo's path. Bake the feathery rim, fracture lines and trapped air
+  // into one small reusable skin instead of drawing a second glowing mesh.
+  function frostGlass(){
+    const cv=document.createElement('canvas');
+    cv.width=cv.height=128;
+    const g=cv.getContext('2d'), random=rnd(2781);
+    const pool=g.createRadialGradient(55,58,6,64,64,61);
+    pool.addColorStop(0,'#5088a6');pool.addColorStop(.68,'#78bace');
+    pool.addColorStop(.89,'#ade5ee');pool.addColorStop(1,'#edffff');
+    g.fillStyle=pool;g.fillRect(0,0,128,128);
+    g.translate(64,64);
+    function seam(x,y,a,len,width,fork){
+      const dx=Math.cos(a)*len,dy=Math.sin(a)*len;
+      const mx=x+.57*dx+.09*dy,my=y+.57*dy-.09*dx;
+      g.beginPath();g.moveTo(x,y);g.lineTo(mx,my);g.lineTo(x+dx,y+dy);
+      g.lineWidth=width*3;g.strokeStyle='#214d7550';g.stroke();
+      g.lineWidth=width;g.strokeStyle='#e5ffffdb';g.stroke();
+      if(fork)seam(mx,my,a+.56,len*.39,width*.62,false);
+    }
+    for(let i=0;i<6;i++){
+      g.rotate(Math.PI/3);
+      g.fillStyle='#edffffad';g.fillRect(-34,-59,68,5);
+      for(let j=0;j<28;j++){
+        const x=random()*61-30;
+        g.fillStyle=j%3?'#c8faff77':'#f4ffff91';
+        g.beginPath();g.moveTo(x,-56);g.lineTo(x+random()*5+1,-56);
+        g.lineTo(x-4+8*random(),-53+random()*13);g.fill();
+      }
+      seam(random()*44-22,-56,1.08+random(),i%3===1?46:14+random()*13,1,true);
+      for(let j=0;j<14;j++){
+        g.fillStyle='#d7faffaa';g.beginPath();
+        g.arc(random()*28-14,-50+random()*33,.32+random()*.87,0,Math.PI*2);g.fill();
+      }
+    }
+    const map=new T.CanvasTexture(cv);
+    map.colorSpace=T.SRGBColorSpace;
+    return map;
+  }
+  const iceFx = (() => {
+    const geo=new T.CylinderGeometry(.6,.5,.1,6);
+    const mat=new T.MeshStandardMaterial({map:frostGlass(),roughness:.34,metalness:.06,
+      transparent:true,opacity:.92,emissive:'#357ba1',emissiveIntensity:.17});
+    const tiles=new T.InstancedMesh(geo,mat,170);
+    tiles.name='Cryo path';tiles.count=0;tiles.frustumCulled=false;tiles.receiveShadow=true;
+    scene.add(tiles);
+    return tiles;
+  })();
+  const floe=new T.Object3D();
   function iceDraw(t) {
     // The low-tide shot shows the last stair. Pause the visual floes only,
     // so Cryo can still walk back onto the same ice after the choice.
     const reveal=collegeShot?.id==='shore-rise'?1-collegeShot.k:collegeShot?.action==='shoreWalk'?collegeShot.retreat:1;
-    const I = !reveal||collegeShot?.action==='ferry'||collegeShot?.action==='crossing'?null:G.ice; if (!I || !I.size) { iceFx.a.count = iceFx.b.count = 0; return; } let n = 0; const o = iceFx.o;
-    for (const [, c] of I) { if (n >= iceFx.N) break; const grow = Math.min(1, (t - (c.seen ?? (c.seen = t))) * 5), fade = Math.min(1, c.t / 0.8), k = grow * fade * reveal, h = ((c.tx * 7 + c.ty * 13) % 6) / 6;
-      o.position.set(c.tx + 0.5 + (h - 0.5) * 0.12, WL + 0.03 - (1 - fade) * 0.08, c.ty + 0.5 + (((c.tx * 3 + c.ty * 5) % 5) / 5 - 0.5) * 0.12); o.rotation.set(0, h * 1.05, 0);
-      o.scale.set(0.35 + 0.75 * k, 1, 0.35 + 0.75 * k); o.updateMatrix(); iceFx.a.setMatrixAt(n, o.matrix); o.position.y += 0.06; o.updateMatrix(); iceFx.b.setMatrixAt(n, o.matrix); n++; }
-    iceFx.a.count = iceFx.b.count = n; iceFx.a.instanceMatrix.needsUpdate = iceFx.b.instanceMatrix.needsUpdate = true; }
+    const I = !reveal||collegeShot?.action==='ferry'||collegeShot?.action==='crossing'?null:G.ice;
+    if(!I?.size){iceFx.count=0;return}
+    let n=0;
+    const o=floe;
+    for (const c of I.values()) {
+      if(n>=iceFx.instanceMatrix.count)break;
+      const grow = Math.min(1, (t - (c.seen ?? (c.seen = t))) * 5);
+      const fade = Math.min(1, c.t / .8), k = grow * fade * reveal;
+      const h = ((c.tx * 7 + c.ty * 13) % 6) / 6;
+      // Turn the surface in sixths without changing the hexagonal
+      // footprint. Neighbours sit a few millimetres apart in depth.
+      const turn=(c.tx+2*c.ty)%6;
+      o.position.set(c.tx+.5+(h-.5)*.12, WL+.024+turn*.0024-(1-fade)*.08,
+        c.ty+.5+((c.tx*3%5)/5-.5)*.12);
+      o.rotation.set(0,h*1.05+turn*(Math.PI/3),0);
+      o.scale.set(.35+.75*k,1,.35+.75*k);
+      o.updateMatrix();
+      iceFx.setMatrixAt(n++,o.matrix);
+    }
+    iceFx.count=n;
+    iceFx.instanceMatrix.needsUpdate=true;
+  }
   // Sky Shards: a spinning crystal with a soft glow round it and a thin light thread to the ground, so you spot them from afar
   const shardFx = (() => { const N = 40, cg = new T.OctahedronGeometry(0.3, 0).scale(1, 1.6, 1), bg = new T.CylinderGeometry(0.025, 0.025, 1, 6, 1, true).translate(0, -0.5, 0);
     const cm = new T.MeshStandardMaterial({ color: '#a8e8ff', emissive: '#3aa8ff', emissiveIntensity: 0.55, roughness: 0.2, metalness: 0.45, flatShading: true });
@@ -8693,6 +8777,10 @@ export async function createR3D(G) {
     const openSky=FL===1&&!ind&&!G.studio&&!woodland&&!crossingNight&&!stormLight&&!G.boss&&
       !cl.blizzard&&!frameChild?.murk&&!frameChild?.dawn;
     moonRim=0;
+    // A soft edge sets people apart from the trees during campaign play.
+    // The playable snare woods have authored light, but still want the edge.
+    scenicRim=clearWood&&!G.studio&&!show&&!storyCamera
+      ? (woodland ? .75 : .55+.45*daylight)*(1-.55*(cl.intensity||0)) : 0;
     if(openSky){
       const b=forestBalance(daylight,nightK,cl.intensity||0,cityK,frost.value,balance);
       sun.intensity*=b.key;hemi.intensity*=b.fill;moonRim=b.moon;
@@ -9141,10 +9229,10 @@ export async function createR3D(G) {
         return;
       }
       if(!openingDrawn)performance.mark('realms:draw-start');
-      MOONLIT.value=moonRim;
+      MOONLIT.value=moonRim;SCENIC.value=scenicRim;
       try{
         if (post && post.on) post.render(scene, camera); else { R.setRenderTarget(null); R.render(scene, camera); }
-      }finally{MOONLIT.value=0}
+      }finally{MOONLIT.value=SCENIC.value=0}
       if(!openingDrawn){
         performance.mark('realms:draw-ready');
         openingDrawn=true;

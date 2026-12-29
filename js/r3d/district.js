@@ -1,5 +1,6 @@
 import {firStand} from './pines.js';
 import {DETAIL} from './surf.js';
+import {reflection} from './atmosphere.js';
 import {trap} from '../eclipse/reedbank.js';
 import {ford,bend,stoneTop,riverLevel} from '../eclipse/ford.js';
 import {projectSurface,swatch} from './masonry.js';
@@ -439,6 +440,7 @@ export function district(terrain,city,waterTime={value:0}){
     current.onBeforeCompile=s=>{
       s.uniforms.uFlowTime=waterTime;
       s.uniforms.uCurrent=DETAIL.B;
+      s.uniforms.uRiverSky=reflection.uHorizon;
       s.vertexShader='attribute float flow; uniform float uFlowTime; varying vec4 vFlow;\n'+
         s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
           vFlow=vec4(0.);
@@ -458,13 +460,17 @@ export function district(terrain,city,waterTime={value:0}){
             vFlow.y=.009+.14*smoothstep(1.13,1.86,abs(bank))+.09*rapid+.64*white+spray*(.25+.11*ripple);
             vFlow.y*=1.-.93*smoothstep(13.,13.8,p.x);
           }`);
-      s.fragmentShader='uniform sampler2D uCurrent; varying vec4 vFlow;\n'+s.fragmentShader.replace(
+      s.fragmentShader='uniform sampler2D uCurrent; uniform vec3 uRiverSky; varying vec4 vFlow;\n'+s.fragmentShader.replace(
         '#include <color_fragment>',`#include <color_fragment>
           vec2 broken=texture2D(uCurrent,vFlow.zw).bg;
           if(vFlow.y>0.){
             float wake=smoothstep(.62,.86,broken.r+.52*vFlow.x)*smoothstep(.68,.87,broken.g);
             float foam=smoothstep(.6,.96,broken.g+.36*vFlow.y-.18*broken.r);
-            diffuseColor.rgb*=.62+.51*broken.g+vFlow.x;
+            // A broken reflection between the banks, with a dark green
+            // trough in the lee of each ripple. Use the same foam sample.
+            float ripple=smoothstep(.55,.86,broken.g+vFlow.x-.22*(broken.r-.5));
+            diffuseColor.rgb*=mix(vec3(.55,.76,.78),vec3(1.03,1.21,1.14),ripple);
+            diffuseColor.rgb+=uRiverSky*vec3(.34,.8,1.)*(.032+.31*ripple*ripple);
             // A short broken line of bubbles just under the ledges.
             float bubbles=smoothstep(.73,.89,broken.g+.15*broken.r)*smoothstep(.18,.54,vFlow.y);
             diffuseColor.rgb+=vec3(.35,.44,.42)*bubbles;

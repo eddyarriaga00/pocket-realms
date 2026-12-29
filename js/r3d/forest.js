@@ -53,6 +53,22 @@ function footway(){
     }).catch(()=>{stones=null;return null});
 }
 
+// Bake cool shade at a plant's root and warm light at its tips, once.
+function rootTone(geometry){
+  const {position:p,color}=geometry.attributes;
+  if(!color)return;
+  geometry.computeBoundingBox();
+  const top=Math.max(.001,geometry.boundingBox.max.y);
+  for(let i=0;i<p.count;i++){
+    const lift=T.MathUtils.smoothstep(p.getY(i)/top,0,.85);
+    color.setXYZ(i,
+      Math.min(1,color.getX(i)*(.66+.52*lift)),
+      Math.min(1,color.getY(i)*(.78+.32*lift)),
+      Math.min(1,color.getZ(i)*(1-.12*lift)));
+  }
+  color.needsUpdate=true;
+}
+
 // Dust upward-facing pitches. Keep mortar darker than exposed stone.
 function snowcap(material,frost,strength,patch){
   material.customProgramCacheKey=()=>patch ? "snow-firs" : "snow-stone";
@@ -395,16 +411,24 @@ function understory(border,cottage,terrain,frost,path,glowTex){
     const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
     snowcap(mat,frost,.69);
     const dust=mat.onBeforeCompile;
-    mat.customProgramCacheKey=()=>'eclipse-understory-1';
+    mat.customProgramCacheKey=()=>'eclipse-understory-2';
     mat.onBeforeCompile=shader=>{
       dust(shader);
       shader.uniforms.windPhase=wind;
-      shader.vertexShader='uniform float windPhase; attribute float bend;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      shader.vertexShader='uniform float windPhase; attribute float bend; varying float vLeaf;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
+        vLeaf=bend;
         vec3 foot=instanceMatrix[3].xyz;
         float gust=sin(windPhase*1.87+foot.z*1.9)+.32*sin(windPhase*3.9+foot.x*4.);
         transformed.x+=.025*gust*bend*bend;
       `);
+      // Low light passes through the upper fronds. Shadowed leaves stay dark.
+      shader.fragmentShader='varying float vLeaf;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+        #if NUM_DIR_LIGHTS > 0
+          float throughFrond=max(0.,dot(-directionalLights[0].direction,geometryViewDir));
+          outgoingLight+=directLight.color*diffuseColor.rgb*RECIPROCAL_PI*vec3(.32,.25,.08)*throughFrond*throughFrond*vLeaf*(1.-uFrost);
+        #endif
+        #include <opaque_fragment>`);
     };
     const stamp=new T.Object3D(),tint=new T.Color();
     function batch(name,plants,parent=border){
@@ -426,6 +450,7 @@ function understory(border,cottage,terrain,frost,path,glowTex){
         const root=name==='Glazed posy' ? .48 : .06;
         if(name!=='Mossy roots'&&name!=='Beech spur'&&name!=='Windfall')for(let i=0;i<p.count;i++)weights[i]=T.MathUtils.clamp((p.getY(i)-root)*3.1,0,1);
         geometry.setAttribute('bend',new T.BufferAttribute(weights,1));
+        if(name!=='Mossy roots'&&name!=='Beech spur'&&name!=='Windfall'&&name!=='Glazed posy')rootTone(geometry);
       }
       const bed=new T.InstancedMesh(geometry,mat,plants.length);
       bed.name=name;bed.receiveShadow=true;
