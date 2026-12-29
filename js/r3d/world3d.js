@@ -7,6 +7,7 @@ import {makeCarving} from './carving.js';
 import {linenHeading,firstMealPoints,fitFirstMeal,releaseFirstMeal,mealSpoonOffset} from './first-meal.js';
 import {bindTouchLook,makeStickFollow} from './touch-look.js';
 import {sillFall,sillWeight} from '../eclipse/director.js';
+import {cricketSettle,cricketHop,cricketView} from '../eclipse/cricket-jar.js';
 import {roseCourt} from './cinderfall.js';
 import {meridian,lensRoom} from './meridian.js';
 import {firingRoom,kilnPaving,tideLanding,chartHouse} from './cinderfall.js';
@@ -2130,10 +2131,12 @@ export async function createR3D(G) {
   // your own things: a book bag on your back, and an umbrella over you in the rain
   const gearM = new Map(); let umb = null;
   // head gear from the shop: a cap, beanie or bucket hat, shades, headphones, fixed to the model's head bone
-  function headGear(me) {
-    const gr = G.gear || {}, sk = {head:me.ch.bones['DEF-head'],headK:me.ch.face.quaternion}, key = sk && sk.head && sk.headK ? JSON.stringify([gr.hat, gr.shades, gr.phones]) : '';
-    if (me.hgKey === key && (!me.hg || me.hg.parent === sk.head)) return;
-    if (me.hg && me.hg.parent) me.hg.parent.remove(me.hg); me.hg = null; me.hgKey = key; if (!key || (!gr.hat && !gr.shades && !gr.phones)) return;
+  const sameWear=(a,b)=>a===b||!!a&&!!b&&a.length===b.length&&a.every((v,i)=>v===b[i]);
+  function headGear(me,gr) {
+    const sk = {head:me.ch.bones['DEF-head'],headK:me.ch.face.quaternion}, ready = !!(sk.head && sk.headK), was = me.hgWear;
+    // Runs every frame and the shop hands out fresh arrays, so compare their values.
+    if (was && was.ready === ready && sameWear(was.hat,gr.hat) && sameWear(was.shades,gr.shades) && sameWear(was.phones,gr.phones) && (!me.hg || me.hg.parent === sk.head)) return;
+    if (me.hg && me.hg.parent) me.hg.parent.remove(me.hg); me.hg = null; me.hgWear = { ready, hat: gr.hat, shades: gr.shades, phones: gr.phones }; if (!ready || (!gr.hat && !gr.shades && !gr.phones)) return;
     const g = new T.Group(); g.quaternion.copy(sk.headK); g.scale.setScalar(1.65); g.position.y=.11; const L = c => new T.MeshToonMaterial({ color: c, gradientMap: GRAD }), add = (geo, m, x, y, z) => { const o = new T.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; };
     if (gr.hat) { const [kind, c, a] = gr.hat;
       if (kind === 'cap') { const d = add(new T.SphereGeometry(0.138, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), L(c), 0, 0.1, -0.01); d.scale.set(1, 0.86, 1.08); const br = add(new T.CylinderGeometry(0.12, 0.12, 0.014, 18, 1, false, -Math.PI / 2, Math.PI), L(c), 0, 0.104, 0.085); br.scale.set(1, 1, 1.15); add(new T.SphereGeometry(0.016, 8, 6), L(a), 0, 0.218, -0.01); add(new T.TorusGeometry(0.137, 0.008, 6, 24).rotateX(Math.PI / 2), L(a), 0, 0.104, -0.01); }
@@ -2173,7 +2176,7 @@ export async function createR3D(G) {
   const rainPose={work:'rainshade'};
   function gearDraw(me,gr) {
     outfit(me,G.P.stats.kitbag);
-    headGear(me);
+    headGear(me,gr);
     const root = me.ch.root; let b = gearM.get('bag');
     if (gr.bag && (!b || b.userData.c !== gr.bag)) { if (b) root.remove(b); b = new T.Group(); b.userData.c = gr.bag; const m = tm(gr.bag), acc = tm(gr.bag === '#2a3150' ? '#ff6ad5' : '#2a3150');
       const body = new T.Mesh(new T.BoxGeometry(0.34, 0.4, 0.15), m); body.castShadow = true; b.add(body); const lid = new T.Mesh(new T.CylinderGeometry(0.17, 0.17, 0.15, 14, 1, false, 0, Math.PI), m); lid.rotation.z = Math.PI / 2; lid.rotation.y = Math.PI / 2; lid.position.y = 0.2; b.add(lid);
@@ -2969,9 +2972,14 @@ export async function createR3D(G) {
         cherrySources[cherryEnd++]=ground+7*s;
         cherryEnd++; // fade is refreshed in effects each frame
       }
-      D.position.set(x, ground - 0.06, z); D.rotation.set(0, hs * 6.283, o.wob > 0 ? Math.sin(o.wob * 60) * 0.06 : 0); D.scale.setScalar(s); D.updateMatrix();
-      if (A.kit) { const L = (x - pcx) ** 2 + (z - pcz) ** 2 > KNEAR2 ? 1 : 0, S = A.lod[L]; if (A.n[L] < A.cap) { S.setMatrixAt(A.n[L], D.matrix); S.setColorAt(A.n[L]++, null, hs); } }
-      else if (A.n < A.cap) A.s.setMatrixAt(A.n++, D.matrix);
+      const tilt=o.wob>0?Math.sin(o.wob*60)*.06:0;
+      if(A.kit){
+        const L=(x-pcx)**2+(z-pcz)**2>KNEAR2?1:0;
+        if(A.n[L]<A.cap)A.lod[L].place(A.n[L]++,D,x,ground-.06,z,s,hs,tilt);
+      }else if(A.n<A.cap){
+        D.position.set(x,ground-.06,z);D.rotation.set(0,hs*6.283,tilt);
+        D.scale.setScalar(s);D.updateMatrix();A.s.setMatrixAt(A.n++,D.matrix);
+      }
     }
     for (const k in NAT) {
       const A = NAT[k];
@@ -3839,10 +3847,23 @@ export async function createR3D(G) {
   /* the hero's parents: the father has the hero's own face, grown; the mother is someone else, so the child reads as theirs */
   const kinCache={};function kin(who,av){const k=who+av;return kinCache[k]||(kinCache[k]=who==='mother'?{name:'Mother',height:.97,look:look3({avatar:av===5?3:5},{sword:false,age:18,relation:'Mother',cape:'#3a2630'})}:{name:'Father',height:1.04,look:look3({avatar:av||1},{age:18,sword:false,cape:'#27303a'})})}
   const driver=relation('Waggoner',6,.98),traveler=relation('Traveler',3,.72,12);
+  // Dog and cat share a vertex-colour coat shader. Apply the same camera
+  // fade from their first draw, instead of recompiling after the next scan.
+  let waitingHound;
+  function coatReady(cr){
+    cr.root.traverse(prepareFade);
+    return cr;
+  }
+  const makeHound=()=>coatReady(FAUNA.dog('#97623b','#dfc69e','hound'));
+  function trailHound(){
+    const dog=waitingHound||makeHound();
+    waitingHound=null;
+    return dog;
+  }
   const trailAnimals={
     deer:redDeer,
-    dog:()=>FAUNA.dog('#97623b','#dfc69e','hound'),
-    cat:()=>FAUNA.cat('#57504b','#aa9a82','#99935d'),
+    dog:trailHound,
+    cat:()=>coatReady(FAUNA.cat('#57504b','#aa9a82','#99935d')),
     pigeon:()=>FAUNA.pigeon('#95897b')
   };
   const petClear=(x,z)=>animalFooting(x,z)&&G.trailStepClear(x,z);
@@ -5885,7 +5906,7 @@ export async function createR3D(G) {
         ]),leaf.material);
         const perch=new T.Group();perch.add(reed);perch.visible=false;scene.add(perch);
         const leanBones=['DEF-spine002','DEF-spine003'].map(name=>({name,q:new T.Quaternion()}));
-        j.userData={jar,cap,kept,caught,wild,light,glass,leanBones,perch,reed,anchor:new T.Vector3(),exit:new T.Vector3(),landing:new T.Vector3(),sway:0,v:[0,1,2,3,4,5,6,7,8,9].map(()=>new T.Vector3()),q:[new T.Quaternion(),new T.Quaternion()],mouth:new T.Vector3()}; }
+        j.userData={jar,cap,kept,caught,wild,light,glass,leanBones,perch,reed,anchor:new T.Vector3(),exit:new T.Vector3(),landing:new T.Vector3(),sway:0,hop:{},v:[0,1,2,3,4,5,6,7,8,9].map(()=>new T.Vector3()),q:[new T.Quaternion(),new T.Quaternion()],mouth:new T.Vector3()}; }
       // Hide once on departure. Later chapters shouldn't run jar updates.
       if(j&&(J||j.visible)){
         const U=j.userData, on=!!(J&&me&&me.ch.root.visible);
@@ -5894,12 +5915,13 @@ export async function createR3D(G) {
         U.wild.scale.setScalar(1.5);
         for(const mote of U.wild.userData.echoes)mote.visible=false;
         for(const p of U.wild.userData.pips)p.visible=false;
+        if(!on)U.hop={};
         if(on){ const s=frameChild.scale||1, B=me.ch.bones, hand=B['DEF-handL'], handR=B['DEF-handR'], k=J.t, V=U.v, D=J.dur||4.4, R0=3.75,
             sm=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)}, add=(o,v,n)=>o.addScaledVector(v,n*s), up=V[2].set(0,1,0);
           U.caught.userData.legs[1].visible=U.wild.userData.legs[1].visible=!J.injured;
           const q=me.ch.root.getWorldQuaternion(barTurn), fwd=V[0].set(0,0,1).applyQuaternion(q), left=V[1].set(1,0,0).applyQuaternion(q);
           let flip=0, tip=0, grip=0, capOff=0, wR=0, hold=0, lookTurn=0;
-          if(k>=0){ /* it hops once as he closes in, and ends where the jar can reach it */
+          if(k>=0){ U.hop.from=null; /* it hops once as he closes in, and ends where the jar can reach it */
             const hu=sm(.05,.38,k);
             if(k<.6||!U.landed){
               B['DEF-upper_armL'].getWorldPosition(U.landing).addScaledVector(fwd,.15*s);
@@ -5946,10 +5968,12 @@ export async function createR3D(G) {
             capOff=Math.max(sm(.27,.42,k)*(1-sm(2.05,2.3,k)), J.rel?sm(R0+.2,R0+.4,k)*(1-sm(D-.55,D-.3,k)):0);
             /* the cricket: still, then it jumps as the jar comes, and the jar takes it out of the air */
             if(k<1.05){ U.wild.visible=true; const tw=k>.55&&k<.9?Math.sin(k*40)*.004:0, jump=k>.94?Math.sin((k-.94)/.11*Math.PI*.6)*.09*s:0;
-              const ju=sm(.93,1.05,k); U.wild.position.set(gx+tw+(j.position.x-gx)*ju,gY+.014+jump+hopA,gz+(j.position.z-gz)*ju); U.wild.rotation.set(-jump*6-hopA*5,me.yaw+2.4,0); for(const l of U.wild.userData.legs) l.rotation.x=jump||hopA>.004?-.9:0; }
+              const ju=sm(.93,1.05,k); U.wild.position.set(gx+tw+(j.position.x-gx)*ju,gY+.014+jump+hopA,gz+(j.position.z-gz)*ju); const pose=cricketSettle(hu),seed=J.alert>.35?Math.atan2(P.x/TS-J.bug[0]/TS,P.y/TS-J.bug[1]/TS):J.bug[0]/TS*7+J.bug[1]/TS*3;
+              U.wild.scale.setScalar(pose.scale); U.wild.position.y+=pose.lift; U.wild.rotation.set(-jump*6-hopA*5,lerpAng(seed,me.yaw+2.4,hu),0); for(const l of U.wild.userData.legs) l.rotation.x=jump||hopA>.004?-.9:0; }
           } else if(J.bug){
             U.landed=false;
             const dx=J.bug[0]-P.x,dz=J.bug[1]-P.y,d=Math.hypot(dx,dz);
+            const hop=cricketHop(U.hop,J.bug,J.jumps,G.gentle?1:G.streetPaused?0:dt);
             if(J.listen>0&&d>1.4*TS){
               const span=Math.min(d,9*TS)/d,fade=Math.min(1,J.listen*2);
               for(let i=0;i<6;i++){
@@ -5962,11 +5986,12 @@ export async function createR3D(G) {
                 mote.material.color.setHex(J.alert>.35?0xff8db3:0xc1ff85);
               }
             }
-            if(d<11*TS){ U.wild.visible=true; U.wild.userData.stem.visible=true; const gx=J.bug[0]/TS, gz=J.bug[1]/TS, ph=(J.sing||0), al=J.alert||0;
-              U.wild.position.set(gx,gy(J.bug[0],J.bug[1])+.15+(ph<.12&&al<.35?Math.sin(ph/.12*Math.PI)*.018:0),gz); U.wild.rotation.set(0,al>.35?Math.atan2(P.x/TS-gx,P.y/TS-gz):gx*7+gz*3,0);
-              { const far=Math.min(1,Math.max(0,(d/TS-1.6)/3)); U.wild.scale.setScalar(3+3.6*far); U.wild.position.y+=.12*far; { const h=U.wild.userData.halo, pu=ph<.25&&al<.35?1:0; h.visible=true; h.position.copy(U.wild.position); h.position.y+=.02; h.scale.setScalar((.16+.22*far)*(1+.5*pu)); h.material.opacity=al>.35?.25:.45+.4*pu; h.material.color.setHex(al>.35?0xffb0e0:0xffffff); } /* bigger from a distance so it can be spotted, true size as the jar comes near */ if(al<.35)lightAt(gx,U.wild.position.y+.05,gz,'#c8f0b0',.35+(ph<.2?.9:0),1.3); }
-              U.wild.userData.pips.forEach((p,i)=>{ const on=al>(i+.5)/3.4; p.visible=d<5*TS; p.material.color.setHex(on?0xff6ad5:0xd8f0c8); p.material.opacity=on?1:.45; if(al>.35)p.scale.set(.9,2.15,.9);
-                else p.scale.setScalar(on?1.5:1); }); for(const l of U.wild.userData.legs) l.rotation.x=ph<.3?Math.sin(ph*60)*.25:0; } }
+            const view=cricketView(Math.hypot(hop.x-P.x,hop.y-P.y)/TS);
+            if(view.show){ U.wild.visible=true; U.wild.userData.stem.visible=!hop.lift; const gx=hop.x/TS, gz=hop.y/TS, ph=(J.sing||0), al=J.alert||0;
+              U.wild.position.set(gx,gy(hop.x,hop.y)+.15+hop.lift*.35+(ph<.12&&al<.35?Math.sin(ph/.12*Math.PI)*.018:0),gz); U.wild.rotation.set(-.5*hop.lift,al>.35?Math.atan2(P.x/TS-gx,P.y/TS-gz):J.bug[0]/TS*7+J.bug[1]/TS*3,0);
+              { const far=view.far; U.wild.scale.setScalar(3+3.6*far); U.wild.position.y+=.12*far; { const h=U.wild.userData.halo, pu=ph<.25&&al<.35?1:0; h.visible=true; h.position.copy(U.wild.position); h.position.y+=.02; h.scale.setScalar((.16+.22*far)*(1+.5*pu)); h.material.opacity=al>.35?.25:.45+.4*pu; h.material.color.setHex(al>.35?0xffb0e0:0xffffff); } /* bigger from a distance so it can be spotted, true size as the jar comes near */ if(al<.35)lightAt(gx,U.wild.position.y+.05,gz,'#c8f0b0',.35+(ph<.2?.9:0),1.3); }
+              U.wild.userData.pips.forEach((p,i)=>{ const on=al>(i+.5)/3.4; p.visible=view.pips; p.material.color.setHex(on?0xff6ad5:0xd8f0c8); p.material.opacity=on?1:.45; if(al>.35)p.scale.set(.9,2.15,.9);
+                else p.scale.setScalar(on?1.5:1); }); for(const l of U.wild.userData.legs) l.rotation.x=hop.lift?-.9:ph<.3?Math.sin(ph*60)*.25:0; } }
           if(naming){
             // Bring the glass into the light. Keep the wrist relative to
             // both shoulders, including on the frame a save first opens.
@@ -6030,7 +6055,7 @@ export async function createR3D(G) {
           U.glass.emissive.setHex(k<0 && U.kept.visible && !naming ? 0x9c5420 : 0);
           if(J.rel&&k>=2.38){
             if(k<4.41||!U.released){
-              U.exit.copy(U.mouth).addScaledVector(fwd,.012*s).addScaledVector(left,.014*s);
+              U.exit.copy(U.mouth);
               U.released=true;
             }
             if(J.injured){
@@ -6053,8 +6078,11 @@ export async function createR3D(G) {
               U.wild.visible=true;U.wild.scale.setScalar(s*1.05);
               U.wild.position.copy(U.exit);U.wild.rotation.set(.15,me.yaw+1.2,0);
               if(J.injured){
-                U.wild.position.copy(U.perch.position).addScaledVector(left,.042*sm(4.41,4.89,k));
-                U.wild.position.y+=.012+.014*travel;
+                // Walk along the actual upper leaf as it springs back, in
+                // the reed's frame rather than hovering above a fixed point.
+                U.wild.position.set(.042*sm(4.41,4.89,k),.012,0);
+                U.reed.localToWorld(U.wild.position);
+                U.wild.position.y+=.006;
                 U.wild.userData.legs[0].rotation.x=.35*Math.sin(k*39);
               }else{
                 const ground=gy(U.exit.x*TS,U.exit.z*TS);
@@ -6077,7 +6105,14 @@ export async function createR3D(G) {
             const fr=k<1.9?1:k<2.6?.5:.12,wx=k<2.6?Math.sin(k*23)*.022*fr:0;
             const answer=J.rel?0:Math.max(0,1-Math.min(Math.abs(k-3.06),Math.abs(k-3.84))/.18);
             const hop=Math.abs(Math.sin(k*(k<1.9?17:7)))*.05*fr+.04*answer;
-            U.caught.position.set(.006+wx-.038*answer,floor+dirY*hop+out*.145,-.004+Math.cos(k*19)*.018*fr);
+            U.caught.position.set(.006+wx-.038*answer,floor+dirY*hop,-.004+Math.cos(k*19)*.018*fr);
+            if(J.rel){
+              // Climb the twig while listening. Stay clear of the lid until
+              // the hand lifts it, then pass through the centre of the rim.
+              const climb=J.injured?sm(3.61,4.11,k):sm(2.85,3.44,k);
+              U.caught.position.lerp(V[6].set(-.025,.027,.008),climb);
+              U.caught.position.lerp(V[6].set(0,.082,0),out);
+            }
             U.caught.rotation.set((fl?Math.PI:0)-out*1.35,k<2.6?k*9:.6+Math.sin(k*2)*.4,0);
             for(const l of U.caught.userData.legs)l.rotation.x=hop>.012||out>0?-.9:0;
             if(k>2.45){
@@ -6940,6 +6975,15 @@ export async function createR3D(G) {
         if(o.frustumCulled&&!(o.isSprite?volume.intersectsSprite(o):volume.intersectsObject(o)))return;
         view.children.push(o);
       });
+      // The hound is outside the first frustum on the road home. Link
+      // its real coat with the opening view, without adding an actor.
+      if(subject===scene&&FL===1&&G.P.stats.lostForest?.campaign){
+        const dog=passers.find(entry=>entry.route[1]==='dog');
+        if(dog&&!beasts.has(dog.actor)){
+          waitingHound??=makeHound();
+          view.children.push(waitingHound.root);
+        }
+      }
       R.setRenderTarget(post?.on?post.main:null);
       // Three's compileAsync polls disposed materials even after a timeout.
       // Keep the same parallel linking, but own the lifetime of the poll.
@@ -8717,8 +8761,8 @@ export async function createR3D(G) {
       // A reused shadow map must also cover subsequent camera positions.
       const count=group.select(viewFrustum,shadowsLive,shadowHull,R.shadowMap.autoUpdate?hullCount:0);
       if(count){
-        uploadPlantAttribute(group.instanceMatrix,count);
-        for(const part of group.parts)uploadPlantAttribute(part.instanceColor,count);
+        uploadPlantAttribute(group.instanceMatrix,count,group.firstChange);
+        for(const part of group.parts)uploadPlantAttribute(part.instanceColor,count,group.firstChange);
       }
     }
     showPlants(grass, tufts.select(viewFrustum, grass),tufts.firstChange);

@@ -89,6 +89,22 @@ const assert=require('node:assert/strict');
         const w=innerWidth,h=innerHeight,rt=new T.WebGLRenderTarget(w,h);
         const a=new Uint8Array(w*h*4),b=new Uint8Array(a.length);
         const groups=groves.filter(g=>g.resident);
+        // Check an actual occupied batch, including an animated last tree.
+        // Restore it before taking the reference copy for the pixel comparison.
+        const batch=groups.find(g=>g.placement&&!g.seasonal&&g.resident>4);
+        if(!batch)throw Error('No static kit instances');
+        const dummy=new T.Object3D(),last=batch.resident-1,allVisible={planes:[]};
+        const args=Array.from(batch.placement.subarray(last*6,last*6+6));
+        batch.select(allVisible,false,[]);
+        batch.place(last,dummy,...args);
+        if(batch.dirty)throw Error('Unchanged placement rebuilt');
+        batch.place(last,dummy,...args.slice(0,5),args[5]+.03);
+        if(batch.select(allVisible,false,[])!==batch.resident||batch.firstChange!==last)
+          throw Error('Tree sway did not invalidate just the changed suffix');
+        batch.place(last,dummy,...args);
+        batch.select(allVisible,false,[]);
+        // The test calls above did not upload the temporary buffers.
+        batch.uploaded=0;batch.dirty=true;
         const refs=[],casters=new Map();
         for(const sc of [test,full]){
           sc.add(new T.AmbientLight(0xffffff,1.3));
@@ -156,8 +172,8 @@ const assert=require('node:assert/strict');
               const count=g.select(view,r.shadowMap.enabled,hull,planes);
               if(!i&&g.casts&&g.uploaded!==g.resident)throw Error('Cached depth pass lost casters');
               if(count){
-                uploadPlantAttribute(g.instanceMatrix,count);
-                for(const part of g.parts)uploadPlantAttribute(part.instanceColor,count);
+                uploadPlantAttribute(g.instanceMatrix,count,g.firstChange);
+                for(const part of g.parts)uploadPlantAttribute(part.instanceColor,count,g.firstChange);
               }
               if(g.select(view,r.shadowMap.enabled,hull,planes)!==null)throw Error('Unchanged view caused an upload');
               g.refresh(g.resident);

@@ -5,17 +5,18 @@ const assert=require('node:assert/strict');
  const avatar=Number(process.env.HERO||2),wide=process.env.WIDE==='1';
  try{
  const p=await b.newPage({viewport:wide?{width:640,height:435}:{width:435,height:640},isMobile:true,hasTouch:true,serviceWorkers:'block'});
- const errors=[],prefix='/tmp/cricket-'+avatar+'-'+(wide?'wide':'tall')+'-';
+ const errors=[],prefix=(process.env.SHOTS||'/tmp')+'/cricket-'+avatar+'-'+(wide?'wide':'tall')+'-';
  p.on('pageerror',e=>errors.push(e.message));
  p.on('console',e=>{if(/shader error|frame failed/i.test(e.text()))errors.push(e.text())});
  p.setDefaultTimeout(70000);
  await p.route('https://**',r=>r.abort());
  await p.route('**/js/game.js*',async r=>{
    const response=await r.fetch();
-   await r.fulfill({response,body:(await response.text()).replace('child={beat:0}', 'child={beat:CHILD.findIndex(b=>b.bugs),i:0,v:6,intro:1}')+`
+   await r.fulfill({response,body:(await response.text())+`
    window.measureCricket={
      spot(i){
        const g=childGoalPx(),a=[0,1.55,-1.4][i];
+       if(!cricketClearing(g.x/T,g.y/T,trailBeds,T,roadStumps))throw Error("Obstructed catch "+i);
        forestPlace(g.x+T*Math.sin(a),g.y+T*Math.cos(a));
        P.stance=['crouch',null,'crawl'][i];renderUsePrompt();
      },
@@ -23,10 +24,14 @@ const assert=require('node:assert/strict');
      get count(){return P.stats.lostForest.child.i}
    };`});
  });
- await p.goto((process.argv[2]||'http://127.0.0.1:8198')+'/play.html',{waitUntil:'domcontentloaded'});
+ await p.addInitScript(avatar=>{
+   const key='pocketrealms.save.v2';
+   if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({v:3,wv:3,name:'Tester',x:437.5*16,y:258.5*16,hp:91,maxHp:100,
+     food:84,warm:92,lvl:5,xp:7,floor:1,t:.58,day:2,inv:{wood:7},look:{avatar},stats:{lostForest:{campaign:true,edition:1,age:12,step:0,mode:'standard',away:false,done:false,child:{v:6,intro:1,beat:1,i:0,done:false}}}}));
+ },avatar);
+ await p.goto((process.argv[2]||'http://127.0.0.1:8198')+'/play.html?nodive',{waitUntil:'domcontentloaded'});
  await p.tap('#start.ready #tapGo');
- await p.tap('[data-hero="'+avatar+'"]');
- await p.tap('#enter');
+ await p.waitForSelector('#boot',{state:'hidden'});
  await p.waitForFunction(()=>window.__r3?.chars.get(__game.P)&&document.querySelector('#bUse').innerText.includes('Listen'));
  await p.evaluate(()=>{
    window.samples=[];
@@ -107,6 +112,10 @@ const assert=require('node:assert/strict');
      await p.waitForSelector('#boot',{state:'hidden'});
    };
    await button.waitFor();
+   if(process.env.SHOTS){
+     await p.waitForTimeout(3100);
+     await p.screenshot({path:prefix+'name.png'});
+   }
    const old=await p.evaluate(()=>__game.P.stats.lostForest.child.beat);
    await resume();
    await button.tap();

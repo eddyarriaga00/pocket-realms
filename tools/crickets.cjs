@@ -22,6 +22,7 @@ const assert = require('node:assert/strict');
             forestPlace(g.x,g.y+2*T);
             CH.alert=.78;
           },
+          get hold(){return CH.catch?.waiting&&!CH.catch.pressed},
           state(){return [CH.listen,!!CH.catch,P.stats.lostForest.child.i]},
           bridge(){
             const [x,y]=childBeat().look.find(point=>point[5]==='listen');
@@ -46,18 +47,18 @@ const assert = require('node:assert/strict');
       localStorage.setItem('pocketrealms.muted','1');
       localStorage.setItem('pocketrealms.settings',JSON.stringify({reduceMotion:true}));
     });
-    await page.goto((process.env.BASE||'http://127.0.0.1:8175')+'/play.html');
+    await page.addInitScript(avatar=>{
+      const key='pocketrealms.save.v2';
+      if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({v:3,wv:3,name:'Tester',x:437.5*16,y:258.5*16,hp:91,maxHp:100,
+        food:84,warm:92,lvl:5,xp:7,floor:1,t:.58,day:2,inv:{wood:7},look:{avatar},stats:{lostForest:{campaign:true,edition:1,age:12,step:0,mode:'standard',away:false,done:false,child:{v:6,intro:1,beat:1,i:0,done:false}}}}));
+    },1);
+    await page.goto((process.env.BASE||'http://127.0.0.1:8175')+'/play.html?nodive');
     if(process.env.QUIET)await page.addStyleTag({content:'html{filter:grayscale(1)}'});
     await page.tap('#start.ready #tapGo');
-    await page.tap('#enter');
-    await page.waitForSelector('#chronicle.in');
-    if(!process.env.QUIET)await page.evaluate(()=>{window.drawShot=__r3.render;__r3.render=()=>{}});
-    await page.tap('.ch-skip');
+    await page.waitForSelector('#boot',{state:'hidden'});
     const action=verb=>page.locator('#bUse').filter({hasText:verb}).tap({timeout:30000});
     const shot=async id=>{
       if(!process.env.SHOTS)return;
-      await page.evaluate(()=>window.drawShot?.());
-      if(id==='name')await page.evaluate(()=>window.drawShot?.());
       await page.screenshot({path:(process.env.SHOTS==='1'?'/tmp':process.env.SHOTS)+'/cricket-'+id+'.jpg'});
     };
     for(let i=0;i<3;i++){
@@ -72,7 +73,23 @@ const assert = require('node:assert/strict');
           await page.waitForSelector('#storyHint.fieldSignal:has-text("Stop")',{timeout:1800});
           await shot('quiet');
         }
-        assert.ok(await page.evaluate(()=>meadow.spookAndRestore()));
+        await page.evaluate(()=>meadow.spot());
+        await page.waitForFunction(()=>window.__r3?._jar?.userData.wild.visible);
+        const flight=await page.evaluate(async()=>{
+          const {wild,hop}=__r3._jar.userData,start=wild.position.clone();
+          if(!meadow.spookAndRestore())throw Error('Landing lost on restore');
+          const samples=[];
+          for(let i=0;i<60;i++){
+            await new Promise(requestAnimationFrame);
+            const distance=Math.hypot(wild.position.x-start.x,wild.position.z-start.z);
+            samples.push({distance,stem:wild.userData.stem.visible});
+            if(hop.jumps===1&&!hop.from)break;
+          }
+          return samples;
+        });
+        assert.ok(Math.abs(flight.at(-1).distance-3.1)<.001&&flight.at(-1).stem,'Missed the new perch');
+        if(process.env.QUIET)assert.equal(flight.length,1,'Reduced motion should land at once');
+        else assert.ok(flight.some(s=>s.distance>.1&&s.distance<3&&!s.stem),'Missing airborne cricket');
       }
       await page.waitForTimeout(250);
       const hint=page.locator('#storyHint');
@@ -83,6 +100,14 @@ const assert = require('node:assert/strict');
         await shot('ready'+i);
       }
       await action('Catch');
+      if(i===1){
+        await page.waitForSelector('#handWork');
+        await page.reload({waitUntil:'domcontentloaded'});
+        await page.tap('#start.ready #tapGo');
+        await page.waitForSelector('#boot',{state:'hidden'});
+        await page.waitForSelector('#handWork');
+        assert.ok(await page.evaluate(()=>meadow.hold&&meadow.state()[2]===1),'Interrupted tilt should wait for fresh input');
+      }
       await page.tap('#handSkip');
       await page.waitForFunction(n=>meadow.state()[2]===n&&!meadow.state()[1],i+1);
       console.log('Caught',i+1);

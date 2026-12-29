@@ -212,7 +212,7 @@ export function jarSongShot(x,z,angle,seconds,wide,still){
   return {action:'jarSong',elapsed:t,snap:true,
     at:{x:x+forward*Math.cos(angle),y:z+forward*Math.sin(angle)},
     yaw:Math.PI/2-angle-.51+.14*drift,pitch:.15+.04*drift,
-    dist:(wide?1.06:1.17)-.26*drift,y:(wide?.64:.68)+.065*drift,
+    dist:(wide?1.10:1.17)-.26*drift,y:(wide?.718:.68)+.065*drift,
     lift:still?1:rise(.02,.56),tap,answer,
     reach:rise(.22,.56)*(1-rise(2.34,2.91)),
     listen:rise(2.32,2.85)*(1-rise(3.55,4.33))};
