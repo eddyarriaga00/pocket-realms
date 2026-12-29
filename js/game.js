@@ -80,7 +80,7 @@ import {systemRecord,eclipseBonus} from './eclipse/private-system.js';
 import {restoreSwords,equippedSword,swordPerk,wieldSword,seekSword,swordRack} from './eclipse/swords.js';
 import {objectiveHud} from './eclipse/objective-hud.js';
 import {fieldTip,saveAdvice,guideMemory,returnLandmark,buttonLandmark,pauseDismount} from './eclipse/field-guide.js';
-import {pauseMenu} from './eclipse/pause-menu.js';
+import {pauseMenu,fieldIndex,fieldPages} from './eclipse/pause-menu.js';
 import {heroAge,heroIcon,ageLabel} from './eclipse/growth.js';
 import {deskGift,winterReply} from './eclipse/winter-memories.js';
 import {watchClearBand,linenHeading} from './r3d/first-meal.js';
@@ -295,6 +295,8 @@ resize();
 // the floor you are on comes from the save (or ?floor=2 for testing), and the world is rebuilt when you take the gate
 const journey = await choice;
 const classic = await classicReady;
+// Story menu skin. Classic keeps its own.
+document.body.classList.toggle('tale',!classic);
 const SLOT = journey.slot, SAVE_KEY = slotKey(SLOT);
 const sessionKey = SAVE_KEY + '.active';
 const cleanExitKey = sessionKey + '.clean';
@@ -1473,9 +1475,8 @@ function gainXP(n) {
       if((h.level===P.lvl||h.unit==='levels'&&P.lvl===h.goal)&&earned(P,h))toast('Title earned · '+h.name,3400);
     }
     const art = Object.values(ARTS).find(a => a.lvl === P.lvl && artOpen(a));
-    const guided=exploringEclipse(),term=P.stats.lostForest?.college;
-    const skillHint=guided||term ? ' · Pause → Skills' : art?.key>3 ? ' · set it in Phone → Skills' : ' ['+art?.key+']';
-    const growth=guided?'Spend your point in Character':term?'Spend your point in Profile':'+1 attribute point (Phone → Profile)';
+    const skillHint=inTale() ? ' · Pause → Skills' : art?.key>3 ? ' · set it in Phone → Skills' : ' ['+art?.key+']';
+    const growth=inTale()?'Spend your point in Character':'+1 attribute point (Phone → Profile)';
     sfx('level'); buzz([30, 50, 60]);
     banner('LEVEL UP','LEVEL '+P.lvl,art?'New skill: '+art.name+skillHint:'+6 max HP · '+growth, 'level', 2800);
     burst(P.x, P.y - 8, '#92f9e7', 24, 70, 0.9, -10); rings.push({ x: P.x, y: P.y, life: 0.6, max: 0.6, r: 30, col: '#92f9e7' });
@@ -1516,12 +1517,13 @@ function lootReach(q) {
 }
 const emptyGround=[];
 const deposits=()=>P.stats.deposits?.[FLOOR] || emptyGround;
+const findCells=()=>inTale()?trailCells:streetCells;
 let streetCells=null, trailCells=null, streetWorld=null, cellKey=-1, activeFindCells=null;
 const nearbyFinds=[];
 function streetItems(){
   if(FLOOR!==1 || streetWorld!==world || !streetCells)return emptyGround;
   const i=Math.floor(P.x/(16*T)), j=Math.floor(P.y/(16*T)), key=j*1024+i;
-  const cells=exploringEclipse()?trailCells:streetCells;
+  const cells=findCells();
   if(cellKey!==key||activeFindCells!==cells){
     activeFindCells=cells;
     cellKey=key; nearbyFinds.length=0;
@@ -1584,7 +1586,7 @@ function scrapPart(q){return q.fieldGood ? (q.model==='satchel'?'hide':'wood') :
 function scoutStreet(kind){
   if(FLOOR!==1 || G3.indoor || !streetCells || streetWorld!==world)return false;
   let best=null,range=Infinity;
-  for(const cell of (exploringEclipse()?trailCells:streetCells).values())for(const q of cell){
+  for(const cell of findCells().values())for(const q of cell){
     if(opened(q))continue;
     if(kind==='food'?!FOOD[q.item]:kind!=='supply' && q.item!==kind && scrapPart(q)!==kind)continue;
     const d=dist(P,q);
@@ -1654,7 +1656,7 @@ function drawLoot(ctx,toS,inView){
 // Never award or route a student to that tutorial behind the field book.
 function starterQuest(){
   const f=P.stats.lostForest;
-  return f?.campaign&&f.college?null:QUESTS[P.quest];
+  return f?.campaign?null:QUESTS[P.quest];
 }
 function checkQuest() {
   if(onForestPath()||exploringEclipse())return;
@@ -1666,7 +1668,7 @@ function checkQuest() {
   }
 }
 function checkFeats() {
-  for (const [id, name, , test] of featsNow()) if (!P.feats[id] && test()) { P.feats[id] = true; sfx('quest'); toast(`★ Feat: ${name}`); if(!P.stats.lostForest?.campaign)chat('', `${P.name} earned the feat “${name}”.`, 'sys'); }
+  for (const [id, name, , test] of featsNow()) if (!P.feats[id] && test()) { P.feats[id] = true; sfx('quest'); toast(inTale()?'Deed · '+name:`★ Feat: ${name}`); if(!P.stats.lostForest?.campaign)chat('', `${P.name} earned the feat “${name}”.`, 'sys'); }
 }
 
 /* ---------- combat ---------- */
@@ -2175,7 +2177,7 @@ function openBestiary() {
   if (document.getElementById('bestiary')) { closeBestiary(); return; }
   const known = P.stats.beasts || {}, d = document.createElement('div'); d.id = 'bestiary'; paused = true;
   const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
-  let h = '<header><h2>Bestiary</h2><button class="x" aria-label="Close">×</button></header><p class="lead">' + (P.oil ? esc(OILS[P.oil.kind][0]) + ' is on your blade.' : 'No oil on your blade.') + ' Meditate at the cottage steps to pass the hours and mend.</p><div class="list">';
+  let h = '<header><h2>Bestiary</h2><button class="x" aria-label="Close">×</button></header><p class="lead">' + (P.oil ? esc(OILS[P.oil.kind][0]) + ' is on your blade.' : 'No oil on your blade.') + (tires()?' Meditate outdoors away from danger to rest for six hours and recover your health.':'') + '</p><div class="list">';
   h += '<h4>Notices</h4>'; CONTRACTS.forEach(([title, text, pay], i) => { const rest = (P.stats.great || {})[i], gone = rest !== undefined && clock.day < rest + 2, on = P.stats.contract === i;
     h += '<article class="con' + (on ? ' on' : '') + '"><h3>' + esc(title) + ' <small>' + tradeMoney(pay) + '</small></h3><p>' + esc(text) + '</p><p class="weak">' + (gone ? '<i>Quiet for now. The road is safe a day or two.</i>' : on ? '<i>Taken. The place is marked on your map.</i>' : '<button data-con="' + i + '">Take the contract</button>') + '</p></article>'; });
   h += '<h4>What is known</h4>';
@@ -3660,7 +3662,7 @@ function die(cause = 'Defeated') {
   burst(P.x, P.y - 14, (P.look.scarf || ['#8a1c24'])[0], 20, 60, 0.8); sfx('hurt'); shake(0.6); slow = 0.8;
   const checkpointFall=!!shelter||fieldCombat();
   const helper = checkpointFall?null:bots.filter(b => dist(b, P) < 340).sort((a, b) => dist(a, P) - dist(b, P))[0];
-  $('#fallPlace').textContent = cause + ' · ' + FLOORS[FLOOR].name + ' · Day ' + clock.day;
+  $('#fallPlace').textContent = cause + ' · ' + regionTitle() + ' · Day ' + clock.day;
   $('#reviveBtn').style.display = helper ? '' : 'none';
   if (helper) $('#reviveBtn').textContent = `Call ${companionName(helper)} · 50% HP`;
   $('#reviveBtn').dataset.bot = helper ? helper.name : '';
@@ -3683,11 +3685,14 @@ function die(cause = 'Defeated') {
     : 'You keep everything in your pack.';
   const key=P.stats.fieldNotes?.protected;
   const keep=MATERIALS.includes(key)&&P.inv[key]>0?recoveryCount(P.stats,key,P.inv[key]):0;
-  const charge=bill&&inTale()?`<div><i>✦</i><span>Healer’s fee · ${tradeMoney(bill)}</span></div>`
+  // Story journeys draw the pause menu's fine linework instead of emoji.
+  const mark=(emoji,path)=>classic?emoji:`<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${path}"/></svg>`;
+  const star=mark('✦','M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2z');
+  const charge=bill&&inTale()?`<div><i>${star}</i><span>Healer’s fee · ${tradeMoney(bill)}</span></div>`
     :bill?`<div><i>🏥</i><span><b>Hospital bill: −$${bill}</b> from your wallet. Money in the bank is safe; use an ATM.</span></div>`:'';
-  $('#deadInfo').innerHTML = `${charge}<div><i>🪦</i><span>${loss}${keep?`<br>Journal protection · You keep ${keep} × ${ITEM_NAMES[key]}.`:''}</span></div>
-    <div><i>🛡</i><span><b>Gear and arts are safe:</b> ${wepName('blade')}${P.plate ? ', Cinderplate' : ''}${P.cloak ? ', Storm Cloak' : ''}, level ${P.lvl}.</span></div>
-    <div><i>${helper ? '💚' : '✦'}</i><span>${helper ? `<b>${companionName(helper)}</b> is close and can revive you right here, with your bag.` : `You will wake at <b>${home}</b> with full HP.`}</span></div>`;
+  $('#deadInfo').innerHTML = `${charge}<div><i>${mark('🪦','M6 21V9a6 6 0 0 1 12 0v12M3 21h18M12 8v7M9 11h6')}</i><span>${loss}${keep?`<br>Journal protection · You keep ${keep} × ${ITEM_NAMES[key]}.`:''}</span></div>
+    <div><i>${mark('🛡','M12 2l9 4q0 11-9 16Q3 17 3 6zM12 6v11')}</i><span><b>Gear and arts are safe:</b> ${wepName('blade')}${P.plate ? ', Cinderplate' : ''}${P.cloak ? ', Storm Cloak' : ''}, level ${P.lvl}.</span></div>
+    <div><i>${helper ? mark('💚','M12 21L4 13C-1 7 7 1 12 8c5-7 13-1 8 5z') : star}</i><span>${helper ? `<b>${companionName(helper)}</b> is close and can revive you right here, with your bag.` : `You will wake at <b>${home}</b> with full HP.`}</span></div>`;
   setTimeout(() => $('#dead').classList.add('on'), 700);
 }
 function defaultRecoveryRoute(){
@@ -6581,7 +6586,7 @@ function festGift() {
   P.stats.festDay = today; P.stats.fest = (P.stats.fest || 0) + 1;
   P.inv.coin = (P.inv.coin || 0) + 15; P.inv.cooked = (P.inv.cooked || 0) + 2; P.inv.tonic = (P.inv.tonic || 0) + 1;
   if(P.stats.lostForest?.campaign){
-    jlog('Frostfest · A gift from the shrine. I found 15 coins, two cooked meals and a red tonic in my bag.');
+    jlog('Frostfest · A winter gift. I found 15 coins, two cooked meals and a red tonic in my bag.');
     renderInv();
     return; // The caller saves the grant. Never queue a festival banner over a story scene.
   }
@@ -7895,8 +7900,8 @@ $('#talk').addEventListener('click', e => {
     buyback.splice(i, 1); P.inv.coin -= SELL[k]; P.stats.sold = Math.max(0, (P.stats.sold || 0) - SELL[k]); P.inv[k] = (P.inv[k] || 0) + 1; sfx('pickup'); toast(`Bought back: ${ITEM_NAMES[k]}.`); renderInv(); renderTalk(); save(); return; }
   if (buy && talkNpc.shop) { const k = buy.dataset.buy, stock=traderStock(talkNpc); if(!Object.hasOwn(stock,k))return; const c=traderPrice(k,stock[k],talkNpc); if ((P.inv.coin || 0) < c) { toast('Not enough coins.'); sfx('deny'); return; } if (k === 'rod' && P.inv.rod > 0) { toast('You already have a rod.'); sfx('deny'); return; }
     if (k.startsWith('mount:')) { const mk = k.slice(6), own = (P.stats.mounts ||= []); if (own.includes(mk)) { toast(mk === 'dragon' ? 'The dragon is already yours.' : 'The elk is already yours.'); sfx('deny'); return; } P.inv.coin -= c; own.push(mk); sfx('quest');
-      if (mk === 'dragon') { banner('A SKY DRAGON', 'IS YOURS', 'Phone → Garage, or R, to fly · Jump flaps higher', 'level', 3200); closeTalk(); checkFeats(); save(); return; }
-      toast(exploringEclipse()?'The frost elk is yours. Find your mount under Character.':'The frost elk is yours. Press R, or Phone → Garage, to ride.', 4200); closeTalk(); ride(true); checkFeats(); save(); return; }
+      if (mk === 'dragon') { banner('A SKY DRAGON', 'IS YOURS', inTale()?'In flight, tap Jump to climb.':'Phone → Garage, or R, to fly · Jump flaps higher', 'level', 3200); closeTalk(); checkFeats(); save(); return; }
+      toast(inTale()?'The frost elk is yours. Find your mount under Character.':'The frost elk is yours. Press R, or Phone → Garage, to ride.', 4200); closeTalk(); ride(true); checkFeats(); save(); return; }
     if (k.startsWith('wep:')) { const w = k.slice(4); if (WS().own.includes(w)) { toast(`You already own the ${WEP[w].name}.`); sfx('deny'); return; } P.inv.coin -= c; giveWep(w); sfx('quest'); toast(`${WEP[w].name} bought. It is in your hotbar, bottom of the screen. ${WEP[w].note}`, 4200); P.stats.guns = (P.stats.guns || 0) + 1; renderInv(); renderTalk(); checkFeats(); save(); return; }
     if (k.startsWith('ammo:')) { const w = k.slice(5); if (!WS().own.includes(w)) { toast(`Buy the ${WEP[w].name} first.`); sfx('deny'); return; } P.inv.coin -= c; WS().res[w] = (WS().res[w] || 0) + WEP[w].box[0]; sfx('pickup'); toast(`+${WEP[w].box[0]} ${WEP[w].name} rounds.`); hotbar(true); renderInv(); renderTalk(); save(); return; }
     if (k.startsWith('pet:')) { const pk = k.slice(4), own = (P.stats.pets ||= []); if (own.includes(pk)) { toast('They already follow you.'); sfx('deny'); return; } P.inv.coin -= c; own.push(pk); P.stats.pet = pk; sfx('quest'); toast(`${PETS[pk][0]} is yours. ${PETS[pk][1]}.`, 3600); renderInv(); renderTalk(); checkFeats(); save(); return; }
@@ -8132,6 +8137,9 @@ const JOB_POOL = {
 };
 const JOB_GIFT = { 1: [['cooked', 2], ['iron', 1], ['berry', 3], ['essence', 1]], 2: [['cooked', 3], ['cinder', 1], ['ember', 2], ['iron', 2]] };
 const JOB_ICON = { hunt: '⚔', gather: '⛏', deliver: '📦', build: '🔨', survive: '🌙', cook: '🍖' };
+// Display only, so saved jobs keep their wording and Classic keeps its marks.
+const jobMark = t => inTale() ? svgI({hunt:'atk',gather:'hand',deliver:'bag',build:'craft',survive:'eye',cook:'flame'}[t]) : JOB_ICON[t];
+const jobTitle = j => inTale() ? j.text.replace(/^Shrine fuel/, 'Hearth fuel') : j.text;
 let jobsOpen = null;
 function jobCount(j) { return j.t === 'hunt' ? (P.stats.k || {})[j.key] || 0 : j.t === 'gather' ? P.stats.got[j.key] || 0 : j.t === 'build' ? P.stats.walls : j.t === 'survive' ? P.stats.nights : P.stats.cooked; }
 function jobProg(j) { return Math.max(0, Math.min(j.n, j.t === 'deliver' ? P.inv[j.key] || 0 : jobCount(j) - j.base)); }
@@ -8169,8 +8177,8 @@ function renderJobs() {
     ...jobsNow().flatMap(j=>[j.text,jobProg(j)])].join('|');
   if (snapshot === jobSnapshot) return;
   jobSnapshot = snapshot;
-  $('#jobList').innerHTML = `<div class="grank"><i>${GUILD[gr][0]}</i><div><b>Rank ${GUILD[gr][0]} · ${GUILD[gr][2]}</b><span class="jbar"><u style="width:${gtop ? 100 : (gp - GUILD[gr][1]) / (GUILD[gr + 1][1] - GUILD[gr][1]) * 100}%"></u></span><small>${gtop ? 'The highest rank there is.' : `${GUILD[gr + 1][1] - gp} ${inTale()?'guild':'agency'} points to Rank ${GUILD[gr + 1][0]}`} · jobs pay +${gr * 12}%</small></div></div><div class="job bounty ${bok ? 'ok' : ''} ${bo.st.claimed ? 'claimed' : ''}"><i>${bo.B[0]}</i><div><b><em>WEEKLY BOUNTY · ${bo.left} day${bo.left > 1 ? 's' : ''} left</em>${bo.B[1]}</b><span class="jbar"><u style="width:${bo.p / bo.B[2] * 100}%"></u></span><small>${bo.st.claimed ? 'Claimed. A new bounty comes next week.' : `${bo.p}/${bo.B[2]} · ${bountyReward()}`}</small></div>${bo.st.claimed ? '' : `<button data-bounty ${bok ? '' : 'disabled'}>${bok ? 'Claim' : '…'}</button>`}</div>` + jobsNow().map((j, i) => { const p = jobProg(j), ok = p >= j.n;
-    return `<div class="job ${ok ? 'ok' : ''}"><i>${JOB_ICON[j.t]}</i><div><b>${j.text}</b><span class="jbar"><u style="width:${p / j.n * 100}%"></u></span><small>${p}/${j.n} · +${j.xp} XP · ${tradeMoney(guildPay(4 + FLOOR * 3))} · <img src="${ICON_URL[j.gift[0]]}" alt="">${j.gift[1]} ${ITEM_NAMES[j.gift[0]]}</small></div><button data-job="${i}" ${ok ? '' : 'disabled'}>${ok ? 'Claim' : '···'}</button></div>`; }).join('');
+  $('#jobList').innerHTML = `<div class="grank"><i>${GUILD[gr][0]}</i><div><b>Rank ${GUILD[gr][0]} · ${GUILD[gr][2]}</b><span class="jbar"><u style="width:${gtop ? 100 : (gp - GUILD[gr][1]) / (GUILD[gr + 1][1] - GUILD[gr][1]) * 100}%"></u></span><small>${gtop ? 'The highest rank there is.' : `${GUILD[gr + 1][1] - gp} ${inTale()?'guild':'agency'} points to Rank ${GUILD[gr + 1][0]}`} · jobs pay +${gr * 12}%</small></div></div><div class="job bounty ${bok ? 'ok' : ''} ${bo.st.claimed ? 'claimed' : ''}"><i>${inTale()?svgI('quest'):bo.B[0]}</i><div><b><em>WEEKLY BOUNTY · ${bo.left} day${bo.left > 1 ? 's' : ''} left</em>${bo.B[1]}</b><span class="jbar"><u style="width:${bo.p / bo.B[2] * 100}%"></u></span><small>${bo.st.claimed ? 'Claimed. A new bounty comes next week.' : `${bo.p}/${bo.B[2]} · ${bountyReward()}`}</small></div>${bo.st.claimed ? '' : `<button data-bounty ${bok ? '' : 'disabled'}>${bok ? 'Claim' : '…'}</button>`}</div>` + jobsNow().map((j, i) => { const p = jobProg(j), ok = p >= j.n;
+    return `<div class="job ${ok ? 'ok' : ''}"><i>${jobMark(j.t)}</i><div><b>${jobTitle(j)}</b><span class="jbar"><u style="width:${p / j.n * 100}%"></u></span><small>${p}/${j.n} · +${j.xp} XP · ${tradeMoney(guildPay(4 + FLOOR * 3))} · <img src="${ICON_URL[j.gift[0]]}" alt="">${j.gift[1]} ${ITEM_NAMES[j.gift[0]]}</small></div><button data-job="${i}" ${ok ? '' : 'disabled'}>${ok ? 'Claim' : '···'}</button></div>`; }).join('');
   $('#jobDone').textContent = `${jobsNow().filter(j=>jobProg(j)>=j.n).length} ready · ${P.stats.jobsDone || 0} completed`;
 }
 $('#jobbox').addEventListener('click', e => {
@@ -8182,13 +8190,13 @@ $('#jobbox').addEventListener('click', e => {
   if (j.t === 'deliver') P.inv[j.key] -= j.n;
   list[i] = null; list[i] = rollJob(list, j.text); P.stats.jobsDone = (P.stats.jobsDone || 0) + 1; addRep(4); addGp(12);
   give(j.gift[0], j.gift[1], jobsOpen.x, jobsOpen.y - 24); give('coin', guildPay(4 + FLOOR * 3), jobsOpen.x, jobsOpen.y - 32); gainXP(j.xp); SOC.event('job'); sfx('quest'); burst(jobsOpen.x, jobsOpen.y - 14, '#48f5d6', 14, 50, 0.7, -20);
-  toast(`✓ Job done: ${j.text}  +${j.xp} XP`, 2600); chat('', `Job done: ${j.text}`, 'sys');
+  toast(`✓ Job done: ${jobTitle(j)}  +${j.xp} XP`, 2600); chat('', `Job done: ${jobTitle(j)}`, 'sys');
   renderJobs(); renderInv(); checkFeats(); save();
 });
 function jobsTick() {
   if((onForestPath()||exploringEclipse())&&!jobsOpen)return; // tell the player once when a job is ready, and keep the open board fresh
   if (!started) return;
-  for (const j of jobsNow()) { const ok = jobProg(j) >= j.n; if (ok && !j.told && j.t !== 'deliver') { j.told = 1; toast('📋 Job ready: claim it at the board by the shrine.'); sfx('ui'); } else if (!ok) j.told = 0; }
+  for (const j of jobsNow()) { const ok = jobProg(j) >= j.n; if (ok && !j.told && j.t !== 'deliver') { j.told = 1; toast(inTale()?'✦ Work done. Claim it at the guild board.':'📋 Job ready: claim it at the board by the shrine.'); sfx('ui'); } else if (!ok) j.told = 0; }
   if (jobsOpen) { if (P.dead || dist(jobsOpen, P) > 48) closeJobs(); else renderJobs(); }
 }
 /* ---------- hidden caches and the homeward charm ---------- */
@@ -8269,6 +8277,23 @@ const ITEM_INFO = {
   pepper: ['Emberberries. +18 food, +4 HP and +10 warmth.', 'Ember bushes on Floor 2.'],
   antler: ['The Cinder Stag’s antler. It forges the Emberbrand.', 'Dropped by the Cinder Stag, Floor 2’s boss.'],
 };
+// The live effect already includes training, hunger and remaining health.
+// Keep a second, conflicting set of numbers off the card.
+const trailItems = {
+  berry:['Eat fresh or brew a tonic.', 'Look for blue berries in the Lost Forest.'],
+  meat:['Raw meat hurts you. Cook it first.', 'Hares, wolves and boars.'],
+  fish:['Raw fish hurts you. Grill it first.', 'Cast with a rod at the water’s edge.'],
+  cfish:['A filling meal for the road.', 'Grill fish by a fire.'],
+  cooked:['A hot meal restores health and eases hunger.', 'Stand by a lit fire with raw meat and choose Cook.'],
+  tonic:['Drink to recover health.', 'Brew with frostberries and gel.'],
+  gel:['Save it for bandages or eat it in a pinch.', 'Frost slimes.'],
+  pepper:['A warming berry for cold nights.', 'Ember bushes in Ashgrove.'],
+  lantern:['Forge the Stormglass Blade with this charm.', 'Defeat the Hollow in the Lost Forest.'],
+  antler:['Forge the Emberbrand with this antler.', 'Defeat the Cinder Stag in Ashgrove.'],
+  ember:['A spark that never goes out.', 'Ember sprites in Ashgrove.'],
+  cinder:['Red-veined ore for forging gear.', 'Mine glowing basalt in Ashgrove with a Stone Pick.']
+};
+function itemInfo(k){return inTale()&&Object.hasOwn(trailItems,k)?trailItems[k]:ITEM_INFO[k]}
 let bagView = 'all', featView = 'all', artView = 'all', profileView = 'hero', settingsView = 'play';
 function selectors(key, current, pairs) {
   return '<div class="fieldTabs">' + pairs.map(([v,label]) =>
@@ -8345,7 +8370,7 @@ function armourSummary(){
   return piece.name+' · −'+protection(piece.id,clock.night,P)+' per hit';
 }
 function reachableCargo(){
-  if(FLOOR!==1 || G3.indoor || P.pk || P.dead || P.swim)return null;
+  if(inTale() || FLOOR!==1 || G3.indoor || P.pk || P.dead || P.swim)return null;
   let car=P.car;
   if(car && Math.abs(car.v)>.5)return null;
   if(!car)nearObjects(P.x,P.y,34,o=>{
@@ -8367,7 +8392,7 @@ function nearbyStacks(){
 function rinsing(){
   return clock.rain && !G3.indoor && !P.car && !BUS.riding && !CAB.riding && !MONO.riding && !KON.own().umbrella;
 }
-const fieldPanel=fieldKit({P,trail:exploringEclipse,names:ITEM_NAMES,icons:ICON_URL,materials:MATERIALS,nearby:nearbyStacks,
+const fieldPanel=fieldKit({P,trail:inTale,names:ITEM_NAMES,icons:ICON_URL,materials:MATERIALS,nearby:nearbyStacks,
   collect:collectGround,quantity:findQuantity,route:scoutStreet,scrap:scrapPart,trunk:reachableCargo,day:()=>clock.day,life:()=>LIFE.needs(),
   weather:()=>G3.indoor?'Under shelter':rinsing()?'Rain · rinses grime up to 60%':P.car?'Inside vehicle':clock.rain?'Sheltered from rain':clock.night?'Night watch':'Daylight',
   save,sfx,refresh:top=>{if(top)$('#tabbody').scrollTop=0;renderInv();renderBag();}});
@@ -8429,9 +8454,10 @@ function renderBag() {
   if(kid&&menuTab==='craft'&&!kb.asElias)craftFilter='armour';
   else if (kid && !['status','items','system'].includes(menuTab)) menuTab = 'status';
   $('#mName').textContent = kid && kb.asElias ? 'Elias Veyr' : P.name || 'You';
-  $('#mSub').textContent = kid ? ageLabel(P.stats.lostForest) + ' · The Lost Forest' : exploringEclipse()?ageLabel(P.stats.lostForest)+' · Level '+P.lvl : `Lv ${P.lvl} · Floor ${FLOOR} · ${FLOORS[FLOOR].name}`;
+  $('#mSub').textContent = kid ? ageLabel(P.stats.lostForest) + ' · The Lost Forest' : inTale()?ageLabel(P.stats.lostForest)+' · Level '+P.lvl : `Lv ${P.lvl} · Floor ${FLOOR} · ${FLOORS[FLOOR].name}`;
   $('#mXp').style.width = pct(P.xp, needXP(P.lvl));
   for (const b of document.querySelectorAll('#bag .tabs button')) { const on = b.dataset.tab === menuTab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); }
+  $('#bag [data-tab="feats"] span').textContent = inTale()?'Deeds':TAB_NAME.feats;
   $('#craftBadge').textContent = fieldRecipes().filter(canCraft).length || '';
   const fine = matchMedia('(hover: hover)').matches;
   $('#mfoot').innerHTML = fine ? 'Switch tabs <kbd>←</kbd> <kbd>→</kbd> or <kbd>1</kbd>–<kbd>6</kbd> · Close <kbd>Esc</kbd> · Map <kbd>M</kbd>' : 'The game is paused while the menu is open';
@@ -8560,13 +8586,13 @@ const MENU = {
       ${swordsOpen()?swordRack(P.stats,wepName('blade',true),swordRackOpen):''}
       <div class="gear">${slot('Weapon', 'blade' + P.blade, wepName('blade'), (wornSword()?wepName('blade',true)+' · ':'') + 'Damage ' + BLADE_DMG[P.blade] + (P.stats.hone ? ' +' + P.stats.hone : ''), true)}${slot('Relic', 'plate', 'Cinderplate', '+30 max HP', P.plate)}${slot('Cloak', 'cloak', 'Storm Cloak', 'Half cold', P.cloak)}${slot('Tool', 'pick', 'Stone Pick', 'Mines ore', P.pick)}</div>
     </div><div>
-      <div class="sec" data-pane="quests">Quest</div>${recipeCard()}<button class="fieldAction" data-tasks>Open task journal ›</button>
+      <div class="sec" data-pane="quests">Quest</div>${recipeCard()}<button class="fieldAction" data-tasks>Open task journal ›</button>${inTale()?'<button class="fieldAction" data-read-story>Read story journal ›</button>':''}
       ${inTale()?'':q ? `<div class="qcard box"><b>${q.text}</b><small>${q.tip}</small>${q.goal > 1 ? `<div class="qbar"><i style="width:${pct(qp, q.goal)}"></i></div><small>${qp} / ${q.goal}</small>` : ''}</div>` : `<div class="qcard box"><b>★ Free roam</b><small>Every quest is done. Chase feats, or climb the floors.</small></div>`}
-      ${(() => { const on = activeQuests().map(x => [cast.get(x.from), x]); return `<div class="sec">Quest log <em>${on.length} active</em></div>` + (on.length ? on.map(([n, x]) => { const pr = nqProg(x); return `<div class="qcard box qlog"><b>${pr >= x.n ? '✓' : '◆'} ${x.title} <em>${n.name}</em></b><small>${P.stats.lostForest?.college&&x.ch<=7?lessonStep(x).title:x.goal}</small><div class="qbar"><i style="width:${pct(Math.min(pr, x.n), x.n)}"></i></div><small>${pr >= x.n ? (x.ch<=7&&P.stats.lostForest?.college?'Ready to report.':'Done. Return to ' + n.name + '.') : pr + ' / ' + x.n} · +${x.xp} XP · ${tradeMoney(Math.round(x.xp / 5))}</small><div class="titles qbtns"><button class="chip ${P.stats.trackedQuest === x.id ? 'on' : ''}" data-track="${x.id}">${P.stats.trackedQuest === x.id ? '📍 Tracking' : '📍 Track'}</button><button class="chip" data-drop="${x.id}">Abandon</button></div></div>`; }).join('') : '<div class="empty-note">No quests taken. Locals with a ! over their heads have work.</div>'); })()}
+      ${(() => { const on = activeQuests().map(x => [cast.get(x.from), x]); return `<div class="sec">Quest log <em>${on.length} active</em></div>` + (on.length ? on.map(([n, x]) => { const pr = nqProg(x); return `<div class="qcard box qlog"><b>${pr >= x.n ? '✓' : '◆'} ${x.title} <em>${n.name}</em></b><small>${P.stats.lostForest?.college&&x.ch<=7?lessonStep(x).title:x.goal}</small><div class="qbar"><i style="width:${pct(Math.min(pr, x.n), x.n)}"></i></div><small>${pr >= x.n ? (x.ch<=7&&P.stats.lostForest?.college?'Ready to report.':'Done. Return to ' + n.name + '.') : pr + ' / ' + x.n} · +${x.xp} XP · ${tradeMoney(Math.round(x.xp / 5))}</small><div class="titles qbtns"><button class="chip ${P.stats.trackedQuest === x.id ? 'on' : ''}" data-track="${x.id}">${P.stats.trackedQuest === x.id ? '📍 Tracking' : '📍 Track'}</button><button class="chip" data-drop="${x.id}">Abandon</button></div></div>`; }).join('') : '<div class="empty-note">'+(inTale()?'No active requests. Look for a ! above someone who needs help.':'No quests taken. Locals with a ! over their heads have work.')+'</div>'); })()}
 
-      <div class="sec" data-pane="growth">Attributes <em>${attrPts() ? `<b style="color:#48f5d6">${attrPts()} point${attrPts() > 1 ? 's' : ''} to spend</b>` : 'one point each level'}</em></div><div class="attrs">${Object.entries(ATTRS).map(([k, [n, per, ic, f]]) => { const v = (P.stats.attr || {})[k] || 0; return `<div class="attr box"><span class="ai">${ic}</span><div><b>${n} <em>${v}/10</em></b><small>${v ? f(v * per) : f(per) + ' each'}</small><i class="pips">${'▰'.repeat(v)}${'▱'.repeat(10 - v)}</i></div><button class="btn" data-attr="${k}" ${attrPts() && v < 10 ? '' : 'disabled'}>+</button></div>`; }).join('')}${attrSpent() ? '<button class="chip" data-attrreset>Reset points</button>' : ''}</div>
+      <div class="sec" data-pane="growth">Attributes <em>${attrPts() ? `<b class="points">${attrPts()} point${attrPts() > 1 ? 's' : ''} to spend</b>` : 'one point each level'}</em></div><div class="attrs">${Object.entries(ATTRS).map(([k, [n, per, ic, f]]) => { const v = (P.stats.attr || {})[k] || 0; return `<div class="attr box"><span class="ai">${ic}</span><div><b>${n} <em>${v}/10</em></b><small>${v ? f(v * per) : f(per) + ' each'}</small><i class="pips">${'▰'.repeat(v)}${'▱'.repeat(10 - v)}</i></div><button class="btn" data-attr="${k}" ${attrPts() && v < 10 ? '' : 'disabled'}>+</button></div>`; }).join('')}${attrSpent() ? '<button class="chip" data-attrreset>Reset points</button>' : ''}</div>
       <div class="sec">Path <em>${P.lvl >= 3 ? 'swap any time' : 'opens at level 3'}</em></div><div class="titles">${Object.entries(PATHS).map(([k, [n]]) => `<button class="chip ${path() === k ? 'on' : ''}" data-path="${k}" ${P.lvl >= 3 ? '' : 'disabled'}>${n}</button>`).join('')}</div><div class="empty-note">${PATHS[path()][1]}</div>
-      ${termProfile() || `<div class="sec" data-pane="quests">Story · ${P.stats.lostForest?.campaign?'Eclipse':'The Long Dive'} <em>${exploringEclipse()?ageLabel(P.stats.lostForest):onForestPath()?(inWard(P.stats.lostForest)?'Arlen years':'Lost Forest'):storyDone()+' / '+STORY.length+' chapters'}</em></div>${exploringEclipse()?J_PAGES.story():onForestPath()?forestJournal()+roadsidePages():(() => { const now = storyNow(), gf = now && +Object.keys(NPC_DEFS).find(f => NPC_DEFS[f].some(d => d.id === now.from)), giver = now && NPC_DEFS[gf].find(d => d.id === now.from).name, ACTS = ['', 'Act I · Waking in Aozora', 'Act II · Ashfall', 'Act III · The Quiet Floors', 'Act IV · The Error', 'Act V · The Gate That Opens Inward']; return `<div class="qcard box story">${STORY.filter(q => nq().done[q.id]).map(q => `${q.ch % 10 === 1 ? `<h5>${ACTS[Math.ceil(q.ch / 10)]}</h5>` : ''}<details><summary>${assignmentLabel(q)} · ${q.title}</summary><p>${q.beat}</p></details>`).join('') || (P.stats.lostForest?.campaign?'<small>Find Ilsa at the city register in Aozora.</small>':'<small>Ten thousand heroes. One hundred floors. An exit that went grey. You woke late.</small>')}${now ? `<small class="next">★ Next: ${assignmentLabel(now)}, “${now.title}”. ${nq().on[now.id] ? now.goal + '.' : 'Speak to ' + giver + (FLOOR === gf ? '.' : ' on Floor ' + gf + '.')}</small>` : `<small class="next">★ The Long Dive is complete. ${P.stats.ending === 'stay' ? 'You held the door.' : 'You stepped through.'} You can keep playing every floor.</small>`}</div>`; })()}`}
+      ${termProfile() || `<div class="sec" data-pane="quests">Story · ${P.stats.lostForest?.campaign?'Eclipse':'The Long Dive'} <em>${exploringEclipse()?ageLabel(P.stats.lostForest):onForestPath()?(inWard(P.stats.lostForest)?'Arlen years':'Lost Forest'):storyDone()+' / '+STORY.length+' chapters'}</em></div>${exploringEclipse()?J_PAGES.story():onForestPath()?forestJournal()+roadsidePages():(() => { const now=storyNow(), contact=now&&giverOf(now), giver=contact?.name, gf=contact?.f; return `<div class="qcard box story">${STORY.filter(q => nq().done[q.id]).map(q => `${q.ch % 10 === 1 ? `<h5>${actHeading(q.ch)}</h5>` : ''}<details><summary>${assignmentLabel(q)} · ${q.title}</summary><p>${q.beat}</p></details>`).join('') || (inTale()?'<small>Meet Ilsa at the register.</small>':'<small>Ten thousand heroes. One hundred floors. An exit that went grey. You woke late.</small>')}${now ? `<small class="next">★ Next: ${assignmentLabel(now)}, “${now.title}”. ${nq().on[now.id] ? now.goal + '.' : 'Speak to ' + giver + (FLOOR === gf ? '.' : ' on Floor ' + gf + '.')}</small>` : `<small class="next">★ ${inTale()?"Eclipse":"The Long Dive"} is complete. ${P.stats.ending === 'stay' ? 'You held the door.' : 'You stepped through.'} You can keep playing every floor.</small>`}</div>`; })()}`}
       <div class="sec" data-pane="record">${inTale()?'Local reputation':'Agency standing'} <em>${REP[repRank()][0]}${repRank() ? ' · shops −' + repRank() * 5 + '%' : ''}</em></div>${(() => { const i = repRank(), r = P.stats.rep || 0, top = i === REP.length - 1, a = REP[i][1], b = top ? a : REP[i + 1][1]; return `<div class="qcard box"><div class="qbar"><i style="width:${top ? '100%' : pct(r - a, b - a)}"></i></div><small>${top ? (inTale()?'The traders know your name.':'The agency counts you as its champion.') : `${r} / ${b} to ${REP[i + 1][0]}. Quests, jobs, trials and gate breaks raise it.`}</small></div>`; })()}
       ${P.stats.lostForest?.college?`<div class="sec">Guild <em>Rank ${GUILD[guildRank()][0]} · ${GUILD[guildRank()][2]}</em></div>
         <div class="qcard box"><small>${P.stats.gp||0} guild points · ${P.stats.npcDone||0} requests completed</small></div>`:''}
@@ -8592,7 +8618,7 @@ const MENU = {
     const tiles = order.map(k => `<button class="itile r${ITEM_TIER[k] || 1} ${P.inv[k] ? '' : 'none'} ${k === itemSel ? 'on' : ''}" data-item="${k}">${img(k)}<span>${P.stats.fieldNotes?.stars?.[k]?'★ ':''}${ITEM_NAMES[k]}</span><b>${P.inv[k] || 0}</b></button>`).join('');
     let det = kits.length?'':'<div class="empty-note">Your bag is empty. Chop a tree to start.</div>';
     if (itemSel) {
-      const [d, w] = ITEM_INFO[itemSel] || ['', ''], n = P.inv[itemSel] || 0, food = FOOD[itemSel];
+      const [d, w] = itemInfo(itemSel) || ['', ''], n = P.inv[itemSel] || 0, food = FOOD[itemSel];
       const uses = fieldRecipes().filter(r=>r.cost[itemSel] && !r.once?.());
       const delta=food&&foodEffect(itemSel);
       const effect=food&&foodLabel(delta);
@@ -8759,6 +8785,7 @@ $('#tabbody').addEventListener('click', e => {
     refreshSaveLabel();
     return;
   }
+  if (b.hasAttribute('data-read-story')) { openJournal('story'); return; }
   if (b.hasAttribute('data-tasks')) { openJournal('tasks'); return; }
   if(d.school&&fieldCombat()&&mastery(P.stats)>=18&&['wind','bolt'].includes(d.school)){
     // Keep the discipline choices in view instead of rebuilding and
@@ -8798,7 +8825,7 @@ $('#tabbody').addEventListener('click', e => {
   }
   if(d.part&&b.closest('.bookMethod')){
     const tip=b.closest('.bookMethod').querySelector('.partTip');
-    tip.textContent=ITEM_NAMES[d.part]+' · '+(ITEM_INFO[d.part]?.[1]||'Gather supplies while exploring.');
+    tip.textContent=ITEM_NAMES[d.part]+' · '+(itemInfo(d.part)?.[1]||'Gather supplies while exploring.');
     if(!childActive()&&['wood','stone','iron','cinder','berry','pepper'].includes(d.part)&&nearestMaterial(d.part)){
       const mark=document.createElement('button');
       mark.dataset.findmat=d.part;
@@ -10875,15 +10902,15 @@ const J_PAGES = {
     for (const [floor, residents] of Object.entries(NPC_DEFS)) {
       const available = residents.filter(n => { const x = sideQuest(n); return x && !nq().on[x.id]; });
       if (!available.length) continue;
-      h += `<h5 class="jact">Floor ${floor} · Available</h5>`;
+      h += `<h5 class="jact">${inTale()?FLOORS[floor].name:'Floor '+floor} · Available</h5>`;
       for (const n of available) {
         const x = sideQuest(n);
         h += row('!', x.title, n.name + ' · ' + (n.quests.indexOf(x)+1) + '/5 · ' + x.goal, 0, 1, meetButton(n.id), 'offer');
       }
     }
     if (completed.length) h += `<details><summary>Finished requests · ${completed.length}</summary>` + completed.map(q => row('✓', q.title, cast.get(q.from).name + ' — ' + q.done, 1, 1)).join('') + '</details>';
-    h += `<h4 class="jsec">${boardName()} <em>${P.stats.jobsDone || 0} done</em><button data-board class="meet">Mark on map</button></h4>` + jobsNow().map(j => row(JOB_ICON[j.t], j.text, `+${j.xp} XP · claim at the board`, jobProg(j), j.n)).join('');
-    const bo = bounty(); h += `<h4 class="jsec">Weekly bounty <em>${bo.left} day${bo.left > 1 ? 's' : ''} left</em></h4>` + row(bo.B[0], bo.B[1], bo.st.claimed ? 'Claimed' : bountyReward(), bo.p, bo.B[2]);
+    h += `<h4 class="jsec">${boardName()} <em>${P.stats.jobsDone || 0} done</em><button data-board class="meet">Mark on map</button></h4>` + jobsNow().map(j => row(jobMark(j.t), jobTitle(j), `+${j.xp} XP · claim at the board`, jobProg(j), j.n)).join('');
+    const bo = bounty(); h += `<h4 class="jsec">Weekly bounty <em>${bo.left} day${bo.left > 1 ? 's' : ''} left</em></h4>` + row(inTale() ? svgI('quest') : bo.B[0], bo.B[1], bo.st.claimed ? 'Claimed' : bountyReward(), bo.p, bo.B[2]);
     return h;
   },
   notes() {
@@ -12503,10 +12530,10 @@ const APPS = {
   snd: ['Sound', 'snd', '#2fb6c9,#1d5f9a', null], texts: ['Texts', 'talk', '#ff6ad5,#b05cf0', null], gliders: ['Gliders', 'glider', '#5fe0c8,#b57aff', null], shop: ['Shop', 'cart', '#ff6ad5,#2f8cff', null],
   echo: ['Echo', 'gps', '#ff62b8,#663de8', null], gps: ['GPS', 'gps', '#45cf9c,#1f7a8a', null], work: ['Work', 'work', '#ff9a6b,#d0456c', null], race: ['Race', 'flag', '#ff7ad9,#6a4ad8', null], biz: ['Empire', 'store', '#ff6ad5,#5a3fd0', null], guide: ['Guide', 'book', '#5fe0c8,#3a7bd5', null], heroes: ['Heroes', 'sword', '#9fefff,#7a5cf0', null], daily: ['Daily', 'cal', '#5fe0c8,#3a7bd5', null],
 };
-/* The menu is a hunter's satchel now: only what belongs to the age is in it. */
+// Classic keeps the handset. Eclipse uses the field index and the same action keys.
 const DOCK_APPS = ['map', 'msg', 'bag', 'set'];
 const PHONE_GROUPS = [['The road', ['quest', 'beast', 'notes','pets']], ['Yourself', ['me', 'skill', 'craft', 'relic', 'cup']]];
-const satchelApps = new Set([...DOCK_APPS, ...PHONE_GROUPS.flatMap(([, keys]) => keys), 'account', 'build', 'cam', 'snd']);
+const satchelApps = new Set([...fieldPages, 'set', 'account', 'build', 'cam', 'snd']);
 function availableApp(k) {
   return Object.hasOwn(APPS, k) && (inTale() ? satchelApps.has(k) : k !== 'pets');
 }
@@ -12519,12 +12546,20 @@ function phRecent() {
 }
 let phoneBack = false, photoOn = false, phView = null;
 const phoneOpen = () => menuNodes.phone.classList.contains('open');
-{ const tile = k => { const A = APPS[k]; return `<button class="app" data-app="${k}" aria-label="${A[0]}"><i style="--g:linear-gradient(150deg,${A[2]})">${svgI(A[1])}<em class="badge"></em></i><span>${A[0]}</span></button>`; };
-  $('#phApps').innerHTML = `<label class="phfind">${svgI('find')}<input id="phFind" type="search" placeholder="Search apps" autocomplete="off" enterkeyhint="search" aria-label="Search apps"></label><div id="phNow"></div>` + PHONE_GROUPS.map(([name, ks]) => `<section><h4>${name}</h4><div class="apps">${ks.map(tile).join('')}</div></section>`).join('') + '<p class="phnone" hidden>No app by that name.</p>';
+if(!classic){
+  const host=$('#phone'), detail=$('#phApp');
+  host.classList.add('fieldIndex');
+  host.setAttribute('aria-label','Field journal');
+  host.innerHTML=fieldIndex();
+  $('#phHome').after(detail);
+  $('#phBack').setAttribute('aria-label','Back to field journal');
+}else{ const tile = k => { const A = APPS[k]; return `<button class="app" data-app="${k}" aria-label="${A[0]}"><i style="--g:linear-gradient(150deg,${A[2]})">${svgI(A[1])}<em class="badge"></em></i><span>${A[0]}</span></button>`; };
+  $('#phApps').innerHTML = `<label class="phfind">${svgI('find')}<input id="phFind" type="search" placeholder="Search apps" autocomplete="off" enterkeyhint="search" aria-label="Search apps"></label><div id="phNow"></div>` + PHONE_GROUPS.map(([name, ks]) => `<section><h4>${name}</h4><div class="apps">${ks.map(tile).join('')}</div></section>`).join('') + `<p class="phnone" hidden>No app by that name.</p>`;
   $('#phDock').innerHTML = DOCK_APPS.map(tile).join('');
   $('#phFind').addEventListener('input', e => { const q = e.target.value.trim().toLowerCase(); let any = false; for (const sec of document.querySelectorAll('#phApps section')) { let n = 0; for (const b of sec.querySelectorAll('.app')) { const hit = availableApp(b.dataset.app)&&(!q || APPS[b.dataset.app][0].toLowerCase().includes(q)); b.hidden = !hit; if (hit) n++; } sec.hidden = !n; any ||= n > 0; } $('#phNow').hidden = !!q; $('#phApps .phnone').hidden = any; });
   $('#phone .sic').innerHTML = '<svg viewBox="0 0 18 12" width="18" height="12"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg><i class="bat"><u></u></i>';
-  $('#phShot').innerHTML = '<i></i>'; }
+}
+$('#phShot').innerHTML = '<i></i>';
 refreshAccountLabels();
 function phoneBadge(k, on) { // a dot on an app (and on the phone button) when something there is new
   if (!availableApp(k)) return;
@@ -12537,13 +12572,32 @@ function regionTitle() {
 }
 function renderPhone() {
   if (!$('#phone')) return; const t = gameTime();
-  if(!$('#phFind').value)$('#phApps [data-app=pets]').hidden=!inTale();
+  if(!classic){
+    if(!clock.front)updateFront(0);
+    const count=fieldRecipes().filter(canCraft).length;
+    $('#phWid').innerHTML=`<small>Field journal</small>
+      <h2>${esc(regionTitle())}</h2>
+      <p>${esc(clock.season||seasonOf(clock.day))} · Day ${clock.day} · ${t}</p>
+      <button class="wq" data-go="quest"><small>Current objective</small><b>${esc(currentObjectiveTitle())}</b></button>
+      <details><summary>${esc(clock.front?.kind||'Weather')} · Outlook</summary>${forecastHTML(clock.day,FLOOR,clock.t,clock.front)}</details>
+      <p>${esc(P.name)} · Lv ${P.lvl} · ${tradeMoney(P.inv.coin||0)}</p>`;
+    for(const el of document.querySelectorAll('#phone [data-app]')){
+      const key=el.dataset.app, badge=el.querySelector('.badge');
+      badge.textContent=key==='craft'&&count?count:'';
+      badge.classList.toggle('on',!!badge.textContent||!!phoneBadge.s?.[key]);
+    }
+    const recent=phRecent().filter(k=>fieldPages.includes(k));
+    const recentList=$('#phNow');
+    recentList.parentElement.open=false;
+    recentList.parentElement.hidden=!recent.length;
+    recentList.innerHTML=recent.map(k=>`<button data-go="${k}">${k==='me'?'Character':APPS[k][0]}</button>`).join('');
+    return;
+  }
+  if(!$('#phFind').value)$('#phApps [data-app=pets]').hidden=true;
   if (!clock.front) updateFront(0); $('#phClock').textContent = t;
   const w = clock.blizzard ? ['❄', 'Blizzard'] : clock.snow ? ['❄','Snow'] : clock.storm && clock.rain ? ['⚡', 'Thunderstorm'] : clock.rain ? ['☂', clock.front?.kind || 'Rain'] : clock.fog ? ['≋', 'Fog'] : clock.front?.kind === 'Breezy' ? ['↝','Breezy'] : clock.night ? ['☾', 'Clear night'] : ['☀', 'Sunny'];
   $('#phWid').innerHTML = `<b class="wt">${t}</b><span class="wd">${clock.season||seasonOf(clock.day)} · Day ${clock.day} · ${esc(regionTitle())}</span>${forecastHTML(clock.day,FLOOR,clock.t,clock.front)}<div class="wr"><span>${w[0]} ${w[1]}</span><span>${tradeMoney(P.inv.coin || 0)}${!inTale() && MONEY.bank ? ` · 🏦 ${cash(MONEY.bank)}` : ''}</span><span>Lv ${P.lvl}</span>${inTale()?'':`<button class="lobbyJump" data-go="${DASH.auto()?'ride':'lobby'}">${DASH.auto()?'Controls':'Public Chat'} ›</button>`}</div><button type="button" class="wq" data-go="quest"><small>Current objective</small><b>${esc(currentObjectiveTitle())}</b><i>›</i></button>`;
   const hp = clamp(P.hp / P.maxHp, 0, 1); $('#phone .bat u').style.width = (hp * 100).toFixed(0) + '%'; $('#phone .bat').classList.toggle('low', hp < 0.25);
-  // The satchel no longer has separate Sound or Build tiles.
-  // Sound is controlled by Settings, including while the satchel is closed.
   const nc = RECIPES.filter(canCraft).length, cb = $('#phone [data-app="craft"] .badge'); cb.textContent = nc || ''; cb.classList.toggle('on', nc > 0); cb.classList.toggle('n', nc > 0);
   for (const [k, on] of Object.entries(phoneBadge.s || {})) { const b = document.querySelector(`#phone [data-app="${k}"] .badge`); if (b) b.classList.toggle('on', on); }
   // what needs you, then what you opened last: one tap each
@@ -12630,7 +12684,7 @@ function openTrailPets(kind='dog',origin=null){
           (pet.order!=='home'?btn('home',cat?'Back to boathouse':'Back to trail'):''))+
         btn('tag',pet.hideTag?'Show name':'Hide name'):
         here&&pet?.signal?btn('adopt','Adopt & follow'):here?btn('greet',cat?'Slow blink':'Tap twice'):''}</div>
-      ${origin?btn('back',origin==='satchel'?'‹ Back to satchel':'‹ Back to pause'):''}</section>`;
+      ${origin?btn('back',origin==='satchel'?'‹ Field journal':'‹ Back to pause'):''}</section>`;
   };
   d.onsubmit=e=>{
     e.preventDefault();
@@ -12796,6 +12850,10 @@ function phoneView(v) {
   clearTimeout(renderPhoneApp.t);
   if (v !== 'beat') BEAT?.halt();
   if (!v && phView) $('#phBody').replaceChildren();
+  if(!classic){
+    $('#phNow').parentElement.open=false;
+    $('#phHomeBar').textContent=v?'‹ Field journal':'Resume ›';
+  }
   phView = v; $('#phHome').hidden = !!v; $('#phApp').hidden = !v; if (v) renderPhoneApp(); }
 let gpsList = [], cabList = [];
 SHOP = initShop({ P, sfx, toast, save, kitems: () => Object.values(KITEM), kowned: I => KON.owned(I), grant: I => KON.grant(I), refresh: () => { if (phView === 'shop' && phoneOpen()) renderPhoneApp(); },
@@ -16900,9 +16958,6 @@ function beginJourney() {
       $('#bBoard').hidden=true;
       $('#moodChip').hidden=true;
       $('#pcash').setAttribute('aria-label','Mon');
-      $('#phone').classList.add('satchel');
-      $('#phone').setAttribute('aria-label','Satchel');
-      $('#phHomeBar').setAttribute('aria-label','Close satchel');
       $('#bPhone').setAttribute('aria-label','Journal and pack');
     }
     if(onForestPath()){
@@ -17942,6 +17997,7 @@ const BOOT = { t0: performance.now(), stage: 0, shown: 0, done: false, frames: 0
     : scene === 'forest' ? ['Drag on the right to look around the forest.', 'Double-tap the right side to look ahead.']
     : scene === 'ward' ? ['Your birthday can wait. Choose when to move on in the story.', 'Drag on the right to look around Arlen Ward.']
     : scene === 'academy' ? ['Look in your journal to follow your field assignments.', 'Green map borders protect you from roaming monsters.']
+    : !classic ? ['Tap the minimap to see the paths around you.', 'Open the journal to review your journey.', 'Use Gear to reach your pack or craft supplies.']
     : ['Green map borders protect you from roaming monsters.', 'Phone → Relay brings a free sedan to a road near you.', 'Stop inside a striped repair bay to fix your car.', 'Map → Coast shows eight new beacons. Look for a cache at each stop.', 'Pink dots on the map trace your footsteps.', 'Your phone shows the next two changes in weather.', 'Light a fire before dark: the cold bites at night.', 'Hold the sword button to keep swinging.', 'Locals with a ! over their heads have work for you.', 'Drag on the right side of the screen to look around.', 'Double-tap the right side to swing the view behind you.', 'Berries, fish and cooked meat keep your food up.', 'Ring the town bell when a storm is coming.'];
   $('#bootTip').textContent = tips[(Math.random() * tips.length) | 0]; }
 $('#slowHero').onclick = () => { BOOT.skip = true; };

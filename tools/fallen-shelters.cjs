@@ -35,7 +35,11 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
    if(mode==='interrupted'){
      const resumed=await p.evaluate(()=>JSON.parse(localStorage.getItem('pocketrealms.save.v2')));
      assert.ok(!resumed.stats.lostForest.fallen);
-     assert.deepEqual([resumed.x/16,resumed.y/16,resumed.inv.wood],[440.5,203,0]);
+     // This legacy slot has a solid bed directly on the cottage spawn.
+     // The hero must wake beside it, on clear ground, without losing the bag.
+     assert.equal(resumed.inv.wood,0);
+     assert.ok(Math.hypot(resumed.x/16-440.5,resumed.y/16-203)<1.5);
+     assert.deepEqual(await p.evaluate(({x,y})=>[__game.blk(440.5,203),__game.blk(x/16,y/16)],resumed),[true,false]);
      assert.equal(resumed.stats.marks[1].field,'grave');
      assert.equal(resumed.floors[1].grave[2].wood,5);
      assert.deepEqual(errors,[]);await p.close();console.log(mode,'passed');continue;
@@ -56,7 +60,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
    }else{
      assert.equal(before.stats.lostForest.fallen,true);
      const ward=mode==='ward';
-     assert.equal(await p.innerText('#respawn'),ward?'Wake at the washhouse':'Wake in your bed');
+     assert.equal(await p.textContent('#respawn'),ward?'Wake at the washhouse':'Wake in your bed');
      if(ward)await p.tap('#respawn');
      await p.reload();await start();
      const after=await saved();
@@ -66,7 +70,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
      assert.equal(after.stats.marks[1].x,after.floors[1].grave[0]/16);
      assert.equal(after.inv.wood,0);
      assert.equal(after.hp,after.maxHp);
-     assert.deepEqual([after.x/16,after.y/16],ward?[416.5,198]:[440.5,203.625]);
+     assert.deepEqual([after.x/16,after.y/16],ward?[416.5,198]:[440.5,203+20/16]);
      if(ward){
        await p.evaluate(()=>{const {P}=__game; Object.assign(P,P.stats.lostForest.storyPlace)});
        await p.tap('#bUse:has-text("Resume story")');await p.waitForTimeout(600);

@@ -55,7 +55,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         await snap('fall');
         assert.equal((await read()).fall,true);
         assert.equal(await p.isChecked('#routeBag'),!wide);
-        assert.equal(await p.innerText('#respawn'),'Wake at the cottage');
+        assert.equal(await p.textContent('#respawn'),'Wake at the cottage');
         assert.match(await p.innerText('#deadInfo'),/You keep 5 × Wood/);
         assert.deepEqual(await p.locator('#deadInfo .loot span').allTextContents(),['4','4']);
         assert.ok(await p.evaluate(()=>{
@@ -96,12 +96,13 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         }
         // Stop in the old arrival radius, outside the actual bag pickup.
         const walk=async condition=>{
-          await p.keyboard.down('s');
+          await p.keyboard.down('w');
           try{await p.waitForFunction(condition,null,{timeout:6500})}
-          finally{await p.keyboard.up('s')}
+          finally{await p.keyboard.up('w')}
         };
         await p.evaluate(([x,y])=>{
-          __r3.cam.yaw=0;
+          // Face the marker before walking forward so auto-follow agrees with the input.
+          __r3.cam.yaw=Math.PI;__r3.cam.yawTo=null;
           Object.assign(__game.P,{x,y:y-1.65*16,angle:Math.PI/2});
         },second.grave);
         await p.waitForTimeout(260);

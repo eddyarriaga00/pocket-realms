@@ -2116,9 +2116,9 @@ body.westFilm :is(#noticeStack,#relicPop){visibility:hidden!important}
 
 /* At the Vigil the guild posts work on the same paper as the field book.
    Only the notices scroll. Keep Close in reach in a short landscape view. */
-body.r3d.termHud #jobbox {
-  zoom:1;width:min(490px,calc(100vw - var(--sl) - var(--sr) - 24px));
-  left:calc((100vw + var(--sl) - var(--sr))/2);
+body.r3d.tale #jobbox {
+  font-family:var(--book);zoom:1;width:min(490px,calc(100vw - var(--sl) - var(--menu-edge,var(--sr)) - 24px));
+  left:calc((100vw + var(--sl) - var(--menu-edge,var(--sr)))/2);
   bottom:calc(var(--sb) + 12px);max-height:calc(var(--app-h) - var(--st) - var(--sb) - 24px);
   grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden;
   padding:8px 14px;gap:4px;background:linear-gradient(145deg,#271e24,#100e14 60%);
@@ -2145,7 +2145,7 @@ body.r3d.termHud #jobbox {
   & .job button:not(:disabled) {min-height:44px;background:#49332c;border:1px solid #f1c995;
     color:#ffe7c9;border-radius:2px;padding:6px 12px;font:600 15px var(--caps)}
 }
-body.termHud:has(#jobbox.open) #subs {visibility:hidden}
+body.tale:has(#jobbox.open) #subs {visibility:hidden}
 
 /* Keep shop and interview sheets clear of transient rewards. */
 body.r3d.termHud:not(.scene) #talk.open {
@@ -2153,24 +2153,24 @@ body.r3d.termHud:not(.scene) #talk.open {
   max-height:calc(var(--app-h) / var(--uiz,1) - var(--st) - var(--sb) - 40px);
   overflow-y:auto;overscroll-behavior:contain;animation:none;
 }
-body.termHud #talk #talkQuest.shop .sgrid {grid-template-columns:repeat(auto-fit,minmax(min(168px,100%),1fr))}
-body.termHud #talk #talkQuest.shop .sitem span {font:inherit;overflow-wrap:anywhere}
-body.termHud #talk #talkQuest.shop .sitem em {font:500 14px var(--book)}
-body.termHud #talk #talkQuest.shop .sitem.short {opacity:.82}
+body.tale #talk #talkQuest.shop .sgrid {grid-template-columns:repeat(auto-fit,minmax(min(168px,100%),1fr))}
+body.tale #talk #talkQuest.shop .sitem span {font:inherit;overflow-wrap:anywhere}
+body.tale #talk #talkQuest.shop .sitem em {font:500 14px var(--book)}
+body.tale #talk #talkQuest.shop .sitem.short {opacity:.82}
 body.termHud:not(.scene) #talkQuest:not(.shop) {background:#ffffff07;border-color:var(--rose)}
 body.termHud:not(.scene) #talkQuest:not(.shop) b {color:#efc0c9;font:600 15px var(--book)}
 body.termHud:not(.scene) #talkQuest:not(.shop) span {color:var(--bone);font:400 15px var(--book)}
 body.termHud:not(.scene) #cine[aria-hidden="true"] #cineSkip,
 body.termHud:has(#talk.open,#gatebox.open) :is(#noticeStack,#subs,#siteBanner) {visibility:hidden}
-body.termHud #gatebox.open {
+body.tale #gatebox.open {
   color:var(--bone);border-color:var(--line);background:linear-gradient(145deg,#211c24,#0b0a0f 76%);
   font:500 17px/1.2 var(--book);width:min(310px,84vw);
   max-height:calc(var(--app-h) - var(--st) - var(--sb) - 24px);overflow-y:auto;touch-action:pan-y;
 }
-body.termHud #gatebox b {color:var(--bone);font:500 20px/1.2 var(--caps)}
-body.termHud #gatebox small {color:#efc1cf;opacity:1}
-body.termHud #gatebox button {background:#ffffff08;border-color:var(--line);min-height:44px;flex:none}
-body.termHud #gatebox button[data-lesson] {background:#cd91431f;border-color:#d8ac6f;color:#ffe0ad}
+body.tale #gatebox b {color:var(--bone);font:500 20px/1.2 var(--caps)}
+body.tale #gatebox small {color:#efc1cf;opacity:1}
+body.tale #gatebox button {background:#ffffff08;border-color:var(--line);min-height:44px;flex:none}
+body.tale #gatebox button[data-lesson] {background:#cd91431f;border-color:#d8ac6f;color:#ffe0ad}
 
 /* Field kitchens and infirmaries use one list, including on short displays. */
 #roomSheet.provisions.open {
@@ -2200,7 +2200,7 @@ body.termHud #gatebox button[data-lesson] {background:#cd91431f;border-color:#d8
 
 
 /* A road companion's invitation should stay above the combat controls. */
-body.r3d.termHud #pmenu {
+body.r3d.tale #pmenu {
   top:calc((100% + var(--st) - var(--sb)) / 2);bottom:auto;transform:translate(-50%,-50%);
   max-height:calc(100dvh - var(--st) - var(--sb) - 20px);margin:auto 0;
   width:min(352px,calc(100vw - var(--sl) - var(--sr) - 24px));overflow:auto;
@@ -2542,8 +2542,8 @@ body.r3d.forestPath #hud #quest:has(.fieldSignal) {
 @media (pointer:coarse) and (max-width:720px) and (min-aspect-ratio: 61/100) and (max-aspect-ratio: 4/5),
        (pointer:coarse) and (max-height:720px) and (min-aspect-ratio: 5/4) and (max-aspect-ratio: 17/10) {
   :root { --menu-edge:max(var(--sr),min(84px,max(72px,17vmin))) }
-  /* The backpack opens with nearby gear at the top, beside the clock. */
-  body.r3d.storyHud #bag[data-tab="items"] {
+  /* The pack and profile share their scroll area beside the clock. */
+  body.r3d.storyHud #bag:is([data-tab="items"],[data-tab="status"]) {
     & #tabbody {padding-right:calc(var(--menu-edge) + 6px);min-width:0}
     & .fieldTabs {
       margin-right:0;
@@ -2553,6 +2553,8 @@ body.r3d.forestPath #hud #quest:has(.fieldSignal) {
   }
   /* Keep the status rail clear as the player rotates or scrolls from
      practice into a memory, the Field Guide or the private record. */
+  /* The clock stays put after the childhood HUD gives way to the academy. */
+  body.tale #ecPause:has(.epIn),body.tale #ecPause.trailPets,body.tale #journal,
   #ecPause.duoColumn:has(.epIn),#ecPause.duoColumn.trailPets,#journal.duoColumn {
     padding-right:calc(var(--menu-edge) + 6px);
   }
@@ -2578,10 +2580,10 @@ body.r3d.forestPath #hud #quest:has(.fieldSignal) {
   }
   /* The intrinsic width of the rename field would otherwise widen the
      entire grid and squeeze care actions down to single letters. */
-  #ecPause.duoColumn.trailPets { grid-template-columns:minmax(0,1fr) }
-  .duoColumn .petBook input { width:0 }
-  .duoColumn .petBook header button { flex:none }
-  .duoColumn .petBook .petPair:first-of-type button { padding-inline:5px;text-wrap:balance }
+  body.tale #ecPause.trailPets,#ecPause.duoColumn.trailPets { grid-template-columns:minmax(0,1fr) }
+  :is(body.tale,.duoColumn) .petBook input { width:0 }
+  :is(body.tale,.duoColumn) .petBook header button { flex:none }
+  :is(body.tale,.duoColumn) .petBook .petPair:first-of-type button { padding-inline:5px;text-wrap:balance }
   @media (orientation:portrait) {
     #ecPause.duoColumn .trailHelp h2{margin:6px 0 10px}
     #ecPause.duoColumn .trailHelp p{margin-bottom:11px}
@@ -3233,3 +3235,302 @@ body.r3d.storyHud #hud .hudTools #bKit[hidden]{display:none}
   body.r3d.storyHud:not(.lefty) #hud #pad.idle{margin-left:-28px}
   body.r3d.storyHud.lefty #hud #pad.idle{margin-left:28px}
 }
+
+
+/* A field journal spread. The footer stays within reach on short displays. */
+#phone.fieldIndex {
+  align-items:center;padding-right:calc(var(--menu-edge,var(--sr)) + 12px);
+  background:linear-gradient(120deg,#09070ec9,#09080de6);backdrop-filter:none;-webkit-backdrop-filter:none;
+  color:var(--bone);font:400 16px/1.3 var(--book);
+  & .folio {width:min(780px,100%);max-height:100%;display:flex;flex-direction:column;min-width:0;
+    background:radial-gradient(ellipse at 8% 0,#35232b,#19151d 45%,#0d0c12 100%);
+    border:1px solid #c6a47599;box-shadow:inset 0 0 0 4px #100d14,inset 0 0 0 5px #cbb08044,0 12px 44px #0009;padding:6px}
+  & #phHome:not([hidden]) {display:grid;grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);overflow:auto;overscroll-behavior:contain;touch-action:pan-y;animation:none}
+  & #phWid {padding:clamp(16px,3vw,32px);border-right:1px solid #c6a47555}
+  & :is(#phWid small,h3) {display:block;color:var(--rose);font:600 12px/1.25 var(--caps);letter-spacing:.13em}
+  & #phWid h2 {font:500 clamp(22px,3.7vw,32px)/1.15 var(--caps);margin:9px 0;overflow-wrap:anywhere}
+  & #phWid p {margin:4px 0;color:#dbcdb6;overflow-wrap:anywhere}
+  & button:is([data-app],[data-go],#phHomeBar),& #phBack {
+    min-height:44px;min-width:0;display:flex;align-items:center;gap:8px;text-align:left;
+    color:var(--bone);background:none;border:0;border-radius:0;font:500 17px/1.15 var(--book);padding:6px 4px}
+  & :is(button,summary):active {background:#e4c29922}
+  & #phWid .wq {display:block;width:100%;padding:9px 12px;background:linear-gradient(to right,#d5ac7826,transparent);border-left:2px solid #d5ac78;margin:18px 0}
+  & .wq b {display:block;margin-top:4px;font:500 18px/1.15 var(--book);overflow-wrap:anywhere}
+  & summary {cursor:pointer;padding:12px 0;color:#e3c995;min-height:44px}
+  & .outlook {display:flex;flex-wrap:wrap;gap:10px;margin-bottom:10px;background:none}
+  & .outlook div {text-align:left;background:none;min-width:0;overflow-wrap:anywhere}
+  & .outlook b {font:500 16px var(--book)}
+  & nav {padding:4px clamp(12px,2.2vw,24px)}
+  & nav section {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:8px}
+  & h3 {grid-column:1/-1;display:flex;align-items:center;gap:10px;margin:6px 0 2px}
+  & h3::after {content:'';flex:1;height:1px;background:linear-gradient(to right,#cbaf8077,transparent)}
+  & [data-app] svg {width:19px;height:19px;fill:none;stroke:#e5c998;stroke-width:1.65;flex:none;stroke-linejoin:round;stroke-linecap:round}
+  & [data-app] .badge.on {position:static;min-width:0;height:auto;box-shadow:none;background:none;padding:0;font:600 14px var(--book);color:var(--rose)}
+  & [data-app] .badge.on:empty::after {content:'◆';font-size:8px}
+  & footer details {position:relative}
+  & footer summary {font-size:16px}
+  & #phNow {position:absolute;bottom:100%;left:50%;transform:translateX(-50%);background:#221b22;border:1px solid #c6a47599;box-shadow:0 6px 24px #0009;max-height:55vh;overflow:auto}
+  & #phNow button {color:#e5c998;width:100%;padding-inline:22px;justify-content:center}
+  & #phApp:not([hidden]) ~ footer details {display:none}
+  & footer {display:flex;justify-content:space-between;align-items:center;padding:6px 14px;border-top:1px solid #c6a47570;flex:none}
+  & button#phHomeBar {padding:4px 12px;font:600 14px var(--caps);letter-spacing:.08em;border:1px solid #c6a47588;background:#c6a47514}
+  & #phApp {padding:14px}
+  & #phBack {justify-content:center;width:44px;font-size:28px;border:1px solid #c6a47577}
+  & #phTitle {font:500 21px var(--caps)}
+  @media(max-width:595px) {
+    & #phHome:not([hidden]) {display:block}
+    & #phWid {border:0;padding:12px 14px 0;display:grid;grid-template-columns:1fr auto;align-items:center}
+    & #phWid > :is(h2,small,p,.wq,details[open]) {grid-column:1/-1}
+    & #phWid details:not([open]) {grid-area:3/2}
+    & #phWid p:first-of-type {grid-column:1}
+    & #phWid summary {padding:10px 0}
+    & #phWid h2 {margin:4px 0}
+    & #phWid .wq {margin:0 0 3px}
+    & nav {padding-top:4px}
+  }
+  @media(max-width:385px) {
+    & footer {padding:4px}
+    & button#phHomeBar {padding:4px 5px;font-size:12px}
+    & footer summary {font-size:14px}
+    & [data-app] {gap:4px;padding-inline:0;font-size:16px}
+    & [data-app] svg {width:16px}
+  }
+}
+#phone.fieldIndex {
+  & #phApp header {background:#19151d}
+  & #phApp:not([hidden]) ~ footer [data-app] {display:none}
+  & #phApp:not([hidden]) ~ footer {justify-content:center}
+  & .relics {
+    --brass:#e3c894;
+    & .rslot:nth-child(2) {top:94px}
+    & .rslot:nth-child(3) {top:174px}
+    & .rhero {height:254px;background:radial-gradient(ellipse,#644449,#211922 70%);border-radius:0}
+    & .rhero img {height:104%;filter:drop-shadow(0 3px 6px #0007)}
+    & :is(.rtile,.rcard,.rrow,.rshine,.rset,.rsets span,.rstats span,.rtot span,button:not(.rslot),.rempty) {
+      border-radius:1px;color:var(--bone);font:500 15px/1.25 var(--book);background:#efe5d50b;box-shadow:none}
+    & .rtile {background:#17131d;animation:none}
+    & .rslot.sel .rtile {outline-color:var(--brass);box-shadow:none}
+    & :is(.rslot small,.rhead small,.rset span,.rtot em,.rlv,.rstats em,.rrow small,.rshine span,.wsec,.rbtns button small) {font:500 14px/1.2 var(--book);color:#e8dac5;opacity:1}
+    & :is(.rsets b,.rstats b,.rtot b,.rhead b,.rrow b,.rshine b) {font:600 16px/1.2 var(--book);color:var(--brass)}
+    & .rstats .rmain {background:#b58d622e!important}
+    & :is(.rshine,.rhead) {flex-wrap:wrap;gap:6px}
+    & button:not(.rslot) {min-height:44px;border:1px solid #c6a47577}
+    & :is(button.pri,button.rrow.sel) {background:#5a3931;border-color:var(--brass)}
+    & button.bad {color:#f9bec5}
+    & .rlock {width:44px}
+    & .rtot {grid-template-columns:repeat(auto-fit,minmax(88px,1fr))}
+  }
+}
+body.tale #relicPop {background:var(--sheet);border:1px solid var(--gold-line);border-radius:1px;right:calc(var(--menu-edge,var(--sr)) + 8px);max-width:calc(100% - var(--menu-edge,var(--sr)) - var(--sl) - 16px)}
+body.tale #relicPop :is(b,em) {font-family:var(--book);font-size:15px}
+
+/* The full atlas shares its controls with Classic. Keep the survey sheets
+   independent, including their own zoom, safe areas and gesture layers. */
+body.storyHud #map:not(.surveyOpen) {
+  --atlas-edge:max(var(--menu-edge,0px),var(--sr));
+  --paper:#100e15f7;
+  --rule:1px solid #d7bd9066;
+  --gold-ink:#eed0a0;
+  font:400 16px/1.2 var(--book);
+  & .mtop {
+    padding-right:calc(var(--atlas-edge) + 12px);
+    background:linear-gradient(#08070efc 10%,#0c0911e6 58%,transparent);
+    padding-bottom:66px;
+  }
+  & .mwho {min-width:0}
+  & #mapFloor {font:600 11px/1.3 var(--caps);color:var(--rose);letter-spacing:.09em;opacity:1}
+  & #mapName {font:600 clamp(14px,4.15vw,19px)/1.15 var(--caps);color:var(--bone);letter-spacing:.04em;text-shadow:none}
+  & .mcats {right:var(--atlas-edge);padding-right:10px;top:calc(var(--st) + 64px)}
+  & :is(.mcats button,.mx,.atlasBar button,.mzoom button,.mcard,.mcb,#atlasPanel,#mQuery) {
+    border-radius:2px;border:var(--rule);color:var(--bone);background:var(--paper);box-shadow:none;
+  }
+  & :is(.mcats button,.atlasBar button,.mcb) {font:600 13px/1.15 var(--caps);padding:0 10px;min-height:40px}
+  & :is(.mcats button.on,.atlasBar [aria-expanded=true],.atlasBar [aria-pressed=true],.mcb:not(.ghost)) {
+    color:var(--gold-ink);border-color:currentColor;background:linear-gradient(120deg,#493335,#211b24)
+  }
+  & .mcats button.on {box-shadow:inset 0 -2px var(--gold-ink)}
+  & .mcats i {color:var(--rose);opacity:1}
+  & .mzoom {right:calc(var(--atlas-edge) + 12px);gap:4px}
+  & .mzoom button {display:grid;place-items:center}
+  & .mci {font:600 17px/1.15 var(--book)}
+  & .mci small {color:#d9cfc0;font:400 14px/1.2 var(--book)}
+  & .mcard {gap:6px;padding:10px 12px;border-left:2px solid var(--gold-ink)}
+  & #atlasPanel {max-width:calc(100% - var(--atlas-edge) - var(--sl) - 26px)}
+  & #mQuery {font:400 17px/1.2 var(--book);background:#ffffff09;flex:none}
+  & #mHits button {font:600 16px/1.25 var(--book);padding:5px 3px;min-height:44px;gap:4px;color:var(--bone)}
+  & #mHits small {color:var(--gold-ink)}
+  &:has(#atlasPanel:not([hidden])) :is(.mcats,.mzoom,.mcard) {visibility:hidden}
+  & #atlasPanel {bottom:calc(var(--sb) + 12px)}
+}
+@media (max-height:520px) {
+  body.storyHud #map:not(.surveyOpen) {
+    & .atlasBar {right:calc(var(--atlas-edge) + 64px);gap:4px;top:calc(var(--st) + 14px)}
+    & .atlasBar button {padding:0 7px}
+    & .mwho {margin-right:166px}
+    & .mzoom {top:calc(var(--st) + 118px);transform:none;flex-direction:row}
+    & #atlasPanel {top:calc(var(--st) + 64px)}
+  }
+}
+@media (min-height:521px) {
+  body.storyHud #map:not(.surveyOpen) {
+    & .atlasBar {top:calc(var(--st) + 110px)}
+    & #atlasPanel {top:calc(var(--st) + 157px)}
+    & .mzoom {top:calc(var(--st) + 108px);transform:none;flex-direction:row}
+    @media(max-width:434px) {
+      & .mzoom {top:calc(var(--st) + 161px);flex-direction:column;right:calc(var(--atlas-edge) + 12px)}
+    }
+  }
+}
+
+/* The profile also embeds pages from the journal. Keep their ink legible
+   inside either host, including diaries reached during a detour. */
+body.storyHud #bag {
+  & .stat-cols :is(.jentry,.jnow) {border:1px solid var(--line);background:#e9e3d807;color:var(--bone);border-radius:0;box-shadow:none;padding:12px}
+  & .stat-cols .jnow {border-top-color:var(--rose);background:linear-gradient(#d98ab81a,transparent)}
+  & .stat-cols :is(.jentry,.jnow) :is(small,summary) {color:var(--rose);font:600 12px/1.35 var(--caps);letter-spacing:.08em}
+  & .stat-cols :is(.jentry,.jnow) :is(h3,h3 em) {font:600 19px/1.25 var(--book);color:var(--bone)}
+  & .stat-cols :is(.jentry,.jnow) p {font:400 16px/1.35 var(--book);color:#d9d1c6;margin:5px 0}
+  & .stat-cols :is(.jbtn,.recipeLink) {font:600 16px/1.2 var(--book);background:#e9e3d80c;color:var(--bone);border-radius:0;border:1px solid var(--line);box-shadow:none;min-height:44px}
+  & :is(.attr .ai,.attr .pips,.skills .sk b,.sec .points) {color:#ebc895}
+  & :is(.attr small,.skills .sk span) {font-size:14px;color:#d9d1c6}
+  & .attr b {font-size:16px;white-space:normal}
+  & .stat-cols .qbar i {background:#bc86a7;box-shadow:none}
+  & .fkHead>small {font:600 12px/1.2 var(--caps)}
+  & .attr .btn {width:44px;height:44px}
+  @media (max-width:475px) {
+    & .attrs {grid-template-columns:minmax(0,1fr)}
+  }
+}
+body:not(.storyHud) #bag .sec .points {color:#48f5d6}
+body.storyHud #gps {
+  border:0;border-left:1px solid #e3c894;border-radius:0;box-shadow:none;backdrop-filter:none;
+  background:linear-gradient(90deg,#100e15e6,#100e1580);color:var(--bone);
+  & .gtop b {font:600 14px/1.2 var(--caps);letter-spacing:.05em}
+  & small {font:400 16px/1.2 var(--book);color:#e3d8c8;white-space:normal}
+}
+body.storyHud #bag {
+  --gold:#e7c994;
+  & .qcard b {color:#e7c994;font:600 16px/1.25 var(--book)}
+  & .qcard small {font:400 15px/1.3 var(--book);color:#ded5ca}
+  & .qlog b em {color:#e7aac8;opacity:1}
+  & .qlog .chip {min-height:44px;color:var(--bone)}
+  & .qlog .chip.on {background:#573d38;border-color:#e7c994}
+  & .badge {background:#deb4ca;color:#18121b;box-shadow:none}
+  & .stat-cols .fieldAction {margin:3px 5px 3px 0}
+}
+
+
+body.storyHud #bestiary {
+  color:var(--bone);padding-right:calc(var(--menu-edge,var(--sr)) + 16px);
+  & :is(.x,article,.weak button,.weak span) {border-radius:1px}
+  & article {background:#e9e3d806;border-left-color:#b2956b}
+  & article.con.on {border-color:var(--rose)}
+  & h2 {font:600 22px/1.25 var(--caps)}
+  & h3 {font:600 19px/1.2 var(--book)}
+  & :is(h4,h3 small) {font:600 12px/1.3 var(--caps);color:var(--rose);opacity:1}
+  & :is(.lead,p,.weak button) {font:400 16px/1.34 var(--book);opacity:1}
+  & .weak span {font:600 15px/1.2 var(--book)}
+  & .weak button {min-height:44px;padding-inline:14px;background:#f2d6980b;color:#f7dda6;border:1px solid #bda47180}
+  & article.unk {opacity:.72}
+}
+
+/* ---- story sheets: overlays that still wore the older blue field skin. Ink, fine gold and rose rules, serif. Classic has no .tale. ---- */
+body.tale {--sheet-gold:#dcb67d;--gold-line:rgba(220,182,125,.45);--sheet:linear-gradient(160deg,#211a22,#0e0c12 62%)}
+
+/* Recovery and remembrance */
+body.r3d.tale #dead.on {
+  background:radial-gradient(ellipse at 50% 0,#4a1f2bcc,transparent 62%),linear-gradient(#120f17f5,#08070bfa);
+  padding:calc(var(--st) + 14px) calc(var(--menu-edge,var(--sr)) + 16px) calc(var(--sb) + 14px) calc(var(--sl) + 16px);
+  font-family:var(--book);color:#e9e3d8;
+}
+body.r3d.tale #dead::before {display:none}
+body.r3d.tale #dead .card {
+  box-sizing:border-box;width:min(100%,420px);align-self:safe center;gap:10px;padding:20px 18px;
+  border:1px solid var(--gold-line);box-shadow:inset 0 0 0 4px #0d0b10,inset 0 0 0 5px #dcb67d2e,0 18px 60px #0009;
+  background:var(--sheet);
+}
+body.r3d.tale #dead #fallPlace {color:#e7aac8;font:600 11px/1.5 var(--caps);letter-spacing:.18em;text-shadow:none}
+body.r3d.tale #dead .card h1,body.r3d.tale #dead .card h1 em {font:500 clamp(25px,7.6vw,34px)/1.15 var(--caps);letter-spacing:.07em;color:#f3eee4;text-shadow:none;text-transform:uppercase}
+body.r3d.tale #dead .card h1 em {color:var(--sheet-gold)}
+body.r3d.tale #dead .card h1 {margin:0;padding-bottom:10px;border-bottom:1px solid var(--gold-line)}
+body.r3d.tale #dead #deadInfo {gap:0;text-align:left;font:16px/1.35 var(--book);color:#e9e3d8}
+body.r3d.tale #dead #deadInfo>div {
+  grid-template-columns:24px minmax(0,1fr);gap:10px;padding:9px 2px;border:0;border-bottom:1px solid #e7aac833;
+  border-radius:0;background:none;font:16px/1.35 var(--book);color:#e9e3d8;
+}
+body.r3d.tale #dead #deadInfo b {font-weight:600;color:#f3d4ad}
+body.r3d.tale #dead #deadInfo>div>i {color:var(--sheet-gold);align-self:start;padding-top:1px}
+body.tale #deadInfo>div>i svg {width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round}
+body.tale #deadInfo .loot span {gap:4px}
+body.tale #deadInfo .loot img {width:20px;height:20px;image-rendering:auto}
+body.r3d.tale #dead #recoverRoute {font:16px/1.3 var(--book);color:#e9e3d8;gap:10px}
+body.tale #routeBag {accent-color:#d98ab8}
+body.r3d.tale #dead button.go {
+  min-height:48px;padding:10px 14px;border-radius:0;clip-path:none;text-shadow:none;
+  font:600 14px/1.35 var(--caps);letter-spacing:.14em;text-transform:uppercase;color:#fcead3;
+  background:linear-gradient(110deg,#644839,#37252a);border:1px solid var(--sheet-gold);box-shadow:inset 0 0 0 3px #1a1216,inset 0 0 0 4px #dcb67d55;
+}
+body.r3d.tale #dead button.alt {background:#e9e3d80d;border-color:#e7aac880;color:#f3e9dc}
+body.tale #dead :is(button,input):focus-visible {outline:2px solid #f5cf98;outline-offset:2px}
+body.r3d.tale.largeText #dead :is(#deadInfo,#deadInfo>div,#recoverRoute) {font-size:19px}
+@media (orientation:landscape) and (max-height:600px) {
+  body.r3d.tale #dead .card {
+    width:min(100%,780px);padding:14px 18px;gap:6px 22px;
+    grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);grid-template-rows:repeat(5,auto);align-content:center;
+  }
+  body.tale #dead #fallPlace {grid-area:1/1}
+  body.tale #dead .card h1 {grid-area:2/1}
+  body.tale #dead #deadInfo {grid-area:1/2/span 5;max-height:calc(var(--app-h,100dvh) - var(--st) - var(--sb) - 62px);align-self:center}
+  body.tale #dead #reviveBtn {grid-area:3/1}
+  body.tale #dead #recoverRoute {grid-area:4/1;min-height:44px}
+  body.tale #dead #respawn {grid-area:5/1}
+}
+/* A folded Duo: keep the sheet whole on one side of the hinge. */
+@media (horizontal-viewport-segments:2) {
+  /* Large-screen zoom stacks on the overlay and card; drop both so the segment width holds. */
+  body.r3d.tale #dead.on {zoom:1;height:var(--app-h,100dvh)!important;justify-items:end;padding-right:max(var(--sr),12px)}
+  body.r3d.tale #dead .card {zoom:1;width:min(420px,calc(env(viewport-segment-width 1 0,50vw) - 28px));display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:none}
+  /* IDs outrank the landscape placements above. */
+  body.tale #dead .card>:is(#fallPlace,h1,#deadInfo,#reviveBtn,#recoverRoute,#respawn) {grid-area:auto}
+  body.tale #dead #deadInfo {max-height:none}
+}
+@media (vertical-viewport-segments:2) {
+  body.r3d.tale #dead.on {padding-top:env(viewport-segment-top 0 1,50vh)}
+}
+
+/* Chest, trader, building bar share one paper */
+body.r3d.tale :is(#chestbox,#buildbar,#talk.open:has(.shop)) {
+  background:var(--sheet);border:1px solid var(--gold-line);border-radius:2px;color:#e9e3d8;
+  font-family:var(--book);box-shadow:inset 0 0 0 3px #100d13,0 10px 34px #0009;
+}
+body.r3d.tale #chestbox {
+  zoom:1;left:calc((100vw + var(--sl) - var(--menu-edge,var(--sr)))/2);
+  width:min(410px,calc(100vw - var(--sl) - var(--menu-edge,var(--sr)) - 24px));
+}
+body.r3d.tale #chestbox header {border-bottom:1px solid var(--gold-line);padding-bottom:6px}
+body.r3d.tale #chestbox header b {font:500 22px/1.2 var(--caps);letter-spacing:.05em;color:#f3eee4}
+body.r3d.tale #chestbox #chestClose {width:44px;height:44px;border-radius:0;background:none;color:#f3eee4;border:1px solid var(--gold-line)}
+body.r3d.tale :is(#chestbox,#talk) .fieldTabs {background:none;border:0;border-bottom:1px solid var(--line,#e9e3d83d);border-radius:0;padding:0}
+body.r3d.tale :is(#chestbox,#talk) .fieldTabs button {min-height:44px;border:0;border-bottom:2px solid transparent;border-radius:0;background:none;color:#cfc8bd;font:600 12px var(--caps);letter-spacing:.1em;text-transform:uppercase}
+body.r3d.tale :is(#chestbox,#talk) .fieldTabs button[aria-pressed=true] {background:#e9e3d810;color:#f3eee4;border-bottom-color:#d98ab8}
+body.r3d.tale #chestbox :is(small,#transferNote) {font:600 11px/1.4 var(--caps);letter-spacing:.1em;color:#e7aac8}
+body.r3d.tale #chestbox :is(button.slot,.chestActions button) {min-height:44px;border-radius:0;background:#e9e3d80a;border:1px solid #dcb67d55;color:#f3e7da;box-shadow:none}
+body.r3d.tale #chestbox button.slot :is(span,b) {font:600 15px var(--book);color:inherit}
+body.r3d.tale #chestbox .chestActions button {font:600 12px var(--caps);letter-spacing:.08em}
+body.r3d.tale #chestbox i {font:italic 15px var(--book);color:#cfc8bd}
+body.r3d.tale #talk #talkQuest.shop .sitem {border-radius:0;background:#e9e3d80a;border:1px solid #dcb67d55;color:#f3e7da;box-shadow:none;font-family:var(--book)}
+body.r3d.tale #talk #talkQuest.shop .sitem em {color:var(--sheet-gold)}
+body.r3d.tale #talk #talkQuest.shop .short em {color:#ff9d98}
+body.r3d.tale #talk.open:has(.shop) #talkBtns button {border-radius:0;border:1px solid #dcb67d66;background:#e9e3d80a;color:#f3e7da;font-family:var(--book)}
+body.r3d.tale #buildbar button {border-radius:0;clip-path:none;box-shadow:none;font-family:var(--book)}
+body.r3d.tale #buildbar :is(.bgroups button.on,.brow button.on,button[data-setkit]) {background:linear-gradient(110deg,#644839,#37252a);border-color:var(--sheet-gold);color:#fcead3}
+body.r3d.tale #buildbar :is(b,small,span) {font-family:var(--book)}
+
+/* Links, map chips and the rest control */
+body.r3d.tale :is(#bag,#journal) .recipeLink {border-radius:0;background:#e9e3d80a;border:1px solid var(--gold-line);color:#f3e7da;font:600 16px var(--book)}
+body.tale .recipeLink small {color:#e7aac8}
+body.tale #skipRest {border-radius:0;border-color:var(--sheet-gold);background:#15131be6;color:#fcead3;font:600 13px var(--caps);letter-spacing:.14em;text-transform:uppercase}
+body.tale #sleepPhase {font-family:var(--book);color:var(--sheet-gold)}
+
+body.tale #jobbox .job>i svg {width:21px;height:21px;color:var(--sheet-gold)}
+body.tale:has(#chestbox.open) #subs {visibility:hidden}

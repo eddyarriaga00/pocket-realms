@@ -1,5 +1,8 @@
 // Inline linework keeps the field menu usable offline, without a font or sprite fetch.
 const marks = {
+  notes:'M4 17 17 4l3 3L7 20l-4 1zM14 7l3 3M12 20h9',
+  relic:'M12 2l8 8-8 12-8-12zM4 10h16M12 2 9 10l3 12 3-12z',
+  cup:'M7 3h10v6a5 5 0 0 1-10 0zM7 5H3q0 6 5 6m9-6h4q0 6-5 6M12 14v6m-5 1h10',
   guide:'M12 2l9 10-9 10-9-10ZM9 15l2-4 4-2-2 4z',
   eclipse:'M21 11a9 9 0 1 1-8-8A8 8 0 0 0 21 11ZM18 2v6m-3-3h6',
   resume:'M6 3l14 9-14 9z',
@@ -37,4 +40,29 @@ export function pauseMenu({esc,rows,name,portrait,clock,hardcore,level,hp,maxHp,
     <button data-p="${key}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="${marks[key]}"/></svg>
       <span>${label}${key==='craft'&&ready?`<span class="epCount">${ready} ready</span>`:''}</span>
     </button>`).join('')}</nav></div>`;
+}
+
+// The academy keeps the field menu's ink and icons. These keys also identify
+// saved shortcuts, so earlier journeys can reopen their last pages.
+const chapters = [
+  ['Journey', [['msg','journal','Journal'],['map','map','Map'],['quest','guide','Tasks'],['notes','notes','Notes']]],
+  ['Equipment', [['bag','pack','Pack'],['craft','craft','Craft'],['relic','relic','Relics'],['skill','arts','Skills']]],
+  ['Company', [['me','self','Character'],['pets','pets','Pets'],['beast','beast','Bestiary'],['cup','cup','Deeds']]]
+];
+export const fieldPages = chapters.flatMap(([,rows])=>rows.map(([key])=>key));
+export function fieldIndex(){
+  const link = ([key,icon,label]) => `<button data-app="${key}">
+    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="${marks[icon]}"/></svg>
+    <span>${label}</span><em class="badge"></em></button>`;
+  return `<div class="folio">
+    <div id="phHome">
+      <section id="phWid"></section>
+      <nav aria-label="Field journal">
+        ${chapters.map(([heading,rows])=>`<section><h3>${heading}</h3>${rows.map(link).join('')}</section>`).join('')}
+      </nav>
+    </div>
+    <footer>${link(['set','set','Settings'])}
+      <details hidden><summary>Recent</summary><div id="phNow"></div></details>
+      <button id="phHomeBar">Resume ›</button></footer>
+  </div>`;
 }

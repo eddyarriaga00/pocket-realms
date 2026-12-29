@@ -130,7 +130,8 @@ const { webkit } = require('playwright'),
       assert.ok(
         await p.evaluate(() => {
           const el = document.querySelector('.trailPets');
-          return el.scrollWidth <= el.clientWidth + 1;
+          const book = el.querySelector('.petBook').getBoundingClientRect();
+          return el.scrollWidth <= el.clientWidth + 1 && book.right <= innerWidth - 72;
         }),
       );
       if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + '/pet-' + wide + '.png' });
@@ -175,12 +176,17 @@ const { webkit } = require('playwright'),
       if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + '/later-' + wide + '.png' });
       await p.tap('#talkBtns [data-talk=bye]');
       await p.waitForFunction(() => !__game.paused);
-      const origin = await p.evaluate(() => __game.P.y);
-      await p.keyboard.down('s');
+      // Face south before walking away. Holding back turns the follow camera around.
+      const origin = await p.evaluate(() => {
+        __r3.cam.yaw = Math.PI;
+        __r3.cam.yawTo = null;
+        return __game.P.y;
+      });
+      await p.keyboard.down('w');
       try {
         await p.waitForFunction((y) => __game.P.y > y + 35, origin, { timeout: 5000 });
       } finally {
-        await p.keyboard.up('s');
+        await p.keyboard.up('w');
       }
       await reload();
       const before = await read();
