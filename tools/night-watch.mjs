@@ -2,6 +2,7 @@ import {restScene,sleepingPlace,ease as restEase,restLength} from '../js/eclipse
 import {bedside} from '../js/r3d/bedside.js';
 import {untilDawn, dark, sunrise, sunset, seasonOf} from '../js/eclipse/calendar.js';
 import assert from 'node:assert/strict';
+import {BED_REACH,bedGap} from '../js/furniture.js';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {createHunterWatch,wildMonster,HUNTERS} from '../js/eclipse/night-watch.js';
@@ -97,7 +98,7 @@ const bed=cut('function beginRest(','function campReady(){');
 function world(t){
   const none=()=>{},c={wildMonster,dark,sunrise,sunset,seasonOf,untilDawn,dayLength:()=>100,
     paused:false,STUDIO:null,sceneHandsBusy:()=>false,run:null,duel:null,trial:null,rift:null,SPIRE:{},WB:{},RMPG:null,rivals:{},
-    bed:{x:0,y:0},trailBeds:[],T:16,campReady:()=>true,raidInReach:()=>false,releaseControls:none,
+    bed:{x:0,y:0},trailBeds:[],T:16,BED_REACH,bedGap,campReady:()=>true,raidInReach:()=>false,releaseControls:none,
     restScene,sleepingPlace,restEase,restLength,dropQueuedActions:none,beforeSword:()=>false,
     HOME:{view:()=>null},resetTiming:none,renderUsePrompt:none,
     SET:{},ptrLocked:()=>false,addEventListener:none,document:{body:{classList:{add:none,remove:none}}},

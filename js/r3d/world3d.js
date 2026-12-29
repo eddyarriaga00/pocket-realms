@@ -3443,6 +3443,12 @@ export async function createR3D(G) {
   function person(e, look, x, y, yaw, dt, st = {}) {
     let c=chars.get(e);
     const hero=e===G.P, dP=hero?0:Math.hypot(x-G.P.x,y-G.P.y);
+    const chair=hero&&e.sit?.chair&&st.seated&&e.sit;
+    if(chair){
+      const t=G.gentle?1:T.MathUtils.smoothstep(chair.t,0,.42);
+      x+=(chair.x-x)*t;y+=(chair.y+TS*.05-y)*t;yaw=0;
+      st.seated=t;st.unarmedScene=true;st.still=true;
+    }
     if(hero&&G.restShot)st={still:true,snap:40,unarmedScene:true,weaponStep:st.weaponStep};
     const vip=!hero && (e===G.cine || st.vip || e===G.talkNpc || (G.cut && look.avatar && G.cut.A && G.cut.B &&
       (Math.hypot(x-G.cut.A.x,y-G.cut.A.y)<20 || Math.hypot(x-G.cut.B.x,y-G.cut.B.y)<20)));
@@ -3644,10 +3650,10 @@ export async function createR3D(G) {
       }
     }
     // Anchor both skeletons to the plank, independent of age and terrain.
-    if(st.seated && lessonStep?.visible && (hero || e===elias)){
+    if(st.seated && (chair || lessonStep?.visible && (hero || e===elias))){
       const hip=c.ch.bones['DEF-thighL'];
       hip.updateWorldMatrix(true,false);
-      const top=lessonStep.position.y+.33;
+      const top=chair?gy(chair.x,chair.y)+.38:lessonStep.position.y+.33;
       r.position.y+=(top+.15*r.scale.y-hip.matrixWorld.elements[13])*Number(st.seated);
     }
     // Collect during the existing visibility pass. Reuse the rig record.

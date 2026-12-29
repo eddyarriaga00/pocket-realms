@@ -1,3 +1,4 @@
+import {cotClearance} from '../bed-layout.js';
 import {outsideAt,houseFallEnd} from './house-fall.js';
 import {revealSystem} from './private-system.js';
 import {DEEDS} from './deeds.js';
@@ -102,6 +103,7 @@ for(const beat of CHILD){
   for(const [,x,z] of beat.cast||[])reserve([x,z]);
 }
 export function nearSite(x,z,r){
+  if(cotClearance(x,z,r))return true;
   const points=sites.get(Math.floor(x)+512*Math.floor(z));
   if(points)for(const [u,v] of points)if((x-u)**2+(z-v)**2<r*r)return true;
   return false;

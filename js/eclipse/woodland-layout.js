@@ -9,14 +9,15 @@ export const woodPaths=[
   [[441.58,234.12],[443.5,235.85],[445.15,235.07],[camp.x,234.96]]
 ];
 export const woodBounds=[
-  {x:yard.x,z:yard.z-.21,w:1.16,d:.58,h:1.94},
+  {name:'rack',x:yard.x,z:yard.z-.21,w:1.16,d:.58,h:1.94},
   {x:bend.x,z:bend.z-.31,w:1.46,d:.34,h:1.04,rail:true},
   {x:camp.x,z:camp.z-.55,w:1.39,d:.98,h:1.67},
-  {x:yard.x-1.57,z:yard.z+.245,w:.29,d:.29,h:.57},
+  {name:'block',x:yard.x-1.57,z:yard.z+.245,w:.29,d:.29,h:.57},
   {x:yard.x-2.72,z:yard.z-.52,w:.067,d:.067,h:2.28},
   {x:camp.x+1.56,z:camp.z+.99,w:.38,d:.38,h:.46},
   {x:bend.x-1.27,z:bend.z-.26,w:.15,d:.15,h:1.7},
-  {x:bend.x+1.42,z:bend.z-.32,w:.38,d:.36,h:1.7}
+  {x:bend.x+1.42,z:bend.z-.32,w:.38,d:.36,h:1.7},
+  {name:'herbs',x:yard.x-2.2,z:yard.z+.245,w:.38,d:1,h:.5}
 ];
 const paths=new Map();
 for(const walk of woodPaths)for(let i=0;i<=24;i++){

@@ -16,7 +16,7 @@ function camp(){
     packed:id=>P.stats.campKit?.[id]||0,pack:(id,n=1)=>{(P.stats.campKit||={})[id]=c.packed(id)+n},
     buildOk:()=>({x:100,y:100}),world:{add(){}},mkPiece:(x,y,piece)=>{const w={x,y,piece};walls.push(w);return w},
     skillUp:()=>c.skills++,kitName:id=>id,closeChest:()=>{c.chestOpen=null},
-    sfx(){},toast:m=>log.push(m),renderBag(){},renderInv(){},renderBuild(){},toggleBuild(){},checkQuest(){},checkFeats(){},save(){}};
+    unstick(){},sfx(){},toast:m=>log.push(m),renderBag(){},renderInv(){},renderBuild(){},toggleBuild(){},checkQuest(){},checkFeats(){},save(){}};
   P.stats.lostForest={college:1,mode:'story'};
   vm.createContext(c);
   vm.runInContext(slice('function pickupSpots(','function campTarget(')+slice('function confirmKit(','function selectGround('),c);

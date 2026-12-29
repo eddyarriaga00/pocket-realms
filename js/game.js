@@ -100,6 +100,7 @@ import { placedNearby, holdsItems, spot, repack, unpackFuel, placedBefore } from
 import { arrowChoice } from './neutral-choice.js';
 import { droppable, streetFinds, trailFinds, dropSpot } from './ground-items.js';
 import { objectHit, siteIndex } from './footprints.js';
+import {TRAIL_COTS,BED_REACH,isBed,bedGap,bedHit,fixtureSolid,fixtureNear,yardOffer,surfaceBox,surfaceGap} from './furniture.js';
 import {kitbag} from './kitbag.js';
 import { choice, classicReady, VAULT, slotKey, BLADES, VERSION_LINE, SET, SET_DEF, saveSet, options } from './launch.js';
 import { openAccount, openLobby, accountLabel, refreshAccountLabels } from './pocket.js';
@@ -344,7 +345,7 @@ const trailBeds=[];
 function layTrailBeds(f){
   trailBeds.length=0;
   if(classic||FLOOR!==1||!f?.campaign||f.mode==='hardcore')return;
-  for(const [x,z,name] of [[434,208.12,'Woodpile cot'],[436.2,237.6,'Meadow cot']]){
+  for(const [x,z,name] of TRAIL_COTS){
     const cot={x:x*T,y:z*T,type:'bed',trail:name,solid:false,r:0};
     trailBeds.push(cot);world.add(cot);
   }
@@ -575,6 +576,7 @@ function blocked(x, y, r, hop) {
   if(FLOOR===1&&y>202*T&&y<236*T&&woodSolid(x/T,y/T,r/T,P.stats?.lostForest?.woods?.corvinFled===true)&&woodWorld(P.stats?.lostForest)&&!inWard(P.stats.lostForest))return true;
   if(FLOOR===1&&y>229*T&&y<240*T&&hollowSolid(x/T,y/T,r/T)&&woodWorld(P.stats?.lostForest)&&!inWard(P.stats.lostForest))return true;
   if(FLOOR===1&&inClearing(P.stats?.lostForest)&&outlandHit(x/T,y/T,r/T))return true;
+  if(!classic&&FLOOR===1&&fixtureSolid(P.stats?.lostForest,x/T,y/T,r/T))return true;
   if(FLOOR===1&&P.stats?.lostForest?.campaign&&rockHit(x/T,y/T,r/T))return true;
   if(FLOOR===1&&!HUNT?.climbing()&&cedarHit(P.stats?.lostForest,x/T,y/T,r/T))return true;
   if(FLOOR===1 && P.stats?.lostForest && Math.abs(x-429*T)<22*T && forestHit(x/T,y/T,r/T,inWard(P.stats.lostForest),P.stats.lostForest))return true;
@@ -594,6 +596,11 @@ function blocked(x, y, r, hop) {
   let hit = false;
   nearObjects(x, y, Math.max(24, 1.6*T+r), o => {
     if (hit || o.down || o.gone) return;
+    if(!classic){
+      if(isBed(o)){hit=bedHit(o,x,y,r,T);return}
+      const b=o.piece&&surfaceBox(o,T);
+      if(b){const d=surfaceGap(x,y,b);hit=d===0||d<r;return}
+    }
     if (!o.solid && o.type !== 'car' && !(o.type === 'furn' && o.kind === 'bus')) return;
     if (hop && LOW.has(o.type) && !o.truck) return;
     hit = objectHit(o,x,y,r,T);
@@ -3729,6 +3736,7 @@ function wakeAtShelter(){
   const {x,y}=returnHome();
   Object.assign(P, { x,y,riding:false,mount:null,gallopK:0,pk:null,jz:0,jT:0,vx:0,vy:0,hp:P.maxHp,
     food:Math.max(P.food,60),warm:Math.max(P.warm,70),dead:false,iT:2 });
+  unstick();
   if(grave&&route)applyMark({x:grave.x/T,y:grave.y/T,label:'Recover materials',field:'grave'});
   else if(markOf()?.field==='grave')applyMark(null);
   revive = null; cam.x = P.x; cam.y = P.y; staging.arm(); enemies = enemies.filter(e => dist(e, P) > 150); $('#dead').classList.remove('on'); renderInv(); save(true);
@@ -3898,7 +3906,10 @@ function nearbyActions(first) {
   // A passerby or paused quest can share the doorstep.
   if(first.chatWith||first.resumeChapter){
     const door=lodgingDoor();
-    return door?[door]:[];
+    if(door)return [door];
+    const bed=clock.night&&nightRules()&&!onForestPath()&&campReady()&&!STUDIO&&outdoorBunk();
+    const object=bed?bunkPrompt(bed,false):furnitureAction();
+    return object?[object]:[];
   }
   if(first.bout&&rivals.fighting)return [];
   if(first.rock)return [];
@@ -3917,10 +3928,19 @@ function nearbyActions(first) {
     if(chat)extra.push(chat);
     return extra;
   }
-  if(first.listenBug)return [];
+  if(first.listenBug){
+    const cot=furnitureAction();
+    return cot?.cot?[cot]:[];
+  }
   if(first.chapterRoom)return flourMemoryAvailable(first)?[{k:'Remember Elias',sub:'Five years earlier',flourMemory:true}]:[visitAction()].filter(Boolean);
   if(first.forest||first.winter){
     const extra=first.winter?winterActions().slice(1):[];
+    // Reading a childhood memory stays primary. The actual pile and
+    // planter can also be used before the player reads it.
+    if(first.forest&&CH.look!=null&&!CH.atGoal){
+      const fixture=furnitureAction();
+      if(fixture)extra.push(fixture);
+    }
     if(first.forest&&first.k==='Rest'&&winterAvailable(P.stats.lostForest)&&P.stats.lostForest.winter?.index!==10)
       extra.push({k:'Winter',sub:'Quests',winterBook:true});
     if(first.forest&&first.k==='Touch'&&supperAvailable())
@@ -4457,6 +4477,7 @@ function useAction() {
   { const a=groundAction(true); if(a)return a; }
   { const a=petAction(); if(useOk(a))return a; }
   { const gt = grappleOk() && !P.pk && PK.grappleTarget(P.angle); if (gt) { const _a = { k: 'Grapple', gt, sub: `Rooftop · ${Math.round(gt.d * 2)} m` }; if (useOk(_a)) return _a; } } // nothing else to do here: the grapple line is ready
+  { const a=furnitureAction(); if(a&&useOk(a))return a; }
   return { k: 'Eat' };
 }
 function openKeeper(id,inPerson=false){
@@ -4529,6 +4550,7 @@ function use(a0) {
   if(sleeping)return;
   const a = a0 && a0.k ? a0 : useAction();
   if(a.bunk){sleepToDawn(a);return}
+  if(a.prop){useFurniture(a);return}
   if(a.alarm){
     if(roadAlarm()?.alarm!==a.alarm)return;
     a.alarm.warned=true;
@@ -5243,7 +5265,7 @@ const DECOR = new Set(['plant', 'shelf', 'banner', 'pelt', 'trophyH', 'trophyS',
 const groupOf = k => (GROUPS.find(g => g[2].includes(k)) || [])[0];
 let kitPlan=null, targetTile=null;
 // Keep the original player coordinates, inventory and equipment throughout.
-function beginRest(bunk,inside,commit){
+function beginRest(bunk,inside,commit,brief=false){
   if(sleeping||paused||P.dead||sceneHandsBusy())return;
   const place=sleepingPlace(bunk,inside?ROOM.view():null,HOME.view(),T);
   if(!place)return;
@@ -5259,12 +5281,15 @@ function beginRest(bunk,inside,commit){
     const b=place.bed;
     b.side??=P.x/T>=b.x?1:-1;
     b.armed=place.armed;
-    b.night=true;
+    b.night=brief?clock.night:true;
     b.t=0;
   }
-  sleeping=restScene(place,commit,place.reduced?()=>{}:sfx);
+  place.brief=brief;
+  sleeping=restScene(place,commit,place.reduced?()=>{}:brief?
+    cue=>{if(cue.startsWith('rest')||cue==='rustle')sfx(cue)}:sfx);
   document.body.classList.add('resting');
-  $('#sleepPhase').textContent='Resting until dawn';
+  $('#sleepPhase').textContent=brief?'Catching your breath':'Resting until dawn';
+  $('#skipRest').ariaLabel=brief?'Finish resting':'Skip to morning';
   $('#sleepfx').style.setProperty('--night','1');
   $('#sleepfx').classList.add('on');
   $('#skipRest').focus({preventScroll:true});
@@ -5272,10 +5297,10 @@ function beginRest(bunk,inside,commit){
 function restFrame(dt,skip=false){
   const shot=sleeping;
   if(!shot)return;
-  shot.advance(shot.reduced?dt*6.5:dt,skip);
+  shot.advance(dt*(shot.reduced?6.5:shot.brief?1.55:1),skip);
   if(shot.bed){
     shot.bed.t=shot.t*(7/restLength);
-    shot.bed.night=!shot.morning;
+    if(!shot.brief)shot.bed.night=!shot.morning;
   }
   const veil=$('#sleepfx');
   if(shot.done){
@@ -5293,9 +5318,9 @@ function restFrame(dt,skip=false){
   }
   const dark=shot.reduced?restEase(shot.t,0,2)*(1-restEase(shot.t,6.8,8.8)):1-restEase(shot.t,0,.34)+restEase(shot.t,3.88,4.42)*(1-restEase(shot.t,4.51,5.18));
   veil.style.setProperty('--night',dark.toFixed(3));
-  const sun=shot.reduced?0:restEase(shot.t,4.52,5.94)*(1-restEase(shot.t,6.18,8.6));
+  const sun=shot.reduced||shot.brief?0:restEase(shot.t,4.52,5.94)*(1-restEase(shot.t,6.18,8.6));
   veil.style.setProperty('--sun',sun.toFixed(3));
-  if(shot.morning&&$('#sleepPhase').textContent!=='First light')$('#sleepPhase').textContent='First light';
+  if(!shot.brief&&shot.morning&&$('#sleepPhase').textContent!=='First light')$('#sleepPhase').textContent='First light';
 }
 for(const type of ['touchstart','touchmove','touchend','pointerdown','mousedown','wheel']){
   $('#sleepfx').addEventListener(type,e=>e.stopPropagation(),{passive:true});
@@ -5320,12 +5345,19 @@ function bunkPrompt(bunk,inside){
 function outdoorBunk(){
   if(onForestPath())return;
   if(P.stats.lostForest.mode!=='hardcore'){
-    if(bed&&!bed.gone&&dist(P,bed)<26)return bed;
-    const cot=trailBeds.find(b=>dist(P,b)<26);
+    if(bed&&!bed.gone&&bedGap(bed,P.x,P.y,T)<BED_REACH)return bed;
+    const cot=trailBeds.find(b=>bedGap(b,P.x,P.y,T)<BED_REACH);
     if(cot)return cot;
   }
   // A built bed remains usable in Hardcore, as before.
-  return walls.find(w=>w.piece==='hbed'&&!w.gone&&Math.hypot(w.x-P.x,w.y-4-P.y)<26);
+  return walls.find(w=>w.piece==='hbed'&&!w.gone&&bedGap(w,P.x,P.y,T)<BED_REACH);
+}
+function restDanger(inside=false){
+  if(boss||clock.hollowAt||run||duel||trial||raid?.quest||raidInReach()||rift||SPIRE.active||WB.fight||RMPG?.on||rivals.fighting||
+      (!inside&&enemies.some(e=>!e.dead&&e.kind!=='hare'&&dist(e,P)<7*T))){
+    sfx('deny');toast('It’s too dangerous to rest here.');return true;
+  }
+  return false;
 }
 function sleepToDawn({bunk,inside}){
   // The secondary prompt can outlive the room, night or bed that produced it.
@@ -5333,10 +5365,7 @@ function sleepToDawn({bunk,inside}){
   if(inside){
     if(!canSleepInside()||!ROOM.chapter||ROOM.action(true)?.act!==bunk||ROOM.household().some(a=>a.job==='respond'||a.job==='hold'))return;
   }else if(!campReady()||outdoorBunk()!==bunk)return;
-  if(boss||clock.hollowAt||run||duel||trial||raid?.quest||raidInReach()||rift||SPIRE.active||WB.fight||RMPG?.on||rivals.fighting||
-      (!inside&&enemies.some(e=>!e.dead&&e.kind!=='hare'&&dist(e,P)<7*T))){
-    sfx('deny');toast('It’s too dangerous to sleep here.');return;
-  }
+  if(restDanger(inside))return;
   const story=onForestPath();
   beginRest(bunk,inside,()=>{
     updateClock(untilDawn(clock,story)*dayLength());
@@ -5348,6 +5377,81 @@ function sleepToDawn({bunk,inside}){
     }
     save(true);
   });
+}
+// The nearest accessible item answers. Only inspect the local grid for
+// player-built beds. Most of the map has nothing to query.
+function furnitureAction(){
+  const f=P.stats.lostForest;
+  if(classic||!f?.campaign||boss||buildOn||P.sit||P.jz>0||!campReady())return;
+  let best,surface,reach=BED_REACH;
+  function consider(o){
+    if(o.gone||Math.abs(o.x-P.x)>2*T||Math.abs(o.y-P.y)>2*T+4)return;
+    const b=o.piece&&surfaceBox(o,T);
+    if(!b&&!isBed(o))return;
+    const d=b?surfaceGap(P.x,P.y,b):bedGap(o,P.x,P.y,T);
+    if(d<reach){reach=d;best=o;surface=b}
+  }
+  if(bed)consider(bed);
+  for(const cot of trailBeds)consider(cot);
+  if(walls.length)nearObjects(P.x,P.y,2*T+4,consider);
+  if(FLOOR===1&&!inWard(f)){
+    const id=fixtureNear(f,P.x/T,P.y/T,reach/T);
+    if(id&&roadsideHands()&&!HUNT?.onRoad()&&!rivals.fighting){
+      const offer=yardOffer(id,P.stats.yard,clock.day);
+      // Keep the missing supplies quest as the one action on its rack.
+      if(id!=='rack'||!woodOffers().some(a=>a.sub==='Supply rack'))return offer;
+    }
+  }
+  if(!best)return;
+  if(surface){
+    if(surface.k==='Craft'&&!fieldRecipes().length)return;
+    if(surface.k==='Sit'&&(onForestPath()||P.stance||P.moving||P.art||P.dashT>0||rivals.fighting))return;
+    return {k:surface.k,sub:surface.sub,prop:best,surface};
+  }
+  const sub=best.trail||(best.piece?'Bed':'Bedroll');
+  if(f.mode==='hardcore'&&best.piece!=='hbed')
+    return {k:'Check',sub,prop:'bed',line:'You need a built bed to sleep in Hardcore.'};
+  // At a safe hour Sleep owns this bed, including secondary prompts.
+  if(clock.night&&!onForestPath())return;
+  return {k:'Rest',sub,prop:'bed',cot:best};
+}
+function useFurniture(a){
+  const now=furnitureAction();
+  if(!now||now.prop!==a.prop||now.k!==a.k||now.cot!==a.cot||paused||sceneHandsBusy()||STUDIO)return;
+  if(now.cot){
+    if(restDanger())return;
+    beginRest(now.cot,false,()=>{
+      P.stam=100;P.warm=100;
+      save(true);
+      return 'Warmth and stamina restored';
+    },true);
+    return;
+  }
+  if(now.surface){
+    if(now.k==='Craft')return openFieldCraft();
+    if(now.k==='Read'){releaseControls();openJournal('story');return}
+    if(restDanger())return;
+    // The hero sits on the actual seat, but keeps their clear standing spot
+    // for movement, getting up, saving and reloading.
+    P.sit={chair:now.prop,x:now.surface.x,y:now.surface.y,t:0};
+    sfx('rustle');renderUsePrompt();return;
+  }
+  const {reward,prop,line,sound}=now;
+  if(prop==='chimes'||prop==='loom'||prop==='spring'||reward==='tonic')
+    r3?.strikeWorkshop?.(prop,prop==='chimes'?1:0);
+  if(reward){
+    const state=P.stats.yard??={};
+    if(reward==='sprig'){state.sprig=true;state.picked=clock.day}
+    if(reward==='wood'||reward==='tonic'){
+      if(reward==='wood')state[prop]=clock.day;
+      else delete state.sprig;
+      give(reward,1,P.x,P.y-16);
+    }
+    if(reward==='stam'||reward==='warm'){
+      if(P[reward]<100){P[reward]=100;save()}
+    }else save(true);
+  }
+  sfx(sound||'rustle');toast(line,3800);renderUsePrompt();
 }
 function campReady(){
   return !P.dead && !G3.indoor && !P.car && !P.riding && !P.swim && !P.pk && !traveling &&
@@ -5402,6 +5506,7 @@ function confirmKit(){
   }else if(id==='bed'){
     if(bed && !bed.gone){bed.gone=true;pack('bed');}
     bed={x,y,type:'bed',solid:false,r:0};world.add(bed);
+    unstick();
   }else{
     mkPiece(x,y,id).pop=.2;
     if(!placedBefore(P.stats,id)){
@@ -5473,7 +5578,7 @@ function buildPlace() {
     for (const [k, v] of Object.entries(pc.cost)) give(k, v, w.x, w.y - 8); for (const [k, v] of Object.entries(w.inv || {})) give(k, v, w.x, w.y - 8); if (chestOpen === w) closeChest(); sfx('chop'); burst(w.x, w.y - 6, '#a5754c', 8, 30);
   } else {
     const pc = PIECES.find(p => p.k === buildPiece), free = skillLuck('build'); if (free) float(t.x, t.y - 26, 'Free piece!', '#8fd3ff'); else for (const [k, v] of Object.entries(pc.cost)) P.inv[k] -= v; skillUp('build');
-    mkPiece(t.x, t.y, buildPiece).pop = 0.2; P.stats.walls++; sfx('build'); burst(t.x, t.y - 2, '#d8c8a8', 7, 34, 0.35); burst(t.x, t.y - 6, '#a5754c', 5, 25); rings.push({ x: t.x, y: t.y - 4, life: 0.25, max: 0.25, r: 13, col: '#e8dcc0' }); shake(0.05);
+    mkPiece(t.x, t.y, buildPiece).pop = 0.2; if (buildPiece === 'hbed') unstick(); P.stats.walls++; sfx('build'); burst(t.x, t.y - 2, '#d8c8a8', 7, 34, 0.35); burst(t.x, t.y - 6, '#a5754c', 5, 25); rings.push({ x: t.x, y: t.y - 4, life: 0.25, max: 0.25, r: 13, col: '#e8dcc0' }); shake(0.05);
     if (walls.filter(w => !w.gone).length > 400) walls.find(w => !w.gone).gone = true;
   }
   walls.splice(0, walls.length, ...walls.filter(w => !w.gone)); roomsDirty = true; renderInv(); renderBuild(); checkFeats(); save();
@@ -8109,14 +8214,15 @@ function returnHome(){
     const [x,y]=chapterShelter();
     return {x,y,name:inWard(P.stats.lostForest)?'the washhouse':'the cottage',shelter:true};
   }
-  return bed?{x:bed.x,y:bed.y+10,name:'your bed',bed:true}:
+  // Wake at the foot, outside the frame.
+  return bed?{x:bed.x,y:bed.y+(classic?10:20),name:'your bed',bed:true}:
     {x:world.spawn.x,y:world.spawn.y+22,name:inTale()?'the landing':'the shrine'};
 }
 let charmCd = 0;
 function goHome() {
   if (P.dead || boss || trial || charmCd > 0) { sfx('deny'); toast(charmCd > 0 ? `The charm is cold for ${Math.ceil(charmCd)}s.` : 'Not now.'); return; }
   const home=returnHome();
-  burst(P.x, P.y - 12, '#8fd3ff', 18, 60, 0.6, -30); P.x = home.x; P.y = home.y; cam.x = P.x; cam.y = P.y; fishing = null; charmCd = 240;
+  burst(P.x, P.y - 12, '#8fd3ff', 18, 60, 0.6, -30); P.x = home.x; P.y = home.y; unstick(); cam.x = P.x; cam.y = P.y; fishing = null; charmCd = 240;
   burst(P.x, P.y - 12, '#8fd3ff', 22, 60, 0.8, -30); rings.push({ x: P.x, y: P.y - 4, life: 0.6, max: 0.6, r: 34, col: '#8fd3ff' }); sfx('level'); flash = 0.3;
   for (const b of bots) if (b.party) { b.x = P.x + rand(-20, 20); b.y = P.y + rand(8, 22); }
   toast(home.shelter?'The charm carries you to shelter.':home.bed ? 'The charm carries you home to your bed.' : inTale()?'The charm carries you to the landing.':'The charm carries you back to the agency.'); toggleBag(false);
@@ -11007,14 +11113,15 @@ focusButton.addEventListener('click',()=>{
 });
 $('#bPhone').addEventListener('click', () => { phoneOpen() ? closePhone() : openPhone(); });
 const craftShortcut=$('#bCraft');
-craftShortcut.addEventListener('click',()=>{
+craftShortcut.addEventListener('click',openFieldCraft);
+function openFieldCraft(){
   if(!started||paused||traveling||P.dead||busyUi()||sceneHandsBusy()||!fieldRecipes().length)return;
   quickKit(false);
   phoneBack=false;
   craftSel=pinnedRecipe()?.id||null;
   craftFilter='all';
   toggleBag(true,'craft');
-});
+}
 const pedalPointers = new Map();
 function resetPedals() {
   pedalPointers.clear();
@@ -11561,6 +11668,7 @@ const chapterIcons={
   'Sit down':'seat','Stand straight':'postMark',Measure:'spool',Inside:'door',Winter:'book',Stand:'seat'
 };
 function useLabel(a) {
+  if(a.prop)return [a.k,a.sub,a.cot||a.k==='Sit'?'seat':a.k==='Read'?'book':a.prop==='chimes'?'bell':a.k==='Check'?'book':'hand'];
   if(a.aisle)return [a.k,a.sub,'door'];
   if(a.west||a.alarm)return [a.k,a.sub,'bell'];
   if(a.winter)return [a.k,a.sub,a.sub.startsWith('Ring')?'bell':'hand'];
@@ -11746,6 +11854,7 @@ function buyDrink(vm) {
 }
 function sitTick(dt) { // on a bench: still, slowly healing, up again the moment you move or anything happens
   const S = P.sit; if (!S) return; if(S.step&&CH.sat)return; S.t += dt;
+  if(S.chair&&(S.chair.gone||P.moving||P.jT>0||P.atkT>0||P.dashT>0||P.art||buildOn||G3.indoor)){P.sit=null;return}
   if ((P.moving && S.t > 0.4) || P.car || P.dead || boss || P.riding || P.pk) { P.sit = null; return; }
   if (P.hp < P.maxHp) P.hp = Math.min(P.maxHp, P.hp + dt * 4); P.warm = Math.min(100, (P.warm || 0) + dt * 2);
 }
@@ -13573,6 +13682,18 @@ function restoreTrailScene(f){
 // A saved approach may touch a solid fixture, including the measuring
 // post. Try nearby footing before falling back to the gate.
 function recoverStoryPosition(f){
+  // A pre-collision save can be on the quilt itself. Move to the nearest
+  // free edge before the normal invalid-position fallback sends it to a gate.
+  if(!classic&&f?.campaign){
+    let overlap=FLOOR===1&&fixtureSolid(f,P.x/T,P.y/T,4/T);
+    nearObjects(P.x,P.y,2*T,o=>{
+      if(o.gone)return;
+      if(isBed(o)&&bedHit(o,P.x,P.y,4,T))overlap=true;
+      const b=o.piece&&surfaceBox(o,T);
+      if(b&&surfaceGap(P.x,P.y,b)<4)overlap=true;
+    });
+    if(overlap)return unstick();
+  }
   // Older saves can sit under newly built scenery, even on a detour.
   if(FLOOR===1&&f?.away&&inClearing(f)&&outlandHit(P.x/T,P.y/T,4/T))return unstick();
   if(FLOOR===1&&f?.campaign&&!f.done&&!inWard(f)&&meadowSolid(P.x/T,P.y/T,4/T))return unstick();

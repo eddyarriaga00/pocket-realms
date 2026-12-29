@@ -67,7 +67,7 @@ export const BRIDGE=[441.3,219.2];
 const plank=[ford.x,ford.z-.65];
 const EDGE=[445,296], HAND=[447.9,292.3], MEADOW=[437,250], SHORE=[470.5,209.5];
 export const SCALE={7:.8,8:.84,9:.88,10:.92,11:.96};
-export const ROADSIDE={stone:[439.45,229.5],logs:[443,207.6],herbs:[438.6,206.4],lantern:[446.2,288.8]};
+export const ROADSIDE={stone:[439.45,229.5],logs:[443,207.6],herbs:[438.6,205.75],lantern:[446.2,288.8]};
 export const CHILD=[
   {cue:'hearth',kind:'card',n:1,title:'Why we leave a light',sub:'Age 7 · The south meadow',age:7,hour:.58,at:[437.5,258.5],openYaw:-1.49,elias:[442.5,206.6]},
   /* The last of the afternoon. You learn to walk and to use your hands on something that does not matter yet. */

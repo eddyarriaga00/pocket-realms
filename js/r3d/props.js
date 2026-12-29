@@ -1,4 +1,5 @@
 import {pineShape} from './pines.js';
+import {BED} from '../bed-layout.js';
 import {kilnBuilding,kilnLamp} from './cinderfall.js';
 import {glassbackRig} from './glassback.js';
 import {companionModel,fieldHare} from './companions.js';
@@ -402,11 +403,12 @@ function house(o, G) {
 // the grass with an amber lantern. The packable version lies on the ground.
 function trailBed(raised){
   const wood='#64372a',brass='#e4b86f',wool='#813246',linen='#eed4aa';
+  const {roll,raised:frame}=BED;
   const quilt=grp(
-    box(.98,.16,1.95,linen,0,.12,0),
+    box(.98,.16,2*roll.hl,linen,0,.12,0),
     box(1.01,.17,1.43,wool,0,.18,.28),
     cyl(.135,.135,.87,linen,0,.29,-.69,10).rotateZ(Math.PI/2),
-    box(1.02,.12,.15,'#ba6261',0,.24,-.39),
+    box(2*roll.hw,.12,.15,'#ba6261',0,.24,-.39),
     box(.24,.015,.24,brass,0,.27,.22).rotateY(Math.PI/4),
     box(.14,.018,.14,wool,0,.28,.22).rotateY(Math.PI/4));
   for(const z of [-.23,.72,.82])quilt.add(box(1.02,.17,.035,brass,0,.19,z));
@@ -414,7 +416,7 @@ function trailBed(raised){
     quilt.position.y=.4;
     quilt.add(box(1.11,.14,2.09,wood,0,0,0),box(1.1,.55,.1,wood,0,.24,-1));
     for(const side of [-1,1])for(const end of [-1,1]){
-      const x=side*.48,z=end*.98,h=end<0?.64:.32;
+      const x=side*(frame.hw-.08),z=end*(frame.hl-.08),h=end<0?.64:.32;
       quilt.add(box(.14,h+.6,.14,wood,x,(h-.6)/2,z),box(.16,.05,.16,brass,x,h,z));
     }
     quilt.add(cyl(.09,.09,.24,gm('#ffcf75'),.48,.79,-.98,6),
