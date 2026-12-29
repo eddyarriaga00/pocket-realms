@@ -350,12 +350,12 @@ body:is(.eclipseRoam,.termHud:where(:not(.scene))) #talkName small{display:block
 body.r3d:is(.eclipseRoam,.termHud:where(:not(.scene))) #talkFace{width:42px;height:54px;border:1px solid var(--line);border-radius:1px;background:#312936}
 body.r3d:is(.eclipseRoam,.termHud):not(.scene) #talk #talkText{color:var(--bone);font:400 17px/1.25 var(--book)}
 body.r3d:is(.eclipseRoam,.termHud):not(.scene) #talkBtns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-body:is(.eclipseRoam,.termHud:where(:not(.scene))) #talkBtns button:first-child:nth-last-child(odd){grid-column:1/-1}
+body:is(.eclipseRoam,.termHud:where(:not(.scene))) #talkBtns button:last-child:nth-child(odd){grid-column:1/-1}
 body.r3d:is(.eclipseRoam,.termHud):not(.scene) #talkBtns button{
   border-radius:1px;border:1px solid var(--line);color:var(--bone);background:#ffffff06;
   min-height:44px;padding:6px;white-space:normal;font:600 16px/1.15 var(--book);
 }
-body.r3d:is(.eclipseRoam,.termHud):not(.scene) #talkBtns :is(.go,[data-talk="give"],[data-talk="repay"],[data-talk^="fund-"],[data-talk="seal"]){
+body.r3d:is(.eclipseRoam,.termHud):not(.scene) #talkBtns .go:only-child{
   background:linear-gradient(#efe2d623,#efe2d609);border-color:#d4b8a0;color:#ffe8c8
 }
 body.r3d:is(.eclipseRoam,.termHud):not(.scene) #talkBtns [data-talk="take"]{color:#ffd9cc;border-color:#c88b76;background:#532523}

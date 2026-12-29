@@ -218,7 +218,6 @@ body:has(#forestScene.inWorld[open]) #hud{visibility:hidden}
 #forestScene.inWorld article{padding-top:0}
 #forestScene.inWorld p{font-size:clamp(16px,4.4vw,19px);line-height:1.35}
 #forestScene.inWorld footer{margin-bottom:5%}
-#forestScene.inWorld.choice button:first-child{color:#291b22;background:linear-gradient(120deg,#f7aadb,#de7ebb)}
 @media(max-height:715px){
   #forestScene.inWorld{padding-top:12px}
   #forestScene.inWorld h2{font-size:21px;margin:6px 0}

@@ -1,3 +1,4 @@
+import {focusStory,arrowChoice} from '../neutral-choice.js';
 import {parcelOffer,deliver} from './ward-memory.js';
 import {addBonds,helpFrom,finishBond,invitation} from './arlen-bonds.js';
 import {gainTrust} from './cellar.js';
@@ -116,7 +117,7 @@ export function visit(f,list,sound,exit,checkpoint){
   const el=q=>panel.querySelector(q);
   const leave=()=>{panel.close();panel.remove();exit()};
   panel.oncancel=e=>{e.preventDefault();leave()};
-  panel.onkeydown=e=>e.stopPropagation();
+  panel.onkeydown=e=>{e.stopPropagation();arrowChoice(e,panel.querySelectorAll('div button,footer button'))};
   let station=list[0];
   function page(who,title,text,reply=false){
     panel.station=station;
@@ -132,6 +133,8 @@ export function visit(f,list,sound,exit,checkpoint){
     el('div').className='';el('div').replaceChildren();
     el('footer').replaceChildren();
     panel.scrollTop=0;
+    // Runs once the page has its buttons, and after the first showModal.
+    queueMicrotask(()=>{if(panel.open)focusStory(panel,panel.querySelectorAll('div button,footer button'))});
   }
   function button(label,fn,slot='div'){
     const b=document.createElement('button');

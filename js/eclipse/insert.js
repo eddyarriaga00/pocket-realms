@@ -1,4 +1,5 @@
 import {PACK_END} from '../r3d/packing-action.js';
+import {focusStory,arrowChoice} from '../neutral-choice.js';
 
 // Short prop shots share the world's WebGL context. The campaign cursor stays
 // on the preceding line until the player leaves the shot or chooses a reply.
@@ -29,10 +30,11 @@ export function insertView(){
 export function currentInsert(){
   return active?.dialog.isConnected&&active.dialog.open?active:null;
 }
-// Both kinds of scene focus the next button. Holding Continue must
+// A lone Continue takes focus; answers don't. Holding Continue must
 // never accept an answer, start a practical, or skip the following shot.
 export function storyKeydown(event){
   event.stopPropagation();
+  arrowChoice(event,event.currentTarget?.querySelectorAll('footer button')||[]);
   if(event.repeat&&(event.key==='Enter'||event.key===' '))event.preventDefault();
 }
 export function insert(id,title,lines,finish,options={}){
@@ -93,7 +95,7 @@ export function insert(id,title,lines,finish,options={}){
         clear();finish(value);
       });
     }
-    foot.firstChild.focus({preventScroll:true});
+    focusStory(d,foot.children);
     if(!options.atEnd)options.onEnd?.();
   }
   function tick(now){

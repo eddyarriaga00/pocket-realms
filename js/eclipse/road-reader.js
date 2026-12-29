@@ -1,3 +1,4 @@
+import {focusStory,arrowChoice} from '../neutral-choice.js';
 import {stories,location,sites,storyById} from './road-stories.js';
 
 const firstClue='Follow red knots west from the Old Logging Road. Inspect the rope bed under the rock.';
@@ -63,16 +64,19 @@ export function readStory(offer,s,commit,pin,finish){
     d.querySelector('.roadWords').scrollTop=0;
     next.textContent=answer.next.done?answer.reward:answer.next.hint;
     row.replaceChildren();
-    const cont=button('Continue',end),answered=performance.now();
+    button('Continue',end);
+    const answered=performance.now();
     // Place the destination action away from rapid taps on Continue.
     if(!answer.next.done&&!answer.following)button(answer.hasPin?'Replace map pin':'Mark trail',()=>{if(performance.now()-answered>350){pin();end()}});
     else if(answer.following)next.textContent+='  ·  Trail marked';
-    cont.focus({preventScroll:true});
+    focusStory(d,row.children);
   });
   if(s.actions.length)button('Another time',end,true);
   else button('Fold the note',end);
   d.addEventListener('cancel',e=>{e.preventDefault();end()});
   d.addEventListener('close',end,{once:true});
+  d.onkeydown=e=>{e.stopPropagation();arrowChoice(e,row.children)};
   document.body.append(d);
   d.showModal();
+  focusStory(d,row.children);
 }

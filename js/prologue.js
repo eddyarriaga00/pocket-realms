@@ -1,3 +1,4 @@
+import {focusStory,arrowChoice} from './neutral-choice.js';
 // The Long Dive • first visit to Floor 1. All shots use the live plaza and
 // the selected hero. Only small decision keys and a page number go in a save.
 const memories = [
@@ -120,7 +121,7 @@ export function openPrologue({P,ilsa,save,sfx,babble,settings,finish}){
       answers.append(button);
     });
     el('.opPanel').scrollTop=0;
-    (answers.firstChild || next).focus({preventScroll:true});
+    focusStory(dialog,options.length?answers.children:[next]);
     if(ilsa.cutTalk || P.cutTalk)babble(ilsa.cutTalk?270:330);
     else sfx(i===3?'bell':'page');
     record.page=i;save();
@@ -173,6 +174,7 @@ export function openPrologue({P,ilsa,save,sfx,babble,settings,finish}){
       else if(e.code==='ArrowLeft'){e.preventDefault();back();}
       else if(e.code==='ArrowRight'){e.preventDefault();advance();}
       else if(/^Digit[123]$/.test(e.code)){e.preventDefault();answers.children[Number(e.code.at(-1))-1]?.click();}
+      else arrowChoice(e,answers.children);
       e.stopImmediatePropagation();
     }
   };

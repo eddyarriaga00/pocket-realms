@@ -1385,7 +1385,6 @@ body.driving #bRadio{top:calc(356px + env(safe-area-inset-top))}
 .cvOpts button:active{transform:scale(.98);background:color-mix(in srgb,var(--t) 30%,transparent)}
 .cvOpts i{font-style:normal;font-size:17px;width:22px;text-align:center;flex:none}.cvOpts span{flex:1;line-height:1.3}
 .cvOpts em{font-style:normal;font-size:11px;font-weight:700;padding:3px 7px;border-radius:9px;background:rgba(0,0,0,.3);color:var(--t);flex:none}
-#talkBtns .cvGo{background:linear-gradient(135deg,#ff6ad5,#b57aff);color:#fff;border:0}
 
 /* zoom lives on the left edge, mid-screen: clear of the hero portraits and the action button */
 #zoomPill{position:fixed;left:calc(var(--sl,0px) + 8px);top:50%;transform:translateY(-50%);z-index:6;opacity:.8}

@@ -96,6 +96,8 @@ import {trail,restoreStoryCursor,pendingTea,firstNight,canRememberElias,forestSc
 import { drawInterior } from './indoor-map.js';
 import { storage } from './containers.js';
 import { fieldKit, recoveryCount } from './field-kit.js';
+import { placedNearby, holdsItems, spot, repack, unpackFuel, placedBefore } from './camp-kit.js';
+import { arrowChoice } from './neutral-choice.js';
 import { droppable, streetFinds, trailFinds, dropSpot } from './ground-items.js';
 import { objectHit, siteIndex } from './footprints.js';
 import {kitbag} from './kitbag.js';
@@ -740,6 +742,11 @@ for (const type of ['keydown', 'keyup']) addEventListener(type, e => {
 addEventListener('keydown', e => {
   if (document.body.classList.contains('civic-on') || CH.work || CH.mark || chronicleActive || keeperOpen || document.getElementById('findBox')?.open || storyPageActive()) return;
   if (editingControl(e.target)) return;
+  if ($('#talk').classList.contains('open') && !$('#talkBtns').hidden) {
+    const answering=$('#talkBtns').contains(e.target);
+    if (answering && (e.code==='Enter'||e.code==='Space')) { if(e.repeat)e.preventDefault(); return; }
+    if ((cine||answering) && arrowChoice(e,$('#talkBtns').querySelectorAll('button'))) return;
+  }
   // Menu activation and key repeats after blur are not new attack presses.
   if ((e.code==='Space'||e.code==='KeyJ') && (!started||paused||P.dead||e.repeat&&!keys[e.code])) return;
   keys[e.code] = true; unlock();
@@ -1144,11 +1151,16 @@ function quickKit(open){
   if(kitOpen===open)return;
   kitOpen=open;
   kitBar.classList.toggle('open',open);
+  // Gear shows a short weapon strip; open it on the one in hand.
+  const strip=$('#hbW'),held=open&&strip.querySelector('.cur');
+  if(held)strip.scrollLeft=held.offsetLeft-strip.offsetLeft-(strip.clientWidth-held.offsetWidth)/2;
   gearToggle.setAttribute('aria-expanded',String(open));
-  gearToggle.setAttribute('aria-label',open?'Close gear':'Open gear, food, tonics and crafting');
+  gearToggle.setAttribute('aria-label',open?'Close gear':'Open gear, backpack and crafting');
   gearToggle.innerHTML=open?'<span aria-hidden="true">×</span><small>Close</small>':svgI('bag')+'<small>Gear</small>';
 }
 gearToggle.innerHTML=svgI('bag')+'<small>Gear</small>';
+$('#bBag').innerHTML=svgI('bag')+'<small>Bag</small>';
+$('#bBag').addEventListener('click',openBackpack);
 function canUseKit(){
   return started&&!paused&&!P.dead&&inTale()&&!playingElias()&&!CH.cottageWalk&&!CH.stepWalk&&!rivals.fighting&&!sceneHandsBusy()&&!overlayOpen();
 }
@@ -5346,6 +5358,22 @@ function beginKit(id){
   toggleBag(false);phoneBack=false;
   kitPlan=id;toggleBuild(true);
 }
+function pickupSpots(){
+  return childActive()||onForestPath()||boss||!campReady()?[]:placedNearby(P,fires,walls,bed);
+}
+function pickUpKit(id,at){
+  const hit=pickupSpots().find(h=>h.id===id&&spot(h.o)===at);
+  if(!hit||holdsItems(hit.o)){sfx('deny');renderBag();return;}
+  repack(P.stats,id,hit.o);
+  if(id==='bed')bed=null;
+  else if(id==='fire')fires.splice(fires.indexOf(hit.o),1);
+  else{
+    walls.splice(walls.indexOf(hit.o),1);roomsDirty=true;
+    if(chestOpen===hit.o)closeChest();
+  }
+  qtT=0;sfx('ui');renderBag();save();
+  toast(kitName(id)+' packed');
+}
 function campTarget(t){
   const no=msg=>{buildWhy=msg;return null};
   if(!campReady() || !packed(kitPlan))return no('Stand outdoors on foot');
@@ -5367,15 +5395,18 @@ function confirmKit(){
   if(!t){toast(buildWhy);sfx('deny');return;}
   const {x,y}=t;
   if(id==='fire'){
-    const f={x,y,type:'fire',r:5,solid:true,fuel:100};
-    if(fires.length>=4){const old=fires.shift();old.gone=true;old.solid=false;}
+    const f={x,y,type:'fire',r:5,solid:true,fuel:unpackFuel(P.stats)};
+    if(fires.length>=4)repack(P.stats,'fire',fires.shift(),true);
     fires.push(f);world.add(f);
   }else if(id==='bed'){
     if(bed && !bed.gone){bed.gone=true;pack('bed');}
     bed={x,y,type:'bed',solid:false,r:0};world.add(bed);
   }else{
-    mkPiece(x,y,id).pop=.2;P.stats.walls++;
-    if(P.stats.lostForest?.college&&P.stats.lostForest.mode!=='hardcore')skillUp('build');
+    mkPiece(x,y,id).pop=.2;
+    if(!placedBefore(P.stats,id)){
+      P.stats.walls++;
+      if(P.stats.lostForest?.college&&P.stats.lostForest.mode!=='hardcore')skillUp('build');
+    }
   }
   pack(id,-1);
   if(id==='floor'&&packed(id)>0){
@@ -5473,7 +5504,7 @@ function renderBuild() { // three groups of pieces, with Remove always at the en
 function setGroup(g) { buildGroup = g; setPiece(GROUPS.find(x => x[0] === g)[2][0]); }
 let kitMessage,kitButton;
 function kitHint(ok=buildOk()){
-  const hint=ok?(kitPlan==='fire' && fires.length>=4?'Replaces oldest fire':kitPlan==='bed' && bed && !bed.gone?'Old bedroll returns to bag':targetTile?'Spot selected · drag to look':'Tap the ground to aim'):buildWhy;
+  const hint=ok?(kitPlan==='fire' && fires.length>=4?'Oldest fire returns to bag':kitPlan==='bed' && bed && !bed.gone?'Old bedroll returns to bag':targetTile?'Spot selected · drag to look':'Tap the ground to aim'):buildWhy;
   const node=kitMessage;
   if(node.textContent!==hint)node.textContent=hint;
   const btn=kitButton;
@@ -7458,7 +7489,10 @@ function cineShow() { // the current page, typed out
   }
   $('#talk').classList.toggle('margin', c.margin); $('#talkText').textContent = tx.slice(0, Math.floor(c.k));
   $('#talkText').classList.toggle('more', c.k >= tx.length && !last); $('#talkQuest').hidden = !last || c.k < tx.length || c.margin; $('#talkBtns').hidden = !last || c.k < tx.length;
+  if($('#talkBtns').hidden)blurTalk();
 }
+// An answer picked before must not still be selected when the choices return.
+function blurTalk(){ if($('#talk').contains(document.activeElement))document.activeElement.blur(); }
 function cineTick(dt) {
   if (!cine) return; const tx = cine.margin ? cine.q.sys : cine.pages[cine.i]; if (cine.k >= tx.length) return;
   const was = Math.floor(cine.k); cine.k = Math.min(tx.length, cine.k + dt * (cine.margin ? 34 : 52)); if (Math.floor(cine.k) !== was) { if (was % 9 === 0 && !cine.margin) babble(VOICE[cine.n.id] || 300, 1); cineShow(); }
@@ -7502,7 +7536,7 @@ function openTalk(n, trade = false) {
 // The welcome scene can start across the square. Preserve the greeting
 // through tab changes until the player leaves the spot or closes it.
 let greetingOrigin=null;
-function closeTalk() { greetingOrigin=null; talkNpc = null; $('#talk').classList.remove('open', 'margin'); $('#talkQuest').hidden = $('#talkBtns').hidden = false; cineEnd(); }
+function closeTalk() { blurTalk(); greetingOrigin=null; talkNpc = null; $('#talk').classList.remove('open', 'margin'); $('#talkQuest').hidden = $('#talkBtns').hidden = false; cineEnd(); }
 let talkKey = '', shopOn = false, tradePage = 'buy';
 function drawTalkFace(n) {
   const extra = npcX(n);
@@ -7523,11 +7557,11 @@ function renderTalk() {
   $('#talkQuest').innerHTML = q ? `<b>${st === 'ready' ? '✓' : q.ch ? '★' : '◆'} ${q.ch ? assignmentLabel(q) + ' · ' : ''}${q.title}</b><span>${requestHint(q)}${q.ask ? '' : ` <em>·&nbsp;${p}/${q.n}</em>`}</span><small>Reward: +${q.xp} XP · ${tradeMoney(Math.round(q.xp / 5))}${exploringEclipse()||P.stats.lostForest?.college?' · +10 local standing':''}${q.gift.map(([k, v]) => ` · <img src="${ICON_URL[k]}" alt="">${v} ${ITEM_NAMES[k]}`).join('')}</small>` : '';
   $('#talkQuest').className = q ? st : 'hide';
   if(q?.id==='s1'&&st==='offer'&&P.stats.lostForest?.college){
-    $('#talkBtns').innerHTML='<button data-talk="accept" data-entry="lamp" class="go">Forest lamp</button><button data-talk="accept" data-entry="well" class="go">Ward well</button><button data-talk="bye">Not now</button>';
+    $('#talkBtns').innerHTML='<button data-talk="accept" data-entry="lamp">Forest lamp</button><button data-talk="accept" data-entry="well">Ward well</button><button data-talk="bye">Not now</button>';
   }else if(q?.id==='s6'&&st==='ready'&&P.stats.lostForest?.college){
-    $('#talkBtns').innerHTML='<button data-talk="done" data-sign="name" class="go">Carve my name</button><button data-talk="done" data-sign="moon" class="go">Cut a crescent</button>';
-  }else if (q?.choice && st === 'ready') { $('#talkBtns').innerHTML = '<button data-talk="endA" class="go">Step through</button><button data-talk="endB" class="go">Hold the door</button><button data-talk="bye">Decide later</button>'; }
-  else $('#talkBtns').innerHTML = st === 'offer' ? '<button data-talk="accept" class="go">Accept</button><button data-talk="bye">Not now</button>' : st === 'ready' ? '<button data-talk="done" class="go">Complete quest</button>' : '<button data-talk="bye">Goodbye</button>';
+    $('#talkBtns').innerHTML='<button data-talk="done" data-sign="name">Carve my name</button><button data-talk="done" data-sign="moon">Cut a crescent</button>';
+  }else if (q?.choice && st === 'ready') { $('#talkBtns').innerHTML = '<button data-talk="endA">Step through</button><button data-talk="endB">Hold the door</button><button data-talk="bye">Decide later</button>'; }
+  else $('#talkBtns').innerHTML = st === 'offer' ? '<button data-talk="accept">Accept</button><button data-talk="bye">Not now</button>' : st === 'ready' ? '<button data-talk="done">Complete quest</button>' : '<button data-talk="bye">Goodbye</button>';
   const other = q?.ch ? sideQuest(n) : mainFor(n);
   const actions = $('#talkBtns');
   actions.dataset.quest = q?.id || '';
@@ -7565,7 +7599,7 @@ function renderTalk() {
   }
   if (BOND && (!cine || !other)) $('#talkBtns').insertAdjacentHTML('afterbegin', '<button data-talk="social">💗 Socialize</button>');
   if (!inTale() && (!cine || !other) && echoReply(n.id, P.stats.echoEnd)) $('#talkBtns').insertAdjacentHTML('beforeend', '<button data-talk="echo">♫ Ask about Yui</button>');
-  if (CV && (!cine || !other)) $('#talkBtns').insertAdjacentHTML('afterbegin', '<button data-talk="convo" class="cvGo">💬 Talk</button>');
+  if (CV && (!cine || !other)) $('#talkBtns').insertAdjacentHTML('afterbegin', '<button data-talk="convo">💬 Talk</button>');
   if (cine) cineShow();
 }
 /* ---------- standing with the camp: earned by helping, spent on nothing. Each rank knocks 5% off shop prices ---------- */
@@ -7781,7 +7815,7 @@ $('#talk').addEventListener('click', e => {
       $('#talkText').textContent = x.ask[n.id];
       $('#talkQuest').className = 'busy';
       $('#talkQuest').innerHTML = `<b>${x.title}</b><span>${requestHint(x)}</span>`;
-      $('#talkBtns').innerHTML = '<button data-talk="back">Back</button><button data-talk="bye" class="go">Goodbye</button>';
+      $('#talkBtns').innerHTML = '<button data-talk="back">Back</button><button data-talk="bye">Goodbye</button>';
       if(x.id==='s40'&&P.stats.lostForest?.college&&guidedLesson(x)&&cineStart(n,x,'witness'))cineShow();
       jlog(x.title + ' · ' + n.name + ' — ' + x.ask[n.id], 'q');
       qtT = 0; renderQuest(); save();
@@ -7901,7 +7935,7 @@ $('#talk').addEventListener('click', e => {
         $('#talkQuest').innerHTML='<small>'+jesc(favor.news)+'</small>';
       }
       $('#talkQuest').className='hide';
-      $('#talkBtns').innerHTML='<button data-talk="echoBack">Back</button><button data-talk="bye" class="go">Goodbye</button>';
+      $('#talkBtns').innerHTML='<button data-talk="echoBack">Back</button><button data-talk="bye">Goodbye</button>';
       const account=P.stats.houseWord?.[n.id];
       if(!account?.gift&&(!account?.took||account.paid)&&(P.inv.coin||0)>=5)
         $('#talkBtns').insertAdjacentHTML('afterbegin','<button data-talk="give">Leave 5 mon for '+houses[n.id][2]+'</button>');
@@ -8238,6 +8272,29 @@ function kitCards(ids){
       <span><b>${kitName(id)} <i>×${packed(id)}</i></b><small>${notes[id]}</small></span>
       <strong>${id==='bandage'?P.hp>=P.maxHp?'Full HP':'Use':'Place'}</strong></button>`).join('')}</section>`;
 }
+function pickupCards(){
+  const list=pickupSpots();
+  if(!list.length)return '';
+  return `<section class="kitShelf"><header>Nearby camp gear</header>${list.map(({id,o})=>{
+    const full=holdsItems(o);
+    return `<button data-pickup="${id}" data-at="${spot(o)}" ${full?'disabled':''}>${img(id)}
+      <span><b>${kitName(id)}</b><small>${full?'Empty it first':id==='fire'?'Fuel '+Math.round(o.fuel)+'%':'Returns to your bag'}</small></span>
+      <strong>Pick up</strong></button>`;
+  }).join('')}</section>`;
+}
+// The backpack stays readable beside a child's pockets. Story locks keep it closed to use.
+function packedList(){
+  const rows=[...kitIds.filter(id=>packed(id)>0).map(id=>[id,kitName(id),packed(id)]),
+    ...ITEMS.filter(k=>P.inv[k]>0).map(k=>[k,ITEM_NAMES[k],P.inv[k]])];
+  return `<div class="sec">Backpack</div>`+(rows.length?
+    `<div class="igrid">${rows.map(([k,name,n])=>`<div class="itile">${img(k)}<span>${name}</span><b>${n}</b></div>`).join('')}</div>`:
+    '<div class="empty-note">Nothing packed yet.</div>');
+}
+function openBackpack(){
+  if(!canUseKit())return;
+  quickKit(false);phoneBack=false;bagView='all';
+  toggleBag(true,'items');
+}
 function toggleBag(open,tab) {
   const b = $('#bag'), on = open ?? !b.classList.contains('open');
   if (on && $('#map').classList.contains('open')) toggleMap(false);
@@ -8375,7 +8432,7 @@ function kidPockets() {
   else rows = [['Cricket jar', 'Empty now. You let them go every morning.', 0], ['Anatomy book', 'His drawings, your thumbprints.', n < CH3_AT + 4], ['Measuring cord', 'Knotted at every pace.', n < CH3_AT + 5], ['Brass bell', n===CH3_AT+6?'From the blanket Elias carried you in.':'Hung above the door. It was on your blanket the night you came.', n < CH3_AT + 6]];
   if(!b.asElias&&wornArmour(P.stats))rows.push(['Field armour',armourSummary()+' while exploring.',false]);
   rows = rows.filter(r => !r[2]);
-  return `<div class="kidPage">${P.stats.lostForest.trapSeen?cordCard():''}<div class="sec">${b.asElias ? 'What Elias carries' : 'In your pockets'}</div><ul class="kidList">${rows.map(r => kidCard(r[0], r[1])).join('')}</ul><p class="kidNote">${b.asElias ? '' : 'A boy’s pockets. The pack comes later.'}</p></div>`;
+  return `<div class="kidPage">${P.stats.lostForest.trapSeen?cordCard():''}<div class="sec">${b.asElias ? 'What Elias carries' : 'In your pockets'}</div><ul class="kidList">${rows.map(r => kidCard(r[0], r[1])).join('')}</ul></div>`;
 }
 const MENU = {
   status() {
@@ -8414,13 +8471,14 @@ const MENU = {
     </div></div>`;
   },
   items() {
-    if (childActive()) return kidPockets();
+    if (childActive()) return kidPockets()+(childBeat()?.asElias?'':packedList());
     const kits=kitIds.filter(id=>packed(id)>0);
     const kinds = ITEMS.filter(k => P.inv[k] > 0).length+kits.length;
     const tabs=selectors('items',bagView,[['all','All'],['held','Held · '+kinds],['kit','Kit'],['food','Food'],['parts','Materials'],['field','Field']]);
     if(bagView==='field')return tabs+fieldPanel.view();
+    const nearby=['all','held','kit'].includes(bagView)?pickupCards():'';
     const kit=cordCard()+kitCards(kits);
-    if(bagView==='kit')return tabs+(kit || '<div class="empty-note">Make a field kit to carry it here.</div>')+
+    if(bagView==='kit')return tabs+nearby+(kit || '<div class="empty-note">Make a field kit to carry it here.</div>')+
       '<button class="kitLink" data-recipe="fire">Craft field supplies <b>›</b></button>';
     const order = ITEMS.filter(k => bagView === 'all' || (bagView === 'held' ? P.inv[k]>0 : bagView === 'food' ? FOOD[k] : RECIPES.some(r=>r.cost[k]))).sort((a, b) => ((P.inv[b] || 0) > 0) - ((P.inv[a] || 0) > 0));
     if (!order.includes(itemSel)) itemSel = order[0] || null;
@@ -8436,7 +8494,7 @@ const MENU = {
       <div class="uses">${n && droppable.has(itemSel)?`<button class="placeItem" data-placeitem="${itemSel}">Drop one</button><button data-field="star/${itemSel}" aria-pressed="${!!P.stats.fieldNotes?.stars?.[itemSel]}">${P.stats.fieldNotes?.stars?.[itemSel]?'★ Starred':'☆ Star'}</button>`:''}${gatherTypes.includes(itemSel)?`<button data-findmat="${itemSel}">⌖ Find nearby</button>`:''}${uses.map(r=>`<button data-recipe="${r.id}">${r.name} ›</button>`).join('')}</div>`;
     }
     const tl = P.stats.trinkets || [], tr = tl.map((t, i) => `<div class="trk box ${P.stats.wornI === i ? 'on' : ''}" style="--rc:${RARITY[t.r][1]}"><div><b>${esc(t.n)}</b><small>${RARITY[t.r][0]} · ${TRINKETS[t.s][3](t.v)}</small>${(() => { const w = tl[P.stats.wornI]; if (!w || P.stats.wornI === i) return ''; if (w.s === t.s) { const d = Math.round((t.v - w.v) * 10) / 10, u = TRINKETS[t.s][3](1).includes('%') ? '%' : ''; return `<small class="cmp ${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${d > 0 ? `▲ ${d}${u} better than what you wear` : d < 0 ? `▼ ${-d}${u} worse than what you wear` : '= the same as what you wear'}</small>`; } return `<small class="cmp swap">⇄ instead of ${TRINKETS[w.s][3](w.v)}</small>`; })()}</div><button class="btn" data-wear="${i}">${P.stats.wornI === i ? 'Take off' : 'Wear'}</button><button class="btn" data-offer="${i}">Sell</button></div>`).join('');
-    return `${tabs}${bagView==='all'||bagView==='held'?kit:''}${recipeCard()}${!order.length && kits.length?'':det}<div style="height:8px"></div><div class="igrid">${tiles}</div>${companionCard()}<div class="sec">Trinkets <em>${tl.length}/12 · wear one</em></div>${tr || '<div class="empty-note">No trinkets yet. Rare creatures (marked ★) and bosses always drop one.</div>'}`;
+    return `${tabs}${nearby}${bagView==='all'||bagView==='held'?kit:''}${recipeCard()}${!order.length && kits.length?'':det}<div style="height:8px"></div><div class="igrid">${tiles}</div>${companionCard()}<div class="sec">Trinkets <em>${tl.length}/12 · wear one</em></div>${tr || '<div class="empty-note">No trinkets yet. Rare creatures (marked ★) and bosses always drop one.</div>'}`;
   },
   arts() {
     const slots = P.slots.map((id, i) => { const A = ARTS[id]; return `<div class="lslot box" style="--ac:${A.col}"><em>${i + 1}</em><div class="orb">${ART_ICON[id]}</div><b>${A.name}</b></div>`; }).join('');
@@ -8569,6 +8627,7 @@ $('#tabbody').addEventListener('click', e => {
     return;
   }
   if(d.openkit){bagView='kit';setTab('items');return;}
+  if(d.pickup){pickUpKit(d.pickup,d.at);return;}
   if(d.kit){
     if(!kitIds.includes(d.kit) || !packed(d.kit) || P.dead)return;
     if(d.kit==='bandage'){
@@ -16715,7 +16774,7 @@ function beginJourney() {
       craftShortcut.classList.add('hbq');
       craftShortcut.insertAdjacentHTML('beforeend','<small>Craft</small>');
       gearToggle.setAttribute('aria-controls','hotbar');
-      gearToggle.setAttribute('aria-label','Open gear, food, tonics and crafting');
+      gearToggle.setAttribute('aria-label','Open gear, backpack and crafting');
       $('#bBoard').hidden=true;
       $('#moodChip').hidden=true;
       $('#pcash').setAttribute('aria-label','Mon');

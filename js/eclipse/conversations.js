@@ -4,6 +4,7 @@ import {bond,greeting as recall,invitation} from './arlen-bonds.js';
 import {confidences} from './confidences.js';
 import {realm,response} from './road-watch.js';
 import {voices} from './voices.js';
+import {focusStory,arrowChoice} from '../neutral-choice.js';
 
 const ask=['What stands out?','Who else knows?','And afterwards?','Why tell me?','Does it still matter?'];
 const lead=['This part.','You do now.','Here’s the bit I left out.','Because I want you to know the whole of it.','It does. Listen.'];
@@ -266,6 +267,7 @@ export function openConversation(f,name,greeting,done,checkpoint,house,day){
   d.querySelector('strong').textContent=name;
   d.querySelector('button').onclick=()=>d.close();
   d.onclose=()=>{d.remove();done()};
+  const settle=()=>focusStory(d,d.querySelectorAll('section button'));
   function draw(){
     const {rank,text,options}=view();
     d.querySelector('small').textContent=rank;
@@ -288,9 +290,11 @@ export function openConversation(f,name,greeting,done,checkpoint,house,day){
       };
       return b;
     }));
+    if(d.open)settle();
     d.scrollTop=0;
     d.querySelector('section').scrollTop=0;
     d.querySelector('p').scrollTop=0;
   }
-  draw();document.body.append(d);d.showModal();
+  d.onkeydown=e=>{e.stopPropagation();arrowChoice(e,d.querySelectorAll('section button'))};
+  draw();document.body.append(d);d.showModal();settle();
 }

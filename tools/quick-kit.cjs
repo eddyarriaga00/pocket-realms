@@ -46,6 +46,34 @@ async function enter(p,classic=false){
  await p.waitForSelector(classic?'#hotbar':'#bKit',{state:'visible'});
  await p.waitForTimeout(900);
 }
+// Scroll the weapon strip with the touch handler. Every weapon must be
+// reachable at full size, including the ones beyond the initial three.
+function checkGear(){
+  const strip=document.querySelector('#hbW'),bad=[];
+  const hit=t=>{
+    const r=t.getBoundingClientRect();
+    if(r.width<44||r.height<44||!t.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)))bad.push(t.id||t.dataset.wep);
+  };
+  const bag=document.querySelector('#bBag').getBoundingClientRect(),craft=document.querySelector('#bCraft').getBoundingClientRect();
+  if(Math.abs(bag.x-craft.x)>1||Math.abs(bag.bottom-craft.top)>10)bad.push('Bag position');
+  for(const t of document.querySelectorAll('#hotbar button:not([hidden])')){
+    if(!t.getClientRects().length)continue;
+    if(t.dataset.wep){
+      const a=t.getBoundingClientRect(),b=strip.getBoundingClientRect();
+      const dx=a.left<b.left?a.left-b.left:a.right>b.right?a.right-b.right:0;
+      if(Math.abs(dx)>1){
+        for(const type of ['touchstart','touchmove','touchend']){
+          const e=new Event(type,{bubbles:true,cancelable:true});
+          const touch={identifier:87,clientX:type==='touchstart'?100:100-dx,clientY:b.top+20,target:t};
+          Object.assign(e,{touches:type==='touchend'?[]:[touch],changedTouches:[touch]});
+          strip.dispatchEvent(e);
+        }
+      }
+    }
+    hit(t);
+  }
+  return bad;
+}
 // Touch the former Fists and Gear positions. Follow the real stick handler,
 // including release, with the drawer both open and closed.
 function checkStick(){
@@ -113,10 +141,11 @@ function checkStick(){
      const bad=await p.evaluate(wide=>{
       const box=e=>e.getBoundingClientRect(),shown=e=>box(e).width&&getComputedStyle(e).visibility==='visible'&&+getComputedStyle(e).opacity>0;
       const tiles=[...document.querySelectorAll('#hotbar button')].filter(shown),out=[];
-      if(tiles.length!==(wide?10:0))out.push('tiles '+tiles.length);
+      if(tiles.length!==(wide?11:0))out.push('tiles '+tiles.length);
       for(const t of tiles){
        const r=box(t),id=t.id||t.dataset.wep;
        if(r.width<44||r.height<44)out.push(id+' small '+Math.round(r.width)+'x'+Math.round(r.height));
+       if(t.dataset.wep)continue; // checked by scrolling below
        if(r.left<0||r.right>innerWidth||r.top<0||r.bottom>innerHeight)out.push(id+' offscreen');
        if(!t.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)))out.push(id+' covered');
       }
@@ -138,6 +167,7 @@ function checkStick(){
       return out;
      },wide);
      assert.deepEqual(bad,[],`${mode} ${width}x${height}${lefty?' lefty':''}${wide?' open':''}`);
+     if(wide)assert.deepEqual(await p.evaluate(checkGear),[],mode+" reachable tiles");
      if(process.env.SHOTS)await p.screenshot({path:`${process.env.SHOTS}/${mode}-${width}x${height}${lefty?'-lefty':''}${wide?'-open':''}.png`});
      if(wide)await p.tap('#bKit');
     }
@@ -194,11 +224,8 @@ function checkStick(){
     assert.equal(await story.evaluate(checkStick),'ok');
     await story.tap('#bKit');
     assert.equal(await story.evaluate(checkStick),'ok');
-    assert.equal(await story.locator('#hotbar button:visible').count(),8);
-    assert.deepEqual(await story.evaluate(()=>[...document.querySelectorAll('#hotbar button:not([hidden])')].filter(t=>{
-      const r=t.getBoundingClientRect();
-      return r.width<44||r.height<44||!t.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
-    }).map(t=>t.id||t.dataset.wep)),[],`story ${width}x${height}`);
+    assert.equal(await story.locator('#hotbar button:visible').count(),9);
+    assert.deepEqual(await story.evaluate(checkGear),[],`story ${width}x${height}`);
     await story.tap('#bKit');
   }
   const stock=+await story.textContent('#bTonic em');

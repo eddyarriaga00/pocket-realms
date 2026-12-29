@@ -2,6 +2,7 @@ import {outsideAt,houseFallEnd} from './house-fall.js';
 import {revealSystem} from './private-system.js';
 import {DEEDS} from './deeds.js';
 import {currentInsert,openingMemory,packingView,storyKeydown} from './insert.js';
+import {focusStory} from '../neutral-choice.js';
 import {signal} from './personal-history.js';
 import {deerPath,rockHit,crag} from './ridge.js';
 import {springStep,onSpringStep} from './spring-walk.js';
@@ -884,7 +885,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
             el('footer').replaceChildren();
             button('Tap again',()=>tap(true));
             button('Continue',advance);
-            el('footer button').focus({preventScroll:true});
+            focusStory(d,el('footer').children);
           }
         };
         requestAnimationFrame(answer);
@@ -962,7 +963,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
     el('article').scrollTop=0;
     el('footer').scrollTop=0;
     d.scrollTop=0;
-    const first=el('footer button');
+    const first=el('footer button'),settle=()=>focusStory(d,el('footer').querySelectorAll('button'));
     if(part.id==='farewell'&&state.response&&d.classList.contains('choice')){
       // Skip occupies the same spot as the wick. Wait for the lamp to come
       // into view before accepting a new press, even across a suspended tab.
@@ -974,10 +975,10 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
         if(sceneSeconds(d)<(fade ? .42 : .18))return requestAnimationFrame(enableReplies);
         pressedHere=false;
         for(const b of choices)b.disabled=false;
-        first.focus({preventScroll:true});
+        settle();
       }
       requestAnimationFrame(enableReplies);
-    }else first.focus({preventScroll:true});
+    }else settle();
   }
   // A secondary interaction opens on pointerdown. Mobile WebKit can deliver
   // that same tap's click to the newly opened dialogue, skipping its first
@@ -994,6 +995,8 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
   d.oncancel=e=>e.preventDefault();
   d.onkeydown=storyKeydown;
   document.body.append(d);dialogue=d;draw();d.showModal();
+  // showModal focuses the first button by itself.
+  if(el('footer').childElementCount>1)focusStory(d,el('footer').children);
   // Silent single-shot replies play through or accept a fresh skip.
   // Never advance a question or a different scene after an interruption.
   if(part.seconds&&part.lines.length===1&&!part.choices){

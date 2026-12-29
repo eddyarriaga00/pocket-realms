@@ -358,7 +358,7 @@ label { display: grid; gap: 4px; text-align: left; font-size: 12px; color: var(-
 input { font: 18px var(--sans, system-ui, sans-serif); color: var(--text); background: rgba(0, 0, 0, .4); border: 1px solid var(--edge2); padding: 10px; outline: none; -webkit-user-select: text; user-select: text; }
 input:focus { border-color: var(--storm); box-shadow: 0 0 10px rgba(143, 211, 255, .3); }
 .go { position: relative; font-size: 20px; font-weight: 700; letter-spacing: .14em; background: linear-gradient(180deg, #3f7fc0, #1f4a86); border: 1px solid #bfe6ff; padding: 14px; box-shadow: 0 0 18px rgba(143, 211, 255, .45); clip-path: var(--cut); text-shadow: 0 2px 0 rgba(0, 0, 0, .4); }
-.go:hover { filter: brightness(1.12); } .go:active { transform: translateY(2px); }
+@media (hover:hover) { .go:hover { filter: brightness(1.12); } } .go:active { transform: translateY(2px); }
 .go.alt { background: linear-gradient(180deg, #2e8a4e, #1d5a33); border-color: #b6ffc4; font-size: 15px; }
 .help { text-align: left; font-size: 12px; color: var(--mute); background: var(--glass); border: 1px solid var(--edge2); padding: 0 12px; }
 .help summary { cursor: pointer; padding: 10px 0; color: var(--text); letter-spacing: .08em; list-style: none; }

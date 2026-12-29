@@ -210,7 +210,9 @@ body.r3d #bag .fieldTabs button[aria-pressed=true]{background:rgba(233,227,216,.
 #forestScene aside{font:400 italic 15px/1.4 'EB Garamond',Georgia,serif;color:#d98ab8}
 #forestScene button{border:1px solid rgba(233,227,216,.5);border-radius:0;background:linear-gradient(180deg,rgba(233,227,216,.14),rgba(233,227,216,.05));color:#f3eee4;font:500 14px Cinzel,Georgia,serif;letter-spacing:.2em;text-transform:uppercase}
 #forestScene.choice button{background:rgba(8,7,12,.6);color:#e9e3d8;border-color:rgba(233,227,216,.28);font:400 17px/1.25 'EB Garamond',Georgia,serif;letter-spacing:0;text-transform:none;text-align:left;padding:10px 14px}
-#forestScene.choice button:is(:hover,:active){border-color:#e9e3d8;background:rgba(233,227,216,.1)}
+#forestScene.choice button:active{border-color:#e9e3d8;background:rgba(233,227,216,.1)}
+@media (hover:hover){#forestScene.choice button:hover{border-color:#e9e3d8;background:rgba(233,227,216,.1)}}
+:is(#forestScene,#storyInsert,#opening,#fireside,#roadNote,#betweenBells):focus{outline:none}
 #forestScene button:focus-visible{outline:1px solid #fff;outline-offset:2px}
 #forestScene.inWorld{background:linear-gradient(180deg,rgba(11,10,15,0),rgba(11,10,15,.86) 28%);border:0;box-shadow:none}
 
@@ -358,8 +360,6 @@ body.r3d:is(.forestPath,.eclipseRoam) #btns #bSeal{--y:105px;width:44px!importan
 }
 
 /* 2.75.0 playthrough pass: the last pages still in the older rounded pink look */
-#forestScene.inWorld.choice button:first-child{background:linear-gradient(180deg,rgba(233,227,216,.14),rgba(233,227,216,.05));box-shadow:none;color:#f3eee4}
-#forestScene.inWorld.choice button:first-child{background:rgba(8,7,12,.6);color:#e9e3d8;border-color:rgba(233,227,216,.5)}
 body.r3d #start.on[data-page=creator],body.r3d #start.on[data-page=saves]{--mint:#d98ab8;--pearl:#e9e3d8;--edge:rgba(233,227,216,.2);background:radial-gradient(ellipse at 50% 0%,#221a22 0%,transparent 62%),linear-gradient(#0e0d13,#08070c)}
 #start :is(#creator,#saves) h2{font:500 clamp(22px,6.4vw,28px)/1.15 Cinzel,Georgia,serif;letter-spacing:.1em;text-transform:uppercase;color:#f3eee4}
 #start :is(#creator,#saves) nav button,#start #creator #difficulty{border-radius:0!important;background:rgba(8,7,12,.5)!important;border:1px solid rgba(233,227,216,.28)!important;color:#d9d2c6!important;font:500 11.5px/1 Cinzel,Georgia,serif!important;letter-spacing:.16em!important;text-transform:uppercase;box-shadow:none!important}
@@ -2542,6 +2542,15 @@ body.r3d.forestPath #hud #quest:has(.fieldSignal) {
 @media (pointer:coarse) and (max-width:720px) and (min-aspect-ratio: 61/100) and (max-aspect-ratio: 4/5),
        (pointer:coarse) and (max-height:720px) and (min-aspect-ratio: 5/4) and (max-aspect-ratio: 17/10) {
   :root { --menu-edge:max(var(--sr),min(84px,max(72px,17vmin))) }
+  /* The backpack opens with nearby gear at the top, beside the clock. */
+  body.r3d.storyHud #bag[data-tab="items"] {
+    & #tabbody {padding-right:calc(var(--menu-edge) + 6px);min-width:0}
+    & .fieldTabs {
+      margin-right:0;
+      @media (max-width:410px){display:grid;grid-template-columns:repeat(3,1fr)}
+    }
+    & .mhead {padding-right:calc(var(--menu-edge) + 6px)}
+  }
   /* Keep the status rail clear as the player rotates or scrolls from
      practice into a memory, the Field Guide or the private record. */
   #ecPause.duoColumn:has(.epIn),#ecPause.duoColumn.trailPets,#journal.duoColumn {
@@ -3159,13 +3168,15 @@ body.r3d.storyHud #hud {
   & #hotbar.open {
     zoom:1;left:auto;right:calc(var(--sr) + 10px);bottom:calc(var(--sb) + 12px);
     transform:none;z-index:8;width:208px;max-width:none;padding:6px;box-sizing:border-box;
-    flex-wrap:wrap;justify-content:center;gap:6px;
+    display:grid;grid-template-columns:repeat(4,44px);justify-content:center;gap:6px;
     background:linear-gradient(140deg,rgba(42,34,38,.96),rgba(9,8,13,.94));border:1px solid #bea57970;
     &::before,& .hbsep{display:none}
-    & #hbW{display:contents}
+    & #hbW{display:flex;grid-row:1;grid-column:1/-2;gap:6px;min-width:0;margin:-5px 0 0;padding:5px 0 0;overflow-x:auto;scrollbar-width:none;overscroll-behavior:contain}
+    & #bBag{grid-row:1;grid-column:-2}
+    & #bCraft{grid-row:2;grid-column:-2}
     & button:is(.hbq,.hbi,.hbs){width:44px;height:44px;transform:none;transition:none}
     & .hbq:not([hidden]){
-      order:2;display:grid;flex:1 0 44px;grid-template-rows:27px 13px;place-items:center;
+      order:2;display:grid;grid-template-rows:27px 13px;place-items:center;
       border:1px solid #c9ab7977;border-radius:0;color:#f2e1c2;background:linear-gradient(150deg,#2b2426eb,#0c0910f2);
       & svg{width:22px;height:22px}
       & small{font:700 10px/12px var(--caps);letter-spacing:.05em;text-transform:uppercase}
@@ -3174,7 +3185,15 @@ body.r3d.storyHud #hud {
     & .hbs.cur::before{background:#f3d8aa}
     & .hbi{display:grid;margin:0;border-radius:0}
     & .hbi > :is(img,em){transform:none;right:0;bottom:0}
-    @media (max-width:410px){width:158px}
+    @media (max-width:410px){
+      width:158px;grid-template-columns:repeat(3,44px);
+      & #bStow:not([hidden]){grid-column:1/-1;grid-row:3;width:100%;grid-template:1fr / auto auto;place-content:center;gap:6px}
+    }
+    /* With no weapons to switch, keep food and tonic beside Bag and Craft. */
+    &:has(#hbW:empty), &:is(.quietCottage #hotbar){
+      width:108px;grid-template-columns:repeat(2,44px);
+      & #hbW,& #bStow:not([hidden]){display:none}
+    }
   }
   &:is(.lefty #hud) #hotbar.open{left:calc(var(--sl) + 10px);right:auto}
   & .hudTools #bKit {
