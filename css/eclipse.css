@@ -62,14 +62,32 @@ body.r3d:is(.forestPath,.eclipseRoam,.termHud) #zoomPill{background:none;border:
 body.r3d:is(.forestPath,.eclipseRoam,.termHud) #zoomPill :is(#bZoomIn,#bZoomOut,#zoomLv){display:none}
 body.r3d:is(.forestPath,.eclipseRoam,.termHud) #zoomPill #bSight{background:rgba(8,7,12,.6);border:1px solid var(--line);border-radius:0;color:var(--bone);font:500 9px/1 var(--caps);letter-spacing:.07em;text-transform:uppercase;width:44px;height:44px;padding:0}
 
+body.r3d.tale:not(.contrast) #hud {
+  & .hudTools :is(#bPhone,#bFocus),& #zoomPill #bSight {
+    color:#ffe2ae;background:linear-gradient(150deg,#302629e8,#0c0910ed);
+    border-color:#d4ae7088;border-radius:10px;box-shadow:0 2px 6px #0005;
+  }
+  & .hudTools :is(#bPhone,#bFocus):active {border-color:#ffe2ae}
+}
+
 /* ---- the hands: ink discs with a bone rim ---- */
-body.r3d:is(.forestPath,.eclipseRoam,.termHud):not(.contrast) #btns>button:not(#bUse){background:radial-gradient(circle at 50% 35%,rgba(40,36,48,.82),rgba(8,7,12,.86));border:1px solid rgba(233,227,216,.34);box-shadow:0 3px 10px rgba(0,0,0,.55),inset 0 0 0 3px rgba(8,7,12,.5);color:var(--bone);backdrop-filter:none;-webkit-backdrop-filter:none}
+body.r3d:is(.forestPath,.eclipseRoam,.termHud):not(.contrast) #btns>button:not(#bUse){background:radial-gradient(circle at 50% 35%,rgba(40,36,48,.82),rgba(8,7,12,.86));border:1px solid #d4ae7073;box-shadow:0 3px 10px rgba(0,0,0,.55),inset 0 0 0 3px rgba(8,7,12,.5);color:var(--bone);backdrop-filter:none;-webkit-backdrop-filter:none}
 body.r3d:is(.forestPath,.eclipseRoam,.termHud):not(.contrast) #btns #bAtk{border-color:rgba(233,227,216,.6);background:radial-gradient(circle at 50% 35%,rgba(88,24,32,.9),rgba(20,8,12,.92));box-shadow:0 4px 14px rgba(0,0,0,.6),inset 0 0 0 4px rgba(8,7,12,.45),0 0 0 3px rgba(8,7,12,.5)}
 body.r3d:is(.forestPath,.eclipseRoam,.termHud):not(.contrast) #btns>button:not(#bUse):active{filter:brightness(1.35)}
 body.r3d:is(.forestPath,.eclipseRoam,.termHud):not(.contrast) #btns #bSeal{border-color:var(--sc,#ff6a4a);box-shadow:0 0 0 1px var(--sc,#ff6a4a),0 0 14px -4px var(--sc,#ff6a4a),inset 0 0 0 3px rgba(8,7,12,.5)}
 body.r3d:is(.forestPath,.eclipseRoam,.termHud) #bSeal small{font:500 7.5px/1 var(--caps);letter-spacing:.14em;color:var(--bone)}
 body.r3d:is(.forestPath,.eclipseRoam,.termHud) #pad{background:radial-gradient(circle,rgba(8,7,12,.12),rgba(8,7,12,.4));border:1px solid rgba(233,227,216,.22);box-shadow:none}
 body.r3d:is(.forestPath,.eclipseRoam,.termHud) #pad #knob{background:radial-gradient(circle at 50% 35%,rgba(233,227,216,.5),rgba(120,112,104,.5));border:1px solid rgba(233,227,216,.5);box-shadow:0 2px 8px rgba(0,0,0,.5)}
+
+/* Keep the ability colours and cooldown sweep, with a finer ring. */
+body.r3d.tale:not(.contrast) #btns .art:not(.locked)::after {inset:-3px;opacity:.86}
+body.r3d.tale #btns .art em {font-family:var(--book)}
+body.r3d.tale #btns :is(#bSprint,#bRide,#bDash,#bCrouch) small {
+  font:700 9px/1 var(--caps);letter-spacing:.01em;opacity:1;
+}
+/* Held and toggled movement stays lit in brass. */
+body.r3d:is(.forestPath,.eclipseRoam,.termHud):not(.contrast) #hud #btns :is(#bSprint.on,#bCrouch.on,#bRide.on){color:#171016;background:linear-gradient(160deg,#f3dcae,#c49a5c);border-color:#fff1cf;box-shadow:0 0 12px #d4ae7099}
+body.r3d:is(.forestPath,.eclipseRoam,.termHud):not(.contrast) #hud #btns #bCrouch.crawl{box-shadow:inset 0 0 0 3px #171016,0 0 12px #d4ae7099}
 
 /* ---- belt: square slots ---- */
 body:is(.forestPath,.eclipseRoam,.termHud) #hotbar .hbs{border-radius:0;border:1px solid rgba(233,227,216,.3);background:linear-gradient(180deg,rgba(26,23,32,.88),rgba(8,7,12,.9));box-shadow:0 3px 8px rgba(0,0,0,.5)}
@@ -83,11 +101,28 @@ body:is(.forestPath,.eclipseRoam,.termHud) #hotbar #bTonic{border-color:rgba(216
 body:is(.forestPath,.eclipseRoam,.termHud) #hotbar .hbsep{background:var(--line)}
 body:is(.forestPath,.eclipseRoam,.termHud) #hbName b{font:500 12px/1 var(--caps);letter-spacing:.14em;text-transform:uppercase;color:var(--bone)}
 
-/* ---- the prompt ---- */
-body.r3d:is(.forestPath,.eclipseRoam,.termHud):not(.contrast) #btns :is(#bUse.hot,#useMore button){background:linear-gradient(90deg,rgba(8,7,12,.86),rgba(20,17,26,.8));border:1px solid var(--line);border-radius:0;box-shadow:0 4px 14px rgba(0,0,0,.55);color:var(--bone)}
+/* ---- the prompt: one journal slip for every action, in story and roam ---- */
+body.r3d:is(.forestPath,.eclipseRoam,.termHud):not(.contrast) #btns :is(#bUse.hot,#useMore button){background:linear-gradient(90deg,rgba(8,7,12,.9),rgba(24,19,23,.86));border:1px solid #d4ae7099;border-radius:2px;box-shadow:0 4px 14px rgba(0,0,0,.55);color:#f1e3c4}
+/* Override the original glowing action outline while keeping its ready cue. */
+body.r3d.tale:not(.contrast) #btns #bUse.hot {
+  border-color:#edc988!important;
+  box-shadow:0 2px 7px #0008,inset 0 0 0 2px #120f13,inset 0 0 0 3px #d4ae7040!important;
+}
+body.r3d.tale #btns #useMore button b:last-child {grid-row:1/span 2}
+@media (orientation:portrait) and (max-height:760px) {
+  body.r3d:is(.eclipseRoam,.termHud) #btns #useMore button b {grid-row:1/span 2}
+}
 body.r3d:is(.forestPath,.eclipseRoam,.termHud) #btns #bUse b{font:700 12.5px/1.1 var(--caps);letter-spacing:.08em}
-body.r3d:is(.forestPath,.eclipseRoam,.termHud):not(.contrast) #btns #bUse small{font:400 italic 12px/1.1 var(--book);color:var(--ash)}
-body.r3d:is(.forestPath,.eclipseRoam,.termHud):not(.contrast) #btns #bUse .ci{border-radius:0;background:rgba(233,227,216,.1);box-shadow:inset 0 0 0 1px var(--line);color:var(--bone)}
+body.r3d:is(.forestPath,.eclipseRoam,.termHud) #btns #useMore button b{font:700 12px/1.15 var(--caps);letter-spacing:.05em}
+body.r3d:is(.forestPath,.eclipseRoam,.termHud) #btns :is(#bUse small,#useMore button small){font:400 italic 12px/1.12 var(--book)}
+body.r3d:is(.forestPath,.eclipseRoam,.termHud):not(.contrast) #btns :is(#bUse small,#useMore button small){color:#d9c9a8}
+body.r3d:is(.forestPath,.eclipseRoam,.termHud):not(.contrast) #btns :is(#bUse .ci,#useMore button i){border-radius:2px;background:#ead6ac14;box-shadow:inset 0 0 0 1px #d4ae7088;color:#ffdc97;filter:none}
+body.r3d:is(.forestPath,.eclipseRoam,.termHud) #btns :is(#bUse.hot,#useMore button):focus-visible{outline:2px solid #fff;outline-offset:2px}
+body.r3d.tale.contrast #btns :is(#bUse.hot,#useMore button) {
+  background:#08070e;color:white;border-radius:2px;border-color:#fff!important;box-shadow:none!important;
+  & :is(i,.ci) {background:white;color:#100d14;border-radius:2px}
+  & small {color:white}
+}
 
 /* ---- words on screen ---- */
 body.forestPath #toast{background:linear-gradient(90deg,rgba(8,7,12,0),rgba(8,7,12,.8) 18%,rgba(8,7,12,.8) 82%,rgba(8,7,12,0));border:0;border-radius:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;color:var(--bone);font:400 15px/1.3 var(--book);padding:7px 34px;text-shadow:0 1px 2px #000}
@@ -269,10 +304,6 @@ body.r3d.forestPath .subbars{display:flex;gap:12px}
 body.r3d.forestPath .subbars .bar{display:flex;flex:none;gap:5px}
 body.r3d.forestPath .subbars .bar span{flex:none}
 body.r3d.forestPath .subbars .bar>div{flex:none;width:34px}
-body.r3d.forestPath #btns #useMore button{border-radius:0;background:linear-gradient(90deg,rgba(8,7,12,.86),rgba(20,17,26,.8));border:1px solid var(--line)}
-body.r3d.forestPath:not(.contrast) #btns #useMore i{border-radius:0;background:rgba(233,227,216,.1);box-shadow:inset 0 0 0 1px var(--line);color:var(--bone)}
-body.r3d.forestPath #btns #useMore b{font:700 11.5px/1.1 var(--caps);letter-spacing:.08em;color:var(--bone)}
-body.r3d.forestPath:not(.contrast) #btns #useMore small{font:400 italic 12px/1.1 var(--book);color:var(--ash)}
 body.r3d:is(.forestPath,.eclipseRoam) #btns #bSeal{--y:105px;width:44px!important;height:44px!important}
 /* the dark closes in when the child strays from Elias's lantern */
 #ecDark{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity 1.2s ease;background:radial-gradient(ellipse 85% 60% at 50% 55%,rgba(5,4,10,0) 0%,rgba(5,4,10,0) 22%,rgba(5,4,10,.6) 62%,rgba(5,4,10,.95) 100%)}
@@ -2019,11 +2050,9 @@ body.r3d.termHud #hud {
     & em{bottom:0;right:0;border-radius:2px;font:700 10px/15px var(--caps);background:var(--ink);color:var(--bone)}
   }
   & #hotbar #bTonic{border-color:#994448}
-  & #btns #useMore button b{font:700 12px/1.15 var(--caps);white-space:normal;overflow-wrap:anywhere}
-  & #btns #useMore button small{font:italic 12px/1.1 var(--book);color:var(--ash)}
+  & #btns #useMore button b{white-space:normal;overflow-wrap:anywhere}
 }
 body.r3d.termHud:not(.contrast) #hud {
-  & #btns #useMore button i{border-radius:0;background:#e9e3d81a;box-shadow:inset 0 0 0 1px var(--line);color:var(--bone)}
   & #noticeStack > :is(#toast,#banner){background:#0a090eda;border:0;border-left:1px solid var(--ash);border-radius:0}
 }
 @media (pointer:coarse) and (orientation:landscape){

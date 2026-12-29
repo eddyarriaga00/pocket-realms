@@ -132,7 +132,7 @@ export function thought(id, seed, time, nightTime, wanted, stats, raining, wound
   return lines[(beat + seed) % lines.length];
 }
 
-export function drawThoughts({ P, T, ux, DPR, occupiedTags, npcs, walkers, seen3, inView, toS, hudZone, time, clock, wanted }) {
+export function drawThoughts({ P, T, ux, DPR, occupiedTags, tagBlocked, npcs, walkers, seen3, inView, toS, hudZone, time, clock, wanted }) {
   const { width, height } = ux.canvas;
   let best = 8 * T, pick;
   function consider(x, y, id, seed) {
@@ -151,8 +151,12 @@ export function drawThoughts({ P, T, ux, DPR, occupiedTags, npcs, walkers, seen3
   const txt = streetLine==='Watch it!' ? streetLine : P.car ? ['Hey! I’m walking here!', 'Nice ride!', 'Was that for me?', 'Easy on the horn!', 'You in a hurry?'][seed%5] : streetLine || thought(id, seed, time, clock.night, wanted, P.stats, clock.rain, P.hp < P.maxHp * 0.3);
   ux.save();
   ux.scale(DPR, DPR);
-  ux.font = 'bold 11px system-ui,sans-serif';
-  const w = ux.measureText(txt).width + 20, x = Math.max(w/2 + 4, Math.min(width/DPR - w/2 - 4, sx/DPR));
+  // Eclipse speaks in the field journal's ink and brass; Classic keeps its bright bubbles.
+  const tale = !!P.stats.lostForest?.campaign;
+  const contrast = tale && document.body.classList.contains('contrast');
+  ux.font = tale ? '600 13px "EB Garamond",Georgia,serif' : 'bold 11px system-ui,sans-serif';
+  const w = Math.min(ux.measureText(txt).width + 20, width/DPR - 8);
+  let x = Math.max(w/2 + 4, Math.min(width/DPR - w/2 - 4, sx/DPR));
   let y = cy/DPR;
   // Leave room for the speaker's name and title under the thought bubble.
   for(let i=0;i<(occupiedTags?.length||0);i+=4){
@@ -163,14 +167,38 @@ export function drawThoughts({ P, T, ux, DPR, occupiedTags, npcs, walkers, seen3
       i=-4; // recheck the raised bubble against earlier labels
     }
   }
-  ux.fillStyle = wanted ? '#ffe1ce' : id ? '#c0fff1' : '#ffe4fa';
-  ux.strokeStyle = '#271946'; ux.lineWidth = 1.5;
+  // A name can fit beside the quest where a wider remark cannot. Try the
+  // centre side of the speaker first, keeping the pointer above their head.
+  if (tale && tagBlocked) {
+    const top=(y-12)*DPR, bottom=(y+17)*DPR;
+    if (tagBlocked((x-w/2)*DPR,(x+w/2)*DPR,top,bottom)) {
+      const shift = w*.35;
+      const offset = sx < width/2 ? shift : -shift;
+      x = sx/DPR + offset;
+      if (tagBlocked((x-w/2)*DPR,(x+w/2)*DPR,top,bottom)) {
+        x = sx/DPR - offset;
+        if (tagBlocked((x-w/2)*DPR,(x+w/2)*DPR,top,bottom)) { ux.restore(); return; }
+      }
+    }
+    // Later combat cues should steer around the caption as well.
+    occupiedTags?.push((x-w/2)*DPR,(x+w/2)*DPR,top,bottom);
+  }
+  ux.fillStyle = contrast ? '#000' : tale ? '#100d14ee' : wanted ? '#ffe1ce' : id ? '#c0fff1' : '#ffe4fa';
+  ux.strokeStyle = contrast ? '#fff' : tale ? wanted ? '#d8404a' : '#d4ae70' : '#271946'; ux.lineWidth = tale ? 1 : 1.5;
   ux.beginPath();
-  if (ux.roundRect) ux.roundRect(x - w/2, y - 11, w, 22, 11);
+  if (ux.roundRect) ux.roundRect(x - w/2, y - 11, w, 22, tale ? 2 : 11);
   else ux.rect(x - w/2, y - 11, w, 22);
   ux.fill(); ux.stroke();
-  for (const r of [3, 1.6]) { ux.beginPath(); ux.arc(sx/DPR + r, y + 24 - r*3, r, 0, Math.PI*2); ux.fill(); ux.stroke(); }
-  ux.fillStyle = '#21183c'; ux.textAlign = 'center'; ux.textBaseline = 'middle';
-  ux.fillText(txt, x, y);
+  if (tale) {
+    const tip = Math.max(x-w/2+6, Math.min(x+w/2-6, sx/DPR));
+    ux.beginPath();
+    ux.moveTo(tip-4,y+11); ux.lineTo(tip,y+15); ux.lineTo(tip+4,y+11);
+    ux.fill(); ux.stroke();
+  } else {
+    for (const r of [3, 1.6]) { ux.beginPath(); ux.arc(sx/DPR + r, y + 24 - r*3, r, 0, Math.PI*2); ux.fill(); ux.stroke(); }
+  }
+  ux.fillStyle = contrast ? '#fff' : tale ? '#f1e3c4' : '#21183c';
+  ux.textAlign = 'center'; ux.textBaseline = 'middle';
+  ux.fillText(txt, x, y, Math.max(1, w - 20));
   ux.restore();
 }

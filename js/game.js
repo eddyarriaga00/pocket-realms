@@ -10520,7 +10520,7 @@ function draw() {
   if(started)drawLoot(ux,toS,inView);
   const seen3 = e => { const c = r3 && r3.chars && r3.chars.get(e); return !r3?.chars || !!c?.ch.root.visible; }; /* no name floating over someone whose body is not on screen yet */
   if (started && !photoOn && !cine && !P.dead && !boss && !duel && !busyUi() && !bannerOn && (!P.car || P.car.hornTime>0) && !(P.sayT > 0))
-    drawThoughts({ P, T, ux, DPR, occupiedTags, npcs, walkers: r3?.walkers?.(), seen3, inView, toS, hudZone, time, clock, wanted: WANTED.stars });
+    drawThoughts({ P, T, ux, DPR, occupiedTags, tagBlocked, npcs, walkers: r3?.walkers?.(), seen3, inView, toS, hudZone, time, clock, wanted: WANTED.stars });
   if (started) for (const b of bots) if ((b.sayT>0||duel?.bot===b) && inView(b.x, b.y) && seen3(b)) { const [x, y] = toS(b.x, b.y, 22); if (duel && duel.bot === b) { const w = 30 * DPR, h = 3 * DPR, by = y + 4 * DPR; ux.fillStyle = '#0a1220'; ux.fillRect(x - w / 2 - DPR, by - DPR, w + 2 * DPR, h + 2 * DPR); ux.fillStyle = '#48f5d6'; ux.fillRect(x - w / 2, by, w * Math.max(0, duel.hp / duel.max), h); } if (b.sayT > 0) bubble(x, y - 13 * DPR, b.say); }
   for (const [, p] of net.peers) { if (!(p.sayT>0) || !inView(p.rx, p.ry)) continue; const [x, y] = toS(p.rx, p.ry, 22); bubble(x, y - 13 * DPR, p.say); }
   if (!P.dead) { const [x, y] = toS(P.x, P.y, 22); if (!r3) label(x, y, (P.name || 'You') + (P.stats.title ? ' · ' + P.stats.title : ''), '#92f9e7', 10); // in 3D you are the one in the middle: no name tag needed

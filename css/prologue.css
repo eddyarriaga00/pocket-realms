@@ -406,30 +406,9 @@ body.largeText #journal .nightRoute :is(div,small){font-size:17px}
 }
 .jentry .windowPlan{display:block;width:100%;height:auto;margin:.7em auto 0}
 
-/* Hand-stamped brass badges for the opening chapter. The secondary action
-   retains its own symbol and title with larger type or high contrast. */
-body.r3d.forestPath:not(.contrast) #btns :is(#bUse.hot,#useMore button){
-  color:#fcdef1;border:1px solid #cb76ac!important;border-radius:9px;
-  background:linear-gradient(112deg,#392027f7,#1a1822ee 82%);
-  box-shadow:0 3px 10px #110b16a8,inset 0 0 0 2px #22161a,inset 0 0 0 3px #e48fc529!important;
-}
-body.r3d.forestPath:not(.contrast) #btns #useMore button{
-  background:linear-gradient(107deg,#143233f5,#171d27f2);border-color:#87bcad!important;
-}
-body.r3d.forestPath:not(.contrast) #btns #bUse .ci,
-body.r3d.forestPath:not(.contrast) #btns #useMore i{
-  color:#3c2418;background:linear-gradient(140deg,#f9c2e5,#d562ab);
-  box-shadow:inset 0 0 0 2px #64371155,inset 0 0 0 3px #f8b5df88;
-  border-radius:7px;filter:none;
-}
+/* The secondary action retains its own symbol and title with larger type or high contrast. */
 body.r3d.forestPath:not(.contrast) #btns #bUse .ci{width:31px;height:31px}
-body.r3d.forestPath:not(.contrast) #btns #useMore i{
-  color:#102d32;background:linear-gradient(140deg,#e8ffde,#82bcae);
-}
-body.r3d.forestPath:not(.contrast) #btns #bUse small{color:#eaa8d2}
-body.r3d.forestPath:not(.contrast) #btns #useMore small{color:#c5e6e3}
 body.r3d.forestPath #btns #useMore button{min-height:44px}
-body.r3d.forestPath #btns :is(#bUse.hot,#useMore button):focus-visible{outline:2px solid #fff;outline-offset:2px}
 @media (orientation:portrait) and (max-height:760px){
   body.r3d.forestPath:not(.lefty) #btns #useMore{right:4px}
   body.r3d.forestPath.lefty #btns #useMore{left:4px;right:auto}
