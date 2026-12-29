@@ -1072,7 +1072,7 @@ function beltEdges(hb){
   hb.classList.toggle('moreRight',max-x>1);
 }
 function usesFittedBelt(){
-  return document.body.matches('.termHud,.forestPath.hudFocus');
+  return document.body.matches('.termHud');
 }
 function fitBelt(hb){
   if(!usesFittedBelt()||!hb.clientWidth)return;
@@ -10058,12 +10058,12 @@ const occupiedTags=[];
 // The skill row moves when the phone turns or a weapon unlocks. Read its
 // actual layout after resize, never inside the per-character draw loop.
 const trailControls=[];
-let trailObserver,trailNotices,tagLeft,tagScale,tagFocus,tagColumn;
+let trailObserver,trailNotices,tagLeft,tagScale,tagColumn;
 const trailStatus=[];
 const cueBoxes=[],cueEdge=[];
 function watchTrailControls(bout){
   const column=duoColumn(P.stats.lostForest),active=touchUI&&(column||bout);
-  if(trailObserver&&(!active||tagLeft!==SET.lefty||tagScale!==SET.ui||tagFocus!==hudFocused||tagColumn!==column)){
+  if(trailObserver&&(!active||tagLeft!==SET.lefty||tagScale!==SET.ui||tagColumn!==column)){
     trailObserver.disconnect();
     trailNotices?.();
     trailObserver=trailNotices=null;
@@ -10072,7 +10072,6 @@ function watchTrailControls(bout){
   if(!active||trailObserver||!window.ResizeObserver)return;
   tagLeft=SET.lefty;
   tagScale=SET.ui;
-  tagFocus=hudFocused;
   tagColumn=column;
   const controls=document.querySelectorAll('#btns > button,#useMore,#hotbar');
   const buttons=$('#btns');
@@ -10870,9 +10869,9 @@ questCard.addEventListener('click', () => {
   if(showLesson)$('#jBody').scrollTop=0;
 });
 const focusButton=$('#bFocus');
-let hudFocused=false;
+let hudDimmed=false;
 // Household speech lives on the room clock. A line survives a pause, a
-// rotation or hiding the controls, and never folds with the quest hint.
+// rotation or dimming the HUD, and never folds with the quest hint.
 const hearthVoice=document.createElement('div');
 hearthVoice.id='hearthVoice';
 hearthVoice.setAttribute('role','status');
@@ -10899,18 +10898,17 @@ function renderHearthVoice(house){
   hudText(hearthName,voice.speaker);
   hudText(hearthLine,voice.text);
 }
-function focusHud(active){
-  hudFocused=active;
-  document.body.classList.toggle('hudFocus',active);
+function dimHud(active){
+  hudDimmed=active;
+  document.body.classList.toggle('hudDim',active);
   focusButton.setAttribute('aria-pressed',String(active));
-  focusButton.title=active?'Show HUD':'Hide HUD';
-  focusButton.setAttribute('aria-label',focusButton.title);
+  focusButton.title=active?'Full HUD':'Dim HUD';
 }
-try{focusHud(localStorage.getItem('pocketrealms.focusHud')==='1');}catch{}
+// The saved key predates dimming; keep it so the preference carries over.
+try{dimHud(localStorage.getItem('pocketrealms.focusHud')==='1');}catch{}
 focusButton.addEventListener('click',()=>{
-  const active=!hudFocused;
-  focusHud(active);renderHearthVoice(ROOM.house);
-  if(!active)paintVitals();
+  const active=!hudDimmed;
+  dimHud(active);
   try{localStorage.setItem('pocketrealms.focusHud',active?'1':'0');}catch{}
 });
 $('#bPhone').addEventListener('click', () => { phoneOpen() ? closePhone() : openPhone(); });
@@ -11224,7 +11222,6 @@ function paintSurvivalBar(bar,value){
   bar._tenths=tenths;
   bar.style.width=tenths/10+'%';
 }
-// Focus hides #pframe. Its paint caches stay stale until reveal calls this.
 function paintVitals(){
   const hr = Math.max(0, P.hp / P.maxHp), hb = hudNodes.hpBar;
   // Tenths of a percent; a living hero never reads empty, nor a hurt one full. Over-cap stays exact.
@@ -11274,7 +11271,7 @@ function hud(dt) {
   FAUNA.tick(dt); CIVIC.tick(dt);
   if (city) { WANTED.tick(dt); WATCH.tick(dt); WANTED.hud($('#wanted')); }
   const hr = Math.max(0, P.hp / P.maxHp);
-  if(!hudFocused)paintVitals();
+  paintVitals();
   { const ba = hudNodes.bAtk, melee = !!curW().melee && !rivals.fighting, ctr = melee && !!BRAWL.threat(), fin = melee && !ctr && !!BRAWL.finisherTarget();
     if(ba._sparring!==rivals.fighting){
       ba._sparring=rivals.fighting;
@@ -17998,7 +17995,7 @@ function runFrame(now) {
       if(onForestPath()&&!ROOM.inside)keepToForest();
       if(P.stats.lostForest.step===3||P.stats.lostForest.step===7)forestTick();
     }
-    if (!hudFocused && now >= miniAt) { drawMini(); miniAt = now + (SET.saver ? 65 : 32); }
+    if (now >= miniAt) { drawMini(); miniAt = now + (SET.saver ? 65 : 32); }
   } else { time += frame; net.tick(frame); }
   if (BOOT.holding && !qualityDirty) return;
   framePhase='scene';

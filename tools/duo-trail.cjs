@@ -23,8 +23,8 @@ function measure(quiet){
     }
     boxes.push([id,b]);
   }
-  const focus=document.body.classList.contains('hudFocus'),names=boxes.map(([id])=>id);
-  if(!names.includes('quest')||names.includes('mini')===focus||names.includes('pframe')!==(!focus&&!quiet))issues.push('HUD visibility');
+  const focus=document.body.classList.contains('hudDim'),names=boxes.map(([id])=>id);
+  if(!names.includes('quest')||!names.includes('mini')||names.includes('pframe')===quiet||getComputedStyle(document.querySelector('#quest')).opacity!==(focus?'0.6':'1'))issues.push('HUD visibility');
   if(document.body.classList.contains('quietHud')!==quiet)issues.push('unexpected quietHud');
   // The idle Eat placeholder can still be fading, but cannot receive taps.
   const actions=[...hud.querySelectorAll('#btns button:not(#bUse.idle)')]

@@ -108,7 +108,7 @@ const assert=require('node:assert/strict');
  await p.reload();await p.waitForSelector('#start.ready');await p.tap('#tapGo');
  await p.waitForFunction(()=>window.__r3?.perf && JSON.parse(render_game_to_text()).started);
  assert.deepEqual(await p.evaluate(()=>__game.P.stats.campKit),saved);
- assert.equal(await p.isVisible('body.hudFocus'),true);
+ assert.equal(await p.isVisible('body.hudDim'),true);
  await p.tap('#bFocus');
  assert.equal(await p.isVisible('#quest'),true);
  assert.deepEqual(errors,[]);

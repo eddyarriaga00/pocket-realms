@@ -124,7 +124,7 @@ const cut=(src,from,to)=>{const a=src.indexOf(from),b=src.indexOf(to,a);assert.o
 const game=read('game.js'),world=read('r3d/world3d.js'),forest=read('r3d/forest.js');
 
 const CH={},P={},ctx={CH,P,T:16,faceAngle:a=>a,r3:{lampPos:()=>({x:440,y:210,h:3})},
-  innerWidth:400,gameHeight:700,hudFocused:false,SET:{},clamp:(n,a,b)=>Math.min(b,Math.max(a,n)),
+  innerWidth:400,gameHeight:700,SET:{},clamp:(n,a,b)=>Math.min(b,Math.max(a,n)),
   trailSeconds:()=>0,jarRhythm:[],cineShot:()=>({yaw:.55}),sfx(){}};
 runInNewContext(cut(game,'function firstEvening(','globalThis.__lessonSound')+
   cut(game,'function lacePlace(','function childConversation('),ctx);

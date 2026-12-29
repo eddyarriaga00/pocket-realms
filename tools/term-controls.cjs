@@ -164,7 +164,7 @@ const { webkit } = require('playwright'),
             await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())));
             const elems = [
               ...document.querySelectorAll(
-                '#btns>button:not(.idle),#useMore.on,#zoomPill,#bPhone,#bFocus,#bEat,#bTonic,#bBoard,#hbW,#quest,#mini,#pframe,#clock,#subs',
+                '#btns>button:not(.idle),#useMore.on,#zoomPill,#bPhone,#bFocus,#bCraft,#bEat,#bTonic,#bBoard,#hbW,#quest,#mini,#pframe,#clock,#subs',
               ),
             ].filter(
               (e) =>
@@ -259,7 +259,7 @@ const { webkit } = require('playwright'),
           });
           const label = [width, height, left ? 'left' : 'right', focus ? 'focus' : 'full'].join('-');
           if (result.clash.length) failed.push([label, result.clash, result.layout]);
-          assert.equal(result.cls.split(' ').includes('hudFocus'), focus, label);
+          assert.equal(result.cls.split(' ').includes('hudDim'), focus, label);
           assert.ok(
             result.layout.useMore && result.layout.bUse && result.layout.bPhone && result.layout.bFocus,
             label,
@@ -276,7 +276,7 @@ const { webkit } = require('playwright'),
             await p.waitForSelector('#phone.open,#ecPause', { state: 'detached' });
           }
           await p.tap('#bFocus');
-          await p.waitForFunction((f) => document.body.classList.contains('hudFocus') !== f, focus);
+          await p.waitForFunction((f) => document.body.classList.contains('hudDim') !== f, focus);
           count++;
         }
       }

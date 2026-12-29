@@ -57,7 +57,7 @@ for(const [L,frameChild,want] of [[{},null,null],[{},{tea:{}},null],[{morningTea
 const camera=slice("      if(page.scenePart==='stoolWedge'","      if(page.scenePart==='jarSong'");
 function elapsed(wedge,gentle,page={scenePart:'stoolWedge'}){
   return runInNewContext('(function(){'+camera+'}).call(self)',{innerWidth:435,gameHeight:640,self:{gentle},page,CH:{el:{},meal:{wedge}},
-    ROOM:{inside:true,view:()=>({x:0,y:0})},sceneSeconds:p=>p.visibleTime||0,document:{hidden:false},sfx(){},hudFocused:false}).elapsed;
+    ROOM:{inside:true,view:()=>({x:0,y:0})},sceneSeconds:p=>p.visibleTime||0,document:{hidden:false},sfx(){}}).elapsed;
 }
 assert.equal(elapsed('pass',true),1.25);assert.equal(elapsed('pass',true,{scenePart:'stoolWedge',visibleTime:3}),1.25);
 assert.equal(elapsed('pass',false,{scenePart:'stoolWedge',visibleTime:2}),1.44);

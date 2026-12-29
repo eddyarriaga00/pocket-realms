@@ -5,39 +5,12 @@
 }
 
 body.phone-on #bFocus { visibility:hidden }
-/* Keep the real journal target and its live bearing in the same corner
-   for either hand. Story beats still control when the quest is available. */
-body.hudFocus #hud > .tl {
-  left:calc(var(--sl) + 8px);right:auto;top:calc(var(--st) + 8px);
-  width:min(60vw,240px);
-}
-/* During a bout the clock carries the score and the timed strike cue. */
-body.hudFocus #hud > .tl > :not(#quest,#noticeStack,#patrolNotice,#gps,#race,#siteBanner,:where(.eclipseRoam.sparring) #clock),
-body.hudFocus #hud #quest:empty,
-body.hudFocus #hud > #inv,
-body.hudFocus #hud #zoomPill > :not(#bSight),
-body.hudFocus #hud > .tr > :not(.hudTools),
-body.hudFocus :is(#combo,#styleBox,#bPhone .dot) {display:none!important}
-body.hudFocus #hud > #zoomPill {background:none;border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
-body.hudFocus #hud #bSight {opacity:.5}
-body.hudFocus #hud #bSight[aria-pressed=true] {opacity:1}
-body.hudFocus #hud > .tr {
-  inset:auto auto calc(var(--sb) + 6px) calc(var(--sl) + 10px);
-  width:auto;height:auto;pointer-events:none
-}
-body.hudFocus.lefty #hud > .tr {left:auto;right:calc(var(--sr) + 10px)}
-body.hudFocus #hud .hudTools {gap:4px;flex-direction:row}
-body.hudFocus #hud .hudTools button {
-  position:relative;inset:auto;width:44px;height:44px;min-width:44px;min-height:44px;
-  color:white;background:#09081066;border:1px solid #fff6;border-radius:50%
-}
-body.hudFocus #hud :is(.hudTools button,#btns > button:not(#bUse),#hotbar button) {
-  opacity:.36
-}
-body.hudFocus #hud #pad.idle {opacity:min(.2,var(--stick-g,.4))}
-body.hudFocus #hud #pad.on {opacity:.6}
-body.hudFocus #hud #btns :is(#bUse.hot,#useMore button) {opacity:.65}
-body.hudFocus #hud :is(.hudTools,#btns,#hotbar) button:not(.idle):is(:active,:focus-visible,.down) {opacity:1!important}
+/* Dim each game HUD piece, never all of #hud: a full-screen layer is costly on
+   iPhone. Dialogue, menus and the world stay at full strength. */
+body.hudDim #hud > :is(.tl,.tr) > :not(#siteBanner),
+body.hudDim #hud > :is(#bossbar,#inv,#hotbar,#btns) {opacity:.6}
+/* These set or animate their own opacity, which a filter multiplies. */
+body.hudDim :is(#siteBanner,#hbName,#raceGo,#pad,#zoomPill,#combo,#styleBox,#speedo,#bRadio,#radioCard,#drivePads,#skateBox,#styleHud,#rampHud,#supHud,#spireHud,#tthud,#heistHud) {filter:opacity(.6)}
 
 body.kitPlan :is(#btns,#quest,#chat,#party,#heroes,#zoomPill,#hotbar,#inv) { display:none!important }
 @media (pointer:coarse) and (orientation:portrait) {

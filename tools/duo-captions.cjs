@@ -1,4 +1,4 @@
-// Speech text must clear the Duo's top-right status strip, HUD shown or hidden.
+// Speech text must clear the Duo's top-right status strip, HUD at full opacity or dimmed.
 // Game markup over the shipped stylesheets: no server, game state or saves.
 const {webkit}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const root=path.join(__dirname,'..');
@@ -47,8 +47,8 @@ const insets=[{st:0,sl:0,sr:0},{st:24,sl:44,sr:0},{st:24,sl:0,sr:44}];
               return 'subtitle ink covers the Hunter';
             const r=rects.find(r=>r.left<-.5||r.right>innerWidth+.5||(r.top<230&&r.right>innerWidth-guard+.5));
             return r&&'text '+Math.round(r.left)+'..'+Math.round(r.right)+' at y '+Math.round(r.top);
-          },{target,classes:'r3d '+mode+(name==='hunter'?' catching hunterCut':'')+(focus?' hudFocus':'')+(lefty?' lefty':''),ui,inset,guard});
-          if(bad)issues.push([name,width+'x'+height,mode,focus?'hidden':'shown',lefty?'lefty':'','ui '+ui,JSON.stringify(inset),bad].join(' '));
+          },{target,classes:'r3d '+mode+(name==='hunter'?' catching hunterCut':'')+(focus?' hudDim':'')+(lefty?' lefty':''),ui,inset,guard});
+          if(bad)issues.push([name,width+'x'+height,mode,focus?'dim':'full',lefty?'lefty':'','ui '+ui,JSON.stringify(inset),bad].join(' '));
         }
       }
     }

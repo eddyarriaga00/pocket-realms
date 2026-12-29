@@ -113,7 +113,7 @@ const same=(a,b,label)=>{
       for(const focus of [false,true]){
         for(const stop of [.5,2,3.7]){
           const {page,errors}=await open(browser,viewport);
-          await page.evaluate(focus=>document.body.classList.toggle('hudFocus',focus),focus);
+          await page.evaluate(focus=>document.body.classList.toggle('hudDim',focus),focus);
           await page.evaluate(()=>study());
           const last=await page.evaluate(t=>ready(t),stop);
           const first=await page.evaluate(()=>lesson(0));

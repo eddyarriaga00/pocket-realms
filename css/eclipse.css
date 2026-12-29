@@ -295,25 +295,12 @@ body.forestPath #hotbar{gap:8px}
   #hud .tl > #siteBanner i{display:none}
   #hud .tl > #siteBanner b{font-size:13px;letter-spacing:.04em;margin:2px 0}
   #hud .tl > #siteBanner span{font-size:12px;margin-bottom:2px}
-  body.r3d.lefty.hudFocus #hud #noticeStack:has(~ #siteBanner) > #toast.trailNotice:not(.winterNotice){
-    position:static;transform:none;max-width:100%
-  }
   /* Mirroring moves the objective down the right edge, across the toast. */
   body.r3d.lefty #hud #noticeStack > #toast.trailNotice:not(.winterNotice){
     left:30%;max-width:43vw;box-sizing:border-box;top:32%;transform:translate(-50%,-50%)
   }
 }
 #siteBanner.lit b{color:#f1d3e2;letter-spacing:.3em}#siteBanner.lit i{background:linear-gradient(90deg,transparent,rgba(217,138,184,.75),transparent)}
-/* With the left hand on the actions, Focus keeps the bearing on the
-   left. Put the notices on the free side, inside the phone controls. */
-@media (orientation:landscape) and (max-height:480px){
-  body.r3d.lefty.hudFocus #hud .tl:has(> #siteBanner) > :is(#siteBanner,#noticeStack){
-    width:min(210px,calc(34vw / var(--ui,1)));
-    translate:calc(100vw - 78px - var(--sl) - var(--sr) - 100%) 0;
-    /* Keep the lower caption off the hero even at 130% scale. */
-    &#siteBanner {width:clamp(126px,calc((45vw - 78px) / var(--ui,1)),210px)}
-  }
-}
 @media (orientation:portrait) and (max-height:740px), (orientation:landscape) and (max-height:380px){
   /* A watch warning and a new landmark can arrive on the same step. */
   body.r3d.enlargedHud.eclipseRoam #hud .tl:has(> #siteBanner) {
@@ -326,7 +313,7 @@ body.forestPath #hotbar{gap:8px}
 @media (orientation:landscape) and (max-height:380px){
   /* Leave the enlarged touch targets intact. Keep the return column
      stable as individual notices come and go above the crouch button. */
-  body.r3d.enlargedHud.eclipseRoam:not(.hudFocus) #hud.birchTrail > .tl {
+  :root body.r3d.enlargedHud.eclipseRoam #hud.birchTrail > .tl {
     --column-zoom:min(var(--ui),1.06);
     zoom:var(--column-zoom);
     &:has(> #siteBanner) > #noticeStack {
@@ -1501,9 +1488,6 @@ body:is(.eclipseRoam,.termHud) #fieldProgress i:not(:empty){
   .teaLive .cg-foot:has(.mk-hold:not(:only-child)){grid-column:1;grid-row:auto;grid-template-columns:1fr 1.2fr 1.3fr}
   .teaLive .cg-foot .mk-hold:not(:only-child){grid-column:auto;font-size:13px!important}
   .teaLive .cg-foot:has(.mk-hold) button{font-size:15px}
-  /* Captions move above the scene in focus mode. Give both actions the space below it. */
-  body.hudFocus #childGame.teaLive .cg-card:not(:has(.mk-hold)){width:min(340px,100%);grid-template-columns:1fr}
-  body.hudFocus .teaLive .cg-foot:not(:has(.mk-hold)){grid-column:1;grid-row:auto;grid-template-columns:1.25fr 1fr}
 }
 
 /* The player can move, pause or turn back while the line hangs loose. */
@@ -1902,7 +1886,7 @@ main.previewSystem{
 /* Keep the middle of the camera clear when an interaction appears. Anchor
    the bestiary and meditation to the map instead of the moving prompt. */
 @media (pointer:coarse) {
-  body:is(.termHud,.forestPath:where(.hudFocus)) #hotbar #hbW {
+  body.termHud #hotbar #hbW {
     min-width:0;overflow-x:auto;scrollbar-width:none;
     padding:10px 3px 4px;margin:-10px -3px -4px;
     overscroll-behavior:contain;touch-action:pan-x;
@@ -1914,62 +1898,32 @@ main.previewSystem{
     }
     & #bMed{right:calc(var(--sr) + 60px)}
   }
-  body.r3d.termHud:not(.hudFocus,.driving,.gullRock,.building) #hud #btns:not(.notchChoice) #useMore{
+  body.r3d.termHud:not(.driving,.gullRock,.building) #hud #btns:not(.notchChoice) #useMore{
     --room:max(42px,calc(100dvh / var(--uiz,1) - var(--prompt-row) - 309px - var(--st) - var(--sb)));max-height:var(--room);
   }
-  /* Focus used to put both escape buttons underneath the weapon scroller.
-     Reserve the outer column on the movement side for all four utilities. */
-  body.r3d:is(.termHud,.forestPath:where(:not(.beforeSword))).hudFocus {
-    & #hud .hudTools{flex-direction:column}
-    & #hotbar{
-      --reserve:8px;
-      left:calc(var(--sl) + 64px);right:calc(var(--sr) + var(--reserve));
-      width:max-content;max-width:calc(100% - var(--sl) - var(--sr) - var(--reserve) - 64px);
-      margin-inline:auto;transform:none;
-    }
-    &.lefty #hotbar{left:calc(var(--sl) + var(--reserve));right:calc(var(--sr) + 64px)}
-  }
-  body.r3d.termHud.hudFocus {
-    &:not(.driving,.gullRock,.building) #btns :is(#bMed,#bBeast) {
-      inset:auto auto calc(var(--sb) + 104px) calc(var(--sl) + 13px);
-    }
-    &.lefty:not(.driving,.gullRock,.building) #btns :is(#bMed,#bBeast) {
-      left:auto;right:calc(var(--sr) + 13px)
-    }
-    &:not(.driving,.gullRock,.building) #btns #bMed{bottom:calc(var(--sb) + 148px)}
-  }
-}
-@media (pointer:coarse) and (min-width:560px),(pointer:coarse) and (orientation:landscape){
-  body.r3d:is(.termHud,.forestPath).hudFocus #hotbar{--reserve:214px}
 }
 @media (pointer:coarse) and (orientation:portrait) and (max-height:675px){
-  body.r3d.termHud:not(.hudFocus,.driving,.gullRock,.building) #hud #btns:not(.notchChoice) {
+  body.r3d.termHud:not(.driving,.gullRock,.building) #hud #btns:not(.notchChoice) {
     & :is(#bMed,#bBeast){inset:auto auto calc(var(--sb) + 77px) calc(var(--sl) + 8px)}
     & #bMed{bottom:calc(var(--sb) + 121px)}
     & #useMore{--room:max(42px,calc(100dvh - var(--prompt-row) - 263px - var(--st) - var(--sb)));max-height:var(--room)}
   }
-  body.r3d.termHud.lefty:not(.hudFocus,.driving,.gullRock,.building) #hud #btns:not(.notchChoice) :is(#bMed,#bBeast){
+  body.r3d.termHud.lefty:not(.driving,.gullRock,.building) #hud #btns:not(.notchChoice) :is(#bMed,#bBeast){
     left:auto;right:calc(var(--sr) + 8px)
   }
   body.r3d.termHud:not(.driving):not(.gullRock,.building) #btns:not(.notchChoice) #bSeal{--x:188px;--y:9px}
-  body.r3d.termHud.lefty .tl{left:auto;right:calc(var(--sr) + 8px);top:calc(var(--st) + 142px);width:min(41vw,210px)}
-  body.r3d.termHud.lefty .pframe{position:fixed;top:calc(var(--st) + 8px);left:calc(var(--sl) + 8px);width:min(56vw,212px)}
-  body.r3d.termHud.lefty #zoomPill{left:calc(var(--sl) + min(56vw,212px) + 12px);right:auto;top:calc(var(--st) + 8px);transform:none}
-}
-@media (pointer:coarse) and (orientation:landscape) and (max-height:500px){
-  body.r3d:is(.termHud,.forestPath).hudFocus #hotbar{--reserve:306px}
-  body.r3d:is(.termHud,.forestPath).hudFocus #hotbar .hbi{width:38px}
+
 }
 @media (pointer:coarse) and (orientation:landscape) {
-  body.r3d.termHud:not(.hudFocus) {
+  :root body.r3d.termHud {
     & .tr{display:flex;flex-direction:row-reverse;align-items:flex-start}
     & #bPhone{position:relative;inset:auto}
-    & #zoomPill{left:auto;right:calc(var(--sr) + 188px);top:calc(var(--st) + 8px);bottom:auto;transform:none;flex-direction:row}
+    & #zoomPill{left:auto;right:calc(var(--tool-edge) + 98px);top:calc(var(--st) + 62px);bottom:auto;transform:none;flex-direction:row}
     & #zoomLv{display:none}
-    &.lefty .tl{top:calc(var(--st) + 86px)}
+    &.lefty .tl{top:calc(var(--st) + 110px)}
     &:not(.driving,.gullRock,.building) #btns {
-      & #bBeast{top:calc(var(--st) + 11px);right:calc(var(--sr) + 277px)}
-      & #bMed{top:calc(var(--st) + 11px);right:calc(var(--sr) + 320px)}
+      & #bBeast{top:calc(var(--st) + 64px);right:calc(var(--tool-edge) + 187px)}
+      & #bMed{top:calc(var(--st) + 64px);right:calc(var(--tool-edge) + 231px)}
     }
     &:not(.driving,.gullRock,.building) #hud #btns:not(.notchChoice) #useMore{
       --room:max(42px,calc(100dvh - 284px - var(--st) - var(--sb)));max-height:var(--room);
@@ -1977,15 +1931,8 @@ main.previewSystem{
   }
 }
 
-@media (pointer:coarse) and (orientation:landscape) and (max-width:690px){
-  body.r3d.termHud:not(.hudFocus):not(.driving,.gullRock,.building) {
-    & #btns #bBeast{top:calc(var(--st) + 58px);right:calc(var(--sr) + 188px)}
-    & #btns #bMed{top:calc(var(--st) + 58px);right:calc(var(--sr) + 232px)}
-    &.lefty .tl{top:calc(var(--st) + 100px)}
-  }
-}
 @media (pointer:coarse) and (orientation:landscape) and (min-height:501px) {
-  body.r3d.termHud:not(.hudFocus) {
+  :root body.r3d.termHud {
     & .miniwrap{width:70px;height:70px}
     &.lefty .tl{left:auto;right:calc(var(--sr) + 8px)}
     &.lefty .pframe{position:fixed;top:calc(var(--st) + 8px);left:calc(var(--sl) + 8px);width:236px}
@@ -2012,11 +1959,6 @@ main.previewSystem{
     box-sizing:border-box;left:53%;top:calc(var(--st,0px) + 5px);
     width:max-content;max-width:25vw;padding:5px 4px;transform:translateX(-50%);
     line-height:1.2;background:#0a090ee8;overflow-wrap:anywhere
-  }
-  /* In Focus the quest replaces the life bars at the very top. Leave
-     its full width and the compass clear, including mirrored controls. */
-  body.r3d.forestPath.hudFocus #hud #noticeStack > #toast.winterNotice {
-    left:max(53%,calc(var(--sl) + min(60vw,240px) + 16px + 12.5vw));
   }
 }
 #journal.earlyTrail [data-story-road]{min-height:44px;font:500 15px/1.25 var(--caps);box-shadow:none}
@@ -2152,27 +2094,27 @@ body.r3d.termHud:not(.contrast) #hud {
 /* Count only whole weapons in the space left after food, tonic and safe
    areas. Selection lifts the slot without shifting the other touch targets. */
 @media (pointer:coarse){
-  body:is(.termHud,.forestPath:where(.hudFocus)) #hotbar #hbW:not(:empty) {
+  body.termHud #hotbar #hbW:not(:empty) {
     container:gear / inline-size;
     position:relative;box-sizing:border-box;width:calc(var(--gear-count,4)*46px + 2px);
     scroll-padding-inline:3px;
     &:not(.sliding){scroll-snap-type:x mandatory}
   }
-  body:is(.termHud,.forestPath:where(.hudFocus)) #hotbar #hbW:is(.moreLeft,.moreRight) + .hbsep {
+  body.termHud #hotbar #hbW:is(.moreLeft,.moreRight) + .hbsep {
     &::before,&::after{position:absolute;bottom:12px;font:700 20px/1 var(--book);text-shadow:0 1px 3px black;color:#ffdfa7;pointer-events:none}
   }
-  body:is(.termHud,.forestPath:where(.hudFocus)) #hotbar #hbW.moreLeft + .hbsep::before {content:'‹';left:-9px}
-  body:is(.termHud,.forestPath:where(.hudFocus)) #hotbar #hbW.moreRight + .hbsep::after {content:'›';margin-left:-4px}
-  body:is(.termHud,.forestPath:where(.hudFocus)) #hotbar #hbW .hbs {
+  body.termHud #hotbar #hbW.moreLeft + .hbsep::before {content:'‹';left:-9px}
+  body.termHud #hotbar #hbW.moreRight + .hbsep::after {content:'›';margin-left:-4px}
+  body.termHud #hotbar #hbW .hbs {
     --slots:min(6,var(--gear-count,4));
     width:calc((100% + 4px) / var(--slots) - 4px);height:42px;
     scroll-snap-align:start;transition-property:transform,box-shadow,filter;
   }
-  @container gear (width < 248px){body:is(.termHud,.forestPath:where(.hudFocus)) #hotbar #hbW .hbs{--slots:min(5,var(--gear-count,4))}}
-  @container gear (width < 206px){body:is(.termHud,.forestPath:where(.hudFocus)) #hotbar #hbW .hbs{--slots:min(4,var(--gear-count,4))}}
-  @container gear (width < 164px){body:is(.termHud,.forestPath:where(.hudFocus)) #hotbar #hbW .hbs{--slots:min(3,var(--gear-count,4))}}
-  @container gear (width < 122px){body:is(.termHud,.forestPath:where(.hudFocus)) #hotbar #hbW .hbs{--slots:min(2,var(--gear-count,4))}}
-  @container gear (width < 80px){body:is(.termHud,.forestPath:where(.hudFocus)) #hotbar #hbW .hbs{--slots:1}}
+  @container gear (width < 248px){body.termHud #hotbar #hbW .hbs{--slots:min(5,var(--gear-count,4))}}
+  @container gear (width < 206px){body.termHud #hotbar #hbW .hbs{--slots:min(4,var(--gear-count,4))}}
+  @container gear (width < 164px){body.termHud #hotbar #hbW .hbs{--slots:min(3,var(--gear-count,4))}}
+  @container gear (width < 122px){body.termHud #hotbar #hbW .hbs{--slots:min(2,var(--gear-count,4))}}
+  @container gear (width < 80px){body.termHud #hotbar #hbW .hbs{--slots:1}}
 }
 
 /* The register. Keep the last line of testimony with the player's reply. */
@@ -2412,8 +2354,6 @@ body.largeText :is(#start #helpPop,#ecPause .trailHelp) :is(p,summary,td){font-s
 @supports (height:round(down,80px,40px)) {
   @media (pointer:coarse) {
     body.r3d.termHud:not(.driving,.gullRock,.building) #hud #btns:not(.notchChoice) #useMore.on {
-      /* Focus moves the menu tools down, freeing the space above actions. */
-      &:where(.hudFocus *) {--room:max(42px,calc(100dvh / var(--uiz,1) - var(--prompt-row) - 215px - var(--st) - var(--sb)))}
       --row-gap:6px;
       @media (orientation:landscape) and (max-height:500px){--row-gap:2px}
       max-height:calc(round(down,var(--room) + var(--row-gap),40px + var(--row-gap)) - var(--row-gap));
@@ -2499,11 +2439,11 @@ body.r3d.forestPath #hud #quest:has(.fieldSignal) {
   --voice-center:calc(50% + (var(--voice-left) - var(--voice-right)) / 2);
   --voice-width:calc(100% - var(--voice-left) - var(--voice-right));
 }
-/* The full HUD keeps its status cards and map, so speech drops below them
+/* The HUD keeps its status cards and map, so speech drops below them
    when upright and sits between them when there is room to either side. */
-body:not(.hudFocus) {--voice-floor:150px}
+:root body {--voice-floor:150px}
 @media (orientation:landscape) {
-  body:not(.hudFocus) {--voice-floor:0px;--voice-under:0;
+  :root body {--voice-floor:0px;--voice-under:0;
     --voice-left:calc(var(--sl) + min(36vw,230px) + 16px);
     --voice-right:max(var(--menu-edge,0px),calc(var(--sr) + 201px));
   }
@@ -2511,14 +2451,14 @@ body:not(.hudFocus) {--voice-floor:150px}
 /* In short mirrored layouts the quest sits under the map. Give a long
    line the clear space below the vitals, unless stacked actions need it. */
 @media (orientation:landscape) and (max-height:500px) and (max-width:720px) and (pointer:coarse) {
-  body.r3d.lefty:is(.forestPath,.eclipseRoam,.termHud):not(.hudFocus,.scene,.cut,.catching,.marking,.huntCine,.breachFarewell,.cinePage,.inInsert):not(:has(#useMore.on)) {
+  body.r3d.lefty:is(.forestPath,.eclipseRoam,.termHud):not(.scene,.cut,.catching,.marking,.huntCine,.breachFarewell,.cinePage,.inInsert):not(:has(#useMore.on)) {
     --voice-left:calc(var(--sl) + 8px);
     --voice-right:calc(var(--sr) + min(36vw,230px) + 16px);
     --voice-floor:68px;
   }
 }
 /* Directed shots clear the HUD, so both modes share the whole top edge. */
-body:is(.scene,.cut,.catching,.marking,.huntCine,.breachFarewell,.cinePage,.inInsert):not(.hudFocus) {
+:root body:is(.scene,.cut,.catching,.marking,.huntCine,.breachFarewell,.cinePage,.inInsert) {
   --voice-under:0;--voice-floor:0px;--voice-left:var(--voice-edge);
   --voice-right:max(var(--voice-edge),var(--menu-edge,0px));
 }
@@ -2530,18 +2470,11 @@ body:is(.scene,.cut,.catching,.marking,.huntCine,.breachFarewell,.cinePage,.inIn
     & #subs .line {padding-inline:6px}
   }
 }
-@media (orientation:landscape) and (max-height:500px) and (pointer:coarse) {
-  body.hudFocus:has(#useMore.on) {
-    &:not(.lefty) {--voice-right:calc(var(--sr) + 184px)}
-    &.lefty {--voice-left:calc(var(--sl) + 184px)}
-  }
-}
 /* On a wide Duo the mirrored action stack reaches up under the vitals.
    Fold the date and extra hint while keeping the return bearing tappable. */
 @media (orientation:landscape) and (min-height:501px) and (max-height:675px) and (pointer:coarse) {
   body.r3d.eclipseRoam.lefty:has(#useMore.on) {
-    &:not(.hudFocus) #hud .tl :is(#clock,#quest.adaptive #storyHint) {display:none}
-    &.hudFocus {--voice-left:calc(var(--sl) + 184px)}
+    :root & #hud .tl :is(#clock,#quest.adaptive #storyHint) {display:none}
   }
 }
 :root body.largeText {--voice-size:20px}
@@ -2576,18 +2509,15 @@ body:is(.scene,.cut,.catching,.marking,.huntCine,.breachFarewell,.cinePage,.inIn
   & .line b::after {content:none}
 }
 @media (orientation:landscape) and (max-width:750px) {
-  body.r3d:not(.hudFocus,.largeText,.scene,.cut,.catching,.marking,.huntCine,.breachFarewell,.cinePage,.inInsert) #subs .line {
+  body.r3d:not(.largeText,.scene,.cut,.catching,.marking,.huntCine,.breachFarewell,.cinePage,.inInsert) #subs .line {
     padding:3px 6px 6px;font-size:15px;
   }
   /* Use the space between the objective and map for the whole line. */
-  body.r3d:not(.hudFocus) #hud > #hearthVoice {
+  :root body.r3d #hud > #hearthVoice {
     padding:4px 6px 6px;font-size:var(--voice-size);line-height:1.12;
     text-wrap:pretty;overflow-wrap:anywhere;
   }
-  body.r3d:not(.hudFocus,.largeText) #hud > #hearthVoice {font-size:16px}
-  body.r3d.hudFocus:has(#useMore.on) #subs .line {
-    padding-block:3px 5px;
-  }
+  body.r3d:not(.largeText) #hud > #hearthVoice {font-size:16px}
 }
 /* A current reply takes precedence over a passing greeting. */
 :root body:has(#hearthVoice,#fireside[open],#talk.open,#betweenBells[open],#keeperBook[open],#roadRing[open],#childGame) #subs,
@@ -2761,11 +2691,11 @@ body:is(.scene,.cut,.catching,.marking,.huntCine,.breachFarewell,.cinePage,.inIn
   /* Reserve the Duo clock area in every chapter and in free roam. Leave the
      bottom thumb controls in their original positions. Divide offsets by
      the HUD scale because zoom would otherwise multiply them. */
-  body.r3d:is(.forestPath,.eclipseRoam,.termHud):not(.hudFocus) #hud > .tr {
+  :root body.r3d:is(.forestPath,.eclipseRoam,.termHud) #hud > .tr {
     right:calc(max(var(--sr) + 10px,var(--menu-edge)) / var(--ui,1));
   }
   @media (orientation:portrait) {
-    body.r3d:is(.forestPath,.eclipseRoam,.termHud):not(.hudFocus) #hud > .tl {
+    :root body.r3d:is(.forestPath,.eclipseRoam,.termHud) #hud > .tl {
       max-width:calc((100vw - var(--sl) - var(--menu-edge)) / var(--column-zoom,var(--ui,1)) - 111px);
     }
     body.r3d:is(.duoTrail,.duoStorm).enlargedHud:is(.forestPath,.eclipseRoam) #hud .pframe {
@@ -2774,7 +2704,7 @@ body:is(.scene,.cut,.catching,.marking,.huntCine,.breachFarewell,.cinePage,.inIn
     body.r3d:is(.duoTrail,.duoStorm).enlargedHud:is(.forestPath,.eclipseRoam) #hud #clock {flex-wrap:wrap}
     /* Below the map there's room for one more word above Sort. */
     @media (max-height:635px) {
-      body.r3d:is(.duoTrail,.duoStorm):is(.forestPath,.eclipseRoam):not(.hudFocus,.photo,.tuning,.stunt,.bursting,.driving):not(:has(#talk.open)) #hud #noticeStack > #banner.placeDiscovery {
+      body.r3d:is(.duoTrail,.duoStorm):is(.forestPath,.eclipseRoam):not(.photo,.tuning,.stunt,.bursting,.driving):not(:has(#talk.open)) #hud #noticeStack > #banner.placeDiscovery {
         width:58vw;
       }
     }
@@ -2795,7 +2725,7 @@ body:is(.scene,.cut,.catching,.marking,.huntCine,.breachFarewell,.cinePage,.inIn
   @media (orientation:landscape) {
     @media (max-height:450px) and (max-width:690px) {
       /* After moving the map, stop the bells before Focus. */
-      body.r3d:is(.duoTrail,.duoStorm):is(.forestPath,.eclipseRoam):not(.hudFocus) #hud {
+      :root body.r3d:is(.duoTrail,.duoStorm):is(.forestPath,.eclipseRoam) #hud {
         --tool-space:calc(var(--menu-edge) + 186px);
         --feedback-width:max(104px,calc(100vw - var(--tool-space) - 240px));
         & .pframe {max-width:calc(100vw - var(--tool-space) - var(--feedback-width) - var(--sl) - 14px)}
@@ -2808,28 +2738,25 @@ body:is(.scene,.cut,.catching,.marking,.huntCine,.breachFarewell,.cinePage,.inIn
     /* Mirrored, the quest sits under the map. Put new discoveries
        below the vitals instead, clear of the resting stick. */
     @media (max-height:440px) {
-      body.r3d:is(.duoTrail,.duoStorm).lefty:is(.forestPath,.eclipseRoam):not(.hudFocus,.photo,.tuning,.stunt,.bursting,.driving):not(:has(#talk.open)) #hud #noticeStack > #banner.placeDiscovery {
+      body.r3d:is(.duoTrail,.duoStorm).lefty:is(.forestPath,.eclipseRoam):not(.photo,.tuning,.stunt,.bursting,.driving):not(:has(#talk.open)) #hud #noticeStack > #banner.placeDiscovery {
         position:fixed;left:calc(var(--sl) + 8px);right:auto;top:calc(var(--st) + 74px);
         width:min(40vw,212px);
       }
     }
-    @media (max-height:350px) {
-      /* Recover the extra six pixels above the home inset for the stacked tools. */
-      body.r3d:is(.duoTrail,.duoStorm):is(.forestPath,.eclipseRoam).lefty.hudFocus #hud > .tr {bottom:var(--sb)}
-    }
-    body.r3d:is(.duoTrail,.duoStorm):is(.forestPath,.eclipseRoam).lefty:not(.hudFocus) #hud > .tl {
+    :root body.r3d:is(.duoTrail,.duoStorm):is(.forestPath,.eclipseRoam).lefty #hud > .tl {
       right:calc(max(var(--sr) + 8px,var(--menu-edge)) / var(--column-zoom,var(--ui,1)));
     }
     @media (max-height:500px) {
       /* Stay left of the seal when the interface is enlarged. */
-      body.r3d:is(.duoTrail,.duoStorm):is(.forestPath,.eclipseRoam):not(.lefty,.hudFocus) #hud > .tl {
+      body.r3d:is(.duoTrail,.duoStorm):is(.forestPath,.eclipseRoam):not(.lefty) #hud > .tl {
         max-width:calc(100vw / var(--column-zoom,var(--ui,1)) - 284px);
       }
       /* Mirrored, keep the quest under the map and right of the seal. */
-      body.r3d:is(.duoTrail,.duoStorm):is(.forestPath,.eclipseRoam).lefty:not(.hudFocus) #hud > .tl {
-        max-width:calc((100vw - var(--menu-edge)) / var(--column-zoom,var(--ui,1)) - var(--sl) - 276px);
+      :root body.r3d:is(.duoTrail,.duoStorm):is(.forestPath,.eclipseRoam).lefty #hud > .tl {
+        max-width:min(calc((100vw - var(--menu-edge)) / var(--column-zoom,var(--ui,1)) - var(--sl) - 276px),
+          calc((47vw - var(--menu-edge)) / var(--column-zoom,var(--ui,1))));
       }
-      body.r3d:is(.duoTrail,.duoStorm).lefty:is(.forestPath,.eclipseRoam):not(.hudFocus,.scene,.cut,.catching,.marking,.huntCine,.breachFarewell,.cinePage,.inInsert):not(:has(#useMore.on)) {
+      body.r3d:is(.duoTrail,.duoStorm).lefty:is(.forestPath,.eclipseRoam):not(.scene,.cut,.catching,.marking,.huntCine,.breachFarewell,.cinePage,.inInsert):not(:has(#useMore.on)) {
         --voice-right:calc(var(--menu-edge) + min(36vw,230px) + 16px);
       }
     }
@@ -2856,6 +2783,9 @@ body:is(.scene,.cut,.catching,.marking,.huntCine,.breachFarewell,.cinePage,.inIn
     body.r3d:is(.duoTrail,.duoStorm):is(.forestPath,.eclipseRoam) #hud #btns:not(.notchChoice) #useMore.on:has(> button:nth-child(2):last-child) {
       width:max-content;flex-direction:row-reverse;gap:5px;
       & > button {max-width:min(140px,40vw)}
+      @media (orientation:portrait) and (max-width:400px) {
+        & > button {padding-inline:4px;column-gap:4px}
+      }
       &:is(.lefty *) {flex-direction:row}
     }
   }
@@ -2863,7 +2793,7 @@ body:is(.scene,.cut,.catching,.marking,.huntCine,.breachFarewell,.cinePage,.inIn
      and movement stick fixed as speakers start and stop. Mirroring
      puts the quest on the other side, below the map. */
   @media (orientation:landscape) and (max-height:500px) and (max-width:720px) {
-    :root body.r3d:is(.duoTrail,.duoStorm):is(.forestPath,.eclipseRoam):not(.hudFocus,.scene,.cut,.catching,.marking,.huntCine,.breachFarewell,.cinePage,.inInsert) {
+    :root body.r3d:is(.duoTrail,.duoStorm):is(.forestPath,.eclipseRoam):not(.scene,.cut,.catching,.marking,.huntCine,.breachFarewell,.cinePage,.inInsert) {
       /* Keep the hammer on the same row as Focus and Pause above dialogue. */
       & #hud .hudTools #bCraft {right:calc(100% + 5px);top:calc(50% - 22px)}
       &:not(.lefty) {
@@ -2893,10 +2823,10 @@ body:is(.scene,.cut,.catching,.marking,.huntCine,.breachFarewell,.cinePage,.inIn
   @media (orientation:portrait) and (max-height:695px) {
     /* A find and a companion notice can arrive together over Resume.
        Use the space below the map before moving the speaker down. */
-    body.r3d:is(.duoTrail,.duoStorm):is(.forestPath,.eclipseRoam):not(.hudFocus,.scene,.cut,.catching,.marking,.huntCine,.breachFarewell,.cinePage,.inInsert):has(#subs .line) #hud #noticeStack:has(#banner.on) > #toast.on {
+    body.r3d:is(.duoTrail,.duoStorm):is(.forestPath,.eclipseRoam):not(.scene,.cut,.catching,.marking,.huntCine,.breachFarewell,.cinePage,.inInsert):has(#subs .line) #hud #noticeStack:has(#banner.on) > #toast.on {
       padding-block:2px;line-height:1.12;
     }
-    :root body.r3d:is(.duoTrail,.duoStorm):is(.largeText,.enlargedHud):is(.forestPath,.eclipseRoam):not(.hudFocus,.scene,.cut,.catching,.marking,.huntCine,.breachFarewell,.cinePage,.inInsert) #subs {
+    :root body.r3d:is(.duoTrail,.duoStorm):is(.largeText,.enlargedHud):is(.forestPath,.eclipseRoam):not(.scene,.cut,.catching,.marking,.huntCine,.breachFarewell,.cinePage,.inInsert) #subs {
       /* Match the two portrait HUD scales above. The tools can be taller
          than the quest when the objective fits on one line. */
       --voice-scale:min(var(--ui,1),1.15);--voice-floor:220px;
@@ -2911,18 +2841,14 @@ body:is(.scene,.cut,.catching,.marking,.huntCine,.breachFarewell,.cinePage,.inIn
      line so that a reply leaves the nearest action in reach. */
   @media (orientation:landscape) and (max-height:500px) and (max-width:720px),
          (orientation:portrait) and (max-height:625px) {
-    :root body.r3d:is(.duoTrail,.duoStorm):is(.largeText,.enlargedHud):is(.forestPath,.eclipseRoam):not(.hudFocus,.scene,.cut,.catching,.marking,.huntCine,.breachFarewell,.cinePage,.inInsert) #hud > #hearthVoice {
+    :root body.r3d:is(.duoTrail,.duoStorm):is(.largeText,.enlargedHud):is(.forestPath,.eclipseRoam):not(.scene,.cut,.catching,.marking,.huntCine,.breachFarewell,.cinePage,.inInsert) #hud > #hearthVoice {
       padding:1px 3px 3px;text-wrap:pretty;line-height:1.08;
       & b {display:inline;margin-right:5px}
     }
   }
   @media (orientation:landscape) and (max-height:500px) and (max-width:720px) {
     /* Discoveries and nearby voices may arrive together at a return marker. */
-    body.r3d:is(.duoTrail,.duoStorm).hudFocus:is(.forestPath,.eclipseRoam):not(.scene,.cut,.catching,.marking,.huntCine,.breachFarewell,.cinePage,.inInsert):has(#banner.on,#toast.on):not(:has(#useMore.on)) {
-      --voice-left:calc(var(--sl) + min(45vw,286px));--voice-under:0;
-      & #subs .line {padding-inline:6px}
-    }
-    body.r3d:is(.duoTrail,.duoStorm).lefty:is(.forestPath,.eclipseRoam):not(.hudFocus,.photo,.tuning,.stunt,.bursting,.driving):not(:has(#talk.open)):has(#subs .line,#hearthVoice) #hud #noticeStack > #banner.placeDiscovery {
+    body.r3d:is(.duoTrail,.duoStorm).lefty:is(.forestPath,.eclipseRoam):not(.photo,.tuning,.stunt,.bursting,.driving):not(:has(#talk.open)):has(#subs .line,#hearthVoice) #hud #noticeStack > #banner.placeDiscovery {
       position:static;
     }
   }
@@ -2935,15 +2861,16 @@ body:is(.scene,.cut,.catching,.marking,.huntCine,.breachFarewell,.cinePage,.inIn
     }
   }
   @media (orientation:landscape) and (max-height:500px) and (max-width:720px) {
-    :root body.r3d:is(.duoTrail,.duoStorm):is(.forestPath,.eclipseRoam):not(.hudFocus,.scene,.cut,.catching,.marking,.huntCine,.breachFarewell,.cinePage,.inInsert):has(#useMore.on) {
+    :root body.r3d:is(.duoTrail,.duoStorm):is(.forestPath,.eclipseRoam):not(.scene,.cut,.catching,.marking,.huntCine,.breachFarewell,.cinePage,.inInsert):has(#useMore.on) {
       &.lefty {--voice-left:calc(var(--sl) + 154px);--voice-right:calc(var(--menu-edge) + min(39vw,254px) + 8px);--voice-floor:77px}
       &:not(.lefty) {--voice-right:calc(var(--menu-edge) + 138px)}
       & #subs .line {line-height:1.05;padding:0 3px}
       & #subs .line b {display:inline;margin-right:4px}
       @media (max-height:420px) {
         &:has(#useMore.on > button:nth-child(2):last-child) {
-          --voice-left:calc(var(--sl) + 8px);--voice-right:calc(var(--menu-edge) + 90px);--voice-floor:61px;
+          --voice-left:calc(var(--sl) + 8px);--voice-right:calc(var(--menu-edge) + 90px);--voice-floor:70px;
           & #hud #clock {margin-top:calc(54px / var(--column-zoom,var(--ui,1)))}
+          &.quietHud:not(.lefty) #hud #clock {margin-top:calc(98px / var(--column-zoom,var(--ui,1)))}
           &.lefty #hud #clock {margin-top:calc(19px / var(--column-zoom,var(--ui,1)))}
         }
       }
@@ -2959,13 +2886,12 @@ body:is(.scene,.cut,.catching,.marking,.huntCine,.breachFarewell,.cinePage,.inIn
         & b {display:inline;margin-right:4px}
       }
       @media (orientation:portrait) and (min-height:606px) {
-        &:not(.hudFocus) {--voice-floor:163px}
+        :root & {--voice-floor:163px}
       }
       @media (orientation:landscape) {
-        &:not(.hudFocus) #hud #clock {margin-top:calc(54px / var(--column-zoom,var(--ui,1)))}
-        &.lefty:not(.hudFocus) #hud #clock {margin-top:calc(19px / var(--column-zoom,var(--ui,1)))}
-        &.hudFocus {--voice-left:var(--voice-edge);--voice-right:var(--menu-edge)}
-        &:not(.hudFocus) #hud > #hearthVoice {
+        :root & #hud #clock {margin-top:calc(54px / var(--column-zoom,var(--ui,1)))}
+        :root &.lefty #hud #clock {margin-top:calc(19px / var(--column-zoom,var(--ui,1)))}
+        :root & #hud > #hearthVoice {
           --voice-left:calc(var(--sl) + 8px);--voice-right:calc(var(--menu-edge) + 200px);
           --voice-floor:54px;--ui:1;
           @media (min-height:421px) {
@@ -2984,14 +2910,10 @@ body:is(.scene,.cut,.catching,.marking,.huntCine,.breachFarewell,.cinePage,.inIn
   @media (orientation:landscape) and (max-height:500px) and (max-width:720px) {
     /* A second discovery in the mirrored column would reach Crouch.
        Use the gap below Talk while the hand is empty. */
-    body.r3d.lefty:is(.duoTrail,.duoStorm):is(.forestPath,.eclipseRoam).forestPath:not(.hudFocus,.scene,.cut,.catching,.marking,.huntCine,.breachFarewell,.cinePage,.inInsert):has(#subs .line):not(:has(#useMore.on)) #hud #noticeStack:has(#banner.placeDiscovery.on) > #toast.trailNotice:not(.winterNotice) {
+    body.r3d.lefty:is(.duoTrail,.duoStorm):is(.forestPath,.eclipseRoam).forestPath:not(.scene,.cut,.catching,.marking,.huntCine,.breachFarewell,.cinePage,.inInsert):has(#subs .line):not(:has(#useMore.on)) #hud #noticeStack:has(#banner.placeDiscovery.on) > #toast.trailNotice:not(.winterNotice) {
       position:fixed;left:calc(var(--sl) + 8px);top:auto;bottom:calc((var(--sb) + clamp(96px,24vh,106px)) / var(--ui,1));
       max-width:calc(44vw / var(--ui,1));padding:2px 4px;line-height:1.08;
     }
-  }
-  /* Focus keeps the same objective, clear of the status strip at any scale. */
-  body.r3d:is(.duoTrail,.duoStorm).hudFocus:is(.forestPath,.eclipseRoam) #hud > .tl {
-    max-width:calc((100vw - var(--sl) - var(--menu-edge)) / var(--ui,1) - 16px);
   }
   /* Only the narrow portrait cover has a status rail beside the title.
      Keep the same title size and alignment through Touch to begin. */
@@ -3099,7 +3021,7 @@ body.r3d.contrast #hud #noticeStack > #banner.placeDiscovery.on {background:#020
 }
 @media (orientation:landscape) and (pointer:coarse) and (max-width:610px) {
   /* The field message starts after 36vw. Keep the XP meter in its column. */
-  body.r3d.eclipseRoam:not(.lefty,.scene,.cut,.hudFocus) #hud .pframe {max-width:36vw}
+  body.r3d.eclipseRoam:not(.lefty,.scene,.cut) #hud .pframe {max-width:36vw}
 }
 
 /* Roadside letters frame the actual landmark between the page and the reply. */
@@ -3236,21 +3158,80 @@ body.r3d #bag .recipeRow .quickMake,#bag .recipeRow .quickMake {
 #bag .recipeBook .madeNow {display:block;color:#bce6d0;font:600 17px/1.3 var(--book);margin-bottom:6px}
 #bag .recipeBook .bookMats button{flex:auto}
 /* Keep the existing map and quest columns at their original widths. */
-body:not(.hudFocus) #hud .hudTools {position:relative}
-body:not(.hudFocus) #hud .hudTools #bCraft {position:absolute;right:0;top:calc(100% + 5px)}
+:root body #hud .hudTools {position:relative}
+:root body #hud .hudTools #bCraft {position:absolute;right:0;top:calc(100% + 5px)}
 body:is(.cut,.scene,.menu-open,.sleeping,.bursting,.photo,.sparring) #hud .hudTools #bCraft {display:none}
 @media (orientation:portrait) {
-  body:not(.hudFocus) #hud .hudTools #bCraft {right:calc(50% - 22px)}
+  :root body #hud .hudTools #bCraft {right:calc(50% - 22px)}
 }
 /* A third tool extends below the map. Keep ambient lines clear of its hit area. */
 @media (orientation:portrait) {
-  body.r3d:is(.forestPath,.eclipseRoam,.termHud):not(.hudFocus,.scene,.cut,.catching,.marking,.huntCine,.breachFarewell,.cinePage,.inInsert) {
+  body.r3d:is(.forestPath,.eclipseRoam,.termHud):not(.scene,.cut,.catching,.marking,.huntCine,.breachFarewell,.cinePage,.inInsert) {
     --voice-floor:calc(193px * var(--ui,1));
   }
 }
 @media (orientation:landscape) and (max-width:720px) and (pointer:coarse) {
-  body.r3d:is(.forestPath,.eclipseRoam,.termHud):not(.hudFocus,.lefty,.scene,.cut,.catching,.marking,.huntCine,.breachFarewell,.cinePage,.inInsert) {
+  body.r3d:is(.forestPath,.eclipseRoam,.termHud):not(.lefty,.scene,.cut,.catching,.marking,.huntCine,.breachFarewell,.cinePage,.inInsert) {
     --voice-right:calc(max(var(--sr),var(--menu-edge,0px)) + 185px);
     & #subs .line {padding-inline:4px}
+  }
+}
+
+/* On an open Duo, reserve the entire strip of map tools beside ambient speech. */
+@media (orientation:landscape) and (min-width:850px) and (pointer:coarse) {
+  :root body.r3d:is(.forestPath,.eclipseRoam,.termHud):not(.scene,.cut,.catching,.marking,.huntCine,.breachFarewell,.cinePage,.inInsert) {
+    --voice-right:calc(max(var(--sr) + 10px,var(--menu-edge,0px)) + 188px * var(--ui,1));
+    & #subs .line {padding-inline:6px}
+  }
+}
+/* At school the zoom, field guide and meditation buttons share the map
+   corner. Pack them around the map, leaving the camera drag area free. */
+@media (pointer:coarse) {
+  :root body.r3d.termHud #hud {
+    --tool-edge:calc(max(var(--sr) + 10px,var(--menu-edge,0px)) / var(--ui,1));
+    & .hudTools #bCraft {right:calc(100% + 5px);top:calc(50% - 22px)}
+  }
+  @media (orientation:portrait) and (max-height:675px) {
+    :root body.r3d.termHud #hud {
+      & .tl {inset:calc(var(--st) + 8px) auto auto calc(var(--sl) + 8px);
+        width:min(212px,calc(100vw - var(--tool-edge) - var(--sl) - 155px))}
+      @media (max-width:410px) {
+        & .tl {gap:2px}
+        & #clock {letter-spacing:0;gap:2px}
+        & #buffs .buff {padding-inline:3px}
+        & #quest {padding:3px 4px}
+        & #quest b {letter-spacing:.01em;line-height:1.06}
+        &:is(.lefty *) {
+          & #buffs {position:fixed;inset:calc(var(--st) + 142px) var(--tool-edge) auto auto;max-width:142px}
+        }
+      }
+      & .tl .pframe {position:static;width:100%}
+      & #zoomPill {inset:calc(var(--st) + 8px) calc(var(--tool-edge) + 95px) auto auto;transform:none}
+      & #zoomLv {position:absolute;top:50%;transform:translateY(-50%) rotate(90deg);pointer-events:none}
+    }
+  }
+  @media (orientation:landscape) {
+    :root body.r3d.termHud:not(.scene,.cut,.catching,.marking,.huntCine,.breachFarewell,.cinePage,.inInsert) {
+      --voice-floor:110px;
+      --voice-left:calc(var(--sl) + min(36vw,230px) + 20px);
+      --voice-right:max(138px,calc(var(--sr) + 120px),calc(var(--menu-edge,0px) + 88px));
+      & #subs .line {padding:2px 4px;line-height:1.1}
+      & #subs .line b {display:inline;margin-right:4px}
+      &.lefty {
+        --voice-floor:68px;--voice-left:calc(var(--sl) + 8px);
+        --voice-right:calc(max(var(--sr) + 10px,var(--menu-edge,0px)) + 274px);
+      }
+      /* A second prompt can scroll above Ride on short screens. Keep
+         the speaker in the gap between the prompt and the objective. */
+      @media (max-height:400px) {
+        --voice-floor:108px;
+        & #subs .line {padding-block:0;line-height:1.02}
+        & #subs .line b {line-height:1}
+        &.lefty {
+          --voice-floor:108px;--voice-left:calc(var(--sl) + 136px);
+          --voice-right:calc(var(--sr) + min(36vw,230px) + 14px);
+        }
+      }
+    }
   }
 }

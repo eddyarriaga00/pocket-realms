@@ -84,7 +84,7 @@ const { webkit } = require('playwright');
               if (el) {
                 el.classList.remove('locked', 'idle');
                 el.style.setProperty('display', 'grid', 'important');
-                if (!document.body.classList.contains('hudFocus')) el.style.setProperty('opacity', '1', 'important');
+                el.style.setProperty('opacity', '1', 'important');
               }
             }
           const more = document.querySelector('#useMore');
@@ -132,7 +132,7 @@ const { webkit } = require('playwright');
             );
           const pack = [
             ...document.querySelectorAll(
-              '#btns>button,#useMore,#bFocus,#bPhone,#quest,#mini,#pframe,#hotbar,#stick,#subs,#inv',
+              '#btns>button,#useMore,#bCraft,#bFocus,#bPhone,#quest,#mini,#pframe,#hotbar,#stick,#subs,#inv',
             ),
           ]
             .filter((el) => {
@@ -153,25 +153,47 @@ const { webkit } = require('playwright');
               ];
             });
           const clashes = block;
-          if (document.body.classList.contains('hudFocus')) {
-            const quest=document.getElementById('quest'), rect=quest.getBoundingClientRect();
-            if(document.body.classList.contains('forestPath') || quest.textContent.trim()){
-              if(!pack.some(([id])=>id==='quest') || rect.left>64 || rect.top>64 ||
-                quest.scrollWidth>quest.clientWidth+1 ||
-                document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2)?.closest('#quest')!==quest)
-                clashes.push('objective hidden, misplaced or blocked');
-              if(document.body.classList.contains('forestPath') &&
-                !quest.querySelector('.gps')?.getClientRects().length) clashes.push('missing bearing');
-            }else if(rect.height) clashes.push('empty quest');
-            for(const id of ['mini','pframe','clock','bossbar','inv'])
-              if(document.getElementById(id).getClientRects().length) clashes.push(id+' still visible');
-            for(const id of ['bFocus','bPhone','bAtk']) {
-              const el=document.getElementById(id),r=el.getBoundingClientRect();
-              if(r.top<innerHeight/2 || +getComputedStyle(el).opacity>.55 ||
-                document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('button')!==el)
-                clashes.push(id+' not reachable or faded');
+          // Both taps of the dim button: same boxes and hit targets, one 60% step.
+          const probe = () => Object.fromEntries(
+            ['quest','mini','pframe','bCraft','bFocus','bPhone','bAtk','subs'].map((id) => {
+              const el = document.getElementById(id), r = el.getBoundingClientRect();
+              let strength = 1;
+              for (let n = el; n; n = n.parentElement) {
+                const s = getComputedStyle(n), f = s.filter.match(/opacity\(([\d.]+)\)/);
+                strength *= +s.opacity * (f ? +f[1] : 1);
+              }
+              const at = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+              return [id, { box: [r.x, r.y, r.width, r.height].map(Math.round).join(), hit: el.contains(at), strength }];
+            }));
+          const settle = () => new Promise((done) => setTimeout(done, 400));
+          const toggle = document.getElementById('bFocus'), shown = probe();
+          const wasDim = document.body.classList.contains('hudDim');
+          for (const tap of [1, 2]) {
+            toggle.click();
+            // Compare in the same frame, before the quest's reading timer
+            // or a passing speaker can independently change the layout.
+            const now = probe();
+            for (const [id, was] of Object.entries(shown)) {
+              const step = tap === 2 || id === 'subs' ? 1 : wasDim ? 1 / 0.6 : 0.6;
+              if (now[id].box !== was.box || now[id].hit !== was.hit) clashes.push(id + ' moved or blocked on tap ' + tap);
+              if (Math.abs(now[id].strength - was.strength * step) > 0.02) clashes.push(id + ' wrong strength on tap ' + tap);
             }
-          } else if (document.body.classList.contains('eclipseRoam')) {
+            if (innerWidth !== 435) continue;
+            document.body.classList.add('cut');
+            await settle();
+            if (probe().quest.strength) clashes.push('cutscene shows the quest');
+            document.body.classList.remove('cut');
+            await settle();
+          }
+          for (const id of ['bFocus', 'bPhone', 'bAtk'])
+            if (!shown[id].hit) clashes.push(id + ' not reachable');
+          if (document.getElementById('bCraft').getClientRects().length && !shown.bCraft.hit)
+            clashes.push('craft not reachable');
+          const questCard = document.getElementById('quest');
+          if (document.body.classList.contains('forestPath') && !questCard.querySelector('.gps')?.getClientRects().length)
+            clashes.push('missing bearing');
+          if (questCard.scrollWidth > questCard.clientWidth + 1) clashes.push('objective overflows');
+          if (document.body.classList.contains('eclipseRoam')) {
             const meter = document.getElementById('fieldProgress');
             meter.querySelector('i').textContent = '12 hits · B';
             if (
@@ -269,7 +291,7 @@ const { webkit } = require('playwright');
     await p.evaluate(() => {
       __game.P.hp = __game.P.maxHp * 0.2;
     });
-    await p.waitForSelector('#pframe.low',{state:focus?'attached':'visible'});
+    await p.waitForSelector('#pframe.low',{state:'visible'});
     await audit('mirror');
     if(focus){
       await p.tap('#bPhone');

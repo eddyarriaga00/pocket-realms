@@ -35,9 +35,9 @@ const hud={appendChild:el=>el.parentNode=hud};
 const ui={width:382,height:580},SET={lefty:true,ui:1.3},P={stats:{lostForest:{campaign:true,edition:1,step:2}}};
 const world=new Function('document','window','ResizeObserver','MutationObserver','ui','SET','P','$','hearthVoice','hudRoot',
   'const DPR=1,touchUI=true,hearthName={},hearthLine={},ROOM={},hudText=()=>{},occupiedTags=[],trailControls=[],trailStatus=[],cueBoxes=[],cueEdge=[];'+
-  'let hudFocused=false,trailObserver,trailNotices,tagLeft,tagScale,tagFocus,tagColumn;const hudZone=()=>false;'+
+  'let trailObserver,trailNotices,tagLeft,tagScale,tagColumn;const hudZone=()=>false;'+
   ['earlyTrail','duoColumn','watchTrailControls','watchTrailNotices','tagBlocked','overlapsTag','renderHearthVoice'].map(source).join('\n')+
-  'return {watch:watchTrailControls,cues:cueBoxes,blocked:tagBlocked,focus:v=>hudFocused=v,speak:renderHearthVoice}')
+  'return {watch:watchTrailControls,cues:cueBoxes,blocked:tagBlocked,speak:renderHearthVoice}')
   (document,{ResizeObserver,MutationObserver},ResizeObserver,MutationObserver,ui,SET,P,k=>nodes[k],voice,hud);
 
 const tag=()=>world.blocked(120,230,230,260);
@@ -88,8 +88,7 @@ for(const [key,value] of [['ui',1],['lefty',false]]){
 }
 P.stats.lostForest.away=true;banner=node([10,192,190,80]);change();assert.equal(tag(),true,'detour');
 banner=null;change();assert.equal(tag(),false);
-const old=changes;world.focus(true);banner=node([10,192,190,80]);frame();
-assert.equal(old.targets.size,0);assert.equal(tag(),true,'hidden HUD');
+banner=node([10,192,190,80]);change();assert.equal(tag(),true,'caption returns');
 banner=null;change();
 Object.assign(P.stats.lostForest,{step:9,age:12});frame();assert.equal(tag(),false);
 banner=node([10,192,190,80]);change();assert.equal(tag(),true,'age 12 Aozora');

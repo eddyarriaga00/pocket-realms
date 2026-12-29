@@ -25,7 +25,7 @@ assert.equal(parentDepth,1);
 for(const [,selector,body] of css.matchAll(/([^{};]*#siteBanner[^{};,]*)\{([^}]*)\}/g))
   if(/#hud/.test(selector))for(const [,value] of body.matchAll(/(?:^|;)\s*position\s*:\s*([^;]+)/g))
     assert.equal(value.trim(),'static',selector.trim());
-assert.match(css,/body\.r3d\.lefty\.hudFocus #hud #noticeStack:has\(~ #siteBanner\) > #toast\.trailNotice:not\(\.winterNotice\)\{\s*position:static;transform:none;/);
+assert.doesNotMatch(css,/\.hudFocus\b/,'dimming keeps the default notice layout');
 
 // Evaluate the real warning, with its newline both kept and collapsed.
 const call=game.match(/toast\((\(restoring\?'Watch resumed'.*),5300\);/)[1];

@@ -1,4 +1,4 @@
-// Node check: Focus skips the hidden #pframe vitals and reveal syncs them.
+// Node check: dimming the HUD never pauses the live vitals or minimap.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
@@ -9,12 +9,14 @@ const take=(from,to)=>{
   assert(a>=0&&b>a,'missing '+from);
   return src.slice(a,b);
 };
+assert.match(src,/\n  paintVitals\(\);\n/,'the frame loop paints vitals unconditionally');
+const miniLine=src.match(/^.*\bdrawMini\(\); miniAt = .*$/m)[0];
 const ids='hpBar hpNum pframe fpBar stBar foodBar warmBar foodShell warmShell'.split(' ');
 const painter=take('function paintVitals','// Room entry can pause');
 const outside=src.replace(painter,'').replace(/hudNodes\.(food|warm)Shell=.*\n/g,'');
-assert.doesNotMatch(outside,new RegExp(`hudNodes\\.(${ids.join('|')})\\b`),'another writer of a hidden vital');
+assert.doesNotMatch(outside,new RegExp(`hudNodes\\.(${ids.join('|')})\\b`),'another writer of a cached vital');
 
-// A fresh page with the given saved Focus value, run in source order so that
+// A fresh page with the given saved dim value, run in source order so that
 // touching a HUD binding during load throws instead of being swallowed.
 function load(saved){
   let writes=0,toggles=0;
@@ -32,17 +34,18 @@ function load(saved){
   };
   const nodes=Object.fromEntries([...ids,'hurtfx','focus','body'].map(id=>[id,node()]));
   const store={'pocketrealms.focusHud':saved};
-  const env=vm.createContext({nodes,document:{body:nodes.body},ROOM:{},renderHearthVoice(){},time:0,
+  let maps=0;
+  const env=vm.createContext({drawMini:()=>{maps++;},now:0,miniAt:0,SET:{},nodes,document:{body:nodes.body},ROOM:{},renderHearthVoice(){},time:0,
     localStorage:{getItem:k=>store[k],setItem:(k,v)=>{store[k]=v;}},
     P:{hp:100,maxHp:100,rally:0,fp:100,stam:100,food:90,warm:90,hurtFlash:0,dead:false}});
-  const boot=take('function focusHud(','\ntry{focusHud')+
-    take('\ntry{focusHud',"$('#bPhone')").replace(/try\{(focusHud\(.*?\);)\}catch\{\}/,'$1');
+  const boot=take('function dimHud(','\n// The saved key')+
+    take('\ntry{dimHud',"$('#bPhone')").replace(/try\{(dimHud\(.*?\);)\}catch\{\}/,'$1');
   vm.runInContext([
-    'const focusButton=nodes.focus;let hudFocused=false;',
+    'const focusButton=nodes.focus;let hudDimmed=false;',
     boot,
     take('let hudFp = -1','\n'),
     'const hudNodes=nodes;',
-    take('function paintSurvivalBar','// Focus hides #pframe'),
+    take('function paintSurvivalBar','function paintVitals'),
     painter,
   ].join('\n'),env);
   const gate=take('  const hr = Math.max(0, P.hp / P.maxHp);','  { const ba = hudNodes.bAtk');
@@ -52,6 +55,8 @@ function load(saved){
     tick:()=>vm.runInContext('{'+gate+hurt+'}',env),
     click:()=>nodes.focus.click(),
     writes:()=>writes,
+    // One frame of the game loop's minimap line, a second after the last one.
+    redraws:()=>{const before=maps;env.now+=1000;vm.runInContext(miniLine,env);return maps-before;},
     toggles:()=>toggles,
   };
 }
@@ -68,24 +73,25 @@ const hurtShown={text:['20%','30%','20/100','40%','10%','15%','5%'],flags:[false
 const hale={hp:100,rally:0,fp:100,stam:100,food:90,warm:90};
 const haleShown={text:['100%','0%','100/100','100%','100%','90%','90%'],flags:[false,false,false,false,false]};
 
-// Reload with Focus saved on: reveal before any HUD tick.
+// The old saved preference now means dimmed, and the choice toggles back.
 const saved=load('1');
-assert(saved.body.classList.contains('hudFocus'));
-Object.assign(saved.P,hurt);
+assert(saved.body.classList.contains('hudDim'));
 saved.click();
+assert(!saved.body.classList.contains('hudDim'));
 assert.equal(saved.store['pocketrealms.focusHud'],'0');
-shows(saved,hurtShown);
 
-// Repeated hide/reveal: hidden ticks write only the damage overlay.
+// Vitals keep painting on every tick while dimmed.
 const h=load('0');
 h.tick();
 shows(h,haleShown);
 for(const [state,shown] of [[hurt,hurtShown],[hale,haleShown],[hurt,hurtShown]]){
   h.click();
+  assert(h.body.classList.contains('hudDim'));
+  assert.equal(h.store['pocketrealms.focusHud'],'1');
   Object.assign(h.P,state);
-  const before=h.writes();
-  for(let i=0;i<72;i++)h.tick();
-  assert.equal(h.writes()-before,1,'only the hurt overlay changes while hidden');
+  h.tick();
+  shows(h,shown);
+  assert.equal(h.redraws(),1,'the minimap redraws while dimmed');
   assert.equal(h.hurtfx.style.opacity>0,state.hp<30);
   h.click();
   shows(h,shown);
@@ -136,7 +142,7 @@ for(const [hp,shown,max] of [[0,0],[.0001,.1],[.049,.1],[.151,.2],[24.99,25],[25
   [99.94,99.9],[99.999999,99.9],[100,100],[105,105],[100.04,100.04/100*100],[1,.1,5000],[2,66.7,3]])
   assert.equal(bar(hp,max),shown,`width at ${hp}/${max||100}`);
 
-// Rally and damage still paint at once, and Focus reveal catches up on hidden regeneration.
+// Rally and damage paint at once, dimmed or not.
 const live=load('0'),hp=live.hpBar;
 const painted=()=>[hp.style.width,hp.style['--rally'],live.hpNum.textContent];
 Object.assign(live.P,{hp:60,rally:10});live.tick();
@@ -147,7 +153,7 @@ live.P.hp=20;live.tick();
 assert.equal(hp.style.width,'20%','damage paints on the next tick');
 live.click();
 for(let i=1;i<=60;i++){live.P.hp=20+i/60;live.tick();}
-assert.equal(hp.style.width,'20%','hidden bar is left alone');
+assert.equal(hp.style.width,'21%','the dimmed bar stays live');
 live.click();
 assert.deepEqual(painted(),['21%','41%','21/100']);
 

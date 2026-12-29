@@ -13,7 +13,7 @@ const assert = require('node:assert/strict');
     await page.route('https://**',r=>r.abort());
     await page.route('**/js/launch.js',r=>r.fulfill({contentType:'text/javascript',body:'export const choice=new Promise(()=>{});'}));
     await page.goto((process.env.BASE||'http://127.0.0.1:8175')+'/play.html');
-    if(process.env.FOCUS)await page.evaluate(()=>document.body.classList.add('hudFocus'));
+    if(process.env.FOCUS)await page.evaluate(()=>document.body.classList.add('hudDim'));
     await page.evaluate(async()=>{
       const {forestScene}=await import('./js/eclipse/forest.js');
       const {passage}=await import('./js/eclipse/passage.js');
@@ -53,7 +53,6 @@ const assert = require('node:assert/strict');
             const p=box('p'),title=box('h2'),header=box('header');
             const buttons=[...dialog.querySelectorAll('button')];
             if(title.top<header.bottom || p.bottom>box('footer').top+1 ||
-              (document.body.classList.contains('hudFocus')&&p.top>innerHeight*.36) ||
               buttons.some(b=>{const r=b.getBoundingClientRect();return r.height<43.9||r.bottom>innerHeight+1||r.left<0||r.right>innerWidth+1}) ||
               dialog.scrollHeight>dialog.clientHeight+1)
               failures.push([name,line.slice(0,14),title.top,header.bottom,buttons[0].offsetHeight]);

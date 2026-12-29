@@ -52,8 +52,13 @@ for(const {selector,within,body} of duo){
 }
 const block=css.slice(css.indexOf('body.r3d:is(.duoTrail,.duoStorm)'),css.indexOf('#start.eclipse #landing header {',css.indexOf('body.r3d:is(.duoTrail,.duoStorm)')));
 assert.doesNotMatch(block,/birchTrail/);
-// Focus still hides the vitals and keeps the objective.
-assert.match(readFileSync('css/packing.css','utf8'),/body\.hudFocus #hud > \.tl > :not\(#quest,[^{}]*\{display:none!important\}/);
+// Dimming changes strength only: no focus layout or hiding rules remain.
+const packing=readFileSync('css/packing.css','utf8');
+assert.match(packing,/body\.hudDim #hud > :is\(\.tl,\.tr\) > :not\(#siteBanner\),\s*body\.hudDim #hud > :is\([^)]*#btns\) \{opacity:\.6\}/);
+const dim=packing.match(/body\.hudDim[^{}]*\{[^}]*\}/g);
+assert.equal(dim.length,2);
+for(const rule of dim)assert.match(rule,/\{(opacity:\.6|filter:opacity\(\.6\))\}$/);
+assert.doesNotMatch(dim.join(),/#hearthVoice|#subs|#talk|#bag|#phone|#ui\b/);
+assert.doesNotMatch(packing+css,/\.hudFocus\b/);
 for(const offset of block.match(/right:calc\(max\([^;]*;/g))assert.match(offset,/\/ var\(--(ui|column-zoom)/);
-assert.match(block,/\.hudFocus:is\(\.forestPath,\.eclipseRoam\) #hud > \.tl/);
 console.log('Duo HUD story range and scaled inset rules passed');

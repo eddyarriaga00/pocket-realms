@@ -88,7 +88,7 @@ function scene({line=0,gentle=false,choices={},early=true,width=390,height=844,l
   const P={x:440,y:202,stats:{lostForest:{line,step:5,child:{said:choices}}}};
   const G3={gentle},clock={t:0};
   const notes=[];
-  const env={humNotes,setStance(){},ROOM:{inside:false,chapter:'keeperHome',enter(){},view:()=>room},P,T:1,G3,SET:{largeText},hudFocused:false,document:{hidden:false},sfx(id){if(humNotes.includes(id))notes.push(id)},
+  const env={humNotes,setStance(){},ROOM:{inside:false,chapter:'keeperHome',enter(){},view:()=>room},P,T:1,G3,SET:{largeText},document:{hidden:false},sfx(id){if(humNotes.includes(id))notes.push(id)},
     innerWidth:width,gameHeight:height,earlyTrail:()=>early,faceAngle:()=>'up',sceneSeconds:()=>clock.t,
     clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),MORNING_WALK,morningEntrance,morningFraming};
   const make=(body,...args)=>new Function(...Object.keys(env),...args,body).bind(null,...Object.values(env));
@@ -193,7 +193,7 @@ function resume({stance,line,mode,choices={}}){
   const P={x:440,y:202,stats:{lostForest:f}};
   const nothing=()=>{},clock={t:0};
   let meal,entries=0;
-  const env={P,T:1,humNotes,MORNING_WALK,morningEntrance,morningFraming,SET:{},hudFocused:false,
+  const env={P,T:1,humNotes,MORNING_WALK,morningEntrance,morningFraming,SET:{},
     G3:{gentle:false},document:{hidden:false,body:{classList:{add:v=>classes.add(v),toggle:(v,on)=>on?classes.add(v):classes.delete(v)}}},
     ROOM:{inside:false,chapter:'keeperHome',enter(){entries++;room={x:10,y:20,L:{house:{people:[{}]}}}},view:()=>room},$:()=>button,
     SKATE:{},BUS:{},CAB:{},MONO:{},sprintLock:false,setSprint:nothing,childActive:()=>false,childBeat:nothing,childResume:nothing,
