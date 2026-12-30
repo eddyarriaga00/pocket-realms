@@ -101,7 +101,7 @@ const line=start=>{
 };
 const code=[
   line('let useSkip'),line('const USE_SOLO'),line('const petKinds'),line('const noStops'),
-  ...['raidInReach','roadsideHands','meadowOffers','woodOffers','sceneHandsBusy','petAction','animalAction','chatNeighbor','useAction','useMore','nearbyActions','useLabel','useDisplayed','use'].map(take)
+  ...['raidInReach','roadsideHands','meadowOffers','woodOffers','sceneHandsBusy','petAction','animalAction','chatNeighbor','byFurniture','useAction','useMore','nearbyActions','useLabel','useDisplayed','use'].map(take)
 ].join('\n');
 // Every other game system reads as out of reach: its calls return nothing.
 function game(env){

@@ -1,5 +1,6 @@
 import {oakBoards,coverlet} from './house-finishes.js';
 import {furnishChapter} from './chapter-rooms.js';
+import {workshop,paintGrain,hearthRug,herbPot,CLOTH} from './joinery.js';
 // Building interiors, from a layout in rooms.js: a room shell (floor, three tall walls and a low cut-away front wall with
 // the door) and a kit of furniture pieces, all in room units (1 = a tile; x east, z south from the north-west corner, y up).
 import * as T from 'three';
@@ -89,6 +90,30 @@ export function buildRoom(L, sharedMaterial, glowTex, title) {
   const inst = []; const addI = (x, y, z, w, h, d, c) => inst.push([x, y, z, w, h, d, c]);
   // the pieces
   const spin = [], floorT = [], K = makeClutter(g, tm, glowTex, WH, shapes);
+  // Village and kiln homes get shaped timber. The modern city keeps its own.
+  const crafted=!!(cottage||L.kiln),work=workshop();
+  const timber=L.kiln?'#8c5438':'#96593a',dark='#4f2e22',honey='#b9804a',linen='#efdcb6',metal='#c99a52';
+  const legs=(x,z,w,d,h,r=.055)=>{for(const a of [-1,1])for(const b of [-1,1])work.leg(timber,x+a*(w/2-r-.04),0,z+b*(d/2-r-.04),h,r)};
+  // A plank top with pegged breadboard ends, and a frame below.
+  const plankTop=(x,z,w,d,y,t)=>{
+    for(let j=-1;j<=1;j++)work.board(j?timber:honey,w-.1,t,d/3-.012,x,y,z+j*d/3);
+    for(const a of [-1,1])work.board(dark,.06,t+.008,d,x+a*(w/2-.03),y,z);
+    for(const b of [-1,1])work.board(dark,w-.2,.085,.035,x,y-t/2-.04,z+b*(d/2-.1));
+  };
+  const chair=(x,z,w,d,yaw,dye)=>work.at(x,z,yaw,()=>{
+    const hw=w*.36,hd=d*.36;
+    for(const a of [-1,1]){
+      work.leg(timber,a*hw,0,-hd,.43,.034);
+      work.board(dark,.048,.98,.048,a*hw,.49,hd);
+      work.turned(honey,[[0,0],[.022,0],[.033,.035],[0,.07]],a*hw,.975,hd);
+      work.board(dark,.028,.032,hd*2,a*hw,.16,0);
+    }
+    work.board(dark,hw*2,.032,.028,0,.16,-hd);
+    work.board(timber,w*.82,.06,d*.82,0,.43,0);
+    work.cushion(dye,w*.66,.07,d*.66,0,.48,-.01);
+    work.cut(honey,[[-hw,0],[hw,0],[hw,.09],[hw*.4,.12],[0,.17],[-hw*.4,.12],[-hw,.09]],.03,0,.76,hd);
+    for(const a of [-1,0,1])work.leg(timber,a*hw*.5,.46,hd,.31,.02);
+  });
   if(L.chapter){
     furnishChapter(L,g,shapes,canvasTex,glows,spin);
     return {g,dispose,glows,screens,spin,floorT};
@@ -153,6 +178,24 @@ export function buildRoom(L, sharedMaterial, glowTex, title) {
       case 'pc': K.pc(x, z, { ...o, w: lw, d: ld }); break;
       case 'coldcase':
       case 'cupboard': {
+        if(crafted&&type==='cupboard'){
+          work.board(dark,w,1.18,.05,x,.59,z-d/2+.03);
+          for(const a of [-1,1])work.board(timber,.08,1.18,d,x+a*(w/2-.04),.59,z);
+          work.board(timber,w-.12,.5,d-.05,x,.32,z-.01);
+          work.board(honey,w+.02,.06,d+.03,x,.58,z);
+          work.board(honey,w+.08,.07,d+.07,x,1.17,z);
+          for(const a of [-1,1]){
+            work.board(honey,w*.43,.42,.03,x+a*w*.23,.32,z+d/2-.02);
+            work.board(timber,w*.32,.3,.02,x+a*w*.23,.32,z+d/2+.003);
+            work.turned(metal,[[0,0],[.016,0],[.03,.028],[0,.042]],x+a*w*.07,.34,z+d/2+.01,{rx:Math.PI/2});
+          }
+          // Open shelf of glazed crocks.
+          for(let i=-2;i<=2;i++){
+            const s=.8+.13*((i+5)%3);
+            work.turned(i%2?'#4f767a':'#b86a44',[[0,0],[.07*s,0],[.12*s,.12*s],[.09*s,.26*s],[.06*s,.29*s],[.075*s,.32*s],[0,.32*s]],x+i*w*.17,.61,z,{surf:CLOTH});
+          }
+          break;
+        }
         const cold=type==='coldcase', base=cold ? .79 : .58, height=cold?2.02:1.18;
         const frame=cold?'#b1d5e2':'#a86945';
         box(w,height,.07,x,height/2,z-d/2+.035,cold?'#285476':'#58362c');
@@ -208,18 +251,77 @@ export function buildRoom(L, sharedMaterial, glowTex, title) {
           for(let i=0;i<=8;i++)addI(x-w/2+w*i/8,.33,z+d/2,.058,.48,.08,'#45271d');
           break;
         }
+        if(crafted){
+          // Framed panels under a thick, overhanging top at the same height.
+          work.board(dark,w-.04,.9,d-.08,x,.47,z);
+          work.board(honey,w+.08,.07,d+.12,x,.975,z);
+          work.board(timber,w+.02,.1,d,x,.07,z);
+          const n=Math.max(1,Math.round(w/.75));
+          for(let i=0;i<=n;i++)work.board(timber,.09,.86,.05,x-w/2+.045+i*(w-.09)/n,.5,z+d/2-.03);
+          for(let i=0;i<n;i++){
+            const u=x-w/2+.045+(i+.5)*(w-.09)/n;
+            work.board(timber,(w-.09)/n-.16,.56,.035,u,.51,z+d/2-.035);
+            work.board(honey,.055,.055,.02,u,.51,z+d/2-.012,{rz:Math.PI/4});
+          }
+          work.board(timber,w,.08,.055,x,.89,z+d/2-.03);
+          break;
+        }
         box(w, 0.95, d, x, 0.475, z, col); box(w + 0.08, 0.06, d + 0.12, x, 0.98, z, tm('#e8e2d8')); box(w, 0.08, 0.02, x, 0.7, z + d / 2 + 0.01, basic(acc), false); { const r = box(0.3, 0.2, 0.25, x + w / 2 - 0.5, 1.11, z, '#2a2f3c'); const s = box(0.26, 0.14, 0.01, x + w / 2 - 0.5, 1.15, z + 0.13, basic(acc), false); } break;
       case 'board': box(w, 1.1, 0.06, x, 1.4, 0.05, '#a87a52', false); for (let i = 0; i < 7; i++) { const nw = 0.36 + (i % 3) * 0.08; const p = plane(nw, 0.44, o.wanted ? new T.MeshLambertMaterial({ map: textTex('WANTED', '#f4efe2', '#a8323a', 128, 160) }) : lam(['#ffffff', '#ffd6e0', '#cfe8ff', '#e0ffe8'][i % 4]), x - w / 2 + 0.35 + i * (w - 0.6) / 6, 1.4 + ((i % 2) ? 0.22 : -0.2), 0.085); p.rotation.z = (i % 3 - 1) * 0.06; } break;
       case 'screen': { box(w, 1.0, 0.08, x, 1.5, 0.05, '#16181f', false); const s = plane(w - 0.12, 0.88, new T.MeshBasicMaterial({ map: canvasTex(512, 160, (c) => { c.fillStyle = '#0c1226'; c.fillRect(0, 0, 512, 160); c.fillStyle = acc; c.font = '900 30px system-ui'; c.fillText(o.text || '', 20, 40); c.font = '700 22px system-ui'; ['1. KESTREL · S', '2. MIRA · A', '3. YOU · ?', '4. DUUN · B'].forEach((l, i) => { c.fillStyle = i === 2 ? '#ff6ad5' : '#e8eef8'; c.fillText(l, 24 + (i % 2) * 250, 90 + ((i / 2) | 0) * 40); }); }), toneMapped: false }), x, 1.5, 0.1); screens.push(s); } break;
       case 'logo': plane(w, 0.42, new T.MeshBasicMaterial({ map: textTex(o.text, L.kiln?'#392222':L.dark ? '#16182a' : '#ffffff', acc), toneMapped: false }), x, 2.15, 0.02); break;
       case 'menuboard': { box(w, 0.9, 0.05, x, 1.75, 0.04, '#1c2030', false); plane(w - 0.1, 0.8, new T.MeshBasicMaterial({ map: canvasTex(512, 128, (c) => { c.fillStyle = '#1c2030'; c.fillRect(0, 0, 512, 128); c.fillStyle = '#fff'; c.font = '900 34px system-ui'; c.textAlign = 'center'; c.fillText(title || o.text, 256, 40); c.font = '600 20px system-ui'; c.fillStyle = acc; c.fillText('· · · today’s menu · · ·', 256, 80); c.fillStyle = '#e8eef8'; c.fillText('$1  ·  $3  ·  $4  ·  $6  ·  $7', 256, 112); }), toneMapped: false }), x, 1.75, 0.075); } break;
-      case 'sofa': { if (o.side) { const t2 = w; w = d; d = t2; } const s = new T.Group(); s.position.set(x, 0, z); s.rotation.y = o.side ? -Math.PI / 2 : rot; g.add(s); box(w, 0.42, d, 0, 0.21, 0, col, true, s); box(w, 0.5, 0.22, 0, 0.62, d / 2 - 0.11, col, true, s); for (const sx of [-1, 1]) box(0.2, 0.55, d, sx * (w / 2 - 0.1), 0.35, 0, col, true, s); for (let i = 0; i < 2; i++) box(w / 2 - 0.25, 0.08, d - 0.3, (i - 0.5) * (w / 2 - 0.15), 0.46, -0.05, tm('#ffffff'), false, s); } break;
-      case 'table': { const h = o.low ? 0.42 : 0.74; if (o.round) cyl(Math.min(w, d) / 2, Math.min(w, d) / 2, 0.05, x, h, z, '#d8c2a8', 20); else box(w, 0.05, d, x, h, z, '#d8c2a8'); cyl(0.05, 0.08, h, x, h / 2, z, '#3a4152', 8);
-        if (o.chairs) for (let i = 0; i < o.chairs; i++) { const cz = z + (i ? 1 : -1) * (d / 2 + 0.35); box(0.42, 0.06, 0.42, x, 0.45, cz, tm('#a87a52')); box(0.42, 0.45, 0.05, x, 0.7, cz + (i ? 0.2 : -0.2), tm('#a87a52')); }
+      case 'sofa':
+        if(crafted){
+          // A cushioned timber settle. The seat stays at the same height.
+          const L2=o.side?d:w,D=o.side?w:d;
+          work.at(x,z,o.side?-Math.PI/2:o.rot?Math.PI:0,()=>{
+            work.board(timber,L2-.1,.16,D-.06,0,.27,0);
+            for(const a of [-1,1]){
+              const u=a*(L2/2-.08);
+              for(const b of [-1,1])work.leg(timber,u,0,b*(D/2-.08),.2,.055);
+              work.board(dark,.1,.5,.1,u,.45,-D/2+.09);
+              work.board(dark,.1,.98,.1,u,.49,D/2-.09);
+              work.turned(honey,[[0,0],[.04,0],[.06,.05],[0,.11]],u,.97,D/2-.09);
+              work.board(honey,.16,.06,D-.04,u,.68,0,{r:.025});
+            }
+            for(let i=0;i<2;i++)work.cushion(o.col?col:'#7d3b3d',L2/2-.14,.15,D-.2,(i-.5)*(L2/2-.11),.43,-.05);
+            work.board(honey,L2-.2,.14,.06,0,.86,D/2-.09);
+            work.board(timber,L2-.2,.07,.07,0,.52,D/2-.09);
+            for(let i=0,n=Math.floor(L2/.24);i<n;i++)work.leg(timber,(i-(n-1)/2)*.22,.53,D/2-.09,.28,.028);
+          });
+          break;
+        }
+        { if (o.side) { const t2 = w; w = d; d = t2; } const s = new T.Group(); s.position.set(x, 0, z); s.rotation.y = o.side ? -Math.PI / 2 : rot; g.add(s); box(w, 0.42, d, 0, 0.21, 0, col, true, s); box(w, 0.5, 0.22, 0, 0.62, d / 2 - 0.11, col, true, s); for (const sx of [-1, 1]) box(0.2, 0.55, d, sx * (w / 2 - 0.1), 0.35, 0, col, true, s); for (let i = 0; i < 2; i++) box(w / 2 - 0.25, 0.08, d - 0.3, (i - 0.5) * (w / 2 - 0.15), 0.46, -0.05, tm('#ffffff'), false, s); } break;
+      case 'table': { const h = o.low ? 0.42 : 0.74;
+        if(crafted){
+          if(o.round){
+            work.turned(honey,[[0,0],[Math.min(w,d)/2-.03,0],[Math.min(w,d)/2,.02],[Math.min(w,d)/2-.012,.05],[0,.05]],x,h-.025,z,{seg:16});
+            work.leg(timber,x,0,z,h-.025,.09);
+            for(const ry of [0,Math.PI/2])work.board(dark,Math.min(w,d)*.62,.05,.07,x,.025,z,{ry});
+          }else{
+            plankTop(x,z,w,d,h,.05);
+            legs(x,z,w-.08,d-.12,h-.025);
+            work.board(dark,w-.3,.04,.05,x,.13,z);
+            for(const a of [-1,1])work.board(dark,.045,.04,d-.34,x+a*(w/2-.14),.13,z);
+          }
+          if(o.chairs)for(let i=0;i<o.chairs;i++)chair(x,z+(i?1:-1)*(d/2+.35),.52,.52,i?0:Math.PI,honey);
+        }else{ if (o.round) cyl(Math.min(w, d) / 2, Math.min(w, d) / 2, 0.05, x, h, z, '#d8c2a8', 20); else box(w, 0.05, d, x, h, z, '#d8c2a8'); cyl(0.05, 0.08, h, x, h / 2, z, '#3a4152', 8);
+        if (o.chairs) for (let i = 0; i < o.chairs; i++) { const cz = z + (i ? 1 : -1) * (d / 2 + 0.35); box(0.42, 0.06, 0.42, x, 0.45, cz, tm('#a87a52')); box(0.42, 0.45, 0.05, x, 0.7, cz + (i ? 0.2 : -0.2), tm('#a87a52')); } }
         if (o.lamp) { cyl(0.03, 0.03, 0.35, x + w / 2 - 0.3, h + 0.18, z - 0.2, '#2a2f3c', 6); const l = new T.Mesh(new T.ConeGeometry(0.15, 0.14, 12, 1, true), new T.MeshLambertMaterial({ color: '#7ad08a', emissive: '#d6ffe0', emissiveIntensity: 0.6, side: T.DoubleSide })); l.position.set(x + w / 2 - 0.3, h + 0.38, z - 0.2); g.add(l); }
         if (!o.low) for (let i = 0; i < 2; i++) { const m = cyl(0.045, 0.04, 0.09, x - 0.2 + i * 0.4, h + 0.07, z, '#ffffff', 10); m.castShadow = false; } } break;
-      case 'chair': box(w * 0.8, 0.08, d * 0.8, x, 0.45, z, col); box(w * 0.8, 0.5, 0.08, x, 0.72, z + d * 0.38, col); for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) box(0.04, 0.45, 0.04, x + a * w * 0.33, 0.22, z + b * d * 0.33, '#3a4152', false); break;
+      case 'chair':
+        if(crafted){chair(x,z,w,d,o.rot?Math.PI:0,o.col?col:'#7d3b3d');break}
+        box(w * 0.8, 0.08, d * 0.8, x, 0.45, z, col); box(w * 0.8, 0.5, 0.08, x, 0.72, z + d * 0.38, col); for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) box(0.04, 0.45, 0.04, x + a * w * 0.33, 0.22, z + b * d * 0.33, '#3a4152', false); break;
       case 'stool':
+        if(crafted){
+          const top=L.kiln?.568:.74;
+          for(let i=0;i<3;i++){const a=i*2.094+.5;work.leg(timber,x+.14*Math.sin(a),0,z+.14*Math.cos(a),top-.06,.036)}
+          work.turned(honey,[[0,0],[.2,0],[.222,.035],[.2,.07],[0,.07]],x,top-.08,z,{seg:14});
+          work.cushion(L.prism?'#514069':L.tide?'#3c5d5f':'#83403a',.32,.055,.32,x,top,z);
+          work.turned(dark,[[.155,0],[.165,.015],[.155,.03]],x,.19,z,{seg:12});
+          break;
+        }
         if(L.kiln){
           addI(x,.51,z,.43,.088,.43,'#975e41');
           addI(x,.568,z,.39,.04,.39,L.prism?'#433854':L.tide?'#375356':'#773932');
@@ -230,36 +332,107 @@ export function buildRoom(L, sharedMaterial, glowTex, title) {
           break;
         }
         cyl(0.2, 0.2, 0.06, x, 0.72, z, col === acc ? '#ff6ad5' : col); cyl(0.03, 0.03, 0.7, x, 0.35, z, '#9aa4b8', 8); break;
-      case 'rug': { const r = new T.Mesh(new T.PlaneGeometry(w, d).rotateX(-Math.PI / 2), new T.MeshLambertMaterial({ map: canvasTex(128, 96, (c) => { c.fillStyle = col; c.fillRect(0, 0, 128, 96); c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = 5; c.strokeRect(8, 8, 112, 80); c.strokeStyle = 'rgba(0,0,0,.15)'; c.lineWidth = 2; c.strokeRect(16, 16, 96, 64); }) })); r.position.set(x, 0.01, z); r.receiveShadow = true; g.add(r); } break;
+      case 'rug': { const r = new T.Mesh(new T.PlaneGeometry(w, d).rotateX(-Math.PI / 2), new T.MeshLambertMaterial({ map: canvasTex(128, 96, (c) => { if(crafted)return hearthRug(c,col,L.village); c.fillStyle = col; c.fillRect(0, 0, 128, 96); c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = 5; c.strokeRect(8, 8, 112, 80); c.strokeStyle = 'rgba(0,0,0,.15)'; c.lineWidth = 2; c.strokeRect(16, 16, 96, 64); }) })); r.position.set(x, 0.01, z); r.receiveShadow = true; g.add(r); } break;
       case 'mat': { const r = box(w, 0.03, d, x, 0.015, z, col, false); } break;
-      case 'plant': { cyl(0.2, 0.15, 0.34, x, 0.17, z, '#f4f1ea'); for (let k = 0; k < 6; k++) { const l = new T.Mesh(shapes.sphere(0.2, 8, 6), tm(k % 2 ? '#5fae6a' : '#3f8f52')); l.position.set(x + Math.cos(k * 1.1) * 0.14, 0.5 + (k % 3) * 0.17, z + Math.sin(k * 1.1) * 0.14); l.scale.y = 1.35; l.castShadow = true; g.add(l); } } break;
+      case 'plant': {
+        if(crafted){
+          work.at(x,z,x+z,()=>herbPot(work,L.village));
+          break;
+        }
+        cyl(0.2, 0.15, 0.34, x, 0.17, z, '#f4f1ea'); for (let k = 0; k < 6; k++) { const l = new T.Mesh(shapes.sphere(0.2, 8, 6), tm(k % 2 ? '#5fae6a' : '#3f8f52')); l.position.set(x + Math.cos(k * 1.1) * 0.14, 0.5 + (k % 3) * 0.17, z + Math.sin(k * 1.1) * 0.14); l.scale.y = 1.35; l.castShadow = true; g.add(l); } } break;
       case 'pillar': box(w, WH, d, x, WH / 2, z, lam(L.wall)); box(w + 0.04, 0.1, d + 0.04, x, 1.9, z, basic(acc), false); break;
       case 'elevator': { box(w + 0.3, 2.1, 0.08, x, 1.05, 0.05, '#9aa4b8', false); for (const s of [-1, 1]) box(w / 2 - 0.04, 1.95, 0.04, x + s * w / 4, 0.98, 0.1, tm('#c9d2e4'), false); box(0.5, 0.18, 0.02, x, 2.25, 0.1, basic(acc), false); } break;
       case 'cart': { for (const s of [-1, 1]) cyl(0.025, 0.025, 1.3, x + s * w / 2, 0.75, z, '#c9a24a', 6); box(w, 0.05, d, x, 0.15, z, '#c9a24a'); for (let i = 0; i < 3; i++) box(0.55, 0.38 - i * 0.06, 0.3, x - 0.15 + i * 0.12, 0.38 + i * 0.36, z, tm(PAL[(i * 3 + 1) % PAL.length])); } break;
       case 'forge': { box(w, 1.0, d, x, 0.5, z, '#5a4a4a'); box(w * 0.6, 0.45, 0.05, x, 0.55, z + d / 2 + 0.01, basic('#ff7a3a'), false); const hood = new T.Mesh(new T.ConeGeometry(w * 0.6, 1.0, 4), tm('#3a3f4a')); hood.position.set(x, 1.8, z); hood.rotation.y = Math.PI / 4; g.add(hood); box(0.4, 0.9, 0.4, x, 2.5, z, '#3a3f4a', false); glows.push([x, 0.8, z + d / 2, '#ff7a3a']); } break;
-      case 'bench': box(w, 0.08, d, x, 0.88, z, '#a87a52'); for (const s of [-1, 1]) box(0.08, 0.86, d - 0.1, x + s * (w / 2 - 0.1), 0.43, z, '#3a4152'); for (let i = 0; i < 4; i++) box(0.25, 0.08, 0.12, x - w / 2 + 0.5 + i * 0.8, 0.96, z, tm(['#9aa4b8', '#ff8a5a', '#2a2f3c', '#c9d2e4'][i]), false); break;
+      case 'bench':
+        if(crafted){
+          for(let j=-1;j<=1;j++)work.board(j?timber:honey,w,.1,d/3-.012,x,.87,z+j*d/3);
+          legs(x,z,w-.1,d-.06,.83,.085);
+          for(let j=-1;j<=1;j++)work.board(timber,w-.3,.045,d/3-.04,x,.24,z+j*d/3.6);
+          for(const a of [-1,1])work.board(dark,.06,.13,d-.16,x+a*(w/2-.135),.76,z);
+          work.board(dark,w-.26,.12,.045,x,.76,z+d/2-.1);
+          // A wooden vice with its turned handle.
+          work.board(honey,.34,.2,.09,x-w*.3,.81,z+d/2+.045);
+          work.turned(metal,[[0,0],[.025,0],[.025,.1],[0,.11]],x-w*.3,.81,z+d/2+.08,{rx:Math.PI/2});
+          work.board(dark,.24,.028,.028,x-w*.3,.81,z+d/2+.17,{rz:.5});
+          for(let i=0;i<4;i++)work.board(['#8d8f96','#a9713f','#57545d',metal][i],.25,.08,.12,x-w/2+.5+i*(w-1)/3,.96,z);
+          break;
+        }
+        box(w, 0.08, d, x, 0.88, z, '#a87a52'); for (const s of [-1, 1]) box(0.08, 0.86, d - 0.1, x + s * (w / 2 - 0.1), 0.43, z, '#3a4152'); for (let i = 0; i < 4; i++) box(0.25, 0.08, 0.12, x - w / 2 + 0.5 + i * 0.8, 0.96, z, tm(['#9aa4b8', '#ff8a5a', '#2a2f3c', '#c9d2e4'][i]), false); break;
       case 'toolwall': { box(w, 1.3, 0.05, x, 1.45, 0.04, '#d8c2a8', false); for (let i = 0; i < 9; i++) box(0.06 + (i % 3) * 0.05, 0.35 + (i % 2) * 0.2, 0.03, x - w / 2 + 0.3 + i * (w - 0.6) / 8, 1.45, 0.08, tm(i % 3 ? '#5a6274' : '#ff8a5a'), false); } break;
       case 'anvil': box(0.6, 0.12, 0.3, x, 0.75, z, '#2a2f3c'); box(0.3, 0.55, 0.22, x, 0.42, z, '#2a2f3c'); box(0.5, 0.15, 0.4, x, 0.08, z, '#2a2f3c'); break;
-      case 'shelf': { const vert = d > w, L2 = vert ? d : w, D = vert ? w : d; box(w, 2.0, d, x, 1.0, z, tm(o.fill === 'books'||L.kiln ? '#8a5e3a' : '#c9d2e4'));
+      case 'shelf': { const vert = d > w, L2 = vert ? d : w, D = vert ? w : d;
+        if(!crafted)box(w, 2.0, d, x, 1.0, z, tm(o.fill === 'books'||L.kiln ? '#8a5e3a' : '#c9d2e4'));
+        else work.at(x,z,vert?(x<7?Math.PI/2:-Math.PI/2):0,()=>{
+          for(let i=0,n=Math.ceil(L2/.22);i<n;i++)work.board(i%2?dark:'#633a29',L2/n,2,.045,-L2/2+(i+.5)*L2/n,1,-D/2+.03,{r:.008});
+          for(const a of [-1,1]){
+            work.board(timber,.085,2.02,D,a*(L2/2-.03),1.01,0);
+            work.board(honey,.11,.15,D+.02,a*(L2/2-.03),.075,0);
+          }
+          for(let r=0;r<4;r++)work.board(honey,L2-.08,.045,D-.04,0,.155+r*.46,0);
+          work.board(timber,L2+.08,.065,D+.05,0,2.02,0);
+          work.board(honey,L2+.12,.03,D+.08,0,2.065,0,{r:.01});
+          work.cut(timber,[[-L2*.34,0],[L2*.34,0],[L2*.2,-.055],[0,-.075],[-L2*.2,-.055]],.03,0,1.99,D/2-.02);
+        });
         for (let r = 0; r < 4; r++) { const y = 0.18 + r * 0.46; for (let k = 0.1; k < L2 - 0.1;) { const s = o.fill === 'books' ? 0.06 + Math.random() * 0.05 : o.fill === 'plush' ? 0.3 : 0.18 + Math.random() * 0.1, h = o.fill === 'books' ? 0.26 + Math.random() * 0.1 : o.fill === 'plush' ? 0.24 : 0.14 + Math.random() * 0.12;
           const c = o.fill === 'meds' ? ['#ffffff', '#ffd6e0', '#cfe8ff'][(k * 7 | 0) % 3] : o.fill === 'parts' || o.fill === 'files' ? ['#5a6274', '#9aa4b8', '#3a8fd8', '#c9d2e4'][(k * 7 | 0) % 4] : PAL[(r * 5 + (k * 13 | 0)) % PAL.length];
           const pos = -L2 / 2 + k + s / 2; if (vert) addI(x + (x < 7 ? D / 2 + 0.005 - 0.25 : -D / 2 - 0.005 + 0.25), y + h / 2, z + pos, 0.4, h, s, c); else addI(x + pos, y + h / 2, z + D / 2 - 0.2, s, h, 0.3, c); k += s + 0.02; } } } break;
       case 'bike': { for (const s of [-1, 1]) { const wh = new T.Mesh(new T.TorusGeometry(0.28, 0.07, 8, 16), tm('#16181f')); wh.position.set(x + s * 0.8, 0.35, z); g.add(wh); } box(1.2, 0.3, 0.25, x, 0.65, z, '#ff6ad5'); box(0.5, 0.12, 0.3, x - 0.3, 0.85, z, '#16181f'); box(0.1, 0.5, 0.5, x + 0.7, 0.9, z, '#9aa4b8'); box(w, 0.1, 0.6, x, 0.05, z, '#3a4152'); } break;
-      case 'crate': box(w, Math.min(w, 0.9), d, x, Math.min(w, 0.9) / 2, z, '#a87a52'); box(w + 0.02, 0.06, d + 0.02, x, Math.min(w, 0.9) * 0.6, z, '#7a5a3a', false); break;
+      case 'crate':
+        if(crafted){
+          const h=Math.min(w,.9);
+          work.board(dark,w-.07,h-.07,d-.07,x,h/2,z);
+          for(const a of [-1,1])for(const b of [-1,1])work.board(timber,.085,h,.085,x+a*(w/2-.045),h/2,z+b*(d/2-.045));
+          for(const y of [.16,.5,.84]){
+            for(const b of [-1,1])work.board(y===.5?honey:timber,w-.12,h*.25,.03,x,y*h,z+b*(d/2-.022));
+            for(const a of [-1,1])work.board(y===.5?honey:timber,.03,h*.25,d-.12,x+a*(w/2-.022),y*h,z);
+          }
+          for(const i of [-1,0,1])work.board(honey,w-.02,.035,d/3-.02,x,h,z+i*d/3);
+          break;
+        }
+        box(w, Math.min(w, 0.9), d, x, Math.min(w, 0.9) / 2, z, '#a87a52'); box(w + 0.02, 0.06, d + 0.02, x, Math.min(w, 0.9) * 0.6, z, '#7a5a3a', false); break;
       case 'chalkboard': { box(w + 0.2, 1.3, 0.06, x, 1.45, 0.04, '#8a5e3a', false); plane(w, 1.15, new T.MeshLambertMaterial({ map: canvasTex(512, 128, (c) => { c.fillStyle = '#2a4a3a'; c.fillRect(0, 0, 512, 128); c.strokeStyle = 'rgba(255,255,255,.75)'; c.fillStyle = 'rgba(255,255,255,.8)'; c.font = '600 22px system-ui'; c.fillText('Gate Theory 101 · today', 20, 34); c.fillText('E = mana × resonance²', 30, 74); c.lineWidth = 2; c.beginPath(); c.arc(420, 70, 34, 0, 7); c.stroke(); c.beginPath(); c.moveTo(386, 70); c.lineTo(454, 70); c.stroke(); c.fillText('HW: p. 42', 360, 118); }) }), x, 1.45, 0.08); box(w, 0.05, 0.12, x, 0.85, 0.1, '#8a5e3a', false); } break;
-      case 'desk': box(w, 0.05, d, x, 0.74, z, col); for (const s of [-1, 1]) box(0.06, 0.72, d - 0.1, x + s * (w / 2 - 0.05), 0.36, z, '#3a4152', false); if (o.pc) { box(0.6, 0.38, 0.04, x, 1.0, z - 0.2, '#16181f'); const s = plane(0.54, 0.32, basic(acc), x, 1.0, z - 0.175); screens.push(s); addI(x, 0.775, z + 0.06, 0.44, 0.02, 0.14, '#1c2034'); addI(x + 0.33, 0.772, z + 0.07, 0.06, 0.02, 0.1, '#1c2034'); addI(x, 0.79, z - 0.17, 0.05, 0.08, 0.05, '#2a2f3c'); } break;
-      case 'sdesk': box(w * 0.8, 0.04, d * 0.8, x, 0.68, z, '#d8c2a8'); box(w * 0.75, 0.62, 0.04, x, 0.34, z - d * 0.3, '#9aa4b8', false); box(0.42, 0.06, 0.42, x, 0.42, z + d * 0.75, '#3a8fd8'); box(0.42, 0.42, 0.05, x, 0.65, z + d * 0.95, '#3a8fd8', false); break;
+      case 'desk':
+        if(crafted&&!o.pc){
+          plankTop(x,z,w,d,.74,.05);
+          legs(x,z,w-.08,d-.12,.715);
+          for(const a of [-1,1]){
+            work.board(honey,w*.3,.11,.03,x+a*w*.19,.645,z+d/2-.095);
+            work.turned(metal,[[0,0],[.016,0],[.028,.026],[0,.04]],x+a*w*.19,.645,z+d/2-.082,{rx:Math.PI/2});
+          }
+          work.board(dark,w-.28,.04,.05,x,.16,z-d*.28);
+          break;
+        }
+        box(w, 0.05, d, x, 0.74, z, col); for (const s of [-1, 1]) box(0.06, 0.72, d - 0.1, x + s * (w / 2 - 0.05), 0.36, z, '#3a4152', false); if (o.pc) { box(0.6, 0.38, 0.04, x, 1.0, z - 0.2, '#16181f'); const s = plane(0.54, 0.32, basic(acc), x, 1.0, z - 0.175); screens.push(s); addI(x, 0.775, z + 0.06, 0.44, 0.02, 0.14, '#1c2034'); addI(x + 0.33, 0.772, z + 0.07, 0.06, 0.02, 0.1, '#1c2034'); addI(x, 0.79, z - 0.17, 0.05, 0.08, 0.05, '#2a2f3c'); } break;
+      case 'sdesk':
+        if(crafted){
+          plankTop(x,z,w*.82,d*.82,.677,.045);
+          legs(x,z,w*.78,d*.74,.655,.04);
+          chair(x,z+d*.8,.5,.46,0,'#3c5d5f');
+          break;
+        }
+        box(w * 0.8, 0.04, d * 0.8, x, 0.68, z, '#d8c2a8'); box(w * 0.75, 0.62, 0.04, x, 0.34, z - d * 0.3, '#9aa4b8', false); box(0.42, 0.06, 0.42, x, 0.42, z + d * 0.75, '#3a8fd8'); box(0.42, 0.42, 0.05, x, 0.65, z + d * 0.95, '#3a8fd8', false); break;
       case 'locker': for (let i = 0; i < Math.floor(d / 0.6); i++) { box(w, 1.9, 0.56, x, 0.95, z - d / 2 + 0.3 + i * 0.6, col); box(0.02, 0.3, 0.06, x + w / 2 + 0.005, 1.1, z - d / 2 + 0.45 + i * 0.6, '#c9d2e4', false); } break;
       case 'globe': cyl(0.04, 0.2, 0.7, x, 0.35, z, '#8a5e3a', 8); { const s = new T.Mesh(shapes.sphere(0.28, 18, 12), tm('#3a8fd8')); s.position.set(x, 0.95, z); s.castShadow = true; g.add(s); } break;
       case 'hbed':
         if(cottage){
-          box(w,.49,d,x,.292,z,'#593025');
-          box(w-.08,.21,d-.13,x,.621,z,'#ffedcb');
-          box(w-.05,.98,.136,x,.582,z-d/2+.076,'#713c28');
-          for(const s of [-1,1]){
-            box(.137,1.17,.148,x+s*(w/2-.08),.59,z-d/2+.077,'#8d4c2f');
-            box(w*.401,.147,.547,x+s*w*.213,.789,z-d*.326,'#fff2db');
+          work.board(dark,w-.06,.2,d-.06,x,.41,z);
+          work.board(linen,w-.08,.21,d-.13,x,.621,z,{r:.08,surf:CLOTH});
+          for(const a of [-1,1]){
+            work.board(timber,.09,.19,d-.1,x+a*(w/2-.045),.43,z);
+            work.cushion('#fff2db',w*.401,.19,.547,x+a*w*.213,.77,z-d*.326);
+            for(const [end,top] of [[-1,1.12],[1,.9]]){
+              const u=x+a*(w/2-.07),v=z+end*(d/2-.075);
+              work.board(timber,.13,top,.13,u,top/2,v,{r:.028});
+              work.turned(honey,[[0,0],[.066,0],[.045,.025],[.077,.07],[.048,.11],[0,.125]],u,top-.005,v);
+            }
           }
+          const half=w/2-.13;
+          work.cut(timber,[[-half,0],[half,0],[half,.56],[half*.65,.64],[half*.35,.62],[half*.2,.73],[0,.77],[-half*.2,.73],[-half*.35,.62],[-half*.65,.64],[-half,.56]],.09,x,.42,z-d/2+.076);
+          work.cut(honey,[[-.11,0],[0,-.12],[.11,0],[0,.12]],.03,x,.98,z-d/2+.13);
+          work.board(timber,w-.2,.3,.08,x,.52,z+d/2-.075);
+          work.board(honey,w-.16,.06,.11,x,.69,z+d/2-.075);
+          for(const i of [-1,0,1])work.board(dark,w*.22,.16,.025,x+i*w*.27,.51,z+d/2-.03);
           box(w-.08,.136,d*.695,x,.774,z+d*.13,lam('#853654'));
           plane(w-.08,d*.695,new T.MeshLambertMaterial({map:canvasTex(192,160,coverlet)}),
             x,.848,z+d*.13).rotation.x=-Math.PI/2;
@@ -324,6 +497,11 @@ export function buildRoom(L, sharedMaterial, glowTex, title) {
     else if (type === 'sdesk') K.surface(x, z, w * 0.72, d * 0.65, 0.70, L.kiln ? ['book','cup'] : ['book', 'phone', 'can', 'book'], 2);
     else if (type === 'bench') K.surface(x, z, w * 0.9, d * 0.75, 0.92, L.kiln ? ['bottle','cup'] : ['bottle', 'can', 'cup'], 3); }
   K.finish();
+  if(!work.empty){
+    const grain=canvasTex(128,128,paintGrain);grain.wrapS=grain.wrapT=T.MirroredRepeatWrapping;
+    const joinery=new T.Mesh(work.build(),new T.MeshLambertMaterial({map:grain,vertexColors:true}));
+    joinery.name='Joinery';joinery.castShadow=joinery.receiveShadow=true;g.add(joinery);
+  }
   if (inst.length) { const im = new T.InstancedMesh(shapes.box(1, 1, 1), new T.MeshLambertMaterial(), inst.length), m4 = new T.Matrix4(), c = new T.Color(); inst.forEach(([x, y, z, w, h, d, col], i) => { m4.makeScale(w, h, d); m4.setPosition(x, y, z); im.setMatrixAt(i, m4); im.setColorAt(i, c.set(col)); }); im.castShadow = true; im.receiveShadow = true; g.add(im); }
   return { g, dispose, glows: glows.concat(K.glows), screens, spin, floorT, tick: K.tick };
 }

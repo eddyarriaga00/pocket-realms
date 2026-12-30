@@ -4360,6 +4360,7 @@ function useAction() {
     const sub=k.landing?'Setting down':k.heli?(k.plane?'Gull':'Heli')+' · '+Math.round(k.alt)+' m':undefined;
     return {k:'Land',sub};
   }
+  if(P.sit?.chair)return {k:'Stand'};
   { const a=groundAction(); if(a)return a; }
   if(chapter?.campaign){
     const a=carvingAction();
@@ -4368,7 +4369,7 @@ function useAction() {
   if(!useSkip&&!r3?.trailFriend&&canWave())return {k:"Wave",sub:"Elias",waveHome:true};
   if(chapter?.campaign&&r3?.trailFriend){
     const a=animalAction();
-    if(useOk(a))return a;
+    if(useOk(a))return byFurniture(a);
   }
   { const lamp=nearbyLamp();
     if(chapter?.away&&FLOOR===1&&!G3.indoor){
@@ -4491,7 +4492,7 @@ function useAction() {
   }
   if (P.inv.rod > 0 && !boss && !P.moving) { const w = fishSpot(); if (w) { const _a = { k: 'Fish', w }; if (useOk(_a)) return _a; } }
   { const a=groundAction(true); if(a)return a; }
-  { const a=petAction(); if(useOk(a))return a; }
+  { const a=petAction(); if(useOk(a))return byFurniture(a); }
   { const gt = grappleOk() && !P.pk && PK.grappleTarget(P.angle); if (gt) { const _a = { k: 'Grapple', gt, sub: `Rooftop · ${Math.round(gt.d * 2)} m` }; if (useOk(_a)) return _a; } } // nothing else to do here: the grapple line is ready
   { const a=furnitureAction(); if(a&&useOk(a))return a; }
   return { k: 'Eat' };
@@ -5399,6 +5400,13 @@ function sleepToDawn({bunk,inside}){
 }
 // The nearest accessible item answers. Only inspect the local grid for
 // player-built beds. Most of the map has nothing to query.
+// Keep a passing pet from moving the furniture prompt under a thumb.
+// Crouching still puts Care first, and useMore can offer the other action.
+function byFurniture(a){
+  if(a.k!=='Care'||P.stance||onForestPath())return a;
+  const fixture=furnitureAction();
+  return (fixture?.surface||fixture?.cot)&&useOk(fixture)?fixture:a;
+}
 function furnitureAction(){
   const f=P.stats.lostForest;
   if(classic||!f?.campaign||boss||buildOn||P.sit||P.jz>0||!campReady())return;

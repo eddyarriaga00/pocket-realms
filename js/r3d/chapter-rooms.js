@@ -1,4 +1,5 @@
 import {worktables} from './worktables.js';
+import {workshop,paintGrain,CLOTH} from './joinery.js';
 import {breakingRoom} from './house-fall.js';
 import {laundryProp,supperCloth,sharedDesk} from './handcraft.js';
 import {ledge} from './sill-farewell.js';
@@ -46,6 +47,8 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
   const wood=[],round=[],lit=[],shade=[],beds=[];
   const spareWood=[],spareRound=[];
   const spoonWood=[],spoonRound=[];
+  // Shaped furniture for the whole room, baked into one mesh.
+  const work=workshop();
   // Keep the coarse props in two independent batches until every replacement
   // is present. Never remove furniture from rooms sharing the same recipes.
   function fallbackRange(){
@@ -196,7 +199,20 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
     const leg=custom?h-.11:h;
     for(const sx of [-1,1])for(const sz of [-1,1]){
       const u=x+sx*(w/2-.14),v=z+sz*(d/2-.14);
-      box(u,leg/2,v,.13,leg,.13,oak);box(u,.12,v,.16,.071,.16,brass);
+      work.leg(oak,u,0,v,leg,.085);
+      work.turned(brass,[[.064,0],[.072,.02],[.064,.04]],u,.1,v);
+      // A curved bracket under each corner of the frame.
+      if(h>.6)work.cut(honey,[[0,0],[-sx*.24,0],[-sx*.15,-.035],[-sx*.045,-.085],[0,-.19]],.04,u-sx*.04,h-.22,v);
+    }
+    if(h>.6){
+      for(const s of [-1,1])work.board(edge,.055,.065,d-.28,x+s*(w/2-.14),.21,z);
+      work.board(oak,w-.28,.055,.075,x,.21,z);
+      for(const s of [-1,1])work.board(honey,.045,.045,.03,x+s*(w/2-.09),.21,z);
+      if(id==='study'||id==='brew')for(let i=0,n=id==='brew'?4:2;i<n;i++){
+        const u=x+(i-(n-1)/2)*(w-.5)/n,front=z+d/2-.06;
+        work.board(honey,(w-.62)/n,.125,.035,u,h-.168,front);
+        work.turned(brass,[[0,0],[.018,0],[.03,.028],[0,.042]],u,h-.168,front+.016,{rx:Math.PI/2});
+      }
     }
     box(x,h-.14,z,w-.15,.18,d-.15,edge);
     if(custom){
@@ -359,9 +375,16 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
         spring.scale.x=T.MathUtils.clamp(span.length()/.217,.83,1.65);
         spring.quaternion.setFromUnitVectors(across,span.normalize());
       };
-      box(x,.485,z,w-.06,.115,d-.05,accent);
-      for(const s of [-1,1])box(x+s*.52,.7,z-.32,.103,1.09,.105,oak);
-      for(const y of [.76,1.03])box(x,y,z-.32,1.11,.18,.074,honey);
+      work.cushion(accent,w-.06,.14,d-.05,x,.49,z);
+      for(const s of [-1,1]){
+        work.board(oak,.095,1.09,.095,x+s*.52,.7,z-.32,{r:.022});
+        work.turned(honey,[[0,0],[.038,0],[.03,.02],[.058,.055],[0,.11]],x+s*.52,1.235,z-.32);
+        work.leg(oak,x+s*.535,.4,z+.22,.28,.045);
+        work.board(honey,.105,.055,.64,x+s*.535,.705,z-.035,{r:.022});
+      }
+      work.cut(honey,[[-.47,0],[.47,0],[.47,.13],[.3,.16],[.16,.23],[0,.25],[-.16,.23],[-.3,.16],[-.47,.13]],.06,x,.95,z-.32);
+      work.board(honey,.96,.08,.06,x,.7,z-.32);
+      for(let i=-3;i<=3;i++)work.leg(oak,x+i*.13,.73,z-.32,.23,i%2?.022:.032);
     }else if(id==='hearth'){
       box(x,1.22,z,2.73,2.44,.97,0x514053);
       box(x,.69,z+.54,1.94,1.27,.22,0x231522);
@@ -454,18 +477,29 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
       }
     }else if(id==='quilt'){
       bench(x,z,w,d,.38);
-      box(x,.52,z,w-.11,.28,d-.1,ivory);
-      box(x,.72,z-d*.31,w*.69,.18,.55,0xfff1d0);
+      work.board(ivory,w-.11,.28,d-.1,x,.52,z,{r:.09,surf:CLOTH});
+      work.cushion(0xfff1d0,w*.69,.18,.55,x,.72,z-d*.31);
       if(cottage)beds.push([x,z,w,d]);
       else{
-        box(x,.671,z+d*.14,w-.034,.098,d*.68,accent);
-        for(let j=0;j<5;j++)box(x,.729,z+d*(.36-j*.094),w-.052,.023,j===0?.085:.021,j?0x462942:brass);
+        work.cloth(10,14,(u,v)=>{
+          const t=2*u-1,drape=Math.max(0,(Math.abs(t)-.76)/.24);
+          return [x+t*(w/2-.015),.722-.2*drape*drape+.012*Math.sin(v*19+t*6)*(1-drape),z-d*.2+v*d*.68];
+        },(i,j)=>j===1||j===12?brass:i===1||i===8?ivory:(Math.floor(i/2)+Math.floor(j/2))%2?accent:0x462942);
+        work.cushion(ivory,w-.02,.085,.2,x,.722,z-d*.2);
       }
       for(const s of [-1,1]){
-        box(x+s*(w/2-.082),.571,z-d/2+.12,.135,1.14,.135,oak);
-        rod(x+s*(w/2-.082),1.15,z-d/2+.12,.093,.114,brass);
+        const u=x+s*(w/2-.082),v=z-d/2+.12;
+        work.board(oak,.13,.82,.13,u,.41,v,{r:.028});
+        work.turned(oak,[[0,0],[.066,0],[.045,.05],[.062,.16],[.048,.27],[.064,.32],[0,.33]],u,.82,v);
+        work.turned(brass,[[0,0],[.075,.01],[.093,.05],[.06,.1],[0,.114]],u,1.093,v);
       }
-      box(x,.773,z-d/2+.12,w-.21,.46,.11,oak);
+      if(cottage)work.board(oak,w-.21,.46,.11,x,.773,z-d/2+.12);
+      else{
+        const half=w/2-.11;
+        work.cut(oak,[[-half,0],[half,0],[half,.4],[half*.6,.46],[half*.3,.55],[0,.58],[-half*.3,.55],[-half*.6,.46],[-half,.4]],.1,x,.54,z-d/2+.12);
+        work.board(honey,w-.12,.13,.075,x,.42,z+d/2-.07);
+        for(const s of [-1,1])work.leg(oak,x+s*(w/2-.1),.36,z+d/2-.08,.36,.062);
+      }
       if(cottage&&x>7){
         const finishBoots=fallbackRange();
         for(const s of [-1,1]){
@@ -477,11 +511,28 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
         finishBoots();
       }
     }else if(id==='shelf'){
-      box(x,1.05,z-d*.42,w,2.1,.12,edge);
-      for(const s of [-1,1])box(x+s*(w/2-.064),1.06,z,.129,2.12,d,oak);
+      for(let i=0,n=Math.ceil(w/.24);i<n;i++)
+        work.board(i%2?edge:0x432329,w/n,2.1,.09,x-w/2+(i+.5)*w/n,1.05,z-d*.42,{r:.012});
+      for(const s of [-1,1]){
+        const u=x+s*(w/2-.064);
+        work.board(oak,.128,2.12,d,u,1.06,z,{r:.022});
+        work.board(honey,.15,.16,d+.03,u,.08,z);
+        // Framed end panels keep a deep case from reading as a slab.
+        const face=u+s*.07;
+        for(const v of [z-d/2+.07,z,z+d/2-.07])work.board(honey,.022,1.86,.085,face,1.12,v,{r:.008});
+        for(const y of [.24,1.22,2.03])work.board(honey,.024,.085,d-.1,face,y,z,{r:.008});
+        work.leg(honey,u,.18,z+d/2+.012,1.9,.038);
+      }
+      work.board(oak,w+.14,.075,d+.1,x,2.14,z);
+      work.board(honey,w+.2,.035,d+.14,x,2.19,z,{r:.012});
+      work.cut(honey,[[-w*.36,0],[w*.36,0],[w*.22,.07],[w*.09,.09],[0,.15],[-w*.09,.09],[-w*.22,.07]],.05,x,2.2,z+d*.4);
+      // A lidded crock and folded linen kept out of reach.
+      work.turned(0x39636b,[[0,0],[.1,0],[.155,.11],[.135,.24],[.08,.29],[.1,.32],[0,.36]],x-w*.29,2.2,z-.1,{surf:CLOTH,seg:10});
+      work.cushion(accent,.34,.09,.3,x+w*.28,2.25,z-.1);
+      work.cushion(ivory,.31,.075,.27,x+w*.28,2.32,z-.1);
       for(let j=0;j<5;j++){
         const y=.18+j*.478;
-        box(x,y,z,w,.089,d,j===4?honey:oak);
+        work.board(j===4?honey:oak,w-.1,.089,d,x,y,z);
         if(j===4)break;
         for(let i=0;i<Math.floor((w-.28)/.239);i++){
           const u=x-w/2+.245+i*.239,v=z+d/2-.21+.022*Math.sin(i*13+j*4);
@@ -871,14 +922,12 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
     escapeWindow(g,canvasTex);
     if(!L.alone)g.userData.crack=floorBreach(g,canvasTex);
   }
-  const grain=canvasTex(128,128,(c,w,h)=>{
-    c.fillStyle='#fffaf3';c.fillRect(0,0,w,h);
-    for(let i=0;i<52;i++){
-      const y=i*2.51;
-      c.strokeStyle=i%3?'#4a1c1218':'#39182b32';c.beginPath();c.moveTo(0,y);
-      c.bezierCurveTo(35,y+3,63,y+7*Math.sin(i*1.64),128,y);c.stroke();
-    }
-  });
+  const grain=canvasTex(128,128,paintGrain);
+  if(!work.empty){
+    grain.wrapS=grain.wrapT=T.MirroredRepeatWrapping;
+    const joinery=new T.Mesh(work.build(),new T.MeshLambertMaterial({map:grain,vertexColors:true}));
+    joinery.name='Joinery';joinery.receiveShadow=true;g.add(joinery);
+  }
   batch(wood,shapes.box(1,1,1),new T.MeshLambertMaterial({map:grain}));
   batch(round,shapes.cylinder(1,1,1,12),new T.MeshLambertMaterial());
   if(spoonWood.length){

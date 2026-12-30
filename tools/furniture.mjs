@@ -100,7 +100,7 @@ const take=name=>{
 };
 const line=start=>{const a=src.indexOf('\n'+start)+1;assert.ok(a>0,start);return src.slice(a,src.indexOf('\n',a))};
 const names=['nearObjects','blocked','move','moveStep','unstick','recoverStoryPosition','raidInReach','roadsideHands','meadowOffers','woodOffers',
-  'sceneHandsBusy','petAction','animalAction','chatNeighbor','furnitureAction','campReady','outdoorBunk','bunkPrompt',
+  'sceneHandsBusy','petAction','animalAction','chatNeighbor','byFurniture','furnitureAction','campReady','outdoorBunk','bunkPrompt',
   'useFurniture','restDanger','sleepToDawn','beginRest','restFrame','returnHome','useAction','useMore','nearbyActions','useLabel','use',
   'pickupSpots','pickUpKit','campTarget','confirmKit','buildPlace','mkPiece'];
 const code=[line('let useSkip'),line('const USE_SOLO'),line('const petKinds'),line('const noStops'),line('const LOW'),
@@ -253,5 +253,23 @@ for(const [piece,action] of [['chair','Sit'],['table','Craft'],['bench','Craft']
       [drawn.min.z,(solid.y-solid.hh)/T],[drawn.max.z,(solid.y+solid.hh)/T]])
       assert.ok(Math.abs(got-want)<.1,`${o.trail||o.piece||'roll'} drawn ${got} solid ${want}`);
   }
+}
+
+{ // A dog arriving during the approach must not turn Sit into Care.
+  const s=session(),{P,r3}=s.env;
+  P.x=440.5*T;P.y=232.08*T;
+  s.mkPiece(P.x,231.5*T,'chair');
+  assert.equal(s.useAction().k,'Sit');
+  const owner=P.stats.trailBonds={dog:{level:2,adopted:true,name:'Rowan'}};
+  r3.nearbyPets.dog={owner,pose:{x:440,z:232},route:[0,'dog']};
+  for(const trail of [null,r3.nearbyPets.dog]){
+    r3.trailFriend=trail;
+    const first=s.useAction();
+    assert.equal(first.k,'Sit');
+    assert.ok(s.useMore(first).some(a=>a.k==='Care'&&a.animal==='dog'));
+    P.stance='crouch';assert.equal(s.useAction().k,'Care');P.stance=null;
+  }
+  s.use(s.useAction());assert.ok(P.sit?.chair);
+  assert.equal(s.useAction().k,"Stand");s.use(s.useAction());assert.ok(!P.sit);
 }
 console.log('furniture: ok');

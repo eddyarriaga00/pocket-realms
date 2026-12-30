@@ -9,6 +9,7 @@ import {maw} from './maw.js';
 // PocketRealms 3D: everything that is not a person. Trees, rocks, buildings and creatures are built in code from
 // simple shapes, painted per vertex and shaded in flat toon bands so they sit with the anime characters.
 import * as T from 'three';
+import {furnishing} from './furnishings.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GRAD, inkMaterial, patchAnime } from './character.js';
 import { SURF, surfPatch, cardQuad, LEAF_UV } from './surf.js';
@@ -399,30 +400,17 @@ function house(o, G) {
   if (kind === 'guild' || kind === 'inn') g.userData.light = () => lit ? ['#ffc66a', 3.2, 1.3, 8] : null;
   return g;
 }
-// Wool, narrow woven borders and a rolled bolster. Public cots stand above
-// the grass with an amber lantern. The packable version lies on the ground.
+// Public cots stand above the grass with an amber lantern. The packable
+// version lies on the ground. Wood and linen share one baked mesh.
+const crafted=name=>mesh(furnishing(name),tm('#ffffff',{vertexColors:true},'attr'));
 function trailBed(raised){
-  const wood='#64372a',brass='#e4b86f',wool='#813246',linen='#eed4aa';
-  const {roll,raised:frame}=BED;
-  const quilt=grp(
-    box(.98,.16,2*roll.hl,linen,0,.12,0),
-    box(1.01,.17,1.43,wool,0,.18,.28),
-    cyl(.135,.135,.87,linen,0,.29,-.69,10).rotateZ(Math.PI/2),
-    box(2*roll.hw,.12,.15,'#ba6261',0,.24,-.39),
-    box(.24,.015,.24,brass,0,.27,.22).rotateY(Math.PI/4),
-    box(.14,.018,.14,wool,0,.28,.22).rotateY(Math.PI/4));
-  for(const z of [-.23,.72,.82])quilt.add(box(1.02,.17,.035,brass,0,.19,z));
+  const bed=grp(crafted(raised?'hbed':'bedroll'));
   if(raised){
-    quilt.position.y=.4;
-    quilt.add(box(1.11,.14,2.09,wood,0,0,0),box(1.1,.55,.1,wood,0,.24,-1));
-    for(const side of [-1,1])for(const end of [-1,1]){
-      const x=side*(frame.hw-.08),z=end*(frame.hl-.08),h=end<0?.64:.32;
-      quilt.add(box(.14,h+.6,.14,wood,x,(h-.6)/2,z),box(.16,.05,.16,brass,x,h,z));
-    }
-    quilt.add(cyl(.09,.09,.24,gm('#ffcf75'),.48,.79,-.98,6),
-      cyl(.025,.17,.14,wood,.48,.98,-.98,6));
+    const {hw,hl}=BED.raised;
+    bed.add(cyl(.09,.09,.21,gm('#ffcf75'),hw-.085,1.23,-hl+.085,6),
+      cyl(.025,.15,.1,'#69412b',hw-.085,1.38,-hl+.085,6));
   }
-  return grp(quilt);
+  return grp(bed);
 }
 export const STRUCT = {
   house, block: () => null,
@@ -536,18 +524,18 @@ export const PIECE = {
     const g = grp(box(0.14, 0.9, 0.14, WOOD_D, -0.44, 0.45, 0), box(0.14, 0.9, 0.14, WOOD_D, 0.44, 0.45, 0), leaf); g.userData.tick = (t, ob) => { leaf.rotation.y += ((ob.open ? -1.5 : 0) - leaf.rotation.y) * 0.2; }; g.userData.span = true; return g; },
   torch: () => { const fl = flame(0.8), g = grp(cyl(0.05, 0.07, 1.2, WOOD_D, 0, 0.6, 0, 6), cyl(0.1, 0.07, 0.14, IRON, 0, 1.24, 0, 6), fl); fl.position.y = 1.28; g.userData.tick = (t, ob) => fl.userData.flick(t + ob.x); g.userData.light = (ob, t) => ['#ffaa50', 6 + Math.sin(t * 11 + ob.x) * 0.8, 1.5, 9]; return g; },
   lamp: () => { const g = grp(cyl(0.05, 0.08, 1.5, IRON, 0, 0.75, 0, 6), box(0.3, 0.05, 0.3, IRON, 0, 1.5, 0), sph(0.15, gm('#cfe8ff'), 0, 1.68, 0, 10, 8), sph(0.24, gm('#aad7ff', 0.25, true), 0, 1.68, 0, 10, 8), cone(0.2, 0.14, IRON, 0, 1.9, 0, 4)); g.userData.light = () => ['#aad7ff', 7, 1.7, 12]; return g; },
-  table: () => grp(box(0.9, 0.08, 0.7, WOOD_L, 0, 0.6, 0), post(-0.36, -0.26, 0.58), post(0.36, -0.26, 0.58), post(-0.36, 0.26, 0.58), post(0.36, 0.26, 0.58), cyl(0.07, 0.05, 0.12, '#d8d0c0', 0.2, 0.7, 0.05, 8), box(0.22, 0.03, 0.16, '#f2ecdc', -0.18, 0.66, -0.08)),
-  chair: () => grp(box(0.42, 0.06, 0.42, WOOD_L, 0, 0.4, 0), box(0.42, 0.5, 0.06, WOOD, 0, 0.68, -0.18), post(-0.16, -0.16, 0.4), post(0.16, -0.16, 0.4), post(-0.16, 0.16, 0.4), post(0.16, 0.16, 0.4)),
-  bench: () => grp(box(0.95, 0.08, 0.36, WOOD_L, 0, 0.4, 0), box(0.1, 0.4, 0.34, WOOD_D, -0.38, 0.2, 0), box(0.1, 0.4, 0.34, WOOD_D, 0.38, 0.2, 0)),
+  table: () => grp(crafted('table')),
+  chair: () => grp(crafted('chair')),
+  bench: () => grp(crafted('bench')),
   hbed: () => trailBed(true),
-  chest: () => grp(box(0.74, 0.4, 0.5, WOOD_D, 0, 0.2, 0), ink(cyl(0.25, 0.25, 0.74, WOOD, 0, 0.4, 0, 10).rotateZ(1.5708), true), box(0.08, 0.5, 0.52, GOLD, -0.26, 0.26, 0), box(0.08, 0.5, 0.52, GOLD, 0.26, 0.26, 0), box(0.1, 0.12, 0.04, GOLD, 0, 0.36, 0.26)),
+  chest: () => grp(crafted('chest')),
   furnace: () => { const glow = box(0.36, 0.26, 0.04, gm('#ff8a3a'), 0, 0.36, 0.46), g = grp(box(0.9, 0.9, 0.9, STONE_D, 0, 0.45, 0), box(0.96, 0.1, 0.96, STONE_L, 0, 0.92, 0), cyl(0.16, 0.2, 0.7, STONE_C, 0.2, 1.3, -0.2, 6), box(0.44, 0.34, 0.03, '#1a1418', 0, 0.36, 0.455), glow);
     g.userData.tick = (t, ob) => { glow.material = gm(ob.hot > 0 ? '#ffd23a' : Math.sin(t * 8 + ob.x) > 0 ? '#ff8a3a' : '#e8601e'); }; g.userData.light = ob => ['#ff8c32', ob.hot > 0 ? 7 : 4, 0.6, 7]; return g; },
   sign: () => grp(post(0, 0, 0.9), box(0.7, 0.4, 0.06, WOOD_L, 0, 0.95, 0.06), box(0.5, 0.03, 0.01, WOOD_D, 0, 1.02, 0.095), box(0.4, 0.03, 0.01, WOOD_D, 0, 0.9, 0.095)),
-  plant: () => { const g = grp(cyl(0.18, 0.13, 0.26, '#b8602e', 0, 0.13, 0, 8)); for (let k = 0; k < 5; k++) { const a = k * 1.256; g.add(rot(scl(sph(0.13, '#55a868', Math.cos(a) * 0.12, 0.42, Math.sin(a) * 0.12, 6, 5), 0.6, 1.5, 0.6), Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5)); } g.add(sph(0.07, '#ff7aa8', 0, 0.62, 0, 6, 5)); return g; },
-  shelf: () => { const g = grp(box(0.9, 1.4, 0.3, WOOD_D, 0, 0.7, -0.3)); for (const y of [0.35, 0.75, 1.15]) { g.add(box(0.86, 0.05, 0.34, WOOD_L, 0, y, -0.28)); for (let k = 0; k < 4; k++) g.add(box(0.1, 0.24, 0.2, ['#a8323a', '#3f6fb8', '#3f7a52', '#f29cc8'][(k + (y * 10 | 0)) % 4], -0.3 + k * 0.17, y + 0.15, -0.26)); } return g; },
-  banner: () => grp(cyl(0.03, 0.03, 1.9, IRON, 0, 0.95, -0.4, 5), box(0.6, 0.04, 0.04, IRON, 0, 1.85, -0.4), box(0.5, 0.95, 0.02, CLOTH, 0, 1.34, -0.4), rot(box(0.2, 0.2, 0.025, GOLD, 0, 1.4, -0.4), 0, 0, 0.785)),
-  pelt: () => grp(scl(cyl(0.45, 0.45, 0.03, '#8e9ab0', 0, 0.02, 0, 9), 1, 1, 1.35), scl(sph(0.16, '#8e9ab0', 0, 0.06, -0.62, 8, 6), 1, 0.5, 1)),
+  plant: () => grp(crafted('plant')),
+  shelf: () => grp(crafted('shelf')),
+  banner: () => grp(crafted('banner')),
+  pelt: () => grp(crafted('pelt')),
   trophyH: () => grp(box(0.5, 0.6, 0.06, WOOD_D, 0, 1.2, -0.44), sph(0.2, '#4f88bd', 0, 1.25, -0.3, 8, 6), sph(0.04, gm('#b6ffc4'), -0.07, 1.28, -0.13, 6, 4), sph(0.04, gm('#b6ffc4'), 0.07, 1.28, -0.13, 6, 4)),
   trophyS: () => grp(box(0.5, 0.6, 0.06, WOOD_D, 0, 1.2, -0.44), sph(0.18, '#5a4038', 0, 1.2, -0.28, 8, 6), rot(cyl(0.02, 0.04, 0.5, '#ff8a3a', -0.22, 1.5, -0.3, 5), 0, 0, 0.5), rot(cyl(0.02, 0.04, 0.5, '#ff8a3a', 0.22, 1.5, -0.3, 5), 0, 0, -0.5)),
   statue: () => grp(box(0.7, 0.3, 0.7, STONE_D, 0, 0.15, 0), cyl(0.18, 0.24, 0.9, STONE_C, 0, 0.75, 0, 8), sph(0.19, STONE_L, 0, 1.38, 0, 10, 8), rot(box(0.06, 1.2, 0.06, STONE_L, 0.3, 0.95, 0.1), 0, 0, -0.15), box(0.6, 0.16, 0.3, STONE_C, 0, 1.08, 0)),
