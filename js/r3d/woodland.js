@@ -6,6 +6,7 @@ import {workshop} from './meadow-stops.js';
 import {woodSites,woodState,woodWorld,nellReply} from '../eclipse/woodland.js';
 import {woodPaths,roadStumps} from '../eclipse/woodland-layout.js';
 import {walkPoint} from '../eclipse/meadow-layout.js';
+import {gravelClump,gravelHash,scatterGravel} from './gravel.js';
 
 const pine=0xce9054,dark=0x432320,wood=0x865232,ash=0x483d43,brass=0xe4a751,
   rope=0xe6bd83,rust=0xd45740,teal=0x356863,cream=0xffe8c0,slate=0x354855;
@@ -196,10 +197,12 @@ export function forestWaysides(terrain,glow,frost){
   for(const [j,path] of woodPaths.entries()){
     for(let i=0;i<15;i++){
       const [x,z]=walkPoint(path,(i+.5)/15);
-      if(i%2===0)add(rock,pick(stones),x,height(x,z)-.026,z,.46+random()*.27,.147,.59,0,random()*1.6);
+      if(i%2===0)scatterGravel(add,rock,bud,height,x,z,pick(stones),.46+random()*.27,.47,random()*1.6);
       for(const s of [-1,1]){
         const u=x+.23*random(),v=z+s*(.33+.189*random());
-        add(bud,pick(stones),u,height(u,v)+.013,v,.141,.102,.163,0,random());
+        const tone=pick(stones),turn=random(),near=gravelClump(u,v),luck=gravelHash(u,v),g=.4+.8*near+.8*luck*luck;
+        const px=u+(gravelHash(v,u)-.5)*.34;
+        if(luck<.15+near)add(bud,tone,px,height(px,v)-.014*luck,v,.131*g,.088*g,.16*g,0,turn*3);
         if(i%4===0){
           for(let l=0;l<5;l++)add(bud,pick(greens),u+(l-2)*.062,height(u,v)+.138,v,.105,.397,.17,0,random(),(2-l)*.5);
           for(let n=0;n<3;n++){

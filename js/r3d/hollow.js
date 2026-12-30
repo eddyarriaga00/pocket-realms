@@ -6,6 +6,7 @@ import {corners} from './woodland.js';
 import {woodWorld} from '../eclipse/woodland.js';
 import {hollow,hollowTrail,hollowMood,cupTaken} from '../eclipse/hollow.js';
 import {walkPoint} from '../eclipse/meadow-layout.js';
+import {gravelClump,gravelHash} from './gravel.js';
 
 const stones=[0x77747a,0x625c66,0x86807a,0x565560,0x6d6c70],moss=[0x718a3d,0x55723d,0x8a9a48];
 const rope=0xc9a56d,tar=0x3a2a24,char=0x231c22,wood=0x74482d,red=0xc4433a,cream=0xe8d9b4,clay=0xb06a45;
@@ -114,7 +115,13 @@ export function hollowScenery(terrain,glow,texture){
   }
   for(let i=0;i<34;i++){
     const [x,z]=walkPoint(hollowTrail,(i+.5)/34);
-    add(rock,pick(stones),x-hollow.x+(random()-.5)*.22,-.012,z-hollow.z+(random()-.5)*.22,.42,.09,.34,0,random()*3);
+    const tone=pick(stones),u=x+(random()-.5)*.22,v=z+(random()-.5)*.22,turn=random()*3;
+    const heap=gravelClump(u,v),luck=gravelHash(u,v),g=.45+.6*heap+.45*luck;
+    if(luck<.25+heap)add(rock,tone,u-hollow.x+(luck-.5)*.2,-.012-.025*gravelHash(v,u),v-hollow.z,.42*g,.09*g,.34*g,0,turn);
+    for(let n=0;n<Math.floor(heap*3);n++){
+      const a=gravelHash(u+n,v)*6.283,r=.16+.2*gravelHash(u,v+n),s=.07+.09*gravelHash(v+n,u);
+      add(bud,tone,u-hollow.x+Math.cos(a)*r,-.008,v-hollow.z+Math.sin(a)*r,s,s*.4,s*.8,0,a);
+    }
   }
   batch('Thread cairns');
 

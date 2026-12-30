@@ -1,3 +1,4 @@
+import {scatterGravel,gravelClump,gravelHash} from './gravel.js';
 // South meadow. Bake the timber, bindings, stone and flowers into batches.
 // Only the fallen hive, the traveller's offering and the bees need to move.
 import * as T from 'three';
@@ -163,10 +164,11 @@ function verge(k,ground){
       const [x,z]=walkPoint(walk,(i+.5)/n);
       if(Math.abs(x-441.55)<1.04)continue;
       const a=random()*6.28,u=x+Math.sin(a)*.15,v=z+Math.cos(a)*.15;
-      if(random()<.8)add(rock,pick(ash),u,y(u,v)-.017,v,.39+random()*.37,.147,.34+random()*.29,0,a);
+      if(random()<.8)scatterGravel(add,rock,bud,y,u,v,pick(ash),.39+random()*.37,.34+random()*.29,a);
       for(let j=0;j<3;j++){
         const dx=x+(random()-.5)*.8,dz=z+(random()-.5)*.8;
-        add(bud,pick(ash),dx,y(dx,dz)+.012,dz,.126,.103,.184,0,a);
+        const tint=pick(ash),g=gravelClump(dx,dz);
+        if(gravelHash(dx,dz)<.14+g)add(bud,tint,dx,y(dx,dz),dz,.08+.05*g,.052+.037*g,.09+.08*g,0,a+j);
       }
       if(i%2===0)for(let j=0;j<3;j++)flowers(x-.56+random()*.43,z-.53+random()*.37,.32+random()*.27,pick(index===1?gold:violet));
     }

@@ -12,6 +12,7 @@ import {dressEaves} from './eaves.js';
 import {deerPath} from '../eclipse/ridge.js';
 import {palmWorld} from './grip.js';
 import {district} from './district.js';
+import {gravelClump,gravelHash,gravelShader} from './gravel.js';
 import {swatch,hearthGlass,arlenCloth,finishSurface,landmarkSurfaces} from './masonry.js';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -129,7 +130,12 @@ function paving(terrain,city,kit,frost){
     let count=0;
     function rock(x,z,w,h,d,yaw,color){
       if(forestHit(x,z,.15)||workLane(x,z,.44))return;
-      chip.position.set(x,terrain(x*16,z*16)+.013,z);
+      // Heaps, stragglers and swept gaps, each chip bedded to its own depth.
+      const heap=gravelClump(x,z),luck=gravelHash(x,z);
+      if(luck>.2+1.1*heap)return;
+      const grow=.55+.5*heap+.55*luck*luck,sunk=gravelHash(z,x);
+      w*=grow;h*=grow*(1-.45*sunk);d*=grow;yaw+=luck*2.3;
+      chip.position.set(x,terrain(x*16,z*16)+.013-h*.3*sunk,z);
       chip.rotation.set(.06*Math.cos(z*2),yaw,.09*Math.sin(z*5),'ZXY');
       chip.scale.set(w,h,d);
       chip.updateMatrix();
@@ -140,6 +146,7 @@ function paving(terrain,city,kit,frost){
       tint.r*=1.06-.27*pocket;
       tint.g*=.98+.045*pocket;
       tint.b*=.99-.22*pocket;
+      tint.multiplyScalar(.78+.36*gravelHash(x+7,z));
       outcrop.setColorAt(count++,tint);
     }
     for(let j=0;j<rows;j++){
@@ -488,32 +495,32 @@ function workPaths(bed,terrain){
 // and leaves; the broad wear stays, filtered by the loam mipmaps.
 function wornTrail(material){
   const snow=material.onBeforeCompile;
-  material.customProgramCacheKey=()=>'keeper-worn-trail-1';
+  material.customProgramCacheKey=()=>'keeper-worn-trail-2';
   material.onBeforeCompile=s=>{
     snow(s);
     s.vertexShader='attribute float lane; varying vec3 vTrail;\n'+s.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       vTrail=vec3(position.xz-vec2(440.,210.),lane);`);
     s.fragmentShader=`varying vec3 vTrail;
-      vec4 trailHash(vec2 c){
-        vec4 p=fract(c.xyxy*vec4(.1031,.103,.0973,.1099));
-        p+=dot(p,p.wzxy+33.33);
-        return fract((p.xxyz+p.yzzw)*p.zywx);
-      }
+      ${gravelShader}
       // One rotated leaf or stone per cell, with its shadow cast down-light.
       void trailBit(inout vec3 ground,vec2 p,float size,float density,float soft,bool leaf){
         vec2 q=p/size,cell=floor(q);
-        vec4 h=trailHash(cell);
-        if(h.x>density)return;
-        vec2 d=fract(q)-.5-(h.yz-.5)*.16;
+        vec4 h=stoneSeed(cell);
+        if(h.x>=density)return;
+        vec2 shape=leaf?vec2(.36,.17+.06*h.z):vec2(.18+.16*h.y,.14+.11*h.z)*(.45+.85*h.w*h.w);
+        // Stones roam as far as their size allows, so no grid shows.
+        vec2 d=fract(q)-.5-(leaf?(h.yz-.5)*.16:(fract(h.zy*17.31)-.5)*2.*max(0.,.43-max(shape.x,shape.y)));
         float a=h.w*6.283,c=cos(a),n=sin(a);
         vec2 r=mat2(c,-n,n,c)*d;
-        vec2 shape=leaf?vec2(.36,.17+.06*h.z):vec2(.18+.16*h.y,.14+.11*h.z);
-        float reach=length(r/shape)+(leaf?abs(r.x)*.7:0.);
+        float buried=leaf?0.:fract(h.y*23.7);
+        vec2 cut=r/shape;
+        float facet=dot(cut,vec2(.91,.54));
+        float reach=leaf?length(cut)+abs(r.x)*.7:max(length(cut)*.91,max(abs(cut.y)*1.11,abs(facet+.12)));
         float cover=1.-smoothstep(1.-soft,1.+soft,reach);
         vec2 shadeUV=mat2(c,-n,n,c)*(d-vec2(.07,.09));
         float shadow=(1.-smoothstep(.8,1.35,length(shadeUV/shape)))*(1.-cover);
-        ground*=1.-(leaf?.34:.46)*shadow;
+        ground*=1.-(leaf?.34:.46*(1.-buried))*shadow;
         if(cover<=0.)return;
         vec3 tint;
         if(leaf){
@@ -522,28 +529,44 @@ function wornTrail(material){
           // Midrib and a curled, paler rim.
           tint*=(.78+.22*smoothstep(.008,.035,abs(r.y)))*(.9+.34*smoothstep(.45,1.,reach));
         }else{
-          tint=mix(vec3(.085,.075,.065),vec3(.25,.205,.15),h.y);
+          float shade=fract(h.z*13.9);
+          tint=mix(vec3(.11,.095,.08),vec3(.37,.31,.23),h.y);
+          if(shade>.8)tint=vec3(.48,.44,.36);
+          else if(shade<.2)tint=vec3(.12,.125,.13);
           tint*=clamp(1.-1.5*dot(d,vec2(.6,.8)),.55,1.45);
+          tint=mix(tint,ground,buried*.48);
         }
         ground=mix(ground,tint,cover);
       }\n`+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
       if(uFrost<1.){
         vec2 p=vTrail.xy;
         float grit=texture2D(map,p*1.7+.37).g, broad=texture2D(map,p.yx*.14+.11).g;
-        float side=abs(vTrail.z)+(broad-.59)*.55+(grit-.59)*.3;
+        // Long worn stretches, and shoulders that wander in and out.
+        float stretch=gravelDrift(p*vec2(.9,.55)+19.);
+        float ragged=gravelDrift(p*2.3+5.)-.5;
+        float side=abs(vTrail.z)+(broad-.59)*.55+(grit-.59)*.3+ragged*.3;
+        float polished=smoothstep(.48,.76,stretch);
         float pixel=length(fwidth(p));
         float near=1.-smoothstep(.05,.13,pixel), open=1.-uFrost;
         float crown=1.-smoothstep(.05,.48,side);
         float damp=smoothstep(.28,.66,side)*(1.-smoothstep(.82,1.,side));
         damp=max(damp,crown*(1.-smoothstep(.45,.56,broad)));
         vec3 ground=diffuseColor.rgb*mix(.55,1.45,smoothstep(.3,.85,grit));
-        ground=mix(ground,diffuseColor.rgb*vec3(1.2,1.16,1.08),crown*.65);
+        ground=mix(ground,diffuseColor.rgb*vec3(1.2,1.16,1.08),crown*(.3+.7*polished));
+        ground*=mix(vec3(1.),vec3(.74,.75,.78),(1.-smoothstep(.2,.5,stretch))*(1.-crown*.5));
         ground*=mix(vec3(1.),vec3(.5,.55,.64),damp);
         if(near>0.){
           vec3 bits=ground;
+          // Pale fines settle where the gravel drifts.
           float soft=clamp(pixel*16.,.06,.6);
-          trailBit(bits,p,.14,(.06+.3*damp+.1*crown)*smoothstep(.4,.68,broad+.3*(grit-.59)),soft,false);
-          trailBit(bits,p+vec2(.047,.081),.067,.1+.2*(1.-crown),min(.7,soft*1.8),false);
+          // Heaps and negative space. Boots sweep the polished crown clear.
+          float heap=smoothstep(.36,.72,gravelDrift(p*1.9+43.)+ragged*.35);
+          float swept=1.-.85*crown*polished;
+          bits*=mix(vec3(1.),vec3(1.3,1.27,1.22),heap*swept);
+          float spill=smoothstep(.25,.62,side)*(1.-smoothstep(.9,1.08,side));
+          trailBit(bits,p+.031,.25,(.1+.36*spill)*heap*swept,soft*.6,false);
+          trailBit(bits,p*mat2(.92,-.39,.39,.92),.14,(.015+.82*heap)*swept,soft,false);
+          trailBit(bits,p+vec2(.047,.081),.061,(.04+.66*heap)*(.35+.65*swept),min(.7,soft*1.8),false);
           float drift=smoothstep(.3,.72,side)*(.55+.9*smoothstep(.48,.68,broad));
           trailBit(bits,p,.19,drift*.9,soft*.7,true);
           trailBit(bits,p*mat2(.8,-.6,.6,.8)+.093,.16,drift*.65+.025,soft*.8,true);

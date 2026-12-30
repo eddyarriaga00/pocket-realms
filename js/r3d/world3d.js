@@ -1,3 +1,4 @@
+import {gravelShader} from './gravel.js';
 import {bootprints} from './bootprints.js';
 import {restCamera,restPose,makeCover} from './rest.js';
 import {coverlet} from './coverlet.js';
@@ -580,6 +581,25 @@ export async function createR3D(G) {
       s.vertexShader = 'attribute vec4 aW; varying vec4 vW; varying vec3 vWp; varying vec3 vNw;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWp = position; vNw = normal; vW = aW;');
       s.fragmentShader = `varying vec4 vW; varying vec3 vWp; varying vec3 vNw; uniform sampler2D uTex, uBlade, uDB; uniform vec3 uRock, uRoad, uPlaza, uSand, uSea; uniform float uWet, uFrost, uCanopy;
         float hsh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        ${gravelShader}
+        void gravel(inout vec3 ground, vec2 p, float dens, vec3 base, float soft){
+          vec4 seed = stoneSeed(floor(p));
+          if(seed.x>=dens)return;
+          float s=.1+.255*seed.y*seed.y;
+          vec2 d=fract(p)-.5-(seed.zw-.5)*(.92-2.*s);
+          vec2 axis=normalize(fract(seed.wz*11.7)-.4999);
+          vec2 r=mat2(axis,vec2(-axis.y,axis.x))*d/vec2(s,s*(.54+.42*seed.w));
+          float facet=dot(r,vec2(.91,.54));
+          float reach=max(length(r)*.91,max(abs(r.y)*1.11,abs(facet+.12)));
+          float cover=1.-smoothstep(1.-soft,1.+soft,reach);
+          float buried=fract(seed.x*37.);
+          float shade=1.-smoothstep(.74,1.37,length(d-vec2(.12,.23)*s)/s);
+          ground*=1.-.44*(1.-buried)*shade*(1.-cover);
+          float light=clamp(1.-.32*(d.x+d.y)/s,.68,1.34);
+          light+=.18*(1.-smoothstep(-.68,-.47,facet))-.15*smoothstep(.41,.82,reach);
+          vec3 stone=base*mix(vec3(.52,.54,.59),vec3(1.45,1.37,1.26),fract(seed.y*7.7));
+          ground=mix(ground,stone*light,cover*(1.-buried*.56));
+        }
         vec2 cobble(vec2 p){ vec2 ip = floor(p), fp = fract(p); float m1 = 8.0, m2 = 8.0, id = 0.0; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 g = vec2(float(i), float(j)), o = vec2(hsh(ip + g), hsh(ip + g + 17.3)) * 0.6 + 0.2; float d = length(g + o - fp); if (d < m1) { m2 = m1; m1 = d; id = hsh(ip + g + 3.1); } else if (d < m2) m2 = d; } return vec2(m2 - m1, id); }
         \n` + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
         float t1 = texture2D(uTex, vWp.xz * 0.29).r, t2 = texture2D(uTex, vWp.zx * 0.063 + 0.37).r;
@@ -613,10 +633,32 @@ export async function createR3D(G) {
         float sn = smoothstep(0.35, 0.65, vW.w + edge * 0.5);
         vec3 snc = diffuseColor.rgb * (0.86 + t1 * 0.14 + (t4 - 0.5) * 0.12 + sin((vWp.x * 0.8 - vWp.z) * 3.2 + t2 * 7.0) * 0.035) * mix(vec3(0.76, 0.84, 1.0), vec3(1.0), smoothstep(0.4, 0.62, t3 + (t2 - 0.5) * 0.6)) + step(0.985, hsh(floor(vWp.xz * 18.0))) * smoothstep(0.35, 0.1, length(fract(vWp.xz * 18.0) - 0.5)) * 0.3;
         gr = mix(gr, snc, sn);
-        // dirt road: packed earth, darker at its ragged edge, scattered with pebbles
-        float wr = vW.x + edge * 0.55, rd = smoothstep(0.4, 0.5, wr);
-        if (rd > 0.0) { vec2 pq = vWp.xz * 11.0 + t2 * 2.0; float pb = hsh(floor(pq)), pk = step(0.84, pb) * smoothstep(0.34, 0.22, length(fract(pq) - 0.5 + (vec2(hsh(floor(pq) + 5.0), hsh(floor(pq) + 9.0)) - 0.5) * 0.3));
-          vec3 rc = uRoad * (0.86 + t1 * 0.2 + t2 * 0.1) * mix(0.8, 1.0, smoothstep(0.5, 0.68, wr)); rc = mix(rc, rc * (pb > 0.93 ? 1.22 : 0.78), pk); gr = mix(gr, rc, rd); }
+        // scuffed earth and grit showing through the turf in ragged, unrepeated patches
+        float scuff = smoothstep(0.6, 0.82, t2 + (t3 - 0.5) * 0.6 + (t4 - 0.5) * 0.55 + (t1 - 0.5) * 0.3) * (1.0 - sn);
+        gr = mix(gr, gr * vec3(1.2, 0.98, 0.8), scuff * 0.55);
+        // dirt road: packed earth with worn stretches, heaped gravel, bare gaps and a ragged shoulder that spills into the grass
+        float pixel = length(fwidth(vWp.xz));
+        float wr = vW.x + edge * 0.55;
+        if (vW.x > 0.001) {
+          float stretch = gravelDrift(vWp.xz * 0.27 + 7.0), heap = smoothstep(0.34, 0.72, gravelDrift(vWp.xz * 1.45 + 31.0) + (t4 - 0.5) * 0.3);
+          wr += (gravelDrift(vWp.xz * 1.1 + 3.0) - 0.5) * 0.32;
+          float rd = smoothstep(0.4, 0.5, wr), crown = smoothstep(0.55, 0.85, wr), worn = smoothstep(0.45, 0.75, stretch) * crown;
+          vec3 rc = uRoad * (0.86 + t1 * 0.2 + t2 * 0.1) * mix(0.8, 1.0, smoothstep(0.5, 0.68, wr));
+          rc *= mix(vec3(0.86, 0.86, 0.89), vec3(1.14, 1.11, 1.05), smoothstep(0.25, 0.72, stretch)) * (1.0 + worn * 0.06);
+          // Small ridges of dry earth and darker grit catch the light between chips.
+          rc *= 1.0 + (t4 - .5)*.48 + (t1 - .5)*.18 - heap*.075;
+          gr = mix(gr, rc, rd);
+          float near = 1.0 - smoothstep(0.045, 0.11, pixel);
+          float shoulder = smoothstep(0.14, 0.34, wr) * (1.0 - smoothstep(0.55, 0.75, wr));
+          if (near > 0.0 && wr > 0.14) {
+            vec3 bits = gr;
+            float load = (rd * (1.0 - 0.85 * worn) + shoulder * 0.8) * heap;
+            gravel(bits, vWp.xz * 4.6, load * 0.5 + rd * 0.025, uRoad, min(0.6, pixel * 14.0));
+            gravel(bits, mat2(0.8, -0.6, 0.6, 0.8) * vWp.xz * 10.5, load * 0.75 + rd * 0.04 * (1.0 - worn), uRoad, min(0.7, pixel * 30.0));
+            gr = mix(gr, bits, near * (1.0 - sn * 0.8));
+          }
+        }
+        float rd = smoothstep(0.4, 0.5, wr);
         // the plaza: fitted cobbles with dark joints
         float wp = vW.z + edge * 0.3, pz = smoothstep(0.42, 0.5, wp);
         if (pz > 0.0) { vec2 cq = vWp.xz * 3.4, cb = cobble(cq), cb2 = cobble(cq + vec2(0.06, 0.06)); float sid = cb.y, dome = smoothstep(0.02, 0.3, cb.x);

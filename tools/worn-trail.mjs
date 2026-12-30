@@ -1,5 +1,6 @@
 // The worn lane stays one draw, keeps snow, and tags every vertex with its lane.
 import assert from 'node:assert/strict';
+import {gravelShader} from '../js/r3d/gravel.js';
 import {readFileSync} from 'node:fs';
 import {registerHooks} from 'node:module';
 import * as T from '../js/vendor/three.module.min.js';
@@ -12,16 +13,16 @@ const cut=(from,to)=>{
 };
 const trailX=z=>440.54+.19*Math.sin((z-202)*.81);
 const snowcap=new Function(cut('function snowcap','export function dressFirs')+';return snowcap')();
-const verge=new Function('T','trailX','stations','approach','deerPath','swatch','snowcap',
+const verge=new Function('T','trailX','stations','approach','deerPath','swatch','snowcap','gravelShader',
   cut('// Pack the five worn approaches','// All visible repairs')+';return verge')(
-  T,trailX,{a:[436,204],b:[445,212]},(x,z,t)=>[440.5+(x-440.5)*t,z],x=>205,()=>new T.Texture(),snowcap);
+  T,trailX,{a:[436,204],b:[445,212]},(x,z,t)=>[440.5+(x-440.5)*t,z],x=>205,()=>new T.Texture(),snowcap,gravelShader);
 
 const group=verge(()=>0,false,{value:0});
 assert.equal(group.children.length,2,'still one soil draw and one litter draw');
 const bed=group.getObjectByName('Keeper paths'),{position,lane,uv,color}=bed.geometry.attributes;
 for(const a of [lane,uv,color])assert.equal(a.count,position.count);
 assert.ok(lane.array.every(v=>Number.isFinite(v)&&Math.abs(v)<=1.0001));
-assert.equal(bed.material.customProgramCacheKey(),'keeper-worn-trail-1');
+assert.equal(bed.material.customProgramCacheKey(),'keeper-worn-trail-2');
 
 const lambert=T.ShaderLib.lambert;
 const shader={uniforms:{},vertexShader:lambert.vertexShader,fragmentShader:lambert.fragmentShader};
