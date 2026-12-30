@@ -14904,14 +14904,22 @@ function trailSeconds(page){
 // Direct only existing dialogue pages. The page clock stops driving sound as
 // soon as the player advances, even when they skip a shot mid-phrase.
 function firstEvening(page,k){
-  const seconds=trailSeconds(page);
   if(page.scenePart==='jarSong'){
+    // While loading, hold the first pose. Keep the fallback clock aligned
+    // in case the player mutes halfway through the taps.
+    const heard=page.voiceLine?.actionTime;
+    if(heard!=null){
+      page.visibleTime=heard;
+      page.lastFrame=performance.now();
+    }
+    const seconds=heard??sceneSeconds(page);
     while(seconds>=jarRhythm[page.knocks]){
       const i=page.knocks++;
       if(seconds-jarRhythm[i]<.16)sfx(i===1||i===4?'jarReply':'jarLid');
     }
     return jarSongShot(P.x/T,P.y/T,P.angle,seconds,innerWidth>gameHeight,SET.calm||SET.reduceMotion);
   }
+  const seconds=trailSeconds(page);
   const u=SET.calm||SET.reduceMotion?0:clamp(seconds/3,0,1);
   const ease=u*u*(3-2*u);
   const base=page.coverage??=cineShot(k);

@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
     page.setDefaultTimeout(90000);
     const errors = [],files=[];
     const avatar=Number(process.env.AVATAR||1);
-    page.on('request',r=>{if(r.url().includes('/sounds/voice/cast/trail'))files.push(r.url().split('/').at(-1))});
+    page.on('request',r=>{if(r.url().includes('/sounds/voice/cast/'))files.push(r.url().split('/').at(-1))});
     page.on('pageerror', e => errors.push(e.message));
     await page.route('https://**', r=>r.abort());
     await page.route('**/js/game.js*', async route=>{
@@ -175,9 +175,27 @@ const assert = require('node:assert/strict');
     await page.waitForSelector('#forestScene.live');
     await outside('release');
     await shot('name-before-reload');
+    files.length=0; // only count the new page's requests
     await reopen();
     await page.waitForSelector('#forestScene.live');
     await outside('reload at naming');
+    if(process.env.CHECK_VOICE){
+      const {HEROES}=await import('../js/party.js');
+      const expected='jar-'+HEROES[avatar].name.toLowerCase()+'.mp3';
+      const naming=()=>files.filter(f=>f.startsWith('jar-'));
+      if(process.env.QUIET)assert.deepEqual(naming(),[]);
+      else{
+        await page.waitForFunction(()=>{
+          const d=document.querySelector('#forestScene'),cam=__game.G3.storyCam;
+          return d?.voiceLine?.time>.1&&cam?.action==='jarSong'&&
+            Math.abs(cam.elapsed-d.voiceLine.actionTime)<.2&&
+            __game.G3.voiceFrame?.speaker==='You'&&__game.G3.voiceFrame.level>.02;
+        },null,{timeout:9000});
+        assert.deepEqual(naming(),[expected]);
+        assert(await page.locator('#forestScene footer button').first().isDisabled());
+        await page.waitForFunction(()=>document.querySelector('#forestScene').knocks===5);
+      }
+    }
     await shot('name');
     const name=process.env.PIP?'Pip':'Thimble';
     await page.locator('#forestScene footer button').filter({hasText:name}).tap();

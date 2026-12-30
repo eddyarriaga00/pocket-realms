@@ -136,6 +136,80 @@ r.voice.play('Narrator','No recording.');assert(r.sources[0].stopped);assert.equ
   }
 }
 
+// Frames stop while the app is away. Only the visibility event can tell the
+// player to retry a download that died there, or to restart its stall grace.
+{
+  let leave;
+  document.addEventListener=(type,fn)=>{if(type==='visibilitychange')leave=fn};
+  const away=()=>{document.hidden=true;leave();pass(30);document.hidden=false};
+  const audio={ok:true,arrayBuffer:async()=>null};
+  const r=rig();let calls=0,fail;
+  const v=createVoice(()=>({ctx:r.ctx,bus:{}}),()=>++calls===2?Promise.resolve(audio):
+    new Promise((_,reject)=>{fail=reject}),{cues});
+  let playing=v.play('Leo',cues.leo.text);
+  away();fail(Error('suspended'));await tick();pass(.1);playing.held();await tick();
+  assert(playing.held());assert.equal(calls,2);assert.equal(r.sources.length,1);
+  // One retry per absence. A failure with no new absence falls back to text.
+  playing=v.play('Lily',cues.lily.text);away();fail(Error('suspended'));await tick();playing.held();
+  fail(Error('offline'));await tick();
+  assert(!playing.held());assert.equal(calls,4);
+  // Leaving again during a retry, even twice, earns just one more request.
+  playing=v.play('Lily',cues.lily.text);away();fail(Error('suspended'));await tick();playing.held();
+  away();away();assert.equal(calls,6);fail(Error('suspended'));await tick();playing.held();
+  assert(playing.live);assert.equal(calls,7);
+  fail(Error('offline'));await tick();
+  assert(!playing.held());assert.equal(calls,7);
+
+  // A request can silently hang on a network change. The HTTP timeout
+  // (9s) exceeds the caption's load grace. Recover before the grace runs out.
+  const stalledRig=rig(),signals=[];
+  const stuck=createVoice(()=>({ctx:stalledRig.ctx,bus:{}}),(_,options)=>{
+    signals.push(options.signal);
+    if(signals.length>1)return Promise.resolve(audio);
+    return new Promise((_,reject)=>options.signal.addEventListener('abort',()=>reject(Error('gone'))));
+  },{cues});
+  playing=stuck.play('Leo',cues.leo.text);
+  away();
+  for(let n=0;n<32;n++){pass(.1);playing.held();await tick()}
+  assert.equal(signals.length,2,'interrupted pending request should recover');
+  assert(signals[0].aborted&&!signals[1].aborted);
+  assert.equal(stalledRig.sources.length,1);
+  playing.stop();
+
+  // If the original file did arrive while hidden, use it just once.
+  const readyRig=rig();let readyRequests=0;
+  const ready=createVoice(()=>({ctx:readyRig.ctx,bus:{}}),async()=>{readyRequests++;return audio},{cues});
+  playing=ready.play('Leo',cues.leo.text);
+  away();await tick();playing.held();
+  assert.equal(readyRequests,1);assert.equal(readyRig.sources.length,1);
+  playing.stop();
+
+  // A retried mixed line keeps the chosen hero's take and still hands over to Elias.
+  const urls=[],m=rig();let drop;
+  const mixed=createVoice(()=>({ctx:m.ctx,bus:{}}),url=>{
+    urls.push(url.pathname.split('/').pop());
+    return urls.length>1?Promise.resolve(audio):new Promise((_,reject)=>{drop=reject});
+  },{hero:()=>3,cues:{mixed:{speaker:'You',avatar:3,text:'“Home?” “Home.”',breaks:[[2,'“Home.”','Elias']]}}});
+  playing=mixed.play('You','“Home?” “Home.”');away();drop(Error('suspended'));await tick();
+  playing.held();await tick();playing.held();
+  assert.equal(mixed.motion().speaker,'You');
+  pass(2);playing.held();
+  assert.equal(mixed.motion().speaker,'Elias');assert.deepEqual(urls,['mixed.mp3','mixed.mp3']);
+
+  const s=rig();
+  const w=createVoice(()=>({ctx:s.ctx,bus:{}}),async()=>audio,{cues});
+  playing=w.play('Leo',cues.leo.text);await tick();playing.held();pass(.1);playing.held();
+  let resumes=0;s.ctx.resume=async()=>{resumes++};s.ctx.state='interrupted';
+  const poll=seconds=>{for(let i=0;i<seconds*10;i++){pass(.1);playing.held()}};
+  poll(1.8);away();playing.held();assert(playing.live,'the hidden interval is not stall time');
+  poll(1);
+  assert(playing.live,'time before leaving does not count against the return');
+  assert.equal(resumes,2);
+  s.ctx.state='running';poll(.2);assert(playing.live&&!s.sources[0].stopped);
+  s.ctx.state='interrupted';poll(2.3);assert(!playing.live,'a lasting interruption still falls back');
+  delete document.addEventListener;
+}
+
 // Only an attached subtitle can start a clip. The voice must yield to a
 // scene, even if its old animation frame runs after the new source starts.
 r=rig();

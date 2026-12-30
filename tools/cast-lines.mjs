@@ -161,6 +161,10 @@ for(const [task,steps] of Object.entries(WORK)){
 const {walkBack}=await import('../js/eclipse/echoes.js');
 const gameFile='js/game.js';
 const gameCode=readFileSync(gameFile,'utf8');
+const naming=gameCode.match(/childScene\(\[\['meadow','One voice left','([^']+)'/);
+if(!naming)throw Error('Check the cricket naming page');
+add({segment:'childhood',chapter:1,scene:'One voice left',branch:'before naming',
+  speaker:'One voice left',text:naming[1],route:'story-page',files:[gameFile]});
 function trailLine(chapter,scene,speaker,text,route='subtitle',file=gameFile){
   add({segment:'childhood',chapter,scene,speaker,text,route,files:[file],speech:route==='subtitle'});
 }

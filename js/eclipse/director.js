@@ -196,7 +196,7 @@ export function lastSealShot(x,z,t,wide,still){
 
 // One tap, one answer. Two taps, still just one voice. Audio and hand
 // contact use the same page clock, including after a suspended tab resumes.
-export const jarRhythm=[.72,1.10,1.88,2.14,2.61];
+export const jarRhythm=[.72,1.27,3.86,4.19,4.68];
 export function jarSongShot(x,z,angle,seconds,wide,still){
   const t=Math.max(0,seconds);
   const rise=(a,b)=>{
@@ -214,8 +214,8 @@ export function jarSongShot(x,z,angle,seconds,wide,still){
     yaw:Math.PI/2-angle-.51+.14*drift,pitch:.15+.04*drift,
     dist:(wide?1.10:1.17)-.26*drift,y:(wide?.718:.68)+.065*drift,
     lift:still?1:rise(.02,.56),tap,answer,
-    reach:rise(.22,.56)*(1-rise(2.34,2.91)),
-    listen:rise(2.32,2.85)*(1-rise(3.55,4.33))};
+    reach:rise(.22,.56)*(1-rise(1.01,1.49))+rise(3.25,3.68)*(1-rise(4.31,4.93)),
+    listen:rise(1.04,1.58)*(1-rise(2.85,3.44))+rise(4.39,4.96)*(1-rise(5.94,6.62))};
 }
 
 // The camera follows the seed off the cuff and settles on the two faces.

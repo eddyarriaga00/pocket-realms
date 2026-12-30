@@ -100,7 +100,13 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         },t);
         await hold('jarSong');
         if(wide){
-          await pose(.72);
+          // Pin the animation clock only, leaving playback and the input gate live.
+          await p.evaluate(()=>{
+            const clip=document.getElementById('forestScene').voiceLine;
+            const clock=Object.getOwnPropertyDescriptor(clip,'actionTime');
+            window.unpinJar=()=>Object.defineProperty(clip,'actionTime',clock);
+            Object.defineProperty(clip,'actionTime',{get:()=>.72,configurable:true});
+          });
           await p.waitForFunction(()=>{
             const cap=__r3._jar?.userData.cap;
             const finger=__r3.chars.get(__game.P)?.ch.bones['DEF-f_index02R'];
@@ -110,6 +116,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
           },null,{timeout:4500});
         }else await p.waitForTimeout(700);
         await snap('name');
+        if(wide)await p.evaluate(()=>{window.unpinJar()});
         await choose();
         await p.waitForFunction(()=>__game.P.stats.lostForest.child.beat===2);
         assert.equal((await saved()).stats.lostForest.child.said.cricket,name);

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {CAST_CUES} from '../js/eclipse/cast-cues.js';
-import {createVoice} from '../js/eclipse/voice.js';
+import {createVoice,pageReader} from '../js/eclipse/voice.js';
 import {CHILD} from '../js/eclipse/childhood.js';
 import {heroIcon} from '../js/eclipse/growth.js';
 import {HEROES,initParty} from '../js/party.js';
@@ -57,6 +57,17 @@ for(const [text,files] of byText){
     assert.deepEqual(r.urls,files.has(id)?[files.get(id)]:[],text);
     take?.stop();
   }
+}
+
+// The scene title stays on screen while the selected hero names the cricket.
+const naming=readFileSync(new URL('../js/game.js',import.meta.url),'utf8')
+  .match(/childScene\(\[\['meadow','One voice left','([^']+)'/)[1];
+assert.equal(pageReader('One voice left',naming),'You');
+for(let id=1;id<=6;id++){
+  const v=rig();v.avatar=String(id);
+  const clip=v.voice.play('You',naming);
+  assert.deepEqual(v.urls,['cast/jar-'+HEROES[id].name.toLowerCase()+'.mp3']);
+  clip.stop();
 }
 
 // The meadow's three cricket lines are takes 0 to 2.

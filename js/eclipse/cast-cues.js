@@ -1,6 +1,12 @@
 // Only exact matches play. The selected hero is identified by portrait, independent
 // of the save name. Breaks give studio time, caption prefix and an optional speaker change.
 export const CAST_CUES = {
+  "jar-shibu": {"speaker": "You", "text": "I tap the lid. My first cricket chirps back. I tap twice. Still one chirp. “What shall I call you?”", "route": "story-page", "heading": "One voice left", "avatar": 1},
+  "jar-shino": {"speaker": "You", "text": "I tap the lid. My first cricket chirps back. I tap twice. Still one chirp. “What shall I call you?”", "route": "story-page", "heading": "One voice left", "avatar": 2},
+  "jar-vivi": {"speaker": "You", "text": "I tap the lid. My first cricket chirps back. I tap twice. Still one chirp. “What shall I call you?”", "route": "story-page", "heading": "One voice left", "avatar": 3},
+  "jar-vita": {"speaker": "You", "text": "I tap the lid. My first cricket chirps back. I tap twice. Still one chirp. “What shall I call you?”", "route": "story-page", "heading": "One voice left", "avatar": 4},
+  "jar-seren": {"speaker": "You", "text": "I tap the lid. My first cricket chirps back. I tap twice. Still one chirp. “What shall I call you?”", "route": "story-page", "heading": "One voice left", "avatar": 5},
+  "jar-fumiriya": {"speaker": "You", "text": "I tap the lid. My first cricket chirps back. I tap twice. Still one chirp. “What shall I call you?”", "route": "story-page", "heading": "One voice left", "avatar": 6},
   "meadow-2445": {"speaker": "Kaji", "route": "talk", "text": "A boy came in with enough silver for a sword. Can barely lift the scabbard."},
   "meadow-2446": {"speaker": "Kaji", "route": "talk", "text": "You’re welcome to look. The bench is for people I can turn my back on."},
   "meadow-2447": {"speaker": "Kaji", "route": "talk", "text": "Silver’s good. His grip worries me."},

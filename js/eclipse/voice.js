@@ -119,7 +119,7 @@ function phrases(node, cues, text, heading) {
 }
 
 // Seconds of visible time before an absent or stuck recording gives way to text.
-const LOAD_WAIT = 3, STALL_WAIT = 2;
+const LOAD_WAIT = 3, STALL_WAIT = 2, RETURN_WAIT = 1.5;
 // Only the original Elias bank is opening-specific. New cast cues also play later.
 const opening = beat => beat?.age === 7 && !beat.asElias;
 // Home captions and conversations say "Sen"; the body is staged as Examiner Sen.
@@ -184,6 +184,10 @@ export function createVoice(output, load = fetchVoice,
     return cast.get(castKey(speaker, castText(speaker,text), speaker === 'You' ? Number(hero()) : '')) || null;
   }
   let current = null;
+  // Animation frames stop while the app is away, so polling can't see it leave.
+  globalThis.document?.addEventListener?.('visibilitychange', () => {
+    if (document.hidden) current?.leave();
+  });
 
   function request(name, ctx) {
     let entry = cache.get(name);
@@ -194,6 +198,7 @@ export function createVoice(output, load = fetchVoice,
     entry = {buffer: null, failed: false, tempo: name.startsWith('narrator/') ? 1 : CAST_TEMPO};
     cache.set(name, entry);
     const abort = new AbortController();
+    entry.pending = abort;
     const timeout = setTimeout(() => abort.abort(), 9000);
     load(new URL('../../sounds/voice/' + name + '.mp3', import.meta.url), {signal: abort.signal, cache: 'no-cache'})
       .then(response => {
@@ -201,13 +206,16 @@ export function createVoice(output, load = fetchVoice,
         if (response.headers?.get?.('X-Voice-Tempo') === '1') entry.tempo = 1;
         return response.arrayBuffer();
       })
-      .then(bytes => ctx.decodeAudioData(bytes))
+      .then(bytes => {
+        entry.pending = null;
+        return ctx.decodeAudioData(bytes);
+      })
       .then(buffer => { entry.buffer = buffer; })
       .catch(() => {
         entry.failed = true;
         if (cache.get(name) === entry) cache.delete(name);
       })
-      .finally(() => clearTimeout(timeout));
+      .finally(() => { entry.pending = null; clearTimeout(timeout); });
     return entry;
   }
 
@@ -217,7 +225,8 @@ export function createVoice(output, load = fetchVoice,
     if (!out) return null;
     const show = phrases(full() ? null : caption, line.breaks, text, heading);
     const spokenBy = speaker === 'You' && Number(hero());
-    const {ctx, bus} = out, entry = request(line.path, ctx);
+    const {ctx, bus} = out;
+    let entry = request(line.path, ctx), away = false;
     // A cold mobile download can outlast the usual three-second grace
     // period. Give long readings more of their existing time on screen.
     const loadWait = line.route === 'chapter' || line.route === 'chronicle' ? 7 : LOAD_WAIT;
@@ -239,6 +248,12 @@ export function createVoice(output, load = fetchVoice,
       return face;
     }
     let source = null, done = false, complete = false, waited = 0, stalled = 0, started = 0, clock, last = performance.now();
+    // The stall grace is for visible time. A download that dies while the app
+    // is away gets one more try when it returns.
+    function leave() {
+      stalled = 0;
+      if (!source) { away = true; waited = 0; }
+    }
     function stop(finished = false) {
       if (done) return;
       done = true;
@@ -260,7 +275,7 @@ export function createVoice(output, load = fetchVoice,
       const dt = document.hidden ? 0 : Math.max(0, Math.min(.1, (now - last) / 1000));
       last = now;
       if (!output() || spokenBy && Number(hero()) !== spokenBy) stop();
-      else if (document.hidden) return true;
+      else if (document.hidden) { leave(); return true; }
       else if (!source) {
         if (entry.buffer) {
           try {
@@ -274,7 +289,18 @@ export function createVoice(output, load = fetchVoice,
             // start() may detach previously obtained channel arrays. Read after it.
             samples = entry.buffer.getChannelData?.(0);
           } catch { stop(); }
-        } else if (entry.failed || (waited += dt) > loadWait) stop();
+        } else {
+          waited += dt;
+          // A backgrounded fetch can remain pending past the line's deadline.
+          // Give it time to finish on return. Never restart an active decoder.
+          if (away && (entry.failed || (entry.pending && waited > RETURN_WAIT))) {
+            away = false;
+            waited = 0;
+            if (cache.get(line.path) === entry) cache.delete(line.path);
+            entry.pending?.abort();
+            entry = request(line.path, ctx);
+          } else if (entry.failed || waited > loadWait) stop();
+        }
       } else if (ctx.state !== 'running' || ctx.currentTime === clock) {
         // A call or route change can leave the context unable to finish.
         if (ctx.state !== 'running' && !stalled) ctx.resume?.()?.catch(() => {});
@@ -288,7 +314,7 @@ export function createVoice(output, load = fetchVoice,
       }
       return !done;
     }
-    const clip = current = {held, stop, motion,
+    const clip = current = {held, stop, motion, leave,
       get actionTime() {
         const elapsed = this.time;
         return elapsed == null ? null : elapsed * entry.tempo;

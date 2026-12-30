@@ -72,6 +72,8 @@ for(const wide of [false,true]){
     if(!reply)assert.equal(frame.reach,1);
   }
   assert.equal(song(5).reach,0);
+  assert.equal(song(2).listen,1);
+  assert.equal(song(5.2).listen,1);
   assert.equal(burr(.93).offer,1);
   assert.equal(burr(.93).pick,1);
   assert.equal(burr(.93).pull,0);
@@ -80,7 +82,7 @@ for(const wide of [false,true]){
   assert.equal(burr(2.5).drop,1);
   assert.equal(burr(2.5).pick,0);
   for(const get of [song,burr]){
-    assert.deepEqual({...get(5),elapsed:90},get(90));
+    assert.deepEqual({...get(get===song?7:5),elapsed:90},get(90));
     for(const field of ['dist','at','yaw','pitch','y'])
       assert.deepEqual(get(0,true)[field],get(1.1,true)[field]);
   }
