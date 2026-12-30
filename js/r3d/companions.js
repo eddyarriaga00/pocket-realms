@@ -216,6 +216,7 @@ function sculpt(cat, hound, coat, bib, iris) {
   }
 
   const eyelids=[];
+  let ear;
   for(const s of sides){
     // Seat each eye along the skull's own slope so it cannot float.
     const x=s*eyeX,z=front(x,eyeY);
@@ -272,6 +273,7 @@ function sculpt(cat, hound, coat, bib, iris) {
       turn(first,[s*.11,.12,-.035],s*.28);
       for(let i=0;i<3;i++)strand([[s*(.085+i*.012),.115+i*.012,-.03],[s*(.105+i*.016),.15+i*.014,-.012],
         [s*(.118+i*.022),.172+i*.02,-.016]],.0045,mix(light,inner,.25),3);
+      if(cat&&s>0)ear=[first,count()];
       // Cheek ruffs widen the face into a wedge instead of a ball.
       for(let i=0;i<3;i++){
         const tone=cat?mix(fur,light,.12+i*.3):mix(light,fur,.12);
@@ -301,6 +303,15 @@ function sculpt(cat, hound, coat, bib, iris) {
     shut.setZ(i,shut.getZ(i)+(i<iris?.004:-.035));
   }
   parts[1].morphAttributes.position=[shut];
+  // One cat ear can flick outward from its root without a separate mesh.
+  if(ear){
+    const flick=parts[1].attributes.position.clone();
+    for(let i=ear[0];i<ear[1];i++){
+      const x=flick.getX(i)-.11,y=flick.getY(i)-.09,a=.34*smooth(.11,.2,y+.09);
+      flick.setXY(i,.11+x*Math.cos(a)+y*Math.sin(a),.09+y*Math.cos(a)-x*Math.sin(a));
+    }
+    parts[1].morphAttributes.position.push(flick);
+  }
 
   // Offset stifles and hocks, narrowing to pale socks and toe pads.
   const toe=mix(light,mid,.5),SUB=2,N=12;
@@ -415,6 +426,9 @@ export function companionModel(kind,coat,bib,iris='#ae7037'){
     return joint;
   });
   let seated=0,phase=0,sleep=0;
+  let rest=0,sniff=0,scent=0,doze=0,twitch=0;
+  // Fade a habit in and out inside its part of the resting cycle.
+  const spell=(u,a,b)=>smooth(a,a+(b-a)*.3,u)*(1-smooth(b-(b-a)*.3,b,u));
   // The trail can rise by more than a whole paw between the hind and
   // front feet. Fit the legs below the shoulders so Care keeps its reach.
   function plant(ground,x,z,y,yaw,scale,dt){
@@ -438,7 +452,7 @@ export function companionModel(kind,coat,bib,iris='#ae7037'){
     const next=surfaces(color||coat);
     body.geometry=next[0];head.geometry=next[1];tail.geometry=next[4];
     legs.forEach((l,i)=>l.children[0].geometry=next[i<2?2:3]);
-  },tick(e,dt,t,speed=0){
+  },tick(e,dt,t,speed=0,o){
     seated+=((e.sit?1:0)-seated)*(-Math.expm1(-dt*7));
     sleep+=((e.sleep?1:0)-sleep)*(-Math.expm1(-dt*4));
     const stride=(1-sleep)*(1-seated)*Math.min(.54,speed*.32), idle=t+(e.seed||0);
@@ -471,6 +485,24 @@ export function companionModel(kind,coat,bib,iris='#ae7037'){
       if(e.reaction==='pet')head.rotation.x-=weight*(cat?.58:.04);
       if(e.reaction==='brush')head.rotation.z+=weight*.27*Math.sin(u*14);
     }
+    const calm=!!o?.calm&&speed<.12&&!e.sleep&&!e.nuzzle&&!e.sniff&&!(e.response>0)&&!(e.joy>0);
+    rest=calm?rest+dt:0;
+    // Settle gently, but get out of the way quickly once the pet is busy.
+    const u=rest%12,ease=-Math.expm1(-dt*(calm?6:16));
+    sniff+=((calm&&!cat&&!e.sit?spell(u,1.8,4.8):0)-sniff)*ease;
+    scent+=((calm&&!cat?spell(u,7,9.8):0)-scent)*ease;
+    doze+=((calm&&cat?spell(u,2,4.2):0)-doze)*ease;
+    twitch+=((calm&&cat?spell(u,6,6.4)+spell(u,6.55,6.95):0)-twitch)*(-Math.expm1(-dt*24));
+    // Borrow part of the sleeping nape so the neck follows a lowered nose.
+    const low=.6*sniff*(1-seated)*(1-sleep);
+    body.morphTargetInfluences[0]=Math.max(sleep,low);
+    head.position.y-=low*.427;
+    head.position.z+=low*.113;
+    head.position.y+=scent*.02;
+    head.rotation.x+=low*(1.2+.08*Math.sin(rest*11))-scent*(.34+.035*Math.sin(rest*13));
+    head.rotation.y*=1-.6*Math.max(sniff,scent);
+    head.morphTargetInfluences[0]=Math.max(head.morphTargetInfluences[0],doze*(1-sleep));
+    if(cat)head.morphTargetInfluences[1]=twitch*(1-sleep);
     tail.rotation.y=Math.sin(idle*(cat?1.65:e.wag?12:3))*(cat?.55:e.wag?.72:.17);
     tail.morphTargetInfluences[0]=sleep;
     tail.rotation.y*=1-sleep;

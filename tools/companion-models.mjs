@@ -146,6 +146,45 @@ for(const kind of ['hound','cat','shiba']){
   }
 }
 
+// Resting habits only when asked for, gone again as soon as the pet is busy.
+for(const kind of ['hound','cat']){
+  const rig=companionModel(kind,'#97623b','#dfc69e'),level=companionModel(kind,'#97623b','#dfc69e');
+  const [body,head]=measure(rig).meshes,still=level.root.children[0].children[1];
+  let nose=0,up=0,shut=0,ear=0,before=0;
+  for(let f=0;f<720;f++){
+    rig.tick({},1/60,f/60,0,{calm:true});level.tick({},1/60,f/60,0);
+    const tip=head.rotation.x-still.rotation.x;
+    assert.ok(Math.abs(tip-before)<.06,kind+' resting pop');before=tip;
+    nose=Math.max(nose,tip);up=Math.min(up,tip);
+    if(f>150&&f<240)shut=Math.max(shut,head.morphTargetInfluences[0]);
+    if(kind==='cat')ear=Math.max(ear,head.morphTargetInfluences[1]);
+    if(f%20===0)assert.ok(measure(rig).soles.every(y=>Math.abs(y)<.006),kind+' resting paws');
+  }
+  if(kind==='cat')assert.ok(shut>.8&&ear>.6&&nose<.01,'slow blink and ear '+[shut,ear,nose]);
+  else assert.ok(nose>.5&&up<-.2&&body.morphTargetInfluences[0]<.01,'sniff and scent '+[nose,up]);
+  for(const busy of [[{},2],[{sleep:1},0],[{response:1,reaction:'pet'},0]]){
+    for(let f=0;f<180;f++)rig.tick({},1/60,f/60,0,{calm:true});
+    for(let f=0;f<120;f++){rig.tick({...busy[0]},1/60,f/60,busy[1],{calm:true});level.tick({...busy[0]},1/60,f/60,busy[1])}
+    assert.ok(Math.abs(head.position.y-level.root.children[0].children[1].position.y)<.002,kind+' habit ends');
+    if(kind==='cat')assert.ok(head.morphTargetInfluences[1]<.001);
+  }
+}
+
+// Interrupt each habit at its peak; it must be gone within a quarter second.
+for(const [kind,name,when] of [['hound','sniff',3.3],['hound','scent',8.4],['cat','blink',3.1],['cat','twitch',6.2]]){
+  for(const [state,speed] of [[{},2],[{sleep:1},0],[{response:2.4,reaction:'pet'},0],[{nuzzle:true},0]]){
+    const rig=companionModel(kind,'#97623b','#dfc69e'),level=companionModel(kind,'#97623b','#dfc69e');
+    const a=rig.root.children[0].children[1],b=level.root.children[0].children[1];
+    const gap=()=>Math.max(Math.abs(a.rotation.x-b.rotation.x),Math.abs(a.rotation.y-b.rotation.y),
+      Math.abs(a.position.y-b.position.y),...a.morphTargetInfluences.map((v,i)=>Math.abs(v-b.morphTargetInfluences[i])));
+    let f=0;
+    for(;f<when*60;f++){rig.tick({},1/60,f/60,0,{calm:true});level.tick({},1/60,f/60,0)}
+    assert.ok(gap()>.2,kind+' '+name+' at peak '+gap());
+    for(let i=0;i<15;i++,f++){rig.tick({...state},1/60,f/60,speed,{calm:true});level.tick({...state},1/60,f/60,speed)}
+    assert.ok(gap()<.03,kind+' '+name+' lingers '+gap()+' '+JSON.stringify(state));
+  }
+}
+
 // Every coat the game asks for, and recolouring one animal leaves its twin alone.
 const source=file=>readFileSync(new URL(file,import.meta.url),'utf8');
 const lists=source('../js/fauna.js').match(/const DOG = (\[\[.*?\]\]), CAT = (\[\[.*?\]\]);/);

@@ -1,5 +1,7 @@
 import {gravelShader} from './gravel.js';
+import {winterBreath} from './winter-breath.js';
 import {bootprints} from './bootprints.js';
+import {pawprints,pawSurface} from './pawprints.js';
 import {restCamera,restPose,makeCover} from './rest.js';
 import {coverlet} from './coverlet.js';
 import {bedside} from './bedside.js';
@@ -4186,7 +4188,7 @@ export async function createR3D(G) {
         nearbyPets[kind]=e;
         if(e.response>0&&!P.moving&&distance<1.15)touchingPet=e;
       }
-      beast(actor,trailAnimals[kind],x*TS,z*TS,step,t,{yaw:e.yaw,scale:kind==='dog'?.508:.53,room:true});
+      beast(actor,trailAnimals[kind],x*TS,z*TS,step,t,{yaw:e.yaw,scale:kind==='dog'?.508:.53,room:true,paw:kind});
       if(!child&&distance<6&&beasts.get(actor)?.outer.visible)petTags[kind]=e;
     }
   }
@@ -4312,6 +4314,7 @@ export async function createR3D(G) {
         actor.z=((actor.z||0)+((kind==='pigeon'&&frightened?.8:0)-(actor.z||0))*Math.min(1,dt*5));
         beast(actor,trailAnimals[kind],pose.x*TS,pose.z*TS,dt,t,{
           yaw,scale:kind==='deer'?.74:kind==='dog'?.447:.45,
+          paw:pet?kind:null,
           low:entry.graze,lift:actor.z,cull:18,
           watching:entry.watching,startled:kind==='deer'&&frightened,
           look:entry.watching?Math.sin(Math.atan2(px-pose.x,pz-pose.z)-yaw):0
@@ -6484,6 +6487,8 @@ export async function createR3D(G) {
     return Math.max(0,.017-.008*edge-.041*edge**12);
   }
   const pawGround=(x,z)=>gy(x*TS,z*TS)+pathRise(x,z);
+  let pawTrail=null;
+  const pawSoil=(x,z)=>pawSurface(world,x,z,cave,deckY(x,z),frameChild?.frost?1:frost.value);
   function beast(e, mk, x, y, dt, t, o = {}) {
     if(!G.started)return;
     let c = beasts.get(e);
@@ -6537,6 +6542,7 @@ export async function createR3D(G) {
       r.rotation.set(c.pitch,c.yaw,c.roll,'YXZ');
       r.position.y+=clamp((front+back)*.5-r.position.y,-.12,.12);
     }
+    if(o.paw)o.calm=!!G.eclipseTerrain&&!G.gentle&&!G.sleep&&!G.cut&&!G.cine&&!G.talkNpc&&Math.hypot(x-P.x,y-P.y)<5*TS;
     c.cr.tick(o.pose||e, dt, t, c.sp, o); // tick poses the inner group; the outer one holds the place in the world
     if(mk===trailAnimals.dog||mk===trailAnimals.cat){
       if(o.room||o.pose)c.cr.plant(null);
@@ -6544,6 +6550,10 @@ export async function createR3D(G) {
         r.position.y+=pathRise(x/TS,y/TS);
         c.cr.plant(pawGround,x/TS,y/TS,r.position.y-(o.lift||0),c.yaw,s,dt);
       }
+    }
+    if(o.paw&&G.eclipseTerrain&&!o.room&&!o.pose&&!G.indoor&&!o.lift&&!(e.joy>0)){
+      if(!pawTrail){pawTrail=pawprints(pawGround,pawSoil);scene.add(pawTrail)}
+      pawTrail.userData.step(c.paw||={},o.paw==='cat',x/TS,y/TS,c.yaw,dt,frame);
     }
     const fade = clamp(o.fade === undefined ? 1 : o.fade), hit = clamp((e.hit||0)/.12);
     for (const m of c.cr.mats) { if(!m.userData.ember)m.emissive.setRGB(hit*.86,hit*.48,hit*.29); const op = m.userData.o * fade; if (m.opacity !== op) { m.opacity = op; m.transparent = op < 1; } }
@@ -6677,13 +6687,13 @@ export async function createR3D(G) {
       if(pet)restAnimal(pet);
       for(const a of G.fauna||[])restAnimal(a);
     }else{
-    if (pet) { const k = pet.kind; if (k === 'wisp') beast(pet, CREATURE.ember, pet.x, pet.y, dt, t, { scale: 0.42, lift: 0.5 }); else if (k === 'shiba') beast(pet, () => FAUNA.dog(), pet.x, pet.y, dt, t, { scale: 0.55 });
-      else if (k === 'cat') beast(pet, () => FAUNA.cat('#d9d6de', '#ffffff', '#4f9dff'), pet.x, pet.y, dt, t, { scale: 0.5 }); else if (k === 'whelp') beast(pet, () => FAUNA.dragon('#b46aff', '#4a2f8a', '#ffd0ff'), pet.x, pet.y, dt, t, { scale: 0.3, lift: 0.9 + Math.sin(t * 2) * 0.12 });
+    if (pet) { const k = pet.kind; if (k === 'wisp') beast(pet, CREATURE.ember, pet.x, pet.y, dt, t, { scale: 0.42, lift: 0.5 }); else if (k === 'shiba') beast(pet, () => FAUNA.dog(), pet.x, pet.y, dt, t, { scale: 0.55, paw: 'dog' });
+      else if (k === 'cat') beast(pet, () => FAUNA.cat('#d9d6de', '#ffffff', '#4f9dff'), pet.x, pet.y, dt, t, { scale: 0.5, paw: 'cat' }); else if (k === 'whelp') beast(pet, () => FAUNA.dragon('#b46aff', '#4a2f8a', '#ffd0ff'), pet.x, pet.y, dt, t, { scale: 0.3, lift: 0.9 + Math.sin(t * 2) * 0.12 });
       else beast(pet, CREATURE.hare, pet.x, pet.y, dt, t, { scale: 0.8 }); }
     // the city's animals: near ones only (pigeons nearer still), and the dragons always, high over the roofs
     for (const a of G.fauna || []) { if (a.kind === 'dragon') { beast(a, () => FAUNA.dragon(...a.col), a.x, a.y, dt, t, { scale: 3.2, lift: a.lift || 24, sky: true }); continue; }
       if (a.kind === 'pigeon') beast(a, () => FAUNA.pigeon(), a.x, a.y, dt, t, { scale: 0.42, lift: (a.z || 0) * 0.45, cull: actors.bird });
-      else beast(a, () => FAUNA[a.kind](...a.col), a.x, a.y, dt, t, { scale: a.kind === 'dog' ? 0.44 : 0.4, cull: actors.pet }); }
+      else beast(a, () => FAUNA[a.kind](...a.col), a.x, a.y, dt, t, { scale: a.kind === 'dog' ? 0.44 : 0.4, cull: actors.pet, paw: a.kind === 'dog' || a.kind === 'cat' ? a.kind : null }); }
     }
     for (const [e, c] of beasts) if (c.seen !== frame) { scene.remove(c.outer); for (const m of c.cr.mats) m.dispose(); beasts.delete(e); }
   }
@@ -6785,11 +6795,12 @@ export async function createR3D(G) {
       uniform float uScale, petalOpacity;
       void main(){
         vC = pc;
-        vPet = sz < 0.0 ? 1.0 : spin < 0.0 ? -1.0 : 0.0;
+        // On non-petals the sign distinguishes spark rays from soft vapour.
+        vPet = sz < 0.0 ? 1.0 : spin < 0.0 ? -1.0 : spin > 0.0 ? -2.0 : 0.0;
         vTurn = vPet > 0.5 ? vec2(cos(spin), sin(spin)) : vec2(1., 0.);
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
         gl_PointSize = clamp(abs(sz) * uScale / -mv.z, 1.5, vPet > 0.5 ? 16.0 : abs(sz) < 0.16 ? 12.0 : 48.0);
-        vA = smoothstep(0.5, 1.6, -mv.z) * (vPet<0.0 ? -spin : mix(1., petalOpacity, vPet));
+        vA = smoothstep(0.5, 1.6, -mv.z) * (vPet<0.0 ? abs(spin) : mix(1., petalOpacity, vPet));
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: `
@@ -6809,6 +6820,9 @@ export async function createR3D(G) {
           vec3 pink = mix(vC*vec3(0.93,0.52,0.68),vC,q.y+0.5);
           float sheen = 0.34*smoothstep(0.48,0.95,e) + 0.19*max(0.0,u*vTurn.y);
           gl_FragColor = vec4(mix(pink,vec3(1.0,0.87,0.91),sheen),vA*(1.0-smoothstep(0.82,1.0,e)));
+        } else if(vPet < -1.5) {
+          float soft=max(0.,1.-4.*dot(d,d));
+          gl_FragColor=vec4(vC,vA*soft*soft);
         } else if(vPet<0.0) {
           // Hot centre with four fine rays and a soft coloured halo.
           vec2 a=abs(d);
@@ -6919,6 +6933,8 @@ export async function createR3D(G) {
       m.material.opacity=.88*(1-u);
     }
   }
+  const vapour=colOf('#d7eaff');
+  const walkerBreath=winterBreath(.35,3.1),keeperBreath=winterBreath(1.55,3.8);
   function effects(dt, t, nightK) {
     const P = G.P; let n = 0;
     const put = (x, y, z, c, s, spin=0) => {
@@ -7001,6 +7017,13 @@ export async function createR3D(G) {
         put(px,hRaw(px,pz)+w.y,pz,petalColors[i%3],-scale*(.14+.075*Math.abs(Math.sin(phase*1.6))),spin);
       }
     }
+    // Last in the shared buffer so gameplay particles always take precedence.
+    const cold=(frameChild?.frost||frost.value>.24||mode==='snow'||mode==='bliz') &&
+      FL===1&&G.started&&G.eclipseTerrain&&!G.indoor&&!frameChild?.indoors&&!G.gentle&&
+      !G.cut&&!G.cine&&!G.studio&&!P.dead&&!P.swim&&!G.sleep;
+    const step=G.streetPaused?0:dt;
+    walkerBreath(cold?chars.get(P)?.ch:null,step,streetWind,vapour,put);
+    keeperBreath(cold?chars.get(elias)?.ch:null,step,streetWind,vapour,put);
     pg.setDrawRange(0, n);
     uploadPoints(n * stream.stride);
     pTele.begin(); pLane.begin();
@@ -9057,6 +9080,8 @@ export async function createR3D(G) {
       bootTrail.userData.tracks(P,chapter,chars.get(P)?.ch,frameChild,frost.value,
         cl.rain,dt,clearing.userData.soleHeight,world,G.sfx);
     }else if(bootTrail)bootTrail.userData.clear();
+    pawTrail?.userData.tick(G.streetPaused?0:dt,G.clock.rain?2.5:G.clock.snow||G.clock.blizzard?2:1,P.stats.lostForest,
+      !!G.started&&!G.indoor&&!frameChild?.indoors);
     if(forestGroup.visible){
       for(const obj of forestGroup.children){
         if(obj.userData.district){
