@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readdirSync, statSync} from 'node:fs';
 import {INTRO_LINES} from '../js/eclipse/intro.js';
 import {chronicle} from '../js/eclipse/prologue.js';
-import {createVoice,narrated} from '../js/eclipse/voice.js';
+import {createVoice,narrated,pageReader} from '../js/eclipse/voice.js';
 import {NARRATOR_CUES} from '../js/eclipse/narrator-cues.js';
 import {CAST_CUES} from '../js/eclipse/cast-cues.js';
 
@@ -90,6 +90,17 @@ missing=false;
 const retry=play(2);await tick();assert.ok(retry.held());
 on=false;assert.equal(retry.held(),false);assert.ok(sources[1].stopped);
 assert.deepEqual(urls,['opening-1.mp3','opening-2.mp3','opening-3.mp3','opening-3.mp3']);
+// The rail introduction: a new narrator take for page 1, then Elias speaks for himself.
+const rail=CHILD.find(b=>b.mare&&b.title==='Kasumi');
+const spoken=[];
+const reader=createVoice(()=>({ctx:{decodeAudioData:async()=>null},bus:{}}),async url=>{
+  spoken.push(url.pathname.split('/sounds/voice/')[1]);
+  return {ok:false};
+});
+assert.equal(rail.lines.length,3);
+for(const [,heading,text] of rail.lines)reader.play(pageReader(heading,text),text);
+assert.deepEqual(spoken,['narrator/kasumi-rail.mp3','elias/flat.mp3','elias/trough.mp3']);
+
 // On a slow connection the opening can start after the short-bark deadline.
 // Never wait indefinitely, and never play a timed-out take over the next page.
 const clock=globalThis.performance;

@@ -96,7 +96,7 @@ export const CHILD=[
   {cue:'hearth',kind:'walk',mare:1,age:7,hour:.612,elias:[442.5,206.6],eliasTo:[445.6,206.1],to:[443.9,205.6],r:1.7,verb:'Hold out your hand',snd:'rustle',title:'Kasumi',landmark:'the hitching rail',hint:'Meet Elias at the rail east of the cottage. Kasumi needs water. Approach her from the side.',
     say:[[2,'From the side, where she can see you. Never from behind. She kicks for a living.']],
     look:[[445.2,203.6,'The hitching rail','A pole worn smooth in two places: one where the rope goes, one where Elias leans. Kasumi has chewed the end of it to a point.']],
-    lines:[['mare','Kasumi','The mare lifts her head. She’s older than you, with one white foot. A carter gave her to Elias one winter when he couldn’t afford to feed her. Elias could. Just.'],
+    lines:[['mare','Kasumi','Kasumi lifts her head. The mare with one white foot is older than you. One winter, the cart driver who owned her ran out of money for hay. Elias barely had enough to feed her, but he took her in.'],
       ['mare','Elias','“Flat hand, and let her smell you first. That’s how a horse learns your name.” Kasumi blows warm hay breath into your sleeve, and stays.'],
       ['mare','Elias','“The trough’s dry. Take her east down the deer path. She can drink from the stream by the sea. Kumo and I will follow. When you get up there, keep your heels down and hold the mane.”']],
     choices:[['fast','“Can she go fast?”'],['mine','“Is she mine?”']],key:'mare',

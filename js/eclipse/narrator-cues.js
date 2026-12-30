@@ -38,7 +38,7 @@ export const NARRATOR_CUES = {
   "story-0": {"route": "story-page", "text": "Every year on this night, Elias cuts a notch in the red post to mark your height. You count six marks below his knife. Tonight makes seven."},
   "story-1": {"route": "subtitle", "text": "A fresh wheel track cuts through the grass on the old road. There’s a chip of red brick in it."},
   "story-3": {"route": "subtitle", "text": "You tap the new plank with your heel. The stream swallows the sound. Even the cricket in your jar keeps singing."},
-  "story-4": {"route": "story-page", "text": "The mare lifts her head. She’s older than you, with one white foot. A carter gave her to Elias one winter when he couldn’t afford to feed her. Elias could. Just."},
+  "kasumi-rail": {"route": "story-page", "text": "Kasumi lifts her head. The mare with one white foot is older than you. One winter, the cart driver who owned her ran out of money for hay. Elias barely had enough to feed her, but he took her in."},
   "story-5": {"route": "subtitle", "text": "A pole worn smooth in two places: one where the rope goes, one where Elias leans. Kasumi has chewed the end of it to a point."},
   "story-6": {"route": "story-page", "text": "At the fork, the last wheel ruts vanish into the trees. Elias wipes a smudge of soot off his lantern."},
   "story-7": {"route": "subtitle", "text": "Split and stacked to the height of his shoulder, bark side up so the rain runs off. He does one row every morning before you wake. You have never once heard the axe."},
