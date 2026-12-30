@@ -3789,7 +3789,15 @@ export async function createR3D(G) {
       st.crawl=true;
       c.ch.crawlW=1;
     }
+    // Names on player saves can match an NPC. Use the staged role, including
+    // the flashback in which the player controls Elias, for mouth movement.
+    let voiceLevel;
+    if (voiceFrame) {
+      const role=hero?(frameChild?.asElias?'Elias':'You'):st.voiceRole||e.voiceRole;
+      if(role)voiceLevel=role===voiceFrame.speaker?voiceFrame.level:0;
+    }
     animate(c.ch, G.hitStop > 0 ? dt * .12 : dt, {
+      voiceLevel,
       directed:st.directed||staged,cutToMark, testimony:st.testimony, measure:st.measure, art:st.art, ring:st.ring, look:gazeAt, back:c.back, twist:c.twist, aerial:st.aerial, stance:st.stance, boxing:st.boxing, swim:!!st.swim, down:st.down?c.fall:0, keepsake:hero&&(e.stats.lostForest?.seen?.farewell==='wrist'||st.chore?.work==='keepThread'||st.chore?.work==='breakGrip'), chore:st.crawl?null:st.chore||(st.rainshade?rainPose:null), /* on hands and knees the hands are on the ground, not on the jar */ kneel:st.kneel, vigil:st.vigil, seated:st.seated, splint:st.splint, skating:st.skating, gentle:G.gentle, listening:st.listening, bow:st.bow, brace:st.brace&&{...st.brace,ground:(px,pz)=>gy(px*TS,pz*TS)+(trail?trail(px,pz):0)-r.position.y}, air:st.air, dash:st.dash, grip:st.grip, settle:st.settle, jumpPhase:st.jumpPhase, speed: st.jog ? st.jog : st.still ? 0 : c.sp / PS * 0.8 / Math.max(.6, height), crouch: st.crouch, crawl: st.crawl, pick: st.pick, pickAt: st.pickAt, talk: st.talk, dance: st.dance, cast: st.cast, aim: c.ch.aimNow, recoil: c.ch.recoil });
     /* Footing. On a slope each foot finds its own ground: the hips settle to the lower foot and the knee of the
        higher one bends, so nobody floats over a dip or sinks a boot into a bank. Near people only. */
@@ -4025,13 +4033,13 @@ export async function createR3D(G) {
     strands.instanceMatrix.needsUpdate=true;
   }
   function relation(name,avatar,height=1,age=18){
-    return {name,height,look:look3({avatar},{sword:false,age,relation:name})};
+    return {name,voiceRole:name==='Sen'?'Examiner Sen':name,height,look:look3({avatar},{sword:false,age,relation:name})};
   }
   const elias=relation('Elias',1,1.04),elena=relation('Elena',5),daniel=relation('Daniel',6,1.02),
     amelia=relation('Amelia',2,.97,16),leo=relation('Leo',1,.78,12),
     lily=relation('Lily',4,.72,12),sen=relation('Sen',4,1.02);
   /* the hero's parents: the father has the hero's own face, grown; the mother is someone else, so the child reads as theirs */
-  const kinCache={};function kin(who,av){const k=who+av;return kinCache[k]||(kinCache[k]=who==='mother'?{name:'Mother',height:.97,look:look3({avatar:av===5?3:5},{sword:false,age:18,relation:'Mother',cape:'#3a2630'})}:{name:'Father',height:1.04,look:look3({avatar:av||1},{age:18,sword:false,cape:'#27303a'})})}
+  const kinCache={};function kin(who,av){const k=who+av;return kinCache[k]||(kinCache[k]=who==='mother'?{name:'Mother',voiceRole:'Your mother',height:.97,look:look3({avatar:av===5?3:5},{sword:false,age:18,relation:'Mother',cape:'#3a2630'})}:{name:'Father',voiceRole:'Your father',height:1.04,look:look3({avatar:av||1},{age:18,sword:false,cape:'#27303a'})})}
   const driver=relation('Waggoner',6,.98),traveler=relation('Traveler',3,.72,12);
   // Dog and cat share a vertex-colour coat shader. Apply the same camera
   // fade from their first draw, instead of recompiling after the next scan.
@@ -6536,7 +6544,7 @@ export async function createR3D(G) {
       }
       const saying=!!mind?.saying&&!G.gentle;
       person(n,residentLook(n,true),n.x,n.y,focused?facing:null,dt,{
-        idleYaw:heading,talk:talk||saying,dance:!focused&&!!n.party,snap:focused?45:5,
+        idleYaw:heading,voiceRole:focused||talk?n.name:null,talk:talk||saying,dance:!focused&&!!n.party,snap:focused?45:5,
         still:focused,listening:focused&&!talk||!!mind?.engaged&&!talk&&!saying,testimony:focused?(G.tagPage?"turnTags":n.id):null,measure:focused&&G.measureScene,
         gaze:mind?.gaze,bow:mind?.bow,chore:mind?.gesture
       });
@@ -7751,7 +7759,10 @@ export async function createR3D(G) {
   // G.child builds a snapshot including the jar, goal and cast. Share it
   // between the camera, light and actor passes for this frame.
   const drawOutlands=streamOutlands(scene,(x,z)=>gy(x*TS,z*TS),glowTex);
-  let frameChild=null, harePrints=null, bootTrail=null;
+  // Keep the speaker quiet while the player considers the choices after
+  // a recording. Muted and missing clips retain the regular talking pose.
+  const afterSpeech={speaker:null,level:0};
+  let voiceFrame=null, frameChild=null, harePrints=null, bootTrail=null;
   // One draw for the entire animal. Animate local parts even while dialogue pauses simulation.
   let frostHare,hareFlight=null;
   function poseHare(child){
@@ -7903,6 +7914,7 @@ export async function createR3D(G) {
       first=true;
     }
     frameChild=G.child;
+    voiceFrame=G.gentle?null:G.voiceFrame||(sceneDialog()?.voiceLine?.time!=null?afterSpeech:null);
     if(frameChild?.hareHome||frameChild?.hareTrail||frameChild?.hareReply||hareFlight!==null||frostHare?.visible)poseHare(frameChild);
     if(frameChild?.hareTrail&&!harePrints)harePrints=layHareTrail(frameChild.hareTrail);
     if(harePrints)harePrints.visible=!!frameChild?.hareTrail;
@@ -8874,6 +8886,9 @@ export async function createR3D(G) {
     }else if(heroFill&&storyCamera?.id==='catchC'){
       heroFill.position.copy(tgt).lerp(camera.position,.85);
       heroFill.position.y+=.25;heroFill.intensity=1.05;
+    }else if(heroFill&&crossingNight&&(storyCamera?.parentClose||sceneDialog()?.deed?.id==='child'||sceneDialog()?.deed?.id==='bell')){
+      heroFill.position.copy(tgt).lerp(camera.position,.66);
+      heroFill.position.y+=.35;heroFill.intensity=2.1;
     }else if(heroFill&&crossingNight){
       heroFill.position.set(px-.85,py+1.35,pz+.95);
       heroFill.intensity=1.65;

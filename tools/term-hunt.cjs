@@ -45,6 +45,7 @@ const { webkit } = require('playwright'),
      }
    }
  },
+ dusk(){clock.t=.87;updateClock(0)},
  daylight(){
    // Run past the old two-second fade, without awarding anything.
    this.spawn();
@@ -202,6 +203,8 @@ const { webkit } = require('playwright'),
       assert.deepEqual(await p.evaluate(() => huntTest.daylight()), [false, away]);
       if (away) {
         assert.deepEqual((await read()).credit, [1, 0, 1]);
+        // Free-roaming wolves also retire on the upper floors at dawn.
+        await p.evaluate(() => huntTest.dusk());
         await fight([1, 0, 2]);
         await reload();
         await p.waitForSelector('#quest:has-text("Floor 1")');

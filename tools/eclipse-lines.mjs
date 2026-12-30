@@ -1,5 +1,9 @@
 // node tools/eclipse-lines.mjs — no Eclipse line can be skipped before it has been read.
 import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
+import {mkdtempSync,readFileSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import {lineSeconds} from '../js/line-time.js';
 import {fakeFrames,pass,read} from './read-time.mjs';
 
@@ -183,4 +187,86 @@ click(replies()[0]);assert.notEqual(talk.querySelector('p').textContent,first);
 assert(leave.disabled);
 read();click(leave);assert.equal(talk.open,false);
 
+// Supplied cast recordings on later pages, with fixture cues and no real files.
+const folder=mkdtempSync(join(tmpdir(),'cast-')),inventory=join(folder,'lines.json');
+assert.equal(spawnSync(process.execPath,['tools/cast-lines.mjs',inventory]).status,0);
+{
+  const {createVoice,setSceneVoice}=await import('../js/eclipse/voice.js');
+  const sources=[],urls=[];
+  const ctx={state:'running',get currentTime(){return performance.now()/1000},decodeAudioData:async()=>({duration:60}),
+    createBufferSource(){const s={connect(){},disconnect(){},start(){},stop(){s.stopped=true}};sources.push(s);return s}};
+  const cue=(speaker,text,avatar)=>({speaker,text,...(avatar?{avatar}:{})});
+  const cues={mine_3:cue('You','I got in.',3),mine_4:cue('You','I got in.',4),sen:cue('Examiner Sen','Pens down.'),
+    hand:cue('Elias','“In you go, stranger.”'),boy:cue('You','“In you go, stranger.”',3),
+    one:cue('Leo','“East!”'),two:cue('Leo','“West!”')};
+  let avatar=3;
+  setSceneVoice(createVoice(()=>({ctx,bus:{}}),async url=>{urls.push(url.pathname.split('/sounds/voice/')[1]);return {ok:true,arrayBuffer:async()=>null}},
+    {hero:()=>avatar,cues}).scope());
+  const loaded=async()=>{for(let i=0;i<8;i++)await null;pass(.1)};
+  const finish=()=>{sources.at(-1).onended();pass(.2)};
+  const later={id:'later',lines:[['door','You','I got in.'],['exam','Aetheris · Examiner Sen','Pens down.']]};
+
+  // Save and resume on a later page: the chosen hero's file, then the examiner's.
+  const state={step:12,age:15,line:0},stored=[];let ended=0;
+  const open=()=>forestScene(state,()=>ended++,()=>stored.push(state.line),later,avatar);
+  open();await loaded();read();
+  assert(next().disabled,'held for the recording');click(next());assert.equal(state.line,0);
+  finish();click(next());await loaded();
+  assert.deepEqual(urls,['cast/mine_3.mp3','cast/sen.mp3']);assert.deepEqual(stored,[1]);
+  const cut=sources.at(-1);dialog.close();assert(cut.stopped);
+  open();await loaded();assert.equal(state.line,1);assert.equal(sources.length,3);
+  finish();read();click(next());assert.equal(ended,1);
+
+  // A gesture swaps the words and the speaker: the heading says Elias, the boy speaks.
+  const before=urls.length;
+  forestScene({step:-1,age:8,line:0},()=>{},()=>{},{id:'test',lines:[['home','Elias','The path.']],deeds:{0:'invite'}},avatar);
+  await loaded();assert.equal(urls.length,before);
+  read();click(next());await loaded();assert.equal(urls.at(-1),'cast/boy.mp3');
+  dialog.close();assert(sources.at(-1).stopped);
+
+  // Prop shots wait for each recording, so no caption is replaced or skipped.
+  let done=false;
+  insert('bells','Leo',['“East!”','“West!”'],()=>done=true,{speaker:'Leo',cues:[],duration:.3});
+  const shot=dialog,caption=shot.querySelector('p'),button=shot.querySelector('footer').kids[0];
+  await loaded();pass(20);assert.equal(caption.textContent,'“East!”');assert(button.disabled);
+  finish();assert.equal(caption.textContent,'“West!”');
+  await loaded();pass(20);assert(button.textContent==='Skip'&&button.disabled);
+  finish();read();click(shot.querySelector('footer').kids[0]);assert(done);
+  assert.deepEqual(urls.slice(-2),['cast/one.mp3','cast/two.mp3']);
+  const endedCount=sources.length;
+  done=false;
+  insert('bells','Leo',['“East!”','“West!”'],()=>done=true,{speaker:'Leo',atEnd:true,cues:[]});
+  await loaded();read();
+  assert.equal(dialog.querySelector('p').textContent,'“West!”');
+  assert.equal(sources.length,endedCount,'a restored choice must not speak again');
+  click(dialog.querySelector('footer').kids[0]);assert(done);
+
+  // The real measuring lesson: the page the child answers on stays silent.
+  const {GAMES}=await import('../js/eclipse/childhood.js');
+  const measured=['“Spread your hand. From your thumb to your little finger is one span. Tie a knot there, then measure again.”',
+    '“Close your eyes.” You count the knots with your thumb. “Three.”','“Good. Now you can measure in the dark.”'];
+  const said=[];
+  setSceneVoice({play:(speaker,text)=>{said.push([speaker,text]);return {held:()=>false,stop(){}}}});
+  GAMES.measure({sfx(){}},()=>{});
+  for(let i=0;i<60;i++)pass(1);
+  assert.deepEqual(said,[['Elias',measured[0]],['Elias',measured[2]]]);
+  dialog.querySelector('footer').kids[0].onclick(event);
+
+  // Farewell captions swap both words and speaker, and the list has each one.
+  const list=JSON.parse(readFileSync(inventory,'utf8')).lines;
+  const listed=(speaker,text)=>list.some(row=>row.text===text&&(!row.speaker||row.speaker===speaker));
+  for(const sillReply of [true,false]){
+    const heard=[];
+    forestScene({step:2,line:0,age:12,response:'door',dawn:{sillReply,sillKnocks:2}},()=>{},()=>{},
+      {id:'farewell',lines:[['door','Elias',''],['door','Elias',''],['door','Elias','']],
+        voice:{play:(speaker,text)=>{heard.push([speaker,text]);return {held:()=>false,stop(){}}}}});
+    for(let page=0;page<2;page++){for(let i=0;i<20;i++)pass(1);}
+    dialog.close();
+    for(const words of ['Go on. I’ve got the door.','Elias?'])
+      assert(heard.some(([,text])=>text===words),words+' was not reached');
+    for(const [speaker,text] of heard.filter(row=>row[1]))assert(listed(speaker,text),'not listed: '+speaker+' '+text);
+  }
+  setSceneVoice(null);
+}
+rmSync(folder,{recursive:true});
 console.log('Eclipse pages, inserts, the chronicle and talk hold each line until it is read');

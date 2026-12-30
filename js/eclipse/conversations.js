@@ -311,7 +311,7 @@ export function openConversation(f,name,greeting,done,checkpoint,house,day,voice
     clip?.stop();
     // The reading gate deliberately lets you revisit a line immediately.
     // Don't restart its recording when backing up through the same chat.
-    clip=name==='Elias'&&!told.has(text)?voice?.play(name,text,fullCaptions?null:d.querySelector('p')):null;
+    clip=!told.has(text)?voice?.play(name,text,fullCaptions?null:d.querySelector('p')):null;
     if(clip)gate.hold=clip.held;
     hold(!ready());
     if(d.open)settle();

@@ -35,7 +35,7 @@ const base=process.env.BASE||'http://127.0.0.1:8203';
     await p.waitForTimeout(550);
   };
   const use=text=>p.locator('#bUse,#useMore button').filter({hasText:text}).first().tap();
-  const tap=text=>p.locator('dialog[open] button').filter({hasText:text}).first().tap();
+  const tap=text=>p.locator('dialog[open] button').filter({hasText:text}).first().tap({timeout:30000});
   const shot=async id=>{if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/'+name+'-'+id+'.jpg'})};
   const check=async id=>{
     await p.waitForTimeout(300);await shot(id);

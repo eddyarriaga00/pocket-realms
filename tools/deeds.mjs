@@ -92,7 +92,13 @@ const pick=(from,to)=>{const i=gameSource.indexOf(from),j=gameSource.indexOf(to,
 const owner=new Function('b','CH','P',`return {noBaby:${pick('noBaby:',',tea:CH.in')},cast:${pick(',cast:',',atStones:')}}`);
 const owned={stats:{lostForest:{child:{beat:10}}}};
 const two={hero:[0,0,face],mother:[1.05,0,-face]};
-const mine=rigs.hero.gear.baby=new T.Object3D(),hers=rigs.mother.gear.baby=new T.Object3D();
+function carried(ch){
+  const prop=ch.gear.baby=new T.Mesh(new T.BoxGeometry(.2,.27,.17),new T.MeshBasicMaterial());
+  ch.bones['DEF-spine003'].add(prop);
+  prop.position.set(.07,-.13,.15);prop.rotation.z=.55;prop.scale.x=-1;
+  return prop;
+}
+const mine=carried(rigs.hero),hers=carried(rigs.mother);
 let given=null;
 function babies(){
   const view=owner(crossing,{par:[{who:'mother',baby:true}],given,in:false},owned);
@@ -105,8 +111,18 @@ for(const gentle of [false,true]){
   let last,jump=0,first,end;
   for(let t=0;t<=DEEDS.child.seconds+.1;t+=1/30){
     stand(two);babies();
+    rigs.mother.root.position.y=-.24; // slope down to the water
+    rigs.mother.root.updateMatrixWorld(true);
     deeds.apply({id:'child',t},{hero:rigs.hero,mother:rigs.mother,ground:0},gentle);one('frame '+t.toFixed(2)+' gentle '+gentle);
-    if(deeds.bundle.visible){const p=deeds.bundle.position.clone();first??=p;end=p;if(last)jump=Math.max(jump,p.distanceTo(last));last=p}
+    if(!gentle&&t===0)assert(deeds.bundle.position.distanceTo(hers.getWorldPosition(new T.Vector3()))<1e-5);
+    if(gentle)assert(mine.visible&&!deeds.bundle.visible);
+    if(t>1.24&&t<1.5&&!gentle)assert(rigs.mother.root.position.y>-.13,'the parent climbs the bank');
+    if(deeds.bundle.visible){
+      assert.equal(deeds.bundle.children.length,1);
+      assert.equal(deeds.bundle.children[0].geometry,hers.geometry);
+      assert.equal(deeds.bundle.children[0].material,hers.material);
+      if(t>2.2)assert(deeds.bundle.position.distanceTo(mine.getWorldPosition(new T.Vector3()))<1e-5);
+      const p=deeds.bundle.position.clone();first??=p;end=p;if(last)jump=Math.max(jump,p.distanceTo(last));last=p}
   }
   if(!gentle){assert.ok(end.x<first.x-.12,'it moves toward Elias');assert.ok(jump<.05,'jump '+jump)}
 }
@@ -115,6 +131,11 @@ for(let t=0;t<DEEDS.child.seconds;t+=.2){
   babies();deeds.apply({id:'child',t},{hero:rigs.hero,mother:rigs.mother,ground:0},false);
   babies();deeds.apply(null);one('interrupted at '+t.toFixed(1));assert.ok(mine.visible);
 }
+// The mother has no attachment on a late load. Keep the carried model.
+hers.removeFromParent();babies();
+deeds.apply({id:'child',t:1},{hero:rigs.hero,mother:rigs.mother,ground:0},false);
+one('late load');assert(mine.visible);
+mine.removeFromParent();
 delete rigs.hero.gear.baby;delete rigs.mother.gear.baby;
 
 // On one knee at the grave, palms at the soil; stones set the same way.

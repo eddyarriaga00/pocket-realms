@@ -173,7 +173,7 @@ import { initStars } from './stars.js';
 import { createAtlas, mapObjects, createRoutePlanner, findRoute, joinRoute, routeLen, icon as mapIcon, paintFog } from './map.js';
 import { storyCue } from './eclipse/score.js';
 import { prepareHunterAudio, unlock, sfx, music, setMuted, isMuted, setVolume, getVolume, babble, ambience, rainfall, muffle, space, tension, engine, siren, rotor, beatStart, beatStop, beatClock, beatTap, radio, RADIO, radioNow, voiceOutput } from './audio.js';
-import {createVoice} from './eclipse/voice.js';
+import {createVoice,setSceneVoice,sceneVoice} from './eclipse/voice.js';
 
 const $ = s => document.querySelector(s);
 ITEM_NAMES.coin = 'Coin';
@@ -1356,7 +1356,7 @@ function advanceTrailDelays(ms){
     job.fn();
   }
 }
-function chat(name, msg, cls = '') {
+function chat(name, msg, cls = '', voice = null) {
   // College already displays these in the field book, margin and notice
   // stack. Keep speech and warnings legible while rewards are arriving.
   if(cls==='sys'&&P.stats.lostForest?.college&&!exploringEclipse()&&
@@ -1377,8 +1377,10 @@ function chat(name, msg, cls = '') {
     row.dataset.k = name + '|' + msg; subs.appendChild(row); while (subs.children.length > 2) subs.firstChild.remove();
     subs.style.bottom = talk && talk.classList.contains('open') && !document.body.classList.contains('scene') ? Math.round((gameHeight - talk.getBoundingClientRect().top) / UIZ + 10) + 'px' : '';
     requestAnimationFrame(() => row.classList.add('in'));
-    afterTrailDelay(() => {
+    const clip = voice?.subtitle(name, msg, row);
+    afterTrailDelay(function dismiss() {
       if(!row.isConnected)return;
+      if(clip?.held())return afterTrailDelay(dismiss,100);
       row.classList.remove('in');
       setTimeout(() => row.remove(), 450);
     }, hold);
@@ -7762,15 +7764,20 @@ const npcQuest = n => (sideTab ? sideQuest(n) : mainFor(n)) || sideQuest(n);
 const VOICE = { ilsa: 340, bram: 170, pell: 280, nettle: 420, vara: 250, wren: 460, sable: 220, ada: 380 };
 /* ---------- story scenes: a chapter's words play as a scene. Bars close in, the camera drops to a two-shot, the lines type out
    a page at a time (tap after the line finishes), and the choice waits on the last page ---------- */
-let cine = null, speechLeft = 0;
+let cine = null, speechLeft = 0, replyClip = null;
 function beginReply() {
   if (cine || shopOn) return;
-  speechLeft = lineSeconds($('#talkText').textContent);
+  const text = $('#talkText').textContent;
+  replyClip?.stop();
+  replyClip = talkNpc && sceneVoice()?.play(talkNpc.name,text);
+  speechLeft = lineSeconds(text);
   $('#talkBtns').inert = speechLeft > 0;
   $('#talk').classList.toggle('readingLine',speechLeft > 0);
 }
-function speakingNow() { return cine ? !cine.ready : speechLeft>0; }
+function speakingNow() { return cine ? !cine.ready : speechLeft>0 || !!replyClip; }
 function clearReply() {
+  replyClip?.stop();
+  replyClip = null;
   speechLeft = 0;
   $('#talkBtns').inert = false;
   $('#talk').classList.remove('readingLine');
@@ -7799,12 +7806,14 @@ function cineStart(n, q, st) {
   if (st === 'offer') { const c = $('#chap'); c.querySelector('small').textContent = `${inTale()?'ECLIPSE':'THE LONG DIVE'} · ${assignmentLabel(q).toUpperCase()}`; c.querySelector('b').textContent = q.title; c.querySelector('span').textContent = n.name; c.classList.remove('on'); void c.offsetWidth; c.classList.add('on'); sfx('page'); }
   return true;
 }
-function cineEnd() { if (!cine) return; $('#cineSkip').hidden=true; cine = null; $('#cine').setAttribute('aria-hidden','true'); document.body.classList.remove('scene','registerTalk'); $('#chap').classList.remove('on'); paused = overlayOpen(); }
+function cineEnd() { if (!cine) return; cine.clip?.stop(); $('#cineSkip').hidden=true; cine = null; $('#cine').setAttribute('aria-hidden','true'); document.body.classList.remove('scene','registerTalk'); $('#chap').classList.remove('on'); paused = overlayOpen(); }
 function cineShow() { // the current page, typed out
   const c = cine; if (!c) return; const tx = c.margin ? c.q.sys : c.pages[c.i], last = c.margin || c.i >= c.pages.length - 1;
   if (SET.instant) c.k = tx.length;
   if (c.drawnPage !== c.i || c.drawnMargin !== c.margin) {
     c.drawnPage = c.i; c.drawnMargin = c.margin;
+    c.clip?.stop();
+    c.clip=sceneVoice()?.play(c.margin?'✦ Margin':c.n.name,tx);
     if(c.register)$('#talk').scrollTop=0;
     c.left = lineSeconds(tx,c.q.voiceSeconds?.[c.i]);
     c.ready = false;
@@ -7814,7 +7823,7 @@ function cineShow() { // the current page, typed out
     $('#cineCount').textContent = c.margin || c.pages.length < 2 ? '' : (c.i+1) + ' / ' + c.pages.length;
   }
   $('#talk').classList.toggle('margin', c.margin); $('#talkText').textContent = tx.slice(0, Math.floor(c.k));
-  c.ready = c.left<=0 && c.k>=tx.length;
+  c.ready = c.left<=0 && c.k>=tx.length && !c.clip?.held();
   $('#talk').classList.toggle('readingLine',!c.ready);
   $('#talkText').classList.toggle('more',c.ready && !last);
   $('#talkQuest').hidden = !last || !c.ready || c.margin;
@@ -7826,20 +7835,24 @@ function cineShow() { // the current page, typed out
 // An answer picked before must not still be selected when the choices return.
 function blurTalk(){ if($('#talk').contains(document.activeElement))document.activeElement.blur(); }
 function cineTick(dt) {
-  if ((!cine && !speechLeft) || document.hidden) return;
+  if ((!cine && !speechLeft && !replyClip) || document.hidden) return;
   if (!cine) {
-    if (speechLeft>0 && !paused && (speechLeft-=dt)<=0) clearReply();
+    if (!paused) {
+      const held=replyClip?.held();
+      speechLeft=Math.max(0,speechLeft-dt);
+      if(!speechLeft&&!held)clearReply();
+    }
     return;
   }
   const c = cine;
   if (c.ready) return;
-  const tx = c.margin ? c.q.sys : c.pages[c.i], was = Math.floor(c.k);
+  const tx = c.margin ? c.q.sys : c.pages[c.i], was = Math.floor(c.k), said = !c.clip?.held();
   c.left -= dt;
   c.k = Math.min(tx.length,c.k+dt*(c.margin?34:52));
   if (Math.floor(c.k)!==was) {
-    if (was%9===0 && !c.margin) babble(VOICE[c.n.id]||300,1);
+    if (said && was%9===0 && !c.margin) babble(VOICE[c.n.id]||300,1);
     cineShow();
-  } else if (c.left<=0 && c.k>=tx.length) cineShow();
+  } else if (said && c.left<=0 && c.k>=tx.length) cineShow();
 }
 function cineNext() {
   const c = cine; if (!c?.ready) return;
@@ -7892,7 +7905,7 @@ function openTalk(n, trade = false) {
   if (talkNpc) closeTalk();
   sideTab = false; reply = false;
   $('#talk').scrollTop = 0;
-  if (SK && n && !n.shop) SK.talk(n); if (BOND && n && !exploringEclipse()) BOND.greet(n); babble(VOICE[n.id] || 300, 5 + Math.floor(Math.random() * 3)); talkNpc = n; shopOn = trade; tradePage = 'buy'; talkKey = ''; closeChest(); closeJobs(); closeSocial(); renderTalk(); $('#talk').classList.add('open'); sfx('ui'); }
+  if (SK && n && !n.shop) SK.talk(n); if (BOND && n && !exploringEclipse()) BOND.greet(n); talkNpc = n; shopOn = trade; tradePage = 'buy'; talkKey = ''; closeChest(); closeJobs(); closeSocial(); renderTalk(); if(!cine?.clip&&!replyClip)babble(VOICE[n.id] || 300, 5 + Math.floor(Math.random() * 3)); $('#talk').classList.add('open'); sfx('ui'); }
 // The welcome scene can start across the square. Preserve the greeting
 // through tab changes until the player leaves the spot or closes it.
 let greetingOrigin=null;
@@ -11430,15 +11443,21 @@ if(typeof ResizeObserver!=='undefined'){
     hearthVoice.style.setProperty('--status-height',height);
   }).observe(questCard.parentElement);
 }
+let hearthClip;
 function renderHearthVoice(house){
   const voice=house?.text?house:ROOM.roomSpeech;
   if(!voice?.text||voice.lastSeal||voice.climb){
+    hearthClip?.stop();hearthClip=null;
     if(hearthVoice.parentNode)hearthVoice.remove();
     return;
   }
+  // The hearth reuses one subtitle row, even when a new resident answers.
+  if(hearthVoice.parentNode&&hearthName.textContent===voice.speaker&&hearthLine.textContent===voice.text)return;
+  hearthClip?.stop();
   if(!hearthVoice.parentNode)hudRoot.appendChild(hearthVoice);
   hudText(hearthName,voice.speaker);
   hudText(hearthLine,voice.text);
+  hearthClip=CH.voice?.subtitle(voice.speaker,voice.text,hearthVoice);
 }
 function dimHud(active){
   hudDimmed=active;
@@ -14717,7 +14736,8 @@ const LANTERN_FAR=['Back to the path.','That is too far from the lantern. Come b
 const LANTERN_AHEAD=['Not ahead of the lantern. You cannot see what I can.','Slow down. The dark is not going anywhere.','Walk with me, not in front of me.'];
 function lanternDark(k){let e=document.getElementById('ecDark');if(!e){if(!k)return;e=document.createElement('div');e.id='ecDark';const h=document.getElementById('hud');h.parentNode.insertBefore(e,h)}e.style.opacity=(k*.9).toFixed(2)}
 const CH={live:false,el:null,elTo:null,hunter:null,decoy:null,cd:0,t:0,rung:0,count:0};
-CH.voice=createVoice(voiceOutput); /* recorded Age 7 lines */
+CH.voice=createVoice(voiceOutput,undefined,{hero:()=>P.look.avatar,full:()=>SET.instant||SET.longMessages}); /* recorded lines */
+setSceneVoice(CH.voice.scope());
 const childActive=()=>{const f=P.stats.lostForest;return !!(f?.campaign&&!f.away&&f.child&&!f.child.done&&!f.done)};
 const childBeat=()=>CHILD[P.stats.lostForest?.child?.beat];
 // Older journeys may have active followers. Use the same roster for drawing,
@@ -16090,14 +16110,14 @@ function workCue(w,progress=false){
   w.ui.label(step.mode==='strokes'&&step.count>1?step.label+' · '+w.count+'/'+step.count:step.label,w.done);
   if(progress)return;
   if(!w.done&&step.cue)sfx(step.cue);
-  if(!w.done&&step.say)chat(...step.say);
+  if(!w.done&&step.say)chat(...step.say,'',CH.voice);
 }
 function workSound(w,cue){
   if(cue==='hold')sfx(handStep(w).sound||w.spot.sound);
   else if(cue==='stroke'){sfx(handStep(w).sound||'rustle');buzz(6)}
-  else if(cue==='miss'){sfx('deny');if(w.misses===1)chat(...handStep(w).early)}
+  else if(cue==='miss'){sfx('deny');if(w.misses===1)chat(...handStep(w).early,'',CH.voice)}
   else if(cue==='caught'){sfx('cord');buzz(12);workCue(w)}
-  else if(cue==='early'&&handStep(w).early&&!w.slipped){w.slipped=true;chat(...handStep(w).early)}
+  else if(cue==='early'&&handStep(w).early&&!w.slipped){w.slipped=true;chat(...handStep(w).early,'',CH.voice)}
 }
 function workRun(dt){
   const w=CH.work,[x,y]=w.spot.stand;
@@ -16416,7 +16436,7 @@ function childTick(dt){
         if(line){chat('Elias',line);c.calledHome=true}
         if(c.calledHome||c.waved)CH.sayI++;
       }else{
-        chat(n[2]||'Elias',n[1]);
+        chat(n[2]||'Elias',n[1],'',CH.voice);
         CH.sayI++;
       }
     }
@@ -16726,7 +16746,9 @@ function stagingTick(dt){
   // Reuse the guide the player sees. Only plan once if the map is off,
   // stale, or has no path for this new destination yet.
   // From striking distance the target is the post itself, not the path around it.
-  const ready=goal.redPost&&dist(goal,P)<2.25*T||atWinterStation(goal);
+  // The six-count run is a straight sprint. Steering onto the trail at
+  // the window sends a player holding forward past the side of the lamp.
+  const ready=goal.redPost&&dist(goal,P)<2.25*T||atWinterStation(goal)||childActive()&&childBeat()?.drill;
   let route=ready?null:storyRouteTo(goal);
   if(!ready&&(!route?.length||Math.hypot(route[0][0]-x,route[0][1]-y)>1.5)){
     const grid=navigationProfile(mobility()),path=findRoute(grid,x|0,y|0,mark.x|0,mark.y|0);
@@ -17762,6 +17784,13 @@ const G3 = {
         y:z+(h.id==='banner'?.18:.12),snap:true};
     }
     const page=sceneDialog();
+    // Hear each parent face to face. Cut to the side view for the actual exchange.
+    if(page&&!page.deed&&CH.par?.length===2&&childBeat()?.cast&&page.pageIndex<3){
+      const dad=page.pageIndex===1,a=CH.par[dad?1:0],wide=innerWidth>gameHeight;
+      return {id:'crossing-parent-'+page.pageIndex,at:{x:a.x,y:a.y},parentClose:true,
+        yaw:Math.atan2(P.x/T-a.x,P.y/T-a.y)+(dad?-.49:.39),pitch:.06,
+        y:dad?1.16:.94,dist:wide?1.89:1.51,low:1,snap:1};
+    }
     if(page?.deed?.id==='palm'&&CH.el){
       // Side on and close: both faces, both hands and the finger between them.
       const x=P.x/T,y=P.y/T,dx=CH.el.x-x,dy=CH.el.y-y,gap=Math.hypot(dx,dy)||1,wide=innerWidth>gameHeight;
@@ -18339,6 +18368,7 @@ const G3 = {
     const w=childActive()&&CH.deed;
     return w&&!w.walking?{id:w.id,t:w.t,at:{x:w.at[0],y:w.at[1],h:{latch:.72,hook:.86,plank:.05}[w.id]}}:null;
   },
+  get voiceFrame(){return CH.voice?.motion()},
   get child(){if(!started||!childActive())return null;const b=CH.breakfast||childBeat()||{};const c0=P.stats.lostForest.child,mp=(b.mare||c0.horse)&&!P.riding&&!b.asElias&&!CH.in?(c0.mareAt||MARE):null;return {echoTrail:b.chapterDay===2&&b.kind==='seq'&&!b.graves&&c0.i===1&&!CH.work&&!paused,hearth:CH.hearthPush,wristThread:b.age===7&&!!c0.cut7&&!b.asElias&&!CH.mark,atRail:!!b.mare,lace:b.age===7&&(b.key==='lamp'||b.game==='flint')?(CH.lace??=lacePlace()):null,frost:b.tracking||b.eastBank||b.leadHome,hareReply:CH.hareReply,hareHome:b.leadHome&&c0.said?.hare,hareTrail:b.tracking?b.pts:null,mare:mp?{x:mp[0],y:mp[1]}:null,kumo:b.ride?CH.el:!b.asElias&&!CH.in&&(b.mare||c0.horse)?{x:KUMO_RAIL[0],y:KUMO_RAIL[1]}:null,eliasMounted:!!b.ride,elias:b.leadHome&&CH.el&&this.deed?.id==='invite'?inviteWalk(CH.el,deedPose(this.deed,this.gentle)):CH.el,waveHome:b.mid==='mark'&&!CH.mark?CH.waveHome:0,eliasSit:!!CH.elSit,porch:porchPage(),stepLesson:b.returnHome?'map':b.sit?b.game:null,asElias:!!b.asElias,rock:CH.in&&b.asElias ? (this.gentle?.87:.87+.07*Math.sin((CH.hearthPush?.visibleTime??performance.now()*.001)*2.6)) : b.hunter&&!b.noBaby&&CH.hush>0?Math.sin(Math.PI*Math.min(1,CH.hush/(CH.earlyHush?.8:1.5))):0,kin:P.look.avatar,noBaby:!!b.noBaby&&!(CH.in&&b.asElias)&&!(b.cast&&CH.given===P.stats.lostForest.child.beat),tea:CH.in?(CH.game==='tea'?globalThis.__tea:CH.meal):null,dawn:!!b.graves,murk:crossingNight(b),cast:CH.par?CH.par.filter(q=>!q.gone).map(q=>q.baby&&CH.given===P.stats.lostForest.child.beat?{...q,baby:0}:q):null,atStones:(b.graves||b.tracking)&&CH.atStones,shoreListen:CH.shoreListen,searching:!!b.graves,...(b.graves?graveState(P.stats.lostForest.child.i||0,this.deed,this.gentle):{graves:P.stats.lostForest.child.beat>GRAVES_AT?3:0,cairn:1}),scale:b.asElias?1.04:(CHILD_SCALE[b.age]||1),lantern:!!b.lantern&&!CH.in,indoors:!!CH.in,notches:b.asElias?0:P.stats.lostForest.child.beat<2?6:P.stats.lostForest.child.beat===2?(P.stats.lostForest.child.cut7?7:6):Math.min(12,b.age||7),flint:CH.flint?{lamp:CH.flint.lamp,ph:CH.flint.ph,t:CH.flint.t,hits:CH.flint.hits,n:CH.flint.n,st:CH.flint.st,ok:CH.flint.ok}:null,mark:CH.mark?{ph:CH.mark.ph,t:CH.mark.t,k:CH.mark.k,held:CH.mark.held}:null,jar:b.bugs?{freed:CH.catch?CH.catch.freed:c0.i>=b.pts.length?freedSpot(c0):null,n:CH.catch?CH.catch.keep:Math.min(1,P.stats.lostForest.child.i||0),rel:!!CH.catch?.rel,injured:CH.catch?CH.catch.injured:c0.i===1,dur:CH.catch?.dur||0,bug:CH.catch?[CH.catch.x,CH.catch.y]:c0.i>=b.pts.length?null:(g=>g&&[g.x,g.y])(childGoalPx()),t:CH.catch?CH.catch.t:-1,listen:CH.listen||0,jumps:c0.jumps||0,sing:CH.bugT||0,alert:CH.alert||0}:b.mid==='mark'&&!CH.mark&&!c0.cut7?carriedJar(c0):null}},
   terrainProgress(value){BOOT.stage=value},
   get eclipseTerrain(){return !had||!!P.stats.lostForest?.campaign},

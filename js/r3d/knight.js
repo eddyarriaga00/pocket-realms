@@ -233,7 +233,9 @@ const household={
 export function knightMaterial({map,faces,tailoring,childhood},youth,id,role,stitch,wool){
   const material=new T.MeshPhongMaterial({map,side:T.DoubleSide,shininess:38,specular:0x373338});
   // Seconds, running blend, eyelid closure and jaw opening.
-  const motion=new T.Vector4();
+  // Vector4 defaults w to 1. A newly streamed face should start with
+  // its jaw closed, even when the first frame is someone else's line.
+  const motion=new T.Vector4(0,0,0,0);
   material.userData.motion=motion;
   const fieldDye=material.userData.fieldDye=new T.Vector3(1,1,1);
   const gaze=material.userData.gaze=new T.Vector2();

@@ -1,6 +1,7 @@
 import {ELIAS_CUES} from './elias-cues.js';
-// Recorded dialogue for Elias. A line only speaks when the speaker
-// and every word of its subtitle still match. Files contain only his spoken words.
+import {CAST_CUES} from './cast-cues.js';
+// Recorded dialogue. A line only speaks when the speaker and every word
+// of its subtitle still match. Narration between spoken lines is left for the player to read.
 export const VOICE_LINES = {
   tall: '“Tall enough to reach my best biscuits. Even magic has a limit, but I haven’t found yours yet.” He folds the knife. “Come on. Kasumi’s trough has a leak. She hasn’t had a drink since noon.”',
   why: '“You came up this road seven years ago tonight. I never knew the hour you were born, so this is when we celebrate.” He folds the knife. “Let’s get Kasumi a drink. Then we’ll light the lamp.”',
@@ -18,6 +19,28 @@ export const VOICE_LINES = {
 for (const [id, cue] of Object.entries(ELIAS_CUES)) VOICE_LINES[id] = cue.text;
 const names = new Map(Object.entries(VOICE_LINES).map(([name, text]) => [text, name]));
 export const voiceName = (speaker, text) => speaker === 'Elias' ? names.get(text) || null : null;
+
+// Hardcore presents the latch action as narration on the same page.
+// Match this specific reading only. Other surrounding words may change the speaker.
+export function castText(speaker,text){
+  return speaker==='You'&&text==='I lift the latch and stand aside. “In you go, stranger.”'
+    ?'“In you go, stranger.”':text;
+}
+
+// The hero's words are recorded once for each of the six playable heroes.
+const castKey = (speaker, text, avatar) => speaker + '\n' + (speaker === 'You' ? avatar : '') + '\n' + text;
+export const validCast = (stem, cue) => /^[a-z0-9][a-z0-9_-]{0,79}$/.test(stem) &&
+  typeof cue?.speaker === 'string' && !!cue.speaker && typeof cue.text === 'string' && !!cue.text &&
+  (cue.speaker === 'You' ? [1, 2, 3, 4, 5, 6].includes(cue.avatar) : cue.avatar === undefined);
+function indexCast(cues) {
+  const found = new Map();
+  for (const [stem, cue] of Object.entries(cues)) {
+    if (!validCast(stem, cue)) continue;
+    found.set(castKey(cue.speaker, cue.text, cue.avatar),
+      {path: 'cast/' + stem, breaks: Array.isArray(cue.breaks) ? cue.breaks : null});
+  }
+  return found;
+}
 
 // Boundaries are measured in the final audio, in seconds. Splits use the
 // original script so the reader, checkpoint and accessibility text stay intact.
@@ -40,11 +63,11 @@ for (const [id, cue] of Object.entries(ELIAS_CUES)) breaks[id] = cue.breaks;
 
 // Update only at a phrase change. textContent always contains the whole
 // page, so cue changes never reset the reading gate or advance the story.
-function phrases(node, name, text) {
-  const cues = breaks[name];
-  if (!node || !cues) return;
-  const offsets = cues.map(([, words]) => text.indexOf(words));
+function phrases(node, cues, text, heading) {
+  if (!node || !cues?.length) return;
+  const offsets = cues.map(cue => text.indexOf(cue?.[1]));
   if (offsets.some((at, i) => at <= (offsets[i - 1] || 0))) return;
+  const title = heading?.textContent;
   let active = 0;
   const quotedAt = i => i > 0 && text.lastIndexOf('“', i - 1) > text.lastIndexOf('”', i - 1);
   const parts = [0, ...offsets].map((at, i) => {
@@ -59,10 +82,15 @@ function phrases(node, name, text) {
   node.replaceChildren(...parts.flatMap((part, i) => i ? [' ', part] : [part]));
   return seconds => {
     if (seconds === null) {
-      if (parts[0].parentNode === node) node.textContent = text;
+      if (parts[0].parentNode === node) {
+        node.textContent = text;
+        if (heading && active && heading.textContent !== title) heading.textContent = title;
+      }
       return;
     }
     while (active < cues.length && seconds >= cues[active][0]) {
+      const speaker = cues[active][2];
+      if (speaker && heading && parts[active].parentNode === node) heading.textContent = speaker;
       parts[active].hidden = true;
       parts[++active].hidden = false;
     }
@@ -71,12 +99,56 @@ function phrases(node, name, text) {
 
 // Seconds of visible time before an absent or stuck recording gives way to text.
 const LOAD_WAIT = 3, STALL_WAIT = 2;
-// The opening at seven only. The flashback as Elias and later years stay silent.
+// Only the original Elias bank is opening-specific. New cast cues also play later.
 const opening = beat => beat?.age === 7 && !beat.asElias;
 
+// Read a short window of the decoded dialogue, never the music or sound effects.
+// At most 64 samples per rendered frame, once for the whole cast. Body gestures,
+// eye contact and blinking retain their original clocks.
+export function voiceLevel(samples, rate, seconds) {
+  const center = Math.floor(seconds * rate);
+  if (!samples || !Number.isFinite(center) || center < 0 || center >= samples.length) return 0;
+  const stride = Math.max(1, Math.round(rate * .001));
+  const end = Math.min(samples.length, center + 32 * stride);
+  let power = 0, count = 0;
+  for (let i = Math.max(0, center - 32 * stride); i < end; i += stride) {
+    power += samples[i] * samples[i];
+    count++;
+  }
+  const rms = Math.sqrt(power / count);
+  return Math.min(1, Math.max(0, (rms - .006) * 5.5));
+}
+
+// The one player for pages outside the opening: supplied cast recordings only.
+let shared = null;
+export const setSceneVoice = voice => shared = voice;
+export const sceneVoice = () => shared;
+
+// Offline WebKit can reject a fetch before it reaches the service worker.
+// A previously heard line may still be available in the game's asset cache.
+// Never retry an aborted page, a server error, or an unrelated URL.
+async function fetchVoice(url, options) {
+  try { return await fetch(url, options); }
+  catch (error) {
+    if (!options.signal.aborted) {
+      const saved = await globalThis.caches?.match(url.href, {cacheName:'pocketrealms-assets-v1'});
+      if (saved?.ok && !options.signal.aborted) return saved;
+    }
+    throw error;
+  }
+}
+
 // output() is null while sound is off or the context has not been unlocked.
-export function createVoice(output, load = (url, options) => fetch(url, options)) {
+// hero() is the chosen portrait; full() asks for whole captions.
+export function createVoice(output, load = fetchVoice,
+  {hero = () => null, full = () => false, cues = CAST_CUES} = {}) {
   const cache = new Map();
+  const cast = indexCast(cues);
+  function find(speaker, text, elias) {
+    const name = elias && voiceName(speaker, text);
+    if (name) return {path: 'elias/' + name, breaks: breaks[name]};
+    return cast.get(castKey(speaker, castText(speaker,text), speaker === 'You' ? Number(hero()) : '')) || null;
+  }
   let current = null;
 
   function request(name, ctx) {
@@ -89,7 +161,7 @@ export function createVoice(output, load = (url, options) => fetch(url, options)
     cache.set(name, entry);
     const abort = new AbortController();
     const timeout = setTimeout(() => abort.abort(), 9000);
-    load(new URL('../../sounds/voice/elias/' + name + '.mp3', import.meta.url), {signal: abort.signal})
+    load(new URL('../../sounds/voice/' + name + '.mp3', import.meta.url), {signal: abort.signal})
       .then(response => {
         if (!response.ok) throw Error('Voice unavailable');
         return response.arrayBuffer();
@@ -104,16 +176,31 @@ export function createVoice(output, load = (url, options) => fetch(url, options)
     return entry;
   }
 
-  function play(speaker, text, caption) {
+  function play(speaker, text, caption, elias, heading) {
     current?.stop();
-    const name = voiceName(speaker, text), out = name && output();
+    const line = find(speaker, text, elias), out = line && output();
     if (!out) return null;
-    const show = phrases(caption, name, text);
-    const {ctx, bus} = out, entry = request(name, ctx);
+    const show = phrases(full() ? null : caption, line.breaks, text, heading);
+    const {ctx, bus} = out, entry = request(line.path, ctx);
+    let samples = null, next = 0;
+    const face = {speaker, level: 0};
+    function motion() {
+      if (!source || !samples || done || ctx.state !== 'running') {
+        face.level = 0;
+        return face;
+      }
+      const elapsed = ctx.currentTime - started;
+      while (next < (line.breaks?.length || 0) && elapsed >= line.breaks[next][0]) {
+        face.speaker = line.breaks[next++][2] || face.speaker;
+      }
+      face.level = voiceLevel(samples, entry.buffer.sampleRate, elapsed);
+      return face;
+    }
     let source = null, done = false, complete = false, waited = 0, stalled = 0, started = 0, clock, last = performance.now();
     function stop(finished = false) {
       if (done) return;
       done = true;
+      samples = null;
       if (current?.stop === stop) current = null;
       complete = finished;
       // On failure or mute, recover every word, including unseen phrases.
@@ -140,6 +227,8 @@ export function createVoice(output, load = (url, options) => fetch(url, options)
             source.onended = () => stop(true);
             source.start();
             started = clock = ctx.currentTime;
+            // start() may detach previously obtained channel arrays. Read after it.
+            samples = entry.buffer.getChannelData?.(0);
           } catch { stop(); }
         } else if (entry.failed || (waited += dt) > LOAD_WAIT) stop();
       } else if (ctx.state !== 'running' || ctx.currentTime === clock) {
@@ -155,7 +244,7 @@ export function createVoice(output, load = (url, options) => fetch(url, options)
       }
       return !done;
     }
-    current = {held, stop, get time() {
+    current = {held, stop, motion, get time() {
       if (done && !complete) return null;
       return source ? Math.min(ctx.currentTime - started, entry.buffer.duration) : 0;
     }};
@@ -163,15 +252,31 @@ export function createVoice(output, load = (url, options) => fetch(url, options)
     return current;
   }
 
-  // Keep only the recordings the current beat can say.
+  // Keep only the opening recordings the current beat can say. Cast files load
+  // when their page shows, so no other hero or untaken reply is downloaded.
   function preload(beat) {
     const rows = opening(beat) ? [...(beat.lines || []), ...Object.values(beat.reply || {})] : [];
-    const wanted = new Set(rows.map(row => voiceName(row[1], row[2])).filter(Boolean));
+    const wanted = new Set(rows.map(row => voiceName(row[1], row[2])).filter(Boolean).map(name => 'elias/' + name));
     for (const name of cache.keys()) if (!wanted.has(name)) cache.delete(name);
     const out = output();
     if (out) for (const name of wanted) request(name, out.ctx);
   }
 
-  const api = {play, preload, scope: beat => opening(beat) ? api : undefined};
+  const later = {play: (speaker, text, caption, heading) => play(speaker, text, caption, false, heading)};
+  // A passing subtitle must never cut off a story page or keep talking after
+  // the text leaves the screen. No frame loop for unrecorded or muted lines.
+  function subtitle(speaker, text, row) {
+    if (current || !row?.isConnected) return;
+    const clip = later.play(speaker, text);
+    if (!clip) return;
+    requestAnimationFrame(function frame() {
+      if (current !== clip) return;
+      if (!row.isConnected) return clip.stop();
+      if (clip.held()) requestAnimationFrame(frame);
+    });
+    return clip;
+  }
+  const api = {play: (speaker, text, caption, heading) => play(speaker, text, caption, true, heading),
+    motion: () => current?.motion(), preload, subtitle, scope: beat => opening(beat) ? api : later};
   return api;
 }

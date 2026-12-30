@@ -2,7 +2,7 @@
 // motion: a reload on the same page simply offers the action again.
 export const DEEDS={
   bell:{label:'Take the bell',seconds:2.4,sound:'bellLift'},
-  child:{label:'Open your coat for him',seconds:2.8,sound:'rustle'},
+  child:{label:'Open your coat for him',seconds:2.8,sound:'rustle',still:1},
   dig:{label:'Dig with the flat stone',seconds:3.2,sound:'chop'},
   stones:{label:'Set the stones',seconds:3.4,sound:'chop'},
   // What it leaves behind stays in view on later pages.

@@ -1774,9 +1774,11 @@ export function animate(ch, dt, st = {}) {
     ch.mantle.x=ch.t;
     if(ch.mantleStride)ch.mantleStride.value=(ch.stridePhase??0)*2*Math.PI;
     ch.mantle.y+= (Math.min(1,sp*.16)-ch.mantle.y)*(1-Math.exp(-dt*7));
-    // Brief rests between phrases, with independent timing per character.
+    // The recording drives just the lips and jaw. Use the usual talking
+    // rhythm for unvoiced scenes, and keep reduced-motion faces at rest.
     let speech=0;
-    if(st.talk&&!st.gentle){
+    if(!st.gentle&&st.voiceLevel!=null)speech=st.voiceLevel;
+    else if(st.talk&&!st.gentle){
       const t=ch.t;
       const phrase=Math.min(1,Math.max(0,2+3*Math.cos(2.85*t+.4*Math.sin(1.6*t))));
       speech=phrase*Math.max(0,.43+.38*Math.sin(19*t)+.18*Math.sin(31*t));

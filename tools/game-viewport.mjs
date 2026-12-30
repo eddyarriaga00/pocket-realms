@@ -44,7 +44,7 @@ const field={matches:()=>true},button={matches:()=>false};
 const page={hidden:false,activeElement:null,addEventListener:on,documentElement:{style:{setProperty:(k,v)=>vars[k]=v}}};
 for(const [key,value] of Object.entries({
   document:page,window:{visualViewport:null},screen:{width:450,height:640},navigator:{standalone:true},
-  matchMedia:()=>({matches:false}),innerWidth:450,innerHeight:480,scrollX:0,scrollY:0,
+  matchMedia:q=>({matches:q==='(pointer:coarse)'}),innerWidth:450,innerHeight:480,scrollX:0,scrollY:0,
   addEventListener:on,dispatchEvent:event=>{resizes++;fire(event.type,event)},
   scrollTo:()=>{scrolls++;globalThis.scrollY=0},
   setTimeout:fn=>timers.push(fn),clearTimeout:id=>{if(id<=timers.length)timers[id-1]=()=>{}},setInterval:fn=>tick=fn,
@@ -67,4 +67,11 @@ page.activeElement=field;fire('focusout',{target:field});flush();
 assert.equal(scrolls,0,'focus moved to another field');
 page.activeElement=null;fire('focusout',{target:field});flush();
 assert.deepEqual([scrolls,scrollY],[1,0]);
+// Rotate an already open dialogue from a compact phone to the Duo.
+let corner;
+page.documentElement.toggleAttribute=(key,show)=>{assert.equal(key,'data-duo-corner');corner=show};
+for(const [w,h,expected] of [[568,320,false],[640,435,true],[435,640,true],[390,844,false],[1024,768,false]]){
+  innerWidth=w;innerHeight=h;watch.sync();
+  assert.equal(corner,expected,w+'x'+h);
+}
 console.log('viewport watcher passed');

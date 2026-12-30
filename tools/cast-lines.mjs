@@ -1,0 +1,423 @@
+// node tools/cast-lines.mjs [out.json] — production list of dialogue from a new game
+// through quest chapter 6, with the speaker, branch, source line and voice route.
+import {readFileSync,writeFileSync} from 'node:fs';
+
+globalThis.document??={hidden:false,addEventListener(){},getElementById:()=>null,querySelector:()=>null};
+globalThis.window??=globalThis;
+globalThis.matchMedia??=()=>({matches:false,addEventListener(){}});
+
+const {lineSeconds}=await import('../js/line-time.js');
+const {CHILD,homecoming,lastEvening,cricketGreeting,supperPages}=await import('../js/eclipse/childhood.js');
+const {trail}=await import('../js/eclipse/forest.js');
+const {lampLines}=await import('../js/eclipse/prologue.js');
+const {voices}=await import('../js/eclipse/voices.js');
+const {COURSES}=await import('../js/eclipse/college.js');
+const {CAST_CUES}=await import('../js/eclipse/cast-cues.js');
+const {voiceName,castText}=await import('../js/eclipse/voice.js');
+const {HEROES}=await import('../js/party.js');
+
+const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
+const sources=new Map();
+function sourceOf(text,preferred){
+  for(const path of preferred){
+    if(!sources.has(path))sources.set(path,read(path));
+    const code=sources.get(path);
+    // A distinctive run without quoting characters survives either string style.
+    const probe=text.split(/['"\\\n]/).sort((a,b)=>b.length-a.length)[0];
+    const at=code.includes(text)?code.indexOf(text):code.indexOf(probe);
+    if(probe&&at>=0)return path+':'+code.slice(0,at).split('\n').length;
+  }
+  // A saved answer can splice several source literals into a single page.
+  // Use a complete sentence as a locator if the exact page is assembled.
+  const fragments=text.split(/(?<=[.!?])\s+/).filter(t=>t.length>=26).sort((a,b)=>b.length-a.length);
+  for(const phrase of fragments)for(const path of preferred){
+    const code=sources.get(path),at=code.indexOf(phrase);
+    if(at>=0)return path+':'+code.slice(0,at).split('\n').length;
+  }
+  return preferred.join(' / ');
+}
+
+const PEOPLE=new Set(['You','Elias','Elias Veyr','Elena','Elena Arlen','Daniel','Amelia','Leo','Lily','Examiner Sen',
+  'Your mother','Your father','Mother','Father','Ilsa','Old Bram','Pell','Nettle','✦ Margin']);
+const shown=name=>name==='Aetheris · Examiner Sen'?'Examiner Sen':name==='This morning · Elias'?'Elias':name;
+function kindOf(speaker,text,speech){
+  if(speech)return 'spoken';
+  const quotes=text.match(/“[^”]*”/g)||[];
+  if(!quotes.length)return 'narration';
+  return PEOPLE.has(speaker)&&quotes.length===1&&quotes[0]===text?'spoken':'mixed';
+}
+
+const rows=[],seen=new Set();
+// routed: a supplied recording with this exact speaker and text will play.
+function add({segment,chapter,scene,branch='main',speaker,text,route,files,source,speech=false,dynamic=false,routed,note}){
+  if(typeof text!=='string'||!text)return;
+  speaker=shown(speaker);
+  source??=sourceOf(text,files);
+  const key=[segment,scene,branch,speaker,text,route,source].join('\n');
+  if(seen.has(key))return;
+  seen.add(key);
+  routed??=['story-page','quest-cinematic','talk-panel','lecture','talk'].includes(route)||route==='prop-shot'&&!!speaker&&text.includes('“');
+  const elias=voiceName(speaker,text);
+  rows.push({segment,chapter,scene,branch,speaker,kind:kindOf(speaker,text,speech),dynamic,text,route,routed,readingSeconds:+lineSeconds(text).toFixed(2),
+    ...(speaker==='You'?{avatars:[1,2,3,4,5,6]}:{}),
+    ...(elias&&(segment==='childhood'||route==='talk')?{recorded:'sounds/voice/elias/'+elias+'.mp3'}:{}),
+    source,...(note?{note}:{})});
+}
+
+/* ---------- childhood: the Chapter One to Three title cards ---------- */
+const CH_FILES=['js/eclipse/childhood.js'];
+let card=1;
+CHILD.forEach((b,i)=>{
+  if(b.kind==='card')card=b.n;
+  const base={segment:'childhood',chapter:card,scene:i+' '+(b.title||b.cap||b.key||b.cue),files:CH_FILES};
+  const page=(row,branch,extra)=>row&&add({...base,branch,speaker:row[1],text:row[2],route:'story-page',...extra});
+  if (b.leadHome || b.hunter&&!b.repel) {
+    const welcome=b.leadHome, speaker=welcome?'Elias':'At the door';
+    for (const line of read('js/game.js').split('\n')) {
+      const m=line.match(welcome?/['"](“Much obliged\..+?”)['"]/:/['"](“Open up, Elias\..+?back\.)['"]/);
+      if(m)page(['',speaker,m[1]],welcome?'home after the hare':'copy of the father',{files:['js/game.js']});
+    }
+    if(welcome){
+      const words=read('js/eclipse/forest.js').match(/if\(id==='invite'\)\{el\('p'\).textContent='([^']+)'/)[1];
+      page(['','You',words],'after stepping aside',{files:['js/eclipse/forest.js']});
+    }
+  }
+  b.pre?.forEach(r=>page(r,'on arrival'));
+  b.lines?.forEach(r=>page(r,'main'));
+  b.shore?.lines.forEach(r=>page(r,'shore'));
+  for(const [k,r] of Object.entries(b.shore?.reply||{}))page(r,'shore choice: '+k);
+  for(const [k,r] of Object.entries(b.reply||{}))page(r,'choice: '+k);
+  for(const [at,text,who] of b.say||[])add({...base,branch:'walking at '+at+'s',speaker:who||'Elias',text,route:'subtitle',speech:true,routed:b.mid!=='mark'});
+  for(const l of b.look||[])add({...base,branch:'optional look: '+l[2],speaker:l[4]?l[2]:'',text:l[3],route:l[4]?'story-page':'subtitle'});
+  for(const [,,text] of b.pts||[])add({...base,branch:'landmark',speaker:b.graves?'First light':typeof b.who==='string'?b.who:'',text,route:b.graves?'story-page':'subtitle'});
+  for(const [,text] of b.legs||[])add({...base,branch:'ride leg',speaker:'Elias',text,route:'subtitle',speech:true});
+  if(b.after)add({...base,branch:'after the task',speaker:'Elias',text:b.after,route:'subtitle',speech:true});
+  if(b.call)add({...base,branch:'call',speaker:'Elias',text:b.call,route:'subtitle',speech:true});
+  if(b.returnHome){
+    for(const said of [{tin:'tin',door:'still',firstBridge:'mine',shore:'boat',evening:'hand',toldNight:true},
+      {tin:'mother',door:'river',firstBridge:'home',shore:'ears',evening:'light'}]){
+      for(const r of homecoming(b,{said,heardStream:true,seen:{[CHILD.findIndex(c=>c.mid==='mark')+'.0']:1}}))
+        page(r,'homecoming, depends on earlier choices');
+    }
+  }
+  if(b.mid==='tea'&&b.lines){
+    for(const said of [{turnedCup:true},{sharedDaikon:true},{turnedCup:true,sharedDaikon:true}])
+      page(supperPages(b.lines,b.age,said)[0],'supper: '+Object.keys(said).join(' + '),{dynamic:true,files:CH_FILES});
+  }
+});
+for(const tin of ['tin','mother',undefined]){
+  const e=lastEvening({said:{tin}});
+  for(const [branch,r] of [...e.lines.map(r=>['last evening',r]),...Object.entries(e.reply).map(([k,r])=>['choice: '+k,r]),['last page',e.last]])
+    add({segment:'childhood',chapter:1,scene:'The map on the step',branch,speaker:r[1],text:r[2],route:'story-page',files:CH_FILES});
+}
+for(const cricket of ['Pip','Thimble']){
+  const r=cricketGreeting({said:{cricket}});
+  add({segment:'childhood',chapter:1,scene:'The seventh mark',branch:'cricket named '+cricket,speaker:r[1],text:r[2],route:'story-page',files:CH_FILES});
+}
+
+// Handwork includes distinct replies to missed inputs and the Hunter
+// borrowing the parents' voices. Keep the on-screen attribution unchanged.
+const {WORK}=await import('../js/eclipse/handwork.js');
+for(const [task,steps] of Object.entries(WORK)){
+  const chapter=task==='kasumi'?1:task==='banner'?3:2;
+  for(const step of steps)for(const key of ['say','early'])if(step[key]){
+    const [speaker,text]=step[key];
+    add({segment:'childhood',chapter,scene:step.label,branch:key==='early'?'early release or miss':'action',
+      speaker,text,route:'subtitle',speech:true,routed:true,files:['js/eclipse/handwork.js'],
+      ...(speaker.startsWith('Your ')?{note:'The Hunter imitates this parent.'}:{})});
+  }
+}
+
+/* ---------- ages twelve to eighteen ---------- */
+trail.forEach((part,i)=>part.lines.forEach((r,n)=>add({segment:'ages 12-18',chapter:null,scene:'step '+i+' '+part.title,
+  branch:'page '+(n+1)+' (base text; saves and choices can replace it)',speaker:r[1],text:r[2],route:'story-page',files:['js/eclipse/forest.js']})));
+lampLines.forEach((r,n)=>add({segment:'ages 12-18',chapter:null,scene:'step 1 dark lamp (current opening)',branch:'page '+(n+1),
+  speaker:r[1],text:r[2],route:'story-page',files:['js/eclipse/prologue.js']}));
+
+// Collect authored alternatives through the same scene selectors used during
+// play. A script search alone misses combined lines and mislabels narrators.
+// These are independent fixtures, never changes to a player's checkpoint.
+const {passage}=await import('../js/eclipse/passage.js');
+const {familyLine,yearReply,replies}=await import('../js/eclipse/years.js');
+const {roadLine,settle}=await import('../js/eclipse/settlement.js');
+const {seasonLine}=await import('../js/eclipse/seasons.js');
+const {examLine}=await import('../js/eclipse/exam.js');
+const {hallScene}=await import('../js/eclipse/first-class.js');
+const storyFiles=['years','seasons','settlement','passage','exam','first-class','hunt','forest'].map(n=>'js/eclipse/'+n+'.js');
+const readings=new Set();
+function reading(scene,row,branch){
+  if(!row?.[2])return;
+  const [,speaker,text]=row,key=JSON.stringify([scene,speaker,text]);
+  if(readings.has(key))return;
+  readings.add(key);
+  add({segment:'ages 12-18',chapter:null,scene,branch,speaker,text,route:'story-page',files:storyFiles,note:'Branch fixture · check the quoted speaker in context'});
+}
+for(const [family] of replies)for(const index of [0,1]){
+  const f={campaign:true,edition:1,seasons:true,cuts:2,publicExam:true,mode:'standard',
+    family,score:index?96:100,dawn:{trust:index?{Daniel:1}:{}},seen:{},age:12,
+    child:{done:true,said:{shore:index?'ears':'boat',turnedCup:!index,lastSupper:index?'stool':'rag'}}};
+  for(let step=0;step<=20;step++){
+    f.step=step;
+    if(step===2)f.household={escape:'outside',response:index?'freeze':'help'};
+    if(step===5){f.cuts=3;f.seen.farewell=index?'wick':'wrist'}
+    if(step===9)f.age=13;
+    if(step===13)f.seen.safeRoad??=true;
+    if(step===14)f.seen.place=true;
+    if(step>=14)f.age=Math.min(18,step+1);
+    const visited=new Set();
+    let branch=step<14?'arrival':'family · '+family;
+    for(let n=0;n<12;n++){
+      const stop=passage(f);
+      if(!stop||visited.has(stop.id))break;
+      visited.add(stop.id);
+      const title=stop.title||stop.id;
+      for(const row of stop.lines||[])reading(title,row,branch);
+      for(const [answer,label] of stop.choices||[])reading(title,yearReply(stop.id,answer),label);
+      const answer=stop.choices?.[index]?.[0]||true;
+      settle(f,stop.id,answer);
+      f.seen[stop.id]=answer;
+      branch=stop.id+(answer===true?'':' · '+answer);
+    }
+    for(const [line] of trail[step].lines.entries()){
+      const page={...f,line};
+      reading(trail[step].title,examLine(page)||seasonLine(page)||familyLine(page)||roadLine(page),
+        (step<14?'farewell · '+(f.seen.farewell||'pending'):'family · '+family)+' / page '+(line+1));
+    }
+  }
+  f.hall={};f.step=21;
+  for(const key of ['shelf','study','orrery','altar']){
+    const room=hallScene(f.hall,'starHall:'+key,f.seen);
+    for(const row of room.lines)reading(room.title||key,row,'Aetheris · '+key);
+    f.hall[room.id]=room.choices?.[index]?.[0]||true;
+  }
+  for(let n=0;n<5;n++){
+    const stop=passage(f);
+    if(!stop||f.seen[stop.id])break;
+    for(const row of stop.lines)reading(stop.title||stop.id,row,'Aetheris · '+stop.id);
+    f.seen[stop.id]=stop.choices?.[index]?.[0]||true;
+  }
+}
+
+// The cottage, Arlen home and ward use resident replies, not scene pages.
+// Ask the actual hosts in fresh, isolated states. Retain the first branch
+// producing each reading, including answers that only happen on a return.
+const {populate,interact}=await import('../js/eclipse/household.js');
+const homeFiles=['household','arlen-bonds','cellar'].map(n=>'js/eclipse/'+n+'.js');
+const heardAtHome=new Set();
+function visit(chapter, step, branch, flags={}, jobs=[]){
+  const age=step<=8?12:step<=9?13:step<=12?14:step<=14?15:step===15?16:step===16?17:18;
+  const state={campaign:true,edition:1,mode:'standard',seasons:true,age,step,seen:{},...flags};
+  const rooms={keeperHome:'Cottage',washHome:'Arlen home',herbHall:'Infirmary'};
+  function enter(){
+    const L={chapter},f=structuredClone(state);
+    populate(L,f);
+    return {L,f};
+  }
+  function collect({L,f},action,when){
+    L.house.text=null;
+    interact(L,f,action);
+    const {speaker,text}=L.house;
+    if(!text)return;
+    const id=chapter+'\n'+speaker+'\n'+text;
+    if(heardAtHome.has(id))return;
+    heardAtHome.add(id);
+    add({segment:'ages 12-18',chapter:null,scene:'step '+step+' '+rooms[chapter],branch:branch+' · '+when,
+      speaker,text,route:'resident',speech:true,routed:true,files:homeFiles});
+  }
+  for(const {name} of enter().L.house.people){
+    const state=enter();
+    for(const when of ['greeting','ask again','return','second reply'])collect(state,{resident:name},when);
+  }
+  for(const job of jobs)collect(enter(),{job},job);
+}
+visit('keeperHome',0,'supper');
+visit('keeperHome',0,'supper with guests',{dawn:{}});
+for(const seen of [{waymark:1},{larch:'pitch'}])visit('keeperHome',0,Object.keys(seen)[0],{seen});
+for(const peel of [1,2,3])visit('keeperHome',0,'stew '+peel,{household:{peel}},peel<3?['peel']:[]);
+visit('keeperHome',0,'good bowl',{household:{peel:3,goodBowl:1}});
+for(const thread of [0,1,2,3])visit('keeperHome',1,'seal '+thread,{seen:{measure:1},dawn:{},household:{thread}});
+for(const tea of [1,2,3])visit('keeperHome',8,'tea '+tea,{household:{tea}},tea<3?['tea']:[]);
+visit('keeperHome',8,'remember the bowl',{household:{tea:2,goodBowl:1}},['tea']);
+for(const spoon of [0,1,2,3])visit('washHome',9,'first supper '+spoon,{household:{spoon}},spoon===2?['spoon']:[]);
+for(const linen of [1,2,3])visit('washHome',13,'sheets '+linen,{household:{linen}},linen<3?['linen']:[]);
+for(const step of [10,11,12,13,14,15,16,17,18]){
+  visit('washHome',step,'visit');
+  visit('herbHall',step,'visit');
+}
+for(const family of ['time','accept','elias'])visit('washHome',15,family,{family,seen:{place:1}});
+for(const seen of [{shelter:'raise'},{shelter:'drip'},{shelter:'tie'},{wreck:'tide'},{wreck:'steps'},{boundary:1}]){
+  visit('washHome',15,Object.values(seen)[0]===1?'boundary':Object.values(seen)[0],{seen,dawn:{trust:{Daniel:2,Amelia:2,Leo:2}}});
+}
+const vigil={};
+for(const mark of ['fever','remedy','vigil','shift']){
+  vigil[mark]=1;
+  for(const room of ['washHome','herbHall'])visit(room,16,mark,{seen:vigil});
+}
+
+// Rewrites, branches and prompts written inline. Read from the source so none
+// is hidden; a joined or templated string is marked dynamic.
+const inline=['forest','exam','seasons','years','settlement','winter-memories','winter','cellar','passage','household',
+  'evenings','practicals','hunt','childhood','campus','first-class'].map(n=>'js/eclipse/'+n+'.js').concat('js/game.js');
+const STRING=/'((?:\\.|[^'\\])*)'|"((?:\\.|[^"\\])*)"|`((?:\\.|[^`\\])*)`/g;
+const unescape=s=>s.replace(/\\(['"`\\])/g,'$1');
+const known=new Set(rows.map(r=>r.source+'\n'+r.text));
+// These return or assign replacement pages, so unquoted sentences count too.
+const REWRITES=/\/(forest|exam|seasons|years|settlement|winter-memories|cellar|passage)\.js$/;
+for(const path of inline){
+  read(path).split('\n').forEach((code,n)=>{
+    const rewrites=REWRITES.test(path);
+    if(/^\s*(\/\/|\/\*|import )/.test(code))return;
+    const found=[...code.matchAll(STRING)];
+    for(const [j,m] of found.entries()){
+      const raw=m[1]??m[2]??m[3],text=unescape(raw),before=code.slice(0,m.index),after=code.slice(m.index+m[0].length);
+      // chat('Who','words') and the farewell shot's say('words','Who').
+      const call=before.match(/(?:chat|say)\('([^']*)',\s*$/)?.[1]??
+        (/say\($/.test(before)?after.match(/^,\s*'([^']*)'\)/)?.[1]:undefined);
+      const sentence=text.length>4&&/[.?!”]\s*$/.test(text)&&(text.includes(' ')||/\?$/.test(text));
+      if(/[<>{}=]|querySelector/.test(text.replace(/\$\{[^}]*\}/g,''))||
+        !(text.includes('“')||call!==undefined&&text.includes(' ')||(rewrites||call!==undefined)&&sentence))continue;
+      const source=path+':'+(n+1);
+      if(known.has(source+'\n'+text))continue;
+      const prev=found[j-1];
+      const row=prev&&code.slice(prev.index+prev[0].length,m.index).trim()===','?unescape(prev[1]??prev[2]??''):'';
+      const speaker=call??(PEOPLE.has(shown(row))?row:'');
+      const around=before.slice(-2)+after.slice(0,2);
+      add({segment:'inline (assign chapter from source)',chapter:null,scene:path.split('/').pop(),
+        branch:'conditional or interaction line',speaker,text,files:[path],source,
+        route:/chat\('[^']*',\s*$/.test(before)?'subtitle':path.endsWith('game.js')&&!/childScene|lines:\[/.test(code)?'unverified':'story-page',
+        routed:false,dynamic:/\+|\$\{/.test(around)||text.includes('${'),
+        note:'Confirm the speaker and page shown before recording.'});
+    }
+  });
+}
+
+/* ---------- prop shots: quoted captions play, unquoted ones are narration ---------- */
+const TWO_VOICES=['“Close your eyes.” You count the knots with your thumb. “Three.”'];
+for(const [path,speakers] of [['js/eclipse/childhood.js',{notch:'Elias',tinder:'Elias',flour:'Elias',crossing:'Elias',ferry:'Elias',
+  toll:'Elias',homeLight:'Elias',splint:'Elias',span:'Elias'}],['js/eclipse/evenings.js',{herbs:'Elena',bells:'Leo'}],
+  ['js/eclipse/practicals.js',{board:'Examiner Sen',aligned:''}]]){
+  const code=read(path).split('\n');
+  let id,speaker;
+  code.forEach((line,n)=>{
+    const start=line.match(/(?:insert|tell)\('(\w+)'/);
+    if(start&&start[1] in speakers){id=start[1];speaker=speakers[id]}
+    for(const m of line.matchAll(STRING)){
+      const text=unescape(m[1]??m[2]??m[3]);
+      if(!id||text.length<20||!/[.?!”]$/.test(text))continue;
+      // Replace the looser inline entry with the verified shot.
+      const old=rows.findIndex(r=>r.text===text&&r.source===path+':'+(n+1)&&r.segment.startsWith('inline'));
+      if(old>=0)rows.splice(old,1);
+      const shared=TWO_VOICES.includes(text);
+      add({segment:path.includes('childhood')?'childhood':'ages 12-18',chapter:null,scene:'prop shot '+id,speaker,text,route:'prop-shot',files:[path],
+        ...(shared?{routed:false,note:'Two people speak on this page, so it stays silent.'}:{})});
+    }
+    if(/\{speaker:|sound:api\.sfx|\{exit:|answers:/.test(line))id=undefined;
+  });
+}
+
+/* ---------- quest chapters 1 to 6 (Eclipse calls them Aetheris lessons) ---------- */
+const game=read('js/game.js');
+const cinePages=new Function('return '+game.match(/function cinePages\(t\) \{[\s\S]*?\n\}/)[0])();
+const NAMES=Object.fromEntries([...game.matchAll(/^    \{ id: '(\w+)', (?:shop: \{[^}]+\}, )?name: '([^']+)', role:/gm)].map(([,id,name])=>[id,name]));
+// The quest array supplies the contacts, but applyForestArrival replaces its
+// dialogue. Read the same pages a returning student gets, including the
+// letters from the three roads. Keep one entry for each distinct spoken page.
+const {termChapters}=await import('../js/eclipse/term.js');
+const {realm}=await import('../js/eclipse/road-watch.js');
+const fieldNotes=[{}, {rescue:'bridge'}, {rescue:'straps'}, {dawn:{lessons:{seal:1}}}, {dawn:{lessons:{seal:2}}}];
+const entries=[{}, ...['wick','wrist',undefined].map(farewell=>({entry:'lamp',seen:{farewell}})),
+  ...[{escort:true},{straggler:true},{cart:'wait'},{}].map(seen=>({entry:'well',seen}))];
+const ledger=[];
+for(const archive of [undefined,'paper','cuff']){
+  for(const dispatch of ['sound','line',true])fieldNotes.push({seen:{dispatch,archive}});
+  for(const record of [undefined,'copy','seal'])for(const entry of [undefined,'lamp','well'])
+    ledger.push({hall:{record},seen:{archive},entry});
+}
+function withLetters(states,contacts){
+  const key=realm(contacts[0]);
+  const logs=[undefined,...contacts.flatMap(id=>['held','warned'].map(result=>({aid:{id,result}}))),
+    ...['work','care'].map(vote=>({aid:{id:contacts[0],result:'held'},vote}))];
+  return states.flatMap(s=>logs.map(log=>({...s,roadWatch:{[key]:log}})));
+}
+const paths=[fieldNotes.concat([{entry:'well'},{entry:'lamp'}]),withLetters(entries,['bram','kaji']),
+  withLetters(ledger,['pell','ilsa']),withLetters([{}],['nettle','mei']),[{}],
+  [{},{signature:'name'},{signature:'moon'},{seen:{postReply:'answer'}},{seen:{postReply:'silence'}}]];
+const tutorial=new Function('insert',read('js/eclipse/tutorials.js').replace(/^import .*$/m,'').replace('export function','function')+';return tutorial');
+for(let ch=1;ch<=6;ch++){
+  const id='s'+ch;
+  const block=game.slice(game.indexOf("{ id: '"+id+"', ch:"),game.indexOf("{ id: 's"+(ch+1)+"', ch:"));
+  const from=NAMES[block.match(/from: '(\w+)'/)[1]];
+  if(!from)throw Error('Missing quest contact in chapter '+ch);
+  const base={segment:'quest chapters',chapter:ch,files:['js/eclipse/term.js'],speech:true};
+  const pages=new Set();
+  for(const state of paths[ch-1]){
+    const quest=termChapters(state)[id],scene=id+' '+quest.title;
+    function addOnce(branch,speaker,text,route){
+      const key=JSON.stringify([speaker,text]);
+      if(pages.has(key))return;
+      pages.add(key);
+      add({...base,scene,branch,speaker,text,route});
+    }
+    for(const [key,branch] of [['offer','offer'],['done','completion']])
+      cinePages(quest[key]).forEach((text,n)=>addOnce(branch+' page '+(n+1),from,text,'quest-cinematic'));
+    addOnce('violet reply','✦ Margin',quest.sys,'quest-cinematic');
+    addOnce('while the task is open',from,quest.wait,'talk-panel');
+  }
+  // When accepting an assignment there is also a prop close-up. The sixth
+  // can answer in the player's own voice, then Bram reacts to their choice.
+  const show=tutorial((key,title,lines,finish,options)=>{
+    for(const text of lines)if(text.includes('“'))add({...base,scene:title,branch:key,speaker:options.speaker,
+      files:['js/eclipse/tutorials.js'],text,route:'prop-shot',speech:false});
+    if(options.answers)for(const [,answer] of options.answers)finish(answer);
+  });
+  for(const entry of [undefined,'lamp','well'])for(const door of ['still','river',undefined])
+    show(id,{entry,seen:{dispatch:'sound'},child:{said:{door}}},entry,()=>{},'');
+}
+
+/* ---------- optional, but reachable while these chapters are open ---------- */
+for(const [speaker,v] of voices){
+  const walk=(x,branch)=>{
+    if(typeof x==='string')add({segment:'optional talk',chapter:null,scene:speaker,branch,speaker,text:x,route:'talk',speech:true,files:['js/eclipse/voices.js']});
+    else if(x&&typeof x==='object')for(const [k,y] of Object.entries(x))walk(y,branch+' '+k);
+  };
+  // The subject is a menu label, never a spoken line.
+  const {stories,...greetings}=v;
+  walk(greetings,'');
+  stories.forEach(([title,start,end])=>{walk(start,title+' / start');walk(end,title+' / end')});
+}
+for(const c of COURSES)c.lessons.forEach((l,i)=>{
+  const page=(branch,text)=>add({segment:'optional college lectures',chapter:null,scene:c.name+' lecture '+(i+1),
+    branch,speaker:c.who,text,route:'lecture',speech:true,files:['js/eclipse/college.js']});
+  l.say.forEach((text,n)=>page('page '+(n+1),text));
+  page('question',l.q);
+  page('correct',l.why);
+  page('correction','Not quite. '+l.a[l.ok]+'. '+l.why);
+});
+
+// Playback support and completed audio are different. List the portraits
+// that actually have files so a single take cannot count as all six.
+for (const [stem, cue] of Object.entries(CAST_CUES)) {
+  for (const row of rows) {
+    if (!row.routed || row.speaker!==cue.speaker || castText(row.speaker,row.text)!==cue.text) continue;
+    if(row.text!==cue.text)row.note='Hardcore · same quotation after the latch narration';
+    const file='sounds/voice/cast/'+stem+'.mp3';
+    if(cue.avatar)(row.heroFiles??={})[cue.avatar]=file;
+    else row.recorded=file;
+  }
+}
+const count=key=>rows.reduce((o,r)=>(o[r[key]]=(o[r[key]]||0)+1,o),{});
+const out={
+  heroes:Object.fromEntries(Object.entries(HEROES).map(([id,h])=>[id,h.name])),
+  cues:'js/eclipse/cast-cues.js',audio:'sounds/voice/cast/<stem>.mp3',
+  boundaries:{'childhood':'Title cards Chapter One, Two and Three',
+    'ages 12-18':'No title cards; story steps 0-21',
+    'quest chapters':'Chapters 1-6 (shown as Aetheris lessons in Eclipse). Chapter 7 starts at quest s7 and is excluded.'},
+  routed:'Supported path for matching text. Only recorded and heroFiles identify available audio. Inline candidates need manual checks.',
+  otherPaths:['Incidental chat outside timed childhood dialogue','Cup, flint and jar prompts (game sheets)','Trade offers',
+    'Keeper, road, visit and lodging books','Passer-by remarks','Chapter 7 onward quests and The Long Dive prologue cutscenes'],
+  counts:{segment:count('segment'),kind:count('kind'),route:count('route')},
+  lines:rows
+};
+const target=process.argv[2]||'voice-inventory.json';
+writeFileSync(target,JSON.stringify(out,null,1));
+console.log(rows.length+' lines → '+target,JSON.stringify(out.counts));

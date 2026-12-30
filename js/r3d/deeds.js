@@ -20,8 +20,9 @@ export function makeDeeds(scene){
   mesh(new T.CylinderGeometry(.018,.042,.062,12),brass,bell);
   mesh(new T.TorusGeometry(.015,.004,5,12),brass,bell).position.y=.044;
   const bundle=new T.Group();root.add(bundle);
-  const swaddle=mesh(new T.CapsuleGeometry(.055,.13,4,10),linen,bundle);swaddle.rotation.z=Math.PI/2;
-  mesh(new T.SphereGeometry(.038,10,8),mat(0xe8b99a,0x2a1a12),bundle).position.set(.11,.025,0);
+  // Share the actual blanket, face and clasp with the two carried poses.
+  const fromWrap=new T.Quaternion(),toWrap=new T.Quaternion();
+  const fromScale=new T.Vector3(),toScale=new T.Vector3();
   const flat=mesh(new T.DodecahedronGeometry(.07,0),stone);flat.scale.set(1.2,.45,.9);
   const rock=mesh(new T.DodecahedronGeometry(.065,0),stone);
   const cloth=mesh(new T.BoxGeometry(.085,.014,.07),linen);
@@ -111,9 +112,12 @@ export function makeDeeds(scene){
   };
 
   // Whoever shares the action steps within arm's reach, then steps back.
-  const near=(who,hero,w)=>{
+  const near=(who,hero,w,slope=false)=>{
     lat.copy(hero.root.position).sub(who.root.position);lat.y=0;
     const gap=lat.length();
+    // The crossing is on a bank. Follow the slope instead of burying
+    // the approaching parent's boots as they step up towards Elias.
+    if(slope)lat.y=hero.root.position.y-who.root.position.y;
     if(gap>.48)who.root.position.addScaledVector(lat,(1-.48/gap)*w);
     who.root.updateWorldMatrix(true,true);
   };
@@ -261,7 +265,7 @@ export function makeDeeds(scene){
       hero.root.updateMatrixWorld(true);
     }else if(id==='bell'){
       if(!father)return;
-      near(father,hero,deed.pending?0:ease(u,0,.24)*away);
+      near(father,hero,deed.pending?0:ease(u,0,.24)*away,true);
       bone(father,'upper_armR',c);bone(hero,'upper_armR',mid);mid.add(c).multiplyScalar(.5);mid.y-=.14;
       hand(father,'R',mid,ease(u,0,.34)*(1-ease(u,.6,.82)));
       const take=ease(u,.18,.46);
@@ -271,14 +275,24 @@ export function makeDeeds(scene){
       holding(u<.53?father:hero,'R',bell.position);bell.position.y-=.02;
     }else if(id==='child'){
       if(!mother)return;
-      near(mother,hero,deed.pending?0:ease(u,0,.24)*away);
+      near(mother,hero,deed.pending?0:ease(u,0,.24)*away,true);
       const pass=ease(u,.34,.72);
-      ahead(mother,.17,-.14,0,mid);
-      ahead(hero,.13,-.15,0,goal);
-      bundle.visible=!deed.pending&&u<.93;
+      const from=mother.gear.baby,to=hero.gear.baby;
+      // A resumed page can load the parents after the handoff. Don't hide
+      // the carried model unless the transfer has two real attachment points.
+      bundle.visible=!deed.pending&&u<.93&&!!from?.parent&&!!to?.parent;
+      if(bundle.visible){
+        if(!bundle.children.length)bundle.add(new T.Mesh(from.geometry,from.material));
+        from.matrixWorld.decompose(mid,fromWrap,fromScale);
+        to.matrixWorld.decompose(goal,toWrap,toScale);
+        bundle.scale.lerpVectors(fromScale,toScale,pass);
+        bundle.quaternion.slerpQuaternions(fromWrap,toWrap,pass);
+      }else{
+        ahead(mother,.17,-.14,0,mid);
+        ahead(hero,.13,-.15,0,goal);
+      }
       bundle.position.lerpVectors(mid,goal,pass);
       bundle.position.y+=.05*Math.sin(Math.PI*pass);
-      bundle.quaternion.copy(hero.root.quaternion);
       for(const [who,w] of [[mother,ease(u,0,.26)*(1-ease(u,.7,.9))],[hero,ease(u,.16,.44)*away]]){
         for(const s of 'LR'){
           c.copy(bundle.visible?bundle.position:mid);
@@ -287,7 +301,7 @@ export function makeDeeds(scene){
         }
       }
       // Held out from her, then into his arms: the coat closes at the end.
-      if(hero.gear.baby&&bundle.visible)hero.gear.baby.visible=false;
+      if(to&&bundle.visible)to.visible=false;
     }else if(id==='dig'||id==='stones'||id==='plank'){
       const down=ease(u,.08,.24)*(1-ease(u,.82,.96));
       // Bend from the back: a knee alone leaves the hands short of the soil.

@@ -19,9 +19,10 @@ const assert=require('node:assert/strict');
           dawn:{intro:1,road:1},seen:{railHome:true},winter:{index:6,step:1,beat:1,active:true,tea:'1'}};
         if(term)Object.assign(lostForest,{age:18,step:21,away:false,done:true,college:true,
           winter:{index:10,gift:'share',bread:1,tea:0}});
+        // The free-roam Glassback only spawns after dark.
         localStorage.setItem(key,JSON.stringify({v:3,wv:3,name:'Aster',x:term?6664:443.1*16,
           y:term?3244:218.6*16+18,hp:51,maxHp:100,food:70,warm:80,inv:{wood:7},lvl:6,
-          floor:1,t:.31,day:2,stats:{lostForest}}));
+          floor:1,t:.87,day:2,stats:{lostForest}}));
       },term);
       const start=async()=>{
         await p.tap('#start.ready #tapGo');

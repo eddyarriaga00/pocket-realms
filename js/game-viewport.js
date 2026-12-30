@@ -34,9 +34,18 @@ export function watchViewport(){
   const editing=()=>!!document.activeElement?.matches(field);
   const read=()=>viewportBounds(innerWidth,innerHeight,screen,window.visualViewport,
     navigator.standalone||standalone.matches,editing(),document.documentElement);
+  // On WebKit an open dialog can keep its old media-query inset when
+  // rotating straight from short landscape to the unfolded display.
+  const touch=matchMedia('(pointer:coarse)');
   let lastW,lastH,height,edge;
   function apply(next){
     const style=document.documentElement.style;
+    if(innerWidth!==lastW||innerHeight!==lastH){
+      const ratio=innerWidth/innerHeight;
+      const corner=touch.matches&&(innerWidth<=720&&ratio>=.61&&ratio<=.8||
+        innerHeight<=720&&ratio>=1.25&&ratio<=1.7);
+      document.documentElement.toggleAttribute?.('data-duo-corner',corner);
+    }
     if(next.height!==height)style.setProperty('--window-h',next.height+'px');
     if(next.edge!==edge)style.setProperty('--window-edge',next.edge+'px');
     ({height,edge}=next);lastW=innerWidth;lastH=innerHeight;

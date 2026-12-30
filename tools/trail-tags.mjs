@@ -34,8 +34,8 @@ voice.getBoundingClientRect=()=>{reads++;const [left,top,width,height]=voice.par
 const hud={appendChild:el=>el.parentNode=hud};
 const ui={width:382,height:580},SET={lefty:true,ui:1.3},P={stats:{lostForest:{campaign:true,edition:1,step:2}}};
 const world=new Function('document','window','ResizeObserver','MutationObserver','ui','SET','P','$','hearthVoice','hudRoot',
-  'const DPR=1,touchUI=true,hearthName={},hearthLine={},ROOM={},hudText=()=>{},occupiedTags=[],trailControls=[],trailStatus=[],cueBoxes=[],cueEdge=[];'+
-  'let trailObserver,trailNotices,tagLeft,tagScale,tagColumn;const hudZone=()=>false;'+
+  'const DPR=1,touchUI=true,hearthName={},hearthLine={},ROOM={},CH={},hudText=(e,t)=>e.textContent=t,occupiedTags=[],trailControls=[],trailStatus=[],cueBoxes=[],cueEdge=[];'+
+  'let hearthClip,trailObserver,trailNotices,tagLeft,tagScale,tagColumn;const hudZone=()=>false;'+
   ['earlyTrail','duoColumn','watchTrailControls','watchTrailNotices','tagBlocked','overlapsTag','renderHearthVoice'].map(source).join('\n')+
   'return {watch:watchTrailControls,cues:cueBoxes,blocked:tagBlocked,speak:renderHearthVoice}')
   (document,{ResizeObserver,MutationObserver},ResizeObserver,MutationObserver,ui,SET,P,k=>nodes[k],voice,hud);

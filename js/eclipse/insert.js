@@ -1,6 +1,7 @@
 import {PACK_END} from '../r3d/packing-action.js';
 import {focusStory,arrowChoice} from '../neutral-choice.js';
 import {readingGate} from './reading.js';
+import {sceneVoice} from './voice.js';
 
 // Short prop shots share the world's WebGL context. The campaign cursor stays
 // on the preceding line until the player leaves the shot or chooses a reply.
@@ -59,12 +60,23 @@ export function insert(id,title,lines,finish,options={}){
     if(first)caption.textContent=first.textContent;
     if(first&&split)shot.onSplit=()=>{split();caption.textContent=first.textContent};
   }
+  // options.speaker says the quoted captions. Unquoted ones are narration, and
+  // options.shared lists captions two people speak, which stay silent.
+  let clip=null;
+  const speaking=()=>!!clip?.held();
+  function show(n){
+    caption.textContent=lines[index=n];
+    clip?.stop();
+    // A completed shot restores its final caption and choices silently.
+    clip=!options.atEnd&&options.speaker&&lines[n].includes('“')&&!options.shared?.includes(n)?sceneVoice()?.play(options.speaker,lines[n]):null;
+  }
   host?.classList.add('underInsert');
   document.body.append(d);
   document.body.classList.add('inInsert');
   function clear(){
     if(active!==shot)return;
     active=null;
+    clip?.stop();
     document.body.classList.remove('inInsert');
     host?.classList.remove('underInsert');
     d.close();d.remove();
@@ -75,6 +87,7 @@ export function insert(id,title,lines,finish,options={}){
     if(ready)focusStory(d,foot.querySelectorAll('button'));
   });
   gate.pending=()=>!over&&(index<lines.length-1||staged&&shot.benchLeft>0);
+  gate.hold=speaking;
   function button(label,fn){
     const b=document.createElement('button');
     b.textContent=label;
@@ -93,7 +106,8 @@ export function insert(id,title,lines,finish,options={}){
     if(over||active!==shot)return;
     if(staged){shot.benchLeft=0;shot.onSplit=null}
     over=true;shot.t=duration;pressed=false;
-    caption.textContent=lines.at(-1);
+    if(index<lines.length-1)show(lines.length-1);
+    else caption.textContent=lines.at(-1);
     foot.replaceChildren();
     for(const [label,value] of options.answers||[[options.exit||'Continue']]){
       button(label,()=>{
@@ -124,8 +138,8 @@ export function insert(id,title,lines,finish,options={}){
     if(staged&&shot.benchLeft>0)return requestAnimationFrame(tick);
     const n=Math.min(lines.length-1,Math.floor(shot.t*lines.length/duration));
     // The picture may run ahead of a long line. The words catch up in order.
-    if(index<n&&gate.read())caption.textContent=lines[++index];
-    if(shot.t>=duration&&index===lines.length-1&&gate.read())end();else requestAnimationFrame(tick);
+    if(index<n&&gate.read()&&!speaking())show(index+1);
+    if(shot.t>=duration&&index===lines.length-1&&gate.read()&&!speaking())end();else requestAnimationFrame(tick);
   }
   d.oncancel=e=>e.preventDefault();
   d.onkeydown=storyKeydown;

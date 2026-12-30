@@ -94,15 +94,25 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
           return dog&&corner&&Math.hypot(dog.pose.x-corner.x,dog.pose.z-corner.z)<.1;
         },null,{timeout:4500});
         assert.equal(await p.evaluate(()=>__game.P.stats.trailBonds.dog.order),'follow');
-        // Interrupt at 1–0. Leave on foot in landscape, and trigger a gate
-        // break in portrait. Neither should count as a loss or grant marks.
+        // Interrupt at 1–0. Leave on foot in landscape, and meet a wolf
+        // in portrait. Neither should count as a loss or grant marks.
         if(wide){
           await p.keyboard.down('s');
           try{await p.waitForFunction(()=>!roadTest.ring,null,{timeout:5000})}
           finally{await p.keyboard.up('s')}
         }else{
+          // A watch cannot open during a bout. Real nearby threats can
+          // still interrupt one. Test the two rules independently.
           await p.evaluate(()=>__game.startRaid());
+          assert.deepEqual(await p.evaluate(()=>[!!__game.raid,!!roadTest.fighting]),[false,true]);
+          // Isolate the wolf. A random night watch can otherwise open
+          // after the interruption and prevent rejoining the ring on reload.
+          await p.evaluate(()=>{
+            Object.assign(__game.clock,{t:.87,raidRoll:true});
+            __game.spawnAt('wolf',38,0);
+          });
           await p.waitForFunction(()=>!roadTest.ring&&document.querySelector('#toast').textContent.includes('No result recorded'));
+          await p.evaluate(()=>{__game.clock.t=.17});
         }
         await p.waitForFunction(()=>__r3.nearbyPets.dog&&!document.body.classList.contains('sparring'));
         await join();

@@ -86,7 +86,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       const read=()=>p.evaluate(()=>__game.P.stats.lostForest);
       const move=(x,y)=>p.evaluate(([x,y])=>{Object.assign(__game.P,{x:x*16,y:y*16,swim:false})},[x,y]);
       const use=label=>p.tap('#bUse:has-text("'+label+'")');
-      const next=()=>p.tap('#forestScene footer button');
+      const next=()=>p.tap('#forestScene footer button:enabled',{timeout:35000});
       const frame=async(name,point,tag)=>{
         await p.waitForSelector('#forestScene[open]');
         const state=await p.evaluate(async ({name,point})=>{
@@ -386,7 +386,8 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         const hum=id==='rush';
         await p.tap('#forestScene footer button:has-text("'+(hum?'Hum':'palm')+'")');
         await p.waitForSelector('#forestScene footer button:has-text("Take the reins")');
-        await next();await p.waitForSelector('#quest:has-text("The deer path")');
+        await p.waitForSelector('#forestScene',{state:'detached'});
+        await p.waitForSelector('#quest:has-text("The deer path")');
         await p.reload();await start();
         await p.waitForSelector('#quest:has-text("The deer path")');
         const result=await read();
@@ -626,12 +627,12 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         await p.waitForFunction(()=>__game.P.riding&&!__game.P.mount);
         await move(453.8,207.5);
         await p.waitForFunction(()=>document.querySelector('#banner.on b')?.innerText.toLowerCase().includes('eastern shore'));
-        // Free roam hides the Horse shortcut. The paused chapter must
-        // point to the actual dismount action on the way back.
+        // The unified HUD keeps Horse visible. The paused chapter also
+        // offers Dismount so the player can return via the field guide.
         const marker=(await read()).storyPlace;
         await move(marker.x/16,marker.y/16);
         await p.waitForSelector('#storyHint:has-text("Dismount")');
-        assert.equal(await p.isVisible('#bRide'),false);
+        await p.waitForSelector('#bRide.on:visible');
         await p.tap('#quest');
         assert.match(await p.innerText('#jBody .jnow'),/Pause.*Dismount/);
         await p.tap('#jClose');
@@ -866,8 +867,8 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
           });
           assert.ok(contact[0]<.075&&Math.abs(contact[1])<.4,'Palm under the nose '+contact);
           if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/rail-palm.jpg'});
-          await next();
         }
+        // The reaction closes when its full reading time has elapsed.
         await p.waitForSelector('#forestScene',{state:'detached'});
         await p.waitForSelector('#quest:has-text("The deer path")');
         await p.waitForSelector('#bRide');

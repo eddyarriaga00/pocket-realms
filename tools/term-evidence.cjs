@@ -1,3 +1,4 @@
+const readTalk=require('./read-talk.cjs');
 const watchInsert=require('./insert-helper.cjs');
 // Jump to the register in an isolated browser, then use the real dialogue,
 // acceptance and chapter progression code on both portrait sizes.
@@ -50,13 +51,13 @@ const {chromium,webkit}=require('playwright'),assert=require('node:assert/strict
    await p.evaluate(a=>{termTest.arrive(a);termTest.visit('ilsa')},archive);
    for(let i=0;i<7;i++){
      if(i)await p.evaluate(i=>{termTest.next('s'+i);termTest.visit(['ilsa','bram','pell','nettle','ilsa','bram','nettle'][i])},i);
-     await p.tap('#cineSkip',{timeout:30000});
+     await readTalk(p);
      if(!i){
        await p.waitForFunction(()=>__r3.cineDbg().cineK>.9);
        assert.ok(await p.evaluate(()=>!!__r3.scene.getObjectByName('Aetheris register')&&
          !__r3.chars.get(__game.P).ch.mesh.layers.isEnabled(2)&&
          __r3.chars.get(__game.npcs().find(n=>n.id==='ilsa')).ch.mesh.layers.isEnabled(2)));
-       await p.screenshot({path:'/tmp/witness-'+entry+'.png'});
+       await p.screenshot({path:(process.env.SHOTS||'/tmp')+'/witness-'+entry+'.png'});
      }
      await p.tap('#talkBtns '+(i?'[data-talk=accept]':'[data-entry='+entry+']'));
      await p.waitForSelector('#storyInsert[open]');
@@ -66,8 +67,10 @@ const {chromium,webkit}=require('playwright'),assert=require('node:assert/strict
        if(process.argv.includes('--watch')){
          await p.waitForTimeout(3650);
          await p.screenshot({path:process.env.SHOTS+'/'+entry+'-'+(i+1)+'-mid.jpg'});
-         await p.waitForSelector('#storyInsert button:has-text("Skip")',{state:'detached',timeout:20000});
-       }else await p.tap('#storyInsert button:has-text("Skip")');
+       }
+       // A spoken line can outlast the shot. Capture its final frame
+       // without tapping the answer that replaces the disabled control.
+       await p.waitForSelector('#storyInsert button:has-text("Skip")',{state:'detached',timeout:90000});
        await p.screenshot({path:process.env.SHOTS+'/'+entry+'-'+(i+1)+'.jpg'});
      }
      await watchInsert(p,i===5&&width!==320?1:0,i===1?(entry==='lamp'?/cottage lamp/:/well/):null);

@@ -90,7 +90,8 @@ async function run(browser,id){
     },{beat,calm});
     if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/'+id+'-'+beat+'.jpg'});
     console.log(id,beat,snap.peak.toFixed(2),snap.gap.toFixed(3),snap.joint);
-    assert.equal(snap.top<.36,focus);
+    // Both full and dimmed HUD use the same top-aligned subtitles.
+    assert.ok(snap.top<.36,JSON.stringify(snap));
     assert.ok(snap.gap<.04&&snap.peak<16,JSON.stringify(snap));
   }
   async function ribbons(count){

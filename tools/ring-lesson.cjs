@@ -35,7 +35,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
             Object.assign(P,{x:n.x+4,y:n.y,iT:60});
             __game.openTalk(n);
           },id);
-          await p.tap('[data-talk=practice]',{timeout:3900});
+          await p.tap('[data-talk=practice]');
           await p.waitForSelector('#roadRing');
           await p.waitForTimeout(880);
           await p.waitForFunction(()=>lesson()?.pair.every(a=>__r3.chars.get(a)?.ch?.bones?.['DEF-head']));

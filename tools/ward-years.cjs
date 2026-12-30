@@ -81,7 +81,7 @@ async function play(browser,route){
     },{part,line,t,answer});
     if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/'+route+'-'+part+line+'-'+p.viewportSize().width+'.jpg'});
     assert.match(snap.age,new RegExp('\\b'+age+'\\b'));
-    assert.equal(snap.top<.36,focus,route+' captions '+snap.top);
+    assert.ok(snap.top<.36,route+' captions '+snap.top);
     assert.ok(snap.gaps.every(g=>g<.042),route+' '+part+' '+line+' '+snap.gaps);
   }
   try{

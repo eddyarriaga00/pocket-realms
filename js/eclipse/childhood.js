@@ -153,8 +153,8 @@ export const CHILD=[
     say:[[1.5,'Where’s her lantern? She always brings it to the boundary stone.'],[6.5,'Elias. Here. Bring no light.','Your father']],
     look:[[...ROADSIDE.lantern,'The lantern in the leaves','A lantern lies on its side in the leaves. The glass is still warm. They put it out, but whatever’s following them can hunt in the dark.']],
     lines:[['mum','Your mother','Your mother has run all this way without stopping. She isn’t even breathing hard. “You kept the lamp lit,” she says to Elias. “I told him you would.”'],
-      ['dad','Your father','Your father slips the little brass bell off your blanket and hands it to Elias. “They follow the ringing. If anyone can teach a bell to lie, it’s you.”'],
-      ['handover','Your mother','Your mother buttons you inside Elias’s coat. You’re less than a day old. “Take the baby north along the river. We’ll make sure they follow us east.”'],
+      ['dad','Your father','Your father has the little brass bell from your blanket. He keeps it still. “They follow the ringing. If anyone can teach a bell to lie, it’s you.”'],
+      ['handover','Your mother','You’re less than a day old. Your mother holds you close for one last breath. “Take the baby north along the river. We’ll make sure they follow us east.”'],
       ['mum','Elias Veyr','“And when will I see you again?” Elias asks. For a moment she looks at him like they’re both nine again. “Leave the light on,” she says.']]},
   {cue:'breach',kind:'run',hunter:1,chapterDay:1,age:7,hour:.93,asElias:1,at:HAND,leave:[['mother',447.55,293.6],['father',448.4,293.4]],cps:[HAND,[443,266],[441,236]],to:DOOR,r:1.9,verb:'Throw voice',title:'Elias: bring the baby home',hint:'Carry the baby north. Throw your voice to lure the Hunter off the road.'},
   /* First light, played. He goes back alone and does the one thing left to do for them. */
@@ -433,7 +433,7 @@ function mark(api,done){
   insert('notch','Elias · The seventh mark',[
     '“Heels down. Now look straight ahead.” His thumb holds your place on the post.',
     'He blows the dust out of the cut. “Seven.”'
-  ],()=>done(),{sound:api.sfx,cues:[[.45,'rustle'],[2.44,'chop']]});
+  ],()=>done(),{speaker:'Elias',sound:api.sfx,cues:[[.45,'rustle'],[2.44,'chop']]});
 }
 // Two cups: the child pours tonight. Stop at the line. Too little is mean, too much is the table's.
 // Keep Continue available throughout. A player who leaves before the
@@ -653,7 +653,7 @@ function map(api,done){
   const stage=api.stage;
   let bridge;
   const tell=(id,title,lines,next,opts={})=>insert(id,title,lines,next,
-    {sound:api.sfx,...opts,...lessonShot(api,id,bridge)});
+    {speaker:'Elias',sound:api.sfx,...opts,...lessonShot(api,id,bridge)});
   const answers=[['The silver mine','mine'],['The house','home']];
   if(api.memory)answers.push(['Return']);
   if(stage?.first==='mine'||stage?.first==='home')return crossing(stage.first);
@@ -709,14 +709,14 @@ function anatomy(api,done){
     '“Feel where the arm bends? The elbow and the wrist. The splint has to keep both still.” Elias shows you where it goes.',
     '“Fold the linen. Hold it steady.” He waits with you until the cloth stays dry.',
     '“Loosen that last knot. I tied one too tight once. Your mother made me show her my hands after every knot.”'
-  ],()=>done(),{sound:api.sfx,...lessonShot(api,'splint'),duration:11,exit:'Put away the splint'});
+  ],()=>done(),{speaker:'Elias',sound:api.sfx,...lessonShot(api,'splint'),duration:11,exit:'Put away the splint'});
 }
 function measure(api,done){
   insert('span','Elias · The south meadow',[
     '“Spread your hand. From your thumb to your little finger is one span. Tie a knot there, then measure again.”',
     '“Close your eyes.” You count the knots with your thumb. “Three.”',
     '“Good. Now you can measure in the dark.”'
-  ],()=>done(),{sound:api.sfx,...lessonShot(api,'span'),duration:8,exit:'Coil the cord',cues:[[1,'cord'],[2,'cord'],[3,'cord']]});
+  ],()=>done(),{speaker:'Elias',shared:[1],sound:api.sfx,...lessonShot(api,'span'),duration:8,exit:'Coil the cord',cues:[[1,'cord'],[2,'cord'],[3,'cord']]});
 }
 // Only the first chase starts after the handover and before reaching home.
 export function keeperPockets(beat){

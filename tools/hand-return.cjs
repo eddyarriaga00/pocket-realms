@@ -127,11 +127,17 @@ const {webkit} = require('playwright'),
               throw Error('Overlapping or clipped hand controls');
           });
           await p.waitForFunction(
-            () => __game.G3.deed?.done || __game.G3.deed?.id === 'stroke' || !__game.G3.deed,
+            () => __game.G3.deed?.done || ['stroke','ring'].includes(__game.G3.deed?.id) || !__game.G3.deed,
             undefined,
             {timeout: 8400},
           );
           await p.mouse.up();
+          if (beat === 13) {
+            // The Hunter answers the sustained press. Ring twice before leaving.
+            assert.equal(await p.evaluate(()=>__game.G3.deed?.id),'ring');
+            await p.tap('#handWork');
+            await p.tap('#handWork');
+          }
           if (beat === 3) {
             for (let i = 0; i < 3; i++) await p.tap('#handWork');
             await p.waitForTimeout(320);

@@ -37,6 +37,6 @@ export function tutorial(id,f,entry,accept,heroName){
     insert(yes?'dispatch':'bolt','Bram · The reply',yes?
       ['You knock twice. Two cuts open on your page. Two more appear on Bram’s.','Bram slams both books shut. “Now it knows there are two of us.”']:
       ['You wrap the post in your coat. The knocking moves to the cupboard.','Bram locks it. “Get that blade before you come back.”'],
-      ()=>accept(reply),{exit:yes?'Find a blade':'Leave the forge'});
-  },{exit,drawing,heroName,signature:f.signature,dispatch:f.seen.dispatch,answers:id==='s6'?[['Knock back','answer'],['Muffle the wood','silence']]:null});
+      ()=>accept(reply),{speaker:'Old Bram',exit:yes?'Find a blade':'Leave the forge'});
+  },{speaker:({s2:'Old Bram',s3:'Pell',s4:'Nettle',s5:'Ilsa',s6:'You'})[id],exit,drawing,heroName,signature:f.signature,dispatch:f.seen.dispatch,answers:id==='s6'?[['Knock back','answer'],['Muffle the wood','silence']]:null});
 }

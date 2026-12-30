@@ -105,7 +105,7 @@ async function test(browser,route){
       },{id,seconds});
       await shot(id+(await page.viewportSize()).width);
       assert.equal(result.name,name.toLowerCase());
-      assert.equal(result.top<.36,focus,route+' '+id+' '+result.top);
+      assert.ok(result.top<.36,route+' '+id+' '+result.top);
       assert.ok(result.gaps.every(x=>x<.03),route+' '+id+' '+result.gaps);
     }
     await page.goto(base+'/play.html');await start();

@@ -1,3 +1,4 @@
+const readTalk=require('./read-talk.cjs');
 // Two existing first-term slots. Only the NPC approach and the initial data
 // are staged. Dialogue, XP, gifts, Character and pagehide saves run normally.
 const { webkit } = require('playwright'),
@@ -107,7 +108,7 @@ const { webkit } = require('playwright'),
           Object.assign(__game.P, { x: n.x + 16, y: n.y + 15 });
           __game.openTalk(n);
         });
-        await page.tap('#cineSkip');
+        await readTalk(page);
       };
       const record = async () => {
         const state = await read();

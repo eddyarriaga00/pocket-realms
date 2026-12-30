@@ -5,7 +5,7 @@ export function muster(submit){
   insert('board','Sen · The open examination',[
     '“Seven trained wardens. Two sick.” Sen lays two counters on their sides.',
     '“Three needed on the road. How many can you spare for the wall?”'
-  ],submit,{answers:[['Two on the wall','two'],['Five on the wall','five']]});
+  ],submit,{speaker:'Examiner Sen',answers:[['Two on the wall','two'],['Five on the wall','five']]});
 }
 
 export function brassSun(h,save,submit){

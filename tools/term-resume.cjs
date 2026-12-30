@@ -101,10 +101,18 @@ const watch=require('./insert-helper.cjs');
    }else{
      if(id==='reply'){
        await visit('bram');await p.tap('#talkBtns [data-talk=bye]');
-       const origin=await p.evaluate(()=>__game.P.y);
-       await p.keyboard.down('s');
-       try{await p.waitForFunction(y=>__game.P.y>y+35,origin,{timeout:4500})}
-       finally{await p.keyboard.up('s')}
+       // Bram can stand beside furniture. Walk away in a clear direction.
+       const at=await p.evaluate(()=>[__game.P.x,__game.P.y]);
+       let moved=false;
+       for(const key of ['s','d','a','w']){
+         await p.keyboard.down(key);
+         try{
+           moved=await p.waitForFunction(([x,y])=>Math.hypot(__game.P.x-x,__game.P.y-y)>35,at,{timeout:1800})
+             .then(()=>true,e=>{if(e.name==='TimeoutError')return false;throw e});
+         }finally{await p.keyboard.up(key)}
+         if(moved)break;
+       }
+       assert.ok(moved,'could not walk away from Bram');
        await reload();
        await visit('bram');await accept();await watch(p,1);
        await p.waitForSelector('#storyInsert[open]');await reload();

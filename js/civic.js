@@ -6,6 +6,7 @@ import {houses,kilnBooks,writs} from './eclipse/kiln-rooms.js';
 // a quiet hour of study), the Hospital (patched up, and tonics at cost) and the Police (a bounty board of named
 // troublemakers, each one marked on your GPS). One panel, opened at the door.
 import { COURSES, lessonsLeft, courseMarks, courseDone, grade, standing, attend } from './eclipse/college.js';
+import { sceneVoice } from './eclipse/voice.js';
 export function initCivic(api) {
   const { P, $, esc, sfx, toast, banner, give, gainXP, addGp, save, cash, T, skill, setMark, spot, spawnBoss, alive, clockDay, heal, feat } = api;
   const C = () => (P.stats.civic ||= { perks: {}, books: [], study: -1, bounty: null, caught: 0 });
@@ -75,7 +76,28 @@ export function initCivic(api) {
         `<p class="cv-foot">Bounties caught: <b>${c.caught || 0}</b> · Your record: <b>clean</b></p>`; }
     return `<div class="cv-card${col?' lecture-book':''}" style="--c:${L.col};--c2:${L.col2}"><div class="cv-head"><i>${L.ic}</i><div><b>${L.name}</b><small>${L.sub}</small></div><button data-cvx aria-label="Close">✕</button></div><div class="cv-body">${body}</div></div>`;
   }
-  function render() { const el = $('#civic'); if (!open) { el.hidden = true; el.innerHTML = ''; document.body.classList.remove('civic-on'); return; } el.hidden = false; el.innerHTML = view(open); document.body.classList.add('civic-on'); }
+  let lectureClip;
+  function render() {
+    lectureClip?.stop();
+    lectureClip=null;
+    const el = $('#civic');
+    if (!open) { el.hidden = true; el.innerHTML = ''; document.body.classList.remove('civic-on'); return; }
+    el.hidden = false; el.innerHTML = view(open); document.body.classList.add('civic-on');
+    if(!lec)return;
+    const page=el.querySelector('.cl-talk');
+    if(!page)return;
+    const clip=lectureClip=sceneVoice()?.play(page.querySelector('b').textContent,page.querySelector('p').textContent);
+    if(!clip)return;
+    const controls=page.querySelectorAll('button');
+    for(const button of controls)button.disabled=true;
+    requestAnimationFrame(function listen(){
+      if(clip!==lectureClip)return;
+      if(!page.isConnected)return clip.stop();
+      if(clip.held())return requestAnimationFrame(listen);
+      lectureClip=null;
+      for(const button of controls)button.disabled=false;
+    });
+  }
   let onReturn;
   function show(kind,back) { onReturn=back; open = kind; sfx('door'); render(); }
   function close(){
@@ -88,6 +110,7 @@ export function initCivic(api) {
   function click(e) {
     const t = e.target, c = C();
     if (t === $('#civic') || t.closest('[data-cvx]')) { close(); return; }
+    if(lectureClip)return;
     const lc=t.closest('[data-lec]');
     if(lc){
       const f=F(),id=lc.dataset.lec;

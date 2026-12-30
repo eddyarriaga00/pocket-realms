@@ -43,7 +43,7 @@ const assert=require('node:assert/strict');
       const state=()=>p.evaluate(()=>__game.P.stats.lostForest.child);
       const shot=async tag=>{if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/'+test+'-'+tag+'.png'})};
       const use=text=>p.locator('#bUse').filter({hasText:text}).tap();
-      const next=()=>p.locator('#forestScene footer button').first().tap();
+      const next=()=>p.locator('#forestScene footer button').first().tap({timeout:30000});
       const stage=()=>p.evaluate(()=>[document.querySelector('#quest')?.innerText,document.querySelector('#bUse')?.innerText,
         __game.room.chapter,__game.P.x/16,__game.P.y/16,__game.P.stats.rooms?.visits,__game.P.stats.lostForest.child]);
       const tap=text=>p.locator('.teaLive button').filter({hasText:text}).tap();
@@ -86,7 +86,7 @@ const assert=require('node:assert/strict');
           await shot('cross');
           await p.locator('#bUse').filter({hasText:'Lift latch'}).waitFor();
           await shot('latch');
-          assert.match(await p.innerText('#quest'),/latch/i);
+          assert.match(await p.innerText('#quest'),/north window/i);
           assert.equal(await p.locator('#useMore button:visible').count(),0);
           await use('Lift latch');
           await load();
@@ -101,13 +101,10 @@ const assert=require('node:assert/strict');
           await load();
           assert.equal(await p.evaluate(()=>__game.room.inside),false);
           await shot('outside');
-          await p.keyboard.down('s');
-          await p.keyboard.down('a');
-          try{
-            await p.waitForFunction(()=>__game.P.x/16<440.65,null,{timeout:6000});
-            await p.keyboard.up('a');
-            await p.waitForFunction(()=>__game.P.stats.lostForest.child.dialogue?.part==='return',null,{timeout:9500});
-          }finally{await p.keyboard.up('a');await p.keyboard.up('s')}
+          // The landing now turns the camera toward the lamp, including on reload.
+          await p.keyboard.down('w');
+          try{await p.waitForFunction(()=>__game.P.stats.lostForest.child.dialogue?.part==='return',null,{timeout:9500})}
+          finally{await p.keyboard.up('w')}
           assert.equal(await p.evaluate(()=>__game.room.inside),false);
           await load();
           assert.equal((await state()).dialogue.part,'return');

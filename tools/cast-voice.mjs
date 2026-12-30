@@ -1,0 +1,262 @@
+// node tools/cast-voice.mjs — supplied cast recordings: choosing, fallback and the quest cinematic.
+import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
+import {existsSync,mkdtempSync,readFileSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {CAST_CUES} from '../js/eclipse/cast-cues.js';
+import {createVoice,castText,validCast,voiceLevel,voiceName,VOICE_LINES} from '../js/eclipse/voice.js';
+import {CHILD} from '../js/eclipse/childhood.js';
+import {lineSeconds} from '../js/line-time.js';
+import {fakeFrames,pass} from './read-time.mjs';
+
+const latch=CHILD.find(b=>b.leadHome).lines[0][2];
+assert.equal(castText('You',latch),CAST_CUES['h1-invite'].text);
+assert.equal(castText('Elias',latch),latch);
+assert.equal(castText('You','Later. '+latch),'Later. '+latch);
+
+// Every entry must be playable and unambiguous.
+const taken=new Set();
+for(const [stem,cue] of Object.entries(CAST_CUES)){
+  assert(validCast(stem,cue),stem);
+  assert(!voiceName(cue.speaker,cue.text),stem+' repeats an Elias recording');
+  const key=JSON.stringify([cue.speaker,cue.avatar,cue.text]);
+  assert(!taken.has(key),stem+' repeats another cue');taken.add(key);
+  let last=0,when=0;
+  for(const [seconds,words] of cue.breaks||[]){
+    assert(Number.isFinite(seconds)&&seconds>when&&cue.text.indexOf(words)>last,stem+' breaks');last=cue.text.indexOf(words);when=seconds;
+  }
+  const file=new URL('../sounds/voice/cast/'+stem+'.mp3',import.meta.url);
+  assert(existsSync(file)&&readFileSync(file).length>1024,stem+' has no audio');
+}
+for(const [stem,cue] of [['../x',{speaker:'Leo',text:'a'}],['Upper',{speaker:'Leo',text:'a'}],
+  ['you',{speaker:'You',text:'a'}],['seven',{speaker:'You',text:'a',avatar:7}],['npc',{speaker:'Leo',text:'a',avatar:1}]])
+  assert(!validCast(stem,cue),stem);
+
+fakeFrames();
+globalThis.document={hidden:false,createElement:()=>({classList:{add(){}},hidden:false})};
+const tick=async()=>{for(let i=0;i<8;i++)await null};
+const cues={};
+for(let id=1;id<=6;id++)cues['hero_'+id]={speaker:'You',text:'I got in.',avatar:id};
+cues.leo={speaker:'Leo',text:'“East!” “West!”',breaks:[[2,'“West!”','Lily']]};
+cues.lily={speaker:'Lily',text:'“East!” “West!”'};
+function rig({ok=true,full=false}={}){
+  const sources=[],urls=[];
+  const ctx={state:'running',resume:()=>Promise.resolve(),get currentTime(){return performance.now()/1000},
+    decodeAudioData:async()=>({duration:60,sampleRate:1000,getChannelData:()=>new Float32Array(4000).fill(.15,2000)}),
+    createBufferSource(){const s={connect(){},disconnect(){},start(){},stop(){s.stopped=true}};sources.push(s);return s}};
+  const r={sources,urls,ctx,on:true,avatar:1};
+  r.voice=createVoice(()=>r.on?{ctx,bus:{}}:null,async url=>{
+    urls.push(url.pathname.split('/sounds/voice/')[1]);return {ok,arrayBuffer:async()=>null};
+  },{hero:()=>r.avatar,full:()=>full,cues});
+  return r;
+}
+
+// The chosen portrait picks the file. A custom name never changes the 'You' heading.
+let r=rig();
+for(r.avatar=1;r.avatar<=6;r.avatar++){r.voice.play('You','I got in.');await tick()}
+assert.deepEqual(r.urls,[1,2,3,4,5,6].map(id=>'cast/hero_'+id+'.mp3'));
+for(const avatar of [undefined,0,7]){r.avatar=avatar;assert.equal(r.voice.play('You','I got in.'),null)}
+// Same words, different people. Narration, part of a page and other speakers stay silent.
+r=rig();
+r.voice.play('Lily','“East!” “West!”');r.voice.play('Leo','“East!” “West!”');await tick();
+assert.deepEqual(r.urls,['cast/lily.mp3','cast/leo.mp3']);
+for(const [who,words] of [['The school yard','“East!” “West!”'],['Elias','I got in.'],['Leo','“East!”'],['Leo','“East!” “West!” ']])
+  assert.equal(r.voice.play(who,words),null);
+// Nothing is fetched ahead: not another hero, not an untaken reply.
+r=rig();for(const beat of CHILD)r.voice.preload({...beat,lines:[['a','Leo','“East!” “West!”']],reply:{a:['a','You','I got in.']}});
+assert.deepEqual(r.urls,[]);
+// Later beats never replay an Elias opening recording.
+r=rig();assert.equal(r.voice.scope(CHILD.find(b=>b.age===8)).play('Elias',VOICE_LINES.mine),null);
+
+// Phrase captions follow the cue; the long-message setting keeps the whole page.
+for(const full of [false,true]){
+  r=rig({full});
+  const node={replaceChildren(...nodes){this.nodes=nodes;for(const n of nodes)if(typeof n!=='string')n.parentNode=this}};
+  const heading={textContent:'Leo'};
+  const clip=r.voice.play('Leo','“East!” “West!”',node,heading);
+  await tick();clip.held();pass(.1);
+  assert.equal(!!node.nodes,!full);
+  assert.deepEqual(r.voice.motion(),{speaker:'Leo',level:0});
+  for(let i=0;i<30;i++){pass(.1);clip.held()}
+  if(!full)assert.equal(node.nodes.filter(n=>n.hidden===false)[0].textContent,'“West!”');
+  assert.equal(heading.textContent,full?'Leo':'Lily');
+  assert.equal(r.voice.motion().speaker,'Lily');
+  assert(r.voice.motion().level>.5);
+  r.ctx.state='suspended';
+  assert.equal(r.voice.motion().level,0);
+  clip.stop();
+  assert.equal(heading.textContent,'Leo');
+  assert.equal(r.voice.motion(),undefined);
+}
+for(const rate of [22050,44100,48000]){
+  const samples=new Float32Array(rate).fill(.35,rate/2);
+  assert.equal(voiceLevel(samples,rate,.25),0);
+  assert.equal(voiceLevel(samples,rate,.75),1);
+  assert.equal(voiceLevel(samples,rate,1),0);
+  assert.equal(voiceLevel(samples,rate,-.1),0);
+}
+// Missing audio, mute and a new line all release the page.
+r=rig({ok:false});let clip=r.voice.play('Leo','“East!” “West!”');await tick();assert.equal(clip.held(),false);
+r=rig();clip=r.voice.play('Leo','“East!” “West!”');await tick();clip.held();r.on=false;
+assert.equal(clip.held(),false);assert(r.sources[0].stopped);
+assert.equal(r.voice.play('Leo','“East!” “West!”'),null);
+r=rig();clip=r.voice.play('Leo','“East!” “West!”');await tick();clip.held();
+r.voice.play('Narrator','No recording.');assert(r.sources[0].stopped);assert.equal(clip.held(),false);
+
+// Simulate a network rejection before the service worker runs. Restore
+// only a matching cached take, or give the player the full text.
+{
+  const prior=globalThis.fetch,storage=globalThis.caches;
+  try{
+    const r=rig(),seen=[];
+    globalThis.fetch=async()=>{throw new TypeError('offline')};
+    globalThis.caches={match:async(key,{cacheName})=>{
+      seen.push([key.split('/').pop(),cacheName]);
+      if(key.endsWith('/leo.mp3'))return {ok:true,arrayBuffer:async()=>null};
+    }};
+    const v=createVoice(()=>({ctx:r.ctx,bus:{}}),undefined,{cues});
+    let playing=v.play('Leo',cues.leo.text);
+    await tick();await tick();
+    assert(playing.held());assert.equal(r.sources.length,1);
+    playing=v.play('Lily',cues.lily.text);await tick();await tick();
+    assert(!playing.held());assert.equal(r.sources.length,1);
+    assert.deepEqual(seen,[['leo.mp3','pocketrealms-assets-v1'],['lily.mp3','pocketrealms-assets-v1']]);
+    assert(readFileSync(new URL('../sw.js',import.meta.url),'utf8').includes("ASSETS = 'pocketrealms-assets-v1'"));
+  }finally{
+    globalThis.fetch=prior;
+    if(storage===undefined)delete globalThis.caches;else globalThis.caches=storage;
+  }
+}
+
+// Only an attached subtitle can start a clip. The voice must yield to a
+// scene, even if its old animation frame runs after the new source starts.
+r=rig();
+const sub={isConnected:false};
+assert.equal(r.voice.subtitle('Lily',cues.lily.text,sub),undefined);
+sub.isConnected=true;
+const walking=r.voice.subtitle('Lily',cues.lily.text,sub);
+await tick();pass(.2);
+assert.equal(r.sources.length,1);
+assert.equal(r.voice.subtitle('Leo',cues.leo.text,sub),undefined);
+sub.isConnected=false;pass(.1);
+assert(r.sources[0].stopped);assert.equal(walking.held(),false);
+sub.isConnected=true;
+r.voice.subtitle('Lily',cues.lily.text,sub);pass(.1);
+const foreground=r.voice.play('Leo',cues.leo.text);await tick();sub.isConnected=false;pass(.2);
+assert(foreground.held());assert(r.sources[1].stopped);assert.equal(r.sources[2].stopped,undefined);
+foreground.stop();
+
+// The hero comes from the chosen journey, whatever the player is called.
+const game=readFileSync(new URL('../js/game.js',import.meta.url),'utf8');
+const line=start=>game.split('\n').find(row=>row.startsWith(start));
+const hero=game.match(/createVoice\(voiceOutput,undefined,\{hero:(\(\)=>[^,]+),/)[1];
+for(let id=1;id<=6;id++){
+  const [P,avatar]=new Function('journey','PARTY',"const P={look:{avatar:1}};"+line('P.look = { ...P.look')+line('P.name = journey.name')+
+    'return [P,'+hero+']')({avatar:id,name:'Leo'},{HEROES:{}});
+  assert.equal(P.name,'Leo');
+  r=rig();r.avatar=avatar();r.voice.play('You','I got in.');await tick();
+  assert.deepEqual(r.urls,['cast/hero_'+id+'.mp3']);
+}
+
+// Chapters one through six, from the production list through the game's own quest cinematic.
+{
+  const folder=mkdtempSync(join(tmpdir(),'cast-'));
+  const out=join(folder,'lines.json');
+  assert.equal(spawnSync(process.execPath,['tools/cast-lines.mjs',out]).status,0);
+  const inventory=JSON.parse(readFileSync(out,'utf8')).lines;
+  for(const row of inventory)assert(Math.abs(row.readingSeconds-lineSeconds(row.text))<.006,row.scene);
+  for(const choice of ['accept','time','elias'])
+    assert(inventory.some(r=>r.branch==='family · '+choice+' / page 2'),choice);
+  assert(inventory.some(r=>r.scene==='The last paper'&&Object.keys(r.heroFiles||{}).length===6));
+  // The hearth keeps a single row mounted through several conversations.
+  const home=inventory.filter(row=>row.route==='resident');
+  for(const speaker of ['Elias','Elena','Daniel','Lily','Leo','Amelia'])
+    assert(home.some(row=>row.speaker===speaker&&row.text&&row.source.includes(':')),speaker);
+  assert(home.some(row=>row.speaker==='Elena'&&row.branch.startsWith('remedy')&&row.text.includes('bell')));
+  const hearth=game.match(/let hearthClip;[\s\S]*?function renderHearthVoice[\s\S]*?\n}/)[0];
+  const row={remove(){this.isConnected=false;this.parentNode=null}};
+  const hud={appendChild(n){n.parentNode=this;n.isConnected=true}};
+  const driver=rig(),room={};
+  const draw=new Function('CH','ROOM','hudRoot','hearthVoice','hearthName','hearthLine','hudText',
+    hearth+';return renderHearthVoice')({voice:driver.voice},room,hud,row,{},{},(e,t)=>e.textContent=t);
+  draw(cues.lily);await tick();pass(.1);
+  draw({...cues.lily});pass(.1);
+  assert.equal(driver.sources.length,1);assert(!driver.sources[0].stopped);
+  draw(cues.leo);await tick();pass(.1);assert(driver.sources[0].stopped);
+  assert.equal(driver.sources.length,2);
+  draw(null);assert(driver.sources[1].stopped);assert(!row.isConnected);
+  draw(cues.lily);pass(.1);assert.equal(driver.sources.length,3);
+  draw({speaker:'Lily',text:'Only written.'});pass(.1);
+  assert(driver.sources[2].stopped);assert.equal(driver.sources.length,3);
+  const assigned=new Set(inventory.flatMap(row=>[row.recorded,...Object.values(row.heroFiles||{})]));
+  for(const stem of Object.keys(CAST_CUES))assert(assigned.has('sounds/voice/cast/'+stem+'.mp3'),stem+' is missing from the script');
+  for(const name of Object.keys(VOICE_LINES))assert(assigned.has('sounds/voice/elias/'+name+'.mp3'),name+' is missing from the script');
+  rmSync(folder,{recursive:true});
+  // Exercise every distinct page with synthetic buffers, using real speaker
+  // labels and the actual split points in the game. No audio is shipped here.
+  const all=inventory.filter(row=>row.route==='quest-cinematic');
+  assert(!all.some(row=>/launch coat|city lights|undefined/.test(row.text)));
+  const {termChapters}=await import('../js/eclipse/term.js');
+  const cinePages=new Function('return '+game.match(/function cinePages\(t\) \{[\s\S]*?\n\}/)[0])();
+  for(const seen of [{dispatch:'sound',archive:'paper',escort:true,postReply:'answer'},
+    {dispatch:'line',archive:'cuff',farewell:'wick',postReply:'silence'},{}]){
+    const term=termChapters({seen,entry:seen.escort?'well':'lamp',hall:{record:'copy'},signature:'moon'});
+    for(let ch=1;ch<=6;ch++){
+      const q=term['s'+ch];
+      for(const text of [...cinePages(q.offer),...cinePages(q.done),q.sys])
+        assert(all.some(r=>r.chapter===ch&&r.text===text),'Missing from the Eclipse script: '+text);
+    }
+  }
+  const prop=inventory.filter(row=>row.segment==='quest chapters'&&row.route==='prop-shot');
+  assert(prop.some(row=>row.speaker==='You'&&row.text.includes('“Open up.”')));
+  assert.equal(prop.filter(row=>row.speaker==='Old Bram'&&['dispatch','bolt'].includes(row.branch)).length,2);
+  const code=game.slice(game.indexOf('function cineEnd()'),game.indexOf('function cineNext()'));
+  const node=()=>({textContent:'',hidden:false,disabled:false,classList:{toggle(){},remove(){},add(){}},setAttribute(){},contains:()=>false});
+  for(const [i,[id,name]] of [['ilsa','Ilsa'],['bram','Old Bram'],['pell','Pell'],['nettle','Nettle'],['ilsa','Ilsa'],['bram','Old Bram']].entries()){
+    const rows=all.filter(row=>row.chapter===i+1);
+    assert.deepEqual([...new Set(rows.map(row=>row.branch.replace(/ page \d+$/,'')))],['offer','completion','violet reply']);
+    const fixtures=Object.fromEntries(rows.map((row,i)=>['quest_'+i,{speaker:row.speaker,text:row.text}]));
+    const nodes={},urls=[],r=rig();let babbles=0;
+    const voice=createVoice(()=>r.on?{ctx:r.ctx,bus:{}}:null,async url=>{urls.push(url.pathname.split('/').pop());return {ok:true,arrayBuffer:async()=>null}},{cues:fixtures});
+    const scene=new Function('$','sceneVoice','SET','lineSeconds','babble','VOICE','blurTalk','overlayOpen','document',
+      'let cine=null,paused=false,speechLeft=0;'+code+'return {set(c){cine=c},get cine(){return cine},cineShow,cineTick,cineEnd}')
+      (q=>nodes[q]??=node(),()=>voice,{},lineSeconds,()=>babbles++,{},()=>{},()=>false,{hidden:false,body:node(),activeElement:null});
+    const run=async seconds=>{await tick();for(let i=0;i<seconds*10;i++){pass(.1);scene.cineTick(.1)}};
+    const show=(text,margin=false)=>{
+      scene.set({n:{id,name},q:{sys:margin?text:''},pages:[margin?'':text],i:0,k:0,margin});
+      scene.cineShow();
+    };
+    for(const [n,row] of rows.entries()){
+      show(row.text,row.branch==='violet reply');await run(20);
+      assert.equal(urls.length,n+1,row.text);assert.equal(urls.at(-1),'quest_'+n+'.mp3');
+      assert(!scene.cine.ready,'the page waits for the voice');
+      r.sources.at(-1).onended();await run(.3);assert(scene.cine.ready);
+    }
+    assert.equal(babbles,0,'no blips over a recording');
+    show('No recording for this page at all.');await run(20);assert(babbles>0&&scene.cine.ready);
+    show(rows[0].text);await run(1);const playing=r.sources.at(-1);scene.cineEnd();assert(playing.stopped);
+  }
+}
+// Outside a cinematic, an already accepted job uses the waiting reply.
+// The text timer and the recording may finish in either order.
+{
+  const code=game.slice(game.indexOf('let cine = null, speechLeft'),game.indexOf('document.body.insertAdjacentHTML',game.indexOf('function clearReply()')))+
+    game.slice(game.indexOf('function cineTick(dt)'),game.indexOf('function cineNext()'));
+  const btn={},panel={classList:{toggle(){},remove(){}}},caption={textContent:cues.leo.text};
+  const r=rig();
+  const {beginReply,speakingNow,clearReply,cineTick}=new Function('$','talkNpc','sceneVoice','lineSeconds',
+    'let paused=false,shopOn=false;'+code+'return {beginReply,speakingNow,clearReply,cineTick}')
+    (id=>id==='#talkText'?caption:id==='#talkBtns'?btn:panel,{name:'Leo'},()=>r.voice,lineSeconds);
+  const advance=async seconds=>{await tick();for(let i=0;i<seconds*10;i++){pass(.1);cineTick(.1)}};
+  beginReply();await advance(10);assert(btn.inert&&speakingNow());
+  r.sources[0].onended();await advance(.2);assert(!btn.inert&&!speakingNow());
+  beginReply();await advance(.1);r.sources[1].onended();await advance(.1);assert(btn.inert&&speakingNow());
+  await advance(10);assert(!btn.inert&&!speakingNow());
+  beginReply();await advance(.1);clearReply();assert(r.sources[2].stopped&&!speakingNow());
+  caption.textContent='Same speaker. Different wording.';
+  beginReply();await advance(10);assert(!speakingNow());assert.equal(r.sources.length,3);
+}
+// The greeting burst waits to see whether the first page has a recording.
+assert.match(game,/renderTalk\(\); if\(!cine\?\.clip&&!replyClip\)babble\(/);
+console.log('Cast recordings match speaker, hero and page, fall back to text and hold the quest cinematic');

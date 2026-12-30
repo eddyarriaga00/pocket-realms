@@ -36,7 +36,7 @@ const correction=beat('correction',415,205.5,'Pace','Walk the line',
   ],[['seven','Count seven gaps'],['rope','Measure seven lengths of cord']]);
 const marks=beat('marks',418.2,196.5,'Submit','The last paper',
   'Return to the school post and submit your work for the year.',[
-    ['study','Your exercise book','You slide the last paper across to Amelia. Two names on the page, just like the first day of school.']
+    ['study','You','You slide the last paper across to Amelia. Both names, just like the first day. “When I first got here, I didn’t think I’d last a week.”']
   ],null,'Close the term');
 const fever=beat('fever',414.5,196.5,'Check','Winter · Leo’s fever',
   'Meet Lily at the washhouse door. Check on Leo before taking the night shift.',[

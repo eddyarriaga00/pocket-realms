@@ -385,7 +385,12 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
           const cup=scene.getObjectByName(name);
           if(!cup?.visible)return false;
           const bounds=new T.Box3().setFromObject(cup).applyMatrix4(camera.projectionMatrix.clone().multiply(camera.matrixWorldInverse));
-          return bounds.min.x>-.99&&bounds.max.x<.99&&bounds.min.y>-.2&&bounds.max.y<.8;
+          // Check the actual subtitle and button edges. Captions moved to
+          // the top and the cups now occupy the lower part of this shot.
+          const top=(1-bounds.max.y)*innerHeight/2,bottom=(1-bounds.min.y)*innerHeight/2;
+          return bounds.min.x>-.99&&bounds.max.x<.99&&
+            top>document.querySelector('#forestScene p').getBoundingClientRect().bottom+6&&
+            bottom<document.querySelector('#forestScene footer').getBoundingClientRect().top-6;
         });
       },page.viewportSize().width,{timeout:3000});
       // Watch the real glove, not just the saved answer. Only a player
@@ -524,7 +529,8 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         finally{await page.keyboard.up('s')}
         await page.waitForTimeout(700);await reload();
         const goal=(await read()).storyPlace;
-        assert.match(goal.label,/2 \/ 3/);
+        assert.match(goal.label,/red post/i);
+        assert.equal((await read()).cuts,2);
         await move(goal.x/16,goal.y/16+1);await tap('Resume story');
         await cut(3);await reload();
         const result=await read();
@@ -598,6 +604,8 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
           await shot('engraving');
         }
         await next();
+        if((await page.textContent('#forestScene p')).includes('The bell rings once.'))
+          await page.locator('#forestScene footer button').filter({hasText:'Tuck it into your coat'}).tap();
         assert.match(await page.innerText('#forestScene p'),/red thread/i);
         assert.match(await page.innerText('#forestScene footer'),/red post/i);
         await page.waitForFunction(()=>__r3.chars.get(__game.P).ch.task==='firstToll');
@@ -665,7 +673,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       await skipFarewell();
     }
     if(!['hunt','engraving','daniel','tea','west','flask','cup','captions'].includes(name)){
-      await page.waitForSelector('#forestScene.choice footer button:enabled',{timeout:3500});
+      await page.waitForSelector('#forestScene.choice footer button:enabled');
       await page.waitForFunction(()=>{
         const scene=document.getElementById('forestScene');
         const veil=getComputedStyle(scene,'::after');

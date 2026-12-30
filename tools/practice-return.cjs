@@ -196,9 +196,9 @@ const assert=require('node:assert/strict');
       await p.waitForTimeout(320);await p.tap('#bAtk');
     }
     await p.waitForTimeout(750);await snap('hit');
-    if(morning)assert.equal(await hasTea(),false);
+    if(morning)assert.ok(await hasTea(),'The flask stays on its peg until the winter errand');
     await p.reload();await start();await snap('return');
-    if(morning)assert.equal(await hasTea(),false);
+    if(morning)assert.ok(await hasTea(),'The flask stays on its peg until the winter errand');
     const result=await read();
     assert.equal(result.awake,true);
     assert.equal(result.xp,26);

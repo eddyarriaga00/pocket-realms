@@ -97,6 +97,11 @@ j=journey({goal:{x:0,y:-20,redPost:true},path:[[0,0],[-2,0],[-3,0]]});
 j.place();j.tick();assert.equal(j.turns[0].angle,-Math.PI/2);
 j.world.goal.y=-64;j.place();j.tick();assert.equal(j.turns[1].angle,Math.PI);
 
+// After a practice reload, keep the lamp bearing despite the guide's bend.
+j=journey({child:{drill:6},goal:{x:-1.85*16,y:7.26*16},path:[[0,0],[-2,3],[-1.85,7.26]]});
+j.world.P.stats.lostForest.child={beat:26};
+j.place();j.tick();assert.equal(j.turns[0].angle,Math.atan2(7.26,-1.85));
+
 // A half-finished tune should face the bells, even if the last trail
 // segment points behind the player. Approaches still follow the trail.
 j=journey({goal:{x:0,y:-25,site:'chimes',verb:'Ring'},path:[[0,0],[-2,0],[-3,0]]});

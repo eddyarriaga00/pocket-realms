@@ -183,7 +183,7 @@ export function visit(f,list,sound,exit,checkpoint){
     insert('herbs','Elena · The window box',[
       '“See the ones with gold flowers? Leave those for spring.”',
       'You tuck two sprigs into your sleeve. The scent of mint stays on your hands.'
-    ],()=>play(v,0),{exit:'Bring the herbs',sound});
+    ],()=>play(v,0),{speaker:'Elena',exit:'Bring the herbs',sound});
   }
   function play(v,pickingErrors){
     station=v;
@@ -215,7 +215,7 @@ export function visit(f,list,sound,exit,checkpoint){
         help==='answer'?'You strike west twice. Two notes from Leo answer across the ditch.':
         '“West! Now the middle!” The glassback tests the outer stakes.',
         'The last bell is still ringing when Leo lets go of your sleeve.'
-      ],()=>finish(v.end),{sound,notes,cues:notes.map((_,i)=>[.82+.85*i,'bell'])});
+      ],()=>finish(v.end),{speaker:'Leo',sound,notes,cues:notes.map((_,i)=>[.82+.85*i,'bell'])});
       return;
     }
     const school=id==='class',race=school&&help==='race';

@@ -41,6 +41,9 @@ const watch=require('./insert-helper.cjs');
       const read=()=>page.evaluate(()=>__game.P.stats.lostForest.child);
       const next=(i=0)=>page.locator('#forestScene[open] footer button').nth(i).tap();
       const panel=page.locator('#storyInsert[open]');
+      // Finished inserts save their choice before a tap. Skip may never
+      // enable if the final caption finishes with or after the picture.
+      const finished=label=>panel.getByRole('button',{name:label}).waitFor({timeout:70000});
       const title=async re=>assert.match(await panel.locator('header').innerText({timeout:3500}),re);
       const text=async re=>assert.match(await page.locator('#forestScene[open] p').innerText({timeout:3500}),re);
       try{
@@ -106,11 +109,11 @@ const watch=require('./insert-helper.cjs');
                 window.lesson=(await import('./js/eclipse/insert.js')).currentInsert;
               });
               await page.waitForFunction(()=>window.lesson()?.id==='ferry'&&window.lesson().t>6);
-              assert.match(await panel.innerText(),/mine bridge/i);
+              await panel.locator('p').filter({hasText:/mine bridge/i}).waitFor();
               await snap('fire');
               await load();
               await title(/last ferry/i);
-              await panel.getByText('Skip',{exact:true}).tap();
+              await finished(/What about the people/i);
               await load();
               await title(/last ferry/i);
               assert.match(await panel.locator('button').innerText(),/What about the people/i);
@@ -118,7 +121,7 @@ const watch=require('./insert-helper.cjs');
             }
             await watch(page);
             await title(/Eleven winters/);
-            await panel.getByText('Skip',{exact:true}).tap();
+            await finished(/Lift the bar/i);
             await load();
             await title(/Eleven winters/);
             assert.equal(await panel.locator('button').innerText(),'Lift the bar');
@@ -185,11 +188,11 @@ const watch=require('./insert-helper.cjs');
             await snap('notch');
             await next(wide?1:0);await load();
           }
-          assert.equal(await page.innerText('#forestScene p'),b.reply[wide?'why':'tall'][2]);
+          assert.equal(await page.textContent('#forestScene p'),b.reply[wide?'why':'tall'][2]);
           assert.equal((await read()).said.mark,wide?'why':'tall');
           await next();
         }else{
-          if(game==='measure')await panel.getByText('Skip',{exact:true}).tap();
+          if(game==='measure')await finished(/Coil the cord/i);
           else await panel.waitFor();
           await load();
           await title(wide?/south meadow/:/practice arm/);

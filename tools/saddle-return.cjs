@@ -54,8 +54,9 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
           relics:{bag:[null,{id:'7',slot:'cuff',set:'star',star:4,lv:1,main:'atk'}],eq:{cuff:7}},
           mounts:{0:'horse'},rares:'2',wolves:'4',k:{wolf:'4'},trinkets:[null,...Array(wide?12:1).fill(charm)],wornI:'1',
           festDay:new Date().toDateString()};
+        // Use a night save so the injected wolf is not removed at dawn.
         localStorage.setItem(key,JSON.stringify({v:3,wv:3,floor:1,x:440.5*16,y:214.4*16,hp:40,maxHp:108,
-          food:92,warm:99,name:'Ash',lvl:8,xp:1,day:4,t:.25,inv:{berry:3},stats}));
+          food:92,warm:99,name:'Ash',lvl:8,xp:1,day:4,t:.87,inv:{berry:3},stats}));
       },wide);
       const start=async()=>{
         await p.tap('#start.ready #tapGo');

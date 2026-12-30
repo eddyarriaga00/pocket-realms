@@ -113,7 +113,11 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
             const r=__game.room.view(),a=r.L.house.people.find(a=>a.name==='Elena');
             Object.assign(__game.P,{x:(r.x+a.x+.4)*16,y:(r.y+a.z)*16});
           });
-          await use('Elena');await quest('front step');
+          await use('Elena');
+          // Room speech has its own caption. It must leave the objective up.
+          await p.waitForSelector('#hearthVoice:has-text("front step")');
+          assert.match(await p.innerText('#hearthVoice'),/Elena/);
+          assert.match(await p.textContent('#quest'),/Choose Fetch/);
           await p.reload();await start();await use('Fetch');await next('third bell');
           await quest('The third bell');
           assert.equal((await read()).dawn.trust.Elena,1);

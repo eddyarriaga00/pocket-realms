@@ -71,6 +71,11 @@ const watch=require('./insert-helper.cjs');
         await p.tap('#bUse:has-text("'+label+'")');
       };
       const next=()=>p.locator('#forestScene footer button').first().tap();
+      const perform=async(label,id)=>{
+        await p.locator('#forestScene footer button:enabled',{hasText:label}).tap();
+        await p.waitForFunction(id=>__game.G3.deed?.id===id,id);
+        await p.locator('#forestScene footer button:enabled',{hasText:'Continue'}).tap();
+      };
       const scene=p.locator('#forestScene[open] p');
       const resume=async fragment=>{
         await scene.waitFor();
@@ -158,6 +163,8 @@ const watch=require('./insert-helper.cjs');
             const {yaw,dist}=__game.G3.storyCam;
             return [yaw,dist];
           });
+          // Sample immediately before Continue, after the unskippable reading time.
+          await p.waitForSelector('#forestScene footer button:enabled');
           const before=await framing();
           await next();
           await p.waitForSelector('#forestScene:has-text("toe of your boot")');
@@ -284,14 +291,15 @@ const watch=require('./insert-helper.cjs');
         assert.equal((await read()).said.door,wide?'still':'river');
       }else if(mode==='oldCairn'){
         assert.equal(await scene.textContent(),b.pts.at(-1)[2]);
-        await next();await watch(p);await next();
+        await perform('Set the stones','stones');await next();
       }else if(mode==='burial'){
         for(const [i,pt] of b.pts.entries()){
           await use(pt,pt[3]);
           await resume(pt[2].slice(0,18));
-          await next();
+          if(i===0)await next();
+          if(i===1)await perform('Dig with the flat stone','dig');
           if(i===2){
-            await watch(p);await resume('says their names');await next();
+            await perform('Set the stones','stones');await resume('says their names');await next();
           }
         }
       }else if(mode==='railReturn'||mode==='oldRide'){
@@ -379,12 +387,19 @@ const watch=require('./insert-helper.cjs');
           assert.equal((await read()).said.hare,'wide');
         }
         await use(b.to,b.verb);
-        if(mode==='detour')assert.match(await scene.textContent(),/round the hollow/);
-        await next();await next();
-        await p.tap('#forestScene button:has-text("Hold out your hand")');
-        await p.waitForFunction(()=>__game.G3.deed?.t>1.65);
+        if(mode==='detour'){
+          assert.match(await scene.textContent(),/round the hollow/);
+          await next();
+          assert.equal(await scene.textContent(),b.lines[0][2]);
+        }
+        await next();
+        if(mode==='crossing')await perform('Take the bell','bell');
+        const deed=mode==='crossing'?'child':'palm';
+        await p.locator('#forestScene footer button:enabled',{hasText:deed==='child'?'Open your coat':'Hold out your hand'}).tap();
+        await p.waitForFunction(id=>__game.G3.deed?.id===id&&__game.G3.deed.t>1.65,deed);
         await p.reload();await start();
-        await p.tap('#forestScene button:has-text("Skip")');
+        if(mode==='crossing')await p.tap('#forestScene button:has-text("Skip")');
+        else await perform('Hold out your hand','palm');
         await resume(b.lines.at(-1)[2].slice(0,16));await next();
       }
       if(mode!=='shore'&&mode!=='listen')await p.waitForFunction(n=>__game.P.stats.lostForest.child.beat===n,beat+(b.chapterDay===4?2:1));

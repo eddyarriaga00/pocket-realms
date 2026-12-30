@@ -124,16 +124,16 @@ assert.equal(r.sources.length,1);assert(!r.sources[0].stopped&&!page.open);
 assert(Math.abs(r.ctx.currentTime-offset-1)<.1);
 page.gate.stop=true;pass(.1);
 
-// Only the opening at seven gets a voice, even if a later line repeats the words.
+// Only the opening at seven gets the original Elias bank, even when a later line repeats.
 r=rig();
 for(const beat of CHILD){
   const on=beat.age===7&&!beat.asElias;
-  assert.equal(r.voice.scope(beat),on?r.voice:undefined);
+  assert.equal(r.voice.scope(beat)===r.voice,on);
   r.voice.preload({...beat,lines:[['bank','Elias',VOICE_LINES.tall]],reply:{}});
   if(!on)assert.equal(r.urls.length,0);
   r.urls.length=0;r.voice.preload(null);
 }
-assert.equal(r.voice.scope(undefined),undefined);
+assert.notEqual(r.voice.scope(undefined),r.voice);
 
 console.log('Recorded lines match their subtitles, hold the page and fall back to text');
 

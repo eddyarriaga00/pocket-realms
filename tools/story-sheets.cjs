@@ -160,12 +160,26 @@ const {webkit,chromium}=require('playwright'),assert=require('node:assert/strict
     await tale.waitForSelector('#ecPause [data-p=journal]');
     assert.equal(await tale.isVisible('#phone'),false);
     console.log('forest pause keeps the journal and skips the handset');
+    // Walk parsed top-level selectors. Nested ampersand rules inherit their
+    // parent's scope, and media queries can introduce more top-level rules.
+    const css=require('node:fs').readFileSync(require('node:path').join(__dirname,'..','css','eclipse.css'),'utf8');
+    const start=css.indexOf('/* ---- story sheets');
+    assert.ok(start>0);
+    const selectors=await tale.evaluate(source=>{
+      const sheet=new CSSStyleSheet();
+      sheet.replaceSync(source);
+      const collect=rules=>Array.from(rules,r=>r.selectorText?[r.selectorText]:r.cssRules?collect(r.cssRules):[]).flat();
+      return collect(sheet.cssRules);
+    },css.slice(start));
+    assert.ok(selectors.some(s=>s.includes('#dead')));
+    assert.ok(selectors.some(s=>s.includes('#talk')));
+    for(const selector of selectors){
+      // The reading gate also styles buttons in the scene-only overlays.
+      if(selector.startsWith(':is(#forestScene, #storyInsert)')){
+        assert.equal(selector,':is(#forestScene, #storyInsert) footer button:disabled, #fireside :is(header, section) button:disabled, #chronicle .ch-back:disabled');
+      }else assert.match(selector,/\.tale\b|^body\.r3d\.storyHud\b/,'unscoped story rule: '+selector);
+    }
     await tale.close();
-
-    const sheetCss=require('node:fs').readFileSync(require('node:path').join(__dirname,'..','css','eclipse.css'),'utf8');
-    const rules=sheetCss.slice(sheetCss.indexOf('/* ---- story sheets'));
-    for(const rule of rules.replace(/\/\*[\s\S]*?\*\//g,'').replace(/@media[^{]*\{/g,'').match(/[^{}@]+(?=\{)/g))
-      if(rule.trim())assert.match(rule,/\.tale\b/,'unscoped story rule: '+rule.trim());
     console.log('story rules stay scoped away from Classic');
   }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

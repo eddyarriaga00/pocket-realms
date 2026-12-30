@@ -84,7 +84,7 @@ async function interruptHare(page,tag,value){
         // Touch plays one branch, the keyboard the other, each from a reload.
         const act=async label=>{
           if(value==='wait')await page.tap('#forestScene footer button:has-text("'+label+'")');
-          else await page.press('#forestScene footer button:has-text("'+label+'")','Enter');
+          else await page.press('#forestScene footer button:enabled:has-text("'+label+'")','Enter');
         };
         const perform=async (label,id,seconds)=>{
           await act(label);
@@ -121,7 +121,10 @@ async function interruptHare(page,tag,value){
         await pose('welcome-bow','bow');
         await page.reload();await page.tap('#start.ready #tapGo');
         await page.waitForSelector('#boot',{state:'hidden'});
-        assert.match(await page.innerText('#forestScene p'),side?/a way out/:/boots off/);
+        // Both readings open with “Much obliged.” Check the visible reply
+        // when the recording reaches the part specific to this choice.
+        await page.waitForFunction(phrase=>document.querySelector('#forestScene p')?.innerText.includes(phrase),
+          side?'a way out':'boots off');
         await page.tap('#forestScene footer button');
         await page.waitForFunction(n=>__game.P.stats.lostForest.child.beat===n,beat+3);
       }

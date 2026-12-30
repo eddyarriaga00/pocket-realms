@@ -5,6 +5,7 @@ import {DEEDS} from './deeds.js';
 import {currentInsert,openingMemory,packingView,storyKeydown} from './insert.js';
 import {focusStory} from '../neutral-choice.js';
 import {readingGate} from './reading.js';
+import {sceneVoice} from './voice.js';
 import {signal} from './personal-history.js';
 import {deerPath,rockHit,crag} from './ridge.js';
 import {springStep,onSpringStep} from './spring-walk.js';
@@ -478,6 +479,14 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
     if(ready&&!currentInsert()&&!d.classList.contains('practical'))
       focusStory(d,el('footer').querySelectorAll('button'));
   });
+  // Record what is on screen. Pages that swap their words call this again,
+  // naming the speaker when it is not the one in the heading.
+  const unheld=()=>false;
+  function speak(speaker=el('h2').textContent,caption=null){
+    d.voiceLine?.stop();
+    const clip=d.voiceLine=(part.voice||sceneVoice())?.play(speaker,el('p').textContent,caption,el('h2'));
+    gate.hold=clip?clip.held:unheld;
+  }
   function button(label,fn){
     const b=document.createElement('button');
     b.textContent=label;
@@ -522,8 +531,8 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
     let prev=performance.now();
     // Camera and sound keep their timing. A caption never replaces one unread.
     const captions=[],lastCaption=seal?2.47:4.33;
-    const say=text=>captions.push(text);
-    gate.pending=()=>captions.some(Boolean)||beat.t<lastCaption;
+    const say=(text,speaker)=>captions.push([text,speaker]);
+    gate.pending=()=>captions.some(c=>c[0])||beat.t<lastCaption;
     function end(){
       if(!active()||d.farewellBeat!==beat)return;
       // An auto-cut can land between touch-down on Skip and touch-up
@@ -543,7 +552,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
         if(crossed(.72))d.classList.remove('lampDawn');
         if(crossed(1.38))globalThis.__lessonSound?.(collapse?'kneeFall':'step');
         if(crossed(2.47)){
-          say('Go on. I’ve got the door.');
+          say('Go on. I’ve got the door.','Elias');
           globalThis.__lessonSound?.('lastBreath');
         }
         if(crossed(4.67))say('');
@@ -575,12 +584,16 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
         if(crossed(2.12))globalThis.__lessonSound?.('shadowGrip');
         if(crossed(3.14))globalThis.__lessonSound?.('threadCut');
         if(crossed(4.33)){
-          say('Elias?');
+          say('Elias?','You');
           globalThis.__lessonSound?.('threadEcho');
         }
       }
-      if(captions.length&&gate.read())el('p').textContent=captions.shift();
-      if(beat.t>=duration&&!captions.length&&gate.read())return end();
+      if(captions.length&&gate.read()&&!d.voiceLine?.held()){
+        const [text,speaker]=captions.shift();
+        el('p').textContent=text;
+        if(text)speak(speaker);
+      }
+      if(beat.t>=duration&&!captions.length&&gate.read()&&!d.voiceLine?.held())return end();
       requestAnimationFrame(tick);
     }
     button('Skip',end);
@@ -590,19 +603,29 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
   function startDeed(id){
     d.pending=null;
     d.deed={id,visibleTime:0,lastFrame:null,pageStart:performance.now()};
-    if(id==='invite')el('p').textContent='“In you go, stranger.”';
+    if(id==='bell'||id==='child'){
+      // The spoken request is over. Stay with the hands until the exchange
+      // finishes, including when the player taps twice or backgrounds the app.
+      const action=d.deed;
+      el('h2').textContent='The crossing';
+      el('p').textContent=id==='bell'?'Elias cups the bell in his hand.':'Elias folds his coat around you.';
+      if(!gentle)gate.pending=()=>sceneSeconds(action)<DEEDS[id].seconds;
+    }
+    if(id==='invite'){el('p').textContent='“In you go, stranger.”';speak('You')}
     if(id==='palm'){
       const action=d.deed;
       el('p').textContent='“Here’s the river. Follow this bend to the last bridge.”';
+      if(!gentle)speak('Elias');
       // Use the hands’ playhead. A skipped page must never overwrite the next line.
       const finishRoad=()=>{
         if(d.deed!==action||!d.open)return;
-        if(!gentle&&(sceneSeconds(action)<3.25||!gate.read()))return requestAnimationFrame(finishRoad);
+        if(!gentle&&(sceneSeconds(action)<3.25||!gate.read()||d.voiceLine?.held()))return requestAnimationFrame(finishRoad);
         gate.pending=()=>false;
         el('p').textContent='“Every road must carry a stranger home.”';
+        speak('Elias');
       };
       if(!gentle){gate.pending=()=>true;requestAnimationFrame(finishRoad)}
-      else el('p').textContent='“The river, then the bridge. Every road must carry a stranger home.”';
+      else{el('p').textContent='“The river, then the bridge. Every road must carry a stranger home.”';speak('Elias')}
     }
     part.onDeed?.(id);
     el('footer').replaceChildren();d.classList.remove('choice');
@@ -873,9 +896,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
     el('footer').replaceChildren();
     gate.restart();
     d.voiceLine?.stop();
-    const spoken=d.voiceLine=part.voice?.play(el('h2').textContent,el('p').textContent,
-      part.fullCaptions ? null : el('p'));
-    if(spoken)gate.hold=spoken.held;
+    let saidBy;
     d.deed=part.performed?{id:part.performed,visibleTime:0,lastFrame:null,pageStart:d.pageStart}:null;
     d.pending=null;
     const kept=Object.entries(part.deeds||{}).find(([line,id])=>+line<state.line&&DEEDS[id].lasts);
@@ -884,8 +905,8 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
       // The storm uses its own two-sided prop and preserves the lamp choice.
     }else if(part.deeds?.[state.line]){
       const id=d.pending=part.deeds[state.line];
-      if(id==='palm')el('p').textContent='“Turn west. See that smoke across the river? That’s Aozora. Give me your hand.”';
-      if(id==='invite')el('p').textContent='Elias waits by the step. I remember what he said about bringing a stranger home.';
+      if(id==='palm'){el('p').textContent='“Turn west. See that smoke across the river? That’s Aozora. Give me your hand.”';saidBy='Elias'}
+      if(id==='invite'){el('p').textContent='Elias waits by the step. I remember what he said about bringing a stranger home.';saidBy='You'}
       button(DEEDS[id].label,()=>startDeed(id));
       // These gestures open spoken lines of their own.
       if(id!=='palm'&&id!=='invite')button('Skip',advance);
@@ -896,13 +917,14 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
       const tap=again=>{
         const h=part.tapHeel();
         el('p').textContent=again?'“You like that, do you?”':'“Watch this.”';
+        speak('Elias');
         gate.pending=()=>true;
         el('footer').replaceChildren();
         button('Continue',advance);
         el('footer button').focus({preventScroll:true});
         const answer=()=>{
           if(!active()||state.line!==2)return;
-          if(h.visibleTime-h.tapAt<.84||!gate.read())return requestAnimationFrame(answer);
+          if(h.visibleTime-h.tapAt<.84||!gate.read()||d.voiceLine?.held())return requestAnimationFrame(answer);
           gate.pending=()=>false;
           el('p').textContent=again?'He laughs again. This time, so do you.':'The baby startles, then laughs. He looks down at your boot again.';
           if(!again){
@@ -977,6 +999,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
         button(actions[part.id],()=>fieldwork(part,advance));
       }else button(state.line===part.lines.length-1?prompt:part.id==='waymark'?'Turn it over':state.step===1&&state.line===1?'Listen':closeup&&state.step===1?'Take the bell':'Continue',advance);
     }
+    speak(saidBy,part.fullCaptions?null:el('p'));
     const controls=el('aside');
     controls.hidden=!(state.step===0&&state.line===3);
     if(!controls.hidden)controls.textContent='Drag on the left to walk, on the right to look.';

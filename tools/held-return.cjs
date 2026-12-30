@@ -163,7 +163,7 @@ const assert=require('node:assert/strict');
       if(id==='packed')await page.waitForSelector('#bUse:has-text("Pack")');
       if(id==='birthday'){
         await page.tap('#bUse:has-text("Unfold")');
-        assert.match(await page.innerText('#forestScene p'),/Last inch/);
+        assert.match(await page.innerText('#forestScene p'),/That’s the last inch/);
         for(let i=0;i<3;i++)await page.tap('#forestScene footer button');
         await page.waitForSelector('#quest:has-text("A place at the table")');
         const resumed=await page.evaluate(()=>__game.P.stats.lostForest);
@@ -201,7 +201,7 @@ const assert=require('node:assert/strict');
         await page.tap('#bUse:has-text("Resume story")');
         await page.waitForSelector('#bUse:has-text("Unfold")');
         await page.tap('#bUse');
-        assert.match(await page.innerText('#forestScene p'),/Last inch/);
+        assert.match(await page.innerText('#forestScene p'),/That’s the last inch/);
         console.log('Restored pending choice, walked off, returned to Lily with trust intact');
       }
       assert.deepEqual(errors,[]);

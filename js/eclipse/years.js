@@ -103,8 +103,8 @@ export function yearStop(f){
     (f.seen.handle==='pair'?'Leo takes his grip. ':f.seen.handle==='wrap'?'The wrapping you put on with Daniel holds. ':'Leo steadies the bucket. ')+
     'Eight strides to the well. It used to take ten. At the last stone your scar prickles. Amelia drops her slate.'];
   if(s.id==='place')lines[0]=['knot','Lily',
-    (f.seen.cuffs==='blue'?'The blue border has faded to grey. ':f.seen.cuffs==='green'?'Three green seams, worn almost white. ':'Lily turns back your cuff. ')+
-    '“That’s the last inch.” Lily unfolds the cuff. “Three winters with us already. Mum wants to talk to you about the papers.”'];
+    (f.seen.cuffs==='blue'?'The blue border has faded to grey. ':f.seen.cuffs==='green'?'Three green seams, worn almost white. ':'Lily checks the hem of your sleeve. ')+
+    '“That’s the last inch.” Lily pulls the last stitch loose. “Three winters with us already. Mum wants to talk to you about the papers.”'];
   // Keep the saved line indices intact, even if the player left mid-scene.
   if(s.id==='handle'&&f.roadWatch?.iron?.cart){
     const line=lines[1];
