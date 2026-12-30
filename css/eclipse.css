@@ -2402,7 +2402,8 @@ body.r3d.forestPath #hud #quest:has(.fieldSignal) {
 @media (orientation:landscape) and (max-height:500px) and (max-width:720px) and (pointer:coarse) {
   body.r3d.lefty:is(.forestPath,.eclipseRoam,.termHud):not(.scene,.cut,.catching,.marking,.huntCine,.breachFarewell,.cinePage,.inInsert):not(:has(#useMore.on)) {
     --voice-left:calc(var(--sl) + 8px);
-    --voice-right:calc(var(--sr) + min(36vw,230px) + 16px);
+    /* Match the mirrored quest column and leave space for the text shadow. */
+    --voice-right:max(47vw + 6px,var(--sr) + min(36vw,230px) + 16px);
     --voice-floor:68px;
   }
 }

@@ -8433,6 +8433,8 @@ function openBackpack(){
 function toggleBag(open,tab) {
   const b = $('#bag'), on = open ?? !b.classList.contains('open');
   if (on && $('#map').classList.contains('open')) toggleMap(false);
+  if (!on && b.contains(document.activeElement)) document.activeElement.blur();
+  b.inert = !on; // a fading panel stays rendered but must not take keys
   b.classList.toggle('open', on); paused = on || $('#map').classList.contains('open'); document.body.classList.toggle('menu-open', paused);
   if (on) { pauseForMenu(); fieldPanel.reset(); itemSel = null; wipeArm = 0; if(tab)setTab(tab,true);else renderBag(); sfx('menuPack'); }
 }
@@ -8444,8 +8446,17 @@ function openRecipe(id) {
 }
 function setTab(t, quiet) {
   if (!TABS.includes(t)) return;
-  if (t !== menuTab && !quiet) sfx('menuTab');
+  const turned = t !== menuTab && !quiet;
+  if (turned) sfx('menuTab');
   menuTab = t; try { localStorage.setItem('pocketrealms.tab', t); } catch {} $('#tabbody').scrollTop = 0; renderBag();
+  if (turned) pageTurn($('#tabbody'));
+}
+// One fade for a deliberate page change. Live re-renders never call it.
+function pageTurn(el){
+  if(!el)return;
+  el._pageTurn?.cancel();
+  if(SET.reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  el._pageTurn=el.animate?.([{opacity:.56},{opacity:1}],{duration:145,easing:'ease-out'});
 }
 document.querySelector('#bag .tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) setTab(b.dataset.tab); });
 function renderBag() {
@@ -8776,12 +8787,13 @@ $('#tabbody').addEventListener('click', e => {
   }
   if(d.field){fieldPanel.click(d.field);return;}
   if (d.view) {
+    const turned = b.getAttribute('aria-pressed') !== 'true';
     if (d.view === 'items') bagView = d.value;
     if (d.view === 'feats') featView = d.value;
     if (d.view === 'arts') artView = d.value;
     if (d.view === 'profile') profileView = d.value;
     if (d.view === 'settings') settingsView = d.value;
-    wipeArm = 0; $('#tabbody').scrollTop = 0; renderBag(); sfx('ui'); return;
+    wipeArm = 0; $('#tabbody').scrollTop = 0; renderBag(); if (turned) pageTurn($('#tabbody')); sfx('ui'); return;
   }
   if (b.hasAttribute('data-checkpoint')) {
     save(true);
@@ -10718,8 +10730,8 @@ function announceAct(ch, delay) {
 let jTab = 'story', jNoteOpen = null, jNew = null;
 const giverOf = q => { const f = +Object.keys(NPC_DEFS).find(f => NPC_DEFS[f].some(d => d.id === q.from)); return { f, name: NPC_DEFS[f].find(d => d.id === q.from).name }; };
 function jlog(text, kind = '') { const l = (P.stats.log ||= []); l.push({ d: clock.day, f: FLOOR, t: text, k: kind }); if (l.length > 90) l.splice(0, l.length - 90); phoneBadge('msg', true); }
-function openJournal(tab, fresh) { if (!started || P.dead) return; if (tab) jTab = tab; jNew = fresh || null; toggleBag(false); toggleMap(false); closeTalk(); closeJobs(); $('#journal').classList.add('open'); $('#journal').classList.toggle('pop', !!fresh); paused = true; document.body.classList.add('menu-open'); phoneBadge('msg', false); sfx(fresh ? 'page' : 'book'); renderJournal(); }
-function closeJournal() { const j = $('#journal'); if (!j.classList.contains('open')) return; j.classList.remove('open'); jNew = null; paused = overlayOpen(); document.body.classList.toggle('menu-open', paused); save(); }
+function openJournal(tab, fresh) { if (!started || P.dead) return; if (tab) jTab = tab; jNew = fresh || null; toggleBag(false); toggleMap(false); closeTalk(); closeJobs(); $('#journal').inert = false; $('#journal').classList.add('open'); $('#journal').classList.toggle('pop', !!fresh); paused = true; document.body.classList.add('menu-open'); phoneBadge('msg', false); sfx(fresh ? 'page' : 'book'); renderJournal(); }
+function closeJournal() { const j = $('#journal'); if (!j.classList.contains('open')) return; if (j.contains(document.activeElement)) document.activeElement.blur(); j.inert = true; j.classList.remove('open'); jNew = null; paused = overlayOpen(); document.body.classList.toggle('menu-open', paused); save(); }
 const jesc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function meetButton(id) {
   return npcs.some(n=>n.id===id) ? `<button class="meet" data-meet="${id}">${inTale()?'Mark trail':'GPS'}</button>` : '';
@@ -11050,7 +11062,9 @@ $('#journal').addEventListener('click', e => { const t = e.target;
   }
   if (t.closest('#jClose') || t === $('#journal')) { closeJournal(); sfx('menuBack'); backToPhone(); return; }
   const tb = t.closest('[data-j]'); if (tb) {
+    const turned = jTab !== tb.dataset.j;
     jTab = tb.dataset.j; jNew = null; jNoteOpen = null; sfx('page'); renderJournal();
+    if (turned) pageTurn($('#jBody'));
     $('#jBody').scrollTop = 0;
     if(jTab==='tasks')$('#jBody .nightRoute [aria-current]')?.scrollIntoView({block:'nearest',behavior:'instant'});
     return;
@@ -11133,6 +11147,7 @@ function dimHud(active){
   document.body.classList.toggle('hudDim',active);
   focusButton.setAttribute('aria-pressed',String(active));
   focusButton.title=active?'Full HUD':'Dim HUD';
+  focusButton.setAttribute('aria-label',focusButton.title);
 }
 // The saved key predates dimming; keep it so the preference carries over.
 try{dimHud(localStorage.getItem('pocketrealms.focusHud')==='1');}catch{}
@@ -11142,6 +11157,13 @@ focusButton.addEventListener('click',()=>{
   try{localStorage.setItem('pocketrealms.focusHud',active?'1':'0');}catch{}
 });
 $('#bPhone').addEventListener('click', () => { phoneOpen() ? closePhone() : openPhone(); });
+// Dimming eases only on the press, so loading a dimmed HUD stays still.
+let hudFade=0;
+focusButton.addEventListener('click',()=>{
+  document.body.classList.add('hudFading');
+  clearTimeout(hudFade);
+  hudFade=setTimeout(()=>document.body.classList.remove('hudFading'),220);
+});
 const craftShortcut=$('#bCraft');
 craftShortcut.addEventListener('click',openFieldCraft);
 function openFieldCraft(){
@@ -11459,19 +11481,19 @@ function paintSurvivalBar(bar,value){
   const tenths=Math.round(value*10);
   if(bar._tenths===tenths)return;
   bar._tenths=tenths;
-  bar.style.width=tenths/10+'%';
+  bar.style.setProperty('--fill',tenths/10+'%');
 }
 function paintVitals(){
   const hr = Math.max(0, P.hp / P.maxHp), hb = hudNodes.hpBar;
   // Tenths of a percent; a living hero never reads empty, nor a hurt one full. Over-cap stays exact.
   const width = hr >= 1 ? hr*100 : hr > 0 ? Math.min(999, Math.max(1, Math.round(hr*1000)))/10 : 0;
-  if(hb._width!==width){hb._width=width;hb.style.width=width+'%';} { const rv = P.rally > 0 ? Math.round(Math.min(100, (P.hp + P.rally) / P.maxHp * 100)) : 0; if (rv !== hb._rv) { hb._rv = rv; hb.parentElement.style.setProperty('--rally', rv + '%'); } }
+  if(hb._width!==width){hb._width=width;hb.style.setProperty('--fill',width+'%');} { const rv = P.rally > 0 ? Math.round(Math.min(100, (P.hp + P.rally) / P.maxHp * 100)) : 0; if (rv !== hb._rv) { hb._rv = rv; hb.parentElement.style.setProperty('--rally', rv + '%'); } }
   const pf=hudNodes.pframe, mid = hr <= 0.5 && hr >= 0.25, low = hr < 0.25;
   if(pf._mid!==mid){pf._mid=mid;pf.classList.toggle('mid',mid);}
   const health=hudNodes.hpNum, hpText=Math.ceil(Math.max(0,P.hp))+'/'+P.maxHp;
   if(health.textContent!==hpText)health.textContent=hpText;
   if(pf._low!==low){pf._low=low;pf.classList.toggle('low',low);}
-  { const f = Math.round(Math.max(0, Math.min(100, P.fp === undefined ? 100 : P.fp))), s = Math.round(Math.max(0, Math.min(100, P.stam === undefined ? 100 : P.stam))); if (f !== hudFp) { hudFp = f; hudNodes.fpBar.style.width = f + '%'; } if (s !== hudSt) { hudSt = s; const e = hudNodes.stBar; e.style.width = s + '%'; e.parentNode.classList.toggle('out', s < 25); } }
+  { const f = Math.round(Math.max(0, Math.min(100, P.fp === undefined ? 100 : P.fp))), s = Math.round(Math.max(0, Math.min(100, P.stam === undefined ? 100 : P.stam))); if (f !== hudFp) { hudFp = f; hudNodes.fpBar.style.setProperty('--fill', f + '%'); } if (s !== hudSt) { hudSt = s; const e = hudNodes.stBar; e.style.setProperty('--fill', s + '%'); e.parentNode.classList.toggle('out', s < 25); } }
   paintSurvivalBar(hudNodes.foodBar,P.food);
   paintSurvivalBar(hudNodes.warmBar,P.warm);
   const food=hudNodes.foodShell, hungry=P.food < 20, warm=hudNodes.warmShell, cold=P.warm < 20;
@@ -12810,7 +12832,7 @@ function openPause() {
       if(!sheet)return;
       const opener=d.querySelector('[data-p="'+sheet.dataset.returnTo+'"]');
       sheet.remove();d.firstElementChild.hidden=false;
-      d.setAttribute('aria-label','Paused');opener.focus();sfx('menuBack');return;
+      d.setAttribute('aria-label','Paused');opener.focus();pageTurn(d.firstElementChild);sfx('menuBack');return;
     }
     // Pages that open with their own sound stay quiet here.
     if(k==='resume')sfx('menuBack');else if(!['journal','map','pack','craft','armour','plan','arts','self','set','ride'].includes(k))sfx('menuTap');

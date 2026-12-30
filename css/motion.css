@@ -1,0 +1,70 @@
+/* Keep the title reveal and the game's positioning transforms intact. */
+@keyframes motionFade {from {opacity:0}}
+/* Quick actions are tappable immediately, including their first frame. */
+@keyframes motionReady {from {opacity:.45}}
+@keyframes motionRise {from {opacity:.25;translate:0 6px}}
+@keyframes motionUse {from {scale:.88}}
+
+/* A changing fill should never move the labels or reflow the rest of the HUD.
+   The width fallback covers older WebKit without individual scale. */
+#hud :is(#hpBar,#fpBar,#stBar,#foodBar,#warmBar) {width:var(--fill,100%)}
+@supports (scale:50% 1) {
+  #hud :is(#hpBar,#fpBar,#stBar,#foodBar,#warmBar) {
+    width:100%;transform-origin:left center;scale:var(--fill,100%) 1;
+  }
+  body:not(.reduceMotion) #hud :is(#hpBar,#fpBar,#stBar,#foodBar,#warmBar) {
+    transition-property:scale;
+  }
+}
+
+@media (prefers-reduced-motion:no-preference) {
+  body:not(.reduceMotion) #start > :is(#saves,#creator,#helpPop):not([hidden]),
+  body:not(.reduceMotion) #options[open] {animation:motionRise .18s ease-out}
+  body:not(.reduceMotion) #options[open]::backdrop {animation:motionFade .16s ease-out}
+
+  /* One short entrance, even when opening the journal on a new entry.
+     Keep the map fixed under fingers while zooming and pinning. */
+  body:not(.reduceMotion) #bag .panel,
+  body:not(.reduceMotion) #journal .jbook,
+  body:not(.reduceMotion) :is(#chestbox,#jobbox).open {animation:motionRise .17s ease-out}
+  body:not(.reduceMotion) #map.open,
+  body:not(.reduceMotion) #ecPause :is(.veilSheet,.trailHelp) {animation:motionFade .16s ease-out}
+  body:not(.reduceMotion) :is(#hotbar.open,#useMore.on) {animation:motionReady .13s ease-out}
+  body:not(.reduceMotion) #bUse.pop {animation:motionUse .16s ease-out}
+
+  body:not(.reduceMotion) :is(#start button:not(.begin,.tap,.go),#ecPause button,#journal button,
+    #bag button:not(.btn),#options button,#chestbox button,#jobbox button,#survey footer button,
+    #bKit,#hotbar.open button,#bFocus):not(:disabled) {transition:scale .11s ease-out}
+  body:not(.reduceMotion) :is(#start button:not(.begin,.tap,.go),#ecPause button,#journal button,
+    #bag button:not(.btn),#options button,#chestbox button,#jobbox button,#survey footer button,
+    #bKit,#hotbar.open button,#bFocus):active:not(:disabled) {scale:.97;transition-duration:45ms}
+
+  /* Only fade out if returning to play. Another open menu must not
+     show a ghost of the old page or pick up its keyboard focus. */
+  @supports (transition-behavior:allow-discrete) {
+    body:not(.reduceMotion,.menu-open) :is(#bag,#journal):not(.open) {
+      opacity:0;pointer-events:none;
+      transition:opacity .12s ease-in,display .12s allow-discrete;
+    }
+    body:not(.reduceMotion) #journal:not(.open) {place-items:stretch center}
+  }
+
+  /* Only ease a user-initiated dim, never the initial saved state. */
+  body.hudFading:not(.reduceMotion) #hud > :is(.tl,.tr) > :not(#siteBanner),
+  body.hudFading:not(.reduceMotion) #hud > :is(#bossbar,#inv,#hotbar,#btns) {transition:opacity .2s ease}
+}
+
+/* A saved preference may predate a change to the device setting. */
+@media (prefers-reduced-motion:reduce) {
+  body:not(.reduceMotion) :is(#bag,#journal,#start,#options,#hud,#ecPause,#map,#chestbox,#jobbox,#pmenu),
+  body:not(.reduceMotion) :is(#bag,#journal,#start,#options,#hud,#ecPause,#map,#chestbox,#jobbox,#pmenu) * {
+    animation-duration:1ms!important;animation-iteration-count:1!important;transition-duration:1ms!important;
+    animation-delay:0s!important;transition-delay:0s!important;scroll-behavior:auto!important
+  }
+}
+body.reduceMotion :is(#ecPause,#map,#chestbox,#jobbox,#pmenu),
+body.reduceMotion :is(#ecPause,#map,#chestbox,#jobbox,#pmenu) *,
+body.reduceMotion #start * {
+  animation-duration:1ms!important;animation-iteration-count:1!important;transition-duration:1ms!important;
+  animation-delay:0s!important;transition-delay:0s!important
+}

@@ -62,8 +62,8 @@ function load(saved){
 }
 const shows=(h,v)=>{
   assert.deepEqual(
-    [h.hpBar.style.width,h.hpBar.style['--rally'],h.hpNum.textContent,h.fpBar.style.width,
-      h.stBar.style.width,h.foodBar.style.width,h.warmBar.style.width],v.text);
+    [h.hpBar.style['--fill'],h.hpBar.style['--rally'],h.hpNum.textContent,h.fpBar.style['--fill'],
+      h.stBar.style['--fill'],h.foodBar.style['--fill'],h.warmBar.style['--fill']],v.text);
   assert.deepEqual(
     [h.pframe.classList.contains('mid'),h.pframe.classList.contains('low'),h.stBar.classList.contains('out'),
       h.foodShell.classList.contains('low'),h.warmShell.classList.contains('low')],v.flags);
@@ -99,7 +99,7 @@ for(const [state,shown] of [[hurt,hurtShown],[hale,haleShown],[hurt,hurtShown]])
 
 // Visible precision and the middle health band.
 h.P.food=15.06;h.P.hp=40;h.tick();
-assert.equal(h.foodBar.style.width,'15.1%');
+assert.equal(h.foodBar.style['--fill'],'15.1%');
 assert(h.pframe.classList.contains('mid')&&!h.pframe.classList.contains('low'));
 // Classes are written on first paint, then only when their own threshold is crossed.
 const edge=load('0'),booted=edge.toggles();
@@ -118,9 +118,9 @@ const paint=(state,flips,flags)=>{
 paint({},0,[false,false,false,false]);
 paint({food:20.01,warm:20.01},0,[false,false,false,false]);
 paint({food:19.99,warm:19.99},2,[false,false,true,true]);
-assert.equal(edge.foodBar.style.width,'20%');
+assert.equal(edge.foodBar.style['--fill'],'20%');
 paint({food:20.01,warm:20.01},2,[false,false,false,false]);
-assert.equal(edge.foodBar.style.width,'20%','same width either side of the warning');
+assert.equal(edge.foodBar.style['--fill'],'20%','same width either side of the warning');
 paint({hp:50},1,[true,false,false,false]);
 paint({hp:25},0,[true,false,false,false]);
 paint({hp:24.99},2,[false,true,false,false]);
@@ -130,7 +130,7 @@ paint({hp:50.01},1,[false,false,false,false]);
 // Natural regen writes the HP width once per visible tenth, not once per frame.
 const regen=load('0');
 let widths=0,width;
-regen.hpBar.style={get width(){return width;},set width(v){widths++;width=v;},setProperty(){}};
+regen.hpBar.style={setProperty(k,v){if(k==='--fill'){widths++;width=v;}}};
 const bar=(hp,maxHp=100)=>{Object.assign(regen.P,{hp,maxHp});regen.tick();return parseFloat(width);};
 for(let i=0;i<54;i++){
   const hp=95+i/60;
@@ -144,16 +144,16 @@ for(const [hp,shown,max] of [[0,0],[.0001,.1],[.049,.1],[.151,.2],[24.99,25],[25
 
 // Rally and damage paint at once, dimmed or not.
 const live=load('0'),hp=live.hpBar;
-const painted=()=>[hp.style.width,hp.style['--rally'],live.hpNum.textContent];
+const painted=()=>[hp.style['--fill'],hp.style['--rally'],live.hpNum.textContent];
 Object.assign(live.P,{hp:60,rally:10});live.tick();
 assert.deepEqual(painted(),['60%','70%','60/100']);
 Object.assign(live.P,{hp:60.01,rally:20});live.tick();
 assert.deepEqual(painted(),['60%','80%','61/100'],'rally and numeral move inside one width step');
 live.P.hp=20;live.tick();
-assert.equal(hp.style.width,'20%','damage paints on the next tick');
+assert.equal(hp.style['--fill'],'20%','damage paints on the next tick');
 live.click();
 for(let i=1;i<=60;i++){live.P.hp=20+i/60;live.tick();}
-assert.equal(hp.style.width,'21%','the dimmed bar stays live');
+assert.equal(hp.style['--fill'],'21%','the dimmed bar stays live');
 live.click();
 assert.deepEqual(painted(),['21%','41%','21/100']);
 
