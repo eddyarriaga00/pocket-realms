@@ -4357,8 +4357,9 @@ export async function createR3D(G) {
           if(said){entry.greeted=true;entry.line++;entry.greetTime=t}
         }
         const turned=mind.hold&&!hauling?faceToward(mind,Math.atan2(px-pose.x,pz-pose.z)):(mind.heading=null,pose.yaw);
-        person(actor,actor.look,pose.x*TS,pose.z*TS,turned,dt,{height:actor.height,listening:mind.engaged&&!mind.saying,
-          talk:mind.saying&&!G.gentle,gaze:mind.gaze,bow:mind.bow,snap:5,
+        const heard=!G.gentle&&voiceFrame?.speaker===route[0];
+        person(actor,actor.look,pose.x*TS,pose.z*TS,turned,dt,{height:actor.height,listening:mind.engaged&&!mind.saying&&!heard,
+          talk:mind.saying&&!G.gentle||heard,voiceRole:heard?route[0]:null,gaze:mind.gaze,bow:mind.bow,snap:5,
           chore:hauling?{work:'pullCart',beat:t}:mind.gesture});
       }else{
         actor.sit=pet?.sitting||pose.resting&&!pet?.waiting;
@@ -6543,9 +6544,11 @@ export async function createR3D(G) {
         }
       }
       const saying=!!mind?.saying&&!G.gentle;
+      // A recording can outlast the passing remark's own gesture.
+      const heard=!G.gentle&&voiceFrame?.speaker===n.name;
       person(n,residentLook(n,true),n.x,n.y,focused?facing:null,dt,{
-        idleYaw:heading,voiceRole:focused||talk?n.name:null,talk:talk||saying,dance:!focused&&!!n.party,snap:focused?45:5,
-        still:focused,listening:focused&&!talk||!!mind?.engaged&&!talk&&!saying,testimony:focused?(G.tagPage?"turnTags":n.id):null,measure:focused&&G.measureScene,
+        idleYaw:heading,voiceRole:focused||talk||heard?n.name:null,talk:talk||saying||heard,dance:!focused&&!!n.party,snap:focused?45:5,
+        still:focused,listening:focused&&!talk||!!mind?.engaged&&!talk&&!saying&&!heard,testimony:focused?(G.tagPage?"turnTags":n.id):null,measure:focused&&G.measureScene,
         gaze:mind?.gaze,bow:mind?.bow,chore:mind?.gesture
       });
     }

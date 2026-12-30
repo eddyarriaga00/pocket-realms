@@ -678,7 +678,7 @@ function map(api,done){
         'Elias sets two grains of rice by the ferry. “These two missed the boat. How did they get up the bank?”',hint,'Thunder brings you back to the step. The red thread is still tight.'
       ]:['“Your mother stood in the window with my lamp. I could see her laughing.”',law,clue,
           'You know the words. “Every road must carry a stranger home.”'],
-        ()=>done(first),{memory:api.memory,duration:api.memory?13:20,
+        ()=>done(first),{memory:api.memory,readers:{3:'You'},duration:api.memory?13:20,
           cues:api.memory?[[.38,'rustle'],[8.7,'thunder']]:[[.38,'cord'],[1.71,'step'],[2.61,'step'],[3.31,'step'],[10,'rustle'],[15,'bellFar']],exit:api.memory?'Back to the storm':'Look up at Elias'});
     }
     function toll(){
@@ -716,7 +716,7 @@ function measure(api,done){
     '“Spread your hand. From your thumb to your little finger is one span. Tie a knot there, then measure again.”',
     '“Close your eyes.” You count the knots with your thumb. “Three.”',
     '“Good. Now you can measure in the dark.”'
-  ],()=>done(),{speaker:'Elias',shared:[1],sound:api.sfx,...lessonShot(api,'span'),duration:8,exit:'Coil the cord',cues:[[1,'cord'],[2,'cord'],[3,'cord']]});
+  ],()=>done(),{speaker:'Elias',readers:{1:'You'},sound:api.sfx,...lessonShot(api,'span'),duration:8,exit:'Coil the cord',cues:[[1,'cord'],[2,'cord'],[3,'cord']]});
 }
 // Only the first chase starts after the handover and before reaching home.
 export function keeperPockets(beat){

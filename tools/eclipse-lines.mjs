@@ -258,7 +258,7 @@ assert.equal(spawnSync(process.execPath,['tools/cast-lines.mjs',inventory]).stat
   assert.equal(urls.at(-1),'narrator/story-646.mp3');
   pass(7);finish();click(dialog.querySelector('footer').kids[0]);
 
-  // The real measuring lesson: the page the child answers on stays silent.
+  // The real measuring lesson: the middle page is paired with the selected child.
   const {GAMES}=await import('../js/eclipse/childhood.js');
   const measured=['“Spread your hand. From your thumb to your little finger is one span. Tie a knot there, then measure again.”',
     '“Close your eyes.” You count the knots with your thumb. “Three.”','“Good. Now you can measure in the dark.”'];
@@ -266,7 +266,7 @@ assert.equal(spawnSync(process.execPath,['tools/cast-lines.mjs',inventory]).stat
   setSceneVoice({play:(speaker,text)=>{said.push([speaker,text]);return {held:()=>false,stop(){}}}});
   GAMES.measure({sfx(){}},()=>{});
   for(let i=0;i<60;i++)pass(1);
-  assert.deepEqual(said,[['Elias',measured[0]],['Elias',measured[2]]]);
+  assert.deepEqual(said,[['Elias',measured[0]],['You',measured[1]],['Elias',measured[2]]]);
   dialog.querySelector('footer').kids[0].onclick(event);
 
   // Farewell captions swap both words and speaker, and the list has each one.

@@ -60,15 +60,15 @@ export function insert(id,title,lines,finish,options={}){
     if(first)caption.textContent=first.textContent;
     if(first&&split)shot.onSplit=()=>{split();caption.textContent=first.textContent};
   }
-  // options.speaker says the quoted captions. Unquoted ones are narration, and
-  // options.shared lists captions two people speak, which stay silent.
+  // A specific caption can include a response from the selected hero.
+  // Use its paired recording only when the entire caption matches.
   let clip=null;
   const speaking=()=>!!clip?.held();
   function show(n){
     caption.textContent=lines[index=n];
     clip?.stop();
     // A completed shot restores its final caption and choices silently.
-    const speaker=narrated('prop-shot',lines[n])?'Narrator':lines[n].includes('“')?options.speaker:null;
+    const speaker=narrated('prop-shot',lines[n])?'Narrator':lines[n].includes('“')?(options.readers?.[n] || options.speaker):null;
     clip=!options.atEnd&&speaker&&!options.shared?.includes(n)?sceneVoice()?.play(speaker,lines[n]):null;
   }
   host?.classList.add('underInsert');
@@ -121,6 +121,7 @@ export function insert(id,title,lines,finish,options={}){
     if(gate.check())focusStory(d,foot.children);
     if(!options.atEnd)options.onEnd?.();
   }
+  const timedLesson=['flour','crossing','ferry','toll','homeLight','splint','span'].includes(id);
   function tick(now){
     if(!d.open||!d.isConnected){clear();return}
     if(over||active!==shot)return;
@@ -142,13 +143,21 @@ export function insert(id,title,lines,finish,options={}){
       shot.t=Math.max(prev,Math.min(2.25,strike));
     }else if(tinder&&index===1&&clip?.live&&clip.time!=null){
       shot.t=Math.max(prev,Math.min(duration,2.25+clip.time));
-    }else shot.t+=dt;
+    }else if(timedLesson && clip?.live){
+      // Keep the action and its sound effects in the current caption's
+      // portion of the shot, including the wait for a cold mobile download.
+      // A short reading still leaves time to finish the original gesture.
+      const span=duration/lines.length;
+      const progress=(clip.time||0)/Math.max(span,clip.duration||0);
+      shot.t=Math.max(prev,span*(index+Math.min(1,progress)));
+    }else if(timedLesson && index>=0)shot.t=Math.min(shot.t+dt,duration*(index+1)/lines.length);
+    else shot.t+=dt;
     last=now;
     for(const [at,key] of cues)if(prev<at&&shot.t>=at)sound?.(key);
     // Keep describing the first pear until it is safely out of the way.
     if(staged&&shot.benchLeft>0)return requestAnimationFrame(tick);
-    const n=tinder?Number(shot.t>=2.25):Math.min(lines.length-1,Math.floor(shot.t*lines.length/duration));
-    // The picture may run ahead of a long line. The words catch up in order.
+    const n=tinder?Number(shot.t>=2.25):Math.min(lines.length-1,Math.floor(shot.t*lines.length/duration+1e-8));
+    // Wait for both the gesture and the reading before replacing a caption.
     if(index<n&&gate.read()&&!speaking())show(index+1);
     if(shot.t>=duration&&index===lines.length-1&&gate.read()&&!speaking())end();else requestAnimationFrame(tick);
   }

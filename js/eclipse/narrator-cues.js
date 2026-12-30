@@ -198,4 +198,11 @@ export const NARRATOR_CUES = {
   "branch-flame": {"route": "story-page", "text": "You set out two cups before you remember. You pour his tea into a flask and carry it to the road. The flame burns white where you wove in the thread."},
   "branch-orange": {"route": "story-page", "text": "You set out two cups before you remember. You pour his tea into a flask and carry it to the road. The smell of orange peel still clings to your fingers."},
   "branch-orange-flame": {"route": "story-page", "text": "You set out two cups before you remember. You pour his tea into a flask and carry it to the road. The smell of orange peel still clings to your fingers. The flame burns white where you wove in the thread."},
+  // Forest readings
+  "echo-0": {"text": "The cry comes again. Behind you. The baby is asleep.", "route": "subtitle"},
+  "echo-1": {"text": "Something behind you breathes in when you do.", "route": "subtitle"},
+  "echo-2": {"text": "Far behind you, to the east, the shouting stops. Elias does not slow down.", "route": "subtitle"},
+  "echo-3": {"text": "The brass bell stirs at your belt. Something is hunting nearby.", "route": "subtitle"},
+  "crossing-2": {"text": "Elias cups the bell in his hand.", "route": "story-page"},
+  "crossing-3": {"text": "Elias folds his coat around you.", "route": "story-page"},
 };

@@ -172,7 +172,7 @@ import { initFest } from './fest.js';
 import { initStars } from './stars.js';
 import { createAtlas, mapObjects, createRoutePlanner, findRoute, joinRoute, routeLen, icon as mapIcon, paintFog } from './map.js';
 import { storyCue } from './eclipse/score.js';
-import { prepareHunterAudio, unlock, sfx, music, setMuted, isMuted, setVolume, getVolume, babble, ambience, rainfall, muffle, space, tension, engine, siren, rotor, beatStart, beatStop, beatClock, beatTap, radio, RADIO, radioNow, voiceOutput } from './audio.js';
+import { prepareHunterAudio, unlock, sfx, music, setMuted, isMuted, setVolume, getVolume, babble, hushBabble, ambience, rainfall, muffle, space, tension, engine, siren, rotor, beatStart, beatStop, beatClock, beatTap, radio, RADIO, radioNow, voiceOutput } from './audio.js';
 import {createVoice,setSceneVoice,sceneVoice,narrated} from './eclipse/voice.js';
 import {createChapterCard,chapterDue} from './eclipse/chapter-card.js';
 import {chapterReading,heardChapters} from './eclipse/chapter-readings.js';
@@ -7810,6 +7810,8 @@ const VOICE = { ilsa: 340, bram: 170, pell: 280, nettle: 420, vara: 250, wren: 4
 /* ---------- story scenes: a chapter's words play as a scene. Bars close in, the camera drops to a two-shot, the lines type out
    a page at a time (tap after the line finishes), and the choice waits on the last page ---------- */
 let cine = null, speechLeft = 0, replyClip = null;
+// Typing blips never talk over a recording.
+function talkBlips(base, n = 6) { if (!sceneVoice()?.speaking()) babble(base, n); }
 function beginReply() {
   if (cine || shopOn) return;
   const text = $('#talkText').textContent;
@@ -7950,7 +7952,7 @@ function openTalk(n, trade = false) {
   if (talkNpc) closeTalk();
   sideTab = false; reply = false;
   $('#talk').scrollTop = 0;
-  if (SK && n && !n.shop) SK.talk(n); if (BOND && n && !exploringEclipse()) BOND.greet(n); talkNpc = n; shopOn = trade; tradePage = 'buy'; talkKey = ''; closeChest(); closeJobs(); closeSocial(); renderTalk(); if(!cine?.clip&&!replyClip)babble(VOICE[n.id] || 300, 5 + Math.floor(Math.random() * 3)); $('#talk').classList.add('open'); sfx('ui'); }
+  if (SK && n && !n.shop) SK.talk(n); if (BOND && n && !exploringEclipse()) BOND.greet(n); talkNpc = n; shopOn = trade; tradePage = 'buy'; talkKey = ''; closeChest(); closeJobs(); closeSocial(); renderTalk(); if(!cine?.clip&&!replyClip)talkBlips(VOICE[n.id] || 300, 5 + Math.floor(Math.random() * 3)); $('#talk').classList.add('open'); sfx('ui'); }
 // The welcome scene can start across the square. Preserve the greeting
 // through tab changes until the player leaves the spot or closes it.
 let greetingOrigin=null;
@@ -8286,14 +8288,14 @@ $('#talk').addEventListener('click', e => {
     $('#talkText').textContent=line; beginReply();
     $('#talkQuest').className='hide';
     $('#talkBtns').innerHTML='<button data-talk="echoBack">Back</button><button data-talk="bye">Goodbye</button>';
-    reply=true;babble(VOICE[n.id]||300,6);return;
+    reply=true;talkBlips(VOICE[n.id]||300);return;
   }
   if (!inTale() && a === 'echo') {
     cineEnd();
     $('#talkText').textContent = echoReply(n.id, P.stats.echoEnd); beginReply();
     $('#talkQuest').className = 'hide';
     $('#talkBtns').innerHTML = '<button data-talk="echoBack">Back</button><button data-talk="bye">Goodbye</button>';
-    babble(VOICE[n.id] || 300, 6);
+    talkBlips(VOICE[n.id] || 300);
     return;
   }
   if (a === 'echoBack') { reply=false; talkKey = ''; renderTalk(); return; }
@@ -11511,6 +11513,16 @@ if(typeof ResizeObserver!=='undefined'){
   }).observe(questCard.parentElement);
 }
 let hearthClip;
+// Keep a long greeting on screen past its normal timeout, without
+// delaying a new interaction, a room exit or the alarm sequence.
+function holdHearthReading(house,dt){
+  if(!hearthClip?.live || !house?.text || house.alarm || house.choosing ||
+     house.speaker!==hearthName.textContent || house.text!==hearthLine.textContent)return;
+  if(house.until>house.time && house.until<=house.time+dt){
+    house.until+=dt;
+    house.next+=dt;
+  }
+}
 function renderHearthVoice(house){
   const voice=house?.text?house:ROOM.roomSpeech;
   if(!voice?.text||voice.lastSeal||voice.climb){
@@ -11904,6 +11916,7 @@ function hud(dt) {
   if (city || KON.inside) KON.tick(dt);
   if (city || SUB.inside) SUB.tick(dt);
   if (city || HOME.inside) HOME.tick(dt);
+  if(hearthClip?.live)holdHearthReading(ROOM.house,dt);
   ROOM.tick(dt);
   if (city) {
     RESCUE.tick(dt); STK.tick(dt); FEED.tick(dt);
@@ -14803,7 +14816,7 @@ const LANTERN_FAR=['Back to the path.','That is too far from the lantern. Come b
 const LANTERN_AHEAD=['Not ahead of the lantern. You cannot see what I can.','Slow down. The dark is not going anywhere.','Walk with me, not in front of me.'];
 function lanternDark(k){let e=document.getElementById('ecDark');if(!e){if(!k)return;e=document.createElement('div');e.id='ecDark';const h=document.getElementById('hud');h.parentNode.insertBefore(e,h)}e.style.opacity=(k*.9).toFixed(2)}
 const CH={live:false,el:null,elTo:null,hunter:null,decoy:null,cd:0,t:0,rung:0,count:0};
-CH.voice=createVoice(voiceOutput,undefined,{hero:()=>P.look.avatar,full:()=>SET.instant||SET.longMessages}); /* recorded lines */
+CH.voice=createVoice(voiceOutput,undefined,{hero:()=>P.look.avatar,full:()=>SET.instant||SET.longMessages,starting:hushBabble}); /* recorded lines */
 setSceneVoice(CH.voice.scope());
 const childActive=()=>{const f=P.stats.lostForest;return !!(f?.campaign&&!f.away&&f.child&&!f.child.done&&!f.done)};
 const childBeat=()=>CHILD[P.stats.lostForest?.child?.beat];
@@ -16632,7 +16645,7 @@ function childTick(dt){
       CH.replyT=Math.max(0,CH.replyT-dt);
       if(!CH.replyT&&!CH.cry&&hd<15*T){
         sfx('hunterReply');
-        chat('','The cry comes again. Behind you. The baby is asleep.','sys');
+        trailReading('','The cry comes again. Behind you. The baby is asleep.','sys');
       }
     }
     let hv=hunterPace(nz,CH.psp,hd/T,CH.decoy,crying,CH.cryLag,cover);
@@ -16652,7 +16665,7 @@ function childTick(dt){
     if(h.testing||CH.listenHold>0&&CH.decoy)hv=0;
     if(hd<4*T&&!CH.closeCall&&!CH.decoy){
       CH.closeCall=true;sfx('hunterListen');
-      if(!CH.cry)chat('','Something behind you breathes in when you do.','sys');
+      if(!CH.cry)trailReading('','Something behind you breathes in when you do.','sys');
     }else if(hd>7*T)CH.closeCall=false;
     h.listen=CH.decoy||hv===0?1:0;
     if(!CH.soft&&!crying&&!CH.decoy&&nz>.05&&nz<=.5&&hd<9*T){CH.soft=1;chat('Elias','(low) Softly. Softly, and it loses the thread.')}
@@ -16681,7 +16694,7 @@ function childTick(dt){
       save();
       if(b.repel){sfx('brook');chat('Elias','The bridge. The water will cover my steps.')}else if(CH.cpI===1){
         sfx('bellFar');
-        chat('','Far behind you, to the east, the shouting stops. Elias does not slow down.','sys');
+        trailReading('','Far behind you, to the east, the shouting stops. Elias does not slow down.','sys');
       }else {
         sfx('bellFar');
         chat('Your father','(from just behind you) Elias. Give him back.');
@@ -16726,7 +16739,7 @@ let bellCd=0;
 function keepsakeTick(dt){
   const f=P.stats.lostForest;if(f?.keepsake!=='bell'||P.dead||paused)return;
   if(bellCd>0){bellCd-=dt;return}
-  if(enemies.some(e=>!e.dead&&!e.forestShade&&dist(e,P)<150&&dist(e,P)>60)){bellCd=45;sfx('bell');chat('','The brass bell stirs at your belt. Something is hunting nearby.','sys')}
+  if(enemies.some(e=>!e.dead&&!e.forestShade&&dist(e,P)<150&&dist(e,P)>60)){bellCd=45;sfx('bell');trailReading('','The brass bell stirs at your belt. Something is hunting nearby.','sys')}
   else bellCd=1.5;
 }
 function forestPlace(x,y){

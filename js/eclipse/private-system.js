@@ -38,6 +38,7 @@ export function eclipseMark(){
   </svg>`;
 }
 
+export const awakeningThought='I close my eyes. The words stay.';
 export function revealSystem(dialog,level){
   const article=dialog.querySelector('article');
   dialog.classList.add('systemReveal');
@@ -46,7 +47,7 @@ export function revealSystem(dialog,level){
   title.textContent='Eclipse';
   const line=article.querySelector('p');
   line.innerHTML=`<span class="veilStats"><span>Level <b></b></span><span>Growth limit <b aria-label="None">∞</b></span></span>
-    <i>I close my eyes. The words stay.</i>`;
+    <i>${awakeningThought}</i>`;
   line.querySelector('b').textContent=level;
 }
 

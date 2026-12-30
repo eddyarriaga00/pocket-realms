@@ -62,7 +62,8 @@ async function fetchCode(req, download) {
 async function asset(event) {
   const req = event.request;
   const url = new URL(req.url);
-  const version = /\/models\/(?:nature|city|townprops|village)\.glb$/.test(url.pathname) ? '?bake=358' :
+  const version = /\/sounds\/voice\/narrator\/[a-z0-9-]+\.mp3$/.test(url.pathname) ? '?reading=228' :
+    /\/models\/(?:nature|city|townprops|village)\.glb$/.test(url.pathname) ? '?bake=358' :
     /\/models\/eclipse\/(?:loom|spring|chimes|still)\.glb$/.test(url.pathname) ? '?craft=358' :
     url.pathname.endsWith('/models/eclipse/resin.glb') ? '?larch=357' :
     url.pathname.endsWith('/models/eclipse/keeper-supper.glb') ? '?supper=356' :

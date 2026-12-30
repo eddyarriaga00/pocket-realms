@@ -3711,3 +3711,6 @@ body.r3d.storyHud.largeText #bag :is(.keys,.bind,.lslot b,.acard p) {font-size:1
 :is(#forestScene,#storyInsert) footer button:disabled,
 #fireside :is(header,section) button:disabled,
 #chronicle .ch-back:disabled {opacity:.58;cursor:default}
+
+/* A later notice never hides the line still being spoken. */
+body #subs .line.speaking.speaking:not(:last-child){display:block}

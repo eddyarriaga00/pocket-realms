@@ -5,7 +5,7 @@ import {existsSync,mkdtempSync,readFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {CAST_CUES} from '../js/eclipse/cast-cues.js';
-import {createVoice,castText,validCast,voiceLevel,voiceName,VOICE_LINES} from '../js/eclipse/voice.js';
+import {createVoice,castText,pageReader,validCast,voiceLevel,voiceName,VOICE_LINES} from '../js/eclipse/voice.js';
 import {CHILD} from '../js/eclipse/childhood.js';
 import {lineSeconds} from '../js/line-time.js';
 import {fakeFrames,pass} from './read-time.mjs';
@@ -179,8 +179,12 @@ for(let id=1;id<=6;id++){
   const hud={appendChild(n){n.parentNode=this;n.isConnected=true}};
   const driver=rig(),room={};
   const draw=new Function('CH','ROOM','hudRoot','hearthVoice','hearthName','hearthLine','hudText',
-    hearth+';return renderHearthVoice')({voice:driver.voice},room,hud,row,{},{},(e,t)=>e.textContent=t);
+    hearth+';return Object.assign(renderHearthVoice,{hold:holdHearthReading})')({voice:driver.voice},room,hud,row,{},{},(e,t)=>e.textContent=t);
   draw(cues.lily);await tick();pass(.1);
+  const greeting={...cues.lily,time:5.99,until:6,next:18};
+  draw.hold(greeting,.05);assert.equal(greeting.until,6.05);assert.equal(greeting.next,18.05);
+  greeting.time=6.04;greeting.alarm=true;
+  draw.hold(greeting,.05);assert.equal(greeting.until,6.05);
   draw({...cues.lily});pass(.1);
   assert.equal(driver.sources.length,1);assert(!driver.sources[0].stopped);
   draw(cues.leo);await tick();pass(.1);assert(driver.sources[0].stopped);
@@ -189,6 +193,18 @@ for(let id=1;id<=6;id++){
   draw(cues.lily);pass(.1);assert.equal(driver.sources.length,3);
   draw({speaker:'Lily',text:'Only written.'});pass(.1);
   assert(driver.sources[2].stopped);assert.equal(driver.sources.length,3);
+  for(const heading of ['The eastern shore','Two sets of boots','The way back','Eleven winters']){
+    const pages=Object.values(CAST_CUES).filter(c=>c.heading===heading);
+    assert.deepEqual(pages.map(c=>c.avatar).sort(),[1,2,3,4,5,6]);
+    for(const {text} of pages){
+      assert.equal(pageReader(heading,text),'You');
+      assert.equal(pageReader('Elias',text),'Elias');
+      assert.equal(pageReader(heading,text+'…'),heading);
+    }
+  }
+  const thoughts=inventory.filter(r=>r.scene==='Private System'&&r.chapter===6);
+  assert.equal(thoughts.length,1);
+  assert.equal(Object.keys(thoughts[0].heroFiles).length,6);
   const assigned=new Set(inventory.flatMap(row=>[row.recorded,...Object.values(row.heroFiles||{})]));
   for(const stem of Object.keys(CAST_CUES))assert(assigned.has('sounds/voice/cast/'+stem+'.mp3'),stem+' is missing from the script');
   for(const name of Object.keys(VOICE_LINES))assert(assigned.has('sounds/voice/elias/'+name+'.mp3'),name+' is missing from the script');
@@ -270,5 +286,5 @@ for(let id=1;id<=6;id++){
   beginReply();await advance(10);assert(!speakingNow());assert.equal(r.sources.length,3);
 }
 // The greeting burst waits to see whether the first page has a recording.
-assert.match(game,/renderTalk\(\); if\(!cine\?\.clip&&!replyClip\)babble\(/);
+assert.match(game,/renderTalk\(\); if\(!cine\?\.clip&&!replyClip\)talkBlips\(/);
 console.log('Cast recordings match speaker, hero and page, fall back to text and hold the quest cinematic');

@@ -11,6 +11,8 @@ function checkpoint(CHILD,stem){
   const map=at(b=>b.game==='map'),cross=at(b=>b.cast&&b.asElias),home=at(b=>b.returnHome),lead=at(b=>b.leadHome);
   const option=(said={},extra={})=>[home,'scene',1,{said,...extra}];
   const table={
+    'snow-tracks-0':[at(b=>b.tracking),'firstTracks',0],
+    'snow-tracks-1':[at(b=>b.tracking),'firstTracksReply',0,{said:{firstTracks:'away'}}],
     stranger:[map,'evening',0,{boardDone:true}],
     bolts:option({door:'still'}),door:option({firstBridge:'mine'}),ferry:option({shore:'boat'}),
     brick:option({},{seen:{[at(b=>b.mid==='mark')+'.0']:1}}),heel:option({},{heardStream:true}),
@@ -23,6 +25,8 @@ function checkpoint(CHILD,stem){
     'walk-me':[at(b=>b.eastBank),'walk',2],obliged:[lead,'walk',1],
     patience:[lead,'walk',1,{said:{hare:'wait'}}],'two-turns':[lead,'walk',1,{said:{hare:'wide'}}]
   };
+  if(/^trail-h[1-6]-4$/.test(stem))table[stem]=[at(b=>b.tracking),'hare',0,{i:3}];
+  if(/^trail-h[1-6]-1$/.test(stem))table[stem]=[at(b=>b.eastBank),'walk',0];
   const [beat,part,line,extra]=table[stem.replace(/^h\d-/,'')];
   assert(beat>=0);
   return {beat,i:0,v:6,intro:1,cut7:1,said:{},dialogue:part?{beat,part,line}:undefined,...extra};
@@ -31,11 +35,12 @@ async function run(browser,child,stem,cue,width,silent=false){
   const latch=stem.endsWith('-invite')&&mode==='hardcore';
   if(latch)cue={...cue,text:'I lift the latch and stand aside. “In you go, stranger.”'};
   const page=await browser.newPage({viewport:{width,height:1075-width},isMobile:true,hasTouch:true,serviceWorkers:'block'});
-  const errors=[],files=[];
+  const errors=[],files=[],readings=[];
   const avatar=cue.avatar||4;
   page.on('pageerror',e=>errors.push(e.message));
   page.on('console',m=>{if(/frame failed|save could not|shader error/i.test(m.text()))errors.push(m.text())});
   page.on('request',r=>{if(r.url().includes('/voice/cast/'))files.push(r.url().split('/').at(-1))});
+  page.on('request',r=>{if(r.url().includes('/voice/narrator/'))readings.push(r.url().split('/').at(-1))});
   await page.route('https://**',r=>r.request().url().startsWith(base+'/')?r.continue():r.abort());
   await page.addInitScript(({child,avatar,mode})=>{
     const key='pocketrealms.save.v2';
@@ -73,7 +78,7 @@ async function run(browser,child,stem,cue,width,silent=false){
         const scene=document.querySelector('#forestScene');
         return scene?.querySelector('p')?.textContent===text&&scene.voiceLine?.time>.12;
       },cue.text,{timeout:15000});
-      assert.equal(await d.locator('h2').textContent(),cue.speaker);
+      assert.equal(await d.locator('h2').textContent(),cue.heading||cue.speaker);
       assert(await next.isDisabled());
     };
     const actors=!silent&&(stem.endsWith('-heel')||stem.endsWith('-ferry')?['You','Elias']:
@@ -133,6 +138,7 @@ async function run(browser,child,stem,cue,width,silent=false){
         await take('-hands');
         await page.waitForSelector('#forestScene footer button:enabled');
         assert.equal(files.length,1);
+        assert.deepEqual(readings,[bell?'crossing-2.mp3':'crossing-3.mp3']);
       }
       if(stem.endsWith('-paper')){
         await next.tap();

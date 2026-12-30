@@ -15,7 +15,7 @@ const {voices}=await import('../js/eclipse/voices.js');
 const {COURSES}=await import('../js/eclipse/college.js');
 const {CAST_CUES}=await import('../js/eclipse/cast-cues.js');
 const {NARRATOR_CUES}=await import('../js/eclipse/narrator-cues.js');
-const {voiceName,castText}=await import('../js/eclipse/voice.js');
+const {voiceName,castText,pageReader}=await import('../js/eclipse/voice.js');
 const {HEROES}=await import('../js/party.js');
 
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
@@ -54,6 +54,7 @@ const rows=[],seen=new Set();
 function add({segment,chapter,scene,branch='main',speaker,text,route,files,source,speech=false,dynamic=false,routed,note}){
   if(typeof text!=='string'||!text)return;
   speaker=shown(speaker);
+  if(route==='story-page')speaker=pageReader(speaker,text);
   source??=sourceOf(text,files);
   const key=[segment,scene,branch,speaker,text,route,source].join('\n');
   if(seen.has(key))return;
@@ -90,8 +91,9 @@ CHILD.forEach((b,i)=>{
   for(const [k,r] of Object.entries(b.shore?.reply||{}))page(r,'shore choice: '+k);
   for(const [k,r] of Object.entries(b.reply||{}))page(r,'choice: '+k);
   for(const [at,text,who] of b.say||[])add({...base,branch:'walking at '+at+'s',speaker:who||'Elias',text,route:'subtitle',speech:true});
-  for(const l of b.look||[])add({...base,branch:'optional look: '+l[2],speaker:l[4]?l[2]:'',text:l[3],route:l[4]?'story-page':'subtitle'});
-  for(const [,,text] of b.pts||[])add({...base,branch:'landmark',speech:b.who==='Elias'||b.who==='You',speaker:b.graves?'First light':typeof b.who==='string'?b.who:'',text,route:b.graves?'story-page':'subtitle'});
+  for(const l of b.look||[])add({...base,branch:'optional look: '+l[2],speaker:l[4]?l[2]:b.asElias?'Elias':'You',speech:!l[4],text:l[3],route:l[4]?'story-page':'subtitle'});
+  // Tracking opens a question at either end and speaks only the middle two markers.
+  if(!b.tracking)for(const [,,text] of b.pts||[])add({...base,branch:'landmark',speech:b.who==='Elias'||b.who==='You',speaker:b.graves?'First light':typeof b.who==='string'?b.who:'',text,route:b.graves?'story-page':'subtitle'});
   if(b.homeTrail){
     const landmark=(branch,text,files)=>add({...base,branch,speaker:'You',text,files,route:'subtitle',speech:true});
     for(const flags of [{cutterCrossed:true},{boundAge:7},{}])
@@ -149,9 +151,31 @@ for(const [task,steps] of Object.entries(WORK)){
   }
 }
 
+// Complete dynamic pages and trail calls that the literal scan cannot assemble.
+// Keep speaker, branch, and the whole subtitle for each actual performance.
+const {walkBack}=await import('../js/eclipse/echoes.js');
+const gameFile='js/game.js';
+const gameCode=readFileSync(gameFile,'utf8');
+function trailLine(chapter,scene,speaker,text,route='subtitle',file=gameFile){
+  add({segment:'childhood',chapter,scene,speaker,text,route,files:[file],speech:route==='subtitle'});
+}
+for(const hare of ['wait','wide','lead'])trailLine(3,'Walk home','Elias',walkBack({hare}),'subtitle','js/eclipse/echoes.js');
+const tracks=CHILD.find(b=>b.tracking);
+for(const idx of [1,2])trailLine(3,tracks.title,'Elias',tracks.pts[idx][2],'subtitle','js/eclipse/childhood.js');
+const hareCode=gameCode.slice(gameCode.indexOf('const reply=first?'),gameCode.indexOf('function childUse(handsDone)'));
+for(const [,text] of hareCode.matchAll(/'([^'\n]{30,})'/g))trailLine(3,'The hare',text.startsWith('A grey ear')?'You':'Elias',text,'story-page');
+for(const text of ['“Here’s the river. Follow this bend to the last bridge.”','“Every road must carry a stranger home.”',
+  '“The river, then the bridge. Every road must carry a stranger home.”'])trailLine(3,'A road on your palm','Elias',text,'story-page','js/eclipse/forest.js');
+for(const detail of ['The rope was still tied to the post.','That chain you heard today? I used to pull the ferry in with it.',
+  'You asked who burned the ferry. I was there.','That black hull we saw today was the last ferry.'])
+  trailLine(1,'The last ferry','Elias','“We burned the mine bridge to stop them. '+detail+'”','prop-shot','js/eclipse/childhood.js');
+
 /* ---------- ages twelve to eighteen ---------- */
+const {awakeningThought}=await import('../js/eclipse/private-system.js');
+add({segment:'ages 12-18',chapter:6,scene:'Private System',speaker:'You',text:awakeningThought,
+  route:'story-page',files:['js/eclipse/private-system.js']});
 trail.forEach((part,i)=>part.lines.forEach((r,n)=>add({segment:'ages 12-18',chapter:null,scene:'step '+i+' '+part.title,
-  branch:'page '+(n+1)+' (base text; saves and choices can replace it)',speaker:r[1],text:r[2],route:'story-page',files:['js/eclipse/forest.js']})));
+  branch:i===4&&n===1?'Legacy page 2 (replaced by Private System in Eclipse)':'page '+(n+1)+' (base text; saves and choices can replace it)',speaker:r[1],text:r[2],route:'story-page',files:['js/eclipse/forest.js']})));
 lampLines.forEach((r,n)=>add({segment:'ages 12-18',chapter:null,scene:'step 1 dark lamp (current opening)',branch:'page '+(n+1),
   speaker:r[1],text:r[2],route:'story-page',files:['js/eclipse/prologue.js']}));
 
@@ -281,6 +305,23 @@ const inline=['forest','exam','seasons','years','settlement','winter-memories','
   'evenings','practicals','hunt','childhood','campus','first-class'].map(n=>'js/eclipse/'+n+'.js').concat('js/game.js');
 const STRING=/'((?:\\.|[^'\\])*)'|"((?:\\.|[^"\\])*)"|`((?:\\.|[^`\\])*)`/g;
 const unescape=s=>s.replace(/\\(['"`\\])/g,'$1');
+// Calls during the hunt can choose words with a ternary. Capture the
+// individual alternatives, excluding channel flags, on the actual call.
+gameCode.split('\n').forEach((code,n)=>{
+  const call=code.match(/chat\('Elias',(.+)\)/);
+  if(!call)return;
+  for(const [,text] of call[1].matchAll(STRING)){
+    if(!text || !/[.!?]$/.test(text) || rows.some(r=>r.speaker==='Elias'&&r.text===text))continue;
+    add({segment:'inline (assign chapter from source)',chapter:null,scene:'Trail calls',speaker:'Elias',
+      text,route:'subtitle',source:gameFile+':'+(n+1),speech:true});
+  }
+});
+for(const text of ['There you are. Warm paws first. Then you can have my lap.','Give me that paw. Another burr? You took the long way home.',
+  'Smell that? The root’s starting to catch.','Hold still a moment. Did you hear the floor knock?',
+  'I used to watch for that hand above the grass. Now I can see your whole head.']){
+  if(read(homeFiles[0]).includes("'"+text+"'"))add({segment:'ages 12-18',chapter:null,scene:'step 0 Cottage',branch:'Cottage greetings',
+    speaker:'Elias',text,route:'resident',speech:true,routed:true,files:homeFiles});
+}
 const known=new Set(rows.map(r=>r.source+'\n'+r.text));
 // These return or assign replacement pages, so unquoted sentences count too.
 const REWRITES=/\/(forest|exam|seasons|years|settlement|winter-memories|cellar|passage)\.js$/;
@@ -292,7 +333,7 @@ for(const path of inline){
     for(const [j,m] of found.entries()){
       const raw=m[1]??m[2]??m[3],text=unescape(raw),before=code.slice(0,m.index),after=code.slice(m.index+m[0].length);
       // chat('Who','words') and the farewell shot's say('words','Who').
-      const call=before.match(/(?:chat|say)\('([^']*)',\s*$/)?.[1]??
+      const call=before.match(/(?:chat|trailReading|say)\('([^']*)',\s*$/)?.[1]??
         (/say\($/.test(before)?after.match(/^,\s*'([^']*)'\)/)?.[1]:undefined);
       const sentence=text.length>4&&/[.?!”]\s*$/.test(text)&&(text.includes(' ')||/\?$/.test(text));
       if(/[<>{}=]|querySelector/.test(text.replace(/\$\{[^}]*\}/g,''))||
@@ -305,7 +346,7 @@ for(const path of inline){
       const around=before.slice(-2)+after.slice(0,2);
       add({segment:'inline (assign chapter from source)',chapter:null,scene:path.split('/').pop(),
         branch:'conditional or interaction line',speaker,text,files:[path],source,
-        route:/chat\('[^']*',\s*$/.test(before)?'subtitle':path.endsWith('game.js')&&!/childScene|lines:\[/.test(code)?'unverified':'story-page',
+        route:/(?:chat|trailReading)\('[^']*',\s*$/.test(before)?'subtitle':path.endsWith('game.js')&&!/childScene|lines:\[/.test(code)?'unverified':'story-page',
         routed:false,dynamic:/\+|\$\{/.test(around)||text.includes('${'),
         note:'Confirm the speaker and page shown before recording.'});
     }
@@ -313,7 +354,7 @@ for(const path of inline){
 }
 
 /* ---------- prop shots: cast and narrator recordings ---------- */
-const TWO_VOICES=['“Close your eyes.” You count the knots with your thumb. “Three.”'];
+const HERO_LESSONS=new Set(['“Close your eyes.” You count the knots with your thumb. “Three.”','You know the words. “Every road must carry a stranger home.”']);
 for(const [path,speakers] of [['js/eclipse/childhood.js',{notch:'Elias',tinder:'Elias',flour:'Elias',crossing:'Elias',ferry:'Elias',
   toll:'Elias',homeLight:'Elias',splint:'Elias',span:'Elias'}],['js/eclipse/evenings.js',{herbs:'Elena',bells:'Leo'}],
   ['js/eclipse/practicals.js',{board:'Examiner Sen',aligned:''}]]){
@@ -328,9 +369,9 @@ for(const [path,speakers] of [['js/eclipse/childhood.js',{notch:'Elias',tinder:'
       // Replace the looser inline entry with the verified shot.
       const old=rows.findIndex(r=>r.text===text&&r.source===path+':'+(n+1)&&r.segment.startsWith('inline'));
       if(old>=0)rows.splice(old,1);
-      const shared=TWO_VOICES.includes(text);
-      add({segment:path.includes('childhood')?'childhood':'ages 12-18',chapter:null,scene:'prop shot '+id,speaker,text,route:'prop-shot',files:[path],
-        ...(shared?{routed:false,note:'Two people speak on this page, so it stays silent.'}:{})});
+      if(id==='ferry'&&(line.includes('const detail=')||line.includes("shore==='boat'")||line.includes('exit:')))continue;
+      add({segment:path.includes('childhood')?'childhood':'ages 12-18',chapter:null,scene:'prop shot '+id,
+        speaker:HERO_LESSONS.has(text)?'You':speaker,text,route:'prop-shot',files:[path]});
     }
     if(/\{speaker:|sound:api\.sfx|\{exit:|answers:/.test(line))id=undefined;
   });
@@ -472,7 +513,7 @@ const out={
   heroes:Object.fromEntries(Object.entries(HEROES).map(([id,h])=>[id,h.name])),
   cues:'js/eclipse/cast-cues.js',audio:'sounds/voice/cast/<stem>.mp3',
   boundaries:{'childhood':'Title cards Chapter One, Two and Three',
-    'ages 12-18':'No title cards; story steps 0-21',
+    'ages 12-18':'Story steps 0-21 include the storm, daybreak and red banners. See chapter rows for cards 4-6.',
     'quest chapters':'Chapters 1-6 (shown as Aetheris lessons in Eclipse). Chapter 7 starts at quest s7 and is excluded.'},
   routed:'Supported path for matching text. Only recorded and heroFiles identify available audio. Inline candidates need manual checks.',
   otherPaths:['Unlisted incidental dialogue beyond the lantern, post and hush calls','Cup, flint and jar prompts (game sheets)','Trade offers',

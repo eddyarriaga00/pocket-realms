@@ -20,7 +20,7 @@ const cues={};
 Object.assign(cues,{story:{speaker:'Elias',text:'Listen.'},other:{speaker:'Elias',text:'Now run.'},
   hunt:{speaker:'Elias',text:'This way.'}});
 
-function rig(){
+function rig({starting}={}){
   const sources=[],urls=[],timers=[],rows=[];
   const ctx={state:'running',resume:()=>Promise.resolve(),get currentTime(){return performance.now()/1000},
     decodeAudioData:async()=>({duration:60,sampleRate:1000,getChannelData:()=>new Float32Array(1000)}),
@@ -28,11 +28,13 @@ function rig(){
   const r={sources,urls,rows,timers,on:true,scene:false};
   r.voice=createVoice(()=>r.on?{ctx,bus:{}}:null,async url=>{
     urls.push(url.pathname.split('/').pop());return {ok:true,arrayBuffer:async()=>null};
-  },{cues});
+  },{cues,starting});
   const element=()=>{
     const parts={},row={className:'',dataset:{},isConnected:false,
       set innerHTML(html){},querySelector:s=>parts[s]??={textContent:''},
-      classList:{add(){},remove(){},contains:c=>row.className.split(' ').includes(c)},
+      classList:{add(c){if(!row.classList.contains(c))row.className+=' '+c},
+        remove(c){row.className=row.className.split(' ').filter(x=>x!==c).join(' ')},
+        contains:c=>row.className.split(' ').includes(c)},
       remove(){const i=rows.indexOf(row);if(i>=0)rows.splice(i,1);row.isConnected=false}};
     return row;
   };
@@ -138,6 +140,44 @@ const typing=new Function('said','was','c','sceneVoice','babble','VOICE',game.ma
 const blip=()=>{cutBlip(1);typing(true,9,{n:{}},()=>r.voice.scope(),()=>blips++,{})};
 r.chat('Elias',HOME,'bark');await r.run();blip();assert.equal(blips,0);
 await r.end();blip();assert.equal(blips,2);
+
+// Talk and reply blips stay quiet over a recording, and return after it.
+r=rig();let talked=0;
+const talkBlips=new Function('sceneVoice','babble',game.match(/^function talkBlips.*$/m)[0]+'return talkBlips')(()=>r.voice.scope(),()=>talked++);
+r.chat('Elias','Listen.');await r.run();talkBlips(300);assert.equal(talked,0);
+await r.end();talkBlips(300);assert.equal(talked,1);
+assert.equal(game.match(/talkBlips\(VOICE/g).length,3);
+assert.equal(game.match(/babble\(VOICE/g).length,1,'only the guarded cinematic typing blip is direct');
+
+// A recording still loading already blocks blips. Starting it drops any scheduled ones.
+const audio=readFileSync(new URL('../js/audio.js',import.meta.url),'utf8');
+const buses=[],tones=[];
+const blipper=new Function('ctx','muted','sfxBus','tone',
+  audio.match(/^let blips = null;[\s\S]*?^export function babble[\s\S]*?^}/m)[0].replaceAll('export ','')+'return {babble,hushBabble}')
+  ({state:'running',createGain(){const g={connect(){},disconnect(){g.cut=true}};buses.push(g);return g}},false,{},o=>tones.push(o));
+r=rig({starting:blipper.hushBabble});talked=0;
+blipper.babble(300,6);
+assert(tones.every(t=>t.bus===buses[0]));
+r.chat('Elias','Listen.');talkBlips(300);
+assert.equal(talked,0);assert(!buses[0].cut);
+await r.run();assert.equal(r.sources.length,1);assert(buses[0].cut);
+blipper.babble(300,1);assert.equal(buses.length,2);assert(!buses[1].cut);
+assert.match(game,/starting:hushBabble\}/);
+// An interrupted line that never started leaves no voice behind.
+r=rig();r.chat('Elias',HOME,'bark');r.rows[0].remove();await r.run();talked=0;
+const interrupted=new Function('sceneVoice','babble',game.match(/^function talkBlips.*$/m)[0]+'return talkBlips')(()=>r.voice.scope(),()=>talked++);
+interrupted(300);assert.equal(talked,1);assert.equal(r.sources.length,0);
+
+// The spoken row is marked so compact layouts keep it under later notices.
+r=rig();r.chat('Elias',HOME,'bark');await r.run();
+const spoken=r.rows[0];
+r.chat('','Found a stick.','sys');
+assert(spoken.classList.contains('speaking')&&!r.rows[1].classList.contains('speaking'));
+await r.end();assert(!spoken.classList.contains('speaking'));
+r=rig();r.chat('Elias',HOME,'bark');await r.run();
+const barked=r.rows[0];r.voice.play('Elias','Listen.');assert(!barked.classList.contains('speaking'));
+const css=readFileSync(new URL('../css/eclipse.css',import.meta.url),'utf8');
+assert.match(css,/body #subs \.line\.speaking\.speaking:not\(:last-child\)\{display:block\}/);
 
 // A timed line waits for a story recording, not for a bark, and is said once.
 const timed=new Function('CH','b','chat','P','T','postCall',cut('    const n=b.say[CH.sayI];','\n  }\n  if(CH.par)'));

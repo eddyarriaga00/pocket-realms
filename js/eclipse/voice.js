@@ -8,6 +8,17 @@ const readings = new Map(Object.entries(NARRATOR_CUES).map(([key, cue]) =>
   [cue.text, {route:cue.route, path:'narrator/' + key}]));
 export const narrated = (route, text) => readings.get(text)?.route === route;
 
+// Some pages show a place or memory as the title. Only redirect an exact
+// authored line under that heading, never chat, player input or another scene.
+const pageVoices = new Map();
+for (const cue of Object.values(CAST_CUES)) {
+  if (cue.heading) pageVoices.set(cue.heading + '\n' + cue.text, cue.speaker);
+}
+export function pageReader(heading, text) {
+  if (narrated('story-page', text)) return 'Narrator';
+  return pageVoices.get(heading + '\n' + text) || heading;
+}
+
 export const VOICE_LINES = {
   tall: '“Tall enough to reach my best biscuits. Even magic has a limit, but I haven’t found yours yet.” He folds the knife. “Come on. Kasumi’s trough has a leak. She hasn’t had a drink since noon.”',
   why: '“You came up this road seven years ago tonight. I never knew the hour you were born, so this is when we celebrate.” He folds the knife. “Let’s get Kasumi a drink. Then we’ll light the lamp.”',
@@ -43,7 +54,7 @@ function indexCast(cues) {
   for (const [stem, cue] of Object.entries(cues)) {
     if (!validCast(stem, cue)) continue;
     found.set(castKey(cue.speaker, cue.text, cue.avatar),
-      {path: 'cast/' + stem, breaks: Array.isArray(cue.breaks) ? cue.breaks : null});
+      {path: 'cast/' + stem, first: cue.first, breaks: Array.isArray(cue.breaks) ? cue.breaks : null});
   }
   return found;
 }
@@ -137,7 +148,7 @@ async function fetchVoice(url, options) {
   try { return await fetch(url, options); }
   catch (error) {
     if (!options.signal.aborted) {
-      const saved = await globalThis.caches?.match(url.href, {cacheName:'pocketrealms-assets-v1'});
+      const saved = await globalThis.caches?.match(url.href, {cacheName:'pocketrealms-assets-v1',ignoreSearch:true});
       if (saved?.ok && !options.signal.aborted) return saved;
     }
     throw error;
@@ -147,7 +158,7 @@ async function fetchVoice(url, options) {
 // output() is null while sound is off or the context has not been unlocked.
 // hero() is the chosen portrait; full() asks for whole captions.
 export function createVoice(output, load = fetchVoice,
-  {hero = () => null, full = () => false, cues = CAST_CUES} = {}) {
+  {hero = () => null, full = () => false, starting = () => {}, cues = CAST_CUES} = {}) {
   const cache = new Map();
   const cast = indexCast(cues);
   function find(speaker, text, elias) {
@@ -193,7 +204,7 @@ export function createVoice(output, load = fetchVoice,
     // period. Give long readings more of their existing time on screen.
     const loadWait = line.route === 'chapter' || line.route === 'chronicle' ? 7 : LOAD_WAIT;
     let samples = null, next = 0;
-    const face = {speaker, level: 0};
+    const face = {speaker:line.first || speaker, level: 0};
     function motion() {
       if (!source || !samples || done || ctx.state !== 'running') {
         face.level = 0;
@@ -212,6 +223,7 @@ export function createVoice(output, load = fetchVoice,
       done = true;
       samples = null;
       if (current?.stop === stop) current = null;
+      clip.row?.classList?.remove('speaking');
       complete = finished;
       // On failure or mute, recover every word, including unseen phrases.
       show?.(finished ? Infinity : null);
@@ -235,6 +247,7 @@ export function createVoice(output, load = fetchVoice,
             source.buffer = entry.buffer;
             source.connect(bus);
             source.onended = () => stop(true);
+            starting();
             source.start();
             started = clock = ctx.currentTime;
             // start() may detach previously obtained channel arrays. Read after it.
@@ -254,12 +267,12 @@ export function createVoice(output, load = fetchVoice,
       }
       return !done;
     }
-    current = {held, stop, motion, get live() { return !done; }, get time() {
+    const clip = current = {held, stop, motion, get duration() { return entry.buffer?.duration; }, get live() { return !done; }, get time() {
       if (done && !complete) return null;
       return source ? Math.min(ctx.currentTime - started, entry.buffer.duration) : 0;
     }};
     held();
-    return current;
+    return clip;
   }
 
   // Keep only the opening recordings the current beat can say. Cast files load
@@ -283,6 +296,8 @@ export function createVoice(output, load = fetchVoice,
     if (!clip) return;
     clip.row = row;
     clip.ambient = ambient;
+    // Compact layouts keep the row being spoken on screen.
+    row.classList?.add('speaking');
     requestAnimationFrame(function frame() {
       if (current !== clip) return;
       if (!row.isConnected) return clip.stop();

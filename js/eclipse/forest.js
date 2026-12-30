@@ -1,11 +1,11 @@
 import {cotClearance} from '../bed-layout.js';
 import {outsideAt,houseFallEnd} from './house-fall.js';
-import {revealSystem} from './private-system.js';
+import {revealSystem,awakeningThought} from './private-system.js';
 import {DEEDS} from './deeds.js';
 import {currentInsert,openingMemory,packingView,storyKeydown} from './insert.js';
 import {focusStory} from '../neutral-choice.js';
 import {readingGate} from './reading.js';
-import {sceneVoice,narrated} from './voice.js';
+import {sceneVoice,pageReader} from './voice.js';
 import {signal} from './personal-history.js';
 import {deerPath,rockHit,crag} from './ridge.js';
 import {springStep,onSpringStep} from './spring-walk.js';
@@ -482,11 +482,10 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
   // Record what is on screen. Pages that swap their words call this again,
   // naming the speaker when it is not the one in the heading.
   const unheld=()=>false;
-  function speak(speaker=el('h2').textContent,caption=null){
+  function speak(speaker=el('h2').textContent,caption=null,text=el('p').textContent){
     d.voiceLine?.stop();
-    const text=el('p').textContent;
-    // Keep the scene heading and the on-screen character's mouth at rest.
-    const reader=narrated('story-page',text)?'Narrator':speaker;
+    // Keep the scene heading while the actor follows the recorded reader.
+    const reader=pageReader(speaker,text);
     const clip=d.voiceLine=(part.voice||sceneVoice())?.play(reader,text,caption,el('h2'));
     gate.hold=clip?clip.held:unheld;
   }
@@ -612,6 +611,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
       const action=d.deed;
       el('h2').textContent='The crossing';
       el('p').textContent=id==='bell'?'Elias cups the bell in his hand.':'Elias folds his coat around you.';
+      speak();
       if(!gentle)gate.pending=()=>sceneSeconds(action)<DEEDS[id].seconds;
     }
     if(id==='invite'){el('p').textContent='“In you go, stranger.”';speak('You')}
@@ -1004,7 +1004,21 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
         button(actions[part.id],()=>fieldwork(part,advance));
       }else button(state.line===part.lines.length-1?prompt:part.id==='waymark'?'Turn it over':state.step===1&&state.line===1?'Listen':closeup&&state.step===1?'Take the bell':'Continue',advance);
     }
-    speak(saidBy,part.fullCaptions?null:el('p'));
+    // The private record includes a live level and an infinity glyph.
+    // Read only the hero's thought, leaving the stats and layout intact.
+    if(reveal){
+      // The thought fades in after the eclipse. Wait on the real reveal
+      // inside the existing gate, so closing or replacing a page cancels it.
+      const wait={pageStart:d.pageStart,visibleTime:0};
+      let fade;
+      gate.hold=()=>{
+        if(!d.open||document.hidden)return true;
+        fade??=el('p').getAnimations?.().find(a=>a.animationName==='findWords');
+        if(fade&&fade.playState!=='finished'&&fade.playState!=='idle'&&sceneSeconds(wait)<1.5)return true;
+        speak('You',null,awakeningThought);
+        return !!d.voiceLine?.live;
+      };
+    }else speak(saidBy,part.fullCaptions?null:el('p'));
     const controls=el('aside');
     controls.hidden=!(state.step===0&&state.line===3);
     if(!controls.hidden)controls.textContent='Drag on the left to walk, on the right to look.';

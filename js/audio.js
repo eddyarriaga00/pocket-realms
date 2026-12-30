@@ -932,9 +932,13 @@ function schedule() {
   }
 }
 // camp-folk voices: a short babble of soft blips, pitched per speaker
+// Their own bus lets a recording drop blips already scheduled.
+let blips = null;
+export function hushBabble() { blips?.disconnect(); blips = null; }
 export function babble(base = 300, n = 6) {
   if (!ctx || muted || ctx.state !== 'running') return;
-  for (let i = 0; i < n; i++) tone({ type: 'triangle', f: base * (0.88 + Math.random() * 0.4), dur: 0.05, vol: 0.05, at: i * 0.07 + Math.random() * 0.02 });
+  if (!blips) { blips = ctx.createGain(); blips.connect(sfxBus); }
+  for (let i = 0; i < n; i++) tone({ type: 'triangle', f: base * (0.88 + Math.random() * 0.4), dur: 0.05, vol: 0.05, at: i * 0.07 + Math.random() * 0.02, bus: blips });
 }
 export const bankInfo = () => ({ ctx: ctx && ctx.state, clips: Object.values(BUF).reduce((a, v) => a + v.length, 0), loops: Object.keys(LOOP) });
 

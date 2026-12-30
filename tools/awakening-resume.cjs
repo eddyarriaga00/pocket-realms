@@ -32,7 +32,7 @@ const assert=require('node:assert/strict');
      const [x,y]=id==='seal'?[418.2,197.7]:state.step===5?[441.9,207.3]:state.step===2?[441.9,215.7]:[440.5,214.4];
      const wep={own:id==='bow'?['fist','bow']:['fist','blade','bow','twin','charm'],
        cur:id==='seal'?'charm':['bow','post'].includes(id)?'bow':'blade'};
-     localStorage.setItem(key,JSON.stringify({v:3,wv:3,name:'Aster',x:x*16,y:y*16,hp:130,maxHp:130,food:98,warm:100,inv:{wood:7},lvl:7,blade:2,floor:1,t:.31,day:2,stats:{wep,lostForest}}));
+     localStorage.setItem(key,JSON.stringify({v:3,wv:3,name:'Aster',...(id==='record'?{look:{avatar:3}}:{}),x:x*16,y:y*16,hp:130,maxHp:130,food:98,warm:100,inv:{wood:7},lvl:7,blade:2,floor:1,t:.31,day:2,stats:{wep,lostForest}}));
    },{state,id});
    const start=async()=>{await p.tap('#start.ready #tapGo');await p.waitForSelector('body.playing');await p.waitForFunction(()=>document.querySelector('#boot.out')!==null);await p.waitForTimeout(650)};
    const reload=async()=>{await p.reload();await start()};
@@ -183,6 +183,13 @@ const assert=require('node:assert/strict');
     assert.equal(await p.evaluate(()=>JSON.parse(render_game_to_text()).privateSystem),'awakening');
     assert.equal(await p.evaluate(()=>__game.G3.bladeScene),null);
     await p.waitForFunction(()=>window.__r3?.chars.get(__game.P)?.ch.wep==='fist');
+    if(id==='record'){
+      await p.waitForFunction(()=>document.querySelector('#forestScene')?.voiceLine?.time>.12);
+      const thought=p.locator('#forestScene.systemReveal p');
+      assert.equal(await thought.locator('i').textContent(),'I close my eyes. The words stay.');
+      assert.ok(await thought.evaluate(el=>Number(getComputedStyle(el).opacity)>.9));
+      assert(await p.locator('#forestScene footer button').first().isDisabled());
+    }
     await shot('record');await next();
     assert.equal((await read()).step,4);
     assert.equal(await p.locator('#forestScene[open]').count(),0);
