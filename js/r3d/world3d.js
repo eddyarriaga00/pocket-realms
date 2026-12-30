@@ -1,3 +1,4 @@
+import {treeScale,rockScale,deadPine} from '../footprints.js';
 import {icePlate,frostGlass} from './floe.js';
 import {gravelShader} from './gravel.js';
 import {winterBreath} from './winter-breath.js';
@@ -3112,14 +3113,14 @@ export async function createR3D(G) {
       if (o.gone||(wood&&(woodClutter(o)||hollowClutter(o)))||(glade&&meadowClutter(o))||(wardStreet&&wardClutter(o))||(forestRoad&&(clearingClutter(o)||outlandClutter(o)))) return; let key, tree = false, s = 1;
       if (o.type === 'tree') { if (o.down) key = 'stump'; else { tree = true; key = o.charred ? 'charred' : o.kind === 'willow' ? 'willow' : o.kind === 'maple' || o.kind === 'blossom' || o.kind === 'birch' ? o.kind + (o.v % 2) : o.oak ? 'oak' + (o.v % 2) : (o.snowy ? 'pineS' : 'pine') + (o.v % 2);
         /* one pine in twelve stands dead: bare trunks thicken a forest without closing its roof */
-        if (FL === 1 && !o.oak && !o.kind && !o.charred && !o.snowy && (h2(o.y + 31, o.x + 7) < .085)) key = 'charred'; } }
+        if (FL === 1 && deadPine(o)) key = 'charred'; } }
       else if (o.type === 'rock') { if (o.down) return; key = o.basalt ? (o.ore ? 'cinder' : 'basalt') : o.ore ? 'ore' : o.snowy ? 'rockS' : 'rock'; }
       else if (o.type === 'bush') {
         // Clear only the bedding in the shot. Leave the harvestable node intact.
         if(rest&&!rest.inside&&Math.abs(o.x/TS-rest.x)<rest.width/2+.72&&Math.abs(o.y/TS-rest.z)<rest.length/2+.62)return;
         key = o.berries ? 'bushB' : 'bush';
       } else return;
-      const hs = h2(o.x, o.y), A0 = NAT[key], A = A0.alt && hs > 0.5 ? A0.alt : A0, x = o.x / TS, z = o.y / TS; s = tree ? ((o.oak ? 0.8 : 0.7) + hs * 0.4) * (key === 'charred' && !o.charred ? 1.7 : h2(o.y + 11, o.x + 3) > .86 ? 1.42 : 1) : o.type === 'bush' ? 0.6 + hs * 0.2 : 0.55 + hs * 0.45;
+      const hs = h2(o.x, o.y), A0 = NAT[key], A = A0.alt && hs > 0.5 ? A0.alt : A0, x = o.x / TS, z = o.y / TS; s = tree ? treeScale(o,hs,key === 'charred' && !o.charred) : o.type === 'bush' ? 0.6 + hs * 0.2 : rockScale(hs);
       const ground=hRaw(x,z);
       if(tree && o.kind==='blossom' && !o.charred && FL===1 && cityK<=.3 &&
          (x-pcx)**2+(z-pcz)**2<81 && cherryEnd<cherrySources.length){

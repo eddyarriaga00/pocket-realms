@@ -101,7 +101,7 @@ import { fieldKit, recoveryCount } from './field-kit.js';
 import { placedNearby, holdsItems, spot, repack, unpackFuel, placedBefore } from './camp-kit.js';
 import { arrowChoice } from './neutral-choice.js';
 import { droppable, streetFinds, trailFinds, dropSpot } from './ground-items.js';
-import { objectHit, siteIndex } from './footprints.js';
+import { objectHit, partsHit, siteIndex } from './footprints.js';
 import {TRAIL_COTS,BED_REACH,isBed,bedGap,bedHit,fixtureSolid,fixtureNear,yardOffer,surfaceBox,surfaceGap} from './furniture.js';
 import {kitbag} from './kitbag.js';
 import { choice, classicReady, VAULT, slotKey, BLADES, VERSION_LINE, SET, SET_DEF, saveSet, options } from './launch.js';
@@ -602,15 +602,27 @@ function blocked(x, y, r, hop) {
     if (hit || o.down || o.gone) return;
     if(!classic){
       if(isBed(o)){hit=bedHit(o,x,y,r,T);return}
+      if(o.open&&(o.piece==='fgate'||o.piece==='door')){hit=propHit(o,x,y,r);return}
       const b=o.piece&&surfaceBox(o,T);
       if(b){const d=surfaceGap(x,y,b);hit=d===0||d<r;return}
     }
     if (!o.solid && o.type !== 'car' && !(o.type === 'furn' && o.kind === 'bus')) return;
     if (hop && LOW.has(o.type) && !o.truck) return;
-    hit = objectHit(o,x,y,r,T);
+    hit = (classic?undefined:propHit(o,x,y,r)) ?? objectHit(o,x,y,r,T);
   });
   return hit;
 }
+// Fences, gates and doors turn to run north-south, as world3d draws them.
+function turnedPiece(o){
+  const tx=Math.floor(o.x/T),ty=Math.floor(o.y/T);let ns=false,ew=false;
+  nearObjects(o.x,o.y,1.5*T,q=>{
+    if(q.gone||q.type!=='wall'&&q.piece!=='fence'&&q.piece!=='fgate')return;
+    const dx=Math.abs(Math.floor(q.x/T)-tx),dy=Math.abs(Math.floor(q.y/T)-ty);
+    if(!dx&&dy===1)ns=true;else if(!dy&&dx===1)ew=true;
+  });
+  return ns&&!ew;
+}
+function propHit(o,x,y,r){return partsHit(o,x,y,r,T,FLOOR===1&&!P.stats?.lostForest?.campaign,turnedPiece,FLOOR===1)}
 function move(e, dx, dy, r = 4) {
   if(e===P && CH.sat && (P.sit?.step || CH.stepWalk))return false;
   // Sample long steps along the path, retaining the usual wall slide.
@@ -5610,6 +5622,7 @@ function pickUpKit(id,at){
   else{
     walls.splice(walls.indexOf(hit.o),1);roomsDirty=true;
     if(chestOpen===hit.o)closeChest();
+    if(id==='wall'&&!classic)unstick();
   }
   qtT=0;sfx('ui');renderBag();save();
   toast(kitName(id)+' packed');
@@ -5644,6 +5657,7 @@ function confirmKit(){
     unstick();
   }else{
     mkPiece(x,y,id).pop=.2;
+    if(id==='wall'&&!classic)unstick();
     if(!placedBefore(P.stats,id)){
       P.stats.walls++;
       if(P.stats.lostForest?.college&&P.stats.lostForest.mode!=='hardcore')skillUp('build');
@@ -5705,7 +5719,17 @@ addEventListener('mouseup', () => { painting = false; });
 addEventListener('mousedown', e => { if (buildOn || e.button !== 0 || ptrLocked() || performance.now() - lastTouch < 900 || !worldPt(e) || e.target.closest('#pmenu,#talk,#chatbar,#party')) return; tapPerson(e.clientX, e.clientY); });
 const homeBed = () => walls.find(w => w.piece === 'hbed' && !w.gone) || (bed && !bed.gone ? bed : null); // where you wake: a built bed first, then the bedroll
 const benchNear = () => walls.some(w => w.piece === 'bench' && !w.gone && Math.hypot(w.x - P.x, w.y - P.y) < 96); // some pieces need a workbench close by
-function mkPiece(x, y, piece) { roomsDirty = true; const w = { x, y, type: kindOf(piece), piece, r: piece === 'torch' ? 4 : 7, solid: kindOf(piece) !== 'plank' }; walls.push(w); world.add(w); return w; }
+function byDoor(w) { return Math.hypot(P.x - w.x, P.y - w.y) < 24; }
+function mkPiece(x, y, piece) {
+  roomsDirty = true;
+  const type = kindOf(piece);
+  const w = { x, y, type, piece, r: piece === 'torch' ? 4 : 7, solid: type !== 'plank' };
+  // Proximity is transient. Restore it before checking a save in the doorway.
+  if (!classic && (piece === 'door' || piece === 'fgate') && byDoor(w)) {
+    w.open = true; w.solid = false;
+  }
+  walls.push(w); world.add(w); return w;
+}
 function buildPlace() {
   const t = buildOk(); if (!t) { sfx('deny'); return; }
   if (buildPiece === 'remove') {
@@ -5713,10 +5737,13 @@ function buildPlace() {
     for (const [k, v] of Object.entries(pc.cost)) give(k, v, w.x, w.y - 8); for (const [k, v] of Object.entries(w.inv || {})) give(k, v, w.x, w.y - 8); if (chestOpen === w) closeChest(); sfx('chop'); burst(w.x, w.y - 6, '#a5754c', 8, 30);
   } else {
     const pc = PIECES.find(p => p.k === buildPiece), free = skillLuck('build'); if (free) float(t.x, t.y - 26, 'Free piece!', '#8fd3ff'); else for (const [k, v] of Object.entries(pc.cost)) P.inv[k] -= v; skillUp('build');
-    mkPiece(t.x, t.y, buildPiece).pop = 0.2; if (buildPiece === 'hbed') unstick(); P.stats.walls++; sfx('build'); burst(t.x, t.y - 2, '#d8c8a8', 7, 34, 0.35); burst(t.x, t.y - 6, '#a5754c', 5, 25); rings.push({ x: t.x, y: t.y - 4, life: 0.25, max: 0.25, r: 13, col: '#e8dcc0' }); shake(0.05);
+    mkPiece(t.x, t.y, buildPiece).pop = 0.2; P.stats.walls++; sfx('build'); burst(t.x, t.y - 2, '#d8c8a8', 7, 34, 0.35); burst(t.x, t.y - 6, '#a5754c', 5, 25); rings.push({ x: t.x, y: t.y - 4, life: 0.25, max: 0.25, r: 13, col: '#e8dcc0' }); shake(0.05);
     if (walls.filter(w => !w.gone).length > 400) walls.find(w => !w.gone).gone = true;
   }
-  walls.splice(0, walls.length, ...walls.filter(w => !w.gone)); roomsDirty = true; renderInv(); renderBuild(); checkFeats(); save();
+  walls.splice(0, walls.length, ...walls.filter(w => !w.gone)); roomsDirty = true;
+  // Adding, removing or evicting a piece can turn a neighbouring fence into you. Swimmers stay in the water.
+  if (!classic || buildPiece === 'hbed') { swimPass = !classic && !!P.swim; try { unstick(); } finally { swimPass = false; } }
+  renderInv(); renderBuild(); checkFeats(); save();
 }
 function setPiece(k) { buildPiece = k; sfx('ui'); renderBuild(); }
 function toggleBuild(on = !buildOn) { if(on&&onForestPath()){toast('Building unlocks after admission.');return;} buildOn = on;
@@ -8375,7 +8402,7 @@ function goHome() {
 function updateDoors(dt = 1 / 60) { for (const w of walls) { if (w.pop > 0) w.pop -= dt; if (w.hot > 0) w.hot -= dt; }
   for (const w of walls) if (w.piece === 'plot' && !w.gone && (w.g || 0) < 1) w.g = Math.min(1, (w.g || 0) + dt / (clock.rain ? 40 : 80));
   if (chestOpen && (chestOpen.gone || P.dead || Math.hypot(chestOpen.x - P.x, chestOpen.y - 6 - P.y) > 44)) closeChest();
- for (const w of walls) if ((w.piece === 'door' || w.piece === 'fgate') && !w.gone) { const open = Math.hypot(P.x - w.x, P.y - w.y) < 24 || bots.some(b => Math.hypot(b.x - w.x, b.y - w.y) < 20); if (open !== !!w.open) { w.open = open; w.solid = !open; if (Math.hypot(P.x - w.x, P.y - w.y) < 120) sfx('ui'); } } }
+ for (const w of walls) if ((w.piece === 'door' || w.piece === 'fgate') && !w.gone) { const open = byDoor(w) || bots.some(b => Math.hypot(b.x - w.x, b.y - w.y) < 20); if (open !== !!w.open) { w.open = open; w.solid = !open; if (Math.hypot(P.x - w.x, P.y - w.y) < 120) sfx('ui'); } } }
 
 /* ---------- the menu: Status · Items · Arts · Craft · Feats · System ---------- */
 const PIECE_URL = {};
@@ -13956,13 +13983,14 @@ function restoreTrailScene(f){
 function recoverStoryPosition(f){
   // A pre-collision save can be inside a bed or roadside prop. Move to the nearest
   // free edge before the normal invalid-position fallback sends it to a gate.
-  if(!classic&&f?.campaign){
+  if(!classic){
     let overlap=FLOOR===1&&(fixtureSolid(f,P.x/T,P.y/T,4/T)||rogues.solid(f,P.x/T,P.y/T,4/T));
     nearObjects(P.x,P.y,2*T,o=>{
       if(o.gone)return;
       if(isBed(o)&&bedHit(o,P.x,P.y,4,T))overlap=true;
       const b=o.piece&&surfaceBox(o,T);
       if(b&&surfaceGap(P.x,P.y,b)<4)overlap=true;
+      if(!o.down&&(o.solid||o.open)&&propHit(o,P.x,P.y,4))overlap=true;
     });
     if(overlap)return unstick();
   }

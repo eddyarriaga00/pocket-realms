@@ -13,6 +13,72 @@ function box(x, z, hw, hd, r) {
   return dx * dx + dz * dz < r * r || (!dx && !dz);
 }
 
+// The same seed and scale drive the visible instance and the solid core.
+// Branches, roots and loose chips should not snag someone passing a trunk.
+export const natureSeed=(x,y)=>{
+  const s=Math.sin(x*12.9898+y*78.233)*43758.5453;
+  return s-Math.floor(s);
+};
+export const deadPine=o=>!o.oak&&!o.kind&&!o.charred&&!o.snowy&&natureSeed(o.y+31,o.x+7)<.085;
+export const treeScale=(o,seed,dead)=>((o.oak ? .8 : .7)+seed*.4)*(dead?1.7:natureSeed(o.y+11,o.x+3)>.86?1.42:1);
+export const rockScale=seed=>.55+seed*.45;
+
+// Natural instances are stationary. Cache by object, independent of streamed meshes.
+const cores=new WeakMap();
+function natureHit(o,x,y,r,tile,firstFloor){
+  const dx=x-o.x,dz=y-o.y;
+  if(Math.abs(dx)>tile+r||Math.abs(dz)>tile+r)return false;
+  let size=cores.get(o);
+  if(size===undefined){
+    const seed=natureSeed(o.x,o.y);
+    if(o.type==='rock')size=rockScale(seed)*(o.basalt ? .53 : o.ore ? .56 : .66);
+    else if(o.type==='tree')size=treeScale(o,seed,firstFloor&&deadPine(o))*(o.oak ? .30 : .26);
+    else size=(.6+seed*.2)*.36;
+    cores.set(o,size);
+  }
+  return dx*dx+dz*dz<(tile*size+r)**2;
+}
+
+// Solid parts of built pieces and plaza landmarks, in tiles from the drawn centre:
+// [x, z, half width, half depth]. Sizes include the model scale in world3d.
+const whole=[[0,0,.5,.5]], rail=[[0,0,.5,.07]];
+const posts=(a,h)=>[[-a,-a],[a,-a],[-a,a],[a,a]].map(([x,z])=>[x,z,h,h]);
+// The leaf swings clear, but the two uprights stay in place.
+const jambs=[[-.435,0,.07,.08],[.435,0,.07,.08]];
+const BUILT={wall:whole,swall:whole,window:whole,door:[[0,0,.5,.09]],fence:rail,fgate:rail,
+  torch:[[0,0,.09,.09]],lamp:[[0,0,.11,.11]],chest:[[0,0,.27,.18]],furnace:[[0,0,.38,.38]],
+  statue:[[0,0,.29,.29]],plant:[[0,0,.13,.13]],sign:[[0,0,.25,.07]],banner:[[0,-.36,.25,.04]],
+  trophyH:[[0,-.22,.19,.16]],trophyS:[[0,-.22,.19,.16]],pelt:[]};
+// The story's timber and stone, then the modern city's steel.
+const STORY={shrine:[[0,0,.45,.45],...posts(.61,.11)],gate:[[-1,0,.31,.33],[1,0,.31,.33]],
+  bell:[[0,0,.57,.15]],qboard:[[0,0,.68,.12]]};
+const CITY={shrine:[[0,0,.45,.45],...posts(.69,.07)],gate:[[-1.1,0,.3,.37],[1.1,0,.3,.37]],
+  bell:[[0,0,.18,.18]],qboard:[[0,0,.44,.2]]};
+
+// Undefined means the object keeps its ordinary footprint.
+export function partsHit(o, x, y, r, tile, modern, turned, firstFloor=true) {
+  if(o.type==='tree'||o.type==='rock'||o.type==='bush')return natureHit(o,x,y,r,tile,firstFloor);
+  if(o.type==='well'){
+    const radius=(o.fountain?1.23:.51)*tile+r;
+    return (x-o.x)**2+(y-o.y)**2<radius*radius;
+  }
+  const open=o.open&&(o.piece==='door'||o.piece==='fgate');
+  const parts=open?jambs:o.piece?BUILT[o.piece]:(modern?CITY:STORY)[o.type];
+  if(!Array.isArray(parts))return;
+  let u=(x-(o.piece?(Math.floor(o.x/tile)+.5)*tile:o.x))/tile;
+  let v=(y-(o.piece?(Math.floor(o.y/tile)+.5)*tile:o.y))/tile;
+  const pad=r/tile;
+  if(o.piece==='door'||o.piece==='fence'||o.piece==='fgate'){
+    if(Math.abs(u)>.51+pad||Math.abs(v)>.51+pad)return false;
+    if(turned?.(o)){const tmp=u;u=v;v=tmp}
+  }
+  for(let i=0;i<parts.length;i++){
+    const p=parts[i];
+    if(box(u-p[0],v-p[1],p[2],p[3],pad))return true;
+  }
+  return false;
+}
+
 export function objectHit(o, x, y, r, tile) {
   const dx = x - o.x, dy = y - o.y;
   if (o.type === 'block') return Math.abs(dx) < 8 + r * .8 && Math.abs(dy) < 8 + r * .6;

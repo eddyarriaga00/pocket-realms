@@ -81,10 +81,10 @@ export function yardOffer(id,state,day){
 // Built furniture snaps to tile centres, regardless of the placement cursor.
 // Sizes include the same model scale as attachStruct in world3d.
 const surfaces={
-  table:[.45,.35,0,'Craft','Table'],
+  table:[.33,.26,0,'Craft','Table'],
   bench:[.342,.13,0,'Craft','Workbench'],
-  shelf:[.45,.17,-.3,'Read','Bookshelf'],
-  chair:[.21,.21,0,'Sit','Chair']
+  shelf:[.36,.15,-.2,'Read','Bookshelf'],
+  chair:[.16,.16,0,'Sit','Chair']
 };
 export function surfaceBox(o,tile){
   const size=surfaces[o.piece];

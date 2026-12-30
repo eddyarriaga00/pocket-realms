@@ -5,6 +5,7 @@ import vm from 'node:vm';
 import {register} from 'node:module';
 import * as rogues from '../js/eclipse/villains.js';
 import * as F from '../js/furniture.js';
+import {objectHit,partsHit} from '../js/footprints.js';
 import {woodPaths,woodBounds,woodSolid} from '../js/eclipse/woodland-layout.js';
 import {walkPoint} from '../js/eclipse/meadow-layout.js';
 import {CHILD,ROADSIDE} from '../js/eclipse/childhood.js';
@@ -103,13 +104,13 @@ const line=start=>{const a=src.indexOf('\n'+start)+1;assert.ok(a>0,start);return
 const names=['nearObjects','blocked','move','moveStep','unstick','recoverStoryPosition','raidInReach','roadsideHands','meadowOffers','woodOffers',
   'sceneHandsBusy','rogueHands','rogueOffer','petAction','animalAction','chatNeighbor','byFurniture','furnitureAction','campReady','outdoorBunk','bunkPrompt',
   'useFurniture','restDanger','sleepToDawn','beginRest','restFrame','returnHome','useAction','useMore','nearbyActions','useLabel','use',
-  'pickupSpots','pickUpKit','campTarget','confirmKit','buildPlace','mkPiece'];
+  'turnedPiece','propHit','pickupSpots','pickUpKit','campTarget','confirmKit','buildPlace','byDoor','mkPiece'];
 const code=[line('let useSkip'),line('const USE_SOLO'),line('const petKinds'),line('const noStops'),line('const LOW'),
   line('const homeBed'),line('const kindOf'),line('const pieceAt'),...names.map(take)].join('\n');
 function session(){
   const objects=[],toasts=[],none=()=>undefined;
   const el={classList:{add:none,remove:none},style:{setProperty:none,removeProperty:none},focus:none,blur:none};
-  const env={...F,rogues,BRAWL:{gang:null},woodActions,woodSolid,woodWorld,restScene,sleepingPlace,restEase,restLength,untilDawn,
+  const env={...F,objectHit,partsHit,rogues,BRAWL:{gang:null},woodActions,woodSolid,woodWorld,restScene,sleepingPlace,restEase,restLength,untilDawn,
     errands:{roadOffers:none},T,N:512,FLOOR:1,classic:null,P:{x:0,y:0,hp:10,maxHp:100,warm:5,inv:{wood:99,hide:99},stats:{walls:0,lostForest:{campaign:true,mode:'standard',away:true,step:5,seen:{}}}},
     CH:{},ROOM:{},G3:{indoor:false},HOME:{view:none},clock:{night:false,day:2},rivals:{fighting:false},r3:{nearbyPets:{}},
     walls:[],fires:[],rings:[],trailBeds:[],npcs:[],enemies:[],cars:[],bed:null,boss:null,sleeping:false,buildOn:false,buildPiece:'hbed',kitPlan:null,
@@ -308,4 +309,70 @@ for(const kind of ['dog','cat']){
   s.use(s.useAction());assert.ok(P.sit?.chair);
   assert.equal(s.useAction().k,"Stand");s.use(s.useAction());assert.ok(!P.sit);
 }
+{ // Building and removing turn neighbouring fences, without trapping anyone.
+  const at=(tx,ty)=>[tx*T+8,ty*T+8];
+  const yard=()=>{
+    const s=session(),P=s.env.P;
+    s.env.PIECES=[{k:'fence',cost:{}},{k:'wall',cost:{}}];
+    for(const [tx,ty] of [[5,5],[6,5],[5,6]])s.mkPiece(...at(tx,ty),'fence');
+    s.env.buildPiece='remove';s.env.target={tx:6,ty:5,x:6*T+8,y:5*T+8};
+    [P.x,P.y]=[5*T+8,5*T+2];
+    assert.ok(!s.blocked(P.x,P.y,4),'clear of the east-west rail');
+    return s;
+  };
+  let s=yard();s.buildPlace();
+  assert.equal(s.env.walls.length,2);
+  assert.ok(!s.blocked(s.env.P.x,s.env.P.y,4)&&Math.hypot(s.env.P.x-88,s.env.P.y-82)<T,'stepped off the turned rail');
+
+  s=yard();
+  const side=s.env.walls[1];side.type='wall';side.piece='wall';
+  s.env.campReady=()=>true;s.pickUpKit('wall',spot(side));
+  assert.ok(side.gone&&!s.blocked(s.env.P.x,s.env.P.y,4),'packing a wall turns the nearby rail');
+
+  s=yard(); // the 401st piece evicts the oldest, here the east neighbour
+  const [first,east,north]=s.env.walls;s.env.walls.splice(0,3,east,first,north);
+  for(let i=0;i<397;i++)s.mkPiece(...at(20+i%20,20+(i/20|0)),'wall');
+  s.env.buildPiece='wall';s.env.target={tx:60,ty:60,x:60*T+8,y:60*T+8};s.buildPlace();
+  assert.ok(east.gone);assert.ok(!s.blocked(s.env.P.x,s.env.P.y,4),'eviction');
+
+  s=yard();s.env.world.tileAt=()=>0;s.env.solidTile=()=>true;s.env.P.swim=true;
+  s.env.target={tx:5,ty:6,x:5*T+8,y:6*T+8};
+  const before=[s.env.P.x,s.env.P.y];s.buildPlace();
+  assert.deepEqual([s.env.P.x,s.env.P.y],before,'a swimmer is not sent ashore');
+}
+for(const stats of [{},{lostForest:{campaign:true,mode:'hardcore',away:true,step:5,seen:{}}}]){
+  // Saved pieces and position go through the save format, then the load recovery.
+  const data=JSON.parse(JSON.stringify(encodeFloor([],[{x:88,y:88,piece:'wall'},{x:152,y:88,piece:'furnace'}],null,null)));
+  for(const x of [88+11,152]){
+    const s=session(),P=s.env.P;P.stats={walls:0,...stats};
+    for(const w of decodeFloor(data).walls)s.mkPiece(w.x,w.y,w.piece);
+    [P.x,P.y]=[x,88];
+    assert.ok(s.blocked(P.x,P.y,4));
+    assert.ok(s.recoverStoryPosition(P.stats.lostForest),'recovers in place');
+    assert.ok(!s.blocked(P.x,P.y,4)&&Math.hypot(P.x-x,P.y-88)<2*T);
+  }
+}
+{ // The wider basin: solid and recoverable, while Classic keeps the old footprint.
+  const s=session(),P=s.env.P,well={type:'well',fountain:true,x:200,y:200,r:18,solid:true};
+  s.env.world.add(well);P.x=200;P.y=222;
+  assert.ok(s.blocked(P.x,P.y,4));
+  assert.ok(s.recoverStoryPosition(P.stats.lostForest)&&!s.blocked(P.x,P.y,4));
+  s.env.classic=true;
+  assert.ok(!s.blocked(200,222,4),'Classic fountain unchanged');
+}
+for(const name of ['door','fgate']){
+  const s=session(),P=s.env.P;P.x=P.y=88;
+  const data=encodeFloor([],[{x:88,y:88,piece:name}],null,null);
+  for(const w of decodeFloor(data).walls)s.mkPiece(w.x,w.y,w.piece);
+  assert.ok(s.env.walls[0].open&&!s.blocked(88,88,4),'load in doorway before first frame');
+  assert.ok(s.blocked(81,88,4)&&s.blocked(95,88,4),'jambs remain solid');
+}
+// Each landmark still has open ground within its prompt's reach on every side.
+for(const [type,r,reach] of [['gate',10,28],['qboard',7,30],['bell',7,24],['shrine',8,44]])
+  for(const stats of [{},{lostForest:{campaign:true,mode:'standard',away:true,step:5,seen:{}}}]){
+    const s=session();s.env.P.stats=stats;
+    s.env.world.add({type,x:200,y:200,r,solid:true});
+    for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]])
+      assert.ok(Array.from({length:reach},(_,d)=>d).some(d=>!s.blocked(200+dx*d,200+dy*d,4)),type+' '+dx+','+dy);
+  }
 console.log('furniture: ok');

@@ -9,7 +9,7 @@ const src=readFileSync(new URL('../js/game.js',import.meta.url),'utf8');
 const slice=(from,to)=>src.slice(src.indexOf(from),src.indexOf(to,src.indexOf(from)));
 function camp(){
   const P={x:100,y:104,stats:{walls:0}},fires=[],walls=[],log=[];
-  const c={P,fires,walls,bed:null,boss:null,chestOpen:null,roomsDirty:false,qtT:9,skills:0,log,
+  const c={P,fires,walls,classic:null,bed:null,boss:null,chestOpen:null,roomsDirty:false,qtT:9,skills:0,log,
     kind:false,path:false,ready:true,kitPlan:null,targetTile:null,
     placedNearby,holdsItems,spot,repack,unpackFuel,placedBefore,
     childActive:()=>c.kind,onForestPath:()=>c.path,campReady:()=>c.ready,overlayOpen:()=>false,

@@ -1,4 +1,4 @@
-import {buildingDoor, objectHit} from './footprints.js';
+import {buildingDoor, objectHit, natureSeed, rockScale} from './footprints.js';
 import {settlements} from './settlements.js';
 import {buildSites} from './relay-sites.js';
 /* PocketRealms: the world. Each floor is one seeded island, the same for every player (that is what makes it shared).
@@ -6,7 +6,7 @@ import {buildSites} from './relay-sites.js';
    Floor 2, Ashgrove: the same tile kinds wear a burnt skin. Water is lava, snow is ash, crags are basalt. */
 import { canvas } from './art.js';
 // a boulder is as solid as it looks: the same hash the renderer sizes it with gives its footing here
-const rockR = (x, y) => { const h = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return Math.round(16 * 0.56 * (0.55 + (h - Math.floor(h)) * 0.45)); };
+const rockR = (x, y) => Math.round(16 * .56 * rockScale(natureSeed(x,y)));
 
 export const T = 16, N = 498;
 

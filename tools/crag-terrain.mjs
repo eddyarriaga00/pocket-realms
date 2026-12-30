@@ -1,3 +1,4 @@
+import {natureSeed as h2} from '../js/footprints.js';
 import {approach,surveyCaves} from '../js/eclipse/cave-map.js';
 import {ford,riverGround,riverLevel,bend} from '../js/eclipse/ford.js';
 // Runs the renderer's own height pass over the real Lost Forest, sculpted and
@@ -28,12 +29,12 @@ const original=pass.replace('const peak = !coastalRise ? spire :','const peak = 
 assert.ok(original!==pass && !original.includes('cragRoof(') && original.includes('true ? spire :'),'height pass moved');
 
 const world=W.genWorld(W.FLOORS[1].seed,1), {N,STONE}=W;
-const scope={ford,riverGround,T,N,TS:W.T,FL:1,world,pal:{snow:'#ffffff'},tileColors:W.tileColors,BMUL:{},
+const scope={h2,ford,riverGround,T,N,TS:W.T,FL:1,world,pal:{snow:'#ffffff'},tileColors:W.tileColors,BMUL:{},
   DEEP:W.DEEP,WATER:W.WATER,SHORE:W.SHORE,GRASS:W.GRASS,FOREST:W.FOREST,SNOW:W.SNOW,STONE,
   G:{eclipseTerrain:true,P:{stats:{lostForest:{campaign:true}}}},liveCity:()=>null,forestBed:()=>null,
   outposts,woodWorld:()=>false,inWard:()=>false,shelterSite:null,outputs:null,...ridge};
 const helpers=[line(source,'const clamp = '),line(source,'const BASE_H'),
-  line(read('../js/r3d/props.js'),'export const h2'),line(source,'const vn = ')].join('\n');
+  line(source,'const vn = ')].join('\n');
 function heights(code){
   const run=new Function(...Object.keys(scope),
     `${helpers}\nlet H,Ht,cave,caveLid,bedShade,tileCol,bcol;\nreturn function*(){${code}\nreturn {H,Ht,cave};}`);
@@ -140,7 +141,6 @@ for(let i=-112;i<=112;i++){
 assert.ok(last<-.22,'river must meet the sea');
 
 // Cave roofs on the final ground: rock reaches the hillside, mouths stay clear.
-const h2=new Function(`${line(read('../js/r3d/props.js'),'export const h2')}\nreturn h2;`)();
 const noise=new Function('h2',`${line(source,'const vn = ')}\nreturn vn;`)(h2);
 const roofs=new Uint8Array(N*N);
 for(let j=1;j<N-1;j++)for(let i=1;i<N-1;i++)if(lid(river,i,j))roofs[j*N+i]=1;
