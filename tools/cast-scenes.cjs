@@ -172,10 +172,10 @@ async function run(browser,child,stem,cue,width,silent=false){
   const browser=await webkit.launch({executablePath:process.env.WEBKIT});
   try{
     const fallback=process.argv.includes('--gaps');
-    const list=fallback?[]:process.argv.length>2?process.argv.slice(2):Object.keys(CAST_CUES);
+    const list=fallback?[]:process.argv.length>2?process.argv.slice(2):Object.keys(CAST_CUES).filter(stem=>!CAST_CUES[stem].route);
     if(fallback||process.argv.length===2){
       for(const [name,cue] of Object.entries(CAST_CUES)){
-        if(!cue.avatar)continue;
+        if(!cue.avatar||cue.route)continue;
         const suffix=name.slice(2);
         if(Object.keys(CAST_CUES).find(key=>key.slice(2)===suffix)!==name)continue;
         for(let avatar=1;avatar<=6;avatar++){

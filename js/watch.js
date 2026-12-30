@@ -90,12 +90,12 @@ export function cityWatch(api) {
       if(!contact || near()!==contact)return false;
       message=key==='hello'?(clock.night?'Evening! It’s quiet on the plaza beat.':clock.rain?'Keeping dry out there? My boots are soaked.':'Good to see you. Enjoy the coast!'):
         flow(clock).wet?'Watch the crossings. Drivers need more room in this weather.':'The lights change in sequence. Give the crosswalk a chance to clear.';
-      chat(contact.name,message);return false;
+      chat(contact.name,message,'bark');return false;
     }
     const p=targets[Number(key)];
     if(!p)return false;
     api.mark({x:p.x,y:p.y,label:p.name});
-    if(contact && near()===contact)chat(contact.name,'There. I marked '+p.name+' on your map.');
+    if(contact && near()===contact)chat(contact.name,'There. I marked '+p.name+' on your map.','bark');
     return true;
   }
   return {tick,red,action,view,click,open(o){contact=o;message='';},get officers(){return active;},get stop(){return stop;}};

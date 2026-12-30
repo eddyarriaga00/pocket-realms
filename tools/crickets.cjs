@@ -149,6 +149,16 @@ const assert = require('node:assert/strict');
       }
       // The third release is played by hand unless SKIP is set.
       await page.tap(i===2&&!process.env.SKIP?'#handWork':'#handSkip');
+      if(process.env.CHECK_VOICE){
+        await page.waitForFunction(n=>meadow.state()[2]===n,i+1);
+        if(process.env.QUIET){
+          assert.equal(await page.evaluate(()=>!!document.querySelector('#subs .me:last-child')?.clip?.live),false);
+        }else{
+          // Listen to the real clip on the HUD. Naming must not replace the final line.
+          await page.waitForFunction(()=>Array.from(document.querySelectorAll('#subs .me')).some(r=>r.clip?.live&&r.clip.time>.15),null,{timeout:10000});
+          if(i===2)assert.equal(await page.locator('#forestScene.live').count(),0);
+        }
+      }
       await page.waitForFunction(n=>meadow.state()[2]===n&&!meadow.state()[1],i+1);
       console.log('Caught',i+1);
     }

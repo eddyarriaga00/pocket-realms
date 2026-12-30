@@ -6,7 +6,8 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
   for(const instant of [false,true]){
     const width=instant?640:435;
     const p=await browser.newPage({viewport:{width,height:1075-width},hasTouch:true,isMobile:true,serviceWorkers:'block'});
-    const issues=[];
+    const issues=[],clips=[];
+    p.on('request',r=>{if(r.url().includes('/voice/cast/register-'))clips.push(r.url().split('/').at(-1))});
     p.on('pageerror',e=>issues.push(e.message));
     await p.route('https://**',r=>r.abort());
     await p.addInitScript(instant=>{
@@ -46,6 +47,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     await p.waitForSelector('#talk.open',{state:'detached'});
     assert.equal(await p.evaluate(()=>__game.P.inv.wood),7);
     await p.waitForFunction(()=>__r3.scene.getObjectByName('Route destination')?.visible,null,{timeout:5000});
+    assert.deepEqual(clips,['register-0.mp3','register-1.mp3','register-2.mp3']);
     assert.deepEqual(issues,[]);
     await p.close();
   }

@@ -1369,15 +1369,24 @@ function chat(name, msg, cls = '', voice = null) {
   document.getElementById('siteBanner')?.remove();
   const subs = $('#subs'), talk = $('#talk'), hold = Math.min(7000, 1700 + msg.length * 55) * (SET.longMessages ? 2 : 1);
   if (subs) {
+    const key = name + '|' + msg;
+    // Repeating a line that is still being said neither restarts nor duplicates it.
+    if ([...subs.children].some(r => r.dataset.k === key && r.clip?.live)) return;
     // The count, the reply and the call to run form one exchange.
     if(cls==='sillCall'||cls==='lampCall')subs.querySelector('.sillCall')?.remove();
     const last = subs.lastChild;
-    // A passer-by yields the instant a story speaker has the floor.
-    if (last && (last.classList.contains('passer') || last.dataset.k === name + '|' + msg)) last.remove();
-    row.dataset.k = name + '|' + msg; subs.appendChild(row); while (subs.children.length > 2) subs.firstChild.remove();
+    // Every named line may have a recording. Notices, social chat and typed words never do.
+    const spoken = voice !== false && name && !document.body.classList.contains('scene') &&
+      (cls.includes('huntLine') || !/\b(sys|wh|party|crew)\b/.test(cls));
+    const ambient = /\b(passer|homeCall|bark)\b/.test(cls);
+    // A passer-by yields the instant a story speaker has the floor, but a notice never cuts their recording.
+    if (last && (last.dataset.k === key || last.classList.contains('passer') && (!last.clip?.live || spoken && !ambient))) last.remove();
+    row.dataset.k = key; subs.appendChild(row);
+    // The row being spoken stays until its recording ends.
+    while (subs.children.length > 2) ([...subs.children].find(r => !r.clip?.live) || subs.firstChild).remove();
     subs.style.bottom = talk && talk.classList.contains('open') && !document.body.classList.contains('scene') ? Math.round((gameHeight - talk.getBoundingClientRect().top) / UIZ + 10) + 'px' : '';
     requestAnimationFrame(() => row.classList.add('in'));
-    const clip = voice?.subtitle(name, msg, row);
+    const clip = row.clip = spoken ? (voice || sceneVoice())?.subtitle(name, msg, row, ambient) : null;
     afterTrailDelay(function dismiss() {
       if(!row.isConnected)return;
       if(clip?.held())return afterTrailDelay(dismiss,100);
@@ -1386,6 +1395,7 @@ function chat(name, msg, cls = '', voice = null) {
     }, hold);
   }
   chatLog.push({ name, msg, cls }); if (chatLog.length > 80) chatLog.shift(); if ($('#chatbar').classList.contains('open')) renderHist();
+  return row.clip;
 }
 // chat history, shown above the input while you type; filter by channel
 const chatLog = []; let histTab = 'all';
@@ -1489,7 +1499,7 @@ function cityExchange(b) {
   setTimeout(() => { if (started && FLOOR === 1 && !P.dead && !paused && SET.chatter) botSay(other,lines[1]); }, 2300);
   return true;
 }
-function botSay(b, msg) { if (!b||inTale()) return; /* no wanderer chatter inside the story */ b.say = msg; b.sayT = 4; chat(b.name, msg); }
+function botSay(b, msg) { if (!b||inTale()) return; /* no wanderer chatter inside the story */ b.say = msg; b.sayT = 4; chat(b.name, msg, '', false); }
 /* iPhones have no vibrate call. Since iOS 18 a tap on a hidden switch control makes the system haptic tick, so that stands in (one tick, at most every 70 ms) */
 const IS_IOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); let iosTick = null, iosTickAt = 0;
 function buzz(ms) { if (SET.vib === false || !started) return; try {
@@ -6910,14 +6920,14 @@ function say(msg) {
     chat(P.name, pm[1], 'party me'); const b = pick(party), hit = REPLY.find(([re]) => re.test(pm[1]));
     setTimeout(() => chat(b.name, pick(hit ? hit[1](P.name) : ['ok', 'got it', 'on it', 'lead the way', 'yep']), 'party'), 800 + Math.random() * 900); return; }
   if (msg[0] === '/') { const e = msg.slice(1).toLowerCase(); if (EMOTES[e]) doEmote(e); else { chat('', 'Commands: /w name message (whisper) · /p message (party) · emotes: /' + Object.keys(EMOTES).join(' /'), 'sys'); } return; }
-  P.say = msg; P.sayT = 4; chat(P.name, msg, 'me'); net.post({ t: 'chat', msg });
+  P.say = msg; P.sayT = 4; chat(P.name, msg, 'me', false); net.post({ t: 'chat', msg });
   const near = bots.find(b => msg.toLowerCase().includes('@' + b.name.toLowerCase())) ||
     bots.filter(b => b.party || dist(b, P) < 170).sort((a, c) => dist(a, P) - dist(c, P))[0] ||
     (SET.chatter ? pick(bots) : null); if (!near) return;
   const hit = REPLY.find(([re]) => re.test(msg)), lines = hit ? hit[1](P.name) : Math.random() < (SET.chatter ? 0.8 : 0.4) ? ['Tell me more?', 'Wait, what happened next?', 'You and me both.', 'That sounds like a story.', 'I was just thinking about that.', 'Okay, I need the long version.'] : null;
   if (lines) setTimeout(() => botSay(near, pick(lines)), 800 + Math.random() * 900);
 }
-net.on('chat', m => { if(inTale())return; const p = net.peers.get(m.id); if (!p) return; p.say = String(m.msg).slice(0, 80); p.sayT = 4; chat(p.name || 'Wanderer', p.say); });
+net.on('chat', m => { if(inTale())return; const p = net.peers.get(m.id); if (!p) return; p.say = String(m.msg).slice(0, 80); p.sayT = 4; chat(p.name || 'Wanderer', p.say, '', false); });
 net.on('emote', m => { const p = net.peers.get(m.id); if (p && EMOTES[m.e]) emote(p, m.e); });
 net.on('invite', m => { if (m.to !== net.id||onForestPath()||exploringEclipse()) return; const p = net.peers.get(m.id); if (!p) return; invited = m.id; toast(`${p.name || 'A wanderer'} invites you to a party. Tap them to answer.`, 4000); sfx('quest'); openSocial(p); });
 net.on('accept', m => { if (m.to !== net.id) return; const p = net.peers.get(m.id); if(!p||peerParty.has(m.id))return; peerParty.add(m.id); rememberParty(); toast(`${p ? p.name : 'They'} joined your party.`); sfx('quest'); renderSocial(true); });
@@ -7850,7 +7860,7 @@ function cineTick(dt) {
   c.left -= dt;
   c.k = Math.min(tx.length,c.k+dt*(c.margin?34:52));
   if (Math.floor(c.k)!==was) {
-    if (said && was%9===0 && !c.margin) babble(VOICE[c.n.id]||300,1);
+    if (said && was%9===0 && !c.margin && !sceneVoice()?.speaking?.()) babble(VOICE[c.n.id]||300,1);
     cineShow();
   } else if (said && c.left<=0 && c.k>=tx.length) cineShow();
 }
@@ -12672,7 +12682,7 @@ CV = initConvo({ instant: () => SET.instant, tale: () => inTale(), role: n => tr
   busyFight: () => BRAWL.gang, fight: c => { const w = c.w; if (!w) return; const ok = BRAWL.pick(w.x * T, w.z * T, c.who.name, w.look, c.who.ak === 'punk'); if (ok) { w.hide = 1; w.talk = 0; setTimeout(() => { w.hide = 0; }, 120000); } } });
 document.body.insertAdjacentHTML('beforeend', '<div id="styleBox" aria-hidden="true"><b></b><small>HITS</small><i></i></div><div id="skateBox" aria-hidden="true"><b></b><small></small><i></i></div>');
 hudNodes.styleBox = document.getElementById('styleBox');
-CUTS = initCuts({ settings: SET, P, $, sfx, babble: v => babble(v, 1),
+CUTS = initCuts({ settings: SET, P, $, sfx, babble: v => sceneVoice()?.speaking() || babble(v, 1),
   // A personal journey name belongs to the selected hero. A party
   // swap should still introduce the other character in their own voice.
   heroName: () => inTale()&&P.name&&+P.look.avatar===+journey.avatar ?
@@ -15060,7 +15070,7 @@ function playShoreReply(b,c){
   },b.age,'child','shoreReply');
 }
 function finishRideScene(b){
-  CH.rideEnding=0;
+  CH.rideEnding=0;CH.rideClip=null;
   document.querySelector('#subs .rideHome')?.remove();
   const lesson=earlyTrail(P.stats.lostForest);
   if(lesson){
@@ -15130,7 +15140,7 @@ function childEnter(resuming = false, atLandmark = false){
   CH.voice?.preload(b);
   document.body.classList.toggle('quietHud',!!b&&c.beat<CH3_AT);document.body.classList.toggle('griefDawn',!!b?.graves); /* a child catching crickets and a man carrying a baby have no health to watch: chapters one and two keep the corner clear */
   if(!b){childFinish();return}
-  CH.rideEnding=0;
+  CH.rideEnding=0;CH.rideClip=null;
   const knownReply=resuming&&b.key&&Object.hasOwn(b.reply||{},c.said?.[b.key]);
   let part=knownReply?'answerReply':resuming&&c.dialogue?.beat===c.beat&&c.dialogue.part;
   if(knownReply&&c.dialogue?.beat===c.beat&&c.dialogue.part==='nightTale')part='nightTale';
@@ -15522,7 +15532,7 @@ function childUse(handsDone){
     CH.hush=CH.earlyHush?.8:1.5;
     CH.hx=P.x;CH.hy=P.y;
     releaseControls();hunterCut(true);sfx('rustle');
-    chat('Elias',CH.earlyHush?'There. I’ve got the bell.':HUSH_LINES[CH.hushN++%HUSH_LINES.length]);
+    chat('Elias',CH.earlyHush?'There. I’ve got the bell.':HUSH_LINES[CH.hushN++%HUSH_LINES.length],'bark');
     renderUsePrompt();return;
   }
   if(b.hunter){ /* throw the bell's voice into the trees, away from the road and behind the hunter */
@@ -15611,14 +15621,14 @@ function childUse(handsDone){
     if(home)ride(false);
     if(b.homeTrail&&index===1)CH.heel={id:'stamp',t:0};
     const words=b.homeTrail&&index===1?bridgeMemory(f,p[2]):b.homeTrail&&index===2&&!handsDone?bannerMemory(c,p[2]):p[2];
-    chat(b.who===0?'':b.who||'Elias',words,home?'rideHome':b.who==='You'?'me':b.who===0?'sys':'');
+    const clip=chat(b.who===0?'':b.who||'Elias',words,home?'rideHome':b.who==='You'?'me':b.who===0?'sys':'');
     const fa=b.faceAt?.[index];
     if(fa){P.angle=Math.atan2(fa[1]*T-P.y,fa[0]*T-P.x);P.face=faceAngle(P.angle);camRecentre()}
     c.i=index+1;delete c.o;CH.fled=0;CH.alert=0;
     if(c.i>=b.pts.length){
       sfx('quest');
       if(b.ride&&b.lines){
-        CH.rideEnding=2.6;
+        CH.rideEnding=2.6;CH.rideClip=clip;
         if(earlyTrail(f)){releaseControls();hunterCut(true)}
         save(true);renderUsePrompt();
       }
@@ -16299,6 +16309,7 @@ function childTick(dt){
   }
   if(CH.deed){repairTick(b,dt);return}
   if(CH.rideEnding&&b.ride){
+    if(CH.rideEnding<=dt&&CH.rideClip?.live)return;
     CH.rideEnding=Math.max(0,CH.rideEnding-dt);
     if(!CH.rideEnding)finishRideScene(b);
     return;
@@ -16357,7 +16368,7 @@ function childTick(dt){
       if(!k.counted&&k.answered&&k.t>=(!k.interactive?2.75:k.rel?4.41:3.46)){
         k.counted=true;
         const i=c.i||0;
-        chat('You',b.pts[i][2],'me');
+        k.clip=chat('You',b.pts[i][2],'me');
         if(k.freed)c.freed=k.freed;
         c.i=i+1;delete c.jarReady;delete c.o;delete c.jumps;
         CH.fled=CH.alert=CH.hush=CH.listen=CH.notes=CH.bugT=0;
@@ -16373,6 +16384,8 @@ function childTick(dt){
         cue(5,4.35,()=>sfx('rustle'));
         if(!k.injured)cue(6,4.75,()=>sfx('jarReply'));
       }
+      // Let the last catch finish speaking before the naming choices open.
+      if(k.t>=k.dur&&c.i>=b.pts.length&&k.clip?.live){k.t=k.dur;return}
       if(k.t>=k.dur){dropJar();if(c.i>=b.pts.length){sfx('quest');nameCricket(c)}else{renderQuest();renderUsePrompt()}}
     }else
     if(g){
@@ -16429,7 +16442,8 @@ function childTick(dt){
     // Elias only warns us while the figure is still at the banners.
     if(b.watcher&&!CH.watch&&CH.sayI===1)CH.sayI++;
     const n=b.say[CH.sayI];
-    if(n&&CH.t>=n[0]){
+    // The next timed line waits while the last one is still being said.
+    if(n&&CH.t>=n[0]&&!CH.voice?.busy?.()){
       if(b.mid==='mark'){
         const c=P.stats.lostForest.child;
         const line=postCall(c,P.x/T,P.y/T,n[1]);
@@ -16451,9 +16465,9 @@ function childTick(dt){
     catchingUp=pace==='catch';
     CH.barkT=(CH.barkT||0)-dt;
     const ahead=left>1.5&&Math.hypot(CH.elTo.x-P.x/T,CH.elTo.y-P.y/T)<left-2.4;
-    if(CH.barkT<=0&&pace!=='there'&&Math.hypot(P.x/T-b.to[0],P.y/T-b.to[1])>=b.r){
-      if(CH.wait){const L=gap>11?LANTERN_FAR:LANTERN_WAIT;chat('Elias',L[(CH.barkI=(CH.barkI||0)+1)%L.length]);CH.barkT=gap>11?8:11}
-      else if(ahead){chat('Elias',LANTERN_AHEAD[(CH.barkI=(CH.barkI||0)+1)%LANTERN_AHEAD.length]);CH.barkT=14}
+    if(CH.barkT<=0&&!CH.voice?.speaking?.()&&pace!=='there'&&Math.hypot(P.x/T-b.to[0],P.y/T-b.to[1])>=b.r){
+      if(CH.wait){const L=gap>11?LANTERN_FAR:LANTERN_WAIT;chat('Elias',L[(CH.barkI=(CH.barkI||0)+1)%L.length],'bark');CH.barkT=gap>11?8:11}
+      else if(ahead){chat('Elias',LANTERN_AHEAD[(CH.barkI=(CH.barkI||0)+1)%LANTERN_AHEAD.length],'bark');CH.barkT=14}
     }
     const dark=elHold?Math.max(0,Math.min(1,(gap-4)/7)):0;
     if(Math.abs(dark-(CH.dark||0))>.04||(!dark&&CH.dark)){CH.dark=dark;lanternDark(dark)}

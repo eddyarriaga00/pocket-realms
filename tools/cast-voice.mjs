@@ -196,6 +196,18 @@ for(let id=1;id<=6;id++){
   // Exercise every distinct page with synthetic buffers, using real speaker
   // labels and the actual split points in the game. No audio is shipped here.
   const all=inventory.filter(row=>row.route==='quest-cinematic');
+  for(const row of inventory.filter(row=>row.segment==='quest chapters')){
+    if(row.speaker==='You')assert.equal(Object.keys(row.heroFiles||{}).length,6,row.text);
+    else assert(row.recorded,row.text);
+  }
+  const meadow=inventory.filter(r=>r.speaker==='You'&&r.route==='subtitle'&&
+    ['landmark','repaired bridge','banner tuck','banner loose'].includes(r.branch));
+  assert.equal(meadow.length,11);
+  for(const row of meadow)assert.equal(Object.keys(row.heroFiles||{}).length,6,row.text);
+  for(const branch of ['LANTERN_WAIT','LANTERN_FAR','LANTERN_AHEAD']){
+    const calls=inventory.filter(r=>r.branch===branch);
+    assert(calls.length>=3&&calls.every(r=>r.recorded),branch);
+  }
   assert(!all.some(row=>/launch coat|city lights|undefined/.test(row.text)));
   const {termChapters}=await import('../js/eclipse/term.js');
   const cinePages=new Function('return '+game.match(/function cinePages\(t\) \{[\s\S]*?\n\}/)[0])();

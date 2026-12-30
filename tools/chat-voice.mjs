@@ -1,0 +1,176 @@
+// node tools/chat-voice.mjs — HUD subtitles through the game's own chat() and lantern walk.
+// Synthetic clips only.
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createVoice} from '../js/eclipse/voice.js';
+import {fakeFrames,pass} from './read-time.mjs';
+
+fakeFrames();
+globalThis.document={hidden:false};
+const tick=async()=>{for(let i=0;i<8;i++)await null};
+const game=readFileSync(new URL('../js/game.js',import.meta.url),'utf8');
+const cut=(from,to)=>{const at=game.indexOf(from);assert(at>=0,from);const end=game.indexOf(to,at);assert(end>at,to);return game.slice(at,end)};
+const list=name=>new Function('return '+game.match(new RegExp('const '+name+'=(\\[.*\\]);'))[1])();
+const WAIT=list('LANTERN_WAIT'),FAR=list('LANTERN_FAR'),AHEAD=list('LANTERN_AHEAD');
+const HOME='Mind the roots. Come up beside me.';
+assert(WAIT.includes(HOME));
+
+const cues={};
+[...WAIT,...FAR,...AHEAD].forEach((text,i)=>cues['bark_'+i]={speaker:'Elias',text});
+Object.assign(cues,{story:{speaker:'Elias',text:'Listen.'},other:{speaker:'Elias',text:'Now run.'},
+  hunt:{speaker:'Elias',text:'This way.'}});
+
+function rig(){
+  const sources=[],urls=[],timers=[],rows=[];
+  const ctx={state:'running',resume:()=>Promise.resolve(),get currentTime(){return performance.now()/1000},
+    decodeAudioData:async()=>({duration:60,sampleRate:1000,getChannelData:()=>new Float32Array(1000)}),
+    createBufferSource(){const s={connect(){},disconnect(){},start(){},stop(){s.stopped=true}};sources.push(s);return s}};
+  const r={sources,urls,rows,timers,on:true,scene:false};
+  r.voice=createVoice(()=>r.on?{ctx,bus:{}}:null,async url=>{
+    urls.push(url.pathname.split('/').pop());return {ok:true,arrayBuffer:async()=>null};
+  },{cues});
+  const element=()=>{
+    const parts={},row={className:'',dataset:{},isConnected:false,
+      set innerHTML(html){},querySelector:s=>parts[s]??={textContent:''},
+      classList:{add(){},remove(){},contains:c=>row.className.split(' ').includes(c)},
+      remove(){const i=rows.indexOf(row);if(i>=0)rows.splice(i,1);row.isConnected=false}};
+    return row;
+  };
+  const subs={style:{},get children(){return rows},get lastChild(){return rows.at(-1)},get firstChild(){return rows[0]},
+    appendChild(row){rows.push(row);row.isConnected=true},
+    querySelector:s=>rows.find(row=>row.classList.contains(s.slice(1)))||null};
+  const document={createElement:element,getElementById:()=>null,body:{classList:{contains:()=>r.scene}}};
+  const chat=new Function('cls','P','exploringEclipse','document','$','sceneVoice','SET','requestAnimationFrame',
+    'afterTrailDelay','setTimeout','chatLog','renderHist','gameHeight','UIZ',
+    cut('function chat(name, msg','// chat history')+'return chat')
+    (null,{stats:{}},()=>false,document,s=>s==='#subs'?subs:s==='#chatbar'?{classList:{contains:()=>false}}:null,
+      ()=>r.voice.scope(),{},()=>{},fn=>timers.push(fn),()=>{},[],()=>{},800,1);
+  r.chat=chat;
+  r.run=async(seconds=.2)=>{await tick();pass(seconds)};
+  r.dismiss=()=>{for(const fn of timers.splice(0))fn()};
+  r.end=async()=>{sources.at(-1).onended();await r.run()};
+  return r;
+}
+
+// Every lantern line plays from the plain chat() call, once per line shown.
+for(const text of [...WAIT,...FAR,...AHEAD]){
+  const r=rig();r.chat('Elias',text,'bark');await r.run();
+  assert.equal(r.sources.length,1,text);
+}
+// Notices, social chat, typed words, unnamed narration, scenes and unrecorded lines stay silent.
+let r=rig();
+for(const [who,cls,voice] of [['Elias','sys'],['Elias','wh'],['Elias','party me'],['Elias','crew'],['Elias','me',false],['','']])
+  r.chat(who,HOME,cls,voice);
+r.scene=true;r.chat('Elias',HOME);r.scene=false;
+r.chat('Elias','Only written.');r.chat('Leo',HOME);
+await r.run();assert.equal(r.sources.length,0);assert.deepEqual(r.urls,[]);
+r.chat('Elias','This way.','sys huntLine');await r.run();assert.equal(r.sources.length,1);
+
+// The row outlives its timer and later notices until the recording ends; repeats do nothing.
+r=rig();r.chat('Elias',HOME,'bark');await r.run();
+const row=r.rows[0];
+r.chat('Elias',HOME,'bark');r.chat('','Found a stick.','sys');r.chat('','Found a stone.','sys');r.chat('Elias',HOME,'bark');
+await r.run();
+assert(row.isConnected&&!r.sources[0].stopped);assert.equal(r.sources.length,1);assert.equal(r.rows.length,2);
+r.dismiss();assert(row.isConnected);
+await r.end();r.dismiss();assert(!r.voice.scope().speaking());
+
+// A recorded line takes over from a bark; a bark never takes over from anything.
+r=rig();r.chat('Elias',HOME,'bark');await r.run();
+r.chat('Elias','Listen.');await r.run();
+assert(r.sources[0].stopped&&!r.sources[1].stopped);assert(r.voice.busy());
+r.chat('Elias',FAR[0],'bark');r.chat('Elias','Now run.');await r.run();
+assert.equal(r.sources.length,2);assert(!r.sources[1].stopped);
+// An unrecorded line does not cut a bark off.
+r=rig();r.chat('Elias',HOME,'bark');await r.run();
+r.chat('Elias','Only written.');await r.run();assert(!r.sources[0].stopped);
+// A removed row frees the voice at once, before its next frame.
+r.rows.find(x=>x.clip?.live).remove();
+r.chat('Elias',FAR[0],'bark');await r.run();
+assert(r.sources[0].stopped);assert.equal(r.sources.length,2);
+// A scene page takes the voice, and the old subtitle's frame cannot stop it.
+r=rig();r.chat('Elias',HOME,'bark');await r.run();
+const page=r.voice.play('Elias','Listen.');await r.run();page.held();r.rows[0].remove();await r.run();
+assert(r.sources[0].stopped&&!r.sources[1].stopped);
+// Mute leaves the text on its normal timer.
+r=rig();r.on=false;r.chat('Elias',HOME,'bark');await r.run();
+assert.equal(r.sources.length,0);assert.equal(r.rows.length,1);r.dismiss();
+
+// The walk home holds its next bark while a line is being said.
+const walk=new Function('CH','P','T','b','dt','chat','lanternPace','lanternDark','LANTERN_WAIT','LANTERN_FAR','LANTERN_AHEAD',
+  'let elHold,catchingUp;'+cut('  if(b.lantern&&CH.el&&CH.elTo&&!CH.sat){','  /* Elias walks to a mark'));
+let speaking=true;
+const said=[],CH={el:{x:0,y:0},elTo:{x:20,y:0},voice:{speaking:()=>speaking},barkI:2};
+const step=()=>walk(CH,{x:5,y:0},1,{lantern:true,to:[20,0],r:2},.1,(...a)=>said.push(a),()=>'wait',()=>{},WAIT,FAR,AHEAD);
+step();assert.deepEqual(said,[]);
+speaking=false;step();step();
+assert.deepEqual(said,[['Elias',HOME,'bark']]);
+// A notice leaves a speaking passer alone; a story line takes its place.
+r=rig();r.chat('Elias',HOME,'passer');await r.run();
+r.chat('','Found a stick.','sys');await r.run();assert(!r.sources[0].stopped);
+r.rows.pop().remove();
+r.chat('Elias','Listen.');await r.run();
+assert(r.sources[0].stopped&&!r.sources[1].stopped);assert.equal(r.rows.length,1);
+// A repeated sill call keeps its row and recording.
+r=rig();r.chat('Elias','Now run.','sillCall');await r.run();
+const sill=r.rows[0];
+r.chat('Elias','Now run.','sillCall');await r.run();
+assert.equal(r.rows[0],sill);assert.equal(r.sources.length,1);assert(!r.sources[0].stopped);
+
+// Hush lines, job chatter and patrol contacts never hold up a story line.
+const HUSH=list('HUSH_LINES');
+HUSH.forEach((text,i)=>cues['hush_'+i]={speaker:'Elias',text});
+r=rig();
+new Function('chat','CH','HUSH_LINES',game.match(/chat\('Elias',CH\.earlyHush.*?;/)[0])(r.chat,{hushN:0},HUSH);
+await r.run();assert.equal(r.sources.length,1);
+r.chat('Elias','Listen.');await r.run();assert(r.sources[0].stopped&&!r.sources[1].stopped);
+const work=readFileSync(new URL('../js/work.js',import.meta.url),'utf8');
+r=rig();
+new Function('api',work.match(/const chat = .*;/)[0]+'return chat')({chat:r.chat})('Elias',HOME);
+await r.run();r.chat('Elias','Listen.');await r.run();assert(r.sources[0].stopped&&!r.sources[1].stopped);
+const watch=readFileSync(new URL('../js/watch.js',import.meta.url),'utf8');
+assert.equal(watch.match(/chat\(contact\.name,.*?,'bark'\);/g).length,2);
+
+// Typing and cutscene blips stay quiet over a recording.
+r=rig();let blips=0;
+const cutBlip=new Function('sceneVoice','babble','return '+game.match(/babble: (v => sceneVoice.*?),\n/)[1])(()=>r.voice.scope(),()=>blips++);
+const typing=new Function('said','was','c','sceneVoice','babble','VOICE',game.match(/if \(said && was%9===0.*;/)[0]);
+const blip=()=>{cutBlip(1);typing(true,9,{n:{}},()=>r.voice.scope(),()=>blips++,{})};
+r.chat('Elias',HOME,'bark');await r.run();blip();assert.equal(blips,0);
+await r.end();blip();assert.equal(blips,2);
+
+// A timed line waits for a story recording, not for a bark, and is said once.
+const timed=new Function('CH','b','chat','P','T','postCall',cut('    const n=b.say[CH.sayI];','\n  }\n  if(CH.par)'));
+r=rig();
+const timedState={t:10,sayI:0,voice:r.voice.scope()},beat={say:[[1,'Now run.']]};
+const advance=()=>timed(timedState,beat,r.chat);
+r.chat('Elias','Listen.');await r.run();advance();assert.equal(timedState.sayI,0);
+await r.end();advance();await r.run();assert.equal(timedState.sayI,1);assert.equal(r.sources.length,2);
+advance();assert.equal(r.rows.filter(row=>row.dataset.k==='Elias|Now run.').length,1);
+r=rig();r.chat('Elias',HOME,'bark');await r.run();
+Object.assign(timedState,{sayI:0,voice:r.voice.scope()});advance();await r.run();
+assert.equal(timedState.sayI,1);assert(r.sources[0].stopped&&!r.sources[1].stopped);
+// A slow final line finishes before opening the rail scene or naming screen.
+// Muting mid-line releases the same gate, and earlier catches allow movement.
+const ride=new Function('CH','b','dt','finishRideScene',cut('  if(CH.rideEnding&&b.ride){','  if(CH.sat&&b.sit)'));
+const jar=new Function('k','c','b','dropJar','sfx','nameCricket','renderQuest','renderUsePrompt',
+  cut('      if(k.t>=k.dur&&c.i>=b.pts.length','\n    }else'));
+for(const mute of [true,false]){
+  const a=rig();
+  const clip=a.chat('Elias','Listen.','rideHome');
+  await a.run();
+  const ch={rideEnding:.01,rideClip:clip},k={t:5.2,dur:5.1,clip};
+  let named=0,finished=0,dropped=0;
+  const step=(i=3)=>{
+    ride(ch,{ride:true},.02,()=>finished++);
+    jar(k,{i},{pts:[1,2,3]},()=>dropped++,()=>{},()=>named++,()=>{},()=>{});
+  };
+  step();
+  assert.deepEqual([named,finished,dropped],[0,0,0]);
+  step(1);
+  assert.deepEqual([named,finished,dropped],[0,0,1]);
+  if(mute){a.on=false;await a.run()}else await a.end();
+  step();
+  assert.deepEqual([named,finished,dropped],[1,1,2]);
+}
+console.log('HUD subtitles play exact recordings, keep their row, and give way to story lines');

@@ -1,7 +1,9 @@
 // Work and the GPS: shifts you pick up on your phone (courier, taxi, ramen runs, street patrol), every stop marked on the map,
 // and turn-by-turn directions along Aozora's streets. Pay grows with your rank in each job.
 export function initWork(api) {
-  const { P, $, esc, sfx, toast, banner, chat, give, gainXP, addGp, save, cash, T, city, spot, setMark, markOf, routeInfo, inCar, carSpeed, crashes, npcAt, phoneBadge, SOC } = api;
+  const { P, $, esc, sfx, toast, banner, give, gainXP, addGp, save, cash, T, city, spot, setMark, markOf, routeInfo, inCar, carSpeed, crashes, npcAt, phoneBadge, SOC } = api;
+  // Job chatter gives way to story lines.
+  const chat = (name, msg) => api.chat(name, msg, 'bark');
 
   const JOBS = {
     courier: { name: 'Courier', ic: '📦', col: '#4f9dff', stops: 3, pay: 12, xp: 18, blurb: 'Collect parcels from shops and drop them across town. On foot, or faster by car.' },

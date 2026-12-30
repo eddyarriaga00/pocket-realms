@@ -7,7 +7,8 @@ globalThis.window??=globalThis;
 globalThis.matchMedia??=()=>({matches:false,addEventListener(){}});
 
 const {lineSeconds}=await import('../js/line-time.js');
-const {CHILD,homecoming,lastEvening,cricketGreeting,supperPages}=await import('../js/eclipse/childhood.js');
+const {bridgeMemory}=await import('../js/eclipse/reedbank.js');
+const {CHILD,bannerMemory,homecoming,lastEvening,cricketGreeting,supperPages}=await import('../js/eclipse/childhood.js');
 const {trail}=await import('../js/eclipse/forest.js');
 const {lampLines}=await import('../js/eclipse/prologue.js');
 const {voices}=await import('../js/eclipse/voices.js');
@@ -56,7 +57,7 @@ function add({segment,chapter,scene,branch='main',speaker,text,route,files,sourc
   const key=[segment,scene,branch,speaker,text,route,source].join('\n');
   if(seen.has(key))return;
   seen.add(key);
-  routed??=['story-page','quest-cinematic','talk-panel','lecture','talk'].includes(route)||route==='prop-shot'&&!!speaker&&text.includes('“');
+  routed??=(route==='subtitle'&&speech&&!!speaker)||['story-page','quest-cinematic','talk-panel','lecture','talk'].includes(route)||route==='prop-shot'&&!!speaker&&text.includes('“');
   const elias=voiceName(speaker,text);
   rows.push({segment,chapter,scene,branch,speaker,kind:kindOf(speaker,text,speech),dynamic,text,route,routed,readingSeconds:+lineSeconds(text).toFixed(2),
     ...(speaker==='You'?{avatars:[1,2,3,4,5,6]}:{}),
@@ -87,9 +88,16 @@ CHILD.forEach((b,i)=>{
   b.shore?.lines.forEach(r=>page(r,'shore'));
   for(const [k,r] of Object.entries(b.shore?.reply||{}))page(r,'shore choice: '+k);
   for(const [k,r] of Object.entries(b.reply||{}))page(r,'choice: '+k);
-  for(const [at,text,who] of b.say||[])add({...base,branch:'walking at '+at+'s',speaker:who||'Elias',text,route:'subtitle',speech:true,routed:b.mid!=='mark'});
+  for(const [at,text,who] of b.say||[])add({...base,branch:'walking at '+at+'s',speaker:who||'Elias',text,route:'subtitle',speech:true});
   for(const l of b.look||[])add({...base,branch:'optional look: '+l[2],speaker:l[4]?l[2]:'',text:l[3],route:l[4]?'story-page':'subtitle'});
-  for(const [,,text] of b.pts||[])add({...base,branch:'landmark',speaker:b.graves?'First light':typeof b.who==='string'?b.who:'',text,route:b.graves?'story-page':'subtitle'});
+  for(const [,,text] of b.pts||[])add({...base,branch:'landmark',speech:b.who==='Elias'||b.who==='You',speaker:b.graves?'First light':typeof b.who==='string'?b.who:'',text,route:b.graves?'story-page':'subtitle'});
+  if(b.homeTrail){
+    const landmark=(branch,text,files)=>add({...base,branch,speaker:'You',text,files,route:'subtitle',speech:true});
+    for(const flags of [{cutterCrossed:true},{boundAge:7},{}])
+      landmark('repaired bridge',bridgeMemory({boardBound:true,...flags},b.pts[1][2]),['js/eclipse/reedbank.js']);
+    for(const banner of ['loose','tuck'])
+      landmark('banner '+banner,bannerMemory({said:{banner}},b.pts[2][2]),CH_FILES);
+  }
   for(const [,text] of b.legs||[])add({...base,branch:'ride leg',speaker:'Elias',text,route:'subtitle',speech:true});
   if(b.after)add({...base,branch:'after the task',speaker:'Elias',text:b.after,route:'subtitle',speech:true});
   if(b.call)add({...base,branch:'call',speaker:'Elias',text:b.call,route:'subtitle',speech:true});
@@ -105,6 +113,18 @@ CHILD.forEach((b,i)=>{
       page(supperPages(b.lines,b.age,said)[0],'supper: '+Object.keys(said).join(' + '),{dynamic:true,files:CH_FILES});
   }
 });
+// Walking calls outside the timed script depend on the gap to Elias.
+const gameSource=read('js/game.js');
+const walking={segment:'childhood',chapter:1,speaker:'Elias',route:'subtitle',files:['js/game.js'],speech:true};
+for(const group of ['LANTERN_WAIT','LANTERN_FAR','LANTERN_AHEAD','HUSH_LINES']){
+  const literal=gameSource.split('const '+group+'=[')[1]?.split('];')[0];
+  if(!literal)throw Error('Missing call group '+group);
+  for(const match of literal.matchAll(/'([^']+)'/g))
+    add({...walking,scene:group==='HUSH_LINES'?'Hush':'Walk with Elias',branch:group,text:match[1]});
+}
+const wave=gameSource.match(/keptJar\?'([^']+)':'([^']+)'/);
+if(!wave)throw Error('Missing call to the post');
+for (const text of wave.slice(1))add({...walking,scene:'The red post',branch:'jar',text});
 for(const tin of ['tin','mother',undefined]){
   const e=lastEvening({said:{tin}});
   for(const [branch,r] of [...e.lines.map(r=>['last evening',r]),...Object.entries(e.reply).map(([k,r])=>['choice: '+k,r]),['last page',e.last]])
@@ -318,6 +338,23 @@ for(const [path,speakers] of [['js/eclipse/childhood.js',{notch:'Elias',tinder:'
 /* ---------- quest chapters 1 to 6 (Eclipse calls them Aetheris lessons) ---------- */
 const game=read('js/game.js');
 const cinePages=new Function('return '+game.match(/function cinePages\(t\) \{[\s\S]*?\n\}/)[0])();
+// Pre-college campaign saves have their own version of Ilsa’s register.
+const register={};
+const arrival=new Function('questById','return '+game.match(/function applyForestArrival\(f\)\{[\s\S]*?\n\}/)[0])(new Map([['s1',register]]));
+const returningPages=new Set();
+for(const rescue of ['bridge','straps',undefined]){
+  arrival({campaign:true,done:true,rescue});
+  for(const part of ['offer','wait','done']){
+    const pages=part==='wait'?[register.wait]:cinePages(register[part]);
+    for(const [i,text] of pages.entries()){
+      if(returningPages.has(text))continue;
+      returningPages.add(text);
+      add({segment:'quest chapters',chapter:1,scene:'Returning · '+register.title,
+      branch:(part==='done'?'completion':part)+' page '+(i+1),speaker:'Ilsa',text,route:part==='wait'?'talk-panel':'quest-cinematic',
+      files:['js/game.js'],speech:true});
+    }
+  }
+}
 const NAMES=Object.fromEntries([...game.matchAll(/^    \{ id: '(\w+)', (?:shop: \{[^}]+\}, )?name: '([^']+)', role:/gm)].map(([,id,name])=>[id,name]));
 // The quest array supplies the contacts, but applyForestArrival replaces its
 // dialogue. Read the same pages a returning student gets, including the
@@ -413,7 +450,7 @@ const out={
     'ages 12-18':'No title cards; story steps 0-21',
     'quest chapters':'Chapters 1-6 (shown as Aetheris lessons in Eclipse). Chapter 7 starts at quest s7 and is excluded.'},
   routed:'Supported path for matching text. Only recorded and heroFiles identify available audio. Inline candidates need manual checks.',
-  otherPaths:['Incidental chat outside timed childhood dialogue','Cup, flint and jar prompts (game sheets)','Trade offers',
+  otherPaths:['Unlisted incidental dialogue beyond the lantern, post and hush calls','Cup, flint and jar prompts (game sheets)','Trade offers',
     'Keeper, road, visit and lodging books','Passer-by remarks','Chapter 7 onward quests and The Long Dive prologue cutscenes'],
   counts:{segment:count('segment'),kind:count('kind'),route:count('route')},
   lines:rows

@@ -31,7 +31,9 @@ async function check(){
   };
  });
  await p.tap('button',{timeout:5000});await p.waitForFunction(()=>a.state==='running');
- const keys=await p.evaluate(()=>Object.keys(takes));
+ const available=await p.evaluate(()=>Object.keys(takes));
+ const keys=process.argv.length>2?process.argv.slice(2):available;
+ for(const key of keys)assert(available.includes(key),key);
  assert(keys.length>6,'Must exceed the decoded buffer cache');
  for(const offline of [false,true]){
    if(offline){

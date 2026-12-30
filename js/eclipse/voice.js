@@ -244,7 +244,7 @@ export function createVoice(output, load = fetchVoice,
       }
       return !done;
     }
-    current = {held, stop, motion, get time() {
+    current = {held, stop, motion, get live() { return !done; }, get time() {
       if (done && !complete) return null;
       return source ? Math.min(ctx.currentTime - started, entry.buffer.duration) : 0;
     }};
@@ -262,13 +262,17 @@ export function createVoice(output, load = fetchVoice,
     if (out) for (const name of wanted) request(name, out.ctx);
   }
 
-  const later = {play: (speaker, text, caption, heading) => play(speaker, text, caption, false, heading)};
   // A passing subtitle must never cut off a story page or keep talking after
   // the text leaves the screen. No frame loop for unrecorded or muted lines.
-  function subtitle(speaker, text, row) {
-    if (current || !row?.isConnected) return;
-    const clip = later.play(speaker, text);
+  // Ambient barks give way to a recorded line; everything else waits as text.
+  function subtitle(speaker, text, row, ambient = false) {
+    if (!row?.isConnected || !find(speaker, text, false)) return;
+    // A removed row's clip may not have had its frame to stop yet.
+    if (current && !(current.row && !current.row.isConnected) && !(current.ambient && !ambient)) return;
+    const clip = play(speaker, text, null, false);
     if (!clip) return;
+    clip.row = row;
+    clip.ambient = ambient;
     requestAnimationFrame(function frame() {
       if (current !== clip) return;
       if (!row.isConnected) return clip.stop();
@@ -276,7 +280,9 @@ export function createVoice(output, load = fetchVoice,
     });
     return clip;
   }
-  const api = {play: (speaker, text, caption, heading) => play(speaker, text, caption, true, heading),
-    motion: () => current?.motion(), preload, subtitle, scope: beat => opening(beat) ? api : later};
+  const status = {subtitle, speaking: () => !!current, busy: () => !!current && !current.ambient};
+  const later = {...status, play: (speaker, text, caption, heading) => play(speaker, text, caption, false, heading)};
+  const api = {...status, play: (speaker, text, caption, heading) => play(speaker, text, caption, true, heading),
+    motion: () => current?.motion(), preload, scope: beat => opening(beat) ? api : later};
   return api;
 }
