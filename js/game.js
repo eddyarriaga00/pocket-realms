@@ -3889,6 +3889,8 @@ function chatNeighbor(){
 async function chatWith(name,greeting){
   const f=P.stats.lostForest;
   if(!f?.campaign||keeperOpen||paused||P.dead)return;
+  document.querySelector('#subs .passer')?.remove();
+  r3?.spokeToTraveler?.(name);
   releaseControls();keeperOpen=true;paused=true;
   const end=()=>{
     keeperOpen=false;releaseControls();paused=overlayOpen();resetTiming();
@@ -7655,6 +7657,7 @@ function watchPractice(n){
 }
 function openTalk(n, trade = false) {
   if (!n) return;
+  document.querySelector('#subs .passer')?.remove();
   if (talkNpc) closeTalk();
   sideTab = false; reply = false;
   $('#talk').scrollTop = 0;
@@ -8115,11 +8118,11 @@ function npcMove(dt) { // a daily routine: by day each one potters about their o
     if (n.party) { n.moving = false; return; } // at your house party
     if(n.post){
       const shelter=raid?.watch?.id===n.id&&raid.watch.warned;
-      workStep(n,clock,dt,talkNpc===n||(!shelter&&dist(n,P)<32),clearPost,shelter);
+      workStep(n,clock,dt,talkNpc===n||(!shelter&&(n.waving||dist(n,P)<32)),clearPost,shelter);
       return;
     }
     n.hx ??= n.x; n.hy ??= n.y; n.wt = (n.wt ?? rand(2, 6)) - dt;
-    const near = dist(n, P) < 44 || talkNpc === n;
+    const near = dist(n, P) < 44 || talkNpc === n || n.waving;
     if (near) { n.moving = false; return; }
     if (n.wt <= 0 || !n.goal) {
       n.wt = rand(5, 11);
@@ -8137,6 +8140,9 @@ function npcMove(dt) { // a daily routine: by day each one potters about their o
 }
 function npcTick() { // camp folk turn to face you; an open talk closes when you walk off
   for (const n of npcs) { const d = dist(n, P); if (d < 60) n.face = faceAngle(Math.atan2(P.y - n.y, P.x - n.x)); else if (!n.post && !n.moving && !clock.night) n.face = 'down'; }
+  const aside=subtitles.lastElementChild;
+  if(aside?.classList.contains('passer')&&(G3.indoor||P.dead||
+      Math.hypot(P.x-aside.originX,P.y-aside.originY)>7*T))aside.remove();
   if (talkNpc) { if (P.dead || (dist(talkNpc,P)>50 && (!greetingOrigin||dist(greetingOrigin,P)>16))) closeTalk(); else renderTalk(); }
 }
 /* ---------- the job board: three short jobs by the shrine, never two of a kind. Finish one, claim it at the board, a new one goes up ---------- */
@@ -10588,7 +10594,8 @@ function draw() {
   if (pet && (P.stats.petNames || {})[pet.kind]) { const [x, y] = toS(pet.x, pet.y, 16); label(x, y, petName(pet.kind), '#cfe0f2', 9); }
   if(started)drawLoot(ux,toS,inView);
   const seen3 = e => { const c = r3 && r3.chars && r3.chars.get(e); return !r3?.chars || !!c?.ch.root.visible; }; /* no name floating over someone whose body is not on screen yet */
-  if (started && !photoOn && !cine && !P.dead && !boss && !duel && !busyUi() && !bannerOn && (!P.car || P.car.hornTime>0) && !(P.sayT > 0))
+  if (started && !photoOn && !cine && !P.dead && !boss && !duel && !busyUi() && !bannerOn && (!P.car || P.car.hornTime>0) && !(P.sayT > 0)
+      && (!inTale()||(SET.chatter&&!subtitles.childElementCount&&!talkNpc)))
     drawThoughts({ P, T, ux, DPR, occupiedTags, tagBlocked, npcs, walkers: r3?.walkers?.(), seen3, inView, toS, hudZone, time, clock, wanted: WANTED.stars });
   if (started) for (const b of bots) if ((b.sayT>0||duel?.bot===b) && inView(b.x, b.y) && seen3(b)) { const [x, y] = toS(b.x, b.y, 22); if (duel && duel.bot === b) { const w = 30 * DPR, h = 3 * DPR, by = y + 4 * DPR; ux.fillStyle = '#0a1220'; ux.fillRect(x - w / 2 - DPR, by - DPR, w + 2 * DPR, h + 2 * DPR); ux.fillStyle = '#48f5d6'; ux.fillRect(x - w / 2, by, w * Math.max(0, duel.hp / duel.max), h); } if (b.sayT > 0) bubble(x, y - 13 * DPR, b.say); }
   for (const [, p] of net.peers) { if (!(p.sayT>0) || !inView(p.rx, p.ry)) continue; const [x, y] = toS(p.rx, p.ry, 22); bubble(x, y - 13 * DPR, p.say); }
@@ -17209,11 +17216,20 @@ const G3 = {
     const remembered=familiarGreeting(name,P.stats,turn);
     const news=roadGreeting(name,P.stats,clock,line,turn);
     const district=charter.districtFor(name);
-    const report=turn%3===0?(charter.witnessRecall(P.stats,name)?.line||rumor(P.stats,name,clock.day)):
+    // A traveler who saw a taking or heard about it never alternates a
+    // warning with a friendly salutation while the debt is outstanding.
+    const memory=charter.witnessRecall(P.stats,name);
+    const warning=memory?.fear?memory.line:hearsThreat(P.stats,name,clock.day)?rumor(P.stats,name,clock.day):'';
+    const report=turn%3===0?(memory?.line||rumor(P.stats,name,clock.day)):
       turn%3===2&&district&&P.stats.charters?.[district]?charter.report(P.stats,district,clock.day):'';
     const account=turn%3===0&&district&&watch.recollect(P.stats.lostForest?.roadWatch?.[district],name);
-    const greeting=report||account||(title&&turn%3===0?saluteLine(title,name):turn%3===1&&news!==line?news:remembered||news);
+    const greeting=warning||report||account||(title&&turn%3===0?saluteLine(title,name):turn%3===1&&news!==line?news:remembered||news);
     chat(name,greeting,'passer');
+    // Clear a passing remark after fast travel or a change of room.
+    const caption=subtitles.lastElementChild;
+    if(caption?.classList.contains('passer')){
+      caption.originX=P.x;caption.originY=P.y;
+    }
     return true;
   },
   homeCall(age){

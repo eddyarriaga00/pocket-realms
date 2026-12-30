@@ -25,6 +25,7 @@ import {wornArmour} from '../eclipse/armour.js';
 import {wildWood} from './woodland-fauna.js';
 import {redDeer} from './red-deer.js';
 import {animalFooting,cottagePets,trailLife,patrol,greetings,shyAnimal,observeStag,kilnShift,companion} from '../eclipse/trail-life.js';
+import {demeanor,attend,spoke,faceToward,familiarity,neighborLine} from '../eclipse/demeanor.js';
 import {streamOutlands} from './outlands.js';
 import {approach,surveyCaves} from '../eclipse/cave-map.js';
 import {caveView,quartz} from './cave-view.js';
@@ -3440,6 +3441,7 @@ export async function createR3D(G) {
     }
   }
   /* ---------- people ---------- */
+  const minds = new WeakMap();
   const chars = new Map(), nearPeople = api.nearPeople = []; let frame = 0, mealFit = null;
   const sleeper = createSleep();
   // Three updates world matrices before this hook, then culls the shadow
@@ -3722,7 +3724,7 @@ export async function createR3D(G) {
         else gazeAt.set(lamp.x+.456,lamp.h-.98,lamp.y-.83);
       }
     }
-    if(!gazeAt&&!hero&&c.sp<.35&&!st.still&&!st.chore&&!st.down&&!G.cut&&!G.cine&&G.P&&!G.P.dead&&!G.P.car){const hx=G.P.x/TS,hz=G.P.y/TS,away=Math.hypot(hx-x/TS,hz-y/TS);if(away>.5&&away<4.2)gazeAt=lookPoint.set(hx,gy(G.P.x,G.P.y)+1.5*PS+(G.P.jz||0)*PS,hz)}
+    if(!gazeAt&&!hero&&(c.sp<.35||st.gaze===true&&c.sp<1.3)&&st.gaze!==false&&!st.still&&(!st.chore||st.chore.work==='greet')&&!st.down&&!G.cut&&!G.cine&&G.P&&!G.P.dead&&!G.P.car){const hx=G.P.x/TS,hz=G.P.y/TS,away=Math.hypot(hx-x/TS,hz-y/TS);if(away>.5&&away<4.2)gazeAt=lookPoint.set(hx,gy(G.P.x,G.P.y)+1.5*PS+(G.P.jz||0)*PS,hz)}
     /* a landed blow holds every pose for the same beat the fight itself pauses */
     if(hero&&e.pk?.rock)c.ch.airClock=e.pk.u*14*Math.PI/3.4-dt;
     if(hero)c.ch.dressBlade?.(st.weapon==='blade'&&!st.unarmedScene?G.namedBlade:undefined);
@@ -4168,6 +4170,13 @@ export async function createR3D(G) {
   }
   const wildlife=wildWood(scene,gladeClear,(x,z)=>gy(x*TS,z*TS),
     (x,z)=>inShot(x*TS,z*TS,1.3,1));
+  // Trail Chat opens a book, without going through the camp talk target.
+  api.spokeToTraveler=name=>{
+    const entry=passers.find(e=>e.route[1]==='person'&&e.route[0]===name);
+    if(entry)attend(entry.mind||=demeanor(),G.time,0,0,true,0,false,G.gentle,true);
+  };
+  const heroBusy=()=>!!(G.indoor||G.cine||G.cut||G.talkNpc||G.photoPose||G.P.dead||G.P.car||G.P.riding||
+    G.P.pk||G.P.atkT>0||G.P.aimT>0||G.P.art||G.roadRing?.joined||G.sleep);
   function trailTraffic(P,dt,t){
     wildlife.root.visible=false;
     keeperPet=petTags.dog=petTags.cat=null;
@@ -4239,22 +4248,24 @@ export async function createR3D(G) {
       if(human&&facing)api.trailSpeaker=route[0];
       if(kind==='deer'&&observeStag(entry,P.stats,distance,quiet&&still&&!G.streetPaused,dt))
         G.recogniseStag();
-      if(!entry.watching&&!pet?.waiting&&!facing&&!frightened&&Math.abs(entry.ox)+Math.abs(entry.oz)<.01)entry.time+=dt;
+      const hauling=porter&&!pose.resting;
+      const paused=human?!hauling&&((facing&&still)||entry.mind?.hold):facing;
+      if(!entry.watching&&!pet?.waiting&&!paused&&!frightened&&Math.abs(entry.ox)+Math.abs(entry.oz)<.01)entry.time+=dt;
       const yaw=facing?Math.atan2(px-pose.x,pz-pose.z):pose.yaw;
       if(human){
         actor.x=pose.x*TS;actor.y=pose.z*TS;actor.roadFrame=frame;
-        if(distance>3)entry.greeted=false;
-        entry.dwell=facing&&still?entry.dwell+dt:0;
-        if(!entry.greeted&&entry.dwell>.8){
+        const mind=attend(entry.mind||=demeanor(),G.time,G.streetPaused?0:dt,distance,still&&!hauling,
+          distance<=6?familiarity(route[0],P.stats,G.clock.day):0,heroBusy(),G.gentle);
+        if(mind.speak){
           const lines=greetings[route[0]];
-          entry.greeted=G.greetTraveler(route[0],lines[entry.line%lines.length],entry.line);
-          if(entry.greeted){entry.line++;entry.greetTime=t}
-          else entry.dwell=0;
+          const said=G.greetTraveler(route[0],lines[entry.line%lines.length],entry.line);
+          spoke(mind,G.time,said);
+          if(said){entry.greeted=true;entry.line++;entry.greetTime=t}
         }
-        const greeting=facing&&entry.greeted&&t-entry.greetTime<1.3;
-        const chore=porter&&!pose.resting?{work:'pullCart',beat:t}:
-          greeting?{work:'greet',beat:t-entry.greetTime}:null;
-        person(actor,actor.look,pose.x*TS,pose.z*TS,yaw,dt,{height:actor.height,listening:facing,chore});
+        const turned=mind.hold&&!hauling?faceToward(mind,Math.atan2(px-pose.x,pz-pose.z)):(mind.heading=null,pose.yaw);
+        person(actor,actor.look,pose.x*TS,pose.z*TS,turned,dt,{height:actor.height,listening:mind.engaged&&!mind.saying,
+          talk:mind.saying&&!G.gentle,gaze:mind.gaze,bow:mind.bow,snap:5,
+          chore:hauling?{work:'pullCart',beat:t}:mind.gesture});
       }else{
         actor.sit=pet?.sitting||pose.resting&&!pet?.waiting;
         actor.wag=near&&!!pet?.friendly;
@@ -6399,15 +6410,49 @@ export async function createR3D(G) {
           snap:45,stance:a.stance,crouch:a.duck,dash:a.dash&&!G.gentle});
     }
     // in the city the other players dress for the street
-    for (const b of G.bots) { const c = person(b, residentLook(b,false), b.x, b.y, null, dt, { idleYaw: Math.PI / 2 - (DIRS[b.face] ?? Math.PI / 2), hide: b.iT > 0.4 && Math.floor(t * 14) % 2 }); if (!c) continue; if (b.atkT > c.atk + 0.05) swing(c.ch, 0.3); c.atk = b.atkT || 0; }
+    for (const b of G.bots) {
+      const rest = Math.PI / 2 - (DIRS[b.face] ?? Math.PI / 2);
+      let mind = null, heading = rest;
+      // Companions at your side and duelists don't stop to say hello.
+      if (!classicWorld && !b.party && !b.moving && !(b.atkT > 0) && !(b.hp < b.max)) {
+        mind = minds.get(b);
+        if (!mind) minds.set(b, mind = demeanor());
+        attend(mind, G.time, G.streetPaused ? 0 : dt, Math.hypot(b.x - P.x, b.y - P.y) / TS, !P.moving, b.friend >= 3 ? 2 : b.friend ? 1 : 0, heroBusy(), G.gentle);
+        if (mind.hold) heading = faceToward(mind, Math.atan2(P.x - b.x, P.y - b.y)); else mind.heading = null;
+      }
+      const c = person(b, residentLook(b,false), b.x, b.y, null, dt, { idleYaw: heading, snap: mind ? 5 : 0, gaze: mind?.gaze, bow: mind?.bow, chore: mind?.gesture, listening: !!mind?.engaged, hide: b.iT > 0.4 && Math.floor(t * 14) % 2 }); if (!c) continue; if (b.atkT > c.atk + 0.05) swing(c.ch, 0.3); c.atk = b.atkT || 0; }
     const termSpeaker=G.registerScene?G.cine:null;
     for (const n of G.npcs) {
       const focused=n===termSpeaker,near=focused||Math.hypot(n.x-P.x,n.y-P.y)<80;
-      const facing=near?Math.atan2(P.x-n.x,P.y-n.y):n.post?Math.PI/2-(DIRS[n.face]??0):(h2(n.x,n.y)-.5)*1.2;
+      const rest=n.post?Math.PI/2-(DIRS[n.face]??0):(h2(n.x,n.y)-.5)*1.2;
+      const facing=near?Math.atan2(P.x-n.x,P.y-n.y):rest;
       const talk=focused?G.cineSpeaking:G.talkNpc===n||!!n.cutTalk;
+      // Classic keeps its city manners. A scripted focus or party keeps its own.
+      let mind=null,heading=facing,greet='';
+      n.waving=false;
+      if(!classicWorld&&!focused&&!n.party&&!n.hide&&(near||talk||minds.has(n))){
+        mind=minds.get(n);
+        if(!mind)minds.set(n,mind=demeanor());
+        const known=near?familiarity(n.id,P.stats,G.clock.day):0,talking=G.talkNpc===n||!!n.cutTalk;
+        attend(mind,G.time,G.streetPaused?0:dt,Math.hypot(n.x-P.x,n.y-P.y)/TS,!P.moving,known,
+          !talking&&heroBusy(),G.gentle,talking);
+        if(mind.speak&&(greet=neighborLine(n.id,known,mind.lines)))spoke(mind,G.time,G.greetTraveler(n.name,greet,1));
+        // Finish a wave before setting off again.
+        if(mind.gesture)n.waving=true;
+        if(mind.hold)heading=faceToward(mind,facing);
+        else{
+          mind.heading=null;
+          // Stand as you were. Only look round for a new heading out of earshot.
+          if(n.moving)mind.rest=null;
+          else if(mind.rest===null||!near)mind.rest=rest;
+          heading=mind.rest??facing;
+        }
+      }
+      const saying=!!mind?.saying&&!G.gentle;
       person(n,residentLook(n,true),n.x,n.y,focused?facing:null,dt,{
-        idleYaw:facing,talk,dance:!focused&&!!n.party,snap:focused?45:5,
-        still:focused,listening:focused&&!talk,testimony:focused?(G.tagPage?"turnTags":n.id):null,measure:focused&&G.measureScene
+        idleYaw:heading,talk:talk||saying,dance:!focused&&!!n.party,snap:focused?45:5,
+        still:focused,listening:focused&&!talk||!!mind?.engaged&&!talk&&!saying,testimony:focused?(G.tagPage?"turnTags":n.id):null,measure:focused&&G.measureScene,
+        gaze:mind?.gaze,bow:mind?.bow,chore:mind?.gesture
       });
     }
     let shades=0;

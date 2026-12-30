@@ -109,12 +109,17 @@ const rain = ['Spare umbrella, anyone?', 'I left the washing out!', 'Neon in eve
 const concern = ['Someone get a tonic!', 'You need a breather.', 'Stay inside the ward.', 'That looked painful.'];
 const alarm = ['Stay off the road!', 'Sirens again?', 'Get everyone inside!', 'There goes my quiet walk.'];
 const fieldVoices = {
-  ilsa: ['Leave room for one more name.', 'Where’s the west gate ledger?', 'The ink’s hardly dry.'],
-  bram: ['Listen to that hinge.', 'Ash for the handle, I think.', 'One more heat should do it.'],
-  pell: ['Ink on my cuffs again.', 'I know that handwriting.', 'Has anyone seen my penknife?'],
+  ilsa: ['A short wick burns clean.', 'One lamp left to fill.', 'Where did I put the snips?'],
+  bram: ['That plank’s starting to cup.', 'Two pegs should hold it.', 'Oak for the rail, I think.'],
+  pell: ['One more blanket to fold.', 'Best air these bedrolls.', 'The wool’s still damp.'],
   nettle: ['Two more bowls, please.', 'Mind the hot lid.', 'There’s bread by the fire.'],
   mei: ['Found a little paw print.', 'Easy now. Let them come to you.', 'Who’s been in the feed sack?'],
-  kaji: ['I can smell supper from here.', 'Best be back by the bell.', 'Those little feet go a long way.']
+  kaji: ['A loose buckle again.', 'That stitch should hold.', 'Where’s my roll of linen?']
+};
+const lateVoices = {
+  ilsa:'Steady now, little flame.',bram:'I’ll leave the sawing till morning.',
+  pell:'One more bed by the fire.',nettle:'Keep the lid on. It’ll stay warm.',
+  mei:'Come on, little ones. In you come.',kaji:'Last buckle for tonight.'
 };
 const fieldDay = ['The river’s running high.', 'Was that the bell?', 'I left my cloak by the gate.'];
 const fieldNight = ['I’ll leave a light on.', 'The stars feel closer.', 'Hear the owls?'];
@@ -122,6 +127,7 @@ const fieldRain = ['Pull your hood up.', 'I left the washing out!', 'Mind the sl
 export function thought(id, seed, time, nightTime, wanted, stats, raining, wounded) {
   const beat = Math.floor(time / 6);
   if (stats.lostForest?.campaign) {
+    if(nightTime&&!wounded&&!raining&&beat%2===0&&Object.hasOwn(lateVoices,id))return lateVoices[id];
     const lines = wounded ? concern : raining && beat % 2 === 0 ? fieldRain : fieldVoices[id] || (nightTime ? fieldNight : fieldDay);
     return lines[(beat + seed) % lines.length];
   }
