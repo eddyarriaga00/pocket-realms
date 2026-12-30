@@ -11409,6 +11409,7 @@ $('#journal').addEventListener('click', e => { const t = e.target;
         else if(f.line!=null)showForest();
       }
     }else{
+      hushChildTrail();
       f.storyPlace={x:P.x,y:P.y};f.away=true;
       CH.live=false;CH.deed=CH.heel=null;dropJar();workDrop();dropHunter();lanternDark(0);setStance('');
       document.body.classList.remove('forestPath','beforeSword','quietHud','meadowHunt','griefDawn');
@@ -14545,6 +14546,12 @@ function walkingOffQuest(f){
 function chapterShelter(){
   return inWard(P.stats.lostForest)?[416.5*T,198*T]:[440.5*T,203*T];
 }
+// Leaving the meadow or the walk home also ends the line being said there.
+function hushChildTrail(){
+  CH.homeNotes=null;
+  const b=childActive()&&childBeat();
+  if(b&&(b.bugs||b.mid==='mark'))document.querySelector('#subs .speaking')?.remove();
+}
 function keepToForest(resuming=false){
   // Constrain the player after movement so dash, vault and knockback respect the same ward.
   const city=inWard(P.stats.lostForest);
@@ -14560,6 +14567,7 @@ function keepToForest(resuming=false){
   if(!resuming&&P.moving&&!paused&&!P.dead&&!CH.hunter&&!CH.fade&&!CH.catch&&!CH.game&&!birchSignal&&
      f.line==null&&f.step!==3&&f.step!==7&&(leftMeadow||P.x!==x||P.y!==y||(!meadow&&walkingOffQuest(f)))){
     if(meadow&&f.child.i>0)f.child.keptJar=true;
+    hushChildTrail();
     f.storyPlace=storyReturn(f)||{x,y,label:'the Lost Forest'};
     f.away=true;
     if(!classic&&FLOOR===1&&rogues.solid(f,P.x/T,P.y/T,4/T))unstick();
@@ -15041,7 +15049,7 @@ function childScene(lines,choices,done,age,id='child',checkpoint='',deeds=null){
   const c=P.stats.lostForest.child,beat=c.beat;
   if(document.getElementById('forestScene'))return;
   releaseControls();paused=true;
-  if(childBeat()?.mid==='mark')id='seventhMark';
+  if(childBeat()?.mid==='mark'){CH.homeNotes=null;id='seventhMark'}
   const saved=c.dialogue;
   const line=checkpoint&&saved?.beat===beat&&saved.part===checkpoint?saved.line:0;
   // Don't let a roadside exchange reappear after an early skip.
@@ -15275,7 +15283,7 @@ function childEnter(resuming = false, atLandmark = false){
   if(!resumeSteps)delete c.o;
   CH.listen=0;CH.notes=0;CH.hush=0;
   if(!b.eastBank||resuming)CH.hareReply=null;
-  CH.waveHome=0;CH.t=0;CH.cd=0;CH.rung=0;CH.count=0;CH.sayI=b.tracking&&c.i?b.say.length:0;CH.leg=null;CH.soft=0;CH.fled=b.bugs&&resumeSteps?c.jumps||0:0;CH.alert=0;CH.look=null;CH.bugT=0;dropHunter();
+  CH.homeNotes=null;CH.waveHome=0;CH.t=0;CH.cd=0;CH.rung=0;CH.count=0;CH.sayI=b.tracking&&c.i?b.say.length:0;CH.leg=null;CH.soft=0;CH.fled=b.bugs&&resumeSteps?c.jumps||0:0;CH.alert=0;CH.look=null;CH.bugT=0;dropHunter();
   const start = b.hunter ? b.cps[marker] : b.at;
   if(resuming&&b.mid==='mark'&&(part||practice||c.cut7)){
     forestPlace((b.to[0]-.5)*T,b.to[1]*T);
@@ -15581,6 +15589,17 @@ function childTrack(b,c,index,part){
     ['hare','You','A grey ear folds flat. She holds one paw clear of the frost. Elias waits behind me.'];
   childScene([question],choices,respond,b.age,'child',key);
 }
+// Count a roadside find only when its caption appears. An interruption before
+// that point leaves the track or milestone available on the next visit.
+function readHomeNote(b,c,index){
+  const key=c.beat+'.'+index;
+  if(c.seen?.[key])return;
+  (c.seen??={})[key]=1;
+  if(index===0)c.brickTrack=true;
+  trailReading('You',b.look[index][3],'me');
+  P.stats.looked=(P.stats.looked||0)+1;
+  save();
+}
 function childUse(handsDone){
   if(CH.cottageWalk||CH.fade||CH.rideEnding||CH.work||CH.mark||CH.flint||CH.catch||document.getElementById("forestScene"))return;
   const f=P.stats.lostForest,c=f.child,b=childBeat();if(!b)return;
@@ -15655,7 +15674,14 @@ function childUse(handsDone){
       sfx('cricketFar');
       rings.push({x:L[0]*T,y:L[1]*T,life:1.5,max:1.5,r:30,col:'#a6dcf5'});
     }
-    if(b.mid==='mark'&&CH.look===0)c.brickTrack=true;
+    if(b.mid==='mark'&&!L[4]&&!L[5]){
+      const index=CH.look;
+      CH.look=null;
+      sfx('page');
+      if(CH.homeNotes||CH.voice?.busy?.())(CH.homeNotes??=[]).push(index);
+      else readHomeNote(b,c,index);
+      renderUsePrompt();return;
+    }
     (c.seen??={})[c.beat+'.'+CH.look]=1;CH.look=null;sfx('page');if(L[4])childScene([[L[4],L[2],L[3]]],null,()=>{if(CH.watch){const w=CH.watch;burst(w.x,w.y-10,'#1a1622',16,90,.7,-30);enemies=enemies.filter(e=>e!==w);CH.watch=null}},b.age);else {
       const line=L[5]==='listen'&&c.said?.cricket?
         'I stamp on the plank. The stream swallows the thump. '+c.said.cricket+' keeps singing. The water hides my steps.':L[3];
@@ -15988,6 +16014,7 @@ function stageLace(){
   CH.el={...s.elias};CH.elTo=CH.elVia=null;CH.elV=0;
 }
 function childConversation(b,c,part=''){
+  if(b.mid==='mark')CH.waveHome=0; // Face to face now; drop a wave still waiting for its answer.
   if(!part&&b.snd&&b.mid!=='mark')sfx(b.snd);
   if(CH.par&&CH.par[0]){const q=CH.par[0];P.angle=Math.atan2(q.y*T-P.y,q.x*T-P.x);P.face=faceAngle(P.angle);P.moving=false}
   const fin=b.inside?()=>{if(!CH.in){childNext();return}paused=true;storyFade('',()=>{childIndoors(false);paused=overlayOpen();resetTiming();childNext()})}:childNext; /* supper over: back out to the step */
@@ -16406,6 +16433,10 @@ function childTick(dt){
   if(b.kind==='card'){if(!CH.carded){CH.carded=true;chapterCard(b.n)}return}
   if(CH.cd>0){CH.cd-=dt;if(CH.cd<=0)renderUsePrompt()}
   if(b.mid==='mark'){
+    if(CH.homeNotes&&!CH.voice?.busy?.()&&!CH.waveHome){
+      readHomeNote(b,P.stats.lostForest.child,CH.homeNotes.shift());
+      if(!CH.homeNotes.length)CH.homeNotes=null;
+    }
     const hint=homeHint(P.x/T,P.y/T);
     if(CH.homeHint!==hint){CH.homeHint=hint;renderQuest()}
   }
@@ -16423,7 +16454,7 @@ function childTick(dt){
   }
   if(b.look){ /* points of interest: a slow pulse on the ground, and a prompt when you stand by one */
     const c=P.stats.lostForest.child;let near=null;CH.bugT=(CH.bugT||0)+dt;const pulse=CH.bugT>1.5;if(pulse)CH.bugT=0;
-    b.look.forEach((L,i)=>{if(c.seen&&c.seen[c.beat+'.'+i])return;const x=L[0]*T,y=L[1]*T,d=Math.hypot(P.x-x,P.y-y);if(d<1.7*T)near=i;if(pulse&&d<16*T)rings.push({x,y,life:1.1,max:1.1,r:17,col:'#e9e3d8'})});
+    b.look.forEach((L,i)=>{if(c.seen?.[c.beat+'.'+i]||CH.homeNotes?.includes(i))return;const x=L[0]*T,y=L[1]*T,d=Math.hypot(P.x-x,P.y-y);if(d<1.7*T)near=i;if(pulse&&d<16*T)rings.push({x,y,life:1.1,max:1.1,r:17,col:'#e9e3d8'})});
     if(near!==CH.look){CH.look=near;renderUsePrompt()}
   }
   if(b.bugs){ /* a cricket in the grass: it sings, and it jumps if you come at it fast */
@@ -16517,8 +16548,11 @@ function childTick(dt){
   if(CH.waveHome>0){
     const before=CH.waveHome;
     CH.waveHome=Math.max(0,before-dt);
-    if(before>1.8&&CH.waveHome<=1.8&&b.mid==='mark')
-      chat('Elias',P.stats.lostForest.child.keptJar?'There you are! I was about to fetch my boots.':'I see you! Mind the jar!');
+    if(before>1.8&&CH.waveHome<=1.8&&b.mid==='mark'){
+      // Elias waves and answers together, once the last story recording is done.
+      if(CH.voice?.busy?.())CH.waveHome=before;
+      else chat('Elias',P.stats.lostForest.child.keptJar?'There you are! I was about to fetch my boots.':'I see you! Mind the jar!');
+    }
   }
   if(b.say){
     CH.t+=dt;

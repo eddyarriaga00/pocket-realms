@@ -3,6 +3,8 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createVoice} from '../js/eclipse/voice.js';
+import {CAST_CUES} from '../js/eclipse/cast-cues.js';
+import {CHILD,postCall} from '../js/eclipse/childhood.js';
 import {fakeFrames,pass} from './read-time.mjs';
 
 fakeFrames();
@@ -20,7 +22,7 @@ const cues={};
 Object.assign(cues,{story:{speaker:'Elias',text:'Listen.'},other:{speaker:'Elias',text:'Now run.'},
   hunt:{speaker:'Elias',text:'This way.'}});
 
-function rig({starting}={}){
+function rig({starting,bank=cues}={}){
   const sources=[],urls=[],timers=[],rows=[];
   const ctx={state:'running',resume:()=>Promise.resolve(),get currentTime(){return performance.now()/1000},
     decodeAudioData:async()=>({duration:60,sampleRate:1000,getChannelData:()=>new Float32Array(1000)}),
@@ -28,7 +30,7 @@ function rig({starting}={}){
   const r={sources,urls,rows,timers,on:true,scene:false};
   r.voice=createVoice(()=>r.on?{ctx,bus:{}}:null,async url=>{
     urls.push(url.pathname.split('/').pop());return {ok:true,arrayBuffer:async()=>null};
-  },{cues,starting});
+  },{cues:bank,starting,hero:()=>1});
   const element=()=>{
     const parts={},row={className:'',dataset:{},isConnected:false,
       set innerHTML(html){},querySelector:s=>parts[s]??={textContent:''},
@@ -213,6 +215,80 @@ for(const mute of [true,false]){
   step();
   assert.deepEqual([named,finished,dropped],[1,1,2]);
 }
+// One-time finds on the way home must not fall silent behind the call.
+{
+  const a=rig({bank:CAST_CUES});
+  const walk=CHILD.find(b=>b.mid==='mark');
+  const CH={voice:a.voice.scope(),homeNotes:[0,1]};
+  const child={beat:2},P={stats:{lostForest:{child}}};
+  const read=(name,line,cls)=>a.chat(name,line,cls,null,line===walk.look[0][3]);
+  const step=new Function('CH','b','P','trailReading','save',
+    cut('function readHomeNote','function childUse(')+cut('    if(CH.homeNotes&&!CH.voice','    const hint=homeHint'))
+    .bind(null,CH,walk,P,read,()=>{});
+  a.chat('Elias',walk.say[0][1]);await a.run();
+  step();assert.equal(CH.homeNotes.length,2);assert(!child.seen&&!child.brickTrack);
+  await a.end();step();await a.run();step();
+  assert.equal(CH.homeNotes.length,1);assert(child.brickTrack);assert.deepEqual(child.seen,{'2.0':1});
+  await a.end();step();await a.run();step();
+  assert.equal(CH.homeNotes,null);assert.equal(P.stats.looked,2);assert(child.seen['2.1']);
+  assert.deepEqual(a.urls,['road-trail-7.mp3','story-1.mp3','trail-h1-0.mp3']);
+}
+// A wave at the red post waits out a story recording, then is answered once.
+// These cases use the shipped cue list and the walk home's own lines.
+const waveHome=new Function('CH','b','chat','P','dt',cut('  if(CH.waveHome>0){','  if(b.say){'));
+const meet=new Function('CH','b',cut("  if(b.mid==='mark')CH.waveHome=0;",'\n'));
+const post=CHILD.find(b=>b.mid==='mark'),CALL=post.say[0][1];
+const BOOTS='There you are! I was about to fetch my boots.',JAR='I see you! Mind the jar!';
+const real=()=>rig({bank:CAST_CUES});
+for(const [key,...near] of [['past',440,204],['heels',441.5,206.7],['grown',440,212]]){
+  const a=real(),line=postCall({},...near,CALL);assert.notEqual(line,CALL);
+  a.chat('Elias',line);await a.run();assert.deepEqual(a.urls,['post-'+key+'.mp3']);
+  assert.equal(a.voice.motion().speaker,'Elias');
+}
+assert.match(readFileSync(new URL('../js/r3d/world3d.js',import.meta.url),'utf8'),/c\.waveHome>0&&c\.waveHome<=1\.8\?\{work:'greet'/);
+for(const [keptJar,answer,file] of [[true,BOOTS,'road-boots.mp3'],[false,JAR,'road-jar.mp3']])for(const dt of [1/60,.1]){
+  const P={stats:{lostForest:{child:{keptJar}}}};
+  const start=()=>{const a=real();return [a,{waveHome:3,voice:a.voice.scope()}]};
+  const tick=(a,ch,seconds)=>{for(let t=0;t<seconds;t+=dt)waveHome(ch,post,a.chat,P,dt)};
+  const said=a=>a.rows.filter(row=>row.dataset.k==='Elias|'+answer).length;
+  // Ordinary wave: the answer and Elias's gesture start 1.2 seconds in.
+  let [a,ch]=start();
+  tick(a,ch,1);assert.equal(a.rows.length,0);
+  tick(a,ch,.3);await a.run();
+  assert(ch.waveHome>0&&ch.waveHome<=1.8);assert.equal(said(a),1);
+  assert.deepEqual(a.urls,[file]);assert.equal(a.voice.motion().speaker,'Elias');
+  tick(a,ch,3);assert.equal(ch.waveHome,0);assert.equal(a.sources.length,1);
+  // While a story line is said, hold the gesture.
+  for(const mute of [false,true]){
+    [a,ch]=start();a.chat('Elias',CALL);await a.run();
+    tick(a,ch,5);
+    assert(ch.waveHome>1.8);assert.equal(said(a),0);assert(!a.sources[0].stopped);
+    if(mute){a.on=false;await a.run()}else await a.end();
+    tick(a,ch,.3);await a.run();
+    assert(ch.waveHome<=1.8);assert.equal(said(a),1);
+    assert.deepEqual(a.urls,mute?['road-trail-7.mp3']:['road-trail-7.mp3',file]);
+    tick(a,ch,3);assert.equal(said(a),1);
+  }
+  // Reaching the post drops the answer, both before it is due and while it waits.
+  for(const busy of [false,true]){
+    [a,ch]=start();if(busy){a.chat('Elias',CALL);await a.run()}
+    tick(a,ch,busy?2:.5);meet(ch,post);if(busy)await a.end();tick(a,ch,3);
+    assert.equal(said(a),0);assert.equal(a.sources.length,busy?1:0);
+  }
+}
+// Leaving the meadow or the walk home stops the recording being said.
+const hush=new Function('CH','childActive','childBeat','document',cut('function hushChildTrail(){','function keepToForest')+'hushChildTrail()');
+for(const [beat,stops] of [[post,true],[CHILD.find(b=>b.bugs),true],[{},false]]){
+  const a=real();a.chat('Elias',CALL);await a.run();
+  const state={homeNotes:[0]};
+  hush(state,()=>true,()=>beat,{querySelector:s=>a.subs.querySelector(s.replace('#subs ',''))});
+  await a.run();
+  assert.equal(state.homeNotes,null);
+  assert.equal(!!a.sources[0].stopped,stops);assert.equal(a.voice.scope().speaking(),!stops);
+}
+// Both ways off the trail hush before marking the story as left.
+assert.equal(game.match(/hushChildTrail\(\);\n.*f\.away=true;/g).length,1);
+assert.match(game,/hushChildTrail\(\);\n    f\.storyPlace=storyReturn/);
 // The game's own greetTraveler through chat(): one remark at a time, and every gate.
 function traveler(r){
   const env={paused:false,talkNpc:null,cine:null,SET:{chatter:true},toast:false,card:null,P:{x:0,y:0,stats:{lostForest:{}}},
