@@ -1,0 +1,224 @@
+// node tools/window-views.mjs — sightlines through real meshes, no browser or save.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {register} from 'node:module';
+const vendor=new URL('../js/vendor/',import.meta.url).href;
+register('data:text/javascript,'+encodeURIComponent(`
+export async function resolve(s,c,n){
+  if(s==='three')return {url:'${vendor}three.module.min.js',format:'module',shortCircuit:true};
+  if(s.startsWith('three/addons/'))return {url:'${vendor}addons/'+s.slice(13),format:'module',shortCircuit:true};
+  return n(s,c);
+}
+export async function load(u,c,n){return n(u,u.includes('/js/')?{...c,format:'module'}:c)}`));
+globalThis.self=globalThis.window=globalThis;
+// Painted textures are irrelevant to geometry. Accept every canvas call.
+const brush=new Proxy(function(){},{get:(_,k)=>k===Symbol.toPrimitive?()=>0:k==='data'?new Uint8ClampedArray(1<<20):brush,apply:()=>brush,set:()=>true});
+globalThis.document={createElement:()=>({getContext:()=>brush,width:0,height:0,style:{}}),createElementNS:()=>({addEventListener(){},removeEventListener(){},set src(v){},style:{}})};
+globalThis.Image=class{};
+const T=await import('three');
+const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js');
+GLTFLoader.prototype.load=function(){}; // optional room kits
+const {subtractBox,openCottageWindows}=await import('../js/r3d/window-views.js');
+const {cottageFall}=await import('../js/r3d/house-fall.js');
+
+const volume=b=>(b[3]-b[0])*(b[4]-b[1])*(b[5]-b[2]);
+const parts=subtractBox([0,0,0,4,4,4],[1,1,1,2,2,9]);
+assert.equal(parts.reduce((n,b)=>n+volume(b),0),64-3);
+assert.deepEqual(subtractBox([0,0,0,1,1,1],[2,2,2,3,3,3]),[[0,0,0,1,1,1]]);
+
+const bytes=fs.readFileSync(new URL('../models/eclipse/cottage.glb',import.meta.url));
+const {scene}=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'');
+const damage=cottageFall(scene,null),light=openCottageWindows(scene);
+scene.getObjectByName('SootSun').visible=false; // a later winter's decal
+scene.updateMatrixWorld(true);
+const shown=o=>{for(;o;o=o.parent)if(!o.visible)return false;return true};
+const ray=new T.Raycaster();ray.camera=new T.PerspectiveCamera();
+function sight(root,from,to){
+  ray.set(from,to.clone().sub(from).normalize());
+  return ray.intersectObject(root,true).filter(h=>shown(h.object));
+}
+// Level and downward lenses, both windows. Lead beads may stand proud of the
+// glass, but nothing may stand between the glass and the room.
+let clear=0,rays=0;
+for(const side of [-1,1])for(const u of [1.33,1.48,1.79,1.93])for(const y of [1.17,1.36,1.67,1.86])for(const [dx,dy] of [[0,0],[0,1.6],[side*1.2,1],[-side*1.2,.6]]){
+  const hits=sight(scene,new T.Vector3(side*u+dx,y+dy,6),new T.Vector3(side*u,y,1.81));
+  const pane=hits.findIndex(h=>h.object.name==='Cottage window glass');
+  if(pane<0)continue; // this ray ends on the outer frame
+  rays++;
+  if(!pane)clear++;
+  assert.equal(hits[pane+1]?.object.name,'Cottage room behind the glass',`blocked behind the glass at ${side*u},${y},${dx},${dy}`);
+}
+assert(rays>90&&clear/rays>.6,`only ${clear} clear of ${rays} rays through glass`);
+console.log(`cottage sightlines: ${rays} of 128 reach the glass and the room, ${clear} past no lead`);
+// The pane, rim and bars swing with the escape sash and leave the way clear.
+const sash=scene.getObjectByName('EscapeSash'),pane=sash.getObjectByName('Cottage window glass');
+assert(pane,'glass belongs to the sash');
+const hinge=new T.Group();hinge.position.set(2.103,1.5,1.79);
+sash.position.sub(hinge.position);hinge.add(sash);scene.add(hinge);
+hinge.rotation.y=-1.42;scene.updateMatrixWorld(true);
+assert(new T.Box3().setFromObject(pane).getCenter(new T.Vector3()).z<1.5,'glass swings inward with the sash');
+assert.equal(sight(scene,new T.Vector3(1.6,1.5,6),new T.Vector3(1.6,1.5,1.81))[0]?.object.name,'Cottage room behind the glass');
+hinge.rotation.y=0;scene.updateMatrixWorld(true);
+// Timber still closes the wall between and below the openings.
+for(const [x,y] of [[-2.4,1.5],[0,.4],[2.4,1.5],[-1.6,.6]]){
+  const hit=sight(scene,new T.Vector3(x,y,6),new T.Vector3(x,y,0))[0];
+  assert(hit&&hit.point.z>1.6,`front closed at ${x},${y}`);
+}
+const inside=scene.getObjectByName('Cottage room behind the glass');
+light(1);const lit=inside.material.color.getHex();light(0);
+assert.notEqual(inside.material.color.getHex(),lit);
+// The collapse carries the glass and hollow with the timber, without NaNs.
+const before=inside.geometry.attributes.position.array.slice();
+const left=scene.getObjectByName('cottage').getObjectByName('Cottage window glass');
+const leftFrame=scene.getObjectByName('Keeper window frame');
+const gap=()=>new T.Box3().setFromObject(left).getCenter(new T.Vector3())
+  .distanceTo(new T.Box3().setFromObject(leftFrame).getCenter(new T.Vector3()));
+const fitted=gap();
+damage({campaign:true,edition:1,step:3},undefined,true);
+assert(inside.geometry.attributes.position.array.every(Number.isFinite));
+assert.notDeepEqual(inside.geometry.attributes.position.array,before);
+left.geometry.computeBoundingBox();leftFrame.geometry.computeBoundingBox();
+assert(Math.abs(gap()-fitted)<.15,`caved glass left its frame by ${gap()-fitted}`);
+
+const {buildRoom}=await import('../js/r3d/rooms3d.js');
+const {LAYOUTS,initRooms}=await import('../js/rooms.js');
+const {chapterLayout}=await import('../js/eclipse/interiors.js');
+const tm=c=>new T.MeshLambertMaterial({color:c}),glow=new T.Texture();
+function room(L){
+  const fx=buildRoom(L,tm,glow);
+  fx.g.updateMatrixWorld(true);return fx;
+}
+function through(fx,from,to){
+  return sight(fx.g,new T.Vector3(...from),new T.Vector3(...to))
+    .filter(h=>!h.object.isSprite&&!h.object.material.transparent)[0];
+}
+const keeper=room(chapterLayout('keeperHome',{step:0}));
+for(const x of [3.6,4.4,9.6,10.4]){
+  const hit=through(keeper,[x,2.3,3],[x,1.3,0]);
+  assert.equal(hit?.object.name,'Birch yard',`north window ${x}: ${hit?.object.name}`);
+}
+const yard=keeper.g.getObjectByName('Birch yard').material;
+keeper.g.userData.air(0,true,0);const dusk=yard.color.r;
+keeper.g.userData.air(0,true,1);
+assert(yard.color.r>dusk,'the yard follows daylight');
+const home=room(LAYOUTS.cottage);
+for(const z of [7.5,8.6]){
+  const hit=through(home,[3,2.3,z],[0,1.25,z]);
+  assert.equal(hit?.object.name,'Window view',`west window ${z}: ${hit?.object.name}`);
+}
+// Close, angled and upward looks must end on something, never on the void.
+for(const [fx,openings] of [
+  [home,[{at:(u,y)=>[0,y,8.13+u],away:(a,b)=>[1,b,a],half:1}]],
+  [keeper,[4,10].map(x=>({at:(u,y)=>[x+u,y,0],away:(a,b)=>[a,b,1],half:.65}))],
+])for(const o of openings)for(const u of [-.9,0,.9])for(const y of [1,1.5,2])for(const a of [-4,-1.5,0,1.5,4])for(const b of [-.6,0,.6]){
+  const to=o.at(u*o.half,y),from=o.away(a,b).map((v,i)=>to[i]+v*.5);
+  const hit=sight(fx.g,new T.Vector3(...from),new T.Vector3(...to))
+    .find(h=>!h.object.isSprite&&!h.object.material.transparent);
+  assert(hit&&hit.object.material.color?.getHex()!==0x0b0d16,`void at ${to} looking from ${from}`);
+}
+const shared=home.g.getObjectByName('Window view').geometry;
+let released=false;shared.addEventListener('dispose',()=>released=true);
+home.sky(true,false);home.dispose();
+assert(!released,'the cached view survives its room');
+assert.equal(room(LAYOUTS.cottage).g.getObjectByName('Window view').geometry,shared);
+
+// Looking ahead through a door must not move the story or rebuild each frame.
+const P={stats:{lostForest:{campaign:true,edition:1,step:0,child:{done:true,waved:true}}}};
+const rooms=initRooms({P,T:16});
+const saved=JSON.stringify(P);
+const door={kind:'keeperHome',o:{type:'chapter'}};
+const ahead=rooms.peek(door);
+assert.equal(ahead.key,'keeperHome');
+assert.equal(rooms.peek({kind:'keeperHome',o:{type:'chapter'}}),ahead);
+assert.equal(JSON.stringify(P),saved);
+assert.equal(rooms.peek(null),null);
+// The real cache with real entry: a room built at the door is the one shown.
+const {roomCache}=await import('../js/r3d/room-cache.js');
+let built=0,freed=0;
+const stage=new T.Group(),cache=roomCache(v=>{
+  built++;const fx=buildRoom(v.L,tm,glow),dispose=fx.dispose;
+  fx.dispose=()=>{freed++;dispose()};return fx;
+},stage);
+const api={P:{stats:{lostForest:{campaign:true,edition:1,step:0,household:{}}}},T:16,
+  sfx(){},toast(){},float(){},save(){},day:()=>1};
+const play=initRooms(api);
+const cottageDoor={kind:'keeperHome',o:{type:'chapter',door:{x:0,y:0}}};
+const enter=()=>{play.enter({kind:'keeperHome',o:{type:'chapter',door:{x:0,y:0}}});play.tick(1/60);return play.view()};
+cache.prepare('keeperHome',play.peek(cottageDoor));
+const early=built,shownRoom=cache.show('keeperHome',enter());
+assert.equal(built,early,'entry reuses the room built at the door');
+assert.deepEqual(stage.children,[shownRoom.g]);
+// The household changes between approach and entry within one story step.
+play.leave(true);
+cache.show('cafe',{key:'cafe',L:LAYOUTS.cafe});
+assert.equal(freed,1,'a used story room is released');
+cache.prepare('keeperHome',play.peek({...cottageDoor}));
+api.P.stats.lostForest.household.goodBowl=true;
+const stale=built;cache.show('keeperHome',enter());
+assert.equal(built,stale+1,'changed layout is rebuilt');
+assert.equal(freed,2,'and the stale one released');
+// Ordinary rooms come back from reserve.
+const again=built;cache.show('cafe',{key:'cafe',L:LAYOUTS.cafe});
+assert.equal(built,again);
+assert.equal(stage.children.length,1);
+
+
+// Leave, change the story, and return directly without visiting another room.
+const visit=enter(),current=cache.show('keeperHome',visit);
+assert.equal(cache.show('keeperHome',play.view()),current);
+play.leave(true);
+api.P.stats.lostForest.household.goodBowl=false;
+assert.notEqual(cache.show('keeperHome',enter()),current);
+
+const {openWardWindows}=await import('../js/r3d/window-views.js');
+for(const name of ['arlen','infirmary','college']){
+  const file=fs.readFileSync(new URL('../models/eclipse/'+name+'.glb',import.meta.url));
+  const {scene:front}=await new GLTFLoader().parseAsync(file.buffer.slice(file.byteOffset,file.byteOffset+file.byteLength),'');
+  openWardWindows(front,name);front.updateMatrixWorld(true);
+  for(const x of [-1.77,1.77])for(const y of [1.43,3.22]){
+    const hits=sight(front,new T.Vector3(x+.13,y-.1,3),new T.Vector3(x+.13,y-.1,0));
+    const labels=hits.map(h=>h.object.name);
+    assert.equal(labels[0],'Ward glass',name+' '+x+' '+y+' '+labels);
+    assert.equal(labels[1],'Ward shelves',name+' '+x+' '+y+' '+labels);
+  }
+}
+for(const kind of ['washHome','starHall','herbHall']){
+  const fx=room(chapterLayout(kind,{step:12}));
+  for(const x of [3.6,4.4,9.6,10.4]){
+    const hit=through(fx,[x,1.36,2.5],[x,1.36,0]);
+    assert.equal(hit?.object.name,'Window view',kind+' '+x+' '+hit?.object.name);
+  }
+  fx.dispose();
+}
+const {streamOutlands}=await import('../js/r3d/outlands.js');
+const {outposts}=await import('../js/eclipse/outlands.js');
+const village=new T.Scene(),load=streamOutlands(village,()=>0);
+let homes=0;
+for(const {name,x,z,ruin} of outposts){
+  if(ruin)continue;
+  load(true,x,z);village.updateMatrixWorld(true);
+  for(const m of village.children.filter(m=>m.name.startsWith(name+' · '))){
+    const side=Number(m.name.split(' · ')[1])%2?-1:1;
+    for(const direction of [-1,1]){
+      for(const [u,y,w,a,b] of [[1.3*direction+.11,1.37,3,0,-1],[side*3,1.64,direction*.87,-side,0]]){
+        const from=m.position.clone().add(new T.Vector3(u,y,w));
+        const hits=sight(m,from,from.clone().add(new T.Vector3(a,0,b)));
+        assert.equal(hits[0]?.object.name,'Village glass',m.name+' '+u+' '+w);
+        assert(hits.some(h=>h.object===m&&h.distance>hits[0].distance+.25),m.name+' empty');
+      }
+    }
+    homes++;
+  }
+  load(false,x,z);
+}
+assert.equal(homes,18);
+const {chapterDoor}=await import('../js/eclipse/interiors.js');
+const f={campaign:true,step:5,age:12,away:false};
+const player={x:440.5*16,y:205*16,stats:{lostForest:f}};
+assert.equal(chapterDoor(player,16,false),undefined);
+assert.equal(chapterDoor(player,16,false,5)?.chapterRoom,'keeperHome');
+const {lodgingAt,villageHouses}=await import('../js/eclipse/lodgings.js');
+const villageDoor=villageHouses[0].door;
+assert.equal(lodgingAt([],villageDoor.x,villageDoor.y+48,f),undefined);
+assert.equal(lodgingAt([],villageDoor.x,villageDoor.y+48,f,80),villageHouses[0]);
+console.log('Window sightlines, village and ward glass, approach ranges and room reuse passed');

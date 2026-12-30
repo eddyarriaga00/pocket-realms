@@ -7,15 +7,18 @@ export const chapterDoors=[
   ['herbHall','Infirmary',418.5,202.5],
   ['starHall','Vestibule',416.5,193]
 ];
-export function chapterDoor(p,t,ward){
+export function chapterDoor(p,t,ward,reach=1.95){
   const f=p.stats.lostForest;
   if(!f?.campaign||f.done||f.away||(f.child&&!f.child.done)||f.line!=null||[2,3,7].includes(f.step)||p.dead||p.car||p.riding||p.pk||p.jz>0)return;
   if(f.dawn&&(f.step===0||f.step===8&&f.age===12))return;
   if(f.seen?.safeRoad&&f.step===9&&!f.seen.shelter)return;
+  let closest;
   for(const [kind,sub,x,z] of chapterDoors){
     if(ward ? kind==='keeperHome' : kind!=='keeperHome')continue;
-    if(Math.hypot(p.x/t-x,p.y/t-z)<1.95)return {k:'Inside',sub,chapterRoom:kind};
+    const distance=Math.hypot(p.x/t-x,p.y/t-z);
+    if(distance<reach){reach=distance;closest={k:'Inside',sub,chapterRoom:kind};}
   }
+  return closest;
 }
 
 // Each footprint drives the renderer, collision, minimap and reach test.
@@ -60,7 +63,8 @@ export function chapterLayout(key,f){
       '“A keeper counts the last traveler twice. Once at the crossing and once at home.”');
     for(const side of [-1,1]){
       const x=7+side*4.62;
-      put('shelf',x,1.03,3.22,1.35,'Read',clinic?'Remedies':'Register',clinic?
+      // Keep the bookcases beside the two north windows, clear of the glass.
+      put('shelf',x+side*.46,1.03,2.74,1.35,'Read',clinic?'Remedies':'Register',clinic?
         'Red wax means external use only. Someone has tied a second knot around every red bottle.':
         'The names are in order of admission. There is no column for family rank.');
       for(const z of [4.14,7.68]){

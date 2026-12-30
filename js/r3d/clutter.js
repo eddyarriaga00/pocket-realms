@@ -6,7 +6,7 @@ import * as T from 'three';
 
 // Back the upper edges of a cutaway room when the lens is low enough
 // to see over its walls. One inward-facing mesh, open toward the mat.
-export function roomCeiling(group,width,depth,eaves,tint,openRoof=false){
+export function roomCeiling(group,width,depth,eaves,tint,openRoof=false,westWindow=null){
   const roof=4.6, x=width+.04, z=depth+6, y=eaves-.04;
   const vertices=[],colors=[],tone=new T.Color(tint);
   function face(a,b,c,d){
@@ -23,7 +23,11 @@ export function roomCeiling(group,width,depth,eaves,tint,openRoof=false){
   face([x,y,-.04],[x,y,z],c,b);
   // Return the side walls past the cutaway so a sideways view cannot
   // see the water under the isolated interior map.
-  face([-.04,-.1,depth],[-.04,-.1,0],[-.04,y,0],[-.04,y,depth]);
+  const west=(z0,z1,y0,y1)=>face([-.04,y0,z1],[-.04,y0,z0],[-.04,y1,z0],[-.04,y1,z1]);
+  if(westWindow){
+    const [z0,z1,y0,y1]=westWindow;
+    west(0,z0,-.1,y);west(z1,depth,-.1,y);west(z0,z1,-.1,y0);west(z0,z1,y1,y);
+  }else west(0,depth,-.1,y);
   face([x,-.1,0],[x,-.1,depth],[x,y,depth],[x,y,0]);
   face([0,-.1,z],[0,-.1,depth],[0,eaves,depth],[0,eaves,z]);
   face([width,-.1,depth],[width,-.1,z],[width,eaves,z],[width,eaves,depth]);

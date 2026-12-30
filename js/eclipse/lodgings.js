@@ -59,7 +59,19 @@ export function lodgingName(o){
 }
 
 // Villages stand only while the forest road is drawn; roadside houses always stand.
-export function lodgingAt(sites,x,y,f){
+export function lodgingAt(sites,x,y,f,preview=0){
+  // Only the renderer passes a wider radius. Keep the interaction order below.
+  if(preview){
+    let closest,best=preview*preview;
+    const consider=o=>{
+      const dx=o.door.x-x,dy=o.door.y-y,d=dx*dx+dy*dy;
+      if(d<best){closest=o;best=d;}
+    };
+    for(const o of sites)if(o.type==='relay')consider(o);
+    if(inClearing(f))for(const o of villageHouses)consider(o);
+    for(const o of facadeHouses)if(facadeOpen(o,f))consider(o);
+    return closest;
+  }
   const near=o=>{
     const dx=o.door.x-x,dy=o.door.y-y,r=o.reach||22;
     return dx*dx+dy*dy<r*r;

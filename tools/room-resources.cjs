@@ -2,7 +2,7 @@
 const {webkit}=require('playwright');
 const assert=require('node:assert/strict');
 (async()=>{
- const b=await webkit.launch();
+ const b=await webkit.launch({executablePath:process.env.WEBKIT});
  try{
   const p=await b.newPage({viewport:{width:440,height:956},isMobile:true,hasTouch:true});
   await p.route('**/room-test.html',r=>r.fulfill({contentType:'text/html',body:'<script type="importmap">{"imports":{"three":"./js/vendor/three.module.min.js","three/addons/":"./js/vendor/addons/"}}</script>'}));
@@ -65,7 +65,7 @@ const assert=require('node:assert/strict');
         released.add(e.target);
       };
       fx.g.traverse(o=>{
-        if(o.isSprite)shared.add(o.geometry);
+        if(o.isSprite||o.userData.sharedWindow)shared.add(o.geometry);
         if(o.isInstancedMesh){seen.add(o);instances++;}
         if(o.geometry){
           if(!seen.has(o.geometry))unique++;

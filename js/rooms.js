@@ -193,7 +193,7 @@ export function initRooms(api) {
     return null;
   }
   const doorNear=(objs,x,y,r)=>!!nearby(objs,x,y,r,true);
-  const near=objs=>nearby(objs,P.x,P.y,22,false);
+  const near=(objs,r=22)=>nearby(objs,P.x,P.y,r,false);
   function blocked(x, y, r) {
     const [lx, ly] = Lc(x, y), rr = r / T; if (lx < -3 || ly < -3 || lx > RW + 3 || ly > RH + 3) return null;
     // The exit trigger is just beyond the south wall. Leave the mat open
@@ -397,7 +397,28 @@ export function initRooms(api) {
       break;
     }
   }
-  const st0 = () => R(); function view() { return inside ? { x: OX / T, y: OY / T, key, L: cur, say, dancing, title: cur.lodging!=null ? cur.name.toUpperCase() : b?.type==="relay" ? b.name.toUpperCase() : b && b.town && TOWN_SHOP[key] ? nameOf(b, key).toUpperCase() : '' } : null; }
+  const titleOf=(L,o,k)=>L.lodging!=null?L.name.toUpperCase():o?.type==="relay"?o.name.toUpperCase():o&&o.town&&TOWN_SHOP[k]?nameOf(o,k).toUpperCase():'';
+  const st0 = () => R(); function view() { return inside ? { x: OX / T, y: OY / T, key, L: cur, say, dancing, title: titleOf(cur,b,key) } : null; }
+  // The room behind a door we are standing at, for the renderer to build early.
+  // Everything runs on copies: looking must not move the story or the save.
+  let ahead=null,aheadAt=null,aheadKind=null,aheadStep=null;
+  function peek(room){
+    if(inside||!room)return null;
+    const {o,kind}=room,f=P.stats.lostForest,step=f?.step;
+    // Story doors are fresh objects on every scan, so match them by kind.
+    const at=o.type==='chapter'?'chapter':o;
+    if(at===aheadAt&&kind===aheadKind&&step===aheadStep)return ahead;
+    aheadAt=at;aheadKind=kind;aheadStep=step;ahead=null;
+    if(o.type==='relay'&&api.host&&!f?.campaign)return null; // Classic picks a host on arrival
+    let L2=LAYOUTS[kind];
+    if(o.kiln&&kilnNames[kind])L2=fitKilnRoom(L2,kind,o.tide,o.prism,o.garden);
+    if(o.type==='chapter'){
+      const copy=structuredClone(f||{});
+      L2=chapterLayout(kind,copy);populate(L2,copy);
+    }
+    if(o.type==='lodging'||o.type==='relay'||o.kiln&&o.kind==='store')L2=lodgingRoom(o,L,f);
+    return ahead=L2?{key:kind,L:L2,title:titleOf(L2,o,kind)}:null;
+  }
   function household(){
     if(!inside||!cur.house)return [];
     const primary=nearbyFixture();
@@ -440,5 +461,5 @@ export function initRooms(api) {
     }
     return focus;
   }
-  return { get house(){return inside&&cur.house}, get roomSpeech(){return inside&&roomLine}, get kilnHint(){return inside&&cur.kiln?(roomLine||cur):null},get visiting(){return inside&&cur.visiting},get quietHome(){return quietHome()}, guidance,household,speak,hint:includeSpeech=>cur.visiting?[cur.name,cur.sub]:houseHint(cur,includeSpeech), near, doorNear, enter, leave, blocked, action, use, tick, view, close, isOpen, get chapter(){return inside&&cur.chapter}, get inside() { return inside; }, get dancing() { return inside && dancing; }, get escaping(){return inside&&cur.house?.escape}, get exitPoint(){return this.escaping?windowPoint:mat}, get out() { return out; }, kindOf, doorOf };
+  return { get house(){return inside&&cur.house}, get roomSpeech(){return inside&&roomLine}, get kilnHint(){return inside&&cur.kiln?(roomLine||cur):null},get visiting(){return inside&&cur.visiting},get quietHome(){return quietHome()}, guidance,household,speak,hint:includeSpeech=>cur.visiting?[cur.name,cur.sub]:houseHint(cur,includeSpeech), near, doorNear, peek, enter, leave, blocked, action, use, tick, view, close, isOpen, get chapter(){return inside&&cur.chapter}, get inside() { return inside; }, get dancing() { return inside && dancing; }, get escaping(){return inside&&cur.house?.escape}, get exitPoint(){return this.escaping?windowPoint:mat}, get out() { return out; }, kindOf, doorOf };
 }

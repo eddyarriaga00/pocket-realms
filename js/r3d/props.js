@@ -516,8 +516,20 @@ export const PIECE = {
   bridge: () => { const g = grp(box(1, 0.1, 1, WOOD, 0, 0.1, 0)); for (const z of [-0.33, 0, 0.33]) g.add(box(1.02, 0.03, 0.02, WOOD_D, 0, 0.16, z)); for (const x of [-0.46, 0.46]) g.add(box(0.1, 0.5, 0.1, WOOD_D, x, -0.1, 0.4), box(0.1, 0.5, 0.1, WOOD_D, x, -0.1, -0.4)); return g; },
   wall: () => { const g = grp(box(1, 1.7, 1, WOOD, 0, 0.85, 0)); for (const y of [0.35, 0.85, 1.35]) g.add(box(1.02, 0.03, 1.02, WOOD_D, 0, y, 0)); g.add(box(1.04, 0.12, 1.04, WOOD_D, 0, 1.7, 0), box(1.04, 0.14, 1.04, WOOD_D, 0, 0.07, 0)); return g; },
   swall: () => { const g = grp(box(1, 1.7, 1, STONE_C, 0, 0.85, 0)); for (const [y, x] of [[0.3, 0.2], [0.72, -0.15], [1.14, 0.25], [1.5, -0.2]]) { g.add(box(1.02, 0.03, 1.02, STONE_D, 0, y, 0)); g.add(box(0.03, 0.4, 1.02, STONE_D, x, y + 0.2, 0)); } g.add(box(1.06, 0.14, 1.06, STONE_L, 0, 1.72, 0)); return g; },
-  window: (o, G) => { const pane = box(0.5, 0.5, 1.02, gm('#bfe2f5', 0.55), 0, 1.05, 0), g = grp(box(1, 0.75, 1, WOOD, 0, 0.375, 0), box(1, 0.4, 1, WOOD, 0, 1.5, 0), box(0.25, 0.6, 1, WOOD, -0.375, 1.05, 0), box(0.25, 0.6, 1, WOOD, 0.375, 1.05, 0), pane, box(0.04, 0.5, 1.04, WOOD_D, 0, 1.05, 0), box(0.5, 0.04, 1.04, WOOD_D, 0, 1.05, 0), box(1.04, 0.12, 1.04, WOOD_D, 0, 1.7, 0));
-    g.userData.tick = () => { pane.material = G.clock.night ? gm('#ffd27a', 0.95) : gm('#bfe2f5', 0.55); }; g.userData.light = () => G.clock.night ? ['#ffc878', 2.5, 1.05, 5] : null; return g; },
+  window: (o,G) => {
+    // A thin sheet in a timber opening. Rotate with the neighbouring
+    // wall run just like the door. Keep the full wall tile for collision.
+    const day=gm('#a9d6ec',.15),night=gm('#ffc48c',.18);
+    const pane=box(.76,.78,.018,day,0,1.04,0);
+    const g=grp(box(1,.65,1,WOOD,0,.325,0),box(1,.27,1,WOOD,0,1.565,0),
+      box(.12,.78,1,WOOD,-.44,1.04,0),box(.12,.78,1,WOOD,.44,1.04,0),
+      box(.046,.78,.075,WOOD_D,0,1.04,0),box(.76,.044,.075,WOOD_D,0,1.08,0),
+      box(1.04,.12,1.04,WOOD_D,0,1.7,0),box(.91,.055,1.09,WOOD_L,0,.653,0),pane);
+    g.userData.span=true;
+    g.userData.tick=()=>{pane.material=G.clock.night?night:day};
+    g.userData.light=()=>G.clock.night?['#ffc878',2.5,1.05,5]:null;
+    return g;
+  },
   door: () => { const leaf = grp(box(0.7, 1.4, 0.08, WOOD_L, 0.35, 0.7, 0), box(0.7, 0.06, 0.1, IRON, 0.35, 1.1, 0), box(0.7, 0.06, 0.1, IRON, 0.35, 0.35, 0), sph(0.05, GOLD, 0.58, 0.7, 0.07, 6, 5)); leaf.position.set(-0.35, 0, 0);
     const g = grp(post(-0.43, 0), post(0.43, 0), box(1.02, 0.28, 0.3, WOOD_D, 0, 1.58, 0), leaf); g.userData.tick = (t, ob) => { leaf.rotation.y += ((ob.open ? -1.5 : 0) - leaf.rotation.y) * 0.2; }; g.userData.span = true; return g; },
   fence: () => grp(box(0.12, 0.8, 0.12, WOOD_D, -0.42, 0.4, 0), box(0.12, 0.8, 0.12, WOOD_D, 0.42, 0.4, 0), box(1, 0.08, 0.06, WOOD, 0, 0.6, 0), box(1, 0.08, 0.06, WOOD, 0, 0.32, 0)),

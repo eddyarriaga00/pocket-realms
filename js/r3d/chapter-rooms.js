@@ -1,3 +1,4 @@
+import {windowView} from './window-views.js';
 import {worktables} from './worktables.js';
 import {workshop,paintGrain,CLOTH} from './joinery.js';
 import {breakingRoom} from './house-fall.js';
@@ -256,7 +257,7 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
     for(const s of [-1,1])box(1+i*2+s*.47,3.21,.11,.105,1.66,.14,oak,s*.65);
   }
   for(let i=0;i<=7;i++){
-    if(cottage&&(i===2||i===5))continue;
+    if(i===2||i===5)continue;
     box(i*2,1.3,.09,.145,2.6,.19,oak);
     box(i*2,2.32,.136,.22,.21,.21,honey);
   }
@@ -267,11 +268,9 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
   for(const side of [-1,1]){
     const x=7+side*3;
     if(!cottage){
-      box(x,1.55,.16,1.79,1.72,.1,edge);
-      for(let j=-1;j<=1;j++){
-        for(let k=0;k<3;k++)glow(x+j*.46,1.075+k*.47,.224,.411,.417,.036,
-          cottage||school||clinic?[0xa2dfed,0x7ec7eb,0x638ac5][k]:[0xffca75,0xffad58,0xff8544][k]);
-      }
+      for(const y of [.85,2.27])box(x,y,.16,1.56,.11,.13,edge);
+      for(const u of [-.71,0,.71])box(x+u,1.56,.16,.066,1.43,.12,edge);
+      box(x,1.56,.16,1.46,.063,.12,edge);
     }
     for(const a of [-1,1]){
       box(x+a*.803,1.54,.31,.22,1.51,.18,accent);
@@ -895,30 +894,50 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
     };
   }
   if(cottage){
+    // The yard has its own batches so it can follow the daylight.
+    const ground=[],stems=[],far=[];
+    const yard=(x,y,z,w,h,d,c,a=0)=>ground.push([x,y,z,w,h,d,c,a]);
+    const trunk=(x,y,z,r,h,c)=>stems.push([x,y,z,r,h,r,c]);
+    const sky=(x,y,z,w,h,d,c,a=0)=>far.push([x,y,z,w,h,d,c,a]);
     // Stage the birch yard behind the opening in the same room-local batches.
-    box(7,-.15,-3.6,19,.22,7,0x343d30);
+    yard(7,-.15,-3.6,19,.22,7,0x343d30);
     // Rain-lit trees beyond the two sashes. Keep them in the existing
     // batches so the view gains depth without another camera or texture.
-    glow(7,2.75,-7.1,20,6,.15,0x536487);
+    // Place the tree line behind the lamp, beyond the full escape path.
+    const woods=windowView(7);
+    woods.position.set(7,0,-4.28);woods.scale.z=.74;
+    woods.name='Birch yard';g.add(woods);
+    const nightAir=new T.Color(0x46557c),clearAir=new T.Color(0xfff1e6);
+    // Sides and a lid below the ceiling shade close off angled sightlines.
+    for(const x of [-2.5,16.5])sky(x,1.3,-3.65,.1,2.6,7,0x536487);
+    sky(7,2.59,-3.65,19,.02,7,0x536487);
     for(let i=0;i<23;i++){
       const x=.66*i-.24,z=-6.8+(i%3)*.38;
-      box(x,2.85,z,.15+.1*(i%3),6,.1,0x495475,.058*Math.sin(i*5));
-      box(x+.19,1.2+i%4*.7,z,.07,1.42,.12,0x343c53,-.48);
+      yard(x,2.85,z,.15+.1*(i%3),6,.1,0x495475,.058*Math.sin(i*5));
+      yard(x+.19,1.2+i%4*.7,z,.07,1.42,.12,0x343c53,-.48);
     }
     for(let i=0;i<28;i++){
       const x=6.8+(i*1.371)%5.4;
-      glow(x,.7+(i*1.71)%2.8,-2.7-(i%4)*.62,.012,.12+.05*(i%3),.012,0x78869b,.18);
+      sky(x,.7+(i*1.71)%2.8,-2.7-(i%4)*.62,.012,.12+.05*(i%3),.012,0x78869b,.18);
     }
-    box(10,.01,-3.4,1.1,.12,6,0x625340);
+    yard(10,.01,-3.4,1.1,.12,6,0x625340);
     for(const [x,z,h] of [[3,-1.9,3.1],[4.7,-4,4],[2.2,-5.8,4.4],[8.7,-1.5,3],[11.2,-2.5,3.8],[8,-4,4],[11.8,-5,4.4],[9.3,-6,3.7]]){
-      rod(x,h/2,z,.12,h,0xb9b6a6);
-      for(let j=1;j<5;j++)box(x+.055,h*j/5,z+.1,.115,.045,.045,0x514b47);
-      box(x+.36,h*.72,z,.09,.95,.09,0x82796e,-.64);
+      trunk(x,h/2,z,.12,h,0xb9b6a6);
+      for(let j=1;j<5;j++)yard(x+.055,h*j/5,z+.1,.115,.045,.045,0x514b47);
+      yard(x+.36,h*.72,z,.09,.95,.09,0x82796e,-.64);
     }
-    box(9.67,.85,-4,.1,1.7,.1,oak);
-    glow(9.67,1.9,-4,.26,.45,.26,0xffc270);
-    box(9.67,2.17,-4,.41,.09,.41,edge);
-    box(9.67,1.66,-4,.37,.08,.37,edge);
+    yard(9.67,.85,-4,.1,1.7,.1,oak);
+    sky(9.67,1.9,-4,.26,.45,.26,0xffc270);
+    yard(9.67,2.17,-4,.41,.09,.41,edge);
+    yard(9.67,1.66,-4,.37,.08,.37,edge);
+    const bark=new T.MeshLambertMaterial(),air=new T.MeshBasicMaterial({toneMapped:false});
+    for(const [items,geo,mat] of [[ground,shapes.box(1,1,1),bark],[stems,shapes.cylinder(1,1,1,12),bark],[far,shapes.box(1,1,1),air]])
+      batch(items,geo,mat).name='Birch yard';
+    g.userData.yard=day=>{
+      woods.material.color.copy(nightAir).lerp(clearAir,day);
+      bark.color.setScalar(1+1.5*day);
+      air.color.setRGB(1+1.9*day,1+1.8*day,1+1.3*day);
+    };
     escapeWindow(g,canvasTex);
     if(!L.alone)g.userData.crack=floorBreach(g,canvasTex);
   }
@@ -1631,12 +1650,13 @@ function cottageAir(g,canvasTex){
   const stamp=new T.Object3D(),color=new T.Color();
   for(let i=0;i<air.count;i++)air.setColorAt(i,color.setHex(i<14?0x746563:i<32?0xff8d32:0xebd7a8));
   g.userData.air=(t,still,day=0,clear=1,dim=0)=>{
+    g.userData.yard?.(day*clear);
     light.color.setHex(0x92bbff).lerp(noon,day);
     light.opacity=(.082+.19*day)*clear;
     const glass=g.userData.sashGlass;
     if(glass){
       glass.color.setHex(0x85aed2).lerp(noon,day*.72);
-      glass.opacity=.24+.12*day;
+      glass.opacity=.12+.065*day;
     }
     // As the seal consumes the flame, its reflection and sparks die with it.
     cast.visible=dim<1;

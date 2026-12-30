@@ -1,3 +1,4 @@
+import {windowView,windowPane} from './window-views.js';
 import {oakBoards,coverlet} from './house-finishes.js';
 import {furnishChapter} from './chapter-rooms.js';
 import {workshop,paintGrain,hearthRug,herbPot,CLOTH} from './joinery.js';
@@ -41,7 +42,7 @@ export function buildRoom(L, sharedMaterial, glowTex, title) {
     const owned=new Set();
     g.traverse(o=>{
       // Three sprites share one quad. Instanced mesh buffers have a separate lifetime.
-      if(o.geometry && !o.isSprite)owned.add(o.geometry);
+      if(o.geometry && !o.isSprite && !o.userData.sharedWindow)owned.add(o.geometry);
       if(o.isInstancedMesh)owned.add(o);
       if(!o.material)return;
       if(Array.isArray(o.material))o.material.forEach(collect);
@@ -71,19 +72,41 @@ export function buildRoom(L, sharedMaterial, glowTex, title) {
     const f = new T.Mesh(slab, [s,new T.MeshLambertMaterial({map:ft,color:L.chapter?0xbba2a4:L.kiln?0xac9290:0xffffff})]); f.position.set(W / 2, -0.15, depth / 2); f.receiveShadow = true; g.add(f); }
   const wallM = lam(L.wall), capM = L.chapter ? lam('#1e130d') : basic('#14182a'), t = 0.2;
   const wall = (w, h, d, x, y, z) => { box(w, h, d, x, y, z, wallM, false); box(w + 0.02, 0.05, d + 0.02, x, y + h / 2 + 0.025, z, capM, false); };
-  if(L.chapter==='keeperHome'){
+  if(L.chapter){
     // Leave the north sash open all the way through the structural wall.
     for(const [left,right,bottom,top] of [[-t,3.27,0,WH],[3.27,4.73,0,.83],[3.27,4.73,2.29,WH],[4.73,9.27,0,WH],[10.73,W+t,0,WH],[9.27,10.73,0,.83],[9.27,10.73,2.29,WH]])
       box(right-left,top-bottom,t,(left+right)/2,(top+bottom)/2,-t/2,wallM,false);
   }else wall(W + t * 2, WH, t, W / 2, WH / 2, -t / 2);
-  wall(t, WH, H, -t / 2, WH / 2, H / 2); wall(t, WH, H, W + t / 2, WH / 2, H / 2);
+  if(cottage){
+    // The reading window goes right through the west wall.
+    for(const [from,to,bottom,top] of [[0,7.05,0,WH],[7.05,9.21,0,.74],[7.05,9.21,2.2,WH],[9.21,H,0,WH]])
+      box(t,top-bottom,to-from,-t/2,(top+bottom)/2,(from+to)/2,wallM,false);
+    box(t+.02,.05,H+.02,-t/2,WH+.025,H/2,capM,false);
+  }else wall(t, WH, H, -t / 2, WH / 2, H / 2);
+  wall(t, WH, H, W + t / 2, WH / 2, H / 2);
+  // A garden beyond the reading window, so there is no void behind the glass.
+  const outdoors=[];
+  const lookOut=(half,x,z,yaw)=>{const v=windowView(half);v.position.set(x,0,z);v.rotation.y=yaw;g.add(v);outdoors.push(v.userData.sky)};
+  if(cottage){
+    lookOut(1.9,-t,8.13,Math.PI/2);
+    const pane=windowPane(2.16,1.46);pane.position.set(-.05,1.47,8.13);pane.rotation.y=Math.PI/2;g.add(pane);
+  }
+  if(L.chapter&&L.chapter!=='keeperHome'){
+    lookOut(7,W/2,-t,0);
+    for(const x of [4,10]){
+      const pane=windowPane(1.46,1.46);
+      pane.position.set(x,1.56,.12);
+      g.add(pane);
+    }
+  }
+  const sky=(night,rain)=>{for(const paint of outdoors)paint(night,rain)};
   if(L.chapter!=='keeperHome'){
     // The front wall only faces inward, like the cottage door.
     for(const x of [3,11])plane(6,SWH,wallM,x,SWH/2,H,Math.PI);
   }
-  for (const [w, d, x, z] of [[W, 0.02, W / 2, 0.01], [0.02, H, 0.01, H / 2], [0.02, H, W - 0.01, H / 2]]) { box(w, 0.08, d, x, L.dark ? 2.2 : 0.04, z, L.chapter ? lam('#24160f') : basic(acc), false); if (L.dark) box(w, 0.05, d, x, 0.4, z, basic('#5fe0c8'), false); else if (!L.chapter) box(w, 0.06, d, x, 1.9, z, basic(acc), false); }
+  for (const [w, d, x, z] of [[W, 0.02, W / 2, 0.01], [0.02, H, 0.01, H / 2], [0.02, H, W - 0.01, H / 2]]) { box(w, 0.08, d, x, L.dark ? 2.2 : 0.04, z, L.chapter ? lam('#24160f') : basic(acc), false); if (L.dark) box(w, 0.05, d, x, 0.4, z, basic('#5fe0c8'), false); else if (!L.chapter && !(cottage && x===.01)) box(w, 0.06, d, x, 1.9, z, basic(acc), false); }
   box(2.1, 0.012, 1.0, 7, 0.006, H - 0.5, lam(L.kiln?'#613528':'#3a4152'), false);
-  roomCeiling(g,W,H,WH,L.chapter ? '#362124' : '#343241',L.chapter==='keeperHome');
+  roomCeiling(g,W,H,WH,L.chapter ? '#362124' : '#343241',L.chapter==='keeperHome',cottage?[7.05,9.21,.74,2.2]:null);
   const voidM = basic('#0b0d16', { fog: false }); for (const [w, d, x, z, y] of [[160, 70, W / 2, -35 - t, WH + 0.02], [70, H + t * 2, -35 - t, H / 2, WH + 0.02], [70, H + t * 2, W + 35 + t, H / 2, WH + 0.02]]) { const v = new T.Mesh(new T.PlaneGeometry(w, d).rotateX(-Math.PI / 2), voidM); v.position.set(x, y, z); g.add(v); }
   { const v = new T.Mesh(new T.PlaneGeometry(200, 200).rotateX(-Math.PI / 2), voidM); v.position.set(W / 2, -0.32, H / 2); g.add(v); }
   // small helpers for filling shelves
@@ -141,8 +164,8 @@ export function buildRoom(L, sharedMaterial, glowTex, title) {
   }
   if(cottage){
     // The window sits above the reading chair on the long wall.
-    box(.083,1.63,2.41,.063,1.464,8.13,'#683e2e');
-    box(.051,1.426,2.16,.119,1.473,8.13,basic('#f6b960'));
+    for(const y of [.71,2.23])box(.083,.12,2.41,.063,y,8.13,'#683e2e');
+    for(const z of [6.99,9.27])box(.083,1.63,.13,.063,1.464,z,'#683e2e');
     for(let j=-1;j<=1;j++)addI(.162,1.46,8.13+j*.51,.08,1.47,.054,'#57312c');
     addI(.157,1.53,8.13,.076,.061,2.14,'#57312c');
     addI(.194,.712,8.13,.363,.094,2.47,'#915534');
@@ -503,5 +526,5 @@ export function buildRoom(L, sharedMaterial, glowTex, title) {
     joinery.name='Joinery';joinery.castShadow=joinery.receiveShadow=true;g.add(joinery);
   }
   if (inst.length) { const im = new T.InstancedMesh(shapes.box(1, 1, 1), new T.MeshLambertMaterial(), inst.length), m4 = new T.Matrix4(), c = new T.Color(); inst.forEach(([x, y, z, w, h, d, col], i) => { m4.makeScale(w, h, d); m4.setPosition(x, y, z); im.setMatrixAt(i, m4); im.setColorAt(i, c.set(col)); }); im.castShadow = true; im.receiveShadow = true; g.add(im); }
-  return { g, dispose, glows: glows.concat(K.glows), screens, spin, floorT, tick: K.tick };
+  return { g, dispose, glows: glows.concat(K.glows), screens, spin, floorT, tick: K.tick, sky };
 }

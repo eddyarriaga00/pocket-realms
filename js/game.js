@@ -4163,6 +4163,34 @@ function lodgingDoor(){
   const o=lodgingAt(world.sites,P.x,P.y,f);
   if(o)return {k:'Enter',sub:o.type==='relay'&&!f?.campaign?o.name:lodgingName(o),room:{o,kind:ROOM.kindOf(o,[])}};
 }
+// A wider, read-only door probe. Never offer an action or visit a host here.
+// A real prompt takes precedence, even in the middle of a probe interval.
+let probeNext=0,probeWorld,probeStory,probeStep,probeDoor;
+function approachingRoom(){
+  if(!started||G3.indoor||P.dead||traveling||run)return null;
+  const f=P.stats.lostForest;
+  let a=curUse;
+  if(!a?.chapterRoom&&!a?.room?.o){
+    if(!f?.campaign||P.car||P.swim||P.pk||boss)return null;
+    const now=performance.now();
+    if(world!==probeWorld||probeStory!==f||probeStep!==f.step||now>=probeNext){
+      probeNext=now+150;probeWorld=world;probeStory=f;probeStep=f.step;
+      probeDoor=null;
+      if(FLOOR===1){
+        if(inForestChapter())probeDoor=chapterDoor(P,T,inWard(f),5);
+        if(!probeDoor){
+          const o=lodgingAt(world.sites,P.x,P.y,f,5*T);
+          if(o)probeDoor={room:{o,kind:ROOM.kindOf(o,[])}};
+        }
+      }
+      if(!probeDoor&&world.town&&(world.town.timber||cityFloor()))
+        probeDoor=ROOM.near(roomBuildings(true),3*T);
+    }
+    a=probeDoor;
+  }
+  if(a?.chapterRoom)return ROOM.peek({kind:a.chapterRoom,o:{type:'chapter'}});
+  return a?.room?.o?ROOM.peek(a.room):null;
+}
 const noStops=[];
 function meadowOffers(){
   if(P.x<430*T||P.x>450*T||P.y<246*T||P.y>255*T||!roadsideHands()||HUNT?.onRoad())return noStops;
@@ -18258,7 +18286,7 @@ const G3 = {
   get burstCine() { return !SET.reduceMotion && burstCine && { u: Math.min(1, burstCine.t / burstCine.dur), el: burstCine.el, col: burstCine.col }; },
   get puzzles() { return FLOOR === 1 ? PUZ.view() : null; },
   get wboss() { return FLOOR === 1 ? WB.view() : null; }, get wbOn() { return FLOOR === 1 && WB.fight; }, get heistVan() { return HEIST.van; }, get heistBags() { return HEIST.bags; }, get heistDrop() { return HEIST.drop; },
-  get heli() { return WANTED.heli; }, get tags() { return TAGS.all(); }, get delivery(){return RELAY?.preview;}, get street() { const a=STREET.people();return RELAY?.people.length?a.concat(RELAY.people):a; }, get metro() { return METRO.all(); }, get kon() { return KON.view(); }, get sub() { return SUB.view(); }, get home() { return HOME.view(); }, get room() { return ROOM.view(); }, get dancing() { return ROOM.dancing; }, get rescue() { return RESCUE.view(); }, get grapple() { const k = P.pk; if (k && k.mode === 'zip') return { x: k.ax / T, y: k.ay / T, h: k.anchorH, on: 1, u: Math.min(1, k.t / k.dur) }; const a = curUse; return a && a.k === 'Grapple' ? { x: a.gt.ax / T, y: a.gt.ay / T, h: a.gt.anchorH, on: 0 } : null; }, get atms() { return MONEY.list(() => METRO.all()); }, get roadside() { if(!classic)return null; const R = WORK.roadside(), Z = BRAWL.zones(), K = WRECK.spots(), O = LANF.list(), RQ = RMPG.spots(), GQ = GOLF.list(); if (sideAll.r !== R || sideAll.z !== Z || sideAll.k !== K || sideAll.o !== O || sideAll.rq !== RQ || sideAll.gq !== GQ) { sideAll.gq = GQ; sideAll.r = R; sideAll.z = Z; sideAll.k = K; sideAll.o = O; sideAll.rq = RQ; sideAll.list = R.concat(Z.map(z => ({ id: 'flag' + z.i, kind: 'flag', x: z.x / T, y: z.y / T, yaw: 0, z })), K, O, RQ, GQ); } return sideAll.list; }, get buses() { return BUS.view?.(); }, get busStops() { return BUS.stops; }, get onBus() { return BUS.riding || CAB.riding || MONO.riding; }, get mono() { return FLOOR === 1 ? MONO.view?.() : null; }, get fest() { return FLOOR === 1 ? LANF.view() : null; }, get wheel() { return FLOOR === 1 ? WHEEL.view?.() : null; }, get balloon() { return FLOOR === 1 ? BALLOON.view?.() : null; }, get fallen() { return FLOOR === 1 ? STARS.view() : null; }, get cab() { return CAB.view?.(); }, get cash() { return MONEY.drops; }, get gear() { const o = KON.own(); return { ...(SHOP ? SHOP.gear() : {}), bag: o.bag || null, umbrella: !!(o.umbrella && clock.rain && !indoor && !KON.inside && !SUB.inside && !HOME.inside && !P.car && !P.riding && !P.pk && !P.swim) }; }, get west(){
+  get heli() { return WANTED.heli; }, get tags() { return TAGS.all(); }, get delivery(){return RELAY?.preview;}, get street() { const a=STREET.people();return RELAY?.people.length?a.concat(RELAY.people):a; }, get metro() { return METRO.all(); }, get kon() { return KON.view(); }, get sub() { return SUB.view(); }, get home() { return HOME.view(); }, get room() { return ROOM.view(); }, get roomSoon() { return approachingRoom(); }, get dancing() { return ROOM.dancing; }, get rescue() { return RESCUE.view(); }, get grapple() { const k = P.pk; if (k && k.mode === 'zip') return { x: k.ax / T, y: k.ay / T, h: k.anchorH, on: 1, u: Math.min(1, k.t / k.dur) }; const a = curUse; return a && a.k === 'Grapple' ? { x: a.gt.ax / T, y: a.gt.ay / T, h: a.gt.anchorH, on: 0 } : null; }, get atms() { return MONEY.list(() => METRO.all()); }, get roadside() { if(!classic)return null; const R = WORK.roadside(), Z = BRAWL.zones(), K = WRECK.spots(), O = LANF.list(), RQ = RMPG.spots(), GQ = GOLF.list(); if (sideAll.r !== R || sideAll.z !== Z || sideAll.k !== K || sideAll.o !== O || sideAll.rq !== RQ || sideAll.gq !== GQ) { sideAll.gq = GQ; sideAll.r = R; sideAll.z = Z; sideAll.k = K; sideAll.o = O; sideAll.rq = RQ; sideAll.list = R.concat(Z.map(z => ({ id: 'flag' + z.i, kind: 'flag', x: z.x / T, y: z.y / T, yaw: 0, z })), K, O, RQ, GQ); } return sideAll.list; }, get buses() { return BUS.view?.(); }, get busStops() { return BUS.stops; }, get onBus() { return BUS.riding || CAB.riding || MONO.riding; }, get mono() { return FLOOR === 1 ? MONO.view?.() : null; }, get fest() { return FLOOR === 1 ? LANF.view() : null; }, get wheel() { return FLOOR === 1 ? WHEEL.view?.() : null; }, get balloon() { return FLOOR === 1 ? BALLOON.view?.() : null; }, get fallen() { return FLOOR === 1 ? STARS.view() : null; }, get cab() { return CAB.view?.(); }, get cash() { return MONEY.drops; }, get gear() { const o = KON.own(); return { ...(SHOP ? SHOP.gear() : {}), bag: o.bag || null, umbrella: !!(o.umbrella && clock.rain && !indoor && !KON.inside && !SUB.inside && !HOME.inside && !P.car && !P.riding && !P.pk && !P.swim) }; }, get west(){
     const id=westAssignment();
     if(!id)return null;
     const g=westSite();

@@ -126,6 +126,7 @@ import { leafTex, surfPatch, DETAIL } from './surf.js';
 import { KIT, woodlandWet, canopyFrost as frost } from './kit.js';
 import { Grove, buildShadowHull } from './grove.js';
 import { VILLAGE, villageLoad } from './village.js';
+import {roomCache} from './room-cache.js';
 import { Chunks, CH, terrainNormals } from './chunks.js';
 import { CITY, cityLoad, cityPiece, NIGHT, CTIME, WET } from './city.js';
 import { carLights, tickGlow, warmBillboard } from './signs.js';
@@ -2006,8 +2007,32 @@ export async function createR3D(G) {
     if (v.cook) lightAt(v.x + 3.15, y0 + 1.2, v.y + 8.2, '#ff6a8a', 1.4 + Math.sin(t * 9) * 0.3, 3.5);
     lightAt(v.x + 11, y0 + 2.0, v.y + 3.0, '#fff0e6', 2.8 + nk, 9); lightAt(v.x + 4, y0 + 2.0, v.y + 5.5, '#fff6ee', 2.6 + nk, 9); if (v.tv) lightAt(v.x + 13.2, y0 + 1.1, v.y + 5.3, '#8fa8ff', 2, 5); else lightAt(v.x + 6.4, y0 + 1.6, v.y + 0.8, nk > 0.5 ? '#b57aff' : '#dff2ff', 2.2, 7);
   }
-  // every other building downtown: the room is built when you walk in and thrown away when you walk into a different one
-  let roomFx = null, roomKey = ''; const roomMen = new Map();
+  // Display one interior and keep at most one nearby room ready.
+  let roomFx = null; const roomMen = new Map();
+  const rooms = roomCache(v => buildRoom(v.L,tm,glowTex,v.title), scene);
+  // Neighbouring homes can share a title but have different furniture footprints.
+  function roomKeyOf(v){
+    const key=v.key+(v.L.village?'|'+v.L.lodging:'')+(v.L.kiln?'|kiln':'')+'|'+(v.title||'')+(v.L.morningTea?(v.L.morningTea.cloth?'|morningCloth':'|morningTea')+(v.L.morningTea.places?'|rim':''):v.L.firstMeal?'|firstMeal'+(v.L.studySketch?v.L.deskGift||'notes':''):v.L.sendoff?'|sendoff':v.L.house?.lastSeal||v.L.house?.family&&v.L.house.alarm?'|breach':v.L.house?.recovery?'|guests':v.L.alone?'|winter':'');
+    return key;
+  }
+  // Only one pending build. If the player turns away or enters before
+  // idle time, discard the request. Entry always has a synchronous fallback.
+  let aheadView=null,buildPending=false;
+  function prepareRoom(){
+    buildPending=false;
+    const v=aheadView;
+    if(!v||G.room||G.roomSoon!==v)return;
+    rooms.prepare(roomKeyOf(v),v);
+  }
+  function roomAhead(){
+    const v=G.roomSoon;
+    if(v===aheadView)return;
+    aheadView=v;
+    if(!v||buildPending)return;
+    buildPending=true;
+    if(globalThis.requestIdleCallback)requestIdleCallback(prepareRoom,{timeout:180});
+    else setTimeout(prepareRoom,0);
+  }
   const keepsakeOrigin=new T.Vector3();
   function winterPlace(){
     const f=G.P.stats.lostForest;
@@ -2015,18 +2040,13 @@ export async function createR3D(G) {
   }
   const unfilledTea={i:0,lv:[0,0],turned:true,older:true};
   function roomDraw(dt, t) {
-    const v = G.room; if (!v) { if (roomFx) roomFx.g.visible = false; return; }
-    // Neighbouring homes can share a title but have different furniture footprints.
-    const key=v.key+(v.L.village?'|'+v.L.lodging:'')+(v.L.kiln?'|kiln':'')+'|'+(v.title||'')+(v.L.morningTea?(v.L.morningTea.cloth?'|morningCloth':'|morningTea')+(v.L.morningTea.places?'|rim':''):v.L.firstMeal?'|firstMeal'+(v.L.studySketch?v.L.deskGift||'notes':''):v.L.sendoff?'|sendoff':v.L.house?.lastSeal||v.L.house?.family&&v.L.house.alarm?'|breach':v.L.house?.recovery?'|guests':v.L.alone?'|winter':'');
-    if(roomKey!==key){
-      if(roomFx){scene.remove(roomFx.g);roomFx.dispose();}
-      roomFx=buildRoom(v.L,tm,glowTex,v.title);
-      roomKey=key;
-      scene.add(roomFx.g);
-    }
+    const v = G.room; if (!v) { if (roomFx) roomFx.g.visible = false; roomAhead(); return; }
+    aheadView=null;
+    roomFx=rooms.show(roomKeyOf(v),v);
     if(roomFx.footstool)roomFx.footstool.visible=false;
     if(roomFx.careProp)roomFx.careProp.visible=false;
     const F = roomFx, y0 = WL + 0.04, L = v.L; F.g.visible = true; F.g.position.set(v.x, y0, v.y);
+    F.sky?.(G.clock.night||!!L.house?.alarm, G.clock.rain);
     for (let q = 0; q < F.screens.length; q++) F.screens[q].material.color.setHSL(0.47 + ((t * 0.04 + q * 0.27) % 1) * 0.47, 0.55, L.dark ? 0.6 : 0.7); // cyan through blue and violet to pink, never yellow
     if(L.house&&F.g.userData.keepsakes){
       for(const prop of F.g.userData.keepsakes){
