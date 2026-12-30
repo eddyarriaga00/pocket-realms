@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import {tempo} from '../js/eclipse/tempo.js';
 
 const src=readFileSync(new URL('../js/game.js',import.meta.url),'utf8');
 const take=(from,to)=>{
@@ -172,7 +173,7 @@ const calls={},button=()=>{
 };
 const bAtk=button(),bCrouch=button(),flags={};
 let held=null;
-const world=vm.createContext({hudNodes:{bAtk,bCrouch},$:()=>bCrouch,document:{body:button()},
+const world=vm.createContext({beat:tempo(),time:1,hudNodes:{bAtk,bCrouch},$:()=>bCrouch,document:{body:button()},
   P:{stance:'',stam:100,atkCd:0,dashT:0},BRAWL:{charge:0,threat:()=>flags.threat,finisherTarget:()=>flags.finisher},
   rivals:{fighting:false,ready:false,ring:{foe:{weapon:'fist'},wind:0,guardCd:0}},
   defence:{answer:()=>flags.answer,get cover(){return flags.cover},get precise(){return flags.precise}},
@@ -188,6 +189,12 @@ const expect=(want,why)=>{
 };
 expect([0,0,0,0,0],'first paint');
 for(const k of ['ringReady','ctr','fin','chg','parryReady'])assert.equal(calls[k],1,k+' first paint');
+world.beat.swing('fist',false);world.beat.land(1,'fist');fight();
+assert.ok(bAtk.on.has('onBeat'),'show timing cue during contact');
+world.time=1.21;fight();
+assert.ok(!bAtk.on.has('onBeat'),'hide as soon as window closes');
+world.beat.swing('fist',true);world.beat.press(2,'fist');world.beat.land(2,'fist');world.time=2;fight();
+assert.ok(!bAtk.on.has('onBeat'),'no misleading cue after an early tap');
 Object.assign(flags,{answer:{},finisher:{},raise:true,precise:1});world.BRAWL.charge=.5;
 expect([1,0,1,1,1],'ready');
 flags.threat={};expect([1,1,0,1,1],'counter appears');

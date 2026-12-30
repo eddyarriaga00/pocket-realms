@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs';
 import {stroke,advanceStroke,cutContact,impact} from '../js/eclipse/contact.js';
 import {morningPractice,postStroke,canStrike,strikePost,humNotes} from '../js/eclipse/red-post.js';
 import {practice,forestHit} from '../js/eclipse/forest.js';
+import {tempo,beatPower} from '../js/eclipse/tempo.js';
 
 const post={x:100,y:100};
 const morning=()=>({campaign:true,edition:1,dawn:{},age:12,step:5,cuts:0,line:null});
@@ -72,7 +73,7 @@ function live({d=30,angle=Math.PI,forest=morning(),wep='blade',wall}={}){
   const log={taps:[],sounds:[],melee:[],saves:0},noop=()=>{},idle={fighting:false};
   const W={blade:{melee:true},bow:{bow:true}};
   let tick=0;
-  const scope={P,log,Math,Object,T:TS,FLOOR:1,time:0,duel:null,keys:{},rivals:idle,ROOM:{},G3:{},CH:{},clock:{},
+  const scope={beat:tempo(),beatPower,P,log,Math,Object,T:TS,FLOOR:1,time:0,duel:null,keys:{},rivals:idle,ROOM:{},G3:{},CH:{},clock:{},
     HUNT:{busy:()=>false,press:()=>false},BUS:{},CAB:{},MONO:{},WHEEL:{},BALLOON:{},PUZ:{strike:noop},PARTY:{el:()=>null},EL:{},
     defence:{answer:()=>null,take:()=>null},fieldLinks:{reset:noop,start:()=>null},enemies:[],trail:[],
     dist:(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),clamp:(v,a,b)=>Math.min(b,Math.max(a,v)),faceAngle:a=>a,

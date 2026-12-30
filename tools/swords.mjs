@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {checkpoint} from '../js/checkpoint.js';
+import {tempo,beatPower} from '../js/eclipse/tempo.js';
 import {
   SWORDS, LEAD, equippedSword, restoreSwords, seekSword, swordPerk, swordRack, wieldSword,
 } from '../js/eclipse/swords.js';
@@ -102,7 +103,7 @@ function world(state = {}) {
   const P = {x: 0, y: 0, angle: 0, atkCd: 0, atkT: 0, comboT: 0, combo: 0, dashT: 0, lvl: 1, blade: 3,
     hp: 50, maxHp: 100, charge: 0, wep: 'blade', stats: {swords: {own: ['glassfang', 'reedwhistle'], cur: 'reedwhistle', lead: 0}}};
   const scope = {
-    P, spent, hits, found, stub, Math, Object, Set, equippedSword, swordPerk, seekSword,
+    P, spent, hits, found, stub, beat: tempo(), beatPower, Math, Object, Set, equippedSword, swordPerk, seekSword,
     inTale: () => true, childActive: () => false, beforeSword: () => false,
     FLOOR: 2, BLADE_DMG: [0, 2, 3, 4, 5, 7], EL: {}, clock: {night: false}, duel: null, rivals: {}, G3: {},
     CH: {}, ROOM: {}, input: {}, BUS: {}, CAB: {}, MONO: {}, WHEEL: {}, BALLOON: {}, enemies: [], started: true, paused: false, buildOn: false, kitPlan: null, activeStroke: null,

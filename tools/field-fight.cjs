@@ -20,6 +20,9 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         window.arena={
           stage(dx=18,dy=0,props={}){
             interruptStroke();
+            // Keep wild opponents in play. Daybreak removes them and trial
+            // targets are ineligible for the field techniques tested below.
+            clock.t=.92;clock.night=true;
             enemies=[];
             if(!this.origin){
               // Pick a dry, unobstructed lane. A tree between us is a legitimate miss.
@@ -38,6 +41,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
             enemies.push(foe);
             this.foe=foe;
           },
+          arm(id){equip(id,true);BRAWL.cancelCharge();P.buf=P.dashT=P.rollT=0},
           decoy(dx){
             const hare=mkEnemy('hare',P.x+dx,P.y);
             Object.assign(hare,{fade:1,frozen:90});
@@ -198,6 +202,43 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       try{
         await p.goto((process.env.BASE||'http://127.0.0.1:8203')+'/play.html');
         await start();
+        if(process.env.BEAT_ONLY){
+          // Use the actual Attack control in the contact frame. Keep recoil
+          // enabled and check the rendered rig as well as the simulation.
+          await p.emulateMedia({reducedMotion:college?'reduce':'no-preference'});
+          for(const id of ['fist','blade','twin']){
+            await stage(18,0,{frozen:0,stun:90,kind:'wolf',face:-1});
+            await p.evaluate(id=>arena.arm(id),id);
+            await ready();
+            const hits=await p.evaluate(async()=>{
+              const key=document.querySelector('#bAtk'),hits=[];
+              const tap=()=>{
+                for(const type of ['pointerdown','pointerup'])key.dispatchEvent(
+                  new PointerEvent(type,{button:0,pointerId:85,bubbles:true}));
+              };
+              let prev;
+              tap();
+              for(const start=performance.now();performance.now()-start<4500;){
+                await new Promise(requestAnimationFrame);
+                const s=__r3.chars.get(__game.P).stroke;
+                if(!s?.result||s===prev||!key.classList.contains('onBeat'))continue;
+                prev=s;
+                const css=getComputedStyle(key);
+                hits.push([s.weapon,s.result,s.flow,css.outlineStyle,arena.foe.hp]);
+                if(hits.length===3)break;
+                tap();
+              }
+              return hits;
+            });
+            assert.deepEqual(hits.map(h=>h.slice(0,4)),[0,1,2].map(n=>[id,'hit',n,'solid']));
+            assert.ok(hits.every((h,i)=>h[4]<(i?hits[i-1][4]:2000)));
+            await shot('combo-'+id);
+            await p.waitForFunction(()=>!document.querySelector('#bAtk.onBeat')&&__game.P.comboT<=0);
+            console.log(layout,id,'timed triple and cue expiry passed');
+          }
+          assert.deepEqual(errors,[]);
+          continue;
+        }
         if(process.env.GUARD_ONLY){
           await stage();
           await p.evaluate(()=>__r3.zoom(4.2));

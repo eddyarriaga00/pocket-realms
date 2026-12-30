@@ -6518,7 +6518,16 @@ export async function createR3D(G) {
     if(c && !c.outer.parent)scene.add(c.outer);
     if (!c) { const cr = mk(), outer = new T.Group(); for (const m of cr.mats) m.userData.o = m.opacity; cr.root.traverse(m => { if (m.isMesh && !m.material.isMeshBasicMaterial) m.castShadow = true; }); outer.add(cr.root); scene.add(outer); c = { cr, outer, px: x, py: y, sp: 0, yaw: 0 }; beasts.set(e, c); }
     c.seen=c.lastInView=frame;
-    const dx = x - c.px, dy = y - c.py, v = Math.hypot(dx, dy) / TS / Math.max(dt, 0.001); c.px = x; c.py = y; c.sp += (Math.min(v, 12) - c.sp) * Math.min(1, dt * 10);
+    const dx=x-c.px,dy=y-c.py;
+    c.px=x;c.py=y;
+    // A shove moves the root, not the legs. Ignore motion dominated by
+    // knockback when picking a gait and facing. Keep a real retreat or rush.
+    let v=Math.hypot(dx,dy)/TS/Math.max(dt,.001);
+    if(v>0 && (e.kx||e.ky) && !(e.fear>0) && !e.hunter){
+      const kx=e.kx||0,ky=e.ky||0;
+      if(dx*kx+dy*ky>0 && (e.stun>0||e.stag>0||v*TS<1.5*Math.hypot(kx,ky)))v=0;
+    }
+    c.sp+=(Math.min(v,12)-c.sp)*Math.min(1,dt*10);
     const P = G.P, want = o.yaw !== undefined ? o.yaw : v > 0.5 ? Math.atan2(dx, dy) : Math.hypot(P.x - x, P.y - y) < 160 ? Math.atan2(P.x - x, P.y - y) : c.yaw; c.yaw = lerpAng(c.yaw, want, Math.min(1, dt * 8));
     if(e.hunter&&(e.seize||e.counterTime!=null))c.yaw=want;
     const r = c.outer, s = o.scale || 1; r.position.set(x / TS, gy(x, y) + (o.lift || 0), y / TS); r.rotation.y = c.yaw; r.scale.setScalar(s);
@@ -6741,7 +6750,7 @@ export async function createR3D(G) {
     if(stroke?.form==='parry'){rightTrail?.clear();leftTrail?.clear();return}
     const tint=stroke?stroke.tint:P.edgeColor;
     const cutting=stroke?.result!=='block';
-    (rightTrail??=bladeTrail(fx)).draw(cutting&&u>=.18&&u<.65?ch.gear.sword:null,ch.swingAtT,t,tint,ch.swingCut===2,ch.swingCut===3);
+    (rightTrail??=bladeTrail(fx)).draw(cutting&&u>=.18&&u<.65?ch.gear.sword:null,ch.swingAtT,t,tint,ch.swingCut===2||stroke?.flow>0,ch.swingCut===3);
     if(ch.twin && ch.offBlade){
       const delayed=stroke?.leftU??(u-(ch.swingCut===2?0:.17));
       (leftTrail??=bladeTrail(fx)).draw(delayed>=.18&&delayed<.65?ch.offBlade:null,ch.swingAtT,t,tint,false,false);

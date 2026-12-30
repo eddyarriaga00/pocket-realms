@@ -41,6 +41,7 @@ import {restoreTrailBonds,petCare,petOrder,signals,greetAnimal,supperMemory,fami
 import {circuit,placeCue,restoreRivalries,disciplineName,sprintBonus,mastery,train,speedBook,rivalryBook} from './eclipse/rivalries.js';
 import {practiceGround,ringLesson} from './eclipse/school-ring.js';
 import {punchForm} from './eclipse/boxing.js';
+import {tempo,beatPower} from './eclipse/tempo.js';
 import {intercept,fieldChain,wildFoe,witnessLoss,retreat} from './eclipse/field-combat.js';
 import {roadTraders,roadMemory,roadStops,roadFavors,favorAt,coastLetters,roadGreeting} from './eclipse/road-trade.js';
 import {ARMOUR,restoreArmour,armourIcon,wornArmour,wearArmour,afterArmour,protection} from './eclipse/armour.js';
@@ -1235,6 +1236,7 @@ $('#map').addEventListener('click', e => { if (e.target === $('#map')) { sfx('me
 // tap the sword for one swing, hold it to keep swinging; a tap mid-swing is buffered and lands as soon as the swing allows
 let holdAtk = false, mouseAtk = false;
 function cancelStrike(){
+  beat.reset();
   BRAWL.cancelCharge();
   P.bowT=P.buf=0;
 }
@@ -1812,11 +1814,13 @@ let shadeTake=null,shadeGraceUntil=-1,teaReturn=null,shoreReturn=null;
 // One active physical strike and one queued input (P.buf). Neither is a
 // persistent item. Practice cuts, scripted duels and Hardcore retain their clocks.
 let activeStroke=null;
+const beat=tempo();
 function fieldTiming(){
   return fieldCombat()&&P.stats.lostForest?.mode!=='hardcore'&&!P.riding&&!duel&&!P.car;
 }
 function interruptStroke(){
   defence.cancel();
+  beat.reset();
   if(!activeStroke)return;
   activeStroke=null;
   P.atkT=P.buf=P.lungeT=0;
@@ -1824,7 +1828,7 @@ function interruptStroke(){
 function windHeavy(k,radius,power){
   const id=P.wep;
   if(!fieldTiming()||G3.indoor||!['fist','blade','twin'].includes(id))return false;
-  defence.cancel();
+  defence.cancel();beat.reset();
   if(id==='fist'){fieldForm='over';handBeat++}
   else fieldForm='';
   fieldLinks.reset();
@@ -1877,12 +1881,24 @@ function tickStroke(dt){
       if(P.buf>0)P.buf+=delay;
     }
     if(!s.practice)contactFeedback(s);
+    if(!s.ring&&!s.practice&&!s.charged&&(s.result==='hit'||s.result==='break')){
+      beat.land(time,s.weapon);
+      beatCue(s);
+    }
   }
   if(s.offhand&&s.age+1e-8>=s.secondAt){
     twinContact(s.offhand);
     s.offhand=null;
   }
   if(s.done)activeStroke=null;
+}
+function beatCue(s){
+  if(!s.flow)return;
+  P.stam=Math.min(100,(P.stam??100)+3);
+  const broke=s.fin&&s.flow>=2;
+  float(P.x,P.y-46,broke?'FLOW BREAK':'ON BEAT'+(s.flow>1?' ×'+s.flow:''),'#ffe08a',broke);
+  if(touchUI)texts[texts.length-1].bout=true;
+  if(broke)sfx('bell');
 }
 // The morning cuts land with the blade: straw, post and one of Lily's notes.
 function resolvePost(s){
@@ -2414,10 +2430,12 @@ function attack() {
   if (buildOn) { paint(true); return; }
   if (PK.plunge()) return; // gliding: attack turns into a plunge
   if (P.swim) return; // no swinging a blade while you swim
+  beat.press(time,wepId());
   if (!P.car && curW().melee && !defence.answer(P) && (BRAWL.counter() || BRAWL.finisher())) {
     defence.cancel();
     // Preserve the new reaction's attack timer while canceling a pending blow.
     if(activeStroke){activeStroke=null;P.lungeT=0}
+    beat.reset();
     P.buf=0;return;
   }
   // Keep just one follow-up through the long third beat, even on a slow frame.
@@ -2460,10 +2478,11 @@ function doAttack() {
   if (W.spell) { castCharm(); return; }
   if(wid==='fist'||fieldTiming())P.buf=0; // A winded attempt consumes the tap, too.
   const sword=wid==='blade'?wornSword():undefined,edge=swordPerk(sword);
-  if (!spend((wid === 'fist' ? 5 : W.twin ? 11 : P.comboT > 0 && (P.combo + 1) % 3 === 2 ? 14 : 9) - (edge.stamina || 0))) return;
+  if (!spend((wid === 'fist' ? 5 : W.twin ? 11 : P.comboT > 0 && (P.combo + 1) % 3 === 2 ? 14 : 9) - (edge.stamina || 0))) { beat.reset(); return; }
   if (W.gun && !practice(P.stats.lostForest) && !winterGoal(P.stats.lostForest)?.cut) { shoot(); return; }
   P.buf = 0;
-  P.combo = P.comboT > 0 ? (P.combo + 1) % 3 : 0;
+  const chained = P.comboT > 0;
+  P.combo = chained ? (P.combo + 1) % 3 : 0;
   const fin = P.combo === 2;
   // Resolve the practice target before the lunge. Otherwise the character
   // faces the post but steps and tests the hit along the old heading.
@@ -2547,13 +2566,15 @@ function doAttack() {
     sfx('bell');
     refreshWinter();
   }
+  if(!timed)beat.reset();
   if(timed){
     const answer=defence.take(P,tgt);
+    const flow=beat.swing(wid,chained);
     if(finish){
       fieldLinks.reset();replyUntil=0;
       fieldForm=boxing?'rise':'';
       activeStroke=stroke(P,wid,fieldForm,2);
-      Object.assign(activeStroke,{finish,low,sword,tint:'#ffdf9f'});
+      Object.assign(activeStroke,{finish,low,sword,flow,tint:'#ffdf9f'});
       P.atkCd=.5*(edge.haste||1);P.comboT=.95;
       return;
     }
@@ -2569,7 +2590,12 @@ function doAttack() {
       activeStroke.contact=Math.max(.07,activeStroke.contact*.8);
     }
     activeStroke.tint=turn?.color||answer?.color||link?.color||sword?.color||(eclipse?'#ceb9ed':EL[PARTY.el()]?.col);
-    Object.assign(activeStroke,{reach,fin,eclipse,low,step:boxing?0:fin?4:2,link,sword});
+    Object.assign(activeStroke,{reach,fin,eclipse,low,step:boxing?0:fin?4:2,link,sword,flow});
+    if(flow){
+      activeStroke.tint='#ffe08a';
+      // Momentum carries into a slightly quicker follow-up.
+      P.atkCd*=1-.04*flow;
+    }
     if(turn){
       activeStroke.age=activeStroke.contact;
       tickStroke(0);
@@ -2617,7 +2643,7 @@ function resolveMelee(wid,fin,angle,hx,hy,reach,eclipse,s){
     const crit = Math.random() < critP, before=e.hp, shield=e.shield;
     const options={stroke:s,quiet:!!s,fin:fin||!!(W.kb&&Math.random()<.4),crit,el:fin?PARTY.el():null,
       col:special?special.color:fin&&PARTY.el()&&!crit?EL[PARTY.el()].col:undefined};
-    const landed=meleeDamage(e, Math.round(base * (special?special.power:1) * (bolt&&special===link?1.25:1) * (crit ? 2 + RELIC.cdK() : 1)), angle,options);
+    const landed=meleeDamage(e, Math.round(base * (special?special.power:1) * (bolt&&special===link?1.25:1) * beatPower[s?.flow||0] * (fin&&s?.flow>=2?1.2:1) * (crit ? 2 + RELIC.cdK() : 1)), angle,options);
     if(s&&!landed){
       if(shield||options.guarded)hitSomething=true;
       continue;
@@ -2628,6 +2654,7 @@ function resolveMelee(wid,fin,angle,hx,hy,reach,eclipse,s){
     }
     if(eligible && e.hp<before&&!options.guarded){
       linked=true;
+      if(fin&&s?.flow>=2&&!e.dead&&!e.boss)e.stun=Math.max(e.stun||0,.6);
       if(answer&&!turn){
         answered=answer;
         P.stats.counters=(P.stats.counters||0)+1;
@@ -8701,6 +8728,7 @@ const MENU = {
       <p><b>Turn the Edge</b> · Meet a charging boar or lunging wolf with a sword strike just before contact. Bare hands stop the rush with a Shoulder Check. Both ready your dash sooner.</p>
       <p><b>Fists</b> · Tap for a jab, cross and hook. Walk as you strike for a stepping jab, body cross and shovel hook. Land three hits, then keep tapping for Liver Hook, Rising Fist and Falling Hammer. The last blow drives your foe back. Dash between blows for a Slip Cross instead. After a perfect dodge, punch within 0.9s for a Rolling Counter.</p>
       <p><b>Timing</b> · Step into reach before you swing. A miss takes longer to recover. Tap during recovery to queue one blow, or dash to cancel it. Hold to break a guard.</p>
+      <p><b>On Beat</b> · When a punch or cut lands, watch for a gold rim around Attack. Tap once while it shines to hit harder and regain stamina on contact. Time both follow-ups in a three-hit combo for Flow Break, which staggers ordinary monsters.</p>
       <p><b>Guard</b> · When a wolf, boar or shade rushes you, Crouch becomes Guard. Tap to catch one blow for 12 stamina. Wait for the teal Parry cue to regain the cost, then tap the gold attack button to counter that foe. You can still dodge.</p>
       <p><b>Sparring</b> · In fist and sword bouts match your opponent’s weapon. Tap Parry (Ctrl) just before impact, then attack on Counter. An early parry leaves you exposed.</p>
       <p><b>Quickstep</b> · Land two blows, then dash. You can dash again after 0.22 seconds. Each step costs stamina. Ask Ilsa or Bram to coach a practice bout.</p>
@@ -10371,8 +10399,8 @@ const trailControls=[];
 let trailObserver,trailNotices,tagLeft,tagScale,tagColumn;
 const trailStatus=[];
 const cueBoxes=[],cueEdge=[];
-function watchTrailControls(bout){
-  const column=duoColumn(P.stats.lostForest),active=touchUI&&(column||bout);
+function watchTrailControls(combat){
+  const column=duoColumn(P.stats.lostForest),active=touchUI&&(column||combat);
   if(trailObserver&&(!active||tagLeft!==SET.lefty||tagScale!==SET.ui||tagColumn!==column)){
     trailObserver.disconnect();
     trailNotices?.();
@@ -10561,7 +10589,8 @@ function draw() {
   const label = (x, y, txt, col, size, stroke) => { if (!hudZone(x, y)) ink(x, y, txt, col, size, stroke); };
   const ink = (x, y, txt, col, size = 11, stroke = '#0b1020') => { ux.font = `800 ${size * DPR}px ui-rounded, "SF Pro Rounded", Nunito, system-ui, sans-serif`; ux.lineWidth = 3 * DPR; ux.strokeStyle = stroke; ux.strokeText(txt, x, y); ux.fillStyle = col; ux.fillText(txt, x, y); };
   occupiedTags.length=0;
-  if(touchUI||trailObserver)watchTrailControls(sparringCues());
+  // During a field combo, reuse the sparring layout to clear captions and touch controls.
+  if(touchUI||trailObserver)watchTrailControls(sparringCues()||chain.n>0&&fieldTiming());
   if (run) { // the gates: the next one bright and pulsing, the rest faint, numbered
     for (let i = run.gates.length - 1; i >= run.i; i--) { const g = run.gates[i], [x, y] = toS(g.x, g.y), nx = i === run.i, pu = nx ? 1 + Math.sin(time * 8) * 0.08 : 1;
       ux.globalAlpha = nx ? 1 : 0.4; ux.lineWidth = (nx ? 3 : 2) * DPR; ux.strokeStyle = nx ? '#48f5d6' : '#cfe0f2';
@@ -11607,6 +11636,9 @@ function hud(dt) {
       ba._sparring=rivals.fighting;
       document.body.classList.toggle('sparring',ba._sparring);
     }
+    // Match the actual input window, including hit stop and reduced motion.
+    const onBeat=melee&&beat.open(time);
+    if(ba._onBeat!==onBeat){ba._onBeat=onBeat;ba.classList.toggle('onBeat',onBeat)}
     const ring=!!(rivals.ready||defence.answer(P));
     if(ba._ring!==ring){ba._ring=ring;ba.classList.toggle('ringReady',ring);}
     const spar=parryBout(),field=canRaise()||!!defence.cover;

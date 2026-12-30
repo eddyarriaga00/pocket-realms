@@ -1646,6 +1646,9 @@ body.r3d.eclipseRoam.sparring #hud #clock{
   width:fit-content;padding:5px 8px;background:linear-gradient(90deg,#130e14ee,#130e14a8);
   border-left:1px solid #efce90;letter-spacing:.06em;color:#ffe3ab;font-size:12px;
 }
+body.r3d #btns #bAtk.onBeat{
+  outline:3px solid #ffe08a;outline-offset:2px;
+}
 body.r3d #btns #bAtk.ringReady{
   outline:2px solid #ffedb4;outline-offset:2px;background:#613e29ed;color:#fff5de;
 }

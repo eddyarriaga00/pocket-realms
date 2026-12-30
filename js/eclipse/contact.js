@@ -62,6 +62,8 @@ export function impact(s){
   const steel=s.weapon!=='fist',big=s.heavy||s.crit;
   if(s.result==='block')return {sound:steel?'bladeBind':'guardCatch',stop:.03,kick:0,buzz:5};
   if(s.result==='break')return {sound:'shatter',stop:.09,kick:.21,buzz:16};
+  const flow=s.flow||0;
   return {sound:steel?big?'edgeHeavy':'edgeBite':big?'bodyBlow':'gloveHit',
-    stop:big?.069:steel?.043:.025,kick:big?.19:steel?.095:.05,buzz:big?15:7};
+    stop:(big?.069:steel?.043:.025)+flow*.006,kick:(big?.19:steel?.095:.05)+flow*.02,
+    buzz:(big?15:7)+flow*3};
 }

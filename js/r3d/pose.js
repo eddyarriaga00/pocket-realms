@@ -1,5 +1,6 @@
 import {palmLocal} from './grip.js';
 import {forms} from '../eclipse/boxing.js';
+import {cutContact} from '../eclipse/contact.js';
 // Hands that hold what they carry. Finger curls, a two-bone arm solver and
 // the sword combo built on them. Everything here runs after the mixer, on
 // top of whichever clip is playing, and aims in the actor's own frame.
@@ -285,6 +286,7 @@ const CUTS=[
 ];
 /* Where the feet go for each cut, in leg lengths from where they stood: left x, left z, right x, right z
    (x to the fighter's left, z ahead). */
+const cutWeight=[1,.85,1.6,1.15];
 const STEPS=[[.05,.3,-.07,-.1],[.07,.22,-.09,-.16],[.05,.44,-.1,-.18],[.06,.39,-.1,-.08]];
 const _k={p:new T.Vector3(),b:new T.Vector3(),l:new T.Vector3(),tw:0,bow:0,dz:0,dy:0,hasL:false};
 const _k2={p:new T.Vector3(),b:new T.Vector3(),l:new T.Vector3(),tw:0,bow:0,dz:0,dy:0,hasL:false};
@@ -410,6 +412,14 @@ export function dashPose(ch,w){
     reach(ch,side,_pw,w,_ew);
   }
 }
+// Raise the heel and turn the toes in as a hip drives through. `yaw` and
+// `pitch` are in the actor's frame; `_root` holds its facing.
+const _pv=new T.Quaternion(),_inv=new T.Quaternion();
+function pivotShoe(shoeWorld,yaw,pitch){
+  _pv.copy(_root).multiply(_q.setFromAxisAngle(Y,yaw)).multiply(_q.setFromAxisAngle(X,pitch))
+    .multiply(_inv.copy(_root).invert());
+  shoeWorld.premultiply(_pv);
+}
 // Keep the off hand up. Travel from guard through load and contact and
 // retract along a tighter line so hooks don't unwind through the target.
 export function hookPose(ch,dt,guard=0,planted=0,ring=null){
@@ -418,7 +428,10 @@ export function hookPose(ch,dt,guard=0,planted=0,ring=null){
   ch.hookT=Math.max(0,(ch.hookT||0)-dt);
   const t=1-ch.hookT/(ch.hookD||dur),prep=hit*.36;
   const load=t<prep?ease(t/prep):t<hit?1-ease((t-prep)/(hit-prep)):0;
-  const push=t<prep?0:t<hit?1-load:1-ease((t-hit)/(1-hit));
+  // Hold extension for a beat after contact so the blow reads, then recover.
+  const held=ring?.result==='miss'?0:.16,after=(t-hit)/(1-hit);
+  const push=t<prep?0:t<hit?1-load:after<held?1:1-ease((after-held)/(1-held));
+  const flow=ring?.flow||0;
   const strike=ease(Math.min(1,t/.15,(1-t)/.24));
   const env=Math.max(guard,strike);
   if(env<=0)return;
@@ -428,7 +441,7 @@ export function hookPose(ch,dt,guard=0,planted=0,ring=null){
   const low=(ring?.low||0)*push*strike;
   const whiff=ring?.result==='miss'?Math.sin(Math.PI*Math.max(0,(t-hit)/(1-hit))):0;
   const brace=ring?.brace?Math.sin(Math.PI*ring.brace/.16):0;
-  const turn=side*(.19*load-twist*push-.22*whiff)*strike;
+  const turn=side*(.19*load*(1+.15*flow)-twist*push*(1+.07*flow)-.22*whiff)*strike;
   const lean=.09*guard+.33*low+dip*(load+(ch.hookForm==='rise'?-.24:1)*push)*strike;
   const roll=weave*side*(load+.6*push)*strike;
   ch.root.getWorldQuaternion(_root);
@@ -448,6 +461,12 @@ export function hookPose(ch,dt,guard=0,planted=0,ring=null){
     hips.updateWorldMatrix(false,false);
     _fl.add(_t.set(.06*k,0,.14*k).applyQuaternion(_root));
     _fr.add(_t.set(-.06*k,0,-.14*k).applyQuaternion(_root));
+    // The foot behind the punching hip pivots; the other stays flat.
+    const drive=Math.min(1,twist*1.35)*push*strike;
+    if(drive>.01){
+      (side>0?_fl:_fr).y+=(side>0?.022:.048)*k*drive;
+      pivotShoe(side>0?_ql:_qr,-side*(side>0?.24:.5)*drive*weight,(side>0?.14:.36)*drive*weight);
+    }
     plant(ch,'L',_fl,weight,_ew.set(.22,0,1).applyQuaternion(_root));
     plant(ch,'R',_fr,weight,_ew.set(-.32,0,1).applyQuaternion(_root));
     left.parent.getWorldQuaternion(_q).invert().multiply(_ql);left.quaternion.copy(_q).normalize();
@@ -457,7 +476,8 @@ export function hookPose(ch,dt,guard=0,planted=0,ring=null){
     const q=B[name]?.quaternion;
     if(q)q.multiply(_q.setFromAxisAngle(Y,turn/3)).multiply(_q.setFromAxisAngle(X,lean/3)).multiply(_q.setFromAxisAngle(Z,roll/3));
   }
-  B['DEF-head']?.quaternion.multiply(_q.setFromAxisAngle(Y,-turn*.65)).multiply(_q.setFromAxisAngle(X,-lean*.52));
+  // Chin down behind the guard.
+  B['DEF-head']?.quaternion.multiply(_q.setFromAxisAngle(Y,-turn*.65)).multiply(_q.setFromAxisAngle(X,.07*strike-lean*.52));
   for(const s of hands){
     const up=B['DEF-upper_arm'+s],fo=B['DEF-forearm'+s],ha=B['DEF-hand'+s];
     if(!up||!fo||!ha)continue;
@@ -474,7 +494,7 @@ export function hookPose(ch,dt,guard=0,planted=0,ring=null){
       if(ch.hookForm==='over')_pw.y+=.27*arc;
       if(ch.hookForm==='rise'||ch.hookForm==='shovel')_pw.z+=.18*arc;
     }else{
-      _pw.y+=.09*push;
+      _pw.y+=.09*push+.05*load;
       _pw.z-=.07*push;
     }
     _pw.multiplyScalar(length).applyQuaternion(_root).add(_s);
@@ -549,6 +569,18 @@ export function cutPose(ch,dt,speed=0,air=false,art=null,phase,stroke){
     k.bow+=.13*reach;k.dz+=.055*reach;
     k.tw+=(ch.swingCut===1?-.17:.17)*reach;
   }
+  if(!art){
+    // Coil against the cut, then let its weight run on. Both are zero on
+    // the contact frame, so the blade meets exactly where it always did.
+    const n=ch.swingCut||0,hit=stroke?.target??cutContact[n];
+    const heft=cutWeight[n]*(1+.14*(stroke?.flow||0)),dir=n===1?-1:n===2?0:1;
+    const coil=u<hit&&stroke?.result!=='block'?Math.sin(Math.PI*u/hit)*heft:0;
+    const through=u>hit&&stroke?.result!=='miss'?Math.sin(Math.PI*(u-hit)/(1-hit))*heft:0;
+    k.tw+=dir*(.09*through-.14*coil);
+    k.bow+=(n===2?-.08:0)*coil+.06*through;
+    k.dy+=.028*coil+.03*through;
+    k.dz-=.022*coil;
+  }
   // Carry the end of the last cut into this one so a chain never snaps.
   const from=ch.swingFrom;
   if(from&&u<.16){
@@ -585,6 +617,10 @@ export function cutPose(ch,dt,speed=0,air=false,art=null,phase,stroke){
       for(let i=0;i<4;i++){const d=want[i]-S[i];S[i]+=d*e;if(i===1)liftL=Math.abs(d);if(i===3)liftR=Math.abs(d)}
       _t.set(S[0],Math.min(.07,liftL*.45),S[1]).multiplyScalar(leg*stance).applyQuaternion(_root);_fl.add(_t);
       _t.set(S[2],Math.min(.07,liftR*.45),S[3]).multiplyScalar(leg*stance).applyQuaternion(_root);_fr.add(_t); }
+    // The back foot pivots as the hips come through.
+    const hit=stroke?.target??cutContact[ch.swingCut||0];
+    const drive=art?0:ease(Math.max(0,Math.min(1,(u-hit*.45)/(hit*.55))))*(1-ease(Math.max(0,Math.min(1,(u-.72)/.26))))*stance*(ch.swingCut===1?.4:1);
+    if(drive>.01){_fr.y+=.042*leg*drive;pivotShoe(_qr,.42*drive,.3*drive)}
     _ew.set(.25,0,1).applyQuaternion(_root);plant(ch,'L',_fl,1,_ew);
     _ew.set(-.25,0,1).applyQuaternion(_root);plant(ch,'R',_fr,1,_ew);
     footL.parent.getWorldQuaternion(_q).invert().multiply(_ql);footL.quaternion.copy(_q);
