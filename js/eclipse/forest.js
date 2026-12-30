@@ -658,6 +658,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
     if(!active())return;
     if(++state.line<part.lines.length){save();draw();return;}
     finished=true;
+    d.voiceLine?.stop();
     delete state.line;
     document.body.classList.remove('cinePage','cineLive');
     d.close();d.remove();
@@ -871,6 +872,10 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
     }
     el('footer').replaceChildren();
     gate.restart();
+    d.voiceLine?.stop();
+    const spoken=d.voiceLine=part.voice?.play(el('h2').textContent,el('p').textContent,
+      part.fullCaptions ? null : el('p'));
+    if(spoken)gate.hold=spoken.held;
     d.deed=part.performed?{id:part.performed,visibleTime:0,lastFrame:null,pageStart:d.pageStart}:null;
     d.pending=null;
     const kept=Object.entries(part.deeds||{}).find(([line,id])=>+line<state.line&&DEEDS[id].lasts);
@@ -998,6 +1003,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
   d.addEventListener('click',e=>{if(active()&&!d.farewellBeat&&!currentInsert()&&part.id!=='seventhMark'&&!d.classList.contains('practical')&&d.classList.contains('cine')&&!d.classList.contains('choice')&&!e.target.closest('button,input,select,textarea,a,summary,[role=button]'))el('footer button')?.click()}); /* tap anywhere to go on */
   d.oncancel=e=>e.preventDefault();
   d.onkeydown=storyKeydown;
+  d.addEventListener('close',()=>d.voiceLine?.stop());
   document.body.append(d);dialogue=d;draw();d.showModal();
   gate.start();
   // showModal focuses the first button by itself.

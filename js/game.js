@@ -172,7 +172,8 @@ import { initFest } from './fest.js';
 import { initStars } from './stars.js';
 import { createAtlas, mapObjects, createRoutePlanner, findRoute, joinRoute, routeLen, icon as mapIcon, paintFog } from './map.js';
 import { storyCue } from './eclipse/score.js';
-import { prepareHunterAudio, unlock, sfx, music, setMuted, isMuted, setVolume, getVolume, babble, ambience, rainfall, muffle, space, tension, engine, siren, rotor, beatStart, beatStop, beatClock, beatTap, radio, RADIO, radioNow } from './audio.js';
+import { prepareHunterAudio, unlock, sfx, music, setMuted, isMuted, setVolume, getVolume, babble, ambience, rainfall, muffle, space, tension, engine, siren, rotor, beatStart, beatStop, beatClock, beatTap, radio, RADIO, radioNow, voiceOutput } from './audio.js';
+import {createVoice} from './eclipse/voice.js';
 
 const $ = s => document.querySelector(s);
 ITEM_NAMES.coin = 'Coin';
@@ -8952,7 +8953,7 @@ const MENU = {
     const tg = (k, on, t, d) => `<div class="setting"><div><b>${t}</b><small>${d}</small></div><button class="toggle ${on ? 'on' : ''}" data-set="${k}" role="switch" aria-checked="${on}" aria-label="${t}"></button></div>`;
     const ch = (k, t, d, opts) => `<div class="setting"><div><b>${t}</b><small>${d}</small></div><div class="titles" style="margin:0">${opts.map(([v, n]) => `<button class="chip ${(SET[k] ?? SET_DEF[k]) === v ? 'on' : ''}" data-cset="${k}" data-v="${v}">${n}</button>`).join('')}</div></div>`;
     return `<div class="sys-cols"><div>
-      <div class="sec">Sound</div>${tg('sound', !isMuted(), 'Sound', 'Everything on or off')}${sl('sfx', 'Effects', 'Hits, steps, spells')}${sl('music', 'Music', 'Background score')}
+      <div class="sec">Sound</div>${tg('sound', !isMuted(), 'Sound', 'Everything on or off')}${sl('sfx', 'Effects', 'Voices, steps and spells')}${sl('music', 'Music', 'Background score')}
       ${tg('storyScore',SET.storyScore,'Eclipse orchestra','Follow the story with strings, harp, flute and horn')}
       ${ch('soundtrack','Other music','Plays outside scored scenes',[[1,'Coastline'],[0,'Classic']])}
       <div class="sec">Time and weather</div>
@@ -14716,6 +14717,7 @@ const LANTERN_FAR=['Back to the path.','That is too far from the lantern. Come b
 const LANTERN_AHEAD=['Not ahead of the lantern. You cannot see what I can.','Slow down. The dark is not going anywhere.','Walk with me, not in front of me.'];
 function lanternDark(k){let e=document.getElementById('ecDark');if(!e){if(!k)return;e=document.createElement('div');e.id='ecDark';const h=document.getElementById('hud');h.parentNode.insertBefore(e,h)}e.style.opacity=(k*.9).toFixed(2)}
 const CH={live:false,el:null,elTo:null,hunter:null,decoy:null,cd:0,t:0,rung:0,count:0};
+CH.voice=createVoice(voiceOutput); /* recorded Age 7 lines */
 const childActive=()=>{const f=P.stats.lostForest;return !!(f?.campaign&&!f.away&&f.child&&!f.child.done&&!f.done)};
 const childBeat=()=>CHILD[P.stats.lostForest?.child?.beat];
 // Older journeys may have active followers. Use the same roster for drawing,
@@ -14953,7 +14955,8 @@ function childScene(lines,choices,done,age,id='child',checkpoint='',deeds=null){
     if(!childActive()||P.stats.lostForest.child!==c||c.beat!==beat)return;
     delete c.dialogue;
     paused=overlayOpen();resetTiming();releaseControls();done(page.result);
-  },rememberPage,{id,lines,choices,action:'Continue',deeds,
+  },rememberPage,{id,lines,choices,action:'Continue',deeds,voice:CH.voice?.scope(childBeat()),
+  fullCaptions:SET.instant||SET.longMessages,
   onDeed:deed=>{
     sfx(DEEDS[deed].sound);buzz(12);
     // From here he carries the child, even if Continue cuts the motion short.
@@ -15104,6 +15107,7 @@ function childEnter(resuming = false, atLandmark = false){
   if(CH.catch)dropJar();
   prepareChild(c);
   const b=CHILD[c.beat];
+  CH.voice?.preload(b);
   document.body.classList.toggle('quietHud',!!b&&c.beat<CH3_AT);document.body.classList.toggle('griefDawn',!!b?.graves); /* a child catching crickets and a man carrying a baby have no health to watch: chapters one and two keep the corner clear */
   if(!b){childFinish();return}
   CH.rideEnding=0;
@@ -17975,7 +17979,9 @@ const G3 = {
         const u=this.gentle?1:clamp(trailSeconds(page)/3,0,1);
         cs=page.coverage??={action:'rideEnd',snap:true,
           at:{x:MARE[0],y:MARE[1]+1.05},yaw:page.pageIndex?-.44:-.25,pitch:.19};
-        cs.attention=page.pageIndex?1:clamp((u-.23)*2.7,0,1);
+        // Kasumi hears the child's little whistle 2.1 seconds into the take.
+        const heard=page.voiceLine?.time;
+        cs.attention=page.pageIndex||this.gentle?1:heard==null?clamp((u-.23)*2.7,0,1):clamp((heard-2.1)*1.5,0,1);
         cs.y=2.06;
         cs.dist=(wide?4.85+.46*clamp((410-gameHeight)/90,0,1):5.85)-.19*u*u*(3-2*u);
       }
@@ -18113,8 +18119,11 @@ const G3 = {
       }
       if(page.scenePart==='jarSong'||page.scenePart==='firstLamp')cs=firstEvening(page,k);
       if(page.scenePart==='lampReply')cs=firstEvening(page,'boots');
-      if(page.scenePart==='firstMare'&&page.pageIndex<2){
-        cs=railShot(page.scenePart,page.pageIndex,trailSeconds(page),{x:MARE[0],y:MARE[1]});
+      if(page.scenePart==='firstMare'){
+        // Stay on the rail side of Kumo during Elias's directions, with
+        // Kasumi already looking up after the child has offered a hand.
+        const directions=page.pageIndex===2;
+        cs=railShot(page.scenePart,directions?0:page.pageIndex,trailSeconds(page)+(directions?2:0),{x:MARE[0],y:MARE[1]});
       }
       if(page.scenePart==='railHome'||page.scenePart==='mareCare'||page.scenePart==='marePalm'||page.scenePart==='mareHum'){
         const at=waitingMare(P.stats.lostForest);

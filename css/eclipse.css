@@ -572,6 +572,8 @@ body.marking #subs{bottom:calc(var(--sb,0px) + 27vh)!important;top:auto!importan
 }
 #forestScene.cine article{position:relative;z-index:3;grid-column:auto!important;margin:0!important;padding:16vh 7vw 14px!important;background:linear-gradient(180deg,rgba(5,5,8,0),rgba(5,5,8,.8) 46%,rgba(5,5,8,.97));text-align:center;animation:cineIn .5s ease-out}
 #forestScene.cine h2{font:600 12px/1.3 Cinzel,Georgia,serif!important;letter-spacing:.24em;text-transform:uppercase;color:#d98ab8;margin:0 0 7px!important}
+#forestScene.cine p .speechStart::before{content:"“"}
+#forestScene.cine p .speechEnd::after{content:"”"}
 #forestScene.cine p{font:400 clamp(17px,4.6vw,21px)/1.42 'EB Garamond',Georgia,serif!important;color:#efe9df;text-shadow:0 1px 3px #000;max-width:34em;margin:0 auto!important}
 #forestScene.cine .speaker{display:none!important}
 #forestScene.cine footer{position:relative;z-index:4;grid-column:auto!important;margin:0!important;padding:4px 7vw calc(var(--sb,0px) + 3vh)!important;background:rgba(5,5,8,.97);display:flex;flex-direction:column;gap:8px}

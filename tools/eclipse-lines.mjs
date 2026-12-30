@@ -29,7 +29,7 @@ function node(tag='div'){
     contains:x=>!!x,matches:()=>false,closest:()=>null,focus(){},scrollTop:0,hasChildNodes:()=>kids.length>0,
     setAttribute(k,v){attributes[k]=v},getAttribute:k=>attributes[k]??null,removeAttribute(k){delete attributes[k]},
     addEventListener(type,fn){(listeners[type]??=[]).push(fn)},remove(){this.isConnected=false},
-    showModal(){this.open=true},close(){this.open=false;this.onclose?.()}};
+    showModal(){this.open=true},close(){this.open=false;this.onclose?.();for(const fn of listeners.close||[])fn()}};
   return el;
 }
 let dialog;
@@ -83,6 +83,52 @@ for(const deed of ['palm','invite']){
 done=0;
 forestScene({step:-1,age:12,line:0},()=>done++,()=>{},{lines:[['bank','Title',long]],seconds:.5});
 pass(need-.3);assert.equal(done,0);pass(.6);assert.equal(done,1);
+
+// A recorded line holds the choices past reading time, and closing stops it.
+let speaking=true,stopped=0,asked;
+forestScene({step:-1,age:7,line:0},()=>done++,()=>{},{id:'child',lines:[['bank','Elias','Yes.']],choices:[['a','One'],['b','Two']],
+  voice:{play:(who,words)=>{asked=[who,words];return {held:()=>speaking,stop:()=>stopped++}}}});
+done=0;pass(20);assert.deepEqual(asked,['Elias','Yes.']);
+assert(dialog.querySelector('footer').kids.every(b=>b.disabled));click(next());assert.equal(done,0);
+speaking=false;pass(.1);click(next());assert.equal(done,1);assert(stopped>0);
+
+// The real player inside the real dialogue.
+{
+  const {createVoice,VOICE_LINES}=await import('../js/eclipse/voice.js');
+  const sources=[];let clock=0;
+  const ctx={state:'running',get currentTime(){return clock=performance.now()/1000},decodeAudioData:async()=>({duration:60}),
+    createBufferSource(){const s={connect(){},disconnect(){},start(){},stop(){s.stopped=true}};sources.push(s);return s}};
+  const voice=createVoice(()=>({ctx,bus:{}}),async()=>({ok:true,arrayBuffer:async()=>null}));
+  const loaded=async()=>{for(let i=0;i<8;i++)await null;pass(.1)};
+  const row=['bank','Elias',VOICE_LINES.mine];
+
+  // A timed single reply advances only after the recording ends.
+  done=0;forestScene({step:-1,age:7,line:0},()=>done++,()=>{},{id:'child',lines:[row],seconds:.5,voice});
+  await loaded();pass(20);assert.equal(done,0);
+  sources.at(-1).onended();pass(.2);assert.equal(done,1);
+
+  // Closing the dialogue mid-speech cancels it and completes nothing.
+  forestScene({step:-1,age:7,line:0},()=>done++,()=>{},{id:'child',lines:[row],voice});
+  await loaded();dialog.close();
+  assert(sources.at(-1).stopped);pass(10);assert.equal(done,1);
+
+  // Save and resume: only the line number is stored, and the line replays.
+  const stored=[],part={id:'child',lines:[['bank','You','Ready.'],row],voice};
+  let page={step:-1,age:7,line:0};
+  const open=()=>forestScene(page,()=>done++,()=>stored.push({...page}),part);
+  open();read();click(next());await loaded();
+  assert.deepEqual(stored,[{step:-1,age:7,line:1}]);
+  const first=sources.at(-1);dialog.close();page={...stored[0]};open();await loaded();
+  assert(first.stopped);assert.notEqual(sources.at(-1),first);assert(next().disabled);
+  assert.deepEqual(page,stored[0]);
+  sources.at(-1).onended();read();click(next());assert.equal(done,2);
+
+  // A gesture page has no recording and keeps its own timing.
+  const before=sources.length;
+  forestScene({step:-1,age:7,line:0},()=>done++,()=>{},{id:'child',lines:[['bank','Elias','The path.']],deeds:{0:'palm'},voice});
+  read();click(next());pass(4.1);click(next());
+  read();assert.equal(sources.length,before);dialog.close();
+}
 
 // An insert shows every line for its reading time, however short the picture.
 const lines=[long,long+' Again.','Short end.'];

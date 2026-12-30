@@ -12,14 +12,16 @@ export function readingGate(text,alive,change){
   const gate={
     // Set while another caption or a moment of the shot is still to come.
     pending:()=>false,
+    // A recording still being said. Asked first so it starts without delay.
+    hold:()=>false,
     // The caption itself, whether or not more is pending.
     read:()=>read(),
     check(dt=0){
-      const ready=read(dt)&&!gate.pending();
+      const held=gate.hold(),ready=read(dt)&&!held&&!gate.pending();
       if(ready!==open){open=ready;change(ready)}
       return ready;
     },
-    restart(){shown=undefined;open=false;last=performance.now();gate.pending=()=>false},
+    restart(){shown=undefined;open=false;last=performance.now();gate.pending=()=>false;gate.hold=()=>false},
     start(){
       last=performance.now();
       requestAnimationFrame(function frame(){
