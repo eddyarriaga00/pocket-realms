@@ -50,6 +50,26 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
   assert(files.includes('passing-h'+avatar+'-0.mp3'));
   assert.equal(await p.locator('#subs .me span').last().textContent(),hero);
   await p.waitForFunction(()=>!__game.G3.voiceFrame,null,{timeout:9500});
+  // A witness in an old save sees repayment before word can spread.
+  await p.evaluate(()=>{
+    const s=__game.P.stats;
+    s.houseWord={bram:{took:1}};
+    s.testimony={bram:{take:{day:1,seen:['Reed cutter']}}};
+  });
+  for(const [take,line] of [[19,'I saw you take Old Bram’s coin. Keep your distance.'],
+                           [20,'I watched you put the silver back in Old Bram’s hand. That took nerve.']]){
+    if(take===20)await p.evaluate(()=>{
+      const s=__game.P.stats;
+      s.houseWord.bram.paid=2;
+      s.testimony.bram.repay={day:2,seen:['Reed cutter']};
+    });
+    await p.waitForFunction(t=>__game.G3.greetTraveler('Reed cutter',t,0),text,{timeout:14000});
+    await p.waitForFunction(()=>__game.G3.voiceFrame?.speaker==='Reed cutter'&&__game.G3.voiceFrame.level>.05,null,{timeout:7500});
+    assert(files.includes('react-reed-'+take+'.mp3'));
+    assert.equal(await p.locator('#subs .passer span').last().textContent(),line);
+    if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/witness-'+take+'-'+width+'.jpg'});
+    await p.waitForFunction(()=>!__game.G3.voiceFrame,null,{timeout:10000});
+  }
   const peaks=await p.evaluate(()=>window.peaks); console.log('peak motion',peaks);
   assert(peaks['Reed cutter']['Reed cutter']>.08&&peaks.You.You>.08);
   assert(peaks['Reed cutter'].You<.05&&peaks.You['Reed cutter']<.05);

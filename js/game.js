@@ -8434,8 +8434,9 @@ function npcMove(dt) { // a daily routine: by day each one potters about their o
 }
 function npcTick() { // camp folk turn to face you; an open talk closes when you walk off
   for (const n of npcs) { const d = dist(n, P); if (d < 60) n.face = faceAngle(Math.atan2(P.y - n.y, P.x - n.x)); else if (!n.post && !n.moving && !clock.night) n.face = 'down'; }
-  const aside=subtitles.lastElementChild;
-  if(aside?.classList.contains('passer')&&(G3.indoor||P.dead||
+  // Held by reference: a later notice must not strand the remark in another place.
+  const aside=subtitles.passer;
+  if(aside?.isConnected&&(G3.indoor||P.dead||
       Math.hypot(P.x-aside.originX,P.y-aside.originY)>7*T))aside.remove();
   if (talkNpc) { if (P.dead || (dist(talkNpc,P)>50 && (!greetingOrigin||dist(greetingOrigin,P)>16))) closeTalk(); else renderTalk(); }
 }
@@ -17588,7 +17589,8 @@ const G3 = {
     const memory=charter.witnessRecall(P.stats,name);
     const warning=memory?.fear?memory.line:hearsThreat(P.stats,name,clock.day)?rumor(P.stats,name,clock.day):'';
     const report=turn%3===0?(memory?.line||rumor(P.stats,name,clock.day)):
-      turn%3===2&&district&&P.stats.charters?.[district]?charter.report(P.stats,district,clock.day):'';
+      turn%3===2&&district&&(P.stats.charters?.[district]||charter.roots(P.stats,district))?
+        charter.report(P.stats,district,clock.day,name):'';
     const account=turn%3===0&&district&&watch.recollect(P.stats.lostForest?.roadWatch?.[district],name);
     const greeting=warning||report||account||(title&&turn%3===0?saluteLine(title,name):turn%3===1&&news!==line?news:remembered||news);
     chat(name,greeting,'passer');
@@ -17596,6 +17598,7 @@ const G3 = {
     const caption=subtitles.lastElementChild;
     if(caption?.classList.contains('passer')){
       caption.originX=P.x;caption.originY=P.y;
+      subtitles.passer=caption;
     }
     return true;
   },

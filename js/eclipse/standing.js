@@ -69,12 +69,16 @@ export function recollection(stats,id,day){
   return '';
 }
 const contacts={'Pass courier':'ilsa','Kiln porter':'kaji','Net mender':'mei','Reed cutter':'bram'};
+// News takes a night. Seeing a repayment settles this particular debt at once.
+function stillWary(stats,who,name,day){
+  const m=stats.houseWord?.[who];
+  return m?.took<day&&!(m.paid<day)&&!(m.paid!=null&&stats.testimony?.[who]?.repay?.seen?.includes(name));
+}
 export function hearsThreat(stats,name,day){
   const id=contacts[name];
   if(!id)return false;
   for(const who of [id,houses[id][1]]){
-    const m=stats.houseWord?.[who];
-    if(m?.took<day&&!(m.paid<day))return true;
+    if(stillWary(stats,who,name,day))return true;
   }
   return false;
 }
@@ -82,8 +86,7 @@ export function rumor(stats,name,day){
   const id=contacts[name];
   if(!id)return '';
   for(const who of [id,houses[id][1]]){
-    const m=stats.houseWord?.[who];
-    if(m?.took<day&&!(m.paid<day))return houses[who][0]+' warned me about you. I’ve nothing in my pockets.';
+    if(stillWary(stats,who,name,day))return houses[who][0]+' warned me about you. I’ve nothing in my pockets.';
   }
   for(const who of [id,houses[id][1]]){
     const m=stats.houseWord?.[who],person=houses[who][0];

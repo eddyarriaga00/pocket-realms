@@ -84,7 +84,7 @@ export function witnessRecall(stats,key){
 }
 export function roots(stats,key){
   const f=stats.lostForest||{};
-  if(key==='iron'&&f.cutterCrossed)return 'The reed cutter testified that your repair held his weight.';
+  if(key==='iron'&&f.cutterCrossed)return 'The reed cutter testified that your repair held.';
   if(key==='lantern'&&stats.roadVoices?.ilsa)return 'Ilsa recorded how Elias checked his window from the road.';
   if(key==='tide'&&f.seen?.cuffs)return f.seen.cuffs==='green'?
     'Elena told the infirmary why she kept Elias’s green stitches on your cuffs.':
@@ -154,10 +154,36 @@ export function terms(stats,id,day,base){
   const guild=side?Math.sign(loyalty(stats,side)):0;
   return Math.min(3,Math.max(base,Number(local.respect>=6))+Number(local.seal)+guild+Number(stats.lostForest?.roadWatch?.[key]?.vote==='care'));
 }
-export function report(stats,key,day){
+// In passing, describe what the traveler experienced. Keep the general account in the journal.
+const projectRemarks={
+  "Reed cutter": [
+    "I used to feel that bridge shake through my boots. Since you had it braced, even the kiln cart rolls right over.",
+    "You should’ve seen the little ones try that low rail. All the way across without a hand to hold."
+  ],
+  "Kiln porter": [
+    "You got them to brace the bridge. First time I’ve come across with every pot still in the cart.",
+    "A little boy raced my cart across the bridge. One hand on your new rail the whole way. He won."
+  ],
+  "Pass courier": [
+    "I slept under that roof you got built. Woke up to rain on the shingles and a bag of dry letters.",
+    "A family came in after dark. No papers. Pell just put the key in their hands. You made that possible."
+  ],
+  "Net mender": [
+    "I tied up at the new landing last night. Didn’t have to wade in once. My socks were dry!",
+    "They had hot soup on the infirmary boat. My daughter had two bowls. I told her who to thank."
+  ]
+};
+export function report(stats,key,day,speaker){
   const local=region(stats,key,day),m=marches[key];
   if(local.warrants.length)return m.lord+' has a complaint against you. Make amends with '+local.warrants.map(witnessName).join(' and ')+'.';
-  if(local.project)return m.outcome[local.project==='work'?0:1];
+  if(local.project){
+    const outcomes=walkers[speaker]===key?projectRemarks[speaker]:m.outcome;
+    return outcomes[local.project==='work'?0:1];
+  }
+  if(key==='iron'&&stats.lostForest?.cutterCrossed){
+    if(speaker==='Reed cutter')return 'I told them about your repair. I walked across with a full bundle, and the boards held.';
+    if(speaker==='Kiln porter')return 'The reed cutter told me your repair held, even with a full bundle.';
+  }
   return roots(stats,key)||m.custom;
 }
 export function societyBook(stats,day){

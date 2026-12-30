@@ -5,6 +5,10 @@ import {mkdtempSync,readFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {CAST_CUES} from '../js/eclipse/cast-cues.js';
+import {conversation} from '../js/eclipse/conversations.js';
+import {confidences} from '../js/eclipse/confidences.js';
+import {districtFor,report,witnessRecall} from '../js/eclipse/charters.js';
+import {hearsThreat,rumor} from '../js/eclipse/standing.js';
 import {neighborLine} from '../js/eclipse/demeanor.js';
 import {greetings,trailLife} from '../js/eclipse/trail-life.js';
 
@@ -35,7 +39,7 @@ need('You','The hem holds. Now I can hear the water again.');
 
 // Check every shipped passing take against the real text including the selected
 // hero, even where an earlier choice puts the line on another branch.
-const passing=Object.entries(CAST_CUES).filter(([key])=>key.startsWith('passing-'));
+const passing=Object.entries(CAST_CUES).filter(([key])=>key.startsWith('passing-')||key.startsWith('react-'));
 for(const [key,cue] of passing){
   const file='sounds/voice/cast/'+key+'.mp3';
   assert(rows.some(r=>r.routed&&r.text===cue.text&&r.speaker===cue.speaker&&
@@ -47,6 +51,52 @@ for(const name of ['Reed cutter','Net mender','Pass courier','Kiln porter']){
 for(const branch of ['why','far']){
   const row=rows.find(r=>r.scene==='Return to the lamp'&&r.branch===branch);
   assert(row?.heroFiles?.[3],branch);
+}
+
+const hasTake=(name,text)=>assert(passing.some(([,c])=>c.speaker===name&&c.text===text),name+' / '+text);
+for(const name of ['Reed cutter','Net mender','Pass courier','Kiln porter']){
+  const area=districtFor(name);
+  const projects=['work','care'].map(guild=>{
+    const stats={charters:{[area]:{guild,day:1}}};
+    const spoken=report(stats,area,2,name);
+    hasTake(name,spoken);
+    assert.notEqual(report(stats,area,2),spoken);
+    return spoken;
+  });
+  assert.notEqual(...projects);
+  const history={testimony:{bram:{take:{day:1,seen:[name]}}},houseWord:{bram:{took:1}}};
+  assert(witnessRecall(history,name).fear);
+  hasTake(name,witnessRecall(history,name).line);
+  history.houseWord.bram.paid=2;
+  history.testimony.bram.repay={day:2,seen:[name]};
+  hasTake(name,witnessRecall(history,name).line);
+  assert(!hearsThreat(history,name,2));
+  if(name==='Reed cutter'){
+    assert.equal(rumor(history,name,2),'');
+    assert(hearsThreat(history,'Kiln porter',2));
+    assert(!hearsThreat(history,'Kiln porter',3));
+    history.houseWord.kaji={took:1};
+    assert(hearsThreat(history,name,2));
+    assert.match(rumor(history,name,2),/Kaji/);
+  }
+  if(area==='iron')hasTake(name,report({lostForest:{cutterCrossed:true}},area,2,name));
+  // Replay both answers on a second visit, including an unfriendly response.
+  const personal=confidences.get(name);
+  for(const [i,branch] of personal.choices.entries())for(const press of [0,1]){
+    const f={},first=conversation(f,name,'',null,1);
+    first().options.find(o=>o.label===personal.title).select();
+    const check=text=>name==='Kiln porter'?hasTake(name,text):need(name,text);
+    check(first().text);
+    first().options[i].select();
+    assert.equal(first().text,branch.answer);check(first().text);
+    const saved=JSON.parse(JSON.stringify(f));
+    const next=conversation(saved,name,'',null,2);
+    next().options.find(o=>o.label==='About my advice').select();
+    assert.equal(next().text,branch.after);check(next().text);
+    next().options[press].select();
+    assert.equal(next().text,press?personal.boundary:branch.secret);check(next().text);
+    assert.equal(conversation(saved,name,'',null,3)().rank,press?'Keeping a distance':'In your corner');
+  }
 }
 
 // Bodies are matched by shown name, so no two casts that can talk may share one.

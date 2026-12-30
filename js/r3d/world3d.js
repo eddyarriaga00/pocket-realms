@@ -4266,6 +4266,9 @@ export async function createR3D(G) {
     (x,z)=>inShot(x*TS,z*TS,1.3,1));
   // Trail Chat opens a book, without going through the camp talk target.
   api.spokeToTraveler=name=>{
+    // The panel freezes game time, which would leave a passing remark's gesture running.
+    for(const n of G.npcs){const mind=minds.get(n);if(mind)mind.sayUntil=-Infinity}
+    for(const e of passers)if(e.mind)e.mind.sayUntil=-Infinity;
     const entry=passers.find(e=>e.route[1]==='person'&&e.route[0]===name);
     if(entry)attend(entry.mind||=demeanor(),G.time,0,0,true,0,false,G.gentle,true);
   };
@@ -4358,6 +4361,8 @@ export async function createR3D(G) {
         }
         const turned=mind.hold&&!hauling?faceToward(mind,Math.atan2(px-pose.x,pz-pose.z)):(mind.heading=null,pose.yaw);
         const heard=!G.gentle&&voiceFrame?.speaker===route[0];
+        // Another recording ends the remark for good. Don't resume it afterwards.
+        if(mind.saying&&voiceFrame?.speaker&&voiceFrame.speaker!==route[0]){mind.saying=false;mind.sayUntil=-Infinity}
         person(actor,actor.look,pose.x*TS,pose.z*TS,turned,dt,{height:actor.height,listening:mind.engaged&&!mind.saying&&!heard,
           talk:mind.saying&&!G.gentle||heard,voiceRole:mind.saying||heard?route[0]:null,gaze:mind.gaze,bow:mind.bow,snap:5,
           chore:hauling?{work:'pullCart',beat:t}:mind.gesture});
@@ -6543,6 +6548,7 @@ export async function createR3D(G) {
           heading=mind.rest??facing;
         }
       }
+      if(mind?.saying&&voiceFrame?.speaker&&voiceFrame.speaker!==n.name){mind.saying=false;mind.sayUntil=-Infinity}
       const saying=!!mind?.saying&&!G.gentle;
       // A recording can outlast the passing remark's own gesture.
       const heard=!G.gentle&&voiceFrame?.speaker===n.name;

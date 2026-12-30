@@ -114,16 +114,19 @@ function road(name){
   const voice={speaker:null,level:0},greeted=[];
   const entry={route,actor:{},pose:{},time:1,ox:0,oz:0,line:0};
   const G={started:true,time:0,P:{x:0,y:0,stats:{lostForest:{campaign:true,done:true}}},clock:{t:0},
-    greetTraveler:(who,line)=>{greeted.push(who);lines.push(line);return true}};
+    greetTraveler:(who,line)=>{greeted.push(who);lines.push(line);return true},npcs:[]};
+  const api={};
   const tick=build({...manners,G,TS:16,FL:1,T:null,wildlife:{root:{},tick(){}},petTags:{},nearbyPets:{},
-    api:{},voiceFrame:voice,brickCart:null,quietAnimals:false,passers:[entry],frameChild:null,collegeShot:null,
+    api,minds:new WeakMap(),voiceFrame:voice,brickCart:null,quietAnimals:false,passers:[entry],frameChild:null,collegeShot:null,
     inWard:()=>false,woodWorld:()=>false,world:null,NIGHT:{},frost:{},patrol,greetings,
     kilnShift:(t,pose)=>{patrol(route,entry.time,pose);return true},drawBrickCart(){},
     cutterStep:()=>false,person:(a,look,x,y,yaw,dt,st)=>Object.assign(drawn,st,{yaw}),
     keeperPet:null,touchingPet:null,lastTrailX:0,lastTrailZ:0,frame:1},
-    slice('  const heroBusy=','  const visits={')+'return trailTraffic');
+    slice('  api.spokeToTraveler=','  const visits={')+'return trailTraffic');
   // Stand (or run by) a set distance to one side of the traveler.
-  return {G,entry,drawn,lines,voice,greeted,step(seconds,off,moving=false){
+  // A redraw while a panel holds game time still.
+  const redraw=()=>{patrol(route,entry.time,entry.pose);tick(G.P,0,G.time)};
+  return {G,entry,drawn,lines,voice,greeted,api,redraw,step(seconds,off,moving=false){
     let halted=0;
     for(let i=0;i<seconds*30;i++){
       patrol(route,entry.time,entry.pose);
@@ -156,15 +159,18 @@ function road(name){
   assert.equal(r.drawn.chore.work,'pullCart');
 }
 function camp({classic=false,...npc}={}){
+  const api={},passers=[],minds=new WeakMap();
   const drawn={},lines=[],voice={speaker:null,level:0};
   const n={id:'bram',name:'Old Bram',x:0,y:0,face:'down',...npc};
-  const G={time:0,clock:{day:1},npcs:[n],bots:[],greetTraveler:(who,line)=>{lines.push(line);return true}};
+  const speakers=[];
+  const G={time:0,clock:{day:1},npcs:[n],bots:[],greetTraveler:(who,line)=>{speakers.push(who);lines.push(line);return true}};
   const P={x:24,y:0,moving:false,stats:{}};
   const loop=build({...manners,G,P,t:0,dt:DT,TS:16,DIRS:{down:0},h2:()=>.5,classicWorld:classic,voiceFrame:voice,
-    minds:new WeakMap(),heroBusy:()=>!!(G.cine||G.talkNpc),swing(){},residentLook:()=>({}),
+    minds,heroBusy:()=>!!(G.cine||G.talkNpc),swing(){},residentLook:()=>({}),
     person:(a,look,x,y,yaw,dt,st)=>{Object.assign(drawn,st);return null}},
     'return ()=>{'+slice('    // in the city the other players','    let shades=0;')+'}');
-  return {G,n,drawn,lines,voice,step(seconds){for(let i=0;i<seconds*30;i++){G.time+=DT;loop()}}};
+  build({api,G,minds,passers,attend,demeanor},slice('  api.spokeToTraveler=','  const heroBusy='));
+  return {G,P,n,drawn,lines,speakers,voice,api,redraw:loop,step(seconds){for(let i=0;i<seconds*30;i++){G.time+=DT;loop()}}};
 }
 {
   const c=camp();
@@ -201,6 +207,55 @@ for(const r of [road('Net mender'),camp()]){
   assert.equal(r.drawn.talk,false);assert.equal(r.drawn.voiceRole,null);
   r.voice.speaker=name;r.G.gentle=true;r.step(.1,1.5);
   assert.equal(r.drawn.talk,false);
+}
+
+// Opening Chat freezes game time, and another speaker can take the floor.
+// Either ends the remark for good, whatever the saved choice or mode.
+const WARY='That’s close enough. Put your hands where I can see them.';
+const STRANGER='Step on the nail heads. There’s a beam underneath.';
+for(const [stats,line] of [
+  [{},STRANGER],
+  [{lostForest:{mode:'hardcore'}},STRANGER],
+  [{bonds:{bram:{p:12}}},'Hear that creak? I’ve got my eye on that plank.'],
+  [{nq:{done:{'road-planks':1}}},'Come listen. You can tell a sound plank by the knock.'],
+  [{houseWord:{bram:{took:1}}},WARY]
+]){
+  for(const chat of [true,false]){
+    const c=camp();c.P.stats=structuredClone(stats);c.step(2);
+    assert.deepEqual(c.speakers,['Old Bram']);assert.deepEqual(c.lines,[line]);
+    assert.equal(c.drawn.talk,true);
+    const now=c.G.time;
+    if(chat)c.api.spokeToTraveler('Elena');else c.voice.speaker='Elias';
+    c.redraw();
+    assert.equal(c.G.time,now);assert.equal(c.drawn.talk,false);
+    c.voice.speaker=null;c.redraw();
+    assert.equal(c.drawn.talk,false,'no silent restart');
+    c.step(.1);
+    assert.equal(c.drawn.talk,false);assert.equal(c.lines.length,1);
+  }
+}
+for(const name of ['Reed cutter','Net mender','Pass courier'])for(const chat of [true,false]){
+  const r=road(name);r.step(1.5,1.5);
+  assert.deepEqual(r.greeted,[name]);assert.deepEqual(r.lines,[greetings[name][0]]);
+  assert.equal(r.drawn.talk,true,name);
+  const now=r.G.time;
+  if(chat)r.api.spokeToTraveler('Elena');else r.voice.speaker='Elias';
+  r.redraw();
+  assert.equal(r.G.time,now);assert.equal(r.drawn.talk,false,name);
+  r.voice.speaker=null;r.redraw();
+  assert.equal(r.drawn.talk,false,name+' restarted silently');
+  r.step(.1,1.5);assert.equal(r.drawn.talk,false,name);
+}
+{
+  const r=road('Net mender');r.G.gentle=true;r.step(1.5,1.5);
+  assert.equal(r.lines.length,1,'Reduce Motion keeps the words');
+  assert.equal(r.drawn.talk,false);
+  r.api.spokeToTraveler('Net mender');r.voice.speaker='Elias';r.step(.1,1.5);
+  assert.equal(r.drawn.talk,false);
+}
+{
+  const c=camp({classic:true});c.step(2);c.api.spokeToTraveler('Elena');c.step(.1);
+  assert.equal(c.lines.length,0);
 }
 
 // Replay a saved favor, a taking, news reaching the carpenter next morning,

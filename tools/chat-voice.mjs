@@ -245,6 +245,21 @@ assert(speaks({voiceRole:'Old Bram'}));assert(!speaks({voiceRole:'Ilsa'}));
 r.dismiss();assert.equal(r.rows.length,1,'the row stays while the line is said');
 await r.end();assert(!speaks({voiceRole:'Old Bram'}));
 
+// Walking off, going indoors or dying clears a remark even under a later notice.
+const tidy=new Function('npcs','dist','clock','subtitles','G3','P','T','talkNpc',
+  cut('function npcTick() {','/* ---------- the job board')+'npcTick()');
+for(const [name,away,indoor,dead] of [['walked off',200,false,false],['indoors',0,true,false],['died',0,false,true]]){
+  const a=rig(),t=traveler(a);
+  t.greet('Old Bram',BRAM,1);await a.run();
+  a.chat('','Found a stick.','sys');
+  assert.equal(a.rows.length,2);
+  const tick=(x,inside,gone)=>tidy([],()=>0,{},a.subs,{indoor:inside},{x,y:0,dead:gone},16,null);
+  tick(0,false,false);assert.equal(a.rows.length,2,'a nearby remark stays');
+  tick(away,indoor,dead);await a.run();
+  assert.equal(a.rows.length,1,name);assert(a.sources[0].stopped,name);
+  assert(!a.voice.scope().speaking(),name);
+}
+
 // A story line takes over from a passer, and no passer talks over it.
 r=rig();({greet}=traveler(r));
 greet('Old Bram',BRAM,1);await r.run();r.chat('Elias','Listen.');await r.run();

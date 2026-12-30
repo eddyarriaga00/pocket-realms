@@ -538,8 +538,8 @@ for(const name of travelers){
   const witnessed=houseIds.flatMap(id=>['take','repay','give','order'].map(act=>({testimony:{[id]:{[act]:{seen:[name]}}}})));
   const chartered=[{},{lostForest:{cutterCrossed:true}},{roadVoices:{ilsa:true}},
     ...['green','blue'].map(cuffs=>({lostForest:{seen:{cuffs}}})),
-    ...['work','care'].map(project=>({charters:{[district]:project}})),...debts]
-    .map(s=>({charters:{[district]:true},...s}));
+    ...['work','care'].map(guild=>({charters:{[district]:{guild,day:1}}})),
+    {charters:{[district]:true}},...debts];
   // A march only logs its own two posts.
   const alarms=['bram','kaji','pell','ilsa','mei','nettle'].filter(id=>watch.realm(id)===district).flatMap(id=>['missed','tried','held','warned']
     .map(result=>forest({roadWatch:{[district]:{last:{id,result}}}})));
@@ -568,7 +568,16 @@ for(const [x,z] of [[442.5,200],[442.5,206.6],[442.5,213]])
   passing('red post',  'Elias',postCall({},x,z,''),{segment:'childhood',chapter:1,files:['js/eclipse/childhood.js']});
 
 /* ---------- optional, but reachable while these chapters are open ---------- */
+const {confidences}=await import('../js/eclipse/confidences.js');
 for(const [speaker,v] of voices){
+  const personal=confidences.get(speaker);
+  const advice=(branch,text)=>add({segment:'optional talk',chapter:null,scene:speaker,branch:'advice / '+branch,
+    speaker,text,route:'talk',speech:true,files:['js/eclipse/confidences.js']});
+  advice('question',personal.question);
+  advice('boundary',personal.boundary);
+  personal.choices.forEach((option,i)=>{
+    for(const key of ['answer','after','secret'])advice(i+' / '+key,option[key]);
+  });
   const walk=(x,branch)=>{
     if(typeof x==='string')add({segment:'optional talk',chapter:null,scene:speaker,branch,speaker,text:x,route:'talk',speech:true,files:['js/eclipse/voices.js']});
     else if(x&&typeof x==='object')for(const [k,y] of Object.entries(x))walk(y,branch+' '+k);
