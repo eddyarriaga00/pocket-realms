@@ -1,5 +1,6 @@
 import { chronicle } from './prologue.js';
 import {readingGate} from './reading.js';
+import {sceneVoice} from './voice.js';
 // The childhood chronicle uses stills staged with the game's cast and scenery.
 // Storm uses live sets first, then captures of those sets. Ink works offline.
 function photograph(name){
@@ -147,7 +148,13 @@ export function openIntro(done,{onDismiss,sfx=()=>{},replay=false,canon=false,av
   let heard=false;
   // A first telling cannot be skipped. Pages already read turn freely.
   const told=new Set(),more=d.querySelector('.ch-next');
-  const gate=readingGate(()=>lines[i]||'',()=>!closing&&d.isConnected,()=>mark());
+  // The narrator reads each page once, on its first telling. Words reveal
+  // ahead of the voice; a tap shows them all but never cuts the recording.
+  // Mute, a stall or a missing take ends the clip and releases the hold.
+  let clip=null;
+  const quiet=()=>{const was=clip;clip=null;was?.stop()};
+  const alive=()=>{const open=!closing&&d.isConnected;if(!open)quiet();return open};
+  const gate=readingGate(()=>lines[i]||'',alive,()=>mark());
   const ready=()=>told.has(i)||gate.check();
   function mark(){
     const locked=!ready();
@@ -210,6 +217,7 @@ export function openIntro(done,{onDismiss,sfx=()=>{},replay=false,canon=false,av
   }
   function page(reread=false){
     clearTimeout(timer);
+    quiet();
     heard=false;
     if(!i && document.activeElement===back)d.focus({preventScroll:true});
     back.hidden=i===0;
@@ -229,12 +237,18 @@ export function openIntro(done,{onDismiss,sfx=()=>{},replay=false,canon=false,av
     p.innerHTML=lines[i].split(' ').map(w=>'<span>'+w.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</span>').join(' ');
     p.setAttribute('aria-label',lines[i]);
     words=[...p.children];shown=0;
-    gate.restart();mark();
+    gate.restart();
+    if(!reread&&!told.has(i)){
+      try{clip=sceneVoice()?.play('Narrator',lines[i])||null}
+      catch(error){clip=null;console.warn('Narration unavailable',error)}
+      gate.hold=()=>!!clip?.held();
+    }
+    mark();
     if(reread||told.has(i)||reduced.matches)finishLine();
     else timer=setTimeout(reveal,180);
     d.querySelector('.ch-next').textContent=i===pages.length-1?(replay?'Close':'Begin'):'Continue';
   }
-  function close(){if(closing)return;closing=true;clearTimeout(timer);d.classList.add('gone');document.body.classList.remove('chronicleOpen');
+  function close(){if(closing)return;closing=true;clearTimeout(timer);quiet();d.classList.add('gone');document.body.classList.remove('chronicleOpen');
     setTimeout(()=>{
       try{stage?.close()}
       catch(error){console.warn('Chronicle cleanup failed',error)}

@@ -22,7 +22,9 @@ async function check(){
  await p.evaluate(async()=>{
   const {createVoice,VOICE_LINES}=await import('./js/eclipse/voice.js');
   const {CAST_CUES}=await import('./js/eclipse/cast-cues.js');
-  window.takes={...CAST_CUES,...Object.fromEntries(Object.entries(VOICE_LINES).map(([k,text])=>[k,{speaker:'Elias',text}]))};
+  const {NARRATOR_CUES}=await import('./js/eclipse/narrator-cues.js');
+  const narration=Object.fromEntries(Object.entries(NARRATOR_CUES).map(([k,c])=>[k,{speaker:'Narrator',text:c.text}]));
+  window.takes={...narration,...CAST_CUES,...Object.fromEntries(Object.entries(VOICE_LINES).map(([k,text])=>[k,{speaker:'Elias',text}]))};
   document.querySelector('button').onclick=()=>{
     window.a=new AudioContext();
     a.resume();

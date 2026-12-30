@@ -1,7 +1,7 @@
 import {PACK_END} from '../r3d/packing-action.js';
 import {focusStory,arrowChoice} from '../neutral-choice.js';
 import {readingGate} from './reading.js';
-import {sceneVoice} from './voice.js';
+import {sceneVoice,narrated} from './voice.js';
 
 // Short prop shots share the world's WebGL context. The campaign cursor stays
 // on the preceding line until the player leaves the shot or chooses a reply.
@@ -68,7 +68,8 @@ export function insert(id,title,lines,finish,options={}){
     caption.textContent=lines[index=n];
     clip?.stop();
     // A completed shot restores its final caption and choices silently.
-    clip=!options.atEnd&&options.speaker&&lines[n].includes('“')&&!options.shared?.includes(n)?sceneVoice()?.play(options.speaker,lines[n]):null;
+    const speaker=narrated('prop-shot',lines[n])?'Narrator':lines[n].includes('“')?options.speaker:null;
+    clip=!options.atEnd&&speaker&&!options.shared?.includes(n)?sceneVoice()?.play(speaker,lines[n]):null;
   }
   host?.classList.add('underInsert');
   document.body.append(d);
@@ -131,12 +132,22 @@ export function insert(id,title,lines,finish,options={}){
       const used=Math.min(dt,shot.benchLeft);
       shot.benchLeft-=used;dt-=used;
     }
-    shot.t+=dt;
+    // The first two sparks land on “first” and “second”. Hold the striker
+    // clear until “A third” is on screen, including slow loads and mute.
+    // Map the voice clock to the existing animation and its sound cues.
+    const tinder=id==='tinder'&&lines.length===2;
+    if(tinder&&index===0){
+      const t=clip?.live?clip.time:null;
+      const strike=t==null?prev+dt:t<.74?t:.74+(t-.74)*.38;
+      shot.t=Math.max(prev,Math.min(2.25,strike));
+    }else if(tinder&&index===1&&clip?.live&&clip.time!=null){
+      shot.t=Math.max(prev,Math.min(duration,2.25+clip.time));
+    }else shot.t+=dt;
     last=now;
     for(const [at,key] of cues)if(prev<at&&shot.t>=at)sound?.(key);
     // Keep describing the first pear until it is safely out of the way.
     if(staged&&shot.benchLeft>0)return requestAnimationFrame(tick);
-    const n=Math.min(lines.length-1,Math.floor(shot.t*lines.length/duration));
+    const n=tinder?Number(shot.t>=2.25):Math.min(lines.length-1,Math.floor(shot.t*lines.length/duration));
     // The picture may run ahead of a long line. The words catch up in order.
     if(index<n&&gate.read()&&!speaking())show(index+1);
     if(shot.t>=duration&&index===lines.length-1&&gate.read()&&!speaking())end();else requestAnimationFrame(tick);

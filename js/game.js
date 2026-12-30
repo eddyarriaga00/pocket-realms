@@ -173,7 +173,7 @@ import { initStars } from './stars.js';
 import { createAtlas, mapObjects, createRoutePlanner, findRoute, joinRoute, routeLen, icon as mapIcon, paintFog } from './map.js';
 import { storyCue } from './eclipse/score.js';
 import { prepareHunterAudio, unlock, sfx, music, setMuted, isMuted, setVolume, getVolume, babble, ambience, rainfall, muffle, space, tension, engine, siren, rotor, beatStart, beatStop, beatClock, beatTap, radio, RADIO, radioNow, voiceOutput } from './audio.js';
-import {createVoice,setSceneVoice,sceneVoice} from './eclipse/voice.js';
+import {createVoice,setSceneVoice,sceneVoice,narrated} from './eclipse/voice.js';
 
 const $ = s => document.querySelector(s);
 ITEM_NAMES.coin = 'Coin';
@@ -1356,7 +1356,12 @@ function advanceTrailDelays(ms){
     job.fn();
   }
 }
-function chat(name, msg, cls = '', voice = null) {
+// Only authored trail observations and repairs can request a narrator.
+// Keep their original label, log entry and visual style.
+function trailReading(name,msg,cls) {
+  return chat(name,msg,cls,null,narrated('subtitle',msg));
+}
+function chat(name, msg, cls = '', voice = null, narration = false) {
   // College already displays these in the field book, margin and notice
   // stack. Keep speech and warnings legible while rewards are arriving.
   if(cls==='sys'&&P.stats.lostForest?.college&&!exploringEclipse()&&
@@ -1376,8 +1381,8 @@ function chat(name, msg, cls = '', voice = null) {
     if(cls==='sillCall'||cls==='lampCall')subs.querySelector('.sillCall')?.remove();
     const last = subs.lastChild;
     // Every named line may have a recording. Notices, social chat and typed words never do.
-    const spoken = voice !== false && name && !document.body.classList.contains('scene') &&
-      (cls.includes('huntLine') || !/\b(sys|wh|party|crew)\b/.test(cls));
+    const spoken = voice !== false && !document.body.classList.contains('scene') &&
+      (narration || name && (cls.includes('huntLine') || !/\b(sys|wh|party|crew)\b/.test(cls)));
     const ambient = /\b(passer|homeCall|bark)\b/.test(cls);
     // A passer-by yields the instant a story speaker has the floor, but a notice never cuts their recording.
     if (last && (last.dataset.k === key || last.classList.contains('passer') && (!last.clip?.live || spoken && !ambient))) last.remove();
@@ -1386,7 +1391,7 @@ function chat(name, msg, cls = '', voice = null) {
     while (subs.children.length > 2) ([...subs.children].find(r => !r.clip?.live) || subs.firstChild).remove();
     subs.style.bottom = talk && talk.classList.contains('open') && !document.body.classList.contains('scene') ? Math.round((gameHeight - talk.getBoundingClientRect().top) / UIZ + 10) + 'px' : '';
     requestAnimationFrame(() => row.classList.add('in'));
-    const clip = row.clip = spoken ? (voice || sceneVoice())?.subtitle(name, msg, row, ambient) : null;
+    const clip = row.clip = spoken ? (voice || sceneVoice())?.subtitle(narration ? 'Narrator' : name, msg, row, ambient) : null;
     afterTrailDelay(function dismiss() {
       if(!row.isConnected)return;
       if(clip?.held())return afterTrailDelay(dismiss,100);
@@ -15584,7 +15589,7 @@ function childUse(handsDone){
     (c.seen??={})[c.beat+'.'+CH.look]=1;CH.look=null;sfx('page');if(L[4])childScene([[L[4],L[2],L[3]]],null,()=>{if(CH.watch){const w=CH.watch;burst(w.x,w.y-10,'#1a1622',16,90,.7,-30);enemies=enemies.filter(e=>e!==w);CH.watch=null}},b.age);else {
       const line=L[5]==='listen'&&c.said?.cricket?
         'I stamp on the plank. The stream swallows the thump. '+c.said.cricket+' keeps singing. The water hides my steps.':L[3];
-      chat(b.asElias?'Elias':'You',line,'me');
+      trailReading(b.asElias?'Elias':'You',line,'me');
     }
     P.stats.looked=(P.stats.looked||0)+1;save();renderUsePrompt();return;
   }
@@ -15621,7 +15626,7 @@ function childUse(handsDone){
     if(home)ride(false);
     if(b.homeTrail&&index===1)CH.heel={id:'stamp',t:0};
     const words=b.homeTrail&&index===1?bridgeMemory(f,p[2]):b.homeTrail&&index===2&&!handsDone?bannerMemory(c,p[2]):p[2];
-    const clip=chat(b.who===0?'':b.who||'Elias',words,home?'rideHome':b.who==='You'?'me':b.who===0?'sys':'');
+    const clip=trailReading(b.who===0?'':b.who||'Elias',words,home?'rideHome':b.who==='You'?'me':b.who===0?'sys':'');
     const fa=b.faceAt?.[index];
     if(fa){P.angle=Math.atan2(fa[1]*T-P.y,fa[0]*T-P.x);P.face=faceAngle(P.angle);camRecentre()}
     c.i=index+1;delete c.o;CH.fled=0;CH.alert=0;
@@ -15724,11 +15729,11 @@ function repairTick(b,dt){
     // The new board is knocked by hand, and something underneath knocks back.
     if(d.id==='plank'){
       CH.deed=null;
-      workStart('knock',()=>{chat('',d.at[2],'sys');repairDone(b,d.index)});
+      workStart('knock',()=>{trailReading('',d.at[2],'sys');repairDone(b,d.index)});
       return;
     }
     sfx(DEEDS[d.id].sound);
-    chat('',d.at[2],'sys');
+    trailReading('',d.at[2],'sys');
     return;
   }
   d.t+=dt;

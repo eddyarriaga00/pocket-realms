@@ -65,6 +65,52 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       }
       await p.waitForSelector('#chronicle',{state:'detached',timeout:3000});
       assert.equal(await p.evaluate(()=>ends),1);
+      // Keep the same foreground clock, now testing the real voice player.
+      // A long recording must outlast the reading timer. Failures fall back
+      // to the text on this page, without an extra advance or a stuck button.
+      await p.evaluate(async canon=>{
+        const {openIntro}=await import('/js/eclipse/intro.js');
+        const {createVoice,setSceneVoice}=await import('/js/eclipse/voice.js');
+        window.paths=[];
+        window.enabled=true;
+        const ctx={state:'running',get currentTime(){return performance.now()/1000},
+          decodeAudioData:async()=>({duration:90}),
+          createBufferSource(){return {connect(){},disconnect(){},start(){},stop(){}}}};
+        const voice=createVoice(()=>enabled?{ctx,bus:{}}:null,async url=>{
+          paths.push(url.pathname.split('/').pop());
+          return {ok:paths.length!==2,arrayBuffer:async()=>null};
+        });
+        window.player=voice;
+        window.stall=()=>ctx.state='suspended';
+        setSceneVoice(voice.scope());
+        openIntro(()=>ends++,{canon,replay:true});
+      },canon);
+      await press();
+      await run(23000);
+      await press();
+      assert.match(await label(),/1 \/ 6/);
+      assert.equal(await p.evaluate(()=>player.busy()),true);
+      await p.evaluate(()=>enabled=false);
+      await run(200);
+      await press();
+      assert.match(await label(),/2 \/ 6/);
+      // Muted on entry, no fetch. Return to page one, then turn forward.
+      await p.evaluate(()=>enabled=true);
+      await run(23000);await press('back');await press();
+      assert.match(await label(),/2 \/ 6/);
+      assert.equal(await p.evaluate(()=>paths.length),1);
+      await press(); // third page gets a missing recording
+      await run(23000);if(!canon)await press();await press();
+      assert.match(await label(),/4 \/ 6/);
+      await run(500);await p.evaluate(()=>stall());await run(23000);
+      if(!canon)await press();
+      await press();
+      assert.match(await label(),/5 \/ 6/);
+      const prefix=canon?'storm':'opening';
+      assert.deepEqual(await p.evaluate(()=>paths),[1,3,4,5].map(i=>prefix+'-'+i+'.mp3'));
+      await p.keyboard.press('Escape');
+      await run(100);
+      assert.equal(await p.evaluate(()=>player.busy()),false);
       assert.deepEqual(errors,[]);
       await p.close();
       console.log(width,'Chronicle reading time, background, reread and completion passed');

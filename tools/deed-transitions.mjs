@@ -117,22 +117,24 @@ for(const [value,label] of passage({edition:1,step:2,household:{escape:'outside'
 }
 
 /* Third morning repairs, through the shipped walk and clock. */
+const {narrated}=await import('../js/eclipse/voice.js');
 const repairs=CHILD.find(b=>b.repairs);
 function yard(i=0,from=repairs.pts[0]){
   const c={i},P={x:(from[0]-1.2)*16,y:(from[1]+.9)*16,angle:0,atkT:0,dashT:0,jT:0,moving:false,stats:{lostForest:{child:c}}};
   const world={P,CH:{deed:null},input:{x:0,y:0},keys:[0,0],DEEDS,saves:0,next:0,camera:0,walls:()=>false,said:[]};
-  const api=new Function('world',`
+  const api=new Function('world','narrated',`
     const {P,CH,input,DEEDS}=world,T=16;
     const readKeys=()=>world.keys,releaseControls=()=>{},blocked=(x,y)=>world.walls(x/T,y/T),faceAngle=()=>'',sfx=()=>{};
-    const chat=(who,text)=>world.said.push(text),renderUsePrompt=()=>{},renderQuest=()=>{},camRecentre=()=>world.camera++;
+    const chat=(who,text,cls,voice,reading)=>{world.reading=reading;world.said.push(text)},renderUsePrompt=()=>{},renderQuest=()=>{},camRecentre=()=>world.camera++;
     const save=()=>world.saves++,childNext=()=>world.next++;
     const toast=()=>{},staging={arm(){}},workStart=(id,done)=>world.work={id,done};
+    ${shipped('trailReading')}
     ${shipped('repairPath')}
     ${shipped('repairStart')}
     ${shipped('repairTick')}
     ${shipped('repairDone')}
     return {start:b=>repairStart(b,P.stats.lostForest.child),tick:b=>repairTick(b,1/30)};
-  `)(world);
+  `)(world,narrated);
   const run=(seconds=4)=>{for(let t=0;t<seconds&&world.CH.deed;t+=1/30)api.tick(repairs)};
   return {world,c,P,run,start:()=>api.start(repairs),tick:()=>api.tick(repairs)};
 }
@@ -146,6 +148,7 @@ for(const [i,target] of repairs.pts.entries()){
     assert.equal(y.world.work.id,'knock');assert.deepEqual([y.c.i,y.world.next],[2,0]);
     y.world.work.done();assert.equal(y.world.said.at(-1),target[2]);
   }
+  assert.equal(y.world.reading,true,'repair earns its narrator line');
   assert.deepEqual([y.P.x/16,y.P.y/16],repairs.stands[i]);
   assert.equal(y.c.i,i+1);assert.equal(y.world.camera,0,'the view stays the player’s');
   assert.deepEqual([y.world.saves,y.world.next],i===2?[0,1]:[1,0]);

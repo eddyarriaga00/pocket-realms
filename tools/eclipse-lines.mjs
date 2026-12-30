@@ -241,6 +241,23 @@ assert.equal(spawnSync(process.execPath,['tools/cast-lines.mjs',inventory]).stat
   assert.equal(sources.length,endedCount,'a restored choice must not speak again');
   click(dialog.querySelector('footer').kids[0]);assert(done);
 
+  // The lamp's third strike must wait for its own reading.
+  const sparks=[],flint=['The first spark misses. The second catches on the edge of the wick.',
+    'A third. You shelter the flame until you can see the road again.'];
+  insert('tinder','Elias · The wayside lamp',flint,()=>{},{
+    sound:key=>sparks.push(key),cues:[[.74,'first'],[1.69,'second'],[2.64,'third']]});
+  await loaded();pass(1);
+  assert.deepEqual(sparks,['first']);
+  pass(6);
+  assert.deepEqual(sparks,['first','second']);
+  assert.equal(dialog.querySelector('p').textContent,flint[0]);
+  assert.equal(urls.at(-1),'narrator/story-645.mp3');
+  finish();await loaded();pass(.55);
+  assert.equal(dialog.querySelector('p').textContent,flint[1]);
+  assert.deepEqual(sparks,['first','second','third']);
+  assert.equal(urls.at(-1),'narrator/story-646.mp3');
+  pass(7);finish();click(dialog.querySelector('footer').kids[0]);
+
   // The real measuring lesson: the page the child answers on stays silent.
   const {GAMES}=await import('../js/eclipse/childhood.js');
   const measured=['“Spread your hand. From your thumb to your little finger is one span. Tie a knot there, then measure again.”',

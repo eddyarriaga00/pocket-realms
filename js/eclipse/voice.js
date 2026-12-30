@@ -1,7 +1,13 @@
 import {ELIAS_CUES} from './elias-cues.js';
 import {CAST_CUES} from './cast-cues.js';
-// Recorded dialogue. A line only speaks when the speaker and every word
-// of its subtitle still match. Narration between spoken lines is left for the player to read.
+import {NARRATOR_CUES} from './narrator-cues.js';
+
+// Narration is opt-in per presentation. Never infer it from punctuation,
+// an absent speaker or player-entered text. No audio is loaded by this index.
+const readings = new Map(Object.entries(NARRATOR_CUES).map(([key, cue]) =>
+  [cue.text, {route:cue.route, path:'narrator/' + key}]));
+export const narrated = (route, text) => readings.get(text)?.route === route;
+
 export const VOICE_LINES = {
   tall: '“Tall enough to reach my best biscuits. Even magic has a limit, but I haven’t found yours yet.” He folds the knife. “Come on. Kasumi’s trough has a leak. She hasn’t had a drink since noon.”',
   why: '“You came up this road seven years ago tonight. I never knew the hour you were born, so this is when we celebrate.” He folds the knife. “Let’s get Kasumi a drink. Then we’ll light the lamp.”',
@@ -145,6 +151,7 @@ export function createVoice(output, load = fetchVoice,
   const cache = new Map();
   const cast = indexCast(cues);
   function find(speaker, text, elias) {
+    if (speaker === 'Narrator') return readings.get(text);
     const name = elias && voiceName(speaker, text);
     if (name) return {path: 'elias/' + name, breaks: breaks[name]};
     return cast.get(castKey(speaker, castText(speaker,text), speaker === 'You' ? Number(hero()) : '')) || null;

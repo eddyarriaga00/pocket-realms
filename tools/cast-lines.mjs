@@ -14,6 +14,7 @@ const {lampLines}=await import('../js/eclipse/prologue.js');
 const {voices}=await import('../js/eclipse/voices.js');
 const {COURSES}=await import('../js/eclipse/college.js');
 const {CAST_CUES}=await import('../js/eclipse/cast-cues.js');
+const {NARRATOR_CUES}=await import('../js/eclipse/narrator-cues.js');
 const {voiceName,castText}=await import('../js/eclipse/voice.js');
 const {HEROES}=await import('../js/party.js');
 
@@ -311,7 +312,7 @@ for(const path of inline){
   });
 }
 
-/* ---------- prop shots: quoted captions play, unquoted ones are narration ---------- */
+/* ---------- prop shots: cast and narrator recordings ---------- */
 const TWO_VOICES=['“Close your eyes.” You count the knots with your thumb. “Three.”'];
 for(const [path,speakers] of [['js/eclipse/childhood.js',{notch:'Elias',tinder:'Elias',flour:'Elias',crossing:'Elias',ferry:'Elias',
   toll:'Elias',homeLight:'Elias',splint:'Elias',span:'Elias'}],['js/eclipse/evenings.js',{herbs:'Elena',bells:'Leo'}],
@@ -430,6 +431,24 @@ for(const c of COURSES)c.lessons.forEach((l,i)=>{
   page('correct',l.why);
   page('correction','Not quite. '+l.a[l.ok]+'. '+l.why);
 });
+
+// Chronicle pages are a separate delivery path. Match the actual printed
+// words, never the recording manifest, when listing what can be heard.
+const {INTRO_LINES}=await import('../js/eclipse/intro.js');
+const {chronicle}=await import('../js/eclipse/prologue.js');
+for(const [scene,pages,file] of [
+  ['Before Chapter One',INTRO_LINES,'js/eclipse/intro.js'],
+  ['Before the storm',chronicle.map(page=>page[3]),'js/eclipse/prologue.js']
+]) pages.forEach((text,i)=>add({segment:'chronicle',chapter:null,scene,branch:'page '+(i+1),
+  speaker:'Narrator',text,route:'chronicle',routed:true,files:[file]}));
+const narrator=new Map(Object.entries(NARRATOR_CUES).map(([stem,cue])=>[cue.text,{stem,route:cue.route}]));
+for(const row of rows){
+  const take=narrator.get(row.text);
+  if(!take||take.route!==row.route)continue;
+  row.reader='Narrator';
+  row.routed=true;
+  row.recorded='sounds/voice/narrator/'+take.stem+'.mp3';
+}
 
 // Playback support and completed audio are different. List the portraits
 // that actually have files so a single take cannot count as all six.

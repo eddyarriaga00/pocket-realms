@@ -5,7 +5,7 @@ import {DEEDS} from './deeds.js';
 import {currentInsert,openingMemory,packingView,storyKeydown} from './insert.js';
 import {focusStory} from '../neutral-choice.js';
 import {readingGate} from './reading.js';
-import {sceneVoice} from './voice.js';
+import {sceneVoice,narrated} from './voice.js';
 import {signal} from './personal-history.js';
 import {deerPath,rockHit,crag} from './ridge.js';
 import {springStep,onSpringStep} from './spring-walk.js';
@@ -484,7 +484,10 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
   const unheld=()=>false;
   function speak(speaker=el('h2').textContent,caption=null){
     d.voiceLine?.stop();
-    const clip=d.voiceLine=(part.voice||sceneVoice())?.play(speaker,el('p').textContent,caption,el('h2'));
+    const text=el('p').textContent;
+    // Keep the scene heading and the on-screen character's mouth at rest.
+    const reader=narrated('story-page',text)?'Narrator':speaker;
+    const clip=d.voiceLine=(part.voice||sceneVoice())?.play(reader,text,caption,el('h2'));
     gate.hold=clip?clip.held:unheld;
   }
   function button(label,fn){
@@ -651,6 +654,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
       el('article').scrollTop=0;
       el('footer').replaceChildren();
       d.classList.remove('choice');
+      speak();
       button(verb,advance);
       el('footer button').focus({preventScroll:true});
     };
@@ -927,6 +931,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
           if(h.visibleTime-h.tapAt<.84||!gate.read()||d.voiceLine?.held())return requestAnimationFrame(answer);
           gate.pending=()=>false;
           el('p').textContent=again?'He laughs again. This time, so do you.':'The baby startles, then laughs. He looks down at your boot again.';
+          speak();
           if(!again){
             el('footer').replaceChildren();
             button('Tap again',()=>tap(true));
