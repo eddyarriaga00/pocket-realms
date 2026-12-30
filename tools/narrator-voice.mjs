@@ -7,11 +7,14 @@ import {createVoice,narrated} from '../js/eclipse/voice.js';
 import {NARRATOR_CUES} from '../js/eclipse/narrator-cues.js';
 import {CAST_CUES} from '../js/eclipse/cast-cues.js';
 
+import {chapterReading,heardChapters} from '../js/eclipse/chapter-readings.js';
+import {CHILD} from '../js/eclipse/childhood.js';
+
 const found=new Set(), cast=new Set(Object.values(CAST_CUES).map(c=>c.text));
 const folder='sounds/voice/narrator/';
 const cues=Object.entries(NARRATOR_CUES);
 assert.deepEqual(readdirSync(folder).filter(f=>f.endsWith('.mp3')).sort(),cues.map(([key])=>key+'.mp3').sort());
-const routes=['story-page','subtitle','prop-shot','chronicle'];
+const routes=['story-page','subtitle','prop-shot','chronicle','chapter'];
 for(const [key,{route,text}] of cues){
   assert.match(key,/^[a-z0-9-]+$/);
   assert.ok(statSync(folder+key+'.mp3').size>4000,key);
@@ -25,6 +28,36 @@ for(const route of routes)assert.ok(cues.some(([,c])=>c.route===route));
 const pages=[...INTRO_LINES,...chronicle.map(row=>row[3])];
 assert.equal(pages.length,12);
 assert.deepEqual(cues.filter(([,cue])=>cue.route==='chronicle').map(([,cue])=>cue.text),pages);
+
+// Select each take from the same old-save and new-choice fields the game reads.
+const heard=new Set();
+function opening(n,option,save){
+  const page=chapterReading(n,JSON.parse(JSON.stringify(save)));
+  const key='chapter-'+n+(option?'-'+option:'');
+  assert.equal(page.text,NARRATOR_CUES[key].text);
+  assert.ok(narrated('chapter',page.text));
+  assert.ok(page.title&&page.sub);
+  heard.add(key);
+}
+for(let n=1;n<=6;n++)opening(n,null,{});
+for(const {title,sub,n} of CHILD.filter(b=>b.kind==='card')){
+  assert.deepEqual([chapterReading(n).title,chapterReading(n).sub],[title,sub]);
+}
+for(const [n,key,values] of [[2,'tin',['tin','mother']],[4,'lastSupper',['rag','stool']]])
+  for(const v of values)opening(n,v,{child:{said:{[key]:v}}});
+opening(3,'echo',{child:{said:{drewHunter:true,stillHand:true}}});
+opening(3,'quiet',{child:{said:{stillHand:true}}});
+for(const farewell of ['wick','wrist'])opening(5,farewell,{seen:{farewell}});
+for(const response of ['help','warn','search','freeze'])opening(6,response,{household:{response}});
+opening(5,null,{seen:{farewell:true}});
+assert.equal(heard.size,cues.filter(([,c])=>c.route==='chapter').length);
+
+const storm={campaign:true,edition:1,step:0,dawn:{intro:1}};
+assert.deepEqual(heardChapters(storm,CHILD),[4]);
+assert.deepEqual(heardChapters({...storm,child:{beat:1}},CHILD),[1]);
+assert.deepEqual(heardChapters({...storm,step:2,child:{done:true},seen:{farewell:'wick'},chapterDue:5},CHILD),[1,2,3,4]);
+assert.deepEqual(heardChapters({...storm,step:4,child:{done:true}},CHILD),[1,2,3,4,5,6]);
+assert.deepEqual(heardChapters({...storm,step:4},CHILD),[4,5,6]);
 
 // No download on a mute, a script change or an unrelated speaker.
 // Finish, lose a page during loading, and retry after an offline miss.
@@ -57,4 +90,20 @@ missing=false;
 const retry=play(2);await tick();assert.ok(retry.held());
 on=false;assert.equal(retry.held(),false);assert.ok(sources[1].stopped);
 assert.deepEqual(urls,['opening-1.mp3','opening-2.mp3','opening-3.mp3','opening-3.mp3']);
+// On a slow connection the opening can start after the short-bark deadline.
+// Never wait indefinitely, and never play a timed-out take over the next page.
+const clock=globalThis.performance;
+try{
+  let now=0,resolve;
+  globalThis.performance={now:()=>now};
+  const slow=createVoice(()=>({ctx,bus:{}}),()=>new Promise(done=>{resolve=()=>done({ok:true,arrayBuffer:async()=>null})}));
+  const clip=slow.play('Narrator',pages[0]);
+  for(let i=0;i<45;i++){now+=100;assert.ok(clip.held())}
+  const before=sources.length;
+  resolve();await tick();assert.ok(clip.held());assert.equal(sources.length,before+1);
+  clip.stop();
+  const late=slow.play('Narrator',chapterReading(1).text);
+  for(let i=0;i<80;i++){now+=100;late.held()}
+  resolve();await tick();assert.equal(late.held(),false);assert.equal(sources.length,before+1);
+}finally{globalThis.performance=clock}
 console.log(cues.length,'narrator clips, both chronicles, route isolation, cancellation, mute and retry passed');

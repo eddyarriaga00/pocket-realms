@@ -283,6 +283,20 @@ assert.equal(spawnSync(process.execPath,['tools/cast-lines.mjs',inventory]).stat
       assert(heard.some(([,text])=>text===words),words+' was not reached');
     for(const [speaker,text] of heard.filter(row=>row[1]))assert(listed(speaker,text),'not listed: '+speaker+' '+text);
   }
+  // These sentences are assembled at runtime. Exercise the actual final page,
+  // including a morning when both the orange peel and the wick are remembered.
+  const {NARRATOR_CUES}=await import('../js/eclipse/narrator-cues.js');
+  for(const [key,step,line,seen={},household={}] of [
+    ['wick',1,0,{snare:'free'}],['frost',1,0],['birches',3,1,{}, {response:'help'}],
+    ['shadow',3,1],['wrist',3,0,{farewell:'wrist'}],['flare',3,0,{farewell:'wick'}],
+    ['flame',5,0,{farewell:'wick'}],['orange',5,0,{}, {peel:3}],
+    ['orange-flame',5,0,{farewell:'wick'},{peel:3}]
+  ]){
+    said.length=0;
+    forestScene({step,line,age:12,campaign:true,edition:1,seen,household},()=>{},()=>{});
+    assert.deepEqual(said[0],['Narrator',NARRATOR_CUES['branch-'+key].text],key);
+    dialog.close();
+  }
   setSceneVoice(null);
 }
 rmSync(folder,{recursive:true});

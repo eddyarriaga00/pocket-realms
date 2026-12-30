@@ -95,7 +95,7 @@ function game(x,z,{line=0,gentle=false,saved,solid=blocked,stop='mareWater',ridi
   const env={P,T,FLOOR:1,world,solidTile,inStream,bridgeSet:new Set(),tkey:()=>'',
     besideBench,packMark,springLip,springRoute,branchMark,branchFace,shoreMark,shoreYaw,G3:{gentle},blocked:solid,faceAngle:a=>a,
     setStance(){},releaseControls(){},resetTiming(){},sfx(){},
-    roadRing:null,keeperOpen:false,CUTS:null,$:()=>({classList:{contains:()=>false}}),
+    roadRing:null,keeperOpen:false,CUTS:null,CHAPTER:{active:false},$:()=>({classList:{contains:()=>false}}),
     save:()=>{log.saves++;log.saved=JSON.stringify({f,x:P.x,y:P.y})},showForest:()=>log.scene++,
     clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),
     sceneCue:(label,answer,enabled)=>{Object.assign(log,{skip:answer,enabled});return {close(){log.closed=true}}},
@@ -301,7 +301,7 @@ for(const [answer,person] of [['steps','Amelia'],['tide','Daniel']]){
     besideBench,packMark,springLip,springRoute,springStep,branchMark,branchFace,shoreMark,shoreYaw,shoreFace:0,
     G3:{gentle:false},blocked,faceAngle:a=>a,clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),
     setStance(){},releaseControls(){},resetTiming(){},refreshWinter(){},renderUsePrompt(){},updateScore(){},sfx(){},save(){},
-    childActive:()=>false,overlayOpen:()=>false,passage:settlementStop,settle,waitingMare:()=>null,yearReply:()=>null,
+    childActive:()=>false,overlayOpen:()=>false,openChapter:()=>false,passage:settlementStop,settle,waitingMare:()=>null,yearReply:()=>null,
     ROOM:{inside:false},sceneCue:()=>({close(){}}),
     forestScene:(page,finish,store,scene)=>scenes.push({page,finish,scene}),
     document:{querySelector:()=>null,body:{classList:{add(){},remove(){}}}}};

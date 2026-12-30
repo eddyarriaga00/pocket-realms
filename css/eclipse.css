@@ -647,7 +647,7 @@ body.r3d.forestPath .hpbar i{position:relative}
   #options{zoom:1.22;height:min(700px,calc((var(--app-h,100dvh) - var(--st,0px) - var(--sb,0px) - 32px) / 1.22))}
   #pocketAccount{zoom:1.22;max-height:70dvh}
   #start #saves>*{zoom:1.22}
-  #hud,#subs,#talk,#dead,#landing>header,#landing>footer,#landing>nav,#childGame>*,#chapCard>div,#forestScene.cine article,#forestScene.cine footer,#forestScene.cine header{zoom:1.22}
+  #hud,#subs,#talk,#dead,#landing>header,#landing>footer,#landing>nav,#childGame>*,#chapCard>header,#chapCard>p,#forestScene.cine article,#forestScene.cine footer,#forestScene.cine header{zoom:1.22}
 }
 
 /* the action prompt never clips its verb: wide enough for two words in capitals, and it wraps before it cuts */

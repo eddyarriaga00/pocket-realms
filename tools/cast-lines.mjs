@@ -441,6 +441,12 @@ for(const [scene,pages,file] of [
   ['Before the storm',chronicle.map(page=>page[3]),'js/eclipse/prologue.js']
 ]) pages.forEach((text,i)=>add({segment:'chronicle',chapter:null,scene,branch:'page '+(i+1),
   speaker:'Narrator',text,route:'chronicle',routed:true,files:[file]}));
+const {readings:chapterLines,chapterReading}=await import('../js/eclipse/chapter-readings.js');
+for(const [key,text] of Object.entries(chapterLines)){
+  const [n,branch='main']=key.split('-'),chapter=Number(n);
+  add({segment:'chapter',chapter,scene:chapterReading(chapter).title,branch,
+    speaker:'Narrator',text,route:'chapter',routed:true,files:['js/eclipse/chapter-readings.js']});
+}
 const narrator=new Map(Object.entries(NARRATOR_CUES).map(([stem,cue])=>[cue.text,{stem,route:cue.route}]));
 for(const row of rows){
   const take=narrator.get(row.text);

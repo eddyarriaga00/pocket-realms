@@ -111,7 +111,7 @@ for(const on of [{scene:true},{SET:{autocam:true,reduceMotion:true}},{G3:{cut:{}
 assert(cut(game,'function sceneHandsBusy(){','\n}').includes('burstCine'));
 // An open cutscene dialogue or saved story page answers before any ID lookup.
 const lookups=[],doc={getElementById:id=>(lookups.push(id),null),querySelector:()=>null};
-const idle={sleeping:false,talkNpc:null,cine:null,CUTS:null,BOND:null,CV:null,keeperOpen:false,roadRing:null,burstCine:null,currentInsert:()=>null,
+const idle={CHAPTER:{active:false},sleeping:false,talkNpc:null,cine:null,CUTS:null,BOND:null,CV:null,keeperOpen:false,roadRing:null,burstCine:null,currentInsert:()=>null,
   doorEntry:null,teaWalk:null,springWalk:null,windowLanding:null,birchSignal:null,sillCue:null,HUNT:null,CH:{},document:doc};
 const lookupEval=(body,v)=>new Function(...Object.keys(v),body)(...Object.values(v));
 assert.equal(lookupEval(cut(game,'function sceneHandsBusy(){','\n}')+'\nreturn sceneHandsBusy()',{...idle,sceneDialog:()=>({open:true})}),true);

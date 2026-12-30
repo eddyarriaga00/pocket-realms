@@ -210,7 +210,7 @@ for(const cricket of [undefined,'Pip','Thimble']){
     P,CHILD,childEnter(){entered++}
   });
   runInNewContext(gameFunction('nameCricket')+'\n'+gameFunction('childEnter')+';childEnter(true,true)',{
-    P,CHILD,prepareChild,childNext,CH:{},CH3_AT:CHILD.findIndex(b=>b.n===3),
+    P,CHILD,prepareChild,childNext,CHAPTER:{stop(){}},CH:{},CH3_AT:CHILD.findIndex(b=>b.n===3),
     document:{body:{classList:{toggle(){}}}},sfx(){},
     childScene(lines,choices,choose){scene={lines,choices,choose}}
   });

@@ -21,7 +21,7 @@ const document={
   getElementsByClassName:cls=>{assert.equal(cls,'open');return panels},
 };
 const {overlayOpen,busyUi,phoneOpen}=new Function('document','storyPageActive',
-  'let roadRing=null,keeperOpen=false,springWalk=null,CUTS=null;\n'+
+  'const CHAPTER={active:false};let roadRing=null,keeperOpen=false,springWalk=null,CUTS=null;\n'+
   cut('const menuNodes = ','// Reserve only the lower movement corner.')+'\n'+
   cut('const busyUi = ','\n')+'\n'+cut('const phoneOpen = ','\n')+
   '\nreturn {overlayOpen,busyUi,phoneOpen};')(document,()=>false);

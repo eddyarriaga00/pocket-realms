@@ -174,6 +174,8 @@ import { createAtlas, mapObjects, createRoutePlanner, findRoute, joinRoute, rout
 import { storyCue } from './eclipse/score.js';
 import { prepareHunterAudio, unlock, sfx, music, setMuted, isMuted, setVolume, getVolume, babble, ambience, rainfall, muffle, space, tension, engine, siren, rotor, beatStart, beatStop, beatClock, beatTap, radio, RADIO, radioNow, voiceOutput } from './audio.js';
 import {createVoice,setSceneVoice,sceneVoice,narrated} from './eclipse/voice.js';
+import {createChapterCard,chapterDue} from './eclipse/chapter-card.js';
+import {chapterReading,heardChapters} from './eclipse/chapter-readings.js';
 
 const $ = s => document.querySelector(s);
 ITEM_NAMES.coin = 'Coin';
@@ -700,6 +702,25 @@ const wallAt = (x, y, pad = 6) => walls.some(w => !w.gone && w.type === 'wall' &
 
 /* ---------- input ---------- */
 let chronicleActive = false, meadowFrames = 0;
+const CHAPTER = createChapterCard({reading: chapterReading, voice: sceneVoice, sfx: k => sfx(k),
+  gentle: () => G3.gentle, camera: () => r3?.cam, hold: () => { paused = true; },
+  visible: () => started && BOOT.done && !BOOT.holding && !document.hidden && !lost && !failures && !chronicleActive &&
+    !photoOn && !CUTS?.on && !document.body.classList.contains('menu-open') &&
+    !document.querySelector('#forestScene[open],#childGame,#storyFade,#ecPause')});
+// Chapters four to six: the world waits, then the story carries on where it was.
+function openChapter(f, then) {
+  const n = chapterDue(f);
+  if (!n) return false;
+  releaseControls(); P.moving = false; P.vx = P.vy = P.dashT = P.dashBuf = 0; paused = true;
+  CHAPTER.show(n, f, () => {
+    if (P.stats.lostForest !== f) return;
+    delete f.chapterDue;
+    releaseControls(); paused = overlayOpen(); resetTiming();
+    then?.();
+    renderQuest(); useMoreT = 0; renderUsePrompt(); save(true);
+  });
+  return true;
+}
 function readChronicle(replay = false) {
   if (chronicleActive) return;
   const f = P.stats.lostForest;
@@ -717,6 +738,7 @@ function readChronicle(replay = false) {
     if (!replay && f.dawn) {
       paused = overlayOpen();
       renderUsePrompt();
+      openChapter(f);
     }
   }, { sfx, replay,
     // Commit before the fade. A phone can go to sleep or reload while
@@ -724,6 +746,8 @@ function readChronicle(replay = false) {
     onDismiss(){
       if(replay)return;
       (f.dawn || f.child).intro = 1;
+      // The storm chronicle leads straight into chapter four.
+      if (f.dawn && f.step === 0 && !f.seen?.waking) f.chapterDue = 4;
       save(true);
     },
     avatar: Number(P.look?.avatar), canon: !!f.dawn&&!f.child?.intro, project:r3?.chronicle });
@@ -748,6 +772,8 @@ for (const type of ['keydown', 'keyup']) addEventListener(type, e => {
 addEventListener('keydown', e => {
   if (document.body.classList.contains('civic-on') || CH.work || CH.mark || chronicleActive || keeperOpen || document.getElementById('findBox')?.open || storyPageActive()) return;
   if (editingControl(e.target)) return;
+  // A chapter opening is heard through; no key moves or skips past it.
+  if (CHAPTER.showing && !e.metaKey && !e.ctrlKey) { e.preventDefault(); return; }
   // A keyboard interaction belongs to the open conversation, never to
   // a second NPC or the movement controls behind the sheet.
   if (CV?.isOpen() || BOND?.isOpen()) {
@@ -998,7 +1024,7 @@ function sheetOpen(){
     document.getElementById('metroRide')?.classList.contains('on') || panelOpen(sheetIds);
 }
 // The spring walk reserves the dialogue cursor for reloads, but still needs fixed updates.
-const overlayOpen = () => !!roadRing || keeperOpen || (!springWalk && storyPageActive()) || !!document.getElementById('ecPause') || CUTS?.id==='opening' || menuNodes.bag.classList.contains('open') || menuNodes.map.classList.contains('open') || menuNodes.journal.classList.contains('open') || menuNodes.phone.classList.contains('open') || sheetOpen();
+const overlayOpen = () => CHAPTER.active || !!roadRing || keeperOpen || (!springWalk && storyPageActive()) || !!document.getElementById('ecPause') || CUTS?.id==='opening' || menuNodes.bag.classList.contains('open') || menuNodes.map.classList.contains('open') || menuNodes.journal.classList.contains('open') || menuNodes.phone.classList.contains('open') || sheetOpen();
 // Reserve only the lower movement corner. The renderer shares this boundary.
 const moveSide = (x,y) => padAnchor ? Math.hypot(x-padAnchor.x,y-padAnchor.y)<=padAnchor.r : y >= gameHeight*.46 && (SET.lefty ? x > innerWidth*.5 : x < innerWidth*.5);
 let padAnchor = null;
@@ -5156,6 +5182,10 @@ function use(a0) {
       if(f.campaign&&f.step===3){
         document.body.classList.remove('beforeSword');
         equip('blade',true);
+        if(f.edition===1&&!f.awakened){
+          f.chapterDue=6;save(true);
+          if(openChapter(f,showForest))return;
+        }
       }
       showForest();
     }
@@ -11270,6 +11300,12 @@ function renderJournal() {
   const forest=P.stats.lostForest;
   const savedStories=jTab==='tasks'&&!exploringEclipse()&&forest?.errands&&woodWorld(forest);
   b.innerHTML = J_PAGES[jTab]()+(savedStories?storyPages(forest,clock.day,null,false,jesc):'');
+  if(jTab==='story'){
+    const heard=heardChapters(forest,CHILD);
+    if(heard.length)b.insertAdjacentHTML('beforeend','<details class="jentry"><summary>Chapter openings</summary>'+
+      heard.map(n=>'<button class="jbtn" data-reading="'+n+'">'+n+' · '+jesc(chapterReading(n,forest).title)+'</button>').join('')+
+      '<p>For narration, turn on Sound and raise Effects.</p></details>');
+  }
   if(jTab==='story'&&early){
     const card=b.querySelector('.winterSupplies');
     if(card)updateProvisionCard(card,P);
@@ -11423,6 +11459,22 @@ $('#journal').addEventListener('click', e => { const t = e.target;
   if (t.closest('[data-recover]')) { fieldRoute(grave,'Recover materials','grave'); return; }
   const recipe = t.closest('[data-recipe]'); if (recipe) { openRecipe(recipe.dataset.recipe); return; }
   const no = t.closest('[data-jnopen]'); if (no) { jNoteOpen = no.dataset.jnopen; renderJournal(); const w = $('#jBody .jwrite'); if (w) w.focus(); return; }
+  const replay=t.closest('[data-reading]');
+  if(replay){
+    const f=P.stats.lostForest,n=Number(replay.dataset.reading);
+    if(!heardChapters(f,CHILD).includes(n)||CHAPTER.active||chronicleActive||storyPageActive())return;
+    closeJournal();releaseControls();paused=true;
+    CHAPTER.show(n,f,()=>{
+      if(P.stats.lostForest!==f)return;
+      resetTiming();openJournal('story');
+      const button=$('#jBody [data-reading="'+n+'"]');
+      if(button){
+        button.closest('details').open=true;
+        button.focus({preventScroll:true});button.scrollIntoView({block:'nearest'});
+      }
+    });
+    return;
+  }
   if (t.closest('[data-chronicle]')) { closeJournal(); readChronicle(true); return; }
   if (t.closest('[data-jnclose]')) { jNoteOpen = null; renderJournal(); save(); return; }
   if (t.closest('[data-jadd]')) { const v = $('#jLine').value.trim(); if (v) { jlog(v, 'me'); phoneBadge('msg', false); sfx('page'); renderJournal(); save(); } return; }
@@ -15139,6 +15191,7 @@ function rememberPractice(c,stage){
 }
 function childEnter(resuming = false, atLandmark = false){
   const f=P.stats.lostForest,c=f.child;
+  CHAPTER.stop();
   if(CH.catch)dropJar();
   prepareChild(c);
   const b=CHILD[c.beat];
@@ -15300,7 +15353,7 @@ function childEnter(resuming = false, atLandmark = false){
     // Frame the path during the title so it is already ahead when control returns.
     P.angle=-Math.PI/2-b.openYaw;P.face=faceAngle(P.angle);
     r3?.stage?.(P.angle,true,.34);
-    document.body.classList.add('chapcard');CH.carded=false; /* childTick shows the card and ends it after 4.6 s of play, so loading never eats it */
+    document.body.classList.add('chapcard');CH.carded=false; /* childTick opens the card once play starts, so loading never eats it */
   }else if(b.drillSupper&&resuming&&part!=='return'){
     countAtSupper(b,c,part!=='entry');
   }else if(b.kind==='scene'){
@@ -15372,17 +15425,16 @@ function childEnter(resuming = false, atLandmark = false){
   }
   renderQuest();renderUsePrompt();
 }
-// A chapter title card: letterbox bars, the number, the title, a rule.
-function chapterCard(n,title,sub){
-  document.getElementById('chapCard')?.remove();
-  const d=document.createElement('div');d.id='chapCard';
-  d.innerHTML='<i></i><div><small></small><h2></h2><hr><span></span></div><i></i>';
-  d.querySelector('small').textContent='Chapter '+['','One','Two','Three','Four','Five','Six','Seven'][n];
-  d.querySelector('h2').textContent=title;d.querySelector('span').textContent=sub;
-  document.body.appendChild(d);document.body.classList.add('chapcard');
-  requestAnimationFrame(()=>d.classList.add('in'));
+// Chapters one to three: childTick opens the card once and the card moves the story on.
+function chapterCard(n){
+  const f=P.stats.lostForest,beat=f.child.beat;
+  releaseControls();P.moving=false;P.vx=P.vy=0;paused=true;
+  CHAPTER.show(n,f,()=>{
+    if(P.stats.lostForest!==f||f.child?.beat!==beat)return;
+    releaseControls();paused=overlayOpen();resetTiming();childNext();
+  });
 }
-function chapterCardEnd(out){const d=document.getElementById('chapCard');if(!d)return;if(out){d.classList.remove('in');return}d.remove();document.body.classList.remove('chapcard')}
+function chapterCardEnd(){CHAPTER.finish()}
 /* A change of place or of year is a cut: the picture goes dark, the world moves, and it comes back. */
 function storyFade(caption,fn){
   let d=document.getElementById('storyFade');if(!d){d=document.createElement('div');d.id='storyFade';d.innerHTML='<span></span>';document.body.appendChild(d)}
@@ -15427,12 +15479,15 @@ function childFinish(){
   f.dawn={intro:1,road:1,flight:1,firstBridge:f.child.said?.firstBridge};
   P.food=34;P.warm=46;
   delete f.line;
+  f.chapterDue=4;
   const waking=passage(f);
   forestPlace(waking.x,waking.y);
   releaseControls();paused=overlayOpen();resetTiming();
   qtCache=forestGoal();qtT=0;
   updateScore();renderQuest();renderUsePrompt();save(true);
-  if(SET.calm||SET.reduceMotion)banner('THE NEXT EVENING','AGE TWELVE','The storm · South of the cottage','level',3000);
+  openChapter(f,()=>{
+    if(SET.calm||SET.reduceMotion)banner('THE NEXT EVENING','AGE TWELVE','The storm · South of the cottage','level',3000);
+  });
 }
 const openingAt=[SNARE[0]+.2,SNARE[1]+2.4];
 function childGoalPx(){const f=P.stats.lostForest,b=childBeat();if(!b)return null;const p=b.kind==='seq'?(f.child.o||b.pts[Math.min(f.child.i||0,b.pts.length-1)]):b.to||b.at;return p&&{x:p[0]*T,y:p[1]*T,r:(b.r||1.7)*T}}
@@ -16333,7 +16388,7 @@ function childTick(dt){
   if(CH.flint){flintTick(dt);return}
   if(b.kind==='card'&&P.stats.lostForest.child.beat===0&&!P.stats.lostForest.child.intro){ /* a new campaign reads the chronicle first, then the card */
     readChronicle();return}
-  if(b.kind==='card'){if(!CH.carded){CH.carded=true;chapterCard(b.n,b.title,b.sub);sfx('bell')}CH.t+=dt;if(CH.t>3.9)chapterCardEnd(true);if(CH.t>4.6){chapterCardEnd();childNext()}return} /* the card runs on game time */
+  if(b.kind==='card'){if(!CH.carded){CH.carded=true;chapterCard(b.n)}return}
   if(CH.cd>0){CH.cd-=dt;if(CH.cd<=0)renderUsePrompt()}
   if(b.mid==='mark'){
     const hint=homeHint(P.x/T,P.y/T);
@@ -17079,6 +17134,7 @@ function showForest(pickup){
       settle(f,stop.id,page.result);
       (f.seen??={})[stop.id]=page.result||true;
       if(scene!==stop&&ROOM.inside)ROOM.leave();
+      if(stop.id==='farewell'&&f.campaign&&f.edition===1){f.chapterDue=5;save(true)}
       if(stop.id==='dispatch'){finishPage();return}
       const reply=yearReply(stop.id,page.result);
       if(reply){
@@ -17140,6 +17196,7 @@ function showForest(pickup){
           releaseControls();refreshWinter();sfx('cord');
           forestScene({step:-1,line:0,age:12},()=>{
             releaseControls();paused=overlayOpen();resetTiming();renderUsePrompt();
+            openChapter(f);
           },()=>{},{id:'threadTied',performed:deed,action:'Continue',
             lines:[['cairn','At the birches',deed==='wick'?'The wick burns white.':'The red thread circles your wrist.']]});
           return;
@@ -17152,6 +17209,7 @@ function showForest(pickup){
         const next=passage(f);
         if(next)banner('ARLEN WARD','AGE '+f.age,next.title,'level',2400);
       }
+      if(stop.id==='farewell')openChapter(f);
     },()=>{
       f.line=page.line;
       if(stop.id==='measure'&&page.line===stop.lines.length-1)sfx('cord');
@@ -17395,6 +17453,8 @@ function beginJourney() {
       if(laterStart){equip('blade',true);renderUsePrompt();save(true);}
       // Remember the errand being resumed before any open page moves it on.
       staging.observe(stageKey());
+      // A chapter opening cut off by a reload is heard again before anything moves.
+      if(openChapter(saved,()=>{if(saved.line!=null)showForest();else{qtCache=forestGoal();qtT=0}}))return;
       // Older slots may lack the intro flag. A saved scene or any progress
       // beyond waking takes precedence over replaying the opening chronicle.
       if(saved.dawn&&!saved.dawn.intro&&saved.step===0&&saved.line==null&&!saved.seen?.waking){

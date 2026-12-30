@@ -189,6 +189,9 @@ export function createVoice(output, load = fetchVoice,
     if (!out) return null;
     const show = phrases(full() ? null : caption, line.breaks, text, heading);
     const {ctx, bus} = out, entry = request(line.path, ctx);
+    // A cold mobile download can outlast the usual three-second grace
+    // period. Give long readings more of their existing time on screen.
+    const loadWait = line.route === 'chapter' || line.route === 'chronicle' ? 7 : LOAD_WAIT;
     let samples = null, next = 0;
     const face = {speaker, level: 0};
     function motion() {
@@ -237,7 +240,7 @@ export function createVoice(output, load = fetchVoice,
             // start() may detach previously obtained channel arrays. Read after it.
             samples = entry.buffer.getChannelData?.(0);
           } catch { stop(); }
-        } else if (entry.failed || (waited += dt) > LOAD_WAIT) stop();
+        } else if (entry.failed || (waited += dt) > loadWait) stop();
       } else if (ctx.state !== 'running' || ctx.currentTime === clock) {
         // A call or route change can leave the context unable to finish.
         if (ctx.state !== 'running' && !stalled) ctx.resume?.()?.catch(() => {});
