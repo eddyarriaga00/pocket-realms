@@ -5,15 +5,19 @@ import {existsSync,mkdtempSync,readFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {CAST_CUES} from '../js/eclipse/cast-cues.js';
-import {createVoice,castText,pageReader,validCast,voiceLevel,voiceName,VOICE_LINES} from '../js/eclipse/voice.js';
+import {createVoice,pageReader,validCast,voiceLevel,voiceName,VOICE_LINES} from '../js/eclipse/voice.js';
 import {CHILD} from '../js/eclipse/childhood.js';
 import {lineSeconds} from '../js/line-time.js';
 import {fakeFrames,pass} from './read-time.mjs';
 
 const latch=CHILD.find(b=>b.leadHome).lines[0][2];
-assert.equal(castText('You',latch),CAST_CUES['h1-invite'].text);
-assert.equal(castText('Elias',latch),latch);
-assert.equal(castText('You','Later. '+latch),'Later. '+latch);
+for(let id=1;id<=6;id++){
+  const take=CAST_CUES['h'+id+'-latch'];
+  assert.equal(take.text,latch);
+  assert.equal(take.first,'Narrator');
+  assert.equal(take.breaks[0][1],CAST_CUES['h'+id+'-invite'].text.slice(0,7));
+  assert.equal(take.breaks[0][2],'You');
+}
 
 // Every entry must be playable and unambiguous.
 const taken=new Set();
@@ -83,10 +87,10 @@ for(const full of [false,true]){
   assert.equal(r.voice.motion().speaker,'Leo');
   pass(.2);clip.held();
   assert.equal(r.voice.motion().speaker,'Lily');
-  assert.equal(heading.textContent,full?'Leo':'Lily');
+  assert.equal(heading.textContent,'Lily');
   pass(1.2);clip.held();
   if(!full)assert.equal(node.nodes.filter(n=>n.hidden===false)[0].textContent,'“West!”');
-  assert.equal(heading.textContent,full?'Leo':'Lily');
+  assert.equal(heading.textContent,'Lily');
   assert.equal(r.voice.motion().speaker,'Lily');
   assert(r.voice.motion().level>.5);
   r.ctx.state='suspended';
@@ -94,6 +98,79 @@ for(const full of [false,true]){
   clip.stop();
   assert.equal(heading.textContent,'Leo');
   assert.equal(r.voice.motion(),undefined);
+}
+// Narration and speech hand over the label, with split or whole captions.
+{
+  // Like the DOM, assigning textContent replaces the text node.
+  const label=value=>{let node={value};return {get firstChild(){return node},
+    get textContent(){return node.value},set textContent(v){node={value:v}}}};
+  const text='I tap the lid. “What shall I call you?”';
+  const mixed={jar:{speaker:'You',avatar:1,text,first:'Narrator',breaks:[[2,'“What','You']]},
+    aside:{speaker:'Elias',text,breaks:[[2,'“What','Narrator']]}};
+  for(const full of [false,true])for(const end of ['finish','stop','mute','rewrite']){
+    const m=rig({full}),heading=label('One voice left');
+    const v=createVoice(()=>m.on?{ctx:m.ctx,bus:{}}:null,async()=>({ok:true,arrayBuffer:async()=>null}),
+      {cues:mixed,hero:()=>1,full:()=>full});
+    const node={replaceChildren(...nodes){this.nodes=nodes;for(const n of nodes)if(typeof n!=='string')n.parentNode=this}};
+    const clip=v.play('You',text,node,heading);
+    assert.equal(heading.textContent,'One voice left','no handoff before the audio starts');
+    await tick();clip.held();
+    assert.equal(heading.textContent,'Narrator');
+    assert.equal(v.motion().speaker,'Narrator');
+    pass(1.9);clip.held();
+    assert.equal(heading.textContent,'You');assert.equal(v.motion().speaker,'You');
+    if(end==='finish'){
+      m.sources[0].onended();
+      assert.equal(heading.textContent,full?'One voice left':'You');
+      clip.restore();assert.equal(heading.textContent,'One voice left');
+    }else if(end==='stop'){clip.stop();assert.equal(heading.textContent,'One voice left')}
+    else if(end==='mute'){m.on=false;clip.held();assert.equal(heading.textContent,'One voice left')}
+    else{heading.textContent='You';clip.stop();assert.equal(heading.textContent,'You','a new page keeps its own title')}
+  }
+  // A cricket subtitle hands over from its own animation frames; nothing polls it here.
+  const m=rig(),name=label('You');
+  const v=createVoice(()=>({ctx:m.ctx,bus:{}}),async()=>({ok:true,arrayBuffer:async()=>null}),{cues:mixed,hero:()=>1});
+  v.subtitle('You',text,{isConnected:true,querySelector:()=>name});
+  await tick();pass(.1);assert.equal(name.textContent,'Narrator');
+  pass(2);assert.equal(name.textContent,'You');
+  m.sources[0].onended();pass(.1);assert.equal(name.textContent,'You');assert(!v.speaking());
+  // An unmixed line never replaces a scene title.
+  const s=rig(),title=label('The school yard');
+  const plain=s.voice.play('Lily','“East!” “West!”',null,title);
+  await tick();plain.held();assert.equal(title.textContent,'The school yard');plain.stop();
+}
+// The renderer's own expressions: narration shuts every mouth and listeners keep listening.
+{
+  const world=readFileSync(new URL('../js/r3d/world3d.js',import.meta.url),'utf8');
+  const body=readFileSync(new URL('../js/r3d/character.js',import.meta.url),'utf8');
+  const find=(source,pattern)=>{const hit=source.match(pattern);assert(hit,String(pattern));return hit[1]};
+  const stage=new Function('voiceFrame','hero','frameChild','st','e',
+    find(world,/(let voiceLevel,speaking=false;[\s\S]*?)\n    animate\(/)+
+    '\nreturn {voiceLevel,speaking,listening:'+find(world,/listening:(st\.listening&&!speaking)/)+'};');
+  const lips=new Function('st','ch',find(body,/(let speech=0;[\s\S]*?)\n    ch\.mantle\.w\+=/)+'\nreturn speech;');
+  const heard=new Function('G','voiceFrame','n','return '+find(world,/const heard=(!G\.gentle&&voiceFrame\?\.speaker===n\.name);/));
+  const resident=new Function('focused','talk','mind','saying','heard',
+    'return '+find(world,/still:focused,listening:(.*?),testimony:/));
+  const m=rig(),line={speaker:'Leo',text:'“East!” He points. “West!”',breaks:[[2,'He','Narrator'],[4,'“West!”','Leo']]};
+  m.ctx.decodeAudioData=async()=>({duration:60,sampleRate:1000,getChannelData:()=>new Float32Array(60000).fill(.15)});
+  const v=createVoice(()=>({ctx:m.ctx,bus:{}}),async()=>({ok:true,arrayBuffer:async()=>null}),{cues:{line}});
+  const clip=v.play('Leo',line.text);await tick();clip.held();
+  for(const [wait,who] of [[.1,'Leo'],[1.9,'Narrator'],[1.8,'Leo']]){
+    pass(wait);clip.held();
+    const frame=v.motion(),narrating=who==='Narrator';
+    assert.equal(frame.speaker,who);
+    for(const [role,scripted] of [['Leo',false],['Lily',true],[undefined,true]]){
+      const st={voiceRole:role,talk:scripted,listening:true,gentle:false};
+      const out=stage(frame,false,null,st,{});
+      const mouth=lips({...st,voiceLevel:out.voiceLevel},{t:.3});
+      if(narrating){assert.equal(mouth,0);assert(out.listening&&!out.speaking)}
+      else if(role==='Leo'){assert(mouth>0);assert(!out.listening)}
+      else assert(out.listening);
+    }
+    const hearing=heard({gentle:false},frame,{name:'Leo'});
+    assert.equal(resident(false,false,{engaged:true},false,hearing),narrating);
+  }
+  clip.stop();
 }
 for(const rate of [22050,44100,48000]){
   const samples=new Float32Array(rate).fill(.35,rate/2);
@@ -274,7 +351,13 @@ for(let id=1;id<=6;id++){
   draw(cues.lily);pass(.1);assert.equal(driver.sources.length,3);
   draw({speaker:'Lily',text:'Only written.'});pass(.1);
   assert(driver.sources[2].stopped);assert.equal(driver.sources.length,3);
-  for(const heading of ['The eastern shore','Two sets of boots','The way back','Eleven winters']){
+  for(const heading of ['The eastern shore','Two sets of boots','The way back']){
+    const entry=CHILD.flatMap(b=>[...(b.lines||[]),...(b.look||[])]).find(r=>r.includes(heading));
+    const text=entry[entry.indexOf(heading)+1];
+    assert.equal(pageReader(heading,text),'Narrator');
+    assert.equal(pageReader(heading,text+'…'),heading);
+  }
+  for(const heading of ['One voice left','Eleven winters']){
     const pages=Object.values(CAST_CUES).filter(c=>c.heading===heading);
     assert.deepEqual(pages.map(c=>c.avatar).sort(),[1,2,3,4,5,6]);
     for(const {text} of pages){
@@ -285,7 +368,7 @@ for(let id=1;id<=6;id++){
   }
   const thoughts=inventory.filter(r=>r.scene==='Private System'&&r.chapter===6);
   assert.equal(thoughts.length,1);
-  assert.equal(Object.keys(thoughts[0].heroFiles).length,6);
+  assert.equal(thoughts[0].recorded,'sounds/voice/narrator/veil-eyes.mp3');
   const assigned=new Set(inventory.flatMap(row=>[row.recorded,...Object.values(row.heroFiles||{})]));
   for(const stem of Object.keys(CAST_CUES))assert(assigned.has('sounds/voice/cast/'+stem+'.mp3'),stem+' is missing from the script');
   for(const name of Object.keys(VOICE_LINES))assert(assigned.has('sounds/voice/elias/'+name+'.mp3'),name+' is missing from the script');
@@ -297,10 +380,12 @@ for(let id=1;id<=6;id++){
     if(row.speaker==='You')assert.equal(Object.keys(row.heroFiles||{}).length,6,row.text);
     else assert(row.recorded,row.text);
   }
-  const meadow=inventory.filter(r=>r.speaker==='You'&&r.route==='subtitle'&&
+  const meadow=inventory.filter(r=>['Narrator','You'].includes(r.speaker)&&r.route==='subtitle'&&
     ['landmark','repaired bridge','banner tuck','banner loose'].includes(r.branch));
   assert.equal(meadow.length,11);
-  for(const row of meadow)assert.equal(Object.keys(row.heroFiles||{}).length,6,row.text);
+  assert.equal(meadow.filter(r=>r.speaker==='You').length,1);
+  for(const row of meadow)if(row.speaker==='You')assert.equal(Object.keys(row.heroFiles||{}).length,6,row.text);
+  else assert.match(row.recorded,/^sounds\/voice\/narrator\/path-/);
   for(const branch of ['LANTERN_WAIT','LANTERN_FAR','LANTERN_AHEAD']){
     const calls=inventory.filter(r=>r.branch===branch);
     assert(calls.length>=3&&calls.every(r=>r.recorded),branch);

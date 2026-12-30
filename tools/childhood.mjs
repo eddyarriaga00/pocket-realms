@@ -171,7 +171,7 @@ for(const tin of ['tin','mother']){
   }
 }
 console.log('Both supper questions and both last-evening callbacks passed.');
-for(const [firstBridge,detail] of [['mine',/black on your thumb/],['home',/two fingers/]]){
+for(const [firstBridge,detail] of [['mine',/charcoal marks your thumb/],['home',/two fingers/]]){
   const saved=JSON.parse(JSON.stringify({boardDone:true,said:{tin:'tin',firstBridge}}));
   const pages=homecoming(ending,saved);
   assert.ok(pages.some(page=>detail.test(page[2])));
@@ -218,7 +218,7 @@ for(const cricket of [undefined,'Pip','Thimble']){
   else{
     assert.equal(child.beat,meadow);
     assert.equal(scene.lines[0][1],goal.title);
-    assert.match(scene.lines[0][2],/first cricket chirps back/);
+    assert.match(scene.lines[0][2],/One chirp.*twice.*Still just one.*What shall I call you/);
     assert.deepEqual(Array.from(scene.choices,choice=>choice[0]),['Pip','Thimble']);
     scene.choose('Thimble');
   }
@@ -324,7 +324,7 @@ assert.match(homeHint(441.5,206.7),/seventh mark/);
 assert.match(homeHint(440,220),/banners/);
 assert.equal(homeHint(440,235),'');
 assert.equal(bannerMemory({},'original'),'original');
-assert.match(bannerMemory({said:{banner:'loose'}}),/meadow/);
+assert.match(bannerMemory({said:{banner:'loose'}}),/guide a stranger/);
 assert.match(bannerMemory({said:{banner:'tuck'}}),/tiptoe/);
 console.log('Homeward landmarks, one greeting and both banner callbacks passed');
 
@@ -395,8 +395,8 @@ assert.match(kidPockets(),/Hung above the door/);
 
 {
   const pts=CHILD.find(b=>b.bugs).pts.map(p=>p[2]);
-  assert.match(pts[0],/gold one.*come home with me/,'the kept cricket is named as kept');
-  assert.match(pts[2],/into the grass.*gold one.*jar/,'the third leaves and the first stays');
+  assert.match(pts[0],/gold cricket.*come home with me/,'the kept cricket is named as kept');
+  assert.match(pts[2],/into the tall grass.*gold cricket.*jar/,'the third leaves and the first stays');
   const c={v:6,beat:CHILD.findIndex(b=>b.mid==='mark'),freed:[439,239]};
   prepareChild(c);
   assert.deepEqual(freedSpot(JSON.parse(JSON.stringify(c))),[439,239],'a reload keeps the landing');

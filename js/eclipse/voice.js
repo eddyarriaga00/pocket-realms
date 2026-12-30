@@ -37,16 +37,6 @@ for (const [id, cue] of Object.entries(ELIAS_CUES)) VOICE_LINES[id] = cue.text;
 const names = new Map(Object.entries(VOICE_LINES).map(([name, text]) => [text, name]));
 export const voiceName = (speaker, text) => speaker === 'Elias' ? names.get(text) || null : null;
 
-// Hardcore presents the latch action as narration on the same page.
-// Match this specific reading only. Other surrounding words may change the speaker.
-export function castText(speaker,text){
-  // The outdoor notch and the insert reverse the direction around the same spoken word.
-  if(speaker==='Elias'&&text==='“Seven.” He blows the dust out of the cut.')return 'He blows the dust out of the cut. “Seven.”';
-  return speaker==='You'&&text==='I lift the latch and stand aside. “In you go, stranger.”'
-    ?'“In you go, stranger.”':text;
-}
-
-// The hero's words are recorded once for each of the six playable heroes.
 const castKey = (speaker, text, avatar) => speaker + '\n' + (speaker === 'You' ? avatar : '') + '\n' + text;
 export const validCast = (stem, cue) => /^[a-z0-9][a-z0-9_-]{0,79}$/.test(stem) &&
   typeof cue?.speaker === 'string' && !!cue.speaker && typeof cue.text === 'string' && !!cue.text &&
@@ -66,15 +56,15 @@ function indexCast(cues) {
 // Keep sound levels, durations, loading and stall detection on the audio clock.
 const CAST_TEMPO = 1.12;
 const breaks = {
-  tall: [[2.5, 'Even magic'], [5.95, 'He folds']],
-  why: [[3.38, 'I never'], [7.4, 'He folds']],
-  flat: [[5.86, 'Kasumi blows']],
+  tall: [[2.5, 'Even magic'], [6.082, 'He folds', 'Narrator'], [8.128, '“Come on', 'Elias']],
+  why: [[3.38, 'I never'], [7.482, 'He folds', 'Narrator'], [9.528, '“Let’s get', 'Elias']],
+  flat: [[6.07, 'Kasumi blows', 'Narrator']],
   trough: [[4.14, 'She can drink'], [8.54, 'When you get']],
   fast: [[2.25, 'Which is'], [5.96, 'Coming home']],
   mine: [[1.9, 'But she comes']],
-  squeak: [[1.45, 'It comes'], [3.02, '“See?']],
+  squeak: [[1.557, 'It comes', 'Narrator'], [5.102, '“See?', 'Elias']],
   whistle: [[4.03, 'Now come']],
-  lace: [[1.95, 'He ties']],
+  lace: [[2.083, 'He ties', 'Narrator']],
   lock: [[2.86, 'The lamp']],
   someone: [[3.78, 'Your mother']],
   inside: [[3.6, 'Seven years'], [7.34, 'I’d have']]
@@ -84,11 +74,10 @@ for (const [id, cue] of Object.entries(ELIAS_CUES)) breaks[id] = cue.breaks;
 
 // Update only at a phrase change. textContent always contains the whole
 // page, so cue changes never reset the reading gate or advance the story.
-function phrases(node, cues, text, heading) {
+function phrases(node, cues, text) {
   if (!node || !cues?.length) return;
   const offsets = cues.map(cue => text.indexOf(cue?.[1]));
   if (offsets.some((at, i) => at <= (offsets[i - 1] || 0))) return;
-  const title = heading?.textContent;
   let active = 0;
   const quotedAt = i => i > 0 && text.lastIndexOf('“', i - 1) > text.lastIndexOf('”', i - 1);
   const parts = [0, ...offsets].map((at, i) => {
@@ -103,18 +92,35 @@ function phrases(node, cues, text, heading) {
   node.replaceChildren(...parts.flatMap((part, i) => i ? [' ', part] : [part]));
   return seconds => {
     if (seconds === null) {
-      if (parts[0].parentNode === node) {
-        node.textContent = text;
-        if (heading && active && heading.textContent !== title) heading.textContent = title;
-      }
+      if (parts[0].parentNode === node) node.textContent = text;
       return;
     }
     while (active < cues.length && seconds >= cues[active][0]) {
-      const speaker = cues[active][2];
-      if (speaker && heading && parts[active].parentNode === node) heading.textContent = speaker;
       parts[active].hidden = true;
       parts[++active].hidden = false;
     }
+  };
+}
+
+// The visible speaker follows the reading, with split or whole captions. Only
+// lines that hand over touch it, so ordinary scene titles stay. Text that a
+// page has since rewritten is left alone.
+function speakerLabel(node, line, speaker) {
+  if (!node || !line.first && !line.breaks?.some(cue => cue[2])) return;
+  const title = node.textContent;
+  let mark = node.firstChild, next = 0, name = line.first || speaker;
+  function write(value) {
+    if (node.firstChild !== mark) return;
+    if (node.textContent !== value) node.textContent = value;
+    mark = node.firstChild;
+  }
+  return {
+    follow(seconds) {
+      while (next < (line.breaks?.length || 0) && seconds >= line.breaks[next][0])
+        name = line.breaks[next++][2] || name;
+      write(name);
+    },
+    restore: () => write(title)
   };
 }
 
@@ -156,12 +162,13 @@ async function fetchVoice(url, options) {
     if (!options.signal.aborted) {
       const lookup = {cacheName:'pocketrealms-assets-v1'};
       const cast = !url.pathname.includes('/narrator/');
+      const mixed = /\/sounds\/voice\/(?:cast\/(?:meadow-1379|jar-[a-z]+|trail[1-6]-0(?:-v2)?|h[1-6]-(?:paper|brick|bolts|heel|ferry|door|latch)|lesson-h[1-6]-(?:law|count|span|banners)|hero[1-6]-1505)|elias\/(?:lace|flat|tall|why|squeak))\.mp3$/.test(url.pathname);
       const saved = cast
-        ? await globalThis.caches?.match(url.href+'?speech=233', lookup)
+        ? await globalThis.caches?.match(url.href+(mixed?'?speech=235':'?speech=233'), lookup)
         : await globalThis.caches?.match(url.href, {...lookup,ignoreSearch:true});
       if (saved?.ok && !options.signal.aborted) return saved;
       // A previously installed copy can be offline before the first update.
-      if (cast && !options.signal.aborted) {
+      if (cast && !mixed && !options.signal.aborted) {
         const old = await globalThis.caches?.match(url.href, lookup);
         if (old?.ok && !options.signal.aborted)
           return new Response(old.body, {headers:{'X-Voice-Tempo':'1'}});
@@ -180,8 +187,8 @@ export function createVoice(output, load = fetchVoice,
   function find(speaker, text, elias) {
     if (speaker === 'Narrator') return readings.get(text);
     const name = elias && voiceName(speaker, text);
-    if (name) return {path: 'elias/' + name, breaks: breaks[name]};
-    return cast.get(castKey(speaker, castText(speaker,text), speaker === 'You' ? Number(hero()) : '')) || null;
+    if (name) return {path: 'elias/' + name, first: ELIAS_CUES[name]?.first, breaks: breaks[name]};
+    return cast.get(castKey(speaker, text, speaker === 'You' ? Number(hero()) : '')) || null;
   }
   let current = null;
   // Animation frames stop while the app is away, so polling can't see it leave.
@@ -223,7 +230,8 @@ export function createVoice(output, load = fetchVoice,
     current?.stop();
     const line = find(speaker, text, elias), out = line && output();
     if (!out) return null;
-    const show = phrases(full() ? null : caption, line.breaks, text, heading);
+    const show = phrases(full() ? null : caption, line.breaks, text);
+    const label = speakerLabel(heading, line, speaker);
     const spokenBy = speaker === 'You' && Number(hero());
     const {ctx, bus} = out;
     let entry = request(line.path, ctx), away = false;
@@ -236,10 +244,6 @@ export function createVoice(output, load = fetchVoice,
     const quiet = {speaker:null, level:0};
     function motion() {
       if (!source || done || ctx.state !== 'running') return quiet;
-      if (!samples) {
-        face.level = 0;
-        return face;
-      }
       const elapsed = ctx.currentTime - started;
       while (next < (line.breaks?.length || 0) && elapsed * entry.tempo >= line.breaks[next][0]) {
         face.speaker = bodyName(line.breaks[next++][2]) || face.speaker;
@@ -263,6 +267,10 @@ export function createVoice(output, load = fetchVoice,
       complete = finished;
       // On failure or mute, recover every word, including unseen phrases.
       show?.(finished ? Infinity : null);
+      // A split caption keeps its last speaker beside its last phrase. A whole
+      // caption, or a line cut short, gets the page's own title back.
+      if (finished) label?.follow(Infinity);
+      if (!finished || !show) label?.restore();
       if (!source) return;
       source.onended = null;
       try { source.stop(); } catch { /* Already stopped. */ }
@@ -288,6 +296,7 @@ export function createVoice(output, load = fetchVoice,
             started = clock = ctx.currentTime;
             // start() may detach previously obtained channel arrays. Read after it.
             samples = entry.buffer.getChannelData?.(0);
+            label?.follow(0);
           } catch { stop(); }
         } else {
           waited += dt;
@@ -309,12 +318,14 @@ export function createVoice(output, load = fetchVoice,
         stalled = 0;
         clock = ctx.currentTime;
         show?.((clock - started) * entry.tempo);
+        label?.follow((clock - started) * entry.tempo);
         // Audio time, not wall time: only a lost onended gets this far.
         if (clock - started > entry.buffer.duration + STALL_WAIT) stop();
       }
       return !done;
     }
     const clip = current = {held, stop, motion, leave,
+      restore: () => label?.restore(),
       get actionTime() {
         const elapsed = this.time;
         return elapsed == null ? null : elapsed * entry.tempo;
@@ -344,10 +355,14 @@ export function createVoice(output, load = fetchVoice,
   // the text leaves the screen. No frame loop for unrecorded or muted lines.
   // Ambient barks give way to a recorded line; everything else waits as text.
   function subtitle(speaker, text, row, ambient = false) {
-    if (!row?.isConnected || !find(speaker, text, false)) return;
+    const line = row?.isConnected && find(speaker, text, false);
+    if (!line) return;
     // A removed row's clip may not have had its frame to stop yet.
     if (current && !(current.row && !current.row.isConnected) && !(current.ambient && !ambient)) return;
-    const clip = play(speaker, text, null, false);
+    // A walking exchange gets the same speaker-by-speaker captions as a page.
+    const mixed = line.first === 'Narrator' || line.breaks?.some(cue => cue[2] === 'Narrator');
+    const caption = mixed && row.querySelector?.('span');
+    const clip = play(speaker, text, caption?.textContent === text ? caption : null, false, row.querySelector?.('b'));
     if (!clip) return;
     clip.row = row;
     clip.ambient = ambient;

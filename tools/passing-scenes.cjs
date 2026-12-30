@@ -44,10 +44,10 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
   assert.equal(await p.locator('#subs .homeCall span').last().textContent(),'See that light? Lily’s waiting up for us.');
   assert.equal(await p.evaluate(()=>__game.G3.homeCall(13)),false);
   await p.waitForFunction(()=>!__game.G3.voiceFrame,null,{timeout:8000});
-  const hero='The hem holds. Now I can hear the water again.';
+  const hero='You watched the trees for me, Elias. I’ll watch them now.';
   await p.evaluate(t=>{__game.chat('You',t,'me')},hero);
   await p.waitForFunction(()=>__game.G3.voiceFrame?.speaker==='You'&&__game.G3.voiceFrame.level>.08,null,{timeout:6000});
-  assert(files.includes('passing-h'+avatar+'-0.mp3'));
+  assert(files.includes('passing-h'+avatar+'-2.mp3'));
   assert.equal(await p.locator('#subs .me span').last().textContent(),hero);
   await p.waitForFunction(()=>!__game.G3.voiceFrame,null,{timeout:9500});
   // A witness in an old save sees repayment before word can spread.

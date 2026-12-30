@@ -38,7 +38,7 @@ export function eclipseMark(){
   </svg>`;
 }
 
-export const awakeningThought='I close my eyes. The words stay.';
+export const awakeningThought='You close your eyes. The words stay.';
 export function revealSystem(dialog,level){
   const article=dialog.querySelector('article');
   dialog.classList.add('systemReveal');

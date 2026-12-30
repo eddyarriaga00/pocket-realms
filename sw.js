@@ -67,7 +67,8 @@ async function fetchCode(req, download) {
 async function asset(event) {
   const req = event.request;
   const url = new URL(req.url);
-  const version = /\/sounds\/voice\/narrator\/[a-z0-9-]+\.mp3$/.test(url.pathname) ? '?reading=228' :
+  const version = /\/sounds\/voice\/(?:cast\/(?:meadow-1379|jar-[a-z]+|trail[1-6]-0(?:-v2)?|h[1-6]-(?:paper|brick|bolts|heel|ferry|door|latch)|lesson-h[1-6]-(?:law|count|span|banners)|hero[1-6]-1505)|elias\/(?:lace|flat|tall|why|squeak))\.mp3$/.test(url.pathname) ? '?speech=235' :
+    /\/sounds\/voice\/narrator\/[a-z0-9-]+\.mp3$/.test(url.pathname) ? '?reading=228' :
     /\/sounds\/voice\/(?:cast|elias)\/[a-z0-9_-]+\.mp3$/.test(url.pathname) ? '?speech=233' :
     /\/models\/(?:nature|city|townprops|village)\.glb$/.test(url.pathname) ? '?bake=358' :
     /\/models\/eclipse\/(?:loom|spring|chimes|still)\.glb$/.test(url.pathname) ? '?craft=358' :
@@ -99,7 +100,7 @@ async function asset(event) {
   try {
     response = await fetchCode(req, () => fetch(req, version ? {cache:'no-cache'} : undefined));
   } catch (error) {
-    if (previous) {
+    if (previous && version !== '?speech=235') {
       const saved = await cache.match(previous);
       // Offline during the tempo update. Old recordings still use studio time.
       if (saved?.ok && version === '?speech=233' && !new URL(previous.url).search)

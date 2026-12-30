@@ -9,8 +9,8 @@ export const WORK={
       early:['Elias','“Keep it there. She’s only looking.”']},
     {id:'stroke',mode:'strokes',count:3,seconds:.7,label:'Stroke her nose',say:['Elias','“There. Now down her nose, the way the hair lies.”']}],
   banner:[
-    {id:'catch',mode:'catch',label:'Catch the tail',say:['You','The loose tail swings out and back. I wait for it to come to me.'],
-      early:['You','My fingers close on air. Wait until it swings in.']},
+    {id:'catch',mode:'catch',label:'Catch the tail',say:['Narrator','The loose end swings back and forth. You wait for it to come to you.'],
+      early:['Narrator','Your fingers close on air. Wait for it to swing back.']},
     {id:'tuck',mode:'hold',seconds:1.8,label:'Tuck it through the loop',say:['You','Got it. Now through the loop, and hold on.']}],
   striker:[
     {id:'press',mode:'hold',seconds:3.4,sag:1,label:'Hold the striker to the stone',say:['Elias','Breathing, inside the stone. Hold the brass to the number.'],

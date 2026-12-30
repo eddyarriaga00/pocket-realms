@@ -3795,6 +3795,8 @@ export async function createR3D(G) {
     if (voiceFrame) {
       const role=hero?(frameChild?.asElias?'Elias':'You'):st.voiceRole||e.voiceRole;
       if(role){speaking=role===voiceFrame.speaker;voiceLevel=speaking?voiceFrame.level:0}
+      // Narration belongs to nobody on stage, including scripted talkers.
+      if(voiceFrame.speaker==='Narrator')voiceLevel=0;
     }
     animate(c.ch, G.hitStop > 0 ? dt * .12 : dt, {
       voiceLevel,

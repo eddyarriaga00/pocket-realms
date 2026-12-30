@@ -42,7 +42,7 @@ const debate=watch=>stop('debate',414.5,196.5,'Talk','What leaving costs',
 const answer=stop('promiseHome',415.4,205.5,'Promise','Down by the well',
   'Follow Daniel south to the well. Decide how you’ll stay in touch.',[
     ['river','Daniel','“I can’t ask you to stay because I’m afraid.”'],
-    ['river','You','There’s a new groove in the bucket handle. Daniel runs his finger along it. “How will we know you’re all right?”']
+    ['river','Daniel','There’s a new groove in the bucket handle. Daniel runs his finger along it. “How will we know you’re all right?”']
   ],[['letters','Write every market day'],['visits','Come home at first snow']]);
 const review=stop('review',418.2,196.5,'Defend','One more question',
   'At dawn, meet Sen at the post. Explain why you kept the ward open.',[

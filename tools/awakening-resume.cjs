@@ -186,7 +186,7 @@ const assert=require('node:assert/strict');
     if(id==='record'){
       await p.waitForFunction(()=>document.querySelector('#forestScene')?.voiceLine?.time>.12);
       const thought=p.locator('#forestScene.systemReveal p');
-      assert.equal(await thought.locator('i').textContent(),'I close my eyes. The words stay.');
+      assert.equal(await thought.locator('i').textContent(),'You close your eyes. The words stay.');
       assert.ok(await thought.evaluate(el=>Number(getComputedStyle(el).opacity)>.9));
       assert(await p.locator('#forestScene footer button').first().isDisabled());
     }

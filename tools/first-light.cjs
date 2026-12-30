@@ -276,7 +276,7 @@ const watch=require('./insert-helper.cjs');
         assert.equal(await freeze(false),elapsed);
         await p.setViewportSize(wide?{width:435,height:640}:{width:640,height:435});
         await next();
-        assert.match(await scene.textContent(),wide?/lower bridge/:/black on your thumb/);
+        assert.match(await scene.textContent(),wide?/lower bridge/:/charcoal marks your thumb/);
         await checkStep('bridge');
         if(wide){
           await p.setViewportSize({width:568,height:320});

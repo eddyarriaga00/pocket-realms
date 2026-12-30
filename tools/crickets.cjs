@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
     page.setDefaultTimeout(90000);
     const errors = [],files=[];
     const avatar=Number(process.env.AVATAR||1);
-    page.on('request',r=>{if(r.url().includes('/sounds/voice/cast/'))files.push(r.url().split('/').at(-1))});
+    page.on('request',r=>{if(r.url().includes('/sounds/voice/'))files.push(r.url().split('/').at(-1))});
     page.on('pageerror', e => errors.push(e.message));
     await page.route('https://**', r=>r.abort());
     await page.route('**/js/game.js*', async route=>{
@@ -159,13 +159,23 @@ const assert = require('node:assert/strict');
           // Listen to the real clip on the HUD. Naming must not replace the final line.
 
           assert.equal(await page.evaluate(()=>Number(__game.P.look.avatar)),avatar);
-          const stem='trail'+avatar+'-'+i+([1,6].includes(avatar)?'-v2':'');
+          const stem=i===0?'trail'+avatar+'-0'+([1,6].includes(avatar)?'-v2':''):i===1?'path-stem':'path-leap';
           const {CAST_CUES}=await import('../js/eclipse/cast-cues.js');
+          const {NARRATOR_CUES}=await import('../js/eclipse/narrator-cues.js');
+          const line=(CAST_CUES[stem]||NARRATOR_CUES[stem]).text;
           await page.waitForFunction(text=>Array.from(document.querySelectorAll('#subs .me')).some(
-            r=>r.clip?.live&&r.clip.time>.15&&r.querySelector('span')?.textContent===text),CAST_CUES[stem].text,{timeout:15000});
+            r=>r.clip?.live&&r.clip.time>.15&&r.querySelector('span')?.textContent===text),line,{timeout:15000});
           assert(files.includes(stem+'.mp3'),stem+' missing from '+files);
-          assert.equal(await page.locator('#subs .me span').last().textContent(),CAST_CUES[stem].text);
+          assert.equal(await page.locator('#subs .me > span').last().textContent(),line);
+          assert.equal(await page.locator('#subs .me b').last().textContent(),'Narrator');
           await shot('voice-'+avatar+'-'+i);
+          if(i===0){
+            const caption=page.locator('#subs .me > span').last();
+            assert.equal(await caption.innerText(),line.split(' “')[0]);
+            await page.waitForFunction(()=>document.querySelector('#subs .me:last-child b')?.textContent==='You'&&__game.G3.voiceFrame?.speaker==='You');
+            assert.equal(await caption.innerText(),'“You can come home with me.”');
+            await shot('reply-'+avatar);
+          }
           if(i===2)assert.equal(await page.locator('#forestScene.live').count(),0);
         }
       }

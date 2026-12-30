@@ -198,7 +198,8 @@ assert.equal(spawnSync(process.execPath,['tools/cast-lines.mjs',inventory]).stat
   const cue=(speaker,text,avatar)=>({speaker,text,...(avatar?{avatar}:{})});
   const cues={mine_3:cue('You','I got in.',3),mine_4:cue('You','I got in.',4),sen:cue('Examiner Sen','Pens down.'),
     hand:cue('Elias','“In you go, stranger.”'),boy:cue('You','“In you go, stranger.”',3),
-    one:cue('Leo','“East!”'),two:cue('Leo','“West!”')};
+    one:cue('Leo','“East!”'),two:cue('Leo','“West!”'),
+    plain:{...cue('Leo','Leo points east. East, then.'),first:'Narrator',breaks:[[2,'East,','Leo']]}};
   let avatar=3;
   setSceneVoice(createVoice(()=>({ctx,bus:{}}),async url=>{urls.push(url.pathname.split('/sounds/voice/')[1]);return {ok:true,arrayBuffer:async()=>null}},
     {hero:()=>avatar,cues}).scope());
@@ -233,6 +234,12 @@ assert.equal(spawnSync(process.execPath,['tools/cast-lines.mjs',inventory]).stat
   await loaded();pass(20);assert(button.textContent==='Skip'&&button.disabled);
   finish();read();click(shot.querySelector('footer').kids[0]);assert(done);
   assert.deepEqual(urls.slice(-2),['cast/one.mp3','cast/two.mp3']);
+  // A mixed cue plays on a prop even with no quotation marks or narrator take.
+  insert('bells','Leo',['Leo points east. East, then.'],()=>{},{speaker:'Leo',cues:[],duration:.3});
+  const plain=dialog,who=plain.querySelector('b');
+  await loaded();assert.equal(urls.at(-1),'cast/plain.mp3');assert.equal(who.textContent,'Narrator');
+  pass(2);assert.equal(who.textContent,'Leo');
+  finish();assert.equal(who.textContent,'');plain.close();pass(.2);
   const endedCount=sources.length;
   done=false;
   insert('bells','Leo',['“East!”','“West!”'],()=>done=true,{speaker:'Leo',atEnd:true,cues:[]});

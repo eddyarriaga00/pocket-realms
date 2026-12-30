@@ -92,7 +92,7 @@ import {stations as forestStations,available as winterAvailable,restoreWinter,wi
 import {keepers,nearKeeper,meetKeeper,keeperNotes,guardReady,courier} from './eclipse/keepers.js';
 import {openIntro} from './eclipse/intro.js';
 import {fieldSignal,timeLeft} from './eclipse/signals.js';
-import {keeperPockets,supperPages,homeHint,postCall,bannerChoices,bannerMemory,cricketCall,cricketGreeting,freedSpot,lastEvening,KUMO_RAIL,followRide,lanternStart,lanternPace,underBridgeCover,chaseMarker,prepareChild,childGoal,homecoming,porchShot,blanketPace,hunterPace,echoSeconds,CHILD,CHILD_BOUNDS,SCALE as CHILD_SCALE,GAMES as CHILD_GAMES,MARE,ROADSIDE,heelLine} from './eclipse/childhood.js';
+import {keeperPockets,supperPages,homeHint,postCall,bannerChoices,bannerReply,bannerMemory,cricketCall,cricketGreeting,freedSpot,lastEvening,KUMO_RAIL,followRide,lanternStart,lanternPace,underBridgeCover,chaseMarker,prepareChild,childGoal,homecoming,porchShot,blanketPace,hunterPace,echoSeconds,CHILD,CHILD_BOUNDS,SCALE as CHILD_SCALE,GAMES as CHILD_GAMES,MARE,ROADSIDE,heelLine} from './eclipse/childhood.js';
 import {startCarry,keepCarry,endCarry,nightTale,roadTrick,trickName,trickCue,useTrick} from './eclipse/night-carry.js';
 /* chapter boundaries by name, so a new beat never shifts them */
 const CH2_AT=CHILD.findIndex(b=>b.kind==='card'&&b.n===2),CH3_AT=CHILD.findIndex(b=>b.kind==='card'&&b.n===3),GRAVES_AT=CHILD.findIndex(b=>b.graves);
@@ -1383,9 +1383,10 @@ function advanceTrailDelays(ms){
   }
 }
 // Only authored trail observations and repairs can request a narrator.
-// Keep their original label, log entry and visual style.
+// Keep location labels, but never attribute a description to the hero.
 function trailReading(name,msg,cls) {
-  return chat(name,msg,cls,null,narrated('subtitle',msg));
+  const read = narrated('subtitle',msg);
+  return chat(read && name==='You' ? 'Narrator' : name,msg,cls,null,read);
 }
 function chat(name, msg, cls = '', voice = null, narration = false) {
   // College already displays these in the field book, margin and notice
@@ -7817,7 +7818,7 @@ function beginReply() {
   if (cine || shopOn) return;
   const text = $('#talkText').textContent;
   replyClip?.stop();
-  replyClip = talkNpc && sceneVoice()?.play(talkNpc.name,text);
+  replyClip = talkNpc && sceneVoice()?.play(talkNpc.name,text,null,$('#talkName b'));
   speechLeft = lineSeconds(text);
   $('#talkBtns').inert = speechLeft > 0;
   $('#talk').classList.toggle('readingLine',speechLeft > 0);
@@ -7861,7 +7862,7 @@ function cineShow() { // the current page, typed out
   if (c.drawnPage !== c.i || c.drawnMargin !== c.margin) {
     c.drawnPage = c.i; c.drawnMargin = c.margin;
     c.clip?.stop();
-    c.clip=sceneVoice()?.play(c.margin?'✦ Margin':c.n.name,tx);
+    c.clip=sceneVoice()?.play(c.margin?'✦ Margin':c.n.name,tx,null,$('#talkName b'));
     if(c.register)$('#talk').scrollTop=0;
     c.left = lineSeconds(tx,c.q.voiceSeconds?.[c.i]);
     c.ready = false;
@@ -11516,11 +11517,12 @@ if(typeof ResizeObserver!=='undefined'){
   }).observe(questCard.parentElement);
 }
 let hearthClip;
+let hearthSpeaker; // The visible label can change while a line is read.
 // Keep a long greeting on screen past its normal timeout, without
 // delaying a new interaction, a room exit or the alarm sequence.
 function holdHearthReading(house,dt){
   if(!hearthClip?.live || !house?.text || house.alarm || house.choosing ||
-     house.speaker!==hearthName.textContent || house.text!==hearthLine.textContent)return;
+     house.speaker!==hearthSpeaker || house.text!==hearthLine.textContent)return;
   if(house.until>house.time && house.until<=house.time+dt){
     house.until+=dt;
     house.next+=dt;
@@ -11534,10 +11536,10 @@ function renderHearthVoice(house){
     return;
   }
   // The hearth reuses one subtitle row, even when a new resident answers.
-  if(hearthVoice.parentNode&&hearthName.textContent===voice.speaker&&hearthLine.textContent===voice.text)return;
+  if(hearthVoice.parentNode&&hearthSpeaker===voice.speaker&&hearthLine.textContent===voice.text)return;
   hearthClip?.stop();
   if(!hearthVoice.parentNode)hudRoot.appendChild(hearthVoice);
-  hudText(hearthName,voice.speaker);
+  hudText(hearthName,hearthSpeaker=voice.speaker);
   hudText(hearthLine,voice.text);
   hearthClip=CH.voice?.subtitle(voice.speaker,voice.text,hearthVoice);
 }
@@ -15193,7 +15195,7 @@ function askJar(k,c){
   });
   document.body.classList.add('jarMoment');
   k.ui.label(k.gentle&&k.injured?'Tip the jar':jarPrompt(k),false);
-  chat('You',jarLine(k),'me');
+  chat('Narrator',jarLine(k),'me');
   if(c.jarReady!==(c.i||0)+1){c.jarReady=(c.i||0)+1;save()}
 }
 function dropJar(){
@@ -15209,7 +15211,7 @@ function carriedJar(c){
 }
 function nameCricket(c){
   if(c.said?.cricket)return childNext();
-  childScene([['meadow','One voice left','I tap the lid. My first cricket chirps back. I tap twice. Still one chirp. “What shall I call you?”']],
+  childScene([['meadow','One voice left','You tap the lid. One chirp. You tap twice. Still just one. “What shall I call you?”']],
     [['Pip','Pip · for his song'],['Thimble','Thimble · for his size']],name=>{
       (c.said??={}).cricket=name;sfx('cricket');childNext();
     },7,'jarSong');
@@ -15594,7 +15596,7 @@ function childTrack(b,c,index,part){
   };
   if(part===key+'Reply'&&choices.some(([id])=>id===c.said?.[key]))return respond(c.said[key]);
   const question=first?['hare','Elias','“Two little dents. Two long ones. The cottage is behind us. Did she come to our door or leave it?”']:
-    ['hare','You','A grey ear folds flat. She holds one paw clear of the frost. Elias waits behind me.'];
+    ['hare','Narrator','A grey ear folds flat. The hare holds one paw off the frost.'];
   childScene([question],choices,respond,b.age,'child',key);
 }
 // Count a roadside find only when its caption appears. An interruption before
@@ -15611,7 +15613,7 @@ function readHomeNote(b,c,index){
     sfx('cricketFar');
     rings.push({x:L[0]*T,y:L[1]*T,life:1.5,max:1.5,r:30,col:'#a6dcf5'});
   }
-  trailReading('You',stamp&&c.said?.cricket?heelLine(c.said.cricket):L[3],'me');
+  trailReading(stamp?'Narrator':'You',stamp&&c.said?.cricket?heelLine(c.said.cricket):L[3],'me');
   P.stats.looked=(P.stats.looked||0)+1;
   save();
 }
@@ -15673,10 +15675,10 @@ function childUse(handsDone){
         (c.seen??={})[key]=1;
         P.stats.looked=(P.stats.looked||0)+1;
         sfx('rustle');
-        chat('You',answer==='tuck'?'The hem holds. Now I can hear the water again.':'I step back. A gust lifts the red cloth clear above the ferns.','me');
+        chat('Narrator',bannerReply(answer),'me');
         save();renderUsePrompt();
       };
-      childScene([['home','You',L[3]+' The right hem keeps slapping the post. There’s a loop just within reach.']],bannerChoices,answer=>{
+      childScene([['home','You',L[3]]],bannerChoices,answer=>{
         if(answer==='tuck')workStart('banner',()=>keep(answer));
         else if(answer)keep(answer);
       },b.age);
@@ -16057,7 +16059,7 @@ function childConversation(b,c,part=''){
   let pages=memory?[...b.lines,['kitchen','Elias',memory]]:shoreReply?[['river','Elias',shoreReply==='wide'?'“You took us round the hollow without leaving the trail. Let’s see if you can take us home.”':'“All that waiting and neither of us sneezed.”'],...b.lines]:b.lines;
   if(welcome){
     const known=['wide','wait'].includes(c.said?.hare);
-    pages=[['doorstep','You','I step aside and hold out my hand. “In you go, stranger.”'],known?
+    pages=[['doorstep','You','You step aside and hold out your hand. “In you go, stranger.”'],known?
       ['doorstep','Elias',c.said.hare==='wait'?
       '“Much obliged. Now, if you’ve got half the patience you had for that hare, give an old man a minute to get his boots off.”':
       '“Much obliged. You led me home and left the hare a way out. Two good turns before supper.”']:b.lines[1]];
@@ -16341,7 +16343,7 @@ function markTick(dt){
     if(!m.held)return;
     m.k=Math.min(1,m.k+dt/2.1);
     m.btn.style.setProperty('--still',m.k);
-    if(m.k>=1){m.k=1;m.ph=2;m.t=0;m.btn.hidden=true;c.cut7=1;save(true);sfx('chop');buzz(18);chat('Elias','“Seven.” He blows the dust out of the cut.')}}
+    if(m.k>=1){m.k=1;m.ph=2;m.t=0;m.btn.hidden=true;c.cut7=1;save(true);sfx('chop');buzz(18);chat('Elias','He blows the dust out of the cut. “Seven.”')}}
   else if(m.ph===2){if(m.t>=2.3){m.ph=3;m.t=0;sfx('cord');chat('Elias','“Put your fingers here. One, two… three. In one year.”')}}
   else if(m.t>=2.6){const done=m.done;m.off();CH.mark=null;document.body.classList.remove('catching','marking');save();done()}
 }
@@ -16508,7 +16510,7 @@ function childTick(dt){
       // Keep the words on this animation only, so leaving the scene cancels them.
       if(k.remark){
         if(!CH.voice?.busy?.()){
-          k.clip=chat('You',k.remark,'me');
+          k.clip=chat(c.i===1?'You':'Narrator',k.remark,'me');
           k.remark=null;
         }else if(k.t>=k.dur){k.t=k.dur;return}
       }

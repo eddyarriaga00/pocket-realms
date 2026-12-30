@@ -64,7 +64,7 @@ assert.ok(!cricketClearing(9,21,cot,16,stumps));
 assert.ok(cricketClearing(11,20,cot,16,stumps));
 
 // The third release says which cricket leaves, and lands clear of the child.
-assert.match(jarLine({rel:true}),/green one.*let you out/);
+assert.match(jarLine({rel:true}),/green cricket.*twig/);
 for(const a of [0,1,Math.PI,-2]){
   const [x,y]=freedLanding(100,200,a),dx=x-100,dy=y-200;
   assert.ok(Math.abs(dx*Math.cos(a)+dy*Math.sin(a)+.05)<1e-9&&Math.abs(dx*Math.sin(a)-dy*Math.cos(a)-.3)<1e-9);

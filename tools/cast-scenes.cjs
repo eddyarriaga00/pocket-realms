@@ -33,7 +33,10 @@ function checkpoint(CHILD,stem){
 }
 async function run(browser,child,stem,cue,width,silent=false){
   const latch=stem.endsWith('-invite')&&mode==='hardcore';
-  if(latch)cue={...cue,text:'I lift the latch and stand aside. “In you go, stranger.”'};
+  if(latch){
+    stem=stem.replace('-invite','-latch');
+    cue=(await import('../js/eclipse/cast-cues.js')).CAST_CUES[stem];
+  }
   const page=await browser.newPage({viewport:{width,height:1075-width},isMobile:true,hasTouch:true,serviceWorkers:'block'});
   const errors=[],files=[],readings=[];
   const avatar=cue.avatar||4;
@@ -78,10 +81,10 @@ async function run(browser,child,stem,cue,width,silent=false){
         const scene=document.querySelector('#forestScene');
         return scene?.querySelector('p')?.textContent===text&&scene.voiceLine?.time>.12;
       },cue.text,{timeout:15000});
-      assert.equal(await d.locator('h2').textContent(),cue.heading||cue.speaker);
+      assert.equal(await d.locator('h2').textContent(),cue.first||cue.heading||cue.speaker);
       assert(await next.isDisabled());
     };
-    const actors=!silent&&(stem.endsWith('-heel')||stem.endsWith('-ferry')?['You','Elias']:
+    const actors=!silent&&(stem.endsWith('-heel')||stem.endsWith('-ferry')||stem.endsWith('-brick')?['You','Narrator','Elias']:
       ['kept-lit','go-north','brass-bell','at-the-door'].includes(stem)?[cue.speaker]:null);
     if(actors)await page.addInitScript(()=>{
       // Observe the real shader input on both rigs. Ignore the brief
@@ -146,7 +149,7 @@ async function run(browser,child,stem,cue,width,silent=false){
         const f=await page.evaluate(()=>__game.P.stats.lostForest);
         assert(f.seen.marks&&f.seen.span==='28'&&f.cuts===2);
       }
-      if(stem.endsWith('-invite')){
+      if(latch||stem.endsWith('-invite')){
         await next.tap();
         await page.waitForFunction(()=>document.querySelector('#forestScene')?.voiceLine?.time>.2);
         assert.equal(files.at(-1),latch?'obliged.mp3':'two-turns.mp3');
@@ -158,7 +161,7 @@ async function run(browser,child,stem,cue,width,silent=false){
       for(const role of actors){
         const seen=peaks[role];
         assert(seen&&Object.keys(seen).length,'no rig sampled for '+role);
-        if(role!=='At the door')assert(seen[role]>.05,role+' never speaks '+JSON.stringify(peaks));
+        if(role!=='At the door'&&role!=='Narrator')assert(seen[role]>.05,role+' never speaks '+JSON.stringify(peaks));
         for(const [name,level] of Object.entries(seen))
           if(name!==role)assert(level<.05,name+' speaks over '+role+' '+level);
       }

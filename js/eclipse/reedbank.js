@@ -50,9 +50,9 @@ export function bankNote(f){
 }
 export function bridgeMemory(f,fallback){
   if(!f.boardBound||f.rescue==='bridge')return fallback;
-  if(f.cutterCrossed)return 'Two muddy boot prints on my knot. The reed cutter still takes this way home.';
-  if(f.boundAge===7)return 'I put my heel where I tied the knot at seven. Five winters, and still no knock.';
-  return 'I test the binding with my heel. The board stays quiet. I can hear the reeds brushing together.';
+  if(f.cutterCrossed)return 'Two muddy boot prints mark your knot. The reed cutter still comes this way.';
+  if(f.boundAge===7)return 'You step on the knot you tied at seven. Five winters, and still no knock.';
+  return 'You test the binding with your heel. All you hear is the rustle of reeds.';
 }
 
 // The cutter travels one continuous path. Choose the branch at the bank,

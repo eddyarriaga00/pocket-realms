@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import {NARRATOR_CUES} from '../js/eclipse/narrator-cues.js';
 import {CAST_CUES} from '../js/eclipse/cast-cues.js';
 import {createVoice,pageReader} from '../js/eclipse/voice.js';
 import {CHILD} from '../js/eclipse/childhood.js';
@@ -24,9 +25,9 @@ function rig(load){
   return r;
 }
 
-// Every trail subtitle plays the chosen portrait's own file, including old string saves.
+// Only the promise to the cricket needs a portrait. Descriptions are shared.
 const trail=Object.entries(CAST_CUES).filter(([stem])=>/^trail[1-6]-/.test(stem));
-assert.equal(trail.length,66);
+assert.equal(trail.length,6);
 for(const [stem,cue] of trail){
   const id=Number(stem[5]);
   assert.equal(cue.avatar,id,stem);
@@ -73,7 +74,17 @@ for(let id=1;id<=6;id++){
 // The meadow's three cricket lines are takes 0 to 2.
 const take=(id,i)=>'trail'+id+'-'+i+([1,6].includes(id)?'-v2':'');
 const lines=CHILD.find(b=>b.bugs).pts.map(p=>p[2]);
-for(let id=1;id<=6;id++)lines.forEach((text,i)=>assert.equal(CAST_CUES[take(id,i)].text,text));
+for(let id=1;id<=6;id++){
+  const cue=CAST_CUES[take(id,0)];
+  assert.equal(cue.text,lines[0]);assert.equal(cue.first,'Narrator');
+  assert.equal(cue.breaks[0][2],'You');
+  for(const [i,key] of [[1,'path-stem'],[2,'path-leap']]){
+    assert.equal(NARRATOR_CUES[key].text,lines[i]);
+    const r=rig();r.avatar=id;
+    assert.equal(r.voice.play('You',lines[i]),null);
+    assert(r.voice.play('Narrator',lines[i]));assert.deepEqual(r.urls,['narrator/'+key+'.mp3']);
+  }
+}
 
 // The row follows the clip's own clock, past the text timer and no longer than the take.
 let r=rig(),line=row();
@@ -86,7 +97,7 @@ assert(!clip.held());assert.equal(clip.time,8);assert(!line.set.has('speaking'))
 
 // A scene page cuts the subtitle. So does removing its row.
 r=rig();r.voice.subtitle('You',lines[0],row());await tick();pass(.1);
-const page=r.voice.play('You',lines[1]);await tick();page.held();
+const page=r.voice.play('Narrator',lines[1]);await tick();page.held();
 assert(r.sources[0].stopped);assert.equal(r.sources.length,2);
 r=rig();line=row();r.voice.subtitle('You',lines[0],line);await tick();pass(.1);
 line.isConnected=false;pass(.1);assert(r.sources[0].stopped);
@@ -143,14 +154,14 @@ assert.equal(restore(HEROES,{}).look.avatar,1);
 {
   const start=game.indexOf('      if(k.remark){'),end=game.indexOf('      // Let the last catch',start);
   assert(start>0&&end>start);
-  const dispatch=new Function('k','CH','chat',game.slice(start,end));
+  const dispatch=new Function('k','CH','chat','c',game.slice(start,end));
   const r=rig(),k={remark:lines[2],t:5.2,dur:5.1};
-  const step=()=>dispatch(k,{voice:r.voice},(speaker,text)=>r.voice.subtitle(speaker,text,row()));
-  r.voice.subtitle('You',lines[1],row());await tick();pass(.1);
+  const step=()=>dispatch(k,{voice:r.voice},(speaker,text)=>r.voice.subtitle(speaker,text,row()),{i:3});
+  r.voice.subtitle('Narrator',lines[1],row());await tick();pass(.1);
   step();assert.equal(k.t,k.dur);assert.equal(k.remark,lines[2]);assert(!k.clip);
   r.sources[0].onended();step();await tick();pass(.1);step();
   assert(k.clip.live);assert.equal(k.remark,null);
-  assert.deepEqual(r.urls,[1,2].map(i=>'cast/'+take(1,i)+'.mp3'));
+  assert.deepEqual(r.urls,['narrator/path-stem.mp3','narrator/path-leap.mp3']);
   k.clip.stop();
 }
 
@@ -195,9 +206,8 @@ async function get(stem){
   const response=await answer;await Promise.all(writes);
   return response.ok?response.text():response.status;
 }
-const replaced=[1,6].flatMap(id=>Array.from({length:11},(_,i)=>take(id,i)));
-replaced.push('trail-h6-0-v2','trail-h6-3-v2');
-const kept=[...[2,3,4,5].flatMap(id=>[take(id,0),take(id,10)]),'trail-h1-0','trail-h6-1','hero1-34'];
+const replaced=[1,6].map(id=>take(id,0));
+const kept=['hero1-34','hero2-34'];
 for(const stem of replaced){
   assert(CAST_CUES[stem],stem);
   const stale=stem.slice(0,-3);
@@ -206,6 +216,8 @@ for(const stem of replaced){
 }
 for(const stem of kept)store.set(root+stem+'.mp3',new Response('old'));
 
+// The same URL used to contain a hero reading stage directions.
+store.set(root+take(1,0)+'.mp3?speech=233',new Response('wrong speaker'));
 // Even before activation, a stale recording cannot stand in for a new one.
 net.offline=true;
 await assert.rejects(get(take(1,0)),/offline/);
@@ -213,7 +225,7 @@ net.offline=false;
 net.status=503;assert.equal(await get(take(1,0)),503);
 net.status=200;net.seen.length=0;
 for(const stem of replaced)assert.equal(await get(stem),'new');
-assert.equal(net.seen.length,24);
+assert.equal(net.seen.length,replaced.length);
 let activated;
 handlers.activate({waitUntil:p=>activated=p});
 await activated;

@@ -4,8 +4,8 @@
 export const jarMark=k=>k.rel?3.49:3.25;
 export const jarPrompt=k=>!k.rel?'Tap the glass':k.injured?'Hold to tip the jar':'Lift the lid';
 export const jarLine=k=>!k.rel?'One tiny knock. He’s waiting.':k.injured?
-  'She’s missing a leg. That stem’s close enough for her to climb onto.':
-  'The green one’s up on the twig. “Go on. I’ll let you out.”';
+  'She’s missing a leg. There’s a stem within reach.':
+  'The green cricket climbs onto a twig.';
 export function jarStep(k,dt){
   if(k.answered){k.t+=dt;return}
   const at=jarMark(k);

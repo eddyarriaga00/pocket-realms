@@ -221,7 +221,7 @@ for(const mute of [true,false]){
   const walk=CHILD.find(b=>b.mid==='mark');
   const CH={voice:a.voice.scope(),homeNotes:[0,1]};
   const child={beat:2},P={stats:{lostForest:{child}}};
-  const read=(name,line,cls)=>a.chat(name,line,cls,null,line===walk.look[0][3]);
+  const read=(name,line,cls)=>a.chat(name,line,cls,null,walk.look.slice(0,2).some(l=>l[3]===line));
   const step=new Function('CH','b','P','trailReading','save',
     cut('function readHomeNote','function childUse(')+cut('    if(CH.homeNotes){','    const hint=homeHint'))
     .bind(null,CH,walk,P,read,()=>{});
@@ -231,7 +231,7 @@ for(const mute of [true,false]){
   assert.equal(CH.homeNotes.length,1);assert(child.brickTrack);assert.deepEqual(child.seen,{'2.0':1});
   await a.end();step();await a.run();step();
   assert.equal(CH.homeNotes,null);assert.equal(P.stats.looked,2);assert(child.seen['2.1']);
-  assert.deepEqual(a.urls,['road-trail-7.mp3','story-1.mp3','trail-h1-0.mp3']);
+  assert.deepEqual(a.urls,['road-trail-7.mp3','story-1.mp3','path-stone.mp3']);
 }
 // The age-seven stamp: heel and remark start together, once, after any story recording.
 {
@@ -241,21 +241,26 @@ for(const mute of [true,false]){
   const tap=new Function('CH','b','c','P','T','trailReading','save','sfx','rings','heelLine','renderUsePrompt',
     cut('function readHomeNote','function childUse(')+
     cut('  if(CH.look!=null&&!CH.atGoal&&b.look){',"  if(b.kind==='seq'&&b.bugs)"));
-  for(const [cricket,avatar] of [['Pip',1],['Thimble',6]]){
-    const text=heelLine(cricket),bank={story:cues.story,heel:{speaker:'You',avatar,text}};
+  for(const [cricket,avatar] of [['Pip',1],['Thimble',6],[null,1]]){
+    const text=cricket?heelLine(cricket):L[3],bank={story:cues.story};
     function start(load){
       const a=rig({bank,avatar,load}),child={beat:2,said:{cricket}},P={x:L[0]*T,y:L[1]*T,stats:{lostForest:{child}}};
       const CH={voice:a.voice.scope(),look:at},sounds=[];
       const say=(name,line,cls)=>a.chat(name,line,cls);
       const args=[say,()=>{},k=>sounds.push(k),[],heelLine];
-      return {a,child,P,CH,sounds,heard:()=>a.urls.filter(u=>u==='heel.mp3').length,
+      return {a,child,P,CH,sounds,heard:()=>a.urls.filter(u=>u==='story-3.mp3').length,
         press:()=>{CH.look=at;tap(CH,walk,child,P,T,...args,()=>{})},
         tick:()=>step(CH,walk,P,T,...args),
-        said:()=>a.rows.filter(row=>row.dataset.k==='You|'+text).length};
+        said:()=>a.rows.filter(row=>row.dataset.k==='Narrator|'+text).length};
     }
     // Quiet trail: the tap acts at once.
     let r=start();r.press();await r.a.run();
     assert.equal(r.CH.heel.id,'stamp');assert.equal(r.said(),1);assert(r.child.heardStream);
+    if(cricket){
+      // Until these two takes exist, never lose the name or read the wrong line.
+      assert(text.includes(cricket));assert.deepEqual(r.a.urls,[]);
+      continue;
+    }
     assert.equal(r.heard(),1);assert.equal(r.a.sources.length,1);
     await r.a.end();r.tick();r.tick();await r.a.run();assert.equal(r.a.sources.length,1);
     // A story recording holds the whole action. Waiting ticks add nothing.

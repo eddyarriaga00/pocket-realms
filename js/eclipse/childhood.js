@@ -77,16 +77,16 @@ export const CHILD=[
       'Two chirps. Stop at the raised palm.',
       'Three chirps. Crouch by the old road.'
     ],pts:[
-      [443.6,251.4,'The little gold one taps the glass. I tap back. “You can come home with me.”'],
-      [431.4,246.2,'One back leg is missing. I tip the jar against a stem so she can climb out.'],
-      [438.4,238.4,'He springs into the grass. The little gold one answers from the jar.']]},
+      [443.6,251.4,'The little gold cricket taps the glass. You tap back. “You can come home with me.”'],
+      [431.4,246.2,'She’s missing a back leg. You tip the jar against a stem so she can climb out.'],
+      [438.4,238.4,'He leaps into the tall grass. The gold cricket chirps back from the jar.']]},
   /* The evening of the seventh mark. It is also the night the child arrived, which is why Elias finally tells the story. */
   {cue:'hearth',kind:'walk',age:7,hour:.6,elias:[442.5,206.6],to:[441.5,206.7],r:1.8,verb:'Stand straight',snd:'chop',title:'Home from the meadow',landmark:'the red measuring post',hint:'Go north to the red post. Stop on the bridge to listen if you like.',
     say:[[7,'It’s getting dark! Come to the red post. Let’s see how much you’ve grown.']],
     look:[[440.9,240.6,'The cart ruts','A fresh wheel track cuts through the grass on the old road. There’s a chip of red brick in it.'],
-      [...ROADSIDE.stone,'The mile stone','Moss covers the number on an old milestone. I wonder how far we are from the next house.'],
+      [...ROADSIDE.stone,'The mile stone','Moss hides the number on the milestone. How far to the next house?'],
       [...plank,'The bridge','You tap the new plank with your heel. The stream swallows the sound. Even the cricket in your jar keeps singing.',null,'listen'],
-      [440.5,216.5,'The red banners','Elias mends the red banners every autumn. “A stranger can see them long before they see the cottage,” he says. I’ve never seen a stranger here.',null,'banner']],
+      [440.5,216.5,'The red banners','Elias mends the red banners every autumn. “A stranger can see them long before they see the cottage.” “I’ve never seen a stranger here.” The right hem keeps slapping the post. There’s a loop just within reach.',null,'banner']],
     pre:[['measure','The red post','Every year on this night, Elias cuts a notch in the red post to mark your height. You count six marks below his knife. Tonight makes seven.']],mid:'mark',
     lines:[['notches','The seventh mark','“Three of my fingers,” you say. “Only two of yours.” Elias tries it both ways. “Then we’ll use yours.” He ties the white thread around your wrist, leaving room for you to grow.']],
     choices:[['tall','“Am I tall for seven?”'],['why','“Why is it always tonight?”']],key:'mark',
@@ -198,13 +198,13 @@ export const CHILD=[
     [463,203,'A strand of flax caught on the thorn. Someone set a snare. Look east, toward the water.'],
     [468,207,'There she is. You found her without chasing her once. That’s what the tracks can tell you.']]},
   {cue:'forest',kind:'walk',age:8,hour:.36,elias:[467,206],follow:1,eastBank:true,to:SHORE,r:2.2,verb:'Look out',title:'The eastern shore',hint:'The trees thin out ahead. Walk on to the edge of the water.',
-    lines:[['river','The eastern shore','The water pulls back through the stones. On Kasumi’s back in the dark I thought it was breathing. I can see the white edges of the waves now.'],
+    lines:[['river','The eastern shore','Waves draw back through the stones. Riding here in the dark, you thought the sea was breathing. Now you can see the white foam.'],
       ['crossing','Elias','“Turn west. See that thin line of smoke past the river? Aozora. Beyond it, the last bridge.” He draws a road across my palm. “Every road must carry a stranger home.”'],
       ['home','Elias','“Now find the cottage. No, don’t point. Walk me there.”']]},
   {cue:'forest',kind:'walk',age:8,hour:.44,elias:[469.5,208.5],follow:1,leadHome:true,to:DOOR,r:2,verb:'Home',
-    look:[[463,206.4,'Two sets of boots','His heel has rubbed out the toe of my print. I try walking in his. It takes a little jump.','hare'],
-      [448,204.7,'The way back','I close my eyes. The latch knocks twice in the wind. I could find our door blind.','home']],
-    lines:[['doorstep','You','I lift the latch and stand aside. “In you go, stranger.”'],
+    look:[[463,206.4,'Two sets of boots','His heel covers your whole footprint. You try to match his stride. It takes a little jump.','hare'],
+      [448,204.7,'The way back','You close your eyes. The latch knocks twice in the wind. You could find your way home blind.','home']],
+    lines:[['doorstep','You','You lift the latch and stand aside. “In you go, stranger.”'],
       ['doorstep','Elias','“Much obliged. I was beginning to worry I’d have to sleep outside.”']],
     title:'Lead Elias home',hint:'Find the way back to the cottage from the shore. He will follow you.'},
   {cue:'hearth',kind:'game',game:'anatomy',age:9,hour:.42,elias:[439.7,203.4],to:DOOR,r:2.2,sit:STEP,verb:'Sit down',title:'Anatomy · The broken arm',hint:'Elias has the anatomy book open on the step. Sit with him.',after:'Good. The splint holds the arm still. Now make sure the fingers can still move.'},
@@ -221,9 +221,9 @@ export const CHILD=[
     who:'You',unit:'Landmark',verb:'Inspect',title:'The road you know by heart',r:1.7,
     hint:'Follow the old cart ruts north. The plank bridge and red banners mark the way home.',
     steps:['Find the mossy mile stone beside the cart ruts.','Follow the stream to the plank bridge.','Look for the pair of red banners beyond the bridge.'],
-    pts:[[...ROADSIDE.stone,'The moss comes off on my sleeve. I can read the number standing up now.'],
-      [...plank,'The new plank still knocks under my left heel. From here I can pick out the red cloth between the trunks.'],
-      [440.5,216.5,'One banner has come loose again. I tuck its tail through the loop, the way Elias showed me.']]},
+    pts:[[...ROADSIDE.stone,'You brush the moss away with your sleeve. This year you can read the number standing up.'],
+      [...plank,'The new plank knocks under your heel. Through the trees, you spot a flash of red.'],
+      [440.5,216.5,'One banner has come loose. You tuck the end through the loop, just as Elias showed you.']]},
   {cue:'hearth',kind:'walk',age:12,hour:.62,to:DOOR,r:1.7,
     verb:'Come in',title:'Two cups before dark',inside:1,mid:'tea',
     hint:'Follow the path past the birches. Elias is inside making bread.',
@@ -247,11 +247,11 @@ export function homecoming(beat, child) {
       : ['home','Elias','“You asked if your mother saw the lamp. See that sliver of light between the trees? That’s how it looked to her from the crossing.”'];
     pages.push(answer);
   }
-  if(said.door==='still')pages.push(['home','You','“Is that why you put two bolts on?” He turns his hand over. Even now there’s a pale line across his palm.']);
+  if(said.door==='still')pages.push(['home','You','“Is that why you put two bolts on?” Elias opens his hand. A pale scar runs across his palm.']);
   if(said.door==='river')pages.push(['bell','Elias','“The bell stayed here. For a year, every time the river rose, I went down to listen. What if something had learned to ring it back?”']);
-  if(said.firstBridge==='mine')pages.push(['home','You','The burnt match left a streak of black on your thumb. “I drew a door so they could get out. You gave them a road.”']);
+  if(said.firstBridge==='mine')pages.push(['home','You','A smudge of charcoal marks your thumb. “I drew a door so they could get out. You gave them a road.”']);
   if(said.firstBridge==='home')pages.push(['home','Elias','“Think the lower bridge will hold us?” Elias walks two fingers across the match you laid in the flour. “There. We’re home.”']);
-  if(said.shore==='boat')pages.push(['home','You','“Did she draw people on the ferry?” Elias makes two dots in the flour. “There,” he says. “That’s us.”']);
+  if(said.shore==='boat')pages.push(['home','You','“Did she draw people on the ferry?” Elias makes two dots in the flour. “There. That’s us.”']);
   if(said.shore==='ears')pages.push(['home','Elias','“You heard the chain on the beach. I heard you laugh. For a second I thought it was your mother.”']);
   if(child.seen?.[CHILD.findIndex(b=>b.mid==='mark')+'.0'])pages.push(['home','You','“There was red brick in the wheel track.” Elias nods. “The kiln cart. You’ll hear the boards knock when it comes back empty.”']);
   if (child.heardStream) pages.push(['home','You','“I tried it today. On the bridge. I tapped my heel and the cricket kept singing.” Elias smiles into his sleeve. “You used to sleep through that water too.”']);
@@ -317,11 +317,14 @@ export function postCall(c,x,z,call){
 }
 
 export const bannerChoices=[['tuck','Tuck the hem into the loop'],['loose','Let it fly for travelers']];
+export const bannerReply=answer=>answer==='tuck'
+  ?'The hem holds. You can hear the water again.'
+  :'You step back. A gust lifts the red cloth above the ferns.';
 export const heelLine=cricket=>
-  'I stamp on the plank. The stream swallows the thump. '+cricket+' keeps singing. The water hides my steps.';
+  'You stamp on the plank. The stream swallows the thump. '+cricket+' keeps singing. The water hides your steps.';
 export function bannerMemory(c,fallback){
-  if(c.said?.banner==='tuck')return 'My little fold is still there. At seven I had to tiptoe to reach it. Now the loop barely comes to my shoulder.';
-  if(c.said?.banner==='loose')return 'The hem brushes my cheek. I left it loose so a stranger could spot it from the meadow. Today it brought me home.';
+  if(c.said?.banner==='tuck')return 'Your fold is still there. At seven you stood on tiptoe to reach it. Now it barely reaches your shoulder.';
+  if(c.said?.banner==='loose')return 'The hem brushes your cheek. You left it loose to guide a stranger. Today it guided you home.';
   return fallback;
 }
 

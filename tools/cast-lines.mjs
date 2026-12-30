@@ -8,14 +8,14 @@ globalThis.matchMedia??=()=>({matches:false,addEventListener(){}});
 
 const {lineSeconds}=await import('../js/line-time.js');
 const {bridgeMemory}=await import('../js/eclipse/reedbank.js');
-const {CHILD,bannerMemory,homecoming,lastEvening,cricketGreeting,supperPages,heelLine}=await import('../js/eclipse/childhood.js');
+const {CHILD,bannerChoices,bannerReply,bannerMemory,homecoming,lastEvening,cricketGreeting,supperPages,heelLine}=await import('../js/eclipse/childhood.js');
 const {trail}=await import('../js/eclipse/forest.js');
 const {lampLines}=await import('../js/eclipse/prologue.js');
 const {voices}=await import('../js/eclipse/voices.js');
 const {COURSES}=await import('../js/eclipse/college.js');
 const {CAST_CUES}=await import('../js/eclipse/cast-cues.js');
 const {NARRATOR_CUES}=await import('../js/eclipse/narrator-cues.js');
-const {voiceName,castText,pageReader}=await import('../js/eclipse/voice.js');
+const {voiceName,pageReader}=await import('../js/eclipse/voice.js');
 const {HEROES}=await import('../js/party.js');
 
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
@@ -91,9 +91,9 @@ CHILD.forEach((b,i)=>{
   for(const [k,r] of Object.entries(b.shore?.reply||{}))page(r,'shore choice: '+k);
   for(const [k,r] of Object.entries(b.reply||{}))page(r,'choice: '+k);
   for(const [at,text,who] of b.say||[])add({...base,branch:'walking at '+at+'s',speaker:who||'Elias',text,route:'subtitle',speech:true});
-  for(const l of b.look||[])add({...base,branch:'optional look: '+l[2],speaker:l[4]?l[2]:b.asElias?'Elias':'You',speech:!l[4],text:l[3],route:l[4]?'story-page':'subtitle'});
+  for(const l of b.look||[])add({...base,branch:'optional look: '+l[2],speaker:l[4]?l[2]:b.asElias?'Elias':'You',speech:!l[4],text:l[3],route:l[4]||l[5]==='banner'?'story-page':'subtitle'});
   if(b.look?.some(l=>l[5]==='listen'))for(const cricket of ['Pip','Thimble'])
-    add({...base,branch:'optional look: stamp, cricket named '+cricket,speaker:'You',speech:true,dynamic:true,text:heelLine(cricket),route:'subtitle'});
+    add({...base,branch:'optional look: stamp, cricket named '+cricket,speaker:'Narrator',dynamic:true,text:heelLine(cricket),route:'subtitle'});
   // Tracking opens a question at either end and speaks only the middle two markers.
   if(!b.tracking)for(const [,,text] of b.pts||[])add({...base,branch:'landmark',speech:b.who==='Elias'||b.who==='You',speaker:b.graves?'First light':typeof b.who==='string'?b.who:'',text,route:b.graves?'story-page':'subtitle'});
   if(b.homeTrail){
@@ -141,7 +141,14 @@ for(const cricket of ['Pip','Thimble']){
 }
 
 add({segment:'childhood',chapter:1,scene:'The seventh mark',branch:'outdoor notch',speaker:'Elias',
-  text:'“Seven.” He blows the dust out of the cut.',route:'subtitle',speech:true,files:['js/game.js']});
+  text:'He blows the dust out of the cut. “Seven.”',route:'subtitle',speech:true,files:['js/game.js']});
+
+const {jarLine}=await import('../js/eclipse/cricket-jar.js');
+for(const [branch,jar] of [['tap',{}],['injured',{rel:true,injured:true}],['release',{rel:true}]])
+  add({segment:'childhood',chapter:1,scene:'The jar',branch,speaker:'Narrator',text:jarLine(jar),route:'subtitle',files:['js/eclipse/cricket-jar.js']});
+
+for(const [branch] of bannerChoices)
+  add({segment:'childhood',chapter:1,scene:'The red banners',branch,speaker:'Narrator',text:bannerReply(branch),route:'subtitle',files:CH_FILES});
 
 // Handwork includes distinct replies to missed inputs and the Hunter
 // borrowing the parents' voices. Keep the on-screen attribution unchanged.
@@ -172,7 +179,7 @@ for(const hare of ['wait','wide','lead'])trailLine(3,'Walk home','Elias',walkBac
 const tracks=CHILD.find(b=>b.tracking);
 for(const idx of [1,2])trailLine(3,tracks.title,'Elias',tracks.pts[idx][2],'subtitle','js/eclipse/childhood.js');
 const hareCode=gameCode.slice(gameCode.indexOf('const reply=first?'),gameCode.indexOf('function readHomeNote('));
-for(const [,text] of hareCode.matchAll(/'([^'\n]{30,})'/g))trailLine(3,'The hare',text.startsWith('A grey ear')?'You':'Elias',text,'story-page');
+for(const [,text] of hareCode.matchAll(/'([^'\n]{30,})'/g))trailLine(3,'The hare',text.startsWith('A grey ear')?'Narrator':'Elias',text,'story-page');
 for(const text of ['“Here’s the river. Follow this bend to the last bridge.”','“Every road must carry a stranger home.”',
   '“The river, then the bridge. Every road must carry a stranger home.”'])trailLine(3,'A road on your palm','Elias',text,'story-page','js/eclipse/forest.js');
 for(const detail of ['The rope was still tied to the post.','That chain you heard today? I used to pull the ferry in with it.',
@@ -625,6 +632,8 @@ const narrator=new Map(Object.entries(NARRATOR_CUES).map(([stem,cue])=>[cue.text
 for(const row of rows){
   const take=narrator.get(row.text);
   if(!take||take.route!==row.route)continue;
+  if(row.speaker==='You'){row.speaker='Narrator';delete row.avatars}
+  row.kind='narration';
   row.reader='Narrator';
   row.routed=true;
   row.recorded='sounds/voice/narrator/'+take.stem+'.mp3';
@@ -634,8 +643,7 @@ for(const row of rows){
 // that actually have files so a single take cannot count as all six.
 for (const [stem, cue] of Object.entries(CAST_CUES)) {
   for (const row of rows) {
-    if (!row.routed || row.speaker!==cue.speaker || castText(row.speaker,row.text)!==cue.text) continue;
-    if(row.text!==cue.text)row.note='Hardcore · same quotation after the latch narration';
+    if (!row.routed || row.speaker!==cue.speaker || row.text!==cue.text) continue;
     const file='sounds/voice/cast/'+stem+'.mp3';
     if(cue.avatar)(row.heroFiles??={})[cue.avatar]=file;
     else row.recorded=file;

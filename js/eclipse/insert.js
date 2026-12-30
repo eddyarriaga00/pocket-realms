@@ -44,9 +44,9 @@ export function insert(id,title,lines,finish,options={}){
   const d=document.createElement('dialog');
   d.id='storyInsert';
   d.setAttribute('aria-label',title);
-  d.innerHTML='<header></header><section><p role="status"></p><footer></footer></section>';
+  d.innerHTML='<header></header><section><b></b><p role="status"></p><footer></footer></section>';
   d.querySelector('header').textContent=title;
-  const foot=d.querySelector('footer'),caption=d.querySelector('p');
+  const foot=d.querySelector('footer'),caption=d.querySelector('p'),who=d.querySelector('b');
   const duration=options.duration||6;
   const staged=id==='pear'&&memory?.prelude==='ready'&&memory.dialog.open;
   const shot=active=Object.assign(staged?memory:{},{id,dialog:d,t:0,duration,options,prelude:null});
@@ -65,11 +65,13 @@ export function insert(id,title,lines,finish,options={}){
   let clip=null;
   const speaking=()=>!!clip?.held();
   function show(n){
-    caption.textContent=lines[index=n];
     clip?.stop();
+    who.textContent='';
+    caption.textContent=lines[index=n];
     // A completed shot restores its final caption and choices silently.
-    const speaker=narrated('prop-shot',lines[n])?'Narrator':lines[n].includes('“')?(options.readers?.[n] || options.speaker):null;
-    clip=!options.atEnd&&speaker&&!options.shared?.includes(n)?sceneVoice()?.play(speaker,lines[n]):null;
+    // The player stays silent without an exact cue, quoted or not.
+    const speaker=narrated('prop-shot',lines[n])?'Narrator':options.readers?.[n] || options.speaker;
+    clip=!options.atEnd&&speaker&&!options.shared?.includes(n)?sceneVoice()?.play(speaker,lines[n],caption,who):null;
   }
   host?.classList.add('underInsert');
   document.body.append(d);
@@ -108,7 +110,7 @@ export function insert(id,title,lines,finish,options={}){
     if(staged){shot.benchLeft=0;shot.onSplit=null}
     over=true;shot.t=duration;pressed=false;
     if(index<lines.length-1)show(lines.length-1);
-    else caption.textContent=lines.at(-1);
+    else {caption.textContent=lines.at(-1);who.textContent=''}
     foot.replaceChildren();
     for(const [label,value] of options.answers||[[options.exit||'Continue']]){
       button(label,()=>{

@@ -482,8 +482,11 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
   // Record what is on screen. Pages that swap their words call this again,
   // naming the speaker when it is not the one in the heading.
   const unheld=()=>false;
-  function speak(speaker=el('h2').textContent,caption=null,text=el('p').textContent){
+  function speak(speaker,caption=null,text=el('p').textContent){
+    // Put the scene title back before reading it as the default speaker.
     d.voiceLine?.stop();
+    d.voiceLine?.restore?.();
+    speaker??=el('h2').textContent;
     // Keep the scene heading while the actor follows the recorded reader.
     const reader=pageReader(speaker,text);
     const clip=d.voiceLine=(part.voice||sceneVoice())?.play(reader,text,caption,el('h2'));
@@ -614,7 +617,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
       speak();
       if(!gentle)gate.pending=()=>sceneSeconds(action)<DEEDS[id].seconds;
     }
-    if(id==='invite'){el('p').textContent='“In you go, stranger.”';speak('You')}
+    if(id==='invite'){el('p').textContent='“In you go, stranger.”';el('h2').textContent='You';speak('You')}
     if(id==='palm'){
       const action=d.deed;
       el('p').textContent='“Here’s the river. Follow this bend to the last bridge.”';
@@ -910,7 +913,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
     }else if(part.deeds?.[state.line]){
       const id=d.pending=part.deeds[state.line];
       if(id==='palm'){el('p').textContent='“Turn west. See that smoke across the river? That’s Aozora. Give me your hand.”';saidBy='Elias'}
-      if(id==='invite'){el('p').textContent='Elias waits by the step. I remember what he said about bringing a stranger home.';saidBy='You'}
+      if(id==='invite'){el('p').textContent='Elias waits by the step. You remember what he said about bringing a stranger home.';el('h2').textContent=saidBy='Narrator'}
       button(DEEDS[id].label,()=>startDeed(id));
       // These gestures open spoken lines of their own.
       if(id!=='palm'&&id!=='invite')button('Skip',advance);
@@ -1015,7 +1018,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
         if(!d.open||document.hidden)return true;
         fade??=el('p').getAnimations?.().find(a=>a.animationName==='findWords');
         if(fade&&fade.playState!=='finished'&&fade.playState!=='idle'&&sceneSeconds(wait)<1.5)return true;
-        speak('You',null,awakeningThought);
+        speak('Narrator',null,awakeningThought);
         return !!d.voiceLine?.live;
       };
     }else speak(saidBy,part.fullCaptions?null:el('p'));

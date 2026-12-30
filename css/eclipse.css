@@ -1742,6 +1742,8 @@ body.inInsert dialog.underInsert::backdrop,body.inInsert #forestScene::backdrop,
 }
 #storyInsert header {padding:calc(var(--st,0px) + 14px) 6vw 0;letter-spacing:.18em;font:600 clamp(11px,2vmin,14px) Cinzel,serif;color:#ebc495}
 #storyInsert section {padding:0 max(6vw,var(--sr,0px)) calc(10px + var(--sb,0px)) max(6vw,var(--sl,0px));max-height:46%;overflow:auto}
+#storyInsert section b {display:block;text-align:center;font:600 12px/1.3 Cinzel,Georgia,serif;letter-spacing:.24em;text-transform:uppercase;color:#d98ab8;margin-bottom:5px}
+#storyInsert section b:empty {display:none}
 #storyInsert p {max-width:36em;margin:0 auto 8px;font:clamp(16px,4.3vmin,22px)/1.33 Georgia,serif;text-wrap:balance}
 #storyInsert footer {display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
 #storyInsert button {background:#17141aae;border:1px solid #bd9a7066;min-height:44px;color:#f8e5c8;font:600 14px Cinzel,serif;padding:6px 15px;letter-spacing:.06em;touch-action:manipulation}

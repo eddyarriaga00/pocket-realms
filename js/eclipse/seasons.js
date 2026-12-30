@@ -9,7 +9,7 @@ const bench=beat('bench',418.2,196.5,'Test','Summer · The first load',
   'Meet Daniel at the red post. Use Eclipse to cut a cord holding down a bent branch.',[
     ['desk','Daniel','“Cut a pear and it sits there. Cut this cord and the branch springs back. Stand to one side.” You draw your blade.'],
     ['slash','The recoil','The branch snaps up. Your hand jerks with it and your blade slices through the workbench. Daniel catches the vise just above your foot.'],
-    ['desk','You','Your scar burns all the way to your elbow. Daniel sets the vise down. “Can you open your hand?” It takes two tries.']
+    ['desk','Daniel','Your scar burns all the way to your elbow. Daniel sets the vise down. “Can you open your hand?” It takes two tries.']
   ],[['rest','Show him the tremor'],['ask','Ask how to brace the wood']]);
 const brace=beat('brace',414.5,196.5,'Brace','A splint for the bench',
   'Choose Brace at the washhouse door. Lily will hold the board steady.',[

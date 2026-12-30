@@ -37,7 +37,7 @@ need('Elias','Smell that? The root’s starting to catch.');
 need('Lily','One, two, three… Leo, stop moving them!');
 need('Daniel','There. Try leaning on the table now.');
 need('Tobin','Step where the nails are. Bram showed me.');
-need('You','The hem holds. Now I can hear the water again.');
+need('Narrator','The hem holds. You can hear the water again.');
 
 // Check every shipped passing take against the real text including the selected
 // hero, even where an earlier choice puts the line on another branch.
