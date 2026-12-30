@@ -1,14 +1,17 @@
 // node tools/child-voice.mjs — recorded Age 7 lines match their subtitles and hold the page.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {CHILD} from '../js/eclipse/childhood.js';
+import {CHILD,cricketGreeting} from '../js/eclipse/childhood.js';
+import {voices} from '../js/eclipse/voices.js';
 import {VOICE_LINES,voiceName,createVoice} from '../js/eclipse/voice.js';
 import {readingGate} from '../js/eclipse/reading.js';
 import {lineSeconds} from '../js/line-time.js';
 import {fakeFrames,pass} from './read-time.mjs';
 
 const rows=CHILD.filter(b=>b.age===7&&!b.asElias).flatMap(b=>[...(b.lines||[]),...Object.values(b.reply||{})]);
-assert.deepEqual(Object.keys(VOICE_LINES),['tall','why','flat','trough','fast','mine','squeak','whistle','lace','lock','someone','inside']);
+rows.push(cricketGreeting({said:{cricket:'Pip'}}),cricketGreeting({said:{cricket:'Thimble'}}),
+  CHILD.find(b=>b.shore).shore.reply.ears,['chat','Elias',voices.get('Elias').confidence]);
+assert.deepEqual(Object.keys(VOICE_LINES),['tall','why','flat','trough','fast','mine','squeak','whistle','lace','lock','someone','inside','e87bcfe4f','ed2608f1d','e1946590c','e30e151ad']);
 for(const [name,text] of Object.entries(VOICE_LINES)){
   assert.equal(rows.filter(r=>r[1]==='Elias'&&r[2]===text).length,1,name+' no longer matches the script');
   assert.equal(voiceName('Elias',text),name);

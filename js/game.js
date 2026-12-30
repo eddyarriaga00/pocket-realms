@@ -3954,7 +3954,7 @@ async function chatWith(name,greeting){
     const mod=await import('./eclipse/conversations.js');
     if(saveSuspended||!keeperOpen)return;
     const house=ROOM.chapter&&ROOM.view()?.L.house;
-    mod.openConversation(f,name,greeting,end,()=>save(true),house,clock.day);
+    mod.openConversation(f,name,greeting,end,()=>save(true),house,clock.day,CH.voice,SET.instant||SET.longMessages);
   }catch(error){console.warn('Conversation unavailable',error);end();toast('Couldn’t start a conversation. Try again.')}
 }
 function useMore(first) {
@@ -14955,7 +14955,8 @@ function childScene(lines,choices,done,age,id='child',checkpoint='',deeds=null){
     if(!childActive()||P.stats.lostForest.child!==c||c.beat!==beat)return;
     delete c.dialogue;
     paused=overlayOpen();resetTiming();releaseControls();done(page.result);
-  },rememberPage,{id,lines,choices,action:'Continue',deeds,voice:CH.voice?.scope(childBeat()),
+  },rememberPage,{id,lines,choices,action:'Continue',deeds,
+  hearChain:checkpoint==='shoreReply'&&c.said?.shore==='ears',voice:CH.voice?.scope(childBeat()),
   fullCaptions:SET.instant||SET.longMessages,
   onDeed:deed=>{
     sfx(DEEDS[deed].sound);buzz(12);
@@ -15028,12 +15029,11 @@ function shoreScene(b,c,part){
   if(!part)sfx('splash');
   childScene(shore.lines,shore.choices,answer=>{
     (c.said??={}).shore=answer;
-    if(answer==='ears')sfx('latch');
     playShoreReply(b,c);
   },b.age,'child','shore');
 }
 function playShoreReply(b,c){
-  CH.shoreListen=c.said.shore==='ears';
+  CH.shoreListen=false;
   childScene([b.shore.reply[c.said.shore]],null,()=>{
     CH.shoreListen=false;
     c.i++;CH.atGoal=0;save();renderQuest();renderUsePrompt();
@@ -15137,8 +15137,12 @@ function childEnter(resuming = false, atLandmark = false){
       else{
         // The ferry conversation can only start in the saddle. Some
         // interrupted slots still have the previous hitching position.
-        if(earlyTrail(f)&&c.i===b.shore?.at&&(part==='shore'||part==='shoreReply'||Object.hasOwn(b.shore.reply,c.said?.shore)))
+        if(earlyTrail(f)&&c.i===b.shore?.at&&(part==='shore'||part==='shoreReply'||Object.hasOwn(b.shore.reply,c.said?.shore))){
           delete c.mareAt;
+          // A saved dialogue can outlive the last saved rider position.
+          const [x,y]=b.pts[c.i];
+          if(Math.hypot(P.x/T-x,P.y/T-y)>b.r)forestPlace(x*T,y*T);
+        }
         c.i=clamp(c.i,0,b.pts.length-1);P.riding=!c.mareAt;
       }
     } else {
@@ -17974,6 +17978,16 @@ const G3 = {
         return splintShot(page.pageIndex,(performance.now()-page.pageStart)/1000,this.gentle,innerWidth>gameHeight);
       }
       let cs=page.storyShot;
+      if(page.hearChain&&!page.knocks){
+        // Leave a beat after "pull back" for the knock, then turn Kasumi's ear.
+        // Use the visible scene clock if the line is muted or unavailable.
+        const t=page.voiceLine?.time??trailSeconds(page);
+        if(t>=4.92&&!document.hidden){
+          page.knocks=1;
+          CH.shoreListen=true;
+          if(t<5.9)sfx('latch');
+        }
+      }
       if(page.scenePart==='rideEnd'){
         const wide=innerWidth>gameHeight;
         const u=this.gentle?1:clamp(trailSeconds(page)/3,0,1);
@@ -18040,9 +18054,13 @@ const G3 = {
       if(cs?.key==='hollow'&&cs.portrait&&gameHeight>innerWidth)cs=cs.portrait;
       if(page.scenePart==='seventhMark'&&CH.el){
         const child=P.stats.lostForest.child,mp=r3?.markPost?.();
-        const t=trailSeconds(page);
         if(mp){
           const ph=child.cut7?(k==='notches'?4:5):page.pageTitle==='Elias'?6:7;
+          // The jar tap, thumb comparison and answering chirp follow the
+          // spoken name, even if the recording takes a moment to load.
+          const greeting=ph===6&&page.pageIndex===0&&child.said?.cricket;
+          const heard=greeting?page.voiceLine?.time:null;
+          const t=heard==null?trailSeconds(page):Math.max(0,heard-.37);
           cs=postShot({mp,ph,t},gameHeight>innerWidth,this.gentle);
           if(ph===6&&page.pageIndex===1&&child.said?.cricket&&child.keptJar){
             cs=burrShot(P.x/T,P.y/T,CH.el,t,innerWidth>gameHeight,this.gentle);
@@ -18051,7 +18069,7 @@ const G3 = {
               if(t<1.21)sfx('rustle');
             }
           }
-          if(ph===6&&page.pageIndex===0&&child.said?.cricket){
+          if(greeting){
             cs.jarVisit=child.said.cricket;
             if(!page.knocks&&t>=.92){
               page.knocks=1;

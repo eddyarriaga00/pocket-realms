@@ -241,7 +241,7 @@ export function conversation(f,name,greeting,house,day){
   return view;
 }
 
-export function openConversation(f,name,greeting,done,checkpoint,house,day){
+export function openConversation(f,name,greeting,done,checkpoint,house,day,voice,fullCaptions=false){
   const view=conversation(f,name,greeting,house,day);
   const d=document.createElement('dialog');
   d.id='fireside';d.setAttribute('aria-labelledby','firesideName');
@@ -267,7 +267,8 @@ export function openConversation(f,name,greeting,done,checkpoint,house,day){
   </style><header><div><small></small><strong id="firesideName"></strong></div><button>Leave</button></header><p aria-live="polite"></p><section></section>`;
   d.querySelector('strong').textContent=name;
   const leave=d.querySelector('button'),caption=()=>d.querySelector('p').textContent;
-  d.onclose=()=>{d.remove();done()};
+  let clip=null;
+  d.onclose=()=>{clip?.stop();d.remove();done()};
   const settle=()=>focusStory(d,d.querySelectorAll('section button'));
   // A line read once in this sitting does not hold the player again.
   const told=new Set();
@@ -307,6 +308,11 @@ export function openConversation(f,name,greeting,done,checkpoint,house,day){
       return b;
     }));
     gate.restart();
+    clip?.stop();
+    // The reading gate deliberately lets you revisit a line immediately.
+    // Don't restart its recording when backing up through the same chat.
+    clip=name==='Elias'&&!told.has(text)?voice?.play(name,text,fullCaptions?null:d.querySelector('p')):null;
+    if(clip)gate.hold=clip.held;
     hold(!ready());
     if(d.open)settle();
     d.scrollTop=0;

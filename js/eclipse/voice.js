@@ -1,5 +1,6 @@
-// Recorded lines for the Age 7 opening. A line only speaks when the speaker
-// and every word of its subtitle still match. Files hold just the quoted words.
+import {ELIAS_CUES} from './elias-cues.js';
+// Recorded dialogue for Elias. A line only speaks when the speaker
+// and every word of its subtitle still match. Files contain only his spoken words.
 export const VOICE_LINES = {
   tall: '“Tall enough to reach my best biscuits. Even magic has a limit, but I haven’t found yours yet.” He folds the knife. “Come on. Kasumi’s trough has a leak. She hasn’t had a drink since noon.”',
   why: '“You came up this road seven years ago tonight. I never knew the hour you were born, so this is when we celebrate.” He folds the knife. “Let’s get Kasumi a drink. Then we’ll light the lamp.”',
@@ -14,6 +15,7 @@ export const VOICE_LINES = {
   someone: '“Someone did. Seven years ago tonight. Your mother.”',
   inside: '“They do. That’s why I wait till you’re inside. Seven years ago tonight, your mother saw this light. I’d have lit every lamp in the forest for her.”'
 };
+for (const [id, cue] of Object.entries(ELIAS_CUES)) VOICE_LINES[id] = cue.text;
 const names = new Map(Object.entries(VOICE_LINES).map(([name, text]) => [text, name]));
 export const voiceName = (speaker, text) => speaker === 'Elias' ? names.get(text) || null : null;
 
@@ -33,6 +35,8 @@ const breaks = {
   someone: [[3.78, 'Your mother']],
   inside: [[3.6, 'Seven years'], [7.34, 'I’d have']]
 };
+
+for (const [id, cue] of Object.entries(ELIAS_CUES)) breaks[id] = cue.breaks;
 
 // Update only at a phrase change. textContent always contains the whole
 // page, so cue changes never reset the reading gate or advance the story.
@@ -78,6 +82,9 @@ export function createVoice(output, load = (url, options) => fetch(url, options)
   function request(name, ctx) {
     let entry = cache.get(name);
     if (entry) return entry;
+    // Optional conversations and branch replies can arrive between preloads.
+    // Eviction leaves the currently playing source connected until it finishes.
+    if (cache.size >= 6) cache.delete(cache.keys().next().value);
     entry = {buffer: null, failed: false};
     cache.set(name, entry);
     const abort = new AbortController();

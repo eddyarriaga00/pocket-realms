@@ -794,7 +794,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
     d.bladeWork=part===trail[state.step]&&state.edition===1 ? part.lines[state.line][3]||null : null;
     if(d.witness&&!part.gentle)d.classList.add('lampDawn');
     d.coverage=null;d.knocks=0;
-    d.scenePart=part.id;
+    d.scenePart=part.id;d.hearChain=part.hearChain;
     d.pickup=state.pickup;
     d.callMare=part.callMare;
     d.memory=part.memory;
