@@ -1502,7 +1502,7 @@ function birdPerches(ground){
   return group;
 }
 
-export async function forestSet(terrain,city=false,glowTex,frost={value:0},patchTrees,draft={value:new T.Vector3()},waterTime){
+export async function forestSet(terrain,city=false,glowTex,frost={value:0},patchTrees,draft={value:new T.Vector3()},waterTime,wet){
   const loader=new GLTFLoader().register(landmarkSurfaces);
   let ready;
   const kit=footway().then(parts=>ready=parts);
@@ -1759,7 +1759,7 @@ export async function forestSet(terrain,city=false,glowTex,frost={value:0},patch
     const slab=initial.children[0];
     slab.geometry.dispose();slab.material.dispose();slab.dispose();
   });
-  const border=verge(terrain,city,frost),valley=district(terrain,city,waterTime);
+  const border=verge(terrain,city,frost),valley=district(terrain,city,waterTime,frost,wet);
   if(!city){
     const post=objects.find(o=>o.userData.peg);
     let signal,talons;

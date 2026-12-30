@@ -1,3 +1,4 @@
+import {icePlate,frostGlass} from './floe.js';
 import {gravelShader} from './gravel.js';
 import {winterBreath} from './winter-breath.js';
 import {bootprints} from './bootprints.js';
@@ -2822,45 +2823,9 @@ export async function createR3D(G) {
   }
   // Cryo's path. Bake the feathery rim, fracture lines and trapped air
   // into one small reusable skin instead of drawing a second glowing mesh.
-  function frostGlass(){
-    const cv=document.createElement('canvas');
-    cv.width=cv.height=128;
-    const g=cv.getContext('2d'), random=rnd(2781);
-    const pool=g.createRadialGradient(55,58,6,64,64,61);
-    pool.addColorStop(0,'#5088a6');pool.addColorStop(.68,'#78bace');
-    pool.addColorStop(.89,'#ade5ee');pool.addColorStop(1,'#edffff');
-    g.fillStyle=pool;g.fillRect(0,0,128,128);
-    g.translate(64,64);
-    function seam(x,y,a,len,width,fork){
-      const dx=Math.cos(a)*len,dy=Math.sin(a)*len;
-      const mx=x+.57*dx+.09*dy,my=y+.57*dy-.09*dx;
-      g.beginPath();g.moveTo(x,y);g.lineTo(mx,my);g.lineTo(x+dx,y+dy);
-      g.lineWidth=width*3;g.strokeStyle='#214d7550';g.stroke();
-      g.lineWidth=width;g.strokeStyle='#e5ffffdb';g.stroke();
-      if(fork)seam(mx,my,a+.56,len*.39,width*.62,false);
-    }
-    for(let i=0;i<6;i++){
-      g.rotate(Math.PI/3);
-      g.fillStyle='#edffffad';g.fillRect(-34,-59,68,5);
-      for(let j=0;j<28;j++){
-        const x=random()*61-30;
-        g.fillStyle=j%3?'#c8faff77':'#f4ffff91';
-        g.beginPath();g.moveTo(x,-56);g.lineTo(x+random()*5+1,-56);
-        g.lineTo(x-4+8*random(),-53+random()*13);g.fill();
-      }
-      seam(random()*44-22,-56,1.08+random(),i%3===1?46:14+random()*13,1,true);
-      for(let j=0;j<14;j++){
-        g.fillStyle='#d7faffaa';g.beginPath();
-        g.arc(random()*28-14,-50+random()*33,.32+random()*.87,0,Math.PI*2);g.fill();
-      }
-    }
-    const map=new T.CanvasTexture(cv);
-    map.colorSpace=T.SRGBColorSpace;
-    return map;
-  }
   const iceFx = (() => {
-    const geo=new T.CylinderGeometry(.6,.5,.1,6);
-    const mat=new T.MeshStandardMaterial({map:frostGlass(),roughness:.34,metalness:.06,
+    const geo=icePlate();
+    const mat=new T.MeshStandardMaterial({map:frostGlass(rnd(2781)),vertexColors:true,roughness:.29,metalness:.06,
       transparent:true,opacity:.92,emissive:'#357ba1',emissiveIntensity:.17});
     const tiles=new T.InstancedMesh(geo,mat,170);
     tiles.name='Cryo path';tiles.count=0;tiles.frustumCulled=false;tiles.receiveShadow=true;
@@ -2880,13 +2845,12 @@ export async function createR3D(G) {
       if(n>=iceFx.instanceMatrix.count)break;
       const grow = Math.min(1, (t - (c.seen ?? (c.seen = t))) * 5);
       const fade = Math.min(1, c.t / .8), k = grow * fade * reveal;
-      const h = ((c.tx * 7 + c.ty * 13) % 6) / 6;
-      // Turn the surface in sixths without changing the hexagonal
-      // footprint. Neighbours sit a few millimetres apart in depth.
-      const turn=(c.tx+2*c.ty)%6;
-      o.position.set(c.tx+.5+(h-.5)*.12, WL+.024+turn*.0024-(1-fade)*.08,
-        c.ty+.5+((c.tx*3%5)/5-.5)*.12);
-      o.rotation.set(0,h*1.05+turn*(Math.PI/3),0);
+      // Keep the broad faces aligned with the walkable cells. The small
+      // height offsets stop adjoining lips from fighting at the waterline.
+      const turn=(c.tx+2*c.ty)%4;
+      const grain=(c.tx*13+c.ty*7)%11-5;
+      o.position.set(c.tx+.5,WL+.024+turn*.0036-(1-fade)*.08,c.ty+.5);
+      o.rotation.set(0,turn*Math.PI*.5+grain*.009,0);
       o.scale.set(.35+.75*k,1,.35+.75*k);
       o.updateMatrix();
       iceFx.setMatrixAt(n++,o.matrix);
@@ -7758,7 +7722,7 @@ export async function createR3D(G) {
   function loadDistrict(forestGroup,city){
     if(forestGroup.userData.loading||performance.now()<=(forestGroup.userData.retry||0))return;
     forestGroup.userData.loading=true;
-    import('./forest.js').then(m=>m.forestSet(gy,city,glowTex,frost,patchValleyTrees,draft,waterTime)).then(items=>{
+    import('./forest.js').then(m=>m.forestSet(gy,city,glowTex,frost,patchValleyTrees,draft,waterTime,WET)).then(items=>{
       forestGroup.add(...items);
       if(!city){
         valley=items.find(o=>o.userData.district);

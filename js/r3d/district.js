@@ -1,5 +1,6 @@
 import {firStand} from './pines.js';
 import {DETAIL} from './surf.js';
+import {riverShader} from './river.js';
 import {reflection} from './atmosphere.js';
 import {trap} from '../eclipse/reedbank.js';
 import {ford,bend,stoneTop,riverLevel} from '../eclipse/ford.js';
@@ -10,7 +11,7 @@ import * as T from 'three';
 
 // The perimeter lies beyond the playable ward. Build each side as a single
 // static coloured mesh so the renderer culls whole streets in one test.
-export function district(terrain,city,waterTime={value:0}){
+export function district(terrain,city,waterTime={value:0},frost={value:0},wet={value:0}){
   const ground=(x,z)=>terrain(x*16,z*16);
   const group=new T.Group();
   group.name=city?'Arlen streets':'Keeper valley';
@@ -382,10 +383,12 @@ export function district(terrain,city,waterTime={value:0}){
         const A=edge(j,-.27,-.12), B=edge(j+1,-.27,-.12);
         const C=edge(j,.13,.046), D=edge(j+1,.13,.046);
         const E=edge(j,.62,-.2), F=edge(j+1,.62,-.2);
+        const earth=positions.length/3;
         face(A,B,D,C,0x52453f);
         // Turn the outer shoulder into the ground under steep stretches.
         face(E,F,[F[0],F[1]-.68,F[2]],[E[0],E[1]-.68,E[2]],0x45403d);
         face(C,D,F,E,0x626742,.92+.12*Math.cos(j*3.61));
+        for(let k=earth;k<positions.length/3;k++)flow[k]=3;
         if(Math.abs(j+.5)<2 || j>=13)continue;
         const u=j+.5+.22*Math.sin(8*j+side),p=x+u,q=z+bend(u)+bank;
         const size=.19+.21*(.5+.5*Math.sin(j*4.1+side));
@@ -393,16 +396,38 @@ export function district(terrain,city,waterTime={value:0}){
         slate(p-.28,q-side*.16,.15,.112,-j*3.3);
         if(j%2===side || j<-7 || j>9)slate(p+.38,q+side*.11,.36,.22,j*.7);
         if(Math.cos(1.8*j+side)>.62)continue;
-        for(let i=0;i<9;i++){
-          const a=2.4*i+j, h=.19+.19*Math.cos(i*4+j)**2;
-          const px=p-.21+.23*Math.sin(a),pz=q+side*(.17+.12*Math.cos(i));
-          const root=Math.max(level(px-x),ground(px,pz))-.054;
-          const dx=Math.sin(a)*.14,dz=side*.1*Math.cos(a);
-          const mid=[px+dx*.24,root+h*.71,pz+dz*.24];
-          const tip=[px+dx,root+h,pz+dz];
-          const tint=i%2?0xacc265:0x6d9449;
-          bough([px-.026,root,pz],[px+.026,root,pz],mid,tint,.72);
-          bough([px+.026,root,pz],tip,mid,tint,1);
+        // Fanned sedges with shaded roots, pale tips and occasional russet
+        // seed heads. Share the bend vertices to stay under 54 per clump.
+        const seed=Math.sin(j*2.31+side*3.7);
+        const cx=p-.26+.14*seed,cz=q+side*(.24+.11*Math.sin(j));
+        const height=.47+.15*seed;
+        const root=Math.max(level(cx-x),ground(cx,cz))-.073;
+        const tuft=seed>-.34;
+        for(let i=0;i<(tuft?7:10);i++){
+          const a=2.4*i+j+side,dx=Math.sin(a),dz=Math.cos(a);
+          const h=height*(.62+.37*Math.cos(i*4+j)**2),r=.29-.19*h;
+          const v=positions.length/3;
+          const px=cx+dx*.07,pz=cz+dz*.07;
+          for(const t of [0,.54,1]){
+            const w=t===0?.024:t===1?0:.032;
+            const reach=t*t*r;
+            ink.set(t===0?0x354a32:t===1?(i%3?0xc1cb76:0xe6cf80):0x829e50);
+            for(const offset of w?[-w,w]:[0]){
+              positions.push(px+dx*reach+dz*offset,root+h*t,pz+dz*reach-dx*offset);
+              colors.push(ink.r,ink.g,ink.b);
+            }
+          }
+          indices.push(v,v+1,v+2,v+2,v+1,v+3,v+2,v+3,v+4);
+        }
+        if(tuft){
+          const top=root+height+.084,lean=.085*seed;
+          for(const axis of [0,1]){
+            const dx=axis?.009:0,dz=axis?0:.009;
+            face([cx-dx,root,cz-dz],[cx+dx,root,cz+dz],[cx+lean+dx,top,cz+dz],[cx+lean-dx,top,cz-dz],0x9ca258);
+            const k=cx+lean;
+            face([k-3*dx,top-.02,cz-3*dz],[k+3*dx,top-.02,cz+3*dz],
+              [k+lean*.24+2*dx,top+.14,cz+2*dz],[k+lean*.24-2*dx,top+.14,cz-2*dz],axis?0x9e5436:0xbd7143);
+          }
         }
       }
     }
@@ -463,48 +488,11 @@ export function district(terrain,city,waterTime={value:0}){
     const mask=new Uint8Array(channel.geometry.attributes.position.count);
     mask.set(flow);
     channel.geometry.setAttribute('flow',new T.BufferAttribute(mask,1));
-    current.onBeforeCompile=s=>{
-      s.uniforms.uFlowTime=waterTime;
-      s.uniforms.uCurrent=DETAIL.B;
-      s.uniforms.uRiverSky=reflection.uHorizon;
-      s.vertexShader='attribute float flow; uniform float uFlowTime; varying vec4 vFlow;\n'+
-        s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-          vFlow=vec4(0.);
-          if(flow>1.5){
-            vFlow.y=-1.;
-            vFlow.zw=position.xz*.58+position.y*vec2(.34,.71);
-          }else if(flow>.5){
-            vec2 p=position.xz-vec2(${x.toFixed(2)},${z.toFixed(2)});
-            float run=uFlowTime*1.68;
-            float ripple=sin(p.x*2.35-run+p.y*3.1)+.5*cos(6.8*p.y+.7*p.x-run*.67);
-            float bank=p.y-.55*sin(.46*p.x);
-            float rapid=smoothstep(5.,9.,abs(p.x));
-            float white=smoothstep(.12,.86,-sin((p.x+7.)*2.05+bank*.85+ripple*.16))*rapid*step(p.x,-5.);
-            float spray=smoothstep(11.,13.,p.x);
-            vFlow.x=.09*ripple+.08*rapid+.026*spray;
-            vFlow.zw=vec2(p.x*.19-run*.118+.029*ripple,bank*.64+.074*ripple);
-            vFlow.y=.009+.14*smoothstep(1.13,1.86,abs(bank))+.09*rapid+.64*white+spray*(.25+.11*ripple);
-            vFlow.y*=1.-.93*smoothstep(13.,13.8,p.x);
-          }`);
-      s.fragmentShader='uniform sampler2D uCurrent; uniform vec3 uRiverSky; varying vec4 vFlow;\n'+s.fragmentShader.replace(
-        '#include <color_fragment>',`#include <color_fragment>
-          vec2 broken=texture2D(uCurrent,vFlow.zw).bg;
-          if(vFlow.y>0.){
-            float wake=smoothstep(.62,.86,broken.r+.52*vFlow.x)*smoothstep(.68,.87,broken.g);
-            float foam=smoothstep(.6,.96,broken.g+.36*vFlow.y-.18*broken.r);
-            // A broken reflection between the banks, with a dark green
-            // trough in the lee of each ripple. Use the same foam sample.
-            float ripple=smoothstep(.55,.86,broken.g+vFlow.x-.22*(broken.r-.5));
-            diffuseColor.rgb*=mix(vec3(.55,.76,.78),vec3(1.03,1.21,1.14),ripple);
-            diffuseColor.rgb+=uRiverSky*vec3(.34,.8,1.)*(.032+.31*ripple*ripple);
-            // A short broken line of bubbles just under the ledges.
-            float bubbles=smoothstep(.73,.89,broken.g+.15*broken.r)*smoothstep(.18,.54,vFlow.y);
-            diffuseColor.rgb+=vec3(.35,.44,.42)*bubbles;
-            diffuseColor.rgb+=vec3(.16,.28,.31)*(wake*.64+vFlow.y)+vec3(.63,.86,.79)*foam*vFlow.y;
-          }else if(vFlow.y<0.){
-            diffuseColor.rgb*=mix(vec3(.71,.8,.86),vec3(1.6,1.57,1.33),smoothstep(.58,.89,broken.g));
-          }`);
-    };
+    // Height above the running water, for the wet foot and the snow line.
+    const at=channel.geometry.attributes.position;
+    const rise=Float32Array.from(mask,(_,i)=>at.getY(i)-level(at.getX(i)-x));
+    channel.geometry.setAttribute('rise',new T.BufferAttribute(rise,1));
+    riverShader(current,{time:waterTime,frost,wet,noise:DETAIL.B,sky:reflection,ford});
     for(let i=2;i<7;i++){
       for(const h of [.4,.47]){
         const a=i*tau/16,b=(i+1)*tau/16,r=.3+h*.3;

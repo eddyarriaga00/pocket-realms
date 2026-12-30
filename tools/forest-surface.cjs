@@ -15,6 +15,8 @@ const fs=require('node:fs');
     p.on('console',m=>{
       if(/shader error|validation_status|invalid_operation|frame failed|context lost/i.test(m.text()))errors.push(m.text());
     });
+    const calm=!!process.env.GENTLE;
+    if(calm)await p.addInitScript(()=>localStorage.setItem('pocketrealms.settings',JSON.stringify({reduceMotion:true})));
     await p.route('https://**',r=>r.abort());
     await p.route('**/js/game.js*',async r=>{
       const res=await r.fetch();
@@ -74,6 +76,19 @@ const fs=require('node:fs');
       if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/'+name+'.jpg',quality:92});
     }
     await visit('ford',435,226.9,-.65);
+    // Sample the actual material after WebKit has linked and drawn it.
+    const river=await p.evaluate(async()=>{
+      const mesh=__r3.scene.getObjectByName('River current');
+      if(!mesh?.visible||!mesh.parent.visible)throw Error('river missing at ford');
+      const u=__r3.renderer.properties.get(mesh.material).uniforms;
+      const time=u.uFlowTime.value;
+      for(let i=0;i<8;i++)await new Promise(requestAnimationFrame);
+      return {moving:time!==u.uFlowTime.value,calm:!!__game.G3.gentle,
+        weather:[u.uRiverRain.value,u.uRiverFrost.value]};
+    });
+    assert.equal(river.calm,calm);
+    assert.equal(river.moving,!calm,'current follows Reduce Motion');
+    assert.ok(river.weather.every(v=>Number.isFinite(v)&&v>=0&&v<=1));
     await p.setViewportSize({width:435,height:640});
     await visit('coast',453.7,228,-2.1);
     await p.setViewportSize({width:640,height:435});
