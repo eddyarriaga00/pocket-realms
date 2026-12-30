@@ -1161,6 +1161,9 @@ function quickKit(open){
   if(kitOpen===open)return;
   kitOpen=open;
   kitBar.classList.toggle('open',open);
+  // The story HUD swaps the strip for the action buttons, so ease their return.
+  if(open)$('#btns')._pageTurn?.cancel();
+  else feel($('#btns'),'gear');
   // Gear shows a short weapon strip; open it on the one in hand.
   const strip=$('#hbW'),held=open&&strip.querySelector('.cur');
   if(held)strip.scrollLeft=held.offsetLeft-strip.offsetLeft-(strip.clientWidth-held.offsetWidth)/2;
@@ -1949,6 +1952,12 @@ function equip(id, quiet = false) {
   if (id === s.cur) return; interruptStroke();cancelStrike(); fieldLinks.reset();replyUntil=0;P.comboT=0; s.cur = id; P.wep = id; P.reloadT = 0; P.atkCd = Math.max(P.atkCd, 0.18); P.buf = 0;
   if (!quiet) sfx(WEP[id].gun ? 'gunDraw' : 'ui');
   hotbar(true); save();
+  if(!quiet){
+    const kind=id==='fist'?'stow':'equip';
+    feel($('#bAtk .ic.a'),id==='fist'?'fist':'draw');
+    feel($('#bStow svg'),kind);
+    feel($('#hbW .cur'),kind);
+  }
 }
 function giveWep(id) { const s = WS(); if (!s.own.includes(id)) s.own.push(id); s.own.sort((a, b) => WEP_ORDER.indexOf(a) - WEP_ORDER.indexOf(b)); if (WEP[id].gun) { s.mag[id] = WEP[id].mag; s.res[id] = (s.res[id] || 0) + WEP[id].mag; } equip(id, true); P.wep = id; hotbar(true); }
 function reload(auto = false) {
@@ -5139,6 +5148,7 @@ function eatItem(k) {
     (k==='meat'||k==='fish'?'raw... ':'')+'+'+Math.ceil(food)+' food'+(warm?' · warm':'');
   float(P.x,P.y-20,label,FOOD[k][2]);sfx('eat');
   if(k==='tonic')burst(P.x,P.y-12,'#ff8a8a',12,40,0.6,-30);
+  ['#foodBar','#hpBar','#warmBar'].forEach((s,i)=>{if(delta[i]>0)feel($(s)?.parentNode,'meter')});
   if (k === 'cooked') { P.stats.ateCooked++; checkQuest(); }
   renderInv(); return true;
 }
@@ -5229,6 +5239,8 @@ function craft(id,count=1) {
     receipt.setAttribute('role','status');
     receipt.textContent='Made '+(r.output?(qty*r.output[1]+extra)+' × '+ITEM_NAMES[r.output[0]]:r.name+(qty>1?' × '+qty:''));
     method.prepend(receipt);
+    feel(receipt,'made');
+    feel($('#tabbody .bookRecipe[aria-expanded="true"]'),'made');
   }
   if(showResult)method?.scrollIntoView({block:'nearest'});
 }
@@ -8452,12 +8464,29 @@ function setTab(t, quiet) {
   if (turned) pageTurn($('#tabbody'));
 }
 // One fade for a deliberate page change. Live re-renders never call it.
-function pageTurn(el){
+function pageTurn(el,frames=[{opacity:.56},{opacity:1}],duration=145){
   if(!el)return;
   el._pageTurn?.cancel();
   if(SET.reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches)return;
-  el._pageTurn=el.animate?.([{opacity:.56},{opacity:1}],{duration:145,easing:'ease-out'});
+  el._pageTurn=el.animate?.(frames,{duration,easing:'ease-out'});
 }
+// Answers to a successful action. Each ends on the element's own styles, and
+// only the action calls it, so a redraw can't replay it.
+const FEEL={
+  // Only rotate the glyph. The attack target stays put, even during a hold.
+  draw:[[{rotate:'-24deg',scale:.9},{rotate:'4deg',scale:1.08,offset:.65},{rotate:'0deg',scale:1}],245],
+  fist:[[{scale:.9},{scale:1.12,offset:.42},{scale:1}],185],
+  equip:[[{scale:.96,filter:'brightness(1.45)'},{scale:1}],210],
+  stow:[[{scale:1,filter:'brightness(1.3)'},{scale:.95,offset:.55},{scale:1}],190],
+  use:[[{scale:.92,filter:'brightness(1.55)'},{scale:1,filter:'brightness(1)'}],200],
+  made:[[{scale:.96,filter:'brightness(1.5)'},{scale:1,offset:.65},{scale:1}],270],
+  meter:[[{filter:'brightness(1.8)'},{filter:'brightness(1)'}],320],
+  // Let the underlying HUD opacity be the destination in both modes.
+  gear:[[{opacity:.5},{}],130]
+};
+function feel(el,kind){pageTurn(el,...FEEL[kind])}
+// A used-up item can leave a filtered view; the Held count answers instead.
+const heldTab='#tabbody [data-view="items"][data-value="held"]';
 document.querySelector('#bag .tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) setTab(b.dataset.tab); });
 function renderBag() {
   phoneBadge('bag', gearReady());
@@ -8747,7 +8776,7 @@ $('#tabbody').addEventListener('click', e => {
   if(b.hasAttribute('data-braid')){
     if(!cordCard()||P.dead)return;
     const note=braid(P.stats.lostForest);
-    if(note){sfx('craft');save();renderBag();renderUsePrompt()}
+    if(note){sfx('craft');save();renderBag();renderUsePrompt();feel($('#tabbody .reedKit'),'made')}
     return;
   }
   if(b.hasAttribute('data-pocket-account')){openAccount();return;}
@@ -8759,7 +8788,8 @@ $('#tabbody').addEventListener('click', e => {
       else hotbar(true);
       sfx('ui');save();renderBag();
       toast(worn?worn.name+' · '+worn.boon:'Named sword put away.');
-      $('#tabbody [data-sword="'+d.sword+'"]')?.focus({preventScroll:true});
+      const row=$('#tabbody [data-sword="'+d.sword+'"]');
+      row?.focus({preventScroll:true});feel(row,worn?'equip':'stow');
     }
     return;
   }
@@ -8769,7 +8799,9 @@ $('#tabbody').addEventListener('click', e => {
   if(d.equipArmour){
     if(!P.dead&&(!childActive()||!childBeat()?.asElias)&&wearArmour(P.stats,d.equipArmour)){
       sfx('ui');save();renderBag();toast(armourSummary());
-      $('#tabbody [data-equip-armour]')?.focus({preventScroll:true});
+      const button=$('#tabbody [data-equip-armour]');
+      button?.focus({preventScroll:true});
+      feel(button,wornArmour(P.stats)?.id===d.equipArmour?'equip':'stow');
     }
     return;
   }
@@ -8781,6 +8813,7 @@ $('#tabbody').addEventListener('click', e => {
       if(P.hp>=P.maxHp)return;
       const heal=Math.min(P.maxHp-P.hp,40);
       P.hp+=heal;pack('bandage',-1);sfx('ui');renderBag();save();
+      feel($('#tabbody [data-kit="bandage"]')||$(heldTab),'use');
       toast('Bandaged · +'+Math.round(heal)+' HP');
     }else beginKit(d.kit);
     return;
@@ -8819,6 +8852,7 @@ $('#tabbody').addEventListener('click', e => {
       for(const button of document.querySelectorAll('#tabbody [data-stance]'))
         button.setAttribute('aria-pressed',button.dataset.stance===wepId());
       sfx('ui');
+      if(wepId()===d.stance)feel(b,'equip');
     }
     return;
   }
@@ -8857,7 +8891,12 @@ $('#tabbody').addEventListener('click', e => {
   const place=t.closest('[data-placeitem]');
   if(place){placeItem(place.dataset.placeitem);return;}
   const it = t.closest('[data-item]'); if (it) { itemSel = it.dataset.item; $('#tabbody').scrollTop = 0; sfx('ui'); renderBag(); return; }
-  const wr = t.closest('[data-wear]'); if (wr) { wearTrinket(+wr.dataset.wear); renderBag(); return; }
+  const wr = t.closest('[data-wear]');
+  if (wr) {
+    const i=+wr.dataset.wear; wearTrinket(i); renderBag();
+    feel($('#tabbody [data-wear="'+i+'"]')?.closest('.trk'),P.stats.wornI===i?'equip':'stow');
+    return;
+  }
   if(b.hasAttribute('data-keep')){renderBag();return;}
   if(d.offer!=null){
     // A second tap in the same spot cancels, even on a double tap.
@@ -8904,8 +8943,23 @@ $('#tabbody').addEventListener('click', e => {
     sfx('ui');save();return;
   }
   const ti = t.closest('[data-title]'); if (ti) { P.stats.title = ti.dataset.title; sfx('ui'); renderBag(); save(); return; }
-  const ea = t.closest('[data-eat]'); if (ea) { if (eatItem(ea.dataset.eat)) { renderBag(); save(); } return; }
-  const rs = t.closest('[data-rsel]'); if (rs) { craftSel = craftSel===rs.dataset.rsel?null:rs.dataset.rsel; sfx('ui'); renderBag(); return; }
+  const ea = t.closest('[data-eat]');
+  if (ea) {
+    const k=ea.dataset.eat;
+    if (eatItem(k)) {
+      renderBag(); save();
+      feel($('#tabbody .itile[data-item="'+k+'"]')||$(heldTab),'use');
+      if(itemSel===k)feel($('#tabbody .idet img'),'use');
+    }
+    return;
+  }
+  const rs = t.closest('[data-rsel]');
+  if (rs) {
+    craftSel = craftSel===rs.dataset.rsel?null:rs.dataset.rsel;
+    // Opening another method is a deliberate selection, not a second Make tap.
+    if (craftSel) lastMake=-Infinity;
+    sfx('ui'); renderBag(); return;
+  }
   const cr=t.closest('[data-craft]');
   if(cr){
     const id=cr.dataset.craft, n=clamp(parseInt(cr.dataset.n,10)||1,1,5);
@@ -11684,6 +11738,8 @@ function hud(dt) {
     const meter=$('#fieldProgress');
     if(meter && (meter._level!==P.lvl || meter._xp!==P.xp)){
       const goal=needXP(P.lvl);
+      // Never drain the bar backwards on level-up or animate a restored save.
+      meter.classList.toggle('xpGain',meter._level===P.lvl && meter._xp<P.xp);
       meter._level=P.lvl;meter._xp=P.xp;
       hudText(meter.firstElementChild,'Lv '+P.lvl);
       hudText(meter.lastElementChild,P.xp+' / '+goal+' XP');

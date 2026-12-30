@@ -67,4 +67,89 @@ for(const [id,open,close] of [
   }
   open();assert.equal(dom[id].inert,false);close();
 }
+// Action feedback: short, never blank, finished by itself and optional.
+const played=[];
+SET.reduceMotion=false;osReduced=false;
+const feelKit=new Function('SET','matchMedia',body('function pageTurn(','\ndocument.querySelector')+'return {FEEL,feel};')(SET,()=>({matches:osReduced}));
+const target={animate:(frames,opts)=>{played.push({frames,opts});return {cancel(){}}}};
+for(const [kind,[frames,ms]] of Object.entries(feelKit.FEEL)){
+  feelKit.feel(target,kind);
+  assert(ms<=320,kind+' is brief');
+  assert.deepEqual(played.at(-1).opts,{duration:ms,easing:'ease-out'},kind+' plays once and holds nothing');
+  assert(frames.every(f=>!('transform' in f)&&(f.opacity??1)>=.5&&(f.scale??1)>=.9),kind+' stays visible');
+}
+SET.reduceMotion=true;feelKit.feel(target,'made');SET.reduceMotion=false;
+osReduced=true;feelKit.feel(target,'equip');osReduced=false;
+feelKit.feel(null,'use');
+assert.equal(played.length,Object.keys(feelKit.FEEL).length);
+
+// Redraw paths never trigger feedback.
+for(const [from,to] of [['function renderBag()','const kidCard'],['function renderInv()','/* ---------- build mode'],['function renderJournal()','function showFieldPlate']])
+  assert(!/\bfeel\(/.test(body(from,to)),from+' must not replay feedback');
+
+// Only a weapon change the player asked for answers.
+const felt=[],arms={cur:'fist',own:['fist','blade']};
+const equip=new Function('WS','P','feel','$',
+  `let replyUntil=0;const rivals={},WEP={fist:{},blade:{}},fieldLinks={reset(){}},beforeSword=()=>false,childActive=()=>false,
+    fitsStory=()=>true,interruptStroke=()=>{},cancelStrike=()=>{},sfx=()=>{},hotbar=()=>{},save=()=>{};
+  ${body('function equip(','\nfunction giveWep')}
+  return equip;`)(()=>arms,{atkCd:0},(el,kind)=>felt.push(el+' '+kind),s=>s);
+equip('blade');assert.deepEqual(felt.splice(0),['#bAtk .ic.a draw','#bStow svg equip','#hbW .cur equip']);
+equip('blade');assert.equal(felt.splice(0)[0],'#bAtk .ic.a fist');
+equip('fist');equip('bow');equip('blade',true);
+assert.deepEqual(felt,[],'no change, unowned and quiet equips stay still');
+// Closing gear eases the returning buttons; reopening drops that fade at once.
+const running=new Set,element=()=>({classList:{toggle(){}},setAttribute(){},querySelector:()=>null,
+  animate(){const a={cancel:()=>running.delete(a)};running.add(a);return a}});
+const shown={'#btns':element(),'#hbW':element()};
+const quickKit=new Function('SET','matchMedia','$','kitBar','gearToggle','svgI',
+  body('function pageTurn(','\ndocument.querySelector')+'let kitOpen=false;'+body('function quickKit(','\ngearToggle.innerHTML')+'return quickKit;')(
+  SET,()=>({matches:osReduced}),s=>shown[s],element(),element(),()=>'');
+quickKit(false);assert.equal(running.size,0,'already closed stays still');
+for(let i=0;i<3;i++){
+  quickKit(true);assert.equal(running.size,0,'reopening cancels the close fade');
+  quickKit(false);quickKit(false);assert.equal(running.size,1);
+}
+for(const set of [v=>SET.reduceMotion=v,v=>osReduced=v]){
+  quickKit(true);set(true);quickKit(false);
+  assert.equal(running.size,0,'reduced motion hands off without a fade');set(false);
+}
+
+// A used-up stack answers on the Held count, never on the item that replaced it.
+const eat=(ok,left)=>{
+  const hits=[];
+  const nodes=s=>s.includes('.itile')&&!left?null:s;
+  new Function('t','eatItem','renderBag','save','feel','$','heldTab','itemSel',
+    body("const ea = t.closest('[data-eat]')",'const rs = t.closest'))(
+    {closest:()=>({dataset:{eat:'berry'}})},()=>ok,()=>{},()=>{},el=>hits.push(el),nodes,'held',left?'berry':'meat');
+  return hits;
+};
+assert.deepEqual(eat(true,2),['#tabbody .itile[data-item="berry"]','#tabbody .idet img']);
+assert.deepEqual(eat(true,0),['held']);
+assert.deepEqual(eat(false,2),[],'a refused meal stays still');
+
+// A craft that can't happen returns before any redraw or feedback.
+const sounds=[],untouched=()=>assert.fail('failed craft went on');
+const craft=new Function('fieldRecipes','canCraft','sfx','feel','renderBag',
+  body('function craft(','\n// Tidewood pines')+'return craft;')(
+  ()=>[{id:'fire'}],()=>false,s=>sounds.push(s),untouched,untouched);
+craft('fire');craft('missing');
+assert.deepEqual(sounds,['deny','deny']);
+// A shifted Make button cannot spend more materials, but deliberately
+// opening a different method should not swallow its first Make tap.
+const made=[];
+const press=new Function('craft', 'performance', 'clamp',
+  `let lastMake=-Infinity,craftSel=null;
+  const sfx=()=>{}, renderBag=()=>{}, $=()=>null;
+  return (action,id)=>{
+    const t={closest:q=>q==='[data-'+action+']'?{dataset:{[action]:id}}:null};
+    ${body("const rs = t.closest('[data-rsel]')","const fl = t.closest('[data-filter]')")}
+  }`)((id,n)=>made.push([id,n]),{now:()=>1},(n,lo,hi)=>Math.max(lo,Math.min(hi,n)));
+press('craft','roastmeat');
+press('craft','bed');
+assert.deepEqual(made,[['roastmeat',1]]);
+press('rsel','bed');
+press('craft','bed');
+press('craft','bed');
+assert.deepEqual(made,[['roastmeat',1],['bed',1]]);
 console.log('menu motion: ok');

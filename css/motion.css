@@ -18,6 +18,18 @@
 }
 
 @media (prefers-reduced-motion:no-preference) {
+  /* Combos temporarily replace the XP bar with text. Only animate the fill. */
+  @supports (scale:50% 1) {
+    body:not(.reduceMotion) #fieldProgress i:empty {background:#100e14c9}
+    body:not(.reduceMotion) #fieldProgress i:empty::before {
+      content:"";display:block;height:100%;background:#edcb92;
+      transform-origin:left center;scale:var(--earned,0%) 1;
+    }
+    body:not(.reduceMotion) #fieldProgress.xpGain i:empty::before {
+      transition:scale .28s cubic-bezier(.2,.65,.3,1);
+    }
+  }
+
   body:not(.reduceMotion) #start > :is(#saves,#creator,#helpPop):not([hidden]),
   body:not(.reduceMotion) #options[open] {animation:motionRise .18s ease-out}
   body:not(.reduceMotion) #options[open]::backdrop {animation:motionFade .16s ease-out}
@@ -27,8 +39,10 @@
   body:not(.reduceMotion) #bag .panel,
   body:not(.reduceMotion) #journal .jbook,
   body:not(.reduceMotion) :is(#chestbox,#jobbox).open {animation:motionRise .17s ease-out}
+  /* Pause handoffs replace what was on screen, so they start partly drawn. */
+  body:not(.reduceMotion) #ecPause {animation-name:motionReady}
   body:not(.reduceMotion) #map.open,
-  body:not(.reduceMotion) #ecPause :is(.veilSheet,.trailHelp) {animation:motionFade .16s ease-out}
+  body:not(.reduceMotion) #ecPause :is(.veilSheet,.trailHelp) {animation:motionReady .16s ease-out}
   body:not(.reduceMotion) :is(#hotbar.open,#useMore.on) {animation:motionReady .13s ease-out}
   body:not(.reduceMotion) #bUse.pop {animation:motionUse .16s ease-out}
 

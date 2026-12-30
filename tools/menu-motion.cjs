@@ -42,6 +42,38 @@ const base=process.env.BASE||'http://127.0.0.1:8203';
     }));
     for(const [id,actual,target] of fills)assert(Math.abs(actual-target)<.03,id+' '+actual+' expected '+target);
 
+    // Sample the actual return fade midway, before tapping Gear again.
+    const swap=await p.evaluate(()=>{
+      const kit=document.querySelector('#bKit'),controls=document.querySelector('#btns');
+      const toggle=()=>{kit.click();document.querySelector('#bStow').click()};
+      const before=__game.P.wep;
+      toggle();
+      const fade=controls.getAnimations().find(a=>a.effect.getKeyframes().some(k=>k.opacity));
+      fade.currentTime=fade.effect.getTiming().duration/2;
+      const opacity=+getComputedStyle(controls).opacity;
+      const stowed=__game.P.wep;
+      toggle();
+      return [before,stowed,__game.P.wep,opacity,fade.playState];
+    });
+    assert.deepEqual(swap.slice(0,3),['blade','fist','blade']);
+    assert(swap[3]>=.49&&swap[3]<=.601,'gear return must respect a dimmed HUD');
+    assert.equal(swap[4],'idle','reopen cancels the previous fade');
+    // Exercise progress with an old slot. The label updates immediately. A
+    // level change must reset the fill rather than animate XP backwards.
+    await p.evaluate(()=>{__game.P.xp=120});
+    await p.waitForSelector('#fieldProgress.xpGain');
+    await p.waitForTimeout(400);
+    const fill=()=>p.evaluate(()=>{
+      const bar=document.querySelector('#fieldProgress i');
+      return [parseFloat(getComputedStyle(bar,'::before').scale),
+        parseFloat(bar.parentNode.style.getPropertyValue('--earned'))/100];
+    });
+    const [actual,expected]=await fill();
+    assert(Math.abs(actual-expected)<.005,'XP matches the earned progress');
+    await p.evaluate(()=>{__game.P.lvl++;__game.P.xp=2});
+    await p.waitForSelector('#fieldProgress:not(.xpGain)');
+    const [reset,next]=await fill();
+    assert(Math.abs(reset-next)<.005,'level-up resets progress immediately');
     await p.tap('#bKit');await p.tap('#bBag');
     await p.waitForSelector('#bag.open');
     const fastTabs=()=>p.evaluate(()=>{
