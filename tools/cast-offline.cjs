@@ -58,10 +58,10 @@ async function check(){
         if(clip.time>0)opening??=performance.now()-started;
         const frame=voice.motion();
         peak=Math.max(peak,frame?.level||0);
-        while(c.breaks?.[index]&&clip.time>=c.breaks[index][0]+.012){
+        while(c.breaks?.[index]&&clip.actionTime>=c.breaks[index][0]+.012){
           const [t,words,who]=c.breaks[index++];
           if(!node.innerText.includes(words)||who&&(h.textContent!==who||frame.speaker!==who))throw Error(k+' failed switch to '+words);
-          lag=Math.max(lag,clip.time-t);
+          lag=Math.max(lag,clip.actionTime-t);
         }
         await new Promise(requestAnimationFrame);
       }

@@ -1,4 +1,4 @@
-// Voice A. Timings in seconds from the start of the shipped recording.
+// Voice A. Timings in seconds from the start of the studio recording.
 export const ELIAS_CUES = {
   e87bcfe4f: {"text": "“The chain under the water. Wait for the wave to pull back.” A little iron knock. Kasumi turns one ear. “There. You heard it together.”", "breaks": [[4.7, "A little"], [6.8, "“There. You"]]},
   ed2608f1d: {"text": "“Pip?” Elias taps the glass once. A chirp. “Good. Someone in this house answers when I call.”", "breaks": [[0.86, "Elias taps"], [2.76, "“Good. Someone"]]},

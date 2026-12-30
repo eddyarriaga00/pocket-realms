@@ -317,6 +317,8 @@ export function postCall(c,x,z,call){
 }
 
 export const bannerChoices=[['tuck','Tuck the hem into the loop'],['loose','Let it fly for travelers']];
+export const heelLine=cricket=>
+  'I stamp on the plank. The stream swallows the thump. '+cricket+' keeps singing. The water hides my steps.';
 export function bannerMemory(c,fallback){
   if(c.said?.banner==='tuck')return 'My little fold is still there. At seven I had to tiptoe to reach it. Now the loop barely comes to my shoulder.';
   if(c.said?.banner==='loose')return 'The hem brushes my cheek. I left it loose so a stranger could spot it from the meadow. Today it brought me home.';

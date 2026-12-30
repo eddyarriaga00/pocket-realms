@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createVoice} from '../js/eclipse/voice.js';
 import {CAST_CUES} from '../js/eclipse/cast-cues.js';
-import {CHILD,postCall} from '../js/eclipse/childhood.js';
+import {CHILD,postCall,heelLine} from '../js/eclipse/childhood.js';
 import {fakeFrames,pass} from './read-time.mjs';
 
 fakeFrames();
@@ -22,15 +22,15 @@ const cues={};
 Object.assign(cues,{story:{speaker:'Elias',text:'Listen.'},other:{speaker:'Elias',text:'Now run.'},
   hunt:{speaker:'Elias',text:'This way.'}});
 
-function rig({starting,bank=cues}={}){
+function rig({starting,bank=cues,avatar=1,load}={}){
   const sources=[],urls=[],timers=[],rows=[];
   const ctx={state:'running',resume:()=>Promise.resolve(),get currentTime(){return performance.now()/1000},
     decodeAudioData:async()=>({duration:60,sampleRate:1000,getChannelData:()=>new Float32Array(1000)}),
     createBufferSource(){const s={connect(){},disconnect(){},start(){},stop(){s.stopped=true}};sources.push(s);return s}};
   const r={sources,urls,rows,timers,on:true,scene:false};
   r.voice=createVoice(()=>r.on?{ctx,bus:{}}:null,async url=>{
-    urls.push(url.pathname.split('/').pop());return {ok:true,arrayBuffer:async()=>null};
-  },{cues:bank,starting,hero:()=>1});
+    urls.push(url.pathname.split('/').pop());return load?load():{ok:true,arrayBuffer:async()=>null};
+  },{cues:bank,starting,hero:()=>avatar});
   const element=()=>{
     const parts={},row={className:'',dataset:{},isConnected:false,
       set innerHTML(html){},querySelector:s=>parts[s]??={textContent:''},
@@ -223,7 +223,7 @@ for(const mute of [true,false]){
   const child={beat:2},P={stats:{lostForest:{child}}};
   const read=(name,line,cls)=>a.chat(name,line,cls,null,line===walk.look[0][3]);
   const step=new Function('CH','b','P','trailReading','save',
-    cut('function readHomeNote','function childUse(')+cut('    if(CH.homeNotes&&!CH.voice','    const hint=homeHint'))
+    cut('function readHomeNote','function childUse(')+cut('    if(CH.homeNotes){','    const hint=homeHint'))
     .bind(null,CH,walk,P,read,()=>{});
   a.chat('Elias',walk.say[0][1]);await a.run();
   step();assert.equal(CH.homeNotes.length,2);assert(!child.seen&&!child.brickTrack);
@@ -232,6 +232,79 @@ for(const mute of [true,false]){
   await a.end();step();await a.run();step();
   assert.equal(CH.homeNotes,null);assert.equal(P.stats.looked,2);assert(child.seen['2.1']);
   assert.deepEqual(a.urls,['road-trail-7.mp3','story-1.mp3','trail-h1-0.mp3']);
+}
+// The age-seven stamp: heel and remark start together, once, after any story recording.
+{
+  const walk=CHILD.find(b=>b.mid==='mark'),at=walk.look.findIndex(l=>l[5]==='listen'),L=walk.look[at],T=32;
+  const step=new Function('CH','b','P','T','trailReading','save','sfx','rings','heelLine',
+    cut('function readHomeNote','function childUse(')+cut('    if(CH.homeNotes){','    const hint=homeHint'));
+  const tap=new Function('CH','b','c','P','T','trailReading','save','sfx','rings','heelLine','renderUsePrompt',
+    cut('function readHomeNote','function childUse(')+
+    cut('  if(CH.look!=null&&!CH.atGoal&&b.look){',"  if(b.kind==='seq'&&b.bugs)"));
+  for(const [cricket,avatar] of [['Pip',1],['Thimble',6]]){
+    const text=heelLine(cricket),bank={story:cues.story,heel:{speaker:'You',avatar,text}};
+    function start(load){
+      const a=rig({bank,avatar,load}),child={beat:2,said:{cricket}},P={x:L[0]*T,y:L[1]*T,stats:{lostForest:{child}}};
+      const CH={voice:a.voice.scope(),look:at},sounds=[];
+      const say=(name,line,cls)=>a.chat(name,line,cls);
+      const args=[say,()=>{},k=>sounds.push(k),[],heelLine];
+      return {a,child,P,CH,sounds,heard:()=>a.urls.filter(u=>u==='heel.mp3').length,
+        press:()=>{CH.look=at;tap(CH,walk,child,P,T,...args,()=>{})},
+        tick:()=>step(CH,walk,P,T,...args),
+        said:()=>a.rows.filter(row=>row.dataset.k==='You|'+text).length};
+    }
+    // Quiet trail: the tap acts at once.
+    let r=start();r.press();await r.a.run();
+    assert.equal(r.CH.heel.id,'stamp');assert.equal(r.said(),1);assert(r.child.heardStream);
+    assert.equal(r.heard(),1);assert.equal(r.a.sources.length,1);
+    await r.a.end();r.tick();r.tick();await r.a.run();assert.equal(r.a.sources.length,1);
+    // A story recording holds the whole action. Waiting ticks add nothing.
+    r=start();r.a.chat('Elias','Listen.');await r.a.run();
+    r.press();r.tick();r.tick();
+    assert(!r.CH.heel&&!r.child.heardStream&&!r.child.seen);assert.equal(r.said(),0);assert.deepEqual(r.CH.homeNotes,[at]);
+    await r.a.end();r.P.moving=true;r.tick();assert.equal(r.said(),0,'waits for still feet');
+    r.P.moving=false;r.tick();await r.a.run();r.tick();
+    assert.equal(r.CH.heel.id,'stamp');assert.equal(r.said(),1);assert.equal(r.CH.homeNotes,null);
+    assert.equal(r.P.stats.looked,1);assert.equal(r.sounds.filter(k=>k==='brook').length,1);
+    assert.equal(r.heard(),1);assert.equal(r.a.sources.length,2,'story, then the stamp');
+    await r.a.end();r.tick();await r.a.run();assert.equal(r.a.sources.length,2);
+    // Leaving during the recording cancels at once. Coming back needs another tap.
+    r=start();r.a.chat('Elias','Listen.');await r.a.run();r.press();
+    r.P.x+=3*T;r.tick();assert.equal(r.CH.homeNotes,null);
+    r.P.x-=3*T;await r.a.end();r.tick();await r.a.run();
+    assert(!r.CH.heel&&!r.child.seen);assert.equal(r.said(),0);assert.equal(r.heard(),0);
+    r.press();await r.a.run();
+    assert.equal(r.said(),1);assert.equal(r.heard(),1);assert.equal(r.a.sources.length,2);
+    // A take that fails to load, or is cut off, leaves one caption and action and never replays.
+    for(const failed of [true,false]){
+      r=start(failed?async()=>({ok:false}):undefined);r.press();await r.a.run();
+      if(!failed){r.a.on=false;await r.a.run();r.a.on=true}
+      r.tick();await r.a.run();
+      assert.equal(r.said(),1);assert.equal(r.P.stats.looked,1);
+      assert.equal(r.sounds.filter(k=>k==='brook').length,1);
+      assert.equal(r.a.sources.length,failed?0:1);
+      if(!failed)assert(r.a.sources[0].stopped);
+    }
+    // Mute keeps the caption and the action.
+    r=start();r.a.on=false;r.press();await r.a.run();
+    assert.equal(r.said(),1);assert.equal(r.CH.heel.id,'stamp');assert.equal(r.a.sources.length,0);
+  }
+}
+// One-time remarks on the trail stay unspent while another recording plays.
+{
+  const gate=(from,to)=>new Function('CH','b','P','T','chat','railHare','walkBack','childGoalPx','dist','dt',cut(from,to));
+  const halfway=gate('  if(b.leadHome){','  if(b.look){');
+  const legs=gate('  if(b.legs && P.riding && !CH.sat){','  if(CH.waveHome>0){');
+  const ride=CHILD.find(b=>b.legs);
+  for(const [run,beat] of [[halfway,{leadHome:1}],[legs,ride]]){
+    const child={said:{}},P={x:0,y:0,riding:true,stats:{lostForest:{child}}};
+    let busy=true,calls=0;
+    const CH={voice:{busy:()=>busy},leg:0,legTime:5};
+    const tick=()=>run(CH,beat,P,32,()=>calls++,{x:0,z:0},()=>'Half way.',()=>({x:5*32,y:0}),
+      (a,b)=>Math.hypot(a.x-b.x,a.y-b.y),.1);
+    tick();assert.equal(calls,0);assert(!child.said.halfwayHome&&!child.coached?.[0]);
+    busy=false;tick();tick();assert.equal(calls,1,run===legs?"legs":"halfway");
+  }
 }
 // A wave at the red post waits out a story recording, then is answered once.
 // These cases use the shipped cue list and the walk home's own lines.

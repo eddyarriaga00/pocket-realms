@@ -92,7 +92,7 @@ import {stations as forestStations,available as winterAvailable,restoreWinter,wi
 import {keepers,nearKeeper,meetKeeper,keeperNotes,guardReady,courier} from './eclipse/keepers.js';
 import {openIntro} from './eclipse/intro.js';
 import {fieldSignal,timeLeft} from './eclipse/signals.js';
-import {keeperPockets,supperPages,homeHint,postCall,bannerChoices,bannerMemory,cricketCall,cricketGreeting,freedSpot,lastEvening,KUMO_RAIL,followRide,lanternStart,lanternPace,underBridgeCover,chaseMarker,prepareChild,childGoal,homecoming,porchShot,blanketPace,hunterPace,echoSeconds,CHILD,CHILD_BOUNDS,SCALE as CHILD_SCALE,GAMES as CHILD_GAMES,MARE,ROADSIDE} from './eclipse/childhood.js';
+import {keeperPockets,supperPages,homeHint,postCall,bannerChoices,bannerMemory,cricketCall,cricketGreeting,freedSpot,lastEvening,KUMO_RAIL,followRide,lanternStart,lanternPace,underBridgeCover,chaseMarker,prepareChild,childGoal,homecoming,porchShot,blanketPace,hunterPace,echoSeconds,CHILD,CHILD_BOUNDS,SCALE as CHILD_SCALE,GAMES as CHILD_GAMES,MARE,ROADSIDE,heelLine} from './eclipse/childhood.js';
 import {startCarry,keepCarry,endCarry,nightTale,roadTrick,trickName,trickCue,useTrick} from './eclipse/night-carry.js';
 /* chapter boundaries by name, so a new beat never shifts them */
 const CH2_AT=CHILD.findIndex(b=>b.kind==='card'&&b.n===2),CH3_AT=CHILD.findIndex(b=>b.kind==='card'&&b.n===3),GRAVES_AT=CHILD.findIndex(b=>b.graves);
@@ -15592,11 +15592,18 @@ function childTrack(b,c,index,part){
 // Count a roadside find only when its caption appears. An interruption before
 // that point leaves the track or milestone available on the next visit.
 function readHomeNote(b,c,index){
-  const key=c.beat+'.'+index;
+  const key=c.beat+'.'+index,L=b.look[index],stamp=L[5]==='listen';
   if(c.seen?.[key])return;
   (c.seen??={})[key]=1;
   if(index===0)c.brickTrack=true;
-  trailReading('You',b.look[index][3],'me');
+  if(stamp){
+    c.heardStream=true;
+    CH.heel={id:'stamp',t:0};
+    sfx('brook');
+    sfx('cricketFar');
+    rings.push({x:L[0]*T,y:L[1]*T,life:1.5,max:1.5,r:30,col:'#a6dcf5'});
+  }
+  trailReading('You',stamp&&c.said?.cricket?heelLine(c.said.cricket):L[3],'me');
   P.stats.looked=(P.stats.looked||0)+1;
   save();
 }
@@ -15667,14 +15674,7 @@ function childUse(handsDone){
       },b.age);
       return;
     }
-    if(L[5]==='listen'){
-      c.heardStream=true;
-      CH.heel={id:'stamp',t:0};
-      sfx('brook');
-      sfx('cricketFar');
-      rings.push({x:L[0]*T,y:L[1]*T,life:1.5,max:1.5,r:30,col:'#a6dcf5'});
-    }
-    if(b.mid==='mark'&&!L[4]&&!L[5]){
+    if(b.mid==='mark'&&!L[4]){
       const index=CH.look;
       CH.look=null;
       sfx('page');
@@ -15682,11 +15682,8 @@ function childUse(handsDone){
       else readHomeNote(b,c,index);
       renderUsePrompt();return;
     }
-    (c.seen??={})[c.beat+'.'+CH.look]=1;CH.look=null;sfx('page');if(L[4])childScene([[L[4],L[2],L[3]]],null,()=>{if(CH.watch){const w=CH.watch;burst(w.x,w.y-10,'#1a1622',16,90,.7,-30);enemies=enemies.filter(e=>e!==w);CH.watch=null}},b.age);else {
-      const line=L[5]==='listen'&&c.said?.cricket?
-        'I stamp on the plank. The stream swallows the thump. '+c.said.cricket+' keeps singing. The water hides my steps.':L[3];
-      trailReading(b.asElias?'Elias':'You',line,'me');
-    }
+    (c.seen??={})[c.beat+'.'+CH.look]=1;CH.look=null;sfx('page');if(L[4])childScene([[L[4],L[2],L[3]]],null,()=>{if(CH.watch){const w=CH.watch;burst(w.x,w.y-10,'#1a1622',16,90,.7,-30);enemies=enemies.filter(e=>e!==w);CH.watch=null}},b.age);
+    else trailReading(b.asElias?'Elias':'You',L[3],'me');
     P.stats.looked=(P.stats.looked||0)+1;save();renderUsePrompt();return;
   }
   if(b.kind==='seq'&&b.bugs){ /* the jar comes down: a short cutscene, and count the knock or the release once it happens */
@@ -16433,7 +16430,16 @@ function childTick(dt){
   if(b.kind==='card'){if(!CH.carded){CH.carded=true;chapterCard(b.n)}return}
   if(CH.cd>0){CH.cd-=dt;if(CH.cd<=0)renderUsePrompt()}
   if(b.mid==='mark'){
-    if(CH.homeNotes&&!CH.voice?.busy?.()&&!CH.waveHome){
+    if(CH.homeNotes){
+      // Leaving the plank cancels a waiting stamp, even if you come straight back.
+      for(let i=CH.homeNotes.length-1;i>=0;i--){
+        const L=b.look[CH.homeNotes[i]];
+        if(L[5]==='listen'&&Math.hypot(P.x-L[0]*T,P.y-L[1]*T)>=1.7*T)CH.homeNotes.splice(i,1);
+      }
+      if(!CH.homeNotes.length)CH.homeNotes=null;
+    }
+    if(CH.homeNotes&&!CH.voice?.busy?.()&&!CH.waveHome&&
+       (b.look[CH.homeNotes[0]][5]!=='listen'||!(P.moving||P.jT>0||P.atkT>0))){ // The stamp needs still feet.
       readHomeNote(b,P.stats.lostForest.child,CH.homeNotes.shift());
       if(!CH.homeNotes.length)CH.homeNotes=null;
     }
@@ -16447,7 +16453,7 @@ function childTick(dt){
   if(b.leadHome){
     const state=P.stats.lostForest.child;
     const distance=(P.x/T-railHare.x)**2+(P.y/T-railHare.z)**2;
-    if(!state.said?.halfwayHome&&distance<36){
+    if(!state.said?.halfwayHome&&distance<36&&!CH.voice?.busy?.()){
       (state.said??={}).halfwayHome=true;
       chat('Elias',walkBack(state.said));
     }
@@ -16537,7 +16543,7 @@ function childTick(dt){
     if(CH.leg!==i){CH.leg=i;CH.legTime=0}
     CH.legTime+=dt;
     // Leave space for the previous stop’s dialogue. Skip a missed cue.
-    if(b.legs[i] && CH.legTime>4 && !c.coached?.[i] && goal){
+    if(b.legs[i] && CH.legTime>4 && !c.coached?.[i] && goal && !CH.voice?.busy?.()){
       const gap=dist(P,goal)/T;
       if(gap>2.4 && gap<(i===3?22:7)){
         (c.coached??={})[i]=true;
@@ -18148,7 +18154,7 @@ const G3 = {
       if(page.hearChain&&!page.knocks){
         // Leave a beat after "pull back" for the knock, then turn Kasumi's ear.
         // Use the visible scene clock if the line is muted or unavailable.
-        const t=page.voiceLine?.time??trailSeconds(page);
+        const t=page.voiceLine?.actionTime??trailSeconds(page);
         if(t>=4.92&&!document.hidden){
           page.knocks=1;
           CH.shoreListen=true;
@@ -18161,7 +18167,7 @@ const G3 = {
         cs=page.coverage??={action:'rideEnd',snap:true,
           at:{x:MARE[0],y:MARE[1]+1.05},yaw:page.pageIndex?-.44:-.25,pitch:.19};
         // Kasumi hears the child's little whistle 2.1 seconds into the take.
-        const heard=page.voiceLine?.time;
+        const heard=page.voiceLine?.actionTime;
         cs.attention=page.pageIndex||this.gentle?1:heard==null?clamp((u-.23)*2.7,0,1):clamp((heard-2.1)*1.5,0,1);
         cs.y=2.06;
         cs.dist=(wide?4.85+.46*clamp((410-gameHeight)/90,0,1):5.85)-.19*u*u*(3-2*u);
@@ -18226,7 +18232,7 @@ const G3 = {
           // The jar tap, thumb comparison and answering chirp follow the
           // spoken name, even if the recording takes a moment to load.
           const greeting=ph===6&&page.pageIndex===0&&child.said?.cricket;
-          const heard=greeting?page.voiceLine?.time:null;
+          const heard=greeting?page.voiceLine?.actionTime:null;
           const t=heard==null?trailSeconds(page):Math.max(0,heard-.37);
           cs=postShot({mp,ph,t},gameHeight>innerWidth,this.gentle);
           if(ph===6&&page.pageIndex===1&&child.said?.cricket&&child.keptJar){

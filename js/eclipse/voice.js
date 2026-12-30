@@ -40,6 +40,8 @@ export const voiceName = (speaker, text) => speaker === 'Elias' ? names.get(text
 // Hardcore presents the latch action as narration on the same page.
 // Match this specific reading only. Other surrounding words may change the speaker.
 export function castText(speaker,text){
+  // The outdoor notch and the insert reverse the direction around the same spoken word.
+  if(speaker==='Elias'&&text==='“Seven.” He blows the dust out of the cut.')return 'He blows the dust out of the cut. “Seven.”';
   return speaker==='You'&&text==='I lift the latch and stand aside. “In you go, stranger.”'
     ?'“In you go, stranger.”':text;
 }
@@ -59,8 +61,10 @@ function indexCast(cues) {
   return found;
 }
 
-// Boundaries are measured in the final audio, in seconds. Splits use the
-// original script so the reader, checkpoint and accessibility text stay intact.
+// Phrase markers and physical actions are authored in studio seconds.
+// Cast and Elias masters are shortened offline without changing pitch.
+// Keep sound levels, durations, loading and stall detection on the audio clock.
+const CAST_TEMPO = 1.12;
 const breaks = {
   tall: [[2.5, 'Even magic'], [5.95, 'He folds']],
   why: [[3.38, 'I never'], [7.4, 'He folds']],
@@ -150,8 +154,18 @@ async function fetchVoice(url, options) {
   try { return await fetch(url, options); }
   catch (error) {
     if (!options.signal.aborted) {
-      const saved = await globalThis.caches?.match(url.href, {cacheName:'pocketrealms-assets-v1',ignoreSearch:true});
+      const lookup = {cacheName:'pocketrealms-assets-v1'};
+      const cast = !url.pathname.includes('/narrator/');
+      const saved = cast
+        ? await globalThis.caches?.match(url.href+'?speech=233', lookup)
+        : await globalThis.caches?.match(url.href, {...lookup,ignoreSearch:true});
       if (saved?.ok && !options.signal.aborted) return saved;
+      // A previously installed copy can be offline before the first update.
+      if (cast && !options.signal.aborted) {
+        const old = await globalThis.caches?.match(url.href, lookup);
+        if (old?.ok && !options.signal.aborted)
+          return new Response(old.body, {headers:{'X-Voice-Tempo':'1'}});
+      }
     }
     throw error;
   }
@@ -177,13 +191,14 @@ export function createVoice(output, load = fetchVoice,
     // Optional conversations and branch replies can arrive between preloads.
     // Eviction leaves the currently playing source connected until it finishes.
     if (cache.size >= 6) cache.delete(cache.keys().next().value);
-    entry = {buffer: null, failed: false};
+    entry = {buffer: null, failed: false, tempo: name.startsWith('narrator/') ? 1 : CAST_TEMPO};
     cache.set(name, entry);
     const abort = new AbortController();
     const timeout = setTimeout(() => abort.abort(), 9000);
-    load(new URL('../../sounds/voice/' + name + '.mp3', import.meta.url), {signal: abort.signal})
+    load(new URL('../../sounds/voice/' + name + '.mp3', import.meta.url), {signal: abort.signal, cache: 'no-cache'})
       .then(response => {
         if (!response.ok) throw Error('Voice unavailable');
+        if (response.headers?.get?.('X-Voice-Tempo') === '1') entry.tempo = 1;
         return response.arrayBuffer();
       })
       .then(bytes => ctx.decodeAudioData(bytes))
@@ -217,7 +232,7 @@ export function createVoice(output, load = fetchVoice,
         return face;
       }
       const elapsed = ctx.currentTime - started;
-      while (next < (line.breaks?.length || 0) && elapsed >= line.breaks[next][0]) {
+      while (next < (line.breaks?.length || 0) && elapsed * entry.tempo >= line.breaks[next][0]) {
         face.speaker = bodyName(line.breaks[next++][2]) || face.speaker;
       }
       face.level = voiceLevel(samples, entry.buffer.sampleRate, elapsed);
@@ -267,16 +282,24 @@ export function createVoice(output, load = fetchVoice,
       } else {
         stalled = 0;
         clock = ctx.currentTime;
-        show?.(clock - started);
+        show?.((clock - started) * entry.tempo);
         // Audio time, not wall time: only a lost onended gets this far.
         if (clock - started > entry.buffer.duration + STALL_WAIT) stop();
       }
       return !done;
     }
-    const clip = current = {held, stop, motion, get duration() { return entry.buffer?.duration; }, get live() { return !done; }, get time() {
-      if (done && !complete) return null;
-      return source ? Math.min(ctx.currentTime - started, entry.buffer.duration) : 0;
-    }};
+    const clip = current = {held, stop, motion,
+      get actionTime() {
+        const elapsed = this.time;
+        return elapsed == null ? null : elapsed * entry.tempo;
+      },
+      get duration() { return entry.buffer?.duration; },
+      get live() { return !done; },
+      get time() {
+        if (done && !complete) return null;
+        return source ? Math.min(ctx.currentTime - started, entry.buffer.duration) : 0;
+      }
+    };
     held();
     return clip;
   }

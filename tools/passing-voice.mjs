@@ -20,6 +20,8 @@ try{
   assert.equal(spawnSync(process.execPath,['tools/cast-lines.mjs',out]).status,0);
   rows=JSON.parse(readFileSync(out,'utf8')).lines;
 }finally{rmSync(dir,{recursive:true,force:true})}
+assert.equal(rows.filter(r=>r.scene==='The hare'&&r.segment==='childhood'&&r.text.includes('=')).length,0);
+assert(rows.some(r=>r.branch==='outdoor notch'&&r.recorded?.endsWith('/meadow-1379.mp3')));
 const listed=(speaker,text)=>rows.some(r=>r.speaker===speaker&&r.text===text&&r.routed);
 const need=(speaker,text)=>assert(listed(speaker,text),speaker+' is missing: '+text);
 
@@ -39,7 +41,7 @@ need('You','The hem holds. Now I can hear the water again.');
 
 // Check every shipped passing take against the real text including the selected
 // hero, even where an earlier choice puts the line on another branch.
-const passing=Object.entries(CAST_CUES).filter(([key])=>key.startsWith('passing-')||key.startsWith('react-'));
+const passing=Object.entries(CAST_CUES).filter(([key])=>key.startsWith('passing-')||key.startsWith('react-')||key.startsWith('meadow-'));
 for(const [key,cue] of passing){
   const file='sounds/voice/cast/'+key+'.mp3';
   assert(rows.some(r=>r.routed&&r.text===cue.text&&r.speaker===cue.speaker&&

@@ -78,7 +78,13 @@ for(const full of [false,true]){
   await tick();clip.held();pass(.1);
   assert.equal(!!node.nodes,!full);
   assert.deepEqual(r.voice.motion(),{speaker:'Leo',level:0});
-  for(let i=0;i<30;i++){pass(.1);clip.held()}
+  // Two seconds into the studio take is just under 1.79 s in the game.
+  pass(1.6);clip.held();
+  assert.equal(r.voice.motion().speaker,'Leo');
+  pass(.2);clip.held();
+  assert.equal(r.voice.motion().speaker,'Lily');
+  assert.equal(heading.textContent,full?'Leo':'Lily');
+  pass(1.2);clip.held();
   if(!full)assert.equal(node.nodes.filter(n=>n.hidden===false)[0].textContent,'“West!”');
   assert.equal(heading.textContent,full?'Leo':'Lily');
   assert.equal(r.voice.motion().speaker,'Lily');
@@ -119,9 +125,10 @@ r.voice.play('Narrator','No recording.');assert(r.sources[0].stopped);assert.equ
     let playing=v.play('Leo',cues.leo.text);
     await tick();await tick();
     assert(playing.held());assert.equal(r.sources.length,1);
+    pass(.5);assert.equal(playing.actionTime,playing.time,'old cached take uses studio time');
     playing=v.play('Lily',cues.lily.text);await tick();await tick();
     assert(!playing.held());assert.equal(r.sources.length,1);
-    assert.deepEqual(seen,[['leo.mp3','pocketrealms-assets-v1'],['lily.mp3','pocketrealms-assets-v1']]);
+    assert.deepEqual(seen,['leo.mp3?speech=233','leo.mp3','lily.mp3?speech=233','lily.mp3'].map(k=>[k,'pocketrealms-assets-v1']));
     assert(readFileSync(new URL('../sw.js',import.meta.url),'utf8').includes("ASSETS = 'pocketrealms-assets-v1'"));
   }finally{
     globalThis.fetch=prior;

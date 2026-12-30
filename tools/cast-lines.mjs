@@ -8,7 +8,7 @@ globalThis.matchMedia??=()=>({matches:false,addEventListener(){}});
 
 const {lineSeconds}=await import('../js/line-time.js');
 const {bridgeMemory}=await import('../js/eclipse/reedbank.js');
-const {CHILD,bannerMemory,homecoming,lastEvening,cricketGreeting,supperPages}=await import('../js/eclipse/childhood.js');
+const {CHILD,bannerMemory,homecoming,lastEvening,cricketGreeting,supperPages,heelLine}=await import('../js/eclipse/childhood.js');
 const {trail}=await import('../js/eclipse/forest.js');
 const {lampLines}=await import('../js/eclipse/prologue.js');
 const {voices}=await import('../js/eclipse/voices.js');
@@ -92,6 +92,8 @@ CHILD.forEach((b,i)=>{
   for(const [k,r] of Object.entries(b.reply||{}))page(r,'choice: '+k);
   for(const [at,text,who] of b.say||[])add({...base,branch:'walking at '+at+'s',speaker:who||'Elias',text,route:'subtitle',speech:true});
   for(const l of b.look||[])add({...base,branch:'optional look: '+l[2],speaker:l[4]?l[2]:b.asElias?'Elias':'You',speech:!l[4],text:l[3],route:l[4]?'story-page':'subtitle'});
+  if(b.look?.some(l=>l[5]==='listen'))for(const cricket of ['Pip','Thimble'])
+    add({...base,branch:'optional look: stamp, cricket named '+cricket,speaker:'You',speech:true,dynamic:true,text:heelLine(cricket),route:'subtitle'});
   // Tracking opens a question at either end and speaks only the middle two markers.
   if(!b.tracking)for(const [,,text] of b.pts||[])add({...base,branch:'landmark',speech:b.who==='Elias'||b.who==='You',speaker:b.graves?'First light':typeof b.who==='string'?b.who:'',text,route:b.graves?'story-page':'subtitle'});
   if(b.homeTrail){
@@ -138,6 +140,9 @@ for(const cricket of ['Pip','Thimble']){
   add({segment:'childhood',chapter:1,scene:'The seventh mark',branch:'cricket named '+cricket,speaker:r[1],text:r[2],route:'story-page',files:CH_FILES});
 }
 
+add({segment:'childhood',chapter:1,scene:'The seventh mark',branch:'outdoor notch',speaker:'Elias',
+  text:'“Seven.” He blows the dust out of the cut.',route:'subtitle',speech:true,files:['js/game.js']});
+
 // Handwork includes distinct replies to missed inputs and the Hunter
 // borrowing the parents' voices. Keep the on-screen attribution unchanged.
 const {WORK}=await import('../js/eclipse/handwork.js');
@@ -162,7 +167,7 @@ function trailLine(chapter,scene,speaker,text,route='subtitle',file=gameFile){
 for(const hare of ['wait','wide','lead'])trailLine(3,'Walk home','Elias',walkBack({hare}),'subtitle','js/eclipse/echoes.js');
 const tracks=CHILD.find(b=>b.tracking);
 for(const idx of [1,2])trailLine(3,tracks.title,'Elias',tracks.pts[idx][2],'subtitle','js/eclipse/childhood.js');
-const hareCode=gameCode.slice(gameCode.indexOf('const reply=first?'),gameCode.indexOf('function childUse(handsDone)'));
+const hareCode=gameCode.slice(gameCode.indexOf('const reply=first?'),gameCode.indexOf('function readHomeNote('));
 for(const [,text] of hareCode.matchAll(/'([^'\n]{30,})'/g))trailLine(3,'The hare',text.startsWith('A grey ear')?'You':'Elias',text,'story-page');
 for(const text of ['“Here’s the river. Follow this bend to the last bridge.”','“Every road must carry a stranger home.”',
   '“The river, then the bridge. Every road must carry a stranger home.”'])trailLine(3,'A road on your palm','Elias',text,'story-page','js/eclipse/forest.js');
@@ -395,7 +400,8 @@ for(const [path,speakers] of [['js/eclipse/childhood.js',{notch:'Elias',tinder:'
       // Replace the looser inline entry with the verified shot.
       const old=rows.findIndex(r=>r.text===text&&r.source===path+':'+(n+1)&&r.segment.startsWith('inline'));
       if(old>=0)rows.splice(old,1);
-      if(id==='ferry'&&(line.includes('const detail=')||line.includes("shore==='boat'")||line.includes('exit:')))continue;
+      // These four fragments are already inventoried in the full ferry lines.
+      if(line.includes('const detail=api.memory')||line.includes("shore==='boat'")||id==='ferry'&&line.includes('exit:'))continue;
       add({segment:path.includes('childhood')?'childhood':'ages 12-18',chapter:null,scene:'prop shot '+id,
         speaker:HERO_LESSONS.has(text)?'You':speaker,text,route:'prop-shot',files:[path]});
     }

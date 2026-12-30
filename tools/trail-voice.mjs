@@ -39,6 +39,26 @@ for(const [stem,cue] of trail){
   }
 }
 
+// A missing performance must stay silent, even when another portrait has one.
+// Exercise every playable hero against every hero line across all scene routes.
+const byText=new Map();
+for(const [stem,cue] of Object.entries(CAST_CUES)){
+  if(cue.speaker!=='You')continue;
+  if(!byText.has(cue.text))byText.set(cue.text,new Map());
+  byText.get(cue.text).set(cue.avatar,'cast/'+stem+'.mp3');
+}
+for(const [text,files] of byText){
+  const r=rig();
+  for(let id=1;id<=6;id++){
+    r.avatar=String(id);
+    r.urls.length=0;
+    const take=r.voice.play('You',text);
+    assert.equal(!!take,files.has(id),text);
+    assert.deepEqual(r.urls,files.has(id)?[files.get(id)]:[],text);
+    take?.stop();
+  }
+}
+
 // The meadow's three cricket lines are takes 0 to 2.
 const take=(id,i)=>'trail'+id+'-'+i+([1,6].includes(id)?'-v2':'');
 const lines=CHILD.find(b=>b.bugs).pts.map(p=>p[2]);
@@ -49,7 +69,7 @@ let r=rig(),line=row();
 let clip=r.voice.subtitle('You',lines[0],line);
 await tick();pass(.1);
 assert(line.set.has('speaking'));assert.equal(clip.duration,8);
-pass(3);assert(clip.held());assert(Math.abs(clip.time-3)<.2);
+pass(3);assert(clip.held());assert(Math.abs(clip.time-3)<.2);assert.equal(clip.actionTime,clip.time*1.12);
 pass(5.1);r.sources[0].onended();
 assert(!clip.held());assert.equal(clip.time,8);assert(!line.set.has('speaking'));
 
@@ -190,6 +210,15 @@ assert.equal(store.size,replaced.length+kept.length);
 net.offline=true;
 for(const stem of replaced)assert.equal(await get(stem),'new',stem);
 for(const stem of kept)assert.equal(await get(stem),'old',stem);
+
+// Old speech stays available offline. Replace just the played take on reconnect.
+net.offline=false;
+assert.equal(await get(kept[0]),'new');
+assert.equal(net.seen.at(-1)[1],'no-cache');
+assert(!store.has(root+kept[0]+'.mp3'));
+net.offline=true;
+assert.equal(await get(kept[0]),'new');
+assert.equal(await get(kept[1]),'old');
 
 // A fetch refused before the worker sees it still finds the new take.
 const prior=globalThis.fetch;

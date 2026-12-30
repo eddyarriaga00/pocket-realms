@@ -121,7 +121,7 @@ export function insert(id,title,lines,finish,options={}){
     if(gate.check())focusStory(d,foot.children);
     if(!options.atEnd)options.onEnd?.();
   }
-  const timedLesson=['flour','crossing','ferry','toll','homeLight','splint','span'].includes(id);
+  const timedLesson=['notch','flour','crossing','ferry','toll','homeLight','splint','span'].includes(id);
   function tick(now){
     if(!d.open||!d.isConnected){clear();return}
     if(over||active!==shot)return;
@@ -138,11 +138,11 @@ export function insert(id,title,lines,finish,options={}){
     // Map the voice clock to the existing animation and its sound cues.
     const tinder=id==='tinder'&&lines.length===2;
     if(tinder&&index===0){
-      const t=clip?.live?clip.time:null;
+      const t=clip?.live?clip.actionTime:null;
       const strike=t==null?prev+dt:t<.74?t:.74+(t-.74)*.38;
       shot.t=Math.max(prev,Math.min(2.25,strike));
-    }else if(tinder&&index===1&&clip?.live&&clip.time!=null){
-      shot.t=Math.max(prev,Math.min(duration,2.25+clip.time));
+    }else if(tinder&&index===1&&clip?.live&&clip.actionTime!=null){
+      shot.t=Math.max(prev,Math.min(duration,2.25+clip.actionTime));
     }else if(timedLesson && clip?.live){
       // Keep the action and its sound effects in the current caption's
       // portion of the shot, including the wait for a cold mobile download.

@@ -68,6 +68,7 @@ async function asset(event) {
   const req = event.request;
   const url = new URL(req.url);
   const version = /\/sounds\/voice\/narrator\/[a-z0-9-]+\.mp3$/.test(url.pathname) ? '?reading=228' :
+    /\/sounds\/voice\/(?:cast|elias)\/[a-z0-9_-]+\.mp3$/.test(url.pathname) ? '?speech=233' :
     /\/models\/(?:nature|city|townprops|village)\.glb$/.test(url.pathname) ? '?bake=358' :
     /\/models\/eclipse\/(?:loom|spring|chimes|still)\.glb$/.test(url.pathname) ? '?craft=358' :
     url.pathname.endsWith('/models/eclipse/resin.glb') ? '?larch=357' :
@@ -98,7 +99,13 @@ async function asset(event) {
   try {
     response = await fetchCode(req, () => fetch(req, version ? {cache:'no-cache'} : undefined));
   } catch (error) {
-    if (previous) return (await cache.match(previous)) || Response.error();
+    if (previous) {
+      const saved = await cache.match(previous);
+      // Offline during the tempo update. Old recordings still use studio time.
+      if (saved?.ok && version === '?speech=233' && !new URL(previous.url).search)
+        return new Response(saved.body, {headers:{'Content-Type':'audio/mpeg','X-Voice-Tempo':'1'}});
+      return saved || Response.error();
+    }
     throw error;
   }
   if (cache && response.status === 200) remember(event, response, cache, key, previous);
