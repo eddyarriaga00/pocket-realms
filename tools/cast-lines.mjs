@@ -299,6 +299,25 @@ for(const mark of ['fever','remedy','vigil','shift']){
   for(const room of ['washHome','herbHall'])visit(room,16,mark,{seen:vigil});
 }
 
+// Unprompted talk at home comes from the room clock, not from a tap.
+const {tickHouse}=await import('../js/eclipse/household.js');
+const overheard=new Set();
+for(const chapter of ['keeperHome','washHome','herbHall'])for(let step=0;step<=18;step++)
+  for(const flags of [{},{ill:true},{visits:{stair:true,boots:true,broth:true}},{visits:{watch:true}},
+    {family:true},{oldWave:true},{recovery:false,departure:false,alarm:false}]){
+    const L={chapter},age=step<=8?12:step<=9?13:step<=12?14:step<=14?15:step+1;
+    populate(L,{campaign:true,edition:1,mode:'standard',seasons:true,age,step,seen:{},dawn:{}});
+    Object.assign(L.house,{alarm:false,drill:false},flags);
+    for(let n=0;n<600;n++){
+      tickHouse(L,.5,-99,-99);
+      const {speaker,text}=L.house,id=chapter+'\n'+speaker+'\n'+text;
+      if(!text||overheard.has(id))continue;
+      overheard.add(id);
+      add({segment:'passing remarks',chapter:null,scene:'At home · '+chapter,branch:'overheard',
+        speaker,text,route:'resident',speech:true,routed:true,files:homeFiles});
+    }
+  }
+
 // Rewrites, branches and prompts written inline. Read from the source so none
 // is hidden; a joined or templated string is marked dynamic.
 const inline=['forest','exam','seasons','years','settlement','winter-memories','winter','cellar','passage','household',
@@ -308,14 +327,21 @@ const unescape=s=>s.replace(/\\(['"`\\])/g,'$1');
 // Calls during the hunt can choose words with a ternary. Capture the
 // individual alternatives, excluding channel flags, on the actual call.
 gameCode.split('\n').forEach((code,n)=>{
-  const call=code.match(/chat\('Elias',(.+)\)/);
+  const call=code.match(/chat\('(Elias|You)',(.+)\)/);
   if(!call)return;
-  for(const [,text] of call[1].matchAll(STRING)){
-    if(!text || !/[.!?]$/.test(text) || rows.some(r=>r.speaker==='Elias'&&r.text===text))continue;
-    add({segment:'inline (assign chapter from source)',chapter:null,scene:'Trail calls',speaker:'Elias',
+  const [,speaker,words]=call;
+  for(const m of words.matchAll(STRING)){
+    const text=unescape(m[1]??m[2]??m[3]??'');
+    if(!/[.!?]$/.test(text) || rows.some(r=>r.speaker===speaker&&r.text===text))continue;
+    add({segment:'inline (assign chapter from source)',chapter:null,scene:'Trail calls',speaker,
       text,route:'subtitle',source:gameFile+':'+(n+1),speech:true});
   }
 });
+// A remembered childhood choice determines the line after the morning tea cutaway.
+const tea=gameCode.match(/chat\('You',question==='why'\?\s*'([^']+)'\s*:\s*'([^']+)'/);
+for(const [i,text] of (tea?.slice(1)||[]).entries())
+  add({segment:'ages 12-18',chapter:6,scene:'Return to the lamp',branch:i?'far':'why',
+    speaker:'You',text,route:'subtitle',files:[gameFile],speech:true});
 for(const text of ['There you are. Warm paws first. Then you can have my lap.','Give me that paw. Another burr? You took the long way home.',
   'Smell that? The root’s starting to catch.','Hold still a moment. Did you hear the floor knock?',
   'I used to watch for that hand above the grass. Now I can see your whole head.']){
@@ -453,6 +479,94 @@ for(let ch=1;ch<=6;ch++){
     show(id,{entry,seen:{dispatch:'sound'},child:{said:{door}}},entry,()=>{},'');
 }
 
+/* ---------- passing remarks: ask the game for the words it would show ---------- */
+const {neighborLine}=await import('../js/eclipse/demeanor.js');
+const {trailLife,greetings,familiarGreeting}=await import('../js/eclipse/trail-life.js');
+const {roadGreeting,roadTraders}=await import('../js/eclipse/road-trade.js');
+const standingBook=await import('../js/eclipse/standing.js');
+const charter=await import('../js/eclipse/charters.js');
+const watch=await import('../js/eclipse/road-watch.js');
+const {villains}=await import('../js/eclipse/villains.js');
+const {postCall}=await import('../js/eclipse/childhood.js');
+function passing(branch,speaker,text,extra){
+  add({segment:'passing remarks',chapter:null,scene:'While walking',branch,speaker,text,route:'subtitle',
+    speech:true,files:['js/eclipse/demeanor.js','js/eclipse/trail-life.js','js/eclipse/road-trade.js',
+      'js/eclipse/villains.js','js/eclipse/road-watch.js','js/eclipse/charters.js','js/eclipse/standing.js','js/game.js'],...extra});
+}
+function method(name,next){
+  const from=game.indexOf('  '+name+'('),to=game.indexOf('  '+next,from+1);
+  if(from<0||to<0)throw Error('Missing '+name);
+  return game.slice(from,to).trim().replace(/,$/,'');
+}
+const heard=[];
+let walker={},title=null,roadClock={day:1};
+const env={paused:false,talkNpc:null,cine:null,SET:{chatter:true},
+  $:()=>({classList:{contains:()=>false},childElementCount:0}),document:{getElementById:()=>null},
+  P:{x:0,y:0,get stats(){return walker}},get clock(){return roadClock},standing:()=>title,
+  inForestChapter:()=>false,childActive:()=>false,familiarGreeting,roadGreeting,charter,watch,
+  hearsThreat:standingBook.hearsThreat,rumor:standingBook.rumor,saluteLine:standingBook.saluteLine,
+  chat:(speaker,text)=>heard.push([speaker,text]),subtitles:{lastElementChild:null}};
+const speakers=new Function('env','with(env){return ({'+method('greetTraveler','homeCall(')+'}).greetTraveler}')(env);
+function greet(branch,name,line,turn,extra){
+  heard.length=0;
+  speakers(name,line,turn);
+  for(const [speaker,text] of heard)passing(branch,speaker,text,extra);
+}
+
+// Camp neighbours: any contact with a greeting is listed without naming them here.
+for(const [id,name] of Object.entries(NAMES))for(const familiar of [-2,-1,0,1,2])for(const visit of [0,1]){
+  const line=neighborLine(id,familiar,visit);
+  if(line)greet('neighbour greeting',name,line,1);
+}
+
+const travelers=trailLife.filter(route=>route[1]==='person').map(route=>route[0]);
+const orders=Object.values(roadTraders).map(t=>t.order.id);
+const done=ids=>({nq:{done:Object.fromEntries(ids.map(id=>[id,1]))}});
+const news=[done(orders),...orders.map(id=>done([id]))];
+const forest=f=>({lostForest:{campaign:true,done:true,...f}});
+const remembered=[forest({cutterCrossed:true}),forest({cutterCrossed:true,trapMended:true}),
+  forest({meadow:{comb:'left',paid:true}}),forest({child:{brickTrack:true}}),{trailBonds:{deer:{known:true}}},
+  ...[{},{returns:true},{signal:'tap'}].map(dog=>({trailBonds:{dog:{signal:'hand',...dog}}})),
+  ...[{},{returns:true},{signal:'blink'}].map(cat=>({trailBonds:{cat:{signal:'palm',...cat}}})),
+  ...villains.flatMap(v=>['mended','jailed','spared','bargain','fought','warned'].map(end=>forest({villains:{[v.id]:{end}}}))),
+  forest({})];
+const houseIds=Object.keys(standingBook.houses);
+const debts=houseIds.flatMap(id=>[{took:0},{took:0,paid:0},{gift:0}].map(mark=>({houseWord:{[id]:mark}})));
+for(const name of travelers){
+  if(!greetings[name])throw Error('No greeting for trail traveler '+name);
+  const district=charter.districtFor(name);
+  const witnessed=houseIds.flatMap(id=>['take','repay','give','order'].map(act=>({testimony:{[id]:{[act]:{seen:[name]}}}})));
+  const chartered=[{},{lostForest:{cutterCrossed:true}},{roadVoices:{ilsa:true}},
+    ...['green','blue'].map(cuffs=>({lostForest:{seen:{cuffs}}})),
+    ...['work','care'].map(project=>({charters:{[district]:project}})),...debts]
+    .map(s=>({charters:{[district]:true},...s}));
+  // A march only logs its own two posts.
+  const alarms=['bram','kaji','pell','ilsa','mei','nettle'].filter(id=>watch.realm(id)===district).flatMap(id=>['missed','tried','held','warned']
+    .map(result=>forest({roadWatch:{[district]:{last:{id,result}}}})));
+  for(const [branch,states] of [['traveler greeting',[{},...news]],['traveler memory',remembered],
+    ['traveler warning or report',[...debts,...witnessed,...chartered,...alarms]]]){
+    for(walker of states)for(const clock of [{day:1},{day:1,rain:true},{day:1,night:true}]){
+      roadClock=clock;
+      const turns=branch==='traveler memory'?6*villains.length:6;
+      for(let turn=0;turn<turns;turn++)greet(branch,name,greetings[name][turn%greetings[name].length],turn);
+    }
+  }
+  walker={};roadClock={day:1};
+  for(title of standingBook.honours)greet('traveler salute to a title',name,greetings[name][0],0,{dynamic:true});
+  title=null;
+}
+
+// Companions answer a tap on the trail. The same words open their conversation.
+const company=new Function('return ({'+game.split('const roadCompany={')[1].split('\n};')[0]+'})')();
+for(const [handle,[speaker,line]] of Object.entries(company))for(const stats of [{},...news])
+  for(const clock of [{},{rain:true},{night:true}])for(let turn=0;turn<3;turn++)
+    passing('companion greeting',speaker,roadGreeting(handle,stats,clock,line,turn),{route:'talk'});
+
+const walkHomeCall=new Function('env','with(env){return ({'+method('homeCall','get visitPanel')+'}).homeCall}')(env);
+for(const age of [12,13]){heard.length=0;walkHomeCall(age);for(const [speaker,text] of heard)passing('walking home',speaker,text)}
+for(const [x,z] of [[442.5,200],[442.5,206.6],[442.5,213]])
+  passing('red post',  'Elias',postCall({},x,z,''),{segment:'childhood',chapter:1,files:['js/eclipse/childhood.js']});
+
 /* ---------- optional, but reachable while these chapters are open ---------- */
 for(const [speaker,v] of voices){
   const walk=(x,branch)=>{
@@ -517,7 +631,8 @@ const out={
     'quest chapters':'Chapters 1-6 (shown as Aetheris lessons in Eclipse). Chapter 7 starts at quest s7 and is excluded.'},
   routed:'Supported path for matching text. Only recorded and heroFiles identify available audio. Inline candidates need manual checks.',
   otherPaths:['Unlisted incidental dialogue beyond the lantern, post and hush calls','Cup, flint and jar prompts (game sheets)','Trade offers',
-    'Keeper, road, visit and lodging books','Passer-by remarks','Chapter 7 onward quests and The Long Dive prologue cutscenes'],
+    'Keeper, road, visit and lodging books','Classic city passer-by remarks',
+      'Star Hall and campus resident hints','Chapter 7 onward quests and The Long Dive prologue cutscenes'],
   counts:{segment:count('segment'),kind:count('kind'),route:count('route')},
   lines:rows
 };

@@ -7051,6 +7051,7 @@ function openSocial(w) {
     const traveler=w.bot&&roadCompany[w.name];
     if(!traveler||paused||P.dead)return;
     if(dist(w,P)>60){toast('Walk closer to speak to '+traveler[0]+'.');return}
+    w.voiceRole=traveler[0]; // the body that answers is the one whose mouth moves
     const turn=w.roadTurn||0;
     const greeting=roadGreeting(w.name,P.stats,clock,traveler[1],turn);
     if(P.stats.lostForest?.campaign)chatWith(traveler[0],greeting);

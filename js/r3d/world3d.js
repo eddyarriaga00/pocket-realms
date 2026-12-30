@@ -3791,14 +3791,14 @@ export async function createR3D(G) {
     }
     // Names on player saves can match an NPC. Use the staged role, including
     // the flashback in which the player controls Elias, for mouth movement.
-    let voiceLevel;
+    let voiceLevel,speaking=false;
     if (voiceFrame) {
       const role=hero?(frameChild?.asElias?'Elias':'You'):st.voiceRole||e.voiceRole;
-      if(role)voiceLevel=role===voiceFrame.speaker?voiceFrame.level:0;
+      if(role){speaking=role===voiceFrame.speaker;voiceLevel=speaking?voiceFrame.level:0}
     }
     animate(c.ch, G.hitStop > 0 ? dt * .12 : dt, {
       voiceLevel,
-      directed:st.directed||staged,cutToMark, testimony:st.testimony, measure:st.measure, art:st.art, ring:st.ring, look:gazeAt, back:c.back, twist:c.twist, aerial:st.aerial, stance:st.stance, boxing:st.boxing, swim:!!st.swim, down:st.down?c.fall:0, keepsake:hero&&(e.stats.lostForest?.seen?.farewell==='wrist'||st.chore?.work==='keepThread'||st.chore?.work==='breakGrip'), chore:st.crawl?null:st.chore||(st.rainshade?rainPose:null), /* on hands and knees the hands are on the ground, not on the jar */ kneel:st.kneel, vigil:st.vigil, seated:st.seated, splint:st.splint, skating:st.skating, gentle:G.gentle, listening:st.listening, bow:st.bow, brace:st.brace&&{...st.brace,ground:(px,pz)=>gy(px*TS,pz*TS)+(trail?trail(px,pz):0)-r.position.y}, air:st.air, dash:st.dash, grip:st.grip, settle:st.settle, jumpPhase:st.jumpPhase, speed: st.jog ? st.jog : st.still ? 0 : c.sp / PS * 0.8 / Math.max(.6, height), crouch: st.crouch, crawl: st.crawl, pick: st.pick, pickAt: st.pickAt, talk: st.talk, dance: st.dance, cast: st.cast, aim: c.ch.aimNow, recoil: c.ch.recoil });
+      directed:st.directed||staged,cutToMark, testimony:st.testimony, measure:st.measure, art:st.art, ring:st.ring, look:gazeAt, back:c.back, twist:c.twist, aerial:st.aerial, stance:st.stance, boxing:st.boxing, swim:!!st.swim, down:st.down?c.fall:0, keepsake:hero&&(e.stats.lostForest?.seen?.farewell==='wrist'||st.chore?.work==='keepThread'||st.chore?.work==='breakGrip'), chore:st.crawl?null:st.chore||(st.rainshade?rainPose:null), /* on hands and knees the hands are on the ground, not on the jar */ kneel:st.kneel, vigil:st.vigil, seated:st.seated, splint:st.splint, skating:st.skating, gentle:G.gentle, listening:st.listening&&!speaking, bow:st.bow, brace:st.brace&&{...st.brace,ground:(px,pz)=>gy(px*TS,pz*TS)+(trail?trail(px,pz):0)-r.position.y}, air:st.air, dash:st.dash, grip:st.grip, settle:st.settle, jumpPhase:st.jumpPhase, speed: st.jog ? st.jog : st.still ? 0 : c.sp / PS * 0.8 / Math.max(.6, height), crouch: st.crouch, crawl: st.crawl, pick: st.pick, pickAt: st.pickAt, talk: st.talk||speaking, dance: st.dance, cast: st.cast, aim: c.ch.aimNow, recoil: c.ch.recoil });
     /* Footing. On a slope each foot finds its own ground: the hips settle to the lower foot and the knee of the
        higher one bends, so nobody floats over a dip or sinks a boot into a bank. Near people only. */
     const F=c.foot??={L:0,R:0,off:0};
@@ -4359,7 +4359,7 @@ export async function createR3D(G) {
         const turned=mind.hold&&!hauling?faceToward(mind,Math.atan2(px-pose.x,pz-pose.z)):(mind.heading=null,pose.yaw);
         const heard=!G.gentle&&voiceFrame?.speaker===route[0];
         person(actor,actor.look,pose.x*TS,pose.z*TS,turned,dt,{height:actor.height,listening:mind.engaged&&!mind.saying&&!heard,
-          talk:mind.saying&&!G.gentle||heard,voiceRole:heard?route[0]:null,gaze:mind.gaze,bow:mind.bow,snap:5,
+          talk:mind.saying&&!G.gentle||heard,voiceRole:mind.saying||heard?route[0]:null,gaze:mind.gaze,bow:mind.bow,snap:5,
           chore:hauling?{work:'pullCart',beat:t}:mind.gesture});
       }else{
         actor.sit=pet?.sitting||pose.resting&&!pet?.waiting;
@@ -6547,7 +6547,7 @@ export async function createR3D(G) {
       // A recording can outlast the passing remark's own gesture.
       const heard=!G.gentle&&voiceFrame?.speaker===n.name;
       person(n,residentLook(n,true),n.x,n.y,focused?facing:null,dt,{
-        idleYaw:heading,voiceRole:focused||talk||heard?n.name:null,talk:talk||saying||heard,dance:!focused&&!!n.party,snap:focused?45:5,
+        idleYaw:heading,voiceRole:focused||talk||saying||heard?n.name:null,talk:talk||saying||heard,dance:!focused&&!!n.party,snap:focused?45:5,
         still:focused,listening:focused&&!talk||!!mind?.engaged&&!talk&&!saying&&!heard,testimony:focused?(G.tagPage?"turnTags":n.id):null,measure:focused&&G.measureScene,
         gaze:mind?.gaze,bow:mind?.bow,chore:mind?.gesture
       });

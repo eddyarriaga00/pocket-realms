@@ -38,7 +38,7 @@ function rig({starting}={}){
       remove(){const i=rows.indexOf(row);if(i>=0)rows.splice(i,1);row.isConnected=false}};
     return row;
   };
-  const subs={style:{},get children(){return rows},get lastChild(){return rows.at(-1)},get firstChild(){return rows[0]},
+  const subs={style:{},get childElementCount(){return rows.length},get lastElementChild(){return rows.at(-1)},get children(){return rows},get lastChild(){return rows.at(-1)},get firstChild(){return rows[0]},
     appendChild(row){rows.push(row);row.isConnected=true},
     querySelector:s=>rows.find(row=>row.classList.contains(s.slice(1)))||null};
   const document={createElement:element,getElementById:()=>null,body:{classList:{contains:()=>r.scene}}};
@@ -47,7 +47,7 @@ function rig({starting}={}){
     cut('function chat(name, msg','// chat history')+'return chat')
     (null,{stats:{}},()=>false,document,s=>s==='#subs'?subs:s==='#chatbar'?{classList:{contains:()=>false}}:null,
       ()=>r.voice.scope(),{},()=>{},fn=>timers.push(fn),()=>{},[],()=>{},800,1);
-  r.chat=chat;
+  r.chat=chat;r.subs=subs;r.document=document;
   r.run=async(seconds=.2)=>{await tick();pass(seconds)};
   r.dismiss=()=>{for(const fn of timers.splice(0))fn()};
   r.end=async()=>{sources.at(-1).onended();await r.run()};
@@ -213,4 +213,65 @@ for(const mute of [true,false]){
   step();
   assert.deepEqual([named,finished,dropped],[1,1,2]);
 }
+// The game's own greetTraveler through chat(): one remark at a time, and every gate.
+function traveler(r){
+  const env={paused:false,talkNpc:null,cine:null,SET:{chatter:true},toast:false,card:null,P:{x:0,y:0,stats:{lostForest:{}}},
+    clock:{day:1},standing:()=>null,familiarGreeting:()=>'',roadGreeting:(n,s,c,line)=>line,
+    charter:{districtFor:()=>null,witnessRecall:()=>null},watch:{},hearsThreat:()=>false,rumor:()=>'',
+    inForestChapter:()=>false,childActive:()=>false,chat:r.chat,subtitles:r.subs};
+  env.$=s=>s==='#subs'?r.subs:{classList:{contains:()=>env.toast}};
+  env.document={getElementById:id=>env.card===id?{}:null};
+  const greet=new Function('env','with(env){return ({'+cut('  greetTraveler(name,line,turn=0){','  homeCall(age){')+'}).greetTraveler}')(env);
+  return {env,greet};
+}
+const BRAM='Step on the nail heads. There’s a beam underneath.',ILSA='Stay where the lamplight reaches.';
+Object.assign(cues,{bram:{speaker:'Old Bram',text:BRAM},ilsa:{speaker:'Ilsa',text:ILSA},
+  sen:{speaker:'Sen',text:'Sit down.'},me:{speaker:'You',avatar:1,text:'I hear it.'}});
+r=rig();let {env,greet}=traveler(r);
+for(const [key,value] of [['paused',true],['talkNpc',{}],['cine',{}],['toast',true],['card','chapCard'],['card','siteBanner'],['SET',{chatter:false}]]){
+  const before=env[key];env[key]=value;assert.equal(greet('Old Bram',BRAM,1),false,key);env[key]=before;
+}
+assert.equal(r.rows.length,0);
+assert(greet('Old Bram',BRAM,1));await r.run();
+assert.equal(greet('Ilsa',ILSA,1),false);await r.run();
+assert.equal(r.sources.length,1);assert(!r.sources[0].stopped);
+
+// The speaker's gesture lasts exactly as long as the recording, through world3d's own role match.
+const world=readFileSync(new URL('../js/r3d/world3d.js',import.meta.url),'utf8');
+const match=new Function('voiceFrame','hero','frameChild','st','e',world.slice(
+  world.indexOf('    let voiceLevel,speaking=false;'),world.indexOf('    animate(c.ch,'))+'return speaking');
+const speaks=(e={},hero=false,child=null)=>match(r.voice.motion(),hero,child,{},e);
+assert(speaks({voiceRole:'Old Bram'}));assert(!speaks({voiceRole:'Ilsa'}));
+r.dismiss();assert.equal(r.rows.length,1,'the row stays while the line is said');
+await r.end();assert(!speaks({voiceRole:'Old Bram'}));
+
+// A story line takes over from a passer, and no passer talks over it.
+r=rig();({greet}=traveler(r));
+greet('Old Bram',BRAM,1);await r.run();r.chat('Elias','Listen.');await r.run();
+assert(r.sources[0].stopped&&!r.sources[1].stopped);
+assert.equal(greet('Ilsa',ILSA,1),false);assert(speaks({voiceRole:'Elias'}));assert(!speaks({voiceRole:'Old Bram'}));
+
+// The hero's lines move the hero; playing as Elias, Elias's lines do instead.
+r=rig();
+const hero=createVoice(()=>({ctx:{state:'running',currentTime:0,decodeAudioData:async()=>({duration:60,sampleRate:1000}),
+  createBufferSource:()=>({connect(){},disconnect(){},start(){},stop(){}})},bus:{}}),
+  async()=>({ok:true,arrayBuffer:async()=>null}),{cues,hero:()=>1});
+const say=async(who,text)=>{
+  const clip=hero.play(who,text);
+  assert.equal(hero.motion().speaker,null,'no gestures while waiting on a download');
+  await tick();clip.held();return hero.motion();
+};
+let frame=await say('You','I hear it.');
+assert(match(frame,true,null,{},{}));assert(!match(frame,true,{asElias:true},{},{}));
+frame=await say('Elias','Listen.');
+assert(match(frame,true,{asElias:true},{},{}));assert(!match(frame,true,null,{},{}));
+assert.equal((await say('Sen','Sit down.')).speaker,'Examiner Sen');
+
+// Only the companion who was tapped takes the recording's name.
+const open=new Function('onForestPath','exploringEclipse','roadCompany','paused','P','dist','toast','roadGreeting','clock','chatWith',
+  game.match(/^function openSocial\(w\) \{[\s\S]*?w\.roadTurn=turn\+1;/m)[0]+'}}return openSocial')
+  (()=>true,()=>true,{tobi_77:['Tobin','Step where the nails are.']},false,{stats:{lostForest:{campaign:true}}},()=>0,()=>{},
+    (n,s,c,line)=>line,{},()=>{});
+const tapped={name:'tobi_77',bot:true},other={name:'Duun',bot:true};
+open(tapped);assert.equal(tapped.voiceRole,'Tobin');assert.equal(other.voiceRole,undefined);
 console.log('HUD subtitles play exact recordings, keep their row, and give way to story lines');

@@ -118,6 +118,8 @@ function phrases(node, cues, text, heading) {
 const LOAD_WAIT = 3, STALL_WAIT = 2;
 // Only the original Elias bank is opening-specific. New cast cues also play later.
 const opening = beat => beat?.age === 7 && !beat.asElias;
+// Home captions and conversations say "Sen"; the body is staged as Examiner Sen.
+const bodyName = name => name === 'Sen' ? 'Examiner Sen' : name;
 
 // Read a short window of the decoded dialogue, never the music or sound effects.
 // At most 64 samples per rendered frame, once for the whole cast. Body gestures,
@@ -204,15 +206,18 @@ export function createVoice(output, load = fetchVoice,
     // period. Give long readings more of their existing time on screen.
     const loadWait = line.route === 'chapter' || line.route === 'chronicle' ? 7 : LOAD_WAIT;
     let samples = null, next = 0;
-    const face = {speaker:line.first || speaker, level: 0};
+    const face = {speaker:bodyName(line.first || speaker), level: 0};
+    // Keep the name for resuming, but don't gesture while loading or interrupted.
+    const quiet = {speaker:null, level:0};
     function motion() {
-      if (!source || !samples || done || ctx.state !== 'running') {
+      if (!source || done || ctx.state !== 'running') return quiet;
+      if (!samples) {
         face.level = 0;
         return face;
       }
       const elapsed = ctx.currentTime - started;
       while (next < (line.breaks?.length || 0) && elapsed >= line.breaks[next][0]) {
-        face.speaker = line.breaks[next++][2] || face.speaker;
+        face.speaker = bodyName(line.breaks[next++][2]) || face.speaker;
       }
       face.level = voiceLevel(samples, entry.buffer.sampleRate, elapsed);
       return face;
