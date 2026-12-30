@@ -21,7 +21,7 @@ const rainStops=rainTrail(stop), roadStops=longRoad(stop);
 const stops={
   0:stop('snare',SNARE[0],SNARE[1],'Inspect','Check the last snare','The last snare is set on the east hunting path, a long way from home. Tap the hare, or use Inspect.',[
     ['bank','A loop of copper','The wire cuts into the hare’s leg. Black ice spreads along the path. Will you take time to undo the snare or lift the wire and follow the trail?']
-  ],null,[['free','Open the loop'],['track','Lift the wire and follow the frost']]),
+  ],null,[['free','Free the hare'],['track','Lift the wire and follow the frost']]),
   1:stop('measure',441.6,206,'Touch','Find the twelfth notch','Touch the red post halfway between the lamp and the cottage.',[
     ['crossing','The night you were born','You know this sound. Your father once pressed the bell into Elias’s hand. “They follow the ringing. If anyone can teach a bell to lie, it’s you.”'],
     ['bell','A hundred bells','Elias made the bell ring in a hundred places at once. He carried you through the shallows while your parents ran east to draw the Hunter away.'],

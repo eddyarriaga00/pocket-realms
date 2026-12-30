@@ -92,7 +92,7 @@ import {stations as forestStations,available as winterAvailable,restoreWinter,wi
 import {keepers,nearKeeper,meetKeeper,keeperNotes,guardReady,courier} from './eclipse/keepers.js';
 import {openIntro} from './eclipse/intro.js';
 import {fieldSignal,timeLeft} from './eclipse/signals.js';
-import {keeperPockets,supperPages,homeHint,postCall,bannerChoices,bannerReply,bannerMemory,cricketCall,cricketGreeting,freedSpot,lastEvening,KUMO_RAIL,followRide,lanternStart,lanternPace,underBridgeCover,chaseMarker,prepareChild,childGoal,homecoming,porchShot,blanketPace,hunterPace,echoSeconds,CHILD,CHILD_BOUNDS,SCALE as CHILD_SCALE,GAMES as CHILD_GAMES,MARE,ROADSIDE,heelLine} from './eclipse/childhood.js';
+import {keeperPockets,supperPages,supperPose,homeHint,postCall,bannerChoices,bannerReply,bannerMemory,cricketCall,cricketGreeting,freedSpot,lastEvening,KUMO_RAIL,followRide,lanternStart,lanternPace,underBridgeCover,chaseMarker,prepareChild,childGoal,homecoming,porchShot,blanketPace,hunterPace,echoSeconds,CHILD,CHILD_BOUNDS,SCALE as CHILD_SCALE,GAMES as CHILD_GAMES,MARE,ROADSIDE,heelLine} from './eclipse/childhood.js';
 import {startCarry,keepCarry,endCarry,nightTale,roadTrick,trickName,trickCue,useTrick} from './eclipse/night-carry.js';
 /* chapter boundaries by name, so a new beat never shifts them */
 const CH2_AT=CHILD.findIndex(b=>b.kind==='card'&&b.n===2),CH3_AT=CHILD.findIndex(b=>b.kind==='card'&&b.n===3),GRAVES_AT=CHILD.findIndex(b=>b.graves);
@@ -14900,6 +14900,14 @@ function cineShot(k,who){
 // A hidden tab can keep painting or stop receiving frames altogether.
 // Use the same visible page time for the camera, hand contact and sound.
 function trailSeconds(page){
+  // The close-up and the sword hand share the narrator's clock. Keep
+  // visible time in step so a muted or interrupted take can finish.
+  if(page.bladeWork==='drawSteel'){
+    const heard=page.voiceLine?.time;
+    if(heard==null)return sceneSeconds(page);
+    page.lastFrame=performance.now();
+    return page.visibleTime=heard;
+  }
   return page.visibleTime!=null&&earlyTrail(P.stats.lostForest)
     ? sceneSeconds(page) : (performance.now()-page.pageStart)/1000;
 }
@@ -15581,7 +15589,7 @@ function childTrack(b,c,index,part){
   }
   CH.sayI=b.say.length;
   const first=index===0,key=first?'firstTracks':'hare';
-  const choices=first?[['away','She went east.'],['door','She came to the door.']]:
+  const choices=first?[['away','She left our door.'],['door','She came to the door.']]:
     [['wait','Sit still and let her leave.'],['wide','Take the long way around.']];
   const respond=answer=>{
     (c.said??={})[key]=answer;
@@ -16365,7 +16373,7 @@ function lastKnock(c){
   childScene([
     ['home','The second bolt','The door shuts. A hundred bells fall silent. The lower bolt slides open by itself. Elias catches it a finger’s width from the end.'],
     ['bell','At the door','“Open up, Elias. It’s me.” It sounds like the boy’s father. You hiccup in his arms. Outside, in exactly the same pitch, something hiccups back.']
-  ],[['river','Send the sound downriver'],['still','Hold the bolt and wait']],answer=>{
+  ],[['river','Throw the bell’s sound downriver'],['still','Hold the bolt and wait']],answer=>{
     (c.said??={}).door=answer;
     reply(answer);
   },7,'bolt','bolt');
@@ -18293,8 +18301,9 @@ const G3 = {
         // Keep a suspended WebKit tab from jumping over the second print.
         const now=performance.now(),dt=Math.min(.1,(now-(page.birdFrame??now))*.001);
         page.birdFrame=now;
+        const heard=page.voiceLine?.actionTime;
         const elapsed=page.birdTime=this.gentle||CH.meal.bird==='finished'?3:
-          Math.min(3,(page.birdTime||0)+(document.hidden?0:dt));
+          heard!=null?supperPose('flourBird',heard):Math.min(3,(page.birdTime||0)+(document.hidden?0:dt));
         if(!page.knocks&&elapsed>.45){
           page.knocks=1;
           if(elapsed<.65&&!document.hidden)sfx('rustle');
@@ -18306,7 +18315,11 @@ const G3 = {
       if(page.scenePart==='stoolWedge'&&CH.el&&CH.meal?.wedge&&ROOM.inside){
         // Held answers resume with the leg wedged. Reduced motion holds the handover.
         const v=ROOM.view();
-        const elapsed=CH.meal.wedge==='finished'?3.6:this.gentle?1.25:Math.min(3.6,sceneSeconds(page)*.72);
+        const heard=page.voiceLine?.actionTime;
+        const elapsed=CH.meal.wedge==='finished'?3.6:this.gentle?1.25:
+          heard!=null?supperPose('stoolWedge',heard):Math.min(3.6,sceneSeconds(page)*.72);
+        // If playback is interrupted, continue from the last visible pose.
+        if(heard!=null){page.visibleTime=elapsed/.72;page.lastFrame=performance.now()}
         if(!page.knocks&&elapsed>.15){
           page.knocks=1;
           if(elapsed<.35&&!document.hidden)sfx('rustle');

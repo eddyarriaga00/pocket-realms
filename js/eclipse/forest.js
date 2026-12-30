@@ -236,7 +236,7 @@ export const trail=[
     ['cairn','Daybreak','He pulls the darkness off your heels and falls with it. By dawn the breach has sealed from below. Elias gave his life to close it.']
   ]},
   {...point(440.5,212.9),title:'Defeat the bound shade',hint:'Use your attack button or J. Dodge when it winds up.',action:'Face the bound shade',lines:[
-    ['ravine','The order of the road','You wrench the sword from the stone. Six marks on each side of the guard. One for every birthday Elias measured you against the cottage door.','drawSteel'],
+    ['ravine','The order of the road','You pull the sword from the stone. Six notches on each side of the guard. Twelve in all, just like the marks on the red post.','drawSteel'],
     ['beast','The thing that followed','The shade pins you by the throat. As your sight goes dark, the blade turns black with a white edge. You cut through its claws and roll free. Its shadow stretches across the grass.','shadeGrip']
   ]},
   {...point(439.5,210.5),title:'Return to the lamp',hint:'Take the safe road back to the light.',action:'Carry the flame',lines:[

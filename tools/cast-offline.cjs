@@ -21,10 +21,11 @@ async function check(){
  await p.waitForFunction(()=>!!navigator.serviceWorker.controller,undefined,{timeout:10000});
  await p.evaluate(async()=>{
   const {createVoice,VOICE_LINES}=await import('./js/eclipse/voice.js');
+  const {ELIAS_CUES}=await import('./js/eclipse/elias-cues.js');
   const {CAST_CUES}=await import('./js/eclipse/cast-cues.js');
   const {NARRATOR_CUES}=await import('./js/eclipse/narrator-cues.js');
   const narration=Object.fromEntries(Object.entries(NARRATOR_CUES).map(([k,c])=>[k,{speaker:'Narrator',text:c.text}]));
-  window.takes={...narration,...CAST_CUES,...Object.fromEntries(Object.entries(VOICE_LINES).map(([k,text])=>[k,{speaker:'Elias',text}]))};
+  window.takes={...narration,...CAST_CUES,...Object.fromEntries(Object.entries(VOICE_LINES).map(([k,text])=>[k,{speaker:'Elias',text,breaks:ELIAS_CUES[k]?.breaks}]))};
   document.querySelector('button').onclick=()=>{
     window.a=new AudioContext();
     a.resume();

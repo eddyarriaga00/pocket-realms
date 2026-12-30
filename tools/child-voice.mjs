@@ -11,7 +11,7 @@ import {fakeFrames,pass} from './read-time.mjs';
 const rows=CHILD.filter(b=>b.age===7&&!b.asElias).flatMap(b=>[...(b.lines||[]),...Object.values(b.reply||{})]);
 rows.push(cricketGreeting({said:{cricket:'Pip'}}),cricketGreeting({said:{cricket:'Thimble'}}),
   CHILD.find(b=>b.shore).shore.reply.ears,['chat','Elias',voices.get('Elias').confidence]);
-assert.deepEqual(Object.keys(VOICE_LINES),['tall','why','flat','trough','fast','mine','squeak','whistle','lace','lock','someone','inside','e87bcfe4f','ed2608f1d','e1946590c','e30e151ad']);
+assert.deepEqual(Object.keys(VOICE_LINES),['tall','why','flat','trough','fast','mine','squeak','whistle','lace','lock','someone','inside','ferrychain','ed2608f1d','e1946590c','e30e151ad']);
 for(const [name,text] of Object.entries(VOICE_LINES)){
   assert.equal(rows.filter(r=>r[1]==='Elias'&&r[2]===text).length,1,name+' no longer matches the script');
   assert.equal(voiceName('Elias',text),name);

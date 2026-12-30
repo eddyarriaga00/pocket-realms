@@ -8,7 +8,7 @@ import {NARRATOR_CUES} from '../js/eclipse/narrator-cues.js';
 import {CAST_CUES} from '../js/eclipse/cast-cues.js';
 
 import {chapterReading,heardChapters} from '../js/eclipse/chapter-readings.js';
-import {CHILD} from '../js/eclipse/childhood.js';
+import {CHILD,supperPages} from '../js/eclipse/childhood.js';
 
 const found=new Set(), cast=new Set(Object.values(CAST_CUES).map(c=>c.text));
 const folder='sounds/voice/narrator/';
@@ -29,11 +29,29 @@ const pages=[...INTRO_LINES,...chronicle.map(row=>row[3])];
 assert.equal(pages.length,12);
 assert.deepEqual(cues.filter(([,cue])=>cue.route==='chronicle').map(([,cue])=>cue.text),pages);
 
+// The two optional gestures can occur independently, in either slot.
+const tea=CHILD.find(b=>b.age===7&&b.mid==='tea');
+for(const turnedCup of [false,true])for(const sharedDaikon of [false,true]){
+  const [,title,words]=supperPages(tea.lines,7,{turnedCup,sharedDaikon})[0];
+  assert.equal(title,'At the table');
+  if(!turnedCup){
+    assert.equal(pageReader(title,words),'Narrator');
+    assert.equal(words,NARRATOR_CUES[sharedDaikon?'shared-slice':'smooth-rim'].text);
+  }else{
+    const cue=CAST_CUES[sharedDaikon?'supper-both':'supper-chip'];
+    assert.equal(pageReader(title,words),'Elias');
+    assert.equal(words,cue.text);
+    assert.deepEqual([cue.first,...cue.breaks.map(b=>b[2])],
+      sharedDaikon?['Narrator','Elias','Narrator']:['Narrator','Elias']);
+  }
+}
+
 // Select each take from the same old-save and new-choice fields the game reads.
 const heard=new Set();
 function opening(n,option,save){
   const page=chapterReading(n,JSON.parse(JSON.stringify(save)));
-  const key='chapter-'+n+(option?'-'+option:'');
+  const stem='chapter-'+n+(option?'-'+option:'');
+  const key=NARRATOR_CUES[stem+'-v2']?stem+'-v2':stem;
   assert.equal(page.text,NARRATOR_CUES[key].text);
   assert.ok(narrated('chapter',page.text));
   assert.ok(page.title&&page.sub);

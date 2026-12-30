@@ -24,6 +24,10 @@ const assert=require('node:assert/strict');
    p.on('console',m=>{if(/shader error|Game frame failed|Save could not/i.test(m.text()))errors.push(m.text())});
    p.setDefaultTimeout(17000);
    await p.route('https://**',r=>r.request().url().startsWith(process.env.BASE+'/')?r.continue():r.abort());
+   if(id==='wrist')await p.route('**/sounds/voice/narrator/marks-wrist.mp3',async r=>{
+     await new Promise(resolve=>setTimeout(resolve,950));
+     await r.continue();
+   });
    await p.addInitScript(({state,id})=>{
      const key='pocketrealms.save.v2';
      if(localStorage.getItem(key))return;
@@ -93,7 +97,12 @@ const assert=require('node:assert/strict');
     if(id==='wrist'){
      await act('Draw');await p.waitForSelector('#forestScene[open]');
      assert.equal(await p.evaluate(()=>__game.G3.bladeScene?.work),'drawSteel');
-     await p.waitForTimeout(580);await shot('sword');await next();await p.waitForTimeout(720);
+     await p.waitForFunction(()=>document.querySelector('#forestScene')?.voiceLine?.time===0);
+     await p.waitForTimeout(320);
+     assert.equal(await p.evaluate(()=>__game.G3.bladeScene.beat),0,'Sword moved during the download');
+     await p.waitForFunction(()=>document.querySelector('#forestScene').voiceLine.time>.5);
+     assert.ok(await p.evaluate(()=>Math.abs(__game.G3.bladeScene.beat-document.querySelector('#forestScene').voiceLine.time)<.04));
+     await shot('sword');await next();await p.waitForTimeout(720);
     }
     if(['wrist','wick','calm','hardcore'].includes(id)){
       await p.waitForSelector('#forestScene[open]');

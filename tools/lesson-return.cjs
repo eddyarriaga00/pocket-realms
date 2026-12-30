@@ -334,7 +334,7 @@ const assert=require('node:assert/strict');
             if(test!=='detour')assert.match(await p.locator('.cg-say').innerText({timeout:2000}),b.age===12?/You waited/:/Two back/);
             await tap('Continue');
             await p.waitForSelector('#forestScene[open]');
-            assert.match(await p.innerText('#forestScene'),b.age===12?/Seven years old/:/quarter turn/);
+            assert.match(await p.innerText('#forestScene'),b.age===12?/Seven years old/:/already turned the chipped side away/);
             while(!await p.locator('#forestScene.choice').count())await next();
             await p.locator('#forestScene footer button').nth(wide?1:0).tap();
             await p.waitForFunction(()=>__game.P.stats.lostForest.child.dialogue?.part==='answerReply');

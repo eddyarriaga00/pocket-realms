@@ -131,14 +131,14 @@ async function breach(p,style){
     const press=label=>board.getByText(label,{exact:true}).tap({timeout:5000});
     const choice=process.env.HOUSE_FIRST?'home':'mine';
     await press('Skip');
-    await press('Return');
+    await press('Back to the storm');
     await wait(350);
     const read=()=>p.evaluate(()=>__game.P.stats.lostForest.dawn);
     assert.equal((await read()).firstBridge,undefined);
     assert.equal((await read()).mapStage,undefined);
     await tap('Remember Elias');
     await press('Skip');
-    await press(choice==='mine'?'The silver mine':'The house');
+    await press(choice==='mine'?'The mine bridge':'The bridge by home');
     assert.match(await board.innerText(),choice==='mine'?/miners knocking/:/dumplings/);
     await press('Skip');await press('“What changed?”');
     await press('Skip');

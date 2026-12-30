@@ -16,7 +16,7 @@ else module.register('data:text/javascript,'+encodeURIComponent(
   'const vendor='+JSON.stringify(vendor.href)+';export '+resolve));
 const T=await import('three');
 const {performWedge,restWedge,STOOL,SHORT_LEG}=await import('../js/r3d/supper-wedge.js');
-const {CHILD}=await import('../js/eclipse/childhood.js');
+const {CHILD,supperPose}=await import('../js/eclipse/childhood.js');
 const read=path=>readFileSync(new URL('../js/'+path,import.meta.url),'utf8');
 const game=read('game.js'),world=read('r3d/world3d.js');
 const slice=(from,to)=>{const a=game.indexOf(from),b=game.indexOf(to,a);assert.ok(a>=0&&b>a,from);return game.slice(a,b)};
@@ -56,12 +56,33 @@ for(const [L,frameChild,want] of [[{},null,null],[{},{tea:{}},null],[{morningTea
 // Reduced motion holds one handover frame; a held answer stays finished.
 const camera=slice("      if(page.scenePart==='stoolWedge'","      if(page.scenePart==='jarSong'");
 function elapsed(wedge,gentle,page={scenePart:'stoolWedge'}){
-  return runInNewContext('(function(){'+camera+'}).call(self)',{innerWidth:435,gameHeight:640,self:{gentle},page,CH:{el:{},meal:{wedge}},
+  return runInNewContext('(function(){'+camera+'}).call(self)',{innerWidth:435,gameHeight:640,self:{gentle},page,supperPose,performance,CH:{el:{},meal:{wedge}},
     ROOM:{inside:true,view:()=>({x:0,y:0})},sceneSeconds:p=>p.visibleTime||0,document:{hidden:false},sfx(){}}).elapsed;
 }
 assert.equal(elapsed('pass',true),1.25);assert.equal(elapsed('pass',true,{scenePart:'stoolWedge',visibleTime:3}),1.25);
 assert.equal(elapsed('pass',false,{scenePart:'stoolWedge',visibleTime:2}),1.44);
 assert.equal(elapsed('pass',false),0);assert.equal(elapsed('finished',false),3.6);assert.equal(elapsed('finished',true),3.6);
+
+// The same break tables drive the voice, speaker name and pose checks.
+const {CAST_CUES}=await import('../js/eclipse/cast-cues.js');
+for(const [id,part,poses] of [['supper-owl','flourBird',[1.03,1.25]],['supper-paper','stoolWedge',[.08,.68,2.24]]]){
+  const cue=CAST_CUES[id];
+  assert.equal(cue.text,supper.reply[id==='supper-owl'?'rag':'stool'][2]);
+  assert.equal(cue.breaks.length,poses.length);
+  cue.breaks.forEach(([at],i)=>assert.ok(Math.abs(supperPose(part,at)-poses[i])<.001));
+  let last=0;
+  for(let i=0;i<=1100;i++){
+    const pose=supperPose(part,i/100);
+    assert.ok(pose>=last-1e-6&&pose-last<.01);
+    last=pose;
+  }
+}
+const waiting={scenePart:'stoolWedge',visibleTime:8,voiceLine:{actionTime:0}};
+assert.equal(elapsed('pass',false,waiting),0);
+waiting.voiceLine.actionTime=5;
+assert.equal(elapsed('pass',false,waiting),1.35);
+waiting.voiceLine.actionTime=null;
+assert.equal(elapsed('pass',false,waiting),1.35);
 
 // Staging, with a stand-in two-bone rig. Real hand contact needs a browser.
 const room={g:new T.Group()};room.g.position.set(10,-.18,20);

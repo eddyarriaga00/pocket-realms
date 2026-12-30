@@ -35,6 +35,21 @@ const hints = CHILD[ride].pts.map(([x,y], i) => {
 assert.equal(new Set(hints).size, 4);
 assert.match(hints.at(-1), /west/);
 
+// Answers stay short enough for a phone and apart from one another.
+for(const b of CHILD.filter(b=>b.choices||b.shore)){
+  const labels=(b.choices||b.shore.choices).map(c=>c[1]);
+  assert.equal(new Set(labels).size,labels.length);
+  for(const label of labels)assert.ok(label.length<=45,label);
+}
+const label=(key,value)=>CHILD.find(b=>b.key===key).choices.find(c=>c[0]===value)[1];
+assert.match(label('mark','why'),/measure/);
+assert.match(label('tin','mother'),/mother.*\?/);
+assert.match(CHILD[ride].shore.choices[0][1],/ferry/);
+// The catch warning names the cue the meadow really shows.
+const bugs=CHILD.find(b=>b.bugs);
+assert.match(bugs.steps[1],/dots turn pink/);
+for(const step of bugs.steps)assert.ok(step.length<80,step);
+
 const ending = CHILD.find(b => b.returnHome);
 for (const [tin, shot] of [['tin','bell'], ['mother','home']]) {
   const pages = homecoming(ending, {said:{tin}});
@@ -52,6 +67,9 @@ assert.equal(hunterPace(0,0,8,{},false,0), 5.4);
 
 // Run the menu renderers without booting WebGL.
 const game = readFileSync(new URL('../js/game.js', import.meta.url),'utf8');
+// Following the frost prints stays optional.
+assert.match(CHILD.find(b=>b.tracking).hint,/or find her by the shore/);
+assert.match(game,/\['river','Throw the bell’s sound downriver'\]/);
 const start = game.indexOf('function titleBook()');
 const end = game.indexOf('\n}',game.indexOf('function kidPockets()'))+2;
 const child = {};
@@ -337,7 +355,7 @@ for(const age of [7,12]){
     const pages=supperPages(lines,age,{turnedCup,sharedDaikon});
     assert.equal(pages.length,lines.length);
     assert.equal(pages[0][2].includes(age===7?'You did it':'Seven years old'),turnedCup);
-    assert.equal(pages[0][2].includes(age===7?'back to your bowl':'My turn'),sharedDaikon);
+    assert.equal(pages[0][2].includes(age===7?'back in your bowl':'My turn'),sharedDaikon);
     assert.equal(JSON.stringify(lines),original);
   }
 }

@@ -92,7 +92,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
   await p.waitForSelector('#forestScene');
   if(care&&age===7){
     await p.waitForTimeout(1200);
-    assert.match(await p.innerText('#forestScene'),/quarter turn/);
+    assert.match(await p.innerText('#forestScene'),/already turned the chipped side away/);
     await p.reload({waitUntil:'domcontentloaded'});
     await p.tap('#start.ready #tapGo');
     await p.waitForFunction(()=>window.__game?.P.stats.lostForest?.child?.said?.turnedCup,null,{timeout:60000});

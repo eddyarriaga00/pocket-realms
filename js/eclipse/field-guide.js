@@ -5,7 +5,7 @@ import {shoreQuestion} from './personal-history.js';
 import {rememberedTrick} from './night-carry.js';
 
 const firstSteps={
-  child:['Three crickets','Tap Listen in the south meadow. Follow the glow, crouch in the grass and tap Catch. Stop at the raised palm. Tap Catch when the jar appears.'],
+  child:['Three crickets','Tap Listen in the south meadow. Follow the glow, crouch in the grass and tap Catch. If the cricket’s dots turn pink, stop and let them fade. Tap Catch when the jar appears.'],
   canon:['The logging road','Follow the drifting lights through the rain. Stay on the road to the birches and choose Light beside the lamp.'],
   age13:['A handle for two','Find Daniel by the red post east of home. Choose Mend to help him fix the bucket.'],
   age14:['Marks at the well','Walk south to the well. Choose Trace beside Amelia and follow the marks in the stone.'],
@@ -153,7 +153,7 @@ export function fieldTip(f,{bugs=false,hunter=false,repel=0,counters=0,testing=f
   if(hunter&&repel&&testing)return ['Wait for the other hand','Hold still while the Hunter listens for your boots. When it reaches again, tap Strike echo.'];
   if(hunter&&repel)return ['Wait for the hand','Draw the Hunter close. When its hand opens, tap Strike echo. If it listens for you, hold still.'];
   if(hunter)return ['Keep him quiet','Tap Soothe when the baby stirs and Hush if he cries. Throw your voice to draw the Hunter away, then move.'];
-  if(bugs)return ['Three crickets','Tap Listen to find the glow. When you’re close, crouch and tap Catch. Wait at the raised palm, then tap Catch again when the jar appears.'];
+  if(bugs)return ['Three crickets','Tap Listen to find the glow. When you’re close, crouch and tap Catch. If its dots turn pink, stop and let them fade. Tap Catch again when the jar appears.'];
   if(ridingLesson)return ['Riding with Elias',riding?
     'Stay on Kasumi. At each marker, tap Rein in to hear Elias. He’ll tell you when to get down.':
     'Tap Horse on dry ground to mount Kasumi. Ride to the marker, then tap Rein in.'];

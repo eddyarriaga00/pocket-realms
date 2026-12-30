@@ -294,14 +294,14 @@ assert.equal(spawnSync(process.execPath,['tools/cast-lines.mjs',inventory]).stat
   // including a morning when both the orange peel and the wick are remembered.
   const {NARRATOR_CUES}=await import('../js/eclipse/narrator-cues.js');
   for(const [key,step,line,seen={},household={}] of [
-    ['wick',1,0,{snare:'free'}],['frost',1,0],['birches',3,1,{}, {response:'help'}],
-    ['shadow',3,1],['wrist',3,0,{farewell:'wrist'}],['flare',3,0,{farewell:'wick'}],
-    ['flame',5,0,{farewell:'wick'}],['orange',5,0,{}, {peel:3}],
-    ['orange-flame',5,0,{farewell:'wick'},{peel:3}]
+    ['branch-wick',1,0,{snare:'free'}],['branch-frost',1,0],['branch-birches',3,1,{}, {response:'help'}],
+    ['branch-shadow',3,1],['marks-wrist',3,0,{farewell:'wrist'}],['marks-flare',3,0,{farewell:'wick'}],
+    ['branch-flame',5,0,{farewell:'wick'}],['branch-orange',5,0,{}, {peel:3}],
+    ['branch-orange-flame',5,0,{farewell:'wick'},{peel:3}]
   ]){
     said.length=0;
     forestScene({step,line,age:12,campaign:true,edition:1,seen,household},()=>{},()=>{});
-    assert.deepEqual(said[0],['Narrator',NARRATOR_CUES['branch-'+key].text],key);
+    assert.deepEqual(said[0],['Narrator',NARRATOR_CUES[key].text],key);
     dialog.close();
   }
   setSceneVoice(null);

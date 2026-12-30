@@ -128,7 +128,7 @@ const watch=require('./insert-helper.cjs');
           await next();await watch(p);
           if(mode==='river'){
             await resume('hiccups back');
-            assert.match(await p.innerText('#forestScene footer'),/Send the sound downriver/);
+            assert.match(await p.innerText('#forestScene footer'),/Throw the bell’s sound downriver/);
           }
           await p.locator('#forestScene.choice footer button').nth(mode==='river'?0:1).tap();
         }
@@ -147,7 +147,7 @@ const watch=require('./insert-helper.cjs');
         assert.equal((await read()).said.door,mode==='river'?'river':'still');
       }else if(b.chapterDay===4){
         await use(b.to,b.verb);await scene.waitFor();
-        assert.match(await scene.textContent(),/behind the door/);
+        assert.match(await scene.textContent(),/You cry out inside the cottage.*he opens the door/);
         assert.equal(await p.evaluate(()=>!!__game.ROOM.chapter),false);
         await next();await inside();
         assert.equal(await p.evaluate(()=>__game.G3.storyCam.id),'first-breakfast');
