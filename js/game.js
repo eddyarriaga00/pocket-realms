@@ -14,7 +14,7 @@ import {teaRoute,teaShot} from './eclipse/tea-walk.js';
 import {makeStaging,headingFor,validView} from './eclipse/staging.js';
 import {DEEDS,graveState,atLintel,deedPose,inviteWalk,DOORSTEP,shoreDeeds} from './eclipse/deeds.js';
 import {jarMark,jarLine,jarStep,jarPrompt,cricketClearing,freedLanding} from './eclipse/cricket-jar.js';
-import {startWork,workStep as handStep,workPress,workRelease,workTick,workControls,swing} from './eclipse/handwork.js';
+import {startWork,workShot,workStep as handStep,workPress,workRelease,workTick,workControls,swing} from './eclipse/handwork.js';
 import {stormEntry,doorRoute,newEntry,yields,stepEntry,doorShot,matStride} from './eclipse/door-entry.js';
 import {springLip,springStep,springRoute,springWalkShot,branchMark,branchFace,shoreFace,branchFrame,branchWalkShot,shoreMark,shoreYaw,shoreWalkShot,packMark,packWalkShot,besideBench} from './eclipse/spring-walk.js';
 import {farewellShot} from './eclipse/sill-shot.js';
@@ -15242,7 +15242,7 @@ function childUse(handsDone){
     const index=c.i||0,p=b.pts[index],home=b.ride&&index+1===b.pts.length;
     // Elias silences the milestone; at twelve the banner has to be tucked
     // unless the child already chose what to do with it.
-    const hands=b.asElias&&b.chapterDay===2&&index===1?'striker':b.homeTrail&&index===2&&!c.said?.banner?'banner':null;
+    const hands=b.asElias&&b.chapterDay===2&&!b.graves?['glass','striker'][index]:b.homeTrail&&index===2&&!c.said?.banner?'banner':null;
     if(hands&&!handsDone){
       workStart(hands,()=>{
         if(hands==='banner')(c.said??={}).banner='tuck';
@@ -15354,14 +15354,23 @@ function repairTick(b,dt){
     if(d.path.length)return;
     P.moving=false;d.walking=false;
     P.angle=Math.atan2(d.at[1]*T-P.y,d.at[0]*T-P.x);P.face=faceAngle(P.angle);
+    // The new board is knocked by hand, and something underneath knocks back.
+    if(d.id==='plank'){
+      CH.deed=null;
+      workStart('knock',()=>{chat('',d.at[2],'sys');repairDone(b,d.index)});
+      return;
+    }
     sfx(DEEDS[d.id].sound);
     chat('',d.at[2],'sys');
     return;
   }
   d.t+=dt;
   if(d.t<DEEDS[d.id].seconds)return;
+  repairDone(b,d.index);
+}
+function repairDone(b,index){
   const c=P.stats.lostForest.child;
-  CH.deed=null;c.i=d.index+1;
+  CH.deed=null;c.i=index+1;
   if(c.i>=b.pts.length){sfx('quest');childNext()}
   else{staging.arm(false);save();renderQuest();renderUsePrompt()}
 }
@@ -15706,7 +15715,9 @@ function childConversation(b,c,part=''){
 const HANDS={
   kasumi:{stand:[443.64,205.73],face:MARE,at:[MARE[0]-.52,MARE[1]+.31,.66],mareYaw:-1.03,sound:'rustle',finish:'jarReply'},
   banner:{stand:[441.45,216.72],face:[441.75,216.5],at:[441.68,216.57,.92],sound:'rustle',finish:'cord'},
-  striker:{stand:[439.65,230.04],face:ROADSIDE.stone,at:[439.49,229.76,.36],sound:'lastBreath',finish:'latch'}
+  striker:{stand:[439.65,230.04],face:ROADSIDE.stone,at:[439.49,229.76,.36],sound:'lastBreath',finish:'hunterRetreat',haunt:[439.15,225.6]},
+  glass:{stand:[446.2,289.22],face:ROADSIDE.lantern,at:[...ROADSIDE.lantern,.16],sound:'lastBreath',finish:'latch'},
+  knock:{stand:CHILD.find(b=>b.repairs).stands[2],face:CHILD.find(b=>b.repairs).pts[2],at:[...CHILD.find(b=>b.repairs).pts[2].slice(0,2),.05],sound:'rustle',finish:'latch',walkAway:true}
 };
 function workStart(id,done){
   if(CH.work)return;
@@ -15720,34 +15731,54 @@ function workStart(id,done){
     live:()=>CH.work===w&&!paused&&!w.done,
     press:()=>workSound(w,workPress(w,SET.calm||SET.reduceMotion)),
     release:()=>workSound(w,workRelease(w)),
+    back:h.walkAway?()=>{w.leaving=true}:null,
     skip:()=>workEnd(w)
   });
   workCue(w);
+  if(h.haunt){prepareHunterAudio();import('./r3d/horrors.js').then(m=>m.prepareHunter()).catch(()=>{})}
   paused=false;resetTiming();document.body.classList.add('catching','marking');renderUsePrompt();
+}
+/* What answers from up the road: the Hunter, there only while the brass rings. It is never saved. */
+function workOmen(w,dt){
+  const at=w.spot.haunt;
+  if(!at||handStep(w).id!=='ring'||w.done){w.omen=null;return}
+  // A reflection of the Hunter. Keep it out of combat, targeting and loot.
+  const e=w.omen??={hunter:true,x:at[0]*T,y:at[1]*T};
+  const target=(at[1]-1.1*w.count)*T;
+  e.y+=(target-e.y)*(SET.calm||SET.reduceMotion?1:1-Math.exp(-dt*7));
+  e.echoYaw=Math.atan2(P.x-e.x,P.y-e.y);
 }
 function workCue(w,progress=false){
   const step=handStep(w);
-  w.ui.label(step.mode==='strokes'?step.label+' · '+w.count+'/'+step.count:step.label,w.done);
+  w.ui.label(step.mode==='strokes'&&step.count>1?step.label+' · '+w.count+'/'+step.count:step.label,w.done);
   if(progress)return;
+  if(!w.done&&step.cue)sfx(step.cue);
   if(!w.done&&step.say)chat(...step.say);
 }
 function workSound(w,cue){
-  if(cue==='hold')sfx(w.spot.sound);
-  else if(cue==='stroke'){sfx('rustle');buzz(6)}
+  if(cue==='hold')sfx(handStep(w).sound||w.spot.sound);
+  else if(cue==='stroke'){sfx(handStep(w).sound||'rustle');buzz(6)}
   else if(cue==='miss'){sfx('deny');if(w.misses===1)chat(...handStep(w).early)}
   else if(cue==='caught'){sfx('cord');buzz(12);workCue(w)}
   else if(cue==='early'&&handStep(w).early&&!w.slipped){w.slipped=true;chat(...handStep(w).early)}
 }
 function workRun(dt){
   const w=CH.work,[x,y]=w.spot.stand;
+  // A repair is still his to leave: stick, keys or a strike before it is done.
+  if(w.spot.walkAway&&!w.done){
+    const [kx,ky]=readKeys();
+    if(w.leaving||Math.hypot(kx+input.x,ky+input.y)>.2||P.atkT>0||P.dashT>0||P.jT>0){workDrop();renderQuest();renderUsePrompt();return}
+  }
   P.x=x*T;P.y=y*T;P.moving=false;P.vx=P.vy=0;
   const event=workTick(w,dt);
-  if(event==='stroked'){sfx('jarReply');workCue(w,true)}
-  else if(event==='step'){sfx(w.done?w.spot.finish:'cord');buzz(15);w.slipped=false;workCue(w)}
-  else if(event==='done')workEnd(w);
+  if(event==='stroked'){sfx(handStep(w).stroked||'jarReply');workCue(w,true)}
+  else if(event==='step'){if(w.done)sfx(w.spot.finish);else if(!handStep(w).cue)sfx('cord');buzz(15);w.slipped=false;workCue(w)}
+  else if(event==='done'){workEnd(w);return}
+  workOmen(w,dt);
 }
 function workDrop(){
   if(!CH.work)return false;
+  CH.work.omen=null;
   CH.work.ui.off();CH.work=null;
   document.body.classList.remove('catching','marking');
   return true;
@@ -17370,6 +17401,8 @@ const G3 = {
     if(childActive()&&CH.work){
       // Side on, so the hands and what they touch share the frame.
       const h=CH.work,[x,y]=h.spot.stand,[u,v,z]=h.spot.at,wide=innerWidth>gameHeight;
+      const staged=workShot(h,h.spot,wide,this.gentle);
+      if(staged)return staged;
       const reach=h.id==='kasumi'?.55:.5;
       return {id:'hands-'+h.id,at:{x:x+(u-x)*reach,y:y+(v-y)*reach},yaw:h.id==='striker'?1.15:Math.atan2(u-x,v-y)+1.3,
         pitch:.12,dist:h.id==='kasumi'?(wide?2.5:3):h.id==='banner'?(wide?2.4:2.7):(wide?1.9:2.2),
@@ -17916,11 +17949,12 @@ const G3 = {
   /* the storm of the first night, from the cedars to the cottage door */
   get storm(){const f=P.stats.lostForest;return !!(started&&f?.dawn?.road&&f.step<2&&!f.done&&onForestPath())},
   /* the narrated action on screen: offered by a page, under way, or a repair in the open */
+  get roadOmen(){return CH.work?.omen},
   get deed(){
     const h=childActive()&&CH.work;
     if(h){
       const [x,y,z]=h.spot.at;
-      return {work:h.id,id:handStep(h).id,k:h.k,t:h.t,held:h.held,done:h.done,after:h.after,swing:h.misses>=3?1:swing(h),
+      return {work:h.id,id:handStep(h).id,later:h.step>0,k:h.k,t:h.t,held:h.held,done:h.done,after:h.after,swing:h.misses>=3?1:swing(h),
         stroke:h.stroke?1-h.stroke/handStep(h).seconds:h.done?1:0,mareYaw:h.spot.mareYaw,at:{x,y,h:z}};
     }
     if(!paused&&!CH.deed)return CH.heel||null;
@@ -17933,7 +17967,7 @@ const G3 = {
     const w=childActive()&&CH.deed;
     return w&&!w.walking?{id:w.id,t:w.t,at:{x:w.at[0],y:w.at[1],h:{latch:.72,hook:.86,plank:.05}[w.id]}}:null;
   },
-  get child(){if(!started||!childActive())return null;const b=CH.breakfast||childBeat()||{};const c0=P.stats.lostForest.child,mp=(b.mare||c0.horse)&&!P.riding&&!b.asElias&&!CH.in?(c0.mareAt||MARE):null;return {hearth:CH.hearthPush,wristThread:b.age===7&&!!c0.cut7&&!b.asElias&&!CH.mark,atRail:!!b.mare,lace:b.age===7&&(b.key==='lamp'||b.game==='flint')?(CH.lace??=lacePlace()):null,frost:b.tracking||b.eastBank||b.leadHome,hareReply:CH.hareReply,hareHome:b.leadHome&&c0.said?.hare,hareTrail:b.tracking?b.pts:null,mare:mp?{x:mp[0],y:mp[1]}:null,kumo:b.ride?CH.el:!b.asElias&&!CH.in&&(b.mare||c0.horse)?{x:KUMO_RAIL[0],y:KUMO_RAIL[1]}:null,eliasMounted:!!b.ride,elias:b.leadHome&&CH.el&&this.deed?.id==='invite'?inviteWalk(CH.el,deedPose(this.deed,this.gentle)):CH.el,waveHome:b.mid==='mark'&&!CH.mark?CH.waveHome:0,eliasSit:!!CH.elSit,porch:porchPage(),stepLesson:b.returnHome?'map':b.sit?b.game:null,asElias:!!b.asElias,rock:CH.in&&b.asElias ? (this.gentle?.87:.87+.07*Math.sin((CH.hearthPush?.visibleTime??performance.now()*.001)*2.6)) : b.hunter&&!b.noBaby&&CH.hush>0?Math.sin(Math.PI*Math.min(1,CH.hush/(CH.earlyHush?.8:1.5))):0,kin:P.look.avatar,noBaby:!!b.noBaby&&!(CH.in&&b.asElias)&&!(b.cast&&CH.given===P.stats.lostForest.child.beat),tea:CH.in?(CH.game==='tea'?globalThis.__tea:CH.meal):null,dawn:!!b.graves,murk:crossingNight(b),cast:CH.par?CH.par.filter(q=>!q.gone).map(q=>q.baby&&CH.given===P.stats.lostForest.child.beat?{...q,baby:0}:q):null,atStones:(b.graves||b.tracking)&&CH.atStones,shoreListen:CH.shoreListen,searching:!!b.graves,...(b.graves?graveState(P.stats.lostForest.child.i||0,this.deed,this.gentle):{graves:P.stats.lostForest.child.beat>GRAVES_AT?3:0,cairn:1}),scale:b.asElias?1.04:(CHILD_SCALE[b.age]||1),lantern:!!b.lantern&&!CH.in,indoors:!!CH.in,notches:b.asElias?0:P.stats.lostForest.child.beat<2?6:P.stats.lostForest.child.beat===2?(P.stats.lostForest.child.cut7?7:6):Math.min(12,b.age||7),flint:CH.flint?{lamp:CH.flint.lamp,ph:CH.flint.ph,t:CH.flint.t,hits:CH.flint.hits,n:CH.flint.n,st:CH.flint.st,ok:CH.flint.ok}:null,mark:CH.mark?{ph:CH.mark.ph,t:CH.mark.t,k:CH.mark.k,held:CH.mark.held}:null,jar:b.bugs?{freed:CH.catch?CH.catch.freed:c0.i>=b.pts.length?freedSpot(c0):null,n:CH.catch?CH.catch.keep:Math.min(1,P.stats.lostForest.child.i||0),rel:!!CH.catch?.rel,injured:CH.catch?CH.catch.injured:c0.i===1,dur:CH.catch?.dur||0,bug:CH.catch?[CH.catch.x,CH.catch.y]:c0.i>=b.pts.length?null:(g=>g&&[g.x,g.y])(childGoalPx()),t:CH.catch?CH.catch.t:-1,listen:CH.listen||0,jumps:c0.jumps||0,sing:CH.bugT||0,alert:CH.alert||0}:b.mid==='mark'&&!CH.mark&&!c0.cut7?carriedJar(c0):null}},
+  get child(){if(!started||!childActive())return null;const b=CH.breakfast||childBeat()||{};const c0=P.stats.lostForest.child,mp=(b.mare||c0.horse)&&!P.riding&&!b.asElias&&!CH.in?(c0.mareAt||MARE):null;return {echoTrail:b.chapterDay===2&&b.kind==='seq'&&!b.graves&&c0.i===1&&!CH.work&&!paused,hearth:CH.hearthPush,wristThread:b.age===7&&!!c0.cut7&&!b.asElias&&!CH.mark,atRail:!!b.mare,lace:b.age===7&&(b.key==='lamp'||b.game==='flint')?(CH.lace??=lacePlace()):null,frost:b.tracking||b.eastBank||b.leadHome,hareReply:CH.hareReply,hareHome:b.leadHome&&c0.said?.hare,hareTrail:b.tracking?b.pts:null,mare:mp?{x:mp[0],y:mp[1]}:null,kumo:b.ride?CH.el:!b.asElias&&!CH.in&&(b.mare||c0.horse)?{x:KUMO_RAIL[0],y:KUMO_RAIL[1]}:null,eliasMounted:!!b.ride,elias:b.leadHome&&CH.el&&this.deed?.id==='invite'?inviteWalk(CH.el,deedPose(this.deed,this.gentle)):CH.el,waveHome:b.mid==='mark'&&!CH.mark?CH.waveHome:0,eliasSit:!!CH.elSit,porch:porchPage(),stepLesson:b.returnHome?'map':b.sit?b.game:null,asElias:!!b.asElias,rock:CH.in&&b.asElias ? (this.gentle?.87:.87+.07*Math.sin((CH.hearthPush?.visibleTime??performance.now()*.001)*2.6)) : b.hunter&&!b.noBaby&&CH.hush>0?Math.sin(Math.PI*Math.min(1,CH.hush/(CH.earlyHush?.8:1.5))):0,kin:P.look.avatar,noBaby:!!b.noBaby&&!(CH.in&&b.asElias)&&!(b.cast&&CH.given===P.stats.lostForest.child.beat),tea:CH.in?(CH.game==='tea'?globalThis.__tea:CH.meal):null,dawn:!!b.graves,murk:crossingNight(b),cast:CH.par?CH.par.filter(q=>!q.gone).map(q=>q.baby&&CH.given===P.stats.lostForest.child.beat?{...q,baby:0}:q):null,atStones:(b.graves||b.tracking)&&CH.atStones,shoreListen:CH.shoreListen,searching:!!b.graves,...(b.graves?graveState(P.stats.lostForest.child.i||0,this.deed,this.gentle):{graves:P.stats.lostForest.child.beat>GRAVES_AT?3:0,cairn:1}),scale:b.asElias?1.04:(CHILD_SCALE[b.age]||1),lantern:!!b.lantern&&!CH.in,indoors:!!CH.in,notches:b.asElias?0:P.stats.lostForest.child.beat<2?6:P.stats.lostForest.child.beat===2?(P.stats.lostForest.child.cut7?7:6):Math.min(12,b.age||7),flint:CH.flint?{lamp:CH.flint.lamp,ph:CH.flint.ph,t:CH.flint.t,hits:CH.flint.hits,n:CH.flint.n,st:CH.flint.st,ok:CH.flint.ok}:null,mark:CH.mark?{ph:CH.mark.ph,t:CH.mark.t,k:CH.mark.k,held:CH.mark.held}:null,jar:b.bugs?{freed:CH.catch?CH.catch.freed:c0.i>=b.pts.length?freedSpot(c0):null,n:CH.catch?CH.catch.keep:Math.min(1,P.stats.lostForest.child.i||0),rel:!!CH.catch?.rel,injured:CH.catch?CH.catch.injured:c0.i===1,dur:CH.catch?.dur||0,bug:CH.catch?[CH.catch.x,CH.catch.y]:c0.i>=b.pts.length?null:(g=>g&&[g.x,g.y])(childGoalPx()),t:CH.catch?CH.catch.t:-1,listen:CH.listen||0,jumps:c0.jumps||0,sing:CH.bugT||0,alert:CH.alert||0}:b.mid==='mark'&&!CH.mark&&!c0.cut7?carriedJar(c0):null}},
   terrainProgress(value){BOOT.stage=value},
   get eclipseTerrain(){return !had||!!P.stats.lostForest?.campaign},
   storageLoot,

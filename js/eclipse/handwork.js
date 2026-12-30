@@ -14,8 +14,34 @@ export const WORK={
     {id:'tuck',mode:'hold',seconds:1.8,label:'Tuck it through the loop',say:['You','Got it. Now through the loop, and hold on.']}],
   striker:[
     {id:'press',mode:'hold',seconds:3.4,sag:1,label:'Hold the striker to the stone',say:['Elias','Breathing, inside the stone. Hold the brass to the number.'],
-      early:['Elias','It breathes again. Keep the brass there.']}]
+      early:['Elias','It breathes again. Keep the brass there.']},
+    {id:'ring',mode:'strokes',count:2,seconds:.9,label:'Ring the brass',cue:'hunterListen',sound:'bell',stroked:'hunterInhale',
+      say:['Your father','“You left me there, Elias. You left us both.”']}],
+  // Day two and three: the Hunter borrows the voices of the dead.
+  glass:[
+    {id:'lift',mode:'hold',seconds:2.6,sag:.8,label:'Hold to lift the lantern',say:['Elias','Something’s breathing in there. I’ll put my ear to the glass.'],
+      early:['Elias','Closer. Listen.']},
+    {id:'shut',mode:'hold',seconds:1.8,sag:.5,label:'Hold to shut the lantern',cue:'hunterInhale',sound:'rustle',
+      say:['Your father','“Elias. Here. It’s dark under these stones.”'],early:['Your father','“Don’t shut me in.”']}],
+  knock:[
+    {id:'rap',mode:'strokes',count:1,seconds:.8,label:'Knock on the plank',sound:'plankKnock',say:['Elias','One knock, to test the new board.']},
+    {id:'pin',mode:'hold',seconds:3.2,sag:.7,label:'Hold the plank down',cue:'underfloor',sound:'hunterStride',
+      say:['Your mother','“Leave the light on, Elias.” Three knocks, under your hands.'],early:['Elias','It’s lifting. Get your weight on it!']}]
 };
+// Close on the hands, then wide enough to see what answers. Calm play never pushes in.
+export function workShot(w,{stand:[x,y],at:[u,v,z],haunt},wide,gentle){
+  const step=workStep(w).id,k=gentle?0:w.k;
+  const shot=(f,yaw,pitch,dist,up)=>({id:'hands-'+w.id+'-'+step,at:{x:x+(u-x)*f,y:y+(v-y)*f},yaw,pitch,dist,y:up,snap:true});
+  // Stay on the same side of his arms through the shutter cut. From
+  // behind him, the cape hides both the glass and the answering breath.
+  if(step==='lift')return shot(.32,-2.35,.21,(wide?2.18:2.4)-.48*k,.52+.14*k);
+  if(step==='shut')return shot(.26,-2.4,.08,wide?1.64:1.72,.69);
+  // Leave room above the mask for the subtitle, even in landscape.
+  if(step==='ring')return {...shot(0,-.22,.095,wide?8.55:7.06,wide?2.39:1.8),at:{x:(x+haunt[0])/2,y:(y+haunt[1])/2}};
+  if(step==='rap')return shot(.62,2.12,.48,wide?2.16:2.4,.39);
+  if(step==='pin')return shot(.87,1.84,.46-.08*k,(wide?1.72:1.93)-.18*k,.27);
+  return null;
+}
 // The finished pose stays long enough to be seen.
 export const SETTLE=.9;
 
@@ -71,19 +97,29 @@ export function workTick(w,dt){
   return null;
 }
 
-// One verb button and a Skip. A second finger, a repeated key and a lost
+// Repairs can be left unfinished. A second finger, a repeated key and a lost
 // window can never press or release for the first one.
-export function workControls({press,release,skip,live}){
+export function workControls({press,release,skip,live,back}){
   const stage=document.createElement('div');stage.id='workStage';
   const main=document.createElement('button');main.id='handWork';main.type='button';
   const leave=document.createElement('button');leave.id='handSkip';leave.type='button';leave.textContent='Skip';
+  let cancel;
+  if(back){
+    cancel=document.createElement('button');cancel.id='handBack';cancel.type='button';cancel.textContent='Back';
+    cancel.onclick=()=>{if(live())back()};
+    stage.append(cancel);
+  }
   stage.append(main,leave);
   document.body.append(stage);
   const stop=bindHold(main,{start:e=>{e.preventDefault?.();if(!e.button&&live())press()},finish:release,cancel:release});
   leave.onclick=()=>{if(live())skip()};
   let key=null;
   const onKey=e=>{
-    if(!['Space','Enter','KeyE'].includes(e.code)||e.target===leave||!live())return;
+    if(!live())return;
+    if(back&&e.type==='keydown'&&['Escape','KeyA','KeyD','KeyS','KeyW','ArrowUp','ArrowLeft','ArrowRight','ArrowDown'].includes(e.code)){
+      e.preventDefault();e.stopPropagation();if(!e.repeat)back();return;
+    }
+    if(!['Space','Enter','KeyE'].includes(e.code)||e.target===leave||(cancel&&e.target===cancel))return;
     e.preventDefault();e.stopPropagation();
     if(e.type==='keyup'){if(key===e.code){key=null;release()}}
     else if(!e.repeat&&!key){key=e.code;press()}
@@ -95,7 +131,7 @@ export function workControls({press,release,skip,live}){
   addEventListener('blur',drop);
   document.addEventListener('visibilitychange',drop);
   return {
-    label(text,done){main.textContent=text;main.hidden=leave.hidden=done},
+    label(text,done){main.textContent=text;main.hidden=leave.hidden=done;if(cancel)cancel.hidden=done},
     off(){
       removeEventListener('keydown',onKey,true);
       removeEventListener('keyup',onKey,true);

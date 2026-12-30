@@ -3060,7 +3060,7 @@ body.r3d.eclipseRoam #btns #useMore button.roadOption {
 #workStage button[hidden]{display:none}
 #handWork{min-height:52px;min-width:min(240px,86vw);max-width:92vw;padding:13px 24px;font:600 14px/1.35 Cinzel,serif;letter-spacing:.14em;text-transform:uppercase}
 #handWork:active{background:#e9e3d8;color:#0c0b10}
-#handSkip{min-height:44px;min-width:96px;font:600 11px/1 Cinzel,serif;letter-spacing:.18em;text-transform:uppercase;border-color:#e9e3d855}
+#handBack,#handSkip{min-height:44px;min-width:96px;font:600 11px/1 Cinzel,serif;letter-spacing:.18em;text-transform:uppercase;border-color:#e9e3d855}
 @media (orientation:landscape) and (max-height:480px){#workStage{bottom:calc(var(--sb,0px) + 9vh);flex-direction:row;justify-content:center}#handWork{min-height:44px;padding:9px 20px}}
 /* The two stacked buttons need the full lower third on short phones. */
 body.r3d.marking:has(#workStage) #subs,
@@ -3070,11 +3070,28 @@ body.r3d.catching.jarMoment #subs {
   width:auto!important;max-width:none!important;transform:none!important;
 }
 #workStage #handWork {max-width:86vw;font-family:var(--caps)}
-#workStage #handSkip {font-family:var(--caps)}
+#workStage :is(#handBack,#handSkip) {font-family:var(--caps)}
 @media (orientation:landscape) and (max-height:480px) {
   #workStage {padding-inline:var(--sl,0px) var(--sr,0px)}
   #workStage #handWork {min-width:0;max-width:calc(100% - 110px);padding-inline:10px}
 }
+
+/* Keep the actions inside the lower matte on the cover display. */
+@media (orientation:portrait) and (min-width:370px) {
+  #workStage {
+    bottom:max(calc(var(--sb,0px) + 10px),4vh);
+    flex-direction:row;justify-content:center;
+    padding-inline:calc(var(--sl,0px) + 4vw) calc(var(--sr,0px) + 4vw);
+  }
+  #workStage #handWork {min-width:0;max-width:calc(100% - 106px);padding:10px 12px}
+  #workStage :is(#handBack,#handSkip) {min-height:52px}
+}
+#workStage:has(#handBack){
+  flex-direction:row;justify-content:center;gap:8px;
+  padding-inline:calc(var(--sl,0px) + 3vw) calc(var(--sr,0px) + 3vw);
+}
+#workStage:has(#handBack) :is(#handBack,#handSkip){min-width:64px}
+#workStage:has(#handBack) #handWork{min-width:0;max-width:calc(100% - 144px);padding-inline:6px;overflow-wrap:anywhere}
 
 /* Give the title menu a full tap target and a visible keyboard cursor. */
 #start.eclipse #landing .menuList button {

@@ -571,6 +571,7 @@ const SFX = {
   slime: () => tone({ type: 'sine', f: vary(300), f2: 180, dur: 0.1, vol: 0.05 }),
   shadeDie: () => tone({ type: 'triangle', f: 700, f2: 120, dur: 0.35, vol: 0.1 }),
   jump: () => { tone({ type: 'sine', f: 330, f2: 660, dur: 0.12, vol: 0.07 }); noise({ dur: 0.08, vol: 0.05, f: 1200, f2: 2600, q: 0.8 }); },
+  plankKnock: () => { wood(108,.14); noise({ f: 250, f2: 80, dur: .2, vol: .13 }); },
   underfloor: () => {
     for(const at of [0,.46,.94]){
       noise({at,f:295,f2:95,dur:.14,vol:.13});

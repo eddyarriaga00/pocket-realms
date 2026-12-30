@@ -102,100 +102,6 @@ function soleHeight(x,z){
     (1-T.MathUtils.smoothstep(side,.94,1.18));
 }
 
-// One bounded instance buffer. The two trails in the final journal entry
-// live before the circular section, so walking cannot erase the memory.
-function bootprints(terrain,frost){
-  // Stamp a split leather sole with an inset seam and iron hobnails.
-  // Two triangles per print. The tiny shared mask also softens wet edges.
-  const mask=document.createElement('canvas');
-  mask.width=64;mask.height=128;
-  const c=mask.getContext('2d');
-  c.fillStyle='white';
-  for(const path of [
-    'M9 58C1 29 6 4 31 3C58 2 65 31 54 63L48 78Q34 71 16 78Z',
-    'M14 88Q30 82 50 88L51 111Q49 124 32 125Q13 124 13 110Z'
-  ]){
-    const sole=new Path2D(path);c.fill(sole);
-    c.save();c.clip(sole);
-    c.lineWidth=9;c.strokeStyle='#686868';c.stroke(sole);
-    c.translate(2,3);c.lineWidth=3;c.strokeStyle='#ffffffa0';c.stroke(sole);
-    c.restore();
-  }
-  c.globalCompositeOperation='destination-out';
-  for(const [x,y] of [[17,23],[31,14],[45,22],[16,42],[49,44],[20,62],[43,63],[22,101],[42,101],[32,114]]){
-    c.beginPath();c.arc(x,y,3.9,0,2*Math.PI);c.fill();
-  }
-  const geo=new T.PlaneGeometry(.11,.216).rotateX(-Math.PI/2);
-  const limit=48,memory=44;
-  const mesh=new T.InstancedMesh(geo,new T.MeshLambertMaterial({
-    color:0x334364,map:new T.CanvasTexture(mask),transparent:true,depthWrite:false,opacity:.91
-  }),limit+memory);
-  mesh.name='Tracks home';mesh.frustumCulled=false;mesh.receiveShadow=true;mesh.count=0;
-  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
-  const stamp=new T.Object3D();
-  function place(i,x,z,yaw,size,width=size){
-    stamp.position.set(x,terrain(x*16,z*16)+soleHeight(x,z)+.014,z);
-    stamp.rotation.y=yaw;
-    stamp.scale.set(width,1,size);stamp.updateMatrix();
-    mesh.setMatrixAt(i,stamp.matrix);mesh.instanceMatrix.needsUpdate=true;
-  }
-  const foot=new T.Vector3(),scale=new T.Vector3();
-  let lastX,lastZ,base=0,cursor=0,contact,memoryRig;
-  function soleStamp(i,x,z,yaw,ratio=1){
-    place(i,x,z,yaw,.351*scale.y*ratio/.206,.171*scale.x*ratio/.091);
-  }
-  mesh.userData.tracks=(P,f,ch)=>{
-    const x=P.x/16,z=P.y/16;
-    const trail=f.edition===1&&f.seen?.snare==='track'&&(f.step===0||f.step===1&&!f.seen.measure);
-    mesh.visible=trail||(f.step===5&&frost.value>.46);
-    mesh.material.color.setHex(trail?0x241935:0x334364);
-    const paired=mesh.visible&&f.winter?.index===10;
-    const rig=paired&&ch?.bones['DEF-footL'];
-    if(!mesh.visible||paired!==(base>0)||memoryRig!==rig){
-      memoryRig=rig;
-      cursor=0;lastX=lastZ=contact=undefined;
-      base=mesh.count=paired?memory:0;
-      if(rig)rig.getWorldScale(scale);
-      else scale.set(.37,.4,.4);
-      if(paired)for(let i=0;i<memory;i++){
-        const child=i<24,j=child?i:i-24,side=j%2?1:-1;
-        const u=j/(child?23:19);
-        if(f.campaign&&f.edition===1&&f.dawn&&f.mode!=='hardcore'){
-          // The adult slows and crosses in to walk beside the child.
-          const v=child?u:u+.064*Math.sin(u*Math.PI);
-          const path=.11*Math.sin(v*5),sideStep=child?.29:-.34+.21*T.MathUtils.smoothstep(v,.12,.6);
-          soleStamp(i,440.5+sideStep+side*(child?.057:.079)+path,
-            210.15-v*7.94+.024*Math.sin(j*2.1),side*.105-.066*Math.cos(v*5),child?.83:1.26);
-        }else soleStamp(i,440.5+(child?.34:-.34)+side*.085+.11*Math.sin(u*5),
-          210.15-u*7.94,side*.1,child?1:1.26);
-      }
-    }
-    if(!mesh.visible)return;
-    const phase=ch?.stridePhase;
-    const next=phase<.5?'L':'R';
-    const dx=x-lastX,dz=z-lastZ,d=Math.hypot(dx,dz);
-    // Locomotion clips keep advancing while they blend back to idle.
-    // Ignore that residual phase, including after a very short stop.
-    if(!P.moving||lastX===undefined||phase==null||P.jz>0||P.dead||P.riding||P.car||d>1.5){
-      lastX=x;lastZ=z;contact=undefined;return;
-    }
-    if(d<.08||next===contact)return;
-    const bone=ch.bones['DEF-foot'+next];
-    if(!bone)return;
-    // The boot spans -.049 to .302 on the foot bone, width .171.
-    // Account for the transparent border of the sole stamp. Both the
-    // age scale and the selected hero's proportions are in matrixWorld.
-    bone.getWorldScale(scale);
-    bone.localToWorld(foot.set(0,.126,0));
-    const yaw=Math.atan2(-dx,-dz)+(next==='L'?-.07:.07);
-    soleStamp(base+cursor,foot.x,foot.z,yaw);
-    cursor=(cursor+1)%limit;
-    mesh.count=Math.min(base+limit,mesh.count+1);
-    lastX=x;lastZ=z;contact=next;
-  };
-  return mesh;
-}
-
 function paving(terrain,city,kit,frost){
   const columns=city?7:3,rows=city?31:34;
   const name=city?'Dressed':'Fieldstone';
@@ -1847,8 +1753,6 @@ export async function forestSet(terrain,city=false,glowTex,frost={value:0},patch
       const tension=!claw||gentle?0:T.MathUtils.smoothstep(claw.t,1.58,2.29)-T.MathUtils.smoothstep(claw.t,3.14,3.82);
       signal?.(end,t,gentle,active||measuring,measuring?taut:f?.household?.tug,measuring,claw||signalBeat,!measuring&&f?.household?.slack,tension);
     };
-    const tracks=bootprints(terrain,frost);
-    path.add(tracks);
     const [,petals]=border.children;
     dressFirs(valley,frost,patchTrees);
     const breeze=understory(border,objects[0],terrain,frost,path,glowTex);
@@ -1880,7 +1784,6 @@ export async function forestSet(terrain,city=false,glowTex,frost={value:0},patch
       if(f.edition===1&&f.step<=1&&!f.done)bank.userData.dusk(t,gentle);
       else bank.visible=false;
       petals.visible=frost.value<.49;
-      tracks.userData.tracks(P,f,ch);
     };
   }
   objects.push(path,border,valley);

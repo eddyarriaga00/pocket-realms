@@ -119,10 +119,11 @@ function yard(i=0,from=repairs.pts[0]){
     const readKeys=()=>world.keys,releaseControls=()=>{},blocked=(x,y)=>world.walls(x/T,y/T),faceAngle=()=>'',sfx=()=>{};
     const chat=(who,text)=>world.said.push(text),renderUsePrompt=()=>{},renderQuest=()=>{},camRecentre=()=>world.camera++;
     const save=()=>world.saves++,childNext=()=>world.next++;
-    const toast=()=>{},staging={arm(){}};
+    const toast=()=>{},staging={arm(){}},workStart=(id,done)=>world.work={id,done};
     ${shipped('repairPath')}
     ${shipped('repairStart')}
     ${shipped('repairTick')}
+    ${shipped('repairDone')}
     return {start:b=>repairStart(b,P.stats.lostForest.child),tick:b=>repairTick(b,1/30)};
   `)(world);
   const run=(seconds=4)=>{for(let t=0;t<seconds&&world.CH.deed;t+=1/30)api.tick(repairs)};
@@ -133,12 +134,17 @@ for(const [i,target] of repairs.pts.entries()){
   assert.equal(y.world.CH.deed.walking,true);assert.equal(y.c.i,i,'nothing counted on the press');
   y.run(1.1);assert.equal(y.c.i,i);assert.equal(y.world.saves,0);
   y.run();
+  if(i===2){
+    // The plank is knocked by hand, so arriving alone earns nothing.
+    assert.equal(y.world.work.id,'knock');assert.deepEqual([y.c.i,y.world.next],[2,0]);
+    y.world.work.done();assert.equal(y.world.said.at(-1),target[2]);
+  }
   assert.deepEqual([y.P.x/16,y.P.y/16],repairs.stands[i]);
   assert.equal(y.c.i,i+1);assert.equal(y.world.camera,0,'the view stays the player’s');
   assert.deepEqual([y.world.saves,y.world.next],i===2?[0,1]:[1,0]);
 }
 // Stick, keys or a strike before the end leave it unmended, walking or working.
-for(const at of [.2,1.8])for(const interrupt of [y=>y.world.input.x=1,y=>y.world.keys=[0,-1],y=>y.P.atkT=.2]){
+for(const at of [.2,.6])for(const interrupt of [y=>y.world.input.x=1,y=>y.world.keys=[0,-1],y=>y.P.atkT=.2]){
   const y=yard(2,repairs.pts[2]);y.start();y.run(at);interrupt(y);y.tick();
   assert.equal(y.world.CH.deed,null);assert.deepEqual([y.c.i,y.world.saves,y.world.next],[2,0,0]);
 }

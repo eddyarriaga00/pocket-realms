@@ -11,7 +11,7 @@ export async function resolve(s,c,n){
   return n(s,c);
 }
 export async function load(u,c,n){return n(u,u.includes('/js/')?{...c,format:'module'}:c)}`));
-const {WORK,SETTLE,startWork,workStep,workPress,workRelease,workTick,workControls,swing,inReach}=await import('../js/eclipse/handwork.js');
+const {WORK,SETTLE,workShot,startWork,workStep,workPress,workRelease,workTick,workControls,swing,inReach}=await import('../js/eclipse/handwork.js');
 const {CHILD,MARE,ROADSIDE}=await import('../js/eclipse/childhood.js');
 
 // Timing. A hold is the player's: letting go never fails it.
@@ -78,22 +78,31 @@ open=false;key('keydown','Space');skip.onclick();assert.deepEqual(log,[],'a paus
 open=true;skip.onclick();assert.deepEqual(log.splice(0),['skip']);
 ui.off();assert.equal(listeners.keydown.size+listeners.keyup.size+listeners.blur.size,0);assert.ok(stage.removed);
 
+// Back is distinct from Skip, even when keyboard focus is on the button.
+const repairUI=workControls({live:()=>open,back:()=>log.push('back'),press:()=>log.push('down'),release(){},skip:()=>log.push('skip')});
+const back=nodes.at(-1);
+key('keydown','Enter',{target:back});back.onclick();key('keydown','KeyW');key('keydown','Escape');
+open=false;back.onclick();key('keydown','ArrowDown');
+assert.deepEqual(log.splice(0),['back','back','back']);repairUI.off();open=true;
+
 /* The shipped hooks. */
 (await import('node:child_process')).execFileSync(process.execPath,['--check',new URL('../js/game.js',import.meta.url).pathname]);
 const game=fs.readFileSync(new URL('../js/game.js',import.meta.url),'utf8');
 const between=(from,to)=>{const i=game.indexOf(from),j=game.indexOf(to,i);assert.ok(i>=0&&j>i,from);return game.slice(i,j)};
 const hooks=between('const HANDS={','/* The seventh mark, played in the world:');
 function world(){
-  const got={chat:[],sfx:[],ui:null},CH={},P={};
+  const got={chat:[],sfx:[],ui:null,keys:[0,0]},CH={},P={x:0,y:0},input={x:0,y:0};
   const api=new Function('world',`
-    const {CH,P,MARE,ROADSIDE,startWork,handStep,workPress,workRelease,workTick}=world,T=16,SET={};let paused=false;
+    const {CH,P,input,CHILD,MARE,ROADSIDE,startWork,handStep,workPress,workRelease,workTick}=world,T=16,SET={};let paused=false;
     const releaseControls=()=>{},resetTiming=()=>{},overlayOpen=()=>false,renderQuest=()=>{},renderUsePrompt=()=>{},faceAngle=()=>'',buzz=()=>{};
     const sfx=id=>world.got.sfx.push(id),chat=(...a)=>world.got.chat.push(a),document={body:{classList:{add(){},remove(){}}}};
+    const readKeys=()=>world.got.keys;
+    const prepareHunterAudio=()=>{};
     const workControls=h=>world.got.ui={...h,off(){this.closed=true},label(t,done){this.text=t;this.done=done}};
     ${hooks}
-    return {workStart,workRun,workDrop,HANDS};
-  `)({CH,P,MARE,ROADSIDE,startWork,handStep:workStep,workPress,workRelease,workTick,got});
-  return {...api,CH,P,got};
+    return {workStart,workRun,workDrop,HANDS,haunting:()=>CH.work?.omen?[CH.work.omen]:[]};
+  `)({CH,P,input,CHILD,MARE,ROADSIDE,startWork,handStep:workStep,workPress,workRelease,workTick,got});
+  return {...api,CH,P,input,got};
 }
 const {forestHit}=await import('../js/eclipse/forest.js');
 for(const id of Object.keys(WORK)){
@@ -114,10 +123,83 @@ for(const id of Object.keys(WORK)){
   // Leaving the area or reloading drops it with no outcome at all.
   g=world();ends=0;g.workStart(id,()=>ends++);assert.ok(g.workDrop());g.got.ui.skip();assert.equal(ends,0);
 }
+// The Hunter answers only while the brass rings, and nothing of it outlives the scene.
+for(const leave of ['play','skip','drop']){
+  const g=world();g.workStart('striker',()=>{});
+  assert.equal(g.haunting().length,0,'nothing there while the stone is only breathing');
+  g.got.ui.press();for(let n=0;n<200&&g.CH.work.step===0;n++)g.workRun(1/30);
+  const [ghost]=g.haunting();assert.ok(ghost,'it stands up the road');
+  const from=ghost.y;g.got.ui.release();g.got.ui.press();g.got.ui.release();
+  for(let n=0;n<40;n++)g.workRun(1/30);
+  assert.ok(ghost.y<from,'the first ring drives it back');
+  assert.equal(g.haunting().length,1);
+  if(leave==='skip')g.got.ui.skip();else if(leave==='drop')g.workDrop();
+  else{g.got.ui.press();for(let n=0;n<40;n++)g.workRun(1/30)}
+  assert.equal(g.haunting().length,0,leave);
+}
+// Each staged step keeps its own camera, and reduced motion never pushes in.
+for(const id of ['glass','striker','knock']){
+  const spot=world().HANDS[id],ids=new Set();let staged=0;
+  for(let step=0;step<WORK[id].length;step++){
+    const w={...startWork(id),step};
+    for(const wide of [false,true]){
+      const still=workShot(w,spot,wide,true);
+      // The first press on the stone keeps the game's side-on hand camera.
+      if(WORK[id][step].id==='press'){assert.equal(still,null);continue}
+      if(!wide)staged++;
+      assert.deepEqual(workShot({...w,k:1},spot,wide,true),still);
+      assert.ok(still.dist>1&&still.dist<(id==='striker'?9:7)&&Number.isFinite(still.at.x+still.at.y+still.y+still.yaw));
+      ids.add(still.id);
+    }
+  }
+  assert.equal(ids.size,staged,id);
+  assert.equal(staged,id==='striker'?1:2,id);
+}
+
+// The plank can be left at any point before it is held down, on any control.
+const leaving={back:g=>g.got.ui.back(),keys:g=>g.got.keys=[0,-1],stick:g=>g.input.x=1,strike:g=>g.P.atkT=.2,dash:g=>g.P.dashT=.2,jump:g=>g.P.jT=.2};
+const hold=(g,until)=>{for(let n=0;n<400&&g.CH.work&&!until(g.CH.work);n++){
+  if(!g.CH.work.held)g.got.ui.press();g.workRun(1/30);if(g.CH.work?.step===0)g.got.ui.release()}};
+for(const [name,leave] of Object.entries(leaving))for(const until of [w=>w.t>.2,w=>w.step===1&&w.k>.9]){
+  const g=world();let ends=0;g.workStart('knock',()=>ends++);hold(g,until);
+  assert.ok(g.CH.work&&!g.CH.work.done,name);
+  leave(g);g.workRun(1/30);
+  assert.equal(g.CH.work,null,name+' leaves it');assert.equal(ends,0);assert.ok(g.got.ui.closed);
+}
+{ // Once it is down the work is earned, and the other hand actions never yield to the stick.
+  const g=world();let ends=0;g.workStart('knock',()=>ends++);hold(g,w=>w.done);
+  g.input.x=1;for(let n=0;n<40&&g.CH.work;n++)g.workRun(1/30);assert.equal(ends,1);
+  for(const id of ['kasumi','banner','glass','striker']){
+    const o=world();o.workStart(id,()=>{});o.input.x=1;o.workRun(1/30);assert.ok(o.CH.work,id);
+  }
+}
+// The knee goes down once and comes back up without a jump between steps.
+const {deedKneel}=await import('../js/eclipse/deeds.js');
+for(const id of ['striker','glass','knock']){
+  const w=startWork(id);let last=0,most=0;
+  for(let n=0;n<900;n++){
+    if(!w.done&&n>20){
+      if(WORK[id][w.step].mode==='hold'){if(!w.held)workPress(w)}else{workPress(w);workRelease(w)}
+    }
+    if(workTick(w,1/30)==='done')break;
+    const k=deedKneel({work:id,t:w.t,later:w.step>0,done:w.done,after:w.after},false);
+    most=Math.max(most,Math.abs(k-last));last=k;
+  }
+  assert.ok(w.done&&last<.01,id+' stands at the end '+last);
+  assert.ok(most<.12,id+' knee jumps '+most);
+}
+// The ghost cannot be struck, is never written to a save, and a reload path drops it.
+const shipped=name=>{const i=game.indexOf('function '+name+'(');assert.ok(i>=0,name);return game.slice(i,game.indexOf('\n}',i)+2)};
+new Function(shipped('damage')+';damage({hunter:true},99,0)')();
+assert.doesNotMatch(shipped('save'),/enemies/);
+assert.match(shipped('childEnter'),/workDrop\(\)/);
+
 // Where the player can reach each one.
 const at=(x,y)=>Math.hypot(x[0]-y[0],x[1]-y[1]),stands=world().HANDS;
 const mare=CHILD.find(b=>b.mare),trail=CHILD.find(b=>b.homeTrail),home=CHILD.find(b=>b.look?.some(l=>l[5]==='banner'));
 const day2=CHILD.find(b=>b.chapterDay===2&&b.asElias&&b.kind==='seq'&&!b.graves);
+assert.ok(at(stands.glass.stand,day2.pts[0])<day2.r);
+assert.match(game,/chapterDay===2&&!b\.graves\?\['glass','striker'\]\[index\]/);
 assert.ok(at(stands.kasumi.stand,mare.to)<mare.r);
 assert.ok(at(stands.banner.stand,trail.pts[2])<trail.r);
 assert.ok(at(stands.banner.stand,home.look.find(l=>l[5]==='banner'))<1.7);
@@ -140,11 +222,11 @@ const {horse}=await import('../js/r3d/horse.js');
 const hero=makeCharacter({age:18},true),scene=new T.Scene(),deeds=makeDeeds(scene),mount=horse();
 mount.root.scale.setScalar(.52);
 function pose(id,extra,gentle=false){
-  const h=stands[id],[x,y]=h.stand,[fx,fy]=h.face,[u,v,up]=h.at;
-  hero.root.scale.setScalar(.64*(id==='striker'?1.04:.8));
+  const h=stands[id],[x,y]=h.stand,[fx,fy]=h.face,[u,v,up]=h.at,kneels=['striker','glass','knock'].includes(id);
+  hero.root.scale.setScalar(.64*(kneels?1.04:.8));
   hero.root.position.set(x,0,y);hero.root.rotation.set(0,Math.atan2(fx-x,fy-y),0);
-  animate(hero,1/30,{speed:0,directed:true,kneel:id==='striker'?1:0});hero.root.updateMatrixWorld(true);
-  if(id==='striker'){
+  animate(hero,1/30,{speed:0,directed:true,kneel:kneels?1:0});hero.root.updateMatrixWorld(true);
+  if(kneels){
     hero.root.position.y+=.056-Math.min(...['L','R'].map(s=>hero.bones['DEF-shin'+s].matrixWorld.elements[13]));
     hero.root.updateMatrixWorld(true);
   }
@@ -174,6 +256,29 @@ assert.ok(r.palm.distanceTo(r.target)<.16,'striker at stone '+r.palm.distanceTo(
 assert.ok(deeds.striker.visible&&deeds.breath.every(b=>b.visible));
 pose('striker',{id:'press',k:1,done:true,after:1});
 assert.ok(deeds.breath.every(b=>!b.visible),'the breathing stops');
+// The lantern comes up to him, shuts, and the breathing carries on up the road.
+const fallen=new T.Vector3(...[stands.glass.at[0],stands.glass.at[2],stands.glass.at[1]]);
+pose('glass',{id:'lift',k:0,t:1});
+assert.ok(deeds.lantern.visible&&deeds.lantern.position.distanceTo(fallen)<.01,'starts where it lies');
+r=pose('glass',{id:'lift',k:1,t:1});
+assert.ok(deeds.lantern.position.y>fallen.y+.15,'lifted');
+assert.ok(r.palm.distanceTo(deeds.lantern.position)<.17,'held '+r.palm.distanceTo(deeds.lantern.position).toFixed(3));
+const raised=deeds.shutter.position.y;
+pose('glass',{id:'shut',k:1,t:1,done:true,after:.5});
+assert.ok(raised>.1&&deeds.shutter.position.y<.001,'shuttered');
+assert.ok(deeds.breath.every(b=>b.visible&&b.position.z<deeds.lantern.position.z-.5),'breathing moves north');
+// The board lifts when let go, lies flat under weight, and keeps the hands on it.
+pose('knock',{id:'rap',k:0,stroke:.4});
+assert.ok(deeds.under.visible&&deeds.board.rotation.x===0&&deeds.fingers.every(f=>!f.visible));
+pose('knock',{id:'pin',k:0,t:.2,held:false});
+assert.ok(deeds.board.rotation.x>.3&&deeds.fingers.every(f=>f.visible),'something lifts it');
+r=pose('knock',{id:'pin',k:1,t:1,done:true,after:.2});
+assert.ok(deeds.board.rotation.x===0&&deeds.fingers.every(f=>!f.visible),'held down');
+const press=deeds.board.localToWorld(new T.Vector3(-.11,.07,-.17));
+assert.ok(r.palm.distanceTo(press)<.18,'hand on the board '+r.palm.distanceTo(press).toFixed(3));
+pose('knock',{id:'pin',k:.2,t:.2},true);const calm=deeds.board.rotation.x;
+pose('knock',{id:'pin',k:.2,t:.9},true);assert.equal(deeds.board.rotation.x,calm,'reduced motion holds still');
+r=pose('striker',{id:'ring',k:0,stroke:.4});assert.ok(deeds.striker.visible&&deeds.breath.every(b=>!b.visible));
 deeds.apply(null);assert.ok(deeds.root.children.every(o=>!o.visible));
 
 console.log('Childhood hand actions: timing, controls, hooks and contact hold.');

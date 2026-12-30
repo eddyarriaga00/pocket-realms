@@ -1,3 +1,4 @@
+import {bootprints} from './bootprints.js';
 import {restCamera,restPose,makeCover} from './rest.js';
 import {coverlet} from './coverlet.js';
 import {bedside} from './bedside.js';
@@ -4732,7 +4733,7 @@ export async function createR3D(G) {
       yard.add(stableYard((x,z)=>gy(x*TS,z*TS)));
       fallenLantern=buildRoadside(yard,(x,z)=>gy(x*TS,z*TS));
       scene.add(yard)}
-    fallenLantern.visible=!!frameChild?.asElias;
+    fallenLantern.visible=!!frameChild?.asElias&&!deedRig?.lantern.visible;
     yard.visible=true;
   }
   let pineRoad,roadLamp;
@@ -6572,6 +6573,8 @@ export async function createR3D(G) {
   }
   function creatures(dt, t, gateFilm) {
     const tint = TINT[FL] || {}; sigN = iceN = shN = 0;
+    const omen=G.roadOmen;
+    if(omen&&!gateFilm)beast(omen,CREATURE.hunter,omen.x,omen.y,dt,t,{scale:.94,gentle:G.gentle,yaw:omen.echoYaw});
     for (const e of G.enemies) {
       if (e.dead || e.wb || e.wbPart || e.kind === 'thug') continue;
       // A wild hare lives in the enemy list. Park it along with idle
@@ -7575,7 +7578,7 @@ export async function createR3D(G) {
   // G.child builds a snapshot including the jar, goal and cast. Share it
   // between the camera, light and actor passes for this frame.
   const drawOutlands=streamOutlands(scene,(x,z)=>gy(x*TS,z*TS),glowTex);
-  let frameChild=null, harePrints=null;
+  let frameChild=null, harePrints=null, bootTrail=null;
   // One draw for the entire animal. Animate local parts even while dialogue pauses simulation.
   let frostHare,hareFlight=null;
   function poseHare(child){
@@ -9005,6 +9008,13 @@ export async function createR3D(G) {
         }
       }
     }
+    // The crossing lies beyond the cottage streaming boundary. Keep the
+    // stride history with the walker, independent of the scenery group.
+    if(valleyMap&&G.started&&H){
+      if(!bootTrail){bootTrail=bootprints(gy);scene.add(bootTrail)}
+      bootTrail.userData.tracks(P,chapter,chars.get(P)?.ch,frameChild,frost.value,
+        cl.rain,dt,clearing.userData.soleHeight,world,G.sfx);
+    }else if(bootTrail)bootTrail.userData.clear();
     if(forestGroup.visible){
       for(const obj of forestGroup.children){
         if(obj.userData.district){

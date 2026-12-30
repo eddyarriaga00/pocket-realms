@@ -42,10 +42,42 @@ export function makeDeeds(scene){
   const red=mat(0xb8362f,0x4a100d),strip=new T.BoxGeometry(.075,1,.012);
   const tail=mesh(strip,red),tailEnd=mesh(strip,red),eye=mesh(new T.TorusGeometry(.045,.008,6,18),brass);
   const striker=mesh(new T.CylinderGeometry(.016,.022,.11,8),brass);
-  const mist=new T.MeshBasicMaterial({color:0xd8e4ea,transparent:true,opacity:.4,depthWrite:false});
-  const breath=[0,1,2].map(()=>mesh(new T.SphereGeometry(.05,8,6),mist));
+  // Feather the vapour into the air. One tiny shared mask, no solid orbs.
+  const cloud=new Uint8Array(32*32*4);
+  for(let i=0;i<1024;i++){
+    const u=(i%32-15.5)/16,v=((i>>5)-15.5)/16;
+    const density=Math.max(0,1-u*u-v*v);
+    cloud.set([255,255,255,Math.round(255*density*density)],i*4);
+  }
+  const mist=new T.DataTexture(cloud,32,32);
+  mist.magFilter=mist.minFilter=T.LinearFilter;mist.needsUpdate=true;
+  const breath=[0,1,2].map(()=>{
+    const puff=new T.Sprite(new T.SpriteMaterial({color:0xd8e4ea,map:mist,transparent:true,depthWrite:false}));
+    root.add(puff);return puff;
+  });
+  // The fallen lantern in hand, with an iron sleeve that slides down as its shutter.
+  const lantern=new T.Group();root.add(lantern);
+  const ember=mat(0x9fb4b8,0x567078);
+  const glow=mesh(new T.CylinderGeometry(.045,.05,.11,10),ember,lantern);
+  for(const y of [-.068,.068])mesh(new T.CylinderGeometry(.062,.062,.024,10),iron,lantern).position.y=y;
+  mesh(new T.TorusGeometry(.035,.006,5,12,Math.PI),brass,lantern).position.y=.08;
+  const shutter=mesh(new T.CylinderGeometry(.056,.056,.112,10,1,true),iron,lantern);
+  // A loose board, the dark under it, and long fingers that come through the gap.
+  const under=new T.Group();root.add(under);
+  const dark=new T.MeshBasicMaterial({color:0x030305}),hide_=mat(0x2b2622,0x0b0908);
+  mesh(new T.BoxGeometry(.66,.008,.22),dark,under).position.set(0,.004,.11);
+  const board=new T.Group();under.add(board);board.position.z=.22;
+  mesh(new T.BoxGeometry(.7,.035,.23),mat(0x9a7650,0x1d140b),board).position.set(0,.028,-.115);
+  for(const x of [-.3,.3])mesh(new T.CylinderGeometry(.014,.012,.007,6),iron,board).position.set(x,.048,-.12);
+  const fingers=[-.19,-.07,.07,.2].map((x,i)=>{
+    const f=new T.Group();under.add(f);f.position.set(x,.012,.015);
+    mesh(new T.CylinderGeometry(.009,.016,.15,6),hide_,f).rotation.x=Math.PI/2;
+    const nailTip=mesh(new T.ConeGeometry(.01,.08,6),hide_,f);
+    nailTip.position.set(0,-.018,-.1);nailTip.rotation.x=-2.2-.08*i;
+    return f;
+  });
   const tip=new T.Vector3(),rest=new T.Vector3(),sag=new T.Vector3();
-  const props=[bell,bundle,flat,rock,cloth,wire,loop,line,hook,latch,nail,tail,tailEnd,eye,striker,...breath];
+  const props=[bell,bundle,flat,rock,cloth,wire,loop,line,hook,latch,nail,tail,tailEnd,eye,striker,lantern,under,...breath];
   const story=makeStoryHands(root);
   const hide=()=>{for(const p of props)p.visible=false;story.hide()};
   hide();
@@ -86,12 +118,79 @@ export function makeDeeds(scene){
     who.root.updateWorldMatrix(true,true);
   };
 
+  // A breath that shows: three puffs drifting off a point.
+  function puff(at,t,life,gentle,drift){
+    for(let i=0;i<breath.length;i++){
+      const u=gentle?(i+1)/4:(t*.55+i/3)%1;
+      breath[i].visible=life>.04;
+      breath[i].position.set(at.x+.045*(i-1)+drift.x*u,at.y+.1+.34*u*life,at.z+.03*Math.sin(i*2.1)+drift.z*u);
+      const size=life*(.11+.21*u);
+      breath[i].scale.set(size*1.28,size,1);
+      breath[i].material.opacity=.53*life*Math.sin(Math.PI*u);
+    }
+  }
+  const still=new T.Vector3(),away=new T.Vector3(0,0,-.75),grip=new T.Vector3();
+
   // Actions the player times themselves (eclipse/handwork.js).
   function work(deed,{hero,at},gentle){
     const {id,k,done}=deed;
     if(!at)return;
     hero.root.updateWorldMatrix(true,true);
-    if(id==='offer'){
+    if(id==='lift'||id==='shut'){
+      const up=id==='shut'?1:ease(k,0,.8),shut=id==='shut'?(done?1:k):0;
+      ahead(hero,.19,id==='lift'?.04:-.03,-.02,goal);
+      lantern.visible=true;lantern.position.lerpVectors(at,goal,up);
+      hand(hero,'L',c.copy(lantern.position).addScaledVector(lat.set(front.z,0,-front.x),.065),ease(k+(id==='shut'),0,.25),1,.5);
+      hand(hero,'R',c.copy(lantern.position).addScaledVector(lat.set(front.z,0,-front.x),-.065).setY(lantern.position.y+.08*(1-shut)),
+        ease(k+(id==='shut'),0,.25),1,.6);
+      shutter.position.y=.115*(1-shut);
+      const pulse=gentle?.6:.5+.5*Math.sin(deed.t*2.4);
+      ember.emissive.setRGB(.2+.25*pulse,.27+.3*pulse,.3+.3*pulse).multiplyScalar(1-shut);
+      glow.scale.setScalar(1+.04*pulse*(1-shut));
+      // Shutting it does not stop the breathing. It moves up the road.
+      if(done)puff(grip.copy(at).addScaledVector(away,.8),deed.t+deed.after,1,gentle,away);
+      else if(shut<.95)puff(lantern.position,deed.t,up*(1-shut)*.8,gentle,still);
+    }else if(id==='rap'||id==='pin'){
+      // It bucks while the hands are light on it and lies flat under weight.
+      const loose=id==='pin'&&!done?1-k:0;
+      const buck=gentle?0:Math.max(0,Math.sin(deed.t*7.5))**3;
+      under.visible=true;under.position.copy(at);under.position.y-=.05;
+      under.rotation.y=hero.root.rotation.y;
+      // Bend from the back over the board, and pull its near edge in to him.
+      for(const name of ['spine001','spine002','spine003'])
+        hero.bones['DEF-'+name]?.quaternion.multiply(spin.setFromAxisAngle(X,.6));
+      hero.root.updateWorldMatrix(true,true);
+      ahead(hero,0,0,0,c);goal.copy(at).sub(c).setY(0);
+      const short=Math.max(0,goal.length()-.22);
+      under.position.addScaledVector(goal.normalize(),-short);
+      board.rotation.x=loose*(.34+.22*buck);
+      for(let i=0;i<fingers.length;i++){
+        const out=loose*(gentle?.8:.65+.35*Math.sin(deed.t*3.1+i*1.7));
+        fingers[i].visible=out>.08;fingers[i].position.z=.09-.11*out;fingers[i].position.y=.012+.02*out;
+      }
+      under.updateMatrixWorld(true);
+      const press=id==='rap'?Math.sin(Math.PI*ease(deed.stroke,.1,.7)):0;
+      for(const [s,x] of [['L',.11],['R',-.11]]){
+        if(id==='rap'&&s==='L')continue;
+        goal.copy(board.localToWorld(c.set(x,.07,-.17)));
+        if(id==='rap'&&!done)goal.y+=.13*(1-press);
+        hand(hero,s,goal,id==='rap'||done?1:deed.held?1:.75,1,id==='rap'?.9:.15);
+      }
+      if(loose>.3)puff(board.localToWorld(grip.set(0,-.08,-.2)),deed.t,loose*.6,gentle,still);
+    }else if(id==='ring'){
+      // Brass on stone, lifted and brought down for each ring.
+      const strike=Math.sin(Math.PI*ease(deed.stroke,.05,.75));
+      ahead(hero,0,0,0,c);
+      goal.copy(at).sub(c);const gap=goal.length();
+      goal.normalize().multiplyScalar(Math.min(.32,gap)).add(c);
+      goal.y+=gentle?.04:.13*(1-strike);
+      hand(hero,'R',goal,1,1,.6);
+      striker.visible=true;holding(hero,'R',striker.position);
+      front.subVectors(at,striker.position).normalize();
+      striker.quaternion.setFromUnitVectors(goal.set(0,1,0),front);
+      striker.position.addScaledVector(front,.05);
+      striker.scale.y=.17/.11;
+    }else if(id==='offer'){
       // A flat palm, held still just under where her muzzle will arrive.
       ahead(hero,.17,-.1,-.04,mid);
       goal.copy(at);goal.y-=.05;
@@ -132,13 +231,7 @@ export function makeDeeds(scene){
       striker.position.addScaledVector(front,reachTip-.085);
       striker.scale.y=.17/.11;
       // The stone breathes, slower and smaller the longer the brass stays.
-      const life=done?0:1-k;
-      for(let i=0;i<breath.length;i++){
-        const u=gentle?(i+1)/4:(deed.t*.55+i/3)%1;
-        breath[i].visible=life>.04;
-        breath[i].position.set(at.x+.045*(i-1),at.y+.1+.34*u*life,at.z+.03*Math.sin(i*2.1));
-        breath[i].scale.setScalar(life*(.5+.8*Math.sin(Math.PI*u)));
-      }
+      puff(at,deed.t,done?0:1-k,gentle,still);
     }
   }
   function banner(at,end){
@@ -311,5 +404,5 @@ export function makeDeeds(scene){
       else holding(elias,'R',bell.position);
     }
   }
-  return {root,apply,story,bell,bundle,rock,flat,loop,line,cloth,wire,tail,tailEnd,eye,striker,breath};
+  return {root,apply,story,lantern,shutter,under,board,fingers,bell,bundle,rock,flat,loop,line,cloth,wire,tail,tailEnd,eye,striker,breath};
 }
