@@ -25,7 +25,7 @@ import {approach,surveyCaves} from '../eclipse/cave-map.js';
 import {caveView,quartz} from './cave-view.js';
 import {caveRock} from './cave-rock.js';
 import {CameraClearance,TRUNK_SLACK as SLACK} from './camera-clearance.js';
-import {sceneDialog,sceneSeconds as carvingSeconds,landmarks,borough as wardSites,gatePiers} from '../eclipse/forest.js';
+import {sceneDialog,sceneSeconds as carvingSeconds,landmarks,borough as wardSites,gatePiers,trailX} from '../eclipse/forest.js';
 import {districts as cameraDistricts,outposts,outlandClutter,nearbyStreet,wornGround} from '../eclipse/outlands.js';
 import {fieldLeg} from '../eclipse/first-class.js';
 import {collegeActions} from './college-action.js';
@@ -6433,6 +6433,14 @@ export async function createR3D(G) {
   /* ---------- creatures ---------- */
   const beasts = new Map(), CS = { oni: 0.96, glassback: 0.95, drone: 0.72, slime: 0.82, hare: 1.05, wolf: 1.1, boar: 1.2, shade: 1.12, ember: 1 };
   const TINT = { 3: { slime: '#6a9a5a', shade: '#3f8a80', wolf: '#5a7a6a' }, 4: { slime: '#bfe6ff', shade: '#c4ccec', wolf: '#c8d4f0', boar: '#9aa6c4' }, 5: { slime: '#b890ff', shade: '#7a62c4', wolf: '#8a7aa6', boar: '#5a4a76' } };
+  // Approximate the crown of the cottage path (verge in forest.js).
+  // Height samples cost only a grid lookup. No raycasts against scenery.
+  function pathRise(x,z){
+    if(FL!==1||!G.eclipseTerrain||z<201.82||z>219.02||Math.abs(x-440.54)>1.7)return 0;
+    const edge=Math.abs(x-trailX(z))/(1.37*(.84+.095*Math.sin(z*1.63)));
+    return Math.max(0,.017-.008*edge-.041*edge**12);
+  }
+  const pawGround=(x,z)=>gy(x*TS,z*TS)+pathRise(x,z);
   function beast(e, mk, x, y, dt, t, o = {}) {
     if(!G.started)return;
     let c = beasts.get(e);
@@ -6487,6 +6495,13 @@ export async function createR3D(G) {
       r.position.y+=clamp((front+back)*.5-r.position.y,-.12,.12);
     }
     c.cr.tick(o.pose||e, dt, t, c.sp, o); // tick poses the inner group; the outer one holds the place in the world
+    if(mk===trailAnimals.dog||mk===trailAnimals.cat){
+      if(o.room||o.pose)c.cr.plant(null);
+      else {
+        r.position.y+=pathRise(x/TS,y/TS);
+        c.cr.plant(pawGround,x/TS,y/TS,r.position.y-(o.lift||0),c.yaw,s,dt);
+      }
+    }
     const fade = clamp(o.fade === undefined ? 1 : o.fade), hit = clamp((e.hit||0)/.12);
     for (const m of c.cr.mats) { if(!m.userData.ember)m.emissive.setRGB(hit*.86,hit*.48,hit*.29); const op = m.userData.o * fade; if (m.opacity !== op) { m.opacity = op; m.transparent = op < 1; } }
     r.visible = fade > 0.02 && G.started; return c;
