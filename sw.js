@@ -22,8 +22,13 @@ self.addEventListener('activate', event => {
       // Preserve unrelated scenery and sound files on phones with warm caches.
       const heavy = await caches.open(ASSETS);
       const retired = /\/(?:models\/eclipse\/cast\.glb|icons\/eclipse\/order-[1-6]\.webp|models\/(?:avatars\/a[1-6]\.vrm|(?:player|body)\.glb)|icons\/hero-[1-6]\.webp|js\/vendor\/three-vrm\.module\.min\.js)$/;
+      // These names held the wrong performance. The corrected clips use distinct URLs.
+      const retiredVoice = /\/sounds\/voice\/cast\/trail(?:[16]-(?:[0-9]|10)|-h6-[03])\.mp3$/;
       const files = await heavy.keys();
-      await Promise.all(files.filter(req => retired.test(new URL(req.url).pathname)).map(req => heavy.delete(req)));
+      await Promise.all(files.filter(req => {
+        const path = new URL(req.url).pathname;
+        return retired.test(path) || retiredVoice.test(path);
+      }).map(req => heavy.delete(req)));
     } catch { /* Storage can be unavailable in a restricted browsing session. */ }
     await self.clients.claim();
   })());

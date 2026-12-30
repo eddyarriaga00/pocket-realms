@@ -201,6 +201,7 @@ export function createVoice(output, load = fetchVoice,
     const line = find(speaker, text, elias), out = line && output();
     if (!out) return null;
     const show = phrases(full() ? null : caption, line.breaks, text, heading);
+    const spokenBy = speaker === 'You' && Number(hero());
     const {ctx, bus} = out, entry = request(line.path, ctx);
     // A cold mobile download can outlast the usual three-second grace
     // period. Give long readings more of their existing time on screen.
@@ -243,7 +244,7 @@ export function createVoice(output, load = fetchVoice,
       const now = performance.now();
       const dt = document.hidden ? 0 : Math.max(0, Math.min(.1, (now - last) / 1000));
       last = now;
-      if (!output()) stop();
+      if (!output() || spokenBy && Number(hero()) !== spokenBy) stop();
       else if (document.hidden) return true;
       else if (!source) {
         if (entry.buffer) {

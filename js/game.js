@@ -16443,7 +16443,7 @@ function childTick(dt){
       if(!k.counted&&k.answered&&k.t>=(!k.interactive?2.75:k.rel?4.41:3.46)){
         k.counted=true;
         const i=c.i||0;
-        k.clip=chat('You',b.pts[i][2],'me');
+        k.remark=b.pts[i][2];
         if(k.freed)c.freed=k.freed;
         c.i=i+1;delete c.jarReady;delete c.o;delete c.jumps;
         CH.fled=CH.alert=CH.hush=CH.listen=CH.notes=CH.bugT=0;
@@ -16458,6 +16458,14 @@ function childTick(dt){
         cue(4,3.9,()=>sfx('latch'));
         cue(5,4.35,()=>sfx('rustle'));
         if(!k.injured)cue(6,4.75,()=>sfx('jarReply'));
+      }
+      // A fast second catch can finish while the previous remark is still playing.
+      // Keep the words on this animation only, so leaving the scene cancels them.
+      if(k.remark){
+        if(!CH.voice?.busy?.()){
+          k.clip=chat('You',k.remark,'me');
+          k.remark=null;
+        }else if(k.t>=k.dur){k.t=k.dur;return}
       }
       // Let the last catch finish speaking before the naming choices open.
       if(k.t>=k.dur&&c.i>=b.pts.length&&k.clip?.live){k.t=k.dur;return}

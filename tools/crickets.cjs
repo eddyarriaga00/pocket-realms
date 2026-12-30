@@ -5,7 +5,9 @@ const assert = require('node:assert/strict');
   try {
     const page = await browser.newPage({viewport:process.env.WIDE?{width:594,height:368}:{width:382,height:580},isMobile:true,hasTouch:true,serviceWorkers:'block'});
     page.setDefaultTimeout(90000);
-    const errors = [];
+    const errors = [],files=[];
+    const avatar=Number(process.env.AVATAR||1);
+    page.on('request',r=>{if(r.url().includes('/sounds/voice/cast/trail'))files.push(r.url().split('/').at(-1))});
     page.on('pageerror', e => errors.push(e.message));
     await page.route('https://**', r=>r.abort());
     await page.route('**/js/game.js*', async route=>{
@@ -62,7 +64,7 @@ const assert = require('node:assert/strict');
       const key='pocketrealms.save.v2';
       if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({v:3,wv:3,name:'Tester',x:437.5*16,y:258.5*16,hp:91,maxHp:100,
         food:84,warm:92,lvl:5,xp:7,floor:1,t:.58,day:2,inv:{wood:7},look:{avatar},stats:{lostForest:{campaign:true,edition:1,age:12,step:0,mode:'standard',away:false,done:false,child:{v:6,intro:1,beat:1,i:0,done:false}}}}));
-    },1);
+    },avatar);
     await page.goto((process.env.BASE||'http://127.0.0.1:8175')+'/play.html?nodive');
     if(process.env.QUIET)await page.addStyleTag({content:'html{filter:grayscale(1)}'});
     await page.tap('#start.ready #tapGo');
@@ -155,7 +157,15 @@ const assert = require('node:assert/strict');
           assert.equal(await page.evaluate(()=>!!document.querySelector('#subs .me:last-child')?.clip?.live),false);
         }else{
           // Listen to the real clip on the HUD. Naming must not replace the final line.
-          await page.waitForFunction(()=>Array.from(document.querySelectorAll('#subs .me')).some(r=>r.clip?.live&&r.clip.time>.15),null,{timeout:10000});
+
+          assert.equal(await page.evaluate(()=>Number(__game.P.look.avatar)),avatar);
+          const stem='trail'+avatar+'-'+i+([1,6].includes(avatar)?'-v2':'');
+          const {CAST_CUES}=await import('../js/eclipse/cast-cues.js');
+          await page.waitForFunction(text=>Array.from(document.querySelectorAll('#subs .me')).some(
+            r=>r.clip?.live&&r.clip.time>.15&&r.querySelector('span')?.textContent===text),CAST_CUES[stem].text,{timeout:15000});
+          assert(files.includes(stem+'.mp3'),stem+' missing from '+files);
+          assert.equal(await page.locator('#subs .me span').last().textContent(),CAST_CUES[stem].text);
+          await shot('voice-'+avatar+'-'+i);
           if(i===2)assert.equal(await page.locator('#forestScene.live').count(),0);
         }
       }
