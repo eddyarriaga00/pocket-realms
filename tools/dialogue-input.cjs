@@ -24,7 +24,25 @@ const assert=require('node:assert/strict');
         }
       },kind);
       const buttons=p.locator('dialog[open] footer button');
-      await buttons.first().focus();
+      // Nothing answers or skips while the first line is still being read.
+      assert(await buttons.first().isDisabled());
+      await p.keyboard.press('Enter');
+      await p.keyboard.press('Escape');
+      await buttons.first().tap({force:true});
+      assert.deepEqual(await p.evaluate(()=>answers),[]);
+      if(kind==='forest'){
+        await p.waitForSelector('dialog[open] footer button:enabled');
+        await buttons.first().focus();
+        await p.keyboard.down('Enter');
+      }else{
+        // The insert ends automatically. Begin holding before the answers appear.
+        await p.keyboard.down('Enter');
+      }
+      await p.waitForFunction(()=>{
+        const all=[...document.querySelectorAll('dialog[open] footer button')];
+        return all.length===2&&all.every(b=>!b.disabled);
+      });
+      assert.equal(await p.locator('dialog[open] footer button:focus').count(),0);
       for(let i=0;i<4;i++)await p.keyboard.down('Enter');
       await p.keyboard.up('Enter');
       assert.deepEqual(await p.evaluate(()=>answers),[]);
@@ -39,6 +57,11 @@ const assert=require('node:assert/strict');
       const state={};
       openConversation(state,'Elias',null,()=>{},()=>saved.push(structuredClone(state.conversations.Elias.pending)));
     });
+    const leave=p.locator('#fireside header button');
+    assert(await leave.isDisabled(),'the greeting is read before leaving');
+    await p.keyboard.press('Escape');
+    assert.equal(await p.locator('#fireside[open]').count(),1);
+    // Playwright taps wait for each button to be enabled.
     const choice=label=>p.locator('#fireside section button').filter({hasText:label}).first().tap();
     await choice('Blunt knife');await choice('Who else');await choice('I believe');await choice('Keep it private');
     assert.deepEqual(await p.evaluate(()=>saved),[{topic:0,ask:1},{topic:0,ask:1,reply:0},{topic:0,ask:1,reply:0,share:0}]);

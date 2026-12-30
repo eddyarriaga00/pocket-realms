@@ -2,15 +2,16 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import {fakeFrames,read} from './read-time.mjs';
 
-let focused=null,frames=[],dialog;
+let focused=null,dialog;
 function node(tag='div'){
   const kids=[],found={};
   const el={tag,kids,style:{},dataset:{},isConnected:true,hidden:false,disabled:false,open:false,textContent:'',
     classList:{add(){},remove(){},toggle(){},contains:()=>false},
     get children(){return kids},get childElementCount(){return kids.length},get firstChild(){return kids[0]},
     querySelector(q){return q==='footer button'?this.querySelector('footer').kids[0]:found[q]??=node()},
-    querySelectorAll(q){return q==='footer button'?this.querySelector('footer').kids:[]},
+    querySelectorAll(q){return q==='footer button'?this.querySelector('footer').kids:q==='button'?kids:[]},
     append(...x){kids.push(...x)},replaceChildren(...x){if(kids.includes(focused))focused=null;kids.splice(0,kids.length,...x)},
     contains:x=>kids.includes(x),focus(){focused=this},matches:()=>false,
     setAttribute(){},removeAttribute(){},addEventListener(){},remove(){},
@@ -21,7 +22,7 @@ function node(tag='div'){
 globalThis.document={hidden:false,body:{...node(),append:x=>dialog=x},createElement:node,querySelector:()=>null,addEventListener(){},removeEventListener(){}};
 globalThis.window=globalThis;
 globalThis.matchMedia=()=>({matches:false,addEventListener(){}});
-globalThis.requestAnimationFrame=fn=>frames.push(fn);
+fakeFrames();
 const {forestScene}=await import('../js/eclipse/forest.js');
 const {insert,currentInsert}=await import('../js/eclipse/insert.js');
 const answers=()=>dialog.querySelector('footer').kids;
@@ -39,13 +40,14 @@ function neutralThenArrows(){
 }
 
 forestScene({step:-1,age:7,line:0},()=>{},()=>{},{lines:[['bank','Name','Pip or Thimble?']],choices:[['Pip','Pip'],['Thimble','Thimble']]});
+read();
 neutralThenArrows();
 dialog.close();
 
-frames=[];
 insert('rope','Title',['Words.'],()=>{},{cues:[],duration:.1,answers:[['One',1],['Two',2]]});
 assert.equal(focused,answers()[0],'a lone Skip takes focus');
-for(let i=1;currentInsert()&&answers().length<2&&i<50;i++)frames.shift()(performance.now()+i*100);
+assert(currentInsert());
+read();
 assert.equal(answers().length,2);
 neutralThenArrows();
 

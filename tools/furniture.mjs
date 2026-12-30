@@ -376,3 +376,13 @@ for(const [type,r,reach] of [['gate',10,28],['qboard',7,30],['bell',7,24],['shri
       assert.ok(Array.from({length:reach},(_,d)=>d).some(d=>!s.blocked(200+dx*d,200+dy*d,4)),type+' '+dx+','+dy);
   }
 console.log('furniture: ok');
+// "Ring" is also used by yard chimes and winter lessons. Only bell
+// actions have world coordinates for the floating boss prompt.
+{
+  const drawBell = slice('const ua = useAction();','// Pack in projected space');
+  for (const action of [F.yardOffer('chimes',{},1),{k:'Ring',winter:true},{k:'Ring',bell:{x:31,y:7}}]) {
+    const labels=[];
+    vm.runInNewContext(drawBell,{useAction:()=>action,vigilEntry:()=>null,toS:(x,y)=>[x,y],label:(x,y)=>labels.push([x,y])});
+    assert.deepEqual(labels,action.bell?[[31,7]]:[]);
+  }
+}

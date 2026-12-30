@@ -3,7 +3,7 @@ const fields = [
   ['Reading', [
     ['largeText','Larger text','Increase dialogue, journal, item descriptions and settings text.'],
     ['contrast','High contrast','Darken panels and brighten text, outlines and keyboard focus.'],
-    ['instant','Instant dialogue','Show each story page in full. Tap when you’re ready to continue.'],
+    ['instant','Instant dialogue','Show the whole line at once. Continue unlocks after its reading time.'],
     ['longMessages','Extra reading time','Keep notifications, chat and objective hints visible twice as long.'],
     ['quietHUD','Hide floating chat','Keep messages in chat history without showing them over the world.']
   ]],

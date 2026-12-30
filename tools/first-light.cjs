@@ -218,7 +218,11 @@ const watch=require('./insert-helper.cjs');
         }else await p.waitForTimeout(3850);
         if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/'+mode+'-hearth.jpg'});
         const last=await p.locator('#forestScene footer button').first().elementHandle();
-        if(wide)await p.tap('#forestScene button:has-text("Skip")');else await next();
+        if(await p.locator('#forestScene button:has-text("Tap your heel")').count()){
+          await p.tap('#forestScene button:has-text("Tap your heel")');
+          await p.waitForSelector('#forestScene:has-text("baby startles")');
+        }
+        await p.tap('#forestScene button:has-text("Continue")');
         await last.evaluate(btn=>btn.click());
         await scene.waitFor();
         assert.match(await scene.textContent(),/every newborn/);

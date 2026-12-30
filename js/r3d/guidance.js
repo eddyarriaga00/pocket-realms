@@ -26,11 +26,13 @@ export function createGuidance(scene, glowTex, gy, TS, liveUpload) {
   arrowShape.moveTo(0,0.55);
   for (const [x,y] of [[0.62,-0.06],[0.62,-0.44],[0,-0.05],[-0.62,-0.44],[-0.62,-0.06],[0,0.55]]) arrowShape.lineTo(x,y);
   const upAxis = new T.Vector3(0,1,0);
+  // Every arrow is flat and one colour, so blend order cannot change a pixel.
   const trailM = new T.InstancedMesh(new T.ShapeGeometry(arrowShape).rotateX(-Math.PI / 2),
-    new T.MeshBasicMaterial({color:0x54ffe2, transparent:true, depthWrite:false, fog:false, side:T.DoubleSide, toneMapped:false}), MAX_ARROWS);
+    new T.MeshBasicMaterial({color:0x54ffe2, transparent:true, depthWrite:false, fog:false, side:T.DoubleSide, toneMapped:false, forceSinglePass:true}), MAX_ARROWS);
   trailM.frustumCulled = false; trailM.count = 0; trailM.renderOrder = 3; scene.add(trailM);
 
   const beacon = new T.Group(), beamTex = beamTexture();
+  beacon.name = 'Route destination';
   const light = {transparent:true, depthWrite:false, fog:false, toneMapped:false};
   const column = {...light, map:beamTex, side:T.DoubleSide};
   const beamMat = new T.MeshBasicMaterial({...column, color:0x9ff7ea});

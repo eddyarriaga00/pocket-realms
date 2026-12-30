@@ -1,3 +1,4 @@
+import {lineSeconds} from './line-time.js';
 import {focusStory,arrowChoice} from './neutral-choice.js';
 // The Long Dive • first visit to Floor 1. All shots use the live plaza and
 // the selected hero. Only small decision keys and a page number go in a save.
@@ -79,7 +80,7 @@ export function openPrologue({P,ilsa,save,sfx,babble,settings,finish}){
   ];
   const dialog=document.createElement('dialog');
   dialog.id='opening';dialog.setAttribute('aria-label','The Long Dive prologue');
-  dialog.innerHTML=`<header><div><small>The Long Dive</small><b></b></div><button data-skip>Skip intro</button></header>
+  dialog.innerHTML=`<header><div><small>The Long Dive</small><b></b></div></header>
     <aside aria-hidden="true"></aside>
     <div class="opPanel"><div aria-live="polite" aria-atomic="true"><small></small><h2></h2><p></p></div>
     <div class="opAnswers"></div><nav><button data-prev>‹ Back</button><span></span><button data-next>Continue ›</button></nav></div>`;
@@ -87,6 +88,14 @@ export function openPrologue({P,ilsa,save,sfx,babble,settings,finish}){
   const el=s=>dialog.querySelector(s), next=el('[data-next]'), answers=el('.opAnswers');
   let i=Number.isInteger(record.page) && shots[record.page]?record.page:0, elapsed=0, answer=-1, closed=false;
   const read=value=>typeof value==='function'?value():value;
+  let remaining = 0;
+  function lock(value) {
+    next.disabled = value;
+    answers.inert = value;
+    el('[data-prev]').disabled = value || i===0;
+    dialog.classList.toggle('readingLine',value);
+    if (!value && !answers.children.length && !next.hidden) next.focus({preventScroll:true});
+  }
   function draw(){
     const [,place,title,who,text,kind]=shots[i];
     const asking=answer>=0;
@@ -105,7 +114,8 @@ export function openPrologue({P,ilsa,save,sfx,babble,settings,finish}){
     el('h2').textContent=asking?questions[answer][0]:read(title);
     el('p').textContent=asking?questions[answer][1]:read(text);
     el('nav span').textContent=(i+1)+' / '+shots.length;
-    el('[data-prev]').disabled=i===0;
+    remaining=lineSeconds(el('p').textContent);
+    lock(remaining>0);
     next.hidden=!!kind && kind!=='ask';
     next.textContent=asking?'Ask more ›':kind==='ask'?'I’m ready ›':i===shots.length-1?'Meet Ilsa ›':'Continue ›';
     answers.replaceChildren();
@@ -151,7 +161,7 @@ export function openPrologue({P,ilsa,save,sfx,babble,settings,finish}){
   }
   dialog.onclick=e=>{
     const b=e.target.closest('button');if(!b || closed)return;
-    if(b.hasAttribute('data-skip'))return end(true);
+    if(remaining>0)return;
     if(b.hasAttribute('data-prev'))return back();
     if(b===next)return advance();
     const kind=shots[i][5], index=+b.dataset.pick;
@@ -159,10 +169,14 @@ export function openPrologue({P,ilsa,save,sfx,babble,settings,finish}){
     else{record[kind]=index;i++;}
     draw();
   };
-  dialog.oncancel=e=>{e.preventDefault();end(true);};
+  dialog.oncancel=e=>e.preventDefault();
   document.body.classList.add('prologue');dialog.showModal();draw();
   return {
-    tick(dt){elapsed=Math.min(1,elapsed+dt/7);},
+    tick(dt){
+      if(document.hidden)return;
+      elapsed=Math.min(1,elapsed+dt/7);
+      if(remaining>0 && (remaining-=dt)<=0)lock(false);
+    },
     view(){
       const cam=shots[i][0], reverse=i===3 || i===4 || i===5 || i===11;
       return {cam,id:'arrival'+i,u:settings.calm?0:elapsed,side:i%2?1:-1,
@@ -170,7 +184,7 @@ export function openPrologue({P,ilsa,save,sfx,babble,settings,finish}){
         B:{x:reverse?P.x:ilsa.x,y:reverse?P.y:ilsa.y,h:1}};
     },
     key(e){
-      if(e.code==='Escape'){e.preventDefault();end(true);}
+      if((e.repeat||remaining>0||e.code==='Escape') && /^(Space|Enter|Escape|ArrowLeft|ArrowRight|Digit[123])$/.test(e.code)){e.preventDefault();e.stopImmediatePropagation();return;}
       else if(e.code==='ArrowLeft'){e.preventDefault();back();}
       else if(e.code==='ArrowRight'){e.preventDefault();advance();}
       else if(/^Digit[123]$/.test(e.code)){e.preventDefault();answers.children[Number(e.code.at(-1))-1]?.click();}

@@ -55,7 +55,7 @@ const assert = require('node:assert/strict');
     if(style==='mixed'){
       await page.tap('.ch-next');await page.tap('.ch-next');
     }
-    await page.tap('#chronicle.in .ch-skip');
+    await require('./read-intro.cjs')(page);
     await page.waitForSelector('#chronicle', {state:'detached'});
     if(cottage){
       await page.waitForSelector('body.meadowHunt');

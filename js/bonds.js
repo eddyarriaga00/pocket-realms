@@ -1,3 +1,4 @@
+import {lineSeconds} from './line-time.js';
 // Bonds: Sims-style relationships with the people of Aozora. Tap 💬 Socialize when you talk to someone and pick
 // what to do: chat, tell a joke, pay a compliment, share a snack, a hug or a high five once you are friends, swap
 // numbers, or hang out for an hour. Jokes and compliments can land or flop: your Charisma and your mood decide.
@@ -67,12 +68,24 @@ export function initBonds(api) {
   const lvOf = p => { let r = LV[0]; for (const L of LV) if (p >= L[0]) r = L; return r; };
   let el = null, who = null;
   const tale = () => !!api.tale?.();
+  let remaining = 0;
+  function tick(dt) {
+    if (remaining<=0 || document.hidden) return;
+    remaining -= dt;
+    if (remaining<=0) {
+      el.querySelector('.bdActs').inert = false;
+      el.querySelector('[data-b="x"]').disabled = false;
+    }
+  }
   function sheet() { if (el) return el; el = document.createElement('div'); el.id = 'bondSheet'; document.body.appendChild(el);
-    el.addEventListener('click', e => { const b = e.target.closest('[data-b]'); if (!b) { if (e.target === el) close(); return; } if (b.dataset.b === 'x') close(); else act(b.dataset.b); });
+    el.addEventListener('keydown', e => {
+      if ((remaining>0 || e.repeat) && (e.code==='Space'||e.code==='Enter')) e.preventDefault();
+    });
+    el.addEventListener('click', e => { if (remaining>0) return; const b = e.target.closest('[data-b]'); if (!b) { if (e.target === el) close(); return; } if (b.dataset.b === 'x') close(); else act(b.dataset.b); });
     return el; }
   function open(n, msg) { who = n; api.onOpen && api.onOpen(); sheet(); n.cutTalk = 1; P.angle = Math.atan2(n.y - P.y, n.x - P.x); const r = rec(n); r.name = n.name; render(msg); el.classList.add('open'); sfx('ui');
     if (!P.stats.bondTip) { P.stats.bondTip = 1; toast(tale() ? 'Spend time together. Friendship opens new things to share.' : '💬 Build a bond: chat, joke, compliment. Friends unlock more, and good friends bring gifts.', 3600); } }
-  function close() { if (el) el.classList.remove('open'); if (who) who.cutTalk = 0; who = null; }
+  function close() { remaining=0; if (el) el.classList.remove('open'); if (who) who.cutTalk = 0; who = null; }
   const isOpen = () => !!(el && el.classList.contains('open'));
   function render(msg) {
     const n = who; if (!n || !el) return; const r = rec(n), L = lvOf(r.p), nxt = LV.find(q => q[0] > r.p), base = L[0] < 0 ? -40 : L[0], f = nxt ? (r.p - base) / (nxt[0] - base) : 1, left = 6 - (r.d === api.day() ? r.n : 0);
@@ -81,6 +94,11 @@ export function initBonds(api) {
       ${msg ? `<div class="bdSay"><b>${n.name}:</b> “${msg}”</div>` : ''}
       <div class="bdActs">${ACTS.filter(a => !tale() || a[0] !== 'num').map(([k, ic, name, about, need]) => { const [nm, how] = (tale() && TALE_ACTS[k]) || [name, about]; const lock = r.p < need || (k === 'num' && r.num) || (k === 'snack' && !food(false)); return `<button data-b="${k}" class="${lock ? 'lock' : ''}"><i>${ic}</i><b>${nm}</b><small>${lock && r.p < need ? `Needs ${lvOf(need)[1]}` : k === 'num' && r.num ? 'Already swapped' : k === 'snack' && !food(false) ? 'No food on you' : how}</small></button>`; }).join('')}</div>
       <div class="lfNote">${left > 0 ? `${left} more today before they need a break.` : 'They need a break. Come back tomorrow.'} Charisma ${api.lvl()} · mood helps.</div></div>`;
+    remaining = lineSeconds(msg);
+    if (remaining>0) {
+      el.querySelector('.bdActs').inert = true;
+      el.querySelector('[data-b="x"]').disabled = true;
+    }
   }
   function act(k) {
     const n = who; if (!n) return; const A = ACTS.find(a => a[0] === k); if (!A || (tale() && k === 'num')) return; const r = rec(n), d = api.day();
@@ -119,5 +137,5 @@ export function initBonds(api) {
   function bump(n, dv) { const r = rec(n), was = lvOf(r.p); r.name = n.name; r.p = Math.max(-40, Math.min(100, r.p + dv)); const now = lvOf(r.p);
     if (now[0] > was[0]) { sfx('rank'); toast(`${tale() ? '' : '💗 '}You and ${n.name} are now ${now[1]}s!`, 3000); api.onLevel && api.onLevel(n, now[1]); } save(); return r.p; }
   const pts = n => rec(n).p, lvl = n => lvOf(rec(n).p);
-  return { bump, pts, lvl, html, open, close, isOpen, greet, bonus, list, get focus() { return isOpen() ? who : null; } };
+  return { tick, bump, pts, lvl, html, open, close, isOpen, greet, bonus, list, get focus() { return isOpen() ? who : null; } };
 }

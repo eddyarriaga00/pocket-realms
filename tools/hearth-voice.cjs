@@ -54,7 +54,7 @@ const base=process.env.BASE||'http://127.0.0.1:8203';
  try{
    await p.goto(base+'/play.html?canon',{waitUntil:'domcontentloaded'});
    await p.tap('#start.ready #tapGo');await p.tap('#enter');
-   await p.waitForSelector('#chronicle.in',{timeout:70000});await p.tap('.ch-skip');
+   await p.waitForSelector('#chronicle.in',{timeout:70000});await require('./read-intro.cjs')(p);
    await p.waitForSelector('#chronicle',{state:'detached'});
    await p.evaluate(({door,bridge})=>{
      const f=__game.P.stats.lostForest;

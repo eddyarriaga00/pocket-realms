@@ -1,5 +1,6 @@
 import {PACK_END} from '../r3d/packing-action.js';
 import {focusStory,arrowChoice} from '../neutral-choice.js';
+import {readingGate} from './reading.js';
 
 // Short prop shots share the world's WebGL context. The campaign cursor stays
 // on the preceding line until the player leaves the shot or chooses a reply.
@@ -68,14 +69,21 @@ export function insert(id,title,lines,finish,options={}){
     host?.classList.remove('underInsert');
     d.close();d.remove();
   }
+  // Buttons wait for the last line. Every earlier line gets its own time too.
+  const gate=readingGate(()=>caption.textContent,()=>active===shot,ready=>{
+    for(const b of foot.querySelectorAll('button'))b.disabled=!ready;
+    if(ready)focusStory(d,foot.querySelectorAll('button'));
+  });
+  gate.pending=()=>!over&&(index<lines.length-1||staged&&shot.benchLeft>0);
   function button(label,fn){
     const b=document.createElement('button');
     b.textContent=label;
+    b.disabled=!gate.check();
     b.onpointerdown=()=>{pressed=true};
     b.onpointercancel=()=>{pressed=false};
     b.onclick=e=>{
       e.stopPropagation();
-      if(active!==shot||!b.isConnected||(e.isTrusted&&e.detail&&!pressed))return;
+      if(active!==shot||!b.isConnected||(e.isTrusted&&e.detail&&!pressed)||!gate.check())return;
       pressed=false;
       fn();
     };
@@ -95,15 +103,15 @@ export function insert(id,title,lines,finish,options={}){
         clear();finish(value);
       });
     }
-    focusStory(d,foot.children);
+    if(gate.check())focusStory(d,foot.children);
     if(!options.atEnd)options.onEnd?.();
   }
   function tick(now){
     if(!d.open||!d.isConnected){clear();return}
     if(over||active!==shot)return;
     const prev=shot.t;
-    // Try immediately still plays the first stroke at full length. Skip
-    // ends both actions. No extra time is added if the player watched it.
+    // Try immediately still plays the first stroke at full length. No extra
+    // time is added if the player watched it.
     let dt=document.hidden?0:Math.min(.1,Math.max(0,(now-last)/1000));
     if(staged&&shot.benchLeft>0){
       const used=Math.min(dt,shot.benchLeft);
@@ -115,14 +123,16 @@ export function insert(id,title,lines,finish,options={}){
     // Keep describing the first pear until it is safely out of the way.
     if(staged&&shot.benchLeft>0)return requestAnimationFrame(tick);
     const n=Math.min(lines.length-1,Math.floor(shot.t*lines.length/duration));
-    if(index!==n){index=n;caption.textContent=lines[n]}
-    if(shot.t>=duration)end();else requestAnimationFrame(tick);
+    // The picture may run ahead of a long line. The words catch up in order.
+    if(index<n&&gate.read())caption.textContent=lines[++index];
+    if(shot.t>=duration&&index===lines.length-1&&gate.read())end();else requestAnimationFrame(tick);
   }
   d.oncancel=e=>e.preventDefault();
   d.onkeydown=storyKeydown;
   d.onclose=clear;
   button('Skip',end);
   d.showModal();
+  gate.start();
   if(options.atEnd)end();
   else tick(last);
 }

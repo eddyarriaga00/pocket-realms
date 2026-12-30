@@ -67,3 +67,5 @@ main:not(.previewSystem),main.previewSystem{padding-right:max(var(--menu-edge,0p
   header button,header a{font-size:11px}
 }
 dialog{max-width:calc(96vw - var(--menu-edge,0px));inset-inline:0 var(--menu-edge,0px);margin-inline:auto}
+
+#actions[inert]{opacity:.55}

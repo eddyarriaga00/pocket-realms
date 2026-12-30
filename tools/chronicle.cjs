@@ -29,7 +29,7 @@ const assert = require('node:assert/strict');
       return Math.abs(c.width/c.height-c.parentNode.clientWidth/c.parentNode.clientHeight)<.01;
     }));
     for(let i=0;i<6;i++){
-      await page.waitForSelector('#chronicle.read',{timeout:18000});
+      await page.waitForSelector('#chronicle.read .ch-next[aria-disabled="false"]',{timeout:60000});
       assert.equal(await page.locator('.projecting #gl').count(),1);
       await page.screenshot({path:(process.env.CALM?'/tmp/calm':'/tmp/chronicle')+i+'.jpg'});
       if(i<5)await page.tap('.ch-next');
@@ -37,7 +37,7 @@ const assert = require('node:assert/strict');
     await page.tap('.ch-back');
     await page.waitForSelector('#chronicle.read');
     assert.equal(await page.locator('#chronicle h2').innerText(),'The Lost Forest');
-    await page.tap('.ch-skip');
+    await require('./read-intro.cjs')(page);
     await page.waitForSelector('#chronicle',{state:'detached'});
     assert.equal(await page.locator('body > #gl + #ui').count(),1);
     await page.waitForFunction(()=>__game.P.stats.lostForest.dawn.intro===1);
@@ -46,6 +46,6 @@ const assert = require('node:assert/strict');
       return Math.abs(c.width/c.height-innerWidth/innerHeight)<.01;
     }));
     assert.deepEqual(errors,[]);
-    console.log('Six live scenes, Back, Skip and canvas restoration passed');
+    console.log('Six live scenes, Back, Begin and canvas restoration passed');
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

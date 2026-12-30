@@ -19,7 +19,7 @@ const assert=require('node:assert/strict');
     window.renderShot=render;
     __r3.render=()=>{};
   });
-  await p.tap('.ch-skip');
+  await require('./read-intro.cjs')(p);
   await p.waitForSelector('#chronicle',{state:'detached'});
   await p.tap('#bUse');
   for(const key of ['bank','knot']){

@@ -6,6 +6,7 @@ import {passage} from '../js/eclipse/passage.js';
 import {winterGoal,advanceWinter,winterNotes} from '../js/eclipse/winter.js';
 import {winterMemories} from '../js/eclipse/winter-memories.js';
 import {westRoadShot} from '../js/eclipse/director.js';
+import {fakeFrames,read} from './read-time.mjs';
 
 function node(){
   const found={},kids=[];
@@ -22,7 +23,7 @@ globalThis.document={hidden:false,body:{...node(),append:x=>dialog=x},createElem
 globalThis.window=globalThis;
 globalThis.Image=function(){return node()};
 globalThis.matchMedia=()=>({matches:false,addEventListener(){}});
-globalThis.requestAnimationFrame=()=>0;
+fakeFrames();
 globalThis.cancelAnimationFrame=()=>{};
 
 // Winter progress earned only through real play, one quest at a time.
@@ -84,7 +85,7 @@ const broth=(winter,assisted)=>{
   const station=nearbyVisits(f,414.5,196.5).find(v=>v.id==='broth');
   assert(station,'broth is offered');
   visit(f,[station],()=>{},()=>{});
-  const panel=dialog,press=b=>b.onclick({stopPropagation(){}});
+  const panel=dialog,press=b=>{read();b.onclick({stopPropagation(){}})};
   const buttons=()=>panel.querySelector('div').kids;
   press(buttons()[0]);
   if(!assisted){

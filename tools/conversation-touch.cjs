@@ -15,7 +15,7 @@ async function standalone(){
   await p.tap('#start.ready #tapGo');
   await p.tap('#enter');
   await p.waitForSelector('#chronicle.in');
-  await p.tap('.ch-skip');
+  await require('./read-intro.cjs')(p);
   await p.waitForSelector('#chronicle',{state:'detached'});
   p.setDefaultTimeout(12000);
   await p.evaluate(()=>{

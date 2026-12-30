@@ -14,7 +14,7 @@ const assert = require('node:assert/strict');
     await page.tap('#enter');
     await page.waitForSelector('#chronicle.in');
     await page.evaluate(()=>{window.drawShot=__r3.render;__r3.render=()=>{}});
-    await page.tap('.ch-skip');
+    await require('./read-intro.cjs')(page);
     await page.waitForSelector('body.meadowHunt');
     const result=await page.evaluate(()=>{
       drawShot();

@@ -1,4 +1,5 @@
 import { chronicle } from './prologue.js';
+import {readingGate} from './reading.js';
 // The childhood chronicle uses stills staged with the game's cast and scenery.
 // Storm uses live sets first, then captures of those sets. Ink works offline.
 function photograph(name){
@@ -135,7 +136,7 @@ export function openIntro(done,{onDismiss,sfx=()=>{},replay=false,canon=false,av
   const d=document.createElement('div');d.id='chronicle';d.className=canon?'illustrated storm':'illustrated childhood';d.setAttribute('role','dialog');d.setAttribute('aria-label',heading);
   d.setAttribute('aria-modal','true');
   d.innerHTML='<div class="ch-art"></div><div class="ch-bars"><i></i><i></i></div><header><small></small><span class="ch-dots"></span></header>'+
-    '<section aria-live="polite"><small class="ch-when"></small><h2></h2><p></p></section><footer><button class="ch-skip">'+(replay?'Close':'Skip')+'</button><button class="ch-back" hidden>Back</button><button class="ch-next">Continue</button></footer>';
+    '<section aria-live="polite"><small class="ch-when"></small><h2></h2><p></p></section><footer>'+(replay?'<button class="ch-skip">Close</button>':'')+'<button class="ch-back" hidden>Back</button><button class="ch-next">Continue</button></footer>';
   document.body.appendChild(d);document.body.classList.add('chronicleOpen');
   const art=d.querySelector('.ch-art'),p=d.querySelector('p'),dots=d.querySelector('.ch-dots');
   dots.innerHTML=pages.map(()=>'<i></i>').join('');
@@ -144,10 +145,22 @@ export function openIntro(done,{onDismiss,sfx=()=>{},replay=false,canon=false,av
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const echoes=[null,null,null,['lamp','bellFar'],['night','owl'],['crickets','cricketFar']];
   let heard=false;
+  // A first telling cannot be skipped. Pages already read turn freely.
+  const told=new Set(),more=d.querySelector('.ch-next');
+  const gate=readingGate(()=>lines[i]||'',()=>!closing&&d.isConnected,()=>mark());
+  const ready=()=>told.has(i)||gate.check();
+  function mark(){
+    const locked=!ready();
+    back.disabled=locked;
+    const wait=shown===words.length&&locked;
+    more.setAttribute('aria-disabled',String(wait));
+    more.style.opacity=wait?'.45':'';
+  }
   function finishLine(){
     clearTimeout(timer);
     while(shown<words.length)words[shown++].classList.add('on');
     d.classList.add('read');
+    mark();
   }
   function reveal(){
     if(closing)return;
@@ -216,7 +229,8 @@ export function openIntro(done,{onDismiss,sfx=()=>{},replay=false,canon=false,av
     p.innerHTML=lines[i].split(' ').map(w=>'<span>'+w.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</span>').join(' ');
     p.setAttribute('aria-label',lines[i]);
     words=[...p.children];shown=0;
-    if(reread||reduced.matches)finishLine();
+    gate.restart();mark();
+    if(reread||told.has(i)||reduced.matches)finishLine();
     else timer=setTimeout(reveal,180);
     d.querySelector('.ch-next').textContent=i===pages.length-1?(replay?'Close':'Begin'):'Continue';
   }
@@ -231,24 +245,27 @@ export function openIntro(done,{onDismiss,sfx=()=>{},replay=false,canon=false,av
   function next(){
     if (closing) return;
     if(shown<words.length)return finishLine();
+    if(!ready())return;
+    told.add(i);
     sfx('page');if(++i>=pages.length){close();return}page();
   }
   function previous(){
-    if(closing || i===0)return;
+    if(closing || i===0 || !ready())return;
+    told.add(i);
     sfx('page');
     i--;
     page(true);
   }
   back.onclick=previous;
   d.querySelector('.ch-next').onclick=e=>{e.stopPropagation();next()};
-  d.querySelector('.ch-skip').onclick=e=>{e.stopPropagation();sfx('ui');close()};
+  if(replay)d.querySelector('.ch-skip').onclick=e=>{e.stopPropagation();sfx('ui');close()};
   d.addEventListener('click',e=>{if(!e.target.closest('button'))next()});
   d.addEventListener('keydown', e => {
     e.stopPropagation();
-    if (e.key === 'Escape') return close();
+    if (e.key === 'Escape') { e.preventDefault(); if(replay)close(); return; }
     if (e.key === 'Tab') {
       e.preventDefault();
-      const buttons=[...d.querySelectorAll('button:not([hidden])')];
+      const buttons=[...d.querySelectorAll('button:not([hidden]):not(:disabled)')];
       const index=buttons.indexOf(document.activeElement);
       const nextIndex=index<0?(e.shiftKey?buttons.length-1:0):(index+(e.shiftKey?-1:1)+buttons.length)%buttons.length;
       buttons[nextIndex].focus();
@@ -273,6 +290,7 @@ export function openIntro(done,{onDismiss,sfx=()=>{},replay=false,canon=false,av
     if(!closing&&frame)showShot(frame,pages[i],i);
   });
   page();
+  gate.start();
   if(canon&&project)import('../r3d/chronicle.js').then(({projectChronicle})=>{
     if(closing||!d.isConnected)return;
     stage=project(projectChronicle,art,reduced.matches);

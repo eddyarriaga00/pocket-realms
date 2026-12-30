@@ -1,13 +1,15 @@
 const assert=require('node:assert/strict');
 const {webkit}=require('playwright');
 (async()=>{
- const browser=await webkit.launch();
+ const browser=await webkit.launch({executablePath:process.env.WEBKIT});
  try{
   for(const compact of [false,true]){
    const p=await browser.newPage({viewport:compact?{width:320,height:568}:{width:440,height:956},deviceScaleFactor:3,isMobile:true,hasTouch:true,serviceWorkers:'block'});
    p.setDefaultTimeout(8000);
    const errors=[];
    p.on('pageerror',e=>errors.push(e.message));
+   // The long traversal checks branches and artwork. Test the actual clock separately.
+   await p.route('**/js/line-time.js',r=>r.fulfill({contentType:'text/javascript',body:'export const lineSeconds=()=>0'}));
    await p.goto((process.argv[2]||'http://127.0.0.1:8175')+'/forest.html');
    const state=()=>p.evaluate(()=>JSON.parse(render_game_to_text()));
    const tap=label=>p.locator('#actions button').filter({hasText:label}).first().tap();
@@ -76,7 +78,7 @@ const {webkit}=require('playwright');
    assert.match(await p.locator('article p').innerText(),compact?/twenty-nine names/:/way back/);
    assert.equal((await state()).flags.record,'quiet');
    await p.tap('#menu');await tap('Start over');await tap('Clear');
-   await tap('Hardcore');await tap('Begin Hardcore');await tap('Skip history');
+   await tap('Hardcore');await tap('Begin Hardcore');await go(3);
    await go(6);await go('choice');await tap('Study healing');await tap('Continue');await tap('Continue');
    await tap('Hunt');await tap('cut');await tap('cut');await tap('fatal');await p.reload();
    assert.equal((await state()).memorials,1);

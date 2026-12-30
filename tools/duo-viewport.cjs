@@ -71,7 +71,7 @@ const { webkit } = require('playwright');
     await p.tap('#enter');
     await p.waitForSelector('#chronicle.in');
     await check('intro', '#chronicle,#gl,#ui');
-    await p.tap('.ch-skip');
+    await require('./read-intro.cjs')(p);
     await p.waitForFunction(() => window.__game?.childDbg()?.kind === 'seq');
     await check('play', '#gl,#ui,#hud,#cine,#cutUI');
     // Simulate the installed Duo's 30 physical pixel strip at 2x scale.

@@ -4,6 +4,7 @@ import {revealSystem} from './private-system.js';
 import {DEEDS} from './deeds.js';
 import {currentInsert,openingMemory,packingView,storyKeydown} from './insert.js';
 import {focusStory} from '../neutral-choice.js';
+import {readingGate} from './reading.js';
 import {signal} from './personal-history.js';
 import {deerPath,rockHit,crag} from './ridge.js';
 import {springStep,onSpringStep} from './spring-walk.js';
@@ -472,12 +473,18 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
   d.setAttribute('aria-label',state.step>=17?'Aetheris':state.step>=10?'The Arlen years':'Eclipse · The Lost Forest');
   d.innerHTML='<img alt=""><article aria-live="polite" aria-atomic="true"><header><small></small><span></span></header><h2></h2><img class="speaker" hidden alt=""><p></p><aside hidden></aside></article><footer></footer>';
   const el=q=>d.querySelector(q);
+  const gate=readingGate(()=>el('p').textContent,active,ready=>{
+    for(const b of el('footer').querySelectorAll('button'))b.disabled=!ready;
+    if(ready&&!currentInsert()&&!d.classList.contains('practical'))
+      focusStory(d,el('footer').querySelectorAll('button'));
+  });
   function button(label,fn){
     const b=document.createElement('button');
     b.textContent=label;
+    b.disabled=!gate.check();
     b.onclick=e=>{
       e.stopPropagation();
-      if(!active()||!d.contains(b)||currentInsert())return;
+      if(!active()||!d.contains(b)||currentInsert()||!gate.check())return;
       // Answers and deeds are heard. Turning a page of dialogue is not.
       const cue=el('footer').childElementCount>1?'choiceSeal':
         label==='Take the bell'?'bellLift':
@@ -513,6 +520,10 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
     // reload or an early Skip already starts inside, with no incoming fade.
     if(collapse&&throughDark)d.classList.add('lampDawn');
     let prev=performance.now();
+    // Camera and sound keep their timing. A caption never replaces one unread.
+    const captions=[],lastCaption=seal?2.47:4.33;
+    const say=text=>captions.push(text);
+    gate.pending=()=>captions.some(Boolean)||beat.t<lastCaption;
     function end(){
       if(!active()||d.farewellBeat!==beat)return;
       // An auto-cut can land between touch-down on Skip and touch-up
@@ -532,10 +543,10 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
         if(crossed(.72))d.classList.remove('lampDawn');
         if(crossed(1.38))globalThis.__lessonSound?.(collapse?'kneeFall':'step');
         if(crossed(2.47)){
-          el('p').textContent='Go on. I’ve got the door.';
+          say('Go on. I’ve got the door.');
           globalThis.__lessonSound?.('lastBreath');
         }
-        if(crossed(4.67))el('p').textContent='';
+        if(crossed(4.67))say('');
         if(collapse){
           if(crossed(.32))globalThis.__lessonSound?.('beamStrain');
           if(crossed(4.46))globalThis.__lessonSound?.('sealThud');
@@ -555,7 +566,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
         if(!part.gentle&&crossed(duration-.89))d.classList.add('lastLight');
       }else{
         if(crossed(1.86)){
-          el('p').textContent='';
+          say('');
           globalThis.__lessonSound?.('cord');
         }
         if(part.onRoof&&!part.gentle&&crossed(duration-.89)){
@@ -564,11 +575,12 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
         if(crossed(2.12))globalThis.__lessonSound?.('shadowGrip');
         if(crossed(3.14))globalThis.__lessonSound?.('threadCut');
         if(crossed(4.33)){
-          el('p').textContent='Elias?';
+          say('Elias?');
           globalThis.__lessonSound?.('threadEcho');
         }
       }
-      if(beat.t>=duration)return end();
+      if(captions.length&&gate.read())el('p').textContent=captions.shift();
+      if(beat.t>=duration&&!captions.length&&gate.read())return end();
       requestAnimationFrame(tick);
     }
     button('Skip',end);
@@ -585,10 +597,11 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
       // Use the hands’ playhead. A skipped page must never overwrite the next line.
       const finishRoad=()=>{
         if(d.deed!==action||!d.open)return;
-        if(!gentle&&sceneSeconds(action)<3.25)return requestAnimationFrame(finishRoad);
+        if(!gentle&&(sceneSeconds(action)<3.25||!gate.read()))return requestAnimationFrame(finishRoad);
+        gate.pending=()=>false;
         el('p').textContent='“Every road must carry a stranger home.”';
       };
-      if(!gentle)requestAnimationFrame(finishRoad);
+      if(!gentle){gate.pending=()=>true;requestAnimationFrame(finishRoad)}
       else el('p').textContent='“The river, then the bridge. Every road must carry a stranger home.”';
     }
     part.onDeed?.(id);
@@ -857,6 +870,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
       revealSystem(d,state.awakeLevel||1);
     }
     el('footer').replaceChildren();
+    gate.restart();
     d.deed=part.performed?{id:part.performed,visibleTime:0,lastFrame:null,pageStart:d.pageStart}:null;
     d.pending=null;
     const kept=Object.entries(part.deeds||{}).find(([line,id])=>+line<state.line&&DEEDS[id].lasts);
@@ -868,7 +882,8 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
       if(id==='palm')el('p').textContent='“Turn west. See that smoke across the river? That’s Aozora. Give me your hand.”';
       if(id==='invite')el('p').textContent='Elias waits by the step. I remember what he said about bringing a stranger home.';
       button(DEEDS[id].label,()=>startDeed(id));
-      button('Skip',advance);
+      // These gestures open spoken lines of their own.
+      if(id!=='palm'&&id!=='invite')button('Skip',advance);
     }else if(part.id==='breakfast'&&state.line===2&&part.tapHeel){
       // Wait for the baby's response before offering the second tap. Only
       // the dialogue page is saved, never a half-played step or its sound.
@@ -876,12 +891,14 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
       const tap=again=>{
         const h=part.tapHeel();
         el('p').textContent=again?'“You like that, do you?”':'“Watch this.”';
+        gate.pending=()=>true;
         el('footer').replaceChildren();
-        button(again?'Continue':'Skip',advance);
+        button('Continue',advance);
         el('footer button').focus({preventScroll:true});
         const answer=()=>{
           if(!active()||state.line!==2)return;
-          if(h.visibleTime-h.tapAt<.84)return requestAnimationFrame(answer);
+          if(h.visibleTime-h.tapAt<.84||!gate.read())return requestAnimationFrame(answer);
+          gate.pending=()=>false;
           el('p').textContent=again?'He laughs again. This time, so do you.':'The baby startles, then laughs. He looks down at your boot again.';
           if(!again){
             el('footer').replaceChildren();
@@ -893,7 +910,6 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
         requestAnimationFrame(answer);
       };
       button('Tap your heel',()=>tap(false));
-      button('Skip',advance);
     }else if(part.id==='farewell'&&state.response&&state.line<2){
       farewellShot();
     }else if(part.id==='board'){
@@ -965,28 +981,14 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
     el('article').scrollTop=0;
     el('footer').scrollTop=0;
     d.scrollTop=0;
-    const first=el('footer button'),settle=()=>focusStory(d,el('footer').querySelectorAll('button'));
-    if(part.id==='farewell'&&state.response&&d.classList.contains('choice')){
-      // Skip occupies the same spot as the wick. Wait for the lamp to come
-      // into view before accepting a new press, even across a suspended tab.
-      const choices=el('footer').querySelectorAll('button');
-      for(const b of choices)b.disabled=true;
-      const fade=d.classList.contains('lampDawn')&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
-      function enableReplies(){
-        if(!active()||!d.contains(first))return;
-        if(sceneSeconds(d)<(fade ? .42 : .18))return requestAnimationFrame(enableReplies);
-        pressedHere=false;
-        for(const b of choices)b.disabled=false;
-        settle();
-      }
-      requestAnimationFrame(enableReplies);
-    }else settle();
+    if(gate.check())focusStory(d,el('footer').querySelectorAll('button'));
+    else{d.tabIndex=-1;d.focus?.({preventScroll:true})}
   }
   // A secondary interaction opens on pointerdown. Mobile WebKit can deliver
   // that same tap's click to the newly opened dialogue, skipping its first
   // page or even selecting an answer. Accept pointer clicks begun here only.
   let pressedHere=false;
-  d.addEventListener('pointerdown',()=>{pressedHere=true},true);
+  d.addEventListener('pointerdown',()=>{pressedHere=gate.check()},true);
   d.addEventListener('pointercancel',()=>{pressedHere=false},true);
   d.addEventListener('click',e=>{
     if(!e.isTrusted||!e.detail)return; // keyboard, assistive and scripted activation
@@ -997,14 +999,15 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
   d.oncancel=e=>e.preventDefault();
   d.onkeydown=storyKeydown;
   document.body.append(d);dialogue=d;draw();d.showModal();
+  gate.start();
   // showModal focuses the first button by itself.
   if(el('footer').childElementCount>1)focusStory(d,el('footer').children);
-  // Silent single-shot replies play through or accept a fresh skip.
+  // Single-shot replies play through once their line has had time.
   // Never advance a question or a different scene after an interruption.
   if(part.seconds&&part.lines.length===1&&!part.choices){
     function tick(){
       if(!active())return;
-      if(sceneSeconds(d)>=part.seconds&&!document.hidden)advance();
+      if(sceneSeconds(d)>=part.seconds&&!document.hidden&&gate.check())advance();
       else requestAnimationFrame(tick);
     }
     requestAnimationFrame(tick);

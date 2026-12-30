@@ -28,7 +28,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
   p.setDefaultTimeout(15000);
   await p.goto((process.env.BASE||'http://127.0.0.1:8197')+'/play.html');
   await p.tap('#start.ready #tapGo');await p.tap('#enter');
-  await p.waitForSelector('#chronicle.in',{timeout:90000});await p.tap('.ch-skip');
+  await p.waitForSelector('#chronicle.in',{timeout:90000});await require('./read-intro.cjs')(p);
   await p.waitForFunction(()=>document.querySelector('#bUse').textContent.includes('Listen'),null,{timeout:60000});
   const age=Number(process.env.AGE||7);
   if(age===12||process.env.WIDE)await p.setViewportSize({width:640,height:435});

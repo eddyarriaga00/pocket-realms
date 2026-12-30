@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {forestScene} from '../js/eclipse/forest.js';
 import {insert} from '../js/eclipse/insert.js';
 import {practiceCut} from '../js/eclipse/precision.js';
+import {fakeFrames,read} from './read-time.mjs';
 
 function node(){
   const found={},kids=[];
@@ -16,9 +17,10 @@ let dialog,heard=[];
 globalThis.document={hidden:false,body:{...node(),append:x=>dialog=x},createElement:node,querySelector:()=>null,addEventListener(){},removeEventListener(){}};
 globalThis.window=globalThis;
 globalThis.matchMedia=()=>({matches:false,addEventListener(){}});
-globalThis.requestAnimationFrame=()=>0;
+fakeFrames();
 globalThis.__lessonSound=cue=>heard.push(cue);
-const press=b=>b.onclick({stopPropagation(){}});
+// Frames run while reading play their own cues. Only the press is under test.
+const press=b=>{const kept=heard.length;read();heard.length=kept;b.onclick({stopPropagation(){}})};
 const buttons=()=>dialog.querySelector('footer').kids;
 
 function story(part){

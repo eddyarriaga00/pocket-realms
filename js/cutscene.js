@@ -1,7 +1,8 @@
+import {lineSeconds} from './line-time.js';
 // Proper cutscenes: a small film director. A scene is a list of shots. Each shot names a camera move (wide, low,
 // over-the-shoulder, close-up, orbit, crane, two-shot), the two actors it frames, a subtitle with the speaker's name,
 // and, for a boss, a Genshin-style name card. Shots cut hard, the lens drifts a little inside each one, the HUD goes
-// and letterbox bars come in. Tap to finish a line or go to the next shot; Skip ends the scene.
+// and letterbox bars come in. Dialogue plays through. Silent shots can still be shortened.
 // The renderer reads view() each frame and places the lens; this file only decides what the shot is.
 const HERO_LINES = { // what your hero says in a scene, by their character
   1: { taunt: 'Talk less. Swing more.', home: '…Quiet. I like it.', city: 'So this is Aozora.', clear: 'Stay down.' },
@@ -147,12 +148,16 @@ export function initCuts(api) {
     }
     if(!SCENES[id])return false;
     const c = { hero: P, ...ctx }; if (!c.ahead) { const a = P.angle || 0; c.ahead = { x: P.x + Math.cos(a) * 40, y: P.y + Math.sin(a) * 40 }; }
-    const shots = SCENES[id](c).map(s => ({ ...s, dur: Math.max(s.dur, s.line ? 1 + s.line.text.length / 24 : 0) * (s.line && settings.longMessages ? 2 : 1) }));
+    const shots = SCENES[id](c).map(s => ({ ...s, dur: Math.max(s.dur, s.line ? Math.max(1 + s.line.text.length / 24,lineSeconds(s.line.text,s.line.voiceSeconds)) : 0) * (s.line && settings.longMessages ? 2 : 1) }));
     cut = { id, c, shots, i: -1, t: 0, k: 0, typed: 0 }; hold(true); document.body.classList.add('cut'); if(ctx.gate)document.body.classList.add('westFilm');else sfx('dash'); next(); return true;
   }
   function next() {
     const c = cut; if (!c) return; c.i++; c.t = 0; c.typed = 0; if (c.i >= c.shots.length) return end();
-    const s = c.shots[c.i]; if (s.on) s.on(); const A = actor(s.a), B = actor(s.b);
+    const s = c.shots[c.i];
+    // Shorten silent travel only when there is no dialogue left to miss.
+    $('#cutSkip').hidden = c.shots.slice(c.i).some(shot=>shot.line);
+    $('#cutTap').disabled = !!s.line;
+    if (s.on) s.on(); const A = actor(s.a), B = actor(s.b);
     if (A && B && s.a === 'hero' && B !== P) P.angle = Math.atan2(B.y - P.y, B.x - P.x); // the hero squares up to whoever they face
     sub.classList.toggle('on', !!s.line); if (s.line) { sub.querySelector('b').textContent = s.line.who || ''; sub.querySelector('b').style.color = s.line.col || '#b6f7ea'; sub.querySelector('span').textContent = ''; sub.classList.toggle('nar', !s.line.who); }
     if (s.title) { title.querySelector('small').textContent = s.title.s; title.querySelector('b').textContent = s.title.b; title.querySelector('span').textContent = s.title.sub || ''; title.classList.remove('on'); void title.offsetWidth; title.classList.add('on'); sfx(c.i ? 'rank' : 'quest'); }
@@ -164,16 +169,26 @@ export function initCuts(api) {
   }
   function actor(k) { const c = cut && cut.c; return c ? c[k] || null : null; }
   function tick(dt) {
+    if ((!cut && !opening) || document.hidden) return;
     if(opening)return opening.tick(dt);
     const c = cut; if (!c) return; const s = c.shots[c.i]; if (!s) return; c.t += dt;
     if (s.act) s.act(Math.min(1, c.t / s.dur), dt);
     if (s.line) { const n = s.line.text.length, was = Math.floor(c.typed); c.typed = settings.instant ? n : Math.min(n, c.typed + dt * 40); if (Math.floor(c.typed) !== was) { sub.querySelector('span').textContent = s.line.text.slice(0, Math.floor(c.typed)); if (was % 6 === 0 && s.line.who) babble(s.line.v || (s.line.who === heroName() ? 330 : 240)); } }
     if (c.t >= s.dur) next();
   }
-  function tap() { const c = cut; if (!c) return; const s = c.shots[c.i]; if (s && s.line && c.typed < s.line.text.length) { c.typed = s.line.text.length; sub.querySelector('span').textContent = s.line.text; return; } next(); }
+  function tap() { if (cut && !cut.shots[cut.i]?.line) next(); }
+  function skipSilent() {
+    if (!cut || $('#cutSkip').hidden) return;
+    sfx('ui'); end();
+  }
   $('#cutTap').addEventListener('click', e => { e.stopPropagation(); tap(); });
-  $('#cutSkip').addEventListener('click', e => { e.stopPropagation(); sfx('ui'); end(); });
-  addEventListener('keydown', e => { if(opening)return opening.key(e); if (!cut) return; if (e.code === 'Escape') { end(); e.preventDefault(); } else if (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyJ') { tap(); e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+  $('#cutSkip').addEventListener('click', e => { e.stopPropagation(); skipSilent(); });
+  addEventListener('keydown', e => {
+    if (opening) return opening.key(e);
+    if (!cut || !['Escape','Space','Enter','KeyJ'].includes(e.code)) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (!e.repeat) e.code==='Escape' ? skipSilent() : tap();
+  }, true);
   function view() {
     if(opening)return opening.view();
     const c = cut; if (!c) return null; const s = c.shots[c.i]; if (!s) return null; const A = actor(s.a), B = actor(s.b); if (!A || !B) return null;

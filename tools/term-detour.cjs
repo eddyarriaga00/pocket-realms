@@ -1,5 +1,6 @@
 // Reload in another region, walk away from the gate, return to the giver.
 // Only the starting slots, encounter counters and approach coordinates are staged.
+const readTalk=require('./read-talk.cjs');
 const {webkit}=require('playwright'),assert=require('node:assert/strict');
 (async()=>{
  const browser=await webkit.launch({executablePath:process.env.WEBKIT});
@@ -93,7 +94,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
      Object.assign(__game.P,{x:n.x+16,y:n.y+15});
      __game.openTalk(n);
    },camp?'bram':'ilsa');
-   await p.tap('#cineSkip');
+   await readTalk(p);
    await p.tap('#talkBtns [data-talk=done]');
    await p.reload();await start();
    assert.equal((await read())[1],camp?'s3':'s6');

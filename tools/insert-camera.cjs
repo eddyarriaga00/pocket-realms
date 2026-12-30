@@ -13,7 +13,7 @@ const {webkit}=require('playwright');
     await page.route('https://**',r=>r.abort());
     await page.goto((process.env.BASE||'http://127.0.0.1:8175')+'/play.html?canon');
     await page.tap('#start.ready #tapGo');await page.tap('#enter');
-    await page.waitForSelector('#chronicle.in');await page.tap('.ch-skip');
+    await page.waitForSelector('#chronicle.in');await require('./read-intro.cjs')(page);
     await page.waitForSelector('#chronicle',{state:'detached'});
     await page.waitForTimeout(750);
     const ids=['pear','shaving','knot','wardStrand','seal'];

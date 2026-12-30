@@ -58,8 +58,9 @@ const save=lvl=>JSON.stringify({v:3,wv:3,x:100,y:100,hp:100,maxHp:100,inv:{},lvl
     await p.reload({waitUntil:'domcontentloaded'});
     await p.tap('#start.ready #tapGo');await p.tap('#enter');
     await p.waitForSelector('#chronicle.in');
+    await require('./read-intro.cjs')(p,{holdLast:true});
     const intro=await p.evaluate(k=>{
-      document.querySelector('.ch-skip').click();
+      document.querySelector('.ch-next').click();
       dispatchEvent(new Event('pagehide'));
       return JSON.parse(localStorage.getItem(k)).stats.lostForest.dawn.intro;
     },key);

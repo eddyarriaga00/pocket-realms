@@ -20,7 +20,7 @@ const assert=require('node:assert/strict');
     window.renderShot=render;
     __r3.render=()=>{};
   });
-  await p.tap('.ch-skip');
+  await require('./read-intro.cjs')(p);
   await p.waitForSelector('#chronicle',{state:'detached'});
   // Place the player at each station. Exercise real prompts and touch handlers.
   const wait=ms=>p.waitForTimeout(ms);

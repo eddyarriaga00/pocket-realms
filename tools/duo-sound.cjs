@@ -45,7 +45,7 @@ const base=process.env.BASE||'http://127.0.0.1:8259', shots=process.env.SHOTS;
    assert(await tap('#enter'));
    await page.waitForSelector('#chronicle.in');
    await page.waitForFunction(()=>__game.G3.meadowFrames===0&&__r3.heroReady());
-   await page.tap('.ch-skip');
+   await require('./read-intro.cjs')(page);
    await page.waitForFunction(()=>__game.P.stats.lostForest.child.beat===1);
    await page.waitForTimeout(700);
    assert(await tap('#bPhone'));

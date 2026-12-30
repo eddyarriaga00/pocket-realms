@@ -7,7 +7,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     await p.route('https://**',r=>r.abort());
     await p.goto((process.argv[2]||'http://localhost:8198')+'/play.html?canon',{waitUntil:'domcontentloaded'});
     await p.tap('#start.ready #tapGo');await p.tap('#enter');
-    await p.waitForSelector('#chronicle.in');await p.tap('.ch-skip');
+    await p.waitForSelector('#chronicle.in');await require('./read-intro.cjs')(p);
     await p.waitForFunction(()=>window.__r3&&!__game.paused&&__game.G3.storm);
     await p.evaluate(()=>{
       const key='pocketrealms.save.v2';

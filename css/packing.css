@@ -48,3 +48,81 @@ body.kitPlan #buildbar button {
 body.kitPlan #buildbar [data-setkit] { background:#90f4da; color:#0c263b }
 body.kitPlan #buildbar [data-setkit]:disabled { background:#394561; color:#bac3d4 }
 body.kitPlan #banner { display:none!important }
+
+/* Only the settings editor and explicitly pinned thumbstick use these rules. */
+body .layoutBounds {
+  position:fixed;pointer-events:none;visibility:hidden;box-sizing:border-box;
+  inset:calc(var(--st) + 6px) calc(var(--sr) + 6px) calc(var(--sb) + 6px) calc(var(--sl) + 6px);
+  border-right:solid max(0px,calc(var(--menu-edge,0px) - var(--sr) - 6px)) transparent;
+  border-top:solid min(41vh,calc(var(--menu-edge,0px) * 3.4)) transparent;
+}
+#hud #pad[data-pinned] {
+  left:var(--pad-x)!important;top:var(--pad-y)!important;margin:0!important
+}
+body.editingHud #bag { visibility:hidden!important; pointer-events:none!important }
+body.editingHud #hud :is(#btns,#pad,.tr) {visibility:visible!important}
+body.editingHud #hud .hudTools #bKit:not([hidden]) {display:grid!important}
+@media (pointer:coarse) {
+  body.editingHud #hud #pad {display:block!important;opacity:.85!important}
+}
+#layoutEditor {
+  position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;
+  padding:0;margin:0;border:0;background:transparent;color:#f8ecd8;
+  overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;
+}
+#layoutEditor::backdrop { background:rgba(10,7,13,.17) }
+#layoutEditor [data-piece] {
+  box-sizing:border-box;position:absolute;border:1px dashed #ffe4adba;border-radius:50%;
+  cursor:grab;background:#fff1c008;box-shadow:0 0 0 2px #160e127a;
+  padding:0;margin:0;min-width:0;min-height:0;touch-action:none;
+  -webkit-tap-highlight-color:transparent;
+}
+#layoutEditor [data-piece]:is([data-piece=vitals],[data-piece=bKit],[data-piece=bPhone],[data-piece=bFocus]) {border-radius:8px}
+#layoutEditor [data-piece]:is(:focus-visible,.chosen) {
+  outline:2px solid #ffdb9f;outline-offset:1px;border-color:transparent;background:#ffd78e20;cursor:grabbing
+}
+#layoutEditor section {
+  position:absolute;box-sizing:border-box;
+  width:min(306px,100% - var(--sl) - var(--menu-edge,var(--sr)) - 14px);padding:8px 10px 10px;
+  background:linear-gradient(120deg,#302329f7,#100f17fa 70%);border:1px solid #ba9768;
+  box-shadow:0 5px 18px #0009,inset 0 0 0 3px #131018;
+}
+
+#layoutEditor.dragging section {pointer-events:none;opacity:0}
+#layoutEditor section header,#layoutEditor section div {display:flex;align-items:center;gap:6px}
+#layoutEditor section header {margin:0 1px 6px;justify-content:space-between}
+#layoutEditor strong {font:600 12px/1.1 var(--caps);letter-spacing:.07em;color:#efca92}
+#layoutEditor output {font:500 16px/1.08 'EB Garamond',Georgia,serif;text-align:right}
+#layoutEditor .warning {color:#ffc0bd}
+#layoutEditor section button {
+  flex:1;height:44px;min-width:44px;border-radius:0;border:1px solid #bdad9c77;
+  font:600 13px/1.1 var(--caps);padding:2px 4px;color:inherit;background:#fff1da06;
+}
+#layoutEditor section [data-action=dock] {flex:0;font:22px/1 Georgia,serif}
+#layoutEditor section [data-action=save] {color:#20141a;background:#ebcf9e}
+#layoutEditor section button:disabled {opacity:.5}
+#layoutEditor section button:focus-visible {outline:2px solid #f1b9d5}
+@media (orientation:landscape) and (max-width:720px) {
+  #layoutEditor section {max-width:clamp(248px,42vw,300px);padding:7px}
+  #layoutEditor section button {font-size:12px}
+  #layoutEditor section output {font-size:15px}
+}
+
+/* No default answer while a spoken page is still playing. */
+#cutSkip[hidden],#cineSkip[hidden] {display:none!important}
+#talk.readingLine #talkBtns, .readingLine .opAnswers, .readingLine [data-next] {
+  opacity:.48;pointer-events:none
+}
+body.scene.r3d #cine :is(#cineSkip,#cinePrev,#cineCount) {
+  top:calc(var(--st) + 5px);height:44px;border-radius:1px;
+  background:#100c14df;border-color:#debf9288;font:600 14px var(--book);color:var(--bone);
+  padding:0 9px;transition:none
+}
+body.scene.r3d #cine #cineSkip {right:calc(var(--menu-edge,var(--sr)) + 8px)}
+body.scene.r3d #cine #cinePrev {left:calc(var(--sl) + 8px)}
+body.scene.r3d #cine #cineCount {
+  left:calc((100% + var(--sl) - var(--menu-edge,var(--sr)))/2);right:auto;transform:translateX(-50%);
+  background:none;color:#f0cd9f;font:500 12px/44px var(--caps);white-space:nowrap
+}
+body.scene.r3d #cine #cinePrev:disabled {opacity:.4}
+#bondSheet .bdActs[inert], #bondSheet button:disabled {opacity:.55}

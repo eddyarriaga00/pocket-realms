@@ -18,7 +18,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
   });
   await p.goto((process.argv[2]||process.env.BASE||'http://127.0.0.1:8193')+'/play.html');
   await p.tap('#start.ready #tapGo');await p.tap('#enter');
-  await p.waitForSelector('#chronicle.in');await p.tap('.ch-skip');
+  await p.waitForSelector('#chronicle.in');await require('./read-intro.cjs')(p);
   await p.waitForFunction(()=>document.querySelector('#bUse').textContent.includes('Listen'));
   const tap=async label=>{await p.locator('#bUse').filter({hasText:label}).tap({timeout:30000})};
   const beat=await p.evaluate(()=>__game.P.stats.lostForest.child.i);

@@ -5,6 +5,7 @@ import {confidences} from './confidences.js';
 import {realm,response} from './road-watch.js';
 import {voices} from './voices.js';
 import {focusStory,arrowChoice} from '../neutral-choice.js';
+import {readingGate} from './reading.js';
 
 const ask=['What stands out?','Who else knows?','And afterwards?','Why tell me?','Does it still matter?'];
 const lead=['This part.','You do now.','Here’s the bit I left out.','Because I want you to know the whole of it.','It does. Listen.'];
@@ -265,9 +266,24 @@ export function openConversation(f,name,greeting,done,checkpoint,house,day){
   }
   </style><header><div><small></small><strong id="firesideName"></strong></div><button>Leave</button></header><p aria-live="polite"></p><section></section>`;
   d.querySelector('strong').textContent=name;
-  d.querySelector('button').onclick=()=>d.close();
+  const leave=d.querySelector('button'),caption=()=>d.querySelector('p').textContent;
   d.onclose=()=>{d.remove();done()};
   const settle=()=>focusStory(d,d.querySelectorAll('section button'));
+  // A line read once in this sitting does not hold the player again.
+  const told=new Set();
+  const gate=readingGate(caption,()=>d.open&&d.isConnected,ready=>{
+    if(!ready||told.has(caption()))return;
+    told.add(caption());
+    hold(false);
+    settle();
+  });
+  const ready=()=>told.has(caption())||gate.check();
+  function hold(wait){
+    leave.disabled=wait;
+    for(const b of d.querySelectorAll('section button'))b.disabled=wait;
+  }
+  leave.onclick=()=>{if(ready())d.close()};
+  d.oncancel=e=>{e.preventDefault();if(ready())d.close()};
   function draw(){
     const {rank,text,options}=view();
     d.querySelector('small').textContent=rank;
@@ -275,7 +291,7 @@ export function openConversation(f,name,greeting,done,checkpoint,house,day){
     d.querySelector('section').replaceChildren(...options.map(o=>{
       const b=document.createElement('button');b.textContent=o.label;
       b.onclick=()=>{
-        if(!d.open||!d.contains(b))return;
+        if(!d.open||!d.contains(b)||!ready())return;
         const m=f.conversations[name],prior=m.advice,favor=prior?.favor;
         const before=f.dawn?.bonds?.[name],parcel=f.dawn?.parcel;
         const disclosed=m.crossing,shared=f.sharedTale,pending=m.pending,returned=m.returned;
@@ -290,11 +306,18 @@ export function openConversation(f,name,greeting,done,checkpoint,house,day){
       };
       return b;
     }));
+    gate.restart();
+    hold(!ready());
     if(d.open)settle();
     d.scrollTop=0;
     d.querySelector('section').scrollTop=0;
     d.querySelector('p').scrollTop=0;
   }
-  d.onkeydown=e=>{e.stopPropagation();arrowChoice(e,d.querySelectorAll('section button'))};
+  d.onkeydown=e=>{
+    e.stopPropagation();
+    if(e.repeat&&(e.key==='Enter'||e.key===' '||e.key==='Escape'))e.preventDefault();
+    arrowChoice(e,d.querySelectorAll('section button'));
+  };
   draw();document.body.append(d);d.showModal();settle();
+  gate.start();
 }

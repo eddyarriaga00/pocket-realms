@@ -2073,17 +2073,6 @@ body.r3d.termHud:not(.contrast) #hud {
 body.scene.r3d.registerTalk {
   & #cine {pointer-events:auto;background:linear-gradient(#09070dde,transparent 17%,transparent 39%,#09070daa 61%,#09070d)}
   & #cine .bar {display:none}
-  & #cine :is(#cineSkip,#cinePrev,#cineCount) {
-    top:calc(var(--st) + 5px);height:44px;border-radius:1px;color:var(--bone);
-    font:600 14px var(--book);background:#0d0911ba;border-color:#debf9288;
-    padding:0 12px;transition:none;
-  }
-  & #cine #cineCount {
-    background:none;color:#f0cd9f;font:500 13px var(--caps);text-shadow:0 1px 4px #07060a;
-    left:auto;right:calc(var(--sr) + 80px);transform:none;
-  }
-  & #cine #cinePrev {left:calc(var(--sl) + 10px)}
-  & #cine #cineSkip {right:calc(var(--sr) + 10px)}
   & #chap {display:none}
   & #cineTap {bottom:61%}
   & #talk.open {
@@ -2516,6 +2505,19 @@ body.r3d.forestPath #hud #quest:has(.fieldSignal) {
     max-height:none;font:500 var(--voice-size)/1.24 var(--book)}
 }
 :root body.r3d.scene #talk.open:not(:has(.shop)) {top:calc(var(--st) + 56px)}
+/* Register shots deliberately frame the speaker above the replies in
+   portrait and on the left in landscape. Keep choices off their face. */
+:root body.r3d.scene.registerTalk #talk.open:not(:has(.shop)) {
+  top:auto;bottom:calc(var(--sb) + 8px);
+  @media (min-aspect-ratio:23/20) {
+    top:calc(var(--st) + 54px);bottom:auto;
+    left:auto;right:calc(var(--menu-edge,var(--sr)) + 8px);
+    width:min(510px,calc(64% - var(--menu-edge,var(--sr)) - 8px));
+    padding-inline:6px;
+    & #talkBtns button {flex:1 1 40%;padding-inline:4px}
+    & #talkBtns button.go {flex-basis:100%}
+  }
+}
 :root body.cut #cutSub {
   top:calc(var(--st) + 8vh + 58px);bottom:auto;background:var(--voice-ink);
   & b {color:var(--voice-gold)!important;font:700 13px/1.35 var(--caps)}
@@ -3696,3 +3698,8 @@ body.r3d.storyHud #bag {
   & .bind.wait,& .bind.custom kbd {border-color:var(--rose);color:var(--rose);animation:none}
 }
 body.r3d.storyHud.largeText #bag :is(.keys,.bind,.lslot b,.acard p) {font-size:17px}
+
+/* Keep replies legible while the speaker finishes. */
+:is(#forestScene,#storyInsert) footer button:disabled,
+#fireside :is(header,section) button:disabled,
+#chronicle .ch-back:disabled {opacity:.58;cursor:default}

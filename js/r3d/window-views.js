@@ -144,7 +144,13 @@ export function openCottageWindows(scene){
 
   const trim=list=>{
     const g=paint(list.map(b=>[...b,0xffffff]));
-    g.deleteAttribute('color');projectSurface(g,'oak');
+    projectSurface(g,'oak');
+    // The oak material also draws the baked timber, which has RGBA colours.
+    // Without them three.js swaps shader variants on every draw. This is the
+    // value WebGL already supplies for a missing colour.
+    const ink=new Uint8Array(g.attributes.position.count*4);
+    for(let i=3;i<ink.length;i+=4)ink[i]=255;
+    g.setAttribute('color',new T.BufferAttribute(ink,4,true));
     const m=new T.Mesh(g,frame.material);
     m.castShadow=m.receiveShadow=true;return m;
   };

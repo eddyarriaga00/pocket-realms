@@ -1,3 +1,4 @@
+import {lineSeconds} from './line-time.js';
 import {caveEntrances} from './eclipse/cave-map.js';
 import { restScene, sleepingPlace, restLength, ease as restEase } from './eclipse/rest.js';
 import {miniTerrain} from './eclipse/mini-terrain.js';
@@ -20,6 +21,7 @@ import {stormEntry,doorRoute,newEntry,yields,stepEntry,doorShot,matStride} from 
 import {springLip,springStep,springRoute,springWalkShot,branchMark,branchFace,shoreFace,branchFrame,branchWalkShot,shoreMark,shoreYaw,shoreWalkShot,packMark,packWalkShot,besideBench} from './eclipse/spring-walk.js';
 import {farewellShot} from './eclipse/sill-shot.js';
 import {wardStart,wardHistory,restoreOpening,yearMemory,firstPlayedStep,sillPrompt} from './eclipse/starts.js';
+import {createHudLayout} from './hud-layout.js';
 import {watchViewport} from './game-viewport.js';
 import {holdAtPost,postShot} from './eclipse/seventh-mark.js';
 import {posts,shift,workplace,station,workStep} from './eclipse/workplaces.js';
@@ -552,6 +554,8 @@ let pMove = false; function bodyAt(x, y, r) {
   return false;
 }
 let siteHit, siteWorld;
+// Collision runs many times a frame, so the four edge probes allocate nothing.
+function wetEdge(x, y) { return solidTile(world.tileAt(x, y)) && !bridgeSet.has(tkey(x, y)) && !ice.has(tkey(x, y)) && !swimPass; }
 function blocked(x, y, r, hop) {
   if(FLOOR===1&&y>245*T&&y<258*T&&P.stats?.lostForest?.campaign&&!P.stats.lostForest.done&&
      meadowSolid(x/T,y/T,r/T)&&!inWard(P.stats.lostForest))return true;
@@ -566,7 +570,7 @@ function blocked(x, y, r, hop) {
   if (SUB.inside) { const sb = SUB.blocked(x, y, r); if (sb !== null) return sb; } // down in the subway station
   if (HOME.inside) { const hb = HOME.blocked(x, y, r); if (hb !== null) return hb; } // at home
   if (ROOM.inside) { const rb = ROOM.blocked(x, y, r); if (rb !== null) return rb; } // inside a building downtown
-  for (const [a, b] of [[-r, 0], [r, 0], [0, -r * 0.6], [0, r * 0.6]]) if (solidTile(world.tileAt(x + a, y + b)) && !bridgeSet.has(tkey(x + a, y + b)) && !ice.has(tkey(x + a, y + b)) && !swimPass) return true; // bridges (and frost floes) carry you over water
+  if (wetEdge(x - r, y) || wetEdge(x + r, y) || wetEdge(x, y - r * 0.6) || wetEdge(x, y + r * 0.6)) return true; // bridges (and frost floes) carry you over water
   if (FLOOR === 1 && P.stats.lostForest?.campaign && !ROOM.inside && !HOME.inside) { const bx = Math.abs(x / T - 440.5), bz = Math.abs(y / T - 224); if (bz < 2.4 && bx > 1.2 && bx < 1.66) return true; } /* the sides of the stream bridge: on at the ends, off at the ends */
   if(FLOOR===1&&P.stats?.nq?.done?.s7&&westAssignment()){
     const gate=WEST_AT.get(world);
@@ -732,7 +736,7 @@ const arrowNames = {ArrowUp:'↑', ArrowDown:'↓', ArrowLeft:'←', ArrowRight:
 const keyName = c => arrowNames[c] || c.replace(/^Key|^Digit/, '').replace('ShiftLeft', 'Shift').replace('ShiftRight', 'R-Shift').replace('Space', 'Space');
 function bindMap() { const m = {}; for (const [k, , d] of BINDS) { const c = (SET.binds || {})[k]; if (c && c !== d) m[c] = d; } return m; }
 function editingControl(target) {
-  return target?.isContentEditable || !!target?.closest?.('input, textarea, select');
+  return target?.isContentEditable || !!target?.closest?.('input, textarea, select, #layoutEditor');
 }
 for (const type of ['keydown', 'keyup']) addEventListener(type, e => {
   if (chronicleActive || !e.isTrusted || editingControl(e.target)) return;
@@ -743,8 +747,25 @@ for (const type of ['keydown', 'keyup']) addEventListener(type, e => {
 addEventListener('keydown', e => {
   if (document.body.classList.contains('civic-on') || CH.work || CH.mark || chronicleActive || keeperOpen || document.getElementById('findBox')?.open || storyPageActive()) return;
   if (editingControl(e.target)) return;
+  // A keyboard interaction belongs to the open conversation, never to
+  // a second NPC or the movement controls behind the sheet.
+  if (CV?.isOpen() || BOND?.isOpen()) {
+    if (e.code==='Escape' && !e.repeat) {
+      e.preventDefault();
+      $(CV.isOpen() ? '#cvSheet [data-cv="x"]' : '#bondSheet [data-b="x"]')?.click();
+    }
+    return;
+  }
+  if ($('#talk').classList.contains('open') && e.code==='Escape' && (e.repeat || speakingNow() || cine && $('#talkBtns').hidden)) {
+    e.preventDefault(); return;
+  }
+  if (cine && (e.code==='Space'||e.code==='Enter') && (e.target===globalThis || !$('#talkBtns').contains(e.target)) && !e.target?.closest?.('button,input,select,textarea')) {
+    e.preventDefault();
+    if (!e.repeat) cineNext();
+    return;
+  }
   if ($('#talk').classList.contains('open') && !$('#talkBtns').hidden) {
-    const answering=$('#talkBtns').contains(e.target);
+    const answering=e.target!==globalThis && $('#talkBtns').contains(e.target);
     if (answering && (e.code==='Enter'||e.code==='Space')) { if(e.repeat)e.preventDefault(); return; }
     if ((cine||answering) && arrowChoice(e,$('#talkBtns').querySelectorAll('button'))) return;
   }
@@ -978,13 +999,15 @@ function sheetOpen(){
 // The spring walk reserves the dialogue cursor for reloads, but still needs fixed updates.
 const overlayOpen = () => !!roadRing || keeperOpen || (!springWalk && storyPageActive()) || !!document.getElementById('ecPause') || CUTS?.id==='opening' || menuNodes.bag.classList.contains('open') || menuNodes.map.classList.contains('open') || menuNodes.journal.classList.contains('open') || menuNodes.phone.classList.contains('open') || sheetOpen();
 // Reserve only the lower movement corner. The renderer shares this boundary.
-const moveSide = (x,y) => y >= gameHeight*.46 && (SET.lefty ? x > innerWidth*.5 : x < innerWidth*.5);
-const edgeZone = x => SET.lefty ? x > innerWidth - 20 : x < 20; // leave the screen edge to the system's back swipe
+const moveSide = (x,y) => padAnchor ? Math.hypot(x-padAnchor.x,y-padAnchor.y)<=padAnchor.r : y >= gameHeight*.46 && (SET.lefty ? x > innerWidth*.5 : x < innerWidth*.5);
+let padAnchor = null;
+const edgeZone = x => padAnchor ? x < 12 || x > innerWidth - 12 : SET.lefty ? x > innerWidth - 20 : x < 20; // leave the screen edge to the system's back swipe
 let UIZ = 1; /* big screens (the unfolded Duo) draw the whole HUD larger; anything placed from touch coordinates divides by this */
 function stickSize() { UIZ = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--uiz')) || 1; R = Math.round(43 * (SET.stickSz || 100) / 100 * UIZ); pad.style.setProperty('--R', (R / UIZ).toFixed(1) + 'px'); padKey = ''; if (stick.id !== null) placeStick(stick.ox, stick.oy); }
 function placePad(x, y) { pad.style.left = x / UIZ + 'px'; pad.style.top = y / UIZ + 'px'; }
 // Draw the whole ring inside the movement corner. Input still starts at the thumb.
 function placeStick(x, y) {
+  if (padAnchor) return;
   const m = R + 7 * UIZ, half = innerWidth / 2, left = SET.lefty ? half : 0;
   const fit = (v, a, b) => a > b ? (a + b) / 2 : clamp(v, a, b);
   placePad(fit(x, left + m, left + half - m), fit(y, gameHeight * .46 + m, gameHeight - gameEdge - m));
@@ -995,7 +1018,7 @@ function padTick() { // the resting hint, and the sprint glow while you run
   if (stick.id !== null) { pad.classList.toggle('run', (P.sprintK || 0) > 0.5); return; }
   if (!VIEW.w) { VIEW.w = innerWidth; VIEW.h = gameHeight; } /* read once per resize: reading the window size every frame forces a layout */
   const show = touchUI && (SET.stickOp ?? 100) > 0 && !buildOn && !P.dead, x = SET.lefty ? VIEW.w - R - 44 : R + 44, y = VIEW.h - R - Math.min(150, VIEW.h * 0.16), key = `${show}|${x}|${y}`;
-  if (key === padKey) return; padKey = key; pad.classList.toggle('idle', show); if (show) { placePad(x, y); knobAt(0, 0); }
+  if (key === padKey) return; padKey = key; pad.classList.toggle('idle', show); if (touchUI && !buildOn && !P.dead) { placePad(x, y); knobAt(0, 0); }
 }
 // Buttons and the belt can consume the event before it bubbles to the world.
 addEventListener('touchstart',e=>{
@@ -1282,6 +1305,7 @@ function float(x, y, text, col = '#fff', big = false, reactionTarget) {
     target:reactionTarget,reaction:reactionTarget?text:null,hits:1});
 }
 function bolt(x0, y0, x1, y1, jag = 6, life = 0.22) { bolts.push({ ...boltPath(x0, y0, x1, y1, jag), life, max: life, x1, y1 }); }
+const hudLayout = createHudLayout(anchor => { padAnchor = anchor; });
 function applyUi() {
   const r = document.documentElement.style, o = SET.stickOp ?? 100; r.setProperty('--ui', (SET.ui || 100) / 100);
   r.setProperty('--stick-a', (0.55 + o * 0.0045).toFixed(2)); r.setProperty('--stick-g', (o * 0.0042).toFixed(2)); // the stick while held, and its resting hint
@@ -1289,6 +1313,7 @@ function applyUi() {
   document.body.classList.toggle('enlargedHud', SET.ui > 100);
   document.body.classList.toggle('calm', !!SET.calm);
   stickSize();
+  hudLayout.resize();
 }
 applyUi();
 function shake(a, dirA = null, k = 0) { if (SET.steady || SET.reduceMotion) return; if (!SET.shake) { a *= 0.25; k *= 0.25; } trauma = Math.min(1, trauma + a); if (dirA !== null) { kick.x += Math.cos(dirA) * k; kick.y += Math.sin(dirA) * k; } }
@@ -4699,7 +4724,7 @@ function use(a0) {
   }
   if(HUNT?.held()||sillCue)return;
   if (CH.work||CH.mark||CH.flint||CH.catch||CH.cutOn||P.dead) return;
-  if(sleeping)return;
+  if(sleeping||CV?.isOpen()||BOND?.isOpen())return;
   const a = a0 && a0.k ? a0 : useAction();
   if(a.bunk){sleepToDawn(a);return}
   if(a.prop){useFurniture(a);return}
@@ -5130,7 +5155,7 @@ function use(a0) {
   if (a.k === 'Home') { if (WANTED.stars) { sfx('deny'); toast('Not with the police on you. Lose them first.'); return; } HOME.enter(a.hs, a.i); return; }
   if (a.k === 'Tour') { if (WANTED.stars) { sfx('deny'); toast('The realtor will not show a house to someone with sirens on them.'); return; } HOME.enter(a.hs, a.i); return; }
   if (a.k === 'Buy home') { HOME.buy(a.i); return; }
-  if(a.k==='Ring'&&vigilEntry()){
+  if(a.bell&&a.k==='Ring'&&vigilEntry()){
     const entry=vigilEntry();
     if(entry.called||boss||CUTS?.on)return;
     entry.called=true;
@@ -5142,7 +5167,7 @@ function use(a0) {
     if(shrine)cutPlay(world.town?.garden?'gardenBell':world.town?.prism?'glassBell':world.town?.harbour?'tideBell':world.town?.kiln?'emberBell':'vigil',{gate:a.bell,shrine,after(){delete a.bell.rangAt}});
     return;
   }
-  if (a.k === 'Ring') { a.bell.rangAt=time; sfx('bell'); summonBoss(FLOOR === 3 ? 'You rang the Tide Bell. The water draws back from the shore.' : FLOOR === 4 ? 'You rang the Glass Bell. Something wearing your face steps out of the light.' : FLOOR === 5 ? 'You rang the last bell. The Lattice stops counting, and turns to look at you.' : FLOOR === 2 ? 'You rang the Ember Bell. The ground cracks open.' : 'You rang the Hollow Bell. Something answers.'); return; }
+  if (a.bell && a.k === 'Ring') { a.bell.rangAt=time; sfx('bell'); summonBoss(FLOOR === 3 ? 'You rang the Tide Bell. The water draws back from the shore.' : FLOOR === 4 ? 'You rang the Glass Bell. Something wearing your face steps out of the light.' : FLOOR === 5 ? 'You rang the last bell. The Lattice stops counting, and turns to look at you.' : FLOOR === 2 ? 'You rang the Ember Bell. The ground cracks open.' : 'You rang the Hollow Bell. Something answers.'); return; }
   if (a.k === 'Reel!' || a.k === 'Wait…') { reel(); return; }
   if (a.k === 'Fish') { castLine(a.w); return; }
   if (a.k === 'Grab cash') { HEIST.grab(a.hb); return; }
@@ -5159,7 +5184,7 @@ function use(a0) {
   if (a.k === 'Sit') { const b = a.bn, th = [0, -Math.PI / 2, Math.PI, Math.PI / 2][b.face || 0], fa = Math.atan2(Math.cos(th), Math.sin(th)); /* the seat looks along the bench's own +z */ P.sit = { x: b.x, y: b.y, t: 0 }; P.x = b.x + Math.cos(fa) * 2; P.y = b.y + Math.sin(fa) * 2; P.angle = fa; P.face = faceAngle(fa); sfx('rustle'); toast('You sit and watch the city go by. Move to stand up.', 1800); return; }
   if (a.k === 'Stand') { P.sit = null; return; }
   if (a.k === 'Time trial') { TTR.start(a.tq); const o = TTR.run && a.tq.pts[0]; if (o) { P.angle = Math.atan2(o[1] * T - P.y, o[0] * T - P.x); r3 && r3.recentre && r3.recentre(); } return; }
-  if (a.k === 'Talk') { if (a.wk) { CV.isOpen() ? CV.close() : CV.openPed(a.wk, a.wi); return; } talkNpc === a.np ? closeTalk() : openTalk(a.np); return; }
+  if (a.k === 'Talk') { if (a.wk) { CV.openPed(a.wk, a.wi); return; } if (!speakingNow()) { if (talkNpc===a.np) closeTalk(); else openTalk(a.np); } return; }
   if (a.k === 'Drive') { enterCar(a.cr); return; }
   if (a.k === 'Jack') { carjack(a.tc); return; }
   if (a.rescue && RESCUE.use(a)) return;
@@ -5204,7 +5229,7 @@ function use(a0) {
   if (a.k === 'Guild') { jobsOpen ? closeJobs() : (openJobs({ x: a.hs.door.x, y: a.hs.door.y, guild: true }), sfx('door')); return; }
   if (a.k === 'Forge') { sfx('door'); toggleBag(true); setTab('craft'); return; }
   if (a.k === 'Shop' && cityFloor() && !boss) { if (WANTED.stars) { sfx('deny'); toast('The clerk sees the sirens and locks the doors. Lose the police first.'); return; } KON.enter(); return; }
-  if (a.k === 'Shop') { const sn = npcs.find(n => n.shop); if (!sn) { toast('The shutters are down today.'); sfx('deny'); return; } if (talkNpc) { closeTalk(); return; } openTalk(sn, true); return; }
+  if (a.k === 'Shop') { const sn = npcs.find(n => n.shop); if (!sn) { toast('The shutters are down today.'); sfx('deny'); return; } if (talkNpc) { if (!speakingNow()) closeTalk(); return; } openTalk(sn, true); return; }
   if (a.k === 'Rest') { const c = 4 + FLOOR * 2; if (P.cd.inn > 0) { toast('You only just got up.'); sfx('deny'); return; } if ((P.inv.coin || 0) < c) { toast(`A room and a hot meal cost ${tradeMoney(c)}.`); sfx('deny'); return; } if (enemies.some(e => dist(e, P) < 110)) { toast('Not with foes this close.'); sfx('deny'); return; }
     P.inv.coin -= c; P.hp = P.maxHp; P.food = Math.max(P.food, 90); P.warm = 100; P.cd.inn = 60; LIFE.slept(); LIFE.hyg(60); flash = 0.25; sfx('rest'); banner(inTale()?'THE INN':'THE HOTEL', 'WELL RESTED', `−${tradeMoney(c)} · full health, fed and warm`, 'level', 2600); jlog(inTale()?'A hot meal and a little sleep at the inn.':'Slept a while at the hotel.'); renderInv(); save(); return; }
   if (a.k === 'Chest') { chestOpen === a.ch ? closeChest() : openChest(a.ch); return; }
@@ -7735,9 +7760,21 @@ let sideTab = false, reply = false;
 const npcQuest = n => (sideTab ? sideQuest(n) : mainFor(n)) || sideQuest(n);
 const VOICE = { ilsa: 340, bram: 170, pell: 280, nettle: 420, vara: 250, wren: 460, sable: 220, ada: 380 };
 /* ---------- story scenes: a chapter's words play as a scene. Bars close in, the camera drops to a two-shot, the lines type out
-   a page at a time (tap to hurry, tap to turn), and the choice waits on the last page ---------- */
-let cine = null;
-document.body.insertAdjacentHTML('beforeend', '<div id="cine" aria-hidden="true"><i class="bar t"></i><i class="bar b"></i><div id="chap"><small></small><b></b><span></span></div><button id="cineTap" aria-label="Next line"></button><button id="cinePrev" aria-label="Previous line">‹ Back</button><span id="cineCount"></span><button id="cineSkip">Skip ››</button></div>');
+   a page at a time (tap after the line finishes), and the choice waits on the last page ---------- */
+let cine = null, speechLeft = 0;
+function beginReply() {
+  if (cine || shopOn) return;
+  speechLeft = lineSeconds($('#talkText').textContent);
+  $('#talkBtns').inert = speechLeft > 0;
+  $('#talk').classList.toggle('readingLine',speechLeft > 0);
+}
+function speakingNow() { return cine ? !cine.ready : speechLeft>0; }
+function clearReply() {
+  speechLeft = 0;
+  $('#talkBtns').inert = false;
+  $('#talk').classList.remove('readingLine');
+}
+document.body.insertAdjacentHTML('beforeend', '<div id="cine" aria-hidden="true"><i class="bar t"></i><i class="bar b"></i><div id="chap"><small></small><b></b><span></span></div><button id="cineTap" aria-label="Next line"></button><button id="cinePrev" aria-label="Previous line">‹ Back</button><span id="cineCount"></span><button id="cineSkip" hidden>Continue ›</button></div>');
 function assignmentLabel(q){
   return P.stats.lostForest?.college && q.ch<=7 ? 'Aetheris · Lesson '+q.ch : 'Chapter '+q.ch;
 }
@@ -7761,46 +7798,80 @@ function cineStart(n, q, st) {
   if (st === 'offer') { const c = $('#chap'); c.querySelector('small').textContent = `${inTale()?'ECLIPSE':'THE LONG DIVE'} · ${assignmentLabel(q).toUpperCase()}`; c.querySelector('b').textContent = q.title; c.querySelector('span').textContent = n.name; c.classList.remove('on'); void c.offsetWidth; c.classList.add('on'); sfx('page'); }
   return true;
 }
-function cineEnd() { if (!cine) return; if(cine.register)$('#cineSkip').textContent='Skip ››'; cine = null; $('#cine').setAttribute('aria-hidden','true'); document.body.classList.remove('scene','registerTalk'); $('#chap').classList.remove('on'); paused = overlayOpen(); }
+function cineEnd() { if (!cine) return; $('#cineSkip').hidden=true; cine = null; $('#cine').setAttribute('aria-hidden','true'); document.body.classList.remove('scene','registerTalk'); $('#chap').classList.remove('on'); paused = overlayOpen(); }
 function cineShow() { // the current page, typed out
   const c = cine; if (!c) return; const tx = c.margin ? c.q.sys : c.pages[c.i], last = c.margin || c.i >= c.pages.length - 1;
   if (SET.instant) c.k = tx.length;
   if (c.drawnPage !== c.i || c.drawnMargin !== c.margin) {
     c.drawnPage = c.i; c.drawnMargin = c.margin;
-    if(c.register){
-      $('#talk').scrollTop=0;
-      $('#cineSkip').textContent=c.margin?'Close': 'Skip ››';
-    }
+    if(c.register)$('#talk').scrollTop=0;
+    c.left = lineSeconds(tx,c.q.voiceSeconds?.[c.i]);
+    c.ready = false;
+    $('#cineSkip').hidden = true;
+    $('#cinePrev').disabled = true;
     $('#cinePrev').hidden = c.margin || c.i === 0;
     $('#cineCount').textContent = c.margin || c.pages.length < 2 ? '' : (c.i+1) + ' / ' + c.pages.length;
   }
   $('#talk').classList.toggle('margin', c.margin); $('#talkText').textContent = tx.slice(0, Math.floor(c.k));
-  $('#talkText').classList.toggle('more', c.k >= tx.length && !last); $('#talkQuest').hidden = !last || c.k < tx.length || c.margin; $('#talkBtns').hidden = !last || c.k < tx.length;
+  c.ready = c.left<=0 && c.k>=tx.length;
+  $('#talk').classList.toggle('readingLine',!c.ready);
+  $('#talkText').classList.toggle('more',c.ready && !last);
+  $('#talkQuest').hidden = !last || !c.ready || c.margin;
+  $('#talkBtns').hidden = !last || !c.ready;
+  $('#cinePrev').disabled = !c.ready;
+  $('#cineSkip').hidden = !c.ready || last;
   if($('#talkBtns').hidden)blurTalk();
 }
 // An answer picked before must not still be selected when the choices return.
 function blurTalk(){ if($('#talk').contains(document.activeElement))document.activeElement.blur(); }
 function cineTick(dt) {
-  if (!cine) return; const tx = cine.margin ? cine.q.sys : cine.pages[cine.i]; if (cine.k >= tx.length) return;
-  const was = Math.floor(cine.k); cine.k = Math.min(tx.length, cine.k + dt * (cine.margin ? 34 : 52)); if (Math.floor(cine.k) !== was) { if (was % 9 === 0 && !cine.margin) babble(VOICE[cine.n.id] || 300, 1); cineShow(); }
+  if ((!cine && !speechLeft) || document.hidden) return;
+  if (!cine) {
+    if (speechLeft>0 && !paused && (speechLeft-=dt)<=0) clearReply();
+    return;
+  }
+  const c = cine;
+  if (c.ready) return;
+  const tx = c.margin ? c.q.sys : c.pages[c.i], was = Math.floor(c.k);
+  c.left -= dt;
+  c.k = Math.min(tx.length,c.k+dt*(c.margin?34:52));
+  if (Math.floor(c.k)!==was) {
+    if (was%9===0 && !c.margin) babble(VOICE[c.n.id]||300,1);
+    cineShow();
+  } else if (c.left<=0 && c.k>=tx.length) cineShow();
 }
 function cineNext() {
-  const c = cine; if (!c) return; const tx = c.margin ? c.q.sys : c.pages[c.i];
-  if (c.k < tx.length) { c.k = tx.length; cineShow(); return; }
+  const c = cine; if (!c?.ready) return;
   if (!c.margin && c.i < c.pages.length - 1) { c.i++; c.k = 0; sfx('ui'); cineShow(); return; }
   if (c.margin) { closeTalk(); sfx('ui'); }
 }
 $('#cinePrev').addEventListener('click', () => {
-  if (!cine || cine.margin || cine.i < 1) return;
+  if (!cine?.ready || cine.margin || cine.i < 1) return;
   cine.i--; cine.k = cine.pages[cine.i].length; cineShow(); sfx('page');
 });
+// A press that began on an unfinished caption cannot advance on release.
+for (const host of [$('#cine'),$('#talk')]) {
+  let early = false;
+  host.addEventListener('pointerdown',()=>{ early = speakingNow(); },true);
+  host.addEventListener('click',e=>{
+    if ((early && e.detail>0) || speakingNow()) {
+      e.preventDefault(); e.stopImmediatePropagation();
+    }
+    early = false;
+  },true);
+  host.addEventListener('keydown',e=>{
+    if ((e.repeat || speakingNow()) && (e.code==='Space'||e.code==='Enter')) {
+      e.preventDefault(); e.stopPropagation();
+    }
+  },true);
+}
 // The register caption grows as the speaker talks. Taps in the space
-// between it and the actor also advance, Back and Skip keep their own action.
+// between it and the actor also advance, Back and Continue keep their own action.
 $('#cine').addEventListener('click',e=>{
   if(e.target===e.currentTarget||e.target.id==='cineTap')cineNext();
 });
 $('#talk').addEventListener('click', e => { if (cine && !e.target.closest('button')) cineNext(); }); /* the whole caption advances a scene, not only the words */
-$('#cineSkip').addEventListener('click', e => { e.stopPropagation(); const c = cine; if (!c) return; if (c.margin) { closeTalk(); return; } $('#chap').classList.remove('on'); c.i = c.pages.length - 1; c.k = c.pages[c.i].length; cineShow(); sfx('ui'); });
+$('#cineSkip').addEventListener('click', e => { e.stopPropagation(); cineNext(); });
 function watchPractice(n){
   if(roadRing||!exploringEclipse()||!r3||ROOM.inside||P.dead||!['ilsa','bram'].includes(n.id))return;
   rivals.clear(15);replyUntil=0;
@@ -7815,7 +7886,7 @@ function watchPractice(n){
   });
 }
 function openTalk(n, trade = false) {
-  if (!n) return;
+  if (!n || talkNpc && speakingNow()) return;
   document.querySelector('#subs .passer')?.remove();
   if (talkNpc) closeTalk();
   sideTab = false; reply = false;
@@ -7824,7 +7895,7 @@ function openTalk(n, trade = false) {
 // The welcome scene can start across the square. Preserve the greeting
 // through tab changes until the player leaves the spot or closes it.
 let greetingOrigin=null;
-function closeTalk() { blurTalk(); greetingOrigin=null; talkNpc = null; $('#talk').classList.remove('open', 'margin'); $('#talkQuest').hidden = $('#talkBtns').hidden = false; cineEnd(); }
+function closeTalk() { clearReply(); blurTalk(); greetingOrigin=null; talkNpc = null; $('#talk').classList.remove('open', 'margin'); $('#talkQuest').hidden = $('#talkBtns').hidden = false; cineEnd(); }
 let talkKey = '', shopOn = false, tradePage = 'buy';
 function drawTalkFace(n) {
   const extra = npcX(n);
@@ -7881,7 +7952,9 @@ function renderTalk() {
     }
     actions.insertAdjacentHTML('beforeend','<button data-talk="house">Speak privately</button>');
   }
+  if (!cine) beginReply();
   if(trader && roadMemory(n.id)){
+    if(cine)cineShow();
     actions.insertAdjacentHTML('beforeend','<button data-talk="memory">Ask about Elias</button>');
     return;
   }
@@ -7952,7 +8025,7 @@ function roadCouncil(n){
   reply=true;
   $('#talk').scrollTop=0;
   $('#talkName small').textContent=m.house+' · '+local.status;
-  $('#talkText').textContent=text||'The road is quiet.';
+  $('#talkText').textContent=text||'The road is quiet.'; beginReply();
   $('#talkQuest').className='busy courtNote';
   $('#talkQuest').innerHTML='<b>'+m.name+'</b><small>'+jesc(note)+'</small>';
   $('#talkBtns').innerHTML=buttons+button('echoBack','Back')+button('bye','Goodbye');
@@ -7994,7 +8067,7 @@ function charterCourt(n,choice=''){
     else if(local.respect<5)note+=' · At 5 respect you may seek patronage.';
     else actions=local.seal?button('seal','Return the seal'):button('oath','Hear the oath');
   }
-  $('#talkText').textContent=line;
+  $('#talkText').textContent=line; beginReply();
   const caption=choice==='work'||choice==='care'?charter.guilds[choice].name:choice==='oath'?'Terms of patronage':m.lord;
   $('#talkQuest').className='busy courtNote';
   $('#talkQuest').dataset.realm=key;
@@ -8069,7 +8142,7 @@ function renderShop(n) {
   $('#talkBtns').innerHTML = '<button data-talk="back">Back</button><button data-talk="bye">Goodbye</button>';
 }
 $('#talk').addEventListener('click', e => {
-  if (!talkNpc) return;
+  if (!talkNpc || speakingNow()) return;
   const trade = e.target.closest('[data-view="trade"]');
   if (trade) { tradePage = trade.dataset.value; talkKey = ''; renderTalk(); $('#talkQuest').scrollTop = 0; return; }
   const buy = e.target.closest('[data-buy]'), sell = e.target.closest('[data-sell]'), back = e.target.closest('[data-back]');
@@ -8086,7 +8159,7 @@ $('#talk').addEventListener('click', e => {
   if (sell && shopOn && talkNpc.shop) { const buyback=recentSales(talkNpc); const k = sell.dataset.sell; if (!Object.hasOwn(SELL,k)||!(P.inv[k] > 0)) return; P.inv[k]--; buyback.push(k); if (buyback.length > 12) buyback.shift(); P.inv.coin = (P.inv.coin || 0) + SELL[k]; P.stats.sold = (P.stats.sold || 0) + SELL[k]; sfx('coin'); renderInv(); renderTalk(); checkFeats(); save(); return; }
   const b = e.target.closest('[data-talk]'); if (!b) return;
   const n = talkNpc, q = npcQuest(n), a = b.dataset.talk, wasCine = !!cine;
-  if (a === 'bye') { closeTalk(); sfx('ui'); return; }
+  if (a === 'bye') { if ($('#talkBtns').hidden) return; closeTalk(); sfx('ui'); return; }
   if (cine?.margin || $('#talkBtns').hidden) return;
   if(a==='chat'){closeTalk();chatWith(n.name);return}
   if(a==='practice'){watchPractice(n);return}
@@ -8104,7 +8177,7 @@ $('#talk').addEventListener('click', e => {
       $('#talkQuest').className = 'busy';
       $('#talkQuest').innerHTML = `<b>${x.title}</b><span>${requestHint(x)}</span>`;
       $('#talkBtns').innerHTML = '<button data-talk="back">Back</button><button data-talk="bye">Goodbye</button>';
-      if(x.id==='s40'&&P.stats.lostForest?.college&&guidedLesson(x)&&cineStart(n,x,'witness'))cineShow();
+      if(x.id==='s40'&&P.stats.lostForest?.college&&guidedLesson(x)&&cineStart(n,x,'witness'))cineShow();else beginReply();
       jlog(x.title + ' · ' + n.name + ' — ' + x.ask[n.id], 'q');
       qtT = 0; renderQuest(); save();
     } else renderTalk();
@@ -8151,14 +8224,14 @@ $('#talk').addEventListener('click', e => {
     const [,line]=roadMemory(n.id);
     const heard=P.stats.roadVoices ||= {};
     if(!heard[n.id]){heard[n.id]=clock.day||1;save(true)}
-    $('#talkText').textContent=line;
+    $('#talkText').textContent=line; beginReply();
     $('#talkQuest').className='hide';
     $('#talkBtns').innerHTML='<button data-talk="echoBack">Back</button><button data-talk="bye">Goodbye</button>';
     reply=true;babble(VOICE[n.id]||300,6);return;
   }
   if (!inTale() && a === 'echo') {
     cineEnd();
-    $('#talkText').textContent = echoReply(n.id, P.stats.echoEnd);
+    $('#talkText').textContent = echoReply(n.id, P.stats.echoEnd); beginReply();
     $('#talkQuest').className = 'hide';
     $('#talkBtns').innerHTML = '<button data-talk="echoBack">Back</button><button data-talk="bye">Goodbye</button>';
     babble(VOICE[n.id] || 300, 6);
@@ -8214,7 +8287,7 @@ $('#talk').addEventListener('click', e => {
     banner(q.ch ? `${assignmentLabel(q).toUpperCase()} COMPLETE` : 'QUEST COMPLETE', q.title.toUpperCase(), `+${earnedXP} XP · ${n.name}`, 'level', 2400); chat('', `Quest done: ${q.title}`, 'sys');
     if(roadOrders.includes(q)){
       reply=true;
-      $('#talkText').textContent=q.done;
+      $('#talkText').textContent=q.done; beginReply();
       const favor=roadFavors.find(f=>f?.from===n.id);
       if(favor){
         MAP.pins=null;
@@ -8235,7 +8308,7 @@ $('#talk').addEventListener('click', e => {
     }
     if (ending) {
       reply = true;
-      $('#talkText').textContent = q[a];
+      $('#talkText').textContent = q[a]; beginReply();
       $('#talkQuest').className = 'hide';
       $('#talkBtns').innerHTML = '<button data-talk="bye" class="go">Continue</button>';
       renderInv(); renderQuest(); checkFeats(); save(); return;
@@ -8889,6 +8962,7 @@ const MENU = {
       ${r3 ? ch('view', 'View distance', 'How far out trees, grass and folk are drawn. Nearer runs faster on older phones', [[32, 'Near'], [46, 'Normal'], [64, 'Far']]) : ''}
       <div class="setting"><div><b>Interface size</b><small>Scales the HUD and the buttons</small></div><div class="titles" style="margin:0">${[85, 100, 115, 130].map(v => `<button class="chip ${(SET.ui || 100) === v ? 'on' : ''}" data-ui="${v}">${v}%</button>`).join('')}</div></div>
       <div class="sec" data-pane="controls">Controls <em>touch · mouse · controller</em></div>
+      <div class="setting"><div><b>Customize HUD</b><small>Move controls for each orientation on this device.</small></div><button class="fieldAction" data-hud-layout>Arrange</button></div>
       ${ch('steering', 'Steering response', 'Fine control or quicker turns', [[75,'Soft'],[100,'Normal'],[130,'Quick']])}
       ${tg('guidance', SET.guidance, 'Quest arrows', 'Guide me when there’s no pin on the map')}
       ${tg('chatter',SET.chatter,inTale()?'Trail greetings':'City conversations',inTale()?'Travelers speak when you stop beside them. Tap nearby companions to talk.':'Extra chatter and more frequent texts')}
@@ -8939,6 +9013,7 @@ $('#tabbody').addEventListener('click', e => {
   const b = t.closest('button');
   if (!b) return;
   const d = b.dataset;
+  if (b.hasAttribute('data-hud-layout')) { sfx('ui'); hudLayout.edit(b); return; }
   if(b.hasAttribute('data-braid')){
     if(!cordCard()||P.dead)return;
     const note=braid(P.stats.lostForest);
@@ -10822,7 +10897,7 @@ function draw() {
     ux.fillStyle = f.fuel > 30 ? '#ffb347' : '#ff5a3a'; ux.fillRect(x - w / 2, y - h, w * f.fuel / 100, h);
   }
   const ua = useAction();
-  if (ua.k === 'Ring' && !vigilEntry()) { const [x, y] = toS(ua.bell.x, ua.bell.y, 26); label(x, y, 'Ring the bell (Use)', '#7be08f', 10); }
+  if (ua.bell && ua.k === 'Ring' && !vigilEntry()) { const [x, y] = toS(ua.bell.x, ua.bell.y, 26); label(x, y, 'Ring the bell (Use)', '#7be08f', 10); }
   // Pack in projected space. Moving world Y alone can stack every number
   // on one pixel when the camera is behind the opponent.
   for(let i=texts.length-1,drawn=0;i>=0;i--){
@@ -12568,7 +12643,7 @@ const BRAWL = initBrawl({ P, T, warded, sfx, toast, float, burst, shake, stop, s
         if(s)registerContact(s,'hit');
       }
     },cut:cutPlay } });
-CV = initConvo({ tale: () => inTale(), role: n => traderRole(n), P, T, sfx, toast, float, save, gainXP, bond: BOND, lvl: () => SK.lvl('charm'), mood: () => LIFE.mood(), day: () => clock.day, skill: (k, n) => SK.gain(k, n),
+CV = initConvo({ instant: () => SET.instant, tale: () => inTale(), role: n => traderRole(n), P, T, sfx, toast, float, save, gainXP, bond: BOND, lvl: () => SK.lvl('charm'), mood: () => LIFE.mood(), day: () => clock.day, skill: (k, n) => SK.gain(k, n),
   inv: () => renderInv(), places: () => gpsPlaces(), place: s => gpsPlaces().find(p => p.name.includes(s)), mark: m => { setMark(m); mapRoute(1); },
   portrait: (cv, c) => face(cv, c.kind === 'npc' ? (c.who.look || {}) : c.w.look, c.kind === 'npc' ? { bust: 1, extra: npcX(c.who) } : { bust: 1 }),
   onOpen: () => { closeTalk(); closePhone(); if (BOND) BOND.close(); },
@@ -18608,7 +18683,7 @@ function runFrame(now) {
   if (BOOT.holding && !qualityDirty) return;
   framePhase='scene';
   roadRing?.tick(frame);
-  cineTick(frame); CUTS.tick(frame); if (started && paused && (phoneOpen() || cine)) riftQTick(frame);
+  cineTick(frame); CV?.tick(frame); BOND?.tick(frame); CUTS.tick(frame); if (started && paused && (phoneOpen() || cine)) riftQTick(frame);
   // Menus already pause simulation. Keep network, controller and phone callbacks
   // alive, but don't render a hidden world or continuously rebuild map pins.
   const atlas = menuNodes.map.classList.contains('open');

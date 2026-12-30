@@ -20,7 +20,7 @@ async function standalone(){
     window.renderShot=render;
     __r3.render=()=>{};
   });
-  await p.tap('.ch-skip');
+  await require('./read-intro.cjs')(p);
   await p.waitForSelector('#chronicle',{state:'detached'});
   await p.evaluate(supper=>{
     Object.assign(__game.P.stats.lostForest,{step:1,seen:{measure:!supper,waking:true,reach:true}});

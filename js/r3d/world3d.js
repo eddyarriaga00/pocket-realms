@@ -6808,12 +6808,15 @@ export async function createR3D(G) {
   function pool(mk) { const items = []; let n = 0; return { begin() { n = 0; }, get() { let o = items[n]; if (!o) { o = mk(); items.push(o); fx.add(o); } o.visible = true; n++; return o; }, end() { for (let i = n; i < items.length; i++) items[i].visible = false; } }; }
   const bm = (color, add) => new T.MeshBasicMaterial({ color, transparent: true, depthWrite: false, side: T.DoubleSide, blending: add ? T.AdditiveBlending : T.NormalBlending, fog: !add });
   const flatG = g => { g.rotateX(-Math.PI / 2); return g; };
+  // A flat, single mesh shows one face per pixel, so one pass draws the same
+  // picture without three.js re-resolving the shader for each side.
+  const flatM = (color, add) => { const m = bm(color, add); m.forceSinglePass = true; return m; };
   let bossWide = 0, bossSide = 0, bossLift = 0;
   let roomHeading = null;
   let camLift = 0, followHeight = 0, followX = 0, followZ = 0, followSpace = null;
   const G_RING = flatG(new T.RingGeometry(0.93, 1, 48)), G_DISC = flatG(new T.CircleGeometry(1, 40)), G_PLANE = flatG(new T.PlaneGeometry(1, 1)), G_ARC = flatG(new T.RingGeometry(0.75, 1.55, 20, 1, -1.05, 2.1)), G_ARC2 = flatG(new T.RingGeometry(1.2, 1.5, 20, 1, -0.9, 1.8)), G_BAND = flatG(new T.RingGeometry(0.8, 1, 40));
-  const pTele = pool(() => { const g = new T.Group(), a = new T.Mesh(G_RING, bm('#7be08f')), b = new T.Mesh(G_DISC, bm('#7be08f')); g.add(a, b); g.userData = { a, b }; return g; });
-  const pLane = pool(() => new T.Mesh(G_PLANE, bm('#ff8a3a')));
+  const pTele = pool(() => { const g = new T.Group(), a = new T.Mesh(G_RING, flatM('#7be08f')), b = new T.Mesh(G_DISC, flatM('#7be08f')); g.add(a, b); g.userData = { a, b }; return g; });
+  const pLane = pool(() => new T.Mesh(G_PLANE, flatM('#ff8a3a')));
   const pOrb = pool(() => { const g = new T.Group(), a = new T.Mesh(new T.SphereGeometry(0.16, 10, 8), bm('#ffffff')), b = new T.Mesh(new T.SphereGeometry(0.34, 10, 8), bm('#7be08f', true)); g.add(a, b); g.userData = { a, b }; return g; });
   let rightTrail,leftTrail;
   function bladeLight(P){
@@ -6846,10 +6849,10 @@ export async function createR3D(G) {
   const RIBN = 48, RIB_IDX = (() => { const a = []; for (let i = 0; i < RIBN - 1; i++) a.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); return a; })(), _c = new T.Color();
   const pRib = pool(() => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(RIBN * 6), 3)); g.setAttribute('color', new T.BufferAttribute(new Float32Array(RIBN * 6), 3)); g.setIndex(RIB_IDX);
     const m = new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, fog: false })); m.frustumCulled = false; return m; });
-  const pSlash = pool(() => { const g = new T.Group(), a = new T.Mesh(G_ARC, bm('#cfe8ff', true)), b = new T.Mesh(G_ARC2, bm('#ffffff', true)); b.position.y = 0.01; g.add(a, b); g.userData = { a, b }; return g; });
-  const pRing = pool(() => new T.Mesh(G_BAND, bm('#ffffff', true)));
+  const pSlash = pool(() => { const g = new T.Group(), a = new T.Mesh(G_ARC, flatM('#cfe8ff', true)), b = new T.Mesh(G_ARC2, flatM('#ffffff', true)); b.position.y = 0.01; g.add(a, b); g.userData = { a, b }; return g; });
+  const pRing = pool(() => new T.Mesh(G_BAND, flatM('#ffffff', true)));
   const pFlame = pool(() => { const g = new T.Group(); g.add(new T.Mesh(new T.ConeGeometry(0.16, 0.6, 6).translate(0, 0.3, 0), bm('#ff4422', true)), new T.Mesh(new T.ConeGeometry(0.09, 0.4, 5).translate(0, 0.2, 0), bm('#ff7a4a', true))); return g; });
-  const pTell = pool(() => { const g = new T.Group(), mat = () => new T.MeshBasicMaterial({ color: '#ff2f55', transparent: true, opacity: .2, depthWrite: false, toneMapped: false, fog: false, side: T.DoubleSide }), flat = geo => geo.rotateX(-Math.PI / 2);
+  const pTell = pool(() => { const g = new T.Group(), mat = () => new T.MeshBasicMaterial({ color: '#ff2f55', transparent: true, opacity: .2, depthWrite: false, toneMapped: false, fog: false, side: T.DoubleSide, forceSinglePass: true }), flat = geo => geo.rotateX(-Math.PI / 2);
     const shapes = [() => flat(new T.CircleGeometry(1, 40)), () => flat(new T.CircleGeometry(1, 28, -Math.PI / 2 - 1.3, 2.6)), () => flat(new T.PlaneGeometry(1, 1)).translate(0, 0, .5)];
     for (const mk of shapes) for (let i = 0; i < 2; i++) { const m = new T.Mesh(mk(), mat()); m.position.y = i * .01; m.renderOrder = 4; g.add(m); } return g; });
   const pSpike = pool(() => { const g = new T.Group(); g.add(new T.Mesh(new T.OctahedronGeometry(.09).scale(.7, .7, 3.2), new T.MeshBasicMaterial({ color: '#c9fbff', toneMapped: false })), new T.Mesh(new T.OctahedronGeometry(.16).scale(.7, .7, 2.6), new T.MeshBasicMaterial({ color: '#58d8ff', transparent: true, opacity: .35, depthWrite: false, toneMapped: false }))); return g; });
@@ -6861,7 +6864,7 @@ export async function createR3D(G) {
   const ghostMat = new T.MeshBasicMaterial({ color: '#c8ffe0', transparent: true, opacity: 0.6, depthWrite: false }), ghosts = {}; let ghostCur = null;
   function ghostFor(piece) { if (ghosts[piece] !== undefined) return ghosts[piece]; let g = null; try { const camp=piece==='bed'||piece==='fire'; g = buildStruct({ piece:camp?undefined:piece, type:camp?piece:'wall', x: 0, y: 0, ghost: true }, G); if (g) { g.traverse(m => { if (m.isMesh) { m.material = ghostMat; m.castShadow = false; m.receiveShadow = false; } else if (m.isLight) m.visible = false; }); g.visible = false; fx.add(g); } } catch (e) { g = null; } return ghosts[piece] = g || null; }
   const ghostBox = new T.Mesh(new T.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), bm('#5fe08a')); ghostBox.visible = false; fx.add(ghostBox);
-  const targetRing = new T.Mesh(G_RING, bm('#ff4a5a')); targetRing.visible = false; fx.add(targetRing);
+  const targetRing = new T.Mesh(G_RING, flatM('#ff4a5a')); targetRing.visible = false; fx.add(targetRing);
   // sparks, dust, fireflies and weather are points
   // One contiguous upload per frame for only the live particles.
   const PMAX = 900, pg = new T.BufferGeometry();
@@ -7021,7 +7024,7 @@ export async function createR3D(G) {
       return;
     }
     if(!echoFronts){
-      echoFronts=[0xffe7af,0xc9ecff].map(color=>new T.Mesh(G_RING,bm(color,true)));
+      echoFronts=[0xffe7af,0xc9ecff].map(color=>new T.Mesh(G_RING,flatM(color,true)));
       scene.add(...echoFronts);
     }
     const yaw=shot.face;
@@ -9357,7 +9360,9 @@ export async function createR3D(G) {
     pU.uScale.value = R.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
     if(echoFronts?.[0].visible||echoFronts?.[1].visible||storyCamera?.id==='cine-counter')showEcho(storyCamera);
     effects(dt, t, nightK);
-    guidance.draw(t, G.started && !G.windowLanding && storyCamera?.id!=='birch-wrist' && !G.birchSignal && !(chapter?.household?.slack&&chapter.household.escape==='outside'&&!chapter.away) && !inspect && !G.indoor && !G.studio && G.route ? G.route() : null, G.P, H);
+    // A quest giver can stand inside the destination beam. Keep the route
+    // intact, but clear its world markers while framing a conversation.
+    guidance.draw(t, G.started && !speaker && !cutRequest && G.cinePage===-1 && !G.windowLanding && storyCamera?.id!=='birch-wrist' && !G.birchSignal && !(chapter?.household?.slack&&chapter.household.escape==='outside'&&!chapter.away) && !inspect && !G.indoor && !G.studio && G.route ? G.route() : null, G.P, H);
     applyLights(px,py,pz);
     if((tideFilm||mirrorFilm)&&G.boss){
       // Borrow a harbour light to rake across the scales as Jun points.

@@ -1,3 +1,4 @@
+import {lineSeconds} from './line-time.js';
 // Conversations: real back-and-forth with anyone in Aozora. The camp folk have hand-written dialogue trees with their own
 // stories, which open up as your bond grows (Friend, then Good Friend). Every stranger on the pavement can be stopped
 // too: each has a name, a job, a mood and a memory of you, and the talk branches on what you say. Replies carry a tone
@@ -54,11 +55,47 @@ export function initConvo(api) {
   };
   /* ---------- the sheet ---------- */
   function sheet() { if (el) return el; el = document.createElement('div'); el.id = 'cvSheet'; document.body.appendChild(el);
-    el.addEventListener('click', e => { const b = e.target.closest('[data-cv]'); if (!b) { if (e.target === el) close(); else if (typing) finishType(); return; } const k = b.dataset.cv; if (k === 'x') close(); else choose(+k); });
-    return el; }
+    let early = false;
+    el.addEventListener('pointerdown', () => { early = !!typing; });
+    el.addEventListener('keydown', e => {
+      if ((typing || e.repeat) && (e.code === 'Space' || e.code === 'Enter')) e.preventDefault();
+    });
+    el.addEventListener('click', e => {
+      if (typing || (early && e.detail)) return;
+      const b = e.target.closest('[data-cv]');
+      if (e.target === el || b?.dataset.cv === 'x') close();
+      else if (b) choose(+b.dataset.cv);
+    });
+    return el;
+  }
+  // Share the game's foreground clock. Leaving the app never spends a reply.
   let typing = null;
-  function finishType() { if (!typing) return; clearInterval(typing.iv); typing.el.textContent = typing.s; typing = null; if (el) el.querySelector('.cvOpts').classList.add('in'); }
-  function type(node, s) { finishType(); node.textContent = ''; let i = 0; typing = { el: node, s, iv: setInterval(() => { i += 2; node.textContent = s.slice(0, i); if (i % 6 === 0) api.blip && api.blip(); if (i >= s.length) finishType(); }, 22) }; }
+  function type(node, s) {
+    const end = cur.node === '__end';
+    const i = api.instant() ? s.length : 0;
+    typing = {node, s, i, end, left: Math.max(end ? 1.4 : 0, lineSeconds(s))};
+    node.textContent = s.slice(0,i);
+    el.querySelector('.cvOpts').inert = true;
+    el.querySelector('[data-cv="x"]').disabled = true;
+  }
+  function tick(dt) {
+    const t = typing;
+    if (!t || document.hidden) return;
+    const before = Math.floor(t.i);
+    t.i = Math.min(t.s.length, t.i + dt * 52);
+    if (Math.floor(t.i) !== before) {
+      t.node.textContent = t.s.slice(0,t.i);
+      if (Math.floor(t.i/6) !== Math.floor(before/6)) api.blip?.();
+    }
+    t.left -= dt;
+    if (t.left > 0 || t.i < t.s.length) return;
+    typing = null;
+    if (t.end) return close();
+    const opts = el.querySelector('.cvOpts');
+    opts.inert = false;
+    opts.classList.add('in');
+    el.querySelector('[data-cv="x"]').disabled = false;
+  }
   const chance = o => { const L = api.lvl(), md = api.mood(), b = cur.who ? pts() : 0; return Math.max(0.08, Math.min(0.95, (o.chk || 0.5) + L * 0.05 + (md === 3 ? 0.1 : md === 0 ? -0.12 : 0) + (b >= 30 ? 0.1 : b < 0 ? -0.1 : 0))); };
   const pts = () => api.bond ? api.bond.pts(cur.who) : 0;
   function render(said, res) {
@@ -74,7 +111,7 @@ export function initConvo(api) {
     type(el.querySelector('.cvThem p'), line);
   }
   function choose(i) {
-    const c = cur; if (!c || typing) { finishType(); return; } const o = c.opts && c.opts[i]; if (!o) return;
+    const c = cur; if (!c || typing) return; const o = c.opts && c.opts[i]; if (!o) return;
     const said = typeof o.l === 'function' ? o.l(c) : o.l; let go = o.go, res = null;
     if (o.once) c.f.f[o.once] = 1;
     if (o.chk) { const ok = Math.random() < chance(o); go = ok ? o.ok : o.no; res = [ok, ok ? '✓ Charm check passed' : '✗ Charm check failed']; api.skill('charm', ok ? 6 : 2); sfx(ok ? 'coin' : 'deny'); }
@@ -86,11 +123,11 @@ export function initConvo(api) {
     // Closing the reply, retyping it or reopening a save cannot grant it again.
     c.tree[go]?.give?.();
     save();
-    if (go === null || go === undefined) { const bye = o.end || (o.t === 'bye' ? pick(['See you.', 'Take care!', 'Bye now.', 'Later!']) : null); if (bye) { render0(said, bye); setTimeout(() => { if (cur === c) close(); }, 1400); } else close(); return; }
+    if (go === null || go === undefined) { const bye = o.end || (o.t === 'bye' ? pick(['See you.', 'Take care!', 'Bye now.', 'Later!']) : null); if (bye) { render0(said, bye); } else close(); return; }
     c.node = go; sfx('ui'); render(said, res);
   }
   function render0(said, line) { const c = cur; c.tree.__end = { s: line, o: [] }; c.node = '__end'; render(said); el.querySelector('.cvOpts').innerHTML = ''; }
-  function close() { if (el) el.classList.remove('open'); finishType(); if (cur) { if (cur.w) { cur.w.talk = 0; cur.w.pause = 0.8; } if (cur.who) cur.who.cutTalk = 0; } cur = null; }
+  function close() { if (el) el.classList.remove('open'); typing = null; if (cur) { if (cur.w) { cur.w.talk = 0; cur.w.pause = 0.8; } if (cur.who) cur.who.cutTalk = 0; } cur = null; }
   const isOpen = () => !!(el && el.classList.contains('open'));
   function start(c) { api.onOpen && api.onOpen(); sheet(); cur = c; c.f = mem(c.id); const first = !c.f.met; c.first = first; c.f.met = (c.f.met || 0) + 1; c.node = c.tree.start(c); el.classList.add('open'); render(); sfx('ui');
     if (!P.stats.cvTip) { P.stats.cvTip = 1; toast((tale() ? '' : '💬 ') + 'Pick what to say. Tones change how people feel about you, and "Charm" replies are checks you can fail.', 4200); } }
@@ -417,5 +454,5 @@ export function initConvo(api) {
   };
   // the camp trees share one menu: fill it in once, lazily, for the person in front of you
   for (const k of Object.keys(NAMED)) { const f = NAMED[k]; NAMED[k] = n => { const T = f(n), H = T._hub(); for (const id of ['first', 'hi', 'hub']) if (T[id] && !T[id].o) T[id].o = H; return T; }; }
-  return { open, openPed, close, isOpen, person, get on() { return cur && { id: cur.id, node: cur.node, opts: (cur.opts || []).map(o => (typeof o.l === 'function' ? o.l(cur) : o.l)) }; }, choose };
+  return { open, openPed, close, tick, isOpen, person, get on() { return cur && { id: cur.id, node: cur.node, opts: (cur.opts || []).map(o => (typeof o.l === 'function' ? o.l(cur) : o.l)) }; }, choose };
 }

@@ -18,7 +18,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       await p.selectOption('#storyStart',age===7?'child':age===12?'canon':'age'+age);
       await p.tap('#enter');
       if(age<=12){
-        await p.tap('#chronicle.in .ch-skip');
+        await require('./read-intro.cjs')(p);
         await p.waitForSelector('#chronicle',{state:'detached'});
         if(age===7)await p.waitForSelector('body.meadowHunt');
         else {

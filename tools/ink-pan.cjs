@@ -43,7 +43,7 @@ const assert=require('node:assert/strict');
     }
     await page.tap('.ch-back');
     await frame('elias');
-    await page.tap('.ch-skip');
+    await require('./read-intro.cjs')(page);
     await page.waitForSelector('#chronicle',{state:'detached'});
     await page.evaluate(async()=>{
       const {openIntro}=await import('./js/eclipse/intro.js');
@@ -72,7 +72,7 @@ const assert=require('node:assert/strict');
     assert.equal(await layers.count(),3);
     await page.tap('.ch-back');
     await frame('elias');
-    await page.tap('.ch-skip');
+    await require('./read-intro.cjs')(page);
     await page.waitForSelector('#chronicle',{state:'detached'});
     // The storm can also be read without a running world renderer.
     await page.evaluate(async()=>{
@@ -86,7 +86,7 @@ const assert=require('node:assert/strict');
     }
     await page.tap('.ch-back');
     await frame('fish');
-    await page.tap('.ch-skip');
+    await require('./read-intro.cjs')(page);
     await page.waitForSelector('#chronicle',{state:'detached'});
     // A synchronous projection failure must replace the new frame, not
     // the outgoing one, even if the canvas was the last child.

@@ -14,6 +14,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     await p.tap('#enter');
     await p.waitForSelector('#chronicle.read .projecting #gl');
     await p.waitForTimeout(450);
+    await p.waitForSelector('.ch-next[aria-disabled="false"]',{timeout:60000});
     const counts=await p.evaluate(async()=>{
       const R=__r3.R,frame=()=>R.info.render.frame,wait=()=>new Promise(resolve=>setTimeout(resolve,200));
       const start=frame();
@@ -40,7 +41,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     await p.setViewportSize({width:640,height:435});
     await p.waitForTimeout(500);
     if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/still.jpg'});
-    await p.tap('.ch-skip');
+    await require('./read-intro.cjs')(p);
     await p.waitForSelector('#chronicle',{state:'detached'});
     await p.waitForFunction(()=>window.__r3&&!__game.paused&&__game.G3.storm);
     assert.deepEqual(errors,[]);

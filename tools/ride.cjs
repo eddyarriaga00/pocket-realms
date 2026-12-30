@@ -321,7 +321,7 @@ const assert = require('node:assert/strict');
     await page.keyboard.press('b');
     assert.equal(await page.locator('#bag.open').count(), 0);
     if(process.argv.includes('--cliff')||process.argv.includes('--shore')||process.argv.includes('--evening')||process.argv.includes('--escape')||process.argv.includes('--hard-chase'))await page.evaluate(()=>{window.shot=__r3.render;__r3.render=()=>{}});
-    await page.tap('.ch-skip');
+    await require('./read-intro.cjs')(page);
     await page.waitForSelector('#chronicle',{state:'detached'});
     if(process.argv.includes('--hard-chase')){
       await page.waitForSelector('body.meadowHunt');

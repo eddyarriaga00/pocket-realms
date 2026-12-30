@@ -103,11 +103,17 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       assert.doesNotMatch(await p.innerText('#bondSheet'),/the trains|station|phone|first shift|drive/i);
       await p.tap('[data-b=x]');
       await visit('bram');await p.tap('[data-talk=convo]');
+      await p.evaluate(()=>{
+        for (const sel of ['.cvThem p','[data-cv="0"]','[data-cv="x"]','#cvSheet']) document.querySelector(sel).click();
+      });
+      for (const key of ['e','Escape','Space']) await p.keyboard.press(key);
+      assert(await p.locator('#cvSheet.open .cvOpts[inert]').count());
       await p.waitForSelector('#cvSheet .cvOpts.in');await check('#cvSheet.open .cvCard',width+'-bram');
       await p.tap('[data-cv=x]');
     }
     await visit('bram');await p.tap('[data-talk=convo]');
     await pick(/what about you/i);await pick(/family/i);await pick(/written/i);
+    await p.waitForSelector('#cvSheet.open .cvOpts.in');
     await p.tap('[data-cv=x]');
     const state=()=>p.evaluate(()=>[__game.P.inv.wood,__game.P.stats.cv.bram.f.bram1,__game.P.stats.bonds.bram.num]);
     assert.deepEqual(await state(),[14,1,1]);

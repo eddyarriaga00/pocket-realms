@@ -45,7 +45,7 @@ const base=process.env.BASE||'http://127.0.0.1:8203', shots=process.env.SHOTS;
           console.log(width,'meadow',scene);
           await page.tap('.ch-next');
           await page.evaluate(()=>dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true})));
-        }else await page.tap('.ch-skip');
+        }else await require('./read-intro.cjs')(page);
       }
       await page.waitForSelector('#chronicle',{state:'detached'});
       await page.waitForFunction(()=>__r3.heroReady()&&document.querySelector('#chapCard'));

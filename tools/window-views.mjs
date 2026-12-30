@@ -30,6 +30,18 @@ const bytes=fs.readFileSync(new URL('../models/eclipse/cottage.glb',import.meta.
 const {scene}=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'');
 const damage=cottageFall(scene,null),light=openCottageWindows(scene);
 scene.getObjectByName('SootSun').visible=false; // a later winter's decal
+// Meshes sharing a material must agree on vertex alpha, or three.js swaps
+// shader variants on every draw.
+const inks=new Map();
+scene.traverse(o=>{
+  if(!o.isMesh||!o.material.vertexColors)return;
+  const size=o.geometry.attributes.color?.itemSize||0;
+  assert.equal(inks.get(o.material)??size,size,'mixed vertex colours on '+o.material.name);
+  inks.set(o.material,size);
+});
+const rim=scene.getObjectByName('Keeper window frame').geometry.attributes.color;
+for(let i=0;i<rim.count;i++)
+  assert.deepEqual([rim.getX(i),rim.getY(i),rim.getZ(i),rim.getW(i)],[0,0,0,1],'trim keeps WebGL\'s default colour');
 scene.updateMatrixWorld(true);
 const shown=o=>{for(;o;o=o.parent)if(!o.visible)return false;return true};
 const ray=new T.Raycaster();ray.camera=new T.PerspectiveCamera();

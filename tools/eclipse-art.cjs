@@ -8,7 +8,9 @@ const assert=require('node:assert/strict');
     p.on('pageerror',e=>errors.push(e.message));
     p.on('request',r=>{if(r.url().includes('/icons/eclipse/'))requests.push(r.url());});
     p.setDefaultTimeout(10000);
-    await p.goto((process.argv[2]||'http://127.0.0.1:8175')+'/forest.html');
+    // The long traversal checks branches and artwork. Test the actual clock separately.
+   await p.route('**/js/line-time.js',r=>r.fulfill({contentType:'text/javascript',body:'export const lineSeconds=()=>0'}));
+   await p.goto((process.argv[2]||'http://127.0.0.1:8175')+'/forest.html');
     const ready=()=>p.waitForSelector('canvas[data-picture]');
     await ready();
     assert.equal(requests.length,1);

@@ -6,6 +6,7 @@ import {forestScene,sceneDialog} from '../js/eclipse/forest.js';
 import {CHILD} from '../js/eclipse/childhood.js';
 import {DEEDS,shoreDeeds} from '../js/eclipse/deeds.js';
 import {passage} from '../js/eclipse/passage.js';
+import {fakeFrames,read} from './read-time.mjs';
 
 let dialog=null;
 function node(){
@@ -27,12 +28,12 @@ globalThis.document={hidden:false,body:{...node(),append:x=>dialog=x},createElem
 globalThis.window=globalThis;
 globalThis.Image=function(){return node()};
 globalThis.matchMedia=()=>({matches:false,addEventListener(){}});
-globalThis.requestAnimationFrame=()=>0;
+fakeFrames();
 globalThis.cancelAnimationFrame=()=>{};
 
 const buttons=()=>dialog.querySelector('footer').kids;
 const labels=()=>buttons().map(b=>b.textContent);
-const press=label=>{const b=buttons().find(b=>b.textContent===label);assert.ok(b,label+' in '+labels());b.onclick({stopPropagation(){}})};
+const press=label=>{const b=buttons().find(b=>b.textContent===label);assert.ok(b,label+' in '+labels());read();b.onclick({stopPropagation(){}})};
 
 const game=readFileSync(new URL('../js/game.js',import.meta.url),'utf8');
 const shipped=name=>{const i=game.indexOf('function '+name+'(');assert.ok(i>=0,name);return game.slice(i,game.indexOf('\n}',i)+2)};
@@ -89,7 +90,8 @@ let stopped=0;const held={key:'Enter',repeat:true,preventDefault(){stopped++},st
 dialog.onkeydown(held);assert.equal(stopped,1);
 const [down,guard]=['pointerdown','click'].map(type=>dialog.listeners.find(l=>l.type===type&&l.capture===true).fn);
 const click=()=>{let blocked=false;guard({isTrusted:true,detail:1,preventDefault(){blocked=true},stopImmediatePropagation(){}});return blocked};
-assert.equal(click(),true);down();assert.equal(click(),false);
+assert.equal(click(),true);down();read();assert.equal(click(),true,"a press begun while speaking stays blocked");
+down();assert.equal(click(),false);
 dialog.close();
 
 // Pressing a thread option commits it immediately. The following shot

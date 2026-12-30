@@ -1,6 +1,7 @@
 // Disposable pre-claim slots. Stage the NPC approach only. Use real dialogue,
 // save, turn-in and reload paths. No network account or personal saves.
 const {webkit}=require('playwright');
+const readTalk=require('./read-talk.cjs');
 const assert=require('node:assert/strict');
 const lessons=[
   ['ilsa',40,{cooked:2}],['bram',50,{wood:6,hide:2}],
@@ -55,8 +56,8 @@ const lessons=[
       await start();await visit();
       assert.deepEqual(await p.evaluate(()=>__game.cineS),{q:id,st:'ready'});
       if(i%2)await p.tap('#cineTap');
-      await p.tap('#cineSkip');
-      // Skipping can reveal choices. Returning one page must hide them
+      await readTalk(p);
+      // Reading every line reveals choices. Back must hide them
       // and stop the previous press from confirming a reward.
       if(await p.isVisible('#cinePrev')){
         await p.tap('#cinePrev');
@@ -64,11 +65,8 @@ const lessons=[
         const width=p.viewportSize().width;
         if(width===435)await p.touchscreen.tap(218,300);
         else await p.tap('#cineTap');
-        await p.waitForFunction(()=>{
-          const [at,total]=document.querySelector('#cineCount').textContent.split('/').map(Number);
-          return at===total;
-        });
-        await p.tap('#cineSkip');
+        assert.equal(await p.isVisible('#talkBtns'),false);
+        await readTalk(p);
       }
       assert.equal(await p.isVisible('body.registerTalk #talkBtns'),true);
       const before=await snapshot();
@@ -87,7 +85,8 @@ const lessons=[
       await action.tap();
       const claimed=await snapshot();
       assert.deepEqual([claimed.lvl,claimed.xp],[4,before.xp+Math.round(xp*rate)-105]);
-      assert.equal(await p.textContent('#cineSkip'),'Close');
+      assert.equal(await p.isVisible('#cineSkip'),false);
+      assert.equal(await p.isVisible('#talkBtns'),false);
       await p.reload();await start();
       if(id==='s7')await p.waitForSelector('#quest:has-text("First term complete")');
       const after=await snapshot();

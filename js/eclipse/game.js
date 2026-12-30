@@ -1,3 +1,4 @@
+import {lineSeconds} from '../line-time.js';
 import {eclipseMark} from './private-system.js';
 import {scenes,inquiries} from './script.js';
 import {gallery,sceneArt} from './gallery.js';
@@ -41,6 +42,34 @@ try{
 function save(){
   try{localStorage.setItem(key,JSON.stringify(data));}catch{volatile=true;}
 }
+// The standalone reader has its own navigation, outside the game clock.
+let reading=0, since, unlock;
+function scheduleReading(){
+  clearTimeout(unlock);
+  if(since!=null)reading-=performance.now()-since;
+  since=null;
+  if(reading<=0){
+    panel.inert=false;
+    document.removeEventListener('visibilitychange',scheduleReading);
+  }else if(!document.hidden&&!$('#history').open){
+    since=performance.now();
+    unlock=setTimeout(scheduleReading,Math.ceil(reading));
+  }
+}
+function readLine(words){
+  since=null;
+  reading=lineSeconds(words)*1000;
+  panel.inert=reading>0;
+  if(reading)document.addEventListener('visibilitychange',scheduleReading);
+  scheduleReading();
+}
+$('#history').addEventListener('close',scheduleReading);
+panel.addEventListener('click',e=>{
+  if(panel.inert){e.preventDefault();e.stopImmediatePropagation();}
+},true);
+panel.addEventListener('keydown',e=>{
+  if(e.repeat&&(e.key==='Enter'||e.key===' '))e.preventDefault();
+});
 function action(label,perform,style=''){
   const button=document.createElement('button');
   button.textContent=label;
@@ -61,7 +90,7 @@ function show(kind,location,stamp,title,speaker,words,progress=0){
   $('#time').textContent=stamp;
   $('#recap').hidden=!story;
   $('#recap').textContent=story?'Read back · '+(s.scene+1)+' / '+scenes.length:'';
-  $('#recap').onclick=readBack;
+  $('#recap').onclick=()=>{readBack();scheduleReading()};
   $('h1').textContent=title;
   $('strong').textContent=speaker;
   $('p').textContent=words;
@@ -75,6 +104,7 @@ function show(kind,location,stamp,title,speaker,words,progress=0){
   }
   $('#progress').style.setProperty('--pct',progress+'%');
   panel.replaceChildren();
+  readLine(kind==='story'?words:'');
   $('footer').textContent=volatile?'Temporary session · progress may not save':s?
     (s.scene<3?[s.mode,'Prologue']:[s.mode,'Age '+s.age,s.awake?'Eclipse · Lv '+s.level:'Dormant',s.herbs+' herbs']).join('  ·  '):'Story preview  /  Separate from campaign saves';
   const article=$('article');
@@ -276,9 +306,6 @@ function play(){
     const [voice,line]=typeof beat==='function'?beat(s.flags):beat;
     frame(voice,line,'story',s.scene===5&&s.awake?'slash':chapter.art);
     action(s.scene===scenes.length-1&&s.beat===chapter.beats.length-1?'Finish preview':'Continue',next,'primary');
-    if(s.scene<3)action('Skip history · start at 12',()=>{
-      s.scene=3;s.beat=0;save();play();
-    });
   }
   const at=s.scene+'.'+s.beat;
   const topics=inquiries[at];

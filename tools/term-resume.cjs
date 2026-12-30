@@ -1,5 +1,6 @@
 // Interrupted first-term saves, in disposable mobile WebKit contexts.
 const {webkit}=require('playwright');
+const readTalk=require('./read-talk.cjs');
 const assert=require('node:assert/strict');
 const watch=require('./insert-helper.cjs');
 (async()=>{
@@ -61,7 +62,7 @@ const watch=require('./insert-helper.cjs');
    const story=()=>p.evaluate(()=>__game.P.stats.lostForest);
    const visit=async key=>{
      await p.evaluate(key=>termProbe.visit(key),key);
-     await p.tap('#cineSkip');
+     await readTalk(p);
    };
    const accept=()=>p.tap('#talkBtns [data-talk=accept]');
    await p.goto((process.env.BASE||'http://127.0.0.1:8203')+'/play.html');
@@ -87,7 +88,7 @@ const watch=require('./insert-helper.cjs');
      await p.evaluate(()=>termProbe.hunt(1));
      assert.deepEqual(await read(),[q,'ready',3,base]);
      await visit('ilsa');await p.tap('#talkBtns [data-talk=done]');
-     await p.tap('#cineSkip');await reload();
+     await readTalk(p);await p.tap('[data-talk=bye]');await reload();
      assert.equal((await read())[0],q==='s1'?'s2':'s6');
    }else if(id==='pin'||id==='ink'||id==='witness'){
      const [q,n,match]={pin:['s2','bram',/brass key/i],ink:['s3','pell',/ridge rises/],witness:['s7','nettle',/groove/i]}[id];
@@ -122,7 +123,7 @@ const watch=require('./insert-helper.cjs');
      assert.equal((await story()).signature,undefined);
      assert.deepEqual(await p.evaluate(()=>[__game.P.inv.iron,__game.P.inv.stone,__game.P.xp]),before);
      const sign=id==='moon'?'moon':'name';
-     await visit('bram');await p.tap('#talkBtns [data-sign='+sign+']');await p.tap('#cineSkip');
+     await visit('bram');await p.tap('#talkBtns [data-sign='+sign+']');await readTalk(p);
      await reload();assert.equal((await story()).signature,sign);
      await visit('nettle');await accept();
      await watch(p,0,id==='moon'?/crescent/:/your own hand/);

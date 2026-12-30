@@ -37,12 +37,19 @@ hour+=4;tx.tick(1);assert.equal(tx.meet,null);assert.equal(mark,null);
 for(let i=0;i<30;i++)tx.act('topic:song');
 assert.equal(P.stats.texts.th.ilsa.length,48);
 let click;
-const sheet={classList:{add:noop,remove:noop,contains:()=>true},addEventListener:(_,fn)=>click=fn};
+const actions = {};
+const sheet={querySelector:()=>actions,classList:{add:noop,remove:noop,contains:()=>true},addEventListener:(_,fn)=>click=fn};
 globalThis.document={createElement:()=>sheet,body:{appendChild:noop}};
 const bond=initBonds(api);bond.open(n);
 for(const b of ['tip','story','music','train','dream','watch']) {
   click({target:{closest:()=>({dataset:{b}})}});
   assert(!sheet.innerHTML.includes('undefined'));
+  const count=P.stats.bonds.ilsa.n;
+  click({target:{closest:()=>({dataset:{b}})}});
+  assert.equal(P.stats.bonds.ilsa.n,count);
+  assert.equal(actions.inert,true);
+  document.hidden=true;bond.tick(90);assert.equal(actions.inert,true);
+  document.hidden=false;bond.tick(90);assert.equal(actions.inert,false);
 }
 assert.equal(xp,22);assert.equal(energy,-8);assert.equal(fun,32);
 assert.equal(P.stats.bonds.ilsa.n,6);
