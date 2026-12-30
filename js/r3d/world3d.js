@@ -4040,6 +4040,71 @@ export async function createR3D(G) {
     return {actor,gate,site:woodSites[id],here:false,clock:0,run:0,
       gesture:{work:gate?'firstToll':'greet',beat:0}};
   });
+  // Small landmarks let the player recognize a roadside encounter at a distance.
+  // Build once on approach. All the timber, brass and glass share one draw.
+  const roadProps=new Map();
+  function roadProp(id){
+    const bits=[],wood='#6c3d25',iron='#332535',gold='#c58941';
+    function put(g,col,x,y,z){
+      const c=new T.Color(col),a=new Float32Array(g.attributes.position.count*3);
+      for(let i=0;i<a.length;i+=3)c.toArray(a,i);
+      g.setAttribute('color',new T.BufferAttribute(a,3));
+      bits.push(g.translate(x,y,z));
+    }
+    const box=(w,h,d,...args)=>put(new T.BoxGeometry(w,h,d),...args);
+    const round=(a,b,h,...args)=>put(new T.CylinderGeometry(a,b,h,8),...args);
+    if(id==='lantern'){
+      box(.083,1.86,.083,wood,0,.84,0);
+      box(.54,.064,.078,wood,-.16,1.67,0);
+      box(.10,.15,.10,gold,0,1.63,0);
+      round(.02,.02,.17,iron,-.31,1.56,0);
+      round(.046,.21,.14,iron,-.31,1.43,0);
+      round(.177,.177,.032,gold,-.31,1.36,0);
+      round(.16,.13,.09,iron,-.31,1.02,0);
+      for(const a of [-.093,.093])for(const b of [-.093,.093])box(.022,.32,.022,iron,-.31+a,1.2,b);
+    }else if(id==='snare'){
+      box(.075,1.31,.08,wood,0,.58,0);
+      box(.53,.057,.07,wood,-.12,1.09,0);
+      for(const x of [-.29,-.035]){
+        round(.021,.021,.28,gold,x,.96,0);
+        put(new T.TorusGeometry(.16,.014,5,18).scale(.78,1.38,1),x<-.1?'#d4bb88':'#ada79b',x,.615,.04);
+      }
+      box(.098,.12,.10,'#a53829',0,1.09,0);
+    }else{
+      box(.66,.51,.43,wood,0,.205,0);
+      for(const y of [.08,.4])box(.68,.051,.46,iron,0,y,0);
+      box(.75,.075,.52,'#945739',0,.49,0);
+      box(.42,.019,.55,'#7a203d',0,.538,0);
+      for(const x of [-.22,0,.22]){
+        const z=x ? .04 : -.06;
+        round(.069,.086,.20,x?'#316866':'#9f4026',x,.645,z);
+        round(.088,.088,.063,'#efd5a0',x,.64,z);
+        round(.032,.07,.052,gold,x,.77,z);
+        round(.032,.032,.06,wood,x,.82,z);
+      }
+    }
+    const prop=new T.Mesh(mergeGeo(bits),new T.MeshLambertMaterial({vertexColors:true}));
+    if(id==='lantern'){
+      const light=new T.Mesh(new T.CylinderGeometry(.124,.124,.29,8),new T.MeshBasicMaterial({color:'#ffdc88'}));
+      light.position.set(-.31,1.205,0);prop.add(light);
+    }
+    scene.add(prop);roadProps.set(id,prop);
+    return prop;
+  }
+  function drawRoadFolk(dt){
+    for(const prop of roadProps.values())prop.visible=false;
+    if(G.cut||G.cine||G.indoor)return;
+    for(const v of G.villains){
+      const here=G.visitPanel?.dataset.villain===v.id;
+      if(!v.fighting)person(v.ref,v.costume??=look3(v.look,{sword:false,modern:1,...v.garb}),v.x,v.y,v.yaw,dt,
+        {listening:v.near,talk:here&&!G.gentle});
+      if(v.mended&&v.id==='snare')continue;
+      const prop=roadProps.get(v.id)||roadProp(v.id);
+      const x=v.x/TS+.8,z=v.y/TS-.18;
+      prop.position.set(x,gy(x*TS,z*TS),z);prop.visible=true;
+      if(v.id==='lantern')prop.children[0].material.color.setHex(v.mended?0xffdc88:0x8bdaea);
+    }
+  }
   function woodTraffic(f,px,pz,dt){
     if(G.streetPaused)dt=0;
     for(const a of thieves){
@@ -6471,12 +6536,13 @@ export async function createR3D(G) {
       person(o,look3(o.look,{sword:false,modern:1,shirt:'#2a3f6e',cap:'#1c2440',boots:'#16181f',legs:'#1f2a44',coat:'#2a3f6e',trim:'#e8eef8'}),o.x,o.y,talking?Math.atan2(dx,dy):null,dt,{talk:talking});
     }
     if (classicWorld) for (const c of G.cops || []) person(c, look3(c.look, { sword: false, avatar: 1 + c.name.length % 6, face: c.name.length % 5, modern: 1, shirt: '#2a3f6e', cap: '#1c2440', boots: '#16181f', legs: '#1f2a44', coat: '#2a3f6e', trim: '#e8eef8' }), c.x, c.y, null, dt, { talk: c.zap > 0 }); // officers in navy with peaked caps
-    for (const h of G.thugs || []) { const k = h.i || 0, c = person(h.ref, look3(h.look, { sword: false, avatar: 1 + k % 6, arms: true, face: k % 5, modern: 1 + k % 3, shirt: h.shirt, coat: h.shirt, trim: '#ff4f7b', legs: '#2a2c36', boots: '#16181f', cap: k % 2 ? '#ff4f7b' : null }), h.x, h.y, h.down ? null : h.yaw, dt, { down: h.down, stance: h.stag ? 'stag' : h.wind ? 'wind' : h.guard ? 'guard' : null, always: !h.down, snap: 14, talk: !!(h.ref && h.ref.cutTalk) }); // the Crimson Fang: dark jackets, pink trim
+    for (const h of G.thugs || []) { const k = h.i || 0, c = person(h.ref, look3(h.look, { sword: false, avatar: 1 + k % 6, arms: true, face: k % 5, modern: 1 + k % 3, shirt: h.shirt, coat: h.shirt, trim: '#ff4f7b', legs: '#2a2c36', boots: '#16181f', cap: k % 2 ? '#ff4f7b' : null, ...h.garb }), h.x, h.y, h.down ? null : h.yaw, dt, { down: h.down, stance: h.stag ? 'stag' : h.wind ? 'wind' : h.guard ? 'guard' : null, always: !h.down, snap: 14, talk: !!(h.ref && h.ref.cutTalk) }); // the Crimson Fang: dark jackets, pink trim
       // Downed actors remain in the simulation when their rig is culled.
       // Only skip this actor so the rest of the scene and cleanup still run.
       if (!c) continue;
       if (c.ch.setWep) c.ch.setWep(h.wep); if (h.big) c.ch.root.scale.setScalar(PS * 1.18); if (h.atkT > (c.atk || 0) + 0.05) { if (h.wep === 'fist') punch(c.ch, c.blow = (c.blow || 0) + 1); else swing(c.ch, 0.36, 1); } c.atk = h.atkT || 0;
       if (h.hit > (c.hitWas || 0) + .03 && !h.down) flinch(c.ch); c.hitWas = h.hit || 0; }
+    drawRoadFolk(dt);
     fightMarks(t);
     for (const x of G.extras || []) { const k = (x.look.hair || '').length; person(x, look3(x.look, { sword: false, avatar: 1 + k % 6, face: k % 5, modern: 1 + k % 4, shirt: W_TEE[k % W_TEE.length], boots: '#f0f0f4' }), x.x, x.y, null, dt, { idleYaw: Math.atan2(G.P.x - x.x, G.P.y - x.y), talk: x.wave, snap: 5 }); } // taxi fares waving at the kerb
     konClerk(dt); subFolk(dt); roomFolk(dt); if (classicWorld) rescueDraw(dt, G.time);

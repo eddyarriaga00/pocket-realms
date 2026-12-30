@@ -4,6 +4,7 @@ import {miniTerrain} from './eclipse/mini-terrain.js';
 import {compassNeedle,radius as compassRadius} from './eclipse/compass.js';
 import * as errands from './eclipse/road-stories.js';
 import {readStory,storyPages} from './eclipse/road-reader.js';
+import * as rogues from './eclipse/villains.js';
 import {outpostDesk} from './eclipse/kiln-rooms.js';
 import {createHunterWatch,wildMonster,HUNTERS} from './eclipse/night-watch.js';
 import {settleOutpost} from './eclipse/cinderfall.js';
@@ -4198,6 +4199,83 @@ function beginErrand(a,reply){
     },end);
   }catch(e){end();throw e}
 }
+// Named people on the forest road. They never start anything.
+function rogueHands(){
+  const f=P.stats.lostForest;
+  return !classic&&FLOOR===1&&rogues.eligible(f)&&!paused&&!traveling&&!G3.indoor&&!P.dead&&!P.car&&!P.riding&&!P.pk&&!(P.jz>0)&&!P.swim&&!P.board&&
+    !fishing&&!boss&&!run&&!raid&&!trial&&!duel&&!rivals.fighting&&!fieldEventActive(f)&&!HUNT?.onRoad()&&!sceneHandsBusy();
+}
+function rogueOffer(){
+  if(BRAWL.gang||classic||FLOOR!==1)return;
+  const f=P.stats.lostForest,v=rogues.nearby(f,P.x/T,P.y/T);
+  if(v&&rogueHands())return {k:rogues.record(f,v.id)?'Talk':'Face',sub:v.name,villain:v.id};
+}
+function rogueReward(result){
+  const notes=[];
+  if(result.cost){P.inv[result.cost[0]]-=result.cost[1];renderInv()}
+  if(result.gift){
+    const [item,n]=result.gift;
+    give(item,n,P.x,P.y-14,true);
+    notes.push('+'+(item==='coin'?tradeMoney(n):n+' '+ITEM_NAMES[item]));
+  }
+  if(result.xp){gainXP(result.xp);notes.push(result.xp+' XP')}
+  if(result.rep>0){addRep(result.rep);notes.push('+'+result.rep+' standing')}
+  else if(result.rep){P.stats.rep=Math.max(0,(P.stats.rep||0)+result.rep);notes.push(result.rep+' standing')}
+  return notes.join(' · ');
+}
+function confront(id){
+  const f=P.stats.lostForest,v=rogues.byId(id);
+  if(saveSuspended||keeperOpen||BRAWL.gang||!rogueHands()||rogues.nearby(f,P.x/T,P.y/T)!==v)return;
+  const s=rogues.scene(f,id,clock.day);
+  if(!s)return;
+  P.angle=Math.atan2(v.z*T-P.y,v.x*T-P.x);P.face=faceAngle(P.angle);
+  releaseControls();keeperOpen=true;paused=true;sfx('page');
+  let challenge=false;
+  const commit=key=>{
+    if(saveSuspended||!keeperOpen||f!==P.stats.lostForest||P.dead||FLOOR!==1)return;
+    const result=rogues.choose(f,id,key,clock.day,P.inv,P.stats.rep);
+    if(!result)return;
+    challenge=!!result.fight;
+    const reward=result.short?'Needs '+(result.short[0]==='coin'?tradeMoney(result.short[1]):result.short[1]+' '+ITEM_NAMES[result.short[0]]):rogueReward(result);
+    if(!result.short&&!result.fight){sfx('cord');save(true)}
+    return {next:{done:true},reply:result.reply,reward,heading:result.fight?v.name+' · Leave the area to retreat':v.name};
+  };
+  try{
+    readStory({title:v.title,villain:id},s,commit,()=>{},()=>{
+      keeperOpen=false;releaseControls();paused=overlayOpen();resetTiming();
+      useMoreT=0;
+      if(challenge&&f===P.stats.lostForest&&!P.dead&&!saveSuspended)BRAWL.villain(v.x*T,v.z*T,v);
+      renderUsePrompt();renderJournal();
+    });
+  }catch(e){keeperOpen=false;paused=overlayOpen();throw e}
+}
+function rogueDefeated(id){
+  const f=P.stats.lostForest,result=rogues.win(f,id,clock.day);
+  if(!result)return;
+  const reward=rogueReward(result);
+  jlog(rogues.byId(id).name+' · '+result.reply,'ok');
+  toast(result.reply+'\n'+reward,6000);sfx('quest');save(true);
+}
+const rogueFolk=rogues.villains.map(v=>({
+  ref:{name:v.name,woodRole:v.role},id:v.id,look:v.look,garb:v.garb,
+  x:v.x*T,y:v.z*T,yaw:v.yaw,rest:v.yaw
+}));
+const visibleRogues=[];
+function rogueView(){
+  const f=P.stats.lostForest;
+  visibleRogues.length=0;
+  if(classic||FLOOR!==1||!rogues.eligible(f))return visibleRogues;
+  for(const a of rogueFolk){
+    const dx=P.x-a.x,dy=P.y-a.y,d2=dx*dx+dy*dy;
+    if(d2>900*T*T||!rogues.present(f,a.id))continue;
+    a.near=d2<25*T*T;
+    a.mended=rogues.record(f,a.id)?.end==='mended';
+    a.fighting=BRAWL.gang?.villain===a.id;
+    a.yaw=a.near?Math.atan2(dx,dy):a.rest;
+    visibleRogues.push(a);
+  }
+  return visibleRogues;
+}
 function nearbyLamp(){
   const f=P.stats.lostForest;
   if(!f?.away||!inClearing(f))return;
@@ -4412,6 +4490,7 @@ function useAction() {
     // Crouched beside your own companion, Care keeps the main button.
     if(stop){const friend=P.stance&&petAction();return useOk(friend)?friend:stop} }
   { const find=hollowOffer();if(useOk(find))return find; }
+  { const rogue=rogueOffer();if(useOk(rogue))return rogue; }
   if(chapter?.campaign&&!useSkip){const chat=chatNeighbor();if(chat)return chat}
   const roaming=exploringEclipse(), tale=G3.eclipseTerrain;
   if(!tale){ const cb = !boss && !P.car && CAB.nearCab(); if (cb) { const _a = { k: 'Get in', cb, sub: 'Your Aozora Cab' }; if (useOk(_a)) return _a; } }
@@ -4607,6 +4686,7 @@ function use(a0) {
   }
   if(a.west){openWestWatch(a.west);return}
   if(a.roadStory){beginErrand(a);return}
+  if(a.villain){confront(a.villain);return}
   if(a.chatWith){if(chatNeighbor()?.chatWith===a.chatWith)chatWith(a.chatWith);return}
   if(a.bout){
     if(!rivals.fighting&&!['blade','twin','fist'].includes(wepId())){
@@ -5842,7 +5922,7 @@ function raidSpawn(list) {
   for (const [kind, k] of list) for (let j = 0; j < k; j++) { const a = a0 + (i++) * 0.35, d = rand(120, 150), x = c.x + Math.cos(a) * d, y = c.y + 20 + Math.sin(a) * d * 0.8; if (solidTile(world.tileAt(x, y)) || warded({x,y})) continue; const e = mkEnemy(kind, x, y, true); e.raid = true; e.fade = kind === 'shade' ? 0 : 1; enemies.push(e); burst(x, y - 6, '#ff6b7a', 8, 30, 0.5, -20); }
 }
 function startRaid() {
-  if (raid || boss || trial || clock.hollowAt || !started || westAssignment() || world.town?.timber&&vigilEntry()) return;
+  if (raid || boss || trial || BRAWL.gang?.villain || clock.hollowAt || !started || westAssignment() || world.town?.timber&&vigilEntry()) return;
   if(watchField()){
     if(watchReady())openRoadWatch(watch.pickPost(P.stats.lostForest,world.sites,P),false,true);
     return;
@@ -11830,7 +11910,7 @@ function useLabel(a) {
   if(a.aisle)return [a.k,a.sub,'door'];
   if(a.west||a.alarm)return [a.k,a.sub,'bell'];
   if(a.winter)return [a.k,a.sub,a.sub.startsWith('Ring')?'bell':'hand'];
-  if(a.roadStory)return [a.k,a.sub,'book'];
+  if(a.roadStory||a.villain)return [a.k,a.sub,'book'];
   if(a.chatWith)return [a.k,a.sub,'talk'];
   if(a.bout)return [a.k,a.sub,'sword'];
   if(a.lampId)return [a.k,a.sub,a.k==='Recall'?'book':'flame'];
@@ -12429,6 +12509,7 @@ SHIFT = initShift({ P, sfx, toast, save, gainXP, life: () => LIFE, skill: (k, n)
 SK = initSkills({ P, sfx, toast, float, save, gainXP, life: () => LIFE, day: () => clock.day, onOpen: () => { closePhone(); closeTalk(); LIFE.close(); ROOM.close(); } });
 $('#moodChip').addEventListener('click', e => { e.stopPropagation(); if (!started || inTale()) return; LIFE.openNeeds(); });
 const BRAWL = initBrawl({ P, T, warded, sfx, toast, float, burst, shake, stop, save, banner, gainXP, give, hurt: (n,x,y) => hurt(n,x,y,'Street fight'), damage, move, dist, rings: () => rings, slashes: () => slashes, enemies: () => enemies,
+  onVillain: id => rogueDefeated(id), villainHold: () => sceneHandsBusy() || !!G3.indoor || rivals.fighting, villainLive: () => FLOOR === 1 && rogues.eligible(P.stats.lostForest),
   day: () => clock.day, towns: () => (FLOOR === 1 && world.town && world.town.hamlets) || NOTOWNS, onBounty: q => { const m = markOf(); if (m && m.bounty === q.i) setMark(null); },
   city: () => FLOOR === 1 && world.town && world.town.city, floor: () => FLOOR, lvl: () => P.lvl, night: () => !!clock.night, inCity: (x, y) => inCityPx(x, y, -2),
   busy: () => !!(P.dead || boss || raid || trial || duel || rift || KON.inside || SUB.inside || HOME.inside || ROOM.inside || HEIST.run || WANTED.stars >= 2 || !started),
@@ -17392,6 +17473,14 @@ const G3 = {
       }
     }
     const visit=this.visitPanel;
+    if(visit?.id==='roadReader'&&visit.dataset.villain){
+      const v=rogues.byId(visit.dataset.villain);
+      if(!v)return null;
+      const yaw=Math.atan2(P.x/T-v.x,P.y/T-v.z);
+      // Frame the speaker from beside the player's shoulder, clear of the stall.
+      return {id:'road-'+v.id,at:{x:v.x,y:v.z},yaw:yaw+(Math.cos(yaw)>.2?-.79:.79),
+        pitch:.12,y:1.04,dist:innerWidth>gameHeight?3.22:2.77,gnd:true,snap:true};
+    }
     if(visit?.id==='roadReader')return errands.roadShot(visit,(performance.now()-visit.pageStart)/1000,innerWidth>gameHeight,this.gentle);
     if(visit&&!this.watchman&&!STUDIO&&!globalThis.__camOverride){
       const station=visit.station||keepers[visit.dataset.visitor];
@@ -18148,7 +18237,7 @@ const G3 = {
   get gate() { if(world.town?.timber&&(westAssignment()||vigilEntry()))return null; const g = gateAt(); return g && { x: g.x / T, y: g.y / T, hot: !!raid || !!rift || !!(boss && cityFloor()) }; }, get cruisers() { return WANTED.cars; }, get pd() { return pdT > 0 ? Math.min(1, pdT / 0.2, (PD_LEN - pdT) / 0.12 + 0.3) : 0; }, get teles() { return teles; }, get orbs() { return orbs; }, get parts() { return parts; }, get slashes() { return slashes; }, get rings() { return rings; }, get waves() { return waves; }, get flames() { return flames; }, get bolts() { return bolts; }, get tracers() { return tracers; }, get arrows() { return arrows; }, get stuck() { return stuck; }, get casting() { return P.castT > 0; }, get tells() { return tells; }, get spikes() { return spikes; }, get bow() { return wepId() === 'bow' && (P.bowT > 0 || P.aimT > 0) ? { draw: P.bowT > 0 ? Math.min(1, P.bowT / (WEP.bow.draw + 0.5)) * 0.55 + (P.bowT > WEP.bow.draw ? Math.min(0.45, (P.bowT - WEP.bow.draw) * 0.7) : 0) : 0 } : null; }, get extras() { return WORK.extras; }, get fauna() { return FAUNA.list; }, get cops() { return WANTED.cops; }, get race() { return RACE.state?.(); }, get tuneShop() { return FLOOR === 1 ? TUNE.where() : null; }, get washSpot() { return FLOOR === 1 ? WASH?.where() : null; }, get washJob() { return WASH?.job; }, get tuning() { return TUNE.open; }, get sight() { return SIGHT.k > 0.01 ? SIGHT : null; }, get drafts() { return FLOOR === 1 ? SHARDS.drafts() : []; }, get waypoints() { return FLOOR === 1 ? WP.all() : []; }, get ramps() { return FLOOR === 1 ? STUNT.all() : []; }, get chests() { return FLOOR === 1 ? CHESTS.all(P.x / T, P.y / T, 64) : []; }, get seelies() { return FLOOR === 1 ? CHESTS.seelies() : []; }, get chestOpen() { return P.stats.chestOpen; }, get ttOrbs() { return TTR.orbs(); }, get ttSites() { return FLOOR === 1 ? TTR.all() : []; }, rampRise: (x, y) => STUNT.rise(x, y), get warp() { return warpAt && time - warpAt < 1.4 ? time - warpAt : -1; }, get carSmoke() { const out = []; { const v = HEIST.van; if (v && v.hp < 60) out.push({ x: v.x + Math.sin(v.a) * 0.95, y: v.y + Math.cos(v.a) * 0.95, k: clamp((60 - v.hp) / 50, 0, 1), fire: v.down }); } const c = P.car; if (c && !c.loan && (c.hp ?? 100) < 55) out.push({ x: P.x / T + Math.sin(c.a) * 0.95, y: P.y / T + Math.cos(c.a) * 0.95, k: clamp((55 - c.hp) / 40, 0, 1), fire: c.hp < 10 });
     for (const w of wrecks) if (w.t > 0) out.push({ x: w.x / T, y: w.y / T, k: 1, fire: w.t > 30, wreck: Math.min(1, w.t / 12) }); return out; }, get photoPose() { return photoOn ? phPose : (LIFE.cooking || LIFE.eating) ? 'talk' : ''; }, get swim() { return !!P.swim; }, get fireworks() { const C = FLOOR === 1 && world.town && world.town.city; if (!C || !clock.night || clock.rain || indoor || clock.t < 0.66) return null; const x = (C.si + 0.5) * T, y = (C.sj + 0.5) * T; return Math.hypot(P.x - x, P.y - y) < 140 * T ? { x, y } : null; },
   fwSound: (k, x, z) => { const d = Math.hypot(x * T - P.x, z * T - P.y) / T; setTimeout(() => sfx(k === 'boom' ? (d < 58 ? 'fwBoom' : 'fwFar') : 'fwLaunch'), Math.min(2500, d * 22)); if (k === 'boom' && !(P.stats.fwSeen === clock.day)) { P.stats.fwSeen = clock.day; P.stats.fireworks = (P.stats.fireworks || 0) + 1; toast('Fireworks over Aozora! Drag the view upward to watch.', 3400); } }, get ice() { return ice; }, shardsNear: (x, y, r) => SHARDS.visible(x, y, r), auraOf: e => ELEM.aura(e), shieldOf: e => e.shield ? { el: e.shield.el, k: e.shield.hp / e.shield.max, f: e.shield.flash || 0 } : null, get stars() { return WANTED.stars; }, get impacts() { return impacts; }, get critters() { return critters; },
-  eVar, get thugs() { return BRAWL.view(); }, get workout() { return P.workout; }, get glider() { return GLD.on; }, get fishing(){return fishing;}, get board() { return SKATE.view?.(); }, get cut() { return !SET.reduceMotion && CUTS && CUTS.view(); }, get cinePage() { return cine ? (cine.margin ? 9 : cine.i) : -1; }, get fightMarks() { return BRAWL.marks(); }, get ribbons() { return ribbons; }, get ghosts() { return ghosts; }, get rooms() { return rooms; },
+  eVar, get thugs() { return BRAWL.view(); }, get villains() { return rogueView(); }, get workout() { return P.workout; }, get glider() { return GLD.on; }, get fishing(){return fishing;}, get board() { return SKATE.view?.(); }, get cut() { return !SET.reduceMotion && CUTS && CUTS.view(); }, get cinePage() { return cine ? (cine.margin ? 9 : cine.i) : -1; }, get fightMarks() { return BRAWL.marks(); }, get ribbons() { return ribbons; }, get ghosts() { return ghosts; }, get rooms() { return rooms; },
   get brothPage(){return cine?.q?.id==='s40'&&cine.st==='witness'&&cine.i>0},
   get tagPage(){return cine?.n.id==='sable'&&cine.q?.id==='s31'&&cine.st==='ready'&&!cine.margin&&cine.i>0},
   get junPage(){return cine?.n.id==='wren'&&cine.st==='ready'&&!cine.margin&&cine.i>0&&

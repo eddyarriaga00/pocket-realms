@@ -1,5 +1,6 @@
 import {houses,opinion,hearsThreat} from './standing.js';
 import {witnessedThreat} from './charters.js';
+import {complicit} from './villains.js';
 
 // Manners for people near the hero. All of it is transient: nothing is saved.
 // Distances are tiles and times are simulation seconds.
@@ -80,6 +81,7 @@ export function faceToward(m,target){
 export function familiarity(id,stats,day=1){
   const f=stats.lostForest,pets=stats.trailBonds;
   if(witnessedThreat(stats,id)||hearsThreat(stats,id,day))return -2;
+  if(['Reed cutter','Net mender','Kiln porter'].includes(id)&&complicit(f))return -1;
   if(id==='Reed cutter')return f?.cutterCrossed&&f.rescue!=='bridge'?2:pets?.deer?.known||pets?.dog?.signal?1:0;
   if(id==='Net mender')return pets?.cat?.returns?2:pets?.cat?.signal?1:0;
   if(id==='Kiln porter')return f?.meadow?.comb==='left'&&f.meadow.paid?2:0;

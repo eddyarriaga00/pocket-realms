@@ -27,9 +27,11 @@ export function storyPages(f,day,marker,canMark,esc){
 // All decisions are explicit. Back before a choice changes nothing. Closing
 // the reply, suspending Safari or reloading can never grant the reward again.
 export function readStory(offer,s,commit,pin,finish){
-  const q=storyById(offer.roadStory);
+  const q=offer.title?offer:storyById(offer.roadStory);
   const d=document.createElement('dialog');
-  d.id='roadReader';d.dataset.place=s.at;d.pageStart=performance.now();
+  d.id='roadReader';d.dataset.place=s.at;
+  if(offer.villain)d.dataset.villain=offer.villain;
+  d.pageStart=performance.now();
   d.setAttribute('aria-labelledby','roadName');
   d.setAttribute('aria-describedby','roadLine');
   d.innerHTML='<div class="roadWords"><small id="roadName"></small><strong></strong><p id="roadLine" aria-live="polite"></p></div><div class="roadAnswers"><p></p><section></section></div>';
@@ -59,7 +61,7 @@ export function readStory(offer,s,commit,pin,finish){
     const answer=commit(a.next);
     if(!answer){end();return}
     d.dataset.answered='yes';
-    speaker.textContent=answer.next.done?'Story complete':sites[s.at].name;
+    speaker.textContent=answer.heading??(answer.next.done?'Story complete':sites[s.at].name);
     line.textContent=answer.reply;
     d.querySelector('.roadWords').scrollTop=0;
     next.textContent=answer.next.done?answer.reward:answer.next.hint;
@@ -71,8 +73,8 @@ export function readStory(offer,s,commit,pin,finish){
     else if(answer.following)next.textContent+='  ·  Trail marked';
     focusStory(d,row.children);
   });
-  if(s.actions.length)button('Another time',end,true);
-  else button('Fold the note',end);
+  if(s.actions.length)button(s.back||'Another time',end,true);
+  else button(s.close||'Fold the note',end);
   d.addEventListener('cancel',e=>{e.preventDefault();end()});
   d.addEventListener('close',end,{once:true});
   d.onkeydown=e=>{e.stopPropagation();arrowChoice(e,row.children)};

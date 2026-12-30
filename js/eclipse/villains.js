@@ -1,0 +1,166 @@
+// Three people who prey on the Lost Forest road. Only the outcome of each is
+// saved, in lostForest.villains. A fight in progress is never written down.
+import {heroAge} from './growth.js';
+
+export const reach=1.9;
+export const fightAge=15;
+export const villains=[
+  {id:'snare',name:'Hob Tallis',x:444,z:240,yaw:-1.6,ty:'snare',role:'Trapper',title:'Wire under the leaves',
+    look:{hair:'ember',style:'short'},
+    garb:{shirt:'#4b4a2c',coat:'#4b4a2c',trim:'#b08a4a',legs:'#33281d',boots:'#241a12',scarf:'#8a5a2a',cap:'#2f2b1a',face:2,avatar:6},
+    meet:'“Sold a boy his own hound back yesterday. Charged him double. Forty more mon and I’m clear of my debt to the cook at Heron.”',
+    child:'“See that wire under the leaves? Keep your dog close. I owe forty mon and I get paid by the pelt.”',
+    rumor:'There’s a man laying wire east of the old logging road, between the bridge and the fallen cedar. Hob Tallis. Watch your ankles.',
+    reason:{label:'Pay his debt · 40 mon',cost:['coin',40],
+      reply:'“All forty? I’ll be damned.” The wire comes down. “Come by tomorrow. I’ll have something for you.”'},
+    report:'I tell him I’ll show the whole village where he hides his snares. He cuts them himself and takes the north path out.',
+    cut:{label:'Keep quiet · take 30 mon',coin:30,reply:'He drops coins in my palm. “Then you never saw me.” Something small cries further in.'},
+    fight:{label:'Cut his wire and face him',reply:'Hob wraps a strip of hide around his knuckles. “Your choice, then.”',
+      won:'Hob limps off the road without his wire. I roll it up with the pelts he left.',gift:['hide',4]},
+    taunt:'Should’ve walked on!',
+    mended:'“No wire. Check if you like.” He holds out a bundle. “These were dead before you paid me out. Better you have them.”',
+    thanks:['hide',3],
+    after:'“Mending fences for the orchard now. Pays worse. I sleep.”',
+    bargain:'“Partner. Trapping’s good since you stopped looking.”',
+    news:{mended:'Hob Tallis is mending orchard fences. Said a stranger bought him out of his debt.',
+      beaten:'No fresh wire on the south road since someone ran Hob Tallis off.',
+      reported:'Hob Tallis packed up the night the watch heard his name.',
+      bargain:'My neighbour’s cat came home with wire round a paw. Folk say you knew where Hob sets it.'}},
+  {id:'lantern',name:'Maren Sool',x:440.5,z:262,yaw:1.5,ty:'lamp',role:'Lamp bearer',title:'The wrong light',
+    look:{hair:'silver',style:'pony'},
+    garb:{shirt:'#2b2333',coat:'#2b2333',trim:'#c9a24b',legs:'#1d1824',boots:'#17131c',cape:'#3a2d48',face:4,avatar:3},
+    meet:'“The wardens left my husband to die in that ditch. Now I hang my lamp over it. By the time a traveller climbs out, I’m gone with their pack.”',
+    child:'“Mind the ditch, child. The light leads straight into it.” She watches the road. “Three lengths of wood would set it right.”',
+    rumor:'Somebody is showing a lamp where there’s no path, down the south road. Maren Sool, I think. Don’t follow it.',
+    reason:{label:'Set a true lamp · 3 wood',cost:['wood',3],
+      reply:'The lamp burns gold over the bend. “For him, then. Come back tomorrow. I’ll tell you how many made it through.”'},
+    report:'I tell her the next person I see will hear about the lamp. She stares a long while, smothers the flame and leaves.',
+    cut:{label:'Share the packs · 45 mon',coin:45,reply:'She counts out my share without looking up. The lamp stays where it is.'},
+    fight:{label:'Take the lamp from her',reply:'Maren reaches for her club. “You’re wardens, all of you!”',
+      won:'The lamp goes dark. Maren runs, leaving two red tonics beside her post.',gift:['tonic',2]},
+    taunt:'Where were you that night?',
+    mended:'“Three people passed last night. All stayed on the road.” She presses a vial into my hand. “He kept this for strangers.”',
+    thanks:['tonic',1],
+    after:'She trims the wick without looking round. “It burns true. I check.”',
+    bargain:'“You took your share. Keep walking.”',
+    news:{mended:'The lamp on the south bend burns where it ought to. Maren Sool tends it.',
+      beaten:'The false light’s gone from the south road. They say Maren Sool ran.',
+      reported:'Maren Sool left before the wardens came. The bend’s dark, but honest.',
+      bargain:'A carter broke an axle following that lamp. Funny how you walk past it and never say.'}},
+  {id:'quack',name:'Ansel Reave',x:437,z:213.5,yaw:1.6,ty:'quack',role:'Hawker',title:'Fever water',
+    look:{hair:'ink',style:'short'},
+    garb:{shirt:'#6b2440',coat:'#6b2440',trim:'#f0d27a',legs:'#2b2430',boots:'#1c151a',scarf:'#e6c25a',cap:'#44172a',face:6,avatar:5},
+    meet:'“Twelve mon a bottle. Yes, it’s stream water. When your little one’s burning up, you’ll pay twice that. Ask the last father who came through.”',
+    child:'“You saw me fill these at the stream? Keep quiet. Those families think it’ll cure a fever.”',
+    rumor:'A man in a plum coat sells fever water north of the stream. Ansel Reave. It smells like the stream, too.',
+    reason:{label:'Test his cure · 1 tonic',cost:['tonic',1],
+      reply:'I pour both on white cloth. Mine leaves a red stain. His leaves none. “Fine. Fine! I did learn one real remedy. Come tomorrow.”'},
+    report:'I copy his label so I can show it to someone at the infirmary. He packs his bottles before the ink is dry.',
+    cut:{label:'Vouch for him · 35 mon',coin:35,reply:'I nod along while he sells. He slides my cut under a bottle.'},
+    fight:{label:'Smash his stock',reply:'Ansel snatches up his walking cane. “That is a month of bottles!”',
+      won:'He flees without the strongbox. He’d saved the good gel for himself.',gift:['gel',5]},
+    taunt:'Philistine!',
+    mended:'“Proper willow bark. Don’t look so surprised.” He hands over two corked bottles. “No charge. Don’t tell anyone.”',
+    thanks:['tonic',2],
+    after:'“Three mon a cup, and it works. My old teacher would faint.”',
+    bargain:'“My endorser! Stand there and look recovered.”',
+    news:{mended:'Ansel Reave sells willow bark now. Real stuff. Somebody shamed him into it.',
+      beaten:'No more fever water up the road. Someone broke the lot.',
+      reported:'The infirmary put Ansel Reave’s label on their door. He hasn’t been back.',
+      bargain:'I bought Reave’s water because you nodded. My boy’s fever never shifted.'}}
+];
+export const byId=id=>villains.find(v=>v.id===id)||null;
+const ends=['mended','beaten','reported','bargain'],gone=['beaten','reported'];
+
+// Standard story journeys only, once the road is open to wander.
+export function eligible(f){
+  if(!f?.campaign||f.mode!==undefined&&f.mode!=='standard')return false;
+  if(f.done)return true;
+  return !!f.away&&(f.step??0)>=4&&!(f.child&&!f.child.done);
+}
+export function record(f,id){
+  const r=f?.villains?.[id];
+  return r&&typeof r==='object'&&ends.includes(r.end)?r:null;
+}
+export const present=(f,id)=>!gone.includes(record(f,id)?.end);
+export const standing=f=>eligible(f)?villains.filter(v=>present(f,v.id)):[];
+export function nearby(f,x,z){
+  if(!eligible(f))return null;
+  for(const v of villains)if((v.x-x)**2+(v.z-z)**2<=reach*reach&&present(f,v.id))return v;
+  return null;
+}
+function write(f,id,patch){
+  if(!f.villains||typeof f.villains!=='object'||Array.isArray(f.villains))f.villains={};
+  return f.villains[id]={...record(f,id),...patch};
+}
+export function scene(f,id,day){
+  const v=byId(id);
+  if(!v||!eligible(f))return null;
+  const r=record(f,id),grown=heroAge(f)>=fightAge;
+  const view=(line,actions=[],back='Walk away')=>({at:'villain',speaker:v.name,line,actions,back,close:'Move on'});
+  const fight={label:v.fight.label,next:'fight'};
+  const warning=id==='lantern'?'Threaten to report her':'Threaten to report him';
+  if(!r)return view(grown?v.meet:v.child,[
+    ...grown?[fight]:[],
+    {label:v.reason.label,next:'reason'},
+    {label:grown?warning:'Say you’ll tell a grown-up',next:'report'},
+    ...grown?[{label:v.cut.label,next:'cut'}]:[]
+  ]);
+  if(r.end==='mended'){
+    if(r.thanked)return view(v.after);
+    if(day<=r.day)return view('“Give me until tomorrow. I owe you something.”');
+    return view(v.mended,[{label:'Accept it',next:'thanks'}],'Not now');
+  }
+  if(r.end==='bargain')return view(v.bargain,[
+    ...grown?[fight]:[],
+    {label:'Return the money · '+v.cut.coin+' mon',next:'repay'}
+  ]);
+  return null;
+}
+// Returns what the hero pays and receives. Nothing is recorded if they can't pay.
+export function choose(f,id,key,day,inv={},standing=0){
+  const v=byId(id),s=scene(f,id,day);
+  if(!v||!s?.actions.some(a=>a.next===key))return null;
+  const short=([item,n])=>(inv[item]||0)<n;
+  switch(key){
+    case 'fight':return {fight:true,reply:v.fight.reply};
+    case 'reason':
+      if(short(v.reason.cost))return {short:v.reason.cost,reply:'I haven’t enough with me. I can come back.'};
+      write(f,id,{end:'mended',day});
+      return {cost:v.reason.cost,rep:10,xp:30,reply:v.reason.reply};
+    case 'report':
+      write(f,id,{end:'reported',day});
+      return {rep:4,xp:20,reply:v.report};
+    case 'cut':{
+      const lost=Math.min(8,Math.max(0,standing));
+      write(f,id,{end:'bargain',day,lost});
+      return {gift:['coin',v.cut.coin],rep:-lost,reply:v.cut.reply};
+    }
+    case 'repay':{
+      const cost=['coin',v.cut.coin];
+      if(short(cost))return {short:cost,reply:'I’ve already spent some. I’ll need the whole sum.'};
+      const lost=record(f,id).lost;
+      const rep=Number.isFinite(lost)?Math.max(0,Math.min(6,Math.floor(lost*.75))):0;
+      write(f,id,{end:'reported',day});
+      return {cost,rep,reply:'I set every coin down in plain sight. “Deal’s off.” By the time I turn round, the spot is being cleared.'};
+    }
+    case 'thanks':
+      write(f,id,{thanked:true});
+      return {gift:v.thanks,reply:v.after};
+  }
+  return null;
+}
+export function win(f,id,day){
+  const v=byId(id),r=record(f,id);
+  if(!v||!eligible(f)||heroAge(f)<fightAge||(r&&r.end!=='bargain'))return null;
+  write(f,id,{end:'beaten',day});
+  return {gift:v.fight.gift,rep:6,xp:60,reply:v.fight.won};
+}
+// Passing travelers point people out, then remember what was done about them.
+export function word(f,turn){
+  // Every other first line, so travelers keep their own memories too.
+  if(!eligible(f)||!Number.isInteger(turn)||turn<0||turn%6!==0)return '';
+  const v=villains[turn/6%villains.length],r=record(f,v.id);
+  return r?v.news[r.end]:v.rumor;
+}
+export const complicit=f=>villains.some(v=>record(f,v.id)?.end==='bargain');

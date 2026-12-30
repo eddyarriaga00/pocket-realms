@@ -1,3 +1,4 @@
+import {word as villainWord} from './villains.js';
 // Routes follow the open trail and the centre lanes between outpost houses.
 // Distances are tiles, speeds are tiles per second.
 export const trailLife=[
@@ -186,6 +187,8 @@ export function supperMemory(child,bonds){
 export function familiarGreeting(name,stats,turn){
   const {dog,cat}=stats.trailBonds||{};
   if(turn%3===2)return;
+  const talk=villainWord(stats.lostForest,turn);
+  if(talk)return talk;
   if(name==='Reed cutter'&&turn%3===0&&stats.lostForest?.cutterCrossed&&stats.lostForest.rescue!=='bridge')
     return stats.lostForest.trapMended?'That willow hoop held. I saw a flash of silver in the reeds.':'I used to walk the long bank. Now I get home before the kettle boils.';
   if(name==='Reed cutter'&&stats.trailBonds?.deer?.known&&(!dog?.signal||turn%3===1))

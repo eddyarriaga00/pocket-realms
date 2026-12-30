@@ -13,6 +13,10 @@ const TY = {
   knife: { n: 'Fang Blade', hp: 0.8, sp: 1.25, dmg: 9, reach: 14, wind: 0.42, wep: 'fist', shirt: '#2a1f2e' },
   bat: { n: 'Fang Bruiser', hp: 1.5, sp: 0.85, dmg: 12, reach: 18, wind: 0.7, wep: 'bat', shirt: '#3a2030', guard: 0.3 },
   boss: { n: 'Rook, Fang Boss', hp: 3.4, sp: 1, dmg: 15, reach: 19, wind: 0.62, wep: 'bat', shirt: '#16181f', guard: 0.45, big: 1 },
+  // named people on the forest road, one against one
+  snare: { n: 'Hob Tallis', hp: 1.35, sp: 1.2, dmg: 9, reach: 14, wind: 0.5, wep: 'fist', shirt: '#4b4a2c' },
+  lamp: { n: 'Maren Sool', hp: 1.55, sp: 0.95, dmg: 10, reach: 19, wind: 0.68, wep: 'bat', shirt: '#2b2333', guard: 0.3 },
+  quack: { n: 'Ansel Reave', hp: 1.15, sp: 1.05, dmg: 8, reach: 17, wind: 0.6, wep: 'bat', shirt: '#6b2440', guard: 0.2 },
 };
 const TAUNT = ['This is Fang turf!', 'Wrong street, hero.', 'Get them!', 'You lost?', 'Pay the toll!'], OUCH = ['Ugh!', 'Gah!', 'Oof!', 'Hey!'];
 const RANKS = [[0, 'D', '#9aa4b8'], [5, 'C', '#8fd3ff'], [10, 'B', '#5fe0c8'], [18, 'A', '#c99aff'], [28, 'S', '#ff6ad5'], [42, 'SS', '#ff3fb4']];
@@ -33,9 +37,9 @@ export function initBrawl(api) {
       e.poise = e.poiseMax; enemies().push(e); });
     gang.n = kinds.length; feed && feed('gang');
   }
-  function aggro() { if (gang.aggro) return; gang.aggro = true; sfx('lock'); for (const e of enemies()) if (e.gang && !e.dead) { e.state = 'circle'; e.st = 0.4 + e.i * 0.35; } const t0 = gangThugs()[0]; if (t0) float(t0.x, t0.y - 46, TAUNT[(Math.random() * TAUNT.length) | 0], '#ff6ad5', true);
+  function aggro() { if (gang.aggro) return; gang.aggro = true; sfx('lock'); for (const e of enemies()) if (e.gang && !e.dead) { e.state = 'circle'; e.st = 0.4 + e.i * 0.35; } const t0 = gangThugs()[0]; if (t0) float(t0.x, t0.y - 46, gang.taunt || TAUNT[(Math.random() * TAUNT.length) | 0], '#ff6ad5', true);
     const rk = gang.boss && gangThugs().find(e => e.ty === 'boss'); if (rk && fx.cut && fx.cut(P.stats.rookSeen ? 'rookAgain' : 'rook', { foe: rk })) P.stats.rookSeen = (P.stats.rookSeen || 0) + 1;
-    if (!P.stats.brawlTip) { P.stats.brawlTip = 1; toast('Crimson Fang! When one flashes a pink “!”, tap attack to COUNTER. Hold attack for a charged slash.', 4200); } }
+    if (!gang.villain && !P.stats.brawlTip) { P.stats.brawlTip = 1; toast('Crimson Fang! When one flashes a pink “!”, tap attack to COUNTER. Hold attack for a charged slash.', 4200); } }
   const gangThugs = () => enemies().filter(e => e.gang && !e.dead);
   // territories: a crew holds a corner of every town. Beat three waves and the town is yours for good.
   const ZCREW = ['Chrome Hounds', 'Tide Rats', 'Frost Wolves', 'Night Lotus', 'Asphalt Kings'], ZWAVE = [['punk', 'punk', 'knife'], ['bat', 'knife', 'punk', 'punk'], ['boss', 'bat', 'knife']];
@@ -45,6 +49,7 @@ export function initBrawl(api) {
   function zoneWave(q, w) { spawn({ x: q.x, y: q.y }, ZWAVE[w]); if (!gang) return false; gang.zone = q; gang.wave = w; gangThugs().forEach(e => { e.gname = e.ty === 'boss' ? q.crew + ' Boss' : q.crew; }); return true; }
   function zoneTick() { const q = zones().find(q => !q.mine && Math.hypot(q.x - P.x, q.y - P.y) < 22 * T); return !!q && zoneWave(q, 0); }
   function clear(won) { if (!gang) return;
+    if (gang.villain) { const id = gang.villain; if (!won) for (const e of gangThugs()) e.dead = true; gang = null; tokens = 0; gangT = Math.max(gangT, 60); if (won) api.onVillain?.(id); return; }
     if (won && gang.zone) { const q = gang.zone, w = gang.wave + 1, L = lvl(); gang = null; tokens = 0;
       if (w < ZWAVE.length && zoneWave(q, w)) { aggro(); banner('TERRITORY', `WAVE ${w + 1} OF ${ZWAVE.length}`, `${q.crew} are not giving up ${q.name}`, 'level', 2200); return; }
       const cash = 320 + L * 15; (P.stats.zones ||= { own: {} }).own[q.id] = 1; give('coin', cash, P.x, P.y - 30); gainXP(160 + L * 10); banner('TERRITORY TAKEN', q.name.toUpperCase(), `+$${cash} · ${q.crew} are finished here · your businesses in town earn 25% more`, 'level', 4400); sfx('quest'); save(); gangT = 90; return; }
@@ -58,8 +63,9 @@ export function initBrawl(api) {
   function ai(e, dt) {
     const D = TY[e.ty]; e.atkT = Math.max(0, e.atkT - dt); if (e.say > 0) e.say -= dt;
     if (!gang) { e.dead = true; return; }
+    if (gang.villain && (P.dead || !api.villainLive?.())) { clear(false); return; }
     if (e.state === 'down') { e.st -= dt; if (e.st <= 0) { e.state = 'circle'; e.st = 1; e.hp = Math.round(e.max * 0.45); e.poise = e.poiseMax; float(e.x, e.y - 46, 'Get up!', '#ff6ad5', true); sfx('lock'); } return; }
-    const d = dist(e, P), a = Math.atan2(P.y - e.y, P.x - e.x), able = !P.dead && !busy();
+    const d = dist(e, P), a = Math.atan2(P.y - e.y, P.x - e.x), able = !P.dead && !busy() && !(gang.villain && api.villainHold?.());
     if (!gang.aggro) { e.st -= dt; e.ang = Math.atan2(gang.y - e.y, gang.x - e.x) + Math.PI; if (e.st <= 0) { e.st = 2 + Math.random() * 3; e.tx = gang.x + (Math.random() - 0.5) * 30; e.ty2 = gang.y + (Math.random() - 0.5) * 22; }
       if (e.tx !== undefined && Math.hypot(e.tx - e.x, e.ty2 - e.y) > 3) { const b = Math.atan2(e.ty2 - e.y, e.tx - e.x); move(e, Math.cos(b) * 18 * dt, Math.sin(b) * 18 * dt, 4); e.ang = b; }
       if (gang.road && able && !P.car && d < 9 * T && !api.warded()) aggro();
@@ -70,7 +76,7 @@ export function initBrawl(api) {
       const R = 34 + (e.i % 3) * 9 + (D.big ? 6 : 0), ca = a + Math.PI + Math.sin(e.t * 0.7 + e.i) * 0.9 * e.dir, gx = P.x + Math.cos(ca) * R, gy = P.y + Math.sin(ca) * R * 0.85, g = Math.atan2(gy - e.y, gx - e.x), far = Math.hypot(gx - e.x, gy - e.y);
       if (far > 4) move(e, Math.cos(g) * Math.min(far * 3, 52 * D.sp) * dt, Math.sin(g) * Math.min(far * 3, 52 * D.sp) * dt, 4);
       if (e.st <= 0) { if (tokens < 2 && d < 70) { e.state = 'wind'; e.st = D.wind; tokens++; e.lx = P.x; e.ly = P.y; sfx('swing'); } else e.st = 0.5 + Math.random(); }
-      if (e.say <= 0 && Math.random() < dt * 0.06) { e.say = 3; float(e.x, e.y - 44, TAUNT[(Math.random() * TAUNT.length) | 0], '#ffb3d9'); } }
+      if (!gang.villain && e.say <= 0 && Math.random() < dt * 0.06) { e.say = 3; float(e.x, e.y - 44, TAUNT[(Math.random() * TAUNT.length) | 0], '#ffb3d9'); } }
     else if (e.state === 'wind') { if (e.st <= 0) { e.state = 'strike'; e.st = 0.22; e.la = a; e.didHit = false; e.atkT = 0.3; } }
     else if (e.state === 'strike') { if (d > D.reach * 0.6) move(e, Math.cos(e.la) * 150 * dt, Math.sin(e.la) * 150 * dt, 4);
       if (!e.didHit && d < D.reach + 4) { e.didHit = true; hurt(D.dmg + Math.floor(lvl() * 0.6), e.x, e.y); }
@@ -96,6 +102,10 @@ export function initBrawl(api) {
   function onDown(e) { // a thug's HP hits zero: the boss gets back up once; the rest are out cold
     if (e.state === 'wind' || e.state === 'strike') tokens = Math.max(0, tokens - 1);
     if (e.up > 0) { e.up--; e.dead = false; e.hp = 1; e.state = 'down'; e.st = 3.2; float(e.x, e.y - 40, 'Not done yet…', '#ff6ad5', true); return true; }
+    if (gang?.villain) {
+      // They flee. Don't leave a body or also grant street loot and kill credit.
+      sfx('slam'); shake(.2); clear(true); return true;
+    }
     ko.push({ x: e.x, y: e.y, ang: e.ang || 0, look: e.look, ty: e.ty, i: e.i, t: 35, ref: e }); const L = lvl(), c = 6 + ((Math.random() * 10) | 0) + (e.ty === 'boss' ? 40 : 0) + Math.floor(L / 2);
     give('coin', c, e.x, e.y - 24, true); float(e.x + 8, e.y - 26, '+$' + c, '#48f5d6'); gainXP(10 + L * 2 + (e.ty === 'boss' ? 30 : 0)); P.stats.thugs = (P.stats.thugs || 0) + 1; fx.skill && fx.skill('fit', 3); sfx('slam'); shake(0.2);
     if (gang && !gangThugs().length) clear(true); return false;
@@ -211,17 +221,30 @@ export function initBrawl(api) {
     if(ko.length>12)ko.splice(0,ko.length-12);
     for (const k of ko) k.t -= dt; ko = ko.filter(k => k.t > 0);
     if (style.t > 0) { style.t -= dt; if (style.t <= 0) { const s = style.pts, r = rankOf(s); if (s >= 10) { const xp = Math.round(s * 1.5); gainXP(xp); float(P.x, P.y - 52, `${r[1]} rank · style +${xp} XP`, r[2], true); } style.best = Math.max(style.best, s); style.n = 0; style.pts = 0; } }
-    if (floor() !== 1 || !city()) { if (gang) clear(false); return; }
+    // The story world has no city. A chosen fight must still run there.
+    if (floor() !== 1 || (!city() && !gang?.villain)) { if (gang) clear(false); return; }
+    // Rest and respawn can sweep actors away. Don't leave their fight open.
+    if (gang?.villain) {
+      // No pursuit across the map, and no victory for an interrupted fight.
+      const foe = enemies().find(e => e.gang && !e.dead);
+      // A chain of advancing hits can carry both fighters along the road.
+      // Only count a retreat once the player has broken contact as well.
+      if (!foe || P.dead || !api.villainLive?.() ||
+          ((P.x-gang.x)**2 + (P.y-gang.y)**2 > (12*T)**2 && dist(P,foe)>4*T)) clear(false);
+      return;
+    }
     if (gang) { gang.t += dt; if (!gang.aggro && Math.hypot(gang.x - P.x, gang.y - P.y) > 60 * T) clear(false); return; }
     if (!busy() && (bountyTick() || zoneTick())) return;
     if (busy() || P.car) return; gangT -= dt * (api.night() ? 1.6 : 1); if (gangT <= 0) { gangT = 30; if (api.inCity(P.x, P.y)) spawn(); }
   }
-  function view() { const out = []; for (const e of enemies()) if (e.gang && !e.dead) out.push({ ref: e, x: e.x, y: e.y, yaw: Math.PI / 2 - (e.ang || 0), look: e.look, ty: e.ty, i: e.i, wep: TY[e.ty].wep, atkT: e.atkT, wind: e.state === 'wind', guard: e.state === 'guard', down: e.state === 'down', stag: e.stag > 0, big: !!TY[e.ty].big, shirt: TY[e.ty].shirt, hit: e.hit });
-    for (const k of ko) out.push({ ref: k.ref, x: k.x, y: k.y, yaw: Math.PI / 2 - k.ang, look: k.look, ty: k.ty, i: k.i, wep: 'fist', down: true, fade: Math.min(1, k.t / 2), big: !!TY[k.ty].big, shirt: TY[k.ty].shirt }); return out; }
+  function view() { const out = []; for (const e of enemies()) if (e.gang && !e.dead) out.push({ ref: e, x: e.x, y: e.y, yaw: Math.PI / 2 - (e.ang || 0), look: e.look, ty: e.ty, i: e.i, wep: TY[e.ty].wep, atkT: e.atkT, wind: e.state === 'wind', guard: e.state === 'guard', down: e.state === 'down', stag: e.stag > 0, big: !!TY[e.ty].big, shirt: TY[e.ty].shirt, garb: e.garb, hit: e.hit });
+    for (const k of ko) out.push({ ref: k.ref, x: k.x, y: k.y, yaw: Math.PI / 2 - k.ang, look: k.look, ty: k.ty, i: k.i, wep: 'fist', down: true, fade: Math.min(1, k.t / 2), big: !!TY[k.ty].big, shirt: TY[k.ty].shirt, garb: k.ref.garb }); return out; }
   function marks() { const out = []; for (const e of enemies()) { if (e.dead) continue; if ((e.state === 'wind' && e.gang) || (e.kind === 'wolf' && e.state === 'crouch')) out.push({ x: e.x, y: e.y, k: 'warn', big: !!(e.gang && TY[e.ty].big) }); else if (e.stag > 0) out.push({ x: e.x, y: e.y, k: 'stag', big: !!(e.big || (e.gang && TY[e.ty].big)), gang: !!e.gang }); } return out; }
   function pick(x, y, name, look, friends) { if (gang || floor() !== 1) return false; spawn({ x, y }, friends ? ['punk', 'bat'] : ['punk']); if (!gang) return false;
     const th = gangThugs(); if (th[0]) { th[0].gname = name; if (look) th[0].look = { hair: look.hair, style: look.style }; th[0].x = x; th[0].y = y; } aggro(); return true; }
+  // A chosen fight with one named person. Walking well away calls it off.
+  function villain(x, y, v) { if (gang?.aggro || floor() !== 1) return false; if (gang) clear(false); spawn({ x, y }, [v.ty]); if (!gang) return false; gang.villain = v.id; gang.taunt = v.taunt; const e = gangThugs()[0]; e.x = x; e.y = y; e.name = e.gname = v.name; e.woodRole = v.role; e.look = v.look; e.garb = v.garb; aggro(); return true; }
   function ambush(x, y, name) { if (gang || floor() !== 1) return false; spawn({ x, y }, ['bat', 'knife', 'punk']); if (!gang) return false; gang.road = true; const th = gangThugs(); th.forEach((e, i) => { e.gname = i ? 'Road Bandit' : name || 'Bandit Chief'; }); return true; } // a crew waiting on a country road: they leave you alone until you get out
-  return { pick, bounties, zones, ambush, tick, ai, onHit, onDown, counter, finisher, finisherTarget, resolveFinish, hold, resolveHeavy, cancelCharge, view, marks, threat, get charge() { return charging ? chK : 0; }, style: () => style.n ? { n: style.n, pts: style.pts, r: rankOf(style.pts), t: style.t } : null,
+  return { pick, villain, bounties, zones, ambush, tick, ai, onHit, onDown, counter, finisher, finisherTarget, resolveFinish, hold, resolveHeavy, cancelCharge, view, marks, threat, get charge() { return charging ? chK : 0; }, style: () => style.n ? { n: style.n, pts: style.pts, r: rankOf(style.pts), t: style.t } : null,
     poi: () => gang && !gang.aggro ? [gang.x / T, gang.y / T] : null, get active() { return !!(gang && gang.aggro); }, spawnNow: () => { gang && clear(false); spawn(); return !!gang; }, get gang() { return gang; } };
 }
