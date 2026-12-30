@@ -7,9 +7,11 @@ import { installOptions } from './options.js';
 import { chooseJourney } from './title.js';
 import { openAccount } from './pocket.js';
 import { FLOORS } from './floors.js';
+import { watchViewport } from './game-viewport.js';
 
 const $ = s => document.querySelector(s);
-const VERSION_LINE = 'PocketRealms v3.8.219';
+const VERSION_LINE = 'PocketRealms v3.8.220';
+watchViewport();
 const initialSlot = (() => { try { return Math.min(3, Math.max(1, Math.floor(+localStorage.getItem('pocketrealms.slot')) || 1)); } catch { return 1; } })(), slotKey = i => 'pocketrealms.save.v2' + (i === 1 ? '' : '.s' + i);
 const VAULT = createVault();
 VAULT.unrestored = new Set();

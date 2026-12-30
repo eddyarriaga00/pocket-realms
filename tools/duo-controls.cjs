@@ -48,6 +48,8 @@ const { webkit } = require('playwright');
     if(focus) await p.tap('#bFocus');
     async function audit(stage) {
       for (const [width, height] of [
+        [450, 640],
+        [640, 450],
         [435, 640],
         [640, 435],
         [669, 951],
@@ -169,13 +171,19 @@ const { webkit } = require('playwright');
           const toggle = document.getElementById('bFocus'), shown = probe();
           const wasDim = document.body.classList.contains('hudDim');
           for (const tap of [1, 2]) {
+            // The cutscene check between taps can replace the live subtitle.
+            const before = probe();
             toggle.click();
-            // Compare in the same frame, before the quest's reading timer
-            // or a passing speaker can independently change the layout.
+            // Sample the end of the HUD fade in this frame, before a passing
+            // speaker or the quest's reading timer can change the layout.
+            for (const fade of document.getElementById('hud').getAnimations({subtree:true}))
+              if (fade.transitionProperty === 'opacity' && fade.effect.target.matches(
+                '#hud > :is(.tl,.tr) > :not(#siteBanner), #hud > :is(#bossbar,#inv,#hotbar,#btns)'
+              )) fade.finish();
             const now = probe();
             for (const [id, was] of Object.entries(shown)) {
               const step = tap === 2 || id === 'subs' ? 1 : wasDim ? 1 / 0.6 : 0.6;
-              if (now[id].box !== was.box || now[id].hit !== was.hit) clashes.push(id + ' moved or blocked on tap ' + tap);
+              if (now[id].box !== before[id].box || now[id].hit !== before[id].hit) clashes.push(id + ' moved or blocked on tap ' + tap);
               if (Math.abs(now[id].strength - was.strength * step) > 0.02) clashes.push(id + ' wrong strength on tap ' + tap);
             }
             if (innerWidth !== 435) continue;
@@ -284,7 +292,7 @@ const { webkit } = require('playwright');
       __game.P.hp = __game.P.maxHp;
     });
     await p.waitForFunction(
-      () => document.querySelector('#hpBar').style.width === '100%',
+      () => document.querySelector('#hpBar').style.getPropertyValue('--fill') === '100%',
     );
     await audit('combat');
     await p.evaluate(() => window.setHand(true));
@@ -303,7 +311,7 @@ const { webkit } = require('playwright');
     assert.deepEqual(err, []);
     if (failures.length) console.log(JSON.stringify(failures));
     assert.equal(failures.length, 0);
-    console.log('40 WebKit layouts passed, story and free roam, both hands',focus?'focus':'full HUD');
+    console.log('48 WebKit layouts passed, story and free roam, both hands',focus?'focus':'full HUD');
   } finally {
     await b.close();
   }

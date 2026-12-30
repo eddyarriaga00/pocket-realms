@@ -20,7 +20,7 @@ import {stormEntry,doorRoute,newEntry,yields,stepEntry,doorShot,matStride} from 
 import {springLip,springStep,springRoute,springWalkShot,branchMark,branchFace,shoreFace,branchFrame,branchWalkShot,shoreMark,shoreYaw,shoreWalkShot,packMark,packWalkShot,besideBench} from './eclipse/spring-walk.js';
 import {farewellShot} from './eclipse/sill-shot.js';
 import {wardStart,wardHistory,restoreOpening,yearMemory,firstPlayedStep,sillPrompt} from './eclipse/starts.js';
-import {viewportBounds} from './game-viewport.js';
+import {watchViewport} from './game-viewport.js';
 import {holdAtPost,postShot} from './eclipse/seventh-mark.js';
 import {posts,shift,workplace,station,workStep} from './eclipse/workplaces.js';
 import * as watch from './eclipse/road-watch.js';
@@ -240,19 +240,11 @@ let S = 2, VW = 200, VH = 400, DPR = 1;
 // An installed Duo can exclude the home-indicator strip from both innerHeight
 // and dvh. Only bridge a small discrepancy on a full-width installed surface.
 // Browser chrome, multitasking, zoom and the keyboard must keep their own size.
-const standaloneDisplay=matchMedia('(display-mode: standalone), (display-mode: fullscreen)');
-function readViewport(){
-  return viewportBounds(innerWidth,innerHeight,screen,window.visualViewport,
-    navigator.standalone||standaloneDisplay.matches,
-    document.activeElement?.matches('input:not([type=range],[type=checkbox],[type=radio],[type=button]),textarea,[contenteditable=true]'));
-}
-let gameHeight=0,gameEdge=-1;
+const viewport=watchViewport();
+let gameHeight=0,gameEdge=0;
 function syncViewport(){
-  const {height,edge}=readViewport(),style=document.documentElement.style;
-  if(height!==gameHeight)style.setProperty('--window-h',height+'px');
-  if(edge!==gameEdge)style.setProperty('--window-edge',edge+'px');
-  gameEdge=edge;
-  return gameHeight=height;
+  gameHeight=viewport.sync()??gameHeight;gameEdge=viewport.edge??0;
+  return gameHeight;
 }
 function resize() {
   const w = innerWidth, h = syncViewport();
@@ -278,20 +270,6 @@ addEventListener('resize', () => {
   }, 120);
 });
 resize();
-{ // Safari's toolbar sliding away, a rotation, or coming back to the tab can change the height without a plain resize: check again
-  let lastH=innerHeight,lastW=innerWidth;
-  const kick=()=>{
-    const {height,edge}=readViewport();
-    if(innerHeight!==lastH||innerWidth!==lastW||height!==gameHeight||edge!==gameEdge){
-      lastH=innerHeight;lastW=innerWidth;
-      dispatchEvent(new Event('resize'));
-    }
-  };
-  window.visualViewport?.addEventListener('resize',kick);
-  standaloneDisplay.addEventListener?.('change',kick);
-  addEventListener('focusout',()=>setTimeout(kick,200));
-  addEventListener('orientationchange', () => { for (const ms of [100, 350, 800]) setTimeout(kick, ms); });
-  addEventListener('pageshow', kick); document.addEventListener('visibilitychange', () => setTimeout(kick, 200)); setInterval(kick, 1000); }
 
 /* ---------- world and art ---------- */
 // the floor you are on comes from the save (or ?floor=2 for testing), and the world is rebuilt when you take the gate
@@ -947,7 +925,7 @@ function eatCarriedFood(){
   sfx('deny');renderInv();
 }
 // floating joystick on the move side (left, or right in the left-handed layout): it appears under your thumb, uses the same
-// curve as a controller, and its base follows a thumb that runs past 1.3x the radius. At rest a faint ring shows where it lives.
+// curve as a controller. Its base stays put on long drags. At rest a faint ring shows where it lives.
 const pad = $('#pad'), knob = $('#knob'), stick = { id: null, ox: 0, oy: 0, tilt: 0 }; let R = 50, padKey = '', paintId = null, bTap = null; const taps = new Map();
 const touchUI = matchMedia('(pointer: coarse)').matches;
 // On some WebKit rotations the screen has turned but CSS still puts
@@ -1003,8 +981,14 @@ const overlayOpen = () => !!roadRing || keeperOpen || (!springWalk && storyPageA
 const moveSide = (x,y) => y >= gameHeight*.46 && (SET.lefty ? x > innerWidth*.5 : x < innerWidth*.5);
 const edgeZone = x => SET.lefty ? x > innerWidth - 20 : x < 20; // leave the screen edge to the system's back swipe
 let UIZ = 1; /* big screens (the unfolded Duo) draw the whole HUD larger; anything placed from touch coordinates divides by this */
-function stickSize() { UIZ = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--uiz')) || 1; R = Math.round(43 * (SET.stickSz || 100) / 100 * UIZ); pad.style.setProperty('--R', (R / UIZ).toFixed(1) + 'px'); padKey = ''; }
+function stickSize() { UIZ = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--uiz')) || 1; R = Math.round(43 * (SET.stickSz || 100) / 100 * UIZ); pad.style.setProperty('--R', (R / UIZ).toFixed(1) + 'px'); padKey = ''; if (stick.id !== null) placeStick(stick.ox, stick.oy); }
 function placePad(x, y) { pad.style.left = x / UIZ + 'px'; pad.style.top = y / UIZ + 'px'; }
+// Draw the whole ring inside the movement corner. Input still starts at the thumb.
+function placeStick(x, y) {
+  const m = R + 7 * UIZ, half = innerWidth / 2, left = SET.lefty ? half : 0;
+  const fit = (v, a, b) => a > b ? (a + b) / 2 : clamp(v, a, b);
+  placePad(fit(x, left + m, left + half - m), fit(y, gameHeight * .46 + m, gameHeight - gameEdge - m));
+}
 function knobAt(dx, dy) { knob.style.transform = `translate(calc(-50% + ${(dx / UIZ).toFixed(1)}px), calc(-50% + ${(dy / UIZ).toFixed(1)}px))`; }
 const VIEW = { w: 0, h: 0 }; for (const ev of ['resize', 'orientationchange', 'pageshow']) addEventListener(ev, () => { VIEW.w = 0; stickSize(); });
 function padTick() { // the resting hint, and the sprint glow while you run
@@ -1028,8 +1012,8 @@ addEventListener('touchstart', e => {
     if (e.touches.length===1 && !buildOn && worldPt(t) && !t.target.closest('#pmenu,#talk,#chatbar,#party')) taps.set(t.identifier, { x: t.clientX, y: t.clientY, t0: e.timeStamp }); // a quick, still tap on a person talks to them (checked on release, so a thumb put down to steer never opens a menu)
     if (buildOn && paintId === null && e.touches.length===1 && !moveSide(t.clientX,t.clientY) && worldPt(t)) { paintId = t.identifier; bTap = { x: t.clientX, y: t.clientY, t0: e.timeStamp, mv: 0 }; if (r3 || kitPlan) continue; aimC = { x: t.clientX, y: t.clientY }; paint(true); continue; } // build mode: tap the world to place; in 3D a drag still turns the camera
     if (stick.id !== null || !moveSide(t.clientX,t.clientY) || edgeZone(t.clientX) || t.target.closest('button,#useMore,#mini,.quest,#pmenu,#talk,#eats,#metro,#kon,#atm,#subSheet,#homeSheet,#roomSheet,#busCard,#cabCard,#chatbar,#party,#jobbox,#chestbox,#hotbar')) continue;
-    stick.id = t.identifier; stick.ox = t.clientX; stick.oy = t.clientY; stick.t0 = performance.now(); stick.mv = 0; stick.sx = t.clientX; stick.sy = t.clientY; stick.tilt = 0; stick.go = 0;
-    placePad(t.clientX, t.clientY); pad.classList.remove('idle', 'dir', 'run'); pad.classList.add('on'); knobAt(0, 0); padKey = '';
+    stick.id = t.identifier; stick.ox = t.clientX; stick.oy = t.clientY; stick.t0 = performance.now(); stick.mv = 0; stick.tilt = 0; stick.nudge = null;
+    placeStick(t.clientX, t.clientY); pad.classList.remove('idle', 'dir', 'run'); pad.classList.add('on'); knobAt(0, 0); padKey = '';
   }
 }, { passive: true });
 addEventListener('touchmove', e => {
@@ -1040,12 +1024,16 @@ addEventListener('touchmove', e => {
   }
   for (const t of e.changedTouches) if (t.identifier === paintId) { if (r3 || kitPlan) { if (bTap) bTap.mv = Math.max(bTap.mv, Math.hypot(t.clientX - bTap.x, t.clientY - bTap.y)); } else { aimC = { x: t.clientX, y: t.clientY }; paint(); } }
   for (const t of e.changedTouches) if (t.identifier === stick.id) {
-    stick.mv = Math.max(stick.mv, Math.hypot(t.clientX - stick.sx, t.clientY - stick.sy));
-    let dx = t.clientX - stick.ox, dy = t.clientY - stick.oy, m = Math.hypot(dx, dy);
-    if (!stick.go) { stick.go = 1; if (m > 5 && m < 30) { stick.ox += dx / m * (m - 4); stick.oy += dy / m * (m - 4); placePad(stick.ox, stick.oy); dx = t.clientX - stick.ox; dy = t.clientY - stick.oy; m = Math.hypot(dx, dy); } } /* the browser swallows the first few pixels of a drag; start the stick from where the drag is first reported, so the slowest speeds are reachable */
-    if (m > R * 1.3) { stick.ox += dx / m * (m - R * 1.3); stick.oy += dy / m * (m - R * 1.3); placePad(stick.ox, stick.oy); dx = t.clientX - stick.ox; dy = t.clientY - stick.oy; m = Math.hypot(dx, dy); }
-    const s = shapeStick(dx / R, dy / R, P.car ? 0.055 : 0.08, 0.92, P.car ? 1 : 1.65); /* on foot the speed follows how far the stick is pushed: a nudge creeps, half way is a slow walk, the rim is a full walk */ input.x = s[0]; input.y = s[1]; stick.tilt = s[2];
-    const k = Math.min(m, R) / (m || 1); knobAt(dx * k, dy * k);
+    const dx = t.clientX - stick.ox, dy = t.clientY - stick.oy, m = Math.hypot(dx, dy);
+    stick.mv = Math.max(stick.mv, m);
+    // WebKit may skip the first few pixels. Ease that initial nudge into a
+    // creep, keeping the true centre neutral and the rim at full speed.
+    if (stick.nudge === null) stick.nudge = m > 5 && m < Math.min(30, R) ? m : 0;
+    const n = stick.nudge;
+    const travel = !n || m >= R ? m : m <= n ? 4 * m / n : 4 + (m - n) * (R - 4) / (R - n);
+    const k = Math.min(travel, R) / (m || 1);
+    const s = shapeStick(dx * k / R, dy * k / R, P.car ? 0.055 : 0.08, 0.92, P.car ? 1 : 1.65); /* on foot the speed follows how far the stick is pushed: a nudge creeps, half way is a slow walk, the rim is a full walk */ input.x = s[0]; input.y = s[1]; stick.tilt = s[2];
+    knobAt(dx * k, dy * k);
     pad.style.setProperty('--a', Math.atan2(dy, dx).toFixed(3) + 'rad'); pad.classList.toggle('dir', s[2] > 0);
   }
   if (started && !overlayOpen() && e.cancelable) e.preventDefault();
