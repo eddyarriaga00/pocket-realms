@@ -83,6 +83,42 @@ export function record(f,id){
   return r&&typeof r==='object'&&ends.includes(r.end)?r:null;
 }
 export const present=(f,id)=>!gone.includes(record(f,id)?.end);
+// One layout for rendering, collision and framing. The hanging fixtures
+// reach back towards the speaker, while the hawker has a full counter.
+export const propX=.8,propZ=-.18;
+function hasProp(f,id){
+  const end=record(f,id)?.end;
+  return !gone.includes(end)&&!(id==='snare'&&end==='mended');
+}
+// Route caches must change when the rack comes down or a trader leaves.
+export function propMask(f){
+  if(!eligible(f))return 0;
+  let mask=0;
+  for(let i=0;i<villains.length;i++)if(hasProp(f,villains[i].id))mask|=1<<i;
+  return mask;
+}
+export function solid(f,x,z,r=0){
+  if(x<437-r||x>446+r||z<212-r||z>263+r||!eligible(f))return false;
+  for(const v of villains){
+    const dx=x-v.x-propX,dz=z-v.z-propZ;
+    if(Math.abs(dx)>.53+r||Math.abs(dz)>.26+r||!hasProp(f,v.id))continue;
+    if(v.id==='quack')return Math.abs(dx)<=.375+r;
+    if(v.id==='snare')return Math.abs(dx+.14)<=.28+r&&Math.abs(dz-.02)<=.065+r;
+    return dx*dx+dz*dz<=(.05+r)**2||(dx+.31)**2+dz*dz<=(.21+r)**2;
+  }
+  return false;
+}
+
+// Two over-the-shoulder angles a quarter turn apart. Keep the post and
+// hanging lamp to the side, even when approached from behind the stall.
+export function encounterYaw(dx,dz){
+  const yaw=Math.atan2(dx,dz);
+  const side=yaw+Math.PI/4;
+  // Project the center of the roadside props (+.6, -.18) onto both views.
+  const x=Math.cos(side),z=Math.sin(side),mid=propX-.2;
+  return Math.abs(mid*x-propZ*z)>Math.abs(mid*z+propZ*x)?side:yaw-Math.PI/4;
+}
+
 export const standing=f=>eligible(f)?villains.filter(v=>present(f,v.id)):[];
 export function nearby(f,x,z){
   if(!eligible(f))return null;

@@ -580,7 +580,7 @@ function blocked(x, y, r, hop) {
   if(FLOOR===1&&y>202*T&&y<236*T&&woodSolid(x/T,y/T,r/T,P.stats?.lostForest?.woods?.corvinFled===true)&&woodWorld(P.stats?.lostForest)&&!inWard(P.stats.lostForest))return true;
   if(FLOOR===1&&y>229*T&&y<240*T&&hollowSolid(x/T,y/T,r/T)&&woodWorld(P.stats?.lostForest)&&!inWard(P.stats.lostForest))return true;
   if(FLOOR===1&&inClearing(P.stats?.lostForest)&&outlandHit(x/T,y/T,r/T))return true;
-  if(!classic&&FLOOR===1&&fixtureSolid(P.stats?.lostForest,x/T,y/T,r/T))return true;
+  if(!classic&&FLOOR===1&&(fixtureSolid(P.stats?.lostForest,x/T,y/T,r/T)||rogues.solid(P.stats?.lostForest,x/T,y/T,r/T)))return true;
   if(FLOOR===1&&P.stats?.lostForest?.campaign&&rockHit(x/T,y/T,r/T))return true;
   if(FLOOR===1&&!HUNT?.climbing()&&cedarHit(P.stats?.lostForest,x/T,y/T,r/T))return true;
   if(FLOOR===1 && P.stats?.lostForest && Math.abs(x-429*T)<22*T && forestHit(x/T,y/T,r/T,inWard(P.stats.lostForest),P.stats.lostForest))return true;
@@ -4258,7 +4258,7 @@ function rogueDefeated(id){
 }
 const rogueFolk=rogues.villains.map(v=>({
   ref:{name:v.name,woodRole:v.role},id:v.id,look:v.look,garb:v.garb,
-  x:v.x*T,y:v.z*T,yaw:v.yaw,rest:v.yaw
+  x:v.x*T,y:v.z*T,yaw:v.yaw,rest:v.yaw,propX:v.x+rogues.propX,propZ:v.z+rogues.propZ
 }));
 const visibleRogues=[];
 function rogueView(){
@@ -4490,7 +4490,8 @@ function useAction() {
     // Crouched beside your own companion, Care keeps the main button.
     if(stop){const friend=P.stance&&petAction();return useOk(friend)?friend:stop} }
   { const find=hollowOffer();if(useOk(find))return find; }
-  { const rogue=rogueOffer();if(useOk(rogue))return rogue; }
+  { const rogue=rogueOffer();
+    if(useOk(rogue)){const friend=P.stance&&petAction();return useOk(friend)?friend:rogue} }
   if(chapter?.campaign&&!useSkip){const chat=chatNeighbor();if(chat)return chat}
   const roaming=exploringEclipse(), tale=G3.eclipseTerrain;
   if(!tale){ const cb = !boss && !P.car && CAB.nearCab(); if (cb) { const _a = { k: 'Get in', cb, sub: 'Your Aozora Cab' }; if (useOk(_a)) return _a; } }
@@ -12464,8 +12465,9 @@ const routePlanner = createRoutePlanner();
 function navigationProfile(mode) {
   const f=P.stats.lostForest, clear=!!inClearing(f), sites=siteWorld===world&&siteHit;
   const woodland=woodWorld(f)&&!inWard(f),open=woodland&&f.woods?.corvinFled===true;
-  const trails=FLOOR===1?forestTrails(mode,f,{chased:HUNT?.onRoad(),version:[clear,sites,woodland,open],
-    extra:(x,z,r)=>woodland&&hollowSolid(x,z,r)||woodland&&woodSolid(x,z,r,open)||clear&&outlandHit(x,z,r)||!!sites&&sites(x,z,r)}):null;
+  const props=!classic&&FLOOR===1?rogues.propMask(f):0;
+  const trails=FLOOR===1?forestTrails(mode,f,{chased:HUNT?.onRoad(),version:[clear,sites,woodland,open,props],
+    extra:(x,z,r)=>!!props&&rogues.solid(f,x,z,r)||woodland&&hollowSolid(x,z,r)||woodland&&woodSolid(x,z,r,open)||clear&&outlandHit(x,z,r)||!!sites&&sites(x,z,r)}):null;
   return routePlanner(world, FLOOR, bridgeSet, wallSet, mode, trails);
 }
 // The field book draws the same trail-first way as the GPS.
@@ -13952,10 +13954,10 @@ function restoreTrailScene(f){
 // A saved approach may touch a solid fixture, including the measuring
 // post. Try nearby footing before falling back to the gate.
 function recoverStoryPosition(f){
-  // A pre-collision save can be on the quilt itself. Move to the nearest
+  // A pre-collision save can be inside a bed or roadside prop. Move to the nearest
   // free edge before the normal invalid-position fallback sends it to a gate.
   if(!classic&&f?.campaign){
-    let overlap=FLOOR===1&&fixtureSolid(f,P.x/T,P.y/T,4/T);
+    let overlap=FLOOR===1&&(fixtureSolid(f,P.x/T,P.y/T,4/T)||rogues.solid(f,P.x/T,P.y/T,4/T));
     nearObjects(P.x,P.y,2*T,o=>{
       if(o.gone)return;
       if(isBed(o)&&bedHit(o,P.x,P.y,4,T))overlap=true;
@@ -14338,7 +14340,9 @@ function keepToForest(resuming=false){
      f.line==null&&f.step!==3&&f.step!==7&&(leftMeadow||P.x!==x||P.y!==y||(!meadow&&walkingOffQuest(f)))){
     if(meadow&&f.child.i>0)f.child.keptJar=true;
     f.storyPlace=storyReturn(f)||{x,y,label:'the Lost Forest'};
-    f.away=true;trailOwner=null;CH.live=false;CH.deed=CH.heel=null;dropJar();workDrop();dropHunter();lanternDark(0);
+    f.away=true;
+    if(!classic&&FLOOR===1&&rogues.solid(f,P.x/T,P.y/T,4/T))unstick();
+    trailOwner=null;CH.live=false;CH.deed=CH.heel=null;dropJar();workDrop();dropHunter();lanternDark(0);
     document.body.classList.remove('forestPath','beforeSword','quietHud','meadowHunt','griefDawn');
     enemies=enemies.filter(e=>!e.forestShade);qtCache=null;qtT=0;
     if(meadow)toast('The chirping fades behind you. Your jar is still in your pocket.');
@@ -17476,9 +17480,8 @@ const G3 = {
     if(visit?.id==='roadReader'&&visit.dataset.villain){
       const v=rogues.byId(visit.dataset.villain);
       if(!v)return null;
-      const yaw=Math.atan2(P.x/T-v.x,P.y/T-v.z);
-      // Frame the speaker from beside the player's shoulder, clear of the stall.
-      return {id:'road-'+v.id,at:{x:v.x,y:v.z},yaw:yaw+(Math.cos(yaw)>.2?-.79:.79),
+      const yaw=rogues.encounterYaw(P.x/T-v.x,P.y/T-v.z);
+      return {id:'road-'+v.id,at:{x:v.x,y:v.z},yaw,
         pitch:.12,y:1.04,dist:innerWidth>gameHeight?3.22:2.77,gnd:true,snap:true};
     }
     if(visit?.id==='roadReader')return errands.roadShot(visit,(performance.now()-visit.pageStart)/1000,innerWidth>gameHeight,this.gentle);

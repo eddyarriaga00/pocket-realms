@@ -4100,7 +4100,7 @@ export async function createR3D(G) {
         {listening:v.near,talk:here&&!G.gentle});
       if(v.mended&&v.id==='snare')continue;
       const prop=roadProps.get(v.id)||roadProp(v.id);
-      const x=v.x/TS+.8,z=v.y/TS-.18;
+      const x=v.propX,z=v.propZ;
       prop.position.set(x,gy(x*TS,z*TS),z);prop.visible=true;
       if(v.id==='lantern')prop.children[0].material.color.setHex(v.mended?0xffdc88:0x8bdaea);
     }

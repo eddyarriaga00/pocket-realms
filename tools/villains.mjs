@@ -5,7 +5,8 @@ import {genWorld,FLOORS,solidTile} from '../js/world.js';
 import * as rogues from '../js/eclipse/villains.js';
 import {initBrawl} from '../js/brawl.js';
 import {forestHit} from '../js/eclipse/forest.js';
-import {woodSites} from '../js/eclipse/woodland.js';
+import {woodSites,woodActions} from '../js/eclipse/woodland.js';
+import {hollow} from '../js/eclipse/hollow.js';
 import {woodSolid} from '../js/eclipse/woodland-layout.js';
 import {meadowSolid} from '../js/eclipse/meadow-layout.js';
 import {familiarGreeting} from '../js/eclipse/trail-life.js';
@@ -14,6 +15,27 @@ import {familiarity} from '../js/eclipse/demeanor.js';
 const reload=v=>JSON.parse(JSON.stringify(v));
 const child={campaign:true,away:true,step:5,age:12,dawn:{}},grown={campaign:true,done:true,step:20,age:18};
 assert.deepEqual(rogues.villains.map(v=>v.id),['snare','lantern','quack']);
+
+// Every approach keeps both post and lamp off the speaker's centre line.
+for(let degree=0;degree<360;degree++){
+  const a=degree*Math.PI/180,yaw=rogues.encounterYaw(Math.sin(a),Math.cos(a));
+  assert.ok(Math.abs(Math.cos(yaw-a)-Math.SQRT1_2)<1e-9);
+  for(const x of [rogues.propX,rogues.propX-.31])
+    assert.ok(Math.abs(x*Math.cos(yaw)-rogues.propZ*Math.sin(yaw))>.32);
+}
+for(const v of rogues.villains){
+  const x=v.x+rogues.propX,z=v.z+rogues.propZ;
+  const withEnd=end=>({...grown,villains:{[v.id]:{end}}});
+  assert.ok(rogues.solid(child,x,z,.25));
+  assert.ok(!rogues.solid(child,v.x,v.z,.25));
+  assert.ok(!rogues.solid(child,x,z+.6,.25));
+  for(const f of [{...child,away:false},{...child,mode:'hardcore'},withEnd('reported'),withEnd('beaten')]){
+    assert.ok(!rogues.solid(f,x,z,.25));
+    assert.notEqual(rogues.propMask(f),rogues.propMask(grown));
+  }
+  assert.equal(rogues.solid(withEnd('mended'),x,z,.25),v.id!=='snare');
+  assert.equal(rogues.propMask(withEnd('mended'))===rogues.propMask(grown),v.id!=='snare');
+}
 
 for(const patch of [{campaign:false},{mode:'hardcore'},{away:false},{step:2},{child:{beat:2}}]){
   const f={...child,...patch};
@@ -130,6 +152,44 @@ for(const v of rogues.villains){
   P.x=v.x*16+14;
   list.length=0;assert.ok(B.villain(v.x*16,v.z*16,v));P.dead=true;B.ai(list[0],.016);assert.equal(B.gang,null);assert.ok(list[0].dead);assert.equal(won.length,1);P.dead=false;
   list.length=0;B.villain(v.x*16,v.z*16,v);live=false;B.ai(list[0],.016);assert.equal(B.gang,null);
+  // Returning to the story calls the fight off on the next tick, even mid-scene.
+  live=true;a=start();live=false;scene=true;B.tick(1/60);
+  assert.equal(B.gang,null);assert.ok(a.dead);assert.equal(won.length,1);scene=false;
+}
+
+// An interrupted fight saves nothing; after a reload it can be taken up and paid once.
+for(const v of rogues.villains){
+  const f=reload(grown);
+  assert.equal(rogues.choose(f,v.id,'fight',3,rich).fight,true);
+  const back=reload(f);
+  assert.deepEqual(back,grown);
+  assert.equal(rogues.choose(back,v.id,'fight',3,rich).fight,true);
+  assert.ok(rogues.win(back,v.id,3));
+  assert.equal(rogues.win(reload(back),v.id,4),null);
+  for(const key of ['reason','report']){
+    const done=reload(grown);rogues.choose(done,v.id,key,3,rich);
+    assert.equal(rogues.choose(reload(done),v.id,key,3,rich),null);
+    assert.equal(rogues.choose(reload(done),v.id,'thanks',3,rich),null,'no thanks the same day');
+  }
+  // Damaged records read as unmet or finish safely.
+  for(const villains of [null,'x',[],{[v.id]:null},{[v.id]:'beaten'},{[v.id]:{end:'gone'}}]){
+    const bad={...grown,villains:reload(villains)};
+    assert.equal(rogues.record(bad,v.id),null);
+    assert.ok(rogues.choose(bad,v.id,'report',3,{}));
+    assert.equal(rogues.record(reload(bad),v.id).end,'reported');
+  }
+  const owed={...grown,villains:{[v.id]:{end:'bargain',lost:'x'}}};
+  assert.equal(rogues.choose(owed,v.id,'repay',3,rich).rep,0);
+  const undated={...grown,villains:{[v.id]:{end:'mended'}}};
+  assert.ok(rogues.choose(undated,v.id,'thanks',3,rich).gift);
+  assert.equal(rogues.choose(reload(undated),v.id,'thanks',4,rich),null);
+  // No earlier roadside prompt reaches into a villain's talking distance.
+  const walking={campaign:true,away:true,step:20,age:18};
+  for(let dx=-rogues.reach;dx<=rogues.reach;dx+=.1)for(let dz=-rogues.reach;dz<=rogues.reach;dz+=.1){
+    if(dx*dx+dz*dz>rogues.reach**2)continue;
+    assert.equal(woodActions(walking,v.x+dx,v.z+dz,3,9).length,0,v.name+' beside a woodland stop');
+    assert.ok(Math.abs(v.x+dx-hollow.x)>1.5||Math.abs(v.z+dz-hollow.z)>1.5);
+  }
 }
 
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');

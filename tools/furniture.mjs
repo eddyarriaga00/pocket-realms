@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {register} from 'node:module';
+import * as rogues from '../js/eclipse/villains.js';
 import * as F from '../js/furniture.js';
 import {woodPaths,woodBounds,woodSolid} from '../js/eclipse/woodland-layout.js';
 import {walkPoint} from '../js/eclipse/meadow-layout.js';
@@ -100,7 +101,7 @@ const take=name=>{
 };
 const line=start=>{const a=src.indexOf('\n'+start)+1;assert.ok(a>0,start);return src.slice(a,src.indexOf('\n',a))};
 const names=['nearObjects','blocked','move','moveStep','unstick','recoverStoryPosition','raidInReach','roadsideHands','meadowOffers','woodOffers',
-  'sceneHandsBusy','petAction','animalAction','chatNeighbor','byFurniture','furnitureAction','campReady','outdoorBunk','bunkPrompt',
+  'sceneHandsBusy','rogueHands','rogueOffer','petAction','animalAction','chatNeighbor','byFurniture','furnitureAction','campReady','outdoorBunk','bunkPrompt',
   'useFurniture','restDanger','sleepToDawn','beginRest','restFrame','returnHome','useAction','useMore','nearbyActions','useLabel','use',
   'pickupSpots','pickUpKit','campTarget','confirmKit','buildPlace','mkPiece'];
 const code=[line('let useSkip'),line('const USE_SOLO'),line('const petKinds'),line('const noStops'),line('const LOW'),
@@ -108,7 +109,7 @@ const code=[line('let useSkip'),line('const USE_SOLO'),line('const petKinds'),li
 function session(){
   const objects=[],toasts=[],none=()=>undefined;
   const el={classList:{add:none,remove:none},style:{setProperty:none,removeProperty:none},focus:none,blur:none};
-  const env={...F,woodActions,woodSolid,woodWorld,restScene,sleepingPlace,restEase,restLength,untilDawn,
+  const env={...F,rogues,BRAWL:{gang:null},woodActions,woodSolid,woodWorld,restScene,sleepingPlace,restEase,restLength,untilDawn,
     errands:{roadOffers:none},T,N:512,FLOOR:1,classic:null,P:{x:0,y:0,hp:10,maxHp:100,warm:5,inv:{wood:99,hide:99},stats:{walls:0,lostForest:{campaign:true,mode:'standard',away:true,step:5,seen:{}}}},
     CH:{},ROOM:{},G3:{indoor:false},HOME:{view:none},clock:{night:false,day:2},rivals:{fighting:false},r3:{nearbyPets:{}},
     walls:[],fires:[],rings:[],trailBeds:[],npcs:[],enemies:[],cars:[],bed:null,boss:null,sleeping:false,buildOn:false,buildPiece:'hbed',kitPlan:null,
@@ -131,6 +132,18 @@ function session(){
   return {env,toasts,objects,...api};
 }
 const cotAt=(s,i=0)=>{const [x,z,trail]=F.TRAIL_COTS[i],o={x:x*T,y:z*T,type:'bed',trail,solid:false,r:0};s.env.trailBeds.push(o);s.env.world.add(o);return o};
+
+// The same movement and save recovery apply to roadside stands.
+for(const v of rogues.villains){
+  const s=session(),P=s.env.P,x=(v.x+rogues.propX)*T,y=(v.z+rogues.propZ)*T;
+  P.x=x;P.y=y+T;s.move(P,0,-2*T);
+  assert.ok(P.y>y&&!s.blocked(P.x,P.y,4),v.name+' dash');
+  P.x=x;P.y=y;
+  assert.ok(s.recoverStoryPosition(P.stats.lostForest));
+  assert.ok(Math.hypot(P.x-x,P.y-y)<T&&!s.blocked(P.x,P.y,4));
+  s.env.classic=true;
+  assert.ok(!s.blocked(x,y,4));
+}
 
 { // Walking and dashing stop at the frame; a save inside it gets out.
   const s=session(),o=cotAt(s),b=F.bedBox(o,T),P=s.env.P;
@@ -252,6 +265,29 @@ for(const [piece,action] of [['chair','Sit'],['table','Craft'],['bench','Craft']
     for(const [got,want] of [[drawn.min.x,(solid.x-solid.hw)/T],[drawn.max.x,(solid.x+solid.hw)/T],
       [drawn.min.z,(solid.y-solid.hh)/T],[drawn.max.z,(solid.y+solid.hh)/T]])
       assert.ok(Math.abs(got-want)<.1,`${o.trail||o.piece||'roll'} drawn ${got} solid ${want}`);
+  }
+}
+
+// Crouching swaps Care and Face/Talk without losing either action.
+for(const kind of ['dog','cat']){
+  const s=session(),{P,r3}=s.env;
+  P.x=440.5*T;P.y=263.36*T;
+  const owner=P.stats.trailBonds={[kind]:{level:2,adopted:true,name:'Rowan'}};
+  for(const verb of ['Face','Talk']){
+    if(verb==='Talk')P.stats.lostForest.villains={lantern:{end:'mended',day:1}};
+    P.stance='crouch';
+    delete r3.nearbyPets[kind];
+    assert.equal(s.useAction().k,verb);
+    r3.nearbyPets[kind]={owner,pose:{x:440,z:263},route:[0,kind]};
+    const care=s.useAction();
+    assert.equal(care.k,'Care');
+    const encounter=s.useMore(care)[0];
+    assert.equal(encounter.k,verb);
+    assert.equal(encounter.villain,'lantern');
+    P.stance=null;
+    const first=s.useAction();
+    assert.equal(first.k,verb);
+    assert.ok(s.useMore(first).some(a=>a.k==='Care'&&a.animal===kind));
   }
 }
 
