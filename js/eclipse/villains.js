@@ -178,7 +178,7 @@ export function choose(f,id,key,day,inv={},standing=0){
       const lost=record(f,id).lost;
       const rep=Number.isFinite(lost)?Math.max(0,Math.min(6,Math.floor(lost*.75))):0;
       write(f,id,{end:'reported',day});
-      return {cost,rep,reply:'I set every coin down in plain sight. “Deal’s off.” By the time I turn round, the spot is being cleared.'};
+      return {cost,rep,reply:'I call off the deal and set every coin down in plain sight. By the time I turn round, the spot is being cleared.'};
     }
     case 'thanks':
       write(f,id,{thanked:true});

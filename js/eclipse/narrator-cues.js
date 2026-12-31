@@ -1,5 +1,16 @@
 // Exact, authored readings. A changed sentence waits for a new take.
 export const NARRATOR_CUES = {
+  "road-snare-report": {"text": "I tell him I’ll show the whole village where he hides his snares. He cuts them himself and takes the north path out.", "route": "story-page"},
+  "road-snare-won": {"text": "Hob limps off the road without his wire. I roll it up with the pelts he left.", "route": "subtitle"},
+  "road-snare-short": {"text": "I haven’t enough with me. I can come back.", "route": "story-page"},
+  "road-snare-spent": {"text": "I’ve already spent some. I’ll need the whole sum.", "route": "story-page"},
+  "road-snare-repaid": {"text": "I call off the deal and set every coin down in plain sight. By the time I turn round, the spot is being cleared.", "route": "story-page"},
+  "road-lantern-report": {"text": "I tell her the next person I see will hear about the lamp. She stares a long while, smothers the flame and leaves.", "route": "story-page"},
+  "road-lantern-cut": {"text": "She counts out my share without looking up. The lamp stays where it is.", "route": "story-page"},
+  "road-lantern-won": {"text": "The lamp goes dark. Maren runs, leaving two red tonics beside her post.", "route": "subtitle"},
+  "road-quack-report": {"text": "I copy his label so I can show it to someone at the infirmary. He packs his bottles before the ink is dry.", "route": "story-page"},
+  "road-quack-cut": {"text": "I nod along while he sells. He slides my cut under a bottle.", "route": "story-page"},
+  "road-quack-won": {"text": "He flees without the strongbox. He’d saved the good gel for himself.", "route": "subtitle"},
   "side-bell-0": {"text": "One long note behind me. Two quick ones from the east. A child has scratched a fox into the beam, with two little strokes beneath its paw.", "route": "story-page"},
   "side-bell-1": {"text": "I know the outline of those ears. There’s a stone fox under a red gate east of the pass.", "route": "story-page"},
   "side-bell-3": {"text": "I wrap the bell in my scarf. Two cups are drawn beside a broken chimney on the back of the prayer. Ash Lodge.", "route": "story-page"},

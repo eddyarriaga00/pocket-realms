@@ -4345,13 +4345,14 @@ function confront(id){
     challenge=!!result.fight;
     const reward=result.short?'Needs '+(result.short[0]==='coin'?tradeMoney(result.short[1]):result.short[1]+' '+ITEM_NAMES[result.short[0]]):rogueReward(result);
     if(!result.short&&!result.fight){sfx('cord');save(true)}
-    return {next:{done:true},reply:result.reply,reward,heading:result.fight?v.name+' · Leave the area to retreat':v.name};
+    return {next:{done:true},reply:result.reply,reward:result.fight?'Leave the area to retreat':reward,heading:v.name};
   };
   try{
     readStory({title:v.title,villain:id},s,commit,()=>{},()=>{
       keeperOpen=false;releaseControls();paused=overlayOpen();resetTiming();
       useMoreT=0;
-      if(challenge&&f===P.stats.lostForest&&!P.dead&&!saveSuspended)BRAWL.villain(v.x*T,v.z*T,v);
+      if(challenge&&f===P.stats.lostForest&&!P.dead&&!saveSuspended&&BRAWL.villain(v.x*T,v.z*T,v))
+        chat(v.name,v.taunt,'bark');
       renderUsePrompt();renderJournal();
     });
   }catch(e){keeperOpen=false;paused=overlayOpen();throw e}
@@ -4361,7 +4362,9 @@ function rogueDefeated(id){
   if(!result)return;
   const reward=rogueReward(result);
   jlog(rogues.byId(id).name+' · '+result.reply,'ok');
-  toast(result.reply+'\n'+reward,6000);sfx('quest');save(true);
+  chat('',result.reply,'',null,true);
+  if(reward)toast(reward,6000);
+  sfx('quest');save(true);
 }
 const rogueFolk=rogues.villains.map(v=>({
   ref:{name:v.name,woodRole:v.role},id:v.id,look:v.look,garb:v.garb,

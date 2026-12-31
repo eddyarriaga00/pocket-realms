@@ -37,7 +37,7 @@ export function initBrawl(api) {
       e.poise = e.poiseMax; enemies().push(e); });
     gang.n = kinds.length; feed && feed('gang');
   }
-  function aggro() { if (gang.aggro) return; gang.aggro = true; sfx('lock'); for (const e of enemies()) if (e.gang && !e.dead) { e.state = 'circle'; e.st = 0.4 + e.i * 0.35; } const t0 = gangThugs()[0]; if (t0) float(t0.x, t0.y - 46, gang.taunt || TAUNT[(Math.random() * TAUNT.length) | 0], '#ff6ad5', true);
+  function aggro() { if (gang.aggro) return; gang.aggro = true; sfx('lock'); for (const e of enemies()) if (e.gang && !e.dead) { e.state = 'circle'; e.st = 0.4 + e.i * 0.35; } const t0 = gangThugs()[0]; if (t0 && !gang.villain) float(t0.x, t0.y - 46, TAUNT[(Math.random() * TAUNT.length) | 0], '#ff6ad5', true);
     const rk = gang.boss && gangThugs().find(e => e.ty === 'boss'); if (rk && fx.cut && fx.cut(P.stats.rookSeen ? 'rookAgain' : 'rook', { foe: rk })) P.stats.rookSeen = (P.stats.rookSeen || 0) + 1;
     if (!gang.villain && !P.stats.brawlTip) { P.stats.brawlTip = 1; toast('Crimson Fang! When one flashes a pink “!”, tap attack to COUNTER. Hold attack for a charged slash.', 4200); } }
   const gangThugs = () => enemies().filter(e => e.gang && !e.dead);
@@ -243,7 +243,7 @@ export function initBrawl(api) {
   function pick(x, y, name, look, friends) { if (gang || floor() !== 1) return false; spawn({ x, y }, friends ? ['punk', 'bat'] : ['punk']); if (!gang) return false;
     const th = gangThugs(); if (th[0]) { th[0].gname = name; if (look) th[0].look = { hair: look.hair, style: look.style }; th[0].x = x; th[0].y = y; } aggro(); return true; }
   // A chosen fight with one named person. Walking well away calls it off.
-  function villain(x, y, v) { if (gang?.aggro || floor() !== 1) return false; if (gang) clear(false); spawn({ x, y }, [v.ty]); if (!gang) return false; gang.villain = v.id; gang.taunt = v.taunt; const e = gangThugs()[0]; e.x = x; e.y = y; e.name = e.gname = v.name; e.woodRole = v.role; e.look = v.look; e.garb = v.garb; aggro(); return true; }
+  function villain(x, y, v) { if (gang?.aggro || floor() !== 1) return false; if (gang) clear(false); spawn({ x, y }, [v.ty]); if (!gang) return false; gang.villain = v.id; const e = gangThugs()[0]; e.x = x; e.y = y; e.name = e.gname = v.name; e.woodRole = v.role; e.look = v.look; e.garb = v.garb; aggro(); return true; }
   function ambush(x, y, name) { if (gang || floor() !== 1) return false; spawn({ x, y }, ['bat', 'knife', 'punk']); if (!gang) return false; gang.road = true; const th = gangThugs(); th.forEach((e, i) => { e.gname = i ? 'Road Bandit' : name || 'Bandit Chief'; }); return true; } // a crew waiting on a country road: they leave you alone until you get out
   return { pick, villain, bounties, zones, ambush, tick, ai, onHit, onDown, counter, finisher, finisherTarget, resolveFinish, hold, resolveHeavy, cancelCharge, view, marks, threat, get charge() { return charging ? chK : 0; }, style: () => style.n ? { n: style.n, pts: style.pts, r: rankOf(style.pts), t: style.t } : null,
     poi: () => gang && !gang.aggro ? [gang.x / T, gang.y / T] : null, get active() { return !!(gang && gang.aggro); }, spawnNow: () => { gang && clear(false); spawn(); return !!gang; }, get gang() { return gang; } };

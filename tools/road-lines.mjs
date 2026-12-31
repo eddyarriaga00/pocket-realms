@@ -8,6 +8,36 @@ import {nellReply} from '../js/eclipse/woodland.js';
 import {roadTraders,roadFavors,roadMemory} from '../js/eclipse/road-trade.js';
 import {voices} from '../js/eclipse/voices.js';
 
+import {villains,scene,choose,win} from '../js/eclipse/villains.js';
+
+// Walk real outcomes, including paying the money back and returning after
+// midnight. A shared journal entry is one take, a shared quote is one per NPC.
+export function encounterInventory(){
+  const rows=new Map();
+  for(const v of villains){
+    const fresh=()=>({campaign:true,done:true,step:20,age:18});
+    const id=v.id,mended=fresh(),deal=fresh(),[item,count]=v.reason.cost;
+    const paid=choose(mended,id,'reason',5,{[item]:count});
+    const cut=choose(deal,id,'cut',5);
+    const branches={
+      meet:scene(fresh(),id,5).line,child:scene({campaign:true,away:true,step:5,age:12},id,5).line,
+      reason:paid.reply,report:choose(fresh(),id,'report',5).reply,cut:cut.reply,
+      fight:choose(fresh(),id,'fight',5).reply,won:win(fresh(),id,5).reply,taunt:v.taunt,
+      mended:scene(mended,id,6).line,after:choose(mended,id,'thanks',6).reply,
+      bargain:scene(deal,id,6).line,tomorrow:scene({...fresh(),villains:{[id]:{end:'mended',day:5}}},id,5).line,
+      short:choose(fresh(),id,'reason',5).reply,spent:choose(deal,id,'repay',6).reply,
+      repaid:choose(deal,id,'repay',6,{coin:v.cut.coin}).reply,
+    };
+    for(const [branch,text] of Object.entries(branches)){
+      const speaker=branch==='taunt'||text.includes('“')?v.name:'Narrator';
+      const route=branch==='taunt'||branch==='won'?'subtitle':'story-page';
+      const key=JSON.stringify([route,speaker,text]);
+      if(!rows.has(key))rows.set(key,{story:id,speaker,branch,text,route});
+    }
+  }
+  return [...rows.values()];
+}
+
 export function tradeInventory(){
   const lines=[];
   for(const [id,{idle,order}] of Object.entries(roadTraders)){
@@ -108,7 +138,7 @@ export function roadInventory(watch=f=>f){
 
 if(import.meta.url===pathToFileURL(process.argv[1]||'').href){
   const {lines:scenes,pages}=roadInventory();
-  const lines=scenes.concat(pages,tradeInventory());
+  const lines=scenes.concat(pages,tradeInventory(),encounterInventory());
   if(process.argv[2])writeFileSync(process.argv[2],JSON.stringify(lines,null,1)+'\n');
   const by={};
   for(const l of lines)by[l.story+' / '+l.speaker]=(by[l.story+' / '+l.speaker]||0)+1;

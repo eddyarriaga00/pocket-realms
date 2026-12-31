@@ -2,7 +2,7 @@
 // Every new line requires a recording. --require-all also rejects known gaps.
 import assert from 'node:assert/strict';
 import {readFileSync,statSync} from 'node:fs';
-import {roadInventory,tradeInventory} from './road-lines.mjs';
+import {roadInventory,tradeInventory,encounterInventory} from './road-lines.mjs';
 import {readStory,listenToStory,stopRoadReading} from '../js/eclipse/road-reader.js';
 import {createVoice,setSceneVoice,pageReader} from '../js/eclipse/voice.js';
 import {CAST_CUES} from '../js/eclipse/cast-cues.js';
@@ -58,11 +58,18 @@ const knownGaps=new Set([
 assert.equal(pages.length,27,'journal hints and endings outside the scene list');
 const orders=tradeInventory();
 assert.equal(orders.length,42);
-for(const l of lines.concat(pages,orders)){
+const encounters=encounterInventory();
+assert.equal(encounters.length,39);
+const silent=new Set(['meet','child','reason','fight','taunt','mended','after','bargain','tomorrow']);
+for(const key of silent)knownGaps.add('quack/'+key);
+for(const l of lines.concat(pages,orders,encounters)){
   const narrator=l.speaker==='Narrator';
   const found=Object.entries(narrator?NARRATOR_CUES:CAST_CUES).find(([,c])=>
-    c.text===l.text&&(narrator?c.route==='story-page':c.speaker===l.speaker));
+    c.text===l.text&&(narrator?c.route===l.route:c.speaker===l.speaker));
   if(!found){
+    if(l.story==='quack'&&silent.has(l.branch)){
+      missing.add('quack/'+l.branch);continue;
+    }
     assert.ok(l.story==='bell'&&knownGaps.has(l.text),'no cue: '+l.speaker+' | '+l.text);
     missing.add(l.text);continue;
   }
@@ -73,7 +80,7 @@ for(const l of lines.concat(pages,orders)){
     if(l.text.includes('“'))assert.equal(cue.breaks[0][2],l.speaker);
   }
   if(cue.heading)assert.equal(pageReader(cue.heading,l.text),l.speaker);
-  if(narrator)assert.equal(pageReader('You',l.text),'Narrator');
+  if(narrator&&l.route==='story-page')assert.equal(pageReader('You',l.text),'Narrator');
   const file=new URL('../sounds/voice/'+(narrator?'narrator/':'cast/')+found[0]+'.mp3',import.meta.url);
   assert.ok(statSync(file).size>1024,found[0]);
   recordings.push([l,file.pathname.split('/sounds/voice/')[1]]);
@@ -146,7 +153,19 @@ muted=false;
 r=open();r.d.onclose();assert.ok(said[0].stopped);assert.equal(finished,1);
 r=open();r.d.isConnected=false;pass(.1);assert.ok(said[0].stopped);
 
-// Villain pages share the reader and keep their old silent, immediate buttons.
+// An actual encounter waits through the reply even when playback is unavailable.
+const hob={title:'Wire under the leaves',villain:'snare'};
+r=open(hob,{...page,speaker:'Hob Tallis'});
+assert.ok(allHeld(r));
+said[0].live=false;pass(30);click(r.buttons()[0]);
+assert.equal(said[1].speaker,'Hob Tallis');
+assert.ok(allHeld(r));
+said[1].live=false;pass(30);click(r.buttons()[0]);assert.equal(finished,1);
+muted=true;r=open(hob);assert.ok(allHeld(r));pass(30);
+click(r.buttons()[0]);pass(30);click(r.buttons()[0]);assert.equal(finished,1);
+muted=false;
+
+// Unrelated callers can still use the immediate reader.
 for(const roadStory of [undefined,null,false,'']){
   r=open({title:'Villain',roadStory});
   assert.equal(said.length,0);assert.ok(r.buttons().every(b=>!b.disabled));
@@ -207,4 +226,4 @@ listenToStory(card);card.isConnected=false;pass(.1);stopRoadReading();
 assert.equal(stopped,2);
 
 console.log('road-voice ok:',lines.length,'scene and follow-up lines,',pages.length,
-  'additional journal readings,',orders.length,'shop lines,',missing.size,'text-only gaps');
+  'additional journal readings,',orders.length,'shop lines,',encounters.length,'encounter lines,',missing.size,'text-only gaps');

@@ -70,8 +70,8 @@ export function readStory(offer,s,commit,pin,finish){
   const title=d.querySelector('small'),speaker=d.querySelector('strong'),line=d.querySelector('#roadLine'),
     next=d.querySelector('.roadAnswers p'),row=d.querySelector('section');
   let closed=false,acted=false,clip=null;
-  // Road Stories are read aloud and wait to be heard. Villain pages are not.
-  const gate=offer.roadStory?readingGate(()=>line.textContent,()=>{
+  // A confrontation waits for both the speaker and any journal narration.
+  const gate=offer.roadStory||offer.villain?readingGate(()=>line.textContent,()=>{
     if(!closed&&d.isConnected)return true;
     clip?.stop();return false;
   },ready=>{
@@ -81,7 +81,9 @@ export function readStory(offer,s,commit,pin,finish){
   const ready=()=>!gate||gate.check();
   function speak(who){
     if(!gate)return;
-    clip=sceneVoice()?.play(pageReader(who,line.textContent),line.textContent,line,speaker);
+    const reader=pageReader(who,line.textContent);
+    if(offer.villain&&reader==='Narrator')speaker.textContent='Your journal';
+    clip=sceneVoice()?.play(reader,line.textContent,line,speaker);
     if(clip)gate.hold=clip.held;
     const waiting=!gate.check();
     for(const b of row.children)b.disabled=waiting;
@@ -125,7 +127,7 @@ export function readStory(offer,s,commit,pin,finish){
     // Place the destination action away from rapid taps on Continue.
     if(!answer.next.done&&!answer.following)button(answer.hasPin?'Replace map pin':'Mark trail',()=>{if(performance.now()-answered>350){pin();end()}});
     else if(answer.following)next.textContent+='  ·  Trail marked';
-    speak('Narrator');
+    speak(offer.villain?s.speaker:'Narrator');
     focusStory(d,row.children);
   });
   if(s.actions.length)button(s.back||'Another time',end,true);

@@ -671,10 +671,13 @@ for(const [key,text] of Object.entries(chapterLines)){
   add({segment:'chapter',chapter,scene:chapterReading(chapter).title,branch,
     speaker:'Narrator',text,route:'chapter',routed:true,files:['js/eclipse/chapter-readings.js']});
 }
-const {roadInventory,tradeInventory}=await import('./road-lines.mjs');
+const {roadInventory,tradeInventory,encounterInventory}=await import('./road-lines.mjs');
 for(const {story:scene,speaker,branch,text,route} of tradeInventory())
   add({segment:'road orders',chapter:null,scene,speaker,branch,text,route,speech:true,
     files:['js/eclipse/road-trade.js']});
+for(const {story:scene,speaker,branch,text,route} of encounterInventory())
+  add({segment:'road encounters',chapter:null,scene,speaker,branch,text,route,speech:speaker!=='Narrator',
+    files:['js/eclipse/villains.js','js/eclipse/road-reader.js','js/game.js']});
 const road=roadInventory();
 for(const {story:scene,speaker,text,route} of road.lines.concat(road.pages)){
   add({segment:'road stories',chapter:null,scene,speaker,text,route,speech:speaker!=='Narrator',
