@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {laundryProp,bedsideProp} from './handcraft.js';
+import {laundryProp,bedsideProp,workshop} from './handcraft.js';
 import {gripFrame,holdAt,plant} from './pose.js';
 
 // Mark all grips in the prop's local frame. Reconstruct even the receiving
@@ -249,6 +249,66 @@ export function walkingBasket(scene){
     const side=rel.x*Math.cos(turnHero)-rel.z*Math.sin(turnHero)>0?'R':'L';
     point.set(dx*.359,0,dz*.359).add(at);
     handle(hero,side,-dx,-dz,share);
+  }};
+}
+
+// A walker's delivery: one basket in both hands, or resting on a stand at
+// either end of the route. The goods ride in it the whole way.
+export function deliveryBasket(scene,kind){
+  const basket=laundryProp('basket');
+  basket.scale.setScalar(.9);
+  const goods=workshop();
+  function add(geo,color,x,y,z,rx=0,rz=0){
+    goods.place(geo.rotateZ(rz).rotateX(rx),color,x,y,z);
+  }
+  if(kind==='groceries'){
+    for(const z of [-.05,.035])add(new T.CapsuleGeometry(.036,.13,4,8),0xc98d4a,-.035,0,z,0,Math.PI/2);
+    for(const [x,z] of [[.075,-.045],[.092,.025],[.055,.06]])add(new T.SphereGeometry(.036,9,7),0xb4483c,x,0,z);
+    for(const x of [.015,.065])add(new T.ConeGeometry(.034,.13,7),0x5d8a45,x,.035,-.072,-.5,-.25);
+  }else{
+    for(const [x,y] of [[-.052,-.012],[-.047,.012]])add(new T.TorusGeometry(.064,.017,7,18),0xc7ad7a,x,y,.005,Math.PI/2);
+    for(const z of [-.055,0,.055])add(new T.CylinderGeometry(.022,.022,.07,9),0x8d6038,.072,0,z,0,Math.PI/2);
+  }
+  basket.add(goods.finish(kind));
+  const wood=workshop();
+  wood.place(new T.BoxGeometry(.44,.05,.36),0x60351f,0,-.025,0);
+  for(const x of [-.18,.18])for(const z of [-.14,.14])
+    wood.place(new T.BoxGeometry(.055,1,.055),0x60351f,x,-.55,z);
+  const stand=wood.finish('Basket stand'),stands=[stand,stand.clone()];
+  for(const table of stands){table.visible=false;scene.add(table)}
+  basket.visible=false;scene.add(basket);
+  const point=new T.Vector3(),pole=new T.Vector3(),frame=new T.Quaternion(),turn=new T.Quaternion();
+  const up=new T.Vector3(0,1,0),grips={L:gripFrame(0,-.35,.94,-1,0,0),R:gripFrame(0,-.35,.94,1,0,0)};
+  // Height of the basket's middle above the ground when it sits on a stand.
+  const rest=.62,foot=.162;
+  function hide(){basket.visible=stands[0].visible=stands[1].visible=false}
+  return {basket,stands,hide,show(ch,spots,load,ground){
+    spots.forEach((spot,i)=>{
+      const stand=stands[i];
+      stand.visible=true;stand.rotation.y=spot.yaw;
+      stand.position.set(spot.x,ground(spot.x,spot.z)+rest-foot,spot.z);
+    });
+    basket.visible=true;
+    const held=load.held,end=spots[load.at==='start'?0:1];
+    if(!ch||!held){
+      basket.position.set(end.x,ground(end.x,end.z)+rest,end.z);basket.rotation.y=end.yaw;
+      return;
+    }
+    const r=ch.root,yaw=r.rotation.y;
+    const s=r.scale.y;
+    point.set(r.position.x+Math.sin(yaw)*.39*s,r.position.y+1.05*s,r.position.z+Math.cos(yaw)*.39*s);
+    basket.position.set(end.x,ground(end.x,end.z)+rest,end.z).lerp(point,held);
+    const swing=Math.atan2(Math.sin(yaw-end.yaw),Math.cos(yaw-end.yaw));
+    basket.rotation.y=end.yaw+swing*held;
+    turn.setFromAxisAngle(up,basket.rotation.y);
+    // Hands stay on the handles until it is down, then let go.
+    const grip=Math.min(1,held*4);
+    for(const side of ['L','R']){
+      const sign=side==='L'?1:-1;
+      point.set(sign*.171,0,0).applyQuaternion(turn).add(basket.position);
+      holdAt(ch,side,point,frame.multiplyQuaternions(turn,grips[side]),
+        pole.set(sign*.7,-1,-.4).applyQuaternion(turn),grip,.7);
+    }
   }};
 }
 

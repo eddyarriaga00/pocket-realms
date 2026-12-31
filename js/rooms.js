@@ -326,6 +326,7 @@ export function initRooms(api) {
       lastSale=now;
       P.inv.coin-=cost;
       api.give('wood',count,P.x,P.y-14);
+      api.countCoins?.(cur);
       toast(count+' wood · −'+cost+' mon');
       save();
       return true;

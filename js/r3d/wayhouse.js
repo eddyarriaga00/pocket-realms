@@ -34,6 +34,15 @@ export function buildWayhouse(){
       }
       for(let i=0;i<8;i++)if(roof||i<4||i%2)add(side,x,.36+.145*i,-.72,.115,.14,1.36,i%3?oak:scar);
       add(side,x,.5,.72,.11,.46,1.37,oak);
+      if(hearth){
+        const board=side+'Board',face=x+sign*.118;
+        for(let i=0;i<8;i++)add(board,face,1.19,-1.34+i*.166,.058,.849,.16,i%3?oak:scar);
+        for(const level of [.86,1.51]){
+          add(board,face+sign*.044,level,-.76,.035,.065,1.32,ink);
+          for(const z of [-1.3,-.23])add(board,face+sign*.075,level,z,.025,.053,.057,gold);
+        }
+        add(board,face+sign*.067,1.19,-.76,.036,.07,1.34,scar,.49);
+      }
       for(const y of [.77,1.61,1.9])add(side,x,y,0,.18,.09,3.1,ink);
       for(let i=1;i<6;i++)add(side,x,1.19,i*.235,.11,.81,.038,ink);
       if(hearth)add(side+'Light',x,1.19,.71,.024,.79,1.36,'#ffc579');
@@ -150,6 +159,7 @@ export function buildWayhouse(){
     perLamp=(parts.roof.length-roofParts)/3;
     for(const [k,list] of Object.entries(parts)){
       const m=batches[k]=new T.InstancedMesh(box,k==='beacons'?beacon:k.endsWith('Light')?paper:wood,list.length);
+      if(k.endsWith('Board'))m.name=k;
       if(k==='beacons')m.name='Crossing lamps';
       list.forEach(([mat,col],i)=>{m.setMatrixAt(i,mat);m.setColorAt(i,empty.set(col))});
       // Include future lamps in the culling bounds before reducing count.
@@ -174,11 +184,17 @@ export function buildWayhouse(){
     }
     s.cloth.visible=true;
   }
-  function frame(pad,y,state,night){
+  // Paired weather boards slide along the outside walls, never through a
+  // guest or across the central aisle. Reuse the shell material and geometry.
+  let closed=0,heated=false;
+  function frame(pad,y,state,night,storm,dt=.016){
     const level=state?.stage??0,lit=!!state?.lit;
     const count=state?.lamps||0;
     if(stage!==level)build(level);
+    heated=level>=2&&!!state.keeper;
     if(batches.beacons){
+      closed=T.MathUtils.clamp(closed+(storm?1:-1)*dt*1.24,0,1);
+      batches.westBoard.position.z=batches.eastBoard.position.z=1.47*closed*closed*(3-2*closed);
       batches.roof.count=roofParts+count*perLamp;
       batches.beacons.count=count;
       beacon.color.set(night?'#fffbe3':'#ad876e');
@@ -193,6 +209,7 @@ export function buildWayhouse(){
     const inside=Math.abs(u)<2.4&&Math.abs(v)<1.89;
     const show=(key,on)=>{
       batches[key].visible=on;
+      if(batches[key+'Board'])batches[key+'Board'].visible=on;
       if(batches[key+'Light'])batches[key+'Light'].visible=on;
     };
     // Also cut when the player walks behind the building with the
@@ -207,5 +224,5 @@ export function buildWayhouse(){
     show('east',!between||cx<2&&u<2);
     show('back',!between||cz> -1.39&&v> -1.39);
   }
-  return {root,frame,cut,cover,get repaired(){return root.visible&&stage>0}};
+  return {root,frame,cut,cover,get heated(){return heated},get repaired(){return root.visible&&stage>0}};
 }

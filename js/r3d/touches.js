@@ -4,6 +4,7 @@ import * as T from 'three';
 import {workshop} from './joinery.js';
 import {loft} from '../eclipse/sunwheel.js';
 import {holdAt,gripFrame,plant} from './pose.js';
+import {palmLocal} from './grip.js';
 import {press,windowSeat,proofTimes,drawerTimes,porchTop,fenceTop,ease} from '../eclipse/touches.js';
 
 // Built with the room, so the drawer and cushion are shared by every visit.
@@ -247,4 +248,47 @@ export function makeTouches(scene){
     else if(act.kind==='lean')lean(act,hero,height);
     else if(act.kind==='vault')vault(act,hero,height);
   };
+}
+
+// A vendor tells the takings over: coins heaped in the left palm, the right
+// hand moving them across one at a time. Purely visual.
+export function coinCount(scene){
+  const geo=new T.CylinderGeometry(.021,.021,.007,12);
+  const gold=new T.MeshLambertMaterial({color:0xf0bd52,emissive:0x4a3208});
+  const coins=Array.from({length:5},()=>{const o=new T.Mesh(geo,gold);o.name='Vendor coin';o.visible=false;scene.add(o);return o});
+  const at=new T.Vector3(),pole=new T.Vector3(),palm=new T.Vector3(),pick=new T.Vector3(),turn=new T.Quaternion();
+  const up=new T.Vector3(0,1,0),frame=new T.Quaternion();
+  const cup=gripFrame(-.8,0,.6,0,1,0),pinch=gripFrame(.8,-.35,.45,0,-1,0);
+  const ease=T.MathUtils.smoothstep;
+  function hide(){for(const coin of coins)coin.visible=false}
+  // `beat` is seconds since the sale, `left` how long the count still runs.
+  return {coins,hide,show(ch,beat,left,calm,counter=false){
+    const weight=ease(beat,0,.35)*ease(left,0,.35);
+    if(!ch||weight<=0){hide();return}
+    const r=ch.root,s=r.scale.y;
+    turn.setFromAxisAngle(up,r.rotation.y);
+    // Count above the Press counter and its stack of books.
+    const raise=counter?.37:0;
+    const local=(x,y,z)=>at.set(x*s,(y+raise)*s,z*s).applyQuaternion(turn).add(r.position);
+    holdAt(ch,'L',local(.07,.97,.27),frame.multiplyQuaternions(turn,cup),
+      pole.set(.8,-1,-.3).applyQuaternion(turn),weight,.3);
+    // One coin every half second: reach down, take it, set it by the thumb.
+    const n=calm?0:Math.min(2,Math.max(0,Math.floor((beat-.4)/.5)));
+    const u=calm?0:T.MathUtils.clamp((beat-.4-n*.5)/.5,0,1);
+    const lift=Math.sin(Math.PI*u);
+    holdAt(ch,'R',local(.015-.045*lift,1.035+.05*lift,.275),frame.multiplyQuaternions(turn,pinch),
+      pole.set(-.8,-1,-.3).applyQuaternion(turn),weight,.55);
+    ch.bones['DEF-handL'].localToWorld(palmLocal(palm));
+    ch.bones['DEF-handR'].localToWorld(pick.set(0,.135,.035));
+    coins.forEach((coin,i)=>{
+      coin.visible=weight>.6;
+      // Three go across; two stay heaped in the middle of the palm.
+      const moved=i<3&&!calm&&(i<n||i===n&&u>.75);
+      at.set(moved?.045:-.012+(i%2)*.022,.012+(moved?i:i%3)*.0075,moved?.02:(i%3)*.012-.012)
+        .multiplyScalar(s).applyQuaternion(turn).add(palm);
+      coin.position.copy(at);
+      if(!calm&&i===n&&u>.3&&u<=.75)coin.position.copy(pick);
+      coin.scale.setScalar(s);
+    });
+  }};
 }

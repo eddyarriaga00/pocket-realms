@@ -69,6 +69,28 @@ export function spoke(m,now,accepted){
   else m.tryAt=now+4;
 }
 
+// Once a visit, eyes drop from the hero's face to the sword or armour they
+// really have on, then come back up. A wary neighbour watches the blade longer.
+export function regard(m,now,gear,familiar=0){
+  if(!m.near){m.sized=null;return ''}
+  if(!m.sized){
+    // A wary first glance is over at once. Wait until they stop to watch.
+    if(!m.gaze||m.saying||familiar<0&&!m.engaged||!(gear?.blade||gear?.garb))return '';
+    const garb=gear.garb&&(!gear.blade||familiar>=0&&m.sizedLast==='blade');
+    m.sized={item:garb?'garb':'blade',at:now};m.sizedLast=m.sized.item;
+  }
+  const t=now-m.sized.at;
+  return m.gaze&&gear?.[m.sized.item]&&t>=.45&&t<(familiar<0?2:1.35)?m.sized.item:'';
+}
+
+// A look for people at their work who keep no manners of their own: glance,
+// go back to the job, and only now and then glance again.
+export function passingGlance(s,now,distance){
+  if(distance>4.5){s.at=null;return false}
+  if(s.at==null&&distance<4.2)s.at=now;
+  return s.at!=null&&(now-s.at)%9<1.6;
+}
+
 // Hold one heading until the hero has clearly moved round it.
 export function faceToward(m,target){
   const off=m.heading===null?Math.PI:Math.atan2(Math.sin(target-m.heading),Math.cos(target-m.heading));

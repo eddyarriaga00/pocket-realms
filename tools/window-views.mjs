@@ -30,7 +30,7 @@ assert.deepEqual(subtractBox([0,0,0,1,1,1],[2,2,2,3,3,3]),[[0,0,0,1,1,1]]);
 
 const bytes=fs.readFileSync(new URL('../models/eclipse/cottage.glb',import.meta.url));
 const {scene}=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'');
-const damage=cottageFall(scene,null);openCottageWindows(scene);
+const damage=cottageFall(scene,null);const weather=openCottageWindows(scene);
 scene.getObjectByName('SootSun').visible=false; // a later winter's decal
 // Meshes sharing a material must agree on vertex alpha, or three.js swaps
 // shader variants on every draw.
@@ -65,6 +65,15 @@ for(const side of [-1,1])for(const u of [1.33,1.48,1.79,1.93])for(const y of [1.
 }
 assert(rays>90&&clear/rays>.6,`only ${clear} clear of ${rays} rays through glass`);
 console.log(`cottage sightlines: ${rays} of 128 reach the glass and the room, ${clear} past no lead`);
+const leaf=scene.getObjectByName('Keeper storm shutters');
+weather(1,true,.36);
+assert(leaf.position.x<0&&leaf.position.x>-.477,'shutters travel gradually');
+weather(1,true,1);
+assert.equal(Math.abs(leaf.position.x),0);
+weather(1,true,.02,true);
+assert(!leaf.visible,'escape drill beats rain');
+weather(1,false,1);
+assert(leaf.visible&&leaf.position.x===-.477,'clearing sky reopens the window');
 // The pane, rim and bars swing with the escape sash and leave the way clear.
 const sash=scene.getObjectByName('EscapeSash'),pane=sash.getObjectByName('Cottage window glass');
 assert(pane,'glass belongs to the sash');

@@ -1,3 +1,4 @@
+import {sunrise,sunset} from '../eclipse/calendar.js';
 import {windowView} from './window-views.js';
 import {worktables} from './worktables.js';
 import {workshop,paintGrain,CLOTH} from './joinery.js';
@@ -176,9 +177,9 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
       spoon.userData.held=mix===1;
     };
   }
-  const candleStarts=[];
+  const candleStarts=[],tapers=[];
   function candle(x,y,z){
-    candleStarts.push(lit.length);
+    candleStarts.push(lit.length);tapers.push({wax:round.length,fire:lit.length,y});
     rod(x,y+.024,z,.105,.048,brass);rod(x,y+.149,z,.056,.226,ivory);
     // Rolled brass lip, wick and cooled wax running down one side.
     rod(x,y+.047,z,.108,.014,bronze);
@@ -812,6 +813,13 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
         return;
       }
       small.visible=L.alone;
+      // The vertex paint is shared by the whole room. Only weather these keepsakes.
+      g.userData.relics=['MendedBoots','CopperKettle','ScarletSpool'].map(id=>{
+        const m=scene.getObjectByName(id);
+        if(!m.isMesh)return null;
+        m.material=m.material.clone();
+        return m;
+      }).filter(Boolean);
       for(const [key,id] of [['thread','ScarletSpool'],['peel','CitrusRibbon']]){
         const source=g.getObjectByName(key+' source'),detail=scene.getObjectByName(id);
         // Once the house is empty the curled rind stays by the mortar.
@@ -948,7 +956,7 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
     joinery.name='Joinery';joinery.receiveShadow=true;g.add(joinery);
   }
   batch(wood,shapes.box(1,1,1),new T.MeshLambertMaterial({map:grain}));
-  batch(round,shapes.cylinder(1,1,1,12),new T.MeshLambertMaterial());
+  const turned=batch(round,shapes.cylinder(1,1,1,12),new T.MeshLambertMaterial());
   if(spoonWood.length){
     const spoons=new T.Group();
     spoons.add(batch(spoonWood,shapes.box(1,1,1),new T.MeshLambertMaterial({map:grain})),
@@ -959,6 +967,35 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
     g.add(spoons);
   }
   const lamps=batch(lit,shapes.box(1,1,1),new T.MeshBasicMaterial());
+  // Burn from the top down. Keep the bases planted, and lower wick, drips
+  // and both flame layers together. Never reset the omen's dimmed colours.
+  let spent=-1,wear=-1,kit;
+  g.userData.houseTime=(clock,f)=>{
+    const season=clock.lightSeason||clock.season,start=sunset(season),end=sunrise(season);
+    const afterDusk=clock.t>=start,night=afterDusk||clock.t<end;
+    const n=night?Math.floor(40*(clock.t+(afterDusk?0:1)-start)/(1+end-start)):clock.t<.25?40:0;
+    if(n!==spent&&tapers.length){
+      spent=n;
+      const factor=1-n*.015,drop=.226*(1-factor);
+      const m=turned.instanceMatrix.array,b=lamps.instanceMatrix.array;
+      for(const {wax,fire,y} of tapers){
+        for(const j of [1,3,4,5,6]){
+          const i=wax+j,k=i*16;
+          m[k+5]=round[i][4]*(j===3?1:factor);
+          m[k+13]=j===3?round[i][1]-drop:y+.036+(round[i][1]-y-.036)*factor;
+        }
+        for(let i=fire;i<fire+2;i++)b[i*16+13]=lit[i][1]-drop;
+      }
+      turned.instanceMatrix.needsUpdate=lamps.instanceMatrix.needsUpdate=true;
+    }
+    if(!cottage)return;
+    const w=f?.step>=3?Math.min(1,.08+(f.winter?.index||0)*.049+Math.max(0,(f.age||12)-12)*.14):0;
+    if(kit===g.userData.relics&&w===wear)return;
+    kit=g.userData.relics;wear=w;
+    for(const m of kit||[])m.material.color.setRGB(1-w*.28,1-w*.35,1-w*.37);
+    const bowl=g.userData.chippedBowl;
+    if(bowl)bowl.material.color.setRGB(1-w*.18,1-w*.25,1-w*.31);
+  };
   if(L.house?.lastSeal||L.house?.family&&L.house.alarm){
     // A single small batch per visit. Follow the posed palm in room
     // space, including on late model loads and reduced-motion holds.

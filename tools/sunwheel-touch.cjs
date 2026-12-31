@@ -1,4 +1,5 @@
 // BASE=http://127.0.0.1:48252 SHOTS=/tmp/loft node tools/sunwheel-touch.cjs
+// Append --details for shutters, wear, remembrance and putting away a sword.
 // Append --lights for paid crossing nights, map search and walking the last stretch.
 // Append --guest for both answers at the full wayhouse, overnight and on reload.
 // Append --holding for the deed, repairs, payroll and council hearing.
@@ -15,7 +16,8 @@ const base=process.env.BASE||'http://127.0.0.1:48252', shots=process.env.SHOTS;
   try{
     const guest=process.argv.includes('--guest');
     const lights=process.argv.includes('--lights');
-    const holding=lights||guest||process.argv.includes('--holding');
+    const details=process.argv.includes("--details");
+    const holding=details||lights||guest||process.argv.includes('--holding');
     const orders=holding||process.argv.includes('--orders');
     const sweep=process.argv.includes('--doors');
     for(const width of sweep?[640]:[640,435]){
@@ -75,6 +77,96 @@ const base=process.env.BASE||'http://127.0.0.1:48252', shots=process.env.SHOTS;
         if(goal===0?inside:!inside||z>=goal)throw Error('Failed to walk to '+goal+' from '+JSON.stringify(path.slice(-5)));
         return [loc(),path.slice(-5)];
       },[key,goal]));
+      if(details){
+        // Only a disposable clock and save. Movement through the Press uses
+        // the ordinary touch path. No flags are added to production renders.
+        await page.evaluate(()=>{
+          const g=__game,p=g.P,o=g.world.sites.find(o=>o.type==='relay'&&o.id===2);
+          p.stats.wayhouse={v:1,day:5,title:5,settled:7,keeper:1,stage:3,fuel:6,purse:16,policy:'crossing',steward:6,log:[],worked:0,low:0,guard:0,crossing:0,till:0};
+          g.clock.day=7;g.clock.t=.28;
+          window.wet=false;
+          for(const key of ['rain','snow','blizzard','intensity'])Object.defineProperty(g.clock,key,{configurable:true,
+            get:()=>key==='intensity'?Number(wet):key==='rain'&&wet,set(){}});
+          window.place=(x,z,angle=-Math.PI/2)=>{
+            Object.assign(p,{x:x*16,y:z*16,angle,face:'up'});
+            __r3.stage(angle,true,.14);
+          };
+          place(o.door.x/16-8.75,o.door.y/16+3.7,-.76);
+          window.board=()=>__r3.scene.getObjectByName('westBoard');
+          window.hero=()=>__r3.chars.get(p)?.ch;
+          window.coat=()=>hero()?.mesh.material.userData.weathering;
+        });
+        await page.waitForFunction(()=>board()?.position.z===0);
+        await shot('open',1300);
+        await page.evaluate(()=>wet=true);
+        await page.waitForFunction(()=>board()?.position.z>1.46&&coat()?.x>.72);
+        await shot('rain');
+        await page.evaluate(()=>place(395,269));
+        await page.waitForTimeout(750);
+        await page.keyboard.down('w');
+        try{await page.waitForFunction(()=>coat().y>.02,null,{timeout:4200})}
+        finally{await page.keyboard.up('w')}
+        assert(await page.evaluate(()=>coat().x>.6));
+        await page.evaluate(()=>wet=false);
+        await page.waitForFunction(()=>board()?.position.z===0);
+        await page.evaluate(()=>place(450.3,296.5,-1.23));
+        await shot('remembrance',1900);
+        assert(await page.evaluate(()=>__r3.scene.getObjectByName('Elias · east road remembrance')?.visible));
+        await page.evaluate(()=>{Object.assign(__game.P.stats.lostForest,{step:20,done:true});place(440.5,202.2);__game.clock.t=.68});
+        await shot('porch',2400);
+        await page.evaluate(()=>{
+          window.home=()=>{let room;__r3.scene.traverseVisible(o=>{if(o.userData.houseTime)room=o});return room};
+        });
+        await page.waitForFunction(()=>home()?.userData.relics?.length===3);
+        assert(await page.evaluate(()=>home().userData.relics.every(m=>m.material.color.r<.9)));
+        await page.evaluate(()=>{
+          window.flame=()=>home().children.find(m=>m.isInstancedMesh&&m.material.isMeshBasicMaterial&&
+            Array.from(m.instanceMatrix.array).some((n,i)=>i%16===5&&Math.abs(n-.065)<.0001));
+          const m=flame()?.instanceMatrix.array;
+          window.wick=m?.findIndex((n,i)=>i%16===5&&Math.abs(n-.065)<.0001)+8;
+          window.first=m?.[wick];
+          __game.clock.t=.96;wet=true;
+        });
+        await page.waitForFunction(()=>Math.abs(__r3.scene.getObjectByName('Keeper storm shutters')?.position.x)<.01);
+        assert(await page.evaluate(()=>flame().instanceMatrix.array[wick]<first-.04));
+        assert(await page.evaluate(()=>{
+          const room=home().userData,clock=__game.clock;
+          room.houseTime(clock,{step:1,age:12});
+          const before=room.relics[0].material.color.r;
+          room.houseTime(clock,{step:5,age:12,winter:{index:5}});
+          const firstWinter=room.relics[0].material.color.r;
+          room.houseTime(clock,__game.P.stats.lostForest);
+          return before===1&&before>firstWinter&&firstWinter>room.relics[0].material.color.r;
+        }));
+        await shot('night');await page.evaluate(()=>wet=false);
+        await teleport(2,.95);await page.waitForTimeout(1200);
+        await walk('w',8.4);await shot('inside',980);
+        console.log('inside',await page.evaluate(()=>[__game.P.wep,hero().wep]));
+        assert.deepEqual(await page.evaluate(()=>[__game.P.wep,hero().wep]),['blade','fist']);
+        await at(10,2.91,'counter');
+        const till=()=>page.evaluate(()=>[__game.P.inv.coin,__game.P.inv.wood]);
+        const before=await till();
+        await page.tap('#bUse',{timeout:4000});
+        await page.waitForFunction(()=>__r3.scene.getObjectByName('Vendor coin')?.visible,null,{timeout:5000});
+        assert(await page.evaluate(()=>__r3.scene.getObjectByName('Vendor coin').position.y-hero().root.position.y>.73));
+        await shot('count',180);
+        const after=await till();
+        assert.ok(after[0]<before[0]&&after[1]>before[1]);
+        await page.waitForFunction(()=>!__r3.scene.getObjectByName('Vendor coin').visible);
+        await page.evaluate(()=>__game.P.inv.coin=0);
+        await page.tap('#bUse',{timeout:4000});await page.waitForTimeout(430);
+        assert.deepEqual(await till(),[0,after[1]]);
+        assert(await page.evaluate(()=>!__r3.scene.getObjectByName('Vendor coin').visible&&!__game.G3.purchase));
+        await at(7,8.45,'mat');await walk('s',0);
+        await page.evaluate(()=>place(451,297));
+        await page.waitForFunction(()=>hero().wep==='blade');
+        // Stage an unbreached family at the same site. The existing two
+        // graves stay in place. Elias's marker must disappear.
+        await page.evaluate(()=>Object.assign(__game.P.stats.lostForest,{done:false,step:1,away:true,age:12}));
+        await page.waitForFunction(()=>!__r3.scene.getObjectByName('Elias · east road remembrance')?.visible);
+        assert.deepEqual(errors,[]);
+        await page.close();continue;
+      }
       if(orders){
         const action=async selector=>{await page.tap(selector,{timeout:6000});await page.waitForTimeout(550)};
         const state=()=>page.evaluate(()=>__game.P.stats.timberWrit);

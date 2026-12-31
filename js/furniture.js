@@ -1,4 +1,5 @@
 // Positions and sizes shared by collision, the Use prompt and the bed models.
+import {deliverySpots,quietRoad} from './eclipse/trail-life.js';
 import {stations} from './eclipse/winter.js';
 import {woodBounds} from './eclipse/woodland-layout.js';
 import {woodWorld} from './eclipse/woodland.js';
@@ -34,7 +35,14 @@ const benches=Object.entries(stations).map(([name,[x,z,w,d]])=>({name,x,z,w,d}))
 const yard=[...woodBounds.filter(b=>b.name),...roadside,...benches];
 const trail=[...roadside,...benches];
 
+const stands=Object.values(deliverySpots).flat();
+export function standSolid(f,x,z,r){
+  if(!f?.campaign||x<382-r||x>409+r||z<127-r||z>232+r||quietRoad(f))return false;
+  for(const b of stands)if(Math.abs(x-b.x)<.22+r&&Math.abs(z-b.z)<.18+r)return true;
+  return false;
+}
 export function fixtureSolid(f,x,z,r){
+  if(standSolid(f,x,z,r))return true;
   if(!f?.campaign||z<205-r||z>208+r)return false;
   for(const b of roadside)if(Math.abs(x-b.x)<b.w+r&&Math.abs(z-b.z)<b.d+r)return true;
   return false;

@@ -386,3 +386,17 @@ console.log('furniture: ok');
     assert.deepEqual(labels,action.bell?[[31,7]]:[]);
   }
 }
+
+{ // An old save at either end of a supply run gets a nearby clear spot.
+  for(const [x,z] of [[383,220.7],[383,231.3],[408,127.7],[408,140.3]]){
+    const s=session(),P=s.env.P;
+    Object.assign(P.stats.lostForest,{step:5,away:true});
+    P.x=x*T;P.y=z*T;
+    assert.ok(s.blocked(P.x,P.y,4));
+    assert.ok(s.recoverStoryPosition(P.stats.lostForest));
+    assert.ok(!s.blocked(P.x,P.y,4));
+    assert.ok(Math.hypot(P.x-x*T,P.y-z*T)<2*T);
+    assert(!F.standSolid({campaign:true,step:3},x,z,.25),'no stands during the escape');
+    assert(!F.standSolid({},x,z,.25),'no stands in Classic');
+  }
+}

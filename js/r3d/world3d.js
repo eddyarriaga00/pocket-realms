@@ -29,8 +29,8 @@ import {cutterStep,catchReady} from '../eclipse/reedbank.js';
 import {wornArmour} from '../eclipse/armour.js';
 import {wildWood} from './woodland-fauna.js';
 import {redDeer} from './red-deer.js';
-import {animalFooting,cottagePets,trailLife,patrol,greetings,shyAnimal,observeStag,kilnShift,companion} from '../eclipse/trail-life.js';
-import {demeanor,attend,spoke,faceToward,familiarity,neighborLine} from '../eclipse/demeanor.js';
+import {animalFooting,cottagePets,trailLife,patrol,deliveries,deliverySpots,quietRoad,deliver,greetings,shyAnimal,observeStag,kilnShift,companion} from '../eclipse/trail-life.js';
+import {demeanor,attend,regard,passingGlance,spoke,faceToward,familiarity,neighborLine} from '../eclipse/demeanor.js';
 import {streamOutlands} from './outlands.js';
 import {approach,surveyCaves} from '../eclipse/cave-map.js';
 import {caveView,quartz} from './cave-view.js';
@@ -44,7 +44,7 @@ import {railAction,drinkBeat} from './rail-action.js';
 import {makeLace,advanceLace,performLace,SEAT} from './lamp-lace.js';
 import {ford,deckLift,riverGround,districtInSight} from '../eclipse/ford.js';
 import {waysideTea} from './wayside-tea.js';
-import {walkingPitcher,walkingBasket,performLinen} from './laundry.js';
+import {walkingPitcher,walkingBasket,deliveryBasket,performLinen} from './laundry.js';
 import {makeWardArrival} from './ward-arrival.js';
 import {frameAdmission,makeAdmission} from './admission.js';
 import {frameSupper,performSupper} from './supper.js';
@@ -114,7 +114,7 @@ import {flintKit} from './flint.js';
 import {palmWorld} from './grip.js';
 import {sill,sillHands,keeperReply,keeperHands} from './sill-farewell.js';
 import {makePorch} from './porch.js';
-import {makeTouches} from './touches.js';
+import {makeTouches,coinCount} from './touches.js';
 import {clerkAt} from '../eclipse/touches.js';
 import {makeDeeds} from './deeds.js';
 import {deedKneel,palmKneel,DOORSTEP} from '../eclipse/deeds.js';
@@ -2146,6 +2146,7 @@ export async function createR3D(G) {
       aheadView=null;
       roomFx=rooms.show(roomKeyOf(home),home);
       roomFx.g.visible=true;roomFx.g.position.set(home.x,cottageY(),home.y);
+      roomFx.g.userData.houseTime?.(G.clock,G.P.stats.lostForest);
       return;
     }
     aheadView=null;
@@ -2153,6 +2154,7 @@ export async function createR3D(G) {
     if(roomFx.footstool)roomFx.footstool.visible=false;
     if(roomFx.careProp)roomFx.careProp.visible=false;
     const F = roomFx, y0 = roomY(v), L = v.L; F.g.visible = true; F.g.position.set(v.x, y0, v.y);
+    F.g.userData.houseTime?.(G.clock,G.P.stats.lostForest);
     F.sky?.(G.clock.night||!!L.house?.alarm, G.clock.rain);
     for (let q = 0; q < F.screens.length; q++) F.screens[q].material.color.setHSL(0.47 + ((t * 0.04 + q * 0.27) % 1) * 0.47, 0.55, L.dark ? 0.6 : 0.7); // cyan through blue and violet to pink, never yellow
     if(L.house&&F.g.userData.keepsakes){
@@ -2393,7 +2395,11 @@ export async function createR3D(G) {
     v.L.people.forEach(([n, x, y, yaw, l, o], i) => { const id = (v.L.kiln?'kiln:':'') + v.key + i + n; let e = roomMen.get(id); if (!e) { const { dance, ...oo } = o || {}; e = { name: n, look: look3(l, { sword: false, avatar: 1 + (n.length + i) % 6, face: (n.length + i) % 5, modern: 1 + (n.length % 4), boots: '#2a2f3c', ...oo }) }; roomMen.set(id, e); }
       const held=!i&&G.touch?.kind==='proof'&&v.L.press?G.touch:null;
       if(held){const c=clerkAt(held),face=c.facing;touchClerk=person(e,e.look,(v.x+c.x)*TS,(v.y+c.z)*TS,face?Math.atan2(face.x,face.z):null,dt,{always:true,unarmedScene:true,snap:9}).ch;return}
-      const px = (v.x + x) * TS, py = (v.y + y) * TS, dn = !!(o && o.dance), near = !dn && Math.hypot(P.x - px, P.y - py) < 3.2 * TS; person(e, e.look, px, py, near ? Math.atan2(P.x - px, P.y - py) : yaw + (dn ? Math.sin(G.time * 0.8 + i) * 0.5 : 0), dt, { idleYaw: yaw, talk: v.say === n + x, dance: dn, snap: 5, always: true }); });
+      const px = (v.x + x) * TS, py = (v.y + y) * TS, dn = !!(o && o.dance), near = !dn && Math.hypot(P.x - px, P.y - py) < 3.2 * TS;
+      const sale=!i&&v.L.press&&G.purchase?.n===v.L?G.purchase:null;
+      const seller=person(e, e.look, px, py, near ? Math.atan2(P.x - px, P.y - py) : yaw + (dn ? Math.sin(G.time * 0.8 + i) * 0.5 : 0), dt, { idleYaw: yaw, talk: v.say === n + x, dance: dn, snap: 5, always: true });
+      if(sale)(coins??=coinCount(scene)).show(seller?.ch,G.time-sale.from,sale.until-G.time,G.gentle,true);
+    });
   }
   // your own things: a book bag on your back, and an umbrella over you in the rain
   const gearM = new Map(); let umb = null;
@@ -2420,7 +2426,12 @@ export async function createR3D(G) {
     (clearing.visible?clearing.userData.soleHeight?.(x/TS,y/TS)||0:0),inShot,WL+.04,car=>props.get(car));
   const outfit=accessories(),sport=sports(scene,G,TS,gy,camera);
   api.playBall=sport.launch;
-  const lookPoint=new T.Vector3(),heroLook=new T.Vector3();
+  const lookPoint=new T.Vector3(),heroLook=new T.Vector3(),saleLook=new T.Vector3();
+  let coins,noticedGear,noticedFrame=-1;
+  function noticeGear(mind,known){
+    if(mind.gaze&&noticedFrame!==frame){noticedGear=G.heroGear;noticedFrame=frame}
+    return regard(mind,G.time,mind.gaze?noticedGear:null,known);
+  }
   // Standing idle, the hero glances at whoever is closest and holds on them until they wander off.
   let glance=null;
   function passerby(hx,hz){
@@ -3731,7 +3742,25 @@ export async function createR3D(G) {
       flat.scale.set(1.2,.35,.84);
       graveRig.add(scarf,flat);
       Object.assign(graveRig.userData,{scarf,flat});
+      // No body was recovered from the seal. The red cord marks a
+      // remembrance stone, distinct from the two burial mounds.
+      const keeper=graveRig.userData.keeper=new T.Group();
+      keeper.name='Elias · east road remembrance';
+      keeper.position.set(451.65,gy(451.65*TS,293.67*TS),293.67);
+      keeper.rotation.y=.35;
+      const slate=new T.Mesh(new T.DodecahedronGeometry(.31),stone2);
+      slate.scale.set(.83,1.46,.45);slate.position.y=.32;slate.rotation.z=-.055;
+      keeper.add(slate);
+      const cord=new T.Mesh(new T.TorusGeometry(.24,.018,5,18),new T.MeshLambertMaterial({color:0xc62836}));
+      cord.rotation.x=Math.PI/2;cord.scale.y=.59;cord.position.y=.45;
+      const seal=stepPlank(.093,.093,.023,'#efbf70',0,.44,.15);
+      seal.rotation.z=Math.PI/4;
+      const loose=stepPlank(.029,.27,.019,'#bc2433',.04,.31,.14);
+      loose.rotation.z=.34;
+      keeper.add(cord,seal,loose);graveRig.add(keeper);
       scene.add(graveRig)}
+    const story=G.P.stats.lostForest;
+    graveRig.userData.keeper.visible=!searching&&n>=3&&!!story?.campaign&&(story.step>=3||story.done);
     graveRig.userData.scarf.visible=searching&&n<2;
     graveRig.userData.flat.visible=searching&&n===1;
     graveRig.visible=true;for(const m of graveRig.userData.m)m.visible=n>=2;for(const c of graveRig.userData.c){c.visible=n>=3&&cairn>0;c.children.forEach((st,i)=>st.visible=i<Math.ceil(cairn*c.children.length))}
@@ -3871,7 +3900,7 @@ export async function createR3D(G) {
         else gazeAt.set(lamp.x+.456,lamp.h-.98,lamp.y-.83);
       }
     }
-    if(!gazeAt&&!hero&&(c.sp<.35||st.gaze===true&&c.sp<1.3)&&st.gaze!==false&&!st.still&&(!st.chore||st.chore.work==='greet')&&!st.down&&!G.cut&&!G.cine&&G.P&&!G.P.dead&&!G.P.car){const hx=G.P.x/TS,hz=G.P.y/TS,away=Math.hypot(hx-x/TS,hz-y/TS);if(away>.5&&away<4.2)gazeAt=lookPoint.set(hx,gy(G.P.x,G.P.y)+1.5*PS+(G.P.jz||0)*PS,hz)}
+    if(!gazeAt&&!hero&&(c.sp<.35||st.gaze===true&&c.sp<1.3)&&st.gaze!==false&&!st.still&&(!st.chore||st.chore.work==='greet')&&!st.down&&!G.cut&&!G.cine&&G.P&&!G.P.dead&&!G.P.car){const hx=G.P.x/TS,hz=G.P.y/TS,away=Math.hypot(hx-x/TS,hz-y/TS);if(away>.5&&away<4.2)gazeAt=lookPoint.set(hx,gy(G.P.x,G.P.y)+(st.regard==='blade'?.82:st.regard==='garb'?1.12:1.5)*PS+(G.P.jz||0)*PS,hz)}
     /* a landed blow holds every pose for the same beat the fight itself pauses */
     if(hero&&e.pk?.rock)c.ch.airClock=e.pk.u*14*Math.PI/3.4-dt;
     if(hero)c.ch.dressBlade?.(st.weapon==='blade'&&!st.unarmedScene?G.namedBlade:undefined);
@@ -4370,7 +4399,7 @@ export async function createR3D(G) {
     }
     const state=houseState(G.P.stats,G.clock);
     const y=gy(p.x*TS,p.z*TS);
-    wayhut.frame(p,y,state,G.clock.night);
+    wayhut.frame(p,y,state,G.clock.night,!!(G.clock.rain||G.clock.blizzard),G.gentle?1:dt);
     // One warm pool on the apron, using the existing capped light budget.
     if(state?.lamps&&G.clock.night)lightAt(p.x,y+2.73,p.z+2.08,0xffae59,3+state.lamps*2,5.6);
     if(!state){visitor=null;return}
@@ -4484,7 +4513,8 @@ export async function createR3D(G) {
         writFolk.set(a.key,e);
       }
       e.x=a.x;e.y=a.y;
-      person(e,e.look,a.x,a.y,a.yaw,dt,{height:e.height,unarmedScene:a.role!=='guard',still:!a.moving});
+      person(e,e.look,a.x,a.y,a.yaw,dt,{height:e.height,unarmedScene:a.role!=='guard',still:!a.moving,
+        gaze:passingGlance(e.pass||={},G.time,Math.hypot(a.x-G.P.x,a.y-G.P.y)/TS)});
     }
   }
   let brickCart;
@@ -4511,6 +4541,17 @@ export async function createR3D(G) {
     root.position.set(x,gy(x*TS,z*TS),z);root.rotation.y=pose.yaw;
     root.visible=true;load.visible=pose.loaded;
     for(const hub of brickCart.hubs)hub.rotation.x=(pose.z-340)*Math.cos(pose.yaw)/.30;
+  }
+  const loads=new Map();
+  function carryDelivery(entry,walker,dt){
+    const {route,pose}=entry,kind=deliveries[route[0]];
+    let d=loads.get(route[0]);
+    if(!d){
+      loads.set(route[0],d={rig:deliveryBasket(scene,kind),spots:deliverySpots[route[0]]});
+    }
+    const load=entry.load||={pause:route[7]};
+    deliver(load,pose,d.spots.every(s=>!inShot(s.x*TS,s.z*TS,1.5,2)));
+    d.rig.show(walker?.ch,d.spots,load,(x,z)=>gy(x*TS,z*TS));
   }
   let lastTrailX=Infinity,lastTrailZ=Infinity;
   const nearbyPets=api.nearbyPets={};
@@ -4592,6 +4633,7 @@ export async function createR3D(G) {
     touchingPet=nearbyPets.cat=nearbyPets.dog=null;
     api.trailFriend=null;api.trailSpeaker=null;
     if(brickCart)brickCart.root.visible=false;
+    for(const d of loads.values())d.rig.hide();
     if(quietAnimals){
       for(const entry of passers)if(entry.route[1]!=='person')restAnimal(entry.actor);
     }else if(G.indoor&&G.started&&!P.dead&&!G.studio){
@@ -4603,9 +4645,7 @@ export async function createR3D(G) {
     const f=P.stats.lostForest;
     // The road stays empty through the lamp and the sprint to the door.
     // Dropping the chase camera at the banners must not spawn a bystander.
-    if(!f.away&&!f.done&&(f.dawn?.road&&f.step<=1||
-        f.step===2&&(f.household?.escape||f.dialogueStop==='farewell')&&!f.seen?.farewell||
-        f.step===3||f.step===4&&f.line!=null))return;
+    if(quietRoad(f))return;
     const px=P.x/TS,pz=P.y/TS;
     if(!quietAnimals&&!G.sleep&&!frameChild?.indoors&&!inWard(f)){
       wildlife.tick(world,px,pz,G.streetPaused?0:dt,P.stance==='crouch'&&!P.riding&&!(P.atkT>0),
@@ -4623,7 +4663,7 @@ export async function createR3D(G) {
       if(cutter && frameChild && (frameChild.lantern || (quietAnimals && !G.talkNpc)))continue;
       const order=P.stats.trailBonds?.[route[1]];
       const wait=order?.order==='stay'&&order.waitAt;
-      if(order?.order!=='follow'&&(Math.abs(px-(wait?wait[0]:route[2]))>24||Math.abs(pz-(wait?wait[1]:cutter?216:route[3]))>26)){entry.watchTime=entry.dwell=entry.patience=entry.response=0;entry.greeted=false;continue;}
+      if(order?.order!=='follow'&&(Math.abs(px-(wait?wait[0]:route[2]))>24||Math.abs(pz-(wait?wait[1]:cutter?216:route[3]))>26)){entry.watchTime=entry.dwell=entry.patience=entry.response=0;entry.greeted=false;entry.load=null;continue;}
       if(cutter){
         const stillTalking=entry.greeted&&t-entry.greetTime<1.3;
         if(cutterStep(entry,f,G.streetPaused||stillTalking?0:dt))G.cutterCrossed(f);
@@ -4663,8 +4703,9 @@ export async function createR3D(G) {
       const yaw=facing?Math.atan2(px-pose.x,pz-pose.z):pose.yaw;
       if(human){
         actor.x=pose.x*TS;actor.y=pose.z*TS;actor.roadFrame=frame;
+        const known=distance<=6?familiarity(route[0],P.stats,G.clock.day):0;
         const mind=attend(entry.mind||=demeanor(),G.time,G.streetPaused?0:dt,distance,still&&!hauling,
-          distance<=6?familiarity(route[0],P.stats,G.clock.day):0,heroBusy(),G.gentle);
+          known,heroBusy(),G.gentle);
         if(mind.speak){
           const lines=greetings[route[0]];
           const said=G.greetTraveler(route[0],lines[entry.line%lines.length],entry.line);
@@ -4675,9 +4716,11 @@ export async function createR3D(G) {
         const heard=!G.gentle&&voiceFrame?.speaker===route[0];
         // Another recording ends the remark for good. Don't resume it afterwards.
         if(mind.saying&&voiceFrame?.speaker&&voiceFrame.speaker!==route[0]){mind.saying=false;mind.sayUntil=-Infinity}
-        person(actor,actor.look,pose.x*TS,pose.z*TS,turned,dt,{height:actor.height,listening:mind.engaged&&!mind.saying&&!heard,
-          talk:mind.saying&&!G.gentle||heard,voiceRole:mind.saying||heard?route[0]:null,gaze:mind.gaze,bow:mind.bow,snap:5,
-          chore:hauling?{work:'pullCart',beat:t}:mind.gesture});
+        const eyes=noticeGear(mind,known);
+        const walker=person(actor,actor.look,pose.x*TS,pose.z*TS,turned,dt,{height:actor.height,listening:mind.engaged&&!mind.saying&&!heard,
+          talk:mind.saying&&!G.gentle||heard,voiceRole:mind.saying||heard?route[0]:null,gaze:mind.gaze,regard:eyes,bow:mind.bow,snap:5,
+          chore:hauling?{work:'pullCart',beat:t}:entry.load?.held?null:mind.gesture});
+        if(deliveries[route[0]])carryDelivery(entry,walker,dt);
       }else{
         actor.sit=pet?.sitting||pose.resting&&!pet?.waiting;
         actor.wag=near&&!!pet?.friendly;
@@ -5681,11 +5724,19 @@ export async function createR3D(G) {
       const waiting=waitingMare(P.stats.lostForest);
       if(waiting||mare)mareTick(waiting,dt,t);
     }
-    if(!frameChild)gravesTick(G.P.stats.lostForest?.campaign&&G.P.stats.lostForest.child?.done?3:0);
+    if(!frameChild){
+      const story=G.P.stats.lostForest;
+      gravesTick(story?.campaign&&(story.child?.done||(!story.child&&(story.step>=3||story.done)))?3:0);
+    }
     stepTick(FL===1&&!G.indoor&&frameChild?.eliasSit&&frameChild.stepLesson);
     shoreTick(FL===1&&!G.indoor&&!!G.P.stats.lostForest?.campaign,t);
     yardTick(FL===1&&!!G.P.stats.lostForest?.campaign&&!G.indoor);
     const f=P.stats.lostForest;
+    // Age the Arlen siblings from the player's fifteenth year.
+    // Keep the first supper and rescue blocking unchanged, including replays.
+    const years=f?.step>9?Math.max(0,Math.min(3,(f.age||15)-15)):0;
+    leo.height=.78+.036*years;
+    lily.height=.72+.032*years;
     { const on=FL===1&&!!f?.dawn?.road&&!G.indoor&&P.y>225*TS;
       if(on&&!longRoad){longRoad=makeLongRoad((x,z)=>gy(x*TS,z*TS));scene.add(longRoad.root)}
       if(longRoad){longRoad.root.visible=on;if(on)longRoad.tick(G.hunt||f,t,G.gentle?.3:1)} }
@@ -6091,6 +6142,9 @@ export async function createR3D(G) {
     deedRig.apply(deed,{hero,elias:frameChild?chars.get(elias)?.ch:null,
       mother:kinRig('mother'),father:kinRig('father'),at,ground,aside},G.gentle);
   }
+  // Cosmetic state is scoped to this playthrough. No weather spills across slots.
+  let coatOwner,wetCoat=0,clay=0,doorGrace=0,belt=0;
+  const wetHead=new T.Vector3();
   function people(dt, t, shot) {
     const P = G.P, pl = frameChild?.asElias ? elias.look : look3(P.look, { age:collegeShot?.yearAge?12:collegeShot?.resultAge??G.openingStage?.age??heroAge(P.stats.lostForest), arms: (frameChild && !frameChild.asElias) || G.studio?.hero?.age < 12 ? 0 : 1, cape: schoolWinter(P.stats.lostForest) ? '#54778a' : P.cloak ? (COAT_COLS[P.look.coat] || COAT_COLS.night)[1] : null, blade: ['#c9d2de', '#dfe9f5', '#bfe2ff', '#ffe08a', '#d9b6ff'][Math.min(4, P.blade | 0)] });
     const family=P.stats.lostForest;
@@ -6198,7 +6252,19 @@ export async function createR3D(G) {
     // Leave the selected weapon alone. Only clear the hand meshes while
     // resting, inspecting the cottage or reaching down to a companion.
     const atHearth=!!G.teaWalk||G.springWalk||home?.quietRug||shot?.id==='wayside-offering'||collegeShot?.id==='shore-rise';
-    const stow=knocking||atHearth||carryingWater||linenShare||speaking||!!lampEscort||P.workout||rideBoard||G.swim||P.dead||(P.car&&!gun)||(P.pk&&P.pk.mode!=='roof')||
+    if(coatOwner!==opening){coatOwner=opening;wetCoat=clay=doorGrace=belt=0}
+    // Start on the approach, with a little grace on exit. Don't hide an
+    // active blow or the weapon needed by a lesson or scripted encounter.
+    const friendly=opening?.campaign&&!G.boss&&!G.hunt&&!G.storm&&!practice;
+    doorGrace=friendly&&(room||doorway||wayhut?.repaired&&housePad&&
+      Math.abs(P.x/TS-housePad.x)<2.1&&Math.abs(P.y/TS-housePad.z)<1.6)?.38:Math.max(0,doorGrace-dt);
+    const courteous=friendly&&doorGrace>0&&!bladeShot&&!(P.atkT>0)&&!P.art&&!G.fieldGuard;
+    const holster=courteous&&!P.riding&&!P.car&&!P.pk&&!P.swim&&!(P.dashT>0);
+    const draw=!busy&&!shot&&!G.sleep&&!G.restShot&&!P.sit&&wep==='blade'&&
+      (opening?.away||opening?.step>=3)&&!P.dead&&!G.gentle&&!knocking&&!carryingWater;
+    if(!draw||!friendly||P.atkT>0||P.art||G.fieldGuard)belt=holster?1:0;
+    else belt=clamp(belt+dt*(holster?2.95:-2.45),0,1);
+    const stow=belt>=.5||knocking||atHearth||carryingWater||linenShare||speaking||!!lampEscort||P.workout||rideBoard||G.swim||P.dead||(P.car&&!gun)||(P.pk&&P.pk.mode!=='roof')||
       (P.riding&&!(P.stats.mounts||[]).includes('horse'))||P.sit||G.fishing;
     const firstToll=atBell&&opening.line===2;
     /* the helm sits back on the seat, not on the bow */
@@ -6316,6 +6382,13 @@ export async function createR3D(G) {
       brace:landing&&drop===1?{absorb:sillWeight(landing.t)}:miss,air: cedar>.24||!!vault || drop<1 || P.jT>0 && !P.dead && !P.car && !P.riding && !P.pk && !rideBoard && !G.onBus,
       jumpPhase: cedar?cl01((cedar-.24)/.76):drop<1?.59+.41*drop:vault?.08+.59*vault:P.jT>0 && P.jD>0 ? clamp(1-P.jT/P.jD) : 0,
       down: P.dead, settle: ferry&&!G.gentle&&G.shoreSurvey, lift: ferry?.075:P.riding ? mLift : cartOn ? .86 : bikeOn ? (drv && drv.bikeY || 0.3) : P.sit ? 0 : (cedar?hunt.lift/PS:P.jz||0) + (rideBoard ? .128+.075*rideBoard.manual : 0)+(wreck?.visible&&!G.indoor&&G.shoreSurvey?shoreLift(P.x/TS,P.y/TS):0), crouch: ferry || (!!touch&&!standingPat) || frameChild?.atStones || (!!Mo&&mu<=.14) || !!jarCrouch || bikeOn && !cartOn || !!(rideBoard && rideBoard.air) || !!(P.workout && P.workout.down) || (!knocking&&allowStance&&P.stance === 'crouch'), crawl: !knocking&&!ferry&&!stitches&&allowStance&&P.stance === 'crawl', pick: P.pickAt && !P.dead ? Math.min(1, (performance.now() - P.pickAt) / 800) : 0, pickAt: P.pickAt ? pickPt.set(P.pickX / TS, 0, P.pickY / TS) : null, jog: P.workout && P.workout.k === 'run' ? 1.5 + (P.workout.pace || 0) * 3.5 : 0, roll: bikeOn && drv ? drv.roll||0 : rideBoard ? -.24*rideBoard.manual : 0, pitch: cedar?.27*Math.sin(cedar*Math.PI):brace?-.12*recoil:vault ? -.33*Math.sin(vault*Math.PI) : bikeOn ? (cartOn ? 0 : 0.18) : rideBoard ? bank*.55 + rideBoard.settle*.08 : 0, alt: vault ? windowLift : drop<1 ? 1.26*(1-drop*drop) : P.pk ? P.pk.alt + (P.pk.mode === 'fly' ? 0.35 : 0) : G.swim ? -(P.moving ? 0.5 : 1.36) * PS : cartOn ? -.246 : P.sit ? (P.sit.step ? (frameChild?.stepLesson ? 0 : STEP_SIT) : -.2) : 0, swim: G.swim, ride: P.riding || !!(P.pk && P.pk.mode === 'fly'), still: holdingCloth || !!G.teaWalk?.reach || !!room?.L?.morningTea || shot?.id==="wayside-offering" || knocking || !!landing || quietCord || !!P.sit || !!P.car || !!G.onBus || P.riding || P.dead || !!rideBoard || !!(P.pk && P.pk.mode === 'fly'), snap: counter?1000:holdingCloth || knocking || bikeOn || witness || claw ? 40 : rideBoard ? (rideBoard.trick && rideBoard.trick.k === 'spin' ? 1000 : 10) : 16, hide: shot?.bannerView || (!!inspecting && inspecting!=='carving' && !firstToll) || !!G.watchman || blink || (!!P.car && !bikeOn) || !!G.onBus, dance: G.photoPose === 'dance' || !!G.dancing, talk: G.photoPose === 'talk' || !!P.cutTalk || !!(claw&&(claw.t<1.59||claw.t>4.33&&claw.t<5.24)), cast: (!!G.casting && !P.riding) || !!G.burstCine || G.photoPose === 'cast' || !!(P.pk && P.pk.mode === 'zip') });
+    if(belt>0&&belt<1&&me?.ch?.bones?.['DEF-hips']){
+      const ch=me.ch,hips=ch.bones['DEF-hips'],q=ch.root.quaternion;
+      const weight=Math.sin(Math.PI*belt);
+      fordWrist.set(.26,.12,.24).multiplyScalar(ch.root.scale.y).applyQuaternion(q);
+      fordWrist.add(hips.getWorldPosition(fordPole));
+      reach(ch,'R',fordWrist,weight,fordPole.set(-1,-.5,.15).applyQuaternion(q));
+    }
     if(G.sleep||sleeper.cloth?.parent)coverlet(scene,sleeper,G.sleep);
     if(porch?.on&&me&&porchKeeper&&lessonStep?.visible)porch.apply(me.ch,porchKeeper.ch,lessonStep.position.y+.33);
     if(deed||deedRig?.root.visible){
@@ -6842,13 +6915,14 @@ export async function createR3D(G) {
       }
       const c = person(b, residentLook(b,false), b.x, b.y, null, dt, { idleYaw: heading, snap: mind ? 5 : 0, gaze: mind?.gaze, bow: mind?.bow, chore: mind?.gesture, listening: !!mind?.engaged, hide: b.iT > 0.4 && Math.floor(t * 14) % 2 }); if (!c) continue; if (b.atkT > c.atk + 0.05) swing(c.ch, 0.3); c.atk = b.atkT || 0; }
     const termSpeaker=G.registerScene?G.cine:null;
+    let counted=false;
     for (const n of G.npcs) {
       const focused=n===termSpeaker,near=focused||Math.hypot(n.x-P.x,n.y-P.y)<80;
       const rest=n.post?Math.PI/2-(DIRS[n.face]??0):(h2(n.x,n.y)-.5)*1.2;
       const facing=near?Math.atan2(P.x-n.x,P.y-n.y):rest;
       const talk=focused?G.cineSpeaking:G.talkNpc===n||!!n.cutTalk;
       // Classic keeps its city manners. A scripted focus or party keeps its own.
-      let mind=null,heading=facing,greet='';
+      let mind=null,heading=facing,greet='',eyes='';
       n.waving=false;
       if(!classicWorld&&!focused&&!n.party&&!n.hide&&(near||talk||minds.has(n))){
         mind=minds.get(n);
@@ -6857,6 +6931,7 @@ export async function createR3D(G) {
         attend(mind,G.time,G.streetPaused?0:dt,Math.hypot(n.x-P.x,n.y-P.y)/TS,!P.moving,known,
           !talking&&heroBusy(),G.gentle,talking);
         if(mind.speak&&(greet=neighborLine(n.id,known,mind.lines)))spoke(mind,G.time,G.greetTraveler(n.name,greet,1));
+        eyes=noticeGear(mind,known);
         // Finish a wave before setting off again.
         if(mind.gesture)n.waving=true;
         if(mind.hold)heading=faceToward(mind,facing);
@@ -6872,12 +6947,25 @@ export async function createR3D(G) {
       const saying=!!mind?.saying&&!G.gentle;
       // A recording can outlast the passing remark's own gesture.
       const heard=!G.gentle&&voiceFrame?.speaker===n.name;
-      person(n,residentLook(n,true),n.x,n.y,focused?facing:null,dt,{
+      // Takings in hand, eyes on them. The sale itself is already done.
+      const sale=G.purchase?.n===n&&G.time<G.purchase.until&&!n.moving?G.purchase:null;
+      let palms=null;
+      if(sale){
+        const toward=Math.atan2(P.x-n.x,P.y-n.y);
+        palms=saleLook.set(n.x/TS+Math.sin(toward)*.3,gy(n.x,n.y)+PS,n.y/TS+Math.cos(toward)*.3);
+      }
+      const seller=person(n,residentLook(n,true),n.x,n.y,focused?facing:null,dt,{
+        look:palms,regard:eyes,
         idleYaw:heading,voiceRole:focused||talk||saying||heard?n.name:null,talk:talk||saying||heard,dance:!focused&&!!n.party,snap:focused?45:5,
         still:focused,listening:focused&&!talk||!!mind?.engaged&&!talk&&!saying&&!heard,testimony:focused?(G.tagPage?"turnTags":n.id):null,measure:focused&&G.measureScene,
-        gaze:mind?.gaze,bow:mind?.bow,chore:mind?.gesture
+        gaze:mind?.gaze,bow:mind?.bow,chore:sale?null:mind?.gesture
       });
+      if(sale){
+        (coins??=coinCount(scene)).show(seller?.ch,G.time-sale.from,sale.until-G.time,G.gentle);
+        counted=true;
+      }
     }
+    if(!counted)coins?.hide();
     let shades=0;
     const wetStreet=G.clock.rain&&!G.indoor&&!G.saver;
     for (const w of walkers) { if (w.hide) continue;
@@ -6922,6 +7010,8 @@ export async function createR3D(G) {
     const edge=Math.abs(x-trailX(z))/(1.37*(.84+.095*Math.sin(z*1.63)));
     return Math.max(0,.017-.008*edge-.041*edge**12);
   }
+  const puddleShape=new T.CircleGeometry(.36,11);
+  const puddleSurface=new T.MeshBasicMaterial({color:0x688b9f,transparent:true,opacity:.55,depthWrite:false});
   const pawGround=(x,z)=>gy(x*TS,z*TS)+pathRise(x,z);
   let pawTrail=null;
   const pawSoil=(x,z)=>pawSurface(world,x,z,cave,deckY(x,z),frameChild?.frost?1:frost.value);
@@ -6988,6 +7078,31 @@ export async function createR3D(G) {
       r.position.y+=clamp((front+back)*.5-r.position.y,-.12,.12);
     }
     if(o.paw)o.calm=!!G.eclipseTerrain&&!G.gentle&&!G.sleep&&!G.cut&&!G.cine&&!G.talkNpc&&Math.hypot(x-P.x,y-P.y)<5*TS;
+    // Lap at the shore or in rain pools on level soil. Suppress on decks,
+    // inside rooms and for explicitly posed story animals.
+    if(c.pool)c.pool.visible=false;
+    if(o.calm&&!o.room&&!o.pose&&!G.indoor&&c.sp<.12&&!cave?.[(y/TS|0)*N+(x/TS|0)]){
+      const a=x/TS+Math.sin(c.yaw)*s*.88,b=y/TS+Math.cos(c.yaw)*s*.88;
+      const shore=world.tiles[(b|0)*N+(a|0)]<=WATER&&!deckY(a,b)&&Math.abs(r.position.y-WL)<.12;
+      const puddle=!shore&&WET.value>.46&&pawSoil(a,b)===1&&Math.abs(pawGround(a,b)-r.position.y)<.045;
+      o.water=shore||puddle;
+      if(puddle){
+        if(!c.pool){
+          c.pool=new T.Mesh(puddleShape,puddleSurface);
+          c.pool.name='Rain pool';
+          c.pool.rotation.x=-Math.PI/2;
+          c.pool.scale.set(1,.69,1);
+          r.add(c.pool);
+        }
+        if(!c.poolAt)c.poolAt={x:a,z:b};
+        const dx=(c.poolAt.x-x/TS)/s,dz=(c.poolAt.z-y/TS)/s;
+        const sin=Math.sin(c.yaw),cos=Math.cos(c.yaw);
+        c.pool.visible=true;
+        c.pool.position.set(cos*dx-sin*dz,(pawGround(c.poolAt.x,c.poolAt.z)-r.position.y+.016)/s,sin*dx+cos*dz);
+        o.water=Math.hypot(c.poolAt.x-a,c.poolAt.z-b)<.19*s;
+      }
+    }
+    if(c.poolAt&&!c.pool.visible)c.poolAt=null;
     c.cr.tick(o.pose||e, dt, t, c.sp, o); // tick poses the inner group; the outer one holds the place in the world
     if(mk===trailAnimals.dog||mk===trailAnimals.cat){
       if(o.room||o.pose)c.cr.plant(null);
@@ -7398,6 +7513,36 @@ export async function createR3D(G) {
       particleData[i+3] = c.r; particleData[i+4] = c.g; particleData[i+5] = c.b;
       particleData[i+6] = s; particleData[i+7] = spin;
     };
+    const body=chars.get(P)?.ch;
+    if(G.eclipseTerrain&&P.stats.lostForest?.campaign&&body?.mesh?.material?.userData.weathering){
+      const coat=body.mesh.material.userData.weathering;
+      const x=P.x/TS,z=P.y/TS;
+      const underRoof=G.indoor||inCottage(x,z)||wayhut?.repaired&&housePad&&Math.abs(housePad.x-x)<2.2&&Math.abs(housePad.z-z)<1.7;
+      const rain=!underRoof&&G.clock.rain&&!G.clock.snow&&!G.clock.blizzard?rainK:0;
+      const walked=!underRoof&&P.moving&&!P.riding&&!P.car&&!P.pk&&!P.jz&&!P.swim&&pawSoil(x,z)===1;
+      if(!G.streetPaused){
+        wetCoat=G.sleep?0:clamp(wetCoat+dt*(P.swim?1:rain>.06?rain*.45:underRoof?-.052:-.028),0,1);
+        clay=G.sleep?0:clamp(clay+dt*(P.swim?-1:walked&&WET.value>.12?WET.value*.18:-.005),0,1);
+      }
+      coat.set(wetCoat,clay);
+      const head=body.bones?.['DEF-head'];
+      if(head&&wetCoat>.24&&!G.gentle&&!G.sleep&&!P.swim&&!G.cut&&!G.cine){
+        head.getWorldPosition(wetHead);
+        for(let i=0;i<3;i++){
+          const u=(t*1.37+i*.43)%1;
+          if(u<.53*wetCoat)put(wetHead.x+(.072+i*.021)*(i%2?1:-1),wetHead.y+.025-2.25*u*u,
+            wetHead.z+.063*Math.sin(i*4+t),vapour,.027,-.68*(1-u));
+        }
+      }
+    }
+    if(wayhut?.root.visible&&wayhut.heated&&!G.gentle){
+      const p=wayhut.root.position;
+      for(let j=0;j<7;j++){
+        const u=(t*.215+j/7)%1;
+        put(p.x+.14+u*(.49+.25*Math.sin(t*1.1+u*4)),p.y+3.33+1.72*u,p.z-1.16+.2*u,
+          vapour,.32+.85*u,-.19*(1-u));
+      }
+    }
     // Foot sparks travel through the existing point stream. No overlapping
     // capsule meshes in front of the character or separate draws per echo.
     for(const gh of G.ghosts){
@@ -9673,7 +9818,8 @@ export async function createR3D(G) {
             !!obj.userData.cutaway&&inDoorFrame(G.P.x/TS,G.P.y/TS));
         }
         if(obj.userData.dial)obj.userData.dial(cl.t);
-        if(obj.userData.story)obj.userData.story(chapter,t,G.gentle,storyCamera?.roofAge);
+        if(obj.userData.story)obj.userData.story(chapter,t,G.gentle,storyCamera?.roofAge,
+          inCottage(P.x/TS,P.y/TS)||G.room?.L?.chapter==='keeperHome',G.clock.rain||G.clock.blizzard,dt);
         // After the story pass, which may show pieces again.
         if(obj.userData.cutaway){
           const through=G.room?.placed;

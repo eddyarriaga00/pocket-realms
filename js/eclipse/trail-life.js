@@ -46,7 +46,39 @@ export function patrol(route,time,pose){
   pose.x=x+dx*u;
   pose.z=z+dz*u;
   pose.resting=elapsed>=travel;
+  pose.back=back;
+  pose.wait=Math.max(0,elapsed-travel);
   pose.yaw=Math.atan2(back?-dx:dx,back?-dz:dz);
+}
+
+// Walkers who take a basket out along their route and leave it at the far end.
+export const deliveries={'Pass courier':'groceries','Net mender':'supplies'};
+// The carrier stops short of the stand. Use the same centres for footing,
+// old-save recovery, the route planner and the rendered boards.
+export const deliverySpots=Object.fromEntries(trailLife.filter(r=>deliveries[r[0]]).map(([name,,x,z,ex,ez])=>{
+  const far=Math.hypot(ex-x,ez-z),dx=(ex-x)/far,dz=(ez-z)/far;
+  return [name,[{x:x-dx*.3,z:z-dz*.3,yaw:Math.atan2(-dx,-dz)},
+    {x:ex+dx*.3,z:ez+dz*.3,yaw:Math.atan2(dx,dz)}]];
+}));
+export const quietRoad=f=>!f.away&&!f.done&&!!(f.dawn?.road&&f.step<=1||
+  f.step===2&&(f.household?.escape||f.dialogueStop==='farewell')&&!f.seen?.farewell||
+  f.step===3||f.step===4&&f.line!=null);
+const ease=t=>{const u=Math.min(1,Math.max(0,t));return u*u*(3-2*u)};
+// One basket: waiting at the start, in the walker's hands, or set down at the
+// far end. It only returns to the start while neither spot is being watched.
+// `held` runs from 0 on the stand to 1 in both hands.
+export function deliver(load,pose,unseen){
+  if(!load.at)load.at=pose.back?'done':'carried';
+  if(load.at==='done'&&unseen)load.at='start';
+  if(load.at==='start'){
+    // Lift during the last second of the wait, just before setting out.
+    if(pose.resting&&pose.back)load.lift=ease(pose.wait-load.pause+1);
+    else if(!pose.back){load.at=load.lift>.5?'carried':'start';load.lift=0}
+  }
+  if(load.at==='carried'&&(pose.back||pose.resting&&pose.wait>1))load.at='done';
+  load.held=load.at==='carried'?pose.resting&&!pose.back?1-ease(pose.wait):1:
+    load.at==='start'?load.lift||0:0;
+  return load;
 }
 
 export const greetings={

@@ -948,7 +948,7 @@ function dressHearth(scene,glowTex){
   const destroy=cottageFall(scene,glowTex);
   const windows=openCottageWindows(scene);
   windows(1);
-  scene.userData.story=(f,t,calm,fall)=>{
+  scene.userData.story=(f,t,calm,fall,visiting,storm,dt)=>{
     destroy(f,fall,calm);
     const n=f.winter?.index||0;
     if(sash){
@@ -963,10 +963,12 @@ function dressHearth(scene,glowTex){
     if(soot)soot.visible=f.step===5&&n===5;
     if(brace)brace.visible=f.step===5&&n>=7;
     scene.userData.firelight=f.step<2||f.step>=5;
-    smoke(scene.userData.firelight,t,calm);
+    // A lamp may stay lit in the window of the empty cottage.
+    smoke(scene.userData.firelight&&(f.step<2||visiting||f.step===5&&!f.away),t,calm);
     ward(f,t,calm,fall);
     // The room behind the glass goes cold with the hearth.
-    windows(fall!=null?1-fallEase(fall,.93,calm?2.86:1.75):scene.userData.firelight?1:0);
+    windows(fall!=null?1-fallEase(fall,.93,calm?2.86:1.75):scene.userData.firelight?1:0,
+      storm,calm?1:dt,!!sash?.parent.rotation.y||fall!=null);
     if(fire){
       // After the breach the fire stays out until the child comes home.
       const cold=f.step>=2&&f.step<5;

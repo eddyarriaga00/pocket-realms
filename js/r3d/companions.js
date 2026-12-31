@@ -426,6 +426,7 @@ export function companionModel(kind,coat,bib,iris='#ae7037'){
     return joint;
   });
   let seated=0,phase=0,sleep=0;
+  let drink=0,bow=0,itch=0,pounce=0;
   let rest=0,sniff=0,scent=0,doze=0,twitch=0;
   // Fade a habit in and out inside its part of the resting cycle.
   const spell=(u,a,b)=>smooth(a,a+(b-a)*.3,u)*(1-smooth(b-(b-a)*.3,b,u));
@@ -460,7 +461,15 @@ export function companionModel(kind,coat,bib,iris='#ae7037'){
     // Lean into a scratch around the planted front paws. A seated hound
     // used to pull his muzzle away just as the hand arrived.
     const scratch=!cat&&e.reaction==='pet'&&e.response>0?Math.sin(Math.PI*e.response/2.4):0;
-    const sitWeight=seated*(1-sleep)*(1-.81*scratch);
+    // Keep paws planted between habits. The Care, sleep and travel poses
+    // take precedence, including when the player calls a pet mid-stretch.
+    const free=o?.calm&&speed<.12&&!e.sleep&&!e.sit&&!e.nuzzle&&!e.sniff&&!(e.response>0)&&!(e.joy>0);
+    const cycle=free?rest%31:0,k=-Math.expm1(-dt*(free?9:21));
+    drink+=((o?.water?spell(cycle,1,4.8):0)-drink)*k;
+    bow+=(spell(cycle,12.2,16)-bow)*k;
+    itch+=(spell(cycle,18,22)-itch)*k;
+    pounce+=(spell(cycle,25,28)-pounce)*k;
+    const sitWeight=Math.max(itch,seated*(1-sleep)*(1-.81*scratch));
     const lean=sitWeight*(cat?.49:.57);
     spine.rotation.x=-lean;
     spine.position.set(0,height*(1-Math.cos(lean))-.26*Math.sin(lean)+.005*Math.sin(idle*3),
@@ -488,13 +497,14 @@ export function companionModel(kind,coat,bib,iris='#ae7037'){
     const calm=!!o?.calm&&speed<.12&&!e.sleep&&!e.nuzzle&&!e.sniff&&!(e.response>0)&&!(e.joy>0);
     rest=calm?rest+dt:0;
     // Settle gently, but get out of the way quickly once the pet is busy.
-    const u=rest%12,ease=-Math.expm1(-dt*(calm?6:16));
+    const u=rest%31,ease=-Math.expm1(-dt*(calm?6:16));
     sniff+=((calm&&!cat&&!e.sit?spell(u,1.8,4.8):0)-sniff)*ease;
     scent+=((calm&&!cat?spell(u,7,9.8):0)-scent)*ease;
     doze+=((calm&&cat?spell(u,2,4.2):0)-doze)*ease;
     twitch+=((calm&&cat?spell(u,6,6.4)+spell(u,6.55,6.95):0)-twitch)*(-Math.expm1(-dt*24));
     // Borrow part of the sleeping nape so the neck follows a lowered nose.
-    const low=.6*sniff*(1-seated)*(1-sleep);
+    const dip=Math.max(bow,drink,pounce*.69);
+    const low=Math.max(.6*sniff*(1-drink),dip)*(1-seated)*(1-sleep);
     body.morphTargetInfluences[0]=Math.max(sleep,low);
     head.position.y-=low*.427;
     head.position.z+=low*.113;
@@ -502,6 +512,16 @@ export function companionModel(kind,coat,bib,iris='#ae7037'){
     head.rotation.x+=low*(1.2+.08*Math.sin(rest*11))-scent*(.34+.035*Math.sin(rest*13));
     head.rotation.y*=1-.6*Math.max(sniff,scent);
     head.morphTargetInfluences[0]=Math.max(head.morphTargetInfluences[0],doze*(1-sleep));
+    // Nod into the shallows, fold at the shoulders, then shake the ear.
+    const lap=Math.sin(rest*16)*drink,rub=Math.sin(rest*22)*itch;
+    head.position.y+=drink*(cat?.168:.149)+bow*(cat?.278:.207);
+    head.position.z+=bow*.092;
+    head.rotation.x+=lap*.085-.54*bow-.39*pounce;
+    head.rotation.z+=itch*(.38+.065*rub);
+    head.rotation.y+=.47*itch+.25*pounce*Math.sin(rest*6);
+    spine.rotation.x+=.26*dip;
+    spine.position.y-=.128*dip;
+    tail.rotation.z=.22*pounce*Math.sin(rest*19);
     if(cat)head.morphTargetInfluences[1]=twitch*(1-sleep);
     tail.rotation.y=Math.sin(idle*(cat?1.65:e.wag?12:3))*(cat?.55:e.wag?.72:.17);
     tail.morphTargetInfluences[0]=sleep;
@@ -519,6 +539,19 @@ export function companionModel(kind,coat,bib,iris='#ae7037'){
       joint.position.y=height*Math.cos(swing)+(cat?.8:1)*
         (.095*Math.max(0,swing)+.105*Math.max(0,-side*liftA));
       joint.position.z=rear?-.35+.61*(1-Math.cos(lean)):.26;
+      if(!rear){
+        const swat=i===0?pounce*(.5+.5*Math.sin(rest*10)):0;
+        const fold=.19*dip;
+        joint.position.y-=fold;
+        joint.rotation.x-=.83*bow+.47*drink+.48*pounce+.64*swat;
+        const reach=height-fold+(cat?.078:.108)*bow+(cat?.025:.035)*drink+.036*pounce;
+        joint.children[0].scale.y=reach/.58;
+        joint.children[0].position.y=-reach;
+      }else if(i===2){
+        joint.rotation.x-=itch*1.2+.16*rub;
+        joint.position.y+=itch*.105+.044*rub;
+        joint.position.z+=itch*.17;
+      }
     }
     root.position.y=e.joy>0?Math.abs(Math.sin(e.joy*9))*(cat?.06:.19):0;
   }};

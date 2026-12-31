@@ -238,6 +238,8 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role,sti
   const motion=new T.Vector4(0,0,0,0);
   material.userData.motion=motion;
   const fieldDye=material.userData.fieldDye=new T.Vector3(1,1,1);
+  // Personal weathering. Never modify the shared skin or costume atlas.
+  const weathering=material.userData.weathering=new T.Vector2();
   const gaze=material.userData.gaze=new T.Vector2();
   const stride=material.userData.stride={value:0};
   // Bedtime only: a footprint (x0, z0, x1, z1) and the height cloth rests on.
@@ -262,6 +264,7 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role,sti
       if(wool)shader.uniforms.cloth.value=cloth.clone().lerp(new T.Color(0x54778a),.58);
     }
     shader.uniforms.motion={value:motion};
+    shader.uniforms.weathering={value:weathering};
     shader.uniforms.gaze={value:gaze};
     shader.uniforms.strideAngle=stride;
     shader.uniforms.restRect={value:restRect};
@@ -667,7 +670,7 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role,sti
         transformed.z*=1.-youth*.082*max(0.,1.-abs(position.y-1.42)*6.);
       }
     `);
-    shader.fragmentShader=common+`
+    shader.fragmentShader=common+'uniform vec2 weathering;\n'+`
       uniform vec3 fieldDye;
       uniform sampler2D faces, tailoring, childhood;
       uniform vec4 features, early;
@@ -1330,6 +1333,18 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role,sti
       }
       // Dye the torso fabric only. Keep skin, face and heirloom cape intact.
       if(keeper==0. && (panel==18. || panel==19. || (panel==0. && rest.y>1.06 && rest.y<1.47)))albedo*=fieldDye;
+      // Work in bind space so the uneven line of dried clay follows a raised boot.
+      if(weathering.y>0. && rest.y<.34 && keeper==0.){
+        float grit=fract(dot(floor(rest*86.),vec3(.371,.619,.183)));
+        float soil=1.-smoothstep(.01,.115,rest.y-.183*weathering.y+.071*grit);
+        albedo=mix(albedo,vec3(.17,.079,.036)*(.67+grit*.48),soil*weathering.y*.87);
+      }
+      if(weathering.x>0. && panel!=2.){
+        float damp=weathering.x*(panel==3.?.42:.29);
+        albedo*=1.-damp;
+        float rim=1.-abs(dot(normalize(vViewPosition),normalize(vNormal)));
+        albedo+=vec3(.052,.072,.102)*rim*rim*damp;
+      }
       diffuseColor.rgb*=albedo;
     `).replace('#include <specularmap_fragment>',`
       #include <specularmap_fragment>

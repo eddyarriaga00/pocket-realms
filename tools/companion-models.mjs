@@ -208,3 +208,37 @@ for(const coat of coats){
   assert.ok(measure(a).meshes.every((m,i)=>m.geometry===shared[i]),coat+' restore');
 }
 console.log('Trunk shape, walking, sleep, Care poses and',coats.length,'game coats passed');
+
+// Watch the full quiet loop, including interrupted poses. The neck reaches
+// the water without the pet disappearing into the path or floating above it.
+for(const kind of ['cat','hound','shiba']){
+  const make=()=>companionModel(kind,'#97623b','#dfc69e');
+  const pet=make(),dry=make();
+  let muzzle=Infinity,reach=0,scratch=0,play=0;
+  for(let i=1;i<=32*30;i++){
+    pet.tick({},1/30,i/30,0,{calm:true,water:true});
+    dry.tick({},1/30,i/30,0,{calm:true});
+    if(i%5)continue;
+    pet.root.updateMatrixWorld(true);
+    const [spine,front,other,hind]=pet.root.children;
+    const head=spine.children[1];
+    const low=new T.Box3().setFromObject(head,true).min.y;
+    assert.ok(low>-.048,kind+' muzzle under path at '+i+': '+low);
+    if(i<145)muzzle=Math.min(muzzle,low);
+    if(i===90)assert.ok(new T.Box3().setFromObject(dry.root.children[0].children[1],true).min.y>low+.15);
+    if(i>365&&i<480)reach=Math.max(reach,-front.rotation.x);
+    if(i>540&&i<660)scratch=Math.max(scratch,-hind.rotation.x);
+    if(i>750&&i<840)play=Math.max(play,Math.abs(front.rotation.x-other.rotation.x));
+    if(i===90||i===415){
+      for(const sole of measure(pet).soles)assert.ok(Math.abs(sole)<.05,kind+' paw '+sole);
+    }
+  }
+  assert.ok(muzzle<.09&&reach>.76&&scratch>1&&play>.46,kind+': '+[muzzle,reach,scratch,play]);
+  for(const at of [3,14,20,26]){
+    const busy=make();
+    for(let i=0;i<at*30;i++)busy.tick({},1/30,i/30,0,{calm:true,water:true});
+    for(let i=0;i<16;i++)busy.tick({response:1,reaction:'pet'},1/30,i/30,0,{calm:true,water:true});
+    assert.ok(Math.abs(busy.root.children[1].rotation.x)<.002);
+    assert.ok(Math.abs(busy.root.children[3].rotation.x)<.002);
+  }
+}

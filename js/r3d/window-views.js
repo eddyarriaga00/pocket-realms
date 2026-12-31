@@ -144,7 +144,31 @@ export function openCottageWindows(scene){
     pane.name='Cottage window glass';parent.add(pane);
   }
 
-  return ()=>{};
+  // Two tracks, each holding one half of both storm shutters. Leave slits
+  // between the boards. A lit room still shows through in bad weather.
+  const leaves=[];
+  for(const hand of [-1,1]){
+    const boards=[];
+    for(const x of [-1.63,1.63]){
+      const a=x+(hand<0?-.475:.002);
+      for(let j=0;j<7;j++){
+        const y=1.061+j*.133;
+        boards.push([a,y,1.874,a+.473,y+.119,1.902]);
+      }
+      for(const dx of [.019,.423])boards.push([a+dx,1.05,1.903,a+dx+.036,1.99,1.926]);
+    }
+    const leaf=trim(boards);
+    leaf.name='Keeper storm shutters';
+    leaf.position.x=hand*.477;
+    cottage.add(leaf);leaves.push(leaf);
+  }
+  let shut=0;
+  return (_light,rain=false,dt=0,sashOpen=false)=>{
+    shut=T.MathUtils.clamp(shut+(rain&&!sashOpen?1:-1)*dt*1.25,0,1);
+    const slide=.477*(1-T.MathUtils.smoothstep(shut,0,1));
+    leaves[0].position.x=-slide;leaves[1].position.x=slide;
+    for(const leaf of leaves)leaf.visible=!sashOpen;
+  };
 }
 
 // Keep the horizon, near bank and pines at different distances. The back

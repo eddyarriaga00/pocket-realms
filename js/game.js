@@ -46,7 +46,7 @@ import {bankAction,workBank,braid,bridgeMemory,cordHint} from './eclipse/reedban
 import {meadowActions,workMeadow,quietMeadow,underMeadowEaves} from './eclipse/meadow-stops.js';
 import {outsidePull} from './eclipse/thread.js';
 import {plankAction,plankNote,birdAt,turnBird,birdNotes,brokenRoad,foundBird,restoreBirds} from './eclipse/forest-secrets.js';
-import {restoreTrailBonds,petCare,petOrder,signals,greetAnimal,supperMemory,familiarGreeting} from './eclipse/trail-life.js';
+import {quietRoad,restoreTrailBonds,petCare,petOrder,signals,greetAnimal,supperMemory,familiarGreeting} from './eclipse/trail-life.js';
 import {circuit,placeCue,restoreRivalries,disciplineName,sprintBonus,mastery,train,speedBook,rivalryBook} from './eclipse/rivalries.js';
 import {practiceGround,ringLesson} from './eclipse/school-ring.js';
 import {punchForm} from './eclipse/boxing.js';
@@ -110,7 +110,7 @@ import { placedNearby, holdsItems, spot, repack, unpackFuel, placedBefore } from
 import { arrowChoice } from './neutral-choice.js';
 import { droppable, streetFinds, trailFinds, dropSpot } from './ground-items.js';
 import { objectHit, partsHit, siteIndex } from './footprints.js';
-import {TRAIL_COTS,BED_REACH,isBed,bedGap,bedHit,fixtureSolid,fixtureNear,yardOffer,surfaceBox,surfaceGap} from './furniture.js';
+import {TRAIL_COTS,BED_REACH,isBed,bedGap,bedHit,fixtureSolid,standSolid,fixtureNear,yardOffer,surfaceBox,surfaceGap} from './furniture.js';
 import {kitbag} from './kitbag.js';
 import { choice, classicReady, VAULT, slotKey, BLADES, VERSION_LINE, SET, SET_DEF, saveSet, options } from './launch.js';
 import { openAccount, openLobby, accountLabel, refreshAccountLabels } from './pocket.js';
@@ -8197,7 +8197,10 @@ function openTalk(n, trade = false) {
 // The welcome scene can start across the square. Preserve the greeting
 // through tab changes until the player leaves the spot or closes it.
 let greetingOrigin=null;
-function closeTalk() { clearReply(); blurTalk(); greetingOrigin=null; talkNpc = null; $('#talk').classList.remove('open', 'margin'); $('#talkQuest').hidden = $('#talkBtns').hidden = false; cineEnd(); }
+function closeTalk() {
+  // The panel can cover the vendor, so a fresh sale is counted again as it closes.
+  if(purchase&&!purchase.shut&&purchase.n===talkNpc&&time<purchase.until+6){countCoins(talkNpc);purchase.shut=true;}
+  clearReply(); blurTalk(); greetingOrigin=null; talkNpc = null; $('#talk').classList.remove('open', 'margin'); $('#talkQuest').hidden = $('#talkBtns').hidden = false; cineEnd(); }
 let talkKey = '', shopOn = false, tradePage = 'buy';
 function drawTalkFace(n) {
   const extra = npcX(n);
@@ -8447,21 +8450,28 @@ function renderShop(n) {
     `<small>${tradePage === 'buy' ? 'Tap to buy one' : tradePage === 'sell' ? 'Tap to sell one' : (inTale()?'Last 12 sales to this trader · original prices':'Your last 12 sales · original prices')}</small><div class="sgrid">${catalog.join('') || '<i>Nothing here yet.</i>'}</div>`;
   $('#talkBtns').innerHTML = '<button data-talk="back">Back</button><button data-talk="bye">Goodbye</button>';
 }
+// Only for the eyes: the sale has already gone through. Buying again while the
+// vendor is still counting carries the same count on.
+var purchase=null;
+function countCoins(n){
+  if(!n||!inTale())return;
+  purchase={n,from:purchase?.n===n&&time<purchase.until?purchase.from:time,until:time+2.4};
+}
 $('#talk').addEventListener('click', e => {
   if (!talkNpc || speakingNow()) return;
   const trade = e.target.closest('[data-view="trade"]');
   if (trade) { tradePage = trade.dataset.value; talkKey = ''; renderTalk(); $('#talkQuest').scrollTop = 0; return; }
   const buy = e.target.closest('[data-buy]'), sell = e.target.closest('[data-sell]'), back = e.target.closest('[data-back]');
   if (back && shopOn && talkNpc.shop) { const buyback=recentSales(talkNpc); const k = back.dataset.back, i = buyback.lastIndexOf(k); if (i < 0) return; if ((P.inv.coin || 0) < SELL[k]) { toast('Not enough coins.'); sfx('deny'); return; }
-    buyback.splice(i, 1); P.inv.coin -= SELL[k]; P.stats.sold = Math.max(0, (P.stats.sold || 0) - SELL[k]); P.inv[k] = (P.inv[k] || 0) + 1; sfx('pickup'); toast(`Bought back: ${ITEM_NAMES[k]}.`); renderInv(); renderTalk(); save(); return; }
+    buyback.splice(i, 1); P.inv.coin -= SELL[k]; countCoins(talkNpc); P.stats.sold = Math.max(0, (P.stats.sold || 0) - SELL[k]); P.inv[k] = (P.inv[k] || 0) + 1; sfx('pickup'); toast(`Bought back: ${ITEM_NAMES[k]}.`); renderInv(); renderTalk(); save(); return; }
   if (buy && talkNpc.shop) { const k = buy.dataset.buy, stock=traderStock(talkNpc); if(!Object.hasOwn(stock,k))return; const c=traderPrice(k,stock[k],talkNpc); if ((P.inv.coin || 0) < c) { toast('Not enough coins.'); sfx('deny'); return; } if (k === 'rod' && P.inv.rod > 0) { toast('You already have a rod.'); sfx('deny'); return; }
-    if (k.startsWith('mount:')) { const mk = k.slice(6), own = (P.stats.mounts ||= []); if (own.includes(mk)) { toast(mk === 'dragon' ? 'The dragon is already yours.' : 'The elk is already yours.'); sfx('deny'); return; } P.inv.coin -= c; own.push(mk); sfx('quest');
+    if (k.startsWith('mount:')) { const mk = k.slice(6), own = (P.stats.mounts ||= []); if (own.includes(mk)) { toast(mk === 'dragon' ? 'The dragon is already yours.' : 'The elk is already yours.'); sfx('deny'); return; } P.inv.coin -= c; countCoins(talkNpc); own.push(mk); sfx('quest');
       if (mk === 'dragon') { banner('A SKY DRAGON', 'IS YOURS', inTale()?'In flight, tap Jump to climb.':'Phone → Garage, or R, to fly · Jump flaps higher', 'level', 3200); closeTalk(); checkFeats(); save(); return; }
       toast(inTale()?'The frost elk is yours. Find your mount under Character.':'The frost elk is yours. Press R, or Phone → Garage, to ride.', 4200); closeTalk(); ride(true); checkFeats(); save(); return; }
-    if (k.startsWith('wep:')) { const w = k.slice(4); if (WS().own.includes(w)) { toast(`You already own the ${WEP[w].name}.`); sfx('deny'); return; } P.inv.coin -= c; giveWep(w); sfx('quest'); toast(`${WEP[w].name} bought. It is in your hotbar, bottom of the screen. ${WEP[w].note}`, 4200); P.stats.guns = (P.stats.guns || 0) + 1; renderInv(); renderTalk(); checkFeats(); save(); return; }
-    if (k.startsWith('ammo:')) { const w = k.slice(5); if (!WS().own.includes(w)) { toast(`Buy the ${WEP[w].name} first.`); sfx('deny'); return; } P.inv.coin -= c; WS().res[w] = (WS().res[w] || 0) + WEP[w].box[0]; sfx('pickup'); toast(`+${WEP[w].box[0]} ${WEP[w].name} rounds.`); hotbar(true); renderInv(); renderTalk(); save(); return; }
-    if (k.startsWith('pet:')) { const pk = k.slice(4), own = (P.stats.pets ||= []); if (own.includes(pk)) { toast('They already follow you.'); sfx('deny'); return; } P.inv.coin -= c; own.push(pk); P.stats.pet = pk; sfx('quest'); toast(`${PETS[pk][0]} is yours. ${PETS[pk][1]}.`, 3600); renderInv(); renderTalk(); checkFeats(); save(); return; }
-    P.inv.coin -= c; P.inv[k] = (P.inv[k] || 0) + 1; sfx('pickup'); renderInv(); renderTalk(); save(); return; }
+    if (k.startsWith('wep:')) { const w = k.slice(4); if (WS().own.includes(w)) { toast(`You already own the ${WEP[w].name}.`); sfx('deny'); return; } P.inv.coin -= c; countCoins(talkNpc); giveWep(w); sfx('quest'); toast(`${WEP[w].name} bought. It is in your hotbar, bottom of the screen. ${WEP[w].note}`, 4200); P.stats.guns = (P.stats.guns || 0) + 1; renderInv(); renderTalk(); checkFeats(); save(); return; }
+    if (k.startsWith('ammo:')) { const w = k.slice(5); if (!WS().own.includes(w)) { toast(`Buy the ${WEP[w].name} first.`); sfx('deny'); return; } P.inv.coin -= c; countCoins(talkNpc); WS().res[w] = (WS().res[w] || 0) + WEP[w].box[0]; sfx('pickup'); toast(`+${WEP[w].box[0]} ${WEP[w].name} rounds.`); hotbar(true); renderInv(); renderTalk(); save(); return; }
+    if (k.startsWith('pet:')) { const pk = k.slice(4), own = (P.stats.pets ||= []); if (own.includes(pk)) { toast('They already follow you.'); sfx('deny'); return; } P.inv.coin -= c; countCoins(talkNpc); own.push(pk); P.stats.pet = pk; sfx('quest'); toast(`${PETS[pk][0]} is yours. ${PETS[pk][1]}.`, 3600); renderInv(); renderTalk(); checkFeats(); save(); return; }
+    P.inv.coin -= c; countCoins(talkNpc); P.inv[k] = (P.inv[k] || 0) + 1; sfx('pickup'); renderInv(); renderTalk(); save(); return; }
   if (sell && shopOn && talkNpc.shop) { const buyback=recentSales(talkNpc); const k = sell.dataset.sell; if (!Object.hasOwn(SELL,k)||!(P.inv[k] > 0)) return; P.inv[k]--; buyback.push(k); if (buyback.length > 12) buyback.shift(); P.inv.coin = (P.inv.coin || 0) + SELL[k]; P.stats.sold = (P.stats.sold || 0) + SELL[k]; sfx('coin'); renderInv(); renderTalk(); checkFeats(); save(); return; }
   const b = e.target.closest('[data-talk]'); if (!b) return;
   const n = talkNpc, q = npcQuest(n), a = b.dataset.talk, wasCine = !!cine;
@@ -12962,8 +12972,8 @@ function navigationProfile(mode) {
   const woodland=woodWorld(f)&&!inWard(f),open=woodland&&f.woods?.corvinFled===true;
   const props=!classic&&FLOOR===1?rogues.propMask(f):0;
   const pad=wayPlot();
-  const trails=FLOOR===1?forestTrails(mode,f,{chased:HUNT?.onRoad(),version:[clear,sites,woodland,open,props],annex:pad,
-    extra:(x,z,r)=>wayhouseSolid(pad,x,z,r)||!!props&&rogues.solid(f,x,z,r)||woodland&&hollowSolid(x,z,r)||woodland&&woodSolid(x,z,r,open)||clear&&outlandHit(x,z,r)||!!sites&&sites(x,z,r)}):null;
+  const trails=FLOOR===1?forestTrails(mode,f,{chased:HUNT?.onRoad(),version:[clear,sites,woodland,open,props,!!f?.campaign&&!quietRoad(f)],annex:pad,
+    extra:(x,z,r)=>wayhouseSolid(pad,x,z,r)||standSolid(f,x,z,r)||!!props&&rogues.solid(f,x,z,r)||woodland&&hollowSolid(x,z,r)||woodland&&woodSolid(x,z,r,open)||clear&&outlandHit(x,z,r)||!!sites&&sites(x,z,r)}):null;
   return routePlanner(world, FLOOR, bridgeSet, wallSet, mode, trails);
 }
 // The field book draws the same trail-first way as the GPS.
@@ -13305,7 +13315,7 @@ function writScene(){
   }
   return yardCast;
 }
-const ROOM = initRooms({ writ:roomWrit,kindling:()=>writ.kindling(P.stats,clock.day),lamps:o=>o.id===writ.LODGE?writ.shortage(P.stats,clock.day)?.lamps??null:null,
+const ROOM = initRooms({ writ:roomWrit,countCoins,kindling:()=>writ.kindling(P.stats,clock.day),lamps:o=>o.id===writ.LODGE?writ.shortage(P.stats,clock.day)?.lamps??null:null,
   give,touch:roomTouch,walkedOut,stopAtDoor,storyExit,stick:()=>moveIn(),host:RELAY?.host,arrive:RELAY?.arrive,P, T, sfx, toast, float, save, gainXP, shift: () => SHIFT.open(), recentre: walk => {if(!walk)camRecentre();mixForestRain()}, onOpen: () => { closePhone(); closeTalk(); }, day: () => clock.day,
   legacy: (k, hs) => use({ k, hs }), guild: () => { jobsOpen ? closeJobs() : (openJobs({ x: P.x, y: P.y, guild: true }), sfx('ui')); },
   wardrobe: () => HOME.wardrobe(), beat: () => { openPhone(); phoneLaunch('beat'); },
@@ -14767,6 +14777,7 @@ function restoreArtSlots(saved,defaults) {
 }
 let resumeCellarQuestion=false;
 function load() {
+  purchase=null;
   try {
     const raw=localStorage.getItem(SAVE_KEY);
     if(protectedSlot(raw))throw Error('Unreadable save');
@@ -18317,6 +18328,14 @@ const G3 = {
   get restShot(){return sleeping&&!sleeping.reduced&&!sleeping.bed?sleeping:null},
   get studio(){return STUDIO},
   get namedBlade(){return started?wornSword():undefined},
+  get purchase(){
+    if(purchase&&time>=purchase.until&&purchase.n!==talkNpc)purchase=null;
+    return purchase;
+  },
+  // What a neighbour can see on you: a sword in hand or at the hip, field armour on your back.
+  get heroGear(){
+    return {blade:swordsOpen()&&(P.wep==='blade'||P.wep==='twin'||!!wornSword()),garb:!childActive()&&!!wornArmour(P.stats)};
+  },
   get sceneHandsBusy(){return started && sceneHandsBusy()},
   get bladeScene(){
     const page=sceneDialog();
