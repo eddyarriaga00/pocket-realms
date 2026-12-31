@@ -18,8 +18,8 @@ GLTFLoader.prototype.loadAsync=function(url){
   return new Promise((ok,no)=>this.parse(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'',ok,no));
 };
 const {loadCharacters,makeCharacter,animate}=await import('../js/r3d/character.js');
-const {makePorch}=await import('../js/r3d/porch.js');
-const {porchShot}=await import('../js/eclipse/childhood.js');
+const {makePorch,makeLampMoth}=await import('../js/r3d/porch.js');
+const {porchShot,eveningShot}=await import('../js/eclipse/childhood.js');
 const {palmWorld}=await import('../js/r3d/grip.js');
 const warn=console.warn;console.warn=()=>{};  // The knight portrait needs a DOM.
 await loadCharacters('models/');console.warn=warn;
@@ -183,5 +183,33 @@ for(const [w,h] of [[640,435],[435,640],[390,844]])for(const top of [false,true]
   const captionBottom=h<w?132:177;
   assert.ok(Math.min(...tops)*h>(top?captionBottom:32),label);
   assert.ok(hands*h<(top?h-104:h*.62),label);
+}
+// Each saved branch starts on its own shot. The moth must only appear
+// with a real lamp, and reduced motion holds a single composition.
+const lamp={x:439.5,y:210.5,h:4.81},moth=makeLampMoth();
+for(const wide of [false,true]){
+  const shot=(i,c,t,still=false,target=lamp)=>eveningShot(.4,0,wide,i,c,t,still,target);
+  assert.ok(shot(0,null,1).yaw>0&&shot(1,null,1).yaw<0);
+  assert.equal(shot(1,null,2).detail,true);
+  assert.equal(shot(2,null,2).detail,undefined);
+  assert.equal(shot(0,'hand',1).detail,true);
+  assert.equal(shot(0,'hand',3).detail,undefined);
+  assert.equal(shot(0,'light',.8).action,'porch');
+  assert.equal(shot(0,'light',2,false,null).action,'porch');
+  for(const c of ['hand','light']){
+    const first=shot(0,c,0,true),late=shot(0,c,6,true);
+    assert.deepEqual({...late,elapsed:0},first);
+    assert.equal(first.action,c==='hand'?'porch':'moth');
+    assert.equal(first.hold,true);
+  }
+  const wings=moth.children.slice(1);
+  assert.equal(wings[0].geometry,wings[1].geometry);
+  for(let i=0;i<150;i++){
+    const s=shot(0,'light',.86+i/24);
+    assert.equal(s.action,'moth');
+    moth.fly(s.lamp,s.mothTime);
+    assert.ok(moth.position.distanceTo(new T.Vector3(lamp.x,lamp.h,lamp.y))<.6);
+    assert.equal(wings[0].rotation.y,-wings[1].rotation.y);
+  }
 }
 console.log('porch passed');

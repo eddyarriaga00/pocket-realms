@@ -9,7 +9,7 @@ const watch=require('./insert-helper.cjs');
   const browser=await webkit.launch({executablePath:process.env.WEBKIT});
   try{
     for(const [test,game,wide] of [['mine','map',true],['house','map'],['arm','anatomy'],['spans','measure',true],
-      ['post','mark'],['notch','mark',true],['oldMap','map'],['oldPost','mark',true]]){
+      ['post','mark'],['notch','mark',true],['oldMap','map'],['oldLight','map',true],['oldPost','mark',true]]){
       if(process.argv.length>2&&!process.argv.slice(2).includes(test))continue;
       const beat=CHILD.findIndex(b=>(b.game||b.mid)===game),b=CHILD[beat];
       const page=await browser.newPage({viewport:wide?{width:640,height:435}:{width:435,height:640},
@@ -26,6 +26,7 @@ const watch=require('./insert-helper.cjs');
         if(test==='house')child.said.tin='mother';
         if(test==='oldMap'||test==='mine')localStorage.setItem('pocketrealms.focusHud','1');
         if(test==='oldPost'){child.cut7=1;child.said.mark='why'}
+        if(test==='oldLight'){child.boardDone=1;child.lit=1;Object.assign(child.said,{firstBridge:'home',evening:'light'})}
         if(test==='oldMap'){child.boardDone=1;Object.assign(child.said,{firstBridge:'mine',evening:'hand'})}
         const lostForest={campaign:true,edition:1,age,step:0,mode:'standard',child};
         localStorage.setItem(key,JSON.stringify({v:3,wv:3,name:'Iris',x:to[0]*16,y:to[1]*16,hp:100,maxHp:100,
@@ -92,7 +93,7 @@ const watch=require('./insert-helper.cjs');
           await snap('returned');
         }
         if(game==='map'){
-          if(test!=='oldMap'){
+          if(test!=='oldMap'&&test!=='oldLight'){
             await watch(page,wide?0:1,/Which bridge/);
             await title(/two crossings/i);
             await load();
@@ -133,7 +134,7 @@ const watch=require('./insert-helper.cjs');
             await next(wide?0:1);
             await load();
           }
-          const light=test==='house';
+          const light=test==='house'||test==='oldLight';
           await text(light?/moth/:/only hold one finger/);
           const c=await read();
           assert.ok(c.boardDone);
@@ -153,17 +154,23 @@ const watch=require('./insert-helper.cjs');
                 const p=ch.bones['DEF-head'].getWorldPosition(new T.Vector3()).project(camera);
                 return (1-p.y)*innerHeight/2;
               });
-              return {gap:hand(hero,'L').distanceTo(hand(elias,'R')),
+              const moth=__r3.scene.getObjectByName('Lamp moth');
+              const pos=moth?.visible&&moth.position.clone().project(camera);
+              return {moth:!!pos&&Math.abs(pos.x)<1&&Math.abs(pos.y)<1&&Math.abs(pos.z)<1,
+                gap:hand(hero,'L').distanceTo(hand(elias,'R')),
                 clear:heads.every(y=>y>32&&y<innerHeight-32&&(y>text.bottom+32||y<text.top-32))};
             };
           });
           if(!light)await page.waitForFunction(()=>window.porchView()?.gap<.04);
-          else await page.waitForTimeout(1200);
+          else await page.waitForFunction(()=>window.porchView()?.moth);
           const view=await page.evaluate(()=>window.porchView());
-          assert.ok(view.clear,'faces behind the caption');
+          assert.equal(view.moth,light,'moth cutaway belongs to the road choice');
+          if(!light)assert.ok(view.clear,'faces behind the caption');
           assert.ok(light?view.gap>.15:view.gap<.04,'incorrect hands for choice');
           await snap('porch');
-          await next();await text(/father/);await next();
+          await next();await text(/father/);
+          await page.waitForFunction(()=>!__r3.scene.getObjectByName('Lamp moth')?.visible);
+          await next();
         }else if(game==='mark'){
           if(test!=='oldPost'){
             if(test==='post'){

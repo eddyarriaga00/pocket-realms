@@ -671,12 +671,69 @@ function flint(api,done){
   ],()=>done(),{sound:api.sfx,cues:[[.74,'equip'],[1.69,'equip'],[2.64,'equip'],[3.62,'bell']]});
 }
 
-// Both captions leave a different half free. The same frame serves every
-// page on the step, so turning a page never moves the lens.
+// Shared two-shot for the step. Leave room for captions above or below.
 export function porchShot(x,z,wide,top){
   return {id:'porch',at:{x,y:z},yaw:.12,pitch:.13,snap:true,
     action:'porch',dist:wide?2.07:2.35,fitAspect:.66,
     y:top?(wide?1.08:1.05):(wide?.57:.51)};
+}
+
+// The children's story is told from the garden side of the step. Only a
+// deliberate glance down the road takes us across the line of action.
+export function eveningShot(x,z,wide,index,choice,t,still,lamp){
+  const shot=porchShot(x,z,wide,true);
+  shot.hold=true;
+  shot.elapsed=t;
+  const u=Math.min(1,Math.max(0,t/4));
+  const push=still?0:u*u*(3-2*u);
+  if(choice==='light'&&lamp&&(still||t>=.86)){
+    // The cut follows the turn. The lamp's height comes from its actual
+    // glass, which need not be on the same ground as the cottage.
+    shot.at.x=lamp.x-(wide?.26:.09);
+    shot.at.y=lamp.y;
+    shot.yaw=2.82+.085*push;
+    shot.pitch=.03;
+    shot.dist=(wide?1.78:1.76)-.13*push;
+    shot.lamp=lamp;
+    shot.action='moth';
+    shot.mothTime=still?.43:t-.86;
+    return shot;
+  }
+  if(choice==='hand'&&!still&&t>=.56&&t<2.82){
+    // Follow the joined hands until the flour has slipped through them.
+    shot.at.y+=.135;
+    shot.yaw=-.19+.08*push;
+    shot.pitch=.35;
+    shot.y=wide?1.09:.99;
+    shot.dist=(wide?1.24:1.23)-.09*push;
+    shot.detail=true;
+  }else if(!choice&&index===1&&!still&&t>=1.62&&t<3.94){
+    shot.at.x-=.055;
+    shot.at.y+=.13;
+    shot.yaw=.29-.14*push;
+    shot.pitch=.56;
+    shot.y=wide?1.135:1.03;
+    shot.dist=wide?1.21:1.23;
+    shot.detail=true;
+  }else if(!choice&&index===0){
+    shot.at.x-=.12;
+    shot.yaw=.67-.08*push;
+    shot.y=1.06;
+    shot.dist=(wide?1.64:1.92)-.15*push;
+  }else if(!choice&&index===1){
+    shot.at.x+=.12;
+    shot.yaw=-.65+.07*push;
+    shot.y=1.13;
+    shot.dist=(wide?1.62:1.86)-.12*push;
+  }else if(choice==='hand'){
+    shot.yaw=-.31;
+    shot.y=1.13;
+    shot.dist=(wide?1.74:1.98)-.14*push;
+  }else{
+    shot.yaw=.11-.09*push;
+    shot.dist-=.1*push;
+  }
+  return shot;
 }
 
 export function lastEvening(child) {

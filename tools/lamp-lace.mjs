@@ -19,6 +19,7 @@ GLTFLoader.prototype.loadAsync=function(url){
   return new Promise((ok,no)=>this.parse(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'',ok,no));
 };
 const {loadCharacters,makeCharacter,animate}=await import('../js/r3d/character.js');
+const {lineSeconds}=await import('../js/line-time.js');
 const {palmWorld}=await import('../js/r3d/grip.js');
 const {makeLace,advanceLace,performLace,LACE_SETTLED,SEAT}=await import('../js/r3d/lamp-lace.js');
 const warn=console.warn;console.warn=()=>{};
@@ -41,8 +42,8 @@ function stage(){
     return {ch};
   };
   let out;
-  return {s,kit,step(step,dt=1/30,gentle=false){
-    advanceLace(s,step,dt,gentle);
+  return {s,kit,step(step,dt=1/30,gentle=false,cue){
+    advanceLace(s,step,dt,gentle,cue);
     out=performLace(kit,s,person,P,{},keeper,dt,1,()=>0,gentle);
     scene.updateMatrixWorld(true);return out;
   }};
@@ -126,6 +127,7 @@ const game=read('game.js'),world=read('r3d/world3d.js'),forest=read('r3d/forest.
 const CH={},P={},ctx={CH,P,T:16,faceAngle:a=>a,r3:{lampPos:()=>({x:440,y:210,h:3})},
   innerWidth:400,gameHeight:700,SET:{},clamp:(n,a,b)=>Math.min(b,Math.max(a,n)),
   trailSeconds:()=>0,jarRhythm:[],cineShot:()=>({yaw:.55}),sfx(){}};
+ctx.lineSeconds=lineSeconds;
 runInNewContext(cut(game,'function firstEvening(','globalThis.__lessonSound')+
   cut(game,'function lacePlace(','function childConversation('),ctx);
 ctx.stageLace();
@@ -162,4 +164,145 @@ for(let i=0;i<30;i++){
   poses.add([...lantern.position.toArray(),lantern.rotation.x,lantern.rotation.y,lantern.rotation.z].map(n=>n.toFixed(4)).join());
 }
 assert.equal(poses.size,1,'grounded lantern is motionless');
+// Every beat through the game's own camera, on both Duo shapes. Captions take
+// the bottom of the screen, so faces stay in the upper middle.
+function view(shot,[w,h]){
+  const camera=new T.PerspectiveCamera(w<h?60:48,w/h,.3,600),tgt=v().set(shot.at.x,shot.y*PS,shot.at.y);
+  camera.position.set(Math.sin(shot.yaw)*Math.cos(shot.pitch),Math.sin(shot.pitch),Math.cos(shot.yaw)*Math.cos(shot.pitch))
+    .multiplyScalar(shot.dist).add(tgt);
+  camera.lookAt(tgt);camera.updateMatrixWorld(true);
+  return {camera,at:point=>{const q=point.clone().project(camera);return [(q.x+1)/2,(1-q.y)/2]}};
+}
+const upright=makeCharacter({age:7},true),grown=makeCharacter({age:60},true);
+const forward=rig=>{
+  rig.root.updateMatrixWorld(true);
+  return v().set(0,0,1).applyQuaternion(rig.bones['DEF-head'].getWorldQuaternion(new T.Quaternion()).invert());
+};
+const nose={child:forward(upright),elias:forward(grown)};
+// Degrees between where a face points and the other person's face.
+const off=(rig,who,target)=>{
+  const head=rig.bones['DEF-head'];
+  const way=nose[who].clone().applyQuaternion(head.getWorldQuaternion(new T.Quaternion()));
+  return T.MathUtils.radToDeg(way.angleTo(target.clone().sub(head.getWorldPosition(v()))));
+};
+ctx.sfx=()=>{};ctx.SET={};
+const beats=[
+  ['wipe',0,null,60],['approach',1,'Elias',30],['knot',1,'Elias',45],['bow',1,'Elias',80],
+  ['ask',2,'You',75],['answer',3,'Elias',90],['choice',3,'You',60],['reply',3,'Elias',75]];
+function frame(run,name,step,size,gentle=false){
+  [ctx.innerWidth,ctx.gameHeight]=size;CH.lace=run.s;
+  return ctx.firstEvening({scenePart:name==='reply'?'lampReply':'firstLamp',pageIndex:step,
+    answering:name==='choice',pageStart:0,visibleTime:4,lastFrame:0},step?'boots':'lantern');
+}
+function framed(at,shot,size,label){
+  if(shot.key==='knot')return;
+  const cam=view(shot,size);
+  for(const who of [at.hero.ch,at.keeper]){
+    const [x,y]=cam.at(bone(who,'head'));
+    // The child's face sits lower when the camera leaves headroom for
+    // the second row of landscape captions. Stay above both answers.
+    const wide=size[0]>size[1];
+    assert.ok(x>.2&&x<.8&&y>(wide?.28:.27)&&y<(wide?.62:.55),`${label}: face at ${x.toFixed(2)},${y.toFixed(2)}`);
+  }
+}
+const shown=(at,shot,size,who)=>{
+  const rig=who==='child'?at.hero.ch:at.keeper;
+  return v().set(0,0,1).applyQuaternion(rig.root.getWorldQuaternion(new T.Quaternion()))
+    .dot(view(shot,size).camera.position.clone().sub(rig.root.position).setY(0).normalize());
+};
+for(const size of [[435,640],[640,435]]){
+  const run=stage(),seen={};
+  for(const [name,step,speaker,frames] of beats){
+    let at;
+    const cue={speaker,talk:!!speaker,reply:name==='reply'};
+    for(let i=0;i<frames;i++)at=run.step(step,1/30,false,cue);
+    const shot=frame(run,name,step,size),label=size.join('x')+' '+name;
+    framed(at,shot,size,label);
+    seen[name]={shot,hand:at.hero.ch.root.worldToLocal(bone(at.hero,'handL'))};
+    const child=bone(at.hero,'head'),elias=bone(at.keeper,'head');
+    if(['ask','answer','choice','reply'].includes(name)){
+      const a=off(at.hero.ch,'child',elias),b=off(at.keeper,'elias',child);
+      assert.ok(a<35&&b<35,`${label}: eyes meet, ${a.toFixed(0)} and ${b.toFixed(0)} degrees`);
+    }
+    // The speaker of each line turns toward the lens.
+    if(name==='ask'||name==='choice')assert.ok(shown(at,shot,size,'child')>.4,label+': child face');
+    if(name==='answer'||name==='reply')assert.ok(shown(at,shot,size,'elias')>.4,label+': Elias face');
+    if(name==='bow')run.kit.strands.forEach((strand,i)=>assert.ok(
+      palmWorld(at.keeper.bones['DEF-hand'+'LR'[i]],v()).distanceTo(end(strand))>.03,label+': lets go of the lace'));
+    if(name==='reply'){
+      const gap=palmWorld(at.keeper.bones['DEF-handR'],v()).distanceTo(bone(at.keeper,'spine003').add(v().set(.11,.02,.02)));
+      assert.ok(gap<.02,label+': hand over his heart '+gap.toFixed(3));
+    }
+  }
+  assert.ok(seen.ask.hand.distanceTo(seen.bow.hand)>.04,'the child gestures with the question');
+  assert.ok(seen.ask.shot.dist<=1.75&&seen.reply.shot.dist<2.1,'close beats');
+  assert.ok(seen.ask.shot.yaw<0&&seen.answer.shot.yaw>0,'reverse angles');
+  // A reload opens on any line already composed.
+  for(const [name,step,speaker] of beats){
+    const fresh=stage(),cue={speaker,reply:name==='reply'};
+    let at;for(let i=0;i<60;i++)at=fresh.step(step,1/30,false,cue);
+    framed(at,frame(fresh,name,step,size),size,'resumed '+name);
+  }
+}
+// Reduced motion holds each pose still, with the same compositions.
+const still=stage();ctx.SET={calm:true};
+for(const [name,step,speaker] of beats){
+  const cue={speaker,talk:!!speaker,reply:name==='reply'};
+  let at;for(let i=0;i<20;i++)at=still.step(step,1/30,true,cue);
+  const before=['handL','handR'].map(n=>[bone(at.hero,n),bone(at.keeper,n)]).flat();
+  for(let i=0;i<20;i++)at=still.step(step,1/30,true,cue);
+  const after=['handL','handR'].map(n=>[bone(at.hero,n),bone(at.keeper,n)]).flat();
+  assert.ok(after.every((p,i)=>p.distanceTo(before[i])<.02),name+': gentle hands hold');
+  framed(at,frame(still,name,step,[435,640]),[435,640],'gentle '+name);
+}
+
+// No settling time: the first frame of a resumed line, Continue mashed through
+// the beats, and hands that never jump between them.
+const misses=[];
+const inFrame=(at,shot,size,label)=>{try{framed(at,shot,size,label)}catch(e){misses.push(e.message)}};
+const hands=at=>[at.hero,at.keeper].flatMap(who=>['handL','handR'].map(n=>bone(who,n)));
+for(const size of [[435,640],[640,435]])for(const gentle of [false,true]){
+  ctx.SET={calm:gentle};
+  const tag=size.join('x')+(gentle?' gentle':'');
+  for(const [name,step,speaker] of beats){
+    const fresh=stage(),shot0=()=>frame(fresh,name,step,size);
+    // The game picks the camera before the actors move.
+    fresh.step(0,0,gentle);CH.lace=fresh.s;fresh.s.p=fresh.s.u=undefined;
+    const shot=shot0(),at=fresh.step(step,1/30,gentle,{speaker,reply:name==='reply'});
+    inFrame(at,shot,size,tag+' first frame '+name);
+  }
+  for(const hold of [1,8,30]){
+    const run=stage();let was,most=0,worstAt;
+    for(const [name,step,speaker] of beats)for(let i=0;i<(name==='reply'?100:hold);i++){
+      CH.lace=run.s;
+      const shot=frame(run,name,step,size),at=run.step(step,1/30,gentle,{speaker,reply:name==='reply'});
+      inFrame(at,shot,size,`${tag} ${hold}-frame ${name} ${i}`);
+      // Reduced motion cuts straight to each held pose.
+      const now=hands(at);
+      if(was&&!gentle)now.forEach((p,n)=>{
+        const d=p.distanceTo(was[n]);if(d>most){most=d;worstAt=`${name} ${i} hand ${n}`}});
+      was=now;
+    }
+    if(most>=.12)misses.push(`${tag} ${hold}-frame hands jump ${most.toFixed(3)} ${worstAt}`);
+  }
+}
+assert.deepEqual(misses.slice(0,20),[],misses.length+' misses');
+
+// Recordings own the mouth. The stand-in chatter is only for unrecorded page
+// lines, and ends with the line however late Continue comes.
+ctx.SET={};
+const spoken=extra=>{
+  CH.lace={...live.s,p:LACE_SETTLED,u:1};
+  const querySelector=()=>({textContent:'“The lock is for the monsters. The lamp is for anyone running from them.”'});
+  return ctx.firstEvening({scenePart:'firstLamp',pageIndex:3,pageStart:0,querySelector,...extra},'boots').talk;
+};
+const clock=ctx.trailSeconds;
+for(const [seconds,extra,talk,label] of [
+  [.5,{},true,'unrecorded line'],[30,{},false,'late Continue'],
+  [.5,{voiceLine:{}},false,'recorded line'],[.5,{answering:true},false,'spoken choice']]){
+  ctx.trailSeconds=()=>seconds;
+  assert.equal(spoken(extra),talk,label);
+}
+ctx.trailSeconds=clock;
+
 console.log('lamp lace ok');

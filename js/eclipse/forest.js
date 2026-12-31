@@ -539,6 +539,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
     d.voiceLine?.stop();
     d.voiceLine?.restore?.();
     d.voiceLine=null;
+    d.answering=true;
     el('footer').replaceChildren();
     d.classList.remove('choice');
     gate.restart();
@@ -549,7 +550,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
     el('p').textContent=line;
     d.tabIndex=-1;d.focus?.({preventScroll:true});
     answering=sayReply(line,{caption:el('p'),heading:el('h2'),voice:part.voice||sceneVoice(),
-      alive:active,done:()=>{answering=null;fn()}});
+      alive:active,done:()=>{answering=null;d.answering=false;fn()}});
   }
   function advance(){
     if(!active())return;

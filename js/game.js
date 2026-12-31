@@ -98,7 +98,7 @@ import {stations as forestStations,available as winterAvailable,restoreWinter,wi
 import {keepers,nearKeeper,meetKeeper,keeperNotes,guardReady,courier} from './eclipse/keepers.js';
 import {openIntro} from './eclipse/intro.js';
 import {fieldSignal,timeLeft} from './eclipse/signals.js';
-import {keeperPockets,supperPages,supperPose,homeHint,postCall,bannerChoices,bannerReply,bannerMemory,cricketCall,cricketGreeting,freedSpot,lastEvening,KUMO_RAIL,followRide,lanternStart,lanternPace,underBridgeCover,chaseMarker,prepareChild,childGoal,homecoming,porchShot,blanketPace,hunterPace,echoSeconds,CHILD,CHILD_BOUNDS,SCALE as CHILD_SCALE,GAMES as CHILD_GAMES,MARE,ROADSIDE,heelLine} from './eclipse/childhood.js';
+import {keeperPockets,supperPages,supperPose,homeHint,postCall,bannerChoices,bannerReply,bannerMemory,cricketCall,cricketGreeting,freedSpot,lastEvening,KUMO_RAIL,followRide,lanternStart,lanternPace,underBridgeCover,chaseMarker,prepareChild,childGoal,homecoming,eveningShot,blanketPace,hunterPace,echoSeconds,CHILD,CHILD_BOUNDS,SCALE as CHILD_SCALE,GAMES as CHILD_GAMES,MARE,ROADSIDE,heelLine} from './eclipse/childhood.js';
 import {startCarry,keepCarry,endCarry,nightTale,roadTrick,trickName,trickCue,useTrick} from './eclipse/night-carry.js';
 /* chapter boundaries by name, so a new beat never shifts them */
 const CH2_AT=CHILD.findIndex(b=>b.kind==='card'&&b.n===2),CH3_AT=CHILD.findIndex(b=>b.kind==='card'&&b.n===3),GRAVES_AT=CHILD.findIndex(b=>b.graves);
@@ -15522,12 +15522,22 @@ function firstEvening(page,k){
   const base=page.coverage??=cineShot(k);
   const lace=CH.lace,part=page.scenePart;
   if(base&&lace&&(part==='firstLamp'||part==='lampReply')){
-    const step=part==='lampReply'?3:page.pageIndex;
-    const wide=innerWidth>gameHeight;
+    const reply=part==='lampReply',step=reply?3:page.pageIndex;
+    const wide=innerWidth>gameHeight,answer=!!page.answering;
+    const speaker=answer?'You':reply?'Elias':[null,'Elias','You','Elias'][step];
+    // A recording or the reply's caption turn drives the mouth. Only an
+    // unrecorded page line needs a stand-in, for as long as it takes to say.
+    const fallback=speaker&&!answer&&!page.voiceLine;
+    if(fallback&&page.lampLine!==step){
+      const line=page.querySelector?.('p')?.textContent||'';
+      page.lampDuration=lineSeconds(line.match(/“[^”]*”/g)?.join(' ')||line);
+      page.lampLine=step;
+    }
+    const cue={speaker,reply,talk:!!fallback&&seconds<page.lampDuration};
     if(!step){
       lace.wipeTime=seconds;
-      return {action:'lace',step,at:{x:lace.post.x+.17,y:lace.post.y+.21},
-        yaw:.12,pitch:.13,dist:(wide?2.26:2.32)-.15*ease,y:wide?1.08:.82,snap:true};
+      return {action:'lace',hold:true,step,...cue,at:{x:lace.post.x+.27,y:lace.post.y+.21},
+        yaw:.12,pitch:.13,dist:(wide?2:2.2)-.15*ease,y:wide?.98:.84,snap:true};
     }
     const beat=lace.p??(step>1?4.2:0);
     // Follow the pose clock so a fast Continue or a restored reply cannot
@@ -15540,13 +15550,20 @@ function firstEvening(page,k){
       }
     }
     const detail=step===1&&beat>1.62&&beat<4.16&&!SET.calm&&!SET.reduceMotion;
-    if(detail)return {action:'lace',step,key:'knot',
+    if(detail)return {action:'lace',hold:true,step,...cue,key:'knot',
       at:{x:lace.seat.x-.31,y:lace.seat.y+.05},yaw:.33,pitch:.38,dist:wide?.94:.86,
       y:.315,snap:true};
-    const rise=step>=3,low=!rise&&beat>=(step===2?1.35:4.16);
-    return {action:'lace',step,at:{x:lace.seat.x-.31,y:lace.seat.y},yaw:low?.42:.3,
-      pitch:low?.3:.2,dist:(low?1.89:2.46)+(rise?.18:0),
-      y:(low?.39:.66)+(wide?.18:0),snap:true};
+    // Reverse angles from the path side: the child's eyes for their lines,
+    // his for the answers. Height follows the same clock as the two bodies,
+    // so an early Continue never aims for a pose they haven't reached.
+    const calm=SET.calm||SET.reduceMotion;
+    const at=calm?4.2:beat,up=step<3?0:calm?1:lace.u??1;
+    const settle=(n,a,b)=>{const t=clamp((n-a)/(b-a),0,1);return t*t*(3-2*t)};
+    const down=settle(at,.6,1.5)*(1-settle(up,.3,1)),mix=(a,b)=>a+(b-a)*down;
+    const yaw=step===1?.36:speaker==='You'?-.6:reply?.44:.56;
+    return {action:'lace',hold:true,step,...cue,
+      at:{x:lace.seat.x-mix(.35,.24),y:lace.seat.y},yaw,pitch:mix(.16,.2),
+      dist:mix(wide?1.95:2.05,wide?1.6:1.75)-.1*ease,y:mix(wide?1.16:1.035,wide?.79:.64),snap:true};
   }
   if(!base||!CH.el||k!=='boots')return base;
   // Keep both speakers on the same side of the axis as the lamp.
@@ -16136,7 +16153,9 @@ const childVerb=()=>{const b=childBeat();if(b?.bugs&&P.stats.lostForest.child.i>
 function porchPage(){
   const c=P.stats.lostForest?.child,part=c?.dialogue?.beat===c?.beat&&c?.dialogue?.part;
   if(!CH.elSit||!P.sit?.step||part!=='evening'&&part!=='eveningReply')return null;
-  return {choice:part==='eveningReply'?c.said?.evening:null,flour:part==='evening'&&c.dialogue.line===1};
+  const t=sceneDialog()?.visibleTime??0;
+  const flour=part==='evening'&&c.dialogue.line===1&&(SET.calm||SET.reduceMotion||t>=1.12&&t<4.85);
+  return {choice:part==='eveningReply'?c.said?.evening:null,flour};
 }
 function eveningScene(c){
   const scene=lastEvening(c);
@@ -18886,8 +18905,13 @@ const G3 = {
         cs.dist=(wide?2.08:2.28)+(page.pageIndex===0?.34:0)-.12*u*u*(3-2*u);
       }
       // The last page looks away down the road with its own shot.
-      if(k!=='far'&&childActive()&&porchPage())
-        cs=porchShot((P.sit.x/T+CH.el.x)/2,P.sit.y/T,innerWidth>gameHeight,true);
+      const evening=k!=='far'&&childActive()&&porchPage();
+      if(evening){
+        const t=sceneSeconds(page);
+        const lamp=evening.choice==='light'?(page.porchLamp??=r3?.lampPos?.()):null;
+        cs=eveningShot((P.sit.x/T+CH.el.x)/2,P.sit.y/T,innerWidth>gameHeight,
+          page.pageIndex,evening.choice,t,this.gentle,lamp);
+      }
       // Stay on the doorstep side of the cut. The generic reverse shot
       // put the child's head behind the keepsake choices on small screens.
       if((page.scenePart==='keepsake'||page.scenePart==='winterChoice')&&earlyTrail(family)&&family.dawn){

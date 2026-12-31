@@ -40,6 +40,14 @@ export function makePorch(scene){
     const show=!!page?.flour;
     state.show=gentle?Number(show):Math.min(1,Math.max(0,state.show+(show?dt:-dt)/.68));
   };
+  // Turn from the other face to the raised palm, and look up together
+  // once the child's fingers have settled. The road belongs to the child.
+  state.gaze=(out,child,x,y,z)=>{
+    if(child&&state.choice==='light')return out.set(x-.65,y+1.65,z+7.08);
+    const glance=Math.max(state.show,span(state.reach,0,.42)*(1-span(state.fall,.4,1.4)));
+    return out.set(x+(child?.68:.18),y+(child?.85:.63),z+.23)
+      .lerp(goal.set(x+.38,y+.52,z+.22),glance);
+  };
   state.apply=(child,keeper,boards)=>{
     const near=ease(state.close);
     for(const [ch,side] of [[child,1],[keeper,-1]]){
@@ -57,7 +65,9 @@ export function makePorch(scene){
     child.bones['DEF-upper_armL'].getWorldPosition(a);
     keeper.bones['DEF-upper_armR'].getWorldPosition(b);
     contact.lerpVectors(a,b,.44);
-    contact.y=boards+.18;contact.z+=.13;
+    // A small returning squeeze. Move both grip targets together.
+    const squeeze=Math.sin(Math.PI*span(state.fall,.12,1.22));
+    contact.y=boards+.18+.018*squeeze;contact.z+=.13;
     if(state.show){
       // Let the child turn the dusty palm to the light as Elias remembers.
       goal.copy(contact);goal.x-=.046;goal.y+=.058;
@@ -66,7 +76,7 @@ export function makePorch(scene){
         if(state.show>.6){
           palmWorld(child.bones['DEF-handL'],clasp);
           grains.visible=true;
-          const powder=.48*span(state.show,.6,1);
+          const powder=.68*span(state.show,.6,1);
           for(let i=0;i<GRAINS;i++){
             at.makeScale(powder,powder,powder).setPosition(
               clasp.x+((i*5)%7-3)*.005,clasp.y+.009,clasp.z+((i*3)%5-2)*.004);
@@ -98,4 +108,41 @@ export function makePorch(scene){
     grains.instanceMatrix.needsUpdate=true;
   };
   return state;
+}
+
+// One small, backlit silk moth at the wayside lamp. Both wings reuse the
+// same coloured fan. Only the transforms change during the cutaway.
+export function makeLampMoth(){
+  const moth=new T.Group();
+  moth.name='Lamp moth';
+  const wing=new T.BufferGeometry(),vertices=[],colors=[];
+  const rim=[[.002,.01],[.03,.043],[.067,.049],[.058,.021],[.051,.002],[.045,-.004],[.046,-.019],[.033,-.031],[.021,-.024],[0,-.007]];
+  const color=new T.Color();
+  function tri(a,b,c,hex){
+    for(const [x,y] of [a,b,c])vertices.push(x,y,0);
+    color.set(hex);
+    for(let j=0;j<3;j++)colors.push(color.r,color.g,color.b);
+  }
+  const scale=(p,k)=>[p[0]*k,p[1]*k];
+  for(let i=1;i<rim.length;i++){
+    const a=rim[i-1],b=rim[i],p=scale(a,.77),q=scale(b,.77);
+    tri([0,0],p,q,i%3?0xffdf98:0xfff2c6);
+    tri(p,a,b,0xab6135);tri(p,b,q,0x854627);
+  }
+  wing.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+  wing.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  const right=new T.Mesh(wing,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}));
+  const left=right.clone();left.scale.x=-1;
+  const body=new T.Mesh(new T.SphereGeometry(1,6,5),new T.MeshBasicMaterial({color:0x46241e}));
+  body.scale.set(.007,.025,.007);
+  moth.add(body,left,right);
+  moth.fly=(lamp,t)=>{
+    // A shallow oval crosses the glass, then banks out into the dark.
+    const arc=t*2.35+3.2;
+    moth.position.set(lamp.x+.38*Math.cos(arc),lamp.h+.08+.16*Math.sin(arc*1.9)-.11*Math.cos(arc),lamp.y+.46*Math.sin(arc));
+    moth.rotation.set(.12*Math.cos(arc*2),2.87+.49*Math.cos(arc),-.45*Math.sin(arc));
+    left.rotation.y=.34+.81*Math.sin(t*35);
+    right.rotation.y=-left.rotation.y;
+  };
+  return moth;
 }

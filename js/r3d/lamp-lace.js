@@ -3,7 +3,7 @@
 // Continue blends on from wherever the two of them are.
 import * as T from 'three';
 import {workshop} from './handcraft.js';
-import {plant,gripFrame,holdAt} from './pose.js';
+import {plant,gripFrame,holdAt,reach} from './pose.js';
 
 export const LACE_SETTLED=4.2,SEAT=.27;
 const TIED=3.4;
@@ -11,16 +11,22 @@ const ease=T.MathUtils.smoothstep,mix=T.MathUtils.lerp,UP=new T.Vector3(0,1,0),X
 const gripL=gripFrame(.8,-.6,0,0,-.5,1),gripR=gripFrame(.8,-.6,0,0,-.5,-1);
 const boot=new T.Vector3(),toe=new T.Vector3(),knot=new T.Vector3(),at=new T.Vector3(),hip=new T.Vector3();
 const endL=new T.Vector3(),endR=new T.Vector3(),pole=new T.Vector3(),span=new T.Vector3(),spin=new T.Quaternion();
+const touch=new T.Vector3(),hand=new T.Vector3();
 
-export function advanceLace(s,step,dt,gentle){
-  s.step=step;
+// `cue` says who has the line on screen; it never drives the tie or the rise.
+export function advanceLace(s,step,dt,gentle,cue={}){
+  s.step=step;s.speaker=cue.speaker;s.talk=!!cue.talk&&!gentle;s.time=gentle?0:(s.time||0)+dt;
+  const towards=(key,on,seconds)=>s[key]=gentle?+on:(s[key]||0)+Math.max(-dt/seconds,Math.min(dt/seconds,+on-(s[key]||0)));
   if(s.p==null){s.p=step>=2?LACE_SETTLED:0;s.u=step>=3?1:0}
-  // An early Continue hurries the tie along; nobody gets up before the bow.
-  if(step>=1)s.p=gentle?LACE_SETTLED:Math.min(LACE_SETTLED,s.p+dt*(step>=3?3:1));
+  // Even on a fast Continue, lower the lantern gently before hurrying the tie.
+  if(step>=1)s.p=gentle?LACE_SETTLED:Math.min(LACE_SETTLED,s.p+dt*(step<3?1:s.p<1.8?1.6:3));
   if(step<3)s.u=0;
   else if(s.p>=TIED)s.u=gentle?1:Math.min(1,s.u+dt/1.4);
   // Hold his attention on the knot until the child speaks.
   if(step>=2&&s.p>=TIED)s.listen=gentle?1:Math.min(1,(s.listen||0)+dt/.65);
+  towards('ask',cue.speaker==='You',.45);
+  towards('tell',cue.speaker==='Elias'&&!cue.reply&&s.u>.8,.6);
+  towards('comfort',!!cue.reply&&s.u>.8,.8);
   return s;
 }
 
@@ -61,11 +67,16 @@ export function performLace(kit,s,person,P,look,keeperActor,dt,tile,ground,gentl
   const floor=ground(s.seat.x,s.seat.y);
   const east=Math.PI/2,west=-Math.PI/2;
   const play=(actor,x,z,yaw,pose)=>person(actor,actor===P?look:actor.look,x*tile,z*tile,yaw,dt,
-    {always:true,snap:8,unarmedScene:true,weapon:'fist',...pose});
+    {always:true,snap:8,unarmedScene:true,weapon:'fist',
+      talk:s.talk&&s.speaker===(actor===P?'You':'Elias'),listening:!!s.speaker&&s.speaker!==(actor===P?'You':'Elias'),
+      voiceRole:actor===P?undefined:'Elias',...pose});
 
   const childX=mix(s.child.x,s.seat.x,sit);
-  const hero=play(P,childX,s.child.y,west,{still:true,snap:40,seated:sit,hands:s.u>=1,
-    look:at.set(s.elias.x+.1,floor+mix(.95,.5,kneel),s.elias.y)});
+  const listen=ease(s.listen||0,0,1);
+  // Meet where his eyes were a frame ago, not at a fixed height.
+  at.set(s.elias.x+.1,floor+mix(.95,.5,kneel),s.elias.y);
+  if(s.eye)at.lerp(s.eye,listen);
+  const hero=play(P,childX,s.child.y,west,{still:true,snap:40,seated:sit,hands:s.u>=1,look:at});
   const ch=hero.ch,B=ch.bones,scale=ch.root.scale.y;
   if(sit){
     // Put the hips on the log whatever height the child has grown to.
@@ -84,14 +95,16 @@ export function performLace(kit,s,person,P,look,keeperActor,dt,tile,ground,gentl
       foot.updateWorldMatrix(false,false);
     }
   }
+  // The shared gaze stops short of a grown man's eyes; lift the chin the rest of the way.
+  B['DEF-head'].quaternion.multiply(spin.setFromAxisAngle(X,-.3*listen*(1-kneel)));
   B['DEF-footL'].getWorldPosition(boot);
   if(B['DEF-toeL'])B['DEF-toeL'].getWorldPosition(toe);
   else toe.copy(boot).x-=.08;
   knot.copy(boot).lerp(toe,.45);knot.y+=.05*scale;
 
   const x=mix(s.post.x,s.elias.x,walk),z=mix(s.post.y,s.elias.y,walk)+(s.step>0?0:.02);
-  const listen=ease(s.listen||0,0,1);
-  at.copy(knot).lerp(pole.set(childX,floor+mix(.74,.62,sit),s.child.y),listen);
+  const face=B['DEF-head'].getWorldPosition(touch);
+  at.copy(knot).lerp(face,listen);
   const elias=play(keeperActor,x,z,mix(.58,east,walk),{height:keeperActor.height,
     still:walk===0||walk===1,snap:40,kneel,
     look:s.step===0?at.set(s.post.x+.16,floor+.77,s.post.y+.25):at});
@@ -101,7 +114,7 @@ export function performLace(kit,s,person,P,look,keeperActor,dt,tile,ground,gentl
     keeper.root.position.y+=kneel*(ground(at.x,at.z)+.056-at.y);
     keeper.root.position.x+=kneel*(knot.x-.13-at.x);
     for(const bone of ['DEF-spine001','DEF-spine002'])
-      K[bone]?.quaternion.multiply(spin.setFromAxisAngle(X,(.6-.245*listen)*kneel));
+      K[bone]?.quaternion.multiply(spin.setFromAxisAngle(X,(.6-.36*listen)*kneel));
     // Head down to the work: from the log you see the crown of it.
     K["DEF-neck"]?.quaternion.multiply(spin.setFromAxisAngle(X,-.32*listen*kneel));
     K["DEF-head"]?.quaternion.multiply(spin.setFromAxisAngle(X,(.45-.69*listen)*kneel));
@@ -127,17 +140,54 @@ export function performLace(kit,s,person,P,look,keeperActor,dt,tile,ground,gentl
   if(toLamp)holdAt(keeper,'L',at.copy(kit.rest).setY(kit.rest.y+.476),gripL,pole.set(-.4,-.3,-1),toLamp,.82);
 
   const take=ease(p,1.4,1.9)*(1-ease(s.u,0,.35));
+  // Once the bow is pressed he lets go of the ends and settles.
+  const done=ease(p,3.9,LACE_SETTLED),tying=take*(1-done);
   const pull=ease(p,2,2.5)-ease(p,2.6,3)+ease(p,3.1,3.7)*.8;
   // One end passes over the other, then a second pull and a thumb on the bow.
   const tuck=ease(p,2.54,2.97)-ease(p,3.02,3.42),press=ease(p,3.72,4.18);
   const spread=.035+.085*pull-.051*tuck;
   endL.set(knot.x-.02+.024*tuck,knot.y+.015+.045*pull+.047*tuck,knot.z-spread+.04*press);
   endR.set(knot.x-.02-.03*tuck,knot.y+.015+.045*pull-.034*press,knot.z+spread-.077*press);
-  if(take){
-    holdAt(keeper,'R',endR,gripR,pole.set(-.2,-.2,1),take,.75);
+  if(tying){
+    holdAt(keeper,'R',endR,gripR,pole.set(-.2,-.2,1),tying,.75);
     // The left hand is still busy with the lantern until it is down.
-    if(p>1.35)holdAt(keeper,'L',endL,gripL,pole.set(-.2,-.2,-1),take*ease(p,1.35,1.8),.75);
+    if(p>1.35)holdAt(keeper,'L',endL,gripL,pole.set(-.2,-.2,-1),tying*ease(p,1.35,1.8),.75);
   }
+  const rest=take*done;
+  if(rest){
+    // A pat on the boot as he looks up, and the other arm easy on his knee.
+    hand.copy(knot);hand.y+=.012+.035*Math.sin(Math.PI*listen);hand.z+=.025;
+    holdAt(keeper,'R',hand,gripR,pole.set(-.2,-.2,1),rest,.3);
+    K['DEF-shinL'].getWorldPosition(hand);hand.y+=.05;
+    holdAt(keeper,'L',hand,gripL,pole.set(-.4,-.3,-1),rest,.3);
+  }
+  // Child's hands rest on the log; the one nearer us moves with a question.
+  const wave=Math.sin(s.time*2.3),ask=ease(s.ask||0,0,1);
+  if(sit)for(const [side,z] of [['L',.105],['R',-.105]]){
+    hand.set(s.seat.x-.02,floor+SEAT+.045,s.child.y+z);
+    const lifted=side==='L'?ask:0;
+    if(lifted)hand.lerp(pole.set(childX-.17,floor+SEAT+.25+.018*wave,s.child.y+.13),lifted);
+    reach(ch,side,hand,sit,pole.set(.35,-1,z*5));
+  }
+  // Standing, the same gesture fades in as the log lets go of them.
+  const afoot=ask*(1-sit);
+  if(afoot){
+    B['DEF-upper_armL'].getWorldPosition(hand);
+    hand.x-=.14;hand.y-=.07-.018*wave;hand.z+=.04;
+    reach(ch,'L',hand,afoot,pole.set(.2,-1,.6));
+  }
+  // His free hand only: toward the lamp, then over his heart. The lantern stays put.
+  const tell=ease(s.tell||0,0,1),comfort=ease(s.comfort||0,0,1);
+  if(tell){
+    K['DEF-upper_armR'].getWorldPosition(hand);
+    hand.x+=.09;hand.y-=.1-.02*wave;hand.z+=.13;
+    reach(keeper,'R',hand,tell,pole.set(-.3,-1,.6));
+  }
+  if(comfort){
+    K['DEF-spine003'].getWorldPosition(hand);hand.x+=.11;hand.y+=.02;hand.z+=.02;
+    holdAt(keeper,'R',hand,gripR,pole.set(-.3,-1,.8),comfort,.15);
+  }
+  s.eye=K['DEF-head'].getWorldPosition(s.eye||new T.Vector3());
 
   const bow=ease(p,2.8,TIED);
   for(const [i,strand] of kit.strands.entries()){

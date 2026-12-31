@@ -115,7 +115,7 @@ import {bundleLook} from './bundle-layout.js';
 import {flintKit} from './flint.js';
 import {palmWorld} from './grip.js';
 import {sill,sillHands,keeperReply,keeperHands} from './sill-farewell.js';
-import {makePorch} from './porch.js';
+import {makePorch,makeLampMoth} from './porch.js';
 import {makeTouches,coinCount} from './touches.js';
 import {tributes,hasTribute,tributeReady} from '../eclipse/touches.js';
 import {clerkAt} from '../eclipse/touches.js';
@@ -5483,7 +5483,7 @@ export async function createR3D(G) {
     }
   }
   let carving=null;
-  let porch=null,porchKeeper=null,deedRig=null;
+  let lampMoth=null,porch=null,porchKeeper=null,deedRig=null;
   let keeperZ=202.2,homeWalk,walkingChapter,lampHand,longRoad=null,lampLace=null;
   // The animal in the shot never enters the enemy list. Skipping, restoring
   // or finishing a choice leaves the one real wolf to the encounter script.
@@ -5892,7 +5892,7 @@ export async function createR3D(G) {
             height:elias.height,always:true,still:true,snap:6,kneel:u,
             pitch:.11*u,alt:-.29*u,talk:true,chore:{work:'lantern',beat:t}
           });
-        }else porchKeeper=person(elias,elias.look,x,y,c.eliasSit?0:null,dt,{look:porch?.on?lookPoint.set(P.x/TS,gy(P.x,P.y)+.72,P.y/TS):null,idleYaw:keeperPet&&thanks>=1.5?Math.atan2(keeperPet.pose.x*TS-x,keeperPet.pose.z*TS-y):Math.atan2(P.x-x,P.y-y),snap:6,height:elias.height,seated:!!c.eliasSit,still:!!c.eliasSit,alt:c.eliasSit?STEP_SIT:0,always:true,house:!!c.indoors,chore:thanks<1.5?{work:'thanks',beat:thanks}:keeperPet?{work:'petWelcome',beat:t}:c.waveHome>0&&c.waveHome<=1.8?{work:'greet',beat:1.8-c.waveHome}:c.lantern&&!c.eliasSit?{work:'lantern',beat:t}:null});
+        }else porchKeeper=person(elias,elias.look,x,y,c.eliasSit?0:null,dt,{look:porch?.on?porch.gaze(lookPoint,false,P.x/TS,gy(P.x,P.y),P.y/TS):null,idleYaw:keeperPet&&thanks>=1.5?Math.atan2(keeperPet.pose.x*TS-x,keeperPet.pose.z*TS-y):Math.atan2(P.x-x,P.y-y),snap:6,height:elias.height,seated:!!c.eliasSit,still:!!c.eliasSit,alt:c.eliasSit?STEP_SIT:0,always:true,house:!!c.indoors,chore:thanks<1.5?{work:'thanks',beat:thanks}:keeperPet?{work:'petWelcome',beat:t}:c.waveHome>0&&c.waveHome<=1.8?{work:'greet',beat:1.8-c.waveHome}:c.lantern&&!c.eliasSit?{work:'lantern',beat:t}:null});
         if(c.lantern&&!c.eliasSit&&!c.indoors){
           const keeper=chars.get(elias)?.ch;
           if(keeper?.root.visible)lampHand=keeper.bones['DEF-handL'];
@@ -6386,7 +6386,7 @@ export async function createR3D(G) {
     // landmark fixed and move only the seated rig toward the lip.
     let laceHero;
     if(collegeShot?.action==='lace'&&lampLace&&frameChild?.lace){
-      const s=advanceLace(frameChild.lace,collegeShot.step,dt,G.gentle);
+      const s=advanceLace(frameChild.lace,collegeShot.step,dt,G.gentle,collegeShot);
       const action=performLace(lampLace,s,person,P,pl,elias,dt,TS,lampGround,G.gentle);
       lampHand=action.keeper.bones['DEF-handL'];
       laceHero=action.hero;
@@ -6442,8 +6442,7 @@ export async function createR3D(G) {
       collegeShot?.action==='arrival'?wardArrival.play(collegeShot,P,pl,dt):
       cartScene?walkWest(P,pl,dt,collegeShot):
       collegeShot?.action==='steady'?steadyDaniel(P,pl,dt,collegeShot):bandaging?tendDaniel(P,pl,dt,collegeShot):person(P, pl, ferry?shoreMark.x*TS:stitches?branchMark.x*TS:heroX+Math.sin(helm)*seat, ferry?shoreMark.z*TS:stitches?branchMark.z*TS:heroY+Math.cos(helm)*seat, careYaw!=null?careYaw:counter&&!P.moving?counter.face:lampEscort&&!P.moving?Math.PI:ferry?shoreYaw:stitches?(collegeShot.gesture?T.MathUtils.lerp(Math.PI/2-branchFace,Math.PI/2-shoreFace,collegeShot.clothBeat.turn):2.35):art?Math.PI/2-art.a:firstBlade?Math.PI:Mo&&mu<.95?rideYaw-Math.PI/2*Math.min(1,Math.max(0,(.92-mu)/.24)):witness?Math.PI-.95*turnHome:waitingAtLamp?Math.atan2(440.5-P.x/TS,202.1-P.y/TS):knocking||vault||cedar||brace?Math.PI:G.started ? (touch?Math.atan2(touch.pose.x-P.x/TS,touch.pose.z-P.y/TS):facing && !P.car ? Math.atan2(facing.x - F.x, facing.y - F.y) : rideBoard ? Math.PI + .72 - rideBoard.head + (rideBoard.trick && rideBoard.trick.k === 'spin' ? rideBoard.trick.u * Math.PI * 3 : 0) : Math.PI / 2 - P.angle) : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, {
-      look:careYaw!=null?heroLook.set(petPose.x,gy(P.x,P.y)+.42,petPose.z):porch?.on?porch.choice==='light'?heroLook.set(P.x/TS+.1,gy(P.x,P.y)+.75,P.y/TS+6):
-        heroLook.set(frameChild.elias.x,gy(P.x,P.y)+.92,frameChild.elias.y):
+      look:careYaw!=null?heroLook.set(petPose.x,gy(P.x,P.y)+.42,petPose.z):porch?.on?porch.gaze(heroLook,true,P.x/TS,gy(P.x,P.y),P.y/TS):
         G.teaWalk?heroLook.set(439.5,gy(P.x,P.y)+.69,210.98):G.branchWalk?heroLook.set(462.23,(marker?.tree.position.y??gy(P.x,P.y))+1.12,209.64):G.shoreWalk?heroLook.set(473.14,gy(P.x,P.y)+.1,217.335):collegeShot?.action==='packWalk'?null:G.springWalk?heroLook.set(443.18,gy(P.x,P.y)+.3,213.2):knocking?heroLook.set(room.x+sill.x,roomY(room)+sill.top,room.y):shot?.action==='welcomeHome'&&frameChild?.elias?
         heroLook.set(frameChild.elias.x,gy(P.x,P.y)+1.36,frameChild.elias.y):
         shot?.action==='nightTale'&&frameChild?.elias?
@@ -8900,6 +8899,13 @@ export async function createR3D(G) {
     if (G.tuning && !show) { tuneYaw += dt * 0.28; yaw = (P.car ? P.car.a : 0) + tuneYaw; pitch = 0.3; dist = 7 * PS; tgt.y = hRaw(tgt.x, tgt.z) + 0.6; } else tuneYaw = 0.7;
     { const tv = G.tuning && !show && G.viewportHeight > innerWidth ? 1 : 0; if (tv !== tuneView) { tuneView = tv; if (tv) camera.setViewOffset(innerWidth, G.viewportHeight, 0, G.viewportHeight * 0.2, innerWidth, G.viewportHeight); else if (!showing) camera.clearViewOffset(); } } // lift the car clear of the shop's sheet
     const storyCamera=!show&&G.storyCam;
+    if(storyCamera?.action==='moth'){
+      const {lamp,mothTime}=storyCamera;
+      storyCamera.y=(lamp.h+.16-gy(P.x,P.y))/PS;
+      if(!lampMoth){lampMoth=makeLampMoth();scene.add(lampMoth)}
+      lampMoth.visible=true;
+      lampMoth.fly(lamp,mothTime);
+    }else if(lampMoth)lampMoth.visible=false;
     if(!G.gentle&&(!G.streetPaused||storyCamera||cr))waterTime.value+=dt;
     if(storyCamera?.action==='admission'){
       admission??=makeAdmission(scene,person,houseCast,relation('Porter',3,1.03),gy,TS);
@@ -9565,7 +9571,7 @@ export async function createR3D(G) {
     }else if(heroFill&&storyCamera?.action==='porch'){
       heroFill.position.copy(tgt).lerp(camera.position,.62);
       heroFill.position.x-=.48;heroFill.position.y+=.26;
-      heroFill.intensity=3.52;
+      heroFill.intensity=storyCamera.detail?1.75:3.05;
     }else if(heroFill&&storyCamera?.post!=null){
       heroFill.position.copy(tgt).lerp(camera.position,.54);
       heroFill.position.y+=.37;
@@ -10111,7 +10117,12 @@ export async function createR3D(G) {
       key.position.copy(tgt);key.position.x-=1.26;key.position.y+=1.13;key.position.z+=1.2;
       key.color.set(0xffe1bf);key.intensity=3.1;key.distance=4.8;
     }
-    if(storyCamera?.action==='homecoming'){
+    if(storyCamera?.action==='porch'){
+      // Warm sidelight picks out the flour and the edges of the gloves.
+      const key=lamps[0];
+      key.position.set(storyCamera.at.x+.46,gy(P.x,P.y)+.96,storyCamera.at.y+.6);
+      key.color.set(0xffbd78);key.intensity=1.65;key.distance=2.4;
+    }else if(storyCamera?.action==='homecoming'){
       // Rake the existing porch light across the step instead of washing
       // out the flour board and Elias's hair with the light above the door.
       const key=lamps[0],rim=lamps[1];
