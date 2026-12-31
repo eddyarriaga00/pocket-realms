@@ -35,17 +35,17 @@ export const trailPoint=(i,j)=>centre.get(j*N+i);
 
 let held,heldKey;
 // One overlay per collision state. A new object tells the GPS to plan again.
-export function forestTrails(mode,f,{chased=false,extra,version=''}={}){
+export function forestTrails(mode,f,{chased=false,extra,annex=null,version=''}={}){
   if(!f?.campaign||(mode!=='Walk'&&mode!=='Ride'&&mode!=='Skate'))return null;
   // Horses cannot ford during the story; feet can, though the deck is better.
   const dry=mode==='Ride'&&!f.done&&!f.away;
   const fallen=!chased&&cedarHit(f,441.6+.4,245.9-1.15,0);
   // Identity matters: another save or rebuilt scenery needs its own closures.
-  const key=[f,dry,fallen,...[version].flat()];
+  const key=[f,dry,fallen,annex,...[version].flat()];
   if(held&&key.length===heldKey.length&&key.every((v,i)=>v===heldKey[i]))return held;
   heldKey=key;
   const hit=(x,z,r)=>forestHit(x,z,r)||rockHit(x,z,r)||fallen&&cedarHit(f,x,z,r)||!!extra?.(x,z,r);
-  return held={box:trailBox,weight:TRAIL,point:trailPoint,hit,
+  return held={box:trailBox,annex,weight:TRAIL,point:trailPoint,hit,
     cost(i,j,base){
       const x=i+.5,z=j+.5;
       if(!base||hit(x,z,.3))return 0;

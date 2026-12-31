@@ -1,4 +1,5 @@
 // BASE=http://127.0.0.1:48252 SHOTS=/tmp/loft node tools/sunwheel-touch.cjs
+// Append --holding for the deed, repairs, payroll and council hearing.
 // Append --orders to walk the flood order, lodge receipt, appeal and reload.
 // Append --physical to check the handoff and loft before the ordinary shop purchase.
 // Append --doors to walk each village and roadside door in landscape.
@@ -10,7 +11,8 @@ const base=process.env.BASE||'http://127.0.0.1:48252', shots=process.env.SHOTS;
 (async()=>{
   const browser=await webkit.launch({executablePath:process.env.WEBKIT});
   try{
-    const orders=process.argv.includes('--orders');
+    const holding=process.argv.includes('--holding');
+    const orders=holding||process.argv.includes('--orders');
     const sweep=process.argv.includes('--doors');
     for(const width of sweep?[640]:[640,435]){
       const page=await browser.newPage({viewport:{width,height:1075-width},isMobile:true,hasTouch:true,serviceWorkers:'block'});
@@ -18,12 +20,12 @@ const base=process.env.BASE||'http://127.0.0.1:48252', shots=process.env.SHOTS;
       page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
       page.on('console',m=>{if(/frame failed|shader error|context lost/i.test(m.text()))errors.push(m.text())});
       await page.route('https://**',r=>r.request().url().startsWith(base+'/')?r.continue():r.abort());
-      await page.addInitScript(([orders,finished])=>{
-        if(!localStorage.getItem('pocketrealms.save.v2'))localStorage.setItem('pocketrealms.save.v2',JSON.stringify({v:3,wv:3,floor:1,x:440.5*16,y:214.4*16,hp:118,maxHp:118,
-          food:92,warm:99,name:'Ash',lvl:4,xp:1,day:6,t:.25,inv:{wood:7,coin:50},stats:{festDay:new Date().toDateString(),
-            lostForest:{campaign:true,edition:1,age:orders?18:7,step:finished?20:orders?15:0,child:{done:orders,v:6,intro:1,beat:2,i:0,said:{cricket:'Pip'}},mode:'standard',done:finished,away:true},
+      await page.addInitScript(([orders,finished,holding])=>{
+        if(!localStorage.getItem('pocketrealms.save.v2'))localStorage.setItem('pocketrealms.save.v2',JSON.stringify({v:3,wv:3,floor:1,x:(holding?401.88:440.5)*16,y:(holding?255.82:214.4)*16,hp:118,maxHp:118,
+          food:92,warm:99,name:'Ash',lvl:4,xp:1,day:6,t:.25,inv:holding?{wood:40,coin:200}:{wood:7,coin:50},stats:{...(holding?{charters:{iron:{guild:"work",day:3}}}:{}),festDay:new Date().toDateString(),
+            lostForest:{...(holding?{roadWatch:{iron:{aid:1,held:true}}}:{}),campaign:true,edition:1,age:orders?18:7,step:finished?20:orders?15:0,child:{done:orders,v:6,intro:1,beat:2,i:0,said:{cricket:'Pip'}},mode:'standard',done:finished,away:true},
             wep:{cur:'blade',own:['blade','fist','bow','twin','charm']}}}));
-      },[orders,orders&&width===435]);
+      },[orders,orders&&width===435,holding]);
       await page.goto(base+'/play.html');
       await page.tap('#start.ready #tapGo');
       await page.waitForSelector('#boot',{state:'hidden'});
@@ -83,7 +85,67 @@ const base=process.env.BASE||'http://127.0.0.1:48252', shots=process.env.SHOTS;
             return b.scrollWidth<=b.clientWidth+1&&(a.bottom<=u.top||a.right<=u.left)&&a.top>=0&&a.bottom<=innerHeight;
           }),'Notice covers Use or exceeds the viewport');
         };
+        if(holding){
+          // A pre-deed save at the new east bunk must recover locally.
+          await shot('legacy');
+          assert(await page.evaluate(()=>{
+            const g=__game,o=g.world.sites.find(o=>o.type==='relay'&&o.id===2);
+            return Math.abs((g.P.x-o.door.x)/16+5.15)<.5&&Math.abs((g.P.y-o.door.y)/16)<2.5;
+          }),'old save moved away from the wayhouse');
+        }
         await notice();await shot('orders');
+        if(holding){
+          const deed=()=>page.evaluate(()=>__game.P.stats.wayhouse);
+          const act=async key=>{
+            const selector='[data-way="'+key+'"]';
+            await page.locator(selector).evaluate(b=>b.scrollIntoView({block:'center'}));
+            await page.waitForTimeout(210);
+            await action(selector);
+            assert(await page.evaluate(()=>{const b=document.querySelector('#writ');return b.scrollWidth<=b.clientWidth+1}),'ledger scrolls sideways');
+          };
+          await act('page:ledger');await shot('lease');assert.equal(await deed(),undefined);
+          assert(await page.evaluate(()=>{
+            const edge=document.querySelector('#writ').getBoundingClientRect().bottom;
+            return document.querySelector('[data-way=lease]').getBoundingClientRect().bottom<=edge;
+          }),'lease below the fold');
+          await act('page:notice');await act('page:ledger');await act('lease');await shot('signed');
+          await act('buyout');assert.equal((await deed()).title,6);
+          await shut();await leave(8);
+          await page.evaluate(()=>{
+            const g=__game,o=g.world.sites.find(o=>o.type==='relay'&&o.id===2);
+            Object.assign(g.P,{x:o.door.x-5.15*16,y:o.door.y+2*16,angle:-Math.PI/2,face:'up'});
+            __r3.stage(-Math.PI/2,true,.23);
+          });
+          await shot('arrival',1450);await use();
+          assert(await page.isVisible('#writ'));
+          for(const k of ['repair1','repair2','repair3','hire','pay','fuel'])await act(k);
+          await shot('paid');
+          assert.deepEqual(await page.evaluate(()=>[__game.P.inv.coin,__game.P.inv.wood]),[104,24]);
+          await act('petition');await shut();
+          await page.evaluate(()=>{__game.clock.day=7;__game.clock.t=.74});
+          await shot('night',2000);await use();await shot('morning');
+          const w=await deed();
+          assert.deepEqual([w.steward,w.worked,w.purse,w.fuel,w.log.length],[7,1,6,2,1]);
+          await act('low');await shot('rule');
+          await act('collect');await act('meal');await shut();
+          const saved=await deed();
+          assert.equal(saved.till,0);assert.equal(saved.policy,'low');assert.equal(saved.meal,7);
+          await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')));
+          await page.reload();await page.tap('#start.ready #tapGo');
+          await page.waitForFunction(()=>window.__r3?.heroReady()&&!__game.paused);
+          await shot('reopen',1450);assert.deepEqual(await deed(),saved);
+          // Step inside and run into the hearth. The hero must stop before it,
+          // stay outside the shop and still be able to open the ledger.
+          await page.keyboard.down('w');await page.waitForTimeout(1300);await page.keyboard.up('w');
+          const depth=await page.evaluate(()=>{
+            const g=__game,o=g.world.sites.find(o=>o.type==='relay'&&o.id===2);
+            return g.room.inside?Infinity:(g.P.y-o.door.y)/16+.03;
+          });
+          assert(depth>-.87&&depth<1.55,'walk to the hearth '+depth);
+          await use();assert(await page.isVisible('#writ'));await shut();
+          assert.deepEqual(errors,[]);await page.close();continue;
+        }
+
         assert.equal(await page.locator('#writ details[open]').count(),0);
         await page.keyboard.press('Enter');assert.equal(await state(),undefined);
         await page.keyboard.press('Escape');assert(!await page.isVisible('#writ'));

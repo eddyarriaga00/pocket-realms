@@ -31,6 +31,8 @@ import {posts,shift,workplace,station,workStep} from './eclipse/workplaces.js';
 import * as watch from './eclipse/road-watch.js';
 import * as charter from './eclipse/charters.js';
 import * as writ from './eclipse/timber-writ.js';
+import {parcel,onParcel,wayhouseSolid} from './eclipse/wayhouse-site.js';
+import * as way from './eclipse/wayhouse.js';
 import {honours,earned,standing,concession,officeRank,saluteLine,houses,reputation,opinion,remember as rememberHouse,recollection,rumor,hearsThreat} from './eclipse/standing.js';
 import {fieldGuard,guardCost} from './eclipse/field-guard.js';
 import {stroke,advanceStroke,registerContact,impact} from './eclipse/contact.js';
@@ -564,7 +566,11 @@ let pMove = false; function bodyAt(x, y, r) {
 let siteHit, siteWorld;
 // Collision runs many times a frame, so the four edge probes allocate nothing.
 function wetEdge(x, y) { return solidTile(world.tileAt(x, y)) && !bridgeSet.has(tkey(x, y)) && !ice.has(tkey(x, y)) && !swimPass; }
+function wayPlot(){
+  return FLOOR===1&&P.stats?.lostForest?.campaign?parcel(world,T):null;
+}
 function blocked(x, y, r, hop) {
+  if(wayhouseSolid(wayPlot(),x/T,y/T,r/T))return true;
   if(FLOOR===1&&y>245*T&&y<258*T&&P.stats?.lostForest?.campaign&&!P.stats.lostForest.done&&
      meadowSolid(x/T,y/T,r/T)&&!inWard(P.stats.lostForest))return true;
   if(FLOOR===1&&y>202*T&&y<236*T&&woodSolid(x/T,y/T,r/T,P.stats?.lostForest?.woods?.corvinFled===true)&&woodWorld(P.stats?.lostForest)&&!inWard(P.stats.lostForest))return true;
@@ -3714,6 +3720,9 @@ function updateSurvival(dt) {
     dw=Math.max(dw,P.warm<65?2:0);
   if(!fire&&FLOOR===1&&!G3.indoor&&inClearing(P.stats.lostForest)&&waysideEmbers(P.stats.lostForest,P.x/T,P.y/T)>.39)
     dw=Math.max(dw,3.4);
+  // The first patch already keeps rain off. A paid fire warms the room.
+  if(!fire&&P.stats.wayhouse?.stage>0&&onParcel(wayPlot(),P.x/T,P.y/T))
+    dw=Math.max(dw,way.hearth(P.stats,clock.day)?3:0);
   if(dw<0)dw*=exposure;
   if (dw < 0 && trait==='hardy') dw *= .75;
   if (dw < 0 && P.cloak) dw *= 0.5;
@@ -4687,6 +4696,7 @@ function useAction() {
   const bell = nearest('bell', P.x, P.y, 26);
   if (bell && !boss && !vigilEntry()?.called) { const _a = { k: 'Ring', bell }; if (useOk(_a)) return _a; }
   if (fishing) { const _a = { k: fishing.bite > 0 ? 'Reel!' : 'Wait…' }; if (useOk(_a)) return _a; }
+  { const house=wayNear(); if(house&&useOk(house))return house; }
   if(tale){
     const stop=roadStopNear();if(stop&&useOk(stop))return stop;
   }else{
@@ -5457,6 +5467,10 @@ function use(a0) {
   if (a.k === 'Wash' || a.k === 'Respray') { WASH.start(a.k === 'Respray' ? 'spray' : 'wash'); return; }
   if (a.k === 'Trial') { startTrial(); return; }
   if (a.k === 'Open') { openCache(a.ca); return; }
+  if(a.wayhouse){
+    if(writOpen)closeWrit();else if(wayNear())showWrit('house');
+    return;
+  }
   if(a.roadStop){
     if(!inTale()||roadStopNear()?.roadStop!==a.roadStop)return;
     const {id,door}=a.roadStop, [name,item,listed,line]=roadStops[id],base=writ.basket(P.stats,id,clock.day,listed);
@@ -5995,6 +6009,7 @@ const kindOf = k => k === 'floor' || k === 'sfloor' || k === 'plot' || k === 'pa
 const pieceAt = (tx, ty) => { const a = walls.filter(w => !w.gone && Math.floor(w.x / T) === tx && Math.floor(w.y / T) === ty); return a.find(w => w.type !== 'plank') || a[0]; };
 function buildOk() { // the tile if the piece can go there; if not, buildWhy says why
   const t = buildTile(), no = why => { buildWhy = why; return null; }; buildWhy = '';
+  if((kitPlan||buildPiece!=='remove')&&onParcel(wayPlot(),t.x/T,t.y/T,.4))return no('Keep the wayhouse clear');
   if(kitPlan)return campTarget(t);
   const have=pieceAt(t.tx,t.ty);
   if (t.aimed && Math.hypot(t.x - P.x, t.y - 8 - P.y) > REACH) return no('Too far');
@@ -12402,6 +12417,7 @@ function useLabel(a) {
   if(a.animal)return [a.k,a.sub,'paw'];
   if(a.waveHome)return [a.k,a.sub,'hush'];
   if(a.roadStop)return [a.k,a.sub,"bag"];
+  if(a.wayhouse)return [a.k,a.sub,'book'];
   if(a.resumeChapter||a.roadBoard)return [a.k,a.sub,'book'];
   if(a.roadTrick)return [a.k,a.sub,a.roadTrick==='bell'?'bell':'hush'];
   if(a.rock)return [a.k,a.sub,'jump'];
@@ -12943,8 +12959,9 @@ function navigationProfile(mode) {
   const f=P.stats.lostForest, clear=!!inClearing(f), sites=siteWorld===world&&siteHit;
   const woodland=woodWorld(f)&&!inWard(f),open=woodland&&f.woods?.corvinFled===true;
   const props=!classic&&FLOOR===1?rogues.propMask(f):0;
-  const trails=FLOOR===1?forestTrails(mode,f,{chased:HUNT?.onRoad(),version:[clear,sites,woodland,open,props],
-    extra:(x,z,r)=>!!props&&rogues.solid(f,x,z,r)||woodland&&hollowSolid(x,z,r)||woodland&&woodSolid(x,z,r,open)||clear&&outlandHit(x,z,r)||!!sites&&sites(x,z,r)}):null;
+  const pad=wayPlot();
+  const trails=FLOOR===1?forestTrails(mode,f,{chased:HUNT?.onRoad(),version:[clear,sites,woodland,open,props],annex:pad,
+    extra:(x,z,r)=>wayhouseSolid(pad,x,z,r)||!!props&&rogues.solid(f,x,z,r)||woodland&&hollowSolid(x,z,r)||woodland&&woodSolid(x,z,r,open)||clear&&outlandHit(x,z,r)||!!sites&&sites(x,z,r)}):null;
   return routePlanner(world, FLOOR, bridgeSet, wallSet, mode, trails);
 }
 // The field book draws the same trail-first way as the GPS.
@@ -13041,7 +13058,15 @@ const RELAY = classic?.initRelay({
   open:id=>{RELAY.focus(id);openPhone();phoneLaunch('relay');}
 });
 // The Press notice never pauses the road. It closes when the hero walks out.
-let writOpen=false,writAt=0,writSeen=[];
+let writOpen=false,writAt=0,writSeen=[],writPage='notice';
+// The same panel holds the Press deeds and the ledger kept at the wayhouse.
+const ironRegion=()=>charter.region(P.stats,'iron',clock.day);
+function wayNear(){
+  if(FLOOR!==1||boss||P.car||P.riding||P.pk||P.swim||P.dead||G3.indoor)return null;
+  if(!way.record(P.stats)||!way.eligible(P.stats.lostForest))return null;
+  return way.atSite(writDoor(writ.PRESS),P.x,P.y,T)?{k:'Tend',sub:'Wayhouse',wayhouse:true}:null;
+}
+const writHeld=()=>writPage==='house'?!!wayNear():inPress()&&ROOM.action()?.act?.do==='writ';
 const inPress=()=>!!(ROOM.inside&&ROOM.view()?.L.press);
 function writDoor(id){return world.sites?.find(o=>o.id===id)?.door}
 function writYard(){
@@ -13058,9 +13083,16 @@ function fitWrit(){
   if(!writOpen)return;
   const box=$('#writ'),use=$('#bUse').getBoundingClientRect();
   box.style.removeProperty('--notice-edge');
+  box.style.removeProperty('--notice-tools');
   if(!use.width)return;
   const r=box.getBoundingClientRect();
   const across=innerWidth>innerHeight;
+  let right=innerWidth;
+  for(const tool of document.querySelectorAll?.('.hudTools button,.miniwrap')||[]){
+    const t=tool.getBoundingClientRect();
+    if(t.width&&t.top<r.bottom&&t.bottom>r.top&&t.left>r.left+260)right=Math.min(right,t.left);
+  }
+  box.style.setProperty('--notice-tools',Math.floor(right-r.left-8)+'px');
   const gap=across?use.left-r.left:use.top-r.top;
   if(gap>(across?240:156))box.style.setProperty('--notice-edge',Math.floor(gap-7)+'px');
 }
@@ -13075,10 +13107,24 @@ $('#writ').addEventListener('toggle',e=>{
 $('#writ').addEventListener('touchmove',e=>e.stopPropagation(),{passive:true});
 function drawWrit(){
   const box=$('#writ'),top=box.scrollTop;
-  // Sign with the same witnesses the page names.
-  writSeen=writ.record(P.stats)?[]:writYard();
-  box.innerHTML=writ.board(P,clock.day,writSeen,charter.witnessName);
+  if(writPage==='notice'){
+    // Sign with the same witnesses the page names.
+    writSeen=writ.record(P.stats)?[]:writYard();
+    let page=writ.board(P,clock.day,writSeen,charter.witnessName);
+    if(way.eligible(P.stats.lostForest))page=page.replace('<button data-writ="shut"','<button class="wayTab" data-way="page:ledger">Deed ledger</button><button data-writ="shut"');
+    box.innerHTML=page;
+  }else{
+    const here=writPage==='house';
+    let page=way.board(P,clock.day,here,ironRegion());
+    if(!here)page=page.replace('<button data-writ="shut"','<button class="wayTab" data-way="page:notice">Bridge notice</button><button data-writ="shut"');
+    box.innerHTML=page;
+  }
   box.scrollTop=top;
+}
+function showWrit(page){
+  writPage=page;writOpen=true;writAt=performance.now();
+  const box=$('#writ');box.hidden=false;drawWrit();fitWrit();box.scrollTop=0;box.focus({preventScroll:true});
+  closeTalk();sfx('page');
 }
 function closeWrit(){
   if(!writOpen)return;
@@ -13094,11 +13140,11 @@ function roomWrit(kind,site){
     sfx('page');save(true);return true;
   }
   if(writOpen){closeWrit();return true}
-  writOpen=true;writAt=performance.now();
-  const box=$('#writ');box.hidden=false;drawWrit();fitWrit();box.scrollTop=0;box.focus({preventScroll:true});
-  closeTalk();sfx('page');return true;
+  showWrit('notice');return true;
 }
 $('#writ').addEventListener('click',e=>{
+  const deed=e.target.closest('[data-way]')?.dataset.way;
+  if(deed){wayClick(deed);return}
   const act=e.target.closest('[data-writ]')?.dataset.writ;
   if(!act)return;
   if(act==='shut'){closeWrit();sfx('menuBack');return}
@@ -13122,16 +13168,50 @@ $('#writ').addEventListener('click',e=>{
   jlog('Copperleaf Crossing · '+(writ.choices[act]?.title||(act==='contest'?'Sale charge struck':'Braces replaced')),'ok');
   sfx('quest');renderInv();save(true);drawWrit();$('#writ').scrollTop=0;
 });
+const wayNotes={lease:'Lease signed',buyout:'Parcel bought',repair1:'Roof patched',repair2:'Windows and hearth set',
+  repair3:'Kitchen and bunk fitted',hire:way.keeperName+' hired',dismiss:way.keeperName+' let go',petition:'Stewardship asked',resign:'Stewardship resigned'};
+function wayClick(deed){
+  if(!writOpen||performance.now()-writAt<350)return;
+  if(!writHeld()||!way.eligible(P.stats.lostForest)){closeWrit();return}
+  if(deed.startsWith('page:')){showWrit(deed.slice(5));return}
+  // Deeds change hands only at the Press.
+  if(writPage==='house'&&(deed==='lease'||deed==='buyout'))return;
+  writAt=performance.now();
+  if(deed==='warm'){
+    if(writPage!=='house'||!way.hearth(P.stats,clock.day))return;
+    P.warm=100;sfx('rest');toast('The hearth warms your hands.',2600);save(true);
+  }else if(deed==='meal'){
+    if(writPage!=='house'||!way.meal(P.stats,clock.day))return;
+    give('cooked',1,P.x,P.y-14);sfx('pickup');save(true);
+  }else{
+    if(!way.act(P,deed,clock.day,ironRegion()))return;
+    if(wayNotes[deed])jlog('Wayhouse · '+wayNotes[deed],'ok');
+    sfx(deed==='collect'||deed==='withdraw'?'coin':'quest');renderInv();save(true);
+  }
+  drawWrit();
+  if(deed==='lease'||deed==='buyout')$('#writ').scrollTop=0;
+}
+function wayTick(){
+  const w=way.record(P.stats);
+  if(!w||clock.day<=w.settled&&(!w.petition||w.petition>=clock.day))return;
+  const nights=way.settle(P.stats,clock.day);
+  const ruling=w.petition?way.hear(P.stats,clock.day,ironRegion()):null;
+  if(!nights&&!ruling)return;
+  if(ruling){jlog('Wayhouse · '+ruling.text,'ok');toast(ruling.text,5200)}
+  if(writOpen&&writPage!=='notice')drawWrit();
+  save();
+}
 $('#writ').addEventListener('keydown',e=>{
   if(e.code==='Escape'){closeWrit();sfx('menuBack');e.stopPropagation()}
   else if(e.code==='Enter'||e.code==='Space')e.stopPropagation();
 });
 function writTick(){
-  if(writOpen&&(!inPress()||P.dead||ROOM.action()?.act?.do!=='writ'))closeWrit();
+  if(writOpen&&(P.dead||!writHeld()))closeWrit();
+  wayTick();
   const w=P.stats.timberWrit;
   if(!w||clock.day<=w.told)return;
   const news=writ.freshReports(P.stats,clock.day);
-  if(writOpen)drawWrit();
+  if(writOpen&&writPage==='notice')drawWrit();
   if(!news)return;
   jlog('A signed report reached the Copperleaf board.','ok');
   toast('A signed report reached the Copperleaf board.',4200);
@@ -13622,7 +13702,7 @@ function openPause() {
         ${exploringEclipse()&&FLOOR===1&&!G3.indoor&&!atStoryReturn()&&markOf()?.field!=='storyRoad'?'<button data-p="returnPin">Mark return point</button>':''}
         </div><div>${guideRecap(f)}<details><summary>Finding your way</summary><p>Tap your objective to open the journal. Tap the minimap for a wider view. In free roam, look in Story for your next meeting.</p></details>
         <details><summary>Movement and actions</summary><p>Move the stick a little to walk quietly. Drag on the opposite side to look around. A named action appears when you are close enough to use it.</p></details>
-        <details><summary>Keeping your save</summary><p>${esc(saveAdvice(f.mode==='hardcore'))}</p></details></div>`:privateRecord();
+        <details><summary>Keeping your save</summary><p>${esc(saveAdvice(f.mode==='hardcore'))}</p></details>${classic?'':way.guide(f)}</div>`:privateRecord();
       sheet.innerHTML='<button data-p="back">‹ Pause</button>'+page+'<button data-p="resume">Resume</button>';
       d.firstElementChild.hidden=true;
       d.append(sheet);
@@ -14726,6 +14806,15 @@ function load() {
     P.floors = s.floors || { 1: { fires: s.fires, walls: s.walls, bed: s.bed, grave: s.grave } };
     if (s.wv !== 3) { P.floors = {}; P.x = world.spawn.x; P.y = world.spawn.y + 48; if (P.stats.disc) P.stats.disc = {}; } // the island was redrawn round the city (v0.33): old camps and positions no longer fit, so start on the plaza with everything you carry
     restoreFloor(P.floors[FLOOR]);
+    // A pre-wayhouse save may stand inside a new wall or on a bunk.
+    // Try the open aisle before the normal invalid-position recovery.
+    const pad=wayPlot();
+    if(pad&&wayhouseSolid(pad,P.x/T,P.y/T,6/T)){
+      for(const dz of [1,.2,1.92,2.36]){
+        const x=pad.x*T,y=(pad.z+dz)*T;
+        if(!blocked(x,y,6)){P.x=x;P.y=y;break}
+      }
+    }
     if ((s.floor || 1) !== FLOOR || (blocked(P.x, P.y, 4) && !(s.wv===3&&recoverStoryPosition(forest)))) { const g = world.objects.find(o => o.type === 'gate') || world.spawn; P.x = g.x; P.y = g.y + 16; }
     restoreTrailScene(forest);
     if(forest?.campaign&&s.wv===3&&P.x===s.x&&P.y===s.y&&s.floor===FLOOR&&

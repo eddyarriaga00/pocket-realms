@@ -8,6 +8,10 @@ import {restCamera,restPose,makeCover} from './rest.js';
 import {coverlet} from './coverlet.js';
 import {bedside} from './bedside.js';
 import {tideGate} from './tide-gate.js';
+import {buildWayhouse} from './wayhouse.js';
+import {parcel} from '../eclipse/wayhouse-site.js';
+import {wayhouseView} from '../eclipse/wayhouse.js';
+import {measure as measureSleeper,sleepPose} from './sleep.js';
 import {createSleep,performSleep,endSleep,sleepCamera} from './sleep.js';
 import {makeCarving} from './carving.js';
 import {linenHeading,firstMealPoints,fitFirstMeal,releaseFirstMeal,mealSpoonOffset} from './first-meal.js';
@@ -482,6 +486,7 @@ export async function createR3D(G) {
         for (let b = -2; b <= 2; b++) for (let a = -3; a <= 3; a++) if (a * a / 9 + b * b / 4 <= 1.1) mark(cx + a, cy + b); } }
     const spire = k => { const x = k % N, y = (k / N) | 0, d = dSt[k], n = vn(x * 0.21 + 3, y * 0.21), n2 = vn(x * 0.07 + 9, y * 0.07 + 4); return 0.9 + (2.6 + n2 * 3.2) * (1 - Math.exp(-d * 1.2)) + Math.min(d, 9) * 0.22 + n * 0.9; };
     const coastalRise=FL===1&&G.eclipseTerrain;
+    housePad=coastalRise?parcel(world,TS):null;
     const peak = !coastalRise ? spire : k => {
       const x=k%N, y=(k/N)|0;
       return cragRise(dSt[k], vn(x*.07+9,y*.07+4), vn(x*.17+31,y*.13+7), vn(x*.33+5,y*.33+19));
@@ -514,6 +519,12 @@ export async function createR3D(G) {
         }
       }
       flats.push([pad[0],pad[1],4.6,6.4,1,y]);
+    }
+    if(housePad){
+      const {x,z}=housePad;
+      // Tie the apron to the neighbouring beacon's stone foundation.
+      const coast=world.coast.find(q=>q.id===2);
+      flats.push([x,z,2.6,3.35,1,coast?elev(coast.i,coast.j):elev(x|0,z|0)]);
     }
     // Include the shop, sign footing and both pump islands in one grade.
     for(const h of world.town?.hamlets || [])if(h.fuel)flats.push([h.fuel.x,h.fuel.y,4.25,7,1]);
@@ -965,6 +976,10 @@ export async function createR3D(G) {
         const x=Math.floor(q.x/TS),z=Math.floor(q.y/TS);
         for(let j=1;j<=6;j++)bare.fill(1,(z+j)*N+x-2,(z+j)*N+x+3);
       }
+    }
+    if(housePad){
+      const x=Math.floor(housePad.x),z=Math.floor(housePad.z);
+      for(let j=-2;j<=2;j++)world.bare.fill(1,(z+j)*N+x-2,(z+j)*N+x+3);
     }
     lights.rebuild(world.coast,hRaw,world.sites,coastalRise);
     doors.rebuild(world.sites,hRaw);
@@ -4290,6 +4305,79 @@ export async function createR3D(G) {
   }));
   // Keep the same rigs as people wait and the watch changes. Nothing is
   // allocated until the player returns to a house affected by the order.
+  // The wayhouse is part of the outdoor scene. Keep the same floor and
+  // camera when stepping between its posts, including on a restored save.
+  let wayhut,housePad;
+  const household=[],lastHouse={};
+  // Keep the guest list stable between clock, staffing and council changes.
+  function houseState(stats,c){
+    const w=stats.wayhouse,q=lastHouse;
+    if(!w)return null;
+    if(q.w!==w||q.day!==c.day||q.night!==c.night||q.order!==stats.timberWrit||
+       q.stage!==w.stage||q.policy!==w.policy||q.steward!==w.steward||
+       q.fuel!==w.fuel||q.purse!==w.purse||q.keeper!==w.keeper||q.title!==w.title){
+      Object.assign(q,{w,day:c.day,night:c.night,order:stats.timberWrit,stage:w.stage,
+        policy:w.policy,steward:w.steward,fuel:w.fuel,purse:w.purse,keeper:w.keeper,
+        title:w.title,view:wayhouseView(stats,c.day,c.night)});
+    }
+    return q.view;
+  }
+  function showWayhouse(dt){
+    const f=G.P.stats.lostForest,p=housePad;
+    if(!p||G.indoor||!f?.campaign||Math.abs(G.P.x/TS-p.x)>37||Math.abs(G.P.y/TS-p.z)>37){
+      if(wayhut)wayhut.root.visible=false;
+      return;
+    }
+    if(!wayhut){
+      wayhut=buildWayhouse();scene.add(wayhut.root);
+    }
+    const state=houseState(G.P.stats,G.clock);
+    const y=gy(p.x*TS,p.z*TS);
+    wayhut.frame(p,y,state);
+    if(!state)return;
+    const t=G.time;
+    if(state.lit)lightAt(p.x,y+1.43,p.z+.25,0xffb467,10+(G.gentle?0:Math.sin(t*3)*.28),5.1);
+    if(state.policy==='guard'&&state.keeper){
+      const guard=household[3]??=relation('Bridge watch',6,1.03);
+      const k=t*.51;
+      person(guard,guard.look,(p.x+1.87)*TS,(p.z+2.62+Math.sin(k)*.57)*TS,Math.PI* T.MathUtils.smoothstep(-Math.cos(k),-.25,.25),dt,
+        {height:guard.height,gaze:false});
+    }
+    if(state.keeper){
+      // A short round from the kettle to the eaves, with time to tend
+      // the fire, then a turn toward arriving travellers.
+      const keeper=household[0]??=relation(state.keeperName,4,.99);
+      if(state.task==='resting'){
+        const a=person(keeper,keeper.look,(p.x-1.53)*TS,(p.z+.39)*TS,0,dt,
+          {height:keeper.height,still:true,unarmedScene:true,gaze:false,seated:true});
+        const hip=a?.ch.bones?.['DEF-thighL'];
+        if(hip){
+          hip.updateWorldMatrix(true,false);
+          const r=a.ch.root;
+          r.position.y+=y+.39+.15*r.scale.y-hip.matrixWorld.elements[13];
+        }
+        return; // Day shift only. No guests are sleeping in this bunk.
+      }
+      const u=t%20,v=T.MathUtils.smoothstep(u,4,9)-T.MathUtils.smoothstep(u,14,19);
+      const byFire=u<4||u>19,waiting=u>9&&u<14;
+      const x=p.x+.55+.16*v,z=p.z-.42+1.32*v;
+      const yaw=Math.PI*1.18*(1-T.MathUtils.smoothstep(u,3.5,4.6)+T.MathUtils.smoothstep(u,13.5,14.6))-.24;
+      person(keeper,keeper.look,x*TS,z*TS,yaw,dt,{height:keeper.height,still:byFire||waiting,unarmedScene:true,gaze:false,
+        chore:byFire?{work:'dough',beat:t}:waiting&&u<10.4?{work:'greet',beat:u-9}:null});
+    }
+    // Use the same bed contact, joint limits and closed eyes as the player.
+    for(let i=0;i<Math.min(2,state.guests);i++){
+      const name=state.guestNames[i];
+      if(household[i+1]?.name!==name)household[i+1]=relation(name,1+name.charCodeAt(0)%6,i ? .92 : .96);
+      const e=household[i+1];
+      const bed=e.bed??={width:.88,length:1.82,side:i?-1:1,y:.39};
+      bed.x=p.x+(i?1.53:-1.53);bed.z=p.z-.3;
+      const a=person(e,e.look,bed.x*TS,bed.z*TS,0,dt,{still:true,gaze:false,unarmedScene:true,height:e.height,alt:.39});
+      if(!a?.ch.bones?.['DEF-hips'])continue;
+      const dims=a.bedDims??=measureSleeper(a.ch);
+      sleepPose(a.ch,bed,y,dims,G.gentle?3.5:3.5+.46*Math.sin(t*1.48+i));
+    }
+  }
   const writFolk=new Map();
   let writProps;
   function makeWritProps(){
@@ -6699,6 +6787,7 @@ export async function createR3D(G) {
           snap:45,stance:a.stance,crouch:a.duck,dash:a.dash&&!G.gentle});
     }
     drawWrit(dt);
+    showWayhouse(dt);
     // in the city the other players dress for the street
     for (const b of G.bots) {
       const rest = Math.PI / 2 - (DIRS[b.face] ?? Math.PI / 2);
@@ -7195,12 +7284,14 @@ export async function createR3D(G) {
     rU.tail.value.set(-lx,ly,-lz);
     const rockRoof=FL===1&&Math.abs(cx-shelterSite.x)<RBOX+3&&Math.abs(cz-shelterSite.z)<RBOX+3&&
       woodWorld(G.P.stats.lostForest)&&!inWard(G.P.stats.lostForest);
+    const hut=wayhut?.repaired?wayhut.root.position:null;
     const stoneLids=caverns?.roofed;
     const roofY=rockRoof?gy(shelterSite.x*TS,shelterSite.z*TS)+1.66:0;
     for (let i = 0; i < live; i++) { const d = drops[i], o = i * 3;
       d.y -= d.v * dt; d.x += wx2 * dt; d.z += wz2 * dt;
       const sheltered=rockRoof&&Math.abs(d.x-shelterSite.x)<1.86&&Math.abs(d.z-shelterSite.z+.21)<1.54;
-      const underRock=stoneLids&&stoneLids[(d.z|0)*N+(d.x|0)];
+      const underEaves=hut&&Math.abs(d.x-hut.x)<2.42&&Math.abs(d.z-hut.z)<1.88&&d.y<hut.y+2.8-Math.abs(d.z-hut.z)*.44;
+      const underRock=underEaves||stoneLids&&stoneLids[(d.z|0)*N+(d.x|0)];
       if (underRock || sheltered&&d.y<roofY || d.y < d.g || Math.abs(d.x - cx) > RBOX || Math.abs(d.z - cz) > RBOX) {
         if (!underRock && !sheltered && d.y < d.g && d.v) { // a landing near the camera: a ring and a bead or two
           const dx=d.x-camera.position.x,dz=d.z-camera.position.z; if ((i & 1) && dx*dx+dz*dz<121) { const q = spl[splI]; splI = (splI + 1) % RSPL; q.x = d.x; q.y = d.g + 0.03; q.z = d.z; q.t = 0; } }
@@ -9098,6 +9189,7 @@ export async function createR3D(G) {
     if(G.sleep||sleeper.k)look=sleepCamera(sleeper,camera,look,G.sleep,dt,building?{x0:building.x+.4,x1:building.x+(shop?11.6:13.6),z0:building.y+.5,z1:building.y+19}:null);
     if(sleeper.k)tgt.lerp(sleeper.shot.look,sleeper.k);
     caverns?.update(camera.position,tgt,api.inCave?(P.y/TS|0)*N+(P.x/TS|0):-1,dt);
+    if(wayhut?.root.visible)wayhut.cut(camera.position,P.x/TS,P.y/TS);
     camera.lookAt(look); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
     if(storyCamera?.action==='firstMeal'&&storyCamera.band&&G.room){
       // Lock the composition between page turns and layout changes. Breathing

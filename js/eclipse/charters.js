@@ -2,6 +2,7 @@ import {benefit} from './road-watch.js';
 import {roadTraders,roadStops} from './road-trade.js';
 import {houses} from './standing.js';
 import {standingFrom,bookEntry,shortage} from './timber-writ.js';
+import {standing as shelterRegard,bonus as shelterBonus} from './wayhouse.js';
 
 // The marches are trading jurisdictions. They span several exploration cells.
 export const marches={
@@ -110,7 +111,7 @@ export function region(stats,key,day){
   if(watch?.aid)respect+=watch.held?2:1;
   if(charter)respect+=2;
   const crossing=standingFrom(stats,key,day);
-  respect+=crossing.respect;fear+=crossing.fear;
+  respect+=crossing.respect+shelterRegard(stats,key);fear+=crossing.fear;
   const status=warrants.length?'Wanted':respect>=6?'Honoured':respect>=3?'Trusted':respect?'Known':'Stranger';
   return {respect,fear,warrants,orders,status,seal:!warrants.length&&stats.patron===key,project:charter?.guild};
 }
@@ -146,7 +147,7 @@ export function storeBonus(stats,id,day){
   if(!key)return 0;
   const local=region(stats,key,day);
   if(local.warrants.length)return 0;
-  return Number(!!local.project)+Number(local.seal)+Number(stats.lostForest?.roadWatch?.[key]?.vote==='work');
+  return Number(!!local.project)+Number(local.seal)+Number(stats.lostForest?.roadWatch?.[key]?.vote==='work')+shelterBonus(stats,id,day);
 }
 export function terms(stats,id,day,base){
   const key=realmOf(id);

@@ -1,3 +1,4 @@
+import {parcel} from '../js/eclipse/wayhouse-site.js';
 import {natureSeed as h2} from '../js/footprints.js';
 import {approach,surveyCaves} from '../js/eclipse/cave-map.js';
 import {ford,riverGround,riverLevel,bend} from '../js/eclipse/ford.js';
@@ -29,7 +30,7 @@ const original=pass.replace('const peak = !coastalRise ? spire :','const peak = 
 assert.ok(original!==pass && !original.includes('cragRoof(') && original.includes('true ? spire :'),'height pass moved');
 
 const world=W.genWorld(W.FLOORS[1].seed,1), {N,STONE}=W;
-const scope={h2,ford,riverGround,T,N,TS:W.T,FL:1,world,pal:{snow:'#ffffff'},tileColors:W.tileColors,BMUL:{},
+const scope={parcel,h2,ford,riverGround,T,N,TS:W.T,FL:1,world,pal:{snow:'#ffffff'},tileColors:W.tileColors,BMUL:{},
   DEEP:W.DEEP,WATER:W.WATER,SHORE:W.SHORE,GRASS:W.GRASS,FOREST:W.FOREST,SNOW:W.SNOW,STONE,
   G:{eclipseTerrain:true,P:{stats:{lostForest:{campaign:true}}}},liveCity:()=>null,forestBed:()=>null,
   outposts,woodWorld:()=>false,inWard:()=>false,shelterSite:null,outputs:null,...ridge};
@@ -37,7 +38,7 @@ const helpers=[line(source,'const clamp = '),line(source,'const BASE_H'),
   line(source,'const vn = ')].join('\n');
 function heights(code){
   const run=new Function(...Object.keys(scope),
-    `${helpers}\nlet H,Ht,cave,caveLid,bedShade,tileCol,bcol;\nreturn function*(){${code}\nreturn {H,Ht,cave};}`);
+    `${helpers}\nlet housePad,H,Ht,cave,caveLid,bedShade,tileCol,bcol;\nreturn function*(){${code}\nreturn {H,Ht,cave};}`);
   const build=run(...Object.values(scope))();
   let step;do step=build.next();while(!step.done);
   return step.value;

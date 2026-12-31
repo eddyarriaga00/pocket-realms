@@ -345,10 +345,16 @@ export function createRoutePlanner() {
 // Price one trail district over a mode's own costs, still a row at a time.
 export function trailProfile(grid, trails) {
   const {cost, ensure} = grid, [left, top, right, bottom] = trails.box, done = new Uint8Array(N);
+  // Price the isolated parcel on its own rows. Enlarging the trail
+  // district would also enlarge every short-distance search window.
+  const pad=trails.annex;
   return {cost, trails, ensure(y) {
     if (y < 0 || y >= N || done[y]) return;
     ensure?.(y);
     done[y] = 1;
+    if(pad&&Math.abs(y+.5-pad.z)<2)
+      for(let x=Math.floor(pad.x-3);x<=pad.x+3;x++)
+        if(trails.hit(x+.5,y+.5,.3))cost[y*N+x]=0;
     if (y >= top && y <= bottom)
       for (let x = left; x <= right; x++) cost[y * N + x] = trails.cost(x, y, cost[y * N + x]);
   }};
